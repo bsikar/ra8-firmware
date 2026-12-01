@@ -23,14 +23,14 @@
         .ra8_rot = .{ .path = "libs/ra8_rot" },
         .ra8_rot_launch = .{ .path = "libs/ra8_rot_launch" },
         .ra8_dfu_device = .{ .path = "libs/ra8_dfu_device" },
-        .ra8_psa_crypto = .{ .path = "libs/ra8_psa_crypto" },
+        .ra8_psa_crypto = .{ .path = "libs/ra8_psa_crypto", .lazy = true },
         .ra8_sdmmc_spi = .{ .path = "libs/ra8_sdmmc_spi" },
         .ra8_tz_secure_boot = .{ .path = "libs/ra8_tz_secure_boot" },
         .ra8_mpu = .{ .path = "libs/ra8_mpu" },
         .ra8_usb_pal = .{ .path = "libs/ra8_usb_pal" },
         .ra8_hal = .{ .path = "libs/ra8_hal" },
         .ra8_io = .{ .path = "libs/ra8_io" },
-        .ra8_fs = .{ .path = "libs/ra8_fs" },
+        .ra8_fs = .{ .path = "libs/ra8_fs", .lazy = true },
         .ra8_rpc = .{ .path = "libs/ra8_rpc" },
         .ra8_rpc_tx = .{ .path = "libs/ra8_rpc_tx" },
         .ra8_target_model = .{ .path = "libs/ra8_target_model" },
@@ -39,14 +39,17 @@
         .ra8_gfx = .{ .path = "libs/ra8_gfx" },
         .ra8_ui = .{ .path = "libs/ra8_ui" },
         .ra8_widget = .{ .path = "libs/ra8_widget" },
-        .jof = .{ .path = "apps/shared_libs/jof" },
+        .jof = .{ .path = "apps/shared_libs/jof", .lazy = true },
         .if_ra8_cgc = .{ .path = "libs/if_ra8_cgc" },
-        .@"if" = .{ .path = "libs/if" },
+        .@"if" = .{ .path = "libs/if", .lazy = true },
         .ra8_abi_fixture = .{ .path = "tests/zig_abi_fixture" },
         // Translates C headers for the Zig roots in middleware archives.
+        // Marked lazy so external consumers (ra8-emulator) that only import
+        // pure-Zig modules (ra8_rpc, ra8_target_model) never fetch translate-c.
         .translate_c = .{
             .url = "git+https://codeberg.org/ziglang/translate-c#875969d3493e245e01bf5d7860f792d8f3eb9ef5",
             .hash = "translate_c-0.0.0-Q_BUWoFOBwAhz77Zd15HCVuhTKzdUKc94kezmCeJ7IC_",
+            .lazy = true,
         },
         // Third-party, fetched by cmake/zig_package.cmake; nothing in build.zig imports it.
         .flatbuffers = .{
