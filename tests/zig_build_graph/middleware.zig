@@ -671,7 +671,9 @@ fn translateHeaders(
     source: ZigSource,
     target: std.Build.ResolvedTarget,
 ) ?*std.Build.Module {
-    const translate_c = b.lazyImport(@import("../../build.zig"), "translate_c") orelse return null;
+    const root = @import("root");
+    if (!comptime @hasDecl(root, "build_zig")) return null;
+    const translate_c = b.lazyImport(root.build_zig, "translate_c") orelse return null;
     const translate_c_dep = b.lazyDependency("translate_c", .{}) orelse return null;
     var text: std.ArrayList(u8) = .empty;
     for (source.c_headers) |header| text.print(b.allocator, "#include \"{s}\"\n", .{header}) catch @panic("OOM");
