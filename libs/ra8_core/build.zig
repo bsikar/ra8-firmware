@@ -154,26 +154,6 @@ pub fn build(b: *std.Build) void {
     });
     pin_validator_abi.addImport("pin_validator_registry", pin_validator_registry);
 
-    const systick_reload = b.createModule(.{
-        .root_source_file = b.path("src/internal/systick/reload.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-
-    const systick_regs = b.createModule(.{
-        .root_source_file = b.path("src/internal/systick/regs.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-
-    const systick_abi = b.createModule(.{
-        .root_source_file = b.path("src/systick_abi.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    systick_abi.addImport("systick_reload", systick_reload);
-    systick_abi.addImport("systick_regs", systick_regs);
-
     const time_interface_systick_abi = b.createModule(.{
         .root_source_file = b.path("src/time_interface_systick_abi.zig"),
         .target = target,
@@ -263,23 +243,25 @@ pub fn build(b: *std.Build) void {
         decomp_abi.addImport(b.fmt("decomp_{s}", .{unit}), decomp_modules_by_unit.get(unit).?);
     }
 
-    // The fault block ports as one unit: the exception reporter, the crash
-    // log it persists through, and the SCB window both read. Splitting them
-    // would put one record layout across a language boundary at the moment
-    // the system is already broken.
-    const fault_units = [_][]const u8{ "scb", "record", "decode", "crc32", "crashlog", "halt" };
-    var fault_modules_by_unit = std.StringHashMap(*std.Build.Module).init(b.allocator);
-    inline for (fault_units) |unit| {
-        const module = b.createModule(.{
-            .root_source_file = b.path(b.fmt("src/internal/fault/{s}.zig", .{unit})),
-            .target = target,
-            .optimize = optimize,
-        });
-        fault_modules_by_unit.put(unit, module) catch @panic("OOM");
-    }
-    const fault_record = fault_modules_by_unit.get("record").?;
-    fault_modules_by_unit.get("crashlog").?.addImport("fault_record", fault_record);
-    fault_modules_by_unit.get("crashlog").?.addImport("fault_crc32", fault_modules_by_unit.get("crc32").?);
+    // Cross-reset crash log: pure-C/Zig state machine + CRC-32 over the fault
+    // record layout owned by `arch/armv8m` (`ra8_arch`, RA8FW-300).
+    const arch_dep = b.dependency("ra8_arch", .{
+        .target = target,
+        .optimize = optimize,
+    });
+    const fault_record = arch_dep.module("fault_record");
+    const fault_crc32 = b.createModule(.{
+        .root_source_file = b.path("src/internal/fault/crc32.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    const fault_crashlog = b.createModule(.{
+        .root_source_file = b.path("src/internal/fault/crashlog.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    fault_crashlog.addImport("fault_record", fault_record);
+    fault_crashlog.addImport("fault_crc32", fault_crc32);
 
     // The error sink pair. `ra8_fatal_error` is where every failed check
     // ends and `g_ra8_error_sink_log` is the non-fatal counterpart; the
@@ -384,19 +366,14 @@ pub fn build(b: *std.Build) void {
     });
     boot_region_abi.addImport("boot_region", boot_region);
 
-    const fault_abis = [_][]const u8{ "scb_abi", "exception_abi", "crashlog_abi" };
-    var fault_abi_modules = std.StringHashMap(*std.Build.Module).init(b.allocator);
-    inline for (fault_abis) |name| {
-        const module = b.createModule(.{
-            .root_source_file = b.path(b.fmt("src/{s}.zig", .{name})),
-            .target = target,
-            .optimize = optimize,
-        });
-        inline for (fault_units) |unit| {
-            module.addImport(b.fmt("fault_{s}", .{unit}), fault_modules_by_unit.get(unit).?);
-        }
-        fault_abi_modules.put(name, module) catch @panic("OOM");
-    }
+    const crashlog_abi = b.createModule(.{
+        .root_source_file = b.path("src/crashlog_abi.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    crashlog_abi.addImport("fault_crashlog", fault_crashlog);
+    crashlog_abi.addImport("fault_record", fault_record);
+    crashlog_abi.addImport("fault_crc32", fault_crc32);
 
     const root = b.createModule(.{
         .root_source_file = b.path("src/root.zig"),
@@ -404,14 +381,11 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     root.addImport("pin_validator_abi", pin_validator_abi);
-    root.addImport("systick_abi", systick_abi);
     root.addImport("time_interface_systick_abi", time_interface_systick_abi);
     root.addImport("time_abi", time_abi);
     root.addImport("log_abi", log_abi);
     root.addImport("decomp_abi", decomp_abi);
-    inline for (fault_abis) |name| {
-        root.addImport(name, fault_abi_modules.get(name).?);
-    }
+    root.addImport("crashlog_abi", crashlog_abi);
     inline for (error_abis) |name| {
         root.addImport(name, error_abi_modules.get(name).?);
     }
@@ -439,14 +413,11 @@ pub fn build(b: *std.Build) void {
         });
         image_root.addImport("freestanding_abi", freestanding_abi);
         image_root.addImport("pin_validator_abi", pin_validator_abi);
-        image_root.addImport("systick_abi", systick_abi);
         image_root.addImport("time_interface_systick_abi", time_interface_systick_abi);
         image_root.addImport("time_abi", time_abi);
         image_root.addImport("log_abi", log_abi);
         image_root.addImport("decomp_abi", decomp_abi);
-        inline for (fault_abis) |name| {
-            image_root.addImport(name, fault_abi_modules.get(name).?);
-        }
+        image_root.addImport("crashlog_abi", crashlog_abi);
         inline for (error_abis) |name| {
             image_root.addImport(name, error_abi_modules.get(name).?);
         }
@@ -474,14 +445,6 @@ pub fn build(b: *std.Build) void {
     });
     pin_validator_tests.addImport("pin_validator_registry", pin_validator_registry);
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = pin_validator_tests })).step);
-
-    const systick_tests = b.createModule(.{
-        .root_source_file = b.path("tests/systick_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    systick_tests.addImport("systick_reload", systick_reload);
-    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = systick_tests })).step);
 
     const time_tests = b.createModule(.{
         .root_source_file = b.path("tests/time_test.zig"),
@@ -518,9 +481,9 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    inline for (fault_units) |unit| {
-        fault_tests.addImport(b.fmt("fault_{s}", .{unit}), fault_modules_by_unit.get(unit).?);
-    }
+    fault_tests.addImport("fault_crashlog", fault_crashlog);
+    fault_tests.addImport("fault_crc32", fault_crc32);
+    fault_tests.addImport("fault_record", fault_record);
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = fault_tests })).step);
 
     const error_tests = b.createModule(.{

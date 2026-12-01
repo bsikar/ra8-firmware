@@ -37,12 +37,10 @@
  * @brief ThreadX ports this core, so the RTOS context surface is required.
  *
  * @details
- * MIGRATION: the surface exists at
- * `ports/cortex_m33/gnu/src` of the threadx build.zig.zon package, not yet
- * selected by `cmake/threadx.cmake`, which wires the Cortex-M85 port only. The
- * flag records that this core has a port to implement the contract with, not
- * that a CPU1 RTOS image is built today; RA8FW-300's migration slice is where the
- * two stop being different answers.
+ * MIGRATION: the Cortex-M33 ThreadX port is built by
+ * `tests/zig_build_graph/cpu1_threadx.zig` from the pinned threadx
+ * build.zig.zon package. Moves behind ::arch_context_init,
+ * ::arch_context_switch and ::arch_tick_configure in a later slice of RA8FW-300.
  */
 #define ARCH_HAS_RTOS_CONTEXT (1)
 /**

@@ -1169,6 +1169,16 @@ ra8_add_zig_library(
 )
 link_libraries(ra8_zig::ra8_core)
 
+ra8_add_zig_library(
+  NAME
+  ra8_arch
+  ZIG_ROOT
+  ${FW_ROOT}/arch/armv8m
+  LIBRARY_NAME
+  ra8_arch
+)
+link_libraries(ra8_zig::ra8_arch)
+
 set(_ra8_core_prefixed_dir "${CMAKE_CURRENT_BINARY_DIR}/zig_libs/ra8_core_freestanding_prefixed")
 set(_ra8_core_prefixed_library
     "${_ra8_core_prefixed_dir}/lib/${CMAKE_STATIC_LIBRARY_PREFIX}ra8_core${CMAKE_STATIC_LIBRARY_SUFFIX}"

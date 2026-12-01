@@ -137,7 +137,7 @@ ra8_link_zig_library_for_cpu(
   FLOAT hard
 )
 target_include_directories(
-  secure_boot_ns_hil_ns.elf PRIVATE ${_d}/libs/ra8_core/inc ${_d}/libs/ra8_tz_secure_boot/inc
+  secure_boot_ns_hil_ns.elf PRIVATE ${_d}/arch/armv8m/inc ${_d}/libs/ra8_core/inc ${_d}/libs/ra8_tz_secure_boot/inc
 )
 target_compile_options(secure_boot_ns_hil_ns.elf PRIVATE -fshort-enums -ffreestanding)
 # Raw add_executable targets skip the ra8_add_app warning profile, so without

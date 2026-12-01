@@ -147,7 +147,8 @@ target_include_directories(
 # ra8_npu_regs.h, ra8_ethosu_kernel.h. PRIVATE: only this object library compiles
 # the kernel, so consumers do not inherit the HAL include path from here.
 target_include_directories(
-  tflite_micro_objs PRIVATE ${_RA8_TFLM_REPO_ROOT}/libs/ra8_core/inc
+  tflite_micro_objs PRIVATE ${_RA8_TFLM_REPO_ROOT}/arch/armv8m/inc
+                            ${_RA8_TFLM_REPO_ROOT}/libs/ra8_core/inc
                             ${_RA8_TFLM_REPO_ROOT}/libs/ra8_hal/inc
 )
 

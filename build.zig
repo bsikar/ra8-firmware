@@ -200,6 +200,8 @@ const slice = [_]SliceMember{
 /// Header directories every C suite in the slice needs. These are the same
 /// directories tests/cmake/core_hal.cmake puts on the host test include path.
 const shared_include_paths = [_][]const u8{
+    "arch/armv8m/inc",
+    "arch",
     "libs/ra8_core/inc",
     "libs/ra8_ui/inc",
     "tests/support/inc",
@@ -382,6 +384,13 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     }).artifact(core_artifact_name);
 
+    const arch_dep = b.dependency("ra8_arch", .{
+        .target = target,
+        .optimize = optimize,
+    });
+    const arch_archive = arch_dep.artifact("ra8_arch");
+    zig_test_step.dependOn(&arch_dep.builder.top_level_steps.get("test").?.step);
+
     const ui_include_dir = b.dependency("ra8_ui", .{
         .target = target,
         .optimize = optimize,
@@ -467,8 +476,9 @@ pub fn build(b: *std.Build) void {
             .root_module = suite_module,
         });
         suite.root_module.linkLibrary(archive);
-        // The log backend the archives call into.
+        // The log backend and arch primitives the archives call into.
         suite.root_module.linkLibrary(core_archive);
+        suite.root_module.linkLibrary(arch_archive);
         for (member.extra_dependency_names) |extra_name| {
             suite.root_module.linkLibrary(b.dependency(extra_name, .{
                 .target = target,

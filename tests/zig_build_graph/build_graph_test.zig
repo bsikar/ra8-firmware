@@ -400,9 +400,11 @@ test "a middleware's include path is its own, not the app's" {
     const dirs = mw.includeDirs(arena.allocator(), mw.threadx);
 
     // Private first (tx_systick_retune.c reprograms SysTick from the live CGC
-    // clock, so it needs the first-party headers), then the public one.
-    try std.testing.expectEqualStrings("libs/ra8_core/inc", dirs[0]);
-    try std.testing.expectEqualStrings("libs/ra8_hal/inc", dirs[1]);
+    // clock, so it needs the arch and first-party headers), then the public one.
+    try std.testing.expectEqualStrings("arch/armv8m/inc", dirs[0]);
+    try std.testing.expectEqualStrings("arch", dirs[1]);
+    try std.testing.expectEqualStrings("libs/ra8_core/inc", dirs[2]);
+    try std.testing.expectEqualStrings("libs/ra8_hal/inc", dirs[3]);
     try std.testing.expectEqualStrings("port/threadx/inc", dirs[dirs.len - 1]);
 
     // No app directory, no board, no PAL: the middleware is built once and is
@@ -773,8 +775,9 @@ test "threadx_ns is a different archive from threadx, not the same one with a fl
 
     // Dropping that TU is why the private include path narrows: ra8_hal was
     // only ever there for it.
-    try std.testing.expectEqual(@as(usize, 1), mw.threadx_ns.private_include_dirs.len);
-    try std.testing.expectEqualStrings("libs/ra8_core/inc", mw.threadx_ns.private_include_dirs[0]);
+    try std.testing.expectEqual(@as(usize, 2), mw.threadx_ns.private_include_dirs.len);
+    try std.testing.expectEqualStrings("arch/armv8m/inc", mw.threadx_ns.private_include_dirs[0]);
+    try std.testing.expectEqualStrings("libs/ra8_core/inc", mw.threadx_ns.private_include_dirs[1]);
 
     // And the -I order is each listfile's own call order, not a convention:
     // threadx_ns declares PUBLIC first, threadx declares PRIVATE first.
@@ -782,9 +785,10 @@ test "threadx_ns is a different archive from threadx, not the same one with a fl
     defer arena.deinit();
     const ns_dirs = mw.includeDirs(arena.allocator(), mw.threadx_ns);
     try std.testing.expectEqualStrings("port/threadx/inc", ns_dirs[0]);
-    try std.testing.expectEqualStrings("libs/ra8_core/inc", ns_dirs[1]);
+    try std.testing.expectEqualStrings("arch/armv8m/inc", ns_dirs[1]);
+    try std.testing.expectEqualStrings("libs/ra8_core/inc", ns_dirs[2]);
     const secure_dirs = mw.includeDirs(arena.allocator(), mw.threadx);
-    try std.testing.expectEqualStrings("libs/ra8_core/inc", secure_dirs[0]);
+    try std.testing.expectEqualStrings("arch/armv8m/inc", secure_dirs[0]);
     try std.testing.expectEqualStrings("port/threadx/inc", secure_dirs[secure_dirs.len - 1]);
 }
 

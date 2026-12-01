@@ -533,6 +533,7 @@ pub const cross_apps = [_]CrossApp{
             .zig_libraries_ns_alias = &.{ false, true },
             .app_include_dirs = &.{ "inc", "src" },
             .include_dirs = &.{
+                "arch/armv8m/inc",
                 "libs/ra8_core/inc",
                 "libs/ra8_hal/inc",
                 "libs/ra8_nsc/inc",

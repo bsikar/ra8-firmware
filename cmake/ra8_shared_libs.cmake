@@ -68,6 +68,8 @@ endfunction()
 # a layering violation.
 function(ra8_shared_lib_includes out_var repo_root board_dir)
   set(${out_var}
+      ${repo_root}/arch/armv8m/inc
+      ${repo_root}/arch
       ${repo_root}/libs/ra8_core/inc
       ${repo_root}/libs/ra8_hal/inc
       ${repo_root}/libs/ra8_net_pal/inc

@@ -23,13 +23,10 @@
 comptime {
     _ = @import("freestanding_abi");
     _ = @import("pin_validator_abi");
-    _ = @import("systick_abi");
     _ = @import("time_interface_systick_abi");
     _ = @import("time_abi");
     _ = @import("log_abi");
     _ = @import("decomp_abi");
-    _ = @import("scb_abi");
-    _ = @import("exception_abi");
     _ = @import("crashlog_abi");
     _ = @import("error_handler_abi");
     _ = @import("error_sink_abi");

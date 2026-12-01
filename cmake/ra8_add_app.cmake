@@ -411,6 +411,8 @@ macro(ra8_add_app)
     ${_ra8_elf}
     PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/inc
             ${CMAKE_CURRENT_SOURCE_DIR}/src
+            ${RA8_REPO_ROOT}/arch/armv8m/inc
+            ${RA8_REPO_ROOT}/arch
             ${RA8_REPO_ROOT}/libs/ra8_core/inc
             ${RA8_REPO_ROOT}/libs/ra8_hal/inc
             ${RA8_REPO_ROOT}/libs/ra8_net_pal/inc
@@ -676,6 +678,13 @@ function(ra8_add_cpu1_image)
     CPU cortex_m33
     FLOAT hard
   )
+  ra8_link_zig_library_for_cpu(
+    TARGET ${C1_NAME}.elf
+    LIB ra8_arch
+    DIR arch/armv8m
+    CPU cortex_m33
+    FLOAT hard
+  )
   target_compile_options(
     ${C1_NAME}.elf
     PRIVATE -mcpu=cortex-m33
@@ -752,6 +761,8 @@ function(ra8_add_cpu1_image)
     ${C1_NAME}.elf
     PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/inc
             ${CMAKE_CURRENT_SOURCE_DIR}/src
+            ${RA8_REPO_ROOT}/arch/armv8m/inc
+            ${RA8_REPO_ROOT}/arch
             ${RA8_REPO_ROOT}/libs/ra8_core/inc
             ${RA8_REPO_ROOT}/libs/ra8_hal/inc
             ${_ra8_board_dir}/inc

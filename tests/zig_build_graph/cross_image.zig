@@ -362,6 +362,11 @@ pub fn addCrossAppWithExtra(
             app_globals.configuration.zig_optimize,
         )) catch @panic("OOM");
     }
+    archives.append(b.allocator, core_archive.archForTarget(
+        b,
+        arm_target,
+        app_globals.configuration.zig_optimize,
+    )) catch @panic("OOM");
 
     // ra8_usb_pal, universal in the same way: libs/ra8_usb_pal/src is in the
     // universal glob every app compiles, and once that directory holds no C
@@ -665,6 +670,11 @@ pub fn addCrossAppWithExtra(
             &std.Target.arm.cpu.cortex_m33,
             app_globals.configuration.zig_optimize,
         ),
+        .arch_archive = core_archive.archForCpu(
+            b,
+            &std.Target.arm.cpu.cortex_m33,
+            app_globals.configuration.zig_optimize,
+        ),
         .global_compile_flags = app_globals.c_flags,
         .global_link_flags = app_globals.link_flags,
         .zig_optimize = app_globals.configuration.zig_optimize,
@@ -797,6 +807,7 @@ pub fn addCrossAppWithExtra(
     if (app.ns) |image| {
         var ctx = cross_build.nsContext(b, tools, app, image, app_globals, global_defines);
         ctx.core_archive = core_archive.forTarget(b, arm_target, app_globals.configuration.zig_optimize);
+        ctx.arch_archive = core_archive.archForTarget(b, arm_target, app_globals.configuration.zig_optimize);
         // One archive per entry, in the app's call order. An entry marked in
         // `zig_libraries_ns_alias` builds with -Dperiph_ns_alias=true
         // (RA8FW-832), the NS image's HAL view at the IDAU alias; the option

@@ -536,7 +536,7 @@ function(ra8_link_zig_library_for_cpu)
   cmake_parse_arguments(
     ZL
     "NS_ALIAS"
-    "TARGET;LIB;CPU;FLOAT"
+    "TARGET;LIB;CPU;FLOAT;DIR"
     ""
     ${ARGN}
   )
@@ -546,6 +546,9 @@ function(ra8_link_zig_library_for_cpu)
   set(_zl_flags)
   if(ZL_NS_ALIAS)
     list(APPEND _zl_flags NS_ALIAS)
+  endif()
+  if(ZL_DIR)
+    list(APPEND _zl_flags DIR "${ZL_DIR}")
   endif()
   ra8_zig_archive_for_cpu(
     _archive
