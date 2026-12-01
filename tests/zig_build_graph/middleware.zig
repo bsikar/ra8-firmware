@@ -26,7 +26,6 @@
 const std = @import("std");
 const arm_flags = @import("arm_flags.zig");
 const pkg_path = @import("pkg_path.zig");
-const Translator = @import("translate_c").Translator;
 pub const header_patch = @import("header_patch.zig");
 
 /// One vendored middleware, as `cmake/<name>.cmake` defines it.
@@ -656,7 +655,9 @@ fn addZigObject(b: *std.Build, mw: Middleware, tc: Toolchain, source: ZigSource)
         .optimize = .ReleaseSmall,
         .single_threaded = true,
     });
-    if (source.c_headers.len != 0) module.addImport("c", translateHeaders(b, mw, tc, source, target));
+    if (source.c_headers.len != 0) {
+        if (translateHeaders(b, mw, tc, source, target)) |c_mod| module.addImport("c", c_mod);
+    }
     const object = b.addObject(.{ .name = std.fs.path.stem(source.path), .root_module = module });
     object.bundle_compiler_rt = false;
     return object.getEmittedBin();
@@ -669,11 +670,13 @@ fn translateHeaders(
     tc: Toolchain,
     source: ZigSource,
     target: std.Build.ResolvedTarget,
-) *std.Build.Module {
+) ?*std.Build.Module {
+    const translate_c = b.lazyImport(@import("../../build.zig"), "translate_c") orelse return null;
+    const translate_c_dep = b.lazyDependency("translate_c", .{}) orelse return null;
     var text: std.ArrayList(u8) = .empty;
     for (source.c_headers) |header| text.print(b.allocator, "#include \"{s}\"\n", .{header}) catch @panic("OOM");
     const name = b.fmt("{s}_c.h", .{std.fs.path.stem(source.path)});
-    const translator: Translator = .init(b.dependency("translate_c", .{}), .{
+    const translator: translate_c.Translator = .init(translate_c_dep, .{
         .c_source_file = b.addWriteFiles().add(name, text.items),
         .target = target,
         .optimize = .ReleaseSmall,
