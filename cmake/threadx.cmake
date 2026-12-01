@@ -120,7 +120,8 @@ add_library(
 # chip's clock tree at all (issue RA8FW-299).
 target_include_directories(
   threadx PRIVATE "${RA8_REPO_ROOT}/arch/armv8m/inc" "${RA8_REPO_ROOT}/arch"
-                  "${RA8_REPO_ROOT}/libs/ra8_core/inc" "${RA8_REPO_ROOT}/libs/ra8_hal/inc"
+                  "${RA8_REPO_ROOT}/libs/ra8_core/inc" "${RA8_REPO_ROOT}/soc/ra8/inc"
+                  "${RA8_REPO_ROOT}/libs/ra8_hal/inc"
 )
 
 # fw_os_threadx.c binds the libs/if `fw_os` port contract onto ThreadX, and

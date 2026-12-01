@@ -33,7 +33,7 @@ target_compile_definitions(test_ra8_npu PRIVATE RA8_DEVICE_RA8P1)
 target_compile_options(test_ra8_npu PRIVATE -Wall -Wextra -Werror)
 target_include_directories(
   test_ra8_npu PRIVATE ${RA8_TEST_SHARED_INCLUDE_DIRS} ${FW_ROOT}/libs/ra8_core/inc
-                       ${FW_ROOT}/libs/ra8_hal/inc ${CMAKE_CURRENT_SOURCE_DIR}/mocks/inc
+                       ${FW_ROOT}/soc/ra8/inc ${FW_ROOT}/libs/ra8_hal/inc ${CMAKE_CURRENT_SOURCE_DIR}/mocks/inc
 )
 if(REFLOW_USE_LITEHTML)
   target_link_libraries(test_ra8_npu PRIVATE litehtml gumbo)
@@ -65,7 +65,7 @@ target_include_directories(
   test_ra8_npu_loader
   PRIVATE ${RA8_TEST_SHARED_INCLUDE_DIRS}
           ${FW_ROOT}/libs/ra8_core/inc
-          ${FW_ROOT}/libs/ra8_hal/inc
+          ${FW_ROOT}/soc/ra8/inc ${FW_ROOT}/libs/ra8_hal/inc
           ${FW_ROOT}/tools/vela/generated
           ${CMAKE_CURRENT_SOURCE_DIR}/mocks/inc
 )
@@ -165,7 +165,7 @@ else()
   target_include_directories(
     test_ra8_tflm_op_subset
     PRIVATE ${RA8_TEST_SHARED_INCLUDE_DIRS} ${FW_ROOT}/libs/ra8_core/inc
-            ${FW_ROOT}/libs/ra8_hal/inc
+            ${FW_ROOT}/soc/ra8/inc ${FW_ROOT}/libs/ra8_hal/inc
   )
   target_include_directories(
     test_ra8_tflm_op_subset SYSTEM
@@ -213,7 +213,7 @@ else()
   target_include_directories(
     test_ra8_tflm_interpreter
     PRIVATE ${RA8_TEST_SHARED_INCLUDE_DIRS} ${FW_ROOT}/libs/ra8_core/inc
-            ${FW_ROOT}/libs/ra8_hal/inc
+            ${FW_ROOT}/soc/ra8/inc ${FW_ROOT}/libs/ra8_hal/inc
   )
   target_include_directories(
     test_ra8_tflm_interpreter SYSTEM

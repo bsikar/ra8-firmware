@@ -384,6 +384,7 @@ pub const cross_include_dirs = [_][]const u8{
     "arch/armv8m/inc",
     "arch",
     "libs/ra8_core/inc",
+    "soc/ra8/inc",
     "libs/ra8_hal/inc",
     "libs/ra8_net_pal/inc",
     "libs/ra8_usb_pal/inc",

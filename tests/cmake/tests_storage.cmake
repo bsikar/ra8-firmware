@@ -47,7 +47,7 @@ target_link_libraries(test_ra8_fs_exfat PRIVATE ra8_zig::ra8_fs)
 target_compile_options(test_ra8_fs_exfat PRIVATE -Wall -Wextra)
 target_include_directories(
   test_ra8_fs_exfat PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/support/inc ${FW_ROOT}/libs/ra8_fs/inc
-                            ${FW_ROOT}/libs/ra8_core/inc ${FW_ROOT}/libs/ra8_hal/inc
+                            ${FW_ROOT}/libs/ra8_core/inc ${FW_ROOT}/soc/ra8/inc ${FW_ROOT}/libs/ra8_hal/inc
 )
 target_compile_definitions(test_ra8_fs_exfat PRIVATE RA8_EXFAT_FIXTURE="${RA8_EXFAT_FIXTURE_IMG}")
 add_test(NAME test_ra8_fs_exfat COMMAND test_ra8_fs_exfat)
@@ -93,7 +93,7 @@ target_include_directories(
           ${FW_ROOT}/libs/ra8_cache_store/inc
           ${FW_ROOT}/libs/ra8_cache_store/src
           ${FW_ROOT}/libs/ra8_core/inc
-          ${FW_ROOT}/libs/ra8_hal/inc
+          ${FW_ROOT}/soc/ra8/inc ${FW_ROOT}/libs/ra8_hal/inc
           ${FW_ROOT}/libs/ra8_mem/inc
           ${_ra8_levelx_dir}/common/inc
           ${CMAKE_CURRENT_SOURCE_DIR}/mocks/inc
@@ -127,7 +127,7 @@ target_include_directories(
           ${FW_ROOT}/port/levelx/inc
           ${FW_ROOT}/libs/ra8_fs/inc
           ${FW_ROOT}/libs/ra8_core/inc
-          ${FW_ROOT}/libs/ra8_hal/inc
+          ${FW_ROOT}/soc/ra8/inc ${FW_ROOT}/libs/ra8_hal/inc
           ${_ra8_levelx_dir}/common/inc
           ${CMAKE_CURRENT_SOURCE_DIR}/mocks/inc
 )
@@ -164,7 +164,7 @@ target_include_directories(
           ${FW_ROOT}/libs/if/inc
           ${FW_ROOT}/libs/if_ra8_vfs/inc
           ${FW_ROOT}/libs/ra8_core/inc
-          ${FW_ROOT}/libs/ra8_hal/inc
+          ${FW_ROOT}/soc/ra8/inc ${FW_ROOT}/libs/ra8_hal/inc
           ${_ra8_levelx_dir}/common/inc
           ${CMAKE_CURRENT_SOURCE_DIR}/mocks/inc
 )
@@ -196,7 +196,7 @@ target_include_directories(
           ${FW_ROOT}/libs/if/inc
           ${FW_ROOT}/libs/if_ra8_vfs/inc
           ${FW_ROOT}/libs/ra8_core/inc
-          ${FW_ROOT}/libs/ra8_hal/inc
+          ${FW_ROOT}/soc/ra8/inc ${FW_ROOT}/libs/ra8_hal/inc
 )
 add_test(NAME test_vfs_port_demo_consumer COMMAND test_vfs_port_demo_consumer)
 
@@ -241,7 +241,7 @@ target_include_directories(
           # instead of a clang-diagnostic-error. The extra dirs are harmless to the
           # actual test build.
           ${FW_ROOT}/libs/ra8_core/inc
-          ${FW_ROOT}/libs/ra8_hal/inc
+          ${FW_ROOT}/soc/ra8/inc ${FW_ROOT}/libs/ra8_hal/inc
           ${FW_ROOT}/libs/ra8_net_pal/inc
           ${FW_ROOT}/libs/ra8_modem_at/inc
           ${FW_ROOT}/libs/ra8_usb_pal/inc

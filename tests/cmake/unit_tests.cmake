@@ -94,7 +94,7 @@ function(ra8_add_test name src_file)
     PRIVATE ${_ra8_test_include_dirs}
             ${FW_ROOT}/libs/ra8_core/inc
             ${FW_ROOT}/apps/shared_libs/xml/inc
-            ${FW_ROOT}/libs/ra8_hal/inc
+            ${FW_ROOT}/soc/ra8/inc ${FW_ROOT}/libs/ra8_hal/inc
             ${FW_ROOT}/libs/ra8_jpeg/inc
             ${FW_ROOT}/libs/ra8_net_pal/inc
             ${FW_ROOT}/libs/ra8_modem_at/inc

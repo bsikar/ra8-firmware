@@ -179,7 +179,7 @@ pub const threadx = Middleware{
     // tx_systick_retune.c reprograms SysTick from the live CGC clock, so the
     // middleware's own TUs need the first-party headers. PRIVATE: the symbols
     // resolve at final-app link time against ra8_core / ra8_hal.
-    .private_include_dirs = &.{ "arch/armv8m/inc", "arch", "libs/ra8_core/inc", "libs/ra8_hal/inc" },
+    .private_include_dirs = &.{ "arch/armv8m/inc", "arch", "libs/ra8_core/inc", "soc/ra8/inc", "libs/ra8_hal/inc" },
     // fw_os_threadx.c binds the libs/if `fw_os` contract onto ThreadX and
     // ra8_threadx.h takes a `fw_clock_t*` in its own API, so the seam's headers
     // are this target's public interface, not an implementation detail.

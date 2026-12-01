@@ -119,8 +119,8 @@ Three things that look like they belong here and do not:
   owns the CPU-side controller (NVIC); the SoC owns what feeds it.
 - **The peripheral IRQ count and the option bytes.** The arch supplies the fixed
   core slots of the trap table; how many peripheral vectors follow is a SoC fact.
-- **Register layouts.** The 62 `ra8_*_regs.h` headers in `libs/ra8_hal/inc/` are
-  SoC data and move to `soc/<sil>/` under the same issue, not here.
+- **Register layouts.** The 66 `ra8_*_regs.h` headers now live in
+  `soc/ra8/inc/` (un-fused from `libs/ra8_hal/inc/` under RA8FW-300), not here.
 
 ## The four genuinely un-portable leaves
 

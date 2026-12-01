@@ -149,6 +149,7 @@ target_include_directories(
 target_include_directories(
   tflite_micro_objs PRIVATE ${_RA8_TFLM_REPO_ROOT}/arch/armv8m/inc
                             ${_RA8_TFLM_REPO_ROOT}/libs/ra8_core/inc
+                            ${_RA8_TFLM_REPO_ROOT}/soc/ra8/inc
                             ${_RA8_TFLM_REPO_ROOT}/libs/ra8_hal/inc
 )
 

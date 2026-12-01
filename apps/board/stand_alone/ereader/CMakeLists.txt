@@ -406,7 +406,7 @@ ra8_add_ns_image(
   ${RA8_REPO_ROOT}/libs/ra8_jpeg/inc
   ${RA8_REPO_ROOT}/apps/shared_libs/webp/inc
   ${RA8_REPO_ROOT}/apps/shared_libs/third_party/stb
-  ${RA8_REPO_ROOT}/libs/ra8_hal/inc
+  ${RA8_REPO_ROOT}/soc/ra8/inc ${RA8_REPO_ROOT}/libs/ra8_hal/inc
   ${RA8_REPO_ROOT}/libs/ra8_nsc/inc
   ${RA8_REPO_ROOT}/libs/ra8_board_ek_ra8d2/inc
   ${RA8_REPO_ROOT}/libs/ra8_wdt_supervisor/inc
@@ -523,7 +523,7 @@ ra8_add_cpu1_image(
   PARENT ra8d2-ereader
   NAME ra8d2-ereader_cpu1
   SOURCES src/cpu1_main.c
-  INCLUDES ${CMAKE_CURRENT_SOURCE_DIR}/inc ${RA8_REPO_ROOT}/libs/ra8_hal/inc
+  INCLUDES ${CMAKE_CURRENT_SOURCE_DIR}/inc ${RA8_REPO_ROOT}/soc/ra8/inc ${RA8_REPO_ROOT}/libs/ra8_hal/inc
 )
 
 if(TARGET ra8d2-ereader_cpu1.elf)

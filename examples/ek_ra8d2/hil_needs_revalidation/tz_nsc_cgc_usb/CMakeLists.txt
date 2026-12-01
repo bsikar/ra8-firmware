@@ -130,7 +130,7 @@ ra8_add_ns_image(
   ${CMAKE_CURRENT_SOURCE_DIR}/src
   ${RA8_REPO_ROOT}/arch/armv8m/inc
   ${RA8_REPO_ROOT}/libs/ra8_core/inc
-  ${RA8_REPO_ROOT}/libs/ra8_hal/inc
+  ${RA8_REPO_ROOT}/soc/ra8/inc ${RA8_REPO_ROOT}/libs/ra8_hal/inc
   ${RA8_REPO_ROOT}/libs/ra8_nsc/inc
   LINK_LIBS
   threadx_ns

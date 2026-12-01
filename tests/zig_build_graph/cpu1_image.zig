@@ -201,6 +201,7 @@ pub fn includeDirs(allocator: std.mem.Allocator, app: App, image: Cpu1Image) []c
     out.append(allocator, "arch/armv8m/inc") catch @panic("OOM");
     out.append(allocator, "arch") catch @panic("OOM");
     out.append(allocator, "libs/ra8_core/inc") catch @panic("OOM");
+    out.append(allocator, "soc/ra8/inc") catch @panic("OOM");
     out.append(allocator, "libs/ra8_hal/inc") catch @panic("OOM");
     if (image.board_include_dir) {
         out.append(allocator, join(allocator, app.board, "inc")) catch @panic("OOM");
