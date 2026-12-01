@@ -535,6 +535,7 @@ pub const cross_apps = [_]CrossApp{
             .include_dirs = &.{
                 "arch/armv8m/inc",
                 "libs/ra8_core/inc",
+                "soc/ra8/inc",
                 "libs/ra8_hal/inc",
                 "libs/ra8_nsc/inc",
                 "port/usbx/inc",

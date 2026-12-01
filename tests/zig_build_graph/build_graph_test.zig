@@ -404,7 +404,8 @@ test "a middleware's include path is its own, not the app's" {
     try std.testing.expectEqualStrings("arch/armv8m/inc", dirs[0]);
     try std.testing.expectEqualStrings("arch", dirs[1]);
     try std.testing.expectEqualStrings("libs/ra8_core/inc", dirs[2]);
-    try std.testing.expectEqualStrings("libs/ra8_hal/inc", dirs[3]);
+    try std.testing.expectEqualStrings("soc/ra8/inc", dirs[3]);
+    try std.testing.expectEqualStrings("libs/ra8_hal/inc", dirs[4]);
     try std.testing.expectEqualStrings("port/threadx/inc", dirs[dirs.len - 1]);
 
     // No app directory, no board, no PAL: the middleware is built once and is

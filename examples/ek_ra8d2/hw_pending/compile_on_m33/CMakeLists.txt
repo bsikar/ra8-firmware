@@ -65,7 +65,7 @@ ra8_add_cpu1_image(
   NAME compile_on_m33_cpu1
   SOURCES src/cpu1_main.c
   INCLUDES ${RA8_REPO_ROOT}/apps/shared_libs/book/inc
-           ${RA8_REPO_ROOT}/libs/ra8_hal/inc
+           ${RA8_REPO_ROOT}/soc/ra8/inc ${RA8_REPO_ROOT}/libs/ra8_hal/inc
            ${RA8_REPO_ROOT}/apps/shared_libs/rabook_compile/inc
            ${RA8_REPO_ROOT}/apps/shared_libs/epub/inc
            ${RA8_REPO_ROOT}/apps/shared_libs/epub/src

@@ -414,6 +414,7 @@ macro(ra8_add_app)
             ${RA8_REPO_ROOT}/arch/armv8m/inc
             ${RA8_REPO_ROOT}/arch
             ${RA8_REPO_ROOT}/libs/ra8_core/inc
+            ${RA8_REPO_ROOT}/soc/ra8/inc
             ${RA8_REPO_ROOT}/libs/ra8_hal/inc
             ${RA8_REPO_ROOT}/libs/ra8_net_pal/inc
             ${RA8_REPO_ROOT}/libs/ra8_usb_pal/inc
@@ -764,6 +765,7 @@ function(ra8_add_cpu1_image)
             ${RA8_REPO_ROOT}/arch/armv8m/inc
             ${RA8_REPO_ROOT}/arch
             ${RA8_REPO_ROOT}/libs/ra8_core/inc
+            ${RA8_REPO_ROOT}/soc/ra8/inc
             ${RA8_REPO_ROOT}/libs/ra8_hal/inc
             ${_ra8_board_dir}/inc
             ${C1_INCLUDES}

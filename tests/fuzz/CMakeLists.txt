@@ -149,7 +149,7 @@ foreach(_t ${RA8_FUZZ_TARGETS})
   target_include_directories(
     ${_t}
     PRIVATE ${FW_ROOT}/libs/ra8_core/inc
-            ${FW_ROOT}/libs/ra8_hal/inc
+            ${FW_ROOT}/soc/ra8/inc ${FW_ROOT}/libs/ra8_hal/inc
             ${FW_ROOT}/libs/ra8_modem_at/inc
             ${FW_ROOT}/libs/ra8_net_pal/inc
             ${FW_ROOT}/apps/shared_libs/epub/inc

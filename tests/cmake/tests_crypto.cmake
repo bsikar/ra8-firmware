@@ -43,7 +43,7 @@ add_executable(
 )
 target_include_directories(
   test_mbedtls_psa_rng PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/support/inc ${FW_ROOT}/libs/ra8_core/inc
-                               ${FW_ROOT}/libs/ra8_hal/inc
+                               ${FW_ROOT}/soc/ra8/inc ${FW_ROOT}/libs/ra8_hal/inc
 )
 include(${FW_ROOT}/cmake/tf_psa_crypto.cmake)
 ra8_tf_psa_crypto_paths(_RA8_TFPSA_KAT)

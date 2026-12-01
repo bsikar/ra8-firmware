@@ -36,7 +36,7 @@ foreach(_t ${RA8_BENCH_TARGETS})
     ${_t}
     PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/inc
             ${FW_ROOT}/libs/ra8_core/inc
-            ${FW_ROOT}/libs/ra8_hal/inc
+            ${FW_ROOT}/soc/ra8/inc ${FW_ROOT}/libs/ra8_hal/inc
             ${FW_ROOT}/libs/ra8_gfx/inc
             ${CMAKE_CURRENT_SOURCE_DIR}/../mocks/inc
   )

@@ -128,6 +128,7 @@
         "build.zig",
         "build.zig.zon",
         "arch",
+        "soc",
         "libs",
         "tests",
         // What build.zig reads when this package is somebody's dependency:

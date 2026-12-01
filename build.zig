@@ -373,8 +373,8 @@ pub fn build(b: *std.Build) void {
     tm_parity_module.addAnonymousImport("ra8_device_h", .{ .root_source_file = b.path("libs/ra8_core/inc/ra8_device.h") });
     tm_parity_module.addAnonymousImport("ra8_seam_symbols_h", .{ .root_source_file = b.path("libs/ra8_core/inc/ra8_seam_symbols.h") });
     tm_parity_module.addAnonymousImport("ra8_target_model_h", .{ .root_source_file = b.path("libs/ra8_hal/inc/ra8_target_model.h") });
-    tm_parity_module.addAnonymousImport("ra8_system_regs_h", .{ .root_source_file = b.path("libs/ra8_hal/inc/ra8_system_regs.h") });
-    tm_parity_module.addAnonymousImport("ra8_reset_regs_h", .{ .root_source_file = b.path("libs/ra8_hal/inc/ra8_reset_regs.h") });
+    tm_parity_module.addAnonymousImport("ra8_system_regs_h", .{ .root_source_file = b.path("soc/ra8/inc/ra8_system_regs.h") });
+    tm_parity_module.addAnonymousImport("ra8_reset_regs_h", .{ .root_source_file = b.path("soc/ra8/inc/ra8_reset_regs.h") });
     zig_test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = tm_parity_module })).step);
 
     const core_artifact_name: []const u8 =
