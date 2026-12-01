@@ -99,6 +99,21 @@ test "irq lock and unlock nest on host" {
     arch_abi.arch_irq_unlock(outer);
 }
 
+test "arch_irq_* NVIC operations are host-safe and bounds-checked" {
+    arch_abi.arch_irq_enable(5);
+    arch_abi.arch_irq_set_priority(5, 0x30);
+    arch_abi.arch_irq_set_pending(5);
+    try testing.expect(!arch_abi.arch_irq_is_active(5));
+    arch_abi.arch_irq_disable(5);
+
+    // Out-of-range IRQ numbers must be ignored without faulting.
+    arch_abi.arch_irq_enable(nvic.limits.max_irq);
+    arch_abi.arch_irq_disable(nvic.limits.max_irq + 1);
+    arch_abi.arch_irq_set_priority(nvic.limits.max_irq, 0x10);
+    arch_abi.arch_irq_set_pending(nvic.limits.max_irq);
+    try testing.expect(!arch_abi.arch_irq_is_active(nvic.limits.max_irq));
+}
+
 test "barriers and atomics operate cleanly on host" {
     arch_abi.arch_barrier_data_sync();
     arch_abi.arch_barrier_mem();

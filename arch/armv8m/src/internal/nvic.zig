@@ -6,6 +6,14 @@
 //! Arm v8-M ARM B3.4 "Nested Vectored Interrupt Controller": the CPU-side
 //! interrupt controller at 0xE000E100..0xE000E7FF. The SoC event router
 //! (ICU / ELC) stays in ra8_hal; this module owns only the core NVIC lines.
+//!
+//! On freestanding Armv8-M targets, operations access the architectural SCS
+//! MMIO registers directly. On host builds, operations use an in-memory state
+//! table so host tests can exercise `arch_irq_*` without unmapped MMIO faults.
+
+const builtin = @import("builtin");
+
+const on_target = builtin.target.os.tag == .freestanding and builtin.cpu.arch == .thumb;
 
 /// Base addresses of the NVIC register banks in the System Control Space.
 pub const addr = struct {
@@ -25,8 +33,17 @@ pub const addr = struct {
 /// on RA8D2 CPU0 and CPU1).
 pub const limits = struct {
     pub const max_irq: u32 = 480;
+    pub const bank_words: usize = max_irq / 32;
     pub const priority_bits: u8 = 4;
     pub const priority_shift: u3 = 8 - priority_bits;
+};
+
+/// Host-only simulated NVIC state for off-target builds and unit tests.
+const HostState = struct {
+    var enabled: [limits.bank_words]u32 = @splat(0);
+    var pending: [limits.bank_words]u32 = @splat(0);
+    var active: [limits.bank_words]u32 = @splat(0);
+    var priority: [limits.max_irq]u8 = @splat(0);
 };
 
 /// Word offset from a bit-bank base (ISER/ICER/ISPR/IABR) for `irq`.
@@ -58,30 +75,50 @@ fn reg8(address: usize) *volatile u8 {
 
 pub fn enable(irq: u32) void {
     if (irq >= limits.max_irq) return;
-    // Arm v8-M ARM B3.4.3 "NVIC_ISERn"
-    reg32(addr.iser_base + wordOffset(irq)).* = bitMask(irq);
+    if (comptime on_target) {
+        // Arm v8-M ARM B3.4.3 "NVIC_ISERn"
+        reg32(addr.iser_base + wordOffset(irq)).* = bitMask(irq);
+    } else {
+        HostState.enabled[irq >> 5] |= bitMask(irq);
+    }
 }
 
 pub fn disable(irq: u32) void {
     if (irq >= limits.max_irq) return;
-    // Arm v8-M ARM B3.4.4 "NVIC_ICERn"
-    reg32(addr.icer_base + wordOffset(irq)).* = bitMask(irq);
+    if (comptime on_target) {
+        // Arm v8-M ARM B3.4.4 "NVIC_ICERn"
+        reg32(addr.icer_base + wordOffset(irq)).* = bitMask(irq);
+    } else {
+        HostState.enabled[irq >> 5] &= ~bitMask(irq);
+    }
 }
 
 pub fn setPending(irq: u32) void {
     if (irq >= limits.max_irq) return;
-    // Arm v8-M ARM B3.4.5 "NVIC_ISPRn"
-    reg32(addr.ispr_base + wordOffset(irq)).* = bitMask(irq);
+    if (comptime on_target) {
+        // Arm v8-M ARM B3.4.5 "NVIC_ISPRn"
+        reg32(addr.ispr_base + wordOffset(irq)).* = bitMask(irq);
+    } else {
+        HostState.pending[irq >> 5] |= bitMask(irq);
+    }
 }
 
 pub fn isActive(irq: u32) bool {
     if (irq >= limits.max_irq) return false;
-    // Arm v8-M ARM B3.4.7 "NVIC_IABRn"
-    return (reg32(addr.iabr_base + wordOffset(irq)).* & bitMask(irq)) != 0;
+    if (comptime on_target) {
+        // Arm v8-M ARM B3.4.7 "NVIC_IABRn"
+        return (reg32(addr.iabr_base + wordOffset(irq)).* & bitMask(irq)) != 0;
+    } else {
+        return (HostState.active[irq >> 5] & bitMask(irq)) != 0;
+    }
 }
 
 pub fn setPriority(irq: u32, priority: u32) void {
     if (irq >= limits.max_irq) return;
-    // Arm v8-M ARM B3.4.8 "NVIC_IPRn"
-    reg8(addr.ipr_base + @as(usize, irq)).* = encodePriority(priority);
+    if (comptime on_target) {
+        // Arm v8-M ARM B3.4.8 "NVIC_IPRn"
+        reg8(addr.ipr_base + @as(usize, irq)).* = encodePriority(priority);
+    } else {
+        HostState.priority[irq] = encodePriority(priority);
+    }
 }
