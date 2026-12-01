@@ -198,6 +198,8 @@ pub fn includeDirs(allocator: std.mem.Allocator, app: App, image: Cpu1Image) []c
     var out: std.ArrayList([]const u8) = .empty;
     out.append(allocator, join(allocator, app.dir, "inc")) catch @panic("OOM");
     out.append(allocator, join(allocator, app.dir, "src")) catch @panic("OOM");
+    out.append(allocator, "arch/armv8m/inc") catch @panic("OOM");
+    out.append(allocator, "arch") catch @panic("OOM");
     out.append(allocator, "libs/ra8_core/inc") catch @panic("OOM");
     out.append(allocator, "libs/ra8_hal/inc") catch @panic("OOM");
     if (image.board_include_dir) {
@@ -244,6 +246,8 @@ pub const Options = struct {
     /// refuses to run without it, the same way the NS image treats the
     /// kernel's archive.
     core_archive: ?std.Build.LazyPath = null,
+    /// ra8_arch's archive built for cortex_m33 alongside ra8_core.
+    arch_archive: ?std.Build.LazyPath = null,
     /// The archives of `image.uses`, from `cpu1_threadx.archives`, in order.
     /// Empty on the compile-database path.
     middleware_archives: []const std.Build.LazyPath = &.{},
@@ -345,6 +349,7 @@ pub fn add(b: *std.Build, step: *std.Build.Step, options: Options) std.Build.Laz
     link.addArgs(middleware.appLinkOptions(b.allocator, cpu1_threadx.resolve(b.allocator, options.image.uses)));
     for (options.zig_archives) |archive| link.addFileArg(archive);
     link.addFileArg(options.core_archive orelse @panic("ra8: the CPU1 link needs ra8_core's archive built for cortex_m33"));
+    if (options.arch_archive) |arch| link.addFileArg(arch);
 
     const hex = objcopyTo(b, options.objcopy, "ihex", elf, b.fmt("{s}.hex", .{name}));
     const bin = objcopyTo(b, options.objcopy, "binary", elf, b.fmt("{s}.bin", .{name}));

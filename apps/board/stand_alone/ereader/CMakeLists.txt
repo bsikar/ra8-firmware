@@ -398,6 +398,7 @@ ra8_add_ns_image(
   INCLUDES
   ${CMAKE_CURRENT_SOURCE_DIR}/inc
   ${CMAKE_CURRENT_SOURCE_DIR}/src
+  ${RA8_REPO_ROOT}/arch/armv8m/inc
   ${RA8_REPO_ROOT}/libs/ra8_core/inc
   ${RA8_REPO_ROOT}/libs/ra8_ui/inc
   ${RA8_REPO_ROOT}/libs/ra8_mem/inc

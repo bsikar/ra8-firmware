@@ -94,6 +94,7 @@ if(CMAKE_C_COMPILER_ID STREQUAL "GNU" AND CMAKE_SYSTEM_NAME STREQUAL "Generic")
     ${CPU1_NAME}.elf
     PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/inc
             ${CMAKE_CURRENT_SOURCE_DIR}/src
+            ${RA8_REPO_ROOT}/arch/armv8m/inc
             ${RA8_REPO_ROOT}/libs/ra8_core/inc
             ${RA8_REPO_ROOT}/libs/ra8_hal/inc
             ${_ra8_board_dir}/inc

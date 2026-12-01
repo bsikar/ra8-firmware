@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI membrane for `libs/ra8_core/inc/ra8_systick.h`.
+//! C ABI membrane for `arch/armv8m/inc/ra8_systick.h`.
 //!
 //! The arithmetic behind this file deals in Zig errors and the register
 //! window deals in named registers. This one maps them onto the `ra8_err_t`

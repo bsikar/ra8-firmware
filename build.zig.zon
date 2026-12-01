@@ -11,6 +11,7 @@
         .ra8_epd_cal = .{ .path = "libs/ra8_epd_cal" },
         .ra8_imgdec = .{ .path = "libs/ra8_imgdec" },
         .unarch = .{ .path = "apps/shared_libs/unarch" },
+        .ra8_arch = .{ .path = "arch/armv8m" },
         .ra8_core = .{ .path = "libs/ra8_core" },
         .ra8_board_ek_ra8d2 = .{ .path = "libs/ra8_board_ek_ra8d2" },
         .ra8_board_ra8p1 = .{ .path = "libs/ra8_board_ra8p1" },
@@ -126,6 +127,7 @@
     .paths = .{
         "build.zig",
         "build.zig.zon",
+        "arch",
         "libs",
         "tests",
         // What build.zig reads when this package is somebody's dependency:

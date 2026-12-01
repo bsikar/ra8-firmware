@@ -98,14 +98,14 @@ test "the second image's include path is the narrow one, not the app's" {
     const image = dual_core_app.cpu1 orelse return error.MissingCpu1Image;
     const dirs = cpu1.includeDirs(allocator, app, image);
     defer allocator.free(dirs);
-    defer for ([_]usize{ 0, 1, 4 }) |owned| allocator.free(dirs[owned]);
+    defer for ([_]usize{ 0, 1, 6 }) |owned| allocator.free(dirs[owned]);
 
-    try std.testing.expectEqual(@as(usize, 5), dirs.len);
+    try std.testing.expectEqual(@as(usize, 7), dirs.len);
     try std.testing.expectEqualStrings(
         "examples/ek_ra8d2/hw_validated/hil/cpu1_pingpong/inc",
         dirs[0],
     );
-    try std.testing.expectEqualStrings("libs/ra8_board_ek_ra8d2/inc", dirs[4]);
+    try std.testing.expectEqualStrings("libs/ra8_board_ek_ra8d2/inc", dirs[6]);
 
     // Only freestanding-clean headers may be reached from a Cortex-M33 TU, so
     // the four library directories the M85 image carries are absent here.
@@ -128,15 +128,15 @@ test "the second image's board include directory is per-app, and both apps are i
     defer allocator.free(dirs);
     defer for ([_]usize{ 0, 1 }) |owned| allocator.free(dirs[owned]);
 
-    // Four directories, stopping before the board layer, where the other
-    // dual-core app carries five. Nothing on disk says which; it is the one
+    // Six directories, stopping before the board layer, where the other
+    // dual-core app carries seven. Nothing on disk says which; it is the one
     // difference between two hand-rolled CPU1 targets.
-    try std.testing.expectEqual(@as(usize, 4), dirs.len);
+    try std.testing.expectEqual(@as(usize, 6), dirs.len);
     try std.testing.expectEqualStrings(
         "examples/ek_ra8d2/hil_needs_revalidation/cpu1_pingpong_ipc/inc",
         dirs[0],
     );
-    try std.testing.expectEqualStrings("libs/ra8_hal/inc", dirs[3]);
+    try std.testing.expectEqualStrings("libs/ra8_hal/inc", dirs[5]);
     try std.testing.expect(indexOf(dirs, "libs/ra8_board_ek_ra8d2/inc") == null);
 
     // The other arm, on the app that keeps it.

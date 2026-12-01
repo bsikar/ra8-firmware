@@ -113,7 +113,7 @@ if(CMAKE_C_COMPILER_ID STREQUAL "GNU" AND CMAKE_SYSTEM_NAME STREQUAL "Generic")
   )
   target_include_directories(
     ${CPU1_NAME}.elf PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/inc ${CMAKE_CURRENT_SOURCE_DIR}/src
-                             ${RA8_REPO_ROOT}/libs/ra8_core/inc ${RA8_REPO_ROOT}/libs/ra8_hal/inc
+                             ${RA8_REPO_ROOT}/arch/armv8m/inc ${RA8_REPO_ROOT}/libs/ra8_core/inc ${RA8_REPO_ROOT}/libs/ra8_hal/inc
   )
   set_target_properties(${CPU1_NAME}.elf PROPERTIES LINK_DEPENDS ${CPU1_LINKER_SCRIPT})
   add_custom_command(

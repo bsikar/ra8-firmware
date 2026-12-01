@@ -94,11 +94,28 @@ add_custom_target(threadx_ns_zig_ra8_core DEPENDS ${_ra8_core_ns_archive})
 add_dependencies(threadx_ns threadx_ns_zig_ra8_core)
 target_link_libraries(threadx_ns INTERFACE ${_ra8_core_ns_archive})
 
+ra8_zig_archive_for_cpu(
+  _ra8_arch_ns_archive
+  LIB
+  ra8_arch
+  DIR
+  arch/armv8m
+  CPU
+  cortex_m85
+  FLOAT
+  hard
+)
+add_custom_target(threadx_ns_zig_ra8_arch DEPENDS ${_ra8_arch_ns_archive})
+add_dependencies(threadx_ns threadx_ns_zig_ra8_arch)
+target_link_libraries(threadx_ns INTERFACE ${_ra8_arch_ns_archive})
+
 target_include_directories(
   threadx_ns SYSTEM PUBLIC "${RA8_THREADX_ROOT}/common/inc" "${RA8_THREADX_M85_GNU}/inc"
 )
 target_include_directories(threadx_ns PUBLIC "${RA8_THREADX_PORT_DIR}/inc")
-target_include_directories(threadx_ns PRIVATE "${RA8_REPO_ROOT}/libs/ra8_core/inc")
+target_include_directories(
+  threadx_ns PRIVATE "${RA8_REPO_ROOT}/arch/armv8m/inc" "${RA8_REPO_ROOT}/libs/ra8_core/inc"
+)
 
 # fw_os_threadx.c binds the libs/if `fw_os` port contract onto ThreadX, the
 # same unit cmake/threadx.cmake compiles for the Secure world, so this target

@@ -331,6 +331,8 @@ pub const Context = struct {
     /// kernel, which is the order ld needs: the undefined memcpy comes out of
     /// libthreadx_ns.a and is satisfied by an archive that follows it.
     core_archive: ?std.Build.LazyPath = null,
+    /// ra8_arch's archive, linked alongside ra8_core.
+    arch_archive: ?std.Build.LazyPath = null,
     /// One archive per `NsImage.zig_libraries` entry, same order. They sit
     /// between the kernel and ra8_core on the link line, as the app's
     /// CMakeLists orders its calls, because they reference ra8_core (the
@@ -481,6 +483,7 @@ pub fn add(b: *std.Build, arm_step: *std.Build.Step, ctx: Context) void {
     }
     for (ctx.library_archives) |archive| link.addFileArg(archive);
     link.addFileArg(ctx.core_archive orelse @panic("ra8: the NS link needs ra8_core's archive"));
+    if (ctx.arch_archive) |arch| link.addFileArg(arch);
 
     const bin = objcopyTo(b, ctx, "binary", &.{}, elf, b.fmt("{s}.bin", .{image.name}));
     const ns_hex = objcopyTo(b, ctx, "ihex", &.{}, elf, b.fmt("{s}.hex", .{image.name}));

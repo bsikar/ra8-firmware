@@ -265,6 +265,18 @@ macro(_ra8_app_collect_sources)
     "${_ra8_lib_core}"
     "${_ra8_core_zig}"
   )
+  set(_ra8_arch_path "${RA8_REPO_ROOT}/arch/armv8m")
+  set(_ra8_arch_zig "")
+  if(EXISTS "${_ra8_arch_path}/build.zig")
+    set(_ra8_arch_zig "ra8_arch|${_ra8_arch_path}")
+  endif()
+  _ra8_app_require_compilable_lib(
+    ra8_arch
+    "${_ra8_arch_path}"
+    "links ra8_arch into every app"
+    ""
+    "${_ra8_arch_zig}"
+  )
   file(GLOB_RECURSE _ra8_lib_hal CONFIGURE_DEPENDS ${RA8_REPO_ROOT}/libs/ra8_hal/src/*.c)
   set(_ra8_hal_zig "")
   if(EXISTS "${RA8_REPO_ROOT}/libs/ra8_hal/build.zig")
@@ -398,6 +410,9 @@ macro(_ra8_app_collect_sources)
   # silently discarded.
   if(_ra8_core_zig)
     list(APPEND _ra8_lib_zig "${_ra8_core_zig}")
+  endif()
+  if(_ra8_arch_zig)
+    list(APPEND _ra8_lib_zig "${_ra8_arch_zig}")
   endif()
   # Universal archives, registered here, not via the LIBS loop below (named libraries
   # only): ra8_secure_app (no C left) and ra8_hal, mid-port (RA8FW-497).

@@ -119,7 +119,8 @@ add_library(
 # ra8_core, which every ThreadX app already links. It no longer names the
 # chip's clock tree at all (issue RA8FW-299).
 target_include_directories(
-  threadx PRIVATE "${RA8_REPO_ROOT}/libs/ra8_core/inc" "${RA8_REPO_ROOT}/libs/ra8_hal/inc"
+  threadx PRIVATE "${RA8_REPO_ROOT}/arch/armv8m/inc" "${RA8_REPO_ROOT}/arch"
+                  "${RA8_REPO_ROOT}/libs/ra8_core/inc" "${RA8_REPO_ROOT}/libs/ra8_hal/inc"
 )
 
 # fw_os_threadx.c binds the libs/if `fw_os` port contract onto ThreadX, and

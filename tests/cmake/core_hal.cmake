@@ -109,7 +109,9 @@ ra8_target_enable_project_warnings(ra8_core_hal STACK_USAGE_BYTES 0)
 target_compile_options(ra8_core_hal PRIVATE)
 target_include_directories(
   ra8_core_hal
-  PUBLIC ${FW_ROOT}/libs/ra8_core/inc
+  PUBLIC ${FW_ROOT}/arch/armv8m/inc
+         ${FW_ROOT}/arch
+         ${FW_ROOT}/libs/ra8_core/inc
          ${FW_ROOT}/apps/shared_libs/xml/inc
          ${FW_ROOT}/libs/ra8_hal/inc
          ${FW_ROOT}/libs/ra8_jpeg/inc
