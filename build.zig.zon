@@ -32,6 +32,7 @@
         .ra8_fs = .{ .path = "libs/ra8_fs" },
         .ra8_rpc = .{ .path = "libs/ra8_rpc" },
         .ra8_rpc_tx = .{ .path = "libs/ra8_rpc_tx" },
+        .ra8_target_model = .{ .path = "libs/ra8_target_model" },
         .ra8_app = .{ .path = "libs/ra8_app" },
         .ra8_nsc = .{ .path = "libs/ra8_nsc" },
         .ra8_gfx = .{ .path = "libs/ra8_gfx" },
