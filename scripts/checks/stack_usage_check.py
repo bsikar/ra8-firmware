@@ -47,6 +47,7 @@ import re
 import sys
 import tempfile
 from collections import defaultdict
+from dataclasses import dataclass
 from pathlib import Path
 
 DEFAULT_FRAME_LIMIT = 2048
@@ -73,8 +74,9 @@ CRITICAL_MODULES = (
 # appeared enforced.
 #
 # The floor makes a degraded enumeration read as FAILURE, never as an
-# improvement -- the same shape as check_lint_coverage.py's FILE_FLOOR and
-# check_annotations.py's MIN_CALL_RESOLUTION. Below it the gate exits non-zero
+# improvement -- the same shape as the FILE_FLOOR floor in the retired
+# lint-coverage gate and the MIN_CALL_RESOLUTION floor in the retired
+# annotation gate. Below it the gate exits non-zero
 # and says the sweep collapsed.
 #
 # Calibrated against a full cross-build: the `build-cross` gate runs
@@ -165,6 +167,7 @@ _SU_LINE = re.compile(
 )
 
 
+@dataclass(slots=True)
 class StackEntry:
     """One function's stack frame, as reported by a single line of a .su file.
 
@@ -173,24 +176,12 @@ class StackEntry:
     precisely so that a critical-path frame is caught wherever it was built.
     """
 
-    __slots__ = ("app", "bytes_", "func", "qualifier", "su_file", "tu")
-
-    def __init__(  # noqa: PLR0913  # data class init, all fields are required
-        self,
-        app: str,
-        tu: str,
-        func: str,
-        bytes_: int,
-        qualifier: str,
-        su_file: Path,
-    ) -> None:
-        """Record one parsed .su line; every field is required and none is derived."""
-        self.app = app
-        self.tu = tu
-        self.func = func
-        self.bytes_ = bytes_
-        self.qualifier = qualifier
-        self.su_file = su_file
+    app: str
+    tu: str
+    func: str
+    bytes_: int
+    qualifier: str
+    su_file: Path
 
     @property
     def is_dynamic(self) -> bool:

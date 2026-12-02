@@ -30,7 +30,7 @@ ra8_add_app(
   NAME tz_threadx_demo BOOT_PROFILE ns_usb_handoff
   STACK_BYTES 2200
   DESCRIPTION "TrustZone ThreadX Demo (Secure side)" AUX_SRCS src/ns_main.c
-  LIBS ra8_tz_secure_boot MRAM_LENGTH 512K
+  LIBS ra8_mpu ra8_tz_secure_boot MRAM_LENGTH 512K
 )
 
 include(${RA8_REPO_ROOT}/libs/ra8_board_ek_ra8d2/ld/ns_memory_map.cmake)
@@ -85,8 +85,9 @@ ra8_add_ns_image(
   INCLUDES
   ${CMAKE_CURRENT_SOURCE_DIR}/inc
   ${CMAKE_CURRENT_SOURCE_DIR}/src
+  ${RA8_REPO_ROOT}/arch/armv8m/inc
   ${RA8_REPO_ROOT}/libs/ra8_core/inc
-  ${RA8_REPO_ROOT}/libs/ra8_hal/inc
+  ${RA8_REPO_ROOT}/soc/ra8/inc ${RA8_REPO_ROOT}/libs/ra8_hal/inc
   ${RA8_REPO_ROOT}/libs/ra8_nsc/inc
   ${RA8_REPO_ROOT}/libs/ra8_board_ek_ra8d2/inc
   LINK_LIBS

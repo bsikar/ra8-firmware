@@ -8,7 +8,7 @@
  * 1000-line source cap, along the same FAT / exFAT seam the rest of the adapter
  * uses:
  *
- * - `ra8_fs_fat_check.c`       -- the shared scan context, the finding recorder,
+ * - `ra8_fs_check_abi.zig`     -- the shared scan context, the finding recorder,
  *                                 the visited-bitmap primitives, the FAT12/16/32
  *                                 check, and the public ::ra8_fs_check entry.
  * - `ra8_fs_fat_exfat_check.c` -- the exFAT check (entry-set checksums, name
@@ -31,6 +31,7 @@
 #include <stdint.h>
 
 #include "ra8_attributes.h"
+#include "ra8_fs_fat_types_internal.h"
 #include "ra8_fs.h"
 #include "ra8_fs_check.h"
 
@@ -51,6 +52,26 @@
 typedef enum : uint16_t {
   k_ra8_fs_check_max_dirs = 128U, /**< Directory worklist depth cap. */
 } ra8_fs_check_bound_t;
+
+/**
+ * @struct fat_dir_stack_t
+ * @brief Bounded worklist of directories still to walk (NASA P10 Rule 1).
+ *
+ * @details A stack of directory locations rather than recursion. Pushing past
+ *          ::k_ra8_fs_check_max_dirs sets @p truncated -- recorded once as
+ *          ::k_ra8_fs_check_fault_scan_truncated -- and drops the entry, so a
+ *          pathologically deep or wide tree bounds the scan instead of
+ *          overflowing the C stack.
+ *
+ * @invariant `top <= k_ra8_fs_check_max_dirs`.
+ * @since 0.1.0
+ */
+typedef struct {
+  dir_loc_t items[k_ra8_fs_check_max_dirs]; /**< The pending directory locations. */
+  uint32_t  top;                            /**< Count of pending entries.        */
+  uint8_t   truncated;                      /**< 1 once an overflow was dropped.  */
+} fat_dir_stack_t;
+
 
 /**
  * @struct ra8_fs_check_ctx_t
@@ -218,13 +239,30 @@ bool priv_check_visit(ra8_fs_check_ctx_t*       ctx,
 RA8_PRIV
 void priv_check_zero_bitmap(ra8_fs_check_ctx_t* ctx);
 
+uint32_t internal_fat_bad_marker(const ra8_fs_mount_t* m);
+
+void internal_fat_classify_one(ra8_fs_check_ctx_t* ctx, uint32_t cluster, uint32_t value);
+
+ra8_err_t internal_fat_classify(ra8_fs_check_ctx_t* ctx);
+
+ra8_err_t internal_fat_mark_chain(ra8_fs_check_ctx_t* ctx, uint32_t first);
+
+void internal_fat_push(ra8_fs_check_ctx_t* ctx, fat_dir_stack_t* stack, uint32_t clus);
+ra8_err_t internal_fat_entry(ra8_fs_check_ctx_t* ctx, fat_dir_stack_t* stack, const uint8_t* ent,
+                            uint64_t lba, uint32_t entry_off, uint8_t* out_eod);
+ra8_err_t internal_fat_visit_sector(ra8_fs_check_ctx_t* ctx, fat_dir_stack_t* stack, const uint8_t* buf,
+                                    uint64_t lba, uint8_t* out_eod);
+ra8_err_t internal_fat_scan_fixed_root(ra8_fs_check_ctx_t* ctx, fat_dir_stack_t* stack);
+ra8_err_t internal_fat_scan_cluster_dir(ra8_fs_check_ctx_t* ctx, fat_dir_stack_t* stack, uint32_t first);
+ra8_err_t internal_fat_tree(ra8_fs_check_ctx_t* ctx);
+
 /**
  * @brief Run the FAT12/16/32 consistency check into the context's report.
  *
  * @details The FAT-side dispatch of ::ra8_fs_check: classifies the FAT, walks the
  *          directory tree marking referenced clusters, diffs for lost clusters,
  *          and compares the FAT32 FSInfo free count. Defined in
- *          `ra8_fs_fat_check.c`.
+ *          `ra8_fs_check_abi.zig`.
  *
  * @param[in,out] ctx The scan context (`ctx->m->type` is a FAT variant).
  *
@@ -302,6 +340,35 @@ RA8_TEST_HELPER
 void ra8_fs_check_test_fat_push_overflow(ra8_fs_check_ctx_t* ctx,
                                          uint32_t            cluster,
                                          bool                already_truncated);
+
+/**
+ * @brief Exercise the exFAT directory-worklist overflow guard from a host test.
+ *
+ * @details Builds an already-full private exFAT worklist and attempts one push
+ *          of a directory rooted at @p cluster. This drives the bounded-stack
+ *          guard without constructing 129 simultaneous directories in a RAM
+ *          volume. Production code must call ::ra8_fs_check(), never this test
+ *          seam.
+ *
+ * @param[in,out] ctx               Synthetic context whose report receives a fault.
+ * @param[in]     cluster           Cluster recorded for the dropped directory.
+ * @param[in]     already_truncated Whether a prior overflow was already recorded.
+ *
+ * @return Nothing.
+ *
+ * @pre @p ctx is non-NULL.
+ * @pre @p ctx owns a non-NULL, writable report.
+ * @post A first overflow records one scan-truncated fault.
+ * @post A repeated overflow records no additional fault.
+ *
+ * @note Test-only and not thread-safe; no filesystem lock is acquired.
+ *
+ * @since 0.1.0
+ */
+RA8_TEST_HELPER
+void ra8_fs_check_test_exfat_push_overflow(ra8_fs_check_ctx_t* ctx,
+                                           uint32_t            cluster,
+                                           bool                already_truncated);
 
 /**
  * @brief Exercise the exFAT contiguous-run marker from a host unit test.
@@ -397,34 +464,6 @@ ra8_err_t ra8_fs_check_test_exfat_mark_fatchain(ra8_fs_check_ctx_t* ctx, uint32_
  */
 RA8_TEST_HELPER
 ra8_err_t ra8_fs_check_test_exfat_mark_dir_alloc(ra8_fs_check_ctx_t* ctx, uint32_t first);
-
-/**
- * @brief Exercise the exFAT directory-worklist overflow guard from a host test.
- *
- * @details Builds an already-full private worklist and attempts one push. This
- *          drives the bounded-stack guard without constructing 129 simultaneous
- *          directories in a RAM volume. Production code must call
- *          ::ra8_fs_check(), never this test seam.
- *
- * @param[in,out] ctx               Synthetic context whose report receives a fault.
- * @param[in]     cluster           Cluster recorded for the dropped directory.
- * @param[in]     already_truncated Whether a prior overflow was already recorded.
- *
- * @return Nothing.
- *
- * @pre @p ctx is non-NULL.
- * @pre @p ctx owns a non-NULL, writable report.
- * @post A first overflow records one scan-truncated fault.
- * @post A repeated overflow records no additional fault.
- *
- * @note Test-only and not thread-safe; no filesystem lock is acquired.
- *
- * @since 0.1.0
- */
-RA8_TEST_HELPER
-void ra8_fs_check_test_exfat_push_overflow(ra8_fs_check_ctx_t* ctx,
-                                           uint32_t            cluster,
-                                           bool                already_truncated);
 
 /**
  * @brief Run the exFAT consistency check into the context's report.

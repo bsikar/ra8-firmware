@@ -22,8 +22,33 @@ pub fn build(b: *std.Build) void {
     // as `@import("ra8_hal_options").periph_ns_alias` at comptime, so the
     // default archive is unchanged.
     const ns_alias = b.option(bool, "periph_ns_alias", "Reach peripherals through the IDAU bit[28]=1 Non-secure alias") orelse false;
+    // RA8FW-845: the ofs_words unit owns the .option_setting_* placement;
+    // the former C emitter ra8_ofs.c is deleted, so there is no flip option.
     const options = b.addOptions();
     options.addOption(bool, "periph_ns_alias", ns_alias);
+    // RA8FW-845 step 2: per-app OFS1 overrides. An app that used to pass
+    // BSP_CFG_OPTION_SETTING_OFS1(_SEC) through target_compile_definitions
+    // (bkup_survival_demo: 0xFFFFFFF0 so LVD0 reset enables VBATT backup)
+    // passes the same value here instead. Empty string keeps the default
+    // 0xFFFFFFFF; hex with a 0x prefix or decimal are accepted.
+    const ofs1_raw = b.option([]const u8, "ofs1", "OFS1 value for this app's ra8_hal build (hex or decimal)") orelse "";
+    const ofs1_sec_raw = b.option([]const u8, "ofs1_sec", "OFS1_SEC value for this app's ra8_hal build (hex or decimal)") orelse "";
+    const ofs1_val = if (ofs1_raw.len == 0)
+        0xFFFFFFFF
+    else
+        std.fmt.parseInt(u32, ofs1_raw, 0) catch {
+            std.log.err("ra8_hal: -Dofs1={s} is not a 32-bit hex or decimal value", .{ofs1_raw});
+            @panic("ra8_hal: invalid -Dofs1");
+        };
+    const ofs1_sec_val = if (ofs1_sec_raw.len == 0)
+        0xFFFFFFFF
+    else
+        std.fmt.parseInt(u32, ofs1_sec_raw, 0) catch {
+            std.log.err("ra8_hal: -Dofs1_sec={s} is not a 32-bit hex or decimal value", .{ofs1_sec_raw});
+            @panic("ra8_hal: invalid -Dofs1_sec");
+        };
+    options.addOption(u32, "ofs1", ofs1_val);
+    options.addOption(u32, "ofs1_sec", ofs1_sec_val);
     const options_module = options.createModule();
     // No unwind tables in a freestanding archive, as in ra8_core's: an
     // .ARM.exidx entry names __aeabi_unwind_cpp_pr0, which a -nostdlib CPU1
@@ -47,7 +72,7 @@ pub fn build(b: *std.Build) void {
     // the members an image references. Zig merges an object's string
     // literals into one .rodata.str1.1 that --gc-sections cannot split, so a
     // single shared object would carry every unit's log strings.
-    const abi_units = [_][]const u8{ "eth", "canfd", "layer3_switch", "icu", "iwdt", "npu_quant", "glcdc_gamma", "elc", "epaper_devinfo", "eth_coma", "bscan", "eth_mfwd", "fuelgauge", "sram_security", "bkup_security", "lpm_graphics", "i3c_i2c_peripheral", "ether_phy", "mpc", "doc", "cac", "epaper_geom", "pwr", "sau", "ethosu_shim", "crc", "mipi_phy_ops", "spi_b_dma", "tsn", "acmphs", "sci_spi", "canfd_timing", "dotf_power", "usb_pvnd", "canfd_afl", "cgc_eswclk", "dac_b", "usb_pprn", "canfd_frame", "dtc", "eth_gptp", "etha_tas", "etha_stats", "sci_dma_isr", "ceu_init_regs", "usb_pmsc_scsi", "pdm", "spi_b_target", "ulpt", "poeg", "bkup_tamper", "bkup", "glcdc_layer", "ssie_stream", "ipc_sem_ring", "sdramc", "adc_selfdiag", "cache", "usb_paud", "eth_link", "smbus", "usb_cdc", "lvd_events", "mipi_csi_irq", "mipi_dsi_cmd", "mipi_csi_status", "mipi_csi_config", "mipi_csi_info", "mipi_csi_lifecycle", "mipi_dsi_lanes", "mipi_dsi_lifecycle", "mipi_dsi_status", "mipi_dsi_video", "mipi_dsi_dispatch", "fpu_probe", "mipi_dsi_command", "i3c_i2c_control", "i2c_status", "i2c_clock", "mstp_ids", "isr_globals", "i2c_config", "exit_stop", "forwarders", "dma", "usb_phid", "lvd_runtime", "rmac_phy", "rmac_mgmt", "dmac", "eth_gwca_queue", "reset", "sci_lin", "usb_host_bulk", "flash_irq", "usb_pmsc", "ble", "gpio_pins", "isr", "rmac_phy_drv", "gpio", "dual_core", "i2c_target", "usb_hhub", "usb_composite", "vreg", "rsip_protected", "touch", "sdcard", "lpm", "cnecc", "lvd", "sram", "pdg", "agt", "gpt", "flash_arc", "flash_ctl", "flash_cfgset", "etha_cfg", "etha_irq", "etha_cbs", "etha_life", "i3c_ctl", "i3c_life", "i3c_ccc", "i3c_xfer", "i3c_compat", "i3c_ibi", "dotf_status", "dotf_handler", "dotf_state", "dotf_life", "dotf_region", "dotf_ctrl", "dotf_key", "eth_gwca_events", "eth_gwca_mode", "eth_gwca_bringup", "eth_gwca_life", "rtc_events", "rtc_stop", "rtc_calendar", "rtc_init", "eth_gwca_rx", "eth_gwca_recv", "eth_gwca_send", "eth_gwca_open", "canfd_events", "canfd_ctrl", "canfd_filter", "canfd_mode", "canfd_init", "xspi_events", "xspi_xip", "xspi_reset", "xspi_init", "xspi_cmd", "xspi_read", "xspi_program", "i2c_xfer", "wdt_ofs", "wdt_timing", "wdt_subs", "wdt_ctrl", "spi_b_clock", "spi_b_events", "spi_b_setup", "spi_b_xfer", "sci_cfg", "sci_ctl" };
+    const abi_units = [_][]const u8{ "ofs_words", "eth", "canfd", "layer3_switch", "icu", "iwdt", "npu_quant", "glcdc_gamma", "elc", "epaper_devinfo", "eth_coma", "bscan", "eth_mfwd", "fuelgauge", "sram_security", "bkup_security", "lpm_graphics", "lpm_ulpt", "i3c_i2c_peripheral", "ether_phy", "mpc", "doc", "cac", "epaper_geom", "pwr", "sau", "ethosu_shim", "crc", "mipi_phy_ops", "spi_b_dma", "tsn", "acmphs", "sci_spi", "canfd_timing", "dotf_power", "usb_pvnd", "canfd_afl", "cgc_eswclk", "dac_b", "usb_pprn", "canfd_frame", "dtc", "eth_gptp", "etha_tas", "etha_stats", "sci_dma_isr", "ceu_init_regs", "usb_pmsc_scsi", "pdm", "spi_b_target", "ulpt", "poeg", "bkup_tamper", "bkup", "glcdc_layer", "ssie_stream", "ipc_sem_ring", "sdramc", "adc_selfdiag", "cache", "usb_paud", "eth_link", "smbus", "usb_cdc", "lvd_events", "mipi_csi_irq", "mipi_dsi_cmd", "mipi_csi_status", "mipi_csi_config", "mipi_csi_info", "mipi_csi_lifecycle", "mipi_dsi_lanes", "mipi_dsi_lifecycle", "mipi_dsi_status", "mipi_dsi_video", "mipi_dsi_dispatch", "fpu_probe", "mipi_dsi_command", "i3c_i2c_control", "i2c_status", "i2c_clock", "mstp_ids", "mstp", "isr_globals", "i2c_config", "exit_stop", "forwarders", "dma", "usb_phid", "lvd_runtime", "rmac_phy", "rmac_mgmt", "dmac", "eth_gwca_queue", "reset", "sci_lin", "usb_host_bulk", "flash_irq", "usb_pmsc", "ble", "gpio_pins", "isr", "rmac_phy_drv", "gpio", "dual_core", "i2c_target", "usb_hhub", "usb_composite", "vreg", "rsip_devsec", "rsip_protected", "touch", "sdcard", "lpm", "cnecc", "lvd", "sram", "pdg", "agt", "gpt", "flash_arc", "flash_ctl", "flash_cfgset", "etha_cfg", "etha_irq", "etha_cbs", "etha_life", "i3c_ctl", "i3c_life", "i3c_ccc", "i3c_xfer", "i3c_compat", "i3c_ibi", "dotf_status", "dotf_handler", "dotf_state", "dotf_life", "dotf_region", "dotf_ctrl", "dotf_key", "eth_gwca_events", "eth_gwca_mode", "eth_gwca_bringup", "eth_gwca_life", "rtc_events", "rtc_stop", "rtc_calendar", "rtc_init", "eth_gwca_rx", "eth_gwca_recv", "eth_gwca_send", "eth_gwca_open", "canfd_events", "canfd_ctrl", "canfd_filter", "canfd_mode", "canfd_init", "xspi_events", "xspi_xip", "xspi_reset", "xspi_init", "xspi_cmd", "xspi_read", "xspi_program", "i2c_xfer", "wdt_ofs", "wdt_timing", "wdt_subs", "wdt_ctrl", "spi_b_clock", "spi_b_events", "spi_b_setup", "spi_b_xfer", "sci_cfg", "sci_ctl" };
     for (abi_units) |unit| {
         const object = b.addObject(.{
             .name = b.fmt("ra8_hal_{s}", .{unit}),
@@ -67,10 +92,12 @@ pub fn build(b: *std.Build) void {
     }
     library.link_function_sections = true;
     library.link_data_sections = true;
+    library.installHeadersDirectory(b.path("inc"), "", .{});
     b.installArtifact(library);
 
     const test_step = b.step("test", "Run Zig ra8_hal tests");
     const units = [_]struct { name: []const u8, source: []const u8, root: []const u8 }{
+        .{ .name = "ofs_words", .source = "src/ofs_words_abi.zig", .root = "tests/ofs_words_test.zig" },
         .{ .name = "eth_media", .source = "src/internal/eth_media.zig", .root = "tests/eth_media_test.zig" },
         .{ .name = "canfd_tdc", .source = "src/internal/canfd_tdc.zig", .root = "tests/canfd_tdc_test.zig" },
         .{ .name = "layer3_switch", .source = "src/internal/layer3_switch.zig", .root = "tests/layer3_switch_test.zig" },
@@ -87,12 +114,14 @@ pub fn build(b: *std.Build) void {
         .{ .name = "sram_security", .source = "src/internal/sram_security.zig", .root = "tests/sram_security_test.zig" },
         .{ .name = "bkup_security", .source = "src/internal/bkup_security.zig", .root = "tests/bkup_security_test.zig" },
         .{ .name = "lpm_graphics", .source = "src/internal/lpm_graphics.zig", .root = "tests/lpm_graphics_test.zig" },
+        .{ .name = "lpm_ulpt", .source = "src/internal/lpm_ulpt.zig", .root = "tests/lpm_ulpt_test.zig" },
         .{ .name = "i3c_i2c_peripheral", .source = "src/internal/i3c_i2c_peripheral.zig", .root = "tests/i3c_i2c_peripheral_test.zig" },
         .{ .name = "i3c_i2c_errors", .source = "src/internal/i3c_i2c_errors.zig", .root = "tests/i3c_i2c_errors_test.zig" },
         .{ .name = "i3c_i2c_scan", .source = "src/internal/i3c_i2c_scan.zig", .root = "tests/i3c_i2c_scan_test.zig" },
         .{ .name = "i3c_i2c_abort", .source = "src/internal/i3c_i2c_abort.zig", .root = "tests/i3c_i2c_abort_test.zig" },
         .{ .name = "i3c_i2c_irq", .source = "src/internal/i3c_i2c_irq.zig", .root = "tests/i3c_i2c_irq_test.zig" },
         .{ .name = "mstp_ids", .source = "src/internal/mstp_ids.zig", .root = "tests/mstp_ids_test.zig" },
+        .{ .name = "mstp", .source = "src/internal/mstp.zig", .root = "tests/mstp_test.zig" },
         .{ .name = "periph_alias", .source = "src/internal/periph_alias.zig", .root = "tests/periph_alias_test.zig" },
         .{ .name = "isr_globals", .source = "src/internal/isr_globals.zig", .root = "tests/isr_globals_test.zig" },
         .{ .name = "exit_stop", .source = "src/internal/exit_stop.zig", .root = "tests/exit_stop_test.zig" },
@@ -231,6 +260,7 @@ pub fn build(b: *std.Build) void {
         .{ .name = "usb_hhub", .source = "src/internal/usb_hhub.zig", .root = "tests/usb_hhub_test.zig" },
         .{ .name = "usb_composite", .source = "src/internal/usb_composite.zig", .root = "tests/usb_composite_test.zig" },
         .{ .name = "vreg", .source = "src/internal/vreg.zig", .root = "tests/vreg_test.zig" },
+        .{ .name = "rsip_devsec", .source = "src/internal/rsip_devsec.zig", .root = "tests/rsip_devsec_test.zig" },
         .{ .name = "rsip_protected", .source = "src/internal/rsip_protected.zig", .root = "tests/rsip_protected_test.zig" },
         .{ .name = "touch", .source = "src/internal/touch.zig", .root = "tests/touch_test.zig" },
         .{ .name = "sdcard", .source = "src/internal/sdcard.zig", .root = "tests/sdcard_test.zig" },
@@ -252,11 +282,17 @@ pub fn build(b: *std.Build) void {
             .target = target,
             .optimize = optimize,
         });
-        test_module.addImport(unit.name, b.createModule(.{
+        const unit_module = b.createModule(.{
             .root_source_file = b.path(unit.source),
             .target = target,
             .optimize = optimize,
-        }));
+        });
+        // Units read comptime options (periph_ns_alias, ofs1, ofs1_sec) through
+        // this module; giving every test module and unit the same import keeps
+        // the loop shape-agnostic.
+        unit_module.addImport("ra8_hal_options", options_module);
+        test_module.addImport(unit.name, unit_module);
+        test_module.addImport("ra8_hal_options", options_module);
         const tests = b.addTest(.{ .root_module = test_module });
         test_step.dependOn(&b.addRunArtifact(tests).step);
     }
@@ -284,7 +320,7 @@ fn addFpuLoweringCheck(b: *std.Build, test_step: *std.Build.Step) void {
     const checker = b.addExecutable(.{
         .name = "fpu_lowering_check",
         .root_module = b.createModule(.{
-            .root_source_file = b.path("tests/fpu_lowering_check.zig"),
+            .root_source_file = b.path("tools/fpu_lowering_check.zig"),
             .target = b.graph.host,
         }),
     });

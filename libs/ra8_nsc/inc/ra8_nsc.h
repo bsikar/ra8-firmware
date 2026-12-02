@@ -67,6 +67,10 @@ extern "C" {
 #include "ra8_err.h"
 #include "ra8_nsc_veneer.h"
 
+#if __has_include("ra8_io_netif.h")
+#include "ra8_io_netif.h"
+#endif
+
 /* =============================================================================
  * XSPI (external octa-SPI flash) veneers
  * =============================================================================
@@ -197,6 +201,30 @@ extern "C" {
  * @since 0.1.0
  */
 [[nodiscard]] RA8_NSC_VENEER ra8_err_t ra8_nsc_eth_recv(uint8_t* ns_buf, uint16_t* inout_len);
+
+#if __has_include("ra8_io_netif.h")
+/**
+ * @brief Secure-side wiring: point the ethernet veneers at the
+ *   ``ra8_io_netif`` seam.
+ *
+ * @details Caller owns the handle: bind a backend into it first (see
+ *   ``ra8_io_netif_net_pal.h`` / ``ra8_io_netif_c6link.h``), then hand it
+ *   here. Passing NULL unbinds and restores the ``ra8_net_pal`` singleton
+ *   fallback. This is NOT an NS-callable veneer: only secure-world init
+ *   may rewire it, so it carries no ``RA8_NSC_VENEER``.
+ *
+ * @param[in] netif The bound seam handle, or NULL to unbind.
+ *
+ * @return ``ra8_err_t`` error code.
+ * @retval k_ra8_ok                  Handle stored (or unbound).
+ * @retval k_ra8_err_not_initialized The ``ra8_io`` archive is absent from
+ *   this image's link, so the handle could never be dispatched through
+ *   (only reachable when binding non-NULL; unbinding always succeeds).
+ *
+ * @since 0.1.0
+ */
+[[nodiscard]] ra8_err_t ra8_nsc_eth_bind(const ra8_io_netif_t* netif);
+#endif /* __has_include("ra8_io_netif.h") */
 
 /* =============================================================================
  * Logging veneer
@@ -428,6 +456,304 @@ typedef enum : uint32_t {
  * @return ra8_err_t code.
  */
 [[nodiscard]] RA8_NSC_VENEER ra8_err_t ra8_nsc_flash_bank_config(uint32_t raw_value);
+
+/**
+ * @struct ra8_nsc_backlight_caps_t
+ * @brief Non-Secure view of onboard panel backlight capabilities.
+ */
+typedef struct ra8_nsc_backlight_caps_s {
+  uint8_t min_pct;      /**< Minimum valid brightness percent (0 = off).         */
+  uint8_t max_pct;      /**< Maximum valid brightness percent (100 = full).      */
+  bool    supports_pwm; /**< True when hardware supports continuous PWM dimming. */
+} ra8_nsc_backlight_caps_t;
+
+/**
+ * @brief NSC veneer: configure panel backlight enable pin without pulsing RESET_L.
+ *
+ * @param[in] initial_on True to assert BLEN high immediately, false for dark start.
+ *
+ * @retval k_ra8_ok                Backlight GPIO initialized.
+ * @retval k_ra8_err_not_supported Target board lacks onboard EK-RA8D2 panel BLEN.
+ * @since 0.1.0
+ */
+[[nodiscard]] RA8_NSC_VENEER ra8_err_t ra8_nsc_backlight_init(bool initial_on);
+
+/**
+ * @brief NSC veneer: drive the panel backlight ON or OFF.
+ *
+ * @param[in] on True for full backlight ON, false for blank OFF.
+ *
+ * @retval k_ra8_ok                Backlight output updated.
+ * @retval k_ra8_err_not_supported Target board lacks onboard EK-RA8D2 panel BLEN.
+ * @since 0.1.0
+ */
+[[nodiscard]] RA8_NSC_VENEER ra8_err_t ra8_nsc_backlight_set(bool on);
+
+/**
+ * @brief NSC veneer: set onboard panel backlight brightness percent.
+ *
+ * @param[in] percent Brightness percentage (0..100). On EK-RA8D2 GPIO-only BLEN,
+ *                    0 and 100 succeed while 1..99 return ``k_ra8_err_not_supported``.
+ *
+ * @retval k_ra8_ok                Backlight updated.
+ * @retval k_ra8_err_not_supported Intermediate dimming not supported on GPIO BLEN.
+ * @retval k_ra8_err_invalid_arg   @p percent > 100.
+ * @since 0.1.0
+ */
+[[nodiscard]] RA8_NSC_VENEER ra8_err_t ra8_nsc_backlight_set_brightness(uint8_t percent);
+
+/**
+ * @brief NSC veneer: query onboard panel backlight capabilities into NS memory.
+ *
+ * @param[out] out_caps Destination structure in NS data region.
+ *
+ * @retval k_ra8_ok                Capabilities populated.
+ * @retval k_ra8_err_null_ptr      @p out_caps is nullptr.
+ * @retval k_ra8_err_invalid_arg   @p out_caps is outside NS memory.
+ * @retval k_ra8_err_not_supported Target board lacks onboard EK-RA8D2 panel BLEN.
+ * @since 0.1.0
+ */
+[[nodiscard]] RA8_NSC_VENEER ra8_err_t
+ra8_nsc_backlight_get_caps(ra8_nsc_backlight_caps_t* out_caps);
+
+/**
+ * @brief NSC veneer: configure an onboard user push-button (0 = SW1, 1 = SW2) as input.
+ *
+ * @param[in] sw_id Zero-based switch index (0 = SW1, 1 = SW2).
+ *
+ * @retval k_ra8_ok                Switch configured.
+ * @retval k_ra8_err_invalid_arg   @p sw_id >= 2.
+ * @retval k_ra8_err_not_supported Target board lacks onboard EK-RA8D2 switches.
+ * @since 0.1.0
+ */
+[[nodiscard]] RA8_NSC_VENEER ra8_err_t ra8_nsc_sw_init(uint8_t sw_id);
+
+/**
+ * @brief NSC veneer: sample an onboard user push-button (0 = SW1, 1 = SW2) into NS memory.
+ *
+ * @param[in]  sw_id       Zero-based switch index (0 = SW1, 1 = SW2).
+ * @param[out] out_pressed True when pressed, false when released; stored in NS memory.
+ *
+ * @retval k_ra8_ok                State written.
+ * @retval k_ra8_err_null_ptr      @p out_pressed is nullptr.
+ * @retval k_ra8_err_invalid_arg   @p sw_id >= 2 or @p out_pressed outside NS memory.
+ * @retval k_ra8_err_not_supported Target board lacks onboard EK-RA8D2 switches.
+ * @since 0.1.0
+ */
+[[nodiscard]] RA8_NSC_VENEER ra8_err_t ra8_nsc_sw_read(uint8_t sw_id, bool* out_pressed);
+
+/**
+ * @brief NSC veneer: reset and power on the EK-RA8D2 J1 LCD panel and BLEN.
+ *
+ * @retval k_ra8_ok                Panel reset released and BLEN asserted.
+ * @retval k_ra8_err_not_supported Target board lacks onboard EK-RA8D2 panel.
+ * @since 0.1.0
+ */
+[[nodiscard]] RA8_NSC_VENEER ra8_err_t ra8_nsc_lcd_panel_power_on(void);
+
+/**
+ * @brief NSC veneer: configure EK-RA8D2 J1 RESET_L (P606) as output at initial level.
+ *
+ * @param[in] high True to drive RESET_L high (released), false for low (asserted).
+ *
+ * @retval k_ra8_ok                Pin configured and driven.
+ * @retval k_ra8_err_not_supported Target board lacks onboard EK-RA8D2 panel.
+ * @since 0.1.0
+ */
+[[nodiscard]] RA8_NSC_VENEER ra8_err_t ra8_nsc_lcd_panel_reset_init(bool high);
+
+/**
+ * @brief NSC veneer: drive already-configured EK-RA8D2 J1 RESET_L (P606) level.
+ *
+ * @param[in] high True to release reset high, false to assert reset low.
+ *
+ * @retval k_ra8_ok                Pin level updated.
+ * @retval k_ra8_err_not_supported Target board lacks onboard EK-RA8D2 panel.
+ * @since 0.1.0
+ */
+[[nodiscard]] RA8_NSC_VENEER ra8_err_t ra8_nsc_lcd_panel_reset_write(bool high);
+
+/**
+ * @struct ra8_nsc_touch_cfg_t
+ * @brief NSC touch configuration descriptor.
+ */
+typedef struct ra8_nsc_touch_cfg_s {
+  uint8_t max_points; /**< Cap on contacts (0 for board default). */
+  uint8_t irq_pin;    /**< Attention pin, or 32 for polled.        */
+} ra8_nsc_touch_cfg_t;
+
+/**
+ * @struct ra8_nsc_touch_point_t
+ * @brief NSC decoded touch contact record.
+ */
+typedef struct ra8_nsc_touch_point_s {
+  uint16_t x;        /**< Panel X coordinate.              */
+  uint16_t y;        /**< Panel Y coordinate.              */
+  uint8_t  track_id; /**< Persistent contact id (0..15).   */
+  uint8_t  pressure; /**< Approximate pressure, 0..255.    */
+} ra8_nsc_touch_point_t;
+
+/**
+ * @brief NSC veneer: bring up the on-board GT911 and open the touch driver.
+ *
+ * @param[in] cfg Pointer to configuration settings in NS memory.
+ *
+ * @retval k_ra8_ok                The GT911 answered and the driver is open.
+ * @retval k_ra8_err_null_ptr      @p cfg was null.
+ * @retval k_ra8_err_invalid_arg   @p cfg points outside NS memory.
+ * @retval k_ra8_err_not_supported Board lacks onboard touch or touch driver missing.
+ * @since 0.1.0
+ */
+[[nodiscard]] RA8_NSC_VENEER ra8_err_t
+ra8_nsc_board_touch_open(const ra8_nsc_touch_cfg_t* cfg);
+
+/**
+ * @brief NSC veneer: read decoded touch contacts into NS memory.
+ *
+ * @param[out] out_points     Destination buffer in NS memory (holds @p max_count records).
+ * @param[in]  max_count      Capacity of @p out_points buffer (must be > 0).
+ * @param[out] out_got_count  Number of valid contact records written; stored in NS memory.
+ *
+ * @retval k_ra8_ok                Contacts drained and written.
+ * @retval k_ra8_err_null_ptr      @p out_points or @p out_got_count is null.
+ * @retval k_ra8_err_invalid_arg   @p max_count is 0 or buffer outside NS memory.
+ * @retval k_ra8_err_not_supported Touch driver not available.
+ * @since 0.1.0
+ */
+[[nodiscard]] RA8_NSC_VENEER ra8_err_t
+ra8_nsc_touch_read(ra8_nsc_touch_point_t* out_points,
+                   uint8_t                max_count,
+                   uint8_t*               out_got_count);
+
+/**
+ * @brief NSC veneer: route the EK-RA8D2 J1 GLCDC parallel-RGB pins.
+ *
+ * @param[in] fmt Parallel-RGB pin format code (matches ``ra8_board_glcdc_fmt_t``).
+ *
+ * @retval k_ra8_ok                Pins routed.
+ * @retval k_ra8_err_invalid_arg   ``fmt`` out of range.
+ * @retval k_ra8_err_not_supported Target board lacks onboard EK-RA8D2 panel.
+ * @since 0.1.0
+ */
+[[nodiscard]] RA8_NSC_VENEER ra8_err_t ra8_nsc_board_glcdc_init(uint8_t fmt);
+
+/* =============================================================================
+ * Low-Power Mode (ULPT0 deep-idle / Software Standby) veneers
+ * =============================================================================
+ */
+
+/**
+ * @brief NSC veneer: prepare Secure ULPT0 self-wake Software Standby state.
+ *
+ * @details
+ * Configures the Secure LPM policy (cold-reset-safe standby settings via
+ * ``ra8_lpm_init``) and arms ULPT0 underflow self-wake (LOCO keep-alive,
+ * Secure IELSR/NVIC route, and ``WUPEN1.ULP0U`` via
+ * ``ra8_lpm_ulpt_wake_prepare``). Idempotent: calls after the first return
+ * ``k_ra8_ok`` until ::ra8_nsc_lpm_idle_disarm is invoked.
+ *
+ * @return ``ra8_err_t`` outcome.
+ * @retval k_ra8_ok  Secure LPM + ULPT0 wake path ready.
+ * @retval (other)   First failing HAL initialization or arm error.
+ *
+ * @pre ::ra8_nsc_periph_init succeeded (MSTP + ISR substrate initialized).
+ * @pre Global interrupts are unmasked before standby entry.
+ * @post On ``k_ra8_ok``, ``ra8_nsc_lpm_standby_ms`` can immediately enter
+ *       ULPT0-timed Software Standby.
+ * @post ``PRCR.PRC1`` is relocked before returning to Non-Secure state.
+ *
+ * @par TrustZone Safety:
+ * - **Validates:** nothing -- parameterless scalar call.
+ * - **Trusts:** Secure ``ra8_lpm`` and ``ra8_ulpt`` HAL drivers.
+ * - **Denies:** Direct NS access to Secure SYSC, PRCR, and WUPEN registers.
+ * @note Thread safety: not thread-safe; call from serialized NS thread context.
+ * @since 0.1.0
+ */
+[[nodiscard]] RA8_NSC_VENEER ra8_err_t ra8_nsc_lpm_idle_prepare(void);
+
+/**
+ * @brief NSC veneer: sleep in ULPT0-timed Software Standby for ``period_ms``.
+ *
+ * @details
+ * Converts ``period_ms`` to ULPT0 LOCO ticks, lazily calls
+ * ::ra8_nsc_lpm_idle_prepare if not already prepared, drains the optional
+ * SCI8 UART console TX path, drops the MCU into Software Standby
+ * (``LPSCR.LPMD = 0x5``) until the ULPT0 underflow cancels standby, cleans up
+ * ``ULPT0`` and ``PRCR.PRC1``, increments the internal wake counter, and
+ * returns control to the Non-Secure caller.
+ *
+ * @param[in] period_ms Non-zero deep-idle duration in milliseconds
+ *                      (``1 .. 131071999``).
+ *
+ * @return ``ra8_err_t`` outcome.
+ * @retval k_ra8_ok              Completed one standby/wake cycle cleanly.
+ * @retval k_ra8_err_invalid_arg ``period_ms`` was 0 or exceeded 32-bit ULPT range.
+ * @retval k_ra8_err_hw_timeout  ULPT0 start or stop confirmation timed out.
+ *
+ * @pre ::ra8_nsc_periph_init succeeded.
+ * @pre Caller has accounted for peripheral/SysTick clock gating during standby.
+ * @post ``PRCR.PRC1`` is relocked and ``LPSCR.LPMD`` is reset to active sleep.
+ * @post Internal wake counter increments by 1 on ``k_ra8_ok``.
+ *
+ * @par TrustZone Safety:
+ * - **Validates:** ``period_ms`` bounds before touching Secure hardware or state.
+ * - **Trusts:** Fixed Secure ULPT0 self-wake policy (denies arbitrary LPMD values).
+ * - **Denies:** Unbounded or un-woken Software/Deep Standby initiated from NS.
+ * @note Thread safety: not thread-safe; intended for serialized idle thread.
+ * @since 0.1.0
+ */
+[[nodiscard]] RA8_NSC_VENEER ra8_err_t ra8_nsc_lpm_standby_ms(uint32_t period_ms);
+
+/**
+ * @brief NSC veneer: disarm Secure ULPT0 deep-idle wake state.
+ *
+ * @details
+ * Stops ULPT0, clears ``WUPEN1.ULP0U``, releases the Secure ULPT0 ISR slot via
+ * ``ra8_lpm_ulpt_wake_disarm``, and resets Secure preparation state so a future
+ * prepare/standby call re-arms cleanly from scratch.
+ *
+ * @return ``ra8_err_t`` outcome from ``ra8_lpm_ulpt_wake_disarm``.
+ * @retval k_ra8_ok ULPT0 wake path stopped and disarmed.
+ * @retval (other)  First HAL error observed during teardown.
+ *
+ * @pre Secure substrate initialized.
+ * @pre No standby cycle is currently executing concurrently.
+ * @post Ready flag is cleared regardless of peripheral teardown outcome.
+ * @post ULPT0 timer is stopped and ``WUPEN1.ULP0U`` is clear on success.
+ *
+ * @par TrustZone Safety:
+ * - **Validates:** nothing -- parameterless scalar call.
+ * - **Trusts:** Secure ``ra8_lpm_ulpt_wake_disarm`` sequence.
+ * - **Denies:** Direct NS manipulation of ICU WUPEN or Secure NVIC lines.
+ * @note Thread safety: not thread-safe.
+ * @since 0.1.0
+ */
+[[nodiscard]] RA8_NSC_VENEER ra8_err_t ra8_nsc_lpm_idle_disarm(void);
+
+/**
+ * @brief NSC veneer: read completed ULPT0 standby wake count into NS memory.
+ *
+ * @param[out] out_count Destination ``uint32_t`` in Non-Secure memory.
+ *
+ * @return ``ra8_err_t`` outcome.
+ * @retval k_ra8_ok            ``*out_count`` populated.
+ * @retval k_ra8_err_null_ptr  ``out_count`` was nullptr.
+ * @retval k_ra8_err_invalid_arg ``out_count`` lies outside Non-Secure RAM.
+ *
+ * @pre ``out_count`` points to writable Non-Secure memory.
+ * @pre Callers accept single-word read semantics.
+ * @post ``*out_count`` holds completed ::ra8_nsc_lpm_standby_ms wakes.
+ * @post No Secure hardware state is modified.
+ *
+ * @par TrustZone Safety:
+ * - **Validates:** ``out_count`` via ``RA8_CHECK_NULL_PTR`` and
+ *   ``RA8_NSC_CHECK_NS_RANGE_RW`` before dereference.
+ * - **Trusts:** Internal monotonic wake counter maintained by this module.
+ * - **Denies:** Writing into Secure RAM addresses supplied by an NS caller.
+ * @note Thread safety: safe after initialization (single 32-bit read).
+ * @since 0.1.0
+ */
+[[nodiscard]] RA8_NSC_VENEER ra8_err_t ra8_nsc_lpm_get_wake_count(uint32_t* out_count);
 
 #ifdef __cplusplus
 }

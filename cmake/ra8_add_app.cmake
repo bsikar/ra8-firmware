@@ -411,7 +411,10 @@ macro(ra8_add_app)
     ${_ra8_elf}
     PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/inc
             ${CMAKE_CURRENT_SOURCE_DIR}/src
+            ${RA8_REPO_ROOT}/arch/armv8m/inc
+            ${RA8_REPO_ROOT}/arch
             ${RA8_REPO_ROOT}/libs/ra8_core/inc
+            ${RA8_REPO_ROOT}/soc/ra8/inc
             ${RA8_REPO_ROOT}/libs/ra8_hal/inc
             ${RA8_REPO_ROOT}/libs/ra8_net_pal/inc
             ${RA8_REPO_ROOT}/libs/ra8_usb_pal/inc
@@ -474,6 +477,41 @@ macro(ra8_add_app)
     -L${CMAKE_CURRENT_BINARY_DIR}
     -Wl,--Map=${_RA8_APP_NAME}.map
   )
+
+  # The board camera adapter reaches ra8_io's I2C facade through WEAK
+  # references (libs/ra8_board_ek_ra8d2/src/internal/hal.zig), so an app
+  # without ra8_io still links. A weak undefined reference does not pull an
+  # archive member, though, so an app that asks for the camera and makes no
+  # strong call into ra8_io of its own (camera_capture) linked both as NULL:
+  # ra8_board_camera_i2c_ops answered not_supported and the sensor was never
+  # probed (RA8FW-1025). Force them in for every ra8_camera app, the same way
+  # cmake/threadx.cmake forces _tx_timer_interrupt.
+  if("ra8_camera" IN_LIST _RA8_APP_LIBS)
+    target_link_options(
+      ${_ra8_elf}
+      PRIVATE
+      -Wl,--undefined=ra8_io_i2c_bus_bind_riic
+      -Wl,--undefined=ra8_io_i2c_bus_as_ops
+    )
+  endif()
+  if("ra8_io" IN_LIST _RA8_APP_LIBS)
+    target_link_options(
+      ${_ra8_elf}
+      PRIVATE
+      -Wl,--undefined=ra8_io_stream_uart_init
+      -Wl,--undefined=ra8_io_i2c_bus_bind_i3c_compat
+      -Wl,--undefined=ra8_io_i2c_bus_bind_riic
+      -Wl,--undefined=ra8_io_i2c_bus_as_ops
+    )
+  elseif("ra8_io_bus" IN_LIST _RA8_APP_LIBS)
+    target_link_options(
+      ${_ra8_elf}
+      PRIVATE
+      -Wl,--undefined=ra8_io_i2c_bus_bind_i3c_compat
+      -Wl,--undefined=ra8_io_i2c_bus_bind_riic
+      -Wl,--undefined=ra8_io_i2c_bus_as_ops
+    )
+  endif()
   if(_ra8_ld_base)
     set_target_properties(
       ${_ra8_elf}
@@ -659,6 +697,13 @@ function(ra8_add_cpu1_image)
     CPU cortex_m33
     FLOAT hard
   )
+  ra8_link_zig_library_for_cpu(
+    TARGET ${C1_NAME}.elf
+    LIB ra8_arch
+    DIR arch/armv8m
+    CPU cortex_m33
+    FLOAT hard
+  )
   target_compile_options(
     ${C1_NAME}.elf
     PRIVATE -mcpu=cortex-m33
@@ -735,7 +780,10 @@ function(ra8_add_cpu1_image)
     ${C1_NAME}.elf
     PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/inc
             ${CMAKE_CURRENT_SOURCE_DIR}/src
+            ${RA8_REPO_ROOT}/arch/armv8m/inc
+            ${RA8_REPO_ROOT}/arch
             ${RA8_REPO_ROOT}/libs/ra8_core/inc
+            ${RA8_REPO_ROOT}/soc/ra8/inc
             ${RA8_REPO_ROOT}/libs/ra8_hal/inc
             ${_ra8_board_dir}/inc
             ${C1_INCLUDES}

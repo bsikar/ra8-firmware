@@ -20,8 +20,8 @@
  *
  * The IWDT period itself is configured by the OFS0 option-setting
  * register at flash-write time (the chip cannot be reconfigured at
- * runtime). The OFS0 word is ``BSP_CFG_OPTION_SETTING_OFS0`` in
- * ``libs/ra8_hal/src/ra8_ofs.c``, section-placed at ``OFS0_ADDR``; this
+ * runtime). The OFS0 word comes from the ra8_hal Zig words unit
+ * (``libs/ra8_hal/src/ofs_words_abi.zig``), section-placed at ``OFS0_ADDR``; this
  * app carries no local map, so that placement comes from the board's
  * canonical ``libs/ra8_board_ek_ra8d2/ld/linker_script.ld``. The demo
  * assumes a multi-second window there, so the "stop refreshing" stage
@@ -149,15 +149,9 @@ RA8_INTERNAL static const uint8_t* internal_wdt_demo_banner_for(ra8_reset_cause_
  */
 RA8_INTERNAL static void internal_wdt_demo_setup_or_halt(void)
 {
-  uint32_t cpuclk0_hz = 0U;
-  if (ra8_cgc_init() != k_ra8_ok) {
-    internal_wdt_demo_panic_halt();
-  }
-  const fw_clock_module_t clk_core = {.kind = k_fw_clock_module_core, .index = 0U};
-  if (fw_clock_rate_for(ra8_board_clock(), clk_core, &cpuclk0_hz) != k_ra8_ok) {
-    internal_wdt_demo_panic_halt();
-  }
-  if (ra8_time_init(cpuclk0_hz) != k_ra8_ok) {
+  const ra8_board_bringup_cfg_t bringup_cfg = {};
+  ra8_board_bringup_out_t       bringup_out = {};
+  if (ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) {
     internal_wdt_demo_panic_halt();
   }
   if (ra8_reset_init() != k_ra8_ok) {

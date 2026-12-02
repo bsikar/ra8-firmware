@@ -50,15 +50,28 @@ function(ra8_add_test name src_file)
     list(APPEND _ra8_test_include_dirs ${FW_ROOT}/tools/mkbookimg/inc)
   elseif(name STREQUAL "test_ereader_pageturn")
     list(APPEND _ra8_test_include_dirs ${FW_ROOT}/examples/ek_ra8d2/hw_validated/hil/ereader_ui/inc)
+  elseif(name STREQUAL "test_ereader_panel" OR name STREQUAL "test_ereader_lowpower")
+    list(APPEND _ra8_test_include_dirs ${FW_ROOT}/apps/board/stand_alone/ereader/inc)
   elseif(name STREQUAL "test_ra8_shelf_classify" OR name STREQUAL "test_app_ereader_shelf_comic")
     list(APPEND _ra8_test_include_dirs
          ${FW_ROOT}/examples/ek_ra8d2/hil_needs_revalidation/ereader_shelf/inc
     )
-  elseif(name STREQUAL "test_app_ereader_manga")
+  elseif(name STREQUAL "test_app_ereader_manga" OR name STREQUAL "test_app_ereader_manga_translate")
     list(APPEND _ra8_test_include_dirs ${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_manga/inc)
+  elseif(name STREQUAL "test_app_translate_eval_e2e")
+    list(APPEND _ra8_test_include_dirs
+         ${FW_ROOT}/examples/ek_ra8d2/hw_pending/translate_eval_e2e/inc
+    )
   elseif(name STREQUAL "test_app_usb_printer_vendor")
     list(APPEND _ra8_test_include_dirs
          ${FW_ROOT}/examples/ek_ra8d2/hw_pending/manual/usb_printer_vendor/inc
+    )
+  elseif(name STREQUAL "test_ra8p1_ereader_budget")
+    list(APPEND _ra8_test_include_dirs ${FW_ROOT}/libs/ra8_board_ra8p1/inc)
+  elseif(name STREQUAL "test_ra8_usb_role_flip")
+    list(APPEND _ra8_test_include_dirs
+         ${FW_ROOT}/examples/ek_ra8d2/hw_pending/usb_role_flip/inc
+         ${FW_ROOT}/examples/ek_ra8d2/hw_pending/usb_role_flip/src
     )
   endif()
 
@@ -81,7 +94,7 @@ function(ra8_add_test name src_file)
     PRIVATE ${_ra8_test_include_dirs}
             ${FW_ROOT}/libs/ra8_core/inc
             ${FW_ROOT}/apps/shared_libs/xml/inc
-            ${FW_ROOT}/libs/ra8_hal/inc
+            ${FW_ROOT}/soc/ra8/inc ${FW_ROOT}/libs/ra8_hal/inc
             ${FW_ROOT}/libs/ra8_jpeg/inc
             ${FW_ROOT}/libs/ra8_net_pal/inc
             ${FW_ROOT}/libs/ra8_modem_at/inc
@@ -106,6 +119,7 @@ function(ra8_add_test name src_file)
             ${FW_ROOT}/apps/shared_libs/rabook_import/inc
             ${FW_ROOT}/libs/ra8_batt/inc
             ${FW_ROOT}/libs/ra8_widget/inc
+            ${FW_ROOT}/libs/ra8_translate/inc
             ${FW_ROOT}/libs/ra8_app/inc
             ${FW_ROOT}/libs/ra8_tls/inc
             ${FW_ROOT}/libs/ra8_nsc/inc
@@ -267,6 +281,17 @@ list(REMOVE_ITEM RA8_TEST_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_ra8_
 # through the ra8_add_test() auto-glob.
 list(REMOVE_ITEM RA8_TEST_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_lx_fs_backend.c)
 
+# test_lx_fs_vfs_e2e.c compiles the vendored LevelX NOR sources + the RAM NOR
+# fake + the port/levelx backend shim with LX_STANDALONE_ENABLE, so it is
+# registered by hand (tests/cmake/tests_storage.cmake) rather than through the
+# ra8_add_test() auto-glob.
+list(REMOVE_ITEM RA8_TEST_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_lx_fs_vfs_e2e.c)
+
+# test_vfs_port_demo_consumer.c is registered by hand (tests/cmake/tests_storage.cmake): it
+# runs the vfs_port_demo binding legs (RAM blockdev -> FAT12 -> VFS -> adapter) as a host
+# consumer test, and needs the demo's own workspace ceilings, not the auto-glob's defaults.
+list(REMOVE_ITEM RA8_TEST_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_vfs_port_demo_consumer.c)
+
 # test_ra8_freestanding.c tests the project-owned freestanding runtime primitives
 # (ra8_freestanding_mem.c, ra8_freestanding_str.c, ra8_freestanding_math.c) with
 # RA8_TEST_FREESTANDING so calls demonstrably execute project implementations
@@ -289,15 +314,6 @@ list(REMOVE_ITEM RA8_TEST_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/core/src/test_ra8_
 # ra8_add_test() auto-glob.
 list(REMOVE_ITEM RA8_TEST_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_cache_store_demo.c)
 
-# test_ra8_rsip_devsec_failclosed.c must compile ra8_rsip_devsec.c
-# with the stub-crypto guard flags UNDEFINED so the production fail-closed #else
-# is the body under test. The rest of the host build force-defines
-# RA8_OFF_TARGET, so it is registered by hand below rather than through the
-# ra8_add_test() auto-glob (which would splice in the RA8_OFF_TARGET build).
-list(REMOVE_ITEM RA8_TEST_SOURCES
-     ${CMAKE_CURRENT_SOURCE_DIR}/security/src/test_ra8_rsip_devsec_failclosed.c
-)
-
 # test_mbedtls_psa_rng.c compiles the HTTPS example's production RNG adapter
 # with RA8_OFF_TARGET undefined and a test-scoped PSA ABI header. Register it by
 # hand in tests_crypto.cmake so the shared off-target object library cannot hide
@@ -311,7 +327,7 @@ list(REMOVE_ITEM RA8_TEST_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/security/src/test_
 # (which makes ra8_device.h define RA8_HAS_NPU) so a live ra8_npu.c is compiled and
 # linked; the auto-glob would build it for the RA8D2 and fail to resolve the NPU
 # API. This is the same "compile one TU under a different device profile" pattern
-# as test_ra8_rsip_devsec_failclosed above.
+# as the old test_ra8_rsip_devsec_failclosed target (removed with RA8FW-1064).
 list(REMOVE_ITEM RA8_TEST_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_ra8_npu.c)
 
 # test_ra8_npu_loader.c drives the .npub Vela-blob loader
@@ -336,6 +352,10 @@ list(REMOVE_ITEM RA8_TEST_SOURCES
      ${CMAKE_CURRENT_SOURCE_DIR}/wireless/src/test_ra8_c6link_transport.c
 )
 list(REMOVE_ITEM RA8_TEST_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/wireless/src/test_ra8_c6link_wire.c)
+list(REMOVE_ITEM RA8_TEST_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/wireless/src/test_ra8_ble_c6link.c)
+list(REMOVE_ITEM RA8_TEST_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/wireless/src/test_app_c6_ble_hci.c)
+list(REMOVE_ITEM RA8_TEST_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/wireless/src/test_app_c6_ble_nimble.c)
+list(REMOVE_ITEM RA8_TEST_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/wireless/src/nimble_npl_host.c)
 
 # test_ra8_wifi_c6link.c drives the ESP32-C6 ra8_wifi backend, which -- like the
 # c6link tests above -- links libs/ra8_c6link + the vendored codec against the
@@ -441,19 +461,6 @@ target_include_directories(
 # data to the one tree-wide trace instead of remaining a separate local build.
 if(NOT TARGET test_alphabet_soup)
   add_subdirectory(${FW_ROOT}/apps/host/alphabet_soup ${CMAKE_BINARY_DIR}/_alphabet_soup)
-endif()
-
-# This test deliberately forges logical source names with #line directives to
-# pin Unity's exact diagnostics. Keep executing it in coverage builds, but do
-# not ask gcov to resolve those synthetic names as repository source paths --
-# gcovr cannot, and aborts the entire report rather than skipping the file.
-#
-# The opt-out is a property the coverage flags in host_config.cmake honour, not
-# a per-target `-fno-profile-arcs -fno-test-coverage`: that pair does not undo
-# `--coverage` under gcc and is a -Werror unused-argument error under clang.
-# See the RA8_SKIP_COVERAGE_INSTRUMENTATION block in host_config.cmake.
-if(TARGET test_ra8_unity_output)
-  set_target_properties(test_ra8_unity_output PROPERTIES RA8_SKIP_COVERAGE_INSTRUMENTATION ON)
 endif()
 
 # The strict book-stream MC/DC vectors call documented private validator seams
@@ -578,15 +585,59 @@ if(TARGET test_app_ereader_manga)
   target_sources(
     test_app_ereader_manga
     PRIVATE ${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_reader.c
+            ${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_translate.c
   )
   target_include_directories(
     test_app_ereader_manga PRIVATE ${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_manga/inc
   )
 endif()
 
+if(TARGET test_app_ereader_manga_translate)
+  target_sources(
+    test_app_ereader_manga_translate
+    PRIVATE ${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_reader.c
+            ${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_translate.c
+            ${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_translate_fixture.c
+  )
+  target_include_directories(
+    test_app_ereader_manga_translate
+    PRIVATE ${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_manga/inc
+  )
+endif()
+
+if(TARGET test_app_translate_eval_e2e)
+  target_sources(
+    test_app_translate_eval_e2e
+    PRIVATE ${FW_ROOT}/examples/ek_ra8d2/hw_pending/translate_eval_e2e/src/translate_e2e_core.c
+            ${FW_ROOT}/examples/ek_ra8d2/hw_pending/translate_eval_e2e/src/translate_e2e_fixture.c
+  )
+  target_include_directories(
+    test_app_translate_eval_e2e
+    PRIVATE ${FW_ROOT}/examples/ek_ra8d2/hw_pending/translate_eval_e2e/inc
+  )
+endif()
+
 if(TARGET test_ereader_pageturn)
   target_include_directories(
     test_ereader_pageturn PRIVATE ${FW_ROOT}/examples/ek_ra8d2/hw_validated/hil/ereader_ui/inc
+  )
+endif()
+
+if(TARGET test_ereader_panel)
+  target_sources(
+    test_ereader_panel PRIVATE ${FW_ROOT}/apps/board/stand_alone/ereader/src/er_panel.c
+  )
+  target_include_directories(
+    test_ereader_panel PRIVATE ${FW_ROOT}/apps/board/stand_alone/ereader/inc
+  )
+endif()
+
+if(TARGET test_ereader_lowpower)
+  target_sources(
+    test_ereader_lowpower PRIVATE ${FW_ROOT}/apps/board/stand_alone/ereader/src/er_lowpower.c
+  )
+  target_include_directories(
+    test_ereader_lowpower PRIVATE ${FW_ROOT}/apps/board/stand_alone/ereader/inc
   )
 endif()
 
@@ -606,6 +657,17 @@ endforeach()
 # ra8_mem already come from the ra8_core_hal object library the auto-glob linked.
 # ---------------------------------------------------------------------------
 if(TARGET test_app_ereader_zoom)
+  if(TARGET ra8_c6link_app_soup)
+    # The twin links the c6link archive (directory scope below), whose ABI
+    # objects call the vendored protobuf soup. The c6link test executables
+    # compile that soup explicitly (tests_c6link.cmake); the twin carries no
+    # copy of its own, so it gets the shared object library here. Target
+    # builds take the soup from cmake/esp_hosted.cmake's esp_hosted_objs.
+    target_sources(
+      test_app_ereader_zoom
+      PRIVATE $<TARGET_OBJECTS:ra8_c6link_app_soup>
+    )
+  endif()
   target_sources(
     test_app_ereader_zoom
     PRIVATE ${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_zoom/src/ez_scene.c
@@ -613,6 +675,37 @@ if(TARGET test_app_ereader_zoom)
   target_include_directories(
     test_app_ereader_zoom PRIVATE ${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_zoom/inc
   )
+endif()
+
+# ---------------------------------------------------------------------------
+# test_zoom: the zoom suite links the c6link archive the same way the twin
+# does (directory scope below), so its ABI objects call the vendored protobuf
+# soup and need the shared object library for rpc__init and the message
+# __init symbols, exactly as the twin above gets them. Target builds take
+# the soup from cmake/esp_hosted.cmake's esp_hosted_objs.
+# ---------------------------------------------------------------------------
+if(TARGET test_zoom)
+  if(TARGET ra8_c6link_app_soup)
+    target_sources(
+      test_zoom
+      PRIVATE $<TARGET_OBJECTS:ra8_c6link_app_soup>
+    )
+  endif()
+endif()
+
+# ---------------------------------------------------------------------------
+# test_app_threadx_levelx_demo: links the c6link archive the same way the twin
+# and test_zoom do (directory scope below), so its ABI objects call the
+# vendored protobuf soup and need the shared object library for rpc__init and
+# the message __init symbols, exactly as the two targets above get them.
+# ---------------------------------------------------------------------------
+if(TARGET test_app_threadx_levelx_demo)
+  if(TARGET ra8_c6link_app_soup)
+    target_sources(
+      test_app_threadx_levelx_demo
+      PRIVATE $<TARGET_OBJECTS:ra8_c6link_app_soup>
+    )
+  endif()
 endif()
 
 # ---------------------------------------------------------------------------

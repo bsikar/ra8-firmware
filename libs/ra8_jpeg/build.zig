@@ -13,6 +13,7 @@
 //! archive and the tests and no file belongs to two modules.
 
 const std = @import("std");
+const ra8_build = @import("ra8_zig_build");
 
 /// The encoder's decision units, each with the units it depends on. Declared
 /// bottom-up so a dependency is always already built when it is wired.
@@ -41,7 +42,9 @@ const internal_modules = [_]struct { name: []const u8, deps: []const []const u8 
 };
 
 pub fn build(b: *std.Build) void {
-    const target = b.standardTargetOptions(.{});
+    const target = b.standardTargetOptions(.{
+        .default_target = ra8_build.hostDefaultTargetQuery(b),
+    });
     const optimize = b.standardOptimizeOption(.{});
 
     var built = std.StringHashMap(*std.Build.Module).init(b.allocator);
@@ -50,6 +53,7 @@ pub fn build(b: *std.Build) void {
             .root_source_file = b.path(b.fmt("src/internal/{s}.zig", .{entry.name})),
             .target = target,
             .optimize = optimize,
+            .pic = true,
         });
         for (entry.deps) |dep| module.addImport(dep, built.get(dep).?);
         built.put(entry.name, module) catch @panic("OOM");
@@ -59,6 +63,7 @@ pub fn build(b: *std.Build) void {
         .root_source_file = b.path("src/root.zig"),
         .target = target,
         .optimize = optimize,
+        .pic = true,
     });
     for (internal_modules) |entry| root_module.addImport(entry.name, built.get(entry.name).?);
 
@@ -73,6 +78,9 @@ pub fn build(b: *std.Build) void {
     // A cortex-m image links with -lgcc -lm; compiler_rt's libm there is
     // soft-float and would shadow newlib's hard-float one (RA8FW-943).
     library.bundle_compiler_rt = library.root_module.resolved_target.?.result.os.tag != .freestanding;
+    library.link_function_sections = true;
+    library.link_data_sections = true;
+    library.installHeadersDirectory(b.path("inc"), "", .{});
     b.installArtifact(library);
 
     const test_step = b.step("test", "Run Zig ra8_jpeg tests");

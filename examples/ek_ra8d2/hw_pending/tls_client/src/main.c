@@ -50,11 +50,11 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "fw_if_clock.h"
 #include "ra8_board_ek_ra8d2.h"
 #include "ra8_board_ek_ra8d2_clock_profile.h"
 #include "ra8_boot_entry.h"
 #include "ra8_cgc.h"
-#include "fw_if_clock.h"
 #include "ra8_err.h"
 #include "ra8_isr.h"
 #include "ra8_rsip.h"
@@ -238,19 +238,11 @@ static void demo_panic_halt(void)
  */
 static void demo_setup_or_halt(void)
 {
-  uint32_t cpuclk0_hz = 0U;
-
-  if (ra8_cgc_init() != k_ra8_ok) {
-    demo_panic_halt();
-  }
-  const fw_clock_module_t clk_core = {.kind = k_fw_clock_module_core, .index = 0U};
-  if (fw_clock_rate_for(ra8_board_clock(), clk_core, &cpuclk0_hz) != k_ra8_ok) {
-    demo_panic_halt();
-  }
-  if (ra8_time_init(cpuclk0_hz) != k_ra8_ok) {
-    demo_panic_halt();
-  }
-  if (ra8_board_uart_console_init((uint32_t)k_demo_baud) != k_ra8_ok) {
+  const ra8_board_bringup_cfg_t bringup_cfg = {
+    .console_baud = (uint32_t)k_demo_baud,
+  };
+  ra8_board_bringup_out_t bringup_out = {};
+  if (ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) {
     demo_panic_halt();
   }
   if (ra8_board_ethernet_init() != k_ra8_ok) {
@@ -436,10 +428,7 @@ static void demo_free(void* p)
  *
  * @since 0.2.0
  */
-static ra8_err_t tls_transport_send(void*          ctx,
-                                    const uint8_t* buf,
-                                    size_t         len,
-                                    size_t*        out_sent)
+static ra8_err_t tls_transport_send(void* ctx, const uint8_t* buf, size_t len, size_t* out_sent)
 {
   (void)ctx;
   *out_sent = 0U;

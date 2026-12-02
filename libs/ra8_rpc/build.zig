@@ -18,8 +18,6 @@ pub fn build(b: *std.Build) void {
 
     const module = b.addModule("ra8_rpc", .{
         .root_source_file = b.path("src/ra8_rpc.zig"),
-        .target = target,
-        .optimize = optimize,
     });
 
     const test_step = b.step("test", "Run Zig ra8_rpc tests");
@@ -40,6 +38,8 @@ pub fn build(b: *std.Build) void {
         "tests/ring_transport_test.zig",
         "tests/ring_session_test.zig",
         "tests/ring_fuzz_test.zig",
+        "tests/ipc_signal_test.zig",
+        "tests/ipc_mailbox_test.zig",
         "tests/fuzz_test.zig",
     };
     for (roots) |root| {

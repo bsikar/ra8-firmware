@@ -98,14 +98,14 @@ test "the second image's include path is the narrow one, not the app's" {
     const image = dual_core_app.cpu1 orelse return error.MissingCpu1Image;
     const dirs = cpu1.includeDirs(allocator, app, image);
     defer allocator.free(dirs);
-    defer for ([_]usize{ 0, 1, 4 }) |owned| allocator.free(dirs[owned]);
+    defer for ([_]usize{ 0, 1, 7 }) |owned| allocator.free(dirs[owned]);
 
-    try std.testing.expectEqual(@as(usize, 5), dirs.len);
+    try std.testing.expectEqual(@as(usize, 8), dirs.len);
     try std.testing.expectEqualStrings(
         "examples/ek_ra8d2/hw_validated/hil/cpu1_pingpong/inc",
         dirs[0],
     );
-    try std.testing.expectEqualStrings("libs/ra8_board_ek_ra8d2/inc", dirs[4]);
+    try std.testing.expectEqualStrings("libs/ra8_board_ek_ra8d2/inc", dirs[7]);
 
     // Only freestanding-clean headers may be reached from a Cortex-M33 TU, so
     // the four library directories the M85 image carries are absent here.
@@ -128,15 +128,15 @@ test "the second image's board include directory is per-app, and both apps are i
     defer allocator.free(dirs);
     defer for ([_]usize{ 0, 1 }) |owned| allocator.free(dirs[owned]);
 
-    // Four directories, stopping before the board layer, where the other
-    // dual-core app carries five. Nothing on disk says which; it is the one
+    // Seven directories, stopping before the board layer, where the other
+    // dual-core app carries eight. Nothing on disk says which; it is the one
     // difference between two hand-rolled CPU1 targets.
-    try std.testing.expectEqual(@as(usize, 4), dirs.len);
+    try std.testing.expectEqual(@as(usize, 7), dirs.len);
     try std.testing.expectEqualStrings(
         "examples/ek_ra8d2/hil_needs_revalidation/cpu1_pingpong_ipc/inc",
         dirs[0],
     );
-    try std.testing.expectEqualStrings("libs/ra8_hal/inc", dirs[3]);
+    try std.testing.expectEqualStrings("libs/ra8_hal/inc", dirs[6]);
     try std.testing.expect(indexOf(dirs, "libs/ra8_board_ek_ra8d2/inc") == null);
 
     // The other arm, on the app that keeps it.
@@ -226,6 +226,7 @@ test "a Zig CPU1 entry is built for the M33 with the hard float ABI" {
     try std.testing.expectEqual(std.Target.Cpu.Arch.thumb, q.cpu_arch.?);
     try std.testing.expectEqual(std.Target.Abi.eabihf, q.abi.?);
     try std.testing.expectEqualStrings("cortex_m33", q.cpu_model.explicit.name);
+    try std.testing.expect(q.cpu_features_add.isEnabled(@backingInt(std.Target.arm.Feature.fp_armv8d16sp)));
 }
 
 test "threadx_cpu1, the bare CPU1 examples and the Module Manager apps are the Zig CPU1 entries" {
@@ -240,6 +241,7 @@ test "threadx_cpu1, the bare CPU1 examples and the Module Manager apps are the Z
         .{ .app = "txm_reload_cpu1", .kernel = "threadx_m33_modules" },
         .{ .app = "txm_dual_mailbox", .kernel = "threadx_m33_modules" },
         .{ .app = "cpu1_routed_irq", .kernel = null },
+        .{ .app = "rpc_ring_dualcore", .kernel = null },
     };
     var zig_entries: usize = 0;
     for (graph.cross_apps) |app| {
@@ -262,7 +264,13 @@ test "threadx_cpu1, the bare CPU1 examples and the Module Manager apps are the Z
     try std.testing.expectEqual(expected.len, zig_entries);
 }
 
-test "only the Module Manager images carry a packed module, each in its own linker script" {
+test "only the Module Manager images carry a packed module via the shared board map + fragment (RA8FW-1273)" {
+    const allocator = std.testing.allocator;
+    const fragment = cpu1.txmModuleFragment(allocator, "libs/ra8_board_ek_ra8d2");
+    defer allocator.free(fragment);
+    try std.testing.expectEqualStrings("libs/ra8_board_ek_ra8d2/ld/txm_module_cpu1.ld", fragment);
+    try std.Io.Dir.cwd().access(std.testing.io, fragment, .{});
+
     for (graph.cross_apps) |app| {
         const image = app.cpu1 orelse continue;
         if (image.txm_module == null) continue;
@@ -274,6 +282,15 @@ test "only the Module Manager images carry a packed module, each in its own link
         for (module_apps) |name| known = known or std.mem.eql(u8, app.name, name);
         try std.testing.expect(known);
         try std.testing.expectEqualStrings("linker_script_cpu1.ld", image.linker_script);
+        // None of the six apps keeps a per-app linker_script_cpu1.ld fork;
+        // each resolves the board map plus the shared .txm_module fragment.
+        const local_fork = std.fs.path.join(allocator, &.{ app.dir, image.linker_script }) catch @panic("OOM");
+        defer allocator.free(local_fork);
+        try std.testing.expectError(error.FileNotFound, std.Io.Dir.cwd().access(std.testing.io, local_fork, .{}));
+        const resolved = cpu1.boardLinkerScript(allocator, app.board, image.linker_script);
+        defer allocator.free(resolved);
+        try std.testing.expectEqualStrings("libs/ra8_board_ek_ra8d2/ld/linker_script_cpu1.ld", resolved);
+        try std.Io.Dir.cwd().access(std.testing.io, resolved, .{});
     }
 }
 
@@ -319,6 +336,24 @@ test "only cpu1_pingpong_ipc's M33 image links a Zig library beyond ra8_core (RA
         found = true;
         try std.testing.expectEqual(@as(usize, 1), image.zig_libraries.len);
         try std.testing.expectEqualStrings("ra8_hal", image.zig_libraries[0]);
+    }
+    try std.testing.expect(found);
+}
+
+test "pure-Zig dual-core CPU1 image imports ra8_rpc without TXM C-ABI flags" {
+    var found = false;
+    for (graph.cross_apps) |app| {
+        if (!std.mem.eql(u8, app.name, "rpc_ring_dualcore")) continue;
+        found = true;
+        const image = app.cpu1 orelse return error.NoCpu1Image;
+        try std.testing.expect(app.cpu1_image);
+        try std.testing.expectEqual(.zig, image.entry_language);
+        try std.testing.expect(!image.rpc);
+        try std.testing.expectEqual(@as(usize, 1), image.zig_imports.len);
+        try std.testing.expectEqualStrings("ra8_rpc", image.zig_imports[0].name);
+        try std.testing.expect(image.zig_imports[0].path == null);
+        try std.testing.expectEqualStrings("ra8_rpc", image.zig_imports[0].dep.?);
+        try std.testing.expectEqualStrings("ra8_rpc", image.zig_imports[0].module.?);
     }
     try std.testing.expect(found);
 }

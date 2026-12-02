@@ -12,10 +12,20 @@
 //! contract rather than port it.
 
 const std = @import("std");
+const ra8_build = @import("ra8_zig_build");
 
 pub fn build(b: *std.Build) void {
-    const target = b.standardTargetOptions(.{});
+    const target = b.standardTargetOptions(.{
+        .default_target = ra8_build.hostDefaultTargetQuery(b),
+    });
     const optimize = b.standardOptimizeOption(.{});
+
+    _ = b.addModule("module_pack", .{ .root_source_file = b.path("src/internal/module_pack.zig") });
+    _ = b.addModule("test_key", .{ .root_source_file = b.path("tools/test_key.zig") });
+    _ = b.addModule("appimg_verify", .{ .root_source_file = b.path("src/internal/appimg_verify.zig") });
+    _ = b.addModule("ed25519_backend", .{ .root_source_file = b.path("src/internal/ed25519_backend.zig") });
+    _ = b.addModule("app_resident", .{ .root_source_file = b.path("src/internal/app_resident.zig") });
+    _ = b.addModule("app_api", .{ .root_source_file = b.path("src/internal/api/module.zig") });
 
     const library_module = b.createModule(.{
         .root_source_file = b.path("src/ra8_app_abi.zig"),
@@ -32,6 +42,7 @@ pub fn build(b: *std.Build) void {
     // A cortex-m image links with -lgcc -lm; compiler_rt's libm there is
     // soft-float and would shadow newlib's hard-float one (RA8FW-943).
     library.bundle_compiler_rt = library.root_module.resolved_target.?.result.os.tag != .freestanding;
+    library.installHeadersDirectory(b.path("inc"), "", .{});
     b.installArtifact(library);
 
     const implementation_module = b.createModule(.{
@@ -134,6 +145,39 @@ pub fn build(b: *std.Build) void {
         module_pack_tests[index] = b.addTest(.{ .root_module = test_module });
     }
 
+    // `ra8_app_api_t`, the calls a module makes into the resident image
+    // (RA8FW-294): the module's shims and the kernel's checked dispatch.
+    const app_api_module = b.createModule(.{
+        .root_source_file = b.path("src/internal/app_api.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    var app_api_tests: [2]*std.Build.Step.Compile = undefined;
+    inline for (.{ "tests/app_api_test.zig", "tests/app_api_refusal_test.zig" }, 0..) |path, index| {
+        const test_module = b.createModule(.{
+            .root_source_file = b.path(path),
+            .target = target,
+            .optimize = optimize,
+        });
+        test_module.addImport("app_api", app_api_module);
+        app_api_tests[index] = b.addTest(.{ .root_module = test_module });
+    }
+
+    // The production Ed25519 verify backend (RA8FW-291), tested through the
+    // packer: signed in, admitted; tampered, unsigned and wrong-key refused.
+    const ed25519_backend_test_module = b.createModule(.{
+        .root_source_file = b.path("tests/ed25519_backend_test.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    ed25519_backend_test_module.addImport("appimg_pack", appimg_pack_module);
+    ed25519_backend_test_module.addImport("ed25519_backend", b.createModule(.{
+        .root_source_file = b.path("src/internal/ed25519_backend.zig"),
+        .target = target,
+        .optimize = optimize,
+    }));
+    const ed25519_backend_tests = b.addTest(.{ .root_module = ed25519_backend_test_module });
+
     const run_internal_tests = b.addRunArtifact(internal_tests);
     const run_abi_tests = b.addRunArtifact(abi_tests);
     const run_appimg_tests = b.addRunArtifact(appimg_tests);
@@ -145,7 +189,9 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&run_appimg_tests.step);
     test_step.dependOn(&run_appimg_verify_tests.step);
     test_step.dependOn(&run_appimg_pack_tests.step);
+    test_step.dependOn(&b.addRunArtifact(ed25519_backend_tests).step);
     for (module_pack_tests) |compile| test_step.dependOn(&b.addRunArtifact(compile).step);
+    for (app_api_tests) |compile| test_step.dependOn(&b.addRunArtifact(compile).step);
     // The tool must at least build on every test run.
     test_step.dependOn(&pack_tool.step);
 }

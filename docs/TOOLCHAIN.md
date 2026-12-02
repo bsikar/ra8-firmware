@@ -20,7 +20,7 @@ versa) -- the cause is almost always a version skew documented below.
 |-------------|------|--------|-----------|
 | **Mac** (Apple Silicon, this repo's authoring box) | ARM cross-builds + code authoring + full CI through the devcontainer | `arm-none-eabi-gcc` (Cortex-M85), clang-format/clang-tidy, ruff, shfmt, shellcheck, git, and the gate suite (ra8ci) | Run the low-address host unit tests / coverage natively (macOS arm64 rejects the `mmap MAP_FIXED <4 GiB` peripheral mock before `main`); use the devcontainer for their Linux execution |
 | **Linux verification host** (x86-64 Debian 12) | Host unit tests, coverage, cppcheck, clang-format/tidy, the `check_*.py` suite, ARM cross-build (pinned 13.3 under `/opt`) | Everything host-side + cross-build -- the native gate list runs every gate with no container | no Docker required on Linux |
-| **CI** (the self-hosted `ra8-ci` fleet; `.github/workflows/`) | The authority -- every gate runs here on push/PR | All gates in the Ubuntu 24.04 devcontainer image the runners boot, cross toolchain included | -- |
+| **CI** (the self-hosted `ra8-ci` fleet; `.github/workflows/`) | The authority -- every gate runs here on push/PR | All gates in the Ubuntu 26.04 devcontainer image the runners boot, cross toolchain included | -- |
 | **HIL rig** (Linux controller + on-board J-Link) | Silicon validation (flash + read the real EK-RA8D2) | The only oracle for cache/power/TZ/timing | -- |
 
 **Golden rule:** use the devcontainer gates on the **Mac**, the native gate list on the
@@ -36,7 +36,7 @@ Every gate body lives in the ra8ci repo's gate registry and each
 CI step is a thin driver over the same body, so a local run and
 the runner execute the *same functions*. The native gate list runs them natively --
 the supported path on Linux, no container required. The container gate wraps the same
-suite in the Ubuntu 24.04 devcontainer (`.devcontainer/Dockerfile`, image
+suite in the Ubuntu 26.04 devcontainer (`.devcontainer/Dockerfile`, image
 `ra8-ci`), which is what macOS needs and what the Mac cannot do without. See
 section 4 for the fast pre-push recipe.
 
@@ -46,28 +46,27 @@ section 4 for the fast pre-push recipe.
 
 `scripts/dev/setup_python.sh` is the supported bootstrap on macOS, Linux, and WSL2. The only
 tools it expects in advance are Git, `just`, a stdlib Python 3.11 through
-3.14, trusted CA certificates/network access for the first fetch, and one
-usable container runtime (`podman`, `docker`, or `nerdctl`; Docker on macOS
-uses Colima). uv creates the environment; host `venv` and `pip` are not
-bootstrap prerequisites. It:
+3.14, and trusted CA certificates/network access for the first fetch. uv
+creates the environment; host `venv` and `pip` are not bootstrap
+prerequisites. It:
 
 1. creates or updates the ignored `.venv` from exact runtime pins in
    `pyproject.toml` and the complete transitive set in `uv.lock`;
-2. installs immutable-HEAD Git hook launchers under the shared Git common
-   directory (the explicit `just hooks` step; CMake never mutates Git config);
-3. converges exact repository-local Ansible Galaxy collections; and
-4. asks `scripts/ci/devcontainer_image.sh` to build or refresh `ra8-ci:latest`
-   from the tightly allowlisted locked root context.
+2. installs only the pinned Python tools it names (`ruff`, `cmake-format`,
+   `cmake-lint`, `yamllint`); it never invokes system pip.
 
-`just dev_shell` enters that image with the checkout mounted read-write, so
-the compiler and analyzer installation created by the bootstrap is immediately
-usable for ordinary development commands without modifying host packages.
+The immutable-HEAD Git hook launchers are the separate `just hooks` step. The
+container image is built straight from `.devcontainer/Dockerfile` (the CI-era
+`scripts/ci/devcontainer_image.sh` wrapper and the `just dev_shell` wrapper
+were retired with the CI move). Inside that image the compiler and analyzer
+installation created by the bootstrap is immediately usable for ordinary
+development commands without modifying host packages.
 
 No step writes into the host's system Python. Use `scripts/dev/setup_python.sh` for the
 lighter Python-and-hooks refresh when the container image is already current.
-Linux fleet machines remain provisioned through the declared Ansible roles;
-macOS emulator-only native dependencies remain owned by
-`just apps::emulator::setup`. Neither installer is duplicated by bootstrap.
+Linux fleet machines remain provisioned through the declared Ansible roles.
+`tools/ra8_emulator` builds directly with the pinned Zig toolchain (`just apps::emulator::build_emu`)
+and requires no separate emulator dependency installer.
 Native Windows is limited to the tested uv bootstrap mapping; use WSL2 for the
 full repository. See
 [Python Environments and Lock Maintenance](PYTHON_ENVIRONMENTS.md) for group,
@@ -82,59 +81,63 @@ target; the "status" column flags the known skews.
 
 | Tool | Target (CI) | Mac | dev box | Status |
 |------|-------------|-----|---------|--------|
-| `arm-none-eabi-gcc` (ship binaries) | **13.3.rel1** (`/opt/arm-gnu-toolchain-13.3`: runner + devcontainer, latter by URL+sha256) | **13.3.1** (`~/opt/arm-gnu-toolchain-13.3`) | **13.3.1** (`/opt/arm-gnu-toolchain-13.3`) | **CONVERGED** -- pinned 13.3.rel1, enforced; see 3.1 |
-| host `gcc` (coverage / host tests) | **gcc-14** (Ubuntu 24.04 devcontainer) | n/a (host tests SIGKILL) | **gcc-14.2.0** (built from source, `/usr/local/bin`) | CONVERGED -- Std-A, see the `dev-gcc14-coverage-parity` memory |
-| `just` | **1.40.0** (`JUST_VERSION`, devcontainer) | 1.58.0 | 1.40.0 (`/usr/local/bin`) | Mac may run recipes, but CI formatting/reference checks use the pinned devcontainer release |
+| `arm-none-eabi-gcc` (ship binaries) | **15.2.rel1** (`/opt/arm-gnu-toolchain-15.2`: runner + devcontainer, latter by URL+sha256; 13.3 fallback) | **15.2.1** (`~/opt/arm-gnu-toolchain-15.2`) | **15.2.1** (`/opt/arm-gnu-toolchain-15.2`) | **CONVERGED** -- pinned 15.2.rel1 (13.3 fallback), enforced; see 3.1 |
+| host `gcc` (coverage / host tests) | **gcc-14** (Ubuntu 26.04 devcontainer) | n/a (host tests SIGKILL) | **gcc-14.2.0** (built from source, `/usr/local/bin`) | CONVERGED -- Std-A, see the `dev-gcc14-coverage-parity` memory |
+| `just` | **1.58.0** (`JUST_VERSION`, devcontainer) | 1.58.0 | 1.58.0 (`/usr/local/bin`) | Mac may run recipes, but CI formatting/reference checks use the pinned devcontainer release |
 | GitHub Actions runner | n/a (no runner pool) | n/a | **2.336.0** (native HIL listener, release archive SHA-256 pinned) | SINGLE PATH -- only the HIL listener runs it |
 | `clang-format` | **22.1.8** (`clang-format-22`) | 22.1.8 (Homebrew LLVM) | 22.1.8 (`clang-format-22`) | CONVERGED -- see 3.2 |
 | `clang-tidy` | **18.1.8** (`clang-tidy-18`, from `clang-tools-18`) | 22.1.8 (Homebrew LLVM) | 18.1.8 (`clang-tidy-18`) | Mac is on a DIFFERENT MAJOR -- not the same LLVM as clang-format; see 3.2 |
-| `ruff` | **0.15.19** (`pyproject.toml` / `uv.lock`) | 0.15.19 (`.venv`) | 0.15.19 (`/opt/ra8-python-tools`) | CONVERGED -- see 3.4 |
+| `ruff` | **0.16.10** (`pyproject.toml` / `uv.lock`) | 0.16.10 (`.venv`) | 0.16.10 (`/opt/ra8-python-tools`) | CONVERGED -- see 3.4 |
 | `shfmt` | **3.13.1** | 3.13.1 | 3.13.1 (`/usr/local/bin`) | CONVERGED -- see 3.4 |
 | `shellcheck` | **0.11.0** | 0.11.0 | 0.11.0 (`/usr/local/bin`) | CONVERGED -- see 3.4 |
 | `go` (host CLI toolchain) | **1.27.1** (`GO_VERSION`, devcontainer `/usr/local/go`) | 1.27.0 (Homebrew) | 1.27.1 (`/usr/local/go`, provisioned) | Mac patch drift is not gated; CI and the dev box resolve the exact pin -- see 3.4 |
 | `rustc` / Cargo (host tests and ABI fixtures) | **1.89.0** (`RUST_VERSION`, official distribution in the devcontainer) | use the devcontainer until locally installed | **1.89.0** (the ra8ci provisioner reads the same archive pins) | CONVERGED; `test-rust` asserts the exact compiler and Cargo pin before executing native tests |
 | `cppcheck` | **2.13** (Ubuntu 24.04) | 2.21 (Homebrew) | 2.13 (built from source, `/usr/local/bin`) | Mac 2.21 emits VERSION-SPECIFIC FALSE POSITIVES -- do NOT use the Mac's; see 3.3 |
 | `cmake-format` / `cmake-lint` | **0.6.13** (`cmakelang`, `pyproject.toml` / `uv.lock`) | 0.6.13 (`.venv`) | 0.6.13 (`/opt/ra8-python-tools`) | CONVERGED -- see 3.5 |
-| `yamllint` | **1.37.1** (`pyproject.toml` / `uv.lock`) | 1.37.1 (`.venv`) | 1.37.1 (`/opt/ra8-python-tools`) | CONVERGED -- see 3.5 |
+| `yamllint` | **1.38.0** (`pyproject.toml` / `uv.lock`) | 1.38.0 (`.venv`) | 1.38.0 (`/opt/ra8-python-tools`) | CONVERGED -- see 3.5 |
 | `actionlint` | **1.7.7** | 1.7.7 (devcontainer) | 1.7.7 (`/usr/local/bin`) | CONVERGED -- see 3.5 |
-| `gcovr` | **7.0** (`pyproject.toml` / `uv.lock`) | 7.0 (`.venv`) | 7.0 (`/opt/ra8-python-tools`, uv-synchronized) | Exact pin, deliberately; 8.0 and 8.4 both break the coverage data model -- see 3.7 |
-| `libunicorn` (ra8_emulator) | **2.1.4** (source build -> `/usr/local`) | 2.1.4 (source build) | **2.1.4** (source build -> `/usr/local`) | pinned + FAIL-LOUD; dev box needs the source build -- see 3.6 |
+| `gcovr` | *retired* (RA8FW-1266) | n/a | n/a | RETIRED -- gcov-era coverage retired in RA8FW-1266; see 3.7 |
 
 ---
 
 ## 3. Known divergences + how to handle each
 
-### 3.1 arm-none-eabi-gcc: converged on 13.3.rel1 everywhere (T5-02)
+### 3.1 arm-none-eabi-gcc: converged on 15.2.rel1 (with 13.3.rel1 fallback) everywhere (T5-02)
 
 Codegen correctness on the attacker-facing `miniz` ZIP inflater is
 version-specific (arm-gcc 13.3 miscompiles it under strict aliasing where other
 majors do not; worked around with `-fno-strict-aliasing` on the SOUP TUs in
 `cmake/ra8_add_app.cmake`), so every environment is pinned to the **same** Arm GNU
-Toolchain release: **13.3.rel1** (gcc `13.3.1`).
+Toolchain release: **15.2.rel1** (gcc `15.2.1`), while preserving backward-compatible
+fallback support for **13.3.rel1** (gcc `13.3.1`).
 
 **How the pin is enforced:**
-- **Install path + HINTS.** Each environment installs 13.3.rel1 at a standard
+- **Install path + HINTS.** Each environment installs 15.2.rel1 at a standard
   path: the runner, devcontainer and dev box at
-  `/opt/arm-gnu-toolchain-13.3`, and the Mac at
-  `~/opt/arm-gnu-toolchain-13.3`. `cmake/toolchain-ra8d2.cmake`
+  `/opt/arm-gnu-toolchain-15.2`, and the Mac at
+  `~/opt/arm-gnu-toolchain-15.2`. `cmake/toolchain-ra8d2.cmake`
   `find_program`s the cross tools with `HINTS` on those paths (searched before
-  `PATH`), so the pinned 13.3 wins regardless of what stray arm-gcc sits on `PATH`
-  (e.g. a Homebrew 14.x). Override with `-DRA8_ARM_TOOLCHAIN_BIN=<dir>`.
+  13.3 and `PATH`), so the pinned 15.2 wins regardless of what stray arm-gcc sits on `PATH`
+  (e.g. a Homebrew 14.x). Override with `-DRA8_ARM_TOOLCHAIN_BIN=<dir>`. The `scripts/emu` gates
+  (smoke.sh, eil_all.sh, matrix.sh) additionally locate the toolchain at run
+  time -- `RA8_ARM_TOOLCHAIN_BIN`, then PATH, then `/opt` and `~/opt`
+  `arm-gnu-toolchain-*` layouts -- export it into PATH for the bare
+  `arm-none-eabi-*` calls, and hand the same dir to the configure, so a local
+  run needs no PATH surgery (see `scripts/builders/find_tools.sh`, which
+  discovers `zig` the same way via `RA8_ZIG`).
 - **Version assertion.** The toolchain file runs `-dumpfullversion` and requires
-  major.minor `13.3` (patch-tolerant; rejects 13.2 and 14.x). A mismatch is a
+  major.minor `15.2` (or `13.3` fallback; patch-tolerant; rejects 13.2 and 14.x). A mismatch is a
   **FATAL error by default** (`RA8_STRICT_TOOLCHAIN` defaults ON) -- a build that
   silently picks up a stray arm-gcc fails loudly instead of shipping divergent
   codegen. Pass `-DRA8_STRICT_TOOLCHAIN=OFF` (or `RA8_STRICT_TOOLCHAIN=0` in the
   environment) for a deliberate one-off local build on a different toolchain.
-- **Reproducible fetch.** `.devcontainer/Dockerfile` owns the 13.3.rel1 release
-  and **URL + sha256** pins for all supported host assets: Linux x86-64 /
-  AArch64 and Darwin x86-64 / arm64. The container consumes the matching Linux
+- **Reproducible fetch.** `.devcontainer/Dockerfile` owns the 15.2.rel1 release
+  and **URL + sha256** pins for supported host assets: Linux x86-64 /
+  AArch64 and Darwin arm64. The container consumes the matching Linux
   `ARM_GCC_SHA256_X86_64` / `_AARCH64` archive and installs it to
-  `/opt/arm-gnu-toolchain-13.3` -- byte-identical to the runner, bundling
+  `/opt/arm-gnu-toolchain-15.2` -- byte-identical to the runner, bundling
   libstdc++ (the old apt `gcc-arm-none-eabi` did not, so C++ apps could not build
-  in the devcontainer) and its own newlib. `scripts/emu/setup_macos.sh` derives
-  the release and Darwin hash from those same ARGs and selects Arm's
-  `darwin-arm64` or `darwin-x86_64` archive. Linux and Darwin archives are
+  in the devcontainer) and its own newlib. Linux and Darwin archives are
   platform-specific and therefore intentionally have different hashes. The
   base image is digest-pinned.
 
@@ -176,7 +179,7 @@ code -- run cppcheck 2.13 (dev box, built from source) first.**
 
 ### 3.4 ruff / shfmt / shellcheck on the dev box
 
-CI pins ruff==**0.15.19**, shfmt **v3.13.1**, shellcheck **v0.11.0**. The dev box
+CI pins ruff==**0.16.10**, shfmt **v3.13.1**, shellcheck **v0.11.0**. The dev box
 ships ruff from `/opt/ra8-python-tools` and the native shell tools from
 `/usr/local/bin`, all at the Dockerfile versions, so
 the lint-py-shell gate on dev is CI-faithful. Local
@@ -198,7 +201,7 @@ changes which `clang-tidy` and `gcovr` you get. Always use
 ### 3.5 cmake-format / cmake-lint / yamllint / actionlint
 
 The `lint-cmake` and `lint-yaml` gates pin `cmakelang`==**0.6.13**
-(which provides both `cmake-format` and `cmake-lint`), `yamllint`==**1.37.1**
+(which provides both `cmake-format` and `cmake-lint`), `yamllint`==**1.38.0**
 and `actionlint` **v1.7.7**. `scripts/dev/setup_python.sh` installs the Python tools in
 the repository-local `.venv`; the devcontainer, runner, and provisioned dev box
 install their Python tools in `/opt/ra8-python-tools`. `actionlint` is installed
@@ -244,119 +247,21 @@ directory makes gcovr resolve nothing and report `no_working_dir_found` -- a
 failure indistinguishable from a real coverage regression. Do not "fix" that
 opt-out.
 
-### 3.6 libunicorn (ra8_emulator CPU emulator): pinned 2.1.4, source-built, fail-loud
+### 3.6 libunicorn (ra8_emulator): removed
 
-`tools/ra8_emulator` boots the real cross-compiled firmware `.elf` on Unicorn
-(QEMU's core as a library). **Different Unicorn versions decode Armv8.1-M
-differently** -- notably the Cortex-M85's Helium/MVE store family -- so the
-emulator's verdict for a byte-identical `.elf` depends on which Unicorn is
-installed. Left unpinned, "same commit, green here, faulting there" is
-structural, which is exactly what the devcontainer fault was: the self-hosted runner linked a
-source-built **2.1.4** in `/usr/local`, while the dev box and the devcontainer
-linked Debian/Ubuntu apt **2.0.1** -- and 2.0.1 raises a spurious `EXCP_NOCP` on
-the MVE stores that 2.1.4 (and real M85 silicon) executes. That made ~6 EPUB /
-comic / crypto smoke apps and a wider EIL set fault under the container gate on dev's own
-HEAD while CI stayed green.
+ra8-emulator no longer uses Unicorn. It is a standalone Zig project, pinned at
+`tools/ra8_emulator`, and builds with `zig build`: no CMake, no libunicorn, no
+RA8_UNICORN_PREFIX, and nothing to pin. The only native dependency is SDL3 for
+the windowed debugger (`zig build -Dgui` produces `ra8_gui`), and the build
+fetches SDL3 itself. The old Unicorn pin, installer, and fail-loud version
+check (`scripts/ci/unicorn_pin.sh`, `scripts/ci/install_unicorn.sh`,
+`scripts/checks/check_unicorn_version.sh`) were retired with the CI move to
+bsikar/ra8ci and are no longer called from this repository.
 
-**The pin is 2.1.4** -- the version CI (the authority) already links and the one
-where the ra8_emulator smoke / matrix / EIL suite is green. It is the same choice
-as the arm-gcc pin: one exact upstream release, **built from source**, verified
-by sha256, so the library is byte-reproducible on every box rather than
-"whatever apt offered the day the runner was provisioned".
+### 3.7 gcovr: retired with gcov-era coverage in RA8FW-1266
 
-How it is enforced (three parts, no assumptions):
-
-- **One source of truth.** `scripts/ci/unicorn_pin.sh` holds the version
-  (`RA8_UNICORN_VERSION=2.1.4`), the release-tarball URL, and its sha256. The
-  devcontainer duplicates the version + sha256 as `UNICORN_VERSION` /
-  `UNICORN_SHA256` build args (`.devcontainer/Dockerfile`); keep the two in step
-  when moving the pin, exactly as the arm-gcc pin is duplicated into
-  `cmake/toolchain-ra8d2.cmake`.
-- **Reproducible install.** `scripts/ci/install_unicorn.sh` downloads the pinned
-  tarball, checks the sha256, builds the `arm` target (`-DUNICORN_ARCH=arm`,
-  Release, shared), and installs to `/usr/local` on Linux or
-  `~/.local/ra8-firmware/unicorn` on macOS (`RA8_UNICORN_PREFIX` overrides
-  either). It is idempotent -- already-pinned is a no-op. The devcontainer runs
-  the same source build in its `Dockerfile`. It is provisioning, **not** a gate,
-  and is deliberately never invoked from a workflow step (the CI parity gate
-  forbids an "infra" step from calling anything under `scripts/`).
-- **Fail-loud check.** Every emulator gate (`emulator-smoke`,
-  `emulator-matrix`, `emulator-io-fabric`, `eil-integration`) calls
-  `require_pinned_unicorn` in the ra8ci runner, which runs
-  `scripts/checks/check_unicorn_version.sh`. That check compiles a probe against
-  the ACTUAL `libunicorn` ra8_emulator will link, reads `uc_version()` + the header
-  `UC_VERSION_*` macros + `pkg-config`, and **exits non-zero with remediation**
-  when any disagrees with the pin. Run its `--selftest` to see it reject a 2.0.1
-  skew and accept a 2.1.4 match. This is the honesty half: the removed guard
-  (`if ! ldconfig | grep libunicorn; then apt-get install ...`) checked only that
-  *something named libunicorn existed*, never which version -- so a fossil
-  install produced green ra8_emulator runs nobody could reproduce. A skewed or
-  absent Unicorn now fails the gate instead of quietly passing.
-
-**Provision a Linux box** (dev box, or a fresh runner):
-
-```sh
-/bin/bash -p scripts/ci/install_unicorn.sh     # -> /usr/local (needs sudo for a system prefix)
-RA8_UNICORN_PREFIX=$HOME/opt/unicorn /bin/bash -p scripts/ci/install_unicorn.sh  # per-user
-```
-
-On macOS, run `just apps::emulator::setup` from a clone for the one-command setup. It
-requires only Apple's Command Line Tools (not the full Xcode app), uses the
-user-writable default prefix, and configures the emulator to find it without
-environment variables. The installer applies a narrow Unicorn 2.1.4
-compatibility change that skips an AArch64 `CTR_EL0` cache-register probe on
-Darwin; macOS can deny the preceding sysctl query, and that privileged probe
-otherwise terminates the emulator with `SIGILL`. The generic fallback cache
-line size is safe for Unicorn's JIT.
-
-**No longer an out-of-repo residual.** This used to be a manual step on the
-bare-metal `k3s-runner-*` services on `k3s-pve`, whose `/usr/local` Unicorn was
-hand-provisioned and would have needed re-running by hand after any re-image.
-That pool and its ARC successor are both retired. `.devcontainer/Dockerfile`
-builds Unicorn **2.1.4** from source by URL + sha256, so the pin is provisioned
-by the same file that declares it. The fail-loud check above is unchanged and
-is still what guarantees a skew cannot pass silently; `install_unicorn.sh`
-remains the recipe for a bare box (a dev box, or a new runner shape).
-
-### 3.7 gcovr: exact-pinned 7.0 on purpose, and what moving off it costs
-
-`pyproject.toml` pins `gcovr==7.0` (January 2024). Upstream is **8.6**
-(2026-01-13). Unlike the other stale pins in this tree, this one is a decision
-rather than an oversight: `check_tool_versions.py` classifies gcovr as `exact`,
-`scripts/report/tree_coverage.sh` and the `coverage-tree` gate both call
-`require_tool_versions gcovr`, and `use_pinned_tool_path` exists partly because
-a user-installed gcovr 8.6 once won the PATH race against the repository pin
-during a coverage run.
-
-**The barrier is two editions, not one.** Every gcovr rationale in this tree
-names 8.4. That is correct but incomplete; the 7.0 -> 8.6 path crosses two
-breaking data-model changes, both from upstream's own changelog:
-
-| Edition | Released | Breaking change that reaches this tree |
-| --- | --- | --- |
-| **8.0** | 2024-10-07 | Function return count removed from the data model, HTML and JSON output; data-model/JSON `name` key renamed to `demangled_name` (both from adopting gcov's JSON intermediate format) |
-| **8.4** | 2025-09-27 | "Improve data model to have several coverage information per line" -- a JSON report may now carry several entries per line even with the legacy text parser, and `function_name` is always set |
-
-8.4 also removed `--merge-mode-conditions`. That option appears nowhere in this
-tree, so it costs nothing here; `--merge-mode-functions`, which
-`tree_coverage.sh` does depend on, survives. 8.3 and 8.6 drop old Pythons (3.8,
-3.9), which `requires-python = ">=3.11"` already clears. So the migration cost
-is a re-baseline of `.github/tree-coverage-baseline.txt` and
-`.github/mcdc-baseline.txt` under the new counts, not a rewrite of the gates.
-
-**The argument on the other side** is the gcc coupling, and it is stronger than
-"the pin is old". gcov moves with the GCC pins, and 7.0 predates gcc-14
-entirely; the coverage gate already pins `gcc-14`/`gcov-14` for exactly this
-reason. If the gcc-14 -> 16 bump lands, 7.0 would be parsing output from
-a gcov two majors newer than anything it was written against. Upstream 8.4 is
-also where gcovr began aborting on a gcc/gcov version mismatch instead of trying
-every working directory, which is the failure this document describes as
-`no_working_dir_found` in 3.5.
-
-**Status: the gcovr pin decision is open.** Nothing here records a choice; it
-records what the choice costs, so the next audit measures instead of
-re-litigating. Do not bump the pin without regenerating both baselines in the
-same change and attributing every delta.
+gcovr was retired under `RA8FW-1266` when gcov-era coverage instrumentation and
+gates were removed. It is no longer declared in `pyproject.toml` or `uv.lock`.
 
 ---
 

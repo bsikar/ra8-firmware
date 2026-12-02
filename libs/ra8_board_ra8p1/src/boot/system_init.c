@@ -4,9 +4,13 @@
  *
  * @note RA8P1 board layer (issue RA8FW-260): this chip-boot TU started as a copy of
  *       the EK-RA8D2 one. The RA8P1 (R7KA8P1KFLCAC) shares the RA8D2 Cortex-M85
- *       core, cache/MPU, and CGC-reset state (see libs/ra8_core/inc/ra8_device.h),
- *       so the core bring-up is common; HUM citations reference the RA8D2 manual
- *       (R01UH1065EJ), which documents the byte-identical registers.
+ *       core, cache/MPU/TCM geometry (16 KiB I-cache + 16 KiB D-cache,
+ *       128 KiB ITCM + 128 KiB DTCM physical ECC capacity with 64 KiB linker
+ *       floor; M33 64 KiB CTCM/STCM + 16 KiB C-Cache/S-Cache bus caches per
+ *       RA8P1 HUM R01UH1064EJ0130 Sec 2.1.1 & Sec 2.16.1.1 Table 2.34), and
+ *       CGC-reset state (see libs/ra8_core/inc/ra8_device.h), so the core
+ *       bring-up is common; register/boot citations match R01UH1065EJ /
+ *       R01UH1064EJ0130.
  *
  * @note The two copies are NO LONGER byte-identical, so do not read one as the
  *       other. Two divergences, both deliberate on the EK-RA8D2 side:
@@ -22,9 +26,9 @@
  *          such header yet. Both spellings encode the same window.
  *
  * @details
- * `SystemInit()` follows the CMSIS naming convention and runs as the
- * first C function out of reset, *before* `Reset_Handler` copies
- * .data or zeroes .bss. Its responsibilities are strictly CPU-core
+ * `SystemInit()` follows the CMSIS naming convention and runs out of
+ * reset right *after* `Reset_Handler` copies .data and zeroes .bss
+ * (see `Reset_Handler()`). Its responsibilities are strictly CPU-core
  * level -- anything peripheral-bus-side belongs in
  * `ra8_infrastructure_init()` called from `main()` after the C
  * runtime is live.
@@ -52,10 +56,8 @@
  * `__enable_irq()` once all drivers are up.
  *
  * The function is C, not naked asm, so stack and BSS must already be
- * usable. `Reset_Handler` loads SP from the vector table before
- * calling `SystemInit()`, so the stack is fine; BSS is zeroed only
- * *after* `SystemInit()` returns but `SystemInit()` writes to no
- * BSS or data-section variables, so the ordering is safe.
+ * usable. `Reset_Handler` loads SP from the vector table, copies .data
+ * and zeroes .bss before calling `SystemInit()`, so both are live here.
  *
  * @copyright Copyright (c) 2026 Brighton Sikarskie
  * SPDX-License-Identifier: MIT
@@ -64,12 +66,14 @@
 #include <stdint.h>
 
 #include "ra8_attributes.h"
+#include "ra8_board_memmap.h"
 #include "ra8_boot_entry.h"
 #include "ra8_boot_intrinsics.h"
 #include "ra8_cache.h"
 #ifdef RA8_BOOT_MPU_VIA_HAL
 #include "ra8_mpu.h"
 #endif
+#include "ra8_target_model.h"
 #include "trustzone_init.h"
 
 extern const uint32_t g_ra8_vector_table_start[];
@@ -404,8 +408,11 @@ static void internal_set_priority_grouping(void)
  * RLAR = LIMIT[31:5] | AttrIndx[3:1] | EN[0], where AttrIndx selects the
  * MAIR byte that sets the region's memory TYPE (cacheable vs Device).
  *
- * @note The shared SRAM bank (region 4) is non-cacheable, so cross-core
- * hand-offs need no software cache maintenance (the M33 is cacheless). The
+ * @note The shared SRAM bank (region 4) is non-cacheable on the M85, so M85<->M33
+ * hand-offs need no M85 cache maintenance; the M33's Renesas external bus
+ * caches (16 KiB C-Cache + 16 KiB S-Cache, HUM R01UH1064EJ0130 Sec 2.1.1 /
+ * Sec 2.16.1.1 Table 2.34) remain disabled out of reset in this boot profile
+ * (enablement requires S-Cache bypass or software maintenance on Region 4). The
  * private SRAM limit is now tight (ends at 0x220FFFFF). SDRAM (region 2)
  * stays cacheable -- DMA buffers there still need a non-cacheable placement
  * or an explicit clean/invalidate at the DMA boundary (T4-02).
@@ -425,7 +432,6 @@ enum : uint32_t {
  * AttrIndx 0 = MAIR0[0] = Normal cacheable -- so peripheral MMIO was mapped
  * cacheable. The type must be selected here instead. */
 enum : uint32_t {
-  k_ra8_mpu_rlar_attridx_shift   = 1U, /**< RA8 MPU rlar attridx shift.              */
   k_ra8_mpu_attridx_normal_wbwa  = 0U, /**< MAIR0[0] 0xFF: Normal inner/outer WB/WA. */
   k_ra8_mpu_attridx_noncacheable = 1U, /**< MAIR0[1] 0x44: Normal non-cacheable.     */
   k_ra8_mpu_attridx_device       = 2U, /**< MAIR0[2] 0x04: Device-nGnRE (MMIO).      */
@@ -434,16 +440,24 @@ enum : uint32_t {
 /* Region base and limit addresses. RLAR limits are <region-end> minus
  * the ARMv8-M 32-byte region quantum, OR-ed with the enable bit at write time. */
 enum : uint32_t {
-  k_ra8_mpu_mram_base   = 0x02000000UL, /**< 1 MiB MRAM code region.                    */
-  k_ra8_mpu_mram_limit  = 0x020FFFE0UL, /**< RA8 MPU MRAM limit.                        */
-  k_ra8_mpu_sram_base   = 0x22000000UL, /**< M85 private SRAM0+1, 1 MiB, cacheable.     */
-  k_ra8_mpu_sram_limit  = 0x220FFFE0UL, /**< RA8 MPU SRAM limit.                        */
-  k_ra8_mpu_shram_base  = 0x22100000UL, /**< Shared SRAM2+3: M33 mailbox + CPU1 RAM.    */
-  k_ra8_mpu_shram_limit = 0x2219FFE0UL, /**< Non-cacheable -> M85<->M33 stays coherent. */
-  k_ra8_mpu_sdram_base  = 0x68000000UL, /**< 64 MiB external SDRAM.                     */
-  k_ra8_mpu_sdram_limit = 0x6BFFFFE0UL, /**< RA8 MPU SDRAM limit.                       */
-  k_ra8_mpu_peri_base   = 0x40000000UL, /**< Peripheral bus window base.                */
-  k_ra8_mpu_peri_limit  = 0x47FFFFE0UL, /**< RA8 MPU peri limit.                        */
+  k_ra8_mpu_mram_base = (uint32_t)k_ra8_board_mram_base, /**< 1 MiB MRAM code region. */
+  k_ra8_mpu_mram_limit =
+    (uint32_t)(k_ra8_board_mram_base + k_ra8_board_mram_size - 0x20U), /**< RA8 MPU MRAM limit. */
+  k_ra8_mpu_sram_base =
+    (uint32_t)k_ra8_board_sram_base, /**< M85 private SRAM0+1, 1 MiB, cacheable. */
+  k_ra8_mpu_sram_limit = (uint32_t)(k_ra8_board_noinit_base + k_ra8_board_noinit_size -
+                                    0x20U), /**< RA8 MPU SRAM limit. */
+  k_ra8_mpu_shram_base =
+    (uint32_t)(k_ra8_board_noinit_base +
+               k_ra8_board_noinit_size), /**< Shared SRAM2+3: M33 mailbox + CPU1 RAM. */
+  k_ra8_mpu_shram_limit =
+    (uint32_t)(k_ra8_board_noinit_base + k_ra8_board_noinit_size + k_ra8_board_ns_sram_size -
+               0x20U), /**< Non-cacheable -> M85<->M33 stays coherent. */
+  k_ra8_mpu_sdram_base  = (uint32_t)k_ra8_board_sdram_base, /**< 64 MiB external SDRAM. */
+  k_ra8_mpu_sdram_limit = (uint32_t)(k_ra8_board_sdram_base + k_ra8_board_sdram_size -
+                                     0x20U),                    /**< RA8 MPU SDRAM limit.        */
+  k_ra8_mpu_peri_base   = (uint32_t)k_ra8_periph_bus_base_addr, /**< Peripheral bus window base. */
+  k_ra8_mpu_peri_limit  = 0x47FFFFE0UL,                         /**< RA8 MPU peri limit.         */
 };
 
 /**
@@ -487,9 +501,7 @@ static void internal_mpu_set_region(uint32_t region,
 static void internal_mpu_init(void)
 {
   enum : uint32_t {
-    k_ra8_mpu_ctrl_enable     = 1UL << 0,     /**< RA8 MPU control enable.     */
-    k_ra8_mpu_ctrl_privdefena = 1UL << 2,     /**< RA8 MPU control privdefena. */
-    k_ra8_mair0_default       = 0x000444FFUL, /**< RA8 mair0 default.          */
+    k_ra8_mair0_default = 0x000444FFUL, /**< RA8 mair0 default. */
   };
 
   /* MAIR0: idx0 = Normal WB/WA, idx1 = Normal non-cacheable, idx2 = Device-nGnRE. */
@@ -549,7 +561,7 @@ static void internal_mpu_init(void)
  *               caller must leave the caches off, because a D-cache enabled
  *               with no map would see MMIO as Normal cacheable.
  *
- * @pre Runs from ``SystemInit()``, before the ``.data`` copy.
+ * @pre Runs from ``SystemInit()``, before the caches are enabled.
  * @post The MPU is enabled with PRIVDEFENA on success; untouched on failure.
  *
  * @note Opting in adds a link dependency on ``ra8_mpu``: an app that defines
@@ -574,7 +586,7 @@ static bool internal_boot_map_install(void)
  *
  * @retval true The map is installed.
  *
- * @pre Runs from ``SystemInit()``, before the ``.data`` copy.
+ * @pre Runs from ``SystemInit()``, before the caches are enabled.
  * @post The MPU is enabled with PRIVDEFENA.
  *
  * @since 0.1.0
@@ -590,9 +602,8 @@ static bool internal_boot_map_install(void)
  * Public entry point
  * =============================================================================
  *
- * Called from `Reset_Handler` before the .data copy and .bss zero.
- * Must therefore not touch any global variables -- everything here
- * runs on the stack and writes to CPU / SCB memory only.
+ * Called from `Reset_Handler` after the .data copy and .bss zero.
+ * Everything here runs on the stack and writes to CPU / SCB memory only.
  */
 
 void SystemInit(void)

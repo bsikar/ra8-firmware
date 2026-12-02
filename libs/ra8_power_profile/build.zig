@@ -7,9 +7,12 @@
 //! core and the ABI membrane.
 
 const std = @import("std");
+const ra8_build = @import("ra8_zig_build");
 
 pub fn build(b: *std.Build) void {
-    const target = b.standardTargetOptions(.{});
+    const target = b.standardTargetOptions(.{
+        .default_target = ra8_build.hostDefaultTargetQuery(b),
+    });
     const optimize = b.standardOptimizeOption(.{});
 
     const library = b.addLibrary(.{
@@ -28,6 +31,7 @@ pub fn build(b: *std.Build) void {
     library.bundle_compiler_rt = library.root_module.resolved_target.?.result.os.tag != .freestanding;
     // Rust ABI consumers use PIE executables through the system linker.
     library.root_module.pic = true;
+    library.installHeadersDirectory(b.path("inc"), "", .{});
     b.installArtifact(library);
 
     const implementation_module = b.createModule(.{

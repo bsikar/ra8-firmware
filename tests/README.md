@@ -42,7 +42,7 @@ cell of each row below and fails if it drifts from the tree in either direction
 | `core/` | Core library unit tests: `ra8_core`, memory arenas, ring buffers, math, timestamping, error reporting, and task scheduler tests. |
 | `fixtures/` | Committed input data, grouped by kind: `webp/` decode bitstreams (also the fuzz seed corpus), `epub/` a real-EPUB probe harness, `ra8_fs/` a gzipped exFAT image, and the unzipped EPUB source trees the rabook parity tests read. |
 | `fuzz/` | libFuzzer harnesses under `src/`, one `fuzz_ra8_*.c` per target (contract in `fuzz/inc/fuzz_entry.h`). Built only under `RA8_FUZZ`; the registry is `RA8_FUZZ_TARGETS`, and `scripts/checks/run_fuzz.sh` drives a run. |
-| `golden/` | Pinned reference renders. Currently gzipped PPM framebuffers of the `ereader_ui` example, produced deterministically by `tools/ra8_emulator` and compared by `just apps::emulator::golden`. |
+| `golden/` | Pinned reference renders. Currently gzipped PPM framebuffers of the `ereader_ui` example, produced deterministically by `tools/ra8_emulator` and compared by `scripts/gen/ereader_golden.py` (invoked via `scripts/emu/smoke.sh ereader_ui`). |
 | `graphics/` | Graphics subsystem and display pipeline unit tests: GLCDC display controller, DRW2D vector accelerator, E-Ink refresh, and pixel format transforms. |
 | `if/` | Host vectors for the `fw_if` intent ports (clock, PWM, timer): each port is tested through a fake binding for its facade behaviour, and against its RA8 adapter in a separate `*_ra8.c` file. |
 | `hal/` | Hardware Abstraction Layer peripheral tests: GPIO, Timer, RTC, WDT, SPI, I2C, SCI, DMAC, DTC, CAC, and POEG. |
@@ -57,5 +57,6 @@ cell of each row below and fails if it drifts from the tree in either direction
 | `wireless/` | Wireless and coprocessor interface tests: ESP32-C6 link protocol, Wi-Fi command framing, and BLE transport. |
 | `zig_build_graph/` | Zig tests for the root build graph itself, imported from `build.zig`: the analysis compile commands, the ABI contract, the compile database, app-local modules, the CPU1 image and the app-shape ledger. |
 | `zig_abi_fixture/` | Host-only Zig C-ABI reference fixture: one Zig static library, hand-authored C23 header, C and Rust consumers, and negative layout/symbol fixtures exercised through the reusable CMake helper. |
+| `zig_abi_pairs/` | Single-source ABI behavior vector specs (`vectors.json`), checked C headers under `inc/`, and host parity tests shared by paired C and Rust firmware examples. |
 | `rust_abi_fixture/` | Host-only Rust C-ABI provider fixture: safe Rust logic, a narrow `extern "C"` adapter, authoritative C23 header, native Rust tests, C and Zig consumer vectors, and exact namespaced-symbol enforcement. |
 | `abi_chain_fixture/` | Host-only integration proof that C enters a Zig adapter which calls the Rust provider through a second documented C ABI membrane. |

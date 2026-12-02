@@ -235,17 +235,16 @@ void tx_application_define(void* first_unused_memory)
   const ra8_err_t bind_err = ra8_threadx_clock_bind(ra8_board_clock());
 
   /* Reprogram SysTick.LOAD from the live CPUCLK0. */
-  const ra8_err_t retune_err =
-    (bind_err == k_ra8_ok) ? ra8_threadx_systick_retune() : bind_err;
+  const ra8_err_t retune_err = (bind_err == k_ra8_ok) ? ra8_threadx_systick_retune() : bind_err;
 
   /* Independently recompute the expected reload from the live clock and
    * compare against what retune actually left in SYST_RVR. Any deviation
    * means the kernel tick would drift, so flag it for the probe. */
-  uint32_t        cpuclk_hz = 0U;
-  uint32_t        expected  = 0U;
-  const fw_clock_module_t clk_core = {.kind = k_fw_clock_module_core, .index = 0U};
-  const ra8_err_t clk_err = fw_clock_rate_for(ra8_board_clock(), clk_core, &cpuclk_hz);
-  const ra8_err_t rel_err =
+  uint32_t                cpuclk_hz = 0U;
+  uint32_t                expected  = 0U;
+  const fw_clock_module_t clk_core  = {.kind = k_fw_clock_module_core, .index = 0U};
+  const ra8_err_t         clk_err   = fw_clock_rate_for(ra8_board_clock(), clk_core, &cpuclk_hz);
+  const ra8_err_t         rel_err =
     ra8_threadx_systick_reload_for(cpuclk_hz, (uint32_t)k_ra8_threadx_tick_hz, &expected);
   const uint32_t live_rvr = internal_retune_read_syst_rvr();
 
@@ -291,12 +290,11 @@ void main(void)
 {
   /* Raise CPUCLK0 to the PLL1 target so the retune has a real
    * high-frequency clock to program SysTick against. */
-  if (ra8_cgc_init() != k_ra8_ok) {
-    while (1) {
-      __asm__ volatile("wfi");
-    }
-  }
-  if (ra8_board_led_init(k_ra8_board_led1) != k_ra8_ok) {
+  const ra8_board_bringup_cfg_t bringup_cfg = {
+    .leds_mask = (uint32_t)k_ra8_board_bringup_led1,
+  };
+  ra8_board_bringup_out_t bringup_out = {};
+  if (ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) {
     while (1) {
       __asm__ volatile("wfi");
     }

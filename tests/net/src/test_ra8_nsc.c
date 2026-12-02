@@ -17,6 +17,8 @@
 #include "ra8_fake_mmap.h"
 #include "ra8_fake_mmio.h"
 #include "ra8_fake_xspi_flash.h"
+#include "ra8_io_netif.h"
+#include "ra8_io_netif_net_pal.h"
 #include "ra8_mstp.h"
 #include "ra8_net_pal.h"
 #include "ra8_nsc.h"
@@ -226,6 +228,59 @@ static void internal_test_eth_recv_validates_args(void)
   TEST_END("ra8_nsc_eth_recv: arg validation");
 }
 
+/**
+ * @brief Verify the bound seam path: the veneers dispatch through the
+ *        ``ra8_io_netif`` seam.
+ *
+ * @details Binds the ``ra8_net_pal`` backend of the ``ra8_io_netif`` seam,
+ *          points the ethernet veneers at it with ``ra8_nsc_eth_bind``, sends
+ *          a frame and drains the queued loopback frame plus an empty-ring
+ *          poll through the seam, then unbinds and verifies the direct-PAL
+ *          fallback routes send and receive over the same ring. The net_pal
+ *          backend trampolines to the same PAL singleton, so both paths must
+ *          behave identically.
+ *
+ * @par MC/DC:
+ * (no compound decisions in this test -- exercises the bind/unbind contract
+ * and the dispatch handoff; no `&&` or `||` in the code under test that this
+ * case touches)
+ */
+static void internal_test_eth_bound_seam(void)
+{
+  TEST_BEGIN("ra8_nsc_eth: bound seam forwards through ra8_io_netif");
+  internal_prep();
+  TEST_ASSERT_EQ(k_ra8_ok, ra8_net_pal_init(&s_test_mac));
+
+  ra8_io_netif_t netif = {};
+  TEST_ASSERT_EQ(k_ra8_ok, ra8_io_netif_bind_net_pal(&netif));
+  TEST_ASSERT_EQ(k_ra8_ok, ra8_nsc_eth_bind(&netif));
+
+  uint8_t frame[k_t_buf_cap] = {};
+  frame[0]                   = 0x5AU;
+  frame[k_t_buf_cap - 1U]    = 0xA5U;
+  TEST_ASSERT_EQ(k_ra8_ok, ra8_nsc_eth_send(frame, (uint16_t)sizeof(frame)));
+
+  uint8_t  buf[k_ra8_nsc_eth_frame_max] = {};
+  uint16_t len                          = (uint16_t)k_ra8_nsc_eth_frame_max;
+  TEST_ASSERT_EQ(k_ra8_ok, ra8_nsc_eth_recv(buf, &len));
+  TEST_ASSERT_EQ((uint16_t)sizeof(frame), len);
+  TEST_ASSERT_EQ((uint8_t)0x5AU, buf[0]);
+  TEST_ASSERT_EQ((uint8_t)0xA5U, buf[k_t_buf_cap - 1U]);
+
+  len = (uint16_t)k_ra8_nsc_eth_frame_max;
+  TEST_ASSERT_EQ(k_ra8_err_no_data, ra8_nsc_eth_recv(buf, &len));
+
+  /* Unbind restores the direct-PAL fallback; same observable behavior. */
+  TEST_ASSERT_EQ(k_ra8_ok, ra8_nsc_eth_bind(nullptr));
+  TEST_ASSERT_EQ(k_ra8_ok, ra8_nsc_eth_send(frame, (uint16_t)sizeof(frame)));
+  len = (uint16_t)k_ra8_nsc_eth_frame_max;
+  TEST_ASSERT_EQ(k_ra8_ok, ra8_nsc_eth_recv(buf, &len));
+  TEST_ASSERT_EQ((uint16_t)sizeof(frame), len);
+  len = (uint16_t)k_ra8_nsc_eth_frame_max;
+  TEST_ASSERT_EQ(k_ra8_err_no_data, ra8_nsc_eth_recv(buf, &len));
+  TEST_END("ra8_nsc_eth: bound seam forwards through ra8_io_netif");
+}
+
 /* =============================================================================
  * ra8_nsc_log_emit
  * =============================================================================
@@ -330,14 +385,64 @@ static void internal_test_periph_init_idempotent(void)
   TEST_END("ra8_nsc_periph_init: idempotent");
 }
 
+/**
+ * @brief Verify panel backlight and switch NSC veneers validate args and delegate safely.
+ *
+ * @details Exercises ``ra8_nsc_backlight_init``, ``ra8_nsc_backlight_get_caps``,
+ *          ``ra8_nsc_backlight_set``, ``ra8_nsc_backlight_set_brightness``,
+ *          ``ra8_nsc_sw_init``, and ``ra8_nsc_sw_read``.
+ */
+RA8_INTERNAL
+static void internal_test_panel_and_switch_veneers(void)
+{
+  TEST_BEGIN("ra8_nsc panel backlight and switch veneers");
+  internal_prep();
+
+  ra8_nsc_backlight_caps_t caps = {};
+  TEST_ASSERT_EQ(k_ra8_err_null_ptr, ra8_nsc_backlight_get_caps(nullptr));
+  TEST_ASSERT_EQ(k_ra8_ok, ra8_nsc_backlight_get_caps(&caps));
+  TEST_ASSERT_EQ(0U, caps.min_pct);
+  TEST_ASSERT_EQ(100U, caps.max_pct);
+  TEST_ASSERT(!caps.supports_pwm);
+
+  TEST_ASSERT_EQ(k_ra8_ok, ra8_nsc_backlight_init(false));
+  TEST_ASSERT_EQ(k_ra8_ok, ra8_nsc_backlight_set(true));
+  TEST_ASSERT_EQ(k_ra8_ok, ra8_nsc_backlight_set(false));
+  TEST_ASSERT_EQ(k_ra8_ok, ra8_nsc_backlight_set_brightness(100U));
+  TEST_ASSERT_EQ(k_ra8_err_not_supported, ra8_nsc_backlight_set_brightness(50U));
+  TEST_ASSERT_EQ(k_ra8_err_invalid_arg, ra8_nsc_backlight_set_brightness(101U));
+  TEST_ASSERT_EQ(k_ra8_ok, ra8_nsc_backlight_set_brightness(0U));
+
+  TEST_ASSERT_EQ(k_ra8_ok, ra8_nsc_lcd_panel_reset_init(false));
+  TEST_ASSERT_EQ(k_ra8_ok, ra8_nsc_lcd_panel_reset_write(true));
+
+  bool pressed = true;
+  TEST_ASSERT_EQ(k_ra8_err_null_ptr, ra8_nsc_sw_read(0U, nullptr));
+  TEST_ASSERT_EQ(k_ra8_err_invalid_arg, ra8_nsc_sw_init(2U));
+  TEST_ASSERT_EQ(k_ra8_err_invalid_arg, ra8_nsc_sw_read(2U, &pressed));
+  TEST_ASSERT_EQ(k_ra8_ok, ra8_nsc_sw_init(0U));
+  TEST_ASSERT_EQ(k_ra8_ok, ra8_nsc_sw_read(0U, &pressed));
+
+  /* Touch veneers */
+  TEST_ASSERT_EQ(k_ra8_err_null_ptr, ra8_nsc_board_touch_open(nullptr));
+  ra8_nsc_touch_point_t pts[1]  = {};
+  uint8_t               got_pts = 0U;
+  TEST_ASSERT_EQ(k_ra8_err_null_ptr, ra8_nsc_touch_read(nullptr, 1U, &got_pts));
+  TEST_ASSERT_EQ(k_ra8_err_null_ptr, ra8_nsc_touch_read(pts, 1U, nullptr));
+  TEST_ASSERT_EQ(k_ra8_err_invalid_arg, ra8_nsc_touch_read(pts, 0U, &got_pts));
+  TEST_END("ra8_nsc panel backlight and switch veneers");
+}
+
 int main(void)
 {
   internal_test_xspi_read_validates_args();
   internal_test_xspi_status_forwards_to_driver();
   internal_test_eth_send_validates_args();
   internal_test_eth_recv_validates_args();
+  internal_test_eth_bound_seam();
   internal_test_log_emit_happy();
   internal_test_log_emit_null();
   internal_test_periph_init_idempotent();
+  internal_test_panel_and_switch_veneers();
   return 0;
 }

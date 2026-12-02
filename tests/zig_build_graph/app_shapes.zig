@@ -677,7 +677,7 @@ pub const uncovered = [_]Uncovered{
     .{
         .representative = "ereader_m33",
         .shape = .{ .aux_srcs = true, .cpu1_image = true, .mram_length = true },
-        .note = "1 declaration: the last app-local linker_script.ld in the tree, retired by RA8FW-309. It now composes the same way the other dual-core apps do, CPU1_IMAGE for the M33 window plus MRAM_LENGTH 768K to stop the M85's own bank at 0x020C0000, and names an extra source of its own on top. cpu1_pingpong_ipc cross-builds CPU1_IMAGE but without AUX_SRCS or MRAM_LENGTH, so this combination is still one declaration",
+        .note = "2 declarations: dual-core apps adding a secondary M33 image alongside TrustZone (ereader_m33 plus standalone ra8d2-ereader). Needs a second link line for CPU1, the blob objcopy step, and the linker section that packs CPU1 into MRAM. cpu1_pingpong_ipc cross-builds CPU1_IMAGE without AUX_SRCS or MRAM_LENGTH, so it remains a separate kind",
     },
     .{
         .representative = "dfu_copy_to_run",
@@ -687,7 +687,7 @@ pub const uncovered = [_]Uncovered{
     .{
         .representative = "tz_threadx_demo",
         .shape = .{ .aux_srcs = true, .mram_length = true },
-        .note = "3 declarations: Secure images that name their own Non-Secure sources as AUX_SRCS. RA8FW-309 dropped each one's 418-line script fork for the board's own plus a 512K secure bank, which split them off the plain AUX_SRCS kind; ra8d2-ereader joined when its fork went the same way, and secure_boot_ns_hil joined with the ra8_rot Zig port when its EXTRA_SRCS pair became the ra8_rot archive, retiring the EXTRA_SRCS+AUX_SRCS kind entirely",
+        .note = "2 declarations: Secure images that name their own Non-Secure sources as AUX_SRCS. RA8FW-309 dropped each one's 418-line script fork for the board's own plus a 512K secure bank, which split them off the plain AUX_SRCS kind, and secure_boot_ns_hil joined with the ra8_rot Zig port when its EXTRA_SRCS pair became the ra8_rot archive, retiring the EXTRA_SRCS+AUX_SRCS kind entirely (ra8d2-ereader moved to ereader_m33's CPU1_IMAGE kind in RA8FW-250)",
     },
     .{
         .representative = "c6_fw_version",
@@ -695,9 +695,23 @@ pub const uncovered = [_]Uncovered{
         .note = "3 declarations: the C6 co-processor host stack, which brings its own generated sources",
     },
     .{
+        .representative = "c6_ble_hci",
+        .shape = .{
+            .uses = &.{ "esp_hosted", "threadx" },
+            .extra_srcs = true,
+            .threadx_heap = true,
+        },
+        .note = "1 declaration: C6 BLE HCI bring-up combining esp_hosted, threadx, and ble_hci_c6link",
+    },
+    .{
         .representative = "threadx_fs_demo",
         .shape = .{ .uses = &.{ "levelx", "threadx" }, .threadx_heap = true },
-        .note = "3 declarations: LevelX over ThreadX, the flash-translation stack",
+        .note = "2 declarations: LevelX over ThreadX, the flash-translation stack",
+    },
+    .{
+        .representative = "threadx_levelx_demo",
+        .shape = .{ .uses = &.{ "levelx", "threadx" }, .no_nsc = true, .threadx_heap = true },
+        .note = "1 declaration: the LevelX demo, split from the LevelX-over-ThreadX kind when it took NO_NSC, because the NSC branch keeps its support C and registers the real archives beside the universal ones",
     },
     .{
         .representative = "threadx_https_client",
@@ -720,6 +734,11 @@ pub const uncovered = [_]Uncovered{
         .note = "1 declaration: a USBX vendor-class app that names no USES at all, so the only thing making it its own kind is the generated heap fragment",
     },
     .{
+        .representative = "c6_ble_nimble",
+        .shape = .{ .uses = &.{ "esp_hosted", "nimble", "threadx" }, .extra_srcs = true, .threadx_heap = true },
+        .note = "1 declaration: C6 BLE peripheral over Apache NimBLE host and ThreadX",
+    },
+    .{
         .representative = "threadx_nimble_peripheral",
         .shape = .{ .uses = &.{ "nimble", "threadx" }, .threadx_heap = true },
         .note = "1 declaration: the NimBLE host",
@@ -740,14 +759,9 @@ pub const uncovered = [_]Uncovered{
         .note = "1 declaration: the only C++ middleware in the tree",
     },
     .{
-        .representative = "dfu_bootloader",
-        .shape = .{
-            .uses = &.{ "threadx", "usbx" },
-            .threadx_heap = true,
-            .sram_text = true,
-            .mram_length = true,
-        },
-        .note = "1 declaration: USBX plus a heap fragment, running its flash driver from SRAM out of a 128K bootloader bank. RA8FW-309 traded its 361-line linker_script.ld fork for three keywords at once; a later Zig port then took EXTRA_SRCS away again, because the one path it named was ra8_psa_crypto.c and that library is a Zig archive now, reached through LIBS",
+        .representative = "ota_ab_orchestration",
+        .shape = .{ .sram_text = true },
+        .note = "1 declaration: ota_ab_orchestration stages and commits over upper Code-MRAM, running ra8_flash.c from SRAM via SRAM_TEXT per HUM Ch 59.4.2",
     },
 };
 

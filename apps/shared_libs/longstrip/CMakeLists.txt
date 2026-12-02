@@ -9,8 +9,6 @@
 # Layout:
 #   inc/longstrip.h   public API: open, geometry (y->band), scroll + fling
 #                       state machine, bounded prefetch, visible-band composite
-#   src/longstrip.c   pure-integer implementation (no MMIO -- runs identically
-#                       on target, ra8_emulator and the unit-test host)
 #
 # Dependencies: ra8_core (err/check/log), jof (parse + per-band
 # decode), ra8_mem (ra8_tile_cache band paging). The composite is a DIP blit
@@ -23,4 +21,7 @@
 #
 #
 
-# Intentionally empty -- consumers reach into inc/ + src/ directly.
+# Fully migrated to Zig (RA8FW-1156): src/ holds the Zig implementation and
+# build.zig installs liblongstrip.a behind the unchanged inc/longstrip.h; the
+# host-test build links it through tests/cmake/zig_libraries.cmake. This file
+# stays intentionally empty -- consumers reach into inc/ and the archive.

@@ -318,6 +318,84 @@
       ]
     },
     {
+      "path": "libs/ra8_translate/src/ra8_translate_abi.zig",
+      "kind": "library-adapter",
+      "symbols": [
+        "ra8_translate_sidecar_open",
+        "ra8_translate_sidecar_key_matches",
+        "ra8_translate_sidecar_page_at",
+        "ra8_translate_sidecar_bubble_at",
+        "ra8_translate_sidecar_source_text",
+        "ra8_translate_sidecar_english_text",
+        "ra8_translate_sidecar_line_breaks",
+        "ra8_translate_sidecar_required_bytes",
+        "ra8_translate_sidecar_write",
+        "ra8_translate_lang_from_hint",
+        "ra8_translate_lang_select",
+        "ra8_translate_glossary_init",
+        "ra8_translate_glossary_upsert",
+        "ra8_translate_glossary_lookup",
+        "ra8_translate_glossary_mask",
+        "ra8_translate_glossary_restore",
+        "ra8_translate_ocr_normalize_i8",
+        "ra8_translate_ocr_preprocess_i8",
+        "ra8_translate_tok_open",
+        "ra8_translate_tok_piece_info",
+        "ra8_translate_tok_work_bytes",
+        "ra8_translate_tok_encode",
+        "ra8_translate_tok_decode",
+        "ra8_translate_overlay_safe_rect",
+        "ra8_translate_overlay_fit_text",
+        "ra8_translate_overlay_render_bubble",
+        "ra8_translate_overlay_render_page"
+      ]
+    },
+    {
+      "path": "libs/ra8_translate/src/ctc_decode_abi.zig",
+      "kind": "library-adapter",
+      "symbols": [
+        "ra8_translate_ctc_charset_open",
+        "ra8_translate_ctc_charset_glyph",
+        "ra8_translate_ctc_decode_i8",
+        "ra8_translate_ctc_decode_f32"
+      ]
+    },
+    {
+      "path": "libs/ra8_translate/src/detector_post_abi.zig",
+      "kind": "library-adapter",
+      "symbols": [
+        "ra8_translate_det_work_bytes",
+        "ra8_translate_det_post_i8",
+        "ra8_translate_det_post_f32"
+      ]
+    },
+    {
+      "path": "libs/ra8_translate/src/chapter_job_abi.zig",
+      "kind": "library-adapter",
+      "symbols": [
+        "ra8_translate_job_work_bytes",
+        "ra8_translate_job_init",
+        "ra8_translate_job_enqueue",
+        "ra8_translate_job_cancel",
+        "ra8_translate_job_restore_checkpoint",
+        "ra8_translate_job_step",
+        "ra8_translate_job_status",
+        "ra8_translate_job_query_chapter"
+      ]
+    },
+    {
+      "path": "libs/ra8_translate/src/marian_abi.zig",
+      "kind": "library-adapter",
+      "symbols": [
+        "ra8_translate_marian_open",
+        "ra8_translate_marian_work_bytes",
+        "ra8_translate_marian_step_logits",
+        "ra8_translate_marian_greedy_decode",
+        "ra8_translate_marian_batch_work_bytes",
+        "ra8_translate_marian_batch_decode"
+      ]
+    },
+    {
       "path": "libs/ra8_ui/src/ra8_ui_abi.zig",
       "kind": "library-adapter",
       "symbols": [
@@ -484,11 +562,10 @@
       "kind": "test-helper",
       "build_root": "libs/ra8_ota",
       "symbols": [
-        "ra8_log_emit_error",
         "ra8_ct_equal",
         "ra8_ota_system_reset_hook"
       ],
-      "reason": "the orchestration suite links the adapter without ra8_core_hal, so it exports the log sink and the constant-time compare the state machine calls, plus a strong reset hook that proves the weak default in reset_hook.zig is overridable"
+      "reason": "the orchestration suite links the adapter without ra8_core_hal, so it exports the constant-time compare the state machine calls plus a strong reset hook that proves the weak default in reset_hook.zig is overridable"
     }
   ],
   "libraries": [
@@ -1307,6 +1384,11 @@
           "name": "ra8_usb_device_compose",
           "calling_context": "task-safe-reentrant",
           "ownership": "Dispatches one class entry to its descriptor builder and encodes the string and LANGID frameworks beside it; retains no pointer, and the caller owns the three buffers and the strings the device names."
+        },
+        {
+          "name": "ra8_usb_device_open",
+          "calling_context": "boot-only",
+          "ownership": "Validates caller-owned open configuration, composes frameworks into caller buffers when device_cfg is set, and dispatches caller-owned stack ops without retaining pointers."
         }
       ],
       "public_headers": [
@@ -1325,14 +1407,19 @@
         },
         {
           "path": "libs/ra8_usb_pal/inc/ra8_usb_compose.h",
-          "compatibility_sha256": "5b6648105f08b839bedffaf0aa8af4b20283413c091cf49f8b8cf4464787162e",
+          "compatibility_sha256": "50df6f9e15c49e736e367657b644dff69c56461effd4fed81e6bc31face09b73",
           "layout_assertions": [
             "@offsetOf(CClass, \"body\") == 2",
             "@sizeOf(CClass) == 14",
             "@sizeOf(CClassBody) == 12",
             "@offsetOf(CConfig, \"class_count\") == 2 * pointer_bytes",
             "@offsetOf(CFrameworks, \"device_cap\") == pointer_bytes",
-            "compose.Limits.classes_max == 1"
+            "compose.Limits.classes_max == 1",
+            "@sizeOf(CClassDriver) == 2 * pointer_bytes",
+            "@sizeOf(CStackOps) == 5 * pointer_bytes",
+            "@offsetOf(COpenConfig, \"pool\") == 8",
+            "@offsetOf(COpenConfig, \"error_cb\") == 8 + 7 * pointer_bytes",
+            "@offsetOf(COpenConfig, \"hs_device_framework_len\") == 8 + 8 * pointer_bytes"
           ],
           "symbol_prefix": "ra8_usb_device_"
         }
@@ -1346,6 +1433,12 @@
         },
         {
           "path": "libs/ra8_usb_pal/src/ra8_usb_compose_abi.zig",
+          "symbol_prefixes": [
+            "ra8_usb_device_"
+          ]
+        },
+        {
+          "path": "libs/ra8_usb_pal/src/ra8_usb_device_open_abi.zig",
           "symbol_prefixes": [
             "ra8_usb_device_"
           ]
@@ -1647,9 +1740,9 @@
       "adapter": "libs/ra8_wifi/src/ra8_wifi_abi.zig",
       "library_name": "ra8_wifi",
       "symbol_prefix": "ra8_wifi_",
-      "compatibility_sha256": "ba037183509ac7bbb687c4dae57053d2b007052d6d8752290375111c4341afd8",
+      "compatibility_sha256": "297d6657d1bf4c8b328742b9ace51ed8dff67655b5cf1ae3af7517cecbc4af39",
       "layout_assertions": [
-        "@sizeOf(Backend) == ptr * 10",
+        "@sizeOf(Backend) == ptr * 11",
         "@sizeOf(Config) == ptr * 4",
         "@offsetOf(Wifi, \"ip_bind\") == ptr * 2",
         "@offsetOf(Wifi, \"lease\") == ptr * 4 + 8",
@@ -1736,6 +1829,11 @@
           "name": "ra8_wifi_get_ap",
           "calling_context": "task-only-non-reentrant",
           "ownership": "copies current access-point data into caller-owned output storage"
+        },
+        {
+          "name": "ra8_wifi_scan",
+          "calling_context": "task-only-non-reentrant",
+          "ownership": "writes up to max decoded scan records and count into caller-owned output storage"
         },
         {
           "name": "ra8_wifi_c6link_setup",
@@ -2756,6 +2854,17 @@
             "@intFromEnum(PixelFormat.bpp4) == 2"
           ],
           "symbol_prefix": "ra8_display_pal_eink_"
+        },
+        {
+          "path": "libs/ra8_display_pal/inc/ra8_display_pal_backlight.h",
+          "compatibility_sha256": "918873d2ae3d0668acbe77e0b1a3b9d7516e069ed84cdb3071a4934835bfd466",
+          "layout_assertions": [
+            "@sizeOf(BacklightPolicyCfg) == 12",
+            "@sizeOf(BacklightPolicy) == 20",
+            "@offsetOf(BacklightPolicy, \"state\") == 16",
+            "@sizeOf(BacklightPolicyDecision) == 4",
+            "@offsetOf(BacklightCfg, \"mode\") == ptr_bytes * 3 + 4"
+          ]
         }
       ],
       "adapters": [
@@ -2767,7 +2876,8 @@
             "ra8_display_pal_eink_",
             "k_display_backend_eink_"
           ]
-        }
+        },
+        "libs/ra8_display_pal/src/ra8_display_pal_backlight_abi.zig"
       ],
       "library_name": "ra8_display_pal",
       "symbol_prefix": "display_",
@@ -2782,7 +2892,8 @@
       "run_host_tests_in_all_modes": false,
       "c_include_dirs": [
         "libs/ra8_display_pal/inc",
-        "libs/ra8_core/inc"
+        "libs/ra8_core/inc",
+        "libs/if/inc"
       ],
       "contract_tests": [
         {
@@ -2793,6 +2904,11 @@
         {
           "language": "c",
           "path": "tests/graphics/src/test_ra8_display_pal_policy.c",
+          "registration": "tests/cmake/unit_tests.cmake"
+        },
+        {
+          "language": "c",
+          "path": "tests/graphics/src/test_ra8_display_pal_backlight.c",
           "registration": "tests/cmake/unit_tests.cmake"
         },
         {
@@ -2816,6 +2932,18 @@
           "language": "zig",
           "path": "libs/ra8_display_pal/tests/eink_test.zig",
           "symbol_evidence": "libs/ra8_display_pal/src/ra8_display_pal_eink_abi.zig",
+          "registration": "libs/ra8_display_pal/.zig-test-contract.json"
+        },
+        {
+          "language": "zig",
+          "path": "libs/ra8_display_pal/tests/backlight_test.zig",
+          "symbol_evidence": "libs/ra8_display_pal/src/ra8_display_pal_backlight_abi.zig",
+          "registration": "libs/ra8_display_pal/.zig-test-contract.json"
+        },
+        {
+          "language": "zig",
+          "path": "libs/ra8_display_pal/tests/backlight_abi_test.zig",
+          "symbol_evidence": "libs/ra8_display_pal/src/ra8_display_pal_backlight_abi.zig",
           "registration": "libs/ra8_display_pal/.zig-test-contract.json"
         }
       ],
@@ -2879,6 +3007,46 @@
           "name": "ra8_display_pal_eink_luma_from_rgb565",
           "calling_context": "task-safe-reentrant",
           "ownership": "pure conversion of one caller-supplied RGB565 pixel, owns nothing"
+        },
+        {
+          "name": "display_backlight_percent_to_q16",
+          "calling_context": "task-safe-reentrant",
+          "ownership": "stateless conversion of caller-supplied brightness percent into Q16 duty written to caller output"
+        },
+        {
+          "name": "display_backlight_init",
+          "calling_context": "task-only-non-reentrant",
+          "ownership": "initializes caller-owned backlight controller in 0% state while borrowing cfg->pwm and cfg->ctx"
+        },
+        {
+          "name": "display_backlight_deinit",
+          "calling_context": "task-only-non-reentrant",
+          "ownership": "stops/closes PWM channel and deasserts gate enable before clearing caller-owned handle"
+        },
+        {
+          "name": "display_backlight_set_brightness",
+          "calling_context": "task-only-non-reentrant",
+          "ownership": "updates brightness on caller-owned backlight handle; borrows bound PWM/enable callbacks"
+        },
+        {
+          "name": "display_backlight_apply_decision",
+          "calling_context": "task-only-non-reentrant",
+          "ownership": "reads caller-owned decision struct and applies target_pct to caller-owned handle when changed"
+        },
+        {
+          "name": "display_backlight_policy_init",
+          "calling_context": "task-only-non-reentrant",
+          "ownership": "initializes caller-owned idle policy state machine and retains no external pointers"
+        },
+        {
+          "name": "display_backlight_policy_activity",
+          "calling_context": "task-only-non-reentrant",
+          "ownership": "updates caller-owned idle timer to ACTIVE and writes decision to caller-owned output"
+        },
+        {
+          "name": "display_backlight_policy_step",
+          "calling_context": "task-only-non-reentrant",
+          "ownership": "advances caller-owned ACTIVE->DIMMED->OFF state machine and writes decision to caller output"
         }
       ],
       "layout_sources": [
@@ -2887,7 +3055,9 @@
         "libs/ra8_display_pal/src/ra8_display_pal_abi.zig",
         "libs/ra8_display_pal/src/ra8_display_pal_lcd_abi.zig",
         "libs/ra8_display_pal/src/internal/eink.zig",
-        "libs/ra8_display_pal/src/ra8_display_pal_eink_abi.zig"
+        "libs/ra8_display_pal/src/ra8_display_pal_eink_abi.zig",
+        "libs/ra8_display_pal/src/internal/backlight.zig",
+        "libs/ra8_display_pal/src/ra8_display_pal_backlight_abi.zig"
       ],
       "data_exports": [
         {
@@ -3446,6 +3616,710 @@
           "ownership": "read-only committed curve in the archive's rodata; callers copy from it and never write it"
         }
       ],
+      "c_retained_exports": []
+    },
+    {
+      "name": "ra8_update",
+      "build_root": "libs/ra8_update",
+      "public_header": "libs/ra8_update/inc/ra8_update.h",
+      "compatibility_sha256": "507e19eca99ae479c267d594d9ba29f35d9fb94898e51b02277b510610b1f2a9",
+      "layout_assertions": [
+        "@sizeOf(PipelineDecl) == 8",
+        "@sizeOf(StorageIface) == ptr_bytes * 4",
+        "@sizeOf(CryptoIface) == ptr_bytes * 5",
+        "@sizeOf(RollbackIface) == ptr_bytes * 3",
+        "@sizeOf(CommitIface) == ptr_bytes * 4",
+        "@offsetOf(Cfg, \"decl\") == 0",
+        "@offsetOf(VerifyReq, \"expected_version\") == 0",
+        "@offsetOf(Session, \"cfg\") == 0"
+      ],
+      "public_headers": [
+        {
+          "path": "libs/ra8_update/inc/ra8_bundle.h",
+          "compatibility_sha256": "6a4fedaebbfe994f5e6345eb87a14d8783f675381e8add0e2b886f262b67d24d",
+          "symbol_prefix": "ra8_bundle_",
+          "layout_assertions": [
+            "@sizeOf(Header) == 32",
+            "@sizeOf(ImageDesc) == 64"
+          ]
+        },
+        {
+          "path": "libs/ra8_update/inc/ra8_reconcile.h",
+          "compatibility_sha256": "c69ac82c280333b9ee6a9ce4fb54c2cbe55f42f33234ba84110e1f21678bc7f6",
+          "symbol_prefix": "ra8_reconcile_",
+          "layout_assertions": [
+            "@sizeOf(Policy) == 12",
+            "@alignOf(Policy) == 4",
+            "@sizeOf(TargetNv) == 16",
+            "@sizeOf(NvState) == 88",
+            "@alignOf(NvState) == 4",
+            "@offsetOf(NvState, \"targets\") == 20",
+            "@offsetOf(NvState, \"crc32\") == 84",
+            "@sizeOf(Report) == 28",
+            "@alignOf(Report) == 4",
+            "@sizeOf(Ops) == ptr_bytes * 7"
+          ]
+        }
+      ],
+      "additional_headers": [
+        {
+          "path": "libs/ra8_update/inc/ra8_bundle.h",
+          "role": "internal",
+          "symbol_prefix": "ra8_update_",
+          "reason": "ra8_bundle.h declares ra8_update_verify_bundle alongside ra8_bundle_* APIs so callers verify signed N-image bundles from one header"
+        }
+      ],
+      "adapters": [
+        {
+          "path": "libs/ra8_update/src/update_abi.zig",
+          "symbol_prefixes": [
+            "ra8_update_"
+          ]
+        },
+        {
+          "path": "libs/ra8_update/src/bundle_abi.zig",
+          "symbol_prefixes": [
+            "ra8_bundle_",
+            "ra8_update_"
+          ]
+        },
+        {
+          "path": "libs/ra8_update/src/reconcile_abi.zig",
+          "symbol_prefixes": [
+            "ra8_reconcile_"
+          ]
+        }
+      ],
+      "layout_sources": [
+        "libs/ra8_update/src/internal/pipeline.zig",
+        "libs/ra8_update/src/internal/session.zig",
+        "libs/ra8_update/src/internal/bundle.zig",
+        "libs/ra8_update/src/internal/reconcile.zig"
+      ],
+      "library_name": "ra8_update",
+      "symbol_prefix": "ra8_update_",
+      "target_class": "host-ra8",
+      "targets": {
+        "host": [],
+        "ra8": [
+          "-Dtarget=thumb-freestanding-eabihf",
+          "-Dcpu=cortex_m85+fp_armv8-d32-fp64"
+        ]
+      },
+      "run_host_tests_in_all_modes": false,
+      "c_include_dirs": [
+        "libs/ra8_update/inc",
+        "libs/ra8_core/inc"
+      ],
+      "contract_tests": [
+        {
+          "language": "c",
+          "path": "libs/ra8_update/tests/src/test_update_abi.c",
+          "symbol_evidence": "libs/ra8_update/src/update_abi.zig",
+          "registration": "build.zig"
+        },
+        {
+          "language": "zig",
+          "path": "libs/ra8_update/tests/pipeline_test.zig",
+          "symbol_evidence": "libs/ra8_update/src/update_abi.zig",
+          "registration": "libs/ra8_update/.zig-test-contract.json"
+        },
+        {
+          "language": "zig",
+          "path": "libs/ra8_update/tests/bundle_test.zig",
+          "symbol_evidence": "libs/ra8_update/src/update_abi.zig",
+          "registration": "libs/ra8_update/.zig-test-contract.json"
+        },
+        {
+          "language": "zig",
+          "path": "libs/ra8_update/tests/reconcile_test.zig",
+          "symbol_evidence": "libs/ra8_update/src/reconcile_abi.zig",
+          "registration": "libs/ra8_update/.zig-test-contract.json"
+        }
+      ],
+      "exports": [
+        {
+          "name": "ra8_update_decl_canonical",
+          "calling_context": "task-safe-reentrant",
+          "ownership": "writes the canonical policy descriptor into caller-owned storage without retaining pointers"
+        },
+        {
+          "name": "ra8_update_stage_is_terminal",
+          "calling_context": "task-safe-reentrant",
+          "ownership": "pure value classification on a numeric stage code; touches no pointers",
+          "allow_c_bool": true
+        },
+        {
+          "name": "ra8_update_init",
+          "calling_context": "task-only-non-reentrant",
+          "ownership": "initializes caller-owned session storage from borrowed configuration and injected hook seams"
+        },
+        {
+          "name": "ra8_update_stage_begin",
+          "calling_context": "task-only-non-reentrant",
+          "ownership": "begins staging in caller-owned session storage and calls borrowed storage prepare hook"
+        },
+        {
+          "name": "ra8_update_stage_write",
+          "calling_context": "task-only-non-reentrant",
+          "ownership": "borrows input chunk bytes for the write call and retains no caller buffer pointers"
+        },
+        {
+          "name": "ra8_update_stage_finish",
+          "calling_context": "task-only-non-reentrant",
+          "ownership": "transitions caller-owned session state from staging to staged without allocation"
+        },
+        {
+          "name": "ra8_update_verify",
+          "calling_context": "task-only-non-reentrant",
+          "ownership": "borrows request and scratch buffer for streaming verification without retaining pointers"
+        },
+        {
+          "name": "ra8_update_commit",
+          "calling_context": "task-only-non-reentrant",
+          "ownership": "activates verified payload through the borrowed commit seam on caller-owned session state"
+        },
+        {
+          "name": "ra8_update_confirm",
+          "calling_context": "task-only-non-reentrant",
+          "ownership": "confirms active trial update and commits anti-rollback floor on caller-owned session state"
+        },
+        {
+          "name": "ra8_update_rollback",
+          "calling_context": "task-only-non-reentrant",
+          "ownership": "aborts or rolls back caller-owned session state via the borrowed rollback hook"
+        },
+        {
+          "name": "ra8_bundle_parse_header",
+          "calling_context": "task-safe-reentrant",
+          "ownership": "borrows serialized header bytes and writes decoded header into caller-owned storage"
+        },
+        {
+          "name": "ra8_bundle_parse_and_validate",
+          "calling_context": "task-safe-reentrant",
+          "ownership": "borrows container span and writes validated header and descriptor array into caller storage"
+        },
+        {
+          "name": "ra8_bundle_find_target",
+          "calling_context": "task-safe-reentrant",
+          "ownership": "borrows validated descriptor table and copies matching target descriptor into caller storage"
+        },
+        {
+          "name": "ra8_bundle_verify_mem",
+          "calling_context": "task-only-non-reentrant",
+          "ownership": "borrows container, crypto seam, and scratch buffer for in-memory bundle verification"
+        },
+        {
+          "name": "ra8_update_verify_bundle",
+          "calling_context": "task-only-non-reentrant",
+          "ownership": "borrows scratch buffer and outputs verified bundle metadata from staged session storage"
+        },
+        {
+          "name": "ra8_reconcile_nv_init",
+          "calling_context": "task-safe-reentrant",
+          "ownership": "borrows descriptor table and initializes CRC-32-protected NV state inside caller storage"
+        },
+        {
+          "name": "ra8_reconcile_nv_validate",
+          "calling_context": "task-safe-reentrant",
+          "ownership": "borrows persisted NV state struct and checks CRC-32 and invariants without mutation"
+        },
+        {
+          "name": "ra8_reconcile_compute_backoff_ms",
+          "calling_context": "task-safe-reentrant",
+          "ownership": "borrows retry policy and writes bounded millisecond delay to caller out-pointer"
+        },
+        {
+          "name": "ra8_reconcile_boot",
+          "calling_context": "task-only-non-reentrant",
+          "ownership": "borrows bundle metadata, policy, and hook seams to reconcile companion versions and write caller report"
+        }
+      ],
+      "data_exports": [],
+      "c_retained_exports": []
+    },
+    {
+      "name": "ra8_translate",
+      "build_root": "libs/ra8_translate",
+      "public_header": "libs/ra8_translate/inc/ra8_translate.h",
+      "compatibility_sha256": "613401e1aeee3d2d772792f249378252a4dc44c828a7cf1adaf4bceeca0b5e00",
+      "layout_assertions": [
+        "@sizeOf(SidecarKey) == 52",
+        "@alignOf(SidecarKey) == 4",
+        "@sizeOf(SidecarHeader) == 76",
+        "@alignOf(SidecarHeader) == 4",
+        "@sizeOf(PageEntry) == 12",
+        "@alignOf(PageEntry) == 4",
+        "@sizeOf(BubbleRecord) == 44",
+        "@alignOf(BubbleRecord) == 4",
+        "@sizeOf(ScriptCounts) == 16",
+        "@alignOf(ScriptCounts) == 4",
+        "@sizeOf(LangSelection) == 24",
+        "@alignOf(LangSelection) == 4",
+        "@sizeOf(OcrRect) == 8",
+        "@alignOf(OcrRect) == 2",
+        "@sizeOf(OcrImageSpec) == 12",
+        "@alignOf(OcrImageSpec) == 4",
+        "@sizeOf(OcrPreprocessCfg) == 8",
+        "@alignOf(OcrPreprocessCfg) == 2",
+        "@sizeOf(OcrQuantParams) == 36",
+        "@alignOf(OcrQuantParams) == 4",
+        "@sizeOf(VocabHeader) == 36",
+        "@alignOf(VocabHeader) == 4",
+        "@sizeOf(OverlayRect) == 16",
+        "@alignOf(OverlayRect) == 4",
+        "@sizeOf(OverlayStyle) == 24",
+        "@alignOf(OverlayStyle) == 4",
+        "@sizeOf(OverlayBubbleSpec) == 16",
+        "@alignOf(OverlayBubbleSpec) == 4",
+        "@sizeOf(OverlayFit) == 12",
+        "@alignOf(OverlayFit) == 2"
+      ],
+      "adapter": "libs/ra8_translate/src/ra8_translate_abi.zig",
+      "public_headers": [
+        {
+          "path": "libs/ra8_translate/inc/ra8_translate_ctc.h",
+          "compatibility_sha256": "1b2c5a2d89be5d365a6a7ea7d1f212952b460c8219c0ab96805a7272280d66d4",
+          "symbol_prefix": "ra8_translate_ctc_",
+          "layout_assertions": [
+            "@sizeOf(CharsetHeader) == 32",
+            "@alignOf(CharsetHeader) == 4",
+            "@sizeOf(DecodeCfg) == 16",
+            "@alignOf(DecodeCfg) == 4",
+            "@sizeOf(DecodeResult) == 24",
+            "@alignOf(DecodeResult) == 4"
+          ]
+        },
+        {
+          "path": "libs/ra8_translate/inc/ra8_translate_detector.h",
+          "compatibility_sha256": "09de79f90913a447fc566dbcab32378a98bfad15e90dfb1d532655e32eb80c99",
+          "symbol_prefix": "ra8_translate_det_",
+          "layout_assertions": [
+            "@sizeOf(DetLine) == 16",
+            "@alignOf(DetLine) == 2",
+            "@sizeOf(DetBubble) == 20",
+            "@alignOf(DetBubble) == 2",
+            "@sizeOf(DetCfg) == 32",
+            "@alignOf(DetCfg) == 2",
+            "@sizeOf(DetSummary) == 16",
+            "@alignOf(DetSummary) == 4"
+          ]
+        },
+        {
+          "path": "libs/ra8_translate/inc/ra8_translate_job.h",
+          "compatibility_sha256": "c4945c1a0a1cf19c3883161eac772090fe6788ec0f7adbe1684ee6727342d911",
+          "symbol_prefix": "ra8_translate_job_",
+          "layout_assertions": [
+            "@sizeOf(JobChapter) == 68",
+            "@alignOf(JobChapter) == 4",
+            "@sizeOf(JobPolicy) == 32",
+            "@alignOf(JobPolicy) == 4",
+            "@sizeOf(JobEnv) == 4",
+            "@alignOf(JobEnv) == 1",
+            "@sizeOf(JobOcrBubble) == 24",
+            "@alignOf(JobOcrBubble) == 4",
+            "@sizeOf(JobSpan) == 8",
+            "@alignOf(JobSpan) == 4",
+            "@sizeOf(JobStatus) == 32",
+            "@alignOf(JobStatus) == 4",
+            "@sizeOf(JobHooks) == ptr_bytes * 8"
+          ]
+        },
+        {
+          "path": "libs/ra8_translate/inc/ra8_translate_marian.h",
+          "compatibility_sha256": "9ed949ca97b892ba09545a973ff1e9301a5d399b92bbddebdbc3282db693d160",
+          "symbol_prefix": "ra8_translate_marian_",
+          "layout_assertions": [
+            "@sizeOf(MarianHeader) == 64",
+            "@alignOf(MarianHeader) == 4",
+            "@sizeOf(MarianStats) == 16",
+            "@alignOf(MarianStats) == 8",
+            "@sizeOf(MarianBatchCfg) == 12",
+            "@alignOf(MarianBatchCfg) == 2",
+            "@sizeOf(MarianBatchJob) == 24",
+            "@alignOf(MarianBatchJob) == 4",
+            "@sizeOf(MarianBatchStats) == 24",
+            "@alignOf(MarianBatchStats) == 8"
+          ]
+        }
+      ],
+      "adapters": [
+        {
+          "path": "libs/ra8_translate/src/ctc_decode_abi.zig",
+          "symbol_prefixes": [
+            "ra8_translate_ctc_"
+          ]
+        },
+        {
+          "path": "libs/ra8_translate/src/detector_post_abi.zig",
+          "symbol_prefixes": [
+            "ra8_translate_det_"
+          ]
+        },
+        {
+          "path": "libs/ra8_translate/src/chapter_job_abi.zig",
+          "symbol_prefixes": [
+            "ra8_translate_job_"
+          ]
+        },
+        {
+          "path": "libs/ra8_translate/src/marian_abi.zig",
+          "symbol_prefixes": [
+            "ra8_translate_marian_"
+          ]
+        }
+      ],
+      "layout_sources": [
+        "libs/ra8_translate/src/internal/sidecar.zig",
+        "libs/ra8_translate/src/internal/lang.zig",
+        "libs/ra8_translate/src/internal/ocr_preprocess.zig",
+        "libs/ra8_translate/src/internal/overlay.zig",
+        "libs/ra8_translate/src/internal/ctc_decode.zig",
+        "libs/ra8_translate/src/internal/detector_post.zig",
+        "libs/ra8_translate/src/internal/chapter_checkpoint.zig",
+        "libs/ra8_translate/src/internal/chapter_job.zig",
+        "libs/ra8_translate/src/internal/marian_container.zig",
+        "libs/ra8_translate/src/internal/marian_batch_plan.zig"
+      ],
+      "library_name": "ra8_translate",
+      "symbol_prefix": "ra8_translate_",
+      "target_class": "host-ra8",
+      "targets": {
+        "host": [],
+        "ra8": [
+          "-Dtarget=thumb-freestanding-eabihf",
+          "-Dcpu=cortex_m85+fp_armv8-d32-fp64"
+        ]
+      },
+      "run_host_tests_in_all_modes": false,
+      "c_include_dirs": [
+        "libs/ra8_translate/inc",
+        "libs/ra8_core/inc",
+        "libs/ra8_widget/inc",
+        "libs/ra8_box/inc",
+        "libs/ra8_ui/inc"
+      ],
+      "contract_tests": [
+        {
+          "language": "c",
+          "path": "tests/support/c/test_ra8_translate.c",
+          "symbol_evidence": "libs/ra8_translate/src/ra8_translate_abi.zig",
+          "registration": "build.zig"
+        },
+        {
+          "language": "c",
+          "path": "tests/support/c/test_ra8_translate_ctc.c",
+          "symbol_evidence": "libs/ra8_translate/src/ctc_decode_abi.zig",
+          "registration": "build.zig"
+        },
+        {
+          "language": "c",
+          "path": "tests/support/c/test_ra8_translate_detector.c",
+          "symbol_evidence": "libs/ra8_translate/src/detector_post_abi.zig",
+          "registration": "build.zig"
+        },
+        {
+          "language": "c",
+          "path": "tests/support/c/test_ra8_translate_marian.c",
+          "symbol_evidence": "libs/ra8_translate/src/marian_abi.zig",
+          "registration": "build.zig"
+        },
+        {
+          "language": "zig",
+          "path": "libs/ra8_translate/tests/abi_test.zig",
+          "symbol_evidence": "libs/ra8_translate/src/ra8_translate_abi.zig",
+          "registration": "libs/ra8_translate/.zig-test-contract.json"
+        },
+        {
+          "language": "zig",
+          "path": "libs/ra8_translate/tests/ctc_decode_test.zig",
+          "symbol_evidence": "libs/ra8_translate/src/ctc_decode_abi.zig",
+          "registration": "libs/ra8_translate/.zig-test-contract.json"
+        },
+        {
+          "language": "zig",
+          "path": "libs/ra8_translate/tests/detector_post_test.zig",
+          "symbol_evidence": "libs/ra8_translate/src/detector_post_abi.zig",
+          "registration": "libs/ra8_translate/.zig-test-contract.json"
+        },
+        {
+          "language": "zig",
+          "path": "libs/ra8_translate/tests/chapter_job_test.zig",
+          "symbol_evidence": "libs/ra8_translate/src/chapter_job_abi.zig",
+          "registration": "libs/ra8_translate/.zig-test-contract.json"
+        },
+        {
+          "language": "zig",
+          "path": "libs/ra8_translate/tests/marian_test.zig",
+          "symbol_evidence": "libs/ra8_translate/src/marian_abi.zig",
+          "registration": "libs/ra8_translate/.zig-test-contract.json"
+        },
+        {
+          "language": "zig",
+          "path": "libs/ra8_translate/tests/marian_batch_test.zig",
+          "symbol_evidence": "libs/ra8_translate/src/marian_abi.zig",
+          "registration": "libs/ra8_translate/.zig-test-contract.json"
+        }
+      ],
+      "exports": [
+        {
+          "name": "ra8_translate_sidecar_open",
+          "calling_context": "task-safe-reentrant",
+          "ownership": "borrows immutable sidecar bytes for validation and writes caller header on success"
+        },
+        {
+          "name": "ra8_translate_sidecar_key_matches",
+          "calling_context": "task-safe-reentrant",
+          "ownership": "borrows header and expected key and writes boolean match flag into caller storage",
+          "allow_c_bool": true
+        },
+        {
+          "name": "ra8_translate_sidecar_page_at",
+          "calling_context": "task-safe-reentrant",
+          "ownership": "borrows sidecar bytes and writes decoded page descriptor into caller storage"
+        },
+        {
+          "name": "ra8_translate_sidecar_bubble_at",
+          "calling_context": "task-safe-reentrant",
+          "ownership": "borrows sidecar bytes and writes decoded bubble descriptor into caller storage"
+        },
+        {
+          "name": "ra8_translate_sidecar_source_text",
+          "calling_context": "task-safe-reentrant",
+          "ownership": "borrows sidecar bytes and outputs pointer and byte length into caller text pool slice"
+        },
+        {
+          "name": "ra8_translate_sidecar_english_text",
+          "calling_context": "task-safe-reentrant",
+          "ownership": "borrows sidecar bytes and outputs pointer and byte length into caller text pool slice"
+        },
+        {
+          "name": "ra8_translate_sidecar_line_breaks",
+          "calling_context": "task-safe-reentrant",
+          "ownership": "borrows sidecar bytes and copies cumulative u16 line breaks into caller array"
+        },
+        {
+          "name": "ra8_translate_sidecar_required_bytes",
+          "calling_context": "task-safe-reentrant",
+          "ownership": "computes total byte extent from scalar counts without retaining caller pointers"
+        },
+        {
+          "name": "ra8_translate_sidecar_write",
+          "calling_context": "task-safe-reentrant",
+          "ownership": "borrows flat key/page/bubble/break/text inputs and serializes CRC-stamped bytes into caller buffer"
+        },
+        {
+          "name": "ra8_translate_lang_from_hint",
+          "calling_context": "task-safe-reentrant",
+          "ownership": "borrows metadata hint bytes for parsing and writes resolved language enum to caller storage"
+        },
+        {
+          "name": "ra8_translate_lang_select",
+          "calling_context": "task-safe-reentrant",
+          "ownership": "borrows UTF-8 OCR text sample and writes selection, model profile, and counts to caller storage"
+        },
+        {
+          "name": "ra8_translate_glossary_init",
+          "calling_context": "task-safe-reentrant",
+          "ownership": "writes an empty CRC-stamped TGL1 glossary container into caller buffer"
+        },
+        {
+          "name": "ra8_translate_glossary_upsert",
+          "calling_context": "task-safe-reentrant",
+          "ownership": "borrows serialized glossary and UTF-8 term pair and emits updated TGL1 into caller buffer"
+        },
+        {
+          "name": "ra8_translate_glossary_lookup",
+          "calling_context": "task-safe-reentrant",
+          "ownership": "borrows serialized glossary and outputs borrowed English pointer and byte length"
+        },
+        {
+          "name": "ra8_translate_glossary_mask",
+          "calling_context": "task-safe-reentrant",
+          "ownership": "borrows glossary and UTF-8 source and emits masked UTF-8 and serialized plan into caller buffers"
+        },
+        {
+          "name": "ra8_translate_glossary_restore",
+          "calling_context": "task-safe-reentrant",
+          "ownership": "borrows glossary, serialized plan, and English UTF-8 and writes restored UTF-8 to caller buffer"
+        },
+        {
+          "name": "ra8_translate_ocr_has_helium",
+          "calling_context": "task-safe-reentrant",
+          "ownership": "writes compile-time Helium MVE capability boolean to caller out-pointer"
+        },
+        {
+          "name": "ra8_translate_ocr_required_bytes",
+          "calling_context": "task-safe-reentrant",
+          "ownership": "computes packed OCR tensor byte requirement into caller out-pointer without mutation"
+        },
+        {
+          "name": "ra8_translate_ocr_resize_u8",
+          "calling_context": "task-safe-reentrant",
+          "ownership": "borrows immutable image buffer and parameters and writes cropped rotated resized 8-bit pixels to caller buffer"
+        },
+        {
+          "name": "ra8_translate_ocr_normalize_i8",
+          "calling_context": "task-safe-reentrant",
+          "ownership": "borrows immutable 8-bit pixels and quant params and writes int8 activations to caller buffer"
+        },
+        {
+          "name": "ra8_translate_ocr_preprocess_i8",
+          "calling_context": "task-safe-reentrant",
+          "ownership": "borrows immutable source image and params and streams cropped resized quantized int8 activations to caller buffer"
+        },
+        {
+          "name": "ra8_translate_tok_open",
+          "calling_context": "task-safe-reentrant",
+          "ownership": "borrows immutable TVOC bytes for validation and writes caller vocabulary header on success"
+        },
+        {
+          "name": "ra8_translate_tok_piece_info",
+          "calling_context": "task-safe-reentrant",
+          "ownership": "borrows validated TVOC bytes and outputs borrowed piece slice base, length, kind, and score"
+        },
+        {
+          "name": "ra8_translate_tok_work_bytes",
+          "calling_context": "task-safe-reentrant",
+          "ownership": "computes scratch workspace byte count from scalar length and model family without retaining pointers"
+        },
+        {
+          "name": "ra8_translate_tok_encode",
+          "calling_context": "task-safe-reentrant",
+          "ownership": "borrows TVOC and UTF-8 text, uses caller scratch buffer, and writes token IDs into caller array"
+        },
+        {
+          "name": "ra8_translate_tok_decode",
+          "calling_context": "task-safe-reentrant",
+          "ownership": "borrows TVOC and token ID array and writes decoded UTF-8 bytes into caller buffer"
+        },
+        {
+          "name": "ra8_translate_overlay_safe_rect",
+          "calling_context": "task-safe-reentrant",
+          "ownership": "borrows bubble spec and overlay style and writes inscribed safe rect to caller storage"
+        },
+        {
+          "name": "ra8_translate_overlay_fit_text",
+          "calling_context": "task-safe-reentrant",
+          "ownership": "queries borrowed Paint measurement callbacks over UTF-8 text and writes breaks and fit metadata to caller buffers"
+        },
+        {
+          "name": "ra8_translate_overlay_render_bubble",
+          "calling_context": "task-safe-reentrant",
+          "ownership": "borrows Paint callbacks, bubble spec, UTF-8 text, and breaks, paints bubble mask and text, and writes damage rect"
+        },
+        {
+          "name": "ra8_translate_overlay_render_page",
+          "calling_context": "task-safe-reentrant",
+          "ownership": "borrows Paint callbacks and immutable TRN1 bytes, paints page bubbles in reading order, and emits minimal damage rects"
+        },
+        {
+          "name": "ra8_translate_ctc_charset_open",
+          "calling_context": "task-safe-reentrant",
+          "ownership": "borrows serialized TCHR character table bytes for CRC and schema validation and writes caller header on success"
+        },
+        {
+          "name": "ra8_translate_ctc_charset_glyph",
+          "calling_context": "task-safe-reentrant",
+          "ownership": "borrows validated TCHR container and writes borrowed UTF-8 glyph slice pointer and length"
+        },
+        {
+          "name": "ra8_translate_ctc_decode_i8",
+          "calling_context": "task-safe-reentrant",
+          "ownership": "borrows TCHR table and quantized int8 activations and transactionally writes decoded UTF-8 and confidence metrics"
+        },
+        {
+          "name": "ra8_translate_ctc_decode_f32",
+          "calling_context": "task-safe-reentrant",
+          "ownership": "borrows TCHR table and float logits or probabilities and transactionally writes decoded UTF-8 and confidence metrics"
+        },
+        {
+          "name": "ra8_translate_det_work_bytes",
+          "calling_context": "task-safe-reentrant",
+          "ownership": "computes aligned scratch workspace byte requirement for detector post-processing without retaining pointers"
+        },
+        {
+          "name": "ra8_translate_det_post_i8",
+          "calling_context": "task-safe-reentrant",
+          "ownership": "borrows int8 activation maps and cfg, uses caller scratch buffer, and transactionally emits ordered lines and bubbles"
+        },
+        {
+          "name": "ra8_translate_det_post_f32",
+          "calling_context": "task-safe-reentrant",
+          "ownership": "borrows float activation maps and cfg, uses caller scratch buffer, and transactionally emits ordered lines and bubbles"
+        },
+        {
+          "name": "ra8_translate_job_work_bytes",
+          "calling_context": "task-safe-reentrant",
+          "ownership": "writes required workspace byte capacity including alignment margin to caller out-pointer without retaining pointers"
+        },
+        {
+          "name": "ra8_translate_job_init",
+          "calling_context": "task-safe-reentrant",
+          "ownership": "borrows scheduling policy and initializes caller-owned workspace buffer cleanly with zero heap allocation"
+        },
+        {
+          "name": "ra8_translate_job_enqueue",
+          "calling_context": "task-only-non-reentrant",
+          "ownership": "borrows chapter descriptor and queues or coalesces unread-first entry inside caller workspace"
+        },
+        {
+          "name": "ra8_translate_job_cancel",
+          "calling_context": "task-only-non-reentrant",
+          "ownership": "removes matching queued or active chapter from caller workspace and invokes optional checkpoint clear hook"
+        },
+        {
+          "name": "ra8_translate_job_restore_checkpoint",
+          "calling_context": "task-only-non-reentrant",
+          "ownership": "borrows immutable TRJC bytes, validates CRC-32 and invariants, and restores active chapter in caller workspace"
+        },
+        {
+          "name": "ra8_translate_job_step",
+          "calling_context": "task-only-non-reentrant",
+          "ownership": "borrows env snapshot and hook callbacks, advances at most one scheduling or per-page pipeline step, and writes caller status"
+        },
+        {
+          "name": "ra8_translate_job_status",
+          "calling_context": "task-safe-reentrant",
+          "ownership": "reads immutable caller workspace and copies scheduler progress snapshot into caller status struct"
+        },
+        {
+          "name": "ra8_translate_job_query_chapter",
+          "calling_context": "task-safe-reentrant",
+          "ownership": "reads immutable caller workspace and writes chapter queued/translating/paused state to caller out-pointer"
+        },
+        {
+          "name": "ra8_translate_marian_open",
+          "calling_context": "task-safe-reentrant",
+          "ownership": "borrows immutable TMNT container bytes for CRC-32 and tensor validation and writes header on success"
+        },
+        {
+          "name": "ra8_translate_marian_work_bytes",
+          "calling_context": "task-safe-reentrant",
+          "ownership": "borrows validated TMNT bytes and writes required aligned scratch byte size into caller out-pointer"
+        },
+        {
+          "name": "ra8_translate_marian_step_logits",
+          "calling_context": "task-safe-reentrant",
+          "ownership": "borrows TMNT weights, source/prefix IDs, and caller work buffer to write step vocabulary logits transactionally"
+        },
+        {
+          "name": "ra8_translate_marian_greedy_decode",
+          "calling_context": "task-safe-reentrant",
+          "ownership": "borrows TMNT weights, source IDs, and caller work buffer to emit greedy target IDs and execution stats transactionally"
+        },
+        {
+          "name": "ra8_translate_marian_batch_work_bytes",
+          "calling_context": "task-safe-reentrant",
+          "ownership": "borrows validated TMNT bytes and batch config to write required aligned scratch bytes into caller out-pointer"
+        },
+        {
+          "name": "ra8_translate_marian_batch_decode",
+          "calling_context": "task-safe-reentrant",
+          "ownership": "borrows TMNT weights, source pool, and queue descriptors to run shared-weight batched decode and write targets and step byte counts transactionally"
+        }
+      ],
+      "data_exports": [],
       "c_retained_exports": []
     }
   ]

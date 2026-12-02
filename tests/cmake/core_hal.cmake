@@ -20,11 +20,34 @@ include(${FW_ROOT}/cmake/zig_package.cmake)
 ra8_zig_package_dir(esp_hosted RA8_ESP_HOSTED_HOST_DIR)
 ra8_zig_package_dir(protobuf_c RA8_PROTOBUF_C_DIR)
 
+# The ra8_c6link Zig archive calls the vendored protobuf soup through its ABI
+# layer: the generated Rpc codec (esp_hosted_rpc.pb-c.c) and the protobuf-c
+# runtime. The c6link test executables compile that soup explicitly
+# (tests_c6link.cmake), but host test apps that pull ra8_c6link into their
+# link get nothing to resolve rpc__init and the message __init symbols
+# against. Target builds receive the soup from cmake/esp_hosted.cmake's
+# esp_hosted_objs, so this object library exists only in this tree and is
+# spliced into an app's sources conditionally (cmake/ra8_app/sources.cmake).
+add_library(
+  ra8_c6link_app_soup OBJECT
+  ${RA8_ESP_HOSTED_HOST_DIR}/common/proto/esp_hosted_rpc.pb-c.c
+  ${RA8_PROTOBUF_C_DIR}/protobuf-c/protobuf-c.c
+)
+target_include_directories(
+  ra8_c6link_app_soup PRIVATE
+  ${RA8_ESP_HOSTED_HOST_DIR}/common/proto
+  ${RA8_ESP_HOSTED_HOST_DIR}/common
+  ${RA8_ESP_HOSTED_HOST_DIR}/common/transport
+  ${RA8_PROTOBUF_C_DIR}
+)
+# Same warning bar the c6link test executables give the soup (tests_c6link.cmake):
+# -Wall -Wextra without -Werror, vendored generated code compiled as-is.
+target_compile_options(ra8_c6link_app_soup PRIVATE -Wall -Wextra)
+
 add_library(
   ra8_core_hal OBJECT
   ${XML_SOURCES}
   ${RA8_HAL_SOURCES}
-  ${RA8_FS_SOURCES}
   ${RA8_IO_SOURCES}
   ${COMPRESS_SOURCES}
   ${RA8_MEM_SOURCES}
@@ -38,15 +61,12 @@ add_library(
   ${EPUB_CPP_SOURCES}
   ${COMIC_SOURCES}
   ${UNARCH_SOURCES}
-  ${JOF_SOURCES}
-  ${LONGSTRIP_SOURCES}
   ${ZOOM_SOURCES}
   ${REFLOW_C_SOURCES}
   ${REFLOW_CPP_SOURCES}
   ${EPUB_THIRD_PARTY}
   ${RA8_XZ_THIRD_PARTY}
   ${RA8_WEBP_THIRD_PARTY}
-  ${RA8_WEBP_SOURCES}
   ${RA8_BOARD_EK_RA8D2_SOURCES}
   ${RA8_DFU_SOURCES}
   # ThreadX SysTick retune. Lives under port/threadx (not
@@ -89,9 +109,11 @@ ra8_target_enable_project_warnings(ra8_core_hal STACK_USAGE_BYTES 0)
 target_compile_options(ra8_core_hal PRIVATE)
 target_include_directories(
   ra8_core_hal
-  PUBLIC ${FW_ROOT}/libs/ra8_core/inc
+  PUBLIC ${FW_ROOT}/arch/armv8m/inc
+         ${FW_ROOT}/arch
+         ${FW_ROOT}/libs/ra8_core/inc
          ${FW_ROOT}/apps/shared_libs/xml/inc
-         ${FW_ROOT}/libs/ra8_hal/inc
+         ${FW_ROOT}/soc/ra8/inc ${FW_ROOT}/libs/ra8_hal/inc
          ${FW_ROOT}/libs/ra8_jpeg/inc
          ${FW_ROOT}/libs/ra8_net_pal/inc
          ${FW_ROOT}/libs/ra8_modem_at/inc
@@ -167,7 +189,6 @@ target_include_directories(
          # libwebp is included as "src/webp/...", so its ROOT is the include dir.
          ${FW_ROOT}/apps/shared_libs/third_party/libwebp
          ${FW_ROOT}/apps/shared_libs/webp/inc
-         ${FW_ROOT}/apps/shared_libs/webp/src
          ${FW_ROOT}/libs/ra8_secure_app/inc
          # Per-module src/ directories exposed for MC/DC test access to
          # internal helpers (see CLAUDE.md "Test access to internal symbols").
@@ -257,8 +278,9 @@ set_source_files_properties(${EPUB_THIRD_PARTY} PROPERTIES COMPILE_OPTIONS "${_r
 # Vendored xz-embedded decoder (SOUP): silence its warnings and disable strict
 # aliasing like the other vendored decoders. Its allocator and mode selection
 # come from the first-party porting header apps/shared_libs/unarch/inc/xz_config.h
-# (zero-heap pool, XZ_PREALLOC only); the first-party unarch wrapper
-# sources are held to the full project warning bar and are NOT listed here.
+# (zero-heap pool, XZ_PREALLOC only); the first-party unarch sources (the
+# test-fixture accessor stub is the only C left, RA8FW-1205) are held to the
+# full project warning bar and are NOT listed here.
 # Measured one flag at a time on all four xz TUs under gcc 14.2.0 and clang 18 at
 # -O0: only -Wconversion fires (xz_config.h size_t -> uint32_t in the first-party
 # porting header the decoder includes). -Wno-error masked nothing at all,
@@ -282,7 +304,7 @@ set_source_files_properties(
 ra8_webp_apply_soup_flags(${RA8_WEBP_THIRD_PARTY})
 
 # Route stb_truetype's per-glyph scratch (vertices, rasteriser edge/point
-# lists) through the no-heap arena in apps/shared_libs/reflow/src/ra8_stbtt_alloc.c
+# lists) through the no-heap arena in libs/ra8_imgdec/src/ra8_stbtt_alloc.zig (RA8FW-1239, a member of the ra8_imgdec archive)
 # instead of libc malloc, so the host test build exercises the exact
 # heap-free path the firmware uses. The -include makes the allocator
 # declarations visible inside the vendored single-TU implementation
@@ -359,6 +381,6 @@ if(RA8_FUZZ)
   )
   target_compile_features(ra8_core_hal_fuzz PUBLIC cxx_std_17)
   if(REFLOW_USE_LITEHTML)
-    target_link_libraries(ra8_core_hal_fuzz PUBLIC litehtml gumbo)
+    target_link_libraries(ra8_core_hal_fuzz PUBLIC litehtml gumbo ra8_zig::ra8_reflow_parse)
   endif()
 endif()

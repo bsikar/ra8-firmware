@@ -55,10 +55,12 @@ static void prep_open(void)
   ra8_fake_mmap_reset();
   /* If a previous test left the driver open, force-close. */
   (void)ra8_ble_close();
+  (void)ra8_ble_unbind_transport();
   /* Both flags must be 0: they are C6-side knobs this transport
    * refuses rather than silently swallows. */
   const ra8_ble_config_t cfg = {.use_external_osc = 0U, .deep_sleep_enable = 0U};
   TEST_ASSERT_EQ(k_ra8_ok, ra8_ble_open(&cfg));
+  TEST_ASSERT_EQ(k_ra8_ok, ra8_ble_test_bind_loopback());
   ra8_ble_test_reset_capture();
 }
 
@@ -307,13 +309,14 @@ static void test_set_advertising_data(void)
   TEST_ASSERT_EQ(k_ra8_ok, ra8_ble_set_advertising_data(data, (uint8_t)sizeof(data)));
   uint16_t       cap_len = 0U;
   const uint8_t* cap     = ra8_ble_test_tx_capture(&cap_len);
-  /* HCI cmd: 1+2+1 framing + (1 length-prefix + 5 payload) = 10. */
-  TEST_ASSERT_EQ(10, cap_len);
+  /* HCI cmd: 1+2+1 framing + (1 length-prefix + 31 zero-padded payload) = 36. */
+  TEST_ASSERT_EQ(36, cap_len);
   TEST_ASSERT_EQ(0x08U, cap[1]);
   TEST_ASSERT_EQ(0x20U, cap[2]);
-  TEST_ASSERT_EQ(6U, cap[3]);
+  TEST_ASSERT_EQ(32U, cap[3]);
   TEST_ASSERT_EQ(5U, cap[4]); /* spec length prefix */
   TEST_ASSERT_EQ(0x02U, cap[5]);
+  TEST_ASSERT_EQ(0x00U, cap[35]);
 
   /* Oversized adv data rejected. */
   uint8_t big[k_ra8_ble_adv_data_max + 1U] = {};
@@ -578,8 +581,169 @@ static void test_open_cfg_flags(void)
   TEST_END("ble open validates its descriptor");
 }
 
+typedef struct {
+  uint8_t   last_tx[300];
+  uint16_t  last_tx_len;
+  uint32_t  tx_calls;
+  uint32_t  poll_calls;
+  bool      push_on_poll;
+  ra8_err_t send_ret;
+  ra8_err_t poll_ret;
+} ble_test_ext_t;
+
+static ra8_err_t ext_send(void* ctx, const uint8_t* h4_pkt, uint16_t len)
+{
+  ble_test_ext_t* const ext = (ble_test_ext_t*)ctx;
+  ext->tx_calls++;
+  ext->last_tx_len = len;
+  const uint16_t take =
+    (len <= (uint16_t)sizeof ext->last_tx) ? len : (uint16_t)sizeof ext->last_tx;
+  (void)memcpy(ext->last_tx, h4_pkt, (size_t)take);
+  return ext->send_ret;
+}
+
+static ra8_err_t ext_poll(void* ctx)
+{
+  ble_test_ext_t* const ext = (ble_test_ext_t*)ctx;
+  ext->poll_calls++;
+  if (ext->push_on_poll) {
+    const uint8_t cc_evt[6] = {0x04U, 0x0EU, 0x03U, 0x01U, 0x0AU, 0x20U};
+    TEST_ASSERT_EQ(k_ra8_ok, ra8_ble_rx_push(cc_evt, (uint16_t)sizeof cc_evt));
+    ext->push_on_poll = false;
+  }
+  return ext->poll_ret;
+}
+
+/**
+ * @par MC/DC:
+ * (exercises unbound-transport refusal across send_command, send_acl_data,
+ * rx_push, dispatch, and LE command wrappers without loopback fallback)
+ */
+static void test_unbound_refuses_loopback_fallback(void)
+{
+  TEST_BEGIN("ble unbound refuses implicit loopback");
+  ra8_fake_mmap_reset();
+  (void)ra8_ble_close();
+  (void)ra8_ble_unbind_transport();
+  const ra8_ble_config_t cfg = {.use_external_osc = 0U, .deep_sleep_enable = 0U};
+  TEST_ASSERT_EQ(k_ra8_ok, ra8_ble_open(&cfg));
+  ra8_ble_test_reset_capture();
+
+  const uint8_t param[1]   = {0x01U};
+  const uint8_t acl_body[] = {0xAAU, 0xBBU};
+  const uint8_t addr[6]    = {0x01U, 0x02U, 0x03U, 0x04U, 0x05U, 0xC6U};
+  const uint8_t evt[3]     = {0x04U, 0x0EU, 0x00U};
+  TEST_ASSERT_EQ(k_ra8_err_not_initialized,
+                 ra8_ble_hci_send_command((uint16_t)k_test_op_le_set_adv_enable, param, 1U));
+  TEST_ASSERT_EQ(
+    k_ra8_err_not_initialized,
+    ra8_ble_hci_send_acl_data((uint16_t)k_test_acl_handle, acl_body, (uint16_t)sizeof acl_body));
+  TEST_ASSERT_EQ(k_ra8_err_not_initialized, ra8_ble_rx_push(evt, (uint16_t)sizeof evt));
+  TEST_ASSERT_EQ(k_ra8_err_not_initialized, ra8_ble_dispatch());
+  TEST_ASSERT_EQ(k_ra8_err_not_initialized, ra8_ble_set_random_address(addr));
+  TEST_ASSERT_EQ(k_ra8_err_not_initialized, ra8_ble_set_advertising_data(param, 1U));
+  TEST_ASSERT_EQ(k_ra8_err_not_initialized, ra8_ble_set_advertising_enable(1U));
+  TEST_ASSERT_EQ(
+    k_ra8_err_not_initialized,
+    ra8_ble_scan_start(1U, (uint16_t)k_test_scan_interval, (uint16_t)k_test_scan_window));
+
+  uint16_t cap_len = 99U;
+  (void)ra8_ble_test_tx_capture(&cap_len);
+  TEST_ASSERT_EQ(0U, cap_len);
+  TEST_ASSERT_EQ(k_ra8_ok, ra8_ble_close());
+  TEST_END("ble unbound refuses implicit loopback");
+}
+
+/**
+ * @par MC/DC:
+ * (tests external transport bind/unbind, TX pass-through without mutating
+ * loopback capture, `ra8_ble_rx_push` H4 validation + bounds, refusal after
+ * unbind, and explicit host-only loopback binding)
+ */
+static void test_external_transport_seam(void)
+{
+  TEST_BEGIN("ble external transport bind, rx_push and unbind");
+  (void)ra8_ble_unbind_transport();
+
+  /* Validation on bind and rx_push while closed. */
+  const ra8_ble_transport_t bad_no_send = {.send = nullptr, .poll = nullptr, .ctx = nullptr};
+  TEST_ASSERT_EQ(k_ra8_err_null_ptr, ra8_ble_bind_transport(nullptr));
+  TEST_ASSERT_EQ(k_ra8_err_null_ptr, ra8_ble_bind_transport(&bad_no_send));
+  (void)ra8_ble_close();
+  const uint8_t closed_evt[3] = {0x04U, 0x0FU, 0x00U};
+  TEST_ASSERT_EQ(k_ra8_err_null_ptr, ra8_ble_rx_push(nullptr, 3U));
+  TEST_ASSERT_EQ(k_ra8_err_not_initialized, ra8_ble_rx_push(closed_evt, 3U));
+
+  prep_open();
+  s_evt_count = 0;
+  TEST_ASSERT_EQ(k_ra8_ok, ra8_ble_attach_event_handler(stub_evt_cb, nullptr));
+
+  ble_test_ext_t ext           = {.send_ret = k_ra8_ok, .poll_ret = k_ra8_ok, .push_on_poll = true};
+  const ra8_ble_transport_t tr = {.send = ext_send, .poll = ext_poll, .ctx = &ext};
+  TEST_ASSERT_EQ(k_ra8_ok, ra8_ble_bind_transport(&tr));
+
+  /* Command + ACL route to external send without polluting loopback capture. */
+  const uint8_t param[1] = {0x01U};
+  TEST_ASSERT_EQ(k_ra8_ok,
+                 ra8_ble_hci_send_command((uint16_t)k_test_op_le_set_adv_enable, param, 1U));
+  TEST_ASSERT_EQ(1U, ext.tx_calls);
+  TEST_ASSERT_EQ(5U, ext.last_tx_len);
+  TEST_ASSERT_EQ((uint8_t)k_test_byte_pkt_cmd, ext.last_tx[0]);
+
+  const uint8_t acl_body[2] = {0xAAU, 0xBBU};
+  TEST_ASSERT_EQ(k_ra8_ok, ra8_ble_hci_send_acl_data((uint16_t)k_test_acl_handle, acl_body, 2U));
+  TEST_ASSERT_EQ(2U, ext.tx_calls);
+  TEST_ASSERT_EQ(7U, ext.last_tx_len);
+  TEST_ASSERT_EQ((uint8_t)k_test_byte_pkt_acl, ext.last_tx[0]);
+
+  uint16_t loop_tx_len = 99U;
+  (void)ra8_ble_test_tx_capture(&loop_tx_len);
+  TEST_ASSERT_EQ(0U, loop_tx_len);
+
+  /* dispatch() runs poll() before draining queued H4 packets. */
+  TEST_ASSERT_EQ(k_ra8_ok, ra8_ble_dispatch());
+  TEST_ASSERT_EQ(1U, ext.poll_calls);
+  TEST_ASSERT_EQ(1, s_evt_count);
+  TEST_ASSERT_EQ(0x0EU, s_evt_last_code);
+
+  /* Malformed H4 packets are refused cleanly. */
+  const uint8_t bad_cmd[4]   = {0x01U, 0x03U, 0x0CU, 0x00U};
+  const uint8_t bad_trunc[4] = {0x04U, 0x0EU, 0x03U, 0x01U};
+  TEST_ASSERT_EQ(k_ra8_err_invalid_arg, ra8_ble_rx_push(bad_cmd, (uint16_t)sizeof bad_cmd));
+  TEST_ASSERT_EQ(k_ra8_err_invalid_arg, ra8_ble_rx_push(bad_trunc, (uint16_t)sizeof bad_trunc));
+
+  /* TX and poll errors propagate unchanged. */
+  ext.send_ret = k_ra8_err_hw_timeout;
+  TEST_ASSERT_EQ(k_ra8_err_hw_timeout,
+                 ra8_ble_hci_send_command((uint16_t)k_test_op_le_set_adv_enable, param, 1U));
+  ext.poll_ret = k_ra8_err_hw_error;
+  TEST_ASSERT_EQ(k_ra8_err_hw_error, ra8_ble_dispatch());
+
+  /* Unbind refuses TX/dispatch without falling back to loopback. */
+  TEST_ASSERT_EQ(k_ra8_ok, ra8_ble_unbind_transport());
+  TEST_ASSERT_EQ(k_ra8_err_not_initialized,
+                 ra8_ble_hci_send_command((uint16_t)k_test_op_le_set_adv_enable, param, 1U));
+  TEST_ASSERT_EQ(k_ra8_err_not_initialized,
+                 ra8_ble_hci_send_acl_data((uint16_t)k_test_acl_handle, acl_body, 2U));
+  TEST_ASSERT_EQ(k_ra8_err_not_initialized, ra8_ble_dispatch());
+  TEST_ASSERT_EQ(k_ra8_err_not_initialized,
+                 ra8_ble_rx_push(closed_evt, (uint16_t)sizeof closed_evt));
+  (void)ra8_ble_test_tx_capture(&loop_tx_len);
+  TEST_ASSERT_EQ(0U, loop_tx_len);
+
+  /* Host tests may explicitly re-bind loopback when needed. */
+  TEST_ASSERT_EQ(k_ra8_ok, ra8_ble_test_bind_loopback());
+  TEST_ASSERT_EQ(k_ra8_ok,
+                 ra8_ble_hci_send_command((uint16_t)k_test_op_le_set_adv_enable, param, 1U));
+  (void)ra8_ble_test_tx_capture(&loop_tx_len);
+  TEST_ASSERT_EQ(5U, loop_tx_len);
+  TEST_ASSERT_EQ(k_ra8_ok, ra8_ble_close());
+  TEST_END("ble external transport bind, rx_push and unbind");
+}
+
 int main(void)
 {
+  test_unbound_refuses_loopback_fallback();
   test_open_close();
   test_open_cfg_flags();
   test_open_null_cfg();
@@ -596,5 +760,6 @@ int main(void)
   test_attach_handlers_idempotent();
   test_mcdc_ble();
   test_mcdc_ble_acl_inject_args();
+  test_external_transport_seam();
   return 0;
 }

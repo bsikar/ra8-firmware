@@ -82,7 +82,7 @@ the corresponding driver source under `libs/ra8_hal/src/`.
 | CAC             | `0x40202400`  | Clock Frequency Accuracy Measurement Circuit         | `cac.zig`                                 |
 | WDT0            | `0x40202600`  | Watchdog (M85 side)                                  | `wdt_ctrl_abi.zig`                        |
 | WDT1            | `0x40202700`  | Watchdog (M33 side)                                  | `wdt_ctrl_abi.zig`                        |
-| MSTP            | `0x40203000`  | Module-stop (clock-gate) registers                   | `ra8_mstp.c`                              |
+| MSTP            | `0x40203000`  | Module-stop (clock-gate) registers                   | `libs/ra8_hal/src/mstp_abi.zig`           |
 | ELC             | `0x40201000`  | Event Link Controller                                | `elc_abi.zig`                             |
 | MRMS / MRAM     | `0x4013C000`  | MRAM control / R_MRMS                                | `ra8_flash.c`                             |
 | RESET (SYSC)    | `0x4001E000`  | Reset control via SYSC                               | `reset_abi.zig`                           |
@@ -169,7 +169,7 @@ the corresponding driver source under `libs/ra8_hal/src/`.
 
 | Peripheral   | Secure base   | Notes                                     | HAL driver               |
 |--------------|---------------|-------------------------------------------|--------------------------|
-| RSIP-E50D    | `0x403B0000`  | Renesas Secure IP mailbox                 | `ra8_rsip.c`, `rsip_protected_abi.zig`, `ra8_rsip_key_injection.c` |
+| RSIP-E50D    | `0x403B0000`  | Renesas Secure IP mailbox                 | `ra8_rsip.c`, `rsip_protected_abi.zig`, `rsip_devsec_abi.zig`, `ra8_rsip_key_injection.c` |
 | DOTF0 (S)    | `0x40268800`  | Decryption-on-the-fly ch 0 secure         | `dotf_*.zig`              |
 | DOTF0 (NS)   | `0x50268800`  | DOTF ch 0 non-secure alias                | `dotf_*.zig`              |
 | DOTF1 (S)    | `0x40268900`  | DOTF ch 1 secure                          | `dotf_*.zig`              |

@@ -25,8 +25,9 @@
 //!    `TX_SINGLE_MODE_NON_SECURE`. Same 185 kernel sources, a different
 //!    kernel, and not one diagnostic if the define goes missing.
 //! 3. First-party TUs the secure side also compiles are recompiled NS-private
-//!    (`ra8_scb.c`, `ra8_mstp.c`, the `ra8_usb*` driver; `ra8_log` is Zig now
-//!    and arrives as ra8_core's archive). A
+//!    (`ra8_scb.c`, the `ra8_usb*` driver; `ra8_log` is Zig now and arrives
+//!    as ra8_core's archive, and the MSTP gate is Zig in ra8_hal's
+//!    periph_ns_alias archive variant). A
 //!    single shared copy links fine and faults INVTRAN across the S/NS
 //!    boundary at run time.
 //! 4. A second vendored tree (USBX) with suppressions measured per set: the
@@ -123,6 +124,11 @@ pub const NsImage = struct {
     /// app names it here. `ra8_usb_device_compose` went that way when
     /// 3c676497 deleted `ra8_usb_compose.c` from this app's source list.
     zig_libraries: []const []const u8 = &.{},
+    /// Parallel to `zig_libraries`: true where that entry links the
+    /// NS-alias variant of its archive, built with -Dperiph_ns_alias=true
+    /// (RA8FW-832). Optional, so the rows that name no variant stay
+    /// untouched; when set, one flag per entry, in the same order.
+    zig_libraries_ns_alias: []const bool = &.{},
     /// Link options the target adds ahead of the script. `-nostartfiles`
     /// because the Secure boot copies `.data` and `ns_reset_handler` zeroes
     /// `.bss`, so there is no C runtime startup to link.
@@ -143,10 +149,6 @@ pub const NsImage = struct {
 /// globs that directory into the four apps that name the library for their
 /// SECURE image, and a `.ns_rot_header` section in a Secure ELF is an orphan
 /// its script never places.
-pub const rot_header_source = "libs/ra8_tz_secure_boot/ns/ra8_ns_rot_header.zig";
-/// The register constants the record reads its magic from, imported as
-/// `tz_regs`: `ns/` cannot reach `../src` by relative import.
-pub const rot_header_regs = "libs/ra8_tz_secure_boot/src/internal/regs.zig";
 pub const rot_header_include_dir = "libs/ra8_tz_secure_boot/inc";
 
 /// `-fshort-enums -ffreestanding`, in the order the NS target declares them
@@ -329,6 +331,8 @@ pub const Context = struct {
     /// kernel, which is the order ld needs: the undefined memcpy comes out of
     /// libthreadx_ns.a and is satisfied by an archive that follows it.
     core_archive: ?std.Build.LazyPath = null,
+    /// ra8_arch's archive, linked alongside ra8_core.
+    arch_archive: ?std.Build.LazyPath = null,
     /// One archive per `NsImage.zig_libraries` entry, same order. They sit
     /// between the kernel and ra8_core on the link line, as the app's
     /// CMakeLists orders its calls, because they reference ra8_core (the
@@ -360,17 +364,21 @@ pub const Context = struct {
 /// `ra8_ns_rot_header_object()` builds it.
 fn rotHeaderObject(b: *std.Build, ctx: Context) std.Build.LazyPath {
     const target = ctx.zig_target orelse @panic("ra8: the NS link needs the Arm Zig target");
-    const regs = b.createModule(.{
-        .root_source_file = pkg_path.lazy(b, rot_header_regs),
-        .target = target,
-        .optimize = ctx.zig_optimize,
-    });
+    const shim = b.addWriteFiles().add("ns_rot_header_shim.zig",
+        \\comptime {
+        \\    _ = @import("ns_rot_header");
+        \\}
+        \\
+    );
     const module = b.createModule(.{
-        .root_source_file = pkg_path.lazy(b, rot_header_source),
+        .root_source_file = shim,
         .target = target,
         .optimize = ctx.zig_optimize,
         .unwind_tables = .none,
-        .imports = &.{.{ .name = "tz_regs", .module = regs }},
+        .imports = &.{.{
+            .name = "ns_rot_header",
+            .module = b.dependency("ra8_tz_secure_boot", .{}).module("ns_rot_header"),
+        }},
     });
     const object = b.addObject(.{
         .name = b.fmt("{s}_rot_header", .{ctx.image.name}),
@@ -470,8 +478,12 @@ pub fn add(b: *std.Build, arm_step: *std.Build.Step, ctx: Context) void {
     if (ctx.library_archives.len != image.zig_libraries.len) {
         @panic("ra8: the NS link needs one archive per zig_libraries entry");
     }
+    if (image.zig_libraries_ns_alias.len > 0 and image.zig_libraries_ns_alias.len != image.zig_libraries.len) {
+        @panic("ra8: the ns-alias marker needs one flag per zig_libraries entry");
+    }
     for (ctx.library_archives) |archive| link.addFileArg(archive);
     link.addFileArg(ctx.core_archive orelse @panic("ra8: the NS link needs ra8_core's archive"));
+    if (ctx.arch_archive) |arch| link.addFileArg(arch);
 
     const bin = objcopyTo(b, ctx, "binary", &.{}, elf, b.fmt("{s}.bin", .{image.name}));
     const ns_hex = objcopyTo(b, ctx, "ihex", &.{}, elf, b.fmt("{s}.hex", .{image.name}));

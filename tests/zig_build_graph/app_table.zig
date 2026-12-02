@@ -2,19 +2,10 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! The cross-build app table: every example app the root Zig build graph
-//! cross-compiles, and what each one is in the table FOR.
-//!
-//! Extracted from cross_sources.zig because that file reached the 1000-line
-//! ceiling scripts/checks/check_file_size.py holds every Zig source to, and
-//! the table is the coherent piece to lift out: cross_sources.zig keeps the
-//! source-set RULES, this file keeps the apps that exercise them. Both halves
-//! stay beside each other for the same reason they were together, so a new
-//! entry is written against the rules it takes an arm of.
-//!
-//! One app cannot tell a rule that generalises from a constant that happens
-//! to be right, which is the whole argument for a table rather than one
-//! app: each entry below names the arms of `ra8_add_app()` that no earlier
-//! entry takes, and the comment on it says which those are.
+//! cross-compiles, and what each one is in the table FOR. Extracted from
+//! cross_sources.zig to stay under the 1000-line ceiling: cross_sources.zig
+//! keeps source-set rules, while this file keeps the apps exercising them.
+//! Each entry names the arms of `ra8_add_app()` it exercises.
 
 const std = @import("std");
 const cpu1_image = @import("cpu1_image.zig");
@@ -23,11 +14,13 @@ const ns_image_mod = @import("ns_image.zig");
 const m85_txm = @import("app_table_m85_txm.zig");
 const tail = @import("app_table_tail.zig");
 
-/// One named module a Zig main imports: `@import(name)` resolves to `path`,
-/// a root source file spelled relative to the repo root.
+/// One named module a Zig main imports: `@import(name)` resolves either to a
+/// dependency module (`dep` + `module`) or to a generated repo-relative `path`.
 pub const ZigImport = struct {
     name: []const u8,
-    path: []const u8,
+    path: ?[]const u8 = null,
+    dep: ?[]const u8 = null,
+    module: ?[]const u8 = null,
 };
 
 pub const CrossApp = struct {
@@ -57,6 +50,13 @@ pub const CrossApp = struct {
     /// module: the app loads one at run time with
     /// `_txm_module_manager_memory_load` (RA8FW-830).
     txm_manager: bool = false,
+    /// Links `threadx_m85_modules` like `txm_module` does, and packs the
+    /// named module as a signed `.ra8app` into `.txm_module` (txm_ra8app.add),
+    /// which the image verifies and memory-loads (RA8FW-680). Null for every
+    /// other app.
+    ra8app_module: ?[]const u8 = null,
+    /// Carries signed `.ra8app` modules packed into `.txm_module` (RA8FW-1019).
+    ra8app_modules: []const []const u8 = &.{},
     /// The per-function stack-frame budget this app names in `STACK_BYTES`,
     /// which ra8_add_app() forwards to ra8_target_enable_project_warnings() as
     /// `STACK_USAGE_BYTES` and which becomes `-Wstack-usage=<n>` on every one
@@ -173,6 +173,14 @@ pub const CrossApp = struct {
     /// one of the app's translation units and to its link; see
     /// arm_flags.trust_zone for what each of those actually buys.
     trust_zone: bool = false,
+    /// Per-app boot gates carried via RA8_APP_BOOT_* / target_compile_definitions:
+    /// RA8_BOOT_ENABLE_CACHE_MPU, RA8_BOOT_MPU_VIA_HAL, RA8_BOOT_CACHE_VIA_HAL,
+    /// RA8_APP_BOOT_CGC_BEFORE_TZ, and RA8_APP_BOOT_NS_XIP (boot_options fields).
+    cache_mpu: bool = false,
+    mpu_via_hal: bool = false,
+    cache_via_hal: bool = false,
+    cgc_before_tz: bool = false,
+    ns_xip: bool = false,
     /// The CMSE import library the app's own CMakeLists asks the link to
     /// emit, named as the file name CMake gives it. Null for every app that
     /// is not the secure half of a two-project TrustZone build.
@@ -183,7 +191,9 @@ pub const CrossApp = struct {
     /// for every app that is not the secure half of such a build. See
     /// ns_image.zig.
     ns: ?ns_image_mod.NsImage = null,
-    /// Libraries the app names in `OFF_TARGET_LIBS`, in the order it names
+    /// Minimum build type for shipping/MRAM-constrained apps; null keeps `-Dbuild-type`.
+    min_build_type: ?@import("build_type.zig").BuildType = null,
+    /// Off-target libraries the app names in `OFF_TARGET_LIBS`, in the order it names
     /// them. Their translation units are compiled INTO this app like any
     /// `LIBS` unit, but with `RA8_OFF_TARGET` additionally defined on those
     /// units alone (cmake/ra8_add_app.cmake does it with
@@ -372,32 +382,18 @@ pub const cross_apps = [_]CrossApp{
         // second non-default frame budget in the table.
         .name = "secure_boot_hil",
         .dir = "examples/ek_ra8d2/hw_validated/hil/secure_boot_hil",
+        .min_build_type = .relwithdebinfo,
         .board = "libs/ra8_board_ek_ra8d2",
-        // STALE PATH, left deliberately. The fork was dropped by af7c00ee
-        // (RA8FW-309, "compose the 128K bootloader bank"), and what replaced it is
-        // not the plain board script but a bank composed at configure time,
-        // which the graph cannot yet express. The link never runs today (the
-        // image overflows MRAM in a Debug configure), so nothing is hidden by
-        // leaving it; modelling the composed bank is its own slice.
-        .linker_script = "examples/ek_ra8d2/hw_validated/hil/secure_boot_hil/linker_script.ld",
-        .libraries = &.{"ra8_board_ek_ra8d2"},
-        .zig_libraries = &.{},
+        .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
+        .libraries = &.{ "ra8_board_ek_ra8d2", "ra8_psa_crypto", "ra8_rot_launch", "ra8_rot" },
+        // ra8_dfu is linked via ra8_link_zig_library_for_cpu() rather than LIBS
+        // in CMakeLists.txt, so zig_libraries pulls it explicitly.
+        .zig_libraries = &.{"ra8_dfu"},
         .stack_bytes = 32768,
         // RA8FW-309: the bootloader bank, and the two sources that run from SRAM.
         // Both replaced its 377-line linker_script.ld fork.
         .mram_length = "128K",
         .sram_text = &.{"ra8_flash.c"},
-        // Neither build system links this app in a Debug configure: measured
-        // 122.79% of MRAM under CMake (overflow 29868 bytes) and the same
-        // failure from the graph (overflow 29860 bytes), same linker, same
-        // message. Filed separately; every TU still compiles here.
-        .links_in_debug = false,
-        // All five units this app used to name here are Zig archives now and
-        // reached through LIBS instead: ra8_psa_crypto, ra8_rot,
-        // ra8_dfu_boot and ra8_dfu_antirollback, which joined the
-        // ra8_rot archive, and the launch gate itself, which became
-        // ra8_rot_launch. The app declares no EXTRA_SRCS at all now, which is
-        // what its own CMakeLists says, and no app in the table does.
         .extra_srcs = &.{},
         .local = .{
             .defines = &.{"-DRA8_ENABLE_ROOT_OF_TRUST"},
@@ -415,6 +411,7 @@ pub const cross_apps = [_]CrossApp{
                     "pkg:tf_psa_crypto/extras",
                 },
                 .system_include_dirs = &.{
+                    "examples/ek_ra8d2/hw_validated/hil/secure_boot_hil/inc",
                     "pkg:tf_psa_crypto/include",
                     "pkg:tf_psa_crypto/drivers/builtin/include",
                     "pkg:tf_psa_crypto/core",
@@ -428,7 +425,7 @@ pub const cross_apps = [_]CrossApp{
                 },
                 .defines = &.{
                     "-DMBEDTLS_CONFIG_FILE=\"mbedtls_config.h\"",
-                    "-DTF_PSA_CRYPTO_CONFIG_FILE=\"tf_psa_crypto_config.h\"",
+                    "-DTF_PSA_CRYPTO_CONFIG_FILE=\"tf_psa_crypto_config_sb.h\"",
                     "-DMBEDTLS_PLATFORM_MEMORY",
                     "-DMBEDTLS_MEMORY_BUFFER_ALLOC_C",
                 },
@@ -463,15 +460,19 @@ pub const cross_apps = [_]CrossApp{
         // image's load home carved out of the rest.
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .mram_length = "512K",
-        .libraries = &.{"ra8_tz_secure_boot"},
+        // The CMakeLists spells LIBS ra8_mpu ra8_tz_secure_boot: the
+        // ns_usb_handoff boot unit includes ra8_mpu.h, so the board rides
+        // the same LIBS row here instead of a universal include directory.
+        .libraries = &.{ "ra8_mpu", "ra8_tz_secure_boot" },
         .zig_libraries = &.{},
         .aux_srcs = &.{ "src/ns_main.c", "src/ns_usb.c", "src/ns_usb_host.c" },
         .nsc_srcs = &.{"ra8_nsc_cgc.c"},
         .trust_zone = true,
         .cmse_implib = "tz_nsc_cgc_usb_cmse_import.o",
-        // BOOT_PROFILE ns_usb_handoff: system_init.c and trustzone_init.c come
-        // from the board's src/boot/ns_usb_handoff/, which programmes the SAU
-        // and BLXNS-es into the Non-Secure image (RA8FW-626).
+        // BOOT_PROFILE ns_usb_handoff: system_init.c and trustzone_init.zig
+        // come from the board's src/boot/ns_usb_handoff/, which programmes the
+        // SAU and BLXNS-es into the Non-Secure image (RA8FW-626; the
+        // TrustZone unit ported to Zig under RA8FW-365).
         .boot_profile = "ns_usb_handoff",
         // ra8_ns_memory_map_defines(tz_nsc_cgc_usb.elf) in its CMakeLists:
         // the handoff boot unit reads RA8_NS_MRAM_BASE and RA8_NS_SRAM_BASE.
@@ -512,22 +513,29 @@ pub const cross_apps = [_]CrossApp{
                 "libs/ra8_hal/src/ra8_usb_xfer.c",
                 "libs/ra8_hal/src/ra8_usb_irq.c",
                 "libs/ra8_hal/src/ra8_usb_host_ctrl.c",
-                "libs/ra8_hal/src/ra8_mstp.c",
             },
-            // RA8_PERIPH_NS_ALIAS routes ra8_usb/ra8_mstp at the IDAU
-            // bit[28]=1 Non-secure alias; RA8_USB_POLLED_ONLY keeps the DCD
-            // off the Secure-attributed USB NVIC line.
+            // RA8_PERIPH_NS_ALIAS routes ra8_usb at the IDAU bit[28]=1
+            // Non-secure alias; the MSTP gate is Zig in ra8_hal's
+            // periph_ns_alias archive variant, which picks the same alias
+            // base at comptime. RA8_USB_POLLED_ONLY keeps the DCD off the
+            // Secure-attributed USB NVIC line.
             .defines = &.{
                 "-DRA8_TRUSTZONE_ENABLE",
                 "-DRA8_PERIPH_NS_ALIAS",
                 "-DRA8_USB_POLLED_ONLY",
             },
             // ns_usb.c calls ra8_usb_device_compose, Zig in ra8_usb_pal's
-            // archive since 3c676497; the app links it for cortex_m85.
+            // archive since 3c676497; the app links it for cortex_m85. ra8_hal
+            // is the periph_ns_alias variant (RA8FW-832): the NS image's
+            // C carries RA8_PERIPH_NS_ALIAS, so its HAL view must sit at the
+            // IDAU bit[28]=1 alias, and usb_pal stays the default archive.
             .zig_libraries = &.{ "ra8_usb_pal", "ra8_hal" },
+            .zig_libraries_ns_alias = &.{ false, true },
             .app_include_dirs = &.{ "inc", "src" },
             .include_dirs = &.{
+                "arch/armv8m/inc",
                 "libs/ra8_core/inc",
+                "soc/ra8/inc",
                 "libs/ra8_hal/inc",
                 "libs/ra8_nsc/inc",
                 "port/usbx/inc",
@@ -639,9 +647,9 @@ pub const cross_apps = [_]CrossApp{
         // one is the app-local glob rule taking an arm nothing else in
         // the table takes -- the app keeps a THIRD unit under its own src/
         // and names only src/cpu1_main.c in AUX_SRCS, so ns_main.c belongs to
-        // the M85 image even though its name says otherwise. src/system_init.c
-        // and src/trustzone_init.c override two board boot units, the same
-        // pair tz_nsc_cgc_usb overrides.
+        // ns_main.c belongs to the M85 image even though its name says otherwise.
+        // Only src/trustzone_init.c overrides the board (dual-core IPCSAR +
+        // CPU1 release); SystemInit comes from libs/ra8_board_ek_ra8d2/src/boot/.
         //
         // It links no migrated Zig archive, so the unwind-table link failure
         // does not block it.
@@ -848,7 +856,7 @@ pub const cross_apps = [_]CrossApp{
         // Zig throughout, so no CMakeLists. Appended last so the graph tests'
         // positional picks stay put.
         .name = "txm_manager_cpu1",
-        .dir = "examples/ek_ra8d2/hw_pending/txm_manager_cpu1",
+        .dir = "apps/board/threadx_modules/txm_manager_cpu1",
         .cpu1_image = true,
         .board = "libs/ra8_board_ek_ra8d2",
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
@@ -869,7 +877,7 @@ pub const cross_apps = [_]CrossApp{
         // stores outside its MPU regions and must survive it (RA8FW-459).
         // Appended after txm_manager_cpu1 for the same reason.
         .name = "txm_fault_cpu1",
-        .dir = "examples/ek_ra8d2/hw_pending/txm_fault_cpu1",
+        .dir = "apps/board/threadx_modules/txm_fault_cpu1",
         .cpu1_image = true,
         .board = "libs/ra8_board_ek_ra8d2",
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
@@ -890,7 +898,7 @@ pub const cross_apps = [_]CrossApp{
         // rebased at start-up, and checked by the values it reports
         // (RA8FW-539). Appended after txm_fault_cpu1 for the same reason.
         .name = "txm_table_cpu1",
-        .dir = "examples/ek_ra8d2/hw_pending/txm_table_cpu1",
+        .dir = "apps/board/threadx_modules/txm_table_cpu1",
         .cpu1_image = true,
         .board = "libs/ra8_board_ek_ra8d2",
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
@@ -931,7 +939,7 @@ pub const cross_apps = [_]CrossApp{
         // ThreadX queues, the resident side serving it (RA8FW-544). Appended
         // last so the positional picks stay put.
         .name = "txm_rpc_cpu1",
-        .dir = "examples/ek_ra8d2/hw_pending/txm_rpc_cpu1",
+        .dir = "apps/board/threadx_modules/txm_rpc_cpu1",
         .cpu1_image = true,
         .board = "libs/ra8_board_ek_ra8d2",
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
@@ -970,7 +978,7 @@ pub const cross_apps = [_]CrossApp{
         // throughout, so no CMakeLists. Appended last so the positional
         // picks stay put.
         .name = "txm_reload_cpu1",
-        .dir = "examples/ek_ra8d2/hw_pending/txm_reload_cpu1",
+        .dir = "apps/board/threadx_modules/txm_reload_cpu1",
         .cpu1_image = true,
         .board = "libs/ra8_board_ek_ra8d2",
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",

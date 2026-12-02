@@ -38,7 +38,7 @@
  * J-Link OB VCOM console (SCI8, PD02/PD03 @ 115200 8N1) and mirrors the verdict
  * over ``ra8_log`` (the emulator echoes it as an ``[itm]`` line). On any mismatch
  * it emits a distinct ``... FAIL`` line (never containing "PASS") and parks. The
- * core ends every path in WFI so ``ra8_emulator``'s ``RA8_EMU_IDLE_STOP``
+ * core ends every path in WFI so ``ra8_emulator``'s WFI idle-skip runs
  * terminates the run after the one-shot banner is scraped.
  *
  * @note ``ra8_emulator`` models memory byte-exact and does not model the L1 D-cache,
@@ -413,10 +413,11 @@ static cache_mpu_result_t cache_mpu_run_selftest(void)
  */
 static bool cache_mpu_setup(void)
 {
-  if (ra8_cgc_init() != k_ra8_ok) {
-    return false;
-  }
-  if (ra8_board_uart_console_init((uint32_t)k_cache_mpu_baud) != k_ra8_ok) {
+  const ra8_board_bringup_cfg_t bringup_cfg = {
+    .console_baud = (uint32_t)k_cache_mpu_baud,
+  };
+  ra8_board_bringup_out_t bringup_out = {};
+  if (ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) {
     return false;
   }
   return true;

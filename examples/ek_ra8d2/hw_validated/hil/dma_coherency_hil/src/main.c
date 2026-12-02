@@ -13,7 +13,7 @@
  *
  * This app is the first in the tree to build with
  * ``RA8_BOOT_ENABLE_CACHE_MPU`` (set in its CMakeLists.txt). With that
- * flag the shared boot (``libs/ra8_board_ek_ra8d2/src/boot/system_init.c``)
+ * flag the shared boot (``libs/ra8_board_ek_ra8d2/src/boot/system_init.zig``)
  * brings up the MPU (5 regions) + I-cache + D-cache + branch predictor.
  * Both buffers live in MPU **region 1** (0x22000000, M85-private
  * **cacheable** SRAM), so the cache hazard is real on silicon.
@@ -127,7 +127,7 @@ alignas(k_dma_coh_align) static uint32_t s_dst[k_dma_coh_buf_words];
  *
  * @details Parks the core; only a debugger or external reset wakes it.
  *          Under ra8_emulator a WFI with no pending work triggers
- *          RA8_EMU_IDLE_STOP, terminating the run cleanly.
+ *          WFI idle-skip, advancing to budget cleanly.
  *
  * @pre Called only after a fatal error in boot or after the one-shot test.
  * @pre IRQs are in whatever state the caller left them.
@@ -162,19 +162,12 @@ alignas(k_dma_coh_align) static uint32_t s_dst[k_dma_coh_buf_words];
  */
 RA8_INTERNAL static void internal_setup_or_halt(void)
 {
-  if (ra8_cgc_init() != k_ra8_ok) {
-    internal_park();
-  }
-  if (ra8_mstp_init() != k_ra8_ok) {
-    internal_park();
-  }
-  if (ra8_board_uart_console_init((uint32_t)k_dma_coh_baud) != k_ra8_ok) {
-    internal_park();
-  }
-  if (ra8_board_led_init(k_ra8_board_led1) != k_ra8_ok) {
-    internal_park();
-  }
-  if (ra8_board_led_init(k_ra8_board_led2) != k_ra8_ok) {
+  const ra8_board_bringup_cfg_t bringup_cfg = {
+    .console_baud = (uint32_t)k_dma_coh_baud,
+    .leds_mask    = (uint32_t)k_ra8_board_bringup_led1 | (uint32_t)k_ra8_board_bringup_led2,
+  };
+  ra8_board_bringup_out_t bringup_out = {};
+  if (ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) {
     internal_park();
   }
 }

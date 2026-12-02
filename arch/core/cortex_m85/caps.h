@@ -61,10 +61,10 @@
  * @brief L1 data and instruction caches are present and maintainable.
  *
  * @details
- * MIGRATION: implemented today by `libs/ra8_hal/src/ra8_cache.c`, filed under
- * the HAL as though L1 maintenance were a peripheral. It is a core block, and
- * one CPU1 does not have, so it moves to `arch/armv8m/` with the cache flag in
- * a later slice of RA8FW-300.
+ * MIGRATION: implemented today by `libs/ra8_hal/src/internal/cache.zig`, filed
+ * under the HAL as though L1 maintenance were a peripheral. It is a core block,
+ * and one CPU1 does not have, so it moves to `arch/armv8m/` with the cache flag
+ * in a later slice of RA8FW-300.
  */
 #define ARCH_HAS_CACHE (1)
 /** @brief Cache line size in bytes, the granularity of every maintenance call. */

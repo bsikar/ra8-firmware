@@ -7,13 +7,17 @@ notices which one it was built against.
 
 ## What is here today
 
-The contract, and only the contract.
+The contract (`arch/arch.h`), core capability answers (`arch/core/*/caps.h`),
+and the Armv8-M backend (`arch/armv8m/`, package `ra8_arch`) holding the
+CPU-core primitives extracted out of `libs/ra8_core/` plus the Armv8-M
+implementation of the `arch/arch.h` MUST contract.
 
 | Path | What it is |
 |---|---|
 | `arch.h` | The contract every `arch/<isa>/` backend implements. |
 | `core/cortex_m85/caps.h` | RA8D2 CPU0 capability answers. |
 | `core/cortex_m33/caps.h` | RA8D2 CPU1 capability answers. |
+| `armv8m/` | Armv8-M backend (`ra8_arch`): `arch/arch.h` MUST contract + `ra8_scb.h`, `ra8_systick.h`, `ra8_exception.h`, `ra8_boot_entry.h`. |
 | `hosted/README.md` | Why the host build is already a second architecture. |
 | `../scripts/checks/check_arch_caps.py` | The gate holding those answers to their word. |
 
@@ -72,11 +76,11 @@ foot of this page names, and re-run by
 so the migration order is argued from the tree rather than from a number someone
 pasted once:
 
-| Header in Ring-1 `libs/ra8_core/` | First-party files including it |
+| Header moved to `arch/armv8m/inc/` | First-party files including it |
 |---|---:|
-| `ra8_boot_entry.h` | 269 |
-| `ra8_exception.h` | 12 |
-| `ra8_scb.h` | 6 |
+| `ra8_boot_entry.h` | 267 |
+| `ra8_exception.h` | 6 |
+| `ra8_scb.h` | 3 |
 | `ra8_systick.h` | 4 |
 
 The first of those decides the slicing. `ra8_boot_entry.h` is reached by two
@@ -115,8 +119,8 @@ Three things that look like they belong here and do not:
   owns the CPU-side controller (NVIC); the SoC owns what feeds it.
 - **The peripheral IRQ count and the option bytes.** The arch supplies the fixed
   core slots of the trap table; how many peripheral vectors follow is a SoC fact.
-- **Register layouts.** The 62 `ra8_*_regs.h` headers in `libs/ra8_hal/inc/` are
-  SoC data and move to `soc/<sil>/` under the same issue, not here.
+- **Register layouts.** The 66 `ra8_*_regs.h` headers now live in
+  `soc/ra8/inc/` (un-fused from `libs/ra8_hal/inc/` under RA8FW-300), not here.
 
 ## The four genuinely un-portable leaves
 
@@ -169,9 +173,11 @@ answer are this one's.
 
 ## Status
 
-Contract only, now compiled. There is still no backend: nothing implements the
-declared symbols, no build reaches `arch/` for linking, and the migration out of
-`ra8_core` has not started. Those are later slices of RA8FW-300.
+`arch/armv8m/` (`ra8_arch`) now implements the `arch/arch.h` MUST contract and
+owns the four Armv8-M headers (`ra8_scb.h`, `ra8_systick.h`, `ra8_exception.h`,
+`ra8_boot_entry.h`) extracted from `libs/ra8_core/`. The optional capability
+leaves (`ARCH_HAS_RTOS_CONTEXT`, `ARCH_HAS_MEM_PROTECT`, `ARCH_HAS_CACHE`,
+`ARCH_HAS_TRUSTZONE_M`) stay tracked by `arch/core/*/caps.h` MIGRATION notes.
 
 ## How the numbers here are measured
 
@@ -183,11 +189,11 @@ that shrank is progress this page has to credit.
 
 ```sh
 # MEASURED BLOCK -- re-run by scripts/checks/check_measured_counts.py
-# ra8_boot_entry.h -- 269 file(s)
+# ra8_boot_entry.h -- 267 file(s)
 grep -rlE '#[ \t]*include[ \t]+"ra8_boot_entry\.h"' libs apps examples tests --include=*.c --include=*.h | grep -v /third_party/ | wc -l
-# ra8_exception.h -- 12 file(s)
+# ra8_exception.h -- 6 file(s)
 grep -rlE '#[ \t]*include[ \t]+"ra8_exception\.h"' libs apps examples tests --include=*.c --include=*.h | grep -v /third_party/ | wc -l
-# ra8_scb.h -- 6 file(s)
+# ra8_scb.h -- 3 file(s)
 grep -rlE '#[ \t]*include[ \t]+"ra8_scb\.h"' libs apps examples tests --include=*.c --include=*.h | grep -v /third_party/ | wc -l
 # ra8_systick.h -- 4 file(s)
 grep -rlE '#[ \t]*include[ \t]+"ra8_systick\.h"' libs apps examples tests --include=*.c --include=*.h | grep -v /third_party/ | wc -l

@@ -176,12 +176,30 @@ macro(_ra8_app_collect_sources)
       if(_RA8_APP_BOOT_PROFILE AND EXISTS "${_ra8_profile_dir}/${_ra8_boot}")
         list(APPEND _ra8_src "${_ra8_profile_dir}/${_ra8_boot}")
       elseif(_RA8_APP_BOOT_PROFILE AND EXISTS "${_ra8_profile_dir}/${_ra8_boot_zig}")
+        # The RA8_APP_BOOT_* variables are the app's own CMakeLists' spelling
+        # of the per-app cache/MPU/CGC-TZ/XIP gates, set before ra8_add_app().
         _ra8_app_zig_boot_object(
-          "${_ra8_board_dir}" "${_RA8_APP_BOOT_PROFILE}/${_ra8_boot_zig}" _ra8_boot_obj
+          "${_ra8_board_dir}"
+          "${_RA8_APP_BOOT_PROFILE}/${_ra8_boot_zig}"
+          "${RA8_APP_BOOT_CACHE_MPU}"
+          "${RA8_APP_BOOT_MPU_VIA_HAL}"
+          "${RA8_APP_BOOT_CACHE_VIA_HAL}"
+          "${RA8_APP_BOOT_CGC_BEFORE_TZ}"
+          "${RA8_APP_BOOT_NS_XIP}"
+          _ra8_boot_obj
         )
         list(APPEND _ra8_src "${_ra8_boot_obj}")
       elseif(EXISTS "${_ra8_board_dir}/src/boot/${_ra8_boot_zig}")
-        _ra8_app_zig_boot_object("${_ra8_board_dir}" "${_ra8_boot_zig}" _ra8_boot_obj)
+        _ra8_app_zig_boot_object(
+          "${_ra8_board_dir}"
+          "${_ra8_boot_zig}"
+          "${RA8_APP_BOOT_CACHE_MPU}"
+          "${RA8_APP_BOOT_MPU_VIA_HAL}"
+          "${RA8_APP_BOOT_CACHE_VIA_HAL}"
+          "${RA8_APP_BOOT_CGC_BEFORE_TZ}"
+          "${RA8_APP_BOOT_NS_XIP}"
+          _ra8_boot_obj
+        )
         list(APPEND _ra8_src "${_ra8_boot_obj}")
       else()
         list(APPEND _ra8_src "${_ra8_board_dir}/src/boot/${_ra8_boot}")
@@ -246,6 +264,18 @@ macro(_ra8_app_collect_sources)
     "links ra8_core into every app"
     "${_ra8_lib_core}"
     "${_ra8_core_zig}"
+  )
+  set(_ra8_arch_path "${RA8_REPO_ROOT}/arch/armv8m")
+  set(_ra8_arch_zig "")
+  if(EXISTS "${_ra8_arch_path}/build.zig")
+    set(_ra8_arch_zig "ra8_arch|${_ra8_arch_path}")
+  endif()
+  _ra8_app_require_compilable_lib(
+    ra8_arch
+    "${_ra8_arch_path}"
+    "links ra8_arch into every app"
+    ""
+    "${_ra8_arch_zig}"
   )
   file(GLOB_RECURSE _ra8_lib_hal CONFIGURE_DEPENDS ${RA8_REPO_ROOT}/libs/ra8_hal/src/*.c)
   set(_ra8_hal_zig "")
@@ -313,6 +343,7 @@ macro(_ra8_app_collect_sources)
   # Left unglobbed and deliberately outside the guard, for the same
   # reason as ra8_net_pal above.
   set(_ra8_secure_app "")
+  set(_ra8_nsc_zig "")
   if(_RA8_APP_NO_NSC)
     set(_ra8_lib_nsc "")
   elseif(_RA8_APP_NSC_SRCS)
@@ -326,13 +357,25 @@ macro(_ra8_app_collect_sources)
     endforeach()
   else()
     file(GLOB_RECURSE _ra8_lib_nsc CONFIGURE_DEPENDS ${RA8_REPO_ROOT}/libs/ra8_nsc/src/*.c)
-    _ra8_app_require_compilable_lib(
-      ra8_nsc
-      "${RA8_REPO_ROOT}/libs/ra8_nsc"
-      "links the ra8_nsc veneers"
-      "${_ra8_lib_nsc}"
-      ""
-    )
+    if(EXISTS "${RA8_REPO_ROOT}/libs/ra8_nsc/build.zig")
+      # ra8_nsc is mid-port: the appimg veneers live in its Zig static
+      # archive, while ten support C files still compile from src/. Its
+      # build.zig installs the real artifacts (libra8_nsc_appimg.a,
+      # libra8_nsc_appimg_pubkey.a), none named libra8_nsc.a, so the
+      # universal-archive block below registers those real entries the way
+      # the unarch block does; registering under the package name would
+      # demand a libra8_nsc.a that never exists. The check itself is
+      # satisfied by that registration, so it is skipped here (issue #908).
+      set(_ra8_nsc_zig ON)
+    else()
+      _ra8_app_require_compilable_lib(
+        ra8_nsc
+        "${RA8_REPO_ROOT}/libs/ra8_nsc"
+        "links the ra8_nsc veneers"
+        "${_ra8_lib_nsc}"
+        ""
+      )
+    endif()
   endif()
 
   # Extra first-party libraries (plain + off-target).
@@ -368,13 +411,41 @@ macro(_ra8_app_collect_sources)
   if(_ra8_core_zig)
     list(APPEND _ra8_lib_zig "${_ra8_core_zig}")
   endif()
+  if(_ra8_arch_zig)
+    list(APPEND _ra8_lib_zig "${_ra8_arch_zig}")
+  endif()
   # Universal archives, registered here, not via the LIBS loop below (named libraries
   # only): ra8_secure_app (no C left) and ra8_hal, mid-port (RA8FW-497).
   set(_ra8_secure_app_path "${RA8_REPO_ROOT}/libs/ra8_secure_app")
   if(EXISTS "${_ra8_secure_app_path}/build.zig")
     list(APPEND _ra8_lib_zig "ra8_secure_app|${_ra8_secure_app_path}")
   endif()
+  # ra8_nsc's flip was detected in the NSC block above (before _ra8_lib_zig
+  # began its life), so it registers here, beside the other universal
+  # archives, under its real artifact names.
+  if(_ra8_nsc_zig)
+    list(APPEND _ra8_lib_zig
+      "ra8_nsc_appimg|${RA8_REPO_ROOT}/libs/ra8_nsc"
+      "ra8_nsc_appimg_pubkey|${RA8_REPO_ROOT}/libs/ra8_nsc"
+    )
+  endif()
   list(APPEND _ra8_lib_zig ${_ra8_hal_zig})
+  # apps/shared_libs/compress builds two archives: libcompress.a (codec) and
+  # libvfs_compress.a (ra8_vfs_compress_* over ra8_io + ra8_fs + compress).
+  # Register vfs_compress ahead of the LIBS loop whenever compress and ra8_io
+  # are both present so it precedes ra8_io, compress, and ra8_fs regardless of
+  # LIBS ordering (single-pass GNU ld).
+  set(_ra8_compress_path "${RA8_REPO_ROOT}/apps/shared_libs/compress")
+  if(EXISTS "${_ra8_compress_path}/build.zig")
+    if("compress" IN_LIST _RA8_APP_LIBS AND "ra8_io" IN_LIST _RA8_APP_LIBS)
+      list(APPEND _ra8_lib_zig "vfs_compress|${_ra8_compress_path}")
+    endif()
+    if("compress" IN_LIST _RA8_APP_OFF_TARGET_LIBS
+       AND ("ra8_io" IN_LIST _RA8_APP_LIBS OR "ra8_io" IN_LIST _RA8_APP_OFF_TARGET_LIBS)
+    )
+      list(APPEND _ra8_lib_zig "vfs_compress|${_ra8_compress_path}|off_target")
+    endif()
+  endif()
   set(_ra8_lib_inc "")
   # Chip adapter headers ride with the board (RA8FW-299); see board_adapters.cmake.
   _ra8_app_board_adapter_includes()
@@ -389,14 +460,37 @@ macro(_ra8_app_collect_sources)
     if(_ra8_lib_path)
       file(GLOB_RECURSE _ra8_lib_one CONFIGURE_DEPENDS ${_ra8_lib_path}/src/*.c)
       set(_ra8_lib_has_archive "")
-      if(EXISTS "${_ra8_lib_path}/build.zig")
+      file(GLOB_RECURSE _ra8_lib_zig_srcs CONFIGURE_DEPENDS "${_ra8_lib_path}/src/*.zig")
+      if(EXISTS "${_ra8_lib_path}/build.zig" AND _ra8_lib_zig_srcs)
         # A library with a build.zig always links its Zig archive beside any C
         # it still has. A port deletes each C file as its slice lands, so the
         # remaining C calls into Zig even while src/<lib>.c survives:
         # ra8_c6link kept that file while its priv_c6link_* helpers and handle
         # lifecycle moved to Zig, and every app naming it lost them at link.
-        list(APPEND _ra8_lib_zig "${_ra8_lib}|${_ra8_lib_path}")
-        set(_ra8_lib_has_archive ON)
+        # unarch emits five ABI-split archives and no libunarch.a, with no
+        # app-facing C left (RA8FW-1204): the unarch block below registers the
+        # five real entries, so this loop skips both a bogus libunarch.a input
+        # and the wrapper C sources. reflow similarly emits libra8_reflow_parse.a
+        # (registered in the reflow block below, RA8FW-1212) rather than
+        # libreflow.a, while still keeping its remaining non-migrated C sources
+        # in _ra8_lib_extra below (RA8FW-1369). epub emits ten split ra8_epub*
+        # archives (registered in the epub block below) and no libepub.a, book
+        # installs libra8_book.a rather than libbook.a, and xml installs
+        # libxml_reader.a rather than libxml.a (RA8FW-1389).
+        if(_ra8_lib STREQUAL "unarch" OR _ra8_lib STREQUAL "reflow" OR _ra8_lib STREQUAL "epub")
+          if(_ra8_lib STREQUAL "reflow" OR _ra8_lib STREQUAL "epub")
+            set(_ra8_lib_has_archive ON)
+          endif()
+        elseif(_ra8_lib STREQUAL "book")
+          list(APPEND _ra8_lib_zig "ra8_book|${_ra8_lib_path}")
+          set(_ra8_lib_has_archive ON)
+        elseif(_ra8_lib STREQUAL "xml")
+          list(APPEND _ra8_lib_zig "xml_reader|${_ra8_lib_path}")
+          set(_ra8_lib_has_archive ON)
+        else()
+          list(APPEND _ra8_lib_zig "${_ra8_lib}|${_ra8_lib_path}")
+          set(_ra8_lib_has_archive ON)
+        endif()
       endif()
       if(_ra8_lib MATCHES "^ra8_board_")
         # Board boot sources are image-composition fallbacks selected above.
@@ -417,7 +511,9 @@ macro(_ra8_app_collect_sources)
         "${_ra8_lib_one}"
         "${_ra8_lib_has_archive}"
       )
-      list(APPEND _ra8_lib_extra ${_ra8_lib_one})
+      if(NOT _ra8_lib STREQUAL "unarch")
+        list(APPEND _ra8_lib_extra ${_ra8_lib_one})
+      endif()
       list(APPEND _ra8_lib_inc ${_ra8_lib_path}/inc)
     endif()
   endforeach()
@@ -432,12 +528,19 @@ macro(_ra8_app_collect_sources)
     if(_ra8_lib_path)
       file(GLOB_RECURSE _ra8_lib_one CONFIGURE_DEPENDS ${_ra8_lib_path}/src/*.c)
       set(_ra8_lib_has_archive "")
-      if(EXISTS "${_ra8_lib_path}/build.zig")
+      file(GLOB_RECURSE _ra8_lib_zig_srcs CONFIGURE_DEPENDS "${_ra8_lib_path}/src/*.zig")
+      if(EXISTS "${_ra8_lib_path}/build.zig" AND _ra8_lib_zig_srcs)
         # The archive must be the off-target build, the Zig spelling of the
         # RA8_OFF_TARGET define the C sources below receive. Registering the
         # plain archive linked ra8_psa_crypto's on-target TF-PSA-Crypto
         # backend into apps that link no TF-PSA-Crypto.
-        list(APPEND _ra8_lib_zig "${_ra8_lib}|${_ra8_lib_path}|off_target")
+        if(_ra8_lib STREQUAL "book")
+          list(APPEND _ra8_lib_zig "ra8_book|${_ra8_lib_path}|off_target")
+        elseif(_ra8_lib STREQUAL "xml")
+          list(APPEND _ra8_lib_zig "xml_reader|${_ra8_lib_path}|off_target")
+        else()
+          list(APPEND _ra8_lib_zig "${_ra8_lib}|${_ra8_lib_path}|off_target")
+        endif()
         set(_ra8_lib_has_archive ON)
       endif()
       if(_ra8_lib MATCHES "^ra8_board_")
@@ -464,39 +567,68 @@ macro(_ra8_app_collect_sources)
   # reflow rasterises glyphs through the vendored stb_truetype. Its
   # implementation TU lives under third_party (not apps/shared_libs/reflow/src), and
   # STBTT_malloc/free must be redirected to the no-heap bump arena in
-  # ra8_stbtt_alloc.c. Wire that automatically when an app pulls in reflow,
+  # libs/ra8_imgdec/src/ra8_stbtt_alloc.zig (RA8FW-1239, a member of the
+  # ra8_imgdec archive the app already links, so no extra TU is needed). Wire that automatically when an app pulls in reflow,
   # mirroring tests/CMakeLists.txt so app + host-test builds stay in step.
   set(_ra8_stb_impl "")
   set(_ra8_stb_img_impl "")
   if("reflow" IN_LIST _RA8_APP_LIBS)
     set(_ra8_stb_impl ${RA8_REPO_ROOT}/apps/shared_libs/third_party/stb/stb_truetype_impl.c)
-    # reflow also decodes raster <img> / cover art through the vendored
-    # stb_image, whose allocator is redirected to the heap-free bump arena in
-    # ra8_img_arena.c. That single-TU build (stb_image_impl.c) is self-contained
-    # (the STBI_* macros are defined inside it), so it needs no -include here.
+    # reflow decodes raster <img> / cover art via ra8_imgdec_mux over the
+    # first-party JPEG decoder, libwebp, and stb_image (RA8FW-308). stb_image's
+    # STBI_MALLOC / STBI_FREE / STBI_REALLOC_SIZED hooks live in libs/ra8_imgdec
+    # (ra8_img_arena.zig, RA8FW-1238), so stb_image_impl.c needs no extra TU.
     set(_ra8_stb_img_impl ${RA8_REPO_ROOT}/apps/shared_libs/third_party/stb/stb_image_impl.c)
-    # The arena hooks forward to the shared decoder scratch, and reflow_image.c
-    # routes WebP through the shared container sniff (RA8FW-308), so both of those
-    # TUs travel with the reflow sources wherever they go.
     list(APPEND _ra8_lib_extra ${_ra8_stb_impl} ${_ra8_stb_img_impl})
-    # ra8_imgdec is a Zig archive now, so the scratch and the sniff arrive as
-    # one library rather than two TUs compiled by path.
-    list(APPEND _ra8_lib_zig "ra8_imgdec|${RA8_REPO_ROOT}/libs/ra8_imgdec")
+    # Callers before callees (single-pass GNU ld): ra8_reflow_parse reaches
+    # ra8_jpeg, webp, ra8_imgdec, ra8_gfx, and ra8_mem, so register it ahead of
+    # all five below.
+    list(APPEND _ra8_lib_zig "ra8_reflow_parse|${RA8_REPO_ROOT}/apps/shared_libs/reflow")
+    if(NOT "ra8_jpeg" IN_LIST _RA8_APP_LIBS)
+      _ra8_app_jpeg_zig_entry(_ra8_jpeg_zig)
+      _ra8_app_require_compilable_lib(
+        ra8_jpeg
+        "${RA8_REPO_ROOT}/libs/ra8_jpeg"
+        "pulls in ra8_jpeg for LIBS reflow"
+        ""
+        "${_ra8_jpeg_zig}"
+      )
+      if(_ra8_jpeg_zig)
+        list(APPEND _ra8_lib_zig "${_ra8_jpeg_zig}")
+      endif()
+    elseif(EXISTS "${RA8_REPO_ROOT}/libs/ra8_jpeg/build.zig")
+      list(REMOVE_ITEM _ra8_lib_zig "ra8_jpeg|${RA8_REPO_ROOT}/libs/ra8_jpeg")
+      list(APPEND _ra8_lib_zig "ra8_jpeg|${RA8_REPO_ROOT}/libs/ra8_jpeg")
+    endif()
+    # ra8_gfx must appear after ra8_reflow_parse regardless of LIBS order.
+    if("ra8_gfx" IN_LIST _RA8_APP_LIBS AND EXISTS "${RA8_REPO_ROOT}/libs/ra8_gfx/build.zig")
+      list(REMOVE_ITEM _ra8_lib_zig "ra8_gfx|${RA8_REPO_ROOT}/libs/ra8_gfx")
+      list(APPEND _ra8_lib_zig "ra8_gfx|${RA8_REPO_ROOT}/libs/ra8_gfx")
+    endif()
     list(
       APPEND
       _ra8_lib_inc
       ${RA8_REPO_ROOT}/apps/shared_libs/third_party/stb
       ${RA8_REPO_ROOT}/apps/shared_libs/reflow/src
       ${RA8_REPO_ROOT}/libs/ra8_imgdec/inc
+      ${RA8_REPO_ROOT}/libs/ra8_jpeg/inc
     )
   elseif("rabook_compile" IN_LIST _RA8_APP_LIBS)
     set(_ra8_stb_img_impl ${RA8_REPO_ROOT}/apps/shared_libs/third_party/stb/stb_image_impl.c)
-    # ra8_rabook_raster.c routes its WebP-or-stb decision through the shared
-    # container sniff (RA8FW-308), the same way reflow_image.c does above, so the
-    # sniff TU travels with the rabook_compile sources wherever they go.
-    list(APPEND _ra8_lib_extra ${_ra8_stb_img_impl}
-         ${RA8_REPO_ROOT}/apps/shared_libs/reflow/src/ra8_img_arena.c
-    )
+    list(APPEND _ra8_lib_extra ${_ra8_stb_img_impl})
+    if(NOT "ra8_jpeg" IN_LIST _RA8_APP_LIBS)
+      _ra8_app_jpeg_zig_entry(_ra8_jpeg_zig)
+      _ra8_app_require_compilable_lib(
+        ra8_jpeg
+        "${RA8_REPO_ROOT}/libs/ra8_jpeg"
+        "pulls in ra8_jpeg for LIBS rabook_compile"
+        ""
+        "${_ra8_jpeg_zig}"
+      )
+      if(_ra8_jpeg_zig)
+        list(APPEND _ra8_lib_zig "${_ra8_jpeg_zig}")
+      endif()
+    endif()
     list(APPEND _ra8_lib_zig "ra8_imgdec|${RA8_REPO_ROOT}/libs/ra8_imgdec")
     list(
       APPEND
@@ -505,6 +637,7 @@ macro(_ra8_app_collect_sources)
       ${RA8_REPO_ROOT}/apps/shared_libs/reflow/inc
       ${RA8_REPO_ROOT}/apps/shared_libs/reflow/src
       ${RA8_REPO_ROOT}/libs/ra8_imgdec/inc
+      ${RA8_REPO_ROOT}/libs/ra8_jpeg/inc
     )
   endif()
 
@@ -525,9 +658,9 @@ macro(_ra8_app_collect_sources)
     endforeach()
   endif()
 
-  # reflow's glyph rasteriser (reflow_render.c) caches glyph bitmaps
+  # reflow's glyph rasteriser (reflow_render.zig, RA8FW-1222) caches glyph bitmaps
   # through the Layer-3 ra8_glyph_atlas, and book's paged accessor
-  # (book_paged.c / book_xhtml.c) reads books through the ra8_vmem
+  # (book_paged.zig / book_xhtml.zig) reads books through the ra8_vmem
   # page cache -- both in libs/ra8_mem. ra8_mem depends only on ra8_core, so wire
   # it in automatically for reflow / book consumers (mirroring the stb
   # special-case above), unless the app already lists ra8_mem in LIBS -- in which
@@ -582,18 +715,39 @@ macro(_ra8_app_collect_sources)
     list(APPEND _ra8_lib_inc ${RA8_REPO_ROOT}/apps/shared_libs/third_party/miniz
          ${RA8_REPO_ROOT}/apps/shared_libs/epub/src
     )
+    # Callers before callees (matches zig_link_order.cmake topological DAG).
+    list(
+      APPEND
+      _ra8_lib_zig
+      "ra8_epub_fs|${RA8_REPO_ROOT}/apps/shared_libs/epub"
+      "ra8_epub_open|${RA8_REPO_ROOT}/apps/shared_libs/epub"
+      "ra8_epub_img_import|${RA8_REPO_ROOT}/apps/shared_libs/epub"
+      "ra8_epub_img_tiles|${RA8_REPO_ROOT}/apps/shared_libs/epub"
+      "ra8_epub_entry|${RA8_REPO_ROOT}/apps/shared_libs/epub"
+      "ra8_epub_chapter|${RA8_REPO_ROOT}/apps/shared_libs/epub"
+      "ra8_epub_toc|${RA8_REPO_ROOT}/apps/shared_libs/epub"
+      "ra8_epub_xml|${RA8_REPO_ROOT}/apps/shared_libs/epub"
+      "ra8_epub_miniz|${RA8_REPO_ROOT}/apps/shared_libs/epub"
+      "ra8_epub|${RA8_REPO_ROOT}/apps/shared_libs/epub"
+    )
   endif()
 
   if(("epub" IN_LIST _RA8_APP_LIBS) OR ("rabook_compile" IN_LIST _RA8_APP_LIBS))
-    file(GLOB_RECURSE _xml CONFIGURE_DEPENDS ${RA8_REPO_ROOT}/apps/shared_libs/xml/src/*.c)
+    # xml is fully ported to Zig (no C sources remain under xml/src).
+    set(_xml_zig "")
+    if(EXISTS "${RA8_REPO_ROOT}/apps/shared_libs/xml/build.zig")
+      # xml's Zig build installs libxml_reader.a (xml_reader) rather than
+      # libxml.a (RA8FW-1389).
+      set(_xml_zig "xml_reader|${RA8_REPO_ROOT}/apps/shared_libs/xml")
+      list(APPEND _ra8_lib_zig "${_xml_zig}")
+    endif()
     _ra8_app_require_compilable_lib(
       xml
       "${RA8_REPO_ROOT}/apps/shared_libs/xml"
       "pulls in xml for LIBS epub/rabook_compile"
-      "${_xml}"
       ""
+      "${_xml_zig}"
     )
-    list(APPEND _ra8_lib_extra ${_xml})
     list(APPEND _ra8_lib_inc ${RA8_REPO_ROOT}/apps/shared_libs/xml/inc)
   endif()
 
@@ -606,9 +760,8 @@ macro(_ra8_app_collect_sources)
     list(APPEND _ra8_lib_inc ${RA8_REPO_ROOT}/apps/shared_libs/compress/inc
          ${RA8_REPO_ROOT}/apps/shared_libs/third_party/miniz
     )
-    if(NOT "compress" IN_LIST _RA8_APP_LIBS)
-      list(APPEND _ra8_lib_extra ${RA8_REPO_ROOT}/apps/shared_libs/compress/src/ra8_compress.c)
-    endif()
+    list(APPEND _ra8_lib_zig "compress|${RA8_REPO_ROOT}/apps/shared_libs/compress")
+
     if((NOT "epub" IN_LIST _RA8_APP_LIBS) AND (NOT "miniz" IN_LIST _RA8_APP_LIBS))
       set(_ra8_rabook_vendor ${RA8_REPO_ROOT}/apps/shared_libs/third_party/miniz/miniz.c)
       list(APPEND _ra8_lib_extra ${_ra8_rabook_vendor})
@@ -620,8 +773,8 @@ macro(_ra8_app_collect_sources)
   # reuses ra8_compress, so wire the miniz + compression includes when an app
   # pulls in jof. The miniz *implementation* TU comes from the
   # epub block above or the bare-miniz block below -- an app using
-  # jof lists one of those alongside it. The single compress TU is
-  # added directly when the app does not already list the compression seam.
+  # jof lists one of those alongside it. The compress Zig archive is
+  # registered directly and deduped at consumption when compress is in LIBS.
   if("jof" IN_LIST _RA8_APP_LIBS)
     # JPEG is a pure-software Domain codec rather than a HAL backend. JOF owns
     # that dependency, so applications do not need to know which source image
@@ -648,72 +801,35 @@ macro(_ra8_app_collect_sources)
       ${RA8_REPO_ROOT}/libs/ra8_jpeg/inc
       ${RA8_REPO_ROOT}/libs/ra8_io/inc
     )
-    if(NOT "compress" IN_LIST _RA8_APP_LIBS)
-      list(APPEND _ra8_lib_extra ${RA8_REPO_ROOT}/apps/shared_libs/compress/src/ra8_compress.c)
-    endif()
+
     # Normalize-on-import: the producer normalises WebP manifest images
     # to JOF too, so it calls the ra8_webp facade (the WebP arm lives in
-    # jof_produce_webp.c: jof_priv_webp_transcode). Compile the
-    # facade sources here when the app did
-    # not already list webp explicitly (the LIBS loop globs them then).
-    # The vendored libwebp decoder itself is wired by the shared block below.
+    # jof_produce_webp.c: jof_priv_webp_transcode). The facade is the
+    # Zig webp archive (RA8FW-1209): register it for the link step; the
+    # link helper dedupes against the LIBS loop's own entry. The vendored
+    # libwebp decoder itself is wired by the shared block below.
     list(APPEND _ra8_lib_inc ${RA8_REPO_ROOT}/apps/shared_libs/webp/inc)
-    if(NOT "webp" IN_LIST _RA8_APP_LIBS)
-      file(GLOB_RECURSE _jof_webp_facade CONFIGURE_DEPENDS
-           ${RA8_REPO_ROOT}/apps/shared_libs/webp/src/*.c
-      )
-      _ra8_app_require_compilable_lib(
-        webp
-        "${RA8_REPO_ROOT}/apps/shared_libs/webp"
-        "pulls in the webp facade for LIBS jof"
-        "${_jof_webp_facade}"
-        ""
-      )
-      list(APPEND _ra8_lib_extra ${_jof_webp_facade})
-    endif()
+    list(APPEND _ra8_lib_zig "compress|${RA8_REPO_ROOT}/apps/shared_libs/compress"
+         "webp|${RA8_REPO_ROOT}/apps/shared_libs/webp"
+    )
   endif()
 
   if("rabook_compile" IN_LIST _RA8_APP_LIBS)
     list(APPEND _ra8_lib_inc ${RA8_REPO_ROOT}/apps/shared_libs/webp/inc)
-    if((NOT "webp" IN_LIST _RA8_APP_LIBS) AND (NOT "jof" IN_LIST _RA8_APP_LIBS))
-      file(GLOB_RECURSE _ra8_rabook_webp_facade CONFIGURE_DEPENDS
-           ${RA8_REPO_ROOT}/apps/shared_libs/webp/src/*.c
-      )
-      _ra8_app_require_compilable_lib(
-        webp
-        "${RA8_REPO_ROOT}/apps/shared_libs/webp"
-        "pulls in the webp facade for LIBS rabook_compile"
-        "${_ra8_rabook_webp_facade}"
-        ""
-      )
-      list(APPEND _ra8_lib_extra ${_ra8_rabook_webp_facade})
-    endif()
+    # The facade is the Zig webp archive (RA8FW-1209); registration is
+    # deduped against the LIBS loop and the jof block's entry above.
+    list(APPEND _ra8_lib_zig "webp|${RA8_REPO_ROOT}/apps/shared_libs/webp")
   endif()
 
   # Inline small-image WebP: reflow's ra8_img_decode_blit / ra8_img_probe_size
   # dispatch a RIFF/WEBP buffer to the ra8_webp facade, because stb_image has no
   # WebP decoder and an inline EPUB illustration would otherwise render as
-  # nothing. So reflow now pulls the facade the same way jof and rabook_compile
-  # do -- and only when no earlier block already added it, so the sources are
-  # never double-added.
+  # nothing. So reflow pulls the facade the same way jof and rabook_compile
+  # do -- registration is deduped at consumption, so the archive is never
+  # double-added.
   if("reflow" IN_LIST _RA8_APP_LIBS)
     list(APPEND _ra8_lib_inc ${RA8_REPO_ROOT}/apps/shared_libs/webp/inc)
-    if((NOT "webp" IN_LIST _RA8_APP_LIBS)
-       AND (NOT "jof" IN_LIST _RA8_APP_LIBS)
-       AND (NOT "rabook_compile" IN_LIST _RA8_APP_LIBS)
-    )
-      file(GLOB_RECURSE _ra8_reflow_webp_facade CONFIGURE_DEPENDS
-           ${RA8_REPO_ROOT}/apps/shared_libs/webp/src/*.c
-      )
-      _ra8_app_require_compilable_lib(
-        webp
-        "${RA8_REPO_ROOT}/apps/shared_libs/webp"
-        "pulls in the webp facade for LIBS reflow"
-        "${_ra8_reflow_webp_facade}"
-        ""
-      )
-      list(APPEND _ra8_lib_extra ${_ra8_reflow_webp_facade})
-    endif()
+    list(APPEND _ra8_lib_zig "webp|${RA8_REPO_ROOT}/apps/shared_libs/webp")
   endif()
 
   # The webp app library decodes WebP (VP8 / VP8L) through the vendored decoder
@@ -740,15 +856,17 @@ macro(_ra8_app_collect_sources)
     ra8_webp_vendor_sources(_ra8_webp_vendor ${RA8_REPO_ROOT})
     list(APPEND _ra8_lib_extra ${_ra8_webp_vendor})
     list(APPEND _ra8_lib_inc ${RA8_REPO_ROOT}/apps/shared_libs/third_party/libwebp)
-    # ra8_webp_imgdec.c binds the facade as an imgdec backend (RA8FW-308) and reads
-    # the container's declared geometry through the shared probe, which sniffs
-    # first, so those two TUs and the header travel with this block. The reflow
-    # / rabook_compile / comic blocks may already have added the same TUs, so
-    # each is appended only when absent -- a duplicate source is an error under
-    # some generators and a duplicate symbol under all of them.
+    # The facade is the Zig webp archive (RA8FW-1209); its imgdec adapter
+    # binds the facade as an imgdec backend (RA8FW-308) and reads the
+    # container's declared geometry through the shared probe, which sniffs
+    # first. Register the archive for the link step here too, so an app
+    # that matches none of the transitive blocks still links it; the link
+    # helper dedupes the entry.
     # One archive, and _ra8_lib_zig is de-duplicated where it is consumed
     # (_ra8_app_link_zig_libraries), so the blocks above may already have
     # named it.
+    list(REMOVE_ITEM _ra8_lib_zig "ra8_imgdec|${RA8_REPO_ROOT}/libs/ra8_imgdec")
+    list(REMOVE_ITEM _ra8_lib_zig "ra8_mem|${RA8_REPO_ROOT}/libs/ra8_mem")
     list(APPEND _ra8_lib_zig "ra8_imgdec|${RA8_REPO_ROOT}/libs/ra8_imgdec")
     list(APPEND _ra8_lib_zig "ra8_mem|${RA8_REPO_ROOT}/libs/ra8_mem")
     if(NOT ${RA8_REPO_ROOT}/libs/ra8_imgdec/inc IN_LIST _ra8_lib_inc)
@@ -795,19 +913,23 @@ macro(_ra8_app_collect_sources)
     if(NOT ${RA8_REPO_ROOT}/libs/ra8_imgdec/inc IN_LIST _ra8_lib_inc)
       list(APPEND _ra8_lib_inc ${RA8_REPO_ROOT}/libs/ra8_imgdec/inc)
     endif()
-    if(NOT "unarch" IN_LIST _RA8_APP_LIBS)
-      file(GLOB_RECURSE _unarch_srcs CONFIGURE_DEPENDS
-           ${RA8_REPO_ROOT}/apps/shared_libs/unarch/src/*.c
-      )
-      _ra8_app_require_compilable_lib(
-        unarch
-        "${RA8_REPO_ROOT}/apps/shared_libs/unarch"
-        "pulls in unarch transitively"
-        "${_unarch_srcs}"
-        ""
-      )
-      list(APPEND _ra8_lib_extra ${_unarch_srcs})
-    endif()
+    # The implementation is the five ABI-split Zig archives unarch_io /
+    # unarch_tar / unarch_gzip / unarch_xz / unarch_xz_pool (RA8FW-1196 /
+    # 1197 / 1199 / 1202), flipped into the app path by RA8FW-1204: an app
+    # build links the archives instead of compiling the C. Registering each
+    # archive by its own name matters -- the build installs no libunarch.a,
+    # so the loop entry the LIBS loop makes for a lib with a build.zig
+    # ("unarch|<path>") would point a linker input at a file that never
+    # exists. The xz-embedded TUs above stay C for the xz leg to drive, and
+    # the gzip archive resolves tinfl_decompress / mz_crc32 against the
+    # miniz TU the epub block above or the bare-miniz block below supplies.
+    list(APPEND _ra8_lib_zig
+      "unarch_io|${RA8_REPO_ROOT}/apps/shared_libs/unarch"
+      "unarch_tar|${RA8_REPO_ROOT}/apps/shared_libs/unarch"
+      "unarch_gzip|${RA8_REPO_ROOT}/apps/shared_libs/unarch"
+      "unarch_xz|${RA8_REPO_ROOT}/apps/shared_libs/unarch"
+      "unarch_xz_pool|${RA8_REPO_ROOT}/apps/shared_libs/unarch"
+    )
   endif()
 
   # A bare "miniz" in LIBS pulls in just the vendored DEFLATE core, for apps

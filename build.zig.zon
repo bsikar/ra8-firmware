@@ -10,28 +10,46 @@
         .ra8_power_profile = .{ .path = "libs/ra8_power_profile" },
         .ra8_epd_cal = .{ .path = "libs/ra8_epd_cal" },
         .ra8_imgdec = .{ .path = "libs/ra8_imgdec" },
+        .unarch = .{ .path = "apps/shared_libs/unarch" },
+        .ra8_arch = .{ .path = "arch/armv8m" },
         .ra8_core = .{ .path = "libs/ra8_core" },
         .ra8_board_ek_ra8d2 = .{ .path = "libs/ra8_board_ek_ra8d2" },
         .ra8_board_ra8p1 = .{ .path = "libs/ra8_board_ra8p1" },
         .ra8_mem = .{ .path = "libs/ra8_mem" },
         .ra8_dfu = .{ .path = "libs/ra8_dfu" },
+        .ra8_fmt = .{ .path = "libs/ra8_fmt" },
+        .ra8_translate = .{ .path = "libs/ra8_translate" },
+        .ra8_update = .{ .path = "libs/ra8_update" },
         .ra8_rot = .{ .path = "libs/ra8_rot" },
         .ra8_rot_launch = .{ .path = "libs/ra8_rot_launch" },
         .ra8_dfu_device = .{ .path = "libs/ra8_dfu_device" },
-        .ra8_psa_crypto = .{ .path = "libs/ra8_psa_crypto" },
+        .ra8_psa_crypto = .{ .path = "libs/ra8_psa_crypto", .lazy = true },
         .ra8_sdmmc_spi = .{ .path = "libs/ra8_sdmmc_spi" },
         .ra8_tz_secure_boot = .{ .path = "libs/ra8_tz_secure_boot" },
+        .ra8_mpu = .{ .path = "libs/ra8_mpu" },
         .ra8_usb_pal = .{ .path = "libs/ra8_usb_pal" },
         .ra8_hal = .{ .path = "libs/ra8_hal" },
         .ra8_io = .{ .path = "libs/ra8_io" },
-        .ra8_fs = .{ .path = "libs/ra8_fs" },
+        .ra8_fs = .{ .path = "libs/ra8_fs", .lazy = true },
+        .ra8_rpc = .{ .path = "libs/ra8_rpc" },
+        .ra8_rpc_tx = .{ .path = "libs/ra8_rpc_tx" },
+        .ra8_target_model = .{ .path = "libs/ra8_target_model" },
+        .ra8_app = .{ .path = "libs/ra8_app" },
+        .ra8_nsc = .{ .path = "libs/ra8_nsc" },
+        .ra8_gfx = .{ .path = "libs/ra8_gfx" },
+        .ra8_ui = .{ .path = "libs/ra8_ui" },
+        .ra8_widget = .{ .path = "libs/ra8_widget" },
+        .jof = .{ .path = "apps/shared_libs/jof", .lazy = true },
         .if_ra8_cgc = .{ .path = "libs/if_ra8_cgc" },
-        .@"if" = .{ .path = "libs/if" },
+        .@"if" = .{ .path = "libs/if", .lazy = true },
         .ra8_abi_fixture = .{ .path = "tests/zig_abi_fixture" },
         // Translates C headers for the Zig roots in middleware archives.
+        // Marked lazy so external consumers (ra8-emulator) that only import
+        // pure-Zig modules (ra8_rpc, ra8_target_model) never fetch translate-c.
         .translate_c = .{
             .url = "git+https://codeberg.org/ziglang/translate-c#875969d3493e245e01bf5d7860f792d8f3eb9ef5",
             .hash = "translate_c-0.0.0-Q_BUWoFOBwAhz77Zd15HCVuhTKzdUKc94kezmCeJ7IC_",
+            .lazy = true,
         },
         // Third-party, fetched by cmake/zig_package.cmake; nothing in build.zig imports it.
         .flatbuffers = .{
@@ -60,10 +78,10 @@
             .lazy = true,
         },
         // bsikar fork of protobuf-c at upstream abc67a11 plus the RA8
-        // assertion/allocator patch (branch ra8-abc67a11).
+        // assertion/allocator patch and decode-path UB fixes (branch ra8-abc67a11).
         .protobuf_c = .{
-            .url = "https://github.com/bsikar/protobuf-c/archive/c61bb2e30f50a984f9c76f600b34150bc76f9553.tar.gz",
-            .hash = "N-V-__8AAMeECgBRiKccCTAGJTRwB5LP6QVHDxHj_SQxBofe",
+            .url = "https://github.com/bsikar/protobuf-c/archive/838ea1bda90098366e3dc413af000930936822d3.tar.gz",
+            .hash = "N-V-__8AAD2FCgB9sNw2LD-T5l6Byr2jcJgH_fWbbT0DBR0C",
             .lazy = true,
         },
         .nimble = .{
@@ -112,6 +130,8 @@
     .paths = .{
         "build.zig",
         "build.zig.zon",
+        "arch",
+        "soc",
         "libs",
         "tests",
         // What build.zig reads when this package is somebody's dependency:

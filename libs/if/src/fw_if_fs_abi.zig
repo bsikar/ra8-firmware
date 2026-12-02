@@ -34,6 +34,18 @@ pub const timer_facade = @import("fw_if_timer_abi.zig");
 /// replace `src/fw_if_pwm.c` in this archive.
 pub const pwm_facade = @import("fw_if_pwm_abi.zig");
 
+pub const rng_facade = @import("fw_if_rng_abi.zig");
+
+pub const gpio_facade = @import("fw_if_gpio_abi.zig");
+
+pub const uart_facade = @import("fw_if_uart_abi.zig");
+
+pub const spi_facade = @import("fw_if_spi_abi.zig");
+
+pub const i2c_facade = @import("fw_if_i2c_abi.zig");
+
+pub const dma_facade = @import("fw_if_dma_abi.zig");
+
 comptime {
     // The declaration above is not enough on its own. Zig analyses lazily, and
     // nothing references `path_policy` by name, so the file was never analysed
@@ -48,6 +60,12 @@ comptime {
     _ = clock_facade;
     _ = timer_facade;
     _ = pwm_facade;
+    _ = rng_facade;
+    _ = gpio_facade;
+    _ = uart_facade;
+    _ = spi_facade;
+    _ = i2c_facade;
+    _ = dma_facade;
 }
 
 const Err = core.Err;

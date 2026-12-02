@@ -40,7 +40,12 @@ endif()
 # ra8_tz_secure_boot (LIBS, globbed in so RA8_ENABLE_ROOT_OF_TRUST reaches the
 # BLXNS gate internal_ns_verify_or_deny). ra8_rot + ra8_psa_crypto + the
 # fail-closed RNG shim from this app's src/ directory; ra8_rsip (software SHA)
-# auto-globbed.
+# auto-globbed. RA8_APP_BOOT_TRUST_ZONE + RA8_APP_BOOT_CGC_BEFORE_TZ tell the
+# shared board system_init.zig to bring up the clock tree and call
+# ra8_trustzone_init() (implemented by this app's src/trustzone_init.c) on both
+# standalone and aggregate configures.
+set(RA8_APP_BOOT_TRUST_ZONE ON)
+set(RA8_APP_BOOT_CGC_BEFORE_TZ ON)
 ra8_add_app(
   NAME secure_boot_ns_hil
   STACK_BYTES 32768
@@ -50,52 +55,12 @@ ra8_add_app(
              MRAM_LENGTH 512K
 )
 
-# tf-psa-crypto software crypto for ARM (same recipe as rot_verify_hil /
-# secure_boot_hil): SYSTEM includes keep the vendored psa headers out of
-# -Werror; the port config is software-only with EXTERNAL_RNG; a static-buffer
-# allocator backs mbedtls_calloc (no libc heap on target).
-include(${_d}/cmake/zig_package.cmake)
-ra8_zig_package_dir(tf_psa_crypto _TF)
-ra8_zig_package_dir(mbedtls _MBEDTLS)
-set(_PORT "${_d}/port/mbedtls/inc")
-file(
-  GLOB
-  _TF_SRC
-  CONFIGURE_DEPENDS
-  ${_TF}/core/*.c
-  ${_TF}/drivers/builtin/src/*.c
-  ${_TF}/platform/*.c
-  ${_TF}/utilities/*.c
-  ${_TF}/extras/*.c
-)
-add_library(tfpsa_sbns STATIC ${_TF_SRC})
-target_include_directories(
-  tfpsa_sbns SYSTEM
-  PUBLIC ${_TF}/include
-         ${_TF}/drivers/builtin/include
-         ${_TF}/core
-         ${_TF}/dispatch
-         ${_TF}/drivers/builtin/src
-         ${_TF}/platform
-         ${_TF}/utilities
-         ${_TF}/extras
-         ${_MBEDTLS}/include
-         ${_PORT}
-)
-target_compile_definitions(
-  tfpsa_sbns
-  PUBLIC MBEDTLS_CONFIG_FILE="mbedtls_config.h" TF_PSA_CRYPTO_CONFIG_FILE="tf_psa_crypto_config.h"
-         MBEDTLS_PLATFORM_MEMORY MBEDTLS_MEMORY_BUFFER_ALLOC_C
-)
-# No warning suppression: this OBJECT library has no warning profile to suppress.
-# ra8_add_app() applies the project profile to the app target, not to this
-# separately-declared tf-psa-crypto object library, so its compile line is the
-# toolchain flags plus this one. Compiling all 77 tf-psa-crypto TUs with
-# -Wno-attributes and -Wno-redundant-decls removed, under arm-none-eabi-gcc
-# 13.3.1 at -O0, emits nothing at all: neither -Wattributes nor
-# -Wredundant-decls is ever enabled here. Both are deleted; -fno-strict-aliasing
-# stays because it changes code generation, not diagnostics.
-target_compile_options(tfpsa_sbns PRIVATE -fno-strict-aliasing)
+# tf-psa-crypto software crypto for ARM, built by the shared recipe in
+# cmake/tf_psa_crypto.cmake: SYSTEM includes keep the vendored psa headers out
+# of -Werror; the port config is software-only with EXTERNAL_RNG; a
+# static-buffer allocator backs mbedtls_calloc (no libc heap on target).
+include(${_d}/cmake/tf_psa_crypto.cmake)
+ra8_add_tf_psa_crypto(tfpsa_sbns)
 
 target_link_libraries(secure_boot_ns_hil.elf PRIVATE tfpsa_sbns)
 include(${RA8_REPO_ROOT}/libs/ra8_board_ek_ra8d2/ld/ns_memory_map.cmake)
@@ -172,7 +137,7 @@ ra8_link_zig_library_for_cpu(
   FLOAT hard
 )
 target_include_directories(
-  secure_boot_ns_hil_ns.elf PRIVATE ${_d}/libs/ra8_core/inc ${_d}/libs/ra8_tz_secure_boot/inc
+  secure_boot_ns_hil_ns.elf PRIVATE ${_d}/arch/armv8m/inc ${_d}/libs/ra8_core/inc ${_d}/libs/ra8_tz_secure_boot/inc
 )
 target_compile_options(secure_boot_ns_hil_ns.elf PRIVATE -fshort-enums -ffreestanding)
 # Raw add_executable targets skip the ra8_add_app warning profile, so without

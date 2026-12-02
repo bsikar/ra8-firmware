@@ -52,7 +52,10 @@ file(GLOB_RECURSE RA8_HAL_SOURCES CONFIGURE_DEPENDS ${FW_ROOT}/libs/ra8_hal/src/
 # see tests/cmake/zig_libraries.cmake. There is no RA8_USB_PAL_SOURCES glob
 # left. src/ra8_usb_pal_internal.h stays: the MC/DC suites include it to reach
 # the promoted priv_usb_pal_* predicates.
-file(GLOB_RECURSE RA8_FS_SOURCES CONFIGURE_DEPENDS ${FW_ROOT}/libs/ra8_fs/src/*.c)
+# ra8_fs is fully migrated to Zig: every FAT/exFAT TU lives in libs/ra8_fs/src/*.zig,
+# built by libs/ra8_fs/build.zig behind the unchanged inc/ra8_fs.h; see
+# tests/cmake/zig_libraries.cmake. The last first-party C (the three exFAT husks)
+# retired with RA8FW-1138. There is no RA8_FS_SOURCES glob left.
 # libs/if is fully migrated to Zig: the portable filesystem interface, the
 # untrusted-name containment policy and the clock-intent facade (RA8FW-362)
 # all live in libs/if/src/*.zig,
@@ -178,7 +181,17 @@ file(GLOB_RECURSE RA8_NSC_SOURCES CONFIGURE_DEPENDS ${FW_ROOT}/libs/ra8_nsc/src/
 file(GLOB_RECURSE EPUB_C_SOURCES CONFIGURE_DEPENDS ${FW_ROOT}/apps/shared_libs/epub/src/*.c)
 set(EPUB_CPP_SOURCES "")
 file(GLOB_RECURSE COMIC_SOURCES CONFIGURE_DEPENDS ${FW_ROOT}/apps/shared_libs/comic/src/*.c)
+# unarch is the Zig archives now (RA8FW-1204/1205): tar / gzip / io / xz_pool
+# C is gone and the app path links libunarch_*.a. RA8FW-1205 deleted the xz
+# wrapper too; the glob below finds only the test-fixture accessor stub, which
+# nothing outside the unarch package test calls.
 file(GLOB_RECURSE UNARCH_SOURCES CONFIGURE_DEPENDS ${FW_ROOT}/apps/shared_libs/unarch/src/*.c)
+# unarch_xz_fixture_stub.c is test-only: the zig package test compiles it
+# (apps/shared_libs/unarch/build.zig) and the C builds never consume it, but
+# the glob above swept it into UNARCH_SOURCES and ra8_core_hal tried to
+# compile it without the fixture header's include path. Keep it out of the
+# C source list.
+list(FILTER UNARCH_SOURCES EXCLUDE REGEX "unarch_xz_fixture_stub\\.c$")
 # xz-embedded decode-only SOUP: exactly the TUs the XZ wrapper drives. They
 # include the first-party porting header apps/shared_libs/unarch/inc/xz_config.h
 # (allocator seam + mode selection), so that include dir must stay on the
@@ -189,8 +202,6 @@ set(RA8_XZ_THIRD_PARTY
     ${FW_ROOT}/apps/shared_libs/third_party/xz_embedded/xz_dec_lzma2.c
     ${FW_ROOT}/apps/shared_libs/third_party/xz_embedded/xz_dec_stream.c
 )
-file(GLOB_RECURSE JOF_SOURCES CONFIGURE_DEPENDS ${FW_ROOT}/apps/shared_libs/jof/src/*.c)
-file(GLOB_RECURSE LONGSTRIP_SOURCES CONFIGURE_DEPENDS ${FW_ROOT}/apps/shared_libs/longstrip/src/*.c)
 file(GLOB_RECURSE ZOOM_SOURCES CONFIGURE_DEPENDS ${FW_ROOT}/apps/shared_libs/zoom/src/*.c)
 # reflow has two implementations: v1 (hand-rolled, default) and v2
 # (LiteHTML-backed, REFLOW_USE_LITEHTML=ON). Only one set is compiled.
@@ -199,19 +210,19 @@ if(REFLOW_USE_LITEHTML)
   # The static stb_truetype arena allocator (ra8_stbtt_malloc/free) is shared:
   # both v1 and the litehtml v2 engine rasterise glyphs through stb_truetype,
   # so this one file stays in even when the v1 reflow engine is excluded.
-  # ra8_stbtt_guard.c (the sfnt table-directory bounds check) is likewise
-  # shared: epub's priv_font_init calls it before stbtt_InitFont, so its
-  # symbol must resolve even under the v2 engine.
-  # ra8_img_arena.c (the stb_image bump arena) is likewise shared: the always-on
-  # stb_image_impl.c TU in EPUB_THIRD_PARTY references its symbols.
-  # reflow_link.c is pure query logic over engine fields (no layout/stbtt),
-  # so the link/anchor API is available under v2 as well.
-  set(REFLOW_C_SOURCES
-      ${FW_ROOT}/apps/shared_libs/reflow/src/ra8_stbtt_alloc.c
-      ${FW_ROOT}/apps/shared_libs/reflow/src/ra8_stbtt_guard.c
-      ${FW_ROOT}/apps/shared_libs/reflow/src/ra8_img_arena.c
-      ${FW_ROOT}/apps/shared_libs/reflow/src/reflow_link.c
-  )
+  # ra8_img_arena, ra8_stbtt_alloc and ra8_stbtt_guard are Zig archive
+  # members now (RA8FW-1238, RA8FW-1239, RA8FW-1240): the stb_image and
+  # stb_truetype allocator hooks and the sfnt table-directory guard live in
+  # libs/ra8_imgdec/src/ra8_img_arena.zig, ra8_stbtt_alloc.zig and
+  # ra8_stbtt_guard.zig and arrive with the ra8_imgdec archive the build
+  # already links, so no C TU is listed here for them (epub's priv_font_init
+  # resolves the guard symbol from that archive in the v2 engine too).
+  # reflow_link.c is deleted (RA8FW-1270): the link/anchor API is pure query
+  # logic over engine fields (no layout/stbtt) and lives in Zig on both
+  # branches now (RA8FW-1228, reflow_link.zig in the ra8_reflow_parse
+  # archive). The v2 branch links that archive with ra8_core_hal (see
+  # core_hal.cmake), so no first-party reflow C TU is compiled here.
+  set(REFLOW_C_SOURCES "")
   set(REFLOW_CPP_SOURCES ${FW_ROOT}/apps/shared_libs/reflow/v2/src/reflow_v2.cpp)
   enable_language(CXX)
   set(_RA8_SAVED_C_FLAGS "${CMAKE_C_FLAGS}")
@@ -263,6 +274,11 @@ if(REFLOW_USE_LITEHTML)
   set(CMAKE_CXX_FLAGS "${_RA8_SAVED_CXX_FLAGS}")
 else()
   file(GLOB_RECURSE REFLOW_C_SOURCES CONFIGURE_DEPENDS ${FW_ROOT}/apps/shared_libs/reflow/src/*.c)
+  # RA8FW-1212: the parse entry point is Zig now (archive ra8_reflow_parse,
+  # registered in zig_libraries.cmake and linked by zig_link_order.cmake),
+  # so its former TU stays out of the v1 source set. Later reflow ports
+  # (RA8FW-1213..1218: tokenizer + CSS) keep the same rule.
+  list(FILTER REFLOW_C_SOURCES EXCLUDE REGEX "reflow_(parse|tokenize|css|layout|layout_table|layout_image|layout_driver|render_face|link|svg|svg_shape|svg_xform|svg_path|svg_doc)\\.c$")
   file(GLOB_RECURSE REFLOW_CPP_SOURCES CONFIGURE_DEPENDS
        ${FW_ROOT}/apps/shared_libs/reflow/src/*.cpp
   )
@@ -272,17 +288,19 @@ set(EPUB_THIRD_PARTY
     ${FW_ROOT}/apps/shared_libs/third_party/stb/stb_truetype_impl.c
     ${FW_ROOT}/apps/shared_libs/third_party/stb/stb_image_impl.c
 )
-# libwebp decode-only SOUP + the first-party ra8_webp facade/arena that
-# fronts it. Only the decoder subset is vendored under
+# libwebp decode-only SOUP + the first-party facade that fronts it. Only
+# the decoder subset is vendored under
 # apps/shared_libs/third_party/libwebp,
 # so a recursive *.c glob is exactly that subset. NOT yet wired into the
 # reflow/ra8_img raster dispatch (that is the vertical-scroll work) -- compiled into ra8_core_hal
 # so the standalone WebP decode host test (test_ra8_webp.c) and the fuzz harness
 # (fuzz_ra8_webp) link against it. utils.c routes its allocator through the
-# ra8_webp bump arena via -DRA8_WEBP_USE_ARENA (set below).
+# ra8_webp bump arena via -DRA8_WEBP_USE_ARENA (set below). The facade
+# itself is the Zig webp archive now (RA8FW-1209): it compiles no C, and it
+# is registered in tests/cmake/zig_libraries.cmake and linked in
+# tests/cmake/zig_link_order.cmake instead of being globbed here.
 include(${FW_ROOT}/cmake/ra8_webp_vendor.cmake)
 ra8_webp_vendor_sources(RA8_WEBP_THIRD_PARTY ${FW_ROOT})
-ra8_webp_facade_sources(RA8_WEBP_SOURCES ${FW_ROOT})
 # ra8_secure_app has no C sources left: the key vault, the entropy read, the
 # OTA bank commit, the AES-CMAC and the sealed-key import are Zig
 # now, linked via tests/cmake/zig_libraries.cmake. inc/ and the three

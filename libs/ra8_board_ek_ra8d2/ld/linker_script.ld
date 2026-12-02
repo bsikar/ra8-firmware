@@ -118,14 +118,6 @@ PROVIDE(OTP_FSBLCTRL0_ADDR = 0x02E07600);
 PROVIDE(OTP_FSBLCTRL1_ADDR = 0x02E07604);
 PROVIDE(OTP_FSBLCTRL2_ADDR = 0x02E07608);
 PROVIDE(OTP_SAMR_ADDR = 0x02E07614);
-PROVIDE(OTP_SACC00_ADDR = 0x02E07620);
-PROVIDE(OTP_SACC10_ADDR = 0x02E07630);
-PROVIDE(OTP_SACC01_ADDR = 0x02E07640);
-PROVIDE(OTP_SACC11_ADDR = 0x02E07650);
-PROVIDE(OTP_SACC02_ADDR = 0x02E07660);
-PROVIDE(OTP_SACC12_ADDR = 0x02E07670);
-PROVIDE(OTP_SACC03_ADDR = 0x02E07680);
-PROVIDE(OTP_SACC13_ADDR = 0x02E07690);
 PROVIDE(OTP_PBPS_ADDR = 0x02E17780);
 PROVIDE(OTP_PBPS_SEC_ADDR = 0x02E17700);
 PROVIDE(OTP_ZHUK_ADDR = 0x02E17920);
@@ -254,11 +246,12 @@ SECTIONS
 
     /* ---- Option setting regions (fixed flash addresses) ----
      *
-     * Every one of these lands at a fixed MRAM address. Values are
-     * provided by libs/ra8_hal/src/ra8_ofs.c via BSP_PLACE_IN_SECTION
-     * (which expands to __attribute__((section(".option_setting_*")))).
-     * A project that wants to change any of them just overrides the
-     * matching `BSP_CFG_OPTION_SETTING_*` macro and rebuilds.
+     * Every one of these lands at a fixed MRAM address. Values come from
+     * the ra8_hal Zig words unit (libs/ra8_hal/src/ofs_words_abi.zig),
+     * linked into every app as the extracted ra8_hal_ofs_words.o
+     * (RA8FW-845). A per-app OFS1/OFS1_SEC override rides that app's
+     * ra8_hal build options (-Dofs1= / -Dofs1_sec=); this script carries
+     * no values.
      */
     .option_setting_ofs0 OFS0_ADDR : { KEEP(*(.option_setting_ofs0)) } > OFS_CFG
     .option_setting_ofs1 OFS1_ADDR : { KEEP(*(.option_setting_ofs1)) } > OFS_CFG
@@ -275,14 +268,6 @@ SECTIONS
     .option_setting_otp_fsblctrl1 OTP_FSBLCTRL1_ADDR : { KEEP(*(.option_setting_otp_fsblctrl1)) } > OFS_OTP
     .option_setting_otp_fsblctrl2 OTP_FSBLCTRL2_ADDR : { KEEP(*(.option_setting_otp_fsblctrl2)) } > OFS_OTP
     .option_setting_otp_samr OTP_SAMR_ADDR : { KEEP(*(.option_setting_otp_samr)) } > OFS_OTP
-    .option_setting_otp_sacc00 OTP_SACC00_ADDR : { KEEP(*(.option_setting_otp_sacc00)) } > OFS_OTP
-    .option_setting_otp_sacc10 OTP_SACC10_ADDR : { KEEP(*(.option_setting_otp_sacc10)) } > OFS_OTP
-    .option_setting_otp_sacc01 OTP_SACC01_ADDR : { KEEP(*(.option_setting_otp_sacc01)) } > OFS_OTP
-    .option_setting_otp_sacc11 OTP_SACC11_ADDR : { KEEP(*(.option_setting_otp_sacc11)) } > OFS_OTP
-    .option_setting_otp_sacc02 OTP_SACC02_ADDR : { KEEP(*(.option_setting_otp_sacc02)) } > OFS_OTP
-    .option_setting_otp_sacc12 OTP_SACC12_ADDR : { KEEP(*(.option_setting_otp_sacc12)) } > OFS_OTP
-    .option_setting_otp_sacc03 OTP_SACC03_ADDR : { KEEP(*(.option_setting_otp_sacc03)) } > OFS_OTP
-    .option_setting_otp_sacc13 OTP_SACC13_ADDR : { KEEP(*(.option_setting_otp_sacc13)) } > OFS_OTP
     .option_setting_otp_pbps OTP_PBPS_ADDR : { KEEP(*(.option_setting_otp_pbps)) } > OFS_OTP
     .option_setting_otp_pbps_sec OTP_PBPS_SEC_ADDR : { KEEP(*(.option_setting_otp_pbps_sec)) } > OFS_OTP
     .option_setting_otp_zhuk OTP_ZHUK_ADDR : { KEEP(*(.option_setting_otp_zhuk)) } > OFS_OTP
@@ -363,19 +348,26 @@ SECTIONS
         g_ra8_ls_eitcm = .;
     } > ITCM AT > MRAM
 
-    .dtcm_data : ALIGN(4)
+    /* Align DTCM sections to 8 bytes so Reset_Handler() can initialize them in
+     * full 64-bit stores (Cortex-M85 DTCM ECC is 64-bit; sub-width writes on
+     * uninitialized ECC leave the syndrome invalid and fault subsequent reads). */
+    .dtcm_data : ALIGN(8)
     {
         g_ra8_ls_sdtcm = .;
         *(.dtcm_data)
         *(.dtcm_data.*)
+        . = ALIGN(8);
         g_ra8_ls_edtcm = .;
     } > DTCM AT > MRAM
 
-    .dtcm_bss (NOLOAD) : ALIGN(4)
+    g_ra8_ls_sdtcm_load = LOADADDR(.dtcm_data);
+
+    .dtcm_bss (NOLOAD) : ALIGN(8)
     {
         g_ra8_ls_sdtcm_bss = .;
         *(.dtcm_bss)
         *(.dtcm_bss.*)
+        . = ALIGN(8);
         g_ra8_ls_edtcm_bss = .;
     } > DTCM
 

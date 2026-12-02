@@ -71,8 +71,16 @@ typedef enum : uint32_t {
   k_erb_dec_ten     = 10U,         /**< Hex digit / decimal split.        */
 } erb_consts_t;
 
-/** @brief RGB565 framebuffer in internal SRAM (no panel attached). */
-static uint16_t s_framebuffer[(size_t)k_erb_fb_h * (size_t)k_erb_fb_w];
+/**
+ * @brief RGB565 framebuffer in DTCM (no panel attached).
+ * @details 40,960 B, placed in the otherwise unused 64 KiB DTCM because SRAM
+ *          cannot hold it beside ::s_engine, the image-decode arena, and the
+ *          16 KiB stack (RA8FW-1393). `.dtcm_bss` is NOLOAD in MRAM and zeroed
+ *          in 64-bit stores by `Reset_Handler()` so 64-bit DTCM ECC is valid
+ *          before `ra8_gfx_clear()` performs sub-width RGB565 writes.
+ */
+[[gnu::section(
+  ".dtcm_bss")]] static uint16_t s_framebuffer[(size_t)k_erb_fb_h * (size_t)k_erb_fb_w];
 
 /** @brief Reflow engine (large -- file-scope, not on the stack). */
 static reflow_t s_engine;
@@ -186,18 +194,11 @@ static uint32_t erb_render_all(uint32_t* out_hash)
 /** @brief Bring up clocks/MSTP/time + the SCI8 console; halt on failure. */
 static void erb_setup_or_halt(void)
 {
-  uint32_t cpuclk0_hz = 0U;
-  const fw_clock_module_t core_module = {.kind = k_fw_clock_module_core, .index = 0U};
-  if ((ra8_cgc_init() != k_ra8_ok) || (ra8_mstp_init() != k_ra8_ok)) {
-    erb_panic_halt(k_msg_fail, (uint32_t)sizeof(k_msg_fail) - 1U);
-  }
-  if (fw_clock_rate_for(ra8_board_clock(), core_module, &cpuclk0_hz) != k_ra8_ok) {
-    erb_panic_halt(k_msg_fail, (uint32_t)sizeof(k_msg_fail) - 1U);
-  }
-  if (ra8_time_init(cpuclk0_hz) != k_ra8_ok) {
-    erb_panic_halt(k_msg_fail, (uint32_t)sizeof(k_msg_fail) - 1U);
-  }
-  if (ra8_board_uart_console_init((uint32_t)k_erb_uart_baud) != k_ra8_ok) {
+  const ra8_board_bringup_cfg_t bringup_cfg = {
+    .console_baud = (uint32_t)k_erb_uart_baud,
+  };
+  ra8_board_bringup_out_t bringup_out = {};
+  if (ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) {
     erb_panic_halt(k_msg_fail, (uint32_t)sizeof(k_msg_fail) - 1U);
   }
 }

@@ -44,7 +44,7 @@ ra8_add_app(
   STACK_BYTES 2200
   DESCRIPTION "TrustZone two-project: Secure side (CGC veneers + NS boot)"
               AUX_SRCS src/ns_main.c src/ns_usb.c src/ns_usb_host.c
-  LIBS ra8_tz_secure_boot
+  LIBS ra8_mpu ra8_tz_secure_boot
   NSC_SRCS ra8_nsc_cgc.c MRAM_LENGTH 512K
 )
 
@@ -128,8 +128,9 @@ ra8_add_ns_image(
   INCLUDES
   ${CMAKE_CURRENT_SOURCE_DIR}/inc
   ${CMAKE_CURRENT_SOURCE_DIR}/src
+  ${RA8_REPO_ROOT}/arch/armv8m/inc
   ${RA8_REPO_ROOT}/libs/ra8_core/inc
-  ${RA8_REPO_ROOT}/libs/ra8_hal/inc
+  ${RA8_REPO_ROOT}/soc/ra8/inc ${RA8_REPO_ROOT}/libs/ra8_hal/inc
   ${RA8_REPO_ROOT}/libs/ra8_nsc/inc
   LINK_LIBS
   threadx_ns
@@ -149,7 +150,7 @@ list(
   _ns_usbx_core
   EXCLUDE
   REGEX
-  ".*/ux_(dcd_sim_slave|hcd_sim_host)_.*\\.c$"
+  ".*/ux_(dcd_sim_slave|hcd_sim_host|host_stack|host_class)_.*\\.c$"
 )
 file(GLOB _ns_usbx_cdc CONFIGURE_DEPENDS
      "${_ra8_usbx_root}/common/usbx_device_classes/src/ux_device_class_cdc_acm_*.c"
@@ -178,9 +179,14 @@ set(_ns_usb_srcs
     ${RA8_REPO_ROOT}/libs/ra8_hal/src/ra8_usb_xfer.c
     ${RA8_REPO_ROOT}/libs/ra8_hal/src/ra8_usb_irq.c
     ${RA8_REPO_ROOT}/libs/ra8_hal/src/ra8_usb_host_ctrl.c
-    ${RA8_REPO_ROOT}/libs/ra8_hal/src/ra8_mstp.c
 )
 target_sources(tz_nsc_cgc_usb_ns.elf PRIVATE ${_ns_usb_srcs})
+# Device-only USBX (RA8FW-287): the NS image compiles the vendor core itself,
+# so it must say so. Post-removal there is no host stack to satisfy
+# _ux_system_host, and ux_system.h / ux_system_initialize.c /
+# ux_system_tasks_run.c all key the host side off UX_DEVICE_SIDE_ONLY.
+# usbx.cmake sets the same define on the usbx interface for regular apps.
+target_compile_definitions(tz_nsc_cgc_usb_ns.elf PRIVATE UX_DEVICE_SIDE_ONLY)
 # ra8_usb_device_compose (ns_usb.c) is Zig in ra8_usb_pal's archive since the
 # compose facade port retired ra8_usb_compose.c from the list above. A raw
 # target gets no LIBS sweep, so it is linked here by hand, BEFORE ra8_core:
@@ -191,6 +197,20 @@ ra8_link_zig_library_for_cpu(
   LIB ra8_usb_pal
   CPU cortex_m85
   FLOAT hard
+)
+# The NS image reaches its peripherals through the IDAU bit[28]=1 alias
+# (RA8_PERIPH_NS_ALIAS on the C side), so its ra8_hal archive is the
+# NS_ALIAS variant, built with -Dperiph_ns_alias=true (RA8FW-832). It sits
+# here, after ra8_usb_pal and before ra8_core: the USB PAL calls into the
+# HAL and the HAL calls into ra8_core (logger, mem* shims), and ld reads
+# each archive once, so this call order is the one the archive chain
+# resolves in. The Secure image above keeps the default archive untouched.
+ra8_link_zig_library_for_cpu(
+  TARGET tz_nsc_cgc_usb_ns.elf
+  LIB ra8_hal
+  CPU cortex_m85
+  FLOAT hard
+  NS_ALIAS
 )
 # ra8_log is Zig now and ra8_scb followed with the fault block,
 # so the NS image takes both from ra8_core's archive instead of

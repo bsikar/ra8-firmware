@@ -55,6 +55,7 @@
 #include "ra8_isr.h"
 #include "ra8_port_constants.h"
 #include "ra8_port_utils.h"
+#include "ra8_rot.h"
 #include "ra8_time.h"
 #include "ra8_usb.h"
 #include "ra8_usb_compose.h"
@@ -644,6 +645,22 @@ typedef enum : uint32_t {
     return k_ra8_err_crc_mismatch;
   }
 
+  /* If Slot A carries an authenticated root-of-trust trailer, verify it. */
+  const uintptr_t          slot_a_base = ra8_dfu_slot_base(k_ra8_dfu_slot_a);
+  const ra8_rot_trailer_t* trailer     = ra8_rot_trailer_after((const void*)slot_a_base,
+                                                           (uint32_t)sizeof(s_boot_payload));
+  if (trailer != nullptr &&
+      trailer->magic == (uint32_t)k_ra8_rot_trailer_magic &&
+      trailer->version == (uint32_t)k_ra8_rot_version) {
+    const ra8_err_t rot_err = ra8_rot_verify_image((const uint8_t*)slot_a_base,
+                                                   (uint32_t)sizeof(s_boot_payload),
+                                                   trailer);
+    if (rot_err != k_ra8_ok) {
+      (void)dfu_print_fail("Slot A RoT signature verify", rot_err);
+      return rot_err;
+    }
+  }
+
   s_dbg_phase = (uint32_t)k_dfu_phase_pass;
   s_dbg_pass_count++;
   err = dfu_print(
@@ -788,30 +805,18 @@ static void dfu_route_usb_or_halt(void)
  */
 static void dfu_setup_or_halt(void)
 {
-  uint32_t cpuclk0_hz = 0U;
-  const fw_clock_module_t core_module = {.kind = k_fw_clock_module_core, .index = 0U};
-  if (ra8_cgc_init() != k_ra8_ok) {
+  const ra8_board_bringup_cfg_t bringup_cfg = {
+    .console_baud = (uint32_t)k_dfu_baud,
+    .leds_mask    = (uint32_t)k_ra8_board_bringup_led1 | (uint32_t)k_ra8_board_bringup_led2,
+  };
+  ra8_board_bringup_out_t bringup_out = {};
+  if (ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) {
     dfu_panic_halt();
   }
   if (ra8_cgc_usbfs_clock_enable() != k_ra8_ok) {
     dfu_panic_halt();
   }
   if (ra8_cgc_usbhs_pll_enable() != k_ra8_ok) {
-    dfu_panic_halt();
-  }
-  if (fw_clock_rate_for(ra8_board_clock(), core_module, &cpuclk0_hz) != k_ra8_ok) {
-    dfu_panic_halt();
-  }
-  if (ra8_time_init(cpuclk0_hz) != k_ra8_ok) {
-    dfu_panic_halt();
-  }
-  if (ra8_board_uart_console_init((uint32_t)k_dfu_baud) != k_ra8_ok) {
-    dfu_panic_halt();
-  }
-  if (ra8_board_led_init(k_ra8_board_led1) != k_ra8_ok) {
-    dfu_panic_halt();
-  }
-  if (ra8_board_led_init(k_ra8_board_led2) != k_ra8_ok) {
     dfu_panic_halt();
   }
   dfu_route_usb_or_halt();

@@ -33,14 +33,14 @@
  *     peripheral (IOPORT) write. The cross-core hand-off itself is pure
  *     SRAM, which ra8_emulator's MMIO-keyed idle detector cannot see; the
  *     LED heartbeat keeps it awake so the success banner surfaces even
- *     under ``RA8_EMU_IDLE_STOP=1``. On the bench the LED visibly
+ *     under ``ra8_emulator --ms 5000``. On the bench the LED visibly
  *     blinks while the test runs.
  *   - Steady phase (rounds N..): keep round-tripping forever with no
  *     heartbeat so the J-Link memprobe HIL gate sees
  *     ::g_cache_coherency_match advance across its sample window (a
  *     one-shot counter frozen in a terminal WFI would read unchanged at
  *     both probe halts and fail the delta check). In ra8_emulator this
- *     steady phase is pure SRAM, so ``RA8_EMU_IDLE_STOP`` terminates
+ *     steady phase is pure SRAM, so WFI idle-skip advances clean to budget
  *     the run cleanly right after the banner -- the same clean stop a
  *     terminal WFI would give, without breaking the memprobe gate.
  *
@@ -53,6 +53,7 @@
 #include <stdint.h>
 
 #include "cache_coherency_shared.h"
+#include "ra8_board_ek_ra8d2_bringup.h"
 #include "ra8_board_ek_ra8d2_peripherals.h"
 #include "ra8_boot_entry.h"
 #include "ra8_cgc.h"
@@ -147,10 +148,11 @@ static const uint8_t s_cache_coherency_pass_banner[] = "cache_coherency_hil: 8 r
  */
 RA8_INTERNAL static bool internal_console_init(void)
 {
-  if (ra8_cgc_init() != k_ra8_ok) {
-    return false;
-  }
-  if (ra8_board_uart_console_init((uint32_t)k_cache_coherency_hil_baud) != k_ra8_ok) {
+  const ra8_board_bringup_cfg_t bringup_cfg = {
+    .console_baud = (uint32_t)k_cache_coherency_hil_baud,
+  };
+  ra8_board_bringup_out_t bringup_out = {};
+  if (ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) {
     return false;
   }
   return true;
@@ -335,7 +337,7 @@ void main(void)
   while (1) {
     /* Self-test heartbeat: one IOPORT write per round keeps ra8_emulator's
      * MMIO-keyed idle detector awake through the pure-SRAM hand-off so the
-     * banner surfaces under RA8_EMU_IDLE_STOP=1 (and the LED visibly
+     * banner surfaces under ra8_emulator (and the LED visibly
      * blinks on the bench). Dropped once the self-test has passed, so the
      * steady phase below is pure SRAM and IDLE_STOP can stop the fake. */
     if (led_up && (round < (uint32_t)k_cache_coherency_rounds)) {

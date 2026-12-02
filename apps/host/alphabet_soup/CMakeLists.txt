@@ -2,11 +2,48 @@
 # Copyright (c) 2026 Brighton Sikarskie
 
 cmake_minimum_required(VERSION 3.20)
+
+# Standalone host configure defaults to GCC on hosts whose system cc predates
+# C23 fixed-underlying-type enums; select a C23-capable compiler before
+# project() locks CMAKE_C_COMPILER unless the caller or parent build chose one.
+if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR
+   AND NOT DEFINED CMAKE_C_COMPILER
+   AND "$ENV{CC}" STREQUAL ""
+)
+  find_program(
+    _alphabet_soup_c_compiler
+    NAMES clang-19 clang-20 clang-18 clang-17 clang gcc-14 gcc-13
+  )
+  if(_alphabet_soup_c_compiler)
+    set(CMAKE_C_COMPILER "${_alphabet_soup_c_compiler}" CACHE FILEPATH "C compiler")
+  endif()
+  unset(_alphabet_soup_c_compiler CACHE)
+endif()
+
 project(alphabet_soup C)
 
 set(CMAKE_C_STANDARD 23)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+  include(CheckCSourceCompiles)
+  set(CMAKE_REQUIRED_FLAGS "${CMAKE_C23_STANDARD_COMPILE_OPTION}")
+  check_c_source_compiles(
+    "typedef enum : int { k_ra8_c23_probe_ok = 0 } ra8_c23_probe_t;
+     int main(void) { ra8_c23_probe_t v = k_ra8_c23_probe_ok; return (int)v; }"
+    ALPHABET_SOUP_HAVE_C23_ENUM
+  )
+  unset(CMAKE_REQUIRED_FLAGS)
+  if(NOT ALPHABET_SOUP_HAVE_C23_ENUM)
+    message(
+      FATAL_ERROR
+        "alphabet_soup requires a C23 compiler supporting fixed underlying enum types "
+        "(clang >= 17 or gcc >= 13); got ${CMAKE_C_COMPILER} (${CMAKE_C_COMPILER_ID} "
+        "${CMAKE_C_COMPILER_VERSION}). Set CC=clang-19 or -DCMAKE_C_COMPILER=clang-19."
+    )
+  endif()
+endif()
 
 set(ALPHABET_SOUP_REPO_ROOT ${CMAKE_CURRENT_SOURCE_DIR}/../../..)
 set(FW ${ALPHABET_SOUP_REPO_ROOT}/libs)
@@ -42,11 +79,21 @@ if(NOT TARGET ra8_zig::ra8_io)
   )
 endif()
 
+if(NOT TARGET ra8_zig::ra8_mem)
+  include(${ALPHABET_SOUP_REPO_ROOT}/tests/cmake/zig_library.cmake)
+  ra8_add_zig_library(
+    NAME ra8_mem
+    ZIG_ROOT ${FW}/ra8_mem
+    LIBRARY_NAME ra8_mem
+  )
+endif()
+
 set(ALPHABET_SOUP_PORT_SRC
     ${ALPHABET_SOUP_REPO_ROOT}/port/posix/src/fw_if_fs_posix.c
     ${ALPHABET_SOUP_REPO_ROOT}/port/posix/src/fw_if_fs_posix_bind.c
     ${ALPHABET_SOUP_REPO_ROOT}/port/posix/src/fw_if_fs_posix_common.c
     ${ALPHABET_SOUP_REPO_ROOT}/port/posix/src/fw_if_fs_posix_stream.c
+    ${ALPHABET_SOUP_REPO_ROOT}/port/posix/src/ra8_host.c
     ${ALPHABET_SOUP_REPO_ROOT}/port/posix/src/ra8_io_stream_posix.c
 )
 
@@ -66,12 +113,15 @@ target_include_directories(
           ${FW}/if/inc
           ${FW}/ra8_core/inc
           ${FW}/ra8_io/inc
+          ${FW}/ra8_mem/inc
           ${ALPHABET_SOUP_REPO_ROOT}/port/posix/inc
           ${ALPHABET_SOUP_REPO_ROOT}/port/posix/src
 )
 
 target_compile_definitions(alphabet_soup PRIVATE RA8_OFF_TARGET)
-target_link_libraries(alphabet_soup PRIVATE ra8_zig::fw_if_fs ra8_zig::ra8_io ra8_zig::ra8_core)
+target_link_libraries(
+  alphabet_soup PRIVATE ra8_zig::fw_if_fs ra8_zig::ra8_io ra8_zig::ra8_mem ra8_zig::ra8_core
+)
 # ra8_io is one function-sectioned object; drop the block-device units
 # this target never reaches so their driver symbols stay unneeded.
 target_link_options(alphabet_soup PRIVATE -Wl,--gc-sections)
@@ -107,13 +157,16 @@ target_include_directories(
           ${FW}/if/inc
           ${FW}/ra8_core/inc
           ${FW}/ra8_io/inc
+          ${FW}/ra8_mem/inc
           ${ALPHABET_SOUP_REPO_ROOT}/port/posix/inc
           ${ALPHABET_SOUP_REPO_ROOT}/port/posix/src
           ${ALPHABET_SOUP_REPO_ROOT}/tests/support/inc
 )
 
 target_compile_definitions(test_alphabet_soup PRIVATE RA8_OFF_TARGET)
-target_link_libraries(test_alphabet_soup PRIVATE ra8_zig::fw_if_fs ra8_zig::ra8_io ra8_zig::ra8_core)
+target_link_libraries(
+  test_alphabet_soup PRIVATE ra8_zig::fw_if_fs ra8_zig::ra8_io ra8_zig::ra8_mem ra8_zig::ra8_core
+)
 target_link_options(test_alphabet_soup PRIVATE -Wl,--gc-sections)
 
 target_compile_options(

@@ -48,6 +48,7 @@
 #include "ra8_boot_entry.h"
 #include "ra8_box.h"
 #include "ra8_display_pal.h"
+#include "ra8_display_pal_gfx.h"
 #include "ra8_display_pal_lcd.h"
 #include "ra8_err.h"
 #include "ra8_gfx.h"
@@ -117,9 +118,9 @@ static const display_fb_cfg_t k_wkd_fb_cfg = {
   .pixfmt    = k_display_pixfmt_rgb565,
 };
 
-static display_handle_t*          s_display = nullptr;
-static display_fb_t               s_fb;
-static ra8_io_stream_t            s_uart;       /**< Console stream.       */
+static display_handle_t* s_display = nullptr;
+static display_fb_t      s_fb;
+static ra8_io_stream_t   s_uart; /**< Console stream. */
 
 static ra8_kbd_layout_t s_kb;   /**< Real key grid (the engine's state). */
 static ra8_kbd_text_t   s_text; /**< Real typed-query buffer.            */
@@ -689,14 +690,7 @@ static ra8_err_t internal_bringup_display(void)
     return err;
   }
   (void)display_get_framebuffer(s_display, &s_fb);
-  const ra8_gfx_surface_t surface = {
-    .pixels       = s_fb.pixels,
-    .w            = s_fb.width_px,
-    .h            = s_fb.height_px,
-    .stride_bytes = s_fb.stride_bytes,
-    .fmt          = k_ra8_gfx_format_rgb565,
-  };
-  (void)ra8_gfx_init_surface(&surface);
+  (void)display_bind_gfx(&s_fb);
   (void)ra8_gfx_clear((uint32_t)k_wkd_bg);
   return k_ra8_ok;
 }

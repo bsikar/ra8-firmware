@@ -14,6 +14,7 @@
 //! translation, so all the ABI files see the same `ra8_c6link_t`.
 
 const std = @import("std");
+const ra8_build = @import("ra8_zig_build");
 const Translator = @import("translate_c").Translator;
 
 /// The translated header views. `rpc` is null until the lazy vendor packages
@@ -47,6 +48,7 @@ fn translate(
     b: *std.Build,
     target: std.Build.ResolvedTarget,
     optimize: std.lang.OptimizeMode,
+    core_include_dir: std.Build.LazyPath,
     name: []const u8,
     source: []const u8,
 ) Translator {
@@ -61,24 +63,34 @@ fn translate(
     });
     translator.defineCMacro("static_assert", "_Static_assert");
     translator.addIncludePath(b.path("inc"));
-    translator.addIncludePath(b.path("../ra8_core/inc"));
+    translator.addIncludePath(core_include_dir);
     return translator;
 }
 
-fn translateHeaders(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.lang.OptimizeMode) Headers {
-    const public = translate(b, target, optimize, "c6link_c.h", public_header);
+fn translateHeaders(
+    b: *std.Build,
+    target: std.Build.ResolvedTarget,
+    optimize: std.lang.OptimizeMode,
+    core_include_dir: std.Build.LazyPath,
+) Headers {
+    const public = translate(b, target, optimize, core_include_dir, "c6link_c.h", public_header);
     public.defineCMacro("alignas", "_Alignas");
-    const capture = translate(b, target, optimize, "c6link_capture_c.h", capture_header);
-    return .{ .public = public.mod, .capture = capture.mod, .rpc = translateRpc(b, target, optimize) };
+    const capture = translate(b, target, optimize, core_include_dir, "c6link_capture_c.h", capture_header);
+    return .{ .public = public.mod, .capture = capture.mod, .rpc = translateRpc(b, target, optimize, core_include_dir) };
 }
 
 /// The private header and the vendored esp-hosted and protobuf-c headers it
 /// pulls in. `RA8_FREESTANDING` routes the protobuf-c fork's `assert` through
 /// `ra8_check.h`, so this translates without libc on host and on Arm alike.
-fn translateRpc(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.lang.OptimizeMode) ?*std.Build.Module {
+fn translateRpc(
+    b: *std.Build,
+    target: std.Build.ResolvedTarget,
+    optimize: std.lang.OptimizeMode,
+    core_include_dir: std.Build.LazyPath,
+) ?*std.Build.Module {
     const esp = b.lazyDependency("esp_hosted", .{}) orelse return null;
     const protobuf = b.lazyDependency("protobuf_c", .{}) orelse return null;
-    const rpc = translate(b, target, optimize, "c6link_rpc_c.h", rpc_header);
+    const rpc = translate(b, target, optimize, core_include_dir, "c6link_rpc_c.h", rpc_header);
     rpc.defineCMacro("RA8_FREESTANDING", "1");
     rpc.defineCMacro("alignas", "_Alignas");
     rpc.addIncludePath(b.path("src"));
@@ -90,9 +102,13 @@ fn translateRpc(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.l
 }
 
 pub fn build(b: *std.Build) void {
-    const target = b.standardTargetOptions(.{});
+    const target = b.standardTargetOptions(.{
+        .default_target = ra8_build.hostDefaultTargetQuery(b),
+    });
     const optimize = b.standardOptimizeOption(.{});
-    const headers = translateHeaders(b, target, optimize);
+    const core_dep = b.dependency("ra8_core", .{ .target = target, .optimize = optimize });
+    const core_lib = core_dep.artifact("ra8_core");
+    const headers = translateHeaders(b, target, optimize, core_lib.getEmittedIncludeTree());
 
     const library_module = b.createModule(.{
         .root_source_file = b.path("src/ra8_c6link_lib.zig"),
@@ -111,6 +127,7 @@ pub fn build(b: *std.Build) void {
     // soft-float and would shadow newlib's hard-float one (RA8FW-943).
     library.bundle_compiler_rt = library.root_module.resolved_target.?.result.os.tag != .freestanding;
     library.root_module.pic = true;
+    library.installHeadersDirectory(b.path("inc"), "", .{});
     b.installArtifact(library);
 
     const implementation_module = b.createModule(.{
@@ -260,8 +277,10 @@ pub fn build(b: *std.Build) void {
     addHeaderAbiTest(b, test_step, target, optimize, headers, "src/ra8_c6link_lifecycle_abi.zig", "tests/lifecycle_abi_test.zig", "lifecycle_abi");
     addHeaderAbiTest(b, test_step, target, optimize, headers, "src/ra8_c6link_ready_abi.zig", "tests/ready_abi_test.zig", "ready_abi");
     addHeaderAbiTest(b, test_step, target, optimize, headers, "src/ra8_c6link_eth_abi.zig", "tests/eth_abi_test.zig", "eth_abi");
+    addHeaderAbiTest(b, test_step, target, optimize, headers, "src/ra8_c6link_hci_abi.zig", "tests/hci_abi_test.zig", "hci_abi");
     addHeaderAbiTest(b, test_step, target, optimize, headers, "src/ra8_c6link_capture_abi.zig", "tests/capture_abi_test.zig", "capture_abi");
     addCodecAbiTest(b, test_step, target, optimize, headers, "src/ra8_c6link_fw_abi.zig", "tests/fw_abi_test.zig", "fw_abi");
+    addCodecAbiTest(b, test_step, target, optimize, headers, "src/ra8_c6link_bt_abi.zig", "tests/bt_abi_test.zig", "bt_abi");
     addCodecAbiTest(b, test_step, target, optimize, headers, "src/ra8_c6link_wifi_abi.zig", "tests/wifi_abi_test.zig", "wifi_abi");
     addCodecAbiTest(b, test_step, target, optimize, headers, "src/ra8_c6link_bare_abi.zig", "tests/bare_abi_test.zig", "bare_abi");
     addCodecAbiTest(b, test_step, target, optimize, headers, "src/ra8_c6link_take_abi.zig", "tests/take_abi_test.zig", "take_abi");

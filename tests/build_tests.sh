@@ -35,8 +35,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # ra8_max_jobs -- the ONE canonical bounded-parallelism width. The host
 # suite links 500+ test executables; capping the build here is what keeps this
 # gate from spawning `ld` per core when it shares the box with other jobs.
-# shellcheck source=scripts/ci/lib/parallelism.sh
-. "$SCRIPT_DIR/../scripts/ci/lib/parallelism.sh"
+# shellcheck source=scripts/lib/parallelism.sh
+. "$SCRIPT_DIR/../scripts/lib/parallelism.sh"
 
 CMAKE="${CMAKE:-cmake}"
 
@@ -58,28 +58,15 @@ fi
 
 if [[ "$MODE" == "coverage" ]]; then
   BUILD_DIR="$SCRIPT_DIR/build-cov${OS_SUFFIX}"
-  CMAKE_ARGS=(-DRA8_MCDC=ON -DRA8_COVERAGE=OFF)
+  CMAKE_ARGS=(-DRA8_MCDC=ON)
   LABEL="coverage (RA8_MCDC=ON)"
 elif [[ "$MODE" == "ubsan" ]]; then
   BUILD_DIR="$SCRIPT_DIR/build-ubsan${OS_SUFFIX}"
-  CMAKE_ARGS=(-DRA8_COVERAGE=OFF -DRA8_SANITIZE=undefined)
+  CMAKE_ARGS=(-DRA8_SANITIZE=undefined)
   LABEL="ubsan (RA8_SANITIZE=undefined)"
 else
   BUILD_DIR="$SCRIPT_DIR/build${OS_SUFFIX}"
-  # RA8_COVERAGE must be turned OFF explicitly here. The CMake option defaults
-  # to ON, so the "fast" mode -- the one every host-test gate and every local
-  # iteration uses -- was silently gcov-instrumented. It paid the
-  # instrumentation cost for coverage data nothing in this mode reads, and,
-  # because coverage builds deliberately bypass the compiler cache (gcov bakes
-  # absolute paths into the .gcno; see cmake/ccache.cmake), it also made the
-  # single largest gate unable to use ccache at all.
-  #
-  # Nothing loses coverage by this: the coverage gate has its own build tree
-  # (scripts/report/tree_coverage.sh -> build/tree-coverage) and passes -DRA8_COVERAGE=ON
-  # explicitly, and the MC/DC mode above is likewise explicit. scripts/
-  # clang_tidy.sh already passes -DRA8_COVERAGE=OFF for the same reason; this
-  # makes the fast host-test build agree with it.
-  CMAKE_ARGS=(-DRA8_COVERAGE=OFF)
+  CMAKE_ARGS=()
   LABEL="fast"
 fi
 

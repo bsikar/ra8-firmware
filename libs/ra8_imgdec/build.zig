@@ -11,10 +11,17 @@
 //! logic is covered by the host suite below.
 
 const std = @import("std");
+const ra8_build = @import("ra8_zig_build");
 
 pub fn build(b: *std.Build) void {
-    const target = b.standardTargetOptions(.{});
+    const target = b.standardTargetOptions(.{
+        .default_target = ra8_build.hostDefaultTargetQuery(b),
+    });
     const optimize = b.standardOptimizeOption(.{});
+
+    _ = b.addModule("stbtt_guard", .{
+        .root_source_file = b.path("src/ra8_stbtt_guard.zig"),
+    });
 
     const library_module = b.createModule(.{
         .root_source_file = b.path("src/ra8_imgdec_abi.zig"),
@@ -31,6 +38,7 @@ pub fn build(b: *std.Build) void {
     // soft-float and would shadow newlib's hard-float one (RA8FW-943).
     library.bundle_compiler_rt = library.root_module.resolved_target.?.result.os.tag != .freestanding;
     library.root_module.pic = true;
+    library.installHeadersDirectory(b.path("inc"), "", .{});
     b.installArtifact(library);
 
     const test_step = b.step("test", "Run Zig ra8_imgdec tests");
@@ -40,6 +48,14 @@ pub fn build(b: *std.Build) void {
         .{ .name = "dims", .source = "src/internal/dims.zig", .root = "tests/dims_test.zig" },
         .{ .name = "name", .source = "src/internal/name.zig", .root = "tests/name_test.zig" },
         .{ .name = "scratch", .source = "src/internal/scratch.zig", .root = "tests/scratch_test.zig" },
+        // RA8FW-1238: the stb allocator hooks, exported from the archive root.
+        .{ .name = "hooks", .source = "src/ra8_img_arena.zig", .root = "tests/arena_test.zig" },
+        // RA8FW-1239: the stb_truetype allocator hooks, exported from the archive root.
+        .{ .name = "stbtt_alloc", .source = "src/ra8_stbtt_alloc.zig", .root = "tests/stbtt_alloc_test.zig" },
+        // RA8FW-1240: the sfnt table-directory guard, exported from the
+        // archive root so the reflow driver, epub and the fuzz harness
+        // resolve it from this archive.
+        .{ .name = "stbtt_guard", .source = "src/ra8_stbtt_guard.zig", .root = "tests/stbtt_guard_test.zig" },
         .{ .name = "fabric", .source = "src/internal/fabric.zig", .root = "tests/fabric_test.zig" },
         .{ .name = "mux", .source = "src/internal/mux.zig", .root = "tests/mux_test.zig" },
         .{ .name = "vocab", .source = "src/internal/abi.zig", .root = "tests/abi_test.zig" },

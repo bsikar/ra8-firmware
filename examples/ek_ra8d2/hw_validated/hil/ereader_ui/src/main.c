@@ -53,6 +53,7 @@
 #include "ra8_box.h"
 #include "ra8_cgc.h"
 #include "ra8_display_pal.h"
+#include "ra8_display_pal_gfx.h"
 #include "ra8_display_pal_lcd.h"
 #include "ra8_display_pal_policy.h"
 #include "ra8_err.h"
@@ -152,9 +153,10 @@ static const char k_er_chapter_xhtml[] =
   "before the Traveller's account begins. <a href=\"ch2.xhtml\">Continue to "
   "Chapter II</a>.</p></body></html>";
 
-/** @brief Reading-view chapter two (cross-chapter `<a href>` link target). */
+/** @brief Reading-view chapter two (cross-chapter `<a href>` link target + figure). */
 static const char k_er_chapter2_xhtml[] =
   "<html><body><h1>Chapter II</h1>"
+  "<img src=\"figure.png\"/>"
   "<p>The Machine, said the Time Traveller, holding the lamp aloft, is the thing "
   "I have been at work upon these many years; and now at last it is built.</p>"
   "<p>He took one of the small octahedral things from the table and handed it to "
@@ -336,27 +338,14 @@ static void app_panic_halt(void)
  */
 static void app_bringup_clocks(void)
 {
-  uint32_t cpuclk0_hz = 0U;
-  const fw_clock_module_t core_module = {.kind = k_fw_clock_module_core, .index = 0U};
-  if (ra8_cgc_init() != k_ra8_ok) {
+  const ra8_board_bringup_cfg_t bringup_cfg = {
+    .leds_mask         = (uint32_t)k_ra8_board_bringup_led1 | (uint32_t)k_ra8_board_bringup_led3,
+    .enable_interrupts = true,
+  };
+  ra8_board_bringup_out_t bringup_out = {};
+  if (ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) {
     app_panic_halt();
   }
-  if (fw_clock_rate_for(ra8_board_clock(), core_module, &cpuclk0_hz) != k_ra8_ok) {
-    app_panic_halt();
-  }
-  if (ra8_mstp_init() != k_ra8_ok) {
-    app_panic_halt();
-  }
-  if (ra8_time_init(cpuclk0_hz) != k_ra8_ok) {
-    app_panic_halt();
-  }
-  if (ra8_board_led_init(k_ra8_board_led_blue) != k_ra8_ok) {
-    app_panic_halt();
-  }
-  if (ra8_board_led_init(k_ra8_board_led_red) != k_ra8_ok) {
-    app_panic_halt();
-  }
-  ra8_isr_globals_enable();
 }
 
 /**
@@ -405,13 +394,7 @@ static void app_bringup_panel(void)
  */
 static void app_bringup_gfx(void)
 {
-  if (ra8_gfx_init_surface(&(const ra8_gfx_surface_t){
-        .pixels       = s_fb.pixels,
-        .w            = s_fb.width_px,
-        .h            = s_fb.height_px,
-        .stride_bytes = s_fb.stride_bytes,
-        .fmt          = k_ra8_gfx_format_rgb565,
-      }) != k_ra8_ok) {
+  if (display_bind_gfx(&s_fb) != k_ra8_ok) {
     app_panic_halt();
   }
 }
@@ -595,12 +578,16 @@ static void er_apps_init(void)
 
 void er_render_current(void)
 {
-  uint16_t top = (uint16_t)k_er_screen_library;
-  (void)ra8_ui_nav_top(&s_nav, &top);
-  /* The nav top is the active screen-app's id: focus it (idempotent if already
-   * focused, so no flicker) and render its widget tree. */
-  (void)ra8_app_launch(&s_app_reg, top);
-  (void)ra8_app_render(&s_app_reg);
+  if (er_figure_zoom_active()) {
+    er_figure_zoom_render();
+  } else {
+    uint16_t top = (uint16_t)k_er_screen_library;
+    (void)ra8_ui_nav_top(&s_nav, &top);
+    /* The nav top is the active screen-app's id: focus it (idempotent if already
+     * focused, so no flicker) and render its widget tree. */
+    (void)ra8_app_launch(&s_app_reg, top);
+    (void)ra8_app_render(&s_app_reg);
+  }
   /* Low-battery nag: an app-framework-level overlay widget drawn
    * over whichever screen-app is active. A no-op at a healthy SOC, so the chrome
    * golden (rendered at the default battery) stays byte-identical. */
@@ -620,15 +607,39 @@ void er_render_nag_region(void)
     er_render_current(); /* clip unavailable -> safe full repaint. */
     return;
   }
-  uint16_t top = (uint16_t)k_er_screen_library;
-  (void)ra8_ui_nav_top(&s_nav, &top);
-  (void)ra8_app_launch(&s_app_reg, top);
-  (void)ra8_app_render(&s_app_reg);
+  if (er_figure_zoom_active()) {
+    er_figure_zoom_render();
+  } else {
+    uint16_t top = (uint16_t)k_er_screen_library;
+    (void)ra8_ui_nav_top(&s_nav, &top);
+    (void)ra8_app_launch(&s_app_reg, top);
+    (void)ra8_app_render(&s_app_reg);
+  }
   if (s_batt_nag != k_ra8_batt_nag_none) {
     ra8_widget_t nag = {.vt = &k_er_nag_vt, .visible = true, .dirty = true};
     (void)ra8_widget_render_dirty(&nag, 1U);
   }
   (void)ra8_gfx_reset_clip();
+}
+
+void er_flush_rect(int32_t x, int32_t y, int32_t w, int32_t h, display_refresh_hint_t hint)
+{
+  const int32_t cx = (x < 0) ? 0 : x;
+  const int32_t cy = (y < 0) ? 0 : y;
+  if ((w <= 0) || (h <= 0) || (cx >= (int32_t)s_fb.width_px) || (cy >= (int32_t)s_fb.height_px)) {
+    return;
+  }
+  const int32_t        max_w = (int32_t)s_fb.width_px - cx;
+  const int32_t        max_h = (int32_t)s_fb.height_px - cy;
+  const display_rect_t rect  = {
+    .x = (uint16_t)cx,
+    .y = (uint16_t)cy,
+    .w = (uint16_t)((w > max_w) ? max_w : w),
+    .h = (uint16_t)((h > max_h) ? max_h : h),
+  };
+  (void)display_flush(s_display, rect, hint);
+  g_er_last_hint = (uint32_t)hint;
+  g_er_cur_page  = s_reading_page;
 }
 
 void er_flush_event(display_turn_event_t event)
@@ -667,9 +678,10 @@ void main(void)
   er_flush_event(k_display_event_open); /* boot -> a clean INIT panel update */
 
   while (1) {
-    er_poll_touch();   /* fast cadence so taps feel responsive   */
-    er_poll_buttons(); /* page-turn switches                     */
-    er_poll_battery(); /* self-throttled (~1 Hz) low-battery nag */
+    er_poll_touch();       /* fast cadence so taps feel responsive   */
+    er_poll_buttons();     /* page-turn switches                     */
+    er_figure_zoom_tick(); /* settle promotion for zoomed figures    */
+    er_poll_battery();     /* self-throttled (~1 Hz) low-battery nag */
     /* Heartbeat LED toggles on a slow sub-cadence so it blinks (~1 Hz) instead
      * of strobing at the input-poll rate. */
     if ((g_er_loop_ticks % (uint32_t)k_er_led_every) == 0U) {

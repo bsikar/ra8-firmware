@@ -26,13 +26,9 @@ option(RA8_HOST_MODE "Build host apps/tests/tools natively" OFF)
 if(RA8_HOST_MODE)
   enable_testing()
   add_subdirectory(apps/host/cbz2jof)
-  add_subdirectory(tools/mkfontimg)
-  add_subdirectory(tools/exfat_mkimage)
   add_subdirectory(tools/rabook_imagepack)
-  add_subdirectory(tools/cache_bench)
   add_subdirectory(tools/mkbookimg)
   add_subdirectory(tools/rabook_viewer)
-  add_subdirectory(tools/ra8_emulator)
   add_subdirectory(apps/host/firmware_fingerprint)
   add_subdirectory(apps/host/firmware_report)
   add_subdirectory(apps/host/firmware_pipeline)
@@ -178,7 +174,7 @@ foreach(tier ${_ra8_tier_entries})
   # byte-for-behaviour unchanged; the RA8P1 apps build standalone via their own
   # per-app justfile. See
   # libs/ra8_core/inc/ra8_device.h for the device-selection seam.
-  if(tier STREQUAL "host" OR tier STREQUAL "ra8p1_foundation")
+  if(tier STREQUAL "host" OR tier STREQUAL "ra8p1_foundation" OR tier STREQUAL "fpb_ra8e1" OR tier STREQUAL "fpb_ra4t1")
     continue()
   endif()
   file(

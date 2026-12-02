@@ -18,9 +18,12 @@
 //! header, so there is no `@cImport` and no off-target switch.
 
 const std = @import("std");
+const ra8_build = @import("ra8_zig_build");
 
 pub fn build(b: *std.Build) void {
-    const target = b.standardTargetOptions(.{});
+    const target = b.standardTargetOptions(.{
+        .default_target = ra8_build.hostDefaultTargetQuery(b),
+    });
     const optimize = b.standardOptimizeOption(.{});
     const abi_prefix = b.option(
         []const u8,
@@ -48,6 +51,7 @@ pub fn build(b: *std.Build) void {
     // soft-float and would shadow newlib's hard-float one (RA8FW-943).
     library.bundle_compiler_rt = library.root_module.resolved_target.?.result.os.tag != .freestanding;
     library.root_module.pic = true;
+    library.installHeadersDirectory(b.path("inc"), "", .{});
     b.installArtifact(library);
 
     const test_step = b.step("test", "Run Zig ra8_board_ra8p1 tests");
@@ -79,4 +83,14 @@ pub fn build(b: *std.Build) void {
         const tests = b.addTest(.{ .root_module = test_module });
         test_step.dependOn(&b.addRunArtifact(tests).step);
     }
+
+    const memmap_tmod = b.createModule(.{
+        .root_source_file = b.path("tests/memmap_test.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    const memmap_tests = b.addTest(.{ .root_module = memmap_tmod });
+    const run_memmap = b.addRunArtifact(memmap_tests);
+    run_memmap.setCwd(b.path("."));
+    test_step.dependOn(&run_memmap.step);
 }

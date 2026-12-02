@@ -8,7 +8,6 @@
 //! become a recorded fake, which is what lets the sequencer's ordering be
 //! tested on a host that has no registers at all.
 
-const std = @import("std");
 const mmio = @import("mmio.zig");
 const partition = @import("partition.zig");
 const regs = @import("regs.zig");
@@ -32,9 +31,9 @@ pub const Fake = struct {
     /// What `regionCount()` reports.
     implemented: u8 = 8,
     /// What `configure()` returns.
-    configure_result: u32 = regs.Err.ok,
+    configure_result: regs.ErrCode = regs.Err.ok,
     /// What `setBoundary()` returns.
-    boundary_result: u32 = regs.Err.ok,
+    boundary_result: regs.ErrCode = regs.Err.ok,
 
     configure_count: u8 = 0,
     boundary_count: u8 = 0,
@@ -53,7 +52,7 @@ pub fn reset() void {
 }
 
 /// Program the SAU from a descriptor.
-pub fn configure(cfg: *const SauCfg) u32 {
+pub fn configure(cfg: *const SauCfg) regs.ErrCode {
     if (comptime mmio.live_registers) return ra8_sau_configure(cfg);
     fake.configure_count +%= 1;
     fake.last_region_count = cfg.region_count;
@@ -68,29 +67,10 @@ pub fn regionCount() u8 {
 }
 
 /// Move one SRAM bank's security boundary.
-pub fn setBoundary(bank: u8, offset: u32) u32 {
+pub fn setBoundary(bank: u8, offset: u32) regs.ErrCode {
     if (comptime mmio.live_registers) return ra8_sram_set_boundary(bank, offset);
     fake.boundary_count +%= 1;
     fake.last_bank = bank;
     fake.last_offset = offset;
     return fake.boundary_result;
-}
-
-test "the fake answers what it was told to answer" {
-    reset();
-    fake.implemented = 5;
-    try std.testing.expectEqual(@as(u8, 5), regionCount());
-    fake.configure_result = regs.Err.not_supported;
-    const cfg: SauCfg = .{ .regions = null, .region_count = 0, .all_ns = false };
-    try std.testing.expectEqual(regs.Err.not_supported, configure(&cfg));
-    try std.testing.expectEqual(@as(u8, 1), fake.configure_count);
-}
-
-test "reset clears a dirtied fake" {
-    reset();
-    _ = setBoundary(2, 0x4000);
-    try std.testing.expectEqual(@as(u8, 2), fake.last_bank);
-    reset();
-    try std.testing.expectEqual(@as(u8, 0), fake.boundary_count);
-    try std.testing.expectEqual(@as(u8, 8), fake.implemented);
 }

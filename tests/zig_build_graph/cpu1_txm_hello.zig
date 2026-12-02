@@ -33,25 +33,36 @@ pub const Module = struct {
     entry_source: []const u8,
     /// Build the start thread through Zig's C backend and gcc with the
     /// module flags, and link the rebase pass and table (RA8FW-539). A
-    /// module that keeps any address in its data needs this; one that keeps
-    /// none, like the two below, is built natively as before.
+    /// module that keeps any address in its data, or whose code addresses
+    /// its own data, needs this: the native recipe gives a data reference
+    /// nothing to rebase (RA8FW-1023). One that keeps no data at all, like
+    /// the two below, is built natively as before.
     through_c: bool = false,
     /// The core the module runs on. Only a module built through C can be
     /// for the M85 (RA8FW-820); the native recipe is M33 only.
     core: module_object.Core = .cortex_m33,
+    /// The module binds the typed shims of `ra8_app_api_t`
+    /// (libs/ra8_app/src/internal/api/module.zig) and drives the call
+    /// table (RA8FW-1023).
+    api: bool = false,
+    /// The start-thread stack size the module's preamble declares, in
+    /// bytes. The package's example preamble carries 1024; a module built
+    /// through C runs gcc frames and the resident image's handlers on that
+    /// thread, so it declares what it needs (RA8FW-1023).
+    stack_size: ?u32 = null,
 };
 
 /// The hello-world module, and the one the `txm-hello-m33` step installs.
 pub const hello_world = Module{
     .name = "txm_hello_m33",
-    .entry_source = "examples/ek_ra8d2/hw_pending/txm_hello_m33/module_start.zig",
+    .entry_source = "apps/board/threadx_modules/txm_hello_m33/module_start.zig",
 };
 
 /// The negative case: a module whose start thread stores outside its MPU
 /// regions, for txm_fault_cpu1 (RA8FW-459).
 pub const fault = Module{
     .name = "txm_fault_m33",
-    .entry_source = "examples/ek_ra8d2/hw_pending/txm_fault_m33/module_start.zig",
+    .entry_source = "apps/board/threadx_modules/txm_fault_m33/module_start.zig",
 };
 
 /// The module that keeps a table of function pointers in its data and
@@ -67,7 +78,7 @@ pub const table = Module{
 /// reach their queues through vtables in its data, so it goes through C.
 pub const rpc = Module{
     .name = "txm_rpc_m33",
-    .entry_source = "examples/ek_ra8d2/hw_pending/txm_rpc_cpu1/src/module_start.zig",
+    .entry_source = "apps/board/threadx_modules/txm_rpc_cpu1/src/module_start.zig",
     .through_c = true,
 };
 
@@ -75,7 +86,7 @@ pub const rpc = Module{
 /// preemption, for txm_helium_m85 (RA8FW-820, under RA8FW-428).
 pub const helium = Module{
     .name = "txm_helium_m85",
-    .entry_source = "examples/ek_ra8d2/hw_pending/txm_helium_m85/module_start.zig",
+    .entry_source = "apps/board/threadx_modules/txm_helium_m85/module_start.zig",
     .through_c = true,
     .core = .cortex_m85,
 };
@@ -85,7 +96,7 @@ pub const helium = Module{
 /// queues through vtables in its data, so it goes through C.
 pub const dual_server = Module{
     .name = "txm_dual_server_m33",
-    .entry_source = "examples/ek_ra8d2/hw_pending/txm_dual_mailbox/src/server_module.zig",
+    .entry_source = "apps/board/threadx_modules/txm_dual_mailbox/src/server_module.zig",
     .through_c = true,
 };
 
@@ -95,12 +106,46 @@ pub const dual_server = Module{
 /// txm_rpc_m33.
 pub const dual_client = Module{
     .name = "txm_dual_client_m33",
-    .entry_source = "examples/ek_ra8d2/hw_pending/txm_dual_mailbox/src/client_module.zig",
+    .entry_source = "apps/board/threadx_modules/txm_dual_mailbox/src/client_module.zig",
     .through_c = true,
 };
 
+/// The tour of `ra8_app_api_t`: a module that binds the typed shims and
+/// drives every request the table defines, then exits (RA8FW-1023). Its
+/// pixels buffer lives in the module's data and its code addresses it
+/// directly, so it goes through C for the rebase pass.
+pub const tour = Module{
+    .name = "txm_tour_m33",
+    .entry_source = "apps/board/threadx_modules/txm_tour_m33/module_start.zig",
+    .stack_size = 4096,
+    .through_c = true,
+    .api = true,
+};
+
+/// The translation module's shell (RA8FW-680): the module app the
+/// translation job runs under, packaged with display and storage and no
+/// network. Its shell keeps data statics and drives the typed shims, so it
+/// builds through C like the tour.
+pub const translate = Module{
+    .name = "txm_translate_m33",
+    .entry_source = "apps/board/threadx_modules/txm_translate_m33/module_start.zig",
+    .stack_size = 4096,
+    .through_c = true,
+    .api = true,
+};
+
+/// The legible touch-to-LED demo module (RA8FW-1262): packed with
+/// `display | led` capabilities.
+pub const touch_led = Module{
+    .name = "txm_touch_led_m33",
+    .entry_source = "apps/board/threadx_modules/txm_touch_led_m33/module_start.zig",
+    .stack_size = 4096,
+    .through_c = true,
+    .api = true,
+};
+
 /// Every module an image can name in `txm_module`.
-pub const modules = [_]Module{ hello_world, fault, table, rpc, helium, dual_server, dual_client };
+pub const modules = [_]Module{ hello_world, fault, table, rpc, helium, dual_server, dual_client, tour, translate, touch_led };
 
 pub const name = hello_world.name;
 pub const entry_source = hello_world.entry_source;
@@ -114,7 +159,10 @@ pub fn find(wanted: []const u8) ?Module {
 }
 pub const preamble = "pkg:threadx/ports_module/cortex_m33/gnu/example_build/txm_module_preamble.S";
 pub const gcc_setup = "pkg:threadx/ports_module/cortex_m33/gnu/example_build/gcc_setup.s";
-pub const linker_script = "pkg:threadx/ports_module/cortex_m3/gnu/example_build/sample_threadx_module.ld";
+// The M33 module link script is the repo's own copy of ThreadX's sample
+// module script: the module's data region must carry the manager's per-thread
+// kernel stacks (RA8FW-1023), which the upstream sample does not size for.
+pub const linker_script = "port/threadx/ld/sample_threadx_module.ld";
 
 /// The module's entry: the shell that sets up the GOT, then runs the start
 /// thread the preamble names.
@@ -214,8 +262,9 @@ fn imageThroughC(
         .base = base,
     };
     const root = module_object.rootModule(b, ctx.core, module.entry_source);
+    if (module.api) root.addImport("ra8_app_api", appApiModuleCore(b, ctx.core));
     const entry = module_object.object(b, ctx, module.name, root);
-    const elf = module_object.link(b, ctx, module.name, entry, null);
+    const elf = module_object.link(b, ctx, module.name, entry, null, module.stack_size);
     const to_bin = b.addSystemCommand(&.{ objcopy, "-O", "binary" });
     to_bin.addFileArg(elf);
     const bin = to_bin.addOutputFileArg(b.fmt("{s}.bin", .{module.name}));
@@ -248,9 +297,23 @@ fn zigEntry(b: *std.Build, objcopy: []const u8, module: Module) std.Build.LazyPa
         .optimize = .ReleaseSmall,
         .unwind_tables = .none,
     });
+    if (module.api) root.addImport("ra8_app_api", appApiModule(b));
     const object = b.addObject(.{ .name = b.fmt("{s}_entry", .{module.name}), .root_module = root });
     const strip = b.addSystemCommand(&.{objcopy});
     strip.addArgs(&strip_args);
     strip.addFileArg(object.getEmittedBin());
     return strip.addOutputFileArg(b.fmt("{s}_entry.o", .{module.name}));
+}
+
+/// The module's side of `ra8_app_api_t`: the typed shims a module binds,
+/// built for the M33 like the module itself (RA8FW-1023).
+fn appApiModule(b: *std.Build) *std.Build.Module {
+    return appApiModuleCore(b, .cortex_m33);
+}
+
+/// The same shims built for `core`, the way a module built through C is
+/// (RA8FW-1023).
+fn appApiModuleCore(b: *std.Build, core: module_object.Core) *std.Build.Module {
+    _ = core;
+    return b.dependency("ra8_app", .{}).module("app_api");
 }

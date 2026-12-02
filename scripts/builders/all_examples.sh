@@ -10,6 +10,7 @@
 #
 # Usage:
 #   bash scripts/builders/all_examples.sh
+#   bash scripts/builders/all_examples.sh --selected app1 app2 ...
 #   printf '%s\0' app1 app2 | bash scripts/builders/all_examples.sh --selected0
 #   bash scripts/builders/all_examples.sh --selftest
 #
@@ -23,8 +24,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 # ra8_max_jobs -- the ONE canonical bounded-parallelism width. The
 # across-app worker pool below defaults to it so this canonical cross-build
 # does not grab every core when it shares the box with other gate jobs.
-# shellcheck source=scripts/ci/lib/parallelism.sh
-. "$REPO_ROOT/scripts/ci/lib/parallelism.sh"
+# shellcheck source=scripts/lib/parallelism.sh
+. "$REPO_ROOT/scripts/lib/parallelism.sh"
 # shellcheck source=scripts/builders/lib/app_batch.sh
 . "$REPO_ROOT/scripts/builders/lib/app_batch.sh"
 
@@ -34,15 +35,27 @@ selected_mode=0
 case "${1:-}" in
   --selftest)
     [[ $# -eq 1 ]] || {
-      echo "usage: all_examples.sh [--selected0|--selftest]" >&2
+      echo "usage: all_examples.sh [--selected <name>...|--selected0|--selftest]" >&2
       exit 2
     }
     ra8_app_batch_selftest "$REPO_ROOT/scripts/dev/ra8_apps.py"
     exit $?
     ;;
+  --selected)
+    [[ $# -ge 2 ]] || {
+      echo "usage: all_examples.sh --selected <name> [<name>...]" >&2
+      exit 2
+    }
+    selected_mode=1
+    shift
+    ra8_app_batch_set_argv "$@"
+    ra8_app_batch_resolve "$REPO_ROOT/scripts/dev/ra8_apps.py" || exit $?
+    ra8_app_batch_require_census \
+      "${#RA8_APP_BATCH_ITEMS[@]}" "${RA8_SELECTED_APP_FLOOR:-1}" || exit $?
+    ;;
   --selected0)
     [[ $# -eq 1 ]] || {
-      echo "usage: all_examples.sh [--selected0|--selftest]" >&2
+      echo "usage: all_examples.sh [--selected <name>...|--selected0|--selftest]" >&2
       exit 2
     }
     selected_mode=1
@@ -53,7 +66,7 @@ case "${1:-}" in
     ;;
   '') ;;
   *)
-    echo "usage: all_examples.sh [--selected0|--selftest]" >&2
+    echo "usage: all_examples.sh [--selected <name>...|--selected0|--selftest]" >&2
     exit 2
     ;;
 esac
@@ -168,11 +181,10 @@ mkdir -p "$LOG_DIR"
 # (threadx_*, usb_*, npu_*). A contiguous split would hand one shard most of
 # the expensive apps; a stride interleaves them.
 #
-# The manifests written here are what the Zig gate tools/check_build_shard_union
-# (RA8FW-335), reached through scripts/builders/check_build_shard_union.sh,
-# reads to PROVE the shards covered every app exactly once. A shard that
-# silently built nothing leaves an empty manifest and fails that check rather
-# than passing quietly.
+# The manifests written here are what the build-shard-union gate in ra8ci
+# (`tools/check_build_shard_union` in the ra8ci repository) reads to PROVE the
+# shards covered every app exactly once. A shard that silently built nothing
+# leaves an empty manifest and fails that check rather than passing quietly.
 shard_n="${RA8_BUILD_SHARDS:-1}"
 shard_k="${RA8_BUILD_SHARD:-1}"
 case "$shard_n" in

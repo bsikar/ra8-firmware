@@ -21,9 +21,18 @@
 #
 # Layout:
 #   inc/book.h   format structs + header-only XIP accessors
-#   src/book.c               resident blob integrity/bounds validation
-#   src/book_stream.c        streamed semantic and integrity passes
-#   src/book_stream_wire.c   streamed wire decoding and layout validation
+#   src/book_stream.zig      streamed semantic and integrity passes
+#                            (RA8FW-1248: same Zig archive; the C TU is deleted)
+#   src/book_stream_wire.zig streamed wire decoding and layout validation
+#                            (RA8FW-1242: Zig archive ra8_book; the C TU is deleted)
+#   src/book_chunked.zig     demand-paged RBKC chunk reader
+#                            (RA8FW-1244: same Zig archive; the C TU is deleted)
+#   src/book_chunked_validate.zig strict streaming-validation adapter
+#                            (RA8FW-1247: same Zig archive; the C TU is deleted)
+#   src/book_paged.zig       paged book-source layer over ra8_vmem
+#                            (RA8FW-1249: same Zig archive; the C TU is deleted)
+#   src/book_xhtml.zig       resident XHTML serializer + text extractor
+#                            (RA8FW-1250: same Zig archive; the C TU is deleted)
 #
 # Depends only on ra8_core (ra8_err, ra8_check, ra8_attributes). Consumers reach
 # into inc/ + src/ directly: firmware apps list `book` in

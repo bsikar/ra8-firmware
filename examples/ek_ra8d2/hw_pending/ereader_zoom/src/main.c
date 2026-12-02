@@ -41,13 +41,14 @@
 #include <stdint.h>
 
 #include "ez_scene.h"
+#include "fw_if_clock.h"
 #include "ra8_board_ek_ra8d2.h"
 #include "ra8_board_ek_ra8d2_clock_profile.h"
 #include "ra8_board_ek_ra8d2_touch.h"
 #include "ra8_boot_entry.h"
 #include "ra8_cgc.h"
-#include "fw_if_clock.h"
 #include "ra8_display_pal.h"
+#include "ra8_display_pal_gfx.h"
 #include "ra8_display_pal_lcd.h"
 #include "ra8_err.h"
 #include "ra8_gfx.h"
@@ -346,25 +347,15 @@ static void ez_print_uint(uint32_t value)
 /** @brief Bring up clocks, MSTP, system tick, LEDs and the SCI console. */
 static void ez_bringup_clocks(void)
 {
-  uint32_t cpuclk0_hz = 0U;
-  if ((ra8_cgc_init() != k_ra8_ok) || (ra8_mstp_init() != k_ra8_ok)) {
+  const ra8_board_bringup_cfg_t bringup_cfg = {
+    .console_baud      = (uint32_t)k_ez_uart_baud,
+    .leds_mask         = (uint32_t)k_ra8_board_bringup_led1 | (uint32_t)k_ra8_board_bringup_led3,
+    .enable_interrupts = true,
+  };
+  ra8_board_bringup_out_t bringup_out = {};
+  if (ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) {
     ez_panic_halt(k_msg_fail, (uint32_t)sizeof(k_msg_fail) - 1U);
   }
-  const fw_clock_module_t clk_core = {.kind = k_fw_clock_module_core, .index = 0U};
-  if (fw_clock_rate_for(ra8_board_clock(), clk_core, &cpuclk0_hz) != k_ra8_ok) {
-    ez_panic_halt(k_msg_fail, (uint32_t)sizeof(k_msg_fail) - 1U);
-  }
-  if (ra8_time_init(cpuclk0_hz) != k_ra8_ok) {
-    ez_panic_halt(k_msg_fail, (uint32_t)sizeof(k_msg_fail) - 1U);
-  }
-  if ((ra8_board_led_init(k_ra8_board_led_blue) != k_ra8_ok) ||
-      (ra8_board_led_init(k_ra8_board_led_red) != k_ra8_ok)) {
-    ez_panic_halt(k_msg_fail, (uint32_t)sizeof(k_msg_fail) - 1U);
-  }
-  if (ra8_board_uart_console_init((uint32_t)k_ez_uart_baud) != k_ra8_ok) {
-    ez_panic_halt(k_msg_fail, (uint32_t)sizeof(k_msg_fail) - 1U);
-  }
-  ra8_isr_globals_enable();
 }
 
 /** @brief Bring up SDRAM + the GLCDC panel, then bind ra8_gfx to the FB.
@@ -384,13 +375,7 @@ static void ez_bringup_panel(void)
   if (display_get_framebuffer(s_display, &s_fb) != k_ra8_ok) {
     ez_panic_halt(k_msg_fail, (uint32_t)sizeof(k_msg_fail) - 1U);
   }
-  if (ra8_gfx_init_surface(&(const ra8_gfx_surface_t){
-        .pixels       = s_fb.pixels,
-        .w            = s_fb.width_px,
-        .h            = s_fb.height_px,
-        .stride_bytes = s_fb.stride_bytes,
-        .fmt          = k_ra8_gfx_format_rgb565,
-      }) != k_ra8_ok) {
+  if (display_bind_gfx(&s_fb) != k_ra8_ok) {
     ez_panic_halt(k_msg_fail, (uint32_t)sizeof(k_msg_fail) - 1U);
   }
 }

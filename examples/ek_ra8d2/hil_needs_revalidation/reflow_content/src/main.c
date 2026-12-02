@@ -66,8 +66,7 @@ typedef enum : uint32_t {
  *          here: internal_rc_render_all() calls ra8_gfx_clear() before every
  *          page, so no byte is read before it is written.
  */
-[[gnu::section(".dtcm_bss")]] static uint16_t
-    s_framebuffer[(size_t)k_rc_fb_h * (size_t)k_rc_fb_w];
+[[gnu::section(".dtcm_bss")]] static uint16_t s_framebuffer[(size_t)k_rc_fb_h * (size_t)k_rc_fb_w];
 
 /** @brief Reflow engine (large -- file-scope, not on the stack). */
 static reflow_t s_engine;
@@ -289,18 +288,11 @@ RA8_INTERNAL static uint32_t internal_rc_render_all(uint32_t* out_hash)
  */
 RA8_INTERNAL static void internal_rc_setup_or_halt(void)
 {
-  uint32_t cpuclk0_hz = 0U;
-  const fw_clock_module_t core_module = {.kind = k_fw_clock_module_core, .index = 0U};
-  if ((ra8_cgc_init() != k_ra8_ok) || (ra8_mstp_init() != k_ra8_ok)) {
-    internal_rc_panic_halt(s_msg_fail, (uint32_t)sizeof(s_msg_fail) - 1U);
-  }
-  if (fw_clock_rate_for(ra8_board_clock(), core_module, &cpuclk0_hz) != k_ra8_ok) {
-    internal_rc_panic_halt(s_msg_fail, (uint32_t)sizeof(s_msg_fail) - 1U);
-  }
-  if (ra8_time_init(cpuclk0_hz) != k_ra8_ok) {
-    internal_rc_panic_halt(s_msg_fail, (uint32_t)sizeof(s_msg_fail) - 1U);
-  }
-  if (ra8_board_uart_console_init((uint32_t)k_rc_uart_baud) != k_ra8_ok) {
+  const ra8_board_bringup_cfg_t bringup_cfg = {
+    .console_baud = (uint32_t)k_rc_uart_baud,
+  };
+  ra8_board_bringup_out_t bringup_out = {};
+  if (ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) {
     internal_rc_panic_halt(s_msg_fail, (uint32_t)sizeof(s_msg_fail) - 1U);
   }
 }

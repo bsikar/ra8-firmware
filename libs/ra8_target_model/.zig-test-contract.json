@@ -1,0 +1,15 @@
+{
+  "test_roots": [
+    "tests/target_model_test.zig"
+  ],
+  "covered_sources": [
+    "src/board.zig",
+    "src/bus.zig",
+    "src/device.zig",
+    "src/root.zig",
+    "src/seam_symbols.zig",
+    "src/sysc.zig",
+    "tests/target_model_test.zig"
+  ],
+  "minimum_tests": 5
+}

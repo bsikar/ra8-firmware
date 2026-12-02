@@ -56,6 +56,7 @@
 #include "ra8_box.h"
 #include "ra8_cgc.h"
 #include "ra8_display_pal.h"
+#include "ra8_display_pal_gfx.h"
 #include "ra8_display_pal_lcd.h"
 #include "ra8_err.h"
 #include "ra8_gfx.h"
@@ -555,14 +556,7 @@ static bool wd_panel_up(void)
   if (fb.pixels != (void*)s_framebuffer) {
     return false;
   }
-  const ra8_gfx_surface_t surface = {
-    .pixels       = fb.pixels,
-    .w            = fb.width_px,
-    .h            = fb.height_px,
-    .stride_bytes = fb.stride_bytes,
-    .fmt          = k_ra8_gfx_format_rgb565,
-  };
-  return (ra8_gfx_init_surface(&surface) == k_ra8_ok);
+  return (display_bind_gfx(&fb) == k_ra8_ok);
 }
 
 /** @brief Map a widget refresh hint to the display PAL refresh hint. */
@@ -668,18 +662,11 @@ static bool wd_selfcheck(uint32_t* crc0, uint16_t* d0, uint32_t* crc1, uint16_t*
 /** @brief Bring up clocks/MSTP/time and the console. */
 static void wd_setup_or_halt(void)
 {
-  uint32_t cpuclk0_hz = 0U;
-  if ((ra8_cgc_init() != k_ra8_ok) || (ra8_mstp_init() != k_ra8_ok)) {
-    wd_fail_halt(k_wd_msg_finit, (uint32_t)sizeof(k_wd_msg_finit) - 1U);
-  }
-  const fw_clock_module_t clk_core = {.kind = k_fw_clock_module_core, .index = 0U};
-  if (fw_clock_rate_for(ra8_board_clock(), clk_core, &cpuclk0_hz) != k_ra8_ok) {
-    wd_fail_halt(k_wd_msg_finit, (uint32_t)sizeof(k_wd_msg_finit) - 1U);
-  }
-  if (ra8_time_init(cpuclk0_hz) != k_ra8_ok) {
-    wd_fail_halt(k_wd_msg_finit, (uint32_t)sizeof(k_wd_msg_finit) - 1U);
-  }
-  if (ra8_board_uart_console_init((uint32_t)k_wd_uart_baud) != k_ra8_ok) {
+  const ra8_board_bringup_cfg_t bringup_cfg = {
+    .console_baud = (uint32_t)k_wd_uart_baud,
+  };
+  ra8_board_bringup_out_t bringup_out = {};
+  if (ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) {
     wd_fail_halt(k_wd_msg_finit, (uint32_t)sizeof(k_wd_msg_finit) - 1U);
   }
 }

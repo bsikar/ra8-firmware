@@ -17,9 +17,9 @@
  *   @code
  *   tools/mkfontimg/build/mkfontimg libs/ra8_fonts/Literata-Regular.ttf /tmp/font.img
  *   just apps::build sd_font_render
- *   tools/ra8_emulator/build/ra8_emulator \
+ *   tools/ra8_emulator/zig-out/bin/ra8_emulator \
  *     examples/ek_ra8d2/hw_validated/hil/sd_font_render/build/sd_font_render.elf \
- *     --sd /tmp/font.img --ppm /tmp/out.ppm
+ *     --sd /tmp/font.img --ms 5000 --frames-out /tmp/sfr_frames
  *   @endcode
  *
  * Flow:
@@ -48,6 +48,7 @@
 #include "ra8_boot_entry.h"
 #include "ra8_cgc.h"
 #include "ra8_display_pal.h"
+#include "ra8_display_pal_gfx.h"
 #include "ra8_display_pal_lcd.h"
 #include "ra8_err.h"
 #include "ra8_gfx.h"
@@ -185,7 +186,7 @@ volatile uint32_t g_sfr_heartbeat = 0U;
 /** @brief Halt forever with the red board LED on (fatal init error marker).
  *
  * @details Also floods the framebuffer a stage-coded gray so a ra8_emulator
- * @c --ppm snapshot (or a glance at the panel) reveals which bring-up stage
+ * @c --frames-out snapshot (or a glance at the panel) reveals which bring-up stage
  * failed without a debugger: low nibble of the stage code picks the level. */
 static void sfr_panic_halt(uint32_t stage)
 {
@@ -206,32 +207,19 @@ static void sfr_panic_halt(uint32_t stage)
 /** @brief Clocks, MSTP, SysTick, LEDs, then enable IRQs. */
 static void sfr_bringup_clocks(void)
 {
-  uint32_t cpuclk0_hz = 0U;
-  if (ra8_cgc_init() != k_ra8_ok) {
+  const ra8_board_bringup_cfg_t bringup_cfg = {
+    .leds_mask         = (uint32_t)k_ra8_board_bringup_led1 | (uint32_t)k_ra8_board_bringup_led3,
+    .enable_interrupts = true,
+  };
+  ra8_board_bringup_out_t bringup_out = {};
+  if (ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) {
     sfr_panic_halt(k_sfr_stage_boot);
   }
-  const fw_clock_module_t clk_core = {.kind = k_fw_clock_module_core, .index = 0U};
-  if (fw_clock_rate_for(ra8_board_clock(), clk_core, &cpuclk0_hz) != k_ra8_ok) {
-    sfr_panic_halt(k_sfr_stage_boot);
-  }
-  const fw_clock_module_t clk_spi = {
-      .kind = k_fw_clock_module_uart, .index = (uint8_t)k_ra8_board_clock_uart_pmod2};
+  const fw_clock_module_t clk_spi = {.kind  = k_fw_clock_module_uart,
+                                     .index = (uint8_t)k_ra8_board_clock_uart_pmod2};
   if (fw_clock_rate_for(ra8_board_clock(), clk_spi, &s_pclka_hz) != k_ra8_ok) {
     sfr_panic_halt(k_sfr_stage_boot);
   }
-  if (ra8_mstp_init() != k_ra8_ok) {
-    sfr_panic_halt(k_sfr_stage_boot);
-  }
-  if (ra8_time_init(cpuclk0_hz) != k_ra8_ok) {
-    sfr_panic_halt(k_sfr_stage_boot);
-  }
-  if (ra8_board_led_init(k_ra8_board_led_blue) != k_ra8_ok) {
-    sfr_panic_halt(k_sfr_stage_boot);
-  }
-  if (ra8_board_led_init(k_ra8_board_led_red) != k_ra8_ok) {
-    sfr_panic_halt(k_sfr_stage_boot);
-  }
-  ra8_isr_globals_enable();
 }
 
 /** @brief External SDRAM + GLCDC panel + ra8_gfx binding, row pitch included. */
@@ -247,13 +235,7 @@ static void sfr_bringup_panel(void)
   if (display_get_framebuffer(s_display, &s_fb) != k_ra8_ok) {
     sfr_panic_halt(k_sfr_stage_boot);
   }
-  if (ra8_gfx_init_surface(&(const ra8_gfx_surface_t){
-        .pixels       = s_fb.pixels,
-        .w            = s_fb.width_px,
-        .h            = s_fb.height_px,
-        .stride_bytes = s_fb.stride_bytes,
-        .fmt          = k_ra8_gfx_format_rgb565,
-      }) != k_ra8_ok) {
+  if (display_bind_gfx(&s_fb) != k_ra8_ok) {
     sfr_panic_halt(k_sfr_stage_boot);
   }
   (void)ra8_gfx_clear((uint32_t)k_sfr_paper_argb);
@@ -343,7 +325,7 @@ void main(void)
   sfr_render_or_halt();
 
   /* The page is rendered; GLCDC scans out the framebuffer continuously.
-   * ra8_emulator snapshots it via --ppm. Idle with a heartbeat that advances only
+   * ra8_emulator snapshots it via --frames-out. Idle with a heartbeat that advances only
    * on this success path -- the panic-halt loop does not bump it -- so a J-Link
    * memprobe gate proves the full SD-font render pipeline ran end to end. */
   while (1) {

@@ -83,6 +83,17 @@ ra8_add_zig_library(
   ra8_batt
 )
 
+# Freestanding manga translation library: TRN1 sidecars, TGL1 glossaries,
+# script selection, OCR preprocessing, overlay typesetting, and chapter jobs.
+ra8_add_zig_library(
+  NAME
+  ra8_translate
+  ZIG_ROOT
+  ${FW_ROOT}/libs/ra8_translate
+  LIBRARY_NAME
+  ra8_translate
+)
+
 # Fully migrated: hit-testing, the screen-id stack and the page cursor are Zig
 # now, so libs/ra8_ui/src has no .c left and the RA8_UI_SOURCES glob is gone
 # from library_sources.cmake and core_hal.cmake.
@@ -303,17 +314,28 @@ set(_ra8_modem_at_test_dir "${CMAKE_CURRENT_BINARY_DIR}/zig_libs/ra8_modem_at_te
 set(_ra8_modem_at_test_library
     "${_ra8_modem_at_test_dir}/lib/${CMAKE_STATIC_LIBRARY_PREFIX}ra8_modem_at_test_helpers${CMAKE_STATIC_LIBRARY_SUFFIX}"
 )
-add_custom_target(
-  ra8_modem_at_test_helpers_zig_library ALL
+file(
+  GLOB_RECURSE
+  _ra8_modem_at_test_helpers_sources
+  CONFIGURE_DEPENDS
+  "${FW_ROOT}/libs/ra8_modem_at/src/*.zig"
+  "${FW_ROOT}/libs/ra8_modem_at/build.zig"
+  "${FW_ROOT}/libs/ra8_modem_at/build.zig.zon"
+)
+_ra8_zig_cache_dirs(_ra8_modem_at_global_cache _ra8_modem_at_local_cache)
+add_custom_command(
+  OUTPUT "${_ra8_modem_at_test_library}"
   COMMAND
-    "${CMAKE_COMMAND}" -E env "ZIG_GLOBAL_CACHE_DIR=${_ra8_modem_at_test_dir}/global-cache"
-    "${ZIG_EXECUTABLE}" build -Dtest-helpers=true -Doptimize=Debug --prefix
-    "${_ra8_modem_at_test_dir}" --cache-dir "${_ra8_modem_at_test_dir}/cache"
+    "${CMAKE_COMMAND}" -E env
+    "ZIG_GLOBAL_CACHE_DIR=${_ra8_modem_at_global_cache}"
+    "${ZIG_EXECUTABLE}" build -Dtest-helpers=true -Doptimize=ReleaseSafe --prefix
+    "${_ra8_modem_at_test_dir}" --cache-dir "${_ra8_modem_at_local_cache}"
+  DEPENDS ${_ra8_modem_at_test_helpers_sources}
   WORKING_DIRECTORY "${FW_ROOT}/libs/ra8_modem_at"
-  BYPRODUCTS "${_ra8_modem_at_test_library}"
   COMMENT "Building test-only ra8_modem_at helper archive"
   VERBATIM
 )
+add_custom_target(ra8_modem_at_test_helpers_zig_library ALL DEPENDS "${_ra8_modem_at_test_library}")
 add_library(ra8_zig::ra8_modem_at_test_helpers STATIC IMPORTED GLOBAL)
 set_target_properties(
   ra8_zig::ra8_modem_at_test_helpers
@@ -321,6 +343,12 @@ set_target_properties(
              INTERFACE_INCLUDE_DIRECTORIES "${FW_ROOT}/libs/ra8_modem_at/inc;${FW_ROOT}/libs/ra8_modem_at/src"
 )
 add_dependencies(ra8_zig::ra8_modem_at_test_helpers ra8_modem_at_test_helpers_zig_library)
+# GNU ld scans static archives once left-to-right; wrap the entire migrated Zig
+# archive set in one rescan group so cyclic cross-archive edges (e.g.
+# ra8_io <-> ra8_hal/ra8_c6link and jof -> ra8_jpeg) resolve cleanly.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  link_libraries("-Wl,--start-group")
+endif()
 link_libraries(ra8_zig::ra8_modem_at_test_helpers)
 
 ra8_add_zig_library(
@@ -620,6 +648,182 @@ ra8_add_zig_library(
   ra8_xml
 )
 
+# The bounded XML reader is fully Zig: the decode half (RA8FW-1157), the
+# markup-scanning half (RA8FW-1158) and the DOCTYPE validator (RA8FW-1206)
+# all live behind inc/ra8_xml.h with no C source left in the tree.
+# The ra8_xml name is taken by the XML WRITER archive above, so
+# this one is ra8_xml_reader.
+ra8_add_zig_library(
+  NAME
+  ra8_xml_reader
+  ZIG_ROOT
+  ${FW_ROOT}/apps/shared_libs/xml
+  LIBRARY_NAME
+  xml_reader
+)
+
+# Host tests tree links the strict XML reader archive like the other migrated libraries.
+link_libraries(ra8_zig::ra8_xml_reader)
+
+
+# The epub decompression guard (RA8FW-1160) is Zig: the central-directory
+# entry cap and the declared-sizes check behind the unchanged C headers. The
+# epub open/close core (RA8FW-1162) is Zig too: the open/streamed-open/close
+# triple and the miniz plumbing behind the unchanged C headers. The chapter,
+# metadata, cover, manifest and glyph accessors (RA8FW-1163) are Zig as
+# well: apps/shared_libs/epub/src has no epub_zip_guard.c, epub_fs.c,
+# epub_open.c, epub_chapter.c, epub_entry.c, epub_xml_toc.c or
+# epub_miniz_alloc.c or epub_img_tiles.c left: the whole epub library is
+# Zig behind the unchanged headers.
+ra8_add_zig_library(
+  NAME
+  ra8_epub
+  ZIG_ROOT
+  ${FW_ROOT}/apps/shared_libs/epub
+  LIBRARY_NAME
+  ra8_epub
+)
+
+# The ra8_fs -> epub streamed-open bridge (RA8FW-1161) is Zig in its own
+# archive so a core-only epub consumer never pulls the bridge's ra8_fs
+# externs: members are pulled only when something calls the streamed-fs
+# open, which is the __has_include("ra8_fs.h") gate the C TU expressed.
+# apps/shared_libs/epub/src has no epub_fs.c left.
+
+ra8_add_zig_library(
+  NAME
+  ra8_epub_fs
+  ZIG_ROOT
+  ${FW_ROOT}/apps/shared_libs/epub
+  LIBRARY_NAME
+  ra8_epub_fs
+)
+
+# The epub open/close core (RA8FW-1162) ships as its own archive for the
+# same pull granularity as the fs bridge: its externs (miniz, the miniz
+# arena, the XML shim, the policy preflight and the guard exports) only
+# load when a consumer references the open/close entry points.
+ra8_add_zig_library(
+  NAME
+  ra8_epub_open
+  ZIG_ROOT
+  ${FW_ROOT}/apps/shared_libs/epub
+  LIBRARY_NAME
+  ra8_epub_open
+)
+
+# The chapter/metadata/cover/manifest/glyph accessors (RA8FW-1163) ship as
+# their own archive for the same pull granularity: their externs (the miniz
+# reader trio and the stb_truetype family) only load when a consumer reads
+# chapter or glyph data.
+ra8_add_zig_library(
+  NAME
+  ra8_epub_chapter
+  ZIG_ROOT
+  ${FW_ROOT}/apps/shared_libs/epub
+  LIBRARY_NAME
+  ra8_epub_chapter
+)
+
+# The host tests tree links the chapter/metadata accessor archive like the
+# other migrated libraries: C consumers of the epub facade (rabook_compile,
+# reflow) reference the epub_* accessors through ra8_core_hal.
+link_libraries(ra8_zig::ra8_epub_chapter)
+
+# The strict bounded container/OPF XML consumers (RA8FW-1164) ship as their
+# own archive for the same pull granularity: their externs (the XML reader
+# family) only load when a consumer parses EPUB container/OPF XML.
+ra8_add_zig_library(
+  NAME
+  ra8_epub_xml
+  ZIG_ROOT
+  ${FW_ROOT}/apps/shared_libs/epub
+  LIBRARY_NAME
+  ra8_epub_xml
+)
+# The bounded NCX/nav TOC consumers (RA8FW-1166) ship as their own archive
+# for the same pull granularity: their externs (the shim helpers and the XML
+# reader family) only load when a consumer parses EPUB navigation XML.
+ra8_add_zig_library(
+  NAME
+  ra8_epub_toc
+  ZIG_ROOT
+  ${FW_ROOT}/apps/shared_libs/epub
+  LIBRARY_NAME
+  ra8_epub_toc
+)
+# The miniz arena allocator (RA8FW-1167) ships as its own archive for the same
+# pull granularity: its exports (the arena lifecycle and the three miniz
+# callbacks) only load when a consumer wires them through m_pAlloc_opaque.
+ra8_add_zig_library(
+  NAME
+  ra8_epub_miniz
+  ZIG_ROOT
+  ${FW_ROOT}/apps/shared_libs/epub
+  LIBRARY_NAME
+  ra8_epub_miniz
+)
+
+# Host tests tree links the epub miniz-arena archive: its arena externs back the epub accessors.
+link_libraries(ra8_zig::ra8_epub_miniz)
+
+# The zoom facade is fully Zig behind the unchanged C ABI (RA8FW-1256,
+# 1259, 1260, 1261): apps/shared_libs/zoom/src has no first-party C left,
+# so nothing of it globs into RA8_ZOOM_SOURCES anymore. The archive
+# supplies zoom_view_* and priv_zoom_axis, so the ereader zoom test links
+# the production viewport instead of a stub.
+ra8_add_zig_library(
+  NAME
+  zoom
+  ZIG_ROOT
+  ${FW_ROOT}/apps/shared_libs/zoom
+  LIBRARY_NAME
+  zoom
+)
+link_libraries(ra8_zig::zoom)
+
+# The import-time transcode wiring (RA8FW-1193) ships as its own archive for
+# the same pull granularity: its externs (the entry cursor quartet, the binder
+# registration pair and jof_produce) only load when a consumer calls
+# epub_tile_binder_import. The C TU's __has_include emptiness contract is
+# preserved at the link rather than re-expressed: an epub-only app that never
+# links jof never pulls this member.
+ra8_add_zig_library(
+  NAME
+  ra8_epub_img_import
+  ZIG_ROOT
+  ${FW_ROOT}/apps/shared_libs/epub
+  LIBRARY_NAME
+  ra8_epub_img_import
+)
+
+# The tile binder + reflow <img> loader (RA8FW-1194) ships as its own archive
+# for the same pull granularity: its externs (the entry trio,
+# epub_get_resource, the jof pair and the tile-cache quartet) only load when
+# a consumer calls the binder or the loader. The C TU's __has_include
+# emptiness contract is preserved at the link rather than re-expressed: an
+# epub-only app that never links jof never pulls this member.
+ra8_add_zig_library(
+  NAME
+  ra8_epub_img_tiles
+  ZIG_ROOT
+  ${FW_ROOT}/apps/shared_libs/epub
+  LIBRARY_NAME
+  ra8_epub_img_tiles
+)
+
+# The bounded ZIP-entry reader (RA8FW-1165) ships as its own archive for
+# the same pull granularity: its externs (the streamed-entry reader) only
+# load when a consumer extracts entry bytes.
+ra8_add_zig_library(
+  NAME
+  ra8_epub_entry
+  ZIG_ROOT
+  ${FW_ROOT}/apps/shared_libs/epub
+  LIBRARY_NAME
+  ra8_epub_entry
+)
+
 # Fully migrated: the URL and peer-address safety policy behind
 # inc/ra8_net_urlguard.h is Zig, so libs/ra8_net_policy/src has no .c left.
 # Like ra8_xml this library sat in BOTH wiring worlds: RA8_NET_POLICY_SOURCES
@@ -697,6 +901,46 @@ ra8_add_zig_library(
   LIBRARY_NAME
   ra8_imgdec
 )
+
+# RA8FW-1212: the reflow parse entry point (src/reflow_parse.c) is Zig now.
+# src/reflow_parse_abi.zig owns the public reflow_parse_xhtml behind the
+# unchanged headers in inc/; the tokenizer it dispatches into stays C
+# (reflow_tokenize.c) and provides the extern priv_reflow_xml_walk.
+# tests/reflow/src/test_reflow_parse.c keeps testing the archive from the
+# outside through inc/reflow_api.h.
+# RA8FW-1263: when the LiteHTML v2 engine is linked it owns the core reflow
+# ABI, so the archive is built with -Dreflow-v2-engine=true and keeps only
+# the auxiliary seams; the default (v1) build keeps every export.
+set(_ra8_reflow_zig_opts "")
+if(REFLOW_USE_LITEHTML)
+  list(APPEND _ra8_reflow_zig_opts "-Dreflow-v2-engine=true")
+endif()
+ra8_add_zig_library(
+  NAME
+  ra8_reflow_parse
+  ZIG_ROOT
+  ${FW_ROOT}/apps/shared_libs/reflow
+  LIBRARY_NAME
+  ra8_reflow_parse
+  ZIG_OPTIONS
+  ${_ra8_reflow_zig_opts}
+)
+
+# RA8FW-1242: the streamed wire decoding + canonical layout validation for a
+# .rabook (book_stream_wire.c, book_chunked.c, book_stream.c) is Zig now
+# (src/book_stream_wire.zig, src/book_chunked.zig, src/book_stream.zig,
+# archive ra8_book) behind the unchanged priv_book_stream_* declarations in
+# src/book_stream_internal.h. book.c stays C and calls the archive, and the
+# strict book-stream suites keep testing it from outside.
+ra8_add_zig_library(
+  NAME
+  ra8_book
+  ZIG_ROOT
+  ${FW_ROOT}/apps/shared_libs/book
+  LIBRARY_NAME
+  ra8_book
+)
+link_libraries(ra8_zig::ra8_book)
 
 # Fully migrated: the key vault behind inc/key_vault.h,
 # the entropy read behind src/secure_trng_internal.h, the OTA bank commit
@@ -804,6 +1048,19 @@ ra8_add_zig_library(
   ${FW_ROOT}/libs/ra8_c6link
   LIBRARY_NAME
   ra8_c6link
+  # The ported facade encodes/decodes the vendored esp-hosted Rpc protobuf
+  # message, so every consumer of the archive also needs the generated codec
+  # and the protobuf-c runtime (RA8FW-1268: previously only the hand-registered
+  # c6link/wifi suites compiled them, and the other ~1,400 consumers failed to
+  # link).
+  SOUP_SOURCES
+  ${RA8_ESP_HOSTED_HOST_DIR}/common/proto/esp_hosted_rpc.pb-c.c
+  ${RA8_PROTOBUF_C_DIR}/protobuf-c/protobuf-c.c
+  SOUP_INCLUDE_DIRS
+  ${RA8_ESP_HOSTED_HOST_DIR}/common
+  ${RA8_ESP_HOSTED_HOST_DIR}/common/transport
+  ${RA8_ESP_HOSTED_HOST_DIR}/common/proto
+  ${RA8_PROTOBUF_C_DIR}
 )
 
 # Partly migrated (RA8FW-497): ported ra8_hal units, beside its remaining C.
@@ -837,6 +1094,26 @@ ra8_add_zig_library(
   ra8_fs
 )
 
+# The zero-heap WebP decode facade (RA8FW-1209): the facade impl is Zig
+# (src/ra8_webp_abi.zig + the imgdec adapter) behind the unchanged
+# inc/ra8_webp.h ABI; the vendored libwebp TUs it drives still compile on
+# the C side, inside ra8_core_hal.
+ra8_add_zig_library(
+  NAME
+  webp
+  ZIG_ROOT
+  ${FW_ROOT}/apps/shared_libs/webp
+  LIBRARY_NAME
+  webp
+)
+ra8_add_zig_library(
+  NAME
+  vfs_compress
+  ZIG_ROOT
+  ${FW_ROOT}/apps/shared_libs/compress
+  LIBRARY_NAME
+  vfs_compress
+)
 include(${CMAKE_CURRENT_LIST_DIR}/zig_link_order.cmake)
 
 # Fully migrated: the `ra8_imgdec` backend (inc/ra8_jpeg_imgdec.h) moved
@@ -892,21 +1169,42 @@ ra8_add_zig_library(
 )
 link_libraries(ra8_zig::ra8_core)
 
+ra8_add_zig_library(
+  NAME
+  ra8_arch
+  ZIG_ROOT
+  ${FW_ROOT}/arch/armv8m
+  LIBRARY_NAME
+  ra8_arch
+)
+link_libraries(ra8_zig::ra8_arch)
+
 set(_ra8_core_prefixed_dir "${CMAKE_CURRENT_BINARY_DIR}/zig_libs/ra8_core_freestanding_prefixed")
 set(_ra8_core_prefixed_library
     "${_ra8_core_prefixed_dir}/lib/${CMAKE_STATIC_LIBRARY_PREFIX}ra8_core${CMAKE_STATIC_LIBRARY_SUFFIX}"
 )
-add_custom_target(
-  ra8_core_freestanding_prefixed_zig_library ALL
+file(
+  GLOB_RECURSE
+  _ra8_core_prefixed_sources
+  CONFIGURE_DEPENDS
+  "${FW_ROOT}/libs/ra8_core/src/*.zig"
+  "${FW_ROOT}/libs/ra8_core/build.zig"
+  "${FW_ROOT}/libs/ra8_core/build.zig.zon"
+)
+_ra8_zig_cache_dirs(_ra8_prefixed_global_cache _ra8_prefixed_local_cache)
+add_custom_command(
+  OUTPUT "${_ra8_core_prefixed_library}"
   COMMAND
-    "${CMAKE_COMMAND}" -E env "ZIG_GLOBAL_CACHE_DIR=${_ra8_core_prefixed_dir}/global-cache"
-    "${ZIG_EXECUTABLE}" build -Dabi-prefix=ra8_ -Doptimize=Debug --prefix
-    "${_ra8_core_prefixed_dir}" --cache-dir "${_ra8_core_prefixed_dir}/cache"
+    "${CMAKE_COMMAND}" -E env
+    "ZIG_GLOBAL_CACHE_DIR=${_ra8_prefixed_global_cache}"
+    "${ZIG_EXECUTABLE}" build -Dabi-prefix=ra8_ -Doptimize=ReleaseSafe --prefix
+    "${_ra8_core_prefixed_dir}" --cache-dir "${_ra8_prefixed_local_cache}"
+  DEPENDS ${_ra8_core_prefixed_sources}
   WORKING_DIRECTORY "${FW_ROOT}/libs/ra8_core"
-  BYPRODUCTS "${_ra8_core_prefixed_library}"
   COMMENT "Building ra8_ prefixed ra8_core archive for test_ra8_freestanding"
   VERBATIM
 )
+add_custom_target(ra8_core_freestanding_prefixed_zig_library ALL DEPENDS "${_ra8_core_prefixed_library}")
 add_library(ra8_zig::ra8_core_freestanding_prefixed STATIC IMPORTED GLOBAL)
 set_target_properties(
   ra8_zig::ra8_core_freestanding_prefixed
@@ -926,17 +1224,26 @@ set(_ra8p1_prefixed_dir "${CMAKE_CURRENT_BINARY_DIR}/zig_libs/ra8_board_ra8p1_pr
 set(_ra8p1_prefixed_library
     "${_ra8p1_prefixed_dir}/lib/${CMAKE_STATIC_LIBRARY_PREFIX}ra8_board_ra8p1${CMAKE_STATIC_LIBRARY_SUFFIX}"
 )
-add_custom_target(
-  ra8_board_ra8p1_prefixed_zig_library ALL
+file(
+  GLOB_RECURSE
+  _ra8p1_prefixed_sources
+  CONFIGURE_DEPENDS
+  "${FW_ROOT}/libs/ra8_board_ra8p1/src/*.zig"
+  "${FW_ROOT}/libs/ra8_board_ra8p1/build.zig"
+  "${FW_ROOT}/libs/ra8_board_ra8p1/build.zig.zon"
+)
+add_custom_command(
+  OUTPUT "${_ra8p1_prefixed_library}"
   COMMAND
-    "${CMAKE_COMMAND}" -E env "ZIG_GLOBAL_CACHE_DIR=${_ra8p1_prefixed_dir}/global-cache"
-    "${ZIG_EXECUTABLE}" build -Dabi-prefix=ra8p1_test_ -Doptimize=Debug --prefix
-    "${_ra8p1_prefixed_dir}" --cache-dir "${_ra8p1_prefixed_dir}/cache"
+    "${CMAKE_COMMAND}" -E env "ZIG_GLOBAL_CACHE_DIR=${_ra8_prefixed_global_cache}"
+    "${ZIG_EXECUTABLE}" build -Dabi-prefix=ra8p1_test_ -Doptimize=ReleaseSafe --prefix
+    "${_ra8p1_prefixed_dir}" --cache-dir "${_ra8_prefixed_local_cache}"
+  DEPENDS ${_ra8p1_prefixed_sources}
   WORKING_DIRECTORY "${FW_ROOT}/libs/ra8_board_ra8p1"
-  BYPRODUCTS "${_ra8p1_prefixed_library}"
   COMMENT "Building ra8p1_test_ prefixed ra8_board_ra8p1 archive for test_ra8_board_ra8p1_cov"
   VERBATIM
 )
+add_custom_target(ra8_board_ra8p1_prefixed_zig_library ALL DEPENDS "${_ra8p1_prefixed_library}")
 add_library(ra8_zig::ra8_board_ra8p1_prefixed STATIC IMPORTED GLOBAL)
 set_target_properties(
   ra8_zig::ra8_board_ra8p1_prefixed
@@ -944,3 +1251,90 @@ set_target_properties(
              INTERFACE_INCLUDE_DIRECTORIES "${FW_ROOT}/libs/ra8_board_ra8p1/inc"
 )
 add_dependencies(ra8_zig::ra8_board_ra8p1_prefixed ra8_board_ra8p1_prefixed_zig_library)
+ra8_add_zig_library(
+  NAME
+  jof
+  ZIG_ROOT
+  ${FW_ROOT}/apps/shared_libs/jof
+  LIBRARY_NAME
+  jof
+)
+link_libraries(ra8_zig::jof)
+
+# Fully migrated: the scroll engine (geometry, scroll/fling state machine,
+# directional prefetch, band composite) is Zig now, so
+# apps/shared_libs/longstrip/src has no .c left and the LONGSTRIP_SOURCES glob
+# is gone from library_sources.cmake and core_hal.cmake. Its JOF reads and
+# tile-cache calls run through the C ABI, so the ra8_zig::jof and ra8_mem
+# objects it was linked beside supply them exactly as before.
+ra8_add_zig_library(
+  NAME
+  longstrip
+  ZIG_ROOT
+  ${FW_ROOT}/apps/shared_libs/longstrip
+  LIBRARY_NAME
+  longstrip
+)
+link_libraries(ra8_zig::longstrip)
+ra8_add_zig_library(
+  NAME
+  compress
+  ZIG_ROOT
+  ${FW_ROOT}/apps/shared_libs/compress
+  LIBRARY_NAME
+  compress
+)
+link_libraries(ra8_zig::compress)
+
+# unarch's implementation is the five ABI-split Zig archives (io, tar, gzip,
+# xz, xz_pool; RA8FW-1196/1197/1199/1202). RA8FW-1204 flipped the CMake app
+# path onto them and deleted the tar / gzip C; RA8FW-1205 deleted the xz
+# wrapper C too, so every unarch entry point the host world calls lives in
+# these archives now (the only first-party C left in unarch/src is the
+# test-fixture accessor stub, which nothing here links). Each registration
+# rebuilds the same build.zig under its own prefix, matching how the app path
+# registers them.
+ra8_add_zig_library(
+  NAME
+  unarch_io
+  ZIG_ROOT
+  ${FW_ROOT}/apps/shared_libs/unarch
+  LIBRARY_NAME
+  unarch_io
+)
+ra8_add_zig_library(
+  NAME
+  unarch_tar
+  ZIG_ROOT
+  ${FW_ROOT}/apps/shared_libs/unarch
+  LIBRARY_NAME
+  unarch_tar
+)
+ra8_add_zig_library(
+  NAME
+  unarch_gzip
+  ZIG_ROOT
+  ${FW_ROOT}/apps/shared_libs/unarch
+  LIBRARY_NAME
+  unarch_gzip
+)
+ra8_add_zig_library(
+  NAME
+  unarch_xz
+  ZIG_ROOT
+  ${FW_ROOT}/apps/shared_libs/unarch
+  LIBRARY_NAME
+  unarch_xz
+)
+ra8_add_zig_library(
+  NAME
+  unarch_xz_pool
+  ZIG_ROOT
+  ${FW_ROOT}/apps/shared_libs/unarch
+  LIBRARY_NAME
+  unarch_xz_pool
+)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  link_libraries("-Wl,--end-group")
+endif()
+

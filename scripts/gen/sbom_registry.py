@@ -60,6 +60,7 @@ PROV_OPEN_ASSET = "open-asset-versioned"  # cleared open asset (OFL font); versi
 UPSTREAM_GIT = "git"
 UPSTREAM_ARCHIVE = "archive"
 
+
 @dataclass(frozen=True)
 class Component:
     """One SOUP or bundled-asset record.
@@ -290,7 +291,10 @@ REGISTRY: tuple[Component, ...] = (
         url="https://github.com/apache/mynewt-nimble",
         path="build.zig.zon",
         provenance=PROV_DEP_PINNED,
-        description="Bluetooth 5.4 host + controller stack (staged, not linked).",
+        description=(
+            "Bluetooth 5.4 host stack linked into BLE apps over ThreadX and "
+            "ra8_ble via port/nimble/."
+        ),
         purl="pkg:github/apache/mynewt-nimble@a7a156f28954819e158b62dd613008f22f9cf73b",
         spdx="Apache-2.0",
         license_note="Ships its own NOTICE (Apache-2.0 section 4(d)).",
@@ -670,7 +674,7 @@ REGISTRY: tuple[Component, ...] = (
         license_note="BSD-2-Clause (upstream LICENSE); distinct upstream from esp-hosted.",
         upstream_commit="abc67a11c6db271bedbb9f58be85d6f4e2ea8389",
         upstream_ref="abc67a11c6db271bedbb9f58be85d6f4e2ea8389",
-        dep_pin_spec="N-V-__8AAMeECgBRiKccCTAGJTRwB5LP6QVHDxHj_SQxBofe",
+        dep_pin_spec="N-V-__8AAD2FCgB9sNw2LD-T5l6Byr2jcJgH_fWbbT0DBR0C",
         modified=True,
         extra_notes=(
             "Nested component: upstream esp-hosted-mcu carries protobuf-c as a "
@@ -679,10 +683,10 @@ REGISTRY: tuple[Component, ...] = (
             "its own registry entry and its own OSV commit query rather than "
             "hiding inside the esp-hosted aggregate hash.",
             "NOT vendored: pinned in build.zig.zon as the bsikar/protobuf-c fork "
-            "at c61bb2e3 (branch ra8-abc67a11): upstream abc67a11 plus one commit "
-            "that routes target-build assertions through the RA8 policy and makes "
-            "the system allocator fail closed. That commit is the whole local "
-            "patch; it used to live in docs/sbom/patches/protobuf-c.",
+            "at 838ea1bd (branch ra8-abc67a11): upstream abc67a11 plus two commits "
+            "(c61bb2e3 routing target assertions/allocator through RA8 policy, "
+            "and 838ea1bd fixing four UBSan decode-path UB sites found by "
+            "fuzz_ra8_c6link_rpc). Used to live in docs/sbom/patches/protobuf-c.",
             "Only the runtime is used: protobuf-c/protobuf-c.c and .h. The protoc-c code "
             "generator, build system and tests are a host-side C++ toolchain and "
             "are not vendored; the generated esp_hosted_rpc.pb-c.c ships "
@@ -770,11 +774,15 @@ REGISTRY: tuple[Component, ...] = (
         upstream_ref="version_2_37",
         spdx="Bitstream-Vera",
         license_file="libs/ra8_fonts/DejaVu-LICENSE.txt",
-        copyright="Copyright (c) 2003 by Bitstream, Inc. All Rights Reserved. DejaVu changes are in public domain.",
+        copyright=(
+            "Copyright (c) 2003 by Bitstream, Inc. All Rights Reserved. "
+            "DejaVu changes are in public domain."
+        ),
         extra_notes=(
             "The regular and bold DejaVu Sans TTF sources are renamed "
-            "RA8UISans-Regular.ttf and RA8UISans-Bold.ttf. The Bitstream Vera notice allows redistribution and "
-            "requires modified fonts to use names that do not contain Bitstream or Vera.",
+            "RA8UISans-Regular.ttf and RA8UISans-Bold.ttf. The Bitstream Vera "
+            "notice allows redistribution and requires modified fonts to use "
+            "names that do not contain Bitstream or Vera.",
             "The 38 px and 68 px Latin-1 and the 120 px clock glyph atlases are "
             "deterministically generated from these sources plus Literata using "
             "scripts/gen/display_atlases.py; the generated tables are in "

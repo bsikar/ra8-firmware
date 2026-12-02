@@ -3,7 +3,7 @@
 #
 # Storage tests that link a standalone subset rather than ra8_core_hal.
 #
-# exFAT links ONLY ra8_fs_fat.c (no ra8_core_hal means no ra8_time weak-extern,
+# exFAT links the Zig ra8_fs archive (no ra8_core_hal means no ra8_time weak-extern,
 # so it builds on macOS and Linux alike); the cache-store pair builds its own
 # sources plus the vendored LevelX NOR driver. Each also owns a fixture or a
 # custom command, which is why none of them can come from the auto-glob.
@@ -38,9 +38,8 @@ add_custom_target(
 # only the FAT driver -- no ra8_core_hal -> no ra8_time weak-extern).
 #
 # The UTF codec is Zig now (RA8FW-747) and comes from the ra8_fs archive.
-file(GLOB RA8_FS_FAT_TU_SOURCES CONFIGURE_DEPENDS ${FW_ROOT}/libs/ra8_fs/src/ra8_fs_fat*.c)
 add_executable(
-  test_ra8_fs_exfat ${CMAKE_CURRENT_SOURCE_DIR}/host/src/exfat_fs_test.c ${RA8_FS_FAT_TU_SOURCES}
+  test_ra8_fs_exfat ${CMAKE_CURRENT_SOURCE_DIR}/host/src/exfat_fs_test.c
 )
 add_dependencies(test_ra8_fs_exfat ra8_exfat_fixture)
 # The library lock left ra8_fs_fat_lock.c for the ra8_fs archive (RA8FW-724).
@@ -48,7 +47,7 @@ target_link_libraries(test_ra8_fs_exfat PRIVATE ra8_zig::ra8_fs)
 target_compile_options(test_ra8_fs_exfat PRIVATE -Wall -Wextra)
 target_include_directories(
   test_ra8_fs_exfat PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/support/inc ${FW_ROOT}/libs/ra8_fs/inc
-                            ${FW_ROOT}/libs/ra8_core/inc ${FW_ROOT}/libs/ra8_hal/inc
+                            ${FW_ROOT}/libs/ra8_core/inc ${FW_ROOT}/soc/ra8/inc ${FW_ROOT}/libs/ra8_hal/inc
 )
 target_compile_definitions(test_ra8_fs_exfat PRIVATE RA8_EXFAT_FIXTURE="${RA8_EXFAT_FIXTURE_IMG}")
 add_test(NAME test_ra8_fs_exfat COMMAND test_ra8_fs_exfat)
@@ -94,7 +93,7 @@ target_include_directories(
           ${FW_ROOT}/libs/ra8_cache_store/inc
           ${FW_ROOT}/libs/ra8_cache_store/src
           ${FW_ROOT}/libs/ra8_core/inc
-          ${FW_ROOT}/libs/ra8_hal/inc
+          ${FW_ROOT}/soc/ra8/inc ${FW_ROOT}/libs/ra8_hal/inc
           ${FW_ROOT}/libs/ra8_mem/inc
           ${_ra8_levelx_dir}/common/inc
           ${CMAKE_CURRENT_SOURCE_DIR}/mocks/inc
@@ -128,11 +127,78 @@ target_include_directories(
           ${FW_ROOT}/port/levelx/inc
           ${FW_ROOT}/libs/ra8_fs/inc
           ${FW_ROOT}/libs/ra8_core/inc
-          ${FW_ROOT}/libs/ra8_hal/inc
+          ${FW_ROOT}/soc/ra8/inc ${FW_ROOT}/libs/ra8_hal/inc
           ${_ra8_levelx_dir}/common/inc
           ${CMAKE_CURRENT_SOURCE_DIR}/mocks/inc
 )
 add_test(NAME test_lx_fs_backend COMMAND test_lx_fs_backend)
+
+# ---------------------------------------------------------------------------
+# test_lx_fs_vfs_e2e: the full on-device storage path in one binary -- RAM NOR
+# fake -> vendored LevelX (LX_STANDALONE_ENABLE) -> port/levelx lx_fs_backend
+# -> first-party ra8_fs FAT12 -> ra8_io_vfs named mount -> the fw_if_fs_ra8_vfs
+# adapter -> the portable fw_if_fs_* reader surface (mkdir, create, byte-exact
+# read-back, stat, listdir, directory cursor, space, staged transaction publish
+# and abort, unlink/rmdir, clean unmount). The middle layers have their own
+# focused tests; this one connects the far ends, the composition root the
+# reader binds. LevelX and the fake driver put it outside the ra8_add_test()
+# auto-glob.
+# ---------------------------------------------------------------------------
+add_executable(
+  test_lx_fs_vfs_e2e
+  ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_lx_fs_vfs_e2e.c
+  ${FW_ROOT}/port/levelx/src/lx_fs_backend.c
+  ${RA8_LEVELX_NOR_STANDALONE}
+  ${CMAKE_CURRENT_SOURCE_DIR}/mocks/src/lx_nor_fake_ram.c
+  $<TARGET_OBJECTS:ra8_core_hal>
+)
+set_target_properties(test_lx_fs_vfs_e2e PROPERTIES LINKER_LANGUAGE CXX)
+target_compile_definitions(test_lx_fs_vfs_e2e PRIVATE LX_STANDALONE_ENABLE)
+target_compile_options(test_lx_fs_vfs_e2e PRIVATE -Wall -Wextra)
+target_include_directories(
+  test_lx_fs_vfs_e2e
+  PRIVATE ${RA8_TEST_SHARED_INCLUDE_DIRS}
+          ${FW_ROOT}/port/levelx/inc
+          ${FW_ROOT}/libs/ra8_fs/inc
+          ${FW_ROOT}/libs/ra8_io/inc
+          ${FW_ROOT}/libs/if/inc
+          ${FW_ROOT}/libs/if_ra8_vfs/inc
+          ${FW_ROOT}/libs/ra8_core/inc
+          ${FW_ROOT}/soc/ra8/inc ${FW_ROOT}/libs/ra8_hal/inc
+          ${_ra8_levelx_dir}/common/inc
+          ${CMAKE_CURRENT_SOURCE_DIR}/mocks/inc
+)
+add_test(NAME test_lx_fs_vfs_e2e COMMAND test_lx_fs_vfs_e2e)
+
+# ---------------------------------------------------------------------------
+# test_vfs_port_demo_consumer: the vfs_port_demo example's binding legs on the
+# host, RA8FW-1009's consumer leg. The board app stands up a RAM block device,
+# formats it FAT12, mounts it as the ra8_io_vfs name `ram` and binds it into
+# the fw_if_fs_ra8_vfs adapter; this test walks the same seven legs (caps
+# honesty, round trip, directory cursor, staged create_new publish + refusal,
+# traversal guard, clean unwind) byte for byte, so every binding path the app
+# runs is asserted where CI can see it. The demo's constants are mirrored on
+# purpose: it is the binding recipe. Registered by hand like the e2e above so
+# it can carry the ra8_core_hal objects the Zig-backed chain resolves through.
+# ---------------------------------------------------------------------------
+add_executable(
+  test_vfs_port_demo_consumer
+  ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_vfs_port_demo_consumer.c
+  $<TARGET_OBJECTS:ra8_core_hal>
+)
+set_target_properties(test_vfs_port_demo_consumer PROPERTIES LINKER_LANGUAGE CXX)
+target_compile_options(test_vfs_port_demo_consumer PRIVATE -Wall -Wextra)
+target_include_directories(
+  test_vfs_port_demo_consumer
+  PRIVATE ${RA8_TEST_SHARED_INCLUDE_DIRS}
+          ${FW_ROOT}/libs/ra8_fs/inc
+          ${FW_ROOT}/libs/ra8_io/inc
+          ${FW_ROOT}/libs/if/inc
+          ${FW_ROOT}/libs/if_ra8_vfs/inc
+          ${FW_ROOT}/libs/ra8_core/inc
+          ${FW_ROOT}/soc/ra8/inc ${FW_ROOT}/libs/ra8_hal/inc
+)
+add_test(NAME test_vfs_port_demo_consumer COMMAND test_vfs_port_demo_consumer)
 
 # ---------------------------------------------------------------------------
 # test_cache_store_demo: the ra8_cache_store_demo example core on the host.
@@ -175,7 +241,7 @@ target_include_directories(
           # instead of a clang-diagnostic-error. The extra dirs are harmless to the
           # actual test build.
           ${FW_ROOT}/libs/ra8_core/inc
-          ${FW_ROOT}/libs/ra8_hal/inc
+          ${FW_ROOT}/soc/ra8/inc ${FW_ROOT}/libs/ra8_hal/inc
           ${FW_ROOT}/libs/ra8_net_pal/inc
           ${FW_ROOT}/libs/ra8_modem_at/inc
           ${FW_ROOT}/libs/ra8_usb_pal/inc

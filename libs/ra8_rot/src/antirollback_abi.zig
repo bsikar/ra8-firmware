@@ -47,9 +47,16 @@ extern fn ra8_flash_extra_mram_write(mram_addr: u32, src: [*]const u8, len: u32)
 
 /// Order the probe's accesses against the flag writes around them. The
 /// instructions only exist on the target, and the host build of this archive
-/// links the C suite, so the barrier compiles away there.
+/// links the C suite, so the barrier compiles away there. Each freestanding
+/// arch gets its own full barrier: `dsb`/`isb` on Arm, `fence iorw, iorw` on
+/// RV32.
 fn barrier() void {
-    if (comptime !off_target) asm volatile ("dsb 0xF\n isb 0xF\n" ::: .{ .memory = true });
+    if (comptime !off_target) {
+        switch (builtin.cpu.arch) {
+            .riscv32 => asm volatile ("fence iorw, iorw" ::: .{ .memory = true }),
+            else => asm volatile ("dsb 0xF\n isb 0xF\n" ::: .{ .memory = true }),
+        }
+    }
 }
 
 /// Mirrors `ra8_rot_antirollback_store_t`: two function pointers, either of
@@ -152,7 +159,7 @@ export fn ra8_rot_antirollback_check(image_version: u32, stored_min_version: u32
     return Err.ok;
 }
 
-export fn ra8_rot_antirollback_verify(store: ?*const Store, image_version: u32) u16 {
+fn verifyWithPolicy(store: ?*const Store, image_version: u32, commit_floor: bool) u16 {
     const s = store orelse {
         ra8_log_emit_error(tag, "anti-rollback: store is NULL");
         return Err.null_ptr;
@@ -161,10 +168,13 @@ export fn ra8_rot_antirollback_verify(store: ?*const Store, image_version: u32) 
         ra8_log_emit_error(tag, "anti-rollback: store->read is NULL");
         return Err.null_ptr;
     };
-    const commit = s.commit orelse {
-        ra8_log_emit_error(tag, "anti-rollback: store->commit is NULL");
-        return Err.null_ptr;
-    };
+    const commit: *const fn (new_version: u32) callconv(.c) u16 = if (commit_floor)
+        s.commit orelse {
+            ra8_log_emit_error(tag, "anti-rollback: store->commit is NULL");
+            return Err.null_ptr;
+        }
+    else
+        undefined;
 
     // A read fault is default-deny: without a floor there is nothing to
     // enforce the policy against.
@@ -181,14 +191,24 @@ export fn ra8_rot_antirollback_verify(store: ?*const Store, image_version: u32) 
         return policy_err;
     }
 
-    // Accepted: advance the durable counter. A commit fault is default-deny
-    // too, so a floor that could not be written never launches.
+    if (!commit_floor) return Err.ok;
+
+    // Confirmed launch accepted: advance the durable counter. A commit fault is
+    // default-deny too, so a floor that could not be written never launches.
     const commit_err = commit(image_version);
     if (commit_err != Err.ok) {
         ra8_log_emit_error(tag, "anti-rollback: counter commit failed");
         return commit_err;
     }
     return Err.ok;
+}
+
+export fn ra8_rot_antirollback_verify(store: ?*const Store, image_version: u32) u16 {
+    return verifyWithPolicy(store, image_version, true);
+}
+
+export fn ra8_rot_antirollback_verify_no_commit(store: ?*const Store, image_version: u32) u16 {
+    return verifyWithPolicy(store, image_version, false);
 }
 
 export fn ra8_rot_antirollback_default_store() *const Store {

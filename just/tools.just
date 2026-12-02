@@ -45,7 +45,7 @@ build_one tool:
 
 # Build the native macOS/POSIX document viewer
 viewer:
-    bash scripts/builders/host_cmake.sh tools/rabook_viewer tools/rabook_viewer/build -DCMAKE_BUILD_TYPE=Release
+    bash scripts/builders/build_host_tools.sh build rabook_viewer
 
 # Build and open a .rabook document in the viewer (use arrows to turn pages)
 view file headless="0": viewer
@@ -53,7 +53,7 @@ view file headless="0": viewer
     set -euo pipefail
     extra=()
     [ "{{ headless }}" = "1" ] && extra=(--headless --dump-ppm /tmp/ra8_view.ppm)
-    tools/rabook_viewer/build/rabook_viewer "{{ file }}" "${extra[@]}"
+    tools/rabook_viewer/build/bin/rabook_viewer "{{ file }}" "${extra[@]}"
 
 # Self-test the Model Context Protocol dev server (tools/mcp)
 mcp:
@@ -164,10 +164,10 @@ bench_cache: build_cache_bench build_reader_vmem build_glyph_bench
     #!/usr/bin/env bash
     set -euo pipefail
     echo "==== reader_vmem: drive real ra8_vmem, emit trace ===="
-    tools/reader_vmem/build/reader_vmem tools/reader_vmem/build/reader_vmem.trace
+    tools/reader_vmem/build/bin/reader_vmem tools/reader_vmem/build/reader_vmem.trace
     echo "==== cache_bench: replay reader trace (SLRU) ===="
-    tools/cache_bench/build/cache_bench reader=tools/reader_vmem/build/reader_vmem.trace
+    tools/cache_bench/build/bin/cache_bench reader=tools/reader_vmem/build/reader_vmem.trace
     echo "==== cache_bench: block/frame-size sweep ===="
-    tools/cache_bench/build/cache_bench --sweep-block
+    tools/cache_bench/build/bin/cache_bench --sweep-block
     echo "==== glyph_bench: glyph-cache budget sweep ===="
-    tools/glyph_bench/build/glyph_bench
+    tools/glyph_bench/build/bin/glyph_bench

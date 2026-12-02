@@ -5,12 +5,12 @@
  * @par Tag
  * [Ring 1 / Boot] {World: S}
  *
- * @note RA8P1 board layer (issue RA8FW-260): this chip-boot TU is byte-identical to
- *       the EK-RA8D2 copy. The RA8P1 (R7KA8P1KFLCAC) shares the RA8D2 Cortex-M85
- *       vector layout and IRQ event numbering (see libs/ra8_core/inc/ra8_device.h),
- *       so the vector table is common. The RA8P1 foundation apps
- *       (examples/ra8p1_foundation) currently override this with an app-local
- *       vector_table.c; this canonical copy serves future RA8P1 apps that do not.
+ * @note RA8P1 board layer (issue RA8FW-260): shares the EK-RA8D2 Cortex-M85 vector
+ *       layout and IRQ event numbering (see libs/ra8_core/inc/ra8_device.h).
+ *       Updated in RA8FW-309 so peripheral IRQ trampolines forward through
+ *       `ra8_isr_dispatch()` just like EK-RA8D2, allowing RA8P1 applications
+ *       such as `npu_infer` to register IRQs without carrying an app-local
+ *       `vector_table.c` override.
  *
  * @details
  * Emits the interrupt vector table that the Cortex-M85 reads at reset
@@ -19,9 +19,12 @@
  * the standard ARM core exceptions. Slots 16+ are peripheral IRQs
  * routed through the ICU's IELSR table.
  *
- * Every handler is declared weak and aliased to `Default_Handler`, so
- * application code can override any of them by declaring a non-weak
- * function with the same name.
+ * Core exceptions (other than the decoded fault handlers) are declared weak and
+ * aliased to `Default_Handler`, while every peripheral IRQ trampoline forwards
+ * to the `ra8_isr` substrate dispatcher (`ra8_isr_dispatch`) so a driver that
+ * armed a line through `ra8_isr_register` runs its `(handler, ctx)` pair in
+ * NVIC handler-mode. Any single handler can still be overridden by declaring
+ * a non-weak function with the same name.
  *
  * ## Linker-provided symbols
  *
@@ -38,6 +41,7 @@
 
 #include "ra8_boot_entry.h"
 #include "ra8_exception.h"
+#include "ra8_isr.h"
 #include "ra8_lpm_safe_boot.h"
 
 /* =============================================================================
@@ -68,18 +72,21 @@ typedef void (*exc_handler_t)(void);
 
 void Reset_Handler(void);
 
-void HardFault_Handler(void);
+[[gnu::weak]] void HardFault_Handler(void);
 
-void MemManage_Handler(void);
+[[gnu::weak]] void MemManage_Handler(void);
 
-void BusFault_Handler(void);
+[[gnu::weak]] void BusFault_Handler(void);
 
-void UsageFault_Handler(void);
+[[gnu::weak]] void UsageFault_Handler(void);
 
 /* Core exceptions (Cortex-M85). HardFault / MemManage / BusFault /
  * UsageFault each get a dedicated naked trampoline below which
- * forwards to ra8_exception_report(). The rest are weak-aliased to
- * Default_Handler and may be overridden by application code.
+ * forwards to ra8_exception_report(). Those four are weak, not
+ * weak-aliased: an app that needs to resolve a fault rather than
+ * report it supplies its own strong definition and the trampoline
+ * drops out. The rest are weak-aliased to Default_Handler and may be
+ * overridden the same way.
  *
  * Mach-O (macOS host) does not support `__attribute__((alias(...)))`.
  * On the host syntax-check / unit-test build we drop the alias and
@@ -120,23 +127,39 @@ extern void SysTick_Handler(void);
  * =============================================================================
  *
  * The RA Interrupt Control Unit exposes 112 routable interrupt lines
- * to the NVIC (per HUM table 13.x). We declare them all weak-aliased
- * to Default_Handler so a driver can override any single one.
+ * to the NVIC (per HUM table 13.x).
+ *
+ * Each peripheral IRQ vector forwards to ra8_isr_dispatch(slot) so any
+ * (handler, ctx) registered through the substrate (ra8_isr_register)
+ * runs in NVIC handler-mode. Slots that were never registered land in
+ * the dispatcher's bounds-checked no-op path. The trampolines are
+ * weak so a driver can still install a fully-custom IRQ handler by
+ * defining a non-weak ``IRQ<n>_Handler``. HUM Ch 13 NVIC + Ch 14 ICU
+ * IELSR.
  */
 
 enum : uint16_t {
   k_ra8_irq_count = 112U, /**< RA8 IRQ count. */
 };
 
-/* Mach-O does not support `alias`; on Apple hosts we keep only
- * `weak` so the symbols exist but are not aliased. The host build
- * never invokes these vectors. */
+/* On Apple host syntax-check we drop ra8_isr_dispatch (the host build
+ * never branches through these vectors) and keep only a weak empty
+ * body so the `&IRQn_Handler` references in the table are well-formed. */
 #ifndef __APPLE__
 /** @brief RA8 IRQ STUB. */
-#define RA8_IRQ_STUB(n) [[gnu::weak, gnu::alias("Default_Handler")]] void IRQ##n##_Handler(void)
+#define RA8_IRQ_STUB(n)                                                                            \
+  void               IRQ##n##_Handler(void);                                                       \
+  [[gnu::weak]] void IRQ##n##_Handler(void)                                                        \
+  {                                                                                                \
+    ra8_isr_dispatch((uint16_t)(n));                                                               \
+  }                                                                                                \
+  static_assert(1, "ra8_irq_stub_" #n)
 #else
 /** @brief RA8 IRQ STUB. */
-#define RA8_IRQ_STUB(n) [[gnu::weak]] void IRQ##n##_Handler(void)
+#define RA8_IRQ_STUB(n)                                                                            \
+  void               IRQ##n##_Handler(void);                                                       \
+  [[gnu::weak]] void IRQ##n##_Handler(void) {}                                                     \
+  static_assert(1, "ra8_irq_stub_" #n)
 #endif
 
 RA8_IRQ_STUB(0);
@@ -410,18 +433,18 @@ const exc_handler_t g_ra8_vector_table_start[16U + k_ra8_irq_count] = {
 };
 
 /* =============================================================================
- * Reset handler: copy .data from MRAM to SRAM, zero .bss, call main()
+ * Reset handler: copy .data from MRAM to SRAM, zero .bss, SystemInit(), main()
  * =============================================================================
  */
 
 /**
  * @brief Enter an RA8P1 firmware image after processor reset.
- * @details Clears stale low-power state, performs the core-only system setup,
- *          copies initialised data, clears BSS, and transfers control to the
- *          firmware entry point. If control returns, the handler parks the core.
+ * @details Clears stale low-power state, copies initialised data, clears BSS,
+ *          performs the system setup, and transfers control to the firmware
+ *          entry point. If control returns, the handler parks the core.
  * @pre The linker-provided data, BSS, and stack boundaries are valid.
  * @pre The processor entered through vector slot 1 with the initial MSP loaded.
- * @post C runtime storage is initialised before `main()` consumes it.
+ * @post C runtime storage is initialised before `SystemInit()` runs.
  * @post Control reaches `main()` or the terminal fallback loop.
  * @note Single-core boot entry; not thread-safe and not expected to return.
  * @since 0.1.0
@@ -434,23 +457,28 @@ void Reset_Handler(void)
    * a separate reset domain).  See libs/ra8_hal/inc/ra8_lpm_safe_boot.h. */
   ra8_lpm_safe_boot();
 
-  /* Step 1: core-level init (VTOR, FPU, caches, priority grouping,
-   * interrupts masked). Runs before we touch .data or .bss so it
-   * must not read or write any global variables. */
-  SystemInit();
-
-  /* Step 2: copy initialized data from flash/MRAM to SRAM. */
+  /* Step 1: copy initialized data from flash/MRAM to SRAM. The C runtime is
+   * set up BEFORE SystemInit() so any TrustZone or HAL boot hook invoked by
+   * SystemInit() (including ra8_trustzone_init(), ra8_mpu_apply_boot_map(),
+   * and ra8_cache_*_enable()) executes against initialised .data and .bss.
+   * The stack is already usable (SP is loaded from the vector table) and
+   * these loops are plain word loads/stores, so they need neither the FPU
+   * nor the caches SystemInit() enables. */
   const uint32_t* src = &g_ra8_ls_sidata;
   uint32_t*       dst = &g_ra8_ls_sdata;
   while (dst < &g_ra8_ls_edata) {
     *dst++ = *src++;
   }
 
-  /* Step 3: zero BSS. */
+  /* Step 2: zero BSS. */
   dst = &g_ra8_ls_sbss;
   while (dst < &g_ra8_ls_ebss) {
     *dst++ = 0U;
   }
+
+  /* Step 3: core-level init (VTOR, FPU, caches, priority grouping,
+   * interrupts masked). Runs after .data/.bss setup. */
+  SystemInit();
 
   /* Step 4: enter C. `main()` is responsible for enabling interrupts
    * via `__enable_irq()` once all drivers are ready. */
@@ -496,7 +524,7 @@ typedef enum : uint32_t {
  * @note Runs in fault context and is not thread-callable.
  * @since 0.1.0
  */
-[[gnu::naked, noreturn]] void HardFault_Handler(void)
+[[gnu::weak, gnu::naked, noreturn]] void HardFault_Handler(void)
 {
   __asm__ volatile("tst lr, #4          \n"
                    "ite eq              \n"
@@ -518,7 +546,7 @@ typedef enum : uint32_t {
  * @note Runs in fault context and is not thread-callable.
  * @since 0.1.0
  */
-[[gnu::naked, noreturn]] void MemManage_Handler(void)
+[[gnu::weak, gnu::naked, noreturn]] void MemManage_Handler(void)
 {
   __asm__ volatile("tst lr, #4          \n"
                    "ite eq              \n"
@@ -540,7 +568,7 @@ typedef enum : uint32_t {
  * @note Runs in fault context and is not thread-callable.
  * @since 0.1.0
  */
-[[gnu::naked, noreturn]] void BusFault_Handler(void)
+[[gnu::weak, gnu::naked, noreturn]] void BusFault_Handler(void)
 {
   __asm__ volatile("tst lr, #4          \n"
                    "ite eq              \n"
@@ -562,7 +590,7 @@ typedef enum : uint32_t {
  * @note Runs in fault context and is not thread-callable.
  * @since 0.1.0
  */
-[[gnu::naked, noreturn]] void UsageFault_Handler(void)
+[[gnu::weak, gnu::naked, noreturn]] void UsageFault_Handler(void)
 {
   __asm__ volatile("tst lr, #4          \n"
                    "ite eq              \n"

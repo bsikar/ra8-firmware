@@ -173,7 +173,7 @@ add_library(
 # the port headers, vendored ones included -- that is a consequence of
 # keeping the pin map in one place, not an accident.
 set(_RA8_ESP_HOSTED_FIRST_PARTY_INCLUDE_DIRS
-    ${_RA8_ESP_HOSTED_REPO_ROOT}/libs/ra8_core/inc ${_RA8_ESP_HOSTED_REPO_ROOT}/libs/ra8_check/inc
+    ${_RA8_ESP_HOSTED_REPO_ROOT}/arch/armv8m/inc ${_RA8_ESP_HOSTED_REPO_ROOT}/libs/ra8_core/inc ${_RA8_ESP_HOSTED_REPO_ROOT}/libs/ra8_check/inc
     ${_RA8_ESP_HOSTED_REPO_ROOT}/libs/ra8_board_ek_ra8d2/inc
 )
 
@@ -185,7 +185,9 @@ target_include_directories(
 # ESP-IDF normally provides these two vendor-facing branch-hint tokens through
 # esp_compiler.h. Keep the lowercase upstream spellings out of first-party
 # headers and map them only while compiling the pinned vendor object library.
-target_compile_definitions(esp_hosted_objs PRIVATE likely=HOSTED_LIKELY unlikely=HOSTED_UNLIKELY)
+target_compile_definitions(
+  esp_hosted_objs PRIVATE likely=HOSTED_LIKELY unlikely=HOSTED_UNLIKELY calloc=hosted_calloc
+)
 
 # No warning suppression here, deliberately. This object library used to
 # carry -Wno-implicit-function-declaration, -Wno-builtin-declaration-mismatch

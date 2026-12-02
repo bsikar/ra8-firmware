@@ -69,9 +69,13 @@
 #include "ra8_usb.h"
 #include "ra8_usb_compose.h"
 #include "ra8_usb_desc.h"
+#include "ra8_wdt.h"
 #ifdef RA8_ENABLE_ROOT_OF_TRUST
 #include "mbedtls/memory_buffer_alloc.h"
+#include "ra8_dfu_antirollback.h"
 #include "ra8_psa_crypto.h"
+#include "ra8_rot.h"
+#include "ra8_rsip.h"
 #endif
 
 #ifndef RA8_OFF_TARGET
@@ -289,6 +293,8 @@ typedef enum : uint32_t {
 static volatile uint32_t s_dbg_action = k_blc_dbg_unset;
 /** @brief Slot the DFU path targets (::ra8_dfu_slot_t), J-Link-readable. */
 static volatile uint32_t s_dbg_target = k_blc_dbg_unset;
+/** @brief Active DFU target slot cached for post-commit trial state init. */
+static ra8_dfu_slot_t s_dfu_target = k_ra8_dfu_slot_a;
 /** @brief Device worker progress: 4 = DFU class attached. */
 static volatile uint32_t s_dbg_dev_step;
 /** @brief Device bring-up error (0 = none). */
@@ -409,32 +415,37 @@ static uint32_t blc_str_len(const char* text)
 /* -------------------------------------------------------------------------- */
 
 /**
- * @brief Read the trigger + both slots and resolve the reset-time action.
+ * @brief Read the trigger, both slots, and trial boot-state to resolve the reset plan.
  *
  * @details Reads and clears the one-shot ::g_dfu_trigger, validates both slots
- * (CRC over the body) and their sequence numbers, then folds them through the
- * pure ::ra8_dfu_boot_decide policy. The DFU target (the slot to program) is the
- * INACTIVE slot, or Slot A when neither slot is valid.
+ * (CRC over the body) and their sequence numbers, reads the torn-write-safe
+ * ::ra8_dfu_boot_state_t if present, then folds them through the pure
+ * ::ra8_dfu_boot_decide_trial policy. When launching an unconfirmed trial slot,
+ * also returns that slot's header sequence in @p out_boot_seq so `main` can persist
+ * the decremented `tries_left` before handing off control.
  *
- * @param[out] out_target Slot the DFU path should program. Non-NULL.
+ * @param[out] out_plan     Resolved trial-aware boot plan (non-NULL).
+ * @param[out] out_boot_seq Sequence number of the chosen boot slot (0 on DFU).
  *
- * @return The resolved ::ra8_dfu_action_t.
- * @retval k_ra8_dfu_action_jump_a Boot Slot A.
- * @retval k_ra8_dfu_action_jump_b Boot Slot B.
- * @retval k_ra8_dfu_action_dfu    Stay in the DFU device.
- *
- * @pre @p out_target is non-NULL.
+ * @pre @p out_plan and @p out_boot_seq are non-NULL.
  * @pre Both slots are readable code-MRAM (always true post-reset).
  * @post ::g_dfu_trigger has been cleared to 0.
- * @post `*out_target` holds the inactive slot (or Slot A).
  *
  * @note Pure reads only -- no ra8_flash_open, no programming.
  * @since 0.1.0
  */
-static ra8_dfu_action_t blc_decide(ra8_dfu_slot_t* out_target)
+static void blc_decide(ra8_dfu_boot_plan_t* out_plan, uint32_t* out_boot_seq)
 {
-  if (out_target == nullptr) {
-    return k_ra8_dfu_action_dfu; /* safe fallback: never jump on a bad caller */
+  if (out_plan == nullptr || out_boot_seq == nullptr) {
+    if (out_plan != nullptr) {
+      *out_plan = (ra8_dfu_boot_plan_t){
+        .action     = k_ra8_dfu_action_dfu,
+        .is_trial   = false,
+        .next_tries = 0U,
+        .dfu_target = k_ra8_dfu_slot_a,
+      };
+    }
+    return;
   }
   const bool trig = (g_dfu_trigger == (uint32_t)k_ra8_dfu_trigger_magic);
   g_dfu_trigger   = 0U; /* one-shot: consume the request */
@@ -448,10 +459,29 @@ static ra8_dfu_action_t blc_decide(ra8_dfu_slot_t* out_target)
   (void)ra8_dfu_slot_seq(k_ra8_dfu_slot_a, &a_seq);
   (void)ra8_dfu_slot_seq(k_ra8_dfu_slot_b, &b_seq);
 
-  const ra8_dfu_slot_t active = ra8_dfu_select_slot(a_valid, a_seq, b_valid, b_seq);
-  *out_target = (active == k_ra8_dfu_slot_none) ? k_ra8_dfu_slot_a : ra8_dfu_other_slot(active);
+  ra8_dfu_boot_state_t        boot_state     = {};
+  const bool                  has_boot_state = (ra8_dfu_boot_state_read(&boot_state) == k_ra8_ok);
+  const ra8_dfu_boot_state_t* st_ptr         = has_boot_state ? &boot_state : nullptr;
 
-  return ra8_dfu_boot_decide(trig, a_valid, a_seq, b_valid, b_seq);
+  if (ra8_dfu_boot_decide_trial(trig, a_valid, a_seq, b_valid, b_seq, st_ptr, out_plan) !=
+      k_ra8_ok) {
+    *out_plan = (ra8_dfu_boot_plan_t){
+      .action     = k_ra8_dfu_action_dfu,
+      .is_trial   = false,
+      .next_tries = 0U,
+      .dfu_target = k_ra8_dfu_slot_a,
+    };
+    *out_boot_seq = 0U;
+    return;
+  }
+
+  if (out_plan->action == k_ra8_dfu_action_jump_a) {
+    *out_boot_seq = a_seq;
+  } else if (out_plan->action == k_ra8_dfu_action_jump_b) {
+    *out_boot_seq = b_seq;
+  } else {
+    *out_boot_seq = 0U;
+  }
 }
 
 /**
@@ -459,13 +489,14 @@ static ra8_dfu_action_t blc_decide(ra8_dfu_slot_t* out_target)
  *
  * @details
  * Reads the slot header for its `img_len` / `entry`, then delegates to the
- * shared ::ra8_dfu_launch, which cross-checks the run target, copies the image
- * body from the slot to ::k_ra8_dfu_run_base in SRAM, and branches to it. Because
- * an app is linked ONCE at the run base, the same image boots from either slot.
- * ::ra8_dfu_launch returns here only when the run target fails validation (a
- * corrupted `entry`/length), in which case `main` drops to DFU.
+ * shared ::ra8_dfu_launch_trial (when @p is_trial is true) or ::ra8_dfu_launch
+ * (when confirmed / non-trial), which cross-checks the run target, verifies the
+ * slot signature and anti-rollback floor (committing the floor only when
+ * @p is_trial is false), copies the image body to ::k_ra8_dfu_run_base, and
+ * branches to it.
  *
- * @param[in] slot Slot to boot (A or B); already passed ::ra8_dfu_slot_valid.
+ * @param[in] slot     Slot to boot (A or B); already passed ::ra8_dfu_slot_valid.
+ * @param[in] is_trial True for an unconfirmed trial boot; false for confirmed.
  *
  * @return void -- returns to the caller ONLY when the run target is invalid
  *         (so `main` drops to DFU); on a valid image it does not return.
@@ -478,15 +509,60 @@ static ra8_dfu_action_t blc_decide(ra8_dfu_slot_t* out_target)
  * @note Not thread-safe; the final hand-off of a single-threaded boot.
  * @since 0.1.0
  */
-static void blc_boot_slot(ra8_dfu_slot_t slot)
+static void blc_boot_slot(ra8_dfu_slot_t slot, bool is_trial)
 {
   ra8_dfu_img_hdr_t hdr = {};
   if (ra8_dfu_read_header(slot, &hdr) != k_ra8_ok) {
     return; /* unreadable header -> let main fall through to DFU */
   }
-  ra8_dfu_launch(ra8_dfu_slot_base(slot), hdr.img_len, hdr.entry);
-  /* Returns only if ra8_dfu_run_target_valid rejected the image -> main -> DFU. */
+  const uintptr_t base = ra8_dfu_slot_base(slot);
+  if (is_trial) {
+    ra8_dfu_launch_trial(base, hdr.img_len, hdr.entry);
+  } else {
+    ra8_dfu_launch(base, hdr.img_len, hdr.entry);
+  }
+  /* Returns only if run-target or RoT verification rejected the image -> main -> DFU. */
 }
+
+#ifdef RA8_ENABLE_ROOT_OF_TRUST
+/**
+ * @brief Persist the anti-rollback floor for an already-confirmed slot before DFU.
+ *
+ * @details If an unconfirmed trial slot called ::ra8_dfu_confirm() and the
+ * device reset directly into DFU mode before a confirmed normal launch occurred,
+ * commit that confirmed slot's authenticated image version now so a subsequent
+ * DFU transfer cannot downgrade past the confirmed release.
+ *
+ * @return void.
+ * @pre PSA crypto and boot state are readable.
+ * @post Anti-rollback counter is at least the confirmed slot's version if authentic.
+ * @note No-op when no confirmed valid authentic slot is recorded. @since 0.1.0
+ */
+static void blc_commit_confirmed_slot_floor(void)
+{
+  ra8_dfu_boot_state_t boot_state = {};
+  if (ra8_dfu_boot_state_read(&boot_state) != k_ra8_ok || boot_state.confirmed == 0U) {
+    return;
+  }
+  const ra8_dfu_slot_t slot = (ra8_dfu_slot_t)boot_state.trial_slot;
+  if ((slot != k_ra8_dfu_slot_a && slot != k_ra8_dfu_slot_b) || !ra8_dfu_slot_valid(slot)) {
+    return;
+  }
+  ra8_dfu_img_hdr_t hdr = {};
+  if (ra8_dfu_read_header(slot, &hdr) != k_ra8_ok ||
+      !ra8_dfu_run_target_valid(hdr.entry, hdr.img_len)) {
+    return;
+  }
+  const uintptr_t   base    = ra8_dfu_slot_base(slot);
+  const void* const trailer = ra8_rot_trailer_after((const void*)base, hdr.img_len);
+  if (trailer == nullptr ||
+      ra8_rot_verify_image((const uint8_t*)base, hdr.img_len, trailer) != k_ra8_ok) {
+    return;
+  }
+  (void)ra8_rot_antirollback_verify(ra8_rot_antirollback_default_store(),
+                                    ra8_rot_trailer_image_version(trailer));
+}
+#endif
 
 #ifndef RA8_OFF_TARGET
 
@@ -570,6 +646,11 @@ static ra8_err_t blc_usb_build_frameworks(void)
  * @post The FS device is attached in DFU mode; commits trigger a system reset.
  * @post On any bring-up failure the thread parks (::s_dbg_dev_err set).
  * @note The DFU class runs its own thread; this worker only services it.
+ * @par Unified pipeline mapping (see docs/design/unified_update_pipeline.md):
+ * ``STAGE`` + header-last ``COMMIT`` for ``transport=dfu, apply_mode=ab_slots``
+ * (``ra8_dfu_program_image`` + ``ra8_dfu_program_commit`` + unconfirmed
+ * ``boot_state``), leaving reset-time ``VERIFY`` / trial ``ROLLBACK`` to
+ * ``blc_decide`` and ``blc_boot_slot``.
  * @since 0.1.0
  */
 static VOID blc_device_worker(ULONG arg)
@@ -600,10 +681,28 @@ static VOID blc_device_worker(ULONG arg)
 
   /* NASA Rule 2 exemption: deliberate RTOS service loop. It exits only via
    * blc_system_reset() once an image commits (that call does not return). */
+  bool reported_manifest = false;
   while (1) {
     (void)ra8_dfu_device_worker_step();
     g_blc_dfu_tick += 1U; /* HIL liveness: proves the DFU service loop iterates */
+    if (!reported_manifest && ra8_dfu_device_manifested()) {
+      reported_manifest = true;
+      (void)blc_print("dfu-bootloader: manifest received, blocks=0x");
+      (void)blc_print_hex(ra8_dfu_device_block_writes());
+      (void)blc_print(" len=0x");
+      (void)blc_print_hex(ra8_dfu_device_image_len());
+      (void)blc_print("\r\n");
+    }
     if (ra8_dfu_device_committed() && (ra8_dfu_device_last_error() == k_ra8_ok)) {
+      uint32_t new_seq = 0U;
+      (void)ra8_dfu_slot_seq(s_dfu_target, &new_seq);
+      const ra8_err_t st_err = ra8_dfu_boot_state_write(s_dfu_target,
+                                                        (uint8_t)k_ra8_dfu_boot_state_default_tries,
+                                                        false,
+                                                        new_seq);
+      if (st_err != k_ra8_ok) {
+        (void)blc_print("dfu-bootloader: WARN trial state write failed\r\n");
+      }
       (void)blc_print("dfu-bootloader: image committed -- resetting into new slot\r\n");
       blc_system_reset();
     }
@@ -663,6 +762,45 @@ VOID tx_application_define(VOID* first_unused_memory)
 }
 
 /**
+ * @brief Arm WDT0 in reset-on-expiry mode before launching a trial slot.
+ *
+ * @details
+ * Configures WDT0 (HUM Ch 27) with a 16384-cycle window over CLKDIV /8192,
+ * hardware reset on expiry (`WDTRCR.RSTIRQS = 1`, HUM Ch 27.2.4 p 1262), and
+ * Sleep-keep-count (`WDTCSTPR.SLCSTP = 0`, HUM Ch 27.2.5 p 1262) so a hung or
+ * WFI-stalled trial payload always triggers a hardware reset back into the
+ * bootloader instead of hanging forever.
+ *
+ * At PCLKB = 62.5 MHz (HUM Ch 27.2.2 Table 27.2 p 1259):
+ *   Period = 16,384 * 8,192 / 62,500,000 = ~2.15 seconds.
+ * This timeout leaves ample margin for the bootloader's SHA-256 + ECDSA-P256 RoT
+ * image verification and SRAM copy (~506 ms measured on EK-RA8D2 silicon) while
+ * still leaving ~1.64 s for the trial payload to initialize, execute self-tests,
+ * and call ::ra8_dfu_confirm(). Confirmed boots leave WDT0 disarmed.
+ *
+ * @return void -- halts in ::blc_panic_halt if WDT bring-up fails.
+ * @pre Called once on a trial boot right before ::blc_boot_slot.
+ * @post WDT0 is armed and counting down toward an internal reset unless kicked.
+ * @note Firmware-only (`!RA8_OFF_TARGET`). @since 0.1.0
+ */
+static void blc_arm_trial_watchdog_or_halt(void)
+{
+#ifndef RA8_OFF_TARGET
+  const ra8_wdt_cfg_t cfg = {
+    .timeout       = k_ra8_wdt_timeout_16384,
+    .clock_div     = k_ra8_wdt_clkdiv_8192,
+    .window_start  = k_ra8_wdt_window_start_100,
+    .window_end    = k_ra8_wdt_window_end_0,
+    .on_expiry     = k_ra8_wdt_on_expiry_reset,
+    .stop_in_sleep = k_ra8_wdt_sleep_keep_count,
+  };
+  if (ra8_wdt_init(&cfg) != k_ra8_ok) {
+    blc_panic_halt();
+  }
+#endif
+}
+
+/**
  * @brief Open the USB-FS port in the device role via the board facade.
  * @return void.
  * @pre IOPORT is reachable.
@@ -716,12 +854,12 @@ static uint8_t s_blc_psa_heap[k_blc_psa_heap_bytes];
  */
 static void blc_setup_or_halt(void)
 {
-  uint32_t cpuclk0_hz = 0U;
-  uint32_t pclka_hz   = 0U;
+  uint32_t                cpuclk0_hz  = 0U;
+  uint32_t                pclka_hz    = 0U;
   const fw_clock_module_t core_module = {.kind = k_fw_clock_module_core, .index = 0U};
   /* PCLKA here feeds SCI8, the J-Link OB console, i.e. the console UART slot. */
-  const fw_clock_module_t console_uart_module = {
-      .kind = k_fw_clock_module_uart, .index = (uint8_t)k_ra8_board_clock_uart_console};
+  const fw_clock_module_t console_uart_module = {.kind  = k_fw_clock_module_uart,
+                                                 .index = (uint8_t)k_ra8_board_clock_uart_console};
   if (ra8_cgc_init() != k_ra8_ok) {
     blc_panic_halt();
   }
@@ -769,6 +907,103 @@ static void blc_setup_or_halt(void)
   blc_route_usb_or_halt();
 }
 
+#ifdef RA8_ENABLE_ROOT_OF_TRUST
+static ra8_rsip_sha256_ctx_t s_blc_bundle_sha;
+
+/** @brief Reset streaming SHA-256 context for DFU bundle checks. */
+static ra8_err_t blc_bundle_sha_init(void* ctx)
+{
+  (void)ctx;
+  return ra8_rsip_sha256_init(&s_blc_bundle_sha);
+}
+
+/** @brief Feed bytes into the bootloader's streaming SHA-256 context. */
+static ra8_err_t blc_bundle_sha_update(void* ctx, const uint8_t* data, uint32_t len)
+{
+  (void)ctx;
+  return ra8_rsip_sha256_update(&s_blc_bundle_sha, data, len);
+}
+
+/** @brief Emit 32-byte SHA-256 digest from the bootloader streaming context. */
+static ra8_err_t blc_bundle_sha_final(void* ctx, uint8_t* out32)
+{
+  (void)ctx;
+  return ra8_rsip_sha256_final(&s_blc_bundle_sha, out32);
+}
+
+/** @brief Verify an ECDSA-P256 digest against the provisioned root key. */
+static ra8_err_t blc_bundle_ecdsa_verify(void*          ctx,
+                                         uint32_t       pubkey_handle,
+                                         const uint8_t* digest32,
+                                         const uint8_t* sig,
+                                         uint32_t       sig_len)
+{
+  (void)ctx;
+  (void)pubkey_handle;
+  const uint8_t* pub_bytes = nullptr;
+  uint32_t       pub_len   = 0U;
+  ra8_err_t      e         = ra8_rot_root_public_key(&pub_bytes, &pub_len);
+  if (e != k_ra8_ok) {
+    return e;
+  }
+  const ra8_psa_key_attr_t attr = {
+    .type  = k_ra8_psa_key_type_ecc_p256_pub,
+    .alg   = k_ra8_psa_alg_ecdsa_sha_256,
+    .usage = k_ra8_psa_usage_verify,
+  };
+  ra8_psa_key_t key = nullptr;
+  e                 = ra8_psa_key_import(&key, &attr, pub_bytes, (size_t)pub_len);
+  if (e != k_ra8_ok) {
+    return e;
+  }
+  e = ra8_psa_verify_hash(key, k_ra8_psa_alg_ecdsa_sha_256, digest32, 32U, sig, (size_t)sig_len);
+  (void)ra8_psa_key_destroy(key);
+  return e;
+}
+
+/** @brief Read active hardware rollback floor for DFU bundle checks. */
+static ra8_err_t blc_bundle_read_floor(void* ctx, uint32_t* out_floor)
+{
+  (void)ctx;
+  const ra8_rot_antirollback_store_t* store = ra8_rot_antirollback_default_store();
+  if (store == nullptr || store->read == nullptr) {
+    return k_ra8_err_null_ptr;
+  }
+  return store->read(out_floor);
+}
+
+/** @brief Persist a new anti-rollback floor after confirmed trial success. */
+static ra8_err_t blc_bundle_commit_floor(void* ctx, uint32_t new_floor)
+{
+  (void)ctx;
+  const ra8_rot_antirollback_store_t* store = ra8_rot_antirollback_default_store();
+  if (store == nullptr || store->commit == nullptr) {
+    return k_ra8_err_null_ptr;
+  }
+  return store->commit(new_floor);
+}
+
+/** @brief Register hardware RoT + anti-rollback hooks on the DFU update pipeline. */
+static void blc_attach_bundle_hooks(void)
+{
+  static const ra8_dfu_bundle_crypto_t k_bundle_crypto = {
+    .sha256_init   = blc_bundle_sha_init,
+    .sha256_update = blc_bundle_sha_update,
+    .sha256_final  = blc_bundle_sha_final,
+    .ecdsa_verify  = blc_bundle_ecdsa_verify,
+    .ctx           = nullptr,
+  };
+  static const ra8_dfu_bundle_rollback_t k_bundle_rollback = {
+    .read_floor   = blc_bundle_read_floor,
+    .commit_floor = blc_bundle_commit_floor,
+    .ctx          = nullptr,
+  };
+  if (ra8_dfu_set_bundle_hooks(&k_bundle_crypto, 1U, &k_bundle_rollback) != k_ra8_ok) {
+    blc_panic_halt();
+  }
+}
+#endif
+
 /**
  * @brief Application entry: decide, then boot a slot or enter the DFU device.
  * @pre Reset_Handler copied .data and zeroed .bss.
@@ -785,29 +1020,46 @@ void main(void)
 
   (void)blc_print("\r\nra8d2 dfu-bootloader (immutable, 128K @ 0x02000000)\r\n");
 
-  ra8_dfu_slot_t         target = k_ra8_dfu_slot_a;
-  const ra8_dfu_action_t action = blc_decide(&target);
-  s_dbg_action                  = (uint32_t)action;
-  s_dbg_target                  = (uint32_t)target;
+  ra8_dfu_boot_plan_t plan     = {};
+  uint32_t            boot_seq = 0U;
+  blc_decide(&plan, &boot_seq);
+  s_dbg_action = (uint32_t)plan.action;
+  s_dbg_target = (uint32_t)plan.dfu_target;
+  s_dfu_target = plan.dfu_target;
 
-  if (action == k_ra8_dfu_action_jump_a) {
-    (void)blc_print("dfu-bootloader: Slot A -> copy-to-run @0x");
-    (void)blc_print_hex((uint32_t)k_ra8_dfu_run_base);
-    (void)blc_print("\r\n");
-    blc_boot_slot(k_ra8_dfu_slot_a); /* returns only if the run target is invalid */
-  }
-  if (action == k_ra8_dfu_action_jump_b) {
-    (void)blc_print("dfu-bootloader: Slot B -> copy-to-run @0x");
-    (void)blc_print_hex((uint32_t)k_ra8_dfu_run_base);
-    (void)blc_print("\r\n");
-    blc_boot_slot(k_ra8_dfu_slot_b); /* returns only if the run target is invalid */
+  if ((plan.action == k_ra8_dfu_action_jump_a) || (plan.action == k_ra8_dfu_action_jump_b)) {
+    const ra8_dfu_slot_t boot_slot =
+      (plan.action == k_ra8_dfu_action_jump_a) ? k_ra8_dfu_slot_a : k_ra8_dfu_slot_b;
+    bool may_launch = true;
+    if (plan.is_trial) {
+      if (ra8_dfu_boot_state_write(boot_slot, plan.next_tries, false, boot_seq) != k_ra8_ok) {
+        (void)blc_print("dfu-bootloader: trial state write failed -- entering DFU\r\n");
+        may_launch = false;
+      }
+    }
+    if (may_launch) {
+      (void)blc_print((boot_slot == k_ra8_dfu_slot_a) ? "dfu-bootloader: Slot A"
+                                                      : "dfu-bootloader: Slot B");
+      (void)blc_print(plan.is_trial ? " (trial) -> copy-to-run @0x" : " -> copy-to-run @0x");
+      (void)blc_print_hex((uint32_t)k_ra8_dfu_run_base);
+      (void)blc_print("\r\n");
+      if (plan.is_trial) {
+        (void)blc_print("dfu-bootloader: arming trial watchdog\r\n");
+        blc_arm_trial_watchdog_or_halt();
+      }
+      blc_boot_slot(boot_slot, plan.is_trial); /* returns only if run target / RoT verify fails */
+    }
   }
 
+#ifdef RA8_ENABLE_ROOT_OF_TRUST
+  blc_commit_confirmed_slot_floor();
+  blc_attach_bundle_hooks();
+#endif
   /* k_ra8_dfu_action_dfu (or a slot whose run target failed validation): no
    * bootable slot -- accept a DFU update into the inactive slot over USB-FS. */
   (void)blc_print("dfu-bootloader: no bootable slot -- entering DFU\r\n");
 #ifndef RA8_OFF_TARGET
-  ra8_dfu_device_set_target(target);
+  ra8_dfu_device_set_target(plan.dfu_target);
   tx_kernel_enter();
 #endif
 

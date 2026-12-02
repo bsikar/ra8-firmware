@@ -22,8 +22,10 @@
 #   - Compiles every C source under
 #     common/core/src/*.c in the usbx package except for the
 #     simulator DCD / HCD (ux_dcd_sim_slave_*.c and
-#     ux_hcd_sim_host_*.c) -- our own DCD / HCD bridges live in
-#     port/usbx/ and replace those.
+#     ux_hcd_sim_host_*.c) -- our own DCD bridge lives in
+#     port/usbx/ and replaces the simulator one. The USBX host stack
+#     (ux_host_stack_*.c) and host classes (ux_host_class_*.c) are also
+#     dropped: nothing in this tree consumes them (RA8FW-287).
 #   - Compiles the CDC-ACM, HID, MSC (storage) and DFU DEVICE classes
 #     under usbx_device_classes/src/. Nothing is compiled out of
 #     common/usbx_host_classes/; USBX host classes are not built.
@@ -96,6 +98,13 @@ list(
   EXCLUDE
   REGEX
   ".*/ux_hcd_sim_host_.*\\.c$"
+)
+list(
+  FILTER
+  _RA8_USBX_CORE_SOURCES
+  EXCLUDE
+  REGEX
+  ".*/ux_host_(stack|class)_.*\\.c$"
 )
 
 # CDC-ACM device class (used by threadx_usbx_cdc_demo).
@@ -190,7 +199,9 @@ set(RA8_USBX_MAX_PERIPHERAL_LUN
     CACHE STRING "USBX device Mass-Storage class: max logical units per device"
 )
 target_compile_definitions(usbx_objs PUBLIC UX_MAX_SLAVE_LUN=${RA8_USBX_MAX_PERIPHERAL_LUN})
+target_compile_definitions(usbx_objs PUBLIC UX_DEVICE_SIDE_ONLY)
 target_compile_definitions(usbx INTERFACE UX_MAX_SLAVE_LUN=${RA8_USBX_MAX_PERIPHERAL_LUN})
+target_compile_definitions(usbx INTERFACE UX_DEVICE_SIDE_ONLY)
 
 # Device transfer-request buffer / MSC bulk chunk size. The cortex_m33
 # port defaults this to 2048; the storage class reads each SCSI WRITE in

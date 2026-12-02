@@ -1,8 +1,9 @@
 /**
  * @file ra8_viewer_reader.c
- * @brief Requirements, workspace binding, descriptor lifecycle, and dispatch.
- * @details Implements the JOF/bare-comic requirements-to-bind lifecycle and
- * keeps host descriptor ownership at this composition edge.
+ * @brief Requirements, workspace binding, source lifecycle, and engine dispatch.
+ * @details Implements the device-portable JOF, comic, and reflow requirements-to-
+ * bind lifecycle over caller-owned memory and injected ::ra8_fmt_source_t
+ * callbacks, leaving POSIX descriptors in `ra8_viewer_host_fd.c`.
  * @copyright Copyright (c) 2026 Brighton Sikarskie
  * SPDX-License-Identifier: MIT
  * @since 0.1.0
@@ -10,35 +11,17 @@
 
 #include "ra8_viewer_reader.h"
 
-#include <errno.h>
-#include <fcntl.h>
-#include <limits.h>
 #include <stdalign.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
-#include <sys/stat.h>
-#include <unistd.h>
 
 #include "jof.h"
 #include "ra8_attributes.h"
 #include "ra8_decomp_limits.h"
 #include "ra8_err.h"
+#include "ra8_fmt_io.h"
 #include "ra8_viewer_reader_internal.h"
-
-#ifndef O_CLOEXEC
-/** @brief No-op close-on-exec fallback for hosts lacking the flag. */
-#define O_CLOEXEC (0)
-#endif
-
-/** @brief Recognised filename classes at the host composition edge. */
-typedef enum : uint8_t {
-  k_viewer_fmt_unknown    = 0U, /**< Unrecognised extension.            */
-  k_viewer_fmt_jof        = 1U, /**< Supported streamed JOF.            */
-  k_viewer_fmt_comic      = 2U, /**< Supported bare CBZ/CBR/CBT.        */
-  k_viewer_fmt_comic_wrap = 3U, /**< Gzip/XZ whole-output seam remains. */
-  k_viewer_fmt_reflow     = 4U, /**< EPUB/RABOOK engine not wired.      */
-} viewer_fmt_t;
 
 /** @brief Mutable cursor used to calculate or bind one aligned layout. */
 typedef struct {
@@ -174,6 +157,41 @@ internal_take_comic(viewer_layout_t* layout, const ra8_viewer_reader_requirement
 }
 
 /**
+ * @brief Carve fixed-size reflow slices from the validated workspace.
+ * @details Advances @p layout in alignment order identical to
+ * ::internal_layout for the reflow engine branch.
+ * @param[in,out] layout Workspace cursor.
+ * @param[in] requirements Validated reflow requirements object.
+ * @return Populated reflow slice pointers and capacities.
+ * @pre @p layout holds enough remaining space for every requested slice.
+ * @post Layout cursor advances across all reflow buffers.
+ * @note Pure pointer carving; acquires no memory.
+ * @since 0.1.0
+ */
+RA8_INTERNAL static viewer_reflow_t
+internal_take_reflow(viewer_layout_t* layout, const ra8_viewer_reader_requirements_t* requirements)
+{
+  viewer_reflow_t reflow = {.loaded_chapter = UINT32_MAX};
+  reflow.epub =
+    (epub_book_t*)internal_take(layout, requirements->reflow_epub_bytes, alignof(epub_book_t));
+  reflow.engine =
+    (reflow_t*)internal_take(layout, requirements->reflow_engine_bytes, alignof(reflow_t));
+  reflow.pages = (viewer_reflow_page_t*)internal_take(layout,
+                                                      requirements->reflow_pages_bytes,
+                                                      alignof(viewer_reflow_page_t));
+  reflow.xhtml =
+    (uint8_t*)internal_take(layout, requirements->reflow_xhtml_bytes, alignof(max_align_t));
+  reflow.file_buf =
+    (uint8_t*)internal_take(layout, requirements->reflow_file_bytes, alignof(max_align_t));
+  reflow.book_buf =
+    (uint8_t*)internal_take(layout, requirements->reflow_book_bytes, alignof(max_align_t));
+  reflow.xhtml_cap = requirements->reflow_xhtml_bytes;
+  reflow.file_cap  = requirements->reflow_file_bytes;
+  reflow.book_cap  = requirements->reflow_book_bytes;
+  return reflow;
+}
+
+/**
  * @brief Test one case-insensitive ASCII filename suffix.
  * @details Folds only ASCII uppercase characters in the path tail.
  * @param[in] path NUL-terminated path.
@@ -208,166 +226,65 @@ RA8_INTERNAL static bool internal_ends_with(const char* path, const char* suffix
   return true;
 }
 
-/**
- * @brief Classify a path without opening it.
- * @details Recognises JOF, comic/wrapper, and reflow extension families.
- * @param[in] path NUL-terminated path.
- * @return Recognised filename class.
- * @retval k_viewer_fmt_unknown No recognised extension matched.
- * @pre @p path is non-NULL.
- * @pre @p path is NUL-terminated.
- * @post No descriptor is opened.
- * @post No state is mutated.
- * @note Pure and thread-safe.
- * @since 0.1.0
- */
-RA8_INTERNAL static viewer_fmt_t internal_classify(const char* path)
+ra8_viewer_format_t ra8_viewer_classify_path(const char* path)
 {
+  if (path == nullptr) {
+    return k_ra8_viewer_format_unknown;
+  }
   if (internal_ends_with(path, ".jof")) {
-    return k_viewer_fmt_jof;
+    return k_ra8_viewer_format_jof;
   }
   if (internal_ends_with(path, ".cbz") || internal_ends_with(path, ".cbr") ||
       internal_ends_with(path, ".cbt")) {
-    return k_viewer_fmt_comic;
+    return k_ra8_viewer_format_comic;
   }
   if (internal_ends_with(path, ".gz") || internal_ends_with(path, ".xz")) {
-    return k_viewer_fmt_comic_wrap;
+    return k_ra8_viewer_format_comic_wrap;
   }
-  if (internal_ends_with(path, ".epub") || internal_ends_with(path, ".epb") ||
-      internal_ends_with(path, ".rabook") || internal_ends_with(path, ".rbk")) {
-    return k_viewer_fmt_reflow;
+  if (internal_ends_with(path, ".epub") || internal_ends_with(path, ".epb")) {
+    return k_ra8_viewer_format_epub;
   }
-  return k_viewer_fmt_unknown;
-}
-
-/**
- * @brief Best-effort exact diagnostic fragment over standard error.
- * @details Advances across short writes and retries interrupted writes.
- * @param[in] text NUL-terminated diagnostic fragment.
- * @pre @p text is non-NULL.
- * @pre Standard error may accept descriptor writes.
- * @post The complete fragment was attempted.
- * @post Reader state remains unchanged.
- * @note Concurrent fragments may interleave.
- * @since 0.1.0
- */
-RA8_INTERNAL static void internal_stderr_write(const char* text)
-{
-  size_t       offset = 0U;
-  const size_t length = strlen(text);
-  while (offset < length) {
-    const ssize_t written = write(STDERR_FILENO, &text[offset], length - offset);
-    if ((written < 0) && (errno == EINTR)) {
-      continue;
-    }
-    if (written <= 0) {
-      return;
-    }
-    offset += (size_t)written;
+  if (internal_ends_with(path, ".rabook") || internal_ends_with(path, ".rbk")) {
+    return k_ra8_viewer_format_rabook;
   }
-}
-
-/**
- * @brief Emit the truthful unsupported-format reason.
- * @details Distinguishes codec-contract, reflow-wiring, and unknown formats.
- * @param[in] format Classified path family.
- * @param[in] path NUL-terminated path for the diagnostic.
- * @return Always unsupported.
- * @retval k_ra8_err_not_supported The format cannot open in this checkpoint.
- * @pre @p path is non-NULL and terminated.
- * @pre @p format came from ::internal_classify.
- * @post A reason naming @p path was attempted.
- * @post No reader state is mutated.
- * @note Descriptor output is best-effort.
- * @since 0.1.0
- */
-RA8_INTERNAL static ra8_err_t internal_reject(viewer_fmt_t format, const char* path)
-{
-  internal_stderr_write("ra8_viewer: '");
-  internal_stderr_write(path);
-  if (format == k_viewer_fmt_comic_wrap) {
-    internal_stderr_write("' recognised but wrapped comics require a streaming or "
-                          "descriptor-spooled gzip/XZ output seam");
-  } else if (format == k_viewer_fmt_reflow) {
-    internal_stderr_write("' recognised but its reflow reader engine "
-                          "(font + image loader) is not wired into the viewer yet");
-  } else {
-    internal_stderr_write("' has an unsupported file type");
-  }
-  internal_stderr_write("\n");
-  return k_ra8_err_not_supported;
-}
-
-/**
- * @brief Open and size one non-empty regular host file.
- * @details Acquires a close-on-exec descriptor and records its stat size.
- * @param[out] file Descriptor context.
- * @param[in] path NUL-terminated host path.
- * @return Open status.
- * @retval k_ra8_ok A non-empty regular file is owned by @p file.
- * @retval k_ra8_err_not_found Open or validation failed.
- * @pre @p file is writable.
- * @pre @p path is non-NULL and terminated.
- * @post Success publishes one owned descriptor.
- * @post Failure leaves no acquired descriptor.
- * @note The caller must close success.
- * @since 0.1.0
- */
-RA8_INTERNAL static ra8_err_t internal_file_open(viewer_file_ctx_t* file, const char* path)
-{
-  const int descriptor = open(path, O_RDONLY | O_CLOEXEC);
-  if (descriptor < 0) {
-    return k_ra8_err_not_found;
-  }
-  struct stat metadata = {};
-  if ((fstat(descriptor, &metadata) != 0) || !S_ISREG(metadata.st_mode) ||
-      (metadata.st_size <= 0)) {
-    (void)close(descriptor);
-    return k_ra8_err_not_found;
-  }
-  *file =
-    (viewer_file_ctx_t){.size = (uint64_t)metadata.st_size, .fd = descriptor, .is_open = true};
-  return k_ra8_ok;
+  return k_ra8_viewer_format_unknown;
 }
 
 ra8_err_t
 priv_viewer_pread(void* ctx, uint64_t offset, uint8_t* buffer, size_t length, size_t* out_read)
 {
-  viewer_file_ctx_t* file = (viewer_file_ctx_t*)ctx;
+  const ra8_fmt_source_t* source = (const ra8_fmt_source_t*)ctx;
   if (out_read == nullptr) {
     return k_ra8_err_null_ptr;
   }
   *out_read = 0U;
-  if ((file == nullptr) || (buffer == nullptr)) {
+  if ((source == nullptr) || (source->read_at == nullptr) ||
+      ((buffer == nullptr) && (length != 0U))) {
     return k_ra8_err_null_ptr;
   }
-  if (!file->is_open || (offset > (uint64_t)INT64_MAX)) {
-    return k_ra8_err_invalid_state;
-  }
-  if (offset >= file->size) {
+  if ((offset >= source->size) || (length == 0U)) {
     return k_ra8_ok;
   }
-  const uint64_t available = file->size - offset;
-  size_t         requested = ((uint64_t)length > available) ? (size_t)available : length;
+  const uint64_t available = source->size - offset;
+  const size_t   requested = ((uint64_t)length > available) ? (size_t)available : length;
   size_t         completed = 0U;
   while (completed < requested) {
-    size_t pass = requested - completed;
-    if (pass > (size_t)SSIZE_MAX) {
-      pass = (size_t)SSIZE_MAX;
+    size_t          pass  = 0U;
+    const ra8_err_t error = source->read_at(source->ctx,
+                                            offset + (uint64_t)completed,
+                                            &buffer[completed],
+                                            requested - completed,
+                                            &pass);
+    if (error != k_ra8_ok) {
+      return error;
     }
-    const ssize_t got =
-      pread(file->fd, &((uint8_t*)buffer)[completed], pass, (off_t)(offset + (uint64_t)completed));
-    if ((got < 0) && (errno == EINTR)) {
-      continue;
+    if (pass == 0U) {
+      break;
     }
-    if (got <= 0) {
-      if (got == 0) {
-        *out_read = completed;
-        return k_ra8_ok;
-      }
-      return k_ra8_err_not_found;
+    if (pass > (requested - completed)) {
+      return k_ra8_err_invalid_size;
     }
-    completed += (size_t)got;
+    completed += pass;
   }
   *out_read = completed;
   return k_ra8_ok;
@@ -401,6 +318,8 @@ internal_layout(const ra8_viewer_reader_requirements_t* need, uint8_t* base, siz
     (void)internal_take_jof(&layout, need);
   } else if (need->engine == (uint32_t)k_ra8_viewer_engine_comic) {
     (void)internal_take_comic(&layout, need);
+  } else if (need->engine == (uint32_t)k_ra8_viewer_engine_reflow) {
+    (void)internal_take_reflow(&layout, need);
   } else {
     layout.valid = false;
   }
@@ -408,8 +327,21 @@ internal_layout(const ra8_viewer_reader_requirements_t* need, uint8_t* base, siz
 }
 
 /**
+ * @brief Return whether every reflow slice requirement is zero.
+ * @param[in] need Candidate requirements object.
+ * @return True if all six reflow extent fields are zero.
+ * @since 0.1.0
+ */
+RA8_INTERNAL static bool internal_reflow_fields_zero(const ra8_viewer_reader_requirements_t* need)
+{
+  return (need->reflow_epub_bytes == 0U) && (need->reflow_engine_bytes == 0U) &&
+         (need->reflow_pages_bytes == 0U) && (need->reflow_xhtml_bytes == 0U) &&
+         (need->reflow_file_bytes == 0U) && (need->reflow_book_bytes == 0U);
+}
+
+/**
  * @brief Validate engine-specific requirement fields.
- * @details Requires exact fixed comic capacities or mutually exclusive JOF slices.
+ * @details Requires exact fixed capacities or mutually exclusive JOF slices.
  * @param[in] need Candidate requirements object.
  * @return Whether its selected engine fields are canonical.
  * @retval true The engine and all exclusive fields match policy.
@@ -427,7 +359,8 @@ internal_engine_requirements_valid(const ra8_viewer_reader_requirements_t* need)
   if (need->engine == (uint32_t)k_ra8_viewer_engine_jof) {
     return (need->cell_bytes != 0U) && (need->scratch_bytes != 0U) &&
            (need->comic_pages_bytes == 0U) && (need->comic_names_bytes == 0U) &&
-           (need->comic_page_bytes == 0U) && (need->comic_arena_bytes == 0U);
+           (need->comic_page_bytes == 0U) && (need->comic_arena_bytes == 0U) &&
+           internal_reflow_fields_zero(need);
   }
   if (need->engine == (uint32_t)k_ra8_viewer_engine_comic) {
     return (need->cell_bytes == 0U) && (need->scratch_bytes == 0U) &&
@@ -435,7 +368,21 @@ internal_engine_requirements_valid(const ra8_viewer_reader_requirements_t* need)
            (need->comic_pages_bytes == ((size_t)k_viewer_comic_page_cap * sizeof(comic_page_t))) &&
            (need->comic_names_bytes == (size_t)k_viewer_comic_name_bytes) &&
            (need->comic_page_bytes == (size_t)k_viewer_comic_page_bytes) &&
-           (need->comic_arena_bytes == (size_t)k_viewer_comic_arena_bytes);
+           (need->comic_arena_bytes == (size_t)k_viewer_comic_arena_bytes) &&
+           internal_reflow_fields_zero(need);
+  }
+  if (need->engine == (uint32_t)k_ra8_viewer_engine_reflow) {
+    return (need->cell_bytes == 0U) && (need->scratch_bytes == 0U) &&
+           (need->comic_pages_bytes == 0U) && (need->comic_names_bytes == 0U) &&
+           (need->comic_page_bytes == 0U) && (need->comic_arena_bytes == 0U) &&
+           (need->tile_count == (uint32_t)k_viewer_reflow_page_cap) &&
+           (need->reflow_epub_bytes == sizeof(epub_book_t)) &&
+           (need->reflow_engine_bytes == sizeof(reflow_t)) &&
+           (need->reflow_pages_bytes ==
+            ((size_t)k_viewer_reflow_page_cap * sizeof(viewer_reflow_page_t))) &&
+           (need->reflow_xhtml_bytes == (size_t)k_viewer_reflow_xhtml_bytes) &&
+           (need->reflow_file_bytes == (size_t)k_viewer_reflow_file_bytes) &&
+           (need->reflow_book_bytes == (size_t)k_viewer_reflow_book_bytes);
   }
   return false;
 }
@@ -469,33 +416,34 @@ RA8_INTERNAL static bool internal_requirements_valid(const ra8_viewer_reader_req
 }
 
 /**
- * @brief Populate JOF-specific requirements from one open descriptor.
+ * @brief Populate JOF-specific requirements from one positioned source.
  * @details Parses geometry, validates the declared decoded band, and sizes one
  * cache cell plus the exact compressed-band staging bound.
- * @param[in,out] file Open regular JOF descriptor.
+ * @param[in] source Active positioned JOF source.
  * @param[out] out Requirements object with common fields initialized.
  * @return Parse or geometry status.
  * @retval k_ra8_ok Canonical JOF requirements were published.
  * @retval k_ra8_err_invalid_size Decoded band geometry is invalid.
- * @pre @p file is open and non-empty.
- * @pre @p out is writable and zero-initialized.
+ * @pre @p source is non-empty and valid.
+ * @pre @p out is writable and initialized.
  * @post Success publishes a canonical JOF engine shape.
- * @post Failure acquires no memory or descriptor.
- * @note The caller retains descriptor ownership.
+ * @post Failure acquires no memory.
+ * @note The caller retains source ownership.
  * @since 0.1.0
  */
-RA8_INTERNAL static ra8_err_t internal_require_jof(viewer_file_ctx_t*                file,
+RA8_INTERNAL static ra8_err_t internal_require_jof(const ra8_fmt_source_t*           source,
                                                    ra8_viewer_reader_requirements_t* out)
 {
-  jof_info_t     info  = {};
-  ra8_err_t      error = jof_parse(priv_viewer_pread, file, file->size, &info);
-  const uint64_t band  = (uint64_t)info.tile_w * (uint64_t)info.tile_h * (uint64_t)info.bpp;
+  ra8_fmt_source_t bounded = *source;
+  jof_info_t       info    = {};
+  ra8_err_t        error   = jof_parse(priv_viewer_pread, &bounded, bounded.size, &info);
+  const uint64_t   band    = (uint64_t)info.tile_w * (uint64_t)info.tile_h * (uint64_t)info.bpp;
   if ((error == k_ra8_ok) && (band == 0U)) {
     error = k_ra8_err_invalid_size;
   }
   const ra8_decomp_limits_t limits = ra8_decomp_limits_default();
   if (error == k_ra8_ok) {
-    error = ra8_decomp_check_declared(&limits, file->size, band);
+    error = ra8_decomp_check_declared(&limits, bounded.size, band);
   }
   if (error != k_ra8_ok) {
     return error;
@@ -534,31 +482,53 @@ RA8_INTERNAL static void internal_require_comic(ra8_viewer_reader_requirements_t
   out->engine            = (uint32_t)k_ra8_viewer_engine_comic;
 }
 
-ra8_err_t ra8_viewer_reader_requirements(const char* path, ra8_viewer_reader_requirements_t* out)
+/**
+ * @brief Populate fixed reflow requirements for EPUB and RABOOK books.
+ * @param[out] out Partially populated requirements struct.
+ * @since 0.1.0
+ */
+RA8_INTERNAL static void internal_require_reflow(ra8_viewer_reader_requirements_t* out)
 {
-  if ((path == nullptr) || (out == nullptr)) {
+  out->tile_count          = (uint32_t)k_viewer_reflow_page_cap;
+  out->dimensions_bytes    = (size_t)out->tile_count * 2U * sizeof(uint32_t);
+  out->reflow_epub_bytes   = sizeof(epub_book_t);
+  out->reflow_engine_bytes = sizeof(reflow_t);
+  out->reflow_pages_bytes  = (size_t)out->tile_count * sizeof(viewer_reflow_page_t);
+  out->reflow_xhtml_bytes  = (size_t)k_viewer_reflow_xhtml_bytes;
+  out->reflow_file_bytes   = (size_t)k_viewer_reflow_file_bytes;
+  out->reflow_book_bytes   = (size_t)k_viewer_reflow_book_bytes;
+  out->engine              = (uint32_t)k_ra8_viewer_engine_reflow;
+}
+
+ra8_err_t ra8_viewer_reader_requirements_source(ra8_viewer_format_t               format,
+                                                const ra8_fmt_source_t*           source,
+                                                ra8_viewer_reader_requirements_t* out)
+{
+  if (out == nullptr) {
     return k_ra8_err_null_ptr;
   }
-  *out                      = (ra8_viewer_reader_requirements_t){};
-  const viewer_fmt_t format = internal_classify(path);
-  if ((format != k_viewer_fmt_jof) && (format != k_viewer_fmt_comic)) {
-    return internal_reject(format, path);
+  *out = (ra8_viewer_reader_requirements_t){};
+  if ((source == nullptr) || (source->read_at == nullptr)) {
+    return k_ra8_err_null_ptr;
   }
-  viewer_file_ctx_t file  = {.fd = -1};
-  ra8_err_t         error = internal_file_open(&file, path);
-  if (error == k_ra8_ok) {
-    out->required_alignment = alignof(max_align_t);
-    out->framebuffer_bytes =
-      (size_t)k_ra8_viewer_fb_width * (size_t)k_ra8_viewer_fb_height * sizeof(uint16_t);
-    out->layout_version = (uint32_t)k_viewer_layout_version;
-    if (format == k_viewer_fmt_jof) {
-      error = internal_require_jof(&file, out);
-    } else {
-      internal_require_comic(out);
-    }
+  if ((format != k_ra8_viewer_format_jof) && (format != k_ra8_viewer_format_comic) &&
+      (format != k_ra8_viewer_format_epub) && (format != k_ra8_viewer_format_rabook)) {
+    return k_ra8_err_not_supported;
   }
-  if (file.is_open) {
-    (void)close(file.fd);
+  if (source->size == 0U) {
+    return k_ra8_err_invalid_size;
+  }
+  out->required_alignment = alignof(max_align_t);
+  out->framebuffer_bytes =
+    (size_t)k_ra8_viewer_fb_width * (size_t)k_ra8_viewer_fb_height * sizeof(uint16_t);
+  out->layout_version = (uint32_t)k_viewer_layout_version;
+  ra8_err_t error     = k_ra8_ok;
+  if (format == k_ra8_viewer_format_jof) {
+    error = internal_require_jof(source, out);
+  } else if (format == k_ra8_viewer_format_comic) {
+    internal_require_comic(out);
+  } else {
+    internal_require_reflow(out);
   }
   if (error != k_ra8_ok) {
     *out = (ra8_viewer_reader_requirements_t){};
@@ -598,32 +568,36 @@ ra8_err_t ra8_viewer_reader_bind(ra8_viewer_reader_t**                   out,
     (ra8_viewer_reader_t*)internal_take(&layout, sizeof(*reader), alignof(max_align_t));
   uint16_t* framebuffer =
     (uint16_t*)internal_take(&layout, requirements->framebuffer_bytes, alignof(uint16_t));
-  const size_t   dimension_bytes = requirements->dimensions_bytes / 2U;
-  uint32_t*      widths  = (uint32_t*)internal_take(&layout, dimension_bytes, alignof(uint32_t));
-  uint32_t*      heights = (uint32_t*)internal_take(&layout, dimension_bytes, alignof(uint32_t));
-  viewer_jof_t   jof     = {};
-  viewer_comic_t comic   = {};
+  const size_t    dimension_bytes = requirements->dimensions_bytes / 2U;
+  uint32_t*       widths  = (uint32_t*)internal_take(&layout, dimension_bytes, alignof(uint32_t));
+  uint32_t*       heights = (uint32_t*)internal_take(&layout, dimension_bytes, alignof(uint32_t));
+  viewer_jof_t    jof     = {};
+  viewer_comic_t  comic   = {};
+  viewer_reflow_t reflow  = {};
   if (requirements->engine == (uint32_t)k_ra8_viewer_engine_jof) {
     jof = internal_take_jof(&layout, requirements);
-  } else {
+  } else if (requirements->engine == (uint32_t)k_ra8_viewer_engine_comic) {
     comic = internal_take_comic(&layout, requirements);
+  } else {
+    reflow = internal_take_reflow(&layout, requirements);
   }
   if (!layout.valid || (layout.used != requirements->required_bytes)) {
     return k_ra8_err_invalid_size;
   }
-  *reader = (ra8_viewer_reader_t){.file     = {.fd = -1},
-                                  .is_bound = true,
-                                  .engine   = requirements->engine,
-                                  .limits   = ra8_decomp_limits_default(),
-                                  .fb       = framebuffer,
-                                  .tile_wpx = widths,
-                                  .tile_hpx = heights,
-                                  .tile_cap = requirements->tile_count,
-                                  .rt565    = framebuffer,
-                                  .rt_w     = (uint32_t)k_ra8_viewer_fb_width,
-                                  .rt_h     = (uint32_t)k_ra8_viewer_fb_height,
-                                  .jof      = jof,
-                                  .comic    = comic};
+  *reader = (ra8_viewer_reader_t){.host_file = {.fd = -1},
+                                  .is_bound  = true,
+                                  .engine    = requirements->engine,
+                                  .limits    = ra8_decomp_limits_default(),
+                                  .fb        = framebuffer,
+                                  .tile_wpx  = widths,
+                                  .tile_hpx  = heights,
+                                  .tile_cap  = requirements->tile_count,
+                                  .rt565     = framebuffer,
+                                  .rt_w      = (uint32_t)k_ra8_viewer_fb_width,
+                                  .rt_h      = (uint32_t)k_ra8_viewer_fb_height,
+                                  .jof       = jof,
+                                  .comic     = comic,
+                                  .reflow    = reflow};
   *out    = reader;
   return k_ra8_ok;
 }
@@ -670,6 +644,8 @@ RA8_INTERNAL static ra8_err_t internal_open_selected(ra8_viewer_reader_t* reader
     if (error == k_ra8_ok) {
       error = priv_viewer_size_comic_tiles(reader);
     }
+  } else if (reader->engine == (uint32_t)k_ra8_viewer_engine_reflow) {
+    error = priv_viewer_open_reflow(reader);
   }
   return error;
 }
@@ -690,43 +666,63 @@ RA8_INTERNAL static ra8_err_t internal_open_selected(ra8_viewer_reader_t* reader
  * @note Pure and thread-safe.
  * @since 0.1.0
  */
-RA8_INTERNAL static bool internal_engine_matches(const ra8_viewer_reader_t* reader,
-                                                 viewer_fmt_t               format)
+bool priv_viewer_engine_matches(const ra8_viewer_reader_t* reader, ra8_viewer_format_t format)
 {
-  return ((reader->engine == (uint32_t)k_ra8_viewer_engine_jof) && (format == k_viewer_fmt_jof)) ||
+  if (reader == nullptr) {
+    return false;
+  }
+  return ((reader->engine == (uint32_t)k_ra8_viewer_engine_jof) &&
+          (format == k_ra8_viewer_format_jof)) ||
          ((reader->engine == (uint32_t)k_ra8_viewer_engine_comic) &&
-          (format == k_viewer_fmt_comic));
+          (format == k_ra8_viewer_format_comic)) ||
+         ((reader->engine == (uint32_t)k_ra8_viewer_engine_reflow) &&
+          ((format == k_ra8_viewer_format_epub) || (format == k_ra8_viewer_format_rabook)));
 }
 
-ra8_err_t ra8_viewer_open(ra8_viewer_reader_t* reader, const char* path)
+ra8_err_t priv_viewer_open_bound_source(ra8_viewer_reader_t*    reader,
+                                        ra8_viewer_format_t     format,
+                                        const ra8_fmt_source_t* source,
+                                        viewer_source_close_fn  close_fn)
 {
-  if ((reader == nullptr) || (path == nullptr)) {
+  if ((reader == nullptr) || (source == nullptr) || (source->read_at == nullptr)) {
     return k_ra8_err_null_ptr;
   }
-  if (!reader->is_bound || reader->is_open || reader->file.is_open) {
+  if (!reader->is_bound || reader->is_open || (reader->source.read_at != nullptr)) {
     return k_ra8_err_invalid_state;
   }
-  const viewer_fmt_t format = internal_classify(path);
-  if (!internal_engine_matches(reader, format)) {
+  if (source->size == 0U) {
+    return k_ra8_err_invalid_size;
+  }
+  if (!priv_viewer_engine_matches(reader, format)) {
     return k_ra8_err_invalid_state;
   }
-  ra8_err_t error = internal_file_open(&reader->file, path);
-  if (error == k_ra8_ok) {
-    error = internal_open_selected(reader);
-  }
+  reader->source         = *source;
+  reader->source_close   = close_fn;
+  reader->reflow.is_epub = (format == k_ra8_viewer_format_epub);
+  const ra8_err_t error  = internal_open_selected(reader);
   if (error == k_ra8_ok) {
     reader->is_open = true;
     return k_ra8_ok;
   }
   if (reader->engine == (uint32_t)k_ra8_viewer_engine_comic) {
     (void)comic_close(&reader->comic.archive);
+  } else if (reader->engine == (uint32_t)k_ra8_viewer_engine_reflow) {
+    priv_viewer_close_reflow(reader);
   }
-  if (reader->file.is_open) {
-    (void)close(reader->file.fd);
-  }
-  reader->file   = (viewer_file_ctx_t){.fd = -1};
-  reader->tile_n = 0U;
+  reader->source       = (ra8_fmt_source_t){};
+  reader->source_close = nullptr;
+  reader->tile_n       = 0U;
   return error;
+}
+
+ra8_err_t ra8_viewer_open_source(ra8_viewer_reader_t*    reader,
+                                 ra8_viewer_format_t     format,
+                                 const ra8_fmt_source_t* source)
+{
+  if ((reader == nullptr) || (source == nullptr)) {
+    return k_ra8_err_null_ptr;
+  }
+  return priv_viewer_open_bound_source(reader, format, source, nullptr);
 }
 
 uint32_t ra8_viewer_page_count(const ra8_viewer_reader_t* reader)
@@ -745,9 +741,13 @@ ra8_err_t ra8_viewer_render_page(ra8_viewer_reader_t* reader, uint32_t page)
   if (page >= reader->tile_n) {
     return k_ra8_err_out_of_range;
   }
-  return (reader->engine == (uint32_t)k_ra8_viewer_engine_comic)
-           ? priv_viewer_render_comic(reader, page)
-           : priv_viewer_render_jof(reader, page);
+  if (reader->engine == (uint32_t)k_ra8_viewer_engine_comic) {
+    return priv_viewer_render_comic(reader, page);
+  }
+  if (reader->engine == (uint32_t)k_ra8_viewer_engine_reflow) {
+    return priv_viewer_render_reflow(reader, page);
+  }
+  return priv_viewer_render_jof(reader, page);
 }
 
 ra8_err_t
@@ -841,10 +841,17 @@ ra8_err_t ra8_viewer_render_tile565(ra8_viewer_reader_t*           reader,
       (workspace_bytes < required)) {
     return k_ra8_err_invalid_size;
   }
-  const ra8_err_t render =
-    (reader->engine == (uint32_t)k_ra8_viewer_engine_comic)
-      ? priv_viewer_tile_comic(reader, index, (uint16_t*)workspace, workspace_bytes, width, height)
-      : priv_viewer_tile_jof(reader, index, (uint16_t*)workspace, workspace_bytes, width, height);
+  ra8_err_t render = k_ra8_err_invalid_state;
+  if (reader->engine == (uint32_t)k_ra8_viewer_engine_comic) {
+    render =
+      priv_viewer_tile_comic(reader, index, (uint16_t*)workspace, workspace_bytes, width, height);
+  } else if (reader->engine == (uint32_t)k_ra8_viewer_engine_reflow) {
+    render =
+      priv_viewer_tile_reflow(reader, index, (uint16_t*)workspace, workspace_bytes, width, height);
+  } else {
+    render =
+      priv_viewer_tile_jof(reader, index, (uint16_t*)workspace, workspace_bytes, width, height);
+  }
   if (render == k_ra8_ok) {
     *out_pixels = (uint16_t*)workspace;
   }
@@ -856,16 +863,22 @@ void ra8_viewer_close(ra8_viewer_reader_t* reader)
   if (reader == nullptr) {
     return;
   }
-  if (reader->file.is_open) {
+  if (reader->is_open) {
     if (reader->engine == (uint32_t)k_ra8_viewer_engine_comic) {
       (void)comic_close(&reader->comic.archive);
+    } else if (reader->engine == (uint32_t)k_ra8_viewer_engine_reflow) {
+      priv_viewer_close_reflow(reader);
     }
-    (void)close(reader->file.fd);
+    if (reader->source_close != nullptr) {
+      reader->source_close(reader->source.ctx);
+    }
   }
-  reader->file    = (viewer_file_ctx_t){.fd = -1};
-  reader->is_open = false;
-  reader->tile_n  = 0U;
-  reader->rt565   = reader->fb;
-  reader->rt_w    = (uint32_t)k_ra8_viewer_fb_width;
-  reader->rt_h    = (uint32_t)k_ra8_viewer_fb_height;
+  reader->source       = (ra8_fmt_source_t){};
+  reader->source_close = nullptr;
+  reader->host_file    = (viewer_file_ctx_t){.fd = -1};
+  reader->is_open      = false;
+  reader->tile_n       = 0U;
+  reader->rt565        = reader->fb;
+  reader->rt_w         = (uint32_t)k_ra8_viewer_fb_width;
+  reader->rt_h         = (uint32_t)k_ra8_viewer_fb_height;
 }

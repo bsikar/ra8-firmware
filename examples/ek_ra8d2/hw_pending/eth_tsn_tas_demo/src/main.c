@@ -69,11 +69,11 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "fw_if_clock.h"
 #include "ra8_board_ek_ra8d2.h"
 #include "ra8_board_ek_ra8d2_clock_profile.h"
 #include "ra8_boot_entry.h"
 #include "ra8_cgc.h"
-#include "fw_if_clock.h"
 #include "ra8_err.h"
 #include "ra8_eth_gptp.h"
 #include "ra8_etha.h"
@@ -101,9 +101,9 @@ typedef enum : uint8_t {
 
 /** @brief Hex serialiser constants for the ``err=0x`` failure field. */
 typedef enum : uint8_t {
-  k_tsn_hex_u32_digits  = 8U,   /**< Hex digits in a uint32_t.  */
-  k_tsn_hex_nibble_bits = 4U,   /**< Bits per hex digit.        */
-  k_tsn_hex_nibble_mask = 0x0FU /**< Low-nibble mask.           */
+  k_tsn_hex_u32_digits  = 8U,   /**< Hex digits in a uint32_t. */
+  k_tsn_hex_nibble_bits = 4U,   /**< Bits per hex digit.       */
+  k_tsn_hex_nibble_mask = 0x0FU /**< Low-nibble mask.          */
 } tsn_hex_t;
 
 /** @brief gPTP time-base check parameters. */
@@ -726,24 +726,12 @@ static bool tsn_run_cycle(void)
  */
 static void tsn_setup_or_halt(void)
 {
-  uint32_t cpuclk0_hz = 0U;
-  if (ra8_cgc_init() != k_ra8_ok) {
-    tsn_panic_halt();
-  }
-  const fw_clock_module_t clk_core = {.kind = k_fw_clock_module_core, .index = 0U};
-  if (fw_clock_rate_for(ra8_board_clock(), clk_core, &cpuclk0_hz) != k_ra8_ok) {
-    tsn_panic_halt();
-  }
-  if (ra8_mstp_init() != k_ra8_ok) {
-    tsn_panic_halt();
-  }
-  if (ra8_time_init(cpuclk0_hz) != k_ra8_ok) {
-    tsn_panic_halt();
-  }
-  if (ra8_board_uart_console_init((uint32_t)k_tsn_baud) != k_ra8_ok) {
-    tsn_panic_halt();
-  }
-  if (ra8_board_led_init(k_ra8_board_led1) != k_ra8_ok) {
+  const ra8_board_bringup_cfg_t bringup_cfg = {
+    .console_baud = (uint32_t)k_tsn_baud,
+    .leds_mask    = (uint32_t)k_ra8_board_bringup_led1,
+  };
+  ra8_board_bringup_out_t bringup_out = {};
+  if (ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) {
     tsn_panic_halt();
   }
   if (ra8_cgc_eswclk_init() != k_ra8_ok) {

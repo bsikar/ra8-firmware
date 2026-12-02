@@ -3,10 +3,14 @@
     .version = "0.1.0",
     .fingerprint = 0xbe35895c07f088de,
     .minimum_zig_version = "0.17.0",
-    .dependencies = .{},
+    .dependencies = .{
+        .ra8_zig_build = .{ .path = "../../tools/zig_build" },
+        .ra8_arch = .{ .path = "../../arch/armv8m" },
+    },
     .paths = .{
         "build.zig",
         "build.zig.zon",
+        "inc",
         "src",
         "tests",
     },

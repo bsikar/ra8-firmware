@@ -37,7 +37,7 @@ pub const Probe = struct {
 const probe_dir = "tests/zig_build_graph/txm_module_probes/";
 /// txm_rpc_cpu1's module (RA8FW-544): an ra8_rpc client over ThreadX queues,
 /// whose vtables are words of data holding addresses.
-const rpc_source = "examples/ek_ra8d2/hw_pending/txm_rpc_cpu1/src/module_start.zig";
+const rpc_source = "apps/board/threadx_modules/txm_rpc_cpu1/src/module_start.zig";
 
 pub const probes = [_]Probe{
     .{
@@ -109,7 +109,7 @@ pub fn add(
             const name = b.fmt("txm_probe_{s}_{s}", .{ probe.name, core.suffix() });
             const root = module_object.rootModule(b, core, probe.source);
             const entry = module_object.object(b, ctx, name, root);
-            const elf = module_object.link(b, ctx, name, entry, probe.leave_out);
+            const elf = module_object.link(b, ctx, name, entry, probe.leave_out, null);
             const install = b.addInstallFileWithDir(
                 elf,
                 .{ .custom = "arm" },

@@ -726,6 +726,27 @@ typedef struct {
 } exfat_dir_t;
 
 /**
+ * @struct exfat_dir_stack_t
+ * @brief Bounded worklist of exFAT directories still to walk (NASA P10 Rule 1).
+ *
+ * @details Metadata for a caller-owned array of ::exfat_dir_t rather than
+ *          recursion. Pushing past ::k_ra8_fs_check_max_dirs sets @p truncated
+ *          -- recorded once as ::k_ra8_fs_check_fault_scan_truncated -- and
+ *          drops the entry without accessing @p items.
+ *
+ * @invariant `top <= k_ra8_fs_check_max_dirs`.
+ * @invariant `items` addresses `k_ra8_fs_check_max_dirs` entries whenever
+ *            `top < k_ra8_fs_check_max_dirs`; a full overflow-only sentinel
+ *            may leave it null because a push cannot access the array.
+ * @since 0.1.0
+ */
+typedef struct {
+  exfat_dir_t* items;     /**< Caller-owned pending-directory array. */
+  uint32_t     top;       /**< Count of pending entries.             */
+  uint8_t      truncated; /**< 1 once an overflow was dropped.       */
+} exfat_dir_stack_t;
+
+/**
  * @enum exfat_set_const_t
  * @brief Bounds on one exFAT directory entry set.
  *
@@ -829,7 +850,7 @@ typedef enum : uint8_t {
  * @details One module-wide bounce buffer for every BPB, FAT, directory, and
  *          data-sector access. Sized to ::k_ra8_fs_sector_max so a 4Kn medium
  *          fits; a 512-byte mount simply uses the first quarter. Defined once
- *          in `ra8_fs_fat_mount.c`.
+ *          in `ra8_fs_fat_state_abi.zig`.
  * @note Not reentrant; the adapter is single-threaded by contract.
  * @warning Do not access concurrently; callers serialise all FS operations.
  * @since 0.1.0

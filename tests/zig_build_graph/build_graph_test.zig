@@ -400,9 +400,12 @@ test "a middleware's include path is its own, not the app's" {
     const dirs = mw.includeDirs(arena.allocator(), mw.threadx);
 
     // Private first (tx_systick_retune.c reprograms SysTick from the live CGC
-    // clock, so it needs the first-party headers), then the public one.
-    try std.testing.expectEqualStrings("libs/ra8_core/inc", dirs[0]);
-    try std.testing.expectEqualStrings("libs/ra8_hal/inc", dirs[1]);
+    // clock, so it needs the arch and first-party headers), then the public one.
+    try std.testing.expectEqualStrings("arch/armv8m/inc", dirs[0]);
+    try std.testing.expectEqualStrings("arch", dirs[1]);
+    try std.testing.expectEqualStrings("libs/ra8_core/inc", dirs[2]);
+    try std.testing.expectEqualStrings("soc/ra8/inc", dirs[3]);
+    try std.testing.expectEqualStrings("libs/ra8_hal/inc", dirs[4]);
     try std.testing.expectEqualStrings("port/threadx/inc", dirs[dirs.len - 1]);
 
     // No app directory, no board, no PAL: the middleware is built once and is
@@ -519,10 +522,10 @@ test "EXTRA_SRCS helpers are compiled in, in the order the app names them" {
     // library's units is not naming the library.
     try std.testing.expectEqual(@as(usize, 0), extra_srcs_app.extra_srcs.len);
 
-    // And the rest of libs/ra8_dfu/src stays out: naming five units is not
-    // naming the library.
+    // ra8_dfu stays outside LIBS (linked via ra8_link_zig_library_for_cpu),
+    // while ra8_psa_crypto, ra8_rot_launch, and ra8_rot moved into LIBS.
     try std.testing.expect(!sources.declaresLibrary(extra_srcs_app, "ra8_dfu"));
-    try std.testing.expect(!sources.declaresLibrary(extra_srcs_app, "ra8_psa_crypto"));
+    try std.testing.expect(sources.declaresLibrary(extra_srcs_app, "ra8_psa_crypto"));
 
     // No other app in the table names any, so the keyword was dead code in the
     // graph until this app arrived.
@@ -543,11 +546,13 @@ test "an app-local vendored library exports its defines and system dirs onto the
     try std.testing.expectEqualStrings("-DRA8_ENABLE_ROOT_OF_TRUST", app_defines[4]);
 
     // SYSTEM, not ordinary: on the app's -Werror -Wconversion bar the vendor
-    // headers would fail the app's own compile.
+    // headers would fail the app's own compile. The app's own inc/ goes first
+    // so tf_psa_crypto_config_sb.h overrides the shared port header (RA8FW-341).
     const system_dirs = local.appSystemIncludeDirs(extra_srcs_app.local);
-    try std.testing.expectEqual(@as(usize, 10), system_dirs.len);
-    try std.testing.expectEqualStrings("pkg:tf_psa_crypto/include", system_dirs[0]);
-    try std.testing.expectEqualStrings("port/mbedtls/inc", system_dirs[9]);
+    try std.testing.expectEqual(@as(usize, 11), system_dirs.len);
+    try std.testing.expectEqualStrings("examples/ek_ra8d2/hw_validated/hil/secure_boot_hil/inc", system_dirs[0]);
+    try std.testing.expectEqualStrings("pkg:tf_psa_crypto/include", system_dirs[1]);
+    try std.testing.expectEqualStrings("port/mbedtls/inc", system_dirs[10]);
 
     // An app with no CMakeLists of its own takes neither.
     const none = local.appDefines(std.testing.allocator, bare_app.local);
@@ -771,8 +776,9 @@ test "threadx_ns is a different archive from threadx, not the same one with a fl
 
     // Dropping that TU is why the private include path narrows: ra8_hal was
     // only ever there for it.
-    try std.testing.expectEqual(@as(usize, 1), mw.threadx_ns.private_include_dirs.len);
-    try std.testing.expectEqualStrings("libs/ra8_core/inc", mw.threadx_ns.private_include_dirs[0]);
+    try std.testing.expectEqual(@as(usize, 2), mw.threadx_ns.private_include_dirs.len);
+    try std.testing.expectEqualStrings("arch/armv8m/inc", mw.threadx_ns.private_include_dirs[0]);
+    try std.testing.expectEqualStrings("libs/ra8_core/inc", mw.threadx_ns.private_include_dirs[1]);
 
     // And the -I order is each listfile's own call order, not a convention:
     // threadx_ns declares PUBLIC first, threadx declares PRIVATE first.
@@ -780,9 +786,10 @@ test "threadx_ns is a different archive from threadx, not the same one with a fl
     defer arena.deinit();
     const ns_dirs = mw.includeDirs(arena.allocator(), mw.threadx_ns);
     try std.testing.expectEqualStrings("port/threadx/inc", ns_dirs[0]);
-    try std.testing.expectEqualStrings("libs/ra8_core/inc", ns_dirs[1]);
+    try std.testing.expectEqualStrings("arch/armv8m/inc", ns_dirs[1]);
+    try std.testing.expectEqualStrings("libs/ra8_core/inc", ns_dirs[2]);
     const secure_dirs = mw.includeDirs(arena.allocator(), mw.threadx);
-    try std.testing.expectEqualStrings("libs/ra8_core/inc", secure_dirs[0]);
+    try std.testing.expectEqualStrings("arch/armv8m/inc", secure_dirs[0]);
     try std.testing.expectEqualStrings("port/threadx/inc", secure_dirs[secure_dirs.len - 1]);
 }
 
@@ -804,7 +811,7 @@ test "the NS image's own sources are exactly the AUX_SRCS the secure image exclu
     // @RA8_NS_*@ placeholder.
     try std.testing.expect(ns_image_of.linker_script == null);
     // The compose facade is Zig, so the NS image must name its archive; and
-    // ra8_mstp.c calls the Zig id decoders, so it names ra8_hal's too.
+    // the MSTP gate is Zig in ra8_hal's archive, so it names ra8_hal's too.
     try std.testing.expectEqual(@as(usize, 2), ns_image_of.zig_libraries.len);
     try std.testing.expectEqualStrings("ra8_usb_pal", ns_image_of.zig_libraries[0]);
     try std.testing.expectEqualStrings("ra8_hal", ns_image_of.zig_libraries[1]);
@@ -958,12 +965,14 @@ test "the app that excludes the NSC set names nothing else that could explain it
     try std.testing.expect(sources.isAuxSource(no_nsc_app, "src/cpu1_main.c"));
     try std.testing.expect(!sources.appLocalIsCompiled(no_nsc_app, "src/cpu1_main.c"));
     try std.testing.expect(sources.appLocalIsCompiled(no_nsc_app, "src/ns_main.c"));
-    // And its two boot overrides resolve to its own copies, not the board's.
-    for ([_][]const u8{ "system_init.c", "trustzone_init.c" }) |boot| {
-        const resolved = sources.bootSourcePath(std.testing.allocator, no_nsc_app, boot, true);
-        defer std.testing.allocator.free(resolved);
-        try std.testing.expect(std.mem.startsWith(u8, resolved, no_nsc_app.dir));
-    }
+    // cpu1_pingpong_ipc overrides trustzone_init.c (dual-core IPCSAR/CPU1),
+    // while system_init comes from the board's Zig boot unit.
+    const tz_resolved = sources.bootSourcePath(std.testing.allocator, no_nsc_app, "trustzone_init.c", true);
+    defer std.testing.allocator.free(tz_resolved);
+    try std.testing.expect(std.mem.startsWith(u8, tz_resolved, no_nsc_app.dir));
+    const sys_resolved = sources.bootSourcePath(std.testing.allocator, no_nsc_app, "system_init.c", false);
+    defer std.testing.allocator.free(sys_resolved);
+    try std.testing.expect(std.mem.startsWith(u8, sys_resolved, no_nsc_app.board));
 }
 
 // The second-image (Cortex-M33) rules live in their own file: this one hit the
@@ -974,6 +983,7 @@ test {
     _ = @import("cpu1_image_test.zig");
     _ = @import("boot_profile_test.zig");
     _ = @import("analysis_test.zig");
+    _ = @import("build_type_test.zig");
     _ = @import("command_surface_test.zig");
     _ = @import("zig_archive_test.zig");
     _ = @import("app_shapes_test.zig");
@@ -981,6 +991,7 @@ test {
     _ = @import("cpu1_threadx_modules_test.zig");
     _ = @import("cpu1_txm_lib_test.zig");
     _ = @import("cpu1_txm_hello_test.zig");
+    _ = @import("netxduo_host_test.zig");
     _ = @import("m85_threadx_modules_test.zig");
     _ = @import("m85_txm_manager_test.zig");
     _ = @import("m85_shared_grant_test.zig");
@@ -988,10 +999,98 @@ test {
     _ = @import("middleware_zig_test.zig");
     _ = @import("ra8p1_cpu1_ld_test.zig");
     _ = @import("zig_main_test.zig");
+    _ = @import("cross_build_test.zig");
+    _ = @import("app_local_test.zig");
 }
 
-test "a Zig boot unit learns TrustZone from its app and nothing else" {
+test "a Zig boot unit learns TrustZone and the cache/MPU gates from its app" {
     try std.testing.expect(sources.bootOptions(trust_zone_app).trust_zone);
     try std.testing.expect(!sources.bootOptions(bare_app).trust_zone);
-    try std.testing.expectEqual(1, @typeInfo(sources.BootOptions).@"struct".field_names.len);
+
+    // The four per-app boot gates default off, matching the C tree's
+    // default: no RA8_BOOT_ENABLE_CACHE_MPU / CGC-before-TZ defines, no boot map,
+    // no caches.
+    const off = sources.bootOptions(bare_app);
+    try std.testing.expect(!off.cache_mpu);
+    try std.testing.expect(!off.mpu_via_hal);
+    try std.testing.expect(!off.cache_via_hal);
+    try std.testing.expect(!off.cgc_before_tz);
+    try std.testing.expect(!off.ns_xip);
+
+    // An app that names the gates gets exactly the gates it names, so
+    // cache_hal_enable_demo's spelling (enable + HAL cache) is a distinct
+    // boot object from mpu_boot_map_hal's (enable + HAL MPU) and from a
+    // TrustZone image needing early CGC bring-up or OSPI NS XIP.
+    var gated = bare_app;
+    gated.cache_mpu = true;
+    gated.cache_via_hal = true;
+    gated.cgc_before_tz = true;
+    gated.ns_xip = true;
+    const on = sources.bootOptions(gated);
+    try std.testing.expect(on.cache_mpu);
+    try std.testing.expect(on.cache_via_hal);
+    try std.testing.expect(!on.mpu_via_hal);
+    try std.testing.expect(on.cgc_before_tz);
+    try std.testing.expect(on.ns_xip);
+
+    try std.testing.expectEqual(6, @typeInfo(sources.BootOptions).@"struct".field_names.len);
+}
+
+// RA8FW-1255: the Zig universal include list is a hand copy of
+// cmake/ra8_add_app.cmake's universal target_include_directories block, and
+// the hand copy already drifted once (ra8_mpu/inc rode it with no CMake
+// counterpart). These tests pin the copy to the CMake block through the same
+// parser the configure-time check runs.
+test "the universal include list keeps CMake parity (RA8FW-1255)" {
+    // The parser allocates each entry it reads off the block; an arena lets
+    // the test observe the parse without bookkeeping every slice.
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const alloc = arena.allocator();
+    const fixture =
+        "  target_include_directories(\n" ++
+        "    ${_ra8_elf}\n" ++
+        "    PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/inc\n" ++
+        "            ${RA8_REPO_ROOT}/libs/ra8_core/inc\n" ++
+        "            ${RA8_REPO_ROOT}/libs/ra8_hal/inc\n" ++
+        "            ${RA8_REPO_ROOT}/libs/ra8_net_pal/inc\n" ++
+        "            ${RA8_REPO_ROOT}/libs/ra8_usb_pal/inc\n" ++
+        "            # a comment between entries\n" ++
+        "            ${RA8_REPO_ROOT}/libs/ra8_nsc/inc\n" ++
+        "            ${RA8_REPO_ROOT}/libs/ra8_secure_app/inc\n" ++
+        "            ${RA8_REPO_ROOT}/libs/if/inc\n" ++
+        "            ${_ra8_board_dir}/inc\n" ++
+        "            ${_ra8_lib_inc}\n" ++
+        "            ${_ra8_extra_inc}\n" ++
+        "  )\n";
+
+    const entries = try sources.cmakeUniversalIncludeEntries(fixture, alloc);
+    try std.testing.expectEqual(@as(usize, 7), entries.len);
+    try std.testing.expectEqualStrings("libs/ra8_core/inc", entries[0]);
+    try std.testing.expectEqualStrings("libs/if/inc", entries[6]);
+
+    // The Zig list agrees with the CMake block, with ra8_io/inc riding the
+    // documented RA8FW-318 seam exception.
+    try std.testing.expect(sources.includeParityDrift(entries) == null);
+
+    // A CMake directory the Zig list spells out of CMake's order is a drift
+    // the check names: with the order broken, the CMake entry that can no
+    // longer be read off the Zig path in sequence is the report. The fixture
+    // below swaps the first two entries, so the report is ra8_core.
+    const reordered_fixture =
+        "  target_include_directories(\n" ++
+        "    ${_ra8_elf}\n" ++
+        "            ${RA8_REPO_ROOT}/libs/ra8_hal/inc\n" ++
+        "            ${RA8_REPO_ROOT}/libs/ra8_core/inc\n" ++
+        "  )\n";
+    const reordered = try sources.cmakeUniversalIncludeEntries(reordered_fixture, alloc);
+    try std.testing.expectEqual(@as(usize, 2), reordered.len);
+    try std.testing.expectEqualStrings("libs/ra8_core/inc", sources.includeParityDrift(reordered).?.dropped.?);
+
+    // And the reverse: an empty CMake block makes the Zig list's first entry
+    // the smuggled one, exception list notwithstanding.
+    try std.testing.expectEqualStrings(
+        "libs/ra8_core/inc",
+        sources.includeParityDrift(&.{}).?.smuggled.?,
+    );
 }

@@ -30,7 +30,8 @@ default:
     @echo "  just zig::test_c            Run the unmodified C suites only"
     @echo "  just zig::test_zig          Run the Zig-native suites only"
     @echo "  just zig::test_soup         Run the vendored xz-embedded suite"
-    @echo "  just zig::arm               Cross-build one example app for the RA8D2"
+    @echo "  just zig::arm               Cross-build every app in app_table.zig"
+    @echo "  just zig::rust-arm          Cross-build paired Rust firmware apps (examples/ek_ra8d2)"
     @echo "  just zig::compile_commands  Emit the graph's compile_commands.json"
     @echo "  just zig::analysis          Prove every compile command still compiles"
     @echo "  just zig::shapes            Check the app-shape ledger against the tree"
@@ -40,7 +41,11 @@ default:
     @echo "  just zig::threadx-m33-modules  Build the ThreadX Module Manager for CPU1"
     @echo "  just zig::txm-m33              Build the ThreadX module library for CPU1 modules"
     @echo "  just zig::txm-hello-m33        Build the hello-world ThreadX module for CPU1"
+    @echo "  just zig::txm-tour-m33         Build the syscall-tour ThreadX module for CPU1"
+    @echo "  just zig::txm-translate-m33    Build the translation module's shell for CPU1"
+    @echo "  just zig::txm-touch-led-m33    Build the touch-to-LED demo module for CPU1"
     @echo "  just zig::threadx-m85-modules  Build the ThreadX Module Manager for the M85"
+    @echo "  just zig::netxduo-host        Compile the ThreadX Linux port and NetX, run the ra8_ipif harness"
     @echo "  just zig::txm-module-check     Build Zig module probes via C, check relocations"
     @echo "  just zig::clean             Remove this graph's build outputs"
     @echo ""
@@ -81,9 +86,13 @@ test_zig: _zig
 test_soup: _zig
     "${RA8_ZIG}" build test-soup
 
-# Cross-build one example application for the RA8D2 target
+# Cross-build every example application in tests/zig_build_graph/app_table.zig
 arm: _zig
     "${RA8_ZIG}" build arm
+
+# Cross-build paired Rust firmware apps in tests/zig_build_graph/rust_apps.zig
+rust-arm: _zig
+    "${RA8_ZIG}" build rust-arm
 
 # Emit zig-out/analysis/compile_commands.json for the TUs this graph compiles
 compile_commands: _zig
@@ -120,9 +129,26 @@ txm-m33: _zig
 txm-hello-m33: _zig
     "${RA8_ZIG}" build txm-hello-m33
 
+# The syscall-tour module for CPU1 (RA8FW-1023).
+txm-tour-m33: _zig
+    "${RA8_ZIG}" build txm-tour-m33
+
+# The translation module's shell for CPU1 (RA8FW-680).
+txm-translate-m33: _zig
+    "${RA8_ZIG}" build txm-translate-m33
+
+# The touch-to-LED demo module for CPU1 (RA8FW-1262).
+txm-touch-led-m33: _zig
+    "${RA8_ZIG}" build txm-touch-led-m33
+
 # The ThreadX Module Manager for the M85 (RA8FW-426).
 threadx-m85-modules: _zig
     "${RA8_ZIG}" build threadx-m85-modules
+
+# The ra8_ipif host harness over the vendored ThreadX Linux port and NetX Duo
+# (RA8FW-1065).
+netxduo-host: _zig
+    "${RA8_ZIG}" build netxduo-host
 
 # Zig as ThreadX module objects through the C backend and gcc, with the
 # data-relocation check on the linked probes (RA8FW-540).

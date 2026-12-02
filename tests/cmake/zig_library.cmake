@@ -14,11 +14,38 @@
 
 include(CMakeParseArguments)
 
+# Resolve shared Zig global and local cache roots per build tree so all
+# migrated Zig libraries reuse std/compiler_rt and shared dependency artifacts
+# without colliding across separate build directories. On Unix hosts, keep
+# caches under /tmp so workspace build trees keep hot I/O off the workspace disk.
+function(_ra8_zig_cache_dirs _out_global _out_local)
+  if(DEFINED ENV{ZIG_GLOBAL_CACHE_DIR} AND NOT "$ENV{ZIG_GLOBAL_CACHE_DIR}" STREQUAL "")
+    set(_global "$ENV{ZIG_GLOBAL_CACHE_DIR}")
+  elseif(CMAKE_HOST_UNIX AND IS_DIRECTORY "/tmp")
+    set(_global "/tmp/ra8-zig-cache/global")
+  else()
+    set(_global "${CMAKE_BINARY_DIR}/zig-global-cache")
+  endif()
+
+  string(SHA256 _build_hash "${CMAKE_BINARY_DIR}")
+  string(SUBSTRING "${_build_hash}" 0 12 _build_id)
+  if(CMAKE_HOST_UNIX AND IS_DIRECTORY "/tmp")
+    set(_local "/tmp/ra8-zig-cache/${_build_id}/local")
+  else()
+    set(_local "${CMAKE_BINARY_DIR}/zig-local-cache")
+  endif()
+
+  file(MAKE_DIRECTORY "${_global}" "${_local}")
+  set(${_out_global} "${_global}" PARENT_SCOPE)
+  set(${_out_local} "${_local}" PARENT_SCOPE)
+endfunction()
+
 # Build one migrated library's Zig static archive and expose it as an IMPORTED
 # target named ra8_zig::<NAME>.
 function(ra8_add_zig_library)
   set(_ra8_one_value_args NAME ZIG_ROOT LIBRARY_NAME)
-  cmake_parse_arguments(RA8_ZIG "" "${_ra8_one_value_args}" "" ${ARGN})
+  set(_ra8_multi_value_args SOUP_SOURCES SOUP_INCLUDE_DIRS ZIG_OPTIONS)
+  cmake_parse_arguments(RA8_ZIG "" "${_ra8_one_value_args}" "${_ra8_multi_value_args}" ${ARGN})
 
   foreach(_ra8_required IN LISTS _ra8_one_value_args)
     if(NOT RA8_ZIG_${_ra8_required})
@@ -45,17 +72,38 @@ function(ra8_add_zig_library)
   )
   set(_ra8_library "${_ra8_output_dir}/lib/${_ra8_library_file}")
 
-  add_custom_target(
-    ${RA8_ZIG_NAME}_zig_library ALL
+  # The library's own sources are the command's inputs, so the edge settles
+  # once built. A custom target with only BYPRODUCTS has no outputs, and
+  # ninja re-runs it on every invocation, re-grinding every built library
+  # each chunk. CONFIGURE_DEPENDS re-globs at build time, so a new file
+  # counts too.
+  file(
+    GLOB_RECURSE
+    _ra8_zig_sources
+    CONFIGURE_DEPENDS
+    "${RA8_ZIG_ZIG_ROOT}/src/*.zig"
+    "${RA8_ZIG_ZIG_ROOT}/build.zig"
+    "${RA8_ZIG_ZIG_ROOT}/build.zig.zon"
+  )
+
+  # Share both global and local caches across every migrated Zig library in the
+  # build tree: content-addressed manifests keep cross-library artifacts apart
+  # while de-duplicating shared std/bitcode/dependency builds.
+  _ra8_zig_cache_dirs(_ra8_global_cache _ra8_local_cache)
+
+  add_custom_command(
+    OUTPUT "${_ra8_library}"
     COMMAND
-      "${CMAKE_COMMAND}" -E env "ZIG_GLOBAL_CACHE_DIR=${_ra8_output_dir}/global-cache"
-      "${ZIG_EXECUTABLE}" build -Doptimize=Debug --prefix "${_ra8_output_dir}" --cache-dir
-      "${_ra8_output_dir}/cache"
+      "${CMAKE_COMMAND}" -E env "ZIG_GLOBAL_CACHE_DIR=${_ra8_global_cache}"
+      "${ZIG_EXECUTABLE}" build -Doptimize=ReleaseSafe ${RA8_ZIG_ZIG_OPTIONS} --prefix "${_ra8_output_dir}" --cache-dir
+      "${_ra8_local_cache}"
+    DEPENDS ${_ra8_zig_sources}
     WORKING_DIRECTORY "${RA8_ZIG_ZIG_ROOT}"
-    BYPRODUCTS "${_ra8_library}"
     COMMENT "Building migrated Zig library ${RA8_ZIG_NAME}"
     VERBATIM
   )
+
+  add_custom_target(${RA8_ZIG_NAME}_zig_library ALL DEPENDS "${_ra8_library}")
 
   add_library(ra8_zig::${RA8_ZIG_NAME} STATIC IMPORTED GLOBAL)
   set_target_properties(
@@ -64,12 +112,31 @@ function(ra8_add_zig_library)
   )
   add_dependencies(ra8_zig::${RA8_ZIG_NAME} ${RA8_ZIG_NAME}_zig_library)
 
+  # A vendored vendor soup the migrated library still calls (for example
+  # ra8_c6link's esp-hosted protobuf codec + the protobuf-c runtime): compile
+  # it once as a static archive and hand it to every consumer of the imported
+  # target, so the callers never re-declare it. The archive sits after the
+  # migrated library on the link line (interface libraries follow their
+  # carrier), which is the right order: the ported code calls the soup, never
+  # the reverse.
+  if(RA8_ZIG_SOUP_SOURCES)
+    # An OBJECT library: the soup rides every consumer directly and the build
+    # never needs an archiver for it.
+    add_library(${RA8_ZIG_NAME}_soup OBJECT ${RA8_ZIG_SOUP_SOURCES})
+    target_include_directories(${RA8_ZIG_NAME}_soup PUBLIC ${RA8_ZIG_SOUP_INCLUDE_DIRS})
+    set_target_properties(
+      ra8_zig::${RA8_ZIG_NAME}
+      PROPERTIES INTERFACE_LINK_LIBRARIES "$<TARGET_OBJECTS:${RA8_ZIG_NAME}_soup>"
+    )
+    add_dependencies(ra8_zig::${RA8_ZIG_NAME} ${RA8_ZIG_NAME}_soup)
+  endif()
+
   # The Zig test step is the library's own unit suite; the C suite that links
   # this archive stays the behavioural contract.
   add_test(
     NAME ${RA8_ZIG_NAME}_zig_tests
-    COMMAND "${CMAKE_COMMAND}" -E env "ZIG_GLOBAL_CACHE_DIR=${_ra8_output_dir}/global-cache"
-            "${ZIG_EXECUTABLE}" build test --cache-dir "${_ra8_output_dir}/cache"
+    COMMAND "${CMAKE_COMMAND}" -E env "ZIG_GLOBAL_CACHE_DIR=${_ra8_global_cache}"
+            "${ZIG_EXECUTABLE}" build test --cache-dir "${_ra8_local_cache}"
     WORKING_DIRECTORY "${RA8_ZIG_ZIG_ROOT}"
   )
 endfunction()

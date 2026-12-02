@@ -17,6 +17,7 @@ Differentiates between:
 from __future__ import annotations
 
 import argparse
+import functools
 import json
 import os
 import pathlib
@@ -30,6 +31,7 @@ import freestanding_static_checks as static_checks
 
 _nm_min_fields = 2
 _map_input_section_fields = 4
+_map_wrapped_section_fields = 3
 _map_symbol_fields = 2
 
 
@@ -166,9 +168,12 @@ def find_tool(tool_name: str) -> str | None:
             if p.is_file() and os.access(p, os.X_OK):
                 return str(p)
 
-    home_opt = str(pathlib.Path.home() / "opt" / "arm-gnu-toolchain-13.3" / "bin")
+    home_opt_15 = str(pathlib.Path.home() / "opt" / "arm-gnu-toolchain-15.2" / "bin")
+    home_opt_13 = str(pathlib.Path.home() / "opt" / "arm-gnu-toolchain-13.3" / "bin")
     known_paths = [
-        home_opt,
+        home_opt_15,
+        "/opt/arm-gnu-toolchain-15.2/bin",
+        home_opt_13,
         "/opt/arm-gnu-toolchain/bin",
         "/opt/toolchains/arm-gnu-toolchain-13.3/bin",
         "/usr/local/bin",
@@ -228,6 +233,56 @@ def _parse_map_discarded(
     return discarded
 
 
+_FIRST_PARTY_ZIG_PACKAGE_ROOTS = (
+    "libs",
+    "apps/shared_libs",
+    "arch",
+    "soc",
+    "port",
+    "coprocessor",
+)
+_ZIG_ADD_LIBRARY_RE = re.compile(
+    r'addLibrary\(\.\{[^}]*?\.name\s*=\s*"([a-z0-9_]+)"',
+    re.S,
+)
+
+
+@functools.lru_cache(maxsize=256)
+def _declared_zig_names_for_recipe(
+    recipe_path: str,
+    mtime_ns: int,
+    size: int,
+) -> frozenset[str]:
+    """Extract static library names declared by a first-party build.zig recipe."""
+    del mtime_ns, size
+    try:
+        text = pathlib.Path(recipe_path).read_text(encoding="utf-8", errors="ignore")
+    except OSError:
+        return frozenset()
+    return frozenset(_ZIG_ADD_LIBRARY_RE.findall(text))
+
+
+def _first_party_zig_archive_declared(repo_root: pathlib.Path, library: str) -> bool:
+    """Return whether a first-party package build.zig owns `library`."""
+    for pkg_root in _FIRST_PARTY_ZIG_PACKAGE_ROOTS:
+        if (repo_root / pkg_root / library / "build.zig").is_file():
+            return True
+    for pkg_root in _FIRST_PARTY_ZIG_PACKAGE_ROOTS:
+        base = repo_root / pkg_root
+        if not base.is_dir():
+            continue
+        for recipe in base.glob("*/build.zig"):
+            if not recipe.is_file():
+                continue
+            try:
+                st = recipe.stat()
+            except OSError:
+                continue
+            if library in _declared_zig_names_for_recipe(str(recipe), st.st_mtime_ns, st.st_size):
+                return True
+    return False
+
+
 def _migrated_zig_archive(
     obj_path: str,
     arch_member_re: re.Pattern[str],
@@ -248,13 +303,45 @@ def _migrated_zig_archive(
         relative = archive.relative_to(map_dir.resolve(strict=True)).as_posix()
     except (OSError, ValueError):
         return None
-    migrated = re.fullmatch(r"zig/([a-z0-9_]+)/([a-z0-9_]+)/lib/lib\1\.a", relative)
+    migrated = re.fullmatch(r"zig/([a-z0-9_]+)/([a-z0-9_+]+)/lib/lib([a-z0-9_]+)\.a", relative)
     if migrated is None:
         return None
-    library = migrated.group(1)
-    if not (repo_root / "libs" / library / "build.zig").is_file():
+    pkg_dir, library = migrated.group(1), migrated.group(3)
+    if not _first_party_zig_archive_declared(repo_root, library):
+        return None
+    if pkg_dir != library and not _first_party_zig_archive_declared(repo_root, pkg_dir):
         return None
     return f"lib{library}.a"
+
+
+def _extract_map_input_section(lines: list[str], index: int) -> tuple[int, str] | None:
+    """Extract (size, obj_path) from a single-line or wrapped GNU ld map entry."""
+    parts = lines[index].split()
+    size_hex: str | None = None
+    obj_path: str | None = None
+    if (
+        len(parts) >= _map_input_section_fields
+        and parts[0].startswith(".")
+        and parts[1].startswith("0x")
+        and parts[2].startswith("0x")
+    ):
+        size_hex, obj_path = parts[2], parts[3]
+    elif (
+        len(parts) >= _map_wrapped_section_fields
+        and parts[0].startswith("0x")
+        and parts[1].startswith("0x")
+        and index > 0
+    ):
+        # GNU ld wraps input section names >= 14 chars onto the preceding line.
+        prev_parts = lines[index - 1].split()
+        if len(prev_parts) == 1 and prev_parts[0].startswith("."):
+            size_hex, obj_path = parts[1], parts[2]
+    if size_hex is None or obj_path is None:
+        return None
+    try:
+        return int(size_hex, 16), obj_path
+    except ValueError:
+        return None
 
 
 def _parse_map_memory_map(
@@ -272,24 +359,17 @@ def _parse_map_memory_map(
 
     for i, line in enumerate(lines):
         parts = line.split()
-        if (
-            len(parts) >= _map_input_section_fields
-            and parts[0].startswith(".")
-            and parts[1].startswith("0x")
-            and parts[2].startswith("0x")
-        ):
-            try:
-                size = int(parts[2], 16)
-            except ValueError:
-                size = 0
+        section = _extract_map_input_section(lines, i)
+        if section is not None:
+            size, obj_path = section
             if size > 0:
-                res = _parse_map_archive_member(parts[3], arch_member_re)
+                res = _parse_map_archive_member(obj_path, arch_member_re)
                 if res:
                     arch_name, member, is_system = res
                     live_members.setdefault(arch_name, set()).add(member)
                     if is_system:
                         system_archives.add(arch_name)
-                    migrated = _migrated_zig_archive(parts[3], arch_member_re, map_dir, repo_root)
+                    migrated = _migrated_zig_archive(obj_path, arch_member_re, map_dir, repo_root)
                     project_archive_paths[arch_name] = (
                         project_archive_paths.get(arch_name, True) and migrated == arch_name
                     )

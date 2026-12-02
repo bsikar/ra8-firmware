@@ -56,19 +56,16 @@ pub const c_sources = [_][]const u8{
     "apps/shared_libs/third_party/xz_embedded/xz_dec_stream.c",
 };
 
-/// The first-party sources that drive the SOUP: the bounded XZ wrapper, its
-/// zero-heap pool arena, and the flat-memory read seam the wrapper decodes
-/// through. These are NOT vendored, so they take the full warning bar below.
-pub const first_party_sources = [_][]const u8{
-    "apps/shared_libs/unarch/src/unarch_xz.c",
-    "apps/shared_libs/unarch/src/unarch_xz_pool.c",
-    "apps/shared_libs/unarch/src/unarch_io.c",
-    // The pool stopped being its own bump arena in RA8FW-308: it draws blocks from
-    // the shared decoder scratch now, so the arena under it belongs to this
-    // slice rather than to something CMake links from elsewhere. Both the
-    // scratch and the arena are Zig now, so they arrive as archives below
-    // rather than as TUs here.
-};
+/// The first-party sources that drive the SOUP: the zero-heap pool arena and
+/// the flat-memory read seam the wrapper decodes through. These are NOT
+/// vendored, so they take the full warning bar below. There are no C TUs left
+/// here: the pool and the read seam stopped being their own TUs in
+/// RA8FW-308/1204 (the ports live in unarch_xz_pool_abi.zig /
+/// unarch_io_abi.zig and arrive as archives below), and since RA8FW-1205 the
+/// bounded XZ wrapper itself is gone too -- unarch_xz.c is deleted and the
+/// suite drives it through the unarch_xz archive (unarch_xz_abi.zig), linked
+/// in addSuite below.
+pub const first_party_sources = [_][]const u8{};
 
 /// Include path for the slice. `apps/shared_libs/unarch/inc` has to be on it
 /// for the VENDORED TUs too: xz_private.h includes "xz_config.h", and that
@@ -111,22 +108,19 @@ pub fn addSuite(
     target: std.Build.ResolvedTarget,
     optimize: std.lang.OptimizeMode,
 ) void {
+    const unarch_dep = b.dependency("unarch", .{
+        .target = target,
+        .optimize = optimize,
+    });
     const module = b.createModule(.{
         .target = target,
         .optimize = optimize,
         .link_libc = true,
     });
-    for (include_paths) |include_path| {
-        module.addIncludePath(b.path(include_path));
-    }
-    module.addCSourceFiles(.{
-        .files = &c_sources,
-        .flags = &soup_flags,
-    });
-    module.addCSourceFiles(.{
-        .files = &first_party_sources,
-        .flags = &first_party_flags,
-    });
+    module.addIncludePath(b.path("apps/shared_libs/unarch/tests/inc"));
+    module.addIncludePath(b.path("tests/support/inc"));
+    module.addIncludePath(b.path("tests/fixtures/inc"));
+    module.addIncludePath(b.path("tests/mocks/inc"));
     module.addCSourceFile(.{
         .file = b.path(slice.c_suite_path),
         .flags = &host_flags.c_flags,
@@ -136,17 +130,30 @@ pub fn addSuite(
         .name = "c_suite_unarch_xz",
         .root_module = module,
     });
-    // unarch_xz_pool.c calls ra8_imgdec_scratch_*, which is Zig now.
+    // The bounded XZ wrapper itself is the unarch_xz archive now (RA8FW-1205:
+    // unarch_xz.c is deleted and the wrapper port lives in unarch_xz_abi.zig).
+    // It drives the owned vendored xz_embedded decoder archive and calls
+    // unarch_xz_pool_install/reset (RA8FW-1204) and unarch_io (unarch_io_abi.zig).
+    suite.root_module.linkLibrary(unarch_dep.artifact("unarch_xz"));
+    suite.root_module.linkLibrary(unarch_dep.artifact("xz_embedded"));
+    suite.root_module.linkLibrary(unarch_dep.artifact("unarch_xz_pool"));
+    suite.root_module.linkLibrary(unarch_dep.artifact("unarch_io"));
     suite.root_module.linkLibrary(b.dependency("ra8_imgdec", .{
         .target = target,
         .optimize = optimize,
     }).artifact("ra8_imgdec"));
     // The suite's bound checks (ra8_decomp_*) and the log backend under them
     // are both Zig now, so they arrive as this archive.
+    const core_artifact_name: []const u8 =
+        if (target.result.os.tag == .freestanding) "ra8_core" else "ra8_core_zig";
     suite.root_module.linkLibrary(b.dependency("ra8_core", .{
         .target = target,
         .optimize = optimize,
-    }).artifact("ra8_core_zig"));
+    }).artifact(core_artifact_name));
+    suite.root_module.linkLibrary(b.dependency("ra8_arch", .{
+        .target = target,
+        .optimize = optimize,
+    }).artifact("ra8_arch"));
     // And the bump arena the pool carves from: ra8_mem's last C went
     // (ra8_arena.c), so the seven ra8_arena_* entry points this suite resolves
     // are ra8_mem_abi.zig's exports now.

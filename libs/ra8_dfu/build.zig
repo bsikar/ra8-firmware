@@ -23,6 +23,7 @@
 //! `dfu_host_abi` binds the real one.
 
 const std = @import("std");
+const ra8_build = @import("ra8_zig_build");
 
 /// Every unit under `src/internal/`, in dependency order, with the units it
 /// imports. Adding a unit means adding one row here.
@@ -33,6 +34,7 @@ const units = [_]struct { name: []const u8, imports: []const []const u8 }{
     .{ .name = "launch", .imports = &.{"image"} },
     .{ .name = "slot", .imports = &.{} },
     .{ .name = "program", .imports = &.{ "image", "slot" } },
+    .{ .name = "boot_state", .imports = &.{ "crc32", "image", "slot" } },
     .{ .name = "proto", .imports = &.{} },
     .{ .name = "tune", .imports = &.{} },
     .{ .name = "hal", .imports = &.{"err"} },
@@ -45,10 +47,21 @@ const units = [_]struct { name: []const u8, imports: []const []const u8 }{
 };
 
 pub fn build(b: *std.Build) void {
-    const target = b.standardTargetOptions(.{});
+    const target = b.standardTargetOptions(.{
+        .default_target = ra8_build.hostDefaultTargetQuery(b),
+    });
     const optimize = b.standardOptimizeOption(.{});
 
     var modules = std.StringHashMap(*std.Build.Module).init(b.allocator);
+
+    const update_dep = b.dependency("ra8_update", .{
+        .target = target,
+        .optimize = optimize,
+    });
+    const upd_err = update_dep.module("err");
+    const upd_pipeline = update_dep.module("pipeline");
+    const upd_session = update_dep.module("session");
+    const upd_bundle = update_dep.module("bundle");
 
     inline for (units) |unit| {
         const module = b.createModule(.{
@@ -61,6 +74,20 @@ pub fn build(b: *std.Build) void {
         }
         modules.put(unit.name, module) catch @panic("OOM");
     }
+
+    const dfu_pipeline_module = b.createModule(.{
+        .root_source_file = b.path("src/internal/dfu_pipeline.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    dfu_pipeline_module.addImport("err", modules.get("err").?);
+    dfu_pipeline_module.addImport("image", modules.get("image").?);
+    dfu_pipeline_module.addImport("program", modules.get("program").?);
+    dfu_pipeline_module.addImport("slot", modules.get("slot").?);
+    dfu_pipeline_module.addImport("upd_err", upd_err);
+    dfu_pipeline_module.addImport("pipeline", upd_pipeline);
+    dfu_pipeline_module.addImport("upd_session", upd_session);
+    dfu_pipeline_module.addImport("bundle", upd_bundle);
 
     const abi_module = b.createModule(.{
         .root_source_file = b.path("src/dfu_host_abi.zig"),
@@ -89,14 +116,37 @@ pub fn build(b: *std.Build) void {
         launch_abi_module.addImport(name, modules.get(name).?);
     }
 
+    const mram_port_module = b.createModule(.{
+        .root_source_file = b.path("src/mram_port.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    inline for (.{ "err", "program" }) |name| {
+        mram_port_module.addImport(name, modules.get(name).?);
+    }
+
     const program_abi_module = b.createModule(.{
         .root_source_file = b.path("src/program_abi.zig"),
         .target = target,
         .optimize = optimize,
     });
-    inline for (.{ "image", "program", "slot" }) |name| {
+    inline for (.{ "err", "image", "program", "slot" }) |name| {
         program_abi_module.addImport(name, modules.get(name).?);
     }
+    program_abi_module.addImport("mram_port", mram_port_module);
+    program_abi_module.addImport("dfu_pipeline", dfu_pipeline_module);
+    program_abi_module.addImport("upd_session", upd_session);
+
+    const boot_state_abi_module = b.createModule(.{
+        .root_source_file = b.path("src/boot_state_abi.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    inline for (.{ "boot_state", "err", "slot" }) |name| {
+        boot_state_abi_module.addImport(name, modules.get(name).?);
+    }
+    boot_state_abi_module.addImport("mram_port", mram_port_module);
+    boot_state_abi_module.addImport("dfu_pipeline", dfu_pipeline_module);
 
     const root_module = b.createModule(.{
         .root_source_file = b.path("src/root.zig"),
@@ -107,6 +157,10 @@ pub fn build(b: *std.Build) void {
     root_module.addImport("dfu_boot_abi", boot_abi_module);
     root_module.addImport("launch_abi", launch_abi_module);
     root_module.addImport("program_abi", program_abi_module);
+    root_module.addImport("boot_state_abi", boot_state_abi_module);
+
+    const core_dep = b.dependency("ra8_core", .{ .target = target, .optimize = optimize });
+    const hal_dep = b.dependency("ra8_hal", .{ .target = target, .optimize = optimize });
 
     const library = b.addLibrary(.{
         .name = "ra8_dfu",
@@ -119,6 +173,7 @@ pub fn build(b: *std.Build) void {
     // A cortex-m image links with -lgcc -lm; compiler_rt's libm there is
     // soft-float and would shadow newlib's hard-float one (RA8FW-943).
     library.bundle_compiler_rt = library.root_module.resolved_target.?.result.os.tag != .freestanding;
+    library.installHeadersDirectory(b.path("inc"), "", .{});
     b.installArtifact(library);
 
     // The boot logic on its own, for links that cannot resolve the host
@@ -131,12 +186,14 @@ pub fn build(b: *std.Build) void {
     boot_root_module.addImport("dfu_boot_abi", boot_abi_module);
     boot_root_module.addImport("launch_abi", launch_abi_module);
     boot_root_module.addImport("program_abi", program_abi_module);
+    boot_root_module.addImport("boot_state_abi", boot_state_abi_module);
     const boot_library = b.addLibrary(.{
         .name = "ra8_dfu_boot",
         .linkage = .static,
         .root_module = boot_root_module,
     });
     boot_library.bundle_compiler_rt = boot_library.root_module.resolved_target.?.result.os.tag != .freestanding;
+    boot_library.installHeadersDirectory(b.path("inc"), "", .{});
     b.installArtifact(boot_library);
 
     const test_module = b.createModule(.{
@@ -174,6 +231,20 @@ pub fn build(b: *std.Build) void {
     inline for (.{ "image", "program", "slot" }) |name| {
         program_test_module.addImport(name, modules.get(name).?);
     }
+    program_test_module.addImport("dfu_pipeline", dfu_pipeline_module);
+    program_test_module.addImport("upd_err", upd_err);
+    program_test_module.addImport("pipeline", upd_pipeline);
+    program_test_module.addImport("upd_session", upd_session);
+    program_test_module.addImport("bundle", upd_bundle);
+
+    const boot_state_test_module = b.createModule(.{
+        .root_source_file = b.path("tests/boot_state_test.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    inline for (.{ "boot_state", "image", "slot" }) |name| {
+        boot_state_test_module.addImport(name, modules.get(name).?);
+    }
 
     const test_step = b.step("test", "Run Zig ra8_dfu tests");
     const tests = b.addTest(.{ .root_module = test_module });
@@ -184,4 +255,31 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&b.addRunArtifact(launch_tests).step);
     const program_tests = b.addTest(.{ .root_module = program_test_module });
     test_step.dependOn(&b.addRunArtifact(program_tests).step);
+    const boot_state_tests = b.addTest(.{ .root_module = boot_state_test_module });
+    test_step.dependOn(&b.addRunArtifact(boot_state_tests).step);
+
+    // Host C ABI acceptance suite for ra8_dfu_host_run / ra8_dfu_host_program.
+    // Built only for hosted targets where libc and test mocks exist.
+    if (target.result.os.tag != .freestanding) {
+        const c_host_module = b.createModule(.{
+            .target = target,
+            .optimize = optimize,
+            .link_libc = true,
+        });
+        c_host_module.addIncludePath(library.getEmittedIncludeTree());
+        c_host_module.addIncludePath(core_dep.artifact("ra8_core").getEmittedIncludeTree());
+        c_host_module.addIncludePath(hal_dep.artifact("ra8_hal").getEmittedIncludeTree());
+        c_host_module.addCSourceFile(.{
+            .file = b.path("tests/src/test_dfu_host.c"),
+            .flags = &.{ "-std=c23", "-Wall", "-Wextra", "-Werror" },
+        });
+        const c_host_test = b.addExecutable(.{
+            .name = "test_dfu_host",
+            .root_module = c_host_module,
+        });
+        c_host_test.root_module.linkLibrary(library);
+        const run_c_host = b.addRunArtifact(c_host_test);
+        run_c_host.expectExitCode(0);
+        test_step.dependOn(&run_c_host.step);
+    }
 }

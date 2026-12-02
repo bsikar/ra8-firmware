@@ -9,10 +9,12 @@
 #
 # Layout:
 #   inc/epub.h                public API
-#   src/epub_open.c           open / close + miniz plumbing
-#   src/epub_chapter.c        chapter, metadata, cover, glyph
-#   src/epub_xml_shim.c       strict streamed XML consumers
-#   src/epub_xml_toc.c        NCX and nav table-of-contents consumers
+#   src/epub_open_abi.zig     open / close + miniz plumbing (Zig, RA8FW-1162)
+#   src/epub_chapter_abi.zig  chapter, metadata, cover, glyph (Zig, RA8FW-1163)
+#   src/epub_xml_shim_abi.zig strict streamed XML consumers (Zig, RA8FW-1164)
+#   src/epub_xml_toc_abi.zig  NCX and nav table-of-contents consumers
+#   src/epub_img_import_abi.zig  import-time transcode wiring (RA8FW-1193)
+#   src/epub_img_tiles_abi.zig   tile binder + reflow img loader (RA8FW-1194)
 #
 # Vendored dependencies (already at apps/shared_libs/third_party/):
 #   stb_truetype.h, stb_image.h  -- glyph rasteriser + image decoder

@@ -40,17 +40,19 @@
 #include <stdint.h>
 #include <string.h>
 
+#include "fw_if_clock.h"
 #include "jof.h"
 #include "jof_produce.h"
 #include "mg_page_fixture.h"
 #include "mg_reader.h"
+#include "mg_translate_fixture.h"
 #include "ra8_board_ek_ra8d2.h"
 #include "ra8_board_ek_ra8d2_clock_profile.h"
 #include "ra8_board_ek_ra8d2_touch.h"
 #include "ra8_boot_entry.h"
 #include "ra8_cgc.h"
-#include "fw_if_clock.h"
 #include "ra8_display_pal.h"
+#include "ra8_display_pal_gfx.h"
 #include "ra8_display_pal_lcd.h"
 #include "ra8_err.h"
 #include "ra8_gfx.h"
@@ -89,11 +91,11 @@ typedef enum : uint32_t {
    * viewport frame can straddle: ceil(extent / tile) tiles, plus one for the
    * viewport not being tile-aligned. The content area is the panel minus the
    * status bar (the render clips there). See the derivation note below. */
-  k_mg_view_cols = (((uint32_t)k_panel_width_px + k_mg_tile_edge - 1U) / k_mg_tile_edge) +
-    1U, /**< 1:1 cols. */
+  k_mg_view_cols =
+    (((uint32_t)k_panel_width_px + k_mg_tile_edge - 1U) / k_mg_tile_edge) + 1U, /**< 1:1 cols. */
   k_mg_view_rows =
-      ((((uint32_t)k_panel_height_px - (uint32_t)k_mg_statusbar_h) + k_mg_tile_edge - 1U) /
-       k_mg_tile_edge) +
+    ((((uint32_t)k_panel_height_px - (uint32_t)k_mg_statusbar_h) + k_mg_tile_edge - 1U) /
+     k_mg_tile_edge) +
     1U,                                                         /**< 1:1 content rows.            */
   k_mg_cells   = (k_mg_view_cols + 1U) * (k_mg_view_rows + 1U), /**< Frame + 1-tile pan margin.   */
   k_mg_buckets = 64U,                                           /**< Hash buckets (>= cells).     */
@@ -255,6 +257,7 @@ static mg_png_cursor_t s_png_cursor;
 /* Console banner fragments. */
 static const uint8_t k_msg_boot[]  = "ereader-manga: boot\r\n";
 static const uint8_t k_msg_fail[]  = "ereader-manga: FAIL init\r\n";
+static const uint8_t k_msg_touch[] = "ereader-manga: FAIL touch\r\n";
 static const uint8_t k_msg_atl[]   = "ereader-manga: FAIL atlas\r\n";
 static const uint8_t k_msg_rend[]  = "ereader-manga: FAIL render\r\n";
 static const uint8_t k_msg_pre[]   = "ereader-manga: page ";
@@ -319,25 +322,15 @@ static void mg_print_uint(uint32_t value)
 /** @brief Bring up clocks, MSTP, system tick, LEDs and the SCI console. */
 static void mg_bringup_clocks(void)
 {
-  uint32_t cpuclk0_hz = 0U;
-  if ((ra8_cgc_init() != k_ra8_ok) || (ra8_mstp_init() != k_ra8_ok)) {
+  const ra8_board_bringup_cfg_t bringup_cfg = {
+    .console_baud      = (uint32_t)k_mg_uart_baud,
+    .leds_mask         = (uint32_t)k_ra8_board_bringup_led1 | (uint32_t)k_ra8_board_bringup_led3,
+    .enable_interrupts = true,
+  };
+  ra8_board_bringup_out_t bringup_out = {};
+  if (ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) {
     mg_panic_halt(k_msg_fail, (uint32_t)sizeof(k_msg_fail) - 1U);
   }
-  const fw_clock_module_t clk_core = {.kind = k_fw_clock_module_core, .index = 0U};
-  if (fw_clock_rate_for(ra8_board_clock(), clk_core, &cpuclk0_hz) != k_ra8_ok) {
-    mg_panic_halt(k_msg_fail, (uint32_t)sizeof(k_msg_fail) - 1U);
-  }
-  if (ra8_time_init(cpuclk0_hz) != k_ra8_ok) {
-    mg_panic_halt(k_msg_fail, (uint32_t)sizeof(k_msg_fail) - 1U);
-  }
-  if ((ra8_board_led_init(k_ra8_board_led_blue) != k_ra8_ok) ||
-      (ra8_board_led_init(k_ra8_board_led_red) != k_ra8_ok)) {
-    mg_panic_halt(k_msg_fail, (uint32_t)sizeof(k_msg_fail) - 1U);
-  }
-  if (ra8_board_uart_console_init((uint32_t)k_mg_uart_baud) != k_ra8_ok) {
-    mg_panic_halt(k_msg_fail, (uint32_t)sizeof(k_msg_fail) - 1U);
-  }
-  ra8_isr_globals_enable();
 }
 
 /** @brief Bring up SDRAM + the GLCDC panel, then bind ra8_gfx to the FB.
@@ -357,13 +350,7 @@ static void mg_bringup_panel(void)
   if (display_get_framebuffer(s_display, &s_fb) != k_ra8_ok) {
     mg_panic_halt(k_msg_fail, (uint32_t)sizeof(k_msg_fail) - 1U);
   }
-  if (ra8_gfx_init_surface(&(const ra8_gfx_surface_t){
-        .pixels       = s_fb.pixels,
-        .w            = s_fb.width_px,
-        .h            = s_fb.height_px,
-        .stride_bytes = s_fb.stride_bytes,
-        .fmt          = k_ra8_gfx_format_rgb565,
-      }) != k_ra8_ok) {
+  if (display_bind_gfx(&s_fb) != k_ra8_ok) {
     mg_panic_halt(k_msg_fail, (uint32_t)sizeof(k_msg_fail) - 1U);
   }
 }
@@ -373,7 +360,9 @@ static void mg_bringup_touch(void)
 {
   const ra8_board_touch_cfg_t cfg = {.max_points = (uint8_t)k_mg_touch_max_points,
                                      .irq_pin    = (uint8_t)k_ra8_touch_irq_pin_unset};
-  (void)ra8_board_touch_open(&cfg);
+  if (ra8_board_touch_open(&cfg) != k_ra8_ok) {
+    mg_print(k_msg_touch, (uint32_t)sizeof(k_msg_touch) - 1U);
+  }
 }
 
 /* ===========================================================================
@@ -478,26 +467,59 @@ static void mg_print_banner(void)
   mg_print(k_msg_ok, (uint32_t)sizeof(k_msg_ok) - 1U);
 }
 
-/** @brief Poll the GT911 once; on a fresh tap, mutate + redraw the viewport. */
-static void mg_poll_touch(bool* was_touching)
+/** @brief Emit a NUL-terminated ASCII string on the console. */
+static void mg_print_cstr(const char* s)
+{
+  if (s != nullptr) {
+    mg_print((const uint8_t*)s, (uint32_t)strlen(s));
+  }
+}
+
+/** @brief Emit concise UART trace for tap interactions on emulator/silicon. */
+static void mg_print_tap_state(void)
+{
+  const mg_translate_ctx_t* trn = mg_translate_fixture_ctx();
+  if (trn == nullptr) {
+    return;
+  }
+  char mode_lbl[k_mg_trn_label_cap] = {};
+  char chap_lbl[k_mg_trn_label_cap] = {};
+  (void)mg_translate_format_mode_pill(trn, mode_lbl, (uint32_t)sizeof(mode_lbl));
+  (void)mg_translate_format_chapter_pill(trn, chap_lbl, (uint32_t)sizeof(chap_lbl));
+  mg_print_cstr("ereader-manga: trn mode=");
+  mg_print_cstr(mode_lbl);
+  mg_print_cstr(" chap=");
+  mg_print_cstr(chap_lbl);
+  if (trn->popup.open) {
+    char hdr[k_mg_trn_label_cap] = {};
+    (void)mg_translate_format_popup_header(&trn->popup, hdr, (uint32_t)sizeof(hdr));
+    mg_print_cstr(" popup=");
+    mg_print_cstr(hdr);
+  }
+  mg_print_cstr(" crc=");
+  mg_print_hex(mg_fnv1a(s_framebuffer, (uint32_t)sizeof(s_framebuffer)));
+  mg_print_cstr("\r\n");
+}
+
+/** @brief Poll the GT911 once; dispatch one discrete tap per delivered frame. */
+static void mg_poll_touch(void)
 {
   ra8_touch_point_t pt  = {};
   uint8_t           got = 0U;
   if (ra8_touch_read(&pt, 1U, &got) != k_ra8_ok) {
     return;
   }
-  const bool touching = (got > 0U);
-  if (touching && !(*was_touching)) {
+  if (got > 0U) {
     if (mg_reader_tap(&s_reader, (int32_t)pt.x, (int32_t)pt.y)) {
       if (mg_reader_render(&s_reader) == k_ra8_ok) {
         mg_present();
+        mg_print_tap_state();
         /* Idle-window read-ahead: warm the next pan step's tiles so a follow-on
          * pan finds them resident instead of stalling on a cold decode. */
         (void)mg_reader_prefetch(&s_reader);
       }
     }
   }
-  *was_touching = touching;
 }
 
 /**
@@ -534,11 +556,14 @@ void main(void)
   }
   mg_present();
   mg_print_banner();
+  if (mg_translate_fixture_attach(&s_reader) && (mg_reader_render(&s_reader) == k_ra8_ok)) {
+    mg_present();
+    mg_print_tap_state();
+  }
 
-  bool     was_touching = false;
-  uint32_t ticks        = 0U;
+  uint32_t ticks = 0U;
   while (1) {
-    mg_poll_touch(&was_touching);
+    mg_poll_touch();
     if ((ticks % (uint32_t)k_mg_led_every) == 0U) {
       (void)ra8_board_led_toggle(k_ra8_board_led_blue);
     }
