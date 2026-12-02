@@ -140,9 +140,14 @@ def _get_example_apps() -> list[AppRecord]:
         if not (app_dir / "src" / "main.c").is_file():
             continue
         group = _relative_group(app_dir, examples_dir)
-        toolchain = (
-            "cmake/toolchain-ra8p1.cmake" if "ra8p1" in group else "cmake/toolchain-ra8d2.cmake"
-        )
+        if group == "fpb_ra8e1" or group.startswith("fpb_ra8e1/"):
+            toolchain = "cmake/toolchain-ra8e1.cmake"
+        elif group == "fpb_ra4t1" or group.startswith("fpb_ra4t1/"):
+            toolchain = "cmake/toolchain-ra4t1.cmake"
+        elif "ra8p1" in group:
+            toolchain = "cmake/toolchain-ra8p1.cmake"
+        else:
+            toolchain = "cmake/toolchain-ra8d2.cmake"
         record = _build_example_record(app_dir, examples_dir, toolchain)
         if record is not None:
             apps.append(record)

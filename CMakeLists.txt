@@ -174,7 +174,7 @@ foreach(tier ${_ra8_tier_entries})
   # byte-for-behaviour unchanged; the RA8P1 apps build standalone via their own
   # per-app justfile. See
   # libs/ra8_core/inc/ra8_device.h for the device-selection seam.
-  if(tier STREQUAL "host" OR tier STREQUAL "ra8p1_foundation")
+  if(tier STREQUAL "host" OR tier STREQUAL "ra8p1_foundation" OR tier STREQUAL "fpb_ra8e1" OR tier STREQUAL "fpb_ra4t1")
     continue()
   endif()
   file(

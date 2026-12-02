@@ -62,6 +62,41 @@ smoke_cleanup() {
   return 0
 }
 
+smoke_validate_target() {
+  case "${1:-}" in
+    ek-ra8d2 | fpb-ra8e1 | fpb-ra4t1) return 0 ;;
+    *) return 2 ;;
+  esac
+}
+
+smoke_run_single_target() {
+  local target="$1" app_spec="$2" elf_path="$3" expected_cpuid="$4"
+  local app_name="${app_spec##*::}" out
+  smoke_current_app="$app_name"
+  just apps::build "$app_spec" </dev/null >/dev/null
+  if [ ! -f "$elf_path" ]; then
+    echo "FATAL: expected ELF missing for $target: $elf_path" >&2
+    return 1
+  fi
+  printf '  %-24s ' "$app_name"
+  out="$("$emu" "$elf_path" --part "$target" --console --until "${app_name}: tick=3" --ms 3000 </dev/null 2>&1 || true)"
+  if grep -qE "$SMOKE_ANY_FAULT_RE" <<<"$out"; then
+    echo "FAULT ($target)"
+    printf '%s
+' "$out" >&2
+    return 1
+  elif grep -qF "cpuid=${expected_cpuid}" <<<"$out" && grep -qF "${app_name}: tick=3" <<<"$out"; then
+    echo "OK (--part $target, uart: 'cpuid=${expected_cpuid} tick=3')"
+    smoke_current_app=""
+    return 0
+  else
+    echo "FAIL ($target: missing expected UART cpuid=${expected_cpuid} / tick=3)"
+    printf '%s
+' "$out" >&2
+    return 1
+  fi
+}
+
 # --selftest: prove the gate is WIRED before trusting a green run.
 if [ "${1:-}" = "--selftest" ]; then
   sel_fail=0
@@ -220,6 +255,17 @@ if [ "${1:-}" = "--selftest" ]; then
     sel_fail=1
   fi
 
+  for t in ek-ra8d2 fpb-ra8e1 fpb-ra4t1; do
+    if ! smoke_validate_target "$t" 2>/dev/null; then
+      echo "  FAIL smoke_validate_target rejected valid target '$t'"
+      sel_fail=1
+    fi
+  done
+  if smoke_validate_target "no-such-board" 2>/dev/null; then
+    echo "  FAIL smoke_validate_target accepted invalid target 'no-such-board'"
+    sel_fail=1
+  fi
+
   if [ "$sel_fail" -ne 0 ]; then
     echo "smoke.sh: --selftest FAILED"
     exit 1
@@ -231,7 +277,37 @@ if [ "${1:-}" = "--selftest" ]; then
   exit 0
 fi
 
-apps=("$@")
+smoke_target="ek-ra8d2"
+parsed_apps=()
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --target)
+      if [ "$#" -lt 2 ]; then
+        echo "FATAL: --target requires an argument (ek-ra8d2|fpb-ra8e1|fpb-ra4t1)" >&2
+        exit 2
+      fi
+      smoke_target="$2"
+      shift 2
+      ;;
+    --target=*)
+      smoke_target="${1#--target=}"
+      shift
+      ;;
+    -*)
+      echo "FATAL: unknown option '$1'" >&2
+      exit 2
+      ;;
+    *)
+      parsed_apps+=("$1")
+      shift
+      ;;
+  esac
+done
+if ! smoke_validate_target "$smoke_target"; then
+  echo "FATAL: unsupported --target '$smoke_target' (expected ek-ra8d2|fpb-ra8e1|fpb-ra4t1)" >&2
+  exit 2
+fi
+apps=("${parsed_apps[@]}")
 if [ "${#apps[@]}" -eq 0 ]; then
   apps=(blink lcd_color_cycle display_pal_animation ereader_ui
     ereader_chrome ereader_image ereader_link ereader_align ereader_table
@@ -335,6 +411,24 @@ for app in "${apps[@]}"; do
 done
 
 fail=0
+
+if [ "$smoke_target" != "ek-ra8d2" ]; then
+  trap smoke_cleanup EXIT
+  case "$smoke_target" in
+    fpb-ra8e1)
+      smoke_run_single_target "fpb-ra8e1" "fpb_ra8e1::blink_fpb_ra8e1"         "$ROOT/examples/fpb_ra8e1/blink_fpb_ra8e1/build/blink_fpb_ra8e1.elf" "0x410fd232" || fail=1
+      ;;
+    fpb-ra4t1)
+      smoke_run_single_target "fpb-ra4t1" "fpb_ra4t1::blink_fpb_ra4t1"         "$ROOT/examples/fpb_ra4t1/blink_fpb_ra4t1/build/blink_fpb_ra4t1.elf" "0x410fd214" || fail=1
+      ;;
+  esac
+  if [ "$fail" -ne 0 ]; then
+    echo "ra8_emulator smoke ($smoke_target): FAILED" >&2
+    exit 1
+  fi
+  echo "ra8_emulator smoke ($smoke_target): ALL PASS"
+  exit 0
+fi
 
 for app in "${apps[@]}"; do
   smoke_current_app="$app"
