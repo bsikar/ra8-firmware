@@ -24,7 +24,11 @@
 //! mz_zip_archive alignment must not exceed max_align_t (the storage field
 //! is 16-aligned; miniz needs 8).
 
+const builtin = @import("builtin");
 const std = @import("std");
+
+const k_c_max_align: usize = @max(@alignOf(u64), @alignOf(c_longdouble));
+const mz_enum_t = if (builtin.target.cpu.arch.isArm() and builtin.os.tag == .freestanding) u8 else c_int;
 
 // ---- ra8_err_t (libs/ra8_core/inc/ra8_err.h, enum : uint16_t) --------------
 pub const ra8_err_t = u16;
@@ -67,7 +71,7 @@ const epub_xml_workspace_t = extern struct {
 // ---- epub_miniz_alloc.h (the arena TU stays C for a later slice) -----------
 const k_epub_miniz_pool_bytes = 163840;
 const epub_miniz_arena_t = extern struct { base: ?[*]u8, capacity: usize, initialized: u8 };
-const epub_miniz_workspace_t = extern struct { bytes: [k_epub_miniz_pool_bytes]u8 align(16) };
+const epub_miniz_workspace_t = extern struct { bytes: [k_epub_miniz_pool_bytes]u8 align(k_c_max_align) };
 
 // ---- media descriptors (epub.h) ---------------------------------------------
 const epub_stream_read_fn = *const fn (?*anyopaque, u64, ?*anyopaque, u32, ?*u32) callconv(.c) ra8_err_t;
@@ -82,7 +86,7 @@ const epub_manifest_item_t = extern struct { id: [k_epub_id_len]u8, href: [k_epu
 pub const epub_book_t = extern struct {
     zip_bytes: ?[*]const u8,
     zip_size: usize,
-    zip_archive_storage: [k_epub_zip_archive_bytes]u8 align(16),
+    zip_archive_storage: [k_epub_zip_archive_bytes]u8 align(k_c_max_align),
     zip_archive_active: u8,
     miniz_arena: epub_miniz_arena_t,
     miniz_workspace: epub_miniz_workspace_t,
@@ -125,9 +129,9 @@ pub const mz_zip_archive = extern struct {
     m_archive_size: u64,
     m_central_directory_file_ofs: u64,
     m_total_files: c_uint,
-    m_zip_mode: c_int,
-    m_zip_type: c_int,
-    m_last_error: c_int,
+    m_zip_mode: mz_enum_t,
+    m_zip_type: mz_enum_t,
+    m_last_error: mz_enum_t,
     m_file_offset_alignment: u64,
     m_pAlloc: ?mz_alloc_fn,
     m_pFree: ?mz_free_fn,

@@ -52,6 +52,16 @@ smoke_abort_guard() {
   return 0
 }
 
+# shellcheck disable=SC2329  # invoked by the EXIT trap installed below and by --selftest.
+smoke_cleanup() {
+  smoke_abort_guard
+  if [ -n "${sd_image:-}" ]; then rm -f "$sd_image"; fi
+  if [ -n "${book_sd_image:-}" ]; then rm -f "$book_sd_image"; fi
+  if [ -n "${msc_sd_image:-}" ]; then rm -f "$msc_sd_image"; fi
+  if [ -n "${button_sw1_script:-}" ]; then rm -f "$button_sw1_script"; fi
+  return 0
+}
+
 # --selftest: prove the gate is WIRED before trusting a green run.
 if [ "${1:-}" = "--selftest" ]; then
   sel_fail=0
@@ -199,6 +209,17 @@ if [ "${1:-}" = "--selftest" ]; then
     fi
   done
 
+  cleanup_rc=0
+  (
+    set -euo pipefail
+    trap smoke_cleanup EXIT
+    exit 0
+  ) || cleanup_rc=$?
+  if [ "$cleanup_rc" -ne 0 ]; then
+    echo "  FAIL EXIT trap cleanup returned $cleanup_rc when fixture paths are empty"
+    sel_fail=1
+  fi
+
   if [ "$sel_fail" -ne 0 ]; then
     echo "smoke.sh: --selftest FAILED"
     exit 1
@@ -274,14 +295,6 @@ if [ ! -x "$emu" ]; then
 fi
 
 button_sw1_script=""
-# shellcheck disable=SC2329  # invoked by the EXIT trap installed below.
-smoke_cleanup() {
-  smoke_abort_guard
-  [ -n "$sd_image" ] && rm -f "$sd_image"
-  [ -n "$book_sd_image" ] && rm -f "$book_sd_image"
-  [ -n "$msc_sd_image" ] && rm -f "$msc_sd_image"
-  [ -n "$button_sw1_script" ] && rm -f "$button_sw1_script"
-}
 trap smoke_cleanup EXIT
 
 for app in "${apps[@]}"; do

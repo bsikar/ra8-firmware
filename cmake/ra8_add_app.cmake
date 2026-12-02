@@ -494,6 +494,24 @@ macro(ra8_add_app)
       -Wl,--undefined=ra8_io_i2c_bus_as_ops
     )
   endif()
+  if("ra8_io" IN_LIST _RA8_APP_LIBS)
+    target_link_options(
+      ${_ra8_elf}
+      PRIVATE
+      -Wl,--undefined=ra8_io_stream_uart_init
+      -Wl,--undefined=ra8_io_i2c_bus_bind_i3c_compat
+      -Wl,--undefined=ra8_io_i2c_bus_bind_riic
+      -Wl,--undefined=ra8_io_i2c_bus_as_ops
+    )
+  elseif("ra8_io_bus" IN_LIST _RA8_APP_LIBS)
+    target_link_options(
+      ${_ra8_elf}
+      PRIVATE
+      -Wl,--undefined=ra8_io_i2c_bus_bind_i3c_compat
+      -Wl,--undefined=ra8_io_i2c_bus_bind_riic
+      -Wl,--undefined=ra8_io_i2c_bus_as_ops
+    )
+  endif()
   if(_ra8_ld_base)
     set_target_properties(
       ${_ra8_elf}

@@ -324,6 +324,69 @@ def _selftest_shared_libs_zig_archive_provenance(
     shared_recipe.unlink()
     if core.parse_map_file(shared_map, map_dir=build, repo_root=root)["project_zig_archives"]:
         failures.append("apps/shared_libs Zig archive without recipe gained approval")
+    # First-party packages in arch/ or multi-archive build.zig recipes (where
+    # `.name = "<archive>"` differs from the package directory) must be admitted
+    # while undeclared sibling names under zig/ continue to fail closed.
+    arch_dir = root / "arch" / "armv8m"
+    arch_dir.mkdir(parents=True)
+    arch_recipe = arch_dir / "build.zig"
+    arch_recipe.write_text(
+        'const lib = b.addLibrary(.{\n    .name = "ra8_arch",\n});\n',
+        encoding="ascii",
+    )
+    arch_lib = build / "zig" / "ra8_arch" / "cortex_m85+fp_armv8d16sp" / "lib"
+    arch_lib.mkdir(parents=True)
+    (arch_lib / "libra8_arch.a").write_bytes(b"archive")
+    arch_member = "zig/ra8_arch/cortex_m85+fp_armv8d16sp/lib/libra8_arch.a(ra8_arch_zcu.o)"
+    arch_map = f"Memory Map\n .text.zig 0x02000000 0x10 {arch_member}\n"
+    if core.parse_map_file(arch_map, map_dir=build, repo_root=root)["project_zig_archives"] != {
+        "libra8_arch.a"
+    }:
+        failures.append("arch/ multi-archive Zig package provenance not recognized")
+
+    bogus_lib = build / "zig" / "unlisted_pkg" / "cortex_m85+fp_armv8d16sp" / "lib"
+    bogus_lib.mkdir(parents=True)
+    (bogus_lib / "libunlisted_pkg.a").write_bytes(b"archive")
+    bogus_member = (
+        "zig/unlisted_pkg/cortex_m85+fp_armv8d16sp/lib/libunlisted_pkg.a(unlisted_zcu.o)"
+    )
+    bogus_map = f"Memory Map\n .text.zig 0x02000000 0x10 {bogus_member}\n"
+    if core.parse_map_file(bogus_map, map_dir=build, repo_root=root)["project_zig_archives"]:
+        failures.append("undeclared archive name under zig/ gained project approval")
+
+    # Multi-archive packages whose Zig output prefix holds sibling library names
+    # (e.g. zig/ra8_epub/<cpu>/lib/libra8_epub_open.a) must pass when the recipe
+    # declares both archives, while undeclared archive names under the same
+    # prefix still fail closed.
+    epub_dir = root / "apps" / "shared_libs" / "epub"
+    epub_dir.mkdir(parents=True)
+    (epub_dir / "build.zig").write_text(
+        'const a = b.addLibrary(.{\n    .name = "ra8_epub",\n});\n'
+        'const o = b.addLibrary(.{\n    .name = "ra8_epub_open",\n});\n',
+        encoding="ascii",
+    )
+    epub_out = build / "zig" / "ra8_epub" / "cortex_m33" / "lib"
+    epub_out.mkdir(parents=True)
+    (epub_out / "libra8_epub_open.a").write_bytes(b"archive")
+    (epub_out / "libforged.a").write_bytes(b"archive")
+    epub_member = "zig/ra8_epub/cortex_m33/lib/libra8_epub_open.a(ra8_epub_open_zcu.o)"
+    if core.parse_map_file(
+        f"Memory Map\n .text.zig 0x02000000 0x10 {epub_member}\n",
+        map_dir=build,
+        repo_root=root,
+    )["project_zig_archives"] != {"libra8_epub_open.a"}:
+        failures.append("split-archive package member under zig/<pkg>/... not recognized")
+    forged_member = "zig/ra8_epub/cortex_m33/lib/libforged.a(forged_zcu.o)"
+    if core.parse_map_file(
+        f"Memory Map\n .text.zig 0x02000000 0x10 {forged_member}\n",
+        map_dir=build,
+        repo_root=root,
+    )["project_zig_archives"]:
+        failures.append("undeclared archive under valid zig/<pkg>/ prefix gained approval")
+
+    arch_recipe.unlink()
+    if core.parse_map_file(arch_map, map_dir=build, repo_root=root)["project_zig_archives"]:
+        failures.append("arch/ Zig archive without recipe gained approval")
     return failures
 
 

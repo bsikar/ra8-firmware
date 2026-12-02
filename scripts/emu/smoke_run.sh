@@ -372,7 +372,9 @@ smoke_capture_run() {
   esac
   for _t in $(seq 1 "$tick_tries"); do
     if [ -n "$tick_stop" ]; then
-      out="$("$emu" "$elf" --console --until "$tick_stop" --ms 5000 \
+      local budget_ms
+      budget_ms="$(smoke_ms_budget "$app")"
+      out="$("$emu" "$elf" --console --until "$tick_stop" --ms "$budget_ms" \
         ${core_args[@]+"${core_args[@]}"} ${extra[@]+"${extra[@]}"} </dev/null 2>&1 || true)"
     else
       out="$("$emu" "$elf" --console --ms 1000 \

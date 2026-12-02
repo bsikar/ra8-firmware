@@ -17,6 +17,7 @@ Differentiates between:
 from __future__ import annotations
 
 import argparse
+import functools
 import json
 import os
 import pathlib
@@ -232,6 +233,56 @@ def _parse_map_discarded(
     return discarded
 
 
+_FIRST_PARTY_ZIG_PACKAGE_ROOTS = (
+    "libs",
+    "apps/shared_libs",
+    "arch",
+    "soc",
+    "port",
+    "coprocessor",
+)
+_ZIG_ADD_LIBRARY_RE = re.compile(
+    r'addLibrary\(\.\{[^}]*?\.name\s*=\s*"([a-z0-9_]+)"',
+    re.S,
+)
+
+
+@functools.lru_cache(maxsize=256)
+def _declared_zig_names_for_recipe(
+    recipe_path: str,
+    mtime_ns: int,
+    size: int,
+) -> frozenset[str]:
+    """Extract static library names declared by a first-party build.zig recipe."""
+    del mtime_ns, size
+    try:
+        text = pathlib.Path(recipe_path).read_text(encoding="utf-8", errors="ignore")
+    except OSError:
+        return frozenset()
+    return frozenset(_ZIG_ADD_LIBRARY_RE.findall(text))
+
+
+def _first_party_zig_archive_declared(repo_root: pathlib.Path, library: str) -> bool:
+    """Return whether a first-party package build.zig owns `library`."""
+    for pkg_root in _FIRST_PARTY_ZIG_PACKAGE_ROOTS:
+        if (repo_root / pkg_root / library / "build.zig").is_file():
+            return True
+    for pkg_root in _FIRST_PARTY_ZIG_PACKAGE_ROOTS:
+        base = repo_root / pkg_root
+        if not base.is_dir():
+            continue
+        for recipe in base.glob("*/build.zig"):
+            if not recipe.is_file():
+                continue
+            try:
+                st = recipe.stat()
+            except OSError:
+                continue
+            if library in _declared_zig_names_for_recipe(str(recipe), st.st_mtime_ns, st.st_size):
+                return True
+    return False
+
+
 def _migrated_zig_archive(
     obj_path: str,
     arch_member_re: re.Pattern[str],
@@ -252,13 +303,13 @@ def _migrated_zig_archive(
         relative = archive.relative_to(map_dir.resolve(strict=True)).as_posix()
     except (OSError, ValueError):
         return None
-    migrated = re.fullmatch(r"zig/([a-z0-9_]+)/([a-z0-9_+]+)/lib/lib\1\.a", relative)
+    migrated = re.fullmatch(r"zig/([a-z0-9_]+)/([a-z0-9_+]+)/lib/lib([a-z0-9_]+)\.a", relative)
     if migrated is None:
         return None
-    library = migrated.group(1)
-    in_libs = (repo_root / "libs" / library / "build.zig").is_file()
-    in_shared = (repo_root / "apps" / "shared_libs" / library / "build.zig").is_file()
-    if not (in_libs or in_shared):
+    pkg_dir, library = migrated.group(1), migrated.group(3)
+    if not _first_party_zig_archive_declared(repo_root, library):
+        return None
+    if pkg_dir != library and not _first_party_zig_archive_declared(repo_root, pkg_dir):
         return None
     return f"lib{library}.a"
 

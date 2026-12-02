@@ -16,7 +16,10 @@
 //! never parses container/OPF XML never pulls it; the archive sits after
 //! ra8_epub_open in the link order.
 
+const builtin = @import("builtin");
 const std = @import("std");
+
+const k_c_max_align: usize = @max(@alignOf(u64), @alignOf(c_longdouble));
 
 // ---- ra8_err_t (libs/ra8_core/inc/ra8_err.h, enum : uint16_t) --------------
 const ra8_err_t = u16;
@@ -92,7 +95,7 @@ pub const epub_xml_workspace_t = extern struct {
     reference_count: u16,
 };
 const epub_miniz_arena_t = extern struct { base: ?[*]u8, capacity: usize, initialized: u8 };
-const epub_miniz_workspace_t = extern struct { bytes: [163840]u8 align(16) };
+const epub_miniz_workspace_t = extern struct { bytes: [163840]u8 align(k_c_max_align) };
 const epub_stream_read_fn = *const fn (?*anyopaque, u64, ?*anyopaque, u32, ?*u32) callconv(.c) ra8_err_t;
 const epub_stream_media_t = extern struct { read: ?epub_stream_read_fn, ctx: ?*anyopaque, size: u64 };
 pub const epub_container_result_t = extern struct { opf_path: [k_epub_max_path_len]u8 };
@@ -101,7 +104,7 @@ const epub_manifest_item_t = extern struct { id: [k_epub_id_len]u8, href: [k_epu
 pub const epub_book_t = extern struct {
     zip_bytes: ?[*]const u8,
     zip_size: usize,
-    zip_archive_storage: [k_epub_zip_archive_bytes]u8 align(16),
+    zip_archive_storage: [k_epub_zip_archive_bytes]u8 align(k_c_max_align),
     zip_archive_active: u8,
     miniz_arena: epub_miniz_arena_t,
     miniz_workspace: epub_miniz_workspace_t,

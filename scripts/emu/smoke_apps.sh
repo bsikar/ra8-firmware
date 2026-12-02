@@ -40,11 +40,19 @@ sd_apps="sd_font_render tz_secure_only_sd"
 sd_image=""
 
 # Apps that need the Click module fitted (LSM6DSO 0x6B + MAX17048 0x36).
-click_apps="battery_monitor_demo imu_lsm6dso_demo"
+click_apps="battery_monitor_demo imu_lsm6dso_demo smbus_demo"
 
 # Free-running timer poll demos (AGT/RTC/ELC) where --ms + --until lets
 # idle-skip advance past the wakeup period deterministically.
 periodic_tick_apps="agt_periodic rtc_alarm elc_event_demo"
+
+# Virtual millisecond budget passed to `--ms` for each smoke run.
+smoke_ms_budget() { # app -> integer ms
+  case "$1" in
+    wdt_reset_recovery_demo) printf '35000' ;;
+    *) printf '5000' ;;
+  esac
+}
 
 # USB device-enumeration apps: chapter-9 enumeration on the USBFS jack.
 usb_enum_apps="usb_cdc_echo threadx_usbx_cdc_demo usb_hid_device usb_msc_device usb_printer_vendor"

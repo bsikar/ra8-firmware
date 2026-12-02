@@ -24,7 +24,11 @@
 //! to this same full layout in this slice before anything called file_stat
 //! with a short buffer.
 
+const builtin = @import("builtin");
 const std = @import("std");
+
+const k_c_max_align: usize = @max(@alignOf(u64), @alignOf(c_longdouble));
+const mz_enum_t = if (builtin.target.cpu.arch.isArm() and builtin.os.tag == .freestanding) u8 else c_int;
 
 // ---- ra8_err_t (libs/ra8_core/inc/ra8_err.h, enum : uint16_t) --------------
 pub const ra8_err_t = u16;
@@ -42,7 +46,7 @@ const k_epub_zip_archive_bytes = 256;
 
 // ---- the book (epub.h epub_book_t, exact C layout; mirrors the open TU) ----
 const epub_miniz_arena_t = extern struct { base: ?[*]u8, capacity: usize, initialized: u8 };
-const epub_miniz_workspace_t = extern struct { bytes: [163840]u8 align(16) };
+const epub_miniz_workspace_t = extern struct { bytes: [163840]u8 align(k_c_max_align) };
 const xml_span_t = extern struct { offset: u32, length: u32 };
 const xml_frame_t = extern struct { name_offset: u32, name_length: u16, consumer: u16 };
 const xml_reader_workspace_t = extern struct { frames: [512]xml_frame_t };
@@ -57,7 +61,7 @@ const epub_stream_media_t = extern struct { read: ?*const fn (?*anyopaque, u64, 
 pub const epub_book_t = extern struct {
     zip_bytes: ?[*]const u8,
     zip_size: usize,
-    zip_archive_storage: [k_epub_zip_archive_bytes]u8 align(16),
+    zip_archive_storage: [k_epub_zip_archive_bytes]u8 align(k_c_max_align),
     zip_archive_active: u8,
     miniz_arena: epub_miniz_arena_t,
     miniz_workspace: epub_miniz_workspace_t,
@@ -92,9 +96,9 @@ const mz_zip_archive = extern struct {
     m_archive_size: u64,
     m_central_directory_file_ofs: u64,
     m_total_files: c_uint,
-    m_zip_mode: c_int,
-    m_zip_type: c_int,
-    m_last_error: c_int,
+    m_zip_mode: mz_enum_t,
+    m_zip_type: mz_enum_t,
+    m_last_error: mz_enum_t,
     m_file_offset_alignment: u64,
     m_pAlloc: ?*const fn (?*anyopaque, usize, usize) callconv(.c) ?*anyopaque,
     m_pFree: ?*const fn (?*anyopaque, ?*anyopaque) callconv(.c) void,

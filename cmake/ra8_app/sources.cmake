@@ -460,7 +460,8 @@ macro(_ra8_app_collect_sources)
     if(_ra8_lib_path)
       file(GLOB_RECURSE _ra8_lib_one CONFIGURE_DEPENDS ${_ra8_lib_path}/src/*.c)
       set(_ra8_lib_has_archive "")
-      if(EXISTS "${_ra8_lib_path}/build.zig")
+      file(GLOB_RECURSE _ra8_lib_zig_srcs CONFIGURE_DEPENDS "${_ra8_lib_path}/src/*.zig")
+      if(EXISTS "${_ra8_lib_path}/build.zig" AND _ra8_lib_zig_srcs)
         # A library with a build.zig always links its Zig archive beside any C
         # it still has. A port deletes each C file as its slice lands, so the
         # remaining C calls into Zig even while src/<lib>.c survives:
@@ -527,7 +528,8 @@ macro(_ra8_app_collect_sources)
     if(_ra8_lib_path)
       file(GLOB_RECURSE _ra8_lib_one CONFIGURE_DEPENDS ${_ra8_lib_path}/src/*.c)
       set(_ra8_lib_has_archive "")
-      if(EXISTS "${_ra8_lib_path}/build.zig")
+      file(GLOB_RECURSE _ra8_lib_zig_srcs CONFIGURE_DEPENDS "${_ra8_lib_path}/src/*.zig")
+      if(EXISTS "${_ra8_lib_path}/build.zig" AND _ra8_lib_zig_srcs)
         # The archive must be the off-target build, the Zig spelling of the
         # RA8_OFF_TARGET define the C sources below receive. Registering the
         # plain archive linked ra8_psa_crypto's on-target TF-PSA-Crypto
