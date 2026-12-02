@@ -1,0 +1,110 @@
+name: benchci
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  regen-drift:
+    runs-on: [self-hosted, ra8ci-linux]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - run: benchci regen-drift
+
+  host-builds:
+    runs-on: [self-hosted, ra8ci-linux]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - run: benchci host-builds
+
+  build-examples-pr:
+    runs-on: [self-hosted, ra8ci-linux]
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - run: benchci build-examples-pr
+
+  build-cross:
+    runs-on: [self-hosted, ra8ci-linux]
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - run: benchci build-cross
+
+  test-suites:
+    runs-on: [self-hosted, ra8ci-linux]
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - run: benchci test-suites
+
+  eil-ek-ra8d2:
+    runs-on: [self-hosted, ra8ci-linux]
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - run: benchci eil-ek-ra8d2
+
+  eil-fpb-ra8e1:
+    runs-on: [self-hosted, ra8ci-linux]
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - run: benchci eil-fpb-ra8e1
+
+  eil-fpb-ra4t1:
+    runs-on: [self-hosted, ra8ci-linux]
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - run: benchci eil-fpb-ra4t1
+
+  hil-ek-ra8d2:
+    needs: eil-ek-ra8d2
+    runs-on: [self-hosted, ra8ci-linux]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - run: benchci hil-ek-ra8d2
+
+  hil-fpb-ra8e1:
+    needs: eil-fpb-ra8e1
+    runs-on: [self-hosted, ra8ci-linux]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - run: benchci hil-fpb-ra8e1
+
+  hil-fpb-ra4t1:
+    needs: eil-fpb-ra4t1
+    runs-on: [self-hosted, ra8ci-linux]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - run: benchci hil-fpb-ra4t1
