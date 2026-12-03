@@ -8,11 +8,11 @@ permissions:
   contents: read
 
 jobs:
-  regen-drift:
+  host-builds:
     runs-on: ra8ci-linux
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
-      - run: benchci regen-drift
+      - run: benchci host-builds
