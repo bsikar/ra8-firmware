@@ -73,6 +73,7 @@ fn linkZigLibs(
     const gfx_lib = b.dependency("ra8_gfx", .{ .target = target, .optimize = optimize }).artifact("ra8_gfx");
     const mem_lib = b.dependency("ra8_mem", .{ .target = target, .optimize = optimize }).artifact("ra8_mem");
     const core_lib = b.dependency("ra8_core", .{ .target = target, .optimize = optimize }).artifact("ra8_core_zig");
+    const arch_lib = b.dependency("ra8_arch", .{ .target = target, .optimize = optimize }).artifact("ra8_arch");
     const fmt_lib = b.dependency("ra8_fmt", .{ .target = target, .optimize = optimize }).artifact("ra8_fmt");
     const if_lib = b.dependency("ra8_if", .{ .target = target, .optimize = optimize }).artifact("if");
     // The viewer needs only the stream units: its read path drives the ra8_io
@@ -129,6 +130,7 @@ fn linkZigLibs(
     mod.linkLibrary(unarch_io_lib);
     mod.linkLibrary(mem_lib);
     mod.linkLibrary(core_lib);
+    mod.linkLibrary(arch_lib);
 }
 
 pub fn build(b: *std.Build) void {

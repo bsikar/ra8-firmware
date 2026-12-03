@@ -32,6 +32,7 @@ pub fn build(b: *std.Build) void {
     const io_dep = b.dependency("ra8_io", .{ .target = target, .optimize = optimize, .units = "stream" });
     const mem_dep = b.dependency("ra8_mem", .{ .target = target, .optimize = optimize });
     const core_dep = b.dependency("ra8_core", .{ .target = target, .optimize = optimize });
+    const arch_dep = b.dependency("ra8_arch", .{ .target = target, .optimize = optimize });
 
     const mod = b.createModule(.{ .target = target, .optimize = optimize });
     mod.link_libc = true;
@@ -39,6 +40,7 @@ pub fn build(b: *std.Build) void {
     mod.linkLibrary(io_dep.artifact("ra8_io"));
     mod.linkLibrary(mem_dep.artifact("ra8_mem"));
     mod.linkLibrary(core_dep.artifact("ra8_core_zig"));
+    mod.linkLibrary(arch_dep.artifact("ra8_arch"));
     mod.addIncludePath(b.path("../../port/posix/inc"));
     mod.addIncludePath(b.path("../../port/posix/src"));
     mod.addCSourceFiles(.{
