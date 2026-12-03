@@ -60,6 +60,12 @@ pub const Block = struct {
         const w1 = b.wupen(1).*;
         return w0 != 0 or w1 != 0;
     }
+
+    /// Clear all wake-up interrupt enables (WUPEN0 and WUPEN1).
+    pub fn clearAll(b: Block) void {
+        b.wupen(0).* = 0;
+        b.wupen(1).* = 0;
+    }
 };
 
 /// Idle until the next interrupt; a no-op in a host test binary.

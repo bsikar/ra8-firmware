@@ -36,8 +36,14 @@ function(_ra8_zig_cache_dirs _out_global _out_local)
   endif()
 
   file(MAKE_DIRECTORY "${_global}" "${_local}")
-  set(${_out_global} "${_global}" PARENT_SCOPE)
-  set(${_out_local} "${_local}" PARENT_SCOPE)
+  set(${_out_global}
+      "${_global}"
+      PARENT_SCOPE
+  )
+  set(${_out_local}
+      "${_local}"
+      PARENT_SCOPE
+  )
 endfunction()
 
 # Build one migrated library's Zig static archive and expose it as an IMPORTED
@@ -45,7 +51,13 @@ endfunction()
 function(ra8_add_zig_library)
   set(_ra8_one_value_args NAME ZIG_ROOT LIBRARY_NAME)
   set(_ra8_multi_value_args SOUP_SOURCES SOUP_INCLUDE_DIRS ZIG_OPTIONS)
-  cmake_parse_arguments(RA8_ZIG "" "${_ra8_one_value_args}" "${_ra8_multi_value_args}" ${ARGN})
+  cmake_parse_arguments(
+    RA8_ZIG
+    ""
+    "${_ra8_one_value_args}"
+    "${_ra8_multi_value_args}"
+    ${ARGN}
+  )
 
   foreach(_ra8_required IN LISTS _ra8_one_value_args)
     if(NOT RA8_ZIG_${_ra8_required})
@@ -94,8 +106,8 @@ function(ra8_add_zig_library)
   add_custom_command(
     OUTPUT "${_ra8_library}"
     COMMAND
-      "${CMAKE_COMMAND}" -E env "ZIG_GLOBAL_CACHE_DIR=${_ra8_global_cache}"
-      "${ZIG_EXECUTABLE}" build -Doptimize=ReleaseSafe ${RA8_ZIG_ZIG_OPTIONS} --prefix "${_ra8_output_dir}" --cache-dir
+      "${CMAKE_COMMAND}" -E env "ZIG_GLOBAL_CACHE_DIR=${_ra8_global_cache}" "${ZIG_EXECUTABLE}"
+      build -Doptimize=ReleaseSafe ${RA8_ZIG_ZIG_OPTIONS} --prefix "${_ra8_output_dir}" --cache-dir
       "${_ra8_local_cache}"
     DEPENDS ${_ra8_zig_sources}
     WORKING_DIRECTORY "${RA8_ZIG_ZIG_ROOT}"
@@ -125,8 +137,8 @@ function(ra8_add_zig_library)
     add_library(${RA8_ZIG_NAME}_soup OBJECT ${RA8_ZIG_SOUP_SOURCES})
     target_include_directories(${RA8_ZIG_NAME}_soup PUBLIC ${RA8_ZIG_SOUP_INCLUDE_DIRS})
     set_target_properties(
-      ra8_zig::${RA8_ZIG_NAME}
-      PROPERTIES INTERFACE_LINK_LIBRARIES "$<TARGET_OBJECTS:${RA8_ZIG_NAME}_soup>"
+      ra8_zig::${RA8_ZIG_NAME} PROPERTIES INTERFACE_LINK_LIBRARIES
+                                          "$<TARGET_OBJECTS:${RA8_ZIG_NAME}_soup>"
     )
     add_dependencies(ra8_zig::${RA8_ZIG_NAME} ${RA8_ZIG_NAME}_soup)
   endif()
@@ -139,4 +151,5 @@ function(ra8_add_zig_library)
             "${ZIG_EXECUTABLE}" build test --cache-dir "${_ra8_local_cache}"
     WORKING_DIRECTORY "${RA8_ZIG_ZIG_ROOT}"
   )
+  set_tests_properties(${RA8_ZIG_NAME}_zig_tests PROPERTIES TIMEOUT 180)
 endfunction()

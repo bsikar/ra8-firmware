@@ -386,15 +386,23 @@ pub fn build(b: *std.Build) void {
     root.addImport("log_abi", log_abi);
     root.addImport("decomp_abi", decomp_abi);
     root.addImport("crashlog_abi", crashlog_abi);
-    inline for (error_abis) |name| {
-        root.addImport(name, error_abi_modules.get(name).?);
-    }
+    root.addImport("error_sink_abi", error_abi_modules.get("error_sink_abi").?);
     root.addImport("infrastructure_abi", infrastructure_abi);
     root.addImport("sbrk_trap_abi", sbrk_trap_abi);
     root.addImport("boot_region_abi", boot_region_abi);
     root.addImport("secure_abi", secure_abi);
 
+    // Keep weak ra8_fatal_error in its own archive member so intra-archive callers
+    // (_sbrk, boot_region_abi) emit an external relocation rather than a
+    // fixed PC-relative jump that bypasses a consumer's strong override.
+    const error_handler_mod = error_abi_modules.get("error_handler_abi").?;
+
     if (!image_build) {
+        error_handler_mod.pic = true;
+        const error_handler_obj = b.addObject(.{
+            .name = "error_handler_abi",
+            .root_module = error_handler_mod,
+        });
         const library = b.addLibrary(.{
             .name = "ra8_core_zig",
             .linkage = .static,
@@ -402,9 +410,18 @@ pub fn build(b: *std.Build) void {
         });
         library.bundle_compiler_rt = false;
         library.root_module.pic = true;
+        root.addObject(error_handler_obj);
         library.installHeadersDirectory(b.path("inc"), "", .{});
         b.installArtifact(library);
     } else {
+        error_handler_mod.unwind_tables = .none;
+        const error_handler_obj = b.addObject(.{
+            .name = "error_handler_abi",
+            .root_module = error_handler_mod,
+        });
+        error_handler_obj.link_function_sections = true;
+        error_handler_obj.link_data_sections = true;
+
         const image_root = b.createModule(.{
             .root_source_file = b.path("src/image_root.zig"),
             .target = target,
@@ -418,9 +435,7 @@ pub fn build(b: *std.Build) void {
         image_root.addImport("log_abi", log_abi);
         image_root.addImport("decomp_abi", decomp_abi);
         image_root.addImport("crashlog_abi", crashlog_abi);
-        inline for (error_abis) |name| {
-            image_root.addImport(name, error_abi_modules.get(name).?);
-        }
+        image_root.addImport("error_sink_abi", error_abi_modules.get("error_sink_abi").?);
         image_root.addImport("infrastructure_abi", infrastructure_abi);
         image_root.addImport("sbrk_trap_abi", sbrk_trap_abi);
         image_root.addImport("boot_region_abi", boot_region_abi);
@@ -434,6 +449,7 @@ pub fn build(b: *std.Build) void {
         image_library.bundle_compiler_rt = false;
         image_library.link_function_sections = true;
         image_library.link_data_sections = true;
+        image_root.addObject(error_handler_obj);
         image_library.installHeadersDirectory(b.path("inc"), "", .{});
         b.installArtifact(image_library);
     }

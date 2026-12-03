@@ -23,6 +23,7 @@ export fn ra8_pwr_init() u16 {
         common.ra8_log_emit_error_val(tag, "mstp init failed", err);
         return err;
     }
+    block.clearAll();
     return common.k_ra8_ok;
 }
 
