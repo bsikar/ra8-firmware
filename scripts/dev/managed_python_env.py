@@ -369,8 +369,15 @@ def _trusted_tree_symlink(
     try:
         resolved.relative_to(context.environment)
     except ValueError:
+        # CPython 3.14's venv module adds an easter-egg interpreter alias
+        # next to the real links in every venv it builds: a name of
+        # MATHEMATICAL ITALIC SMALL PI + "thon", the 3.14 = pi pun, upstream
+        # gh-119535. It resolves to the same interpreter the python links do,
+        # so the target check below keeps it honest: anything else by this
+        # name, or either name pointed anywhere else, stays hostile.
+        pi_alias = "\N{MATHEMATICAL ITALIC SMALL PI}thon"
         python_link = relative.parent == Path("bin") and re.fullmatch(
-            r"python(?:3(?:\.\d+)?)?", relative.name
+            rf"python(?:3(?:\.\d+)?)?|{re.escape(pi_alias)}", relative.name
         )
         if not python_link or resolved != context.interpreter_target:
             _fail(f"managed environment symlink escapes its root: {path} -> {resolved}")

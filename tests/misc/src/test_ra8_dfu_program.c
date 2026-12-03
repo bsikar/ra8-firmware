@@ -344,7 +344,7 @@ static ra8_err_t test_dfu_sha_update(void* ctx, const uint8_t* data, uint32_t le
 static ra8_err_t test_dfu_sha_final(void* ctx, uint8_t* out32)
 {
   const test_dfu_bundle_ctx_t* c = (const test_dfu_bundle_ctx_t*)ctx;
-  for (uint32_t i = 0U; i < k_ra8_bundle_sha256_bytes; i += 1U) {
+  for (uint32_t i = 0U; i < k_ra8_update_sha256_bytes; i += 1U) {
     out32[i] = (uint8_t)((c->acc >> ((i % 4U) * 8U)) ^ (c->len + i));
   }
   return k_ra8_ok;

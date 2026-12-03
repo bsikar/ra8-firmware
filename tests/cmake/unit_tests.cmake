@@ -69,8 +69,7 @@ function(ra8_add_test name src_file)
   elseif(name STREQUAL "test_ra8p1_ereader_budget")
     list(APPEND _ra8_test_include_dirs ${FW_ROOT}/libs/ra8_board_ra8p1/inc)
   elseif(name STREQUAL "test_ra8_usb_role_flip")
-    list(APPEND _ra8_test_include_dirs
-         ${FW_ROOT}/examples/ek_ra8d2/hw_pending/usb_role_flip/inc
+    list(APPEND _ra8_test_include_dirs ${FW_ROOT}/examples/ek_ra8d2/hw_pending/usb_role_flip/inc
          ${FW_ROOT}/examples/ek_ra8d2/hw_pending/usb_role_flip/src
     )
   endif()
@@ -94,7 +93,8 @@ function(ra8_add_test name src_file)
     PRIVATE ${_ra8_test_include_dirs}
             ${FW_ROOT}/libs/ra8_core/inc
             ${FW_ROOT}/apps/shared_libs/xml/inc
-            ${FW_ROOT}/soc/ra8/inc ${FW_ROOT}/libs/ra8_hal/inc
+            ${FW_ROOT}/soc/ra8/inc
+            ${FW_ROOT}/libs/ra8_hal/inc
             ${FW_ROOT}/libs/ra8_jpeg/inc
             ${FW_ROOT}/libs/ra8_net_pal/inc
             ${FW_ROOT}/libs/ra8_modem_at/inc
@@ -211,7 +211,7 @@ function(ra8_add_test name src_file)
             ${FW_ROOT}/apps/shared_libs/longstrip/src
             ${FW_ROOT}/apps/shared_libs/zoom/src
             ${FW_ROOT}/apps/shared_libs/reflow/src
-     )
+  )
   if(REFLOW_USE_LITEHTML)
     # ra8_core_hal is an OBJECT library, so link deps don't propagate
     # automatically; bind litehtml/gumbo directly into each test exe
@@ -290,7 +290,9 @@ list(REMOVE_ITEM RA8_TEST_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_lx_f
 # test_vfs_port_demo_consumer.c is registered by hand (tests/cmake/tests_storage.cmake): it
 # runs the vfs_port_demo binding legs (RAM blockdev -> FAT12 -> VFS -> adapter) as a host
 # consumer test, and needs the demo's own workspace ceilings, not the auto-glob's defaults.
-list(REMOVE_ITEM RA8_TEST_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_vfs_port_demo_consumer.c)
+list(REMOVE_ITEM RA8_TEST_SOURCES
+     ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_vfs_port_demo_consumer.c
+)
 
 # test_ra8_freestanding.c tests the project-owned freestanding runtime primitives
 # (ra8_freestanding_mem.c, ra8_freestanding_str.c, ra8_freestanding_math.c) with
@@ -452,7 +454,7 @@ target_sources(
 )
 target_include_directories(
   test_ra8_net_provision PRIVATE ${FW_ROOT}/examples/ek_ra8d2/common/network_provision/inc
-  ${FW_ROOT}/libs/ra8_imgdec/inc
+                                 ${FW_ROOT}/libs/ra8_imgdec/inc
 )
 
 # Reuse the hosted Alphabet Soup project's complete production-source closure
@@ -515,11 +517,8 @@ if(TARGET test_fw_if_fs)
             ${FW_ROOT}/port/posix/src/fw_if_fs_posix_stream.c
   )
   target_include_directories(
-    test_fw_if_fs
-    PRIVATE ${FW_ROOT}/libs/if/inc
-            ${FW_ROOT}/libs/if_ra8_vfs/inc
-            ${FW_ROOT}/port/posix/inc
-            ${FW_ROOT}/port/posix/src
+    test_fw_if_fs PRIVATE ${FW_ROOT}/libs/if/inc ${FW_ROOT}/libs/if_ra8_vfs/inc
+                          ${FW_ROOT}/port/posix/inc ${FW_ROOT}/port/posix/src
   )
 endif()
 
@@ -657,17 +656,6 @@ endforeach()
 # ra8_mem already come from the ra8_core_hal object library the auto-glob linked.
 # ---------------------------------------------------------------------------
 if(TARGET test_app_ereader_zoom)
-  if(TARGET ra8_c6link_app_soup)
-    # The twin links the c6link archive (directory scope below), whose ABI
-    # objects call the vendored protobuf soup. The c6link test executables
-    # compile that soup explicitly (tests_c6link.cmake); the twin carries no
-    # copy of its own, so it gets the shared object library here. Target
-    # builds take the soup from cmake/esp_hosted.cmake's esp_hosted_objs.
-    target_sources(
-      test_app_ereader_zoom
-      PRIVATE $<TARGET_OBJECTS:ra8_c6link_app_soup>
-    )
-  endif()
   target_sources(
     test_app_ereader_zoom
     PRIVATE ${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_zoom/src/ez_scene.c
@@ -675,37 +663,6 @@ if(TARGET test_app_ereader_zoom)
   target_include_directories(
     test_app_ereader_zoom PRIVATE ${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_zoom/inc
   )
-endif()
-
-# ---------------------------------------------------------------------------
-# test_zoom: the zoom suite links the c6link archive the same way the twin
-# does (directory scope below), so its ABI objects call the vendored protobuf
-# soup and need the shared object library for rpc__init and the message
-# __init symbols, exactly as the twin above gets them. Target builds take
-# the soup from cmake/esp_hosted.cmake's esp_hosted_objs.
-# ---------------------------------------------------------------------------
-if(TARGET test_zoom)
-  if(TARGET ra8_c6link_app_soup)
-    target_sources(
-      test_zoom
-      PRIVATE $<TARGET_OBJECTS:ra8_c6link_app_soup>
-    )
-  endif()
-endif()
-
-# ---------------------------------------------------------------------------
-# test_app_threadx_levelx_demo: links the c6link archive the same way the twin
-# and test_zoom do (directory scope below), so its ABI objects call the
-# vendored protobuf soup and need the shared object library for rpc__init and
-# the message __init symbols, exactly as the two targets above get them.
-# ---------------------------------------------------------------------------
-if(TARGET test_app_threadx_levelx_demo)
-  if(TARGET ra8_c6link_app_soup)
-    target_sources(
-      test_app_threadx_levelx_demo
-      PRIVATE $<TARGET_OBJECTS:ra8_c6link_app_soup>
-    )
-  endif()
 endif()
 
 # ---------------------------------------------------------------------------
@@ -769,9 +726,7 @@ endforeach()
 # memset from the archive would collide with this host's real libc.
 # -fno-builtin keeps the host compiler from folding direct primitive calls
 # into builtins, which would bypass the implementations under test.
-add_executable(
-  test_ra8_freestanding ${CMAKE_CURRENT_SOURCE_DIR}/core/src/test_ra8_freestanding.c
-)
+add_executable(test_ra8_freestanding ${CMAKE_CURRENT_SOURCE_DIR}/core/src/test_ra8_freestanding.c)
 target_link_libraries(test_ra8_freestanding PRIVATE ra8_zig::ra8_core_freestanding_prefixed)
 target_compile_definitions(test_ra8_freestanding PRIVATE RA8_TEST_FREESTANDING)
 target_compile_options(test_ra8_freestanding PRIVATE -Wall -Wextra -Werror -fno-builtin)

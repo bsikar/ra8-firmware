@@ -224,6 +224,9 @@ ignore = [
 # both would make the syntax disagree with the portable stdlib runner. Normal
 # TestCase assertions and assertRaises keep unittest's failure context and
 # avoid the custom Expectations mixin this suite previously used to evade it.
+"scripts/hil/tapo_control.py" = ["SLF001"]
+"infra/ansible/plugins/callback/lab_ci_reporter.py" = ["SLF001"]
+"infra/ansible/plugins/action/async_status.py" = ["SLF001"]
 "tools/vela/tests/test_vela_gen.py" = ["PT009", "PT027"]
 
 [tool.ruff.lint.pydocstyle]

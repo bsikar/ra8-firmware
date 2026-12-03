@@ -40,6 +40,7 @@ const Deps = struct {
     mem_lib: *std.Build.Step.Compile,
     jpeg_lib: *std.Build.Step.Compile,
     core_lib: *std.Build.Step.Compile,
+    arch_lib: *std.Build.Step.Compile,
     jof_lib: *std.Build.Step.Compile,
     jof_c_tests: std.Build.LazyPath,
     compress_lib: *std.Build.Step.Compile,
@@ -87,6 +88,7 @@ fn linkEngineDeps(
     mod.linkLibrary(deps.book_lib);
     mod.linkLibrary(deps.mem_lib);
     mod.linkLibrary(deps.core_lib);
+    mod.linkLibrary(deps.arch_lib);
 }
 
 pub fn build(b: *std.Build) void {
@@ -108,6 +110,7 @@ pub fn build(b: *std.Build) void {
         .mem_lib = b.dependency("ra8_mem", .{ .target = target, .optimize = optimize }).artifact("ra8_mem"),
         .jpeg_lib = b.dependency("ra8_jpeg", .{ .target = target, .optimize = optimize }).artifact("ra8_jpeg"),
         .core_lib = b.dependency("ra8_core", .{ .target = target, .optimize = optimize }).artifact("ra8_core_zig"),
+        .arch_lib = b.dependency("ra8_arch", .{ .target = target, .optimize = optimize }).artifact("ra8_arch"),
         .jof_lib = jof_dep.artifact("jof"),
         .jof_c_tests = jof_dep.namedWriteFiles("c_tests").getDirectory(),
         .compress_lib = compress_dep.artifact("compress"),

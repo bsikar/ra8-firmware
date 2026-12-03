@@ -35,7 +35,7 @@ list_tools() {
 build_one() {
   local dir="$1" name="${1##*/}" mode=()
   [ "$name" != ra8_emulator ] || mode=(--emulator)
-  if [ "$name" = ra8_emulator ] && [ ! -f "$dir/CMakeLists.txt" ]; then
+  if [ "$name" = ra8_emulator ] && [ ! -f "$dir/build.zig" ] && [ ! -f "$dir/CMakeLists.txt" ]; then
     echo "tools/ra8_emulator is a submodule (bsikar/ra8-emulator) and is not checked out." >&2
     echo "Run 'git submodule update --init --recursive tools/ra8_emulator' and retry." >&2
     return 1
