@@ -590,6 +590,7 @@ typedef enum : uint32_t {
   k_vfs_native     = 100000U,                         /**< Cursor demand beyond state.    */
   k_vfs_seed       = 0x100U,                          /**< Stage id before the collision. */
   k_vfs_next       = 0x102U,                          /**< Stage id after one retry.      */
+  k_vfs_bad_mode   = 0xFFU,                           /**< Unsupported open mode sentinel. */
 } vfs_guard_limits_t;
 
 /** @brief Reject unusable mounts, over-long paths, and unsupported modes. @details Implements the bounded check vfs path guards fixture step using caller-owned state. @param[in] fs Caller-owned fixture or filesystem state. @param[in] over Validated fixture path or name value. @pre Pointer arguments address their documented readable or writable extents. @pre Required fixture and backend state is initialized before the call. @post No access exceeds a caller-advertised capacity. @post The return value or assertions describe the observed filesystem state. @note Test-only helpers retain no hidden ownership beyond documented fixture state. @since 0.1.0 */
@@ -623,7 +624,7 @@ RA8_INTERNAL static void internal_check_vfs_path_guards(const fw_fs_t* fs, const
                  ns->listdir(ctx, over, 1U, internal_count_entry, &list, &count, &complete));
   TEST_ASSERT_EQ(k_ra8_err_no_mem, st->open(ctx, "/x", k_fw_fs_open_read, work.bytes, 1U));
   TEST_ASSERT_EQ(k_ra8_err_not_supported,
-                 st->open(ctx, "/x", k_fw_fs_open_create_new, work.bytes, k_vfs_small));
+                 st->open(ctx, "/x", (fw_fs_open_mode_t)k_vfs_bad_mode, work.bytes, k_vfs_small));
   TEST_ASSERT_EQ(k_ra8_err_invalid_size,
                  st->open(ctx, over, k_fw_fs_open_read, work.bytes, k_vfs_small));
   TEST_ASSERT_EQ(k_ra8_err_no_mem, ns->dir_open(ctx, "/", work.bytes, 1U));

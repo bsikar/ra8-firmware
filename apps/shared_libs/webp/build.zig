@@ -93,6 +93,10 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     }).artifact(core_artifact);
+    const arch_lib = b.dependency("ra8_arch", .{
+        .target = target,
+        .optimize = optimize,
+    }).artifact("ra8_arch");
     const mem_lib = b.dependency("ra8_mem", .{
         .target = target,
         .optimize = optimize,
@@ -166,6 +170,7 @@ pub fn build(b: *std.Build) void {
 
     test_module.linkLibrary(imgdec_lib);
     test_module.linkLibrary(core_lib);
+    test_module.linkLibrary(arch_lib);
     test_module.linkLibrary(mem_lib);
 
     test_step.dependOn(&b.addRunArtifact(webp_test).step);

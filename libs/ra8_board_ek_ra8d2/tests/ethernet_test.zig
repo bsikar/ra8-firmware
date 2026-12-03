@@ -258,13 +258,13 @@ test "ETHA walks reset, disable, config, operation in that order" {
     reset();
     try std.testing.expectEqual(ethernet.Err.ok, ethernet.init());
     try std.testing.expectEqual(@as(u8, 0), etha_cfg_mode);
-    try std.testing.expectEqualSlices(u8, &[_]u8{ 1, 2, 3 }, modes[0..modes_len]);
+    try std.testing.expectEqualSlices(u8, &[_]u8{ 1, 1, 2, 3 }, modes[0..modes_len]);
 }
 
 test "operation is only entered after the RMAC is programmed" {
     reset();
     try std.testing.expectEqual(ethernet.Err.ok, ethernet.init());
-    try std.testing.expectEqual(@as(usize, 2), modes_len - 1);
+    try std.testing.expectEqual(@as(usize, 3), modes_len - 1);
     try std.testing.expect(firstIndexOf(step_rmac).? < firstIndexOf(step_mdio).?);
 }
 
@@ -366,5 +366,5 @@ test "eswmBringUp reports the rate on its own" {
 test "ethaToConfig stops at CONFIG, never reaching OPERATION" {
     reset();
     try std.testing.expectEqual(ethernet.Err.ok, ethernet.ethaToConfig());
-    try std.testing.expectEqualSlices(u8, &[_]u8{ 1, 2 }, modes[0..modes_len]);
+    try std.testing.expectEqualSlices(u8, &[_]u8{ 1, 1, 2 }, modes[0..modes_len]);
 }
