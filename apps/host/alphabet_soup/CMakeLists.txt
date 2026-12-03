@@ -12,15 +12,27 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR
 )
   find_program(
     _alphabet_soup_c_compiler
-    NAMES clang-19 clang-20 clang-18 clang-17 clang gcc-14 gcc-13
+    NAMES clang-19
+          clang-20
+          clang-18
+          clang-17
+          clang
+          gcc-14
+          gcc-13
   )
   if(_alphabet_soup_c_compiler)
-    set(CMAKE_C_COMPILER "${_alphabet_soup_c_compiler}" CACHE FILEPATH "C compiler")
+    set(CMAKE_C_COMPILER
+        "${_alphabet_soup_c_compiler}"
+        CACHE FILEPATH "C compiler"
+    )
   endif()
   unset(_alphabet_soup_c_compiler CACHE)
 endif()
 
 project(alphabet_soup C)
+
+# Isolate from directory-scoped link_libraries() when included via add_subdirectory().
+set_directory_properties(PROPERTIES LINK_LIBRARIES "")
 
 set(CMAKE_C_STANDARD 23)
 set(CMAKE_C_STANDARD_REQUIRED ON)
@@ -51,9 +63,12 @@ set(FW ${ALPHABET_SOUP_REPO_ROOT}/libs)
 if(NOT TARGET ra8_zig::fw_if_fs)
   include(${ALPHABET_SOUP_REPO_ROOT}/tests/cmake/zig_library.cmake)
   ra8_add_zig_library(
-    NAME fw_if_fs
-    ZIG_ROOT ${FW}/if
-    LIBRARY_NAME if
+    NAME
+    fw_if_fs
+    ZIG_ROOT
+    ${FW}/if
+    LIBRARY_NAME
+    if
   )
 endif()
 
@@ -62,9 +77,24 @@ endif()
 if(NOT TARGET ra8_zig::ra8_core)
   include(${ALPHABET_SOUP_REPO_ROOT}/tests/cmake/zig_library.cmake)
   ra8_add_zig_library(
-    NAME ra8_core
-    ZIG_ROOT ${FW}/ra8_core
-    LIBRARY_NAME ra8_core_zig
+    NAME
+    ra8_core
+    ZIG_ROOT
+    ${FW}/ra8_core
+    LIBRARY_NAME
+    ra8_core_zig
+  )
+endif()
+
+if(NOT TARGET ra8_zig::ra8_arch)
+  include(${ALPHABET_SOUP_REPO_ROOT}/tests/cmake/zig_library.cmake)
+  ra8_add_zig_library(
+    NAME
+    ra8_arch
+    ZIG_ROOT
+    ${ALPHABET_SOUP_REPO_ROOT}/arch/armv8m
+    LIBRARY_NAME
+    ra8_arch
   )
 endif()
 
@@ -73,18 +103,24 @@ endif()
 if(NOT TARGET ra8_zig::ra8_io)
   include(${ALPHABET_SOUP_REPO_ROOT}/tests/cmake/zig_library.cmake)
   ra8_add_zig_library(
-    NAME ra8_io
-    ZIG_ROOT ${FW}/ra8_io
-    LIBRARY_NAME ra8_io
+    NAME
+    ra8_io
+    ZIG_ROOT
+    ${FW}/ra8_io
+    LIBRARY_NAME
+    ra8_io
   )
 endif()
 
 if(NOT TARGET ra8_zig::ra8_mem)
   include(${ALPHABET_SOUP_REPO_ROOT}/tests/cmake/zig_library.cmake)
   ra8_add_zig_library(
-    NAME ra8_mem
-    ZIG_ROOT ${FW}/ra8_mem
-    LIBRARY_NAME ra8_mem
+    NAME
+    ra8_mem
+    ZIG_ROOT
+    ${FW}/ra8_mem
+    LIBRARY_NAME
+    ra8_mem
   )
 endif()
 
@@ -120,7 +156,12 @@ target_include_directories(
 
 target_compile_definitions(alphabet_soup PRIVATE RA8_OFF_TARGET)
 target_link_libraries(
-  alphabet_soup PRIVATE ra8_zig::fw_if_fs ra8_zig::ra8_io ra8_zig::ra8_mem ra8_zig::ra8_core
+  alphabet_soup
+  PRIVATE ra8_zig::fw_if_fs
+          ra8_zig::ra8_io
+          ra8_zig::ra8_mem
+          ra8_zig::ra8_core
+          ra8_zig::ra8_arch
 )
 # ra8_io is one function-sectioned object; drop the block-device units
 # this target never reaches so their driver symbols stay unneeded.
@@ -165,7 +206,12 @@ target_include_directories(
 
 target_compile_definitions(test_alphabet_soup PRIVATE RA8_OFF_TARGET)
 target_link_libraries(
-  test_alphabet_soup PRIVATE ra8_zig::fw_if_fs ra8_zig::ra8_io ra8_zig::ra8_mem ra8_zig::ra8_core
+  test_alphabet_soup
+  PRIVATE ra8_zig::fw_if_fs
+          ra8_zig::ra8_io
+          ra8_zig::ra8_mem
+          ra8_zig::ra8_core
+          ra8_zig::ra8_arch
 )
 target_link_options(test_alphabet_soup PRIVATE -Wl,--gc-sections)
 
