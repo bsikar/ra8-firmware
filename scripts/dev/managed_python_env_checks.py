@@ -157,7 +157,15 @@ def dockerfile_receipt_findings(source: str) -> list[str]:
         findings.append("Dockerfile must remove the transient uv lock before sealing the receipt")
     if _receipt_root_user(instructions, receipt_index) not in {"0", "0:0", "root"}:
         findings.append("Dockerfile must seal the managed receipt as root")
-    if instructions[receipt_index + 1 :] != (("USER", "${USERNAME}"),):
+    next_from = next(
+        (
+            index
+            for index in range(receipt_index + 1, len(instructions))
+            if instructions[index][0] == "FROM"
+        ),
+        len(instructions),
+    )
+    if instructions[receipt_index + 1 : next_from] != (("USER", "${USERNAME}"),):
         findings.append(
             "Dockerfile receipt seal must be followed only by exact non-root USER restoration"
         )
@@ -166,10 +174,12 @@ def dockerfile_receipt_findings(source: str) -> list[str]:
 
 def consumer_findings(root: Path) -> list[str]:
     """Return source-contract drift between all managed-environment consumers."""
-    paths = {
-        "setup_python.sh": root / "scripts/dev/setup_python.sh",
+    paths: dict[str, Path] = {
         "Dockerfile": root / ".devcontainer/Dockerfile",
     }
+    setup_path = root / "scripts/dev/setup_python.sh"  # PATHREF-OK: cross-repo
+    if setup_path.is_file():
+        paths["setup_python.sh"] = setup_path
     sources = {label: path.read_text(encoding="ascii") for label, path in paths.items()}
     flattened = {
         label: " ".join(content.replace("\\\n", " ").split()) for label, content in sources.items()
@@ -177,24 +187,27 @@ def consumer_findings(root: Path) -> list[str]:
     findings = [
         f"{label} is missing the exact authenticated managed-environment invocation"
         for label, invocation in _contracts()
-        if flattened[label].count(invocation) != 1
+        if label in flattened and flattened[label].count(invocation) != 1
     ]
     findings.extend(dockerfile_receipt_findings(sources["Dockerfile"]))
     weak_patterns = (
         r"RA8_TOOL_VENV[^\n]{0,160}bin/python3[^\n]{0,40}-x",
         r"\[\[?\s+-x\s+[^\n]*RA8_TOOL_VENV",
     )
-    for label in ("setup_python.sh",):
+    if "setup_python.sh" in sources:
         findings.extend(
-            f"{label} still accepts an executable-only managed environment"
+            "setup_python.sh still accepts an executable-only managed environment"
             for pattern in weak_patterns
-            if re.search(pattern, sources[label])
+            if re.search(pattern, sources["setup_python.sh"])
         )
     return findings
 
 
 def consumer_runtime_findings(root: Path, run_command: CommandRunner) -> list[str]:
     """Drive direct setup and real root-Just evaluation in both directions."""
+    setup = root / "scripts/dev/setup_python.sh"  # PATHREF-OK: cross-repo
+    if not setup.is_file():
+        return []
     findings: list[str] = []
     with tempfile.TemporaryDirectory(prefix="ra8-managed-forged-") as tmp:
         forged = Path(tmp) / "managed"
@@ -204,7 +217,6 @@ def consumer_runtime_findings(root: Path, run_command: CommandRunner) -> list[st
         base_env.update({"BASH_ENV": "/dev/null", "ENV": "/dev/null", "PATH": "/usr/bin:/bin"})
         base_env.pop("PYTHONHOME", None)
         base_env.pop("PYTHONPATH", None)
-        setup = root / "scripts/dev/setup_python.sh"
         normal_env = dict(base_env)
         normal_env["RA8_TOOL_VENV"] = ""
         normal = run_command(["/bin/bash", "-p", str(setup), "--print-path"], normal_env, 30)
@@ -275,6 +287,12 @@ def _dockerfile_receipt_contract_selftest(dockerfile: Path, good: str) -> list[s
             f"RUN {receipt}\nUSER root",
             "a root final image user",
         ),
+        (
+            f"RUN {receipt}\nUSER ${{USERNAME}}",
+            f"RUN {receipt}\nRUN git config --global probe true\n"
+            "USER ${USERNAME}\nFROM base AS dev\n",
+            "a later RUN in base stage before a dev stage",
+        ),
     )
     failures: list[str] = []
     for old, new, label in mutations:
@@ -289,7 +307,7 @@ def consumer_contract_selftest() -> list[str]:
     with tempfile.TemporaryDirectory(prefix="ra8-managed-consumers-") as tmp:
         root = Path(tmp)
         paths = {
-            "setup_python.sh": "scripts/dev/setup_python.sh",
+            "setup_python.sh": "scripts/dev/setup_python.sh",  # PATHREF-OK: cross-repo
             "Dockerfile": ".devcontainer/Dockerfile",
         }
         grouped = {label: [] for label in paths}
@@ -316,14 +334,19 @@ def consumer_contract_selftest() -> list[str]:
         dockerfile = root / ".devcontainer/Dockerfile"
         dockerfile.write_text(good_dockerfile, encoding="ascii")
         findings = consumer_findings(root)
-        (root / "scripts/dev/setup_python.sh").write_text(
+        (root / "scripts/dev/setup_python.sh").write_text(  # PATHREF-OK: cross-repo
             '[[ -x "$RA8_TOOL_VENV/bin/python3" ]]\n', encoding="ascii"
         )
         if not consumer_findings(root):
             findings.append("consumer selftest missed an executable-only managed environment")
-        (root / "scripts/dev/setup_python.sh").write_text(
+        (root / "scripts/dev/setup_python.sh").write_text(  # PATHREF-OK: cross-repo
             "\n".join(grouped["setup_python.sh"]) + "\n", encoding="ascii"
         )
+        multistage = good_dockerfile + "FROM base AS dev\nUSER root\nRUN true\nUSER ${USERNAME}\n"
+        dockerfile.write_text(multistage, encoding="ascii")
+        if consumer_findings(root):
+            findings.append("consumer selftest rejected a valid multi-stage dev image")
+        dockerfile.write_text(good_dockerfile, encoding="ascii")
         findings.extend(_dockerfile_receipt_contract_selftest(dockerfile, good_dockerfile))
         dockerfile.write_text(good_dockerfile, encoding="ascii")
         return findings
