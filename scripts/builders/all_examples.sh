@@ -292,6 +292,9 @@ export LOG_DIR STATUS_DIR REPO_ROOT BUILD_TYPE
 echo "==> Warming shared build/compile_commands.json (serial, pre-pool)"
 if ! cmake -DCMAKE_TOOLCHAIN_FILE="$REPO_ROOT/cmake/toolchain-ra8d2.cmake" -B "$REPO_ROOT/build" "$REPO_ROOT" >"$LOG_DIR/compile_commands.log" 2>&1; then
   echo "error: failed to generate build/compile_commands.json (log: $LOG_DIR/compile_commands.log)" >&2
+  tail -n 40 "$LOG_DIR/compile_commands.log" >&2 || true
+  echo "error: zig=$(command -v zig || echo missing) version=$(zig version 2>/dev/null || echo unknown) cmake=$(cmake --version | head -n1) generator=${CMAKE_GENERATOR:-default}" >&2
+  df -h "$REPO_ROOT/build" "$LOG_DIR" 2>/dev/null || true
   exit 1
 fi
 
