@@ -1,8 +1,7 @@
 # txm_dual_mailbox
 
-A ThreadX module on each core of one image (RA8FW-843), and calls from one
-core's module answered by the other core's module (RA8FW-844, RA8FW-849),
-under RA8EMU-159.
+A ThreadX module on each core of one image, and calls from one
+core's module answered by the other core's module.
 
 - The Cortex-M85 links `threadx_m85_modules` and carries txm_dual_client_m33,
   the `ra8_rpc` client module built through C from `src/client_module.zig`
@@ -10,10 +9,10 @@ under RA8EMU-159.
   (`linker_append.ld`). Its Module Manager thread loads and starts it in
   place. The module creates two queues and attaches them through an
   application request, greets the server, then calls `add` ten times, a tick
-  apart, and reports each sum. Then it calls `fault` (RA8FW-842).
+  apart, and reports each sum. Then it calls `fault`.
 - CPU1, the Cortex-M33, links `threadx_m33_modules` and carries
   txm_dual_server_m33 in `.txm_module` in MRAM_CPU1 (`linker_script_cpu1.ld`),
-  built through C from `src/server_module.zig` (RA8FW-849). Its Module Manager
+  built through C from `src/server_module.zig`. Its Module Manager
   thread loads and starts it. The module creates two queues in its own memory,
   attaches them through an application request, and runs the `ra8_rpc` server
   answering `add` on them; it reports each answer so CPU1 can count it. CPU1's
@@ -25,7 +24,7 @@ under RA8EMU-159.
   for the receiver's ack before writing the next, so `ra8_rpc` frames cross
   untouched.
 - Each side checks the start thread's TX_THREAD_ID before trusting its run
-  count: instance + 0xC0 in the M85's threadx_m85_modules build (RA8FW-825),
+  count: instance + 0xC0 in the M85's threadx_m85_modules build,
   instance + 0xD0 in CPU1's threadx_m33_modules build (measured, and what
   txm_manager_cpu1 reads). CPU1 rewrites the block's signature every tick.
 

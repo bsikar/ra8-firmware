@@ -41,8 +41,7 @@ keeps going after a crashing target, so one crash cannot mask another,
 then exits non-zero listing every harness that failed. Crash inputs
 land in `tests/build-fuzz/crashes/<target>/`.
 
-`.github/workflows/fuzz-nightly.yml` is a thin driver for the
-`fuzz-sweep` gate (in the ra8ci suite), which runs
+The nightly fuzz sweep runs
 that same sweep nightly at a far larger per-target budget. The job
 fails on any crash and uploads the crash directory and the full sweep
 log as artifacts.
@@ -150,7 +149,7 @@ parsers far more coverage per second. `fuzz_ra8_c6link_rpc` covers the
 other remote input: every control-plane frame the ESP32-C6 sends goes through
 `priv_c6link_rpc_consume`, the TLV envelope and then the vendored protobuf-c
 decode of the generated esp-hosted codec, which the harness compiles in so
-coverage reaches the decoder (RA8FW-285). Smaller parsers (e.g. UART command
+coverage reaches the decoder. Smaller parsers (e.g. UART command
 shells, internal config blobs) are not yet wrapped because the input is
 either trusted or the grammar is small enough that exhaustive
 hand-written tests already cover it.

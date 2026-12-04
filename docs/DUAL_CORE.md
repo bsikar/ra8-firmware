@@ -81,7 +81,7 @@ p 204).
 ```
 
 The release sequence matches `libs/ra8_hal/src/internal/dual_core.zig` (the source of
-truth; it replaced `ra8_dual_core.c` in RA8FW-766) and HUM Ch 2.9.1 "CPU control registers" (p 128-130). All three
+truth) and HUM Ch 2.9.1 "CPU control registers" (p 128-130). All three
 registers live in the CPU_CTRL block at base `0x4000F000`:
 
 1. Write the CPU1 reset vector base into `CPU1INITVTOR` (@ 0x044, 128-byte

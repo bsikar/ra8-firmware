@@ -1,6 +1,6 @@
 # txm_touch_led_m85
 
-Legible touch-to-LED ThreadX Module demo (`RA8FW-1262`).
+Legible touch-to-LED ThreadX Module demo.
 
 ## Flow
 

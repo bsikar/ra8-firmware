@@ -3,7 +3,7 @@ SPDX-License-Identifier: MIT -->
 
 # ra8app_setup_hello
 
-The `.ra8app` setup example (RA8FW-1224): the whole module-packaging path,
+The `.ra8app` setup example: the whole module-packaging path,
 from a ThreadX module binary to a signed, permission-carrying `.ra8app` the
 Module Manager admits or refuses at load, in one readable file.
 [`setup_example.zig`](setup_example.zig) runs it under `zig build test`.

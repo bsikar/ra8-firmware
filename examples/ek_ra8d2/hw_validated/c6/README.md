@@ -73,6 +73,6 @@ first, power-cycle, then flash the app you actually want.
 
 ## See also
 
-`docs/design/c6_wireless_architecture.md` for how the co-processor fits into
+`coprocessor/esp32c6/README.md` for how the co-processor fits into
 the system, and `coprocessor/esp32c6/README.md` for building and flashing its
 image.

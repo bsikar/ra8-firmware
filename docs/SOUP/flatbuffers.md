@@ -15,8 +15,7 @@ as Software Of Unknown Provenance (SOUP).
   that matters because the weekly OSV scan materialises each pin as a commit
   and would have queried an oid that is not one.
 - **Upstream URL**: https://github.com/google/flatbuffers
-- **Local path**: none. Pinned in `build.zig.zon` as package `flatbuffers`
-  (RA8FW-385); the build uses only these files of it:
+- **Local path**: none. Pinned in `build.zig.zon` as package `flatbuffers`; the build uses only these files of it:
   - Files used: `include/flatbuffers/*.h` (18 headers) and `LICENSE`.
     Headers only, and only the read/verify path: no `flatc` compiler, no
     codegen, no schema parser, no reflection or gRPC headers, and no library
@@ -24,7 +23,7 @@ as Software Of Unknown Provenance (SOUP).
     `include/flatbuffers/` directory until it was trimmed; the twelve
     flatc/codegen/schema-parser/reflection/gRPC headers it carried were
     unreachable from any consumer and their implementations
-    (`idl_parser.cpp`, `reflection.cpp`, `util.cpp`, ...) were never
+    (`idl_parser.cpp`, `reflection.cpp`, `util.cpp`,...) were never
     vendored, so an include of one compiled and then failed at link.
 
 ## Provenance

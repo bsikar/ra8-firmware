@@ -1,7 +1,6 @@
 # txm_fault_cpu1
 
-The negative case for CPU1's ThreadX Module Manager (RA8FW-459, under
-RA8FW-290). CPU1, the RA8D2's Cortex-M33, loads `txm_fault_m33` in place and
+The negative case for CPU1's ThreadX Module Manager. CPU1, the RA8D2's Cortex-M33, loads `txm_fault_m33` in place and
 starts it. The module's start thread stores one word outside every MPU region
 the manager gave it. That store must take MemManage; the port's handler
 terminates the module thread and calls the fault callback this app registers,

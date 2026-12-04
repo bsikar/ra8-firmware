@@ -1,6 +1,6 @@
 # cpu1_pingpong_ra8p1
 
-The RA8P1's first dual-core example (RA8FW-496). The Cortex-M85 releases CPU1,
+The RA8P1's first dual-core example. The Cortex-M85 releases CPU1,
 the Cortex-M33, and the two cores trade 10 ping-pong round trips through four
 words of shared SRAM at 0x2210_0000. The M85 prints the verdict on the console:
 

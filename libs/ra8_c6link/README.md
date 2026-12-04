@@ -39,7 +39,7 @@ which is exactly the shape of protobuf-c's own unwind on a failed decode.
 
 - **The usable boot announcement is `Event_ESPInit`**, surfaced as
   `k_ra8_c6link_event_boot`.
-- **`ESP_PRIV_IF`'s `ESP_PRIV_EVENT_INIT` carries a narrow tolerance (RA8FW-276)**:
+- **`ESP_PRIV_IF`'s `ESP_PRIV_EVENT_INIT` carries a narrow tolerance**:
   esp-hosted-mcu 2.12.11 transmits this one boot frame with a non-zero `if_num`
   but computes its checksum as if `if_num` were zero. The frame classifier
   accepts that exact frame shape (`ESP_PRIV_IF`, `ESP_PRIV_EVENT_INIT` with a

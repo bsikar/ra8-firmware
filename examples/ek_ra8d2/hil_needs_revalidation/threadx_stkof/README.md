@@ -2,8 +2,8 @@
 
 ThreadX on CPU0 (Cortex-M85) with one thread that overflows its stack on
 purpose. It's the firmware image behind the emulator's ThreadX stack-limit
-check (RA8EMU-243), and the first example with a Zig entry instead of a
-`main.c` (RA8FW-503).
+check, and the first example with a Zig entry instead of a
+`main.c`.
 
 ## What it does
 

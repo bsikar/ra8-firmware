@@ -21,14 +21,14 @@ firmware as Software Of Unknown Provenance (SOUP).
   (donated by Microsoft from the former Azure RTOS family in 2024).
 - **License**: MIT (`LICENSE.txt`, "Copyright (c) 2024 - present Microsoft
   Corporation").
-- **How it enters the build**: RA8FW-385 replaced the vendored snapshot in
+- **How it enters the build**: The Zig package graph replaced the vendored snapshot in
   `libs/third_party/threadx/` with the upstream release tarball for tag
   `v6.5.0.202601_rel`, commit `3726d7906b4808bfec7855fc088e073199df9120`,
   pinned by url and Zig content hash in `build.zig.zon`. Every vendored source
   was byte-identical to that tarball (4683 files; the rest were CRLF-only
   Windows `.bat` build scripts and repository metadata). The Zig build graph
   reads it through `pkg:threadx/` paths and `cmake/threadx.cmake` through
-  `ra8_zig_package_dir(threadx ...)`.
+  `ra8_zig_package_dir(threadx...)`.
 
 ## Use case in this firmware
 
@@ -37,7 +37,7 @@ firmware as Software Of Unknown Provenance (SOUP).
 
 - Cooperative + preemptive RTOS kernel. This is the kernel substrate for the
   vendored-middleware world, not a demo-corner component: **49 example
-  applications** declare `USES ... threadx`, **41 of them under
+  applications** declare `USES... threadx`, **41 of them under
   `examples/ek_ra8d2/hw_validated/`** and 3 under `examples/_unsupported/`.
   They include all 26 applications that link USBX, all 8 ESP32-C6 applications
   that declare the kernel, and the DFU bootloader family.
@@ -100,7 +100,7 @@ DO-178C Section 12.1.4 (previously developed software):
   target -- no such target exists. `scripts/emu/smoke.sh` behind the
   `emulator-smoke` gate boots the example applications in `ra8_emulator`, the
   `emulator-matrix` gate does the same across the full breadth ratcheted
-  downward, and the HIL suite (ra8ci repo) then runs the demos on real silicon.
+  downward, and hardware validation runs the demos on real silicon.
 
 ## Deviations / patches
 

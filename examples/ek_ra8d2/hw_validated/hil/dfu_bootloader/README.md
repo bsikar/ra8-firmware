@@ -66,7 +66,7 @@ advancing Extra-MRAM (`0x02E07600`) prior to confirmation; only confirmed boots
 
 ## Unified pipeline contract alignment
 
-Annotated against `docs/design/unified_update_pipeline.md`
+Signed A/B update stages
 (`transport = dfu`, `apply_mode = ab_slots`, `trial_budget = 3`,
 `defer_floor_bump = true`):
 

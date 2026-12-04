@@ -136,4 +136,4 @@ against it.
 The table, the dispatch and the shims are host-tested
 (`libs/ra8_app/tests/app_api_test.zig`, `app_api_refusal_test.zig`). No
 resident image registers `_txm_module_manager_application_request` yet; the
-first app to use the table is RA8FW-1023's syscall tour.
+syscall tour app exercises the table.

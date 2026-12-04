@@ -23,7 +23,7 @@ firmware as Software Of Unknown Provenance (SOUP).
 - **Origin**: Apache Software Foundation, Apache Mynewt project.
 - **License**: Apache-2.0 (`LICENSE` and `NOTICE`).
 - **How it entered our tree**: Vendored from the upstream release tag
-  until RA8FW-385 (2026-10-02), which replaced the vendored copy with the
+  until 2026-10-02, which replaced the vendored copy with the
   pinned upstream tarball after re-checking every file. All 615 vendored files (614 regular files plus the one
   `porting/npl/riot/include/npl_syscfg/npl_sycfg.h` symlink) are
   byte-identical to `nimble_1_10_0_tag`. The vendored subset is
@@ -42,7 +42,7 @@ firmware as Software Of Unknown Provenance (SOUP).
   `repository.yml`. None of those paths lie under any include directory
   `cmake/nimble.cmake` publishes, none is named by any file outside the
   vendored tree, and none is reached by the `nimble/host` + `porting/` +
-  `nimble/transport` surface RA8FW-270 will compile. Verified three ways
+  `nimble/transport` surface will compile. Verified three ways
   before deleting: no reference to any pruned path anywhere in the repo,
   no pruned path under a published include dir, and no `NOLINT` or
   `cppcheck-suppress` directive inside the pruned files (so no
@@ -64,7 +64,7 @@ firmware as Software Of Unknown Provenance (SOUP).
 ## Use case in this firmware
 
 **Upstream Apache NimBLE 1.10.0 host translation units are compiled and linked
-into NimBLE firmware targets (RA8FW-270).**
+into NimBLE firmware targets.**
 
 - **Intended & actual role**: Bluetooth 5.4 host stack. The ESP32-C6 companion
   runs the BLE controller over `ra8_c6link` (`ESP_HCI_IF`); NimBLE runs the host
@@ -131,7 +131,7 @@ Accepted as-is per IEC 61508-3 Section 7.4.2.12 and DO-178C Section
 
 None. The build uses the pinned upstream release tarball as is. While it
 was vendored, the tree was byte-identical to the tag, re-verified
-file-by-file at the 1.10.0 re-vendor and again (615/615) when RA8FW-385
+file-by-file at the 1.10.0 re-vendor and again (615/615) when the package migration
 moved it to `build.zig.zon`. Omission is not
 deviation: upstream `apps/` and the 212 unbuildable files listed under
 "Provenance" are absent, and every file that is present matches the tag
@@ -199,7 +199,7 @@ changed the outcome.
 
 ## Last review date
 
-- Reviewed: 2026-11-27 (RA8FW-270 linked NimBLE 1.10.0 host/GATT/transport
+- Reviewed: 2026-11-27 (linked NimBLE 1.10.0 host/GATT/transport
   subset into C6 BLE firmware and host integration tests; pin unchanged at
   `nimble_1_10_0_tag`, `2026-07-28` CVE audit verified against active TUs)
 - Expected re-review by: 2027-07-28

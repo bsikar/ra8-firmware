@@ -119,7 +119,7 @@ Accepted as-is per IEC 61508-3 Section 7.4.2.12 and DO-178C Section
 
 ## Deviations / patches
 
-RA8FW-385 replaced the vendored snapshot in `libs/third_party/mbedtls/` with
+The Zig package graph replaced the vendored snapshot in `libs/third_party/mbedtls/` with
 the `bsikar/mbedtls` fork, branch `ra8-d12fbb99`, commit
 `f06d8d7cb0ce4f9c0ebc6db3e1dbf3ca02973e00`, pinned by url and Zig content hash
 in `build.zig.zon`. The fork is upstream `d12fbb99` plus one commit, and that

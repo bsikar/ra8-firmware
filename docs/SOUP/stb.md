@@ -144,13 +144,13 @@ parser:
   bounds checks fire on a crafted OTF.
 - **`stbtt__rasterize_sorted_edges()`**: null-checks the per-scanline
   `STBTT_malloc`. `STBTT_malloc` is wired to the fixed bump arena
-  `ra8_stbtt_malloc` (`libs/ra8_imgdec/src/ra8_stbtt_alloc.zig`, RA8FW-1239), which returns
+  `ra8_stbtt_malloc` (`libs/ra8_imgdec/src/ra8_stbtt_alloc.zig`), which returns
   NULL on exhaustion by design (NASA P10 Rule 3, zero dynamic allocation after
   init). Upstream stb never checks this allocation, so a crafted glyph that is
   wide (`result->w > 64`, taking the heap scanline rather than the 129-float
   stack buffer) AND carries a huge edge list -- draining the arena in the
   preceding edge-list allocation -- left `scanline == NULL`, and the following
-  `STBTT_memset(scanline, ...)` wrote to a NULL pointer (an AddressSanitizer
+  `STBTT_memset(scanline,...)` wrote to a NULL pointer (an AddressSanitizer
   SEGV surfaced by `fuzz_ra8_stbtt` inside `stbtt__rasterize_sorted_edges`; the
   same `stbtt_MakeCodepointBitmap` path is reached by the real reader in
   `epub_chapter.c` `priv_render_into`). The patch returns early on the NULL,

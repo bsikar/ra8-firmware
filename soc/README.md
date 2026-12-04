@@ -1,7 +1,7 @@
 # soc/
 
 The SoC register-data tier (Ring 2 in [`docs/RING_AND_WORLD.md`](../docs/RING_AND_WORLD.md)),
-un-fused from the HAL driver library `libs/ra8_hal/` under RA8FW-300 (child (b) of RA8FW-298).
+un-fused from the HAL driver library `libs/ra8_hal/`.
 
 ## Layout
 

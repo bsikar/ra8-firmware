@@ -1,7 +1,6 @@
 # txm_sd_tour_m85
 
-The syscall-tour proof of concept for `ra8_app_api_t` (RA8FW-1023, under the
-ThreadX Modules M85 epic RA8FW-289): one app, one module, and every request
+The syscall-tour proof of concept for `ra8_app_api_t`: one app, one module, and every request
 the call table defines driven end to end.
 
 CPU0 brings up the micro-SD card, mounts its FAT volume and reads the signed

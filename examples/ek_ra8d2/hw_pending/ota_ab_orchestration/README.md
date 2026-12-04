@@ -48,7 +48,7 @@ block-protect fuses. It is safe to run on a stock EK-RA8D2.
 
 ## Unified pipeline contract alignment
 
-Annotated against `docs/design/unified_update_pipeline.md`:
+Update pipeline steps:
 
 - **Agrees:** Streams 32-byte-aligned blocks into an inactive MRAM window,
   re-hashes and verifies bound metadata/signature before committing, and preserves

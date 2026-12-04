@@ -1,7 +1,7 @@
 # txm_manager_cpu1
 
 CPU1, the RA8D2's Cortex-M33, runs the ThreadX Module Manager. It loads the
-hello-world module (`txm_hello_m33`, RA8FW-430) in place from its own MRAM and
+hello-world module (`txm_hello_m33`) in place from its own MRAM and
 starts it. The Cortex-M85 releases CPU1 and reports on the VCOM console once
 the module's start thread has run 10 times:
 
@@ -9,7 +9,7 @@ the module's start thread has run 10 times:
 txm_manager_cpu1: module ran 10 times PASS
 ```
 
-Everything is Zig (RA8FW-431):
+Everything is Zig:
 
 - `src/main.zig`: the M85 application.
 - `src/cpu1_main.zig`: CPU1's `tx_application_define` and the Module Manager

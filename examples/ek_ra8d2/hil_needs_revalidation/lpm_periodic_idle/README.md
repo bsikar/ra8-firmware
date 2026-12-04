@@ -1,6 +1,6 @@
 # lpm_periodic_idle
 
-The shape a real periodic application takes (RA8FW-249): each period the CPU does a
+The shape a real periodic application takes: each period the CPU does a
 small unit of work, then sleeps in Software Standby until the on-chip
 Ultra-Low-Power Timer (ULPT0) wakes it, for a fixed number of periods. It reuses
 the wake path from `lpm_ulpt_standby` verbatim rather than inventing a second
@@ -13,7 +13,7 @@ hardware.
 
 ## A Software-Standby wake needs both halves of the ICU
 
-1. **IELSRn + NVIC.** `ra8_isr_register(k_ra8_elc_event_ulpt0_ulpti, ...)` links
+1. **IELSRn + NVIC.** `ra8_isr_register(k_ra8_elc_event_ulpt0_ulpti,...)` links
    the ULPT0 underflow event (`ULPT0_ULPTI` = `0x080`, HUM Table 19.3 p 823)
    into an ICU IELSRn slot and enables the matching NVIC line. HUM 11.6.2.1
    p 482: the "corresponding IELSRn register must be set before executing a WFI

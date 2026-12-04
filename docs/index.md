@@ -4,10 +4,8 @@ Bare-metal firmware for the Renesas RA8 family (RA8D2 / RA8P1): a
 hand-written HAL, RTOS / USB / networking ports, and a host emulator that
 boots the real firmware ELFs.
 
-This directory holds the in-tree firmware reference: architecture, decision
-records, toolchain manuals, and the third-party inventory. CI gate manuals
-live in `bsikar/ra8ci`, and the qualification document family lives in the
-`RA8FW` YouTrack knowledge base under `RA8FW-A-2`. The API references are
+This directory holds the in-tree firmware reference: architecture,
+toolchain setup, and the third-party inventory. The API references are
 generated from the source by the tool that can actually read each language.
 
 ## API references
@@ -20,12 +18,7 @@ generated from the source by the tool that can actually read each language.
 
 A library that has moved to Zig keeps its hand-authored C header, so a caller
 reading the C ABI reference sees the same contract it always had. The Zig
-reference is for someone working *inside* that library. ADR-0005 records why
-the split is drawn there and which generator owns which artifact, though it is
-superseded: `a67c04f3e` removed the generators it decided on, so read it for
-the reasoning rather than as a description of the tree.
-
-!!! note "Mount points land with their generators"
+reference is for someone working *inside* that library. !!! note "Mount points land with their generators"
 
     Those paths are the agreed published layout, not pages that exist yet.
     Each goes live in the slice that wires its generator into the build, and
@@ -43,13 +36,4 @@ the reasoning rather than as a description of the tree.
   [Debugging](DEBUG.md).
 - Changing anything that ships: [Style guide](STYLE_GUIDE.md),
   [Stack usage](STACK_USAGE.md), and [Zig ABI](ZIG_ABI.md).
-- Why something is the way it is: the [decision records](adr/README.md).
-- Qualification planning, verification, and accomplishment documents: `RA8FW-A-2`
-  in the `RA8FW` YouTrack knowledge base.
-- CI and host-build gate manuals: `docs/` in `bsikar/ra8ci`.
-
-## Documentation checks and recipes
-
-There is no generated HTML site. See [`DOCS.md`](DOCS.md) and `just/docs.just`
-for the live documentation layout, the `just docs::*` reporting recipes, and
-the documentation gates maintained in `bsikar/ra8ci`.
+- Build and reporting helpers: see `just/docs.just`.

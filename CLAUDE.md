@@ -52,9 +52,7 @@ pointer conventions, or ownership practices into internal Zig modules.
 AI-assisted Zig changes require explicit human review of ownership, pointer
 escape, cleanup on every failure path, interrupt/concurrency constraints, and
 ABI representation. A green test suite is necessary evidence, not proof that
-a bulk AI rewrite has a sound ownership model. Follow
-[`docs/ZIG_MIGRATION.md`](docs/ZIG_MIGRATION.md) for the binding migration,
-ABI, and verification rules.
+a bulk AI rewrite has a sound ownership model. Follow [`docs/ZIG_ABI.md`](docs/ZIG_ABI.md) for the C ABI binding and verification rules.
 
 ### Useful External Resources
 
@@ -77,8 +75,6 @@ These are **reference-only** -- do not copy code from them into this repo withou
 - **Run host unit tests**: `zig build test` (host tests; the ARM link is `zig build arm`)
 - **Inventory lint/policy suppressions**: `just checks::suppressions markdown`
 - **Generate Doxygen docs**: `just docs::build`
-- **CI gates before a push**: gone from this repo; the gate suite lives in the
-  private `ra8ci` repo (see "CI and the Gates" below)
 
 ---
 
@@ -109,20 +105,6 @@ gets a full column budget. Never buy space for a comment by shortening a
 runtime log message: 30 error strings were collapsed that way, several distinct
 failure sites ending up sharing one generic string, so a field log could no
 longer say which call failed.
-
-## CI and the Gates
-
-The CI and its gate registry moved to the private `ra8ci` repo. Nothing here
-runs them any more; the runner helpers are gone from this repository. Build-integrated checks
-(`scripts/checks/*` used by the build itself) still live here.
-
-## Working on the shared verification box
-
-The shared-box workspace and gate tooling (`just workspace::*`,
-`scripts/dev/agent_workspace.sh`, `scripts/ci/monitor.sh`) moved to the
-`ra8ci` repo with the rest of the CI. Per-checkout worktrees and the
-GitHub-polling rules live there now; on this box, work in your own checkout
-and do not poll GitHub with `gh run watch` (the REST quota is shared).
 
 ## Subagents & Swarms
 
@@ -373,32 +355,7 @@ substitutes.
 
 ---
 
-## YouTrack is the tracker -- keep it true
-
-Work is tracked in a private YouTrack instance, never in GitHub issues or a
-GitHub project board (both are retired). Project RA8 is this repository and
-project EMU is ra8-emulator. Each project has one kanban board, columned by
-State: `To Do`, `In Progress`, `Peer Review`, `Completed`. New tickets land on
-the board automatically.
-
-Do not write the YouTrack host name into this repository, a commit message, or
-any pull request text. Refer to tickets by key only (`RA8-12`, `EMU-3`).
-
-### What an agent must do
-
-1. **Starting work** -> move the ticket to `In Progress`. If no ticket exists
-   for what you are doing, create one first; work that exists only in a chat
-   log is work nobody else can find.
-2. **Review** -> move it to `Peer Review` while the change is waiting to land.
-3. **Landing** -> move it to `Completed` and comment with the commit SHA on
-   `dev` and the evidence that it is green.
-4. **Blocked** -> leave it where it is and say in a comment exactly what would
-   unblock it. A blocked ticket with no stated blocker is a dead ticket.
-5. **Discovering a defect while doing something else** -> file a ticket. Do not
-   bury it in a commit message or a report.
-
-Rule of thumb: if a human would have to read this conversation to know the
-state of the work, the ticket is wrong -- fix the ticket, not the conversation.
+## Repository discipline
 
 ### `origin` carries exactly THREE branches
 
@@ -436,29 +393,10 @@ a ten-minute stall.
 
 ## Documentation Policy: docs/ is for reference, not scratch
 
-Use YouTrack tickets for TODO lists, roadmaps, status boards, and follow-up work.
 Do NOT create markdown files in `docs/` for transient state.
-`docs/` is for architecture, policy, and firmware reference only (CI gate
-manuals live in `bsikar/ra8ci`, and qualification documents live in the
-`RA8FW` YouTrack knowledge base under `RA8FW-A-2`).
-Anything that would otherwise be a `docs/SOMETHING_TODO.md` or
-`docs/SOMETHING_ROADMAP.md` or `docs/SOMETHING_TICKET.md` must be a
-YouTrack ticket instead.
-
-Concretely, the following types of file MUST NOT be added to `docs/`:
-
-- Incident reports / brick stories / recovery transcripts (the fix
-  belongs in a script under `scripts/`; the incident itself goes in
-  a YouTrack ticket closed by the script).
-- Renesas / vendor support-ticket evidence (the ticket is the
-  authoritative record; the public gist preserves it).
-- One-off measurement notes / benchmark snapshots that are not
-  re-run by a `just` target.
-- Per-feature TODO lists or per-phase sprint plans.
-- "What I'd like to build next" docs.
-
-The authoritative tracker for any of the above is a GitHub issue
-with the appropriate label (`roadmap`, `todo`, `tech-debt`, `gaps`).
+`docs/` is for architecture, policy, and firmware reference only.
+Concretely, do NOT add incident reports, one-off measurement snapshots not
+re-run by a `just` target, sprint plans, or TODO/roadmap markdown files to `docs/`.
 
 ---
 
@@ -479,12 +417,8 @@ with the appropriate label (`roadmap`, `todo`, `tech-debt`, `gaps`).
 ### Planned Zig library migration
 
 First-party library migrations keep a hand-written C23 public ABI while native
-implementation moves behind one Zig export adapter. Follow
-[`docs/ZIG_MIGRATION.md`](docs/ZIG_MIGRATION.md) and
-[`docs/ZIG_ABI.md`](docs/ZIG_ABI.md) before changing a migrated boundary.
-
-Every migrated library must be registered in `config/zig_abi_policy.json` and
-must complete the per-library review checklist in `docs/ZIG_MIGRATION.md`.
+implementation moves behind one Zig export adapter. Follow [`docs/ZIG_ABI.md`](docs/ZIG_ABI.md) before changing a migrated boundary,
+and register every migrated library in `config/zig_abi_policy.json`.
 Review ownership and pointer escape, cleanup, panic containment, concurrency,
 ABI representation, callbacks and retention, compatibility changes, host and
 RA8 target evidence, and every required optimization mode. Reject an
@@ -1026,7 +960,7 @@ ra8-firmware/
     git/
       pre-commit               Exact-index snapshot transport for Just hook policy
   docs/
-    README.md                  In-tree docs index; links to ra8ci and YouTrack KB
+    README.md                  In-tree docs index
     reference/                 Committed datasheets and manuals (PDFs)
   .clang-format                Formatter config (copied verbatim from STAR rx72n)
   .clangd                      Editor integration (strips ARM flags clangd can't parse)

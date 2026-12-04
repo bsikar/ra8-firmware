@@ -2,7 +2,7 @@
 
 CPU1, the RA8D2's Cortex-M33, runs the ThreadX Module Manager and loads a
 module that calls a service in the resident image through `ra8_rpc`
-(`txm_rpc_m33`, RA8FW-544). The Cortex-M85 releases CPU1 and reports on the
+(`txm_rpc_m33`). The Cortex-M85 releases CPU1 and reports on the
 VCOM console once the module has reported ten sums, each one the sum
 expected:
 
@@ -22,7 +22,7 @@ for n from one and checks each answer. Those four are its first four sums.
 The client reaches its transport, and the transport its queues, through
 constant vtables: seven words of the module's data that hold function
 addresses. The module is built through C, and its start-up rebases those
-words (RA8FW-539). `zig build txm-module-check` holds the same source to the
+words. `zig build txm-module-check` holds the same source to the
 relocation check, and a copy with one record left out has to fail it.
 
 - `src/main.zig`: the M85 application.

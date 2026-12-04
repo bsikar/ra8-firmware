@@ -1,7 +1,7 @@
 # Paired C and Rust HIL Examples
 
 This document defines the directory structure, build wiring, flashing
-commands, shared behavior contract, and `ra8ci` HIL-discovery conventions for
+commands, shared behavior contract, and HIL-discovery conventions for
 paired C and Rust example applications exercising the same Zig library C ABI.
 
 ---
@@ -18,14 +18,12 @@ maintaining separate test suites.
 
 ## Directory Layout
 
-Hardware-in-the-loop (HIL) automation and app discovery live in the sibling
-`bsikar/ra8ci` repository, not inside a GitHub Actions workflow in this tree.
-The layout of every paired example is dictated by three repository gates:
+The layout of every paired example is dictated by discovery conventions:
 
-1. `ra8ci` discovers HIL examples at depth 1 inside
+1. Automated HIL runs discover examples at depth 1 inside
    `examples/ek_ra8d2/hw_validated/hil/`.
-2. `ra8ci` parity and alive-policy gates require every immediate subdirectory
-   of `examples/ek_ra8d2/hw_validated/hil/` to carry its own `hil.conf`.
+2. Every immediate subdirectory
+   of `examples/ek_ra8d2/hw_validated/hil/` carries its own `hil.conf`.
 3. `scripts/dev/ra8_apps.py` indexes firmware apps by each directory holding a
    `CMakeLists.txt`, and source layout checks require `.c` and `.h` files inside
    `examples/` to reside under `src/` or `inc/`.
@@ -53,9 +51,8 @@ examples/ek_ra8d2/<tier>/
 ### Tier Lifecycle (`examples/ek_ra8d2/`)
 
 1. **Bringup (`examples/ek_ra8d2/hw_pending/`)**: new clients start here until
-   they pass both local builds and physical bench validation. `ra8ci` still
-   validates every `hil.conf` under `examples/` against its typed manifest
-   schema, so malformed manifests fail immediately even before promotion.
+   they pass both local builds and physical bench validation. Every `hil.conf` under `examples/` follows the typed manifest
+   schema.
 2. **Bench Promotion (`examples/ek_ra8d2/hw_validated/hil/`)**: once both C
    and Rust clients pass bench verification on EK-RA8D2 hardware, promote the
    peer directories together into `examples/ek_ra8d2/hw_validated/hil/` via
@@ -142,30 +139,26 @@ cmake --build <app_dir>/build
 - Flash a prebuilt image directly (from either CMake or `zig-out/`):
   `scripts/dev/flash.sh <path-to-hex>`.
 
-### Automated `ra8ci` Bench
+### Automated HIL Execution
 
-When `ra8ci` executes hardware validation for `examples/ek_ra8d2/hw_validated/hil/`,
-it builds each discovered app into `<app_dir>/build/` and programs the bench
+Automated hardware validation for `examples/ek_ra8d2/hw_validated/hil/`
+builds each discovered app into `<app_dir>/build/` and programs the target
 board from `<app_dir>/build/<app>.hex` using J-Link before attaching
-its UART/RTT/J-Link oracle.
+its UART/RTT/J-Link check.
 
 ---
 
-## `ra8ci` HIL Discovery and Manifest Contract
+## HIL Discovery and Manifest Contract
 
-`ra8ci` owns HIL test enumeration and enforcement:
-
-- **Discovery scope**: `ra8ci` enumerates every immediate subdirectory of
-  `examples/ek_ra8d2/hw_validated/hil/` and requires a `hil.conf` inside each
-  one.
+- **Discovery scope**: every immediate subdirectory of
+  `examples/ek_ra8d2/hw_validated/hil/` requires a `hil.conf`.
 - **Typed manifest schema**: every `hil.conf` in `examples/` (across all tiers,
-  including `hw_pending/`) must use only keys accepted by `ra8ci`'s schema
-  parser (for example `HIL_MODE`, `HIL_EXPECT`, `HIL_EXPECT_NEGATIVE`, and
-  `HIL_TIMEOUT_S`). Unknown keys, `..` traversals, symlinks, and backslashes
-  are rejected.
+  including `hw_pending/`) uses the typed manifest schema (`HIL_MODE`,
+  `HIL_EXPECT`, `HIL_EXPECT_NEGATIVE`, `HIL_TIMEOUT_S`). Unknown keys, `..`
+  traversals, symlinks, and backslashes are rejected.
 - **Active verification policy**: functional pair examples must declare an
   active oracle such as `HIL_MODE=uart_scrape`, never bare `HIL_MODE=alive`
-  (which `ra8ci` reserves strictly for intentional fault tests marked with
+  (reserved strictly for intentional fault tests marked with
   `HIL_FAULT_EXPECTED=1`).
 - **UART verdict contract**: both `<pair>_c/hil.conf` and `<pair>_rust/hil.conf`
   should assert the same UART verdict format over SCI8 at `115200` baud:

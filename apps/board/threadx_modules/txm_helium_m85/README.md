@@ -1,9 +1,9 @@
 # txm_helium_m85
 
 The RA8D2's Cortex-M85 (CPU0) runs the ThreadX Module Manager and starts
-`txm_helium_m85`, a module built for the M85 with MVE (RA8FW-820). It shows
+`txm_helium_m85`, a module built for the M85 with MVE. It shows
 that a switch between a kernel thread and a module thread keeps each
-side's Helium state (RA8FW-428):
+side's Helium state:
 
 ```
 txm_helium_m85: Q0-Q7 and VPR kept across 10 switches PASS
@@ -14,7 +14,7 @@ txm_helium_m85: Q0-Q7 and VPR kept across 10 switches PASS
   calling the kernel, so every time it runs again it was preempted and
   resumed through the scheduler's exception return. A wrong value stops it
   (it sleeps forever), which freezes its run count.
-- `src/main.zig`: the manager (RA8FW-821), at priority 0 so it preempts the
+- `src/main.zig`: the manager, at priority 0 so it preempts the
   module every tick. Each wake it loads a different pattern into every
   lane and P0, sleeps a tick in the same asm block, and checks S16-S31
   (Q4-Q7, the callee-saved half; Q0-Q3 and VPR are caller-saved, so only

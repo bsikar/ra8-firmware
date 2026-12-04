@@ -66,7 +66,7 @@ why the pointer is handed in rather than looked up.
 
 That is all this library settles about modules. Whether Zig code can run
 inside a module at all, with its own constant tables and data placed by the
-module manager, is RA8FW-534's question and not answered here. What is here
+module manager, is outside the scope of this document. What is here
 is checked on the host against a fake dispatcher, and as an ARM object that
 needs no ThreadX symbol.
 

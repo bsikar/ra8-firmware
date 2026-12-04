@@ -49,10 +49,10 @@ Bare EK-RA8D2. No expansion board, no external wiring, no fused part, and
 nothing here touches key material, signing keys or the option region.
 
 ```
-cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=<repo>/cmake/toolchain-ra8d2.cmake
+cmake -S. -B build -DCMAKE_TOOLCHAIN_FILE=<repo>/cmake/toolchain-ra8d2.cmake
 cmake --build build
 # dev/eval variant, the one that runs the SHA-256 KAT:
-cmake -S . -B build-stub -DCMAKE_TOOLCHAIN_FILE=<repo>/cmake/toolchain-ra8d2.cmake \
+cmake -S. -B build-stub -DCMAKE_TOOLCHAIN_FILE=<repo>/cmake/toolchain-ra8d2.cmake \
       -DRA8_INSECURE_STUB_CRYPTO=ON
 cmake --build build-stub
 ```

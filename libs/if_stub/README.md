@@ -1,6 +1,6 @@
 # if_stub
 
-The proof binding of epic RA8FW-618 slice 5: the `if_<chip>` set a second
+The stub proof binding: the `if_<chip>` set a second
 target supplies in place of the RA8 adapters, proving a portable library needs
 no edit when the chip changes. One member per neutral port, each a complete
 binding in the shape its RA8 counterpart set:

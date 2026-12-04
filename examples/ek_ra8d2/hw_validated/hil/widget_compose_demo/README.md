@@ -8,7 +8,7 @@ widget**, which is what turns a flat widget array into a tree.
 ```
 root (column panel)
 |- status   (leaf, fixed)   title + a live frame counter
-|- body     (ROW PANEL)     a nested panel ...
+|- body     (ROW PANEL)     a nested panel...
 |   |- left  tile (leaf, flex)
 |   |- right tile (leaf, flex)
 |- footer   (leaf, fixed)   a hint line

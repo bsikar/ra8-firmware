@@ -10,8 +10,7 @@ into this firmware as Software Of Unknown Provenance (SOUP).
 - **Version**: no upstream release tag; pinned to upstream commit
   `719139ce755a0f31cbf1c37f7f98adcc7fc9f425` (2018-09-04).
 - **Upstream URL**: https://github.com/google/gemmlowp
-- **Local path**: none. Pinned in `build.zig.zon` as package `gemmlowp`
-  (RA8FW-385); the build uses only these files of it:
+- **Local path**: none. Pinned in `build.zig.zon` as package `gemmlowp`; the build uses only these files of it:
   - Files used: `fixedpoint/*.h` (`fixedpoint.h` + the per-ISA
     `fixedpoint_{neon,sse,avx,msa}.h`, all guarded by `#ifdef` so none is
     active on Cortex-M85), `internal/detect_platform.h`, and `LICENSE`.
@@ -29,7 +28,7 @@ into this firmware as Software Of Unknown Provenance (SOUP).
 ## Use case in this firmware
 
 - TFLite-micro's quantized reference kernels (`conv`, `depthwise_conv`,
-  `fully_connected`, `softmax`, ...) include `fixedpoint/fixedpoint.h` for
+  `fully_connected`, `softmax`,...) include `fixedpoint/fixedpoint.h` for
   saturating fixed-point rounding/rescaling math. These are the only gemmlowp
   facilities the vendored kernels touch.
 - Integrity claim category: data-handling (fixed-point arithmetic on trusted

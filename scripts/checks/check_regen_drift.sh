@@ -68,7 +68,6 @@ declare -a GEN_NAMES=(
   unarch_xz_fixture
   rabook_gray8_fixture
   driver_status
-  roadmap_stats
   sbom_check
   rabook_parity
   display_atlases
@@ -122,9 +121,6 @@ gen_cmd() {
         examples/ek_ra8d2/hw_validated/hil/ereader_rabook/inc/rabook_gray8_fixture.h
       ;;
     driver_status) "$python_bin" scripts/gen/gen_driver_status.py ;;
-    # Its own --check mode is the byte-identity check (RA8FW-335): refuse a
-    # stale summary block in docs/ROADMAP.md.
-    roadmap_stats) bash scripts/builders/roadmap_stats.sh --check ;;
     # Same pattern (RA8FW-340): the SBOM's --check mode fails when the
     # committed SBOM is stale or the tree drifted.
     sbom_check) "$python_bin" scripts/gen/gen_sbom.py --check ;;

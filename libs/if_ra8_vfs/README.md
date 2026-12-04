@@ -39,7 +39,7 @@ guarantee, and who consumes it.
 
 | Consumer | Path | Test |
 |---|---|---|
-| Host end-to-end suite | `tests/misc/src/test_lx_fs_vfs_e2e.c` binds the adapter (`internal_bring_up`) over a FAT12 volume on a LevelX NOR fake, then drives open/write/read/stat/listdir/cursor/space, staged publishes, and unlink/rmdir/unmount through the facade | `test_lx_fs_vfs_e2e`, green end to end (RA8FW-1008, PR #3893) |
+| Host end-to-end suite | `tests/misc/src/test_lx_fs_vfs_e2e.c` binds the adapter (`internal_bring_up`) over a FAT12 volume on a LevelX NOR fake, then drives open/write/read/stat/listdir/cursor/space, staged publishes, and unlink/rmdir/unmount through the facade | `test_lx_fs_vfs_e2e`, green end to end |
 | `vfs_port_demo` | `examples/ek_ra8d2/hw_pending/vfs_port_demo` mounts a `ram` volume on the board and binds it the same way | Board demo only; no host test yet (tracked under this ticket) |
 
 The library's own unit tests (`tests/stream_test.zig`, `tests/abi_test.zig`,

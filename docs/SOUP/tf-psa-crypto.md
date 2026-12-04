@@ -106,7 +106,7 @@ Accepted as-is per IEC 61508-3 Section 7.4.2.12 and DO-178C Section
 
 ## Deviations / patches
 
-RA8FW-385 replaced the vendored snapshot in `libs/third_party/tf-psa-crypto/`
+The Zig package graph replaced the vendored snapshot in `libs/third_party/tf-psa-crypto/`
 with the `bsikar/TF-PSA-Crypto` fork, branch `ra8-bbf1eaf5`, commit
 `fe051ec96e072ae8499eba8741950ff209b32e49`, pinned by url and Zig content hash
 in `build.zig.zon`. The fork is upstream `bbf1eaf5` plus one commit adding five

@@ -82,13 +82,13 @@ The whole system, cores and all, is in
 ## Portability
 
 Which libraries would survive a port to another MCU (TI, ESP32-C, RX72N): the
-audit behind RA8FW-618 slice 1. Classes come from the import edges, not from
+portability classification. Classes come from the import edges, not from
 intent. `portable` imports nothing outside `ra8_core` and the other portable
 libraries. `port-through-interface` touches hardware only through an interface
 that lives in a non-portable home today, so it is one seam move from portable.
 `RA8-only` carries a direct HAL, NSC, board, MPU, TrustZone or cache
 dependency, or is itself a per-chip implementation of an `if_` interface. The
-last column names the edge that sets the class. Audited at dev 6445af918; the slice 2 build gate (RA8FW-618) enforces the
+last column names the edge that sets the class. The portability build gate enforces the
 `portable` rows against drift. Run it with `just checks::portability` (or
 `python3 tools/check_portability.py`, `RA8_ZIG` picks the toolchain): it
 re-reads this table as the source of truth, rejects any portable row whose
@@ -97,7 +97,7 @@ BSP, CMSIS), ast-checks every Zig source under the portable rows, and compiles
 the portable C rows for the host, riscv32 (ESP32-C) and thumbv7em
 (TI / Cortex-M4). Freestanding targets compile against a minimal libc-header
 shim in tools/portability_gate_libc; a real port supplies its own libc, so the
-gate checks ISA/semantics portability, not libc availability. Semantic Zig cross-target builds run behind `--image-builds` (RA8FW-1068): the real freestanding image build for each portable library with a build.zig, riscv32-freestanding-none and thumb-freestanding-eabi cortex_m4, ReleaseSmall, via `just checks::portability-image-builds`.
+gate checks ISA/semantics portability, not libc availability. Semantic Zig cross-target builds run behind `--image-builds`: the real freestanding image build for each portable library with a build.zig, riscv32-freestanding-none and thumb-freestanding-eabi cortex_m4, ReleaseSmall, via `just checks::portability-image-builds`.
 
 | Library | Class | Decided by |
 |---|---|---|

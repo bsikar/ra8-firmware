@@ -1,7 +1,6 @@
 # arch/
 
-The CPU-architecture tier: the lowest layer in the platform structure RA8FW-298
-describes. A new instruction-set architecture is a new `arch/<isa>/` directory
+The CPU-architecture tier: the lowest layer in the platform structure (`arch/` -> `soc/` -> `port/` -> `libs/` -> `apps/`). A new instruction-set architecture is a new `arch/<isa>/` directory
 implementing one contract header, [`arch.h`](arch.h), and nothing above it
 notices which one it was built against.
 
@@ -40,7 +39,7 @@ python3 scripts/checks/check_arch_caps.py --selftest
 python3 scripts/checks/check_arch_caps.py
 ```
 
-There is no backend directory yet, and that is deliberate: this slice of RA8FW-300
+There is no backend directory yet, and that is deliberate: this slice
 fixes the target before anything moves, so each migration that follows is a move
 plus an adapter rather than a design argument held one file at a time.
 
@@ -48,7 +47,7 @@ plus an adapter rather than a design argument held one file at a time.
 
 `arch.h` now declares the monotonic timebase as a MUST: `arch_timebase_configure`,
 `arch_timebase_now` and `arch_timebase_hz`. It had no slot before, which is the
-concrete reason "de-middleware the SysTick" (RA8FW-299 step 0) was a design question
+concrete reason "de-middleware the SysTick" was a design question
 rather than a move: `ra8_systick.h` was the only declaration of a timebase
 anywhere in the tree, so every consumer that wanted the time reached into a
 Ring-1 register header, and there was nowhere else to point them.
@@ -120,7 +119,7 @@ Three things that look like they belong here and do not:
 - **The peripheral IRQ count and the option bytes.** The arch supplies the fixed
   core slots of the trap table; how many peripheral vectors follow is a SoC fact.
 - **Register layouts.** The 66 `ra8_*_regs.h` headers now live in
-  `soc/ra8/inc/` (un-fused from `libs/ra8_hal/inc/` under RA8FW-300), not here.
+  `soc/ra8/inc/` (un-fused from `libs/ra8_hal/inc/`), not here.
 
 ## The four genuinely un-portable leaves
 

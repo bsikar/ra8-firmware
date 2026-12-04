@@ -2,7 +2,7 @@
 
 CPU1, the RA8D2's Cortex-M33, runs the ThreadX Module Manager and loads a
 module that keeps addresses in its initialised data: a constant table of two
-function pointers (`txm_table_m33`, RA8FW-539). The Cortex-M85 releases CPU1
+function pointers (`txm_table_m33`). The Cortex-M85 releases CPU1
 and reports on the VCOM console once the module has reported ten values, each
 one the value expected:
 

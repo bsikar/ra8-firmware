@@ -10,7 +10,6 @@ default:
     @echo ""
     @echo "COMMANDS:"
     @echo "  just docs::clean          Remove generated documentation"
-    @echo "  just docs::record_stats   Refresh historical HAL completion summary"
     @echo "  just docs::sizes          Summarize app .text/.data/.bss footprints"
     @echo "  just docs::audit_init     Audit peripheral init order across apps"
     @echo ""
@@ -18,10 +17,6 @@ default:
 # Remove generated documentation
 clean:
     rm -rf build/docs
-
-# Refresh the summary embedded in the historical HAL completion record
-record_stats:
-    bash scripts/builders/roadmap_stats.sh
 
 # Summarize built app footprints into ignored build/reports/APP_SIZES.md
 sizes:

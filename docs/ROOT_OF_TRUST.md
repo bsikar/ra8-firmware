@@ -19,25 +19,13 @@ key. It picks a backend automatically (override with `--backend`):
 
 | Backend | What it is | For whom |
 |---------|-----------|----------|
-| `openbao` | An operator-supplied OpenBao endpoint at `BAO_ADDR`, using KV v2 native versioning. Reached by the OpenBao client (now in the ra8ci repo); nothing is spun up locally. | Maintainers with vault access. |
-| `local` | A 0700 directory (`RA8_ROT_STORE_DIR`, default `~/.config/ra8/rot`) holding one PEM per version plus `history.json`. | Anyone who clones the repo -- **no OpenBao needed**, same spirit as the `.env` fallback. |
+| `local` | A 0700 directory (`RA8_ROT_STORE_DIR`, default `~/.config/ra8/rot`) holding one PEM per version plus `history.json`. | Standard local development and builds. |
+| remote KMS | Optional external KV v2 backend configured via environment variables. | Operators with an external secrets backend. |
 
-`auto` uses OpenBao when it is configured **and** reachable, else falls back to
-the local store. Every stored version is tagged with the public key's SHA-256
-fingerprint, its algorithm, when and at which commit it was created, and a
-free-text note.
-
-## OpenBao configuration
-
-The vault address + AppRole identity come from the same 0600 creds file the HIL
-tooling uses -- `~/.config/hil/openbao.env` (override with `HIL_OPENBAO_ENV`);
-it holds how to reach the vault, never the secrets themselves. See
-the ra8ci repo's OpenBao client for the full key list. The RoT-specific path is
-`BAO_ROT_SECRET_PATH` (default `ra8d2/rot-signing-key`) under `BAO_KV_MOUNT`.
-
-The AppRole policy must allow `create`/`update`/`read` on the configured data
-and metadata paths. Obtain those paths from protected operator configuration;
-do not publish a live vault namespace.
+By default `auto` uses the local store unless an external vault backend is
+configured and reachable. Every stored version is tagged with the public key's
+SHA-256 fingerprint, its algorithm, when and at which commit it was created,
+and a free-text note.
 
 ## Common operations
 

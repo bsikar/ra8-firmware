@@ -22,7 +22,7 @@ firmware as Software Of Unknown Provenance (SOUP).
   Corporation").
 - **How it enters the build**: the upstream Eclipse LevelX tarball at release
   tag `v6.5.0.202601_rel`, commit `a46b74fb8aa133796ccbc13e7902cb8bb818e12f`,
-  pinned by Zig content hash in `build.zig.zon`. Until 2026-10-02 (RA8FW-385)
+  pinned by Zig content hash in `build.zig.zon`. Until 2026-10-02
   it was a vendored copy; all 84 of its source files were byte-identical to
   that commit, and the only local edit (a `.gitattributes` macro block) does
   not exist in the tarball tree we build from.
@@ -80,7 +80,7 @@ Accepted as-is per IEC 61508-3 Section 7.4.2.12 and DO-178C Section
 ## Deviations / patches
 
 None. The build uses the pinned upstream tarball as is, so there is nothing to
-patch. While LevelX was vendored (until RA8FW-385, 2026-10-02) its one local
+patch. While LevelX was vendored (prior to 2026-10-02) its one local
 edit was a repository-hygiene change to `.gitattributes`: commit `368072a1a`
 dropped two `[attr]` macro blocks that git only honours in the top-level
 `.gitattributes`. No shipped source was ever changed, and that file is not part

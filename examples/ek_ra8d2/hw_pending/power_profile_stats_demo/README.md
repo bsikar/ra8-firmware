@@ -29,11 +29,11 @@ header promises.
 The clock starts at 1000 us and only this app moves it:
 
 ```
-active  [1000 .. 1250]        250 us, closed
-(gap)   [1250 .. 1290]         40 us, no region open
-active  [1290 .. 1440]        150 us, closed   -> active total 400 us
-sleep   [1440 .. 2340]        900 us, closed
-standby [2340 ..     ]        500 us elapsed, NEVER EXITED -> total 0 us
+active  [1000.. 1250]        250 us, closed
+(gap)   [1250.. 1290]         40 us, no region open
+active  [1290.. 1440]        150 us, closed   -> active total 400 us
+sleep   [1440.. 2340]        900 us, closed
+standby [2340..     ]        500 us elapsed, NEVER EXITED -> total 0 us
 ```
 
 After the reset, one more closed active stay of 75 us must land on a clean

@@ -5,11 +5,6 @@ on, with at least one chip-specific adapter behind it. This page is the
 catalog: which ports exist, which are still coupled to `libs/ra8_hal/`, the
 shape a new port has to take, and the order the near-term ones get built in.
 
-It is the planning artifact for
-RA8FW-299 under epic
-RA8FW-298. Anything that says
-"port" in a platform-architecture issue means the shape defined here.
-
 ## The shape of a port
 
 The pattern was not imported from embedded-hal or CMSIS. It is the one this
@@ -136,7 +131,7 @@ Three things worth stating plainly, because the figures move:
 
 1. These are *file* counts naming a concrete symbol, not call-site counts. A
    file that calls `ra8_cgc_*` forty times counts once.
-2. They differ from the figures quoted when RA8FW-299 was filed (494 clock, 227
+2. They differ from the figures quoted in earlier estimates (494 clock, 227
    display, 158 GPIO). Those were call-site counts over a wider file set. The
    ratio between ports is the durable signal; the absolute number is not.
 3. The flash, ADC, RTC, watchdog, DMA and interrupt-controller rows carried
@@ -190,7 +185,7 @@ Stated so no one reads this page as a description of the tree:
 - `libs/if/` holds one port. Every other neutral seam in the table above is
   still to be written.
 - The C reach-in ratchet (`check_agnostic_registers.py`) was removed with
-  the C-era gates (RA8FW-370); the Zig port retires the C reach-ins it
+  the C-era gates; the Zig port retires the C reach-ins it
   counted. What is still missing for criterion 5 is the ports; a
   family cannot reach zero until the neutral seam it would move to exists.
 - The gate covers four families (clock, display, GPIO, timer). The other rows

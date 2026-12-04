@@ -21,7 +21,7 @@ Provenance (SOUP).
 
 ### Vendored subset (what is IN)
 
-Since RA8FW-385 this is the set of `.cc` files the build compiles from the
+Currently this is the set of `.cc` files the build compiles from the
 pinned tarball (`cmake/tflite_micro_sources.cmake`), not a copied tree.
 
 - **Core runtime**: `tensorflow/lite/micro/` (MicroInterpreter, MicroAllocator,
@@ -94,7 +94,7 @@ call in Phase 2.
 - **License**: Apache-2.0 (`LICENSE` in the pinned upstream tarball).
 - **How it entered our tree**: vendored subset of the upstream repository at the
   pinned commit above. The subset is reproducible: check out that commit and
-  copy the directory set listed under "Vendored subset". Since RA8FW-385 the
+  copy the directory set listed under "Vendored subset". Currently the
   build takes that commit's tarball directly and compiles only the listed set.
 
 ## Use case in this firmware
@@ -178,7 +178,7 @@ Phase 2 replaces that with the first-party `ra8_npu` driver
 | Arm core-driver call                | `ra8_npu` equivalent |
 | ----------------------------------- | ------------------- |
 | `ethosu_reserve_driver()`           | one-time `ra8_npu_init()` at boot; reserve becomes a no-op (single NPU) |
-| `ethosu_invoke_v3(cms, len, base_addrs, sizes, n, ...)` | fill `ra8_npu_job_t{ .cmd_stream = cms, .cmd_stream_bytes = len, .region_base[i] = base_addrs[i] }`, then `ra8_npu_submit(&job)` + `ra8_npu_run()` + `ra8_npu_wait()` |
+| `ethosu_invoke_v3(cms, len, base_addrs, sizes, n,...)` | fill `ra8_npu_job_t{.cmd_stream = cms,.cmd_stream_bytes = len,.region_base[i] = base_addrs[i] }`, then `ra8_npu_submit(&job)` + `ra8_npu_run()` + `ra8_npu_wait()` |
 | `ethosu_release_driver(drv)`        | no-op (single NPU) |
 
 The command stream (`cms_data`) is the Vela output; the base-address array maps
@@ -191,11 +191,11 @@ app that reuses the `npu_smoke` boot files; (3) the ra8_emulator Ethos-U model
 ## Deviations / patches
 
 None to file *contents*: the build compiles the pinned upstream tarball as is
-(until RA8FW-385 it was a vendored copy, all 278 files byte-identical to the
+(previously a vendored copy, all 278 files byte-identical to the
 pinned commit). The changes from upstream are both *file-selection* choices,
 not source edits:
 
-1. the lean subset (which .cc files are compiled), listed in
+1. the lean subset (which.cc files are compiled), listed in
    `cmake/tflite_micro_sources.cmake` and documented above; and
 2. the Ethos-U operator: the vendored portable stub
    `tensorflow/lite/micro/kernels/ethosu.cc` is left byte-for-byte unmodified but

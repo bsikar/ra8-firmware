@@ -15,7 +15,7 @@ and `libs/ra8_secure_app/` carries a two-part tag in its file-level Doxygen head
 ```
 
 The pair is a convention for the remaining C headers; the C-only checker
-that enforced it was removed with the C-era gates (RA8FW-370).
+that enforced it was removed with the C-era gates.
 
 ## `[Ring N / LAYER]` -- architectural ring
 

@@ -57,9 +57,7 @@ BYE 1:3 1:1
 # Build the CLI application and unit test suite
 just apps::host::build alphabet_soup
 
-# Run against sample datasets
-./apps/host/alphabet_soup/build/alphabet_soup apps/host/alphabet_soup/resources/sample_3x3.txt
-./apps/host/alphabet_soup/build/alphabet_soup apps/host/alphabet_soup/resources/sample_5x5.txt
+# Run against sample datasets./apps/host/alphabet_soup/build/alphabet_soup apps/host/alphabet_soup/resources/sample_3x3.txt./apps/host/alphabet_soup/build/alphabet_soup apps/host/alphabet_soup/resources/sample_5x5.txt
 
 # Run the test suite
 just tests::alphabet_soup

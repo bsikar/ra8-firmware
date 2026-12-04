@@ -67,7 +67,7 @@ self-assesses against.
 - **Qualification artifacts refreshed** -- `docs/SOUP/`,
   `docs/MCDC_GAPS.md`, `docs/MCDC_DEACTIVATIONS.md`,
   `docs/VENDOR_BLOBS.md`, `docs/DRIVER_STATUS.md`,
-  `docs/ROADMAP.md` regenerated.
+  historical completion summary regenerated.
 - **Stale docs cleaned** -- removed obsolete sweep-in-progress
   scratch notes; consolidated wave-table into the roadmap final-sweep
   status block.
@@ -222,7 +222,7 @@ three weeks.
   split.
 - **`docs/VENDOR_BLOBS.md`** documenting the RSIP-E50D and BLE patch
   binary blobs vendored in the tree.
-- **`docs/ROADMAP.md`** progressively closed: WDT/IWDT/RTC/CAC, CRC/ULPT/
+- **Completed driver checklist** progressively closed: WDT/IWDT/RTC/CAC, CRC/ULPT/
   AGT, ADC/DAC_B/ACMPHS, XSPI/SDRAMC, CANFD/SDHI/I3C, GLCDC/PDM,
   USB_FS/USB_HS, SCI/IIC/SPI/GPIO/GPT/POEG, plus DONE markers for
   cite_check --strict and Doxygen.

@@ -8,12 +8,12 @@ ticked 10 times:
 threadx_cpu1: 10 ticks PASS
 ```
 
-Both halves are Zig (RA8FW-404):
+Both halves are Zig:
 
-- `src/main.zig`: the M85 application (`CrossApp.zig_main`, RA8FW-408).
+- `src/main.zig`: the M85 application (`CrossApp.zig_main`).
 - `src/cpu1_main.zig`: CPU1's `tx_application_define` and its thread. The
   vector table, reset path and SysTick retune come from
-  `port/threadx/src/cortex_m33/threadx_cpu1.zig` (RA8FW-409), imported as
+  `port/threadx/src/cortex_m33/threadx_cpu1.zig`, imported as
   `threadx_cpu1` because the image names `uses = threadx_m33`.
 - `src/shared.zig`: the shared-SRAM block at 0x2210_0000.
 

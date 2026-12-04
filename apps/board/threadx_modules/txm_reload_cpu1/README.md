@@ -13,7 +13,7 @@ txm_reload_cpu1: module loaded 2 times, ran 10 times each PASS
 ```
 
 This shows that unload leaves the manager in a state a second load succeeds
-from (RA8FW-774, the firmware half of the emulator's second-load check).
+from (the firmware half of the emulator's second-load check).
 
 Everything is Zig:
 
@@ -28,7 +28,7 @@ Everything is Zig:
 - `linker_script_cpu1.ld`: the board's M33 map plus `.txm_module`, where the
   packed module sits (`Cpu1Image.txm_module`).
 
-It is `txm_manager_cpu1` (RA8FW-431) plus the stop/unload/reload steps.
+It is `txm_manager_cpu1` plus the stop/unload/reload steps.
 There is no CMakeLists.txt; the app exists only in the Zig build graph.
 `zig build arm` emits `txm_reload_cpu1.elf` (with CPU1's image embedded) and
 `txm_reload_cpu1_cpu1.elf`.

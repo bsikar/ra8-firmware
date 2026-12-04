@@ -16,7 +16,7 @@ under the host unit tests against a recording mock paint.
 ```
 root (column panel)
 |- title  (LABEL,  fixed)   centred heading
-|- body   (ROW PANEL)       a nested panel ...
+|- body   (ROW PANEL)       a nested panel...
 |   |- button A (BUTTON, flex)   "Prev"
 |   |- button B (BUTTON, flex)   "Next"
 |- footer (LABEL,  fixed)   a left-aligned hint line

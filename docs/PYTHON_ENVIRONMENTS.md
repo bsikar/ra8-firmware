@@ -2,7 +2,7 @@
 
 `scripts/dev/setup_python.sh` is the entry point for the locked project
 environment and the git hooks. The Ansible, k3s, and compiler-image setup
-paths live in the ra8ci repo now; this page covers the local `.venv` flow.
+environments are external; this page covers the local `.venv` flow.
 
 No setup path writes to the system Python. Do not use system `pip`, override
 the PEP 668 system-package boundary, run an unpinned `uvx`, or pipe a download
@@ -31,8 +31,6 @@ once; dependency groups include one another instead of repeating pins:
 - `runtime`: shared script imports, including the HIL closure.
 - `dev`: local and static-analysis tools, including the runtime closure.
 - `ci`: the complete Python closure used by CI gates.
-- `infra` and `k3s`: still declared, but their consumers (Ansible, the k3s
-  node tooling) moved to the ra8ci repo; they stay until that rewire lands.
 - `vela`: the offline Ethos-U model compiler.
 
 The normal local environment is `.venv`. The authenticated uv archive and
@@ -82,8 +80,7 @@ maintainers changing dependency metadata:
    ```
 
 3. Run `scripts/dev/setup_python.sh` to rebuild `.venv`, then the relevant
-   checks. (The managed k3s/HIL exports moved to the ra8ci repo with their
-   roles; regenerate them there.)
+   checks.
 
 Do not hand-edit `uv.lock` or either generated export. A changed lock and an
 unchanged export is a policy failure, not an acceptable partial update.

@@ -10,8 +10,7 @@ header into this firmware as Software Of Unknown Provenance (SOUP).
 - **Version**: no upstream release tag; pinned to upstream commit
   `d37128311b445e758136b8602d1bbd2a755e115d` (2021-05-11).
 - **Upstream URL**: https://github.com/google/ruy
-- **Local path**: none. Pinned in `build.zig.zon` as package `ruy`
-  (RA8FW-385); the build uses only these files of it:
+- **Local path**: none. Pinned in `build.zig.zon` as package `ruy`; the build uses only these files of it:
   - Files used: `ruy/profiler/instrumentation.h` and `LICENSE`. A **single**
     header -- the ruy GEMM backend is NOT vendored.
 

@@ -18,9 +18,9 @@ versa) -- the cause is almost always a version skew documented below.
 
 | Environment | Role | Can do | Cannot do |
 |-------------|------|--------|-----------|
-| **Mac** (Apple Silicon, this repo's authoring box) | ARM cross-builds + code authoring + full CI through the devcontainer | `arm-none-eabi-gcc` (Cortex-M85), clang-format/clang-tidy, ruff, shfmt, shellcheck, git, and the gate suite (ra8ci) | Run the low-address host unit tests / coverage natively (macOS arm64 rejects the `mmap MAP_FIXED <4 GiB` peripheral mock before `main`); use the devcontainer for their Linux execution |
-| **Linux verification host** (x86-64 Debian 12) | Host unit tests, coverage, cppcheck, clang-format/tidy, the `check_*.py` suite, ARM cross-build (pinned 13.3 under `/opt`) | Everything host-side + cross-build -- the native gate list runs every gate with no container | no Docker required on Linux |
-| **CI** (the self-hosted `ra8-ci` fleet; `.github/workflows/`) | The authority -- every gate runs here on push/PR | All gates in the Ubuntu 26.04 devcontainer image the runners boot, cross toolchain included | -- |
+| **Mac** (Apple Silicon) | ARM cross-builds + code authoring + containerized Linux builds | `arm-none-eabi-gcc`, `clang-format`, `zig`, `git` | Low-address host unit tests require Linux (`mmap MAP_FIXED <4 GiB`) |
+| **Linux host** | Host unit tests, coverage, static checks, ARM cross-build | Full host-side + cross toolchain | -- |
+| **CI** (`.github/workflows/`) | Verification builds on push/PR | Pinned toolchain container | -- |
 | **HIL rig** (Linux controller + on-board J-Link) | Silicon validation (flash + read the real EK-RA8D2) | The only oracle for cache/power/TZ/timing | -- |
 
 **Golden rule:** use the devcontainer gates on the **Mac**, the native gate list on the
@@ -32,13 +32,7 @@ This is an intentional security exception to portable env shebangs: the HIL
 call graph crosses SSH, generated services, and physical-hardware boundaries,
 so it must ignore `BASH_ENV` and exported shell functions from its caller.
 
-Every gate body lives in the ra8ci repo's gate registry and each
-CI step is a thin driver over the same body, so a local run and
-the runner execute the *same functions*. The native gate list runs them natively --
-the supported path on Linux, no container required. The container gate wraps the same
-suite in the Ubuntu 26.04 devcontainer (`.devcontainer/Dockerfile`, image
-`ra8-ci`), which is what macOS needs and what the Mac cannot do without. See
-section 4 for the fast pre-push recipe.
+Local builds and CI use the same pinned tool versions listed below.
 
 ---
 
@@ -91,12 +85,12 @@ target; the "status" column flags the known skews.
 | `shfmt` | **3.13.1** | 3.13.1 | 3.13.1 (`/usr/local/bin`) | CONVERGED -- see 3.4 |
 | `shellcheck` | **0.11.0** | 0.11.0 | 0.11.0 (`/usr/local/bin`) | CONVERGED -- see 3.4 |
 | `go` (host CLI toolchain) | **1.27.1** (`GO_VERSION`, devcontainer `/usr/local/go`) | 1.27.0 (Homebrew) | 1.27.1 (`/usr/local/go`, provisioned) | Mac patch drift is not gated; CI and the dev box resolve the exact pin -- see 3.4 |
-| `rustc` / Cargo (host tests and ABI fixtures) | **1.89.0** (`RUST_VERSION`, official distribution in the devcontainer) | use the devcontainer until locally installed | **1.89.0** (the ra8ci provisioner reads the same archive pins) | CONVERGED; `test-rust` asserts the exact compiler and Cargo pin before executing native tests |
+| `rustc` / Cargo (host tests and ABI fixtures) | **1.89.0** (`RUST_VERSION`, official distribution in the devcontainer) | use the devcontainer until locally installed | **1.89.0** | CONVERGED; `test-rust` asserts the exact compiler and Cargo pin before executing native tests |
 | `cppcheck` | **2.13** (Ubuntu 24.04) | 2.21 (Homebrew) | 2.13 (built from source, `/usr/local/bin`) | Mac 2.21 emits VERSION-SPECIFIC FALSE POSITIVES -- do NOT use the Mac's; see 3.3 |
 | `cmake-format` / `cmake-lint` | **0.6.13** (`cmakelang`, `pyproject.toml` / `uv.lock`) | 0.6.13 (`.venv`) | 0.6.13 (`/opt/ra8-python-tools`) | CONVERGED -- see 3.5 |
 | `yamllint` | **1.38.0** (`pyproject.toml` / `uv.lock`) | 1.38.0 (`.venv`) | 1.38.0 (`/opt/ra8-python-tools`) | CONVERGED -- see 3.5 |
 | `actionlint` | **1.7.7** | 1.7.7 (devcontainer) | 1.7.7 (`/usr/local/bin`) | CONVERGED -- see 3.5 |
-| `gcovr` | *retired* (RA8FW-1266) | n/a | n/a | RETIRED -- gcov-era coverage retired in RA8FW-1266; see 3.7 |
+| `gcovr` | *retired* | n/a | n/a | RETIRED -- removed with gcov-era coverage |
 
 ---
 
@@ -149,13 +143,9 @@ the Mac, download from
 box through Ansible so its managed install moves under `/opt`. Keep the
 `-fno-strict-aliasing` SOUP guard.
 
-**No longer an out-of-repo residual:** `/opt/arm-gnu-toolchain-13.3` used to be
-hand-provisioned on the bare-metal `k3s-runner-*` services. That pool is
-retired, and every runner answering `ra8-ci` now boots
-`localhost/ra8-ci-runner:v2`, which fetches that exact release to that exact
-path by URL + sha256 in `.devcontainer/Dockerfile`. Bumping the pin there and
-rebuilding the image reprovisions the whole fleet; the assertion + strict
-default still catch a box that drifts off 13.3.
+Every build environment should install the pinned toolchain release under
+`/opt/arm-gnu-toolchain-15.2` (or `/opt/arm-gnu-toolchain-13.3`) with its
+checksum verified.
 
 ### 3.2 clang-format: converged at 22.1.8 (clang-tidy is pinned separately)
 
@@ -255,12 +245,11 @@ RA8_UNICORN_PREFIX, and nothing to pin. The only native dependency is SDL3 for
 the windowed debugger (`zig build -Dgui` produces `ra8_gui`), and the build
 fetches SDL3 itself. The old Unicorn pin, installer, and fail-loud version
 check (`scripts/ci/unicorn_pin.sh`, `scripts/ci/install_unicorn.sh`,
-`scripts/checks/check_unicorn_version.sh`) were retired with the CI move to
-bsikar/ra8ci and are no longer called from this repository.
+`scripts/checks/check_unicorn_version.sh`) were retired and removed from this repository.
 
-### 3.7 gcovr: retired with gcov-era coverage in RA8FW-1266
+### 3.7 gcovr: retired with gcov-era coverage
 
-gcovr was retired under `RA8FW-1266` when gcov-era coverage instrumentation and
+gcovr was retired when gcov-era coverage instrumentation and
 gates were removed. It is no longer declared in `pyproject.toml` or `uv.lock`.
 
 ---

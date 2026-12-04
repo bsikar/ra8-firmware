@@ -24,7 +24,7 @@ firmware as Software Of Unknown Provenance (SOUP).
 - **How it enters the build**: the upstream Eclipse NetX Duo tarball at
   release tag `v6.5.0.202601_rel`, commit
   `8b6e03ac30ab688bec02c69d42f2304b7f72a202`, pinned by Zig content hash in
-  `build.zig.zon`. Until 2026-10-02 (RA8FW-385) it was a vendored copy; all
+  `build.zig.zon`. Until 2026-10-02 it was a vendored copy; all
   1220 of its source files were byte-identical to that commit, and the only
   local edit (a `.gitattributes` macro block) is not part of the tarball tree
   the build compiles.
@@ -110,7 +110,7 @@ Accepted as-is per IEC 61508-3 Section 7.4.2.12 and DO-178C Section
 ## Deviations / patches
 
 None. The build uses the pinned upstream tarball as is. While NetX Duo was
-vendored (until RA8FW-385, 2026-10-02) its one local edit was a
+vendored (prior to 2026-10-02) its one local edit was a
 repository-hygiene change to `.gitattributes`: commit `368072a1a` dropped two
 `[attr]` macro blocks that git only honours in the top-level `.gitattributes`.
 No shipped source was ever changed, and that file is not part of the tree the

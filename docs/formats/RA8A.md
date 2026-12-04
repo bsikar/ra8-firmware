@@ -54,7 +54,7 @@ The signer and the verifier share one definition of the two runs
 (`appimg_verify.signedMessage`), so they cannot disagree about which bytes are
 covered.
 
-### Format v2 Icon Metadata (RA8FW-531)
+### Format v2 Icon Metadata
 
 Format revision 2 adds icon metadata to support home-screen launcher rendering:
 - Fixed icon dimension: 16x16 pixels.

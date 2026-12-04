@@ -1,31 +1,29 @@
 # txm_sd_hello_m85
 
-The SD hello-world module proof of concept (RA8FW-829 and RA8FW-830, under
-RA8FW-290). CPU0:
+The SD hello-world module proof of concept. CPU0:
 
 1. brings up the micro-SD card on SDHI1, mounts its FAT volume with ra8_fs
    and reads `txm_hello_m33.ra8app` (`src/card.zig`);
 2. admits it through `ra8_appimg_verify` with a software Ed25519 backend and
    the pinned test public key from `libs/ra8_app/tools/test_key.zig`'s seed
    (`src/verify.zig`), checks the gate refuses an unsigned (all-zero
-   signature) copy (RA8FW-291), then flips the file's last payload byte in
-   RAM, checks the gate refuses that tampered copy, and restores it
-   (RA8FW-831);
+   signature) copy, then flips the file's last payload byte in
+   RAM, checks the gate refuses that tampered copy, and restores it;
 3. reads and admits `txm_fault_m33.ra8app` from the same card the same way;
 4. memory-loads the hello module through the ThreadX Module Manager, starts
    it unprivileged, waits for its start thread to run ten times, then stops
    and unloads it (`src/module.zig`), and does all of that a second time from
-   the same image (RA8FW-1022). After each unload the manager's module-memory
+   the same image. After each unload the manager's module-memory
    byte pool must be back to the free bytes it had before the load, or the run
    fails `leak`;
 5. memory-loads the fault module with a memory-fault callback registered.
    Its start thread stores outside its MPU regions, the port's MemManage
    handler kills it and calls the callback, and the manager ticks ten more
-   times (RA8FW-837);
+   times;
 6. reports the kill from the fault info the port saved (the address the
    module stored to, its PC, CFSR), stops and unloads the killed module with
    the pool coming back whole, and loads and runs the hello module once more:
-   the firmware goes on to the next app (RA8FW-1024). This is the isolation
+   the firmware goes on to the next app. This is the isolation
    demo: the fault module's store goes to 0x2210_0040, resident-image SRAM it
    was never given.
 

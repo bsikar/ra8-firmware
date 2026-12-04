@@ -7,7 +7,7 @@ security-critical; the app hashes three published NIST vectors on the real M85
 
 ## Backend Observability and Qualification Status
 
-Under RA8FW-1208, cryptographic backend selection is made observable in test output:
+Cryptographic backend selection is made observable in test output:
 no software fallback may be reported as a hardware KAT pass.
 
 1. **Observable Backend Query:**

@@ -26,9 +26,9 @@ version (2.12.11), which is what makes them wire-compatible.
 - **Upstream URL**: <https://github.com/espressif/esp-hosted-mcu>.
 - **Local path**: none. Pinned in `build.zig.zon` (`esp_hosted`) as the
   upstream `949bb30` tarball and fetched into the Zig package cache by
-  `cmake/zig_package.cmake` (RA8FW-385, 2026-10-02).
+  `cmake/zig_package.cmake` (2026-10-02).
 - **Integrity**: the Zig content hash in `build.zig.zon` pins the exact
-  upstream bytes, and a fetch that does not match it fails. When RA8FW-385
+  upstream bytes, and a fetch that does not match it fails. When the Zig package migration
   replaced the vendored copy, all 77 vendored files were byte-identical to
   the tarball.
 
@@ -124,7 +124,7 @@ all nine on every push.
 The two camera applications declare nothing in their own CMakeLists: each
 includes `examples/ek_ra8d2/common/c6_camera_server/c6_camera_server.cmake`
 and delegates to `c6_camera_server_add_app()`, which carries the
-`USES ... esp_hosted` clause for both. The census marker above is re-derived
+`USES... esp_hosted` clause for both. The census marker above is re-derived
 through that indirection by `scripts/checks/check_soup_consumer_census.py`,
 which fails when a stated count and the tree disagree, fails again when a
 checked number appears nowhere in this prose, and refuses to count an app
@@ -171,7 +171,7 @@ layer, the RPC wire codec and the shared utilities:
   label. (`host/drivers/rpc/core/rpc_core.c` expands it too, and is excluded
   for the ESP-IDF-API reason above.) Supplying that macro would put a `goto`
   in first-party code, which NASA Power of 10 Rule 1 forbids and
-  `ra8ci no-goto-setjmp` rejects with no allowlist. Substituting a `return`
+  the `no-goto-setjmp` check rejects with no allowlist. Substituting a `return`
   for the jump is not equivalent either: `serial_drv.c`'s `free_bufs` label
   frees two buffers before returning, so a bare `return` would leak. Both
   files are therefore excluded. `serial_ll_if.c`, the lower layer that does
@@ -296,7 +296,7 @@ DO-178C Section 12.1.4 (previously developed software):
 - **Untrusted input is remote, and the decode path is fuzzed.** The driver
   parses frames produced by the C6. The RPC codec path (protobuf-c plus the
   generated `esp_hosted_rpc.pb-c.c`) is the parsing surface that most warrants
-  fuzzing. `tests/fuzz/src/fuzz_ra8_c6link_rpc.c` (RA8FW-285) drives
+  fuzzing. `tests/fuzz/src/fuzz_ra8_c6link_rpc.c` drives
   `priv_c6link_rpc_consume` -- the TLV envelope, then `rpc__unpack` into the
   link's fixed decode arena, then routing to the outstanding wait or the event
   path -- with the codec compiled into the harness so coverage reaches it. It
@@ -312,7 +312,7 @@ DO-178C Section 12.1.4 (previously developed software):
   offsets (`desc->fields + 0` for a message with no fields, line 3046, and an
   empty repeated array's base plus `siz * 0`, line 2762). None corrupts memory
   on the targets here, but each is undefined in C on a remote-input path. All
-  four UB sites were fixed in fork commit `838ea1bd` (`RA8FW-1032`) and
+  four UB sites were fixed in fork commit `838ea1bd` and
   re-verified clean under clang 19 ASan + UBSan (1.67 M `fuzz_ra8_c6link_rpc`
   inputs plus deterministic C regression tests in
   `tests/wireless/src/test_ra8_c6link_wire.c`, with `-fsanitize=function`
@@ -331,10 +331,10 @@ protobuf-c runtime carries two commits on top of upstream `abc67a11` in the
 
 1. `c61bb2e3` -- target builds route unreachable assertions and hosted allocator
    paths through the first-party RA8 policy, while host builds keep the
-   upstream behaviour. (Until RA8FW-385 this was
+   upstream behaviour. (Previously this was
    `docs/sbom/patches/protobuf-c/0001-use-ra8-runtime-policy.patch`, replayed by
    the offline patch gate.)
-2. `838ea1bd` (`RA8FW-1032`) -- fixes four UBSan decode-path UB sites: casts the
+2. `838ea1bd` -- fixes four UBSan decode-path UB sites: casts the
    tag bytes in `parse_tag_and_wiretype` to `uint32_t` before shifting by up
    to 25 places, guards `NULL + 0` and empty `memcpy(NULL, at, 0)` in
    `parse_packed_repeated_member` when an empty packed repeated array is
@@ -353,17 +353,16 @@ alongside the rest of the vendored SOUP.
 
 - Reviewed: 2026-07-26 (host driver vendored at `949bb30`)
 - Build status, compiled-TU list, integration boundary and integrity clause
-  re-verified against the tree and corrected (RA8FW-285): 2026-08-04. The document
+  re-verified against the tree and corrected: 2026-08-04. The document
   still said this port had never run on silicon, listed nine compiled TUs
   including one the build excludes, and taught the premise the bench disproved.
-- Fork pin updated to `838ea1bd` (`RA8FW-1032`, 4 decode-path UB fixes):
+- Fork pin updated to `838ea1bd` (4 decode-path UB fixes):
   2026-11-23.
 - Expected re-review by: 2027-07-26
 
 ## See also
 
 - [`esp-hosted.md`](esp-hosted.md) -- the co-processor firmware half.
-- [`../design/c6_wireless_architecture.md`](../design/c6_wireless_architecture.md)
   -- the design-level architecture and the rationale for a co-processor.
 - [`../../THIRD_PARTY_LICENSES.md`](../../THIRD_PARTY_LICENSES.md) -- the
   aggregated license inventory.

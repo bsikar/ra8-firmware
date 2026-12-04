@@ -56,7 +56,7 @@ The only bootstrap prerequisites are Git, `just`, a stdlib Python 3.11 through
 working container runtime (`podman`, `docker`, or `nerdctl`; macOS Docker uses
 Colima). It creates the ignored repository-local `.venv`, installs
 the exact Python lock and Galaxy collections, configures the tracked hooks,
-and refreshes the pinned `ra8-ci` image. It never installs into the system
+and checks out submodules. It never installs into the system
 Python. Re-run it when only Python or hooks need refreshing.
 Windows development uses WSL2. See `docs/PYTHON_ENVIRONMENTS.md` for lock
 maintenance and managed environment ownership.
@@ -65,7 +65,7 @@ You need two toolchains:
 
 * **Host clang/gcc** for the unit-test build. The supported macOS path is the
   project's Linux dev container
-  the devcontainer gate steps in the ra8ci repo. On macOS you need Colima, Docker
+  the Linux dev container. On macOS you need Colima, Docker
   Desktop, or another compatible container runtime running because the host
   test fake uses `mmap(MAP_FIXED, ...)`
   at MCU peripheral addresses, which macOS arm64 refuses below 4 GiB.
@@ -74,9 +74,8 @@ You need two toolchains:
   the dev container; compiler output is version-sensitive and other releases
   are not supported verification environments.
 
-CMake, the C/C++ compilers, the Arm cross-compiler, and non-Python analysis
-tools are provided by the dev container. Run
-the ra8ci repo's gate docs to see the focused commands.
+CMake, the C/C++ compilers, the Arm cross-compiler, and Zig are used by the
+build scripts in `just/` and `scripts/`.
 
 ## 4. Daily workflow
 
@@ -167,7 +166,7 @@ document; click through before disagreeing with a finding.
 
 * **Shape** -- clang-format, and clang-tidy for NASA Power-of-10 Rule 4
   (function length), naming, the magic-number ban and the C23
-  typed-enum requirement. See `docs/STATIC_ANALYSIS.md` in `ra8ci`.
+  typed-enum requirement.
 * **Encoding** -- non-ASCII bytes in source files are rejected outright.
 * **Documentation** -- every function in `libs/` and `port/` must carry
   the full Doxygen tag set documented in `CLAUDE.md`, on a block that
@@ -298,7 +297,5 @@ the worked example -- match that level of detail.
 This is a personal project, not an open community, but issues and
 discussions on the GitHub repository are welcome. For deeper context
 on the architectural ring + TrustZone world tagging system see
-[`docs/RING_AND_WORLD.md`](docs/RING_AND_WORLD.md); for the qualification
-roadmap see `RA8FW-A-3` in the `RA8FW` YouTrack knowledge base;
-for the vendored third-party components and their qualification
+[`docs/RING_AND_WORLD.md`](docs/RING_AND_WORLD.md); for the third-party components and their qualification
 justifications see [`docs/SOUP/`](docs/SOUP/).

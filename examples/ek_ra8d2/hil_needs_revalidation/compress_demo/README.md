@@ -17,6 +17,6 @@ library allocates for itself.
 
 `ra8_compress.h` is deliberately **not** part of the `ra8_io.h` umbrella,
 because it pulls in the vendored miniz. An app that wants it includes the header
-directly and adds `miniz` to its `ra8_add_app(... LIBS ...)`, as this one does.
+directly and adds `miniz` to its `ra8_add_app(... LIBS...)`, as this one does.
 Plain `ra8_io` consumers such as `ra8_io_demo` therefore carry no compressor and
 no miniz dependency at all.

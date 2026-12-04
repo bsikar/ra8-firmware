@@ -4,7 +4,7 @@ The EK-RA8D2 gains Wi-Fi by pairing the RA8D2 host with an **ESP32-C6** running
 Espressif's **esp-hosted-mcu** `network_adapter` application over a SPI
 transport; the RA8 is the host that drives it. Bluetooth over the same link is
 planned, not delivered -- the host `drivers/bt/` bridge is excluded from the
-build and the BLE HCI seam is still on loopback (RA8FW-270).
+build and the BLE HCI seam is on loopback.
 
 The C6 image is the stock pinned Espressif esp-hosted-mcu `network_adapter`,
 with no patches and no first-party components. The RA8-side host driver lives
@@ -12,7 +12,6 @@ in the pinned `esp_hosted` package (`build.zig.zon`), `port/esp-hosted/` and
 `libs/ra8_c6link/`.
 
 - SOUP qualification: [`../../docs/SOUP/esp-hosted.md`](../../docs/SOUP/esp-hosted.md)
-- Architecture: [`../../docs/design/c6_wireless_architecture.md`](../../docs/design/c6_wireless_architecture.md)
 
 ## The pin map lives in `pins.env`, not here
 
@@ -70,15 +69,14 @@ switches, each owning a different thing:
   Table 3 p 16).
 - **SW4-4** owns the **Arduino / mikroBUS connectors** and has nothing to do
   with the mux. SW4-3 ON together with SW4-4 ON is not a valid combination
-  (RA8FW-278).
+.
 
 Getting the bank wrong is invisible. With **SW4-3 OFF** the on-board Octo-SPI
 flash keeps the Pmod1 SPI pins and the bus switches stay open, so J26 never
 reaches the MCU while every part involved looks perfectly healthy: the host
 clocks transactions into `0xff` and each app reports a protocol or timeout
 failure of its own flavour. Nothing says "the bus is not connected", so it reads
-as a firmware red and is not one (RA8FW-278 tracks making the bench run detect and
-abort on it).
+as a firmware failure.
 
 **SW4-4 OFF** also takes the Arduino and mikroBUS connectors offline, so the
 LSM6DSO IMU Click is unavailable while the C6 link runs. That is a real
@@ -93,14 +91,9 @@ measurement is when it hangs off a wrong premise. Check the switches
 
 ## Building
 
-The build needs esp-idf, and **the dev box does not have it** -- the Pi bench
-host is the build machine. Its provisioning is declared, not hand-built, in the ra8ci repo
-(`infra/ansible/roles/c6_toolchain/`):
-the IDF checkout, its pinned release, the apt prerequisites (`python3-venv` is
-the one whose absence hard-fails IDF's installer) and a per-minor-version venv
-marker that keeps a re-run from re-downloading gigabytes of toolchain. The role
-also drops a profile script giving an interactive shell `get_idf` to source the
-IDF export script.
+The build requires the pinned ESP-IDF release (`v5.5.4`, with `python3-venv`
+installed for IDF's installer) provisioned for the `esp32c6` target and
+`export.sh` sourced into the shell environment.
 
 **The esp-idf pin is not cosmetic: an earlier release does not build
 esp-hosted-mcu at all** -- its component-manager pull of tf-psa-crypto fails to
@@ -149,8 +142,7 @@ writing to whatever holds a number. The flash size, mode and frequency come from
 `pins.env` as well; a wrong flash size is the other common bring-up failure.
 
 The root `just apps::build` recipe validates and loads the gitignored
-`wifi.env` beside its template before CMake. The real passphrase lives in the bench secret store (OpenBao; the
-client lives in the ra8ci repo), never in this repository.
+`wifi.env` beside its template before CMake. Keep the real credentials outside this repository in an operator-owned local file (never commit secrets).
 
 ## Flashing is not evidence
 
