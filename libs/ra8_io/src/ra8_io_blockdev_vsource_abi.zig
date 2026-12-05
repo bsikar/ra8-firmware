@@ -115,6 +115,7 @@ export fn ra8_io_blockdev_vsource_init(ctx: ?*Ctx, bd: ?*const Device) c_int {
 
 export fn ra8_io_blockdev_vsource_read(ctx_v: ?*anyopaque, offset: u64, buf: ?[*]u8, len: u32) c_int {
     if (ctx_v == null) return nullPtr("ctx must not be nullptr");
+    if (len == 0) return ok;
     const dst = buf orelse return nullPtr("buf must not be nullptr");
     const ctx: *Ctx = @ptrCast(@alignCast(ctx_v.?));
     if (offset > std.math.maxInt(u64) - @as(u64, len)) return err_out_of_range;
