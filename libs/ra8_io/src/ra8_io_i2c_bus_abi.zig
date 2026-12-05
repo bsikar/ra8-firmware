@@ -15,15 +15,15 @@ pub const Bus = riic.Bus;
 const tag = "ra8_io_i2c_bus";
 
 /// ra8_err_t values this unit returns (ra8_err.h).
-pub const ok: c_int = 0;
-pub const err_not_initialized: c_int = 0x10F;
-pub const err_null_ptr: c_int = 0x504;
+pub const ok: u16 = 0;
+pub const err_not_initialized: u16 = 0x10F;
+pub const err_null_ptr: u16 = 0x504;
 
 /// ra8_i2c_bus_ops_t (ra8_hal/inc/ra8_i2c_bus_ops.h): the Ring-3 seam.
 pub const Ops = extern struct {
-    write: ?*const fn (ctx: ?*anyopaque, addr: u8, data: ?[*]const u8, len: u32, send_stop: bool) callconv(.c) c_int,
-    read: ?*const fn (ctx: ?*anyopaque, addr: u8, data: ?[*]u8, len: u32) callconv(.c) c_int,
-    transfer: ?*const fn (ctx: ?*anyopaque, addr: u8, wr: ?[*]const u8, wr_len: u32, rd: ?[*]u8, rd_len: u32) callconv(.c) c_int,
+    write: ?*const fn (ctx: ?*anyopaque, addr: u8, data: ?[*]const u8, len: u32, send_stop: bool) callconv(.c) u16,
+    read: ?*const fn (ctx: ?*anyopaque, addr: u8, data: ?[*]u8, len: u32) callconv(.c) u16,
+    transfer: ?*const fn (ctx: ?*anyopaque, addr: u8, wr: ?[*]const u8, wr_len: u32, rd: ?[*]u8, rd_len: u32) callconv(.c) u16,
     ctx: ?*anyopaque,
 };
 
@@ -34,19 +34,19 @@ comptime {
 extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
 
 /// The bound vtable, or the error the C front end returned for this bus.
-fn vtable(bus: ?*const Bus) union(enum) { iface: *const Iface, err: c_int } {
+fn vtable(bus: ?*const Bus) union(enum) { iface: *const Iface, err: u16 } {
     const b = bus orelse return .{ .err = err_null_ptr };
     const i = b.iface orelse return .{ .err = err_not_initialized };
     return .{ .iface = i };
 }
 
 /// RA8_CHECK_NULL_PTR: log the missing piece once, report a null pointer.
-fn missing(message: [*:0]const u8) c_int {
+fn missing(message: [*:0]const u8) u16 {
     ra8_log_emit_error(tag, message);
     return err_null_ptr;
 }
 
-export fn ra8_io_i2c_bus_write(bus: ?*const Bus, addr: u8, data: ?[*]const u8, len: u32, send_stop: bool) c_int {
+export fn ra8_io_i2c_bus_write(bus: ?*const Bus, addr: u8, data: ?[*]const u8, len: u32, send_stop: bool) u16 {
     const i = switch (vtable(bus)) {
         .iface => |i| i,
         .err => |e| return e,
@@ -55,7 +55,7 @@ export fn ra8_io_i2c_bus_write(bus: ?*const Bus, addr: u8, data: ?[*]const u8, l
     return op(bus.?.ctx, addr, data, len, send_stop);
 }
 
-export fn ra8_io_i2c_bus_read(bus: ?*const Bus, addr: u8, data: ?[*]u8, len: u32) c_int {
+export fn ra8_io_i2c_bus_read(bus: ?*const Bus, addr: u8, data: ?[*]u8, len: u32) u16 {
     const i = switch (vtable(bus)) {
         .iface => |i| i,
         .err => |e| return e,
@@ -64,7 +64,7 @@ export fn ra8_io_i2c_bus_read(bus: ?*const Bus, addr: u8, data: ?[*]u8, len: u32
     return op(bus.?.ctx, addr, data, len);
 }
 
-export fn ra8_io_i2c_bus_transfer(bus: ?*const Bus, addr: u8, wr: ?[*]const u8, wr_len: u32, rd: ?[*]u8, rd_len: u32) c_int {
+export fn ra8_io_i2c_bus_transfer(bus: ?*const Bus, addr: u8, wr: ?[*]const u8, wr_len: u32, rd: ?[*]u8, rd_len: u32) u16 {
     const i = switch (vtable(bus)) {
         .iface => |i| i,
         .err => |e| return e,
@@ -78,22 +78,22 @@ fn busOf(ctx: ?*anyopaque) ?*const Bus {
     return @ptrCast(@alignCast(ctx));
 }
 
-fn opsWrite(ctx: ?*anyopaque, addr: u8, data: ?[*]const u8, len: u32, send_stop: bool) callconv(.c) c_int {
+fn opsWrite(ctx: ?*anyopaque, addr: u8, data: ?[*]const u8, len: u32, send_stop: bool) callconv(.c) u16 {
     const bus = busOf(ctx) orelse return missing("ctx (i2c bus) must not be nullptr");
     return ra8_io_i2c_bus_write(bus, addr, data, len, send_stop);
 }
 
-fn opsRead(ctx: ?*anyopaque, addr: u8, data: ?[*]u8, len: u32) callconv(.c) c_int {
+fn opsRead(ctx: ?*anyopaque, addr: u8, data: ?[*]u8, len: u32) callconv(.c) u16 {
     const bus = busOf(ctx) orelse return missing("ctx (i2c bus) must not be nullptr");
     return ra8_io_i2c_bus_read(bus, addr, data, len);
 }
 
-fn opsTransfer(ctx: ?*anyopaque, addr: u8, wr: ?[*]const u8, wr_len: u32, rd: ?[*]u8, rd_len: u32) callconv(.c) c_int {
+fn opsTransfer(ctx: ?*anyopaque, addr: u8, wr: ?[*]const u8, wr_len: u32, rd: ?[*]u8, rd_len: u32) callconv(.c) u16 {
     const bus = busOf(ctx) orelse return missing("ctx (i2c bus) must not be nullptr");
     return ra8_io_i2c_bus_transfer(bus, addr, wr, wr_len, rd, rd_len);
 }
 
-export fn ra8_io_i2c_bus_as_ops(bus: ?*const Bus, out: ?*Ops) c_int {
+export fn ra8_io_i2c_bus_as_ops(bus: ?*const Bus, out: ?*Ops) u16 {
     switch (vtable(bus)) {
         .iface => {},
         .err => |e| return e,

@@ -25,9 +25,9 @@ const max_payload: u16 = 1588;
 pub const slot_bytes: usize = @as(usize, max_payload) + 2;
 
 /// ra8_err_t values this unit adds to the front end's (ra8_err.h).
-pub const err_no_data: c_int = 0x10A;
-pub const err_invalid_size: c_int = 0x105;
-pub const err_invalid_arg: c_int = 0x103;
+pub const err_no_data: u16 = 0x10A;
+pub const err_invalid_size: u16 = 0x105;
+pub const err_invalid_arg: u16 = 0x103;
 
 /// The caller-allocated backend context (inc/ra8_io_netif_c6link.h).
 pub const Ctx = extern struct {
@@ -40,10 +40,10 @@ pub const Ctx = extern struct {
 };
 
 extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
-extern fn ra8_c6link_eth_send(link: ?*anyopaque, frame: ?[*]const u8, len: u16) callconv(.c) c_int;
-extern fn ra8_c6link_poll(link: ?*anyopaque, max_transactions: u16, stats: ?*anyopaque) callconv(.c) c_int;
+extern fn ra8_c6link_eth_send(link: ?*anyopaque, frame: ?[*]const u8, len: u16) callconv(.c) u16;
+extern fn ra8_c6link_poll(link: ?*anyopaque, max_transactions: u16, stats: ?*anyopaque) callconv(.c) u16;
 
-fn missing(message: [*:0]const u8) c_int {
+fn missing(message: [*:0]const u8) u16 {
     ra8_log_emit_error(tag, message);
     return front.err_null_ptr;
 }
@@ -66,12 +66,12 @@ pub export fn ra8_io_netif_c6link_rx_sink(cb_ctx: ?*anyopaque, frame: ?[*]const 
     b.count += 1;
 }
 
-fn send(ctx: ?*anyopaque, frame: ?[*]const u8, len: u16) callconv(.c) c_int {
+fn send(ctx: ?*anyopaque, frame: ?[*]const u8, len: u16) callconv(.c) u16 {
     const b: *Ctx = @ptrCast(@alignCast(ctx orelse return front.err_null_ptr));
     return ra8_c6link_eth_send(b.link, frame, len);
 }
 
-fn poll(ctx: ?*anyopaque, out_buf: ?[*]u8, inout_len: ?*u16) callconv(.c) c_int {
+fn poll(ctx: ?*anyopaque, out_buf: ?[*]u8, inout_len: ?*u16) callconv(.c) u16 {
     const b: *Ctx = @ptrCast(@alignCast(ctx orelse return front.err_null_ptr));
     // Pump one transaction so the sink stages whatever arrived, then drain
     // the oldest staged frame. A NULL link (bound before open) skips the
@@ -99,7 +99,7 @@ export fn ra8_io_netif_bind_c6link(
     link: ?*anyopaque,
     ring: ?[*]u8,
     ring_bytes: u16,
-) c_int {
+) u16 {
     const n = netif orelse return missing("netif must not be nullptr");
     const b = backend orelse return missing("backend must not be nullptr");
     const r = ring orelse return missing("ring must not be nullptr");

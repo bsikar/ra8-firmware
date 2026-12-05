@@ -9,10 +9,10 @@
 const tag = "ra8_io_blockdev_usbmsc";
 
 /// ra8_err_t values this unit returns (ra8_err.h).
-pub const ok: c_int = 0;
-pub const err_not_supported: c_int = 0x107;
-pub const err_out_of_range: c_int = 0x208;
-pub const err_null_ptr: c_int = 0x504;
+pub const ok: u16 = 0;
+pub const err_not_supported: u16 = 0x107;
+pub const err_out_of_range: u16 = 0x208;
+pub const err_null_ptr: u16 = 0x504;
 
 /// ra8_io_blockdev.h: k_ra8_io_block_size_bytes, k_ra8_io_erase_value_zero.
 pub const block_bytes: u32 = 512;
@@ -37,11 +37,11 @@ pub const Caps = extern struct {
 
 /// struct ra8_io_blockdev_iface (ra8_io_blockdev_backend.h).
 pub const Iface = extern struct {
-    read: ?*const fn (ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) callconv(.c) c_int,
-    write: ?*const fn (ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) callconv(.c) c_int,
-    erase: ?*const fn (ctx: ?*anyopaque, lba: u32, count: u32) callconv(.c) c_int,
-    get_caps: ?*const fn (ctx: ?*const anyopaque, out: ?*Caps) callconv(.c) c_int,
-    sync: ?*const fn (ctx: ?*anyopaque) callconv(.c) c_int,
+    read: ?*const fn (ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) callconv(.c) u16,
+    write: ?*const fn (ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) callconv(.c) u16,
+    erase: ?*const fn (ctx: ?*anyopaque, lba: u32, count: u32) callconv(.c) u16,
+    get_caps: ?*const fn (ctx: ?*const anyopaque, out: ?*Caps) callconv(.c) u16,
+    sync: ?*const fn (ctx: ?*anyopaque) callconv(.c) u16,
 };
 
 /// ra8_io_blockdev_t (ra8_io_blockdev.h): the handle a backend binds.
@@ -62,12 +62,12 @@ comptime {
     if (@sizeOf(State) != 1) @compileError("State must be one byte");
 }
 
-extern fn ra8_usb_hmsc_read10(lun: u8, lba: u32, count: u16, out: ?[*]u8) c_int;
-extern fn ra8_usb_hmsc_write10(lun: u8, lba: u32, count: u16, in: ?[*]const u8) c_int;
-extern fn ra8_usb_hmsc_read_capacity(lun: u8, block_count: *u32, block_size: *u32) c_int;
+extern fn ra8_usb_hmsc_read10(lun: u8, lba: u32, count: u16, out: ?[*]u8) u16;
+extern fn ra8_usb_hmsc_write10(lun: u8, lba: u32, count: u16, in: ?[*]const u8) u16;
+extern fn ra8_usb_hmsc_read_capacity(lun: u8, block_count: *u32, block_size: *u32) u16;
 extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
 
-fn nullPtr(message: [*:0]const u8) c_int {
+fn nullPtr(message: [*:0]const u8) u16 {
     ra8_log_emit_error(tag, message);
     return err_null_ptr;
 }
@@ -76,21 +76,21 @@ fn stateOf(ctx: ?*const anyopaque) ?*const State {
     return @ptrCast(ctx);
 }
 
-fn read(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) callconv(.c) c_int {
+fn read(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) callconv(.c) u16 {
     const st = stateOf(ctx) orelse return nullPtr("ctx must not be nullptr");
     if (buf == null) return nullPtr("buf must not be nullptr");
     if (count > max_transfer_blocks) return err_out_of_range;
     return ra8_usb_hmsc_read10(st.lun, lba, @intCast(count), buf);
 }
 
-fn write(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) callconv(.c) c_int {
+fn write(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) callconv(.c) u16 {
     const st = stateOf(ctx) orelse return nullPtr("ctx must not be nullptr");
     if (buf == null) return nullPtr("buf must not be nullptr");
     if (count > max_transfer_blocks) return err_out_of_range;
     return ra8_usb_hmsc_write10(st.lun, lba, @intCast(count), buf);
 }
 
-fn getCaps(ctx: ?*const anyopaque, out: ?*Caps) callconv(.c) c_int {
+fn getCaps(ctx: ?*const anyopaque, out: ?*Caps) callconv(.c) u16 {
     const st = stateOf(ctx) orelse return nullPtr("ctx must not be nullptr");
     const o = out orelse return nullPtr("out must not be nullptr");
     var blocks: u32 = 0;
@@ -112,7 +112,7 @@ fn getCaps(ctx: ?*const anyopaque, out: ?*Caps) callconv(.c) c_int {
 
 pub const iface = Iface{ .read = &read, .write = &write, .erase = null, .get_caps = &getCaps, .sync = null };
 
-export fn ra8_io_blockdev_usbmsc_init(bd: ?*Bd, state: ?*State, lun: u8) c_int {
+export fn ra8_io_blockdev_usbmsc_init(bd: ?*Bd, state: ?*State, lun: u8) u16 {
     const b = bd orelse return nullPtr("bd must not be nullptr");
     const s = state orelse return nullPtr("state must not be nullptr");
     if (lun > max_lun) return err_out_of_range;

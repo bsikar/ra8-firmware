@@ -9,15 +9,15 @@
 const tag = "ra8_io_netif";
 
 /// ra8_err_t values this unit returns (ra8_err.h).
-pub const ok: c_int = 0;
-pub const err_null_ptr: c_int = 0x504;
-pub const err_not_initialized: c_int = 0x10F;
+pub const ok: u16 = 0;
+pub const err_null_ptr: u16 = 0x504;
+pub const err_not_initialized: u16 = 0x10F;
 
 /// The bound backend vtable (ra8_io_netif_internal.h); both rows mandatory
 /// by contract, NULL-checked only for a malformed backend.
 pub const Iface = extern struct {
-    send: ?*const fn (ctx: ?*anyopaque, frame: ?[*]const u8, len: u16) callconv(.c) c_int,
-    poll: ?*const fn (ctx: ?*anyopaque, out_buf: ?[*]u8, inout_len: ?*u16) callconv(.c) c_int,
+    send: ?*const fn (ctx: ?*anyopaque, frame: ?[*]const u8, len: u16) callconv(.c) u16,
+    poll: ?*const fn (ctx: ?*anyopaque, out_buf: ?[*]u8, inout_len: ?*u16) callconv(.c) u16,
 };
 
 /// The caller-allocated handle: a bound vtable plus its backend context.
@@ -33,20 +33,20 @@ comptime {
 extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
 
 /// The bound vtable, or the error the C front end returned for this handle.
-fn vtable(netif: ?*const Bus) union(enum) { iface: *const Iface, err: c_int } {
+fn vtable(netif: ?*const Bus) union(enum) { iface: *const Iface, err: u16 } {
     const n = netif orelse return .{ .err = err_null_ptr };
     const i = n.iface orelse return .{ .err = err_not_initialized };
     return .{ .iface = i };
 }
 
 /// RA8_CHECK_NULL_PTR: log the missing piece once, report a null pointer.
-fn missing(message: [*:0]const u8) c_int {
+fn missing(message: [*:0]const u8) u16 {
     ra8_log_emit_error(tag, message);
     return err_null_ptr;
 }
 
 /// `ra8_io_netif_send`: hand one frame to the bound transport.
-export fn ra8_io_netif_send(netif: ?*const Bus, frame: ?[*]const u8, len: u16) c_int {
+export fn ra8_io_netif_send(netif: ?*const Bus, frame: ?[*]const u8, len: u16) u16 {
     const i = switch (vtable(netif)) {
         .iface => |i| i,
         .err => |e| return e,
@@ -56,7 +56,7 @@ export fn ra8_io_netif_send(netif: ?*const Bus, frame: ?[*]const u8, len: u16) c
 }
 
 /// `ra8_io_netif_poll`: pump the transport and drain at most one frame.
-export fn ra8_io_netif_poll(netif: ?*const Bus, out_buf: ?[*]u8, inout_len: ?*u16) c_int {
+export fn ra8_io_netif_poll(netif: ?*const Bus, out_buf: ?[*]u8, inout_len: ?*u16) u16 {
     const i = switch (vtable(netif)) {
         .iface => |i| i,
         .err => |e| return e,

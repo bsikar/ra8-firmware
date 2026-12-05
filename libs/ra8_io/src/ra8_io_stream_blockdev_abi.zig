@@ -14,8 +14,8 @@ const ram = @import("ra8_io_stream_ram_abi.zig");
 const tag = "ra8_io_stream_blockdev";
 
 /// ra8_err_t values this unit returns (ra8_err.h).
-pub const ok: c_int = 0;
-pub const err_null_ptr: c_int = 0x504;
+pub const ok: u16 = 0;
+pub const err_null_ptr: u16 = 0x504;
 
 /// k_ra8_io_block_size_bytes (ra8_io_blockdev.h).
 pub const sector_bytes: u32 = 512;
@@ -31,15 +31,15 @@ pub const State = extern struct {
 };
 
 extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
-extern fn ra8_io_stream_bind(stream: *Stream, iface: *const ram.Iface, context: ?*anyopaque) c_int;
-extern fn ra8_io_blockdev_write(bd: *const anyopaque, lba: u32, count: u32, buf: [*]const u8) c_int;
+extern fn ra8_io_stream_bind(stream: *Stream, iface: *const ram.Iface, context: ?*anyopaque) u16;
+extern fn ra8_io_blockdev_write(bd: *const anyopaque, lba: u32, count: u32, buf: [*]const u8) u16;
 
-fn nullPtr(message: [*:0]const u8) c_int {
+fn nullPtr(message: [*:0]const u8) u16 {
     ra8_log_emit_error(tag, message);
     return err_null_ptr;
 }
 
-fn commitSector(st: *State) c_int {
+fn commitSector(st: *State) u16 {
     const bd = st.bd orelse return nullPtr("st->bd must not be nullptr");
     const e = ra8_io_blockdev_write(bd, st.lba, 1, &st.sector);
     if (e != ok) return e;
@@ -48,7 +48,7 @@ fn commitSector(st: *State) c_int {
     return ok;
 }
 
-fn bdWrite(ctx: ?*anyopaque, buf: ?[*]const u8, len: u32, out_written: ?*u32) callconv(.c) c_int {
+fn bdWrite(ctx: ?*anyopaque, buf: ?[*]const u8, len: u32, out_written: ?*u32) callconv(.c) u16 {
     const st: *State = @ptrCast(@alignCast(ctx orelse return nullPtr("ctx must not be nullptr")));
     const src = buf orelse return nullPtr("buf must not be nullptr");
     var done: u32 = 0;
@@ -69,7 +69,7 @@ fn bdWrite(ctx: ?*anyopaque, buf: ?[*]const u8, len: u32, out_written: ?*u32) ca
     return ok;
 }
 
-fn bdFlush(ctx: ?*anyopaque) callconv(.c) c_int {
+fn bdFlush(ctx: ?*anyopaque) callconv(.c) u16 {
     const st: *State = @ptrCast(@alignCast(ctx orelse return nullPtr("ctx must not be nullptr")));
     if (st.fill == 0) return ok;
     @memset(st.sector[st.fill..], pad_byte);
@@ -83,7 +83,7 @@ pub export fn ra8_io_stream_blockdev_init(
     state: ?*State,
     bd: ?*const anyopaque,
     start_lba: u32,
-) callconv(.c) c_int {
+) callconv(.c) u16 {
     const stream = s orelse return nullPtr("s must not be nullptr");
     const st = state orelse return nullPtr("state must not be nullptr");
     const dev = bd orelse return nullPtr("bd must not be nullptr");

@@ -77,61 +77,61 @@ extern fn ra8_fs_mkdir(mount: H, path: Path) u16;
 extern fn ra8_fs_rmdir(mount: H, path: Path) u16;
 extern fn ra8_fs_free_space(mount: H, out: *anyopaque) u16;
 
-fn nullPtr(message: [*:0]const u8) c_int {
+fn nullPtr(message: [*:0]const u8) u16 {
     ra8_log_emit_error(tag, message);
     return err_null_ptr;
 }
 
 /// RA8_RETURN_ON_ERROR's log: the message, then the code.
-fn logged(rc: c_int, message: [*:0]const u8) c_int {
+fn logged(rc: u16, message: [*:0]const u8) u16 {
     ra8_log_emit_error(tag, message);
-    ra8_log_emit_error_val(tag, "Error", @bitCast(rc));
+    ra8_log_emit_error_val(tag, "Error", @as(u32, rc));
     return rc;
 }
 
 // The built-in operations: each forwards to the ra8_fs facade.
-fn nativeMount(backend: *const anyopaque, out: *H) callconv(.c) c_int {
+fn nativeMount(backend: *const anyopaque, out: *H) callconv(.c) u16 {
     var mount: H = null;
     const e = ra8_fs_mount(backend, &mount);
     if (e != ok) return e;
     out.* = mount;
     return ok;
 }
-fn nativeUnmount(mount: H) callconv(.c) c_int {
+fn nativeUnmount(mount: H) callconv(.c) u16 {
     return ra8_fs_unmount(mount);
 }
-fn nativeOpen(mount: H, path: Path, mode: u8, out: *H) callconv(.c) c_int {
+fn nativeOpen(mount: H, path: Path, mode: u8, out: *H) callconv(.c) u16 {
     var file: H = null;
     const e = ra8_fs_open(mount, path, mode, &file);
     if (e != ok) return e;
     out.* = file;
     return ok;
 }
-fn nativeClose(file: H) callconv(.c) c_int {
+fn nativeClose(file: H) callconv(.c) u16 {
     return ra8_fs_close(file);
 }
-fn nativeRead(file: H, buf: *anyopaque, bytes: u32, out_read: *u32) callconv(.c) c_int {
+fn nativeRead(file: H, buf: *anyopaque, bytes: u32, out_read: *u32) callconv(.c) u16 {
     return ra8_fs_read(file, buf, bytes, out_read);
 }
-fn nativeWrite(file: H, buf: *const anyopaque, bytes: u32) callconv(.c) c_int {
+fn nativeWrite(file: H, buf: *const anyopaque, bytes: u32) callconv(.c) u16 {
     return ra8_fs_write(file, buf, bytes);
 }
-fn nativeSeek(file: H, offset: u64) callconv(.c) c_int {
+fn nativeSeek(file: H, offset: u64) callconv(.c) u16 {
     return ra8_fs_seek(file, offset);
 }
-fn nativeTell(file: ?*const anyopaque, out: *u64) callconv(.c) c_int {
+fn nativeTell(file: ?*const anyopaque, out: *u64) callconv(.c) u16 {
     return ra8_fs_tell(file, out);
 }
-fn nativeSize(file: ?*const anyopaque, out: *u64) callconv(.c) c_int {
+fn nativeSize(file: ?*const anyopaque, out: *u64) callconv(.c) u16 {
     return ra8_fs_size(file, out);
 }
-fn nativeStat(mount: H, path: Path, out: *ns.FsStat) callconv(.c) c_int {
+fn nativeStat(mount: H, path: Path, out: *ns.FsStat) callconv(.c) u16 {
     const e = ra8_fs_stat(mount, path, out);
     return e;
 }
 
 /// Walk one directory with a stack cursor, closing it whatever happened.
-fn nativeListdir(mount: H, path: Path, cb: ns.ListdirCb, cb_ctx: ?*anyopaque) callconv(.c) c_int {
+fn nativeListdir(mount: H, path: Path, cb: ns.ListdirCb, cb_ctx: ?*anyopaque) callconv(.c) u16 {
     var dir = FsDir{};
     var err = ra8_fs_dir_open(mount, path, &dir);
     while (err == ok) {
@@ -148,31 +148,31 @@ fn nativeListdir(mount: H, path: Path, cb: ns.ListdirCb, cb_ctx: ?*anyopaque) ca
     return err;
 }
 
-fn nativeDirOpen(mount: H, path: Path, state: *anyopaque, state_bytes: u32) callconv(.c) c_int {
+fn nativeDirOpen(mount: H, path: Path, state: *anyopaque, state_bytes: u32) callconv(.c) u16 {
     if (state_bytes < @sizeOf(FsDir)) return err_no_mem;
     const dir: *FsDir = @ptrCast(@alignCast(state));
     dir.* = .{};
     return ra8_fs_dir_open(mount, path, dir);
 }
-fn nativeDirNext(state: H, out: *anyopaque, out_entry: *bool) callconv(.c) c_int {
+fn nativeDirNext(state: H, out: *anyopaque, out_entry: *bool) callconv(.c) u16 {
     return ra8_fs_dir_next(@ptrCast(@alignCast(state.?)), @ptrCast(@alignCast(out)), out_entry);
 }
-fn nativeDirClose(state: H) callconv(.c) c_int {
+fn nativeDirClose(state: H) callconv(.c) u16 {
     return ra8_fs_dir_close(@ptrCast(@alignCast(state.?)));
 }
-fn nativeUnlink(mount: H, path: Path) callconv(.c) c_int {
+fn nativeUnlink(mount: H, path: Path) callconv(.c) u16 {
     return ra8_fs_unlink(mount, path);
 }
-fn nativeRename(mount: H, old_path: Path, new_path: Path) callconv(.c) c_int {
+fn nativeRename(mount: H, old_path: Path, new_path: Path) callconv(.c) u16 {
     return ra8_fs_rename(mount, old_path, new_path);
 }
-fn nativeMkdir(mount: H, path: Path) callconv(.c) c_int {
+fn nativeMkdir(mount: H, path: Path) callconv(.c) u16 {
     return ra8_fs_mkdir(mount, path);
 }
-fn nativeRmdir(mount: H, path: Path) callconv(.c) c_int {
+fn nativeRmdir(mount: H, path: Path) callconv(.c) u16 {
     return ra8_fs_rmdir(mount, path);
 }
-fn nativeFreeSpace(mount: H, out: *anyopaque) callconv(.c) c_int {
+fn nativeFreeSpace(mount: H, out: *anyopaque) callconv(.c) u16 {
     return ra8_fs_free_space(mount, out);
 }
 
@@ -238,7 +238,7 @@ const fmt_exfat = Format{ .name = "exfat", .caps = nativeCaps(exfat_max_name_utf
 var reg: [max_formats]*const Format = undefined;
 var count: usize = 0;
 
-fn validateDirCursorCaps(f: *const Format) c_int {
+fn validateDirCursorCaps(f: *const Format) u16 {
     const a = f.caps.directory_workspace_align;
     if (f.ops.dir_open == null or f.ops.dir_next == null or f.ops.dir_close == null) return err_invalid_arg;
     if (f.caps.directory_workspace_bytes == 0 or f.caps.max_open_directories == 0) return err_invalid_arg;
@@ -247,7 +247,7 @@ fn validateDirCursorCaps(f: *const Format) c_int {
 }
 
 /// Each advertised capability needs the operation that provides it.
-fn validateSingleOpCaps(f: *const Format) c_int {
+fn validateSingleOpCaps(f: *const Format) u16 {
     const c = f.caps;
     const o = f.ops;
     if (c.supports_streaming_write and o.write == null) return err_invalid_arg;
@@ -259,7 +259,7 @@ fn validateSingleOpCaps(f: *const Format) c_int {
     return ok;
 }
 
-fn validateCaps(f: *const Format) c_int {
+fn validateCaps(f: *const Format) u16 {
     if (f.caps.supports_dir_cursor) {
         const e = validateDirCursorCaps(f);
         if (e != ok) return logged(e, "dir-cursor capability mismatch");
@@ -270,13 +270,13 @@ fn validateCaps(f: *const Format) c_int {
     return ok;
 }
 
-fn requireOp(raw: ?*const anyopaque, comptime message: [*:0]const u8) c_int {
+fn requireOp(raw: ?*const anyopaque, comptime message: [*:0]const u8) u16 {
     return if (raw == null) nullPtr(message) else ok;
 }
 
-fn validateRequiredOps(f: *const Format) c_int {
+fn validateRequiredOps(f: *const Format) u16 {
     const o = f.ops;
-    const group1 = [_]c_int{
+    const group1 = [_]u16{
         requireOp(o.probe, "probe must not be nullptr"),
         requireOp(o.mount, "mount must not be nullptr"),
         requireOp(o.unmount, "unmount must not be nullptr"),
@@ -293,7 +293,7 @@ fn validateRequiredOps(f: *const Format) c_int {
     return ok;
 }
 
-pub export fn ra8_io_fsfmt_init() c_int {
+pub export fn ra8_io_fsfmt_init() u16 {
     count = 0;
     var e = ra8_io_fsfmt_register(&fmt_exfat);
     if (e != ok) return logged(e, "register exfat");
@@ -302,7 +302,7 @@ pub export fn ra8_io_fsfmt_init() c_int {
     return ok;
 }
 
-pub export fn ra8_io_fsfmt_register(fmt: ?*const Format) c_int {
+pub export fn ra8_io_fsfmt_register(fmt: ?*const Format) u16 {
     const f = fmt orelse return nullPtr("fmt must not be nullptr");
     if (f.name == null) return nullPtr("fmt->name must not be nullptr");
     if (@intFromPtr(f.ops) == 0) return nullPtr("fmt->ops must not be nullptr");
@@ -316,7 +316,7 @@ pub export fn ra8_io_fsfmt_register(fmt: ?*const Format) c_int {
     return ok;
 }
 
-pub export fn ra8_io_fsfmt_get_builtin(fs_type: c_int, out: ?*?*const Format) c_int {
+pub export fn ra8_io_fsfmt_get_builtin(fs_type: c_int, out: ?*?*const Format) u16 {
     const o = out orelse return nullPtr("out must not be nullptr");
     if (fs_type == fs_type_exfat) {
         o.* = &fmt_exfat;
@@ -331,7 +331,7 @@ pub export fn ra8_io_fsfmt_get_builtin(fs_type: c_int, out: ?*?*const Format) c_
 
 const ProbeFn = *align(1) const fn (*const anyopaque) callconv(.c) bool;
 
-pub export fn ra8_io_fsfmt_probe(backend: ?*const anyopaque, out: ?*?*const Format) c_int {
+pub export fn ra8_io_fsfmt_probe(backend: ?*const anyopaque, out: ?*?*const Format) u16 {
     const b = backend orelse return nullPtr("backend must not be nullptr");
     const o = out orelse return nullPtr("out must not be nullptr");
     for (reg[0..count]) |f| {

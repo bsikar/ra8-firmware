@@ -16,9 +16,9 @@ const tag = "ra8_io_blockdev_xspi";
 
 /// ra8_err_t values this unit returns (ra8_err.h).
 pub const ok = blockdev.ok;
-pub const err_invalid_arg: c_int = 0x103;
-pub const err_not_supported: c_int = 0x107;
-pub const err_out_of_range: c_int = 0x208;
+pub const err_invalid_arg: u16 = 0x103;
+pub const err_not_supported: u16 = 0x107;
+pub const err_out_of_range: u16 = 0x208;
 pub const err_null_ptr = blockdev.err_null_ptr;
 
 pub const Caps = blockdev.Caps;
@@ -54,12 +54,12 @@ comptime {
     if (sector_bytes != blocks_per_sector * block_bytes) @compileError("xspi sector geometry drifted");
 }
 
-extern fn ra8_xspi_flash_read(instance: u8, flash_addr: u32, buf: ?[*]u8, len: u32) c_int;
-extern fn ra8_xspi_flash_program(instance: u8, flash_addr: u32, data: ?[*]const u8, len: u32) c_int;
-extern fn ra8_xspi_flash_erase_sector(instance: u8, flash_addr: u32) c_int;
+extern fn ra8_xspi_flash_read(instance: u8, flash_addr: u32, buf: ?[*]u8, len: u32) u16;
+extern fn ra8_xspi_flash_program(instance: u8, flash_addr: u32, data: ?[*]const u8, len: u32) u16;
+extern fn ra8_xspi_flash_erase_sector(instance: u8, flash_addr: u32) u16;
 extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
 
-fn nullPtr(message: [*:0]const u8) c_int {
+fn nullPtr(message: [*:0]const u8) u16 {
     ra8_log_emit_error(tag, message);
     return err_null_ptr;
 }
@@ -67,7 +67,7 @@ fn nullPtr(message: [*:0]const u8) c_int {
 /// Reject an out-of-range [lba, lba+count) block range. Split into two
 /// single-condition checks (no compound decision) so the bounds test needs no
 /// MC/DC vectors and never underflows block_count - count.
-fn bounds(st: *const State, lba: u32, count: u32) c_int {
+fn bounds(st: *const State, lba: u32, count: u32) u16 {
     if (count > st.block_count) return err_out_of_range;
     if (lba > st.block_count - count) return err_out_of_range;
     return ok;
@@ -79,7 +79,7 @@ var sector: [sector_bytes]u8 = undefined;
 
 /// Read len flash bytes at flash_addr, chunked to the HAL per-transfer limit;
 /// stops at the first non-ok HAL status.
-fn readChunked(instance: u8, flash_addr: u32, dst: [*]u8, len: u32) c_int {
+fn readChunked(instance: u8, flash_addr: u32, dst: [*]u8, len: u32) u16 {
     var done: u32 = 0;
     while (done < len) {
         const chunk = @min(len - done, max_xfer);
@@ -92,7 +92,7 @@ fn readChunked(instance: u8, flash_addr: u32, dst: [*]u8, len: u32) c_int {
 
 /// Program len flash bytes at flash_addr, chunked to the HAL per-transfer
 /// limit. The covering sector must already be erased to all-ones.
-fn programChunked(instance: u8, flash_addr: u32, src: [*]const u8, len: u32) c_int {
+fn programChunked(instance: u8, flash_addr: u32, src: [*]const u8, len: u32) u16 {
     var done: u32 = 0;
     while (done < len) {
         const chunk = @min(len - done, max_xfer);
@@ -107,7 +107,7 @@ fn programChunked(instance: u8, flash_addr: u32, src: [*]const u8, len: u32) c_i
 /// overlay the n_blocks touched blocks starting at first_blk from src, erase
 /// the sector to all-ones, then program the 4 KiB back. Keeps NOR's
 /// erase-before-program contract correct for arbitrary writes.
-fn writeOneSector(st: *const State, sector_lba: u32, first_blk: u32, n_blocks: u32, src: [*]const u8) c_int {
+fn writeOneSector(st: *const State, sector_lba: u32, first_blk: u32, n_blocks: u32, src: [*]const u8) u16 {
     const sec_addr = st.base_off + sector_lba * block_bytes;
     const r = readChunked(st.instance, sec_addr, &sector, sector_bytes);
     if (r != ok) return r;
@@ -119,7 +119,7 @@ fn writeOneSector(st: *const State, sector_lba: u32, first_blk: u32, n_blocks: u
     return programChunked(st.instance, sec_addr, &sector, sector_bytes);
 }
 
-fn read(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) callconv(.c) c_int {
+fn read(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) callconv(.c) u16 {
     const raw = ctx orelse return nullPtr("ctx must not be nullptr");
     const dst = buf orelse return nullPtr("buf must not be nullptr");
     const st: *const State = @ptrCast(@alignCast(raw));
@@ -128,7 +128,7 @@ fn read(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) callconv(.c) c_int 
     return readChunked(st.instance, st.base_off + lba * block_bytes, dst, count * block_bytes);
 }
 
-fn write(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) callconv(.c) c_int {
+fn write(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) callconv(.c) u16 {
     const raw = ctx orelse return nullPtr("ctx must not be nullptr");
     const src = buf orelse return nullPtr("buf must not be nullptr");
     const st: *const State = @ptrCast(@alignCast(raw));
@@ -157,7 +157,7 @@ fn write(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) callconv(.c)
 
 /// Erase sector-aligned count blocks at lba: both must be multiples of
 /// blocks_per_sector; each spanned sector is erased to all-ones via the HAL.
-fn erase(ctx: ?*anyopaque, lba: u32, count: u32) callconv(.c) c_int {
+fn erase(ctx: ?*anyopaque, lba: u32, count: u32) callconv(.c) u16 {
     const raw = ctx orelse return nullPtr("ctx must not be nullptr");
     const st: *const State = @ptrCast(@alignCast(raw));
     if (st.read_only) return err_not_supported;
@@ -175,7 +175,7 @@ fn erase(ctx: ?*anyopaque, lba: u32, count: u32) callconv(.c) c_int {
 
 /// Report the all-ones-erase NOR medium that must be erased before
 /// programming, with an 8-block (4 KiB) erase unit.
-fn getCaps(ctx: ?*const anyopaque, out: ?*Caps) callconv(.c) c_int {
+fn getCaps(ctx: ?*const anyopaque, out: ?*Caps) callconv(.c) u16 {
     const raw = ctx orelse return nullPtr("ctx must not be nullptr");
     const caps = out orelse return nullPtr("out must not be nullptr");
     const st: *const State = @ptrCast(@alignCast(raw));
@@ -203,7 +203,7 @@ const iface = Iface{
 /// Validate the window geometry: instance range, sector-aligned base offset,
 /// and a non-zero whole-sector block count. Split single-condition checks (no
 /// compound decision), matching the replaced C unit.
-fn checkGeom(instance: u8, base_off: u32, block_count: u32) c_int {
+fn checkGeom(instance: u8, base_off: u32, block_count: u32) u16 {
     if (instance >= instance_count) return err_invalid_arg;
     if (base_off % sector_bytes != 0) return err_invalid_arg;
     if (block_count == 0) return err_invalid_arg;
@@ -218,7 +218,7 @@ export fn ra8_io_blockdev_xspi_init(
     base_off: u32,
     block_count: u32,
     read_only: bool,
-) c_int {
+) u16 {
     const dev = bd orelse return nullPtr("bd must not be nullptr");
     const st = state orelse return nullPtr("state must not be nullptr");
     const g = checkGeom(instance, base_off, block_count);

@@ -8,9 +8,9 @@
 const tag = "ra8_io_log";
 
 /// ra8_err_t values this unit returns (ra8_err.h).
-pub const ok: c_int = 0;
-pub const err_not_initialized: c_int = 0x10F;
-pub const err_null_ptr: c_int = 0x504;
+pub const ok: u16 = 0;
+pub const err_not_initialized: u16 = 0x10F;
+pub const err_null_ptr: u16 = 0x504;
 
 /// ::ra8_io_stream_t: the bound vtable and its context, both private.
 pub const Stream = extern struct {
@@ -23,7 +23,7 @@ pub const ByteSink = *const fn (ctx: ?*anyopaque, byte: u8) callconv(.c) void;
 
 extern fn ra8_log_set_byte_sink(sink: ?ByteSink, ctx: ?*anyopaque) void;
 extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
-extern fn ra8_io_stream_write(s: *Stream, buf: [*]const u8, len: u32, out_written: ?*u32) c_int;
+extern fn ra8_io_stream_write(s: *Stream, buf: [*]const u8, len: u32, out_written: ?*u32) u16;
 
 /// Best-effort byte sink: a write error is dropped so a failing log
 /// destination never reaches the logging call site.
@@ -35,7 +35,7 @@ fn logByte(ctx: ?*anyopaque, byte: u8) callconv(.c) void {
 
 pub const sink: ByteSink = &logByte;
 
-export fn ra8_io_log_attach(s: ?*Stream) c_int {
+export fn ra8_io_log_attach(s: ?*Stream) u16 {
     const stream = s orelse {
         ra8_log_emit_error(tag, "s must not be nullptr");
         return err_null_ptr;
