@@ -12,9 +12,9 @@ const tag = "ra8_io_blockdev_mram";
 
 /// ra8_err_t values this unit returns (ra8_err.h).
 pub const ok = sdhi.ok;
-pub const err_invalid_arg: c_int = 0x103;
-pub const err_not_supported: c_int = 0x107;
-pub const err_out_of_range: c_int = 0x208;
+pub const err_invalid_arg: u16 = 0x103;
+pub const err_not_supported: u16 = 0x107;
+pub const err_out_of_range: u16 = 0x208;
 pub const err_null_ptr = sdhi.err_null_ptr;
 
 pub const Caps = sdhi.Caps;
@@ -39,22 +39,22 @@ pub const State = extern struct {
 };
 
 extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
-extern fn ra8_flash_extra_mram_write(mram_addr: u32, src: [*]const u8, len: u32) c_int;
-extern fn ra8_flash_extra_mram_erase(mram_addr: u32) c_int;
+extern fn ra8_flash_extra_mram_write(mram_addr: u32, src: [*]const u8, len: u32) u16;
+extern fn ra8_flash_extra_mram_erase(mram_addr: u32) u16;
 
-fn nullPtr(message: [*:0]const u8) c_int {
+fn nullPtr(message: [*:0]const u8) u16 {
     ra8_log_emit_error(tag, message);
     return err_null_ptr;
 }
 
-fn bounds(st: *const State, lba: u32, count: u32) c_int {
+fn bounds(st: *const State, lba: u32, count: u32) u16 {
     if (count > st.block_count) return err_out_of_range;
     if (lba > st.block_count - count) return err_out_of_range;
     return ok;
 }
 
 /// The window must be erase-block aligned and lie inside the extra region.
-pub fn windowOk(base: usize, block_count: u32) c_int {
+pub fn windowOk(base: usize, block_count: u32) u16 {
     const extra_end = extra_start + extra_size;
     const span = @as(usize, block_count) * block_bytes;
     if (base % erase_block_bytes != 0) return err_invalid_arg;
@@ -68,7 +68,7 @@ fn state(ctx: ?*anyopaque) ?*const State {
     return @ptrCast(@alignCast(ctx orelse return null));
 }
 
-fn read(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) callconv(.c) c_int {
+fn read(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) callconv(.c) u16 {
     const st = state(ctx) orelse return nullPtr("ctx must not be nullptr");
     const dst = buf orelse return nullPtr("buf must not be nullptr");
     const b = bounds(st, lba, count);
@@ -79,12 +79,12 @@ fn read(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) callconv(.c) c_int 
     return ok;
 }
 
-fn writable(st: *const State, lba: u32, count: u32) c_int {
+fn writable(st: *const State, lba: u32, count: u32) u16 {
     if (st.read_only) return err_not_supported;
     return bounds(st, lba, count);
 }
 
-fn write(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) callconv(.c) c_int {
+fn write(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) callconv(.c) u16 {
     const st = state(ctx) orelse return nullPtr("ctx must not be nullptr");
     const src = buf orelse return nullPtr("buf must not be nullptr");
     const b = writable(st, lba, count);
@@ -100,7 +100,7 @@ fn write(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) callconv(.c)
     return ok;
 }
 
-fn erase(ctx: ?*anyopaque, lba: u32, count: u32) callconv(.c) c_int {
+fn erase(ctx: ?*anyopaque, lba: u32, count: u32) callconv(.c) u16 {
     const st = state(ctx) orelse return nullPtr("ctx must not be nullptr");
     const b = writable(st, lba, count);
     if (b != ok) return b;
@@ -114,7 +114,7 @@ fn erase(ctx: ?*anyopaque, lba: u32, count: u32) callconv(.c) c_int {
     return ok;
 }
 
-fn getCaps(ctx: ?*const anyopaque, out: ?*Caps) callconv(.c) c_int {
+fn getCaps(ctx: ?*const anyopaque, out: ?*Caps) callconv(.c) u16 {
     const raw = ctx orelse return nullPtr("ctx must not be nullptr");
     const caps = out orelse return nullPtr("out must not be nullptr");
     const st: *const State = @ptrCast(@alignCast(raw));
@@ -145,7 +145,7 @@ pub export fn ra8_io_blockdev_mram_init(
     base_addr: usize,
     block_count: u32,
     read_only: bool,
-) c_int {
+) u16 {
     const device = bd orelse return nullPtr("bd must not be nullptr");
     const s = st orelse return nullPtr("state must not be nullptr");
     if (block_count < 1) return err_invalid_arg;

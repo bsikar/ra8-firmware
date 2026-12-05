@@ -13,7 +13,7 @@ const tag = "ra8_io_blockdev_cache";
 /// ra8_err_t values this unit returns (ra8_err.h).
 pub const ok = sdhi.ok;
 pub const err_null_ptr = sdhi.err_null_ptr;
-pub const err_invalid_size: c_int = 0x105;
+pub const err_invalid_size: u16 = 0x105;
 
 pub const Caps = sdhi.Caps;
 pub const Iface = sdhi.Iface;
@@ -45,22 +45,22 @@ comptime {
 
 extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
 extern fn ra8_log_emit_error_val(tag: [*:0]const u8, message: [*:0]const u8, value: u32) void;
-extern fn ra8_io_blockdev_read(bd: ?*const Device, lba: u32, count: u32, buf: ?[*]u8) c_int;
-extern fn ra8_io_blockdev_write(bd: ?*const Device, lba: u32, count: u32, buf: ?[*]const u8) c_int;
-extern fn ra8_io_blockdev_erase(bd: ?*const Device, lba: u32, count: u32) c_int;
-extern fn ra8_io_blockdev_get_caps(bd: ?*const Device, out: ?*Caps) c_int;
-extern fn ra8_io_blockdev_sync(bd: ?*const Device) c_int;
+extern fn ra8_io_blockdev_read(bd: ?*const Device, lba: u32, count: u32, buf: ?[*]u8) u16;
+extern fn ra8_io_blockdev_write(bd: ?*const Device, lba: u32, count: u32, buf: ?[*]const u8) u16;
+extern fn ra8_io_blockdev_erase(bd: ?*const Device, lba: u32, count: u32) u16;
+extern fn ra8_io_blockdev_get_caps(bd: ?*const Device, out: ?*Caps) u16;
+extern fn ra8_io_blockdev_sync(bd: ?*const Device) u16;
 
-fn nullPtr(message: [*:0]const u8) c_int {
+fn nullPtr(message: [*:0]const u8) u16 {
     ra8_log_emit_error(tag, message);
     return err_null_ptr;
 }
 
 /// RA8_RETURN_ON_ERROR's logging: the message, then "Error" with the code.
-fn logged(rc: c_int, message: [*:0]const u8) c_int {
+fn logged(rc: u16, message: [*:0]const u8) u16 {
     if (rc != ok) {
         ra8_log_emit_error(tag, message);
-        ra8_log_emit_error_val(tag, "Error", @bitCast(rc));
+        ra8_log_emit_error_val(tag, "Error", @as(u32, rc));
     }
     return rc;
 }
@@ -97,7 +97,7 @@ fn claim(st: *State, idx: u32, lba: u32) void {
     st.slots.?[idx] = .{ .lba = lba, .valid = true, .last_use = st.clock };
 }
 
-fn readBlock(st: *State, lba: u32, dst: []u8) c_int {
+fn readBlock(st: *State, lba: u32, dst: []u8) u16 {
     st.clock +%= 1;
     const hit = find(st, lba);
     if (hit != st.n_slots) {
@@ -115,7 +115,7 @@ fn readBlock(st: *State, lba: u32, dst: []u8) c_int {
     return ok;
 }
 
-fn writeBlock(st: *State, lba: u32, src: []const u8) c_int {
+fn writeBlock(st: *State, lba: u32, src: []const u8) u16 {
     const rc = ra8_io_blockdev_write(st.under, lba, 1, src.ptr);
     if (logged(rc, "backend write") != ok) return rc;
     st.clock +%= 1;
@@ -126,7 +126,7 @@ fn writeBlock(st: *State, lba: u32, src: []const u8) c_int {
     return ok;
 }
 
-fn cacheRead(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) callconv(.c) c_int {
+fn cacheRead(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) callconv(.c) u16 {
     const st: *State = @ptrCast(@alignCast(ctx orelse return nullPtr("ctx must not be nullptr")));
     const out = buf orelse return nullPtr("buf must not be nullptr");
     var i: u32 = 0;
@@ -138,7 +138,7 @@ fn cacheRead(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) callconv(.c) c
     return ok;
 }
 
-fn cacheWrite(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) callconv(.c) c_int {
+fn cacheWrite(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) callconv(.c) u16 {
     const st: *State = @ptrCast(@alignCast(ctx orelse return nullPtr("ctx must not be nullptr")));
     const in = buf orelse return nullPtr("buf must not be nullptr");
     var i: u32 = 0;
@@ -150,7 +150,7 @@ fn cacheWrite(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) callcon
     return ok;
 }
 
-fn cacheErase(ctx: ?*anyopaque, lba: u32, count: u32) callconv(.c) c_int {
+fn cacheErase(ctx: ?*anyopaque, lba: u32, count: u32) callconv(.c) u16 {
     const st: *State = @ptrCast(@alignCast(ctx orelse return nullPtr("ctx must not be nullptr")));
     const rc = ra8_io_blockdev_erase(st.under, lba, count);
     if (logged(rc, "backend erase") != ok) return rc;
@@ -161,13 +161,13 @@ fn cacheErase(ctx: ?*anyopaque, lba: u32, count: u32) callconv(.c) c_int {
     return ok;
 }
 
-fn cacheGetCaps(ctx: ?*const anyopaque, out: ?*Caps) callconv(.c) c_int {
+fn cacheGetCaps(ctx: ?*const anyopaque, out: ?*Caps) callconv(.c) u16 {
     const st: *const State = @ptrCast(@alignCast(ctx orelse return nullPtr("ctx must not be nullptr")));
     if (out == null) return nullPtr("out must not be nullptr");
     return ra8_io_blockdev_get_caps(st.under, out);
 }
 
-fn cacheSync(ctx: ?*anyopaque) callconv(.c) c_int {
+fn cacheSync(ctx: ?*anyopaque) callconv(.c) u16 {
     const st: *const State = @ptrCast(@alignCast(ctx orelse return nullPtr("ctx must not be nullptr")));
     return ra8_io_blockdev_sync(st.under);
 }
@@ -187,7 +187,7 @@ pub export fn ra8_io_blockdev_cache_init(
     data: ?[*]u8,
     slots: ?[*]Slot,
     n_slots: u32,
-) c_int {
+) u16 {
     const dev = bd orelse return nullPtr("bd must not be nullptr");
     const st = state orelse return nullPtr("state must not be nullptr");
     if (under == null) return nullPtr("under must not be nullptr");
@@ -201,7 +201,7 @@ pub export fn ra8_io_blockdev_cache_init(
     return ok;
 }
 
-pub export fn ra8_io_blockdev_cache_stats(state: ?*const State, out_hits: ?*u32, out_misses: ?*u32) c_int {
+pub export fn ra8_io_blockdev_cache_stats(state: ?*const State, out_hits: ?*u32, out_misses: ?*u32) u16 {
     const st = state orelse return nullPtr("state must not be nullptr");
     if (out_hits) |h| h.* = st.hits;
     if (out_misses) |m| m.* = st.misses;

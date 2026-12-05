@@ -10,9 +10,9 @@
 const tag = "ra8_io_blockdev_sdram";
 
 /// ra8_err_t values this unit returns (ra8_err.h).
-pub const ok: c_int = 0;
-pub const err_invalid_size: c_int = 0x105;
-pub const err_null_ptr: c_int = 0x504;
+pub const ok: u16 = 0;
+pub const err_invalid_size: u16 = 0x105;
+pub const err_null_ptr: u16 = 0x504;
 
 /// ra8_sdramc_regs.h: k_ra8_sdram_base_addr, k_ra8_sdram_size_bytes.
 pub const window_base: usize = 0x68000000;
@@ -28,18 +28,18 @@ comptime {
     if (max_blocks != 131072) @compileError("64 MiB / 512 must be 131072");
 }
 
-extern fn ra8_sdramc_init() c_int;
+extern fn ra8_sdramc_init() u16;
 extern fn ra8_io_blockdev_ram_init(
     bd: *anyopaque,
     state: *anyopaque,
     storage: [*]u8,
     block_count: u32,
     read_only: bool,
-) c_int;
+) u16;
 extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
 extern fn ra8_log_emit_error_val(tag: [*:0]const u8, message: [*:0]const u8, value: u32) void;
 
-export fn ra8_io_blockdev_sdram_init(bd: ?*anyopaque, state: ?*anyopaque, block_count: u32) c_int {
+export fn ra8_io_blockdev_sdram_init(bd: ?*anyopaque, state: ?*anyopaque, block_count: u32) u16 {
     const device = bd orelse {
         ra8_log_emit_error(tag, "bd must not be nullptr");
         return err_null_ptr;
@@ -53,7 +53,7 @@ export fn ra8_io_blockdev_sdram_init(bd: ?*anyopaque, state: ?*anyopaque, block_
     const rc = ra8_sdramc_init();
     if (rc != ok) {
         ra8_log_emit_error(tag, "sdram bring-up");
-        ra8_log_emit_error_val(tag, "Error", @bitCast(rc));
+        ra8_log_emit_error_val(tag, "Error", @as(u32, rc));
         return rc;
     }
     const window: [*]u8 = @ptrFromInt(window_base);

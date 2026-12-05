@@ -13,9 +13,9 @@ const tag = "ra8_io_blockdev_ram";
 
 /// ra8_err_t values this unit returns (ra8_err.h).
 pub const ok = sdhi.ok;
-pub const err_invalid_size: c_int = 0x105;
-pub const err_not_supported: c_int = 0x107;
-pub const err_out_of_range: c_int = 0x208;
+pub const err_invalid_size: u16 = 0x105;
+pub const err_not_supported: u16 = 0x107;
+pub const err_out_of_range: u16 = 0x208;
 pub const err_null_ptr = sdhi.err_null_ptr;
 
 pub const Caps = sdhi.Caps;
@@ -40,12 +40,12 @@ comptime {
 
 extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
 
-fn nullPtr(message: [*:0]const u8) c_int {
+fn nullPtr(message: [*:0]const u8) u16 {
     ra8_log_emit_error(tag, message);
     return err_null_ptr;
 }
 
-fn bounds(st: *const State, lba: u32, count: u32) c_int {
+fn bounds(st: *const State, lba: u32, count: u32) u16 {
     if (count > st.block_count) return err_out_of_range;
     if (lba > st.block_count - count) return err_out_of_range;
     return ok;
@@ -57,7 +57,7 @@ fn span(st: *const State, lba: u32, count: u32) []u8 {
     return st.storage.?[off .. off + n];
 }
 
-fn read(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) callconv(.c) c_int {
+fn read(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) callconv(.c) u16 {
     const raw = ctx orelse return nullPtr("ctx must not be nullptr");
     const dst = buf orelse return nullPtr("buf must not be nullptr");
     const st: *const State = @ptrCast(@alignCast(raw));
@@ -68,7 +68,7 @@ fn read(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) callconv(.c) c_int 
     return ok;
 }
 
-fn write(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) callconv(.c) c_int {
+fn write(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) callconv(.c) u16 {
     const raw = ctx orelse return nullPtr("ctx must not be nullptr");
     const src = buf orelse return nullPtr("buf must not be nullptr");
     const st: *const State = @ptrCast(@alignCast(raw));
@@ -80,7 +80,7 @@ fn write(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) callconv(.c)
     return ok;
 }
 
-fn erase(ctx: ?*anyopaque, lba: u32, count: u32) callconv(.c) c_int {
+fn erase(ctx: ?*anyopaque, lba: u32, count: u32) callconv(.c) u16 {
     const raw = ctx orelse return nullPtr("ctx must not be nullptr");
     const st: *const State = @ptrCast(@alignCast(raw));
     if (st.read_only) return err_not_supported;
@@ -90,7 +90,7 @@ fn erase(ctx: ?*anyopaque, lba: u32, count: u32) callconv(.c) c_int {
     return ok;
 }
 
-fn getCaps(ctx: ?*const anyopaque, out: ?*Caps) callconv(.c) c_int {
+fn getCaps(ctx: ?*const anyopaque, out: ?*Caps) callconv(.c) u16 {
     const raw = ctx orelse return nullPtr("ctx must not be nullptr");
     const caps = out orelse return nullPtr("out must not be nullptr");
     const st: *const State = @ptrCast(@alignCast(raw));
@@ -120,7 +120,7 @@ export fn ra8_io_blockdev_ram_init(
     storage: ?[*]u8,
     block_count: u32,
     read_only: bool,
-) c_int {
+) u16 {
     const device = bd orelse return nullPtr("bd must not be nullptr");
     const st = state orelse return nullPtr("state must not be nullptr");
     const bytes = storage orelse return nullPtr("storage must not be nullptr");

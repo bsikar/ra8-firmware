@@ -23,28 +23,28 @@ pub const channelOf = riic.channelOf;
 pub const channel_count: u8 = 1;
 
 extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
-extern fn ra8_i3c_write(channel: u8, addr: u8, data: ?[*]const u8, len: u32, restart: bool) c_int;
-extern fn ra8_i3c_read(channel: u8, addr: u8, buf: ?[*]u8, len: u32, restart: bool) c_int;
-extern fn ra8_i3c_transfer(channel: u8, addr: u8, wr: ?[*]const u8, wr_len: u32, rd: ?[*]u8, rd_len: u32) c_int;
+extern fn ra8_i3c_write(channel: u8, addr: u8, data: ?[*]const u8, len: u32, restart: bool) u16;
+extern fn ra8_i3c_read(channel: u8, addr: u8, buf: ?[*]u8, len: u32, restart: bool) u16;
+extern fn ra8_i3c_transfer(channel: u8, addr: u8, wr: ?[*]const u8, wr_len: u32, rd: ?[*]u8, rd_len: u32) u16;
 
 /// The facade's send_stop is the driver's restart inverted: a write that
 /// keeps the bus ends in a repeated START instead of a STOP.
-fn write(ctx: ?*anyopaque, addr: u8, data: ?[*]const u8, len: u32, send_stop: bool) callconv(.c) c_int {
+fn write(ctx: ?*anyopaque, addr: u8, data: ?[*]const u8, len: u32, send_stop: bool) callconv(.c) u16 {
     return ra8_i3c_write(channelOf(ctx), addr, data, len, !send_stop);
 }
 
 /// A facade read always ends the transaction, so it never asks for a restart.
-fn read(ctx: ?*anyopaque, addr: u8, data: ?[*]u8, len: u32) callconv(.c) c_int {
+fn read(ctx: ?*anyopaque, addr: u8, data: ?[*]u8, len: u32) callconv(.c) u16 {
     return ra8_i3c_read(channelOf(ctx), addr, data, len, false);
 }
 
-fn transfer(ctx: ?*anyopaque, addr: u8, wr: ?[*]const u8, wr_len: u32, rd: ?[*]u8, rd_len: u32) callconv(.c) c_int {
+fn transfer(ctx: ?*anyopaque, addr: u8, wr: ?[*]const u8, wr_len: u32, rd: ?[*]u8, rd_len: u32) callconv(.c) u16 {
     return ra8_i3c_transfer(channelOf(ctx), addr, wr, wr_len, rd, rd_len);
 }
 
 pub const iface = Iface{ .write = &write, .read = &read, .transfer = &transfer };
 
-export fn ra8_io_i2c_bus_bind_i3c_compat(bus: ?*Bus, channel: u8) c_int {
+export fn ra8_io_i2c_bus_bind_i3c_compat(bus: ?*Bus, channel: u8) u16 {
     const b = bus orelse {
         ra8_log_emit_error(tag, "bus must not be nullptr");
         return err_null_ptr;

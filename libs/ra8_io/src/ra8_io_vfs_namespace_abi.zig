@@ -13,14 +13,14 @@
 const tag = "ra8_io_vfs_namespace";
 
 /// ra8_err_t values this unit returns (ra8_err.h).
-pub const ok: c_int = 0;
-pub const err_no_mem: c_int = 0x102;
-pub const err_invalid_arg: c_int = 0x103;
-pub const err_invalid_state: c_int = 0x104;
-pub const err_not_found: c_int = 0x106;
-pub const err_not_supported: c_int = 0x107;
-pub const err_busy: c_int = 0x109;
-pub const err_null_ptr: c_int = 0x504;
+pub const ok: u16 = 0;
+pub const err_no_mem: u16 = 0x102;
+pub const err_invalid_arg: u16 = 0x103;
+pub const err_invalid_state: u16 = 0x104;
+pub const err_not_found: u16 = 0x106;
+pub const err_not_supported: u16 = 0x107;
+pub const err_busy: u16 = 0x109;
+pub const err_null_ptr: u16 = 0x504;
 
 /// k_ra8_io_vfs_name_max (ra8_io_vfs.h): mount name bytes incl NUL.
 pub const name_max: usize = 16;
@@ -80,13 +80,13 @@ pub const VfsStat = extern struct {
 
 pub const ListdirCb = *const fn (?[*:0]const u8, u8, u64, ?*anyopaque) callconv(.c) void;
 const Opaque = ?*const anyopaque;
-pub const StatFn = *const fn (?*anyopaque, [*:0]const u8, *FsStat) callconv(.c) c_int;
-pub const ListdirFn = *const fn (?*anyopaque, [*:0]const u8, ListdirCb, ?*anyopaque) callconv(.c) c_int;
-pub const DirOpenFn = *const fn (?*anyopaque, [*:0]const u8, *anyopaque, u32) callconv(.c) c_int;
-pub const DirNextFn = *const fn (?*anyopaque, *anyopaque, *bool) callconv(.c) c_int;
-pub const DirCloseFn = *const fn (?*anyopaque) callconv(.c) c_int;
-pub const PathFn = *const fn (?*anyopaque, [*:0]const u8) callconv(.c) c_int;
-pub const RenameFn = *const fn (?*anyopaque, [*:0]const u8, [*:0]const u8) callconv(.c) c_int;
+pub const StatFn = *const fn (?*anyopaque, [*:0]const u8, *FsStat) callconv(.c) u16;
+pub const ListdirFn = *const fn (?*anyopaque, [*:0]const u8, ListdirCb, ?*anyopaque) callconv(.c) u16;
+pub const DirOpenFn = *const fn (?*anyopaque, [*:0]const u8, *anyopaque, u32) callconv(.c) u16;
+pub const DirNextFn = *const fn (?*anyopaque, *anyopaque, *bool) callconv(.c) u16;
+pub const DirCloseFn = *const fn (?*anyopaque) callconv(.c) u16;
+pub const PathFn = *const fn (?*anyopaque, [*:0]const u8) callconv(.c) u16;
+pub const RenameFn = *const fn (?*anyopaque, [*:0]const u8, [*:0]const u8) callconv(.c) u16;
 
 /// Mirror of ra8_io_fsfmt_ops_t, in header order.
 pub const Ops = extern struct {
@@ -154,18 +154,18 @@ extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
 extern fn ra8_log_emit_error_val(tag: [*:0]const u8, message: [*:0]const u8, value: u32) void;
 extern fn priv_ra8_io_vfs_streq(a: [*:0]const u8, b: [*:0]const u8) bool;
 extern fn priv_ra8_io_vfs_find(name: [*:0]const u8, out_index: ?*u8) ?*Slot;
-extern fn priv_ra8_io_vfs_split(path: [*:0]const u8, out_name: [*]u8, out_sub: *?[*:0]const u8) c_int;
-extern fn priv_ra8_io_vfs_resolve(path: [*:0]const u8, out_slot: *?*Slot, out_index: ?*u8, out_sub: *?[*:0]const u8) c_int;
+extern fn priv_ra8_io_vfs_split(path: [*:0]const u8, out_name: [*]u8, out_sub: *?[*:0]const u8) u16;
+extern fn priv_ra8_io_vfs_resolve(path: [*:0]const u8, out_slot: *?*Slot, out_index: ?*u8, out_sub: *?[*:0]const u8) u16;
 
-fn nullPtr(message: [*:0]const u8) c_int {
+fn nullPtr(message: [*:0]const u8) u16 {
     ra8_log_emit_error(tag, message);
     return err_null_ptr;
 }
 
 /// RA8_RETURN_ON_ERROR's log: the message, then the code.
-fn logged(rc: c_int, message: [*:0]const u8) c_int {
+fn logged(rc: u16, message: [*:0]const u8) u16 {
     ra8_log_emit_error(tag, message);
-    ra8_log_emit_error_val(tag, "Error", @bitCast(rc));
+    ra8_log_emit_error_val(tag, "Error", @as(u32, rc));
     return rc;
 }
 
@@ -173,7 +173,7 @@ fn logged(rc: c_int, message: [*:0]const u8) c_int {
 const Target = struct { slot: *Slot, sub: [*:0]const u8 };
 
 /// Resolve, logging like RA8_RETURN_ON_ERROR when `log` is set.
-fn resolve(path: [*:0]const u8, out: *Target, log: bool) c_int {
+fn resolve(path: [*:0]const u8, out: *Target, log: bool) u16 {
     var slot: ?*Slot = null;
     var sub: ?[*:0]const u8 = null;
     const rc = priv_ra8_io_vfs_resolve(path, &slot, null, &sub);
@@ -184,7 +184,7 @@ fn resolve(path: [*:0]const u8, out: *Target, log: bool) c_int {
 
 /// Shared path for unlink/mkdir/rmdir: refuse read-only mounts, a missing
 /// capability, or a missing op, then dispatch.
-fn mutatePath(path: ?[*:0]const u8, comptime op: []const u8, comptime cap: ?[]const u8) c_int {
+fn mutatePath(path: ?[*:0]const u8, comptime op: []const u8, comptime cap: ?[]const u8) u16 {
     const p = path orelse return nullPtr("path must not be nullptr");
     var t: Target = undefined;
     const rc = resolve(p, &t, true);
@@ -196,19 +196,19 @@ fn mutatePath(path: ?[*:0]const u8, comptime op: []const u8, comptime cap: ?[]co
     return f(t.slot.mount_ctx, t.sub);
 }
 
-pub export fn ra8_io_vfs_unlink(path: ?[*:0]const u8) callconv(.c) c_int {
+pub export fn ra8_io_vfs_unlink(path: ?[*:0]const u8) callconv(.c) u16 {
     return mutatePath(path, "unlink", null);
 }
 
-pub export fn ra8_io_vfs_mkdir(path: ?[*:0]const u8) callconv(.c) c_int {
+pub export fn ra8_io_vfs_mkdir(path: ?[*:0]const u8) callconv(.c) u16 {
     return mutatePath(path, "mkdir", "supports_mkdir");
 }
 
-pub export fn ra8_io_vfs_rmdir(path: ?[*:0]const u8) callconv(.c) c_int {
+pub export fn ra8_io_vfs_rmdir(path: ?[*:0]const u8) callconv(.c) u16 {
     return mutatePath(path, "rmdir", "supports_rmdir");
 }
 
-pub export fn ra8_io_vfs_rename(old_path: ?[*:0]const u8, new_path: ?[*:0]const u8) callconv(.c) c_int {
+pub export fn ra8_io_vfs_rename(old_path: ?[*:0]const u8, new_path: ?[*:0]const u8) callconv(.c) u16 {
     const old = old_path orelse return nullPtr("old_path must not be nullptr");
     const new = new_path orelse return nullPtr("new_path must not be nullptr");
     var old_name: [name_max]u8 = undefined;
@@ -227,7 +227,7 @@ pub export fn ra8_io_vfs_rename(old_path: ?[*:0]const u8, new_path: ?[*:0]const 
     return f(slot.mount_ctx, old_sub.?, new_sub.?);
 }
 
-pub export fn ra8_io_vfs_stat(path: ?[*:0]const u8, out: ?*VfsStat) callconv(.c) c_int {
+pub export fn ra8_io_vfs_stat(path: ?[*:0]const u8, out: ?*VfsStat) callconv(.c) u16 {
     const p = path orelse return nullPtr("path must not be nullptr");
     const o = out orelse return nullPtr("out must not be nullptr");
     o.* = .{};
@@ -250,7 +250,7 @@ pub export fn ra8_io_vfs_stat(path: ?[*:0]const u8, out: ?*VfsStat) callconv(.c)
     return ok;
 }
 
-pub export fn ra8_io_vfs_listdir(path: ?[*:0]const u8, cb: ?ListdirCb, ctx: ?*anyopaque) callconv(.c) c_int {
+pub export fn ra8_io_vfs_listdir(path: ?[*:0]const u8, cb: ?ListdirCb, ctx: ?*anyopaque) callconv(.c) u16 {
     const p = path orelse return nullPtr("path must not be nullptr");
     const callback = cb orelse return nullPtr("cb must not be nullptr");
     var t: Target = undefined;
@@ -264,7 +264,7 @@ pub export fn ra8_io_vfs_dir_requirements(
     out_bytes: ?*u32,
     out_align: ?*u8,
     out_max_open: ?*u16,
-) callconv(.c) c_int {
+) callconv(.c) u16 {
     const p = path orelse return err_null_ptr;
     const bytes = out_bytes orelse return err_null_ptr;
     const alignment = out_align orelse return err_null_ptr;
@@ -288,7 +288,7 @@ pub export fn ra8_io_vfs_dir_open(
     directory: ?*Dir,
     workspace: ?*anyopaque,
     workspace_bytes: u32,
-) callconv(.c) c_int {
+) callconv(.c) u16 {
     const p = path orelse return err_null_ptr;
     const dir = directory orelse return err_null_ptr;
     const ws = workspace orelse return err_null_ptr;
@@ -308,7 +308,7 @@ pub export fn ra8_io_vfs_dir_open(
     return ok;
 }
 
-pub export fn ra8_io_vfs_dir_next(directory: ?*Dir, out: ?*anyopaque, out_entry: ?*bool) callconv(.c) c_int {
+pub export fn ra8_io_vfs_dir_next(directory: ?*Dir, out: ?*anyopaque, out_entry: ?*bool) callconv(.c) u16 {
     const dir = directory orelse return err_null_ptr;
     const o = out orelse return err_null_ptr;
     const entry = out_entry orelse return err_null_ptr;
@@ -319,7 +319,7 @@ pub export fn ra8_io_vfs_dir_next(directory: ?*Dir, out: ?*anyopaque, out_entry:
     return fmt.ops.dir_next.?(dir.state, o, entry);
 }
 
-pub export fn ra8_io_vfs_dir_close(directory: ?*Dir) callconv(.c) c_int {
+pub export fn ra8_io_vfs_dir_close(directory: ?*Dir) callconv(.c) u16 {
     const dir = directory orelse return err_null_ptr;
     const fmt = dir.format orelse return err_invalid_state;
     if (!dir.is_open) return err_invalid_state;

@@ -13,7 +13,7 @@ const tag = "ra8_io_blockdev_vsource";
 
 /// ra8_err_t values this unit returns (ra8_err.h).
 pub const ok = blockdev.ok;
-pub const err_out_of_range: c_int = 0x208;
+pub const err_out_of_range: u16 = 0x208;
 pub const err_null_ptr = blockdev.err_null_ptr;
 
 pub const Device = blockdev.Device;
@@ -34,9 +34,9 @@ comptime {
 }
 
 extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
-extern fn ra8_io_blockdev_read(bd: ?*const Device, lba: u32, count: u32, buf: ?[*]u8) c_int;
+extern fn ra8_io_blockdev_read(bd: ?*const Device, lba: u32, count: u32, buf: ?[*]u8) u16;
 
-fn nullPtr(message: [*:0]const u8) c_int {
+fn nullPtr(message: [*:0]const u8) u16 {
     ra8_log_emit_error(tag, message);
     return err_null_ptr;
 }
@@ -51,13 +51,13 @@ const Cursor = struct {
 };
 
 /// Read one sector at `lba` into the context bounce buffer.
-fn readSector(ctx: *Ctx, lba: u32) c_int {
+fn readSector(ctx: *Ctx, lba: u32) u16 {
     return ra8_io_blockdev_read(ctx.bd, lba, 1, &ctx.scratch);
 }
 
 /// Read the sector at `lba` into the bounce buffer, then copy `n` bytes
 /// starting at `in_block` of that sector into `dst`.
-fn copySlice(ctx: *Ctx, lba: u32, in_block: u32, n: u32, dst: [*]u8) c_int {
+fn copySlice(ctx: *Ctx, lba: u32, in_block: u32, n: u32, dst: [*]u8) u16 {
     const err = readSector(ctx, lba);
     if (err != ok) return err;
     const from = ctx.scratch[in_block .. in_block + n];
@@ -69,7 +69,7 @@ fn copySlice(ctx: *Ctx, lba: u32, in_block: u32, n: u32, dst: [*]u8) c_int {
 /// sector boundary, copy the partial leading sector through the bounce buffer
 /// and advance the cursor past it, clamped so a sub-sector request never
 /// copies past `cur.remain`.
-fn readHead(ctx: *Ctx, cur: *Cursor) c_int {
+fn readHead(ctx: *Ctx, cur: *Cursor) u16 {
     const head_in_block: u32 = @intCast(cur.cur % block_bytes);
     if (head_in_block == 0) return ok;
     var head_n: u32 = @intCast(block_bytes - @as(u64, head_in_block));
@@ -85,7 +85,7 @@ fn readHead(ctx: *Ctx, cur: *Cursor) c_int {
 /// Service the aligned middle: read every whole sector that fits in the
 /// remaining length straight into the caller buffer with no intermediate
 /// copy, then advance the cursor past them.
-fn readMiddle(ctx: *Ctx, cur: *Cursor) c_int {
+fn readMiddle(ctx: *Ctx, cur: *Cursor) u16 {
     const mid_blocks: u32 = @intCast(@as(u64, cur.remain) / block_bytes);
     if (mid_blocks == 0) return ok;
     const err = ra8_io_blockdev_read(ctx.bd, @truncate(cur.cur / block_bytes), mid_blocks, cur.out);
@@ -100,12 +100,12 @@ fn readMiddle(ctx: *Ctx, cur: *Cursor) c_int {
 /// Service the unaligned tail: copy any sub-sector remainder left after the
 /// aligned middle through the bounce buffer. The tail always starts on a
 /// sector boundary, so the in-block offset is zero.
-fn readTail(ctx: *Ctx, cur: *Cursor) c_int {
+fn readTail(ctx: *Ctx, cur: *Cursor) u16 {
     if (cur.remain == 0) return ok;
     return copySlice(ctx, @truncate(cur.cur / block_bytes), 0, cur.remain, cur.out);
 }
 
-export fn ra8_io_blockdev_vsource_init(ctx: ?*Ctx, bd: ?*const Device) c_int {
+export fn ra8_io_blockdev_vsource_init(ctx: ?*Ctx, bd: ?*const Device) u16 {
     if (ctx == null) return nullPtr("ctx must not be nullptr");
     if (bd == null) return nullPtr("bd must not be nullptr");
     ctx.?.bd = bd;
@@ -113,7 +113,7 @@ export fn ra8_io_blockdev_vsource_init(ctx: ?*Ctx, bd: ?*const Device) c_int {
     return ok;
 }
 
-export fn ra8_io_blockdev_vsource_read(ctx_v: ?*anyopaque, offset: u64, buf: ?[*]u8, len: u32) c_int {
+export fn ra8_io_blockdev_vsource_read(ctx_v: ?*anyopaque, offset: u64, buf: ?[*]u8, len: u32) u16 {
     if (ctx_v == null) return nullPtr("ctx must not be nullptr");
     const dst = buf orelse return nullPtr("buf must not be nullptr");
     const ctx: *Ctx = @ptrCast(@alignCast(ctx_v.?));
