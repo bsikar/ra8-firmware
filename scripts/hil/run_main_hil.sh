@@ -1,0 +1,200 @@
+#!/bin/bash -p
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Brighton Sikarskie
+# Acquire an exclusive BenchCI board lease, run jlink_memprobe and SWD post-run check, and release cleanly.
+set -euo pipefail
+
+script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+
+usage() {
+  cat <<'USAGE'
+Usage: run_main_hil.sh --board <id> --elf <path> --symbol <name> --why <reason> [options]
+  --board <id>             Target board ID (ek-ra8d2, fpb-ra8e1, fpb-ra4t1)
+  --elf <path>             Path to the EIL-produced firmware ELF
+  --symbol <name>          RAM counter symbol to probe
+  --why <reason>           Exclusive lease reason string
+  --min-advance <N>        Minimum expected u32 advance (default: 5)
+  --seconds <S>            Observation window in seconds (default: 3)
+  --lease-duration <dur>   BenchCI lease duration (default: 15m)
+  --class <ci|human|agent> BenchCI lease priority class (default: ci)
+  -h, --help               Show this help message
+USAGE
+}
+
+require_arg() {
+  if [ "$#" -lt 2 ] || [ -z "${2:-}" ]; then
+    echo "run_main_hil.sh: $1 requires a value" >&2
+    exit 2
+  fi
+}
+
+board=""
+elf=""
+symbol=""
+why=""
+min_advance="5"
+seconds="3"
+lease_duration="15m"
+lease_class="ci"
+benchci="${BENCHCI_BIN:-/usr/local/bin/benchci}"
+probe_script="${script_dir}/jlink_memprobe.sh"
+post_run_check="${RA8_HIL_POST_RUN_CHECK:-/usr/local/libexec/ra8ci-post-run-check.py}"
+deployment_file="${RA8_HIL_DEPLOYMENT_FILE:-/etc/ra8ci/deployment.yml}"
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+  -h | --help)
+    usage
+    exit 0
+    ;;
+  --board)
+    require_arg "$1" "${2:-}"
+    board="$2"
+    shift 2
+    ;;
+  --elf)
+    require_arg "$1" "${2:-}"
+    elf="$2"
+    shift 2
+    ;;
+  --symbol)
+    require_arg "$1" "${2:-}"
+    symbol="$2"
+    shift 2
+    ;;
+  --why)
+    require_arg "$1" "${2:-}"
+    why="$2"
+    shift 2
+    ;;
+  --min-advance)
+    require_arg "$1" "${2:-}"
+    min_advance="$2"
+    shift 2
+    ;;
+  --seconds)
+    require_arg "$1" "${2:-}"
+    seconds="$2"
+    shift 2
+    ;;
+  --lease-duration)
+    require_arg "$1" "${2:-}"
+    lease_duration="$2"
+    shift 2
+    ;;
+  --class)
+    require_arg "$1" "${2:-}"
+    lease_class="$2"
+    shift 2
+    ;;
+  *)
+    echo "run_main_hil.sh: unknown argument: $1" >&2
+    usage >&2
+    exit 2
+    ;;
+  esac
+done
+
+case "$board" in
+ek-ra8d2 | fpb-ra8e1 | fpb-ra4t1) ;;
+"")
+  echo "run_main_hil.sh: --board is required" >&2
+  exit 2
+  ;;
+*)
+  echo "run_main_hil.sh: unsupported board '$board'" >&2
+  exit 2
+  ;;
+esac
+
+if [ -z "$elf" ] || [ -z "$symbol" ] || [ -z "$why" ]; then
+  echo "run_main_hil.sh: --elf, --symbol, and --why are required" >&2
+  usage >&2
+  exit 2
+fi
+
+if [ ! -f "$elf" ]; then
+  echo "run_main_hil.sh: ELF not found: $elf" >&2
+  exit 1
+fi
+
+if [ ! -x "$benchci" ] && ! command -v "$benchci" >/dev/null 2>&1; then
+  echo "run_main_hil.sh: benchci executable not found: $benchci" >&2
+  exit 1
+fi
+
+if [ ! -x "$probe_script" ]; then
+  echo "run_main_hil.sh: probe script not executable: $probe_script" >&2
+  exit 1
+fi
+
+if [ ! -x "$post_run_check" ]; then
+  echo "run_main_hil.sh: post-run check script not executable: $post_run_check" >&2
+  exit 1
+fi
+
+if [ ! -f "$deployment_file" ]; then
+  echo "run_main_hil.sh: deployment file not found: $deployment_file" >&2
+  exit 1
+fi
+
+elf_sha256="$(sha256sum "$elf" | awk '{print $1}')"
+echo "==> Board: $board"
+echo "==> ELF: $elf"
+echo "==> elf_sha256=$elf_sha256"
+
+leased=0
+cleanup() {
+  local rc=$?
+  trap - EXIT INT TERM
+  if [ "$leased" -eq 1 ]; then
+    leased=0
+    echo "==> Releasing board lease: $board"
+    "$benchci" board free "$board" || true
+    echo "==> Post-free board status:"
+    "$benchci" board status "$board" || true
+  fi
+  exit "$rc"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+is_yield_requested() {
+  local json="$1"
+  python3 -c 'import json, sys; d = json.load(sys.stdin); sys.exit(0 if (d.get("Phase") == "yield_requested" or d.get("phase") == "yield_requested" or d.get("yield_requested") is True) else 1)' >/dev/null 2>&1 <<<"$json"
+}
+
+acquire_lease() {
+  local take_out
+  echo "==> Acquiring exclusive board lease ($lease_class, $lease_duration): $board"
+  take_out="$("$benchci" board take "$board" --class "$lease_class" --why "$why" --duration "$lease_duration")"
+  leased=1
+  echo "==> Take response: $take_out"
+  echo "==> Claim receipt:"
+  "$benchci" board status "$board"
+}
+
+acquire_lease
+
+status_json="$("$benchci" board status "$board")"
+if is_yield_requested "$status_json"; then
+  echo "==> yield_requested observed before probe; checkpointing, freeing, and re-acquiring"
+  "$benchci" board checkpoint "$board" >/dev/null
+  "$benchci" board free "$board" >/dev/null
+  leased=0
+  acquire_lease
+fi
+
+echo "==> Running HIL memprobe: $board ($symbol, min_advance=$min_advance, seconds=$seconds)"
+probe_out="$("$probe_script" --board "$board" --hex "$elf" --symbol "$symbol" --min-advance "$min_advance" --seconds "$seconds")"
+printf '%s\n' "$probe_out"
+
+echo "==> Running SWD post-run check: $board"
+check_out="$("$post_run_check" check --board-id "$board" --deployment-file "$deployment_file" --mode swd --json)"
+printf '%s\n' "$check_out"
+
+"$benchci" board free "$board" >/dev/null
+leased=0
+echo "==> Post-free board status:"
+"$benchci" board status "$board"

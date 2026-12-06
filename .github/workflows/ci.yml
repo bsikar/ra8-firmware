@@ -71,6 +71,14 @@ jobs:
         with:
           submodules: recursive
       - run: benchci eil-ek-ra8d2
+      - name: Upload EIL blink ELF for HIL
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: hil-elf-ek-ra8d2
+          path: examples/ek_ra8d2/hw_validated/hil/blink/build/blink.elf
+          if-no-files-found: error
+          retention-days: 7
 
   eil-fpb-ra8e1:
     if: github.ref == 'refs/heads/dev' || github.base_ref == 'dev' || (github.ref == 'refs/heads/main' && github.event_name != 'pull_request')
@@ -81,6 +89,14 @@ jobs:
         with:
           submodules: recursive
       - run: benchci eil-fpb-ra8e1
+      - name: Upload EIL blink ELF for HIL
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: hil-elf-fpb-ra8e1
+          path: examples/fpb_ra8e1/blink_fpb_ra8e1/build/blink_fpb_ra8e1.elf
+          if-no-files-found: error
+          retention-days: 7
 
   eil-fpb-ra4t1:
     if: github.ref == 'refs/heads/dev' || github.base_ref == 'dev' || (github.ref == 'refs/heads/main' && github.event_name != 'pull_request')
@@ -91,36 +107,71 @@ jobs:
         with:
           submodules: recursive
       - run: benchci eil-fpb-ra4t1
+      - name: Upload EIL blink ELF for HIL
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: hil-elf-fpb-ra4t1
+          path: examples/fpb_ra4t1/blink_fpb_ra4t1/build/blink_fpb_ra4t1.elf
+          if-no-files-found: error
+          retention-days: 7
 
   hil-ek-ra8d2:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: eil-ek-ra8d2
-    runs-on: ra8ci-linux
+    runs-on: [self-hosted, ra8ci-hil]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - name: Download EIL blink ELF
+        uses: actions/download-artifact@v4
         with:
-          submodules: recursive
-      - run: benchci hil-ek-ra8d2
+          name: hil-elf-ek-ra8d2
+          path: .hil-artifact
+      - name: Run leased HIL probe and post-run check
+        run: >-
+          /bin/bash -p scripts/hil/run_main_hil.sh
+          --board ek-ra8d2
+          --elf .hil-artifact/blink.elf
+          --symbol g_blink_tick
+          --why "github main ${GITHUB_SHA} run ${GITHUB_RUN_ID}"
 
   hil-fpb-ra8e1:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: eil-fpb-ra8e1
-    runs-on: ra8ci-linux
+    runs-on: [self-hosted, ra8ci-hil]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - name: Download EIL blink ELF
+        uses: actions/download-artifact@v4
         with:
-          submodules: recursive
-      - run: benchci hil-fpb-ra8e1
+          name: hil-elf-fpb-ra8e1
+          path: .hil-artifact
+      - name: Run leased HIL probe and post-run check
+        run: >-
+          /bin/bash -p scripts/hil/run_main_hil.sh
+          --board fpb-ra8e1
+          --elf .hil-artifact/blink_fpb_ra8e1.elf
+          --symbol g_blink_fpb_ra8e1_tick
+          --why "github main ${GITHUB_SHA} run ${GITHUB_RUN_ID}"
 
   hil-fpb-ra4t1:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: eil-fpb-ra4t1
-    runs-on: ra8ci-linux
+    runs-on: [self-hosted, ra8ci-hil]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - name: Download EIL blink ELF
+        uses: actions/download-artifact@v4
         with:
-          submodules: recursive
-      - run: benchci hil-fpb-ra4t1
+          name: hil-elf-fpb-ra4t1
+          path: .hil-artifact
+      - name: Run leased HIL probe and post-run check
+        run: >-
+          /bin/bash -p scripts/hil/run_main_hil.sh
+          --board fpb-ra4t1
+          --elf .hil-artifact/blink_fpb_ra4t1.elf
+          --symbol g_blink_fpb_ra4t1_tick
+          --why "github main ${GITHUB_SHA} run ${GITHUB_RUN_ID}"
