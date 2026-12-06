@@ -27,6 +27,9 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
+# shellcheck source=scripts/lib/parallelism.sh
+. "$SCRIPT_DIR/../scripts/lib/parallelism.sh"
+
 MODE="fast"
 if [[ "${1:-}" == "--coverage" ]]; then
   MODE="coverage"
@@ -88,4 +91,20 @@ if [[ ! "$TEST_COUNT" =~ ^[0-9]+$ ]] || ((TEST_COUNT < MIN_TEST_COUNT)); then
 fi
 echo "    tests     : $TEST_COUNT (floor: $MIN_TEST_COUNT)"
 
-ctest --test-dir "$BUILD_DIR" --output-on-failure --timeout 60 "$@"
+CTEST_PARALLEL_ARGS=()
+has_parallel_flag=0
+for arg in "$@"; do
+  case "$arg" in
+    -j | -j* | --parallel | --parallel=*)
+      has_parallel_flag=1
+      break
+      ;;
+  esac
+done
+if ((has_parallel_flag == 0)); then
+  JOBS="$(ra8_max_jobs)"
+  CTEST_PARALLEL_ARGS=(--parallel "$JOBS")
+  echo "    jobs      : $JOBS"
+fi
+
+ctest --test-dir "$BUILD_DIR" --output-on-failure --timeout 60 "${CTEST_PARALLEL_ARGS[@]}" "$@"
