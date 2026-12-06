@@ -72,6 +72,35 @@ fi
 echo "==> ra8-firmware tests: running ($LABEL)"
 echo "    build dir : $BUILD_DIR"
 
+SCOPED_REGEX=""
+has_scoped_regex=0
+expect_regex_arg=0
+for arg in "$@"; do
+  if ((expect_regex_arg)); then
+    SCOPED_REGEX="$arg"
+    has_scoped_regex=1
+    expect_regex_arg=0
+    continue
+  fi
+  case "$arg" in
+    -R | --tests-regex)
+      expect_regex_arg=1
+      ;;
+    -R*)
+      SCOPED_REGEX="${arg#-R}"
+      has_scoped_regex=1
+      ;;
+    --tests-regex=*)
+      SCOPED_REGEX="${arg#--tests-regex=}"
+      has_scoped_regex=1
+      ;;
+  esac
+done
+if ((expect_regex_arg)); then
+  echo "error: -R / --tests-regex requires a regex argument" >&2
+  exit 2
+fi
+
 # CTest exits successfully when a configuration accidentally registers zero
 # tests.  It also stayed green when the application-test glob lost 36 suites
 # during the products-tier move.  Freeze the recovered population as a
@@ -81,15 +110,27 @@ echo "    build dir : $BUILD_DIR"
 # owning canonical executables; they are intentionally not standalone CTest
 # cases. The resulting clean macOS/Linux registration floor is 691; two
 # Linux-specific Alphabet Soup cases stay registered but disabled on macOS.
+# Scoped -R / --tests-regex invocations bypass the full-suite floor while still
+# requiring at least one matching CTest case.
 MIN_TEST_COUNT=691
-TEST_COUNT="$(ctest --test-dir "$BUILD_DIR" --show-only=json-v1 | python3 -c \
-  'import json, sys; print(len(json.load(sys.stdin).get("tests", [])))')"
-if [[ ! "$TEST_COUNT" =~ ^[0-9]+$ ]] || ((TEST_COUNT < MIN_TEST_COUNT)); then
-  echo "error: only $TEST_COUNT host test(s) registered; floor is $MIN_TEST_COUNT" >&2
-  echo "       a successful CTest run over a shrunken suite is not a valid result" >&2
-  exit 1
+if ((has_scoped_regex)) && [[ -n "$SCOPED_REGEX" ]]; then
+  MATCH_COUNT="$(ctest --test-dir "$BUILD_DIR" --show-only=json-v1 -R "$SCOPED_REGEX" | python3 -c \
+    'import json, sys; print(len(json.load(sys.stdin).get("tests", [])))')"
+  if [[ ! "$MATCH_COUNT" =~ ^[0-9]+$ ]] || ((MATCH_COUNT < 1)); then
+    echo "error: scoped CTest regex '$SCOPED_REGEX' matched 0 test(s)" >&2
+    exit 1
+  fi
+  echo "    tests     : $MATCH_COUNT matched (scoped regex; floor $MIN_TEST_COUNT bypassed)"
+else
+  TEST_COUNT="$(ctest --test-dir "$BUILD_DIR" --show-only=json-v1 | python3 -c \
+    'import json, sys; print(len(json.load(sys.stdin).get("tests", [])))')"
+  if [[ ! "$TEST_COUNT" =~ ^[0-9]+$ ]] || ((TEST_COUNT < MIN_TEST_COUNT)); then
+    echo "error: only $TEST_COUNT host test(s) registered; floor is $MIN_TEST_COUNT" >&2
+    echo "       a successful CTest run over a shrunken suite is not a valid result" >&2
+    exit 1
+  fi
+  echo "    tests     : $TEST_COUNT (floor: $MIN_TEST_COUNT)"
 fi
-echo "    tests     : $TEST_COUNT (floor: $MIN_TEST_COUNT)"
 
 CTEST_PARALLEL_ARGS=()
 has_parallel_flag=0
