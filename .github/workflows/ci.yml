@@ -2,22 +2,29 @@ name: benchci
 
 on:
   workflow_dispatch:
+  push:
+    branches: [dev, main]
+  pull_request:
+    branches: [dev]
 
 permissions:
   contents: read
 
 jobs:
   regen-drift:
-    runs-on: [self-hosted, ra8ci-linux]
+    if: github.ref == 'refs/heads/dev' || github.base_ref == 'dev'
+    runs-on: ra8ci-linux
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
+      - run: /bin/bash -p scripts/dev/setup_python.sh
       - run: benchci regen-drift
 
   host-builds:
-    runs-on: [self-hosted, ra8ci-linux]
+    if: github.ref == 'refs/heads/dev' || github.base_ref == 'dev'
+    runs-on: ra8ci-linux
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -26,7 +33,8 @@ jobs:
       - run: benchci host-builds
 
   build-examples-pr:
-    runs-on: [self-hosted, ra8ci-linux]
+    if: github.ref == 'refs/heads/dev' || github.base_ref == 'dev'
+    runs-on: ra8ci-linux
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -35,8 +43,9 @@ jobs:
       - run: benchci build-examples-pr
 
   build-cross:
-    runs-on: [self-hosted, ra8ci-linux]
-    timeout-minutes: 60
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ra8ci-linux
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
         with:
@@ -44,8 +53,9 @@ jobs:
       - run: benchci build-cross
 
   test-suites:
-    runs-on: [self-hosted, ra8ci-linux]
-    timeout-minutes: 45
+    if: github.ref == 'refs/heads/dev' || github.base_ref == 'dev' || (github.ref == 'refs/heads/main' && github.event_name != 'pull_request')
+    runs-on: ra8ci-linux
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
         with:
@@ -53,8 +63,9 @@ jobs:
       - run: benchci test-suites
 
   eil-ek-ra8d2:
-    runs-on: [self-hosted, ra8ci-linux]
-    timeout-minutes: 45
+    if: github.ref == 'refs/heads/dev' || github.base_ref == 'dev' || (github.ref == 'refs/heads/main' && github.event_name != 'pull_request')
+    runs-on: ra8ci-linux
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
         with:
@@ -62,7 +73,8 @@ jobs:
       - run: benchci eil-ek-ra8d2
 
   eil-fpb-ra8e1:
-    runs-on: [self-hosted, ra8ci-linux]
+    if: github.ref == 'refs/heads/dev' || github.base_ref == 'dev' || (github.ref == 'refs/heads/main' && github.event_name != 'pull_request')
+    runs-on: ra8ci-linux
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -71,7 +83,8 @@ jobs:
       - run: benchci eil-fpb-ra8e1
 
   eil-fpb-ra4t1:
-    runs-on: [self-hosted, ra8ci-linux]
+    if: github.ref == 'refs/heads/dev' || github.base_ref == 'dev' || (github.ref == 'refs/heads/main' && github.event_name != 'pull_request')
+    runs-on: ra8ci-linux
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -80,8 +93,9 @@ jobs:
       - run: benchci eil-fpb-ra4t1
 
   hil-ek-ra8d2:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: eil-ek-ra8d2
-    runs-on: [self-hosted, ra8ci-linux]
+    runs-on: ra8ci-linux
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -90,8 +104,9 @@ jobs:
       - run: benchci hil-ek-ra8d2
 
   hil-fpb-ra8e1:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: eil-fpb-ra8e1
-    runs-on: [self-hosted, ra8ci-linux]
+    runs-on: ra8ci-linux
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -100,8 +115,9 @@ jobs:
       - run: benchci hil-fpb-ra8e1
 
   hil-fpb-ra4t1:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: eil-fpb-ra4t1
-    runs-on: [self-hosted, ra8ci-linux]
+    runs-on: ra8ci-linux
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
