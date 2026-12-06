@@ -81,6 +81,19 @@ echo "    using CC=$CC CXX=$CXX"
 CMAKE_ARGS+=("-DCMAKE_C_COMPILER=$CC")
 CMAKE_ARGS+=("-DCMAKE_CXX_COMPILER=$CXX")
 
+# Prefer Ninja + lld on clean trees so 800+ unit-test binaries compile and link
+# in parallel without GNU Make / ld.bfd bottlenecks; keep Make-specific `-k`
+# only when building an existing Makefile tree without build.ninja.
+BUILD_TOOL_FLAGS=(-k)
+if command -v ninja >/dev/null 2>&1 && [[ ! -f "$BUILD_DIR/Makefile" || -f "$BUILD_DIR/build.ninja" ]]; then
+  CMAKE_ARGS+=(-G Ninja)
+  BUILD_TOOL_FLAGS=(-k 0)
+fi
+if command -v ld.lld >/dev/null 2>&1 && [[ "$(basename "$CC")" == clang* ]]; then
+  CMAKE_ARGS+=("-DCMAKE_EXE_LINKER_FLAGS_INIT=-fuse-ld=lld")
+  CMAKE_ARGS+=("-DCMAKE_SHARED_LINKER_FLAGS_INIT=-fuse-ld=lld")
+fi
+
 # Parallelism is the bounded canonical width (RA8_MAX_JOBS /
 # CMAKE_BUILD_PARALLEL_LEVEL / host core count), not a raw nproc, so N gate
 # jobs sharing one box do not each link across every core.
@@ -99,7 +112,7 @@ mkdir -p "$BUILD_DIR"
 # Keep going on compile errors: a red gate then reports EVERY failing TU in
 # one run instead of the first, so toolchain-specific -Wconversion sweeps
 # converge in a single iteration.
-"$CMAKE" --build "$BUILD_DIR" --parallel "$JOBS" -- -k
+"$CMAKE" --build "$BUILD_DIR" --parallel "$JOBS" -- "${BUILD_TOOL_FLAGS[@]}"
 
 echo ""
 echo "==> Build complete. Run with:"
