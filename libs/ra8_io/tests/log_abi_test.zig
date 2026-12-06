@@ -13,7 +13,7 @@ var installed_ctx: ?*anyopaque = null;
 var errors_logged: u32 = 0;
 var written: [8]u8 = undefined;
 var written_len: usize = 0;
-var write_status: c_int = log.ok;
+var write_status: u16 = log.ok;
 
 export fn ra8_log_set_byte_sink(sink: ?log.ByteSink, ctx: ?*anyopaque) void {
     installed_sink = sink;
@@ -25,29 +25,29 @@ export fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
 }
 
 // The archive root also emits the SDRAM block-device unit; satisfy its imports.
-export fn ra8_sdramc_init() c_int {
+export fn ra8_sdramc_init() u16 {
     return 0;
 }
 export fn ra8_log_emit_error_val(_: [*:0]const u8, _: [*:0]const u8, _: u32) void {}
 
 // The uart unit in the same archive needs these to link; unused here.
-export fn ra8_sci_write_polling(_: u8, _: [*]const u8, _: u32) c_int {
+export fn ra8_sci_write_polling(_: u8, _: [*]const u8, _: u32) u16 {
     return 0;
 }
-export fn ra8_sci_flush(_: u8) c_int {
+export fn ra8_sci_flush(_: u8) u16 {
     return 0;
 }
 
 // The usbcdc unit in the same archive needs this to link; unused here.
-export fn ra8_usb_pal_ep_send(_: u8, _: [*]const u8, _: u16) c_int {
+export fn ra8_usb_pal_ep_send(_: u8, _: [*]const u8, _: u16) u16 {
     return 0;
 }
 
-extern fn ra8_io_log_attach(s: ?*log.Stream) c_int;
+extern fn ra8_io_log_attach(s: ?*log.Stream) u16;
 extern fn ra8_io_log_detach() void;
 
 /// Capturing sink bound through the real ra8_io_stream_write.
-fn captureWrite(_: ?*anyopaque, buf: ?[*]const u8, len: u32, out_written: ?*u32) callconv(.c) c_int {
+fn captureWrite(_: ?*anyopaque, buf: ?[*]const u8, len: u32, out_written: ?*u32) callconv(.c) u16 {
     for (buf.?[0..len]) |byte| {
         written[written_len] = byte;
         written_len += 1;
@@ -123,85 +123,85 @@ test "detach clears the sink" {
     try std.testing.expect(installed_ctx == null);
 }
 
-const err_io: c_int = 0x10A;
+const err_io: u16 = 0x10A;
 
 // The spi_b unit in the same archive needs these to link; unused here.
-export fn ra8_spi_xfer8(_: u8, _: u8, _: ?*u8) c_int {
+export fn ra8_spi_xfer8(_: u8, _: u8, _: ?*u8) u16 {
     return 0;
 }
-export fn ra8_spi_write_read(_: u8, _: ?*const anyopaque, _: ?*anyopaque, _: u32, _: u8) c_int {
+export fn ra8_spi_write_read(_: u8, _: ?*const anyopaque, _: ?*anyopaque, _: u32, _: u8) u16 {
     return 0;
 }
-export fn ra8_spi_set_clock(_: u8, _: u32, _: u32) c_int {
+export fn ra8_spi_set_clock(_: u8, _: u32, _: u32) u16 {
     return 0;
 }
 
 // The sci_spi unit in the same archive needs these to link; unused here.
-export fn ra8_sci_spi_xfer8(_: u8, _: u8, _: ?*u8) c_int {
+export fn ra8_sci_spi_xfer8(_: u8, _: u8, _: ?*u8) u16 {
     return 0;
 }
-export fn ra8_sci_spi_xfer(_: u8, _: ?[*]const u8, _: ?[*]u8, _: u32) c_int {
+export fn ra8_sci_spi_xfer(_: u8, _: ?[*]const u8, _: ?[*]u8, _: u32) u16 {
     return 0;
 }
-export fn ra8_sci_spi_set_clock(_: u8, _: u32, _: u32) c_int {
+export fn ra8_sci_spi_set_clock(_: u8, _: u32, _: u32) u16 {
     return 0;
 }
 
 // The i2c_bus_riic unit in the same archive needs these to link; unused here.
-export fn ra8_i2c_write(_: u8, _: u8, _: ?[*]const u8, _: u32, _: bool) c_int {
+export fn ra8_i2c_write(_: u8, _: u8, _: ?[*]const u8, _: u32, _: bool) u16 {
     return 0;
 }
-export fn ra8_i2c_read(_: u8, _: u8, _: ?[*]u8, _: u32) c_int {
+export fn ra8_i2c_read(_: u8, _: u8, _: ?[*]u8, _: u32) u16 {
     return 0;
 }
-export fn ra8_i2c_transfer(_: u8, _: u8, _: ?[*]const u8, _: u32, _: ?[*]u8, _: u32) c_int {
+export fn ra8_i2c_transfer(_: u8, _: u8, _: ?[*]const u8, _: u32, _: ?[*]u8, _: u32) u16 {
     return 0;
 }
 
 // The i2c_bus_i3c_compat unit in the same archive needs these to link; unused here.
-export fn ra8_i3c_write(_: u8, _: u8, _: ?[*]const u8, _: u32, _: bool) c_int {
+export fn ra8_i3c_write(_: u8, _: u8, _: ?[*]const u8, _: u32, _: bool) u16 {
     return 0;
 }
-export fn ra8_i3c_read(_: u8, _: u8, _: ?[*]u8, _: u32, _: bool) c_int {
+export fn ra8_i3c_read(_: u8, _: u8, _: ?[*]u8, _: u32, _: bool) u16 {
     return 0;
 }
-export fn ra8_i3c_transfer(_: u8, _: u8, _: ?[*]const u8, _: u32, _: ?[*]u8, _: u32) c_int {
+export fn ra8_i3c_transfer(_: u8, _: u8, _: ?[*]const u8, _: u32, _: ?[*]u8, _: u32) u16 {
     return 0;
 }
 
 // The archive root also emits the SDHI block device (RA8FW-715).
-export fn ra8_sdcard_read_blocks(_: u32, _: [*]u8, _: u32) c_int {
+export fn ra8_sdcard_read_blocks(_: u32, _: [*]u8, _: u32) u16 {
     return 0;
 }
-export fn ra8_sdcard_write_blocks(_: u32, _: [*]const u8, _: u32) c_int {
+export fn ra8_sdcard_write_blocks(_: u32, _: [*]const u8, _: u32) u16 {
     return 0;
 }
-export fn ra8_sdcard_get_capacity(_: *u32) c_int {
+export fn ra8_sdcard_get_capacity(_: *u32) u16 {
     return 0;
 }
 
 // The blockdev_usbmsc unit in the same archive needs these to link; unused here.
-export fn ra8_usb_hmsc_read10(_: u8, _: u32, _: u16, _: ?[*]u8) c_int {
+export fn ra8_usb_hmsc_read10(_: u8, _: u32, _: u16, _: ?[*]u8) u16 {
     return 0;
 }
-export fn ra8_usb_hmsc_write10(_: u8, _: u32, _: u16, _: ?[*]const u8) c_int {
+export fn ra8_usb_hmsc_write10(_: u8, _: u32, _: u16, _: ?[*]const u8) u16 {
     return 0;
 }
-export fn ra8_usb_hmsc_read_capacity(_: u8, _: *u32, _: *u32) c_int {
+export fn ra8_usb_hmsc_read_capacity(_: u8, _: *u32, _: *u32) u16 {
     return 0;
 }
 
 // The archive root also emits the SPI-mode SD block device (RA8FW-718).
-export fn ra8_sdmmc_spi_read_blocks(_: u32, _: [*]u8, _: u32) c_int {
+export fn ra8_sdmmc_spi_read_blocks(_: u32, _: [*]u8, _: u32) u16 {
     return 0;
 }
-export fn ra8_sdmmc_spi_write_blocks(_: u32, _: [*]const u8, _: u32) c_int {
+export fn ra8_sdmmc_spi_write_blocks(_: u32, _: [*]const u8, _: u32) u16 {
     return 0;
 }
-export fn ra8_sdmmc_spi_erase_blocks(_: u32, _: u32) c_int {
+export fn ra8_sdmmc_spi_erase_blocks(_: u32, _: u32) u16 {
     return 0;
 }
-export fn ra8_sdmmc_spi_get_capacity(_: *u32) c_int {
+export fn ra8_sdmmc_spi_get_capacity(_: *u32) u16 {
     return 0;
 }
 
@@ -216,10 +216,10 @@ comptime {
 }
 
 // The archive root also emits the MRAM block device (RA8FW-726).
-export fn ra8_flash_extra_mram_write(_: u32, _: [*]const u8, _: u32) c_int {
+export fn ra8_flash_extra_mram_write(_: u32, _: [*]const u8, _: u32) u16 {
     return 0;
 }
-export fn ra8_flash_extra_mram_erase(_: u32) c_int {
+export fn ra8_flash_extra_mram_erase(_: u32) u16 {
     return 0;
 }
 

@@ -19,41 +19,41 @@ var errors_logged: u32 = 0;
 fn probe_op(_: *const anyopaque) callconv(.c) bool {
     return true;
 }
-fn stat_op(_: ?*anyopaque, _: [*:0]const u8, _: *ns.FsStat) callconv(.c) c_int {
+fn stat_op(_: ?*anyopaque, _: [*:0]const u8, _: *ns.FsStat) callconv(.c) u16 {
     return 0;
 }
-fn listdir_op(_: ?*anyopaque, _: [*:0]const u8, _: ns.ListdirCb, _: ?*anyopaque) callconv(.c) c_int {
+fn listdir_op(_: ?*anyopaque, _: [*:0]const u8, _: ns.ListdirCb, _: ?*anyopaque) callconv(.c) u16 {
     return 0;
 }
-fn mount_op(_: *const anyopaque, out: *?*anyopaque) callconv(.c) c_int {
+fn mount_op(_: *const anyopaque, out: *?*anyopaque) callconv(.c) u16 {
     out.* = &fake_ctx;
     return 0;
 }
-fn unmount_op(_: ?*anyopaque) callconv(.c) c_int {
+fn unmount_op(_: ?*anyopaque) callconv(.c) u16 {
     unmounts += 1;
     return 0;
 }
-fn open_op(_: ?*anyopaque, _: [*:0]const u8, _: u8, out: *?*anyopaque) callconv(.c) c_int {
+fn open_op(_: ?*anyopaque, _: [*:0]const u8, _: u8, out: *?*anyopaque) callconv(.c) u16 {
     out.* = &file_ctx;
     return 0;
 }
-fn ctx_op(ctx: ?*anyopaque) callconv(.c) c_int {
+fn ctx_op(ctx: ?*anyopaque) callconv(.c) u16 {
     std.debug.assert(ctx == @as(?*anyopaque, &file_ctx));
     return 0;
 }
-fn read_op(_: ?*anyopaque, _: *anyopaque, bytes: u32, out: *u32) callconv(.c) c_int {
+fn read_op(_: ?*anyopaque, _: *anyopaque, bytes: u32, out: *u32) callconv(.c) u16 {
     out.* = bytes / 2;
     return 0;
 }
-fn write_op(_: ?*anyopaque, _: *const anyopaque, bytes: u32) callconv(.c) c_int {
+fn write_op(_: ?*anyopaque, _: *const anyopaque, bytes: u32) callconv(.c) u16 {
     pos += bytes;
     return 0;
 }
-fn seek_op(_: ?*anyopaque, offset: u64) callconv(.c) c_int {
+fn seek_op(_: ?*anyopaque, offset: u64) callconv(.c) u16 {
     pos = offset;
     return 0;
 }
-fn query_op(_: ?*anyopaque, out: *u64) callconv(.c) c_int {
+fn query_op(_: ?*anyopaque, out: *u64) callconv(.c) u16 {
     out.* = pos;
     return 0;
 }
@@ -88,91 +88,91 @@ comptime {
 export fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
     errors_logged += 1;
 }
-export fn ra8_usb_hmsc_read10(_: u8, _: u32, _: u16, _: ?[*]u8) c_int {
+export fn ra8_usb_hmsc_read10(_: u8, _: u32, _: u16, _: ?[*]u8) u16 {
     return 0;
 }
-export fn ra8_usb_hmsc_write10(_: u8, _: u32, _: u16, _: ?[*]const u8) c_int {
+export fn ra8_usb_hmsc_write10(_: u8, _: u32, _: u16, _: ?[*]const u8) u16 {
     return 0;
 }
-export fn ra8_usb_hmsc_read_capacity(_: u8, _: *u32, _: *u32) c_int {
+export fn ra8_usb_hmsc_read_capacity(_: u8, _: *u32, _: *u32) u16 {
     return 0;
 }
 // The other units in the same archive need these to link; unused here.
 export fn ra8_log_set_byte_sink(_: ?io.log.ByteSink, _: ?*anyopaque) void {}
 export fn ra8_log_emit_error_val(_: [*:0]const u8, _: [*:0]const u8, _: u32) void {}
-export fn ra8_sci_write_polling(_: u8, _: [*]const u8, _: u32) c_int {
+export fn ra8_sci_write_polling(_: u8, _: [*]const u8, _: u32) u16 {
     return 0;
 }
-export fn ra8_sci_flush(_: u8) c_int {
+export fn ra8_sci_flush(_: u8) u16 {
     return 0;
 }
-export fn ra8_usb_pal_ep_send(_: u8, _: [*]const u8, _: u16) c_int {
+export fn ra8_usb_pal_ep_send(_: u8, _: [*]const u8, _: u16) u16 {
     return 0;
 }
-export fn ra8_sdramc_init() c_int {
+export fn ra8_sdramc_init() u16 {
     return 0;
 }
-export fn ra8_i2c_write(_: u8, _: u8, _: ?[*]const u8, _: u32, _: bool) c_int {
+export fn ra8_i2c_write(_: u8, _: u8, _: ?[*]const u8, _: u32, _: bool) u16 {
     return 0;
 }
-export fn ra8_i2c_read(_: u8, _: u8, _: ?[*]u8, _: u32) c_int {
+export fn ra8_i2c_read(_: u8, _: u8, _: ?[*]u8, _: u32) u16 {
     return 0;
 }
-export fn ra8_i2c_transfer(_: u8, _: u8, _: ?[*]const u8, _: u32, _: ?[*]u8, _: u32) c_int {
+export fn ra8_i2c_transfer(_: u8, _: u8, _: ?[*]const u8, _: u32, _: ?[*]u8, _: u32) u16 {
     return 0;
 }
-export fn ra8_spi_xfer8(_: u8, _: u8, _: ?*u8) c_int {
+export fn ra8_spi_xfer8(_: u8, _: u8, _: ?*u8) u16 {
     return 0;
 }
-export fn ra8_spi_write_read(_: u8, _: ?*const anyopaque, _: ?*anyopaque, _: u32, _: u8) c_int {
+export fn ra8_spi_write_read(_: u8, _: ?*const anyopaque, _: ?*anyopaque, _: u32, _: u8) u16 {
     return 0;
 }
-export fn ra8_spi_set_clock(_: u8, _: u32, _: u32) c_int {
+export fn ra8_spi_set_clock(_: u8, _: u32, _: u32) u16 {
     return 0;
 }
-export fn ra8_sci_spi_xfer8(_: u8, _: u8, _: ?*u8) c_int {
+export fn ra8_sci_spi_xfer8(_: u8, _: u8, _: ?*u8) u16 {
     return 0;
 }
-export fn ra8_sci_spi_xfer(_: u8, _: ?[*]const u8, _: ?[*]u8, _: u32) c_int {
+export fn ra8_sci_spi_xfer(_: u8, _: ?[*]const u8, _: ?[*]u8, _: u32) u16 {
     return 0;
 }
-export fn ra8_sci_spi_set_clock(_: u8, _: u32, _: u32) c_int {
+export fn ra8_sci_spi_set_clock(_: u8, _: u32, _: u32) u16 {
     return 0;
 }
-export fn ra8_i3c_write(_: u8, _: u8, _: ?[*]const u8, _: u32, _: bool) c_int {
+export fn ra8_i3c_write(_: u8, _: u8, _: ?[*]const u8, _: u32, _: bool) u16 {
     return 0;
 }
-export fn ra8_i3c_read(_: u8, _: u8, _: ?[*]u8, _: u32, _: bool) c_int {
+export fn ra8_i3c_read(_: u8, _: u8, _: ?[*]u8, _: u32, _: bool) u16 {
     return 0;
 }
-export fn ra8_i3c_transfer(_: u8, _: u8, _: ?[*]const u8, _: u32, _: ?[*]u8, _: u32) c_int {
+export fn ra8_i3c_transfer(_: u8, _: u8, _: ?[*]const u8, _: u32, _: ?[*]u8, _: u32) u16 {
     return 0;
 }
-export fn ra8_sdcard_read_blocks(_: u32, _: [*]u8, _: u32) c_int {
+export fn ra8_sdcard_read_blocks(_: u32, _: [*]u8, _: u32) u16 {
     return 0;
 }
-export fn ra8_sdcard_write_blocks(_: u32, _: [*]const u8, _: u32) c_int {
+export fn ra8_sdcard_write_blocks(_: u32, _: [*]const u8, _: u32) u16 {
     return 0;
 }
-export fn ra8_sdcard_get_capacity(_: *u32) c_int {
+export fn ra8_sdcard_get_capacity(_: *u32) u16 {
     return 0;
 }
-export fn ra8_sdmmc_spi_read_blocks(_: u32, _: [*]u8, _: u32) c_int {
+export fn ra8_sdmmc_spi_read_blocks(_: u32, _: [*]u8, _: u32) u16 {
     return 0;
 }
-export fn ra8_sdmmc_spi_write_blocks(_: u32, _: [*]const u8, _: u32) c_int {
+export fn ra8_sdmmc_spi_write_blocks(_: u32, _: [*]const u8, _: u32) u16 {
     return 0;
 }
-export fn ra8_sdmmc_spi_erase_blocks(_: u32, _: u32) c_int {
+export fn ra8_sdmmc_spi_erase_blocks(_: u32, _: u32) u16 {
     return 0;
 }
-export fn ra8_sdmmc_spi_get_capacity(_: *u32) c_int {
+export fn ra8_sdmmc_spi_get_capacity(_: *u32) u16 {
     return 0;
 }
-export fn ra8_flash_extra_mram_write(_: u32, _: [*]const u8, _: u32) c_int {
+export fn ra8_flash_extra_mram_write(_: u32, _: [*]const u8, _: u32) u16 {
     return 0;
 }
-export fn ra8_flash_extra_mram_erase(_: u32) c_int {
+export fn ra8_flash_extra_mram_erase(_: u32) u16 {
     return 0;
 }
 

@@ -10,7 +10,7 @@
 const io = @import("ra8_io");
 const fsfmt = io.fsfmt;
 
-const not_supported: c_int = 0x107;
+const not_supported: u16 = 0x107;
 
 /// The type ra8_fs_probe reports, or null for a failing probe.
 pub var probe_type: ?c_int = null;
@@ -26,45 +26,45 @@ pub fn reset() void {
 }
 
 pub const Exports = struct {
-    export fn ra8_fs_probe(_: *const anyopaque, out: *c_int) c_int {
+    export fn ra8_fs_probe(_: *const anyopaque, out: *c_int) u16 {
         out.* = probe_type orelse return not_supported;
         return 0;
     }
-    export fn ra8_fs_mount(_: *const anyopaque, _: *?*anyopaque) c_int {
+    export fn ra8_fs_mount(_: *const anyopaque, _: *?*anyopaque) u16 {
         return not_supported;
     }
-    export fn ra8_fs_unmount(_: ?*anyopaque) c_int {
+    export fn ra8_fs_unmount(_: ?*anyopaque) u16 {
         return not_supported;
     }
-    export fn ra8_fs_open(_: ?*anyopaque, _: [*:0]const u8, _: c_int, _: *?*anyopaque) c_int {
+    export fn ra8_fs_open(_: ?*anyopaque, _: [*:0]const u8, _: c_int, _: *?*anyopaque) u16 {
         return not_supported;
     }
-    export fn ra8_fs_close(_: ?*anyopaque) c_int {
+    export fn ra8_fs_close(_: ?*anyopaque) u16 {
         return not_supported;
     }
-    export fn ra8_fs_read(_: ?*anyopaque, _: *anyopaque, _: u32, _: *u32) c_int {
+    export fn ra8_fs_read(_: ?*anyopaque, _: *anyopaque, _: u32, _: *u32) u16 {
         return not_supported;
     }
-    export fn ra8_fs_write(_: ?*anyopaque, _: *const anyopaque, _: u32) c_int {
+    export fn ra8_fs_write(_: ?*anyopaque, _: *const anyopaque, _: u32) u16 {
         return not_supported;
     }
-    export fn ra8_fs_seek(_: ?*anyopaque, _: u64) c_int {
+    export fn ra8_fs_seek(_: ?*anyopaque, _: u64) u16 {
         return not_supported;
     }
-    export fn ra8_fs_tell(_: ?*const anyopaque, _: *u64) c_int {
+    export fn ra8_fs_tell(_: ?*const anyopaque, _: *u64) u16 {
         return not_supported;
     }
-    export fn ra8_fs_size(_: ?*const anyopaque, _: *u64) c_int {
+    export fn ra8_fs_size(_: ?*const anyopaque, _: *u64) u16 {
         return not_supported;
     }
-    export fn ra8_fs_stat(_: ?*anyopaque, _: [*:0]const u8, _: *anyopaque) c_int {
+    export fn ra8_fs_stat(_: ?*anyopaque, _: [*:0]const u8, _: *anyopaque) u16 {
         return not_supported;
     }
-    export fn ra8_fs_dir_open(_: ?*anyopaque, _: [*:0]const u8, dir: *fsfmt.FsDir) c_int {
+    export fn ra8_fs_dir_open(_: ?*anyopaque, _: [*:0]const u8, dir: *fsfmt.FsDir) u16 {
         dir.is_open = true;
         return 0;
     }
-    export fn ra8_fs_dir_next(_: *fsfmt.FsDir, out: *fsfmt.FsDirent, present: *bool) c_int {
+    export fn ra8_fs_dir_next(_: *fsfmt.FsDir, out: *fsfmt.FsDirent, present: *bool) u16 {
         present.* = dir_entries > 0;
         if (dir_entries == 0) return 0;
         dir_entries -= 1;
@@ -73,24 +73,24 @@ pub const Exports = struct {
         out.size_bytes = 7;
         return 0;
     }
-    export fn ra8_fs_dir_close(dir: *fsfmt.FsDir) c_int {
+    export fn ra8_fs_dir_close(dir: *fsfmt.FsDir) u16 {
         dir.is_open = false;
         dir_closes += 1;
         return 0;
     }
-    export fn ra8_fs_unlink(_: ?*anyopaque, _: [*:0]const u8) c_int {
+    export fn ra8_fs_unlink(_: ?*anyopaque, _: [*:0]const u8) u16 {
         return not_supported;
     }
-    export fn ra8_fs_rename(_: ?*anyopaque, _: [*:0]const u8, _: [*:0]const u8) c_int {
+    export fn ra8_fs_rename(_: ?*anyopaque, _: [*:0]const u8, _: [*:0]const u8) u16 {
         return not_supported;
     }
-    export fn ra8_fs_mkdir(_: ?*anyopaque, _: [*:0]const u8) c_int {
+    export fn ra8_fs_mkdir(_: ?*anyopaque, _: [*:0]const u8) u16 {
         return not_supported;
     }
-    export fn ra8_fs_rmdir(_: ?*anyopaque, _: [*:0]const u8) c_int {
+    export fn ra8_fs_rmdir(_: ?*anyopaque, _: [*:0]const u8) u16 {
         return not_supported;
     }
-    export fn ra8_fs_free_space(_: ?*anyopaque, _: *anyopaque) c_int {
+    export fn ra8_fs_free_space(_: ?*anyopaque, _: *anyopaque) u16 {
         return not_supported;
     }
 };

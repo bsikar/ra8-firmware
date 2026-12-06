@@ -12,8 +12,8 @@ const io = @import("ra8_io");
 const xspi = io.blockdev_xspi;
 const log = io.log;
 
-const err_io: c_int = 0x401;
-const err_timeout: c_int = 0x108;
+const err_io: u16 = 0x401;
+const err_timeout: u16 = 0x108;
 
 var errors_logged: u32 = 0;
 var reads: u32 = 0;
@@ -41,7 +41,7 @@ const flash_sectors: u32 = 4;
 const flash_bytes: u32 = flash_sectors * xspi.sector_bytes;
 var flash: [flash_bytes]u8 = undefined;
 
-export fn ra8_xspi_flash_read(instance: u8, flash_addr: u32, buf: ?[*]u8, len: u32) c_int {
+export fn ra8_xspi_flash_read(instance: u8, flash_addr: u32, buf: ?[*]u8, len: u32) u16 {
     _ = instance;
     reads += 1;
     if (fail_read_on == reads) return err_io;
@@ -50,7 +50,7 @@ export fn ra8_xspi_flash_read(instance: u8, flash_addr: u32, buf: ?[*]u8, len: u
     return xspi.ok;
 }
 
-export fn ra8_xspi_flash_program(instance: u8, flash_addr: u32, data: ?[*]const u8, len: u32) c_int {
+export fn ra8_xspi_flash_program(instance: u8, flash_addr: u32, data: ?[*]const u8, len: u32) u16 {
     _ = instance;
     programs += 1;
     if (fail_prog) return err_timeout;
@@ -62,7 +62,7 @@ export fn ra8_xspi_flash_program(instance: u8, flash_addr: u32, data: ?[*]const 
     return xspi.ok;
 }
 
-export fn ra8_xspi_flash_erase_sector(instance: u8, flash_addr: u32) c_int {
+export fn ra8_xspi_flash_erase_sector(instance: u8, flash_addr: u32) u16 {
     _ = instance;
     erases += 1;
     if (fail_erase) return err_timeout;
@@ -96,7 +96,7 @@ extern fn ra8_io_blockdev_xspi_init(
     base_off: u32,
     block_count: u32,
     read_only: bool,
-) c_int;
+) u16;
 
 test "init rejects null arguments with a log line each" {
     _ = try setup();

@@ -16,7 +16,7 @@ var errors_logged: u32 = 0;
 var calls: u32 = 0;
 var last_sub: [32]u8 = undefined;
 var last_new: [32]u8 = undefined;
-var stat_rc: c_int = 0;
+var stat_rc: u16 = 0;
 var fake_ctx: u8 = 0;
 
 fn remember(dst: *[32]u8, s: [*:0]const u8) void {
@@ -24,19 +24,19 @@ fn remember(dst: *[32]u8, s: [*:0]const u8) void {
     @memset(dst, 0);
     @memcpy(dst[0..n], s[0..n]);
 }
-fn path_op(ctx: ?*anyopaque, sub: [*:0]const u8) callconv(.c) c_int {
+fn path_op(ctx: ?*anyopaque, sub: [*:0]const u8) callconv(.c) u16 {
     std.debug.assert(ctx == @as(?*anyopaque, &fake_ctx));
     calls += 1;
     remember(&last_sub, sub);
     return 0;
 }
-fn rename_op(_: ?*anyopaque, old: [*:0]const u8, new: [*:0]const u8) callconv(.c) c_int {
+fn rename_op(_: ?*anyopaque, old: [*:0]const u8, new: [*:0]const u8) callconv(.c) u16 {
     calls += 1;
     remember(&last_sub, old);
     remember(&last_new, new);
     return 0;
 }
-fn stat_op(_: ?*anyopaque, sub: [*:0]const u8, out: *ns.FsStat) callconv(.c) c_int {
+fn stat_op(_: ?*anyopaque, sub: [*:0]const u8, out: *ns.FsStat) callconv(.c) u16 {
     remember(&last_sub, sub);
     if (stat_rc != 0) return stat_rc;
     out.size_bytes = 1234;
@@ -46,20 +46,20 @@ fn stat_op(_: ?*anyopaque, sub: [*:0]const u8, out: *ns.FsStat) callconv(.c) c_i
     out.is_directory = false;
     return 0;
 }
-fn listdir_op(_: ?*anyopaque, _: [*:0]const u8, cb: ns.ListdirCb, ctx: ?*anyopaque) callconv(.c) c_int {
+fn listdir_op(_: ?*anyopaque, _: [*:0]const u8, cb: ns.ListdirCb, ctx: ?*anyopaque) callconv(.c) u16 {
     cb("a.txt", 0x20, 5, ctx);
     return 0;
 }
-fn dir_open_op(_: ?*anyopaque, _: [*:0]const u8, _: *anyopaque, _: u32) callconv(.c) c_int {
+fn dir_open_op(_: ?*anyopaque, _: [*:0]const u8, _: *anyopaque, _: u32) callconv(.c) u16 {
     calls += 1;
     return 0;
 }
-fn dir_next_op(_: ?*anyopaque, out: *anyopaque, entry: *bool) callconv(.c) c_int {
+fn dir_next_op(_: ?*anyopaque, out: *anyopaque, entry: *bool) callconv(.c) u16 {
     @as([*]u8, @ptrCast(out))[0] = 'x';
     entry.* = true;
     return 0;
 }
-fn dir_close_op(_: ?*anyopaque) callconv(.c) c_int {
+fn dir_close_op(_: ?*anyopaque) callconv(.c) u16 {
     calls += 1;
     return 0;
 }
@@ -101,17 +101,17 @@ const rw_caps = ns.Caps{
 var format = ns.Format{ .name = "fake", .caps = rw_caps, .ops = &full_ops };
 
 /// The real mount table holds one mount, "sd", mounted through these fakes.
-fn mount_op(_: *const anyopaque, out: *?*anyopaque) callconv(.c) c_int {
+fn mount_op(_: *const anyopaque, out: *?*anyopaque) callconv(.c) u16 {
     out.* = &fake_ctx;
     return 0;
 }
-fn unmount_op(_: ?*anyopaque) callconv(.c) c_int {
+fn unmount_op(_: ?*anyopaque) callconv(.c) u16 {
     return 0;
 }
 fn probe_op(_: *const anyopaque) callconv(.c) bool {
     return true;
 }
-fn noop_op() callconv(.c) c_int {
+fn noop_op() callconv(.c) u16 {
     return 0;
 }
 comptime {
@@ -127,13 +127,13 @@ var backend: [5]usize = @splat(0);
 export fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
     errors_logged += 1;
 }
-export fn ra8_usb_hmsc_read10(_: u8, _: u32, _: u16, _: ?[*]u8) c_int {
+export fn ra8_usb_hmsc_read10(_: u8, _: u32, _: u16, _: ?[*]u8) u16 {
     return 0;
 }
-export fn ra8_usb_hmsc_write10(_: u8, _: u32, _: u16, _: ?[*]const u8) c_int {
+export fn ra8_usb_hmsc_write10(_: u8, _: u32, _: u16, _: ?[*]const u8) u16 {
     return 0;
 }
-export fn ra8_usb_hmsc_read_capacity(_: u8, _: *u32, _: *u32) c_int {
+export fn ra8_usb_hmsc_read_capacity(_: u8, _: *u32, _: *u32) u16 {
     return 0;
 }
 
@@ -166,7 +166,7 @@ test "path mutations dispatch the sub-path and log null paths" {
 
 test "a resolve failure is returned and logged with its code" {
     resetFakes();
-    try std.testing.expectEqual(@as(c_int, 0x106), ns.ra8_io_vfs_rmdir("zz:/d"));
+    try std.testing.expectEqual(@as(u16, 0x106), ns.ra8_io_vfs_rmdir("zz:/d"));
     try std.testing.expectEqual(@as(u32, 1), errors_logged);
 }
 
@@ -194,7 +194,7 @@ test "rename stays inside one mount" {
     try std.testing.expectEqual(ns.err_not_found, ns.ra8_io_vfs_rename("fl:/a", "fl:/b"));
     try std.testing.expectEqual(ns.err_null_ptr, ns.ra8_io_vfs_rename(null, "sd:/b"));
     try std.testing.expectEqual(ns.err_null_ptr, ns.ra8_io_vfs_rename("sd:/a", null));
-    try std.testing.expectEqual(@as(c_int, 0x103), ns.ra8_io_vfs_rename("sd", "sd:/b"));
+    try std.testing.expectEqual(@as(u16, 0x103), ns.ra8_io_vfs_rename("sd", "sd:/b"));
     try std.testing.expectEqual(@as(u32, 1), calls);
 }
 
@@ -212,7 +212,7 @@ test "stat copies the entry and reports a missing one as not existing" {
     try std.testing.expect(!st.exists);
     try std.testing.expectEqual(@as(u64, 0), st.size_bytes);
     stat_rc = 0x401;
-    try std.testing.expectEqual(@as(c_int, 0x401), ns.ra8_io_vfs_stat("sd:/a", &st));
+    try std.testing.expectEqual(@as(u16, 0x401), ns.ra8_io_vfs_stat("sd:/a", &st));
     try std.testing.expectEqual(ns.err_null_ptr, ns.ra8_io_vfs_stat("sd:/a", null));
 }
 
@@ -243,7 +243,7 @@ test "dir requirements report the format's cursor needs" {
     try std.testing.expectEqual(ns.err_not_supported, ns.ra8_io_vfs_dir_requirements("sd:/", &bytes, &alignment, &max_open));
     try std.testing.expectEqual(@as(u32, 0), bytes);
     try std.testing.expectEqual(ns.err_null_ptr, ns.ra8_io_vfs_dir_requirements("sd:/", null, &alignment, &max_open));
-    try std.testing.expectEqual(@as(c_int, 0x106), ns.ra8_io_vfs_dir_requirements("zz:/", &bytes, &alignment, &max_open));
+    try std.testing.expectEqual(@as(u16, 0x106), ns.ra8_io_vfs_dir_requirements("zz:/", &bytes, &alignment, &max_open));
     try std.testing.expectEqual(@as(u32, 0), errors_logged);
 }
 
@@ -278,87 +278,87 @@ test "a directory cursor opens, steps and closes" {
 
 // The other units in the same archive need these to link; unused here.
 export fn ra8_log_set_byte_sink(_: ?io.log.ByteSink, _: ?*anyopaque) void {}
-export fn ra8_sci_write_polling(_: u8, _: [*]const u8, _: u32) c_int {
+export fn ra8_sci_write_polling(_: u8, _: [*]const u8, _: u32) u16 {
     return 0;
 }
-export fn ra8_sci_flush(_: u8) c_int {
+export fn ra8_sci_flush(_: u8) u16 {
     return 0;
 }
-export fn ra8_usb_pal_ep_send(_: u8, _: [*]const u8, _: u16) c_int {
+export fn ra8_usb_pal_ep_send(_: u8, _: [*]const u8, _: u16) u16 {
     return 0;
 }
 export fn ra8_log_emit_error_val(_: [*:0]const u8, _: [*:0]const u8, _: u32) void {}
-export fn ra8_sdramc_init() c_int {
+export fn ra8_sdramc_init() u16 {
     return 0;
 }
 // The i2c_bus_riic unit in the same archive needs these to link; unused here.
-export fn ra8_i2c_write(_: u8, _: u8, _: ?[*]const u8, _: u32, _: bool) c_int {
+export fn ra8_i2c_write(_: u8, _: u8, _: ?[*]const u8, _: u32, _: bool) u16 {
     return 0;
 }
-export fn ra8_i2c_read(_: u8, _: u8, _: ?[*]u8, _: u32) c_int {
+export fn ra8_i2c_read(_: u8, _: u8, _: ?[*]u8, _: u32) u16 {
     return 0;
 }
-export fn ra8_i2c_transfer(_: u8, _: u8, _: ?[*]const u8, _: u32, _: ?[*]u8, _: u32) c_int {
+export fn ra8_i2c_transfer(_: u8, _: u8, _: ?[*]const u8, _: u32, _: ?[*]u8, _: u32) u16 {
     return 0;
 }
 // The SPI units in the same archive need these to link; unused here.
-export fn ra8_spi_xfer8(_: u8, _: u8, _: ?*u8) c_int {
+export fn ra8_spi_xfer8(_: u8, _: u8, _: ?*u8) u16 {
     return 0;
 }
-export fn ra8_spi_write_read(_: u8, _: ?*const anyopaque, _: ?*anyopaque, _: u32, _: u8) c_int {
+export fn ra8_spi_write_read(_: u8, _: ?*const anyopaque, _: ?*anyopaque, _: u32, _: u8) u16 {
     return 0;
 }
-export fn ra8_spi_set_clock(_: u8, _: u32, _: u32) c_int {
+export fn ra8_spi_set_clock(_: u8, _: u32, _: u32) u16 {
     return 0;
 }
-export fn ra8_sci_spi_xfer8(_: u8, _: u8, _: ?*u8) c_int {
+export fn ra8_sci_spi_xfer8(_: u8, _: u8, _: ?*u8) u16 {
     return 0;
 }
-export fn ra8_sci_spi_xfer(_: u8, _: ?[*]const u8, _: ?[*]u8, _: u32) c_int {
+export fn ra8_sci_spi_xfer(_: u8, _: ?[*]const u8, _: ?[*]u8, _: u32) u16 {
     return 0;
 }
-export fn ra8_sci_spi_set_clock(_: u8, _: u32, _: u32) c_int {
+export fn ra8_sci_spi_set_clock(_: u8, _: u32, _: u32) u16 {
     return 0;
 }
 // The i2c_bus_i3c_compat unit in the same archive needs these to link; unused here.
-export fn ra8_i3c_write(_: u8, _: u8, _: ?[*]const u8, _: u32, _: bool) c_int {
+export fn ra8_i3c_write(_: u8, _: u8, _: ?[*]const u8, _: u32, _: bool) u16 {
     return 0;
 }
-export fn ra8_i3c_read(_: u8, _: u8, _: ?[*]u8, _: u32, _: bool) c_int {
+export fn ra8_i3c_read(_: u8, _: u8, _: ?[*]u8, _: u32, _: bool) u16 {
     return 0;
 }
-export fn ra8_i3c_transfer(_: u8, _: u8, _: ?[*]const u8, _: u32, _: ?[*]u8, _: u32) c_int {
+export fn ra8_i3c_transfer(_: u8, _: u8, _: ?[*]const u8, _: u32, _: ?[*]u8, _: u32) u16 {
     return 0;
 }
 // The archive root also emits the SDHI block device (RA8FW-715).
-export fn ra8_sdcard_read_blocks(_: u32, _: [*]u8, _: u32) c_int {
+export fn ra8_sdcard_read_blocks(_: u32, _: [*]u8, _: u32) u16 {
     return 0;
 }
-export fn ra8_sdcard_write_blocks(_: u32, _: [*]const u8, _: u32) c_int {
+export fn ra8_sdcard_write_blocks(_: u32, _: [*]const u8, _: u32) u16 {
     return 0;
 }
-export fn ra8_sdcard_get_capacity(_: *u32) c_int {
+export fn ra8_sdcard_get_capacity(_: *u32) u16 {
     return 0;
 }
 
-export fn ra8_sdmmc_spi_read_blocks(_: u32, _: [*]u8, _: u32) c_int {
+export fn ra8_sdmmc_spi_read_blocks(_: u32, _: [*]u8, _: u32) u16 {
     return 0;
 }
-export fn ra8_sdmmc_spi_write_blocks(_: u32, _: [*]const u8, _: u32) c_int {
+export fn ra8_sdmmc_spi_write_blocks(_: u32, _: [*]const u8, _: u32) u16 {
     return 0;
 }
-export fn ra8_sdmmc_spi_erase_blocks(_: u32, _: u32) c_int {
+export fn ra8_sdmmc_spi_erase_blocks(_: u32, _: u32) u16 {
     return 0;
 }
-export fn ra8_sdmmc_spi_get_capacity(_: *u32) c_int {
+export fn ra8_sdmmc_spi_get_capacity(_: *u32) u16 {
     return 0;
 }
 
 // The archive root also emits the MRAM block device (RA8FW-726).
-export fn ra8_flash_extra_mram_write(_: u32, _: [*]const u8, _: u32) c_int {
+export fn ra8_flash_extra_mram_write(_: u32, _: [*]const u8, _: u32) u16 {
     return 0;
 }
-export fn ra8_flash_extra_mram_erase(_: u32) c_int {
+export fn ra8_flash_extra_mram_erase(_: u32) u16 {
     return 0;
 }
 
