@@ -23,16 +23,16 @@ var backend: [5]usize = @splat(0);
 fn probe_op(_: *const anyopaque) callconv(.c) bool {
     return true;
 }
-fn noop_op() callconv(.c) c_int {
+fn noop_op() callconv(.c) u16 {
     return 0;
 }
-fn path_op(_: ?*anyopaque, _: [*:0]const u8) callconv(.c) c_int {
+fn path_op(_: ?*anyopaque, _: [*:0]const u8) callconv(.c) u16 {
     return 0;
 }
-fn stat_op(_: ?*anyopaque, _: [*:0]const u8, _: *ns.FsStat) callconv(.c) c_int {
+fn stat_op(_: ?*anyopaque, _: [*:0]const u8, _: *ns.FsStat) callconv(.c) u16 {
     return 0;
 }
-fn listdir_op(_: ?*anyopaque, _: [*:0]const u8, _: ns.ListdirCb, _: ?*anyopaque) callconv(.c) c_int {
+fn listdir_op(_: ?*anyopaque, _: [*:0]const u8, _: ns.ListdirCb, _: ?*anyopaque) callconv(.c) u16 {
     return 0;
 }
 const base_ops = ns.Ops{
@@ -61,91 +61,91 @@ fn count_cb(name: ?[*:0]const u8, attr: u8, size: u64, _: ?*anyopaque) callconv(
 export fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
     errors_logged += 1;
 }
-export fn ra8_usb_hmsc_read10(_: u8, _: u32, _: u16, _: ?[*]u8) c_int {
+export fn ra8_usb_hmsc_read10(_: u8, _: u32, _: u16, _: ?[*]u8) u16 {
     return 0;
 }
-export fn ra8_usb_hmsc_write10(_: u8, _: u32, _: u16, _: ?[*]const u8) c_int {
+export fn ra8_usb_hmsc_write10(_: u8, _: u32, _: u16, _: ?[*]const u8) u16 {
     return 0;
 }
-export fn ra8_usb_hmsc_read_capacity(_: u8, _: *u32, _: *u32) c_int {
+export fn ra8_usb_hmsc_read_capacity(_: u8, _: *u32, _: *u32) u16 {
     return 0;
 }
 // The other units in the same archive need these to link; unused here.
 export fn ra8_log_set_byte_sink(_: ?io.log.ByteSink, _: ?*anyopaque) void {}
 export fn ra8_log_emit_error_val(_: [*:0]const u8, _: [*:0]const u8, _: u32) void {}
-export fn ra8_sci_write_polling(_: u8, _: [*]const u8, _: u32) c_int {
+export fn ra8_sci_write_polling(_: u8, _: [*]const u8, _: u32) u16 {
     return 0;
 }
-export fn ra8_sci_flush(_: u8) c_int {
+export fn ra8_sci_flush(_: u8) u16 {
     return 0;
 }
-export fn ra8_usb_pal_ep_send(_: u8, _: [*]const u8, _: u16) c_int {
+export fn ra8_usb_pal_ep_send(_: u8, _: [*]const u8, _: u16) u16 {
     return 0;
 }
-export fn ra8_sdramc_init() c_int {
+export fn ra8_sdramc_init() u16 {
     return 0;
 }
-export fn ra8_i2c_write(_: u8, _: u8, _: ?[*]const u8, _: u32, _: bool) c_int {
+export fn ra8_i2c_write(_: u8, _: u8, _: ?[*]const u8, _: u32, _: bool) u16 {
     return 0;
 }
-export fn ra8_i2c_read(_: u8, _: u8, _: ?[*]u8, _: u32) c_int {
+export fn ra8_i2c_read(_: u8, _: u8, _: ?[*]u8, _: u32) u16 {
     return 0;
 }
-export fn ra8_i2c_transfer(_: u8, _: u8, _: ?[*]const u8, _: u32, _: ?[*]u8, _: u32) c_int {
+export fn ra8_i2c_transfer(_: u8, _: u8, _: ?[*]const u8, _: u32, _: ?[*]u8, _: u32) u16 {
     return 0;
 }
-export fn ra8_spi_xfer8(_: u8, _: u8, _: ?*u8) c_int {
+export fn ra8_spi_xfer8(_: u8, _: u8, _: ?*u8) u16 {
     return 0;
 }
-export fn ra8_spi_write_read(_: u8, _: ?*const anyopaque, _: ?*anyopaque, _: u32, _: u8) c_int {
+export fn ra8_spi_write_read(_: u8, _: ?*const anyopaque, _: ?*anyopaque, _: u32, _: u8) u16 {
     return 0;
 }
-export fn ra8_spi_set_clock(_: u8, _: u32, _: u32) c_int {
+export fn ra8_spi_set_clock(_: u8, _: u32, _: u32) u16 {
     return 0;
 }
-export fn ra8_sci_spi_xfer8(_: u8, _: u8, _: ?*u8) c_int {
+export fn ra8_sci_spi_xfer8(_: u8, _: u8, _: ?*u8) u16 {
     return 0;
 }
-export fn ra8_sci_spi_xfer(_: u8, _: ?[*]const u8, _: ?[*]u8, _: u32) c_int {
+export fn ra8_sci_spi_xfer(_: u8, _: ?[*]const u8, _: ?[*]u8, _: u32) u16 {
     return 0;
 }
-export fn ra8_sci_spi_set_clock(_: u8, _: u32, _: u32) c_int {
+export fn ra8_sci_spi_set_clock(_: u8, _: u32, _: u32) u16 {
     return 0;
 }
-export fn ra8_i3c_write(_: u8, _: u8, _: ?[*]const u8, _: u32, _: bool) c_int {
+export fn ra8_i3c_write(_: u8, _: u8, _: ?[*]const u8, _: u32, _: bool) u16 {
     return 0;
 }
-export fn ra8_i3c_read(_: u8, _: u8, _: ?[*]u8, _: u32, _: bool) c_int {
+export fn ra8_i3c_read(_: u8, _: u8, _: ?[*]u8, _: u32, _: bool) u16 {
     return 0;
 }
-export fn ra8_i3c_transfer(_: u8, _: u8, _: ?[*]const u8, _: u32, _: ?[*]u8, _: u32) c_int {
+export fn ra8_i3c_transfer(_: u8, _: u8, _: ?[*]const u8, _: u32, _: ?[*]u8, _: u32) u16 {
     return 0;
 }
-export fn ra8_sdcard_read_blocks(_: u32, _: [*]u8, _: u32) c_int {
+export fn ra8_sdcard_read_blocks(_: u32, _: [*]u8, _: u32) u16 {
     return 0;
 }
-export fn ra8_sdcard_write_blocks(_: u32, _: [*]const u8, _: u32) c_int {
+export fn ra8_sdcard_write_blocks(_: u32, _: [*]const u8, _: u32) u16 {
     return 0;
 }
-export fn ra8_sdcard_get_capacity(_: *u32) c_int {
+export fn ra8_sdcard_get_capacity(_: *u32) u16 {
     return 0;
 }
-export fn ra8_sdmmc_spi_read_blocks(_: u32, _: [*]u8, _: u32) c_int {
+export fn ra8_sdmmc_spi_read_blocks(_: u32, _: [*]u8, _: u32) u16 {
     return 0;
 }
-export fn ra8_sdmmc_spi_write_blocks(_: u32, _: [*]const u8, _: u32) c_int {
+export fn ra8_sdmmc_spi_write_blocks(_: u32, _: [*]const u8, _: u32) u16 {
     return 0;
 }
-export fn ra8_sdmmc_spi_erase_blocks(_: u32, _: u32) c_int {
+export fn ra8_sdmmc_spi_erase_blocks(_: u32, _: u32) u16 {
     return 0;
 }
-export fn ra8_sdmmc_spi_get_capacity(_: *u32) c_int {
+export fn ra8_sdmmc_spi_get_capacity(_: *u32) u16 {
     return 0;
 }
-export fn ra8_flash_extra_mram_write(_: u32, _: [*]const u8, _: u32) c_int {
+export fn ra8_flash_extra_mram_write(_: u32, _: [*]const u8, _: u32) u16 {
     return 0;
 }
-export fn ra8_flash_extra_mram_erase(_: u32) c_int {
+export fn ra8_flash_extra_mram_erase(_: u32) u16 {
     return 0;
 }
 
@@ -201,7 +201,7 @@ test "the registry holds eight formats" {
     try std.testing.expectEqual(ns.err_no_mem, fsfmt.ra8_io_fsfmt_register(&fake));
 }
 
-fn expectRefused(rc: c_int, f: ns.Format) !void {
+fn expectRefused(rc: u16, f: ns.Format) !void {
     try reset();
     try std.testing.expectEqual(rc, fsfmt.ra8_io_fsfmt_register(&f));
     try std.testing.expect(errors_logged > 0 or rc == ns.err_invalid_arg);
@@ -262,7 +262,7 @@ test "the built-in dir_open needs room for a whole cursor" {
     try std.testing.expectEqual(ns.ok, ops.dir_close.?(&state));
     try std.testing.expect(!state.is_open);
     var mount: ?*anyopaque = null;
-    const mount_fn: *align(1) const fn (*const anyopaque, *?*anyopaque) callconv(.c) c_int = @ptrCast(ops.mount.?);
+    const mount_fn: *align(1) const fn (*const anyopaque, *?*anyopaque) callconv(.c) u16 = @ptrCast(ops.mount.?);
     try std.testing.expectEqual(ns.err_not_supported, mount_fn(&backend, &mount));
 }
 

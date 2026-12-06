@@ -36,10 +36,10 @@ extern fn ra8_io_blockdev_ram_init(
     storage: ?[*]u8,
     block_count: u32,
     read_only: bool,
-) c_int;
+) u16;
 
-extern fn ra8_io_blockdev_vsource_init(ctx: ?*vsource.Ctx, bd: ?*const vsource.Device) c_int;
-extern fn ra8_io_blockdev_vsource_read(ctx: ?*anyopaque, offset: u64, buf: ?[*]u8, len: u32) c_int;
+extern fn ra8_io_blockdev_vsource_init(ctx: ?*vsource.Ctx, bd: ?*const vsource.Device) u16;
+extern fn ra8_io_blockdev_vsource_read(ctx: ?*anyopaque, offset: u64, buf: ?[*]u8, len: u32) u16;
 
 const blocks: u32 = 8;
 var disk: [blocks * 512]u8 = undefined;
