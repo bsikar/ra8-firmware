@@ -151,5 +151,5 @@ function(ra8_add_zig_library)
             "${ZIG_EXECUTABLE}" build test --cache-dir "${_ra8_local_cache}"
     WORKING_DIRECTORY "${RA8_ZIG_ZIG_ROOT}"
   )
-  set_tests_properties(${RA8_ZIG_NAME}_zig_tests PROPERTIES TIMEOUT 180)
+  set_tests_properties(${RA8_ZIG_NAME}_zig_tests PROPERTIES TIMEOUT 300 RESOURCE_LOCK zig_build_test)
 endfunction()
