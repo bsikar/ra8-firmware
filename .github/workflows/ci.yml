@@ -1,3 +1,4 @@
+---
 name: benchci
 
 on:
@@ -6,6 +7,10 @@ on:
     branches: [dev, main]
   pull_request:
     branches: [dev]
+
+concurrency:
+  group: benchci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
@@ -53,24 +58,40 @@ jobs:
       - run: benchci build-cross
 
   test-suites:
-    if: github.ref == 'refs/heads/dev' || github.base_ref == 'dev' || (github.ref == 'refs/heads/main' && github.event_name != 'pull_request')
+    if: >-
+      github.ref == 'refs/heads/dev' || github.base_ref == 'dev' ||
+      (github.ref == 'refs/heads/main' && github.event_name != 'pull_request')
     runs-on: ra8ci-linux
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
-      - run: benchci test-suites
+      - name: Run affected or full host tests
+        if: github.event_name == 'pull_request'
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: /bin/bash -p scripts/ci/run_affected_gate.sh test-suites "$PR_BASE_SHA"
+      - if: github.event_name != 'pull_request'
+        run: benchci test-suites
 
   eil-ek-ra8d2:
-    if: github.ref == 'refs/heads/dev' || github.base_ref == 'dev' || (github.ref == 'refs/heads/main' && github.event_name != 'pull_request')
+    if: >-
+      github.ref == 'refs/heads/dev' || github.base_ref == 'dev' ||
+      (github.ref == 'refs/heads/main' && github.event_name != 'pull_request')
     runs-on: ra8ci-linux
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
-      - run: benchci eil-ek-ra8d2
+      - name: Run affected or full EIL (ek-ra8d2)
+        if: github.event_name == 'pull_request'
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: /bin/bash -p scripts/ci/run_affected_gate.sh eil-ek-ra8d2 "$PR_BASE_SHA"
+      - if: github.event_name != 'pull_request'
+        run: benchci eil-ek-ra8d2
       - name: Upload EIL blink ELF for HIL
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
@@ -81,14 +102,22 @@ jobs:
           retention-days: 7
 
   eil-fpb-ra8e1:
-    if: github.ref == 'refs/heads/dev' || github.base_ref == 'dev' || (github.ref == 'refs/heads/main' && github.event_name != 'pull_request')
+    if: >-
+      github.ref == 'refs/heads/dev' || github.base_ref == 'dev' ||
+      (github.ref == 'refs/heads/main' && github.event_name != 'pull_request')
     runs-on: ra8ci-linux
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
-      - run: benchci eil-fpb-ra8e1
+      - name: Run affected or full EIL (fpb-ra8e1)
+        if: github.event_name == 'pull_request'
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: /bin/bash -p scripts/ci/run_affected_gate.sh eil-fpb-ra8e1 "$PR_BASE_SHA"
+      - if: github.event_name != 'pull_request'
+        run: benchci eil-fpb-ra8e1
       - name: Upload EIL blink ELF for HIL
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
@@ -99,14 +128,22 @@ jobs:
           retention-days: 7
 
   eil-fpb-ra4t1:
-    if: github.ref == 'refs/heads/dev' || github.base_ref == 'dev' || (github.ref == 'refs/heads/main' && github.event_name != 'pull_request')
+    if: >-
+      github.ref == 'refs/heads/dev' || github.base_ref == 'dev' ||
+      (github.ref == 'refs/heads/main' && github.event_name != 'pull_request')
     runs-on: ra8ci-linux
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
-      - run: benchci eil-fpb-ra4t1
+      - name: Run affected or full EIL (fpb-ra4t1)
+        if: github.event_name == 'pull_request'
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: /bin/bash -p scripts/ci/run_affected_gate.sh eil-fpb-ra4t1 "$PR_BASE_SHA"
+      - if: github.event_name != 'pull_request'
+        run: benchci eil-fpb-ra4t1
       - name: Upload EIL blink ELF for HIL
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4

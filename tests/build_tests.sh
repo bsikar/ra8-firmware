@@ -18,8 +18,9 @@
 #
 # Usage:
 #
-#     tests/build_tests.sh                # fast unit-test build
-#     tests/build_tests.sh --coverage     # MC/DC-instrumented build
+#     tests/build_tests.sh                      # fast full unit-test build
+#     tests/build_tests.sh --coverage           # MC/DC-instrumented build
+#     tests/build_tests.sh --targets t1 t2 ...  # scoped CMake target build
 #
 # Environment overrides:
 #     CMAKE   -- cmake binary (default: cmake on PATH)
@@ -41,13 +42,30 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CMAKE="${CMAKE:-cmake}"
 
 MODE="fast"
-if [[ "${1:-}" == "--coverage" ]]; then
-  MODE="coverage"
-  shift
-elif [[ "${1:-}" == "--ubsan" ]]; then
-  MODE="ubsan"
-  shift
-fi
+TARGETS=()
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --coverage)
+      MODE="coverage"
+      shift
+      ;;
+    --ubsan)
+      MODE="ubsan"
+      shift
+      ;;
+    --targets)
+      shift
+      while [[ $# -gt 0 && "$1" != --* ]]; do
+        TARGETS+=("$1")
+        shift
+      done
+      ;;
+    *)
+      echo "usage: tests/build_tests.sh [--coverage|--ubsan] [--targets <t1> [t2 ...]]" >&2
+      exit 2
+      ;;
+  esac
+done
 
 OS_SUFFIX=""
 if [ "$(uname -s)" = "Linux" ]; then
@@ -103,6 +121,12 @@ echo "==> ra8-firmware tests: building ($LABEL)"
 echo "    build dir : $BUILD_DIR"
 echo "    jobs      : $JOBS"
 
+TARGET_ARGS=()
+if ((${#TARGETS[@]} > 0)); then
+  TARGET_ARGS=(--target "${TARGETS[@]}")
+  echo "    targets   : ${TARGETS[*]}"
+fi
+
 mkdir -p "$BUILD_DIR"
 
 "$CMAKE" -B "$BUILD_DIR" -S "$SCRIPT_DIR" \
@@ -112,7 +136,8 @@ mkdir -p "$BUILD_DIR"
 # Keep going on compile errors: a red gate then reports EVERY failing TU in
 # one run instead of the first, so toolchain-specific -Wconversion sweeps
 # converge in a single iteration.
-"$CMAKE" --build "$BUILD_DIR" --parallel "$JOBS" -- "${BUILD_TOOL_FLAGS[@]}"
+"$CMAKE" --build "$BUILD_DIR" --parallel "$JOBS" \
+  ${TARGET_ARGS[@]+"${TARGET_ARGS[@]}"} -- "${BUILD_TOOL_FLAGS[@]}"
 
 echo ""
 echo "==> Build complete. Run with:"
