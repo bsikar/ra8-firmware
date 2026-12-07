@@ -518,6 +518,16 @@ def _ingest_zig_and_removals(cmake_file: Path, clean: str, reg: _TestRegistry) -
                     reg.removed_sources.add(norm)
 
 
+def _ingest_ra8_test_sources(clean: str, reg: _TestRegistry) -> None:
+    """Extract ``ra8_test_add_sources`` calls into ``reg``."""
+    for toks in extract_cmake_call_tokens(clean, "ra8_test_add_sources"):
+        if len(toks) >= _MIN_TWO_ARGS and not toks[0].startswith("${"):
+            for src_tok in toks[1:]:
+                if norm := _normalize_cmake_test_path(src_tok, reg.repo_root):
+                    reg.register_source(toks[0], norm)
+    _ingest_ra8_test_sources(clean, reg)
+
+
 def _ingest_c_targets(clean: str, reg: _TestRegistry) -> None:
     """Extract ``ra8_add_test``, ``add_executable``, and ``target_sources`` into ``reg``."""
     for toks in extract_cmake_call_tokens(clean, "ra8_add_test"):

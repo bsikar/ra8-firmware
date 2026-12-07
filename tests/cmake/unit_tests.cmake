@@ -16,6 +16,8 @@
 # Enable ctest so `cmake --build . --target test` and bash helpers work.
 enable_testing()
 
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/test_modules.cmake)
+
 # ---------------------------------------------------------------------------
 # Unit tests -- one executable per test_*.c file. Each test links
 # against the ra8_core_hal OBJECT library and runs standalone.
@@ -32,8 +34,125 @@ set(RA8_TEST_SHARED_INCLUDE_DIRS
     ${CMAKE_CURRENT_SOURCE_DIR}/support/inc
 )
 
-# ra8_add_test: create and register one standalone host test executable.
+set(RA8_UNIT_TEST_COMMON_INCLUDE_DIRS
+    ${FW_ROOT}/libs/ra8_core/inc
+    ${FW_ROOT}/apps/shared_libs/xml/inc
+    ${FW_ROOT}/soc/ra8/inc
+    ${FW_ROOT}/libs/ra8_hal/inc
+    ${FW_ROOT}/libs/ra8_jpeg/inc
+    ${FW_ROOT}/libs/ra8_net_pal/inc
+    ${FW_ROOT}/libs/ra8_modem_at/inc
+    ${FW_ROOT}/libs/ra8_usb_pal/inc
+    ${FW_ROOT}/libs/ra8_fs/inc
+    ${FW_ROOT}/libs/ra8_io/inc
+    ${FW_ROOT}/apps/shared_libs/compress/inc
+    ${FW_ROOT}/libs/ra8_audio/inc
+    ${FW_ROOT}/libs/ra8_camera/inc
+    ${FW_ROOT}/libs/ra8_camera_io/inc
+    ${FW_ROOT}/libs/ra8_ftl/inc
+    ${FW_ROOT}/libs/ra8_mem/inc
+    ${FW_ROOT}/libs/ra8_num/inc
+    ${FW_ROOT}/libs/ra8_sdmmc_spi/inc
+    ${FW_ROOT}/libs/ra8_sdfont/inc
+    ${FW_ROOT}/libs/ra8_gfx/inc
+    ${FW_ROOT}/libs/ra8_ui/inc
+    ${FW_ROOT}/libs/ra8_keyboard/inc
+    ${FW_ROOT}/libs/ra8_box/inc
+    ${FW_ROOT}/apps/shared_libs/book/inc
+    ${FW_ROOT}/apps/shared_libs/rabook_compile/inc
+    ${FW_ROOT}/apps/shared_libs/rabook_import/inc
+    ${FW_ROOT}/libs/ra8_batt/inc
+    ${FW_ROOT}/libs/ra8_widget/inc
+    ${FW_ROOT}/libs/ra8_translate/inc
+    ${FW_ROOT}/libs/ra8_app/inc
+    ${FW_ROOT}/libs/ra8_tls/inc
+    ${FW_ROOT}/libs/ra8_nsc/inc
+    ${FW_ROOT}/libs/ra8_ota/inc
+    ${FW_ROOT}/libs/ra8_dfu/inc
+    ${FW_ROOT}/libs/ra8_devcfg/inc
+    ${FW_ROOT}/libs/ra8_wifi/inc
+    ${FW_ROOT}/libs/ra8_display_pal/inc
+    ${FW_ROOT}/libs/ra8_power_profile/inc
+    ${FW_ROOT}/apps/shared_libs/epub/inc
+    ${FW_ROOT}/apps/shared_libs/comic/inc
+    ${FW_ROOT}/apps/shared_libs/unarch/inc
+    ${FW_ROOT}/apps/shared_libs/jof/inc
+    ${FW_ROOT}/apps/shared_libs/longstrip/inc
+    ${FW_ROOT}/apps/shared_libs/zoom/inc
+    ${FW_ROOT}/apps/shared_libs/reflow/inc
+    ${FW_ROOT}/apps/shared_libs/webp/inc
+    ${FW_ROOT}/libs/ra8_imgdec/inc
+    ${FW_ROOT}/libs/ra8_net_policy/inc
+    ${FW_ROOT}/libs/ra8_xml/inc
+    ${FW_ROOT}/libs/if/inc
+    ${FW_ROOT}/libs/ra8_touch_cal/inc
+    ${FW_ROOT}/libs/ra8_epd_cal/inc
+    ${FW_ROOT}/libs/ra8_mpu/inc
+    ${FW_ROOT}/libs/ra8_psa_crypto/inc
+    ${FW_ROOT}/libs/ra8_wdt_supervisor/inc
+    ${FW_ROOT}/libs/ra8_board_ek_ra8d2/inc
+    ${FW_ROOT}/libs/ra8_lsm6dso/inc
+    ${FW_ROOT}/libs/ra8_ov5640/inc
+    ${FW_ROOT}/libs/ra8_tz_secure_boot/inc
+    ${FW_ROOT}/port/threadx/inc
+    ${FW_ROOT}/port/esp-hosted/inc
+    ${FW_ROOT}/port/esp-hosted/inc/idf_compat
+    ${FW_ROOT}/port/esp-hosted/src
+    ${FW_ROOT}/port/esp-hosted/tests/inc
+    ${RA8_ESP_HOSTED_HOST_DIR}/host
+    ${RA8_ESP_HOSTED_HOST_DIR}/host/api/include
+    ${RA8_ESP_HOSTED_HOST_DIR}/host/drivers/transport
+    ${RA8_ESP_HOSTED_HOST_DIR}/host/drivers/transport/spi
+    ${RA8_ESP_HOSTED_HOST_DIR}/common
+    ${RA8_ESP_HOSTED_HOST_DIR}/common/log
+    ${RA8_ESP_HOSTED_HOST_DIR}/common/mempool/include
+    ${RA8_ESP_HOSTED_HOST_DIR}/common/transport
+    ${FW_ROOT}/apps/shared_libs/third_party/miniz
+    ${FW_ROOT}/apps/shared_libs/third_party/stb
+    ${FW_ROOT}/apps/shared_libs/third_party/xz_embedded
+    ${FW_ROOT}/libs/ra8_secure_app/inc
+    ${FW_ROOT}/libs/ra8_core/src
+    ${FW_ROOT}/libs/ra8_hal/src
+    ${FW_ROOT}/libs/ra8_secure_app/src
+    ${FW_ROOT}/libs/ra8_jpeg/src
+    ${FW_ROOT}/libs/ra8_net_pal/src
+    ${FW_ROOT}/libs/ra8_modem_at/src
+    ${FW_ROOT}/libs/ra8_usb_pal/src
+    ${FW_ROOT}/libs/ra8_fs/src
+    ${FW_ROOT}/libs/ra8_io/src
+    ${FW_ROOT}/apps/shared_libs/compress/src
+    ${FW_ROOT}/libs/ra8_audio/src
+    ${FW_ROOT}/libs/ra8_camera/src
+    ${FW_ROOT}/libs/ra8_ftl/src
+    ${FW_ROOT}/libs/ra8_sdmmc_spi/src
+    ${FW_ROOT}/libs/ra8_nsc/src
+    ${FW_ROOT}/libs/ra8_ota/src
+    ${FW_ROOT}/libs/ra8_dfu/src
+    ${FW_ROOT}/libs/ra8_devcfg/src
+    ${FW_ROOT}/libs/ra8_wifi/src
+    ${FW_ROOT}/libs/ra8_display_pal/src
+    ${FW_ROOT}/libs/ra8_power_profile/src
+    ${FW_ROOT}/libs/ra8_touch_cal/src
+    ${FW_ROOT}/libs/ra8_epd_cal/src
+    ${FW_ROOT}/libs/ra8_mpu/src
+    ${FW_ROOT}/libs/ra8_psa_crypto/src
+    ${FW_ROOT}/libs/ra8_wdt_supervisor/src
+    ${FW_ROOT}/libs/ra8_board_ek_ra8d2/src
+    ${FW_ROOT}/apps/shared_libs/epub/src
+    ${FW_ROOT}/apps/shared_libs/comic/src
+    ${FW_ROOT}/apps/shared_libs/unarch/src
+    ${FW_ROOT}/apps/shared_libs/jof/src
+    ${FW_ROOT}/apps/shared_libs/longstrip/src
+    ${FW_ROOT}/apps/shared_libs/zoom/src
+    ${FW_ROOT}/apps/shared_libs/reflow/src
+)
+
+# ra8_add_test: register one host unit test (consolidated by module or standalone).
 function(ra8_add_test name src_file)
+  get_property(_existing_mod GLOBAL PROPERTY "RA8_TEST_MOD_${name}")
+  if(TARGET ${name} OR _existing_mod)
+    return()
+  endif()
   get_filename_component(_ra8_test_src_dir "${src_file}" DIRECTORY)
   get_filename_component(_ra8_test_src_leaf "${_ra8_test_src_dir}" NAME)
   get_filename_component(_ra8_test_unit_dir "${_ra8_test_src_dir}" DIRECTORY)
@@ -74,154 +193,47 @@ function(ra8_add_test name src_file)
     )
   endif()
 
-  add_executable(${name} ${src_file} $<TARGET_OBJECTS:ra8_core_hal>)
-  target_compile_options(${name} PRIVATE -Wall -Wextra -Werror)
-  target_compile_definitions(${name} PRIVATE RA8_TEST_REPO_ROOT="${FW_ROOT}")
-  set_target_properties(${name} PROPERTIES LINKER_LANGUAGE CXX)
-  if(name STREQUAL "test_ra8_nsc_periph_init_cov")
-    target_link_options(
-      ${name}
-      PRIVATE
-      -Wl,--wrap=ra8_pwr_init
-      -Wl,--wrap=ra8_isr_init
-      -Wl,--wrap=ra8_dma_init
-    )
-  endif()
+  if(NOT RA8_TEST_CONSOLIDATE OR name IN_LIST RA8_STANDALONE_TESTS)
+    add_executable(${name} ${src_file} $<TARGET_OBJECTS:ra8_core_hal>)
+    target_compile_options(${name} PRIVATE -Wall -Wextra -Werror)
+    target_compile_definitions(${name} PRIVATE RA8_TEST_REPO_ROOT="${FW_ROOT}")
+    set_target_properties(${name} PROPERTIES LINKER_LANGUAGE CXX)
+    if(name STREQUAL "test_ra8_nsc_periph_init_cov")
+      target_link_options(
+        ${name}
+        PRIVATE
+        -Wl,--wrap=ra8_pwr_init
+        -Wl,--wrap=ra8_isr_init
+        -Wl,--wrap=ra8_dma_init
+      )
+    endif()
 
-  target_include_directories(
-    ${name}
-    PRIVATE ${_ra8_test_include_dirs}
-            ${FW_ROOT}/libs/ra8_core/inc
-            ${FW_ROOT}/apps/shared_libs/xml/inc
-            ${FW_ROOT}/soc/ra8/inc
-            ${FW_ROOT}/libs/ra8_hal/inc
-            ${FW_ROOT}/libs/ra8_jpeg/inc
-            ${FW_ROOT}/libs/ra8_net_pal/inc
-            ${FW_ROOT}/libs/ra8_modem_at/inc
-            ${FW_ROOT}/libs/ra8_usb_pal/inc
-            ${FW_ROOT}/libs/ra8_fs/inc
-            ${FW_ROOT}/libs/ra8_io/inc
-            ${FW_ROOT}/apps/shared_libs/compress/inc
-            ${FW_ROOT}/libs/ra8_audio/inc
-            ${FW_ROOT}/libs/ra8_camera/inc
-            ${FW_ROOT}/libs/ra8_camera_io/inc
-            ${FW_ROOT}/libs/ra8_ftl/inc
-            ${FW_ROOT}/libs/ra8_mem/inc
-            ${FW_ROOT}/libs/ra8_num/inc
-            ${FW_ROOT}/libs/ra8_sdmmc_spi/inc
-            ${FW_ROOT}/libs/ra8_sdfont/inc
-            ${FW_ROOT}/libs/ra8_gfx/inc
-            ${FW_ROOT}/libs/ra8_ui/inc
-            ${FW_ROOT}/libs/ra8_keyboard/inc
-            ${FW_ROOT}/libs/ra8_box/inc
-            ${FW_ROOT}/apps/shared_libs/book/inc
-            ${FW_ROOT}/apps/shared_libs/rabook_compile/inc
-            ${FW_ROOT}/apps/shared_libs/rabook_import/inc
-            ${FW_ROOT}/libs/ra8_batt/inc
-            ${FW_ROOT}/libs/ra8_widget/inc
-            ${FW_ROOT}/libs/ra8_translate/inc
-            ${FW_ROOT}/libs/ra8_app/inc
-            ${FW_ROOT}/libs/ra8_tls/inc
-            ${FW_ROOT}/libs/ra8_nsc/inc
-            ${FW_ROOT}/libs/ra8_ota/inc
-            ${FW_ROOT}/libs/ra8_dfu/inc
-            ${FW_ROOT}/libs/ra8_devcfg/inc
-            ${FW_ROOT}/libs/ra8_wifi/inc
-            ${FW_ROOT}/libs/ra8_display_pal/inc
-            ${FW_ROOT}/libs/ra8_power_profile/inc
-            ${FW_ROOT}/apps/shared_libs/epub/inc
-            ${FW_ROOT}/apps/shared_libs/comic/inc
-            ${FW_ROOT}/apps/shared_libs/unarch/inc
-            ${FW_ROOT}/apps/shared_libs/jof/inc
-            ${FW_ROOT}/apps/shared_libs/longstrip/inc
-            ${FW_ROOT}/apps/shared_libs/zoom/inc
-            ${FW_ROOT}/apps/shared_libs/reflow/inc
-            ${FW_ROOT}/apps/shared_libs/webp/inc
-            # ra8_webp_arena.h:56 includes "ra8_imgdec_scratch.h", which lives
-            # in ra8_imgdec. Handing a test webp/inc without imgdec/inc hands
-            # it a header that does not compile.
-            ${FW_ROOT}/libs/ra8_imgdec/inc
-            # The URL guard under libs/ra8_net_policy/inc and the XML writer
-            # under libs/ra8_xml/inc. ra8_core_hal carries both on its PUBLIC
-            # set; the tests built from this list hand-roll their own includes.
-            ${FW_ROOT}/libs/ra8_net_policy/inc
-            ${FW_ROOT}/libs/ra8_xml/inc
-            # ra8_path.h is the filesystem path contract under libs/if/inc.
-            # Seven target blocks below add this dir by hand; the tests built
-            # straight off this shared list, test_ra8_path among them, had no
-            # way to reach it.
-            ${FW_ROOT}/libs/if/inc
-            ${FW_ROOT}/libs/ra8_touch_cal/inc
-            ${FW_ROOT}/libs/ra8_epd_cal/inc
-            ${FW_ROOT}/libs/ra8_mpu/inc
-            ${FW_ROOT}/libs/ra8_psa_crypto/inc
-            ${FW_ROOT}/libs/ra8_wdt_supervisor/inc
-            ${FW_ROOT}/libs/ra8_board_ek_ra8d2/inc
-            ${FW_ROOT}/libs/ra8_lsm6dso/inc
-            ${FW_ROOT}/libs/ra8_ov5640/inc
-            ${FW_ROOT}/libs/ra8_tz_secure_boot/inc
-            ${FW_ROOT}/port/threadx/inc
-            ${FW_ROOT}/port/esp-hosted/inc
-            ${FW_ROOT}/port/esp-hosted/inc/idf_compat
-            ${FW_ROOT}/port/esp-hosted/src
-            ${FW_ROOT}/port/esp-hosted/tests/inc
-            ${RA8_ESP_HOSTED_HOST_DIR}/host
-            ${RA8_ESP_HOSTED_HOST_DIR}/host/api/include
-            ${RA8_ESP_HOSTED_HOST_DIR}/host/drivers/transport
-            ${RA8_ESP_HOSTED_HOST_DIR}/host/drivers/transport/spi
-            ${RA8_ESP_HOSTED_HOST_DIR}/common
-            ${RA8_ESP_HOSTED_HOST_DIR}/common/log
-            ${RA8_ESP_HOSTED_HOST_DIR}/common/mempool/include
-            ${RA8_ESP_HOSTED_HOST_DIR}/common/transport
-            ${FW_ROOT}/apps/shared_libs/third_party/miniz
-            ${FW_ROOT}/apps/shared_libs/third_party/stb
-            ${FW_ROOT}/apps/shared_libs/third_party/xz_embedded
-            ${FW_ROOT}/libs/ra8_secure_app/inc
-            # Per-module src/ for MC/DC test access (see CLAUDE.md).
-            ${FW_ROOT}/libs/ra8_core/src
-            ${FW_ROOT}/libs/ra8_hal/src
-            ${FW_ROOT}/libs/ra8_secure_app/src
-            ${FW_ROOT}/libs/ra8_jpeg/src
-            ${FW_ROOT}/libs/ra8_net_pal/src
-            ${FW_ROOT}/libs/ra8_modem_at/src
-            ${FW_ROOT}/libs/ra8_usb_pal/src
-            ${FW_ROOT}/libs/ra8_fs/src
-            ${FW_ROOT}/libs/ra8_io/src
-            ${FW_ROOT}/libs/ra8_audio/src
-            ${FW_ROOT}/libs/ra8_camera/src
-            ${FW_ROOT}/libs/ra8_ftl/src
-            ${FW_ROOT}/libs/ra8_sdmmc_spi/src
-            ${FW_ROOT}/libs/ra8_nsc/src
-            ${FW_ROOT}/libs/ra8_ota/src
-            ${FW_ROOT}/libs/ra8_dfu/src
-            ${FW_ROOT}/libs/ra8_devcfg/src
-            ${FW_ROOT}/libs/ra8_wifi/src
-            ${FW_ROOT}/libs/ra8_display_pal/src
-            ${FW_ROOT}/libs/ra8_power_profile/src
-            ${FW_ROOT}/libs/ra8_touch_cal/src
-            ${FW_ROOT}/libs/ra8_epd_cal/src
-            ${FW_ROOT}/libs/ra8_mpu/src
-            ${FW_ROOT}/libs/ra8_psa_crypto/src
-            ${FW_ROOT}/libs/ra8_wdt_supervisor/src
-            ${FW_ROOT}/libs/ra8_board_ek_ra8d2/src
-            ${FW_ROOT}/apps/shared_libs/epub/src
-            ${FW_ROOT}/apps/shared_libs/comic/src
-            ${FW_ROOT}/apps/shared_libs/unarch/src
-            ${FW_ROOT}/apps/shared_libs/jof/src
-            ${FW_ROOT}/apps/shared_libs/longstrip/src
-            ${FW_ROOT}/apps/shared_libs/zoom/src
-            ${FW_ROOT}/apps/shared_libs/reflow/src
-  )
-  if(REFLOW_USE_LITEHTML)
-    # ra8_core_hal is an OBJECT library, so link deps don't propagate
-    # automatically; bind litehtml/gumbo directly into each test exe
-    # so the v2 adapter's symbols resolve.
-    target_link_libraries(${name} PRIVATE litehtml gumbo)
+    target_include_directories(
+      ${name} PRIVATE ${_ra8_test_include_dirs} ${RA8_UNIT_TEST_COMMON_INCLUDE_DIRS}
+    )
+    if(REFLOW_USE_LITEHTML)
+      target_link_libraries(${name} PRIVATE litehtml gumbo)
+    endif()
+    if(name STREQUAL "test_ra8_devcfg")
+      target_link_libraries(${name} PRIVATE ra8_zig::ra8_devcfg)
+    endif()
+    add_test(NAME ${name} COMMAND ${name})
+    ra8_test_record_target_map(${name} ${name})
+  else()
+    ra8_test_module_for_source("${src_file}" _mod)
+    set_property(GLOBAL APPEND PROPERTY RA8_TEST_MODULES "${_mod}")
+    set_property(GLOBAL APPEND PROPERTY "RA8_MOD_${_mod}_TESTS" "${name}")
+    set_property(GLOBAL PROPERTY "RA8_TEST_MOD_${name}" "${_mod}")
+    set_property(GLOBAL PROPERTY "RA8_TEST_SRC_${name}" "${src_file}")
+    set_property(
+      GLOBAL PROPERTY "RA8_TEST_INCS_${name}"
+      "${_ra8_test_include_dirs};${RA8_UNIT_TEST_COMMON_INCLUDE_DIRS}"
+    )
+    if(name STREQUAL "test_ra8_devcfg")
+      ra8_test_add_link_libs(${name} ra8_zig::ra8_devcfg)
+    endif()
+    ra8_test_record_target_map(${name} ${_mod})
   endif()
-  if(name STREQUAL "test_ra8_devcfg")
-    target_link_libraries(${name} PRIVATE ra8_zig::ra8_devcfg)
-  endif()
-  add_test(NAME ${name} COMMAND ${name})
 endfunction()
 
 # The public C ABI consumer is registered explicitly for the Zig ABI policy
@@ -448,13 +460,13 @@ ra8_add_test(
   test_ra8_net_provision
   ${FW_ROOT}/examples/ek_ra8d2/common/network_provision/tests/src/test_ra8_net_provision.c
 )
-target_sources(
+ra8_test_add_sources(
   test_ra8_net_provision
-  PRIVATE ${FW_ROOT}/examples/ek_ra8d2/common/network_provision/src/ra8_net_provision.c
+  ${FW_ROOT}/examples/ek_ra8d2/common/network_provision/src/ra8_net_provision.c
 )
-target_include_directories(
-  test_ra8_net_provision PRIVATE ${FW_ROOT}/examples/ek_ra8d2/common/network_provision/inc
-                                 ${FW_ROOT}/libs/ra8_imgdec/inc
+ra8_test_add_include_dirs(
+  test_ra8_net_provision ${FW_ROOT}/examples/ek_ra8d2/common/network_provision/inc
+  ${FW_ROOT}/libs/ra8_imgdec/inc
 )
 
 # Reuse the hosted Alphabet Soup project's complete production-source closure
@@ -472,12 +484,10 @@ endif()
 # the shared RABOOK1 fixture so neither test process depends on state owned by
 # its sibling.
 foreach(book_stream_test IN ITEMS test_book_stream test_book_stream_mcdc)
-  if(TARGET ${book_stream_test})
-    target_include_directories(${book_stream_test} PRIVATE ${FW_ROOT}/apps/shared_libs/book/src)
-    target_sources(
-      ${book_stream_test} PRIVATE ${FW_ROOT}/apps/shared_libs/book/tests/src/book_stream_fixture.c
-    )
-  endif()
+  ra8_test_add_include_dirs(${book_stream_test} ${FW_ROOT}/apps/shared_libs/book/src)
+  ra8_test_add_sources(
+    ${book_stream_test} ${FW_ROOT}/apps/shared_libs/book/tests/src/book_stream_fixture.c
+  )
 endforeach()
 
 # The DOCTYPE lexer's entry guard re-checks a nine-byte prefix that
@@ -485,20 +495,16 @@ endforeach()
 # operands are only reachable through priv_xml_doctype(), declared in the
 # module's xml_internal.h (see CLAUDE.md "Test access to internal
 # symbols"). Expose that src/ directory to the XML reader test alone.
-if(TARGET test_xml)
-  target_include_directories(test_xml PRIVATE ${FW_ROOT}/apps/shared_libs/xml/src)
-endif()
+ra8_test_add_include_dirs(test_xml ${FW_ROOT}/apps/shared_libs/xml/src)
 
 # The resident and streaming RABOOK1 tests share one caller-owned fixture
 # implementation. Compile it into each standalone executable so neither test
 # depends on state or symbols owned by its sibling process.
 foreach(rabook_compile_test IN ITEMS test_rabook_compile test_rabook_compile_stream)
-  if(TARGET ${rabook_compile_test})
-    target_sources(
-      ${rabook_compile_test}
-      PRIVATE ${FW_ROOT}/apps/shared_libs/rabook_compile/tests/src/rabook_compile_test_fixture.c
-    )
-  endif()
+  ra8_test_add_sources(
+    ${rabook_compile_test}
+    ${FW_ROOT}/apps/shared_libs/rabook_compile/tests/src/rabook_compile_test_fixture.c
+  )
 endforeach()
 
 # The portable-filesystem conformance test runs the same vectors against the
@@ -569,9 +575,7 @@ endif()
 # state codec. The glob builds the case file alone, so the implementation
 # joins it here (RA8FW-302). It is Zig now, so the archive is linked rather than a
 # library TU compiled in by path.
-if(TARGET test_ra8_num_decimal)
-  target_link_libraries(test_ra8_num_decimal PRIVATE ra8_zig::ra8_num)
-endif()
+ra8_test_add_link_libs(test_ra8_num_decimal ra8_zig::ra8_num)
 
 # ---------------------------------------------------------------------------
 # test_app_ereader_manga: the ereader_manga host twin drives the app's shared
@@ -580,72 +584,56 @@ endif()
 # render. The JOF / gfx / tile-cache libraries it calls already come from
 # the ra8_core_hal object library the auto-glob linked.
 # ---------------------------------------------------------------------------
-if(TARGET test_app_ereader_manga)
-  target_sources(
-    test_app_ereader_manga
-    PRIVATE ${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_reader.c
-            ${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_translate.c
-  )
-  target_include_directories(
-    test_app_ereader_manga PRIVATE ${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_manga/inc
-  )
-endif()
+ra8_test_add_sources(
+  test_app_ereader_manga
+  ${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_reader.c
+  ${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_translate.c
+)
+ra8_test_add_include_dirs(
+  test_app_ereader_manga ${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_manga/inc
+)
 
-if(TARGET test_app_ereader_manga_translate)
-  target_sources(
-    test_app_ereader_manga_translate
-    PRIVATE ${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_reader.c
-            ${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_translate.c
-            ${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_translate_fixture.c
-  )
-  target_include_directories(
-    test_app_ereader_manga_translate
-    PRIVATE ${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_manga/inc
-  )
-endif()
+ra8_test_add_sources(
+  test_app_ereader_manga_translate
+  ${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_reader.c
+  ${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_translate.c
+  ${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_translate_fixture.c
+)
+ra8_test_add_include_dirs(
+  test_app_ereader_manga_translate ${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_manga/inc
+)
 
-if(TARGET test_app_translate_eval_e2e)
-  target_sources(
-    test_app_translate_eval_e2e
-    PRIVATE ${FW_ROOT}/examples/ek_ra8d2/hw_pending/translate_eval_e2e/src/translate_e2e_core.c
-            ${FW_ROOT}/examples/ek_ra8d2/hw_pending/translate_eval_e2e/src/translate_e2e_fixture.c
-  )
-  target_include_directories(
-    test_app_translate_eval_e2e
-    PRIVATE ${FW_ROOT}/examples/ek_ra8d2/hw_pending/translate_eval_e2e/inc
-  )
-endif()
+ra8_test_add_sources(
+  test_app_translate_eval_e2e
+  ${FW_ROOT}/examples/ek_ra8d2/hw_pending/translate_eval_e2e/src/translate_e2e_core.c
+  ${FW_ROOT}/examples/ek_ra8d2/hw_pending/translate_eval_e2e/src/translate_e2e_fixture.c
+)
+ra8_test_add_include_dirs(
+  test_app_translate_eval_e2e ${FW_ROOT}/examples/ek_ra8d2/hw_pending/translate_eval_e2e/inc
+)
 
-if(TARGET test_ereader_pageturn)
-  target_include_directories(
-    test_ereader_pageturn PRIVATE ${FW_ROOT}/examples/ek_ra8d2/hw_validated/hil/ereader_ui/inc
-  )
-endif()
+ra8_test_add_include_dirs(
+  test_ereader_pageturn ${FW_ROOT}/examples/ek_ra8d2/hw_validated/hil/ereader_ui/inc
+)
 
-if(TARGET test_ereader_panel)
-  target_sources(
-    test_ereader_panel PRIVATE ${FW_ROOT}/apps/board/stand_alone/ereader/src/er_panel.c
-  )
-  target_include_directories(
-    test_ereader_panel PRIVATE ${FW_ROOT}/apps/board/stand_alone/ereader/inc
-  )
-endif()
+ra8_test_add_sources(
+  test_ereader_panel ${FW_ROOT}/apps/board/stand_alone/ereader/src/er_panel.c
+)
+ra8_test_add_include_dirs(
+  test_ereader_panel ${FW_ROOT}/apps/board/stand_alone/ereader/inc
+)
 
-if(TARGET test_ereader_lowpower)
-  target_sources(
-    test_ereader_lowpower PRIVATE ${FW_ROOT}/apps/board/stand_alone/ereader/src/er_lowpower.c
-  )
-  target_include_directories(
-    test_ereader_lowpower PRIVATE ${FW_ROOT}/apps/board/stand_alone/ereader/inc
-  )
-endif()
+ra8_test_add_sources(
+  test_ereader_lowpower ${FW_ROOT}/apps/board/stand_alone/ereader/src/er_lowpower.c
+)
+ra8_test_add_include_dirs(
+  test_ereader_lowpower ${FW_ROOT}/apps/board/stand_alone/ereader/inc
+)
 
 foreach(shelf_test IN ITEMS test_ra8_shelf_classify test_app_ereader_shelf_comic)
-  if(TARGET ${shelf_test})
-    target_include_directories(
-      ${shelf_test} PRIVATE ${FW_ROOT}/examples/ek_ra8d2/hil_needs_revalidation/ereader_shelf/inc
-    )
-  endif()
+  ra8_test_add_include_dirs(
+    ${shelf_test} ${FW_ROOT}/examples/ek_ra8d2/hil_needs_revalidation/ereader_shelf/inc
+  )
 endforeach()
 
 # ---------------------------------------------------------------------------
@@ -655,15 +643,12 @@ endforeach()
 # that makes them a golden for hil.conf's banner. zoom / ra8_gfx /
 # ra8_mem already come from the ra8_core_hal object library the auto-glob linked.
 # ---------------------------------------------------------------------------
-if(TARGET test_app_ereader_zoom)
-  target_sources(
-    test_app_ereader_zoom
-    PRIVATE ${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_zoom/src/ez_scene.c
-  )
-  target_include_directories(
-    test_app_ereader_zoom PRIVATE ${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_zoom/inc
-  )
-endif()
+ra8_test_add_sources(
+  test_app_ereader_zoom ${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_zoom/src/ez_scene.c
+)
+ra8_test_add_include_dirs(
+  test_app_ereader_zoom ${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_zoom/inc
+)
 
 # ---------------------------------------------------------------------------
 # test_app_blink_m33_hal: the blink_m33_hal host twin drives the example's own
@@ -673,11 +658,9 @@ endif()
 # ra8_core_hal object library the auto-glob linked; only the app's include dir
 # is added so blink_m33_hal.h resolves.
 # ---------------------------------------------------------------------------
-if(TARGET test_app_blink_m33_hal)
-  target_include_directories(
-    test_app_blink_m33_hal PRIVATE ${FW_ROOT}/examples/ek_ra8d2/hw_pending/blink_m33_hal/inc
-  )
-endif()
+ra8_test_add_include_dirs(
+  test_app_blink_m33_hal ${FW_ROOT}/examples/ek_ra8d2/hw_pending/blink_m33_hal/inc
+)
 
 # The hosted stream adapter is compiled only into its focused target: firmware
 # compositions never acquire POSIX descriptor dependencies transitively.

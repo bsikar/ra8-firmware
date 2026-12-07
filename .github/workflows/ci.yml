@@ -62,18 +62,27 @@ jobs:
       github.ref == 'refs/heads/dev' || github.base_ref == 'dev' ||
       (github.ref == 'refs/heads/main' && github.event_name != 'pull_request')
     runs-on: ra8ci-linux
-    timeout-minutes: 120
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7
         with:
           submodules: recursive
-      - name: Run affected or full host tests
+      - name: Run affected or full host tests (shard ${{ matrix.shard }}/4)
         if: github.event_name == 'pull_request'
         env:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          RA8_TEST_SHARD: ${{ matrix.shard }}/4
         run: /bin/bash -p scripts/ci/run_affected_gate.sh test-suites "$PR_BASE_SHA"
-      - if: github.event_name != 'pull_request'
-        run: benchci test-suites
+      - name: Build host tests
+        if: github.event_name != 'pull_request'
+        run: /bin/bash -p tests/build_tests.sh
+      - name: Run host tests (shard ${{ matrix.shard }}/4)
+        if: github.event_name != 'pull_request'
+        run: /bin/bash -p tests/run_tests.sh --shard "${{ matrix.shard }}/4"
 
   eil-ek-ra8d2:
     if: >-

@@ -7,18 +7,18 @@
 # Mirrors tests/build_tests.sh: defaults to tests/build-<os>/, switches to
 # tests/build-cov-<os>/ when invoked with `--coverage`, and uses the dedicated
 # UBSan tree for `--ubsan`. Assumes the matching build_tests.sh invocation has
-# already run; if the build dir is
-# missing this script exits with a clear error rather than implicitly
-# reconfiguring (so accidental flag mismatches can't silently delete a
-# coverage build).
+# already run; if the build dir is missing this script exits with a clear error
+# rather than implicitly reconfiguring (so accidental flag mismatches can't
+# silently delete a coverage build).
 #
 # Usage:
 #
-#     tests/run_tests.sh                  # run tests in tests/build/
-#     tests/run_tests.sh --coverage       # run tests in tests/build-cov/
+#     tests/run_tests.sh                        # run tests in tests/build-<os>/
+#     tests/run_tests.sh --coverage             # run tests in tests/build-cov-<os>/
+#     tests/run_tests.sh --shard 1/4            # run deterministic shard 1 of 4
+#     RA8_TEST_SHARD=2/4 tests/run_tests.sh     # env-var shard selection
 #
-# Any extra args after the optional --coverage flag are forwarded to
-# ctest, e.g.:
+# Any extra args after the wrapper flags are forwarded to ctest, e.g.:
 #
 #     tests/run_tests.sh -R test_ra8_acmphs --output-on-failure
 #
@@ -31,12 +31,91 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$SCRIPT_DIR/../scripts/lib/parallelism.sh"
 
 MODE="fast"
-if [[ "${1:-}" == "--coverage" ]]; then
-  MODE="coverage"
-  shift
-elif [[ "${1:-}" == "--ubsan" ]]; then
-  MODE="ubsan"
-  shift
+SHARD_SPEC="${RA8_TEST_SHARD:-}"
+CTEST_ARGS=()
+SCOPED_REGEX=""
+has_scoped_regex=0
+has_parallel_flag=0
+has_include_flag=0
+expect_regex_arg=0
+
+while [[ $# -gt 0 ]]; do
+  arg="$1"
+  if ((expect_regex_arg)); then
+    SCOPED_REGEX="$arg"
+    has_scoped_regex=1
+    expect_regex_arg=0
+    CTEST_ARGS+=("$arg")
+    shift
+    continue
+  fi
+  case "$arg" in
+    --coverage)
+      MODE="coverage"
+      shift
+      ;;
+    --ubsan)
+      MODE="ubsan"
+      shift
+      ;;
+    --shard)
+      if [[ $# -lt 2 || -z "$2" ]]; then
+        echo "error: --shard requires a <k>/<n> argument" >&2
+        exit 2
+      fi
+      SHARD_SPEC="$2"
+      shift 2
+      ;;
+    --shard=*)
+      SHARD_SPEC="${arg#--shard=}"
+      if [[ -z "$SHARD_SPEC" ]]; then
+        echo "error: --shard= requires a <k>/<n> argument" >&2
+        exit 2
+      fi
+      shift
+      ;;
+    -R | --tests-regex)
+      expect_regex_arg=1
+      CTEST_ARGS+=("$arg")
+      shift
+      ;;
+    -R*)
+      SCOPED_REGEX="${arg#-R}"
+      has_scoped_regex=1
+      CTEST_ARGS+=("$arg")
+      shift
+      ;;
+    --tests-regex=*)
+      SCOPED_REGEX="${arg#--tests-regex=}"
+      has_scoped_regex=1
+      CTEST_ARGS+=("$arg")
+      shift
+      ;;
+    -j | -j* | --parallel | --parallel=*)
+      has_parallel_flag=1
+      CTEST_ARGS+=("$arg")
+      shift
+      ;;
+    -I | -I* | --tests-information | --tests-information=*)
+      has_include_flag=1
+      CTEST_ARGS+=("$arg")
+      shift
+      ;;
+    *)
+      CTEST_ARGS+=("$arg")
+      shift
+      ;;
+  esac
+done
+
+if ((expect_regex_arg)); then
+  echo "error: -R / --tests-regex requires a regex argument" >&2
+  exit 2
+fi
+
+if [[ -n "$SHARD_SPEC" ]] && ((has_include_flag)); then
+  echo "error: --shard / RA8_TEST_SHARD cannot be combined with -I / --tests-information" >&2
+  exit 2
 fi
 
 OS_SUFFIX=""
@@ -72,34 +151,10 @@ fi
 echo "==> ra8-firmware tests: running ($LABEL)"
 echo "    build dir : $BUILD_DIR"
 
-SCOPED_REGEX=""
-has_scoped_regex=0
-expect_regex_arg=0
-for arg in "$@"; do
-  if ((expect_regex_arg)); then
-    SCOPED_REGEX="$arg"
-    has_scoped_regex=1
-    expect_regex_arg=0
-    continue
-  fi
-  case "$arg" in
-    -R | --tests-regex)
-      expect_regex_arg=1
-      ;;
-    -R*)
-      SCOPED_REGEX="${arg#-R}"
-      has_scoped_regex=1
-      ;;
-    --tests-regex=*)
-      SCOPED_REGEX="${arg#--tests-regex=}"
-      has_scoped_regex=1
-      ;;
-  esac
-done
-if ((expect_regex_arg)); then
-  echo "error: -R / --tests-regex requires a regex argument" >&2
-  exit 2
-fi
+TMP_DIR="$(mktemp -d)"
+trap 'rm -rf "$TMP_DIR"' EXIT
+ALL_JSON="$TMP_DIR/all_tests.json"
+ctest --test-dir "$BUILD_DIR" --show-only=json-v1 >"$ALL_JSON"
 
 # CTest exits successfully when a configuration accidentally registers zero
 # tests.  It also stayed green when the application-test glob lost 36 suites
@@ -113,17 +168,23 @@ fi
 # Scoped -R / --tests-regex invocations bypass the full-suite floor while still
 # requiring at least one matching CTest case.
 MIN_TEST_COUNT=691
+MATCHED_JSON=""
+TEST_COUNT="$(python3 -c \
+  'import json, sys; print(len(json.load(open(sys.argv[1], encoding="utf-8")).get("tests", [])))' \
+  "$ALL_JSON")"
+
 if ((has_scoped_regex)) && [[ -n "$SCOPED_REGEX" ]]; then
-  MATCH_COUNT="$(ctest --test-dir "$BUILD_DIR" --show-only=json-v1 -R "$SCOPED_REGEX" | python3 -c \
-    'import json, sys; print(len(json.load(sys.stdin).get("tests", [])))')"
+  MATCHED_JSON="$TMP_DIR/matched_tests.json"
+  ctest --test-dir "$BUILD_DIR" --show-only=json-v1 -R "$SCOPED_REGEX" >"$MATCHED_JSON"
+  MATCH_COUNT="$(python3 -c \
+    'import json, sys; print(len(json.load(open(sys.argv[1], encoding="utf-8")).get("tests", [])))' \
+    "$MATCHED_JSON")"
   if [[ ! "$MATCH_COUNT" =~ ^[0-9]+$ ]] || ((MATCH_COUNT < 1)); then
     echo "error: scoped CTest regex '$SCOPED_REGEX' matched 0 test(s)" >&2
     exit 1
   fi
   echo "    tests     : $MATCH_COUNT matched (scoped regex; floor $MIN_TEST_COUNT bypassed)"
 else
-  TEST_COUNT="$(ctest --test-dir "$BUILD_DIR" --show-only=json-v1 | python3 -c \
-    'import json, sys; print(len(json.load(sys.stdin).get("tests", [])))')"
   if [[ ! "$TEST_COUNT" =~ ^[0-9]+$ ]] || ((TEST_COUNT < MIN_TEST_COUNT)); then
     echo "error: only $TEST_COUNT host test(s) registered; floor is $MIN_TEST_COUNT" >&2
     echo "       a successful CTest run over a shrunken suite is not a valid result" >&2
@@ -132,20 +193,33 @@ else
   echo "    tests     : $TEST_COUNT (floor: $MIN_TEST_COUNT)"
 fi
 
+CTEST_SHARD_ARGS=()
+if [[ -n "$SHARD_SPEC" ]]; then
+  SHARD_SOURCE_JSON="$ALL_JSON"
+  if [[ -n "$MATCHED_JSON" ]]; then
+    SHARD_SOURCE_JSON="$MATCHED_JSON"
+  fi
+  SHARD_CMD=(python3 "$SCRIPT_DIR/shard_tests.py" --shard "$SHARD_SPEC" --all-json "$SHARD_SOURCE_JSON")
+  SHARD_JSON="$("${SHARD_CMD[@]}")"
+  SHARD_COUNT="$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["shard_count"])' "$SHARD_JSON")"
+  CANDIDATE_COUNT="$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["matched_count"])' "$SHARD_JSON")"
+  SHARD_CTEST_I="$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["ctest_i"])' "$SHARD_JSON")"
+  echo "    shard     : $SHARD_SPEC ($SHARD_COUNT of $CANDIDATE_COUNT tests)"
+  if ((SHARD_COUNT == 0)); then
+    echo "    (empty shard; nothing to run)"
+    exit 0
+  fi
+  CTEST_SHARD_ARGS=(-I "$SHARD_CTEST_I")
+fi
+
 CTEST_PARALLEL_ARGS=()
-has_parallel_flag=0
-for arg in "$@"; do
-  case "$arg" in
-    -j | -j* | --parallel | --parallel=*)
-      has_parallel_flag=1
-      break
-      ;;
-  esac
-done
 if ((has_parallel_flag == 0)); then
   JOBS="$(ra8_max_jobs)"
   CTEST_PARALLEL_ARGS=(--parallel "$JOBS")
   echo "    jobs      : $JOBS"
 fi
 
-ctest --test-dir "$BUILD_DIR" --output-on-failure --timeout 60 "${CTEST_PARALLEL_ARGS[@]}" "$@"
+ctest --test-dir "$BUILD_DIR" --output-on-failure --timeout 60 \
+  "${CTEST_PARALLEL_ARGS[@]}" \
+  ${CTEST_SHARD_ARGS[@]+"${CTEST_SHARD_ARGS[@]}"} \
+  ${CTEST_ARGS[@]+"${CTEST_ARGS[@]}"}
