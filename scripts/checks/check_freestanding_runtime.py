@@ -94,6 +94,7 @@ def _allowed_project_archives() -> set[str]:
         "libra8_shared_ek_ra8d2.a",
         "libtfpsa_arm.a",
         "libtfpsa_dfu.a",
+        "libtfpsa_dfu_selftest.a",
         "libtfpsa_rot.a",
         "libtfpsa_sb.a",
         "libtfpsa_sbns.a",
