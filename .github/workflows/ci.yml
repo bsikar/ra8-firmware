@@ -67,6 +67,27 @@ jobs:
         with:
           submodules: recursive
       - run: benchci build-cross
+      - name: Publish ek-ra8d2 HIL ELF(s) to lab artifact store
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: >-
+          /bin/bash -p scripts/hil/artifact_store.sh publish
+          --board ek-ra8d2
+          --run-id "${GITHUB_RUN_ID}"
+          --sha "${GITHUB_SHA}"
+      - name: Publish fpb-ra8e1 HIL ELF(s) to lab artifact store
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: >-
+          /bin/bash -p scripts/hil/artifact_store.sh publish
+          --board fpb-ra8e1
+          --run-id "${GITHUB_RUN_ID}"
+          --sha "${GITHUB_SHA}"
+      - name: Publish fpb-ra4t1 HIL ELF(s) to lab artifact store
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: >-
+          /bin/bash -p scripts/hil/artifact_store.sh publish
+          --board fpb-ra4t1
+          --run-id "${GITHUB_RUN_ID}"
+          --sha "${GITHUB_SHA}"
 
   test-suites:
     if: >-
@@ -123,13 +144,6 @@ jobs:
       - name: Clear workflow_dispatch emulator overrides
         if: always() && github.event_name == 'workflow_dispatch'
         run: /bin/bash -p scripts/emu/resolve_emulator.sh --clear-override
-      - name: Publish target HIL ELF(s) to lab artifact store
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        run: >-
-          /bin/bash -p scripts/hil/artifact_store.sh publish
-          --board ek-ra8d2
-          --run-id "${GITHUB_RUN_ID}"
-          --sha "${GITHUB_SHA}"
 
   eil-fpb-ra8e1:
     if: >-
@@ -159,13 +173,6 @@ jobs:
       - name: Clear workflow_dispatch emulator overrides
         if: always() && github.event_name == 'workflow_dispatch'
         run: /bin/bash -p scripts/emu/resolve_emulator.sh --clear-override
-      - name: Publish target HIL ELF(s) to lab artifact store
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        run: >-
-          /bin/bash -p scripts/hil/artifact_store.sh publish
-          --board fpb-ra8e1
-          --run-id "${GITHUB_RUN_ID}"
-          --sha "${GITHUB_SHA}"
 
   eil-fpb-ra4t1:
     if: >-
@@ -195,19 +202,12 @@ jobs:
       - name: Clear workflow_dispatch emulator overrides
         if: always() && github.event_name == 'workflow_dispatch'
         run: /bin/bash -p scripts/emu/resolve_emulator.sh --clear-override
-      - name: Publish target HIL ELF(s) to lab artifact store
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        run: >-
-          /bin/bash -p scripts/hil/artifact_store.sh publish
-          --board fpb-ra4t1
-          --run-id "${GITHUB_RUN_ID}"
-          --sha "${GITHUB_SHA}"
 
   hil-ek-ra8d2:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    needs: eil-ek-ra8d2
+    needs: [build-cross, eil-ek-ra8d2]
     runs-on: [self-hosted, ra8ci-hil]
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
       - name: Fetch target HIL ELF(s) from lab artifact store
@@ -226,7 +226,7 @@ jobs:
 
   hil-fpb-ra8e1:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    needs: eil-fpb-ra8e1
+    needs: [build-cross, eil-fpb-ra8e1]
     runs-on: [self-hosted, ra8ci-hil]
     timeout-minutes: 30
     steps:
@@ -247,7 +247,7 @@ jobs:
 
   hil-fpb-ra4t1:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    needs: eil-fpb-ra4t1
+    needs: [build-cross, eil-fpb-ra4t1]
     runs-on: [self-hosted, ra8ci-hil]
     timeout-minutes: 30
     steps:
