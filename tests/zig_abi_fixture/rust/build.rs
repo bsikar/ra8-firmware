@@ -14,7 +14,9 @@ fn build_zig_library(manifest_dir: &Path, output_dir: &Path) -> PathBuf {
         .expect("Rust crate must remain below the ABI fixture root");
     let prefix = output_dir.join("zig-prefix");
     let cache = output_dir.join("zig-cache");
-    let global_cache = output_dir.join("zig-global-cache");
+    let global_cache = env::var_os("ZIG_GLOBAL_CACHE_DIR")
+        .filter(|val| !val.is_empty())
+        .map_or_else(|| output_dir.join("zig-global-cache"), PathBuf::from);
     let status = Command::new(env::var_os("ZIG").unwrap_or_else(|| "zig".into()))
         .args(["build", "-Doptimize=Debug", "--prefix"])
         .arg(&prefix)
@@ -30,6 +32,7 @@ fn build_zig_library(manifest_dir: &Path, output_dir: &Path) -> PathBuf {
 
 fn main() {
     println!("cargo:rerun-if-env-changed={LIB_DIR_ENV}");
+    println!("cargo:rerun-if-env-changed=ZIG_GLOBAL_CACHE_DIR");
     println!("cargo:rerun-if-changed=../build.zig");
     // Directory watches cover future transitive Zig sources and public headers
     // without watching rust/target output and retriggering Cargo forever.

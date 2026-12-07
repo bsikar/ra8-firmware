@@ -44,10 +44,16 @@ function(ra8_add_zig_c_abi_contract)
   )
   set(_ra8_library "${_ra8_output_dir}/lib/${_ra8_library_file}")
 
+  if(DEFINED ENV{ZIG_GLOBAL_CACHE_DIR} AND NOT "$ENV{ZIG_GLOBAL_CACHE_DIR}" STREQUAL "")
+    set(_ra8_abi_global_cache "$ENV{ZIG_GLOBAL_CACHE_DIR}")
+  else()
+    set(_ra8_abi_global_cache "${_ra8_output_dir}/global-cache")
+  endif()
+
   add_custom_target(
     ${RA8_ABI_NAME}_zig_library ALL
     COMMAND
-      "${CMAKE_COMMAND}" -E env "ZIG_GLOBAL_CACHE_DIR=${_ra8_output_dir}/global-cache"
+      "${CMAKE_COMMAND}" -E env "ZIG_GLOBAL_CACHE_DIR=${_ra8_abi_global_cache}"
       "${ZIG_EXECUTABLE}" build -Doptimize=ReleaseSafe --prefix "${_ra8_output_dir}" --cache-dir
       "${_ra8_output_dir}/cache"
     WORKING_DIRECTORY "${RA8_ABI_ZIG_ROOT}"
