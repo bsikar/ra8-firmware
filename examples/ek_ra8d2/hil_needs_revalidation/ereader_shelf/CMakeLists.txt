@@ -85,7 +85,11 @@ ra8_add_app(
 # was the state before the -O1 fix -- ra8_emulator's emulate_lob mis-decoded the LE branch
 # offset (the scattered immediate LSB), branching mid-instruction; that bug is
 # fixed, so -O1 no longer diverges, only runs slower under emulation.
-target_compile_options(ereader_shelf.elf PRIVATE -Og)
+if("$ENV{RA8_ZIG_EIL_M33}" STREQUAL "1")
+  target_compile_options(ereader_shelf.elf PRIVATE -Og)
+else()
+  target_compile_options(ereader_shelf.elf PRIVATE -Os)
+endif()
 
 # Turn on the shared boot's Cortex-M85 L1 cache + MPU bring-up for this app. The
 # shared SystemInit (libs/ra8_board_ek_ra8d2/src/boot/system_init.zig) is compiled into

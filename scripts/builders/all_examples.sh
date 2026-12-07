@@ -374,6 +374,17 @@ echo " Total: $total   Passed: $pass_count   Failed: $fail_count"
 echo "============================================================"
 
 if [ "$fail_count" -gt 0 ]; then
+  echo >&2
+  echo "==> Failure log tails ($fail_count failed)" >&2
+  for i in "${!apps[@]}"; do
+    printf -v status_slot '%04d' "$i"
+    if [ "${results[$i]}" != "PASS" ]; then
+      app_name="$(python3 "$REPO_ROOT/scripts/dev/ra8_apps.py" name "${apps[$i]}" 2>/dev/null || echo unknown)"
+      log_file="$LOG_DIR/${status_slot}-${app_name}.log"
+      echo "--- ${apps[$i]} ($log_file) ---" >&2
+      tail -n 40 "$log_file" >&2 || true
+    fi
+  done
   exit 1
 fi
 

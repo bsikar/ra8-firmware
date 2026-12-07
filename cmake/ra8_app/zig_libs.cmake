@@ -283,7 +283,7 @@ function(
     OUTPUT ${_archive}
     COMMAND
       ${CMAKE_COMMAND} -E env ${RA8_ZIG_EXECUTABLE} build --build-file ${_lib_path}/build.zig
-      --prefix ${_prefix} --cache-dir ${CMAKE_CURRENT_BINARY_DIR}/zig/.cache -Dtarget=${_zig_target}
+      --prefix ${_prefix} --cache-dir ${_prefix}/.zig-cache -Dtarget=${_zig_target}
       -Dcpu=${_zig_cpu} -Doptimize=${_zig_optimize} ${_variant_args}
     DEPENDS ${_zig_srcs}
     COMMENT "Building Zig library ${_lib} for ${_zig_target} ${_variant} (${_zig_optimize})"
