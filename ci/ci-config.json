@@ -1,0 +1,136 @@
+{
+  "schema_version": 1,
+  "emulator": {
+    "commit": null,
+    "force_recompile": false,
+    "cache_url": "auto"
+  },
+  "hil": {
+    "ek-ra8d2": {
+      "uart_device": "/dev/serial/by-id/usb-SEGGER_J-Link_001086567198-if00",
+      "uart_baud": 115200,
+      "lease_duration": "30m",
+      "selectors": {
+        "roots": [
+          "examples/ek_ra8d2/hw_validated/hil"
+        ],
+        "modes": [
+          "jlink_memprobe",
+          "uart_scrape"
+        ],
+        "exclude": {
+          "examples/ek_ra8d2/hw_validated/hil/agt_cascade_demo": "Not built in eil-ek-ra8d2 smoke gate; staged rollout",
+          "examples/ek_ra8d2/hw_validated/hil/agt_pulse_demo": "Not built in eil-ek-ra8d2 smoke gate; staged rollout",
+          "examples/ek_ra8d2/hw_validated/hil/app_launch_demo": "Not built in eil-ek-ra8d2 smoke gate; staged rollout",
+          "examples/ek_ra8d2/hw_validated/hil/app_shell_demo": "Not built in eil-ek-ra8d2 smoke gate; staged rollout",
+          "examples/ek_ra8d2/hw_validated/hil/blink_hal": "Not built in eil-ek-ra8d2 smoke gate; staged rollout",
+          "examples/ek_ra8d2/hw_validated/hil/blink_m33": "Not built in eil-ek-ra8d2 smoke gate; staged rollout",
+          "examples/ek_ra8d2/hw_validated/hil/cache_coherency_hil": "Not built in eil-ek-ra8d2 smoke gate; staged rollout",
+          "examples/ek_ra8d2/hw_validated/hil/cache_mpu_hil": "Not built in eil-ek-ra8d2 smoke gate; staged rollout",
+          "examples/ek_ra8d2/hw_validated/hil/camera_capture": "Requires external OV5640 camera sensor hardware",
+          "examples/ek_ra8d2/hw_validated/hil/cpu1_pingpong": "Not built in eil-ek-ra8d2 smoke gate; staged rollout",
+          "examples/ek_ra8d2/hw_validated/hil/dfu_bootloader": "Requires cabled USB self-loop wiring or bootloader flash layout",
+          "examples/ek_ra8d2/hw_validated/hil/dfu_copy_to_run": "Requires cabled USB self-loop wiring or bootloader flash layout",
+          "examples/ek_ra8d2/hw_validated/hil/dfu_selftest_boot": "Requires cabled USB self-loop wiring or bootloader flash layout",
+          "examples/ek_ra8d2/hw_validated/hil/dfu_selftest_fs_host": "Requires cabled USB self-loop wiring or bootloader flash layout",
+          "examples/ek_ra8d2/hw_validated/hil/dfu_selftest_hs_host": "Requires cabled USB self-loop wiring or bootloader flash layout",
+          "examples/ek_ra8d2/hw_validated/hil/dma_coherency_hil": "Not built in eil-ek-ra8d2 smoke gate; staged rollout",
+          "examples/ek_ra8d2/hw_validated/hil/dma_memcopy_hal": "Not built in eil-ek-ra8d2 smoke gate; staged rollout",
+          "examples/ek_ra8d2/hw_validated/hil/drw_dlist_demo": "Not built in eil-ek-ra8d2 smoke gate; staged rollout",
+          "examples/ek_ra8d2/hw_validated/hil/dtc_coherency_hil": "Not built in eil-ek-ra8d2 smoke gate; staged rollout",
+          "examples/ek_ra8d2/hw_validated/hil/ereader_rabook": "Not built in eil-ek-ra8d2 smoke gate; staged rollout",
+          "examples/ek_ra8d2/hw_validated/hil/eth_hal_bringup": "Ethernet/ESWM demo excluded from zero-extra-hardware baseline",
+          "examples/ek_ra8d2/hw_validated/hil/eth_loopback": "Ethernet MAC loopback demo excluded from zero-extra-hardware baseline",
+          "examples/ek_ra8d2/hw_validated/hil/eth_open_probe": "Ethernet/ESWM demo excluded from zero-extra-hardware baseline",
+          "examples/ek_ra8d2/hw_validated/hil/fault_crashlog_hil": "Not built in eil-ek-ra8d2 smoke gate; staged rollout",
+          "examples/ek_ra8d2/hw_validated/hil/fault_div0_hil": "Not built in eil-ek-ra8d2 smoke gate; staged rollout",
+          "examples/ek_ra8d2/hw_validated/hil/fs_format_mount": "Requires external microSD card fixture",
+          "examples/ek_ra8d2/hw_validated/hil/gfx_tone_lut_demo": "Not built in eil-ek-ra8d2 smoke gate; staged rollout",
+          "examples/ek_ra8d2/hw_validated/hil/i2c_i3c_combined": "Not built in eil-ek-ra8d2 smoke gate; staged rollout",
+          "examples/ek_ra8d2/hw_validated/hil/i3c_loopback": "Not built in eil-ek-ra8d2 smoke gate; staged rollout",
+          "examples/ek_ra8d2/hw_validated/hil/icu_extint_demo": "Requires manual physical SW1 button press on bench",
+          "examples/ek_ra8d2/hw_validated/hil/iic_b_facade_demo": "Requires external bench loopback wiring",
+          "examples/ek_ra8d2/hw_validated/hil/iwdt_demo": "Not built in eil-ek-ra8d2 smoke gate; staged rollout",
+          "examples/ek_ra8d2/hw_validated/hil/kint_demo": "Requires manual physical SW1 button press on bench",
+          "examples/ek_ra8d2/hw_validated/hil/lpm_deep_sleep_demo": "Enters deep sleep and gates SWD AHB-AP, requiring POR recovery",
+          "examples/ek_ra8d2/hw_validated/hil/pdm_mic_demo": "Requires acoustic stimulus on on-board PDM microphone",
+          "examples/ek_ra8d2/hw_validated/hil/ra8_box_pair_c": "Not built in eil-ek-ra8d2 smoke gate; staged rollout",
+          "examples/ek_ra8d2/hw_validated/hil/ra8_box_pair_rs": "Not built in eil-ek-ra8d2 smoke gate; staged rollout",
+          "examples/ek_ra8d2/hw_validated/hil/reflow_tofu_demo": "Not built in eil-ek-ra8d2 smoke gate; staged rollout",
+          "examples/ek_ra8d2/hw_validated/hil/reflow_webp_demo": "Not built in eil-ek-ra8d2 smoke gate; staged rollout",
+          "examples/ek_ra8d2/hw_validated/hil/sd_font_render": "Requires external microSD card fixture",
+          "examples/ek_ra8d2/hw_validated/hil/sdram_benchmark": "Not built in eil-ek-ra8d2 smoke gate; staged rollout",
+          "examples/ek_ra8d2/hw_validated/hil/secure_boot_hil": "Not built in eil-ek-ra8d2 smoke gate; staged rollout",
+          "examples/ek_ra8d2/hw_validated/hil/spi_loopback": "Not built in eil-ek-ra8d2 smoke gate; staged rollout",
+          "examples/ek_ra8d2/hw_validated/hil/threadx_blink": "Not built in eil-ek-ra8d2 smoke gate; staged rollout",
+          "examples/ek_ra8d2/hw_validated/hil/threadx_canfd_demo": "Not built in eil-ek-ra8d2 smoke gate; staged rollout",
+          "examples/ek_ra8d2/hw_validated/hil/threadx_fs_demo": "Not built in eil-ek-ra8d2 smoke gate; staged rollout",
+          "examples/ek_ra8d2/hw_validated/hil/threadx_fs_levelx_demo": "Not built in eil-ek-ra8d2 smoke gate; staged rollout",
+          "examples/ek_ra8d2/hw_validated/hil/threadx_ipc_demo": "Not built in eil-ek-ra8d2 smoke gate; staged rollout",
+          "examples/ek_ra8d2/hw_validated/hil/threadx_levelx_demo": "Not built in eil-ek-ra8d2 smoke gate; staged rollout",
+          "examples/ek_ra8d2/hw_validated/hil/threadx_mpu_partition_demo": "Not built in eil-ek-ra8d2 smoke gate; staged rollout",
+          "examples/ek_ra8d2/hw_validated/hil/threadx_systick_retune": "Not built in eil-ek-ra8d2 smoke gate; staged rollout",
+          "examples/ek_ra8d2/hw_validated/hil/tz_secure_only_sd": "Requires external microSD card fixture",
+          "examples/ek_ra8d2/hw_validated/hil/uart_irq_echo": "Not built in eil-ek-ra8d2 smoke gate; staged rollout",
+          "examples/ek_ra8d2/hw_validated/hil/ulpt_demo": "Enters ultra-low-power standby gating SWD debug",
+          "examples/ek_ra8d2/hw_validated/hil/usb_host_keyboard": "Requires cabled USB self-loop wiring or bootloader flash layout",
+          "examples/ek_ra8d2/hw_validated/hil/usb_host_msc_browse": "Requires cabled USB self-loop wiring or bootloader flash layout",
+          "examples/ek_ra8d2/hw_validated/hil/usb_selftest_cdc": "Requires cabled USB self-loop wiring or bootloader flash layout",
+          "examples/ek_ra8d2/hw_validated/hil/usb_selftest_dfu": "Requires cabled USB self-loop wiring or bootloader flash layout",
+          "examples/ek_ra8d2/hw_validated/hil/usb_selftest_fs_host": "Requires cabled USB self-loop wiring or bootloader flash layout",
+          "examples/ek_ra8d2/hw_validated/hil/usb_selftest_hid": "Requires cabled USB self-loop wiring or bootloader flash layout",
+          "examples/ek_ra8d2/hw_validated/hil/usb_selftest_hs_host": "Requires cabled USB self-loop wiring or bootloader flash layout",
+          "examples/ek_ra8d2/hw_validated/hil/usb_selftest_microsd": "Requires external microSD card fixture",
+          "examples/ek_ra8d2/hw_validated/hil/usb_selftest_mlun": "Requires cabled USB self-loop wiring or bootloader flash layout",
+          "examples/ek_ra8d2/hw_validated/hil/usb_selftest_ospi": "Requires cabled USB self-loop wiring or bootloader flash layout",
+          "examples/ek_ra8d2/hw_validated/hil/usb_selftest_ospi_rw": "Requires cabled USB self-loop wiring or bootloader flash layout",
+          "examples/ek_ra8d2/hw_validated/hil/usb_selftest_soak": "Requires cabled USB self-loop wiring or bootloader flash layout",
+          "examples/ek_ra8d2/hw_validated/hil/watchdog_demo": "Not built in eil-ek-ra8d2 smoke gate; staged rollout",
+          "examples/ek_ra8d2/hw_validated/hil/wdt_supervisor_demo": "Not built in eil-ek-ra8d2 smoke gate; staged rollout",
+          "examples/ek_ra8d2/hw_validated/hil/wdt_window_demo": "Not built in eil-ek-ra8d2 smoke gate; staged rollout",
+          "examples/ek_ra8d2/hw_validated/hil/widget_chrome_demo": "Not built in eil-ek-ra8d2 smoke gate; staged rollout",
+          "examples/ek_ra8d2/hw_validated/hil/widget_compose_demo": "Not built in eil-ek-ra8d2 smoke gate; staged rollout",
+          "examples/ek_ra8d2/hw_validated/hil/widget_kit_demo": "Touch/button widget demo not built in eil-ek-ra8d2 smoke gate"
+        }
+      },
+      "cases": [
+        {
+          "id": "examples/ek_ra8d2/hw_validated/hil/ereader_ui",
+          "override": true,
+          "min_advance": 5,
+          "seconds": 4
+        }
+      ]
+    },
+    "fpb-ra8e1": {
+      "uart_device": null,
+      "uart_baud": 115200,
+      "lease_duration": "15m",
+      "selectors": {
+        "roots": [
+          "examples/fpb_ra8e1"
+        ],
+        "modes": [
+          "jlink_memprobe"
+        ],
+        "exclude": {}
+      },
+      "cases": []
+    },
+    "fpb-ra4t1": {
+      "uart_device": null,
+      "uart_baud": 115200,
+      "lease_duration": "15m",
+      "selectors": {
+        "roots": [
+          "examples/fpb_ra4t1"
+        ],
+        "modes": [
+          "jlink_memprobe"
+        ],
+        "exclude": {}
+      },
+      "cases": []
+    }
+  }
+}

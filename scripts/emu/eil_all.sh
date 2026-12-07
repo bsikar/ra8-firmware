@@ -112,7 +112,6 @@ if [[ "$-" == *p* ]]; then
   REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
   HIL_DIR="${REPO_ROOT}/examples/ek_ra8d2/hw_validated/hil"
   EIL_RA8P1_DIR="${REPO_ROOT}/examples/ra8p1_foundation"
-  EMU_DIR="${REPO_ROOT}/tools/ra8_emulator"
 
   # ra8_max_jobs -- the ONE canonical bounded-parallelism width.
   # shellcheck source=scripts/lib/parallelism.sh
@@ -576,14 +575,9 @@ if [[ "$-" == *p* ]]; then
     EIL_EMU="$RA8_EMULATOR"
     echo -e "${CYAN}[eil_all]${NC} using prebuilt RA8_EMULATOR -> ${EIL_EMU}"
   else
-    if [ ! -f "${EMU_DIR}/build.zig" ]; then
-      echo -e "${RED}[eil_all]${NC} tools/ra8_emulator is a submodule (bsikar/ra8-emulator) and is not checked out." >&2
-      echo "Run 'git submodule update --init tools/ra8_emulator' and retry." >&2
-      exit 1
-    fi
-    echo -e "${CYAN}[eil_all]${NC} building ra8_emulator (zig build) ..."
-    (cd "${EMU_DIR}" && zig build -Doptimize=ReleaseFast) >/tmp/eil_emu_build.log 2>&1
-    EIL_EMU="${EMU_DIR}/zig-out/bin/ra8_emulator"
+    EIL_EMU="$("${REPO_ROOT}/scripts/emu/resolve_emulator.sh")"
+    export RA8_EMULATOR="$EIL_EMU"
+    echo -e "${CYAN}[eil_all]${NC} resolved RA8_EMULATOR -> ${EIL_EMU}"
   fi
   if [ ! -x "$EIL_EMU" ]; then
     echo -e "${RED}[eil_all]${NC} ra8_emulator failed to build or is not executable: ${EIL_EMU} (see /tmp/eil_emu_build.log)" >&2
