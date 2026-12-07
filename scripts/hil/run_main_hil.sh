@@ -35,7 +35,7 @@ why=""
 min_advance="5"
 seconds="3"
 lease_duration="15m"
-lease_class="ci"
+lease_class="${RA8_HIL_LEASE_CLASS:-ci}"
 benchci="${BENCHCI_BIN:-/usr/local/bin/benchci}"
 probe_script="${script_dir}/jlink_memprobe.sh"
 post_run_check="${RA8_HIL_POST_RUN_CHECK:-/usr/local/libexec/ra8ci-post-run-check.py}"
@@ -94,6 +94,14 @@ while [ "$#" -gt 0 ]; do
     ;;
   esac
 done
+
+case "$lease_class" in
+ci | human | agent) ;;
+*)
+  echo "run_main_hil.sh: unsupported --class '$lease_class'" >&2
+  exit 2
+  ;;
+esac
 
 case "$board" in
 ek-ra8d2 | fpb-ra8e1 | fpb-ra4t1) ;;
