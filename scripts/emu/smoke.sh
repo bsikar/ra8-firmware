@@ -19,6 +19,7 @@ export LC_ALL=C
 
 ROOT="$(git rev-parse --show-toplevel)"
 cd "$ROOT"
+# shellcheck disable=SC2034  # documented in sibling sourced headers
 emu_dir="$ROOT/tools/ra8_emulator"
 
 # shellcheck source=scripts/lib/parallelism.sh
@@ -356,14 +357,9 @@ if [ -n "${RA8_EMULATOR:-}" ]; then
   emu="$RA8_EMULATOR"
   echo "ra8_emulator smoke: using prebuilt RA8_EMULATOR -> $emu"
 else
-  if [ ! -f "$emu_dir/build.zig" ]; then
-    echo "FATAL: tools/ra8_emulator is a submodule (bsikar/ra8-emulator) and is not checked out." >&2
-    echo "       Run 'git submodule update --init tools/ra8_emulator' and retry." >&2
-    exit 1
-  fi
-  echo "ra8_emulator smoke: building the emulator (zig build) ..."
-  (cd "$emu_dir" && zig build -Doptimize=ReleaseFast) >/dev/null
-  emu="$emu_dir/zig-out/bin/ra8_emulator"
+  emu="$("$ROOT/scripts/emu/resolve_emulator.sh")"
+  export RA8_EMULATOR="$emu"
+  echo "ra8_emulator smoke: resolved RA8_EMULATOR -> $emu"
 fi
 if [ ! -x "$emu" ]; then
   echo "FATAL: ra8_emulator binary missing or not executable: $emu" >&2

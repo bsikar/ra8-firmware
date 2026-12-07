@@ -1,6 +1,6 @@
 # ra8-firmware
 
-[![ci](https://github.com/bsikar/ra8-firmware/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/bsikar/ra8-firmware/actions/workflows/ci.yml)
+[![ci](https://github.com/bsikar/ra8-firmware/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/bsikar/ra8-firmware/actions/workflows/ci.yml)
 
 A bare-metal firmware platform for the Renesas RA8 family (RA8D2 and RA8P1):
 a hand-written HAL over the chip's register map, ports of the RTOS / USB /

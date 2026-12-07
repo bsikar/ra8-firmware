@@ -220,3 +220,169 @@ assert_file_exact "${scen_d}/benchci.log" \
   $'board take fpb-ra4t1 --class ci --why hil suite --duration 30m\nboard status fpb-ra4t1\nboard status fpb-ra4t1\nboard free fpb-ra4t1' \
   "scenario D freed board via trap"
 echo "PASS: scenario D (failure cleanup and state integrity)"
+
+fake_uart="${tmp_dir}/fake_uart.sh"
+cat >"$fake_uart" <<'EOF'
+#!/bin/bash -p
+set -euo pipefail
+
+log_file="${FAKE_UART_LOG:?}"
+printf '%s\n' "$*" >>"$log_file"
+EOF
+chmod +x "$fake_uart"
+
+fake_post_check="${tmp_dir}/fake_post_check.sh"
+cat >"$fake_post_check" <<'EOF'
+#!/bin/bash -p
+set -euo pipefail
+log_file="${FAKE_BENCHCI_LOG:?}"
+printf 'post-run-check %s\n' "$*" >>"$log_file"
+printf '{"passed":true}\n'
+EOF
+chmod +x "$fake_post_check"
+
+# Scenario E: JSON manifest mixing jlink_memprobe + uart_scrape with canonical repo-relative IDs and post-run check.
+scen_e="${tmp_dir}/e"
+mkdir -p "$scen_e"
+: >"${scen_e}/blink.elf"
+: >"${scen_e}/uart_hello.elf"
+: >"${scen_e}/deploy.yml"
+cat >"${scen_e}/hil-manifest.json" <<EOF
+{
+  "schema_version": 1,
+  "board": "ek-ra8d2",
+  "uart_device": "/dev/serial/by-id/usb-SEGGER_J-Link_001086567198-if00",
+  "uart_baud": 115200,
+  "lease_duration": "45m",
+  "cases": [
+    {
+      "id": "examples/ek_ra8d2/hw_validated/hil/blink",
+      "elf": "${scen_e}/blink.elf",
+      "mode": "jlink_memprobe",
+      "symbol": "g_blink_tick",
+      "min_advance": 5,
+      "seconds": 3
+    },
+    {
+      "id": "examples/ek_ra8d2/hw_validated/hil/uart_hello",
+      "elf": "${scen_e}/uart_hello.elf",
+      "mode": "uart_scrape",
+      "expect": "hello, ra8d2!",
+      "expect_negative": "HardFault|hw_init_failed",
+      "timeout_s": 10,
+      "baud": 115200,
+      "serial_device": "/dev/serial/by-id/usb-SEGGER_J-Link_001086567198-if00"
+    }
+  ]
+}
+EOF
+FAKE_BENCHCI_LOG="${scen_e}/benchci.log" \
+  FAKE_PROBE_LOG="${scen_e}/probe.log" \
+  FAKE_UART_LOG="${scen_e}/uart.log" \
+  "$suite_script" \
+  --board ek-ra8d2 \
+  --manifest "${scen_e}/hil-manifest.json" \
+  --state-file "${scen_e}/suite.state" \
+  --why "scenario-e" \
+  --benchci "$fake_benchci" \
+  --probe-script "$fake_probe" \
+  --uart-script "$fake_uart" \
+  --post-run-check "$fake_post_check" \
+  --deployment-file "${scen_e}/deploy.yml"
+
+assert_file_exact "${scen_e}/suite.state" \
+  $'examples/ek_ra8d2/hw_validated/hil/blink\nexamples/ek_ra8d2/hw_validated/hil/uart_hello' \
+  "scenario E canonical state file"
+assert_file_exact "${scen_e}/probe.log" \
+  "--board ek-ra8d2 --hex ${scen_e}/blink.elf --symbol g_blink_tick --min-advance 5 --seconds 3" \
+  "scenario E probe log"
+assert_file_exact "${scen_e}/uart.log" \
+  "--board ek-ra8d2 --elf ${scen_e}/uart_hello.elf --expect hello, ra8d2! --timeout 10 --baud 115200 --expect-negative HardFault|hw_init_failed --serial-dev /dev/serial/by-id/usb-SEGGER_J-Link_001086567198-if00" \
+  "scenario E uart log"
+assert_file_exact "${scen_e}/benchci.log" \
+  $'board take ek-ra8d2 --class ci --why scenario-e --duration 45m\nboard status ek-ra8d2\nboard status ek-ra8d2\npost-run-check check --board-id ek-ra8d2 --deployment-file '"${scen_e}/deploy.yml"$' --mode swd --json\nboard free ek-ra8d2' \
+  "scenario E lease + post-run-check order"
+echo "PASS: scenario E (JSON manifest mixed jlink_memprobe + uart_scrape)"
+
+# Scenario F: JSON manifest resume skips completed canonical path and yields mid-suite.
+scen_f="${tmp_dir}/f"
+mkdir -p "$scen_f"
+printf 'examples/ek_ra8d2/hw_validated/hil/blink\n' >"${scen_f}/suite.state"
+printf 'yield_requested\n' >"${scen_f}/status.seq"
+FAKE_BENCHCI_LOG="${scen_f}/benchci.log" \
+  FAKE_PROBE_LOG="${scen_f}/probe.log" \
+  FAKE_UART_LOG="${scen_f}/uart.log" \
+  FAKE_STATUS_SEQ_FILE="${scen_f}/status.seq" \
+  FAKE_STATUS_IDX_FILE="${scen_f}/status.idx" \
+  "$suite_script" \
+  --board ek-ra8d2 \
+  --manifest "${scen_e}/hil-manifest.json" \
+  --state-file "${scen_f}/suite.state" \
+  --why "scenario-f" \
+  --benchci "$fake_benchci" \
+  --probe-script "$fake_probe" \
+  --uart-script "$fake_uart"
+
+assert_file_exact "${scen_f}/suite.state" \
+  $'examples/ek_ra8d2/hw_validated/hil/blink\nexamples/ek_ra8d2/hw_validated/hil/uart_hello' \
+  "scenario F resumed state file"
+[ ! -f "${scen_f}/probe.log" ] || { echo "FAIL: scenario F ran already-completed probe case" >&2; exit 1; }
+assert_file_exact "${scen_f}/benchci.log" \
+  $'board take ek-ra8d2 --class ci --why scenario-f --duration 45m\nboard status ek-ra8d2\nboard checkpoint ek-ra8d2\nboard free ek-ra8d2\nboard take ek-ra8d2 --class ci --why scenario-f --duration 45m\nboard free ek-ra8d2' \
+  "scenario F resume + yield/checkpoint sequence"
+echo "PASS: scenario F (JSON manifest resume and yield/resume)"
+
+# Scenario G: JSON manifest rejects flat basename case id fail-closed.
+scen_g="${tmp_dir}/g"
+mkdir -p "$scen_g"
+cat >"${scen_g}/bad-manifest.json" <<EOF
+{
+  "schema_version": 1,
+  "board": "ek-ra8d2",
+  "cases": [
+    {
+      "id": "blink",
+      "elf": "${scen_e}/blink.elf",
+      "mode": "jlink_memprobe",
+      "symbol": "g_blink_tick"
+    }
+  ]
+}
+EOF
+set +e
+FAKE_BENCHCI_LOG="${scen_g}/benchci.log" \
+  "$suite_script" \
+  --board ek-ra8d2 \
+  --manifest "${scen_g}/bad-manifest.json" \
+  --state-file "${scen_g}/suite.state" \
+  --benchci "$fake_benchci" \
+  --probe-script "$fake_probe" >/dev/null 2>&1
+rc=$?
+set -e
+if [ "$rc" -eq 0 ]; then
+  echo "FAIL: scenario G should reject flat basename case id" >&2
+  exit 1
+fi
+echo "PASS: scenario G (rejects flat basename case id)"
+
+# Scenario H: run_main_hil.sh --manifest integrates suite runner + post-run check cleanly.
+scen_h="${tmp_dir}/h"
+mkdir -p "$scen_h"
+FAKE_BENCHCI_LOG="${scen_h}/benchci.log" \
+  FAKE_PROBE_LOG="${scen_h}/probe.log" \
+  FAKE_UART_LOG="${scen_h}/uart.log" \
+  BENCHCI_BIN="$fake_benchci" \
+  RA8_HIL_PROBE_SCRIPT="$fake_probe" \
+  RA8_HIL_UART_SCRIPT="$fake_uart" \
+  RA8_HIL_POST_RUN_CHECK="$fake_post_check" \
+  RA8_HIL_DEPLOYMENT_FILE="${scen_e}/deploy.yml" \
+  "${script_dir}/run_main_hil.sh" \
+  --board ek-ra8d2 \
+  --manifest "${scen_e}/hil-manifest.json" \
+  --state-file "${scen_h}/suite.state" \
+  --why "scenario-h" >/dev/null
+
+assert_file_exact "${scen_h}/suite.state" \
+  $'examples/ek_ra8d2/hw_validated/hil/blink\nexamples/ek_ra8d2/hw_validated/hil/uart_hello' \
+  "scenario H run_main_hil.sh --manifest state"
+echo "PASS: scenario H (run_main_hil.sh --manifest)"

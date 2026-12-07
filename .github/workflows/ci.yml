@@ -3,6 +3,17 @@ name: benchci
 
 on:
   workflow_dispatch:
+    inputs:
+      emulator_commit:
+        description: "Override tools/ra8_emulator commit SHA (blank = config/submodule)"
+        required: false
+        default: ""
+        type: string
+      emulator_force_recompile:
+        description: "Force clean ra8_emulator ReleaseFast rebuild and cache refresh"
+        required: false
+        default: false
+        type: boolean
   push:
     branches: [dev, main]
   pull_request:
@@ -94,6 +105,14 @@ jobs:
       - uses: actions/checkout@v7
         with:
           submodules: recursive
+      - name: Apply workflow_dispatch emulator overrides
+        if: >-
+          github.event_name == 'workflow_dispatch' &&
+          (inputs.emulator_commit != '' || inputs.emulator_force_recompile)
+        env:
+          RA8_EMULATOR_COMMIT: ${{ inputs.emulator_commit }}
+          RA8_EMULATOR_FORCE_RECOMPILE: ${{ inputs.emulator_force_recompile }}
+        run: /bin/bash -p scripts/emu/resolve_emulator.sh --write-override
       - name: Run affected or full EIL (ek-ra8d2)
         if: github.event_name == 'pull_request'
         env:
@@ -101,14 +120,16 @@ jobs:
         run: /bin/bash -p scripts/ci/run_affected_gate.sh eil-ek-ra8d2 "$PR_BASE_SHA"
       - if: github.event_name != 'pull_request'
         run: benchci eil-ek-ra8d2
-      - name: Upload EIL blink ELF for HIL
+      - name: Clear workflow_dispatch emulator overrides
+        if: always() && github.event_name == 'workflow_dispatch'
+        run: /bin/bash -p scripts/emu/resolve_emulator.sh --clear-override
+      - name: Publish target HIL ELF(s) to lab artifact store
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        uses: actions/upload-artifact@v7
-        with:
-          name: hil-elf-ek-ra8d2
-          path: examples/ek_ra8d2/hw_validated/hil/blink/build/blink.elf
-          if-no-files-found: error
-          retention-days: 7
+        run: >-
+          /bin/bash -p scripts/hil/artifact_store.sh publish
+          --board ek-ra8d2
+          --run-id "${GITHUB_RUN_ID}"
+          --sha "${GITHUB_SHA}"
 
   eil-fpb-ra8e1:
     if: >-
@@ -120,6 +141,14 @@ jobs:
       - uses: actions/checkout@v7
         with:
           submodules: recursive
+      - name: Apply workflow_dispatch emulator overrides
+        if: >-
+          github.event_name == 'workflow_dispatch' &&
+          (inputs.emulator_commit != '' || inputs.emulator_force_recompile)
+        env:
+          RA8_EMULATOR_COMMIT: ${{ inputs.emulator_commit }}
+          RA8_EMULATOR_FORCE_RECOMPILE: ${{ inputs.emulator_force_recompile }}
+        run: /bin/bash -p scripts/emu/resolve_emulator.sh --write-override
       - name: Run affected or full EIL (fpb-ra8e1)
         if: github.event_name == 'pull_request'
         env:
@@ -127,14 +156,16 @@ jobs:
         run: /bin/bash -p scripts/ci/run_affected_gate.sh eil-fpb-ra8e1 "$PR_BASE_SHA"
       - if: github.event_name != 'pull_request'
         run: benchci eil-fpb-ra8e1
-      - name: Upload EIL blink ELF for HIL
+      - name: Clear workflow_dispatch emulator overrides
+        if: always() && github.event_name == 'workflow_dispatch'
+        run: /bin/bash -p scripts/emu/resolve_emulator.sh --clear-override
+      - name: Publish target HIL ELF(s) to lab artifact store
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        uses: actions/upload-artifact@v7
-        with:
-          name: hil-elf-fpb-ra8e1
-          path: examples/fpb_ra8e1/blink_fpb_ra8e1/build/blink_fpb_ra8e1.elf
-          if-no-files-found: error
-          retention-days: 7
+        run: >-
+          /bin/bash -p scripts/hil/artifact_store.sh publish
+          --board fpb-ra8e1
+          --run-id "${GITHUB_RUN_ID}"
+          --sha "${GITHUB_SHA}"
 
   eil-fpb-ra4t1:
     if: >-
@@ -146,6 +177,14 @@ jobs:
       - uses: actions/checkout@v7
         with:
           submodules: recursive
+      - name: Apply workflow_dispatch emulator overrides
+        if: >-
+          github.event_name == 'workflow_dispatch' &&
+          (inputs.emulator_commit != '' || inputs.emulator_force_recompile)
+        env:
+          RA8_EMULATOR_COMMIT: ${{ inputs.emulator_commit }}
+          RA8_EMULATOR_FORCE_RECOMPILE: ${{ inputs.emulator_force_recompile }}
+        run: /bin/bash -p scripts/emu/resolve_emulator.sh --write-override
       - name: Run affected or full EIL (fpb-ra4t1)
         if: github.event_name == 'pull_request'
         env:
@@ -153,33 +192,36 @@ jobs:
         run: /bin/bash -p scripts/ci/run_affected_gate.sh eil-fpb-ra4t1 "$PR_BASE_SHA"
       - if: github.event_name != 'pull_request'
         run: benchci eil-fpb-ra4t1
-      - name: Upload EIL blink ELF for HIL
+      - name: Clear workflow_dispatch emulator overrides
+        if: always() && github.event_name == 'workflow_dispatch'
+        run: /bin/bash -p scripts/emu/resolve_emulator.sh --clear-override
+      - name: Publish target HIL ELF(s) to lab artifact store
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        uses: actions/upload-artifact@v7
-        with:
-          name: hil-elf-fpb-ra4t1
-          path: examples/fpb_ra4t1/blink_fpb_ra4t1/build/blink_fpb_ra4t1.elf
-          if-no-files-found: error
-          retention-days: 7
+        run: >-
+          /bin/bash -p scripts/hil/artifact_store.sh publish
+          --board fpb-ra4t1
+          --run-id "${GITHUB_RUN_ID}"
+          --sha "${GITHUB_SHA}"
 
   hil-ek-ra8d2:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: eil-ek-ra8d2
     runs-on: [self-hosted, ra8ci-hil]
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
-      - name: Download EIL blink ELF
-        uses: actions/download-artifact@v8
-        with:
-          name: hil-elf-ek-ra8d2
-          path: .hil-artifact
-      - name: Run leased HIL probe and post-run check
+      - name: Fetch target HIL ELF(s) from lab artifact store
+        run: >-
+          /bin/bash -p scripts/hil/artifact_store.sh fetch
+          --board ek-ra8d2
+          --run-id "${GITHUB_RUN_ID}"
+          --sha "${GITHUB_SHA}"
+          --dest-dir .hil-artifact
+      - name: Run leased HIL suite and post-run check
         run: >-
           /bin/bash -p scripts/hil/run_main_hil.sh
           --board ek-ra8d2
-          --elf .hil-artifact/blink.elf
-          --symbol g_blink_tick
+          --manifest .hil-artifact/hil-manifest.json
           --why "github main ${GITHUB_SHA} run ${GITHUB_RUN_ID}"
 
   hil-fpb-ra8e1:
@@ -189,17 +231,18 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-      - name: Download EIL blink ELF
-        uses: actions/download-artifact@v8
-        with:
-          name: hil-elf-fpb-ra8e1
-          path: .hil-artifact
-      - name: Run leased HIL probe and post-run check
+      - name: Fetch target HIL ELF(s) from lab artifact store
+        run: >-
+          /bin/bash -p scripts/hil/artifact_store.sh fetch
+          --board fpb-ra8e1
+          --run-id "${GITHUB_RUN_ID}"
+          --sha "${GITHUB_SHA}"
+          --dest-dir .hil-artifact
+      - name: Run leased HIL suite and post-run check
         run: >-
           /bin/bash -p scripts/hil/run_main_hil.sh
           --board fpb-ra8e1
-          --elf .hil-artifact/blink_fpb_ra8e1.elf
-          --symbol g_blink_fpb_ra8e1_tick
+          --manifest .hil-artifact/hil-manifest.json
           --why "github main ${GITHUB_SHA} run ${GITHUB_RUN_ID}"
 
   hil-fpb-ra4t1:
@@ -209,15 +252,16 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-      - name: Download EIL blink ELF
-        uses: actions/download-artifact@v8
-        with:
-          name: hil-elf-fpb-ra4t1
-          path: .hil-artifact
-      - name: Run leased HIL probe and post-run check
+      - name: Fetch target HIL ELF(s) from lab artifact store
+        run: >-
+          /bin/bash -p scripts/hil/artifact_store.sh fetch
+          --board fpb-ra4t1
+          --run-id "${GITHUB_RUN_ID}"
+          --sha "${GITHUB_SHA}"
+          --dest-dir .hil-artifact
+      - name: Run leased HIL suite and post-run check
         run: >-
           /bin/bash -p scripts/hil/run_main_hil.sh
           --board fpb-ra4t1
-          --elf .hil-artifact/blink_fpb_ra4t1.elf
-          --symbol g_blink_fpb_ra4t1_tick
+          --manifest .hil-artifact/hil-manifest.json
           --why "github main ${GITHUB_SHA} run ${GITHUB_RUN_ID}"
