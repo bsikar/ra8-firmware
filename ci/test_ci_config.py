@@ -100,7 +100,7 @@ class RealRepoConfigTests(unittest.TestCase):
     """Validate the committed repository ci/ci-config.json."""
 
     def test_real_config_validates_all_boards(self) -> None:
-        """All three boards resolve cleanly with zero-extra-hardware ek-ra8d2 cases."""
+        """All three boards resolve cleanly with silicon-verified ek-ra8d2 cases."""
         resolved = vcc.validate_ci_config(CONFIG_PATH, REPO_ROOT)
         _expect_eq(resolved["schema_version"], 1)
         emu = resolved["emulator"]
@@ -112,20 +112,32 @@ class RealRepoConfigTests(unittest.TestCase):
         hil = resolved["hil"]
         _expect(isinstance(hil, dict), "hil must be dict")
         ek_cases = hil["ek-ra8d2"]["cases"]
-        min_multi_app_cases = 10
-        _expect(len(ek_cases) > min_multi_app_cases, "expected multi-app ek-ra8d2 HIL suite")
+        min_multi_app_cases = 100
+        _expect(
+            len(ek_cases) >= min_multi_app_cases,
+            f"expected >= {min_multi_app_cases} ek-ra8d2 HIL cases, got {len(ek_cases)}",
+        )
         modes = {c["mode"] for c in ek_cases}
         _expect_eq(modes, {"jlink_memprobe", "uart_scrape"})
 
         ek_ids = {c["id"] for c in ek_cases}
-        _expect("examples/ek_ra8d2/hw_validated/hil/blink" in ek_ids, "missing blink")
-        _expect("examples/ek_ra8d2/hw_validated/hil/uart_hello" in ek_ids, "missing uart_hello")
-        for excluded_name in (
+        for included_name in (
+            "blink",
+            "uart_hello",
             "camera_capture",
             "sd_font_render",
             "eth_open_probe",
+            "usb_selftest_cdc",
+            "ulpt_demo",
+        ):
+            _expect(
+                f"examples/ek_ra8d2/hw_validated/hil/{included_name}" in ek_ids,
+                f"missing expected silicon-verified app {included_name}",
+            )
+        for excluded_name in (
             "lpm_deep_sleep_demo",
-            "icu_extint_demo",
+            "ereader_rabook",
+            "ra8_box_pair_rs",
         ):
             _expect(
                 f"examples/ek_ra8d2/hw_validated/hil/{excluded_name}" not in ek_ids,
