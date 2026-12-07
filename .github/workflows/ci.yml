@@ -50,7 +50,7 @@ jobs:
   build-cross:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ra8ci-linux
-    timeout-minutes: 120
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
         with:
@@ -62,7 +62,7 @@ jobs:
       github.ref == 'refs/heads/dev' || github.base_ref == 'dev' ||
       (github.ref == 'refs/heads/main' && github.event_name != 'pull_request')
     runs-on: ra8ci-linux
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
         with:
@@ -80,7 +80,7 @@ jobs:
       github.ref == 'refs/heads/dev' || github.base_ref == 'dev' ||
       (github.ref == 'refs/heads/main' && github.event_name != 'pull_request')
     runs-on: ra8ci-linux
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
         with:

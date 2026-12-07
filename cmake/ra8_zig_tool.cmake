@@ -54,10 +54,16 @@ function(ra8_add_zig_host_tool)
        "${RA8_ZIG_TOOL_ZIG_ROOT}/build.zig.zon"
   )
 
+  if(DEFINED ENV{ZIG_GLOBAL_CACHE_DIR} AND NOT "$ENV{ZIG_GLOBAL_CACHE_DIR}" STREQUAL "")
+    set(_ra8_tool_global_cache "$ENV{ZIG_GLOBAL_CACHE_DIR}")
+  else()
+    set(_ra8_tool_global_cache "${_ra8_output_dir}/global-cache")
+  endif()
+
   add_custom_command(
     OUTPUT "${_ra8_executable}"
     COMMAND
-      "${CMAKE_COMMAND}" -E env "ZIG_GLOBAL_CACHE_DIR=${_ra8_output_dir}/global-cache"
+      "${CMAKE_COMMAND}" -E env "ZIG_GLOBAL_CACHE_DIR=${_ra8_tool_global_cache}"
       "${ZIG_EXECUTABLE}" build -Doptimize=ReleaseSafe --prefix "${_ra8_output_dir}" --cache-dir
       "${_ra8_output_dir}/cache"
     DEPENDS ${_ra8_tool_sources}

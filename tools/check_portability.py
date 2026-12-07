@@ -210,7 +210,8 @@ def image_build_phase(libs: list[str], build_zig_libs: list[str]) -> list[str]:
     lcache = tmp_root / "ra8-gate-cache"
     gcache = tmp_root / "ra8-gate-global-cache"
     env = dict(os.environ)
-    env["ZIG_GLOBAL_CACHE_DIR"] = str(gcache)
+    if not env.get("ZIG_GLOBAL_CACHE_DIR"):
+        env["ZIG_GLOBAL_CACHE_DIR"] = str(gcache)
     findings: list[str] = []
     for lib in libs:
         d = REPO / "libs" / lib

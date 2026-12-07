@@ -64,10 +64,15 @@ add_test(
 set(_ra8_chain_root "${CMAKE_CURRENT_SOURCE_DIR}/abi_chain_fixture")
 set(_ra8_chain_output "${CMAKE_CURRENT_BINARY_DIR}/abi_chain")
 set(_ra8_chain_library "${_ra8_chain_output}/lib/libra8_abi_chain.a")
+if(DEFINED ENV{ZIG_GLOBAL_CACHE_DIR} AND NOT "$ENV{ZIG_GLOBAL_CACHE_DIR}" STREQUAL "")
+  set(_ra8_chain_global_cache "$ENV{ZIG_GLOBAL_CACHE_DIR}")
+else()
+  set(_ra8_chain_global_cache "${_ra8_chain_output}/global-cache")
+endif()
 add_custom_target(
   ra8_abi_chain_library ALL
   COMMAND
-    "${CMAKE_COMMAND}" -E env "ZIG_GLOBAL_CACHE_DIR=${_ra8_chain_output}/global-cache"
+    "${CMAKE_COMMAND}" -E env "ZIG_GLOBAL_CACHE_DIR=${_ra8_chain_global_cache}"
     "${ZIG_EXECUTABLE}" build --prefix "${_ra8_chain_output}" --cache-dir
     "${_ra8_chain_output}/cache"
   WORKING_DIRECTORY "${_ra8_chain_root}"

@@ -23,7 +23,9 @@ fn build_zig_box_library(manifest_dir: &Path, output_dir: &Path) -> PathBuf {
     let box_dir = repo_root.join("libs").join("ra8_box");
     let prefix = output_dir.join("zig-prefix");
     let cache = output_dir.join("zig-cache");
-    let global_cache = output_dir.join("zig-global-cache");
+    let global_cache = env::var_os("ZIG_GLOBAL_CACHE_DIR")
+        .filter(|val| !val.is_empty())
+        .map_or_else(|| output_dir.join("zig-global-cache"), PathBuf::from);
     let zig = env::var_os("ZIG").unwrap_or_else(|| "zig".into());
     let status = Command::new(zig)
         .args(["build", "-Doptimize=Debug", "--prefix"])
@@ -44,6 +46,7 @@ fn main() {
     let box_dir = find_repo_root(&manifest_dir).join("libs").join("ra8_box");
     println!("cargo:rerun-if-env-changed={LIB_DIR_ENV}");
     println!("cargo:rerun-if-env-changed=ZIG");
+    println!("cargo:rerun-if-env-changed=ZIG_GLOBAL_CACHE_DIR");
     println!(
         "cargo:rerun-if-changed={}",
         box_dir.join("build.zig").display()
