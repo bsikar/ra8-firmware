@@ -63,6 +63,11 @@ if [ "$job_name" = "test-suites" ]; then
     /bin/bash -p tests/run_tests.sh -R "$ctest_regex"
     exit 0
   fi
+  if [ -n "${RA8_TEST_SHARD:-}" ]; then
+    echo "affected-ci: running full host tests (shard $RA8_TEST_SHARD)."
+    /bin/bash -p tests/build_tests.sh
+    exec /bin/bash -p tests/run_tests.sh --shard "$RA8_TEST_SHARD"
+  fi
   echo "affected-ci: running full benchci test-suites."
   exec benchci test-suites
 fi

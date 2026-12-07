@@ -121,17 +121,35 @@ echo "==> ra8-firmware tests: building ($LABEL)"
 echo "    build dir : $BUILD_DIR"
 echo "    jobs      : $JOBS"
 
-TARGET_ARGS=()
-if ((${#TARGETS[@]} > 0)); then
-  TARGET_ARGS=(--target "${TARGETS[@]}")
-  echo "    targets   : ${TARGETS[*]}"
-fi
-
 mkdir -p "$BUILD_DIR"
 
 "$CMAKE" -B "$BUILD_DIR" -S "$SCRIPT_DIR" \
   -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
   "${CMAKE_ARGS[@]}"
+
+TARGET_ARGS=()
+if ((${#TARGETS[@]} > 0)); then
+  if [[ -f "$BUILD_DIR/test_target_map.json" ]]; then
+    mapfile -t RESOLVED_TARGETS < <(
+      python3 -c '
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as f:
+    tmap = json.load(f)
+seen = set()
+for raw in sys.argv[2:]:
+    mapped = tmap.get(raw, raw)
+    if mapped not in seen:
+        seen.add(mapped)
+        print(mapped)
+' "$BUILD_DIR/test_target_map.json" "${TARGETS[@]}"
+    )
+    TARGET_ARGS=(--target "${RESOLVED_TARGETS[@]}")
+    echo "    targets   : ${RESOLVED_TARGETS[*]} (from ${#TARGETS[@]} requested)"
+  else
+    TARGET_ARGS=(--target "${TARGETS[@]}")
+    echo "    targets   : ${TARGETS[*]}"
+  fi
+fi
 
 # Keep going on compile errors: a red gate then reports EVERY failing TU in
 # one run instead of the first, so toolchain-specific -Wconversion sweeps

@@ -1,0 +1,70 @@
+/* Auto-generated per-module host unit-test runner for @RA8_GEN_MOD@. */
+#define _POSIX_C_SOURCE 200809L
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/types.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+@RA8_GEN_DECLS@
+typedef struct {
+  const char* name;
+  int (*fn)(void);
+} ra8_mod_test_t;
+
+static const ra8_mod_test_t k_ra8_mod_tests[] = {
+@RA8_GEN_ENTRIES@};
+
+static int run_one_forked(const ra8_mod_test_t* t)
+{
+  pid_t pid = fork();
+  if (pid < 0) {
+    perror("fork");
+    return 1;
+  }
+  if (pid == 0) {
+    _exit(t->fn());
+  }
+  int status = 0;
+  if (waitpid(pid, &status, 0) < 0) {
+    perror("waitpid");
+    return 1;
+  }
+  if (WIFEXITED(status)) {
+    return WEXITSTATUS(status);
+  }
+  return 1;
+}
+
+int main(int argc, char** argv)
+{
+  const size_t count = sizeof(k_ra8_mod_tests) / sizeof(k_ra8_mod_tests[0]);
+  if (argc >= 2 && strcmp(argv[1], "--list") == 0) {
+    for (size_t i = 0; i < count; ++i) {
+      puts(k_ra8_mod_tests[i].name);
+    }
+    return 0;
+  }
+  if (argc >= 3 && strcmp(argv[1], "--test") == 0) {
+    for (size_t i = 0; i < count; ++i) {
+      if (strcmp(argv[2], k_ra8_mod_tests[i].name) == 0) {
+        return k_ra8_mod_tests[i].fn();
+      }
+    }
+    fprintf(stderr, "unknown test: %s\n", argv[2]);
+    return 2;
+  }
+  if (argc == 1 || (argc >= 2 && strcmp(argv[1], "--all") == 0)) {
+    for (size_t i = 0; i < count; ++i) {
+      int rc = run_one_forked(&k_ra8_mod_tests[i]);
+      if (rc != 0) {
+        fprintf(stderr, "[FAIL] %s (rc=%d)\n", k_ra8_mod_tests[i].name, rc);
+        return rc;
+      }
+    }
+    return 0;
+  }
+  fprintf(stderr, "usage: %s [--list | --all | --test <name>]\n", argv[0]);
+  return 2;
+}

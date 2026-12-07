@@ -22,9 +22,7 @@
 # the test asserts those stub bodies are reachable-but-insecure (a fail-closed
 # #else would return k_ra8_err_not_supported and fail every case).
 # ---------------------------------------------------------------------------
-if(TARGET test_stub_crypto_gate)
-  target_compile_definitions(test_stub_crypto_gate PRIVATE RA8_INSECURE_STUB_CRYPTO)
-endif()
+ra8_test_add_compile_defs(test_stub_crypto_gate RA8_INSECURE_STUB_CRYPTO)
 
 # ---------------------------------------------------------------------------
 # The RSIP device-security fail-closed contract moved to the Zig unit with
