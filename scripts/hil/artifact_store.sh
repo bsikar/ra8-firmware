@@ -4,7 +4,7 @@
 # SHEBANG-SECURITY: -p blocks BASH_ENV and exported-function startup injection.
 #
 # Self-hosted HIL ELF artifact publish/fetch client with SHA-256 verification
-# and collision-free path-encoded artifact keys.
+# and collision-free path-encoded artifact keys backed by BenchCI control plane.
 
 if [[ "$-" == *p* ]]; then
   unset -v BASH_ENV ENV
@@ -74,9 +74,10 @@ Options:
   --board <id>          Target board (ek-ra8d2, fpb-ra8e1, fpb-ra4t1)
   --run-id <id>         Workflow run identifier
   --sha <sha>           Commit SHA (7-64 hex chars)
+  --repo <owner/repo>   Repository (default: RA8_HIL_ARTIFACTS_REPO, GITHUB_REPOSITORY, or bsikar/ra8-firmware)
   --config <path>       Path to ci-config.json (default: ci/ci-config.json)
   --repo-root <path>    Repository root (default: repo root)
-  --url <base_url>      Lab artifact base URL (auto-discovered if omitted)
+  --url <base_url>      BenchCI base URL (default: RA8_HIL_ARTIFACTS_URL or RA8CI_SERVER_URL)
   --dest-dir <dir>      Destination directory for fetch (default: .hil-artifact)
   --out-manifest <path> Write resolved hil-manifest.json to path
 EOF
@@ -101,103 +102,131 @@ validate_segment() {
   fi
 }
 
-build_curl_tls_args() {
-  curl_tls_args=()
-  [ -n "${RA8_HIL_ARTIFACTS_CACERT:-}" ] && curl_tls_args+=(--cacert "$RA8_HIL_ARTIFACTS_CACERT")
-  [ -n "${RA8_HIL_ARTIFACTS_CERT:-}" ] && curl_tls_args+=(--cert "$RA8_HIL_ARTIFACTS_CERT")
-  [ -n "${RA8_HIL_ARTIFACTS_KEY:-}" ] && curl_tls_args+=(--key "$RA8_HIL_ARTIFACTS_KEY")
-  return 0
+validate_repo_slug() {
+  local repo_val="$1"
+  if ! [[ "$repo_val" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}/[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$ ]] ||
+    [[ "$repo_val" == *".."* ]]; then
+    printf 'artifact_store.sh: invalid repository slug: %s\n' "$repo_val" >&2
+    exit 2
+  fi
+}
+
+run_curl_with_auth() {
+  local mode="$1"
+  shift
+  local cacert="" cert="" key="" token_file="" token=""
+  local -a tls_args=()
+
+  cacert="${RA8_HIL_ARTIFACTS_CACERT:-${RA8CI_SERVER_CA:-}}"
+  cert="${RA8_HIL_ARTIFACTS_CERT:-${RA8CI_CLIENT_CERT:-}}"
+  key="${RA8_HIL_ARTIFACTS_KEY:-${RA8CI_CLIENT_KEY:-}}"
+  token_file="${RA8_HIL_ARTIFACTS_TOKEN_FILE:-}"
+
+  [ -n "$cacert" ] && tls_args+=(--cacert "$cacert")
+
+  if [ "$mode" = "publish" ] && [ -n "$token_file" ]; then
+    if [ ! -r "$token_file" ]; then
+      printf 'artifact_store.sh: unreadable upload token file: %s\n' "$token_file" >&2
+      return 1
+    fi
+    IFS= read -r token <"$token_file" || true
+    token="${token%$'\r'}"
+    if [ -z "$token" ] || ! [[ "$token" =~ ^[A-Za-z0-9_.-]+$ ]]; then
+      printf 'artifact_store.sh: invalid upload token format in %s\n' "$token_file" >&2
+      return 1
+    fi
+    # Pass bearer token over stdin (-K -) so it never appears in process argv.
+    curl ${tls_args[@]+"${tls_args[@]}"} -K - "$@" <<EOF
+header = "Authorization: Bearer ${token}"
+EOF
+    return $?
+  fi
+
+  [ -n "$cert" ] && tls_args+=(--cert "$cert")
+  [ -n "$key" ] && tls_args+=(--key "$key")
+  curl ${tls_args[@]+"${tls_args[@]}"} "$@"
 }
 
 discover_hil_base_url() {
-  local explicit="${1:-}" mode="${2:-fetch}" candidate="" gw=""
+  local explicit="${1:-}" repo_slug="$2" candidate=""
   if [ -n "$explicit" ]; then
     candidate="${explicit%/}"
-  elif [ "$mode" = "fetch" ] && [ -n "${RA8_HIL_ARTIFACTS_URL:-}" ]; then
+  elif [ -n "${RA8_HIL_ARTIFACTS_URL:-}" ]; then
     candidate="${RA8_HIL_ARTIFACTS_URL%/}"
-  elif [ -n "${RA8_LAB_CACHE_URL:-}" ]; then
-    candidate="${RA8_LAB_CACHE_URL%/}"
-  elif [ "$mode" = "publish" ] && [ -n "${RA8_HIL_ARTIFACTS_URL:-}" ]; then
-    candidate="${RA8_HIL_ARTIFACTS_URL%/}"
-  elif command -v ip >/dev/null 2>&1; then
-    gw="$(ip route show default 2>/dev/null | awk '/^default/ {print $3; exit}' || true)"
-    if [ -n "$gw" ]; then
-      candidate="http://${gw}:8080"
-    fi
+  elif [ -n "${RA8CI_SERVER_URL:-}" ]; then
+    candidate="${RA8CI_SERVER_URL%/}"
   fi
 
   if [ -z "$candidate" ]; then
-    printf 'artifact_store.sh: unable to determine lab artifact server URL (set RA8_HIL_ARTIFACTS_URL or RA8_LAB_CACHE_URL)\n' >&2
+    printf 'artifact_store.sh: unable to determine BenchCI URL (set RA8_HIL_ARTIFACTS_URL or RA8CI_SERVER_URL)\n' >&2
     return 1
   fi
 
   case "$candidate" in
-    */hil-artifacts)
+    */v1/hil-artifacts/"${repo_slug}")
       printf '%s\n' "$candidate"
       ;;
+    */v1/hil-artifacts)
+      printf '%s/%s\n' "$candidate" "$repo_slug"
+      ;;
     *)
-      printf '%s/hil-artifacts\n' "$candidate"
+      printf '%s/v1/hil-artifacts/%s\n' "$candidate" "$repo_slug"
       ;;
   esac
 }
 
-upload_file_with_sha256() {
+upload_file_verified() {
   local base_prefix="$1" local_file="$2" remote_name="$3"
-  local sha_val tmp_sha
+  local sha_val
   sha_val="$(sha256sum "$local_file" | awk '{print tolower($1)}')"
-  tmp_sha="$(mktemp "${TMPDIR:-/tmp}/ra8_hil_sha.XXXXXX")"
-  printf '%s  %s\n' "$sha_val" "$remote_name" >"$tmp_sha"
 
-  build_curl_tls_args
-  if ! curl -fsS --connect-timeout 3 --max-time 120 ${curl_tls_args[@]+"${curl_tls_args[@]}"} \
+  if ! run_curl_with_auth publish -fsS --connect-timeout 5 --max-time 120 \
+    -H "X-Artifact-SHA256: ${sha_val}" \
     -X PUT --upload-file "$local_file" "${base_prefix}/${remote_name}" >/dev/null; then
-    rm -f "$tmp_sha"
     printf 'artifact_store.sh: failed to upload %s/%s\n' "$base_prefix" "$remote_name" >&2
     return 1
   fi
-  if ! curl -fsS --connect-timeout 3 --max-time 20 ${curl_tls_args[@]+"${curl_tls_args[@]}"} \
-    -X PUT --upload-file "$tmp_sha" "${base_prefix}/${remote_name}.sha256" >/dev/null; then
-    rm -f "$tmp_sha"
-    printf 'artifact_store.sh: failed to upload %s/%s.sha256\n' "$base_prefix" "$remote_name" >&2
-    return 1
-  fi
-  rm -f "$tmp_sha"
   printf '%s\n' "$sha_val"
 }
 
 download_file_verified() {
   local base_prefix="$1" remote_name="$2" dest_file="$3" manifest_sha="${4:-}"
-  local sha_text expected_sha actual_sha tmp_file
-
-  build_curl_tls_args
-  if ! sha_text="$(curl -fsSL --connect-timeout 3 --max-time 20 ${curl_tls_args[@]+"${curl_tls_args[@]}"} \
-    "${base_prefix}/${remote_name}.sha256")"; then
-    printf 'artifact_store.sh: failed to fetch checksum %s/%s.sha256\n' "$base_prefix" "$remote_name" >&2
-    return 1
-  fi
-
-  expected_sha="$(printf '%s\n' "$sha_text" | awk 'NR==1 {print tolower($1)}')"
-  if ! [[ "$expected_sha" =~ ^[0-9a-f]{64}$ ]]; then
-    printf 'artifact_store.sh: malformed checksum in %s.sha256\n' "$remote_name" >&2
-    return 1
-  fi
-  if [ -n "$manifest_sha" ] && [ "$expected_sha" != "$manifest_sha" ]; then
-    printf 'artifact_store.sh: checksum mismatch vs manifest for %s (sidecar=%s manifest=%s)\n' \
-      "$remote_name" "$expected_sha" "$manifest_sha" >&2
-    return 1
-  fi
+  local hdr_file tmp_file header_sha expected_sha actual_sha
 
   mkdir -p "$(dirname -- "$dest_file")"
+  hdr_file="$(mktemp "${dest_file}.hdr.XXXXXX")"
   tmp_file="$(mktemp "${dest_file}.tmp.XXXXXX")"
-  if ! curl -fsSL --connect-timeout 3 --max-time 120 ${curl_tls_args[@]+"${curl_tls_args[@]}"} \
-    -o "$tmp_file" "${base_prefix}/${remote_name}"; then
-    rm -f "$tmp_file"
+
+  if ! run_curl_with_auth fetch -fsSL --connect-timeout 5 --max-time 120 \
+    -D "$hdr_file" -o "$tmp_file" "${base_prefix}/${remote_name}"; then
+    rm -f "$hdr_file" "$tmp_file"
     printf 'artifact_store.sh: failed to download %s/%s\n' "$base_prefix" "$remote_name" >&2
     return 1
   fi
 
+  header_sha="$(awk -F: 'tolower($1) == "x-artifact-sha256" {gsub(/[ \t\r\n]/, "", $2); print tolower($2); exit}' "$hdr_file")"
+  rm -f "$hdr_file"
+  if [ -n "$header_sha" ] && ! [[ "$header_sha" =~ ^[0-9a-f]{64}$ ]]; then
+    rm -f "$tmp_file"
+    printf 'artifact_store.sh: malformed X-Artifact-SHA256 header for %s\n' "$remote_name" >&2
+    return 1
+  fi
+
+  expected_sha=""
+  if [ -n "$manifest_sha" ]; then
+    expected_sha="$manifest_sha"
+    if [ -n "$header_sha" ] && [ "$header_sha" != "$expected_sha" ]; then
+      rm -f "$tmp_file"
+      printf 'artifact_store.sh: digest mismatch vs manifest for %s (server=%s manifest=%s)\n' \
+        "$remote_name" "$header_sha" "$expected_sha" >&2
+      return 1
+    fi
+  elif [ -n "$header_sha" ]; then
+    expected_sha="$header_sha"
+  fi
+
   actual_sha="$(sha256sum "$tmp_file" | awk '{print tolower($1)}')"
-  if [ "$actual_sha" != "$expected_sha" ]; then
+  if [ -n "$expected_sha" ] && [ "$actual_sha" != "$expected_sha" ]; then
     rm -f "$tmp_file"
     printf 'artifact_store.sh: SHA-256 verification failed for %s (expected=%s actual=%s)\n' \
       "$remote_name" "$expected_sha" "$actual_sha" >&2
@@ -208,11 +237,11 @@ download_file_verified() {
 }
 
 cmd_publish() {
-  local board="$1" run_id="$2" sha="$3" cfg_path="$4" repo_root="$5" explicit_url="$6" out_manifest="$7"
+  local board="$1" run_id="$2" sha="$3" cfg_path="$4" repo_root="$5" explicit_url="$6" out_manifest="$7" repo_slug="$8"
   local hil_base prefix resolved_json tmp_dir manifest_file
 
-  hil_base="$(discover_hil_base_url "$explicit_url" "publish")"
-  prefix="${hil_base}/${run_id}/${sha}/${board}"
+  hil_base="$(discover_hil_base_url "$explicit_url" "$repo_slug")"
+  prefix="${hil_base}/${board}/${run_id}/${sha}"
 
   tmp_dir="$(mktemp -d "${TMPDIR:-/tmp}/ra8_hil_pub.XXXXXX")"
   # shellcheck disable=SC2329  # invoked via RETURN trap
@@ -242,15 +271,17 @@ enriched_cases = []
 for case in resolved["cases"]:
     elf_path = repo_root / case["elf"]
     if not elf_path.is_file():
-        print(f"artifact_store.sh: missing built ELF for {case['id']}: {elf_path}", file=sys.stderr)
+        print(
+            f"artifact_store.sh: missing built ELF for {case['id']}: {elf_path}",
+            file=sys.stderr,
+        )
         sys.exit(1)
-    data = elf_path.read_bytes()
-    digest = hashlib.sha256(data).hexdigest()
-    item = dict(case)
-    item["artifact_file"] = f"{case['artifact_key']}.elf"
-    item["elf_sha256"] = digest
-    item["elf_bytes"] = len(data)
-    enriched_cases.append(item)
+    digest = hashlib.sha256(elf_path.read_bytes()).hexdigest()
+    artifact_file = f"{case['artifact_key']}.elf"
+    rec = dict(case)
+    rec["artifact_file"] = artifact_file
+    rec["elf_sha256"] = digest
+    enriched_cases.append(rec)
 
 manifest = {
     "schema_version": 1,
@@ -278,14 +309,14 @@ PY
   local rel_elf remote_elf expected_sha uploaded_sha
   for row in "${rows[@]}"; do
     IFS=$'\t' read -r rel_elf remote_elf expected_sha <<<"$row"
-    uploaded_sha="$(upload_file_with_sha256 "$prefix" "${repo_root}/${rel_elf}" "$remote_elf")"
+    uploaded_sha="$(upload_file_verified "$prefix" "${repo_root}/${rel_elf}" "$remote_elf")"
     if [ "$uploaded_sha" != "$expected_sha" ]; then
       printf 'artifact_store.sh: internal digest mismatch for %s\n' "$rel_elf" >&2
       return 1
     fi
   done
 
-  upload_file_with_sha256 "$prefix" "$manifest_file" "hil-manifest.json" >/dev/null
+  upload_file_verified "$prefix" "$manifest_file" "hil-manifest.json" >/dev/null
   if [ -n "$out_manifest" ]; then
     mkdir -p "$(dirname -- "$out_manifest")"
     cp -f "$manifest_file" "$out_manifest"
@@ -294,11 +325,11 @@ PY
 }
 
 cmd_fetch() {
-  local board="$1" run_id="$2" sha="$3" dest_dir="$4" explicit_url="$5" out_manifest="$6"
+  local board="$1" run_id="$2" sha="$3" dest_dir="$4" explicit_url="$5" out_manifest="$6" repo_slug="$7"
   local hil_base prefix remote_manifest local_manifest
 
-  hil_base="$(discover_hil_base_url "$explicit_url" "fetch")"
-  prefix="${hil_base}/${run_id}/${sha}/${board}"
+  hil_base="$(discover_hil_base_url "$explicit_url" "$repo_slug")"
+  prefix="${hil_base}/${board}/${run_id}/${sha}"
 
   mkdir -p "$dest_dir"
   dest_dir="$(cd -- "$dest_dir" && pwd -P)"
@@ -373,10 +404,14 @@ run_selftest() {
 
   local tmp_dir="$_ra8_art_tmp"
   local repo="${tmp_dir}/repo" store="${tmp_dir}/store" port_file="${tmp_dir}/port" put_log="${tmp_dir}/puts.log"
+  local token_file="${tmp_dir}/upload.token"
   mkdir -p "${repo}/examples/a/blink/build" "${repo}/examples/b/blink/build" \
     "${repo}/examples/fpb_ra8e1/blink_fpb_ra8e1/build" \
     "${repo}/examples/fpb_ra4t1/blink_fpb_ra4t1/build" \
     "$store"
+
+  printf 'test-upload-token-123\n' >"$token_file"
+  chmod 0600 "$token_file"
 
   printf 'HIL_MODE=jlink_memprobe\nHIL_PROBE_SYMBOL="g_blink_a"\nHIL_PROBE_MIN_ADVANCE=5\nHIL_PROBE_SECONDS=3\n' \
     >"${repo}/examples/a/blink/hil.conf"
@@ -405,7 +440,7 @@ run_selftest() {
     "ek-ra8d2": {
       "uart_device": "/dev/serial/by-id/usb-SEGGER_J-Link_001086567198-if00",
       "uart_baud": 115200,
-      "lease_duration": "30m",
+      "lease_duration": "90m",
       "selectors": {
         "roots": ["examples/a", "examples/b"],
         "modes": ["jlink_memprobe", "uart_scrape"],
@@ -440,7 +475,7 @@ run_selftest() {
 JSON
 
   python3 - "$store" "$port_file" "$put_log" <<'PY' >/dev/null 2>&1 &
-import http.server, os, sys
+import hashlib, http.server, os, sys
 from pathlib import Path
 
 store = Path(sys.argv[1])
@@ -458,11 +493,17 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.end_headers()
             return
         data = p.read_bytes()
+        digest = hashlib.sha256(data).hexdigest()
         self.send_response(200)
         self.send_header("Content-Length", str(len(data)))
+        self.send_header("X-Artifact-SHA256", digest)
         self.end_headers()
         self.wfile.write(data)
     def do_PUT(self):
+        if self.headers.get("Authorization") != "Bearer test-upload-token-123":
+            self.send_response(401)
+            self.end_headers()
+            return
         rel = self.path.lstrip("/")
         p = (store / rel).resolve()
         if store.resolve() not in p.parents:
@@ -471,6 +512,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return
         length = int(self.headers.get("Content-Length", "0"))
         body = self.rfile.read(length)
+        actual = hashlib.sha256(body).hexdigest()
+        expected = self.headers.get("X-Artifact-SHA256", "").lower()
+        if not expected or expected != actual:
+            self.send_response(400)
+            self.end_headers()
+            return
         p.parent.mkdir(parents=True, exist_ok=True)
         tmp = p.with_suffix(p.suffix + ".tmp")
         tmp.write_bytes(body)
@@ -494,20 +541,21 @@ PY
   local port url
   port="$(cat "$port_file")"
   url="http://127.0.0.1:${port}"
-  local run_id="12345" sha="0123456789abcdef"
+  local run_id="12345" sha="0123456789abcdef" repo_slug="bsikar/ra8-firmware"
 
-  # 1. Publish two colliding-basename ELFs (examples/a/blink & examples/b/blink).
-  "$0" publish --board ek-ra8d2 --run-id "$run_id" --sha "$sha" \
+  # 1. Publish two colliding-basename ELFs with token file auth.
+  RA8_HIL_ARTIFACTS_TOKEN_FILE="$token_file" "$0" publish \
+    --board ek-ra8d2 --repo "$repo_slug" --run-id "$run_id" --sha "$sha" \
     --config "$cfg" --repo-root "$repo" --url "$url"
 
-  # Verify hil-manifest.json was uploaded last.
-  [ "$(tail -n 2 "$put_log" | head -n 1)" = "hil-artifacts/${run_id}/${sha}/ek-ra8d2/hil-manifest.json" ]
-  [ "$(tail -n 1 "$put_log")" = "hil-artifacts/${run_id}/${sha}/ek-ra8d2/hil-manifest.json.sha256" ]
+  # Verify hil-manifest.json was uploaded last under /v1/hil-artifacts/...
+  [ "$(tail -n 1 "$put_log")" = "v1/hil-artifacts/${repo_slug}/ek-ra8d2/${run_id}/${sha}/hil-manifest.json" ]
 
-  # 2. Fetch and verify both ELFs arrived cleanly without clobbering each other.
+  # 2. Fetch via RA8CI_SERVER_URL fallback and verify both ELFs arrived cleanly.
   local fetch_dir="${tmp_dir}/fetched"
-  "$0" fetch --board ek-ra8d2 --run-id "$run_id" --sha "$sha" \
-    --dest-dir "$fetch_dir" --url "$url"
+  RA8CI_SERVER_URL="$url" "$0" fetch \
+    --board ek-ra8d2 --repo "$repo_slug" --run-id "$run_id" --sha "$sha" \
+    --dest-dir "$fetch_dir"
 
   python3 - "$fetch_dir/hil-manifest.json" <<'PY'
 import json, sys
@@ -520,23 +568,25 @@ PY
 
   # 3. Tamper with one remote ELF -> fetch must fail checksum verification.
   local first_elf
-  first_elf="$(find "${store}/hil-artifacts/${run_id}/${sha}/ek-ra8d2" -name '*.elf' | head -n 1)"
+  first_elf="$(find "${store}/v1/hil-artifacts/${repo_slug}/ek-ra8d2/${run_id}/${sha}" -name '*.elf' | head -n 1)"
   printf 'TAMPERED\n' >"$first_elf"
-  if "$0" fetch --board ek-ra8d2 --run-id "$run_id" --sha "$sha" \
-    --dest-dir "${tmp_dir}/fetched_bad" --url "$url" >/dev/null 2>&1; then
+  if RA8CI_SERVER_URL="$url" "$0" fetch \
+    --board ek-ra8d2 --repo "$repo_slug" --run-id "$run_id" --sha "$sha" \
+    --dest-dir "${tmp_dir}/fetched_bad" >/dev/null 2>&1; then
     echo "FAIL: tampered ELF should have failed SHA-256 verification" >&2
     return 1
   fi
 
   # 4. Missing local ELF on publish -> must fail closed.
   rm -f "${repo}/examples/a/blink/build/blink.elf"
-  if "$0" publish --board ek-ra8d2 --run-id "$run_id" --sha "$sha" \
+  if RA8_HIL_ARTIFACTS_TOKEN_FILE="$token_file" "$0" publish \
+    --board ek-ra8d2 --repo "$repo_slug" --run-id "$run_id" --sha "$sha" \
     --config "$cfg" --repo-root "$repo" --url "$url" >/dev/null 2>&1; then
     echo "FAIL: missing local ELF should have failed publish" >&2
     return 1
   fi
 
-  echo "artifact_store.sh --selftest: PASS (collision-free publish, manifest order, verified fetch, tamper reject, missing ELF reject)"
+  echo "artifact_store.sh --selftest: PASS (benchci route, token auth, fallback URL, verified fetch, tamper reject)"
 }
 
 if [ "${1:-}" = "--selftest" ]; then
@@ -558,6 +608,7 @@ shift
 board=""
 run_id=""
 sha=""
+repo_slug="${RA8_HIL_ARTIFACTS_REPO:-${GITHUB_REPOSITORY:-bsikar/ra8-firmware}}"
 cfg_path="${ROOT}/ci/ci-config.json"
 repo_root="${ROOT}"
 explicit_url=""
@@ -579,6 +630,11 @@ while [ "$#" -gt 0 ]; do
     --sha)
       require_arg "$1" "${2:-}"
       sha="$2"
+      shift 2
+      ;;
+    --repo)
+      require_arg "$1" "${2:-}"
+      repo_slug="$2"
       shift 2
       ;;
     --config)
@@ -621,13 +677,14 @@ done
 validate_segment "board" "$board" '^[a-z0-9][a-z0-9_-]{1,31}$'
 validate_segment "run_id" "$run_id" '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$'
 validate_segment "sha" "$sha" '^[0-9a-fA-F]{7,64}$'
+validate_repo_slug "$repo_slug"
 
 case "$subcmd" in
   publish)
-    cmd_publish "$board" "$run_id" "$sha" "$cfg_path" "$repo_root" "$explicit_url" "$out_manifest"
+    cmd_publish "$board" "$run_id" "$sha" "$cfg_path" "$repo_root" "$explicit_url" "$out_manifest" "$repo_slug"
     ;;
   fetch)
-    cmd_fetch "$board" "$run_id" "$sha" "$dest_dir" "$explicit_url" "$out_manifest"
+    cmd_fetch "$board" "$run_id" "$sha" "$dest_dir" "$explicit_url" "$out_manifest" "$repo_slug"
     ;;
   *)
     printf 'artifact_store.sh: unknown subcommand: %s\n' "$subcmd" >&2
