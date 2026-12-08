@@ -301,22 +301,52 @@ if ((!selected_mode)); then
     zig_bin="${RA8_ZIG:-zig}"
   fi
 
+  run_with_timeout() {
+    local secs="$1"
+    shift
+    if command -v timeout >/dev/null 2>&1; then
+      timeout --kill-after=15s "${secs}s" "$@"
+    elif command -v gtimeout >/dev/null 2>&1; then
+      gtimeout --kill-after=15s "${secs}s" "$@"
+    else
+      "$@"
+    fi
+  }
+
   echo "==> Pre-warming library zig-pkg trees and isolated CMake Zig cache (serial, pre-pool)"
   prewarm_dir="$LOG_DIR/.prewarm"
   rm -rf "$prewarm_dir"
   mkdir -p "$prewarm_dir"
+  prewarm_attempts="${RA8_PREWARM_ATTEMPTS:-4}"
+  prewarm_timeout_s="${RA8_PREWARM_TIMEOUT_S:-180}"
   for lib_rel in libs/if libs/ra8_c6link libs/ra8_fs libs/ra8_psa_crypto libs/ra8_tls; do
     if [ -f "$REPO_ROOT/$lib_rel/build.zig" ]; then
       lib_name="${lib_rel##*/}"
       prewarm_log="$LOG_DIR/prewarm-${lib_name}.log"
-      echo "    pre-warming $lib_rel"
-      if ! "$zig_bin" build --build-file "$REPO_ROOT/$lib_rel/build.zig" \
-        --prefix "$prewarm_dir/$lib_name" \
-        --cache-dir "$prewarm_dir/$lib_name/.zig-cache" \
-        -Dtarget=thumb-freestanding-eabihf \
-        -Dcpu=cortex_m85+fp_armv8d16sp \
-        -Doptimize=ReleaseSmall >"$prewarm_log" 2>&1; then
-        echo "error: failed to pre-warm $lib_rel (log: $prewarm_log)" >&2
+      prewarmed=0
+      for ((attempt = 1; attempt <= prewarm_attempts; attempt++)); do
+        echo "    pre-warming $lib_rel (attempt $attempt/$prewarm_attempts)"
+        rm -rf "${prewarm_dir:?}/${lib_name:?}"
+        if run_with_timeout "$prewarm_timeout_s" "$zig_bin" build \
+          --build-file "$REPO_ROOT/$lib_rel/build.zig" \
+          --prefix "$prewarm_dir/$lib_name" \
+          --cache-dir "$prewarm_dir/$lib_name/.zig-cache" \
+          -Dtarget=thumb-freestanding-eabihf \
+          -Dcpu=cortex_m85+fp_armv8d16sp \
+          -Doptimize=ReleaseSmall >"$prewarm_log" 2>&1; then
+          prewarmed=1
+          break
+        else
+          rc=$?
+          echo "    pre-warm $lib_rel attempt $attempt/$prewarm_attempts failed (rc=$rc)" >&2
+          tail -n 20 "$prewarm_log" >&2 || true
+          if [ "$attempt" -lt "$prewarm_attempts" ]; then
+            sleep $((attempt * 5))
+          fi
+        fi
+      done
+      if [ "$prewarmed" -ne 1 ]; then
+        echo "error: failed to pre-warm $lib_rel after $prewarm_attempts attempts (log: $prewarm_log)" >&2
         tail -n 40 "$prewarm_log" >&2 || true
         exit 1
       fi
@@ -325,19 +355,29 @@ if ((!selected_mode)); then
 
   cmake_zig_cache="$REPO_ROOT/zig-pkg/.cmake-zig-cache"
   mkdir -p "$cmake_zig_cache"
+  cmake_fetch_attempts="${RA8_CMAKE_FETCH_ATTEMPTS:-4}"
+  cmake_fetch_timeout_s="${RA8_CMAKE_FETCH_TIMEOUT_S:-120}"
   while IFS=$'\t' read -r pkg_name pkg_url pkg_hash; do
     if [ ! -e "$cmake_zig_cache/p/$pkg_hash" ] && [ ! -f "$cmake_zig_cache/p/$pkg_hash.tar.gz" ]; then
       fetched=0
-      for attempt in 1 2 3; do
-        echo "    fetching $pkg_name ($pkg_hash) into isolated CMake cache (attempt $attempt/3)"
-        if ZIG_GLOBAL_CACHE_DIR="$cmake_zig_cache" timeout 300s "$zig_bin" fetch "$pkg_url" >/dev/null 2>&1; then
+      fetch_log="$LOG_DIR/prewarm-cmake-${pkg_name}.log"
+      for ((attempt = 1; attempt <= cmake_fetch_attempts; attempt++)); do
+        echo "    fetching $pkg_name ($pkg_hash) into isolated CMake cache (attempt $attempt/$cmake_fetch_attempts)"
+        if run_with_timeout "$cmake_fetch_timeout_s" env "ZIG_GLOBAL_CACHE_DIR=$cmake_zig_cache" "$zig_bin" fetch "$pkg_url" >"$fetch_log" 2>&1; then
           fetched=1
           break
+        else
+          rc=$?
+          echo "    fetch $pkg_name attempt $attempt/$cmake_fetch_attempts failed (rc=$rc)" >&2
+          tail -n 10 "$fetch_log" >&2 || true
+          if [ "$attempt" -lt "$cmake_fetch_attempts" ]; then
+            sleep $((attempt * 5))
+          fi
         fi
-        [ "$attempt" -lt 3 ] && sleep $((attempt * 5))
       done
       if [ "$fetched" -ne 1 ]; then
-        echo "error: failed to pre-warm CMake zig package $pkg_name ($pkg_url)" >&2
+        echo "error: failed to pre-warm CMake zig package $pkg_name ($pkg_url) after $cmake_fetch_attempts attempts (log: $fetch_log)" >&2
+        tail -n 40 "$fetch_log" >&2 || true
         exit 1
       fi
     fi
