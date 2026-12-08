@@ -526,12 +526,12 @@ static void internal_drw_program_cache_options(const ra8_drw_config_t* cfg)
   *ra8_drw_reg32(k_ra8_drw_off_irqctl) = k_ra8_drw_irqctl_all_clr;
 
   /* HUM Ch 62.2.31 "ORIGIN: Framebuffer Base Address Register", p 3705 */
-  /* Cache the framebuffer base: writing ORIGIN is the render TRIGGER, so
-   * every primitive re-writes it as its final step (see ra8_drw_draw.c).
-   * This init write fires a trigger too, but the limiters/SIZE are still
-   * zero so no pixel is produced. */
-  s_drw_origin                         = (uint32_t)cfg->framebuffer_addr;
-  *ra8_drw_reg32(k_ra8_drw_off_origin) = s_drw_origin;
+  /* Cache the framebuffer base: writing ORIGIN is the render TRIGGER on
+   * silicon even when SIZE and PITCH are still zero (which launches a
+   * runaway write past the framebuffer), so ra8_drw_init() only caches
+   * s_drw_origin and each primitive writes ORIGIN last after programming
+   * SIZE and CONTROL (see ra8_drw_draw.c). */
+  s_drw_origin = (uint32_t)cfg->framebuffer_addr;
 
   s_drw_pitch_px = (uint32_t)cfg->pitch_px;
   s_drw_bytes_px = internal_bytes_per_px(cfg->format);
