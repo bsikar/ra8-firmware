@@ -386,3 +386,161 @@ assert_file_exact "${scen_h}/suite.state" \
   $'examples/ek_ra8d2/hw_validated/hil/blink\nexamples/ek_ra8d2/hw_validated/hil/uart_hello' \
   "scenario H run_main_hil.sh --manifest state"
 echo "PASS: scenario H (run_main_hil.sh --manifest)"
+
+
+# Scenario I: rtt_scrape + hil_eth_tcp + post_power_cycle_halt POR recovery on pass and fail.
+fake_rtt="${tmp_dir}/fake_rtt.sh"
+cat >"$fake_rtt" <<'FAKE_RTT_EOF'
+#!/bin/bash -p
+set -euo pipefail
+printf '%s\n' "$*" >>"${FAKE_RTT_LOG:?}"
+FAKE_RTT_EOF
+chmod +x "$fake_rtt"
+
+fake_eth="${tmp_dir}/fake_eth.sh"
+cat >"$fake_eth" <<'FAKE_ETH_EOF'
+#!/bin/bash -p
+set -euo pipefail
+printf '%s\n' "$*" >>"${FAKE_ETH_LOG:?}"
+FAKE_ETH_EOF
+chmod +x "$fake_eth"
+
+fake_exit_lp="${tmp_dir}/fake_exit_lp.sh"
+cat >"$fake_exit_lp" <<'FAKE_LP_EOF'
+#!/bin/bash -p
+set -euo pipefail
+printf '%s\n' "$*" >>"${FAKE_LP_LOG:?}"
+FAKE_LP_EOF
+chmod +x "$fake_exit_lp"
+
+scen_i="${tmp_dir}/i"
+mkdir -p "$scen_i"
+: >"${scen_i}/blink.elf"
+: >"${scen_i}/rtt.elf"
+: >"${scen_i}/eth.elf"
+: >"${scen_i}/lpm.elf"
+cat >"${scen_i}/hil-manifest.json" <<JSON_EOF
+{
+  "schema_version": 1,
+  "board": "ek-ra8d2",
+  "uart_device": "/dev/serial/by-id/usb-SEGGER_J-Link_001086567198-if00",
+  "uart_baud": 115200,
+  "lease_duration": "60m",
+  "recovery_elf": "blink.elf",
+  "cases": [
+    {
+      "id": "examples/ek_ra8d2/hw_validated/hil/blink",
+      "elf": "blink.elf",
+      "mode": "jlink_memprobe",
+      "symbol": "g_blink_tick",
+      "min_advance": 5,
+      "seconds": 3,
+      "post_power_cycle_halt": false
+    },
+    {
+      "id": "examples/ek_ra8d2/hw_validated/hil/rtt_log_demo",
+      "elf": "rtt.elf",
+      "mode": "rtt_scrape",
+      "expect": "rtt_log_demo: 3",
+      "expect_negative": "HardFault|FAIL",
+      "rtt_buf_symbol": "s_rtt_up_buf",
+      "rtt_buf_bytes": 128,
+      "timeout_s": 8,
+      "post_power_cycle_halt": false
+    },
+    {
+      "id": "examples/ek_ra8d2/hw_validated/hil/threadx_netx_tcp_echo",
+      "elf": "eth.elf",
+      "mode": "hil_eth_tcp",
+      "board_ip": "192.168.1.42",
+      "port": 7,
+      "proto": "tcp",
+      "payload_bytes": 256,
+      "boot_timeout_s": 25,
+      "probe_timeout_s": 15,
+      "post_power_cycle_halt": false
+    },
+    {
+      "id": "examples/ek_ra8d2/hw_validated/hil/lpm_deep_sleep_demo",
+      "elf": "lpm.elf",
+      "mode": "uart_scrape",
+      "expect": "lpm_deep: boot",
+      "timeout_s": 10,
+      "post_power_cycle_halt": true
+    }
+  ]
+}
+JSON_EOF
+
+FAKE_BENCHCI_LOG="${scen_i}/benchci.log" \
+  FAKE_PROBE_LOG="${scen_i}/probe.log" \
+  FAKE_UART_LOG="${scen_i}/uart.log" \
+  FAKE_RTT_LOG="${scen_i}/rtt.log" \
+  FAKE_ETH_LOG="${scen_i}/eth.log" \
+  FAKE_LP_LOG="${scen_i}/lp.log" \
+  "$suite_script" \
+  --board ek-ra8d2 \
+  --manifest "${scen_i}/hil-manifest.json" \
+  --state-file "${scen_i}/suite.state" \
+  --why "scenario-i" \
+  --benchci "$fake_benchci" \
+  --probe-script "$fake_probe" \
+  --uart-script "$fake_uart" \
+  --rtt-script "$fake_rtt" \
+  --eth-script "$fake_eth" \
+  --exit-low-power-script "$fake_exit_lp"
+
+assert_file_exact "${scen_i}/rtt.log" \
+  "--board ek-ra8d2 --elf ${scen_i}/rtt.elf --expect rtt_log_demo: 3 --buf-symbol s_rtt_up_buf --buf-bytes 128 --timeout 8 --expect-negative HardFault|FAIL" \
+  "scenario I rtt_scrape args"
+assert_file_exact "${scen_i}/eth.log" \
+  "--board ek-ra8d2 --elf ${scen_i}/eth.elf --board-ip 192.168.1.42 --port 7 --proto tcp --payload-bytes 256 --boot-timeout 25 --probe-timeout 15" \
+  "scenario I hil_eth_tcp args"
+assert_file_exact "${scen_i}/lp.log" \
+  "--board ek-ra8d2 --recovery-elf ${scen_i}/blink.elf" \
+  "scenario I POR recovery args"
+assert_file_exact "${scen_i}/suite.state" \
+  $'examples/ek_ra8d2/hw_validated/hil/blink\nexamples/ek_ra8d2/hw_validated/hil/rtt_log_demo\nexamples/ek_ra8d2/hw_validated/hil/threadx_netx_tcp_echo\nexamples/ek_ra8d2/hw_validated/hil/lpm_deep_sleep_demo' \
+  "scenario I state file"
+
+fake_uart_fail="${tmp_dir}/fake_uart_fail.sh"
+cat >"$fake_uart_fail" <<'FAKE_UFAIL_EOF'
+#!/bin/bash -p
+exit 1
+FAKE_UFAIL_EOF
+chmod +x "$fake_uart_fail"
+
+scen_i_fail="${tmp_dir}/i_fail"
+mkdir -p "$scen_i_fail"
+cp "${scen_i}/hil-manifest.json" "${scen_i_fail}/hil-manifest.json"
+: >"${scen_i_fail}/blink.elf"
+: >"${scen_i_fail}/rtt.elf"
+: >"${scen_i_fail}/eth.elf"
+: >"${scen_i_fail}/lpm.elf"
+set +e
+FAKE_BENCHCI_LOG="${scen_i_fail}/benchci.log" \
+  FAKE_PROBE_LOG="${scen_i_fail}/probe.log" \
+  FAKE_RTT_LOG="${scen_i_fail}/rtt.log" \
+  FAKE_ETH_LOG="${scen_i_fail}/eth.log" \
+  FAKE_LP_LOG="${scen_i_fail}/lp.log" \
+  "$suite_script" \
+  --board ek-ra8d2 \
+  --manifest "${scen_i_fail}/hil-manifest.json" \
+  --state-file "${scen_i_fail}/suite.state" \
+  --why "scenario-i-fail" \
+  --benchci "$fake_benchci" \
+  --probe-script "$fake_probe" \
+  --uart-script "$fake_uart_fail" \
+  --rtt-script "$fake_rtt" \
+  --eth-script "$fake_eth" \
+  --exit-low-power-script "$fake_exit_lp"
+rc_i=$?
+set -e
+if [ "$rc_i" -eq 0 ]; then
+  echo "FAIL: scenario I-fail did not exit non-zero" >&2
+  exit 1
+fi
+assert_file_exact "${scen_i_fail}/lp.log" \
+  "--board ek-ra8d2 --recovery-elf ${scen_i_fail}/blink.elf" \
+  "scenario I-fail still triggered POR recovery"
+echo "PASS: scenario I (rtt_scrape, hil_eth_tcp, and pass/fail POR recovery)"

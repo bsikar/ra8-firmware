@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import ipaddress
 import json
 import os
 import re
@@ -18,7 +19,9 @@ from pathlib import Path
 from typing import NoReturn
 
 SUPPORTED_BOARDS = ("ek-ra8d2", "fpb-ra8e1", "fpb-ra4t1")
-SUPPORTED_HIL_MODES = ("jlink_memprobe", "uart_scrape")
+SUPPORTED_HIL_MODES = ("jlink_memprobe", "uart_scrape", "rtt_scrape", "hil_eth_tcp")
+SUPPORTED_ETH_PROTOS = ("tcp", "udp", "http")
+SYMBOL_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 CANONICAL_PATH_RE = re.compile(r"^[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)+$")
 ROOT_PATH_RE = re.compile(r"^[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*$")
 COMMIT_SHA_RE = re.compile(r"^[0-9a-fA-F]{40}$")
@@ -255,7 +258,99 @@ def _populate_uart_fields(
     record["timeout_s"] = timeout_s
     record["baud"] = baud
     record["serial_device"] = serial_device
-    record["expect_short_ok"] = conf.get("HIL_EXPECT_SHORT_OK", "0") == "1"
+    record["expect_short_ok"] = _parse_bool(
+        ovr.get("expect_short_ok", conf.get("HIL_EXPECT_SHORT_OK", "0")),
+        field=f"{case_id}.expect_short_ok",
+    )
+
+
+def _populate_rtt_fields(
+    record: dict[str, object],
+    case_id: str,
+    conf: dict[str, str],
+    ovr: dict[str, object],
+) -> None:
+    expect = ovr.get("expect", conf.get("HIL_EXPECT", ""))
+    if not isinstance(expect, str) or not expect:
+        _fail(f"case '{case_id}': rtt_scrape requires HIL_EXPECT")
+    expect_negative = ovr.get("expect_negative", conf.get("HIL_EXPECT_NEGATIVE", ""))
+    if not isinstance(expect_negative, str):
+        _fail(f"case '{case_id}': expect_negative must be a string")
+    buf_sym = ovr.get("rtt_buf_symbol", conf.get("HIL_RTT_BUF_SYMBOL", "s_rtt_up_buf"))
+    if not isinstance(buf_sym, str) or not SYMBOL_RE.match(buf_sym.strip()):
+        _fail(f"case '{case_id}': rtt_scrape invalid HIL_RTT_BUF_SYMBOL {buf_sym!r}")
+    buf_bytes = _parse_int(
+        ovr.get("rtt_buf_bytes", conf.get("HIL_RTT_BUF_BYTES", 128)),
+        field=f"{case_id}.rtt_buf_bytes",
+        minimum=1,
+        maximum=65536,
+    )
+    timeout_s = _parse_int(
+        ovr.get("timeout_s", conf.get("HIL_TIMEOUT_S", 10)),
+        field=f"{case_id}.timeout_s",
+        minimum=1,
+        maximum=MAX_UART_TIMEOUT_S,
+    )
+    record["expect"] = expect
+    record["expect_negative"] = expect_negative
+    record["rtt_buf_symbol"] = buf_sym.strip()
+    record["rtt_buf_bytes"] = buf_bytes
+    record["timeout_s"] = timeout_s
+    record["expect_short_ok"] = _parse_bool(
+        ovr.get("expect_short_ok", conf.get("HIL_EXPECT_SHORT_OK", "0")),
+        field=f"{case_id}.expect_short_ok",
+    )
+
+
+def _populate_eth_fields(
+    record: dict[str, object],
+    case_id: str,
+    conf: dict[str, str],
+    ovr: dict[str, object],
+) -> None:
+    raw_ip = ovr.get("board_ip", conf.get("HIL_BOARD_IP", ""))
+    if not isinstance(raw_ip, str) or not raw_ip.strip():
+        _fail(f"case '{case_id}': hil_eth_tcp requires HIL_BOARD_IP")
+    raw_ip = raw_ip.strip()
+    try:
+        parsed_ip = ipaddress.IPv4Address(raw_ip)
+    except ipaddress.AddressValueError as exc:
+        _fail(f"case '{case_id}': invalid HIL_BOARD_IP {raw_ip!r}: {exc}")
+    if str(parsed_ip) != raw_ip or parsed_ip.is_unspecified or parsed_ip.is_multicast:
+        _fail(f"case '{case_id}': invalid canonical IPv4 HIL_BOARD_IP {raw_ip!r}")
+    port = _parse_int(
+        ovr.get("port", conf.get("HIL_PORT", 7)),
+        field=f"{case_id}.port",
+        minimum=1,
+        maximum=65535,
+    )
+    proto = ovr.get("proto", conf.get("HIL_PROTO", "tcp"))
+    if not isinstance(proto, str) or proto.strip().lower() not in SUPPORTED_ETH_PROTOS:
+        _fail(f"case '{case_id}': unsupported HIL_PROTO {proto!r}")
+    payload_bytes = _parse_int(
+        ovr.get("payload_bytes", conf.get("HIL_PAYLOAD_BYTES", 256)),
+        field=f"{case_id}.payload_bytes",
+        minimum=1,
+        maximum=65536,
+    )
+    boot_timeout_s = _parse_int(
+        ovr.get("boot_timeout_s", conf.get("HIL_BOOT_TIMEOUT_S", 25)),
+        field=f"{case_id}.boot_timeout_s",
+        minimum=1,
+        maximum=300,
+    )
+    probe_timeout_s = _parse_int(
+        ovr.get("probe_timeout_s", conf.get("HIL_PROBE_TIMEOUT_S", 15)),
+        field=f"{case_id}.probe_timeout_s",
+        minimum=1,
+        maximum=300,
+    )
+    record["board_ip"] = raw_ip
+    record["port"] = port
+    record["proto"] = proto.strip().lower()
+    record["payload_bytes"] = payload_bytes
+    record["boot_timeout_s"] = boot_timeout_s
+    record["probe_timeout_s"] = probe_timeout_s
 
 
 def _build_case_record(
@@ -291,10 +386,18 @@ def _build_case_record(
         "elf": elf_rel,
         "mode": mode,
     }
+    record["post_power_cycle_halt"] = _parse_bool(
+        ovr.get("post_power_cycle_halt", conf.get("HIL_POST_POWER_CYCLE_HALT", "0")),
+        field=f"{case_id}.post_power_cycle_halt",
+    )
     if mode == "jlink_memprobe":
         _populate_memprobe_fields(record, case_id, conf, ovr)
-    else:
+    elif mode == "uart_scrape":
         _populate_uart_fields(record, case_id, conf, board_cfg, ovr)
+    elif mode == "rtt_scrape":
+        _populate_rtt_fields(record, case_id, conf, ovr)
+    else:
+        _populate_eth_fields(record, case_id, conf, ovr)
     return record
 
 
@@ -444,7 +547,23 @@ def resolve_board_hil(
             )
         seen_keys[key] = cid
 
-    return {
+    recovery_elf: str | None = None
+    if any(bool(rec.get("post_power_cycle_halt")) for rec in resolved_cases):
+        board_under = board.replace("-", "_")
+        preferred_id = f"examples/{board_under}/hw_validated/hil/blink"
+        recovery_case = next((rec for rec in resolved_cases if rec["id"] == preferred_id), None)
+        if recovery_case is None:
+            blink_candidates = [rec for rec in resolved_cases if rec["app_name"] == "blink"]
+            if len(blink_candidates) == 1:
+                recovery_case = blink_candidates[0]
+        if recovery_case is None:
+            _fail(
+                f"hil.{board}: post_power_cycle_halt requires active blink recovery case "
+                f"({preferred_id})"
+            )
+        recovery_elf = f"{recovery_case['artifact_key']}.elf"
+
+    out: dict[str, object] = {
         "schema_version": 1,
         "board": board,
         "uart_device": uart_device,
@@ -452,6 +571,9 @@ def resolve_board_hil(
         "lease_duration": lease_duration,
         "cases": resolved_cases,
     }
+    if recovery_elf is not None:
+        out["recovery_elf"] = recovery_elf
+    return out
 
 
 def validate_ci_config(config_path: Path, repo_root: Path) -> dict[str, object]:
