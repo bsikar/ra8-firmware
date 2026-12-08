@@ -59,37 +59,41 @@ function(ra8_zig_package_dir name out_var)
   set(_dir "${_pkg_root}/${_hash}")
   set(_tarball "${_cache}/p/${_hash}.tar.gz")
 
+  file(MAKE_DIRECTORY "${_pkg_root}")
   if(NOT IS_DIRECTORY "${_dir}" AND NOT EXISTS "${_tarball}")
-    set(_fetch_rc 1)
-    set(_got "")
-    foreach(_attempt RANGE 1 4)
-      message(STATUS "${name}: fetching ${_url} (attempt ${_attempt}/4)")
-      execute_process(
-        COMMAND "${ZIG_EXECUTABLE}" fetch "${_url}"
-        WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
-        TIMEOUT 120
-        OUTPUT_VARIABLE _got
-        RESULT_VARIABLE _fetch_rc
-        OUTPUT_STRIP_TRAILING_WHITESPACE
-      )
-      if(_fetch_rc EQUAL 0 AND _got STREQUAL _hash)
-        break()
-      endif()
-      if(_fetch_rc EQUAL 0 AND NOT _got STREQUAL _hash)
-        message(FATAL_ERROR "${name}: zig fetch gave '${_got}' (rc 0), "
+    file(LOCK "${_pkg_root}/.ra8-zig-fetch.lock" GUARD FUNCTION TIMEOUT 600)
+    if(NOT IS_DIRECTORY "${_dir}" AND NOT EXISTS "${_tarball}")
+      set(_fetch_rc 1)
+      set(_got "")
+      foreach(_attempt RANGE 1 4)
+        message(STATUS "${name}: fetching ${_url} (attempt ${_attempt}/4)")
+        execute_process(
+          COMMAND "${ZIG_EXECUTABLE}" fetch "${_url}"
+          WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
+          TIMEOUT 300
+          OUTPUT_VARIABLE _got
+          RESULT_VARIABLE _fetch_rc
+          OUTPUT_STRIP_TRAILING_WHITESPACE
+        )
+        if(_fetch_rc EQUAL 0 AND _got STREQUAL _hash)
+          break()
+        endif()
+        if(_fetch_rc EQUAL 0 AND NOT _got STREQUAL _hash)
+          message(FATAL_ERROR "${name}: zig fetch gave '${_got}' (rc 0), "
+                              "build.zig.zon pins '${_hash}'"
+          )
+        endif()
+        if(NOT _attempt EQUAL 4)
+          math(EXPR _delay "${_attempt} * 5")
+          message(WARNING "${name}: zig fetch attempt ${_attempt}/4 failed (${_fetch_rc}); retrying in ${_delay}s")
+          execute_process(COMMAND "${CMAKE_COMMAND}" -E sleep "${_delay}")
+        endif()
+      endforeach()
+      if(NOT _fetch_rc EQUAL 0 OR NOT _got STREQUAL _hash)
+        message(FATAL_ERROR "${name}: zig fetch gave '${_got}' (rc ${_fetch_rc}), "
                             "build.zig.zon pins '${_hash}'"
         )
       endif()
-      if(NOT _attempt EQUAL 4)
-        math(EXPR _delay "${_attempt} * 5")
-        message(WARNING "${name}: zig fetch attempt ${_attempt}/4 failed (${_fetch_rc}); retrying in ${_delay}s")
-        execute_process(COMMAND "${CMAKE_COMMAND}" -E sleep "${_delay}")
-      endif()
-    endforeach()
-    if(NOT _fetch_rc EQUAL 0 OR NOT _got STREQUAL _hash)
-      message(FATAL_ERROR "${name}: zig fetch gave '${_got}' (rc ${_fetch_rc}), "
-                          "build.zig.zon pins '${_hash}'"
-      )
     endif()
   endif()
   if(NOT IS_DIRECTORY "${_dir}")
