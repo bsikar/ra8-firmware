@@ -115,7 +115,8 @@ static void test_init_happy(void)
   const ra8_drw_config_t cfg = make_cfg();
   TEST_ASSERT_EQ(k_ra8_ok, ra8_drw_init(&cfg));
 
-  TEST_ASSERT_EQ(cfg.framebuffer_addr, *ra8_drw_reg32(k_ra8_drw_off_origin));
+  /* ORIGIN is the render trigger and must stay untouched during init. */
+  TEST_ASSERT_EQ(0UL, *ra8_drw_reg32(k_ra8_drw_off_origin));
   TEST_ASSERT_EQ(cfg.pitch_px, *ra8_drw_reg32(k_ra8_drw_off_pitch));
   /* CONTROL2 carries the WRITEFORMAT bits for ARGB8888 (code 2) PLUS the two
    * surface defaults whose reset values are wrong for a solid fill, both

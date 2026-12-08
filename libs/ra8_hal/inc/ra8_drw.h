@@ -269,8 +269,8 @@ typedef void (*ra8_drw_event_fn_t)(void* ctx, uint32_t status_mask);
  * Sequence performed:
  * 1. Ungate the DRW peripheral via ``ra8_mstp_enable(k_ra8_mstp_drw)``.
  * 2. Mask + clear all DRW IRQs (write IRQCTL = all_clr).
- * 3. Programme the framebuffer base address (ORIGIN), pitch
- * (PITCH), and format (CONTROL2).
+ * 3. Cache ``cfg->framebuffer_addr`` for primitive ``ORIGIN`` triggers and
+ * programme PITCH and format (CONTROL2) without triggering hardware ``ORIGIN``.
  * 4. Enable framebuffer + texture caches if ``cfg->enable_caches``.
  * 5. Set DBWER.BWE if ``cfg->enable_buffered_writes``.
  *
@@ -285,7 +285,8 @@ typedef void (*ra8_drw_event_fn_t)(void* ctx, uint32_t status_mask);
  * @pre Caller holds single-threaded init context.
  *
  * @post DRW is powered on, IRQs masked, ready for primitives.
- * @post ORIGIN, PITCH, and CONTROL2 reflect the supplied config.
+ * @post Software origin cache, PITCH, and CONTROL2 reflect the supplied config;
+ * hardware ORIGIN stays untouched until a primitive triggers a render.
  *
  * @note Not thread-safe; mask IRQs across the call.
  *
