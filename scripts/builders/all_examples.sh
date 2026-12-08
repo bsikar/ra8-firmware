@@ -288,9 +288,10 @@ export -f build_one_app
 BUILD_TYPE="${BUILD_TYPE:-RelWithDebInfo}"
 export LOG_DIR STATUS_DIR REPO_ROOT BUILD_TYPE
 
-# Pre-warm remote Zig package caches and in-tree zig-pkg directories serially
-# before launching the parallel build pool so concurrent workers never race on
-# zig fetch temp directories or shared libs/*/zig-pkg trees.
+# Pre-warm in-tree library zig-pkg directories FIRST (against normal
+# ZIG_GLOBAL_CACHE_DIR, untouched by `zig fetch`), and THEN pre-warm CMake's
+# root build.zig.zon tarballs into the isolated CMake Zig cache so `zig build`
+# on `.lazy = true` GitHub archives never hits Zig 0.17 p/<hash>.tar.gz mismatches.
 if ((!selected_mode)); then
   zig_bin="${RA8_ZIG:-zig}"
   if ! command -v "$zig_bin" >/dev/null 2>&1; then
@@ -299,45 +300,8 @@ if ((!selected_mode)); then
     ra8_find_tools_activate
     zig_bin="${RA8_ZIG:-zig}"
   fi
-  zig_cache_dir="$("$zig_bin" env | python3 -c '
-import re, sys
-text = sys.stdin.read()
-m = re.search(r"\.global_cache_dir\s*=\s*\"([^\"]+)\"", text)
-print(m.group(1) if m else "")
-')"
-  if [ -n "$zig_cache_dir" ]; then
-    echo "==> Pre-warming Zig package cache ($zig_cache_dir) and library zig-pkg trees (serial, pre-pool)"
-    while IFS=$'\t' read -r pkg_name pkg_url pkg_hash; do
-      if [ ! -e "$zig_cache_dir/p/$pkg_hash" ] && [ ! -f "$zig_cache_dir/p/$pkg_hash.tar.gz" ]; then
-        fetched=0
-        for attempt in 1 2 3; do
-          echo "    fetching $pkg_name ($pkg_hash) attempt $attempt/3"
-          if timeout 300s "$zig_bin" fetch "$pkg_url" >/dev/null 2>&1; then
-            fetched=1
-            break
-          fi
-          [ "$attempt" -lt 3 ] && sleep $((attempt * 5))
-        done
-        if [ "$fetched" -ne 1 ]; then
-          echo "error: failed to pre-warm zig package $pkg_name ($pkg_url)" >&2
-          exit 1
-        fi
-      fi
-    done < <(python3 - "$REPO_ROOT/build.zig.zon" <<'PY_ZON'
-import re, sys
-from pathlib import Path
 
-text = Path(sys.argv[1]).read_text(encoding="utf-8")
-for m in re.finditer(r"\.([A-Za-z0-9_]+)\s*=\s*\.\{([^}]*)\}", text, re.S):
-    name, body = m.group(1), m.group(2)
-    u = re.search(r'\.url\s*=\s*"([^"]+)"', body)
-    h = re.search(r'\.hash\s*=\s*"([^"]+)"', body)
-    if u and h:
-        print(f"{name}\t{u.group(1)}\t{h.group(1)}")
-PY_ZON
-)
-  fi
-
+  echo "==> Pre-warming library zig-pkg trees and isolated CMake Zig cache (serial, pre-pool)"
   prewarm_dir="$LOG_DIR/.prewarm"
   rm -rf "$prewarm_dir"
   mkdir -p "$prewarm_dir"
@@ -346,13 +310,50 @@ PY_ZON
       lib_name="${lib_rel##*/}"
       prewarm_log="$LOG_DIR/prewarm-${lib_name}.log"
       echo "    pre-warming $lib_rel"
-      if ! "$zig_bin" build --build-file "$REPO_ROOT/$lib_rel/build.zig"         --prefix "$prewarm_dir/$lib_name"         --cache-dir "$prewarm_dir/$lib_name/.zig-cache"         -Dtarget=thumb-freestanding-eabihf         -Dcpu=cortex_m85+fp_armv8d16sp         -Doptimize=ReleaseSmall >"$prewarm_log" 2>&1; then
+      if ! "$zig_bin" build --build-file "$REPO_ROOT/$lib_rel/build.zig" \
+        --prefix "$prewarm_dir/$lib_name" \
+        --cache-dir "$prewarm_dir/$lib_name/.zig-cache" \
+        -Dtarget=thumb-freestanding-eabihf \
+        -Dcpu=cortex_m85+fp_armv8d16sp \
+        -Doptimize=ReleaseSmall >"$prewarm_log" 2>&1; then
         echo "error: failed to pre-warm $lib_rel (log: $prewarm_log)" >&2
         tail -n 40 "$prewarm_log" >&2 || true
         exit 1
       fi
     fi
   done
+
+  cmake_zig_cache="$REPO_ROOT/zig-pkg/.cmake-zig-cache"
+  mkdir -p "$cmake_zig_cache"
+  while IFS=$'\t' read -r pkg_name pkg_url pkg_hash; do
+    if [ ! -e "$cmake_zig_cache/p/$pkg_hash" ] && [ ! -f "$cmake_zig_cache/p/$pkg_hash.tar.gz" ]; then
+      fetched=0
+      for attempt in 1 2 3; do
+        echo "    fetching $pkg_name ($pkg_hash) into isolated CMake cache (attempt $attempt/3)"
+        if ZIG_GLOBAL_CACHE_DIR="$cmake_zig_cache" timeout 300s "$zig_bin" fetch "$pkg_url" >/dev/null 2>&1; then
+          fetched=1
+          break
+        fi
+        [ "$attempt" -lt 3 ] && sleep $((attempt * 5))
+      done
+      if [ "$fetched" -ne 1 ]; then
+        echo "error: failed to pre-warm CMake zig package $pkg_name ($pkg_url)" >&2
+        exit 1
+      fi
+    fi
+  done < <(python3 - "$REPO_ROOT/build.zig.zon" <<'PY_ZON'
+import re, sys
+from pathlib import Path
+
+text = Path(sys.argv[1]).read_text(encoding="utf-8")
+for m in re.finditer(r"\.([A-Za-z0-9_]+)\s*=\s*\.\{([^}]*)\}", text, re.S):
+    name, body = m.group(1), m.group(2)
+    u = re.search(r'\.url\s*=\s*"([^"]+)"', body)
+    h = re.search(r'\.hash\s*=\s*"([^"]+)"', body)
+    if u and h and u.group(1).startswith("https://"):
+        print(f"{name}\t{u.group(1)}\t{h.group(1)}")
+PY_ZON
+)
 fi
 
 # Warm the one shared prerequisite BEFORE the pool starts.

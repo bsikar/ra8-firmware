@@ -41,25 +41,16 @@ function(ra8_zig_package_dir name out_var)
     message(FATAL_ERROR "${name}: no .url/.hash entry for it in build.zig.zon")
   endif()
 
-  execute_process(
-    COMMAND "${ZIG_EXECUTABLE}" env
-    OUTPUT_VARIABLE _env
-    RESULT_VARIABLE _env_rc
-  )
-  if(NOT _env_rc EQUAL 0)
-    message(FATAL_ERROR "${name}: `zig env` failed (${_env_rc})")
-  endif()
-  # `zig env` prints a ZON struct on Zig 0.17, not JSON.
-  string(REGEX MATCH "[.]global_cache_dir = \"([^\"]+)\"" _cache_match "${_env}")
-  set(_cache "${CMAKE_MATCH_1}")
-  if(_cache STREQUAL "")
-    message(FATAL_ERROR "${name}: no .global_cache_dir in `zig env` output")
-  endif()
+  # Keep CMake's `zig fetch` tarball cache separate from ZIG_GLOBAL_CACHE_DIR:
+  # Zig 0.17 re-hashes p/<hash>.tar.gz differently when resolving `.lazy = true`
+  # GitHub archives inside `zig build` (e.g. libs/ra8_c6link/build.zig.zon).
   set(_pkg_root "${_RA8_ZIG_PACKAGE_ROOT}/zig-pkg")
+  set(_cache "${_pkg_root}/.cmake-zig-cache")
   set(_dir "${_pkg_root}/${_hash}")
   set(_tarball "${_cache}/p/${_hash}.tar.gz")
 
   file(MAKE_DIRECTORY "${_pkg_root}")
+  file(MAKE_DIRECTORY "${_cache}")
   if(NOT IS_DIRECTORY "${_dir}" AND NOT EXISTS "${_tarball}")
     file(LOCK "${_pkg_root}/.ra8-zig-fetch.lock" GUARD FUNCTION TIMEOUT 600)
     if(NOT IS_DIRECTORY "${_dir}" AND NOT EXISTS "${_tarball}")
@@ -68,7 +59,7 @@ function(ra8_zig_package_dir name out_var)
       foreach(_attempt RANGE 1 4)
         message(STATUS "${name}: fetching ${_url} (attempt ${_attempt}/4)")
         execute_process(
-          COMMAND "${ZIG_EXECUTABLE}" fetch "${_url}"
+          COMMAND "${CMAKE_COMMAND}" -E env "ZIG_GLOBAL_CACHE_DIR=${_cache}" "${ZIG_EXECUTABLE}" fetch "${_url}"
           WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
           TIMEOUT 300
           OUTPUT_VARIABLE _got
@@ -119,7 +110,7 @@ function(ra8_zig_package_dir name out_var)
     endif()
     # Prove the unpacked tree is the pinned one before anything builds from it.
     execute_process(
-      COMMAND "${ZIG_EXECUTABLE}" fetch "${_src}"
+      COMMAND "${CMAKE_COMMAND}" -E env "ZIG_GLOBAL_CACHE_DIR=${_cache}" "${ZIG_EXECUTABLE}" fetch "${_src}"
       WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
       OUTPUT_VARIABLE _unpacked
       RESULT_VARIABLE _verify_rc
