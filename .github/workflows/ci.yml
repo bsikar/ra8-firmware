@@ -67,6 +67,9 @@ jobs:
         with:
           submodules: recursive
       - run: benchci build-cross
+      - name: Build Rust HIL target (ra8_box_pair_rs)
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: just apps::build ek_ra8d2::hw_validated::hil::ra8_box_pair_rs
       - name: Publish ek-ra8d2 HIL ELF(s) to lab artifact store
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         run: >-

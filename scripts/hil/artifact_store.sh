@@ -293,6 +293,8 @@ manifest = {
     "lease_duration": resolved.get("lease_duration", "30m"),
     "cases": enriched_cases,
 }
+if resolved.get("recovery_elf"):
+    manifest["recovery_elf"] = resolved["recovery_elf"]
 out_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
 PY
 
@@ -378,6 +380,8 @@ out_path = Path(sys.argv[3])
 for c in m["cases"]:
     c["source_elf"] = c["elf"]
     c["elf"] = str(dest_dir / c["artifact_file"])
+if m.get("recovery_elf"):
+    m["recovery_elf"] = str(dest_dir / m["recovery_elf"])
 out_path.parent.mkdir(parents=True, exist_ok=True)
 out_path.write_text(json.dumps(m, indent=2) + "\n", encoding="utf-8")
 PY

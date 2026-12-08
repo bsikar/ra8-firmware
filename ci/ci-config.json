@@ -16,12 +16,12 @@
         ],
         "modes": [
           "jlink_memprobe",
-          "uart_scrape"
+          "uart_scrape",
+          "rtt_scrape",
+          "hil_eth_tcp"
         ],
         "exclude": {
-          "examples/ek_ra8d2/hw_validated/hil/ereader_rabook": "hil.conf pins stale CRCs (60BD27C5/26512625 vs silicon 915D9DC5/B2E82F25); needs hil.conf update",
-          "examples/ek_ra8d2/hw_validated/hil/lpm_deep_sleep_demo": "Enters deep sleep and gates SWD AHB-AP (HIL_POST_POWER_CYCLE_HALT=1); requires automated POR recovery",
-          "examples/ek_ra8d2/hw_validated/hil/ra8_box_pair_rs": "Rust zig-rust target not in build-cross matrix (requires cargo toolchain on runner)"
+          "examples/ek_ra8d2/hw_validated/hil/ereader_rabook": "EIL vs silicon CRC divergence on identical ELF (ra8_emulator 60BD27C5/26512625 vs EK-RA8D2 silicon 915D9DC5/B2E82F25); needs emulator/DTCM investigation"
         }
       },
       "cases": [

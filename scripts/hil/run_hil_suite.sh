@@ -9,19 +9,22 @@ script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 usage() {
   cat <<'EOF'
 Usage: run_hil_suite.sh --board <id> (--manifest <file> | --case <spec>...) [options]
-  --board <id>             Target board ID (ek-ra8d2, fpb-ra8e1, fpb-ra4t1)
-  --manifest <file>        JSON manifest (hil-manifest.json) or pipe-delimited case list
-  --case <spec>            Repeatable inline case spec (case_id|elf|symbol|min|sec[|fsym|fmax])
-  --state-file <path>      Completed case state file (default: .hil-suite-<board>.state)
-  --class <human|ci|agent> Lease priority class (default: ci)
-  --lease-duration <dur>   Lease duration per grant (default: manifest lease_duration or 30m)
-  --why <reason>           Lease reason string (default: "hil suite")
-  --benchci <bin>          benchci binary path (default: ${BENCHCI_BIN:-/usr/local/bin/benchci})
-  --probe-script <path>    Memprobe script path (default: sibling jlink_memprobe.sh)
-  --uart-script <path>     UART scrape script path (default: sibling uart_scrape.sh)
-  --post-run-check <path>  Optional SWD post-run check script run before releasing lease
-  --deployment-file <path> Deployment YAML passed to --post-run-check
-  -h, --help               Show this help message
+  --board <id>                     Target board ID (ek-ra8d2, fpb-ra8e1, fpb-ra4t1)
+  --manifest <file>                JSON manifest (hil-manifest.json) or pipe-delimited case list
+  --case <spec>                    Repeatable inline case spec (case_id|elf|symbol|min|sec[|fsym|fmax])
+  --state-file <path>              Completed case state file (default: .hil-suite-<board>.state)
+  --class <human|ci|agent>         Lease priority class (default: ci)
+  --lease-duration <dur>           Lease duration per grant (default: manifest lease_duration or 30m)
+  --why <reason>                   Lease reason string (default: "hil suite")
+  --benchci <bin>                  benchci binary path (default: ${BENCHCI_BIN:-/usr/local/bin/benchci})
+  --probe-script <path>            Memprobe script path (default: sibling jlink_memprobe.sh)
+  --uart-script <path>             UART scrape script path (default: sibling uart_scrape.sh)
+  --rtt-script <path>              RTT scrape script path (default: sibling rtt_scrape.sh)
+  --eth-script <path>              Ethernet wire test script path (default: sibling eth_tcp.sh)
+  --exit-low-power-script <path>   POR recovery script path (default: sibling exit_low_power.sh)
+  --post-run-check <path>          Optional SWD post-run check script run before releasing lease
+  --deployment-file <path>         Deployment YAML passed to --post-run-check
+  -h, --help                       Show this help message
 EOF
 }
 
@@ -45,6 +48,9 @@ why="hil suite"
 benchci="${BENCHCI_BIN:-/usr/local/bin/benchci}"
 probe_script="${script_dir}/jlink_memprobe.sh"
 uart_script="${script_dir}/uart_scrape.sh"
+rtt_script="${script_dir}/rtt_scrape.sh"
+eth_script="${script_dir}/eth_tcp.sh"
+exit_low_power_script="${script_dir}/exit_low_power.sh"
 post_run_check=""
 deployment_file="${RA8_HIL_DEPLOYMENT_FILE:-/etc/ra8ci/deployment.yml}"
 declare -a cli_cases=()
@@ -105,6 +111,21 @@ while [ "$#" -gt 0 ]; do
       uart_script="$2"
       shift 2
       ;;
+    --rtt-script)
+      require_arg "$1" "${2:-}"
+      rtt_script="$2"
+      shift 2
+      ;;
+    --eth-script)
+      require_arg "$1" "${2:-}"
+      eth_script="$2"
+      shift 2
+      ;;
+    --exit-low-power-script)
+      require_arg "$1" "${2:-}"
+      exit_low_power_script="$2"
+      shift 2
+      ;;
     --post-run-check)
       require_arg "$1" "${2:-}"
       post_run_check="$2"
@@ -139,22 +160,18 @@ esac
 case "$lease_class" in
   human | ci | agent) ;;
   *)
-    echo "run_hil_suite.sh: --class must be human, ci, or agent" >&2
+    echo "run_hil_suite.sh: unsupported --class '$lease_class'" >&2
     exit 2
     ;;
 esac
 
-if [ -z "$state_file" ]; then
-  state_file=".hil-suite-${board}.state"
+if [ -n "$manifest_file" ] && [ "${#cli_cases[@]}" -gt 0 ]; then
+  echo "run_hil_suite.sh: pass --manifest OR --case, not both" >&2
+  exit 2
 fi
 
 if [ ! -x "$benchci" ] && ! command -v "$benchci" >/dev/null 2>&1; then
   echo "run_hil_suite.sh: benchci executable not found: $benchci" >&2
-  exit 2
-fi
-
-if [ ! -x "$probe_script" ]; then
-  echo "run_hil_suite.sh: probe script not executable: $probe_script" >&2
   exit 2
 fi
 
@@ -163,19 +180,21 @@ if [ -n "$post_run_check" ] && [ ! -x "$post_run_check" ]; then
   exit 2
 fi
 
-# Normalized case rows use NUL-free ASCII unit-separator (\x1f) fields:
-#   jlink_memprobe:
-#     mode\x1fcase_id\x1felf_path\x1fsymbol\x1fmin_advance\x1fseconds\x1ffailure_symbol\x1fmax_failure_advance
-#   uart_scrape:
-#     mode\x1fcase_id\x1felf_path\x1fexpect\x1fexpect_negative\x1ftimeout_s\x1fbaud\x1fserial_device\x1fshort_ok
+if [ -z "$state_file" ]; then
+  state_file=".hil-suite-${board}.state"
+fi
+
 declare -a normalized_cases=()
+uses_memprobe=0
 uses_uart_scrape=0
+uses_rtt_scrape=0
+uses_eth_tcp=0
+uses_post_por=0
 manifest_lease_duration=""
+recovery_elf=""
 
 is_json_manifest() {
-  local path="$1"
-  [[ "$path" == *.json ]] && return 0
-  python3 - "$path" <<'PY' >/dev/null 2>&1
+  python3 - "$1" <<'PY'
 import sys
 from pathlib import Path
 text = Path(sys.argv[1]).read_text(encoding="utf-8", errors="replace").lstrip()
@@ -214,16 +233,25 @@ if data.get("board") and data["board"] != expected_board:
     )
     sys.exit(2)
 
-cases = data.get("cases", [])
+cases = data.get("cases")
 if not isinstance(cases, list) or not cases:
-    print("run_hil_suite.sh: JSON manifest has zero cases", file=sys.stderr)
+    print("run_hil_suite.sh: JSON manifest has no cases", file=sys.stderr)
     sys.exit(2)
 
+default_uart = str(data.get("uart_device") or "")
+default_baud = str(data.get("uart_baud") or 115200)
 seen_ids = set()
-default_uart = data.get("uart_device") or ""
-default_baud = int(data.get("uart_baud") or 115200)
 lease_dur = str(data.get("lease_duration") or "")
 print(f"LEASE\x1f{lease_dur}")
+
+rec_elf = str(data.get("recovery_elf") or "")
+if rec_elf:
+    rec_path = Path(rec_elf)
+    if not rec_path.is_absolute() and not rec_path.exists():
+        alt = manifest_dir / rec_elf
+        if alt.exists():
+            rec_elf = str(alt)
+    print(f"RECOVERY\x1f{rec_elf}")
 
 for c in cases:
     if not isinstance(c, dict):
@@ -251,6 +279,7 @@ for c in cases:
         if alt.exists():
             elf = str(alt)
 
+    post_por = "1" if c.get("post_power_cycle_halt") else "0"
     mode = str(c.get("mode") or "jlink_memprobe")
     if mode == "jlink_memprobe":
         sym = str(c.get("symbol") or "")
@@ -261,7 +290,7 @@ for c in cases:
         if not sym:
             print(f"run_hil_suite.sh: case '{cid}' missing symbol", file=sys.stderr)
             sys.exit(2)
-        fields = [mode, cid, elf, sym, min_adv, secs, fsym, fmax]
+        fields = [mode, post_por, cid, elf, sym, min_adv, secs, fsym, fmax]
     elif mode == "uart_scrape":
         expect = str(c.get("expect") or "")
         expect_neg = str(c.get("expect_negative") or "")
@@ -272,7 +301,29 @@ for c in cases:
         if not expect:
             print(f"run_hil_suite.sh: case '{cid}' missing expect", file=sys.stderr)
             sys.exit(2)
-        fields = [mode, cid, elf, expect, expect_neg, timeout_s, baud, serial_dev, short_ok]
+        fields = [mode, post_por, cid, elf, expect, expect_neg, timeout_s, baud, serial_dev, short_ok]
+    elif mode == "rtt_scrape":
+        expect = str(c.get("expect") or "")
+        expect_neg = str(c.get("expect_negative") or "")
+        buf_sym = str(c.get("rtt_buf_symbol") or "s_rtt_up_buf")
+        buf_bytes = str(c.get("rtt_buf_bytes") if c.get("rtt_buf_bytes") is not None else 128)
+        timeout_s = str(c.get("timeout_s") if c.get("timeout_s") is not None else 10)
+        short_ok = "1" if c.get("expect_short_ok") else "0"
+        if not expect:
+            print(f"run_hil_suite.sh: case '{cid}' missing expect", file=sys.stderr)
+            sys.exit(2)
+        fields = [mode, post_por, cid, elf, expect, expect_neg, buf_sym, buf_bytes, timeout_s, short_ok]
+    elif mode == "hil_eth_tcp":
+        board_ip = str(c.get("board_ip") or "")
+        port = str(c.get("port") if c.get("port") is not None else 7)
+        proto = str(c.get("proto") or "tcp")
+        payload_bytes = str(c.get("payload_bytes") if c.get("payload_bytes") is not None else 256)
+        boot_tmo = str(c.get("boot_timeout_s") if c.get("boot_timeout_s") is not None else 25)
+        probe_tmo = str(c.get("probe_timeout_s") if c.get("probe_timeout_s") is not None else 15)
+        if not board_ip:
+            print(f"run_hil_suite.sh: case '{cid}' missing board_ip", file=sys.stderr)
+            sys.exit(2)
+        fields = [mode, post_por, cid, elf, board_ip, port, proto, payload_bytes, boot_tmo, probe_tmo]
     else:
         print(f"run_hil_suite.sh: unsupported mode '{mode}' in case '{cid}'", file=sys.stderr)
         sys.exit(2)
@@ -286,10 +337,18 @@ PY
     while IFS= read -r row; do
       if [[ "$row" == LEASE$'\x1f'* ]]; then
         manifest_lease_duration="${row#LEASE$'\x1f'}"
+      elif [[ "$row" == RECOVERY$'\x1f'* ]]; then
+        recovery_elf="${row#RECOVERY$'\x1f'}"
       elif [[ "$row" == CASE$'\x1f'* ]]; then
         payload="${row#CASE$'\x1f'}"
-        if [[ "$payload" == uart_scrape$'\x1f'* ]]; then
-          uses_uart_scrape=1
+        case "$payload" in
+          jlink_memprobe$'\x1f'*) uses_memprobe=1 ;;
+          uart_scrape$'\x1f'*) uses_uart_scrape=1 ;;
+          rtt_scrape$'\x1f'*) uses_rtt_scrape=1 ;;
+          hil_eth_tcp$'\x1f'*) uses_eth_tcp=1 ;;
+        esac
+        if [[ "$payload" == *$'\x1f1\x1f'* ]]; then
+          uses_post_por=1
         fi
         normalized_cases+=("$payload")
       fi
@@ -316,7 +375,8 @@ validate_legacy_case_spec() {
     echo "run_hil_suite.sh: max_failure_advance requires failure_symbol in spec: $spec" >&2
     exit 2
   fi
-  normalized_cases+=("jlink_memprobe"$'\x1f'"$case_id"$'\x1f'"$elf_path"$'\x1f'"$symbol"$'\x1f'"$min_advance"$'\x1f'"$seconds"$'\x1f'"$failure_symbol"$'\x1f'"$max_failure_advance")
+  uses_memprobe=1
+  normalized_cases+=("jlink_memprobe"$'\x1f'"0"$'\x1f'"$case_id"$'\x1f'"$elf_path"$'\x1f'"$symbol"$'\x1f'"$min_advance"$'\x1f'"$seconds"$'\x1f'"$failure_symbol"$'\x1f'"$max_failure_advance")
 }
 
 for spec in "${cli_cases[@]}"; do
@@ -332,9 +392,31 @@ if [ -z "$lease_duration" ]; then
   lease_duration="${manifest_lease_duration:-30m}"
 fi
 
-if [ "$uses_uart_scrape" -eq 1 ] && [ ! -x "$uart_script" ]; then
+[ "$uses_memprobe" -eq 0 ] || [ -x "$probe_script" ] || {
+  echo "run_hil_suite.sh: probe script not executable: $probe_script" >&2
+  exit 2
+}
+[ "$uses_uart_scrape" -eq 0 ] || [ -x "$uart_script" ] || {
   echo "run_hil_suite.sh: uart script not executable: $uart_script" >&2
   exit 2
+}
+[ "$uses_rtt_scrape" -eq 0 ] || [ -x "$rtt_script" ] || {
+  echo "run_hil_suite.sh: rtt script not executable: $rtt_script" >&2
+  exit 2
+}
+[ "$uses_eth_tcp" -eq 0 ] || [ -x "$eth_script" ] || {
+  echo "run_hil_suite.sh: eth script not executable: $eth_script" >&2
+  exit 2
+}
+if [ "$uses_post_por" -eq 1 ]; then
+  [ -x "$exit_low_power_script" ] || {
+    echo "run_hil_suite.sh: exit-low-power script not executable: $exit_low_power_script" >&2
+    exit 2
+  }
+  [ -n "$recovery_elf" ] && [ -f "$recovery_elf" ] || {
+    echo "run_hil_suite.sh: recovery_elf missing for post_power_cycle_halt: '$recovery_elf'" >&2
+    exit 2
+  }
 fi
 
 is_case_completed() {
@@ -358,39 +440,20 @@ record_passed_case() {
 is_yield_requested() {
   local json="$1"
   if command -v jq >/dev/null 2>&1; then
-    if jq -e '(.Phase == "yield_requested") or (.phase == "yield_requested") or (.yield_requested == true)' >/dev/null 2>&1 <<<"$json"; then
-      return 0
-    fi
-    return 1
-  elif command -v python3 >/dev/null 2>&1; then
-    if python3 -c 'import json, sys; d = json.load(sys.stdin); sys.exit(0 if (d.get("Phase") == "yield_requested" or d.get("phase") == "yield_requested" or d.get("yield_requested") is True) else 1)' >/dev/null 2>&1 <<<"$json"; then
-      return 0
-    fi
-    return 1
+    jq -e '(.Phase // .phase) == "yield_requested" or .yield_requested == true' >/dev/null 2>&1 <<<"$json"
+    return $?
   fi
-  printf '%s' "$json" | grep -qE '"[Pp]hase"[[:space:]]*:[[:space:]]*"yield_requested"|"yield_requested"[[:space:]]*:[[:space:]]*true'
-}
-
-acquire_lease() {
-  "$benchci" board take "$board" --class "$lease_class" --why "$why" --duration "$lease_duration" >/dev/null
-  leased=1
-}
-
-release_lease() {
-  if [ "${leased:-0}" -eq 1 ]; then
-    "$benchci" board free "$board" >/dev/null
-    leased=0
-  fi
+  python3 -c 'import json, sys; d = json.load(sys.stdin); sys.exit(0 if (d.get("Phase") == "yield_requested" or d.get("phase") == "yield_requested" or d.get("yield_requested") is True) else 1)' >/dev/null 2>&1 <<<"$json"
 }
 
 leased=0
-# shellcheck disable=SC2329  # invoked via EXIT trap below
 cleanup() {
   local rc=$?
   trap - EXIT INT TERM
-  if [ "${leased:-0}" -eq 1 ]; then
+  if [ "$leased" -eq 1 ]; then
     leased=0
-    "$benchci" board free "$board" >/dev/null || true
+    log "releasing board lease: $board"
+    "$benchci" board free "$board" >/dev/null 2>&1 || true
   fi
   exit "$rc"
 }
@@ -398,13 +461,39 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
+acquire_lease() {
+  log "acquiring $lease_class lease on $board ($lease_duration)"
+  "$benchci" board take "$board" --class "$lease_class" --why "$why" --duration "$lease_duration" >/dev/null
+  leased=1
+}
+
+release_lease() {
+  if [ "$leased" -eq 1 ]; then
+    leased=0
+    log "releasing board lease: $board"
+    "$benchci" board free "$board" >/dev/null
+  fi
+}
+
+pending=0
+for row in "${normalized_cases[@]}"; do
+  IFS=$'\x1f' read -r _f1 _f2 case_id _rest <<<"$row"
+  if ! is_case_completed "$case_id"; then
+    pending=$((pending + 1))
+  fi
+done
+
+if [ "$pending" -eq 0 ]; then
+  log "all ${#normalized_cases[@]} cases already completed in $state_file"
+  exit 0
+fi
+
 acquire_lease
 
 for row in "${normalized_cases[@]}"; do
-  IFS=$'\x1f' read -r mode case_id f3 f4 f5 f6 f7 f8 f9 <<<"$row"
-
+  IFS=$'\x1f' read -r mode post_por case_id f4 f5 f6 f7 f8 f9 f10 _rest <<<"$row"
   if is_case_completed "$case_id"; then
-    log "skipping completed case: $case_id"
+    log "skipping already-passed case: $case_id"
     continue
   fi
 
@@ -418,13 +507,14 @@ for row in "${normalized_cases[@]}"; do
     log "lease re-acquired on board $board; continuing suite"
   fi
 
+  case_rc=0
   if [ "$mode" = "jlink_memprobe" ]; then
-    elf_path="$f3"
-    symbol="$f4"
-    min_advance="$f5"
-    seconds="$f6"
-    failure_symbol="$f7"
-    max_failure_advance="$f8"
+    elf_path="$f4"
+    symbol="$f5"
+    min_advance="$f6"
+    seconds="$f7"
+    failure_symbol="$f8"
+    max_failure_advance="$f9"
     probe_args=(
       --board "$board"
       --hex "$elf_path"
@@ -439,15 +529,15 @@ for row in "${normalized_cases[@]}"; do
       fi
     fi
     log "running case (jlink_memprobe): $case_id"
-    "$probe_script" "${probe_args[@]}"
+    "$probe_script" "${probe_args[@]}" || case_rc=$?
   elif [ "$mode" = "uart_scrape" ]; then
-    elf_path="$f3"
-    expect="$f4"
-    expect_negative="$f5"
-    timeout_s="$f6"
-    baud="$f7"
-    serial_dev="$f8"
-    short_ok="$f9"
+    elf_path="$f4"
+    expect="$f5"
+    expect_negative="$f6"
+    timeout_s="$f7"
+    baud="$f8"
+    serial_dev="$f9"
+    short_ok="$f10"
     uart_args=(
       --board "$board"
       --elf "$elf_path"
@@ -459,10 +549,60 @@ for row in "${normalized_cases[@]}"; do
     [ -n "$serial_dev" ] && uart_args+=(--serial-dev "$serial_dev")
     [ "$short_ok" = "1" ] && uart_args+=(--short-ok)
     log "running case (uart_scrape): $case_id"
-    "$uart_script" "${uart_args[@]}"
+    "$uart_script" "${uart_args[@]}" || case_rc=$?
+  elif [ "$mode" = "rtt_scrape" ]; then
+    elf_path="$f4"
+    expect="$f5"
+    expect_negative="$f6"
+    buf_sym="$f7"
+    buf_bytes="$f8"
+    timeout_s="$f9"
+    short_ok="$f10"
+    rtt_args=(
+      --board "$board"
+      --elf "$elf_path"
+      --expect "$expect"
+      --buf-symbol "$buf_sym"
+      --buf-bytes "$buf_bytes"
+      --timeout "$timeout_s"
+    )
+    [ -n "$expect_negative" ] && rtt_args+=(--expect-negative "$expect_negative")
+    [ "$short_ok" = "1" ] && rtt_args+=(--short-ok)
+    log "running case (rtt_scrape): $case_id"
+    "$rtt_script" "${rtt_args[@]}" || case_rc=$?
+  elif [ "$mode" = "hil_eth_tcp" ]; then
+    elf_path="$f4"
+    board_ip="$f5"
+    port="$f6"
+    proto="$f7"
+    payload_bytes="$f8"
+    boot_tmo="$f9"
+    probe_tmo="$f10"
+    eth_args=(
+      --board "$board"
+      --elf "$elf_path"
+      --board-ip "$board_ip"
+      --port "$port"
+      --proto "$proto"
+      --payload-bytes "$payload_bytes"
+      --boot-timeout "$boot_tmo"
+      --probe-timeout "$probe_tmo"
+    )
+    log "running case (hil_eth_tcp): $case_id"
+    "$eth_script" "${eth_args[@]}" || case_rc=$?
   else
     echo "run_hil_suite.sh: unsupported mode: $mode" >&2
     exit 2
+  fi
+
+  por_rc=0
+  if [ "$post_por" = "1" ]; then
+    log "running post-case POR recovery ($case_id)"
+    "$exit_low_power_script" --board "$board" --recovery-elf "$recovery_elf" || por_rc=$?
+  fi
+
+  if [ "$case_rc" -ne 0 ] || [ "$por_rc" -ne 0 ]; then
+    exit 1
   fi
 
   record_passed_case "$case_id"

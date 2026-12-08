@@ -118,7 +118,7 @@ class RealRepoConfigTests(unittest.TestCase):
             f"expected >= {min_multi_app_cases} ek-ra8d2 HIL cases, got {len(ek_cases)}",
         )
         modes = {c["mode"] for c in ek_cases}
-        _expect_eq(modes, {"jlink_memprobe", "uart_scrape"})
+        _expect_eq(modes, {"jlink_memprobe", "uart_scrape", "rtt_scrape", "hil_eth_tcp"})
 
         ek_ids = {c["id"] for c in ek_cases}
         for included_name in (
@@ -129,20 +129,20 @@ class RealRepoConfigTests(unittest.TestCase):
             "eth_open_probe",
             "usb_selftest_cdc",
             "ulpt_demo",
+            "lpm_deep_sleep_demo",
+            "ra8_box_pair_rs",
+            "rtt_log_demo",
+            "threadx_netx_tcp_echo",
         ):
             _expect(
                 f"examples/ek_ra8d2/hw_validated/hil/{included_name}" in ek_ids,
                 f"missing expected silicon-verified app {included_name}",
             )
-        for excluded_name in (
-            "lpm_deep_sleep_demo",
-            "ereader_rabook",
-            "ra8_box_pair_rs",
-        ):
-            _expect(
-                f"examples/ek_ra8d2/hw_validated/hil/{excluded_name}" not in ek_ids,
-                f"excluded app {excluded_name} unexpectedly present",
-            )
+        _expect(
+            "examples/ek_ra8d2/hw_validated/hil/ereader_rabook" not in ek_ids,
+            "ereader_rabook should remain excluded due to EIL vs silicon CRC divergence",
+        )
+        _expect_eq(len(ek_cases), 125)
 
         ereader_ui = next(c for c in ek_cases if c["id"].endswith("/ereader_ui"))
         _expect_eq(ereader_ui["seconds"], 4)
@@ -326,6 +326,105 @@ class SyntheticValidationTests(unittest.TestCase):
         cfg["emulator"]["commit"] = "not-a-sha"  # type: ignore[index]
         cfg_path = self._write_cfg(cfg)
         _expect_config_error("40-hex SHA", lambda: vcc.validate_ci_config(cfg_path, self.root))
+
+
+
+
+class ExtendedHilModeConfigTests(unittest.TestCase):
+    """Verify validation and resolution for rtt_scrape, hil_eth_tcp, and POR recovery."""
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self._tmp.name)
+        _write_app(
+            self.root,
+            "examples/ek_ra8d2/hw_validated/hil/blink",
+            "HIL_MODE=jlink_memprobe\nHIL_PROBE_SYMBOL=g_blink_tick\n",
+        )
+        _write_app(
+            self.root,
+            "examples/ek_ra8d2/hw_validated/hil/rtt_demo",
+            (
+                "HIL_MODE=rtt_scrape\n"
+                "HIL_EXPECT=\"rtt_demo: ok\"\n"
+                "HIL_EXPECT_NEGATIVE=\"HardFault|FAIL\"\n"
+                "HIL_RTT_BUF_SYMBOL=s_rtt_up_buf\n"
+                "HIL_RTT_BUF_BYTES=128\n"
+                "HIL_TIMEOUT_S=8\n"
+            ),
+        )
+        _write_app(
+            self.root,
+            "examples/ek_ra8d2/hw_validated/hil/eth_echo",
+            (
+                "HIL_MODE=hil_eth_tcp\n"
+                "HIL_BOARD_IP=\"192.168.1.42\"\n"
+                "HIL_PORT=7\n"
+                "HIL_PROTO=tcp\n"
+                "HIL_PAYLOAD_BYTES=256\n"
+                "HIL_BOOT_TIMEOUT_S=25\n"
+                "HIL_PROBE_TIMEOUT_S=15\n"
+            ),
+        )
+        _write_app(
+            self.root,
+            "examples/ek_ra8d2/hw_validated/hil/lpm_demo",
+            (
+                "HIL_MODE=uart_scrape\n"
+                "HIL_EXPECT=\"lpm_deep: boot\"\n"
+                "HIL_POST_POWER_CYCLE_HALT=1\n"
+            ),
+        )
+        _write_app(
+            self.root,
+            "examples/fpb_ra8e1/blink",
+            "HIL_MODE=jlink_memprobe\nHIL_PROBE_SYMBOL=g_blink_tick\n",
+        )
+        _write_app(
+            self.root,
+            "examples/fpb_ra4t1/blink",
+            "HIL_MODE=jlink_memprobe\nHIL_PROBE_SYMBOL=g_blink_tick\n",
+        )
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def _write_cfg(self, cfg: dict[str, object]) -> Path:
+        p = self.root / "ci-config.json"
+        p.write_text(json.dumps(cfg), encoding="utf-8")
+        return p
+
+    def test_resolves_rtt_eth_and_recovery_elf(self) -> None:
+        cfg = _base_config()
+        ek = cfg["hil"]["ek-ra8d2"]  # type: ignore[index]
+        ek["selectors"] = {
+            "roots": ["examples/ek_ra8d2/hw_validated/hil"],
+            "modes": ["jlink_memprobe", "uart_scrape", "rtt_scrape", "hil_eth_tcp"],
+            "exclude": {},
+        }
+        resolved = vcc.validate_ci_config(self._write_cfg(cfg), self.root)
+        ek_res = resolved["hil"]["ek-ra8d2"]  # type: ignore[index]
+        _expect("recovery_elf" in ek_res, "expected recovery_elf when post_power_cycle_halt is active")
+        cases = {c["app_name"]: c for c in ek_res["cases"]}
+        _expect_eq(cases["rtt_demo"]["mode"], "rtt_scrape")
+        _expect_eq(cases["rtt_demo"]["rtt_buf_symbol"], "s_rtt_up_buf")
+        _expect_eq(cases["eth_echo"]["mode"], "hil_eth_tcp")
+        _expect_eq(cases["eth_echo"]["board_ip"], "192.168.1.42")
+        _expect_eq(cases["lpm_demo"]["post_power_cycle_halt"], True)
+        _expect_eq(ek_res["recovery_elf"], f"{cases['blink']['artifact_key']}.elf")
+
+    def test_rejects_post_por_without_blink_recovery(self) -> None:
+        cfg = _base_config()
+        ek = cfg["hil"]["ek-ra8d2"]  # type: ignore[index]
+        ek["selectors"] = {
+            "roots": ["examples/ek_ra8d2/hw_validated/hil"],
+            "modes": ["uart_scrape"],
+            "exclude": {},
+        }
+        _expect_config_error(
+            "requires active blink recovery case",
+            lambda: vcc.validate_ci_config(self._write_cfg(cfg), self.root),
+        )
 
 
 if __name__ == "__main__":
