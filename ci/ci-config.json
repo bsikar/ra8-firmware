@@ -9,7 +9,7 @@
     "ek-ra8d2": {
       "uart_device": "/dev/serial/by-id/usb-SEGGER_J-Link_001086567198-if00",
       "uart_baud": 115200,
-      "lease_duration": "30m",
+      "lease_duration": "90m",
       "selectors": {
         "roots": [
           "examples/ek_ra8d2/hw_validated/hil"
