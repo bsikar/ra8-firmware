@@ -353,17 +353,54 @@ if ((!selected_mode)); then
     fi
   done
 
-  cmake_zig_cache="$REPO_ROOT/zig-pkg/.cmake-zig-cache"
+  pkg_root="$REPO_ROOT/zig-pkg"
+  cmake_zig_cache="$pkg_root/.cmake-zig-cache"
   mkdir -p "$cmake_zig_cache"
   cmake_fetch_attempts="${RA8_CMAKE_FETCH_ATTEMPTS:-4}"
   cmake_fetch_timeout_s="${RA8_CMAKE_FETCH_TIMEOUT_S:-120}"
   while IFS=$'\t' read -r pkg_name pkg_url pkg_hash; do
-    if [ ! -e "$cmake_zig_cache/p/$pkg_hash" ] && [ ! -f "$cmake_zig_cache/p/$pkg_hash.tar.gz" ]; then
+    pkg_dir="$pkg_root/$pkg_hash"
+    if [ ! -d "$pkg_dir" ] && [ ! -e "$cmake_zig_cache/p/$pkg_hash" ] && [ ! -f "$cmake_zig_cache/p/$pkg_hash.tar.gz" ]; then
       fetched=0
       fetch_log="$LOG_DIR/prewarm-cmake-${pkg_name}.log"
       for ((attempt = 1; attempt <= cmake_fetch_attempts; attempt++)); do
         echo "    fetching $pkg_name ($pkg_hash) into isolated CMake cache (attempt $attempt/$cmake_fetch_attempts)"
-        if run_with_timeout "$cmake_fetch_timeout_s" env "ZIG_GLOBAL_CACHE_DIR=$cmake_zig_cache" "$zig_bin" fetch "$pkg_url" >"$fetch_log" 2>&1; then
+        if command -v curl >/dev/null 2>&1 && [[ "$pkg_url" == *.tar.gz || "$pkg_url" == *.tgz ]]; then
+          tmp_stage="$prewarm_dir/cmake-${pkg_name}-attempt-${attempt}"
+          rm -rf "${tmp_stage:?}"
+          mkdir -p "$tmp_stage/unpack"
+          rc=0
+          if curl -fsSL --connect-timeout 20 --max-time "$cmake_fetch_timeout_s" -o "$tmp_stage/pkg.tar.gz" "$pkg_url" >"$fetch_log" 2>&1 \
+            && tar -xzf "$tmp_stage/pkg.tar.gz" -C "$tmp_stage/unpack" >>"$fetch_log" 2>&1; then
+            mapfile -t top_entries < <(find "$tmp_stage/unpack" -mindepth 1 -maxdepth 1)
+            if [ "${#top_entries[@]}" -eq 1 ] && [ -d "${top_entries[0]}" ]; then
+              src_dir="${top_entries[0]}"
+            else
+              src_dir="$tmp_stage/unpack"
+            fi
+            got_hash="$(ZIG_GLOBAL_CACHE_DIR="$cmake_zig_cache" "$zig_bin" fetch "$src_dir" 2>>"$fetch_log")" || rc=$?
+            if [ "$rc" -eq 0 ] && [ "$got_hash" = "$pkg_hash" ]; then
+              if [ ! -d "$pkg_dir" ]; then
+                mv "$src_dir" "$pkg_dir"
+              fi
+              rm -rf "${tmp_stage:?}"
+              fetched=1
+              break
+            fi
+            if [ "$rc" -eq 0 ]; then
+              echo "error: unpacked $pkg_name hashes to '$got_hash', expected '$pkg_hash'" >>"$fetch_log"
+              rc=1
+            fi
+          else
+            rc=$?
+          fi
+          rm -rf "${tmp_stage:?}"
+          echo "    fetch $pkg_name attempt $attempt/$cmake_fetch_attempts failed (rc=$rc)" >&2
+          tail -n 10 "$fetch_log" >&2 || true
+          if [ "$attempt" -lt "$cmake_fetch_attempts" ]; then
+            sleep $((attempt * 5))
+          fi
+        elif run_with_timeout "$cmake_fetch_timeout_s" env "ZIG_GLOBAL_CACHE_DIR=$cmake_zig_cache" "$zig_bin" fetch "$pkg_url" >"$fetch_log" 2>&1; then
           fetched=1
           break
         else
