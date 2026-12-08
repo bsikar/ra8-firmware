@@ -852,6 +852,11 @@ RA8_INTERNAL static UINT internal_bus_init_once(void)
    * known SRAM address. */
   internal_stamp_observed_start();
 
+  /* Re-assert U15 Octo-SPI routing before probing the bus. A power-on reset
+   * leaves U15 as Hi-Z inputs where RDID floats to 0x00FFFFFF; best-effort
+   * so environments without U15 still proceed to pin routing. */
+  (void)ra8_board_io_expander_set_octospi_active();
+
   if (ra8_board_xspi_pins_init() != k_ra8_ok) {
     /* Capture whatever pin state we have BEFORE bailing so JLink can
      * see how far the BSP got even on partial-failure paths. */
