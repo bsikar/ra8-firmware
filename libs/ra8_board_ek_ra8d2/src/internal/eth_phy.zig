@@ -50,6 +50,9 @@ pub const Bits = struct {
     /// BMSR bits (IEEE 802.3 Clause 22 / GPY111 register 1).
     pub const bmsr_link_up: u16 = 0x0004;
     pub const bmsr_an_complete: u16 = 0x0020;
+    /// All-ones Clause-22 MDIO read indicating no PHY drove the turnaround/data window
+    /// (floating MDIO pull-up while the PHY is in reset or not responding).
+    pub const mdio_invalid: u16 = 0xFFFF;
     /// MIICTRL RXSKEW field [14:12].
     pub const rxskew_mask: u16 = 0x7000;
     /// RXSKEW = 0b010, i.e. 1.0 ns.
@@ -136,7 +139,9 @@ pub fn waitForAutoneg() u32 {
         var bmsr: u16 = 0;
         const read_err = read(Reg.bmsr, &bmsr);
         if (read_err != Err.ok) return read_err;
-        if (bmsr != 0xFFFF and (bmsr & (Bits.bmsr_an_complete | Bits.bmsr_link_up)) == (Bits.bmsr_an_complete | Bits.bmsr_link_up)) {
+        // Reject all-ones floating-bus reads (no PHY driving MDIO); otherwise every
+        // BMSR bit reads 1 and falsely reports auto-negotiation complete + link up.
+        if (bmsr != Bits.mdio_invalid and (bmsr & (Bits.bmsr_an_complete | Bits.bmsr_link_up)) == (Bits.bmsr_an_complete | Bits.bmsr_link_up)) {
             return Err.ok;
         }
     }
