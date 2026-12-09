@@ -69,7 +69,8 @@ static void* s_eth_ctx;
 
 /** @brief Per-port FWPBFC filter mask (7-bit). */
 typedef enum : uint8_t {
-  k_eth_fwpbfc_mask = 0x7FU, /**< Ethernet fwpbfc mask. */
+  k_eth_fwpbfc_mask       = 0x7FU, /**< Ethernet fwpbfc mask.             */
+  k_eth_etha_op_settle_ms = 1U,    /**< Settle time after ETHA OPERATION. */
 } eth_fwpbfc_t;
 
 /**
@@ -474,6 +475,10 @@ static ra8_err_t internal_bring_up_rmac(const ra8_eth_cfg_t* cfg)
    * doesn't end up parked in CONFIG. */
   const ra8_err_t dis_err = ra8_etha_set_mode(etha_port, k_ra8_etha_opc_disable);
   const ra8_err_t op_err  = ra8_etha_set_mode(etha_port, k_ra8_etha_opc_operation);
+  if (op_err == k_ra8_ok) {
+    /* Let ETHA/RMAC MDIO clock logic settle before ra8_eth_link_status polls PHY. */
+    ra8_delay_ms((uint32_t)k_eth_etha_op_settle_ms);
+  }
   if (mac_err != k_ra8_ok) {
     return mac_err;
   }

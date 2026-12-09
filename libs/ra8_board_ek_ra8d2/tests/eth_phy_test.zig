@@ -202,3 +202,10 @@ test "autoneg wait forwards mdio read error" {
     read_err = eth_phy.Err.hw_timeout;
     try std.testing.expectEqual(eth_phy.Err.hw_timeout, eth_phy.waitForAutoneg());
 }
+
+test "autoneg wait rejects all-ones floating MDIO reads" {
+    reset();
+    bmsr_value = 0xFFFF;
+    try std.testing.expectEqual(eth_phy.Err.ok, eth_phy.waitForAutoneg());
+    try std.testing.expectEqual(eth_phy.Reset.an_spin, @as(u32, @intCast(reads_len)));
+}

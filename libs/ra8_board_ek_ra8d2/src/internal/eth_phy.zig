@@ -136,7 +136,7 @@ pub fn waitForAutoneg() u32 {
         var bmsr: u16 = 0;
         const read_err = read(Reg.bmsr, &bmsr);
         if (read_err != Err.ok) return read_err;
-        if ((bmsr & (Bits.bmsr_an_complete | Bits.bmsr_link_up)) == (Bits.bmsr_an_complete | Bits.bmsr_link_up)) {
+        if (bmsr != 0xFFFF and (bmsr & (Bits.bmsr_an_complete | Bits.bmsr_link_up)) == (Bits.bmsr_an_complete | Bits.bmsr_link_up)) {
             return Err.ok;
         }
     }
