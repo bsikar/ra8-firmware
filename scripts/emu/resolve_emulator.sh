@@ -494,7 +494,20 @@ PY
   [ "$("$emu_f")" = "fake-emu // v1" ]
   [ "$(wc -l <"$zig_count_file")" -eq 6 ]
 
-  echo "resolve_emulator.sh --selftest: PASS (miss+upload, hit, checksum mismatch, force_recompile, commit override, offline degrade)"
+  # Test G: pre-populated local dest_bin short-circuits even when cache server is unreachable.
+  local emu_g
+  emu_g="$(env "${common_env[@]}" RA8_EMULATOR_CACHE_URL="http://127.0.0.1:1" "$0" --config "$cfg_file" --out-dir "${out_dir}/f")"
+  [ "$emu_g" = "$emu_f" ]
+  [ "$("$emu_g")" = "fake-emu // v1" ]
+  [ "$(wc -l <"$zig_count_file")" -eq 6 ]
+
+  # Test H: force_recompile=1 bypasses pre-populated local dest_bin and rebuilds.
+  local emu_h
+  emu_h="$(env "${common_env[@]}" RA8_EMULATOR_CACHE_URL="http://127.0.0.1:1" RA8_EMULATOR_FORCE_RECOMPILE=1 "$0" --config "$cfg_file" --out-dir "${out_dir}/f")"
+  [ "$("$emu_h")" = "fake-emu // v1" ]
+  [ "$(wc -l <"$zig_count_file")" -eq 7 ]
+
+  echo "resolve_emulator.sh --selftest: PASS (miss+upload, hit, local hit, checksum mismatch, force_recompile, commit override, offline degrade)"
 }
 
 cfg_path="${ROOT}/ci/ci-config.json"
@@ -606,6 +619,13 @@ if [ "$print_key" -eq 1 ]; then
 fi
 
 dest_bin="${out_dir%/}/${cache_key}/ra8_emulator"
+
+if [ "$force_recompile" != "true" ] && [ -x "$dest_bin" ]; then
+  log_info "local cache HIT ${cache_key} -> ${dest_bin}"
+  printf '%s\n' "$dest_bin"
+  exit 0
+fi
+
 active_cache_url="$(discover_cache_url "$configured_cache_url")"
 
 if [ "$force_recompile" != "true" ] && [ -n "$active_cache_url" ]; then

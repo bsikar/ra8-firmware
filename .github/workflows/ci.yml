@@ -81,6 +81,23 @@ jobs:
       - uses: actions/checkout@v7
         with:
           submodules: recursive
+      - name: Configure Zig global cache directory
+        run: echo "ZIG_GLOBAL_CACHE_DIR=${HOME}/.cache/zig" >> "${GITHUB_ENV}"
+      - name: Cache Zig toolchain artifacts
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/zig
+          key: ra8-fw-zig-v1-${{ runner.os }}-${{ hashFiles('build.zig', '**/build.zig.zon') }}
+          restore-keys: |
+            ra8-fw-zig-v1-${{ runner.os }}-
+      - name: Cache ccache objects
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: ra8-fw-ccache-v1-${{ runner.os }}-host-${{ github.sha }}
+          restore-keys: |
+            ra8-fw-ccache-v1-${{ runner.os }}-host-
+            ra8-fw-ccache-v1-${{ runner.os }}-
       - run: ra8-ci host-builds
 
   build-examples-pr:
@@ -94,6 +111,23 @@ jobs:
       - uses: actions/checkout@v7
         with:
           submodules: recursive
+      - name: Configure Zig global cache directory
+        run: echo "ZIG_GLOBAL_CACHE_DIR=${HOME}/.cache/zig" >> "${GITHUB_ENV}"
+      - name: Cache Zig toolchain artifacts
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/zig
+          key: ra8-fw-zig-v1-${{ runner.os }}-${{ hashFiles('build.zig', '**/build.zig.zon') }}
+          restore-keys: |
+            ra8-fw-zig-v1-${{ runner.os }}-
+      - name: Cache ccache objects
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: ra8-fw-ccache-v1-${{ runner.os }}-examples-pr-${{ github.sha }}
+          restore-keys: |
+            ra8-fw-ccache-v1-${{ runner.os }}-examples-pr-
+            ra8-fw-ccache-v1-${{ runner.os }}-
       - run: ra8-ci build-examples-pr
 
   build-cross:
@@ -107,6 +141,23 @@ jobs:
       - uses: actions/checkout@v7
         with:
           submodules: recursive
+      - name: Configure Zig global cache directory
+        run: echo "ZIG_GLOBAL_CACHE_DIR=${HOME}/.cache/zig" >> "${GITHUB_ENV}"
+      - name: Cache Zig toolchain artifacts
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/zig
+          key: ra8-fw-zig-v1-${{ runner.os }}-${{ hashFiles('build.zig', '**/build.zig.zon') }}
+          restore-keys: |
+            ra8-fw-zig-v1-${{ runner.os }}-
+      - name: Cache ccache objects
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: ra8-fw-ccache-v1-${{ runner.os }}-cross-${{ github.sha }}
+          restore-keys: |
+            ra8-fw-ccache-v1-${{ runner.os }}-cross-
+            ra8-fw-ccache-v1-${{ runner.os }}-
       - name: Build non-EIL/HIL cross-build remainder
         run: /bin/bash -p scripts/ci/run_main_build_cross.sh
 
@@ -127,6 +178,32 @@ jobs:
       - uses: actions/checkout@v7
         with:
           submodules: recursive
+      - name: Configure Zig global cache directory
+        run: echo "ZIG_GLOBAL_CACHE_DIR=${HOME}/.cache/zig" >> "${GITHUB_ENV}"
+      - name: Cache Zig toolchain artifacts
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/zig
+          key: ra8-fw-zig-v1-${{ runner.os }}-${{ hashFiles('build.zig', '**/build.zig.zon') }}
+          restore-keys: |
+            ra8-fw-zig-v1-${{ runner.os }}-
+      - name: Cache Cargo crates
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: ra8-fw-cargo-v1-${{ runner.os }}-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            ra8-fw-cargo-v1-${{ runner.os }}-
+      - name: Cache ccache objects
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: ra8-fw-ccache-v1-${{ runner.os }}-tests-${{ github.sha }}
+          restore-keys: |
+            ra8-fw-ccache-v1-${{ runner.os }}-tests-
+            ra8-fw-ccache-v1-${{ runner.os }}-
       - name: Run affected or full host tests (shard ${{ matrix.shard }}/4)
         if: github.event_name == 'pull_request'
         env:
@@ -153,6 +230,8 @@ jobs:
       - uses: actions/checkout@v7
         with:
           submodules: recursive
+      - name: Configure Zig global cache directory
+        run: echo "ZIG_GLOBAL_CACHE_DIR=${HOME}/.cache/zig" >> "${GITHUB_ENV}"
       - name: Apply workflow_dispatch emulator overrides
         if: >-
           github.event_name == 'workflow_dispatch' &&
@@ -161,6 +240,32 @@ jobs:
           RA8_EMULATOR_COMMIT: ${{ inputs.emulator_commit }}
           RA8_EMULATOR_FORCE_RECOMPILE: ${{ inputs.emulator_force_recompile }}
         run: /bin/bash -p scripts/emu/resolve_emulator.sh --write-override
+      - name: Resolve emulator cache key
+        id: emu-key
+        run: |
+          key="$(/bin/bash -p scripts/emu/resolve_emulator.sh --print-key)"
+          echo "key=${key}" >> "${GITHUB_OUTPUT}"
+      - name: Cache compiled ra8_emulator binary
+        if: inputs.emulator_force_recompile != true
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ra8-emulator
+          key: ra8-emu-bin-v1-${{ runner.os }}-${{ steps.emu-key.outputs.key }}
+      - name: Cache Zig toolchain artifacts
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/zig
+          key: ra8-fw-zig-v1-${{ runner.os }}-${{ hashFiles('build.zig', '**/build.zig.zon') }}
+          restore-keys: |
+            ra8-fw-zig-v1-${{ runner.os }}-
+      - name: Cache ccache objects
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: ra8-fw-ccache-v1-${{ runner.os }}-eil-${{ github.sha }}
+          restore-keys: |
+            ra8-fw-ccache-v1-${{ runner.os }}-eil-
+            ra8-fw-ccache-v1-${{ runner.os }}-
       - name: Run affected or full EIL (ek-ra8d2)
         if: github.event_name == 'pull_request'
         env:
@@ -188,6 +293,8 @@ jobs:
       - uses: actions/checkout@v7
         with:
           submodules: recursive
+      - name: Configure Zig global cache directory
+        run: echo "ZIG_GLOBAL_CACHE_DIR=${HOME}/.cache/zig" >> "${GITHUB_ENV}"
       - name: Apply workflow_dispatch emulator overrides
         if: >-
           github.event_name == 'workflow_dispatch' &&
@@ -196,6 +303,32 @@ jobs:
           RA8_EMULATOR_COMMIT: ${{ inputs.emulator_commit }}
           RA8_EMULATOR_FORCE_RECOMPILE: ${{ inputs.emulator_force_recompile }}
         run: /bin/bash -p scripts/emu/resolve_emulator.sh --write-override
+      - name: Resolve emulator cache key
+        id: emu-key
+        run: |
+          key="$(/bin/bash -p scripts/emu/resolve_emulator.sh --print-key)"
+          echo "key=${key}" >> "${GITHUB_OUTPUT}"
+      - name: Cache compiled ra8_emulator binary
+        if: inputs.emulator_force_recompile != true
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ra8-emulator
+          key: ra8-emu-bin-v1-${{ runner.os }}-${{ steps.emu-key.outputs.key }}
+      - name: Cache Zig toolchain artifacts
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/zig
+          key: ra8-fw-zig-v1-${{ runner.os }}-${{ hashFiles('build.zig', '**/build.zig.zon') }}
+          restore-keys: |
+            ra8-fw-zig-v1-${{ runner.os }}-
+      - name: Cache ccache objects
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: ra8-fw-ccache-v1-${{ runner.os }}-eil-${{ github.sha }}
+          restore-keys: |
+            ra8-fw-ccache-v1-${{ runner.os }}-eil-
+            ra8-fw-ccache-v1-${{ runner.os }}-
       - name: Run affected or full EIL (fpb-ra8e1)
         if: github.event_name == 'pull_request'
         env:
@@ -227,6 +360,8 @@ jobs:
       - uses: actions/checkout@v7
         with:
           submodules: recursive
+      - name: Configure Zig global cache directory
+        run: echo "ZIG_GLOBAL_CACHE_DIR=${HOME}/.cache/zig" >> "${GITHUB_ENV}"
       - name: Apply workflow_dispatch emulator overrides
         if: >-
           github.event_name == 'workflow_dispatch' &&
@@ -235,6 +370,32 @@ jobs:
           RA8_EMULATOR_COMMIT: ${{ inputs.emulator_commit }}
           RA8_EMULATOR_FORCE_RECOMPILE: ${{ inputs.emulator_force_recompile }}
         run: /bin/bash -p scripts/emu/resolve_emulator.sh --write-override
+      - name: Resolve emulator cache key
+        id: emu-key
+        run: |
+          key="$(/bin/bash -p scripts/emu/resolve_emulator.sh --print-key)"
+          echo "key=${key}" >> "${GITHUB_OUTPUT}"
+      - name: Cache compiled ra8_emulator binary
+        if: inputs.emulator_force_recompile != true
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ra8-emulator
+          key: ra8-emu-bin-v1-${{ runner.os }}-${{ steps.emu-key.outputs.key }}
+      - name: Cache Zig toolchain artifacts
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/zig
+          key: ra8-fw-zig-v1-${{ runner.os }}-${{ hashFiles('build.zig', '**/build.zig.zon') }}
+          restore-keys: |
+            ra8-fw-zig-v1-${{ runner.os }}-
+      - name: Cache ccache objects
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: ra8-fw-ccache-v1-${{ runner.os }}-eil-${{ github.sha }}
+          restore-keys: |
+            ra8-fw-ccache-v1-${{ runner.os }}-eil-
+            ra8-fw-ccache-v1-${{ runner.os }}-
       - name: Run affected or full EIL (fpb-ra4t1)
         if: github.event_name == 'pull_request'
         env:
