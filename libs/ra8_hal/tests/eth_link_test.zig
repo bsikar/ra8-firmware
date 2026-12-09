@@ -6,6 +6,8 @@ const el = @import("eth_link");
 
 const Fake = struct {
     regs: [16]u16 = @splat(0),
+    first_bmsr: ?u16 = null,
+    bmsr_reads: u8 = 0,
     fail_reg: ?u8 = null,
     set_link_ret: u16 = 0,
     modes: [8]u8 = @splat(0),
@@ -19,6 +21,16 @@ const Fake = struct {
 
     pub fn mdioRead(f: *Fake, _: u8, reg: u8, out: *u16) u16 {
         if (f.fail_reg == reg) return 0x203;
+        if (reg == el.reg_bmsr) {
+            if (f.first_bmsr) |latched| {
+                if (f.bmsr_reads == 0) {
+                    f.bmsr_reads += 1;
+                    out.* = latched;
+                    return 0;
+                }
+            }
+            f.bmsr_reads += 1;
+        }
         out.* = f.regs[reg];
         return 0;
     }
@@ -129,4 +141,48 @@ test "an ANLPAR read failure stops before the MAC is touched" {
     try std.testing.expectEqual(@as(u16, 0x203), el.linkStatus(&f, &link, true, 0, &r));
     try std.testing.expectEqual(@as(usize, 0), f.n_modes);
     try std.testing.expectEqual(@as(u8, 1), el.channelToPort(7));
+}
+
+test "all-ones BMSR is rejected as floating MDIO instead of resyncing" {
+    var f = Fake{};
+    f.regs[el.reg_bmsr] = el.mdio_invalid;
+    var r = true;
+    try std.testing.expectEqual(el.ok, el.linkStatus(&f, &link, true, 0, &r));
+    try std.testing.expectEqual(@as(u8, 0), link.link_up);
+    try std.testing.expect(!r);
+    try std.testing.expectEqual(@as(usize, 0), f.n_modes);
+}
+
+test "all-ones ANLPAR or GBSR refuses to program MPIC or latch resync" {
+    var f = Fake{};
+    f.regs[el.reg_bmsr] = el.bmsr_link_up | el.bmsr_an_done;
+    f.regs[el.reg_anlpar] = el.mdio_invalid;
+    var r = false;
+    try std.testing.expectEqual(el.ok, el.linkStatus(&f, &link, true, 0, &r));
+    try std.testing.expectEqual(@as(u8, 0), link.link_up);
+    try std.testing.expect(!r);
+    try std.testing.expectEqual(@as(usize, 0), f.n_modes);
+}
+
+test "double BMSR read clears latch-low and link bounce re-arms resync" {
+    var f = Fake{};
+    f.first_bmsr = 0;
+    f.regs[el.reg_bmsr] = el.bmsr_link_up | el.bmsr_an_done;
+    f.regs[el.reg_anlpar] = 0x0100;
+    var r = false;
+    try std.testing.expectEqual(el.ok, el.linkStatus(&f, &link, true, 0, &r));
+    try std.testing.expectEqual(@as(u8, 1), link.link_up);
+    try std.testing.expect(r);
+    try std.testing.expectEqual(@as(?u8, el.lsc_100), f.speed_trace);
+
+    f.first_bmsr = null;
+    f.regs[el.reg_bmsr] = 0;
+    try std.testing.expectEqual(el.ok, el.linkStatus(&f, &link, true, 0, &r));
+    try std.testing.expect(!r);
+
+    f.regs[el.reg_bmsr] = el.bmsr_link_up | el.bmsr_an_done;
+    f.n_modes = 0;
+    try std.testing.expectEqual(el.ok, el.linkStatus(&f, &link, true, 0, &r));
+    try std.testing.expect(r);
+    try std.testing.expectEqual(@as(usize, 4), f.n_modes);
 }

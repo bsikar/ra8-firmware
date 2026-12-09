@@ -291,16 +291,19 @@ volatile nx_ether_diag_t g_nx_ether_diag = {};
  * @since 0.1.0
  */
 typedef enum : uint32_t {
-  k_nx_ra8_eth_worker_stack_bytes  = 4096U, /**< Nx RA8 Ethernet worker stack bytes.  */
-  k_nx_ra8_eth_worker_priority     = 4U,    /**< Nx RA8 Ethernet worker priority.     */
-  k_nx_ra8_eth_worker_period_ticks = 1U,    /**< Nx RA8 Ethernet worker period ticks. */
+  k_nx_ra8_eth_worker_stack_bytes     = 4096U, /**< Nx RA8 Ethernet worker stack bytes.     */
+  k_nx_ra8_eth_worker_priority        = 4U,    /**< Nx RA8 Ethernet worker priority.        */
+  k_nx_ra8_eth_worker_period_ticks    = 1U,    /**< Nx RA8 Ethernet worker period ticks.    */
+  k_nx_ra8_eth_link_poll_period_ticks = 25U,   /**< Ticks between deferred link-sync polls. */
 } nx_ra8_eth_worker_t;
 
 static TX_THREAD s_rx_thread;
 alignas(8) static uint8_t s_rx_thread_stack[k_nx_ra8_eth_worker_stack_bytes];
-static NX_IP*        s_rx_ip          = NX_NULL;
-static NX_INTERFACE* s_rx_iface       = NX_NULL;
-static uint8_t       s_rx_thread_made = 0U;
+static NX_IP*        s_rx_ip            = NX_NULL;
+static NX_INTERFACE* s_rx_iface         = NX_NULL;
+static uint8_t       s_rx_thread_made   = 0U;
+static uint8_t       s_rx_link_synced   = 0U;
+static uint32_t      s_rx_link_poll_cnt = 0U;
 
 /**
  * @brief RX-poll worker entry.
@@ -497,12 +500,39 @@ RA8_INTERNAL static void internal_rx_drain(void)
  * @note Owns no shared state; safe to run alongside the IP thread.
  * @since 0.1.0
  */
+/**
+ * @brief Poll PHY link status until RMAC MPIC has synced to a live link.
+ *
+ * @details If auto-negotiation was still in progress when ``ra8_eth_open``
+ * first checked the PHY, MPIC stays in its boot-time interface mode until a
+ * later ``ra8_eth_link_status`` sees valid link-up + partner advertisement.
+ *
+ * @pre s_ra8_eth_open != 0U.
+ * @post Sets s_rx_link_synced to 1U once link_up is observed with k_ra8_ok.
+ * @note Called only from internal_rx_worker_entry on tick 0 and every
+ *       k_nx_ra8_eth_link_poll_period_ticks ticks while unsynced.
+ * @since 0.1.0
+ */
+RA8_INTERNAL static void internal_poll_link_sync(void)
+{
+  if ((s_rx_link_poll_cnt % (uint32_t)k_nx_ra8_eth_link_poll_period_ticks) == 0U) {
+    ra8_eth_link_t link = {.link_up = 0U, .speed_mbps = 0U, .full_duplex = 0U, .bmsr = 0U};
+    if ((ra8_eth_link_status(&link) == k_ra8_ok) && (link.link_up != 0U)) {
+      s_rx_link_synced = 1U;
+    }
+  }
+  s_rx_link_poll_cnt += 1U;
+}
+
 RA8_INTERNAL static void internal_rx_worker_entry(ULONG arg)
 {
   (void)arg;
   while (1) {
     if (s_rx_ip != NX_NULL) {
       if (s_ra8_eth_open != 0U) {
+        if (s_rx_link_synced == 0U) {
+          internal_poll_link_sync();
+        }
         internal_rx_drain();
       }
     }
@@ -604,7 +634,9 @@ RA8_INTERNAL static void internal_handle_init(NX_IP_DRIVER* req)
     req->nx_ip_driver_status = NX_NOT_SUCCESSFUL;
     return;
   }
-  s_ra8_eth_open = 1U;
+  s_ra8_eth_open     = 1U;
+  s_rx_link_synced   = 0U;
+  s_rx_link_poll_cnt = 0U;
   /* Advertise NetX's framing capabilities for this interface. */
   iface->nx_interface_ip_mtu_size            = (ULONG)k_nx_ra8_eth_mtu;
   iface->nx_interface_address_mapping_needed = NX_TRUE;
@@ -621,6 +653,8 @@ RA8_INTERNAL static void internal_handle_uninit(NX_IP_DRIVER* req)
     s_ra8_eth_open = 0U;
   }
   s_link_up                = 0U;
+  s_rx_link_synced         = 0U;
+  s_rx_link_poll_cnt       = 0U;
   req->nx_ip_driver_status = NX_SUCCESS;
 }
 

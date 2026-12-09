@@ -16,6 +16,8 @@ pub const reg_anlpar: u8 = 5;
 pub const reg_gbsr: u8 = 10;
 pub const bmsr_link_up: u16 = 0x0004;
 pub const bmsr_an_done: u16 = 0x0020;
+/// All-ones MDIO read means no PHY drove the turnaround/data window.
+pub const mdio_invalid: u16 = 0xFFFF;
 pub const bmcr_speed100: u16 = 0x2000;
 pub const bmcr_duplex: u16 = 0x0100;
 
@@ -64,23 +66,10 @@ fn waitForAutoneg(phy: anytype, port: u8) void {
     var i: u32 = 0;
     while (i < an_poll_max_iters) : (i += 1) {
         if (phy.mdioRead(port, reg_bmsr, &bmsr) != ok) break;
-        if (bmsr & bmsr_an_done != 0) break;
+        if (bmsr != mdio_invalid and (bmsr & bmsr_an_done) != 0) break;
         phy.delayMs(an_poll_period_ms);
     }
     phy.traceBmsr(bmsr);
-}
-
-fn queryNegotiated(phy: anytype, port: u8, out: *Neg) u16 {
-    var anlpar: u16 = 0;
-    const a_err = phy.mdioRead(port, reg_anlpar, &anlpar);
-    if (a_err != ok) return a_err;
-    var gbsr: u16 = 0;
-    const g_err = phy.mdioRead(port, reg_gbsr, &gbsr);
-    if (g_err != ok) return g_err;
-    phy.traceAdvert(anlpar, gbsr);
-    out.* = pickSpeed(anlpar, gbsr);
-    phy.traceResync(out.speed, out.duplex);
-    return ok;
 }
 
 /// MPIC.PIS tracks link speed (GMII only at 1000). set_link's error wins
@@ -99,11 +88,23 @@ fn programMpic(phy: anytype, port: u8, n: Neg) u16 {
     return op_err;
 }
 
-fn resync(phy: anytype, port: u8, resynced: *bool) u16 {
+fn resync(phy: anytype, port: u8, out: *Link, resynced: *bool) u16 {
     waitForAutoneg(phy, port);
     var n = Neg{ .speed = lsc_10, .duplex = half };
-    const q_err = queryNegotiated(phy, port, &n);
-    if (q_err != ok) return q_err;
+    var anlpar: u16 = 0;
+    const a_err = phy.mdioRead(port, reg_anlpar, &anlpar);
+    if (a_err != ok) return a_err;
+    var gbsr: u16 = 0;
+    const g_err = phy.mdioRead(port, reg_gbsr, &gbsr);
+    if (g_err != ok) return g_err;
+    phy.traceAdvert(anlpar, gbsr);
+    if (anlpar == mdio_invalid or gbsr == mdio_invalid) {
+        out.link_up = 0;
+        resynced.* = false;
+        return ok;
+    }
+    n = pickSpeed(anlpar, gbsr);
+    phy.traceResync(n.speed, n.duplex);
     const m_err = programMpic(phy, port, n);
     if (m_err != ok) return m_err;
     resynced.* = true;
@@ -121,8 +122,19 @@ fn checked(phy: anytype, e: u16, msg: [*:0]const u8) u16 {
 
 fn readLink(phy: anytype, port: u8, out: *Link, bmcr_out: *u16) u16 {
     var bmsr: u16 = 0;
+    // IEEE 802.3 Clause 22 BMSR.link_status is latch-low: discard first read.
     var e = checked(phy, phy.mdioRead(port, reg_bmsr, &bmsr), "link_status: bmsr read");
     if (e != ok) return e;
+    e = checked(phy, phy.mdioRead(port, reg_bmsr, &bmsr), "link_status: bmsr read");
+    if (e != ok) return e;
+    if (bmsr == mdio_invalid) {
+        out.bmsr = bmsr;
+        out.link_up = 0;
+        out.full_duplex = 0;
+        out.speed_mbps = 0;
+        bmcr_out.* = 0;
+        return ok;
+    }
     var bmcr: u16 = 0;
     e = checked(phy, phy.mdioRead(port, reg_bmcr, &bmcr), "link_status: bmcr read");
     if (e != ok) return e;
@@ -144,6 +156,10 @@ pub fn linkStatus(phy: anytype, out: ?*Link, opened: bool, channel: u8, resynced
     var bmcr: u16 = 0;
     const e = checked(phy, readLink(phy, port, o, &bmcr), "link_status: phy read");
     if (e != ok) return e;
-    if (o.link_up == 0 or resynced.*) return ok;
-    return resync(phy, port, resynced);
+    if (o.link_up == 0) {
+        resynced.* = false;
+        return ok;
+    }
+    if (resynced.*) return ok;
+    return resync(phy, port, o, resynced);
 }
