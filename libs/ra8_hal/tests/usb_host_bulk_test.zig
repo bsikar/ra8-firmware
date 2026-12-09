@@ -101,7 +101,7 @@ test "pipeSetup programs the pipe and clears its status bits" {
     f.set(hb.off.pipectr + 2, 0);
     try std.testing.expectEqual(hb.ok, hb.pipeSetup(&f, 1, 2, 5, 1, true, 512));
     try std.testing.expectEqual(@as(u8, 1), f.quiesced);
-    try std.testing.expectEqual(@as(u16, 0x1001), f.reg(hb.off.pipecfg));
+    try std.testing.expectEqual(@as(u16, 0x0001), f.reg(hb.off.pipecfg));
     try std.testing.expectEqual(@as(u16, (2 << 10) | 8), f.reg(hb.off.pipebuf));
     try std.testing.expectEqual(@as(u16, 0x5200), f.reg(hb.off.pipemaxp));
     try std.testing.expectEqual(@as(u16, 0), f.reg(hb.off.pipesel));
@@ -110,7 +110,7 @@ test "pipeSetup programs the pipe and clears its status bits" {
     try std.testing.expectEqual(@as(u16, 0xFFFB), f.reg(hb.off.nrdysts));
     try std.testing.expectEqual(@as(u16, 0xFFFB), f.reg(hb.off.bempsts));
     try std.testing.expectEqual(hb.ok, hb.pipeSetup(&f, 1, 2, 5, 1, false, 512));
-    try std.testing.expectEqual(@as(u16, 0x1011), f.reg(hb.off.pipecfg));
+    try std.testing.expectEqual(@as(u16, 0x0011), f.reg(hb.off.pipecfg));
 }
 
 test "pipeSetup rejects a missing controller and bad args before touching it" {

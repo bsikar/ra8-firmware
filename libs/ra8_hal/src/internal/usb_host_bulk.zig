@@ -100,7 +100,10 @@ pub fn pipeSetup(ops: anytype, speed: u8, pipe: u8, dev_addr: u8, ep: u8, device
     ops.pipeQuiesce(base, pipe);
     const dir = if (device_to_host) ep_dir_out else ep_dir_in;
     r16(base, off.pipesel).* = pipe;
-    r16(base, off.pipecfg).* = ops.pipecfgWord(ep, dir, ep_type_bulk, true);
+    // Keep host bulk transmit pipes single-buffered (DBLB = 0): queueIn writes
+    // CFIFOCTR.BVAL unconditionally, which on a DBLB = 1 pipe commits a spurious
+    // Bank-B ZLP immediately after an MPS-exact packet.
+    r16(base, off.pipecfg).* = ops.pipecfgWord(ep, dir, ep_type_bulk, false);
     r16(base, off.pipebuf).* = ops.pipebufWord(pipe, max_packet);
     r16(base, off.pipemaxp).* = (@as(u16, dev_addr) << devsel_shift) | (max_packet & pipemaxp_mxps);
     r16(base, off.pipeperi).* = 0;
