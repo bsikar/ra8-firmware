@@ -68,6 +68,13 @@ jobs:
         with:
           submodules: recursive
       - run: /bin/bash -p scripts/dev/setup_python.sh
+      - name: Ensure Pillow RAQM libraries
+        run: |
+          if ! .venv/bin/python3 -c \
+            'from PIL import features; raise SystemExit(0 if features.check("raqm") else 1)'; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq --no-install-recommends libfribidi0 libharfbuzz0b
+          fi
       - run: ra8-ci regen-drift
 
   host-builds:
