@@ -91,14 +91,14 @@ jobs:
       - name: Configure Zig global cache directory
         run: echo "ZIG_GLOBAL_CACHE_DIR=${HOME}/.cache/zig" >> "${GITHUB_ENV}"
       - name: Cache Zig toolchain artifacts
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/zig
           key: ra8-fw-zig-v1-${{ runner.os }}-${{ hashFiles('build.zig', '**/build.zig.zon') }}
           restore-keys: |
             ra8-fw-zig-v1-${{ runner.os }}-
       - name: Cache ccache objects
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/ccache
           key: ra8-fw-ccache-v1-${{ runner.os }}-host-${{ github.sha }}
@@ -121,14 +121,14 @@ jobs:
       - name: Configure Zig global cache directory
         run: echo "ZIG_GLOBAL_CACHE_DIR=${HOME}/.cache/zig" >> "${GITHUB_ENV}"
       - name: Cache Zig toolchain artifacts
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/zig
           key: ra8-fw-zig-v1-${{ runner.os }}-${{ hashFiles('build.zig', '**/build.zig.zon') }}
           restore-keys: |
             ra8-fw-zig-v1-${{ runner.os }}-
       - name: Cache ccache objects
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/ccache
           key: ra8-fw-ccache-v1-${{ runner.os }}-examples-pr-${{ github.sha }}
@@ -151,14 +151,14 @@ jobs:
       - name: Configure Zig global cache directory
         run: echo "ZIG_GLOBAL_CACHE_DIR=${HOME}/.cache/zig" >> "${GITHUB_ENV}"
       - name: Cache Zig toolchain artifacts
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/zig
           key: ra8-fw-zig-v1-${{ runner.os }}-${{ hashFiles('build.zig', '**/build.zig.zon') }}
           restore-keys: |
             ra8-fw-zig-v1-${{ runner.os }}-
       - name: Cache ccache objects
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/ccache
           key: ra8-fw-ccache-v1-${{ runner.os }}-cross-${{ github.sha }}
@@ -188,14 +188,14 @@ jobs:
       - name: Configure Zig global cache directory
         run: echo "ZIG_GLOBAL_CACHE_DIR=${HOME}/.cache/zig" >> "${GITHUB_ENV}"
       - name: Cache Zig toolchain artifacts
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/zig
           key: ra8-fw-zig-v1-${{ runner.os }}-${{ hashFiles('build.zig', '**/build.zig.zon') }}
           restore-keys: |
             ra8-fw-zig-v1-${{ runner.os }}-
       - name: Cache Cargo crates
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/registry
@@ -204,7 +204,7 @@ jobs:
           restore-keys: |
             ra8-fw-cargo-v1-${{ runner.os }}-
       - name: Cache ccache objects
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/ccache
           key: ra8-fw-ccache-v1-${{ runner.os }}-tests-${{ github.sha }}
@@ -254,19 +254,19 @@ jobs:
           echo "key=${key}" >> "${GITHUB_OUTPUT}"
       - name: Cache compiled ra8_emulator binary
         if: inputs.emulator_force_recompile != true
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/ra8-emulator
           key: ra8-emu-bin-v1-${{ runner.os }}-${{ steps.emu-key.outputs.key }}
       - name: Cache Zig toolchain artifacts
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/zig
           key: ra8-fw-zig-v1-${{ runner.os }}-${{ hashFiles('build.zig', '**/build.zig.zon') }}
           restore-keys: |
             ra8-fw-zig-v1-${{ runner.os }}-
       - name: Cache ccache objects
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/ccache
           key: ra8-fw-ccache-v1-${{ runner.os }}-eil-${{ github.sha }}
@@ -317,19 +317,19 @@ jobs:
           echo "key=${key}" >> "${GITHUB_OUTPUT}"
       - name: Cache compiled ra8_emulator binary
         if: inputs.emulator_force_recompile != true
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/ra8-emulator
           key: ra8-emu-bin-v1-${{ runner.os }}-${{ steps.emu-key.outputs.key }}
       - name: Cache Zig toolchain artifacts
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/zig
           key: ra8-fw-zig-v1-${{ runner.os }}-${{ hashFiles('build.zig', '**/build.zig.zon') }}
           restore-keys: |
             ra8-fw-zig-v1-${{ runner.os }}-
       - name: Cache ccache objects
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/ccache
           key: ra8-fw-ccache-v1-${{ runner.os }}-eil-${{ github.sha }}
@@ -384,19 +384,19 @@ jobs:
           echo "key=${key}" >> "${GITHUB_OUTPUT}"
       - name: Cache compiled ra8_emulator binary
         if: inputs.emulator_force_recompile != true
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/ra8-emulator
           key: ra8-emu-bin-v1-${{ runner.os }}-${{ steps.emu-key.outputs.key }}
       - name: Cache Zig toolchain artifacts
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/zig
           key: ra8-fw-zig-v1-${{ runner.os }}-${{ hashFiles('build.zig', '**/build.zig.zon') }}
           restore-keys: |
             ra8-fw-zig-v1-${{ runner.os }}-
       - name: Cache ccache objects
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/ccache
           key: ra8-fw-ccache-v1-${{ runner.os }}-eil-${{ github.sha }}
