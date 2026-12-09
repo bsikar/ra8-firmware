@@ -38,6 +38,9 @@
 #include <sys/resource.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#if defined(__linux__)
+#include <sys/prctl.h>
+#endif
 
 #include "ra8_attributes.h"
 #include "ra8_error_handler.h"
@@ -218,6 +221,9 @@ RA8_INTERNAL static void internal_test_sbrk_trap_never_returns(void)
     /* Child: suppress the core file, halt loudly inside the trap, never return. */
     const struct rlimit no_core = {.rlim_cur = 0, .rlim_max = 0};
     (void)setrlimit(RLIMIT_CORE, &no_core);
+#if defined(__linux__)
+    (void)prctl(PR_SET_DUMPABLE, 0);
+#endif
     s_trap_mode = k_trap_mode_die;
     (void)_sbrk((int32_t)k_sbrk_incr);
     _exit((int)k_child_returned); /* only reached if `_sbrk` wrongly returned. */
