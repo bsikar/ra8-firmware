@@ -5,7 +5,7 @@ fonts, converts fixed-shape NHWC Keras models completely offline (no `onnx2tf`
 network calls), quantizes to full-integer INT8 TFLite, compiles with pinned
 Arm Ethos-U Vela (`5.1.0`), distills `.npub` containers via
 [`tools/vela/src/vela_gen.py`](../vela/src/vela_gen.py), emits compact `.tchr`
-CTC character tables for [`libs/ra8_translate`](../../libs/ra8_translate/README.md),
+CTC character tables for [`libs/ra8_translate`](../../libs/ra8_translate/),
 and generates deterministic Zig/binary golden test fixtures.
 
 Never ships on the MCU. Committed outputs stay compact (`.tchr`, manifest JSON,

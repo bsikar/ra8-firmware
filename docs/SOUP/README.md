@@ -124,7 +124,7 @@ The SBOM is generated and validated by
 [`../../scripts/gen/gen_sbom.py`](../../scripts/gen/gen_sbom.py)
 (gen_sbom.py and its --check mode). The license
 inventory is hand-maintained and cross-checked against the same registry by
-[`../../scripts/checks/check_soup_inventory.py`](../../scripts/checks/check_soup_inventory.py),
+`check_soup_inventory.py` (in `ra8-ci`),
 which the same gate runs. The component registry the generator renders lives in
 the sibling module
 [`../../scripts/gen/sbom_registry.py`](../../scripts/gen/sbom_registry.py)
@@ -135,8 +135,7 @@ gen_sbom.py --check so the SBOM and inventory do not drift (enforced in CI and t
 pre-commit hook).
 
 Commit-pinned components are additionally scanned for published CVEs every
-week: `.github/workflows/osv-scan.yml` downloads a pinned `osv-scanner`
-release and runs [`../../scripts/checks/osv_scan.sh`](../../scripts/checks/osv_scan.sh),
+week in `ra8-ci` using a pinned `osv-scanner` release (`osv_scan.sh`),
 which queries OSV.dev both with the SBOM purls and with each recorded
 upstream commit (the form OSV actually resolves for git-vendored C/C++).
 

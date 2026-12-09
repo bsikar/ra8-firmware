@@ -8,7 +8,7 @@
  * itself produced by the pinned ethos-u-vela from
  * tools/vela/models/conv_int8_fixture.py.
  * DO NOT EDIT BY HAND. Regenerating it needs the Vela install (see
- * tools/vela/README.md); `just quality::local::vela_check` does NOT cover
+ * tools/vela/README.md); `vela_gen.py check` does NOT cover
  * this golden, because re-deriving it is not a Vela-free step.
  *
  * A '.npub' Ethos-U55 model container (see libs/ra8_hal/inc/ra8_npu_blob.h):

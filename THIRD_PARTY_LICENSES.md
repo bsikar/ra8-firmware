@@ -14,7 +14,7 @@ The SBOM is generated from one registry,
 [`scripts/gen/sbom_registry.py`](scripts/gen/sbom_registry.py), by
 [`scripts/gen/gen_sbom.py`](scripts/gen/gen_sbom.py). This file is
 hand-maintained against that same registry rather than generated from it, and
-[`scripts/checks/check_soup_inventory.py`](scripts/checks/check_soup_inventory.py)
+`check_soup_inventory.py` (in `ra8-ci`)
 cross-checks the two so the registry and this inventory cannot drift apart
 unnoticed. When you re-vendor a component, update the registry, update the
 section below, and run the SBOM generator (gen_sbom.py)
@@ -318,9 +318,9 @@ moment a binary is shared.
    text exists only in the header tails. Adding a standalone license file to
    `apps/shared_libs/third_party/stb/` would make the attribution self-contained.
 3. **CVE monitoring resolves only for commit-pinned components (SOUP-3).** The
-   weekly [`osv-scan.yml`](.github/workflows/osv-scan.yml) workflow runs the
+   weekly OSV scan in `ra8-ci` (`osv_scan.sh`) runs the
    pinned `osv-scanner` release against the SBOM and against every recorded
-   upstream commit (`scripts/checks/osv_scan.sh`). OSV.dev resolves C/C++
+   upstream commit. OSV.dev resolves C/C++
    advisories by GIT commit range only -- GitHub purls do not resolve. Every
    vendored component now carries a commit pin, so the ten that used to
    be version-only are commit-queried too; the one remaining gap is miniz,
@@ -360,8 +360,7 @@ vendored or bumped component cannot ship without updating both artifacts.
 - [`scripts/gen/gen_sbom.py`](scripts/gen/gen_sbom.py) -- the generator /
   validator; the component registry it renders is the sibling module
   [`scripts/gen/sbom_registry.py`](scripts/gen/sbom_registry.py).
-- [`scripts/checks/osv_scan.sh`](scripts/checks/osv_scan.sh) +
-  [`.github/workflows/osv-scan.yml`](.github/workflows/osv-scan.yml) -- the
+- `osv_scan.sh` (in `ra8-ci`) -- the
   weekly OSV CVE scan (SBOM purl leg + pinned-commit leg).
 - [`docs/SOUP/`](docs/SOUP/) -- per-component qualification (service history,
   CVE notes, integration seams, re-review cadence).

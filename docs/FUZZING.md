@@ -62,8 +62,9 @@ The host test fake (`tests/mocks/src/ra8_fake_mmap.c`) installs RAM at
 the same MCU peripheral addresses via `mmap(MAP_FIXED, 0x40000000)`.
 macOS arm64 refuses MAP_FIXED below 4 GiB, so all host tests --
 including these fuzz harnesses -- run inside the project's Linux
-devcontainer. Use `just tests::devcontainer all` for host tests and
-the devcontainer fuzz gate for the smoke run. The fuzz CMake file drops
+devcontainer (`.devcontainer/`). Inside Linux or the devcontainer, use
+`just tests::local::run all` for host tests and `scripts/checks/run_fuzz.sh`
+for the fuzz smoke run. The fuzz CMake file drops
 AddressSanitizer when configured on macOS so the build still succeeds
 for development, but a real fuzz session belongs in the container.
 

@@ -12,25 +12,26 @@ own README or `--help`.
 
 ## Source layout
 
-Every compiled tool keeps implementation C/C++/Objective-C files in `src/`
+Every compiled tool keeps implementation C/C++/Objective-C/Zig files in `src/`
 and authored headers in `inc/`. A compiled tool-local `tests/` build unit has
-its own `src/` and, when needed, `inc/`. CMake files, READMEs, and
+its own `src/` and, when needed, `inc/`. `build.zig` files, READMEs, and
 integration-test drivers remain at the tool root because they describe or drive
 the whole unit.
 
-`just tools::build` discovers every `tools/*/CMakeLists.txt`; the same registry
-drives `just tools::list` and `just tools::clean`. Native configure always goes
-through `scripts/builders/host_cmake.sh`, which proves the selected compiler can
-parse the repository's C23 surface and rejects a cache made by another source
-tree or compiler. A missing compiler or emulator dependency is a hard failure
-with setup guidance, never a silently skipped tool.
+`just tools::build` discovers every `tools/*/build.zig` (falling back to
+`CMakeLists.txt` via `scripts/builders/host_cmake.sh` if present); the same
+discovery drives `just tools::list` and `just tools::clean`. Compiled Zig tools
+install under `<tool>/build/bin/`. A missing Zig or host toolchain dependency is
+a hard failure with setup guidance, never a silently skipped tool.
 
 The deliberate exemptions are non-compiled inputs and generated artifacts:
 emulator panel descriptions, viewer fixtures, Vela models and generated model
-headers stay in their named data directories. Python-only tools keep their
-entry modules at the tool root; they have no C header surface to place in
-`inc/`. A genuinely single-file script stays a single file; it is not split or
-wrapped in a synthetic build project merely to imitate a multi-TU C tool.
+headers stay in their named data directories. Multi-module Python tools
+(`epub_compile`, `marian_conv`, `mcp`, `translate_models`, `vela`) keep their
+entry modules under `src/` and unit tests under `tests/`. A genuinely
+single-file script (such as `check_portability.py`) stays a single file; it is
+not split or wrapped in a synthetic build project merely to imitate a multi-TU
+tool.
 
 Dependency ownership follows the product domain, not every binary that uses a
 library. Content compilers and viewers therefore consume Miniz and media

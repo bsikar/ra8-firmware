@@ -173,19 +173,19 @@ def _catalogue_matches_authority() -> list[tuple[str, bool]]:
 
 
 def _quality_tools_use_portable_gate() -> list[tuple[str, bool]]:
-    """Quality tools must not bypass the host-aware Just gate dispatcher."""
+    """Test and quality tools dispatch through run_just.sh and ra8-ci."""
     with patch("mcp_tools.run_command", return_value="ok") as run:
         TOOL_INDEX["run_tests"]["handler"]({})
+        TOOL_INDEX["quality_gate"]["handler"]({"gate": "local"})
         TOOL_INDEX["quality_gate"]["handler"]({"gate": "format-check"})
-        TOOL_INDEX["coverage"]["handler"]({})
 
     launcher = ["/bin/bash", "-p", "scripts/dev/run_just.sh"]
     expected = [
-        call([*launcher, "quality::gate::run", "unit-tests"], timeout=900),
-        call([*launcher, "quality::gate::run", "format"], timeout=300),
-        call([*launcher, "quality::gate::run", "mcdc"], timeout=1200),
+        call([*launcher, "tests::local::run", "all"], timeout=900),
+        call([*launcher, "checks::local"], timeout=900),
+        call(["ra8-ci", "format-check"], timeout=300),
     ]
-    return [("quality tools use the portable Just gate dispatcher", run.call_args_list == expected)]
+    return [("quality tools use the Just/ra8-ci dispatcher", run.call_args_list == expected)]
 
 
 def _just_launcher_honors_override_without_path() -> list[tuple[str, bool]]:
@@ -198,10 +198,10 @@ def _just_launcher_honors_override_without_path() -> list[tuple[str, bool]]:
         )
         fake_just.chmod(0o755)
         with patch.dict(os.environ, {"PATH": "", "RA8_JUST": str(fake_just)}):
-            text = TOOL_INDEX["quality_gate"]["handler"]({"gate": "format-check"})
+            text = TOOL_INDEX["quality_gate"]["handler"]({"gate": "local"})
     passed = (
         "[status] ok" in text
-        and "override:quality::gate::run format" in text
+        and "override:checks::local" in text
         and "executable not found" not in text
     )
     return [("MCP Just launcher honors RA8_JUST with an empty PATH", passed)]

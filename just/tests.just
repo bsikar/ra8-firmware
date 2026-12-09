@@ -13,6 +13,7 @@ default:
     @echo "COMMANDS:"
     @echo "  just tests::build          Build the test suite"
     @echo "  just tests::clean          Clean the test suite build directory"
+    @echo "  just tests::ci_scripts     Run CI/HIL configuration and script self-tests"
 
     @echo ""
     @echo "CATEGORIES:"
@@ -34,6 +35,14 @@ build:
 
 clean:
     rm -rf tests/build*
+
+# Run CI configuration, affected-test, and HIL harness self-tests
+ci_scripts:
+    python3 ci/test_ci_config.py
+    python3 scripts/ci/test_main_build_partition.py
+    python3 scripts/ci/test_select_affected.py
+    /bin/bash -p scripts/hil/test_run_hil_suite.sh
+    /bin/bash -p scripts/hil/artifact_store.sh --selftest
 
 mod local 'test_local.just'
 

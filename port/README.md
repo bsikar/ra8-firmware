@@ -16,5 +16,5 @@ Each port carries one fact worth knowing before you open it:
 | [`mbedtls/`](mbedtls/) | The project-wide Mbed TLS feature set -- one configuration header, no source. |
 | [`nimble/`](nimble/) | Apache NimBLE's HCI transport to the `ra8_ble` HCI ring. |
 | [`esp-hosted/`](esp-hosted/) | The vendored esp-hosted core to this tree, including which Bluetooth host runs above HCI. |
-| [`esp32_c6/`](esp32_c6/) | The integration contract for the media RPC component running on the C6 itself. |
+| [`../coprocessor/esp32c6/`](../coprocessor/esp32c6/) | Companion ESP32-C6 firmware and integration contract (paired with [`esp-hosted/`](esp-hosted/)). |
 | [`posix/`](posix/) | A root-confined hosted POSIX adapter, so host tools and unit tests drive the same filesystem interface the firmware does. |

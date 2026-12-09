@@ -71,7 +71,7 @@ The arch primitives exist. They are in the wrong tier, which is why the "Ring 1
 is host == target" claim in [`docs/RING_AND_WORLD.md`](../docs/RING_AND_WORLD.md)
 is not true yet. Each count below is measured by the command the manifest at the
 foot of this page names, and re-run by
-[`scripts/checks/check_measured_counts.py`](../scripts/checks/check_measured_counts.py),
+`check_measured_counts.py` (in `ra8-ci`),
 so the migration order is argued from the tree rather than from a number someone
 pasted once:
 

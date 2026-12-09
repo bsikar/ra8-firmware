@@ -13,10 +13,10 @@ re-deriving it from loose markdown each session. `src/ra8_mcp.py` is the entry
 point a client launches; production modules live under `src/` and the
 in-process regression checks live under `tests/`.
 
-Test and quality tools dispatch through `just quality::gate::run`, which uses
-the pinned Linux devcontainer on macOS and the native CI environment on Linux.
-They therefore exercise the current working tree without inheriting a host's
-unqualified formatter, analyser, or low-address memory-map behavior.
+Test and local check tools dispatch through `just` (`tests::local::run`,
+`checks::*`, `tests::ci_scripts`), and CI quality tasks dispatch through
+`ra8-ci`. They exercise the repository's pinned tools rather than unqualified
+host binaries.
 
 It has zero third-party dependencies: the MCP stdio transport is
 newline-delimited JSON-RPC over the Python standard library alone, so there is

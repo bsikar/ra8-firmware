@@ -1,7 +1,7 @@
 # tests/
 
 Host-side tests, compiled with the host toolchain and never cross-compiled --
-the target build is the top-level `CMakeLists.txt`. `just quality::local::test` runs them.
+the target build is the top-level `CMakeLists.txt`. `just tests::local::run all` runs them.
 
 `tests/CMakeLists.txt` registers one executable per ordinary `test_*.c` under
 each category's `src/` directory and per app-local C test under

@@ -37,5 +37,5 @@ and third-party reference documentation for `bsikar/ra8-firmware`.
 - **Scope and subdirectories**
   - [`SOUP/`](SOUP/) -- third-party software-of-unknown-provenance records
   - [`reference/`](reference/) -- committed datasheets and Hardware User's Manual PDFs
-  - [`diagrams/`](diagrams/), [`formats/`](formats/), [`pinouts/`](pinouts/), [`sbom/`](sbom/), [`badges/`](badges/)
+  - [`diagrams/`](diagrams/), [`formats/`](formats/), [`pinouts/`](pinouts/), [`sbom/`](sbom/)
 

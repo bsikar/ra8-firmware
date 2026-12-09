@@ -1,16 +1,18 @@
-# Hardware Bring-up Report (EK-RA8D2 v1)
+# Hardware Bring-up Report
 
-What bench work on the EK-RA8D2 established about this board and this
-silicon. Every entry below is meant to still be true a year from now: a
-wiring fact, a register contract, or a class of bug that will bite the
-next person the same way. The per-session logs, halt-PC tables and
-tallies that produced them live in git history and are not repeated
-here.
+Physical targets in this repository cover **EK-RA8D2** (`R7KA8D2KFLCAC`,
+`libs/ra8_board_ek_ra8d2`), **FPB-RA8E1** (`R7FA8E1AFDCFB`,
+`libs/ra8_board_fpb_ra8e1`), and **FPB-RA4T1** (`R7FA4T1BB3CFM`,
+`libs/ra8_board_fpb_ra4t1`), alongside the emulated **RA8P1** target
+(`libs/ra8_board_ra8p1`). The sections below record the deep silicon bring-up
+findings established on **EK-RA8D2 v1**. Every entry is meant to still be true
+a year from now: a wiring fact, a register contract, or a class of bug that will
+bite the next person the same way.
 
 **This document is not a status board.** The authoritative statement of
-what runs on silicon is the HIL suite, which verifies every app under
-`examples/ek_ra8d2/hw_validated/hil/` against its own `hil.conf`
-manifest. Hand-flashing apps and eyeballing the halted PC does not
+what runs on silicon is the `ra8-ci` HIL suite, which verifies every board's
+validated examples (e.g., `examples/ek_ra8d2/hw_validated/hil/`) against their
+`hil.conf` manifests. Hand-flashing apps and eyeballing the halted PC does not
 scale, and it produced at least one false bug report (see "What a
 halt-PC sample proves", below).
 
@@ -109,8 +111,9 @@ the flash rail). The 1.8 V regulator's `EN` pin is a housekeeping net
 tied on, not on the MCU GPIO map and not on the expander. The flash pin
 assignment (UM Table 29) lists signal pins only -- no power-enable, no
 load switch, no level-shifter OE, and no level shifter at all, because
-the MCU's OM_0 pads are 1.8 V and drive the part directly. U15 is the
-only addressable device on the system I2C bus. So "the flash is powered
+the MCU's OM_0 pads are 1.8 V and drive the part directly. RIIC ch1 (SCL1 P512 / SDA1 P511) is shared between U15 (`0x43`),
+the OV5640 camera SCCB (`0x3C`), and the DA7212 audio codec; none of them
+gates flash power. So "the flash is powered
 down" is never the explanation.
 
 ### The lesson
@@ -131,12 +134,12 @@ The J-Link OB VCOM bridge is on **SCI8** (PD02/PD03 under the
 `sci_async` PSEL), not SCI3. This was found by sweeping channels 0..9 on
 silicon; a wrong channel is silent, not an error.
 
-The host-side node is the `/dev/cu.usbmodem*` whose digits match the
-probe's own serial -- the other node on the bus is a different
-interface. `just hil::find_jlink` enumerates the configured bench over
-SSH, or this host for a directly attached rig; `JLINK_SN` /
-`RA8_CONSOLE_TTY` in `.env` pin the result. Bench-specific serials stay
-out of the tree.
+The host-side node (`/dev/serial/by-id/usb-SEGGER_J-Link_*` on Linux or
+`/dev/cu.usbmodem*` on macOS) whose digits match the probe's own serial is the
+VCOM port -- the other node on the bus is a different interface. Set `JLINK_SN`,
+`JLINK_DEVICE`, and `RA8_CONSOLE_TTY` in `.env` (copied from `.env.example`),
+and use `just apps::hardware` (`flash`, `debug`, `ozone`, `monitor`) for local
+bench runs. Bench-specific serials stay out of the tree.
 
 At 115200 8N1 the BRR divisor lands about 2.7% off the nominal baud,
 which the J-Link OB CDC bridge accepts. That is at the edge of UART

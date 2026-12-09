@@ -10,17 +10,7 @@
 ![RA8P1 (emulated)](https://img.shields.io/badge/RA8P1-emulated-lightgrey)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE.txt)
 
-A bare-metal firmware platform for the Renesas RA family targeting the
-**EK-RA8D2** (`R7KA8D2KFLCAC`), **FPB-RA8E1** (`R7FA8E1AFDCFB`), and
-**FPB-RA4T1** (`R7FA4T1BB3CFM`) boards alongside the **RA8P1** emulated
-target: a hand-written HAL over the chip's register map, ports of the RTOS /
-USB / networking / TLS stacks, and a host emulator (`ra8-emulator`) that boots
-the real firmware images. All three physical boards are exercised across both
-emulation-in-the-loop (EIL) and live hardware-in-the-loop (HIL) in `ra8-ci`.
-No Renesas FSP code lives here -- the FSP sources and the Hardware User's
-Manual are reference material. Every first-party line under `libs/` and
-`port/`, excluding declared third-party dependencies, is written against the
-manual.
+Bare-metal firmware for Renesas RA microcontrollers (**EK-RA8D2**, **FPB-RA8E1**, **FPB-RA4T1**, plus the emulated **RA8P1** target): a hand-written HAL over the register map, RTOS/USB/networking/TLS ports, and a host emulator ([ra8-emulator](https://github.com/bsikar/ra8-emulator)) that boots the unmodified ELFs. Every first-party line under `libs/` and `port/` is written directly from the Hardware User's Manuals (no Renesas FSP code). All three physical boards run both emulation-in-the-loop (EIL) and live hardware-in-the-loop (HIL) via `ra8-ci` *(private infrastructure repo)*.
 
 ## Shape of the system
 
@@ -44,13 +34,12 @@ just tests::build               # host unit tests
 
 Running `just` prints the grouped target reference derived from the justfiles,
 so unlike a static command list it cannot drift. On a fresh clone, install the
-repository-local Python environment, hooks, and pinned container image with
-`scripts/dev/setup_python.sh`; it requires only Git, Python in the range
-declared by `pyproject.toml`, `just`, trusted CA certificates, and a working
-Podman, Docker, or nerdctl runtime. Run `just dev_shell` afterward for a
-writable shell containing the pinned ARM compiler, host compilers, CMake,
-formatters, analyzers, and documentation tools; none are installed into the
-host's system Python or package directories.
+repository-local Python environment and git hooks with `just setup` (or
+`scripts/dev/setup_python.sh`); it requires only Git, Python in the range
+declared by `pyproject.toml`, `just`, and trusted CA certificates. For the
+full pinned ARM/host toolchain container, open the workspace with
+`.devcontainer/` using Podman, Docker, or nerdctl; none of the repo tools are
+installed into the host's system Python or package directories.
 
 ## The emulator
 
@@ -85,17 +74,14 @@ physical boards exercised across both EIL and live HIL in `ra8-ci`:
 - **RA8P1** (`libs/ra8_board_ra8p1`): emulated target exercised via
   `ra8_emulator --device ra8p1`.
 
-Flashing and debugging physical hardware require the SEGGER J-Link tools.
+Flashing and debugging physical hardware require the SEGGER J-Link tools (or
+OpenOCD for RAM-resident debug).
 
-Local probe settings live in a gitignored `.env`; copy `.env.example` and run
-`just hil::find_jlink` to detect a connected probe. Run `just hil` to list the
-guarded hardware commands.
-
-**Bricked board?** `just hil::dlm_recover_local` asks for confirmation,
-mass-erases an EK-RA8D2 cabled to this machine, and returns it to the factory
-Device Lifecycle Management (DLM) default (all-Secure, `OEM_PL2`). Run
-`just hil::dlm_check_local` first to confirm the probe reaches it without
-changing the target.
+Local probe settings live in a gitignored `.env` (copy `.env.example` and set
+`JLINK_SN` / `JLINK_DEVICE` / `RA8_CONSOLE_TTY` as needed). Run
+`just apps::hardware` to list the local flash, debug, Ozone, and serial monitor
+commands (`flash.sh`, `debug.sh`, `ozone.sh`, `monitor.sh`, and `openocd_*.sh`
+under `scripts/dev/`).
 
 ## CI
 

@@ -60,7 +60,7 @@
 # transaction through this port's vtable and c6_fw_version completed a
 # full esp-hosted RPC round-trip through it at 5 MHz with zero bad
 # checksums; both live under examples/ek_ra8d2/hw_validated/c6/ and
-# `just hil::c6` re-runs them. The physical map came from c6_spi_probe,
+# the `ra8-ci` HIL suite re-runs them. The physical map came from c6_spi_probe,
 # which scope-qualified every J26 hole on 2026-07-27 but drives the SCI
 # directly and reaches none of this code -- which is why the port needed
 # its own proof.

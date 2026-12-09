@@ -35,14 +35,14 @@ artifact, and only earns an entry here).
 
 | Magic | Format | Home | Producer | Specification |
 |-------|--------|------|----------|---------------|
-| `JOF1` / `JOFE` | Jump-Offset band-tile atlas | `apps/shared_libs/jof` | `jof_produce()`, `rabook_imagepack convert` | @ref md_docs_2formats_2JOF |
-| `RBKC` | Chunked `.rabook` container | `apps/shared_libs/book` | `tools/epub_compile/src/epub_compile.py` | @ref md_docs_2formats_2RBKC |
-| `NPU1` | `.npub` Ethos-U55 model container | `libs/ra8_hal` | `tools/vela/src/vela_gen.py` | @ref md_docs_2formats_2NPU1 |
-| `ROT1` | Root-of-trust signed-image trailer | `libs/ra8_dfu` | `scripts/secrets/rot_sign.py` | @ref md_docs_2formats_2ROT1 |
-| `NSR1` | Non-Secure image RoT header | `libs/ra8_tz_secure_boot` | `examples/ek_ra8d2/hw_pending/secure_boot_ns_hil/scripts/sign_and_merge.py`, `libs/ra8_board_ek_ra8d2/ld/ns_image.ld.in` | @ref md_docs_2formats_2NSR1 |
-| `RA8A` | `.ra8app` signed ThreadX module container | `libs/ra8_app` | `libs/ra8_app/tools/ra8app_pack.zig` | @ref md_docs_2formats_2RA8A |
-| `TRN1` | Per-chapter translation sidecar | `libs/ra8_translate` | `libs/ra8_translate` | @ref md_docs_2formats_2TRN1 |
-| `TMNT` / `TVOC` / `TSLT` | Marian NMT weights, SentencePiece vocab, and lexical shortlist | `libs/ra8_translate` | `tools/marian_conv` | @ref md_docs_2formats_2TMNT |
+| `JOF1` / `JOFE` | Jump-Offset band-tile atlas | `apps/shared_libs/jof` | `jof_produce()`, `rabook_imagepack convert` | [`JOF.md`](JOF.md) |
+| `RBKC` | Chunked `.rabook` container | `apps/shared_libs/book` | `tools/epub_compile/src/epub_compile.py` | [`RBKC.md`](RBKC.md) |
+| `NPU1` | `.npub` Ethos-U55 model container | `libs/ra8_hal` | `tools/vela/src/vela_gen.py` | [`NPU1.md`](NPU1.md) |
+| `ROT1` | Root-of-trust signed-image trailer | `libs/ra8_dfu` | `scripts/secrets/rot_sign.py` | [`ROT1.md`](ROT1.md) |
+| `NSR1` | Non-Secure image RoT header | `libs/ra8_tz_secure_boot` | `examples/ek_ra8d2/hw_pending/secure_boot_ns_hil/scripts/sign_and_merge.py`, `libs/ra8_board_ek_ra8d2/ld/ns_image.ld.in` | [`NSR1.md`](NSR1.md) |
+| `RA8A` | `.ra8app` signed ThreadX module container | `libs/ra8_app` | `libs/ra8_app/tools/ra8app_pack.zig` | [`RA8A.md`](RA8A.md) |
+| `TRN1` | Per-chapter translation sidecar | `libs/ra8_translate` | `libs/ra8_translate` | [`TRN1.md`](TRN1.md) |
+| `TMNT` / `TVOC` / `TSLT` | Marian NMT weights, SentencePiece vocab, and lexical shortlist | `libs/ra8_translate` | `tools/marian_conv` | [`TMNT.md`](TMNT.md) |
 
 Each has its own page in this section; they are also listed in the navigation
 sidebar under "Binary format specifications".
@@ -52,18 +52,18 @@ sidebar under "Binary format specifications".
 They are not independent, and reading them in dependency order costs less
 effort than the alphabetical sidebar suggests:
 
-1. @ref md_docs_2formats_2JOF -- the fullest treatment, and the one that
+1. [`JOF.md`](JOF.md) -- the fullest treatment, and the one that
    establishes the vocabulary (index, seek, working set, edge clamp) the others
    reuse.
-2. @ref md_docs_2formats_2RBKC -- the same seekability problem for a flat blob;
+2. [`RBKC.md`](RBKC.md) -- the same seekability problem for a flat blob;
    introduces the two-layer container idea and the front-loaded table.
-3. @ref md_docs_2formats_2ROT1 -- the shift from "do not crash on bad input" to
+3. [`ROT1.md`](ROT1.md) -- the shift from "do not crash on bad input" to
    "do not run unauthorised code".
-4. @ref md_docs_2formats_2NSR1 -- eight bytes that make ROT1 usable at the
+4. [`NSR1.md`](NSR1.md) -- eight bytes that make ROT1 usable at the
    TrustZone boundary.
-5. @ref md_docs_2formats_2NPU1 -- the same host-does-the-work philosophy applied
+5. [`NPU1.md`](NPU1.md) -- the same host-does-the-work philosophy applied
    to a neural network.
-6. @ref md_docs_2formats_2TMNT -- NMT weights, SentencePiece tables, and lexical
+6. [`TMNT.md`](TMNT.md) -- NMT weights, SentencePiece tables, and lexical
    shortlists backed by the same host-side compilation model.
 
 ### Internal markers -- no separate specification
@@ -158,7 +158,7 @@ would misrepresent one of them.
 
 - **JOF vs tiled TIFF is the closest contest** and the only one where parser
   attack surface is the deciding factor. It gets the detailed treatment, in
-  @ref md_docs_2formats_2JOF section 2.
+  [`JOF.md`](JOF.md) section 2.
 - **RABOOK's justification is the weakest of the three, and is partly
   historical.** The device parses EPUB directly today: `apps/shared_libs/epub` opens
   the ZIP with miniz and parses the OPF with its bounded pure-C reader, and

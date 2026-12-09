@@ -2,8 +2,8 @@
 # Copyright (c) 2026 Brighton Sikarskie
 #
 # The emulator is bsikar/ra8-emulator, pinned at tools/ra8_emulator. It builds
-# with Zig (`zig build`) and never links SDL; the windowed debugger is the
-# separate `ra8_gui` binary, built by the same tree with -Dgui.
+# with Zig (`zig build`) and exposes a browser-based Angular workbench in
+# `tools/ra8_emulator/src/interfaces/gui/` backed by `ra8_emulator serve`.
 
 set working-directory := ".."
 
@@ -13,7 +13,7 @@ default:
     @echo ""
     @echo "COMMANDS:"
     @echo "  just apps::emulator::run <app>         Build an app and run it on the emulator (headless)"
-    @echo "  just apps::emulator::gui [app]         Open the ra8_gui windowed debugger on a built app"
+    @echo "  just apps::emulator::serve [app]       Start ra8_emulator serve for the Angular workbench"
     @echo "  just apps::emulator::profile <app>     Profile an app and write folded stacks"
     @echo "  just apps::emulator::list              List all apps capable of being emulated"
     @echo "  just apps::emulator::search <keyword>  Search emulatable apps by keyword"
@@ -23,8 +23,8 @@ default:
     @echo "  tools/ra8_emulator/zig-out/bin/ra8_emulator --help"
     @echo ""
 
-# Build the ra8-emulator binaries; kind="gui" also builds ra8_gui (-Dgui)
-build_emu kind="run":
+# Build the ra8_emulator binary
+build_emu:
     #!/usr/bin/env bash
     set -euo pipefail
     if [ ! -f tools/ra8_emulator/build.zig ]; then
@@ -32,11 +32,7 @@ build_emu kind="run":
         echo "Run 'git submodule update --init tools/ra8_emulator' and retry." >&2
         exit 1
     fi
-    flags=(-Doptimize=ReleaseFast)
-    if [ "{{ kind }}" = "gui" ]; then
-        flags+=(-Dgui)
-    fi
-    (cd tools/ra8_emulator && zig build "${flags[@]}")
+    (cd tools/ra8_emulator && zig build -Doptimize=ReleaseFast)
 
 # List all emulatable apps
 list:
@@ -46,7 +42,7 @@ list:
 search keyword="":
     "{{ just_executable() }}" apps::example::search "{{ keyword }}"
 
-# Build an app and run it on the emulator (headless; a window is apps::emulator::gui)
+# Build an app and run it on the emulator (headless; workbench server is apps::emulator::serve)
 run app="ereader_ui":
     #!/usr/bin/env bash
     set -euo pipefail
@@ -77,15 +73,21 @@ run app="ereader_ui":
         tools/ra8_emulator/zig-out/bin/ra8_emulator "$dir/build/$app_name.elf"
     fi
 
-# Open the windowed debugger (ra8_gui) on a built app
-gui app="ereader_shelf":
+# Start ra8_emulator serve for the Angular workbench (tools/ra8_emulator/src/interfaces/gui/)
+serve app="" listen="tcp:127.0.0.1:4567":
     #!/usr/bin/env bash
     set -euo pipefail
-    "{{ just_executable() }}" apps::emulator::build_emu gui
-    app_dir="$(python3 scripts/dev/ra8_apps.py dir "{{ app }}")"
-    app_name="$(python3 scripts/dev/ra8_apps.py name "{{ app }}")"
-    "{{ just_executable() }}" apps::build "{{ app }}"
-    tools/ra8_emulator/zig-out/bin/ra8_gui "$app_dir/build/$app_name.elf"
+    "{{ just_executable() }}" apps::emulator::build_emu
+    extra=()
+    if [ -n "{{ app }}" ]; then
+        app_dir="$(python3 scripts/dev/ra8_apps.py dir "{{ app }}")"
+        app_name="$(python3 scripts/dev/ra8_apps.py name "{{ app }}")"
+        "{{ just_executable() }}" apps::build "{{ app }}"
+        extra=("$app_dir/build/$app_name.elf")
+    fi
+    echo "Angular workbench: (cd tools/ra8_emulator/src/interfaces/gui && npm ci && npm start)"
+    echo "Connect to:        {{ listen }}"
+    tools/ra8_emulator/zig-out/bin/ra8_emulator serve --listen "{{ listen }}" ${extra[@]+"${extra[@]}"}
 
 # Profile an app and write folded stacks (pipe build/<app>.folded into flamegraph.pl)
 profile app="ereader_ui":

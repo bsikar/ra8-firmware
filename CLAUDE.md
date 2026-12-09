@@ -69,12 +69,11 @@ These are **reference-only** -- do not copy code from them into this repo withou
 ## Quick Reference Commands
 
 - **Build the entire repository**: `just build_all`
-- **Enter the pinned development toolchain**: `just dev_shell`
+- **Prepare local Python env and hooks**: `just setup` (use `.devcontainer/` for the pinned container toolchain)
 - **Build specific app**: `just apps::build <app>` (e.g., `just apps::build blink_hal`)
 - **List discovered firmware examples**: `just apps::example::list`
-- **Run host unit tests**: `zig build test` (host tests; the ARM link is `zig build arm`)
-- **Inventory lint/policy suppressions**: `just checks::suppressions markdown`
-- **Generate Doxygen docs**: `just docs::build`
+- **Run host unit tests**: `just tests::local::run all` (and `just zig::test` for the Zig slice; the ARM link is `just zig::arm`)
+- **Run local repository checks**: `just checks::local` and `just tests::ci_scripts`
 
 ---
 

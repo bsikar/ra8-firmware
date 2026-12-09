@@ -85,8 +85,9 @@ edit -> format in the devcontainer -> checks -> git commit
 
 * The devcontainer format step applies the pinned formatter to every
   first-party C/H file. The `format` CI gate rejects formatting drift.
-* `just checks::devcontainer` runs the focused format, tidy, and unit-test
-  checks inside the pinned image.
+* `just checks::local` runs the Zig and native host unit-test suites, and
+  `just tests::ci_scripts` runs the CI/HIL configuration self-tests; full CI
+  formatting and lint gates run through `ra8-ci`.
 * Never hand-edit a generated ratchet baseline under `.github/`. Move or
   rename a file and you regenerate the baseline with the tool's `--update`,
   never `sed` the paths in place: an in-place rewrite keeps the rows at their
@@ -251,9 +252,10 @@ verification baseline and paste its results into the issue:**
 * **Local unit-test suite**. Expect `100% tests passed`.
 * **CI gate suite** -- the same complete gate registry that the
   workflows invoke. Do not reproduce the registry with a hand-written list.
-* **HIL suite** (hardware bugs) -- `just hil::run`, which builds locally,
-  stages the artifacts, and verifies every app under
-  `examples/ek_ra8d2/hw_validated/hil/` on the board. A green HIL run
+* **HIL suite** (hardware bugs) -- run through `ra8-ci`
+  (`scripts/hil/run_hil_suite.sh`), or locally for a single app via
+  `just apps::hardware::flash <app>` / `just apps::hardware::monitor`. A green
+  HIL run
   proves the J-Link, the flash path, the UART/USB plumbing, and the
   bench wiring all work -- so a remaining failure is the firmware, not
   the rig.

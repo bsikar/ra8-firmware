@@ -198,42 +198,39 @@ def tool_build_app(args: dict[str, Any]) -> str:
 
 
 def tool_run_tests(_args: dict[str, Any]) -> str:
-    """Compile and run unit tests in the host's supported CI environment."""
-    return run_command(_just_argv("quality::gate::run", "unit-tests"), timeout=900)
+    """Compile and run unit tests in the host's supported local environment."""
+    return run_command(_just_argv("tests::local::run", "all"), timeout=900)
 
 
-_GATES: dict[str, str] = {
-    "format-check": "format",
-    "tidy": "tidy",
+_JUST_GATES: dict[str, str] = {
+    "local": "checks::local",
+    "portability": "checks::portability",
+    "atlas-parity": "checks::atlas-parity",
+    "regen-drift": "checks::regen-drift",
+    "ci-scripts": "tests::ci_scripts",
+}
+
+_RA8_CI_GATES: dict[str, str] = {
+    "format-check": "format-check",
     "ascii": "ascii",
     "version": "since",
-    "cppcheck": "cppcheck",
-    "check-annotations": "annotations",
-    "mcdc": "mcdc",
-    "ai-attribution": "no-ai-attribution",
-    "inclusive": "inclusive-terminology",
+    "inclusive": "inclusive-terminology-commits",
 }
 
 
 def tool_quality_gate(args: dict[str, Any]) -> str:
-    """Run one named quality gate (formatting, lint, ASCII, citations, ...)."""
+    """Run one named local check (`just checks::*` / `tests::ci_scripts`) or `ra8-ci` gate."""
     gate = str(args.get("gate", "")).strip()
-    registered_gate = _GATES.get(gate)
-    if registered_gate is None:
-        msg = f"unknown gate '{gate}'. Choose one of: {', '.join(sorted(_GATES))}"
-        raise ValueError(msg)
-    timeout = 900 if gate in ("tidy", "cppcheck", "mcdc") else 300
-    return run_command(_just_argv("quality::gate::run", registered_gate), timeout=timeout)
-
-
-def tool_coverage(args: dict[str, Any]) -> str:
-    """Run the DO-178C Level B MC/DC coverage build and return its tail.
-
-    MC/DC (modified condition / decision coverage) is the certification bar this
-    tree targets; the tail carries the per-decision summary and any gaps.
-    """
-    del args  # no arguments; signature kept uniform for the dispatcher
-    return run_command(_just_argv("quality::gate::run", "mcdc"), timeout=1200)
+    just_recipe = _JUST_GATES.get(gate)
+    if just_recipe is not None:
+        timeout = 900 if gate in ("local", "portability", "regen-drift") else 300
+        return run_command(_just_argv(just_recipe), timeout=timeout)
+    ci_task = _RA8_CI_GATES.get(gate)
+    if ci_task is not None:
+        return run_command(["ra8-ci", ci_task], timeout=300)
+    valid = sorted([*_JUST_GATES, *_RA8_CI_GATES])
+    msg = f"unknown gate '{gate}'. Choose one of: {', '.join(valid)}"
+    raise ValueError(msg)
 
 
 def tool_emu_app(args: dict[str, Any]) -> str:
@@ -400,17 +397,14 @@ TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "run_tests",
-        "description": (
-            "Host-compile and run the unit-test suite (just quality::gate::run unit-tests)."
-        ),
+        "description": "Host-compile and run the unit-test suite (just tests::local::run all).",
         "inputSchema": _schema({}),
         "handler": tool_run_tests,
     },
     {
         "name": "quality_gate",
-        "description": "Run one named quality gate: format-check, tidy, ascii, "
-        "version, cppcheck, check-annotations, mcdc, "
-        "ai-attribution, inclusive.",
+        "description": "Run one named local check (local, portability, atlas-parity, "
+        "regen-drift, ci-scripts) or ra8-ci gate (format-check, ascii, version, inclusive).",
         "inputSchema": _schema({"gate": {"type": "string", "description": "gate name"}}, ["gate"]),
         "handler": tool_quality_gate,
     },
@@ -434,13 +428,6 @@ TOOLS: list[dict[str, Any]] = [
         "without faulting plus its peripheral UART banner. Returns the verdict.",
         "inputSchema": _schema({"app": {"type": "string", "description": "app name"}}, ["app"]),
         "handler": tool_emu_app,
-    },
-    {
-        "name": "coverage",
-        "description": "Run the DO-178C Level B MC/DC coverage gate and return "
-        "the per-decision summary tail.",
-        "inputSchema": _schema({}),
-        "handler": tool_coverage,
     },
     {
         "name": "git_status",
