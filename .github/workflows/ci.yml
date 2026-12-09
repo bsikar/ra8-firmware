@@ -25,10 +25,42 @@ concurrency:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+    steps:
+      - name: Check whether main already passed for this SHA
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${GITHUB_EVENT_NAME}" = "push" ] && [ "${GITHUB_REF}" = "refs/heads/dev" ]; then
+            ref_ep="repos/${GITHUB_REPOSITORY}/git/ref/heads/main"
+            main_sha="$(gh api "${ref_ep}" --jq '.object.sha' 2>/dev/null || true)"
+            if [ "${main_sha}" = "${GITHUB_SHA}" ]; then
+              runs_ep="repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs"
+              q="branch=main&head_sha=${GITHUB_SHA}&status=completed&per_page=10"
+              jq_expr='[.workflow_runs[] | select(.conclusion == "success")] | length'
+              passed="$(gh api "${runs_ep}?${q}" --jq "${jq_expr}" 2>/dev/null || echo 0)"
+              if [ "${passed}" -gt 0 ]; then
+                echo "main passed ci.yml for ${GITHUB_SHA}; skipping dev run."
+                echo "run=false" >> "${GITHUB_OUTPUT}"
+                exit 0
+              fi
+            fi
+          fi
+          echo "run=true" >> "${GITHUB_OUTPUT}"
+
   regen-drift:
-    if: github.ref == 'refs/heads/dev' || github.base_ref == 'dev'
+    needs: [gate]
+    if: >-
+      needs.gate.outputs.run == 'true' &&
+      (github.ref == 'refs/heads/dev' || github.base_ref == 'dev')
     runs-on: ra8-ci-linux
     timeout-minutes: 30
     steps:
@@ -39,7 +71,10 @@ jobs:
       - run: ra8-ci regen-drift
 
   host-builds:
-    if: github.ref == 'refs/heads/dev' || github.base_ref == 'dev'
+    needs: [gate]
+    if: >-
+      needs.gate.outputs.run == 'true' &&
+      (github.ref == 'refs/heads/dev' || github.base_ref == 'dev')
     runs-on: ra8-ci-linux
     timeout-minutes: 30
     steps:
@@ -49,7 +84,10 @@ jobs:
       - run: ra8-ci host-builds
 
   build-examples-pr:
-    if: github.ref == 'refs/heads/dev' || github.base_ref == 'dev'
+    needs: [gate]
+    if: >-
+      needs.gate.outputs.run == 'true' &&
+      (github.ref == 'refs/heads/dev' || github.base_ref == 'dev')
     runs-on: ra8-ci-linux
     timeout-minutes: 45
     steps:
@@ -59,7 +97,10 @@ jobs:
       - run: ra8-ci build-examples-pr
 
   build-cross:
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: [gate]
+    if: >-
+      needs.gate.outputs.run == 'true' &&
+      github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ra8-ci-linux
     timeout-minutes: 120
     steps:
@@ -70,9 +111,12 @@ jobs:
         run: /bin/bash -p scripts/ci/run_main_build_cross.sh
 
   test-suites:
+    needs: [gate]
     if: >-
-      github.ref == 'refs/heads/dev' || github.base_ref == 'dev' ||
-      (github.ref == 'refs/heads/main' && github.event_name != 'pull_request')
+      needs.gate.outputs.run == 'true' && (
+        github.ref == 'refs/heads/dev' || github.base_ref == 'dev' ||
+        (github.ref == 'refs/heads/main' && github.event_name != 'pull_request')
+      )
     runs-on: ra8-ci-linux
     timeout-minutes: 75
     strategy:
@@ -97,9 +141,12 @@ jobs:
         run: /bin/bash -p tests/run_tests.sh --shard "${{ matrix.shard }}/4"
 
   eil-ek-ra8d2:
+    needs: [gate]
     if: >-
-      github.ref == 'refs/heads/dev' || github.base_ref == 'dev' ||
-      (github.ref == 'refs/heads/main' && github.event_name != 'pull_request')
+      needs.gate.outputs.run == 'true' && (
+        github.ref == 'refs/heads/dev' || github.base_ref == 'dev' ||
+        (github.ref == 'refs/heads/main' && github.event_name != 'pull_request')
+      )
     runs-on: ra8-ci-linux
     timeout-minutes: 120
     steps:
@@ -129,9 +176,12 @@ jobs:
         run: /bin/bash -p scripts/emu/resolve_emulator.sh --clear-override
 
   eil-fpb-ra8e1:
+    needs: [gate]
     if: >-
-      github.ref == 'refs/heads/dev' || github.base_ref == 'dev' ||
-      (github.ref == 'refs/heads/main' && github.event_name != 'pull_request')
+      needs.gate.outputs.run == 'true' && (
+        github.ref == 'refs/heads/dev' || github.base_ref == 'dev' ||
+        (github.ref == 'refs/heads/main' && github.event_name != 'pull_request')
+      )
     runs-on: ra8-ci-linux
     timeout-minutes: 45
     steps:
@@ -165,9 +215,12 @@ jobs:
         run: /bin/bash -p scripts/emu/resolve_emulator.sh --clear-override
 
   eil-fpb-ra4t1:
+    needs: [gate]
     if: >-
-      github.ref == 'refs/heads/dev' || github.base_ref == 'dev' ||
-      (github.ref == 'refs/heads/main' && github.event_name != 'pull_request')
+      needs.gate.outputs.run == 'true' && (
+        github.ref == 'refs/heads/dev' || github.base_ref == 'dev' ||
+        (github.ref == 'refs/heads/main' && github.event_name != 'pull_request')
+      )
     runs-on: ra8-ci-linux
     timeout-minutes: 45
     steps:
