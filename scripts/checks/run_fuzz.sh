@@ -24,7 +24,7 @@
 # the single source of truth. --list parses it and cross-checks it against
 # all tests/fuzz/src and app-local tests/src fuzz sources, so an unregistered harness (or a
 # registry entry whose source was deleted) fails loudly instead of being
-# silently skipped. The fuzz runner lives in the ra8ci repo and consumes the
+# silently skipped. The fuzz runner lives in the ra8-ci repo and consumes the
 # registry through this script.
 #
 # Environment:
@@ -380,14 +380,14 @@ build_fuzz_target() {
   cmake --build "${build_dir}" --target "${cmake_target}" --parallel "${jobs}"
 }
 
-# Seed corpus directories when the optional ra8ci generator is present locally;
+# Seed corpus directories when the optional ra8-ci generator is present locally;
 # otherwise rely on existing/empty directories under tests/fuzz/corpus/.
 seed_fuzz_corpora() {
   local seed_script="${ROOT}/scripts/builders/init_fuzz_corpora.sh"
   if [[ -f "${seed_script}" ]]; then
     bash "${seed_script}" >/dev/null
   else
-    echo "NOTE: ${seed_script} not present (moved to ra8ci); using tests/fuzz/corpus/."
+    echo "NOTE: ${seed_script} not present (moved to ra8-ci); using tests/fuzz/corpus/."
   fi
 }
 

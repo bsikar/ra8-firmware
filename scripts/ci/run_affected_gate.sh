@@ -68,8 +68,8 @@ if [ "$job_name" = "test-suites" ]; then
     /bin/bash -p tests/build_tests.sh
     exec /bin/bash -p tests/run_tests.sh --shard "$RA8_TEST_SHARD"
   fi
-  echo "affected-ci: running full benchci test-suites."
-  exec benchci test-suites
+  echo "affected-ci: running full ra8-ci test-suites."
+  exec ra8-ci test-suites
 fi
 
 case "$job_name" in
@@ -112,5 +112,5 @@ if [ "$board_mode" = "scoped" ]; then
   fi
 fi
 
-echo "affected-ci: running full benchci $job_name."
-exec benchci "$job_name"
+echo "affected-ci: running full ra8-ci $job_name."
+exec ra8-ci "$job_name"

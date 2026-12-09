@@ -1,7 +1,7 @@
 #!/bin/bash -p
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Brighton Sikarskie
-# Unit harness for scripts/hil/run_hil_suite.sh using mock benchci and probe scripts.
+# Unit harness for scripts/hil/run_hil_suite.sh using mock ra8-ci and probe scripts.
 set -euo pipefail
 
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
@@ -14,14 +14,14 @@ cleanup() {
 }
 trap cleanup EXIT
 
-fake_benchci="${tmp_dir}/fake_benchci.sh"
+fake_ra8_ci="${tmp_dir}/fake_ra8_ci.sh"
 fake_probe="${tmp_dir}/fake_probe.sh"
 
-cat >"$fake_benchci" <<'EOF'
+cat >"$fake_ra8_ci" <<'EOF'
 #!/bin/bash -p
 set -euo pipefail
 
-log_file="${FAKE_BENCHCI_LOG:?}"
+log_file="${FAKE_RA8_CI_LOG:?}"
 status_seq_file="${FAKE_STATUS_SEQ_FILE:-}"
 status_idx_file="${FAKE_STATUS_IDX_FILE:-}"
 
@@ -67,7 +67,7 @@ free)
   ;;
 esac
 EOF
-chmod +x "$fake_benchci"
+chmod +x "$fake_ra8_ci"
 
 cat >"$fake_probe" <<'EOF'
 #!/bin/bash -p
@@ -116,7 +116,7 @@ case-1|/tmp/a.elf|g_cnt_a|5|2
 case-2|/tmp/b.elf|g_cnt_b|10|3|g_err_b|0
 case-3|/tmp/c.elf|g_cnt_c|1|1
 EOF
-FAKE_BENCHCI_LOG="${scen_a}/benchci.log" \
+FAKE_RA8_CI_LOG="${scen_a}/ra8_ci.log" \
   FAKE_PROBE_LOG="${scen_a}/probe.log" \
   "$suite_script" \
   --board ek-ra8d2 \
@@ -125,23 +125,23 @@ FAKE_BENCHCI_LOG="${scen_a}/benchci.log" \
   --class ci \
   --lease-duration 45m \
   --why "scenario-a" \
-  --benchci "$fake_benchci" \
+  --ra8-ci "$fake_ra8_ci" \
   --probe-script "$fake_probe"
 
 assert_file_exact "${scen_a}/suite.state" $'case-1\ncase-2\ncase-3' "scenario A state file"
 assert_file_exact "${scen_a}/probe.log" \
   $'--board ek-ra8d2 --hex /tmp/a.elf --symbol g_cnt_a --min-advance 5 --seconds 2\n--board ek-ra8d2 --hex /tmp/b.elf --symbol g_cnt_b --min-advance 10 --seconds 3 --failure-symbol g_err_b --max-failure-advance 0\n--board ek-ra8d2 --hex /tmp/c.elf --symbol g_cnt_c --min-advance 1 --seconds 1' \
   "scenario A probe invocations"
-assert_file_exact "${scen_a}/benchci.log" \
+assert_file_exact "${scen_a}/ra8_ci.log" \
   $'board take ek-ra8d2 --class ci --why scenario-a --duration 45m\nboard status ek-ra8d2\nboard status ek-ra8d2\nboard status ek-ra8d2\nboard free ek-ra8d2' \
-  "scenario A benchci sequence"
+  "scenario A ra8-ci sequence"
 echo "PASS: scenario A (multi-case pass)"
 
 # Scenario B: Resume with pre-populated state file skips completed cases and runs only remaining.
 scen_b="${tmp_dir}/b"
 mkdir -p "$scen_b"
 printf 'case-1\n' >"${scen_b}/suite.state"
-FAKE_BENCHCI_LOG="${scen_b}/benchci.log" \
+FAKE_RA8_CI_LOG="${scen_b}/ra8_ci.log" \
   FAKE_PROBE_LOG="${scen_b}/probe.log" \
   "$suite_script" \
   --board fpb-ra8e1 \
@@ -149,23 +149,23 @@ FAKE_BENCHCI_LOG="${scen_b}/benchci.log" \
   --case 'case-10|/tmp/10.elf|g_cnt_10|5|2' \
   --case 'case-2|/tmp/2.elf|g_cnt_2|5|2' \
   --state-file "${scen_b}/suite.state" \
-  --benchci "$fake_benchci" \
+  --ra8-ci "$fake_ra8_ci" \
   --probe-script "$fake_probe"
 
 assert_file_exact "${scen_b}/suite.state" $'case-1\ncase-10\ncase-2' "scenario B state file"
 assert_file_exact "${scen_b}/probe.log" \
   $'--board fpb-ra8e1 --hex /tmp/10.elf --symbol g_cnt_10 --min-advance 5 --seconds 2\n--board fpb-ra8e1 --hex /tmp/2.elf --symbol g_cnt_2 --min-advance 5 --seconds 2' \
   "scenario B skipped case-1 and ran case-10, case-2"
-assert_file_exact "${scen_b}/benchci.log" \
+assert_file_exact "${scen_b}/ra8_ci.log" \
   $'board take fpb-ra8e1 --class ci --why hil suite --duration 30m\nboard status fpb-ra8e1\nboard status fpb-ra8e1\nboard free fpb-ra8e1' \
-  "scenario B benchci sequence"
+  "scenario B ra8-ci sequence"
 echo "PASS: scenario B (resume skips completed cases)"
 
 # Scenario C: Mid-suite yield_requested after case 1 triggers checkpoint -> free -> take -> cases 2 & 3.
 scen_c="${tmp_dir}/c"
 mkdir -p "$scen_c"
 printf 'active\nyield_requested\nactive\n' >"${scen_c}/status.seq"
-FAKE_BENCHCI_LOG="${scen_c}/benchci.log" \
+FAKE_RA8_CI_LOG="${scen_c}/ra8_ci.log" \
   FAKE_PROBE_LOG="${scen_c}/probe.log" \
   FAKE_STATUS_SEQ_FILE="${scen_c}/status.seq" \
   FAKE_STATUS_IDX_FILE="${scen_c}/status.idx" \
@@ -178,14 +178,14 @@ FAKE_BENCHCI_LOG="${scen_c}/benchci.log" \
   --class human \
   --lease-duration 5h \
   --why "long run" \
-  --benchci "$fake_benchci" \
+  --ra8-ci "$fake_ra8_ci" \
   --probe-script "$fake_probe"
 
 assert_file_exact "${scen_c}/suite.state" $'case-1\ncase-2\ncase-3' "scenario C state file"
 assert_file_exact "${scen_c}/probe.log" \
   $'--board ek-ra8d2 --hex /tmp/1.elf --symbol g_cnt_1 --min-advance 5 --seconds 2\n--board ek-ra8d2 --hex /tmp/2.elf --symbol g_cnt_2 --min-advance 5 --seconds 2\n--board ek-ra8d2 --hex /tmp/3.elf --symbol g_cnt_3 --min-advance 5 --seconds 2' \
   "scenario C ran each case once"
-assert_file_exact "${scen_c}/benchci.log" \
+assert_file_exact "${scen_c}/ra8_ci.log" \
   $'board take ek-ra8d2 --class human --why long run --duration 5h\nboard status ek-ra8d2\nboard status ek-ra8d2\nboard checkpoint ek-ra8d2\nboard free ek-ra8d2\nboard take ek-ra8d2 --class human --why long run --duration 5h\nboard status ek-ra8d2\nboard free ek-ra8d2' \
   "scenario C yield/checkpoint/free/re-take sequence"
 echo "PASS: scenario C (mid-suite yield/resume)"
@@ -194,7 +194,7 @@ echo "PASS: scenario C (mid-suite yield/resume)"
 scen_d="${tmp_dir}/d"
 mkdir -p "$scen_d"
 set +e
-FAKE_BENCHCI_LOG="${scen_d}/benchci.log" \
+FAKE_RA8_CI_LOG="${scen_d}/ra8_ci.log" \
   FAKE_PROBE_LOG="${scen_d}/probe.log" \
   FAKE_PROBE_FAIL_SYMBOL="g_cnt_2" \
   "$suite_script" \
@@ -203,7 +203,7 @@ FAKE_BENCHCI_LOG="${scen_d}/benchci.log" \
   --case 'case-2|/tmp/2.elf|g_cnt_2|5|2' \
   --case 'case-3|/tmp/3.elf|g_cnt_3|5|2' \
   --state-file "${scen_d}/suite.state" \
-  --benchci "$fake_benchci" \
+  --ra8-ci "$fake_ra8_ci" \
   --probe-script "$fake_probe"
 rc=$?
 set -e
@@ -216,7 +216,7 @@ assert_file_exact "${scen_d}/suite.state" $'case-1' "scenario D state file exclu
 assert_file_exact "${scen_d}/probe.log" \
   $'--board fpb-ra4t1 --hex /tmp/1.elf --symbol g_cnt_1 --min-advance 5 --seconds 2\n--board fpb-ra4t1 --hex /tmp/2.elf --symbol g_cnt_2 --min-advance 5 --seconds 2' \
   "scenario D stopped after case-2 failure"
-assert_file_exact "${scen_d}/benchci.log" \
+assert_file_exact "${scen_d}/ra8_ci.log" \
   $'board take fpb-ra4t1 --class ci --why hil suite --duration 30m\nboard status fpb-ra4t1\nboard status fpb-ra4t1\nboard free fpb-ra4t1' \
   "scenario D freed board via trap"
 echo "PASS: scenario D (failure cleanup and state integrity)"
@@ -235,7 +235,7 @@ fake_post_check="${tmp_dir}/fake_post_check.sh"
 cat >"$fake_post_check" <<'EOF'
 #!/bin/bash -p
 set -euo pipefail
-log_file="${FAKE_BENCHCI_LOG:?}"
+log_file="${FAKE_RA8_CI_LOG:?}"
 printf 'post-run-check %s\n' "$*" >>"$log_file"
 printf '{"passed":true}\n'
 EOF
@@ -276,7 +276,7 @@ cat >"${scen_e}/hil-manifest.json" <<EOF
   ]
 }
 EOF
-FAKE_BENCHCI_LOG="${scen_e}/benchci.log" \
+FAKE_RA8_CI_LOG="${scen_e}/ra8_ci.log" \
   FAKE_PROBE_LOG="${scen_e}/probe.log" \
   FAKE_UART_LOG="${scen_e}/uart.log" \
   "$suite_script" \
@@ -284,7 +284,7 @@ FAKE_BENCHCI_LOG="${scen_e}/benchci.log" \
   --manifest "${scen_e}/hil-manifest.json" \
   --state-file "${scen_e}/suite.state" \
   --why "scenario-e" \
-  --benchci "$fake_benchci" \
+  --ra8-ci "$fake_ra8_ci" \
   --probe-script "$fake_probe" \
   --uart-script "$fake_uart" \
   --post-run-check "$fake_post_check" \
@@ -299,7 +299,7 @@ assert_file_exact "${scen_e}/probe.log" \
 assert_file_exact "${scen_e}/uart.log" \
   "--board ek-ra8d2 --elf ${scen_e}/uart_hello.elf --expect hello, ra8d2! --timeout 10 --baud 115200 --expect-negative HardFault|hw_init_failed --serial-dev /dev/serial/by-id/usb-SEGGER_J-Link_001086567198-if00" \
   "scenario E uart log"
-assert_file_exact "${scen_e}/benchci.log" \
+assert_file_exact "${scen_e}/ra8_ci.log" \
   $'board take ek-ra8d2 --class ci --why scenario-e --duration 45m\nboard status ek-ra8d2\nboard status ek-ra8d2\npost-run-check check --board-id ek-ra8d2 --deployment-file '"${scen_e}/deploy.yml"$' --mode swd --json\nboard free ek-ra8d2' \
   "scenario E lease + post-run-check order"
 echo "PASS: scenario E (JSON manifest mixed jlink_memprobe + uart_scrape)"
@@ -309,7 +309,7 @@ scen_f="${tmp_dir}/f"
 mkdir -p "$scen_f"
 printf 'examples/ek_ra8d2/hw_validated/hil/blink\n' >"${scen_f}/suite.state"
 printf 'yield_requested\n' >"${scen_f}/status.seq"
-FAKE_BENCHCI_LOG="${scen_f}/benchci.log" \
+FAKE_RA8_CI_LOG="${scen_f}/ra8_ci.log" \
   FAKE_PROBE_LOG="${scen_f}/probe.log" \
   FAKE_UART_LOG="${scen_f}/uart.log" \
   FAKE_STATUS_SEQ_FILE="${scen_f}/status.seq" \
@@ -319,7 +319,7 @@ FAKE_BENCHCI_LOG="${scen_f}/benchci.log" \
   --manifest "${scen_e}/hil-manifest.json" \
   --state-file "${scen_f}/suite.state" \
   --why "scenario-f" \
-  --benchci "$fake_benchci" \
+  --ra8-ci "$fake_ra8_ci" \
   --probe-script "$fake_probe" \
   --uart-script "$fake_uart"
 
@@ -327,7 +327,7 @@ assert_file_exact "${scen_f}/suite.state" \
   $'examples/ek_ra8d2/hw_validated/hil/blink\nexamples/ek_ra8d2/hw_validated/hil/uart_hello' \
   "scenario F resumed state file"
 [ ! -f "${scen_f}/probe.log" ] || { echo "FAIL: scenario F ran already-completed probe case" >&2; exit 1; }
-assert_file_exact "${scen_f}/benchci.log" \
+assert_file_exact "${scen_f}/ra8_ci.log" \
   $'board take ek-ra8d2 --class ci --why scenario-f --duration 45m\nboard status ek-ra8d2\nboard checkpoint ek-ra8d2\nboard free ek-ra8d2\nboard take ek-ra8d2 --class ci --why scenario-f --duration 45m\nboard free ek-ra8d2' \
   "scenario F resume + yield/checkpoint sequence"
 echo "PASS: scenario F (JSON manifest resume and yield/resume)"
@@ -350,12 +350,12 @@ cat >"${scen_g}/bad-manifest.json" <<EOF
 }
 EOF
 set +e
-FAKE_BENCHCI_LOG="${scen_g}/benchci.log" \
+FAKE_RA8_CI_LOG="${scen_g}/ra8_ci.log" \
   "$suite_script" \
   --board ek-ra8d2 \
   --manifest "${scen_g}/bad-manifest.json" \
   --state-file "${scen_g}/suite.state" \
-  --benchci "$fake_benchci" \
+  --ra8-ci "$fake_ra8_ci" \
   --probe-script "$fake_probe" >/dev/null 2>&1
 rc=$?
 set -e
@@ -368,10 +368,10 @@ echo "PASS: scenario G (rejects flat basename case id)"
 # Scenario H: run_main_hil.sh --manifest integrates suite runner + post-run check cleanly.
 scen_h="${tmp_dir}/h"
 mkdir -p "$scen_h"
-FAKE_BENCHCI_LOG="${scen_h}/benchci.log" \
+FAKE_RA8_CI_LOG="${scen_h}/ra8_ci.log" \
   FAKE_PROBE_LOG="${scen_h}/probe.log" \
   FAKE_UART_LOG="${scen_h}/uart.log" \
-  BENCHCI_BIN="$fake_benchci" \
+  RA8_CI_BIN="$fake_ra8_ci" \
   RA8_HIL_PROBE_SCRIPT="$fake_probe" \
   RA8_HIL_UART_SCRIPT="$fake_uart" \
   RA8_HIL_POST_RUN_CHECK="$fake_post_check" \
@@ -472,7 +472,7 @@ cat >"${scen_i}/hil-manifest.json" <<JSON_EOF
 }
 JSON_EOF
 
-FAKE_BENCHCI_LOG="${scen_i}/benchci.log" \
+FAKE_RA8_CI_LOG="${scen_i}/ra8_ci.log" \
   FAKE_PROBE_LOG="${scen_i}/probe.log" \
   FAKE_UART_LOG="${scen_i}/uart.log" \
   FAKE_RTT_LOG="${scen_i}/rtt.log" \
@@ -483,7 +483,7 @@ FAKE_BENCHCI_LOG="${scen_i}/benchci.log" \
   --manifest "${scen_i}/hil-manifest.json" \
   --state-file "${scen_i}/suite.state" \
   --why "scenario-i" \
-  --benchci "$fake_benchci" \
+  --ra8-ci "$fake_ra8_ci" \
   --probe-script "$fake_probe" \
   --uart-script "$fake_uart" \
   --rtt-script "$fake_rtt" \
@@ -518,7 +518,7 @@ cp "${scen_i}/hil-manifest.json" "${scen_i_fail}/hil-manifest.json"
 : >"${scen_i_fail}/eth.elf"
 : >"${scen_i_fail}/lpm.elf"
 set +e
-FAKE_BENCHCI_LOG="${scen_i_fail}/benchci.log" \
+FAKE_RA8_CI_LOG="${scen_i_fail}/ra8_ci.log" \
   FAKE_PROBE_LOG="${scen_i_fail}/probe.log" \
   FAKE_RTT_LOG="${scen_i_fail}/rtt.log" \
   FAKE_ETH_LOG="${scen_i_fail}/eth.log" \
@@ -528,7 +528,7 @@ FAKE_BENCHCI_LOG="${scen_i_fail}/benchci.log" \
   --manifest "${scen_i_fail}/hil-manifest.json" \
   --state-file "${scen_i_fail}/suite.state" \
   --why "scenario-i-fail" \
-  --benchci "$fake_benchci" \
+  --ra8-ci "$fake_ra8_ci" \
   --probe-script "$fake_probe" \
   --uart-script "$fake_uart_fail" \
   --rtt-script "$fake_rtt" \

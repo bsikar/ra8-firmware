@@ -16,7 +16,7 @@ Usage: run_hil_suite.sh --board <id> (--manifest <file> | --case <spec>...) [opt
   --class <human|ci|agent>         Lease priority class (default: ci)
   --lease-duration <dur>           Lease duration per grant (default: manifest lease_duration or 30m)
   --why <reason>                   Lease reason string (default: "hil suite")
-  --benchci <bin>                  benchci binary path (default: ${BENCHCI_BIN:-/usr/local/bin/benchci})
+  --ra8-ci <bin>                   ra8-ci binary path (default: ${RA8_CI_BIN:-/usr/local/bin/ra8-ci})
   --probe-script <path>            Memprobe script path (default: sibling jlink_memprobe.sh)
   --uart-script <path>             UART scrape script path (default: sibling uart_scrape.sh)
   --rtt-script <path>              RTT scrape script path (default: sibling rtt_scrape.sh)
@@ -45,14 +45,14 @@ state_file=""
 lease_class="ci"
 lease_duration=""
 why="hil suite"
-benchci="${BENCHCI_BIN:-/usr/local/bin/benchci}"
+ra8_ci="${RA8_CI_BIN:-/usr/local/bin/ra8-ci}"
 probe_script="${script_dir}/jlink_memprobe.sh"
 uart_script="${script_dir}/uart_scrape.sh"
 rtt_script="${script_dir}/rtt_scrape.sh"
 eth_script="${script_dir}/eth_tcp.sh"
 exit_low_power_script="${script_dir}/exit_low_power.sh"
 post_run_check=""
-deployment_file="${RA8_HIL_DEPLOYMENT_FILE:-/etc/ra8ci/deployment.yml}"
+deployment_file="${RA8_HIL_DEPLOYMENT_FILE:-/etc/ra8-ci/deployment.yml}"
 declare -a cli_cases=()
 
 while [ "$#" -gt 0 ]; do
@@ -96,9 +96,9 @@ while [ "$#" -gt 0 ]; do
       why="$2"
       shift 2
       ;;
-    --benchci)
+    --ra8-ci)
       require_arg "$1" "${2:-}"
-      benchci="$2"
+      ra8_ci="$2"
       shift 2
       ;;
     --probe-script)
@@ -170,8 +170,8 @@ if [ -n "$manifest_file" ] && [ "${#cli_cases[@]}" -gt 0 ]; then
   exit 2
 fi
 
-if [ ! -x "$benchci" ] && ! command -v "$benchci" >/dev/null 2>&1; then
-  echo "run_hil_suite.sh: benchci executable not found: $benchci" >&2
+if [ ! -x "$ra8_ci" ] && ! command -v "$ra8_ci" >/dev/null 2>&1; then
+  echo "run_hil_suite.sh: ra8-ci executable not found: $ra8_ci" >&2
   exit 2
 fi
 
@@ -453,7 +453,7 @@ cleanup() {
   if [ "$leased" -eq 1 ]; then
     leased=0
     log "releasing board lease: $board"
-    "$benchci" board free "$board" >/dev/null 2>&1 || true
+    "$ra8_ci" board free "$board" >/dev/null 2>&1 || true
   fi
   exit "$rc"
 }
@@ -463,7 +463,7 @@ trap 'exit 143' TERM
 
 acquire_lease() {
   log "acquiring $lease_class lease on $board ($lease_duration)"
-  "$benchci" board take "$board" --class "$lease_class" --why "$why" --duration "$lease_duration" >/dev/null
+  "$ra8_ci" board take "$board" --class "$lease_class" --why "$why" --duration "$lease_duration" >/dev/null
   leased=1
 }
 
@@ -471,7 +471,7 @@ release_lease() {
   if [ "$leased" -eq 1 ]; then
     leased=0
     log "releasing board lease: $board"
-    "$benchci" board free "$board" >/dev/null
+    "$ra8_ci" board free "$board" >/dev/null
   fi
 }
 
@@ -497,10 +497,10 @@ for row in "${normalized_cases[@]}"; do
     continue
   fi
 
-  status_json="$("$benchci" board status "$board")"
+  status_json="$("$ra8_ci" board status "$board")"
   if is_yield_requested "$status_json"; then
     log "yield requested on board $board; checkpointing and releasing lease"
-    "$benchci" board checkpoint "$board" >/dev/null
+    "$ra8_ci" board checkpoint "$board" >/dev/null
     release_lease
     log "waiting to re-acquire lease on board $board"
     acquire_lease

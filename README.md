@@ -1,14 +1,26 @@
 # ra8-firmware
 
-[![ci](https://github.com/bsikar/ra8-firmware/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/bsikar/ra8-firmware/actions/workflows/ci.yml)
+[![ra8-ci](https://img.shields.io/github/actions/workflow/status/bsikar/ra8-firmware/ci.yml?branch=main&label=ra8-ci)](https://github.com/bsikar/ra8-firmware/actions/workflows/ci.yml)
+[![Tests: host suites](https://img.shields.io/badge/Tests-host%20suites-blue)](https://github.com/bsikar/ra8-firmware/actions/workflows/ci.yml)
+[![EIL: ra8-emulator](https://img.shields.io/badge/EIL-ra8--emulator-blueviolet)](https://github.com/bsikar/ra8-emulator)
+[![HIL: 3 live boards](https://img.shields.io/badge/HIL-3%20live%20boards-success)](https://github.com/bsikar/ra8-firmware/actions/workflows/ci.yml)
+![EK-RA8D2 (CM85+CM33)](https://img.shields.io/badge/EK--RA8D2-CM85%2BCM33-informational)
+![FPB-RA8E1 (CM85)](https://img.shields.io/badge/FPB--RA8E1-CM85-informational)
+![FPB-RA4T1 (CM33)](https://img.shields.io/badge/FPB--RA4T1-CM33-informational)
+![RA8P1 (emulated)](https://img.shields.io/badge/RA8P1-emulated-lightgrey)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE.txt)
 
-A bare-metal firmware platform for the Renesas RA8 family (RA8D2 and RA8P1):
-a hand-written HAL over the chip's register map, ports of the RTOS / USB /
-networking / TLS stacks, and a host emulator that boots the real firmware
-images so none of it needs a board. No Renesas FSP code lives here -- the FSP
-sources and the Hardware User's Manual are reference material. Every
-first-party line under `libs/` and `port/`, excluding declared third-party
-dependencies, is written against the manual.
+A bare-metal firmware platform for the Renesas RA family targeting the
+**EK-RA8D2** (`R7KA8D2KFLCAC`), **FPB-RA8E1** (`R7FA8E1AFDCFB`), and
+**FPB-RA4T1** (`R7FA4T1BB3CFM`) boards alongside the **RA8P1** emulated
+target: a hand-written HAL over the chip's register map, ports of the RTOS /
+USB / networking / TLS stacks, and a host emulator (`ra8-emulator`) that boots
+the real firmware images. All three physical boards are exercised across both
+emulation-in-the-loop (EIL) and live hardware-in-the-loop (HIL) in `ra8-ci`.
+No Renesas FSP code lives here -- the FSP sources and the Hardware User's
+Manual are reference material. Every first-party line under `libs/` and
+`port/`, excluding declared third-party dependencies, is written against the
+manual.
 
 ## Shape of the system
 
@@ -59,10 +71,21 @@ others, so it complements physical hardware instead of replacing it.
 
 ## Hardware
 
-The target development board is an **EK-RA8D2**: Cortex-M85 at 1 GHz plus
-Cortex-M33 at 250 MHz, 1 MB MRAM, 1.6 MB ECC SRAM, 64 MB Octo-SPI flash and
-64 MB SDRAM, a 7.0-inch 1024x600 parallel TFT, an OV5640 camera, and an on-board
-J-Link OB. Flashing and debugging require the SEGGER J-Link tools.
+Four board/target profiles live under `libs/ra8_board_*`, with all three
+physical boards exercised across both EIL and live HIL in `ra8-ci`:
+
+- **EK-RA8D2** (`R7KA8D2KFLCAC`, `libs/ra8_board_ek_ra8d2`): dual-core
+  Cortex-M85 @ 1 GHz + Cortex-M33 @ 250 MHz, 1 MB MRAM, 1.6 MB ECC SRAM,
+  64 MB Octo-SPI flash, 64 MB SDRAM, 7.0-inch 1024x600 parallel TFT, OV5640
+  camera, and on-board J-Link OB.
+- **FPB-RA8E1** (`R7FA8E1AFDCFB`, `libs/ra8_board_fpb_ra8e1`): Cortex-M85
+  Fast Prototyping Board with on-board J-Link OB.
+- **FPB-RA4T1** (`R7FA4T1BB3CFM`, `libs/ra8_board_fpb_ra4t1`): Cortex-M33
+  Fast Prototyping Board with on-board J-Link OB.
+- **RA8P1** (`libs/ra8_board_ra8p1`): emulated target exercised via
+  `ra8_emulator --device ra8p1`.
+
+Flashing and debugging physical hardware require the SEGGER J-Link tools.
 
 Local probe settings live in a gitignored `.env`; copy `.env.example` and run
 `just hil::find_jlink` to detect a connected probe. Run `just hil` to list the
@@ -76,7 +99,7 @@ changing the target.
 
 ## CI
 
-Checks in [`.github/workflows/ci.yml`](.github/workflows/ci.yml) run the same
+Checks in `ra8-ci` ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) run the same
 targets available locally via `just`. See [`DEVELOPMENT.md`](DEVELOPMENT.md)
 for both the Linux native workflow and the container setup under `.devcontainer/`.
 

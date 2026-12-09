@@ -1,7 +1,7 @@
 #!/bin/bash -p
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Brighton Sikarskie
-# Acquire an exclusive BenchCI board lease, run jlink_memprobe / uart_scrape cases and SWD post-run check, and release cleanly.
+# Acquire an exclusive ra8-ci board lease, run jlink_memprobe / uart_scrape cases and SWD post-run check, and release cleanly.
 set -euo pipefail
 
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
@@ -18,8 +18,8 @@ Usage:
   --why <reason>           Exclusive lease reason string
   --min-advance <N>        Minimum expected u32 advance (default: 5)
   --seconds <S>            Observation window in seconds (default: 3)
-  --lease-duration <dur>   BenchCI lease duration (default: manifest value or 15m)
-  --class <ci|human|agent> BenchCI lease priority class (default: ci)
+  --lease-duration <dur>   ra8-ci lease duration (default: manifest value or 15m)
+  --class <ci|human|agent> ra8-ci lease priority class (default: ci)
   --state-file <path>      Suite state file (default: .hil-suite-<board>.state)
   -h, --help               Show this help message
 USAGE
@@ -42,15 +42,15 @@ seconds="3"
 lease_duration=""
 lease_class="${RA8_HIL_LEASE_CLASS:-ci}"
 state_file=""
-benchci="${BENCHCI_BIN:-/usr/local/bin/benchci}"
+ra8_ci="${RA8_CI_BIN:-/usr/local/bin/ra8-ci}"
 probe_script="${RA8_HIL_PROBE_SCRIPT:-${script_dir}/jlink_memprobe.sh}"
 uart_script="${RA8_HIL_UART_SCRIPT:-${script_dir}/uart_scrape.sh}"
 rtt_script="${RA8_HIL_RTT_SCRIPT:-${script_dir}/rtt_scrape.sh}"
 eth_script="${RA8_HIL_ETH_SCRIPT:-${script_dir}/eth_tcp.sh}"
 exit_low_power_script="${RA8_HIL_EXIT_LOW_POWER_SCRIPT:-${script_dir}/exit_low_power.sh}"
 suite_script="${script_dir}/run_hil_suite.sh"
-post_run_check="${RA8_HIL_POST_RUN_CHECK:-/usr/local/libexec/ra8ci-post-run-check.py}"
-deployment_file="${RA8_HIL_DEPLOYMENT_FILE:-/etc/ra8ci/deployment.yml}"
+post_run_check="${RA8_HIL_POST_RUN_CHECK:-/usr/local/libexec/ra8-ci-post-run-check.py}"
+deployment_file="${RA8_HIL_DEPLOYMENT_FILE:-/etc/ra8-ci/deployment.yml}"
 
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -142,8 +142,8 @@ if [ -z "$why" ]; then
   exit 2
 fi
 
-if [ ! -x "$benchci" ] && ! command -v "$benchci" >/dev/null 2>&1; then
-  echo "run_main_hil.sh: benchci executable not found: $benchci" >&2
+if [ ! -x "$ra8_ci" ] && ! command -v "$ra8_ci" >/dev/null 2>&1; then
+  echo "run_main_hil.sh: ra8-ci executable not found: $ra8_ci" >&2
   exit 1
 fi
 
@@ -186,7 +186,7 @@ PY
     --manifest "$manifest"
     --class "$lease_class"
     --why "$why"
-    --benchci "$benchci"
+    --ra8-ci "$ra8_ci"
     --probe-script "$probe_script"
     --uart-script "$uart_script"
     --rtt-script "$rtt_script"
@@ -228,9 +228,9 @@ cleanup() {
   if [ "$leased" -eq 1 ]; then
     leased=0
     echo "==> Releasing board lease: $board"
-    "$benchci" board free "$board" || true
+    "$ra8_ci" board free "$board" || true
     echo "==> Post-free board status:"
-    "$benchci" board status "$board" || true
+    "$ra8_ci" board status "$board" || true
   fi
   exit "$rc"
 }
@@ -246,20 +246,20 @@ is_yield_requested() {
 acquire_lease() {
   local take_out
   echo "==> Acquiring exclusive board lease ($lease_class, $lease_duration): $board"
-  take_out="$("$benchci" board take "$board" --class "$lease_class" --why "$why" --duration "$lease_duration")"
+  take_out="$("$ra8_ci" board take "$board" --class "$lease_class" --why "$why" --duration "$lease_duration")"
   leased=1
   echo "==> Take response: $take_out"
   echo "==> Claim receipt:"
-  "$benchci" board status "$board"
+  "$ra8_ci" board status "$board"
 }
 
 acquire_lease
 
-status_json="$("$benchci" board status "$board")"
+status_json="$("$ra8_ci" board status "$board")"
 if is_yield_requested "$status_json"; then
   echo "==> yield_requested observed before probe; checkpointing, freeing, and re-acquiring"
-  "$benchci" board checkpoint "$board" >/dev/null
-  "$benchci" board free "$board" >/dev/null
+  "$ra8_ci" board checkpoint "$board" >/dev/null
+  "$ra8_ci" board free "$board" >/dev/null
   leased=0
   acquire_lease
 fi
@@ -272,7 +272,7 @@ echo "==> Running SWD post-run check: $board"
 check_out="$("$post_run_check" check --board-id "$board" --deployment-file "$deployment_file" --mode swd --json)"
 printf '%s\n' "$check_out"
 
-"$benchci" board free "$board" >/dev/null
+"$ra8_ci" board free "$board" >/dev/null
 leased=0
 echo "==> Post-free board status:"
-"$benchci" board status "$board"
+"$ra8_ci" board status "$board"

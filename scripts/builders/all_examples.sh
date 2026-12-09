@@ -181,8 +181,8 @@ mkdir -p "$LOG_DIR"
 # (threadx_*, usb_*, npu_*). A contiguous split would hand one shard most of
 # the expensive apps; a stride interleaves them.
 #
-# The manifests written here are what the build-shard-union gate in ra8ci
-# (`tools/check_build_shard_union` in the ra8ci repository) reads to PROVE the
+# The manifests written here are what the build-shard-union gate in ra8-ci
+# (`tools/check_build_shard_union` in the ra8-ci repository) reads to PROVE the
 # shards covered every app exactly once. A shard that silently built nothing
 # leaves an empty manifest and fails that check rather than passing quietly.
 shard_n="${RA8_BUILD_SHARDS:-1}"

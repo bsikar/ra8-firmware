@@ -479,7 +479,7 @@ if [ -z "$serial_dev" ]; then
 fi
 
 is_local_pi=0
-if [ "${RA8_HIL_LOCAL:-0}" = "1" ] || [ -n "${RA8_JLINK_EXE:-}" ] || { command -v JLinkExe >/dev/null 2>&1 && [ -d /etc/ra8ci ]; }; then
+if [ "${RA8_HIL_LOCAL:-0}" = "1" ] || [ -n "${RA8_JLINK_EXE:-}" ] || { command -v JLinkExe >/dev/null 2>&1 && [ -d /etc/ra8-ci ]; }; then
   is_local_pi=1
 fi
 

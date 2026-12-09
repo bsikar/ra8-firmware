@@ -1,5 +1,5 @@
 ---
-name: benchci
+name: ra8-ci
 
 on:
   workflow_dispatch:
@@ -20,7 +20,7 @@ on:
     branches: [dev]
 
 concurrency:
-  group: benchci-${{ github.workflow }}-${{ github.ref }}
+  group: ra8-ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
@@ -29,38 +29,38 @@ permissions:
 jobs:
   regen-drift:
     if: github.ref == 'refs/heads/dev' || github.base_ref == 'dev'
-    runs-on: ra8ci-linux
+    runs-on: ra8-ci-linux
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with:
           submodules: recursive
       - run: /bin/bash -p scripts/dev/setup_python.sh
-      - run: benchci regen-drift
+      - run: ra8-ci regen-drift
 
   host-builds:
     if: github.ref == 'refs/heads/dev' || github.base_ref == 'dev'
-    runs-on: ra8ci-linux
+    runs-on: ra8-ci-linux
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with:
           submodules: recursive
-      - run: benchci host-builds
+      - run: ra8-ci host-builds
 
   build-examples-pr:
     if: github.ref == 'refs/heads/dev' || github.base_ref == 'dev'
-    runs-on: ra8ci-linux
+    runs-on: ra8-ci-linux
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
         with:
           submodules: recursive
-      - run: benchci build-examples-pr
+      - run: ra8-ci build-examples-pr
 
   build-cross:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    runs-on: ra8ci-linux
+    runs-on: ra8-ci-linux
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
@@ -73,7 +73,7 @@ jobs:
     if: >-
       github.ref == 'refs/heads/dev' || github.base_ref == 'dev' ||
       (github.ref == 'refs/heads/main' && github.event_name != 'pull_request')
-    runs-on: ra8ci-linux
+    runs-on: ra8-ci-linux
     timeout-minutes: 45
     strategy:
       fail-fast: false
@@ -100,7 +100,7 @@ jobs:
     if: >-
       github.ref == 'refs/heads/dev' || github.base_ref == 'dev' ||
       (github.ref == 'refs/heads/main' && github.event_name != 'pull_request')
-    runs-on: ra8ci-linux
+    runs-on: ra8-ci-linux
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
@@ -120,7 +120,7 @@ jobs:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: /bin/bash -p scripts/ci/run_affected_gate.sh eil-ek-ra8d2 "$PR_BASE_SHA"
       - if: github.event_name != 'pull_request' && github.ref != 'refs/heads/main'
-        run: benchci eil-ek-ra8d2
+        run: ra8-ci eil-ek-ra8d2
       - name: Build ek-ra8d2 EIL+HIL union, run EIL, and publish HIL ELFs
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         run: /bin/bash -p scripts/ci/run_main_eil_ek_ra8d2.sh
@@ -132,7 +132,7 @@ jobs:
     if: >-
       github.ref == 'refs/heads/dev' || github.base_ref == 'dev' ||
       (github.ref == 'refs/heads/main' && github.event_name != 'pull_request')
-    runs-on: ra8ci-linux
+    runs-on: ra8-ci-linux
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
@@ -152,7 +152,7 @@ jobs:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: /bin/bash -p scripts/ci/run_affected_gate.sh eil-fpb-ra8e1 "$PR_BASE_SHA"
       - if: github.event_name != 'pull_request'
-        run: benchci eil-fpb-ra8e1
+        run: ra8-ci eil-fpb-ra8e1
       - name: Publish fpb-ra8e1 HIL ELF(s) to lab artifact store
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         run: >-
@@ -168,7 +168,7 @@ jobs:
     if: >-
       github.ref == 'refs/heads/dev' || github.base_ref == 'dev' ||
       (github.ref == 'refs/heads/main' && github.event_name != 'pull_request')
-    runs-on: ra8ci-linux
+    runs-on: ra8-ci-linux
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
@@ -188,7 +188,7 @@ jobs:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: /bin/bash -p scripts/ci/run_affected_gate.sh eil-fpb-ra4t1 "$PR_BASE_SHA"
       - if: github.event_name != 'pull_request'
-        run: benchci eil-fpb-ra4t1
+        run: ra8-ci eil-fpb-ra4t1
       - name: Publish fpb-ra4t1 HIL ELF(s) to lab artifact store
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         run: >-
@@ -203,7 +203,7 @@ jobs:
   hil-ek-ra8d2:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: [eil-ek-ra8d2]
-    runs-on: [self-hosted, ra8ci-hil]
+    runs-on: [self-hosted, ra8-ci-hil]
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
@@ -224,7 +224,7 @@ jobs:
   hil-fpb-ra8e1:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: [eil-fpb-ra8e1]
-    runs-on: [self-hosted, ra8ci-hil]
+    runs-on: [self-hosted, ra8-ci-hil]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
@@ -245,7 +245,7 @@ jobs:
   hil-fpb-ra4t1:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: [eil-fpb-ra4t1]
-    runs-on: [self-hosted, ra8ci-hil]
+    runs-on: [self-hosted, ra8-ci-hil]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7

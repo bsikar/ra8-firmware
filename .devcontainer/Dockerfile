@@ -141,7 +141,7 @@ RUN apt-get update \
 # is formatted to it). Ubuntu 26.04 ships a different default,
 # so the gate suite's format gate would be unfaithful without
 # it. Pulled from the official LLVM apt repository for resolute. If LLVM 22 ever
-# disappears from the snapshot mirror, the ra8ci runner falls back to the highest
+# disappears from the snapshot mirror, the ra8-ci runner falls back to the highest
 # clang-format-NN present and prints a clear warning rather than skipping.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends gnupg \
@@ -204,7 +204,7 @@ ENV PYTHONDONTWRITEBYTECODE="1" \
 # it each the gate suite recompiles the whole tree from scratch, which on the shared
 # verification box means several agents doing that simultaneously on 12 cores.
 #
-# The cache itself is a bind-mounted host directory (the ra8ci runner mounts it at
+# The cache itself is a bind-mounted host directory (the ra8-ci runner mounts it at
 # /ccache and sets CCACHE_DIR), so hits survive the container being --rm'd and
 # are shared across agents. CCACHE_BASEDIR + CCACHE_NOHASHDIR, also set by
 # ci.sh, are what let a snapshot at a fresh mktemp path still hit entries

@@ -4,7 +4,7 @@
 # SHEBANG-SECURITY: -p blocks BASH_ENV and exported-function startup injection.
 #
 # Self-hosted HIL ELF artifact publish/fetch client with SHA-256 verification
-# and collision-free path-encoded artifact keys backed by BenchCI control plane.
+# and collision-free path-encoded artifact keys backed by ra8-ci control plane.
 
 if [[ "$-" == *p* ]]; then
   unset -v BASH_ENV ENV
@@ -74,10 +74,10 @@ Options:
   --board <id>          Target board (ek-ra8d2, fpb-ra8e1, fpb-ra4t1)
   --run-id <id>         Workflow run identifier
   --sha <sha>           Commit SHA (7-64 hex chars)
-  --repo <owner/repo>   Repository (default: RA8_HIL_ARTIFACTS_REPO, GITHUB_REPOSITORY, or bsikar/ra8-firmware)
+  --repo <owner/repo>   Repository (default: RA8_CI_HIL_ARTIFACTS_REPO, GITHUB_REPOSITORY, or bsikar/ra8-firmware)
   --config <path>       Path to ci-config.json (default: ci/ci-config.json)
   --repo-root <path>    Repository root (default: repo root)
-  --url <base_url>      BenchCI base URL (default: RA8_HIL_ARTIFACTS_URL or RA8CI_SERVER_URL)
+  --url <base_url>      ra8-ci base URL (default: RA8_CI_HIL_ARTIFACTS_URL or RA8_CI_SERVER_URL)
   --dest-dir <dir>      Destination directory for fetch (default: .hil-artifact)
   --out-manifest <path> Write resolved hil-manifest.json to path
 EOF
@@ -117,10 +117,10 @@ run_curl_with_auth() {
   local cacert="" cert="" key="" token_file="" token=""
   local -a tls_args=()
 
-  cacert="${RA8_HIL_ARTIFACTS_CACERT:-${RA8CI_SERVER_CA:-}}"
-  cert="${RA8_HIL_ARTIFACTS_CERT:-${RA8CI_CLIENT_CERT:-}}"
-  key="${RA8_HIL_ARTIFACTS_KEY:-${RA8CI_CLIENT_KEY:-}}"
-  token_file="${RA8_HIL_ARTIFACTS_TOKEN_FILE:-}"
+  cacert="${RA8_CI_HIL_ARTIFACTS_CACERT:-${RA8_CI_SERVER_CA:-}}"
+  cert="${RA8_CI_HIL_ARTIFACTS_CERT:-${RA8_CI_CLIENT_CERT:-}}"
+  key="${RA8_CI_HIL_ARTIFACTS_KEY:-${RA8_CI_CLIENT_KEY:-}}"
+  token_file="${RA8_CI_HIL_ARTIFACTS_TOKEN_FILE:-}"
 
   [ -n "$cacert" ] && tls_args+=(--cacert "$cacert")
 
@@ -151,14 +151,14 @@ discover_hil_base_url() {
   local explicit="${1:-}" repo_slug="$2" candidate=""
   if [ -n "$explicit" ]; then
     candidate="${explicit%/}"
-  elif [ -n "${RA8_HIL_ARTIFACTS_URL:-}" ]; then
-    candidate="${RA8_HIL_ARTIFACTS_URL%/}"
-  elif [ -n "${RA8CI_SERVER_URL:-}" ]; then
-    candidate="${RA8CI_SERVER_URL%/}"
+  elif [ -n "${RA8_CI_HIL_ARTIFACTS_URL:-}" ]; then
+    candidate="${RA8_CI_HIL_ARTIFACTS_URL%/}"
+  elif [ -n "${RA8_CI_SERVER_URL:-}" ]; then
+    candidate="${RA8_CI_SERVER_URL%/}"
   fi
 
   if [ -z "$candidate" ]; then
-    printf 'artifact_store.sh: unable to determine BenchCI URL (set RA8_HIL_ARTIFACTS_URL or RA8CI_SERVER_URL)\n' >&2
+    printf 'artifact_store.sh: unable to determine ra8-ci URL (set RA8_CI_HIL_ARTIFACTS_URL or RA8_CI_SERVER_URL)\n' >&2
     return 1
   fi
 
@@ -548,16 +548,16 @@ PY
   local run_id="12345" sha="0123456789abcdef" repo_slug="bsikar/ra8-firmware"
 
   # 1. Publish two colliding-basename ELFs with token file auth.
-  RA8_HIL_ARTIFACTS_TOKEN_FILE="$token_file" "$0" publish \
+  RA8_CI_HIL_ARTIFACTS_TOKEN_FILE="$token_file" "$0" publish \
     --board ek-ra8d2 --repo "$repo_slug" --run-id "$run_id" --sha "$sha" \
     --config "$cfg" --repo-root "$repo" --url "$url"
 
   # Verify hil-manifest.json was uploaded last under /v1/hil-artifacts/...
   [ "$(tail -n 1 "$put_log")" = "v1/hil-artifacts/${repo_slug}/ek-ra8d2/${run_id}/${sha}/hil-manifest.json" ]
 
-  # 2. Fetch via RA8CI_SERVER_URL fallback and verify both ELFs arrived cleanly.
+  # 2. Fetch via RA8_CI_SERVER_URL fallback and verify both ELFs arrived cleanly.
   local fetch_dir="${tmp_dir}/fetched"
-  RA8CI_SERVER_URL="$url" "$0" fetch \
+  RA8_CI_SERVER_URL="$url" "$0" fetch \
     --board ek-ra8d2 --repo "$repo_slug" --run-id "$run_id" --sha "$sha" \
     --dest-dir "$fetch_dir"
 
@@ -574,7 +574,7 @@ PY
   local first_elf
   first_elf="$(find "${store}/v1/hil-artifacts/${repo_slug}/ek-ra8d2/${run_id}/${sha}" -name '*.elf' | head -n 1)"
   printf 'TAMPERED\n' >"$first_elf"
-  if RA8CI_SERVER_URL="$url" "$0" fetch \
+  if RA8_CI_SERVER_URL="$url" "$0" fetch \
     --board ek-ra8d2 --repo "$repo_slug" --run-id "$run_id" --sha "$sha" \
     --dest-dir "${tmp_dir}/fetched_bad" >/dev/null 2>&1; then
     echo "FAIL: tampered ELF should have failed SHA-256 verification" >&2
@@ -583,14 +583,14 @@ PY
 
   # 4. Missing local ELF on publish -> must fail closed.
   rm -f "${repo}/examples/a/blink/build/blink.elf"
-  if RA8_HIL_ARTIFACTS_TOKEN_FILE="$token_file" "$0" publish \
+  if RA8_CI_HIL_ARTIFACTS_TOKEN_FILE="$token_file" "$0" publish \
     --board ek-ra8d2 --repo "$repo_slug" --run-id "$run_id" --sha "$sha" \
     --config "$cfg" --repo-root "$repo" --url "$url" >/dev/null 2>&1; then
     echo "FAIL: missing local ELF should have failed publish" >&2
     return 1
   fi
 
-  echo "artifact_store.sh --selftest: PASS (benchci route, token auth, fallback URL, verified fetch, tamper reject)"
+  echo "artifact_store.sh --selftest: PASS (ra8-ci route, token auth, fallback URL, verified fetch, tamper reject)"
 }
 
 if [ "${1:-}" = "--selftest" ]; then
@@ -612,7 +612,7 @@ shift
 board=""
 run_id=""
 sha=""
-repo_slug="${RA8_HIL_ARTIFACTS_REPO:-${GITHUB_REPOSITORY:-bsikar/ra8-firmware}}"
+repo_slug="${RA8_CI_HIL_ARTIFACTS_REPO:-${GITHUB_REPOSITORY:-bsikar/ra8-firmware}}"
 cfg_path="${ROOT}/ci/ci-config.json"
 repo_root="${ROOT}"
 explicit_url=""

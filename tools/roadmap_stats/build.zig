@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Build graph for the `roadmap_stats` host tool (RA8FW-335). One executable,
-//! plus the test step `check_zig.py --test` (bsikar/ra8ci) runs: the parser
+//! plus the test step `check_zig.py --test` (bsikar/ra8-ci) runs: the parser
 //! and renderer quirks, and the exit-status contract
 //! `scripts/builders/roadmap_stats.sh` passes through.
 
