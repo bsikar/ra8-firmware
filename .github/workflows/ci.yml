@@ -61,36 +61,13 @@ jobs:
   build-cross:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ra8ci-linux
-    timeout-minutes: 180
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
         with:
           submodules: recursive
-      - run: benchci build-cross
-      - name: Build Rust HIL target (ra8_box_pair_rs)
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        run: just apps::build ek_ra8d2::hw_validated::hil::ra8_box_pair_rs
-      - name: Publish ek-ra8d2 HIL ELF(s) to lab artifact store
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        run: >-
-          /bin/bash -p scripts/hil/artifact_store.sh publish
-          --board ek-ra8d2
-          --run-id "${GITHUB_RUN_ID}"
-          --sha "${GITHUB_SHA}"
-      - name: Publish fpb-ra8e1 HIL ELF(s) to lab artifact store
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        run: >-
-          /bin/bash -p scripts/hil/artifact_store.sh publish
-          --board fpb-ra8e1
-          --run-id "${GITHUB_RUN_ID}"
-          --sha "${GITHUB_SHA}"
-      - name: Publish fpb-ra4t1 HIL ELF(s) to lab artifact store
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        run: >-
-          /bin/bash -p scripts/hil/artifact_store.sh publish
-          --board fpb-ra4t1
-          --run-id "${GITHUB_RUN_ID}"
-          --sha "${GITHUB_SHA}"
+      - name: Build non-EIL/HIL cross-build remainder
+        run: /bin/bash -p scripts/ci/run_main_build_cross.sh
 
   test-suites:
     if: >-
@@ -142,8 +119,11 @@ jobs:
         env:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: /bin/bash -p scripts/ci/run_affected_gate.sh eil-ek-ra8d2 "$PR_BASE_SHA"
-      - if: github.event_name != 'pull_request'
+      - if: github.event_name != 'pull_request' && github.ref != 'refs/heads/main'
         run: benchci eil-ek-ra8d2
+      - name: Build ek-ra8d2 EIL+HIL union, run EIL, and publish HIL ELFs
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: /bin/bash -p scripts/ci/run_main_eil_ek_ra8d2.sh
       - name: Clear workflow_dispatch emulator overrides
         if: always() && github.event_name == 'workflow_dispatch'
         run: /bin/bash -p scripts/emu/resolve_emulator.sh --clear-override
@@ -173,6 +153,13 @@ jobs:
         run: /bin/bash -p scripts/ci/run_affected_gate.sh eil-fpb-ra8e1 "$PR_BASE_SHA"
       - if: github.event_name != 'pull_request'
         run: benchci eil-fpb-ra8e1
+      - name: Publish fpb-ra8e1 HIL ELF(s) to lab artifact store
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: >-
+          /bin/bash -p scripts/hil/artifact_store.sh publish
+          --board fpb-ra8e1
+          --run-id "${GITHUB_RUN_ID}"
+          --sha "${GITHUB_SHA}"
       - name: Clear workflow_dispatch emulator overrides
         if: always() && github.event_name == 'workflow_dispatch'
         run: /bin/bash -p scripts/emu/resolve_emulator.sh --clear-override
@@ -202,13 +189,20 @@ jobs:
         run: /bin/bash -p scripts/ci/run_affected_gate.sh eil-fpb-ra4t1 "$PR_BASE_SHA"
       - if: github.event_name != 'pull_request'
         run: benchci eil-fpb-ra4t1
+      - name: Publish fpb-ra4t1 HIL ELF(s) to lab artifact store
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: >-
+          /bin/bash -p scripts/hil/artifact_store.sh publish
+          --board fpb-ra4t1
+          --run-id "${GITHUB_RUN_ID}"
+          --sha "${GITHUB_SHA}"
       - name: Clear workflow_dispatch emulator overrides
         if: always() && github.event_name == 'workflow_dispatch'
         run: /bin/bash -p scripts/emu/resolve_emulator.sh --clear-override
 
   hil-ek-ra8d2:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    needs: [build-cross, eil-ek-ra8d2]
+    needs: [eil-ek-ra8d2]
     runs-on: [self-hosted, ra8ci-hil]
     timeout-minutes: 90
     steps:
@@ -229,7 +223,7 @@ jobs:
 
   hil-fpb-ra8e1:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    needs: [build-cross, eil-fpb-ra8e1]
+    needs: [eil-fpb-ra8e1]
     runs-on: [self-hosted, ra8ci-hil]
     timeout-minutes: 30
     steps:
@@ -250,7 +244,7 @@ jobs:
 
   hil-fpb-ra4t1:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    needs: [build-cross, eil-fpb-ra4t1]
+    needs: [eil-fpb-ra4t1]
     runs-on: [self-hosted, ra8ci-hil]
     timeout-minutes: 30
     steps:

@@ -301,6 +301,7 @@ smoke_app_dir() {
 smoke_build_app() {
   local app="$1"
   local app_dir=""
+  local is_dualcore_itm=0
   printf '  %-24s ' "$app"
   if ! app_dir="$(smoke_app_dir "$app")" || [ -z "$app_dir" ]; then
     echo "APP NOT FOUND"
@@ -310,14 +311,17 @@ smoke_build_app() {
   app_build=(/bin/bash -p "$ROOT/scripts/dev/run_just.sh" apps::build "$app")
   case " $dualcore_itm_apps " in
     *" $app "*)
+      is_dualcore_itm=1
       rm -rf "$app_dir/build"
       app_build=(/bin/bash -p "$ROOT/scripts/dev/run_just.sh" apps::build "$app" Debug)
       ;;
   esac
-  if ! "${app_build[@]}" >"/tmp/smoke_build_$app.log" 2>&1; then
-    echo "BUILD FAIL (see /tmp/smoke_build_$app.log)"
-    fail=1
-    return 1
+  if [ "${smoke_skip_build:-0}" -ne 1 ] || [ "$is_dualcore_itm" -eq 1 ]; then
+    if ! "${app_build[@]}" >"/tmp/smoke_build_$app.log" 2>&1; then
+      echo "BUILD FAIL (see /tmp/smoke_build_$app.log)"
+      fail=1
+      return 1
+    fi
   fi
   elf="$app_dir/build/$app.elf"
   if [ ! -f "$elf" ]; then

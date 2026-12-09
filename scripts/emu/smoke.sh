@@ -74,7 +74,9 @@ smoke_run_single_target() {
   local target="$1" app_spec="$2" elf_path="$3" expected_cpuid="$4"
   local app_name="${app_spec##*::}" out
   smoke_current_app="$app_name"
-  just apps::build "$app_spec" </dev/null >/dev/null
+  if [ "${smoke_skip_build:-0}" -ne 1 ]; then
+    just apps::build "$app_spec" </dev/null >/dev/null
+  fi
   if [ ! -f "$elf_path" ]; then
     echo "FATAL: expected ELF missing for $target: $elf_path" >&2
     return 1
@@ -267,6 +269,74 @@ if [ "${1:-}" = "--selftest" ]; then
     sel_fail=1
   fi
 
+  skip_build_ok=0
+  (
+    set +e
+    probe_dir="$(mktemp -d)"
+    mkdir -p "$probe_dir/build"
+    : >"$probe_dir/build/probe_app.elf"
+    smoke_app_dir() { echo "$probe_dir"; }
+    emu_extra_args() { echo ""; }
+    smoke_skip_build=1
+    RA8_JUST=/bin/false smoke_build_app "probe_app" >/dev/null 2>&1
+    rc=$?
+    rm -rf "$probe_dir"
+    exit "$rc"
+  ) && skip_build_ok=1
+  if [ "$skip_build_ok" -ne 1 ]; then
+    echo "  FAIL --skip-build rebuilt or rejected a prebuilt ELF"
+    sel_fail=1
+  fi
+
+  skip_missing_rc=0
+  (
+    set +e
+    probe_dir="$(mktemp -d)"
+    smoke_app_dir() { echo "$probe_dir"; }
+    emu_extra_args() { echo ""; }
+    smoke_skip_build=1
+    RA8_JUST=/bin/false smoke_build_app "probe_app" >/dev/null 2>&1
+    rc=$?
+    rm -rf "$probe_dir"
+    exit "$rc"
+  ) || skip_missing_rc=$?
+  if [ "$skip_missing_rc" -eq 0 ]; then
+    echo "  FAIL --skip-build accepted a missing prebuilt ELF"
+    sel_fail=1
+  fi
+
+  skip_dc_marker="$(mktemp)"
+  rm -f "$skip_dc_marker"
+  skip_dc_ok=0
+  (
+    set +e
+    probe_dir="$(mktemp -d)"
+    fake_just="$probe_dir/just"
+    cat >"$fake_just" <<EOF
+#!/bin/sh
+: >"$skip_dc_marker"
+mkdir -p "$probe_dir/build"
+: >"$probe_dir/build/probe_app.elf"
+exit 0
+EOF
+    chmod +x "$fake_just"
+    mkdir -p "$probe_dir/build"
+    : >"$probe_dir/build/probe_app.elf"
+    smoke_app_dir() { echo "$probe_dir"; }
+    emu_extra_args() { echo ""; }
+    dualcore_itm_apps="probe_app"
+    smoke_skip_build=1
+    RA8_JUST="$fake_just" smoke_build_app "probe_app" >/dev/null 2>&1
+    rc=$?
+    rm -rf "$probe_dir"
+    exit "$rc"
+  ) && [ -f "$skip_dc_marker" ] && skip_dc_ok=1
+  rm -f "$skip_dc_marker"
+  if [ "$skip_dc_ok" -ne 1 ]; then
+    echo "  FAIL --skip-build did not rebuild dualcore_itm_apps in Debug"
+    sel_fail=1
+  fi
+
   if [ "$sel_fail" -ne 0 ]; then
     echo "smoke.sh: --selftest FAILED"
     exit 1
@@ -278,10 +348,15 @@ if [ "${1:-}" = "--selftest" ]; then
   exit 0
 fi
 
+smoke_skip_build=0
 smoke_target="ek-ra8d2"
 parsed_apps=()
 while [ "$#" -gt 0 ]; do
   case "$1" in
+    --skip-build)
+      smoke_skip_build=1
+      shift
+      ;;
     --target)
       if [ "$#" -lt 2 ]; then
         echo "FATAL: --target requires an argument (ek-ra8d2|fpb-ra8e1|fpb-ra4t1)" >&2

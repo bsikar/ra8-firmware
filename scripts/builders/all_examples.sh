@@ -292,7 +292,9 @@ export LOG_DIR STATUS_DIR REPO_ROOT BUILD_TYPE
 # ZIG_GLOBAL_CACHE_DIR, untouched by `zig fetch`), and THEN pre-warm CMake's
 # root build.zig.zon tarballs into the isolated CMake Zig cache so `zig build`
 # on `.lazy = true` GitHub archives never hits Zig 0.17 p/<hash>.tar.gz mismatches.
-if ((!selected_mode)); then
+# RA8_PREWARM=1 enables serial pre-warming for large --selected/--selected0
+# batches so concurrent workers never race on Zig package fetches.
+if ((!selected_mode)) || [ "${RA8_PREWARM:-0}" = "1" ]; then
   zig_bin="${RA8_ZIG:-zig}"
   if ! command -v "$zig_bin" >/dev/null 2>&1; then
     # shellcheck source=scripts/builders/find_tools.sh
