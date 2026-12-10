@@ -55,7 +55,7 @@ def expected_display(
     path: Path, size: int, cps: list[int], stroke: int
 ) -> tuple[int, int, list[GlyphRow]]:
     """Render expected display atlas glyph metrics and 2-bit masks via Pillow."""
-    font = ImageFont.truetype(str(path), size)
+    font = ImageFont.truetype(str(path), size, layout_engine=ImageFont.Layout.BASIC)
     ascent, descent = font.getmetrics()
     ascent += stroke
     descent += stroke
@@ -81,7 +81,9 @@ def expected_display(
 
 def expected_literata() -> tuple[int, int, list[GlyphRow]]:
     """Render expected Literata atlas glyph metrics and 2-bit masks via Pillow."""
-    font = ImageFont.truetype(str(literata_atlas.FONT), literata_atlas.PIXEL_SIZE)
+    font = ImageFont.truetype(
+        str(literata_atlas.FONT), literata_atlas.PIXEL_SIZE, layout_engine=ImageFont.Layout.BASIC
+    )
     ascent, descent = font.getmetrics()
     rows: list[GlyphRow] = []
     for cp in literata_atlas.codepoints():

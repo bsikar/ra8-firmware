@@ -65,7 +65,7 @@ def packed_coverage(values: bytes) -> bytes:
 
 def make_atlas(font_path: Path, pixel_size: int, codepoints_: list[int], stroke: int) -> bytes:
     """Rasterize one font/size/stroke display atlas in R8LA v2 format."""
-    font = ImageFont.truetype(str(font_path), pixel_size)
+    font = ImageFont.truetype(str(font_path), pixel_size, layout_engine=ImageFont.Layout.BASIC)
     ascent, descent = font.getmetrics()
     ascent += stroke
     descent += stroke

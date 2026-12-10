@@ -42,7 +42,7 @@ def packed_coverage(values: bytes) -> bytes:
 
 def generate() -> bytes:
     """Rasterize the Literata font glyphs into the binary R8LA v2 atlas."""
-    font = ImageFont.truetype(str(FONT), PIXEL_SIZE)
+    font = ImageFont.truetype(str(FONT), PIXEL_SIZE, layout_engine=ImageFont.Layout.BASIC)
     ascent, descent = font.getmetrics()
     glyphs: list[tuple[int, int, int, int, int, int, int]] = []
     pixels = bytearray()
