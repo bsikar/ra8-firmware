@@ -57,16 +57,12 @@ run app="ereader_ui":
         tools/ra8_emulator/zig-out/bin/ra8_emulator "$build_dir/ra8d2-ereader.elf" --ns "$build_dir/ra8d2-ereader_ns.elf"
     elif [ "$app_name" = "dualcore_mailbox" ]; then
         dir="$(python3 scripts/dev/ra8_apps.py dir dualcore_mailbox)"
-        build_dir="$dir/build-emu"
-        cmake -S "$dir" -B "$build_dir" -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-ra8d2.cmake -DCMAKE_BUILD_TYPE=Debug -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
-        cmake --build "$build_dir" -j
-        tools/ra8_emulator/zig-out/bin/ra8_emulator "$build_dir/dualcore_mailbox.elf"
+        "{{ just_executable() }}" apps::build dualcore_mailbox Debug
+        tools/ra8_emulator/zig-out/bin/ra8_emulator "$dir/build/dualcore_mailbox.elf"
     elif [ "$app_name" = "tz_threadx_demo" ]; then
         dir="$(python3 scripts/dev/ra8_apps.py dir tz_threadx_demo)"
-        build_dir="$dir/build-emu"
-        cmake -S "$dir" -B "$build_dir" -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-ra8d2.cmake -DCMAKE_BUILD_TYPE=Debug -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
-        cmake --build "$build_dir" -j
-        tools/ra8_emulator/zig-out/bin/ra8_emulator "$build_dir/tz_threadx_demo.elf" --ns "$build_dir/tz_threadx_demo_ns.elf"
+        "{{ just_executable() }}" apps::build tz_threadx_demo Debug
+        tools/ra8_emulator/zig-out/bin/ra8_emulator "$dir/build/tz_threadx_demo.elf" --ns "$dir/build/tz_threadx_demo_ns.elf"
     else
         dir="$(python3 scripts/dev/ra8_apps.py dir "{{ app }}")"
         "{{ just_executable() }}" apps::build "{{ app }}"

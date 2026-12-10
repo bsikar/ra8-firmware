@@ -310,7 +310,73 @@ pub const usbx = Middleware{
     .app_include_dirs = &.{"port/usbx/inc"},
 };
 
-const known = [_]Middleware{ threadx, threadx_ns, usbx };
+/// Eclipse LevelX NOR wear-levelling in standalone (no-ThreadX) mode.
+pub const levelx_standalone = Middleware{
+    .name = "levelx_standalone",
+    .soup_c_dirs = &.{},
+    .soup_asm_dirs = &.{},
+    .replaced_basenames = &.{},
+    .project_sources = &.{},
+    .private_include_dirs = &.{},
+    .public_include_dirs = &.{},
+    .soup_c_globs = &.{.{
+        .dir = "pkg:levelx/common/src",
+        .prefixes = &.{"lx_nor_"},
+        .excluded_prefixes = &.{"lx_nor_flash_simulator.c"},
+    }},
+    .public_system_include_dirs = &.{"pkg:levelx/common/inc"},
+    .public_defines = &.{"-DLX_STANDALONE_ENABLE"},
+    .link_options = &.{},
+    .link_objects = true,
+};
+
+/// Eclipse LevelX NOR wear-levelling over ThreadX and the ra8_xspi bridge.
+pub const levelx = Middleware{
+    .name = "levelx",
+    .soup_c_dirs = &.{},
+    .soup_asm_dirs = &.{},
+    .replaced_basenames = &.{},
+    .project_sources = &.{},
+    .private_include_dirs = &.{},
+    .public_include_dirs = &.{},
+    .soup_c_globs = &.{.{
+        .dir = "pkg:levelx/common/src",
+        .prefixes = &.{"lx_nor_"},
+        .excluded_prefixes = &.{"lx_nor_flash_simulator.c"},
+    }},
+    .public_system_include_dirs = &.{"pkg:levelx/common/inc"},
+    .public_defines = &.{},
+    .link_options = &.{},
+    .requires = &.{"threadx"},
+    .link_objects = true,
+    .app_sources = &.{"port/levelx/src/lx_nor_driver_ra8_xspi.c"},
+    .app_include_dirs = &.{"port/levelx/inc"},
+};
+
+/// Eclipse NetX Duo core TCP/IP stack over ThreadX and the ra8_eth driver.
+pub const netxduo = Middleware{
+    .name = "netxduo",
+    .soup_c_dirs = &.{"pkg:netxduo/common/src"},
+    .soup_asm_dirs = &.{},
+    .replaced_basenames = &.{},
+    .project_sources = &.{},
+    .private_include_dirs = &.{},
+    .public_include_dirs = &.{},
+    .public_system_include_dirs = &.{
+        "pkg:netxduo/common/inc",
+        "pkg:netxduo/crypto_libraries/inc",
+        "pkg:netxduo/nx_secure/inc",
+        "pkg:netxduo/ports/cortex_m85/gnu/inc",
+    },
+    .public_defines = &.{},
+    .link_options = &.{},
+    .requires = &.{"threadx"},
+    .link_objects = true,
+    .app_sources = &.{"port/netxduo/src/nx_ether_driver_ra8_eth.c"},
+    .app_include_dirs = &.{"port/netxduo/inc"},
+};
+
+const known = [_]Middleware{ threadx, threadx_ns, usbx, levelx_standalone, levelx, netxduo };
 
 /// The middleware record for one `USES` entry, or null when the graph does not
 /// know it yet. An app naming an unknown middleware is a build error rather

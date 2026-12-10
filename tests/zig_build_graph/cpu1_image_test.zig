@@ -198,7 +198,7 @@ test "a CPU1 image with no middleware keeps exactly its old flags and path" {
     const a = arena.allocator();
     for (graph.cross_apps) |app| {
         const image = app.cpu1 orelse continue;
-        if (image.uses.len != 0) continue;
+        if (image.uses.len != 0 or image.extra_defines.len != 0) continue;
         const view = cpu1.App{ .name = app.name, .dir = app.dir, .board = app.board };
         const global = &[_][]const u8{ "-mcpu=cortex-m85", "-O0" };
         try std.testing.expectEqualDeep(cpu1.compileFlags(a, global), cpu1.unitFlags(a, image, global));
@@ -325,19 +325,25 @@ test "the RA8P1 ping-pong pair links CPU1 from the RA8P1 board layer (RA8FW-496)
     try std.testing.expect(found);
 }
 
-test "only cpu1_pingpong_ipc's M33 image links a Zig library beyond ra8_core (RA8FW-572)" {
-    var found = false;
+test "only cpu1_pingpong_ipc and ereader_m33 link M33 Zig libraries beyond ra8_core" {
+    var found_ipc = false;
+    var found_ereader = false;
     for (graph.cross_apps) |app| {
         const image = app.cpu1 orelse continue;
-        if (!std.mem.eql(u8, app.name, "cpu1_pingpong_ipc")) {
+        if (std.mem.eql(u8, app.name, "cpu1_pingpong_ipc")) {
+            found_ipc = true;
+            try std.testing.expectEqual(@as(usize, 1), image.zig_libraries.len);
+            try std.testing.expectEqualStrings("ra8_hal", image.zig_libraries[0]);
+        } else if (std.mem.eql(u8, app.name, "ereader_m33")) {
+            found_ereader = true;
+            try std.testing.expectEqual(@as(usize, 1), image.zig_libraries.len);
+            try std.testing.expectEqualStrings("ra8_gfx", image.zig_libraries[0]);
+        } else {
             try std.testing.expectEqual(@as(usize, 0), image.zig_libraries.len);
-            continue;
         }
-        found = true;
-        try std.testing.expectEqual(@as(usize, 1), image.zig_libraries.len);
-        try std.testing.expectEqualStrings("ra8_hal", image.zig_libraries[0]);
     }
-    try std.testing.expect(found);
+    try std.testing.expect(found_ipc);
+    try std.testing.expect(found_ereader);
 }
 
 test "pure-Zig dual-core CPU1 image imports ra8_rpc without TXM C-ABI flags" {

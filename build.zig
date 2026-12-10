@@ -262,14 +262,10 @@ pub fn build(b: *std.Build) void {
         "ra8: -Dbuild-type={s} is not a configuration this graph declares; it knows {s}",
         .{ build_type_name, build_type.names(b.allocator) },
     );
-    const production_build = b.option(
-        bool,
-        "production-build",
-        "Arm ship-only guards (-DRA8_PRODUCTION_BUILD) and require RelWithDebInfo or Release",
-    ) orelse false;
-    if (build_type.validateProductionBuild(production_build, selected)) |reason| {
-        std.debug.panic("{s}", .{reason});
-    }
+    const app_filter = b.option([]const u8, "app", "Build only the named firmware app in arm/rust-arm");
+    const suite_filter = b.option([]const u8, "suite", "Run only the named C host suite in test-c");
+    const production_build = b.option(bool, "production-build", "Arm ship-only guards (-DRA8_PRODUCTION_BUILD) and require RelWithDebInfo or Release") orelse false;
+    if (build_type.validateProductionBuild(production_build, selected)) |reason| std.debug.panic("{s}", .{reason});
     arm = build_type.globalsWithProduction(b.allocator, selected, cross_image.base(), production_build);
 
     const test_step = b.step("test", "Build and run the whole migrated-library slice");
@@ -412,7 +408,11 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     }).artifact("jof").getEmittedIncludeTree();
 
+    var matched_suite = false;
     for (slice) |member| {
+        const suite_stem = std.fs.path.stem(member.c_suite_path);
+        const include_c_suite = if (suite_filter) |wanted| std.mem.eql(u8, wanted, suite_stem) else true;
+        if (suite_filter != null and include_c_suite) matched_suite = true;
         const dependency = if (std.mem.eql(u8, member.dependency_name, "ra8_epd_cal"))
             b.dependency(member.dependency_name, .{
                 .target = target,
@@ -427,10 +427,9 @@ pub fn build(b: *std.Build) void {
         const archive = dependency.artifact(member.artifact_name);
         b.installArtifact(archive);
 
-        // The library's own `test` step, reached through the dependency graph
-        // rather than through a second `zig build` process the way
-        // tests/cmake/zig_library.cmake has to do it.
+        // The library's own `test` step, reached through the dependency graph.
         zig_test_step.dependOn(&dependency.builder.top_level_steps.get("test").?.step);
+        if (!include_c_suite) continue;
 
         const suite_module = b.createModule(.{
             .target = target,
@@ -501,34 +500,24 @@ pub fn build(b: *std.Build) void {
         run_suite.expectExitCode(0);
         c_test_step.dependOn(&run_suite.step);
     }
+    if (suite_filter != null and !matched_suite) {
+        c_test_step.dependOn(&b.addFail(b.fmt("ra8: -Dsuite={s} is not in the C host suite table", .{suite_filter.?})).step);
+    }
 
-    const soup_step = b.step(
-        "test-soup",
-        "Compile the vendored third-party C (xz-embedded) and run its C suite",
-    );
+    const soup_step = b.step("test-soup", "Compile the vendored third-party C (xz-embedded) and run its C suite");
     vendored_soup.addSuite(b, soup_step, target, optimize);
     test_step.dependOn(soup_step);
 
-    const netxduo_host_step = b.step(
-        "netxduo-host",
-        "Compile the vendored ThreadX Linux port and NetX Duo and run the ra8_ipif host harness",
-    );
+    const netxduo_host_step = b.step("netxduo-host", "Compile the vendored ThreadX Linux port and NetX Duo and run the ra8_ipif host harness");
     netxduo_host.add(b, netxduo_host_step, target, optimize);
     test_step.dependOn(netxduo_host_step);
 
-    const arm_step = b.step("arm", b.fmt(
-        "Cross-build {d} example apps for RA8D2 and RA8P1 (Cortex-M85)",
-        .{cross_apps.len},
-    ));
-    cross_image.addCrossBuild(b, arm_step, arm);
+    const arm_step = b.step("arm", b.fmt("Cross-build {d} example apps for RA8D2 and RA8P1 (Cortex-M85)", .{cross_apps.len}));
+    cross_image.addCrossBuild(b, arm_step, arm, app_filter);
 
-    const rust_lib_dir = b.option(
-        []const u8,
-        "rust-lib-dir",
-        "Directory containing prebuilt Rust static archives for rust-arm (defaults to invoking cargo)",
-    );
+    const rust_lib_dir = b.option([]const u8, "rust-lib-dir", "Directory containing prebuilt Rust static archives for rust-arm (defaults to invoking cargo)");
     const rust_arm_step = b.step("rust-arm", rust_apps.step_description);
-    rust_apps.addRustCrossBuild(b, rust_arm_step, arm, rust_lib_dir);
+    rust_apps.addRustCrossBuild(b, rust_arm_step, arm, rust_lib_dir, app_filter);
 
     const threadx_m33_step = b.step("threadx-m33", cpu1_threadx.step_description);
     cross_image.addThreadxM33(b, threadx_m33_step, arm);
@@ -918,6 +907,7 @@ fn compileDbEntries(b: *std.Build) []const compile_db.Entry {
             var app_sources: std.ArrayList([]const u8) = .empty;
             app_sources.appendSlice(b.allocator, cross_sources.crossSources(b, app)) catch @panic("OOM");
             app_sources.appendSlice(b.allocator, middleware.appSources(b.allocator, middlewares)) catch @panic("OOM");
+            app_sources.appendSlice(b.allocator, app.local.extra_sources) catch @panic("OOM");
             for (app_sources.items) |source| {
                 candidates.append(b.allocator, .{
                     .file = source,

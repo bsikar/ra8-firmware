@@ -18,12 +18,53 @@ run name="":
         echo "Usage: just tests::local::run <name|all>" >&2
         exit 2
     fi
-    "{{ just_executable() }}" tests::build
 
     REGEX="{{ name }}"
 
     # Allow users to pass namespaced targets (e.g. hal::test_ra8_adc) by stripping the prefix
     REGEX="${REGEX##*::}"
+
+    if [ "${REGEX}" = "zig" ]; then
+        "{{ just_executable() }}" zig::test
+        exit $?
+    elif [ "${REGEX}" = "test_unarch_xz" ]; then
+        "{{ just_executable() }}" zig::test_soup
+        exit $?
+    elif [ "${REGEX}" = "test_abi_fixture" ]; then
+        "{{ just_executable() }}" zig::abi
+        exit $?
+    elif [ "${REGEX}" = "ra8_ipif" ] || [ "${REGEX}" = "netxduo-host" ]; then
+        "{{ just_executable() }}" zig::netxduo-host
+        exit $?
+    fi
+
+    # Dispatch suites owned by the root Zig build graph directly without invoking CMake.
+    if python3 - "${REGEX}" <<'PY_ZIG_SUITE'
+    import pathlib, re, sys
+
+    wanted = sys.argv[1]
+    text = pathlib.Path("build.zig").read_text(encoding="utf-8")
+    for m in re.finditer(r'\.c_suite_path\s*=\s*"([^"]+)"', text):
+        if pathlib.Path(m.group(1)).stem == wanted:
+            raise SystemExit(0)
+    raise SystemExit(1)
+    PY_ZIG_SUITE
+    then
+        "${RA8_ZIG:-zig}" build test-c -Dsuite="${REGEX}"
+        exit $?
+    fi
+
+    if [ "${REGEX}" = "shared" ]; then
+        echo "==> Delegating to apps::shared::test all"
+        "{{ just_executable() }}" apps::shared::test all
+        exit $?
+    elif [ "${REGEX}" = "host" ]; then
+        echo "==> Delegating to apps::test::run all"
+        "{{ just_executable() }}" apps::test::run all
+        exit $?
+    fi
+
+    "{{ just_executable() }}" tests::build
 
     if [ "${REGEX}" = "all" ] || [ "{{ name }}" = "all" ]; then
         bash tests/run_tests.sh
@@ -40,14 +81,6 @@ run name="":
         REGEX="test_ra8_(rsip|psa|secure|tz|key|pin|rot|root_of_trust)"
     elif [ "${REGEX}" = "net" ]; then
         REGEX="test_ra8_(net|layer3|nsc|rmac|tls_net)"
-    elif [ "${REGEX}" = "shared" ]; then
-        echo "==> Delegating to apps::shared::test all"
-        "{{ just_executable() }}" apps::shared::test all
-        exit $?
-    elif [ "${REGEX}" = "host" ]; then
-        echo "==> Delegating to apps::test::run all"
-        "{{ just_executable() }}" apps::test::run all
-        exit $?
     fi
 
     bash tests/run_tests.sh -R "$REGEX"

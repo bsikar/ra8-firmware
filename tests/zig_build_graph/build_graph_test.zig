@@ -921,13 +921,13 @@ test "the NSC set is one decision with three arms, and every app takes one" {
         "examples/ek_ra8d2/hil_needs_revalidation/cpu1_pingpong_ipc/src/main.c",
     ));
     try std.testing.expect(sources.nscIsCompiled(no_nsc_app, "libs/ra8_core/src/ra8_scb.c"));
-    // And only one app in the table takes the NO_NSC arm, so the predicate is
-    // a rule rather than a constant.
+    // Both cpu1_pingpong_ipc and threadx_levelx_demo take the NO_NSC arm, so
+    // the predicate is exercised across distinct app shapes rather than as a constant.
     var excluding: usize = 0;
     for (graph.cross_apps) |app| {
         if (app.no_nsc) excluding += 1;
     }
-    try std.testing.expectEqual(@as(usize, 1), excluding);
+    try std.testing.expectEqual(@as(usize, 2), excluding);
 }
 
 test "excluding the NSC sources does not take their include directory off the path" {
@@ -1001,6 +1001,7 @@ test {
     _ = @import("zig_main_test.zig");
     _ = @import("cross_build_test.zig");
     _ = @import("app_local_test.zig");
+    _ = @import("parity_dispatch_test.zig");
 }
 
 test "a Zig boot unit learns TrustZone and the cache/MPU gates from its app" {

@@ -12,6 +12,7 @@ default:
     @echo ""
     @echo "COMMANDS:"
     @echo "  just tests::build          Build the test suite"
+    @echo "  just tests::zig            Run the root Zig build-graph test suites"
     @echo "  just tests::clean          Clean the test suite build directory"
     @echo "  just tests::ci_scripts     Run CI/HIL configuration and script self-tests"
 
@@ -32,6 +33,10 @@ default:
 
 build:
     bash tests/build_tests.sh
+
+# Run the root Zig build-graph test suites
+zig:
+    "{{ just_executable() }}" zig::test
 
 clean:
     rm -rf tests/build*
