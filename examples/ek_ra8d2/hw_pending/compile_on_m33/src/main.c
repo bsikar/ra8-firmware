@@ -51,6 +51,7 @@
 #include "ra8_ipc.h"
 #include "ra8_isr.h"
 #include "ra8_log.h"
+#include "ra8_sdramc.h"
 
 /** @brief Base of the embedded M33 image / its vector table (MRAM_CPU1). */
 extern uint32_t g_ra8_ls_cpu1_mram_start;
@@ -438,6 +439,12 @@ void main(void)
     ra8_log_info("M85", "IPC wake arm failed -- falling back to bounded poll");
   } else {
     ra8_log_info("M85", "IPC0 receive IRQ armed -- M85 will WFI-idle for the M33");
+  }
+
+  if (ra8_sdramc_init() != k_ra8_ok) {
+    ra8_log_info("M85", "sdramc_init FAILED -- halting");
+    __asm volatile("bkpt #0");
+    park_forever();
   }
 
   ra8_log_info("M85", "releasing Cortex-M33 to run the RABOOK1 emitter ...");
