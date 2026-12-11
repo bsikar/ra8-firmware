@@ -1,0 +1,227 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Brighton Sikarskie
+
+//! Migrated first-party Zig library archives for the host C unit test build.
+//!
+//! Instantiates every Zig library dependency once via `b.dependency(...)` and
+//! builds the vendored protobuf-c / esp-hosted RPC codec soup required by
+//! `ra8_c6link`. Mirrors `tests/cmake/zig_libraries.cmake` and
+//! `tests/cmake/zig_link_order.cmake`.
+
+const std = @import("std");
+
+const ArchiveSpec = struct {
+    dep: []const u8,
+    artifact: []const u8,
+};
+
+/// Standard host Zig archives linked by all `ra8_core_hal`-based host tests.
+/// Multi-artifact packages (`epub`, `unarch`, `compress`) are fetched once and
+/// contribute all of their installed archives.
+const standard_archive_specs = [_]ArchiveSpec{
+    .{ .dep = "ra8_power_profile", .artifact = "ra8_power_profile" },
+    .{ .dep = "ra8_epd_cal", .artifact = "ra8_epd_cal" },
+    .{ .dep = "ra8_touch_cal", .artifact = "ra8_touch_cal" },
+    .{ .dep = "ra8_devcfg", .artifact = "ra8_devcfg" },
+    .{ .dep = "ra8_batt", .artifact = "ra8_batt" },
+    .{ .dep = "ra8_translate", .artifact = "ra8_translate" },
+    .{ .dep = "ra8_ui", .artifact = "ra8_ui" },
+    .{ .dep = "ra8_app", .artifact = "ra8_app" },
+    .{ .dep = "ra8_wdt_supervisor", .artifact = "ra8_wdt_supervisor" },
+    .{ .dep = "ra8_mpu", .artifact = "ra8_mpu" },
+    .{ .dep = "ra8_c6link", .artifact = "ra8_c6link" },
+    .{ .dep = "ra8_net_pal", .artifact = "ra8_net_pal" },
+    .{ .dep = "ra8_lsm6dso", .artifact = "ra8_lsm6dso" },
+    .{ .dep = "ra8_board_ek_ra8d2", .artifact = "ra8_board_ek_ra8d2" },
+    .{ .dep = "ra8_hal", .artifact = "ra8_hal" },
+    .{ .dep = "compress", .artifact = "vfs_compress" },
+    .{ .dep = "compress", .artifact = "compress" },
+    .{ .dep = "ra8_io", .artifact = "ra8_io" },
+    .{ .dep = "ra8_fs", .artifact = "ra8_fs" },
+    .{ .dep = "epub", .artifact = "ra8_epub" },
+    .{ .dep = "epub", .artifact = "ra8_epub_fs" },
+    .{ .dep = "epub", .artifact = "ra8_epub_open" },
+    .{ .dep = "epub", .artifact = "ra8_epub_chapter" },
+    .{ .dep = "epub", .artifact = "ra8_epub_toc" },
+    .{ .dep = "epub", .artifact = "ra8_epub_entry" },
+    .{ .dep = "epub", .artifact = "ra8_epub_xml" },
+    .{ .dep = "epub", .artifact = "ra8_epub_miniz" },
+    .{ .dep = "epub", .artifact = "ra8_epub_img_import" },
+    .{ .dep = "epub", .artifact = "ra8_epub_img_tiles" },
+    .{ .dep = "ra8_usb_pal", .artifact = "ra8_usb_pal" },
+    .{ .dep = "ra8_keyboard", .artifact = "ra8_keyboard" },
+    .{ .dep = "ra8_audio", .artifact = "ra8_audio" },
+    .{ .dep = "ra8_wifi", .artifact = "ra8_wifi" },
+    .{ .dep = "ra8_ov5640", .artifact = "ra8_ov5640" },
+    .{ .dep = "if_ra8_vfs", .artifact = "if_ra8_vfs" },
+    .{ .dep = "ra8_camera", .artifact = "ra8_camera" },
+    .{ .dep = "if", .artifact = "if" },
+    .{ .dep = "if_ra8_cgc", .artifact = "if_ra8_cgc" },
+    .{ .dep = "if_ra8_gpt", .artifact = "if_ra8_gpt" },
+    .{ .dep = "ra8_ftl", .artifact = "ra8_ftl" },
+    .{ .dep = "ra8_sdmmc_spi", .artifact = "ra8_sdmmc_spi" },
+    .{ .dep = "ra8_display_pal", .artifact = "ra8_display_pal" },
+    .{ .dep = "ra8_ota", .artifact = "ra8_ota" },
+    .{ .dep = "ra8_tz_secure_boot", .artifact = "ra8_tz_secure_boot" },
+    .{ .dep = "ra8_rot", .artifact = "ra8_rot" },
+    .{ .dep = "ra8_dfu", .artifact = "ra8_dfu_boot" },
+    .{ .dep = "ra8_camera_io", .artifact = "ra8_camera_io" },
+    .{ .dep = "ra8_xml", .artifact = "ra8_xml" },
+    .{ .dep = "xml_reader", .artifact = "xml_reader" },
+    .{ .dep = "ra8_net_policy", .artifact = "ra8_net_policy" },
+    .{ .dep = "reflow", .artifact = "ra8_reflow_parse" },
+    .{ .dep = "webp", .artifact = "webp" },
+    .{ .dep = "ra8_imgdec", .artifact = "ra8_imgdec" },
+    .{ .dep = "ra8_psa_crypto", .artifact = "ra8_psa_crypto" },
+    .{ .dep = "ra8_tls", .artifact = "ra8_tls" },
+    .{ .dep = "ra8_secure_app", .artifact = "ra8_secure_app" },
+    .{ .dep = "ra8_mem", .artifact = "ra8_mem" },
+    .{ .dep = "ra8_widget", .artifact = "ra8_widget" },
+    .{ .dep = "ra8_box", .artifact = "ra8_box" },
+    .{ .dep = "ra8_gfx", .artifact = "ra8_gfx" },
+    .{ .dep = "ra8_jpeg", .artifact = "ra8_jpeg" },
+    .{ .dep = "ra8_core", .artifact = "ra8_core_zig" },
+    .{ .dep = "ra8_arch", .artifact = "ra8_arch" },
+    .{ .dep = "jof", .artifact = "jof" },
+    .{ .dep = "longstrip", .artifact = "longstrip" },
+    .{ .dep = "zoom", .artifact = "zoom" },
+    .{ .dep = "book", .artifact = "ra8_book" },
+    .{ .dep = "ra8_num", .artifact = "ra8_num" },
+    .{ .dep = "unarch", .artifact = "unarch_io" },
+    .{ .dep = "unarch", .artifact = "unarch_tar" },
+    .{ .dep = "unarch", .artifact = "unarch_gzip" },
+    .{ .dep = "unarch", .artifact = "unarch_xz" },
+    .{ .dep = "unarch", .artifact = "unarch_xz_pool" },
+};
+
+pub const ZigArchives = struct {
+    /// All standard host Zig static libraries (including `ra8_modem_at_test_helpers`
+    /// and the `ra8_c6link_soup` vendored protobuf archive).
+    standard: []const *std.Build.Step.Compile,
+    /// `ra8_core` freestanding primitives built with `-Dabi-prefix=ra8_`.
+    core_freestanding_prefixed: *std.Build.Step.Compile,
+    /// `ra8_board_ra8p1` built with `-Dabi-prefix=ra8p1_test_`.
+    board_ra8p1_prefixed: *std.Build.Step.Compile,
+    /// `ra8_cache_store` (depends on LevelX symbols, linked only by LevelX suites).
+    cache_store: *std.Build.Step.Compile,
+    /// Individual named archives needed by standalone/minimal targets.
+    ra8_fs: *std.Build.Step.Compile,
+    ra8_core_zig: *std.Build.Step.Compile,
+    ra8_arch: *std.Build.Step.Compile,
+    ra8_io: *std.Build.Step.Compile,
+    ra8_mem: *std.Build.Step.Compile,
+    fw_if_fs: *std.Build.Step.Compile,
+    ra8_wifi: *std.Build.Step.Compile,
+    c6link_soup: *std.Build.Step.Compile,
+
+    /// Build the full set of migrated Zig archives and the `ra8_c6link` protobuf soup.
+    pub fn init(
+        b: *std.Build,
+        target: std.Build.ResolvedTarget,
+        optimize: std.lang.Optimize,
+        esp_hosted: *std.Build.Dependency,
+        protobuf_c: *std.Build.Dependency,
+    ) ZigArchives {
+        var deps = std.StringHashMap(*std.Build.Dependency).init(b.allocator);
+        var list: std.ArrayList(*std.Build.Step.Compile) = .empty;
+
+        // Test-helper variant of ra8_modem_at (carries both public ABI and priv_modem_* helpers).
+        const modem_dep = b.dependency("ra8_modem_at", .{
+            .target = target,
+            .optimize = optimize,
+            .@"test-helpers" = true,
+        });
+        list.append(b.allocator, modem_dep.artifact("ra8_modem_at_test_helpers")) catch @panic("OOM");
+
+        for (standard_archive_specs) |spec| {
+            const gop = deps.getOrPut(spec.dep) catch @panic("OOM");
+            if (!gop.found_existing) {
+                gop.value_ptr.* = b.dependency(spec.dep, .{
+                    .target = target,
+                    .optimize = optimize,
+                });
+            }
+            list.append(b.allocator, gop.value_ptr.*.artifact(spec.artifact)) catch @panic("OOM");
+        }
+
+        // Vendored protobuf codec + runtime required by ra8_c6link's RPC ABI.
+        const c6link_soup = buildC6linkSoup(b, target, esp_hosted, protobuf_c);
+        list.append(b.allocator, c6link_soup) catch @panic("OOM");
+
+        const core_prefixed_dep = b.dependency("ra8_core", .{
+            .target = target,
+            .optimize = optimize,
+            .@"abi-prefix" = "ra8_",
+        });
+        const ra8p1_prefixed_dep = b.dependency("ra8_board_ra8p1", .{
+            .target = target,
+            .optimize = optimize,
+            .@"abi-prefix" = "ra8p1_test_",
+        });
+        const cache_store_dep = b.dependency("ra8_cache_store", .{
+            .target = target,
+            .optimize = optimize,
+        });
+
+        return .{
+            .standard = list.toOwnedSlice(b.allocator) catch @panic("OOM"),
+            .core_freestanding_prefixed = core_prefixed_dep.artifact("ra8_core"),
+            .board_ra8p1_prefixed = ra8p1_prefixed_dep.artifact("ra8_board_ra8p1"),
+            .cache_store = cache_store_dep.artifact("ra8_cache_store"),
+            .ra8_fs = deps.get("ra8_fs").?.artifact("ra8_fs"),
+            .ra8_core_zig = deps.get("ra8_core").?.artifact("ra8_core_zig"),
+            .ra8_arch = deps.get("ra8_arch").?.artifact("ra8_arch"),
+            .ra8_io = deps.get("ra8_io").?.artifact("ra8_io"),
+            .ra8_mem = deps.get("ra8_mem").?.artifact("ra8_mem"),
+            .fw_if_fs = deps.get("if").?.artifact("if"),
+            .ra8_wifi = deps.get("ra8_wifi").?.artifact("ra8_wifi"),
+            .c6link_soup = c6link_soup,
+        };
+    }
+
+    /// Link all standard host Zig archives (plus c6link protobuf soup) into `mod`.
+    pub fn linkAll(self: ZigArchives, mod: *std.Build.Module) void {
+        for (self.standard) |lib| {
+            mod.linkLibrary(lib);
+        }
+    }
+};
+
+fn buildC6linkSoup(
+    b: *std.Build,
+    target: std.Build.ResolvedTarget,
+    esp_hosted: *std.Build.Dependency,
+    protobuf_c: *std.Build.Dependency,
+) *std.Build.Step.Compile {
+    const soup_mod = b.createModule(.{
+        .target = target,
+        .optimize = .debug,
+        .link_libc = true,
+        .sanitize_c = .off,
+    });
+    soup_mod.addIncludePath(esp_hosted.path("common"));
+    soup_mod.addIncludePath(esp_hosted.path("common/transport"));
+    soup_mod.addIncludePath(esp_hosted.path("common/proto"));
+    soup_mod.addIncludePath(protobuf_c.path("."));
+    soup_mod.addIncludePath(b.path("../libs/ra8_core/inc"));
+    const flags = &[_][]const u8{
+        "-std=gnu23",
+        "-DRA8_OFF_TARGET",
+        "-DUNIT_TEST",
+        "-fno-strict-aliasing",
+        "-w",
+    };
+    soup_mod.addCSourceFile(.{
+        .file = esp_hosted.path("common/proto/esp_hosted_rpc.pb-c.c"),
+        .flags = flags,
+    });
+    soup_mod.addCSourceFile(.{
+        .file = protobuf_c.path("protobuf-c/protobuf-c.c"),
+        .flags = flags,
+    });
+    return b.addLibrary(.{
+        .name = "ra8_c6link_soup",
+        .linkage = .static,
+        .root_module = soup_mod,
+    });
+}
