@@ -120,6 +120,7 @@ FAKE_RA8_CI_LOG="${scen_a}/ra8_ci.log" \
   FAKE_PROBE_LOG="${scen_a}/probe.log" \
   "$suite_script" \
   --board ek-ra8d2 \
+  --sw4-confirmed default \
   --manifest "${scen_a}/manifest.txt" \
   --state-file "${scen_a}/suite.state" \
   --class ci \
@@ -171,6 +172,7 @@ FAKE_RA8_CI_LOG="${scen_c}/ra8_ci.log" \
   FAKE_STATUS_IDX_FILE="${scen_c}/status.idx" \
   "$suite_script" \
   --board ek-ra8d2 \
+  --sw4-confirmed default \
   --case 'case-1|/tmp/1.elf|g_cnt_1|5|2' \
   --case 'case-2|/tmp/2.elf|g_cnt_2|5|2' \
   --case 'case-3|/tmp/3.elf|g_cnt_3|5|2' \
@@ -281,6 +283,7 @@ FAKE_RA8_CI_LOG="${scen_e}/ra8_ci.log" \
   FAKE_UART_LOG="${scen_e}/uart.log" \
   "$suite_script" \
   --board ek-ra8d2 \
+  --sw4-confirmed default \
   --manifest "${scen_e}/hil-manifest.json" \
   --state-file "${scen_e}/suite.state" \
   --why "scenario-e" \
@@ -316,6 +319,7 @@ FAKE_RA8_CI_LOG="${scen_f}/ra8_ci.log" \
   FAKE_STATUS_IDX_FILE="${scen_f}/status.idx" \
   "$suite_script" \
   --board ek-ra8d2 \
+  --sw4-confirmed default \
   --manifest "${scen_e}/hil-manifest.json" \
   --state-file "${scen_f}/suite.state" \
   --why "scenario-f" \
@@ -378,6 +382,7 @@ FAKE_RA8_CI_LOG="${scen_h}/ra8_ci.log" \
   RA8_HIL_DEPLOYMENT_FILE="${scen_e}/deploy.yml" \
   "${script_dir}/run_main_hil.sh" \
   --board ek-ra8d2 \
+  --sw4-confirmed default \
   --manifest "${scen_e}/hil-manifest.json" \
   --state-file "${scen_h}/suite.state" \
   --why "scenario-h" >/dev/null
@@ -480,6 +485,7 @@ FAKE_RA8_CI_LOG="${scen_i}/ra8_ci.log" \
   FAKE_LP_LOG="${scen_i}/lp.log" \
   "$suite_script" \
   --board ek-ra8d2 \
+  --sw4-confirmed default \
   --manifest "${scen_i}/hil-manifest.json" \
   --state-file "${scen_i}/suite.state" \
   --why "scenario-i" \
@@ -525,6 +531,7 @@ FAKE_RA8_CI_LOG="${scen_i_fail}/ra8_ci.log" \
   FAKE_LP_LOG="${scen_i_fail}/lp.log" \
   "$suite_script" \
   --board ek-ra8d2 \
+  --sw4-confirmed default \
   --manifest "${scen_i_fail}/hil-manifest.json" \
   --state-file "${scen_i_fail}/suite.state" \
   --why "scenario-i-fail" \

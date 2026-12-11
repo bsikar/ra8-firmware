@@ -72,6 +72,7 @@ Usage:
 
 Options:
   --board <id>          Target board (ek-ra8d2, fpb-ra8e1, fpb-ra4t1)
+  --lane <name>         Optional HIL lane name for publish (default: board default)
   --run-id <id>         Workflow run identifier
   --sha <sha>           Commit SHA (7-64 hex chars)
   --repo <owner/repo>   Repository (default: RA8_CI_HIL_ARTIFACTS_REPO, GITHUB_REPOSITORY, or bsikar/ra8-firmware)
@@ -237,8 +238,10 @@ download_file_verified() {
 }
 
 cmd_publish() {
-  local board="$1" run_id="$2" sha="$3" cfg_path="$4" repo_root="$5" explicit_url="$6" out_manifest="$7" repo_slug="$8"
+  local board="$1" run_id="$2" sha="$3" cfg_path="$4" repo_root="$5" explicit_url="$6" out_manifest="$7" repo_slug="$8" lane="${9:-}"
   local hil_base prefix resolved_json tmp_dir manifest_file
+  local -a resolve_args=(--config "$cfg_path" --repo-root "$repo_root" resolve-hil --board "$board")
+  [ -n "$lane" ] && resolve_args+=(--lane "$lane")
 
   hil_base="$(discover_hil_base_url "$explicit_url" "$repo_slug")"
   prefix="${hil_base}/${board}/${run_id}/${sha}"
@@ -251,8 +254,7 @@ cmd_publish() {
   _ra8_pub_tmp="$tmp_dir"
   trap cleanup_pub RETURN
 
-  resolved_json="$(python3 "${ROOT}/ci/validate_ci_config.py" \
-    --config "$cfg_path" --repo-root "$repo_root" resolve-hil --board "$board")"
+  resolved_json="$(python3 "${ROOT}/ci/validate_ci_config.py" "${resolve_args[@]}")"
 
   manifest_file="${tmp_dir}/hil-manifest.json"
   python3 - "$resolved_json" "$repo_root" "$run_id" "$sha" "$manifest_file" <<'PY'
@@ -269,6 +271,10 @@ out_path = Path(sys.argv[5])
 
 enriched_cases = []
 for case in resolved["cases"]:
+    rec = dict(case)
+    if case.get("self_build"):
+        enriched_cases.append(rec)
+        continue
     elf_path = repo_root / case["elf"]
     if not elf_path.is_file():
         print(
@@ -278,7 +284,6 @@ for case in resolved["cases"]:
         sys.exit(1)
     digest = hashlib.sha256(elf_path.read_bytes()).hexdigest()
     artifact_file = f"{case['artifact_key']}.elf"
-    rec = dict(case)
     rec["artifact_file"] = artifact_file
     rec["elf_sha256"] = digest
     enriched_cases.append(rec)
@@ -293,8 +298,15 @@ manifest = {
     "lease_duration": resolved.get("lease_duration", "30m"),
     "cases": enriched_cases,
 }
-if resolved.get("recovery_elf"):
-    manifest["recovery_elf"] = resolved["recovery_elf"]
+for field in ("lane", "sw4_profile", "sw4_switches", "coprocessor_probe", "recovery_elf"):
+    if field in resolved and resolved[field] is not None:
+        manifest[field] = resolved[field]
+if isinstance(manifest.get("coprocessor_probe"), dict):
+    coproc = dict(manifest["coprocessor_probe"])
+    probe_key = coproc.get("probe_artifact_key")
+    if probe_key:
+        coproc["probe_artifact_file"] = f"{probe_key}.elf"
+    manifest["coprocessor_probe"] = coproc
 out_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
 PY
 
@@ -304,6 +316,8 @@ import json, sys
 from pathlib import Path
 m = json.loads(Path(sys.argv[1]).read_text())
 for c in m["cases"]:
+    if c.get("self_build") or not c.get("artifact_file"):
+        continue
     print(f"{c['elf']}\t{c['artifact_file']}\t{c['elf_sha256']}")
 PY
   )
@@ -358,6 +372,8 @@ if not cases:
     print("artifact_store.sh: manifest has zero cases", file=sys.stderr)
     sys.exit(1)
 for c in cases:
+    if c.get("self_build") or not c.get("artifact_file"):
+        continue
     print(f"{c['artifact_file']}\t{c['elf_sha256']}")
 PY
   )
@@ -378,10 +394,16 @@ m = json.loads(Path(sys.argv[1]).read_text())
 dest_dir = Path(sys.argv[2])
 out_path = Path(sys.argv[3])
 for c in m["cases"]:
+    if c.get("self_build") or not c.get("artifact_file"):
+        continue
     c["source_elf"] = c["elf"]
     c["elf"] = str(dest_dir / c["artifact_file"])
 if m.get("recovery_elf"):
     m["recovery_elf"] = str(dest_dir / m["recovery_elf"])
+if isinstance(m.get("coprocessor_probe"), dict):
+    coproc = m["coprocessor_probe"]
+    if coproc.get("probe_artifact_file"):
+        coproc["probe_elf"] = str(dest_dir / coproc["probe_artifact_file"])
 out_path.parent.mkdir(parents=True, exist_ok=True)
 out_path.write_text(json.dumps(m, indent=2) + "\n", encoding="utf-8")
 PY
@@ -610,6 +632,7 @@ fi
 shift
 
 board=""
+lane=""
 run_id=""
 sha=""
 repo_slug="${RA8_CI_HIL_ARTIFACTS_REPO:-${GITHUB_REPOSITORY:-bsikar/ra8-firmware}}"
@@ -624,6 +647,11 @@ while [ "$#" -gt 0 ]; do
     --board)
       require_arg "$1" "${2:-}"
       board="$2"
+      shift 2
+      ;;
+    --lane)
+      require_arg "$1" "${2:-}"
+      lane="$2"
       shift 2
       ;;
     --run-id)
@@ -685,7 +713,7 @@ validate_repo_slug "$repo_slug"
 
 case "$subcmd" in
   publish)
-    cmd_publish "$board" "$run_id" "$sha" "$cfg_path" "$repo_root" "$explicit_url" "$out_manifest" "$repo_slug"
+    cmd_publish "$board" "$run_id" "$sha" "$cfg_path" "$repo_root" "$explicit_url" "$out_manifest" "$repo_slug" "$lane"
     ;;
   fetch)
     cmd_fetch "$board" "$run_id" "$sha" "$dest_dir" "$explicit_url" "$out_manifest" "$repo_slug"

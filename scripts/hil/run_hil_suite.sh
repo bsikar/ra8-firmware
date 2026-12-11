@@ -1,18 +1,31 @@
 #!/bin/bash -p
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Brighton Sikarskie
-# Cooperative HIL suite runner with atomic progress state and yield/resume support.
+# Cooperative HIL suite runner with SW4 pre-flight guard, C6 clean-SKIP probe,
+# atomic progress state, structured run summaries, and yield/resume support.
 set -euo pipefail
 
-script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+default_repo_root="$(cd -- "${script_dir}/../.." && pwd -P)"
 
 usage() {
   cat <<'EOF'
-Usage: run_hil_suite.sh --board <id> (--manifest <file> | --case <spec>...) [options]
+Usage: run_hil_suite.sh --board <id> (--manifest <file> | --lane <name> | --case <spec>...) [options]
   --board <id>                     Target board ID (ek-ra8d2, fpb-ra8e1, fpb-ra4t1)
   --manifest <file>                JSON manifest (hil-manifest.json) or pipe-delimited case list
+  --lane <name>                    HIL lane name (default, hil, c6); discovers cases if no --manifest/--case
+  --lanes-config <path>            Lane hardware declaration JSON (default: ci/hil-lanes.json)
+  --ci-config <path>               CI config JSON used when resolving --lane (default: ci/ci-config.json)
+  --repo-root <path>               Repository root (default: inferred from script location)
   --case <spec>                    Repeatable inline case spec (case_id|elf|symbol|min|sec[|fsym|fmax])
   --state-file <path>              Completed case state file (default: .hil-suite-<board>.state)
+  --summary-file <path>            Optional JSON run summary output path
+  --sw4-confirmed <profile>        Operator confirmation of physical SW4 DIP profile (default, hil, c6)
+  --sw4-actual <spec>              Observed SW4 profile or switch list (overrides env/rig file)
+  --sw4-probe-cmd <cmd>            Automated SW4 probe command
+  --rig-sw4-file <path>            Rig SW4 configuration file (.json or .env)
+  --c6-probe-script <path>         Pre-tier ESP32-C6 probe script (default: sibling c6_coprocessor_probe.sh)
+  --skip-exit-code <N>             Exit code for clean tier SKIP (default: 0; e.g. 77 for GNU skip)
   --class <human|ci|agent>         Lease priority class (default: ci)
   --lease-duration <dur>           Lease duration per grant (default: manifest lease_duration or 30m)
   --why <reason>                   Lease reason string (default: "hil suite")
@@ -21,9 +34,10 @@ Usage: run_hil_suite.sh --board <id> (--manifest <file> | --case <spec>...) [opt
   --uart-script <path>             UART scrape script path (default: sibling uart_scrape.sh)
   --rtt-script <path>              RTT scrape script path (default: sibling rtt_scrape.sh)
   --eth-script <path>              Ethernet wire test script path (default: sibling eth_tcp.sh)
+  --camera-script <path>           Camera livestream verifier script (for c6_camera_livestream mode)
   --exit-low-power-script <path>   POR recovery script path (default: sibling exit_low_power.sh)
   --post-run-check <path>          Optional SWD post-run check script run before releasing lease
-  --deployment-file <path>         Deployment YAML passed to --post-run-check
+  --deployment-file <path>         Deployment YAML passed to --post-run-check and SW4 lookup
   -h, --help                       Show this help message
 EOF
 }
@@ -41,7 +55,18 @@ require_arg() {
 
 board=""
 manifest_file=""
+lane_arg=""
+repo_root="$default_repo_root"
+lanes_config=""
+ci_config=""
 state_file=""
+summary_file=""
+sw4_confirmed=""
+sw4_actual=""
+sw4_probe_cmd=""
+rig_sw4_file=""
+c6_probe_script="${RA8_HIL_C6_PROBE_SCRIPT:-${script_dir}/c6_coprocessor_probe.sh}"
+skip_exit_code="0"
 lease_class="ci"
 lease_duration=""
 why="hil suite"
@@ -50,9 +75,11 @@ probe_script="${script_dir}/jlink_memprobe.sh"
 uart_script="${script_dir}/uart_scrape.sh"
 rtt_script="${script_dir}/rtt_scrape.sh"
 eth_script="${script_dir}/eth_tcp.sh"
+camera_script="${RA8_HIL_CAMERA_SCRIPT:-}"
 exit_low_power_script="${script_dir}/exit_low_power.sh"
 post_run_check=""
 deployment_file="${RA8_HIL_DEPLOYMENT_FILE:-/etc/ra8-ci/deployment.yml}"
+lane_guard="${script_dir}/hil_lane_guard.py"
 declare -a cli_cases=()
 
 while [ "$#" -gt 0 ]; do
@@ -71,6 +98,26 @@ while [ "$#" -gt 0 ]; do
       manifest_file="$2"
       shift 2
       ;;
+    --lane)
+      require_arg "$1" "${2:-}"
+      lane_arg="$2"
+      shift 2
+      ;;
+    --lanes-config)
+      require_arg "$1" "${2:-}"
+      lanes_config="$2"
+      shift 2
+      ;;
+    --ci-config)
+      require_arg "$1" "${2:-}"
+      ci_config="$2"
+      shift 2
+      ;;
+    --repo-root)
+      require_arg "$1" "${2:-}"
+      repo_root="$2"
+      shift 2
+      ;;
     --case)
       require_arg "$1" "${2:-}"
       cli_cases+=("$2")
@@ -79,6 +126,41 @@ while [ "$#" -gt 0 ]; do
     --state-file)
       require_arg "$1" "${2:-}"
       state_file="$2"
+      shift 2
+      ;;
+    --summary-file)
+      require_arg "$1" "${2:-}"
+      summary_file="$2"
+      shift 2
+      ;;
+    --sw4-confirmed)
+      require_arg "$1" "${2:-}"
+      sw4_confirmed="$2"
+      shift 2
+      ;;
+    --sw4-actual)
+      require_arg "$1" "${2:-}"
+      sw4_actual="$2"
+      shift 2
+      ;;
+    --sw4-probe-cmd)
+      require_arg "$1" "${2:-}"
+      sw4_probe_cmd="$2"
+      shift 2
+      ;;
+    --rig-sw4-file)
+      require_arg "$1" "${2:-}"
+      rig_sw4_file="$2"
+      shift 2
+      ;;
+    --c6-probe-script)
+      require_arg "$1" "${2:-}"
+      c6_probe_script="$2"
+      shift 2
+      ;;
+    --skip-exit-code)
+      require_arg "$1" "${2:-}"
+      skip_exit_code="$2"
       shift 2
       ;;
     --class)
@@ -119,6 +201,11 @@ while [ "$#" -gt 0 ]; do
     --eth-script)
       require_arg "$1" "${2:-}"
       eth_script="$2"
+      shift 2
+      ;;
+    --camera-script)
+      require_arg "$1" "${2:-}"
+      camera_script="$2"
       shift 2
       ;;
     --exit-low-power-script)
@@ -165,9 +252,30 @@ case "$lease_class" in
     ;;
 esac
 
+if ! [[ "$skip_exit_code" =~ ^[0-9]+$ ]] || [ "$skip_exit_code" -gt 255 ]; then
+  echo "run_hil_suite.sh: invalid --skip-exit-code '$skip_exit_code'" >&2
+  exit 2
+fi
+
 if [ -n "$manifest_file" ] && [ "${#cli_cases[@]}" -gt 0 ]; then
   echo "run_hil_suite.sh: pass --manifest OR --case, not both" >&2
   exit 2
+fi
+
+if [ -z "$lanes_config" ]; then
+  if [ -f "${repo_root}/ci/hil-lanes.json" ]; then
+    lanes_config="${repo_root}/ci/hil-lanes.json"
+  else
+    lanes_config="${default_repo_root}/ci/hil-lanes.json"
+  fi
+fi
+
+if [ -z "$ci_config" ]; then
+  if [ -f "${repo_root}/ci/ci-config.json" ]; then
+    ci_config="${repo_root}/ci/ci-config.json"
+  else
+    ci_config="${default_repo_root}/ci/ci-config.json"
+  fi
 fi
 
 if [ ! -x "$ra8_ci" ] && ! command -v "$ra8_ci" >/dev/null 2>&1; then
@@ -184,14 +292,54 @@ if [ -z "$state_file" ]; then
   state_file=".hil-suite-${board}.state"
 fi
 
+tmp_work_dir="$(mktemp -d "${TMPDIR:-/tmp}/ra8_hil_suite.XXXXXX")"
+cases_verdict_file="${tmp_work_dir}/cases.tsv"
+: >"$cases_verdict_file"
+
+leased=0
+# shellcheck disable=SC2329  # invoked via EXIT trap
+cleanup() {
+  local rc=$?
+  trap - EXIT INT TERM
+  if [ "$leased" -eq 1 ]; then
+    leased=0
+    log "releasing board lease: $board"
+    "$ra8_ci" board free "$board" >/dev/null 2>&1 || true
+  fi
+  rm -rf "${tmp_work_dir:-}"
+  exit "$rc"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+if [ -z "$manifest_file" ] && [ "${#cli_cases[@]}" -eq 0 ] && [ -n "$lane_arg" ]; then
+  manifest_file="${tmp_work_dir}/resolved-lane-manifest.json"
+  python3 "${default_repo_root}/ci/validate_ci_config.py" \
+    --config "$ci_config" \
+    --repo-root "$repo_root" \
+    --lanes-config "$lanes_config" \
+    resolve-hil --board "$board" --lane "$lane_arg" >"$manifest_file" || exit 2
+fi
+
 declare -a normalized_cases=()
+declare -a all_case_ids=()
 uses_memprobe=0
 uses_uart_scrape=0
 uses_rtt_scrape=0
 uses_eth_tcp=0
 uses_post_por=0
 manifest_lease_duration=""
+manifest_lane=""
+manifest_uart_device=""
+manifest_uart_baud="115200"
 recovery_elf=""
+coproc_device=""
+coproc_probe_case=""
+coproc_probe_elf=""
+coproc_expect=""
+coproc_absent_pattern=""
+coproc_timeout="45"
 
 is_json_manifest() {
   python3 - "$1" <<'PY'
@@ -209,7 +357,7 @@ if [ -n "$manifest_file" ]; then
   fi
   if is_json_manifest "$manifest_file"; then
     manifest_dir="$(cd -- "$(dirname -- "$manifest_file")" && pwd -P)"
-    parsed_meta="$(python3 - "$manifest_file" "$board" "$manifest_dir" <<'PY'
+    parsed_meta="$(python3 - "$manifest_file" "$board" "$manifest_dir" "$repo_root" <<'PY'
 import json
 import re
 import sys
@@ -218,7 +366,20 @@ from pathlib import Path
 manifest_path = Path(sys.argv[1])
 expected_board = sys.argv[2]
 manifest_dir = Path(sys.argv[3])
+repo_root = Path(sys.argv[4])
 CANONICAL_PATH_RE = re.compile(r"^[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)+$")
+
+def resolve_artifact_path(raw: str) -> str:
+    if not raw:
+        return ""
+    p = Path(raw)
+    if p.is_absolute() or p.exists():
+        return raw
+    for base in (manifest_dir, repo_root):
+        cand = base / raw
+        if cand.exists():
+            return str(cand)
+    return raw
 
 try:
     data = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -241,17 +402,22 @@ if not isinstance(cases, list) or not cases:
 default_uart = str(data.get("uart_device") or "")
 default_baud = str(data.get("uart_baud") or 115200)
 seen_ids = set()
-lease_dur = str(data.get("lease_duration") or "")
-print(f"LEASE\x1f{lease_dur}")
+print(f"LEASE\x1f{str(data.get('lease_duration') or '')}")
+print(f"LANE\x1f{str(data.get('lane') or '')}")
+print(f"UART_META\x1f{default_uart}\x1f{default_baud}")
 
-rec_elf = str(data.get("recovery_elf") or "")
+rec_elf = resolve_artifact_path(str(data.get("recovery_elf") or ""))
 if rec_elf:
-    rec_path = Path(rec_elf)
-    if not rec_path.is_absolute() and not rec_path.exists():
-        alt = manifest_dir / rec_elf
-        if alt.exists():
-            rec_elf = str(alt)
     print(f"RECOVERY\x1f{rec_elf}")
+
+coproc = data.get("coprocessor_probe")
+if isinstance(coproc, dict):
+    c_dev = str(coproc.get("device") or "")
+    c_case = str(coproc.get("probe_case_id") or "")
+    c_elf = resolve_artifact_path(str(coproc.get("probe_elf") or ""))
+    c_expect = str(coproc.get("present_banner") or "")
+    c_absent = str(coproc.get("absent_banner_pattern") or "")
+    print(f"COPROC\x1f{c_dev}\x1f{c_case}\x1f{c_elf}\x1f{c_expect}\x1f{c_absent}")
 
 for c in cases:
     if not isinstance(c, dict):
@@ -269,18 +435,13 @@ for c in cases:
         sys.exit(2)
     seen_ids.add(cid)
 
-    elf = str(c.get("elf") or "")
-    if not elf:
+    mode = str(c.get("mode") or "jlink_memprobe")
+    elf = resolve_artifact_path(str(c.get("elf") or ""))
+    if mode != "c6_camera_livestream" and not elf:
         print(f"run_hil_suite.sh: case '{cid}' missing elf path", file=sys.stderr)
         sys.exit(2)
-    elf_path = Path(elf)
-    if not elf_path.is_absolute() and not elf_path.exists():
-        alt = manifest_dir / elf
-        if alt.exists():
-            elf = str(alt)
 
     post_por = "1" if c.get("post_power_cycle_halt") else "0"
-    mode = str(c.get("mode") or "jlink_memprobe")
     if mode == "jlink_memprobe":
         sym = str(c.get("symbol") or "")
         min_adv = str(c.get("min_advance") if c.get("min_advance") is not None else 5)
@@ -290,7 +451,7 @@ for c in cases:
         if not sym:
             print(f"run_hil_suite.sh: case '{cid}' missing symbol", file=sys.stderr)
             sys.exit(2)
-        fields = [mode, post_por, cid, elf, sym, min_adv, secs, fsym, fmax]
+        fields = [mode, post_por, cid, elf, sym, min_adv, secs, fsym, fmax, ""]
     elif mode == "uart_scrape":
         expect = str(c.get("expect") or "")
         expect_neg = str(c.get("expect_negative") or "")
@@ -298,10 +459,11 @@ for c in cases:
         baud = str(c.get("baud") if c.get("baud") is not None else default_baud)
         serial_dev = str(c.get("serial_device") or default_uart)
         short_ok = "1" if c.get("expect_short_ok") else "0"
+        prov_wifi = "1" if c.get("provision_wifi") else "0"
         if not expect:
             print(f"run_hil_suite.sh: case '{cid}' missing expect", file=sys.stderr)
             sys.exit(2)
-        fields = [mode, post_por, cid, elf, expect, expect_neg, timeout_s, baud, serial_dev, short_ok]
+        fields = [mode, post_por, cid, elf, expect, expect_neg, timeout_s, baud, serial_dev, short_ok, prov_wifi]
     elif mode == "rtt_scrape":
         expect = str(c.get("expect") or "")
         expect_neg = str(c.get("expect_negative") or "")
@@ -312,7 +474,7 @@ for c in cases:
         if not expect:
             print(f"run_hil_suite.sh: case '{cid}' missing expect", file=sys.stderr)
             sys.exit(2)
-        fields = [mode, post_por, cid, elf, expect, expect_neg, buf_sym, buf_bytes, timeout_s, short_ok]
+        fields = [mode, post_por, cid, elf, expect, expect_neg, buf_sym, buf_bytes, timeout_s, short_ok, ""]
     elif mode == "hil_eth_tcp":
         board_ip = str(c.get("board_ip") or "")
         port = str(c.get("port") if c.get("port") is not None else 7)
@@ -323,7 +485,12 @@ for c in cases:
         if not board_ip:
             print(f"run_hil_suite.sh: case '{cid}' missing board_ip", file=sys.stderr)
             sys.exit(2)
-        fields = [mode, post_por, cid, elf, board_ip, port, proto, payload_bytes, boot_tmo, probe_tmo]
+        fields = [mode, post_por, cid, elf, board_ip, port, proto, payload_bytes, boot_tmo, probe_tmo, ""]
+    elif mode == "c6_camera_livestream":
+        width = str(c.get("frame_width") if c.get("frame_width") is not None else 320)
+        height = str(c.get("frame_height") if c.get("frame_height") is not None else 240)
+        self_build = "1" if c.get("self_build") else "0"
+        fields = [mode, post_por, cid, elf, width, height, self_build, "", "", "", ""]
     else:
         print(f"run_hil_suite.sh: unsupported mode '{mode}' in case '{cid}'", file=sys.stderr)
         sys.exit(2)
@@ -337,8 +504,14 @@ PY
     while IFS= read -r row; do
       if [[ "$row" == LEASE$'\x1f'* ]]; then
         manifest_lease_duration="${row#LEASE$'\x1f'}"
+      elif [[ "$row" == LANE$'\x1f'* ]]; then
+        manifest_lane="${row#LANE$'\x1f'}"
+      elif [[ "$row" == UART_META$'\x1f'* ]]; then
+        IFS=$'\x1f' read -r _tag manifest_uart_device manifest_uart_baud <<<"$row"
       elif [[ "$row" == RECOVERY$'\x1f'* ]]; then
         recovery_elf="${row#RECOVERY$'\x1f'}"
+      elif [[ "$row" == COPROC$'\x1f'* ]]; then
+        IFS=$'\x1f' read -r _tag coproc_device coproc_probe_case coproc_probe_elf coproc_expect coproc_absent_pattern <<<"$row"
       elif [[ "$row" == CASE$'\x1f'* ]]; then
         payload="${row#CASE$'\x1f'}"
         case "$payload" in
@@ -347,9 +520,11 @@ PY
           rtt_scrape$'\x1f'*) uses_rtt_scrape=1 ;;
           hil_eth_tcp$'\x1f'*) uses_eth_tcp=1 ;;
         esac
-        if [[ "$payload" == *$'\x1f1\x1f'* ]]; then
+        IFS=$'\x1f' read -r _cm _cp cid _rest <<<"$payload"
+        if [ "$_cp" = "1" ]; then
           uses_post_por=1
         fi
+        all_case_ids+=("$cid")
         normalized_cases+=("$payload")
       fi
     done <<<"$parsed_meta"
@@ -376,7 +551,8 @@ validate_legacy_case_spec() {
     exit 2
   fi
   uses_memprobe=1
-  normalized_cases+=("jlink_memprobe"$'\x1f'"0"$'\x1f'"$case_id"$'\x1f'"$elf_path"$'\x1f'"$symbol"$'\x1f'"$min_advance"$'\x1f'"$seconds"$'\x1f'"$failure_symbol"$'\x1f'"$max_failure_advance")
+  all_case_ids+=("$case_id")
+  normalized_cases+=("jlink_memprobe"$'\x1f'"0"$'\x1f'"$case_id"$'\x1f'"$elf_path"$'\x1f'"$symbol"$'\x1f'"$min_advance"$'\x1f'"$seconds"$'\x1f'"$failure_symbol"$'\x1f'"$max_failure_advance"$'\x1f'"")
 }
 
 for spec in "${cli_cases[@]}"; do
@@ -384,13 +560,107 @@ for spec in "${cli_cases[@]}"; do
 done
 
 if [ "${#normalized_cases[@]}" -eq 0 ]; then
-  echo "run_hil_suite.sh: at least one case via --manifest or --case is required" >&2
+  echo "run_hil_suite.sh: at least one case via --manifest, --lane, or --case is required" >&2
   exit 2
 fi
 
 if [ -z "$lease_duration" ]; then
   lease_duration="${manifest_lease_duration:-30m}"
 fi
+
+effective_lane="${lane_arg:-$manifest_lane}"
+lane_resolve_args=(--config "$lanes_config" --repo-root "$repo_root" resolve-lane --board "$board")
+if [ -n "$effective_lane" ]; then
+  lane_resolve_args+=(--lane "$effective_lane")
+else
+  for cid in "${all_case_ids[@]}"; do
+    lane_resolve_args+=(--case-id "$cid")
+  done
+fi
+lane_meta_json="$(python3 "$lane_guard" "${lane_resolve_args[@]}")" || exit 2
+resolved_lane=""
+lane_coproc_device=""
+lane_coproc_case=""
+lane_coproc_expect=""
+lane_coproc_absent=""
+IFS=$'\x1f' read -r resolved_lane lane_coproc_device lane_coproc_case lane_coproc_expect lane_coproc_absent < <(
+  python3 - "$lane_meta_json" <<'PY'
+import json, sys
+meta = json.loads(sys.argv[1])
+coproc = meta.get("coprocessor_probe") if isinstance(meta.get("coprocessor_probe"), dict) else {}
+fields = [
+    str(meta.get("lane") or ""),
+    str(coproc.get("device") or ""),
+    str(coproc.get("probe_case_id") or ""),
+    str(coproc.get("present_banner") or ""),
+    str(coproc.get("absent_banner_pattern") or ""),
+]
+print("\x1f".join(fields))
+PY
+)
+
+[ -n "$coproc_device" ] || coproc_device="$lane_coproc_device"
+[ -n "$coproc_probe_case" ] || coproc_probe_case="$lane_coproc_case"
+[ -n "$coproc_expect" ] || coproc_expect="$lane_coproc_expect"
+[ -n "$coproc_absent_pattern" ] || coproc_absent_pattern="$lane_coproc_absent"
+
+if [ -n "$coproc_device" ] && [ -z "$coproc_probe_elf" ] && [ -n "$coproc_probe_case" ]; then
+  for row in "${normalized_cases[@]}"; do
+    IFS=$'\x1f' read -r _rm _rp rcid relf _rrest <<<"$row"
+    if [ "$rcid" = "$coproc_probe_case" ] && [ -n "$relf" ]; then
+      coproc_probe_elf="$relf"
+      break
+    fi
+  done
+  if [ -z "$coproc_probe_elf" ]; then
+    probe_app_name="${coproc_probe_case##*/}"
+    coproc_probe_elf="${repo_root}/${coproc_probe_case}/build/${probe_app_name}.elf"
+  fi
+fi
+
+write_summary_if_requested() {
+  local verdict="$1" exit_code="$2" skip_reason="${3:-}" coproc_json="${4:-}"
+  if [ -z "$summary_file" ]; then
+    return 0
+  fi
+  local -a sum_args=(
+    --config "$lanes_config"
+    --repo-root "$repo_root"
+    write-summary
+    --output "$summary_file"
+    --verdict "$verdict"
+    --exit-code "$exit_code"
+    --board "$board"
+    --lane "$resolved_lane"
+    --cases-file "$cases_verdict_file"
+  )
+  [ -n "${sw4_result_json:-}" ] && sum_args+=(--sw4-json "$sw4_result_json")
+  [ -n "$coproc_json" ] && sum_args+=(--coprocessor-json "$coproc_json")
+  [ -n "$skip_reason" ] && sum_args+=(--skip-reason "$skip_reason")
+  python3 "$lane_guard" "${sum_args[@]}"
+}
+
+# ---- Pre-flight SW4 DIP switch verification (BEFORE lease or flashing) ------
+sw4_args=(--config "$lanes_config" --repo-root "$repo_root" check-sw4 --board "$board" --lane "$resolved_lane")
+[ -n "$sw4_confirmed" ] && sw4_args+=(--sw4-confirmed "$sw4_confirmed")
+[ -n "$sw4_actual" ] && sw4_args+=(--sw4-actual "$sw4_actual")
+[ -n "$sw4_probe_cmd" ] && sw4_args+=(--sw4-probe-cmd "$sw4_probe_cmd")
+[ -n "$rig_sw4_file" ] && sw4_args+=(--rig-sw4-file "$rig_sw4_file")
+[ -n "$deployment_file" ] && [ -f "$deployment_file" ] && sw4_args+=(--deployment-file "$deployment_file")
+
+sw4_rc=0
+sw4_result_json="$(python3 "$lane_guard" "${sw4_args[@]}")" || sw4_rc=$?
+
+if [ "$sw4_rc" -eq 78 ]; then
+  printf 'HIL_SUMMARY verdict=CONFIG_ERROR exit_code=78 board=%s lane=%s passed=0 failed=0 skipped=0 total=%d\n' \
+    "$board" "$resolved_lane" "${#normalized_cases[@]}"
+  write_summary_if_requested "CONFIG_ERROR" 78 "" ""
+  exit 78
+elif [ "$sw4_rc" -ne 0 ]; then
+  exit "$sw4_rc"
+fi
+
+log "SW4 check passed: $(python3 -c 'import json, sys; d = json.loads(sys.argv[1]); print(d.get("reason", ""))' "$sw4_result_json")"
 
 [ "$uses_memprobe" -eq 0 ] || [ -x "$probe_script" ] || {
   echo "run_hil_suite.sh: probe script not executable: $probe_script" >&2
@@ -446,21 +716,6 @@ is_yield_requested() {
   python3 -c 'import json, sys; d = json.load(sys.stdin); sys.exit(0 if (d.get("Phase") == "yield_requested" or d.get("phase") == "yield_requested" or d.get("yield_requested") is True) else 1)' >/dev/null 2>&1 <<<"$json"
 }
 
-leased=0
-cleanup() {
-  local rc=$?
-  trap - EXIT INT TERM
-  if [ "$leased" -eq 1 ]; then
-    leased=0
-    log "releasing board lease: $board"
-    "$ra8_ci" board free "$board" >/dev/null 2>&1 || true
-  fi
-  exit "$rc"
-}
-trap cleanup EXIT
-trap 'exit 130' INT
-trap 'exit 143' TERM
-
 acquire_lease() {
   log "acquiring $lease_class lease on $board ($lease_duration)"
   "$ra8_ci" board take "$board" --class "$lease_class" --why "$why" --duration "$lease_duration" >/dev/null
@@ -484,16 +739,89 @@ for row in "${normalized_cases[@]}"; do
 done
 
 if [ "$pending" -eq 0 ]; then
+  for cid in "${all_case_ids[@]}"; do
+    printf '%s\tPASS\tresumed_from_state\n' "$cid" >>"$cases_verdict_file"
+  done
   log "all ${#normalized_cases[@]} cases already completed in $state_file"
+  printf 'HIL_SUMMARY verdict=PASS exit_code=0 board=%s lane=%s passed=%d failed=0 skipped=0 total=%d\n' \
+    "$board" "$resolved_lane" "${#normalized_cases[@]}" "${#normalized_cases[@]}"
+  write_summary_if_requested "PASS" 0 "" ""
   exit 0
 fi
 
 acquire_lease
 
+make_coproc_json() {
+  python3 - "$1" "$2" "$3" "$4" <<'PY'
+import json, sys
+print(json.dumps({"device": sys.argv[1], "probe_case_id": sys.argv[2], "status": sys.argv[3], "detail": sys.argv[4]}))
+PY
+}
+
+coproc_summary_json=""
+if [ -n "$coproc_device" ]; then
+  if [ ! -x "$c6_probe_script" ]; then
+    echo "run_hil_suite.sh: co-processor probe script not executable: $c6_probe_script" >&2
+    exit 1
+  fi
+  coproc_args=(
+    --board "$board"
+    --lane "$resolved_lane"
+    --probe-case "$coproc_probe_case"
+    --uart-script "$uart_script"
+    --baud "$manifest_uart_baud"
+    --timeout "$coproc_timeout"
+  )
+  [ -n "$coproc_probe_elf" ] && coproc_args+=(--probe-elf "$coproc_probe_elf")
+  [ -n "$manifest_uart_device" ] && coproc_args+=(--serial-dev "$manifest_uart_device")
+  [ -n "$coproc_expect" ] && coproc_args+=(--expect "$coproc_expect")
+  [ -n "$coproc_absent_pattern" ] && coproc_args+=(--absent-pattern "$coproc_absent_pattern")
+
+  log "probing optional co-processor ($coproc_device) before tier"
+  coproc_rc=0
+  coproc_out="$("$c6_probe_script" "${coproc_args[@]}")" || coproc_rc=$?
+  coproc_detail="$(printf '%s\n' "$coproc_out" | tail -n 1)"
+
+  if [ "$coproc_rc" -eq 77 ]; then
+    skip_reason="${coproc_device}_coprocessor_absent"
+    coproc_summary_json="$(make_coproc_json "$coproc_device" "$coproc_probe_case" "ABSENT" "$coproc_detail")"
+    log "co-processor $coproc_device absent; emitting clean SKIP for all ${#all_case_ids[@]} discovered cases"
+    for cid in "${all_case_ids[@]}"; do
+      printf 'HIL_CASE_VERDICT id=%s verdict=SKIP reason=%s\n' "$cid" "$skip_reason"
+      printf '%s\tSKIP\t%s\n' "$cid" "$skip_reason" >>"$cases_verdict_file"
+    done
+    release_lease
+    printf 'HIL_SUMMARY verdict=SKIP exit_code=%d board=%s lane=%s passed=0 failed=0 skipped=%d total=%d reason=%s\n' \
+      "$skip_exit_code" "$board" "$resolved_lane" "${#all_case_ids[@]}" "${#all_case_ids[@]}" "$skip_reason"
+    write_summary_if_requested "SKIP" "$skip_exit_code" "$skip_reason" "$coproc_summary_json"
+    exit "$skip_exit_code"
+  elif [ "$coproc_rc" -eq 78 ]; then
+    coproc_summary_json="$(make_coproc_json "$coproc_device" "$coproc_probe_case" "CONFIG_ERROR" "$coproc_detail")"
+    release_lease
+    printf 'HIL_SUMMARY verdict=CONFIG_ERROR exit_code=78 board=%s lane=%s passed=0 failed=0 skipped=0 total=%d\n' \
+      "$board" "$resolved_lane" "${#all_case_ids[@]}"
+    write_summary_if_requested "CONFIG_ERROR" 78 "" "$coproc_summary_json"
+    exit 78
+  elif [ "$coproc_rc" -ne 0 ]; then
+    coproc_summary_json="$(make_coproc_json "$coproc_device" "$coproc_probe_case" "ERROR" "$coproc_detail")"
+    release_lease
+    printf 'HIL_SUMMARY verdict=FAIL exit_code=1 board=%s lane=%s passed=0 failed=1 skipped=0 total=%d reason=coprocessor_probe_error\n' \
+      "$board" "$resolved_lane" "${#all_case_ids[@]}"
+    write_summary_if_requested "FAIL" 1 "" "$coproc_summary_json"
+    exit 1
+  fi
+
+  coproc_summary_json="$(make_coproc_json "$coproc_device" "$coproc_probe_case" "PRESENT" "$coproc_detail")"
+  log "co-processor $coproc_device present; running tier"
+fi
+
+passed_count=0
 for row in "${normalized_cases[@]}"; do
-  IFS=$'\x1f' read -r mode post_por case_id f4 f5 f6 f7 f8 f9 f10 _rest <<<"$row"
+  IFS=$'\x1f' read -r mode post_por case_id f4 f5 f6 f7 f8 f9 f10 f11 _rest <<<"$row"
   if is_case_completed "$case_id"; then
     log "skipping already-passed case: $case_id"
+    printf '%s\tPASS\tresumed_from_state\n' "$case_id" >>"$cases_verdict_file"
+    passed_count=$((passed_count + 1))
     continue
   fi
 
@@ -538,6 +866,7 @@ for row in "${normalized_cases[@]}"; do
     baud="$f8"
     serial_dev="$f9"
     short_ok="$f10"
+    prov_wifi="${f11:-0}"
     uart_args=(
       --board "$board"
       --elf "$elf_path"
@@ -548,6 +877,7 @@ for row in "${normalized_cases[@]}"; do
     [ -n "$expect_negative" ] && uart_args+=(--expect-negative "$expect_negative")
     [ -n "$serial_dev" ] && uart_args+=(--serial-dev "$serial_dev")
     [ "$short_ok" = "1" ] && uart_args+=(--short-ok)
+    [ "$prov_wifi" = "1" ] && uart_args+=(--provision-wifi)
     log "running case (uart_scrape): $case_id"
     "$uart_script" "${uart_args[@]}" || case_rc=$?
   elif [ "$mode" = "rtt_scrape" ]; then
@@ -590,6 +920,16 @@ for row in "${normalized_cases[@]}"; do
     )
     log "running case (hil_eth_tcp): $case_id"
     "$eth_script" "${eth_args[@]}" || case_rc=$?
+  elif [ "$mode" = "c6_camera_livestream" ]; then
+    frame_w="$f5"
+    frame_h="$f6"
+    if [ -z "$camera_script" ] || [ ! -x "$camera_script" ]; then
+      echo "run_hil_suite.sh: camera script not executable for $case_id: ${camera_script:-unset}" >&2
+      case_rc=1
+    else
+      log "running case (c6_camera_livestream): $case_id"
+      "$camera_script" --app-dir "${repo_root}/${case_id}" --width "$frame_w" --height "$frame_h" || case_rc=$?
+    fi
   else
     echo "run_hil_suite.sh: unsupported mode: $mode" >&2
     exit 2
@@ -602,10 +942,18 @@ for row in "${normalized_cases[@]}"; do
   fi
 
   if [ "$case_rc" -ne 0 ] || [ "$por_rc" -ne 0 ]; then
+    printf 'HIL_CASE_VERDICT id=%s verdict=FAIL rc=%d\n' "$case_id" "$case_rc"
+    printf '%s\tFAIL\tcase_rc=%d,por_rc=%d\n' "$case_id" "$case_rc" "$por_rc" >>"$cases_verdict_file"
+    printf 'HIL_SUMMARY verdict=FAIL exit_code=1 board=%s lane=%s passed=%d failed=1 skipped=0 total=%d\n' \
+      "$board" "$resolved_lane" "$passed_count" "${#normalized_cases[@]}"
+    write_summary_if_requested "FAIL" 1 "" "$coproc_summary_json"
     exit 1
   fi
 
   record_passed_case "$case_id"
+  printf 'HIL_CASE_VERDICT id=%s verdict=PASS\n' "$case_id"
+  printf '%s\tPASS\t\n' "$case_id" >>"$cases_verdict_file"
+  passed_count=$((passed_count + 1))
   log "passed case: $case_id"
 done
 
@@ -615,4 +963,7 @@ if [ -n "$post_run_check" ]; then
 fi
 
 release_lease
+printf 'HIL_SUMMARY verdict=PASS exit_code=0 board=%s lane=%s passed=%d failed=0 skipped=0 total=%d\n' \
+  "$board" "$resolved_lane" "$passed_count" "${#normalized_cases[@]}"
+write_summary_if_requested "PASS" 0 "" "$coproc_summary_json"
 log "suite completed for board $board"
