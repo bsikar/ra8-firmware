@@ -39,17 +39,12 @@ independent time base. **It is not a claim that the part speaks gPTP.** The
 example adds no raw MMIO of its own; every register access lives behind the
 driver API, which carries its own HUM citations.
 
-## Blocked on
+## Validation status
 
-`ra8_emulator` has no GPTP timer model -- the window falls to the sparse
-config-reflect fallback, where a counter cannot advance -- so the app would
-correctly report failure under emulation. The EK-RA8D2 Ethernet wire is also
-marginal.
+Validated on EK-RA8D2 silicon (`gptp: ipv=3`, `adv_ns=499838920 sys_ms=500`,
+`gptp: clock PASS`) and in `ra8_emulator` (`gptp: clock PASS`).
 
-A gPTP peer *is* attached to the bench (the board's RJ45 goes to the HIL Pi's
-built-in Ethernet port, which has a real PTP hardware clock and provisioned
-`linuxptp`), and it does not unblock this app -- **no peer can**, because the
-RA8D2 has no PTP message engine. Sync, Follow_Up, Pdelay, the servo and the
-state machine are all software on this silicon, and no such stack drives the
-RA8D2 Ethernet path in this tree. Comparing this counter against the
-peer's `/dev/ptp0` over a long window remains a manual bench measurement.
+Comparing this counter against an external gPTP peer's `/dev/ptp0` over a long
+window remains a separate manual bench measurement: the RA8D2 hardware block
+provides the free-running timer only, while Sync, Follow_Up, Pdelay, the servo
+and the state machine belong to a software protocol stack above this HAL.

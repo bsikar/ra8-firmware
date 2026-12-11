@@ -4,7 +4,7 @@
  *
  * @details
  * Host twin of
- * examples/ek_ra8d2/hw_pending/mpu_boot_map_hal/src/main.c. That app ships a per-app
+ * examples/ek_ra8d2/hw_validated/hil/mpu_boot_map_hal/src/main.c. That app ships a per-app
  * `system_init.c` whose `SystemInit()` installs the boot MPU memory-attribute
  * map through `ra8_mpu_apply_boot_map()`; its `main()` then self-tests the
  * result. The app's own `main.c` cannot be compiled on the host (it contains a

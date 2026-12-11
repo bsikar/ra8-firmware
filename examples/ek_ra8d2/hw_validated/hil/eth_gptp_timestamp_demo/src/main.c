@@ -1,5 +1,5 @@
 /**
- * @file examples/ek_ra8d2/hw_pending/eth_gptp_timestamp_demo/src/main.c
+ * @file examples/ek_ra8d2/hw_validated/hil/eth_gptp_timestamp_demo/src/main.c
  * @brief GPTP hardware-timer demo -- proves the HUM Ch 35 counter really runs
  *
  * @par Tag
@@ -33,14 +33,10 @@
  * second per second against an independent time base -- not merely that a
  * driver call returned ``k_ra8_ok``.
  *
- * hw_pending: this stays under hw_pending because the full IEEE-1588 / 802.1AS
- * claim (a bounded sync offset against the bench's gPTP peer) can only be made
- * on the bench. Its counter-advance verdict, however, is now gated in the
- * emulator: ``tools/ra8_emulator`` models the HUM Ch 35 GPTP timer
- * (``board_periph_gptp.c``), whose free-running counter really advances one
- * second per second against the emulator's SysTick, so ``gptp: clock PASS`` is
- * asserted on every CI run through the ``emulator-smoke`` gate as well as on the
- * bench.
+ * Validation: validated on EK-RA8D2 silicon and gated in ``ra8_emulator``
+ * (which models the HUM Ch 35 GPTP timer so ``gptp: clock PASS`` is asserted in
+ * CI as well as on the bench). Note that full IEEE-1588 / 802.1AS peer sync
+ * remains a software protocol layer above this hardware timer.
  *
  * @copyright Copyright (c) 2026 Brighton Sikarskie
  * SPDX-License-Identifier: MIT

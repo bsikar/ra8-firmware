@@ -1,5 +1,5 @@
 /**
- * @file examples/ek_ra8d2/hw_pending/scb_diag_demo/src/main.c
+ * @file examples/ek_ra8d2/hw_validated/hil/scb_diag_demo/src/main.c
  * @brief Cortex-M85 SCB HAL demo: VTOR query + fault-status dump over UART.
  *
  * @par Tag

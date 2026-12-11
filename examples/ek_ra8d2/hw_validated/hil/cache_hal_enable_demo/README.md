@@ -19,9 +19,9 @@ The verdict step fills a `.bss` buffer in M85-private SRAM, clean-invalidates it
 back with `ra8_cache_dcache_clean_invalidate_by_addr()`, and reads it back
 byte-for-byte, exercising the write-back plus refill path.
 
-## Blocked on
+## Validation status
 
-`ra8_emulator` models memory byte-exact and does **not** model the L1 D-cache,
-so the cacheable round-trip passes trivially off-target. The hazard this app
-guards against exists only on the chip, which makes the bench run the only one
-that means anything.
+Validated on EK-RA8D2 silicon (J-Link OB VCOM console emits
+`cache_hal_enable_demo: L1-cache-via-HAL PASS` after the 4 KiB write-back and
+refill round-trip with the HAL-enabled L1 I/D-caches active) and in
+`ra8_emulator`.
