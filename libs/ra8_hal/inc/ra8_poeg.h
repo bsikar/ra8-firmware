@@ -54,23 +54,23 @@ extern "C" {
  * @brief POEGG status / enable bit masks (HUM Ch 21.2.1).
  */
 typedef enum : uint32_t {
-  k_ra8_poeg_status_none = 0x00000000UL, /**< RA8 poeg status none.    */
-  k_ra8_poeg_status_pidf = 0x00000001UL, /**< POEGG.PIDF Port Input.   */
-  k_ra8_poeg_status_iocf = 0x00000002UL, /**< POEGG.IOCF Output Short. */
-  k_ra8_poeg_status_ovrf = 0x00000004UL, /**< POEGG.OSTPF Osc Stop.    */
-  k_ra8_poeg_status_ssf  = 0x00000008UL, /**< POEGG.SSF Software.      */
-  k_ra8_poeg_status_st   = 0x00010000UL, /**< POEGG.ST state.          */
+  k_ra8_poeg_status_none = 0x00000000UL, /**< RA8 poeg status none.                 */
+  k_ra8_poeg_status_pidf = 0x00000001UL, /**< POEGG.PIDF Port Input.                */
+  k_ra8_poeg_status_iocf = 0x00000002UL, /**< POEGG.IOCF Output Short.              */
+  k_ra8_poeg_status_ovrf = 0x00000004UL, /**< POEGG.OSTPF Osc Stop.                 */
+  k_ra8_poeg_status_ssf  = 0x00000008UL, /**< POEGG.SSF Software Stop.              */
+  k_ra8_poeg_status_st   = 0x00010000UL, /**< POEGG.ST GTETRGn filtered pin status. */
 } ra8_poeg_status_mask_t;
 
 /**
  * @enum ra8_poeg_enable_mask_t
- * @brief POEGG enable bit fields.
+ * @brief POEGG enable bit fields (HUM Ch 21.2.1 p 872-873).
  */
 typedef enum : uint32_t {
-  k_ra8_poeg_en_pide  = 0x00000100UL, /**< POEGG.PIDE input detect. */
-  k_ra8_poeg_en_iocen = 0x00000200UL, /**< POEGG.IOCE output short. */
-  k_ra8_poeg_en_osten = 0x00000400UL, /**< POEGG.OSTPE osc stop.    */
-  k_ra8_poeg_en_inv   = 0x00001000UL, /**< POEGG.INV input invert.  */
+  k_ra8_poeg_en_pide  = 0x00000010UL, /**< POEGG.PIDE (bit 4) input detect.  */
+  k_ra8_poeg_en_iocen = 0x00000020UL, /**< POEGG.IOCE (bit 5) output short.  */
+  k_ra8_poeg_en_osten = 0x00000040UL, /**< POEGG.OSTPE (bit 6) osc stop.     */
+  k_ra8_poeg_en_inv   = 0x10000000UL, /**< POEGG.INV (bit 28) input reverse. */
 } ra8_poeg_enable_mask_t;
 
 /**
@@ -136,9 +136,9 @@ typedef void (*ra8_poeg_event_fn_t)(void* ctx, uint32_t status_mask);
  * @param[in] group POEG group 0..3.
  * @return ``ra8_err_t`` error code.
  *
- * @post POEGG.ST is set and GPT outputs for this group are in
+ * @post POEGG.SSF is set and GPT outputs for this group are in
  * high-impedance until ``ra8_poeg_clear_status`` is called
- * with ``k_ra8_poeg_status_ssf``.
+ * with ``k_ra8_poeg_status_ssf`` (HUM Ch 21.3.5-21.3.6 p 875).
  * @since 0.1.0
  */
 [[nodiscard]] ra8_err_t ra8_poeg_trigger_stop(uint8_t group);
