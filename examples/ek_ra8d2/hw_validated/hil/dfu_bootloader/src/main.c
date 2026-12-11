@@ -60,6 +60,7 @@
 #include "ra8_dfu.h"
 #include "ra8_dfu_device.h"
 #include "ra8_err.h"
+#include "ra8_flash.h"
 #include "ra8_gpio_constants.h"
 #include "ra8_isr.h"
 #include "ra8_port_constants.h"
@@ -134,6 +135,8 @@ typedef enum : uint32_t {
   k_blc_sci_channel     = 8U,      /**< SCI8 -> J-Link OB CDC bridge.    */
   k_blc_print_cap       = 160U,    /**< Bound for console-string scans.  */
   k_blc_dev_priority    = 8U,      /**< Device bring-up worker priority. */
+  k_blc_mrcfreq_mhz     = 250U,    /**< Code MRAM clock rate (MHz).      */
+  k_blc_mrefreq_mhz     = 125U,    /**< Extra MRAM clock rate (MHz).     */
 } blc_config_t;
 
 /**
@@ -912,6 +915,16 @@ static void blc_setup_or_halt(void)
     blc_panic_halt();
   }
   if (ra8_board_led_init(k_ra8_board_led1) != k_ra8_ok) {
+    blc_panic_halt();
+  }
+  const ra8_flash_cfg_t flash_cfg = {
+    .mrcfreq_mhz        = (uint16_t)k_blc_mrcfreq_mhz,
+    .mrefreq_mhz        = (uint8_t)k_blc_mrefreq_mhz,
+    .prefetch_en        = true,
+    .ecc_encoder_enable = true,
+    .ecc_decoder_enable = true,
+  };
+  if (ra8_flash_init(&flash_cfg) != k_ra8_ok) {
     blc_panic_halt();
   }
 #ifdef RA8_ENABLE_ROOT_OF_TRUST

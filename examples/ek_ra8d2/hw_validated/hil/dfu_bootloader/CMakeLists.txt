@@ -44,7 +44,7 @@ ra8_add_app(
 
 # --- Root of Trust (RA8_ENABLE_ROOT_OF_TRUST): authenticate every launched slot --
 # The copy-to-run launch gate (ra8_dfu_launch) verifies the slot's ECDSA-P256 +
-# SHA-256 signature and the extra-MRAM anti-rollback counter BEFORE copying the
+# SHA-256 signature and the hardware ARC_SEC anti-rollback counter BEFORE copying the
 # image to the SRAM run base -- default-deny on any failure. The verifier and
 # the anti-rollback counter are Zig and arrive as the ra8_rot
 # archive named in LIBS above; the gate itself is Zig too and arrives
