@@ -38,6 +38,7 @@ pub const pvdlvl_mask: u8 = 0x1F;
 pub const pvde: u8 = 0x80;
 pub const idtsel: u8 = 0x03;
 pub const irqsel: u8 = 0x04;
+pub const sr_det: u8 = 0x01;
 
 pub const response = struct {
     pub const none: u8 = 0;
@@ -133,12 +134,19 @@ pub fn cr0Rmw(hw: anytype, m: Map, clear: u8, set: u8) void {
 }
 
 pub fn programCmpcr(hw: anytype, m: Map, c: Cfg) void {
-    hw.write8(m.cr0, withReserved(m, 0));
-    hw.write8(m.cmpcr, 0);
+    // HUM Ch 8.2.4 "PVDmCR0" p 305: keep DFDIS=1 while stopping CMPE/RIE so
+    // FSAMP updates in programCr0Chain are accepted by the digital filter.
+    hw.write8(m.cr0, withReserved(m, cr0.dfdis));
+    // HUM Ch 8.2.2 "PVDmCMPCR" p 303 & Table 8.4 step 1 p 312: clear PVDE
+    // without writing a prohibited PVDLVL value or changing both fields at once.
+    hw.write8(m.cmpcr, hw.read8(m.cmpcr) & ~pvde);
     const lvl = c.threshold & pvdlvl_mask;
     hw.write8(m.cmpcr, lvl);
     hw.write8(m.fcr, c.hysteresis & 0x01);
     hw.write8(m.cmpcr, lvl | pvde);
+    // HUM Table 8.3 step 4 p 310, Table 8.4 step 5 p 312, Table 69.118 p 4248:
+    // wait at least td(E-A) (20 us max) before enabling PVDmCR0.CMPE.
+    hw.waitStabilize();
 }
 
 pub fn programCr0Chain(hw: anytype, m: Map, c: Cfg) void {
@@ -150,7 +158,8 @@ pub fn programCr0Chain(hw: anytype, m: Map, c: Cfg) void {
     }
     if (m.has_irq) {
         hw.write8(m.cr1, cr1Of(c));
-        if (c.clear_status) hw.write8(m.sr, 0);
+        // HUM Ch 8.2.7 "PVDmSR" p 307: clear only DET (bit 0), preserving MON.
+        if (c.clear_status) hw.write8(m.sr, hw.read8(m.sr) & ~sr_det);
     }
     if (c.irq_enable and c.response != response.none) {
         v |= cr0.rie;
@@ -175,9 +184,16 @@ pub fn deinit(hw: anytype, m: Map) void {
 }
 
 pub fn setThreshold(hw: anytype, m: Map, t: u8) void {
-    const was = hw.read8(m.cmpcr) & pvde;
-    hw.write8(m.cmpcr, 0);
-    hw.write8(m.cmpcr, (t & pvdlvl_mask) | was);
+    // HUM Ch 8.2.2 "PVDmCMPCR" p 303: never change PVDLVL and PVDE together.
+    const prev = hw.read8(m.cmpcr);
+    const was = prev & pvde;
+    hw.write8(m.cmpcr, prev & ~pvde);
+    const lvl = t & pvdlvl_mask;
+    hw.write8(m.cmpcr, lvl);
+    if (was != 0) {
+        hw.write8(m.cmpcr, lvl | pvde);
+        hw.waitStabilize();
+    }
 }
 
 pub fn setEdge(hw: anytype, m: Map, e: u8) void {
