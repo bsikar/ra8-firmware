@@ -1,5 +1,5 @@
 /**
- * @file examples/ek_ra8d2/hw_pending/secure_app_vault_kat/src/main.c
+ * @file examples/ek_ra8d2/hw_validated/hil/secure_app_vault_kat/src/main.c
  * @brief ra8_secure_app consumer: key-vault + OTA-commit contract self-check
  *
  * @par Tag

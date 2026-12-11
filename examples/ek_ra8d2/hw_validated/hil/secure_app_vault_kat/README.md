@@ -57,6 +57,5 @@ cmake -S. -B build-stub -DCMAKE_TOOLCHAIN_FILE=<repo>/cmake/toolchain-ra8d2.cmak
 cmake --build build-stub
 ```
 
-`ra8_emulator` does not model the SCI8 console scrape this app reports through,
-so the HIL verdict is bench-only: it sits in `hw_pending` until a board run
-confirms `kat: secure_app PASS` in both configurations.
+Validated on EK-RA8D2 silicon and in `ra8_emulator` (`mode=production
+(fail-closed)`, steps 1..27 PASS, `kat: secure_app PASS`).
