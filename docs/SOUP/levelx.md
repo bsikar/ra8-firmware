@@ -41,7 +41,7 @@ firmware as Software Of Unknown Provenance (SOUP).
   - **Standalone** (`cmake/levelx_standalone.cmake`, built with
     `LX_STANDALONE_ENABLE`): no ThreadX in the graph at all. The
     first-party `libs/ra8_cache_store/` is built on this mode, and
-    `examples/ek_ra8d2/hil_needs_revalidation/ra8_cache_store_demo` exercises
+    `examples/ek_ra8d2/hw_validated/hil/ra8_cache_store_demo` exercises
     it against a RAM-backed NOR driver.
 - The board-facing driver shim is `port/levelx/src/lx_nor_driver_ra8_xspi.c`.
   Host unit tests compile the vendored NOR sources directly
