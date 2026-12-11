@@ -70,6 +70,9 @@ pub const Middleware = struct {
     /// PUBLIC compile definitions, on the middleware's TUs and the app's.
     public_defines: []const []const u8,
 
+    /// PRIVATE compile definitions, on the middleware's own TUs only.
+    private_defines: []const []const u8 = &.{},
+
     /// INTERFACE link options, forced onto the app's link line.
     link_options: []const []const u8,
 
@@ -91,6 +94,10 @@ pub const Middleware = struct {
     /// the shape a `file(GLOB dir/<prefix>*.c)` plus `list(FILTER ... EXCLUDE
     /// REGEX)` pair has. Compiled at the same no-warning bar as soup_c_dirs.
     soup_c_globs: []const SoupGlob = &.{},
+
+    /// Explicit vendored `*.c` paths (`pkg:`-prefixed or repo-relative) compiled
+    /// into the middleware at its vendored bar.
+    soup_c_sources: []const []const u8 = &.{},
 
     /// Directories whose lowercase `*.s` still need the C preprocessor (they
     /// `#include` and `#define`), the shape ports_module/cortex_m33/gnu ships.
@@ -123,6 +130,10 @@ pub const Middleware = struct {
     /// `-I` directories the middleware's port library adds to the app only,
     /// after its public ones. Its own TUs never see them.
     app_include_dirs: []const []const u8 = &.{},
+
+    /// First-party Zig library archives required by the middleware's port
+    /// (matching `RA8_<NAME>_PORT_ZIG_LIBS` in CMake).
+    zig_libraries: []const []const u8 = &.{},
 
     /// Vendored headers recompiled with some lines rewritten (RA8FW-484).
     /// Each lands in a generated directory that goes FIRST on the
@@ -382,8 +393,9 @@ pub const netxduo = Middleware{
 };
 
 pub const mbedtls = soup.mbedtls;
+pub const esp_hosted = soup.esp_hosted;
 
-const known = [_]Middleware{ threadx, threadx_ns, usbx, levelx_standalone, levelx, netxduo, mbedtls };
+const known = [_]Middleware{ threadx, threadx_ns, usbx, levelx_standalone, levelx, netxduo, mbedtls, esp_hosted };
 
 /// The middleware record for one `USES` entry, or null when the graph does not
 /// know it yet. An app naming an unknown middleware is a build error rather
@@ -481,6 +493,7 @@ pub fn unitDefines(allocator: std.mem.Allocator, mw: Middleware) []const []const
     var out: std.ArrayList([]const u8) = .empty;
     for (required(allocator, mw)) |dep| out.appendSlice(allocator, dep.public_defines) catch @panic("OOM");
     out.appendSlice(allocator, mw.public_defines) catch @panic("OOM");
+    out.appendSlice(allocator, mw.private_defines) catch @panic("OOM");
     return out.items;
 }
 
@@ -571,6 +584,7 @@ pub fn units(b: *std.Build, mw: Middleware) []const Unit {
     var out: std.ArrayList(Unit) = .empty;
     for (mw.soup_c_dirs) |dir_path| collect(b, dir_path, ".c", mw, &out);
     for (mw.soup_c_globs) |glob| collectGlob(b, glob, &out);
+    for (mw.soup_c_sources) |source| out.append(b.allocator, .{ .path = source, .language = .c }) catch @panic("OOM");
     for (mw.soup_asm_dirs) |dir_path| collect(b, dir_path, ".S", mw, &out);
     for (mw.soup_cpp_asm_dirs) |dir_path| collect(b, dir_path, ".s", mw, &out);
     for (mw.project_sources) |source| {

@@ -354,4 +354,65 @@ pub const apps = [_]CrossApp{
             },
         },
     },
+    .{
+        // ESP32-C6 esp-hosted RPC round-trip over SPI and ThreadX.
+        .name = "c6_fw_version",
+        .dir = "examples/ek_ra8d2/hw_validated/c6/c6_fw_version",
+        .board = "libs/ra8_board_ek_ra8d2",
+        .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
+        .libraries = &.{"ra8_board_ek_ra8d2"},
+        .zig_libraries = &.{},
+        .stack_bytes = 8192,
+        .uses = &.{ "threadx", "esp_hosted" },
+        .threadx_heap = "SDRAM",
+    },
+    .{
+        // BLE HCI over ESP32-C6 SPI via ra8_ble and ble_hci_c6link.
+        .name = "c6_ble_hci",
+        .dir = "examples/ek_ra8d2/hw_validated/c6/c6_ble_hci",
+        .board = "libs/ra8_board_ek_ra8d2",
+        .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
+        .libraries = &.{ "ra8_board_ek_ra8d2", "ra8_c6link" },
+        .zig_libraries = &.{},
+        .stack_bytes = 8192,
+        .uses = &.{ "threadx", "esp_hosted" },
+        .threadx_heap = "SDRAM",
+        .extra_srcs = &.{"port/nimble/src/ble_hci_c6link.c"},
+        .local = .{
+            .include_dirs = &.{"port/nimble/inc"},
+        },
+    },
+    .{
+        // C6 Wi-Fi join over esp-hosted + NetX Duo + DHCP client.
+        .name = "c6_wifi_join",
+        .dir = "examples/ek_ra8d2/hw_validated/c6/c6_wifi_join",
+        .board = "libs/ra8_board_ek_ra8d2",
+        .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
+        .libraries = &.{ "ra8_board_ek_ra8d2", "ra8_c6link", "ra8_wifi" },
+        .zig_libraries = &.{},
+        .stack_bytes = 8192,
+        .uses = &.{ "threadx", "netxduo", "esp_hosted" },
+        .threadx_heap = "SDRAM",
+        .extra_srcs = &.{"examples/ek_ra8d2/common/network_provision/src/ra8_net_provision.c"},
+        .local = .{
+            .include_dirs = &.{
+                "examples/ek_ra8d2/common/network_provision/inc",
+                "port/netxduo/inc",
+                "pkg:netxduo/addons/dhcp",
+            },
+            .extra_sources = &.{
+                "port/netxduo/src/nx_ether_driver_c6.c",
+                "port/netxduo/src/ra8_ipif.c",
+                "port/netxduo/src/ra8_ipif_wifi.c",
+            },
+            .suppressed_sources = &.{.{
+                .path = "pkg:netxduo/addons/dhcp/nxd_dhcp_client.c",
+                .suppressions = &.{
+                    "-Wno-discarded-qualifiers",
+                    "-Wno-cast-align",
+                    "-Wno-cast-qual",
+                },
+            }},
+        },
+    },
 };

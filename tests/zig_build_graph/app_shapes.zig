@@ -675,25 +675,6 @@ pub const Uncovered = struct {
 
 pub const uncovered = [_]Uncovered{
     .{
-        .representative = "c6_fw_version",
-        .shape = .{ .uses = &.{ "esp_hosted", "threadx" }, .threadx_heap = true },
-        .note = "3 declarations: the C6 co-processor host stack, which brings its own generated sources",
-    },
-    .{
-        .representative = "c6_ble_hci",
-        .shape = .{
-            .uses = &.{ "esp_hosted", "threadx" },
-            .extra_srcs = true,
-            .threadx_heap = true,
-        },
-        .note = "1 declaration: C6 BLE HCI bring-up combining esp_hosted, threadx, and ble_hci_c6link",
-    },
-    .{
-        .representative = "c6_wifi_join",
-        .shape = .{ .uses = &.{ "esp_hosted", "netxduo", "threadx" }, .extra_srcs = true, .threadx_heap = true },
-        .note = "2 declarations: C6 Wi-Fi with NetX Duo, and the first uncovered kind that also compiles EXTRA_SRCS",
-    },
-    .{
         .representative = "c6_ble_nimble",
         .shape = .{ .uses = &.{ "esp_hosted", "nimble", "threadx" }, .extra_srcs = true, .threadx_heap = true },
         .note = "1 declaration: C6 BLE peripheral over Apache NimBLE host and ThreadX",
