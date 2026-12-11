@@ -105,6 +105,10 @@ pub const Middleware = struct {
     /// into the middleware at its vendored bar.
     soup_c_sources: []const []const u8 = &.{},
 
+    /// Explicit vendored C++ (`*.cc` / `*.cpp`) paths compiled with g++ and
+    /// `soup_compile_options` appended after the C++ warning profile.
+    soup_cxx_sources: []const []const u8 = &.{},
+
     /// Directories whose lowercase `*.s` still need the C preprocessor (they
     /// `#include` and `#define`), the shape ports_module/cortex_m33/gnu ships.
     /// Assembled with the assembly flags plus `-x assembler-with-cpp`.
@@ -401,8 +405,9 @@ pub const netxduo = Middleware{
 pub const mbedtls = soup.mbedtls;
 pub const esp_hosted = soup.esp_hosted;
 pub const nimble = soup.nimble;
+pub const tflite_micro = soup.tflite_micro;
 
-const known = [_]Middleware{ threadx, threadx_ns, usbx, levelx_standalone, levelx, netxduo, mbedtls, esp_hosted, nimble };
+const known = [_]Middleware{ threadx, threadx_ns, usbx, levelx_standalone, levelx, netxduo, mbedtls, esp_hosted, nimble, tflite_micro };
 
 /// The middleware record for one `USES` entry, or null when the graph does not
 /// know it yet. An app naming an unknown middleware is a build error rather
@@ -522,7 +527,7 @@ pub fn isReplaced(mw: Middleware, basename: []const u8) bool {
 /// CMAKE_C_FLAGS and the assembler rejects most of what the C driver takes.
 pub const Unit = struct {
     path: []const u8,
-    language: enum { c, assembly, assembly_cpp },
+    language: enum { c, cxx_soup, cxx_project, assembly, assembly_cpp },
 };
 
 fn collect(
@@ -592,13 +597,17 @@ pub fn units(b: *std.Build, mw: Middleware) []const Unit {
     for (mw.soup_c_dirs) |dir_path| collect(b, dir_path, ".c", mw, &out);
     for (mw.soup_c_globs) |glob| collectGlob(b, glob, &out);
     for (mw.soup_c_sources) |source| out.append(b.allocator, .{ .path = source, .language = .c }) catch @panic("OOM");
+    for (mw.soup_cxx_sources) |source| out.append(b.allocator, .{ .path = source, .language = .cxx_soup }) catch @panic("OOM");
     for (mw.soup_asm_dirs) |dir_path| collect(b, dir_path, ".S", mw, &out);
     for (mw.soup_cpp_asm_dirs) |dir_path| collect(b, dir_path, ".s", mw, &out);
     for (mw.project_sources) |source| {
-        out.append(b.allocator, .{
-            .path = source,
-            .language = if (std.mem.endsWith(u8, source, ".S")) .assembly else .c,
-        }) catch @panic("OOM");
+        const lang: @FieldType(Unit, "language") = if (std.mem.endsWith(u8, source, ".S"))
+            .assembly
+        else if (std.mem.endsWith(u8, source, ".cc") or std.mem.endsWith(u8, source, ".cpp"))
+            .cxx_project
+        else
+            .c;
+        out.append(b.allocator, .{ .path = source, .language = lang }) catch @panic("OOM");
     }
     return out.items;
 }
@@ -636,6 +645,7 @@ pub fn zigObjectName(b: *std.Build, source: ZigSource) []const u8 {
 
 pub const Toolchain = struct {
     gcc: []const u8,
+    gxx: []const u8 = "",
     ar: []const u8,
     /// Definitions the TOOLCHAIN adds to every translation unit in the
     /// configure, app target or not. cmake/toolchain-ra8d2.cmake calls
@@ -646,8 +656,16 @@ pub const Toolchain = struct {
     /// something behaves oddly on hardware.
     global_defines: []const []const u8,
     c_flags: []const []const u8,
+    cxx_flags: []const []const u8 = &.{},
     asm_flags: []const []const u8,
 };
+
+pub fn unitDriver(tc: Toolchain, unit: Unit) []const u8 {
+    return switch (unit.language) {
+        .cxx_soup, .cxx_project => tc.gxx,
+        .c, .assembly, .assembly_cpp => tc.gcc,
+    };
+}
 
 /// The flags one unit is really given, its own language's set. Neither carries
 /// a warning flag: the vendored sources have their COMPILE_OPTIONS wiped, and
@@ -658,6 +676,7 @@ pub fn unitFlags(tc: Toolchain, mw: Middleware, unit: Unit) []const []const u8 {
     _ = mw;
     return switch (unit.language) {
         .c => tc.c_flags,
+        .cxx_soup, .cxx_project => tc.cxx_flags,
         .assembly, .assembly_cpp => tc.asm_flags,
     };
 }
@@ -667,7 +686,7 @@ pub fn unitFlags(tc: Toolchain, mw: Middleware, unit: Unit) []const []const u8 {
 pub fn languageFlags(unit: Unit) []const []const u8 {
     return switch (unit.language) {
         .assembly_cpp => &.{ "-x", "assembler-with-cpp" },
-        .c, .assembly => &.{},
+        .c, .cxx_soup, .cxx_project, .assembly => &.{},
     };
 }
 
@@ -694,7 +713,7 @@ pub fn addObjects(b: *std.Build, mw: Middleware, tc: Toolchain) []const std.Buil
 
     var objects: std.ArrayList(std.Build.LazyPath) = .empty;
     for (units(b, mw)) |unit| {
-        const compile = b.addSystemCommand(&.{tc.gcc});
+        const compile = b.addSystemCommand(&.{unitDriver(tc, unit)});
         compile.addArgs(tc.global_defines);
         compile.addArgs(defines);
         for (patched_dirs) |dir| compile.addPrefixedDirectoryArg("-I", dir);
@@ -706,7 +725,7 @@ pub fn addObjects(b: *std.Build, mw: Middleware, tc: Toolchain) []const std.Buil
             compile.addDirectoryArg(pkg_path.lazy(b, include_dir));
         }
         compile.addArgs(unitFlags(tc, mw, unit));
-        if (unit.language == .c) {
+        if (unit.language == .c or unit.language == .cxx_soup) {
             compile.addArgs(mw.soup_compile_options);
             for (mw.soup_force_includes) |force_inc| {
                 compile.addArg("-include");
@@ -836,7 +855,7 @@ pub fn appendCompileDbEntries(
         flags.appendSlice(b.allocator, tc.global_defines) catch @panic("OOM");
         flags.appendSlice(b.allocator, unitDefines(b.allocator, mw)) catch @panic("OOM");
         flags.appendSlice(b.allocator, unitFlags(tc, mw, unit)) catch @panic("OOM");
-        if (unit.language == .c) {
+        if (unit.language == .c or unit.language == .cxx_soup) {
             flags.appendSlice(b.allocator, mw.soup_compile_options) catch @panic("OOM");
             for (mw.soup_force_includes) |force_inc| {
                 flags.append(b.allocator, "-include") catch @panic("OOM");
@@ -846,7 +865,7 @@ pub fn appendCompileDbEntries(
         flags.appendSlice(b.allocator, languageFlags(unit)) catch @panic("OOM");
         out.append(b.allocator, .{
             .file = unit.path,
-            .driver = tc.gcc,
+            .driver = unitDriver(tc, unit),
             .flags = flags.items,
             .include_dirs = include_dirs,
             .system_include_dirs = systemIncludeDirs(b.allocator, mw),

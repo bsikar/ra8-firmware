@@ -673,13 +673,7 @@ pub const Uncovered = struct {
     note: []const u8,
 };
 
-pub const uncovered = [_]Uncovered{
-    .{
-        .representative = "npu_infer",
-        .shape = .{ .board = "ra8p1", .uses = &.{"tflite_micro"} },
-        .note = "1 declaration: the only C++ middleware in the tree",
-    },
-};
+pub const uncovered = [_]Uncovered{};
 
 pub fn uncoveredFor(shape: Shape) ?Uncovered {
     for (uncovered) |candidate| {

@@ -574,7 +574,7 @@ pub fn addCrossAppWithExtra(
     var middleware_archives: std.ArrayList(std.Build.LazyPath) = .empty;
     var middleware_objects: std.ArrayList(std.Build.LazyPath) = .empty;
     for (middlewares) |mw| {
-        const mw_toolchain = cross_build.middlewareToolchain(tools, app_globals, global_defines);
+        const mw_toolchain = cross_build.middlewareToolchainForBoard(b.allocator, tools, app_globals, global_defines, app.board);
         if (mw.link_objects) {
             middleware_objects.appendSlice(b.allocator, middleware.addObjects(b, mw, mw_toolchain)) catch @panic("OOM");
         } else {

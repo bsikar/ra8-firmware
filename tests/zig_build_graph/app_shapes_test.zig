@@ -441,10 +441,12 @@ test "distinct shapes collapse duplicates and keep genuinely different kinds apa
 }
 
 test "the uncovered table is keyed by shape, not by name" {
-    const tflm = uncoveredFor(.{ .board = "ra8p1", .uses = &.{"tflite_micro"} }) orelse
-        return error.TestUnexpectedResult;
-    try std.testing.expectEqualStrings("npu_infer", tflm.representative);
-    // Covered shapes are absent from the uncovered table.
+    // Every shape in the app-shape ledger is now cross-built in app_table.
+    try std.testing.expectEqual(@as(usize, 0), app_shapes.uncovered.len);
+    try std.testing.expect(uncoveredFor(.{
+        .board = "ra8p1",
+        .uses = &.{"tflite_micro"},
+    }) == null);
     try std.testing.expect(uncoveredFor(.{
         .uses = &.{ "nimble", "threadx" },
         .threadx_heap = true,

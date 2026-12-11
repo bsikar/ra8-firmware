@@ -439,4 +439,15 @@ pub const apps = [_]CrossApp{
         .threadx_heap = "SDRAM",
         .extra_srcs = &.{"port/nimble/src/ble_hci_c6link.c"},
     },
+    .{
+        // RA8P1 Ethos-U55 inference runtime linking TFLite Micro (C++17).
+        .name = "npu_infer",
+        .dir = "examples/ra8p1_foundation/npu_infer",
+        .board = "libs/ra8_board_ra8p1",
+        .linker_script = "libs/ra8_board_ra8p1/ld/linker_script.ld",
+        .libraries = &.{},
+        .zig_libraries = &.{},
+        .stack_bytes = 3072,
+        .uses = &.{"tflite_micro"},
+    },
 };

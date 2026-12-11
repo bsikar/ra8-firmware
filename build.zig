@@ -923,7 +923,7 @@ fn compileDbEntries(b: *std.Build) []const compile_db.Entry {
             // across every app that names the same middleware, so the
             // deduplicator collapses them to one set of rows.
             for (middlewares) |mw| {
-                middleware.appendCompileDbEntries(b, compile_db.Entry, &candidates, mw, cross_build.middlewareToolchain(tools, app_globals, global_defines));
+                middleware.appendCompileDbEntries(b, compile_db.Entry, &candidates, mw, cross_build.middlewareToolchainForBoard(b.allocator, tools, app_globals, global_defines, app.board));
             }
             // And the app-local vendored library's, at the bar a target with
             // no project profile really gets.
