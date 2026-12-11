@@ -24,11 +24,12 @@ include("${_d}/cmake/ra8_add_app.cmake")
 
 # ra8_io globs every backend/sink (sd-spi -> ra8_sdmmc_spi, usb-cdc -> ra8_usb_pal),
 # so those libs are listed to satisfy their includes; the MRAM backend rides on
-# ra8_flash_extra_mram_write/erase, which live in ra8_hal (always linked), so no
-# extra lib is needed.
+# ra8_flash_write_block in ra8_hal, linked into .sram_text so Code-MRAM page
+# programming never fetches instructions from MRAM while committing.
 ra8_add_app(
   NAME ra8_io_mram_demo
   STACK_BYTES 4096
-  DESCRIPTION "ra8_io over extra-MRAM: FAT12 to VFS round-trip"
+  DESCRIPTION "ra8_io over fenced upper Code-MRAM scratch window"
   LIBS ra8_io ra8_fs ra8_sdmmc_spi ra8_usb_pal
+  SRAM_TEXT ra8_flash.c
 )

@@ -66,15 +66,7 @@ export fn ra8_i3c_transfer(_: u8, _: ?*const anyopaque, _: u32, _: ?*const anyop
     return 0;
 }
 // Externs the other archive units reference; no-ops here (unused).
-export fn ra8_flash_extra_mram_erase(mram_addr: u32) u16 {
-    _ = mram_addr;
-    return 0;
-}
-
-export fn ra8_flash_extra_mram_write(mram_addr: u32, src: [*]const u8, len: u32) u16 {
-    _ = mram_addr;
-    _ = src;
-    _ = len;
+export fn ra8_flash_write_block(_: u32, _: [*]const u8, _: u32, _: u8) u16 {
     return 0;
 }
 

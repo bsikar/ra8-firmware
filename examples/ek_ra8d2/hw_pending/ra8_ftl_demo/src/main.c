@@ -65,19 +65,27 @@
 #include "ra8_sci.h"
 #include "ra8_time.h"
 
-/** @enum demo_addr_t @brief Extra-MRAM window base address.
- *  @warning One-time-programmable OTP option-setting memory (HUM Ch 59.7.4.5
- *  Table 59.15 p 3592), not rewritable data-flash: the wear-level erase/rewrite
- *  cycle cannot work on real silicon. A rewritable-medium retarget is still open. */
+/** @brief Linker-exported firmware image bounds in Code MRAM / SRAM. */
+extern const uint8_t g_ra8_ls_etext[];
+extern const uint8_t g_ra8_ls_sdata[];
+extern const uint8_t g_ra8_ls_edata[];
+extern const uint8_t g_ra8_ls_sidata[];
+
+/** @enum demo_addr_t @brief Fenced upper Code-MRAM scratch window address constants.
+ *  @details Top 16 KiB of 1 MiB Code MRAM (0x020F_C000..0x020F_FFFF, HUM Ch 59.1 p 3543);
+ *  24 logical blocks (12 KiB) sit inside this rewritable window, keeping clear of
+ *  the firmware image and write-once Extra-MRAM OTP memory. */
 typedef enum : uintptr_t {
-  k_demo_mram_base = k_ra8_flash_extra_start, /**< Extra-MRAM OTP window base (0x02E07600). */
+  k_demo_mram_window_bytes = 0x00004000UL, /**< 16 KiB upper Code-MRAM scratch window. */
+  k_demo_mram_base         = (k_ra8_flash_code_start + k_ra8_flash_code_size) -
+                             k_demo_mram_window_bytes, /**< Top 16 KiB of Code MRAM (0x020FC000). */
 } demo_addr_t;
 
 /** @enum demo_const_t @brief Console + FTL geometry + workload knobs. */
 typedef enum : uint32_t {
   k_demo_uart_chan    = 8U,      /**< SCI8 J-Link OB console.                */
   k_demo_uart_baud    = 115200U, /**< Console baud.                          */
-  k_demo_total_blocks = 24U,     /**< Whole extra MRAM (12 KiB).             */
+  k_demo_total_blocks = 24U,     /**< 12 KiB inside upper Code-MRAM scratch. */
   k_demo_ftl_logical  = 8U,      /**< Logical blocks the FTL presents.       */
   k_demo_tail_blocks  = 1U,      /**< Blocks kept back for the checkpoint.   */
   k_demo_one_block    = 1U,      /**< Single-block transfer count.           */
@@ -85,12 +93,21 @@ typedef enum : uint32_t {
   k_demo_writes       = 12U,     /**< Repeated overwrites of the test block. */
   k_demo_block        = 512U,    /**< Bytes per block.                       */
   k_demo_pin_shift    = 8U,      /**< Port byte position in ra8_port_pin_t.  */
-  k_demo_mrcfreq_mhz  = 200U,    /**< Code-MRAM advertised clock (MHz).      */
-  k_demo_mrefreq_mhz  = 100U,    /**< Extra-MRAM advertised clock (MHz).     */
+  k_demo_mrcfreq_mhz  = 250U,    /**< Code-MRAM advertised clock (MHz).      */
+  k_demo_mrefreq_mhz  = 125U,    /**< Extra-MRAM advertised clock (MHz).     */
   k_demo_seed_mul     = 17U,     /**< Test-pattern index multiplier.         */
   k_demo_lbn_mul      = 5U,      /**< Test-pattern logical-block bias.       */
   k_demo_tag_base     = 1U,      /**< First generation tag.                  */
 } demo_const_t;
+
+static_assert(((uintptr_t)k_demo_mram_base >= (uintptr_t)k_ra8_io_mram_scratch_start),
+              "FTL scratch window must lie inside the fenced upper Code-MRAM region");
+static_assert((((uintptr_t)k_demo_mram_base + (uintptr_t)k_demo_mram_window_bytes) <=
+               ((uintptr_t)k_ra8_flash_code_start + (uintptr_t)k_ra8_flash_code_size)),
+              "FTL scratch window must not exceed 1 MiB Code MRAM");
+static_assert((((uintptr_t)k_demo_total_blocks * (uintptr_t)k_demo_block) <=
+               (uintptr_t)k_demo_mram_window_bytes),
+              "FTL volume must fit inside the fenced scratch window");
 
 /** @brief SCI8 console TXD = PD02. */
 static const ra8_port_pin_t k_demo_txd =
@@ -282,12 +299,28 @@ static void demo_setup_or_halt(void)
  */
 static ra8_err_t demo_open(void)
 {
+  const uintptr_t etext_addr = (uintptr_t)g_ra8_ls_etext;
+  const uintptr_t sdata_addr = (uintptr_t)g_ra8_ls_sdata;
+  const uintptr_t edata_addr = (uintptr_t)g_ra8_ls_edata;
+  if (edata_addr < sdata_addr) {
+    return k_ra8_err_invalid_state;
+  }
+  const uintptr_t idata_end = (uintptr_t)g_ra8_ls_sidata + (edata_addr - sdata_addr);
+  const uintptr_t image_end = (idata_end > etext_addr) ? idata_end : etext_addr;
+  if ((uintptr_t)k_demo_mram_base < image_end) {
+    return k_ra8_err_out_of_range;
+  }
   const ra8_flash_cfg_t fcfg = {.mrcfreq_mhz        = (uint16_t)k_demo_mrcfreq_mhz,
                                 .mrefreq_mhz        = (uint8_t)k_demo_mrefreq_mhz,
                                 .prefetch_en        = true,
                                 .ecc_encoder_enable = true,
                                 .ecc_decoder_enable = true};
   RA8_RETURN_ON_ERROR(ra8_flash_init(&fcfg), s_tag, "flash init");
+  RA8_RETURN_ON_ERROR(
+    ra8_flash_set_window((uintptr_t)k_demo_mram_base,
+                         (uintptr_t)k_demo_mram_base + (uintptr_t)k_demo_mram_window_bytes),
+    s_tag,
+    "flash window");
   RA8_RETURN_ON_ERROR(ra8_io_blockdev_mram_init(&s_bd,
                                                 &s_mstate,
                                                 (uintptr_t)k_demo_mram_base,
@@ -295,6 +328,9 @@ static ra8_err_t demo_open(void)
                                                 false),
                       s_tag,
                       "mram blockdev init");
+  RA8_RETURN_ON_ERROR(ra8_io_blockdev_erase(&s_bd, 0U, (uint32_t)k_demo_total_blocks),
+                      s_tag,
+                      "mram erase");
   return k_ra8_ok;
 }
 
@@ -649,7 +685,7 @@ void main(void)
     e = demo_run();
   }
   if (e == k_ra8_ok) {
-    demo_print("ra8_ftl_demo: wear-level + power-cycle-survive on extra MRAM PASS\r\n");
+    demo_print("ra8_ftl_demo: wear-level + power-cycle-survive on Code MRAM PASS\r\n");
   } else {
     demo_print("ra8_ftl_demo: FAIL\r\n");
   }

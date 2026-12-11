@@ -1,9 +1,10 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! The MRAM block device (RA8FW-726): init's window checks against the real
-//! extra-MRAM range, and the vtable over a host buffer standing in for MRAM
-//! with the flash program and erase calls captured.
+//! The MRAM block device: init's window checks against the fenced upper
+//! Code-MRAM scratch region (rejecting lower Code MRAM and write-once
+//! Extra-MRAM OTP), and the vtable over a host buffer standing in for MRAM
+//! with ra8_flash_write_block calls captured and applied to the buffer.
 
 const std = @import("std");
 const io = @import("ra8_io");
@@ -14,41 +15,54 @@ const err_io: u16 = 0x401;
 
 var errors_logged: u32 = 0;
 var programs: u32 = 0;
-var erases: u32 = 0;
 var last_addr: u32 = 0;
 var last_len: u32 = 0;
+var last_world: u8 = 0;
+var last_all_ff: bool = false;
 var fail_on: u32 = 0;
+var commit_to_backing: bool = false;
 
 export fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
     errors_logged += 1;
 }
 export fn ra8_log_emit_error_val(_: [*:0]const u8, _: [*:0]const u8, _: u32) void {}
-export fn ra8_flash_extra_mram_write(addr: u32, _: [*]const u8, len: u32) u16 {
+export fn ra8_flash_write_block(addr: u32, src: [*]const u8, len: u32, world: u8) u16 {
     programs += 1;
     last_addr = addr;
     last_len = len;
-    return if (programs == fail_on) err_io else 0;
-}
-export fn ra8_flash_extra_mram_erase(addr: u32) u16 {
-    erases += 1;
-    last_addr = addr;
-    return if (erases == fail_on) err_io else 0;
+    last_world = world;
+    last_all_ff = true;
+    for (src[0..len]) |b| {
+        if (b != 0xFF) {
+            last_all_ff = false;
+            break;
+        }
+    }
+    if (programs == fail_on) return err_io;
+    if (commit_to_backing) {
+        const base: u32 = @truncate(@intFromPtr(&backing));
+        const off: usize = addr - base;
+        @memcpy(backing[off..][0..len], src[0..len]);
+    }
+    return 0;
 }
 
 fn reset() void {
     errors_logged = 0;
     programs = 0;
-    erases = 0;
     last_addr = 0;
     last_len = 0;
+    last_world = 0;
+    last_all_ff = false;
     fail_on = 0;
+    commit_to_backing = false;
 }
 
 const blocks: u32 = 4;
 var backing: [blocks * 512]u8 align(32) = undefined;
 var sector: [1024]u8 = undefined;
 
-/// A hand-built state over host memory; init only accepts the real window.
+/// A hand-built state over host memory; init only accepts the fenced Code-MRAM scratch window.
 fn hostState(read_only: bool) mram.State {
     return .{ .base = @intFromPtr(&backing), .block_count = blocks, .read_only = read_only };
 }
@@ -63,32 +77,43 @@ test "init logs null bd and state and rejects zero blocks" {
     reset();
     var bd: mram.Device = .{ .iface = null, .ctx = null };
     var st: mram.State = undefined;
-    try std.testing.expectEqual(mram.err_null_ptr, mram.ra8_io_blockdev_mram_init(null, &st, mram.extra_start, 1, false));
-    try std.testing.expectEqual(mram.err_null_ptr, mram.ra8_io_blockdev_mram_init(&bd, null, mram.extra_start, 1, false));
+    try std.testing.expectEqual(mram.err_null_ptr, mram.ra8_io_blockdev_mram_init(null, &st, mram.scratch_start, 1, false));
+    try std.testing.expectEqual(mram.err_null_ptr, mram.ra8_io_blockdev_mram_init(&bd, null, mram.scratch_start, 1, false));
     try std.testing.expectEqual(@as(u32, 2), errors_logged);
-    try std.testing.expectEqual(mram.err_invalid_arg, mram.ra8_io_blockdev_mram_init(&bd, &st, mram.extra_start, 0, false));
+    try std.testing.expectEqual(mram.err_invalid_arg, mram.ra8_io_blockdev_mram_init(&bd, &st, mram.scratch_start, 0, false));
     try std.testing.expectEqual(@as(u32, 2), errors_logged);
 }
 
-test "init enforces alignment and the extra-MRAM window" {
-    const start = mram.extra_start;
-    const end = start + mram.extra_size;
+test "init enforces alignment and the fenced upper Code-MRAM scratch window" {
+    const start = mram.scratch_start;
+    const end = start + mram.scratch_size;
+    // Misaligned base
     try std.testing.expectEqual(mram.err_invalid_arg, mram.windowOk(start + 16, 1));
+    // Lower Code MRAM (firmware .vectors/.text/.rodata) rejected
+    try std.testing.expectEqual(mram.err_invalid_arg, mram.windowOk(mram.code_start, 1));
     try std.testing.expectEqual(mram.err_invalid_arg, mram.windowOk(start - 32, 1));
+    // Write-once Extra-MRAM OTP (0x02E0_7600) rejected
+    try std.testing.expectEqual(mram.err_invalid_arg, mram.windowOk(0x02E0_7600, 1));
+    // At or past end of Code MRAM rejected
     try std.testing.expectEqual(mram.err_invalid_arg, mram.windowOk(end, 1));
     try std.testing.expectEqual(mram.err_invalid_arg, mram.windowOk(end - 256, 1));
+    // Zero or oversize block counts rejected
+    try std.testing.expectEqual(mram.err_invalid_arg, mram.windowOk(start, 0));
+    try std.testing.expectEqual(mram.err_invalid_arg, mram.windowOk(start, @intCast(mram.scratch_size / 512 + 1)));
+    // Valid windows inside upper Code-MRAM scratch region
     try std.testing.expectEqual(mram.ok, mram.windowOk(end - 512, 1));
-    try std.testing.expectEqual(mram.ok, mram.windowOk(start, @intCast(mram.extra_size / 512)));
+    try std.testing.expectEqual(mram.ok, mram.windowOk(0x020F_C000, 32));
+    try std.testing.expectEqual(mram.ok, mram.windowOk(start, @intCast(mram.scratch_size / 512)));
 }
 
 test "init binds the vtable and fills the state" {
     reset();
     var bd: mram.Device = .{ .iface = null, .ctx = null };
     var st: mram.State = undefined;
-    try std.testing.expectEqual(mram.ok, mram.ra8_io_blockdev_mram_init(&bd, &st, mram.extra_start + 512, 3, true));
+    try std.testing.expectEqual(mram.ok, mram.ra8_io_blockdev_mram_init(&bd, &st, mram.scratch_start + 512, 3, true));
     try std.testing.expect(bd.iface == &mram.iface);
     try std.testing.expect(bd.ctx == @as(?*anyopaque, @ptrCast(&st)));
-    try std.testing.expectEqual(mram.extra_start + 512, st.base);
+    try std.testing.expectEqual(mram.scratch_start + 512, st.base);
     try std.testing.expectEqual(@as(u32, 3), st.block_count);
     try std.testing.expect(st.read_only);
     try std.testing.expect(mram.iface.sync == null);
@@ -104,25 +129,45 @@ test "read copies memory-mapped blocks and checks bounds" {
     try std.testing.expectEqual(mram.err_out_of_range, mram.iface.read.?(&st, 0, blocks + 1, &sector));
 }
 
-test "write programs 32-byte units from the window address" {
+test "write programs 32-byte units over the secure Code-MRAM gate" {
     reset();
     var st = hostState(false);
     try std.testing.expectEqual(mram.ok, mram.iface.write.?(&st, 2, 1, &sector));
     try std.testing.expectEqual(@as(u32, 16), programs);
     try std.testing.expectEqual(@as(u32, 32), last_len);
+    try std.testing.expectEqual(mram.world_secure, last_world);
     const expect: u32 = @truncate(st.base + 2 * 512 + 480);
     try std.testing.expectEqual(expect, last_addr);
 }
 
-test "erase walks 32-byte blocks and stops at the first error" {
+test "erase fills 32-byte blocks with 0xFF and round-trips with write and read" {
     reset();
+    commit_to_backing = true;
+    @memset(&backing, 0x33);
     var st = hostState(false);
     try std.testing.expectEqual(mram.ok, mram.iface.erase.?(&st, 0, 2));
-    try std.testing.expectEqual(@as(u32, 32), erases);
+    try std.testing.expectEqual(@as(u32, 32), programs);
+    try std.testing.expectEqual(mram.world_secure, last_world);
+    try std.testing.expect(last_all_ff);
+
+    // Verify erased blocks read back all 0xFF while untouched block 2 remains 0x33.
+    try std.testing.expectEqual(mram.ok, mram.iface.read.?(&st, 0, 2, &sector));
+    for (sector[0..1024]) |b| try std.testing.expectEqual(@as(u8, 0xFF), b);
+    try std.testing.expectEqual(@as(u8, 0x33), backing[1024]);
+
+    // Program a deterministic pattern into block 1 and verify read-back.
+    var pattern: [512]u8 = undefined;
+    for (&pattern, 0..) |*b, i| b.* = @truncate(i * 5 + 3);
+    try std.testing.expectEqual(mram.ok, mram.iface.write.?(&st, 1, 1, &pattern));
+    var got: [512]u8 = undefined;
+    try std.testing.expectEqual(mram.ok, mram.iface.read.?(&st, 1, 1, &got));
+    try std.testing.expectEqualSlices(u8, &pattern, &got);
+
+    // Stop at first HAL error on both erase and write.
     reset();
     fail_on = 3;
     try std.testing.expectEqual(err_io, mram.iface.erase.?(&st, 0, 1));
-    try std.testing.expectEqual(@as(u32, 3), erases);
+    try std.testing.expectEqual(@as(u32, 3), programs);
     reset();
     fail_on = 2;
     try std.testing.expectEqual(err_io, mram.iface.write.?(&st, 0, 1, &sector));
@@ -135,7 +180,7 @@ test "read-only rejects write and erase before touching flash" {
     try std.testing.expectEqual(mram.err_not_supported, mram.iface.write.?(&st, 0, 1, &sector));
     try std.testing.expectEqual(mram.err_not_supported, mram.iface.erase.?(&st, 0, 1));
     try std.testing.expectEqual(mram.err_out_of_range, mram.iface.write.?(&hostStateRw, blocks, 1, &sector));
-    try std.testing.expectEqual(@as(u32, 0), programs + erases);
+    try std.testing.expectEqual(@as(u32, 0), programs);
 }
 var hostStateRw: mram.State = .{ .base = 0, .block_count = blocks, .read_only = false };
 
