@@ -4,7 +4,7 @@
  *
  * @details
  * Exercises the app-level behaviour of
- * examples/ek_ra8d2/hw_pending/cache_hal_enable_demo, driving the REAL
+ * examples/ek_ra8d2/hw_validated/hil/cache_hal_enable_demo, driving the REAL
  * ra8_cache HAL primitives the example depends on against the fake SCB MMIO map
  * (0xE000Exxx) -- so this is more than a compile check:
  *

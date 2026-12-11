@@ -1,5 +1,5 @@
 /**
- * @file examples/ek_ra8d2/hw_pending/cache_hal_enable_demo/src/main.c
+ * @file examples/ek_ra8d2/hw_validated/hil/cache_hal_enable_demo/src/main.c
  * @brief Cortex-M85 L1 cache brought up through the ra8_cache HAL.
  *
  * @par Tag
