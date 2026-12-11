@@ -73,6 +73,12 @@ pub const Middleware = struct {
     /// PRIVATE compile definitions, on the middleware's own TUs only.
     private_defines: []const []const u8 = &.{},
 
+    /// Extra compiler options appended to the middleware's own C/C++ TUs.
+    soup_compile_options: []const []const u8 = &.{},
+
+    /// Headers force-included (`-include <path>`) on the middleware's own TUs.
+    soup_force_includes: []const []const u8 = &.{},
+
     /// INTERFACE link options, forced onto the app's link line.
     link_options: []const []const u8,
 
@@ -394,8 +400,9 @@ pub const netxduo = Middleware{
 
 pub const mbedtls = soup.mbedtls;
 pub const esp_hosted = soup.esp_hosted;
+pub const nimble = soup.nimble;
 
-const known = [_]Middleware{ threadx, threadx_ns, usbx, levelx_standalone, levelx, netxduo, mbedtls, esp_hosted };
+const known = [_]Middleware{ threadx, threadx_ns, usbx, levelx_standalone, levelx, netxduo, mbedtls, esp_hosted, nimble };
 
 /// The middleware record for one `USES` entry, or null when the graph does not
 /// know it yet. An app naming an unknown middleware is a build error rather
@@ -699,6 +706,13 @@ pub fn addObjects(b: *std.Build, mw: Middleware, tc: Toolchain) []const std.Buil
             compile.addDirectoryArg(pkg_path.lazy(b, include_dir));
         }
         compile.addArgs(unitFlags(tc, mw, unit));
+        if (unit.language == .c) {
+            compile.addArgs(mw.soup_compile_options);
+            for (mw.soup_force_includes) |force_inc| {
+                compile.addArg("-include");
+                compile.addFileArg(pkg_path.lazy(b, force_inc));
+            }
+        }
         compile.addArgs(languageFlags(unit));
         compile.addArg("-c");
         compile.addFileArg(pkg_path.lazy(b, unit.path));
@@ -822,6 +836,13 @@ pub fn appendCompileDbEntries(
         flags.appendSlice(b.allocator, tc.global_defines) catch @panic("OOM");
         flags.appendSlice(b.allocator, unitDefines(b.allocator, mw)) catch @panic("OOM");
         flags.appendSlice(b.allocator, unitFlags(tc, mw, unit)) catch @panic("OOM");
+        if (unit.language == .c) {
+            flags.appendSlice(b.allocator, mw.soup_compile_options) catch @panic("OOM");
+            for (mw.soup_force_includes) |force_inc| {
+                flags.append(b.allocator, "-include") catch @panic("OOM");
+                flags.append(b.allocator, pkg_path.absolute(b, force_inc)) catch @panic("OOM");
+            }
+        }
         flags.appendSlice(b.allocator, languageFlags(unit)) catch @panic("OOM");
         out.append(b.allocator, .{
             .file = unit.path,

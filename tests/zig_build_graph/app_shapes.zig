@@ -675,16 +675,6 @@ pub const Uncovered = struct {
 
 pub const uncovered = [_]Uncovered{
     .{
-        .representative = "c6_ble_nimble",
-        .shape = .{ .uses = &.{ "esp_hosted", "nimble", "threadx" }, .extra_srcs = true, .threadx_heap = true },
-        .note = "1 declaration: C6 BLE peripheral over Apache NimBLE host and ThreadX",
-    },
-    .{
-        .representative = "threadx_nimble_peripheral",
-        .shape = .{ .uses = &.{ "nimble", "threadx" }, .threadx_heap = true },
-        .note = "1 declaration: the NimBLE host",
-    },
-    .{
         .representative = "npu_infer",
         .shape = .{ .board = "ra8p1", .uses = &.{"tflite_micro"} },
         .note = "1 declaration: the only C++ middleware in the tree",

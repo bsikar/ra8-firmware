@@ -415,4 +415,28 @@ pub const apps = [_]CrossApp{
             }},
         },
     },
+    .{
+        // ThreadX + Apache NimBLE Battery Service GATT peripheral demo.
+        .name = "threadx_nimble_peripheral",
+        .dir = "examples/_unsupported/threadx_nimble_peripheral",
+        .board = "libs/ra8_board_ek_ra8d2",
+        .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
+        .libraries = &.{"ra8_board_ek_ra8d2"},
+        .zig_libraries = &.{},
+        .uses = &.{ "threadx", "nimble" },
+        .threadx_heap = "SDRAM",
+    },
+    .{
+        // Apache NimBLE GATT peripheral over ESP32-C6 SPI HCI.
+        .name = "c6_ble_nimble",
+        .dir = "examples/ek_ra8d2/hw_validated/c6/c6_ble_nimble",
+        .board = "libs/ra8_board_ek_ra8d2",
+        .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
+        .libraries = &.{ "ra8_board_ek_ra8d2", "ra8_c6link" },
+        .zig_libraries = &.{},
+        .stack_bytes = 8192,
+        .uses = &.{ "threadx", "esp_hosted", "nimble" },
+        .threadx_heap = "SDRAM",
+        .extra_srcs = &.{"port/nimble/src/ble_hci_c6link.c"},
+    },
 };
