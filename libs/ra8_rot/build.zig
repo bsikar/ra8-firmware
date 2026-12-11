@@ -40,6 +40,11 @@ const units = [_]struct {
         .abi_source = "src/enc_key_abi.zig",
         .test_source = "tests/enc_key_test.zig",
     },
+    .{
+        .name = "dfu_decrypt",
+        .abi_source = "src/dfu_decrypt_abi.zig",
+        .test_source = "tests/dfu_decrypt_test.zig",
+    },
 };
 
 pub fn build(b: *std.Build) void {
@@ -56,12 +61,20 @@ pub fn build(b: *std.Build) void {
 
     const test_step = b.step("test", "Run Zig ra8_rot tests");
 
+    var enc_key_mod: ?*std.Build.Module = null;
+
     inline for (units) |unit| {
         const logic = b.createModule(.{
             .root_source_file = b.path(b.fmt("src/internal/{s}.zig", .{unit.name})),
             .target = target,
             .optimize = optimize,
         });
+        if (comptime std.mem.eql(u8, unit.name, "enc_key")) {
+            enc_key_mod = logic;
+        }
+        if (comptime std.mem.eql(u8, unit.name, "dfu_decrypt")) {
+            logic.addImport("enc_key", enc_key_mod.?);
+        }
 
         const abi = b.createModule(.{
             .root_source_file = b.path(unit.abi_source),

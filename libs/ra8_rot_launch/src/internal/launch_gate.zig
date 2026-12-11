@@ -28,3 +28,25 @@ pub const FloorPolicy = enum {
 pub fn floorPolicyForLaunch(is_trial: bool) FloorPolicy {
     return if (is_trial) .verify_no_commit else .verify_and_commit;
 }
+
+/// Fixed DFU slot and trailer geometry shared with `ra8_dfu.h` and `ra8_dfu_decrypt.h`.
+pub const Layout = struct {
+    pub const slot_img_max: u32 = 0x0006_EFE0;
+    pub const envelope_bytes: u32 = 148;
+    pub const rot_trailer_bytes: u32 = 116;
+    pub const run_base: usize = 0x2202_0000;
+};
+
+/// Image trailer classification returned by `ra8_dfu_enc_classify_image`.
+pub const ImageKind = struct {
+    pub const unknown: u8 = 0;
+    pub const plaintext: u8 = 1;
+    pub const encrypted: u8 = 2;
+};
+
+/// Whether an encrypted signed image (`[ciphertext][R8EN][ROT1]`) fits inside
+/// one 444 KiB DFU staging slot without overlapping the 32-byte slot header.
+pub fn encryptedSlotFits(img_len: u32) bool {
+    const overhead: u32 = Layout.envelope_bytes + Layout.rot_trailer_bytes;
+    return img_len > 0 and img_len <= (Layout.slot_img_max - overhead);
+}

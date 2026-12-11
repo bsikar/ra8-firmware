@@ -29,3 +29,12 @@ test "trial launch verifies anti-rollback without committing, confirmed launch c
     try std.testing.expectEqual(gate.FloorPolicy.verify_no_commit, gate.floorPolicyForLaunch(true));
     try std.testing.expectEqual(gate.FloorPolicy.verify_and_commit, gate.floorPolicyForLaunch(false));
 }
+
+test "encrypted slot length guard reserves R8EN and ROT1 trailer overhead" {
+    const max_enc = gate.Layout.slot_img_max - gate.Layout.envelope_bytes - gate.Layout.rot_trailer_bytes;
+    try std.testing.expect(!gate.encryptedSlotFits(0));
+    try std.testing.expect(gate.encryptedSlotFits(32));
+    try std.testing.expect(gate.encryptedSlotFits(max_enc));
+    try std.testing.expect(!gate.encryptedSlotFits(max_enc + 1));
+    try std.testing.expect(!gate.encryptedSlotFits(gate.Layout.slot_img_max));
+}
