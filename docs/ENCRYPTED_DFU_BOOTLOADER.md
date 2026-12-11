@@ -12,8 +12,10 @@ and 128 KiB MRAM flash budget for encrypted application images loaded by
 - **Authenticity and integrity:** `ROT1` trailer verification (`SHA-256` +
   `ECDSA-P256` via `ra8_rot_verify_image` in `libs/ra8_rot`, backed by
   `tf-psa-crypto` `p256-m`).
-- **Rollback protection:** Monotonic Extra-MRAM counter (`0x02E07600`) checked
-  before copy-to-run launch (`ra8_rot_antirollback_verify` /
+- **Rollback protection:** Monotonic hardware Secure Anti-Rollback Counter
+  (`ARC_SEC` at `0x02F27E00`, 64-bit, values `0..64`, via
+  `ra8_flash_arc_read` / `ra8_flash_arc_increment`) checked before copy-to-run
+  launch (`ra8_rot_antirollback_verify` /
   `ra8_rot_antirollback_verify_no_commit`).
 - **Brick-safe recovery:** Dual 444 KiB A/B staging slots (`0x02020000`,
   `0x0208F000`), torn-write-safe `RA8B` ping-pong boot state (`0x020FE000`),
@@ -191,7 +193,7 @@ well below `k_ra8_flash_extra_locked_start` (`0x02E17700`):
 
 | Extra-MRAM Address | Offset | Size | Owner |
 |---|---|---|---|
-| `0x02E07600..0x02E0763F` | `0x0000` | 64 B | DFU anti-rollback counter (`libs/ra8_rot`) |
+| `0x02E07600..0x02E0763F` | `0x0000` | 64 B | Reserved (`FSBLCTRL0` / OTP-with-ECC; do not rewrite at runtime -- DFU anti-rollback lives in hardware `ARC_SEC` at `0x02F27E00`) |
 | `0x02E07640..0x02E077BF` | `0x0040` | 384 B | `ra8_devcfg` two-copy per-device config (`libs/ra8_devcfg`) |
 | `0x02E07800..0x02E0781F` | `0x0200` | 32 B | Standalone `ra8_epd_cal` VCOM record (`libs/ra8_epd_cal`) |
 | `0x02E07840..0x02E0787F` | `0x0240` | 64 B | **DFU device decryption key record (`ra8_dfu_enc_key_record_t`)** |

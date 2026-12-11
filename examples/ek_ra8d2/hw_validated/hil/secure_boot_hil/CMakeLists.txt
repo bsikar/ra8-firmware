@@ -3,7 +3,7 @@
 #
 # Per-app CMake for `secure_boot_hil` -- on-silicon enforcing secure boot.
 # ra8_dfu_launch (RA8_ENABLE_ROOT_OF_TRUST) verifies ECDSA-P256 signature +
-# extra-MRAM anti-rollback before copying a signed image to the SRAM run base
+# hardware ARC_SEC anti-rollback before copying a signed image to the SRAM run base
 # and branching. Reject a tampered image, launch the genuine one. Copyright
 # (c) 2026 Brighton Sikarskie. SPDX-License-Identifier: MIT
 #

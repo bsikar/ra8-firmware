@@ -362,7 +362,7 @@ def run_emulator_check(
     body_b = make_wfi_payload(SLOT_B_MARKER, b"dfu-payload: Slot B trial hang\r\n")
     # Slot B carries a newer image (img_version=8, seq=2) launched as an
     # unconfirmed trial while Slot A remains at confirmed img_version=7 (seq=1).
-    # Trial launch must verify anti-rollback without committing 8 to Extra-MRAM
+    # Trial launch must verify anti-rollback without committing 8 to ARC_SEC
     # prior to confirm so WDT0 exhaustion still reverts cleanly to Slot A.
     if key_path is not None:
         slot_a = sign_with_pem(repo_root, key_path, body_a, 7)

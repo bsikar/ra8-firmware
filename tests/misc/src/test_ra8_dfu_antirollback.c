@@ -6,16 +6,19 @@
  * Drives ``ra8_rot_antirollback_check`` (the pure downgrade policy) and
  * ``ra8_rot_antirollback_verify`` (read -> policy -> commit over an injected
  * storage vtable). A file-local mock store exercises the accept-and-commit,
- * equal-accept, downgrade-reject, null-store, and read-failure paths. The real
- * extra-MRAM-backed default store is then driven through its full monotonic
- * contract (erased -> 0, commit persists, same/older is a no-op, verify denies a
- * downgrade and accepts same-or-newer).
+ * equal-accept, downgrade-reject, null-store, and read-failure paths. The
+ * hardware ``ARC_SEC``-backed default store is then driven through its full
+ * monotonic contract (initial 0, commit persists monotonically up to 64,
+ * same/older is a no-op, versions above 64 fail closed with
+ * ``k_ra8_err_out_of_range``, and verify denies a downgrade and accepts
+ * same-or-newer).
  *
- * @note The durable counter lives in extra-MRAM (data-flash) at
- *       ``k_ra8_flash_extra_start``. Under RA8_OFF_TARGET the store uses a RAM
- *       shadow (the host fake does not model the extra-MRAM data side), so these
- *       tests validate the decision logic and the monotonic round-trip; silicon
- *       and ra8_emulator exercise the real flash path.
+ * @note On target the durable counter lives in the dedicated 64-bit hardware
+ *       Secure Anti-Rollback Counter ``ARC_SEC`` at ``0x02F27E00`` (values
+ *       0..64, accessed via ``ra8_flash_arc_read`` and
+ *       ``ra8_flash_arc_increment``). Under ``RA8_OFF_TARGET`` the default
+ *       store drives the same sequencing logic over an in-RAM 64-step shadow;
+ *       silicon and ``ra8_emulator`` exercise the real MACI path.
  *
  * @copyright Copyright (c) 2026 Brighton Sikarskie
  * SPDX-License-Identifier: MIT
@@ -41,9 +44,11 @@
  * @brief Stored / image version fixtures used by the anti-rollback tests.
  */
 typedef enum : uint32_t {
-  k_test_arb_stored = 5U, /**< Baseline stored highest-accepted version. */
-  k_test_arb_newer  = 7U, /**< A newer image version (accepted).         */
-  k_test_arb_older  = 3U, /**< An older image version (rejected).        */
+  k_test_arb_stored   = 5U,  /**< Baseline stored highest-accepted version.   */
+  k_test_arb_newer    = 7U,  /**< A newer image version (accepted).           */
+  k_test_arb_older    = 3U,  /**< An older image version (rejected).          */
+  k_test_arb_arc_max  = 64U, /**< Maximum 64-bit ARC_SEC monotonic version.   */
+  k_test_arb_arc_over = 65U, /**< First version above 64-bit ARC_SEC ceiling. */
 } test_arb_const_t;
 
 /** @brief Mock backing: the value the mock read reports as the stored minimum. */
@@ -312,22 +317,22 @@ static void test_verify_read_failure_denied(void)
 }
 
 /**
- * @brief Default store: extra-MRAM-backed, persistent, and monotonic.
+ * @brief Default store: hardware ARC_SEC-backed, persistent, and monotonic.
  *
- * @par MC/DC: not applicable -- exercises the NV-backed default store's
- *      read/commit round-trip, its monotonic (no-downgrade) commit, and the
- *      verify accept/deny it now enforces.
+ * @par MC/DC: not applicable -- exercises the ARC_SEC-backed default store's
+ *      read/commit round-trip, its monotonic (no-downgrade) commit, its 64-bit
+ *      capacity ceiling, and the verify accept/deny it enforces.
  *
- * @pre The extra-MRAM counter starts erased (fresh fake / device).
+ * @pre The ARC_SEC counter starts at 0 (fresh shadow / device).
  * @pre The default store exposes non-null read and commit.
- * @post The durable counter holds the highest committed version.
+ * @post The durable counter holds the highest committed version (<= 64).
  * @post No unrelated global state changes.
  * @note Test-only.
  * @since 0.1.0
  */
 static void test_default_store_nv_backed(void)
 {
-  TEST_BEGIN("anti-rollback: default store NV-backed + monotonic");
+  TEST_BEGIN("anti-rollback: default store ARC_SEC-backed + monotonic");
 
   const ra8_rot_antirollback_store_t* store = ra8_rot_antirollback_default_store();
   TEST_ASSERT(store != nullptr);
@@ -335,14 +340,14 @@ static void test_default_store_nv_backed(void)
   TEST_ASSERT(store->commit != nullptr);
 
   /* A fresh device: nothing else in this suite touches the default store and
-   * this case runs last, so the durable counter is still unprogrammed here.
-   * The store must map erased -> version 0, and the null guard still fires. */
+   * this case runs last, so the ARC_SEC counter starts at 0. The null guard
+   * still fires on a null output pointer. */
   uint32_t stored = k_test_arb_stored;
   TEST_ASSERT_EQ(k_ra8_ok, store->read(&stored));
   TEST_ASSERT_EQ(0U, stored);
   TEST_ASSERT_EQ(k_ra8_err_null_ptr, store->read(nullptr));
 
-  /* Commit persists to the durable counter and reads back. */
+  /* Commit advances ARC_SEC monotonically and reads back. */
   TEST_ASSERT_EQ(k_ra8_ok, store->commit((uint32_t)k_test_arb_newer));
   TEST_ASSERT_EQ(k_ra8_ok, store->read(&stored));
   TEST_ASSERT_EQ(k_test_arb_newer, stored);
@@ -352,7 +357,7 @@ static void test_default_store_nv_backed(void)
   TEST_ASSERT_EQ(k_ra8_ok, store->read(&stored));
   TEST_ASSERT_EQ(k_test_arb_newer, stored);
 
-  /* trial (no-commit) verifies newer without advancing stored floor. */
+  /* Trial (no-commit) verifies newer without advancing stored floor. */
   const uint32_t trial_newer = (uint32_t)k_test_arb_newer + 1U;
   TEST_ASSERT_EQ(k_ra8_ok, ra8_rot_antirollback_verify_no_commit(store, trial_newer));
   TEST_ASSERT_EQ(k_ra8_ok, store->read(&stored));
@@ -369,7 +374,21 @@ static void test_default_store_nv_backed(void)
   TEST_ASSERT_EQ(k_ra8_ok, store->read(&stored));
   TEST_ASSERT_EQ(trial_newer, stored);
 
-  TEST_END("anti-rollback: default store NV-backed + monotonic");
+  /* Versions above the 64-bit ARC_SEC capacity fail closed without moving floor. */
+  TEST_ASSERT_EQ(k_ra8_err_out_of_range, store->commit((uint32_t)k_test_arb_arc_over));
+  TEST_ASSERT_EQ(k_ra8_err_out_of_range,
+                 ra8_rot_antirollback_verify(store, (uint32_t)k_test_arb_arc_over));
+  TEST_ASSERT_EQ(k_ra8_ok, store->read(&stored));
+  TEST_ASSERT_EQ(trial_newer, stored);
+
+  /* Advancing up to the 64-bit ceiling succeeds and locks out older versions. */
+  TEST_ASSERT_EQ(k_ra8_ok, ra8_rot_antirollback_verify(store, (uint32_t)k_test_arb_arc_max));
+  TEST_ASSERT_EQ(k_ra8_ok, store->read(&stored));
+  TEST_ASSERT_EQ(k_test_arb_arc_max, stored);
+  TEST_ASSERT_EQ(k_ra8_err_validation_failed,
+                 ra8_rot_antirollback_verify(store, (uint32_t)k_test_arb_arc_max - 1U));
+
+  TEST_END("anti-rollback: default store ARC_SEC-backed + monotonic");
 }
 
 /**

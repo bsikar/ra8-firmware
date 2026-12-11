@@ -38,7 +38,7 @@ import trial_boot_emu_test as emu  # noqa: E402 -- sibling script in same direct
 
 MRAM_BASE = 0x0200_0000
 MRAM_END = 0x0210_0000
-OTP_AR_COUNTER_ADDR = 0x02E0_7600
+ARC_SEC_COUNTER_ADDR = 0x02F2_7E00
 BOOT_STATE_COPY1 = emu.BOOT_STATE_COPY0 + 0x20
 DEFAULT_IMG_VERSION = 7
 DEFAULT_TRIES = 3
@@ -244,7 +244,7 @@ def _star_runner_source(args: argparse.Namespace, hex_text: str) -> str:
         "    post_cmd.write_text(\n"
         f"        'h\\nmem32 0x{emu.MARKER_ADDR:08X} 4\\n'\n"
         f"        'mem32 0x{emu.BOOT_STATE_COPY0:08X} 16\\n'\n"
-        f"        'mem32 0x{OTP_AR_COUNTER_ADDR:08X} 4\\nq\\n')\n"
+        f"        'mem32 0x{ARC_SEC_COUNTER_ADDR:08X} 2\\nq\\n')\n"
         "    fd = open(PORT, 'rb', buffering=0)\n"
         "    chunks = []\n"
         "    stop_ev = threading.Event()\n"
@@ -401,14 +401,14 @@ def run_selftest() -> None:
         msg = f"unexpected parsed ranges {ranges!r}"
         raise RuntimeError(msg)
 
-    bad_records = segments_to_ihex(OTP_AR_COUNTER_ADDR, b"\x07\x00\x00\x00")
+    bad_records = segments_to_ihex(ARC_SEC_COUNTER_ADDR, b"\x07\x00\x00\x00")
     bad_hex = "\n".join([*bad_records, ":00000001FF"])
     try:
         validate_mram_only_hex(bad_hex)
     except ValueError:
         pass
     else:
-        msg = "validate_mram_only_hex failed to reject OTP Extra-MRAM write"
+        msg = "validate_mram_only_hex failed to reject ARC_SEC OFS write"
         raise RuntimeError(msg)
 
     sample_uart = "\r\n".join(
