@@ -15,6 +15,7 @@ and third-party reference documentation for `bsikar/ra8-firmware`.
   - [`DUAL_CORE.md`](DUAL_CORE.md) -- Cortex-M85 and Cortex-M33 coordination
   - [`ROOT_OF_TRUST.md`](ROOT_OF_TRUST.md) -- secure boot and key-storage architecture
   - [`ENCRYPTED_DFU_BOOTLOADER.md`](ENCRYPTED_DFU_BOOTLOADER.md) -- encrypted DFU scheme, key provisioning, and bootloader flash budget
+  - [`NPU_MVE_SCOPE.md`](NPU_MVE_SCOPE.md) -- Cortex-M85 Helium/MVE vs RA8P1 Ethos-U55 inference scope and silicon-validation boundaries
   - [`DRIVER_STATUS.md`](DRIVER_STATUS.md) -- peripheral driver maturity
   - [`VENDOR_BLOBS.md`](VENDOR_BLOBS.md) -- vendor binary policy
 - **Language, style, and tooling**
