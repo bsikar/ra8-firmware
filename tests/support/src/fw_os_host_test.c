@@ -66,6 +66,9 @@ typedef struct {
   fw_os_host_test_thread_t threads[k_fw_os_host_test_max_threads]; /* Recorded threads. */
   uint32_t                 uptime_ms;                              /* Injected clock.   */
   uint32_t                 yields;                                 /* Yield count.      */
+  fw_os_irq_key_t          irq_mask;                               /* 0=open, 1=masked. */
+  uint32_t                 irq_locks;                              /* IRQ lock count.   */
+  uint32_t                 irq_unlocks;                            /* IRQ unlock count. */
   fw_os_host_test_call_t   forced_call;                            /* Armed call.       */
   ra8_err_t                forced_err;                             /* Its error.        */
 } fw_os_host_test_state_t;
@@ -211,6 +214,21 @@ uint32_t fw_os_host_test_thread_count(void)
 uint32_t fw_os_host_test_yield_count(void)
 {
   return s_state.yields;
+}
+
+bool fw_os_host_test_irq_is_masked(void)
+{
+  return s_state.irq_mask != 0U;
+}
+
+uint32_t fw_os_host_test_irq_lock_count(void)
+{
+  return s_state.irq_locks;
+}
+
+uint32_t fw_os_host_test_irq_unlock_count(void)
+{
+  return s_state.irq_unlocks;
 }
 
 ra8_err_t fw_os_thread_create(fw_os_thread_t *thread, const fw_os_thread_cfg_t *cfg)
@@ -435,4 +453,18 @@ uint32_t fw_os_uptime_ms(void)
 uint32_t fw_os_tick_hz(void)
 {
   return (uint32_t)k_fw_os_host_test_tick_hz;
+}
+
+fw_os_irq_key_t fw_os_irq_lock(void)
+{
+  const fw_os_irq_key_t prev = s_state.irq_mask;
+  s_state.irq_mask           = 1U;
+  ++s_state.irq_locks;
+  return prev;
+}
+
+void fw_os_irq_unlock(fw_os_irq_key_t key)
+{
+  s_state.irq_mask = (key != 0U) ? 1U : 0U;
+  ++s_state.irq_unlocks;
 }

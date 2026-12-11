@@ -1,0 +1,46 @@
+{
+  "test_roots": [
+    "tests/dma_adapter_test.zig"
+  ],
+  "covered_sources": [
+    "src/err.zig",
+    "src/internal/dma_adapter.zig",
+    "src/dma_ra8_abi.zig",
+    "src/root.zig",
+    "tests/dma_adapter_test.zig"
+  ],
+  "standalone_source_args": {
+    "src/internal/dma_adapter.zig": [
+      "--dep",
+      "err",
+      "-Mroot=src/internal/dma_adapter.zig",
+      "-Merr=src/err.zig"
+    ],
+    "src/dma_ra8_abi.zig": [
+      "--dep",
+      "err",
+      "--dep",
+      "dma_adapter",
+      "-Mroot=src/dma_ra8_abi.zig",
+      "-Merr=src/err.zig",
+      "--dep",
+      "err",
+      "-Mdma_adapter=src/internal/dma_adapter.zig"
+    ],
+    "src/root.zig": [
+      "--dep",
+      "dma_ra8_abi",
+      "-Mroot=src/root.zig",
+      "--dep",
+      "err",
+      "--dep",
+      "dma_adapter",
+      "-Mdma_ra8_abi=src/dma_ra8_abi.zig",
+      "-Merr=src/err.zig",
+      "--dep",
+      "err",
+      "-Mdma_adapter=src/internal/dma_adapter.zig"
+    ]
+  },
+  "minimum_tests": 9
+}

@@ -1,0 +1,46 @@
+{
+  "test_roots": [
+    "tests/gpio_adapter_test.zig"
+  ],
+  "covered_sources": [
+    "src/err.zig",
+    "src/internal/gpio_adapter.zig",
+    "src/gpio_ra8_abi.zig",
+    "src/root.zig",
+    "tests/gpio_adapter_test.zig"
+  ],
+  "standalone_source_args": {
+    "src/internal/gpio_adapter.zig": [
+      "--dep",
+      "err",
+      "-Mroot=src/internal/gpio_adapter.zig",
+      "-Merr=src/err.zig"
+    ],
+    "src/gpio_ra8_abi.zig": [
+      "--dep",
+      "err",
+      "--dep",
+      "gpio_adapter",
+      "-Mroot=src/gpio_ra8_abi.zig",
+      "-Merr=src/err.zig",
+      "--dep",
+      "err",
+      "-Mgpio_adapter=src/internal/gpio_adapter.zig"
+    ],
+    "src/root.zig": [
+      "--dep",
+      "gpio_ra8_abi",
+      "-Mroot=src/root.zig",
+      "--dep",
+      "err",
+      "--dep",
+      "gpio_adapter",
+      "-Mgpio_ra8_abi=src/gpio_ra8_abi.zig",
+      "-Merr=src/err.zig",
+      "--dep",
+      "err",
+      "-Mgpio_adapter=src/internal/gpio_adapter.zig"
+    ]
+  },
+  "minimum_tests": 9
+}

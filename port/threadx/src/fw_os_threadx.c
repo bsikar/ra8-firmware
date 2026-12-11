@@ -68,6 +68,8 @@ static_assert((uint32_t)k_fw_os_tx_not_owned == TX_NOT_OWNED, "TX_NOT_OWNED mirr
  * pointer fits in a ULONG, which is true on every Cortex-M port and is
  * checked rather than assumed. */
 static_assert(sizeof(ULONG) >= sizeof(void *), "a ULONG cannot carry a pointer on this port");
+static_assert(sizeof(UINT) <= sizeof(fw_os_irq_key_t),
+              "ThreadX interrupt posture must fit fw_os_irq_key_t");
 
 /**
  * @brief Marks a block this binding created, per object kind.
@@ -397,4 +399,14 @@ uint32_t fw_os_uptime_ms(void)
 uint32_t fw_os_tick_hz(void)
 {
     return (uint32_t)TX_TIMER_TICKS_PER_SECOND;
+}
+
+fw_os_irq_key_t fw_os_irq_lock(void)
+{
+    return (fw_os_irq_key_t)tx_interrupt_control(TX_INT_DISABLE);
+}
+
+void fw_os_irq_unlock(fw_os_irq_key_t key)
+{
+    (void)tx_interrupt_control((UINT)key);
 }
