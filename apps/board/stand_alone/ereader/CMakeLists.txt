@@ -56,6 +56,8 @@ ra8_add_app(
   AUX_SRCS
     src/ns_main.c
     src/er_panel.c
+    src/er_render_accel.c
+    src/er_render_accel_ns.c
     src/er_lowpower.c
     src/er_lowpower_ns.c
     src/ns_pal_shims.c
@@ -368,9 +370,12 @@ ra8_add_ns_image(
   SOURCES
   ${CMAKE_CURRENT_SOURCE_DIR}/src/ns_main.c
   ${CMAKE_CURRENT_SOURCE_DIR}/src/er_panel.c
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/er_render_accel.c
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/er_render_accel_ns.c
   ${CMAKE_CURRENT_SOURCE_DIR}/src/er_lowpower.c
   ${CMAKE_CURRENT_SOURCE_DIR}/src/er_lowpower_ns.c
   ${CMAKE_CURRENT_SOURCE_DIR}/src/ns_pal_shims.c
+  ${RA8_REPO_ROOT}/libs/ra8_hal/src/ra8_drw_mve.c
   ${RA8_REPO_ROOT}/libs/ra8_hal/src/ra8_sdhi.c
   ${RA8_REPO_ROOT}/apps/shared_libs/third_party/miniz/miniz.c
   ${RA8_REPO_ROOT}/apps/shared_libs/third_party/stb/stb_image_impl.c
