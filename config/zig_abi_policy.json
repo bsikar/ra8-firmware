@@ -3354,6 +3354,13 @@
             "pub const mask_len: u16 = 4096",
             "mask.len == dither.mask_len"
           ]
+        },
+        {
+          "path": "libs/ra8_gfx/inc/ra8_gfx_accel.h",
+          "compatibility_sha256": "01b4ea64996af884ef9c99a8be3005ebf2a9255a2dce7124ec3ada5c0b1d10ff",
+          "layout_assertions": [
+            "@sizeOf(Accel) == @sizeOf(usize) * 4"
+          ]
         }
       ],
       "adapters": [
@@ -3598,6 +3605,11 @@
           "name": "ra8_gfx_deinit",
           "calling_context": "task-only-non-reentrant",
           "ownership": "drops the binding and releases nothing; the framebuffer was never owned here"
+        },
+        {
+          "name": "ra8_gfx_set_accel",
+          "calling_context": "task-only-non-reentrant",
+          "ownership": "copies the caller's optional hardware-acceleration callback table into module state; caller retains ctx ownership until detached or ra8_gfx_deinit"
         }
       ],
       "data_exports": [
