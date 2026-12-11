@@ -22,8 +22,8 @@ cmake_minimum_required(VERSION 3.20)
 # The board implementation itself is Zig (build.zig): src/ holds
 # no .c any more, so there is nothing to glob here. The objects arrive in the
 # Zig static archive, which the per-app build registers on the board path in
-# cmake/ra8_app/sources.cmake. src/boot/ stays C and is selected by
-# ra8_add_app's boot fallback, not by this target.
+# cmake/ra8_app/sources.cmake. Default Cortex-M85 boot units are supplied by
+# soc/ra8/boot/ through ra8_add_app()'s boot fallback.
 if(NOT TARGET ra8_board_ra8p1)
   add_library(ra8_board_ra8p1 INTERFACE)
   target_include_directories(ra8_board_ra8p1 INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/inc)

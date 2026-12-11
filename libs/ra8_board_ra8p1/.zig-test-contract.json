@@ -6,10 +6,6 @@
     "tests/memmap_test.zig"
   ],
   "covered_sources": [
-    "src/boot/nmi_exception.zig",
-    "src/boot/secure_exception.zig",
-    "src/boot/standalone_boot_options.zig",
-    "src/boot/trustzone_init.zig",
     "src/internal/console.zig",
     "src/internal/identity.zig",
     "src/internal/pins.zig",
@@ -25,12 +21,6 @@
     "tests/sci_fake.zig"
   ],
   "standalone_source_args": {
-    "src/boot/trustzone_init.zig": [
-      "--dep",
-      "boot_options",
-      "-Mroot=src/boot/trustzone_init.zig",
-      "-Mboot_options=src/boot/standalone_boot_options.zig"
-    ],
     "src/ra8_board_ra8p1_abi.zig": [
       "--dep",
       "build_config",

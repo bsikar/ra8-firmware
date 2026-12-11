@@ -1,9 +1,9 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! RA8P1 default TrustZone bring-up. [Ring 1 / Boot] {World: S}
+//! Shared RA8 default TrustZone bring-up. [Ring 1 / Boot] {World: S}
 //!
-//! In an app built with TrustZone on (RA8_TRUSTZONE_ENABLE), the SAU is
+//! In an app built with TrustZone on (`RA8_TRUSTZONE_ENABLE`), the SAU is
 //! programmed from the driver's own boot partition, `ra8_sau_apply_boot_map()`.
 //! That call checks SAU_TYPE.SREGION first and programs nothing when the
 //! silicon reports too few regions; the caller then sees SAU_CTRL.ENABLE clear
@@ -11,10 +11,9 @@
 //! here. It touches no `.data` or `.bss`, which keeps it safe on the
 //! pre-init reset path. With TrustZone off the function does nothing.
 //!
-//! The ns_usb_handoff and secure_only boot profiles and app-local copies
-//! still replace this unit (cmake/ra8_app/sources.cmake, RA8FW-616). Built as
-//! its own object per TrustZone setting, which arrives as
-//! `@import("boot_options")`. Ported from trustzone_init.c (RA8FW-622).
+//! Board profiles (such as `ns_usb_handoff` and `secure_only`) and app-local
+//! overrides still replace this unit. Built as its own object per TrustZone
+//! setting, which arrives via `@import("boot_options")`.
 
 const boot_options = @import("boot_options");
 

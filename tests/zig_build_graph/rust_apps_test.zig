@@ -44,5 +44,5 @@ test "archive-backed Rust apps suppress src/main.c while retaining board boot re
 
     const vector_table = sources.bootSourcePath(std.testing.allocator, rs, "vector_table.c", false);
     defer std.testing.allocator.free(vector_table);
-    try std.testing.expectEqualStrings("libs/ra8_board_ek_ra8d2/src/boot/vector_table.c", vector_table);
+    try std.testing.expectEqualStrings("soc/ra8/boot/vector_table.c", vector_table);
 }

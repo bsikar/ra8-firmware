@@ -23,12 +23,11 @@
 #   - src/main.c                     : always taken from the app dir
 #   - src/vector_table.c / src/system_init.c / src/secure_exception.c /
 #     src/nmi_exception.c / src/trustzone_init.c :
-#       the app's local copy if it exists (per-app override), else the
-#       selected board's libs/ra8_board_<BOARD>/src/boot/ copy (BOARD defaults to
-#       ek_ra8d2 -- see the option below). The shared vector_table.c is
-#       the plurality variant (weak-alias handlers + ra8_lpm_safe_boot() early
-#       hook); apps with a divergent table (ra8_isr_dispatch dispatcher, no LPM
-#       hook, dual-core / TrustZone reset) keep their own copy and override it.
+#       resolved in four rungs -- the app's own src/<file>.c, then the board's
+#       src/boot/<BOOT_PROFILE>/<file>.{c,zig}, then a board-level override
+#       under libs/ra8_board_<BOARD>/src/boot/, and finally the shared RA8 SoC
+#       default under soc/ra8/boot/ (BOARD defaults to ek_ra8d2). Apps with a
+#       divergent startup keep their own copy and override it.
 #   - linker_script.ld               : the app's local copy if it exists
 #       (divergent maps: dual-core, TrustZone, bootloader banks), else the
 #       selected board's canonical single-core map
@@ -415,6 +414,7 @@ macro(ra8_add_app)
             ${RA8_REPO_ROOT}/arch
             ${RA8_REPO_ROOT}/libs/ra8_core/inc
             ${RA8_REPO_ROOT}/soc/ra8/inc
+            ${RA8_REPO_ROOT}/soc/ra8/boot/inc
             ${RA8_REPO_ROOT}/libs/ra8_hal/inc
             ${RA8_REPO_ROOT}/libs/ra8_net_pal/inc
             ${RA8_REPO_ROOT}/libs/ra8_usb_pal/inc

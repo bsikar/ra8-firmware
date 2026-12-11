@@ -1,16 +1,16 @@
 /**
- * @file libs/ra8_board_ek_ra8d2/src/boot/vector_table.c
- * @brief Cortex-M85 vector table and default interrupt handlers for RA8D2
+ * @file soc/ra8/boot/vector_table.c
+ * @brief Cortex-M85 vector table and default interrupt handlers for RA8 SoCs
  *
  * @par Tag
  * [Ring 1 / Boot] {World: S}
  *
  * @details
- * Emits the interrupt vector table that the Cortex-M85 reads at reset
- * from the address in its VTOR register. Slot 0 is the initial main
- * stack pointer, slot 1 is the `Reset_Handler`, and slots 2..15 are
- * the standard ARM core exceptions. Slots 16+ are peripheral IRQs
- * routed through the ICU's IELSR table.
+ * Emits the interrupt vector table that the RA8 Cortex-M85 primary core reads
+ * at reset from the address in its VTOR register (shared by RA8D2 and RA8P1).
+ * Slot 0 is the initial main stack pointer, slot 1 is the `Reset_Handler`, and
+ * slots 2..15 are the standard ARM core exceptions. Slots 16+ are peripheral
+ * IRQs routed through the ICU's IELSR table.
  *
  * The core exceptions are declared weak and aliased to `Default_Handler`,
  * while every peripheral IRQ trampoline forwards to the `ra8_isr`
@@ -21,10 +21,12 @@
  *
  * ## Linker-provided symbols
  *
- * - `_stack_top`: end of the main stack, set in the linker script.
- * - `_etext`, `_sdata`, `_edata`, `_sbss`, `_ebss`: section boundaries
- *   used by `Reset_Handler` to copy initialized data from flash/MRAM
- *   to SRAM and zero the BSS.
+ * - `g_ra8_ls_stack_top`: end of the main stack, set in the linker script.
+ * - `g_ra8_ls_sidata`, `g_ra8_ls_sdata`, `g_ra8_ls_edata`, `g_ra8_ls_sbss`,
+ *   `g_ra8_ls_ebss`: section boundaries used by `Reset_Handler` to copy
+ *   initialized data from MRAM to SRAM and zero the BSS.
+ * - Optional weak `.sram_text` and `.dtcm_*` boundaries for run-from-SRAM
+ *   flash routines and 64-bit ECC DTCM initialization.
  *
  * @copyright Copyright (c) 2026 Brighton Sikarskie
  * SPDX-License-Identifier: MIT
@@ -43,10 +45,9 @@
  *
  * Project convention: linker symbols carry the `g_ra8_ls_` prefix so they
  * are not in the reserved leading-underscore namespace that ISO C (and
- * cert-dcl37-c / bugprone-reserved-identifier) reject. The linker script
- * (the app-local linker_script.ld or the shared
- * libs/ra8_board_ek_ra8d2/ld/linker_script.ld) defines them with this
- * exact spelling.
+ * cert-dcl37-c / bugprone-reserved-identifier) reject. The active linker script
+ * (app-local linker_script.ld or the selected board's ld/linker_script.ld)
+ * defines them with this exact spelling.
  */
 
 extern uint32_t g_ra8_ls_stack_top; /**< Top of main stack (linker symbol). */
@@ -56,14 +57,12 @@ extern uint32_t g_ra8_ls_sidata;    /**< Source of .data in MRAM.           */
 extern uint32_t g_ra8_ls_sbss;      /**< Start of .bss in SRAM.             */
 extern uint32_t g_ra8_ls_ebss;      /**< End of .bss in SRAM.               */
 
-/* `.sram_text` is the run-from-SRAM code region. Only the apps that actually
- * need it (the DFU / secure-boot HIL family, which reprograms the MRAM it
- * would otherwise be executing from) define these three symbols in their
+/* `.sram_text` is the run-from-SRAM code region. Only apps that reprogram the
+ * MRAM they would otherwise execute from define these three symbols in their
  * linker script. They are declared WEAK so every other app -- whose linker
  * script has no `.sram_text` at all -- still links: an undefined weak symbol
  * resolves to address 0, the start/end comparison below is then `0 < 0`, and
- * the copy loop runs zero times. That keeps one shared boot file correct for
- * both shapes without a per-app fork or a build flag. */
+ * the copy loop runs zero times. */
 [[gnu::weak]] extern uint32_t g_ra8_ls_ssram_text;     /**< Start of .sram_text in SRAM.  */
 [[gnu::weak]] extern uint32_t g_ra8_ls_esram_text;     /**< End of .sram_text in SRAM.    */
 [[gnu::weak]] extern uint32_t g_ra8_ls_sram_text_load; /**< Source of .sram_text in MRAM. */
@@ -81,10 +80,9 @@ extern uint32_t g_ra8_ls_ebss;      /**< End of .bss in SRAM.               */
 /* Root-of-Trust anti-rollback reads the counter word out of extra MRAM, and on
  * a blank part that read faults ON PURPOSE. ra8_dfu recovers it by advancing
  * the stacked PC, but only if the app's HardFault/BusFault handler routes
- * there first -- see libs/ra8_dfu/src/ra8_dfu_antirollback.c. Without the
- * route the deliberate probe fault becomes a real crash at boot.
+ * there first.
  *
- * Declared here rather than by including ra8_dfu_antirollback.h: the board
+ * Declared here rather than by including ra8_dfu_antirollback.h: the boot
  * layer must not take an include-path dependency on libs/ra8_dfu. Weak, so a
  * Root-of-Trust app that does not link ra8_dfu still links and the null check
  * below skips the call. */
@@ -118,16 +116,15 @@ void Reset_Handler(void);
  * UsageFault each get a dedicated naked trampoline below which
  * forwards to ra8_exception_report(). Those four are weak, not
  * weak-aliased: an app that needs to resolve a fault rather than
- * report it (mpu_partition_simple steps the stacked PC past a
- * deliberate MPU violation) supplies its own strong definition and
- * the trampoline drops out. The rest are weak-aliased to
- * Default_Handler and may be overridden the same way.
+ * report it (for example stepping the stacked PC past a deliberate
+ * MPU violation) supplies its own strong definition and the
+ * trampoline drops out. The rest are weak-aliased to Default_Handler
+ * and may be overridden the same way.
  *
  * Mach-O (macOS host) does not support `__attribute__((alias(...)))`.
  * On the host syntax-check / unit-test build we drop the alias and
  * keep only `weak`; the host build never branches through these
- * symbols (the firmware vector table is not exercised on the test
- * host), so we just need them to exist for the `&` references in
+ * symbols, so we just need them to exist for the `&` references in
  * `g_ra8_vector_table_start` to be well-formed. */
 #ifndef __APPLE__
 [[gnu::weak, gnu::alias("Default_Handler")]] void NMI_Handler(void);
@@ -162,21 +159,14 @@ extern void SysTick_Handler(void);
  * =============================================================================
  *
  * The RA Interrupt Control Unit exposes 112 routable interrupt lines
- * to the NVIC (per HUM table 13.x).
+ * to the NVIC (per HUM Ch 13 NVIC + Ch 14 ICU IELSR).
  *
  * Each peripheral IRQ vector forwards to ra8_isr_dispatch(slot) so any
  * (handler, ctx) registered through the substrate (ra8_isr_register)
  * runs in NVIC handler-mode. Slots that were never registered land in
  * the dispatcher's bounds-checked no-op path. The trampolines are
  * weak so a driver can still install a fully-custom IRQ handler by
- * defining a non-weak ``IRQ<n>_Handler``. HUM Ch 13 NVIC + Ch 14 ICU
- * IELSR.
- *
- * NB: a prior revision aliased every IRQn_Handler directly to
- * Default_Handler (which contains ``bkpt #0``). On debug-disabled
- * silicon a stray bkpt escalates to HardFault, so the first SCI/SPI/USB
- * IRQ a driver armed via ra8_isr_register would halt the chip. The
- * dispatching form below avoids that and matches the working apps.
+ * defining a non-weak ``IRQ<n>_Handler``.
  */
 
 enum : uint16_t {
@@ -479,10 +469,11 @@ const exc_handler_t g_ra8_vector_table_start[16U + k_ra8_irq_count] = {
  */
 
 /**
- * @brief Enter an EK-RA8D2 firmware image after processor reset.
+ * @brief Enter an RA8 Cortex-M85 firmware image after processor reset.
  * @details Clears stale low-power state, copies initialised data, clears BSS,
- *          performs the system setup, and transfers control to the firmware
- *          entry point. If control returns, the handler parks the core.
+ *          initialises optional SRAM-text and 64-bit ECC DTCM regions,
+ *          performs core setup, and transfers control to the firmware entry
+ *          point. If control returns, the handler parks the core.
  * @pre The linker-provided data, BSS, and stack boundaries are valid.
  * @pre The processor entered through vector slot 1 with the initial MSP loaded.
  * @post C runtime storage is initialised before `SystemInit()` runs.
@@ -493,13 +484,13 @@ const exc_handler_t g_ra8_vector_table_start[16U + k_ra8_irq_count] = {
 void Reset_Handler(void)
 {
   /* Must be first: clear LPSCR / SBYCR / DPSBYCR before any code
-   * can execute WFI.  Survives a previous app leaving LPSCR set to
+   * can execute WFI. Survives a previous app leaving LPSCR set to
    * software-standby across SYSRESETREQ (the SYSC LPM block is in
-   * a separate reset domain).  See libs/ra8_hal/inc/ra8_lpm_safe_boot.h. */
+   * a separate reset domain). See libs/ra8_hal/inc/ra8_lpm_safe_boot.h. */
   ra8_lpm_safe_boot();
 
   /* Step 1: copy initialized data from flash/MRAM to SRAM. The C runtime is
-   * set up BEFORE SystemInit() because the TrustZone variants of SystemInit()
+   * set up BEFORE SystemInit() because TrustZone variants of SystemInit()
    * run ra8_cgc_init() and ra8_trustzone_init(), and the latter BLXNS-es into
    * the Non-Secure image without returning. Run after SystemInit(), as in the
    * CMSIS order, this copy would never execute on those images and every
@@ -519,10 +510,9 @@ void Reset_Handler(void)
     *dst++ = 0U;
   }
 
-  /* Step 3: copy `.sram_text` from MRAM into SRAM, for the apps that run code
-   * out of SRAM while they reprogram MRAM. Skipped (zero iterations) on every
-   * app whose linker script does not define the region -- see the weak
-   * declarations above. */
+  /* Step 3: copy `.sram_text` from MRAM into SRAM, for apps that run code
+   * out of SRAM while reprogramming MRAM. Skipped (zero iterations) on every
+   * app whose linker script does not define the region. */
   src = &g_ra8_ls_sram_text_load;
   dst = &g_ra8_ls_ssram_text;
   while (dst < &g_ra8_ls_esram_text) {
@@ -547,11 +537,11 @@ void Reset_Handler(void)
   }
 
   /* Step 4: core-level init (VTOR, FPU, caches, priority grouping,
-   * interrupts masked). Does not return on the TrustZone hand-off images. */
+   * interrupts masked). Does not return on TrustZone hand-off images. */
   SystemInit();
 
   /* Step 5: enter C. `main()` is responsible for enabling interrupts
-   * via `__enable_irq()` once all drivers are ready. */
+   * once all drivers are ready. */
   main();
   /* main() should never return; if it does, halt. */
   while (1) {
@@ -581,6 +571,23 @@ typedef enum : uint32_t {
 } ra8_vector_exc_t;
 
 #ifndef RA8_OFF_TARGET
+#ifdef RA8_ENABLE_ROOT_OF_TRUST
+/**
+ * @brief Give the anti-rollback counter probe a chance to recover, then report.
+ * @details Returns normally (exception return) only when ra8_dfu recognised the
+ *          fault as its own deliberate probe read. Everything else is a real
+ *          fault and tail-calls ra8_exception_report() as usual.
+ */
+[[gnu::used]] static void ra8_boot_fault_dispatch(uint32_t* frame, uint32_t exc_number)
+{
+  if (ra8_rot_antirollback_on_probe_fault != nullptr &&
+      ra8_rot_antirollback_on_probe_fault(frame)) {
+    return; /* recovered the anti-rollback counter probe -> exception return */
+  }
+  ra8_exception_report((const ra8_exception_frame_t*)frame, exc_number);
+}
+#endif
+
 /**
  * @brief Capture a HardFault and transfer to the common exception reporter.
  * @details Selects the faulting MSP or PSP from EXC_RETURN and supplies
@@ -593,23 +600,6 @@ typedef enum : uint32_t {
  * @note Runs in fault context and is not thread-callable.
  * @since 0.1.0
  */
-#ifdef RA8_ENABLE_ROOT_OF_TRUST
-/**
- * @brief Give the anti-rollback counter probe a chance to recover, then report.
- * @details Returns normally (exception return) only when ra8_dfu recognised the
- *          fault as its own deliberate probe read. Everything else is a real
- *          fault and tail-calls ra8_exception_report() exactly as before.
- */
-[[gnu::used]] static void ra8_boot_fault_dispatch(uint32_t* frame, uint32_t exc_number)
-{
-  if (ra8_rot_antirollback_on_probe_fault != nullptr &&
-      ra8_rot_antirollback_on_probe_fault(frame)) {
-    return; /* recovered the anti-rollback counter probe -> exception return */
-  }
-  ra8_exception_report((const ra8_exception_frame_t*)frame, exc_number);
-}
-#endif
-
 [[gnu::naked, noreturn, gnu::weak]] void HardFault_Handler(void)
 {
   __asm__ volatile("tst lr, #4          \n"

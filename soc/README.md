@@ -8,10 +8,15 @@ un-fused from the HAL driver library `libs/ra8_hal/`.
 | Path | What it is |
 |---|---|
 | `ra8/inc/ra8_*_regs.h` | Hand-written RA8D2/RA8P1 peripheral register layouts derived from the Hardware User's Manual (typed enums + inline MMIO accessors, no driver logic). |
+| `ra8/boot/` | Shared RA8 Cortex-M85 boot substrate (`vector_table.c`, `system_init.zig`, `nmi_exception.zig`, `secure_exception.zig`, `trustzone_init.zig`, `standalone_boot_options.zig`) and shared boot header (`ra8/boot/inc/trustzone_init.h`). Consumed as the default boot fallback across RA8D2 and RA8P1 boards unless overridden by an app `src/` copy, a board `BOOT_PROFILE`, or a board `src/boot/` override. |
 
 ## Layering
 
-- Register layouts are SoC silicon facts, separate from CPU-core primitives (`arch/`)
+- Register layouts (`ra8/inc/`) are SoC silicon facts, separate from CPU-core primitives (`arch/`)
   and portable driver logic (`libs/ra8_hal/`).
-- Ring 2 headers carry no TrustZone `{World: ...}` tag: they describe silicon layouts
+- Ring 2 register headers carry no TrustZone `{World: ...}` tag: they describe silicon layouts
   used by both Secure and Non-Secure drivers (via `RA8_PERIPH_NS_ALIAS`).
+- Shared SoC boot units (`ra8/boot/`) consolidate Cortex-M85 startup, fault trampolines, and
+  default TrustZone bring-up common to RA8D2 and RA8P1 so per-board layers carry only board
+  pinouts, memory maps, and board-specific boot profiles (such as EK-RA8D2's `ns_usb_handoff`
+  and `secure_only`).

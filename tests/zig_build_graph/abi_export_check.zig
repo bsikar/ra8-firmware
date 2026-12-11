@@ -52,8 +52,6 @@ const external_exceptions = [_]ExternalAllowEntry{
     .{ .pkg = "libs/ra8_core", .header = "ra8_boot_entry.h", .symbol = "Default_Handler" },
     .{ .pkg = "libs/ra8_core", .header = "ra8_boot_entry.h", .symbol = "main" },
     .{ .pkg = "libs/ra8_core", .header = "ra8_pin_interface.h", .symbol = "ra8_pin_interface_default" },
-    .{ .pkg = "libs/ra8_board_ek_ra8d2", .header = "trustzone_init.h", .symbol = "ra8_trustzone_init" },
-    .{ .pkg = "libs/ra8_board_ra8p1", .header = "trustzone_init.h", .symbol = "ra8_trustzone_init" },
 };
 
 const PackageWork = struct {

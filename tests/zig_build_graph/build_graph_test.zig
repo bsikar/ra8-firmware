@@ -272,35 +272,45 @@ test "an app-local boot copy replaces the board copy, and only when it exists" {
     );
 
     // Its other four boot units, and all five of an app that ships none, come
-    // from the board layer instead.
-    const board_copy = sources.bootSourcePath(allocator, dual_core_app, "vector_table.c", false);
-    defer allocator.free(board_copy);
-    try std.testing.expectEqualStrings("libs/ra8_board_ek_ra8d2/src/boot/vector_table.c", board_copy);
+    // from the shared RA8 SoC boot layer instead.
+    const soc_copy = sources.bootSourcePath(allocator, dual_core_app, "vector_table.c", false);
+    defer allocator.free(soc_copy);
+    try std.testing.expectEqualStrings("soc/ra8/boot/vector_table.c", soc_copy);
 
     const bare_copy = sources.bootSourcePath(allocator, bare_app, "trustzone_init.c", false);
     defer allocator.free(bare_copy);
-    try std.testing.expectEqualStrings("libs/ra8_board_ek_ra8d2/src/boot/trustzone_init.c", bare_copy);
+    try std.testing.expectEqualStrings("soc/ra8/boot/trustzone_init.c", bare_copy);
 }
 
-test "a board Zig boot unit replaces the board C copy but never an app copy" {
+test "a shared SoC or board Zig boot unit replaces the C copy but never an app copy" {
     const allocator = std.testing.allocator;
 
     const zig_unit = sources.resolveBootUnit(allocator, bare_app, "secure_exception.c", false, true);
     defer allocator.free(zig_unit.zig);
-    try std.testing.expectEqualStrings("libs/ra8_board_ek_ra8d2/src/boot/secure_exception.zig", zig_unit.zig);
+    try std.testing.expectEqualStrings("soc/ra8/boot/secure_exception.zig", zig_unit.zig);
 
-    // An app-local C copy still wins over a board Zig unit (the override rule).
-    const app_unit = sources.resolveBootUnit(allocator, dual_core_app, "trustzone_init.c", true, true);
+    // A board-level Zig override still beats the shared SoC default.
+    const board_zig = sources.resolveBootUnitWithBoard(allocator, bare_app, "system_init.c", false, true, false, true);
+    defer allocator.free(board_zig.zig);
+    try std.testing.expectEqualStrings("libs/ra8_board_ek_ra8d2/src/boot/system_init.zig", board_zig.zig);
+
+    // A board-level C override still beats the shared SoC default when no board Zig exists.
+    const board_c = sources.resolveBootUnitWithBoard(allocator, bare_app, "system_init.c", false, false, true, true);
+    defer allocator.free(board_c.c);
+    try std.testing.expectEqualStrings("libs/ra8_board_ek_ra8d2/src/boot/system_init.c", board_c.c);
+
+    // An app-local C copy still wins over both board and SoC Zig units (the override rule).
+    const app_unit = sources.resolveBootUnitWithBoard(allocator, dual_core_app, "trustzone_init.c", true, true, true, true);
     defer allocator.free(app_unit.c);
     try std.testing.expectEqualStrings(
         "examples/ek_ra8d2/hw_validated/hil/cpu1_pingpong/src/trustzone_init.c",
         app_unit.c,
     );
 
-    // With no Zig unit the board's C copy is linked, exactly as before.
+    // With no Zig unit the shared SoC C copy is linked.
     const c_unit = sources.resolveBootUnit(allocator, bare_app, "nmi_exception.c", false, false);
     defer allocator.free(c_unit.c);
-    try std.testing.expectEqualStrings("libs/ra8_board_ek_ra8d2/src/boot/nmi_exception.c", c_unit.c);
+    try std.testing.expectEqualStrings("soc/ra8/boot/nmi_exception.c", c_unit.c);
 }
 
 test "the replaced vendored unit is matched whole, not by prefix" {
@@ -966,13 +976,13 @@ test "the app that excludes the NSC set names nothing else that could explain it
     try std.testing.expect(!sources.appLocalIsCompiled(no_nsc_app, "src/cpu1_main.c"));
     try std.testing.expect(sources.appLocalIsCompiled(no_nsc_app, "src/ns_main.c"));
     // cpu1_pingpong_ipc overrides trustzone_init.c (dual-core IPCSAR/CPU1),
-    // while system_init comes from the board's Zig boot unit.
+    // while system_init comes from the shared SoC boot unit.
     const tz_resolved = sources.bootSourcePath(std.testing.allocator, no_nsc_app, "trustzone_init.c", true);
     defer std.testing.allocator.free(tz_resolved);
     try std.testing.expect(std.mem.startsWith(u8, tz_resolved, no_nsc_app.dir));
     const sys_resolved = sources.bootSourcePath(std.testing.allocator, no_nsc_app, "system_init.c", false);
     defer std.testing.allocator.free(sys_resolved);
-    try std.testing.expect(std.mem.startsWith(u8, sys_resolved, no_nsc_app.board));
+    try std.testing.expect(std.mem.startsWith(u8, sys_resolved, sources.soc_boot_dir));
 }
 
 // The second-image (Cortex-M33) rules live in their own file: this one hit the

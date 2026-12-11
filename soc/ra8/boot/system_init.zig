@@ -1,8 +1,15 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Cortex-M85 / RA8D2 core bring-up, called from `Reset_Handler` after the
-//! `.data` copy and `.bss` zero. [Ring 1 / Boot] {World: S}
+//! Shared Cortex-M85 / RA8 SoC core bring-up, called from `Reset_Handler`
+//! after the `.data` copy and `.bss` zero. [Ring 1 / Boot] {World: S}
+//!
+//! Shared across RA8D2 (R7KA8D2KFLCAC) and RA8P1 (R7KA8P1KFLCAC), which share
+//! the Cortex-M85 core, cache/MPU/TCM geometry (16 KiB I-cache + 16 KiB
+//! D-cache, 128 KiB ITCM + 128 KiB DTCM physical ECC capacity with 64 KiB
+//! linker floor; M33 64 KiB CTCM/STCM + 16 KiB C-Cache + 16 KiB S-Cache
+//! external bus caches per RA8P1 HUM R01UH1064EJ0130 Sec 2.1.1 & Sec 2.16.1.1
+//! Table 2.34 and RA8D2 HUM R01UH1065EJ), and CGC-reset posture.
 //!
 //! Everything here runs on the reset stack and touches CPU / SCB memory
 //! only: VTOR at the linker-pinned MRAM vector table, the FPU grant and its
@@ -11,13 +18,11 @@
 //! five-region MPU map plus the I/D caches, each with its architectural
 //! invalidate before the enable bit. NVIC priority grouping lands last.
 //!
-//! The four C gates arrive as boot options: the per-app spellings of
-//! `RA8_BOOT_ENABLE_CACHE_MPU`, `RA8_BOOT_MPU_VIA_HAL`,
-//! `RA8_BOOT_CACHE_VIA_HAL`, and `RA8_APP_BOOT_CGC_BEFORE_TZ`, alongside the
-//! image-level `trust_zone` flag (`RA8_TRUSTZONE_ENABLE`). When `trust_zone`
-//! is enabled, `SystemInit` calls `ra8_trustzone_init()` after priority
-//! grouping (and after `ra8_cgc_init()` when `cgc_before_tz` is set).
-//! Ported from system_init.c (RA8FW-365).
+//! The per-app gates arrive through `@import("boot_options")`:
+//! `cache_mpu`, `mpu_via_hal`, `cache_via_hal`, `cgc_before_tz`, and
+//! `trust_zone`. When `trust_zone` is enabled, `SystemInit` calls
+//! `ra8_trustzone_init()` after priority grouping (and after `ra8_cgc_init()`
+//! when `cgc_before_tz` is set).
 
 const boot_options = @import("boot_options");
 
@@ -55,8 +60,7 @@ extern fn ra8_cgc_init() callconv(.c) ErrCode;
 extern fn ra8_mpu_apply_boot_map() callconv(.c) ErrCode;
 extern fn ra8_trustzone_init() callconv(.c) void;
 
-// The `ra8_boot_intrinsics.h` helpers, spelled in Zig. Boot units are only
-// built for the target, so the `RA8_OFF_TARGET` host no-ops do not exist here.
+// Volatile MMIO and barrier helpers for target boot units.
 fn read32(addr: usize) u32 {
     const p: *const volatile u32 = @ptrFromInt(addr);
     return p.*;
@@ -147,10 +151,10 @@ const shcsr_securefaultena: u32 = 1 << 19;
 ///
 /// SECUREFAULTENA (bit 19) is banked and exists only in the Secure view of
 /// SHCSR (from Non-secure it is RES0, so a misplaced write is architecturally
-/// ignored). The RA8D2 core always resets into the Secure state and flat apps
-/// never leave it, so the write always lands in the Secure bank; it is set
-/// unconditionally because every image in this repository carries a decoded
-/// SecureFault handler.
+/// ignored). The RA8 Cortex-M85 core always resets into the Secure state and
+/// flat apps never leave it, so the write always lands in the Secure bank; it
+/// is set unconditionally because every image in this repository carries a
+/// decoded SecureFault handler.
 fn enableFaultHandlers() void {
     const bits: u32 = shcsr_memfaultena | shcsr_busfaultena |
         shcsr_usgfaultena | shcsr_securefaultena;
@@ -200,33 +204,64 @@ const attridx_device: u32 = 2;
 const mpu_mair0_default: u32 = 0x000444FF;
 const mpu_ctrl_enable: u32 = 1 << 0;
 const mpu_ctrl_privdefena: u32 = 1 << 2;
+const mpu_region_quantum: u32 = 32;
+
+/// Parameterized memory-map windows for the 5-region RA8 Cortex-M85 boot MPU.
+/// RA8D2 and RA8P1 share this exact silicon map; a future board with different
+/// window lengths can override the descriptor cleanly without forking this unit.
+pub const MemoryMap = struct {
+    mram_base: u32 = 0x0200_0000,
+    mram_size: u32 = 0x0010_0000, // 1 MiB code MRAM
+    sram_base: u32 = 0x2200_0000,
+    sram_size: u32 = 0x0010_0000, // 1 MiB M85 private SRAM0+1
+    sdram_base: u32 = 0x6800_0000,
+    sdram_size: u32 = 0x0400_0000, // 64 MiB external SDRAM
+    peri_base: u32 = 0x4000_0000,
+    peri_size: u32 = 0x0800_0000, // 128 MiB peripheral MMIO window
+    // Shared M85<->M33 SRAM bank (576 KiB shared window + 64 KiB CPU1 SRAM):
+    // kept Normal non-cacheable on M85 so cross-core hand-offs stay coherent
+    // with the M85 16 KiB I-cache + 16 KiB D-cache enabled. The M33's external
+    // bus caches (16 KiB C-Cache + 16 KiB S-Cache) remain disabled out of reset.
+    shram_base: u32 = 0x2210_0000,
+    shram_size: u32 = 0x000A_0000, // 640 KiB shared + CPU1 SRAM
+};
 
 /// Region base and limit addresses. RLAR limits are <region-end> minus the
 /// ARMv8-M 32-byte region quantum, OR-ed with the enable bit at write time.
-const Region = struct { base: u32, limit: u32, rbar_attr: u32, attridx: u32 };
+pub const Region = struct {
+    base: u32,
+    limit: u32,
+    rbar_attr: u32,
+    attridx: u32,
 
-const mram = Region{ .base = 0x02000000, .limit = 0x020FFFE0, .rbar_attr = rbar_attr_ro_x, .attridx = attridx_normal_wbwa };
-const sram = Region{ .base = 0x22000000, .limit = 0x220FFFE0, .rbar_attr = rbar_attr_rw_xn, .attridx = attridx_normal_wbwa };
-const sdram = Region{ .base = 0x68000000, .limit = 0x6BFFFFE0, .rbar_attr = rbar_attr_rw_xn, .attridx = attridx_normal_wbwa };
-const peri = Region{ .base = 0x40000000, .limit = 0x47FFFFE0, .rbar_attr = rbar_attr_rw_xn, .attridx = attridx_device };
-
-// Shared SRAM2+3 (M85<->M33 mailbox + CPU1 RAM) stays Normal NON-cacheable so
-// cross-core hand-offs need no software cache maintenance (the M33 is
-// cacheless). From ra8_board_ek_ra8d2_dualcore.h: the shared window starts at
-// 0x22100000 and CPU1's private 64 KiB bank ends the on-chip SRAM, 640 KiB in
-// total.
-const mpu_region_quantum: u32 = 32;
-const shram_base: u32 = 0x22100000;
-const cpu1_sram_base: u32 = 0x22190000;
-const cpu1_sram_size_bytes: u32 = 0x10000;
-const shram = Region{
-    .base = shram_base,
-    .limit = cpu1_sram_base + cpu1_sram_size_bytes - mpu_region_quantum,
-    .rbar_attr = rbar_attr_rw_xn,
-    .attridx = attridx_noncacheable,
+    pub fn fromSpan(base: u32, size: u32, rbar_attr: u32, attridx: u32) Region {
+        std_assert_aligned(base, size);
+        return .{
+            .base = base,
+            .limit = base + size - mpu_region_quantum,
+            .rbar_attr = rbar_attr,
+            .attridx = attridx,
+        };
+    }
 };
 
-const mpu_regions = [_]Region{ mram, sram, sdram, peri, shram };
+fn std_assert_aligned(base: u32, size: u32) void {
+    if (size < mpu_region_quantum or (base % mpu_region_quantum) != 0 or (size % mpu_region_quantum) != 0) {
+        @compileError("MPU boot region base and size must be 32-byte aligned and non-empty");
+    }
+}
+
+pub fn buildMpuRegions(comptime map: MemoryMap) [5]Region {
+    return .{
+        Region.fromSpan(map.mram_base, map.mram_size, rbar_attr_ro_x, attridx_normal_wbwa),
+        Region.fromSpan(map.sram_base, map.sram_size, rbar_attr_rw_xn, attridx_normal_wbwa),
+        Region.fromSpan(map.sdram_base, map.sdram_size, rbar_attr_rw_xn, attridx_normal_wbwa),
+        Region.fromSpan(map.peri_base, map.peri_size, rbar_attr_rw_xn, attridx_device),
+        Region.fromSpan(map.shram_base, map.shram_size, rbar_attr_rw_xn, attridx_noncacheable),
+    };
+}
+
+const mpu_regions = buildMpuRegions(.{});
 
 /// Program a single MPU region via RNR/RBAR/RLAR. The AttrIndx written into
 /// RLAR bits[3:1] selects the region's MAIR byte and therefore its memory

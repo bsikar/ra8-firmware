@@ -319,10 +319,10 @@ exceeds capacity, so the distinction cannot quietly erode.
   partition CPU1 at `0x020C0000` (256 KiB MRAM) and `0x22190000` (64 KiB SRAM
   inside Region 4), noting CPU1's 64 KiB CTCM/STCM and 16 KiB bus C/S-Cache
   stay disabled out of reset.
-- `libs/ra8_board_ra8p1/src/boot/system_init.c` configures the 5-region MPU
-  (with shared Region 4 non-cacheable on M85) and enables M85 16 KiB L1 I/D
-  caches behind `RA8_BOOT_ENABLE_CACHE_MPU`, while explicitly recording that
-  M33 C-Cache / S-Cache are external bus caches disabled by default (not a
+- `soc/ra8/boot/system_init.zig` (shared by both RA8D2 and RA8P1) configures the
+  5-region MPU (with shared Region 4 non-cacheable on M85) and enables M85 16 KiB
+  L1 I/D caches behind `RA8_BOOT_ENABLE_CACHE_MPU`, while explicitly recording
+  that M33 C-Cache / S-Cache are external bus caches disabled by default (not a
   cacheless core).
 - `libs/ra8_board_ra8p1/tests/memmap_test.zig` and
   `tests/misc/src/test_ra8_board_ra8p1_cov.c` cross-pin the board headers,

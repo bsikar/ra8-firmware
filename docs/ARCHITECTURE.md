@@ -10,7 +10,7 @@ graph TD
     DRV["peripheral drivers<br/>libs/ra8_hal/src/ -- one per on-chip peripheral<br/>(timers, serial, analog, storage, graphics, DMA, ...)"]
     REG["register headers<br/>libs/ra8_hal/inc/ra8_*_regs.h -- hand-written from the HUM"]
     CORE["ra8_core<br/>err, check, log, time, pin validator, register guards,<br/>error handler, exception, infrastructure"]
-    BOOT["boot<br/>libs/ra8_board_*/src/boot/ and ld/"]
+    BOOT["boot<br/>soc/ra8/boot/ + libs/ra8_board_*/ld/"]
     HW["Renesas R7KA8D2KFLCAC"]
 
     APP --> DRV
@@ -45,8 +45,13 @@ apps/board/stand_alone/<product>/ a proving product, structured as its own repo
   linker_script.ld                 optional app-local memory-map override
   README.md, configs, assets       non-source artifacts stay at the unit root
 
-libs/ra8_board_<board>/            default boot files and linker script
-  libs/ra8_board_<board>/src/boot/*.c
+soc/ra8/boot/                      shared RA8 Cortex-M85 default boot units
+  soc/ra8/boot/vector_table.c
+  soc/ra8/boot/{system_init,nmi_exception,secure_exception,trustzone_init}.zig
+  soc/ra8/boot/inc/trustzone_init.h
+
+libs/ra8_board_<board>/            board-specific boot profiles and linker scripts
+  libs/ra8_board_<board>/src/boot/<profile>/   optional board boot profiles
   libs/ra8_board_<board>/ld/linker_script.ld
 
 libs/                         the standard library -- see libs/README.md
@@ -87,8 +92,8 @@ Adding an app is dropping the directory in; the next `just build_all` finds it.
 
 ```mermaid
 graph TD
-    RST["Reset_Handler<br/>libs/ra8_board_ek_ra8d2/src/boot/vector_table.c"]
-    SI["SystemInit -- libs/ra8_board_ek_ra8d2/src/boot/system_init.zig<br/>disable IRQ, VTOR to g_ra8_vector_table_start,<br/>CPACR CP10/CP11 (FPU), FPCCR LSPEN + ASPEN,<br/>ICIALLU + CCR.IC, CCR.DC, CCR.BP,<br/>NVIC priority grouping = 4 preempt bits"]
+    RST["Reset_Handler<br/>soc/ra8/boot/vector_table.c"]
+    SI["SystemInit -- soc/ra8/boot/system_init.zig<br/>disable IRQ, VTOR to g_ra8_vector_table_start,<br/>CPACR CP10/CP11 (FPU), FPCCR LSPEN + ASPEN,<br/>ICIALLU + CCR.IC, CCR.DC, CCR.BP,<br/>NVIC priority grouping = 4 preempt bits"]
     CPY["copy .data from its MRAM load address to SRAM, zero .bss"]
     MAIN["main()<br/>ra8_infrastructure_init -- log backend, pin validator<br/>ra8_cgc_init -- PLL to CPUCLK0 at ~1 GHz<br/>ra8_time_init -- SysTick at 1 kHz<br/>application loop"]
 

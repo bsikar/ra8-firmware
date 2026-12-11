@@ -90,6 +90,7 @@ target_include_directories(
          ${FW_ROOT}/libs/ra8_core/inc
          ${FW_ROOT}/apps/shared_libs/xml/inc
          ${FW_ROOT}/soc/ra8/inc
+         ${FW_ROOT}/soc/ra8/boot/inc
          ${FW_ROOT}/libs/ra8_hal/inc
          ${FW_ROOT}/libs/ra8_jpeg/inc
          ${FW_ROOT}/libs/ra8_net_pal/inc
