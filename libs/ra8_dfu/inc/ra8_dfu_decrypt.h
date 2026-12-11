@@ -387,6 +387,34 @@ const ra8_rot_trailer_t* ra8_dfu_enc_rot_trailer_after(const void* slot_base, ui
 [[nodiscard]] ra8_err_t ra8_dfu_decrypt_set_crypto(const ra8_dfu_decrypt_crypto_t* crypto);
 
 /**
+ * @brief Register or clear the default key-storage provider used by DFU decryption.
+ *
+ * @details
+ * Overrides the key-storage provider consulted by ::ra8_dfu_decrypt_copy_and_verify
+ * (and ::ra8_dfu_launch) when their explicit ``key_provider`` parameter is NULL.
+ * Passing NULL restores the immutable production default returned by
+ * ::ra8_dfu_enc_key_default_provider (``allow_dev == 0``, RSIP -> Extra-MRAM OTP).
+ * Used strictly by opt-in development and bench verification builds to supply a
+ * non-OTP development key provider without modifying production defaults.
+ *
+ * @param[in] provider Borrowed static-lifetime provider to register, or NULL to clear.
+ *
+ * @return ``ra8_err_t`` outcome.
+ * @retval k_ra8_ok Provider override installed or cleared.
+ *
+ * @pre Called during single-threaded boot initialization (or host test setup).
+ * @pre When non-NULL, ``*provider`` remains valid for all subsequent decrypt calls.
+ * @post Subsequent decrypt calls with ``key_provider == NULL`` consult ``provider``
+ *       (or ::ra8_dfu_enc_key_default_provider when ``provider == NULL``).
+ * @post ::ra8_dfu_enc_key_default_provider itself remains immutable.
+ *
+ * @note Not thread-safe; single-threaded boot init only.
+ * @since 0.1.0
+ */
+[[nodiscard]] ra8_err_t
+ra8_dfu_decrypt_set_key_provider(const ra8_dfu_enc_key_provider_t* provider);
+
+/**
  * @brief Authenticate an ``R8EN`` envelope and decrypt ciphertext into ``out_plaintext``.
  *
  * @details

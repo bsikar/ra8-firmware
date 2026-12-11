@@ -89,6 +89,10 @@ extern fn ra8_rot_trailer_image_version(trailer: ?*const anyopaque) u32;
 /// or fails closed with `not_supported` on freestanding targets).
 var registered_crypto: ?CryptoVtable = null;
 
+/// Registered key-storage provider override (null selects the immutable
+/// production default `ra8_dfu_enc_key_default_provider()`).
+var registered_key_provider: ?*const anyopaque = null;
+
 /// Active backend adapter bridging `registered_crypto` or off-target `HostCrypto`
 /// into `dec.decryptBody`.
 const ActiveCrypto = struct {
@@ -257,6 +261,11 @@ export fn ra8_dfu_decrypt_set_crypto(crypto: ?*const CryptoVtable) u16 {
     return Err.ok;
 }
 
+export fn ra8_dfu_decrypt_set_key_provider(provider: ?*const anyopaque) u16 {
+    registered_key_provider = provider;
+    return Err.ok;
+}
+
 export fn ra8_dfu_decrypt_body_with_key(
     ciphertext: ?[*]const u8,
     body_len: u32,
@@ -377,8 +386,8 @@ export fn ra8_dfu_decrypt_copy_and_verify(
             return rot_screen_err;
         }
 
-        // Load device decryption key from provider (RSIP -> OTP -> opt-in dev).
-        const provider = key_provider orelse ra8_dfu_enc_key_default_provider();
+        // Load device decryption key from provider (explicit -> registered -> production default).
+        const provider = key_provider orelse registered_key_provider orelse ra8_dfu_enc_key_default_provider();
         var key_slot: EncKeySlot = std.mem.zeroes(EncKeySlot);
         defer ra8_dfu_enc_key_zeroize(&key_slot);
 

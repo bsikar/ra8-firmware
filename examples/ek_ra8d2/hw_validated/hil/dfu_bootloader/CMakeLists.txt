@@ -68,5 +68,28 @@ target_include_directories(
   dfu_bootloader.elf PRIVATE ${_d}/libs/ra8_psa_crypto/inc ${_d}/libs/ra8_dfu/inc
 )
 
+# Opt-in non-OTP development decryption key header for EIL/HIL verification
+# (emitted by scripts/secrets/dfu_enc_key_provision.py --dev-key-c). Left
+# empty in all default and production builds so allow_dev stays 0.
+set(RA8_DFU_ENC_DEV_KEY_HEADER
+    ""
+    CACHE
+      FILEPATH
+      "Opt-in dev decryption key header for non-OTP EIL/HIL tests (empty in production)"
+)
+if(NOT "${RA8_DFU_ENC_DEV_KEY_HEADER}" STREQUAL "")
+  if(NOT EXISTS "${RA8_DFU_ENC_DEV_KEY_HEADER}")
+    message(
+      FATAL_ERROR
+        "RA8_DFU_ENC_DEV_KEY_HEADER not found: ${RA8_DFU_ENC_DEV_KEY_HEADER}"
+    )
+  endif()
+  target_compile_definitions(
+    dfu_bootloader.elf
+    PRIVATE RA8_DFU_ENC_DEV_KEY_OPT_IN=1
+            RA8_DFU_ENC_DEV_KEY_HEADER="${RA8_DFU_ENC_DEV_KEY_HEADER}"
+  )
+endif()
+
 # The tf-psa include directories are SYSTEM, so its header diagnostics do not
 # weaken the full project warning profile on the first-party app and RNG shim.

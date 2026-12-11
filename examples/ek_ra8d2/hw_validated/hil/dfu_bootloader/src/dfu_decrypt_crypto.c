@@ -33,13 +33,28 @@
 #include "p256-m.h"
 #include "ra8_attributes.h"
 #include "ra8_dfu_decrypt.h"
+#include "ra8_dfu_enc_key.h"
 #include "ra8_err.h"
 #include "ra8_rsip.h"
+
+#ifdef RA8_DFU_ENC_DEV_KEY_OPT_IN
+#ifdef RA8_PRODUCTION_BUILD
+#error "Development DFU decryption key opt-in is forbidden in production builds"
+#endif
+#include RA8_DFU_ENC_DEV_KEY_HEADER
+#endif
 
 /** @brief Bit-width constants for AES-128 key schedule setup. */
 typedef enum : uint16_t {
   k_blc_aes128_bits = 128U, /**< AES-128 symmetric key width in bits. */
 } blc_crypto_bits_t;
+
+/** @brief Uncompressed SEC1 P-256 public-key prefix constants. */
+typedef enum : uint8_t {
+  k_blc_sec1_tag_idx          = 0U,    /**< Index of SEC1 format tag byte.       */
+  k_blc_sec1_xy_offset        = 1U,    /**< Byte offset of raw X||Y in SEC1 key. */
+  k_blc_sec1_uncompressed_tag = 0x04U, /**< Uncompressed SEC1 EC point tag.      */
+} blc_sec1_const_t;
 
 RA8_INTERNAL static ra8_err_t
 blc_p256m_ecdh(const uint8_t* priv_scalar32, const uint8_t* peer_pubkey65, uint8_t* out_shared32)
@@ -47,8 +62,14 @@ blc_p256m_ecdh(const uint8_t* priv_scalar32, const uint8_t* peer_pubkey65, uint8
   if ((priv_scalar32 == nullptr) || (peer_pubkey65 == nullptr) || (out_shared32 == nullptr)) {
     return k_ra8_err_null_ptr;
   }
+  if (peer_pubkey65[k_blc_sec1_tag_idx] != (uint8_t)k_blc_sec1_uncompressed_tag) {
+    return k_ra8_err_validation_failed;
+  }
 
-  const int rc = p256_ecdh_shared_secret(out_shared32, priv_scalar32, peer_pubkey65);
+  /* p256_ecdh_shared_secret expects raw 64-byte big-endian X||Y without the 0x04 SEC1 prefix. */
+  const int rc = p256_ecdh_shared_secret(out_shared32,
+                                         priv_scalar32,
+                                         peer_pubkey65 + (uint8_t)k_blc_sec1_xy_offset);
   if (rc == P256_SUCCESS) {
     return k_ra8_ok;
   }
@@ -101,6 +122,33 @@ blc_rsip_sha256_oneshot(const uint8_t* data, uint32_t len, uint8_t* out32)
   return ra8_rsip_sha256((data == nullptr) ? &s_empty_byte : data, len, out32);
 }
 
+#ifdef RA8_DFU_ENC_DEV_KEY_OPT_IN
+RA8_INTERNAL static ra8_err_t blc_read_dev_enc_key(ra8_dfu_enc_key_record_t* out_record)
+{
+  if (out_record == nullptr) {
+    return k_ra8_err_null_ptr;
+  }
+  *out_record = k_ra8_dfu_enc_dev_key_record;
+  return k_ra8_ok;
+}
+#endif
+
+const ra8_dfu_enc_key_provider_t* blc_decrypt_key_provider(void)
+{
+#ifdef RA8_DFU_ENC_DEV_KEY_OPT_IN
+  static ra8_dfu_enc_key_provider_t s_blc_dev_provider = {};
+  if (s_blc_dev_provider.read_dev == nullptr) {
+    const ra8_dfu_enc_key_provider_t* const def = ra8_dfu_enc_key_default_provider();
+    s_blc_dev_provider                          = *def;
+    s_blc_dev_provider.read_dev                 = blc_read_dev_enc_key;
+    s_blc_dev_provider.allow_dev                = 1U;
+  }
+  return &s_blc_dev_provider;
+#else
+  return ra8_dfu_enc_key_default_provider();
+#endif
+}
+
 ra8_err_t blc_decrypt_crypto_attach(void)
 {
   static const ra8_dfu_decrypt_crypto_t k_blc_decrypt_crypto = {
@@ -108,5 +156,13 @@ ra8_err_t blc_decrypt_crypto_attach(void)
     .aes128_ctr = blc_tfpsa_aes128_ctr,
     .sha256     = blc_rsip_sha256_oneshot,
   };
-  return ra8_dfu_decrypt_set_crypto(&k_blc_decrypt_crypto);
+  const ra8_err_t crypto_err = ra8_dfu_decrypt_set_crypto(&k_blc_decrypt_crypto);
+  if (crypto_err != k_ra8_ok) {
+    return crypto_err;
+  }
+#ifdef RA8_DFU_ENC_DEV_KEY_OPT_IN
+  return ra8_dfu_decrypt_set_key_provider(blc_decrypt_key_provider());
+#else
+  return k_ra8_ok;
+#endif
 }

@@ -1047,12 +1047,17 @@ static void blc_attach_bundle_hooks(void)
  */
 static void blc_probe_decryption_key(void)
 {
-  ra8_dfu_enc_key_slot_t slot = {};
-  const ra8_err_t        err  = ra8_dfu_enc_key_load(ra8_dfu_enc_key_default_provider(), 0U, &slot);
-  s_dbg_enc_key_status        = (uint32_t)err;
+  ra8_dfu_enc_key_slot_t slot    = {};
+  const ra8_err_t        err     = ra8_dfu_enc_key_load(blc_decrypt_key_provider(), 0U, &slot);
+  const uint8_t          backend = slot.backend;
+  s_dbg_enc_key_status           = (uint32_t)err;
   ra8_dfu_enc_key_zeroize(&slot);
   if (err == k_ra8_ok) {
-    (void)blc_print("dfu-bootloader: enc-key provisioned\r\n");
+    if (backend == (uint8_t)k_ra8_dfu_enc_backend_dev_key) {
+      (void)blc_print("dfu-bootloader: enc-key provisioned (dev)\r\n");
+    } else {
+      (void)blc_print("dfu-bootloader: enc-key provisioned\r\n");
+    }
   } else if (err == k_ra8_err_not_found) {
     (void)blc_print("dfu-bootloader: enc-key unprovisioned\r\n");
   } else {
