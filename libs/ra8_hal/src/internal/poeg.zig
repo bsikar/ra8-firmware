@@ -20,10 +20,11 @@ pub const status_ssf: u32 = 0x0000_0008;
 pub const status_st: u32 = 0x0001_0000;
 pub const status_all: u32 = status_pidf | status_iocf | status_ovrf | status_ssf | status_st;
 
-pub const en_pide: u32 = 0x0000_0100;
-pub const en_iocen: u32 = 0x0000_0200;
-pub const en_osten: u32 = 0x0000_0400;
-pub const en_inv: u32 = 0x0000_1000;
+// HUM Ch 21.2.1 "POEGGn" p 872-873: PIDE=b4, IOCE=b5, OSTPE=b6, INV=b28.
+pub const en_pide: u32 = 0x0000_0010;
+pub const en_iocen: u32 = 0x0000_0020;
+pub const en_osten: u32 = 0x0000_0040;
+pub const en_inv: u32 = 0x1000_0000;
 
 /// `ra8_poeg_cfg_t`.
 pub const Cfg = extern struct {
