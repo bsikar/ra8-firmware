@@ -1,7 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Secure-side fault handler for NS -> S violations. [Ring 1 / Boot] {World: S}
+//! Shared Secure-side fault handler for NS -> S violations.
+//! [Ring 1 / Boot] {World: S}
 //!
 //! When a Non-Secure caller reads a Secure address, or calls a Secure
 //! function that no NSC veneer exposes, the core raises a SecureFault. The
@@ -20,11 +21,10 @@
 //! `SystemInit()` sets SHCSR.SECUREFAULTENA, so violations arrive here with
 //! their true class instead of escalating to an anonymous HardFault.
 //!
-//! Built as its own object for each app's core, never as part of the board
+//! Built as its own object for each app's core, never as part of a static
 //! archive: an archive member cannot beat the weak alias already in the link,
-//! and an app-local src/secure_exception.c still replaces this unit
-//! (cmake/ra8_app/sources.cmake, RA8FW-616). Ported from secure_exception.c
-//! (RA8FW-615).
+//! and an app-local `src/secure_exception.c` or board override still replaces
+//! this unit.
 
 /// The trampoline. Naked, so no prologue touches the stack before the frame
 /// pointer is taken; the tail call never returns.

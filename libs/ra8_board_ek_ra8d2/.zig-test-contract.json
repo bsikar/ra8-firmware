@@ -33,13 +33,8 @@
     "tests/xspi_pins_test.zig"
   ],
   "covered_sources": [
-    "src/boot/nmi_exception.zig",
     "src/boot/ns_usb_handoff/trustzone_init.zig",
-    "src/boot/secure_exception.zig",
     "src/boot/secure_only/trustzone_init.zig",
-    "src/boot/standalone_boot_options.zig",
-    "src/boot/system_init.zig",
-    "src/boot/trustzone_init.zig",
     "src/internal/arduino.zig",
     "src/internal/audio.zig",
     "src/internal/audio_pins.zig",
@@ -126,19 +121,7 @@
       "--dep",
       "boot_options",
       "-Mroot=src/boot/ns_usb_handoff/trustzone_init.zig",
-      "-Mboot_options=src/boot/standalone_boot_options.zig"
-    ],
-    "src/boot/system_init.zig": [
-      "--dep",
-      "boot_options",
-      "-Mroot=src/boot/system_init.zig",
-      "-Mboot_options=src/boot/standalone_boot_options.zig"
-    ],
-    "src/boot/trustzone_init.zig": [
-      "--dep",
-      "boot_options",
-      "-Mroot=src/boot/trustzone_init.zig",
-      "-Mboot_options=src/boot/standalone_boot_options.zig"
+      "-Mboot_options=../../soc/ra8/boot/standalone_boot_options.zig"
     ],
     "src/internal/dualcore.zig": [
       "--dep",

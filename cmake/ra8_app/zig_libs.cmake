@@ -296,18 +296,19 @@ function(
   )
 endfunction()
 
-# Build one board boot unit written in Zig (src/boot/<unit>.zig) as a
-# standalone object for THIS app's core and return its path (RA8FW-616).
+# Build one boot unit written in Zig (<boot_root>/<unit>) as a standalone
+# object for THIS app's core and return its path.
 #
-# An object, never an archive member: both board vector tables define the
-# exception handlers as weak aliases of Default_Handler, and that weak
-# definition is already in the link, so a handler in an archive would never
-# be pulled in and the fault would land in Default_Handler. The rule is
-# de-duplicated per directory, not globally like the archives above: a
-# generated object is only buildable from the directory that declared it.
+# An object, never an archive member: the vector table defines the exception
+# handlers as weak aliases of Default_Handler, and that weak definition is
+# already in the link, so a handler in an archive would never be pulled in and
+# the fault would land in Default_Handler. The rule is de-duplicated per
+# directory, not globally like the archives above: a generated object is only
+# buildable from the directory that declared it.
 function(
   _ra8_app_zig_boot_object
-  _board_dir
+  _boot_root
+  _scope
   _unit
   _cache_mpu
   _mpu_via_hal
@@ -319,22 +320,21 @@ function(
   if(NOT RA8_ZIG_EXECUTABLE)
     message(
       FATAL_ERROR
-        "ra8: ${_board_dir}/src/boot/${_unit} is a Zig boot unit but no zig "
+        "ra8: ${_boot_root}/${_unit} is a Zig boot unit but no zig "
         "binary was found on PATH. Install the pinned toolchain "
         "(scripts/dev/setup_python.sh) before configuring an app that links it."
     )
   endif()
   _ra8_zig_target_for_toolchain(_zig_target _zig_cpu)
-  get_filename_component(_board "${_board_dir}" NAME)
   # A BOOT_PROFILE unit arrives as "<profile>/<stem>.zig"; keep the profile
-  # in the key so it never shares an object with the board default.
+  # in the key so it never shares an object with the board or SoC default.
   string(REGEX REPLACE "\\.zig$" "" _stem "${_unit}")
   string(REPLACE "/" "_" _stem "${_stem}")
   # The unit reads `@import("boot_options")`, so the object is also keyed on
-  # what that module says: one build per TrustZone setting (RA8FW-622) and per
-  # cache/MPU/CGC-TZ gate spelling (RA8FW-365, RA8FW-309). The Zig graph
-  # writes the same fields from cross_sources.BootOptions. The gates arrive as
-  # the RA8_APP_BOOT_* directory variables set before ra8_add_app().
+  # what that module says: one build per TrustZone setting and per
+  # cache/MPU/CGC-TZ/XIP gate spelling. The Zig graph writes the same fields
+  # from cross_sources.BootOptions. The gates arrive as the RA8_APP_BOOT_*
+  # directory variables set before ra8_add_app().
   if(RA8_TRUSTZONE_ENABLE OR RA8_APP_BOOT_TRUST_ZONE)
     set(_tz tz)
     set(_tz_zig true)
@@ -369,10 +369,10 @@ function(
   else()
     set(_nx false)
   endif()
-  set(_dir "${CMAKE_CURRENT_BINARY_DIR}/zig/boot/${_board}/${_zig_cpu}/${_tz}")
+  set(_dir "${CMAKE_CURRENT_BINARY_DIR}/zig/boot/${_scope}/${_zig_cpu}/${_tz}")
   set(_object "${_dir}/${_stem}.o")
   set(_options "${_dir}/boot_options.zig")
-  set(_boot_key "${_board}_${_stem}_${_zig_cpu}_${_tz}")
+  set(_boot_key "${_scope}_${_stem}_${_zig_cpu}_${_tz}")
   string(APPEND _boot_key "_cm${_cm}_mh${_mh}_ch${_ch}_cbtz${_cbtz}_nx${_nx}")
   get_property(_declared DIRECTORY PROPERTY "ra8_zig_boot_${_boot_key}")
   if(NOT _declared)
@@ -383,7 +383,7 @@ function(
     "pub const cache_via_hal: bool = ${_ch};\n"
     "pub const cgc_before_tz: bool = ${_cbtz};\n"
     "pub const ns_xip: bool = ${_nx};\n")
-    set(_source "${_board_dir}/src/boot/${_unit}")
+    set(_source "${_boot_root}/${_unit}")
     set(_module_flags -target ${_zig_target} -mcpu ${_zig_cpu} -O ${RA8_ZIG_OPTIMIZE}
                       -fno-unwind-tables
     )
@@ -395,7 +395,7 @@ function(
         boot_options -Mroot=${_source} ${_module_flags} -Mboot_options=${_options} --cache-dir
         ${CMAKE_CURRENT_BINARY_DIR}/zig/.cache -femit-bin=${_object}
       DEPENDS ${_source} ${_options}
-      COMMENT "Building Zig boot unit ${_board}/${_unit} for ${_zig_target} ${_zig_cpu}"
+      COMMENT "Building Zig boot unit ${_scope}/${_unit} for ${_zig_target} ${_zig_cpu}"
       VERBATIM
     )
     set_source_files_properties(${_object} PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)

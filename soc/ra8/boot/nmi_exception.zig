@@ -1,14 +1,14 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! RA8D2 NMI handler: record the ICU cause instead of a bare trap.
+//! Shared RA8 NMI handler: record the ICU cause instead of a bare trap.
 //! [Ring 1 / Boot] {World: S}
 //!
-//! The chip routes its non-maskable sources through the ICU: IWDT/WDT
-//! underflow or refresh error, the PVD1/PVD2 voltage monitors, oscillation
-//! stop, the NMI pin, bus errors, SRAM ECC errors, CPU lockup, FPU exception,
-//! MRAM read errors and the inter-processor NMI. NMIER picks which reach the
-//! core; NMISR latches the cause.
+//! Shared across RA8D2 and RA8P1. The chip routes its non-maskable sources
+//! through the ICU: IWDT/WDT underflow or refresh error, the PVD1/PVD2 voltage
+//! monitors, oscillation stop, the NMI pin, bus errors, SRAM ECC errors, CPU
+//! lockup, FPU exception, MRAM read errors and the inter-processor NMI. NMIER
+//! picks which reach the core; NMISR latches the cause.
 //!
 //! The strong `NMI_Handler` here overrides the weak alias of Default_Handler
 //! that vector_table.c declares:
@@ -22,10 +22,9 @@
 //! NMISR is never acknowledged (no NMICLR write): the handler never returns,
 //! and the latched status is evidence for a debugger attach.
 //!
-//! Built as its own object for each app's core, never as part of the board
-//! archive, so an app-local src/nmi_exception.c still replaces it
-//! (cmake/ra8_app/sources.cmake, RA8FW-616). Ported from nmi_exception.c
-//! (RA8FW-620).
+//! Built as its own object for each app's core, never as part of a static
+//! archive, so it overrides the vector table's weak alias while still letting
+//! an app-local `src/nmi_exception.c` or board override replace it.
 
 /// R_ICU block base (HUM Ch 14). Same value as k_ra8_icu_base_addr.
 const icu_base: usize = 0x4000_6000;

@@ -132,20 +132,17 @@ include(${CMAKE_CURRENT_LIST_DIR}/board_adapters.cmake)
 macro(_ra8_app_collect_sources)
   # ---- sources: per-app main, shared-or-local boot ----------------------
   #
-  # Each boot file resolves in three rungs: the app's own src/<file>.c, then
-  # the board's src/boot/<BOOT_PROFILE>/<file>.c, then the board default
-  # src/boot/<file>.c. The middle rung exists because a boot file is often
-  # shared by a FAMILY of apps rather than by all of them or by one: two apps
-  # hand off to a Non-Secure USB image and two are deliberately secure-only,
-  # and each pair carried a byte-identical trustzone_init.c differing only in
-  # the @file line (RA8FW-309). BOOT_PROFILE lets the pair name one shared copy
-  # without promoting it to the board default, which would change every other
-  # app on the board.
+  # Each boot file resolves in four rungs:
+  #   1. the app's own src/<file>.c
+  #   2. the board's src/boot/<BOOT_PROFILE>/<file>.{c,zig} (when BOOT_PROFILE is set)
+  #   3. the board's src/boot/<file>.{zig,c} (per-board override, if present)
+  #   4. the shared RA8 SoC default soc/ra8/boot/<file>.{zig,c}
   #
   # A profile directory holds only the boot files that profile overrides; any
-  # it omits fall through to the board default. The board library glob below
-  # excludes /src/boot/ wholesale, so profile files are compiled into the apps
-  # that select them and into nothing else.
+  # it omits fall through to the board override or the shared SoC default.
+  # The board library glob below excludes /src/boot/ wholesale, so profile and
+  # override files are compiled only into the apps that select them.
+  set(_ra8_soc_boot_dir "${RA8_REPO_ROOT}/soc/ra8/boot")
   if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/main.c")
     message(FATAL_ERROR "${CMAKE_CURRENT_SOURCE_DIR} must provide src/main.c")
   endif()
@@ -165,12 +162,11 @@ macro(_ra8_app_collect_sources)
       list(APPEND _ra8_src "${CMAKE_CURRENT_SOURCE_DIR}/src/${_ra8_boot}")
       list(REMOVE_ITEM _ra8_app_local "${CMAKE_CURRENT_SOURCE_DIR}/src/${_ra8_boot}")
     else()
-      # A board unit written in Zig is built as its own object for this app's
-      # core and linked where the C object would be (RA8FW-616). Not through
-      # the board archive: the vector table's weak alias to Default_Handler
-      # would win over an archive member, and an app copy above must still be
-      # able to replace it. A profile directory may hold either spelling
-      # (RA8FW-659).
+      # A boot unit written in Zig is built as its own object for this app's
+      # core and linked where the C object would be. Never through a static
+      # archive: the vector table's weak alias to Default_Handler would win
+      # over an archive member, and an app or board copy above must still be
+      # able to replace it.
       string(REGEX REPLACE "\\.c$" ".zig" _ra8_boot_zig "${_ra8_boot}")
       set(_ra8_profile_dir "${_ra8_board_dir}/src/boot/${_RA8_APP_BOOT_PROFILE}")
       if(_RA8_APP_BOOT_PROFILE AND EXISTS "${_ra8_profile_dir}/${_ra8_boot}")
@@ -179,7 +175,8 @@ macro(_ra8_app_collect_sources)
         # The RA8_APP_BOOT_* variables are the app's own CMakeLists' spelling
         # of the per-app cache/MPU/CGC-TZ/XIP gates, set before ra8_add_app().
         _ra8_app_zig_boot_object(
-          "${_ra8_board_dir}"
+          "${_ra8_board_dir}/src/boot"
+          "ra8_board_${_RA8_APP_BOARD}"
           "${_RA8_APP_BOOT_PROFILE}/${_ra8_boot_zig}"
           "${RA8_APP_BOOT_CACHE_MPU}"
           "${RA8_APP_BOOT_MPU_VIA_HAL}"
@@ -191,7 +188,23 @@ macro(_ra8_app_collect_sources)
         list(APPEND _ra8_src "${_ra8_boot_obj}")
       elseif(EXISTS "${_ra8_board_dir}/src/boot/${_ra8_boot_zig}")
         _ra8_app_zig_boot_object(
-          "${_ra8_board_dir}"
+          "${_ra8_board_dir}/src/boot"
+          "ra8_board_${_RA8_APP_BOARD}"
+          "${_ra8_boot_zig}"
+          "${RA8_APP_BOOT_CACHE_MPU}"
+          "${RA8_APP_BOOT_MPU_VIA_HAL}"
+          "${RA8_APP_BOOT_CACHE_VIA_HAL}"
+          "${RA8_APP_BOOT_CGC_BEFORE_TZ}"
+          "${RA8_APP_BOOT_NS_XIP}"
+          _ra8_boot_obj
+        )
+        list(APPEND _ra8_src "${_ra8_boot_obj}")
+      elseif(EXISTS "${_ra8_board_dir}/src/boot/${_ra8_boot}")
+        list(APPEND _ra8_src "${_ra8_board_dir}/src/boot/${_ra8_boot}")
+      elseif(EXISTS "${_ra8_soc_boot_dir}/${_ra8_boot_zig}")
+        _ra8_app_zig_boot_object(
+          "${_ra8_soc_boot_dir}"
+          "soc_ra8"
           "${_ra8_boot_zig}"
           "${RA8_APP_BOOT_CACHE_MPU}"
           "${RA8_APP_BOOT_MPU_VIA_HAL}"
@@ -202,7 +215,7 @@ macro(_ra8_app_collect_sources)
         )
         list(APPEND _ra8_src "${_ra8_boot_obj}")
       else()
-        list(APPEND _ra8_src "${_ra8_board_dir}/src/boot/${_ra8_boot}")
+        list(APPEND _ra8_src "${_ra8_soc_boot_dir}/${_ra8_boot}")
       endif()
     endif()
   endforeach()

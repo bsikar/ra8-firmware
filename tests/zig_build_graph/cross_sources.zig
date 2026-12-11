@@ -263,9 +263,14 @@ pub fn appLocalIsCompiled(app: CrossApp, relative_path: []const u8) bool {
     return true;
 }
 
-/// Which copy of one boot unit this app links: its own when it ships one,
-/// otherwise the board layer's. Pure so both arms can be asserted directly;
-/// the caller does the one filesystem probe and passes the answer in.
+/// Shared RA8 Cortex-M85 SoC boot directory, used as the fourth and final
+/// rung after app-local `src/`, board `src/boot/<profile>/`, and board
+/// `src/boot/` overrides.
+pub const soc_boot_dir = "soc/ra8/boot";
+
+/// Which copy of one C boot unit this app links when no Zig unit wins: its own
+/// when it ships one, otherwise the board override or the shared SoC default.
+/// Pure so every arm can be asserted directly; the caller probes the filesystem.
 pub fn bootSourcePath(
     allocator: std.mem.Allocator,
     app: CrossApp,
@@ -275,26 +280,28 @@ pub fn bootSourcePath(
     return if (app_has_copy)
         std.fmt.allocPrint(allocator, "{s}/src/{s}", .{ app.dir, boot }) catch @panic("OOM")
     else
-        std.fmt.allocPrint(allocator, "{s}/src/boot/{s}", .{ app.board, boot }) catch @panic("OOM");
+        std.fmt.allocPrint(allocator, "{s}/{s}", .{ soc_boot_dir, boot }) catch @panic("OOM");
 }
 
-/// Where one boot unit comes from (RA8FW-616): a C translation unit compiled
-/// at the app's bar, or a board unit written in Zig and built as its OWN
-/// object. Never the board archive: both vector tables define the handlers as
-/// weak aliases of Default_Handler, so a handler has to arrive as a strong
-/// definition in an object of its own (RA8FW-615), and an app-local C copy
-/// still has to be able to replace it.
+/// Board-level override path for one C boot unit (`<board>/src/boot/<boot>`).
+pub fn boardBootSourcePath(allocator: std.mem.Allocator, app: CrossApp, boot: []const u8) []const u8 {
+    return std.fmt.allocPrint(allocator, "{s}/src/boot/{s}", .{ app.board, boot }) catch @panic("OOM");
+}
+
+/// Where one boot unit comes from: a C translation unit compiled at the app's
+/// bar, or a boot unit written in Zig and built as its OWN object. Never a
+/// static archive member: the vector table defines the handlers as weak aliases
+/// of Default_Handler, so a handler has to arrive as a strong definition in an
+/// object of its own, and an app-local C copy still has to be able to replace it.
 pub const BootUnit = union(enum) {
     c: []const u8,
     zig: []const u8,
 };
 
-/// The board layer's Zig spelling of one boot unit: `<board>/src/boot/<stem>.zig`.
 /// What a Zig boot unit learns about the app it is linked into, as
 /// `@import("boot_options")`. CMake's `_ra8_app_zig_boot_object` writes the
-/// same fields from the app's RA8_TRUSTZONE_ENABLE (RA8FW-622); the
-/// cache/MPU gates arrive the same way from the app's per-app RA8_BOOT_*
-/// spellings (RA8FW-365).
+/// same fields from the app's `RA8_TRUSTZONE_ENABLE` and per-app
+/// `RA8_APP_BOOT_*` gates.
 pub const BootOptions = struct {
     trust_zone: bool,
     cache_mpu: bool,
@@ -315,22 +322,47 @@ pub fn bootOptions(app: CrossApp) BootOptions {
     };
 }
 
+/// Board-level override path for one Zig boot unit (`<board>/src/boot/<stem>.zig`).
 pub fn bootZigPath(allocator: std.mem.Allocator, app: CrossApp, boot: []const u8) []const u8 {
     const stem = boot[0 .. boot.len - ".c".len];
     return std.fmt.allocPrint(allocator, "{s}/src/boot/{s}.zig", .{ app.board, stem }) catch @panic("OOM");
 }
 
-/// ra8_add_app()'s order: the app's own C copy, then the board's Zig unit,
-/// then the board's C copy. Pure, like bootSourcePath; the caller probes.
-pub fn resolveBootUnit(
+/// Shared SoC default path for one Zig boot unit (`soc/ra8/boot/<stem>.zig`).
+pub fn socBootZigPath(allocator: std.mem.Allocator, boot: []const u8) []const u8 {
+    const stem = boot[0 .. boot.len - ".c".len];
+    return std.fmt.allocPrint(allocator, "{s}/{s}.zig", .{ soc_boot_dir, stem }) catch @panic("OOM");
+}
+
+/// Pure resolver matching `ra8_add_app()`'s non-profile rungs: app `src/` copy,
+/// then board `src/boot/` (`.zig`, then `.c`), then shared SoC `soc/ra8/boot/`
+/// (`.zig`, then `.c`).
+pub fn resolveBootUnitWithBoard(
     allocator: std.mem.Allocator,
     app: CrossApp,
     boot: []const u8,
     app_has_copy: bool,
     board_has_zig: bool,
+    board_has_c: bool,
+    soc_has_zig: bool,
 ) BootUnit {
-    if (!app_has_copy and board_has_zig) return .{ .zig = bootZigPath(allocator, app, boot) };
-    return .{ .c = bootSourcePath(allocator, app, boot, app_has_copy) };
+    if (app_has_copy) return .{ .c = bootSourcePath(allocator, app, boot, true) };
+    if (board_has_zig) return .{ .zig = bootZigPath(allocator, app, boot) };
+    if (board_has_c) return .{ .c = boardBootSourcePath(allocator, app, boot) };
+    if (soc_has_zig) return .{ .zig = socBootZigPath(allocator, boot) };
+    return .{ .c = bootSourcePath(allocator, app, boot, false) };
+}
+
+/// Shorthand for the default-fallback case (no board override): app C copy,
+/// else shared SoC Zig unit, else shared SoC C unit.
+pub fn resolveBootUnit(
+    allocator: std.mem.Allocator,
+    app: CrossApp,
+    boot: []const u8,
+    app_has_copy: bool,
+    has_zig: bool,
+) BootUnit {
+    return resolveBootUnitWithBoard(allocator, app, boot, app_has_copy, false, false, has_zig);
 }
 
 fn bootPathExists(b: *std.Build, path: []const u8) bool {
@@ -341,7 +373,9 @@ fn resolveBoot(b: *std.Build, app: CrossApp, boot: []const u8) BootUnit {
     const app_has_copy = bootPathExists(b, b.fmt("{s}/src/{s}", .{ app.dir, boot }));
     if (!app_has_copy) if (profileBootUnit(b, app, boot)) |unit| return unit;
     const board_has_zig = bootPathExists(b, bootZigPath(b.allocator, app, boot));
-    return resolveBootUnit(b.allocator, app, boot, app_has_copy, board_has_zig);
+    const board_has_c = bootPathExists(b, boardBootSourcePath(b.allocator, app, boot));
+    const soc_has_zig = bootPathExists(b, socBootZigPath(b.allocator, boot));
+    return resolveBootUnitWithBoard(b.allocator, app, boot, app_has_copy, board_has_zig, board_has_c, soc_has_zig);
 }
 
 /// The board boot units this app links as standalone Zig objects.
@@ -385,6 +419,7 @@ pub const cross_include_dirs = [_][]const u8{
     "arch",
     "libs/ra8_core/inc",
     "soc/ra8/inc",
+    "soc/ra8/boot/inc",
     "libs/ra8_hal/inc",
     "libs/ra8_net_pal/inc",
     "libs/ra8_usb_pal/inc",
