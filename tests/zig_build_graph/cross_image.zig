@@ -42,11 +42,14 @@ const ld_fragments = @import("ld_fragments.zig");
 const middleware = @import("middleware.zig");
 const pkg_path = @import("pkg_path.zig");
 
-/// The universal library whose C left the universal glob for a Zig archive.
-const universal_usb_pal = "ra8_usb_pal";
-/// ra8_hal, universal and mid-port: its C stays in the universal glob and
-/// its ported units arrive in this archive beside them (RA8FW-497).
-const universal_hal = "ra8_hal";
+/// Universal libraries whose migrated Zig units ride beside the universal C
+/// glob for every app, matching cmake/ra8_app/sources.cmake.
+const universal_zig_libs = [_][]const u8{
+    "ra8_usb_pal",
+    "ra8_net_pal",
+    "ra8_secure_app",
+    "ra8_hal",
+};
 const ns_image = @import("ns_image.zig");
 const ns_linker_script = @import("ns_linker_script.zig");
 
@@ -86,6 +89,21 @@ pub fn mramBudgetChecker(b: *std.Build) *std.Build.Step.Compile {
     });
 }
 
+/// Return the cross-built apps matching `app_filter`, or all registered apps
+/// when `app_filter` is null. Returns null when `app_filter` names no app.
+pub fn selectCrossApps(
+    allocator: std.mem.Allocator,
+    app_filter: ?[]const u8,
+) ?[]const CrossApp {
+    const wanted = app_filter orelse return &cross_sources.cross_apps;
+    for (cross_sources.cross_apps) |app| {
+        if (std.mem.eql(u8, app.name, wanted)) {
+            return allocator.dupe(CrossApp, &.{app}) catch @panic("OOM");
+        }
+    }
+    return null;
+}
+
 /// Wire the cross-build into `arm_step`. Missing cross tools are a skip, not a
 /// failure: the host slice above has to keep working on a machine with no Arm
 /// GNU Toolchain installed.
@@ -93,6 +111,7 @@ pub fn addCrossBuild(
     b: *std.Build,
     arm_step: *std.Build.Step,
     globals: build_type.Globals,
+    app_filter: ?[]const u8,
 ) void {
     const tools = findArmTools(b) orelse {
         const notice = b.addSystemCommand(&.{
@@ -102,8 +121,12 @@ pub fn addCrossBuild(
         arm_step.dependOn(&notice.step);
         return;
     };
+    const selected = selectCrossApps(b.allocator, app_filter) orelse {
+        arm_step.dependOn(&b.addFail(b.fmt("ra8: -Dapp={s} is not in cross_apps", .{app_filter.?})).step);
+        return;
+    };
     const budget_checker = mramBudgetChecker(b);
-    for (cross_sources.cross_apps) |app| addCrossApp(b, arm_step, tools, budget_checker, app, globals);
+    for (selected) |app| addCrossApp(b, arm_step, tools, budget_checker, app, globals);
 }
 
 /// The `threadx-m33` step: the CPU1 ThreadX kernel archive (RA8FW-396), built
@@ -368,37 +391,21 @@ pub fn addCrossAppWithExtra(
         app_globals.configuration.zig_optimize,
     )) catch @panic("OOM");
 
-    // ra8_usb_pal, universal in the same way: libs/ra8_usb_pal/src is in the
-    // universal glob every app compiles, and once that directory holds no C
-    // (RA8FW-317) the archive is the only place ra8_usb_device_compose lives. All
-    // 22 USBX-on-ThreadX apps call it without naming the library in LIBS.
-    // sources.cmake registers it beside ra8_net_pal. An app that never calls
-    // it pulls no member, so linking it everywhere changes no other image.
-    var names_usb_pal = false;
-    for (app.zig_libraries) |lib_name| {
-        if (std.mem.eql(u8, lib_name, universal_usb_pal)) names_usb_pal = true;
-    }
-    if (!names_usb_pal and migrated_libs.contributesArchive(b, universal_usb_pal)) {
-        const dependency = b.dependency(universal_usb_pal, .{
-            .target = arm_target,
-            .optimize = app_globals.configuration.zig_optimize,
-        });
-        archives.append(b.allocator, dependency.artifact(universal_usb_pal).getEmittedBin()) catch @panic("OOM");
-    }
-
-    // ra8_hal, the same footing as ra8_usb_pal, registered beside
-    // ra8_secure_app in sources.cmake. Its archive holds only ported units, so
-    // it never duplicates a symbol the universal C glob still compiles.
-    var names_hal = false;
-    for (app.zig_libraries) |lib_name| {
-        if (std.mem.eql(u8, lib_name, universal_hal)) names_hal = true;
-    }
-    if (!names_hal and migrated_libs.contributesArchive(b, universal_hal)) {
-        const dependency = b.dependency(universal_hal, .{
-            .target = arm_target,
-            .optimize = app_globals.configuration.zig_optimize,
-        });
-        archives.append(b.allocator, dependency.artifact(universal_hal).getEmittedBin()) catch @panic("OOM");
+    // Universal migrated archives: ra8_usb_pal, ra8_net_pal, ra8_secure_app,
+    // and ra8_hal. Each is linked unconditionally when present unless the app
+    // already listed it explicitly in zig_libraries.
+    for (universal_zig_libs) |uni_lib| {
+        var already_named = false;
+        for (app.zig_libraries) |lib_name| {
+            if (std.mem.eql(u8, lib_name, uni_lib)) already_named = true;
+        }
+        if (!already_named and migrated_libs.contributesArchive(b, uni_lib)) {
+            const dependency = b.dependency(uni_lib, .{
+                .target = arm_target,
+                .optimize = app_globals.configuration.zig_optimize,
+            });
+            archives.append(b.allocator, dependency.artifact(uni_lib).getEmittedBin()) catch @panic("OOM");
+        }
     }
 
     // The selected board's own archive, on the same unconditional footing.
@@ -598,6 +605,7 @@ pub fn addCrossAppWithExtra(
     var app_sources: std.ArrayList([]const u8) = .empty;
     app_sources.appendSlice(b.allocator, cross_sources.crossSourcesWithMain(b, app, include_c_main)) catch @panic("OOM");
     app_sources.appendSlice(b.allocator, middleware.appSources(b.allocator, middlewares)) catch @panic("OOM");
+    app_sources.appendSlice(b.allocator, app.local.extra_sources) catch @panic("OOM");
 
     var objects: std.ArrayList(std.Build.LazyPath) = .empty;
     // A Zig main goes first, where main.c would (RA8FW-408).

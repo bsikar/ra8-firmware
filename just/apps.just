@@ -47,6 +47,68 @@ build app="" build_type="RelWithDebInfo":
         echo "Error: 'just apps::build all' has moved. Use 'just apps::example::build all' or 'just build_all'."
         exit 1
     fi
+    activate_zig_arm() {
+        if [ -z "${RA8_ZIG:-}" ] || ! command -v "${RA8_ZIG}" >/dev/null 2>&1 || ! command -v arm-none-eabi-gcc >/dev/null 2>&1; then
+            # shellcheck source=scripts/builders/find_tools.sh
+            . scripts/builders/find_tools.sh
+            ra8_find_tools_activate
+        fi
+    }
+    copy_zig_arm_artifacts() {
+        local src_dir="$1" dst_dir="$2" name="$3"
+        mkdir -p "$dst_dir"
+        for ext in elf hex bin map; do
+            if [ -f "$src_dir/${name}.${ext}" ]; then
+                cp -f "$src_dir/${name}.${ext}" "$dst_dir/${name}.${ext}"
+            fi
+            if [ -f "$src_dir/${name}_ns.${ext}" ]; then
+                cp -f "$src_dir/${name}_ns.${ext}" "$dst_dir/${name}_ns.${ext}"
+            fi
+            if [ -f "$src_dir/${name}_cpu1.${ext}" ]; then
+                cp -f "$src_dir/${name}_cpu1.${ext}" "$dst_dir/${name}_cpu1.${ext}"
+            fi
+        done
+        for extra in "${name}_secure.hex" "${name}_cmse_import.o"; do
+            if [ -f "$src_dir/$extra" ]; then
+                cp -f "$src_dir/$extra" "$dst_dir/$extra"
+            fi
+        done
+    }
+    lookup_zig_cross_app() {
+        python3 - "$1" <<'PY_ZIG_APP'
+    import pathlib, re, sys
+
+    wanted = sys.argv[1].strip()
+    if "@" in wanted:
+        raise SystemExit(1)
+    short = wanted.replace("/", "::").split("::")[-1]
+    root = pathlib.Path("tests/zig_build_graph")
+    pat = re.compile(r'^\s*\.name\s*=\s*"([^"]+)",\s*\n\s*\.dir\s*=\s*"([^"]+)",', re.M)
+    for fname in ("app_table.zig", "app_table_m85_txm.zig", "app_table_tail.zig"):
+        p = root / fname
+        if not p.is_file():
+            continue
+        for m in pat.finditer(p.read_text(encoding="utf-8")):
+            name, rel_dir = m.group(1), m.group(2)
+            if name == short:
+                print(f"{name}\t{rel_dir}")
+                raise SystemExit(0)
+    raise SystemExit(1)
+    PY_ZIG_APP
+    }
+    # Check whether the selector resolves to an app owned by the root Zig graph.
+    if [[ "{{ app }}" != *"@"* ]]; then
+        if zig_entry="$(lookup_zig_cross_app "{{ app }}" 2>/dev/null)"; then
+            app_name="${zig_entry%%$'\t'*}"
+            app_dir="${zig_entry#*$'\t'}"
+            build_dir="${app_dir}/build"
+            activate_zig_arm
+            zig_prefix="${build_dir}/.zig-out"
+            "${RA8_ZIG:-zig}" build arm -Dapp="$app_name" -Dbuild-type="{{ build_type }}" --prefix "$zig_prefix"
+            copy_zig_arm_artifacts "$zig_prefix/arm" "$build_dir" "$app_name"
+            exit 0
+        fi
+    fi
     app_dir="$(python3 scripts/dev/ra8_apps.py dir "{{ app }}")"
     toolchain="$(python3 scripts/dev/ra8_apps.py toolchain "{{ app }}")"
     build_dir="$(python3 scripts/dev/ra8_apps.py build-dir "{{ app }}")"
@@ -59,21 +121,10 @@ build app="" build_type="RelWithDebInfo":
         if ! command -v cargo >/dev/null 2>&1 && [ -x "${HOME:-}/.cargo/bin/cargo" ]; then
             export PATH="${HOME}/.cargo/bin:${PATH}"
         fi
-        if [ -z "${RA8_ZIG:-}" ] || ! command -v "${RA8_ZIG}" >/dev/null 2>&1 || ! command -v arm-none-eabi-gcc >/dev/null 2>&1; then
-            # shellcheck source=scripts/builders/find_tools.sh
-            . scripts/builders/find_tools.sh
-            ra8_find_tools_activate
-        fi
-        "${RA8_ZIG:-zig}" build rust-arm
-        mkdir -p "$build_dir"
-        cp -f "zig-out/arm/${app_name}.elf" "$build_dir/${app_name}.elf"
-        cp -f "zig-out/arm/${app_name}.hex" "$build_dir/${app_name}.hex"
-        if [ -f "zig-out/arm/${app_name}.bin" ]; then
-            cp -f "zig-out/arm/${app_name}.bin" "$build_dir/${app_name}.bin"
-        fi
-        if [ -f "zig-out/arm/${app_name}.map" ]; then
-            cp -f "zig-out/arm/${app_name}.map" "$build_dir/${app_name}.map"
-        fi
+        activate_zig_arm
+        zig_prefix="${build_dir}/.zig-out"
+        "${RA8_ZIG:-zig}" build rust-arm -Dapp="$app_name" -Dbuild-type="{{ build_type }}" --prefix "$zig_prefix"
+        copy_zig_arm_artifacts "$zig_prefix/arm" "$build_dir" "$app_name"
         exit 0
     fi
     # CMake caches absolute source paths; discard only an incompatible cache

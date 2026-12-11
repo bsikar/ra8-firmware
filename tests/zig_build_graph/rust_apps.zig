@@ -74,6 +74,21 @@ fn resolveRustArchive(
     return target_dir.path(b, b.fmt("{s}/release/{s}", .{ app.rust_target, app.archive_name }));
 }
 
+/// Return the Rust firmware apps matching `app_filter`, or all registered apps
+/// when `app_filter` is null. Returns null when `app_filter` names no app.
+pub fn selectRustApps(
+    allocator: std.mem.Allocator,
+    app_filter: ?[]const u8,
+) ?[]const RustApp {
+    const wanted = app_filter orelse return &rust_apps;
+    for (rust_apps) |app| {
+        if (std.mem.eql(u8, app.cross.name, wanted)) {
+            return allocator.dupe(RustApp, &.{app}) catch @panic("OOM");
+        }
+    }
+    return null;
+}
+
 /// Wire the `rust-arm` cross-build step into `rust_arm_step`. Missing cross
 /// tools skip cleanly just like `arm` so host-only runs stay green.
 pub fn addRustCrossBuild(
@@ -81,6 +96,7 @@ pub fn addRustCrossBuild(
     rust_arm_step: *std.Build.Step,
     globals: build_type.Globals,
     supplied_lib_dir: ?[]const u8,
+    app_filter: ?[]const u8,
 ) void {
     const tools = cross_image.findArmTools(b) orelse {
         const notice = b.addSystemCommand(&.{
@@ -90,8 +106,12 @@ pub fn addRustCrossBuild(
         rust_arm_step.dependOn(&notice.step);
         return;
     };
+    const selected = selectRustApps(b.allocator, app_filter) orelse {
+        rust_arm_step.dependOn(&b.addFail(b.fmt("ra8: -Dapp={s} is not in rust_apps", .{app_filter.?})).step);
+        return;
+    };
     const budget_checker = cross_image.mramBudgetChecker(b);
-    for (rust_apps) |rust_app| {
+    for (selected) |rust_app| {
         const archive = resolveRustArchive(b, rust_app, supplied_lib_dir);
         cross_image.addCrossAppWithExtra(
             b,

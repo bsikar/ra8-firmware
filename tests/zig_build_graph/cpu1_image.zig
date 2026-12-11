@@ -94,6 +94,10 @@ pub const Cpu1Image = struct {
     /// M33 (RA8FW-572). Mirrors the image's ra8_link_zig_library_for_cpu()
     /// lines in CMake beyond ra8_core, which every CPU1 image gets anyway.
     zig_libraries: []const []const u8 = &.{},
+    /// Additional repo-relative include directories added to the CPU1 target.
+    extra_include_dirs: []const []const u8 = &.{},
+    /// Additional compile definitions added to the CPU1 target (e.g. `-DRA8_LOG_LEVEL=0`).
+    extra_defines: []const []const u8 = &.{},
 };
 
 pub const ZigImport = struct {
@@ -177,6 +181,7 @@ fn join(allocator: std.mem.Allocator, left: []const u8, right: []const u8) []con
 pub fn unitFlags(allocator: std.mem.Allocator, image: Cpu1Image, global_flags: []const []const u8) []const []const u8 {
     var out: std.ArrayList([]const u8) = .empty;
     out.appendSlice(allocator, compileFlags(allocator, global_flags)) catch @panic("OOM");
+    out.appendSlice(allocator, image.extra_defines) catch @panic("OOM");
     out.appendSlice(allocator, middleware.appDefines(allocator, cpu1_threadx.resolve(allocator, image.uses))) catch @panic("OOM");
     return out.toOwnedSlice(allocator) catch @panic("OOM");
 }
@@ -206,6 +211,7 @@ pub fn includeDirs(allocator: std.mem.Allocator, app: App, image: Cpu1Image) []c
     if (image.board_include_dir) {
         out.append(allocator, join(allocator, app.board, "inc")) catch @panic("OOM");
     }
+    out.appendSlice(allocator, image.extra_include_dirs) catch @panic("OOM");
     return out.toOwnedSlice(allocator) catch @panic("OOM");
 }
 

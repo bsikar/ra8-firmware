@@ -62,6 +62,9 @@ pub const AppLocal = struct {
     /// `target_include_directories(<app>.elf PRIVATE ...)`, added AFTER
     /// everything ra8_add_app() puts on the path.
     include_dirs: []const []const u8 = &.{},
+    /// Additional repo-relative C sources attached by the app's own listfile
+    /// via `target_sources(<app>.elf PRIVATE ...)`, distinct from `EXTRA_SRCS`.
+    extra_sources: []const []const u8 = &.{},
     /// The vendored static library the app declares and links, if any.
     vendored: ?VendoredLibrary = null,
     /// The app calls `ra8_ns_memory_map_defines(<app>.elf)`, which puts the
