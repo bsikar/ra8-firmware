@@ -15,4 +15,5 @@
 comptime {
     _ = @import("rot_abi");
     _ = @import("antirollback_abi");
+    _ = @import("enc_key_abi");
 }

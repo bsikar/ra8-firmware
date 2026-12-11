@@ -1,15 +1,19 @@
 {
   "test_roots": [
     "tests/rot_test.zig",
-    "tests/antirollback_test.zig"
+    "tests/antirollback_test.zig",
+    "tests/enc_key_test.zig"
   ],
   "covered_sources": [
     "src/antirollback_abi.zig",
+    "src/enc_key_abi.zig",
     "src/internal/antirollback.zig",
+    "src/internal/enc_key.zig",
     "src/internal/rot.zig",
     "src/root.zig",
     "src/rot_abi.zig",
     "tests/antirollback_test.zig",
+    "tests/enc_key_test.zig",
     "tests/rot_test.zig"
   ],
   "standalone_source_args": {
@@ -19,11 +23,19 @@
       "-Mroot=src/antirollback_abi.zig",
       "-Mantirollback=src/internal/antirollback.zig"
     ],
+    "src/enc_key_abi.zig": [
+      "--dep",
+      "enc_key",
+      "-Mroot=src/enc_key_abi.zig",
+      "-Menc_key=src/internal/enc_key.zig"
+    ],
     "src/root.zig": [
       "--dep",
       "rot_abi",
       "--dep",
       "antirollback_abi",
+      "--dep",
+      "enc_key_abi",
       "-Mroot=src/root.zig",
       "--dep",
       "rot",
@@ -31,8 +43,12 @@
       "--dep",
       "antirollback",
       "-Mantirollback_abi=src/antirollback_abi.zig",
+      "--dep",
+      "enc_key",
+      "-Menc_key_abi=src/enc_key_abi.zig",
       "-Mrot=src/internal/rot.zig",
-      "-Mantirollback=src/internal/antirollback.zig"
+      "-Mantirollback=src/internal/antirollback.zig",
+      "-Menc_key=src/internal/enc_key.zig"
     ],
     "src/rot_abi.zig": [
       "--dep",
@@ -41,5 +57,5 @@
       "-Mrot=src/internal/rot.zig"
     ]
   },
-  "minimum_tests": 15
+  "minimum_tests": 23
 }

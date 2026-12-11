@@ -73,6 +73,7 @@
 #ifdef RA8_ENABLE_ROOT_OF_TRUST
 #include "mbedtls/memory_buffer_alloc.h"
 #include "ra8_dfu_antirollback.h"
+#include "ra8_dfu_enc_key.h"
 #include "ra8_psa_crypto.h"
 #include "ra8_rot.h"
 #include "ra8_rsip.h"
@@ -299,6 +300,10 @@ static ra8_dfu_slot_t s_dfu_target = k_ra8_dfu_slot_a;
 static volatile uint32_t s_dbg_dev_step;
 /** @brief Device bring-up error (0 = none). */
 static volatile uint32_t s_dbg_dev_err;
+#ifdef RA8_ENABLE_ROOT_OF_TRUST
+/** @brief Boot-time device decryption key probe status (::ra8_err_t), J-Link-readable. */
+static volatile uint32_t s_dbg_enc_key_status = k_blc_dbg_unset;
+#endif
 
 /**
  * @var g_blc_dfu_tick
@@ -1002,6 +1007,42 @@ static void blc_attach_bundle_hooks(void)
     blc_panic_halt();
   }
 }
+
+/**
+ * @brief Probe the device image-decryption key slot and scrub transient RAM.
+ *
+ * @details
+ * Invokes ::ra8_dfu_enc_key_load against ::ra8_dfu_enc_key_default_provider
+ * (RSIP key-slot seam -> Secure Extra-MRAM OTP), records the status code in
+ * ::s_dbg_enc_key_status, and immediately calls ::ra8_dfu_enc_key_zeroize so no
+ * private scalar lingers on the bootloader stack. Unprovisioned slots remain
+ * non-fatal so plaintext signed images keep booting until encrypted-image
+ * enforcement is enabled.
+ *
+ * @return void.
+ * @pre SCI8 console is initialized.
+ * @pre Extra-MRAM is readable (always true post-reset).
+ * @post Transient key material on stack is zeroized before return.
+ * @post ::s_dbg_enc_key_status reflects the key-slot probe result.
+ * @note Single-threaded boot helper; never prints secret key bytes.
+ * @since 0.1.0
+ */
+static void blc_probe_decryption_key(void)
+{
+  ra8_dfu_enc_key_slot_t slot = {};
+  const ra8_err_t        err  = ra8_dfu_enc_key_load(ra8_dfu_enc_key_default_provider(), 0U, &slot);
+  s_dbg_enc_key_status        = (uint32_t)err;
+  ra8_dfu_enc_key_zeroize(&slot);
+  if (err == k_ra8_ok) {
+    (void)blc_print("dfu-bootloader: enc-key provisioned\r\n");
+  } else if (err == k_ra8_err_not_found) {
+    (void)blc_print("dfu-bootloader: enc-key unprovisioned\r\n");
+  } else {
+    (void)blc_print("dfu-bootloader: WARN enc-key fault 0x");
+    (void)blc_print_hex((uint32_t)err);
+    (void)blc_print("\r\n");
+  }
+}
 #endif
 
 /**
@@ -1019,6 +1060,9 @@ void main(void)
   ra8_isr_globals_enable();
 
   (void)blc_print("\r\nra8d2 dfu-bootloader (immutable, 128K @ 0x02000000)\r\n");
+#ifdef RA8_ENABLE_ROOT_OF_TRUST
+  blc_probe_decryption_key();
+#endif
 
   ra8_dfu_boot_plan_t plan     = {};
   uint32_t            boot_seq = 0U;
