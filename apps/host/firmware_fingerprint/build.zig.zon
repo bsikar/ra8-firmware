@@ -1,0 +1,17 @@
+.{
+    .name = .firmware_fingerprint,
+    .version = "0.1.0",
+    .fingerprint = 0xa43e306a90dd0b1b,
+    .minimum_zig_version = "0.17.0",
+    .dependencies = .{
+        .ra8_zig_build = .{ .path = "../../../tools/zig_build" },
+    },
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "Cargo.toml",
+        "Cargo.lock",
+        "src",
+        "tests",
+    },
+}
