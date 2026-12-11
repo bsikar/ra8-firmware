@@ -125,6 +125,7 @@ class RealRepoConfigTests(unittest.TestCase):
             "blink",
             "uart_hello",
             "camera_capture",
+            "ereader_rabook",
             "sd_font_render",
             "eth_open_probe",
             "usb_selftest_cdc",
@@ -138,11 +139,7 @@ class RealRepoConfigTests(unittest.TestCase):
                 f"examples/ek_ra8d2/hw_validated/hil/{included_name}" in ek_ids,
                 f"missing expected silicon-verified app {included_name}",
             )
-        _expect(
-            "examples/ek_ra8d2/hw_validated/hil/ereader_rabook" not in ek_ids,
-            "ereader_rabook should remain excluded due to EIL vs silicon CRC divergence",
-        )
-        _expect_eq(len(ek_cases), 125)
+        _expect_eq(len(ek_cases), 126)
 
         ereader_ui = next(c for c in ek_cases if c["id"].endswith("/ereader_ui"))
         _expect_eq(ereader_ui["seconds"], 4)
