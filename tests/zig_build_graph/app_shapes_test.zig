@@ -441,11 +441,16 @@ test "distinct shapes collapse duplicates and keep genuinely different kinds apa
 }
 
 test "the uncovered table is keyed by shape, not by name" {
-    const usbx = uncoveredFor(.{ .uses = &.{ "threadx", "usbx" }, .threadx_heap = true, .sram_text = true }) orelse
+    const c6 = uncoveredFor(.{ .uses = &.{ "esp_hosted", "threadx" }, .threadx_heap = true }) orelse
         return error.TestUnexpectedResult;
-    try std.testing.expectEqualStrings("dfu_selftest_boot", usbx.representative);
-    // The three-middleware TLS stack and dfu_bootloader shapes are covered in
-    // the cross-build table.
+    try std.testing.expectEqualStrings("c6_fw_version", c6.representative);
+    // The three-middleware TLS stack, dfu_selftest_boot, and dfu_bootloader
+    // shapes are covered in the cross-build table.
+    try std.testing.expect(uncoveredFor(.{
+        .uses = &.{ "threadx", "usbx" },
+        .threadx_heap = true,
+        .sram_text = true,
+    }) == null);
     try std.testing.expect(uncoveredFor(.{
         .uses = &.{ "mbedtls", "netxduo", "threadx" },
         .threadx_heap = true,

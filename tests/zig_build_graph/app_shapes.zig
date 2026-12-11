@@ -694,11 +694,6 @@ pub const uncovered = [_]Uncovered{
         .note = "2 declarations: C6 Wi-Fi with NetX Duo, and the first uncovered kind that also compiles EXTRA_SRCS",
     },
     .{
-        .representative = "dfu_selftest_boot",
-        .shape = .{ .uses = &.{ "threadx", "usbx" }, .threadx_heap = true, .sram_text = true },
-        .note = "3 declarations: USBX-on-ThreadX DFU self-test images placing flash routines in SRAM_TEXT",
-    },
-    .{
         .representative = "c6_ble_nimble",
         .shape = .{ .uses = &.{ "esp_hosted", "nimble", "threadx" }, .extra_srcs = true, .threadx_heap = true },
         .note = "1 declaration: C6 BLE peripheral over Apache NimBLE host and ThreadX",
