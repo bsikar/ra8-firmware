@@ -65,9 +65,71 @@ smoke_cleanup() {
 
 smoke_validate_target() {
   case "${1:-}" in
-    ek-ra8d2 | fpb-ra8e1 | fpb-ra4t1) return 0 ;;
+    ek-ra8d2 | fpb-ra8e1 | fpb-ra4t1 | ra8p1) return 0 ;;
     *) return 2 ;;
   esac
+}
+
+smoke_run_ra8p1_banner_app() {
+  local app_name="$1" elf_path="$2" expect="$3" neg="$4"
+  local out
+  smoke_current_app="$app_name"
+  if [ "${smoke_skip_build:-0}" -ne 1 ]; then
+    just apps::build "$app_name" </dev/null >/dev/null
+  fi
+  if [ ! -f "$elf_path" ]; then
+    echo "FATAL: expected ELF missing for ra8p1: $elf_path" >&2
+    return 1
+  fi
+  printf '  %-24s ' "$app_name"
+  out="$("$emu" "$elf_path" --part ra8p1 --console --until "$expect" --ms 5000 </dev/null 2>&1 || true)"
+  if grep -qE "$SMOKE_ANY_FAULT_RE" <<<"$out"; then
+    echo "FAULT (ra8p1)"
+    printf '%s\n' "$out" >&2
+    return 1
+  elif [ -n "$neg" ] && grep -qE "$neg" <<<"$out"; then
+    echo "FAIL (ra8p1: matched negative pattern '$neg')"
+    printf '%s\n' "$out" >&2
+    return 1
+  elif grep -qF "$expect" <<<"$out"; then
+    echo "OK (--part ra8p1, uart: '$expect')"
+    smoke_current_app=""
+    return 0
+  else
+    echo "FAIL (ra8p1: missing expected UART '$expect')"
+    printf '%s\n' "$out" >&2
+    return 1
+  fi
+}
+
+smoke_run_ra8p1_probe_app() {
+  local app_name="$1" elf_path="$2" sym="$3" min_val="$4"
+  local out val
+  smoke_current_app="$app_name"
+  if [ "${smoke_skip_build:-0}" -ne 1 ]; then
+    just apps::build "$app_name" </dev/null >/dev/null
+  fi
+  if [ ! -f "$elf_path" ]; then
+    echo "FATAL: expected ELF missing for ra8p1: $elf_path" >&2
+    return 1
+  fi
+  printf '  %-24s ' "$app_name"
+  out="$("$emu" "$elf_path" --part ra8p1 --dump-sym "$sym" --stop-sym "$sym" "$min_val" --ms 5000 </dev/null 2>&1 || true)"
+  if grep -qE "$SMOKE_ANY_FAULT_RE" <<<"$out"; then
+    echo "FAULT (ra8p1)"
+    printf '%s\n' "$out" >&2
+    return 1
+  fi
+  val="$(sed -n "s/.*dump-sym[[:space:]]*: ${sym} @0x[0-9A-Fa-f]* = \([0-9][0-9]*\) .*/\1/p" <<<"$out" | head -1)"
+  if [ -n "$val" ] && [ "$val" -ge "$min_val" ]; then
+    echo "OK (--part ra8p1, ${sym}=${val}>=${min_val})"
+    smoke_current_app=""
+    return 0
+  else
+    echo "FAIL (ra8p1: ${sym}=${val:-unset} < ${min_val})"
+    printf '%s\n' "$out" >&2
+    return 1
+  fi
 }
 
 smoke_run_single_target() {
@@ -258,7 +320,7 @@ if [ "${1:-}" = "--selftest" ]; then
     sel_fail=1
   fi
 
-  for t in ek-ra8d2 fpb-ra8e1 fpb-ra4t1; do
+  for t in ek-ra8d2 fpb-ra8e1 fpb-ra4t1 ra8p1; do
     if ! smoke_validate_target "$t" 2>/dev/null; then
       echo "  FAIL smoke_validate_target rejected valid target '$t'"
       sel_fail=1
@@ -359,7 +421,7 @@ while [ "$#" -gt 0 ]; do
       ;;
     --target)
       if [ "$#" -lt 2 ]; then
-        echo "FATAL: --target requires an argument (ek-ra8d2|fpb-ra8e1|fpb-ra4t1)" >&2
+        echo "FATAL: --target requires an argument (ek-ra8d2|fpb-ra8e1|fpb-ra4t1|ra8p1)" >&2
         exit 2
       fi
       smoke_target="$2"
@@ -380,7 +442,7 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 if ! smoke_validate_target "$smoke_target"; then
-  echo "FATAL: unsupported --target '$smoke_target' (expected ek-ra8d2|fpb-ra8e1|fpb-ra4t1)" >&2
+  echo "FATAL: unsupported --target '$smoke_target' (expected ek-ra8d2|fpb-ra8e1|fpb-ra4t1|ra8p1)" >&2
   exit 2
 fi
 apps=("${parsed_apps[@]}")
@@ -491,6 +553,14 @@ if [ "$smoke_target" != "ek-ra8d2" ]; then
       ;;
     fpb-ra4t1)
       smoke_run_single_target "fpb-ra4t1" "fpb_ra4t1::blink_fpb_ra4t1"         "$ROOT/examples/fpb_ra4t1/blink_fpb_ra4t1/build/blink_fpb_ra4t1.elf" "0x410fd214" || fail=1
+      ;;
+    ra8p1)
+      smoke_run_ra8p1_probe_app "blink_ra8p1" "$ROOT/examples/ra8p1_foundation/blink_ra8p1/build/blink_ra8p1.elf" "g_blink_ra8p1_tick" 5 || fail=1
+      smoke_run_ra8p1_banner_app "npu_smoke" "$ROOT/examples/ra8p1_foundation/npu_smoke/build/npu_smoke.elf" "verdict=PASS" "verdict=FAIL|id=0xFFFFFFFF|HardFault" || fail=1
+      smoke_run_ra8p1_banner_app "npu_vela" "$ROOT/examples/ra8p1_foundation/npu_vela/build/npu_vela.elf" "verdict=PASS" "verdict=FAIL|id=0xFFFFFFFF|HardFault" || fail=1
+      smoke_run_ra8p1_banner_app "npu_infer" "$ROOT/examples/ra8p1_foundation/npu_infer/build/npu_infer.elf" "verdict=PASS" "verdict=FAIL|tflm=FAIL|irq=FAIL|id=0xFFFFFFFF|HardFault" || fail=1
+      smoke_run_ra8p1_banner_app "npu_vela_conv" "$ROOT/examples/ra8p1_foundation/npu_vela_conv/build/npu_vela_conv.elf" "npu_vela_conv: PASS" "npu_vela_conv: FAIL|HardFault" || fail=1
+      smoke_run_ra8p1_banner_app "npu_mve_e2e" "$ROOT/examples/ra8p1_foundation/npu_mve_e2e/build/npu_mve_e2e.elf" "verdict=PASS" "verdict=FAIL|mve=FAIL|npu=FAIL|id=0xFFFFFFFF|HardFault" || fail=1
       ;;
   esac
   if [ "$fail" -ne 0 ]; then

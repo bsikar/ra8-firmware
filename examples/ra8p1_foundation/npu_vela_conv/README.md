@@ -18,4 +18,4 @@ the golden input is copied into the input region (BASEP3), then
 `ra8_npu_submit()`, `ra8_npu_run()` and `ra8_npu_wait()`. The console prints
 `npu_vela_conv: PASS` only when all 256 output bytes (BASEP4) equal the golden.
 
-Running it under `ra8_emulator --part ra8p1` is tracked on the emulator side.
+Verified under `ra8_emulator --part ra8p1` via `scripts/emu/smoke.sh --target ra8p1` and `just apps::emulator::smoke_ra8p1`.

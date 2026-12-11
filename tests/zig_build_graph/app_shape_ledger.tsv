@@ -252,5 +252,6 @@ app	usb_msc_mram	examples/ek_ra8d2/hw_validated/manual/usb_msc_mram/CMakeLists.t
 app	usb_msc_mram_hs	examples/ek_ra8d2/hw_validated/manual/usb_msc_mram_hs/CMakeLists.txt	ek_ra8d2	threadx,usbx	threadx_heap	2200
 app	blink_ra8p1	examples/ra8p1_foundation/blink_ra8p1/CMakeLists.txt	ra8p1	-	-	2200
 app	npu_infer	examples/ra8p1_foundation/npu_infer/CMakeLists.txt	ra8p1	tflite_micro	-	3072
+app	npu_mve_e2e	examples/ra8p1_foundation/npu_mve_e2e/CMakeLists.txt	ra8p1	-	-	2400
 app	npu_smoke	examples/ra8p1_foundation/npu_smoke/CMakeLists.txt	ra8p1	-	-	2400
 app	npu_vela	examples/ra8p1_foundation/npu_vela/CMakeLists.txt	ra8p1	-	-	2400
