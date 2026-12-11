@@ -218,6 +218,37 @@ RA8_INTERNAL static void internal_lvd_demo_setup_or_halt(void)
 }
 
 /**
+ * @brief Clear any startup crossing latched in PVD1SR.DET after settle.
+ *
+ * @details
+ * Unlocks ``PRCR.PRC3``, writes 0 to ``PVD1SR.DET`` via
+ * ``ra8_lvd_clear_status`` (preserving ``PVD1SR.MON``), re-locks PRCR, and
+ * issues a barrier so the two-system-clock clear settle completes before the
+ * monitor loop reads ``PVD1SR`` (HUM Ch 8.2.7 "PVDmSR" p 307 Note 1).
+ *
+ * @return ``ra8_err_t`` from ``ra8_lvd_clear_status``.
+ * @retval k_ra8_ok ``PVD1SR.DET`` clear sequence completed.
+ * @pre ::internal_lvd_demo_configure succeeded and ``k_lvd_demo_stab_ms`` elapsed.
+ * @pre ``PVD1CR0.RIE`` is 0 (response is ``k_ra8_lvd_response_none``).
+ * @post ``PRCR`` is re-locked on every return path.
+ * @post ``PVD1SR.DET`` is cleared so steady-state reads observe live rail state.
+ * @note Single-threaded init helper; not thread-safe.
+ * @since 0.1.0
+ */
+[[nodiscard]] RA8_INTERNAL static ra8_err_t internal_lvd_demo_clear_startup_det(void)
+{
+  /* HUM Ch 8.2.7 "PVDmSR" p 307: "Set the PRCR.PRC3 bit to 1 (write enabled)
+   * before rewriting this register." */
+  *ra8_sys_prcr()     = (uint16_t)k_ra8_prcr_unlock_pvd;
+  const ra8_err_t err = ra8_lvd_clear_status(k_ra8_lvd_ch1);
+  ra8_sys_prcr_lock_all();
+  /* HUM Ch 8.2.7 "PVDmSR" p 307 Note 1: wait >= 2 system clock cycles after
+   * clearing DET before reading it back. */
+  __asm__ volatile("dsb 0xF" ::: "memory");
+  return err;
+}
+
+/**
  * @brief Read PVD1SR once and fold it into the "healthy rail" verdict.
  *
  * @details
@@ -267,6 +298,9 @@ void main(void)
     internal_lvd_demo_panic_halt();
   }
   ra8_delay_ms((uint32_t)k_lvd_demo_stab_ms);
+  if (internal_lvd_demo_clear_startup_det() != k_ra8_ok) {
+    internal_lvd_demo_panic_halt();
+  }
 
   while (1) {
     uint8_t         ok   = 0U;
