@@ -584,6 +584,10 @@ ra8_err_t ra8_viewer_reader_bind(ra8_viewer_reader_t**                   out,
   if (!layout.valid || (layout.used != requirements->required_bytes)) {
     return k_ra8_err_invalid_size;
   }
+  if (requirements->engine == (uint32_t)k_ra8_viewer_engine_reflow) {
+    reflow.epub->in_use   = 0U;
+    reflow.engine->in_use = 0U;
+  }
   *reader = (ra8_viewer_reader_t){.host_file = {.fd = -1},
                                   .is_bound  = true,
                                   .engine    = requirements->engine,
@@ -660,9 +664,9 @@ RA8_INTERNAL static ra8_err_t internal_open_selected(ra8_viewer_reader_t* reader
  * @retval true The path and workspace select the same engine.
  * @retval false They differ or the engine is unknown.
  * @pre @p reader is non-NULL and bound.
- * @pre @p format came from ::internal_classify.
+ * @pre @p format came from ::ra8_viewer_classify_path.
  * @post No state is mutated.
- * @post A wrapped or reflow format never matches.
+ * @post A wrapped or unknown format never matches.
  * @note Pure and thread-safe.
  * @since 0.1.0
  */
@@ -728,6 +732,25 @@ ra8_err_t ra8_viewer_open_source(ra8_viewer_reader_t*    reader,
 uint32_t ra8_viewer_page_count(const ra8_viewer_reader_t* reader)
 {
   return ((reader == nullptr) || !reader->is_open) ? 0U : reader->tile_n;
+}
+
+ra8_err_t ra8_viewer_book_metadata(const ra8_viewer_reader_t*  reader,
+                                   ra8_viewer_book_metadata_t* out)
+{
+  if (out == nullptr) {
+    return k_ra8_err_null_ptr;
+  }
+  *out = (ra8_viewer_book_metadata_t){};
+  if (reader == nullptr) {
+    return k_ra8_err_null_ptr;
+  }
+  if (!reader->is_open) {
+    return k_ra8_err_invalid_state;
+  }
+  if (reader->engine != (uint32_t)k_ra8_viewer_engine_reflow) {
+    return k_ra8_err_not_supported;
+  }
+  return priv_viewer_reflow_metadata(reader, out);
 }
 
 ra8_err_t ra8_viewer_render_page(ra8_viewer_reader_t* reader, uint32_t page)

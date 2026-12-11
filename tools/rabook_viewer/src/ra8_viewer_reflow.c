@@ -28,27 +28,47 @@
 
 /** @brief Local constants for RABOOK container sniffing and bounded I/O. */
 typedef enum : uint32_t {
-  k_reflow_read_chunk_bytes = 65536U, /**< Host pread chunk size, bytes.  */
-  k_reflow_container_total  = 8U,     /**< Offset of RBKC inflated_total. */
-  k_reflow_raw_magic_len    = 8U,     /**< Length of "RABOOK1\0" magic.   */
+  k_reflow_read_chunk_bytes = 65536U, /**< Positioned read chunk size, bytes. */
+  k_reflow_container_total  = 8U,     /**< Offset of RBKC inflated_total.     */
+  k_reflow_u64_bytes        = 8U,     /**< Byte width of little-endian u64.   */
+  k_reflow_byte_bits        = 8U,     /**< Bits per byte for LE decoding.     */
 } viewer_reflow_const_t;
 
 /**
- * @brief Serve bounded descriptor reads to ::epub_open_streamed.
+ * @brief Decode one little-endian 64-bit unsigned integer from raw bytes.
+ * @details Avoids host-endian assumptions when reading wire-format RBKC fields.
+ * @param[in] src Readable span of at least ::k_reflow_u64_bytes bytes.
+ * @return Decoded unsigned 64-bit integer.
+ * @pre @p src is non-NULL and spans 8 readable bytes.
+ * @post No state is mutated.
+ * @note Pure and thread-safe.
+ * @since 0.1.0
+ */
+RA8_INTERNAL static uint64_t internal_read_u64_le(const uint8_t* src)
+{
+  uint64_t value = 0U;
+  for (uint32_t idx = 0U; idx < (uint32_t)k_reflow_u64_bytes; ++idx) {
+    value |= ((uint64_t)src[idx]) << ((uint64_t)idx * (uint64_t)k_reflow_byte_bits);
+  }
+  return value;
+}
+
+/**
+ * @brief Serve bounded positioned reads to ::epub_open_streamed.
  * @details Adapts ::priv_viewer_pread onto the ::epub_stream_read_fn contract
  * expected by `epub`.
- * @param[in,out] ctx Bound ::viewer_file_ctx_t descriptor handle.
- * @param[in] offset Byte offset from the start of the EPUB file.
+ * @param[in,out] ctx Bound ::ra8_fmt_source_t handle.
+ * @param[in] offset Byte offset from the start of the EPUB stream.
  * @param[out] buf Destination buffer writable for @p len bytes.
  * @param[in] len Exact byte count requested.
  * @param[out] out_read Receives bytes actually read.
  * @return Stream status.
  * @retval k_ra8_ok At least a bounded prefix was read.
  * @retval k_ra8_err_null_ptr A required pointer was NULL.
- * @pre @p ctx is a live ::viewer_file_ctx_t owned by the reader.
+ * @pre @p ctx is a live ::ra8_fmt_source_t owned by the reader.
  * @pre @p buf holds at least @p len writable bytes.
  * @post `*out_read <= len` on every return.
- * @note Reentrant only across distinct descriptors.
+ * @note Reentrant only across distinct sources.
  * @since 0.1.0
  */
 RA8_INTERNAL static ra8_err_t
@@ -111,14 +131,14 @@ internal_inflate(const void* src, size_t src_len, void* dst, size_t dst_cap, siz
 }
 
 /**
- * @brief Copy the complete open file into caller-bound container storage.
- * @details Rejects empty files or files larger than `file_cap` before reading
- * bounded chunks until exact EOF.
- * @param[in,out] reader Bound reader owning an open file descriptor.
+ * @brief Copy the complete open source into caller-bound container storage.
+ * @details Rejects empty sources or sources larger than `file_cap` before
+ * reading bounded chunks until exact EOF.
+ * @param[in,out] reader Bound reader with an active positioned source.
  * @return Read status.
- * @retval k_ra8_ok `reflow.file_buf[0 .. reader->file.size)` holds all bytes.
- * @retval k_ra8_err_invalid_size File is empty or exceeds `reflow.file_cap`.
- * @pre `reader->file` is open and `reader->reflow.file_buf` is bound.
+ * @retval k_ra8_ok `reflow.file_buf[0 .. reader->source.size)` holds all bytes.
+ * @retval k_ra8_err_invalid_size Source is empty or exceeds `reflow.file_cap`.
+ * @pre `reader->source` is active and `reader->reflow.file_buf` is bound.
  * @post No heap storage is acquired.
  * @note Not thread-safe.
  * @since 0.1.0
@@ -152,14 +172,14 @@ RA8_INTERNAL static ra8_err_t internal_read_file_bytes(ra8_viewer_reader_t* read
 
 /**
  * @brief Open and validate a streamed EPUB document.
- * @details Wraps `reader->file` in an ::epub_stream_media_t descriptor, parses
+ * @details Wraps `reader->source` in an ::epub_stream_media_t descriptor, parses
  * `container.xml` and the OPF spine via ::epub_open_streamed, and rejects books
  * without readable chapters.
  * @param[in,out] reader Bound reader with EPUB slice prepared.
  * @return Open status.
  * @retval k_ra8_ok EPUB spine is open and has at least one chapter.
  * @retval k_ra8_err_validation_failed EPUB had zero spine chapters.
- * @pre `reader->file` is open and `reader->reflow.epub` is bound.
+ * @pre `reader->source` is active and `reader->reflow.epub` is bound.
  * @post `reflow.chapter_count > 0` on success.
  * @note Not thread-safe.
  * @since 0.1.0
@@ -197,7 +217,7 @@ RA8_INTERNAL static ra8_err_t internal_open_epub(ra8_viewer_reader_t* reader)
  * @retval k_ra8_ok Validated `book_base` and `chapter_count` are stored.
  * @retval k_ra8_err_invalid_size File exceeds workspace bounds.
  * @retval k_ra8_err_validation_failed Magic, header, or zero chapters failed.
- * @pre `reader->file` is open and `.rabook` slices are bound.
+ * @pre `reader->source` is active and `.rabook` slices are bound.
  * @post `reflow.book_base != nullptr` and `reflow.chapter_count > 0` on success.
  * @note Not thread-safe.
  * @since 0.1.0
@@ -214,10 +234,8 @@ RA8_INTERNAL static ra8_err_t internal_open_rabook(ra8_viewer_reader_t* reader)
   size_t       out_size = 0U;
   if ((file_len >= (size_t)k_book_container_header_len) &&
       (memcmp(reflow->file_buf, "RBKC", (size_t)k_book_container_magic_len) == 0)) {
-    uint64_t declared_total = 0U;
-    (void)memcpy(&declared_total,
-                 &reflow->file_buf[k_reflow_container_total],
-                 sizeof(declared_total));
+    const uint64_t declared_total =
+      internal_read_u64_le(&reflow->file_buf[k_reflow_container_total]);
     error = ra8_decomp_check_declared(&reader->limits, reader->source.size, declared_total);
     if ((error == k_ra8_ok) &&
         ((declared_total == 0U) || (declared_total > (uint64_t)reflow->book_cap))) {
@@ -402,8 +420,9 @@ RA8_INTERNAL static ra8_err_t internal_render_surface(ra8_viewer_reader_t* reade
   const viewer_reflow_page_t target = reflow->pages[page];
   ra8_err_t                  error  = k_ra8_ok;
   if (reflow->loaded_chapter != target.chapter) {
-    size_t xhtml_len = 0U;
-    error            = internal_load_chapter(reader, target.chapter, &xhtml_len);
+    reflow->loaded_chapter = UINT32_MAX;
+    size_t xhtml_len       = 0U;
+    error                  = internal_load_chapter(reader, target.chapter, &xhtml_len);
     if (error == k_ra8_ok) {
       uint32_t local_pages = 0U;
       error = reflow_layout_chapter(reflow->engine, reflow->xhtml, xhtml_len, &local_pages);
@@ -427,11 +446,17 @@ RA8_INTERNAL static ra8_err_t internal_render_surface(ra8_viewer_reader_t* reade
 ra8_err_t priv_viewer_open_reflow(ra8_viewer_reader_t* reader)
 {
   viewer_reflow_t* reflow = &reader->reflow;
-  reflow->book_base       = nullptr;
-  reflow->book_size       = 0U;
-  reflow->chapter_count   = 0U;
-  reflow->page_count      = 0U;
-  reflow->loaded_chapter  = UINT32_MAX;
+  if (reflow->epub != nullptr) {
+    reflow->epub->in_use = 0U;
+  }
+  if (reflow->engine != nullptr) {
+    reflow->engine->in_use = 0U;
+  }
+  reflow->book_base      = nullptr;
+  reflow->book_size      = 0U;
+  reflow->chapter_count  = 0U;
+  reflow->page_count     = 0U;
+  reflow->loaded_chapter = UINT32_MAX;
   ra8_err_t error = reflow->is_epub ? internal_open_epub(reader) : internal_open_rabook(reader);
   if (error == k_ra8_ok) {
     error = internal_paginate_book(reader);
@@ -459,6 +484,48 @@ void priv_viewer_close_reflow(ra8_viewer_reader_t* reader)
   reflow->chapter_count  = 0U;
   reflow->page_count     = 0U;
   reflow->loaded_chapter = UINT32_MAX;
+  reader->tile_n         = 0U;
+}
+
+ra8_err_t priv_viewer_reflow_metadata(const ra8_viewer_reader_t*  reader,
+                                      ra8_viewer_book_metadata_t* out)
+{
+  if ((reader == nullptr) || (out == nullptr)) {
+    return k_ra8_err_null_ptr;
+  }
+  *out                          = (ra8_viewer_book_metadata_t){};
+  const viewer_reflow_t* reflow = &reader->reflow;
+  if (reflow->is_epub) {
+    epub_metadata_t meta  = {};
+    const ra8_err_t error = epub_get_metadata(reflow->epub, &meta);
+    if (error != k_ra8_ok) {
+      return error;
+    }
+    *out = (ra8_viewer_book_metadata_t){
+      .title         = (meta.title != nullptr) ? meta.title : "",
+      .author        = (meta.author != nullptr) ? meta.author : "",
+      .language      = (meta.language != nullptr) ? meta.language : "",
+      .identifier    = (meta.identifier != nullptr) ? meta.identifier : "",
+      .chapter_count = reflow->chapter_count,
+      .page_count    = reflow->page_count,
+      .is_rtl        = false,
+    };
+    return k_ra8_ok;
+  }
+  if (reflow->book_base == nullptr) {
+    return k_ra8_err_invalid_state;
+  }
+  const book_header_t* hdr = book_header(reflow->book_base);
+  *out                     = (ra8_viewer_book_metadata_t){
+    .title         = book_string(reflow->book_base, hdr->title_off),
+    .author        = book_string(reflow->book_base, hdr->author_off),
+    .language      = book_string(reflow->book_base, hdr->language_off),
+    .identifier    = book_string(reflow->book_base, hdr->identifier_off),
+    .chapter_count = reflow->chapter_count,
+    .page_count    = reflow->page_count,
+    .is_rtl        = book_is_rtl(reflow->book_base),
+  };
+  return k_ra8_ok;
 }
 
 ra8_err_t priv_viewer_render_reflow(ra8_viewer_reader_t* reader, uint32_t page)

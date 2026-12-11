@@ -91,6 +91,23 @@ typedef struct {
 } ra8_viewer_workspace_report_t;
 
 /**
+ * @struct ra8_viewer_book_metadata_t
+ * @brief Read-only metadata and pagination summary for an open reflow book.
+ * @details Every string pointer aliases backing owned by the open reader
+ * (either the bound `epub_book_t` or validated `.rabook` blob) and remains
+ * valid until ::ra8_viewer_close. Missing fields point to `""`, never NULL.
+ */
+typedef struct {
+  const char* title;         /**< Book title string, or "" if absent.    */
+  const char* author;        /**< Book author/creator string, or "".     */
+  const char* language;      /**< BCP-47 language tag, or "".            */
+  const char* identifier;    /**< Unique book identifier, or "".         */
+  uint32_t    chapter_count; /**< Spine chapter count (>= 1 when open).  */
+  uint32_t    page_count;    /**< Total paginated viewport page count.   */
+  bool        is_rtl;        /**< True when right-to-left reading order. */
+} ra8_viewer_book_metadata_t;
+
+/**
  * @brief Classify a filename or host path by extension without opening it.
  * @param[in] path NUL-terminated path or filename, or NULL.
  * @return Recognised ::ra8_viewer_format_t classification.
@@ -189,6 +206,29 @@ ra8_viewer_reader_requirements_source(ra8_viewer_format_t               format,
 
 /** @brief Number of viewport pages in @p reader, or zero for NULL/closed. */
 [[nodiscard]] uint32_t ra8_viewer_page_count(const ra8_viewer_reader_t* reader);
+
+/**
+ * @brief Read metadata and pagination counts for an open EPUB or RABOOK reader.
+ * @details Populates borrowed NUL-terminated string views together with the
+ * validated spine chapter count, total paginated page count, and reading
+ * direction without acquiring memory. Non-reflow engines return
+ * ::k_ra8_err_not_supported.
+ * @param[in] reader Open reflow reader.
+ * @param[out] out Receives the metadata snapshot on success.
+ * @return Query status.
+ * @retval k_ra8_ok @p out holds complete borrowed strings and counts.
+ * @retval k_ra8_err_null_ptr @p reader or @p out is NULL.
+ * @retval k_ra8_err_invalid_state @p reader is closed.
+ * @retval k_ra8_err_not_supported @p reader is bound to a non-reflow engine.
+ * @pre @p reader came from a successful ::ra8_viewer_open or ::ra8_viewer_open_source.
+ * @pre @p out is writable.
+ * @post On any non-ok return `*out` is zeroed.
+ * @post Returned pointers remain valid until ::ra8_viewer_close.
+ * @note Pure read over open reader state; not thread-safe against close.
+ * @since 0.1.0
+ */
+[[nodiscard]] ra8_err_t ra8_viewer_book_metadata(const ra8_viewer_reader_t*  reader,
+                                                 ra8_viewer_book_metadata_t* out);
 
 /**
  * @brief Render one page into the reader's fixed RGB565 framebuffer.
