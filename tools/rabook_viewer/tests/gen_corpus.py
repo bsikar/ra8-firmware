@@ -9,11 +9,11 @@ corpus that exercises both sides of that policy:
 
   * malicious fixtures that MUST be refused with a clean ra8_err_t (process exit
     1), never an OOM, an abort, or a hang;
-  * legitimate fixtures that MUST still decode (exit 0, a P6 PPM written); and
+  * legitimate fixtures (JOF, CBZ, CBT, EPUB, and compiled RABOOK) that MUST
+    decode cleanly (exit 0, a non-blank P6 PPM written); and
   * recognised-but-unwired fixtures that MUST be refused with the honest
-    reason for the refusal -- a wrapped comic, an EPUB, a RABOOK, and an
-    unrecognised extension -- so "not wired yet" can never quietly become
-    "accepted and rendered wrong".
+    reason for the refusal -- a wrapped comic and an unrecognised extension --
+    so "not wired yet" can never quietly become "accepted and rendered wrong".
 
 Everything here is pure Python standard library so the corpus regenerates on any
 CI runner with no third-party dependency (unlike make_fixture.py, which needs
@@ -251,10 +251,8 @@ def build_cbt_from_comic(archive: Path) -> bytes:
 def build_epub() -> bytes:
     """Build a structurally valid minimal EPUB 3 publication.
 
-    Valid on purpose: the viewer must refuse this because its reflow engine is
-    not wired, never because the file is malformed. `mimetype` is the
-    first member and is stored uncompressed, as OCF requires, so a real EPUB
-    reader would open it.
+    `mimetype` is the first member and is stored uncompressed, as OCF requires,
+    so the viewer's streamed EPUB reflow engine opens and renders it cleanly.
 
     Returns:
         The EPUB (ZIP) bytes.
@@ -317,6 +315,20 @@ def build_rabook_corrupt() -> bytes:
     return RBKC_MAGIC + (b"\x00" * (RBKC_HEADER_BYTES - len(RBKC_MAGIC)))
 
 
+def build_rabook_bomb(valid_rbkc: bytes) -> bytes:
+    """Forge an RBKC container whose declared inflated_total exceeds limits."""
+    raw = bytearray(valid_rbkc)
+    struct.pack_into("<Q", raw, 8, OVER_CAP_BYTES)
+    return bytes(raw)
+
+
+def build_rabook_bad_crc(valid_rbkc: bytes) -> bytes:
+    """Flip one payload byte in an RBKC stream so inflate or CRC fails."""
+    raw = bytearray(valid_rbkc)
+    raw[-1] ^= 0xFF
+    return bytes(raw)
+
+
 def _write(out_dir: Path, name: str, blob: bytes) -> None:
     """Write blob to out_dir/name and report its size on stderr."""
     (out_dir / name).write_bytes(blob)
@@ -363,11 +375,14 @@ def main() -> int:
     _write(out, "legit_deflate.jof", build_jof(JofGeom(32, 32, 32, 32, 1), codec=1))
     epub_bytes = build_epub()
     _write(out, "sample.epub", epub_bytes)
-    _write(out, "sample.rabook", build_rabook_from_epub(out / "sample.epub"))
+    rabook_bytes = build_rabook_from_epub(out / "sample.epub")
+    _write(out, "sample.rabook", rabook_bytes)
 
-    # --- malicious: truncated/corrupt reflow books -------------------------
+    # --- malicious: truncated/corrupt/bomb reflow books --------------------
     _write(out, "truncated.epub", epub_bytes[: len(epub_bytes) // 3])
     _write(out, "truncated.rabook", build_rabook_corrupt())
+    _write(out, "rbkc_bomb.rabook", build_rabook_bomb(rabook_bytes))
+    _write(out, "bad_crc.rabook", build_rabook_bad_crc(rabook_bytes))
 
     # --- recognised but unwired / unsupported ------------------------------
     _write(out, "notes.pdf", b"%PDF-1.7\n% not a book format the viewer knows\n")
