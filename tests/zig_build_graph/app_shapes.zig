@@ -689,11 +689,6 @@ pub const uncovered = [_]Uncovered{
         .note = "1 declaration: C6 BLE HCI bring-up combining esp_hosted, threadx, and ble_hci_c6link",
     },
     .{
-        .representative = "threadx_https_client",
-        .shape = .{ .uses = &.{ "mbedtls", "netxduo", "threadx" }, .threadx_heap = true },
-        .note = "2 declarations: the TLS stack, three middlewares deep",
-    },
-    .{
         .representative = "c6_wifi_join",
         .shape = .{ .uses = &.{ "esp_hosted", "netxduo", "threadx" }, .extra_srcs = true, .threadx_heap = true },
         .note = "2 declarations: C6 Wi-Fi with NetX Duo, and the first uncovered kind that also compiles EXTRA_SRCS",

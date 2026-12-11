@@ -26,6 +26,7 @@
 const std = @import("std");
 const arm_flags = @import("arm_flags.zig");
 const pkg_path = @import("pkg_path.zig");
+const soup = @import("middleware_soup.zig");
 pub const header_patch = @import("header_patch.zig");
 
 /// One vendored middleware, as `cmake/<name>.cmake` defines it.
@@ -61,6 +62,10 @@ pub const Middleware = struct {
     /// vendor headers' diagnostics from firing inside the app's `-Werror` bar.
     /// They come after every `-I` on both.
     public_system_include_dirs: []const []const u8,
+
+    /// PRIVATE SYSTEM include directories (`-isystem`), visible to the
+    /// middleware's own TUs but not exported onto consuming apps.
+    private_system_include_dirs: []const []const u8 = &.{},
 
     /// PUBLIC compile definitions, on the middleware's TUs and the app's.
     public_defines: []const []const u8,
@@ -376,7 +381,9 @@ pub const netxduo = Middleware{
     .app_include_dirs = &.{"port/netxduo/inc"},
 };
 
-const known = [_]Middleware{ threadx, threadx_ns, usbx, levelx_standalone, levelx, netxduo };
+pub const mbedtls = soup.mbedtls;
+
+const known = [_]Middleware{ threadx, threadx_ns, usbx, levelx_standalone, levelx, netxduo, mbedtls };
 
 /// The middleware record for one `USES` entry, or null when the graph does not
 /// know it yet. An app naming an unknown middleware is a build error rather
@@ -463,6 +470,7 @@ pub fn includeDirs(allocator: std.mem.Allocator, mw: Middleware) []const []const
 pub fn systemIncludeDirs(allocator: std.mem.Allocator, mw: Middleware) []const []const u8 {
     var out: std.ArrayList([]const u8) = .empty;
     out.appendSlice(allocator, mw.public_system_include_dirs) catch @panic("OOM");
+    out.appendSlice(allocator, mw.private_system_include_dirs) catch @panic("OOM");
     for (required(allocator, mw)) |dep| out.appendSlice(allocator, dep.public_system_include_dirs) catch @panic("OOM");
     return out.items;
 }
