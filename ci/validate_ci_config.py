@@ -19,8 +19,15 @@ from pathlib import Path
 from typing import NoReturn
 
 SUPPORTED_BOARDS = ("ek-ra8d2", "fpb-ra8e1", "fpb-ra4t1")
-SUPPORTED_HIL_MODES = ("jlink_memprobe", "uart_scrape", "rtt_scrape", "hil_eth_tcp")
+SUPPORTED_HIL_MODES = (
+    "jlink_memprobe",
+    "uart_scrape",
+    "rtt_scrape",
+    "hil_eth_tcp",
+    "c6_camera_livestream",
+)
 SUPPORTED_ETH_PROTOS = ("tcp", "udp", "http")
+MAX_CAMERA_DIMENSION = 4096
 SYMBOL_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 CANONICAL_PATH_RE = re.compile(r"^[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)+$")
 ROOT_PATH_RE = re.compile(r"^[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*$")
@@ -262,6 +269,12 @@ def _populate_uart_fields(
         ovr.get("expect_short_ok", conf.get("HIL_EXPECT_SHORT_OK", "0")),
         field=f"{case_id}.expect_short_ok",
     )
+    provision_wifi = _parse_bool(
+        ovr.get("provision_wifi", conf.get("HIL_PROVISION_WIFI", "0")),
+        field=f"{case_id}.provision_wifi",
+    )
+    if provision_wifi:
+        record["provision_wifi"] = True
 
 
 def _populate_rtt_fields(
@@ -353,6 +366,31 @@ def _populate_eth_fields(
     record["probe_timeout_s"] = probe_timeout_s
 
 
+def _populate_camera_livestream_fields(
+    record: dict[str, object],
+    case_id: str,
+    conf: dict[str, str],
+    ovr: dict[str, object],
+) -> None:
+    """Populate c6_camera_livestream verifier fields from hil.conf or override."""
+    record["self_build"] = _parse_bool(
+        ovr.get("self_build", conf.get("HIL_SELF_BUILD", "0")),
+        field=f"{case_id}.self_build",
+    )
+    record["frame_width"] = _parse_int(
+        ovr.get("frame_width", conf.get("HIL_FRAME_WIDTH", 320)),
+        field=f"{case_id}.frame_width",
+        minimum=1,
+        maximum=MAX_CAMERA_DIMENSION,
+    )
+    record["frame_height"] = _parse_int(
+        ovr.get("frame_height", conf.get("HIL_FRAME_HEIGHT", 240)),
+        field=f"{case_id}.frame_height",
+        minimum=1,
+        maximum=MAX_CAMERA_DIMENSION,
+    )
+
+
 def _build_case_record(
     case_id: str,
     repo_root: Path,
@@ -396,8 +434,10 @@ def _build_case_record(
         _populate_uart_fields(record, case_id, conf, board_cfg, ovr)
     elif mode == "rtt_scrape":
         _populate_rtt_fields(record, case_id, conf, ovr)
-    else:
+    elif mode == "hil_eth_tcp":
         _populate_eth_fields(record, case_id, conf, ovr)
+    else:
+        _populate_camera_livestream_fields(record, case_id, conf, ovr)
     return record
 
 
@@ -501,6 +541,25 @@ def _apply_explicit_cases(
         selected_map[case_id] = _build_case_record(case_id, repo_root, board_cfg, override=entry)
 
 
+def _resolve_recovery_elf(board: str, resolved_cases: list[dict[str, object]]) -> str | None:
+    """Resolve the blink recovery ELF filename when any case sets post_power_cycle_halt."""
+    if not any(bool(rec.get("post_power_cycle_halt")) for rec in resolved_cases):
+        return None
+    board_under = board.replace("-", "_")
+    preferred_id = f"examples/{board_under}/hw_validated/hil/blink"
+    recovery_case = next((rec for rec in resolved_cases if rec["id"] == preferred_id), None)
+    if recovery_case is None:
+        blink_candidates = [rec for rec in resolved_cases if rec["app_name"] == "blink"]
+        if len(blink_candidates) == 1:
+            recovery_case = blink_candidates[0]
+    if recovery_case is None:
+        _fail(
+            f"hil.{board}: post_power_cycle_halt requires active blink recovery case "
+            f"({preferred_id})"
+        )
+    return f"{recovery_case['artifact_key']}.elf"
+
+
 def resolve_board_hil(
     config_data: dict[str, object], board: str, repo_root: Path
 ) -> dict[str, object]:
@@ -547,21 +606,7 @@ def resolve_board_hil(
             )
         seen_keys[key] = cid
 
-    recovery_elf: str | None = None
-    if any(bool(rec.get("post_power_cycle_halt")) for rec in resolved_cases):
-        board_under = board.replace("-", "_")
-        preferred_id = f"examples/{board_under}/hw_validated/hil/blink"
-        recovery_case = next((rec for rec in resolved_cases if rec["id"] == preferred_id), None)
-        if recovery_case is None:
-            blink_candidates = [rec for rec in resolved_cases if rec["app_name"] == "blink"]
-            if len(blink_candidates) == 1:
-                recovery_case = blink_candidates[0]
-        if recovery_case is None:
-            _fail(
-                f"hil.{board}: post_power_cycle_halt requires active blink recovery case "
-                f"({preferred_id})"
-            )
-        recovery_elf = f"{recovery_case['artifact_key']}.elf"
+    recovery_elf = _resolve_recovery_elf(board, resolved_cases)
 
     out: dict[str, object] = {
         "schema_version": 1,
@@ -574,6 +619,139 @@ def resolve_board_hil(
     if recovery_elf is not None:
         out["recovery_elf"] = recovery_elf
     return out
+
+
+def _load_lane_guard() -> object:
+    """Import scripts/hil/hil_lane_guard.py for shared lane schema and discovery."""
+    hil_dir = str(Path(__file__).resolve().parent.parent / "scripts" / "hil")
+    if hil_dir not in sys.path:
+        sys.path.insert(0, hil_dir)
+    import hil_lane_guard  # noqa: PLC0415 -- local sibling tool module
+
+    return hil_lane_guard
+
+
+def _load_lanes_for_repo(
+    repo_root: Path,
+    lanes_config: Path | None = None,
+) -> tuple[object, dict[str, object]]:
+    """Load and validate hil-lanes.json for repo_root, falling back to committed default."""
+    guard = _load_lane_guard()
+    if lanes_config is not None:
+        try:
+            return (
+                guard,
+                guard.validate_lanes_config(
+                    lanes_config,
+                    repo_root,
+                    check_pins_env=(repo_root / "coprocessor/esp32c6/pins.env").is_file(),
+                ),
+            )
+        except guard.LaneSchemaError as exc:
+            _fail(f"invalid hil-lanes.json: {exc}")
+    repo_lanes = repo_root / "ci" / "hil-lanes.json"
+    if repo_lanes.is_file():
+        try:
+            return (
+                guard,
+                guard.validate_lanes_config(
+                    repo_lanes,
+                    repo_root,
+                    check_pins_env=(repo_root / "coprocessor/esp32c6/pins.env").is_file(),
+                ),
+            )
+        except guard.LaneSchemaError as exc:
+            _fail(f"invalid hil-lanes.json: {exc}")
+    fallback_lanes = Path(__file__).resolve().parent / "hil-lanes.json"
+    try:
+        return (
+            guard,
+            guard.validate_lanes_config(fallback_lanes, repo_root, check_pins_env=False),
+        )
+    except guard.LaneSchemaError as exc:
+        _fail(f"invalid default hil-lanes.json: {exc}")
+
+
+def _attach_lane_metadata(
+    manifest: dict[str, object],
+    lane_info: dict[str, object],
+    resolved_cases: list[dict[str, object]],
+) -> dict[str, object]:
+    """Attach canonical lane, SW4 profile, and coprocessor_probe metadata to a manifest."""
+    manifest["lane"] = lane_info["lane"]
+    manifest["sw4_profile"] = lane_info["required_sw4_profile"]
+    if lane_info["required_sw4_switches"] is not None:
+        manifest["sw4_switches"] = lane_info["required_sw4_switches"]
+    coproc = lane_info.get("coprocessor_probe")
+    if isinstance(coproc, dict):
+        coproc_out = dict(coproc)
+        probe_case = next(
+            (rec for rec in resolved_cases if rec["id"] == coproc_out.get("probe_case_id")),
+            None,
+        )
+        if probe_case is not None:
+            coproc_out["probe_elf"] = probe_case["elf"]
+            coproc_out["probe_artifact_key"] = probe_case["artifact_key"]
+        manifest["coprocessor_probe"] = coproc_out
+    return manifest
+
+
+def resolve_board_hil_lane(
+    config_data: dict[str, object],
+    board: str,
+    repo_root: Path,
+    *,
+    lane: str | None = None,
+    lanes_config: Path | None = None,
+) -> dict[str, object]:
+    """Resolve a board HIL manifest for the requested lane (default or dynamically discovered)."""
+    guard, lanes_cfg = _load_lanes_for_repo(repo_root, lanes_config)
+    try:
+        lane_info = guard.resolve_lane(lanes_cfg, board, lane_name=lane)
+    except guard.LaneSchemaError as exc:
+        _fail(str(exc))
+
+    canonical_lane = str(lane_info["lane"])
+    default_lane = str(lanes_cfg["boards"][board]["default_lane"])
+    if canonical_lane == default_lane:
+        manifest = resolve_board_hil(config_data, board, repo_root)
+        cases = manifest["cases"]
+        if not isinstance(cases, list):
+            _fail(f"hil.{board}: invalid resolved cases")
+        return _attach_lane_metadata(manifest, lane_info, cases)
+
+    hil = config_data.get("hil")
+    if not isinstance(hil, dict) or board not in hil or not isinstance(hil[board], dict):
+        _fail(f"missing hil.{board} section")
+    board_cfg = hil[board]
+    uart_device = board_cfg.get("uart_device")
+    uart_baud = _parse_int(
+        board_cfg.get("uart_baud", 115200),
+        field=f"hil.{board}.uart_baud",
+        minimum=MIN_BAUD,
+        maximum=MAX_BAUD,
+    )
+    lease_duration = board_cfg.get("lease_duration", "30m")
+    if not isinstance(lease_duration, str) or not DURATION_RE.match(lease_duration):
+        _fail(f"hil.{board}.lease_duration invalid: {lease_duration!r}")
+
+    try:
+        discovered_ids = guard.discover_lane_apps(lanes_cfg, board, canonical_lane, repo_root)
+    except guard.LaneSchemaError as exc:
+        _fail(str(exc))
+    if not discovered_ids:
+        _fail(f"hil.{board} lane '{canonical_lane}': discovered zero HIL cases")
+
+    resolved_cases = [_build_case_record(cid, repo_root, board_cfg) for cid in discovered_ids]
+    manifest: dict[str, object] = {
+        "schema_version": 1,
+        "board": board,
+        "uart_device": uart_device,
+        "uart_baud": uart_baud,
+        "lease_duration": lease_duration,
+        "cases": resolved_cases,
+    }
+    return _attach_lane_metadata(manifest, lane_info, resolved_cases)
 
 
 def validate_ci_config(config_path: Path, repo_root: Path) -> dict[str, object]:
@@ -602,7 +780,7 @@ def validate_ci_config(config_path: Path, repo_root: Path) -> dict[str, object]:
     boards: dict[str, dict[str, object]] = {}
     global_keys: dict[str, tuple[str, str]] = {}
     for board in SUPPORTED_BOARDS:
-        manifest = resolve_board_hil(raw_data, board, repo_root)
+        manifest = resolve_board_hil_lane(raw_data, board, repo_root)
         cases = manifest["cases"]
         if not isinstance(cases, list):
             _fail(f"hil.{board}: invalid resolved cases")
@@ -698,6 +876,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Validate and resolve ci/ci-config.json")
     parser.add_argument("--config", type=Path, default=default_cfg)
     parser.add_argument("--repo-root", type=Path, default=default_root)
+    parser.add_argument("--lanes-config", type=Path, default=None)
     sub = parser.add_subparsers(dest="command")
     sub.add_parser("validate", help="Validate ci-config.json (default)")
 
@@ -708,6 +887,7 @@ def main(argv: list[str] | None = None) -> int:
 
     hil_p = sub.add_parser("resolve-hil", help="Resolve HIL manifest JSON for a board")
     hil_p.add_argument("--board", required=True, choices=SUPPORTED_BOARDS)
+    hil_p.add_argument("--lane", default=None)
 
     args = parser.parse_args(argv)
     try:
@@ -722,11 +902,17 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(res, indent=2))
             return 0
         if args.command == "resolve-hil":
-            validated = validate_ci_config(args.config, args.repo_root)
-            hil_map = validated["hil"]
-            if not isinstance(hil_map, dict):
-                _fail("invalid hil manifest")
-            print(json.dumps(hil_map[args.board], indent=2))
+            raw_cfg = json.loads(args.config.read_text(encoding="utf-8"))
+            if not isinstance(raw_cfg, dict):
+                _fail("ci-config.json root must be a JSON object")
+            manifest = resolve_board_hil_lane(
+                raw_cfg,
+                args.board,
+                args.repo_root,
+                lane=args.lane,
+                lanes_config=args.lanes_config,
+            )
+            print(json.dumps(manifest, indent=2))
             return 0
 
         validated = validate_ci_config(args.config, args.repo_root)

@@ -1,0 +1,143 @@
+{
+  "schema_version": 1,
+  "verdicts": {
+    "PASS": {
+      "exit_code": 0,
+      "description": "All required hardware configuration checks passed and all selected HIL cases passed."
+    },
+    "FAIL": {
+      "exit_code": 1,
+      "description": "Firmware, build, flash, or test verification failure."
+    },
+    "USAGE_ERROR": {
+      "exit_code": 2,
+      "description": "Invalid CLI arguments, manifest syntax, or lane declaration."
+    },
+    "SKIP": {
+      "exit_code": 0,
+      "probe_exit_code": 77,
+      "description": "Clean tier skip when required optional hardware is absent or unresponsive."
+    },
+    "CONFIG_ERROR": {
+      "exit_code": 78,
+      "description": "Bench hardware configuration mismatch or unconfirmed required DIP switch state; never a firmware failure."
+    }
+  },
+  "boards": {
+    "ek-ra8d2": {
+      "default_lane": "default",
+      "sw4_profiles": {
+        "default": {
+          "aliases": [
+            "hil"
+          ],
+          "description": "Default EK-RA8D2 HIL bench configuration: Pmod1 UART free, Octo-SPI inactive, Arduino and mikroBUS active.",
+          "switches": {
+            "1": "ON",
+            "2": "OFF",
+            "3": "ON",
+            "4": "ON",
+            "5": "OFF",
+            "6": "OFF",
+            "7": "OFF",
+            "8": "OFF"
+          },
+          "lane_defining_switches": [
+            "1",
+            "2",
+            "3",
+            "4"
+          ]
+        },
+        "c6": {
+          "aliases": [
+            "esp32c6"
+          ],
+          "description": "EK-RA8D2 ESP32-C6 co-processor lane configuration: Pmod1 SPI active on J26, Octo-SPI inactive, Arduino and mikroBUS inactive.",
+          "switches": {
+            "1": "OFF",
+            "2": "OFF",
+            "3": "ON",
+            "4": "OFF",
+            "5": "OFF",
+            "6": "OFF",
+            "7": "OFF",
+            "8": "OFF"
+          },
+          "lane_defining_switches": [
+            "1",
+            "2",
+            "3",
+            "4"
+          ],
+          "pins_env_source": "coprocessor/esp32c6/pins.env"
+        }
+      },
+      "lanes": {
+        "default": {
+          "aliases": [
+            "hil"
+          ],
+          "description": "Standard EK-RA8D2 hardware-validated HIL suite.",
+          "app_roots": [
+            "examples/ek_ra8d2/hw_validated/hil"
+          ],
+          "required_sw4_profile": "default",
+          "coprocessor_probe": null
+        },
+        "c6": {
+          "aliases": [
+            "esp32c6"
+          ],
+          "description": "EK-RA8D2 ESP32-C6 wireless co-processor HIL tier.",
+          "app_roots": [
+            "examples/ek_ra8d2/hw_validated/c6"
+          ],
+          "required_sw4_profile": "c6",
+          "coprocessor_probe": {
+            "device": "esp32c6",
+            "probe_case_id": "examples/ek_ra8d2/hw_validated/c6/c6_spi_probe",
+            "probe_app": "c6_spi_probe",
+            "present_banner": "c6_probe: PASS esp-hosted link up",
+            "absent_banner_pattern": "c6_probe: FAIL no esp-hosted frame",
+            "on_absent": "SKIP"
+          }
+        }
+      }
+    },
+    "fpb-ra8e1": {
+      "default_lane": "default",
+      "sw4_profiles": {},
+      "lanes": {
+        "default": {
+          "aliases": [
+            "hil"
+          ],
+          "description": "Standard FPB-RA8E1 HIL suite.",
+          "app_roots": [
+            "examples/fpb_ra8e1"
+          ],
+          "required_sw4_profile": null,
+          "coprocessor_probe": null
+        }
+      }
+    },
+    "fpb-ra4t1": {
+      "default_lane": "default",
+      "sw4_profiles": {},
+      "lanes": {
+        "default": {
+          "aliases": [
+            "hil"
+          ],
+          "description": "Standard FPB-RA4T1 HIL suite.",
+          "app_roots": [
+            "examples/fpb_ra4t1"
+          ],
+          "required_sw4_profile": null,
+          "coprocessor_probe": null
+        }
+      }
+    }
+  }
+}
