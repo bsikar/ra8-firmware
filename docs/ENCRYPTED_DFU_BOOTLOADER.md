@@ -34,30 +34,59 @@ symmetric key wrapped by ECIES-P256** (MCUboot-style hybrid encryption).
 
 For each encrypted DFU release image:
 
-1. **Per-image symmetric key:** The release host generates a fresh random
-   128-bit content encryption key `K_img` and a 12-byte random nonce `N_img`.
-2. **Body encryption:** The image body is encrypted with `AES-128-CTR` using
-   `K_img` and initial 16-byte counter block `N_img || 0x00000000` (big-endian
-   32-bit block counter). Only the forward AES block cipher is required on
-   both host and bootloader (CTR mode never needs AES inverse-key schedules).
-3. **Key wrapping (ECIES-P256):**
+1. **Plaintext signature (`ROT1`):** The release host signs the plaintext image
+   body FIRST using `scripts/secrets/rot_sign.py`, producing the standard
+   116-byte `ROT1` trailer (`SHA-256(plaintext_body)` and
+   `ECDSA-P256(SHA-256(u32le(img_version) || digest))`). Keeping `ROT1` over
+   the plaintext ensures the bootloader verifies the exact bytes it will
+   execute in SRAM and keeps the `ROT1` format identical for plaintext and
+   encrypted builds.
+2. **Per-image symmetric key:** The release host generates a fresh random
+   128-bit content encryption key `K_img` and a 12-byte random nonce `N_img`,
+   forming the 16-byte initial AES-CTR counter block
+   `nonce_iv = N_img || 0x00000000` (big-endian 32-bit block counter).
+3. **Body encryption:** The image body is encrypted with `AES-128-CTR` using
+   `K_img` and `nonce_iv`, yielding `ciphertext_body` of identical length
+   (`len(ciphertext_body) == len(plaintext_body) == body_len`). Only the
+   forward AES block cipher is required on both host and bootloader (CTR mode
+   never needs AES inverse-key schedules).
+4. **Authenticated ECIES-P256 key wrap (`R8EN` envelope):**
    - Generate an ephemeral NIST P-256 keypair `(d_e, Q_e)`.
-   - Compute `Z = ECDH(d_e, Q_dev)` against the device's provisioned P-256
-     public key `Q_dev` (`0x04 || X || Y`, 65 bytes, SEC1 v2 Sec 2.3.3).
-   - Derive wrapping keys via `HKDF-SHA256`:
+   - Compute `Z = ECDH(d_e, Q_dev)` (32-byte big-endian x-coordinate) against
+     the device's provisioned P-256 public key `Q_dev` (`0x04 || X || Y`, 65
+     bytes, SEC1 v2 Sec 2.3.3).
+   - Derive wrapping and MAC keys via RFC 5869 `HKDF-SHA256`:
      `K_enc (16 B) || K_mac (32 B) = HKDF-SHA256(salt = "", ikm = Z, info = "ra8-dfu-ecies-p256-v1", L = 48)`.
-   - Wrap the content key: `C_key = AES-128-CTR(K_enc, iv = 0^16, K_img)`.
-   - Authenticate the wrapped key: `Tag_key = HMAC-SHA256(K_mac, C_key)`.
-   - Emit the ECIES key-exchange envelope `(Q_e || C_key || Tag_key || N_img)`
-     alongside the encrypted body.
-4. **Authenticate-then-decrypt order:** The `ROT1` ECDSA-P256 signature covers
-   the ciphertext and encryption envelope (Encrypt-then-Sign). At boot,
-   `dfu_bootloader` verifies the `ROT1` signature and anti-rollback version
-   **before** reading the device decryption key or unwrapping `K_img`, then
-   decrypts the image body directly into the SRAM copy-to-run window
-   (`k_ra8_dfu_run_base`, `0x22020000`) and scrubs all transient key material
-   from Secure RAM before jumping. Rejecting unauthenticated ciphertext up
-   front eliminates chosen-ciphertext and ECDH oracle attacks.
+   - Wrap the content key: `wrapped_key = AES-128-CTR(K_enc, iv = 0^16, K_img)`.
+   - Pack the 116-byte envelope prefix
+     `(magic || version || flags || body_len || Q_e || reserved[3] || nonce_iv || wrapped_key)`
+     and authenticate the entire prefix:
+     `mac_tag = HMAC-SHA256(K_mac, envelope_bytes[0..116))`.
+   - Emit the 148-byte `R8EN` envelope immediately after `ciphertext_body`,
+     followed immediately by the plaintext-signed 116-byte `ROT1` trailer.
+5. **Bootloader verify-and-decrypt order:**
+   At boot, `dfu_bootloader` inspects the 4-byte magic at `slot_base + img_len`:
+   - `0x524F5431` (`"ROT1"`): plaintext signed image (existing path).
+   - `0x5238454E` (`"R8EN"`): encrypted signed image:
+     1. Validate `R8EN` structural fields (`magic`, `version`, `flags`,
+        `body_len == img_len`, `reserved == 0`, uncompressed `Q_e` on P-256,
+        `nonce_iv[12..16) == 0`) and `ROT1` trailer header at
+        `slot_base + img_len + 148`.
+     2. Load `d_dev` via `ra8_dfu_enc_key_load()`, compute `Z = ECDH(d_dev, Q_e)`,
+        and derive `K_enc || K_mac` via `HKDF-SHA256`.
+     3. Verify `mac_tag == HMAC-SHA256(K_mac, envelope[0..116))` in constant
+        time; a wrong device key or tampered envelope fails fast **before**
+        unwrapping `K_img` or writing to SRAM.
+     4. Unwrap `K_img = AES-128-CTR(K_enc, iv = 0^16, wrapped_key)` and decrypt
+        `[slot_base, slot_base + img_len)` directly into the SRAM copy-to-run
+        window (`k_ra8_dfu_run_base`, `0x22020000`).
+     5. Scrub `d_dev`, `Z`, `K_enc`, `K_mac`, and `K_img` from Secure RAM
+        immediately after decryption.
+     6. Run `ra8_rot_verify_image()` over the decrypted plaintext in SRAM using
+        the `ROT1` trailer at `slot_base + img_len + 148`, then check/commit
+        anti-rollback on `ROT1.img_version`. On any failure, zeroize the SRAM
+        window `[k_ra8_dfu_run_base, k_ra8_dfu_run_base + img_len)` and deny
+        launch.
 
 ### 2.2 Rationale vs. Device-Unique Symmetric PSK
 
@@ -67,6 +96,64 @@ For each encrypted DFU release image:
 | Primitive reuse in `dfu_bootloader` | Reuses NIST P-256 (`p256-m`) and `SHA-256` already linked for `ROT1` ECDSA verification. | Adds AES only, but forces symmetric key distribution and HSM custody for every build. |
 | Nonce / key reuse safety | Fresh ephemeral `(d_e, Q_e)` and fresh per-image `K_img` per build; no cross-image CTR keystream reuse. | Reusing a static device PSK makes nonce uniqueness across independent builds a fatal single point of failure. |
 | Fleet & re-key ergonomics | Supports per-device or per-fleet public keys identically with standard OpenSSL / PEM tooling. | Requires per-device secret database lookups during release packaging. |
+
+### 2.3 Canonical Binary Wire Format (`R8EN` Envelope and Slot Layout)
+
+All multi-byte integer fields are **little-endian**. Every struct field is
+naturally aligned with zero implicit compiler padding.
+
+#### Image / Slot Layouts
+
+- **Plaintext signed image (unchanged):**
+  `[ plaintext_body (body_len B) ] [ ROT1 trailer (116 B) ]`
+- **Encrypted signed image:**
+  `[ ciphertext_body (body_len B) ] [ R8EN envelope (148 B) ] [ ROT1 trailer (116 B) ]`
+- **DFU slot header (`ra8_dfu_img_hdr_t` at `slot_base + 0x0006EFE0`):**
+  `img_len = body_len` (32-byte aligned), `img_crc32 = CRC32(slot_base[0..img_len))`
+  (covers the ciphertext stored in MRAM), `entry = 0x22020000`. Total staged
+  content `body_len + 148 + 116` must not exceed `k_ra8_dfu_hdr_offset`
+  (`0x0006EFE0`).
+
+Placing `R8EN` at `slot_base + body_len` ensures an unmodified plaintext-only
+verifier sees `0x5238454E != 0x524F5431` and fails closed immediately, and
+eliminates stale-MRAM ambiguity when a plaintext image replaces a same-length
+encrypted image.
+
+#### 148-Byte `R8EN` Envelope Layout
+
+| Offset | Size | Field | Value / Contract |
+|---:|---:|---|---|
+| 0 | 4 | `magic` | `0x5238454E` (ASCII `"R8EN"`, little-endian bytes `4E 45 38 52`) |
+| 4 | 4 | `version` | `1` |
+| 8 | 4 | `flags` | `0x00000001` (`ECIES-P256 + AES-128-CTR`; unknown bits forbidden) |
+| 12 | 4 | `body_len` | Encrypted/plaintext body length in bytes (`1 .. 0x00100000`) |
+| 16 | 65 | `ephem_pubkey` | Ephemeral NIST P-256 public key `Q_e` (`0x04 \|\| X(32) \|\| Y(32)`) |
+| 81 | 3 | `reserved` | Explicit alignment padding; must be `{0x00, 0x00, 0x00}` |
+| 84 | 16 | `nonce_iv` | AES-128-CTR initial counter block: `N_img (12 B) \|\| 0x00000000 (4 B)` |
+| 100 | 16 | `wrapped_key` | `AES-128-CTR(K_enc, iv = 0^16, K_img)` |
+| 116 | 32 | `mac_tag` | `HMAC-SHA256(K_mac, envelope_bytes[0..116))` |
+
+Total size: `148` bytes (`37 * 4` bytes), keeping the following `ROT1` trailer
+strictly 4-byte aligned on Cortex-M85.
+
+```c
+typedef struct {
+  uint32_t magic;            /* 0x5238454EU ("R8EN")                          */
+  uint32_t version;          /* 1U                                            */
+  uint32_t flags;            /* 0x00000001U (ECIES-P256 + AES-128-CTR)        */
+  uint32_t body_len;         /* Ciphertext / plaintext body length in bytes   */
+  uint8_t  ephem_pubkey[65]; /* Ephemeral P-256 Q_e (0x04 || X || Y)          */
+  uint8_t  reserved[3];      /* Explicit padding; must be zero                */
+  uint8_t  nonce_iv[16];     /* 12-byte nonce N_img || 0x00000000             */
+  uint8_t  wrapped_key[16];  /* AES-128-CTR(K_enc, 0^16, K_img)               */
+  uint8_t  mac_tag[32];      /* HMAC-SHA256(K_mac, bytes[0..116))             */
+} ra8_dfu_enc_envelope_t;
+```
+
+Deterministic interop golden vectors pinning `d_dev`, `Q_dev`, `d_e`, `Q_e`,
+`Z`, `K_enc`, `K_mac`, `K_img`, `nonce_iv`, `wrapped_key`, `mac_tag`, the full
+148-byte `R8EN` envelope, and plaintext/ciphertext bytes live in
+`scripts/secrets/test_dfu_image_encrypt.py`.
 
 ## 3. Device Decryption Key Storage Architecture
 
@@ -189,5 +276,8 @@ and `AES-128-CTR`.
 - `libs/ra8_rot/src/internal/enc_key.zig` -- pure P-256 scalar bounds, CRC32, and record logic
 - `libs/ra8_rot/src/enc_key_abi.zig` -- C ABI adapter and Extra-MRAM / RSIP provider seam
 - `scripts/secrets/dfu_enc_key_provision.py` -- host key generation, OTP binary/HEX sealing, and verification CLI
+- `scripts/secrets/dfu_image_encrypt.py` -- ECIES-P256 + AES-128-CTR image encryption/decryption engine and CLI
+- `examples/ek_ra8d2/hw_validated/hil/dfu_bootloader/scripts/stage_slot_image.py` -- DFU slot stager with `--encrypt-pubkey`
+- `examples/ek_ra8d2/hw_pending/secure_boot_ns_hil/scripts/sign_and_merge.py` -- NS signer/merger with `--encrypt-pubkey`
 - `docs/ROOT_OF_TRUST.md` -- signing key ceremony and trust boundaries
 - `docs/formats/ROT1.md` -- signed image trailer format specification

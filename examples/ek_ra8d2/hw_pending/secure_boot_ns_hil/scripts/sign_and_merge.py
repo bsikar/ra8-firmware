@@ -13,6 +13,11 @@ hex + the NS image body:
   * ``<tampered>`` = Secure hex + signed NS image with  (digest mismatch -> denied)
                      one body byte flipped after signing
 
+When ``--encrypt-pubkey`` is provided, the NS body is signed in plaintext first
+so the ``ROT1`` ECDSA-P256 signature stays over the plaintext image, and then
+encrypted with AES-128-CTR + ECIES-P256 key wrap into
+``[ciphertext_body][R8EN][ROT1]`` via ``scripts/secrets/dfu_image_encrypt.py``.
+
 Signing needs the held-out RoT private key (``scripts/secrets/rot_sign.py``). This step
 DEGRADES GRACEFULLY: if the key is not present it prints the exact command to run
 later (with the key) and exits 0 -- the unsigned NS body is left for reference and
@@ -23,10 +28,14 @@ It shells out to ``objcopy`` (bin<->ihex), ``scripts/secrets/rot_sign.py`` (sign
 the ``merge_ihex`` build tool (merge); no third-party Python packages.
 """
 
+from __future__ import annotations
+
 import argparse
+import importlib.util
 import subprocess
 import sys
 from pathlib import Path
+from types import ModuleType
 
 # The NS image is flashed at the Secure MRAM LMA. The build passes it in from
 # ns_memory_map.cmake (--ns-load-addr) so this is not a fifth hand-copy of the
@@ -107,6 +116,45 @@ def _sign(rot_sign: str, key: Path, body: Path, out: Path) -> None:
     )
 
 
+def _load_encrypt_module(rot_sign: str) -> ModuleType:
+    """Locate and import ``scripts/secrets/dfu_image_encrypt.py``."""
+    candidates = [Path(rot_sign).resolve().parent / "dfu_image_encrypt.py"]
+    candidates.extend(
+        parent / "scripts" / "secrets" / "dfu_image_encrypt.py"
+        for parent in Path(__file__).resolve().parents
+    )
+    for candidate in candidates:
+        if candidate.is_file():
+            mod_name = "dfu_image_encrypt"
+            existing = sys.modules.get(mod_name)
+            if existing is not None:
+                return existing
+            spec = importlib.util.spec_from_file_location(mod_name, candidate)
+            if spec is None or spec.loader is None:
+                break
+            mod = importlib.util.module_from_spec(spec)
+            sys.modules[mod_name] = mod
+            spec.loader.exec_module(mod)
+            return mod
+    _die = "sign_and_merge: unable to locate scripts/secrets/dfu_image_encrypt.py"
+    raise SystemExit(_die)
+
+
+def _encrypt_signed(
+    rot_sign: str,
+    signed: Path,
+    out: Path,
+    pubkey_path: Path,
+    enc_seed_hex: str,
+) -> None:
+    """Encrypt a plaintext-signed ``[body][ROT1]`` image -> ``[ciphertext][R8EN][ROT1]``."""
+    enc = _load_encrypt_module(rot_sign)
+    pubkey65 = enc.load_device_pubkey(pubkey_path)
+    seed = enc.parse_seed_hex(enc_seed_hex) if enc_seed_hex else None
+    encrypted = enc.encrypt_signed_image(signed.read_bytes(), pubkey65, enc_seed=seed)
+    out.write_bytes(encrypted)
+
+
 def _merge(merge_tool: str, secure_hex: Path, ns_hex: Path, out_hex: Path) -> None:
     """Merge the Secure hex and an NS hex into one flashable hex."""
     _run([merge_tool, str(secure_hex), str(ns_hex), str(out_hex)])
@@ -121,6 +169,7 @@ def _tampered_copy(signed: Path, out: Path) -> None:
 
 def _emit_manual_recipe(args: argparse.Namespace, ns_bin: Path) -> None:
     """Print the exact command to sign+merge later, when the key is available."""
+    enc_line = f"      --encrypt-pubkey {args.encrypt_pubkey} \\\n" if args.encrypt_pubkey else ""
     sys.stdout.write(
         "sign_and_merge: RoT signing key not found -- NS image left UNSIGNED.\n"
         f"  (looked for: {args.key or '<none given>'})\n"
@@ -135,19 +184,53 @@ def _emit_manual_recipe(args: argparse.Namespace, ns_bin: Path) -> None:
         f"      --merge {args.merge} \\\n"
         f"      --out-genuine {args.out_genuine} \\\n"
         f"      --out-tampered {args.out_tampered} \\\n"
+        f"{enc_line}"
         "      --key $HOME/ra8d2-rot-signing-key.pem\n\n"
         "  Then flash --out-genuine (NS runs) and --out-tampered (NS denied).\n"
     )
 
 
-def main() -> int:
+def _build_parser() -> argparse.ArgumentParser:
+    """Build the command-line parser for sign_and_merge."""
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--secure-hex", required=True, help="Secure ELF's ihex")
+    parser.add_argument("--ns-elf", required=True, help="Non-Secure ELF")
+    parser.add_argument("--objcopy", required=True, help="arm-none-eabi-objcopy path")
+    parser.add_argument("--rot-sign", required=True, help="scripts/secrets/rot_sign.py path")
+    parser.add_argument("--merge", required=True, help="merge_ihex executable path")
+    parser.add_argument("--out-genuine", required=True, help="output genuine merged hex")
+    parser.add_argument("--out-tampered", required=True, help="output tampered merged hex")
+    parser.add_argument("--key", default="", help="RoT private-key PEM (empty -> degrade)")
+    parser.add_argument(
+        "--ns-load-addr",
+        default=hex(NS_LOAD_ADDR_DEFAULT),
+        help="NS image LMA; the build passes RA8_NS_MRAM_ORIGIN",
+    )
+    parser.add_argument(
+        "--encrypt-pubkey",
+        default="",
+        help="optional device P-256 public key (PEM, 65-byte 0x04||X||Y, or 64-byte X||Y) "
+        "to encrypt the NS body after signing plaintext with ROT1",
+    )
+    parser.add_argument(
+        "--enc-seed",
+        default="",
+        help="optional hex seed (>= 16 bytes) for deterministic encryption tests "
+        "(only valid with --encrypt-pubkey; defaults to OS CSPRNG)",
+    )
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
     """Sign the NS image and emit the genuine and tampered merged hexes.
 
     Pipeline: extract the raw NS body from its ELF with objcopy, pad it to the
     `body_len` the linker recorded in `.ns_rot_header`, sign the padded body,
-    convert to ihex at the LMA, and merge with the Secure hex. The tampered
-    output is the same signed image with one body byte flipped AFTER signing, so
-    it differs from the genuine one only in that the digest no longer matches.
+    optionally encrypt the body while keeping the plaintext-signed `ROT1`
+    trailer (`--encrypt-pubkey`), convert to ihex at the LMA, and merge with
+    the Secure hex. The tampered output is the same genuine image with one body
+    byte flipped AFTER signing/encryption, so it differs from the genuine one
+    only in that the plaintext digest no longer matches.
 
     The padding step is not incidental. objcopy drops a trailing empty section's
     alignment tail, so the raw output can be a few bytes short of the linker's
@@ -166,24 +249,13 @@ def main() -> int:
         0 on success, and also 0 on the no-key degrade path.
 
     Raises:
-        SystemExit: The NS body is larger than the header's `body_len`, or a
-            subprocess (objcopy, rot_sign, merge_ihex) failed.
+        SystemExit: The NS body is larger than the header's `body_len`, an
+            encryption argument is invalid, or a subprocess failed.
     """
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--secure-hex", required=True, help="Secure ELF's ihex")
-    parser.add_argument("--ns-elf", required=True, help="Non-Secure ELF")
-    parser.add_argument("--objcopy", required=True, help="arm-none-eabi-objcopy path")
-    parser.add_argument("--rot-sign", required=True, help="scripts/secrets/rot_sign.py path")
-    parser.add_argument("--merge", required=True, help="merge_ihex executable path")
-    parser.add_argument("--out-genuine", required=True, help="output genuine merged hex")
-    parser.add_argument("--out-tampered", required=True, help="output tampered merged hex")
-    parser.add_argument("--key", default="", help="RoT private-key PEM (empty -> degrade)")
-    parser.add_argument(
-        "--ns-load-addr",
-        default=hex(NS_LOAD_ADDR_DEFAULT),
-        help="NS image LMA; the build passes RA8_NS_MRAM_ORIGIN",
-    )
-    args = parser.parse_args()
+    args = _build_parser().parse_args(argv)
+    if args.enc_seed and not args.encrypt_pubkey:
+        _die = "sign_and_merge: --enc-seed requires --encrypt-pubkey"
+        raise SystemExit(_die)
     load_addr = int(str(args.ns_load_addr), 0)
 
     out_dir = Path(args.out_genuine).parent
@@ -210,22 +282,33 @@ def main() -> int:
         _emit_manual_recipe(args, ns_bin)
         return 0
 
-    # 2. Genuine: sign the (padded) NS body, convert to ihex at the LMA, merge.
+    # 2. Genuine: sign the (padded) plaintext NS body, optionally encrypt, convert, merge.
     signed = out_dir / "secure_boot_ns_hil_ns_signed.bin"
-    signed_hex = out_dir / "secure_boot_ns_hil_ns_signed.hex"
     _sign(args.rot_sign, key, body, signed)
-    _bin_to_hex(args.objcopy, signed, signed_hex, load_addr)
+    staged = signed
+    if args.encrypt_pubkey:
+        staged = out_dir / "secure_boot_ns_hil_ns_encrypted.bin"
+        _encrypt_signed(
+            args.rot_sign,
+            signed,
+            staged,
+            Path(args.encrypt_pubkey),
+            args.enc_seed,
+        )
+    signed_hex = out_dir / "secure_boot_ns_hil_ns_signed.hex"
+    _bin_to_hex(args.objcopy, staged, signed_hex, load_addr)
     _merge(args.merge, Path(args.secure_hex), signed_hex, Path(args.out_genuine))
 
-    # 3. Tampered: flip one body byte after signing, convert, merge.
+    # 3. Tampered: flip one body byte after signing/encryption, convert, merge.
     tampered = out_dir / "secure_boot_ns_hil_ns_tampered.bin"
     tampered_hex = out_dir / "secure_boot_ns_hil_ns_tampered.hex"
-    _tampered_copy(signed, tampered)
+    _tampered_copy(staged, tampered)
     _bin_to_hex(args.objcopy, tampered, tampered_hex, load_addr)
     _merge(args.merge, Path(args.secure_hex), tampered_hex, Path(args.out_tampered))
 
+    mode = "signed+encrypted" if args.encrypt_pubkey else "signed"
     sys.stdout.write(
-        "sign_and_merge: OK\n"
+        f"sign_and_merge: OK ({mode})\n"
         f"  genuine  -> {args.out_genuine} (flash: NS liveness advances)\n"
         f"  tampered -> {args.out_tampered} "
         f"(body byte {TAMPER_OFFSET:#x} flipped: RoT denies, NS never runs)\n"
