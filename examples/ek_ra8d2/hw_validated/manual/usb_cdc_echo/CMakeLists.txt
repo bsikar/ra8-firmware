@@ -29,10 +29,14 @@ while(NOT EXISTS "${_d}/cmake/ra8_add_app.cmake" AND NOT "${_d}" STREQUAL "/")
 endwhile()
 include("${_d}/cmake/ra8_add_app.cmake")
 
+# The chapter-9 SETUP router, CDC-ACM descriptors, and line-coding wire codec
+# are header-only (inc/usb_cdc_echo_ch9.h) so the firmware and the host test
+# share one copy; inc/ is added to the include path by ra8_add_app(). The
+# first-party `ra8_usb_cdc` class layer lives in ra8_hal, which every app links
+# by default.
 ra8_add_app(
   NAME usb_cdc_echo
-  THREADX_HEAP SDRAM
   STACK_BYTES 2200
-  DESCRIPTION "ThreadX + USBX CDC ACM echo demo for RA8D2"
-  USES threadx usbx
+  DESCRIPTION "Bare-metal native USB CDC ACM echo demo for RA8D2 (ra8_usb_cdc)"
+  LIBS ra8_board_ek_ra8d2
 )

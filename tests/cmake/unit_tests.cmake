@@ -181,6 +181,10 @@ function(ra8_add_test name src_file)
     list(APPEND _ra8_test_include_dirs
          ${FW_ROOT}/examples/ek_ra8d2/hw_pending/translate_eval_e2e/inc
     )
+  elseif(name STREQUAL "test_app_usb_cdc_echo")
+    list(APPEND _ra8_test_include_dirs
+         ${FW_ROOT}/examples/ek_ra8d2/hw_validated/manual/usb_cdc_echo/inc
+    )
   elseif(name STREQUAL "test_app_usb_printer_vendor")
     list(APPEND _ra8_test_include_dirs
          ${FW_ROOT}/examples/ek_ra8d2/hw_pending/manual/usb_printer_vendor/inc
