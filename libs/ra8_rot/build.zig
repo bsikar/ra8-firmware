@@ -35,6 +35,11 @@ const units = [_]struct {
         .abi_source = "src/antirollback_abi.zig",
         .test_source = "tests/antirollback_test.zig",
     },
+    .{
+        .name = "enc_key",
+        .abi_source = "src/enc_key_abi.zig",
+        .test_source = "tests/enc_key_test.zig",
+    },
 };
 
 pub fn build(b: *std.Build) void {

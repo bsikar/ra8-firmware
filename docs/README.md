@@ -14,6 +14,7 @@ and third-party reference documentation for `bsikar/ra8-firmware`.
   - [`APP_API.md`](APP_API.md) -- public application boundary
   - [`DUAL_CORE.md`](DUAL_CORE.md) -- Cortex-M85 and Cortex-M33 coordination
   - [`ROOT_OF_TRUST.md`](ROOT_OF_TRUST.md) -- secure boot and key-storage architecture
+  - [`ENCRYPTED_DFU_BOOTLOADER.md`](ENCRYPTED_DFU_BOOTLOADER.md) -- encrypted DFU scheme, key provisioning, and bootloader flash budget
   - [`DRIVER_STATUS.md`](DRIVER_STATUS.md) -- peripheral driver maturity
   - [`VENDOR_BLOBS.md`](VENDOR_BLOBS.md) -- vendor binary policy
 - **Language, style, and tooling**
