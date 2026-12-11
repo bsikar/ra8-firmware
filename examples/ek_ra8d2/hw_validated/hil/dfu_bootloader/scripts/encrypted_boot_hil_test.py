@@ -13,8 +13,9 @@ non-OTP development decryption key mode (``RA8_DFU_ENC_DEV_KEY_HEADER``,
    J-Link inside a held ``bench.sh`` reservation, confirms SCI8 UART prints
    ``dfu-payload: encrypted Slot A active``, and verifies via J-Link ``mem32``
    that ``0x2201_0000 == 0x454E4331``, SRAM ``0x2202_0000`` holds the decrypted
-   plaintext vector table, and Slot A MRAM ``0x0202_0000`` still holds the
-   exact ciphertext plus ``R8EN`` envelope header.
+   plaintext vector table, Slot A MRAM ``0x0202_0000`` still holds the exact
+   ciphertext plus ``R8EN`` envelope header, and General Purpose OTP
+   ``0x02E0_76A0..0x02E0_76DF`` is unchanged across the run.
 2. **Wrong-key encrypted image drops to DFU + scrubs SRAM:**
    Flashes Slot A encrypted for a different P-256 device key, confirms UART
    attempts Slot A and drops cleanly to ``awaiting DFU_DNLOAD`` without running
@@ -29,7 +30,10 @@ Run:
     python3 examples/ek_ra8d2/hw_validated/hil/dfu_bootloader/scripts/encrypted_boot_hil_test.py \
         --mode selftest
     python3 examples/ek_ra8d2/hw_validated/hil/dfu_bootloader/scripts/encrypted_boot_hil_test.py \
-        --mode hil
+        --mode build-elf --out-dir /tmp/dfu-dev-hil
+    python3 examples/ek_ra8d2/hw_validated/hil/dfu_bootloader/scripts/encrypted_boot_hil_test.py \
+        --mode hil --bootloader /tmp/dfu-dev-hil/dfu_bootloader.elf \
+        --device-pubkey /tmp/dfu-dev-hil/device_pubkey.pem
 """
 
 from __future__ import annotations
@@ -53,8 +57,12 @@ import encrypted_boot_emu_test as enc_emu  # noqa: E402 -- sibling script in sam
 import trial_boot_emu_test as base_emu  # noqa: E402 -- sibling script in same directory
 import trial_boot_hil_test as base_hil  # noqa: E402 -- sibling script in same directory
 
-OTP_ENC_KEY_ADDR = 0x02E0_7840
+# HUM Ch 59.7.4.5 Table 59.15 p 3593 / Ch 7.2.25 p 297: General Purpose OTP
+# spans 0x02E0_76A0..0x02E0_76FF (96 B); the 64 B key record occupies 16 words.
+OTP_ENC_KEY_ADDR = 0x02E0_76A0
+OTP_ENC_KEY_WORDS = 16
 _MIN_TRAILING_RECORDS = 2
+_BOOT_STATE_SPAN_BYTES = 64
 
 
 def _require(cond: bool, msg: str) -> None:
@@ -66,6 +74,14 @@ def _require(cond: bool, msg: str) -> None:
 def _bytes_to_u32_words(blob: bytes, count: int) -> list[int]:
     """Unpack the first ``count`` little-endian u32 words from ``blob``."""
     return list(struct.unpack_from(f"<{count}I", blob, 0))
+
+
+def _resolve_objcopy() -> str:
+    """Resolve ``arm-none-eabi-objcopy`` from env override or PATH."""
+    override = os.environ.get("RA8_OBJCOPY")
+    if override and Path(override).is_file():
+        return override
+    return shutil.which("arm-none-eabi-objcopy") or "arm-none-eabi-objcopy"
 
 
 def build_encrypted_composite_hex(
@@ -91,7 +107,7 @@ def build_encrypted_composite_hex(
         patched_elf = Path(td) / "bootloader_patched.elf"
         base_hex = Path(td) / "bootloader_stripped.hex"
         patched_elf.write_bytes(bytes(elf_bytes))
-        objcopy = shutil.which("arm-none-eabi-objcopy") or "arm-none-eabi-objcopy"
+        objcopy = _resolve_objcopy()
         subprocess.run(  # noqa: S603 -- fixed argv invoking toolchain objcopy
             [
                 objcopy,
@@ -113,11 +129,17 @@ def build_encrypted_composite_hex(
         if ln.startswith(":04000005") or ln == ":00000001FF"
     ]
     body_lines = [ln for ln in lines if ln not in tail]
-    segments = enc_emu.build_encrypted_slot_segments(
-        enc_emu.SLOT_A_BASE,
-        enc_emu.DEFAULT_SEQ,
-        enc_signed_slot,
-    )
+    segments = [
+        *enc_emu.build_encrypted_slot_segments(
+            enc_emu.SLOT_A_BASE,
+            enc_emu.DEFAULT_SEQ,
+            enc_signed_slot,
+        ),
+        # Explicitly erase Slot B header and boot_state ping-pong copies so stale
+        # MRAM metadata from earlier bench runs cannot override Slot A selection.
+        (base_emu.SLOT_B_BASE + enc_emu.HDR_OFFSET, b"\xff" * enc_emu.PAGE_SIZE),
+        (base_emu.BOOT_STATE_COPY0, b"\xff" * _BOOT_STATE_SPAN_BYTES),
+    ]
     for seg_addr, seg_bytes in sorted(segments, key=lambda kv: kv[0]):
         body_lines.extend(base_hil.segments_to_ihex(seg_addr, seg_bytes))
     body_lines.extend(tail or [":00000001FF"])
@@ -150,6 +172,22 @@ def parse_jlink_mem32(jlink_text: str, base_addr: int, count: int) -> list[int]:
             raise RuntimeError(msg)
         out.append(word_map[target])
     return out
+
+
+def verify_otp_unchanged(
+    pre_jlink_text: str,
+    post_jlink_text: str,
+    scenario: str,
+) -> list[int]:
+    """Assert General Purpose OTP ``0x02E0_76A0..0x02E0_76DF`` was never mutated."""
+    pre_words = parse_jlink_mem32(pre_jlink_text, OTP_ENC_KEY_ADDR, OTP_ENC_KEY_WORDS)
+    post_words = parse_jlink_mem32(post_jlink_text, OTP_ENC_KEY_ADDR, OTP_ENC_KEY_WORDS)
+    _require(
+        post_words == pre_words,
+        f"HIL {scenario}: General Purpose OTP @0x{OTP_ENC_KEY_ADDR:08X} changed across run "
+        f"(before={pre_words[:4]!r}, after={post_words[:4]!r})",
+    )
+    return post_words
 
 
 def verify_good_hil_transcript(
@@ -252,27 +290,81 @@ def _star_encrypted_runner_source(
 ) -> str:
     """Build a self-contained star Python runner executing all encrypted HIL cases."""
     return (
-        "import os, select, subprocess, tempfile, threading, time\n"
+        "import os, re, select, subprocess, sys, tempfile, threading, time\n"
         "from pathlib import Path\n"
         f"PORT = {args.uart!r}\n"
         f"CASES = {cases!r}\n"
         f"TIMEOUT = {float(args.timeout)!r}\n"
-        f"JLINK = ['JLinkExe', '-USB', {args.jlink_sn!r}, '-Device', {args.jlink_device!r}, "
-        "'-If', 'SWD', '-Speed', '1000', '-AutoConnect', '1', '-ExitOnError', '1']\n"
+        f"JLINK_DEVICE = {args.jlink_device!r}\n"
+        f"JLINK_SN = {args.jlink_sn!r}\n"
+        f"OTP_ADDR = {OTP_ENC_KEY_ADDR!r}\n"
+        f"OTP_WORDS = {OTP_ENC_KEY_WORDS!r}\n"
+        f"MARKER_ADDR = {enc_emu.MARKER_ADDR!r}\n"
+        "JLINK = [\n"
+        "    'JLinkExe', '-nogui', '1', '-SelectEmuBySN', JLINK_SN,\n"
+        "    '-ExitOnError', '1', '-commanderscript',\n"
+        "]\n"
+        "if os.geteuid() != 0:\n"
+        "    if subprocess.run(['sudo', '-n', 'true'], check=False).returncode == 0:\n"
+        "        JLINK = ['sudo', '-n', *JLINK]\n"
+        "JLINK_ERR_RE = re.compile(\n"
+        "    r'\\*{6}\\s*Error|Cannot connect to the probe|Cannot connect to J-Link|'\n"
+        "    r'could not be halted|RAMCode did not respond|Writing target memory failed|'\n"
+        "    r'Could not read memory|Failed to configure AP|Failed to prepare'\n"
+        ")\n"
+        "JLINK_FLASH_OK_RE = re.compile(\n"
+        "    r'Programming flash.*Done\\.|Skipped\\. Contents already match|O\\.K\\.'\n"
+        ")\n"
+        "JLINK_HDR = f'device {JLINK_DEVICE}\\nsi SWD\\nspeed 1000\\nconnect\\nhalt\\n'\n"
+        "def run_jlink(cmd_file, *, expect_flash=False):\n"
+        "    proc = subprocess.run(\n"
+        "        [*JLINK, str(cmd_file)], capture_output=True, text=True, check=False\n"
+        "    )\n"
+        "    out = proc.stdout + proc.stderr\n"
+        "    if proc.returncode != 0 or JLINK_ERR_RE.search(out):\n"
+        "        sys.stdout.write(out)\n"
+        "        raise SystemExit(proc.returncode or 1)\n"
+        "    if expect_flash and not JLINK_FLASH_OK_RE.search(out):\n"
+        "        sys.stdout.write(out)\n"
+        "        raise SystemExit(1)\n"
+        "    return out\n"
+        "if not os.path.exists(PORT):\n"
+        "    raise SystemExit(f'UART device not found: {PORT}')\n"
+        "if not os.access(PORT, os.R_OK | os.W_OK):\n"
+        "    raise SystemExit(\n"
+        "        f'UART device not accessible by euid={os.geteuid()}: {PORT}'\n"
+        "    )\n"
         "subprocess.run(['stty', '-F', PORT, '115200', 'raw', '-echo'], check=True)\n"
         "with tempfile.TemporaryDirectory() as td:\n"
         "    tdir = Path(td)\n"
+        "    pre_cmd = tdir / 'pre_otp.jlink'\n"
+        "    pre_cmd.write_text(\n"
+        "        JLINK_HDR + f'mem32 0x{OTP_ADDR:08X} {OTP_WORDS}\\nq\\n',\n"
+        "        encoding='ascii',\n"
+        "    )\n"
+        "    pre_out = run_jlink(pre_cmd)\n"
+        "    print('===ENC_HIL_PRE_OTP_BEGIN===')\n"
+        "    print(pre_out)\n"
+        "    print('===ENC_HIL_PRE_OTP_END===')\n"
         "    for idx, (name, hex_text, stop_tok, mem_reads) in enumerate(CASES):\n"
         "        hex_file = tdir / f'case_{idx}_{name}.hex'\n"
         "        run_cmd = tdir / f'run_{idx}.jlink'\n"
         "        post_cmd = tdir / f'post_{idx}.jlink'\n"
         "        hex_file.write_text(hex_text, encoding='ascii')\n"
-        "        run_cmd.write_text(f'r\\nerase\\nloadfile {hex_file}\\nr\\ng\\nq\\n')\n"
-        "        post_lines = ['h']\n"
+        "        run_cmd.write_text(\n"
+        "            JLINK_HDR\n"
+        "            + 'w2 0x4001E3FA 0xA502\\n'\n"
+        "            + 'w1 0x4001EA90 0x00\\n'\n"
+        "            + 'w2 0x4001E3FA 0xA500\\n'\n"
+        "            + f'w4 0x{MARKER_ADDR:08X} 0x00000000\\n'\n"
+        "            + f'loadfile {hex_file}\\nr\\ng\\nq\\n',\n"
+        "            encoding='ascii',\n"
+        "        )\n"
+        "        post_lines = [JLINK_HDR.rstrip('\\n')]\n"
         "        for addr, count in mem_reads:\n"
         "            post_lines.append(f'mem32 0x{addr:08X} {count}')\n"
         "        post_lines.append('q')\n"
-        "        post_cmd.write_text('\\n'.join(post_lines) + '\\n')\n"
+        "        post_cmd.write_text('\\n'.join(post_lines) + '\\n', encoding='ascii')\n"
         "        fd = open(PORT, 'rb', buffering=0)\n"
         "        chunks = []\n"
         "        stop_ev = threading.Event()\n"
@@ -287,32 +379,27 @@ def _star_encrypted_runner_source(
         "        t.start()\n"
         "        time.sleep(0.2)\n"
         "        chunks.clear()\n"
-        "        flash = subprocess.run(JLINK + ['-CommandFile', str(run_cmd)], "
-        "capture_output=True, text=True, check=False)\n"
-        "        print(flash.stdout)\n"
-        "        if flash.returncode != 0:\n"
+        "        try:\n"
+        "            flash_out = run_jlink(run_cmd, expect_flash=True)\n"
+        "            print(flash_out)\n"
+        "            deadline = time.monotonic() + TIMEOUT\n"
+        "            stop_bytes = stop_tok.encode('ascii')\n"
+        "            while time.monotonic() < deadline:\n"
+        "                joined = b''.join(chunks)\n"
+        "                if stop_bytes in joined:\n"
+        "                    time.sleep(0.4)\n"
+        "                    break\n"
+        "                dfu_tok = b'awaiting DFU_DNLOAD'\n"
+        "                if stop_bytes != dfu_tok and dfu_tok in joined:\n"
+        "                    break\n"
+        "                time.sleep(0.2)\n"
+        "        finally:\n"
         "            stop_ev.set()\n"
         "            t.join(timeout=1.0)\n"
         "            fd.close()\n"
-        "            raise SystemExit(flash.returncode)\n"
-        "        deadline = time.monotonic() + TIMEOUT\n"
-        "        stop_bytes = stop_tok.encode('ascii')\n"
-        "        while time.monotonic() < deadline:\n"
-        "            joined = b''.join(chunks)\n"
-        "            if stop_bytes in joined:\n"
-        "                time.sleep(0.4)\n"
-        "                break\n"
-        "            dfu_tok = b'awaiting DFU_DNLOAD'\n"
-        "            if stop_bytes != dfu_tok and dfu_tok in joined:\n"
-        "                break\n"
-        "            time.sleep(0.2)\n"
-        "        stop_ev.set()\n"
-        "        t.join(timeout=1.0)\n"
-        "        fd.close()\n"
-        "        post = subprocess.run(JLINK + ['-CommandFile', str(post_cmd)], "
-        "capture_output=True, text=True, check=True)\n"
+        "        post_out = run_jlink(post_cmd)\n"
         "        print(f'===ENC_HIL_JLINK_BEGIN:{name}===')\n"
-        "        print(post.stdout)\n"
+        "        print(post_out)\n"
         "        print(f'===ENC_HIL_JLINK_END:{name}===')\n"
         "        print(f'===ENC_HIL_UART_BEGIN:{name}===')\n"
         "        print(b''.join(chunks).decode('utf-8', errors='replace'))\n"
@@ -320,10 +407,8 @@ def _star_encrypted_runner_source(
     )
 
 
-def _extract_case_block(text: str, kind: str, name: str) -> str:
-    """Extract UART or J-Link capture text for one named HIL case."""
-    begin = f"===ENC_HIL_{kind}_BEGIN:{name}==="
-    end = f"===ENC_HIL_{kind}_END:{name}==="
+def _extract_block(text: str, begin: str, end: str) -> str:
+    """Extract text enclosed between ``begin`` and ``end`` delimiter lines."""
     pat = re.compile(rf"{re.escape(begin)}\r?\n(.*?){re.escape(end)}", re.DOTALL)
     match = pat.search(text)
     if match is None:
@@ -332,11 +417,63 @@ def _extract_case_block(text: str, kind: str, name: str) -> str:
     return match.group(1)
 
 
+def _extract_case_block(text: str, kind: str, name: str) -> str:
+    """Extract UART or J-Link capture text for one named HIL case."""
+    begin = f"===ENC_HIL_{kind}_BEGIN:{name}==="
+    end = f"===ENC_HIL_{kind}_END:{name}==="
+    return _extract_block(text, begin, end)
+
+
+def _build_remote_star_command(
+    qdir: str,
+    uart_port: str,
+    *,
+    star_bench_sh: str | None,
+    bench_held: bool,
+) -> str:
+    """Build remote bash command running ``runner.py`` with probe access and ``bench.sh``."""
+    qport = shlex.quote(uart_port)
+    parts = [
+        f"if [ -r {qport} ] && [ -w {qport} ] && "
+        '(id -nG | grep -qw ra8-probe || [ "$(id -u)" -eq 0 ]); then '
+        f"RUN_CMD=(python3 {qdir}/runner.py); "
+        "elif sudo -n true >/dev/null 2>&1; then "
+        f"RUN_CMD=(sudo -n python3 {qdir}/runner.py); "
+        "else "
+        f"RUN_CMD=(python3 {qdir}/runner.py); "
+        "fi",
+    ]
+    if bench_held:
+        parts.append('"${RUN_CMD[@]}"')
+    elif star_bench_sh:
+        qbench = shlex.quote(star_bench_sh)
+        parts.append(
+            f'if [ ! -f {qbench} ]; then echo "missing --star-bench-sh: {star_bench_sh}" >&2; '
+            "exit 2; fi"
+        )
+        parts.append(
+            f'/bin/bash -p {qbench} run --intent "dfu_bootloader encrypted boot HIL" '
+            '--for 5m -- "${RUN_CMD[@]}"'
+        )
+    else:
+        parts.append(
+            'BENCH_SH=""; '
+            'for cand in "$HOME/ra8-firmware/scripts/hil/bench.sh" '
+            "/opt/ra8-ci/scripts/hil/bench.sh; do "
+            'if [ -f "$cand" ]; then BENCH_SH="$cand"; break; fi; done; '
+            'if [ -n "$BENCH_SH" ] && [ -z "${RA8_BENCH_HELD:-}" ]; then '
+            '/bin/bash -p "$BENCH_SH" run --intent "dfu_bootloader encrypted boot HIL" '
+            '--for 5m -- "${RUN_CMD[@]}"; '
+            'else "${RUN_CMD[@]}"; fi'
+        )
+    return "; ".join(parts)
+
+
 def _execute_star_cases(
     args: argparse.Namespace,
     cases: list[tuple[str, str, str, list[tuple[int, int]]]],
 ) -> str:
-    """Upload the multi-case runner to ``star`` and run inside ``bench.sh`` if present."""
+    """Upload the multi-case runner to ``star`` and run inside ``bench.sh`` if available."""
     runner_src = _star_encrypted_runner_source(args, cases)
     ssh_bin = shutil.which("ssh") or "ssh"
     remote_dir = subprocess.run(  # noqa: S603 -- fixed ssh mktemp
@@ -353,13 +490,22 @@ def _execute_star_cases(
             text=True,
             check=True,
         )
-        star_cmd = [ssh_bin, "-n", args.star_host, f"python3 {qdir}/runner.py"]
-        bench_sh = args.hil_root / "scripts" / "hil" / "bench.sh"
-        if bench_sh.is_file() and not os.environ.get("RA8_BENCH_HELD"):
+        bench_held = bool(os.environ.get("RA8_BENCH_HELD"))
+        star_bench_sh = getattr(args, "star_bench_sh", None)
+        local_bench_sh = args.hil_root / "scripts" / "hil" / "bench.sh"
+        use_local_bench = (not bench_held) and (not star_bench_sh) and local_bench_sh.is_file()
+        remote_cmd = _build_remote_star_command(
+            qdir,
+            args.uart,
+            star_bench_sh=star_bench_sh,
+            bench_held=bench_held or use_local_bench,
+        )
+        star_cmd = [ssh_bin, "-n", args.star_host, remote_cmd]
+        if use_local_bench:
             cmd = [
                 "/bin/bash",
                 "-p",
-                str(bench_sh),
+                str(local_bench_sh),
                 "run",
                 "--intent",
                 "dfu_bootloader encrypted boot HIL",
@@ -394,6 +540,38 @@ def _run_preflash_guard(hil_root: Path, hex_path: Path) -> None:
     snippet = f"cd {quoted_root} && source {shlex.quote(str(guard_sh))} && "
     snippet += f"ra8_preflash_guard {quoted_hex}"
     subprocess.run(["/bin/bash", "-p", "-c", snippet], check=True)  # noqa: S603 -- fixed argv running repo preflash guard
+
+
+def build_dev_key_artifacts(args: argparse.Namespace, repo_root: Path) -> tuple[Path, Path]:
+    """Provision an ephemeral dev key and build a matching ``dfu_bootloader.elf``."""
+    out_dir = args.out_dir
+    if out_dir is None:
+        msg = "--out-dir is required for --mode build-elf / --build-elf-only"
+        raise RuntimeError(msg)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    dev_hdr, pub_bin, _ = enc_emu.provision_ephemeral_dev_key(
+        repo_root,
+        out_dir,
+        prefix="device",
+    )
+    pub_pem = out_dir / "device_pub.pem"
+    target_pub_pem = out_dir / "device_pubkey.pem"
+    if pub_pem.is_file() and pub_pem != target_pub_pem:
+        shutil.copy2(pub_pem, target_pub_pem)
+    bdir = args.build_dir if args.build_dir is not None else (out_dir / "build-dfu-dev")
+    built_elf = enc_emu.build_dev_key_bootloader(
+        repo_root,
+        dev_hdr,
+        bdir,
+        build_type=args.build_type,
+    )
+    target_elf = out_dir / "dfu_bootloader.elf"
+    if built_elf.resolve() != target_elf.resolve():
+        shutil.copy2(built_elf, target_elf)
+    print(f"BUILT_BOOTLOADER_ELF={target_elf}")
+    print(f"BUILT_DEVICE_PUBKEY_PEM={target_pub_pem}")
+    print(f"BUILT_DEVICE_PUBKEY_BIN={pub_bin}")
+    return target_elf, target_pub_pem
 
 
 def run_hil_bench(args: argparse.Namespace, repo_root: Path) -> None:
@@ -438,7 +616,7 @@ def run_hil_bench(args: argparse.Namespace, repo_root: Path) -> None:
                     (enc_emu.RUN_BASE, enc_emu.DUMP_WORDS),
                     (enc_emu.SLOT_A_BASE, enc_emu.DUMP_WORDS),
                     (enc_emu.SLOT_A_BASE + body_len, enc_emu.ENVELOPE_HDR_WORDS),
-                    (OTP_ENC_KEY_ADDR, 4),
+                    (OTP_ENC_KEY_ADDR, OTP_ENC_KEY_WORDS),
                 ],
             ),
             (
@@ -448,6 +626,7 @@ def run_hil_bench(args: argparse.Namespace, repo_root: Path) -> None:
                 [
                     (enc_emu.MARKER_ADDR, 1),
                     (enc_emu.RUN_BASE, enc_emu.DUMP_WORDS),
+                    (OTP_ENC_KEY_ADDR, OTP_ENC_KEY_WORDS),
                 ],
             ),
             (
@@ -457,6 +636,7 @@ def run_hil_bench(args: argparse.Namespace, repo_root: Path) -> None:
                 [
                     (enc_emu.MARKER_ADDR, 1),
                     (enc_emu.RUN_BASE, enc_emu.DUMP_WORDS),
+                    (OTP_ENC_KEY_ADDR, OTP_ENC_KEY_WORDS),
                 ],
             ),
         ]
@@ -480,24 +660,37 @@ def run_hil_bench(args: argparse.Namespace, repo_root: Path) -> None:
 
         combined = _execute_star_cases(args, runner_cases)
 
+    pre_otp_jlink = _extract_block(
+        combined, "===ENC_HIL_PRE_OTP_BEGIN===", "===ENC_HIL_PRE_OTP_END==="
+    )
+    good_jlink = _extract_case_block(combined, "JLINK", "good_boot")
+    wrong_jlink = _extract_case_block(combined, "JLINK", "wrong_key")
+    tamper_jlink = _extract_case_block(combined, "JLINK", "tampered_ciphertext")
+
     verify_good_hil_transcript(
         _extract_case_block(combined, "UART", "good_boot"),
-        _extract_case_block(combined, "JLINK", "good_boot"),
+        good_jlink,
         fixture,
     )
+    verify_otp_unchanged(pre_otp_jlink, good_jlink, "good-boot")
+
     verify_dfu_drop_hil_transcript(
         _extract_case_block(combined, "UART", "wrong_key"),
-        _extract_case_block(combined, "JLINK", "wrong_key"),
+        wrong_jlink,
         "wrong-key",
     )
+    verify_otp_unchanged(pre_otp_jlink, wrong_jlink, "wrong-key")
+
     verify_dfu_drop_hil_transcript(
         _extract_case_block(combined, "UART", "tampered_ciphertext"),
-        _extract_case_block(combined, "JLINK", "tampered_ciphertext"),
+        tamper_jlink,
         "tampered-ciphertext",
     )
+    verify_otp_unchanged(pre_otp_jlink, tamper_jlink, "tampered-ciphertext")
     print(
         "HIL PASS: encrypted Slot A booted (MRAM stayed ciphertext at rest), "
-        "wrong-key and tampered-ciphertext images scrubbed SRAM and dropped cleanly to DFU."
+        "wrong-key and tampered-ciphertext images scrubbed SRAM and dropped cleanly to DFU, "
+        f"and GP-OTP @0x{OTP_ENC_KEY_ADDR:08X} stayed untouched."
     )
 
 
@@ -510,8 +703,47 @@ def _format_jlink_mem32(base_addr: int, words: list[int]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _selftest_runner_generation() -> None:
+    """Verify generated star runner uses J-Link V9.42 commander script, sudo, and bench.sh."""
+    dummy_args = argparse.Namespace(
+        uart=base_hil.DEFAULT_UART,
+        timeout=15,
+        jlink_sn=base_hil.DEFAULT_JLINK_SN,
+        jlink_device=base_hil.DEFAULT_JLINK_DEVICE,
+    )
+    runner_src = _star_encrypted_runner_source(dummy_args, [])
+    _require("-SelectEmuBySN" in runner_src, "runner missing -SelectEmuBySN")
+    _require("-commanderscript" in runner_src, "runner missing -commanderscript")
+    _require("'-USB'" not in runner_src, "runner must not pass broken -USB flag")
+    _require("si SWD" in runner_src and "connect" in runner_src, "runner missing SWD connect")
+    _require("0x02E076A0" in f"0x{OTP_ENC_KEY_ADDR:08X}", "OTP address must be GP-OTP 0x02E076A0")
+
+    sample_qdir = "/var/empty/enc-hil-runner"
+    remote_auto = _build_remote_star_command(
+        sample_qdir, base_hil.DEFAULT_UART, star_bench_sh=None, bench_held=False
+    )
+    _require("sudo -n python3" in remote_auto, "remote command missing sudo -n python3")
+    _require("scripts/hil/bench.sh" in remote_auto, "remote command missing bench.sh auto-wrap")
+
+    remote_explicit = _build_remote_star_command(
+        sample_qdir,
+        base_hil.DEFAULT_UART,
+        star_bench_sh="/home/user/ra8-firmware/scripts/hil/bench.sh",
+        bench_held=False,
+    )
+    _require(
+        "/home/user/ra8-firmware/scripts/hil/bench.sh" in remote_explicit,
+        "remote command missing explicit --star-bench-sh",
+    )
+
+    remote_held = _build_remote_star_command(
+        sample_qdir, base_hil.DEFAULT_UART, star_bench_sh=None, bench_held=True
+    )
+    _require("bench.sh" not in remote_held, "remote command must not double-wrap when bench held")
+
+
 def run_selftest(repo_root: Path) -> None:
-    """Verify MRAM bounds guard, OTP write rejection, and HIL transcript verifiers offline."""
+    """Verify MRAM bounds guard, OTP write rejection, runner syntax, and HIL verifiers offline."""
     with tempfile.TemporaryDirectory() as td:
         tdir = Path(td)
         _, _, good_pk = enc_emu.provision_ephemeral_dev_key(repo_root, tdir, prefix="st_good")
@@ -520,7 +752,7 @@ def run_selftest(repo_root: Path) -> None:
     fixture = enc_emu.build_fixture(repo_root, good_pk, wrong_pk)
     body_len = len(fixture.plaintext_body)
 
-    # Confirm MRAM bounds guard accepts encrypted Slot A and rejects Extra-MRAM OTP key address.
+    # Confirm MRAM bounds guard accepts encrypted Slot A and rejects GP-OTP key address.
     slot_hex = []
     for seg_addr, seg_bytes in enc_emu.build_encrypted_slot_segments(
         enc_emu.SLOT_A_BASE, enc_emu.DEFAULT_SEQ, fixture.good_encrypted
@@ -538,6 +770,9 @@ def run_selftest(repo_root: Path) -> None:
     else:
         msg = "validate_mram_only_hex failed to reject Extra-MRAM OTP decryption key write"
         raise RuntimeError(msg)
+
+    otp_baseline = [0xB6AFA8A1 + idx for idx in range(OTP_ENC_KEY_WORDS)]
+    pre_otp_jlink = _format_jlink_mem32(OTP_ENC_KEY_ADDR, otp_baseline)
 
     good_uart = (
         "ra8d2 dfu-bootloader (immutable, 128K @ 0x02000000)\r\n"
@@ -557,8 +792,22 @@ def run_selftest(repo_root: Path) -> None:
             enc_emu.SLOT_A_BASE + body_len,
             [enc_emu.ENVELOPE_MAGIC, enc_emu.ENVELOPE_VERSION, enc_emu.ENVELOPE_FLAGS, body_len],
         )
+        + pre_otp_jlink
     )
     verify_good_hil_transcript(good_uart, good_jlink, fixture)
+    verify_otp_unchanged(pre_otp_jlink, good_jlink, "selftest-good")
+
+    mutated_otp = list(otp_baseline)
+    mutated_otp[0] ^= 0x00000001
+    try:
+        verify_otp_unchanged(
+            pre_otp_jlink, _format_jlink_mem32(OTP_ENC_KEY_ADDR, mutated_otp), "selftest-mutated"
+        )
+    except RuntimeError:
+        pass
+    else:
+        msg = "verify_otp_unchanged failed to reject mutated GP-OTP snapshot"
+        raise RuntimeError(msg)
 
     drop_uart = (
         "ra8d2 dfu-bootloader (immutable, 128K @ 0x02000000)\r\n"
@@ -567,22 +816,37 @@ def run_selftest(repo_root: Path) -> None:
         "dfu-bootloader: no bootable slot -- entering DFU\r\n"
         "dfu-bootloader: DFU device up on USB-FS, awaiting DFU_DNLOAD...\r\n"
     )
-    drop_jlink = _format_jlink_mem32(enc_emu.MARKER_ADDR, [0]) + _format_jlink_mem32(
-        enc_emu.RUN_BASE, [0] * enc_emu.DUMP_WORDS
+    drop_jlink = (
+        _format_jlink_mem32(enc_emu.MARKER_ADDR, [0])
+        + _format_jlink_mem32(enc_emu.RUN_BASE, [0] * enc_emu.DUMP_WORDS)
+        + pre_otp_jlink
     )
     verify_dfu_drop_hil_transcript(drop_uart, drop_jlink, "selftest-wrong-key")
+    verify_otp_unchanged(pre_otp_jlink, drop_jlink, "selftest-wrong-key")
+    _selftest_runner_generation()
     print(
-        "selftest PASS: encrypted HEX MRAM guard, OTP rejection, and HIL transcript verifiers OK."
+        "selftest PASS: encrypted HEX MRAM guard, GP-OTP invariance, star runner, and verifiers OK."
     )
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Parse CLI arguments and run offline selftest or EK-RA8D2 encrypted DFU HIL."""
+    """Parse CLI arguments and run offline selftest, ELF build, or EK-RA8D2 encrypted DFU HIL."""
     repo_root = enc_emu.find_repo_root()
     ap = argparse.ArgumentParser(
         description="Verify encrypted dfu_bootloader boot, MRAM ciphertext, and DFU drop on HIL."
     )
-    ap.add_argument("--mode", choices=("selftest", "hil"), default="selftest")
+    ap.add_argument("--mode", choices=("selftest", "hil", "build-elf"), default="selftest")
+    ap.add_argument(
+        "--build-elf-only",
+        action="store_true",
+        help="provision an ephemeral dev key and build dfu_bootloader.elf into --out-dir only",
+    )
+    ap.add_argument(
+        "--out-dir",
+        type=Path,
+        default=None,
+        help="output directory for --mode build-elf / --build-elf-only artifacts",
+    )
     ap.add_argument(
         "--bootloader",
         type=Path,
@@ -609,12 +873,21 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--key", type=Path, default=None, help="optional RoT private PEM key")
     ap.add_argument("--img-version", type=int, default=enc_emu.DEFAULT_IMG_VERSION)
     ap.add_argument("--hil-root", type=Path, default=base_hil.DEFAULT_HIL_ROOT)
+    ap.add_argument(
+        "--star-bench-sh",
+        default=None,
+        help="optional path to bench.sh on star (auto-detected when local --hil-root lacks it)",
+    )
     ap.add_argument("--star-host", default="star")
     ap.add_argument("--uart", default=base_hil.DEFAULT_UART)
     ap.add_argument("--jlink-sn", default=base_hil.DEFAULT_JLINK_SN)
     ap.add_argument("--jlink-device", default=base_hil.DEFAULT_JLINK_DEVICE)
     ap.add_argument("--timeout", type=int, default=30)
     args = ap.parse_args(argv)
+
+    if args.build_elf_only or args.mode == "build-elf":
+        build_dev_key_artifacts(args, repo_root)
+        return 0
 
     if args.mode == "selftest":
         run_selftest(repo_root)

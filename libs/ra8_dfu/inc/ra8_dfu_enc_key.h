@@ -87,13 +87,17 @@ static_assert(sizeof(ra8_dfu_enc_key_size_t) == 1U, "ABI enum width");
  * @brief Record magic, schema revision, and Extra-MRAM placement constants.
  *
  * @details
- * Placed at offset ``0x240`` relative to ``k_ra8_flash_extra_start``
- * (``0x02E07600``, HUM Ch 59.7.4.5 Table 59.15 p 3592), yielding absolute
- * address ``0x02E07840``. This lies strictly clear of the anti-rollback
- * counter (``0x000..0x03F``), the two-copy ``ra8_devcfg`` area
- * (``0x040..0x1BF``), and the standalone ``ra8_epd_cal`` record
- * (``0x200..0x21F``), while remaining well below the permanent-lock guard
- * boundary ``k_ra8_flash_extra_locked_start`` (``0x02E17700``).
+ * Placed at offset ``0x00A0`` relative to ``k_ra8_flash_extra_start``
+ * (``0x02E07600``), yielding absolute address ``0x02E076A0`` -- the start of
+ * the 96-byte General Purpose OTP region (``GPOTP0..GPOTP23``,
+ * ``0x02E076A0..0x02E076FF``, HUM Ch 7.2.25 p 297 and Ch 59.7.4.5 Table 59.15
+ * p 3593). The 64-byte sealed record occupies ``0x02E076A0..0x02E076DF``
+ * (4 x 16-byte units, two 32-byte MRAM program pages), lying strictly inside
+ * General Purpose OTP, strictly clear of ``FSBLCTRL0``
+ * (``0x02E07600..0x02E0760F``), the measurement report / code certificate area
+ * (``0x02E07610..0x02E0769F``), the unmapped hole (``0x02E07700..0x02E176FF``),
+ * ``k_ra8_flash_extra_locked_start`` (``0x02E17700``), and ``ARC_SEC``
+ * (``0x02F27E00``).
  *
  * @invariant ``k_ra8_dfu_enc_extra_mram_addr == 0x02E07600U +
  *            k_ra8_dfu_enc_extra_mram_offset``.
@@ -103,8 +107,8 @@ static_assert(sizeof(ra8_dfu_enc_key_size_t) == 1U, "ABI enum width");
 typedef enum : uint32_t {
   k_ra8_dfu_enc_record_magic      = 0x5238444BU, /**< ASCII "R8DK" key record marker. */
   k_ra8_dfu_enc_record_version    = 0x00000001U, /**< Sealed record schema version.   */
-  k_ra8_dfu_enc_extra_mram_offset = 0x00000240U, /**< Byte offset in Extra-MRAM.      */
-  k_ra8_dfu_enc_extra_mram_addr   = 0x02E07840U, /**< Absolute Extra-MRAM address.    */
+  k_ra8_dfu_enc_extra_mram_offset = 0x000000A0U, /**< Byte offset in Extra-MRAM.      */
+  k_ra8_dfu_enc_extra_mram_addr   = 0x02E076A0U, /**< Absolute GP-OTP address.        */
 } ra8_dfu_enc_key_const_t;
 
 static_assert(sizeof(ra8_dfu_enc_key_const_t) == 4U, "ABI enum width");

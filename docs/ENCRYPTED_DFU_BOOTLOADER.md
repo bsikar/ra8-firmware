@@ -177,8 +177,10 @@ priority order through the injected `ra8_dfu_enc_key_provider_t` seam:
 2. **Secure Extra-MRAM OTP record (`k_ra8_dfu_enc_backend_otp`):**
    Production silicon fallback storing a 64-byte CRC32-sealed record
    (`ra8_dfu_enc_key_record_t`, two 32-byte MRAM program pages) at
-   `k_ra8_dfu_enc_extra_mram_addr` (`0x02E07840`, offset `0x0240` from
-   `k_ra8_flash_extra_start = 0x02E07600`, HUM Ch 59.7.4.5 Table 59.15 p 3592).
+   `k_ra8_dfu_enc_extra_mram_addr` (`0x02E076A0`, offset `0x00A0` from
+   `k_ra8_flash_extra_start = 0x02E07600`, inside General Purpose OTP
+   `0x02E076A0..0x02E076FF`, HUM Ch 59.7.4.5 Table 59.15 p 3593 and
+   Ch 7.2.25 p 297).
 3. **Opt-in development fallback (`k_ra8_dfu_enc_backend_dev_key`):**
    Evaluated ONLY when `provider->allow_dev == 1` and `provider->read_dev` is
    non-NULL. `ra8_dfu_enc_key_default_provider()` permanently sets
@@ -186,21 +188,24 @@ priority order through the injected `ra8_dfu_enc_key_provider_t` seam:
 
 ### 3.2 Extra-MRAM Placement Map
 
-The decryption key record sits clear of every existing Extra-MRAM consumer and
-well below `k_ra8_flash_extra_locked_start` (`0x02E17700`):
+The decryption key record sits strictly inside the 96-byte General Purpose OTP
+window (`0x02E076A0..0x02E076FF`, 6 x 16 B units), strictly clear of
+`FSBLCTRL0` (`0x02E07600`), the unmapped hole (`0x02E07700..0x02E176FF`),
+`k_ra8_flash_extra_locked_start` (`0x02E17700`), and `ARC_SEC` (`0x02F27E00`):
 
-| Extra-MRAM Address | Offset | Size | Owner |
+| Extra-MRAM Address | Offset | Size | Owner (HUM Rev. 1.30 Table 59.15 p 3593) |
 |---|---|---|---|
-| `0x02E07600..0x02E0763F` | `0x0000` | 64 B | DFU anti-rollback counter (`libs/ra8_rot`) |
-| `0x02E07640..0x02E077BF` | `0x0040` | 384 B | `ra8_devcfg` two-copy per-device config (`libs/ra8_devcfg`) |
-| `0x02E07800..0x02E0781F` | `0x0200` | 32 B | Standalone `ra8_epd_cal` VCOM record (`libs/ra8_epd_cal`) |
-| `0x02E07840..0x02E0787F` | `0x0240` | 64 B | **DFU device decryption key record (`ra8_dfu_enc_key_record_t`)** |
+| `0x02E07600..0x02E0760F` | `0x0000` | 16 B | FSBL setting (`FSBLCTRL0`) |
+| `0x02E07610..0x02E0769F` | `0x0010` | 144 B | Measurement report / code certificate start address |
+| `0x02E076A0..0x02E076DF` | `0x00A0` | 64 B | **DFU device decryption key record (`ra8_dfu_enc_key_record_t`, GPOTP0..GPOTP15)** |
+| `0x02E076E0..0x02E076FF` | `0x00E0` | 32 B | Remaining General Purpose OTP (`GPOTP16..GPOTP23`) |
+| `0x02E07700..0x02E176FF` | `0x0100` | 64 KiB | Unmapped address hole (BusFaults on read) |
 
 ### 3.3 Security Invariants
 
 - **TrustZone and SWD isolation:** Extra-MRAM (`0x02E07000..0x02E17FFF`) is
   mapped Secure-only (`{World: S}`). Non-Secure payloads cannot read
-  `0x02E07840` across the SAU/IDAU boundary, and closing debug ports via
+  `0x02E076A0` across the SAU/IDAU boundary, and closing debug ports via
   `DBGAUTH0 = 0` / DLM `OEM_LOCKED` (`ra8_dlm.h`) blocks external SWD readout.
 - **No DFU erase overlap:** Application DFU writes target only Slot A
   (`0x02020000`) and Slot B (`0x0208F000`), so the provisioned decryption key

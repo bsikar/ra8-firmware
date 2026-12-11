@@ -140,8 +140,11 @@ const ra8_dfu_enc_key_provider_t* blc_decrypt_key_provider(void)
   if (s_blc_dev_provider.read_dev == nullptr) {
     const ra8_dfu_enc_key_provider_t* const def = ra8_dfu_enc_key_default_provider();
     s_blc_dev_provider                          = *def;
-    s_blc_dev_provider.read_dev                 = blc_read_dev_enc_key;
-    s_blc_dev_provider.allow_dev                = 1U;
+    /* Opt-in non-OTP dev-key bench builds bypass General Purpose OTP so
+     * pre-existing board OTP contents never fail-closed the dev key load. */
+    s_blc_dev_provider.read_otp  = nullptr;
+    s_blc_dev_provider.read_dev  = blc_read_dev_enc_key;
+    s_blc_dev_provider.allow_dev = 1U;
   }
   return &s_blc_dev_provider;
 #else

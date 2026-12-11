@@ -49,7 +49,8 @@ class TestDfuEncKeyProvision(unittest.TestCase):
     """Exercise key generation, scalar bounds, OTP sealing, and verification."""
 
     def test_selftest_roundtrip(self) -> None:
-        """End-to-end selftest passes cleanly."""
+        """End-to-end selftest passes cleanly and targets GP-OTP 0x02E076A0."""
+        _expect_eq(prov.EXTRA_MRAM_ADDR, 0x02E076A0)
         _expect_eq(prov.main(["selftest"]), 0)
 
     def test_provision_refuses_overwrite_without_force(self) -> None:

@@ -11,7 +11,7 @@ and emits:
     for host image-encryption tooling.
   - Provisionable 64-byte CRC32-sealed Extra-MRAM / OTP binary record
     (matching ``ra8_dfu_enc_key_record_t`` in ``libs/ra8_dfu/inc/ra8_dfu_enc_key.h``)
-    and/or Intel HEX targeting ``0x02E07840``.
+    and/or Intel HEX targeting General Purpose OTP ``0x02E076A0``.
   - Optional opt-in development C header (guarded by ``RA8_DFU_ENC_DEV_KEY_OPT_IN``
     and stamped with ``k_ra8_dfu_enc_flag_dev_only``).
 
@@ -59,7 +59,9 @@ PUBKEY_BYTES = 65
 FINGERPRINT_BYTES = 12
 RECORD_CRC_SPAN = 60
 RECORD_BYTES = 64
-EXTRA_MRAM_ADDR = 0x02E07840
+# HUM Ch 59.7.4.5 Table 59.15 p 3593 / Ch 7.2.25 p 297: General Purpose OTP
+# spans 0x02E0_76A0..0x02E0_76FF (96 B); the 64 B key record occupies 0x02E0_76A0..0x02E0_76DF.
+EXTRA_MRAM_ADDR = 0x02E076A0
 
 # NIST P-256 (secp256r1) group order n (FIPS 186-4 / SEC2 v2 Sec 2.4.2).
 P256_ORDER = 0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551
@@ -422,6 +424,7 @@ def cmd_selftest(_args: argparse.Namespace) -> int:
 
         hex_text = otp_hex.read_text(encoding="ascii")
         _require(hex_text.startswith(":0200000402E018\n"), "Intel HEX ELA for 0x02E0xxxx")
+        _require("\n:1076A000" in hex_text, "Intel HEX base offset for GP-OTP 0x02E076A0")
         _require(hex_text.endswith(":00000001FF\n"), "Intel HEX EOF")
 
     sys.stdout.write("dfu_enc_key_provision.py selftest: PASS\n")

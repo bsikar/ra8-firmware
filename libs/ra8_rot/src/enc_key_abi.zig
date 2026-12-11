@@ -326,8 +326,8 @@ export fn ra8_dfu_enc_key_provision_otp(record: ?*const enc.Record) u16 {
         return Err.ok;
     }
 
-    // Program two 32-byte Extra-MRAM pages via the MACI Program command
-    // (HUM Ch 59.7.4.5 Table 59.15 p 3592).
+    // Program two 32-byte General Purpose OTP pages (0x02E0_76A0..0x02E0_76DF)
+    // via the MACI Program command (HUM Ch 59.7.4.5 Table 59.15 p 3593).
     const page0_err = ra8_flash_extra_mram_write(
         enc.Format.extra_mram_addr,
         src_bytes[0..enc.Size.page_bytes].ptr,
