@@ -61,11 +61,12 @@ typedef enum : uintptr_t {
  * @brief Bit positions in TSCR (Temperature Sensor Control Register).
  *
  * @details HUM Ch 55.2.1 "TSCR : Temperature Sensor Control Register",
- *          p 3498.
+ *          p 3498: bit 4 is TSOE (output enable to ADC16H) and bit 7 is
+ *          TSEN (sensor start/stop).
  */
 typedef enum : uint8_t {
-  k_ra8_tscr_bit_tsen = 4U, /**< 1 = sensor enabled, 0 = off. */
-  k_ra8_tscr_bit_tsoe = 7U, /**< 1 = output enabled to ADC_B. */
+  k_ra8_tscr_bit_tsoe = 4U, /**< 1 = output enabled to ADC_B. */
+  k_ra8_tscr_bit_tsen = 7U, /**< 1 = sensor enabled, 0 = off. */
 } ra8_tscr_bit_t;
 
 /**
@@ -79,8 +80,8 @@ typedef enum : uint8_t {
  * silicon happens to surface (HUM Ch 55.2.1 "TSCR" p 3498).
  */
 typedef enum : uint8_t {
-  k_ra8_tscr_mask_tsen = (1U << 4U),                /**< TSEN bit (sensor enable).     */
-  k_ra8_tscr_mask_tsoe = (1U << 7U),                /**< TSOE bit (ADC output enable). */
+  k_ra8_tscr_mask_tsoe = (1U << 4U),                /**< TSOE bit (ADC output enable). */
+  k_ra8_tscr_mask_tsen = (1U << 7U),                /**< TSEN bit (sensor enable).     */
   k_ra8_tscr_mask_all  = ((1U << 4U) | (1U << 7U)), /**< TSEN | TSOE.                  */
 } ra8_tscr_mask_t;
 

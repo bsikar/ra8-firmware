@@ -20,12 +20,16 @@ pub const grp0_cgc: u16 = 0x0001;
 pub const grp1_lpm: u16 = 0x0002;
 /// PRC4: security attribution registers (`k_ra8_prcr_grp4_sar`).
 pub const grp4_sar: u16 = 0x0010;
+/// PRC5: reset control registers (`k_ra8_prcr_grp5_rst`).
+pub const grp5_rst: u16 = 0x0020;
 /// `k_ra8_prcr_unlock_cgc`.
 pub const unlock_cgc: u16 = key | grp0_cgc;
 /// `k_ra8_prcr_unlock_lpm`.
 pub const unlock_lpm: u16 = key | grp1_lpm;
 /// `k_ra8_prcr_unlock_sar`.
 pub const unlock_sar: u16 = key | grp4_sar;
+/// `k_ra8_prcr_unlock_rst`.
+pub const unlock_rst: u16 = key | grp5_rst;
 /// `k_ra8_prcr_lock_all`: password with every group bit clear.
 pub const lock_all: u16 = key;
 

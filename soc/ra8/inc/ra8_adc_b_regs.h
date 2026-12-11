@@ -112,30 +112,43 @@ typedef enum : uint8_t {
  * bytes; only the registers exercised by the driver are listed.
  */
 typedef enum : uint16_t {
-  k_ra8_adc_b_off_adclkenr   = 0x0000U, /**< ADCLK Enable.                        */
-  k_ra8_adc_b_off_adclksr    = 0x0004U, /**< ADCLK Status (RO).                   */
-  k_ra8_adc_b_off_adclkcr    = 0x0008U, /**< ADCLK Control.                       */
-  k_ra8_adc_b_off_adsycr     = 0x000CU, /**< Synchronous Operation Control.       */
-  k_ra8_adc_b_off_aderintcr  = 0x0020U, /**< Conversion Error IE.                 */
-  k_ra8_adc_b_off_admdr      = 0x0040U, /**< Per-unit Mode Selection.             */
-  k_ra8_adc_b_off_adsger     = 0x0048U, /**< Scan-Group Enable.                   */
-  k_ra8_adc_b_off_adintcr    = 0x005CU, /**< Per-group Scan-End IE.               */
-  k_ra8_adc_b_off_adsgdcr0   = 0x0200U, /**< ADSGDCR[0] scan-group self-diag.     */
-  k_ra8_adc_b_off_adcmpenr   = 0x0400U, /**< Compare-Match Enable (CMPENn[7:0]).  */
-  k_ra8_adc_b_off_adcmpintcr = 0x0404U, /**< Compare-Match Interrupt Enable.      */
-  k_ra8_adc_b_off_adcmpmdr0  = 0x0448U, /**< Compare-Match Mode CMPMD0..3.        */
-  k_ra8_adc_b_off_adcmpmdr1  = 0x044CU, /**< Compare-Match Mode CMPMD4..7.        */
-  k_ra8_adc_b_off_adcmptbr0  = 0x0458U, /**< ADCMPTBR[0] (low/high pair).         */
-  k_ra8_adc_b_off_adchcr0    = 0x0600U, /**< ADCHCR[0] -- per-channel config.     */
-  k_ra8_adc_b_off_addopcrb0  = 0x0608U, /**< ADDOPCRB[0] -- AVEMD/ADC/CMPTBLEm.   */
-  k_ra8_adc_b_off_addopcrc0  = 0x060CU, /**< ADDOPCRC[0] -- ADPRC/SIGNSEL.        */
-  k_ra8_adc_b_off_adtrgenr   = 0x0C08U, /**< Trigger Enable per group.            */
-  k_ra8_adc_b_off_adsystr    = 0x0C10U, /**< Synchronous SW Start.                */
-  k_ra8_adc_b_off_adstr0     = 0x0C20U, /**< ADSTR[0] per-group SW start.         */
-  k_ra8_adc_b_off_adstopr    = 0x0C60U, /**< Force Stop.                          */
-  k_ra8_adc_b_off_adsr       = 0x0C80U, /**< Conversion Status (RO).              */
-  k_ra8_adc_b_off_addr0      = 0x2000U, /**< ADDR[0] -- conversion results.       */
-  k_ra8_adc_b_off_adexdr0    = 0x2180U, /**< ADEXDR[0] -- extended-analog result. */
+  k_ra8_adc_b_off_adclkenr     = 0x0000U, /**< ADCLK Enable.                           */
+  k_ra8_adc_b_off_adclksr      = 0x0004U, /**< ADCLK Status (RO).                      */
+  k_ra8_adc_b_off_adclkcr      = 0x0008U, /**< ADCLK Control.                          */
+  k_ra8_adc_b_off_adsycr       = 0x000CU, /**< Synchronous Operation Control.          */
+  k_ra8_adc_b_off_aderintcr    = 0x0020U, /**< Conversion Error IE.                    */
+  k_ra8_adc_b_off_admdr        = 0x0040U, /**< Per-unit Mode Selection.                */
+  k_ra8_adc_b_off_adsger       = 0x0048U, /**< Scan-Group Enable.                      */
+  k_ra8_adc_b_off_adsgcr0      = 0x004CU, /**< Scan-Group 0..3 Unit Select.            */
+  k_ra8_adc_b_off_adsgcr1      = 0x0050U, /**< Scan-Group 4..7 Unit Select.            */
+  k_ra8_adc_b_off_adsgcr2      = 0x0054U, /**< Scan-Group 8 Unit Select.               */
+  k_ra8_adc_b_off_adintcr      = 0x005CU, /**< Per-group Scan-End IE.                  */
+  k_ra8_adc_b_off_adsgdcr0     = 0x0200U, /**< ADSGDCR[0] scan-group self-diag.        */
+  k_ra8_adc_b_off_adsstr0      = 0x0240U, /**< Sampling State Table 0 (SST0 / SST1).   */
+  k_ra8_adc_b_off_adcnvstr     = 0x0260U, /**< Successive Approximation State Control. */
+  k_ra8_adc_b_off_adcalstcr    = 0x0264U, /**< Self-Calibration State Control.         */
+  k_ra8_adc_b_off_adrefcr      = 0x0320U, /**< Internal Reference Voltage Monitor En.  */
+  k_ra8_adc_b_off_adcmpenr     = 0x0400U, /**< Compare-Match Enable (CMPENn[7:0]).     */
+  k_ra8_adc_b_off_adcmpintcr   = 0x0404U, /**< Compare-Match Interrupt Enable.         */
+  k_ra8_adc_b_off_adcmpmdr0    = 0x0448U, /**< Compare-Match Mode CMPMD0..3.           */
+  k_ra8_adc_b_off_adcmpmdr1    = 0x044CU, /**< Compare-Match Mode CMPMD4..7.           */
+  k_ra8_adc_b_off_adcmptbr0    = 0x0458U, /**< ADCMPTBR[0] (low/high pair).            */
+  k_ra8_adc_b_off_adchcr0      = 0x0600U, /**< ADCHCR[0] -- per-channel config.        */
+  k_ra8_adc_b_off_addopcrb0    = 0x0608U, /**< ADDOPCRB[0] -- AVEMD/ADC/CMPTBLEm.      */
+  k_ra8_adc_b_off_addopcrc0    = 0x060CU, /**< ADDOPCRC[0] -- ADPRC/SIGNSEL.           */
+  k_ra8_adc_b_off_adcalstr     = 0x0C00U, /**< Self-Calibration Start (WO).            */
+  k_ra8_adc_b_off_adtrgenr     = 0x0C08U, /**< Trigger Enable per group.               */
+  k_ra8_adc_b_off_adsystr      = 0x0C10U, /**< Synchronous SW Start.                   */
+  k_ra8_adc_b_off_adstr0       = 0x0C20U, /**< ADSTR[0] per-group SW start.            */
+  k_ra8_adc_b_off_adstopr      = 0x0C60U, /**< Force Stop.                             */
+  k_ra8_adc_b_off_adsr         = 0x0C80U, /**< Conversion Status (RO).                 */
+  k_ra8_adc_b_off_aderscr      = 0x0C8CU, /**< Conversion Error Status Clear (WO).     */
+  k_ra8_adc_b_off_adcalendsr   = 0x0C98U, /**< Self-Calibration End Status (RO).       */
+  k_ra8_adc_b_off_adcalendscr  = 0x0C9CU, /**< Self-Calibration End Status Clear (WO). */
+  k_ra8_adc_b_off_adscanendsr  = 0x0D50U, /**< Scan End Status (RO).                   */
+  k_ra8_adc_b_off_adscanendscr = 0x0D54U, /**< Scan End Status Clear (WO).             */
+  k_ra8_adc_b_off_addr0        = 0x2000U, /**< ADDR[0] -- conversion results.          */
+  k_ra8_adc_b_off_adexdr0      = 0x2180U, /**< ADEXDR[0] -- extended-analog result.    */
 } ra8_adc_b_off_t;
 
 /**
@@ -163,14 +176,34 @@ typedef enum : uint32_t {
 } ra8_adclksr_mask_t;
 
 /**
+ * @enum ra8_adclkcr_t
+ * @brief ADCLKCR clock-source and divider encodings (HUM Ch 53.2.1.3 p 3318).
+ *
+ * @details
+ * ADCLK must operate within 25..60 MHz with PCLKA >= ADCLK (HUM Table 53.1
+ * p 3308, Table 69.99 p 4214). With the EK-RA8D2 125 MHz PCLKA tree,
+ * CLKSEL = 10b (PCLKA) and DIVR = 010b (/3) produce 41.67 MHz without
+ * needing a separate CGC ADCCLK switch.
+ */
+typedef enum : uint32_t {
+  k_ra8_adclkcr_clksel_adcclk = 0x00000000UL, /**< CLKSEL=00b: ADCCLK.             */
+  k_ra8_adclkcr_clksel_gptclk = 0x00000001UL, /**< CLKSEL=01b: GPTCLK.             */
+  k_ra8_adclkcr_clksel_pclka  = 0x00000002UL, /**< CLKSEL=10b: PCLKA.              */
+  k_ra8_adclkcr_divr_div1     = 0x00000000UL, /**< DIVR=000b: 1/1.                 */
+  k_ra8_adclkcr_divr_div2     = 0x00010000UL, /**< DIVR=001b: 1/2.                 */
+  k_ra8_adclkcr_divr_div3     = 0x00020000UL, /**< DIVR=010b: 1/3.                 */
+  k_ra8_adclkcr_pclka_div3    = 0x00020002UL, /**< PCLKA / 3 (41.67 MHz @ 125MHz). */
+} ra8_adclkcr_t;
+
+/**
  * @enum ra8_admdr_bit_t
  * @brief ADMDR bit positions (per-unit mode).
  *
  * @details
  * ADMDR holds two 4-bit per-unit "mode" fields: ADMD0[3:0] for
  * ADC0 and ADMD1[11:8] for ADC1. The encoding is silicon-defined
- * by the HUM and selects between single-shot, continuous, group
- * scan, and synchronous modes.
+ * by the HUM and selects between single-scan, continuous-scan,
+ * oversampling, and hybrid modes.
  */
 typedef enum : uint8_t {
   k_ra8_admdr_bit_admd0 = 0U, /**< ADC0 mode select [3:0].  */
@@ -188,19 +221,15 @@ typedef enum : uint32_t {
 
 /**
  * @enum ra8_admdr_mode_t
- * @brief ADMDR per-unit mode codes (subset of HUM Ch 53 ADMD0/1 table).
+ * @brief ADMDR per-unit mode codes (HUM Ch 53.2.1.10 p 3322).
  *
  * @details
- * The HUM enumerates 16 codes; this driver uses single-shot
- * (0x0) for the default polling read-channel path and one-cycle
- * scan (0x1) when the caller requests scan mode. The remaining
- * codes (continuous, multi-trigger, group-scan, etc.) land here
- * as future consumers need them.
+ * SAR Single scan mode is 0x0 and SAR Continuous scan mode is 0x1
+ * (0x2 is setting prohibited in HUM Ch 53.2.1.10 p 3322).
  */
 typedef enum : uint8_t {
-  k_ra8_admdr_mode_disabled   = 0x0U, /**< Unit disabled / single-shot SW. */
-  k_ra8_admdr_mode_one_cycle  = 0x1U, /**< Single-shot scan, one cycle.    */
-  k_ra8_admdr_mode_continuous = 0x2U, /**< Continuous-scan repeating.      */
+  k_ra8_admdr_mode_single_scan = 0x0U, /**< SAR mode - Single scan mode.     */
+  k_ra8_admdr_mode_continuous  = 0x1U, /**< SAR mode - Continuous scan mode. */
 } ra8_admdr_mode_t;
 
 /**
@@ -209,20 +238,30 @@ typedef enum : uint8_t {
  *
  * @details
  * Each ADCHCRn (one per virtual channel 0..23) selects:
- *   - SGSEL[4:0]   scan-group membership
- *   - CNVCS[14:8]  physical analog channel number
- *   - AINMD[15]    differential vs single-ended
+ *   - SGSEL[4:0]    scan-group membership (1-based: 0=none, 1..9=group 0..8)
+ *   - CNVCS[14:8]   physical analog channel number
+ *   - AINMD[15]     differential vs single-ended
  *   - SSTSEL[19:16] sampling-state-table selection
- *
- * These four fields fully describe the channel; resolution is
- * controlled at the unit level via ADMDR, not per channel.
  */
 typedef enum : uint8_t {
-  k_ra8_adchcr_bit_sgsel  = 0U,  /**< Scan group selection.            */
+  k_ra8_adchcr_bit_sgsel  = 0U,  /**< Scan group selection (1-based).  */
   k_ra8_adchcr_bit_cnvcs  = 8U,  /**< Physical channel selection.      */
   k_ra8_adchcr_bit_ainmd  = 15U, /**< Analog input mode (single/diff). */
   k_ra8_adchcr_bit_sstsel = 16U, /**< Sampling-state table selection.  */
 } ra8_adchcr_bit_t;
+
+/**
+ * @enum ra8_adchcr_sgsel_t
+ * @brief ADCHCRn.SGSEL[4:0] encoding constants (HUM Ch 53.2.3.1 p 3335).
+ *
+ * @details
+ * SGSEL = 0x00 excludes the virtual channel from all scan groups;
+ * SGSEL = 0x01..0x09 selects scan groups 0..8 (group + 1).
+ */
+typedef enum : uint8_t {
+  k_ra8_adchcr_sgsel_none = 0U, /**< Not assigned to any scan group. */
+  k_ra8_adchcr_sgsel_base = 1U, /**< Offset added to 0-based group.  */
+} ra8_adchcr_sgsel_t;
 
 /**
  * @enum ra8_adchcr_mask_t
@@ -553,99 +592,166 @@ typedef enum : uint8_t {
 } ra8_addopcrb_adc_t;
 
 /**
- * @brief Pointer to the 32-bit ADCLKENR register.
- * @return Volatile pointer to ADCLKENR (RW).
+ * @enum ra8_adc_timing_cfg_t
+ * @brief Silicon-compliant sampling, conversion, and calibration state values.
+ *
+ * @details
+ * Derived for ADCLK = 41.67 MHz (125 MHz PCLKA / 3, tADcyc = 24 ns) per
+ * HUM Table 69.99 p 4214-4215, Table 69.112 p 4245, and Table 69.115 p 4245:
+ *   - ADCNVSTR: CST0 = CST1 = 5 states (120 ns, within 100..200 ns spec).
+ *   - ADCALSTCR: CALADSST = 16 states (384 ns), CALADCST = 5 (matches CST0).
+ *   - ADSSTR0: SST0 = 32 states (768 ns for normal/self-diag channels),
+ *     SST1 = 250 states (6.0 us for TSN and internal Vref >= 4.15 us min).
  */
+typedef enum : uint32_t {
+  k_ra8_adsstr0_default   = ((250UL << 16U) | 32UL), /**< SST1=250, SST0=32 states.   */
+  k_ra8_adcnvstr_default  = ((5UL << 8U) | 5UL),     /**< CST1=5, CST0=5 ADCLK.       */
+  k_ra8_adcalstcr_default = ((5UL << 16U) | 16UL),   /**< CALADCST=5, CALADSST=16.    */
+  k_ra8_adrefcr_mask_vde  = 0x00000001UL,            /**< ADREFCR.VDE monitor enable. */
+  k_ra8_adcalstr_adc0_cal = 0x00000003UL,            /**< ADC0 internal + gain/off.   */
+  k_ra8_aderscr_mask_all  = 0x00000003UL,            /**< Clear ADERF0 and ADERF1.    */
+  k_ra8_adcalendsr_adc0   = 0x00000001UL,            /**< CALENDF0 / CALENDC0 bit.    */
+  k_ra8_adscanendsr_all   = 0x000001FFUL,            /**< SCENDF0..8 / SCENDC0..8.    */
+} ra8_adc_timing_cfg_t;
+
+/** @brief Pointer to a 32-bit ADC_B register at @p off. */
+RA8_HW_REGISTER_ACCESS
+static inline volatile uint32_t* ra8_adc_b_reg32(ra8_adc_b_off_t off)
+{
+  return (volatile uint32_t*)((uintptr_t)k_ra8_adc_b_base_addr + (uintptr_t)off);
+}
+
+/** @brief Pointer to ADSSTR0 (RW, HUM Ch 53.2.4.2 p 3341). */
+RA8_HW_REGISTER_ACCESS
+static inline volatile uint32_t* ra8_adc_b_adsstr0(void)
+{
+  return ra8_adc_b_reg32(k_ra8_adc_b_off_adsstr0);
+}
+
+/** @brief Pointer to ADCNVSTR (RW, HUM Ch 53.2.4.10 p 3344). */
+RA8_HW_REGISTER_ACCESS
+static inline volatile uint32_t* ra8_adc_b_adcnvstr(void)
+{
+  return ra8_adc_b_reg32(k_ra8_adc_b_off_adcnvstr);
+}
+
+/** @brief Pointer to ADCALSTCR (RW, HUM Ch 53.2.7.1 p 3356). */
+RA8_HW_REGISTER_ACCESS
+static inline volatile uint32_t* ra8_adc_b_adcalstcr(void)
+{
+  return ra8_adc_b_reg32(k_ra8_adc_b_off_adcalstcr);
+}
+
+/** @brief Pointer to ADREFCR (RW, HUM Ch 53.2.5.12 p 3355). */
+RA8_HW_REGISTER_ACCESS
+static inline volatile uint32_t* ra8_adc_b_adrefcr(void)
+{
+  return ra8_adc_b_reg32(k_ra8_adc_b_off_adrefcr);
+}
+
+/** @brief Pointer to ADCALSTR (WO, HUM Ch 53.2.10.1 p 3372). */
+RA8_HW_REGISTER_ACCESS
+static inline volatile uint32_t* ra8_adc_b_adcalstr(void)
+{
+  return ra8_adc_b_reg32(k_ra8_adc_b_off_adcalstr);
+}
+
+/** @brief Pointer to ADERSCR (WO, HUM Ch 53.2.11.6 p 3377). */
+RA8_HW_REGISTER_ACCESS
+static inline volatile uint32_t* ra8_adc_b_aderscr(void)
+{
+  return ra8_adc_b_reg32(k_ra8_adc_b_off_aderscr);
+}
+
+/** @brief Pointer to ADCALENDSR (RO, HUM Ch 53.2.11.7 p 3377). */
+RA8_HW_REGISTER_ACCESS
+static inline volatile uint32_t* ra8_adc_b_adcalendsr(void)
+{
+  return ra8_adc_b_reg32(k_ra8_adc_b_off_adcalendsr);
+}
+
+/** @brief Pointer to ADCALENDSCR (WO, HUM Ch 53.2.11.8 p 3377). */
+RA8_HW_REGISTER_ACCESS
+static inline volatile uint32_t* ra8_adc_b_adcalendscr(void)
+{
+  return ra8_adc_b_reg32(k_ra8_adc_b_off_adcalendscr);
+}
+
+/** @brief Pointer to ADSCANENDSR (RO, HUM Ch 53.2.11.3 p 3375). */
+RA8_HW_REGISTER_ACCESS
+static inline volatile uint32_t* ra8_adc_b_adscanendsr(void)
+{
+  return ra8_adc_b_reg32(k_ra8_adc_b_off_adscanendsr);
+}
+
+/** @brief Pointer to ADSCANENDSCR (WO, HUM Ch 53.2.11.4 p 3376). */
+RA8_HW_REGISTER_ACCESS
+static inline volatile uint32_t* ra8_adc_b_adscanendscr(void)
+{
+  return ra8_adc_b_reg32(k_ra8_adc_b_off_adscanendscr);
+}
+
+/** @brief Pointer to ADCLKENR (RW). */
 RA8_HW_REGISTER_ACCESS
 static inline volatile uint32_t* ra8_adc_b_adclkenr(void)
 {
-  return (volatile uint32_t*)((uintptr_t)k_ra8_adc_b_base_addr +
-                              (uintptr_t)k_ra8_adc_b_off_adclkenr);
+  return ra8_adc_b_reg32(k_ra8_adc_b_off_adclkenr);
 }
 
-/**
- * @brief Pointer to the 32-bit ADCLKSR register.
- * @return Volatile pointer to ADCLKSR (RO clock-running status).
- */
+/** @brief Pointer to ADCLKSR (RO clock-running status). */
 RA8_HW_REGISTER_ACCESS
 static inline volatile uint32_t* ra8_adc_b_adclksr(void)
 {
-  return (volatile uint32_t*)((uintptr_t)k_ra8_adc_b_base_addr +
-                              (uintptr_t)k_ra8_adc_b_off_adclksr);
+  return ra8_adc_b_reg32(k_ra8_adc_b_off_adclksr);
 }
 
-/**
- * @brief Pointer to the 32-bit ADCLKCR register.
- * @return Volatile pointer to ADCLKCR (RW).
- */
+/** @brief Pointer to ADCLKCR (RW). */
 RA8_HW_REGISTER_ACCESS
 static inline volatile uint32_t* ra8_adc_b_adclkcr(void)
 {
-  return (volatile uint32_t*)((uintptr_t)k_ra8_adc_b_base_addr +
-                              (uintptr_t)k_ra8_adc_b_off_adclkcr);
+  return ra8_adc_b_reg32(k_ra8_adc_b_off_adclkcr);
 }
 
-/**
- * @brief Pointer to the 32-bit ADMDR register.
- * @return Volatile pointer to ADMDR (RW per-unit mode).
- */
+/** @brief Pointer to ADMDR (RW per-unit mode). */
 RA8_HW_REGISTER_ACCESS
 static inline volatile uint32_t* ra8_adc_b_admdr(void)
 {
-  return (volatile uint32_t*)((uintptr_t)k_ra8_adc_b_base_addr + (uintptr_t)k_ra8_adc_b_off_admdr);
+  return ra8_adc_b_reg32(k_ra8_adc_b_off_admdr);
 }
 
-/**
- * @brief Pointer to the 32-bit ADSGER register (scan-group enable).
- * @return Volatile pointer to ADSGER (RW).
- */
+/** @brief Pointer to ADSGER (RW scan-group enable). */
 RA8_HW_REGISTER_ACCESS
 static inline volatile uint32_t* ra8_adc_b_adsger(void)
 {
-  return (volatile uint32_t*)((uintptr_t)k_ra8_adc_b_base_addr + (uintptr_t)k_ra8_adc_b_off_adsger);
+  return ra8_adc_b_reg32(k_ra8_adc_b_off_adsger);
 }
 
-/**
- * @brief Pointer to the 32-bit ADINTCR register (per-group scan-end IE).
- * @return Volatile pointer to ADINTCR (RW).
- */
+/** @brief Pointer to ADINTCR (RW per-group scan-end IE). */
 RA8_HW_REGISTER_ACCESS
 static inline volatile uint32_t* ra8_adc_b_adintcr(void)
 {
-  return (volatile uint32_t*)((uintptr_t)k_ra8_adc_b_base_addr +
-                              (uintptr_t)k_ra8_adc_b_off_adintcr);
+  return ra8_adc_b_reg32(k_ra8_adc_b_off_adintcr);
 }
 
-/**
- * @brief Pointer to the 32-bit ADSYSTR register (synchronous SW start).
- * @return Volatile pointer to ADSYSTR (WO).
- */
+/** @brief Pointer to ADSYSTR (WO synchronous SW start). */
 RA8_HW_REGISTER_ACCESS
 static inline volatile uint32_t* ra8_adc_b_adsystr(void)
 {
-  return (volatile uint32_t*)((uintptr_t)k_ra8_adc_b_base_addr +
-                              (uintptr_t)k_ra8_adc_b_off_adsystr);
+  return ra8_adc_b_reg32(k_ra8_adc_b_off_adsystr);
 }
 
-/**
- * @brief Pointer to the 32-bit ADSTOPR register (force-stop).
- * @return Volatile pointer to ADSTOPR (WO).
- */
+/** @brief Pointer to ADSTOPR (WO force-stop). */
 RA8_HW_REGISTER_ACCESS
 static inline volatile uint32_t* ra8_adc_b_adstopr(void)
 {
-  return (volatile uint32_t*)((uintptr_t)k_ra8_adc_b_base_addr +
-                              (uintptr_t)k_ra8_adc_b_off_adstopr);
+  return ra8_adc_b_reg32(k_ra8_adc_b_off_adstopr);
 }
 
-/**
- * @brief Pointer to the 32-bit ADSR register (status).
- * @return Volatile pointer to ADSR (RO).
- */
+/** @brief Pointer to ADSR (RO conversion status). */
 RA8_HW_REGISTER_ACCESS
 static inline volatile uint32_t* ra8_adc_b_adsr(void)
 {
-  return (volatile uint32_t*)((uintptr_t)k_ra8_adc_b_base_addr + (uintptr_t)k_ra8_adc_b_off_adsr);
+  return ra8_adc_b_reg32(k_ra8_adc_b_off_adsr);
 }
 
 /**
@@ -682,37 +788,25 @@ static inline volatile uint32_t* ra8_adc_b_adstr(uint8_t group)
                               ((uintptr_t)group * (uintptr_t)k_ra8_adc_b_adstr_stride));
 }
 
-/**
- * @brief Pointer to the 32-bit ADTRGENR register (per-group HW trigger enable).
- * @return Volatile pointer to ADTRGENR (RW).
- */
+/** @brief Pointer to ADTRGENR (RW per-group HW trigger enable). */
 RA8_HW_REGISTER_ACCESS
 static inline volatile uint32_t* ra8_adc_b_adtrgenr(void)
 {
-  return (volatile uint32_t*)((uintptr_t)k_ra8_adc_b_base_addr +
-                              (uintptr_t)k_ra8_adc_b_off_adtrgenr);
+  return ra8_adc_b_reg32(k_ra8_adc_b_off_adtrgenr);
 }
 
-/**
- * @brief Pointer to the 32-bit ADCMPENR register (compare-table enable).
- * @return Volatile pointer to ADCMPENR (RW).
- */
+/** @brief Pointer to ADCMPENR (RW compare-table enable). */
 RA8_HW_REGISTER_ACCESS
 static inline volatile uint32_t* ra8_adc_b_adcmpenr(void)
 {
-  return (volatile uint32_t*)((uintptr_t)k_ra8_adc_b_base_addr +
-                              (uintptr_t)k_ra8_adc_b_off_adcmpenr);
+  return ra8_adc_b_reg32(k_ra8_adc_b_off_adcmpenr);
 }
 
-/**
- * @brief Pointer to the 32-bit ADCMPINTCR register (compare-match IE).
- * @return Volatile pointer to ADCMPINTCR (RW).
- */
+/** @brief Pointer to ADCMPINTCR (RW compare-match IE). */
 RA8_HW_REGISTER_ACCESS
 static inline volatile uint32_t* ra8_adc_b_adcmpintcr(void)
 {
-  return (volatile uint32_t*)((uintptr_t)k_ra8_adc_b_base_addr +
-                              (uintptr_t)k_ra8_adc_b_off_adcmpintcr);
+  return ra8_adc_b_reg32(k_ra8_adc_b_off_adcmpintcr);
 }
 
 /**

@@ -39,7 +39,7 @@ typedef enum : uint8_t {
   k_adc_resolution_invalid =
     9U, /**< A resolution outside the enumeration, which configuration must reject. */
   k_adc_trigger_invalid =
-    7U, /**< A trigger outside the enumeration, which configuration must reject.    */
+    7U, /**< A trigger outside the enumeration, which configuration must reject. */
 } adc_fixture_t;
 
 /**
@@ -80,12 +80,12 @@ typedef enum : uint16_t {
 } ra8_adc_test_val_t;
 
 typedef enum : uint32_t {
-  k_ra8_adc_test_default_group_mask = 0x00000001UL, /**< ADSGER bit for group 0.        */
-  k_ra8_adc_test_trgen_group_bit    = 0x00000001UL, /**< ADTRGENR.STTRGEN bit, group 0. */
-  k_ra8_adc_test_trgen_all          = 0xFFFFFFFFUL, /**< Every STTRGEN bit pre-set.     */
-  k_ra8_adc_test_admd0_one_cycle    = 0x00000001UL, /**< Expected ADMDR.ADMD0 value.    */
-  k_ra8_adc_test_admd0_continuous   = 0x00000002UL, /**< RA8 ADC test admd0 continuous. */
-  k_ra8_adc_test_mdr1_sentinel      = 0x5A5A5A5AUL, /**< Live-window read-back proof.   */
+  k_ra8_adc_test_default_group_mask = 0x00000001UL, /**< ADSGER bit for group 0.          */
+  k_ra8_adc_test_trgen_group_bit    = 0x00000001UL, /**< ADTRGENR.STTRGEN bit, group 0.   */
+  k_ra8_adc_test_trgen_all          = 0xFFFFFFFFUL, /**< Every STTRGEN bit pre-set.       */
+  k_ra8_adc_test_admd0_single_scan  = 0x00000000UL, /**< SAR Single scan (HUM p 3322).    */
+  k_ra8_adc_test_admd0_continuous   = 0x00000001UL, /**< SAR Continuous scan (HUM p3322). */
+  k_ra8_adc_test_mdr1_sentinel      = 0x5A5A5A5AUL, /**< Live-window read-back proof.     */
 } ra8_adc_test_const_t;
 
 /**
@@ -136,8 +136,12 @@ static void test_init_happy(void)
 
   TEST_ASSERT_EQ(k_ra8_ok, ra8_adc_init());
   TEST_ASSERT((*ra8_adc_b_adclkenr() & k_ra8_adclkenr_mask_clken) != 0U);
-  /* ADMDR carries the one-cycle mode for ADC0. */
-  TEST_ASSERT_EQ(k_ra8_adc_test_admd0_one_cycle, (*ra8_adc_b_admdr() & k_ra8_admdr_mask_admd0));
+  TEST_ASSERT_EQ(k_ra8_adclkcr_pclka_div3, *ra8_adc_b_adclkcr());
+  TEST_ASSERT_EQ(k_ra8_adcnvstr_default, *ra8_adc_b_adcnvstr());
+  TEST_ASSERT_EQ(k_ra8_adsstr0_default, *ra8_adc_b_adsstr0());
+  TEST_ASSERT_EQ(k_ra8_adcalstcr_default, *ra8_adc_b_adcalstcr());
+  /* ADMDR carries SAR single-scan mode (0x0) for ADC0 (HUM Ch 53.2.1.10 p 3322). */
+  TEST_ASSERT_EQ(k_ra8_adc_test_admd0_single_scan, (*ra8_adc_b_admdr() & k_ra8_admdr_mask_admd0));
   /* ADSGER enables the default scan group. */
   TEST_ASSERT_EQ(k_ra8_adc_test_default_group_mask,
                  (*ra8_adc_b_adsger() & k_ra8_adsger_mask_sgren));
@@ -232,9 +236,11 @@ static void test_read_channel_completes(void)
 
   TEST_ASSERT_EQ(k_ra8_ok, err);
   TEST_ASSERT_EQ(k_ra8_adc_test_result_a, raw);
-  /* ADCHCRn[0] should now have CNVCS == 0 (channel 0 mapped onto itself). */
+  /* ADCHCRn[0] should now have CNVCS == 0 and SGSEL == 1 (1-based group 0). */
   const uint32_t chcr = *ra8_adc_b_adchcr(k_ra8_adc_test_ch_zero);
   TEST_ASSERT_EQ(0, ((chcr & k_ra8_adchcr_mask_cnvcs) >> (uint32_t)k_ra8_adchcr_bit_cnvcs));
+  TEST_ASSERT_EQ(k_ra8_adchcr_sgsel_base,
+                 ((chcr & k_ra8_adchcr_mask_sgsel) >> (uint32_t)k_ra8_adchcr_bit_sgsel));
   TEST_END("adc read_channel: ADACT0 idle -> completes");
 }
 
@@ -287,8 +293,8 @@ static void test_init_configured(void)
   const ra8_adc_cfg_t cfg = make_cfg();
   TEST_ASSERT_EQ(k_ra8_ok, ra8_adc_init_configured(&cfg));
 
-  /* ADMDR.ADMD0 must encode one-cycle mode (single-shot). */
-  TEST_ASSERT_EQ(k_ra8_adc_test_admd0_one_cycle, (*ra8_adc_b_admdr() & k_ra8_admdr_mask_admd0));
+  /* ADMDR.ADMD0 must encode SAR single-scan mode (0x0). */
+  TEST_ASSERT_EQ(k_ra8_adc_test_admd0_single_scan, (*ra8_adc_b_admdr() & k_ra8_admdr_mask_admd0));
   /* All 24 ADCHCR slots should have been zeroed. */
   for (uint8_t ch = 0U; ch < k_ra8_adc_b_max_channels; ++ch) {
     TEST_ASSERT_EQ(0, *ra8_adc_b_adchcr(ch));
@@ -383,8 +389,8 @@ static void test_set_resolution(void)
   TEST_ASSERT_EQ(k_ra8_ok, ra8_adc_set_resolution(k_ra8_adc_res_14bit));
   TEST_ASSERT_EQ(k_ra8_addopcrc_adprc_14bit, adc_adprc_of(k_ra8_adc_test_ch_valid));
 
-  /* Resolution is orthogonal to ADMD0: the one-cycle operating mode is intact. */
-  TEST_ASSERT_EQ(k_ra8_adc_test_admd0_one_cycle, (*ra8_adc_b_admdr() & k_ra8_admdr_mask_admd0));
+  /* Resolution is orthogonal to ADMD0: the single-scan operating mode is intact. */
+  TEST_ASSERT_EQ(k_ra8_adc_test_admd0_single_scan, (*ra8_adc_b_admdr() & k_ra8_admdr_mask_admd0));
   TEST_END("adc set_resolution updates ADDOPCRC.ADPRC");
 }
 
@@ -675,6 +681,42 @@ static void test_init_legacy_clears_trgen(void)
 }
 
 /**
+ * @brief Live-clock path: ADCLKSR=1 exercises ADCALENDSR during init and
+ *        ADSCANENDSR completion + timeout during read_channel.
+ *
+ * @par MC/DC:
+ * Every branch added to internal_self_calibrate_adc0 and internal_wait_scan_done
+ * is a single-condition decision (live_clk, finished, idle). This test drives
+ * live_clk=true with CALENDF0=1, SCENDF0=1 (pass) and SCENDF0=0 (timeout).
+ */
+static void test_live_clk_calibrate_and_scan_end(void)
+{
+  TEST_BEGIN("adc live-clock: calibration + scan-end handshake");
+  ra8_fake_mmap_reset();
+
+  /* Pre-arm live clock status and calibration-end flag for init. */
+  *ra8_adc_b_adclksr()    = k_ra8_adclksr_mask_clksr;
+  *ra8_adc_b_adcalendsr() = k_ra8_adcalendsr_adc0;
+  TEST_ASSERT_EQ(k_ra8_ok, ra8_adc_init());
+  TEST_ASSERT_EQ(k_ra8_adcalendsr_adc0, *ra8_adc_b_adcalendscr());
+
+  /* Live scan completes when ADSCANENDSR bit 0 is set. */
+  *ra8_adc_b_adscanendsr()                 = k_ra8_adc_test_default_group_mask;
+  *ra8_adc_b_addr(k_ra8_adc_test_ch_valid) = (uint32_t)k_ra8_adc_test_result_b;
+  uint16_t raw                             = 0U;
+  TEST_ASSERT_EQ(k_ra8_ok, ra8_adc_read_channel(k_ra8_adc_test_ch_valid, &raw));
+  TEST_ASSERT_EQ(k_ra8_adc_test_result_b, raw);
+  TEST_ASSERT_EQ(k_ra8_adc_test_default_group_mask, *ra8_adc_b_adscanendscr());
+
+  /* Live scan times out when ADSCANENDSR bit 0 stays clear. */
+  *ra8_adc_b_adscanendsr() = 0U;
+  raw                      = k_adc_poison_out;
+  TEST_ASSERT_EQ(k_ra8_err_hw_timeout, ra8_adc_read_channel(k_ra8_adc_test_ch_valid, &raw));
+  TEST_ASSERT_EQ(0U, raw);
+  TEST_END("adc live-clock: calibration + scan-end handshake");
+}
+
+/**
  * @var s_test_roster
  * @brief Fixed-order roster of every test case in this translation unit.
  *
@@ -711,6 +753,7 @@ static void (*const s_test_roster[])(void) = {
   test_attach_and_dispatch,
   test_dispatch_no_handler,
   test_power_transition,
+  test_live_clk_calibrate_and_scan_end,
 };
 
 int main(void)

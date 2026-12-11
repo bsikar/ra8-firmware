@@ -157,9 +157,11 @@ static void test_self_diagnose_mode1_pass(void)
   TEST_ASSERT_EQ(0U, diagval);
 
   /* Postcondition: the dedicated slot maps the self-diagnosis channel in
-   * differential, 16-bit signed format. */
+   * differential, 16-bit signed format on 1-based SGSEL == 9 (scan group 8). */
   const uint32_t chcr  = *ra8_adc_b_adchcr(k_test_diag_vchan);
+  const uint32_t sgsel = (chcr & k_ra8_adchcr_mask_sgsel) >> (uint32_t)k_ra8_adchcr_bit_sgsel;
   const uint32_t cnvcs = (chcr & k_ra8_adchcr_mask_cnvcs) >> (uint32_t)k_ra8_adchcr_bit_cnvcs;
+  TEST_ASSERT_EQ(k_ra8_adc_b_scan_groups, sgsel);
   TEST_ASSERT_EQ(k_ra8_adc_b_chan_selfdiag_adc0, cnvcs);
   TEST_ASSERT((chcr & k_ra8_adchcr_mask_ainmd) != 0U);
 
@@ -278,11 +280,12 @@ static void test_read_internal_happy(void)
   TEST_ASSERT_EQ(k_ra8_adc_chan_temperature, cnvcs);
   TEST_ASSERT((chcr & k_ra8_adchcr_mask_ainmd) == 0U);
 
-  /* Internal reference voltage channel -> ADEXDR5. */
+  /* Internal reference voltage channel -> ADEXDR5, with ADREFCR.VDE enabled. */
   *ra8_adc_b_adexdr(k_test_adexdr_vref) = (uint32_t)k_test_vref_raw;
   raw                                   = 0U;
   TEST_ASSERT_EQ(k_ra8_ok, ra8_adc_read_internal_channel(k_ra8_adc_chan_int_ref_volt, &raw));
   TEST_ASSERT_EQ(k_test_vref_raw, raw);
+  TEST_ASSERT((*ra8_adc_b_adrefcr() & k_ra8_adrefcr_mask_vde) != 0U);
   TEST_END("read_internal temp + vref happy");
 }
 

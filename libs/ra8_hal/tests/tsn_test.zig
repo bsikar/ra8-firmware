@@ -42,6 +42,12 @@ fn tsnUv(code: i64) i64 {
     return @divTrunc(3_300_000 * code, 4096);
 }
 
+test "TSCR bit masks match HUM Ch 55.2.1 (TSOE=bit 4, TSEN=bit 7)" {
+    try std.testing.expectEqual(@as(u8, 0x10), tsn.tscr_tsoe);
+    try std.testing.expectEqual(@as(u8, 0x80), tsn.tscr_tsen);
+    try std.testing.expectEqual(@as(u8, 0x90), tsn.tscr_all);
+}
+
 test "convert refuses equal trim codes" {
     try std.testing.expect(tsn.convert(100, 0x1234, 0xF234, 125, -40) == null);
 }

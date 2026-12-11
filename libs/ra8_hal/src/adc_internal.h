@@ -39,8 +39,10 @@ extern "C" {
  * @brief Local timing / mask constants shared by the ADC_B driver TUs.
  */
 typedef enum : uint32_t {
-  k_ra8_adc_clk_wait_limit  = 100000UL,  /**< ADCLKSR settle-poll budget. */
-  k_ra8_adc_busy_wait_limit = 2000000UL, /**< ADSR.ADACT busy-poll budget.
+  k_ra8_adc_clk_wait_limit  = 100000UL,  /**< ADCLKSR settle-poll budget.          */
+  k_ra8_adc_startup_spins   = 4000UL,    /**< >= 2 us A/D start-up stabilization.  */
+  k_ra8_adc_post_scan_reads = 8UL,       /**< >= 6 PCLKA inter-scan quiet barrier. */
+  k_ra8_adc_busy_wait_limit = 2000000UL, /**< Scan / calibration busy-poll budget.
                                               2M spins on a 1 GHz CPU is
                                               ~2 ms wall clock -- a sane
                                               ADC conversion timeout on
