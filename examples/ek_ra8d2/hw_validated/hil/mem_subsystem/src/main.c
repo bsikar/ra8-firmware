@@ -1,5 +1,5 @@
 /**
- * @file examples/ek_ra8d2/hil_needs_revalidation/mem_subsystem/src/main.c
+ * @file examples/ek_ra8d2/hw_validated/hil/mem_subsystem/src/main.c
  * @brief Drives each ra8_mem memory-hierarchy layer in isolation.
  *
  * @details

@@ -1,5 +1,5 @@
 /**
- * @file examples/ek_ra8d2/hil_needs_revalidation/psa_crypto_hil/src/main.c
+ * @file examples/ek_ra8d2/hw_validated/hil/psa_crypto_hil/src/main.c
  * @brief On-silicon NIST/RFC known-answer test for the REAL crypto backend
  *
  * @par Tag

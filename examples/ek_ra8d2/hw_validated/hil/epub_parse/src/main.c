@@ -1,5 +1,5 @@
 /**
- * @file examples/ek_ra8d2/hil_needs_revalidation/epub_parse/src/main.c
+ * @file examples/ek_ra8d2/hw_validated/hil/epub_parse/src/main.c
  * @brief On-silicon HIL: epub parse layer runs on the target.
  *
  * @details
