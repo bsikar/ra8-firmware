@@ -515,7 +515,7 @@ cli_commit="${RA8_EMULATOR_COMMIT:-}"
 cli_force="${RA8_EMULATOR_FORCE_RECOMPILE:-}"
 cli_cache_url="${RA8_EMULATOR_CACHE_URL:-}"
 out_dir="${RA8_EMULATOR_CACHE_DIR:-${XDG_CACHE_HOME:-${HOME:-/tmp}/.cache}/ra8-emulator}"
-build_flags="${RA8_EMULATOR_BUILD_FLAGS:--Doptimize=ReleaseFast}"
+build_flags="${RA8_EMULATOR_BUILD_FLAGS:--Doptimize=ReleaseFast -Dcpu=baseline}"
 print_key=0
 
 while [ "$#" -gt 0 ]; do
