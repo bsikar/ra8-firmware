@@ -53,6 +53,25 @@ pub const bind = bind_impl;
 /// definition initialised only `.format`, so RGB565 is the pre-init format.
 pub export var g_gfx_text_state: impl.State = .{ .format = impl.format.rgb565 };
 
+/// Optional hardware-acceleration callback signatures mirroring `ra8_gfx_accel_t`.
+pub const AccelFillRectFn = *const fn (?*anyopaque, i32, i32, u16, u16, u32) callconv(.c) u16;
+pub const AccelBlitGray8Fn = *const fn (?*anyopaque, [*]const u8, u16, u16, i32, i32, i32, i32, i32, i32) callconv(.c) u16;
+pub const AccelBlitFn = *const fn (?*anyopaque, *const anyopaque, u16, u16, u8, i32, i32, i32, i32, i32, i32) callconv(.c) u16;
+
+/// C ABI mirror of `ra8_gfx_accel_t` (`libs/ra8_gfx/inc/ra8_gfx_accel.h`).
+pub const Accel = extern struct {
+    fill_rect: ?AccelFillRectFn = null,
+    blit_gray8: ?AccelBlitGray8Fn = null,
+    blit: ?AccelBlitFn = null,
+    ctx: ?*anyopaque = null,
+};
+
+comptime {
+    std.debug.assert(@sizeOf(Accel) == @sizeOf(usize) * 4);
+}
+
+var s_accel: Accel = .{};
+
 /// The active clip box as a value.
 fn clip() impl.Box {
     return .{
@@ -117,6 +136,15 @@ fn fill565(p: [*]u8, count: usize, lo: u8, hi: u8) void {
 /// `internal_fill_rect_565`
 fn fillRect565(x: i32, y: i32, w: i32, h: i32, color: u32) void {
     const box = impl.fillSpan(x, y, w, h, clip()) orelse return;
+    if (s_accel.fill_rect) |hw_fill| {
+        const bw: i32 = box.x1 - box.x0;
+        const bh: i32 = box.y1 - box.y0;
+        if (bw <= std.math.maxInt(u16) and bh <= std.math.maxInt(u16)) {
+            if (hw_fill(s_accel.ctx, box.x0, box.y0, @intCast(bw), @intCast(bh), color) == impl.err.ok) {
+                return;
+            }
+        }
+    }
     const fb = g_gfx_text_state.fb orelse return;
 
     const v = impl.pack565(color);
@@ -173,6 +201,7 @@ pub export fn ra8_gfx_init(
     const base = fb orelse return impl.err.null_ptr;
     const status = bind_impl.checkDims(width, height, fmt);
     if (status != impl.err.ok) return status;
+    s_accel = .{};
     g_gfx_text_state = bind_impl.bound(
         @ptrCast(base),
         width,
@@ -190,6 +219,7 @@ pub export fn ra8_gfx_init_surface(s: ?*const bind_impl.Surface) callconv(.c) u1
     const pixels = surface.pixels orelse return impl.err.null_ptr;
     const status = bind_impl.checkSurface(surface.*);
     if (status != impl.err.ok) return status;
+    s_accel = .{};
     g_gfx_text_state = bind_impl.bound(
         @ptrCast(pixels),
         surface.w,
@@ -203,7 +233,19 @@ pub export fn ra8_gfx_init_surface(s: ?*const bind_impl.Surface) callconv(.c) u1
 /// `ra8_gfx_deinit`
 pub export fn ra8_gfx_deinit() callconv(.c) u16 {
     if (!g_gfx_text_state.initialized) return impl.err.not_initialized;
+    s_accel = .{};
     g_gfx_text_state = bind_impl.released(g_gfx_text_state);
+    return impl.err.ok;
+}
+
+/// `ra8_gfx_set_accel`
+pub export fn ra8_gfx_set_accel(accel: ?*const Accel) callconv(.c) u16 {
+    if (!g_gfx_text_state.initialized) return impl.err.not_initialized;
+    if (accel) |a| {
+        s_accel = a.*;
+    } else {
+        s_accel = .{};
+    }
     return impl.err.ok;
 }
 
@@ -326,6 +368,14 @@ pub export fn ra8_gfx_blit_gray8(
     }
 
     if (impl.blitWindow(dst_x, dst_y, w, h, clip())) |box| {
+        if (s_accel.blit_gray8) |hw_blit| {
+            if (w <= std.math.maxInt(u16) and h <= std.math.maxInt(u16)) {
+                const c = clip();
+                if (hw_blit(s_accel.ctx, pixels, @intCast(w), @intCast(h), dst_x, dst_y, c.x0, c.y0, c.x1, c.y1) == impl.err.ok) {
+                    return impl.err.ok;
+                }
+            }
+        }
         blitGray8Fast(pixels, w, dst_x, dst_y, box);
     }
     return impl.err.ok;
@@ -334,6 +384,26 @@ pub export fn ra8_gfx_blit_gray8(
 /// `ra8_gfx_line`
 pub export fn ra8_gfx_line(x0: i32, y0: i32, x1: i32, y1: i32, color: u32) callconv(.c) u16 {
     if (!g_gfx_text_state.initialized) return impl.err.not_initialized;
+
+    if (g_gfx_text_state.format == impl.format.rgb565 and s_accel.fill_rect != null) {
+        if (y0 == y1) {
+            const lx = @min(x0, x1);
+            const rx = @max(x0, x1);
+            const span: i64 = @as(i64, rx) - @as(i64, lx) + 1;
+            if (span > 0 and span <= @as(i64, impl.Line.max_iterations)) {
+                fillRect565(lx, y0, @intCast(span), 1, color);
+                return impl.err.ok;
+            }
+        } else if (x0 == x1) {
+            const ty = @min(y0, y1);
+            const by = @max(y0, y1);
+            const span: i64 = @as(i64, by) - @as(i64, ty) + 1;
+            if (span > 0 and span <= @as(i64, impl.Line.max_iterations)) {
+                fillRect565(x0, ty, 1, @intCast(span), color);
+                return impl.err.ok;
+            }
+        }
+    }
 
     var walk = impl.lineStart(x0, y0, x1, y1);
     var i: i32 = 0;
@@ -431,6 +501,15 @@ pub export fn ra8_gfx_blit(
     if (src_buf == null) return impl.err.null_ptr;
     if (!g_gfx_text_state.initialized) return impl.err.not_initialized;
     if (!impl.blitArgsOk(src_w, src_h, src_format)) return impl.err.invalid_arg;
+
+    if (g_gfx_text_state.format == impl.format.rgb565) {
+        if (s_accel.blit) |hw_blit| {
+            const c = clip();
+            if (hw_blit(s_accel.ctx, src_buf.?, src_w, src_h, src_format, dst_x, dst_y, c.x0, c.y0, c.x1, c.y1) == impl.err.ok) {
+                return impl.err.ok;
+            }
+        }
+    }
 
     const src: [*]const u8 = @ptrCast(src_buf.?);
     const src_stride = @as(usize, src_w) * @as(usize, impl.bppOf(src_format));

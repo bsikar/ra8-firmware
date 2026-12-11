@@ -71,8 +71,9 @@ extern fn ra8_imgdec_pixel_bytes(pixel: u32) callconv(.c) u32;
 extern fn ra8_svg_is_svg(bytes: [*]const u8, len: usize) callconv(.c) bool;
 extern fn ra8_svg_size(svg: [*]const u8, len: usize, out_w: *i32, out_h: *i32) callconv(.c) c_int;
 
-// ra8_gfx framebuffer pixel hook (libs/ra8_gfx/inc/ra8_gfx.h).
+// ra8_gfx framebuffer pixel and bulk blit hooks (libs/ra8_gfx/inc/ra8_gfx.h).
 extern fn ra8_gfx_pixel(x: c_int, y: c_int, color: u32) callconv(.c) c_int;
+extern fn ra8_gfx_blit(src_buf: *const anyopaque, src_w: u16, src_h: u16, src_format: u8, dst_x: i32, dst_y: i32) callconv(.c) u16;
 
 // ra8_log backend entry (ra8_log_error() expands to this in ra8_log.h).
 extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) callconv(.c) void;
@@ -453,7 +454,17 @@ pub export fn ra8_img_decode_blit(arena: ?*Ra8ImgArena, bytes: ?[*]const u8, len
     var fit_w: i32 = 0;
     var fit_h: i32 = 0;
     fitBox(@intCast(geom.width_px), @intCast(geom.height_px), box_w, box_h, &fit_w, &fit_h);
-    blitScaled(pixels, @intCast(geom.width_px), @intCast(geom.height_px), @intCast(bpp), fit_w, fit_h, dst_x, dst_y, gfxEmit);
+    const is_unscaled_rgb888 = (fit_w == @as(i32, @intCast(geom.width_px))) and
+        (fit_h == @as(i32, @intCast(geom.height_px))) and
+        (bpp == @as(u32, @intCast(k_ra8_img_req_rgb))) and
+        (fit_w <= std.math.maxInt(u16)) and (fit_h <= std.math.maxInt(u16));
+    if (is_unscaled_rgb888) {
+        if (ra8_gfx_blit(pixels, @intCast(fit_w), @intCast(fit_h), @intCast(k_ra8_img_req_rgb), dst_x, dst_y) != 0) {
+            blitScaled(pixels, @intCast(geom.width_px), @intCast(geom.height_px), @intCast(bpp), fit_w, fit_h, dst_x, dst_y, gfxEmit);
+        }
+    } else {
+        blitScaled(pixels, @intCast(geom.width_px), @intCast(geom.height_px), @intCast(bpp), fit_w, fit_h, dst_x, dst_y, gfxEmit);
+    }
     arenaRelease(a);
 
     if (out_w) |p| {

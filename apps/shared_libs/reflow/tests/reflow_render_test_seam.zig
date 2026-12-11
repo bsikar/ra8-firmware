@@ -14,6 +14,16 @@ export fn ra8_gfx_pixel(x: c_int, y: c_int, color: u32) callconv(.c) c_int {
     return k_ra8_ok;
 }
 
+export fn ra8_gfx_blit(src_buf: *const anyopaque, src_w: u16, src_h: u16, src_format: u8, dst_x: i32, dst_y: i32) callconv(.c) u16 {
+    _ = src_buf;
+    _ = src_w;
+    _ = src_h;
+    _ = src_format;
+    _ = dst_x;
+    _ = dst_y;
+    return @intCast(k_ra8_err_not_supported);
+}
+
 export fn ra8_glyph_atlas_init(atlas: *anyopaque, cfg: *const anyopaque) callconv(.c) c_int {
     _ = atlas;
     _ = cfg;

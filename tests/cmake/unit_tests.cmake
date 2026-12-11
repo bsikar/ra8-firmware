@@ -169,7 +169,9 @@ function(ra8_add_test name src_file)
     list(APPEND _ra8_test_include_dirs ${FW_ROOT}/tools/mkbookimg/inc)
   elseif(name STREQUAL "test_ereader_pageturn")
     list(APPEND _ra8_test_include_dirs ${FW_ROOT}/examples/ek_ra8d2/hw_validated/hil/ereader_ui/inc)
-  elseif(name STREQUAL "test_ereader_panel" OR name STREQUAL "test_ereader_lowpower")
+  elseif(name STREQUAL "test_ereader_panel"
+         OR name STREQUAL "test_ereader_lowpower"
+         OR name STREQUAL "test_ereader_render_accel")
     list(APPEND _ra8_test_include_dirs ${FW_ROOT}/apps/board/stand_alone/ereader/inc)
   elseif(name STREQUAL "test_ra8_shelf_classify" OR name STREQUAL "test_app_ereader_shelf_comic")
     list(APPEND _ra8_test_include_dirs
@@ -632,6 +634,13 @@ ra8_test_add_sources(
 )
 ra8_test_add_include_dirs(
   test_ereader_lowpower ${FW_ROOT}/apps/board/stand_alone/ereader/inc
+)
+
+ra8_test_add_sources(
+  test_ereader_render_accel ${FW_ROOT}/apps/board/stand_alone/ereader/src/er_render_accel.c
+)
+ra8_test_add_include_dirs(
+  test_ereader_render_accel ${FW_ROOT}/apps/board/stand_alone/ereader/inc
 )
 
 foreach(shelf_test IN ITEMS test_ra8_shelf_classify test_app_ereader_shelf_comic)
