@@ -13,6 +13,8 @@
 //! fault block, the same delegation the SysTick port makes for the
 //! DEMCR unlock.
 
+const builtin = @import("builtin");
+
 const itm = @import("log_itm");
 const line = @import("log_line");
 const err_names = @import("log_err_names");
@@ -139,7 +141,24 @@ const weak_surface = .{
 
 comptime {
     for (weak_surface) |entry| {
-        @export(entry[1], .{ .name = entry[0], .linkage = .weak });
+        const name = entry[0];
+        if (builtin.object_format == .macho) {
+            const target_name = "__ra8_weak_default_" ++ name;
+            @export(entry[1], .{ .name = target_name });
+            const jmp = switch (builtin.target.cpu.arch) {
+                .aarch64 => "b",
+                .x86_64 => "jmp",
+                else => @compileError("unsupported Mach-O arch for weak export"),
+            };
+            asm (".text\n" ++
+                    ".p2align 2\n" ++
+                    ".globl _" ++ name ++ "\n" ++
+                    ".weak_definition _" ++ name ++ "\n" ++
+                    "_" ++ name ++ ":\n" ++
+                    "  " ++ jmp ++ " _" ++ target_name ++ "\n");
+        } else {
+            @export(entry[1], .{ .name = name, .linkage = .weak });
+        }
     }
 }
 

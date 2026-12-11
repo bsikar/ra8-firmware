@@ -12,7 +12,8 @@ const err = @import("err");
 const program = @import("program");
 
 /// Linker section claiming SRAM execution for MRAM programmers.
-pub const sram_text = ".sram_text";
+/// Mach-O requires a `segment,section` pair, so host macOS builds keep ordinary text.
+pub const sram_text = if (builtin.object_format == .macho) "__TEXT,__text" else ".sram_text";
 
 const clocks = struct {
     pub const mrcfreq_mhz: u16 = 250;
