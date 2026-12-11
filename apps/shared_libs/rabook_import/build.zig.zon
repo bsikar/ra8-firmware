@@ -1,0 +1,32 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Brighton Sikarskie
+.{
+    .name = .rabook_import,
+    .version = "0.1.0",
+    .fingerprint = 0xb935db566e1a240a,
+    .minimum_zig_version = "0.17.0",
+    .dependencies = .{
+        .ra8_zig_build = .{ .path = "../../../tools/zig_build" },
+        .ra8_arch = .{ .path = "../../../arch/armv8m" },
+        .ra8_core = .{ .path = "../../../libs/ra8_core" },
+        .ra8_fs = .{ .path = "../../../libs/ra8_fs" },
+        .ra8_hal = .{ .path = "../../../libs/ra8_hal" },
+        .ra8_imgdec = .{ .path = "../../../libs/ra8_imgdec" },
+        .ra8_jpeg = .{ .path = "../../../libs/ra8_jpeg" },
+        .ra8_mem = .{ .path = "../../../libs/ra8_mem" },
+        .book = .{ .path = "../book" },
+        .compress = .{ .path = "../compress" },
+        .epub = .{ .path = "../epub" },
+        .rabook_compile = .{ .path = "../rabook_compile" },
+        .reflow = .{ .path = "../reflow" },
+        .webp = .{ .path = "../webp" },
+        .xml = .{ .path = "../xml" },
+    },
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "inc",
+        "src",
+        "tests",
+    },
+}
