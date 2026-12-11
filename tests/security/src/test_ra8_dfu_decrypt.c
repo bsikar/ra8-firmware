@@ -979,6 +979,75 @@ static void test_guards_and_helpers_mcdc(void)
   TEST_END("ra8_dfu_decrypt: guards, overlap, vtable, and helpers (MC/DC)");
 }
 
+/** @brief Opt-in dev-key reader callback returning a sealed dev-only golden record. */
+static ra8_err_t read_golden_dev_key(ra8_dfu_enc_key_record_t* out_record)
+{
+  if (out_record == nullptr) {
+    return k_ra8_err_null_ptr;
+  }
+  return ra8_dfu_enc_key_record_seal((uint32_t)k_t_key_id,
+                                     (uint32_t)k_ra8_dfu_enc_flag_ecies_p256 |
+                                       (uint32_t)k_ra8_dfu_enc_flag_dev_only,
+                                     k_golden_d_dev,
+                                     k_golden_fp,
+                                     out_record);
+}
+
+/**
+ * @brief Registered opt-in dev key provider decrypts without OTP, and NULL clears back to default.
+ */
+static void test_registered_dev_key_provider(void)
+{
+  TEST_BEGIN("ra8_dfu_decrypt: registered dev key provider opt-in + reset");
+
+  ra8_dfu_enc_key_reset_host_otp();
+
+  alignas(4)
+    uint8_t slot[k_t_golden_body_len + k_ra8_dfu_enc_envelope_bytes + sizeof(ra8_rot_trailer_t)] =
+      {};
+  build_golden_encrypted_slot(slot);
+
+  const ra8_dfu_enc_key_provider_t* const def = ra8_dfu_enc_key_default_provider();
+  const ra8_dfu_enc_key_provider_t        dev = {
+    .read_rsip = def->read_rsip,
+    .read_otp  = def->read_otp,
+    .read_dev  = read_golden_dev_key,
+    .allow_dev = 1U,
+    .reserved0 = 0U,
+    .reserved1 = 0U,
+    .reserved2 = 0U,
+  };
+
+  TEST_ASSERT_EQ(k_ra8_ok, ra8_dfu_decrypt_set_key_provider(&dev));
+
+  uint8_t  sram_dst[k_t_golden_body_len] = {};
+  uint32_t img_ver                       = 0U;
+  memset(sram_dst, (int)k_t_sentinel, sizeof(sram_dst));
+  TEST_ASSERT_EQ(k_ra8_ok,
+                 ra8_dfu_decrypt_copy_and_verify(slot,
+                                                 (uint32_t)k_t_golden_body_len,
+                                                 sram_dst,
+                                                 sizeof(sram_dst),
+                                                 nullptr,
+                                                 &img_ver));
+  TEST_ASSERT_EQ((uint32_t)k_t_img_version, img_ver);
+  TEST_ASSERT_EQ(0, memcmp(sram_dst, k_golden_plaintext, sizeof(sram_dst)));
+
+  /* Clearing the override restores the immutable default provider (unprovisioned OTP -> fail). */
+  TEST_ASSERT_EQ(k_ra8_ok, ra8_dfu_decrypt_set_key_provider(nullptr));
+  memset(sram_dst, (int)k_t_sentinel, sizeof(sram_dst));
+  TEST_ASSERT_EQ(k_ra8_err_not_found,
+                 ra8_dfu_decrypt_copy_and_verify(slot,
+                                                 (uint32_t)k_t_golden_body_len,
+                                                 sram_dst,
+                                                 sizeof(sram_dst),
+                                                 nullptr,
+                                                 nullptr));
+  TEST_ASSERT(all_bytes_eq(sram_dst, (uint32_t)sizeof(sram_dst), (uint8_t)k_t_zero));
+
+  TEST_END("ra8_dfu_decrypt: registered dev key provider opt-in + reset");
+}
+
 int main(void)
 {
   (void)ra8_psa_crypto_init();
@@ -993,5 +1062,6 @@ int main(void)
   test_unencrypted_plaintext_backward_compat();
   test_python_cross_roundtrip_256b();
   test_guards_and_helpers_mcdc();
+  test_registered_dev_key_provider();
   return 0;
 }

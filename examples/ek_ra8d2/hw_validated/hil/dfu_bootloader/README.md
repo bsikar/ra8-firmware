@@ -124,3 +124,14 @@ and drops to DFU if `ra8_dfu_run_target_valid` rejects the header.
   hanging Slot B (`seq=2`) + initial `boot_state` (`0x020FE000`) and drives
   `ra8_emulator` (`--mode watchdog-reset`, `--mode revert`, `--mode selftest`)
   to verify WDT0 arming, reset via `WDTRF`, try exhaustion, and revert to Slot A.
+- `scripts/encrypted_boot_emu_test.py` builds `dfu_bootloader` with the opt-in
+  non-OTP development decryption key header (`RA8_DFU_ENC_DEV_KEY_HEADER`,
+  `allow_dev == 1`) and drives `ra8_emulator` (`--mode all`, `--mode selftest`)
+  across four end-to-end scenarios: good encrypted signed boot, MRAM ciphertext
+  at rest, wrong-key HMAC rejection with SRAM scrub and DFU drop, and tampered
+  ciphertext `ROT1` rejection with SRAM scrub and DFU drop.
+- `scripts/encrypted_boot_hil_test.py` (also reachable via
+  `scripts/trial_boot_hil_test.py --mode encrypted` or `--mode all`) executes
+  the non-OTP encrypted boot, MRAM ciphertext-at-rest, wrong-key DFU drop, and
+  tampered-ciphertext DFU drop checks on physical EK-RA8D2 hardware through
+  `preflash_guard.sh` and `bench.sh`.

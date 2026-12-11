@@ -436,9 +436,33 @@ def run_selftest() -> None:
 def main() -> int:
     """Parse CLI arguments and run offline selftest or EK-RA8D2 bench verification."""
     repo_root = _find_repo_root()
-    ap = argparse.ArgumentParser(description="Verify dfu_bootloader trial revert on EK-RA8D2 HIL.")
-    ap.add_argument("--mode", choices=("selftest", "hil"), default="selftest")
+    ap = argparse.ArgumentParser(
+        description="Verify dfu_bootloader trial revert and encrypted boot on EK-RA8D2 HIL."
+    )
+    ap.add_argument(
+        "--mode",
+        choices=("selftest", "hil", "encrypted", "all"),
+        default="selftest",
+        help="selftest=offline; hil=trial revert; encrypted=encrypted boot; all=both HIL suites",
+    )
     ap.add_argument("--bootloader", type=Path, help="path to dfu_bootloader.elf")
+    ap.add_argument(
+        "--device-pubkey",
+        type=Path,
+        default=None,
+        help="device P-256 public key (PEM or 65B raw) matching --bootloader in encrypted mode",
+    )
+    ap.add_argument(
+        "--build-dir",
+        type=Path,
+        default=None,
+        help="optional CMake build dir when auto-building dev-key dfu_bootloader",
+    )
+    ap.add_argument(
+        "--build-type",
+        default="RelWithDebInfo",
+        choices=("RelWithDebInfo", "Release"),
+    )
     ap.add_argument("--key", type=Path, default=None, help="optional RoT private PEM key")
     ap.add_argument("--img-version", type=int, default=DEFAULT_IMG_VERSION)
     ap.add_argument("--hil-root", type=Path, default=DEFAULT_HIL_ROOT)
@@ -451,13 +475,27 @@ def main() -> int:
 
     if args.mode == "selftest":
         run_selftest()
+        import encrypted_boot_hil_test as enc_hil  # noqa: PLC0415 -- avoid circular top-level import
+
+        enc_hil.run_selftest(repo_root)
         return 0
 
-    if args.bootloader is None or not args.bootloader.is_file():
-        sys.stderr.write("error: --bootloader <dfu_bootloader.elf> is required for --mode hil\n")
-        return 2
+    if args.mode in ("hil", "all"):
+        if args.bootloader is None or not args.bootloader.is_file():
+            sys.stderr.write(
+                "error: --bootloader <dfu_bootloader.elf> is required for --mode hil/all\n"
+            )
+            return 2
+        run_hil_bench(args, repo_root)
 
-    run_hil_bench(args, repo_root)
+    if args.mode in ("encrypted", "all"):
+        import encrypted_boot_hil_test as enc_hil  # noqa: PLC0415 -- avoid circular top-level import
+
+        enc_args = argparse.Namespace(**vars(args))
+        if args.mode == "all" and args.device_pubkey is None:
+            # Trial-revert --bootloader is normally built without dev key; auto-build dev key ELF.
+            enc_args.bootloader = None
+        enc_hil.run_hil_bench(enc_args, repo_root)
     return 0
 
 
