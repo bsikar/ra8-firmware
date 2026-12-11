@@ -244,7 +244,7 @@ pub const apps = [_]CrossApp{
     .{
         // Persistent key-blob cache store over standalone LevelX NOR.
         .name = "ra8_cache_store_demo",
-        .dir = "examples/ek_ra8d2/hil_needs_revalidation/ra8_cache_store_demo",
+        .dir = "examples/ek_ra8d2/hw_validated/hil/ra8_cache_store_demo",
         .board = "libs/ra8_board_ek_ra8d2",
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{ "ra8_cache_store", "ra8_board_ek_ra8d2" },
