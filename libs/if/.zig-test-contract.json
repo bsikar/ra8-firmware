@@ -48,5 +48,5 @@
     "tests/dma_test.zig",
     "tests/os_contract_test.zig"
   ],
-  "minimum_tests": 116
+  "minimum_tests": 117
 }

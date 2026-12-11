@@ -165,6 +165,18 @@ typedef struct fw_os_sem_s {
 } fw_os_sem_t;
 
 /**
+ * @typedef fw_os_irq_key_t
+ * @brief Opaque interrupt-mask token returned by ::fw_os_irq_lock.
+ *
+ * @details
+ * Holds the caller's prior interrupt posture so nested critical sections
+ * restore the exact mask state that was active before the matching lock.
+ * Callers must treat this value as opaque and hand it back verbatim to
+ * ::fw_os_irq_unlock in LIFO order.
+ */
+typedef uint32_t fw_os_irq_key_t;
+
+/**
  * @struct fw_os_thread_cfg_t
  * @brief Everything the port needs to start a thread.
  *
@@ -309,10 +321,40 @@ ra8_err_t fw_os_sem_take(fw_os_sem_t *sem, uint32_t timeout_ms);
 /**
  * @brief Add one count, waking a waiter if there is one.
  * @param[in,out] sem The semaphore.
- * @return ::k_ra8_ok. Safe from an interrupt handler on every binding;
- *         this is the only call in this header for which that is promised.
+ * @return ::k_ra8_ok. Safe from an interrupt handler on every binding,
+ *         alongside ::fw_os_irq_lock and ::fw_os_irq_unlock.
  */
 ra8_err_t fw_os_sem_give(fw_os_sem_t *sem);
+
+/** @} */
+
+/**
+ * @name MUST: IRQ critical section
+ *
+ * Short, non-blocking mutual exclusion between thread context and interrupt
+ * handlers. Bindings map this onto their architecture or RTOS interrupt mask
+ * primitive rather than a scheduler mutex.
+ * @{
+ */
+
+/**
+ * @brief Mask interrupts on the calling core and capture the previous state.
+ *
+ * @return Opaque posture token to pass back to ::fw_os_irq_unlock. Nesting is
+ *         supported because each caller preserves its own token and unlocks in
+ *         LIFO order: inner unlocks leave interrupts masked while an outer
+ *         critical section remains active. Safe from thread and interrupt
+ *         context on every binding.
+ */
+fw_os_irq_key_t fw_os_irq_lock(void);
+
+/**
+ * @brief Restore the interrupt mask captured by ::fw_os_irq_lock.
+ *
+ * @param[in] key The token returned by the matching ::fw_os_irq_lock call.
+ *                Safe from thread and interrupt context on every binding.
+ */
+void fw_os_irq_unlock(fw_os_irq_key_t key);
 
 /** @} */
 
@@ -415,6 +457,8 @@ static_assert(K_FW_OS_MUTEX_STORAGE_WORDS > 0U,
               "fw_os_caps.h: a mutex control block cannot be zero-sized");
 static_assert(K_FW_OS_SEM_STORAGE_WORDS > 0U,
               "fw_os_caps.h: a semaphore control block cannot be zero-sized");
+static_assert(sizeof(fw_os_irq_key_t) == sizeof(uint32_t),
+              "fw_os_irq_key_t must hold a 32-bit interrupt posture token");
 
 /** @} */
 

@@ -1,0 +1,46 @@
+{
+  "test_roots": [
+    "tests/uart_adapter_test.zig"
+  ],
+  "covered_sources": [
+    "src/err.zig",
+    "src/internal/uart_adapter.zig",
+    "src/uart_ra8_abi.zig",
+    "src/root.zig",
+    "tests/uart_adapter_test.zig"
+  ],
+  "standalone_source_args": {
+    "src/internal/uart_adapter.zig": [
+      "--dep",
+      "err",
+      "-Mroot=src/internal/uart_adapter.zig",
+      "-Merr=src/err.zig"
+    ],
+    "src/uart_ra8_abi.zig": [
+      "--dep",
+      "err",
+      "--dep",
+      "uart_adapter",
+      "-Mroot=src/uart_ra8_abi.zig",
+      "-Merr=src/err.zig",
+      "--dep",
+      "err",
+      "-Muart_adapter=src/internal/uart_adapter.zig"
+    ],
+    "src/root.zig": [
+      "--dep",
+      "uart_ra8_abi",
+      "-Mroot=src/root.zig",
+      "--dep",
+      "err",
+      "--dep",
+      "uart_adapter",
+      "-Muart_ra8_abi=src/uart_ra8_abi.zig",
+      "-Merr=src/err.zig",
+      "--dep",
+      "err",
+      "-Muart_adapter=src/internal/uart_adapter.zig"
+    ]
+  },
+  "minimum_tests": 9
+}

@@ -1,0 +1,46 @@
+{
+  "test_roots": [
+    "tests/spi_adapter_test.zig"
+  ],
+  "covered_sources": [
+    "src/err.zig",
+    "src/internal/spi_adapter.zig",
+    "src/spi_ra8_abi.zig",
+    "src/root.zig",
+    "tests/spi_adapter_test.zig"
+  ],
+  "standalone_source_args": {
+    "src/internal/spi_adapter.zig": [
+      "--dep",
+      "err",
+      "-Mroot=src/internal/spi_adapter.zig",
+      "-Merr=src/err.zig"
+    ],
+    "src/spi_ra8_abi.zig": [
+      "--dep",
+      "err",
+      "--dep",
+      "spi_adapter",
+      "-Mroot=src/spi_ra8_abi.zig",
+      "-Merr=src/err.zig",
+      "--dep",
+      "err",
+      "-Mspi_adapter=src/internal/spi_adapter.zig"
+    ],
+    "src/root.zig": [
+      "--dep",
+      "spi_ra8_abi",
+      "-Mroot=src/root.zig",
+      "--dep",
+      "err",
+      "--dep",
+      "spi_adapter",
+      "-Mspi_ra8_abi=src/spi_ra8_abi.zig",
+      "-Merr=src/err.zig",
+      "--dep",
+      "err",
+      "-Mspi_adapter=src/internal/spi_adapter.zig"
+    ]
+  },
+  "minimum_tests": 8
+}

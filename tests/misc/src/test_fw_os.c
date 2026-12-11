@@ -476,7 +476,68 @@ RA8_INTERNAL static void internal_check_reset(void)
   TEST_ASSERT_EQ(0, fw_os_host_test_thread_count());
   TEST_ASSERT_EQ(0, fw_os_uptime_ms());
   TEST_ASSERT_EQ(0, fw_os_host_test_yield_count());
+  TEST_ASSERT(fw_os_host_test_irq_is_masked() == false);
+  TEST_ASSERT_EQ(0, fw_os_host_test_irq_lock_count());
+  TEST_ASSERT_EQ(0, fw_os_host_test_irq_unlock_count());
   TEST_END("fw_os host binding: reset");
+}
+
+/**
+ * @brief IRQ critical section masks, nests via saved tokens, and restores.
+ *
+ * @return Nothing.
+ *
+ * @pre None.
+ * @post Interrupts are unmasked on exit.
+ * @note Not thread-safe; the host build is single-threaded.
+ * @since 0.1.0
+ */
+RA8_INTERNAL static void internal_check_irq_critical_section(void)
+{
+  TEST_BEGIN("fw_os irq: lock, nested save/restore, re-entrancy");
+  fw_os_host_test_reset();
+
+  TEST_ASSERT(fw_os_host_test_irq_is_masked() == false);
+  TEST_ASSERT_EQ(0, fw_os_host_test_irq_lock_count());
+  TEST_ASSERT_EQ(0, fw_os_host_test_irq_unlock_count());
+
+  /* Single critical section saves unmasked posture and restores it on unlock. */
+  const fw_os_irq_key_t single = fw_os_irq_lock();
+  TEST_ASSERT_EQ(0, single);
+  TEST_ASSERT(fw_os_host_test_irq_is_masked() == true);
+  TEST_ASSERT_EQ(1, fw_os_host_test_irq_lock_count());
+
+  fw_os_irq_unlock(single);
+  TEST_ASSERT(fw_os_host_test_irq_is_masked() == false);
+  TEST_ASSERT_EQ(1, fw_os_host_test_irq_unlock_count());
+
+  /* Nested critical sections keep interrupts masked until the outermost unlock. */
+  const fw_os_irq_key_t outer = fw_os_irq_lock();
+  const fw_os_irq_key_t mid   = fw_os_irq_lock();
+  const fw_os_irq_key_t inner = fw_os_irq_lock();
+  TEST_ASSERT_EQ(0, outer);
+  TEST_ASSERT(mid != 0U);
+  TEST_ASSERT(inner != 0U);
+  TEST_ASSERT(fw_os_host_test_irq_is_masked() == true);
+  TEST_ASSERT_EQ(4, fw_os_host_test_irq_lock_count());
+
+  fw_os_irq_unlock(inner);
+  TEST_ASSERT(fw_os_host_test_irq_is_masked() == true);
+  fw_os_irq_unlock(mid);
+  TEST_ASSERT(fw_os_host_test_irq_is_masked() == true);
+  fw_os_irq_unlock(outer);
+  TEST_ASSERT(fw_os_host_test_irq_is_masked() == false);
+  TEST_ASSERT_EQ(4, fw_os_host_test_irq_unlock_count());
+
+  /* Re-entering after a full unwind behaves identically, and reset clears state. */
+  const fw_os_irq_key_t reenter = fw_os_irq_lock();
+  TEST_ASSERT_EQ(0, reenter);
+  TEST_ASSERT(fw_os_host_test_irq_is_masked() == true);
+  fw_os_host_test_reset();
+  TEST_ASSERT(fw_os_host_test_irq_is_masked() == false);
+  TEST_ASSERT_EQ(0, fw_os_host_test_irq_lock_count());
+  TEST_ASSERT_EQ(0, fw_os_host_test_irq_unlock_count());
+  TEST_END("fw_os irq: lock, nested save/restore, re-entrancy");
 }
 
 int main(void)
@@ -488,6 +549,7 @@ int main(void)
   internal_check_threads();
   internal_check_time();
   internal_check_reset();
+  internal_check_irq_critical_section();
   test_forced_failure_is_one_shot();
   test_forced_failure_hits_only_its_own_call();
   test_forced_failure_changes_no_state();

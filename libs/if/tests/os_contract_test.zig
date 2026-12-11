@@ -54,3 +54,9 @@ test "no-wait is the zero duration and wait-forever tops the millisecond range" 
     try std.testing.expectEqual(0, os.K_FW_OS_NO_WAIT);
     try std.testing.expectEqual(std.math.maxInt(u32), os.K_FW_OS_WAIT_FOREVER);
 }
+
+test "irq critical section exposes a 32-bit key and lock/unlock declarations" {
+    try std.testing.expectEqual(@sizeOf(u32), @sizeOf(os.fw_os_irq_key_t));
+    try std.testing.expect(@hasDecl(os, "fw_os_irq_lock"));
+    try std.testing.expect(@hasDecl(os, "fw_os_irq_unlock"));
+}

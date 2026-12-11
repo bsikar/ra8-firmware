@@ -1,0 +1,46 @@
+{
+  "test_roots": [
+    "tests/i2c_adapter_test.zig"
+  ],
+  "covered_sources": [
+    "src/err.zig",
+    "src/internal/i2c_adapter.zig",
+    "src/i2c_ra8_abi.zig",
+    "src/root.zig",
+    "tests/i2c_adapter_test.zig"
+  ],
+  "standalone_source_args": {
+    "src/internal/i2c_adapter.zig": [
+      "--dep",
+      "err",
+      "-Mroot=src/internal/i2c_adapter.zig",
+      "-Merr=src/err.zig"
+    ],
+    "src/i2c_ra8_abi.zig": [
+      "--dep",
+      "err",
+      "--dep",
+      "i2c_adapter",
+      "-Mroot=src/i2c_ra8_abi.zig",
+      "-Merr=src/err.zig",
+      "--dep",
+      "err",
+      "-Mi2c_adapter=src/internal/i2c_adapter.zig"
+    ],
+    "src/root.zig": [
+      "--dep",
+      "i2c_ra8_abi",
+      "-Mroot=src/root.zig",
+      "--dep",
+      "err",
+      "--dep",
+      "i2c_adapter",
+      "-Mi2c_ra8_abi=src/i2c_ra8_abi.zig",
+      "-Merr=src/err.zig",
+      "--dep",
+      "err",
+      "-Mi2c_adapter=src/internal/i2c_adapter.zig"
+    ]
+  },
+  "minimum_tests": 8
+}

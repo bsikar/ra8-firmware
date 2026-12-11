@@ -189,6 +189,42 @@ uint32_t fw_os_host_test_thread_count(void);
  */
 uint32_t fw_os_host_test_yield_count(void);
 
+/**
+ * @brief Report whether the simulated interrupt mask is currently set.
+ *
+ * @return True while inside an active ::fw_os_irq_lock critical section.
+ *
+ * @pre None.
+ * @post Binding state is unchanged.
+ * @note Not thread-safe; the host build is single-threaded.
+ * @since 0.1.0
+ */
+bool fw_os_host_test_irq_is_masked(void);
+
+/**
+ * @brief How many times ::fw_os_irq_lock has been called since the reset.
+ *
+ * @return Lock call count since the last ::fw_os_host_test_reset.
+ *
+ * @pre None.
+ * @post Binding state is unchanged.
+ * @note Not thread-safe; the host build is single-threaded.
+ * @since 0.1.0
+ */
+uint32_t fw_os_host_test_irq_lock_count(void);
+
+/**
+ * @brief How many times ::fw_os_irq_unlock has been called since the reset.
+ *
+ * @return Unlock call count since the last ::fw_os_host_test_reset.
+ *
+ * @pre None.
+ * @post Binding state is unchanged.
+ * @note Not thread-safe; the host build is single-threaded.
+ * @since 0.1.0
+ */
+uint32_t fw_os_host_test_irq_unlock_count(void);
+
 #ifdef __cplusplus
 }
 #endif

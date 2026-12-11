@@ -1,0 +1,46 @@
+{
+  "test_roots": [
+    "tests/rng_adapter_test.zig"
+  ],
+  "covered_sources": [
+    "src/err.zig",
+    "src/internal/rng_adapter.zig",
+    "src/rng_ra8_abi.zig",
+    "src/root.zig",
+    "tests/rng_adapter_test.zig"
+  ],
+  "standalone_source_args": {
+    "src/internal/rng_adapter.zig": [
+      "--dep",
+      "err",
+      "-Mroot=src/internal/rng_adapter.zig",
+      "-Merr=src/err.zig"
+    ],
+    "src/rng_ra8_abi.zig": [
+      "--dep",
+      "err",
+      "--dep",
+      "rng_adapter",
+      "-Mroot=src/rng_ra8_abi.zig",
+      "-Merr=src/err.zig",
+      "--dep",
+      "err",
+      "-Mrng_adapter=src/internal/rng_adapter.zig"
+    ],
+    "src/root.zig": [
+      "--dep",
+      "rng_ra8_abi",
+      "-Mroot=src/root.zig",
+      "--dep",
+      "err",
+      "--dep",
+      "rng_adapter",
+      "-Mrng_ra8_abi=src/rng_ra8_abi.zig",
+      "-Merr=src/err.zig",
+      "--dep",
+      "err",
+      "-Mrng_adapter=src/internal/rng_adapter.zig"
+    ]
+  },
+  "minimum_tests": 8
+}
