@@ -38,11 +38,14 @@ typedef enum : uint32_t {
  * @brief Fixture sizes and seed values for the NPU driver tests.
  */
 typedef enum : uint32_t {
-  k_test_npu_cmd_bytes        = 256U, /**< Fake command-stream length.      */
-  k_test_npu_arena_bytes      = 64U,  /**< Fake tensor-arena length.        */
-  k_test_npu_region_count     = 3U,   /**< Regions programmed by the job.   */
-  k_test_npu_too_many_regions = 9U,   /**< One past k_ra8_npu_region_count. */
-  k_test_npu_addr_hi_shift    = 32U,  /**< uint64 address -> high 32 bits.  */
+  k_test_npu_cmd_bytes        = 256U,        /**< Fake command-stream length.      */
+  k_test_npu_arena_bytes      = 64U,         /**< Fake tensor-arena length.        */
+  k_test_npu_region_count     = 3U,          /**< Regions programmed by the job.   */
+  k_test_npu_too_many_regions = 9U,          /**< One past k_ra8_npu_region_count. */
+  k_test_npu_addr_hi_shift    = 32U,         /**< uint64 address -> high 32 bits.  */
+  k_test_npu_cfg_u55_256      = 0x00003008U, /**< Sample U55-256 NPU_CONFIG word.  */
+  k_test_npu_prot_sample      = 0x00000002U, /**< Sample NPU_PROT non-secure bit.  */
+  k_test_npu_qread_sample     = 0x00000128U, /**< Sample QREAD byte offset.        */
   k_test_npu_addr_lo_mask =
     (1ULL << k_test_npu_addr_hi_shift) - 1U, /**< Low word: addr & this == LO reg. */
 } ra8_npu_test_const_t;
@@ -115,6 +118,9 @@ static void test_uninitialized_rejects(void)
   TEST_ASSERT_EQ(k_ra8_err_not_initialized, ra8_npu_submit(&job));
   TEST_ASSERT_EQ(k_ra8_err_not_initialized, ra8_npu_run());
   TEST_ASSERT_EQ(k_ra8_err_not_initialized, ra8_npu_read_id(&id));
+  TEST_ASSERT_EQ(k_ra8_err_not_initialized, ra8_npu_read_config(&id));
+  TEST_ASSERT_EQ(k_ra8_err_not_initialized, ra8_npu_read_prot(&id));
+  TEST_ASSERT_EQ(k_ra8_err_not_initialized, ra8_npu_read_qread(&id));
   TEST_ASSERT_EQ(k_ra8_err_not_initialized, ra8_npu_poll(&done));
   TEST_ASSERT_EQ(k_ra8_err_not_initialized, ra8_npu_irq_arm());
   TEST_ASSERT_EQ(k_ra8_err_not_initialized, ra8_npu_wait_irq());
@@ -128,14 +134,32 @@ static void test_uninitialized_rejects(void)
  */
 static void test_init_ungates_and_reads_id(void)
 {
-  TEST_BEGIN("npu init ungates + id readable");
+  TEST_BEGIN("npu init ungates + id/config/prot/qread readable");
   npu_prep();
 
   uint32_t id = k_t_id_unset;
+  TEST_ASSERT_EQ(k_ra8_err_null_ptr, ra8_npu_read_id(nullptr));
+  TEST_ASSERT_EQ(k_ra8_err_null_ptr, ra8_npu_read_config(nullptr));
+  TEST_ASSERT_EQ(k_ra8_err_null_ptr, ra8_npu_read_prot(nullptr));
+  TEST_ASSERT_EQ(k_ra8_err_null_ptr, ra8_npu_read_qread(nullptr));
+
   TEST_ASSERT_EQ(k_ra8_ok, ra8_npu_read_id(&id));
   /* After a host reset the ID register reads back the zeroed backing store. */
   TEST_ASSERT_EQ(0U, id);
-  TEST_END("npu init ungates + id readable");
+
+  uint32_t cfg                       = k_t_id_unset;
+  uint32_t prot                      = k_t_id_unset;
+  uint32_t qread                     = k_t_id_unset;
+  *ra8_npu_reg(k_ra8_npu_off_config) = (uint32_t)k_test_npu_cfg_u55_256;
+  *ra8_npu_reg(k_ra8_npu_off_prot)   = (uint32_t)k_test_npu_prot_sample;
+  *ra8_npu_reg(k_ra8_npu_off_qread)  = (uint32_t)k_test_npu_qread_sample;
+  TEST_ASSERT_EQ(k_ra8_ok, ra8_npu_read_config(&cfg));
+  TEST_ASSERT_EQ(k_ra8_ok, ra8_npu_read_prot(&prot));
+  TEST_ASSERT_EQ(k_ra8_ok, ra8_npu_read_qread(&qread));
+  TEST_ASSERT_EQ((uint32_t)k_test_npu_cfg_u55_256, cfg);
+  TEST_ASSERT_EQ((uint32_t)k_test_npu_prot_sample, prot);
+  TEST_ASSERT_EQ((uint32_t)k_test_npu_qread_sample, qread);
+  TEST_END("npu init ungates + id/config/prot/qread readable");
 }
 
 /**

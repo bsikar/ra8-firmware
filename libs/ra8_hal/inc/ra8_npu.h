@@ -213,6 +213,79 @@ typedef struct {
 [[nodiscard]] ra8_err_t ra8_npu_read_id(uint32_t* out_id);
 
 /**
+ * @brief Read the Ethos-U55 NPU_CONFIG (build-time MAC / SHRAM) register.
+ *
+ * @details Hardware-configuration probe encoding MACs per cycle, command-stream
+ *          version, and internal SHRAM size.
+ *
+ * @param[out] out_config On success, the raw 32-bit NPU_CONFIG value.
+ *
+ * @return `ra8_err_t` error code.
+ * @retval k_ra8_ok `*out_config` holds the NPU_CONFIG value.
+ * @retval k_ra8_err_null_ptr `out_config` was nullptr.
+ * @retval k_ra8_err_not_initialized `ra8_npu_init()` had not run.
+ *
+ * @pre `out_config` is non-NULL.
+ * @pre `ra8_npu_init()` previously succeeded.
+ * @post On success `*out_config` holds the register value.
+ * @post No hardware state is modified.
+ *
+ * @note Not thread-safe.
+ * @see ra8_npu_read_id
+ * @since 0.1.0
+ */
+[[nodiscard]] ra8_err_t ra8_npu_read_config(uint32_t* out_config);
+
+/**
+ * @brief Read the Ethos-U55 NPU_PROT (active privilege / security) register.
+ *
+ * @details Reports the privilege and security levels latched by the most recent
+ *          `NPU_RESET` sequence.
+ *
+ * @param[out] out_prot On success, the raw 32-bit NPU_PROT value.
+ *
+ * @return `ra8_err_t` error code.
+ * @retval k_ra8_ok `*out_prot` holds the NPU_PROT value.
+ * @retval k_ra8_err_null_ptr `out_prot` was nullptr.
+ * @retval k_ra8_err_not_initialized `ra8_npu_init()` had not run.
+ *
+ * @pre `out_prot` is non-NULL.
+ * @pre `ra8_npu_init()` previously succeeded.
+ * @post On success `*out_prot` holds the register value.
+ * @post No hardware state is modified.
+ *
+ * @note Not thread-safe.
+ * @see ra8_npu_reset
+ * @since 0.1.0
+ */
+[[nodiscard]] ra8_err_t ra8_npu_read_prot(uint32_t* out_prot);
+
+/**
+ * @brief Read the Ethos-U55 QREAD (command-stream byte offset) register.
+ *
+ * @details Returns the current byte offset consumed from the programmed command
+ *          queue (`QBASE`..`QBASE + QSIZE`). Resets to 0 on reset or submit and
+ *          advances to the consumed stream length when a Vela job finishes.
+ *
+ * @param[out] out_qread On success, the raw 32-bit QREAD byte offset.
+ *
+ * @return `ra8_err_t` error code.
+ * @retval k_ra8_ok `*out_qread` holds the QREAD value.
+ * @retval k_ra8_err_null_ptr `out_qread` was nullptr.
+ * @retval k_ra8_err_not_initialized `ra8_npu_init()` had not run.
+ *
+ * @pre `out_qread` is non-NULL.
+ * @pre `ra8_npu_init()` previously succeeded.
+ * @post On success `*out_qread` holds the register value.
+ * @post No hardware state is modified.
+ *
+ * @note Not thread-safe.
+ * @see ra8_npu_submit
+ * @since 0.1.0
+ */
+[[nodiscard]] ra8_err_t ra8_npu_read_qread(uint32_t* out_qread);
+
+/**
  * @brief Program the command queue and tensor region base pointers for a job.
  *
  * @details

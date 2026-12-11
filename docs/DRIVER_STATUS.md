@@ -54,7 +54,7 @@ with no tests and no apps is exactly the gap this page exists to make visible.
 | `ra8_cache` | 0 | 1 | 11 | 3 | 9 |
 | `ra8_canfd` | 0 | 1 | 18 | 11 | 4 |
 | `ra8_ceu` | 1 | 3 | 27 | 4 | 0 |
-| `ra8_cgc` | 2 | 1 | 12 | 20 | 57 |
+| `ra8_cgc` | 2 | 1 | 12 | 20 | 58 |
 | `ra8_cnecc` | 0 | 1 | 25 | 4 | 0 |
 | `ra8_crc` | 0 | 1 | 8 | 3 | 1 |
 | `ra8_dac_b` | 0 | 1 | 12 | 3 | 2 |
@@ -94,7 +94,7 @@ with no tests and no apps is exactly the gap this page exists to make visible.
 | `ra8_mipi_phy` | 2 | 4 | 40 | 4 | 0 |
 | `ra8_mpc` | 0 | 1 | 7 | 1 | 2 |
 | `ra8_mstp` | 0 | 1 | 5 | 161 | 6 |
-| `ra8_npu` | 2 | 5 | 23 | 3 | 3 |
+| `ra8_npu` | 2 | 5 | 26 | 3 | 4 |
 | `ra8_ofs` | 0 | 1 | 0 | 0 | 0 |
 | `ra8_pcntr` | 0 | 1 | 2 | 1 | 2 |
 | `ra8_pdg` | 0 | 1 | 23 | 2 | 1 |

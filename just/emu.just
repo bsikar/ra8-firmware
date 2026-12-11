@@ -13,6 +13,7 @@ default:
     @echo ""
     @echo "COMMANDS:"
     @echo "  just apps::emulator::run <app>         Build an app and run it on the emulator (headless)"
+    @echo "  just apps::emulator::smoke_ra8p1       Build and run RA8P1 NPU + MVE smoke suite (--part ra8p1)"
     @echo "  just apps::emulator::serve [app]       Start ra8_emulator serve for the Angular workbench"
     @echo "  just apps::emulator::profile <app>     Profile an app and write folded stacks"
     @echo "  just apps::emulator::list              List all apps capable of being emulated"
@@ -96,3 +97,7 @@ profile app="ereader_ui":
     mkdir -p build
     tools/ra8_emulator/zig-out/bin/ra8_emulator "$app_dir/build/$app_name.elf" --profile --profile-folded "build/$app_name.folded"
     echo "folded profile: build/$app_name.folded"
+
+# Build and run the RA8P1 Ethos-U55 + Helium/MVE smoke suite under --part ra8p1
+smoke_ra8p1:
+    /bin/bash -p scripts/emu/smoke.sh --target ra8p1
