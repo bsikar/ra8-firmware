@@ -48,6 +48,7 @@
 #include "ra8_gfx.h"
 #include "ra8_isr.h"
 #include "ra8_mstp.h"
+#include "ra8_sdramc.h"
 #include "ra8_time.h"
 #include "rabook_fixture.h"
 #include "rabook_gray8_fixture.h"
@@ -191,7 +192,13 @@ static uint32_t erb_render_all(uint32_t* out_hash)
   return pages;
 }
 
-/** @brief Bring up clocks/MSTP/time + the SCI8 console; halt on failure. */
+/** @brief Bring up clocks/MSTP/time, SCI8 console, and SDRAM; halt on failure.
+ *
+ * @details `ra8_stbtt_malloc` places the 96 KiB stb_truetype glyph-scratch
+ *          arena in `.sdram_data` (`0x68000000`), so external SDRAM must be
+ *          enabled via `ra8_sdramc_init()` before `reflow_render_page()`
+ *          rasterises glyphs.
+ */
 static void erb_setup_or_halt(void)
 {
   const ra8_board_bringup_cfg_t bringup_cfg = {
@@ -199,6 +206,9 @@ static void erb_setup_or_halt(void)
   };
   ra8_board_bringup_out_t bringup_out = {};
   if (ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) {
+    erb_panic_halt(k_msg_fail, (uint32_t)sizeof(k_msg_fail) - 1U);
+  }
+  if (ra8_sdramc_init() != k_ra8_ok) {
     erb_panic_halt(k_msg_fail, (uint32_t)sizeof(k_msg_fail) - 1U);
   }
 }
