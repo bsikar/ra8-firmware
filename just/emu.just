@@ -43,7 +43,7 @@ search keyword="":
     "{{ just_executable() }}" apps::example::search "{{ keyword }}"
 
 # Build an app and run it on the emulator (headless; workbench server is apps::emulator::serve)
-run app="ereader_ui":
+run app="ereader_ui" build_type="RelWithDebInfo":
     #!/usr/bin/env bash
     set -euo pipefail
     "{{ just_executable() }}" apps::emulator::build_emu
@@ -52,7 +52,7 @@ run app="ereader_ui":
     if [ "$app_name" = "ra8d2-ereader" ]; then
         dir="apps/board/stand_alone/ereader"
         build_dir="$dir/build-emu"
-        cmake -S "$dir" -B "$build_dir" -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-ra8d2.cmake -DCMAKE_BUILD_TYPE=Debug -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+        cmake -S "$dir" -B "$build_dir" -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-ra8d2.cmake -DCMAKE_BUILD_TYPE="{{ build_type }}" -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
         cmake --build "$build_dir" -j
         tools/ra8_emulator/zig-out/bin/ra8_emulator "$build_dir/ra8d2-ereader.elf" --ns "$build_dir/ra8d2-ereader_ns.elf"
     elif [ "$app_name" = "dualcore_mailbox" ]; then
@@ -65,7 +65,7 @@ run app="ereader_ui":
         tools/ra8_emulator/zig-out/bin/ra8_emulator "$dir/build/tz_threadx_demo.elf" --ns "$dir/build/tz_threadx_demo_ns.elf"
     else
         dir="$(python3 scripts/dev/ra8_apps.py dir "{{ app }}")"
-        "{{ just_executable() }}" apps::build "{{ app }}"
+        "{{ just_executable() }}" apps::build "{{ app }}" "{{ build_type }}"
         tools/ra8_emulator/zig-out/bin/ra8_emulator "$dir/build/$app_name.elf"
     fi
 
