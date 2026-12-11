@@ -66,6 +66,10 @@ pub const Accel = extern struct {
     ctx: ?*anyopaque = null,
 };
 
+comptime {
+    std.debug.assert(@sizeOf(Accel) == @sizeOf(usize) * 4);
+}
+
 var s_accel: Accel = .{};
 
 /// The active clip box as a value.

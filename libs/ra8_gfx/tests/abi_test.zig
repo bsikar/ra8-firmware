@@ -679,6 +679,78 @@ test "blit_gray4_zoom takes the per-pixel path on a non-RGB565 surface" {
     try std.testing.expectEqual(impl.grayToColor(0xCC), s.at(1, 0));
 }
 
+// ---------------------------------------------------------------------------
+// Opt-in hardware-acceleration hook (ra8_gfx_set_accel)
+// ---------------------------------------------------------------------------
+
+const AccelSpy = struct {
+    fills: u32 = 0,
+    gray_blits: u32 = 0,
+    blits: u32 = 0,
+    fail_next: bool = false,
+};
+
+fn spyFill(ctx: ?*anyopaque, _: i32, _: i32, _: u16, _: u16, _: u32) callconv(.c) u16 {
+    const spy: *AccelSpy = @ptrCast(@alignCast(ctx.?));
+    spy.fills += 1;
+    return if (spy.fail_next) impl.err.invalid_arg else impl.err.ok;
+}
+
+fn spyBlitGray8(ctx: ?*anyopaque, _: [*]const u8, _: u16, _: u16, _: i32, _: i32, _: i32, _: i32, _: i32, _: i32) callconv(.c) u16 {
+    const spy: *AccelSpy = @ptrCast(@alignCast(ctx.?));
+    spy.gray_blits += 1;
+    return if (spy.fail_next) impl.err.invalid_arg else impl.err.ok;
+}
+
+fn spyBlit(ctx: ?*anyopaque, _: *const anyopaque, _: u16, _: u16, _: u8, _: i32, _: i32, _: i32, _: i32, _: i32, _: i32) callconv(.c) u16 {
+    const spy: *AccelSpy = @ptrCast(@alignCast(ctx.?));
+    spy.blits += 1;
+    return if (spy.fail_next) impl.err.invalid_arg else impl.err.ok;
+}
+
+test "ra8_gfx_set_accel refuses before init and dispatches RGB565 fills and blits" {
+    unbind();
+    var spy = AccelSpy{};
+    const hooks = abi.Accel{
+        .fill_rect = spyFill,
+        .blit_gray8 = spyBlitGray8,
+        .blit = spyBlit,
+        .ctx = &spy,
+    };
+    try std.testing.expectEqual(impl.err.not_initialized, abi.ra8_gfx_set_accel(&hooks));
+
+    var s = Surface{};
+    s.bind(16, 8, impl.format.rgb565);
+    try std.testing.expectEqual(impl.err.ok, abi.ra8_gfx_set_accel(&hooks));
+
+    try std.testing.expectEqual(impl.err.ok, abi.ra8_gfx_clear(0x00FF_FFFF));
+    try std.testing.expectEqual(impl.err.ok, abi.ra8_gfx_rect(0, 0, 4, 4, 0x0011_2233, cBool(true)));
+    try std.testing.expectEqual(impl.err.ok, abi.ra8_gfx_line(0, 2, 7, 2, 0x00AA_AAAA));
+    try std.testing.expectEqual(impl.err.ok, abi.ra8_gfx_line(3, 0, 3, 5, 0x00AA_AAAA));
+    try std.testing.expectEqual(@as(u32, 4), spy.fills);
+
+    const g = [_]u8{ 0x80, 0x90 };
+    try std.testing.expectEqual(impl.err.ok, abi.ra8_gfx_blit_gray8(&g, 2, 1, 0, 0));
+    try std.testing.expectEqual(@as(u32, 1), spy.gray_blits);
+
+    const rgb = [_]u8{ 0xFF, 0x00, 0x00 };
+    try std.testing.expectEqual(impl.err.ok, abi.ra8_gfx_blit(&rgb, 1, 1, impl.format.rgb888, 1, 1));
+    try std.testing.expectEqual(@as(u32, 1), spy.blits);
+
+    // Non-ok callback return transparently falls back to software pixels.
+    spy.fail_next = true;
+    try std.testing.expectEqual(impl.err.ok, abi.ra8_gfx_clear(0x00FF_FFFF));
+    try std.testing.expectEqual(@as(u32, 5), spy.fills);
+    try std.testing.expectEqual(@as(usize, 16 * 8), s.nonZeroCount());
+
+    // Detaching or deinitializing clears hooks cleanly.
+    spy.fail_next = false;
+    try std.testing.expectEqual(impl.err.ok, abi.ra8_gfx_set_accel(null));
+    try std.testing.expectEqual(impl.err.ok, abi.ra8_gfx_clear(0));
+    try std.testing.expectEqual(@as(u32, 5), spy.fills);
+    try std.testing.expectEqual(impl.err.ok, abi.ra8_gfx_deinit());
+}
+
 test "blit_gray4_zoom reads the odd nibble of the last byte of an odd-width row" {
     var s = Surface{};
     s.bind(16, 8, impl.format.rgb565);
