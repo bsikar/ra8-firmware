@@ -1,5 +1,5 @@
 /**
- * @file examples/ek_ra8d2/hil_needs_revalidation/rsip_sha256_kat/src/main.c
+ * @file examples/ek_ra8d2/hw_validated/hil/rsip_sha256_kat/src/main.c
  * @brief On-silicon RSIP backend qualification and FIPS 180-4 known-answer test
  *
  * @par Tag
@@ -47,8 +47,8 @@
 
 /** @brief Demo tunables. */
 typedef enum : uint32_t {
-  k_kat_baud       = 115200U, /**< Kat baud. */
-  k_kat_period_ms  = 1000U,   /**< Kat period ms. */
+  k_kat_baud       = 115200U, /**< Kat baud.                 */
+  k_kat_period_ms  = 1000U,   /**< Kat period ms.            */
   k_kat_trng_bytes = 32U,     /**< TRNG probe buffer length. */
 } kat_const_t;
 

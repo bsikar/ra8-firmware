@@ -1,5 +1,5 @@
 /**
- * @file examples/ek_ra8d2/hil_needs_revalidation/psa_crypto_hil/src/psa_kat_shim.c
+ * @file examples/ek_ra8d2/hw_validated/hil/psa_crypto_hil/src/psa_kat_shim.c
  * @brief TEST-ONLY platform shims for the tf-psa-crypto software backend.
  *
  * @par Tag

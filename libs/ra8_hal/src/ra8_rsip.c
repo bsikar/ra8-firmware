@@ -64,7 +64,7 @@
  * register I/O path is NON-FUNCTIONAL on silicon: verified on the EK-RA8D2, the
  * RSIP registers read all-zero, writes do not stick, and ra8_rsip_sha256 returns
  * k_ra8_err_hw_timeout with a zero digest (see
- * examples/ek_ra8d2/hil_needs_revalidation/rsip_sha256_kat). Renesas drives the RSIP through
+ * examples/ek_ra8d2/hw_validated/hil/rsip_sha256_kat). Renesas drives the RSIP through
  * FSP's opaque procedural "primitive" sequences, not registers. Until that FSP
  * driver is ported, the software SHA-256 is the ONLY working backend, so it is
  * enabled unconditionally. The register-sequence model is retained (never
@@ -461,7 +461,7 @@ typedef enum : uint32_t {
   k_ra8_rsip_sw_rotr_7           = 7U,  k_ra8_rsip_sw_rotr_10 = 10U, k_ra8_rsip_sw_rotr_11 = 11U,
   k_ra8_rsip_sw_rotr_13          = 13U, k_ra8_rsip_sw_rotr_17 = 17U, k_ra8_rsip_sw_rotr_18 = 18U,
   k_ra8_rsip_sw_rotr_19          = 19U, k_ra8_rsip_sw_rotr_22 = 22U, k_ra8_rsip_sw_rotr_25 = 25U,
-  k_ra8_rsip_sw_word_bits        = 32U,   /**< Word width in bits.           */
+  k_ra8_rsip_sw_word_bits        = 32U,   /**< Word width in bits. */
 } ra8_rsip_sw_sha256_t;
 
 /* 32-bit right-rotate -- see surrounding code and HUM citations. */

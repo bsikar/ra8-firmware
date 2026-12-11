@@ -133,6 +133,11 @@ class RealRepoConfigTests(unittest.TestCase):
             "ra8_box_pair_rs",
             "rtt_log_demo",
             "threadx_netx_tcp_echo",
+            "epub_parse",
+            "mem_subsystem",
+            "pdg_delay_demo",
+            "psa_crypto_hil",
+            "rsip_sha256_kat",
         ):
             _expect(
                 f"examples/ek_ra8d2/hw_validated/hil/{included_name}" in ek_ids,
@@ -142,7 +147,7 @@ class RealRepoConfigTests(unittest.TestCase):
             "examples/ek_ra8d2/hw_validated/hil/ereader_rabook" not in ek_ids,
             "ereader_rabook should remain excluded due to EIL vs silicon CRC divergence",
         )
-        _expect_eq(len(ek_cases), 125)
+        _expect_eq(len(ek_cases), 130)
 
         ereader_ui = next(c for c in ek_cases if c["id"].endswith("/ereader_ui"))
         _expect_eq(ereader_ui["seconds"], 4)
