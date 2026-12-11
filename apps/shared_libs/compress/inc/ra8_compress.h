@@ -51,6 +51,28 @@ typedef enum : uint32_t {
 } ra8_compress_const_t;
 
 /**
+ * @brief Return the compiled library's minimum compressor scratch size in bytes.
+ *
+ * @details Exposes the exact `sizeof(tdefl_compressor)` that the linked
+ *          compression ABI validates against on the current target architecture
+ *          (32-bit ARM vs 64-bit host). Callers and unit tests can cross-check
+ *          this value against ::k_ra8_compress_scratch_bytes to verify ABI
+ *          layout parity across compilation units.
+ *
+ * @return Minimum required scratch buffer size in bytes.
+ *
+ * @pre None (pure constant query).
+ * @pre The compression library is linked for the same target ABI as the caller.
+ * @post Returns a non-zero byte count equal to `sizeof(tdefl_compressor)`.
+ * @post No memory or shared state is read or modified.
+ *
+ * @note Reentrant and thread-safe; performs no I/O or allocation.
+ *
+ * @since 0.1.0
+ */
+[[nodiscard]] uint32_t ra8_compress_scratch_size(void);
+
+/**
  * @brief Raw-DEFLATE compress `src` into `out`.
  *
  * @param[in]  src         Bytes to compress.

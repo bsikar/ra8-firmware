@@ -104,10 +104,17 @@ test "jof_work_bytes refuses out-of-range geometry" {
 
 test "jof_work_bytes matches the C working-set composition" {
     // w = h = tile_w = tile_h = 64: jpeg_set = 131072 + 64*16*3 = 134144;
-    // png_set = 8376 + 65536 + 4096 + 3*64*4 + 2 = 78778, so dec_set = 134144;
+    // png_set = sizeof(tinfl) + 65536 + 4096 + 3*64*4 + 2 < 134144, so dec_set = 134144;
     // band = stage = 64*64*4 = 16384; cmp = 16384 + 2048 + 256 = 18688;
-    // index = 1*1*8 = 8; dfl = 319352; slack = 128 -> 505088.
-    try std.testing.expectEqual(@as(u32, 505088), jof_work_bytes(64, 64, 64, 64));
+    // index = 1*1*8 = 8; dfl = sizeof(tdefl_compressor); slack = 128.
+    const dfl: u32 = @sizeOf(jof_h.tdefl_compressor);
+    const want: u32 = 134144 + 16384 + 16384 + 18688 + 8 + dfl + 128;
+    try std.testing.expectEqual(want, jof_work_bytes(64, 64, 64, 64));
+    if (@sizeOf(usize) == 8) {
+        try std.testing.expectEqual(@as(u32, 505088), want);
+    } else if (@sizeOf(usize) == 4) {
+        try std.testing.expectEqual(@as(u32, 505032), want);
+    }
     try std.testing.expect(jof_work_bytes(1024, 1024, 128, 128) > 0);
 }
 

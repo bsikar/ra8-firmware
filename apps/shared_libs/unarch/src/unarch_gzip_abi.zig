@@ -12,8 +12,8 @@
 //! the vendored miniz tinfl core (SOUP, stays C): tinfl_decompress and
 //! mz_crc32 are externs resolved against the miniz the consumers already
 //! link, the same seam pattern the jof port established. The inflator is
-//! held as a byte-exact block pinned to miniz's tinfl_decompressor size
-//! (8376 bytes, the size the jof seam asserts); tinfl_init is an inline
+//! held as a byte-exact block derived from miniz's tinfl_decompressor layout
+//! (8376 bytes on 64-bit, 8364 bytes on 32-bit ARM); tinfl_init is an inline
 //! that only clears m_state, so a zeroed block is the fresh init.
 
 const std = @import("std");
@@ -54,13 +54,51 @@ extern fn ra8_decomp_budget_charge_output(b: ?*Budget, in_pos: u64, out_bytes: u
 
 // ---- miniz seam (vendored miniz; the consumers link it) -------------------
 //
-// tinfl_decompressor is held as an aligned byte block pinned to miniz's
-// size (8376, the jof seam's assert); the C side owns the real layout and
-// this file only feeds it whole to tinfl_decompress. miniz flags/statuses
-// pinned from the vendored miniz.h enum: TINFL_FLAG_HAS_MORE_INPUT 2,
+// tinfl_decompressor is sized from a target-exact mirror of miniz.h's
+// `struct tinfl_decompressor_tag` (8376 bytes on 64-bit, 8364 bytes on 32-bit
+// ARM). The C side owns the runtime fields and this file hands the whole
+// aligned block to tinfl_decompress. miniz flags/statuses pinned from the
+// vendored miniz.h enum: TINFL_FLAG_HAS_MORE_INPUT 2,
 // TINFL_FLAG_USING_NON_WRAPPING_OUTPUT_BUF 4, TINFL_STATUS_FAILED.. -4,
 // NEEDS_MORE_INPUT 1, HAS_MORE_OUTPUT 2, DONE 0. MZ_CRC32_INIT is 0.
-const k_gz_tinfl_size: usize = 8376;
+const tinfl_bit_buf_t = if (@sizeOf(usize) == 8) u64 else u32;
+const TinflDecompressor = extern struct {
+    m_state: u32,
+    m_num_bits: u32,
+    m_zhdr0: u32,
+    m_zhdr1: u32,
+    m_z_adler32: u32,
+    m_final: u32,
+    m_type: u32,
+    m_check_adler32: u32,
+    m_dist: u32,
+    m_counter: u32,
+    m_num_extra: u32,
+    m_table_sizes: [3]u32,
+    m_bit_buf: tinfl_bit_buf_t,
+    m_dist_from_out_buf_start: usize,
+    m_look_up: [3][1024]i16,
+    m_tree_0: [576]i16,
+    m_tree_1: [64]i16,
+    m_tree_2: [38]i16,
+    m_code_size_0: [288]u8,
+    m_code_size_1: [32]u8,
+    m_code_size_2: [19]u8,
+    m_raw_header: [4]u8,
+    m_len_codes: [457]u8,
+};
+
+pub const k_gz_tinfl_size: usize = @sizeOf(TinflDecompressor);
+
+comptime {
+    if (@sizeOf(usize) == 8) {
+        if (k_gz_tinfl_size != 8376) @compileError("64-bit tinfl_decompressor size mismatch");
+    } else if (@sizeOf(usize) == 4) {
+        if (k_gz_tinfl_size != 8364) @compileError("32-bit tinfl_decompressor size mismatch");
+    } else {
+        @compileError("unsupported pointer width for tinfl_decompressor");
+    }
+}
 
 var s_gz_inflator: [k_gz_tinfl_size]u8 align(8) = std.mem.zeroes([k_gz_tinfl_size]u8);
 

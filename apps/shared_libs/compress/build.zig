@@ -117,8 +117,33 @@ pub fn build(b: *std.Build) void {
     vfs_test_module.addCSourceFile(.{ .file = b.path("teststub/vfs_compress_test_stubs.c"), .flags = &.{"-std=c23"} });
     const vfs_test = b.addTest(.{ .root_module = vfs_test_module });
     const run_vfs_test = b.addRunArtifact(vfs_test);
+
+    const compress_test_under = b.createModule(.{
+        .root_source_file = b.path("src/ra8_compress_abi.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    const compress_test_module = b.createModule(.{
+        .root_source_file = b.path("tests/compress_abi_test.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    compress_test_module.addImport("compress", compress_test_under);
+    compress_test_module.addCSourceFile(.{
+        .file = b.path("teststub/compress_size_probe.c"),
+        .flags = &.{"-std=c23"},
+    });
+    compress_test_module.addIncludePath(b.path("../third_party/miniz"));
+    const compress_test = b.addTest(.{ .root_module = compress_test_module });
+    if (target.result.os.tag != .freestanding) {
+        compress_test.root_module.linkLibrary(miniz_lib);
+        compress_test.root_module.link_libc = true;
+    }
+    const run_compress_test = b.addRunArtifact(compress_test);
+
     const vfs_test_step = b.step("test", "Run package tests");
     vfs_test_step.dependOn(&run_vfs_test.step);
+    vfs_test_step.dependOn(&run_compress_test.step);
     vfs_test_step.dependOn(&miniz_lib.step);
     vfs_test_step.dependOn(&miniz_archive_lib.step);
     vfs_test_step.dependOn(&miniz_host_lib.step);

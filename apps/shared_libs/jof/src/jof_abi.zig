@@ -1496,11 +1496,22 @@ pub export fn priv_jof_bump_take(bump: [*c]jof_h.jof_bump_t, len: usize) callcon
     return @ptrCast(bump.*.base + aligned);
 }
 
-/// Sizes pinned from the vendored miniz the C TUs compile. jof_produce.c
-/// carries static asserts on both, so a miniz bump fails the C build until
-/// this port's constants move with it.
-const k_jof_tinfl_size: u64 = 8376;
-const k_jof_tdefl_size: u64 = 319352;
+/// Sizes derived from the target-translated vendored miniz struct layouts so
+/// 32-bit ARM (8364 / 319296) and 64-bit hosts (8376 / 319352) stay exact.
+const k_jof_tinfl_size: u64 = @sizeOf(jof_h.struct_tinfl_decompressor_tag);
+const k_jof_tdefl_size: u64 = @sizeOf(jof_h.tdefl_compressor);
+
+comptime {
+    if (@sizeOf(usize) == 8) {
+        if (k_jof_tinfl_size != 8376) @compileError("64-bit tinfl_decompressor size mismatch");
+        if (k_jof_tdefl_size != 319_352) @compileError("64-bit tdefl_compressor size mismatch");
+    } else if (@sizeOf(usize) == 4) {
+        if (k_jof_tinfl_size != 8364) @compileError("32-bit tinfl_decompressor size mismatch");
+        if (k_jof_tdefl_size != 319_296) @compileError("32-bit tdefl_compressor size mismatch");
+    } else {
+        @compileError("unsupported pointer width for miniz structs");
+    }
+}
 /// libs/ra8_jpeg/inc/ra8_jpeg_sw.h stream constants.
 const k_jof_jpeg_stream_min_window: u64 = 131072;
 const k_jof_jpeg_stream_mcu_rows_max: u64 = 16;
@@ -1967,9 +1978,8 @@ const ra8_jpeg_sw_geom_fn = ?*const fn (ctx: ?*anyopaque, width: u16, height: u1
 /// JPEG stripe sink type (ra8_jpeg_sw.h): same shape as the PNG row hook.
 const ra8_jpeg_sw_rows_fn = ?*const fn (ctx: ?*anyopaque, px: [*c]const u8, width: u16, y0: u16, nrows: u16, channels: u8) callconv(.c) jof_h.ra8_err_t;
 
-/// sizeof(tdefl_compressor), the zero-heap ra8_compress scratch (pinned by
-/// the static asserts jof_produce.c carried).
-const k_ra8_compress_scratch_bytes: u32 = 319352;
+/// sizeof(tdefl_compressor), the zero-heap ra8_compress scratch for this target.
+const k_ra8_compress_scratch_bytes: u32 = @sizeOf(jof_h.tdefl_compressor);
 
 /// JPEG SOI marker bytes, file-local consts in the retired jof_produce.c.
 const k_jof_sniff_bytes: usize = 12; // jof_produce.c file-local: magic bytes pulled up front (WebP needs 12).
