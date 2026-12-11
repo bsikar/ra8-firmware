@@ -12,14 +12,17 @@
  * single cycle. This demo drives a GPT PWM output, then exercises the full
  * safe-shutoff cycle every second:
  *
- *   1. RUN     -- GPT0 runs in saw-wave PWM; POEGG.ST (output-disable STATE) is
- *                 clear, so the GPT outputs are driven.
+ *   1. RUN     -- GPT0 runs in saw-wave PWM; POEGGA.SSF (software output-disable
+ *                 request) is clear, so the GPT outputs are driven.
  *   2. SHUTOFF -- assert the software-stop request (``ra8_poeg_trigger_stop``,
- *                 POEGG.SSF = 1). The block latches POEGG.ST = 1 and the GPT
- *                 outputs go high-impedance. Verified by reading ST back.
+ *                 POEGGA.SSF = 1). Per HUM Ch 21.3.5 p 875, setting SSF = 1
+ *                 disables GPT outputs for group A (high-impedance); verified by
+ *                 reading SSF back. (Note: POEGGA.ST bit 16 is the filtered
+ *                 GTETRGA external pin input level per HUM Ch 21.2.1 p 873, not
+ *                 a derived output-disable state flag.)
  *   3. RE-ENABLE - clear the request (``ra8_poeg_clear_status`` of SSF). With no
- *                 request left, POEGG.ST returns to 0 and the outputs are driven
- *                 again. Verified by reading ST back.
+ *                 request left (HUM Ch 21.3.6 p 875), POEGGA.SSF returns to 0
+ *                 and the outputs are driven again. Verified by reading SSF back.
  *
  * The GPT COUNTER keeps advancing across the shutoff (POEG gates the output
  * pins, not the counter), so the demo also samples GTCNT before and after the
@@ -205,13 +208,13 @@ RA8_INTERNAL static void internal_poeg_demo_setup_or_halt(void)
 }
 
 /**
- * @brief Arm POEG group 0 to accept an output-disable request.
+ * @brief Arm POEG group 0 for deterministic software output-disable control.
  *
  * @details
- * Enables the external GTETRG fault-input path (``enable_pin``) so a real over-
- * current comparator wired to the POEG pin would trip the shutoff on silicon;
- * the demo itself drives the deterministic software trigger. No output-short /
- * oscillation-stop sources are armed.
+ * Ungates POEG group A (MSTPD14) with external pin / output-short /
+ * oscillation-stop detectors disabled so an un-wired GTETRGA pin on a bare
+ * EK-RA8D2 cannot latch PIDF while exercising software stop via POEGGA.SSF
+ * (HUM Ch 21.2.1 p 872-873, Ch 21.3.5 p 875).
  *
  * @return ``ra8_err_t`` from ``ra8_poeg_init``.
  * @retval k_ra8_ok POEG group 0 powered and armed.
@@ -219,7 +222,7 @@ RA8_INTERNAL static void internal_poeg_demo_setup_or_halt(void)
  * @pre ``ra8_mstp_init`` succeeded.
  * @pre IRQs masked or single-threaded init.
  * @post POEG group 0 MSTP reference is held.
- * @post POEGG.PIDE reflects the enabled external-input path.
+ * @post POEGGA starts clean with no spurious external fault latches.
  *
  * @par MC/DC:
  * Single decision ``ra8_poeg_init != ok`` at the call site -- 2 vectors
@@ -230,7 +233,7 @@ RA8_INTERNAL static void internal_poeg_demo_setup_or_halt(void)
 [[nodiscard]] RA8_INTERNAL static ra8_err_t internal_poeg_demo_arm_poeg(void)
 {
   const ra8_poeg_cfg_t cfg = {
-    .enable_pin      = true,
+    .enable_pin      = false,
     .enable_ioc      = false,
     .enable_osc_stop = false,
     .invert_input    = false,
@@ -245,10 +248,10 @@ RA8_INTERNAL static void internal_poeg_demo_setup_or_halt(void)
  *                    cycle behaved AND the PWM counter advanced.
  *
  * @details
- * Samples GTCNT, asserts the POEG software stop (SSF), confirms the derived
- * output-disable STATE flag (POEGG.ST) latched high (outputs high-impedance),
- * holds the shutoff for ``k_poeg_demo_settle_ms`` while the counter keeps
- * running, clears the request, confirms ST returned to 0 (outputs re-enabled),
+ * Samples GTCNT, asserts the POEG software stop (POEGGA.SSF, HUM Ch 21.3.5
+ * p 875), confirms SSF latched high, holds the shutoff for
+ * ``k_poeg_demo_settle_ms`` while the counter keeps running, clears SSF
+ * (HUM Ch 21.3.6 p 875), confirms SSF returned to 0 (outputs re-enabled),
  * then re-samples GTCNT. Healthy iff the shutoff latched, the re-enable
  * cleared it, AND GTCNT advanced across the hold.
  *
@@ -280,7 +283,8 @@ RA8_INTERNAL static void internal_poeg_demo_setup_or_halt(void)
     return rd0;
   }
 
-  /* SHUTOFF: assert the software output-disable request and read ST back. */
+  /* SHUTOFF: assert the software output-disable request (POEGGA.SSF,
+   * HUM Ch 21.2.1 p 873 & Ch 21.3.5 p 875) and read SSF back. */
   const ra8_err_t terr = ra8_poeg_trigger_stop((uint8_t)k_poeg_demo_group);
   if (terr != k_ra8_ok) {
     return terr;
@@ -291,12 +295,12 @@ RA8_INTERNAL static void internal_poeg_demo_setup_or_halt(void)
     return serr;
   }
   g_poeg_last_status    = asserted;
-  const uint8_t shutoff = ((asserted & (uint32_t)k_ra8_poeg_status_st) != 0U) ? 1U : 0U;
+  const uint8_t shutoff = ((asserted & (uint32_t)k_ra8_poeg_status_ssf) != 0U) ? 1U : 0U;
 
   /* Hold the shutoff briefly; the GPT counter keeps advancing meanwhile. */
   ra8_delay_ms((uint32_t)k_poeg_demo_settle_ms);
 
-  /* RE-ENABLE: clear the request and confirm ST fell back to 0. */
+  /* RE-ENABLE: clear SSF (HUM Ch 21.3.6 p 875) and confirm it fell back to 0. */
   const ra8_err_t cerr =
     ra8_poeg_clear_status((uint8_t)k_poeg_demo_group, (uint32_t)k_ra8_poeg_status_ssf);
   if (cerr != k_ra8_ok) {
@@ -307,7 +311,7 @@ RA8_INTERNAL static void internal_poeg_demo_setup_or_halt(void)
   if (cs != k_ra8_ok) {
     return cs;
   }
-  const uint8_t reenabled = ((cleared & (uint32_t)k_ra8_poeg_status_st) == 0U) ? 1U : 0U;
+  const uint8_t reenabled = ((cleared & (uint32_t)k_ra8_poeg_status_ssf) == 0U) ? 1U : 0U;
 
   /* RUN confirm: the PWM counter must have advanced across the hold. */
   uint32_t        after = 0U;
