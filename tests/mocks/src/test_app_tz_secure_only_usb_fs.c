@@ -3,16 +3,16 @@
  * @brief Integration test: secure-world-only USB CDC ACM bring-up
  *
  * @details
- * Mirrors test_app_usb_cdc_echo.c. The production app at
- * examples/ek_ra8d2/hw_validated/manual/tz_secure_only_usb_fs/src/main.c is a copy of usb_cdc_echo
- * with every TrustZone artifact stripped (no SAU programming, no NSC
+ * Mirrors test_app_threadx_usbx_cdc_demo.c. The production app at
+ * examples/ek_ra8d2/hw_validated/manual/tz_secure_only_usb_fs/src/main.c is a copy of
+ * threadx_usbx_cdc_demo with every TrustZone artifact stripped (no SAU programming, no NSC
  * veneer page, no NS_MRAM/NS_SRAM placeholders, RA8_TRUSTZONE_ENABLE
  * forced OFF). The runtime call sequence (CGC + PFS + LED + ra8_usb_pal)
  * is unchanged, so this test exercises the exact same module surface
  * under mocked MMIO. Neither USBX nor ThreadX is linked into the host
  * test build.
  *
- * Modeled flow (identical to usb_cdc_echo):
+ * Modeled flow (identical to threadx_usbx_cdc_demo):
  *   1. ra8_pfs_route_peripheral for the four USB-FS pins.
  *   2. ra8_board_led_init(LED1).
  *   3. ra8_usb_pal_init(speed=fs).

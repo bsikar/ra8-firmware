@@ -31,7 +31,7 @@ firmware as Software Of Unknown Provenance (SOUP).
 
 - USB device stack used by
   `examples/ek_ra8d2/hw_validated/manual/threadx_usbx_cdc_demo`,
-  `usb_cdc_echo`, `usb_hid_device`, `usb_msc_device`, `usb_host_keyboard`,
+  `usb_hid_device`, `usb_msc_device`, `usb_host_keyboard`,
   `usb_host_msc_browse`, and the `usb_selftest_*` self-loop suite. The two
   `usb_host_*` apps drive the first-party polled host driver
   (`ra8_usb_host_*` / `ra8_usb_hmsc`), not USBX: no USBX host class is

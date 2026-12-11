@@ -613,7 +613,7 @@ static VOID demo_worker(ULONG arg)
 VOID tx_application_define(VOID* first_unused_memory)
 {
   static CHAR s_semaphore_name[] = "cdc_active";
-  static CHAR s_thread_name[]    = "usb_cdc_echo";
+  static CHAR s_thread_name[]    = "usbx_cdc_demo";
 
   (void)first_unused_memory;
   (void)tx_semaphore_create(&s_cdc_active_sem, s_semaphore_name, 0U);

@@ -7,7 +7,8 @@ device because USBX's chapter-9 state machine answers SETUP packets through that
 bridge. Every byte received on bulk-OUT is echoed back and LED1 toggles per
 byte, so typing at the far end produces a visible blink pattern.
 
-`usb_cdc_echo` is the same echo test through the same stack.
+`usb_cdc_echo` is the bare-metal counterpart built directly on the first-party
+`ra8_usb_cdc` class layer without ThreadX or USBX.
 
 It is manual because the verdict is at the other end of the cable: a PC has to
 open the enumerated serial port, type into it, and see the bytes come back. Two
