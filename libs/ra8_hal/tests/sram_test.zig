@@ -12,18 +12,31 @@ const Fake = struct {
     log: [64]Write = undefined,
     n: usize = 0,
     fills: usize = 0,
+    dmbs: usize = 0,
+    flushes: usize = 0,
     esr: u16 = 0,
     mem: u64 = 0x5A,
     ear: u32 = 0,
+    syndrome: u32 = 0xDEAD_BE00,
 
+    pub fn read8(_: *Fake, _: usize) u8 {
+        return 0;
+    }
     pub fn read16(self: *Fake, _: usize) u16 {
         return self.esr;
     }
-    pub fn read32(self: *Fake, _: usize) u32 {
+    pub fn read32(self: *Fake, a: usize) u32 {
+        if (a >= sram.reg.data_base) return self.syndrome;
         return self.ear;
     }
     pub fn read64(self: *Fake, _: usize) u64 {
         return self.mem;
+    }
+    pub fn dmb(self: *Fake) void {
+        self.dmbs += 1;
+    }
+    pub fn flushLine(self: *Fake, _: usize) void {
+        self.flushes += 1;
     }
     fn rec(self: *Fake, a: usize, v: u64) void {
         if (self.n < self.log.len) self.log[self.n] = .{ .a = a, .v = v };
@@ -115,13 +128,15 @@ test "zero init fills the bank in 64-bit words between ECC on and off" {
     try std.testing.expectEqual(@as(u64, 0x00), f.log[4].v);
 }
 
-test "self test flips the syndrome and checks the slot bit" {
-    var f = Fake{ .esr = 0x0002 };
+test "self test flips the syndrome with barriers and checks the slot bit" {
+    var f = Fake{ .esr = 0x0002, .syndrome = 0xDEAD_BE54 };
     try std.testing.expect(sram.selfTest(&f, 0, 0x40, true));
     try std.testing.expectEqual(@as(u64, 0x08), f.log[1].v);
     try std.testing.expectEqual(@as(u64, 0x80), f.log[5].v);
-    try std.testing.expectEqual(@as(u64, 0x03), f.log[7].v);
+    try std.testing.expectEqual(@as(u64, 0x54 ^ 0x03), f.log[7].v);
     try std.testing.expectEqual(@as(u64, 0x1C), f.log[9].v);
+    try std.testing.expect(f.dmbs >= 7);
+    try std.testing.expectEqual(@as(usize, 4), f.flushes);
     var g = Fake{ .esr = 0x0002 };
     try std.testing.expect(!sram.selfTest(&g, 0, 0x40, false));
 }
