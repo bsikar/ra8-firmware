@@ -71,8 +71,10 @@
 #include "ra8_usb_desc.h"
 #include "ra8_wdt.h"
 #ifdef RA8_ENABLE_ROOT_OF_TRUST
+#include "dfu_decrypt_crypto.h"
 #include "mbedtls/memory_buffer_alloc.h"
 #include "ra8_dfu_antirollback.h"
+#include "ra8_dfu_decrypt.h"
 #include "ra8_dfu_enc_key.h"
 #include "ra8_psa_crypto.h"
 #include "ra8_rot.h"
@@ -558,14 +560,27 @@ static void blc_commit_confirmed_slot_floor(void)
       !ra8_dfu_run_target_valid(hdr.entry, hdr.img_len)) {
     return;
   }
-  const uintptr_t   base    = ra8_dfu_slot_base(slot);
-  const void* const trailer = ra8_rot_trailer_after((const void*)base, hdr.img_len);
-  if (trailer == nullptr ||
-      ra8_rot_verify_image((const uint8_t*)base, hdr.img_len, trailer) != k_ra8_ok) {
+  const uintptr_t base    = ra8_dfu_slot_base(slot);
+  const uint32_t  enc_max = (uint32_t)k_ra8_dfu_img_max - (uint32_t)k_ra8_dfu_enc_envelope_bytes -
+                            (uint32_t)sizeof(ra8_rot_trailer_t);
+  if ((ra8_dfu_enc_classify_image((const void*)base, hdr.img_len) ==
+       k_ra8_dfu_img_kind_encrypted) &&
+      (hdr.img_len > enc_max)) {
     return;
   }
-  (void)ra8_rot_antirollback_verify(ra8_rot_antirollback_default_store(),
-                                    ra8_rot_trailer_image_version(trailer));
+  uint8_t* const  run_buf = (uint8_t*)(uintptr_t)k_ra8_dfu_run_base;
+  uint32_t        img_ver = 0U;
+  const ra8_err_t dec_err = ra8_dfu_decrypt_copy_and_verify((const void*)base,
+                                                            hdr.img_len,
+                                                            run_buf,
+                                                            hdr.img_len,
+                                                            nullptr,
+                                                            &img_ver);
+  /* Always scrub transient plaintext out of SRAM before entering DFU. */
+  ra8_dfu_decrypt_zeroize(run_buf, hdr.img_len);
+  if (dec_err == k_ra8_ok) {
+    (void)ra8_rot_antirollback_verify(ra8_rot_antirollback_default_store(), img_ver);
+  }
 }
 #endif
 
@@ -906,6 +921,9 @@ static void blc_setup_or_halt(void)
    * an unverified image. */
   mbedtls_memory_buffer_alloc_init(s_blc_psa_heap, sizeof(s_blc_psa_heap));
   if (ra8_psa_crypto_init() != k_ra8_ok) {
+    blc_panic_halt();
+  }
+  if (blc_decrypt_crypto_attach() != k_ra8_ok) {
     blc_panic_halt();
   }
 #endif

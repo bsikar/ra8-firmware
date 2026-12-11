@@ -2,17 +2,21 @@
   "test_roots": [
     "tests/rot_test.zig",
     "tests/antirollback_test.zig",
-    "tests/enc_key_test.zig"
+    "tests/enc_key_test.zig",
+    "tests/dfu_decrypt_test.zig"
   ],
   "covered_sources": [
     "src/antirollback_abi.zig",
+    "src/dfu_decrypt_abi.zig",
     "src/enc_key_abi.zig",
     "src/internal/antirollback.zig",
+    "src/internal/dfu_decrypt.zig",
     "src/internal/enc_key.zig",
     "src/internal/rot.zig",
     "src/root.zig",
     "src/rot_abi.zig",
     "tests/antirollback_test.zig",
+    "tests/dfu_decrypt_test.zig",
     "tests/enc_key_test.zig",
     "tests/rot_test.zig"
   ],
@@ -22,6 +26,21 @@
       "antirollback",
       "-Mroot=src/antirollback_abi.zig",
       "-Mantirollback=src/internal/antirollback.zig"
+    ],
+    "src/internal/dfu_decrypt.zig": [
+      "--dep",
+      "enc_key",
+      "-Mroot=src/internal/dfu_decrypt.zig",
+      "-Menc_key=src/internal/enc_key.zig"
+    ],
+    "src/dfu_decrypt_abi.zig": [
+      "--dep",
+      "dfu_decrypt",
+      "-Mroot=src/dfu_decrypt_abi.zig",
+      "--dep",
+      "enc_key",
+      "-Mdfu_decrypt=src/internal/dfu_decrypt.zig",
+      "-Menc_key=src/internal/enc_key.zig"
     ],
     "src/enc_key_abi.zig": [
       "--dep",
@@ -36,6 +55,8 @@
       "antirollback_abi",
       "--dep",
       "enc_key_abi",
+      "--dep",
+      "dfu_decrypt_abi",
       "-Mroot=src/root.zig",
       "--dep",
       "rot",
@@ -46,9 +67,15 @@
       "--dep",
       "enc_key",
       "-Menc_key_abi=src/enc_key_abi.zig",
+      "--dep",
+      "dfu_decrypt",
+      "-Mdfu_decrypt_abi=src/dfu_decrypt_abi.zig",
       "-Mrot=src/internal/rot.zig",
       "-Mantirollback=src/internal/antirollback.zig",
-      "-Menc_key=src/internal/enc_key.zig"
+      "-Menc_key=src/internal/enc_key.zig",
+      "--dep",
+      "enc_key",
+      "-Mdfu_decrypt=src/internal/dfu_decrypt.zig"
     ],
     "src/rot_abi.zig": [
       "--dep",
@@ -57,5 +84,5 @@
       "-Mrot=src/internal/rot.zig"
     ]
   },
-  "minimum_tests": 23
+  "minimum_tests": 29
 }

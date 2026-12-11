@@ -34,13 +34,16 @@ export fn ra8_dfu_launch_unverified(src: usize, img_len: u32, entry: u32) void {
     if (off_target) return;
 
     const words = img_len / @sizeOf(u32);
-    const source: []const volatile u32 = @as([*]const volatile u32, @ptrFromInt(src))[0..words];
     const run: []volatile u32 = @as([*]volatile u32, @ptrFromInt(image.layout.run_base))[0..words];
 
     asm volatile ("cpsid i" ::: .{ .memory = true });
     // Bounded by img_len, which `mayCopy` has already held to
     // `image.layout.img_max`: a statically bounded copy, NASA Rule 2.
-    for (run, source) |*word, value| word.* = value;
+    // Skip the copy when decrypt-on-copy already populated the SRAM run base.
+    if (src != image.layout.run_base) {
+        const source: []const volatile u32 = @as([*]const volatile u32, @ptrFromInt(src))[0..words];
+        for (run, source) |*word, value| word.* = value;
+    }
     asm volatile ("dsb 0xF" ::: .{ .memory = true }); // stores reach SRAM before the fetch
 
     const initial_sp = run[0];
