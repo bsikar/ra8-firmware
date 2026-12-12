@@ -57,7 +57,7 @@ smoke_verdict_import_reader() {
     return 0
   fi
   iout="$("$emu" "$elf" --sd "$book_sd_image" --console --until "$want" \
-    --instructions 40000000 </dev/null 2>&1 || true)"
+    --instructions 80000000 </dev/null 2>&1 || true)"
   if grep -qE "$SMOKE_ANY_FAULT_RE" <<<"$iout"; then
     echo "FAULT (during EPUB import)"
     fail=1

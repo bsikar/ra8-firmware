@@ -37,6 +37,7 @@
 #include "ra8_gfx.h"
 #include "ra8_isr.h"
 #include "ra8_mstp.h"
+#include "ra8_sdramc.h"
 #include "ra8_time.h"
 #include "reflow.h"
 
@@ -276,12 +277,14 @@ RA8_INTERNAL static uint32_t internal_rc_render_all(uint32_t* out_hash)
 }
 
 /**
- * @brief Bring up clocks, module-stop control, timekeeping, and the console.
- * @details Initializes dependencies in order, derives CPUCLK0 for SysTick, and
- *          routes any failure through the permanent diagnostic halt path.
+ * @brief Bring up clocks, module-stop control, timekeeping, console, and SDRAM.
+ * @details Initializes dependencies in order, derives CPUCLK0 for SysTick,
+ *          enables external SDRAM (`ra8_stbtt_malloc` places the 96 KiB
+ *          stb_truetype glyph-scratch arena in `.sdram_data` at `0x68000000`),
+ *          and routes any failure through the permanent diagnostic halt path.
  * @pre Core reset initialization has completed and peripheral registers are accessible.
  * @pre Configurable interrupts remain globally masked.
- * @post On success the timebase and board UART console are ready.
+ * @post On success the timebase, board UART console, and external SDRAM are ready.
  * @post On failure the initialization banner is emitted and control never returns.
  * @note The caller enables global interrupts only after this helper succeeds.
  * @since 0.1.0
@@ -293,6 +296,9 @@ RA8_INTERNAL static void internal_rc_setup_or_halt(void)
   };
   ra8_board_bringup_out_t bringup_out = {};
   if (ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) {
+    internal_rc_panic_halt(s_msg_fail, (uint32_t)sizeof(s_msg_fail) - 1U);
+  }
+  if (ra8_sdramc_init() != k_ra8_ok) {
     internal_rc_panic_halt(s_msg_fail, (uint32_t)sizeof(s_msg_fail) - 1U);
   }
 }

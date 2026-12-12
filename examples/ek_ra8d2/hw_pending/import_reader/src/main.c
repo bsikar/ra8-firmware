@@ -68,6 +68,7 @@
 #include "ra8_log.h"
 #include "ra8_rabook_pipeline.h"
 #include "ra8_sdmmc_spi.h"
+#include "ra8_sdramc.h"
 #include "ra8_time.h"
 #include "ra8_vmem.h"
 #include "rabook_compile.h"
@@ -302,12 +303,13 @@ static void imp_panic(const char* stage)
  */
 
 /**
- * @brief Bring up CGC + SysTick + console SCI; panic on failure.
+ * @brief Bring up CGC + SysTick + console SCI + external SDRAM; panic on failure.
  * @param[out] out_pclka_hz Cached PCLKA rate (Hz) for the SD transport factory.
  * @return Nothing (panic-halts on failure).
  * @pre Reset_Handler initialised .data/.bss.
  * @pre @p out_pclka_hz is writable.
- * @post On success the console prints and `*out_pclka_hz` holds the PCLKA rate.
+ * @post On success the console prints, `.sdram_data` arenas are live, and
+ *       `*out_pclka_hz` holds the PCLKA rate.
  * @post On any failure the CPU is parked after a FAIL diagnostic.
  * @note Not thread-safe; call once from the single-threaded init path.
  * @since 0.1.0
@@ -319,6 +321,9 @@ static void imp_setup_or_halt(uint32_t* out_pclka_hz)
   ra8_board_bringup_out_t       bringup_out = {};
   if (ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) {
     imp_panic("bringup");
+  }
+  if (ra8_sdramc_init() != k_ra8_ok) {
+    imp_panic("sdram");
   }
   const fw_clock_module_t clk_sci = {.kind  = k_fw_clock_module_uart,
                                      .index = (uint8_t)k_ra8_board_clock_uart_pmod2};

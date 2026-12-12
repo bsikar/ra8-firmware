@@ -60,6 +60,7 @@
 #include "ra8_isr.h"
 #include "ra8_log.h"
 #include "ra8_lpm.h"
+#include "ra8_sdramc.h"
 
 /** @brief Base of the embedded M33 image / its vector table (MRAM_CPU1). */
 extern uint32_t g_ra8_ls_cpu1_mram_start;
@@ -918,6 +919,11 @@ void main(void)
     ra8_log_info("M85", "IPC wake arm failed -- page-turn WFI falls back to bounded poll");
   }
   m85_lpm_configure();
+
+  if (ra8_sdramc_init() != k_ra8_ok) {
+    ra8_log_info("M85", "sdramc_init FAILED -- halting");
+    park_forever();
+  }
 
   ra8_log_info("M85", "releasing Cortex-M33 secondary core ...");
   const ra8_err_t err = ra8_cpu1_release(&g_ra8_ls_cpu1_mram_start, &g_ra8_ls_cpu1_stack_top);
