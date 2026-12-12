@@ -1,0 +1,22 @@
+.{
+    .name = "ereader_ui",
+    .stack_bytes = 4400,
+    .description = "E-reader device chrome (ra8_box + ra8_gfx) for RA8D2",
+    .libs = .{
+        "ra8_app",
+        "ra8_widget",
+        "ra8_batt",
+        "ra8_gfx",
+        "ra8_ui",
+        "ra8_keyboard",
+        "ra8_box",
+        "ra8_display_pal",
+        "reflow",
+        "zoom",
+        "ra8_sdfont",
+        "ra8_sdmmc_spi",
+        "ra8_fs",
+        "ra8_io_bus",
+    },
+    .local = .{ .baked_font = true },
+}

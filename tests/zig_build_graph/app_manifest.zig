@@ -148,6 +148,7 @@ pub fn parseZon(
 }
 
 pub fn renderZon(allocator: std.mem.Allocator, manifest: Manifest) ![]u8 {
+    @setEvalBranchQuota(10000);
     var aw: std.Io.Writer.Allocating = .init(allocator);
     defer aw.deinit();
     try std.zon.stringify.serialize(manifest, .{

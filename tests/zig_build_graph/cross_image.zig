@@ -673,7 +673,11 @@ pub fn addCrossAppWithExtra(
     for (cross_sources.crossBootZigUnits(b, app)) |unit| {
         objects.append(b.allocator, zigBootObject(b, app, unit, arm_target, app_globals.configuration.zig_optimize)) catch @panic("OOM");
     }
-    for (app_sources.items) |source| {
+    const baked_font_c: ?std.Build.LazyPath = if (app.local.baked_font) app_local.addLiterataLatin1C(b) else null;
+    const total_units = app_sources.items.len + @as(usize, if (baked_font_c != null) 1 else 0);
+    for (0..total_units) |idx| {
+        const is_baked = idx == app_sources.items.len;
+        const source = if (is_baked) "ra8_font_literata_latin1.c" else app_sources.items[idx];
         const compile = if (tools.compiler_launcher) |launcher|
             b.addSystemCommand(&.{ launcher, tools.gcc })
         else
@@ -691,25 +695,15 @@ pub fn addCrossAppWithExtra(
         compile.addArgs(vendored_arm.definesForLibraries(app.libraries));
         compile.addArgs(local_defines);
         if (app.local.ns_memory_map) compile.addArgs(ns_memory_map_defines);
-        // A SOURCE-scope define, so it lands after every target-scope one and
-        // on these units alone: OFF_TARGET_LIBS is the only rule here that
-        // compiles one executable at two preprocessor views.
-        if (cross_sources.isOffTargetSource(app, source)) compile.addArg(cross_sources.off_target_define);
+        if (!is_baked and cross_sources.isOffTargetSource(app, source)) compile.addArg(cross_sources.off_target_define);
         compile.addArgs(armWarningFlags(b.allocator, app));
         compile.addArgs(&arm_target_dialect_flags);
-        compile.addArgs(app_local.suppressionsFor(app.local, source));
-        compile.addArgs(vendored_arm.compileOptionsFor(source));
-        if (app.trust_zone) compile.addArg(arm_flags.trust_zone.cmse);
-        // Prefixed directory args, not bare -I strings: this both spells the
-        // include flag and declares the directory as an input of the step, so
-        // editing a header actually invalidates the cached object.
-        for (include_dirs.items) |include_dir| {
-            compile.addPrefixedDirectoryArg("-I", pkg_path.lazy(b, include_dir));
+        if (!is_baked) {
+            compile.addArgs(app_local.suppressionsFor(app.local, source));
+            compile.addArgs(vendored_arm.compileOptionsFor(source));
         }
-        // After every -I, and -isystem rather than -I: the vendor headers are
-        // not held to the app's -Werror bar, and putting them on the ordinary
-        // include path would fail the app's own compile on the middleware's
-        // diagnostics.
+        if (app.trust_zone) compile.addArg(arm_flags.trust_zone.cmse);
+        for (include_dirs.items) |include_dir| compile.addPrefixedDirectoryArg("-I", pkg_path.lazy(b, include_dir));
         for (middleware_system_dirs) |include_dir| {
             compile.addArg("-isystem");
             compile.addDirectoryArg(pkg_path.lazy(b, include_dir));
@@ -719,10 +713,9 @@ pub fn addCrossAppWithExtra(
             compile.addDirectoryArg(pkg_path.lazy(b, include_dir));
         }
         compile.addArg("-c");
-        compile.addFileArg(pkg_path.lazy(b, source));
+        if (is_baked) compile.addFileArg(baked_font_c.?) else compile.addFileArg(pkg_path.lazy(b, source));
         compile.addArg("-o");
-        const object_name = b.fmt("{s}.o", .{std.fs.path.basename(source)});
-        objects.append(b.allocator, compile.addOutputFileArg(object_name)) catch @panic("OOM");
+        objects.append(b.allocator, compile.addOutputFileArg(b.fmt("{s}.o", .{std.fs.path.basename(source)}))) catch @panic("OOM");
     }
 
     // A dual-core app's second image is built first and linked in as an
@@ -883,24 +876,15 @@ pub fn addCrossAppWithExtra(
         // (RA8FW-832), the NS image's HAL view at the IDAU alias; the option
         // is only passed to libraries that declare it, which today is ra8_hal
         // alone, so the other dependencies keep their default archives.
-        const ns_archives = b.allocator.alloc(std.Build.LazyPath, image.zig_libraries.len) catch @panic("OOM");
-        for (image.zig_libraries, 0..) |library, index| {
-            const ns_alias = index < image.zig_libraries_ns_alias.len and image.zig_libraries_ns_alias[index];
-            const dependency = if (ns_alias)
-                b.dependency(library, .{
-                    .target = arm_target,
-                    .optimize = app_globals.configuration.zig_optimize,
-                    .periph_ns_alias = true,
-                })
-            else
-                b.dependency(library, .{
-                    .target = arm_target,
-                    .optimize = app_globals.configuration.zig_optimize,
-                });
-            ns_archives[index] = dependency.artifact(library).getEmittedBin();
+        ctx.library_archives = ns_image.resolveArchives(b, image, arm_target, app_globals.configuration.zig_optimize);
+        var ns_mw_tc = cross_build.middlewareToolchain(tools, app_globals, global_defines);
+        if (image.middleware_compile_options.len != 0) {
+            var c_flags: std.ArrayList([]const u8) = .empty;
+            c_flags.appendSlice(b.allocator, ns_mw_tc.c_flags) catch @panic("OOM");
+            c_flags.appendSlice(b.allocator, image.middleware_compile_options) catch @panic("OOM");
+            ns_mw_tc.c_flags = c_flags.items;
         }
-        ctx.library_archives = ns_archives;
-        ctx.middleware_archive = middleware.add(b, ctx.middleware, cross_build.middlewareToolchain(tools, app_globals, global_defines));
+        ctx.middleware_archive = middleware.add(b, ctx.middleware, ns_mw_tc);
         ctx.implib = implib;
         ctx.secure_elf = elf;
         ctx.merge_tool = ns_image.mergeTool(b);

@@ -1,0 +1,10 @@
+.{
+    .name = "ereader_table",
+    .stack_bytes = 16384,
+    .description = "Headless <table> grid layout -> glyph-geometry hash over UART (table layout HIL)",
+    .libs = .{
+        "ra8_gfx",
+        "reflow",
+        "ra8_board_ek_ra8d2",
+    },
+}

@@ -1,0 +1,11 @@
+.{
+    .name = "ereader_rabook",
+    .stack_bytes = 16384,
+    .description = "Headless load + render of a compiled .rabook, small to large (HIL gate)",
+    .libs = .{
+        "ra8_gfx",
+        "reflow",
+        "book",
+        "ra8_board_ek_ra8d2",
+    },
+}

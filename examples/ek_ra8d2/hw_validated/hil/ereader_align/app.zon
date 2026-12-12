@@ -1,0 +1,10 @@
+.{
+    .name = "ereader_align",
+    .stack_bytes = 16384,
+    .description = "Headless text-align/justify layout -> glyph-geometry hash over UART (text-align/justify HIL)",
+    .libs = .{
+        "ra8_gfx",
+        "reflow",
+        "ra8_board_ek_ra8d2",
+    },
+}

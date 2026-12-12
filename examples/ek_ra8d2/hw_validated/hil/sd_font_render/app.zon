@@ -1,0 +1,14 @@
+.{
+    .name = "sd_font_render",
+    .stack_bytes = 4400,
+    .description = "Load a TTF/OTF font off an SD card and render it with reflow",
+    .libs = .{
+        "ra8_gfx",
+        "ra8_display_pal",
+        "reflow",
+        "ra8_sdfont",
+        "ra8_sdmmc_spi",
+        "ra8_fs",
+    },
+    .local = .{ .baked_font = true },
+}
