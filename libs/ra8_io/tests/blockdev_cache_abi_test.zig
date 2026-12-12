@@ -288,10 +288,7 @@ comptime {
 }
 
 // The blockdev_mram unit in the same archive needs these to link; unused here.
-export fn ra8_flash_extra_mram_write(_: u32, _: [*]const u8, _: u32) u16 {
-    return 0;
-}
-export fn ra8_flash_extra_mram_erase(_: u32) u16 {
+export fn ra8_flash_write_block(_: u32, _: [*]const u8, _: u32, _: u8) u16 {
     return 0;
 }
 

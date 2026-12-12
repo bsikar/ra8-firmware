@@ -1,10 +1,13 @@
 # ra8_ftl_demo
 
-Demonstrates the Flash Translation Layer (`libs/ra8_ftl`) end to end over the
-RA8D2's on-chip extra MRAM -- a non-volatile, erase-before-write medium
-programmed through the MACI command sequencer. The FTL turns that into a
-clean free-overwrite block device and spreads wear by relocating every
-logical-block write to a fresh, least-worn physical block (copy-on-write).
+Demonstrates the Flash Translation Layer (`libs/ra8_ftl`) end to end over a
+fenced 12 KiB scratch window at the top of the RA8D2's 1 MiB on-chip Code MRAM
+(`0x020F_C000..0x020F_EFFF`, HUM Ch 59.1 p 3543) -- a non-volatile,
+erase-before-write medium programmed through `ra8_flash_write_block` (with
+`ra8_flash.c` linked into `.sram_text`). The FTL turns that erase-before-write
+device into a clean free-overwrite block device and spreads wear by relocating
+every logical-block write to a fresh, least-worn physical block
+(copy-on-write).
 
 The window is a couple of dozen 512-byte blocks. The demo declares two numbers,
 the count of logical blocks to present and a reserved tail of one block, and

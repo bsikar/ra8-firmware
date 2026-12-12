@@ -1,11 +1,13 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI of inc/ra8_io_blockdev_mram.h (RA8FW-726): a block device over a
-//! window of the RA8D2 extra-MRAM region. Reads are memory-mapped copies;
-//! writes and erases go through ra8_flash_extra_mram_write/erase in 32-byte
-//! units. Replaces ra8_io_blockdev_mram.c, which is deleted.
+//! C ABI of inc/ra8_io_blockdev_mram.h: a block device over a fenced window
+//! inside the upper 512 KiB of RA8D2 Code MRAM (HUM Ch 59.1 p 3543, Ch 59.4.2
+//! Figure 59.4 p 3548). Reads are memory-mapped copies; writes and erases go
+//! through ra8_flash_write_block in 32-byte units over the Secure MRCPC1 gate
+//! with interrupts masked and payloads staged on the SRAM stack.
 
+const builtin = @import("builtin");
 const sdhi = @import("ra8_io_blockdev_sdhi_abi.zig");
 
 const tag = "ra8_io_blockdev_mram";
@@ -24,9 +26,15 @@ pub const Device = sdhi.Device;
 /// k_ra8_mram_write_size_bytes and k_ra8_mram_block_size_bytes (ra8_flash_regs.h).
 pub const program_bytes: u32 = 32;
 pub const erase_block_bytes: u32 = 32;
-/// k_ra8_flash_extra_start / k_ra8_flash_extra_size (ra8_flash_regs.h).
-pub const extra_start: usize = 0x02E0_7600;
-pub const extra_size: usize = 0x0001_0400;
+/// k_ra8_flash_code_start / k_ra8_flash_code_size (ra8_flash_regs.h, HUM Ch 59.1 p 3543).
+pub const code_start: usize = 0x0200_0000;
+pub const code_size: usize = 0x0010_0000;
+/// Upper 512 KiB of Code MRAM reserved for rewritable scratch windows; the
+/// lower 512 KiB holds the firmware image (.vectors/.text/.rodata).
+pub const scratch_start: usize = code_start + (code_size / 2);
+pub const scratch_size: usize = code_size / 2;
+/// k_ra8_flash_world_s (ra8_flash_types.h): MRCPC1 secure program gate.
+pub const world_secure: u8 = 1;
 /// k_ra8_io_erase_value_ones (ra8_io_blockdev.h).
 pub const erase_value_ones: u8 = 0xFF;
 const block_bytes: usize = sdhi.block_bytes;
@@ -39,8 +47,24 @@ pub const State = extern struct {
 };
 
 extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
-extern fn ra8_flash_extra_mram_write(mram_addr: u32, src: [*]const u8, len: u32) u16;
-extern fn ra8_flash_extra_mram_erase(mram_addr: u32) u16;
+extern fn ra8_flash_write_block(mram_addr: u32, src: [*]const u8, len: u32, world: u8) u16;
+
+fn maskInterrupts() u32 {
+    if (builtin.target.cpu.arch != .thumb) return 0;
+    const primask = asm volatile ("mrs %[out], primask"
+        : [out] "=r" (-> u32),
+    );
+    asm volatile ("cpsid i" ::: .{ .memory = true });
+    return primask;
+}
+
+fn restoreInterrupts(saved: u32) void {
+    if (builtin.target.cpu.arch != .thumb) return;
+    asm volatile ("msr primask, %[in]"
+        :
+        : [in] "r" (saved),
+        : .{ .memory = true });
+}
 
 fn nullPtr(message: [*:0]const u8) u16 {
     ra8_log_emit_error(tag, message);
@@ -53,14 +77,18 @@ fn bounds(st: *const State, lba: u32, count: u32) u16 {
     return ok;
 }
 
-/// The window must be erase-block aligned and lie inside the extra region.
+/// The window must be non-empty, erase-block aligned, and lie wholly inside
+/// the fenced upper Code-MRAM scratch region (`[scratch_start, scratch_start + scratch_size)`).
 pub fn windowOk(base: usize, block_count: u32) u16 {
-    const extra_end = extra_start + extra_size;
+    const scratch_end = scratch_start + scratch_size;
+    if (block_count == 0) return err_invalid_arg;
+    const max_blocks: u32 = @intCast(scratch_size / block_bytes);
+    if (block_count > max_blocks) return err_invalid_arg;
     const span = @as(usize, block_count) * block_bytes;
     if (base % erase_block_bytes != 0) return err_invalid_arg;
     if (span % erase_block_bytes != 0) return err_invalid_arg;
-    if (base < extra_start or base >= extra_end) return err_invalid_arg;
-    if (span > extra_end - base) return err_invalid_arg;
+    if (base < scratch_start or base >= scratch_end) return err_invalid_arg;
+    if (span > scratch_end - base) return err_invalid_arg;
     return ok;
 }
 
@@ -91,10 +119,14 @@ fn write(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) callconv(.c)
     if (b != ok) return b;
     const off = @as(usize, lba) * block_bytes;
     const span = @as(usize, count) * block_bytes;
+    var page: [program_bytes]u8 = undefined;
     var done: usize = 0;
     while (done < span) : (done += program_bytes) {
+        @memcpy(&page, src[done..][0..program_bytes]);
         const addr: u32 = @truncate(st.base + off + done);
-        const rc = ra8_flash_extra_mram_write(addr, src + done, program_bytes);
+        const saved = maskInterrupts();
+        const rc = ra8_flash_write_block(addr, &page, program_bytes, world_secure);
+        restoreInterrupts(saved);
         if (rc != ok) return rc;
     }
     return ok;
@@ -106,9 +138,13 @@ fn erase(ctx: ?*anyopaque, lba: u32, count: u32) callconv(.c) u16 {
     if (b != ok) return b;
     const off = @as(usize, lba) * block_bytes;
     const span = @as(usize, count) * block_bytes;
+    var erased: [erase_block_bytes]u8 = @splat(erase_value_ones);
     var done: usize = 0;
     while (done < span) : (done += erase_block_bytes) {
-        const rc = ra8_flash_extra_mram_erase(@truncate(st.base + off + done));
+        const addr: u32 = @truncate(st.base + off + done);
+        const saved = maskInterrupts();
+        const rc = ra8_flash_write_block(addr, &erased, erase_block_bytes, world_secure);
+        restoreInterrupts(saved);
         if (rc != ok) return rc;
     }
     return ok;

@@ -24,15 +24,16 @@ include("${_d}/cmake/ra8_add_app.cmake")
 
 # ra8_io globs every backend/sink (sd-spi -> ra8_sdmmc_spi, usb-cdc -> ra8_usb_pal),
 # so those libs are listed to satisfy their includes. ra8_ftl wraps the MRAM
-# backend (ra8_io_blockdev_mram, ra8_flash_extra_mram_write/erase in ra8_hal) to
-# present a wear-levelled free-overwrite block device.
+# backend (ra8_io_blockdev_mram, ra8_flash_write_block in ra8_hal, linked into
+# .sram_text) to present a wear-levelled free-overwrite block device.
 ra8_add_app(
   NAME ra8_ftl_demo
   STACK_BYTES 4096
-  DESCRIPTION "FTL wear-levelling + checkpoint power-cycle survival over on-chip extra MRAM"
+  DESCRIPTION "FTL wear-levelling + checkpoint power-cycle survival over fenced upper Code MRAM"
   LIBS ra8_io
        ra8_ftl
        ra8_fs
        ra8_sdmmc_spi
        ra8_usb_pal
+  SRAM_TEXT ra8_flash.c
 )

@@ -62,11 +62,11 @@ typedef enum : uint8_t {
  * @brief Fixture sizes.
  */
 typedef enum : uint32_t {
-  k_t_sdram_blocks   = 64,     /**< 32 KiB inside the fake SDRAM window.          */
-  k_t_xspi_blocks    = 8,      /**< 4 KiB == one NOR sector of the model.         */
-  k_t_mram_blocks    = 4,      /**< 2 KiB inside the extra-MRAM OTP window.       */
-  k_t_mram_oversize  = 256,    /**< > 65 KiB / 512 -- past the extra-MRAM window. */
-  k_t_sdram_oversize = 200000, /**< > 64 MiB / 512 -- rejected by sdram init.     */
+  k_t_sdram_blocks   = 64,     /**< 32 KiB inside the fake SDRAM window.                */
+  k_t_xspi_blocks    = 8,      /**< 4 KiB == one NOR sector of the model.               */
+  k_t_mram_blocks    = 4,      /**< 2 KiB inside the upper Code-MRAM scratch window.    */
+  k_t_mram_oversize  = 2048,   /**< > 512 KiB / 512 -- past the upper Code-MRAM window. */
+  k_t_sdram_oversize = 200000, /**< > 64 MiB / 512 -- rejected by sdram init.           */
 } t_backend_const_t;
 
 /* =============================================================================
@@ -197,7 +197,7 @@ RA8_INTERNAL static void internal_test_mram_fence(void)
   TEST_BEGIN("mram fence");
   ra8_io_blockdev_t            bd    = {};
   ra8_io_blockdev_mram_state_t state = {};
-  const uintptr_t              base  = (uintptr_t)k_ra8_flash_extra_start;
+  const uintptr_t              base  = (uintptr_t)k_ra8_io_mram_scratch_start;
 
   TEST_ASSERT_EQ(k_ra8_err_null_ptr,
                  ra8_io_blockdev_mram_init(nullptr, &state, base, k_t_mram_blocks, false));
@@ -206,14 +206,21 @@ RA8_INTERNAL static void internal_test_mram_fence(void)
   /* misaligned base (not 32-byte aligned) */
   TEST_ASSERT_EQ(k_ra8_err_invalid_arg,
                  ra8_io_blockdev_mram_init(&bd, &state, base + 1U, k_t_mram_blocks, false));
-  /* base in the forbidden code-MRAM region */
+  /* base in the reserved lower Code-MRAM firmware region */
   TEST_ASSERT_EQ(k_ra8_err_invalid_arg,
                  ra8_io_blockdev_mram_init(&bd,
                                            &state,
                                            (uintptr_t)k_ra8_flash_code_start,
                                            k_t_mram_blocks,
                                            false));
-  /* window runs past the extra-MRAM OTP window */
+  /* base in the write-once Extra-MRAM OTP region */
+  TEST_ASSERT_EQ(k_ra8_err_invalid_arg,
+                 ra8_io_blockdev_mram_init(&bd,
+                                           &state,
+                                           (uintptr_t)k_ra8_flash_extra_start,
+                                           k_t_mram_blocks,
+                                           false));
+  /* window runs past the upper Code-MRAM scratch window */
   TEST_ASSERT_EQ(k_ra8_err_invalid_arg,
                  ra8_io_blockdev_mram_init(&bd, &state, base, k_t_mram_oversize, false));
   /* valid */
@@ -233,7 +240,7 @@ RA8_INTERNAL static void internal_test_mram_fence(void)
   uint8_t got[(size_t)k_ra8_io_block_size_bytes] = {};
   TEST_ASSERT_EQ(k_ra8_ok, ra8_io_blockdev_read(&bd, 0, 1, got));
   for (uint32_t i = 0; i < (uint32_t)k_ra8_io_block_size_bytes; ++i) {
-    TEST_ASSERT_EQ(((i + 9U) & 0xFFU), got[i]);
+    TEST_ASSERT_EQ(((i + (uint32_t)k_bd_pattern_offset) & (uint32_t)k_byte_mask), got[i]);
   }
   TEST_END("mram fence");
 }
@@ -246,33 +253,33 @@ RA8_INTERNAL static void internal_test_mram_fence(void)
 /**
  * @par MC/DC:
  * (no compound decisions under test -- each rejection guard is a single-condition
- * check; exercises mram_bounds count-overflow path, lba-overflow path, the
- * mram_window_ok base-above-region path, and the zero block_count init guard) @brief Verify mram oob and init ext behavior. @details Executes the mram oob and init ext scenario with bounded fixture state and asserts the contract-specific result. @pre Fixed-capacity fixture storage required by this operation is available. @pre Arguments follow the interface contract exercised by this helper. @post Documented outputs contain the exercised result when the operation succeeds. @post Mutations remain confined to documented outputs and file-local fixture state. @note File-local helper; no ownership escapes this focused test executable. @since 0.1.0 */
+ * check; exercises count-overflow, lba-overflow, base-above-region, and zero
+ * block_count init guards) @brief Verify mram oob and init ext behavior. @details Executes the mram oob and init ext scenario with bounded fixture state and asserts the contract-specific result. @pre Fixed-capacity fixture storage required by this operation is available. @pre Arguments follow the interface contract exercised by this helper. @post Documented outputs contain the exercised result when the operation succeeds. @post Mutations remain confined to documented outputs and file-local fixture state. @note File-local helper; no ownership escapes this focused test executable. @since 0.1.0 */
 RA8_INTERNAL static void internal_test_mram_oob_and_init_ext(void)
 {
   TEST_BEGIN("mram oob and init extended");
   ra8_io_blockdev_t            bd    = {};
   ra8_io_blockdev_mram_state_t state = {};
-  const uintptr_t              base  = (uintptr_t)k_ra8_flash_extra_start;
+  const uintptr_t              base  = (uintptr_t)k_ra8_io_mram_scratch_start;
 
-  /* zero block_count -- ra8_io_blockdev_mram.c line 347-349 */
+  /* zero block_count */
   TEST_ASSERT_EQ(k_ra8_err_invalid_arg, ra8_io_blockdev_mram_init(&bd, &state, base, 0U, false));
 
-  /* base exactly at the upper bound of extra MRAM -- mram_window_ok line 136 */
-  const uintptr_t extra_end = base + (uintptr_t)k_ra8_flash_extra_size;
+  /* base exactly at the upper bound of Code MRAM */
+  const uintptr_t scratch_end = base + (uintptr_t)k_ra8_io_mram_scratch_size;
   TEST_ASSERT_EQ(k_ra8_err_invalid_arg,
-                 ra8_io_blockdev_mram_init(&bd, &state, extra_end, 1U, false));
+                 ra8_io_blockdev_mram_init(&bd, &state, scratch_end, 1U, false));
 
   /* valid init -- needed for the bounds probes below */
   TEST_ASSERT_EQ(k_ra8_ok, ra8_io_blockdev_mram_init(&bd, &state, base, k_t_mram_blocks, false));
 
   uint8_t got[(size_t)k_ra8_io_block_size_bytes] = {};
 
-  /* count > block_count -- mram_bounds line 87, propagated at mram_read line 177 */
+  /* count > block_count */
   TEST_ASSERT_EQ(k_ra8_err_out_of_range,
                  ra8_io_blockdev_read(&bd, 0U, (uint32_t)k_t_mram_blocks + 1U, got));
 
-  /* lba + count overflows -- mram_bounds line 90, propagated at mram_read line 177 */
+  /* lba + count overflows */
   TEST_ASSERT_EQ(k_ra8_err_out_of_range,
                  ra8_io_blockdev_read(&bd, (uint32_t)k_t_mram_blocks - 1U, 2U, got));
 
@@ -287,62 +294,76 @@ RA8_INTERNAL static void internal_test_mram_oob_and_init_ext(void)
 /**
  * @par MC/DC:
  * (no compound decisions under test -- each branch is a single-condition check;
- * the write-chunk-error and erase-chunk-error paths are exercised by letting
- * priv_ra8_flash_internal_wait_mrdy() time out when MSTATR has no MRDY bit, then
- * the MRDY bit is pre-armed for the happy-path sequences) @brief Verify mram write and erase behavior. @details Executes the mram write and erase scenario with bounded fixture state and asserts the contract-specific result. @pre Fixed-capacity fixture storage required by this operation is available. @pre Arguments follow the interface contract exercised by this helper. @post Documented outputs contain the exercised result when the operation succeeds. @post Mutations remain confined to documented outputs and file-local fixture state. @note File-local helper; no ownership escapes this focused test executable. @since 0.1.0 */
+ * the write-chunk-error and erase-chunk-error paths are exercised by leaving
+ * MRCPS busy so ra8_flash_write_block times out, then MRCPS.ABUFEMP is armed
+ * for full erase (0xFF fill) + program + read-back verification) @brief Verify mram write and erase behavior. @details Executes the mram write and erase scenario with bounded fixture state and asserts the contract-specific result. @pre Fixed-capacity fixture storage required by this operation is available. @pre Arguments follow the interface contract exercised by this helper. @post Documented outputs contain the exercised result when the operation succeeds. @post Mutations remain confined to documented outputs and file-local fixture state. @note File-local helper; no ownership escapes this focused test executable. @since 0.1.0 */
 RA8_INTERNAL static void internal_test_mram_write_and_erase(void)
 {
   TEST_BEGIN("mram write and erase");
 
-  const uintptr_t base                                   = (uintptr_t)k_ra8_flash_extra_start;
+  const uintptr_t base                                   = (uintptr_t)k_ra8_io_mram_scratch_start;
   uint8_t         src[(size_t)k_ra8_io_block_size_bytes] = {};
+  uint8_t         got[(size_t)k_ra8_io_block_size_bytes] = {};
+  for (uint32_t i = 0U; i < (uint32_t)k_ra8_io_block_size_bytes; ++i) {
+    src[i] = (uint8_t)(((i * (uint32_t)k_bd_pattern_stride) ^ (uint32_t)k_bd_pattern_xor) &
+                       (uint32_t)k_byte_mask);
+  }
 
-  /* Ensure MSTATR has no MRDY bit so the first write times out (covers
-   * the chunk-error return at mram_write line 234). */
-  *ra8_mram_reg32((uint16_t)k_ra8_mram_off_mstatr) = 0U;
+  /* Leave MRCPS busy so the first write times out on chunk 0. */
+  /* HUM Ch 59.5.36 "MRCPS : Code MRAM Program Status Register" p 3577 */
+  *ra8_mram_reg8((uint16_t)k_ra8_mram_off_mrcps) = (uint8_t)k_ra8_mrcps_mask_prgbsyc;
 
   ra8_io_blockdev_t            bd    = {};
   ra8_io_blockdev_mram_state_t state = {};
   TEST_ASSERT_EQ(k_ra8_ok, ra8_io_blockdev_mram_init(&bd, &state, base, k_t_mram_blocks, false));
 
-  /* Write chunk times out -- mram_write line 233 (condition true) and line 234 */
+  /* Write chunk times out */
   TEST_ASSERT_EQ(k_ra8_err_hw_timeout, ra8_io_blockdev_write(&bd, 0U, 1U, src));
 
-  /* Pre-arm MSTATR so subsequent MACI calls succeed in RA8_OFF_TARGET. */
-  *ra8_mram_reg32((uint16_t)k_ra8_mram_off_mstatr) = (uint32_t)k_ra8_mstatr_mask_mrdy;
+  /* Arm MRCPS (buffer empty, not busy, no errors) so Code-MRAM writes succeed. */
+  /* HUM Ch 59.5.36 "MRCPS : Code MRAM Program Status Register" p 3577 */
+  *ra8_mram_reg8((uint16_t)k_ra8_mram_off_mrcps) = (uint8_t)k_ra8_mrcps_mask_abufemp;
 
-  /* Read-only device: write rejected before touching medium -- mram_write lines 217-221 */
+  /* Read-only device: write rejected before touching medium */
   ra8_io_blockdev_t            bd_ro    = {};
   ra8_io_blockdev_mram_state_t state_ro = {};
   TEST_ASSERT_EQ(k_ra8_ok,
                  ra8_io_blockdev_mram_init(&bd_ro, &state_ro, base, k_t_mram_blocks, true));
   TEST_ASSERT_EQ(k_ra8_err_not_supported, ra8_io_blockdev_write(&bd_ro, 0U, 1U, src));
 
-  /* OOB write rejected by bounds -- mram_write lines 222-225 */
+  /* OOB write rejected by bounds */
   TEST_ASSERT_EQ(k_ra8_err_out_of_range,
                  ra8_io_blockdev_write(&bd, 0U, (uint32_t)k_t_mram_blocks + 1U, src));
 
-  /* Happy-path write: covers the program loop -- mram_write lines 215-238 */
+  /* Happy-path write + read-back verification */
   TEST_ASSERT_EQ(k_ra8_ok, ra8_io_blockdev_write(&bd, 0U, 1U, src));
+  TEST_ASSERT_EQ(k_ra8_ok, ra8_io_blockdev_read(&bd, 0U, 1U, got));
+  TEST_ASSERT(memcmp(got, src, sizeof(src)) == 0);
 
-  /* Clear MRDY to probe the erase-chunk-fails path (covers mram_erase line 286). */
-  *ra8_mram_reg32((uint16_t)k_ra8_mram_off_mstatr) = 0U;
+  /* Mark MRCPS busy to probe the erase-chunk-fails path. */
+  /* HUM Ch 59.5.36 "MRCPS : Code MRAM Program Status Register" p 3577 */
+  *ra8_mram_reg8((uint16_t)k_ra8_mram_off_mrcps) = (uint8_t)k_ra8_mrcps_mask_prgbsyc;
 
-  /* Erase chunk times out -- mram_erase lines 283-286 */
+  /* Erase chunk times out */
   TEST_ASSERT_EQ(k_ra8_err_hw_timeout, ra8_io_blockdev_erase(&bd, 0U, 1U));
 
-  /* Re-arm MRDY for the remaining erase checks. */
-  *ra8_mram_reg32((uint16_t)k_ra8_mram_off_mstatr) = (uint32_t)k_ra8_mstatr_mask_mrdy;
+  /* Re-arm MRCPS for the remaining erase checks. */
+  /* HUM Ch 59.5.36 "MRCPS : Code MRAM Program Status Register" p 3577 */
+  *ra8_mram_reg8((uint16_t)k_ra8_mram_off_mrcps) = (uint8_t)k_ra8_mrcps_mask_abufemp;
 
-  /* Read-only device: erase rejected -- mram_erase lines 271-274 */
+  /* Read-only device: erase rejected */
   TEST_ASSERT_EQ(k_ra8_err_not_supported, ra8_io_blockdev_erase(&bd_ro, 0U, 1U));
 
-  /* OOB erase rejected by bounds -- mram_erase lines 275-279 */
+  /* OOB erase rejected by bounds */
   TEST_ASSERT_EQ(k_ra8_err_out_of_range,
                  ra8_io_blockdev_erase(&bd, 0U, (uint32_t)k_t_mram_blocks + 1U));
 
-  /* Happy-path erase: covers the erase loop -- mram_erase lines 269-290 */
+  /* Happy-path erase: fills block 0 with 0xFF and reads back all-ones */
   TEST_ASSERT_EQ(k_ra8_ok, ra8_io_blockdev_erase(&bd, 0U, 1U));
+  TEST_ASSERT_EQ(k_ra8_ok, ra8_io_blockdev_read(&bd, 0U, 1U, got));
+  for (uint32_t i = 0U; i < (uint32_t)k_ra8_io_block_size_bytes; ++i) {
+    TEST_ASSERT_EQ((uint32_t)k_ra8_io_erase_value_ones, got[i]);
+  }
 
   TEST_END("mram write and erase");
 }
