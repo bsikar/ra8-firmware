@@ -71,9 +71,10 @@ see [esp-hosted-host.md](esp-hosted-host.md) for how the two halves differ.
   gzip decode paths and the app-owned `compress` VFS composition seam.
 - **XZ Embedded** (decode-only) -- XZ/LZMA2 decoding for wrapped archive
   content (`.tar.xz`) behind the bounded `apps/shared_libs/unarch` wrapper.
-- **stb** -- JPEG / PNG / GIF / BMP decoding (`stb_image`, via
-  `apps/shared_libs/reflow/` and `apps/shared_libs/rabook_compile/`) and TTF rasterization
-  (`stb_truetype`) for the EPUB reader.
+- **stb** -- PNG / GIF / BMP (and direct pipeline JPEG) decoding (`stb_image`, via
+  `apps/shared_libs/reflow/` and `apps/shared_libs/rabook_compile/`) and runtime
+  TTF/OTF rasterization (`stb_truetype`) for the EPUB reader. Evaluation
+  decision: retain both ([stb-evaluation.md](stb-evaluation.md)).
 - **libwebp** (decode-only) -- WebP (VP8 / VP8L) decoding for longstrip / manga
   raster content, reached through the `apps/shared_libs/webp/` facade. Wired for band
   tiles via the JOF producer; the `reflow` inline small-image path is

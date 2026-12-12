@@ -75,7 +75,6 @@ ra8_add_cpu1_image(
            ${RA8_REPO_ROOT}/libs/ra8_fs/inc
            ${RA8_REPO_ROOT}/apps/shared_libs/xml/inc
            ${RA8_REPO_ROOT}/apps/shared_libs/third_party/miniz
-           ${RA8_REPO_ROOT}/apps/shared_libs/third_party/stb
 )
 
 # Stage a1 -- the M33 runs the REAL text/CSS/SVG EPUB->RABOOK1 compile. It
