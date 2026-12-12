@@ -87,6 +87,7 @@ pub const host_flags = @import("tests/zig_build_graph/host_flags.zig");
 pub const vendored_soup = @import("tests/zig_build_graph/vendored_soup.zig");
 pub const netxduo_host = @import("tests/zig_build_graph/netxduo_host.zig");
 pub const rust_apps = @import("tests/zig_build_graph/rust_apps.zig");
+pub const host_tests = @import("tests/zig_build_graph/host_tests.zig");
 
 /// One member of the migrated-library slice: the Zig archive, its public C
 /// header directory, and the C suite CMake links against that archive today.
@@ -264,6 +265,8 @@ pub fn build(b: *std.Build) void {
     );
     const app_filter = b.option([]const u8, "app", "Build only the named firmware app in arm/rust-arm");
     const suite_filter = b.option([]const u8, "suite", "Run only the named C host suite in test-c");
+    const shard_filter = b.option([]const u8, "shard", "Deterministic 1-based shard <k>/<n> for test-c and host-tests");
+    const changed_filter = b.option([]const u8, "changed", "Comma-separated changed paths for affected host-tests selection");
     const production_build = b.option(bool, "production-build", "Arm ship-only guards (-DRA8_PRODUCTION_BUILD) and require RelWithDebInfo or Release") orelse false;
     if (build_type.validateProductionBuild(production_build, selected)) |reason| std.debug.panic("{s}", .{reason});
     arm = build_type.globalsWithProduction(b.allocator, selected, cross_image.base(), production_build);
@@ -408,10 +411,11 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     }).artifact("jof").getEmittedIncludeTree();
 
+    const slice_shard = host_tests.ShardSelector.init(shard_filter);
     var matched_suite = false;
-    for (slice) |member| {
+    for (slice, 0..) |member, slice_pos| {
         const suite_stem = std.fs.path.stem(member.c_suite_path);
-        const include_c_suite = if (suite_filter) |wanted| std.mem.eql(u8, wanted, suite_stem) else true;
+        const include_c_suite = (if (suite_filter) |wanted| std.mem.eql(u8, wanted, suite_stem) else true) and slice_shard.includes(slice_pos);
         if (suite_filter != null and include_c_suite) matched_suite = true;
         const dependency = if (std.mem.eql(u8, member.dependency_name, "ra8_epd_cal"))
             b.dependency(member.dependency_name, .{
@@ -511,6 +515,9 @@ pub fn build(b: *std.Build) void {
     const netxduo_host_step = b.step("netxduo-host", "Compile the vendored ThreadX Linux port and NetX Duo and run the ra8_ipif host harness");
     netxduo_host.add(b, netxduo_host_step, target, optimize);
     test_step.dependOn(netxduo_host_step);
+
+    const host_tests_step = b.step("host-tests", host_tests.step_description);
+    host_tests.add(b, host_tests_step, shard_filter, changed_filter);
 
     const arm_step = b.step("arm", b.fmt("Cross-build {d} example apps for RA8D2 and RA8P1 (Cortex-M85)", .{cross_apps.len}));
     cross_image.addCrossBuild(b, arm_step, arm, app_filter);

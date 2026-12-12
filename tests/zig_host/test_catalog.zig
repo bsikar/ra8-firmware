@@ -316,6 +316,9 @@ fn applyTestOverrides(b: *std.Build, target: std.Build.ResolvedTarget, e: *TestE
     } else if (std.mem.eql(u8, n, "test_ereader_lowpower")) {
         e.extra_sources = &.{"../apps/board/stand_alone/ereader/src/er_lowpower.c"};
         e.extra_include_dirs = &.{"../apps/board/stand_alone/ereader/inc"};
+    } else if (std.mem.eql(u8, n, "test_ereader_render_accel")) {
+        e.extra_sources = &.{"../apps/board/stand_alone/ereader/src/er_render_accel.c"};
+        e.extra_include_dirs = &.{"../apps/board/stand_alone/ereader/inc"};
     } else if (std.mem.eql(u8, n, "test_ra8_shelf_classify") or std.mem.eql(u8, n, "test_app_ereader_shelf_comic")) {
         e.extra_include_dirs = &.{"../examples/ek_ra8d2/hil_needs_revalidation/ereader_shelf/inc"};
     } else if (std.mem.eql(u8, n, "test_app_ereader_manga")) {

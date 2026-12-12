@@ -103,7 +103,7 @@ fn wireC6linkAndWifi(b: *std.Build, ctx: special.SpecialContext) usize {
     var count: usize = 0;
     const f = &paths.special_test_c_flags;
 
-    if (special.matchesAnySuite(ctx.suite, ctx.filter, "test_ra8_c6link_wire", &.{ "wireless", "c6link" })) {
+    if (special.matchesAnySuite(ctx, "test_ra8_c6link_wire", &.{ "wireless", "c6link" })) {
         const mod = b.createModule(.{ .target = ctx.target, .optimize = ctx.c_optimize, .link_libc = true, .sanitize_c = .off });
         addC6linkIncludes(b, mod, ctx);
         addC6linkCSources(b, mod);
@@ -116,7 +116,7 @@ fn wireC6linkAndWifi(b: *std.Build, ctx: special.SpecialContext) usize {
         count += 1;
     }
 
-    if (special.matchesAnySuite(ctx.suite, ctx.filter, "test_ra8_c6link", &.{ "wireless", "c6link" })) {
+    if (special.matchesAnySuite(ctx, "test_ra8_c6link", &.{ "wireless", "c6link" })) {
         const mod = b.createModule(.{ .target = ctx.target, .optimize = ctx.c_optimize, .link_libc = true, .sanitize_c = .off });
         addC6linkIncludes(b, mod, ctx);
         mod.addIncludePath(b.path("wireless/inc"));
@@ -140,7 +140,7 @@ fn wireC6linkAndWifi(b: *std.Build, ctx: special.SpecialContext) usize {
         count += 1;
     }
 
-    if (special.matchesAnySuite(ctx.suite, ctx.filter, "test_ra8_ble_c6link", &.{ "wireless", "c6link" })) {
+    if (special.matchesAnySuite(ctx, "test_ra8_ble_c6link", &.{ "wireless", "c6link" })) {
         const mod = b.createModule(.{ .target = ctx.target, .optimize = ctx.c_optimize, .link_libc = true, .sanitize_c = .off });
         addC6linkIncludes(b, mod, ctx);
         mod.addIncludePath(b.path("../port/nimble/inc"));
@@ -163,7 +163,7 @@ fn wireC6linkAndWifi(b: *std.Build, ctx: special.SpecialContext) usize {
         count += 1;
     }
 
-    if (special.matchesAnySuite(ctx.suite, ctx.filter, "test_app_c6_ble_hci", &.{ "wireless", "c6link" })) {
+    if (special.matchesAnySuite(ctx, "test_app_c6_ble_hci", &.{ "wireless", "c6link" })) {
         const mod = b.createModule(.{ .target = ctx.target, .optimize = ctx.c_optimize, .link_libc = true, .sanitize_c = .off });
         addC6linkIncludes(b, mod, ctx);
         mod.addIncludePath(b.path("../port/nimble/inc"));
@@ -188,7 +188,7 @@ fn wireC6linkAndWifi(b: *std.Build, ctx: special.SpecialContext) usize {
         count += 1;
     }
 
-    if (special.matchesAnySuite(ctx.suite, ctx.filter, "test_app_c6_ble_nimble", &.{ "wireless", "c6link" })) {
+    if (special.matchesAnySuite(ctx, "test_app_c6_ble_nimble", &.{ "wireless", "c6link" })) {
         if (b.lazyDependency("nimble", .{})) |nimble| {
             const nimble_lib = buildNimbleHostLib(b, ctx.target, ctx.c_optimize, nimble);
             const mod = b.createModule(.{ .target = ctx.target, .optimize = ctx.c_optimize, .link_libc = true, .sanitize_c = .off });
@@ -220,7 +220,7 @@ fn wireC6linkAndWifi(b: *std.Build, ctx: special.SpecialContext) usize {
         }
     }
 
-    if (special.matchesAnySuite(ctx.suite, ctx.filter, "test_ra8_wifi_c6link", &.{ "wireless", "wifi" })) {
+    if (special.matchesAnySuite(ctx, "test_ra8_wifi_c6link", &.{ "wireless", "wifi" })) {
         const mod = b.createModule(.{ .target = ctx.target, .optimize = ctx.c_optimize, .link_libc = true, .sanitize_c = .off });
         addC6linkIncludes(b, mod, ctx);
         addC6linkCSources(b, mod);
@@ -240,7 +240,7 @@ fn wireC6linkAndWifi(b: *std.Build, ctx: special.SpecialContext) usize {
         count += 1;
     }
 
-    if (special.matchesAnySuite(ctx.suite, ctx.filter, "test_app_wifi_hal_join", &.{ "wireless", "wifi", "mocks" })) {
+    if (special.matchesAnySuite(ctx, "test_app_wifi_hal_join", &.{ "wireless", "wifi", "mocks" })) {
         const app_dir = "../examples/ek_ra8d2/hw_validated/c6/wifi_hal_join";
         const mod = b.createModule(.{ .target = ctx.target, .optimize = ctx.c_optimize, .link_libc = true, .sanitize_c = .off });
         paths.addCommonIncludes(b, mod, ctx.bundle.esp_hosted);
@@ -296,7 +296,7 @@ fn wireXmlCxx(b: *std.Build, ctx: special.SpecialContext) usize {
     };
 
     for (xml_targets) |t| {
-        if (!special.matchesAnySuite(ctx.suite, ctx.filter, t.name, &.{ "xml_cpp", "apps" })) continue;
+        if (!special.matchesAnySuite(ctx, t.name, &.{ "xml_cpp", "apps" })) continue;
         const mod = b.createModule(.{
             .target = ctx.target,
             .optimize = ctx.c_optimize,
@@ -320,8 +320,8 @@ fn wireXmlCxx(b: *std.Build, ctx: special.SpecialContext) usize {
 
 fn wireTflmCxx(b: *std.Build, ctx: special.SpecialContext) usize {
     var count: usize = 0;
-    const want_ops = special.matchesAnySuite(ctx.suite, ctx.filter, "test_ra8_tflm_op_subset", &.{ "tflm", "npu", "misc" });
-    const want_interp = special.matchesAnySuite(ctx.suite, ctx.filter, "test_ra8_tflm_interpreter", &.{ "tflm", "npu", "misc" });
+    const want_ops = special.matchesAnySuite(ctx, "test_ra8_tflm_op_subset", &.{ "tflm", "npu", "misc" });
+    const want_interp = special.matchesAnySuite(ctx, "test_ra8_tflm_interpreter", &.{ "tflm", "npu", "misc" });
     if (!(want_ops or want_interp)) return 0;
 
     const tflm = b.lazyDependency("tflite_micro", .{}) orelse return 0;

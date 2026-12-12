@@ -24,22 +24,39 @@ pub const SpecialContext = struct {
     build_step: *std.Build.Step,
     run_step: *std.Build.Step,
     manifest: *std.ArrayList(u8),
+    selected_names: ?*const std.StringHashMap(void) = null,
+    collect_names: ?*std.ArrayList([]const u8) = null,
+    allocator: ?std.mem.Allocator = null,
 };
 
 pub fn matchesAnySuite(
-    suite_opt: []const u8,
-    filter_opt: ?[]const u8,
+    ctx: SpecialContext,
     name: []const u8,
     suites: []const []const u8,
 ) bool {
-    if (filter_opt) |needle| {
+    if (ctx.filter) |needle| {
         if (needle.len > 0 and std.mem.indexOf(u8, name, needle) == null) return false;
     }
-    if (std.mem.eql(u8, suite_opt, "all") or std.mem.eql(u8, suite_opt, "special")) return true;
-    for (suites) |s| {
-        if (std.mem.eql(u8, suite_opt, s)) return true;
+    var suite_ok = std.mem.eql(u8, ctx.suite, "all") or std.mem.eql(u8, ctx.suite, "special");
+    if (!suite_ok) {
+        for (suites) |s| {
+            if (std.mem.eql(u8, ctx.suite, s)) {
+                suite_ok = true;
+                break;
+            }
+        }
     }
-    return false;
+    if (!suite_ok) return false;
+
+    if (ctx.collect_names) |list| {
+        const alloc = ctx.allocator orelse @panic("SpecialContext.allocator required with collect_names");
+        list.append(alloc, name) catch @panic("OOM");
+        return false;
+    }
+    if (ctx.selected_names) |set| {
+        if (!set.contains(name)) return false;
+    }
+    return true;
 }
 
 pub fn recordTest(b: *std.Build, manifest: *std.ArrayList(u8), suite_name: []const u8, name: []const u8) void {
@@ -55,7 +72,7 @@ pub fn wireCoreCryptoNpuStorage(b: *std.Build, ctx: SpecialContext) usize {
         .{ .name = "test_ra8_rand_stub", .src = "core/src/test_ra8_rand_stub.c" },
     };
     for (freestanding_suites) |item| {
-        if (!matchesAnySuite(ctx.suite, ctx.filter, item.name, &.{"core"})) continue;
+        if (!matchesAnySuite(ctx, item.name, &.{"core"})) continue;
         const mod = b.createModule(.{
             .target = ctx.target,
             .optimize = ctx.c_optimize,
@@ -86,7 +103,7 @@ pub fn wireCoreCryptoNpuStorage(b: *std.Build, ctx: SpecialContext) usize {
     }
 
     // 2. Standalone exFAT fixture suite
-    if (matchesAnySuite(ctx.suite, ctx.filter, "test_ra8_fs_exfat", &.{ "host", "storage", "storage_special" })) {
+    if (matchesAnySuite(ctx, "test_ra8_fs_exfat", &.{ "host", "storage", "storage_special" })) {
         const gunzip = b.addSystemCommand(&.{ "sh", "-c", "gzip -dc \"$1\" > \"$2\"", "--" });
         gunzip.addFileArg(b.path("fixtures/ra8_fs/exfat_small.img.gz"));
         const fixture_img = gunzip.addOutputFileArg("exfat_small.img");
@@ -117,8 +134,8 @@ pub fn wireCoreCryptoNpuStorage(b: *std.Build, ctx: SpecialContext) usize {
     }
 
     // 3. Real TF-PSA-Crypto suites
-    const want_rng = matchesAnySuite(ctx.suite, ctx.filter, "test_mbedtls_psa_rng", &.{ "security", "crypto" });
-    const want_kat = matchesAnySuite(ctx.suite, ctx.filter, "test_psa_real_kat", &.{ "misc", "security", "crypto" });
+    const want_rng = matchesAnySuite(ctx, "test_mbedtls_psa_rng", &.{ "security", "crypto" });
+    const want_kat = matchesAnySuite(ctx, "test_psa_real_kat", &.{ "misc", "security", "crypto" });
     if (want_rng or want_kat) {
         if (b.lazyDependency("tf_psa_crypto", .{})) |tfpsa| {
             if (want_rng) {
@@ -186,7 +203,7 @@ pub fn wireCoreCryptoNpuStorage(b: *std.Build, ctx: SpecialContext) usize {
     count += wireStorageSpecialSuites(b, ctx);
 
     // 6. Hosted Alphabet Soup unit suite
-    if (matchesAnySuite(ctx.suite, ctx.filter, "test_alphabet_soup", &.{ "host", "apps", "host_alphabet_soup" })) {
+    if (matchesAnySuite(ctx, "test_alphabet_soup", &.{ "host", "apps", "host_alphabet_soup" })) {
         count += wireAlphabetSoup(b, ctx);
     }
 
@@ -205,7 +222,7 @@ fn wireNpuCSuites(b: *std.Build, ctx: SpecialContext) usize {
         "-Werror",
     };
 
-    if (matchesAnySuite(ctx.suite, ctx.filter, "test_ra8_npu", &.{ "misc", "npu" })) {
+    if (matchesAnySuite(ctx, "test_ra8_npu", &.{ "misc", "npu" })) {
         const mod = b.createModule(.{
             .target = ctx.target,
             .optimize = ctx.c_optimize,
@@ -226,7 +243,7 @@ fn wireNpuCSuites(b: *std.Build, ctx: SpecialContext) usize {
         count += 1;
     }
 
-    if (matchesAnySuite(ctx.suite, ctx.filter, "test_ra8_npu_loader", &.{ "misc", "npu" })) {
+    if (matchesAnySuite(ctx, "test_ra8_npu_loader", &.{ "misc", "npu" })) {
         const mod = b.createModule(.{
             .target = ctx.target,
             .optimize = ctx.c_optimize,
@@ -255,7 +272,7 @@ fn wireNpuCSuites(b: *std.Build, ctx: SpecialContext) usize {
 fn wireStorageSpecialSuites(b: *std.Build, ctx: SpecialContext) usize {
     var count: usize = 0;
 
-    if (matchesAnySuite(ctx.suite, ctx.filter, "test_vfs_port_demo_consumer", &.{ "storage", "storage_special", "misc" })) {
+    if (matchesAnySuite(ctx, "test_vfs_port_demo_consumer", &.{ "storage", "storage_special", "misc" })) {
         const mod = b.createModule(.{
             .target = ctx.target,
             .optimize = ctx.c_optimize,
@@ -275,10 +292,10 @@ fn wireStorageSpecialSuites(b: *std.Build, ctx: SpecialContext) usize {
         count += 1;
     }
 
-    const want_cs = matchesAnySuite(ctx.suite, ctx.filter, "test_ra8_cache_store", &.{ "storage", "storage_special", "misc" });
-    const want_lx = matchesAnySuite(ctx.suite, ctx.filter, "test_lx_fs_backend", &.{ "storage", "storage_special", "misc" });
-    const want_e2e = matchesAnySuite(ctx.suite, ctx.filter, "test_lx_fs_vfs_e2e", &.{ "storage", "storage_special", "misc" });
-    const want_demo = matchesAnySuite(ctx.suite, ctx.filter, "test_cache_store_demo", &.{ "storage", "storage_special", "misc" });
+    const want_cs = matchesAnySuite(ctx, "test_ra8_cache_store", &.{ "storage", "storage_special", "misc" });
+    const want_lx = matchesAnySuite(ctx, "test_lx_fs_backend", &.{ "storage", "storage_special", "misc" });
+    const want_e2e = matchesAnySuite(ctx, "test_lx_fs_vfs_e2e", &.{ "storage", "storage_special", "misc" });
+    const want_demo = matchesAnySuite(ctx, "test_cache_store_demo", &.{ "storage", "storage_special", "misc" });
 
     if (!(want_cs or want_lx or want_e2e or want_demo)) return count;
     const levelx = b.lazyDependency("levelx", .{}) orelse return count;
