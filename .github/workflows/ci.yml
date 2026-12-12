@@ -29,6 +29,11 @@ permissions:
 
 jobs:
   gate:
+    if: >-
+      github.event_name != 'pull_request' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'),
+      github.event.pull_request.author_association))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
