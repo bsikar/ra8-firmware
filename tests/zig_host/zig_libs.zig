@@ -121,6 +121,7 @@ pub const ZigArchives = struct {
         optimize: std.lang.Optimize,
         esp_hosted: *std.Build.Dependency,
         protobuf_c: *std.Build.Dependency,
+        reflow_litehtml: bool,
     ) ZigArchives {
         var deps = std.StringHashMap(*std.Build.Dependency).init(b.allocator);
         var list: std.ArrayList(*std.Build.Step.Compile) = .empty;
@@ -136,10 +137,17 @@ pub const ZigArchives = struct {
         for (standard_archive_specs) |spec| {
             const gop = deps.getOrPut(spec.dep) catch @panic("OOM");
             if (!gop.found_existing) {
-                gop.value_ptr.* = b.dependency(spec.dep, .{
-                    .target = target,
-                    .optimize = optimize,
-                });
+                gop.value_ptr.* = if (std.mem.eql(u8, spec.dep, "reflow"))
+                    b.dependency(spec.dep, .{
+                        .target = target,
+                        .optimize = optimize,
+                        .@"reflow-v2-engine" = reflow_litehtml,
+                    })
+                else
+                    b.dependency(spec.dep, .{
+                        .target = target,
+                        .optimize = optimize,
+                    });
             }
             list.append(b.allocator, gop.value_ptr.*.artifact(spec.artifact)) catch @panic("OOM");
         }

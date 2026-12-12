@@ -34,6 +34,7 @@ const core_archive = @import("core_archive.zig");
 const board_archive = @import("board_archive.zig");
 const interface_archive = @import("interface_archive.zig");
 const migrated_libs = @import("migrated_libs.zig");
+const vendored_arm = @import("vendored_arm.zig");
 const cross_build = @import("cross_build.zig");
 const cross_sources = @import("cross_sources.zig");
 pub const mram_budget_check = @import("mram_budget_check.zig");
@@ -521,33 +522,34 @@ pub fn addCrossAppWithExtra(
     // this app under RA8_OFF_TARGET, i.e. on its software stand-ins; the
     // option keeps that. A library reached this way has to declare the option,
     // and the dependency call fails loudly if it does not.
-    for ([_]struct { list: []const []const u8, off_target: bool }{
-        .{ .list = app.libraries, .off_target = false },
-        .{ .list = app.off_target_libs, .off_target = true },
-    }) |group| {
-        for (group.list) |library| {
-            if (std.mem.eql(u8, library, board_lib)) continue;
-            if (std.mem.eql(u8, library, core_archive.lib_name)) continue;
-            var already = false;
-            for (app.zig_libraries) |named| {
-                if (std.mem.eql(u8, named, library)) already = true;
-            }
-            if (already) continue;
-            if (!migrated_libs.contributesArchive(b, library)) continue;
-            const dependency = if (group.off_target) b.dependency(library, .{
-                .target = arm_target,
-                .optimize = app_globals.configuration.zig_optimize,
-                .@"off-target" = true,
-            }) else if (std.mem.eql(u8, library, "ra8_epd_cal")) b.dependency(library, .{
-                .target = arm_target,
-                .optimize = app_globals.configuration.zig_optimize,
-                .@"production-build" = app_globals.production_build,
-            }) else b.dependency(library, .{
-                .target = arm_target,
-                .optimize = app_globals.configuration.zig_optimize,
-            });
-            archives.append(b.allocator, dependency.artifact(library).getEmittedBin()) catch @panic("OOM");
+    var seen_archives = std.StringHashMap(void).init(b.allocator);
+    vendored_arm.appendLibraryArchives(
+        b,
+        &archives,
+        &seen_archives,
+        app.libraries,
+        app.zig_libraries,
+        arm_target,
+        app_globals.configuration.zig_optimize,
+        app_globals.production_build,
+        board_lib,
+        core_archive.lib_name,
+    );
+    for (app.off_target_libs) |library| {
+        if (std.mem.eql(u8, library, board_lib)) continue;
+        if (std.mem.eql(u8, library, core_archive.lib_name)) continue;
+        var already = false;
+        for (app.zig_libraries) |named| {
+            if (std.mem.eql(u8, named, library)) already = true;
         }
+        if (already) continue;
+        if (!migrated_libs.contributesArchive(b, library)) continue;
+        const dependency = b.dependency(library, .{
+            .target = arm_target,
+            .optimize = app_globals.configuration.zig_optimize,
+            .@"off-target" = true,
+        });
+        archives.append(b.allocator, dependency.artifact(library).getEmittedBin()) catch @panic("OOM");
     }
 
     // A LIBS alias with no directory of its own (ra8_io_bus) still links the
@@ -661,6 +663,7 @@ pub fn addCrossAppWithExtra(
         if (app_globals.production_build) compile.addArg(arm_flags.production_define);
         if (app.trust_zone) compile.addArg(arm_flags.trust_zone.define);
         compile.addArgs(middleware_defines);
+        compile.addArgs(vendored_arm.definesForLibraries(app.libraries));
         compile.addArgs(local_defines);
         if (app.local.ns_memory_map) compile.addArgs(ns_memory_map_defines);
         // A SOURCE-scope define, so it lands after every target-scope one and
@@ -670,6 +673,7 @@ pub fn addCrossAppWithExtra(
         compile.addArgs(armWarningFlags(b.allocator, app));
         compile.addArgs(&arm_target_dialect_flags);
         compile.addArgs(app_local.suppressionsFor(app.local, source));
+        compile.addArgs(vendored_arm.compileOptionsFor(source));
         if (app.trust_zone) compile.addArg(arm_flags.trust_zone.cmse);
         // Prefixed directory args, not bare -I strings: this both spells the
         // include flag and declares the directory as an input of the step, so
@@ -806,6 +810,7 @@ pub fn addCrossAppWithExtra(
     for (archives.items) |archive| link.addFileArg(archive);
     link.addArg("-Wl,--end-group");
     link.addArg("-lgcc");
+    if (vendored_arm.needsMathLib(app.libraries)) link.addArg("-lm");
     // After -lgcc, which is where CMake puts it: target_link_libraries() in
     // the app's own CMakeLists appends to a list that already holds -lgcc, and
     // a static archive resolved on either side of libgcc can pull a different

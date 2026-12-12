@@ -84,6 +84,7 @@ pub const command_surface = @import("tests/zig_build_graph/command_surface.zig")
 pub const zig_archive = @import("tests/zig_build_graph/zig_archive.zig");
 pub const app_shapes = @import("tests/zig_build_graph/app_shapes.zig");
 pub const host_flags = @import("tests/zig_build_graph/host_flags.zig");
+pub const vendored_arm = @import("tests/zig_build_graph/vendored_arm.zig");
 pub const vendored_soup = @import("tests/zig_build_graph/vendored_soup.zig");
 pub const netxduo_host = @import("tests/zig_build_graph/netxduo_host.zig");
 pub const rust_apps = @import("tests/zig_build_graph/rust_apps.zig");
@@ -338,6 +339,7 @@ pub fn build(b: *std.Build) void {
 
     const graph_tests = b.addTest(.{ .root_module = graph_test_module });
     zig_test_step.dependOn(&b.addRunArtifact(graph_tests).step);
+    vendored_soup.addParityTests(b, zig_test_step, graph_test_module.import_table.get("build_graph").?);
 
     cross_build.addSoupParityTests(b, zig_test_step, graph_test_module.import_table.get("build_graph").?);
 
@@ -508,7 +510,7 @@ pub fn build(b: *std.Build) void {
         c_test_step.dependOn(&b.addFail(b.fmt("ra8: -Dsuite={s} is not in the C host suite table", .{suite_filter.?})).step);
     }
 
-    const soup_step = b.step("test-soup", "Compile the vendored third-party C (xz-embedded) and run its C suite");
+    const soup_step = b.step("test-soup", "Compile vendored third-party SOUP (xz-embedded, libwebp, miniz, stb, litehtml+gumbo) and run their suites");
     vendored_soup.addSuite(b, soup_step, target, optimize);
     test_step.dependOn(soup_step);
 
@@ -883,6 +885,7 @@ fn compileDbEntries(b: *std.Build) []const compile_db.Entry {
             if (app_globals.production_build) app_flags.append(b.allocator, arm_flags.production_define) catch @panic("OOM");
             if (app.trust_zone) app_flags.append(b.allocator, arm_flags.trust_zone.define) catch @panic("OOM");
             app_flags.appendSlice(b.allocator, middleware.appDefines(b.allocator, middlewares)) catch @panic("OOM");
+            app_flags.appendSlice(b.allocator, vendored_arm.definesForLibraries(app.libraries)) catch @panic("OOM");
             // Same reason for the app's own CMakeLists: its vendored
             // library's PUBLIC defines and its own PRIVATE ones are part of
             // the preprocessor view the compiler had.
@@ -917,7 +920,7 @@ fn compileDbEntries(b: *std.Build) []const compile_db.Entry {
                 candidates.append(b.allocator, .{
                     .file = source,
                     .driver = tools.gcc,
-                    .flags = app_local.flagsForSource(b.allocator, app.local, source, base_flags),
+                    .flags = vendored_arm.flagsForRow(b.allocator, source, app_local.flagsForSource(b.allocator, app.local, source, base_flags)),
                     .include_dirs = include_dirs.items,
                     .system_include_dirs = system_dirs.items,
                     .object = b.fmt("arm/{s}/{s}.o", .{ app.name, std.fs.path.basename(source) }),

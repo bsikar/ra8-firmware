@@ -78,6 +78,7 @@ pub fn wireWirelessAndCxx(b: *std.Build, ctx: special.SpecialContext) usize {
     var count: usize = 0;
     count += wireC6linkAndWifi(b, ctx);
     count += wireXmlCxx(b, ctx);
+    count += wireReflowV2Cxx(b, ctx);
     count += wireTflmCxx(b, ctx);
     return count;
 }
@@ -491,4 +492,78 @@ fn buildTflmLib(
         },
     });
     return b.addLibrary(.{ .name = "tflm_host", .linkage = .static, .root_module = mod });
+}
+
+
+fn buildGumboAndLitehtml(
+    b: *std.Build,
+    target: std.Build.ResolvedTarget,
+    optimize: std.lang.Optimize,
+) struct { gumbo: *std.Build.Step.Compile, litehtml: *std.Build.Step.Compile } {
+    const g_mod = b.createModule(.{ .target = target, .optimize = optimize, .link_libc = true, .sanitize_c = .off });
+    g_mod.addIncludePath(b.path("../apps/shared_libs/third_party/litehtml/src/gumbo/include/gumbo"));
+    g_mod.addSystemIncludePath(b.path("../apps/shared_libs/third_party/litehtml/src/gumbo/include"));
+    const g_files = fs_glob.globBySuffix(b, "../apps/shared_libs/third_party/litehtml/src/gumbo", ".c", false, &.{});
+    g_mod.addCSourceFiles(.{
+        .root = b.path("../apps/shared_libs/third_party/litehtml/src/gumbo"),
+        .files = g_files,
+        .flags = &.{"-std=c99"},
+    });
+    const gumbo = b.addLibrary(.{ .name = "gumbo", .linkage = .static, .root_module = g_mod });
+
+    const lh_mod = b.createModule(.{
+        .target = target,
+        .optimize = optimize,
+        .link_libc = true,
+        .link_libcpp = true,
+        .sanitize_c = .off,
+    });
+    lh_mod.addIncludePath(b.path("../apps/shared_libs/third_party/litehtml/include/litehtml"));
+    lh_mod.addSystemIncludePath(b.path("../apps/shared_libs/third_party/litehtml/src"));
+    lh_mod.addSystemIncludePath(b.path("../apps/shared_libs/third_party/litehtml/include"));
+    lh_mod.addSystemIncludePath(b.path("../apps/shared_libs/third_party/litehtml/src/gumbo/include"));
+    const lh_files = fs_glob.globBySuffix(b, "../apps/shared_libs/third_party/litehtml/src", ".cpp", false, &.{});
+    lh_mod.addCSourceFiles(.{
+        .root = b.path("../apps/shared_libs/third_party/litehtml/src"),
+        .files = lh_files,
+        .flags = &.{ "-std=c++17", "-Wall", "-Wextra", "-Wpedantic", "-Wfloat-conversion", "-Wno-deprecated-declarations" },
+    });
+    const litehtml = b.addLibrary(.{ .name = "litehtml", .linkage = .static, .root_module = lh_mod });
+    return .{ .gumbo = gumbo, .litehtml = litehtml };
+}
+
+fn wireReflowV2Cxx(b: *std.Build, ctx: special.SpecialContext) usize {
+    if (!ctx.reflow_litehtml) return 0;
+    if (!special.matchesAnySuite(ctx.suite, ctx.filter, "test_reflow_v2", &.{ "xml_cpp", "apps" })) return 0;
+
+    const libs = buildGumboAndLitehtml(b, ctx.target, ctx.c_optimize);
+    const mod = b.createModule(.{
+        .target = ctx.target,
+        .optimize = ctx.c_optimize,
+        .link_libc = true,
+        .link_libcpp = true,
+        .sanitize_c = .off,
+    });
+    paths.addCommonIncludes(b, mod, ctx.bundle.esp_hosted);
+    mod.addIncludePath(b.path("../libs/ra8_core/inc"));
+    mod.addIncludePath(b.path("../apps/shared_libs/reflow/inc"));
+    mod.addIncludePath(b.path("../libs/ra8_mem/inc"));
+    mod.addIncludePath(b.path("../apps/shared_libs/third_party/stb"));
+    mod.addIncludePath(b.path("mocks/inc"));
+    mod.addSystemIncludePath(b.path("../apps/shared_libs/third_party/litehtml/src"));
+    mod.addSystemIncludePath(b.path("../apps/shared_libs/third_party/litehtml/include"));
+    mod.addSystemIncludePath(b.path("../apps/shared_libs/third_party/litehtml/src/gumbo/include"));
+    mod.addCSourceFiles(.{
+        .root = b.path("../apps/shared_libs/reflow"),
+        .files = &.{ "v2/src/reflow_v2.cpp", "tests/src/test_reflow_v2.cpp" },
+        .flags = &.{ "-std=c++17", "-DRA8_OFF_TARGET", "-DUNIT_TEST", "-Wall", "-Wextra" },
+    });
+    const exe = b.addExecutable(.{ .name = "test_reflow_v2", .root_module = mod });
+    exe.root_module.linkLibrary(libs.litehtml);
+    exe.root_module.linkLibrary(libs.gumbo);
+    ctx.bundle.attach(exe, ctx.target);
+    ctx.build_step.dependOn(&exe.step);
+    ctx.run_step.dependOn(&b.addRunArtifact(exe).step);
+    special.recordTest(b, ctx.manifest, "apps", "test_reflow_v2");
+    return 1;
 }
