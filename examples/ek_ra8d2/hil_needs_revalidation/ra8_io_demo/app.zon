@@ -1,0 +1,11 @@
+.{
+    .name = "ra8_io_demo",
+    .stack_bytes = 4096,
+    .description = "ra8_io fabric end-to-end: RAM block device -> FAT -> VFS -> UART stream",
+    .libs = .{
+        "ra8_io",
+        "ra8_fs",
+        "ra8_sdmmc_spi",
+        "ra8_usb_pal",
+    },
+}

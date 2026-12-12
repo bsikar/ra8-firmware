@@ -1,0 +1,13 @@
+.{
+    .name = "ra8_ftl_demo",
+    .stack_bytes = 4096,
+    .description = "FTL wear-levelling + checkpoint power-cycle survival over fenced upper Code MRAM",
+    .libs = .{
+        "ra8_io",
+        "ra8_ftl",
+        "ra8_fs",
+        "ra8_sdmmc_spi",
+        "ra8_usb_pal",
+    },
+    .sram_text = .{"ra8_flash.c"},
+}

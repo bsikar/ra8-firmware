@@ -1,0 +1,6 @@
+.{
+    .name = "ra8_cache_store_demo",
+    .description = "ra8_cache_store on-media render/glyph cache demo for RA8D2",
+    .uses = .{"levelx_standalone"},
+    .libs = .{ "ra8_cache_store", "ra8_board_ek_ra8d2" },
+}

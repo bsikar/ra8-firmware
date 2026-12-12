@@ -1,0 +1,1 @@
+.{ .name = "reset_cause_demo", .description = "Reset-cause HIL gate: software-reset round-trip via ra8_reset" }

@@ -1,0 +1,12 @@
+.{
+    .name = "power_profile_stats_demo",
+    .stack_bytes = 4096,
+    .description = "ra8_power_profile: synthetic-clock region accounting, open regions, and reset",
+    .libs = .{
+        "ra8_power_profile",
+        "ra8_io",
+        "ra8_fs",
+        "ra8_sdmmc_spi",
+        "ra8_usb_pal",
+    },
+}

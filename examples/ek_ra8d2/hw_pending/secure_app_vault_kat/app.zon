@@ -1,0 +1,5 @@
+.{
+    .name = "secure_app_vault_kat",
+    .description = "ra8_secure_app key-vault + OTA-commit consumer self-check for RA8D2",
+    .libs = .{"ra8_board_ek_ra8d2"},
+}

@@ -560,6 +560,10 @@ pub fn addCrossAppWithExtra(
         archives.append(b.allocator, dependency.artifact(library).getEmittedBin()) catch @panic("OOM");
     }
 
+    if (cross_sources.declaresLibrary(app, "ra8_camera") and !cross_sources.declaresLibrary(app, "ra8_jpeg")) {
+        const dep = b.dependency("ra8_jpeg", .{ .target = arm_target, .optimize = app_globals.configuration.zig_optimize });
+        archives.append(b.allocator, dep.artifact("ra8_jpeg").getEmittedBin()) catch @panic("OOM");
+    }
     // A LIBS alias with no directory of its own (ra8_io_bus) still links the
     // Zig archive of the library it borrows from, as sources.cmake does,
     // unless the app names that library and so links it above (RA8FW-709).

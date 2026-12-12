@@ -1,0 +1,5 @@
+.{
+    .name = "lpm_ulpt_standby",
+    .description = "ULPT0-underflow wake from Software Standby (LOCO-clocked deep-idle foundation)",
+    .libs = .{"ra8_board_ek_ra8d2"},
+}

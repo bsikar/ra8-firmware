@@ -1,0 +1,41 @@
+.{
+    .name = "psa_crypto_hil",
+    .stack_bytes = 32768,
+    .description = "On-silicon NIST/RFC KAT for the tf-psa-crypto software backend",
+    .libs = .{"ra8_board_ek_ra8d2"},
+    .local = .{
+        .vendored = .{
+            .name = "tfpsa_arm",
+            .source_dirs = .{
+                "pkg:tf_psa_crypto/core",
+                "pkg:tf_psa_crypto/drivers/builtin/src",
+                "pkg:tf_psa_crypto/drivers/p256-m",
+                "pkg:tf_psa_crypto/drivers/p256-m/p256-m",
+                "pkg:tf_psa_crypto/platform",
+                "pkg:tf_psa_crypto/utilities",
+                "pkg:tf_psa_crypto/extras",
+            },
+            .system_include_dirs = .{
+                "pkg:tf_psa_crypto/include",
+                "pkg:tf_psa_crypto/drivers/builtin/include",
+                "pkg:tf_psa_crypto/drivers/p256-m",
+                "pkg:tf_psa_crypto/drivers/p256-m/p256-m",
+                "pkg:tf_psa_crypto/core",
+                "pkg:tf_psa_crypto/dispatch",
+                "pkg:tf_psa_crypto/drivers/builtin/src",
+                "pkg:tf_psa_crypto/platform",
+                "pkg:tf_psa_crypto/utilities",
+                "pkg:tf_psa_crypto/extras",
+                "pkg:mbedtls/include",
+                "port/mbedtls/inc",
+            },
+            .defines = .{
+                "-DMBEDTLS_CONFIG_FILE=\"mbedtls_config.h\"",
+                "-DTF_PSA_CRYPTO_CONFIG_FILE=\"tf_psa_crypto_config.h\"",
+                "-DMBEDTLS_PLATFORM_MEMORY",
+                "-DMBEDTLS_MEMORY_BUFFER_ALLOC_C",
+            },
+            .compile_options = .{"-fno-strict-aliasing"},
+        },
+    },
+}

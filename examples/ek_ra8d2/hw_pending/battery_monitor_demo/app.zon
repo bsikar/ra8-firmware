@@ -1,0 +1,9 @@
+.{
+    .name = "battery_monitor_demo",
+    .description = "battery_monitor_demo firmware for RA8D2",
+    .libs = .{
+        "ra8_batt",
+        "ra8_board_ek_ra8d2",
+        "ra8_io_bus",
+    },
+}

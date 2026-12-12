@@ -1,0 +1,5 @@
+.{
+    .name = "lin_commander_hil",
+    .description = "LIN commander frame-driver HIL demo for RA8D2",
+    .libs = .{"ra8_board_ek_ra8d2"},
+}

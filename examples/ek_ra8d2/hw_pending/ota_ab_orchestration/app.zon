@@ -1,0 +1,7 @@
+.{
+    .name = "ota_ab_orchestration",
+    .stack_bytes = 3072,
+    .description = "A/B OTA orchestration (stage/verify/commit/rollback) firmware for RA8D2",
+    .libs = .{ "ra8_board_ek_ra8d2", "ra8_ota" },
+    .sram_text = .{"ra8_flash.c"},
+}

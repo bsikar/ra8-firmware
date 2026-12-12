@@ -1,0 +1,6 @@
+.{
+    .name = "ra8_sdhi_card_demo",
+    .stack_bytes = 4096,
+    .description = "native 4-bit SDHI raw-block round-trip: ra8_sdcard read/write blocks",
+    .libs = .{"ra8_board_ek_ra8d2"},
+}
