@@ -63,7 +63,7 @@ with no tests and no apps is exactly the gap this page exists to make visible.
 | `ra8_dmac` | 0 | 1 | 12 | 5 | 3 |
 | `ra8_doc` | 0 | 1 | 5 | 3 | 1 |
 | `ra8_dotf` | 0 | 1 | 22 | 3 | 1 |
-| `ra8_drw` | 3 | 3 | 40 | 4 | 4 |
+| `ra8_drw` | 4 | 3 | 40 | 5 | 5 |
 | `ra8_dtc` | 0 | 1 | 13 | 1 | 3 |
 | `ra8_dual_core` | 0 | 2 | 1 | 1 | 0 |
 | `ra8_elc` | 0 | 1 | 6 | 2 | 4 |
@@ -93,7 +93,7 @@ with no tests and no apps is exactly the gap this page exists to make visible.
 | `ra8_mipi_dsi` | 0 | 3 | 40 | 5 | 0 |
 | `ra8_mipi_phy` | 2 | 4 | 40 | 4 | 0 |
 | `ra8_mpc` | 0 | 1 | 7 | 1 | 2 |
-| `ra8_mstp` | 0 | 1 | 5 | 161 | 7 |
+| `ra8_mstp` | 0 | 1 | 5 | 162 | 7 |
 | `ra8_npu` | 2 | 5 | 23 | 3 | 3 |
 | `ra8_ofs` | 0 | 1 | 0 | 0 | 0 |
 | `ra8_pcntr` | 0 | 1 | 2 | 1 | 2 |

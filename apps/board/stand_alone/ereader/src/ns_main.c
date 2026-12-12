@@ -39,6 +39,7 @@
 #include "er_ns_nsc_guard.h"
 #include "er_pageturn.h"
 #include "er_panel.h"
+#include "er_render_accel.h"
 #include "figure_fixture.h"
 #include "literata_latin1.h"
 #include "ra8_attributes.h"
@@ -191,19 +192,19 @@ volatile uint32_t  g_ns_refresh_hint          = (uint32_t)k_display_refresh_init
 volatile uint32_t  g_ns_frames_flushed        = 0U;
 volatile uint32_t  g_ns_fb_crc                = 0U;
 
-volatile uint32_t g_ns_touch_ready      = 0U;
-volatile uint32_t g_ns_touch_events     = 0U;
-volatile uint32_t g_ns_sd_ready         = 0U;
-volatile uint32_t g_ns_book_ready       = 0U;
-volatile uint32_t g_ns_current_chapter  = 0U;
-volatile uint32_t g_ns_current_page     = 0U;
-volatile uint32_t g_ns_total_pages      = 1U;
-volatile uint32_t g_ns_total_chapters   = 2U;
-volatile uint32_t g_ns_page_turns       = 0U;
-volatile uint32_t g_ns_fig_active       = 0U;
-volatile uint32_t g_ns_fig_scale        = 0U;
-volatile uint32_t g_ns_manga_active     = 0U;
-volatile uint32_t g_ns_translate_active = 0U;
+volatile uint32_t g_ns_touch_ready           = 0U;
+volatile uint32_t g_ns_touch_events          = 0U;
+volatile uint32_t g_ns_sd_ready              = 0U;
+volatile uint32_t g_ns_book_ready            = 0U;
+volatile uint32_t g_ns_current_chapter       = 0U;
+volatile uint32_t g_ns_current_page          = 0U;
+volatile uint32_t g_ns_total_pages           = 1U;
+volatile uint32_t g_ns_total_chapters        = 2U;
+volatile uint32_t g_ns_page_turns            = 0U;
+volatile uint32_t g_ns_fig_active            = 0U;
+volatile uint32_t g_ns_fig_scale             = 0U;
+volatile uint32_t g_ns_manga_active          = 0U;
+volatile uint32_t g_ns_translate_active      = 0U;
 volatile uint32_t g_ns_idle_handoff_requests = 0U;
 volatile uint32_t g_ns_lpm_standby_wakes     = 0U;
 
@@ -325,6 +326,7 @@ RA8_INTERNAL static void internal_ns_panel_publish(void)
   g_ns_refresh_hint   = (uint32_t)s_ns_panel.last_hint;
   g_ns_frames_flushed = s_ns_panel.frame_count;
   g_ns_fb_crc         = internal_ns_fb_checksum();
+  er_render_accel_ns_publish();
 }
 
 /** @brief Initialize SDRAM + EK-RA8D2 GLCDC panel via display PAL and render first frame. */
@@ -355,6 +357,10 @@ RA8_INTERNAL static void internal_ns_panel_setup(void)
     (void)internal_ns_log_emit("UI", "Panel display PAL init failed");
     return;
   }
+
+  er_render_accel_ns_setup((uint16_t*)s_framebuffer,
+                           (uint16_t)k_panel_width_px,
+                           (uint16_t)k_panel_height_px);
 
   g_ns_panel_init_err = k_ra8_ok;
   g_ns_panel_ready    = 1U;
@@ -390,13 +396,13 @@ RA8_INTERNAL static void internal_ns_backlight_setup(uint32_t now_ms)
     return;
   }
 
-  const uint8_t  supports_dim   = s_ns_backlight_caps.supports_pwm ? 1U : 0U;
+  const uint8_t supports_dim = s_ns_backlight_caps.supports_pwm ? 1U : 0U;
 #ifdef RA8_EREADER_LP_EMU_SOAK
   const uint32_t off_timeout_ms = 80U;
 #else
   const uint32_t off_timeout_ms = (uint32_t)k_display_backlight_default_off_ms;
 #endif
-  const display_backlight_policy_cfg_t pol_cfg      = {
+  const display_backlight_policy_cfg_t pol_cfg = {
     .dim_after_ms = (supports_dim != 0U) ? (uint32_t)k_display_backlight_default_dim_ms : 0U,
     .off_after_ms = off_timeout_ms,
     .active_pct   = (uint8_t)k_display_backlight_default_active_pct,
