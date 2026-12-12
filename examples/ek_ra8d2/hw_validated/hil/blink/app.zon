@@ -1,0 +1,1 @@
+.{ .name = "blink", .description = "Bare-metal blink firmware for RA8D2" }

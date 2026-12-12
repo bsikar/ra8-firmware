@@ -1,0 +1,5 @@
+.{
+    .name = "fault_div0_hil",
+    .description = "Divide-by-zero UsageFault trap proof for RA8D2",
+    .libs = .{"ra8_board_ek_ra8d2"},
+}

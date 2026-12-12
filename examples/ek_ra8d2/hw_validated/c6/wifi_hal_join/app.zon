@@ -1,0 +1,37 @@
+.{
+    .name = "wifi_hal_join",
+    .stack_bytes = 8192,
+    .description = "Join the bench Wi-Fi and get an IP by DHCP, through the ra8_wifi facade",
+    .uses = .{
+        "threadx",
+        "netxduo",
+        "esp_hosted",
+    },
+    .libs = .{
+        "ra8_board_ek_ra8d2",
+        "ra8_c6link",
+        "ra8_wifi",
+    },
+    .threadx_heap = "SDRAM",
+    .extra_srcs = .{"examples/ek_ra8d2/common/network_provision/src/ra8_net_provision.c"},
+    .local = .{
+        .include_dirs = .{
+            "examples/ek_ra8d2/common/network_provision/inc",
+            "port/netxduo/inc",
+            "pkg:netxduo/addons/dhcp",
+        },
+        .extra_sources = .{
+            "port/netxduo/src/nx_ether_driver_c6.c",
+            "port/netxduo/src/ra8_ipif.c",
+            "port/netxduo/src/ra8_ipif_wifi.c",
+        },
+        .suppressed_sources = .{.{
+            .path = "pkg:netxduo/addons/dhcp/nxd_dhcp_client.c",
+            .suppressions = .{
+                "-Wno-discarded-qualifiers",
+                "-Wno-cast-align",
+                "-Wno-cast-qual",
+            },
+        }},
+    },
+}

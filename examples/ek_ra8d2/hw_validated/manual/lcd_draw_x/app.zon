@@ -1,0 +1,5 @@
+.{
+    .name = "lcd_draw_x",
+    .description = "Two-layer GLCDC demo firmware for RA8D2",
+    .libs = .{"ra8_display_pal"},
+}

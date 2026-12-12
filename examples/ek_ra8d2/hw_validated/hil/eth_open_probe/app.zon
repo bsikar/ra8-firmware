@@ -1,0 +1,8 @@
+.{
+    .name = "eth_open_probe",
+    .description = "Bare-metal ra8_eth_open bring-up probe for RA8D2",
+    .libs = .{"ra8_board_ek_ra8d2"},
+    .local = .{
+        .defines = .{"-DRA8_ETH_PROBE_PAD_BYTES=393168u"},
+    },
+}

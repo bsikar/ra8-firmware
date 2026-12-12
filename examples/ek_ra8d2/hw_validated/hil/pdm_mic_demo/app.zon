@@ -1,0 +1,6 @@
+.{
+    .name = "pdm_mic_demo",
+    .stack_bytes = 2400,
+    .description = "pdm_mic_demo firmware for RA8D2",
+    .libs = .{ "ra8_board_ek_ra8d2", "ra8_audio" },
+}

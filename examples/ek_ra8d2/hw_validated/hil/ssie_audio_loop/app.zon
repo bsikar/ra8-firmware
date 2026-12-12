@@ -1,0 +1,5 @@
+.{
+    .name = "ssie_audio_loop",
+    .description = "ssie_audio_loop firmware for RA8D2",
+    .libs = .{"ra8_board_ek_ra8d2"},
+}

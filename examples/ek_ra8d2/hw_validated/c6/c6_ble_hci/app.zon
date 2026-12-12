@@ -1,0 +1,12 @@
+.{
+    .name = "c6_ble_hci",
+    .stack_bytes = 8192,
+    .description = "Exercise BLE HCI over ESP32-C6 SPI via ra8_ble and ble_hci_c6link",
+    .uses = .{ "threadx", "esp_hosted" },
+    .libs = .{ "ra8_board_ek_ra8d2", "ra8_c6link" },
+    .threadx_heap = "SDRAM",
+    .extra_srcs = .{"port/nimble/src/ble_hci_c6link.c"},
+    .local = .{
+        .include_dirs = .{"port/nimble/inc"},
+    },
+}

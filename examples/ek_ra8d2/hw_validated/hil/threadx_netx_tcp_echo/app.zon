@@ -1,0 +1,6 @@
+.{
+    .name = "threadx_netx_tcp_echo",
+    .description = "ThreadX + NetX Duo TCP echo demo for RA8D2",
+    .uses = .{ "threadx", "netxduo" },
+    .threadx_heap = "SDRAM",
+}

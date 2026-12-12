@@ -473,6 +473,19 @@ pub fn addCrossAppWithExtra(
             )) catch @panic("OOM");
         }
     }
+    if (board_archive.hasChipGptAdapter(b)) {
+        var names_gpt_adapter = false;
+        for (app.zig_libraries) |lib_name| {
+            if (std.mem.eql(u8, lib_name, board_archive.chip_gpt_adapter)) names_gpt_adapter = true;
+        }
+        if (!names_gpt_adapter) {
+            archives.append(b.allocator, board_archive.chipGptAdapterForTarget(
+                b,
+                arm_target,
+                app_globals.configuration.zig_optimize,
+            )) catch @panic("OOM");
+        }
+    }
 
     // The portable interface archive, on the same unconditional footing and
     // for the same reason. `fw_clock_bind` and `fw_clock_rate_for` are called

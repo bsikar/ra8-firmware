@@ -1,0 +1,8 @@
+.{
+    .name = "usb_selftest_cdc",
+    .stack_bytes = 4000,
+    .description = "USB self-loop: HS host bulk-writes a CDC-ACM FS device and reads the echo",
+    .uses = .{ "threadx", "usbx" },
+    .libs = .{"ra8_board_ek_ra8d2"},
+    .threadx_heap = "SDRAM",
+}

@@ -1,6 +1,8 @@
 .{
     .name = "mpu_boot_map_hal",
     .description = "MPU boot map brought up through the ra8_mpu HAL",
+    .cache_mpu = true,
+    .mpu_via_hal = true,
     .libs = .{ "ra8_board_ek_ra8d2", "ra8_mpu" },
     .local = .{
         .defines = .{

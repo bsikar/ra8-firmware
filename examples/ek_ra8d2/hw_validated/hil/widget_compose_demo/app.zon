@@ -1,0 +1,13 @@
+.{
+    .name = "widget_compose_demo",
+    .stack_bytes = 8192,
+    .description = "Nested ra8_widget tree composited on the live GLCDC panel (ra8_widget_panel demo)",
+    .libs = .{
+        "ra8_widget",
+        "ra8_box",
+        "ra8_ui",
+        "ra8_gfx",
+        "ra8_display_pal",
+        "ra8_board_ek_ra8d2",
+    },
+}

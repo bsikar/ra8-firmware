@@ -1,0 +1,8 @@
+.{
+    .name = "c6_wifi_link",
+    .stack_bytes = 8192,
+    .description = "Bring the ESP32-C6 Wi-Fi station up through the ra8_c6link facade",
+    .uses = .{ "threadx", "esp_hosted" },
+    .libs = .{ "ra8_board_ek_ra8d2", "ra8_c6link" },
+    .threadx_heap = "SDRAM",
+}

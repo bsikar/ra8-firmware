@@ -1,0 +1,11 @@
+.{
+    .name = "ereader_chrome",
+    .stack_bytes = 4096,
+    .description = "Headless ra8_box+ra8_gfx chrome render -> framebuffer CRC over UART (chrome HIL)",
+    .libs = .{
+        "ra8_gfx",
+        "ra8_box",
+        "ra8_ui",
+        "ra8_board_ek_ra8d2",
+    },
+}

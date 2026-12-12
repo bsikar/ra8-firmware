@@ -1,0 +1,5 @@
+.{
+    .name = "drw_blend_demo",
+    .description = "drw_blend_demo firmware for RA8D2",
+    .libs = .{"ra8_board_ek_ra8d2"},
+}

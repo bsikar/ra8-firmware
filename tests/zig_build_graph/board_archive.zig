@@ -99,3 +99,25 @@ pub fn chipClockAdapterForTarget(
     });
     return dependency.artifact(chip_clock_adapter).getEmittedBin();
 }
+
+/// The RA8 chip GPT adapter the board archive's GPT profile binds against.
+pub const chip_gpt_adapter = "if_ra8_gpt";
+
+/// Whether the chip GPT adapter is present as a Zig layer to link.
+pub fn hasChipGptAdapter(b: *std.Build) bool {
+    const build_file = b.fmt("libs/{s}/build.zig", .{chip_gpt_adapter});
+    return src_tree.exists(b, build_file);
+}
+
+/// The chip GPT adapter archive, built for the consuming image's target.
+pub fn chipGptAdapterForTarget(
+    b: *std.Build,
+    target: std.Build.ResolvedTarget,
+    optimize: std.lang.OptimizeMode,
+) std.Build.LazyPath {
+    const dependency = b.dependency(chip_gpt_adapter, .{
+        .target = target,
+        .optimize = optimize,
+    });
+    return dependency.artifact(chip_gpt_adapter).getEmittedBin();
+}

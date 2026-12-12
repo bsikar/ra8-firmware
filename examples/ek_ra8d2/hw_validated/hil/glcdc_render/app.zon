@@ -1,0 +1,6 @@
+.{
+    .name = "glcdc_render",
+    .stack_bytes = 4096,
+    .description = "Headless GLCDC layer-1 render path -> framebuffer CRC over UART (GLCDC HIL)",
+    .libs = .{ "ra8_display_pal", "ra8_board_ek_ra8d2" },
+}

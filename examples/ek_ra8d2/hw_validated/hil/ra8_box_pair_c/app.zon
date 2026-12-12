@@ -1,0 +1,13 @@
+.{
+    .name = "ra8_box_pair_c",
+    .stack_bytes = 4096,
+    .description = "Paired C client of the ra8_box Zig C ABI against shared behavior vectors",
+    .libs = .{ "ra8_box", "ra8_board_ek_ra8d2" },
+    .extra_srcs = .{"tests/zig_abi_pairs/ra8_box_pair/src/ra8_box_pair_runner.c"},
+    .local = .{
+        .include_dirs = .{
+            "libs/ra8_ui/inc",
+            "tests/zig_abi_pairs/ra8_box_pair/inc",
+        },
+    },
+}

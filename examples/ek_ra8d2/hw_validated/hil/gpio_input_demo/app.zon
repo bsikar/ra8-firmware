@@ -1,0 +1,1 @@
+.{ .name = "gpio_input_demo", .description = "gpio_input_demo firmware for RA8D2" }

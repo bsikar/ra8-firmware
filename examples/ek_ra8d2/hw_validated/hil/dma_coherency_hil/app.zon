@@ -1,0 +1,12 @@
+.{
+    .name = "dma_coherency_hil",
+    .description = "dma_coherency_hil firmware for RA8D2",
+    .libs = .{"ra8_board_ek_ra8d2"},
+    .cache_mpu = true,
+    .local = .{
+        .defines = .{
+            "-DRA8_BOOT_ENABLE_CACHE_MPU",
+            "-DRA8_LOG_LEVEL=RA8_LOG_LEVEL_INFO",
+        },
+    },
+}

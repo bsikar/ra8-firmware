@@ -1,0 +1,1 @@
+.{ .name = "can_classic_loopback", .description = "can_classic_loopback firmware for RA8D2" }
