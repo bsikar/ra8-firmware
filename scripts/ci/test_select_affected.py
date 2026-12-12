@@ -262,6 +262,17 @@ class RealRepoGraphTests(unittest.TestCase):
         """Build the dependency graph once for real-repo assertions."""
         cls.graph = build_repo_graph(REAL_REPO_ROOT)
 
+    def test_allowlist_shrink_stays_scoped(self) -> None:
+        """Updating the non-Zig allowlist does not force full CI on scoped PRs."""
+        plan = select_affected.plan_affected(
+            self.graph,
+            [
+                "libs/ra8_widget/src/widget.zig",
+                "config/first_party_language_allowlist.txt",
+            ],
+        )
+        _expect_eq(plan["mode"], "scoped")
+
     def test_real_docs_only(self) -> None:
         """Docs-only changes skip host tests and all EIL boards on real repo."""
         plan = select_affected.plan_affected(

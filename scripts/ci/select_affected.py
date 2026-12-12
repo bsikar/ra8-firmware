@@ -74,6 +74,7 @@ SKIP_EXACT_PATHS: frozenset[str] = frozenset(
         "CHANGELOG.md",
         "LICENSE.txt",
         "THIRD_PARTY_LICENSES.md",
+        "config/first_party_language_allowlist.txt",
     }
 )
 SKIP_PREFIXES: tuple[str, ...] = ("docs/",)
