@@ -58,8 +58,9 @@ extern "C" {
  * Returns ::ra8_dfu_enc_key_default_provider (``allow_dev == 0``, RSIP ->
  * Extra-MRAM OTP) in all standard and production builds. When compiled with
  * ``RA8_DFU_ENC_DEV_KEY_OPT_IN`` and ``RA8_DFU_ENC_DEV_KEY_HEADER``, returns a
- * static provider that retains RSIP/OTP priority and enables the opt-in
- * development fallback (``allow_dev == 1``) backed by the generated header.
+ * static provider that bypasses Extra-MRAM OTP (``read_otp == nullptr``) and
+ * enables the opt-in development key (``allow_dev == 1``) backed by the
+ * generated header so bench runs do not depend on virgin GP-OTP state.
  *
  * @return Non-NULL pointer to a static-lifetime ::ra8_dfu_enc_key_provider_t.
  * @retval non-NULL Active key-storage provider for this bootloader build.

@@ -21,11 +21,14 @@ pub const Size = struct {
 };
 
 /// Record format and Extra-MRAM placement constants matching `ra8_dfu_enc_key_const_t`.
+/// Placed at General Purpose OTP `0x02E0_76A0..0x02E0_76DF` (64 B = 4 x 16 B units)
+/// inside the 96 B GP-OTP window `0x02E0_76A0..0x02E0_76FF` (HUM Ch 59.7.4.5
+/// Table 59.15 p 3593; Ch 7.2.25 p 297).
 pub const Format = struct {
     pub const record_magic: u32 = 0x5238_444B; // "R8DK"
     pub const record_version: u32 = 1;
     pub const extra_mram_base: u32 = 0x02E0_7600;
-    pub const extra_mram_offset: u32 = 0x0000_0240;
+    pub const extra_mram_offset: u32 = 0x0000_00A0;
     pub const extra_mram_addr: u32 = extra_mram_base + extra_mram_offset;
     pub const blank_byte: u8 = 0xFF;
 };
@@ -108,7 +111,7 @@ comptime {
     if (@offsetOf(Slot, "priv_scalar") != 12) @compileError("slot.priv_scalar offset");
     if (@offsetOf(Slot, "pub_fingerprint") != 44) @compileError("slot.pub_fingerprint offset");
 
-    if (Format.extra_mram_addr != 0x02E0_7840) @compileError("extra_mram_addr mismatch");
+    if (Format.extra_mram_addr != 0x02E0_76A0) @compileError("extra_mram_addr mismatch");
 }
 
 /// Validation verdict for a sealed 64-byte decryption key record.
