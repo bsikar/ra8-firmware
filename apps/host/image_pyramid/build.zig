@@ -47,6 +47,9 @@ pub fn build(b: *std.Build) void {
     const core_lib = core.artifact("ra8_core_zig");
     app_module.linkLibrary(core_lib);
 
+    const arch = b.dependency("ra8_arch", .{ .target = target, .optimize = optimize });
+    app_module.linkLibrary(arch.artifact("ra8_arch"));
+
     addCodec(app_module, b, jpeg_lib.getEmittedIncludeTree(), core_lib.getEmittedIncludeTree());
 
     const executable = b.addExecutable(.{ .name = "image_pyramid", .root_module = app_module });

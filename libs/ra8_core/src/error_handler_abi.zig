@@ -14,6 +14,8 @@
 //! best-effort: if the log backend is itself broken the halt still happens.
 //! Logging must never be able to prevent the halt.
 
+const builtin = @import("builtin");
+
 const fatal = @import("error_fatal");
 
 extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
@@ -33,5 +35,20 @@ fn fatalError(tag: [*:0]const u8, message: [*:0]const u8, err: u32) callconv(.c)
 }
 
 comptime {
-    @export(&fatalError, .{ .name = "ra8_fatal_error", .linkage = .weak });
+    if (builtin.object_format == .macho) {
+        @export(&fatalError, .{ .name = "__ra8_weak_default_ra8_fatal_error" });
+        const jmp = switch (builtin.target.cpu.arch) {
+            .aarch64 => "b",
+            .x86_64 => "jmp",
+            else => @compileError("unsupported Mach-O arch for weak export"),
+        };
+        asm (".text\n" ++
+                ".p2align 2\n" ++
+                ".globl _ra8_fatal_error\n" ++
+                ".weak_definition _ra8_fatal_error\n" ++
+                "_ra8_fatal_error:\n" ++
+                "  " ++ jmp ++ " ___ra8_weak_default_ra8_fatal_error\n");
+    } else {
+        @export(&fatalError, .{ .name = "ra8_fatal_error", .linkage = .weak });
+    }
 }

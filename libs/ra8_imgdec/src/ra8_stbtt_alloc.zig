@@ -10,6 +10,8 @@
 //! shared scratch contract (RA8FW-308), with no bind point and no lazy init,
 //! because SOUP invokes these hooks directly through the macros.
 
+const builtin = @import("builtin");
+
 const abi = @import("internal/abi.zig");
 const scratch_mod = @import("internal/scratch.zig");
 
@@ -34,14 +36,21 @@ comptime {
     if (align_bytes != 16) @compileError("stb_truetype scratch alignment must match the shared contract (16)");
 }
 
-/// Backing store for all stb_truetype scratch. Aligned so every
-/// 16-byte-rounded offset yields a 16-byte-aligned pointer.
-var s_arena_buf: [arena_bytes]u8 align(align_bytes) linksection(".sdram_data") = undefined;
+const on_target = builtin.target.os.tag == .freestanding;
+
+/// Backing store for all stb_truetype scratch. Placed in `.sdram_data` on
+/// freestanding target builds and ordinary static storage on host test builds
+/// (Mach-O rejects bare section names).
+const storage = if (on_target) struct {
+    pub var buf: [arena_bytes]u8 align(align_bytes) linksection(".sdram_data") = undefined;
+} else struct {
+    pub var buf: [arena_bytes]u8 align(align_bytes) = undefined;
+};
 
 /// The arena, composed statically rather than through scratch init: the hooks
 /// are macros invoked by SOUP and have no bind point to run an init from, and
 /// these are exactly the field values init writes for a fresh store.
-var s_scratch: Scratch = .{ .base = &s_arena_buf, .cap = arena_bytes };
+var s_scratch: Scratch = .{ .base = &storage.buf, .cap = arena_bytes };
 
 /// Allocate `bytes` of glyph scratch from the static arena. A zero-byte
 /// request reserves one aligned slot rather than being refused, so a

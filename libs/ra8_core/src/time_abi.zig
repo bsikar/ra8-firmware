@@ -29,6 +29,8 @@
 //! The log lines go through `ra8_log_emit_*`, and the DEMCR unlock behind
 //! `ra8_dwt_cyccnt_enable` reaches ra8_scb, Zig as of the fault block.
 
+const builtin = @import("builtin");
+
 const reload_math = @import("time_reload");
 const tick = @import("time_tick");
 const delay = @import("time_delay");
@@ -125,6 +127,23 @@ const weak_surface = .{
 
 comptime {
     for (weak_surface) |entry| {
-        @export(entry[1], .{ .name = entry[0], .linkage = .weak });
+        const name = entry[0];
+        if (builtin.object_format == .macho) {
+            const target_name = "__ra8_weak_default_" ++ name;
+            @export(entry[1], .{ .name = target_name });
+            const jmp = switch (builtin.target.cpu.arch) {
+                .aarch64 => "b",
+                .x86_64 => "jmp",
+                else => @compileError("unsupported Mach-O arch for weak export"),
+            };
+            asm (".text\n" ++
+                    ".p2align 2\n" ++
+                    ".globl _" ++ name ++ "\n" ++
+                    ".weak_definition _" ++ name ++ "\n" ++
+                    "_" ++ name ++ ":\n" ++
+                    "  " ++ jmp ++ " _" ++ target_name ++ "\n");
+        } else {
+            @export(entry[1], .{ .name = name, .linkage = .weak });
+        }
     }
 }

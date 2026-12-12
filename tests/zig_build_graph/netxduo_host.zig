@@ -123,6 +123,9 @@ pub fn add(
     target: std.Build.ResolvedTarget,
     optimize: std.lang.OptimizeMode,
 ) void {
+    // The vendored ThreadX Linux port uses glibc pthread internals and
+    // <sys/sysinfo.h>, so this host harness only targets Linux.
+    if (target.result.os.tag != .linux) return;
     const module = b.createModule(.{
         .target = target,
         .optimize = optimize,
