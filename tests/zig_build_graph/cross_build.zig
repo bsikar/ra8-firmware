@@ -24,6 +24,7 @@ const build_type = @import("build_type.zig");
 const device = @import("device.zig");
 const middleware = @import("middleware.zig");
 const ns_image = @import("ns_image.zig");
+const zigcc_toolchain = @import("zigcc_toolchain.zig");
 const cross_sources = @import("cross_sources.zig");
 const CrossApp = cross_sources.CrossApp;
 
@@ -37,7 +38,20 @@ pub const Tools = struct {
     /// app as a static archive, and a static link pulls only the members
     /// something references.
     ar: []const u8,
+    zigcc: ?zigcc_toolchain.Config = null,
 };
+
+pub fn findToolsWithToolchain(
+    b: *std.Build,
+    toolchain: zigcc_toolchain.Toolchain,
+    opt_override: zigcc_toolchain.OptOverride,
+) ?Tools {
+    const base = findTools(b) orelse return null;
+    if (toolchain == .gcc) return base;
+    var out = base;
+    out.zigcc = zigcc_toolchain.init(b, base.gcc, opt_override);
+    return out;
+}
 
 pub fn findTools(b: *std.Build) ?Tools {
     const gcc = findProgram(b, "arm-none-eabi-gcc") orelse return null;
@@ -204,6 +218,7 @@ pub fn appLocalToolchain(tools: Tools, arm: build_type.Globals, global_defines: 
         .ar = tools.ar,
         .global_flags = arm.c_flags,
         .global_defines = global_defines,
+        .zigcc = tools.zigcc,
     };
 }
 
@@ -215,6 +230,7 @@ pub fn middlewareToolchain(tools: Tools, arm: build_type.Globals, global_defines
         .global_defines = global_defines,
         .c_flags = arm.c_flags,
         .asm_flags = arm.asm_flags,
+        .zigcc = tools.zigcc,
     };
 }
 
@@ -248,6 +264,7 @@ pub fn middlewareToolchainForBoard(
         .c_flags = arm.c_flags,
         .cxx_flags = cxx.toOwnedSlice(allocator) catch @panic("OOM"),
         .asm_flags = arm.asm_flags,
+        .zigcc = tools.zigcc,
     };
 }
 
@@ -281,5 +298,6 @@ pub fn nsContext(
         .global_link_flags = arm.link_flags,
         .zig_target = b.resolveTargetQuery(cross_sources.zig_target_query),
         .zig_optimize = arm.configuration.zig_optimize,
+        .zigcc = tools.zigcc,
     };
 }

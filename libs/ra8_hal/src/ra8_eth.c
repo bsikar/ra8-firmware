@@ -337,6 +337,7 @@ static inline void internal_stat_inc(uint32_t* counter)
  * @note Not thread-safe unless documented otherwise.
  * @since 0.1.0
  */
+#ifdef UNIT_TEST
 RA8_INTERNAL
 static inline void internal_byte_copy(uint8_t* dst, const uint8_t* src, uint32_t n)
 {
@@ -344,6 +345,7 @@ static inline void internal_byte_copy(uint8_t* dst, const uint8_t* src, uint32_t
     dst[i] = src[i];
   }
 }
+#endif
 
 ra8_rmac_port_t priv_ra8_eth_channel_to_port(uint8_t channel)
 {

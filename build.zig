@@ -265,6 +265,8 @@ pub fn build(b: *std.Build) void {
     const app_filter = b.option([]const u8, "app", "Build only the named firmware app in arm/rust-arm");
     const suite_filter = b.option([]const u8, "suite", "Run only the named C host suite in test-c");
     const production_build = b.option(bool, "production-build", "Arm ship-only guards (-DRA8_PRODUCTION_BUILD) and require RelWithDebInfo or Release") orelse false;
+    const toolchain = b.option(cross_image.zigcc_toolchain.Toolchain, "toolchain", "ARM C/C++/linker toolchain: gcc (default) or zigcc") orelse .gcc;
+    const zigcc_opt = b.option(cross_image.zigcc_toolchain.OptOverride, "zigcc-opt", "Optimization override for zigcc toolchain: default (Release=-Os, Debug/RelWithDebInfo=-Oz), og, os, oz") orelse .default;
     if (build_type.validateProductionBuild(production_build, selected)) |reason| std.debug.panic("{s}", .{reason});
     arm = build_type.globalsWithProduction(b.allocator, selected, cross_image.base(), production_build);
 
@@ -513,7 +515,7 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(netxduo_host_step);
 
     const arm_step = b.step("arm", b.fmt("Cross-build {d} example apps for RA8D2 and RA8P1 (Cortex-M85)", .{cross_apps.len}));
-    cross_image.addCrossBuild(b, arm_step, arm, app_filter);
+    cross_image.addCrossBuild(b, arm_step, arm, app_filter, toolchain, zigcc_opt);
 
     const rust_lib_dir = b.option([]const u8, "rust-lib-dir", "Directory containing prebuilt Rust static archives for rust-arm (defaults to invoking cargo)");
     const rust_arm_step = b.step("rust-arm", rust_apps.step_description);

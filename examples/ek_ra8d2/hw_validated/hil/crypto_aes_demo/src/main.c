@@ -212,7 +212,7 @@ RA8_INTERNAL static void internal_setup_or_halt(void)
     return err;
   }
 
-  uint8_t ct[k_aes_demo_plain_bytes + k_ra8_psa_gcm_tag_len] = {};
+  uint8_t ct[(size_t)k_aes_demo_plain_bytes + (size_t)k_ra8_psa_gcm_tag_len] = {};
   size_t  ct_len                                             = 0U;
   err = ra8_psa_aead_encrypt(key,
                              k_ra8_psa_alg_aes_gcm,

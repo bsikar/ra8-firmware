@@ -24,6 +24,7 @@
 //! later slices and each is a table entry rather than new code.
 
 const std = @import("std");
+const zigcc_toolchain = @import("zigcc_toolchain.zig");
 const arm_flags = @import("arm_flags.zig");
 const pkg_path = @import("pkg_path.zig");
 const soup = @import("middleware_soup.zig");
@@ -658,6 +659,7 @@ pub const Toolchain = struct {
     c_flags: []const []const u8,
     cxx_flags: []const []const u8 = &.{},
     asm_flags: []const []const u8,
+    zigcc: ?zigcc_toolchain.Config = null,
 };
 
 pub fn unitDriver(tc: Toolchain, unit: Unit) []const u8 {
@@ -696,7 +698,7 @@ pub fn languageFlags(unit: Unit) []const []const u8 {
 /// references, and several of the hand-written assembly units carry sections
 /// `--gc-sections` would otherwise keep.
 pub fn add(b: *std.Build, mw: Middleware, tc: Toolchain) std.Build.LazyPath {
-    const archive_step = b.addSystemCommand(&.{ tc.ar, "rcs" });
+    const archive_step = zigcc_toolchain.startAr(b, tc.zigcc, tc.ar);
     const archive = archive_step.addOutputFileArg(b.fmt("lib{s}.a", .{mw.name}));
     for (addObjects(b, mw, tc)) |object| archive_step.addFileArg(object);
     return archive;
@@ -713,9 +715,12 @@ pub fn addObjects(b: *std.Build, mw: Middleware, tc: Toolchain) []const std.Buil
 
     var objects: std.ArrayList(std.Build.LazyPath) = .empty;
     for (units(b, mw)) |unit| {
-        const compile = b.addSystemCommand(&.{unitDriver(tc, unit)});
-        compile.addArgs(tc.global_defines);
-        compile.addArgs(defines);
+        const is_cxx = unit.language == .cxx_soup or unit.language == .cxx_project;
+        const is_asm = unit.language == .assembly or unit.language == .assembly_cpp;
+        const uflags = unitFlags(tc, mw, unit);
+        const compile = zigcc_toolchain.startCompile(b, tc.zigcc, unitDriver(tc, unit), zigcc_toolchain.cpuForFlags(uflags), is_cxx, is_asm);
+        zigcc_toolchain.addCompileArgs(b, compile, tc.zigcc, is_asm, is_cxx, tc.global_defines);
+        zigcc_toolchain.addCompileArgs(b, compile, tc.zigcc, is_asm, is_cxx, defines);
         for (patched_dirs) |dir| compile.addPrefixedDirectoryArg("-I", dir);
         for (include_dirs) |include_dir| {
             compile.addPrefixedDirectoryArg("-I", pkg_path.lazy(b, include_dir));
@@ -724,15 +729,15 @@ pub fn addObjects(b: *std.Build, mw: Middleware, tc: Toolchain) []const std.Buil
             compile.addArg("-isystem");
             compile.addDirectoryArg(pkg_path.lazy(b, include_dir));
         }
-        compile.addArgs(unitFlags(tc, mw, unit));
+        zigcc_toolchain.addCompileArgs(b, compile, tc.zigcc, is_asm, is_cxx, uflags);
         if (unit.language == .c or unit.language == .cxx_soup) {
-            compile.addArgs(mw.soup_compile_options);
+            zigcc_toolchain.addCompileArgs(b, compile, tc.zigcc, is_asm, is_cxx, mw.soup_compile_options);
             for (mw.soup_force_includes) |force_inc| {
                 compile.addArg("-include");
                 compile.addFileArg(pkg_path.lazy(b, force_inc));
             }
         }
-        compile.addArgs(languageFlags(unit));
+        zigcc_toolchain.addCompileArgs(b, compile, tc.zigcc, is_asm, is_cxx, languageFlags(unit));
         compile.addArg("-c");
         compile.addFileArg(pkg_path.lazy(b, unit.path));
         compile.addArg("-o");

@@ -44,6 +44,7 @@
 //! `compile_commands.json` and `build.ninja`, not read off the listfiles.
 
 const std = @import("std");
+const zigcc_toolchain = @import("zigcc_toolchain.zig");
 const middleware_mod = @import("middleware.zig");
 const pkg_path = @import("pkg_path.zig");
 const ns_linker_script = @import("ns_linker_script.zig");
@@ -358,6 +359,7 @@ pub const Context = struct {
     /// with. Optional for the compile database, which has no Zig rows.
     zig_target: ?std.Build.ResolvedTarget = null,
     zig_optimize: std.lang.OptimizeMode = .ReleaseSmall,
+    zigcc: ?zigcc_toolchain.Config = null,
 };
 
 /// The `.ns_rot_header` record as a Zig object, built the way CMake's
@@ -439,9 +441,10 @@ pub fn add(b: *std.Build, arm_step: *std.Build.Step, ctx: Context) void {
 
     var objects: std.ArrayList(std.Build.LazyPath) = .empty;
     for (units(b, ctx.app_dir, image)) |unit| {
-        const compile = b.addSystemCommand(&.{ctx.gcc});
-        compile.addArgs(define_flags);
-        compile.addArgs(compileFlags(b.allocator, ctx.global_compile_flags, ctx.warning_flags, unit));
+        const is_asm = zigcc_toolchain.isAsmSource(unit.path);
+        const compile = zigcc_toolchain.startCompile(b, ctx.zigcc, ctx.gcc, .cortex_m85, false, is_asm);
+        zigcc_toolchain.addCompileArgs(b, compile, ctx.zigcc, is_asm, false, define_flags);
+        zigcc_toolchain.addCompileArgs(b, compile, ctx.zigcc, is_asm, false, compileFlags(b.allocator, ctx.global_compile_flags, ctx.warning_flags, unit));
         for (include_dirs) |dir_path| compile.addPrefixedDirectoryArg("-I", pkg_path.lazy(b, dir_path));
         for (system_dirs) |dir_path| {
             compile.addArg("-isystem");
@@ -455,16 +458,16 @@ pub fn add(b: *std.Build, arm_step: *std.Build.Step, ctx: Context) void {
     }
     objects.insert(b.allocator, image.app_sources.len, rotHeaderObject(b, ctx)) catch @panic("OOM");
 
-    const link = b.addSystemCommand(&.{ctx.gcc});
-    link.addArgs(ctx.global_link_flags);
-    link.addArgs(image.link_flags);
+    const link = zigcc_toolchain.startLink(b, ctx.zigcc, ctx.gcc);
+    zigcc_toolchain.addLinkArgs(link, ctx.zigcc, ctx.global_link_flags);
+    zigcc_toolchain.addLinkArgs(link, ctx.zigcc, image.link_flags);
     link.addPrefixedFileArg("-T", linkerScript(b, ctx.app_dir, image));
-    const map = link.addPrefixedOutputFileArg("-Wl,--Map=", b.fmt("{s}.map", .{image.name}));
+    const map = link.addPrefixedOutputFileArg(zigcc_toolchain.mapPrefix(ctx.zigcc), b.fmt("{s}.map", .{image.name}));
     // The import library sits here, as a positional input between the map and
     // the middleware's --undefined options: CMake carries it in LINK_FLAGS,
     // not in LINK_LIBRARIES.
     link.addFileArg(ctx.implib orelse @panic("ra8: the NS link needs the secure link's CMSE import library"));
-    link.addArgs(middleware_mod.appLinkOptions(b.allocator, &.{ctx.middleware}));
+    zigcc_toolchain.addLinkArgs(link, ctx.zigcc, middleware_mod.appLinkOptions(b.allocator, &.{ctx.middleware}));
     link.addArg("-o");
     const elf = link.addOutputFileArg(b.fmt("{s}.elf", .{image.name}));
     for (objects.items) |object| link.addFileArg(object);
@@ -484,6 +487,7 @@ pub fn add(b: *std.Build, arm_step: *std.Build.Step, ctx: Context) void {
     for (ctx.library_archives) |archive| link.addFileArg(archive);
     link.addFileArg(ctx.core_archive orelse @panic("ra8: the NS link needs ra8_core's archive"));
     if (ctx.arch_archive) |arch| link.addFileArg(arch);
+    zigcc_toolchain.addRuntimeLib(link, ctx.zigcc, .cortex_m85);
 
     const bin = objcopyTo(b, ctx, "binary", &.{}, elf, b.fmt("{s}.bin", .{image.name}));
     const ns_hex = objcopyTo(b, ctx, "ihex", &.{}, elf, b.fmt("{s}.hex", .{image.name}));

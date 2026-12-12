@@ -31,6 +31,7 @@
 const std = @import("std");
 const pkg_path = @import("pkg_path.zig");
 const src_tree = @import("src_tree.zig");
+const zigcc_toolchain = @import("zigcc_toolchain.zig");
 
 /// A static library declared in an app's own CMakeLists, built from globbed
 /// vendored sources, with usage requirements that reach the app.
@@ -124,6 +125,7 @@ pub const Toolchain = struct {
     /// Definitions added at DIRECTORY scope by cmake/toolchain-ra8d2.cmake, so
     /// they reach a target that carries no project profile at all.
     global_defines: []const []const u8,
+    zigcc: ?zigcc_toolchain.Config = null,
 };
 
 /// Directory resolver seam for source collection: returns null only when a
@@ -220,8 +222,10 @@ pub fn add(b: *std.Build, lib: VendoredLibrary, tc: Toolchain) std.Build.LazyPat
     const flags = compileFlags(b.allocator, tc, lib);
     var objects: std.ArrayList(std.Build.LazyPath) = .empty;
     for (sources(b, lib)) |source| {
-        const compile = b.addSystemCommand(&.{tc.gcc});
-        compile.addArgs(flags);
+        const is_cxx = zigcc_toolchain.isCxxSource(source);
+        const is_asm = zigcc_toolchain.isAsmSource(source);
+        const compile = zigcc_toolchain.startCompile(b, tc.zigcc, tc.gcc, zigcc_toolchain.cpuForFlags(flags), is_cxx, is_asm);
+        zigcc_toolchain.addCompileArgs(b, compile, tc.zigcc, is_asm, is_cxx, flags);
         for (lib.system_include_dirs) |include_dir| {
             compile.addArg("-isystem");
             compile.addDirectoryArg(pkg_path.lazy(b, include_dir));
@@ -232,7 +236,7 @@ pub fn add(b: *std.Build, lib: VendoredLibrary, tc: Toolchain) std.Build.LazyPat
         const object_name = b.fmt("{s}.o", .{std.fs.path.basename(source)});
         objects.append(b.allocator, compile.addOutputFileArg(object_name)) catch @panic("OOM");
     }
-    const archive_step = b.addSystemCommand(&.{ tc.ar, "rcs" });
+    const archive_step = zigcc_toolchain.startAr(b, tc.zigcc, tc.ar);
     const archive = archive_step.addOutputFileArg(b.fmt("lib{s}.a", .{lib.name}));
     for (objects.items) |object| archive_step.addFileArg(object);
     return archive;

@@ -31,6 +31,7 @@
 const std = @import("std");
 const arm_flags = @import("arm_flags.zig");
 const src_tree = @import("src_tree.zig");
+const zigcc_toolchain = @import("zigcc_toolchain.zig");
 const cpu1_threadx = @import("cpu1_threadx.zig");
 const middleware = @import("middleware.zig");
 const pkg_path = @import("pkg_path.zig");
@@ -267,6 +268,7 @@ pub const Options = struct {
     /// The archives of `image.zig_libraries`, built for the M33, in order.
     /// Linked ahead of ra8_core's archive, since a hal unit can call ra8_log.
     zig_archives: []const std.Build.LazyPath = &.{},
+    zigcc: ?zigcc_toolchain.Config = null,
 };
 
 /// Build the M33 image, install its `.elf` / `.hex` / `.bin` / `.map` beside
@@ -327,8 +329,9 @@ pub fn add(b: *std.Build, step: *std.Build.Step, options: Options) std.Build.Laz
         objects.append(b.allocator, zigEntry(b, options, name)) catch @panic("OOM");
     }
     for (sources(b.allocator, options.app, options.image)) |source| {
-        const compile = b.addSystemCommand(&.{options.gcc});
-        compile.addArgs(flags);
+        const is_asm = zigcc_toolchain.isAsmSource(source);
+        const compile = zigcc_toolchain.startCompile(b, options.zigcc, options.gcc, .cortex_m33, false, is_asm);
+        zigcc_toolchain.addCompileArgs(b, compile, options.zigcc, is_asm, false, flags);
         for (include_dirs) |include_dir| {
             compile.addPrefixedDirectoryArg("-I", pkg_path.lazy(b, include_dir));
         }
@@ -343,20 +346,21 @@ pub fn add(b: *std.Build, step: *std.Build.Step, options: Options) std.Build.Laz
         objects.append(b.allocator, compile.addOutputFileArg(object_name)) catch @panic("OOM");
     }
 
-    const link = b.addSystemCommand(&.{options.gcc});
-    link.addArgs(options.global_link_flags);
-    link.addArgs(&link_target_flags);
+    const link = zigcc_toolchain.startLink(b, options.zigcc, options.gcc);
+    zigcc_toolchain.addLinkArgs(link, options.zigcc, options.global_link_flags);
+    zigcc_toolchain.addLinkArgs(link, options.zigcc, &link_target_flags);
     link.addPrefixedFileArg("-T", linkScriptArg(b, options.app, options.image));
-    const map = link.addPrefixedOutputFileArg("-Wl,--Map=", b.fmt("{s}.map", .{name}));
+    const map = link.addPrefixedOutputFileArg(zigcc_toolchain.mapPrefix(options.zigcc), b.fmt("{s}.map", .{name}));
     link.addArg("-o");
     const elf = link.addOutputFileArg(b.fmt("{s}.elf", .{name}));
     for (objects.items) |object| link.addFileArg(object);
     for (options.extra_objects) |object| link.addFileArg(object);
     for (options.middleware_archives) |archive| link.addFileArg(archive);
-    link.addArgs(middleware.appLinkOptions(b.allocator, cpu1_threadx.resolve(b.allocator, options.image.uses)));
+    zigcc_toolchain.addLinkArgs(link, options.zigcc, middleware.appLinkOptions(b.allocator, cpu1_threadx.resolve(b.allocator, options.image.uses)));
     for (options.zig_archives) |archive| link.addFileArg(archive);
     link.addFileArg(options.core_archive orelse @panic("ra8: the CPU1 link needs ra8_core's archive built for cortex_m33"));
     if (options.arch_archive) |arch| link.addFileArg(arch);
+    zigcc_toolchain.addRuntimeLib(link, options.zigcc, .cortex_m33);
 
     const hex = objcopyTo(b, options.objcopy, "ihex", elf, b.fmt("{s}.hex", .{name}));
     const bin = objcopyTo(b, options.objcopy, "binary", elf, b.fmt("{s}.bin", .{name}));

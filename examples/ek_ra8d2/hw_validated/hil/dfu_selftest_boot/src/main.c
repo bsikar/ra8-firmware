@@ -196,8 +196,6 @@ static volatile uint32_t s_dbg_phase;
 static volatile uint32_t s_dbg_pid;
 /** @brief Completed full passes (sticky success counter). */
 static volatile uint32_t s_dbg_pass_count;
-/** @brief Device-side download block-write count. */
-static volatile uint32_t s_dbg_dev_writes;
 /** @brief Device worker progress: 1 stack, 2 class, 3 dcd, 4 attach. */
 static volatile uint32_t s_dbg_dev_step;
 /** @brief Host-ladder first failing return code (0 = none). */

@@ -47,7 +47,7 @@ c6_ble_on_hci_event(void* ctx, uint8_t evt_code, const uint8_t* params, uint8_t 
       (params_len < (uint8_t)k_c6_ble_cmd_complete_min)) {
     return;
   }
-  const uint16_t opcode = (uint16_t)params[1] | ((uint16_t)params[2] << 8U);
+  const uint16_t opcode = (uint16_t)((uint16_t)params[1] | (uint16_t)((uint16_t)params[2] << 8U));
   if (opcode != wait->expected_opcode) {
     return;
   }

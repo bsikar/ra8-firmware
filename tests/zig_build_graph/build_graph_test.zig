@@ -1010,6 +1010,7 @@ test {
     _ = @import("ra8p1_cpu1_ld_test.zig");
     _ = @import("zig_main_test.zig");
     _ = @import("cross_build_test.zig");
+    _ = graph.cross_image.zigcc_toolchain;
     _ = @import("app_local_test.zig");
     _ = @import("parity_dispatch_test.zig");
 }
