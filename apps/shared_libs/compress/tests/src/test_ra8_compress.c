@@ -160,6 +160,7 @@ RA8_INTERNAL static void internal_test_zlib_round_trip(void)
 RA8_INTERNAL static void internal_test_compress_validation(void)
 {
   TEST_BEGIN("compress validation");
+  TEST_ASSERT_EQ(k_ra8_compress_scratch_bytes, ra8_compress_scratch_size());
   uint32_t out_len = 0;
   TEST_ASSERT_EQ(k_ra8_err_null_ptr,
                  ra8_compress(nullptr,

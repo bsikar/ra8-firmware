@@ -304,8 +304,55 @@ pub const TINFL_MAX_HUFF_SYMBOLS_2: c_int = 19;
 pub const TINFL_FAST_LOOKUP_BITS: c_int = 10;
 pub const TINFL_FAST_LOOKUP_SIZE: c_int = 1024;
 const enum_unnamed_2 = c_uint;
-pub const tinfl_bit_buf_t = mz_uint64;
-pub const struct_tdefl_compressor = opaque {};
+pub const tinfl_bit_buf_t = if (@sizeOf(usize) == 8) mz_uint64 else mz_uint32;
+pub const tdefl_put_buf_func_ptr = ?*const fn (?*const anyopaque, c_int, ?*anyopaque) callconv(.c) mz_bool;
+pub const tdefl_status = mz_int32;
+pub const tdefl_flush = mz_int32;
+pub const struct_tdefl_compressor = extern struct {
+    m_pPut_buf_func: tdefl_put_buf_func_ptr,
+    m_pPut_buf_user: ?*anyopaque,
+    m_flags: mz_uint,
+    m_max_probes: [2]mz_uint,
+    m_greedy_parsing: c_int,
+    m_adler32: mz_uint,
+    m_lookahead_pos: mz_uint,
+    m_lookahead_size: mz_uint,
+    m_dict_size: mz_uint,
+    m_pLZ_code_buf: [*c]mz_uint8,
+    m_pLZ_flags: [*c]mz_uint8,
+    m_pOutput_buf: [*c]mz_uint8,
+    m_pOutput_buf_end: [*c]mz_uint8,
+    m_num_flags_left: mz_uint,
+    m_total_lz_bytes: mz_uint,
+    m_lz_code_buf_dict_pos: mz_uint,
+    m_bits_in: mz_uint,
+    m_bit_buffer: mz_uint,
+    m_saved_match_dist: mz_uint,
+    m_saved_match_len: mz_uint,
+    m_saved_lit: mz_uint,
+    m_output_flush_ofs: mz_uint,
+    m_output_flush_remaining: mz_uint,
+    m_finished: mz_uint,
+    m_block_index: mz_uint,
+    m_wants_to_finish: mz_uint,
+    m_prev_return_status: tdefl_status,
+    m_pIn_buf: ?*const anyopaque,
+    m_pOut_buf: ?*anyopaque,
+    m_pIn_buf_size: [*c]usize,
+    m_pOut_buf_size: [*c]usize,
+    m_flush: tdefl_flush,
+    m_pSrc: [*c]const mz_uint8,
+    m_src_buf_left: usize,
+    m_out_buf_ofs: usize,
+    m_dict: [33025]mz_uint8,
+    m_huff_count: [3][288]mz_uint16,
+    m_huff_codes: [3][288]mz_uint16,
+    m_huff_code_sizes: [3][288]mz_uint8,
+    m_lz_code_buf: [65536]mz_uint8,
+    m_next: [32768]mz_uint16,
+    m_hash: [32768]mz_uint16,
+    m_output_buf: [85196]mz_uint8,
+};
 pub const tdefl_compressor = struct_tdefl_compressor;
 pub const struct_tinfl_decompressor_tag = extern struct {
     m_state: mz_uint32,
