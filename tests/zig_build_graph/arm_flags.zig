@@ -66,6 +66,38 @@ pub const cpu_select_flags = [_][]const u8{
 /// CMAKE_ASM_FLAGS plus CMAKE_ASM_FLAGS_DEBUG.
 pub const asm_flags = cpu_select_flags ++ [_][]const u8{"-g3"};
 
+/// Cortex-M33 CPU selection from cmake/toolchain-ra4t1.cmake (FPv5 single-precision).
+pub const m33_cpu_select_flags = [_][]const u8{
+    "-mcpu=cortex-m33",
+    "-mthumb",
+    "-mfloat-abi=hard",
+    "-mfpu=fpv5-sp-d16",
+};
+pub const m33_cpu_flags = m33_cpu_select_flags ++ [_][]const u8{
+    "-fdata-sections",
+    "-ffunction-sections",
+};
+pub const m33_asm_flags = m33_cpu_select_flags ++ [_][]const u8{"-g3"};
+
+/// Pinned Arm GNU Toolchain major.minor versions accepted by toolchain-*.cmake.
+pub const pinned_arm_gcc_versions = [_][]const u8{ "15.2", "13.3" };
+
+/// True when `version` (e.g. `15.2.1` or `13.3.1`) matches a pinned Arm GNU Toolchain.
+pub fn isPinnedArmGccVersion(version: []const u8) bool {
+    for (pinned_arm_gcc_versions) |prefix| {
+        if (std.mem.startsWith(u8, version, prefix)) {
+            if (version.len == prefix.len or version[prefix.len] == '.') return true;
+        }
+    }
+    return false;
+}
+
+/// Opt-in double-precision FPU flags from cmake/toolchain-ra8p1.cmake (`RA8P1_DP_FPU=ON`).
+pub const ra8p1_dp_fpu = struct {
+    pub const flag = "-mfpu=fpv5-d16";
+    pub const define = "-DRA8_FPU_DP_ENABLED";
+};
+
 /// Definitions cmake/toolchain-ra8d2.cmake adds at directory scope, so they
 /// reach every target in a cross configure and not just the app. The app's own
 /// bar repeats RA8_FREESTANDING through dialect_flags, which is where it
@@ -224,6 +256,16 @@ pub const trust_zone = struct {
     pub const implib_flag = "-Wl,--cmse-implib";
     pub const out_implib_prefix = "-Wl,--out-implib=";
 };
+
+/// Mirrors cmake/ra8_warnings.cmake `ra8_target_reject_warning_demotions()`:
+/// target-wide `-Wno-error` or `-Wno-error=...` flags are forbidden on first-party targets.
+pub fn hasWarningDemotion(flags: []const []const u8) bool {
+    for (flags) |flag| {
+        if (std.mem.eql(u8, flag, "-Wno-error")) return true;
+        if (std.mem.startsWith(u8, flag, "-Wno-error=")) return true;
+    }
+    return false;
+}
 
 test "trustzone flags are the two GCC spells them, not an approximation" {
     try std.testing.expectEqualStrings("-DRA8_TRUSTZONE_ENABLE", trust_zone.define);

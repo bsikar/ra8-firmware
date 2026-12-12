@@ -6,6 +6,7 @@
 //! these after the M85 TXM apps so the positional picks stay put.
 
 const CrossApp = @import("app_table.zig").CrossApp;
+const app_local_mod = @import("app_local.zig");
 
 pub const apps = [_]CrossApp{
     .{
@@ -63,40 +64,12 @@ pub const apps = [_]CrossApp{
                 "libs/ra8_psa_crypto/inc",
                 "libs/ra8_dfu/inc",
             },
-            .vendored = .{
-                .name = "tfpsa_dfu",
-                .source_dirs = &.{
-                    "pkg:tf_psa_crypto/core",
-                    "pkg:tf_psa_crypto/drivers/builtin/src",
-                    "pkg:tf_psa_crypto/drivers/p256-m",
-                    "pkg:tf_psa_crypto/drivers/p256-m/p256-m",
-                    "pkg:tf_psa_crypto/platform",
-                    "pkg:tf_psa_crypto/utilities",
-                    "pkg:tf_psa_crypto/extras",
-                },
-                .system_include_dirs = &.{
-                    "examples/ek_ra8d2/hw_validated/hil/dfu_bootloader/inc",
-                    "pkg:tf_psa_crypto/include",
-                    "pkg:tf_psa_crypto/drivers/builtin/include",
-                    "pkg:tf_psa_crypto/drivers/p256-m",
-                    "pkg:tf_psa_crypto/drivers/p256-m/p256-m",
-                    "pkg:tf_psa_crypto/core",
-                    "pkg:tf_psa_crypto/dispatch",
-                    "pkg:tf_psa_crypto/drivers/builtin/src",
-                    "pkg:tf_psa_crypto/platform",
-                    "pkg:tf_psa_crypto/utilities",
-                    "pkg:tf_psa_crypto/extras",
-                    "pkg:mbedtls/include",
-                    "port/mbedtls/inc",
-                },
-                .defines = &.{
-                    "-DMBEDTLS_CONFIG_FILE=\"mbedtls_config.h\"",
-                    "-DTF_PSA_CRYPTO_CONFIG_FILE=\"tf_psa_crypto_config_dfu.h\"",
-                    "-DMBEDTLS_PLATFORM_MEMORY",
-                    "-DMBEDTLS_MEMORY_BUFFER_ALLOC_C",
-                },
-                .compile_options = &.{"-fno-strict-aliasing"},
-            },
+            .vendored = app_local_mod.tfPsaCryptoLibrary(
+                "tfpsa_dfu",
+                "tf_psa_crypto_config_dfu.h",
+                &.{"examples/ek_ra8d2/hw_validated/hil/dfu_bootloader/inc"},
+                true,
+            ),
         },
     },
     .{
@@ -318,40 +291,12 @@ pub const apps = [_]CrossApp{
                 "libs/ra8_dfu/inc",
             },
             .extra_sources = &.{"examples/ek_ra8d2/hw_validated/hil/dfu_bootloader/src/psa_verify_rng.c"},
-            .vendored = .{
-                .name = "tfpsa_dfu_selftest",
-                .source_dirs = &.{
-                    "pkg:tf_psa_crypto/core",
-                    "pkg:tf_psa_crypto/drivers/builtin/src",
-                    "pkg:tf_psa_crypto/drivers/p256-m",
-                    "pkg:tf_psa_crypto/drivers/p256-m/p256-m",
-                    "pkg:tf_psa_crypto/platform",
-                    "pkg:tf_psa_crypto/utilities",
-                    "pkg:tf_psa_crypto/extras",
-                },
-                .system_include_dirs = &.{
-                    "examples/ek_ra8d2/hw_validated/hil/dfu_bootloader/inc",
-                    "pkg:tf_psa_crypto/include",
-                    "pkg:tf_psa_crypto/drivers/builtin/include",
-                    "pkg:tf_psa_crypto/drivers/p256-m",
-                    "pkg:tf_psa_crypto/drivers/p256-m/p256-m",
-                    "pkg:tf_psa_crypto/core",
-                    "pkg:tf_psa_crypto/dispatch",
-                    "pkg:tf_psa_crypto/drivers/builtin/src",
-                    "pkg:tf_psa_crypto/platform",
-                    "pkg:tf_psa_crypto/utilities",
-                    "pkg:tf_psa_crypto/extras",
-                    "pkg:mbedtls/include",
-                    "port/mbedtls/inc",
-                },
-                .defines = &.{
-                    "-DMBEDTLS_CONFIG_FILE=\"mbedtls_config.h\"",
-                    "-DTF_PSA_CRYPTO_CONFIG_FILE=\"tf_psa_crypto_config_dfu.h\"",
-                    "-DMBEDTLS_PLATFORM_MEMORY",
-                    "-DMBEDTLS_MEMORY_BUFFER_ALLOC_C",
-                },
-                .compile_options = &.{"-fno-strict-aliasing"},
-            },
+            .vendored = app_local_mod.tfPsaCryptoLibrary(
+                "tfpsa_dfu_selftest",
+                "tf_psa_crypto_config_dfu.h",
+                &.{"examples/ek_ra8d2/hw_validated/hil/dfu_bootloader/inc"},
+                true,
+            ),
         },
     },
     .{

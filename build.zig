@@ -265,6 +265,8 @@ pub fn build(b: *std.Build) void {
     const app_filter = b.option([]const u8, "app", "Build only the named firmware app in arm/rust-arm");
     const suite_filter = b.option([]const u8, "suite", "Run only the named C host suite in test-c");
     const production_build = b.option(bool, "production-build", "Arm ship-only guards (-DRA8_PRODUCTION_BUILD) and require RelWithDebInfo or Release") orelse false;
+    const use_ccache = b.option(bool, "ccache", "Use ccache as compiler launcher for cross builds when available (default: true)") orelse true;
+    const mcdc_build = b.option(bool, "mcdc", "MC/DC instrumentation active; disables ccache launcher per cmake/ccache.cmake") orelse false;
     if (build_type.validateProductionBuild(production_build, selected)) |reason| std.debug.panic("{s}", .{reason});
     arm = build_type.globalsWithProduction(b.allocator, selected, cross_image.base(), production_build);
 
@@ -336,6 +338,8 @@ pub fn build(b: *std.Build) void {
 
     const graph_tests = b.addTest(.{ .root_module = graph_test_module });
     zig_test_step.dependOn(&b.addRunArtifact(graph_tests).step);
+
+    cross_build.addSoupParityTests(b, zig_test_step, graph_test_module.import_table.get("build_graph").?);
 
     // The ra8app setup example (apps/board/threadx_modules/ra8app_setup_hello),
     // so the pack, sign, verify and gate walkthrough runs under `zig build
@@ -513,7 +517,7 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(netxduo_host_step);
 
     const arm_step = b.step("arm", b.fmt("Cross-build {d} example apps for RA8D2 and RA8P1 (Cortex-M85)", .{cross_apps.len}));
-    cross_image.addCrossBuild(b, arm_step, arm, app_filter);
+    cross_image.addCrossBuildWithOptions(b, arm_step, arm, app_filter, use_ccache, mcdc_build);
 
     const rust_lib_dir = b.option([]const u8, "rust-lib-dir", "Directory containing prebuilt Rust static archives for rust-arm (defaults to invoking cargo)");
     const rust_arm_step = b.step("rust-arm", rust_apps.step_description);
@@ -872,7 +876,7 @@ fn compileDbEntries(b: *std.Build) []const compile_db.Entry {
             // compiler had. Get this wrong and clang-tidy parses the app
             // against a different tx_api.h than the build does.
             var app_flags: std.ArrayList([]const u8) = .empty;
-            app_flags.appendSlice(b.allocator, &arm_cpu_flags) catch @panic("OOM");
+            app_flags.appendSlice(b.allocator, device.cpuFlags(app.board)) catch @panic("OOM");
             app_flags.appendSlice(b.allocator, device.compileFlags(app.board)) catch @panic("OOM");
             app_flags.appendSlice(b.allocator, app_globals.config_flags) catch @panic("OOM");
             app_flags.appendSlice(b.allocator, &arm_dialect_flags) catch @panic("OOM");

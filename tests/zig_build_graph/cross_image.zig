@@ -113,7 +113,18 @@ pub fn addCrossBuild(
     globals: build_type.Globals,
     app_filter: ?[]const u8,
 ) void {
-    const tools = findArmTools(b) orelse {
+    addCrossBuildWithOptions(b, arm_step, globals, app_filter, false, false);
+}
+
+pub fn addCrossBuildWithOptions(
+    b: *std.Build,
+    arm_step: *std.Build.Step,
+    globals: build_type.Globals,
+    app_filter: ?[]const u8,
+    use_ccache: bool,
+    mcdc: bool,
+) void {
+    const tools = cross_build.findToolsWithOptions(b, use_ccache, mcdc) orelse {
         const notice = b.addSystemCommand(&.{
             "echo",
             "arm: skipped -- no arm-none-eabi-gcc/objcopy/size on PATH (run `just setup` for the pinned Arm GNU Toolchain)",
@@ -636,8 +647,11 @@ pub fn addCrossAppWithExtra(
         objects.append(b.allocator, zigBootObject(b, app, unit, arm_target, app_globals.configuration.zig_optimize)) catch @panic("OOM");
     }
     for (app_sources.items) |source| {
-        const compile = b.addSystemCommand(&.{tools.gcc});
-        compile.addArgs(&arm_cpu_flags);
+        const compile = if (tools.compiler_launcher) |launcher|
+            b.addSystemCommand(&.{ launcher, tools.gcc })
+        else
+            b.addSystemCommand(&.{tools.gcc});
+        compile.addArgs(device.cpuFlags(app.board));
         // The device tail, where the toolchain file's *_INIT append puts it:
         // after the shared CPU flags (so its -mfpu wins) and before the
         // configuration's own set. Empty for every ek_ra8d2 app.
@@ -731,7 +745,7 @@ pub fn addCrossAppWithExtra(
     }
 
     const link = b.addSystemCommand(&.{tools.gcc});
-    link.addArgs(&arm_cpu_flags);
+    link.addArgs(device.cpuFlags(app.board));
     link.addArgs(device.linkFlags(app.board));
     link.addArgs(app_globals.config_flags);
     link.addArgs(&arm_link_flags);

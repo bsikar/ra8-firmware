@@ -37,15 +37,40 @@ pub const Tools = struct {
     /// app as a static archive, and a static link pulls only the members
     /// something references.
     ar: []const u8,
+    /// Optional compiler launcher (`ccache`) matching cmake/ccache.cmake.
+    compiler_launcher: ?[]const u8 = null,
 };
 
+/// Mirrors cmake/ccache.cmake: enable `ccache` when present and enabled, and
+/// unconditionally disable it when MC/DC instrumentation (`mcdc`) is active.
+pub fn resolveCompilerLauncher(
+    ccache_program: ?[]const u8,
+    use_ccache: bool,
+    mcdc: bool,
+) ?[]const u8 {
+    if (mcdc or !use_ccache) return null;
+    return ccache_program;
+}
+
 pub fn findTools(b: *std.Build) ?Tools {
+    return findToolsWithOptions(b, false, false);
+}
+
+pub fn findToolsWithOptions(b: *std.Build, use_ccache: bool, mcdc: bool) ?Tools {
     const gcc = findProgram(b, "arm-none-eabi-gcc") orelse return null;
     const gxx = findProgram(b, "arm-none-eabi-g++") orelse return null;
     const objcopy = findProgram(b, "arm-none-eabi-objcopy") orelse return null;
     const size = findProgram(b, "arm-none-eabi-size") orelse return null;
     const ar = findProgram(b, "arm-none-eabi-ar") orelse return null;
-    return .{ .gcc = gcc, .gxx = gxx, .objcopy = objcopy, .size = size, .ar = ar };
+    const ccache_prog = if (use_ccache and !mcdc) findProgram(b, "ccache") else null;
+    return .{
+        .gcc = gcc,
+        .gxx = gxx,
+        .objcopy = objcopy,
+        .size = size,
+        .ar = ar,
+        .compiler_launcher = resolveCompilerLauncher(ccache_prog, use_ccache, mcdc),
+    };
 }
 
 pub fn findProgram(b: *std.Build, name: []const u8) ?[]const u8 {
@@ -202,6 +227,7 @@ pub fn appLocalToolchain(tools: Tools, arm: build_type.Globals, global_defines: 
     return .{
         .gcc = tools.gcc,
         .ar = tools.ar,
+        .compiler_launcher = tools.compiler_launcher,
         .global_flags = arm.c_flags,
         .global_defines = global_defines,
     };
@@ -212,6 +238,7 @@ pub fn middlewareToolchain(tools: Tools, arm: build_type.Globals, global_defines
         .gcc = tools.gcc,
         .gxx = tools.gxx,
         .ar = tools.ar,
+        .compiler_launcher = tools.compiler_launcher,
         .global_defines = global_defines,
         .c_flags = arm.c_flags,
         .asm_flags = arm.asm_flags,
@@ -236,7 +263,7 @@ pub fn middlewareToolchainForBoard(
         break :blk combined.toOwnedSlice(allocator) catch @panic("OOM");
     };
     var cxx: std.ArrayList([]const u8) = .empty;
-    cxx.appendSlice(allocator, &arm_flags.cpu_flags) catch @panic("OOM");
+    cxx.appendSlice(allocator, device.cpuFlags(board)) catch @panic("OOM");
     cxx.appendSlice(allocator, arm.config_flags) catch @panic("OOM");
     cxx.appendSlice(allocator, &arm_flags.cxx_dialect_flags) catch @panic("OOM");
     cxx.appendSlice(allocator, &arm_flags.cxx_warning_flags) catch @panic("OOM");
@@ -244,6 +271,7 @@ pub fn middlewareToolchainForBoard(
         .gcc = tools.gcc,
         .gxx = tools.gxx,
         .ar = tools.ar,
+        .compiler_launcher = tools.compiler_launcher,
         .global_defines = defines,
         .c_flags = arm.c_flags,
         .cxx_flags = cxx.toOwnedSlice(allocator) catch @panic("OOM"),
@@ -282,4 +310,43 @@ pub fn nsContext(
         .zig_target = b.resolveTargetQuery(cross_sources.zig_target_query),
         .zig_optimize = arm.configuration.zig_optimize,
     };
+}
+
+
+/// Wire the SOUP & toolchain CMake-parity unit suite into `zig_test_step`
+/// without pushing root build.zig past the repository's 1000-line ceiling.
+pub fn addSoupParityTests(
+    b: *std.Build,
+    zig_test_step: *std.Build.Step,
+    build_graph_mod: *std.Build.Module,
+) void {
+    const soup_parity_module = b.createModule(.{
+        .root_source_file = b.path("tests/zig_build_graph/soup_parity_test.zig"),
+        .target = b.graph.host,
+    });
+    soup_parity_module.addImport("build_graph", build_graph_mod);
+    const cmake_parity_files = [_]struct { name: []const u8, path: []const u8 }{
+        .{ .name = "cmake_threadx", .path = "cmake/threadx.cmake" },
+        .{ .name = "cmake_threadx_ns", .path = "cmake/threadx_ns.cmake" },
+        .{ .name = "cmake_netxduo", .path = "cmake/netxduo.cmake" },
+        .{ .name = "cmake_usbx", .path = "cmake/usbx.cmake" },
+        .{ .name = "cmake_levelx", .path = "cmake/levelx.cmake" },
+        .{ .name = "cmake_levelx_standalone", .path = "cmake/levelx_standalone.cmake" },
+        .{ .name = "cmake_nimble", .path = "cmake/nimble.cmake" },
+        .{ .name = "cmake_mbedtls", .path = "cmake/mbedtls.cmake" },
+        .{ .name = "cmake_tf_psa_crypto", .path = "cmake/tf_psa_crypto.cmake" },
+        .{ .name = "cmake_tflite_micro", .path = "cmake/tflite_micro.cmake" },
+        .{ .name = "cmake_tflite_micro_sources", .path = "cmake/tflite_micro_sources.cmake" },
+        .{ .name = "cmake_esp_hosted", .path = "cmake/esp_hosted.cmake" },
+        .{ .name = "cmake_ra8_warnings", .path = "cmake/ra8_warnings.cmake" },
+        .{ .name = "cmake_ccache", .path = "cmake/ccache.cmake" },
+        .{ .name = "cmake_toolchain_ra8d2", .path = "cmake/toolchain-ra8d2.cmake" },
+        .{ .name = "cmake_toolchain_ra8p1", .path = "cmake/toolchain-ra8p1.cmake" },
+        .{ .name = "cmake_toolchain_ra8e1", .path = "cmake/toolchain-ra8e1.cmake" },
+        .{ .name = "cmake_toolchain_ra4t1", .path = "cmake/toolchain-ra4t1.cmake" },
+    };
+    for (cmake_parity_files) |item| {
+        soup_parity_module.addAnonymousImport(item.name, .{ .root_source_file = b.path(item.path) });
+    }
+    zig_test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = soup_parity_module })).step);
 }

@@ -200,6 +200,7 @@ pub const threadx = Middleware{
         "port/threadx/src/cortex_m85/tx_initialize_low_level.S",
         "port/threadx/src/cortex_m85/tx_systick_ready.c",
         "port/threadx/src/cortex_m85/tx_systick_retune.c",
+        "port/threadx/src/fw_os_threadx.c",
     },
     // tx_systick_retune.c reprograms SysTick from the live CGC clock, so the
     // middleware's own TUs need the first-party headers. PRIVATE: the symbols
@@ -259,9 +260,10 @@ pub const threadx_ns = Middleware{
     .project_sources = &.{
         "port/threadx/src/cortex_m85/tx_initialize_low_level.S",
         "port/threadx/src/cortex_m85/tx_systick_ready.c",
+        "port/threadx/src/fw_os_threadx.c",
     },
     .private_include_dirs = &.{ "arch/armv8m/inc", "libs/ra8_core/inc" },
-    .public_include_dirs = &.{"port/threadx/inc"},
+    .public_include_dirs = &.{ "port/threadx/inc", "libs/if/inc" },
     .public_system_include_dirs = &.{
         "pkg:threadx/common/inc",
         "pkg:threadx/ports/cortex_m85/gnu/inc",
@@ -318,7 +320,7 @@ pub const usbx = Middleware{
     // RA8_USBX_MAX_PERIPHERAL_LUN and RA8_USBX_REQUEST_DATA_MAX_LENGTH, at
     // their cache defaults. Both size structures the app shares with the
     // stack, so a mismatch is an ABI break nothing reports.
-    .public_defines = &.{ "-DUX_MAX_SLAVE_LUN=2", "-DUX_SLAVE_REQUEST_DATA_MAX_LENGTH=4096" },
+    .public_defines = &.{ "-DUX_MAX_SLAVE_LUN=2", "-DUX_DEVICE_SIDE_ONLY", "-DUX_SLAVE_REQUEST_DATA_MAX_LENGTH=4096" },
     .link_options = &.{},
     .requires = &.{"threadx"},
     .link_objects = true,
@@ -647,6 +649,7 @@ pub const Toolchain = struct {
     gcc: []const u8,
     gxx: []const u8 = "",
     ar: []const u8,
+    compiler_launcher: ?[]const u8 = null,
     /// Definitions the TOOLCHAIN adds to every translation unit in the
     /// configure, app target or not. cmake/toolchain-ra8d2.cmake calls
     /// add_compile_definitions(RA8_FREESTANDING) at directory scope, so a
@@ -713,7 +716,11 @@ pub fn addObjects(b: *std.Build, mw: Middleware, tc: Toolchain) []const std.Buil
 
     var objects: std.ArrayList(std.Build.LazyPath) = .empty;
     for (units(b, mw)) |unit| {
-        const compile = b.addSystemCommand(&.{unitDriver(tc, unit)});
+        const driver = unitDriver(tc, unit);
+        const compile = if (tc.compiler_launcher) |launcher|
+            b.addSystemCommand(&.{ launcher, driver })
+        else
+            b.addSystemCommand(&.{driver});
         compile.addArgs(tc.global_defines);
         compile.addArgs(defines);
         for (patched_dirs) |dir| compile.addPrefixedDirectoryArg("-I", dir);

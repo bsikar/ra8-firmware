@@ -115,9 +115,67 @@ pub fn flagsForSource(
 
 /// The tools and global flag sets a vendored library is built with. The global
 /// sets are the toolchain's, not the app target's: that is the whole point.
+/// Build a vendored TF-PSA-Crypto archive matching cmake/tf_psa_crypto.cmake's
+/// `ra8_add_tf_psa_crypto(<target> [CONFIG <hdr>] [CONFIG_INCLUDE_DIRS ...] [P256M])`.
+pub fn tfPsaCryptoLibrary(
+    comptime name: []const u8,
+    comptime config_header: []const u8,
+    comptime config_include_dirs: []const []const u8,
+    comptime p256m: bool,
+) VendoredLibrary {
+    const base_sources = [_][]const u8{
+        "pkg:tf_psa_crypto/core",
+        "pkg:tf_psa_crypto/drivers/builtin/src",
+    };
+    const p256m_sources = [_][]const u8{
+        "pkg:tf_psa_crypto/drivers/p256-m",
+        "pkg:tf_psa_crypto/drivers/p256-m/p256-m",
+    };
+    const tail_sources = [_][]const u8{
+        "pkg:tf_psa_crypto/platform",
+        "pkg:tf_psa_crypto/utilities",
+        "pkg:tf_psa_crypto/extras",
+    };
+    const head_includes = [_][]const u8{
+        "pkg:tf_psa_crypto/include",
+        "pkg:tf_psa_crypto/drivers/builtin/include",
+    };
+    const tail_includes = [_][]const u8{
+        "pkg:tf_psa_crypto/core",
+        "pkg:tf_psa_crypto/dispatch",
+        "pkg:tf_psa_crypto/drivers/builtin/src",
+        "pkg:tf_psa_crypto/platform",
+        "pkg:tf_psa_crypto/utilities",
+        "pkg:tf_psa_crypto/extras",
+        "pkg:mbedtls/include",
+        "port/mbedtls/inc",
+    };
+    const src_dirs: []const []const u8 = if (p256m)
+        &(base_sources ++ p256m_sources ++ tail_sources)
+    else
+        &(base_sources ++ tail_sources);
+    const inc_dirs: []const []const u8 = if (p256m)
+        &(config_include_dirs[0..config_include_dirs.len].* ++ head_includes ++ p256m_sources ++ tail_includes)
+    else
+        &(config_include_dirs[0..config_include_dirs.len].* ++ head_includes ++ tail_includes);
+    return .{
+        .name = name,
+        .source_dirs = src_dirs,
+        .system_include_dirs = inc_dirs,
+        .defines = &.{
+            "-DMBEDTLS_CONFIG_FILE=\"mbedtls_config.h\"",
+            "-DTF_PSA_CRYPTO_CONFIG_FILE=\"" ++ config_header ++ "\"",
+            "-DMBEDTLS_PLATFORM_MEMORY",
+            "-DMBEDTLS_MEMORY_BUFFER_ALLOC_C",
+        },
+        .compile_options = &.{"-fno-strict-aliasing"},
+    };
+}
+
 pub const Toolchain = struct {
     gcc: []const u8,
     ar: []const u8,
+    compiler_launcher: ?[]const u8 = null,
     /// CMAKE_C_FLAGS + the build-type flags + the language standard, i.e. what
     /// every TU in this project gets regardless of target.
     global_flags: []const []const u8,
@@ -220,7 +278,10 @@ pub fn add(b: *std.Build, lib: VendoredLibrary, tc: Toolchain) std.Build.LazyPat
     const flags = compileFlags(b.allocator, tc, lib);
     var objects: std.ArrayList(std.Build.LazyPath) = .empty;
     for (sources(b, lib)) |source| {
-        const compile = b.addSystemCommand(&.{tc.gcc});
+        const compile = if (tc.compiler_launcher) |launcher|
+            b.addSystemCommand(&.{ launcher, tc.gcc })
+        else
+            b.addSystemCommand(&.{tc.gcc});
         compile.addArgs(flags);
         for (lib.system_include_dirs) |include_dir| {
             compile.addArg("-isystem");

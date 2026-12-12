@@ -796,8 +796,9 @@ test "threadx_ns is a different archive from threadx, not the same one with a fl
     defer arena.deinit();
     const ns_dirs = mw.includeDirs(arena.allocator(), mw.threadx_ns);
     try std.testing.expectEqualStrings("port/threadx/inc", ns_dirs[0]);
-    try std.testing.expectEqualStrings("arch/armv8m/inc", ns_dirs[1]);
-    try std.testing.expectEqualStrings("libs/ra8_core/inc", ns_dirs[2]);
+    try std.testing.expectEqualStrings("libs/if/inc", ns_dirs[1]);
+    try std.testing.expectEqualStrings("arch/armv8m/inc", ns_dirs[2]);
+    try std.testing.expectEqualStrings("libs/ra8_core/inc", ns_dirs[3]);
     const secure_dirs = mw.includeDirs(arena.allocator(), mw.threadx);
     try std.testing.expectEqualStrings("arch/armv8m/inc", secure_dirs[0]);
     try std.testing.expectEqualStrings("port/threadx/inc", secure_dirs[secure_dirs.len - 1]);
