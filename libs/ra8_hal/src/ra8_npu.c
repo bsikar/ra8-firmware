@@ -305,6 +305,33 @@ ra8_err_t ra8_npu_read_id(uint32_t* out_id)
   return k_ra8_ok;
 }
 
+ra8_err_t ra8_npu_read_config(uint32_t* out_config)
+{
+  RA8_CHECK_NULL_PTR(out_config, s_tag, "out_config must not be nullptr");
+  RA8_VALIDATE_INIT(s_npu_initialized, s_tag, "npu_read_config: not initialized");
+  /* Ethos-U55 NPU TRM "NPU_CONFIG" reg @ 0x28 -- MACs / SHRAM geometry. */
+  *out_config = *ra8_npu_reg(k_ra8_npu_off_config);
+  return k_ra8_ok;
+}
+
+ra8_err_t ra8_npu_read_prot(uint32_t* out_prot)
+{
+  RA8_CHECK_NULL_PTR(out_prot, s_tag, "out_prot must not be nullptr");
+  RA8_VALIDATE_INIT(s_npu_initialized, s_tag, "npu_read_prot: not initialized");
+  /* Ethos-U55 NPU TRM "NPU_PROT" reg @ 0x24 -- active privilege / security. */
+  *out_prot = *ra8_npu_reg(k_ra8_npu_off_prot);
+  return k_ra8_ok;
+}
+
+ra8_err_t ra8_npu_read_qread(uint32_t* out_qread)
+{
+  RA8_CHECK_NULL_PTR(out_qread, s_tag, "out_qread must not be nullptr");
+  RA8_VALIDATE_INIT(s_npu_initialized, s_tag, "npu_read_qread: not initialized");
+  /* Ethos-U55 NPU TRM "QREAD" reg @ 0x18 -- command-stream read offset. */
+  *out_qread = *ra8_npu_reg(k_ra8_npu_off_qread);
+  return k_ra8_ok;
+}
+
 ra8_err_t ra8_npu_submit(const ra8_npu_job_t* job)
 {
   RA8_CHECK_NULL_PTR(job, s_tag, "job must not be nullptr");
