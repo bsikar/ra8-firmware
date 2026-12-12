@@ -1,0 +1,24 @@
+.{
+    .name = .cbz2jof,
+    .version = "0.1.0",
+    .fingerprint = 0x88ba12e0ec3f2033,
+    .minimum_zig_version = "0.17.0",
+    .dependencies = .{
+        .ra8_zig_build = .{ .path = "../../../tools/zig_build" },
+        .ra8_imgdec = .{ .path = "../../../libs/ra8_imgdec" },
+        .ra8_jpeg = .{ .path = "../../../libs/ra8_jpeg" },
+        .ra8_mem = .{ .path = "../../../libs/ra8_mem" },
+        .ra8_core = .{ .path = "../../../libs/ra8_core" },
+        .ra8_arch = .{ .path = "../../../arch/armv8m" },
+        .jof = .{ .path = "../../../apps/shared_libs/jof" },
+        .compress = .{ .path = "../../../apps/shared_libs/compress" },
+        .webp = .{ .path = "../../../apps/shared_libs/webp" },
+    },
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "go",
+        "inc",
+        "src",
+    },
+}
