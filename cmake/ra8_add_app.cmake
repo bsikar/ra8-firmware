@@ -200,7 +200,7 @@ macro(ra8_add_app)
     )
     if(NOT CMAKE_BUILD_TYPE)
       set(CMAKE_BUILD_TYPE
-          Debug
+          RelWithDebInfo
           CACHE STRING "Build type" FORCE
       )
     endif()
