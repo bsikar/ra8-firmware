@@ -19,47 +19,45 @@
  * "Ethernet Agent"). Those are what this example drives.
  *
  * TAS needs the gPTP time base as its schedule reference (the shaper's
- * ``@pre PTP timer (ra8_eth_gptp) provides the time reference``), so the app
- * starts that counter for real first -- ESWCLK up, ``PTPTIVCt`` derived from
- * the live frequency, timer unit enabled -- then:
+ * ``@pre PTP timer (ra8_eth_gptp) provides the time reference``), and ETHA0
+ * ignores APB writes until COMA enables the switch and agent clocks
+ * (``COMA.RCEC.RCE`` + ``COMA.RCEC.ACE0``, HUM Ch 31.3.1.3 p 1593). The app
+ * therefore brings up ESWCLK, enables ``k_ra8_mstp_eswm``, runs
+ * ``ra8_eth_coma_bringup``, starts gPTP timer unit 0, and initializes ETHA
+ * port 0. Each cycle then runs:
  *
- *   1. ``ra8_etha_init`` on port 0 in CONFIG mode (shaper registers are only
- *      writable in CONFIG).
- *   2. ``ra8_etha_tas_ram_reset``, then ``ra8_etha_set_tas_schedule`` with a
+ *   1. ``tsn_check_time_base`` verifies the 78-bit gPTP counter advanced by
+ *      the SysTick-timed window.
+ *   2. ``tsn_enter_config`` walks ETHA port 0 through the HUM Ch 32.4.1.1 /
+ *      Ch 32.4.2.5 reinitialization flow (``DISABLE -> RESET -> DISABLE ->
+ *      CONFIG``), confirming each ``EAMS.OPS`` transition so shaper writes
+ *      land cleanly on every cycle without hitting ``EATASC.TASCI``.
+ *   3. ``ra8_etha_tas_ram_reset``, then ``ra8_etha_set_tas_schedule`` with a
  *      2-entry gate list on descriptor queue 7 (PTP / control): one window
  *      open, one shut. Every entry is read back out of the TAS RAM with
  *      ``ra8_etha_read_tas_entry`` and compared. ``ra8_etha_enable_tas``
  *      arms the scheduler.
- *   3. ``ra8_etha_configure_cbs`` on traffic class 2 (AVB class A) with an
+ *   4. ``ra8_etha_configure_cbs`` on traffic class 2 (AVB class A) with an
  *      illustrative credit increment + upper limit, then
- *      ``ra8_etha_get_cbs_state`` reads the oper-side mirror back.
- *   4. ``ra8_etha_get_status`` reads the TAS cycle-time monitor.
+ *      ``ra8_etha_get_cbs_state`` verifies the oper-side mirror matches.
+ *   5. ``tsn_enter_operation`` transitions ETHA port 0 from ``CONFIG`` to
+ *      ``OPERATION`` (polling ``EAMS.OPS``) so the TAS scheduler takes the
+ *      programmed cycle time into operation (HUM Ch 32.3.5.12 p 1651,
+ *      Ch 32.5.1.6.1 p 1686).
+ *   6. ``ra8_etha_get_status`` verifies the operational TAS cycle-time
+ *      monitor ``EATASCTM`` matches the programmed 250000 ns cycle.
  *
  * @warning **What the verdict does and does not prove.** ``"tsn: schedule
- * PASS"`` requires three things: that the gPTP time base advanced by the
- * measured wall-clock interval (the counter is read twice around a
- * SysTick-timed window), that every TAS entry read back out of the TAS RAM
- * matches what was written to it, and that every shaper call returned
- * ``k_ra8_ok``. The first two are hardware assertions. The third only proves
- * the arguments were accepted: ETHA stays in CONFIG mode here, so no frame is
- * ever transmitted and nothing about *shaped egress* is measured. That needs
- * a multi-node measurement rig (laptop bench wiring).
+ * PASS"`` requires four hardware assertions: that the gPTP time base advanced
+ * by the measured wall-clock interval, that every TAS entry read back out of
+ * the TAS RAM matches what was written to it, that the CBS oper-side mirror
+ * reflects the programmed enable/increment/limit, and that entering
+ * ``OPERATION`` mode latched the programmed 250000 ns cycle time into
+ * ``EATASCTM``. No Ethernet frame is transmitted, so shaped wire egress is
+ * not measured here (that needs a multi-node bench rig).
  *
- * The read-back was added with the ETHA register-map fix, when the driver was found to be writing
- * gate states into ``EATASGL0``, whose field is the TAS RAM entry ADDRESS.
- * Every call returned ``k_ra8_ok`` throughout, which is precisely why a
- * verdict built only out of return codes was worth nothing.
- *
- * hw_pending: ``tools/ra8_emulator`` now models the HUM Ch 35 GPTP timer
- * (``board_periph_gptp.c``), so the gPTP time-base half of this verdict runs
- * under emulation (the counter advances by the SysTick-measured window). The
- * ETHA shaper half does not: the TAS gate RAM learn/read (``EATASGL*`` /
- * ``EATASGR*``, HUM Ch 32) and the CBS state are indirect-RAM registers the
- * emulator leaves to config-reflect, so ``ra8_etha_read_tas_entry`` reads back
- * zero and the entry-match check fails -- modelling that RAM is ETHA register-map /
- * bench-peer territory. The EK-RA8D2 Ethernet wire is also marginal. So the whole-app
- * verdict is compile-gated in CI and asserted on the bench, while
- * ``eth_gptp_timestamp_demo`` carries the emulator-gated counter-advance check.
+ * hw_pending: awaiting bench confirmation on physical EK-RA8D2 silicon before
+ * promotion out of ``hw_pending``.
  *
  * @copyright Copyright (c) 2026 Brighton Sikarskie
  * SPDX-License-Identifier: MIT
@@ -75,10 +73,12 @@
 #include "ra8_boot_entry.h"
 #include "ra8_cgc.h"
 #include "ra8_err.h"
+#include "ra8_eth_coma.h"
 #include "ra8_eth_gptp.h"
 #include "ra8_etha.h"
 #include "ra8_isr.h"
 #include "ra8_mstp.h"
+#include "ra8_mstp_regs.h"
 #include "ra8_time.h"
 
 /** @brief Demo tunables (illustrative shaper values). */
@@ -89,6 +89,7 @@ typedef enum : uint32_t {
   k_tsn_cycle_units   = 250000U, /**< Full GCL cycle = 2 windows, ns.        */
   k_tsn_cbs_increment = 1500U,   /**< CBS credit increment (20-bit field).   */
   k_tsn_cbs_upper_lim = 65536U,  /**< CBS upper credit limit (31-bit field). */
+  k_tsn_mode_poll_max = 100000U, /**< Bounded EAMS.OPS / EATASCTM polls.     */
 } tsn_const_t;
 
 /** @brief Formatting + iteration constants. */
@@ -160,13 +161,17 @@ static const uint8_t k_tsn_fail_open[]        = "/open=";
 static const uint8_t k_tsn_step_gptp_time[]   = "gptp_get_time";
 static const uint8_t k_tsn_step_gptp_window[] = "gptp_window";
 static const uint8_t k_tsn_step_gptp_band[]   = "gptp_band";
+static const uint8_t k_tsn_step_mode_config[] = "enter_config";
 static const uint8_t k_tsn_step_ram_reset[]   = "tas_ram_reset";
 static const uint8_t k_tsn_step_schedule[]    = "set_tas_schedule";
 static const uint8_t k_tsn_step_read_entry[]  = "read_tas_entry";
 static const uint8_t k_tsn_step_enable_tas[]  = "enable_tas";
 static const uint8_t k_tsn_step_cbs_config[]  = "configure_cbs";
 static const uint8_t k_tsn_step_cbs_state[]   = "get_cbs_state";
+static const uint8_t k_tsn_step_cbs_oper[]    = "cbs_oper";
+static const uint8_t k_tsn_step_mode_oper[]   = "enter_operation";
 static const uint8_t k_tsn_step_status[]      = "get_status";
+static const uint8_t k_tsn_step_tas_cycle[]   = "tas_cycle";
 
 /**
  * @brief Park forever after a fatal init error.
@@ -375,6 +380,27 @@ static void tsn_fail_begin(const uint8_t* step)
 }
 
 /**
+ * @brief Log ``tsn: fail step=<step> got=<got> want=<want>``.
+ *
+ * @param[in] step NUL-terminated step name.
+ * @param[in] got  Observed value.
+ * @param[in] want Expected value.
+ *
+ * @pre The console has been initialised.
+ * @post One complete mismatch line has been queued.
+ * @since 0.1.0
+ */
+static void tsn_fail_mismatch(const uint8_t* step, uint32_t got, uint32_t want)
+{
+  tsn_fail_begin(step);
+  tsn_write(k_tsn_fail_got, (uint32_t)(sizeof(k_tsn_fail_got) - 1U));
+  tsn_write_u32(got);
+  tsn_write(k_tsn_fail_want, (uint32_t)(sizeof(k_tsn_fail_want) - 1U));
+  tsn_write_u32(want);
+  tsn_write(k_tsn_crlf, (uint32_t)(sizeof(k_tsn_crlf) - 1U));
+}
+
+/**
  * @brief Log ``tsn: fail step=<step> err=0x<code>`` for a call that failed.
  *
  * @param[in] step NUL-terminated step name.
@@ -566,7 +592,7 @@ static bool tsn_tas_entry_matches(uint8_t index, const ra8_etha_tas_entry_t* wan
  *
  * @return True iff the schedule was committed AND read back byte-identical.
  *
- * @pre ``ra8_etha_init`` left port 0 in CONFIG mode.
+ * @pre ``tsn_enter_config`` left port 0 in CONFIG mode.
  * @pre The gPTP time base is running (``ra8_eth_gptp_init``).
  * @post One ``tsn: tas_entries=`` line has been queued.
  * @post On success EATASC.TASE is set (scheduler armed).
@@ -615,19 +641,110 @@ static bool tsn_program_tas(void)
 }
 
 /**
- * @brief Configure the 802.1Qav credit-based shaper on traffic class 2.
+ * @brief Poll ETHA port 0 ``EAMS.OPS`` until it matches ``target`` (HUM Ch 32.4.2.2 p 1670).
+ *
+ * @param[in] target Expected ``EAMS.OPS`` operating mode.
+ * @return ``ra8_err_t`` error code.
+ * @retval k_ra8_ok             ``EAMS.OPS`` reached ``target`` within budget.
+ * @retval k_ra8_err_hw_timeout ``EAMS.OPS`` did not reach ``target`` in time.
+ * @pre ``ra8_etha_init`` brought up port 0 with COMA agent clock enabled.
+ * @pre Caller issued ``ra8_etha_set_mode`` for ``target``.
+ * @post On ``k_ra8_ok`` port 0 reports ``EAMS.OPS == target``.
+ * @post No ETHA register state was modified.
+ * @since 0.1.0
+ */
+[[nodiscard]] static ra8_err_t tsn_wait_ops(ra8_etha_ops_t target)
+{
+  for (uint32_t i = 0U; i < (uint32_t)k_tsn_mode_poll_max; ++i) {
+    ra8_etha_status_t sts = {};
+    const ra8_err_t   err = ra8_etha_get_status(k_ra8_etha_port_0, &sts);
+    if (err != k_ra8_ok) {
+      return err;
+    }
+    if (sts.ops == target) {
+      return k_ra8_ok;
+    }
+  }
+  return k_ra8_err_hw_timeout;
+}
+
+/**
+ * @brief Reinitialise ETHA port 0 into ``CONFIG`` via ``DISABLE -> RESET -> DISABLE -> CONFIG``.
  *
  * @details
- * Programs an illustrative credit increment + upper limit on class 2 (AVB
- * class A) via ``ra8_etha_configure_cbs``, then reads the oper-side mirror
- * back with ``ra8_etha_get_cbs_state`` and logs the enable + gate-open bits.
+ * Follows HUM Ch 32.4.1.1 Figure 32.2 (p 1669) and Ch 32.4.2.5 Figure 32.7 (p 1673).
+ * Passing through ``RESET`` clears ``EATASC`` (``TASE``, ``TASCC``, ``TASCI``,
+ * ``TASCA``) and monitors so every cycle starts cleanly without hitting ``k_ra8_err_busy``.
  *
- * @return True iff both CBS calls returned ``k_ra8_ok``.
+ * @return True iff port 0 reached ``CONFIG`` mode cleanly.
+ * @pre ``tsn_arm`` enabled COMA agent clocks and initialised port 0.
+ * @pre The console has been initialised.
+ * @post On success ETHA port 0 is in ``CONFIG`` mode with ``EATASC`` cleared.
+ * @post On failure one ``tsn: fail step=enter_config`` line has been queued.
+ * @since 0.1.0
+ */
+static bool tsn_enter_config(void)
+{
+  ra8_err_t err = ra8_etha_set_mode(k_ra8_etha_port_0, k_ra8_etha_opc_disable);
+  if (err == k_ra8_ok) {
+    err = ra8_etha_set_mode(k_ra8_etha_port_0, k_ra8_etha_opc_reset);
+  }
+  if (err == k_ra8_ok) {
+    err = tsn_wait_ops(k_ra8_etha_ops_reset);
+  }
+  if (err == k_ra8_ok) {
+    err = ra8_etha_set_mode(k_ra8_etha_port_0, k_ra8_etha_opc_disable);
+  }
+  if (err == k_ra8_ok) {
+    err = ra8_etha_set_mode(k_ra8_etha_port_0, k_ra8_etha_opc_config);
+  }
+  if (err != k_ra8_ok) {
+    tsn_fail_err(k_tsn_step_mode_config, err);
+    return false;
+  }
+  return true;
+}
+
+/**
+ * @brief Transition ETHA port 0 from ``CONFIG`` to ``OPERATION`` and confirm ``EAMS.OPS``.
  *
- * @pre ``ra8_etha_init`` left port 0 in CONFIG mode.
+ * @details
+ * Follows HUM Ch 32.4.1.1 Figure 32.2 (p 1669) and Ch 32.4.2.2 Figure 32.4 (p 1670).
+ * Entering ``OPERATION`` with ``EATASC.TASE = 1`` starts the TAS scheduler and
+ * latches ``EATASCTC`` into ``EATASCTM`` (HUM Ch 32.3.5.12 p 1651, Ch 32.5.1.6.1 p 1686).
+ *
+ * @return True iff port 0 reached ``OPERATION`` mode cleanly.
+ * @pre Port 0 is in ``CONFIG`` mode with TAS and CBS programmed.
+ * @pre The console has been initialised.
+ * @post On success ETHA port 0 is in ``OPERATION`` mode.
+ * @post On failure one ``tsn: fail step=enter_operation`` line has been queued.
+ * @since 0.1.0
+ */
+static bool tsn_enter_operation(void)
+{
+  ra8_err_t err = ra8_etha_set_mode(k_ra8_etha_port_0, k_ra8_etha_opc_operation);
+  if (err == k_ra8_ok) {
+    err = tsn_wait_ops(k_ra8_etha_ops_operation);
+  }
+  if (err != k_ra8_ok) {
+    tsn_fail_err(k_tsn_step_mode_oper, err);
+    return false;
+  }
+  return true;
+}
+
+/**
+ * @brief Configure the 802.1Qav credit-based shaper on traffic class 2 and verify oper mirrors.
+ *
+ * @details
+ * Programs class 2 via ``ra8_etha_configure_cbs``, then verifies the oper-side
+ * mirror (``EACOEM``, ``EACOIVM2``, ``EACOULM2``, HUM Ch 32.3.4.5-32.3.4.7 p 1644-1645).
+ *
+ * @return True iff both CBS calls succeeded and the oper-side mirror matches.
+ * @pre ``tsn_enter_config`` left port 0 in CONFIG mode.
  * @pre The console has been initialised.
  * @post One ``tsn: cbs_en=.. gate=..`` line has been queued.
- * @post Class-2 CBS admin registers reflect the programmed parameters.
+ * @post Class-2 CBS admin and oper registers reflect the programmed parameters.
  * @since 0.1.0
  */
 static bool tsn_program_cbs(void)
@@ -651,6 +768,12 @@ static bool tsn_program_cbs(void)
     tsn_fail_err(k_tsn_step_cbs_state, st_err);
     ok = false;
   }
+  const bool oper_match = (enabled == 1U) && (oper.increment == (uint32_t)k_tsn_cbs_increment) &&
+                          (oper.upper_lim == (uint32_t)k_tsn_cbs_upper_lim);
+  if ((st_err == k_ra8_ok) && !oper_match) {
+    tsn_fail_mismatch(k_tsn_step_cbs_oper, (uint32_t)enabled, 1U);
+    ok = false;
+  }
   tsn_write(k_tsn_cbs_prefix, (uint32_t)(sizeof(k_tsn_cbs_prefix) - 1U));
   tsn_write_u32((uint32_t)enabled);
   tsn_write(k_tsn_cbs_gate_sep, (uint32_t)(sizeof(k_tsn_cbs_gate_sep) - 1U));
@@ -660,41 +783,54 @@ static bool tsn_program_cbs(void)
 }
 
 /**
- * @brief Read + log the ETHA port-0 status (TAS cycle-time monitor).
+ * @brief Read, verify, and log the operational TAS cycle-time monitor (``EATASCTM``).
  *
- * @return True iff ``ra8_etha_get_status`` returned ``k_ra8_ok``.
+ * @details
+ * Polls ``ra8_etha_get_status`` until ``EATASCTM.TASOCT`` latches ``k_tsn_cycle_units``
+ * (HUM Ch 32.3.5.12 p 1651), then logs ``tsn: tas_cycle=<ns>``.
  *
- * @pre ``ra8_etha_init`` brought up port 0.
+ * @return True iff ``ra8_etha_get_status`` succeeded and ``sts.tas_cycle == k_tsn_cycle_units``.
+ * @pre ``tsn_enter_operation`` moved port 0 into ``OPERATION`` mode.
  * @pre The console has been initialised.
  * @post One ``tsn: tas_cycle=`` line has been queued.
- * @post No ETHA register state was mutated (status read is passive).
+ * @post No ETHA register state was mutated.
  * @since 0.1.0
  */
 static bool tsn_log_status(void)
 {
   bool              ok  = true;
   ra8_etha_status_t sts = {};
-  const ra8_err_t   err = ra8_etha_get_status(k_ra8_etha_port_0, &sts);
-  if (err != k_ra8_ok) {
-    tsn_fail_err(k_tsn_step_status, err);
-    ok = false;
+  for (uint32_t i = 0U; i < (uint32_t)k_tsn_mode_poll_max; ++i) {
+    const ra8_err_t err = ra8_etha_get_status(k_ra8_etha_port_0, &sts);
+    if (err != k_ra8_ok) {
+      tsn_fail_err(k_tsn_step_status, err);
+      ok = false;
+      break;
+    }
+    if (sts.tas_cycle == (uint32_t)k_tsn_cycle_units) {
+      break;
+    }
   }
   tsn_write(k_tsn_cyc_prefix, (uint32_t)(sizeof(k_tsn_cyc_prefix) - 1U));
   tsn_write_u32(sts.tas_cycle);
   tsn_write(k_tsn_crlf, (uint32_t)(sizeof(k_tsn_crlf) - 1U));
+  if (ok && (sts.tas_cycle != (uint32_t)k_tsn_cycle_units)) {
+    tsn_fail_mismatch(k_tsn_step_tas_cycle, sts.tas_cycle, (uint32_t)k_tsn_cycle_units);
+    ok = false;
+  }
   return ok;
 }
 
 /**
- * @brief Run one cycle: check the time base, program TAS + CBS, read status.
+ * @brief Run one cycle: check time base, program TAS + CBS, enter OPERATION, verify monitor.
  *
- * @return True iff the gPTP counter advanced and every shaper call returned
- *         ``k_ra8_ok``.
+ * @return True iff the gPTP counter advanced, TAS RAM read-back matched, CBS
+ *         oper mirrors matched, and ``EATASCTM`` reported the programmed cycle.
  *
- * @pre ``tsn_arm`` started gPTP and left ETHA port 0 in CONFIG mode.
+ * @pre ``tsn_arm`` enabled COMA clocks, started gPTP, and initialised port 0.
  * @pre The console has been initialised.
  * @post One log block (time base + TAS + CBS + status) has been queued.
- * @post The shaper schedule is (re)programmed and armed.
+ * @post Port 0 is in ``OPERATION`` mode with the TAS schedule active.
  * @since 0.1.0
  */
 static bool tsn_run_cycle(void)
@@ -703,10 +839,16 @@ static bool tsn_run_cycle(void)
   if (!tsn_check_time_base()) {
     ok = false;
   }
+  if (!tsn_enter_config()) {
+    ok = false;
+  }
   if (!tsn_program_tas()) {
     ok = false;
   }
   if (!tsn_program_cbs()) {
+    ok = false;
+  }
+  if (!tsn_enter_operation()) {
     ok = false;
   }
   if (!tsn_log_status()) {
@@ -775,37 +917,53 @@ static void tsn_setup_or_halt(void)
 }
 
 /**
- * @brief Bring up the gPTP time base and ETHA port 0 in CONFIG mode.
+ * @brief Bring up COMA clocks, the gPTP time base, and ETHA port 0.
  *
  * @details
- * ``tsn_arm_time_base`` starts the GPTP counter that the TAS scheduler uses
- * as its cycle reference; ``ra8_etha_init`` powers ETHA port 0 and enters
- * CONFIG mode (initial_mode = ``k_ra8_etha_opc_config``), which is the only
- * mode in which the TAS / CBS shaper registers are writable.
+ * Releases the ESWM module-stop gate and runs ``ra8_eth_coma_bringup`` first
+ * so ``COMA.RRC.RR`` resets the switch, ``CABPIRM.BPR`` reports buffer-pool
+ * ready, and ``COMA.RCEC.RCE`` + ``COMA.RCEC.ACE0`` enable ETHA0's agent clock
+ * (HUM Ch 31.3.1.3 p 1593; without it every ETHA APB write is silently
+ * dropped). ``tsn_arm_time_base`` then starts the GPTP counter that the TAS
+ * scheduler uses as its cycle reference, and ``ra8_etha_init`` +
+ * ``ra8_etha_set_mode`` bring ETHA port 0 up and confirm ``EAMS.OPS ==
+ * DISABLE`` ahead of the per-cycle ``CONFIG`` transition.
  *
  * @return ``ra8_err_t`` error code from the first failing step.
- * @retval k_ra8_ok gPTP timer running and port 0 is in CONFIG mode.
- * @retval Other   Forwarded from ``tsn_arm_time_base`` / ``ra8_etha_init``.
+ * @retval k_ra8_ok COMA clocks active, gPTP running, port 0 initialised.
+ * @retval Other    Forwarded from the failing driver call.
  *
- * @pre ``tsn_setup_or_halt`` has ungated MSTP.
+ * @pre ``tsn_setup_or_halt`` has started ESWCLK and powered the ESWM domain.
  * @pre IRQs are masked or this is single-threaded init.
- * @post On ``k_ra8_ok`` the shaper registers on port 0 are writable.
+ * @post On ``k_ra8_ok`` COMA agent clocks are enabled and port 0 is ready.
  * @post On failure no partial ETHA state is relied upon by the caller.
  * @since 0.1.0
  */
 [[nodiscard]] static ra8_err_t tsn_arm(void)
 {
+  const ra8_err_t mstp_err = ra8_mstp_enable(k_ra8_mstp_eswm);
+  if (mstp_err != k_ra8_ok) {
+    return mstp_err;
+  }
+  const ra8_err_t coma_err = ra8_eth_coma_bringup();
+  if (coma_err != k_ra8_ok) {
+    return coma_err;
+  }
   const ra8_err_t gptp_err = tsn_arm_time_base();
   if (gptp_err != k_ra8_ok) {
     return gptp_err;
   }
   const ra8_etha_config_t cfg = {
-    .initial_mode = k_ra8_etha_opc_config,
+    .initial_mode = k_ra8_etha_opc_disable,
     .eaeie0_mask  = 0U,
     .eaeie1_mask  = 0U,
     .eaeie2_mask  = 0U,
   };
-  return ra8_etha_init(k_ra8_etha_port_0, &cfg);
+  const ra8_err_t etha_err = ra8_etha_init(k_ra8_etha_port_0, &cfg);
+  if (etha_err != k_ra8_ok) {
+    return etha_err;
+  }
+  return ra8_etha_set_mode(k_ra8_etha_port_0, k_ra8_etha_opc_disable);
 }
 
 void main(void)

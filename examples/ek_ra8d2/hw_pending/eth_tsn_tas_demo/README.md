@@ -17,49 +17,44 @@ gate vector. The app programs a short gate list on the PTP/control descriptor
 queue, one window open and one shut, then reads every entry back out of TAS RAM
 and compares.
 
-TAS times its gate-control list against the gPTP counter, so the app starts that
-time base for real first and only then runs `ra8_etha_init` in CONFIG mode --
-the only mode in which the shaper registers are writable. Before the GPTP
-rewrite the time base was never started at all: the app programmed a
-gate-control list against a counter fixed at zero.
+TAS times its gate-control list against the gPTP counter and ETHA0 drops APB
+writes while its COMA agent clock is stopped (`COMA.RCEC.RCE` /
+`COMA.RCEC.ACE0`, HUM Ch 31.3.1.3 p 1593). The app therefore releases
+`k_ra8_mstp_eswm`, runs `ra8_eth_coma_bringup()`, starts gPTP timer unit 0,
+and initializes ETHA port 0. Each cycle then walks ETHA port 0 cleanly through
+`DISABLE -> RESET -> DISABLE -> CONFIG` (HUM Ch 32.4.1.1 / Ch 32.4.2.5),
+programs and reads back the TAS gate list and CBS parameters, transitions from
+`CONFIG` to `OPERATION` (confirming `EAMS.OPS`), and verifies that the
+operational cycle-time monitor `EATASCTM` latched the 250000 ns cycle time.
 
 ## What the verdict proves, and what it does not
 
-It requires three things:
+It requires four hardware assertions:
 
-1. **A real hardware assertion.** The 78-bit gPTP counter is sampled either side
-   of a SysTick-timed window and must have advanced by that interval to within
+1. **gPTP time base.** The 78-bit gPTP counter is sampled either side of a
+   SysTick-timed window and must have advanced by that interval to within
    10 %. If the time base is not running, the app fails.
-2. **A second real hardware assertion.** Every TAS entry programmed is read back
-   through `EATASGR` / `EATASGRR` and must match the gate state and gate time
-   that were written. Added with the ETHA register-map fix, when the driver
-   turned out to be writing gate states into `EATASGL0` -- whose field is the
-   entry ADDRESS -- while returning `k_ra8_ok` on every call.
-3. **That every shaper call returned `k_ra8_ok`.** This half proves only that the
-   arguments were accepted and the writes were issued. ETHA stays in CONFIG mode,
-   so **no frame is ever transmitted and nothing about shaped egress is
-   measured.**
+2. **TAS RAM read-back.** Every TAS entry programmed is read back through
+   `EATASGR` / `EATASGRR` and must match the gate state and gate time that were
+   written.
+3. **CBS operational mirror.** `ra8_etha_get_cbs_state` must report the
+   configured class-2 enable, increment, and upper-limit values copied into
+   `EACOEM` / `EACOIVM2` / `EACOULM2`.
+4. **Operational TAS cycle monitor.** After entering `OPERATION` mode,
+   `EATASCTM` (`ra8_etha_get_status`) must report the active 250000 ns cycle
+   time.
+
+No frame is transmitted onto the wire, so **shaped egress timing is not
+measured** by this standalone demo (that requires a multi-node bench rig).
 
 The shaper values (window duration, cycle time, CBS increment and upper limit)
-are illustrative round numbers; the point is exercising the programming path, not
-a specific traffic profile. HUM references: Ch 32 "Ethernet Agent (ETHA)" --
-EATASC / EATASGL (TAS), EACAEC / EACAIVC / EACAULC (CBS). The example adds no
-raw MMIO of its own.
+are illustrative round numbers; the point is exercising the programming and
+operational-activation path, not a specific traffic profile. HUM references:
+Ch 31 "Ethernet Common Agent (COMA)" (`RRC`, `RCEC`, `CABPIRM`) and Ch 32
+"Ethernet Agent (ETHA)" (`EAMC`/`EAMS`, `EATASC`/`EATASGL`/`EATASGR`/`EATASCTM`,
+`EACAEC`/`EACC`/`EACAIVC`/`EACAULC`). The example adds no raw MMIO of its own.
 
-## Blocked on
+## Status
 
-Nothing off-target models the ETHA shapers or the GPTP timer -- both windows fall
-to the sparse config-reflect fallback, where a counter cannot advance -- so the
-app would correctly report failure under emulation. The EK-RA8D2 Ethernet wire is
-also marginal.
-
-A measurement peer is provisioned on the bench (`linuxptp` on the HIL Pi's
-built-in Ethernet port, which carries a real PTP hardware clock), and it still
-does not unblock this app. The Ethernet bench-peer issue recorded two firmware
-blockers; one is closed and one is not. **Closed:** the schedule reference is
-now started, because the GPTP fix rewrote `ra8_eth_gptp_init` off an invented
-register window and onto the real HUM Ch 35 map. **Open:** nothing is
-transmitted -- the port never leaves CONFIG mode, no queue is opened, and no
-frame is queued, and a shaper with no egress produces nothing to measure.
-Promotion needs this app extended to actually transmit, which is not a bench
-change.
+Awaiting confirmation on physical EK-RA8D2 silicon before promotion out of
+`hw_pending`.
