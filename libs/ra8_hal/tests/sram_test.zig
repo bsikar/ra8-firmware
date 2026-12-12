@@ -26,7 +26,7 @@ const Fake = struct {
         return self.esr;
     }
     pub fn read32(self: *Fake, a: usize) u32 {
-        if (a >= sram.reg.data_base) return self.syndrome;
+        if (a >= sram.reg.data_base and a < sram.reg.base) return self.syndrome;
         return self.ear;
     }
     pub fn read64(self: *Fake, _: usize) u64 {
