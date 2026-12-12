@@ -109,6 +109,7 @@ pub fn build(b: *std.Build) void {
         .manifest = &manifest,
     };
     _ = special_tests.wireCoreCryptoNpuStorage(b, special_ctx);
+    _ = special_tests.wireNetx(b, special_ctx);
     _ = special_wireless_cxx.wireWirelessAndCxx(b, special_ctx);
 
     const wf = b.addWriteFiles();

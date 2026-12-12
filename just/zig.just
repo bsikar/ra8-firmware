@@ -46,6 +46,7 @@ default:
     @echo "  just zig::txm-touch-led-m33    Build the touch-to-LED demo module for CPU1"
     @echo "  just zig::threadx-m85-modules  Build the ThreadX Module Manager for the M85"
     @echo "  just zig::netxduo-host        Compile the ThreadX Linux port and NetX, run the ra8_ipif harness"
+    @echo "  just zig::tools               Build and test every host app and developer tool"
     @echo "  just zig::txm-module-check     Build Zig module probes via C, check relocations"
     @echo "  just zig::clean             Remove this graph's build outputs"
     @echo ""
@@ -154,6 +155,10 @@ netxduo-host: _zig
 # data-relocation check on the linked probes (RA8FW-540).
 txm-module-check: _zig
     "${RA8_ZIG}" build txm-module-check
+
+# Build and test every host app and developer tool with a build.zig (RA8FW-1489).
+tools: _zig
+    "${RA8_ZIG}" build tools
 
 # Remove this graph's own build outputs; no CMake tree is touched
 clean:

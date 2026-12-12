@@ -87,6 +87,7 @@ pub const host_flags = @import("tests/zig_build_graph/host_flags.zig");
 pub const vendored_soup = @import("tests/zig_build_graph/vendored_soup.zig");
 pub const netxduo_host = @import("tests/zig_build_graph/netxduo_host.zig");
 pub const rust_apps = @import("tests/zig_build_graph/rust_apps.zig");
+pub const host_tools = @import("tests/zig_build_graph/host_tools.zig");
 
 /// One member of the migrated-library slice: the Zig archive, its public C
 /// header directory, and the C suite CMake links against that archive today.
@@ -264,6 +265,7 @@ pub fn build(b: *std.Build) void {
     );
     const app_filter = b.option([]const u8, "app", "Build only the named firmware app in arm/rust-arm");
     const suite_filter = b.option([]const u8, "suite", "Run only the named C host suite in test-c");
+    const tool_filter = b.option([]const u8, "tool", "Build and test only the named host app or tool in tools");
     const production_build = b.option(bool, "production-build", "Arm ship-only guards (-DRA8_PRODUCTION_BUILD) and require RelWithDebInfo or Release") orelse false;
     if (build_type.validateProductionBuild(production_build, selected)) |reason| std.debug.panic("{s}", .{reason});
     arm = build_type.globalsWithProduction(b.allocator, selected, cross_image.base(), production_build);
@@ -511,6 +513,9 @@ pub fn build(b: *std.Build) void {
     const netxduo_host_step = b.step("netxduo-host", "Compile the vendored ThreadX Linux port and NetX Duo and run the ra8_ipif host harness");
     netxduo_host.add(b, netxduo_host_step, target, optimize);
     test_step.dependOn(netxduo_host_step);
+
+    const tools_step = b.step("tools", host_tools.step_description);
+    host_tools.add(b, tools_step, tool_filter);
 
     const arm_step = b.step("arm", b.fmt("Cross-build {d} example apps for RA8D2 and RA8P1 (Cortex-M85)", .{cross_apps.len}));
     cross_image.addCrossBuild(b, arm_step, arm, app_filter);

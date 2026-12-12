@@ -497,3 +497,48 @@ fn buildLevelxNorLib(
     });
     return b.addLibrary(.{ .name = "ra8_levelx_nor", .linkage = .static, .root_module = mod });
 }
+
+pub fn wireNetx(b: *std.Build, ctx: SpecialContext) usize {
+    var count: usize = 0;
+    if (matchesAnySuite(ctx.suite, ctx.filter, "test_nx_ether_driver_netif", &.{ "net", "host" })) {
+        const mod = b.createModule(.{
+            .target = ctx.target,
+            .optimize = ctx.c_optimize,
+            .link_libc = true,
+            .sanitize_c = .off,
+        });
+        const incs = [_][]const u8{
+            "../port/netxduo/tests/host/stubs",
+            "../port/netxduo/inc",
+            "../libs/ra8_core/inc",
+            "../libs/ra8_io/inc",
+            "../libs/ra8_io/src",
+        };
+        for (incs) |inc| mod.addIncludePath(b.path(inc));
+        const flags = &[_][]const u8{
+            "-std=c23",
+            "-DRA8_OFF_TARGET",
+            "-DUNIT_TEST",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+        };
+        mod.addCSourceFiles(.{
+            .root = b.path(".."),
+            .files = &.{
+                "port/netxduo/tests/host/test_nx_ether_driver_netif.c",
+                "port/netxduo/src/nx_ether_driver_netif.c",
+            },
+            .flags = flags,
+        });
+        const exe = b.addExecutable(.{
+            .name = "test_nx_ether_driver_netif",
+            .root_module = mod,
+        });
+        ctx.build_step.dependOn(&exe.step);
+        ctx.run_step.dependOn(&b.addRunArtifact(exe).step);
+        recordTest(b, ctx.manifest, "net", "test_nx_ether_driver_netif");
+        count += 1;
+    }
+    return count;
+}
