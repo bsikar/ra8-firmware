@@ -75,7 +75,7 @@ typedef enum : uint8_t {
  *   - ``trigger``       -> ADTRGENR.STTRGEN for the default scan group
  *                          (software clears the bit, external / ELC set
  *                          it).
- *   - ``scan_mode``     -> ADMDR.ADMD0 (one-cycle vs continuous).
+ *   - ``scan_mode``     -> ADMDR.ADMD0 (single-scan vs continuous).
  *   - ``right_aligned`` -> checked, not programmed. ADDR[n].DATA is
  *                          always right-aligned on the ADC16H and the
  *                          block has no alignment field; the only
@@ -204,7 +204,7 @@ typedef struct {
 /**
  * @brief Legacy init -- 14-bit right-aligned, software trigger.
  * @return `ra8_err_t` error code.
- * @post ADMDR.ADMD0 selects one-cycle mode, every result channel reports
+ * @post ADMDR.ADMD0 selects single-scan mode, every result channel reports
  * 14-bit, and the default scan group's ADTRGENR.STTRGEN bit is clear, so
  * the group answers only to ``ra8_adc_start_group``.
  * @since 0.1.0
@@ -374,9 +374,10 @@ void ra8_adc_dispatch_cnv_end(uint8_t channel);
  * @brief Configure scan group @p group with a list of channels + trigger.
  *
  * @details
- * Programs every ADCHCR slot listed in @p cfg with SGSEL == @p group and
- * CNVCS == the matching @c cfg->channels[i] entry, then enables the
- * group via ADSGER. If @p cfg->trigger is non-software, the matching
+ * Programs every ADCHCR slot listed in @p cfg with SGSEL == (@p group + 1) and
+ * CNVCS == the matching @c cfg->channels[i] entry (HUM Ch 53.2.3.1 p 3335
+ * defines SGSEL = 0 as unassigned and 1..9 as scan groups 0..8), then enables
+ * the group via ADSGER. If @p cfg->trigger is non-software, the matching
  * STTRGENn bit is set in ADTRGENR so the silicon edge-detector arms
  * the group on the corresponding ELC / GPT / pin event.
  *
@@ -392,7 +393,7 @@ void ra8_adc_dispatch_cnv_end(uint8_t channel);
  * @pre  ``ra8_adc_init_configured`` (or ``ra8_adc_init``) has been called.
  * @pre  IRQs masked or ADSTOPR cleared so we are not racing a scan.
  * @post ADSGER bit @p group is set.
- * @post Each listed ADCHCR slot has SGSEL == @p group and CNVCS ==
+ * @post Each listed ADCHCR slot has SGSEL == (@p group + 1) and CNVCS ==
  *       channels[i].
  *
  * @note Not thread-safe; caller serialises configuration.
@@ -460,7 +461,7 @@ ra8_adc_read_group_results(uint8_t group, uint16_t* out_buf, uint8_t* out_count)
  *
  * @details
  * Maps onto ADMDR.ADMD0: code @c k_ra8_admdr_mode_continuous when
- * @p enable is true, @c k_ra8_admdr_mode_one_cycle otherwise. The
+ * @p enable is true, @c k_ra8_admdr_mode_single_scan otherwise. The
  * @p group argument is currently advisory because ADMDR is per-unit
  * (ADC0/ADC1), not per scan-group; future silicon revisions may add a
  * per-group bit.

@@ -5,6 +5,7 @@
 //! temperature channel stay in C behind externs.
 
 const common = @import("abi_common.zig");
+const prcr = @import("internal/prcr.zig");
 const tsn = @import("internal/tsn.zig");
 
 const tag = "TSN";
@@ -19,6 +20,26 @@ extern fn ra8_adc_read_internal_channel(chan: u8, out_raw: *u16) u16;
 
 fn tscr() *volatile u8 {
     return @ptrFromInt(tsn.ctrl_base);
+}
+
+fn temprcr() *volatile u8 {
+    return @ptrFromInt(tsn.temprcr_addr);
+}
+
+fn temprlr() *volatile u8 {
+    return @ptrFromInt(tsn.temprlr_addr);
+}
+
+/// Close the temperature-sensor latch (TEMPRCR.TSNKEEP = 1) once per reset
+/// per HUM Figure 55.2 (p 3502) and Ch 6.2.9-10 (p 264-265). TEMPRLR accepts
+/// only two writes per reset, so skip if TSNKEEP is already latched.
+fn closeTsnLatch() void {
+    if (temprcr().* & tsn.temprcr_tsnkeep != 0) return;
+    const window = prcr.open(@ptrFromInt(prcr.addr), prcr.unlock_rst);
+    defer window.close();
+    temprlr().* = 0;
+    temprcr().* = temprcr().* | tsn.temprcr_tsnkeep;
+    temprlr().* = tsn.temprlr_lock;
 }
 
 fn calWord(index: usize) u32 {
@@ -48,6 +69,7 @@ export fn ra8_tsn_init(cfg: ?*const tsn.Config) u16 {
     if (!tsn.configOk(c.*)) return fail(common.k_ra8_err_invalid_arg, "tsn_init: cfg invalid");
     const err = ra8_mstp_enable(tsn.mstp_id);
     if (err != common.k_ra8_ok) return fail(err, "tsn_init: mstp enable");
+    closeTsnLatch();
     tscr().* = tsn.tscr_tsen;
     busyWaitUs(c.stab_us);
     tscr().* = tsn.tscr_tsen | tsn.tscr_tsoe;

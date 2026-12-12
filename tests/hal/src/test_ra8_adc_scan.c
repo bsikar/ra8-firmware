@@ -60,10 +60,10 @@ typedef enum : uint16_t {
 } ra8_adc_test_val_t;
 
 typedef enum : uint32_t {
-  k_ra8_adc_test_default_group_mask = 0x00000001UL, /**< ADSGER bit for group 0.        */
-  k_ra8_adc_test_admd0_one_cycle    = 0x00000001UL, /**< Expected ADMDR.ADMD0 value.    */
-  k_ra8_adc_test_admd0_continuous   = 0x00000002UL, /**< RA8 ADC test admd0 continuous. */
-  k_ra8_adc_test_mdr1_sentinel      = 0x5A5A5A5AUL, /**< Live-window read-back proof.   */
+  k_ra8_adc_test_default_group_mask = 0x00000001UL, /**< ADSGER bit for group 0.          */
+  k_ra8_adc_test_admd0_single_scan  = 0x00000000UL, /**< SAR Single scan (HUM p 3322).    */
+  k_ra8_adc_test_admd0_continuous   = 0x00000001UL, /**< SAR Continuous scan (HUM p3322). */
+  k_ra8_adc_test_mdr1_sentinel      = 0x5A5A5A5AUL, /**< Live-window read-back proof.     */
 } ra8_adc_test_const_t;
 
 /**
@@ -142,12 +142,12 @@ static void test_configure_scan_group_happy(void)
   const uint32_t expected = (1UL << k_ra8_adc_test_group_one) | 1UL;
   TEST_ASSERT((*ra8_adc_b_adsger() & expected) == expected);
 
-  /* Each listed ADCHCR slot must encode SGSEL == 1 and CNVCS == ch. */
+  /* Each listed ADCHCR slot must encode 1-based SGSEL == (group + 1) and CNVCS == ch. */
   for (uint8_t i = 0U; i < cfg.num_channels; ++i) {
     const uint32_t chcr = *ra8_adc_b_adchcr(cfg.channels[i]);
     const uint32_t sg   = (chcr & k_ra8_adchcr_mask_sgsel) >> (uint32_t)k_ra8_adchcr_bit_sgsel;
     const uint32_t cs   = (chcr & k_ra8_adchcr_mask_cnvcs) >> (uint32_t)k_ra8_adchcr_bit_cnvcs;
-    TEST_ASSERT_EQ(k_ra8_adc_test_group_one, sg);
+    TEST_ASSERT_EQ(k_ra8_adc_test_group_one + k_ra8_adchcr_sgsel_base, sg);
     TEST_ASSERT_EQ(cfg.channels[i], cs);
   }
   /* Software trigger -> ADTRGENR group-1 bit is clear. */
@@ -309,7 +309,7 @@ static void test_continuous_scan(void)
   TEST_ASSERT_EQ(k_ra8_adc_test_admd0_continuous, (*ra8_adc_b_admdr() & k_ra8_admdr_mask_admd0));
 
   TEST_ASSERT_EQ(k_ra8_ok, ra8_adc_set_continuous_scan(k_ra8_adc_test_group_one, false));
-  TEST_ASSERT_EQ(k_ra8_adc_test_admd0_one_cycle, (*ra8_adc_b_admdr() & k_ra8_admdr_mask_admd0));
+  TEST_ASSERT_EQ(k_ra8_adc_test_admd0_single_scan, (*ra8_adc_b_admdr() & k_ra8_admdr_mask_admd0));
 
   TEST_ASSERT_EQ(k_ra8_err_out_of_range,
                  ra8_adc_set_continuous_scan(k_ra8_adc_test_group_oor, true));

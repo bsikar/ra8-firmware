@@ -6,9 +6,15 @@
 
 pub const ctrl_base: usize = 0x40235000;
 pub const cal_base: usize = 0x02C1EDA0;
+/// TEMPRCR (SYSC + 0xADC, HUM Ch 6.2.9 p 264) and TEMPRLR (SYSC + 0xAE0, HUM Ch 6.2.10 p 265).
+pub const temprcr_addr: usize = 0x4001EADC;
+pub const temprlr_addr: usize = 0x4001EAE0;
+pub const temprcr_tsnkeep: u8 = 1 << 3;
+pub const temprlr_lock: u8 = 1 << 0;
 
-pub const tscr_tsen: u8 = 1 << 4;
-pub const tscr_tsoe: u8 = 1 << 7;
+/// HUM Ch 55.2.1 "TSCR" p 3498: bit 4 = TSOE (output to ADC16H), bit 7 = TSEN (sensor start).
+pub const tscr_tsoe: u8 = 1 << 4;
+pub const tscr_tsen: u8 = 1 << 7;
 pub const tscr_all: u8 = tscr_tsen | tscr_tsoe;
 pub const code_mask: u16 = 0x0FFF;
 

@@ -156,8 +156,13 @@ RA8_INTERNAL static void internal_write_adprc(uint8_t vch, uint32_t adprc)
   }
   const uint32_t adprc_field =
     (adprc << (uint32_t)k_ra8_addopcrc_bit_adprc) & k_ra8_addopcrc_mask_adprc;
-  /* HUM Ch 53.2.3.4 "ADDOPCRCn : A/D Conversion Data Operation Control C Register n" p 3339 */
-  *reg = (*reg & ~k_ra8_addopcrc_mask_adprc) | adprc_field;
+  /* HUM Ch 53.2.3.4 "ADDOPCRCn : A/D Conversion Data Operation Control C Register n" p 3339-3340:
+   * SAR mode normal channels require SIGNSEL = 1 (unsigned data format). */
+  const uint32_t sign_field =
+    ((uint32_t)k_ra8_addopcrc_signsel_unsigned << (uint32_t)k_ra8_addopcrc_bit_signsel) &
+    k_ra8_addopcrc_mask_signsel;
+  const uint32_t field_mask = k_ra8_addopcrc_mask_adprc | k_ra8_addopcrc_mask_signsel;
+  *reg                      = (*reg & ~field_mask) | adprc_field | sign_field;
 }
 
 /**
@@ -215,22 +220,10 @@ RA8_INTERNAL static void internal_wait_clksr(uint32_t desired)
   }
 }
 
-/**
- * @brief Bring ADCLK up: ENR=0 -> wait CLKSR=0 -> CR=src -> ENR=1 -> CLKSR=1.
- *
- * @param[in] clkcr_value ADCLKCR value to programme (CLKSEL[1:0], DIVR[18:16]).
- *
- * @details See implementation.
- * @pre Module state is consistent.
- * @pre Module state is consistent.
- * @post Caller-visible state matches the documented contract.
- * @post Caller-visible state matches the documented contract.
- * @note Not thread-safe unless documented otherwise.
- * @since 0.1.0
- */
+/** @brief Bring ADCLK up: ENR=0 -> wait CLKSR=0 -> CR=src -> ENR=1 -> CLKSR=1. */
 RA8_INTERNAL static void internal_clock_bring_up(uint32_t clkcr_value)
 {
-  /* HUM Ch 53 "16-bit A/D Converter (ADC16H)" p 3308 */
+  /* HUM Ch 53.2.1.1-3 "ADCLKENR / ADCLKSR / ADCLKCR" p 3317-3318 */
   *ra8_adc_b_adclkenr() = 0U;
   internal_wait_clksr(0U);
   *ra8_adc_b_adclkcr()  = clkcr_value;
@@ -238,22 +231,103 @@ RA8_INTERNAL static void internal_clock_bring_up(uint32_t clkcr_value)
   internal_wait_clksr(k_ra8_adclksr_mask_clksr);
 }
 
-/**
- * @brief Default-zero every per-channel ADCHCRn slot.
- *
- * @details
- * FSP ``R_ADC_B_Open`` clears every ADCHCRn before the user
- * populates per-channel descriptors; we mirror that. This also
- * ensures a stale CNVCS / SGSEL field cannot leak between
- * configurations.
- *
- * @pre Module state is consistent.
- * @pre Module state is consistent.
- * @post Caller-visible state matches the documented contract.
- * @post Caller-visible state matches the documented contract.
- * @note Not thread-safe unless documented otherwise.
- * @since 0.1.0
- */
+/** @brief Wait >= 2 us ADC16H start-up time (HUM Ch 53.11.6 p 3482, Table 69.99 p 4216). */
+RA8_INTERNAL static void internal_startup_wait(void)
+{
+  for (volatile uint32_t i = 0U; i < k_ra8_adc_startup_spins; ++i) {
+    /* Bounded volatile spin for >= 2 us stabilization. */
+  }
+}
+
+/** @brief Run ADC0 internal-circuit + gain/offset self-calibration (HUM Table 53.17 p 3409). */
+RA8_INTERNAL static void internal_self_calibrate_adc0(void)
+{
+  /* HUM Ch 53.2.11.6 "ADERSCR" p 3377 */
+  *ra8_adc_b_aderscr() = k_ra8_aderscr_mask_all;
+  /* HUM Ch 53.2.11.8 "ADCALENDSCR" p 3377 */
+  *ra8_adc_b_adcalendscr() = k_ra8_adcalendsr_adc0;
+  /* HUM Ch 53.2.10.1 "ADCALSTR" p 3372 */
+  *ra8_adc_b_adcalstr() = k_ra8_adcalstr_adc0_cal;
+
+  /* HUM Ch 53.2.1.2 "ADCLKSR" p 3317 */
+  if ((*ra8_adc_b_adclksr() & k_ra8_adclksr_mask_clksr) != 0U) {
+    /* HUM Ch 53.2.11.7 "ADCALENDSR" p 3377 */
+    for (uint32_t i = 0U; i < k_ra8_adc_busy_wait_limit; ++i) {
+      if ((*ra8_adc_b_adcalendsr() & k_ra8_adcalendsr_adc0) != 0U) {
+        break;
+      }
+    }
+    /* HUM Ch 53.2.11.8 "ADCALENDSCR" p 3377 */
+    *ra8_adc_b_adcalendscr() = k_ra8_adcalendsr_adc0;
+  }
+
+  /* HUM Ch 53.2.11.1 "ADSR" p 3374 */
+  for (uint32_t i = 0U; i < k_ra8_adc_busy_wait_limit; ++i) {
+    if ((*ra8_adc_b_adsr() & k_ra8_adsr_mask_calact0) == 0U) {
+      return;
+    }
+  }
+}
+
+/** @brief Configure conversion/sampling/calibration states and calibrate ADC0. */
+RA8_INTERNAL static void internal_configure_timing_and_calibrate(void)
+{
+  /* HUM Ch 53.2.4.10 "ADCNVSTR" p 3344 */
+  *ra8_adc_b_adcnvstr() = k_ra8_adcnvstr_default;
+  /* HUM Ch 53.2.4.2 "ADSSTR0" p 3341 */
+  *ra8_adc_b_adsstr0() = k_ra8_adsstr0_default;
+  /* HUM Ch 53.2.7.1 "ADCALSTCR" p 3356 */
+  *ra8_adc_b_adcalstcr() = k_ra8_adcalstcr_default;
+  /* HUM Ch 53.3.8.2 Table 53.17 Step 1 p 3409: disable peripheral triggers before calibration. */
+  *ra8_adc_b_adtrgenr() = 0U;
+  internal_startup_wait();
+  internal_self_calibrate_adc0();
+}
+
+/** @brief Wait for scan group @p group completion (ADSCANENDSR on live ADCLK, ADSR fallback). */
+RA8_INTERNAL static ra8_err_t internal_wait_scan_done(uint8_t group)
+{
+  const uint32_t group_bit = (uint32_t)(1UL << (uint32_t)group);
+  /* HUM Ch 53.2.1.2 "ADCLKSR" p 3317 */
+  const bool live_clk = ((*ra8_adc_b_adclksr() & k_ra8_adclksr_mask_clksr) != 0U);
+  if (live_clk) {
+    bool finished = false;
+    /* HUM Ch 53.2.11.3 "ADSCANENDSR" p 3375 */
+    for (uint32_t i = 0U; i < k_ra8_adc_busy_wait_limit; ++i) {
+      if ((*ra8_adc_b_adscanendsr() & group_bit) != 0U) {
+        finished = true;
+        break;
+      }
+    }
+    if (!finished) {
+      return k_ra8_err_hw_timeout;
+    }
+    /* HUM Ch 53.2.11.4 "ADSCANENDSCR" p 3376 */
+    *ra8_adc_b_adscanendscr() = group_bit;
+  }
+
+  /* HUM Ch 53.2.11.1 "ADSR" p 3374 */
+  bool idle = false;
+  for (uint32_t i = 0U; i < k_ra8_adc_busy_wait_limit; ++i) {
+    if ((*ra8_adc_b_adsr() & k_ra8_adsr_mask_adact0) == 0U) {
+      idle = true;
+      break;
+    }
+  }
+  if (!idle) {
+    return k_ra8_err_hw_timeout;
+  }
+
+  if (live_clk) {
+    /* HUM Ch 53.11.11(1) p 3485: wait >= 6 PCLKA cycles after SCENDFn = 1. */
+    for (uint32_t i = 0U; i < k_ra8_adc_post_scan_reads; ++i) {
+      (void)*ra8_adc_b_adsr();
+    }
+  }
+  return k_ra8_ok;
+}
+
+/** @brief Default-zero every per-channel ADCHCRn slot so no stale CNVCS/SGSEL leaks. */
 RA8_INTERNAL static void internal_zero_channel_table(void)
 {
   /* HUM Ch 53 "16-bit A/D Converter (ADC16H)" p 3308 */
@@ -265,44 +339,31 @@ RA8_INTERNAL static void internal_zero_channel_table(void)
   }
 }
 
-/**
- * @brief Programme an ADCHCRn slot to map a physical channel into the
- *        default scan group with no special sample-and-hold.
- *
- * @param[in] virtual_ch  Index of the ADCHCR slot to programme (0..23).
- * @param[in] physical_ch Physical analog channel selector (0..127).
- *
- * @details See implementation.
- * @pre Module state is consistent.
- * @pre Module state is consistent.
- * @post Caller-visible state matches the documented contract.
- * @post Caller-visible state matches the documented contract.
- * @note Not thread-safe unless documented otherwise.
- * @since 0.1.0
- */
+/** @brief Programme ADCHCRn to map a physical channel into the default scan group. */
 RA8_INTERNAL static void internal_program_channel(uint8_t virtual_ch, uint8_t physical_ch)
 {
   volatile uint32_t* reg = ra8_adc_b_adchcr(virtual_ch);
   if (reg == nullptr) {
     return;
   }
-  /* HUM Ch 53 "16-bit A/D Converter (ADC16H)" p 3308 */
+  /* HUM Ch 53.2.3.1 "ADCHCRn" p 3335: SGSEL is 1-based (0=none, 1..9=group 0..8). */
   const uint32_t cnvcs =
     ((uint32_t)physical_ch << (uint32_t)k_ra8_adchcr_bit_cnvcs) & k_ra8_adchcr_mask_cnvcs;
-  const uint32_t sgsel = ((uint32_t)k_ra8_adc_default_group << (uint32_t)k_ra8_adchcr_bit_sgsel) &
+  const uint32_t sgsel = (((uint32_t)k_ra8_adc_default_group + (uint32_t)k_ra8_adchcr_sgsel_base)
+                          << (uint32_t)k_ra8_adchcr_bit_sgsel) &
                          k_ra8_adchcr_mask_sgsel;
   *reg                 = (cnvcs | sgsel);
 }
 
 /**
- * @brief Build the ADMDR value (ADMD0 only -- ADC1 stays disabled).
+ * @brief Build the ADMDR value (ADMD0 only -- ADC1 stays in single-scan reset).
  *
  * @details
- * ADMDR.ADMD0[3:0] selects the ADC0 operating mode: continuous scan when
- * @p scan_mode is set, one-cycle scan otherwise. Conversion resolution is
- * orthogonal (ADDOPCRC.ADPRC) and is not encoded here.
+ * ADMDR.ADMD0[3:0] selects the ADC0 operating mode (HUM Ch 53.2.1.10 p 3322):
+ * continuous scan (0x1) when @p scan_mode is set, single scan (0x0) otherwise.
+ * Conversion resolution is orthogonal (ADDOPCRC.ADPRC) and is not encoded here.
  *
- * @param[in] scan_mode True for continuous scan, false for one-shot.
+ * @param[in] scan_mode True for continuous scan, false for single scan.
  * @return Composite ADMDR value (ADMD0 field only).
  *
  * @retval k_ra8_ok Operation succeeded.
@@ -316,7 +377,7 @@ RA8_INTERNAL static void internal_program_channel(uint8_t virtual_ch, uint8_t ph
 RA8_INTERNAL static uint32_t internal_build_admdr(bool scan_mode)
 {
   const uint32_t admd0_code =
-    scan_mode ? (uint32_t)k_ra8_admdr_mode_continuous : (uint32_t)k_ra8_admdr_mode_one_cycle;
+    scan_mode ? (uint32_t)k_ra8_admdr_mode_continuous : (uint32_t)k_ra8_admdr_mode_single_scan;
   return (admd0_code << (uint32_t)k_ra8_admdr_bit_admd0) & k_ra8_admdr_mask_admd0;
 }
 
@@ -384,8 +445,7 @@ RA8_INTERNAL static bool internal_trig_src_for_cfg(ra8_adc_trigger_t      trigge
  * @note Not thread-safe unless documented otherwise.
  * @since 0.1.0
  */
-RA8_INTERNAL static void internal_apply_trigger_enable(uint8_t               group,
-                                                       ra8_adc_trigger_src_t trigger)
+RA8_INTERNAL static void internal_apply_trigger_enable(uint8_t group, ra8_adc_trigger_src_t trigger)
 {
   const uint32_t group_bit = (uint32_t)(1UL << (uint32_t)group);
   /* HUM Ch 53 "16-bit A/D Converter (ADC16H)" p 3308 */
@@ -396,7 +456,11 @@ RA8_INTERNAL static void internal_apply_trigger_enable(uint8_t               gro
   }
 }
 
-ra8_err_t ra8_adc_init(void)
+/** @brief Shared ADC16H hardware bring-up for legacy and configured init. */
+RA8_INTERNAL static ra8_err_t internal_init_hw(ra8_adc_resolution_t  resolution,
+                                               uint32_t              adprc,
+                                               bool                  scan_mode,
+                                               ra8_adc_trigger_src_t trig_src)
 {
   /* HUM Ch 11.2.9 "MSTPCRD : Module Stop Control Register D" p 449 */
   const ra8_err_t mst_err = ra8_mstp_enable(k_ra8_mstp_adc16h);
@@ -404,29 +468,37 @@ ra8_err_t ra8_adc_init(void)
   RA8_RETURN_ON_ERROR(mst_err, s_tag, "adc_init: mstp enable");
   /* GCOVR_EXCL_BR_STOP */
 
-  internal_clock_bring_up(0U);
+  internal_clock_bring_up(k_ra8_adclkcr_pclka_div3);
 
-  /* HUM Ch 53 "16-bit A/D Converter (ADC16H)" p 3308 */
-  *ra8_adc_b_admdr()   = internal_build_admdr(false);
+  /* HUM Ch 53.2.1.10 "ADMDR" p 3322, Ch 53.2.2.2 "ADSGER" p 3324 */
+  *ra8_adc_b_admdr()   = internal_build_admdr(scan_mode);
   *ra8_adc_b_adintcr() = 0U;
   *ra8_adc_b_adsger()  = (uint32_t)(1UL << (uint32_t)k_ra8_adc_default_group);
 
-  /* The legacy entry point documents a software trigger, so clear this
-   * group's hardware edge-detector rather than inheriting whatever
-   * ADTRGENR held before. */
-  internal_apply_trigger_enable(k_ra8_adc_default_group, k_ra8_adc_trig_src_software);
-
   internal_zero_channel_table();
-  internal_apply_resolution_code((uint32_t)k_ra8_addopcrc_adprc_14bit);
+  internal_apply_resolution_code(adprc);
+  internal_configure_timing_and_calibrate();
+  internal_apply_trigger_enable(k_ra8_adc_default_group, trig_src);
 
   for (uint8_t g = 0U; g < k_ra8_adc_b_scan_groups; ++g) {
     s_adc_state.groups[g].num_channels = 0U;
   }
 
-  s_adc_state.resolution = k_ra8_adc_res_14bit;
+  s_adc_state.resolution = resolution;
   s_adc_state.configured = true;
-  ra8_log_info(s_tag, "adc_init ready");
   return k_ra8_ok;
+}
+
+ra8_err_t ra8_adc_init(void)
+{
+  const ra8_err_t err = internal_init_hw(k_ra8_adc_res_14bit,
+                                         (uint32_t)k_ra8_addopcrc_adprc_14bit,
+                                         false,
+                                         k_ra8_adc_trig_src_software);
+  if (err == k_ra8_ok) {
+    ra8_log_info(s_tag, "adc_init ready");
+  }
+  return err;
 }
 
 ra8_err_t ra8_adc_read_channel(uint8_t channel, uint16_t* out_raw)
@@ -439,30 +511,30 @@ ra8_err_t ra8_adc_read_channel(uint8_t channel, uint16_t* out_raw)
     return k_ra8_err_out_of_range;
   }
 
-  /* HUM Ch 53 "16-bit A/D Converter (ADC16H)" p 3308 */
+  /* HUM Ch 53.2.3.1 "ADCHCRn" p 3335 */
   /* Map this slot onto physical channel == ``channel`` in the
    * default scan group (driver convention: virtual_ch == physical_ch). */
   internal_program_channel(channel, channel);
 
-  /* HUM Ch 53 "16-bit A/D Converter (ADC16H)" p 3308 */
-  /* Kick the conversion via per-group ADSTR[default_group].ADST. */
+  /* HUM Ch 53.2.11.4 "ADSCANENDSCR" p 3376: clear stale scan-end flag before kick. */
+  *ra8_adc_b_adscanendscr() = (uint32_t)(1UL << (uint32_t)k_ra8_adc_default_group);
+
+  /* HUM Ch 53.2.10.3 "ADSTRn" p 3373: kick per-group ADSTR[default_group].ADST. */
   volatile uint32_t* adstr = ra8_adc_b_adstr(k_ra8_adc_default_group);
   if (adstr != nullptr) {
     *adstr = k_ra8_adstr_mask_adst;
   }
 
-  /* HUM Ch 53 "16-bit A/D Converter (ADC16H)" p 3308 */
-  /* Poll ADSR.ADACT0 -- hardware clears it when the unit becomes idle. */
-  for (uint32_t i = 0U; i < k_ra8_adc_busy_wait_limit; ++i) {
-    if ((*ra8_adc_b_adsr() & k_ra8_adsr_mask_adact0) == 0U) {
-      *out_raw = (uint16_t)(*addr & k_ra8_addr_mask_data);
-      return k_ra8_ok;
-    }
+  const ra8_err_t wait_err = internal_wait_scan_done(k_ra8_adc_default_group);
+  if (wait_err != k_ra8_ok) {
+    *out_raw = 0U;
+    ra8_log_error(s_tag, "ADACT0 poll timeout");
+    return wait_err;
   }
 
-  *out_raw = 0U;
-  ra8_log_error(s_tag, "ADACT0 poll timeout");
-  return k_ra8_err_hw_timeout;
+  /* HUM Ch 53.2.13.1 "ADDRn : A/D Data Register n" p 3390 */
+  *out_raw = (uint16_t)(*addr & k_ra8_addr_mask_data);
+  return k_ra8_ok;
 }
 
 ra8_err_t ra8_adc_init_configured(const ra8_adc_cfg_t* cfg)
@@ -490,34 +562,11 @@ ra8_err_t ra8_adc_init_configured(const ra8_adc_cfg_t* cfg)
     return k_ra8_err_invalid_arg;
   }
 
-  const ra8_err_t mst_err = ra8_mstp_enable(k_ra8_mstp_adc16h);
-  /* GCOVR_EXCL_BR_START -- MSTP HW readback */
-  RA8_RETURN_ON_ERROR(mst_err, s_tag, "adc_init_cfg: mstp enable");
-  /* GCOVR_EXCL_BR_STOP */
-
-  internal_clock_bring_up(0U);
-
-  /* HUM Ch 53 "16-bit A/D Converter (ADC16H)" p 3308 */
-  *ra8_adc_b_admdr()   = internal_build_admdr(cfg->scan_mode);
-  *ra8_adc_b_adintcr() = 0U;
-  *ra8_adc_b_adsger()  = (uint32_t)(1UL << (uint32_t)k_ra8_adc_default_group);
-
-  /* Arm (or deliberately disarm) the group's hardware trigger path from
-   * the descriptor: the default scan group is the one this entry point
-   * configures. */
-  internal_apply_trigger_enable(k_ra8_adc_default_group, trig_src);
-
-  internal_zero_channel_table();
-  internal_apply_resolution_code(adprc);
-
-  for (uint8_t g = 0U; g < k_ra8_adc_b_scan_groups; ++g) {
-    s_adc_state.groups[g].num_channels = 0U;
+  const ra8_err_t err = internal_init_hw(cfg->resolution, adprc, cfg->scan_mode, trig_src);
+  if (err == k_ra8_ok) {
+    ra8_log_info(s_tag, "adc_init_configured ready");
   }
-
-  s_adc_state.resolution = cfg->resolution;
-  s_adc_state.configured = true;
-  ra8_log_info(s_tag, "adc_init_configured ready");
-  return k_ra8_ok;
+  return err;
 }
 
 ra8_err_t ra8_adc_deinit(void)
@@ -530,6 +579,7 @@ ra8_err_t ra8_adc_deinit(void)
   *ra8_adc_b_adtrgenr()   = 0U;
   *ra8_adc_b_adcmpenr()   = 0U;
   *ra8_adc_b_adcmpintcr() = 0U;
+  *ra8_adc_b_adrefcr()    = 0U;
   *ra8_adc_b_adclkenr()   = 0U;
   s_adc_state.fn          = nullptr;
   s_adc_state.ctx         = nullptr;
@@ -720,7 +770,7 @@ internal_oversample_encode(ra8_adc_oversample_t mode, uint32_t* out_avemd, uint3
 RA8_INTERNAL static ra8_err_t internal_program_group_channels(uint8_t                         group,
                                                               const ra8_adc_scan_group_cfg_t* cfg)
 {
-  /* HUM Ch 53 "16-bit A/D Converter (ADC16H)" p 3308 */
+  /* HUM Ch 53.2.3.1 "ADCHCRn" p 3335: SGSEL is 1-based (1..9 -> scan group 0..8). */
   for (uint8_t i = 0U; i < cfg->num_channels; ++i) {
     const uint8_t      ch  = cfg->channels[i];
     volatile uint32_t* reg = ra8_adc_b_adchcr(ch);
@@ -730,25 +780,14 @@ RA8_INTERNAL static ra8_err_t internal_program_group_channels(uint8_t           
     const uint32_t cnvcs =
       ((uint32_t)ch << (uint32_t)k_ra8_adchcr_bit_cnvcs) & k_ra8_adchcr_mask_cnvcs;
     const uint32_t sgsel =
-      ((uint32_t)group << (uint32_t)k_ra8_adchcr_bit_sgsel) & k_ra8_adchcr_mask_sgsel;
+      (((uint32_t)group + (uint32_t)k_ra8_adchcr_sgsel_base) << (uint32_t)k_ra8_adchcr_bit_sgsel) &
+      k_ra8_adchcr_mask_sgsel;
     *reg = (cnvcs | sgsel);
   }
   return k_ra8_ok;
 }
 
-/**
- * @brief Cache a group's channel list into ``s_adc_state.groups``.
- *
- * @details See implementation.
- * @param[in] group See implementation.
- * @param[in] cfg See implementation.
- * @pre Module state is consistent.
- * @pre Module state is consistent.
- * @post Caller-visible state matches the documented contract.
- * @post Caller-visible state matches the documented contract.
- * @note Not thread-safe unless documented otherwise.
- * @since 0.1.0
- */
+/** @brief Cache a group's channel list into ``s_adc_state.groups``. */
 RA8_INTERNAL static void internal_cache_group_channels(uint8_t                         group,
                                                        const ra8_adc_scan_group_cfg_t* cfg)
 {
@@ -758,19 +797,7 @@ RA8_INTERNAL static void internal_cache_group_channels(uint8_t                  
   }
 }
 
-/**
- * @brief Apply the per-group enable bit (ADSGER) and trigger source (ADTRGENR).
- *
- * @details See implementation.
- * @param[in] group See implementation.
- * @param[in] trigger See implementation.
- * @pre Module state is consistent.
- * @pre Module state is consistent.
- * @post Caller-visible state matches the documented contract.
- * @post Caller-visible state matches the documented contract.
- * @note Not thread-safe unless documented otherwise.
- * @since 0.1.0
- */
+/** @brief Apply the per-group enable bit (ADSGER) and trigger source (ADTRGENR). */
 RA8_INTERNAL static void internal_apply_group_enable(uint8_t group, ra8_adc_trigger_src_t trigger)
 {
   const uint32_t group_bit = (uint32_t)(1UL << (uint32_t)group);
@@ -856,7 +883,7 @@ ra8_err_t ra8_adc_set_continuous_scan(uint8_t group, bool enable)
    * compatibility with a per-group mode register. */
   const uint32_t mdr_now = *ra8_adc_b_admdr() & ~k_ra8_admdr_mask_admd0;
   const uint32_t code =
-    enable ? (uint32_t)k_ra8_admdr_mode_continuous : (uint32_t)k_ra8_admdr_mode_one_cycle;
+    enable ? (uint32_t)k_ra8_admdr_mode_continuous : (uint32_t)k_ra8_admdr_mode_single_scan;
   const uint32_t admd0 = (code << (uint32_t)k_ra8_admdr_bit_admd0) & k_ra8_admdr_mask_admd0;
   *ra8_adc_b_admdr()   = mdr_now | admd0;
   return k_ra8_ok;

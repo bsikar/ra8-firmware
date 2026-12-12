@@ -65,7 +65,7 @@ test "self_diagnose mode 1 programs the diag slot and passes" {
     try std.testing.expectEqual(ad.ok, ad.selfDiagnose(&f, 1, &code, &pass));
     try std.testing.expectEqual(@as(u16, 0x0010), code);
     try std.testing.expect(pass);
-    try std.testing.expectEqual(@as(u32, 0x6008 | 0x8000), f.get(ad.adchcr(ad.diag_vchan)));
+    try std.testing.expectEqual(@as(u32, 0x6009 | 0x8000), f.get(ad.adchcr(ad.diag_vchan)));
     try std.testing.expectEqual(@as(u32, 0xFFEC_FFFF), f.get(ad.addopcrc(ad.diag_vchan)));
     try std.testing.expectEqual(@as(u32, 0x100), f.get(ad.off_adsger));
     try std.testing.expectEqual(ad.adstr_adst, f.get(ad.adstr(ad.diag_group)));
@@ -130,11 +130,28 @@ test "read_internal temperature and vref read their own ADEXDR" {
     var raw: u16 = 0;
     try std.testing.expectEqual(ad.ok, ad.readInternalChannel(&f, ad.chan_temperature, &raw));
     try std.testing.expectEqual(@as(u16, 0x0123), raw);
-    try std.testing.expectEqual(@as(u32, 0x6408), f.get(ad.adchcr(ad.diag_vchan)));
+    try std.testing.expectEqual(@as(u32, 0x0001_6409), f.get(ad.adchcr(ad.diag_vchan)));
     try std.testing.expectEqual(@as(u32, 0x0012_0000), f.get(ad.addopcrc(ad.diag_vchan)));
+    try std.testing.expectEqual(@as(u32, 0), f.get(ad.off_adrefcr));
     try std.testing.expectEqual(ad.ok, ad.readInternalChannel(&f, ad.chan_int_ref_volt, &raw));
     try std.testing.expectEqual(@as(u16, 0x0456), raw);
-    try std.testing.expectEqual(@as(u32, 0x6508), f.get(ad.adchcr(ad.diag_vchan)));
+    try std.testing.expectEqual(@as(u32, 0x0001_6509), f.get(ad.adchcr(ad.diag_vchan)));
+    try std.testing.expectEqual(ad.adrefcr_vde, f.get(ad.off_adrefcr));
+}
+
+test "live ADCLK waits for ADSCANENDSR completion and times out if unset" {
+    var f = Fake{};
+    f.set(ad.off_adclksr, ad.adclksr_clksr);
+    f.set(ad.off_adscanendsr, @as(u32, 1) << ad.diag_group);
+    f.set(ad.adexdr(5), 0x03E0);
+    var raw: u16 = 0;
+    try std.testing.expectEqual(ad.ok, ad.readInternalChannel(&f, ad.chan_int_ref_volt, &raw));
+    try std.testing.expectEqual(@as(u16, 0x03E0), raw);
+    try std.testing.expectEqual(@as(u32, 1) << ad.diag_group, f.get(ad.off_adscanendscr));
+
+    f.set(ad.off_adscanendsr, 0);
+    try std.testing.expectEqual(ad.hw_timeout, ad.readInternalChannel(&f, ad.chan_temperature, &raw));
+    try std.testing.expectEqual(@as(u16, 0), raw);
 }
 
 test "read_internal timeout logs and leaves zero" {

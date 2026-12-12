@@ -12,12 +12,16 @@ pub const out_of_range: u16 = 0x208;
 pub const null_ptr: u16 = 0x504;
 
 pub const base: usize = 0x4033_8000;
+pub const off_adclksr: usize = 0x0004;
 pub const off_adsger: usize = 0x0048;
 pub const off_adsgdcr0: usize = 0x0200;
+pub const off_adrefcr: usize = 0x0320;
 pub const off_adchcr0: usize = 0x0600;
 pub const off_addopcrc0: usize = 0x060C;
 pub const off_adstr0: usize = 0x0C20;
 pub const off_adsr: usize = 0x0C80;
+pub const off_adscanendsr: usize = 0x0D50;
+pub const off_adscanendscr: usize = 0x0D54;
 pub const off_adexdr0: usize = 0x2180;
 
 pub const max_channels: u8 = 24;
@@ -30,8 +34,20 @@ pub const chan_int_ref_volt: u8 = 0x65;
 
 pub const diag_vchan: u8 = 23;
 pub const diag_group: u8 = 8;
+/// ADCHCRn.SGSEL is 1-based (0 = unassigned, 1..9 = scan group 0..8; HUM Ch 53.2.3.1 p 3335).
+pub const sgsel_base: u8 = 1;
+/// Sampling state table 0 (32 ADCLK = 768 ns @ 41.67 MHz) for self-diagnosis.
+pub const sstsel_default: u8 = 0;
+/// Sampling state table 1 (250 ADCLK = 6.0 us @ 41.67 MHz >= 4.15 us min) for TSN and Vref.
+pub const sstsel_ext_long: u8 = 1;
 pub const busy_wait_limit: u32 = 2_000_000;
+/// >= 6 PCLKA quiet reads after SCENDFn = 1 (HUM Ch 53.11.11 p 3485).
+pub const post_scan_reads: u32 = 8;
+/// Brief APB settle reads after enabling ADREFCR.VDE on live silicon.
+pub const vref_settle_reads: u32 = 500;
 
+pub const adclksr_clksr: u32 = 0x1;
+pub const adrefcr_vde: u32 = 0x1;
 pub const adexdr_mask_data: u32 = 0x0000_FFFF;
 pub const adexdr_mask_err: u32 = 0x8000_0000;
 pub const adsgdcr_mask_diagval: u32 = 0x7;
@@ -90,12 +106,13 @@ pub fn isSupportedExtChan(chan: u8) bool {
     return chan == chan_temperature or chan == chan_int_ref_volt;
 }
 
-fn programExtChannel(hw: anytype, vch: u8, phys: u8, group: u8, differential: bool) void {
+fn programExtChannel(hw: anytype, vch: u8, phys: u8, group: u8, differential: bool, sstsel: u8) void {
     if (vch >= max_channels) return;
     const cnvcs = (@as(u32, phys) << 8) & 0x7F00;
-    const sgsel = @as(u32, group) & 0x1F;
+    const sgsel = (@as(u32, group) + sgsel_base) & 0x1F;
     const ainmd: u32 = if (differential) 0x8000 else 0;
-    hw.write32(adchcr(vch), cnvcs | sgsel | ainmd);
+    const sst = (@as(u32, sstsel) << 16) & 0x000F_0000;
+    hw.write32(adchcr(vch), cnvcs | sgsel | ainmd | sst);
 }
 
 fn setDataFormat(hw: anytype, vch: u8, adprc: u8, signsel: u8) void {
@@ -113,16 +130,42 @@ fn enableDiagGroup(hw: anytype) void {
 
 pub fn startAndWait(hw: anytype, group: u8) u16 {
     if (group >= scan_groups) return out_of_range;
+    const group_bit: u32 = @as(u32, 1) << @intCast(group);
+    hw.write32(off_adscanendscr, group_bit);
     hw.write32(adstr(group), adstr_adst);
-    var i: u32 = 0;
-    while (i < busy_wait_limit) : (i += 1) {
-        if (hw.read32(off_adsr) & adsr_adact0 == 0) return ok;
+    const live_clk = (hw.read32(off_adclksr) & adclksr_clksr) != 0;
+    if (live_clk) {
+        var j: u32 = 0;
+        var done = false;
+        while (j < busy_wait_limit) : (j += 1) {
+            if (hw.read32(off_adscanendsr) & group_bit != 0) {
+                done = true;
+                break;
+            }
+        }
+        if (!done) return hw_timeout;
+        hw.write32(off_adscanendscr, group_bit);
     }
-    return hw_timeout;
+    var i: u32 = 0;
+    var idle = false;
+    while (i < busy_wait_limit) : (i += 1) {
+        if (hw.read32(off_adsr) & adsr_adact0 == 0) {
+            idle = true;
+            break;
+        }
+    }
+    if (!idle) return hw_timeout;
+    if (live_clk) {
+        var k: u32 = 0;
+        while (k < post_scan_reads) : (k += 1) {
+            _ = hw.read32(off_adsr);
+        }
+    }
+    return ok;
 }
 
 fn selfdiagRun(hw: anytype, diagval: u32) u16 {
-    programExtChannel(hw, diag_vchan, chan_selfdiag_adc0, diag_group, true);
+    programExtChannel(hw, diag_vchan, chan_selfdiag_adc0, diag_group, true, sstsel_default);
     setDataFormat(hw, diag_vchan, adprc_16bit, signsel_signed);
     enableDiagGroup(hw);
     const sg = adsgdcr(diag_group);
@@ -166,7 +209,18 @@ pub fn readInternalChannel(hw: anytype, chan: u8, out_raw: ?*u16) u16 {
     };
     raw.* = 0;
     if (!isSupportedExtChan(chan)) return invalid_arg;
-    programExtChannel(hw, diag_vchan, chan, diag_group, false);
+    if (chan == chan_int_ref_volt) {
+        if (hw.read32(off_adrefcr) & adrefcr_vde == 0) {
+            hw.write32(off_adrefcr, adrefcr_vde);
+            if (hw.read32(off_adclksr) & adclksr_clksr != 0) {
+                var s: u32 = 0;
+                while (s < vref_settle_reads) : (s += 1) {
+                    _ = hw.read32(off_adrefcr);
+                }
+            }
+        }
+    }
+    programExtChannel(hw, diag_vchan, chan, diag_group, false, sstsel_ext_long);
     setDataFormat(hw, diag_vchan, adprc_12bit, signsel_unsigned);
     enableDiagGroup(hw);
     const rc = startAndWait(hw, diag_group);

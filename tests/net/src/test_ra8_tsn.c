@@ -83,7 +83,9 @@ static void test_init_happy(void)
   TEST_ASSERT_EQ(k_ra8_ok, ra8_tsn_init(&cfg));
 
   volatile r_tsn_ctrl_regs_t* reg = ra8_tsn();
-  /* Both TSEN and TSOE must be set after init. */
+  /* Both TSEN (bit 7) and TSOE (bit 4) must be set after init (HUM Ch 55.2.1 p 3498). */
+  TEST_ASSERT_EQ(0x80U, (uint8_t)k_ra8_tscr_mask_tsen);
+  TEST_ASSERT_EQ(0x10U, (uint8_t)k_ra8_tscr_mask_tsoe);
   TEST_ASSERT((reg->TSCR & (uint8_t)k_ra8_tscr_mask_tsen) != 0U);
   TEST_ASSERT((reg->TSCR & (uint8_t)k_ra8_tscr_mask_tsoe) != 0U);
 
