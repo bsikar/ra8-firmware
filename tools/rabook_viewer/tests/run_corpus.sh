@@ -14,10 +14,10 @@
 #   * legitimate fixtures MUST exit 0 and write a P6 PPM (a bound that also
 #     refuses a valid file is not a fix);
 #   * recognised-but-unwired fixtures MUST exit 1 AND say why on stderr.
-#     A wrapped comic, an EPUB, a RABOOK and an unknown extension each have
-#     their own honest reason, and this tier fails if the viewer ever accepts
-#     one of them or refuses it with the wrong reason -- "not wired yet" must
-#     never drift into a silent claim of support.
+#     A wrapped comic and an unknown extension each have their own honest
+#     reason, and this tier fails if the viewer ever accepts one of them or
+#     refuses it with the wrong reason -- "not wired yet" must never drift
+#     into a silent claim of support.
 #
 # Usage: run_corpus.sh <viewer-binary> [work-dir]
 
@@ -83,7 +83,7 @@ malicious=(
   giant_decl.cbz zip_bomb.cbz giant_decl.cbt
   truncated.cbz truncated.cbt garbage.cbr
   giant_tiles.jof truncated.jof unwrap_bomb.cbt.gz
-  truncated.epub truncated.rabook
+  truncated.epub truncated.rabook rbkc_bomb.rabook bad_crc.rabook
 )
 for f in "${malicious[@]}"; do
   run_one "$f"
@@ -123,6 +123,18 @@ for f in "${legit[@]}"; do
     echo "FAIL: legitimate $f rendered an all-white blank page" >&2
     fail=1
   else
+    if [[ "$f" == "sample.epub" || "$f" == "sample.rabook" ]]; then
+      TILE_PPM="$WORK/tile0.ppm"
+      rm -f "$TILE_PPM"
+      "$VIEWER" "$CORPUS/$f" --headless --dump-tile 0 --dump-ppm "$TILE_PPM" >/dev/null 2>&1
+      h_page="$(python3 -c 'import hashlib,sys; print(hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest())' "$PPM")"
+      h_tile="$(python3 -c 'import hashlib,sys; print(hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest())' "$TILE_PPM")"
+      if [[ "$h_page" != "$h_tile" ]]; then
+        echo "FAIL: legitimate $f --dump-tile 0 diverged from --dump-ppm ($h_tile != $h_page)" >&2
+        fail=1
+        continue
+      fi
+    fi
     echo "PASS decoded: $f -> $(wc -c <"$PPM") bytes of P6"
   fi
 done

@@ -449,6 +449,42 @@ RA8_INTERNAL static bool internal_check_short_bind(const ra8_viewer_reader_requi
          (s_reader_ws[need->required_bytes - 1U] == (uint8_t)k_pt_sentinel);
 }
 
+/** @brief Check expected metadata and page CRC32 determinism on an open reader. */
+RA8_INTERNAL static bool internal_check_meta_and_crc(ra8_viewer_reader_t* reader,
+                                                     ra8_viewer_format_t  format,
+                                                     uint32_t             width,
+                                                     uint32_t             height,
+                                                     const uint16_t*      pixels)
+{
+  ra8_viewer_book_metadata_t meta = {};
+  const ra8_err_t            merr = ra8_viewer_book_metadata(reader, &meta);
+  if ((format == k_ra8_viewer_format_epub) || (format == k_ra8_viewer_format_rabook)) {
+    const char* want_title = (format == k_ra8_viewer_format_epub) ? "Portable EPUB" : "Book";
+    if ((merr != k_ra8_ok) || (strcmp(meta.title, want_title) != 0) || (meta.chapter_count != 1U) ||
+        (meta.page_count != ra8_viewer_page_count(reader))) {
+      return false;
+    }
+  } else if (merr != k_ra8_err_not_supported) {
+    return false;
+  }
+  const size_t   px_bytes = (size_t)width * (size_t)height * sizeof(uint16_t);
+  const uint32_t crc_a    = (uint32_t)mz_crc32(MZ_CRC32_INIT, (const uint8_t*)pixels, px_bytes);
+  uint32_t       w2       = 0U;
+  uint32_t       h2       = 0U;
+  uint16_t*      p2       = nullptr;
+  ra8_viewer_workspace_report_t rep2 = {};
+  return (ra8_viewer_render_tile565(reader,
+                                    0U,
+                                    s_tile_ws,
+                                    sizeof(s_tile_ws),
+                                    &w2,
+                                    &h2,
+                                    &p2,
+                                    &rep2) == k_ra8_ok) &&
+         (w2 == width) && (h2 == height) &&
+         ((uint32_t)mz_crc32(MZ_CRC32_INIT, (const uint8_t*)p2, px_bytes) == crc_a);
+}
+
 /** @brief Verify one document format strictly via static caller storage. */
 RA8_INTERNAL static bool internal_verify_format(ra8_viewer_format_t format,
                                                 const uint8_t*      data,
@@ -496,7 +532,8 @@ RA8_INTERNAL static bool internal_verify_format(ra8_viewer_format_t format,
                                              &pixels,
                                              &trep) == k_ra8_ok) &&
                   (pixels == (uint16_t*)s_tile_ws) && (width > 0U) && (height > 0U) &&
-                  internal_has_ink(pixels, (size_t)width * (size_t)height);
+                  internal_has_ink(pixels, (size_t)width * (size_t)height) &&
+                  internal_check_meta_and_crc(reader, format, width, height, pixels);
   ra8_viewer_close(reader);
   return ok && (ra8_viewer_page_count(reader) == 0U);
 }

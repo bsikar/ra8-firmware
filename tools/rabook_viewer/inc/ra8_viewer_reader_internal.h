@@ -234,6 +234,10 @@ RA8_PRIV [[nodiscard]] ra8_err_t priv_viewer_tile_reflow(ra8_viewer_reader_t* re
                                                          uint32_t*            width,
                                                          uint32_t*            height);
 
+/** @brief Populate borrowed metadata and chapter/page counts for a reflow book. */
+RA8_PRIV [[nodiscard]] ra8_err_t priv_viewer_reflow_metadata(const ra8_viewer_reader_t*  reader,
+                                                             ra8_viewer_book_metadata_t* out);
+
 /**
  * @brief Name the container one comic page holds.
  * @details Re-extracts the page into the resident slice and answers from
