@@ -1,0 +1,499 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Brighton Sikarskie
+
+//! Special host C unit-test targets outside the standard auto-glob:
+//! - freestanding runtime primitives (`test_ra8_freestanding`, `test_ra8_rand_stub`)
+//! - standalone exFAT fixture test (`test_ra8_fs_exfat`)
+//! - real TF-PSA-Crypto backend suites (`test_mbedtls_psa_rng`, `test_psa_real_kat`)
+//! - RA8P1-gated NPU C suites (`test_ra8_npu`, `test_ra8_npu_loader`)
+//! - LevelX / VFS storage suites (`test_ra8_cache_store`, `test_lx_fs_backend`,
+//!   `test_lx_fs_vfs_e2e`, `test_vfs_port_demo_consumer`, `test_cache_store_demo`)
+//! - hosted Alphabet Soup unit suite (`test_alphabet_soup`)
+
+const std = @import("std");
+const core_hal = @import("core_hal.zig");
+const fs_glob = @import("fs_glob.zig");
+const paths = @import("paths.zig");
+
+pub const SpecialContext = struct {
+    bundle: core_hal.CoreHalBundle,
+    target: std.Build.ResolvedTarget,
+    c_optimize: std.lang.Optimize,
+    suite: []const u8,
+    filter: ?[]const u8,
+    build_step: *std.Build.Step,
+    run_step: *std.Build.Step,
+    manifest: *std.ArrayList(u8),
+};
+
+pub fn matchesAnySuite(
+    suite_opt: []const u8,
+    filter_opt: ?[]const u8,
+    name: []const u8,
+    suites: []const []const u8,
+) bool {
+    if (filter_opt) |needle| {
+        if (needle.len > 0 and std.mem.indexOf(u8, name, needle) == null) return false;
+    }
+    if (std.mem.eql(u8, suite_opt, "all") or std.mem.eql(u8, suite_opt, "special")) return true;
+    for (suites) |s| {
+        if (std.mem.eql(u8, suite_opt, s)) return true;
+    }
+    return false;
+}
+
+pub fn recordTest(b: *std.Build, manifest: *std.ArrayList(u8), suite_name: []const u8, name: []const u8) void {
+    manifest.print(b.allocator, "{s}\tstandalone\t{s}\n", .{ suite_name, name }) catch @panic("OOM");
+}
+
+pub fn wireCoreCryptoNpuStorage(b: *std.Build, ctx: SpecialContext) usize {
+    var count: usize = 0;
+
+    // 1. Freestanding core primitives (prefixed ra8_core archive)
+    const freestanding_suites = [_]struct { name: []const u8, src: []const u8 }{
+        .{ .name = "test_ra8_freestanding", .src = "core/src/test_ra8_freestanding.c" },
+        .{ .name = "test_ra8_rand_stub", .src = "core/src/test_ra8_rand_stub.c" },
+    };
+    for (freestanding_suites) |item| {
+        if (!matchesAnySuite(ctx.suite, ctx.filter, item.name, &.{"core"})) continue;
+        const mod = b.createModule(.{
+            .target = ctx.target,
+            .optimize = ctx.c_optimize,
+            .link_libc = true,
+            .sanitize_c = .off,
+        });
+        for (paths.test_shared_include_dirs) |dir| mod.addIncludePath(b.path(dir));
+        mod.addIncludePath(b.path("../libs/ra8_core/inc"));
+        mod.addCSourceFile(.{
+            .file = b.path(item.src),
+            .flags = &.{
+                "-std=gnu23",
+                "-DRA8_OFF_TARGET",
+                "-DUNIT_TEST",
+                "-DRA8_TEST_FREESTANDING",
+                "-Wall",
+                "-Wextra",
+                "-Werror",
+                "-fno-builtin",
+            },
+        });
+        const exe = b.addExecutable(.{ .name = item.name, .root_module = mod });
+        exe.root_module.linkLibrary(ctx.bundle.zig_archives.core_freestanding_prefixed);
+        ctx.build_step.dependOn(&exe.step);
+        ctx.run_step.dependOn(&b.addRunArtifact(exe).step);
+        recordTest(b, ctx.manifest, "core", item.name);
+        count += 1;
+    }
+
+    // 2. Standalone exFAT fixture suite
+    if (matchesAnySuite(ctx.suite, ctx.filter, "test_ra8_fs_exfat", &.{ "host", "storage", "storage_special" })) {
+        const gunzip = b.addSystemCommand(&.{ "sh", "-c", "gzip -dc \"$1\" > \"$2\"", "--" });
+        gunzip.addFileArg(b.path("fixtures/ra8_fs/exfat_small.img.gz"));
+        const fixture_img = gunzip.addOutputFileArg("exfat_small.img");
+
+        const mod = b.createModule(.{
+            .target = ctx.target,
+            .optimize = ctx.c_optimize,
+            .link_libc = true,
+            .sanitize_c = .off,
+        });
+        mod.addIncludePath(b.path("support/inc"));
+        mod.addIncludePath(b.path("../libs/ra8_fs/inc"));
+        mod.addIncludePath(b.path("../libs/ra8_core/inc"));
+        mod.addIncludePath(b.path("../soc/ra8/inc"));
+        mod.addIncludePath(b.path("../libs/ra8_hal/inc"));
+        mod.addCSourceFile(.{
+            .file = b.path("host/src/exfat_fs_test.c"),
+            .flags = &paths.special_test_c_flags,
+        });
+        const exe = b.addExecutable(.{ .name = "test_ra8_fs_exfat", .root_module = mod });
+        exe.root_module.linkLibrary(ctx.bundle.zig_archives.ra8_fs);
+        ctx.build_step.dependOn(&exe.step);
+        const run = b.addRunArtifact(exe);
+        run.addFileArg(fixture_img);
+        ctx.run_step.dependOn(&run.step);
+        recordTest(b, ctx.manifest, "host", "test_ra8_fs_exfat");
+        count += 1;
+    }
+
+    // 3. Real TF-PSA-Crypto suites
+    const want_rng = matchesAnySuite(ctx.suite, ctx.filter, "test_mbedtls_psa_rng", &.{ "security", "crypto" });
+    const want_kat = matchesAnySuite(ctx.suite, ctx.filter, "test_psa_real_kat", &.{ "misc", "security", "crypto" });
+    if (want_rng or want_kat) {
+        if (b.lazyDependency("tf_psa_crypto", .{})) |tfpsa| {
+            if (want_rng) {
+                const mod = b.createModule(.{
+                    .target = ctx.target,
+                    .optimize = ctx.c_optimize,
+                    .link_libc = true,
+                    .sanitize_c = .off,
+                });
+                mod.addIncludePath(b.path("support/inc"));
+                mod.addIncludePath(b.path("../libs/ra8_core/inc"));
+                mod.addIncludePath(b.path("../soc/ra8/inc"));
+                mod.addIncludePath(b.path("../libs/ra8_hal/inc"));
+                mod.addSystemIncludePath(tfpsa.path("drivers/builtin/include"));
+                mod.addSystemIncludePath(tfpsa.path("include"));
+                const flags = &[_][]const u8{
+                    "-std=gnu23",
+                    "-DUNIT_TEST",
+                    "-DMBEDTLS_PSA_CRYPTO_EXTERNAL_RNG=1",
+                    "-DRA8_LOG_LEVEL=0",
+                    "-Wall",
+                    "-Wextra",
+                    "-Werror",
+                };
+                mod.addCSourceFile(.{ .file = b.path("security/src/test_mbedtls_psa_rng.c"), .flags = flags });
+                mod.addCSourceFile(.{
+                    .file = b.path("../examples/_unsupported/threadx_https_client/src/mbedtls_psa_rng.c"),
+                    .flags = flags,
+                });
+                const exe = b.addExecutable(.{ .name = "test_mbedtls_psa_rng", .root_module = mod });
+                ctx.build_step.dependOn(&exe.step);
+                ctx.run_step.dependOn(&b.addRunArtifact(exe).step);
+                recordTest(b, ctx.manifest, "crypto", "test_mbedtls_psa_rng");
+                count += 1;
+            }
+            if (want_kat) {
+                const tfpsa_lib = buildTfPsaKatLib(b, ctx.target, ctx.c_optimize, tfpsa);
+                const mod = b.createModule(.{
+                    .target = ctx.target,
+                    .optimize = ctx.c_optimize,
+                    .link_libc = true,
+                    .sanitize_c = .off,
+                });
+                addTfPsaIncludes(mod, tfpsa);
+                for (paths.test_shared_include_dirs) |dir| mod.addIncludePath(b.path(dir));
+                mod.addIncludePath(b.path("../libs/ra8_core/inc"));
+                mod.addCSourceFile(.{
+                    .file = b.path("misc/src/test_psa_real_kat.c"),
+                    .flags = &.{ "-std=gnu23", "-DUNIT_TEST", "-Wall", "-Wextra", "-Werror" },
+                });
+                const exe = b.addExecutable(.{ .name = "test_psa_real_kat", .root_module = mod });
+                exe.root_module.linkLibrary(tfpsa_lib);
+                ctx.build_step.dependOn(&exe.step);
+                ctx.run_step.dependOn(&b.addRunArtifact(exe).step);
+                recordTest(b, ctx.manifest, "crypto", "test_psa_real_kat");
+                count += 1;
+            }
+        }
+    }
+
+    // 4. RA8P1-gated NPU C suites
+    count += wireNpuCSuites(b, ctx);
+
+    // 5. LevelX & VFS storage suites
+    count += wireStorageSpecialSuites(b, ctx);
+
+    // 6. Hosted Alphabet Soup unit suite
+    if (matchesAnySuite(ctx.suite, ctx.filter, "test_alphabet_soup", &.{ "host", "apps", "host_alphabet_soup" })) {
+        count += wireAlphabetSoup(b, ctx);
+    }
+
+    return count;
+}
+
+fn wireNpuCSuites(b: *std.Build, ctx: SpecialContext) usize {
+    var count: usize = 0;
+    const npu_flags = &[_][]const u8{
+        "-std=gnu23",
+        "-DRA8_OFF_TARGET",
+        "-DUNIT_TEST",
+        "-DRA8_DEVICE_RA8P1",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+    };
+
+    if (matchesAnySuite(ctx.suite, ctx.filter, "test_ra8_npu", &.{ "misc", "npu" })) {
+        const mod = b.createModule(.{
+            .target = ctx.target,
+            .optimize = ctx.c_optimize,
+            .link_libc = true,
+            .sanitize_c = .off,
+        });
+        for (paths.test_shared_include_dirs) |dir| mod.addIncludePath(b.path(dir));
+        mod.addIncludePath(b.path("../libs/ra8_core/inc"));
+        mod.addIncludePath(b.path("../soc/ra8/inc"));
+        mod.addIncludePath(b.path("../libs/ra8_hal/inc"));
+        mod.addCSourceFile(.{ .file = b.path("misc/src/test_ra8_npu.c"), .flags = npu_flags });
+        mod.addCSourceFile(.{ .file = b.path("../libs/ra8_hal/src/ra8_npu.c"), .flags = npu_flags });
+        const exe = b.addExecutable(.{ .name = "test_ra8_npu", .root_module = mod });
+        ctx.bundle.attach(exe, ctx.target);
+        ctx.build_step.dependOn(&exe.step);
+        ctx.run_step.dependOn(&b.addRunArtifact(exe).step);
+        recordTest(b, ctx.manifest, "npu", "test_ra8_npu");
+        count += 1;
+    }
+
+    if (matchesAnySuite(ctx.suite, ctx.filter, "test_ra8_npu_loader", &.{ "misc", "npu" })) {
+        const mod = b.createModule(.{
+            .target = ctx.target,
+            .optimize = ctx.c_optimize,
+            .link_libc = true,
+            .sanitize_c = .off,
+        });
+        for (paths.test_shared_include_dirs) |dir| mod.addIncludePath(b.path(dir));
+        mod.addIncludePath(b.path("../libs/ra8_core/inc"));
+        mod.addIncludePath(b.path("../soc/ra8/inc"));
+        mod.addIncludePath(b.path("../libs/ra8_hal/inc"));
+        mod.addIncludePath(b.path("../tools/vela/generated"));
+        mod.addCSourceFile(.{ .file = b.path("misc/src/test_ra8_npu_loader.c"), .flags = npu_flags });
+        mod.addCSourceFile(.{ .file = b.path("../libs/ra8_hal/src/ra8_npu.c"), .flags = npu_flags });
+        mod.addCSourceFile(.{ .file = b.path("../libs/ra8_hal/src/ra8_npu_loader.c"), .flags = npu_flags });
+        const exe = b.addExecutable(.{ .name = "test_ra8_npu_loader", .root_module = mod });
+        ctx.bundle.attach(exe, ctx.target);
+        ctx.build_step.dependOn(&exe.step);
+        ctx.run_step.dependOn(&b.addRunArtifact(exe).step);
+        recordTest(b, ctx.manifest, "npu", "test_ra8_npu_loader");
+        count += 1;
+    }
+
+    return count;
+}
+
+fn wireStorageSpecialSuites(b: *std.Build, ctx: SpecialContext) usize {
+    var count: usize = 0;
+
+    if (matchesAnySuite(ctx.suite, ctx.filter, "test_vfs_port_demo_consumer", &.{ "storage", "storage_special", "misc" })) {
+        const mod = b.createModule(.{
+            .target = ctx.target,
+            .optimize = ctx.c_optimize,
+            .link_libc = true,
+            .sanitize_c = .off,
+        });
+        paths.addCommonIncludes(b, mod, ctx.bundle.esp_hosted);
+        mod.addCSourceFile(.{
+            .file = b.path("misc/src/test_vfs_port_demo_consumer.c"),
+            .flags = &paths.special_test_c_flags,
+        });
+        const exe = b.addExecutable(.{ .name = "test_vfs_port_demo_consumer", .root_module = mod });
+        ctx.bundle.attach(exe, ctx.target);
+        ctx.build_step.dependOn(&exe.step);
+        ctx.run_step.dependOn(&b.addRunArtifact(exe).step);
+        recordTest(b, ctx.manifest, "storage_special", "test_vfs_port_demo_consumer");
+        count += 1;
+    }
+
+    const want_cs = matchesAnySuite(ctx.suite, ctx.filter, "test_ra8_cache_store", &.{ "storage", "storage_special", "misc" });
+    const want_lx = matchesAnySuite(ctx.suite, ctx.filter, "test_lx_fs_backend", &.{ "storage", "storage_special", "misc" });
+    const want_e2e = matchesAnySuite(ctx.suite, ctx.filter, "test_lx_fs_vfs_e2e", &.{ "storage", "storage_special", "misc" });
+    const want_demo = matchesAnySuite(ctx.suite, ctx.filter, "test_cache_store_demo", &.{ "storage", "storage_special", "misc" });
+
+    if (!(want_cs or want_lx or want_e2e or want_demo)) return count;
+    const levelx = b.lazyDependency("levelx", .{}) orelse return count;
+    const lx_lib = buildLevelxNorLib(b, ctx.target, ctx.c_optimize, levelx);
+
+    const lx_test_flags = &[_][]const u8{
+        "-std=gnu23",
+        "-DRA8_OFF_TARGET",
+        "-DUNIT_TEST",
+        "-DLX_STANDALONE_ENABLE",
+        "-Wall",
+        "-Wextra",
+    };
+
+    if (want_cs) {
+        const mod = b.createModule(.{ .target = ctx.target, .optimize = ctx.c_optimize, .link_libc = true, .sanitize_c = .off });
+        paths.addCommonIncludes(b, mod, ctx.bundle.esp_hosted);
+        mod.addIncludePath(b.path("../libs/ra8_cache_store/inc"));
+        mod.addIncludePath(b.path("../libs/ra8_cache_store/src"));
+        mod.addIncludePath(levelx.path("common/inc"));
+        mod.addCSourceFile(.{ .file = b.path("misc/src/test_ra8_cache_store.c"), .flags = lx_test_flags });
+        mod.addCSourceFile(.{ .file = b.path("mocks/src/lx_nor_fake_ram.c"), .flags = lx_test_flags });
+        const exe = b.addExecutable(.{ .name = "test_ra8_cache_store", .root_module = mod });
+        exe.root_module.linkLibrary(lx_lib);
+        exe.root_module.linkLibrary(ctx.bundle.zig_archives.cache_store);
+        ctx.bundle.attach(exe, ctx.target);
+        ctx.build_step.dependOn(&exe.step);
+        ctx.run_step.dependOn(&b.addRunArtifact(exe).step);
+        recordTest(b, ctx.manifest, "storage_special", "test_ra8_cache_store");
+        count += 1;
+    }
+
+    if (want_lx) {
+        const mod = b.createModule(.{ .target = ctx.target, .optimize = ctx.c_optimize, .link_libc = true, .sanitize_c = .off });
+        paths.addCommonIncludes(b, mod, ctx.bundle.esp_hosted);
+        mod.addIncludePath(b.path("../port/levelx/inc"));
+        mod.addIncludePath(levelx.path("common/inc"));
+        mod.addCSourceFile(.{ .file = b.path("misc/src/test_lx_fs_backend.c"), .flags = lx_test_flags });
+        mod.addCSourceFile(.{ .file = b.path("../port/levelx/src/lx_fs_backend.c"), .flags = lx_test_flags });
+        mod.addCSourceFile(.{ .file = b.path("mocks/src/lx_nor_fake_ram.c"), .flags = lx_test_flags });
+        const exe = b.addExecutable(.{ .name = "test_lx_fs_backend", .root_module = mod });
+        exe.root_module.linkLibrary(lx_lib);
+        ctx.bundle.attach(exe, ctx.target);
+        ctx.build_step.dependOn(&exe.step);
+        ctx.run_step.dependOn(&b.addRunArtifact(exe).step);
+        recordTest(b, ctx.manifest, "storage_special", "test_lx_fs_backend");
+        count += 1;
+    }
+
+    if (want_e2e) {
+        const mod = b.createModule(.{ .target = ctx.target, .optimize = ctx.c_optimize, .link_libc = true, .sanitize_c = .off });
+        paths.addCommonIncludes(b, mod, ctx.bundle.esp_hosted);
+        mod.addIncludePath(b.path("../port/levelx/inc"));
+        mod.addIncludePath(levelx.path("common/inc"));
+        mod.addCSourceFile(.{ .file = b.path("misc/src/test_lx_fs_vfs_e2e.c"), .flags = lx_test_flags });
+        mod.addCSourceFile(.{ .file = b.path("../port/levelx/src/lx_fs_backend.c"), .flags = lx_test_flags });
+        mod.addCSourceFile(.{ .file = b.path("mocks/src/lx_nor_fake_ram.c"), .flags = lx_test_flags });
+        const exe = b.addExecutable(.{ .name = "test_lx_fs_vfs_e2e", .root_module = mod });
+        exe.root_module.linkLibrary(lx_lib);
+        ctx.bundle.attach(exe, ctx.target);
+        ctx.build_step.dependOn(&exe.step);
+        ctx.run_step.dependOn(&b.addRunArtifact(exe).step);
+        recordTest(b, ctx.manifest, "storage_special", "test_lx_fs_vfs_e2e");
+        count += 1;
+    }
+
+    if (want_demo) {
+        const demo_dir = "../examples/ek_ra8d2/hil_needs_revalidation/ra8_cache_store_demo";
+        const mod = b.createModule(.{ .target = ctx.target, .optimize = ctx.c_optimize, .link_libc = true, .sanitize_c = .off });
+        paths.addCommonIncludes(b, mod, ctx.bundle.esp_hosted);
+        mod.addIncludePath(b.path(b.fmt("{s}/inc", .{demo_dir})));
+        mod.addIncludePath(b.path("../libs/ra8_cache_store/inc"));
+        mod.addIncludePath(b.path("../libs/ra8_cache_store/src"));
+        mod.addIncludePath(levelx.path("common/inc"));
+        mod.addCSourceFile(.{ .file = b.path("misc/src/test_cache_store_demo.c"), .flags = lx_test_flags });
+        mod.addCSourceFile(.{ .file = b.path(b.fmt("{s}/src/cache_store_demo.c", .{demo_dir})), .flags = lx_test_flags });
+        mod.addCSourceFile(.{ .file = b.path(b.fmt("{s}/src/lx_nor_ram.c", .{demo_dir})), .flags = lx_test_flags });
+        const exe = b.addExecutable(.{ .name = "test_cache_store_demo", .root_module = mod });
+        exe.root_module.linkLibrary(lx_lib);
+        exe.root_module.linkLibrary(ctx.bundle.zig_archives.cache_store);
+        ctx.bundle.attach(exe, ctx.target);
+        ctx.build_step.dependOn(&exe.step);
+        ctx.run_step.dependOn(&b.addRunArtifact(exe).step);
+        recordTest(b, ctx.manifest, "storage_special", "test_cache_store_demo");
+        count += 1;
+    }
+
+    return count;
+}
+
+fn wireAlphabetSoup(b: *std.Build, ctx: SpecialContext) usize {
+    const app_dir = "../apps/host/alphabet_soup";
+    const mod = b.createModule(.{
+        .target = ctx.target,
+        .optimize = ctx.c_optimize,
+        .link_libc = true,
+        .sanitize_c = .off,
+    });
+    const incs = [_][]const u8{
+        b.fmt("{s}/inc", .{app_dir}),
+        b.fmt("{s}/src", .{app_dir}),
+        "../libs/if/inc",
+        "../libs/ra8_core/inc",
+        "../libs/ra8_io/inc",
+        "../libs/ra8_mem/inc",
+        "../port/posix/inc",
+        "../port/posix/src",
+        "support/inc",
+    };
+    for (incs) |inc| mod.addIncludePath(b.path(inc));
+
+    const flags = &[_][]const u8{
+        "-std=gnu23",
+        "-DRA8_OFF_TARGET",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-Wformat=2",
+        "-Wconversion",
+        "-Wsign-conversion",
+        "-Wstrict-prototypes",
+        "-Wmissing-prototypes",
+    };
+    const srcs = [_][]const u8{
+        b.fmt("{s}/tests/src/test_alphabet_soup.c", .{app_dir}),
+        b.fmt("{s}/src/alphabet_soup.c", .{app_dir}),
+        b.fmt("{s}/src/alphabet_soup_cli.c", .{app_dir}),
+        "../port/posix/src/fw_if_fs_posix.c",
+        "../port/posix/src/fw_if_fs_posix_bind.c",
+        "../port/posix/src/fw_if_fs_posix_common.c",
+        "../port/posix/src/fw_if_fs_posix_stream.c",
+        "../port/posix/src/ra8_host.c",
+        "../port/posix/src/ra8_io_stream_posix.c",
+    };
+    for (srcs) |src| mod.addCSourceFile(.{ .file = b.path(src), .flags = flags });
+
+    const exe = b.addExecutable(.{ .name = "test_alphabet_soup", .root_module = mod });
+    exe.link_gc_sections = true;
+    exe.root_module.linkLibrary(ctx.bundle.zig_archives.fw_if_fs);
+    exe.root_module.linkLibrary(ctx.bundle.zig_archives.ra8_io);
+    exe.root_module.linkLibrary(ctx.bundle.zig_archives.ra8_mem);
+    exe.root_module.linkLibrary(ctx.bundle.zig_archives.ra8_core_zig);
+    exe.root_module.linkLibrary(ctx.bundle.zig_archives.ra8_arch);
+    ctx.build_step.dependOn(&exe.step);
+    ctx.run_step.dependOn(&b.addRunArtifact(exe).step);
+    recordTest(b, ctx.manifest, "host", "test_alphabet_soup");
+    return 1;
+}
+
+fn addTfPsaIncludes(mod: *std.Build.Module, tfpsa: *std.Build.Dependency) void {
+    const dirs = [_][]const u8{
+        "include",
+        "drivers/builtin/include",
+        "core",
+        "dispatch",
+        "drivers/builtin/src",
+        "platform",
+        "utilities",
+        "extras",
+    };
+    for (dirs) |d| mod.addIncludePath(tfpsa.path(d));
+}
+
+fn buildTfPsaKatLib(
+    b: *std.Build,
+    target: std.Build.ResolvedTarget,
+    optimize: std.lang.Optimize,
+    tfpsa: *std.Build.Dependency,
+) *std.Build.Step.Compile {
+    const mod = b.createModule(.{
+        .target = target,
+        .optimize = optimize,
+        .link_libc = true,
+        .sanitize_c = .off,
+    });
+    addTfPsaIncludes(mod, tfpsa);
+    const flags = &[_][]const u8{ "-std=gnu23", "-fno-strict-aliasing", "-w" };
+    const subdirs = [_][]const u8{ "core", "drivers/builtin/src", "platform", "utilities", "extras" };
+    for (subdirs) |sub| {
+        const files = fs_glob.globDepBySuffix(b, tfpsa, sub, "", ".c", &.{});
+        if (files.len == 0) continue;
+        mod.addCSourceFiles(.{
+            .root = tfpsa.path(sub),
+            .files = files,
+            .flags = flags,
+        });
+    }
+    return b.addLibrary(.{ .name = "ra8_tfpsa_host_kat", .linkage = .static, .root_module = mod });
+}
+
+fn buildLevelxNorLib(
+    b: *std.Build,
+    target: std.Build.ResolvedTarget,
+    optimize: std.lang.Optimize,
+    levelx: *std.Build.Dependency,
+) *std.Build.Step.Compile {
+    const mod = b.createModule(.{
+        .target = target,
+        .optimize = optimize,
+        .link_libc = true,
+        .sanitize_c = .off,
+    });
+    mod.addIncludePath(levelx.path("common/inc"));
+    const files = fs_glob.globDepBySuffix(
+        b,
+        levelx,
+        "common/src",
+        "lx_nor_",
+        ".c",
+        &.{"lx_nor_flash_simulator.c"},
+    );
+    mod.addCSourceFiles(.{
+        .root = levelx.path("common/src"),
+        .files = files,
+        .flags = &.{ "-std=gnu23", "-DLX_STANDALONE_ENABLE", "-fno-strict-aliasing", "-w" },
+    });
+    return b.addLibrary(.{ .name = "ra8_levelx_nor", .linkage = .static, .root_module = mod });
+}
