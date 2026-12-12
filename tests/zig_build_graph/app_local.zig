@@ -55,6 +55,13 @@ pub const VendoredLibrary = struct {
     compile_options: []const []const u8,
 };
 
+/// One additional source compiled into the app with narrow per-source
+/// warning suppressions (e.g. a vendored addon TU spliced via target_sources).
+pub const SuppressedSource = struct {
+    path: []const u8,
+    suppressions: []const []const u8 = &.{},
+};
+
 /// Everything an app's own CMakeLists adds on top of its ra8_add_app() call.
 pub const AppLocal = struct {
     /// `target_compile_definitions(<app>.elf PRIVATE ...)`.
@@ -65,6 +72,9 @@ pub const AppLocal = struct {
     /// Additional repo-relative C sources attached by the app's own listfile
     /// via `target_sources(<app>.elf PRIVATE ...)`, distinct from `EXTRA_SRCS`.
     extra_sources: []const []const u8 = &.{},
+    /// Additional sources (repo-relative or `pkg:`-prefixed) with measured
+    /// per-TU warning suppressions applied after the app warning profile.
+    suppressed_sources: []const SuppressedSource = &.{},
     /// The vendored static library the app declares and links, if any.
     vendored: ?VendoredLibrary = null,
     /// The app calls `ra8_ns_memory_map_defines(<app>.elf)`, which puts the
@@ -72,6 +82,36 @@ pub const AppLocal = struct {
     /// ns_linker_script.memoryMapDefines.
     ns_memory_map: bool = false,
 };
+
+pub fn appendExtraSources(
+    allocator: std.mem.Allocator,
+    local: AppLocal,
+    out: *std.ArrayList([]const u8),
+) void {
+    out.appendSlice(allocator, local.extra_sources) catch @panic("OOM");
+    for (local.suppressed_sources) |entry| out.append(allocator, entry.path) catch @panic("OOM");
+}
+
+pub fn suppressionsFor(local: AppLocal, source: []const u8) []const []const u8 {
+    for (local.suppressed_sources) |entry| {
+        if (std.mem.eql(u8, entry.path, source)) return entry.suppressions;
+    }
+    return &.{};
+}
+
+pub fn flagsForSource(
+    allocator: std.mem.Allocator,
+    local: AppLocal,
+    source: []const u8,
+    base_flags: []const []const u8,
+) []const []const u8 {
+    const extra = suppressionsFor(local, source);
+    if (extra.len == 0) return base_flags;
+    var out: std.ArrayList([]const u8) = .empty;
+    out.appendSlice(allocator, base_flags) catch @panic("OOM");
+    out.appendSlice(allocator, extra) catch @panic("OOM");
+    return out.toOwnedSlice(allocator) catch @panic("OOM");
+}
 
 /// The tools and global flag sets a vendored library is built with. The global
 /// sets are the toolchain's, not the app target's: that is the whole point.

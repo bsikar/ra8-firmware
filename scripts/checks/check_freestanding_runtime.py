@@ -296,21 +296,34 @@ def _migrated_zig_archive(
     match = arch_member_re.search(obj_path)
     if match is None:
         return None
+    raw_archive = pathlib.Path(match.group(1))
+    resolved_root = repo_root.resolve()
     try:
-        archive = pathlib.Path(match.group(1))
-        if not archive.is_absolute():
-            archive = map_dir / archive
+        archive = raw_archive if raw_archive.is_absolute() else map_dir / raw_archive
         archive = archive.resolve(strict=True)
         relative = archive.relative_to(map_dir.resolve(strict=True)).as_posix()
     except (OSError, ValueError):
+        relative = None
+    if relative is not None:
+        migrated = re.fullmatch(r"zig/([a-z0-9_]+)/([a-z0-9_+]+)/lib/lib([a-z0-9_]+)\.a", relative)
+        if migrated is not None:
+            pkg_dir, library = migrated.group(1), migrated.group(3)
+            if not _first_party_zig_archive_declared(repo_root, library):
+                return None
+            if pkg_dir != library and not _first_party_zig_archive_declared(repo_root, pkg_dir):
+                return None
+            return f"lib{library}.a"
+    try:
+        root_archive = raw_archive if raw_archive.is_absolute() else resolved_root / raw_archive
+        root_archive = root_archive.resolve(strict=True)
+        root_rel = root_archive.relative_to(resolved_root).as_posix()
+    except (OSError, ValueError):
         return None
-    migrated = re.fullmatch(r"zig/([a-z0-9_]+)/([a-z0-9_+]+)/lib/lib([a-z0-9_]+)\.a", relative)
-    if migrated is None:
+    zig_cached = re.fullmatch(r"\.zig-cache/o/[0-9a-f]+/lib([a-z0-9_]+)\.a", root_rel)
+    if zig_cached is None:
         return None
-    pkg_dir, library = migrated.group(1), migrated.group(3)
+    library = zig_cached.group(1)
     if not _first_party_zig_archive_declared(repo_root, library):
-        return None
-    if pkg_dir != library and not _first_party_zig_archive_declared(repo_root, pkg_dir):
         return None
     return f"lib{library}.a"
 

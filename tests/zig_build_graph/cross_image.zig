@@ -574,11 +574,28 @@ pub fn addCrossAppWithExtra(
     var middleware_archives: std.ArrayList(std.Build.LazyPath) = .empty;
     var middleware_objects: std.ArrayList(std.Build.LazyPath) = .empty;
     for (middlewares) |mw| {
-        const mw_toolchain = cross_build.middlewareToolchain(tools, app_globals, global_defines);
+        const mw_toolchain = cross_build.middlewareToolchainForBoard(b.allocator, tools, app_globals, global_defines, app.board);
         if (mw.link_objects) {
             middleware_objects.appendSlice(b.allocator, middleware.addObjects(b, mw, mw_toolchain)) catch @panic("OOM");
         } else {
             middleware_archives.append(b.allocator, middleware.add(b, mw, mw_toolchain)) catch @panic("OOM");
+        }
+        for (mw.zig_libraries) |library| {
+            var already = std.mem.eql(u8, library, board_lib) or
+                std.mem.eql(u8, library, core_archive.lib_name) or
+                cross_sources.declaresLibrary(app, library);
+            for (universal_zig_libs) |uni_lib| {
+                if (std.mem.eql(u8, uni_lib, library)) already = true;
+            }
+            for (app.zig_libraries) |named| {
+                if (std.mem.eql(u8, named, library)) already = true;
+            }
+            if (already or !migrated_libs.contributesArchive(b, library)) continue;
+            const dependency = b.dependency(library, .{
+                .target = arm_target,
+                .optimize = app_globals.configuration.zig_optimize,
+            });
+            archives.append(b.allocator, dependency.artifact(library).getEmittedBin()) catch @panic("OOM");
         }
     }
     const middleware_defines = middleware.appDefines(b.allocator, middlewares);
@@ -605,7 +622,7 @@ pub fn addCrossAppWithExtra(
     var app_sources: std.ArrayList([]const u8) = .empty;
     app_sources.appendSlice(b.allocator, cross_sources.crossSourcesWithMain(b, app, include_c_main)) catch @panic("OOM");
     app_sources.appendSlice(b.allocator, middleware.appSources(b.allocator, middlewares)) catch @panic("OOM");
-    app_sources.appendSlice(b.allocator, app.local.extra_sources) catch @panic("OOM");
+    app_local.appendExtraSources(b.allocator, app.local, &app_sources);
 
     var objects: std.ArrayList(std.Build.LazyPath) = .empty;
     // A Zig main goes first, where main.c would (RA8FW-408).
@@ -638,6 +655,7 @@ pub fn addCrossAppWithExtra(
         if (cross_sources.isOffTargetSource(app, source)) compile.addArg(cross_sources.off_target_define);
         compile.addArgs(armWarningFlags(b.allocator, app));
         compile.addArgs(&arm_target_dialect_flags);
+        compile.addArgs(app_local.suppressionsFor(app.local, source));
         if (app.trust_zone) compile.addArg(arm_flags.trust_zone.cmse);
         // Prefixed directory args, not bare -I strings: this both spells the
         // include flag and declares the directory as an input of the step, so
@@ -658,7 +676,7 @@ pub fn addCrossAppWithExtra(
             compile.addDirectoryArg(pkg_path.lazy(b, include_dir));
         }
         compile.addArg("-c");
-        compile.addFileArg(b.path(source));
+        compile.addFileArg(pkg_path.lazy(b, source));
         compile.addArg("-o");
         const object_name = b.fmt("{s}.o", .{std.fs.path.basename(source)});
         objects.append(b.allocator, compile.addOutputFileArg(object_name)) catch @panic("OOM");

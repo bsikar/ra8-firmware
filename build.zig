@@ -907,15 +907,13 @@ fn compileDbEntries(b: *std.Build) []const compile_db.Entry {
             var app_sources: std.ArrayList([]const u8) = .empty;
             app_sources.appendSlice(b.allocator, cross_sources.crossSources(b, app)) catch @panic("OOM");
             app_sources.appendSlice(b.allocator, middleware.appSources(b.allocator, middlewares)) catch @panic("OOM");
-            app_sources.appendSlice(b.allocator, app.local.extra_sources) catch @panic("OOM");
+            app_local.appendExtraSources(b.allocator, app.local, &app_sources);
             for (app_sources.items) |source| {
+                const base_flags = if (cross_sources.isOffTargetSource(app, source)) off_target_flags.items else app_flags.items;
                 candidates.append(b.allocator, .{
                     .file = source,
                     .driver = tools.gcc,
-                    .flags = if (cross_sources.isOffTargetSource(app, source))
-                        off_target_flags.items
-                    else
-                        app_flags.items,
+                    .flags = app_local.flagsForSource(b.allocator, app.local, source, base_flags),
                     .include_dirs = include_dirs.items,
                     .system_include_dirs = system_dirs.items,
                     .object = b.fmt("arm/{s}/{s}.o", .{ app.name, std.fs.path.basename(source) }),
@@ -925,7 +923,7 @@ fn compileDbEntries(b: *std.Build) []const compile_db.Entry {
             // across every app that names the same middleware, so the
             // deduplicator collapses them to one set of rows.
             for (middlewares) |mw| {
-                middleware.appendCompileDbEntries(b, compile_db.Entry, &candidates, mw, cross_build.middlewareToolchain(tools, app_globals, global_defines));
+                middleware.appendCompileDbEntries(b, compile_db.Entry, &candidates, mw, cross_build.middlewareToolchainForBoard(b.allocator, tools, app_globals, global_defines, app.board));
             }
             // And the app-local vendored library's, at the bar a target with
             // no project profile really gets.

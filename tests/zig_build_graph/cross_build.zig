@@ -21,6 +21,7 @@ const std = @import("std");
 const app_local = @import("app_local.zig");
 const arm_flags = @import("arm_flags.zig");
 const build_type = @import("build_type.zig");
+const device = @import("device.zig");
 const middleware = @import("middleware.zig");
 const ns_image = @import("ns_image.zig");
 const cross_sources = @import("cross_sources.zig");
@@ -29,6 +30,7 @@ const CrossApp = cross_sources.CrossApp;
 /// The three cross tools this slice drives.
 pub const Tools = struct {
     gcc: []const u8,
+    gxx: []const u8 = "",
     objcopy: []const u8,
     size: []const u8,
     /// The archiver, needed only since middleware support: a middleware is handed to the
@@ -39,10 +41,11 @@ pub const Tools = struct {
 
 pub fn findTools(b: *std.Build) ?Tools {
     const gcc = findProgram(b, "arm-none-eabi-gcc") orelse return null;
+    const gxx = findProgram(b, "arm-none-eabi-g++") orelse return null;
     const objcopy = findProgram(b, "arm-none-eabi-objcopy") orelse return null;
     const size = findProgram(b, "arm-none-eabi-size") orelse return null;
     const ar = findProgram(b, "arm-none-eabi-ar") orelse return null;
-    return .{ .gcc = gcc, .objcopy = objcopy, .size = size, .ar = ar };
+    return .{ .gcc = gcc, .gxx = gxx, .objcopy = objcopy, .size = size, .ar = ar };
 }
 
 pub fn findProgram(b: *std.Build, name: []const u8) ?[]const u8 {
@@ -207,9 +210,43 @@ pub fn appLocalToolchain(tools: Tools, arm: build_type.Globals, global_defines: 
 pub fn middlewareToolchain(tools: Tools, arm: build_type.Globals, global_defines: []const []const u8) middleware.Toolchain {
     return .{
         .gcc = tools.gcc,
+        .gxx = tools.gxx,
         .ar = tools.ar,
         .global_defines = global_defines,
         .c_flags = arm.c_flags,
+        .asm_flags = arm.asm_flags,
+    };
+}
+
+/// Middleware toolchain specialized with a board's device flags and C++17
+/// flags so C++ middlewares (such as TFLite Micro on RA8P1) receive the exact
+/// device macro and C++ warning profile that CMake's toolchain file supplies.
+pub fn middlewareToolchainForBoard(
+    allocator: std.mem.Allocator,
+    tools: Tools,
+    arm: build_type.Globals,
+    global_defines: []const []const u8,
+    board: []const u8,
+) middleware.Toolchain {
+    const dev_flags = device.compileFlags(board);
+    const defines = if (dev_flags.len == 0) global_defines else blk: {
+        var combined: std.ArrayList([]const u8) = .empty;
+        combined.appendSlice(allocator, global_defines) catch @panic("OOM");
+        combined.appendSlice(allocator, dev_flags) catch @panic("OOM");
+        break :blk combined.toOwnedSlice(allocator) catch @panic("OOM");
+    };
+    var cxx: std.ArrayList([]const u8) = .empty;
+    cxx.appendSlice(allocator, &arm_flags.cpu_flags) catch @panic("OOM");
+    cxx.appendSlice(allocator, arm.config_flags) catch @panic("OOM");
+    cxx.appendSlice(allocator, &arm_flags.cxx_dialect_flags) catch @panic("OOM");
+    cxx.appendSlice(allocator, &arm_flags.cxx_warning_flags) catch @panic("OOM");
+    return .{
+        .gcc = tools.gcc,
+        .gxx = tools.gxx,
+        .ar = tools.ar,
+        .global_defines = defines,
+        .c_flags = arm.c_flags,
+        .cxx_flags = cxx.toOwnedSlice(allocator) catch @panic("OOM"),
         .asm_flags = arm.asm_flags,
     };
 }

@@ -673,52 +673,7 @@ pub const Uncovered = struct {
     note: []const u8,
 };
 
-pub const uncovered = [_]Uncovered{
-    .{
-        .representative = "c6_fw_version",
-        .shape = .{ .uses = &.{ "esp_hosted", "threadx" }, .threadx_heap = true },
-        .note = "3 declarations: the C6 co-processor host stack, which brings its own generated sources",
-    },
-    .{
-        .representative = "c6_ble_hci",
-        .shape = .{
-            .uses = &.{ "esp_hosted", "threadx" },
-            .extra_srcs = true,
-            .threadx_heap = true,
-        },
-        .note = "1 declaration: C6 BLE HCI bring-up combining esp_hosted, threadx, and ble_hci_c6link",
-    },
-    .{
-        .representative = "threadx_https_client",
-        .shape = .{ .uses = &.{ "mbedtls", "netxduo", "threadx" }, .threadx_heap = true },
-        .note = "2 declarations: the TLS stack, three middlewares deep",
-    },
-    .{
-        .representative = "c6_wifi_join",
-        .shape = .{ .uses = &.{ "esp_hosted", "netxduo", "threadx" }, .extra_srcs = true, .threadx_heap = true },
-        .note = "2 declarations: C6 Wi-Fi with NetX Duo, and the first uncovered kind that also compiles EXTRA_SRCS",
-    },
-    .{
-        .representative = "dfu_selftest_boot",
-        .shape = .{ .uses = &.{ "threadx", "usbx" }, .threadx_heap = true, .sram_text = true },
-        .note = "3 declarations: USBX-on-ThreadX DFU self-test images placing flash routines in SRAM_TEXT",
-    },
-    .{
-        .representative = "c6_ble_nimble",
-        .shape = .{ .uses = &.{ "esp_hosted", "nimble", "threadx" }, .extra_srcs = true, .threadx_heap = true },
-        .note = "1 declaration: C6 BLE peripheral over Apache NimBLE host and ThreadX",
-    },
-    .{
-        .representative = "threadx_nimble_peripheral",
-        .shape = .{ .uses = &.{ "nimble", "threadx" }, .threadx_heap = true },
-        .note = "1 declaration: the NimBLE host",
-    },
-    .{
-        .representative = "npu_infer",
-        .shape = .{ .board = "ra8p1", .uses = &.{"tflite_micro"} },
-        .note = "1 declaration: the only C++ middleware in the tree",
-    },
-};
+pub const uncovered = [_]Uncovered{};
 
 pub fn uncoveredFor(shape: Shape) ?Uncovered {
     for (uncovered) |candidate| {

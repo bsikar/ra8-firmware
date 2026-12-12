@@ -103,6 +103,34 @@ pub const target_dialect_flags = [_][]const u8{
     "-fshort-enums",
 };
 
+/// C++17 freestanding dialect options for TFLite Micro and first-party C++
+/// kernels, matching cmake/toolchain-ra8d2.cmake and cmake/tflite_micro.cmake.
+pub const cxx_dialect_flags = [_][]const u8{
+    "-std=c++17",
+    "-fno-rtti",
+    "-fno-exceptions",
+    "-fno-threadsafe-statics",
+    "-fno-use-cxa-atexit",
+};
+
+/// Language-independent warning profile from cmake/ra8_warnings.cmake applied
+/// to C++ targets (omitting C-only flags such as -Wstrict-prototypes).
+pub const cxx_warning_flags = [_][]const u8{
+    "-Wall",
+    "-Wextra",
+    "-Werror",
+    "-Wconversion",
+    "-Wcast-qual",
+    "-Wcast-align",
+    "-Wdouble-promotion",
+    "-Wformat=2",
+    "-Wpointer-arith",
+    "-Wshadow",
+    "-Wundef",
+    "-Wvla",
+    "-Wwrite-strings",
+};
+
 /// The first-party warning profile from cmake/ra8_warnings.cmake at this app's
 /// STACK_BYTES budget. -Werror stays on for the same reason it does on the host
 /// slice: a TU that only compiles here under a looser bar than CMake holds it to
