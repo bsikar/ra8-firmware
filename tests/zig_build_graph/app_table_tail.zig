@@ -274,32 +274,6 @@ pub const apps = [_]CrossApp{
         .threadx_heap = "SDRAM",
     },
     .{
-        // USBX-on-ThreadX DFU self-test image placing ra8_flash.c in SRAM_TEXT.
-        .name = "dfu_selftest_boot",
-        .dir = "examples/ek_ra8d2/hw_validated/hil/dfu_selftest_boot",
-        .board = "libs/ra8_board_ek_ra8d2",
-        .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
-        .libraries = &.{ "ra8_dfu_device", "ra8_dfu", "ra8_rot", "ra8_psa_crypto", "ra8_board_ek_ra8d2" },
-        .zig_libraries = &.{},
-        .stack_bytes = 4000,
-        .uses = &.{ "threadx", "usbx" },
-        .threadx_heap = "SDRAM",
-        .sram_text = &.{"ra8_flash.c"},
-        .local = .{
-            .include_dirs = &.{
-                "libs/ra8_psa_crypto/inc",
-                "libs/ra8_dfu/inc",
-            },
-            .extra_sources = &.{"examples/ek_ra8d2/hw_validated/hil/dfu_bootloader/src/psa_verify_rng.c"},
-            .vendored = app_local_mod.tfPsaCryptoLibrary(
-                "tfpsa_dfu_selftest",
-                "tf_psa_crypto_config_dfu.h",
-                &.{"examples/ek_ra8d2/hw_validated/hil/dfu_bootloader/inc"},
-                true,
-            ),
-        },
-    },
-    .{
         // ESP32-C6 esp-hosted RPC round-trip over SPI and ThreadX.
         .name = "c6_fw_version",
         .dir = "examples/ek_ra8d2/hw_validated/c6/c6_fw_version",

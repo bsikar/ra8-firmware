@@ -1,0 +1,62 @@
+.{
+    .name = "dfu_selftest_boot",
+    .board = "ek_ra8d2",
+    .stack_bytes = 4000,
+    .description = "USB self-loop A: HS host DFU-programs the inactive MRAM slot, verifies",
+    .uses = .{
+        "threadx",
+        "usbx",
+    },
+    .libs = .{
+        "ra8_dfu_device",
+        "ra8_dfu",
+        "ra8_rot",
+        "ra8_psa_crypto",
+        "ra8_board_ek_ra8d2",
+    },
+    .threadx_heap = "SDRAM",
+    .sram_text = .{"ra8_flash.c"},
+    .local = .{
+        .include_dirs = .{
+            "libs/ra8_psa_crypto/inc",
+            "libs/ra8_dfu/inc",
+        },
+        .extra_sources = .{
+            "examples/ek_ra8d2/hw_validated/hil/dfu_bootloader/src/psa_verify_rng.c",
+        },
+        .vendored = .{
+            .name = "tfpsa_dfu_selftest",
+            .source_dirs = .{
+                "pkg:tf_psa_crypto/core",
+                "pkg:tf_psa_crypto/drivers/builtin/src",
+                "pkg:tf_psa_crypto/drivers/p256-m",
+                "pkg:tf_psa_crypto/drivers/p256-m/p256-m",
+                "pkg:tf_psa_crypto/platform",
+                "pkg:tf_psa_crypto/utilities",
+                "pkg:tf_psa_crypto/extras",
+            },
+            .system_include_dirs = .{
+                "examples/ek_ra8d2/hw_validated/hil/dfu_bootloader/inc",
+                "pkg:tf_psa_crypto/include",
+                "pkg:tf_psa_crypto/drivers/builtin/include",
+                "pkg:tf_psa_crypto/drivers/p256-m",
+                "pkg:tf_psa_crypto/drivers/p256-m/p256-m",
+                "pkg:tf_psa_crypto/core",
+                "pkg:tf_psa_crypto/dispatch",
+                "pkg:tf_psa_crypto/drivers/builtin/src",
+                "pkg:tf_psa_crypto/platform",
+                "pkg:tf_psa_crypto/utilities",
+                "pkg:tf_psa_crypto/extras",
+                "pkg:mbedtls/include",
+                "port/mbedtls/inc",
+            },
+            .defines = .{
+                "-DMBEDTLS_CONFIG_FILE=\"mbedtls_config.h\"",
+                "-DTF_PSA_CRYPTO_CONFIG_FILE=\"tf_psa_crypto_config_dfu.h\"",
+                "-DMBEDTLS_PLATFORM_MEMORY",
+                "-DMBEDTLS_MEMORY_BUFFER_ALLOC_C",
+            },
+            .compile_options = .{"-fno-strict-aliasing"},
+        },
+    },
+}

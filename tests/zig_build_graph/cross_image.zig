@@ -96,8 +96,16 @@ pub fn selectCrossApps(
     allocator: std.mem.Allocator,
     app_filter: ?[]const u8,
 ) ?[]const CrossApp {
-    const wanted = app_filter orelse return &cross_sources.cross_apps;
-    for (cross_sources.cross_apps) |app| {
+    return selectCrossAppsFrom(allocator, &cross_sources.cross_apps, app_filter);
+}
+
+pub fn selectCrossAppsFrom(
+    allocator: std.mem.Allocator,
+    apps: []const CrossApp,
+    app_filter: ?[]const u8,
+) ?[]const CrossApp {
+    const wanted = app_filter orelse return apps;
+    for (apps) |app| {
         if (std.mem.eql(u8, app.name, wanted)) {
             return allocator.dupe(CrossApp, &.{app}) catch @panic("OOM");
         }
@@ -133,7 +141,7 @@ pub fn addCrossBuildWithOptions(
         arm_step.dependOn(&notice.step);
         return;
     };
-    const selected = selectCrossApps(b.allocator, app_filter) orelse {
+    const selected = selectCrossAppsFrom(b.allocator, cross_sources.allCrossApps(b), app_filter) orelse {
         arm_step.dependOn(&b.addFail(b.fmt("ra8: -Dapp={s} is not in cross_apps", .{app_filter.?})).step);
         return;
     };

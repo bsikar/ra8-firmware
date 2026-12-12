@@ -1,0 +1,17 @@
+.{
+    .name = "dfu_selftest_fs_host",
+    .board = "ek_ra8d2",
+    .stack_bytes = 4000,
+    .description = "USB self-loop B: FS host DFU-programs the inactive MRAM slot, verifies",
+    .uses = .{
+        "threadx",
+        "usbx",
+    },
+    .libs = .{
+        "ra8_dfu_device",
+        "ra8_dfu",
+        "ra8_board_ek_ra8d2",
+    },
+    .threadx_heap = "SDRAM",
+    .sram_text = .{"ra8_flash.c"},
+}

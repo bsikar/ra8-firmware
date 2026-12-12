@@ -22,6 +22,7 @@ const src_tree = @import("src_tree.zig");
 const cpu1_image = @import("cpu1_image.zig");
 const app_local_mod = @import("app_local.zig");
 const ns_image_mod = @import("ns_image.zig");
+const app_manifest = @import("app_manifest.zig");
 const migrated_libs = @import("migrated_libs.zig");
 const off_target_mod = @import("off_target.zig");
 const vendored_arm = @import("vendored_arm.zig");
@@ -35,6 +36,10 @@ pub const app_table = @import("app_table.zig");
 /// arm of.
 pub const CrossApp = app_table.CrossApp;
 pub const cross_apps = app_table.cross_apps;
+
+pub fn allCrossApps(b: *std.Build) []const CrossApp {
+    return app_manifest.mergeWithTable(b.allocator, &app_table.cross_apps, app_manifest.discover(b));
+}
 
 /// A name in `LIBS` with no `libs/<name>` directory of its own. `ra8_io_bus`
 /// is the only one today: it is the narrow way to reach the ra8_io SPI/I2C bus

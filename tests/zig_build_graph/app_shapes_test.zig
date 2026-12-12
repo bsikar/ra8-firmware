@@ -26,6 +26,8 @@ const std = @import("std");
 /// import: build.zig already reaches app_shapes.zig and app_table.zig, and a
 /// second path to the same file would put it in two modules at once.
 const graph = @import("build_graph");
+const app_manifest = graph.app_manifest;
+const app_zon_index = @import("app_zon_index");
 const app_shapes = graph.app_shapes;
 const app_table = graph.cross_sources.app_table;
 
@@ -180,6 +182,11 @@ test "every kind of app in the tree is either cross-built or written down as unc
 
     var built: std.ArrayList(Shape) = .empty;
     for (app_table.cross_apps) |app| try built.append(allocator, try shapeOfTableApp(allocator, app));
+    for (app_zon_index.entries) |entry| {
+        const m = try app_manifest.parseZon(allocator, allocator, entry.path, entry.zon);
+        const app = app_manifest.toCrossApp(allocator, entry.dir, m);
+        try built.append(allocator, try shapeOfTableApp(allocator, app));
+    }
 
     var covered_rows: usize = 0;
     var uncovered_rows: usize = 0;
