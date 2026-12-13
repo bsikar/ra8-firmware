@@ -21,7 +21,8 @@ set(_ra8_epub_archives
 
 target_link_libraries(
   ra8_core_hal
-  PUBLIC ra8_zig::ra8_box
+  PUBLIC ra8_zig::ra8_threadx_retune
+         ra8_zig::ra8_box
          ra8_zig::ra8_power_profile
          ra8_zig::ra8_epd_cal
          ra8_zig::ra8_touch_cal
@@ -88,6 +89,7 @@ link_libraries(ra8_zig::ra8_batt)
 # archive goes after every archive that calls into it (ra8_box after
 # ra8_widget, ra8_gfx after its ra8_widget caller).
 link_libraries(
+  ra8_zig::ra8_threadx_retune
   ra8_zig::ra8_power_profile
   ra8_zig::ra8_epd_cal
   ra8_zig::ra8_touch_cal

@@ -19,6 +19,7 @@ const ArchiveSpec = struct {
 /// Multi-artifact packages (`epub`, `unarch`, `compress`) are fetched once and
 /// contribute all of their installed archives.
 const standard_archive_specs = [_]ArchiveSpec{
+    .{ .dep = "ra8_threadx_retune", .artifact = "ra8_threadx_retune" },
     .{ .dep = "ra8_power_profile", .artifact = "ra8_power_profile" },
     .{ .dep = "ra8_epd_cal", .artifact = "ra8_epd_cal" },
     .{ .dep = "ra8_touch_cal", .artifact = "ra8_touch_cal" },

@@ -44,11 +44,6 @@ add_library(
   ${RA8_WEBP_THIRD_PARTY}
   ${RA8_BOARD_EK_RA8D2_SOURCES}
   ${RA8_DFU_SOURCES}
-  # ThreadX SysTick retune. Lives under port/threadx (not
-  # libs/), so it is not caught by the libs/ globs above -- add it by
-  # hand. Its SYST_RVR/CVR writes compile out under RA8_OFF_TARGET,
-  # so the host build exercises only the clock-query + reload arithmetic.
-  ${FW_ROOT}/port/threadx/src/cortex_m85/tx_systick_retune.c
   # esp-hosted RA8 + ThreadX port (piece 1b). Lives under port/esp-hosted
   # (not libs/), so the libs/ globs above do not catch it -- list it by
   # hand. Every TU here is host-testable: the ThreadX calls go through the

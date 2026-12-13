@@ -765,8 +765,8 @@ test "threadx_ns is a different archive from threadx, not the same one with a fl
     // The NS archive drops the SysTick retune, because it reprograms a
     // secure-world peripheral.
     var secure_has_retune = false;
-    for (mw.threadx.project_sources) |source| {
-        if (std.mem.endsWith(u8, source, "tx_systick_retune.c")) secure_has_retune = true;
+    for (mw.threadx.zig_sources) |source| {
+        if (std.mem.endsWith(u8, source.path, "tx_systick_retune.zig")) secure_has_retune = true;
     }
     try std.testing.expect(secure_has_retune);
 
@@ -783,6 +783,9 @@ test "threadx_ns is a different archive from threadx, not the same one with a fl
         try std.testing.expect(!std.mem.endsWith(u8, source, ".c") or
             std.mem.indexOf(u8, source, "libs/ra8_core/src/") == null);
     }
+    for (mw.threadx_ns.zig_sources) |source| {
+        try std.testing.expect(!std.mem.endsWith(u8, source.path, "tx_systick_retune.zig"));
+    }
 
     // Dropping that TU is why the private include path narrows: ra8_hal was
     // only ever there for it.
@@ -796,8 +799,9 @@ test "threadx_ns is a different archive from threadx, not the same one with a fl
     defer arena.deinit();
     const ns_dirs = mw.includeDirs(arena.allocator(), mw.threadx_ns);
     try std.testing.expectEqualStrings("port/threadx/inc", ns_dirs[0]);
-    try std.testing.expectEqualStrings("arch/armv8m/inc", ns_dirs[1]);
-    try std.testing.expectEqualStrings("libs/ra8_core/inc", ns_dirs[2]);
+    try std.testing.expectEqualStrings("libs/if/inc", ns_dirs[1]);
+    try std.testing.expectEqualStrings("arch/armv8m/inc", ns_dirs[2]);
+    try std.testing.expectEqualStrings("libs/ra8_core/inc", ns_dirs[3]);
     const secure_dirs = mw.includeDirs(arena.allocator(), mw.threadx);
     try std.testing.expectEqualStrings("arch/armv8m/inc", secure_dirs[0]);
     try std.testing.expectEqualStrings("port/threadx/inc", secure_dirs[secure_dirs.len - 1]);
