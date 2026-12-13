@@ -40,7 +40,6 @@ const cross_sources = @import("cross_sources.zig");
 pub const mram_budget_check = @import("mram_budget_check.zig");
 const device = @import("device.zig");
 const ld_fragments = @import("ld_fragments.zig");
-const app_zig_source = @import("app_zig_source.zig");
 const middleware = @import("middleware.zig");
 const pkg_path = @import("pkg_path.zig");
 
