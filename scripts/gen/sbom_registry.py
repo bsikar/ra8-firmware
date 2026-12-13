@@ -812,7 +812,7 @@ REGISTRY: tuple[Component, ...] = (
             "Regular instance from the googlefonts/literata upstream; the "
             "shipped OFL.txt is libs/ra8_fonts/Literata-OFL.txt.",
             "Also bundled: libs/ra8_fonts/literata_latin1.ttf and the baked "
-            "libs/ra8_fonts/literata_latin1.h (Latin-1 subset). Same provenance.",
+            "libs/ra8_fonts/literata_latin1.zig (Latin-1 subset). Same provenance.",
             "Replaces the previously bundled proprietary Adobe Arno Pro face "
             "(a redistribution blocker); see THIRD_PARTY_LICENSES.md.",
         ),
