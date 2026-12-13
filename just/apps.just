@@ -154,4 +154,5 @@ clean:
 
 # Regenerate the repository-root compile_commands.json across all apps
 compile_commands:
-    python3 scripts/builders/build_cross_compile_db.py -o . --check
+    "${RA8_ZIG:-zig}" build compile-db
+    cp zig-out/analysis/compile_commands.json compile_commands.json

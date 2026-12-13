@@ -87,6 +87,7 @@ pub const host_flags = @import("tests/zig_build_graph/host_flags.zig");
 pub const vendored_soup = @import("tests/zig_build_graph/vendored_soup.zig");
 pub const netxduo_host = @import("tests/zig_build_graph/netxduo_host.zig");
 pub const rust_apps = @import("tests/zig_build_graph/rust_apps.zig");
+pub const build_checks = @import("tests/zig_build_graph/build_checks.zig");
 
 /// One member of the migrated-library slice: the Zig archive, its public C
 /// header directory, and the C suite CMake links against that archive today.
@@ -264,7 +265,7 @@ pub fn build(b: *std.Build) void {
     );
     const app_filter = b.option([]const u8, "app", "Build only the named firmware app in arm/rust-arm");
     const suite_filter = b.option([]const u8, "suite", "Run only the named C host suite in test-c");
-    const production_build = b.option(bool, "production-build", "Arm ship-only guards (-DRA8_PRODUCTION_BUILD) and require RelWithDebInfo or Release") orelse false;
+    const production_build = (b.option(bool, "production", "Alias for -Dproduction-build (-DRA8_PRODUCTION_BUILD)") orelse false) or (b.option(bool, "production-build", "Arm ship-only guards (-DRA8_PRODUCTION_BUILD) and require RelWithDebInfo or Release") orelse false);
     if (build_type.validateProductionBuild(production_build, selected)) |reason| std.debug.panic("{s}", .{reason});
     arm = build_type.globalsWithProduction(b.allocator, selected, cross_image.base(), production_build);
 
@@ -573,6 +574,8 @@ pub fn build(b: *std.Build) void {
     // The app tree's own shape ledger: every ra8_add_app() declaration under
     // examples/ and apps/, reduced to its shape and diffed against the
     // committed file, so a new KIND of app fails this step.
+    const checks_step = b.step("checks", build_checks.step_description);
+    build_checks.add(b, checks_step, zig_test_step, target, optimize);
     const shapes_step = b.step("shapes", app_shapes.step_description);
     const shape_summary = app_shapes.add(b, shapes_step, test_step);
 

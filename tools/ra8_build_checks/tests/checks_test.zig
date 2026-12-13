@@ -1,0 +1,83 @@
+//! SPDX-License-Identifier: MIT
+//! Copyright (c) 2026 Brighton Sikarskie
+
+const std = @import("std");
+const c = @import("checks_lib");
+
+test "file_size catches unwaived files over 1000 lines and accepts waived or prose files" {
+    const alloc = std.testing.allocator;
+    const over = try alloc.alloc(u8, 1001 * 2);
+    defer alloc.free(over);
+    for (0..1001) |i| {
+        over[i * 2] = 'x';
+        over[i * 2 + 1] = '\n';
+    }
+    try std.testing.expectEqual(@as(?usize, 1001), c.file_size.checkContent("a.c", over));
+    try std.testing.expectEqual(@as(?usize, null), c.file_size.checkContent("a.md", over));
+    const waived = try std.fmt.allocPrint(alloc, "// FILE-SIZE-OK: intentional\n{s}", .{over});
+    defer alloc.free(waived);
+    try std.testing.expectEqual(@as(?usize, null), c.file_size.checkContent("a.zig", waived));
+}
+
+test "freestanding catches assert.h, runtime assert(), end=, and .heap" {
+    try std.testing.expect(!c.freestanding.checkSourceAsserts("#include <assert.h>\nvoid f(void){}"));
+    try std.testing.expect(!c.freestanding.checkSourceAsserts("void f(int x){ assert(x > 0); }"));
+    try std.testing.expect(c.freestanding.checkSourceAsserts("#define assert(x) RA8_ASSERT(x)\nvoid f(void){ RA8_ASSERT(1); }"));
+    try std.testing.expect(!c.freestanding.checkLinkerScript("bad.ld", "PROVIDE(end = .);"));
+    try std.testing.expect(!c.freestanding.checkLinkerScript("bad.ld", "SECTIONS { .heap : { } }"));
+    try std.testing.expect(c.freestanding.checkLinkerScript("ok.ld", "/* end = .; */\nSECTIONS { .text : { } }"));
+}
+
+test "cmake_paths extracts unresolved literal RA8_REPO_ROOT refs and ignores comments/vars" {
+    const fixture =
+        "# ${RA8_REPO_ROOT}/commented/out.c\n" ++
+        "target_sources(t PRIVATE ${RA8_REPO_ROOT}/libs/real.c ${RA8_REPO_ROOT}/${VAR}/x.c)\n";
+    const refs = try c.cmake_paths.extractRepoRootRefs(std.testing.allocator, fixture);
+    defer {
+        for (refs) |r| std.testing.allocator.free(r);
+        std.testing.allocator.free(refs);
+    }
+    try std.testing.expectEqual(@as(usize, 1), refs.len);
+    try std.testing.expectEqualStrings("libs/real.c", refs[0]);
+}
+
+test "tool_versions exact and major matchers" {
+    try std.testing.expect(c.tool_versions.matchesVersion("shellcheck 0.11.0", "0.11.0", .exact));
+    try std.testing.expect(!c.tool_versions.matchesVersion("shellcheck 0.9.0", "0.11.0", .exact));
+    try std.testing.expect(c.tool_versions.matchesVersion("gcc (Ubuntu) 14.2.0", "14", .major));
+    try std.testing.expect(!c.tool_versions.matchesVersion("gcc (Ubuntu) 13.3.0", "14", .major));
+    try std.testing.expectEqualStrings("0.17.0", c.tool_versions.parseDockerfileArg("ARG ZIG_VERSION=0.17.0\n", "ZIG_VERSION").?);
+}
+
+test "elf_sg validates SG veneer stride, collisions, and pinned tz_nsc_cgc_usb layout" {
+    var syms = std.StringHashMap(u32).init(std.testing.allocator);
+    defer syms.deinit();
+    var buf: [32]u8 = undefined;
+    var dummy_names: std.ArrayList([]const u8) = .empty;
+    defer {
+        for (dummy_names.items) |n| std.testing.allocator.free(n);
+        dummy_names.deinit(std.testing.allocator);
+    }
+    for (0..150) |i| {
+        const s = try std.fmt.allocPrint(std.testing.allocator, "sym_{d}", .{i});
+        try dummy_names.append(std.testing.allocator, s);
+        try syms.put(s, 0x02000000 + @as(u32, @intCast(i * 4)));
+    }
+    try syms.put(c.elf_sg.base_symbol, 0x02001000);
+    try syms.put(c.elf_sg.end_symbol, 0x02001020);
+    try syms.put("__acle_se_ra8_nsc_cgc_init", 0x02000201);
+    try syms.put("ra8_nsc_cgc_init", 0x02001001);
+    try syms.put("__acle_se_ra8_nsc_cgc_get_clock_hz", 0x02000221);
+    try syms.put("ra8_nsc_cgc_get_clock_hz", 0x02001009);
+    try syms.put("__acle_se_ra8_nsc_cgc_deinit", 0x02000241);
+    try syms.put("ra8_nsc_cgc_deinit", 0x02001011);
+
+    var w = std.Io.Writer.fixed(&buf);
+    try std.testing.expectEqual(@as(u8, 0), try c.elf_sg.checkSymbols(std.testing.allocator, &syms, &w));
+
+    try syms.put("ra8_nsc_cgc_init", 0x02001011);
+    try syms.put("ra8_nsc_cgc_deinit", 0x02001001);
+    var err_buf: [256]u8 = undefined;
+    var ew = std.Io.Writer.fixed(&err_buf);
+    try std.testing.expectEqual(@as(u8, 1), try c.elf_sg.checkSymbols(std.testing.allocator, &syms, &ew));
+}
