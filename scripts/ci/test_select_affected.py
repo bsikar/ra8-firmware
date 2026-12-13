@@ -288,15 +288,12 @@ class RealRepoGraphTests(unittest.TestCase):
             _expect(expected in targets, f"missing expected target {expected}")
         regex = str(plan["ctest_regex"])
         re.compile(regex)
-        for expected_ctest in (
+        for test_name in (
             "ra8_widget_zig_tests",
             "ra8_app_zig_tests",
             "ra8_translate_zig_tests",
         ):
-            _expect(
-                re.search(regex, expected_ctest) is not None,
-                f"missing {expected_ctest}",
-            )
+            _expect(re.search(regex, test_name) is not None, f"missing {test_name}")
         _expect_eq(
             plan["eil_ek_ra8d2"],
             {
