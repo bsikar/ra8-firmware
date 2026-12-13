@@ -124,8 +124,17 @@ pub fn build(
                         translator.defineCMacro("UX_DEVICE_SIDE_ONLY", "1");
                     }
                     for (include_dirs) |dir| translator.addIncludePath(pkg_path.lazy(b, dir));
-                    for (middleware_system_dirs) |dir| translator.addSystemIncludePath(pkg_path.lazy(b, dir));
-                    for (local_system_dirs) |dir| translator.addSystemIncludePath(pkg_path.lazy(b, dir));
+                    var seen_sys: std.ArrayList([]const u8) = .empty;
+                    for (middleware_system_dirs) |dir| {
+                        if (containsPath(include_dirs, dir) or containsPath(seen_sys.items, dir)) continue;
+                        seen_sys.append(b.allocator, dir) catch @panic("OOM");
+                        translator.addSystemIncludePath(pkg_path.lazy(b, dir));
+                    }
+                    for (local_system_dirs) |dir| {
+                        if (containsPath(include_dirs, dir) or containsPath(seen_sys.items, dir)) continue;
+                        seen_sys.append(b.allocator, dir) catch @panic("OOM");
+                        translator.addSystemIncludePath(pkg_path.lazy(b, dir));
+                    }
                     translator.addSystemIncludePath(.{ .cwd_relative = gccInclude(b, gcc_path) });
                     translator.addSystemIncludePath(.{ .cwd_relative = libcInclude(b, gcc_path) });
                     for (defines) |flag| {
@@ -158,4 +167,11 @@ fn libcInclude(b: *std.Build, gcc: []const u8) []const u8 {
     const out = b.runAllowFail(&.{ gcc, "-print-sysroot" }, &code, .ignore) catch
         std.debug.panic("{s} -print-sysroot failed", .{gcc});
     return b.pathJoin(&.{ std.mem.trim(u8, out, " \r\n"), "include" });
+}
+
+fn containsPath(haystack: []const []const u8, needle: []const u8) bool {
+    for (haystack) |item| {
+        if (std.mem.eql(u8, item, needle)) return true;
+    }
+    return false;
 }

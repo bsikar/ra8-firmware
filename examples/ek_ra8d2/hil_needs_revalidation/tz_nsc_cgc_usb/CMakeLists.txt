@@ -43,7 +43,7 @@ ra8_add_app(
   NAME tz_nsc_cgc_usb BOOT_PROFILE ns_usb_handoff
   STACK_BYTES 2200
   DESCRIPTION "TrustZone two-project: Secure side (CGC veneers + NS boot)"
-              AUX_SRCS src/ns_main.c src/ns_usb.c src/ns_usb_host.c
+              AUX_SRCS src/ns_main.zig src/ns_usb.zig src/ns_usb_host.zig
   LIBS ra8_mpu ra8_tz_secure_boot
   NSC_SRCS ra8_nsc_cgc.c MRAM_LENGTH 512K
 )
@@ -118,9 +118,9 @@ ra8_add_ns_image(
   MERGED_HEX
   tz_nsc_cgc_usb.hex
   SOURCES
-  ${CMAKE_CURRENT_SOURCE_DIR}/src/ns_main.c
-  ${CMAKE_CURRENT_SOURCE_DIR}/src/ns_usb.c
-  ${CMAKE_CURRENT_SOURCE_DIR}/src/ns_usb_host.c
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/ns_main.zig
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/ns_usb.zig
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/ns_usb_host.zig
   DEFINES
   RA8_TRUSTZONE_ENABLE
   RA8_PERIPH_NS_ALIAS

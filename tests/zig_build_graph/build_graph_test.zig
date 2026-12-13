@@ -234,8 +234,8 @@ test "AUX_SRCS keeps the second image's entry point out of this image" {
     // cleanly into the WRONG image: it is the Cortex-M33 entry point, built by
     // a second executable in the app's own CMakeLists. A graph that globs
     // <app>/src/*.c and stops there links it into the M85 image.
-    try std.testing.expect(sources.isAuxSource(dual_core_app, "src/cpu1_main.c"));
-    try std.testing.expect(!sources.appLocalIsCompiled(dual_core_app, "src/cpu1_main.c"));
+    try std.testing.expect(sources.isAuxSource(dual_core_app, "src/cpu1_main.zig"));
+    try std.testing.expect(!sources.appLocalIsCompiled(dual_core_app, "src/cpu1_main.zig"));
 
     // Its sibling under the same directory is not aux and IS compiled.
     try std.testing.expect(!sources.isAuxSource(dual_core_app, "src/board_helper.c"));
@@ -646,9 +646,9 @@ test "the secure half names the CMSE import library, and only it does" {
     // Non-Secure executable. They are the app-local glob's sharpest case
     // here: compiled into the secure image they would be a second world's
     // code inside the secure one, and the link would not complain.
-    try std.testing.expect(sources.isAuxSource(trust_zone_app, "src/ns_main.c"));
-    try std.testing.expect(sources.isAuxSource(trust_zone_app, "src/ns_usb.c"));
-    try std.testing.expect(!sources.appLocalIsCompiled(trust_zone_app, "src/ns_usb_host.c"));
+    try std.testing.expect(sources.isAuxSource(trust_zone_app, "src/ns_main.zig"));
+    try std.testing.expect(sources.isAuxSource(trust_zone_app, "src/ns_usb.zig"));
+    try std.testing.expect(!sources.appLocalIsCompiled(trust_zone_app, "src/ns_usb_host.zig"));
     // While its own two boot overrides are compiled from the app's copy, not
     // the board's. First app in the table to override more than one.
     for ([_][]const u8{ "system_init.c", "trustzone_init.c" }) |boot| {
@@ -931,7 +931,7 @@ test "the NSC set is one decision with three arms, and every app takes one" {
     // unit.
     try std.testing.expect(sources.nscIsCompiled(
         no_nsc_app,
-        "examples/ek_ra8d2/hil_needs_revalidation/cpu1_pingpong_ipc/src/main.c",
+        "examples/ek_ra8d2/hil_needs_revalidation/cpu1_pingpong_ipc/src/main.zig",
     ));
     try std.testing.expect(sources.nscIsCompiled(no_nsc_app, "libs/ra8_core/src/ra8_scb.c"));
     // Both cpu1_pingpong_ipc and threadx_levelx_demo take the NO_NSC arm, so
@@ -972,12 +972,11 @@ test "the app that excludes the NSC set names nothing else that could explain it
     try std.testing.expectEqual(@as(usize, 1), no_nsc_app.libraries.len);
     try std.testing.expectEqualStrings("ra8_tz_secure_boot", no_nsc_app.libraries[0]);
 
-    // AUX_SRCS names ONE file here, so src/ns_main.c belongs to the M85 image
-    // despite its name: the arm of the app-local glob no other app takes.
+    // AUX_SRCS names the CPU1 entry point here so it stays excluded from the
+    // M85 image.
     try std.testing.expectEqual(@as(usize, 1), no_nsc_app.aux_srcs.len);
-    try std.testing.expect(sources.isAuxSource(no_nsc_app, "src/cpu1_main.c"));
-    try std.testing.expect(!sources.appLocalIsCompiled(no_nsc_app, "src/cpu1_main.c"));
-    try std.testing.expect(sources.appLocalIsCompiled(no_nsc_app, "src/ns_main.c"));
+    try std.testing.expect(sources.isAuxSource(no_nsc_app, "src/cpu1_main.zig"));
+    try std.testing.expect(!sources.appLocalIsCompiled(no_nsc_app, "src/cpu1_main.zig"));
     // cpu1_pingpong_ipc overrides trustzone_init.c (dual-core IPCSAR/CPU1),
     // while system_init comes from the shared SoC boot unit.
     const tz_resolved = sources.bootSourcePath(std.testing.allocator, no_nsc_app, "trustzone_init.c", true);

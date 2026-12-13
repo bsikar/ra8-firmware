@@ -200,21 +200,6 @@ pub fn discover(b: *std.Build, target: std.Build.ResolvedTarget) []const TestEnt
         }
     }
 
-    // Example-local network provision test (explicitly registered in unit_tests.cmake).
-    const net_prov_src = "../examples/ek_ra8d2/common/network_provision/tests/src/test_ra8_net_provision.c";
-    if (fs_glob.fileExists(b, net_prov_src)) {
-        var entry: TestEntry = .{
-            .name = "test_ra8_net_provision",
-            .suite = "net",
-            .module = "ra8_tests_net",
-            .source_path = net_prov_src,
-            .extra_sources = &.{"../examples/ek_ra8d2/common/network_provision/src/ra8_net_provision.c"},
-            .extra_include_dirs = &.{"../examples/ek_ra8d2/common/network_provision/inc"},
-        };
-        applyTestOverrides(b, target, &entry);
-        list.append(b.allocator, entry) catch @panic("OOM");
-    }
-
     return list.toOwnedSlice(b.allocator) catch @panic("OOM");
 }
 
@@ -300,21 +285,21 @@ fn applyTestOverrides(b: *std.Build, target: std.Build.ResolvedTarget, e: *TestE
         e.extra_include_dirs = &.{"../examples/ek_ra8d2/hil_needs_revalidation/ereader_shelf/inc"};
     } else if (std.mem.eql(u8, n, "test_app_ereader_manga")) {
         e.extra_sources = &.{
-            "../examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_reader.c",
-            "../examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_translate.c",
+            "../examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_reader.zig",
+            "../examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_translate.zig",
         };
         e.extra_include_dirs = &.{"../examples/ek_ra8d2/hw_pending/ereader_manga/inc"};
     } else if (std.mem.eql(u8, n, "test_app_ereader_manga_translate")) {
         e.extra_sources = &.{
-            "../examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_reader.c",
-            "../examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_translate.c",
-            "../examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_translate_fixture.c",
+            "../examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_reader.zig",
+            "../examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_translate.zig",
+            "../examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_translate_fixture.zig",
         };
         e.extra_include_dirs = &.{"../examples/ek_ra8d2/hw_pending/ereader_manga/inc"};
     } else if (std.mem.eql(u8, n, "test_app_translate_eval_e2e")) {
         e.extra_sources = &.{
-            "../examples/ek_ra8d2/hw_pending/translate_eval_e2e/src/translate_e2e_core.c",
-            "../examples/ek_ra8d2/hw_pending/translate_eval_e2e/src/translate_e2e_fixture.c",
+            "../examples/ek_ra8d2/hw_pending/translate_eval_e2e/src/translate_e2e_core.zig",
+            "../examples/ek_ra8d2/hw_pending/translate_eval_e2e/src/translate_e2e_fixture.zig",
         };
         e.extra_include_dirs = &.{"../examples/ek_ra8d2/hw_pending/translate_eval_e2e/inc"};
     } else if (std.mem.eql(u8, n, "test_app_usb_cdc_echo")) {
@@ -324,15 +309,15 @@ fn applyTestOverrides(b: *std.Build, target: std.Build.ResolvedTarget, e: *TestE
     } else if (std.mem.eql(u8, n, "test_ra8p1_ereader_budget")) {
         e.extra_include_dirs = &.{"../libs/ra8_board_ra8p1/inc"};
     } else if (std.mem.eql(u8, n, "test_ra8_usb_role_flip")) {
-        e.extra_include_dirs = &.{
-            "../examples/ek_ra8d2/hw_pending/usb_role_flip/inc",
-            "../examples/ek_ra8d2/hw_pending/usb_role_flip/src",
-        };
+        e.extra_sources = &.{"../examples/ek_ra8d2/hw_pending/usb_role_flip/src/usb_role_flip_steps.zig"};
+        e.extra_include_dirs = &.{"../examples/ek_ra8d2/hw_pending/usb_role_flip/inc"};
     } else if (std.mem.eql(u8, n, "test_app_ereader_zoom")) {
-        e.extra_sources = &.{"../examples/ek_ra8d2/hw_pending/ereader_zoom/src/ez_scene.c"};
+        e.extra_sources = &.{"../examples/ek_ra8d2/hw_pending/ereader_zoom/src/ez_scene.zig"};
         e.extra_include_dirs = &.{"../examples/ek_ra8d2/hw_pending/ereader_zoom/inc"};
     } else if (std.mem.eql(u8, n, "test_app_blink_m33_hal")) {
         e.extra_include_dirs = &.{"../examples/ek_ra8d2/hw_pending/blink_m33_hal/inc"};
+    } else if (std.mem.eql(u8, n, "test_ra8_net_provision")) {
+        e.extra_include_dirs = &.{"../examples/ek_ra8d2/common/network_provision/inc"};
     }
     _ = b;
 }

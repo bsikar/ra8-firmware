@@ -194,9 +194,7 @@ function(ra8_add_test name src_file)
   elseif(name STREQUAL "test_ra8p1_ereader_budget")
     list(APPEND _ra8_test_include_dirs ${FW_ROOT}/libs/ra8_board_ra8p1/inc)
   elseif(name STREQUAL "test_ra8_usb_role_flip")
-    list(APPEND _ra8_test_include_dirs ${FW_ROOT}/examples/ek_ra8d2/hw_pending/usb_role_flip/inc
-         ${FW_ROOT}/examples/ek_ra8d2/hw_pending/usb_role_flip/src
-    )
+    list(APPEND _ra8_test_include_dirs ${FW_ROOT}/examples/ek_ra8d2/hw_pending/usb_role_flip/inc)
   endif()
 
   if(NOT RA8_TEST_CONSOLIDATE OR name IN_LIST RA8_STANDALONE_TESTS)
@@ -449,18 +447,9 @@ target_link_options(
   -Wl,--wrap=ra8_sci_flush
 )
 
-# The reusable EK-RA8D2 network-provision parser lives beside the examples
-# rather than under apps/shared_libs, so it is outside APP_TEST_SOURCES. Build
-# the production translation unit into its focused host test explicitly; the
-# standard ra8_add_test profile supplies ra8_core_hal and the host warnings.
-ra8_add_test(
-  test_ra8_net_provision
-  ${FW_ROOT}/examples/ek_ra8d2/common/network_provision/tests/src/test_ra8_net_provision.c
-)
-ra8_test_add_sources(
-  test_ra8_net_provision
-  ${FW_ROOT}/examples/ek_ra8d2/common/network_provision/src/ra8_net_provision.c
-)
+# The reusable EK-RA8D2 network-provision parser is Zig now; its C test
+# in tests/net/src/test_ra8_net_provision.c is auto-discovered into ra8_tests_net
+# and links ra8_zig::ra8_net_provision through zig_link_order.cmake.
 ra8_test_add_include_dirs(
   test_ra8_net_provision ${FW_ROOT}/examples/ek_ra8d2/common/network_provision/inc
   ${FW_ROOT}/libs/ra8_imgdec/inc
@@ -574,15 +563,15 @@ endif()
 
 # ---------------------------------------------------------------------------
 # test_app_ereader_manga: the ereader_manga host twin drives the app's shared
-# pan/zoom presentation model directly, so compile the app's src/mg_reader.c into
-# the test target (and expose its inc/) -- the tested render IS the production
-# render. The JOF / gfx / tile-cache libraries it calls already come from
-# the ra8_core_hal object library the auto-glob linked.
+# pan/zoom presentation model directly, so compile the app's src/mg_reader.zig
+# into the test target (and expose its inc/) -- the tested render IS the
+# production render. The JOF / gfx / tile-cache libraries it calls already come
+# from the ra8_core_hal object library the auto-glob linked.
 # ---------------------------------------------------------------------------
 ra8_test_add_sources(
   test_app_ereader_manga
-  ${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_reader.c
-  ${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_translate.c
+  ${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_reader.zig
+  ${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_translate.zig
 )
 ra8_test_add_include_dirs(
   test_app_ereader_manga ${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_manga/inc
@@ -590,18 +579,21 @@ ra8_test_add_include_dirs(
 
 ra8_test_add_sources(
   test_app_ereader_manga_translate
-  ${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_reader.c
-  ${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_translate.c
-  ${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_translate_fixture.c
+  ${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_reader.zig
+  ${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_translate.zig
+  ${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_translate_fixture.zig
 )
 ra8_test_add_include_dirs(
   test_app_ereader_manga_translate ${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_manga/inc
 )
 
 ra8_test_add_sources(
+  test_ra8_usb_role_flip ${FW_ROOT}/examples/ek_ra8d2/hw_pending/usb_role_flip/src/usb_role_flip_steps.zig
+)
+ra8_test_add_sources(
   test_app_translate_eval_e2e
-  ${FW_ROOT}/examples/ek_ra8d2/hw_pending/translate_eval_e2e/src/translate_e2e_core.c
-  ${FW_ROOT}/examples/ek_ra8d2/hw_pending/translate_eval_e2e/src/translate_e2e_fixture.c
+  ${FW_ROOT}/examples/ek_ra8d2/hw_pending/translate_eval_e2e/src/translate_e2e_core.zig
+  ${FW_ROOT}/examples/ek_ra8d2/hw_pending/translate_eval_e2e/src/translate_e2e_fixture.zig
 )
 ra8_test_add_include_dirs(
   test_app_translate_eval_e2e ${FW_ROOT}/examples/ek_ra8d2/hw_pending/translate_eval_e2e/inc
@@ -631,13 +623,13 @@ endforeach()
 
 # ---------------------------------------------------------------------------
 # test_app_ereader_zoom: the ereader_zoom host twin drives the app's own
-# ez_scene.c, so the four framebuffer hashes it asserts come out of the
+# ez_scene.zig, so the four framebuffer hashes it asserts come out of the
 # PRODUCTION render rather than a re-implementation -- which is the only thing
 # that makes them a golden for hil.conf's banner. zoom / ra8_gfx /
 # ra8_mem already come from the ra8_core_hal object library the auto-glob linked.
 # ---------------------------------------------------------------------------
 ra8_test_add_sources(
-  test_app_ereader_zoom ${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_zoom/src/ez_scene.c
+  test_app_ereader_zoom ${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_zoom/src/ez_scene.zig
 )
 ra8_test_add_include_dirs(
   test_app_ereader_zoom ${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_zoom/inc

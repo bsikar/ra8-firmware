@@ -33,7 +33,7 @@ include("${_d}/cmake/ra8_add_app.cmake")
 
 ra8_add_app(
   NAME compile_on_m33 CPU1_IMAGE
-  STACK_BYTES 4096 AUX_SRCS src/cpu1_main.c
+  STACK_BYTES 4096 AUX_SRCS src/cpu1_main.zig
   DESCRIPTION "Dual-core M85 + M33: M33 runs the RABOOK1 emitter, M85 validates (#149b)"
 )
 
@@ -64,7 +64,7 @@ target_include_directories(compile_on_m33.elf PRIVATE ${RA8_REPO_ROOT}/apps/shar
 ra8_add_cpu1_image(
   PARENT compile_on_m33
   NAME compile_on_m33_cpu1
-  SOURCES src/cpu1_main.c
+  SOURCES src/cpu1_main.zig
   INCLUDES ${RA8_REPO_ROOT}/apps/shared_libs/book/inc
            ${RA8_REPO_ROOT}/soc/ra8/inc
            ${RA8_REPO_ROOT}/libs/ra8_hal/inc
@@ -231,7 +231,7 @@ if(TARGET compile_on_m33_cpu1.elf)
   # bolts its CPU1 translation units on with target_sources(), so every bolted-on
   # source -- miniz.c included -- compiles at -mcpu=cortex-m33 ... -Os with no
   # -Wall at all (the gap is the standing TODO(T1-09) in
-  # cmake/ra8_add_app.cmake). src/cpu1_main.c is NOT in that gap: it is a helper
+  # cmake/ra8_add_app.cmake). src/cpu1_main.zig is NOT in that gap: it is a helper
   # SOURCES entry, so it does carry the full profile, which compile_commands.json
   # confirms. Compiling miniz.c with all six removed, under arm-none-eabi-gcc
   # 13.3.1 at the -Os this image uses, emits nothing. Six flags that mask nothing

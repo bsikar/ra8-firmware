@@ -49,9 +49,6 @@ ra8_err_t ux_dcd_ra8_usb_uninitialize(void)
   return s_mock_dcd_deinit_ret;
 }
 
-/* Include step implementation directly for white-box host testing */
-#include "usb_role_flip_steps.c"
-
 /**
  * @brief Reset fake MMIO, pin ownership, MSTP, and mock hooks.
  */

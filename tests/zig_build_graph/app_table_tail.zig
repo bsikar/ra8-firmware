@@ -51,6 +51,7 @@ pub const apps = [_]CrossApp{
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{ "ra8_dfu_device", "ra8_dfu", "ra8_psa_crypto", "ra8_rot_launch", "ra8_rot" },
         .zig_libraries = &.{},
+        .zig_main = "src/main.zig",
         .min_build_type = .relwithdebinfo,
         .stack_bytes = 32768,
         .uses = &.{ "threadx", "usbx" },
@@ -134,6 +135,7 @@ pub const apps = [_]CrossApp{
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{"ra8_box"},
         .zig_libraries = &.{"ra8_box"},
+        .zig_main = "src/main.zig",
         .stack_bytes = 4096,
         .extra_srcs = &.{"tests/zig_abi_pairs/ra8_box_pair/src/ra8_box_pair_runner.c"},
         .local = .{
@@ -151,6 +153,7 @@ pub const apps = [_]CrossApp{
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{ "ra8_board_ek_ra8d2", "ra8_ota" },
         .zig_libraries = &.{},
+        .zig_main = "src/main.zig",
         .stack_bytes = 3072,
         .sram_text = &.{"ra8_flash.c"},
     },
@@ -162,6 +165,7 @@ pub const apps = [_]CrossApp{
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{"ra8_board_ek_ra8d2"},
         .zig_libraries = &.{},
+        .zig_main = "src/main.zig",
         .threadx_heap = "SDRAM",
         .stack_bytes = 4000,
     },
@@ -173,7 +177,8 @@ pub const apps = [_]CrossApp{
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{"ra8_dfu"},
         .zig_libraries = &.{},
-        .aux_srcs = &.{"src/payload.c"},
+        .zig_main = "src/main.zig",
+        .aux_srcs = &.{"src/payload.zig"},
         .mram_length = "128K",
         .sram_text = &.{"ra8_flash.c"},
     },
@@ -185,7 +190,8 @@ pub const apps = [_]CrossApp{
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{ "ra8_mpu", "ra8_tz_secure_boot" },
         .zig_libraries = &.{},
-        .aux_srcs = &.{"src/ns_main.c"},
+        .zig_main = "src/main.zig",
+        .aux_srcs = &.{"src/ns_main.zig"},
         .mram_length = "512K",
         .boot_profile = "ns_usb_handoff",
         .trust_zone = true,
@@ -196,7 +202,7 @@ pub const apps = [_]CrossApp{
         },
         .ns = .{
             .name = "tz_threadx_demo_ns",
-            .app_sources = &.{"src/ns_main.c"},
+            .app_sources = &.{"src/ns_main.zig"},
             .private_sources = &.{},
             .vendored = &.{},
             .defines = &.{
@@ -228,9 +234,11 @@ pub const apps = [_]CrossApp{
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{},
         .zig_libraries = &.{},
-        .aux_srcs = &.{"src/cpu1_main.c"},
+        .zig_main = "src/main.zig",
+        .aux_srcs = &.{"src/cpu1_main.zig"},
         .cpu1 = .{
-            .entry_source = "src/cpu1_main.c",
+            .entry_source = "src/cpu1_main.zig",
+            .entry_language = .zig,
             .shared_sources = &.{},
             .linker_script = "linker_script_cpu1.ld",
             .zig_libraries = &.{ "ra8_gfx", "ra8_hal" },
@@ -249,6 +257,7 @@ pub const apps = [_]CrossApp{
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{ "ra8_cache_store", "ra8_board_ek_ra8d2" },
         .zig_libraries = &.{},
+        .zig_main = "src/main.zig",
         .uses = &.{"levelx_standalone"},
     },
     .{
@@ -259,6 +268,7 @@ pub const apps = [_]CrossApp{
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{"ra8_fs"},
         .zig_libraries = &.{},
+        .zig_main = "src/main.zig",
         .uses = &.{ "threadx", "levelx" },
         .threadx_heap = "SDRAM",
         .local = .{
@@ -273,6 +283,7 @@ pub const apps = [_]CrossApp{
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{},
         .zig_libraries = &.{},
+        .zig_main = "src/main.zig",
         .uses = &.{ "threadx", "levelx" },
         .threadx_heap = "SDRAM",
         .no_nsc = true,
@@ -285,6 +296,7 @@ pub const apps = [_]CrossApp{
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{},
         .zig_libraries = &.{},
+        .zig_main = "src/main.zig",
         .uses = &.{ "threadx", "netxduo" },
         .threadx_heap = "SDRAM",
     },
@@ -308,6 +320,7 @@ pub const apps = [_]CrossApp{
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{ "ra8_dfu_device", "ra8_dfu", "ra8_rot", "ra8_psa_crypto", "ra8_board_ek_ra8d2" },
         .zig_libraries = &.{},
+        .zig_main = "src/main.zig",
         .stack_bytes = 4000,
         .uses = &.{ "threadx", "usbx" },
         .threadx_heap = "SDRAM",
@@ -317,7 +330,6 @@ pub const apps = [_]CrossApp{
                 "libs/ra8_psa_crypto/inc",
                 "libs/ra8_dfu/inc",
             },
-            .extra_sources = &.{"examples/ek_ra8d2/hw_validated/hil/dfu_bootloader/src/psa_verify_rng.c"},
             .vendored = .{
                 .name = "tfpsa_dfu_selftest",
                 .source_dirs = &.{
@@ -365,6 +377,7 @@ pub const apps = [_]CrossApp{
         .stack_bytes = 8192,
         .uses = &.{ "threadx", "esp_hosted" },
         .threadx_heap = "SDRAM",
+        .zig_main = "src/main.zig",
     },
     .{
         // BLE HCI over ESP32-C6 SPI via ra8_ble and ble_hci_c6link.
@@ -377,6 +390,7 @@ pub const apps = [_]CrossApp{
         .stack_bytes = 8192,
         .uses = &.{ "threadx", "esp_hosted" },
         .threadx_heap = "SDRAM",
+        .zig_main = "src/main.zig",
         .local = .{
             .include_dirs = &.{"port/nimble/inc"},
         },
@@ -388,11 +402,11 @@ pub const apps = [_]CrossApp{
         .board = "libs/ra8_board_ek_ra8d2",
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{ "ra8_board_ek_ra8d2", "ra8_c6link", "ra8_wifi" },
-        .zig_libraries = &.{},
+        .zig_libraries = &.{"ra8_net_provision"},
         .stack_bytes = 8192,
         .uses = &.{ "threadx", "netxduo", "esp_hosted" },
         .threadx_heap = "SDRAM",
-        .extra_srcs = &.{"examples/ek_ra8d2/common/network_provision/src/ra8_net_provision.c"},
+        .zig_main = "src/main.zig",
         .local = .{
             .include_dirs = &.{
                 "examples/ek_ra8d2/common/network_provision/inc",
@@ -436,6 +450,7 @@ pub const apps = [_]CrossApp{
         .stack_bytes = 8192,
         .uses = &.{ "threadx", "esp_hosted", "nimble" },
         .threadx_heap = "SDRAM",
+        .zig_main = "src/main.zig",
     },
     .{
         // RA8P1 Ethos-U55 inference runtime linking TFLite Micro (C++17).
@@ -447,5 +462,6 @@ pub const apps = [_]CrossApp{
         .zig_libraries = &.{},
         .stack_bytes = 3072,
         .uses = &.{"tflite_micro"},
+        .zig_main = "src/main.zig",
     },
 };

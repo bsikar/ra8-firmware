@@ -1,0 +1,32 @@
+const k_ra8_ok: u16 = 0;
+const k_ra8_board_led1: u8 = 0;
+const k_blink_cpu_hz_at_reset: u32 = 8_400_000;
+const k_blink_half_period_ms: u32 = 500;
+
+extern fn ra8_time_init(cpu_hz: u32) callconv(.c) u16;
+extern fn ra8_board_led_init(led: u8) callconv(.c) u16;
+extern fn ra8_board_led_toggle(led: u8) callconv(.c) u16;
+extern fn ra8_isr_globals_enable() callconv(.c) void;
+extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
+
+pub export var g_blink_tick: u32 = 0;
+
+fn panicHalt() noreturn {
+    while (true) {
+        asm volatile ("wfi");
+    }
+}
+
+pub export fn main() callconv(.c) void {
+    if (ra8_time_init(k_blink_cpu_hz_at_reset) != k_ra8_ok) panicHalt();
+    if (ra8_board_led_init(k_ra8_board_led1) != k_ra8_ok) panicHalt();
+    ra8_isr_globals_enable();
+
+    const tick: *volatile u32 = &g_blink_tick;
+    while (true) {
+        if (ra8_board_led_toggle(k_ra8_board_led1) != k_ra8_ok) break;
+        tick.* += 1;
+        ra8_delay_ms(k_blink_half_period_ms);
+    }
+    panicHalt();
+}

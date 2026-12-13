@@ -31,6 +31,9 @@ include("${_d}/cmake/ra8_add_app.cmake")
 # port's ra8_ipif.h include. `USES netxduo` also links the on-chip Ethernet driver
 # (`netxduo_port_ra8_eth`); that driver is dead-stripped here because this app
 # names `nx_ether_driver_c6` to `nx_ip_create` instead.
+set(RA8_APP_EXTRA_ZIG_LIBS
+    "ra8_net_provision|${_d}/examples/ek_ra8d2/common/network_provision"
+)
 ra8_add_app(
   NAME c6_wifi_join
   THREADX_HEAP SDRAM
@@ -38,7 +41,6 @@ ra8_add_app(
   DESCRIPTION "Join the bench Wi-Fi over the ESP32-C6 and get an IP by DHCP"
   USES threadx netxduo esp_hosted
   LIBS ra8_board_ek_ra8d2 ra8_c6link ra8_wifi
-  EXTRA_SRCS "${_d}/examples/ek_ra8d2/common/network_provision/src/ra8_net_provision.c"
 )
 
 if(TARGET c6_wifi_join.elf)

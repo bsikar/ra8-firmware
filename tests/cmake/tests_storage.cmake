@@ -38,16 +38,18 @@ add_custom_target(
 # only the FAT driver -- no ra8_core_hal -> no ra8_time weak-extern).
 #
 # The UTF codec is Zig now (RA8FW-747) and comes from the ra8_fs archive.
-add_executable(
-  test_ra8_fs_exfat ${CMAKE_CURRENT_SOURCE_DIR}/host/src/exfat_fs_test.c
-)
+add_executable(test_ra8_fs_exfat ${CMAKE_CURRENT_SOURCE_DIR}/host/src/exfat_fs_test.c)
 add_dependencies(test_ra8_fs_exfat ra8_exfat_fixture)
 # The library lock left ra8_fs_fat_lock.c for the ra8_fs archive (RA8FW-724).
 target_link_libraries(test_ra8_fs_exfat PRIVATE ra8_zig::ra8_fs)
 target_compile_options(test_ra8_fs_exfat PRIVATE -Wall -Wextra)
 target_include_directories(
-  test_ra8_fs_exfat PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/support/inc ${FW_ROOT}/libs/ra8_fs/inc
-                            ${FW_ROOT}/libs/ra8_core/inc ${FW_ROOT}/soc/ra8/inc ${FW_ROOT}/libs/ra8_hal/inc
+  test_ra8_fs_exfat
+  PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/support/inc
+          ${FW_ROOT}/libs/ra8_fs/inc
+          ${FW_ROOT}/libs/ra8_core/inc
+          ${FW_ROOT}/soc/ra8/inc
+          ${FW_ROOT}/libs/ra8_hal/inc
 )
 target_compile_definitions(test_ra8_fs_exfat PRIVATE RA8_EXFAT_FIXTURE="${RA8_EXFAT_FIXTURE_IMG}")
 add_test(NAME test_ra8_fs_exfat COMMAND test_ra8_fs_exfat)
@@ -65,9 +67,7 @@ add_test(NAME test_ra8_fs_exfat COMMAND test_ra8_fs_exfat)
 # source glob for this library any more.
 include(${FW_ROOT}/cmake/zig_package.cmake)
 ra8_zig_package_dir(levelx _ra8_levelx_dir)
-file(GLOB RA8_LEVELX_NOR_STANDALONE CONFIGURE_DEPENDS
-     ${_ra8_levelx_dir}/common/src/lx_nor_*.c
-)
+file(GLOB RA8_LEVELX_NOR_STANDALONE CONFIGURE_DEPENDS ${_ra8_levelx_dir}/common/src/lx_nor_*.c)
 # Drop the upstream NOR simulator: this test supplies its own RAM NOR driver.
 list(
   FILTER
@@ -78,10 +78,8 @@ list(
 )
 add_executable(
   test_ra8_cache_store
-  ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_ra8_cache_store.c
-  ${RA8_LEVELX_NOR_STANDALONE}
-  ${CMAKE_CURRENT_SOURCE_DIR}/mocks/src/lx_nor_fake_ram.c
-  $<TARGET_OBJECTS:ra8_core_hal>
+  ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_ra8_cache_store.c ${RA8_LEVELX_NOR_STANDALONE}
+  ${CMAKE_CURRENT_SOURCE_DIR}/mocks/src/lx_nor_fake_ram.c $<TARGET_OBJECTS:ra8_core_hal>
 )
 set_target_properties(test_ra8_cache_store PROPERTIES LINKER_LANGUAGE CXX)
 target_link_libraries(test_ra8_cache_store PRIVATE ra8_zig::ra8_cache_store)
@@ -93,7 +91,8 @@ target_include_directories(
           ${FW_ROOT}/libs/ra8_cache_store/inc
           ${FW_ROOT}/libs/ra8_cache_store/src
           ${FW_ROOT}/libs/ra8_core/inc
-          ${FW_ROOT}/soc/ra8/inc ${FW_ROOT}/libs/ra8_hal/inc
+          ${FW_ROOT}/soc/ra8/inc
+          ${FW_ROOT}/libs/ra8_hal/inc
           ${FW_ROOT}/libs/ra8_mem/inc
           ${_ra8_levelx_dir}/common/inc
           ${CMAKE_CURRENT_SOURCE_DIR}/mocks/inc
@@ -124,10 +123,8 @@ ra8_add_zig_library(
 
 add_executable(
   test_lx_fs_backend
-  ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_lx_fs_backend.c
-  ${RA8_LEVELX_NOR_STANDALONE}
-  ${CMAKE_CURRENT_SOURCE_DIR}/mocks/src/lx_nor_fake_ram.c
-  $<TARGET_OBJECTS:ra8_core_hal>
+  ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_lx_fs_backend.c ${RA8_LEVELX_NOR_STANDALONE}
+  ${CMAKE_CURRENT_SOURCE_DIR}/mocks/src/lx_nor_fake_ram.c $<TARGET_OBJECTS:ra8_core_hal>
 )
 set_target_properties(test_lx_fs_backend PROPERTIES LINKER_LANGUAGE CXX)
 target_compile_definitions(test_lx_fs_backend PRIVATE LX_STANDALONE_ENABLE)
@@ -138,7 +135,8 @@ target_include_directories(
           ${FW_ROOT}/port/levelx/inc
           ${FW_ROOT}/libs/ra8_fs/inc
           ${FW_ROOT}/libs/ra8_core/inc
-          ${FW_ROOT}/soc/ra8/inc ${FW_ROOT}/libs/ra8_hal/inc
+          ${FW_ROOT}/soc/ra8/inc
+          ${FW_ROOT}/libs/ra8_hal/inc
           ${_ra8_levelx_dir}/common/inc
           ${CMAKE_CURRENT_SOURCE_DIR}/mocks/inc
 )
@@ -158,10 +156,8 @@ add_test(NAME test_lx_fs_backend COMMAND test_lx_fs_backend)
 # ---------------------------------------------------------------------------
 add_executable(
   test_lx_fs_vfs_e2e
-  ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_lx_fs_vfs_e2e.c
-  ${RA8_LEVELX_NOR_STANDALONE}
-  ${CMAKE_CURRENT_SOURCE_DIR}/mocks/src/lx_nor_fake_ram.c
-  $<TARGET_OBJECTS:ra8_core_hal>
+  ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_lx_fs_vfs_e2e.c ${RA8_LEVELX_NOR_STANDALONE}
+  ${CMAKE_CURRENT_SOURCE_DIR}/mocks/src/lx_nor_fake_ram.c $<TARGET_OBJECTS:ra8_core_hal>
 )
 set_target_properties(test_lx_fs_vfs_e2e PROPERTIES LINKER_LANGUAGE CXX)
 target_compile_definitions(test_lx_fs_vfs_e2e PRIVATE LX_STANDALONE_ENABLE)
@@ -175,7 +171,8 @@ target_include_directories(
           ${FW_ROOT}/libs/if/inc
           ${FW_ROOT}/libs/if_ra8_vfs/inc
           ${FW_ROOT}/libs/ra8_core/inc
-          ${FW_ROOT}/soc/ra8/inc ${FW_ROOT}/libs/ra8_hal/inc
+          ${FW_ROOT}/soc/ra8/inc
+          ${FW_ROOT}/libs/ra8_hal/inc
           ${_ra8_levelx_dir}/common/inc
           ${CMAKE_CURRENT_SOURCE_DIR}/mocks/inc
 )
@@ -194,9 +191,8 @@ add_test(NAME test_lx_fs_vfs_e2e COMMAND test_lx_fs_vfs_e2e)
 # it can carry the ra8_core_hal objects the Zig-backed chain resolves through.
 # ---------------------------------------------------------------------------
 add_executable(
-  test_vfs_port_demo_consumer
-  ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_vfs_port_demo_consumer.c
-  $<TARGET_OBJECTS:ra8_core_hal>
+  test_vfs_port_demo_consumer ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_vfs_port_demo_consumer.c
+                              $<TARGET_OBJECTS:ra8_core_hal>
 )
 set_target_properties(test_vfs_port_demo_consumer PROPERTIES LINKER_LANGUAGE CXX)
 target_compile_options(test_vfs_port_demo_consumer PRIVATE -Wall -Wextra)
@@ -208,7 +204,8 @@ target_include_directories(
           ${FW_ROOT}/libs/if/inc
           ${FW_ROOT}/libs/if_ra8_vfs/inc
           ${FW_ROOT}/libs/ra8_core/inc
-          ${FW_ROOT}/soc/ra8/inc ${FW_ROOT}/libs/ra8_hal/inc
+          ${FW_ROOT}/soc/ra8/inc
+          ${FW_ROOT}/libs/ra8_hal/inc
 )
 add_test(NAME test_vfs_port_demo_consumer COMMAND test_vfs_port_demo_consumer)
 
@@ -222,13 +219,28 @@ add_test(NAME test_vfs_port_demo_consumer COMMAND test_vfs_port_demo_consumer)
 # coverage filter), so they add no per-file coverage-floor obligation.
 # ---------------------------------------------------------------------------
 set(RCS_DEMO_DIR ${FW_ROOT}/examples/ek_ra8d2/hw_validated/hil/ra8_cache_store_demo)
+find_program(ZIG_EXECUTABLE NAMES zig)
+if(NOT ZIG_EXECUTABLE)
+  message(FATAL_ERROR "test_cache_store_demo: zig binary not found on PATH")
+endif()
+set(_rcs_demo_zig_dir "${CMAKE_CURRENT_BINARY_DIR}/zig/ra8_cache_store_demo")
+set(_rcs_demo_zig_obj "${_rcs_demo_zig_dir}/cache_store_demo.o")
+add_custom_command(
+  OUTPUT "${_rcs_demo_zig_obj}"
+  COMMAND ${CMAKE_COMMAND} -E make_directory "${_rcs_demo_zig_dir}"
+  COMMAND
+    ${ZIG_EXECUTABLE} build-obj -O Debug -fno-unwind-tables
+    "${RCS_DEMO_DIR}/src/cache_store_demo.zig" --cache-dir "${CMAKE_CURRENT_BINARY_DIR}/zig/.cache"
+    "-femit-bin=${_rcs_demo_zig_obj}"
+  DEPENDS "${RCS_DEMO_DIR}/src/cache_store_demo.zig" "${RCS_DEMO_DIR}/src/lx_nor_ram.zig"
+  COMMENT "Building Zig cache_store_demo + lx_nor_ram host object"
+  VERBATIM
+)
+set_source_files_properties("${_rcs_demo_zig_obj}" PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
 add_executable(
   test_cache_store_demo
-  ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_cache_store_demo.c
-  ${RCS_DEMO_DIR}/src/cache_store_demo.c
-  ${RCS_DEMO_DIR}/src/lx_nor_ram.c
-  ${RA8_LEVELX_NOR_STANDALONE}
-  $<TARGET_OBJECTS:ra8_core_hal>
+  ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_cache_store_demo.c ${_rcs_demo_zig_obj}
+  ${RA8_LEVELX_NOR_STANDALONE} $<TARGET_OBJECTS:ra8_core_hal>
 )
 set_target_properties(test_cache_store_demo PROPERTIES LINKER_LANGUAGE CXX)
 target_link_libraries(test_cache_store_demo PRIVATE ra8_zig::ra8_cache_store)
@@ -253,7 +265,8 @@ target_include_directories(
           # instead of a clang-diagnostic-error. The extra dirs are harmless to the
           # actual test build.
           ${FW_ROOT}/libs/ra8_core/inc
-          ${FW_ROOT}/soc/ra8/inc ${FW_ROOT}/libs/ra8_hal/inc
+          ${FW_ROOT}/soc/ra8/inc
+          ${FW_ROOT}/libs/ra8_hal/inc
           ${FW_ROOT}/libs/ra8_net_pal/inc
           ${FW_ROOT}/libs/ra8_modem_at/inc
           ${FW_ROOT}/libs/ra8_usb_pal/inc

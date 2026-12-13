@@ -364,6 +364,22 @@ pub const Context = struct {
     zig_optimize: std.lang.OptimizeMode = .ReleaseSmall,
 };
 
+fn zigAppObject(b: *std.Build, ctx: Context, rel_path: []const u8) std.Build.LazyPath {
+    const target = ctx.zig_target orelse @panic("ra8: the NS link needs the Arm Zig target");
+    const module = b.createModule(.{
+        .root_source_file = b.path(rel_path),
+        .target = target,
+        .optimize = ctx.zig_optimize,
+        .unwind_tables = .none,
+    });
+    const stem = std.fs.path.stem(std.fs.path.basename(rel_path));
+    const object = b.addObject(.{
+        .name = b.fmt("{s}_{s}", .{ ctx.image.name, stem }),
+        .root_module = module,
+    });
+    return object.getEmittedBin();
+}
+
 /// The `.ns_rot_header` record as a Zig object, built the way CMake's
 /// `ra8_ns_rot_header_object()` builds it.
 fn rotHeaderObject(b: *std.Build, ctx: Context) std.Build.LazyPath {
@@ -443,6 +459,10 @@ pub fn add(b: *std.Build, arm_step: *std.Build.Step, ctx: Context) void {
 
     var objects: std.ArrayList(std.Build.LazyPath) = .empty;
     for (units(b, ctx.app_dir, image)) |unit| {
+        if (std.mem.endsWith(u8, unit.path, ".zig")) {
+            objects.append(b.allocator, zigAppObject(b, ctx, unit.path)) catch @panic("OOM");
+            continue;
+        }
         const compile = b.addSystemCommand(&.{ctx.gcc});
         compile.addArgs(define_flags);
         compile.addArgs(compileFlags(b.allocator, ctx.global_compile_flags, ctx.warning_flags, unit));
@@ -555,6 +575,7 @@ pub fn appendCompileDbEntries(
     const system_dirs = systemIncludeDirs(b.allocator, image, ctx.middleware);
     const define_flags = defines(b.allocator, image, ctx.middleware, ctx.global_defines);
     for (units(b, ctx.app_dir, image)) |unit| {
+        if (std.mem.endsWith(u8, unit.path, ".zig")) continue;
         var flags: std.ArrayList([]const u8) = .empty;
         flags.appendSlice(b.allocator, define_flags) catch @panic("OOM");
         flags.appendSlice(b.allocator, compileFlags(b.allocator, ctx.global_compile_flags, ctx.warning_flags, unit)) catch @panic("OOM");

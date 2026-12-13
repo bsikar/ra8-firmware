@@ -39,7 +39,10 @@ test "archive-backed Rust apps suppress src/main.c while retaining board boot re
     const rs = rust_apps.rust_apps[0].cross;
     const c_peer = findCrossAppByName("ra8_box_pair_c") orelse return error.MissingPeerApp;
 
-    try std.testing.expect(sources.includesCMain(c_peer, true));
+    var c_main_probe = c_peer;
+    c_main_probe.zig_main = null;
+    try std.testing.expect(!sources.includesCMain(c_peer, true));
+    try std.testing.expect(sources.includesCMain(c_main_probe, true));
     try std.testing.expect(!sources.includesCMain(rs, false));
 
     const vector_table = sources.bootSourcePath(std.testing.allocator, rs, "vector_table.c", false);

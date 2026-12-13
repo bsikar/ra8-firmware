@@ -35,10 +35,8 @@ set(RA8_WIFI_INCLUDE_DIRS ${RA8_C6LINK_INCLUDE_DIRS} ${FW_ROOT}/libs/ra8_wifi/in
 # for real, with no hardware.
 add_executable(
   test_ra8_wifi_c6link
-  ${CMAKE_CURRENT_SOURCE_DIR}/wireless/src/test_ra8_wifi_c6link.c
-  ${RA8_C6LINK_TEST_MODEL}
-  ${RA8_C6LINK_SOURCES}
-  $<TARGET_OBJECTS:ra8_core_hal>
+  ${CMAKE_CURRENT_SOURCE_DIR}/wireless/src/test_ra8_wifi_c6link.c ${RA8_C6LINK_TEST_MODEL}
+  ${RA8_C6LINK_SOURCES} $<TARGET_OBJECTS:ra8_core_hal>
 )
 set_target_properties(test_ra8_wifi_c6link PROPERTIES LINKER_LANGUAGE CXX)
 # The facade and the c6 backend are both in the Zig archive now, and this
@@ -58,9 +56,10 @@ add_test(NAME test_ra8_wifi_c6link COMMAND test_ra8_wifi_c6link)
 # include directory. Same "example core on the host" shape as
 # test_cache_store_demo.
 set(RA8_WIFI_APP_DIR ${FW_ROOT}/examples/ek_ra8d2/hw_validated/c6/wifi_hal_join)
+_ra8_test_zig_object(${RA8_WIFI_APP_DIR}/src/wifi_hal_core.zig _wifi_hal_core_obj)
 add_executable(
   test_app_wifi_hal_join ${CMAKE_CURRENT_SOURCE_DIR}/mocks/src/test_app_wifi_hal_join.c
-                         ${RA8_WIFI_APP_DIR}/src/wifi_hal_core.c $<TARGET_OBJECTS:ra8_core_hal>
+                         ${_wifi_hal_core_obj} $<TARGET_OBJECTS:ra8_core_hal>
 )
 set_target_properties(test_app_wifi_hal_join PROPERTIES LINKER_LANGUAGE CXX)
 # Same reason as above: the facade now arrives as ra8_zig::ra8_wifi.
