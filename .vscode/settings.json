@@ -1,9 +1,8 @@
 {
   "C_Cpp.intelliSenseEngine": "disabled",
-  "cmake.buildBeforeRun": false,
-  "cmake.configureOnOpen": false,
-  "cmake.copyCompileCommands": "${workspaceFolder}/compile_commands.json",
-  "cmake.useCMakePresets": "always",
+  "clangd.arguments": [
+    "--compile-commands-dir=${workspaceFolder}/zig-out/analysis"
+  ],
   "editor.formatOnSave": true,
   "editor.rulers": [100],
   "files.insertFinalNewline": true,

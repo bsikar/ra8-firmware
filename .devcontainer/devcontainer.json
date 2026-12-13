@@ -11,9 +11,9 @@
       "settings": {
         "C_Cpp.intelliSenseEngine": "disabled",
         "clangd.path": "/usr/bin/clangd-18",
-        "cmake.copyCompileCommands": "/workspace/compile_commands.json",
-        "cmake.useCMakePresets": "always",
-        "cmake.configureOnOpen": false,
+        "clangd.arguments": [
+          "--compile-commands-dir=/workspace/zig-out/analysis"
+        ],
         "files.trimTrailingWhitespace": true,
         "files.insertFinalNewline": true,
         "editor.formatOnSave": true,
@@ -23,9 +23,8 @@
       },
       "extensions": [
         "llvm-vs-code-extensions.vscode-clangd",
+        "ziglang.vscode-zig",
         "marus25.cortex-debug",
-        "ms-vscode.cmake-tools",
-        "twxs.cmake",
         "skellock.just",
         "vadimcn.vscode-lldb",
         "eamodio.gitlens",

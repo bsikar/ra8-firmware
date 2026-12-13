@@ -41,3 +41,7 @@ atlas-parity:
 # queued as follow-up slices.
 regen-drift:
     bash scripts/checks/check_regen_drift.sh
+
+# RA8FW-1503: reject new CMake files and non-shrinking CMake edits outside deletions
+cmake-freeze base="origin/dev" head="HEAD":
+    python3 scripts/checks/check_cmake_freeze.py --base "{{ base }}" --head "{{ head }}"

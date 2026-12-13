@@ -1,8 +1,8 @@
 {
   "recommendations": [
     "llvm-vs-code-extensions.vscode-clangd",
+    "ziglang.vscode-zig",
     "marus25.cortex-debug",
-    "ms-vscode.cmake-tools",
     "skellock.just",
     "vadimcn.vscode-lldb"
   ]

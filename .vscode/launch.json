@@ -7,11 +7,11 @@
       "request": "launch",
       "servertype": "openocd",
       "cwd": "${workspaceFolder}",
-      "executable": "${command:cmake.launchTargetPath}",
+      "executable": "${workspaceFolder}/zig-out/arm/${input:firmwareApp}.elf",
       "configFiles": [
         "${workspaceFolder}/scripts/dev/openocd/ek-ra8d2.cfg"
       ],
-      "preLaunchTask": "RA8: prepare selected firmware",
+      "preLaunchTask": "RA8: build firmware app (zig build arm)",
       "runToEntryPoint": "main",
       "showDevDebugOutput": "none"
     },
@@ -21,19 +21,18 @@
       "request": "launch",
       "program": "${workspaceFolder}/tools/ra8_emulator/zig-out/bin/ra8_emulator",
       "args": [
-        "${command:cmake.launchTargetPath}"
+        "${workspaceFolder}/zig-out/arm/${input:firmwareApp}.elf"
       ],
       "cwd": "${workspaceFolder}",
       "preLaunchTask": "RA8: prepare emulator session"
-    },
+    }
+  ],
+  "inputs": [
     {
-      "name": "RA8: native host target (LLDB)",
-      "type": "lldb",
-      "request": "launch",
-      "program": "${command:cmake.launchTargetPath}",
-      "args": [],
-      "cwd": "${workspaceFolder}",
-      "preLaunchTask": "RA8: build selected CMake target"
+      "id": "firmwareApp",
+      "type": "promptString",
+      "description": "Firmware application name under zig-out/arm/",
+      "default": "blink"
     }
   ]
 }
