@@ -38,6 +38,8 @@ const special_tests = @import("zig_host/special_tests.zig");
 const usb_tests = @import("zig_host/usb_tests.zig");
 const misc_part1_a = @import("zig_host/misc_part1_a_tests.zig");
 const misc_part1_b = @import("zig_host/misc_part1_b_tests.zig");
+const misc_part2_a = @import("zig_host/misc_part2_a_tests.zig");
+const misc_part2_b = @import("zig_host/misc_part2_b_tests.zig");
 const special_wireless_cxx = @import("zig_host/special_wireless_cxx.zig");
 const wireless_net_tests = @import("zig_host/wireless_net_tests.zig");
 const test_catalog = @import("zig_host/test_catalog.zig");
@@ -143,6 +145,8 @@ pub fn build(b: *std.Build) void {
     _ = wireless_net_tests.wireWirelessNetSuites(b, special_ctx);
     _ = misc_part1_a.wireMiscPart1A(b, special_ctx);
     _ = misc_part1_b.wireMiscPart1B(b, special_ctx);
+    _ = misc_part2_a.wireMiscPart2A(b, special_ctx);
+    _ = misc_part2_b.wireMiscPart2B(b, special_ctx);
     _ = special_wireless_cxx.wireWirelessAndCxx(b, special_ctx);
     _ = shared_libs_reflow_tests.wireReflowTests(b, special_ctx);
     _ = shared_libs_book_comic_tests.wireBookComicAndMiscTests(b, special_ctx);

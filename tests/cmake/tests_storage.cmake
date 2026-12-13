@@ -43,6 +43,7 @@ list(
   REGEX
   ".*/lx_nor_flash_simulator\\.c$"
 )
+if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_ra8_cache_store.c)
 add_executable(
   test_ra8_cache_store
   ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_ra8_cache_store.c
@@ -66,6 +67,7 @@ target_include_directories(
           ${CMAKE_CURRENT_SOURCE_DIR}/mocks/inc
 )
 add_test(NAME test_ra8_cache_store COMMAND test_ra8_cache_store)
+endif()
 
 # ---------------------------------------------------------------------------
 # test_lx_fs_backend: the LevelX -> ra8_fs block-device backend that the
@@ -89,6 +91,7 @@ ra8_add_zig_library(
   -Dlevelx-root=${_ra8_levelx_dir}
 )
 
+if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_lx_fs_backend.c)
 add_executable(
   test_lx_fs_backend
   ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_lx_fs_backend.c
@@ -111,6 +114,7 @@ target_include_directories(
 )
 target_link_libraries(test_lx_fs_backend PRIVATE ra8_zig::ra8_lx_fs_backend ra8_zig::lx_nor_fake_ram)
 add_test(NAME test_lx_fs_backend COMMAND test_lx_fs_backend)
+endif()
 
 # ---------------------------------------------------------------------------
 # test_lx_fs_vfs_e2e: the full on-device storage path in one binary -- RAM NOR
@@ -123,6 +127,7 @@ add_test(NAME test_lx_fs_backend COMMAND test_lx_fs_backend)
 # reader binds. LevelX and the fake driver put it outside the ra8_add_test()
 # auto-glob.
 # ---------------------------------------------------------------------------
+if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_lx_fs_vfs_e2e.c)
 add_executable(
   test_lx_fs_vfs_e2e
   ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_lx_fs_vfs_e2e.c
@@ -148,6 +153,7 @@ target_include_directories(
 )
 target_link_libraries(test_lx_fs_vfs_e2e PRIVATE ra8_zig::ra8_lx_fs_backend ra8_zig::lx_nor_fake_ram)
 add_test(NAME test_lx_fs_vfs_e2e COMMAND test_lx_fs_vfs_e2e)
+endif()
 
 # ---------------------------------------------------------------------------
 # test_vfs_port_demo_consumer: the vfs_port_demo example's binding legs on the
@@ -160,6 +166,7 @@ add_test(NAME test_lx_fs_vfs_e2e COMMAND test_lx_fs_vfs_e2e)
 # purpose: it is the binding recipe. Registered by hand like the e2e above so
 # it can carry the ra8_core_hal objects the Zig-backed chain resolves through.
 # ---------------------------------------------------------------------------
+if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_vfs_port_demo_consumer.c)
 add_executable(
   test_vfs_port_demo_consumer ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_vfs_port_demo_consumer.c
                               $<TARGET_OBJECTS:ra8_core_hal>
@@ -178,6 +185,7 @@ target_include_directories(
           ${FW_ROOT}/libs/ra8_hal/inc
 )
 add_test(NAME test_vfs_port_demo_consumer COMMAND test_vfs_port_demo_consumer)
+endif()
 
 # ---------------------------------------------------------------------------
 # test_cache_store_demo: the ra8_cache_store_demo example core on the host.
@@ -188,6 +196,7 @@ add_test(NAME test_vfs_port_demo_consumer COMMAND test_vfs_port_demo_consumer)
 # ra8_err / ra8_check. The example sources live under examples/ (outside the
 # coverage filter), so they add no per-file coverage-floor obligation.
 # ---------------------------------------------------------------------------
+if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_cache_store_demo.c)
 set(RCS_DEMO_DIR ${FW_ROOT}/examples/ek_ra8d2/hw_validated/hil/ra8_cache_store_demo)
 find_program(ZIG_EXECUTABLE NAMES zig)
 if(NOT ZIG_EXECUTABLE)
@@ -282,3 +291,4 @@ target_include_directories(
           ${FW_ROOT}/libs/ra8_secure_app/inc
 )
 add_test(NAME test_cache_store_demo COMMAND test_cache_store_demo)
+endif()
