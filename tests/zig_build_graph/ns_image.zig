@@ -44,6 +44,7 @@
 //! `compile_commands.json` and `build.ninja`, not read off the listfiles.
 
 const std = @import("std");
+const app_zig_source = @import("app_zig_source.zig");
 const middleware_mod = @import("middleware.zig");
 const pkg_path = @import("pkg_path.zig");
 const ns_linker_script = @import("ns_linker_script.zig");
@@ -81,6 +82,9 @@ pub const NsImage = struct {
     /// one by one. Never globbed: a glob of `libs/ra8_hal/src` would build a
     /// second 200-TU image.
     private_sources: []const []const u8,
+    /// First-party Zig bridge sources built with `translate-c` over this
+    /// image's own include and define set.
+    zig_sources: []const []const u8 = &.{},
     vendored: []const VendoredSet,
     /// `target_compile_definitions(... PRIVATE ...)` on this target.
     defines: []const []const u8,
@@ -454,6 +458,21 @@ pub fn add(b: *std.Build, arm_step: *std.Build.Step, ctx: Context) void {
         objects.append(b.allocator, compile.addOutputFileArg(object_name)) catch @panic("OOM");
     }
     objects.insert(b.allocator, image.app_sources.len, rotHeaderObject(b, ctx)) catch @panic("OOM");
+    for (image.zig_sources) |source| {
+        const zig_target = ctx.zig_target orelse @panic("ra8: the NS link needs the Arm Zig target");
+        objects.append(b.allocator, app_zig_source.build(
+            b,
+            image.name,
+            source,
+            zig_target,
+            ctx.zig_optimize,
+            ctx.gcc,
+            include_dirs,
+            ctx.middleware.public_system_include_dirs,
+            system_dirs,
+            define_flags,
+        )) catch @panic("OOM");
+    }
 
     const link = b.addSystemCommand(&.{ctx.gcc});
     link.addArgs(ctx.global_link_flags);

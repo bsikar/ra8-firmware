@@ -490,14 +490,19 @@ def _main_color(argv: list[str]) -> int:
 
 
 def _main_realbook(argv: list[str]) -> int:
-    if len(argv) != 4:  # noqa: PLR2004 -- --realbook SRC_DIR OUT_HEADER
-        sys.stderr.write("usage: rabook_parity_gen.py --realbook SRC_DIR OUT_HEADER\n")
+    if len(argv) != 4:  # noqa: PLR2004 -- --realbook SRC_DIR OUT_DIR_OR_HEADER
+        sys.stderr.write("usage: rabook_parity_gen.py --realbook SRC_DIR OUT_DIR\n")
         return 2
     src_dir = Path(argv[2])
     out = Path(argv[3])
     epub_bytes = _build_epub(src_dir)
     golden_noimg = _compile_desktop(epub_bytes, no_images=True)
-    out.write_text(_render_realbook(epub_bytes, golden_noimg), encoding="ascii")
+    if out.suffix == ".h":
+        out.write_text(_render_realbook(epub_bytes, golden_noimg), encoding="ascii")
+    else:
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "realbook.epub").write_bytes(epub_bytes)
+        (out / "realbook_golden_noimg.rabook").write_bytes(golden_noimg)
     sys.stdout.write(
         f"{out}: {len(epub_bytes)} B epub -> {len(golden_noimg)} B --no-images golden blob\n"
     )
@@ -533,7 +538,13 @@ def main(argv: list[str]) -> int:
     epub_bytes = _build_epub(src_dir)
     golden = _compile_desktop(epub_bytes)
     golden_noimg = _compile_desktop(epub_bytes, no_images=True)
-    out.write_text(_render(epub_bytes, golden, golden_noimg), encoding="ascii")
+    if out.suffix == ".h":
+        out.write_text(_render(epub_bytes, golden, golden_noimg), encoding="ascii")
+    else:
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "parity.epub").write_bytes(epub_bytes)
+        (out / "parity_golden.rabook").write_bytes(golden)
+        (out / "parity_golden_noimg.rabook").write_bytes(golden_noimg)
     sys.stdout.write(
         f"{out}: {len(epub_bytes)} B epub -> {len(golden)} B golden blob "
         f"(+{len(golden_noimg)} B --no-images golden)\n"

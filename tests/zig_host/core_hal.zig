@@ -30,14 +30,9 @@ const first_party_globs = [_]SourceGlob{
     .{ .root = "../apps/shared_libs/compress/src" },
     .{ .root = "../libs/ra8_mem/src" },
     .{ .root = "../apps/shared_libs/book/src" },
-    .{ .root = "../apps/shared_libs/rabook_compile/src" },
-    .{ .root = "../apps/shared_libs/rabook_import/src" },
-    .{ .root = "../libs/ra8_nsc/src" },
     .{ .root = "../apps/shared_libs/epub/src" },
-    .{ .root = "../apps/shared_libs/comic/src" },
     .{
         .root = "../apps/shared_libs/unarch/src",
-        .exclude = &.{"unarch_xz_fixture_stub.c"},
     },
     .{ .root = "../apps/shared_libs/zoom/src" },
     .{
@@ -67,19 +62,6 @@ const first_party_globs = [_]SourceGlob{
 /// `mocks/src/ra8_fake_mmap.c` is intentionally omitted here and compiled as
 /// `fake_mmap_obj` so its load-time constructor always links into executables.
 const explicit_first_party_sources = [_][]const u8{
-    "../port/threadx/src/cortex_m85/tx_systick_retune.c",
-    "../port/esp-hosted/src/ra8_esp_hosted_fmt.c",
-    "../port/esp-hosted/src/ra8_esp_hosted_gpio.c",
-    "../port/esp-hosted/src/ra8_esp_hosted_gpio_edge.c",
-    "../port/esp-hosted/src/ra8_esp_hosted_log.c",
-    "../port/esp-hosted/src/ra8_esp_hosted_osi.c",
-    "../port/esp-hosted/src/ra8_esp_hosted_osi_absent.c",
-    "../port/esp-hosted/src/ra8_esp_hosted_pins.c",
-    "../port/esp-hosted/src/ra8_esp_hosted_port.c",
-    "../port/esp-hosted/src/ra8_esp_hosted_rtos.c",
-    "../port/esp-hosted/src/ra8_esp_hosted_rtos_pool.c",
-    "../port/esp-hosted/src/ra8_esp_hosted_rtos_sync.c",
-    "../port/esp-hosted/src/ra8_esp_hosted_spi.c",
     "mocks/src/ra8_fake_irq.c",
     "mocks/src/ra8_fake_dma.c",
     "mocks/src/ra8_fake_time.c",
@@ -99,6 +81,7 @@ const xz_third_party_sources = [_][]const u8{
 pub const CoreHalBundle = struct {
     lib: *std.Build.Step.Compile,
     fake_mmap_obj: *std.Build.Step.Compile,
+    fixture_objs: [4]*std.Build.Step.Compile,
     zig_archives: zig_libs.ZigArchives,
     esp_hosted: *std.Build.Dependency,
     protobuf_c: *std.Build.Dependency,
@@ -208,9 +191,29 @@ pub const CoreHalBundle = struct {
             .root_module = mmap_mod,
         });
 
+        const fixture_specs = [_]struct { name: []const u8, path: []const u8 }{
+            .{ .name = "ahem_fixture", .path = "fixtures/ahem_fixture.zig" },
+            .{ .name = "unarch_xz_fixture", .path = "../apps/shared_libs/unarch/tests/unarch_xz_fixture.zig" },
+            .{ .name = "rabook_parity_fixtures", .path = "../apps/shared_libs/rabook_compile/tests/rabook_parity_fixtures.zig" },
+            .{ .name = "mg_page_fixture", .path = "../examples/ek_ra8d2/hw_pending/ereader_manga/fixtures/mg_page_fixture.zig" },
+        };
+        var fixture_objs: [4]*std.Build.Step.Compile = undefined;
+        for (fixture_specs, 0..) |spec, idx| {
+            const fmod = b.createModule(.{
+                .root_source_file = b.path(spec.path),
+                .target = target,
+                .optimize = .ReleaseSafe,
+            });
+            fixture_objs[idx] = b.addObject(.{
+                .name = spec.name,
+                .root_module = fmod,
+            });
+        }
+
         return .{
             .lib = lib,
             .fake_mmap_obj = fake_mmap_obj,
+            .fixture_objs = fixture_objs,
             .zig_archives = archives,
             .esp_hosted = esp_hosted,
             .protobuf_c = protobuf_c,
@@ -225,6 +228,7 @@ pub const CoreHalBundle = struct {
         target: std.Build.ResolvedTarget,
     ) void {
         exe.root_module.addObject(self.fake_mmap_obj);
+        for (self.fixture_objs) |fobj| exe.root_module.addObject(fobj);
         exe.root_module.linkLibrary(self.lib);
         self.zig_archives.linkAll(exe.root_module);
         exe.root_module.linkSystemLibrary("m", .{});

@@ -110,10 +110,21 @@ add_test(NAME test_ra8_cache_store COMMAND test_ra8_cache_store)
 # by hand (vendored LevelX + the fake driver put it outside the ra8_add_test()
 # auto-glob).
 # ---------------------------------------------------------------------------
+ra8_add_zig_library(
+  NAME
+  ra8_lx_fs_backend
+  ZIG_ROOT
+  ${FW_ROOT}/port/levelx
+  LIBRARY_NAME
+  ra8_lx_fs_backend
+  ZIG_OPTIONS
+  -Dstandalone=true
+  -Dlevelx-root=${_ra8_levelx_dir}
+)
+
 add_executable(
   test_lx_fs_backend
   ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_lx_fs_backend.c
-  ${FW_ROOT}/port/levelx/src/lx_fs_backend.c
   ${RA8_LEVELX_NOR_STANDALONE}
   ${CMAKE_CURRENT_SOURCE_DIR}/mocks/src/lx_nor_fake_ram.c
   $<TARGET_OBJECTS:ra8_core_hal>
@@ -131,6 +142,7 @@ target_include_directories(
           ${_ra8_levelx_dir}/common/inc
           ${CMAKE_CURRENT_SOURCE_DIR}/mocks/inc
 )
+target_link_libraries(test_lx_fs_backend PRIVATE ra8_zig::ra8_lx_fs_backend)
 add_test(NAME test_lx_fs_backend COMMAND test_lx_fs_backend)
 
 # ---------------------------------------------------------------------------
@@ -147,7 +159,6 @@ add_test(NAME test_lx_fs_backend COMMAND test_lx_fs_backend)
 add_executable(
   test_lx_fs_vfs_e2e
   ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_lx_fs_vfs_e2e.c
-  ${FW_ROOT}/port/levelx/src/lx_fs_backend.c
   ${RA8_LEVELX_NOR_STANDALONE}
   ${CMAKE_CURRENT_SOURCE_DIR}/mocks/src/lx_nor_fake_ram.c
   $<TARGET_OBJECTS:ra8_core_hal>
@@ -168,6 +179,7 @@ target_include_directories(
           ${_ra8_levelx_dir}/common/inc
           ${CMAKE_CURRENT_SOURCE_DIR}/mocks/inc
 )
+target_link_libraries(test_lx_fs_vfs_e2e PRIVATE ra8_zig::ra8_lx_fs_backend)
 add_test(NAME test_lx_fs_vfs_e2e COMMAND test_lx_fs_vfs_e2e)
 
 # ---------------------------------------------------------------------------

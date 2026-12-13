@@ -28,14 +28,9 @@ add_library(
   ${COMPRESS_SOURCES}
   ${RA8_MEM_SOURCES}
   ${BOOK_SOURCES}
-  ${RABOOK_COMPILE_SOURCES}
-  ${RABOOK_COMPILE_CPP_SOURCES}
-  ${RABOOK_IMPORT_SOURCES}
   ${RA8_WIDGET_SOURCES}
-  ${RA8_NSC_SOURCES}
   ${EPUB_C_SOURCES}
   ${EPUB_CPP_SOURCES}
-  ${COMIC_SOURCES}
   ${UNARCH_SOURCES}
   ${ZOOM_SOURCES}
   ${REFLOW_C_SOURCES}
@@ -45,29 +40,12 @@ add_library(
   ${RA8_WEBP_THIRD_PARTY}
   ${RA8_BOARD_EK_RA8D2_SOURCES}
   ${RA8_DFU_SOURCES}
-  # ThreadX SysTick retune. Lives under port/threadx (not
-  # libs/), so it is not caught by the libs/ globs above -- add it by
-  # hand. Its SYST_RVR/CVR writes compile out under RA8_OFF_TARGET,
-  # so the host build exercises only the clock-query + reload arithmetic.
-  ${FW_ROOT}/port/threadx/src/cortex_m85/tx_systick_retune.c
   # esp-hosted RA8 + ThreadX port (piece 1b). Lives under port/esp-hosted
   # (not libs/), so the libs/ globs above do not catch it -- list it by
   # hand. Every TU here is host-testable: the ThreadX calls go through the
   # recording shim in port/esp-hosted/tests/inc under
   # RA8_OFF_TARGET, and the SPI and GPIO slices take their bus and pin
   # interfaces through injectable seams.
-  ${FW_ROOT}/port/esp-hosted/src/ra8_esp_hosted_fmt.c
-  ${FW_ROOT}/port/esp-hosted/src/ra8_esp_hosted_gpio.c
-  ${FW_ROOT}/port/esp-hosted/src/ra8_esp_hosted_gpio_edge.c
-  ${FW_ROOT}/port/esp-hosted/src/ra8_esp_hosted_log.c
-  ${FW_ROOT}/port/esp-hosted/src/ra8_esp_hosted_osi.c
-  ${FW_ROOT}/port/esp-hosted/src/ra8_esp_hosted_osi_absent.c
-  ${FW_ROOT}/port/esp-hosted/src/ra8_esp_hosted_pins.c
-  ${FW_ROOT}/port/esp-hosted/src/ra8_esp_hosted_port.c
-  ${FW_ROOT}/port/esp-hosted/src/ra8_esp_hosted_rtos.c
-  ${FW_ROOT}/port/esp-hosted/src/ra8_esp_hosted_rtos_pool.c
-  ${FW_ROOT}/port/esp-hosted/src/ra8_esp_hosted_rtos_sync.c
-  ${FW_ROOT}/port/esp-hosted/src/ra8_esp_hosted_spi.c
   ${CMAKE_CURRENT_SOURCE_DIR}/mocks/src/ra8_fake_mmap.c
   ${CMAKE_CURRENT_SOURCE_DIR}/mocks/src/ra8_fake_irq.c
   ${CMAKE_CURRENT_SOURCE_DIR}/mocks/src/ra8_fake_dma.c

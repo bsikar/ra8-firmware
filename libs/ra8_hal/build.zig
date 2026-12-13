@@ -26,6 +26,10 @@ pub fn build(b: *std.Build) void {
     // the former C emitter ra8_ofs.c is deleted, so there is no flip option.
     const options = b.addOptions();
     options.addOption(bool, "periph_ns_alias", ns_alias);
+    const off_target = b.option(bool, "off_target", "Use host stubs/shadows for guarded HAL paths") orelse (target.result.os.tag != .freestanding);
+    const insecure_stub_crypto = b.option(bool, "insecure_stub_crypto", "Enable insecure dev/eval RSIP stubs; never for production") orelse false;
+    options.addOption(bool, "off_target", off_target);
+    options.addOption(bool, "insecure_stub_crypto", insecure_stub_crypto);
     // RA8FW-845 step 2: per-app OFS1 overrides. An app that used to pass
     // BSP_CFG_OPTION_SETTING_OFS1(_SEC) through target_compile_definitions
     // (bkup_survival_demo: 0xFFFFFFF0 so LVD0 reset enables VBATT backup)
@@ -49,6 +53,8 @@ pub fn build(b: *std.Build) void {
         };
     options.addOption(u32, "ofs1", ofs1_val);
     options.addOption(u32, "ofs1_sec", ofs1_sec_val);
+    const dlm_opt_in = b.option(bool, "dlm_lockdown_opt_in", "Enable DLM debug-port lockdown opt-in") orelse false;
+    options.addOption(bool, "dlm_lockdown_opt_in", dlm_opt_in);
     const options_module = options.createModule();
     // No unwind tables in a freestanding archive, as in ra8_core's: an
     // .ARM.exidx entry names __aeabi_unwind_cpp_pr0, which a -nostdlib CPU1
@@ -72,7 +78,7 @@ pub fn build(b: *std.Build) void {
     // the members an image references. Zig merges an object's string
     // literals into one .rodata.str1.1 that --gc-sections cannot split, so a
     // single shared object would carry every unit's log strings.
-    const abi_units = [_][]const u8{ "ofs_words", "eth", "canfd", "layer3_switch", "icu", "iwdt", "npu_quant", "glcdc_gamma", "elc", "epaper_devinfo", "eth_coma", "bscan", "eth_mfwd", "fuelgauge", "sram_security", "bkup_security", "lpm_graphics", "lpm_ulpt", "i3c_i2c_peripheral", "ether_phy", "mpc", "doc", "cac", "epaper_geom", "pwr", "sau", "ethosu_shim", "crc", "mipi_phy_ops", "spi_b_dma", "tsn", "acmphs", "sci_spi", "canfd_timing", "dotf_power", "usb_pvnd", "canfd_afl", "cgc_eswclk", "dac_b", "usb_pprn", "canfd_frame", "dtc", "eth_gptp", "etha_tas", "etha_stats", "sci_dma_isr", "ceu_init_regs", "usb_pmsc_scsi", "pdm", "spi_b_target", "ulpt", "poeg", "bkup_tamper", "bkup", "glcdc_layer", "ssie_stream", "ipc_sem_ring", "sdramc", "adc_selfdiag", "cache", "usb_paud", "eth_link", "smbus", "usb_cdc", "lvd_events", "mipi_csi_irq", "mipi_dsi_cmd", "mipi_csi_status", "mipi_csi_config", "mipi_csi_info", "mipi_csi_lifecycle", "mipi_dsi_lanes", "mipi_dsi_lifecycle", "mipi_dsi_status", "mipi_dsi_video", "mipi_dsi_dispatch", "fpu_probe", "mipi_dsi_command", "i3c_i2c_control", "i2c_status", "i2c_clock", "mstp_ids", "mstp", "isr_globals", "i2c_config", "exit_stop", "forwarders", "dma", "usb_phid", "lvd_runtime", "rmac_phy", "rmac_mgmt", "dmac", "eth_gwca_queue", "reset", "sci_lin", "usb_host_bulk", "flash_irq", "usb_pmsc", "ble", "gpio_pins", "isr", "rmac_phy_drv", "gpio", "dual_core", "i2c_target", "usb_hhub", "usb_composite", "vreg", "rsip_devsec", "rsip_protected", "touch", "sdcard", "lpm", "cnecc", "lvd", "sram", "pdg", "agt", "gpt", "flash_arc", "flash_ctl", "flash_cfgset", "etha_cfg", "etha_irq", "etha_cbs", "etha_life", "i3c_ctl", "i3c_life", "i3c_ccc", "i3c_xfer", "i3c_compat", "i3c_ibi", "dotf_status", "dotf_handler", "dotf_state", "dotf_life", "dotf_region", "dotf_ctrl", "dotf_key", "eth_gwca_events", "eth_gwca_mode", "eth_gwca_bringup", "eth_gwca_life", "rtc_events", "rtc_stop", "rtc_calendar", "rtc_init", "eth_gwca_rx", "eth_gwca_recv", "eth_gwca_send", "eth_gwca_open", "canfd_events", "canfd_ctrl", "canfd_filter", "canfd_mode", "canfd_init", "xspi_events", "xspi_xip", "xspi_reset", "xspi_init", "xspi_cmd", "xspi_read", "xspi_program", "i2c_xfer", "wdt_ofs", "wdt_timing", "wdt_subs", "wdt_ctrl", "spi_b_clock", "spi_b_events", "spi_b_setup", "spi_b_xfer", "sci_cfg", "sci_ctl" };
+    const abi_units = [_][]const u8{ "ofs_words", "eth", "canfd", "layer3_switch", "icu", "iwdt", "npu_quant", "glcdc_gamma", "elc", "epaper_devinfo", "eth_coma", "bscan", "eth_mfwd", "fuelgauge", "sram_security", "bkup_security", "lpm_graphics", "lpm_ulpt", "i3c_i2c_peripheral", "ether_phy", "mpc", "doc", "cac", "epaper_geom", "pwr", "sau", "ethosu_shim", "crc", "mipi_phy_ops", "spi_b_dma", "tsn", "acmphs", "sci_spi", "canfd_timing", "dotf_power", "usb_pvnd", "canfd_afl", "cgc_eswclk", "dac_b", "usb_pprn", "canfd_frame", "dtc", "eth_gptp", "etha_tas", "etha_stats", "sci_dma_isr", "ceu_init_regs", "usb_pmsc_scsi", "pdm", "spi_b_target", "ulpt", "poeg", "bkup_tamper", "bkup", "glcdc_layer", "ssie_stream", "ipc_sem_ring", "sdramc", "adc_selfdiag", "cache", "usb_paud", "eth_link", "smbus", "usb_cdc", "lvd_events", "mipi_csi_irq", "mipi_dsi_cmd", "mipi_csi_status", "mipi_csi_config", "mipi_csi_info", "mipi_csi_lifecycle", "mipi_dsi_lanes", "mipi_dsi_lifecycle", "mipi_dsi_status", "mipi_dsi_video", "mipi_dsi_dispatch", "fpu_probe", "mipi_dsi_command", "i3c_i2c_control", "i2c_status", "i2c_clock", "mstp_ids", "mstp", "isr_globals", "i2c_config", "exit_stop", "forwarders", "dma", "usb_phid", "lvd_runtime", "rmac_phy", "rmac_mgmt", "dmac", "eth_gwca_queue", "reset", "sci_lin", "usb_host_bulk", "flash_irq", "usb_pmsc", "ble", "gpio_pins", "isr", "rmac_phy_drv", "gpio", "dual_core", "i2c_target", "usb_hhub", "usb_composite", "vreg", "rsip_devsec", "rsip_protected", "touch", "sdcard", "lpm", "cnecc", "lvd", "sram", "pdg", "agt", "gpt", "flash_arc", "flash_ctl", "flash_cfgset", "etha_cfg", "etha_irq", "etha_cbs", "etha_life", "i3c_ctl", "i3c_life", "i3c_ccc", "i3c_xfer", "i3c_compat", "i3c_ibi", "dotf_status", "dotf_handler", "dotf_state", "dotf_life", "dotf_region", "dotf_ctrl", "dotf_key", "eth_gwca_events", "eth_gwca_mode", "eth_gwca_bringup", "eth_gwca_life", "rtc_events", "rtc_stop", "rtc_calendar", "rtc_init", "eth_gwca_rx", "eth_gwca_recv", "eth_gwca_send", "eth_gwca_open", "canfd_events", "canfd_ctrl", "canfd_filter", "canfd_mode", "canfd_init", "xspi_events", "xspi_xip", "xspi_reset", "xspi_init", "xspi_cmd", "xspi_read", "xspi_program", "i2c_xfer", "wdt_ofs", "wdt_timing", "wdt_subs", "wdt_ctrl", "spi_b_clock", "spi_b_events", "spi_b_setup", "spi_b_xfer", "sci_cfg", "sci_ctl", "drw", "drw_draw", "drw_mve", "drw_mve_blit", "cgc", "adc", "dlm", "npu", "npu_loader", "sdhi", "flash", "eth_core", "rmac", "glcdc", "mipi_phy", "mipi_phy_timing", "epaper", "sci", "i3c_i2c", "ssie", "ipc", "ceu", "vin", "rsip", "rsip_cipher", "rsip_asym", "rsip_ecc", "rsip_rsa", "rsip_key_injection", "cgc_usb", "usb_core", "usb_phy", "usb_device", "usb_xfer", "usb_irq", "usb_host_ctrl", "usb_hhid", "usb_hcdc", "usb_hcdc_ecm", "usb_hmsc", "usb_hmsc_enum", "usb_haud" };
     for (abi_units) |unit| {
         const object = b.addObject(.{
             .name = b.fmt("ra8_hal_{s}", .{unit}),
@@ -98,6 +104,7 @@ pub fn build(b: *std.Build) void {
     const test_step = b.step("test", "Run Zig ra8_hal tests");
     const units = [_]struct { name: []const u8, source: []const u8, root: []const u8 }{
         .{ .name = "ofs_words", .source = "src/ofs_words_abi.zig", .root = "tests/ofs_words_test.zig" },
+        .{ .name = "eth", .source = "src/internal/eth.zig", .root = "tests/eth_test.zig" },
         .{ .name = "eth_media", .source = "src/internal/eth_media.zig", .root = "tests/eth_media_test.zig" },
         .{ .name = "canfd_tdc", .source = "src/internal/canfd_tdc.zig", .root = "tests/canfd_tdc_test.zig" },
         .{ .name = "layer3_switch", .source = "src/internal/layer3_switch.zig", .root = "tests/layer3_switch_test.zig" },
@@ -163,9 +170,16 @@ pub fn build(b: *std.Build) void {
         .{ .name = "usb_pvnd", .source = "src/internal/usb_pvnd.zig", .root = "tests/usb_pvnd_test.zig" },
         .{ .name = "canfd_afl", .source = "src/internal/canfd_afl.zig", .root = "tests/canfd_afl_test.zig" },
         .{ .name = "cgc_eswclk", .source = "src/internal/cgc_eswclk.zig", .root = "tests/cgc_eswclk_test.zig" },
+        .{ .name = "cgc_usb", .source = "src/internal/cgc_usb.zig", .root = "tests/cgc_usb_test.zig" },
+        .{ .name = "usb_core", .source = "src/internal/usb_core.zig", .root = "tests/usb_core_test.zig" },
+        .{ .name = "usb_phy", .source = "src/internal/usb_phy.zig", .root = "tests/usb_phy_test.zig" },
+        .{ .name = "usb_device", .source = "src/internal/usb_device.zig", .root = "tests/usb_device_test.zig" },
+        .{ .name = "usb_xfer", .source = "src/internal/usb_xfer.zig", .root = "tests/usb_xfer_test.zig" },
+        .{ .name = "usb_irq", .source = "src/internal/usb_irq.zig", .root = "tests/usb_irq_test.zig" },
         .{ .name = "dac_b", .source = "src/internal/dac_b.zig", .root = "tests/dac_b_test.zig" },
         .{ .name = "usb_pprn", .source = "src/internal/usb_pprn.zig", .root = "tests/usb_pprn_test.zig" },
         .{ .name = "usb_phid", .source = "src/internal/usb_phid.zig", .root = "tests/usb_phid_test.zig" },
+        .{ .name = "rmac", .source = "src/internal/rmac.zig", .root = "tests/rmac_test.zig" },
         .{ .name = "rmac_phy", .source = "src/internal/rmac_phy.zig", .root = "tests/rmac_phy_test.zig" },
         .{ .name = "rmac_mgmt", .source = "src/internal/rmac_mgmt.zig", .root = "tests/rmac_mgmt_test.zig" },
         .{ .name = "canfd_frame", .source = "src/internal/canfd_frame.zig", .root = "tests/canfd_frame_test.zig" },
@@ -234,6 +248,13 @@ pub fn build(b: *std.Build) void {
         .{ .name = "sci_lin", .source = "src/internal/sci_lin.zig", .root = "tests/sci_lin_test.zig" },
         .{ .name = "dual_core", .source = "src/internal/dual_core.zig", .root = "tests/dual_core_test.zig" },
         .{ .name = "usb_host_bulk", .source = "src/internal/usb_host_bulk.zig", .root = "tests/usb_host_bulk_test.zig" },
+        .{ .name = "usb_host_ctrl", .source = "src/internal/usb_host_ctrl.zig", .root = "tests/usb_host_ctrl_test.zig" },
+        .{ .name = "usb_hhid", .source = "src/internal/usb_hhid.zig", .root = "tests/usb_hhid_test.zig" },
+        .{ .name = "usb_hcdc", .source = "src/internal/usb_hcdc.zig", .root = "tests/usb_hcdc_test.zig" },
+        .{ .name = "usb_hcdc_ecm", .source = "src/internal/usb_hcdc_ecm.zig", .root = "tests/usb_hcdc_ecm_test.zig" },
+        .{ .name = "usb_hmsc", .source = "src/internal/usb_hmsc.zig", .root = "tests/usb_hmsc_test.zig" },
+        .{ .name = "usb_hmsc_enum", .source = "src/internal/usb_hmsc_enum.zig", .root = "tests/usb_hmsc_enum_test.zig" },
+        .{ .name = "usb_haud", .source = "src/internal/usb_haud.zig", .root = "tests/usb_haud_test.zig" },
         .{ .name = "flash_irq", .source = "src/internal/flash_irq.zig", .root = "tests/flash_irq_test.zig" },
         .{ .name = "usb_pmsc", .source = "src/internal/usb_pmsc.zig", .root = "tests/usb_pmsc_test.zig" },
         .{ .name = "ble", .source = "src/internal/ble.zig", .root = "tests/ble_test.zig" },
@@ -264,6 +285,7 @@ pub fn build(b: *std.Build) void {
         .{ .name = "rsip_protected", .source = "src/internal/rsip_protected.zig", .root = "tests/rsip_protected_test.zig" },
         .{ .name = "touch", .source = "src/internal/touch.zig", .root = "tests/touch_test.zig" },
         .{ .name = "sdcard", .source = "src/internal/sdcard.zig", .root = "tests/sdcard_test.zig" },
+        .{ .name = "sdhi", .source = "src/internal/sdhi.zig", .root = "tests/sdhi_test.zig" },
         .{ .name = "lpm", .source = "src/internal/lpm.zig", .root = "tests/lpm_test.zig" },
         .{ .name = "cnecc", .source = "src/internal/cnecc.zig", .root = "tests/cnecc_test.zig" },
         .{ .name = "lvd", .source = "src/internal/lvd.zig", .root = "tests/lvd_test.zig" },
@@ -271,10 +293,36 @@ pub fn build(b: *std.Build) void {
         .{ .name = "pdg", .source = "src/internal/pdg.zig", .root = "tests/pdg_test.zig" },
         .{ .name = "agt", .source = "src/internal/agt.zig", .root = "tests/agt_test.zig" },
         .{ .name = "gpt", .source = "src/internal/gpt.zig", .root = "tests/gpt_test.zig" },
+        .{ .name = "flash", .source = "src/internal/flash.zig", .root = "tests/flash_test.zig" },
         .{ .name = "flash_arc", .source = "src/internal/flash_arc.zig", .root = "tests/flash_arc_test.zig" },
         .{ .name = "flash_ctl", .source = "src/internal/flash_ctl.zig", .root = "tests/flash_ctl_test.zig" },
         .{ .name = "flash_cfgset", .source = "src/internal/flash_cfgset.zig", .root = "tests/flash_cfgset_test.zig" },
         .{ .name = "dma", .source = "src/internal/dma.zig", .root = "tests/dma_test.zig" },
+        .{ .name = "drw", .source = "src/internal/drw.zig", .root = "tests/drw_test.zig" },
+        .{ .name = "drw_draw", .source = "src/internal/drw_draw.zig", .root = "tests/drw_draw_test.zig" },
+        .{ .name = "drw_mve", .source = "src/internal/drw_mve.zig", .root = "tests/drw_mve_test.zig" },
+        .{ .name = "drw_mve_blit", .source = "src/internal/drw_mve_blit.zig", .root = "tests/drw_mve_blit_test.zig" },
+        .{ .name = "cgc", .source = "src/internal/cgc.zig", .root = "tests/cgc_test.zig" },
+        .{ .name = "adc", .source = "src/internal/adc.zig", .root = "tests/adc_test.zig" },
+        .{ .name = "dlm", .source = "src/internal/dlm.zig", .root = "tests/dlm_test.zig" },
+        .{ .name = "npu", .source = "src/internal/npu.zig", .root = "tests/npu_test.zig" },
+        .{ .name = "npu_loader", .source = "src/internal/npu_loader.zig", .root = "tests/npu_loader_test.zig" },
+        .{ .name = "glcdc", .source = "src/internal/glcdc.zig", .root = "tests/glcdc_test.zig" },
+        .{ .name = "mipi_phy", .source = "src/internal/mipi_phy.zig", .root = "tests/mipi_phy_test.zig" },
+        .{ .name = "mipi_phy_timing", .source = "src/internal/mipi_phy_timing.zig", .root = "tests/mipi_phy_timing_test.zig" },
+        .{ .name = "epaper", .source = "src/internal/epaper.zig", .root = "tests/epaper_test.zig" },
+        .{ .name = "sci", .source = "src/internal/sci.zig", .root = "tests/sci_test.zig" },
+        .{ .name = "i3c_i2c", .source = "src/internal/i3c_i2c.zig", .root = "tests/i3c_i2c_test.zig" },
+        .{ .name = "ssie", .source = "src/internal/ssie.zig", .root = "tests/ssie_test.zig" },
+        .{ .name = "ipc", .source = "src/internal/ipc.zig", .root = "tests/ipc_test.zig" },
+        .{ .name = "ceu", .source = "src/internal/ceu.zig", .root = "tests/ceu_test.zig" },
+        .{ .name = "vin", .source = "src/internal/vin.zig", .root = "tests/vin_test.zig" },
+        .{ .name = "rsip", .source = "src/internal/rsip.zig", .root = "tests/rsip_test.zig" },
+        .{ .name = "rsip_cipher", .source = "src/internal/rsip_cipher.zig", .root = "tests/rsip_cipher_test.zig" },
+        .{ .name = "rsip_asym", .source = "src/internal/rsip_asym.zig", .root = "tests/rsip_asym_test.zig" },
+        .{ .name = "rsip_ecc", .source = "src/internal/rsip_ecc.zig", .root = "tests/rsip_ecc_test.zig" },
+        .{ .name = "rsip_rsa", .source = "src/internal/rsip_rsa.zig", .root = "tests/rsip_rsa_test.zig" },
+        .{ .name = "rsip_key_injection", .source = "src/internal/rsip_key_injection.zig", .root = "tests/rsip_key_injection_test.zig" },
     };
     for (units) |unit| {
         const test_module = b.createModule(.{

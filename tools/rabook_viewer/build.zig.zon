@@ -12,6 +12,7 @@
         .ra8_arch = .{ .path = "../../arch/armv8m" },
         .ra8_fmt = .{ .path = "../../libs/ra8_fmt" },
         .ra8_if = .{ .path = "../../libs/if" },
+        .ra8_posix = .{ .path = "../../port/posix" },
         .ra8_io = .{ .path = "../../libs/ra8_io" },
         .compress = .{ .path = "../../apps/shared_libs/compress" },
         .jof = .{ .path = "../../apps/shared_libs/jof" },

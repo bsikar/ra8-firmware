@@ -149,13 +149,13 @@ fn wireC6linkAndWifi(b: *std.Build, ctx: special.SpecialContext) usize {
             .root = b.path("."),
             .files = &.{
                 "wireless/src/test_ra8_ble_c6link.c",
-                "../port/nimble/src/ble_hci_c6link.c",
                 "support/src/ra8_c6link_model_test.c",
                 "mocks/src/ra8_c6_model.c",
             },
             .flags = f,
         });
         const exe = b.addExecutable(.{ .name = "test_ra8_ble_c6link", .root_module = mod });
+        exe.root_module.linkLibrary(ctx.bundle.zig_archives.ra8_nimble_c6link);
         ctx.bundle.attach(exe, ctx.target);
         ctx.build_step.dependOn(&exe.step);
         ctx.run_step.dependOn(&b.addRunArtifact(exe).step);
@@ -174,13 +174,13 @@ fn wireC6linkAndWifi(b: *std.Build, ctx: special.SpecialContext) usize {
             .files = &.{
                 "wireless/src/test_app_c6_ble_hci.c",
                 "../examples/ek_ra8d2/hw_validated/c6/c6_ble_hci/src/c6_ble_core.c",
-                "../port/nimble/src/ble_hci_c6link.c",
                 "support/src/ra8_c6link_model_test.c",
                 "mocks/src/ra8_c6_model.c",
             },
             .flags = f,
         });
         const exe = b.addExecutable(.{ .name = "test_app_c6_ble_hci", .root_module = mod });
+        exe.root_module.linkLibrary(ctx.bundle.zig_archives.ra8_nimble_c6link);
         ctx.bundle.attach(exe, ctx.target);
         ctx.build_step.dependOn(&exe.step);
         ctx.run_step.dependOn(&b.addRunArtifact(exe).step);
@@ -202,15 +202,19 @@ fn wireC6linkAndWifi(b: *std.Build, ctx: special.SpecialContext) usize {
                     "wireless/src/test_app_c6_ble_nimble.c",
                     "wireless/src/nimble_npl_host.c",
                     "../examples/ek_ra8d2/hw_validated/c6/c6_ble_nimble/src/c6_ble_nimble_core.c",
-                    "../port/nimble/src/ble_hci_ra8_ble.c",
-                    "../port/nimble/src/ble_hci_c6link.c",
-                    "../port/nimble/src/nimble_port_alloc.c",
                     "support/src/ra8_c6link_model_test.c",
                     "mocks/src/ra8_c6_model.c",
                 },
                 .flags = f,
             });
             const exe = b.addExecutable(.{ .name = "test_app_c6_ble_nimble", .root_module = mod });
+            const host_port_dep = b.dependency("ra8_nimble_c6link", .{
+                .target = ctx.target,
+                .optimize = ctx.c_optimize,
+                .@"with-host-port" = true,
+            });
+            exe.root_module.linkLibrary(host_port_dep.artifact("ra8_nimble_host_port"));
+            exe.root_module.linkLibrary(ctx.bundle.zig_archives.ra8_nimble_c6link);
             exe.root_module.linkLibrary(nimble_lib);
             ctx.bundle.attach(exe, ctx.target);
             ctx.build_step.dependOn(&exe.step);

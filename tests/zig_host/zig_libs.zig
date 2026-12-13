@@ -19,6 +19,7 @@ const ArchiveSpec = struct {
 /// Multi-artifact packages (`epub`, `unarch`, `compress`) are fetched once and
 /// contribute all of their installed archives.
 const standard_archive_specs = [_]ArchiveSpec{
+    .{ .dep = "ra8_threadx_retune", .artifact = "ra8_threadx_retune" },
     .{ .dep = "ra8_power_profile", .artifact = "ra8_power_profile" },
     .{ .dep = "ra8_epd_cal", .artifact = "ra8_epd_cal" },
     .{ .dep = "ra8_touch_cal", .artifact = "ra8_touch_cal" },
@@ -30,14 +31,21 @@ const standard_archive_specs = [_]ArchiveSpec{
     .{ .dep = "ra8_wdt_supervisor", .artifact = "ra8_wdt_supervisor" },
     .{ .dep = "ra8_mpu", .artifact = "ra8_mpu" },
     .{ .dep = "ra8_c6link", .artifact = "ra8_c6link" },
+    .{ .dep = "ra8_nimble_c6link", .artifact = "ra8_nimble_c6link" },
+    .{ .dep = "port_esp_hosted", .artifact = "ra8_esp_hosted_host" },
     .{ .dep = "ra8_net_pal", .artifact = "ra8_net_pal" },
+    .{ .dep = "ra8_nsc", .artifact = "ra8_nsc" },
     .{ .dep = "ra8_lsm6dso", .artifact = "ra8_lsm6dso" },
     .{ .dep = "ra8_board_ek_ra8d2", .artifact = "ra8_board_ek_ra8d2" },
+    .{ .dep = "ereader", .artifact = "ereader" },
     .{ .dep = "ra8_hal", .artifact = "ra8_hal" },
+    .{ .dep = "rabook_compile", .artifact = "rabook_compile" },
     .{ .dep = "compress", .artifact = "vfs_compress" },
     .{ .dep = "compress", .artifact = "compress" },
     .{ .dep = "ra8_io", .artifact = "ra8_io" },
+    .{ .dep = "rabook_import", .artifact = "rabook_import" },
     .{ .dep = "ra8_fs", .artifact = "ra8_fs" },
+    .{ .dep = "comic", .artifact = "comic" },
     .{ .dep = "epub", .artifact = "ra8_epub" },
     .{ .dep = "epub", .artifact = "ra8_epub_fs" },
     .{ .dep = "epub", .artifact = "ra8_epub_open" },
@@ -111,7 +119,10 @@ pub const ZigArchives = struct {
     ra8_io: *std.Build.Step.Compile,
     ra8_mem: *std.Build.Step.Compile,
     fw_if_fs: *std.Build.Step.Compile,
+    ra8_posix: *std.Build.Step.Compile,
+    ra8_posix_test: *std.Build.Step.Compile,
     ra8_wifi: *std.Build.Step.Compile,
+    ra8_nimble_c6link: *std.Build.Step.Compile,
     c6link_soup: *std.Build.Step.Compile,
 
     /// Build the full set of migrated Zig archives and the `ra8_c6link` protobuf soup.
@@ -162,6 +173,15 @@ pub const ZigArchives = struct {
             .target = target,
             .optimize = optimize,
         });
+        const ra8_posix_dep = b.dependency("ra8_posix", .{
+            .target = target,
+            .optimize = optimize,
+        });
+        const ra8_posix_test_dep = b.dependency("ra8_posix", .{
+            .target = target,
+            .optimize = optimize,
+            .posix_test = true,
+        });
 
         return .{
             .standard = list.toOwnedSlice(b.allocator) catch @panic("OOM"),
@@ -174,7 +194,10 @@ pub const ZigArchives = struct {
             .ra8_io = deps.get("ra8_io").?.artifact("ra8_io"),
             .ra8_mem = deps.get("ra8_mem").?.artifact("ra8_mem"),
             .fw_if_fs = deps.get("if").?.artifact("if"),
+            .ra8_posix = ra8_posix_dep.artifact("ra8_posix"),
+            .ra8_posix_test = ra8_posix_test_dep.artifact("ra8_posix"),
             .ra8_wifi = deps.get("ra8_wifi").?.artifact("ra8_wifi"),
+            .ra8_nimble_c6link = deps.get("ra8_nimble_c6link").?.artifact("ra8_nimble_c6link"),
             .c6link_soup = c6link_soup,
         };
     }

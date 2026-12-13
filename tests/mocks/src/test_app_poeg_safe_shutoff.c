@@ -104,7 +104,7 @@ static ra8_gpt_cfg_t make_gpt_cfg(void)
 static ra8_poeg_cfg_t make_poeg_cfg(void)
 {
   const ra8_poeg_cfg_t cfg = {
-    .enable_pin      = true,
+    .enable_pin      = false,
     .enable_ioc      = false,
     .enable_osc_stop = false,
     .invert_input    = false,

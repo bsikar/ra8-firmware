@@ -26,7 +26,7 @@
 # ---------------------------------------------------------------------------
 add_executable(
   test_ra8_npu ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_ra8_npu.c
-               ${FW_ROOT}/libs/ra8_hal/src/ra8_npu.c $<TARGET_OBJECTS:ra8_core_hal>
+               $<TARGET_OBJECTS:ra8_core_hal>
 )
 set_target_properties(test_ra8_npu PROPERTIES LINKER_LANGUAGE CXX)
 target_compile_definitions(test_ra8_npu PRIVATE RA8_DEVICE_RA8P1)
@@ -55,8 +55,7 @@ add_test(NAME test_ra8_npu COMMAND test_ra8_npu)
 # ---------------------------------------------------------------------------
 add_executable(
   test_ra8_npu_loader
-  ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_ra8_npu_loader.c ${FW_ROOT}/libs/ra8_hal/src/ra8_npu.c
-  ${FW_ROOT}/libs/ra8_hal/src/ra8_npu_loader.c $<TARGET_OBJECTS:ra8_core_hal>
+  ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_ra8_npu_loader.c $<TARGET_OBJECTS:ra8_core_hal>
 )
 set_target_properties(test_ra8_npu_loader PROPERTIES LINKER_LANGUAGE CXX)
 target_compile_definitions(test_ra8_npu_loader PRIVATE RA8_DEVICE_RA8P1)

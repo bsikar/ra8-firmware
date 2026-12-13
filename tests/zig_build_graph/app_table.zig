@@ -294,10 +294,9 @@ pub const cross_apps = [_]CrossApp{
         // AUX_SRCS keeps out of the M85 set above: one file, two images.
         .cpu1 = .{
             .entry_source = "src/cpu1_main.c",
-            .shared_sources = &.{
-                "libs/ra8_hal/src/ra8_ipc.c",
-            },
+            .shared_sources = &.{},
             .linker_script = "linker_script_cpu1.ld",
+            .zig_libraries = &.{"ra8_hal"},
         },
     },
     .{
@@ -495,25 +494,14 @@ pub const cross_apps = [_]CrossApp{
                     .prefix = "ux_device_class_cdc_acm_",
                     .suppressions = &usbx_suppressions,
                 },
-                // The first-party USBX<->ra8_usb bridge, globbed as the app
-                // globs it (ux_dcd_ra8_usb*.c, so neither ux_hcd_ra8_usb.c nor
-                // the storage class TU beside them joins) and WITHOUT the
-                // suppressions above: it is ours and keeps the full bar.
-                .{ .dir = "port/usbx/src", .prefix = "ux_dcd_ra8_usb" },
             },
+            .zig_sources = &.{"port/usbx/src/ux_dcd_ra8_usb.zig"},
             // Named one by one, in the app's order. The timebase is absent
             // here because it is Zig in ra8_core's archive, and the
             // NS half overrides its weak ra8_time_ms / ra8_delay_ms with the
             // ThreadX-backed pair in ns_usb.c rather than reprogramming the
             // SysTick ThreadX owns.
-            .private_sources = &.{
-                "libs/ra8_hal/src/ra8_usb.c",
-                "libs/ra8_hal/src/ra8_usb_phy.c",
-                "libs/ra8_hal/src/ra8_usb_device.c",
-                "libs/ra8_hal/src/ra8_usb_xfer.c",
-                "libs/ra8_hal/src/ra8_usb_irq.c",
-                "libs/ra8_hal/src/ra8_usb_host_ctrl.c",
-            },
+            .private_sources = &.{},
             // RA8_PERIPH_NS_ALIAS routes ra8_usb at the IDAU bit[28]=1
             // Non-secure alias; the MSTP gate is Zig in ra8_hal's
             // periph_ns_alias archive variant, which picks the same alias
@@ -677,9 +665,7 @@ pub const cross_apps = [_]CrossApp{
         .cpu1 = .{
             .entry_source = "src/cpu1_main.c",
             // The file its CMakeLists hands ra8_cpu1_add_first_party_sources().
-            .shared_sources = &.{
-                "libs/ra8_hal/src/ra8_ipc.c",
-            },
+            .shared_sources = &.{},
             .linker_script = "linker_script_cpu1.ld",
             .board_include_dir = false,
             // ra8_hal's M33 archive (RA8FW-572). It is not optional here:

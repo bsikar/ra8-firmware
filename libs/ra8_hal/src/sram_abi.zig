@@ -5,6 +5,7 @@
 //! The logic is in internal/sram.zig. The security setters and handler
 //! table are in sram_security_abi.zig.
 
+const builtin = @import("builtin");
 const common = @import("abi_common.zig");
 const sram = @import("internal/sram.zig");
 
@@ -21,9 +22,17 @@ extern var g_sram_on_error_ctx: ?*anyopaque;
 extern var g_sram_on_error_bank: [sram.bank_count]?ErrFn;
 extern var g_sram_on_error_bank_ctx: [sram.bank_count]?*anyopaque;
 
+const scb_ccr_addr: usize = 0xE000_ED14;
+const scb_ccr_dc_bit: u32 = 1 << 16;
+const scb_dccimvac_addr: usize = 0xE000_EF70;
+const dcache_line_mask: usize = ~@as(usize, 31);
+
 const Hw = struct {
     fn at(comptime T: type, a: usize) *volatile T {
         return @ptrFromInt(a);
+    }
+    pub fn read8(_: Hw, a: usize) u8 {
+        return at(u8, a).*;
     }
     pub fn read16(_: Hw, a: usize) u16 {
         return at(u16, a).*;
@@ -45,6 +54,22 @@ const Hw = struct {
     }
     pub fn write64(_: Hw, a: usize, v: u64) void {
         at(u64, a).* = v;
+    }
+    /// HUM Ch 58.3.4 Fig 58.2 p 3539: full data synchronization barrier between
+    /// peripheral control writes and SRAM data/ECC accesses.
+    pub fn dmb(_: Hw) void {
+        if (comptime builtin.cpu.arch != .thumb) return;
+        asm volatile ("dsb 0xF" ::: .{ .memory = true });
+        asm volatile ("isb 0xF" ::: .{ .memory = true });
+    }
+    /// Clean and invalidate the D-cache line if CCR.DC is enabled so ECC
+    /// self-test accesses always reach physical SRAM rather than L1 cache.
+    pub fn flushLine(_: Hw, a: usize) void {
+        if (comptime builtin.cpu.arch != .thumb) return;
+        if ((at(u32, scb_ccr_addr).* & scb_ccr_dc_bit) != 0) {
+            at(u32, scb_dccimvac_addr).* = @truncate(a & dcache_line_mask);
+            asm volatile ("dsb 0xF" ::: .{ .memory = true });
+        }
     }
 };
 
@@ -141,6 +166,7 @@ export fn ra8_sram_get_status(out: ?*sram.Status) u16 {
 export fn ra8_sram_clear_status(esr_mask: u16) u16 {
     if (esr_mask & ~sram.err_all != 0) return invalid_arg;
     hw.write16(sram.reg.esclr, esr_mask);
+    hw.dmb();
     return ok;
 }
 

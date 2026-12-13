@@ -62,10 +62,6 @@ if(CMAKE_C_COMPILER_ID STREQUAL "GNU" AND CMAKE_SYSTEM_NAME STREQUAL "Generic")
   # does the target_sources() AND puts the canonical per-source profile on the
   # same files. cpu1_main.c keeps its inventory row until the image itself moves
   # onto ra8_add_cpu1_image().
-  ra8_cpu1_add_first_party_sources(
-    ${CPU1_NAME}.elf
-    ${RA8_REPO_ROOT}/libs/ra8_hal/src/ra8_ipc.c
-  )
   target_compile_definitions(${CPU1_NAME}.elf PRIVATE RA8_BUILD_FOR_CPU1)
   # ra8_log is Zig now and ra8_scb followed with the fault block,
   # so this image cannot pick either up by compiling

@@ -34,3 +34,11 @@ ra8_add_app(
   DESCRIPTION "Headless <table> grid layout -> glyph-geometry hash over UART (table layout HIL)"
   LIBS ra8_gfx reflow ra8_board_ek_ra8d2
 )
+
+ra8_add_app_zig_object(
+  TARGET ereader_table.elf
+  NAME font_fixture
+  SOURCE ${CMAKE_CURRENT_SOURCE_DIR}/src/font_fixture.zig
+  MODULES ahem_ttf=${RA8_REPO_ROOT}/tests/fixtures/ahem.ttf
+  DEPENDS ${RA8_REPO_ROOT}/tests/fixtures/ahem.ttf
+)

@@ -32,7 +32,10 @@
 #include "miniz.h"
 #include "ra8_attributes.h"
 #include "ra8_err.h"
-#include "unarch_xz_fixture.h"
+extern const uint8_t  k_fx_xz_cbt[];
+extern const uint32_t k_fx_xz_cbt_len;
+extern const uint8_t  k_fx_xz_crc32[];
+extern const uint32_t k_fx_xz_crc32_len;
 #include "unity_minimal.h"
 
 /** @brief Compare byte representations through compatible pointer types. */
@@ -463,8 +466,8 @@ RA8_INTERNAL static void internal_test_cbt_wrapped_gzip_and_xz(void)
   internal_tcb_assert_two_pages(&c, k_comic_kind_cbt);
 
   /* .tar.xz: the committed fixture (same two pages). */
-  (void)memcpy(s_arc, k_fx_xz_cbt, sizeof(k_fx_xz_cbt));
-  s_arc_len = sizeof(k_fx_xz_cbt);
+  (void)memcpy(s_arc, k_fx_xz_cbt, (size_t)k_fx_xz_cbt_len);
+  s_arc_len = (size_t)k_fx_xz_cbt_len;
   TEST_ASSERT_EQ(k_ra8_ok, internal_tcb_open_wrapped(&c));
   internal_tcb_assert_two_pages(&c, k_comic_kind_cbt);
 
@@ -565,7 +568,7 @@ RA8_INTERNAL static void internal_tcb_bombs(comic_t* c)
   TEST_ASSERT_EQ(k_comic_kind_none, comic_kind(c));
 
   /* gzip-of-xz: the other wrapper inside a wrapper. */
-  internal_tcb_gzip_wrap(k_fx_xz_crc32, sizeof(k_fx_xz_crc32));
+  internal_tcb_gzip_wrap(k_fx_xz_crc32, (size_t)k_fx_xz_crc32_len);
   TEST_ASSERT_EQ(k_ra8_err_decomp_depth, internal_tcb_open_wrapped(c));
 
   /* gzip of non-container garbage: the inner open rejects it. */

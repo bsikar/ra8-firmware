@@ -100,6 +100,11 @@ fn wireStandalone(
         .name = entry.name,
         .root_module = mod,
     });
+    if (entry.needs_ra8_posix_test) {
+        exe.root_module.linkLibrary(bundle.zig_archives.ra8_posix_test);
+    } else if (entry.needs_ra8_posix) {
+        exe.root_module.linkLibrary(bundle.zig_archives.ra8_posix);
+    }
     bundle.attach(exe, opts.target);
     if (entry.needs_ra8p1_prefixed) {
         exe.root_module.linkLibrary(bundle.zig_archives.board_ra8p1_prefixed);
@@ -151,10 +156,16 @@ fn wireWrappedStandalone(
     const out_bin = link_cmd.addOutputFileArg(entry.name);
     link_cmd.addArtifactArg(test_obj);
     link_cmd.addArtifactArg(bundle.fake_mmap_obj);
+    for (bundle.fixture_objs) |fobj| link_cmd.addArtifactArg(fobj);
     if (opts.target.result.os.tag == .linux) {
         link_cmd.addArg("-Wl,--start-group");
     }
     link_cmd.addArtifactArg(bundle.lib);
+    if (entry.needs_ra8_posix_test) {
+        link_cmd.addArtifactArg(bundle.zig_archives.ra8_posix_test);
+    } else if (entry.needs_ra8_posix) {
+        link_cmd.addArtifactArg(bundle.zig_archives.ra8_posix);
+    }
     if (entry.needs_ra8p1_prefixed) {
         link_cmd.addArtifactArg(bundle.zig_archives.board_ra8p1_prefixed);
     }

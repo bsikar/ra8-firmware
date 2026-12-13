@@ -30,6 +30,10 @@ pub const TestEntry = struct {
     wrap_symbols: []const []const u8 = &.{},
     /// Whether this test must link `ra8_board_ra8p1_prefixed`.
     needs_ra8p1_prefixed: bool = false,
+    /// Whether this test must link `ra8_posix`.
+    needs_ra8_posix: bool = false,
+    /// Whether this test must link `ra8_posix` built with `-Dposix_test=true`.
+    needs_ra8_posix_test: bool = false,
     /// Whether this test must stay a standalone executable instead of consolidating.
     standalone: bool = false,
 };
@@ -92,13 +96,6 @@ const standalone_tests = [_][]const u8{
     "test_ra8_io_stream_posix",
     "test_ra8_usb_role_flip",
     "test_ra8_flash_config_cov",
-};
-
-const posix_fs_sources = [_][]const u8{
-    "../port/posix/src/fw_if_fs_posix.c",
-    "../port/posix/src/fw_if_fs_posix_bind.c",
-    "../port/posix/src/fw_if_fs_posix_common.c",
-    "../port/posix/src/fw_if_fs_posix_stream.c",
 };
 
 const posix_include_dirs = [_][]const u8{
@@ -260,15 +257,12 @@ fn applyTestOverrides(b: *std.Build, target: std.Build.ResolvedTarget, e: *TestE
             "misc/src/fw_if_fs_posix_root_test.c",
             "support/src/fw_if_fs_contract_test.c",
             "support/src/fw_if_fs_cursor_test.c",
-            "../port/posix/src/fw_if_fs_posix.c",
-            "../port/posix/src/fw_if_fs_posix_bind.c",
-            "../port/posix/src/fw_if_fs_posix_common.c",
-            "../port/posix/src/fw_if_fs_posix_stream.c",
         };
         e.extra_include_dirs = &posix_include_dirs;
+        e.needs_ra8_posix = true;
     } else if (std.mem.eql(u8, n, "test_fw_if_fs_posix_raw")) {
-        e.extra_sources = &posix_fs_sources;
         e.extra_include_dirs = &posix_include_dirs;
+        e.needs_ra8_posix_test = true;
         if (target.result.os.tag == .linux) {
             e.extra_defines = &.{ "-DRA8_POSIX_TEST", "-DRA8_POSIX_CLOSE_WRAP_TEST" };
             e.wrap_symbols = &.{"close"};
@@ -276,19 +270,12 @@ fn applyTestOverrides(b: *std.Build, target: std.Build.ResolvedTarget, e: *TestE
             e.extra_defines = &.{"-DRA8_POSIX_TEST"};
         }
     } else if (std.mem.eql(u8, n, "test_ra8_host")) {
-        e.extra_sources = &.{
-            "../port/posix/src/ra8_host.c",
-            "../port/posix/src/ra8_io_stream_posix.c",
-            "../port/posix/src/fw_if_fs_posix.c",
-            "../port/posix/src/fw_if_fs_posix_bind.c",
-            "../port/posix/src/fw_if_fs_posix_common.c",
-            "../port/posix/src/fw_if_fs_posix_stream.c",
-        };
         e.extra_include_dirs = &posix_include_dirs;
         e.extra_defines = &.{"-D_GNU_SOURCE"};
+        e.needs_ra8_posix = true;
     } else if (std.mem.eql(u8, n, "test_ra8_io_stream_posix")) {
-        e.extra_sources = &.{"../port/posix/src/ra8_io_stream_posix.c"};
         e.extra_include_dirs = &posix_include_dirs;
+        e.needs_ra8_posix = true;
     } else if (std.mem.eql(u8, n, "test_book_stream") or std.mem.eql(u8, n, "test_book_stream_mcdc")) {
         e.extra_sources = &.{"../apps/shared_libs/book/tests/src/book_stream_fixture.c"};
         e.extra_include_dirs = &.{"../apps/shared_libs/book/src"};
@@ -304,11 +291,10 @@ fn applyTestOverrides(b: *std.Build, target: std.Build.ResolvedTarget, e: *TestE
         e.extra_include_dirs = &.{"../tools/mkbookimg/inc"};
     } else if (std.mem.eql(u8, n, "test_ereader_pageturn")) {
         e.extra_include_dirs = &.{"../examples/ek_ra8d2/hw_validated/hil/ereader_ui/inc"};
-    } else if (std.mem.eql(u8, n, "test_ereader_panel")) {
-        e.extra_sources = &.{"../apps/board/stand_alone/ereader/src/er_panel.c"};
-        e.extra_include_dirs = &.{"../apps/board/stand_alone/ereader/inc"};
-    } else if (std.mem.eql(u8, n, "test_ereader_lowpower")) {
-        e.extra_sources = &.{"../apps/board/stand_alone/ereader/src/er_lowpower.c"};
+    } else if (std.mem.eql(u8, n, "test_ereader_panel") or
+        std.mem.eql(u8, n, "test_ereader_lowpower") or
+        std.mem.eql(u8, n, "test_ereader_render_accel"))
+    {
         e.extra_include_dirs = &.{"../apps/board/stand_alone/ereader/inc"};
     } else if (std.mem.eql(u8, n, "test_ra8_shelf_classify") or std.mem.eql(u8, n, "test_app_ereader_shelf_comic")) {
         e.extra_include_dirs = &.{"../examples/ek_ra8d2/hil_needs_revalidation/ereader_shelf/inc"};

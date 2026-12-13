@@ -25,7 +25,8 @@
 
 #include "jof.h"
 #include "jof_produce.h"
-#include "mg_page_fixture.h"
+extern const uint8_t  k_mg_png[];
+extern const uint32_t k_mg_png_len;
 #include "mg_reader.h"
 #include "mg_translate.h"
 #include "mg_translate_fixture.h"

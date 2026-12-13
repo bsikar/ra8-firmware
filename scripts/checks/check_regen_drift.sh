@@ -110,16 +110,8 @@ gen_cmd() {
     comic_fixture) "$python_bin" scripts/gen/gen_comic_fixture.py ;;
     comic_large_fixture) "$python_bin" scripts/gen/gen_comic_large_fixture.py ;;
     manga_fixture) "$python_bin" scripts/gen/gen_manga_page_fixture.py ;;
-    unarch_xz_fixture)
-      "$python_bin" scripts/gen/gen_unarch_xz_fixture.py
-      format_c_headers unarch_xz_fixture \
-        apps/shared_libs/unarch/tests/inc/unarch_xz_fixture.h
-      ;;
-    rabook_gray8_fixture)
-      "$python_bin" scripts/gen/rabook_gray8_fixture.py
-      format_c_headers rabook_gray8_fixture \
-        examples/ek_ra8d2/hw_validated/hil/ereader_rabook/inc/rabook_gray8_fixture.h
-      ;;
+    unarch_xz_fixture) "$python_bin" scripts/gen/gen_unarch_xz_fixture.py ;;
+    rabook_gray8_fixture) "$python_bin" scripts/gen/rabook_gray8_fixture.py ;;
     driver_status) "$python_bin" scripts/gen/gen_driver_status.py ;;
     # Same pattern (RA8FW-340): the SBOM's --check mode fails when the
     # committed SBOM is stale or the tree drifted.
@@ -130,21 +122,20 @@ gen_cmd() {
     # tables); no formatter is a FAIL, not a skip.
     rabook_parity)
       fixture_dir="apps/shared_libs/rabook_compile/tests/inc"
+      bin_dir="apps/shared_libs/rabook_compile/tests/fixtures"
       "$python_bin" scripts/gen/rabook_parity_gen.py \
         tests/fixtures/rabook_parity \
-        "$fixture_dir/rabook_parity_fixture.h" \
+        "$bin_dir" \
         examples/ek_ra8d2/hw_pending/compile_on_m33/inc/parity_fixture.h
       "$python_bin" scripts/gen/rabook_parity_gen.py --realbook \
         tests/fixtures/rabook_realbook \
-        "$fixture_dir/rabook_realbook_fixture.h"
+        "$bin_dir"
       "$python_bin" scripts/gen/rabook_parity_gen.py --downscale \
         "$fixture_dir/rabook_downscale_parity_fixture.h"
       "$python_bin" scripts/gen/rabook_parity_gen.py --color \
         "$fixture_dir/rabook_color_parity_fixture.h"
       format_c_headers rabook_parity \
-        "$fixture_dir/rabook_parity_fixture.h" \
         examples/ek_ra8d2/hw_pending/compile_on_m33/inc/parity_fixture.h \
-        "$fixture_dir/rabook_realbook_fixture.h" \
         "$fixture_dir/rabook_downscale_parity_fixture.h" \
         "$fixture_dir/rabook_color_parity_fixture.h"
       ;;

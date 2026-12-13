@@ -50,7 +50,6 @@ fn linkZigLibs(
     mod: *std.Build.Module,
     target: std.Build.ResolvedTarget,
     optimize: std.builtin.OptimizeMode,
-    fonts_include_dir: std.Build.LazyPath,
 ) void {
     const book_lib = b.dependency("book", .{ .target = target, .optimize = optimize }).artifact("ra8_book");
     const comic_lib = b.dependency("comic", .{ .target = target, .optimize = optimize }).artifact("comic");
@@ -75,6 +74,7 @@ fn linkZigLibs(
     const core_lib = b.dependency("ra8_core", .{ .target = target, .optimize = optimize }).artifact("ra8_core_zig");
     const arch_lib = b.dependency("ra8_arch", .{ .target = target, .optimize = optimize }).artifact("ra8_arch");
     const fmt_lib = b.dependency("ra8_fmt", .{ .target = target, .optimize = optimize }).artifact("ra8_fmt");
+    const posix_lib = b.dependency("ra8_posix", .{ .target = target, .optimize = optimize }).artifact("ra8_posix");
     const if_lib = b.dependency("ra8_if", .{ .target = target, .optimize = optimize }).artifact("if");
     // The viewer needs only the stream units: its read path drives the ra8_io
     // stream ABI, and the one KEEP/DROP member that wanted more (epub_fs.c) is
@@ -94,11 +94,11 @@ fn linkZigLibs(
     // RA8FW-1167 moved epub's miniz arena allocator into the ra8_epub_miniz
     // archive, so the allocator stops being a compiled C TU here and rides the
     // archive beside the miniz DEFLATE core the epub block still compiles.
+    const fonts_lib = b.dependency("ra8_fonts", .{ .target = target, .optimize = optimize }).artifact("ra8_fonts");
     const unarch_dep = b.dependency("unarch", .{ .target = target, .optimize = optimize });
     const unarch_io_lib = unarch_dep.artifact("unarch_io");
     const unarch_tar_lib = unarch_dep.artifact("unarch_tar");
 
-    mod.addIncludePath(fonts_include_dir);
     mod.addIncludePath(fmt_lib.getEmittedIncludeTree());
     mod.addIncludePath(unarch_dep.artifact("unarch_gzip").getEmittedIncludeTree());
     mod.addIncludePath(unarch_dep.artifact("unarch_xz").getEmittedIncludeTree());
@@ -113,6 +113,7 @@ fn linkZigLibs(
     mod.linkLibrary(epub_miniz_lib);
     mod.linkLibrary(xml_lib);
     mod.linkLibrary(reflow_lib);
+    mod.linkLibrary(fonts_lib);
     mod.linkLibrary(longstrip_lib);
     mod.linkLibrary(jof_lib);
     mod.linkLibrary(webp_lib);
@@ -124,6 +125,7 @@ fn linkZigLibs(
     mod.linkLibrary(jpeg_lib);
     mod.linkLibrary(compress_lib);
     mod.linkLibrary(miniz_archive_lib);
+    mod.linkLibrary(posix_lib);
     mod.linkLibrary(if_lib);
     mod.linkLibrary(io_lib);
     mod.linkLibrary(unarch_tar_lib);
@@ -139,30 +141,6 @@ pub fn build(b: *std.Build) void {
     // the C-era tool build did; an explicit -Doptimize still wins.
     const optimize = b.standardOptimizeOption(.{ .preferred_optimize_mode = .ReleaseFast });
 
-    // Bake the Latin-1 Literata face via font_to_c so the reflow path renders
-    // proportional serif glyphs without committing raw font hex tables.
-    const fonts_dep = b.dependency("ra8_fonts", .{ .target = target, .optimize = optimize });
-    const fonts_include_dir = fonts_dep.namedWriteFiles("include").getDirectory();
-    const font_tool = b.dependency("font_to_c", .{});
-    const gen_font = b.addRunArtifact(font_tool.artifact("font_to_c"));
-    gen_font.addFileArg(fonts_dep.namedWriteFiles("assets").getDirectory().path(b, "literata_latin1.ttf"));
-    const baked_font_c = gen_font.addOutputFileArg("ra8_font_literata_latin1.c");
-    gen_font.addArg("g_ra8_font_literata_latin1");
-    gen_font.addArg("literata_latin1.h");
-
-    // ---- ra8_reader: the archive of firmware read-path sources ----
-    // Disable C-UBSan so libra8_reader.a emits zero libubsan_rt malloc/free/mmap
-    // symbols and matches check_production_surface.sh in debug builds too.
-    const reader_mod = b.createModule(.{
-        .target = target,
-        .optimize = optimize,
-        .sanitize_c = .off,
-    });
-    reader_mod.link_libc = true;
-    linkZigLibs(b, reader_mod, target, optimize, fonts_include_dir);
-    reader_mod.addCSourceFile(.{ .file = baked_font_c, .flags = &third_party_flags });
-    const reader = b.addLibrary(.{ .name = "ra8_reader", .linkage = .static, .root_module = reader_mod });
-
     // ---- rabook_viewer: C core + window backend ----
     // Off Apple the headless stub supplies the identical C ABI and reports
     // "no window" so main.c takes its existing headless branch; exactly one
@@ -176,12 +154,6 @@ pub fn build(b: *std.Build) void {
         "src/ra8_viewer_jof.c",
         "src/ra8_viewer_reflow.c",
         "src/ra8_viewer_ppm.c",
-        "../../port/posix/src/fw_if_fs_posix.c",
-        "../../port/posix/src/fw_if_fs_posix_bind.c",
-        "../../port/posix/src/fw_if_fs_posix_common.c",
-        "../../port/posix/src/fw_if_fs_posix_stream.c",
-        "../../port/posix/src/ra8_host.c",
-        "../../port/posix/src/ra8_io_stream_posix.c",
         "src/ra8_viewer_view_stub.c",
     };
     const exe_mod = b.createModule(.{
@@ -190,12 +162,11 @@ pub fn build(b: *std.Build) void {
         .sanitize_c = .off,
     });
     exe_mod.link_libc = true;
-    linkZigLibs(b, exe_mod, target, optimize, fonts_include_dir);
+    linkZigLibs(b, exe_mod, target, optimize);
     exe_mod.addIncludePath(b.path("inc"));
     exe_mod.addIncludePath(b.path("../../port/posix/inc"));
     exe_mod.addIncludePath(b.path("../../port/posix/src"));
     addC(b, exe_mod, ".", &exe_sources, &first_party_flags);
-    exe_mod.linkLibrary(reader);
     const exe = b.addExecutable(.{ .name = "rabook_viewer", .root_module = exe_mod });
     b.installArtifact(exe);
 
@@ -234,7 +205,6 @@ pub fn build(b: *std.Build) void {
             .files = &.{
                 "tests/src/test_viewer_output.c",
                 "src/ra8_viewer_output.c",
-                "../../port/posix/src/ra8_io_stream_posix.c",
             },
             .extra_includes = &.{ "inc", "../../port/posix/inc" },
         },
@@ -275,10 +245,9 @@ pub fn build(b: *std.Build) void {
             .sanitize_c = if (unit.sanitize_c) null else .off,
         });
         tmod.link_libc = true;
-        linkZigLibs(b, tmod, target, optimize, fonts_include_dir);
+        linkZigLibs(b, tmod, target, optimize);
         for (unit.extra_includes) |inc_path| tmod.addIncludePath(b.path(inc_path));
         addC(b, tmod, ".", unit.files, &first_party_flags);
-        tmod.linkLibrary(reader);
         const test_exe = b.addExecutable(.{ .name = unit.name, .root_module = tmod });
         test_exes[i] = test_exe;
         b.installArtifact(test_exe);
@@ -330,7 +299,7 @@ pub fn build(b: *std.Build) void {
         cmd.setCwd(b.path("."));
         cmd.addArg(".");
         cmd.addArtifactArg(exe);
-        cmd.addArtifactArg(reader);
+        cmd.addArtifactArg(b.dependency("ra8_fonts", .{ .target = target, .optimize = optimize }).artifact("ra8_fonts"));
         cmd.addArtifactArg(test_exes[4]);
         integration_step.dependOn(&cmd.step);
     }

@@ -144,13 +144,8 @@ file(GLOB_RECURSE RA8_MEM_SOURCES CONFIGURE_DEPENDS ${FW_ROOT}/libs/ra8_mem/src/
 # cross build still compiles the retained C implementation through
 # ra8_add_app(LIBS ra8_box) until the Zig cross-build wiring lands.
 file(GLOB_RECURSE BOOK_SOURCES CONFIGURE_DEPENDS ${FW_ROOT}/apps/shared_libs/book/src/*.c)
-file(GLOB_RECURSE RABOOK_COMPILE_SOURCES CONFIGURE_DEPENDS
-     ${FW_ROOT}/apps/shared_libs/rabook_compile/src/*.c
-)
-set(RABOOK_COMPILE_CPP_SOURCES "")
-file(GLOB_RECURSE RABOOK_IMPORT_SOURCES CONFIGURE_DEPENDS
-     ${FW_ROOT}/apps/shared_libs/rabook_import/src/*.c
-)
+# rabook_compile is implemented in Zig (apps/shared_libs/rabook_compile/build.zig).
+# rabook_import is implemented in Zig (apps/shared_libs/rabook_import/build.zig).
 # ra8_batt is implemented in Zig (libs/ra8_batt/build.zig).
 # ra8_widget is entirely Zig now: the flat op core (rect maths, invalidate,
 # damage, the dispatch every widget routes through, render_dirty), the RA8_PRIV
@@ -165,7 +160,7 @@ file(GLOB_RECURSE RABOOK_IMPORT_SOURCES CONFIGURE_DEPENDS
 # ra8_app is implemented in Zig (libs/ra8_app/build.zig). It is linked through
 # cmake/zig_libraries.cmake instead of being globbed as C sources here; the
 # unchanged C suite still covers it via the public header.
-file(GLOB_RECURSE RA8_NSC_SOURCES CONFIGURE_DEPENDS ${FW_ROOT}/libs/ra8_nsc/src/*.c)
+# ra8_nsc is migrated to Zig (libs/ra8_nsc/build.zig, linked via zig_libraries.cmake).
 # ra8_ota is fully implemented in Zig now (ra8_zig::ra8_ota): the parsing and
 # validation cluster, the orchestration state machine and the verify cluster.
 # libs/ra8_ota/src carries no C at all, so there is no glob here; the private
@@ -180,18 +175,12 @@ file(GLOB_RECURSE RA8_NSC_SOURCES CONFIGURE_DEPENDS ${FW_ROOT}/libs/ra8_nsc/src/
 # sources here; the unchanged C suite still covers it via the public header.
 file(GLOB_RECURSE EPUB_C_SOURCES CONFIGURE_DEPENDS ${FW_ROOT}/apps/shared_libs/epub/src/*.c)
 set(EPUB_CPP_SOURCES "")
-file(GLOB_RECURSE COMIC_SOURCES CONFIGURE_DEPENDS ${FW_ROOT}/apps/shared_libs/comic/src/*.c)
 # unarch is the Zig archives now (RA8FW-1204/1205): tar / gzip / io / xz_pool
 # C is gone and the app path links libunarch_*.a. RA8FW-1205 deleted the xz
 # wrapper too; the glob below finds only the test-fixture accessor stub, which
 # nothing outside the unarch package test calls.
 file(GLOB_RECURSE UNARCH_SOURCES CONFIGURE_DEPENDS ${FW_ROOT}/apps/shared_libs/unarch/src/*.c)
-# unarch_xz_fixture_stub.c is test-only: the zig package test compiles it
-# (apps/shared_libs/unarch/build.zig) and the C builds never consume it, but
-# the glob above swept it into UNARCH_SOURCES and ra8_core_hal tried to
-# compile it without the fixture header's include path. Keep it out of the
-# C source list.
-list(FILTER UNARCH_SOURCES EXCLUDE REGEX "unarch_xz_fixture_stub\\.c$")
+# All unarch fixture symbols are embedded via Zig (@embedFile).
 # xz-embedded decode-only SOUP: exactly the TUs the XZ wrapper drives. They
 # include the first-party porting header apps/shared_libs/unarch/inc/xz_config.h
 # (allocator seam + mode selection), so that include dir must stay on the
@@ -278,7 +267,13 @@ else()
   # registered in zig_libraries.cmake and linked by zig_link_order.cmake),
   # so its former TU stays out of the v1 source set. Later reflow ports
   # (RA8FW-1213..1218: tokenizer + CSS) keep the same rule.
-  list(FILTER REFLOW_C_SOURCES EXCLUDE REGEX "reflow_(parse|tokenize|css|layout|layout_table|layout_image|layout_driver|render_face|link|svg|svg_shape|svg_xform|svg_path|svg_doc)\\.c$")
+  list(
+    FILTER
+    REFLOW_C_SOURCES
+    EXCLUDE
+    REGEX
+    "reflow_(parse|tokenize|css|layout|layout_table|layout_image|layout_driver|render_face|link|svg|svg_shape|svg_xform|svg_path|svg_doc)\\.c$"
+  )
   file(GLOB_RECURSE REFLOW_CPP_SOURCES CONFIGURE_DEPENDS
        ${FW_ROOT}/apps/shared_libs/reflow/src/*.cpp
   )

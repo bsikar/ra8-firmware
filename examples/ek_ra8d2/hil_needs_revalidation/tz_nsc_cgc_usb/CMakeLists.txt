@@ -130,7 +130,8 @@ ra8_add_ns_image(
   ${CMAKE_CURRENT_SOURCE_DIR}/src
   ${RA8_REPO_ROOT}/arch/armv8m/inc
   ${RA8_REPO_ROOT}/libs/ra8_core/inc
-  ${RA8_REPO_ROOT}/soc/ra8/inc ${RA8_REPO_ROOT}/libs/ra8_hal/inc
+  ${RA8_REPO_ROOT}/soc/ra8/inc
+  ${RA8_REPO_ROOT}/libs/ra8_hal/inc
   ${RA8_REPO_ROOT}/libs/ra8_nsc/inc
   LINK_LIBS
   threadx_ns
@@ -163,24 +164,27 @@ file(GLOB _ns_usbx_cdc CONFIGURE_DEPENDS
 # override is the point, not a convenience: ra8_time_init would reprogram the
 # SysTick ThreadX owns, and the default delay waits on a tick the ThreadX
 # SysTick handler never bumps.
-# ux_dcd_ra8_usb.c and ra8_usb.c were each split into sub-1000-line TUs for the
-# file-size cap. Glob the ux_dcd_ra8_usb*.c family (the DCD split: ep / xfer /
-# isr / setup / dvst / dvst_default / irq) and list the seven ra8_usb*.c TUs of
-# the register driver explicitly (NOT a glob -- the NS world deliberately
-# excludes the ra8_usb_pmsc/hmsc/cdc/... class drivers).
-file(GLOB _ns_ux_dcd CONFIGURE_DEPENDS ${RA8_REPO_ROOT}/port/usbx/src/ux_dcd_ra8_usb*.c)
-set(_ns_usb_srcs
-    ${_ns_usbx_core}
-    ${_ns_usbx_cdc}
-    ${_ns_ux_dcd}
-    ${RA8_REPO_ROOT}/libs/ra8_hal/src/ra8_usb.c
-    ${RA8_REPO_ROOT}/libs/ra8_hal/src/ra8_usb_phy.c
-    ${RA8_REPO_ROOT}/libs/ra8_hal/src/ra8_usb_device.c
-    ${RA8_REPO_ROOT}/libs/ra8_hal/src/ra8_usb_xfer.c
-    ${RA8_REPO_ROOT}/libs/ra8_hal/src/ra8_usb_irq.c
-    ${RA8_REPO_ROOT}/libs/ra8_hal/src/ra8_usb_host_ctrl.c
+# ux_dcd_ra8_usb is Zig in port/usbx/src/ux_dcd_ra8_usb.zig (RA8FW-1533);
+# build its NS-polled object separately with RA8_USB_POLLED_ONLY /
+# RA8_THREADX_NON_SECURE / RA8_PERIPH_NS_ALIAS and link alongside the
+# seven ra8_usb*.c TUs of the register driver.
+include(${RA8_REPO_ROOT}/cmake/usbx_port_zig.cmake)
+ra8_build_usbx_port_zig(
+  TARGET_NAME
+  tz_nsc_cgc_usb_ns_dcd_zig_objs
+  OUTPUT_DIR
+  "${CMAKE_CURRENT_BINARY_DIR}/zig/usbx_port_ns"
+  OUT_DCD_OBJ
+  _ns_ux_dcd
+  DCD_ONLY
+  POLLED_ONLY
+  THREADX_NON_SECURE
+  PERIPH_NS_ALIAS
+  TRUSTZONE_ENABLE
 )
+set(_ns_usb_srcs ${_ns_usbx_core} ${_ns_usbx_cdc} ${_ns_ux_dcd})
 target_sources(tz_nsc_cgc_usb_ns.elf PRIVATE ${_ns_usb_srcs})
+add_dependencies(tz_nsc_cgc_usb_ns.elf tz_nsc_cgc_usb_ns_dcd_zig_objs)
 # Device-only USBX (RA8FW-287): the NS image compiles the vendor core itself,
 # so it must say so. Post-removal there is no host stack to satisfy
 # _ux_system_host, and ux_system.h / ux_system_initialize.c /
@@ -193,10 +197,14 @@ target_compile_definitions(tz_nsc_cgc_usb_ns.elf PRIVATE UX_DEVICE_SIDE_ONLY)
 # the archive calls into ra8_core (logger, mem* shims) and ld reads each
 # archive once.
 ra8_link_zig_library_for_cpu(
-  TARGET tz_nsc_cgc_usb_ns.elf
-  LIB ra8_usb_pal
-  CPU cortex_m85
-  FLOAT hard
+  TARGET
+  tz_nsc_cgc_usb_ns.elf
+  LIB
+  ra8_usb_pal
+  CPU
+  cortex_m85
+  FLOAT
+  hard
 )
 # The NS image reaches its peripherals through the IDAU bit[28]=1 alias
 # (RA8_PERIPH_NS_ALIAS on the C side), so its ra8_hal archive is the
@@ -206,10 +214,14 @@ ra8_link_zig_library_for_cpu(
 # each archive once, so this call order is the one the archive chain
 # resolves in. The Secure image above keeps the default archive untouched.
 ra8_link_zig_library_for_cpu(
-  TARGET tz_nsc_cgc_usb_ns.elf
-  LIB ra8_hal
-  CPU cortex_m85
-  FLOAT hard
+  TARGET
+  tz_nsc_cgc_usb_ns.elf
+  LIB
+  ra8_hal
+  CPU
+  cortex_m85
+  FLOAT
+  hard
   NS_ALIAS
 )
 # ra8_log is Zig now and ra8_scb followed with the fault block,
@@ -219,10 +231,14 @@ ra8_link_zig_library_for_cpu(
 # ra8_core composes its two roots into one archive, so this is the
 # same call secure_boot_ns_hil already makes.
 ra8_link_zig_library_for_cpu(
-  TARGET tz_nsc_cgc_usb_ns.elf
-  LIB ra8_core
-  CPU cortex_m85
-  FLOAT hard
+  TARGET
+  tz_nsc_cgc_usb_ns.elf
+  LIB
+  ra8_core
+  CPU
+  cortex_m85
+  FLOAT
+  hard
 )
 # Quiet only the vendored USBX sources. The first-party USBX bridge, HAL, and
 # core sources remain on the full project warning profile. Measured on all 187

@@ -36,6 +36,11 @@ const replaced_basenames = kernel.replaced_basenames[0..kernel.replaced_basename
     "txm_module_manager_external_memory_enable.c",
 };
 const project_sources = kernel.project_sources[0..kernel.project_sources.len].* ++ [_][]const u8{schedule_source};
+const zig_sources = kernel.zig_sources[0..kernel.zig_sources.len].* ++ [_]middleware.ZigSource{.{
+    .path = external_memory_source,
+    .cpu = &std.Target.arm.cpu.cortex_m85,
+    .c_headers = &.{"txm_module.h"},
+}};
 
 /// The M85 MPU budget (RA8FW-484). DREGION is 8 on the M85. A module keeps
 /// 7 of them (kernel entry, code, data and 4 shared grants), and the last one
@@ -86,11 +91,7 @@ pub const threadx_m85_modules = middleware.Middleware{
     .public_defines = modules.threadx_m33_modules.public_defines,
     .link_options = kernel.link_options,
     .patched_headers = &.{port_header},
-    .zig_sources = &.{.{
-        .path = external_memory_source,
-        .cpu = &std.Target.arm.cpu.cortex_m85,
-        .c_headers = &.{"txm_module.h"},
-    }},
+    .zig_sources = &zig_sources,
 };
 
 /// Builds the archive with the M85 middleware toolchain and installs it as

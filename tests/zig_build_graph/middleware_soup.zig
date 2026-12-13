@@ -5,6 +5,7 @@
 //! graph, split out of middleware.zig to keep each file well below the
 //! repository line-count ceiling.
 
+const std = @import("std");
 const middleware = @import("middleware.zig");
 const Middleware = middleware.Middleware;
 
@@ -54,7 +55,14 @@ pub const esp_hosted = Middleware{
     .soup_asm_dirs = &.{},
     .replaced_basenames = &.{},
     .project_sources = &.{},
-    .private_include_dirs = &.{},
+    .private_include_dirs = &.{
+        "port/esp-hosted/src",
+        "libs/ra8_io/inc",
+        "libs/ra8_c6link/inc",
+        "libs/ra8_hal/inc",
+        "libs/if/inc",
+        "soc/ra8/inc",
+    },
     .public_include_dirs = &.{},
     .soup_c_sources = &.{
         "pkg:esp_hosted/common/proto/esp_hosted_rpc.pb-c.c",
@@ -105,21 +113,117 @@ pub const esp_hosted = Middleware{
     .link_options = &.{},
     .requires = &.{"threadx"},
     .link_objects = true,
-    .app_sources = &.{
-        "port/esp-hosted/src/ra8_esp_hosted_c6link.c",
-        "port/esp-hosted/src/ra8_esp_hosted_fmt.c",
-        "port/esp-hosted/src/ra8_esp_hosted_gpio.c",
-        "port/esp-hosted/src/ra8_esp_hosted_gpio_edge.c",
-        "port/esp-hosted/src/ra8_esp_hosted_log.c",
-        "port/esp-hosted/src/ra8_esp_hosted_osi.c",
-        "port/esp-hosted/src/ra8_esp_hosted_osi_absent.c",
-        "port/esp-hosted/src/ra8_esp_hosted_pins.c",
-        "port/esp-hosted/src/ra8_esp_hosted_port.c",
-        "port/esp-hosted/src/ra8_esp_hosted_rtos.c",
-        "port/esp-hosted/src/ra8_esp_hosted_rtos_pool.c",
-        "port/esp-hosted/src/ra8_esp_hosted_rtos_sync.c",
-        "port/esp-hosted/src/ra8_esp_hosted_spi.c",
+    .zig_sources = &.{
+        .{
+            .path = "port/esp-hosted/src/ra8_esp_hosted_pins.zig",
+            .cpu = &@import("std").Target.arm.cpu.cortex_m85,
+            .c_headers = &.{ "stdint.h", "ra8_board_ek_ra8d2_connectors.h", "ra8_port_constants.h", "ra8_esp_hosted_pins.h" },
+        },
+        .{
+            .path = "port/esp-hosted/src/ra8_esp_hosted_fmt.zig",
+            .cpu = &@import("std").Target.arm.cpu.cortex_m85,
+            .c_headers = &.{ "stdint.h", "stddef.h", "stdarg.h", "ra8_attributes.h", "ra8_esp_hosted_fmt_internal.h" },
+        },
+        .{
+            .path = "port/esp-hosted/src/ra8_esp_hosted_log.zig",
+            .cpu = &@import("std").Target.arm.cpu.cortex_m85,
+            .c_headers = &.{
+                "stdint.h",  "stddef.h",                      "stdarg.h",                      "esp_log.h",             "ra8_attributes.h",
+                "ra8_log.h", "ra8_esp_hosted_fmt_internal.h", "ra8_esp_hosted_log_internal.h", "ra8_esp_hosted_port.h", "ra8_esp_hosted_rtos_internal.h",
+            },
+        },
+        .{
+            .path = "port/esp-hosted/src/ra8_esp_hosted_osi_absent.zig",
+            .cpu = &@import("std").Target.arm.cpu.cortex_m85,
+            .c_headers = &.{
+                "stdint.h",                      "stddef.h",                  "esp_hosted_os_abstraction.h",   "esp_log.h",
+                "port_esp_hosted_host_config.h", "port_esp_hosted_host_os.h", "ra8_esp_hosted_osi_internal.h",
+            },
+        },
+        .{
+            .path = "port/esp-hosted/src/ra8_esp_hosted_spi.zig",
+            .cpu = &@import("std").Target.arm.cpu.cortex_m85,
+            .c_headers = &.{
+                "stdint.h",                        "transport_drv.h",      "port_esp_hosted_host_os.h", "port_esp_hosted_host_spi.h",
+                "ra8_board_ek_ra8d2_connectors.h", "ra8_err.h",            "ra8_esp_hosted_pins.h",     "ra8_esp_hosted_spi_internal.h",
+                "ra8_gpio_constants.h",            "ra8_io_spi_bus.h",     "ra8_io_spi_bus_sci_spi.h",  "ra8_log.h",
+                "ra8_pin_interface.h",             "ra8_port_constants.h", "ra8_port_utils.h",          "ra8_sci_spi.h",
+                "ra8_spi.h",
+            },
+        },
+        .{
+            .path = "port/esp-hosted/src/ra8_esp_hosted_gpio_edge.zig",
+            .cpu = &@import("std").Target.arm.cpu.cortex_m85,
+            .c_headers = &.{
+                "stdint.h",  "tx_api.h",            "ra8_err.h",            "ra8_esp_hosted_gpio_internal.h", "ra8_icu_regs.h",
+                "ra8_log.h", "ra8_pin_interface.h", "ra8_port_constants.h",
+            },
+        },
+        .{
+            .path = "port/esp-hosted/src/ra8_esp_hosted_gpio.zig",
+            .cpu = &@import("std").Target.arm.cpu.cortex_m85,
+            .c_headers = &.{
+                "stdint.h",    "esp_hosted_power_save.h",        "port_esp_hosted_host_config.h", "port_esp_hosted_host_os.h",
+                "ra8_err.h",   "ra8_esp_hosted_gpio_internal.h", "ra8_esp_hosted_pins.h",         "ra8_icu_regs.h",
+                "ra8_log.h",   "ra8_pin_interface.h",            "ra8_port_constants.h",          "ra8_port_utils.h",
+                "ra8_reset.h",
+            },
+        },
+        .{
+            .path = "port/esp-hosted/src/ra8_esp_hosted_rtos_pool.zig",
+            .cpu = &@import("std").Target.arm.cpu.cortex_m85,
+            .c_headers = &.{
+                "stdint.h",  "stddef.h",                  "tx_api.h", "ra8_err.h", "ra8_esp_hosted_port.h", "ra8_esp_hosted_rtos_internal.h",
+                "ra8_log.h", "port_esp_hosted_host_os.h",
+            },
+        },
+        .{
+            .path = "port/esp-hosted/src/ra8_esp_hosted_rtos_sync.zig",
+            .cpu = &@import("std").Target.arm.cpu.cortex_m85,
+            .c_headers = &.{
+                "stdint.h",  "stddef.h",                  "tx_api.h", "ra8_err.h", "ra8_esp_hosted_port.h", "ra8_esp_hosted_rtos_internal.h",
+                "ra8_log.h", "port_esp_hosted_host_os.h",
+            },
+        },
+        .{
+            .path = "port/esp-hosted/src/ra8_esp_hosted_rtos.zig",
+            .cpu = &@import("std").Target.arm.cpu.cortex_m85,
+            .c_headers = &.{
+                "stdint.h",  "stddef.h",              "tx_api.h",                       "fw_if_clock.h", "ra8_board_ek_ra8d2_clock_profile.h",
+                "ra8_err.h", "ra8_esp_hosted_port.h", "ra8_esp_hosted_rtos_internal.h", "ra8_log.h",     "port_esp_hosted_host_os.h",
+            },
+        },
+        .{
+            .path = "port/esp-hosted/src/ra8_esp_hosted_osi.zig",
+            .cpu = &@import("std").Target.arm.cpu.cortex_m85,
+            .c_headers = &.{
+                "stdint.h",                      "stddef.h",                      "stdarg.h",                  "esp_hosted_os_abstraction.h", "esp_hosted_transport_config.h",
+                "esp_log.h",                     "port_esp_hosted_host_config.h", "port_esp_hosted_host_os.h", "port_esp_hosted_host_spi.h",  "ra8_esp_hosted_gpio_internal.h",
+                "ra8_esp_hosted_log_internal.h", "ra8_esp_hosted_osi_internal.h", "ra8_esp_hosted_pins.h",     "ra8_esp_hosted_port.h",       "ra8_esp_hosted_rtos_internal.h",
+                "ra8_esp_hosted_spi_internal.h", "ra8_log.h",
+            },
+        },
+        .{
+            .path = "port/esp-hosted/src/ra8_esp_hosted_port.zig",
+            .cpu = &@import("std").Target.arm.cpu.cortex_m85,
+            .c_headers = &.{
+                "stdint.h",                       "ra8_esp_hosted_port.h",          "esp_hosted_os_abstraction.h",   "port_esp_hosted_host_config.h",
+                "port_esp_hosted_host_os.h",      "ra8_esp_hosted_gpio_internal.h", "ra8_esp_hosted_osi_internal.h", "ra8_esp_hosted_pins.h",
+                "ra8_esp_hosted_port_internal.h", "ra8_esp_hosted_rtos_internal.h", "ra8_esp_hosted_spi_internal.h", "ra8_port_constants.h",
+                "ra8_log.h",                      "esp_log.h",
+            },
+        },
+        .{
+            .path = "port/esp-hosted/src/ra8_esp_hosted_c6link.zig",
+            .cpu = &@import("std").Target.arm.cpu.cortex_m85,
+            .c_headers = &.{
+                "stdint.h",                  "ra8_esp_hosted_c6link.h",    "esp_hosted_os_abstraction.h", "port_esp_hosted_host_config.h",
+                "port_esp_hosted_host_os.h", "port_esp_hosted_host_spi.h", "ra8_c6link.h",                "ra8_c6link_transport.h",
+                "ra8_err.h",                 "ra8_esp_hosted_port.h",      "transport_drv.h",
+            },
+        },
     },
+    .app_sources = &.{},
     .app_include_dirs = &.{
         "port/esp-hosted/inc",
         "port/esp-hosted/inc/idf_compat",
@@ -138,7 +242,7 @@ pub const nimble = Middleware{
     .soup_asm_dirs = &.{},
     .replaced_basenames = &.{},
     .project_sources = &.{},
-    .private_include_dirs = &.{},
+    .private_include_dirs = &.{ "libs/ra8_core/inc", "libs/ra8_hal/inc" },
     .public_include_dirs = &.{},
     .soup_c_globs = &.{.{
         .dir = "pkg:nimble/nimble/host/src",
@@ -185,12 +289,35 @@ pub const nimble = Middleware{
     .soup_force_includes = &.{"port/nimble/inc/nimble_port_alloc.h"},
     .link_options = &.{},
     .requires = &.{"threadx"},
-    .link_objects = true,
-    .app_sources = &.{
-        "port/nimble/src/ble_hci_ra8_ble.c",
-        "port/nimble/src/nimble_npl_threadx.c",
-        "port/nimble/src/nimble_port_alloc.c",
+    .zig_sources = &.{
+        .{
+            .path = "port/nimble/src/nimble_port_alloc.zig",
+            .cpu = &std.Target.arm.cpu.cortex_m85,
+        },
+        .{
+            .path = "port/nimble/src/ble_hci_ra8_ble.zig",
+            .cpu = &std.Target.arm.cpu.cortex_m85,
+            .c_headers = &.{
+                "ble_hci_ra8_ble.h",
+                "syscfg/syscfg.h",
+                "os/os_mbuf.h",
+                "nimble/transport.h",
+                "ra8_ble.h",
+                "ra8_err.h",
+                "tx_api.h",
+            },
+        },
+        .{
+            .path = "port/nimble/src/nimble_npl_threadx.zig",
+            .cpu = &std.Target.arm.cpu.cortex_m85,
+            .c_headers = &.{
+                "nimble_npl_threadx.h",
+                "tx_api.h",
+            },
+        },
     },
+    .link_objects = true,
+    .app_sources = &.{},
     .app_include_dirs = &.{"port/nimble/inc"},
 };
 

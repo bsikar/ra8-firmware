@@ -3,80 +3,62 @@
 #
 # port/esp-hosted/CMakeLists.txt
 #
-# Defines the `esp_hosted_port_ra8_spi` interface library, the RA8D2 +
-# ThreadX port of the vendored esp-hosted-mcu host driver.
-#
-# The port has two halves and both live under inc/:
-#
-#   * The ten `port_esp_hosted_host_*.h` headers the vendored core
-#     includes BY NAME. Upstream ships them under host/port/, which this
-#     project excludes (docs/SOUP/esp-hosted-host.md); ours replace them
-#     and must therefore keep the upstream file names and the upstream
-#     macro spellings exactly.
-#   * inc/idf_compat/, the ESP-IDF headers the core includes by name and
-#     that an ESP-IDF host would get from the SDK -- esp_err.h,
-#     esp_log.h, esp_event_base.h, esp_heap_caps.h, esp_mac.h,
-#     esp_idf_version.h, sdkconfig.h, endian.h, esp_check.h.
-#
-# src/ holds the implementations behind the 72-entry OS-abstraction
-# vtable, split by slice so each file stays testable on its own:
-#
-#   * ra8_esp_hosted_rtos.c   -- threads, delays and time over ThreadX,
-#     ra8_esp_hosted_rtos_pool.c -- the fixed byte pool and the aligned /
-#                                resizable allocation layouts built on it,
-#     ra8_esp_hosted_rtos_sync.c -- queues, semaphores and mutexes.
-#   * ra8_esp_hosted_gpio.c   -- side-band pins and ICU edges,
-#     ra8_esp_hosted_gpio_edge.c -- the software edge detector for pins
-#                                the package routes to no ICU channel.
-#   * ra8_esp_hosted_spi.c    -- the full-duplex transaction over the
-#                                ra8_io SPI bus facade (SCI2 Simple-SPI).
-#   * ra8_esp_hosted_osi.c    -- the vtable itself, plus event posting
-#                                and the log, restart and power-save rows.
-#   * ra8_esp_hosted_osi_absent.c -- the rows for transports this board
-#                                does not carry.
-#   * ra8_esp_hosted_fmt.c    -- the bounded, heap-free printf subset the
-#                                log bridge formats with.
-#   * ra8_esp_hosted_log.c    -- the bridge onto ra8_log.
-#   * ra8_esp_hosted_pins.c   -- the pin-to-ICU-channel routing table.
-#   * ra8_esp_hosted_port.c   -- bring-up and teardown.
-#   * ra8_esp_hosted_c6link.c -- binds the three-row `ra8_c6link` transport
-#                               seam onto the vtable, so the facade in
-#                               libs/ra8_c6link stays hardware-free and
-#                               host-testable while still clocking its
-#                               transactions through this port's own code.
-#
-# tests/inc/ holds the recording ThreadX model used only when host unit tests
-# compile these production sources with RA8_OFF_TARGET. It is absent from this
-# target's include directories by design; firmware always consumes the real
-# ThreadX API.
-#
-# Pulled in by cmake/esp_hosted.cmake when RA8_USE_ESP_HOSTED=ON. Apps
-# link `esp_hosted_port_ra8_spi`; it brings its own globbed ra8_hal
-# sources, so this shim surfaces the include dirs plus the source list as
-# a GLOBAL property the per-app CMakeLists splices into its own
-# add_executable() call -- the same pattern port/nimble uses.
-#
-# RUNTIME STATUS: proven on silicon. c6_hosted_init established the
-# transaction through this port's vtable and c6_fw_version completed a
-# full esp-hosted RPC round-trip through it at 5 MHz with zero bad
-# checksums; both live under examples/ek_ra8d2/hw_validated/c6/ and
-# the `ra8-ci` HIL suite re-runs them. The physical map came from c6_spi_probe,
-# which scope-qualified every J26 hole on 2026-07-27 but drives the SCI
-# directly and reaches none of this code -- which is why the port needed
-# its own proof.
-#
-#
+# Defines `esp_hosted_port_ra8_spi`, building the Zig implementation in src/ into
+# `libra8_esp_hosted_port.a` for the RA8D2 Cortex-M85 + ThreadX target.
 
 cmake_minimum_required(VERSION 3.20)
 
-# Header-only interface for source consumers that prefer to compile the
-# .c themselves, mirroring the rest of the per-app glob style.
 add_library(esp_hosted_port_ra8_spi INTERFACE)
 
-# The port's own sources reach the ra8_io SPI bus facade for the physical
-# transport, so its include dir travels with the port rather than being
-# something every consuming app has to remember.
 get_filename_component(_RA8_ESP_HOSTED_PORT_REPO_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE)
+
+if(NOT ZIG_EXECUTABLE)
+  find_program(ZIG_EXECUTABLE NAMES zig)
+endif()
+if(NOT ZIG_EXECUTABLE)
+  message(FATAL_ERROR "port/esp-hosted requires zig on PATH")
+endif()
+
+if(DEFINED ENV{ZIG_GLOBAL_CACHE_DIR} AND NOT "$ENV{ZIG_GLOBAL_CACHE_DIR}" STREQUAL "")
+  set(_ra8_esph_global_cache "$ENV{ZIG_GLOBAL_CACHE_DIR}")
+elseif(CMAKE_HOST_UNIX AND IS_DIRECTORY "/tmp")
+  set(_ra8_esph_global_cache "/tmp/ra8-zig-cache/global")
+else()
+  set(_ra8_esph_global_cache "${CMAKE_BINARY_DIR}/zig-global-cache")
+endif()
+
+set(_ra8_esph_prefix "${CMAKE_CURRENT_BINARY_DIR}/zig_out")
+set(_ra8_esph_local_cache "${CMAKE_CURRENT_BINARY_DIR}/.zig-cache")
+set(_ra8_esph_archive "${_ra8_esph_prefix}/lib/libra8_esp_hosted_port.a")
+
+file(
+  GLOB_RECURSE
+  _ra8_esph_zig_sources
+  CONFIGURE_DEPENDS
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/*.zig"
+  "${CMAKE_CURRENT_SOURCE_DIR}/build.zig"
+  "${CMAKE_CURRENT_SOURCE_DIR}/build.zig.zon"
+)
+
+add_custom_command(
+  OUTPUT "${_ra8_esph_archive}"
+  COMMAND
+    "${CMAKE_COMMAND}" -E env "ZIG_GLOBAL_CACHE_DIR=${_ra8_esph_global_cache}" "${ZIG_EXECUTABLE}"
+    build -Dwith-port-archive=true -Dtarget=thumb-freestanding-eabihf -Dcpu=cortex_m85+fp_armv8d16sp
+    -Doptimize=ReleaseSmall "-Dra8-root=${_RA8_ESP_HOSTED_PORT_REPO_ROOT}"
+    "-Desp-hosted-root=${_RA8_ESP_HOSTED_VENDOR_DIR}" "-Dprotobuf-c-root=${_RA8_PROTOBUF_C_DIR}"
+    "-Dthreadx-root=${RA8_THREADX_ROOT}" --prefix "${_ra8_esph_prefix}" --cache-dir
+    "${_ra8_esph_local_cache}"
+  DEPENDS ${_ra8_esph_zig_sources}
+  WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+  COMMENT "Building Zig esp-hosted port archive for thumb-freestanding-eabihf"
+  VERBATIM
+)
+
+add_custom_target(ra8_esp_hosted_port_zig_library ALL DEPENDS "${_ra8_esph_archive}")
+add_library(ra8_esp_hosted_port_zig STATIC IMPORTED GLOBAL)
+set_target_properties(ra8_esp_hosted_port_zig PROPERTIES IMPORTED_LOCATION "${_ra8_esph_archive}")
+add_dependencies(ra8_esp_hosted_port_zig ra8_esp_hosted_port_zig_library)
 
 target_include_directories(
   esp_hosted_port_ra8_spi
@@ -84,37 +66,11 @@ target_include_directories(
             ${CMAKE_CURRENT_SOURCE_DIR}/inc/idf_compat
             ${CMAKE_CURRENT_SOURCE_DIR}/src
             ${_RA8_ESP_HOSTED_PORT_REPO_ROOT}/libs/ra8_io/inc
-            # ra8_esp_hosted_c6link.c binds the ra8_c6link transport seam, so
-            # the facade's public headers travel with the port rather than
-            # depending on every consuming app remembering `LIBS ra8_c6link`.
             ${_RA8_ESP_HOSTED_PORT_REPO_ROOT}/libs/ra8_c6link/inc
 )
 
 target_link_libraries(esp_hosted_port_ra8_spi INTERFACE esp_hosted threadx)
 
-# Track the source list as a property so apps can splice it into their
-# own add_executable() globs. Same pattern as port/nimble and port/usbx.
-set_property(
-  GLOBAL
-  PROPERTY RA8_ESP_HOSTED_PORT_SOURCES
-           ${CMAKE_CURRENT_SOURCE_DIR}/src/ra8_esp_hosted_c6link.c
-           ${CMAKE_CURRENT_SOURCE_DIR}/src/ra8_esp_hosted_fmt.c
-           ${CMAKE_CURRENT_SOURCE_DIR}/src/ra8_esp_hosted_gpio.c
-           ${CMAKE_CURRENT_SOURCE_DIR}/src/ra8_esp_hosted_gpio_edge.c
-           ${CMAKE_CURRENT_SOURCE_DIR}/src/ra8_esp_hosted_log.c
-           ${CMAKE_CURRENT_SOURCE_DIR}/src/ra8_esp_hosted_osi.c
-           ${CMAKE_CURRENT_SOURCE_DIR}/src/ra8_esp_hosted_osi_absent.c
-           ${CMAKE_CURRENT_SOURCE_DIR}/src/ra8_esp_hosted_pins.c
-           ${CMAKE_CURRENT_SOURCE_DIR}/src/ra8_esp_hosted_port.c
-           ${CMAKE_CURRENT_SOURCE_DIR}/src/ra8_esp_hosted_rtos.c
-           ${CMAKE_CURRENT_SOURCE_DIR}/src/ra8_esp_hosted_rtos_pool.c
-           ${CMAKE_CURRENT_SOURCE_DIR}/src/ra8_esp_hosted_rtos_sync.c
-           ${CMAKE_CURRENT_SOURCE_DIR}/src/ra8_esp_hosted_spi.c
-)
-
-# The ra8_io SPI bus facade the transport slice drives (front end and SCI
-# Simple-SPI binder) is Zig in the ra8_io archive (RA8FW-703, RA8FW-707).
-# ra8_add_app links the M85 archive of every library named here for each app
-# that USES esp_hosted (RA8FW-705); --gc-sections keeps only the units the
-# image references, so the block-device and file-system layers stay out.
+set_property(GLOBAL PROPERTY RA8_ESP_HOSTED_PORT_SOURCES "")
+set_property(GLOBAL PROPERTY RA8_ESP_HOSTED_PORT_ARCHIVE ra8_esp_hosted_port_zig)
 set_property(GLOBAL PROPERTY RA8_ESP_HOSTED_PORT_ZIG_LIBS ra8_io)

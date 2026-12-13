@@ -198,8 +198,21 @@ pub const threadx = Middleware{
     .replaced_basenames = &.{"tx_initialize_low_level.S"},
     .project_sources = &.{
         "port/threadx/src/cortex_m85/tx_initialize_low_level.S",
-        "port/threadx/src/cortex_m85/tx_systick_ready.c",
-        "port/threadx/src/cortex_m85/tx_systick_retune.c",
+    },
+    .zig_sources = &.{
+        .{
+            .path = "port/threadx/src/cortex_m85/tx_systick_ready.zig",
+            .cpu = &std.Target.arm.cpu.cortex_m85,
+        },
+        .{
+            .path = "port/threadx/src/cortex_m85/tx_systick_retune.zig",
+            .cpu = &std.Target.arm.cpu.cortex_m85,
+        },
+        .{
+            .path = "port/threadx/src/fw_os_threadx.zig",
+            .cpu = &std.Target.arm.cpu.cortex_m85,
+            .c_headers = &.{ "fw_os.h", "fw_os_threadx.h", "tx_api.h" },
+        },
     },
     // tx_systick_retune.c reprograms SysTick from the live CGC clock, so the
     // middleware's own TUs need the first-party headers. PRIVATE: the symbols
@@ -258,10 +271,20 @@ pub const threadx_ns = Middleware{
     .replaced_basenames = &.{"tx_initialize_low_level.S"},
     .project_sources = &.{
         "port/threadx/src/cortex_m85/tx_initialize_low_level.S",
-        "port/threadx/src/cortex_m85/tx_systick_ready.c",
     },
     .private_include_dirs = &.{ "arch/armv8m/inc", "libs/ra8_core/inc" },
-    .public_include_dirs = &.{"port/threadx/inc"},
+    .public_include_dirs = &.{ "port/threadx/inc", "libs/if/inc" },
+    .zig_sources = &.{
+        .{
+            .path = "port/threadx/src/cortex_m85/tx_systick_ready.zig",
+            .cpu = &std.Target.arm.cpu.cortex_m85,
+        },
+        .{
+            .path = "port/threadx/src/fw_os_threadx.zig",
+            .cpu = &std.Target.arm.cpu.cortex_m85,
+            .c_headers = &.{ "fw_os.h", "fw_os_threadx.h", "tx_api.h" },
+        },
+    },
     .public_system_include_dirs = &.{
         "pkg:threadx/common/inc",
         "pkg:threadx/ports/cortex_m85/gnu/inc",
@@ -323,15 +346,8 @@ pub const usbx = Middleware{
     .requires = &.{"threadx"},
     .link_objects = true,
     .app_sources = &.{
-        "port/usbx/src/ux_dcd_ra8_usb.c",
-        "port/usbx/src/ux_dcd_ra8_usb_ep.c",
-        "port/usbx/src/ux_dcd_ra8_usb_xfer.c",
-        "port/usbx/src/ux_dcd_ra8_usb_isr.c",
-        "port/usbx/src/ux_dcd_ra8_usb_setup.c",
-        "port/usbx/src/ux_dcd_ra8_usb_dvst.c",
-        "port/usbx/src/ux_dcd_ra8_usb_dvst_default.c",
-        "port/usbx/src/ux_dcd_ra8_usb_irq.c",
-        "port/usbx/src/ux_device_class_storage_inquiry.c",
+        "port/usbx/src/ux_dcd_ra8_usb.zig",
+        "port/usbx/src/ux_device_class_storage_inquiry.zig",
     },
     .app_include_dirs = &.{"port/usbx/inc"},
 };
@@ -363,7 +379,15 @@ pub const levelx = Middleware{
     .soup_asm_dirs = &.{},
     .replaced_basenames = &.{},
     .project_sources = &.{},
-    .private_include_dirs = &.{},
+    .private_include_dirs = &.{
+        "arch/armv8m/inc",
+        "arch",
+        "libs/ra8_core/inc",
+        "soc/ra8/inc",
+        "libs/ra8_hal/inc",
+        "libs/ra8_board_ek_ra8d2/inc",
+        "port/levelx/inc",
+    },
     .public_include_dirs = &.{},
     .soup_c_globs = &.{.{
         .dir = "pkg:levelx/common/src",
@@ -375,7 +399,21 @@ pub const levelx = Middleware{
     .link_options = &.{},
     .requires = &.{"threadx"},
     .link_objects = true,
-    .app_sources = &.{"port/levelx/src/lx_nor_driver_ra8_xspi.c"},
+    .zig_sources = &.{.{
+        .path = "port/levelx/src/lx_nor_driver_ra8_xspi.zig",
+        .cpu = &std.Target.arm.cpu.cortex_m85,
+        .c_headers = &.{
+            "lx_nor_driver_ra8_xspi.h",
+            "ra8_attributes.h",
+            "ra8_board_ek_ra8d2.h",
+            "ra8_err.h",
+            "ra8_log.h",
+            "ra8_pfs_regs.h",
+            "ra8_port_constants.h",
+            "ra8_time.h",
+            "ra8_xspi.h",
+        },
+    }},
     .app_include_dirs = &.{"port/levelx/inc"},
 };
 
@@ -398,7 +436,7 @@ pub const netxduo = Middleware{
     .link_options = &.{},
     .requires = &.{"threadx"},
     .link_objects = true,
-    .app_sources = &.{"port/netxduo/src/nx_ether_driver_ra8_eth.c"},
+    .app_sources = &.{"port/netxduo/src/nx_ether_driver_ra8_eth.zig"},
     .app_include_dirs = &.{"port/netxduo/inc"},
 };
 
@@ -797,6 +835,7 @@ fn translateHeaders(
     const translate_c = b.lazyImport(@This(), "translate_c") orelse return null;
     const translate_c_dep = b.lazyDependency("translate_c", .{}) orelse return null;
     var text: std.ArrayList(u8) = .empty;
+    text.appendSlice(b.allocator, "#include <stdbool.h>\n") catch @panic("OOM");
     for (source.c_headers) |header| text.print(b.allocator, "#include \"{s}\"\n", .{header}) catch @panic("OOM");
     const name = b.fmt("{s}_c.h", .{std.fs.path.stem(source.path)});
     const translator: translate_c.Translator = .init(translate_c_dep, .{
@@ -805,6 +844,10 @@ fn translateHeaders(
         .optimize = .ReleaseSmall,
         .link_libc = false,
     });
+    translator.defineCMacro("static_assert", "_Static_assert");
+    translator.defineCMacro("alignas", "_Alignas");
+    translator.defineCMacro("alignof", "_Alignof");
+    translator.defineCMacro("nullptr", "((void*)0)");
     for (patchedHeaderDirs(b, mw)) |dir| translator.addIncludePath(dir);
     for (includeDirs(b.allocator, mw)) |dir| translator.addIncludePath(pkg_path.lazy(b, dir));
     for (systemIncludeDirs(b.allocator, mw)) |dir| translator.addSystemIncludePath(pkg_path.lazy(b, dir));

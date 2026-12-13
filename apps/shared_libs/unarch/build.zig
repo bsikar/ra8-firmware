@@ -249,7 +249,16 @@ pub fn build(b: *std.Build) void {
     b.installArtifact(pool);
     xz_test.root_module.linkLibrary(xz_vendor);
     xz_test.root_module.linkLibrary(pool);
-    xz_test.root_module.addCSourceFile(.{ .file = b.path("src/unarch_xz_fixture_stub.c"), .flags = &.{"-std=c23"} });
+    const xz_fixture_mod = b.createModule(.{
+        .root_source_file = b.path("tests/unarch_xz_fixture.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    const xz_fixture_obj = b.addObject(.{
+        .name = "unarch_xz_fixture",
+        .root_module = xz_fixture_mod,
+    });
+    xz_test.root_module.addObject(xz_fixture_obj);
     xz_test.root_module.addIncludePath(imgdec_lib.getEmittedIncludeTree());
     xz_test.root_module.addIncludePath(mem_lib.getEmittedIncludeTree());
     xz_test.root_module.addIncludePath(core_lib.getEmittedIncludeTree());

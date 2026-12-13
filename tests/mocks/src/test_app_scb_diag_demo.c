@@ -4,7 +4,7 @@
  *
  * @details
  * Mirrors the per-cycle logic of
- * examples/ek_ra8d2/hw_pending/scb_diag_demo/src/main.c
+ * examples/ek_ra8d2/hw_validated/hil/scb_diag_demo/src/main.c
  * (``scb_demo_probe_and_report``) against the fake MMIO map: query VTOR, unlock
  * the trace block, dump the fault-status snapshot, and compute the demo's
  * PASS/FAIL verdict. Asserts the VTOR readback and the fault-status field
@@ -86,7 +86,7 @@ static volatile uint32_t* app_scb_reg(app_scb_reg_addr_t addr)
  * @brief Mirror of the demo's PASS verdict predicate.
  *
  * @details Reproduces the return of ``scb_demo_probe_and_report`` in
- *          examples/ek_ra8d2/hw_pending/scb_diag_demo/src/main.c so the compound
+ *          examples/ek_ra8d2/hw_validated/hil/scb_diag_demo/src/main.c so the compound
  *          decision that gates ``scb: probe PASS`` can be exercised directly.
  *
  * @param[in] err  Result of the fault-status read.

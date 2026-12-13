@@ -19,6 +19,7 @@ const std = @import("std");
 
 const app_local = @import("app_local.zig");
 const arm_flags = @import("arm_flags.zig");
+const app_zig_source = @import("app_zig_source.zig");
 const build_type = @import("build_type.zig");
 const cpu1_image = @import("cpu1_image.zig");
 const cpu1_threadx = @import("cpu1_threadx.zig");
@@ -635,7 +636,33 @@ pub fn addCrossAppWithExtra(
     for (cross_sources.crossBootZigUnits(b, app)) |unit| {
         objects.append(b.allocator, zigBootObject(b, app, unit, arm_target, app_globals.configuration.zig_optimize)) catch @panic("OOM");
     }
+    if (cross_sources.nscOptionsForApp(b.allocator, app)) |nsc_opts| {
+        objects.append(b.allocator, zigNscObject(b, app, nsc_opts, arm_target, app_globals.configuration.zig_optimize)) catch @panic("OOM");
+    }
+    var zig_app_defs: std.ArrayList([]const u8) = .empty;
+    zig_app_defs.appendSlice(b.allocator, global_defines) catch @panic("OOM");
+    if (app_globals.production_build) zig_app_defs.append(b.allocator, arm_flags.production_define) catch @panic("OOM");
+    if (app.trust_zone) zig_app_defs.append(b.allocator, arm_flags.trust_zone.define) catch @panic("OOM");
+    zig_app_defs.appendSlice(b.allocator, middleware_defines) catch @panic("OOM");
+    zig_app_defs.appendSlice(b.allocator, local_defines) catch @panic("OOM");
+    if (app.local.ns_memory_map) zig_app_defs.appendSlice(b.allocator, ns_memory_map_defines) catch @panic("OOM");
+
     for (app_sources.items) |source| {
+        if (std.mem.endsWith(u8, source, ".zig")) {
+            objects.append(b.allocator, app_zig_source.build(
+                b,
+                app.name,
+                source,
+                arm_target,
+                app_globals.configuration.zig_optimize,
+                tools.gcc,
+                include_dirs.items,
+                middleware_system_dirs,
+                local_system_dirs,
+                zig_app_defs.items,
+            )) catch @panic("OOM");
+            continue;
+        }
         const compile = b.addSystemCommand(&.{tools.gcc});
         compile.addArgs(&arm_cpu_flags);
         // The device tail, where the toolchain file's *_INIT append puts it:
@@ -928,6 +955,32 @@ fn zigBootObject(
     module.addOptions("boot_options", options);
     const object = b.addObject(.{
         .name = b.fmt("{s}_{s}", .{ app.name, std.fs.path.stem(unit) }),
+        .root_module = module,
+    });
+    return object.getEmittedBin();
+}
+
+fn zigNscObject(
+    b: *std.Build,
+    app: CrossApp,
+    nsc_opts: cross_sources.NscOptions,
+    target: std.Build.ResolvedTarget,
+    optimize: std.lang.OptimizeMode,
+) std.Build.LazyPath {
+    const module = b.createModule(.{
+        .root_source_file = b.path("libs/ra8_nsc/src/root.zig"),
+        .target = target,
+        .optimize = optimize,
+        .unwind_tables = .none,
+    });
+    const options = b.addOptions();
+    options.addOption(bool, "trust_zone", nsc_opts.trust_zone);
+    options.addOption(bool, "app_uart_log", nsc_opts.app_uart_log);
+    options.addOption(bool, "has_ek_ra8d2_panel", nsc_opts.has_ek_ra8d2_panel);
+    options.addOption([]const []const u8, "modules", nsc_opts.modules);
+    module.addOptions("nsc_options", options);
+    const object = b.addObject(.{
+        .name = b.fmt("{s}_ra8_nsc", .{app.name}),
         .root_module = module,
     });
     return object.getEmittedBin();

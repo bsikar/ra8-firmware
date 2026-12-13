@@ -231,9 +231,9 @@ pub const apps = [_]CrossApp{
         .aux_srcs = &.{"src/cpu1_main.c"},
         .cpu1 = .{
             .entry_source = "src/cpu1_main.c",
-            .shared_sources = &.{"libs/ra8_hal/src/ra8_ipc.c"},
+            .shared_sources = &.{},
             .linker_script = "linker_script_cpu1.ld",
-            .zig_libraries = &.{"ra8_gfx"},
+            .zig_libraries = &.{ "ra8_gfx", "ra8_hal" },
             .extra_include_dirs = &.{
                 "apps/shared_libs/book/inc",
                 "libs/ra8_gfx/inc",
@@ -262,7 +262,7 @@ pub const apps = [_]CrossApp{
         .uses = &.{ "threadx", "levelx" },
         .threadx_heap = "SDRAM",
         .local = .{
-            .extra_sources = &.{"port/levelx/src/lx_fs_backend.c"},
+            .extra_sources = &.{"port/levelx/src/lx_fs_backend.zig"},
         },
     },
     .{
@@ -372,12 +372,11 @@ pub const apps = [_]CrossApp{
         .dir = "examples/ek_ra8d2/hw_validated/c6/c6_ble_hci",
         .board = "libs/ra8_board_ek_ra8d2",
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
-        .libraries = &.{ "ra8_board_ek_ra8d2", "ra8_c6link" },
+        .libraries = &.{ "ra8_board_ek_ra8d2", "ra8_c6link", "ra8_nimble_c6link" },
         .zig_libraries = &.{},
         .stack_bytes = 8192,
         .uses = &.{ "threadx", "esp_hosted" },
         .threadx_heap = "SDRAM",
-        .extra_srcs = &.{"port/nimble/src/ble_hci_c6link.c"},
         .local = .{
             .include_dirs = &.{"port/nimble/inc"},
         },
@@ -401,9 +400,9 @@ pub const apps = [_]CrossApp{
                 "pkg:netxduo/addons/dhcp",
             },
             .extra_sources = &.{
-                "port/netxduo/src/nx_ether_driver_c6.c",
-                "port/netxduo/src/ra8_ipif.c",
-                "port/netxduo/src/ra8_ipif_wifi.c",
+                "port/netxduo/src/nx_ether_driver_c6.zig",
+                "port/netxduo/src/ra8_ipif.zig",
+                "port/netxduo/src/ra8_ipif_wifi.zig",
             },
             .suppressed_sources = &.{.{
                 .path = "pkg:netxduo/addons/dhcp/nxd_dhcp_client.c",
@@ -432,12 +431,11 @@ pub const apps = [_]CrossApp{
         .dir = "examples/ek_ra8d2/hw_validated/c6/c6_ble_nimble",
         .board = "libs/ra8_board_ek_ra8d2",
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
-        .libraries = &.{ "ra8_board_ek_ra8d2", "ra8_c6link" },
+        .libraries = &.{ "ra8_board_ek_ra8d2", "ra8_c6link", "ra8_nimble_c6link" },
         .zig_libraries = &.{},
         .stack_bytes = 8192,
         .uses = &.{ "threadx", "esp_hosted", "nimble" },
         .threadx_heap = "SDRAM",
-        .extra_srcs = &.{"port/nimble/src/ble_hci_c6link.c"},
     },
     .{
         // RA8P1 Ethos-U55 inference runtime linking TFLite Micro (C++17).

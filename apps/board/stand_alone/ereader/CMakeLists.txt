@@ -9,7 +9,6 @@
 #          and flashing tools boot the Secure entry.
 # 2. ra8d2-ereader_ns.elf (Non-Secure UI + ThreadX + Graphics)
 #
-#
 
 cmake_minimum_required(VERSION 3.20)
 
@@ -52,16 +51,22 @@ ra8_add_app(
   NAME ra8d2-ereader BOOT_PROFILE ns_usb_handoff CPU1_IMAGE
   STACK_BYTES 2200 MRAM_LENGTH 512K
   DESCRIPTION "Main e-reader Secure application (Bootloader + Vault)"
-  LIBS ra8_mpu ra8_tz_secure_boot ra8_io_bus
-  AUX_SRCS
-    src/ns_main.c
-    src/er_panel.c
-    src/er_render_accel.c
-    src/er_render_accel_ns.c
-    src/er_lowpower.c
-    src/er_lowpower_ns.c
-    src/ns_pal_shims.c
-    src/cpu1_main.c
+  LIBS ra8_mpu
+       ra8_tz_secure_boot
+       ra8_io_bus
+       AUX_SRCS
+       src/ns_main.zig
+       src/ns_reader.zig
+       src/er_types.zig
+       src/er_nsc_guard.zig
+       src/er_figure_fixture.zig
+       src/er_panel.zig
+       src/er_render_accel.zig
+       src/er_render_accel_ns.zig
+       src/er_lowpower.zig
+       src/er_lowpower_ns.zig
+       src/ns_pal_shims.zig
+       src/cpu1_main.zig
 )
 
 # RA8_APP_UART_LOG mirrors ra8_log onto the SCI8 console (in ra8_nsc_periph_init) so
@@ -71,14 +76,6 @@ target_compile_definitions(ra8d2-ereader.elf PRIVATE RA8_TRUSTZONE_ENABLE RA8_AP
 target_compile_options(ra8d2-ereader.elf PRIVATE -mcmse -fshort-enums -ffreestanding)
 
 # ---- Post-build: verify the NSC SG-veneer layout (T5-08) ------------------
-# ra8d2-ereader_ns.elf is bound to the Secure-Gateway stubs through the CMSE import
-# library emitted by ra8_add_ns_image(), so the byte offset of each veneer
-# inside .gnu.sgstubs IS the S/NS ABI: a reorder redirects every NS->Secure
-# call with no diagnostic. The board map derives the veneer bounds from the
-# finished .gnu.sgstubs section, and this POST_BUILD step is what proves the
-# slot layout the NS side is bound to. The checker requires one veneer per
-# 8-byte slot across the whole region and self-skips a non-TrustZone link.
-# --nm pins the SAME cross nm as the link (CMAKE_NM from the toolchain file).
 add_custom_command(
   TARGET ra8d2-ereader.elf
   POST_BUILD
@@ -93,34 +90,159 @@ add_custom_command(
 # owns the CMSE implib handshake at both ends, the NS warning profile, the
 # build ordering, and the merged-hex staple.
 include(${RA8_REPO_ROOT}/cmake/threadx_ns.cmake)
-if(NOT _ra8_has_parent AND CMAKE_BUILD_TYPE STREQUAL "Debug" AND TARGET threadx_ns)
+if(NOT _ra8_has_parent
+   AND CMAKE_BUILD_TYPE STREQUAL "Debug"
+   AND TARGET threadx_ns
+)
   target_compile_options(threadx_ns PRIVATE -Os)
 endif()
 
 # Bake the Latin-1 subset font into .rodata so the Reading body reflows real text
 # with or without a microSD card present.
-include("${RA8_REPO_ROOT}/cmake/ra8_zig_tool.cmake")
-ra8_add_zig_host_tool(NAME font_to_c ZIG_ROOT "${RA8_REPO_ROOT}/tools/font_to_c")
-set(_ra8_baked_font_c "${CMAKE_CURRENT_BINARY_DIR}/ra8_font_literata_latin1.c")
+set(_ra8_font_zig_target "thumb-freestanding-eabihf")
+set(_ra8_font_zig_cpu "cortex_m85+fp_armv8d16sp")
+if(COMMAND _ra8_zig_target_for_toolchain)
+  _ra8_zig_target_for_toolchain(_ra8_font_zig_target _ra8_font_zig_cpu)
+endif()
+set(_ra8_baked_font_obj "${CMAKE_CURRENT_BINARY_DIR}/ra8_font_literata_latin1.o")
 add_custom_command(
-  OUTPUT "${_ra8_baked_font_c}"
+  OUTPUT "${_ra8_baked_font_obj}"
+  COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/zig"
   COMMAND
-    $<TARGET_FILE:ra8_zig::font_to_c> "${RA8_REPO_ROOT}/libs/ra8_fonts/literata_latin1.ttf"
-    "${_ra8_baked_font_c}" g_ra8_font_literata_latin1 literata_latin1.h
-  DEPENDS "${RA8_REPO_ROOT}/libs/ra8_fonts/literata_latin1.ttf" "$<TARGET_FILE:ra8_zig::font_to_c>"
-          ra8_zig_tool_font_to_c
-  COMMENT "Generating baked Latin-1 font array (ra8d2-ereader)"
+    ${CMAKE_COMMAND} -E env ${RA8_ZIG_EXECUTABLE} build-obj -target ${_ra8_font_zig_target} -mcpu
+    ${_ra8_font_zig_cpu} -O ${RA8_ZIG_OPTIMIZE} -ffunction-sections -fdata-sections
+    -fno-unwind-tables -fno-compiler-rt "-Mroot=${RA8_REPO_ROOT}/libs/ra8_fonts/literata_latin1.zig"
+    --cache-dir "${CMAKE_CURRENT_BINARY_DIR}/zig/.cache" "-femit-bin=${_ra8_baked_font_obj}"
+  DEPENDS "${RA8_REPO_ROOT}/libs/ra8_fonts/literata_latin1.zig"
+          "${RA8_REPO_ROOT}/libs/ra8_fonts/literata_latin1.ttf"
+  COMMENT "Embedding Latin-1 font via @embedFile (ra8d2-ereader)"
+  VERBATIM
+)
+set_source_files_properties("${_ra8_baked_font_obj}" PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
+
+# ---- Non-Secure & CPU1 Zig Compilation Units -------------------------------
+if(RA8_EREADER_LP_EMU_SOAK)
+  set(_er_lp_emu_soak "true")
+else()
+  set(_er_lp_emu_soak "false")
+endif()
+if(RA8_EREADER_NS_XIP)
+  set(_er_ns_xip_bool "true")
+else()
+  set(_er_ns_xip_bool "false")
+endif()
+
+set(_er_ns_zig_target "thumb-freestanding-eabihf")
+set(_er_ns_zig_cpu "cortex_m85+fp_armv8d16sp")
+if(COMMAND _ra8_zig_target_for_toolchain)
+  _ra8_zig_target_for_toolchain(_er_ns_zig_target _er_ns_zig_cpu)
+endif()
+
+set(_er_zig_dir "${CMAKE_CURRENT_BINARY_DIR}/zig/ereader/${_er_lp_emu_soak}_${_er_ns_xip_bool}")
+set(_er_lp_options_zig "${_er_zig_dir}/lp_options.zig")
+file(MAKE_DIRECTORY "${_er_zig_dir}")
+file(WRITE "${_er_lp_options_zig}" "pub const emu_soak: bool = ${_er_lp_emu_soak};\n"
+                                   "pub const ns_xip: bool = ${_er_ns_xip_bool};\n"
 )
 
-# The NS world runs the ThreadX watchdog supervisor. The supervisor is Zig
-# now (libs/ra8_wdt_supervisor/src holds no .c), so its objects arrive as a
-# static archive rather than as sources compiled into the image. It is named
-# in LINK_LIBS ahead of threadx_ns because the supervisor calls into ThreadX:
-# appended after it, _tx_time_get and the six _txe_* entry points go
-# unresolved. The supervisor's default refresh hook takes
-# ra8_wdt_refresh_deferred as a weak reference on silicon (RA8FW-891), so the
-# NS image no longer compiles the HAL WDT driver: ns_main routes the hook
-# through the ra8_nsc_wdt_refresh veneer instead.
+set(_er_src_dir "${CMAKE_CURRENT_SOURCE_DIR}/src")
+set(_er_zig_flags
+    -target
+    ${_er_ns_zig_target}
+    -mcpu
+    ${_er_ns_zig_cpu}
+    -O
+    ${RA8_ZIG_OPTIMIZE}
+    -ffunction-sections
+    -fdata-sections
+    -fno-unwind-tables
+    -fno-compiler-rt
+)
+
+set(_er_ns_main_obj "${_er_zig_dir}/ns_main.o")
+add_custom_command(
+  OUTPUT "${_er_ns_main_obj}"
+  COMMAND
+    ${CMAKE_COMMAND} -E env ${RA8_ZIG_EXECUTABLE} build-obj ${_er_zig_flags} --dep er_types --dep
+    er_nsc_guard --dep er_figure_fixture --dep lp_options --dep ns_reader
+    "-Mroot=${_er_src_dir}/ns_main.zig" ${_er_zig_flags} "-Mer_types=${_er_src_dir}/er_types.zig"
+    ${_er_zig_flags} "-Mer_nsc_guard=${_er_src_dir}/er_nsc_guard.zig" ${_er_zig_flags}
+    "-Mer_figure_fixture=${_er_src_dir}/er_figure_fixture.zig" ${_er_zig_flags}
+    "-Mlp_options=${_er_lp_options_zig}" ${_er_zig_flags} --dep lp_options --dep er_types --dep
+    er_nsc_guard --dep er_figure_fixture "-Mns_reader=${_er_src_dir}/ns_reader.zig" --cache-dir
+    "${CMAKE_CURRENT_BINARY_DIR}/zig/.cache" "-femit-bin=${_er_ns_main_obj}"
+  DEPENDS "${_er_src_dir}/ns_main.zig"
+          "${_er_src_dir}/ns_reader.zig"
+          "${_er_src_dir}/er_types.zig"
+          "${_er_src_dir}/er_nsc_guard.zig"
+          "${_er_src_dir}/er_figure_fixture.zig"
+          "${_er_lp_options_zig}"
+  COMMENT "Building Zig Non-Secure entry unit ns_main.zig"
+  VERBATIM
+)
+
+set(_er_lp_ns_obj "${_er_zig_dir}/er_lowpower_ns.o")
+add_custom_command(
+  OUTPUT "${_er_lp_ns_obj}"
+  COMMAND
+    ${CMAKE_COMMAND} -E env ${RA8_ZIG_EXECUTABLE} build-obj ${_er_zig_flags} --dep lp_options --dep
+    er_types --dep er_nsc_guard "-Mroot=${_er_src_dir}/er_lowpower_ns.zig" ${_er_zig_flags}
+    "-Mlp_options=${_er_lp_options_zig}" ${_er_zig_flags} "-Mer_types=${_er_src_dir}/er_types.zig"
+    ${_er_zig_flags} "-Mer_nsc_guard=${_er_src_dir}/er_nsc_guard.zig" --cache-dir
+    "${CMAKE_CURRENT_BINARY_DIR}/zig/.cache" "-femit-bin=${_er_lp_ns_obj}"
+  DEPENDS "${_er_src_dir}/er_lowpower_ns.zig" "${_er_src_dir}/er_types.zig"
+          "${_er_src_dir}/er_nsc_guard.zig" "${_er_lp_options_zig}"
+  COMMENT "Building Zig Non-Secure lowpower glue er_lowpower_ns.zig"
+  VERBATIM
+)
+
+set(_er_accel_ns_obj "${_er_zig_dir}/er_render_accel_ns.o")
+add_custom_command(
+  OUTPUT "${_er_accel_ns_obj}"
+  COMMAND
+    ${CMAKE_COMMAND} -E env ${RA8_ZIG_EXECUTABLE} build-obj ${_er_zig_flags} --dep er_types --dep
+    er_nsc_guard "-Mroot=${_er_src_dir}/er_render_accel_ns.zig" ${_er_zig_flags}
+    "-Mer_types=${_er_src_dir}/er_types.zig" ${_er_zig_flags}
+    "-Mer_nsc_guard=${_er_src_dir}/er_nsc_guard.zig" --cache-dir
+    "${CMAKE_CURRENT_BINARY_DIR}/zig/.cache" "-femit-bin=${_er_accel_ns_obj}"
+  DEPENDS "${_er_src_dir}/er_render_accel_ns.zig" "${_er_src_dir}/er_types.zig"
+          "${_er_src_dir}/er_nsc_guard.zig"
+  COMMENT "Building Zig Non-Secure accel glue er_render_accel_ns.zig"
+  VERBATIM
+)
+
+set(_er_pal_shims_obj "${_er_zig_dir}/ns_pal_shims.o")
+add_custom_command(
+  OUTPUT "${_er_pal_shims_obj}"
+  COMMAND
+    ${CMAKE_COMMAND} -E env ${RA8_ZIG_EXECUTABLE} build-obj ${_er_zig_flags} --dep er_types --dep
+    er_nsc_guard "-Mroot=${_er_src_dir}/ns_pal_shims.zig" ${_er_zig_flags}
+    "-Mer_types=${_er_src_dir}/er_types.zig" ${_er_zig_flags}
+    "-Mer_nsc_guard=${_er_src_dir}/er_nsc_guard.zig" --cache-dir
+    "${CMAKE_CURRENT_BINARY_DIR}/zig/.cache" "-femit-bin=${_er_pal_shims_obj}"
+  DEPENDS "${_er_src_dir}/ns_pal_shims.zig" "${_er_src_dir}/er_types.zig"
+          "${_er_src_dir}/er_nsc_guard.zig"
+  COMMENT "Building Zig Non-Secure PAL shims ns_pal_shims.zig"
+  VERBATIM
+)
+
+set_source_files_properties(
+  "${_er_ns_main_obj}" "${_er_lp_ns_obj}" "${_er_accel_ns_obj}" "${_er_pal_shims_obj}"
+  PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE
+)
+
+ra8_zig_archive_for_cpu(
+  _ra8_ns_ereader
+  LIB
+  ereader
+  CPU
+  cortex_m85
+  FLOAT
+  hard
+  DIR
+  apps/board/stand_alone/ereader
+)
+
 ra8_zig_archive_for_cpu(
   _ra8_ns_wdt_sup
   LIB
@@ -204,7 +326,6 @@ ra8_zig_archive_for_cpu(
   FLOAT
   hard
 )
-
 
 ra8_zig_archive_for_cpu(
   _ra8_ns_epub_fs
@@ -368,19 +489,14 @@ ra8_add_ns_image(
   MERGED_HEX
   ra8d2-ereader.hex
   SOURCES
-  ${CMAKE_CURRENT_SOURCE_DIR}/src/ns_main.c
-  ${CMAKE_CURRENT_SOURCE_DIR}/src/er_panel.c
-  ${CMAKE_CURRENT_SOURCE_DIR}/src/er_render_accel.c
-  ${CMAKE_CURRENT_SOURCE_DIR}/src/er_render_accel_ns.c
-  ${CMAKE_CURRENT_SOURCE_DIR}/src/er_lowpower.c
-  ${CMAKE_CURRENT_SOURCE_DIR}/src/er_lowpower_ns.c
-  ${CMAKE_CURRENT_SOURCE_DIR}/src/ns_pal_shims.c
-  ${RA8_REPO_ROOT}/libs/ra8_hal/src/ra8_drw_mve.c
-  ${RA8_REPO_ROOT}/libs/ra8_hal/src/ra8_sdhi.c
+  ${_er_ns_main_obj}
+  ${_er_lp_ns_obj}
+  ${_er_accel_ns_obj}
+  ${_er_pal_shims_obj}
   ${RA8_REPO_ROOT}/apps/shared_libs/third_party/miniz/miniz.c
   ${RA8_REPO_ROOT}/apps/shared_libs/third_party/stb/stb_image_impl.c
   ${RA8_REPO_ROOT}/apps/shared_libs/third_party/stb/stb_truetype_impl.c
-  ${_ra8_baked_font_c}
+  ${_ra8_baked_font_obj}
   DEFINES
   RA8_TRUSTZONE_ENABLE
   RA8_PERIPH_NS_ALIAS
@@ -411,7 +527,8 @@ ra8_add_ns_image(
   ${RA8_REPO_ROOT}/libs/ra8_jpeg/inc
   ${RA8_REPO_ROOT}/apps/shared_libs/webp/inc
   ${RA8_REPO_ROOT}/apps/shared_libs/third_party/stb
-  ${RA8_REPO_ROOT}/soc/ra8/inc ${RA8_REPO_ROOT}/libs/ra8_hal/inc
+  ${RA8_REPO_ROOT}/soc/ra8/inc
+  ${RA8_REPO_ROOT}/libs/ra8_hal/inc
   ${RA8_REPO_ROOT}/libs/ra8_nsc/inc
   ${RA8_REPO_ROOT}/libs/ra8_board_ek_ra8d2/inc
   ${RA8_REPO_ROOT}/libs/ra8_wdt_supervisor/inc
@@ -427,9 +544,9 @@ ra8_add_ns_image(
   ${RA8_REPO_ROOT}/apps/shared_libs/xml/inc
   ${RA8_REPO_ROOT}/apps/shared_libs/third_party/miniz
   ${RA8_REPO_ROOT}/examples/ek_ra8d2/hw_validated/hil/ereader_ui/inc
-  ${RA8_REPO_ROOT}/libs/ra8_fonts
   ${RA8_REPO_ROOT}/libs/if/inc
   LINK_LIBS
+  ${_ra8_ns_ereader}
   ${_ra8_ns_wdt_sup}
   ${_ra8_ns_display_pal}
   ${_ra8_ns_gfx}
@@ -467,16 +584,14 @@ set_property(
   SOURCE ${RA8_REPO_ROOT}/apps/shared_libs/third_party/stb/stb_truetype_impl.c
   APPEND
   PROPERTY COMPILE_OPTIONS
-    "-w"
-    "-include"
-    "${RA8_REPO_ROOT}/apps/shared_libs/reflow/inc/ra8_stbtt_alloc.h"
-    "-DSTBTT_malloc(x,u)=ra8_stbtt_malloc(x)"
-    "-DSTBTT_free(x,u)=ra8_stbtt_free(x)"
+           "-w"
+           "-include"
+           "${RA8_REPO_ROOT}/apps/shared_libs/reflow/inc/ra8_stbtt_alloc.h"
+           "-DSTBTT_malloc(x,u)=ra8_stbtt_malloc(x)"
+           "-DSTBTT_free(x,u)=ra8_stbtt_free(x)"
 )
 
-# The archive is produced by a rule in this directory and named by full path on
-# the link line, so ninja already orders the two. State the edge anyway: the
-# image is also reachable as a bare `ninja ra8d2-ereader_ns.elf`.
+add_custom_target(ra8d2-ereader_ns_zig_ereader DEPENDS ${_ra8_ns_ereader})
 add_custom_target(ra8d2-ereader_ns_zig_wdt_supervisor DEPENDS ${_ra8_ns_wdt_sup})
 add_custom_target(ra8d2-ereader_ns_zig_display_pal DEPENDS ${_ra8_ns_display_pal})
 add_custom_target(ra8d2-ereader_ns_zig_gfx DEPENDS ${_ra8_ns_gfx})
@@ -500,6 +615,7 @@ add_custom_target(ra8d2-ereader_ns_zig_fs DEPENDS ${_ra8_ns_fs})
 add_custom_target(ra8d2-ereader_ns_zig_hal DEPENDS ${_ra8_ns_hal})
 add_dependencies(
   ra8d2-ereader_ns.elf
+  ra8d2-ereader_ns_zig_ereader
   ra8d2-ereader_ns_zig_wdt_supervisor
   ra8d2-ereader_ns_zig_display_pal
   ra8d2-ereader_ns_zig_gfx
@@ -524,23 +640,63 @@ add_dependencies(
 )
 
 # ---- Secondary Cortex-M33 Image (RA8FW-250 hold-page supervisor) ----------
+set(_er_cpu1_zig_dir "${CMAKE_CURRENT_BINARY_DIR}/zig/cpu1")
+set(_er_cpu1_zig_flags
+    -target
+    thumb-freestanding-eabihf
+    -mcpu
+    cortex_m33+fp_armv8d16sp
+    -O
+    ${RA8_ZIG_OPTIMIZE}
+    -fno-unwind-tables
+    -fno-compiler-rt
+)
+set(_er_cpu1_obj "${_er_cpu1_zig_dir}/cpu1_main.o")
+add_custom_command(
+  OUTPUT "${_er_cpu1_obj}"
+  COMMAND ${CMAKE_COMMAND} -E make_directory "${_er_cpu1_zig_dir}"
+  COMMAND
+    ${CMAKE_COMMAND} -E env ${RA8_ZIG_EXECUTABLE} build-obj ${_er_cpu1_zig_flags} --dep er_types
+    "-Mroot=${_er_src_dir}/cpu1_main.zig" ${_er_cpu1_zig_flags}
+    "-Mer_types=${_er_src_dir}/er_types.zig" --cache-dir "${CMAKE_CURRENT_BINARY_DIR}/zig/.cache"
+    "-femit-bin=${_er_cpu1_obj}"
+  DEPENDS "${_er_src_dir}/cpu1_main.zig" "${_er_src_dir}/er_types.zig"
+  COMMENT "Building Zig Cortex-M33 supervisor cpu1_main.zig"
+  VERBATIM
+)
+set_source_files_properties("${_er_cpu1_obj}" PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
+
 ra8_add_cpu1_image(
   PARENT ra8d2-ereader
   NAME ra8d2-ereader_cpu1
-  SOURCES src/cpu1_main.c
-  INCLUDES ${CMAKE_CURRENT_SOURCE_DIR}/inc ${RA8_REPO_ROOT}/soc/ra8/inc ${RA8_REPO_ROOT}/libs/ra8_hal/inc
+  INCLUDES ${CMAKE_CURRENT_SOURCE_DIR}/inc ${RA8_REPO_ROOT}/soc/ra8/inc
+           ${RA8_REPO_ROOT}/libs/ra8_hal/inc
 )
 
 if(TARGET ra8d2-ereader_cpu1.elf)
-  ra8_cpu1_add_first_party_sources(
-    ra8d2-ereader_cpu1.elf ${RA8_REPO_ROOT}/libs/ra8_hal/src/ra8_ipc.c
-  )
-  target_compile_definitions(
-    ra8d2-ereader_cpu1.elf PRIVATE RA8_BUILD_FOR_CPU1 RA8_LOG_LEVEL=0
-  )
+  target_sources(ra8d2-ereader_cpu1.elf PRIVATE "${_er_cpu1_obj}")
+  set_target_properties(ra8d2-ereader_cpu1.elf PROPERTIES LINKER_LANGUAGE C)
+  target_compile_definitions(ra8d2-ereader_cpu1.elf PRIVATE RA8_BUILD_FOR_CPU1 RA8_LOG_LEVEL=0)
   if(NOT TARGET ra8d2-ereader_cpu1.elf_zig_ra8_hal_cortex_m33)
     ra8_link_zig_library_for_cpu(
-      TARGET ra8d2-ereader_cpu1.elf LIB ra8_hal CPU cortex_m33 FLOAT hard
+      TARGET
+      ra8d2-ereader_cpu1.elf
+      LIB
+      ra8_hal
+      CPU
+      cortex_m33
+      FLOAT
+      hard
     )
   endif()
+  ra8_zig_archive_for_cpu(
+    _ereader_c1_core
+    LIB
+    ra8_core
+    CPU
+    cortex_m33
+    FLOAT
+    hard
+  )
+  target_link_libraries(ra8d2-ereader_cpu1.elf PRIVATE "${_ereader_c1_core}")
 endif()

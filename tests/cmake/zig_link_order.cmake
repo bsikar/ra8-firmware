@@ -21,7 +21,8 @@ set(_ra8_epub_archives
 
 target_link_libraries(
   ra8_core_hal
-  PUBLIC ra8_zig::ra8_box
+  PUBLIC ra8_zig::ra8_threadx_retune
+         ra8_zig::ra8_box
          ra8_zig::ra8_power_profile
          ra8_zig::ra8_epd_cal
          ra8_zig::ra8_touch_cal
@@ -33,12 +34,17 @@ target_link_libraries(
          ra8_zig::ra8_wdt_supervisor
          ra8_zig::ra8_mpu
          ra8_zig::ra8_c6link
+         ra8_zig::ra8_esp_hosted_host
          ra8_zig::ra8_net_pal
+         ra8_zig::ra8_nsc
          ra8_zig::ra8_lsm6dso
          ra8_zig::ra8_board_ek_ra8d2
+         ra8_zig::ereader
          ra8_zig::ra8_hal
+         ra8_zig::rabook_compile
          ra8_zig::vfs_compress
          ra8_zig::ra8_io
+         ra8_zig::rabook_import
          ra8_zig::ra8_fs
          ra8_zig::ra8_usb_pal
          ra8_zig::ra8_keyboard
@@ -50,7 +56,6 @@ target_link_libraries(
          ra8_zig::fw_if_fs
          ra8_zig::if_ra8_cgc
          ra8_zig::if_ra8_gpt
-         ra8_zig::if_ra8_gpt
          ra8_zig::ra8_ftl
          ra8_zig::ra8_sdmmc_spi
          ra8_zig::ra8_display_pal
@@ -59,6 +64,7 @@ target_link_libraries(
          ra8_zig::ra8_camera_io
          ra8_zig::ra8_xml
          ra8_zig::ra8_xml_reader
+         ra8_zig::comic
          ${_ra8_epub_archives}
          ra8_zig::ra8_net_policy
          ra8_zig::ra8_reflow_parse
@@ -69,7 +75,6 @@ target_link_libraries(
          ra8_zig::ra8_secure_app
          ra8_zig::ra8_mem
          ra8_zig::ra8_widget
-         ra8_zig::ra8_gfx
          ra8_zig::ra8_gfx
          ra8_zig::unarch_io
          ra8_zig::unarch_tar
@@ -86,6 +91,7 @@ link_libraries(ra8_zig::ra8_batt)
 # archive goes after every archive that calls into it (ra8_box after
 # ra8_widget, ra8_gfx after its ra8_widget caller).
 link_libraries(
+  ra8_zig::ra8_threadx_retune
   ra8_zig::ra8_power_profile
   ra8_zig::ra8_epd_cal
   ra8_zig::ra8_touch_cal
@@ -96,18 +102,24 @@ link_libraries(
   ra8_zig::ra8_wdt_supervisor
   ra8_zig::ra8_mpu
   ra8_zig::ra8_c6link
+  ra8_zig::ra8_esp_hosted_host
   ra8_zig::ra8_net_pal
+  ra8_zig::ra8_nsc
   ra8_zig::ra8_lsm6dso
   ra8_zig::ra8_board_ek_ra8d2
+  ra8_zig::ereader
   ra8_zig::ra8_hal
+  ra8_zig::rabook_compile
   ra8_zig::vfs_compress
   ra8_zig::ra8_io
+  ra8_zig::rabook_import
   ra8_zig::ra8_fs
   # The epub library is all Zig behind the unchanged C headers (RA8FW-1160
   # through RA8FW-1164). rabook_compile in the hal soup calls its ABI, so the
   # archives ride the directory scope beside the other hal-facing archives:
   # callers first, callees after (ra8_fs before its epub_fs bridge, open and
   # chapter before the miniz plumbing and XML shim they reach).
+  ra8_zig::comic
   ${_ra8_epub_archives}
   ra8_zig::ra8_usb_pal
   ra8_zig::ra8_keyboard

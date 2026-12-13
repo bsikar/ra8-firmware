@@ -58,12 +58,12 @@ test "levelx and netxduo require threadx and export their port shims onto the ap
     const lx = mw.find("levelx") orelse return error.TestUnexpectedResult;
     try std.testing.expect(lx.link_objects);
     try std.testing.expectEqualStrings("threadx", lx.requires[0]);
-    try std.testing.expectEqualStrings("port/levelx/src/lx_nor_driver_ra8_xspi.c", lx.app_sources[0]);
+    try std.testing.expectEqualStrings("port/levelx/src/lx_nor_driver_ra8_xspi.zig", lx.zig_sources[0].path);
     try std.testing.expectEqualStrings("port/levelx/inc", lx.app_include_dirs[0]);
 
     const nx = mw.find("netxduo") orelse return error.TestUnexpectedResult;
     try std.testing.expect(nx.link_objects);
     try std.testing.expectEqualStrings("threadx", nx.requires[0]);
-    try std.testing.expectEqualStrings("port/netxduo/src/nx_ether_driver_ra8_eth.c", nx.app_sources[0]);
+    try std.testing.expectEqualStrings("port/netxduo/src/nx_ether_driver_ra8_eth.zig", nx.app_sources[0]);
     try std.testing.expectEqualStrings("port/netxduo/inc", nx.app_include_dirs[0]);
 }

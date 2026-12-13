@@ -124,14 +124,17 @@ if(NOT TARGET ra8_zig::ra8_mem)
   )
 endif()
 
-set(ALPHABET_SOUP_PORT_SRC
-    ${ALPHABET_SOUP_REPO_ROOT}/port/posix/src/fw_if_fs_posix.c
-    ${ALPHABET_SOUP_REPO_ROOT}/port/posix/src/fw_if_fs_posix_bind.c
-    ${ALPHABET_SOUP_REPO_ROOT}/port/posix/src/fw_if_fs_posix_common.c
-    ${ALPHABET_SOUP_REPO_ROOT}/port/posix/src/fw_if_fs_posix_stream.c
-    ${ALPHABET_SOUP_REPO_ROOT}/port/posix/src/ra8_host.c
-    ${ALPHABET_SOUP_REPO_ROOT}/port/posix/src/ra8_io_stream_posix.c
-)
+if(NOT TARGET ra8_zig::ra8_posix)
+  include(${ALPHABET_SOUP_REPO_ROOT}/tests/cmake/zig_library.cmake)
+  ra8_add_zig_library(
+    NAME
+    ra8_posix
+    ZIG_ROOT
+    ${ALPHABET_SOUP_REPO_ROOT}/port/posix
+    LIBRARY_NAME
+    ra8_posix
+  )
+endif()
 
 # ---------------------------------------------------------------------------
 # Application Executable
@@ -139,7 +142,7 @@ set(ALPHABET_SOUP_PORT_SRC
 add_executable(
   alphabet_soup
   ${CMAKE_CURRENT_SOURCE_DIR}/src/main.c ${CMAKE_CURRENT_SOURCE_DIR}/src/alphabet_soup.c
-  ${CMAKE_CURRENT_SOURCE_DIR}/src/alphabet_soup_cli.c ${ALPHABET_SOUP_PORT_SRC}
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/alphabet_soup_cli.c
 )
 
 target_include_directories(
@@ -157,7 +160,8 @@ target_include_directories(
 target_compile_definitions(alphabet_soup PRIVATE RA8_OFF_TARGET)
 target_link_libraries(
   alphabet_soup
-  PRIVATE ra8_zig::fw_if_fs
+  PRIVATE ra8_zig::ra8_posix
+          ra8_zig::fw_if_fs
           ra8_zig::ra8_io
           ra8_zig::ra8_mem
           ra8_zig::ra8_core
@@ -188,7 +192,7 @@ add_executable(
   test_alphabet_soup
   ${CMAKE_CURRENT_SOURCE_DIR}/tests/src/test_alphabet_soup.c
   ${CMAKE_CURRENT_SOURCE_DIR}/src/alphabet_soup.c
-  ${CMAKE_CURRENT_SOURCE_DIR}/src/alphabet_soup_cli.c ${ALPHABET_SOUP_PORT_SRC}
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/alphabet_soup_cli.c
 )
 
 target_include_directories(
@@ -207,7 +211,8 @@ target_include_directories(
 target_compile_definitions(test_alphabet_soup PRIVATE RA8_OFF_TARGET)
 target_link_libraries(
   test_alphabet_soup
-  PRIVATE ra8_zig::fw_if_fs
+  PRIVATE ra8_zig::ra8_posix
+          ra8_zig::fw_if_fs
           ra8_zig::ra8_io
           ra8_zig::ra8_mem
           ra8_zig::ra8_core

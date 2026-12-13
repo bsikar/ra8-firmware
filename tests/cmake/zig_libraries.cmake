@@ -10,6 +10,15 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/zig_library.cmake)
 
 ra8_add_zig_library(
   NAME
+  ra8_threadx_retune
+  ZIG_ROOT
+  ${FW_ROOT}/port/threadx
+  LIBRARY_NAME
+  ra8_threadx_retune
+)
+
+ra8_add_zig_library(
+  NAME
   ra8_box
   ZIG_ROOT
   ${FW_ROOT}/libs/ra8_box
@@ -158,6 +167,15 @@ ra8_add_zig_library(
   ${FW_ROOT}/libs/ra8_net_pal
   LIBRARY_NAME
   ra8_net_pal
+)
+
+ra8_add_zig_library(
+  NAME
+  ra8_nsc
+  ZIG_ROOT
+  ${FW_ROOT}/libs/ra8_nsc
+  LIBRARY_NAME
+  ra8_nsc
 )
 
 # Fully migrated: the CTRL1_XL / CTRL2_G bit-field encoders, the
@@ -326,8 +344,7 @@ _ra8_zig_cache_dirs(_ra8_modem_at_global_cache _ra8_modem_at_local_cache)
 add_custom_command(
   OUTPUT "${_ra8_modem_at_test_library}"
   COMMAND
-    "${CMAKE_COMMAND}" -E env
-    "ZIG_GLOBAL_CACHE_DIR=${_ra8_modem_at_global_cache}"
+    "${CMAKE_COMMAND}" -E env "ZIG_GLOBAL_CACHE_DIR=${_ra8_modem_at_global_cache}"
     "${ZIG_EXECUTABLE}" build -Dtest-helpers=true -Doptimize=ReleaseSafe --prefix
     "${_ra8_modem_at_test_dir}" --cache-dir "${_ra8_modem_at_local_cache}"
   DEPENDS ${_ra8_modem_at_test_helpers_sources}
@@ -340,7 +357,8 @@ add_library(ra8_zig::ra8_modem_at_test_helpers STATIC IMPORTED GLOBAL)
 set_target_properties(
   ra8_zig::ra8_modem_at_test_helpers
   PROPERTIES IMPORTED_LOCATION "${_ra8_modem_at_test_library}"
-             INTERFACE_INCLUDE_DIRECTORIES "${FW_ROOT}/libs/ra8_modem_at/inc;${FW_ROOT}/libs/ra8_modem_at/src"
+             INTERFACE_INCLUDE_DIRECTORIES
+             "${FW_ROOT}/libs/ra8_modem_at/inc;${FW_ROOT}/libs/ra8_modem_at/src"
 )
 add_dependencies(ra8_zig::ra8_modem_at_test_helpers ra8_modem_at_test_helpers_zig_library)
 # GNU ld scans static archives once left-to-right; wrap the entire migrated Zig
@@ -528,6 +546,15 @@ ra8_add_zig_library(
 # unit_tests.cmake.
 ra8_add_zig_library(
   NAME
+  ereader
+  ZIG_ROOT
+  ${FW_ROOT}/apps/board/stand_alone/ereader
+  LIBRARY_NAME
+  ereader
+)
+
+ra8_add_zig_library(
+  NAME
   ra8_display_pal
   ZIG_ROOT
   ${FW_ROOT}/libs/ra8_display_pal
@@ -664,7 +691,6 @@ ra8_add_zig_library(
 
 # Host tests tree links the strict XML reader archive like the other migrated libraries.
 link_libraries(ra8_zig::ra8_xml_reader)
-
 
 # The epub decompression guard (RA8FW-1160) is Zig: the central-directory
 # entry cap and the declared-sizes check behind the unchanged C headers. The
@@ -934,6 +960,15 @@ ra8_add_zig_library(
 # strict book-stream suites keep testing it from outside.
 ra8_add_zig_library(
   NAME
+  rabook_compile
+  ZIG_ROOT
+  ${FW_ROOT}/apps/shared_libs/rabook_compile
+  LIBRARY_NAME
+  rabook_compile
+)
+
+ra8_add_zig_library(
+  NAME
   ra8_book
   ZIG_ROOT
   ${FW_ROOT}/apps/shared_libs/book
@@ -1066,6 +1101,18 @@ ra8_add_zig_library(
 # Partly migrated (RA8FW-497): ported ra8_hal units, beside its remaining C.
 ra8_add_zig_library(
   NAME
+  ra8_esp_hosted_host
+  ZIG_ROOT
+  ${FW_ROOT}/port/esp-hosted
+  LIBRARY_NAME
+  ra8_esp_hosted_host
+  ZIG_OPTIONS
+  "-Desp-hosted-root=${RA8_ESP_HOSTED_HOST_DIR}"
+  "-Dprotobuf-c-root=${RA8_PROTOBUF_C_DIR}"
+)
+
+ra8_add_zig_library(
+  NAME
   ra8_hal
   ZIG_ROOT
   ${FW_ROOT}/libs/ra8_hal
@@ -1195,8 +1242,7 @@ _ra8_zig_cache_dirs(_ra8_prefixed_global_cache _ra8_prefixed_local_cache)
 add_custom_command(
   OUTPUT "${_ra8_core_prefixed_library}"
   COMMAND
-    "${CMAKE_COMMAND}" -E env
-    "ZIG_GLOBAL_CACHE_DIR=${_ra8_prefixed_global_cache}"
+    "${CMAKE_COMMAND}" -E env "ZIG_GLOBAL_CACHE_DIR=${_ra8_prefixed_global_cache}"
     "${ZIG_EXECUTABLE}" build -Dabi-prefix=ra8_ -Doptimize=ReleaseSafe --prefix
     "${_ra8_core_prefixed_dir}" --cache-dir "${_ra8_prefixed_local_cache}"
   DEPENDS ${_ra8_core_prefixed_sources}
@@ -1204,12 +1250,14 @@ add_custom_command(
   COMMENT "Building ra8_ prefixed ra8_core archive for test_ra8_freestanding"
   VERBATIM
 )
-add_custom_target(ra8_core_freestanding_prefixed_zig_library ALL DEPENDS "${_ra8_core_prefixed_library}")
+add_custom_target(
+  ra8_core_freestanding_prefixed_zig_library ALL DEPENDS "${_ra8_core_prefixed_library}"
+)
 add_library(ra8_zig::ra8_core_freestanding_prefixed STATIC IMPORTED GLOBAL)
 set_target_properties(
   ra8_zig::ra8_core_freestanding_prefixed
-  PROPERTIES IMPORTED_LOCATION "${_ra8_core_prefixed_library}"
-             INTERFACE_INCLUDE_DIRECTORIES "${FW_ROOT}/libs/ra8_core/inc"
+  PROPERTIES IMPORTED_LOCATION "${_ra8_core_prefixed_library}" INTERFACE_INCLUDE_DIRECTORIES
+                                                               "${FW_ROOT}/libs/ra8_core/inc"
 )
 add_dependencies(ra8_zig::ra8_core_freestanding_prefixed ra8_core_freestanding_prefixed_zig_library)
 
@@ -1247,10 +1295,29 @@ add_custom_target(ra8_board_ra8p1_prefixed_zig_library ALL DEPENDS "${_ra8p1_pre
 add_library(ra8_zig::ra8_board_ra8p1_prefixed STATIC IMPORTED GLOBAL)
 set_target_properties(
   ra8_zig::ra8_board_ra8p1_prefixed
-  PROPERTIES IMPORTED_LOCATION "${_ra8p1_prefixed_library}"
-             INTERFACE_INCLUDE_DIRECTORIES "${FW_ROOT}/libs/ra8_board_ra8p1/inc"
+  PROPERTIES IMPORTED_LOCATION "${_ra8p1_prefixed_library}" INTERFACE_INCLUDE_DIRECTORIES
+                                                            "${FW_ROOT}/libs/ra8_board_ra8p1/inc"
 )
 add_dependencies(ra8_zig::ra8_board_ra8p1_prefixed ra8_board_ra8p1_prefixed_zig_library)
+ra8_add_zig_library(
+  NAME
+  comic
+  ZIG_ROOT
+  ${FW_ROOT}/apps/shared_libs/comic
+  LIBRARY_NAME
+  comic
+)
+link_libraries(ra8_zig::comic)
+ra8_add_zig_library(
+  NAME
+  rabook_import
+  ZIG_ROOT
+  ${FW_ROOT}/apps/shared_libs/rabook_import
+  LIBRARY_NAME
+  rabook_import
+)
+link_libraries(ra8_zig::rabook_import)
+
 ra8_add_zig_library(
   NAME
   jof
@@ -1334,7 +1401,43 @@ ra8_add_zig_library(
   LIBRARY_NAME
   unarch_xz_pool
 )
+ra8_add_zig_library(
+  NAME
+  ra8_nimble_c6link
+  ZIG_ROOT
+  ${FW_ROOT}/port/nimble
+  LIBRARY_NAME
+  ra8_nimble_c6link
+)
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   link_libraries("-Wl,--end-group")
 endif()
 
+# Embedded @embedFile binary test fixtures (ahem, xz, rabook parity, manga page).
+set(_ra8_fixture_zig_specs
+    "ahem_fixture|${FW_ROOT}/tests/fixtures/ahem_fixture.zig"
+    "unarch_xz_fixture|${FW_ROOT}/apps/shared_libs/unarch/tests/unarch_xz_fixture.zig"
+    "rabook_parity_fixtures|${FW_ROOT}/apps/shared_libs/rabook_compile/tests/rabook_parity_fixtures.zig"
+    "mg_page_fixture|${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_manga/fixtures/mg_page_fixture.zig"
+)
+set(_ra8_fixture_objs "")
+foreach(_spec ${_ra8_fixture_zig_specs})
+  string(REPLACE "|" ";" _parts "${_spec}")
+  list(GET _parts 0 _fname)
+  list(GET _parts 1 _fsrc)
+  set(_fobj "${CMAKE_CURRENT_BINARY_DIR}/zig_fixtures/${_fname}.o")
+  add_custom_command(
+    OUTPUT "${_fobj}"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/zig_fixtures"
+    COMMAND ${CMAKE_COMMAND} -E env zig build-obj -OReleaseSafe -fno-unwind-tables "${_fsrc}"
+            --cache-dir "${CMAKE_CURRENT_BINARY_DIR}/zig_fixtures/.cache" "-femit-bin=${_fobj}"
+    DEPENDS "${_fsrc}"
+    COMMENT "Building host Zig @embedFile fixture ${_fname}"
+    VERBATIM
+  )
+  set_source_files_properties("${_fobj}" PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
+  list(APPEND _ra8_fixture_objs "${_fobj}")
+endforeach()
+add_library(ra8_test_fixtures STATIC ${_ra8_fixture_objs})
+set_target_properties(ra8_test_fixtures PROPERTIES LINKER_LANGUAGE C)
+link_libraries(ra8_test_fixtures)

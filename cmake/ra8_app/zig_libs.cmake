@@ -66,9 +66,8 @@ function(_ra8_zig_cpu_with_fpu _cpu_raw _c_flags _out_cpu)
   if(NOT _zig_cpu MATCHES "\\+")
     if(_last_fpu STREQUAL "fpv5-d16" AND _zig_cpu STREQUAL "cortex_m85")
       string(APPEND _zig_cpu "+fp_armv8d16")
-    elseif(_last_fpu STREQUAL "fpv5-sp-d16" AND (_zig_cpu STREQUAL "cortex_m85"
-                                                 OR _zig_cpu STREQUAL "cortex_m33"
-                                                )
+    elseif(_last_fpu STREQUAL "fpv5-sp-d16" AND (_zig_cpu STREQUAL "cortex_m85" OR _zig_cpu STREQUAL
+                                                                                   "cortex_m33")
     )
       string(APPEND _zig_cpu "+fp_armv8d16sp")
     endif()
@@ -136,16 +135,20 @@ function(_ra8_zig_ofs_value _raw _out_value _out_tag)
   set(_v "${_raw}")
   string(REGEX REPLACE "[uUlL]+$" "" _v "${_v}")
   if(NOT _v MATCHES "^0[xX][0-9a-fA-F]+$" AND NOT _v MATCHES "^[0-9]+$")
-    message(
-      FATAL_ERROR
-        "ra8: option-setting override value '${_raw}' is not a hex or decimal "
-        "integer literal the Zig option-setting unit can take."
+    message(FATAL_ERROR "ra8: option-setting override value '${_raw}' is not a hex or decimal "
+                        "integer literal the Zig option-setting unit can take."
     )
   endif()
   string(TOLOWER "${_v}" _tag)
   string(REPLACE "0x" "x" _tag "${_tag}")
-  set(${_out_value} "${_v}" PARENT_SCOPE)
-  set(${_out_tag} "${_tag}" PARENT_SCOPE)
+  set(${_out_value}
+      "${_v}"
+      PARENT_SCOPE
+  )
+  set(${_out_tag}
+      "${_tag}"
+      PARENT_SCOPE
+  )
 endfunction()
 
 # Build one migrated library for an EXPLICITLY named zig target and cpu, and
@@ -206,7 +209,10 @@ function(
   endif()
   if("NS_ALIAS" IN_LIST ARGN)
     if(NOT _variant_args STREQUAL "")
-      message(FATAL_ERROR "ra8: '${_lib}' was asked for as both an OFF_TARGET and an NS_ALIAS variant; the two are exclusive.")
+      message(
+        FATAL_ERROR
+          "ra8: '${_lib}' was asked for as both an OFF_TARGET and an NS_ALIAS variant; the two are exclusive."
+      )
     endif()
     set(_variant "${_zig_cpu}_ns_alias")
     set(_variant_args "-Dperiph_ns_alias=true")
@@ -222,10 +228,8 @@ function(
       string(APPEND _variant "_ofs1_sec_${_ofs_tag}")
       list(APPEND _variant_args "-Dofs1_sec=${_ofs_val}")
     elseif(_ofs_tok MATCHES "^OFS")
-      message(
-        FATAL_ERROR
-          "ra8: '${_lib}' was asked for option-setting token '${_ofs_tok}'; "
-          "the Zig option-setting unit carries only OFS1= and OFS1_SEC=."
+      message(FATAL_ERROR "ra8: '${_lib}' was asked for option-setting token '${_ofs_tok}'; "
+                          "the Zig option-setting unit carries only OFS1= and OFS1_SEC=."
       )
     endif()
   endforeach()
@@ -259,7 +263,9 @@ function(
   # as a direct link input below.
   if(_lib STREQUAL "ra8_hal")
     set(_ra8_ofs_words_obj "${_prefix}/ra8_hal_ofs_words.o")
-    set(_ra8_ofs_extract_script "m=\$(${RA8_ZIG_EXECUTABLE} ar t ${_archive} | grep -F ra8_hal_ofs_words.o) && exec ${RA8_ZIG_EXECUTABLE} ar p ${_archive} \$m > ${_ra8_ofs_words_obj}")
+    set(_ra8_ofs_extract_script
+        "m=\$(${RA8_ZIG_EXECUTABLE} ar t ${_archive} | grep -F ra8_hal_ofs_words.o) && exec ${RA8_ZIG_EXECUTABLE} ar p ${_archive} \$m > ${_ra8_ofs_words_obj}"
+    )
     add_custom_command(
       OUTPUT "${_ra8_ofs_words_obj}"
       COMMAND ${CMAKE_COMMAND} -E make_directory "${_prefix}"
@@ -374,25 +380,38 @@ function(
   set(_options "${_dir}/boot_options.zig")
   set(_boot_key "${_scope}_${_stem}_${_zig_cpu}_${_tz}")
   string(APPEND _boot_key "_cm${_cm}_mh${_mh}_ch${_ch}_cbtz${_cbtz}_nx${_nx}")
-  get_property(_declared DIRECTORY PROPERTY "ra8_zig_boot_${_boot_key}")
+  get_property(
+    _declared
+    DIRECTORY
+    PROPERTY "ra8_zig_boot_${_boot_key}"
+  )
   if(NOT _declared)
     set_property(DIRECTORY PROPERTY "ra8_zig_boot_${_boot_key}" ON)
-    file(WRITE "${_options}" "pub const trust_zone: bool = ${_tz_zig};\n"
-    "pub const cache_mpu: bool = ${_cm};\n"
-    "pub const mpu_via_hal: bool = ${_mh};\n"
-    "pub const cache_via_hal: bool = ${_ch};\n"
-    "pub const cgc_before_tz: bool = ${_cbtz};\n"
-    "pub const ns_xip: bool = ${_nx};\n")
+    file(
+      WRITE "${_options}"
+      "pub const trust_zone: bool = ${_tz_zig};\n"
+      "pub const cache_mpu: bool = ${_cm};\n"
+      "pub const mpu_via_hal: bool = ${_mh};\n"
+      "pub const cache_via_hal: bool = ${_ch};\n"
+      "pub const cgc_before_tz: bool = ${_cbtz};\n"
+      "pub const ns_xip: bool = ${_nx};\n"
+    )
     set(_source "${_boot_root}/${_unit}")
-    set(_module_flags -target ${_zig_target} -mcpu ${_zig_cpu} -O ${RA8_ZIG_OPTIMIZE}
-                      -fno-unwind-tables
+    set(_module_flags
+        -target
+        ${_zig_target}
+        -mcpu
+        ${_zig_cpu}
+        -O
+        ${RA8_ZIG_OPTIMIZE}
+        -fno-unwind-tables
     )
     add_custom_command(
       OUTPUT ${_object}
       COMMAND ${CMAKE_COMMAND} -E make_directory ${_dir}
       COMMAND
-        ${CMAKE_COMMAND} -E env ${RA8_ZIG_EXECUTABLE} build-obj ${_module_flags} --dep
-        boot_options -Mroot=${_source} ${_module_flags} -Mboot_options=${_options} --cache-dir
+        ${CMAKE_COMMAND} -E env ${RA8_ZIG_EXECUTABLE} build-obj ${_module_flags} --dep boot_options
+        -Mroot=${_source} ${_module_flags} -Mboot_options=${_options} --cache-dir
         ${CMAKE_CURRENT_BINARY_DIR}/zig/.cache -femit-bin=${_object}
       DEPENDS ${_source} ${_options}
       COMMENT "Building Zig boot unit ${_scope}/${_unit} for ${_zig_target} ${_zig_cpu}"
@@ -618,9 +637,17 @@ function(_ra8_app_link_zig_libraries _target)
       # a scope where this function's locals are gone, so the values ride in
       # a DIRECTORY property instead of DEFER arguments.
       set_property(
-        DIRECTORY APPEND PROPERTY "ra8_hal_defer_links" "${_target}|${_lib_path}"
+        DIRECTORY
+        APPEND
+        PROPERTY "ra8_hal_defer_links" "${_target}|${_lib_path}"
       )
-      cmake_language(DEFER DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} CALL _ra8_app_zig_hal_link)
+      cmake_language(
+        DEFER
+        DIRECTORY
+        ${CMAKE_CURRENT_SOURCE_DIR}
+        CALL
+        _ra8_app_zig_hal_link
+      )
       continue()
     endif()
     add_custom_target(${_target}_zig_${_lib}${_suffix} DEPENDS ${_stamp})
@@ -637,7 +664,11 @@ endfunction()
 # BSP_CFG_OPTION_SETTING_* define is refused: the Zig unit does not take it
 # yet, and linking the default archive would silently drop the override.
 function(_ra8_app_zig_hal_link)
-  get_property(_hal_links DIRECTORY PROPERTY "ra8_hal_defer_links")
+  get_property(
+    _hal_links
+    DIRECTORY
+    PROPERTY "ra8_hal_defer_links"
+  )
   foreach(_link ${_hal_links})
     string(REPLACE "|" ";" _hal_pair "${_link}")
     list(GET _hal_pair 0 _target)
@@ -666,7 +697,13 @@ function(_ra8_app_zig_hal_link_one _target _lib_path)
       )
     endif()
   endforeach()
-  _ra8_app_zig_library(ra8_hal "${_lib_path}" _archive _stamp ${_tokens})
+  _ra8_app_zig_library(
+    ra8_hal
+    "${_lib_path}"
+    _archive
+    _stamp
+    ${_tokens}
+  )
   add_custom_target(${_target}_zig_ra8_hal DEPENDS ${_stamp})
   add_dependencies(${_target} ${_target}_zig_ra8_hal)
   # Link -lgcc after libra8_hal.a (and after any app target_link_libraries
@@ -679,7 +716,189 @@ function(_ra8_app_zig_hal_link_one _target _lib_path)
   # .option_setting_* sections exactly as they retain the C unit's.
   get_property(_ra8_ofs_words_obj GLOBAL PROPERTY "ra8_zig_words_obj_${_archive}")
   if(_ra8_ofs_words_obj)
-    set_source_files_properties("${_ra8_ofs_words_obj}" PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
+    set_source_files_properties(
+      "${_ra8_ofs_words_obj}" PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE
+    )
     target_sources(${_target} PRIVATE "${_ra8_ofs_words_obj}")
+  endif()
+endfunction()
+
+function(_ra8_app_attach_zig_nsc _elf _nsc_srcs _board)
+  if(NOT RA8_ZIG_EXECUTABLE)
+    message(FATAL_ERROR "ra8: libs/ra8_nsc requires zig on PATH.")
+  endif()
+  get_target_property(_defs "${_elf}" COMPILE_DEFINITIONS)
+  get_target_property(_opts "${_elf}" COMPILE_OPTIONS)
+  set(_tz false)
+  set(_tz_tag notz)
+  if(RA8_TRUSTZONE_ENABLE OR RA8_APP_BOOT_TRUST_ZONE)
+    set(_tz true)
+    set(_tz_tag tz)
+  elseif(_defs AND "RA8_TRUSTZONE_ENABLE" IN_LIST _defs)
+    set(_tz true)
+    set(_tz_tag tz)
+  elseif(_opts AND "-mcmse" IN_LIST _opts)
+    set(_tz true)
+    set(_tz_tag tz)
+  endif()
+  set(_ulog false)
+  set(_ulog_tag nouart)
+  if(_defs AND "RA8_APP_UART_LOG" IN_LIST _defs)
+    set(_ulog true)
+    set(_ulog_tag uart)
+  endif()
+
+  if(_nsc_srcs)
+    set(_mods "")
+    foreach(_src IN LISTS _nsc_srcs)
+      get_filename_component(_stem "${_src}" NAME_WE)
+      string(REGEX REPLACE "^ra8_nsc_" "" _mod "${_stem}")
+      list(APPEND _mods "${_mod}")
+    endforeach()
+    string(REPLACE ";" "_" _mods_key "${_mods}")
+  else()
+    set(_mods
+        cgc
+        comms
+        drw
+        dualcore
+        eth
+        io
+        key_vault
+        log
+        lpm
+        ota
+        panel
+        periph_init
+        wdt
+        xspi
+    )
+    set(_mods_key "all")
+  endif()
+
+  _ra8_zig_target_for_toolchain(_zig_target _zig_cpu)
+  set(_panel false)
+  set(_panel_tag nopanel)
+  if(_board STREQUAL "ek_ra8d2")
+    set(_panel true)
+    set(_panel_tag panel)
+  endif()
+  set(_nsc_key "${_zig_cpu}_${_tz_tag}_${_ulog_tag}_${_panel_tag}_${_mods_key}")
+  set(_dir "${CMAKE_CURRENT_BINARY_DIR}/zig/nsc/${_zig_cpu}/${_tz_tag}_${_ulog_tag}_${_panel_tag}")
+  set(_object "${_dir}/ra8_nsc_${_mods_key}.o")
+  set(_options "${_dir}/nsc_options_${_mods_key}.zig")
+
+  get_property(
+    _declared
+    DIRECTORY
+    PROPERTY "ra8_zig_nsc_${_nsc_key}"
+  )
+  if(NOT _declared)
+    set_property(DIRECTORY PROPERTY "ra8_zig_nsc_${_nsc_key}" ON)
+    set(_zig_mods "")
+    foreach(_m IN LISTS _mods)
+      string(APPEND _zig_mods "\"${_m}\", ")
+    endforeach()
+    file(
+      WRITE "${_options}"
+      "pub const trust_zone: bool = ${_tz};\n" "pub const app_uart_log: bool = ${_ulog};\n"
+      "pub const has_ek_ra8d2_panel: bool = ${_panel};\n"
+      "pub const modules: []const []const u8 = &.{ ${_zig_mods} };\n"
+    )
+    set(_source "${RA8_REPO_ROOT}/libs/ra8_nsc/src/root.zig")
+    file(GLOB_RECURSE _nsc_deps CONFIGURE_DEPENDS "${RA8_REPO_ROOT}/libs/ra8_nsc/src/*.zig")
+    set(_module_flags
+        -target
+        ${_zig_target}
+        -mcpu
+        ${_zig_cpu}
+        -O
+        ${RA8_ZIG_OPTIMIZE}
+        -fno-unwind-tables
+    )
+    add_custom_command(
+      OUTPUT "${_object}"
+      COMMAND ${CMAKE_COMMAND} -E make_directory "${_dir}"
+      COMMAND
+        ${CMAKE_COMMAND} -E env ${RA8_ZIG_EXECUTABLE} build-obj ${_module_flags} --dep nsc_options
+        -Mroot=${_source} ${_module_flags} -Mnsc_options=${_options} --cache-dir
+        "${CMAKE_CURRENT_BINARY_DIR}/zig/.cache" -femit-bin=${_object}
+      DEPENDS ${_source} ${_options} ${_nsc_deps}
+      COMMENT
+        "Building Zig NSC object (${_tz_tag}, ${_ulog_tag}, ${_panel_tag}) for ${_zig_target} ${_zig_cpu}"
+      VERBATIM
+    )
+    set_source_files_properties("${_object}" PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
+  endif()
+  target_sources("${_elf}" PRIVATE "${_object}")
+endfunction()
+
+# Compile an app-owned Zig source (such as an @embedFile fixture module) to an
+# object file using the active toolchain's target/mcpu/optimisation and attach
+# it to TARGET.
+function(ra8_add_app_zig_object)
+  cmake_parse_arguments(
+    AZO
+    ""
+    "TARGET;NAME;SOURCE"
+    "MODULES;DEPENDS"
+    ${ARGN}
+  )
+  if(NOT AZO_TARGET
+     OR NOT AZO_NAME
+     OR NOT AZO_SOURCE
+  )
+    message(FATAL_ERROR "ra8_add_app_zig_object(): TARGET, NAME, and SOURCE are required")
+  endif()
+  if(NOT RA8_ZIG_EXECUTABLE)
+    message(FATAL_ERROR "ra8_add_app_zig_object(): zig is required to compile ${AZO_SOURCE}")
+  endif()
+  _ra8_zig_target_for_toolchain(_zig_target _zig_cpu)
+  set(_dir "${CMAKE_CURRENT_BINARY_DIR}/zig/obj/${_zig_cpu}")
+  set(_obj "${_dir}/${AZO_NAME}.o")
+  set(_flags
+      -target
+      ${_zig_target}
+      -mcpu
+      ${_zig_cpu}
+      -O
+      ${RA8_ZIG_OPTIMIZE}
+      -ffunction-sections
+      -fdata-sections
+      -fno-unwind-tables
+      -fno-compiler-rt
+  )
+  set(_dep_args "")
+  set(_mod_args "")
+  foreach(_m ${AZO_MODULES})
+    string(FIND "${_m}" "=" _eq)
+    if(_eq LESS 1)
+      message(
+        FATAL_ERROR "ra8_add_app_zig_object(): invalid MODULES entry '${_m}' (expected name=path)"
+      )
+    endif()
+    string(SUBSTRING "${_m}" 0 ${_eq} _mname)
+    math(EXPR _rhs "${_eq} + 1")
+    string(SUBSTRING "${_m}" ${_rhs} -1 _mpath)
+    list(APPEND _dep_args --dep "${_mname}")
+    list(APPEND _mod_args "-M${_mname}=${_mpath}")
+  endforeach()
+  if(_dep_args)
+    set(_cmd_args ${_flags} ${_dep_args} "-Mroot=${AZO_SOURCE}" ${_mod_args})
+  else()
+    set(_cmd_args ${_flags} "${AZO_SOURCE}")
+  endif()
+  add_custom_command(
+    OUTPUT "${_obj}"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${_dir}"
+    COMMAND ${CMAKE_COMMAND} -E env "${RA8_ZIG_EXECUTABLE}" build-obj ${_cmd_args} --cache-dir
+            "${CMAKE_CURRENT_BINARY_DIR}/zig/.cache" "-femit-bin=${_obj}"
+    DEPENDS "${AZO_SOURCE}" ${AZO_DEPENDS}
+    COMMENT "Building Zig object ${AZO_NAME} for ${_zig_target} ${_zig_cpu}"
+    VERBATIM
+  )
+  set_source_files_properties("${_obj}" PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
+  if(TARGET ${AZO_TARGET})
+    target_sources(${AZO_TARGET} PRIVATE "${_obj}")
   endif()
 endfunction()

@@ -687,23 +687,22 @@ test "the NS image's vendored globs take both arms of every filter" {
     try std.testing.expect(ns.vendoredSelects(cdc, "ux_device_class_cdc_acm_read.c"));
     try std.testing.expect(!ns.vendoredSelects(cdc, "ux_device_class_storage_read.c"));
 
-    // And the first-party bridge glob is ux_dcd_ra8_usb*, which is why the
-    // host-controller driver and the storage class TU sitting in the same
-    // directory do not join the NS image.
-    const bridge = ns_image_of.vendored[2];
-    try std.testing.expect(ns.vendoredSelects(bridge, "ux_dcd_ra8_usb_ep.c"));
-    try std.testing.expect(!ns.vendoredSelects(bridge, "ux_hcd_ra8_usb.c"));
-    try std.testing.expect(!ns.vendoredSelects(bridge, "ux_device_class_storage_inquiry.c"));
+    // Prefix glob filtering still excludes unrelated C files and non-C sources.
+    const bridge_glob: ns.VendoredSet = .{ .dir = "port/usbx/src", .prefix = "ux_dcd_ra8_usb" };
+    try std.testing.expect(ns.vendoredSelects(bridge_glob, "ux_dcd_ra8_usb_ep.c"));
+    try std.testing.expect(!ns.vendoredSelects(bridge_glob, "ux_dcd_ra8_usb.zig"));
+    try std.testing.expect(!ns.vendoredSelects(bridge_glob, "ux_hcd_ra8_usb.c"));
+    try std.testing.expect(!ns.vendoredSelects(bridge_glob, "ux_device_class_storage_inquiry.c"));
+    try std.testing.expectEqual(@as(usize, 2), ns_image_of.vendored.len);
+    try std.testing.expectEqual(@as(usize, 1), ns_image_of.zig_sources.len);
+    try std.testing.expectEqualStrings("port/usbx/src/ux_dcd_ra8_usb.zig", ns_image_of.zig_sources[0]);
 }
 
-test "the NS suppressions are on the vendored sets and not on the bridge" {
+test "the NS suppressions are only on the vendored sets" {
     try std.testing.expectEqual(@as(usize, 2), ns_image_of.vendored[0].suppressions.len);
     try std.testing.expectEqualStrings("-Wno-discarded-qualifiers", ns_image_of.vendored[0].suppressions[0]);
     try std.testing.expectEqualStrings("-Wno-cast-align", ns_image_of.vendored[0].suppressions[1]);
     try std.testing.expectEqual(@as(usize, 2), ns_image_of.vendored[1].suppressions.len);
-    // The bridge is first-party: it keeps -Wcast-align, which is one of the
-    // two the vendor sources are excused from.
-    try std.testing.expectEqual(@as(usize, 0), ns_image_of.vendored[2].suppressions.len);
 
     // A suppression rides at the END of the unit's flag list, after the
     // warning profile it is excusing, or it suppresses nothing.
@@ -765,8 +764,8 @@ test "threadx_ns is a different archive from threadx, not the same one with a fl
     // The NS archive drops the SysTick retune, because it reprograms a
     // secure-world peripheral.
     var secure_has_retune = false;
-    for (mw.threadx.project_sources) |source| {
-        if (std.mem.endsWith(u8, source, "tx_systick_retune.c")) secure_has_retune = true;
+    for (mw.threadx.zig_sources) |source| {
+        if (std.mem.endsWith(u8, source.path, "tx_systick_retune.zig")) secure_has_retune = true;
     }
     try std.testing.expect(secure_has_retune);
 
@@ -783,6 +782,9 @@ test "threadx_ns is a different archive from threadx, not the same one with a fl
         try std.testing.expect(!std.mem.endsWith(u8, source, ".c") or
             std.mem.indexOf(u8, source, "libs/ra8_core/src/") == null);
     }
+    for (mw.threadx_ns.zig_sources) |source| {
+        try std.testing.expect(!std.mem.endsWith(u8, source.path, "tx_systick_retune.zig"));
+    }
 
     // Dropping that TU is why the private include path narrows: ra8_hal was
     // only ever there for it.
@@ -796,8 +798,9 @@ test "threadx_ns is a different archive from threadx, not the same one with a fl
     defer arena.deinit();
     const ns_dirs = mw.includeDirs(arena.allocator(), mw.threadx_ns);
     try std.testing.expectEqualStrings("port/threadx/inc", ns_dirs[0]);
-    try std.testing.expectEqualStrings("arch/armv8m/inc", ns_dirs[1]);
-    try std.testing.expectEqualStrings("libs/ra8_core/inc", ns_dirs[2]);
+    try std.testing.expectEqualStrings("libs/if/inc", ns_dirs[1]);
+    try std.testing.expectEqualStrings("arch/armv8m/inc", ns_dirs[2]);
+    try std.testing.expectEqualStrings("libs/ra8_core/inc", ns_dirs[3]);
     const secure_dirs = mw.includeDirs(arena.allocator(), mw.threadx);
     try std.testing.expectEqualStrings("arch/armv8m/inc", secure_dirs[0]);
     try std.testing.expectEqualStrings("port/threadx/inc", secure_dirs[secure_dirs.len - 1]);

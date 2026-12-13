@@ -3,7 +3,7 @@
  * @brief Integration test: the hal_timebase_demo example's timebase logic.
  *
  * @details
- * Mirrors examples/ek_ra8d2/hw_pending/hal_timebase_demo/src/main.c bring-up
+ * Mirrors examples/ek_ra8d2/hw_validated/hil/hal_timebase_demo/src/main.c bring-up
  * against the fake MMIO map: the demo computes a SysTick reload with
  * ra8_systick_reload_for (the value it prints as `reload=...`), arms SysTick
  * with ra8_systick_configure, enables the DWT cycle counter, and measures an
