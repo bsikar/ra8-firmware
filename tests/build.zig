@@ -23,6 +23,7 @@ const mocks_support = @import("zig_host/mocks_support.zig");
 const mocks_tests = @import("zig_host/mocks_tests.zig");
 const runner = @import("zig_host/runner.zig");
 const special_tests = @import("zig_host/special_tests.zig");
+const usb_tests = @import("zig_host/usb_tests.zig");
 const special_wireless_cxx = @import("zig_host/special_wireless_cxx.zig");
 const wireless_net_tests = @import("zig_host/wireless_net_tests.zig");
 const test_catalog = @import("zig_host/test_catalog.zig");
@@ -115,6 +116,7 @@ pub fn build(b: *std.Build) void {
     };
     _ = mocks_tests.wireMocksSuites(b, special_ctx);
     _ = core_if_host_tests.wireCoreIfHostSuites(b, special_ctx);
+    _ = usb_tests.wireUsbSuites(b, special_ctx);
     _ = special_tests.wireCoreCryptoNpuStorage(b, special_ctx);
     _ = wireless_net_tests.wireWirelessNetSuites(b, special_ctx);
     _ = special_wireless_cxx.wireWirelessAndCxx(b, special_ctx);

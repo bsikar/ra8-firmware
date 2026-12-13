@@ -141,6 +141,7 @@
         "host",
         "net",
         "wireless",
+        "usb",
         "zig_host",
     },
 }
