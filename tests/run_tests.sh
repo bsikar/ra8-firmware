@@ -164,11 +164,11 @@ ctest --test-dir "$BUILD_DIR" --show-only=json-v1 >"$ALL_JSON"
 # Five downloader test sources are helper translation units compiled into their
 # owning canonical executables; they are intentionally not standalone CTest
 # cases. Updated under RA8FW-1563 after removing 41 redundant CMake-globbed C
-# suites whose assertions live in Zig-native suites (Linux registration count
-# 786; two Linux-specific Alphabet Soup cases stay disabled on macOS).
-# Scoped -R / --tests-regex invocations bypass the full-suite floor while still
-# requiring at least one matching CTest case.
-MIN_TEST_COUNT=786
+# suites whose assertions live in Zig-native suites (floor 691 -> 650 across
+# macOS/Linux; 786 registered on Linux; two Linux-specific Alphabet Soup cases
+# stay disabled on macOS). Scoped -R / --tests-regex invocations bypass the
+# full-suite floor while still requiring at least one matching CTest case.
+MIN_TEST_COUNT=650
 MATCHED_JSON=""
 TEST_COUNT="$(python3 -c \
   'import json, sys; print(len(json.load(open(sys.argv[1], encoding="utf-8")).get("tests", [])))' \

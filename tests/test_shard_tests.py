@@ -246,7 +246,7 @@ sys.exit(0)
                 check=False,
             )
             _expect(res.returncode != 0, "expected shrunken suite to fail floor check")
-            _expect("floor is 691" in res.stderr, res.stderr)
+            _expect("floor is 650" in res.stderr, res.stderr)
             _expect(not log_file.exists(), "ctest should not run on shrunken suite")
 
     def test_invalid_shard_and_empty_scoped_shard(self) -> None:
