@@ -1066,6 +1066,18 @@ ra8_add_zig_library(
 # Partly migrated (RA8FW-497): ported ra8_hal units, beside its remaining C.
 ra8_add_zig_library(
   NAME
+  ra8_esp_hosted_host
+  ZIG_ROOT
+  ${FW_ROOT}/port/esp-hosted
+  LIBRARY_NAME
+  ra8_esp_hosted_host
+  ZIG_OPTIONS
+  "-Desp-hosted-root=${RA8_ESP_HOSTED_HOST_DIR}"
+  "-Dprotobuf-c-root=${RA8_PROTOBUF_C_DIR}"
+)
+
+ra8_add_zig_library(
+  NAME
   ra8_hal
   ZIG_ROOT
   ${FW_ROOT}/libs/ra8_hal
@@ -1337,4 +1349,3 @@ ra8_add_zig_library(
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   link_libraries("-Wl,--end-group")
 endif()
-

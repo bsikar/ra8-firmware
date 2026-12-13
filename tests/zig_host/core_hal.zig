@@ -68,18 +68,6 @@ const first_party_globs = [_]SourceGlob{
 /// `fake_mmap_obj` so its load-time constructor always links into executables.
 const explicit_first_party_sources = [_][]const u8{
     "../port/threadx/src/cortex_m85/tx_systick_retune.c",
-    "../port/esp-hosted/src/ra8_esp_hosted_fmt.c",
-    "../port/esp-hosted/src/ra8_esp_hosted_gpio.c",
-    "../port/esp-hosted/src/ra8_esp_hosted_gpio_edge.c",
-    "../port/esp-hosted/src/ra8_esp_hosted_log.c",
-    "../port/esp-hosted/src/ra8_esp_hosted_osi.c",
-    "../port/esp-hosted/src/ra8_esp_hosted_osi_absent.c",
-    "../port/esp-hosted/src/ra8_esp_hosted_pins.c",
-    "../port/esp-hosted/src/ra8_esp_hosted_port.c",
-    "../port/esp-hosted/src/ra8_esp_hosted_rtos.c",
-    "../port/esp-hosted/src/ra8_esp_hosted_rtos_pool.c",
-    "../port/esp-hosted/src/ra8_esp_hosted_rtos_sync.c",
-    "../port/esp-hosted/src/ra8_esp_hosted_spi.c",
     "mocks/src/ra8_fake_irq.c",
     "mocks/src/ra8_fake_dma.c",
     "mocks/src/ra8_fake_time.c",

@@ -30,6 +30,7 @@ const standard_archive_specs = [_]ArchiveSpec{
     .{ .dep = "ra8_wdt_supervisor", .artifact = "ra8_wdt_supervisor" },
     .{ .dep = "ra8_mpu", .artifact = "ra8_mpu" },
     .{ .dep = "ra8_c6link", .artifact = "ra8_c6link" },
+    .{ .dep = "port_esp_hosted", .artifact = "ra8_esp_hosted_host" },
     .{ .dep = "ra8_net_pal", .artifact = "ra8_net_pal" },
     .{ .dep = "ra8_lsm6dso", .artifact = "ra8_lsm6dso" },
     .{ .dep = "ra8_board_ek_ra8d2", .artifact = "ra8_board_ek_ra8d2" },

@@ -8,6 +8,7 @@
     .dependencies = .{
         .ra8_zig_build = .{ .path = "../tools/zig_build" },
         // First-party migrated Zig libraries (libs/, arch/, apps/shared_libs/)
+        .port_esp_hosted = .{ .path = "../port/esp-hosted" },
         .ra8_arch = .{ .path = "../arch/armv8m" },
         .ra8_app = .{ .path = "../libs/ra8_app" },
         .ra8_audio = .{ .path = "../libs/ra8_audio" },

@@ -797,6 +797,7 @@ fn translateHeaders(
     const translate_c = b.lazyImport(@This(), "translate_c") orelse return null;
     const translate_c_dep = b.lazyDependency("translate_c", .{}) orelse return null;
     var text: std.ArrayList(u8) = .empty;
+    text.appendSlice(b.allocator, "#include <stdbool.h>\n") catch @panic("OOM");
     for (source.c_headers) |header| text.print(b.allocator, "#include \"{s}\"\n", .{header}) catch @panic("OOM");
     const name = b.fmt("{s}_c.h", .{std.fs.path.stem(source.path)});
     const translator: translate_c.Translator = .init(translate_c_dep, .{
@@ -805,6 +806,10 @@ fn translateHeaders(
         .optimize = .ReleaseSmall,
         .link_libc = false,
     });
+    translator.defineCMacro("static_assert", "_Static_assert");
+    translator.defineCMacro("alignas", "_Alignas");
+    translator.defineCMacro("alignof", "_Alignof");
+    translator.defineCMacro("nullptr", "((void*)0)");
     for (patchedHeaderDirs(b, mw)) |dir| translator.addIncludePath(dir);
     for (includeDirs(b.allocator, mw)) |dir| translator.addIncludePath(pkg_path.lazy(b, dir));
     for (systemIncludeDirs(b.allocator, mw)) |dir| translator.addSystemIncludePath(pkg_path.lazy(b, dir));

@@ -56,18 +56,6 @@ add_library(
   # recording shim in port/esp-hosted/tests/inc under
   # RA8_OFF_TARGET, and the SPI and GPIO slices take their bus and pin
   # interfaces through injectable seams.
-  ${FW_ROOT}/port/esp-hosted/src/ra8_esp_hosted_fmt.c
-  ${FW_ROOT}/port/esp-hosted/src/ra8_esp_hosted_gpio.c
-  ${FW_ROOT}/port/esp-hosted/src/ra8_esp_hosted_gpio_edge.c
-  ${FW_ROOT}/port/esp-hosted/src/ra8_esp_hosted_log.c
-  ${FW_ROOT}/port/esp-hosted/src/ra8_esp_hosted_osi.c
-  ${FW_ROOT}/port/esp-hosted/src/ra8_esp_hosted_osi_absent.c
-  ${FW_ROOT}/port/esp-hosted/src/ra8_esp_hosted_pins.c
-  ${FW_ROOT}/port/esp-hosted/src/ra8_esp_hosted_port.c
-  ${FW_ROOT}/port/esp-hosted/src/ra8_esp_hosted_rtos.c
-  ${FW_ROOT}/port/esp-hosted/src/ra8_esp_hosted_rtos_pool.c
-  ${FW_ROOT}/port/esp-hosted/src/ra8_esp_hosted_rtos_sync.c
-  ${FW_ROOT}/port/esp-hosted/src/ra8_esp_hosted_spi.c
   ${CMAKE_CURRENT_SOURCE_DIR}/mocks/src/ra8_fake_mmap.c
   ${CMAKE_CURRENT_SOURCE_DIR}/mocks/src/ra8_fake_irq.c
   ${CMAKE_CURRENT_SOURCE_DIR}/mocks/src/ra8_fake_dma.c
