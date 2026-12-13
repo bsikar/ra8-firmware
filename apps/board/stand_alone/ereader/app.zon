@@ -31,6 +31,9 @@
         .shared_sources = .{},
         .linker_script = "linker_script_cpu1.ld",
         .zig_libraries = .{"ra8_hal"},
+        .zig_imports = .{
+            .{ .name = "er_types", .path = "apps/board/stand_alone/ereader/src/er_types.zig" },
+        },
         .extra_defines = .{
             "-DRA8_BUILD_FOR_CPU1",
             "-DRA8_LOG_LEVEL=0",

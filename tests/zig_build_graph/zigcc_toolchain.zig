@@ -15,6 +15,7 @@ pub const Config = struct {
     cxx_incs: []const []const u8,
     compiler_rt_m85: std.Build.LazyPath,
     compiler_rt_m33: std.Build.LazyPath,
+    libm_path: []const u8 = "",
     elf_tool: *std.Build.Step.Compile,
     opt_override: OptOverride = .default,
 
@@ -94,6 +95,17 @@ pub fn init(b: *std.Build, gcc_path: []const u8, opt_override: OptOverride) Conf
         std.debug.panic("{s} -print-sysroot failed for zigcc sysroot lookup", .{gcc_path});
     const sysroot = std.mem.trim(u8, raw, " \r\n");
     const sysroot_inc = b.pathJoin(&.{ sysroot, "include" });
+    var libm_code: u8 = 0;
+    const raw_libm = b.runAllowFail(&.{
+        gcc_path,
+        "-mcpu=cortex-m85",
+        "-mthumb",
+        "-mfloat-abi=hard",
+        "-mfpu=fpv5-sp-d16",
+        "-print-file-name=libm.a",
+    }, &libm_code, .ignore) catch "";
+    const libm_trimmed = std.mem.trim(u8, raw_libm, " \r\n");
+    const libm_path = if (std.fs.path.isAbsolute(libm_trimmed)) libm_trimmed else "";
     const elf_tool = b.addExecutable(.{
         .name = "elf_tool",
         .root_module = b.createModule(.{
@@ -107,6 +119,7 @@ pub fn init(b: *std.Build, gcc_path: []const u8, opt_override: OptOverride) Conf
         .cxx_incs = findCxxIncludeDirs(b, sysroot_inc),
         .compiler_rt_m85 = buildCompilerRt(b, .cortex_m85),
         .compiler_rt_m33 = buildCompilerRt(b, .cortex_m33),
+        .libm_path = libm_path,
         .elf_tool = elf_tool,
         .opt_override = opt_override,
     };
@@ -128,7 +141,11 @@ pub fn startCompile(
         cpuTargetArg(cpu),
         "-fno-sanitize=undefined",
     });
-    if (!is_asm) run.addArg("-fstack-size-section");
+    if (!is_asm) {
+        run.addArg("-fstack-size-section");
+        run.addArg("-fno-unwind-tables");
+        run.addArg("-fno-asynchronous-unwind-tables");
+    }
     if (is_cxx) {
         run.addArg("-fhosted");
         for (cfg.cxx_incs) |inc| {
@@ -143,10 +160,15 @@ pub fn startCompile(
 
 const gcc_only_warnings = [_][]const u8{
     "-Wduplicated-branches",
+    "-Wno-duplicated-branches",
     "-Wduplicated-cond",
+    "-Wno-duplicated-cond",
     "-Wformat-overflow=2",
+    "-Wno-format-overflow",
     "-Wformat-truncation=2",
+    "-Wno-format-truncation",
     "-Wlogical-op",
+    "-Wno-logical-op",
 };
 
 fn isGccOnlyWarning(flag: []const u8) bool {
@@ -192,6 +214,10 @@ pub fn addCompileArgs(
                 const limit = arg["-Wstack-usage=".len..];
                 run.addArg(b.fmt("-Wframe-larger-than={s}", .{limit}));
             }
+            continue;
+        }
+        if (std.mem.eql(u8, arg, "-Wno-stack-usage")) {
+            if (!is_asm) run.addArg("-Wno-frame-larger-than");
             continue;
         }
         if (std.mem.eql(u8, arg, "-Wno-discarded-qualifiers")) {
@@ -253,16 +279,21 @@ fn skipDriverFlagOnLld(arg: []const u8) bool {
 }
 
 pub fn addLinkArgs(run: *std.Build.Step.Run, zigcc: ?Config, args: []const []const u8) void {
-    if (zigcc == null) {
+    const cfg = zigcc orelse {
         run.addArgs(args);
         return;
-    }
+    };
     for (args) |arg| {
         if (std.mem.startsWith(u8, arg, "-Wl,")) {
             var it = std.mem.splitScalar(u8, arg["-Wl,".len..], ',');
             while (it.next()) |part| {
                 if (part.len != 0) run.addArg(part);
             }
+            continue;
+        }
+        if (std.mem.eql(u8, arg, "-lm") and cfg.libm_path.len != 0) {
+            run.addArg(cfg.libm_path);
+            run.addFileArg(cfg.compiler_rt_m85);
             continue;
         }
         if (skipDriverFlagOnLld(arg)) continue;

@@ -407,6 +407,7 @@ fn zigAppObject(b: *std.Build, ctx: Context, rel_path: []const u8) std.Build.Laz
         .optimize = ctx.zig_optimize,
         .unwind_tables = .none,
     });
+    app_zig_source.addAppSiblingImports(b, module, rel_path, target, ctx.zig_optimize);
     const stem = std.fs.path.stem(std.fs.path.basename(rel_path));
     const object = b.addObject(.{
         .name = b.fmt("{s}_{s}", .{ ctx.image.name, stem }),
@@ -526,19 +527,8 @@ pub fn add(b: *std.Build, arm_step: *std.Build.Step, ctx: Context) void {
         )) catch @panic("OOM");
     }
     if (image.baked_font) {
-        const baked_c = app_local.addLiterataLatin1C(b);
-        const compile = b.addSystemCommand(&.{ctx.gcc});
-        compile.addArgs(define_flags);
-        compile.addArgs(compileFlagsForImage(b.allocator, ctx.global_compile_flags, ctx.warning_flags, image, .{ .path = "ra8_font_literata_latin1.c" }));
-        for (include_dirs) |dir_path| compile.addPrefixedDirectoryArg("-I", pkg_path.lazy(b, dir_path));
-        for (system_dirs) |dir_path| {
-            compile.addArg("-isystem");
-            compile.addDirectoryArg(pkg_path.lazy(b, dir_path));
-        }
-        compile.addArg("-c");
-        compile.addFileArg(baked_c);
-        compile.addArg("-o");
-        objects.append(b.allocator, compile.addOutputFileArg("ra8_font_literata_latin1.c.o")) catch @panic("OOM");
+        const zig_target = ctx.zig_target orelse @panic("ra8: the NS link needs the Arm Zig target");
+        objects.append(b.allocator, app_local.addLiterataLatin1Obj(b, zig_target, ctx.zig_optimize)) catch @panic("OOM");
     }
 
     const link = zigcc_toolchain.startLink(b, ctx.zigcc, ctx.gcc);

@@ -731,11 +731,7 @@ pub fn addCrossAppWithExtra(
     for (app.local.zig_objects) |zig_rel| {
         objects.append(b.allocator, cross_image_zig.zigMain(b, app, zig_rel, arm_target, app_globals.configuration.zig_optimize)) catch @panic("OOM");
     }
-    const baked_font_c: ?std.Build.LazyPath = if (app.local.baked_font) app_local.addLiterataLatin1C(b) else null;
-    const total_units = app_sources.items.len + @as(usize, if (baked_font_c != null) 1 else 0);
-    for (0..total_units) |idx| {
-        const is_baked = idx == app_sources.items.len;
-        const source = if (is_baked) "ra8_font_literata_latin1.c" else app_sources.items[idx];
+    for (app_sources.items) |source| {
         if (std.mem.endsWith(u8, source, ".zig")) {
             objects.append(b.allocator, app_zig_source.build(
                 b,
@@ -766,14 +762,12 @@ pub fn addCrossAppWithExtra(
         zigcc_toolchain.addCompileArgs(b, compile, tools.zigcc, is_asm, false, vendored_arm.definesForLibraries(app.libraries));
         zigcc_toolchain.addCompileArgs(b, compile, tools.zigcc, is_asm, false, local_defines);
         if (app.local.ns_memory_map) zigcc_toolchain.addCompileArgs(b, compile, tools.zigcc, is_asm, false, ns_memory_map_defines);
-        if (!is_baked and cross_sources.isOffTargetSource(app, source)) compile.addArg(cross_sources.off_target_define);
+        if (cross_sources.isOffTargetSource(app, source)) compile.addArg(cross_sources.off_target_define);
         zigcc_toolchain.addCompileArgs(b, compile, tools.zigcc, is_asm, false, armWarningFlags(b.allocator, app));
         zigcc_toolchain.addCompileArgs(b, compile, tools.zigcc, is_asm, false, &arm_target_dialect_flags);
         zigcc_toolchain.addCompileArgs(b, compile, tools.zigcc, is_asm, false, app.local.compile_options);
-        if (!is_baked) {
-            zigcc_toolchain.addCompileArgs(b, compile, tools.zigcc, is_asm, false, app_local.suppressionsFor(app.local, source));
-            zigcc_toolchain.addCompileArgs(b, compile, tools.zigcc, is_asm, false, vendored_arm.compileOptionsFor(source));
-        }
+        zigcc_toolchain.addCompileArgs(b, compile, tools.zigcc, is_asm, false, app_local.suppressionsFor(app.local, source));
+        zigcc_toolchain.addCompileArgs(b, compile, tools.zigcc, is_asm, false, vendored_arm.compileOptionsFor(source));
         if (app.trust_zone and !(tools.zigcc != null and is_asm)) compile.addArg(arm_flags.trust_zone.cmse);
         for (include_dirs.items) |include_dir| compile.addPrefixedDirectoryArg("-I", pkg_path.lazy(b, include_dir));
         for (middleware_system_dirs) |include_dir| {
@@ -785,9 +779,12 @@ pub fn addCrossAppWithExtra(
             compile.addDirectoryArg(pkg_path.lazy(b, include_dir));
         }
         compile.addArg("-c");
-        if (is_baked) compile.addFileArg(baked_font_c.?) else compile.addFileArg(pkg_path.lazy(b, source));
+        compile.addFileArg(pkg_path.lazy(b, source));
         compile.addArg("-o");
         objects.append(b.allocator, compile.addOutputFileArg(b.fmt("{s}.o", .{std.fs.path.basename(source)}))) catch @panic("OOM");
+    }
+    if (app.local.baked_font) {
+        objects.append(b.allocator, app_local.addLiterataLatin1Obj(b, arm_target, app_globals.configuration.zig_optimize)) catch @panic("OOM");
     }
 
     // A dual-core app's second image is built first and linked in as an
@@ -963,4 +960,3 @@ pub fn addCrossAppWithExtra(
     // The size report CMake prints as a post-build command.
     zigcc_toolchain.reportSize(b, tools.zigcc, tools.size, arm_step, elf);
 }
-

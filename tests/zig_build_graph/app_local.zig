@@ -339,14 +339,27 @@ pub fn appendCompileDbEntries(
     }
 }
 
-/// Invoke host `font_to_c` on `libs/ra8_fonts/literata_latin1.ttf`, emitting
-/// `ra8_font_literata_latin1.c` for apps that bake the fallback Latin-1 face.
-pub fn addLiterataLatin1C(b: *std.Build) std.Build.LazyPath {
-    const font_tool = b.dependency("font_to_c", .{});
-    const gen_font = b.addRunArtifact(font_tool.artifact("font_to_c"));
-    gen_font.addFileArg(b.path("libs/ra8_fonts/literata_latin1.ttf"));
-    const baked_c = gen_font.addOutputFileArg("ra8_font_literata_latin1.c");
-    gen_font.addArg("g_ra8_font_literata_latin1");
-    gen_font.addArg("literata_latin1.h");
-    return baked_c;
+/// Compile `libs/ra8_fonts/literata_latin1.zig` (`@embedFile("literata_latin1.ttf")`)
+/// into a Cortex-M object exporting `g_ra8_font_literata_latin1` and
+/// `g_ra8_font_literata_latin1_len`.
+pub fn addLiterataLatin1Obj(
+    b: *std.Build,
+    target: std.Build.ResolvedTarget,
+    optimize: std.lang.OptimizeMode,
+) std.Build.LazyPath {
+    const mod = b.createModule(.{
+        .root_source_file = b.path("libs/ra8_fonts/literata_latin1.zig"),
+        .target = target,
+        .optimize = optimize,
+        .unwind_tables = .none,
+        .single_threaded = true,
+    });
+    const obj = b.addObject(.{
+        .name = "ra8_font_literata_latin1",
+        .root_module = mod,
+    });
+    obj.bundle_compiler_rt = false;
+    obj.link_function_sections = true;
+    obj.link_data_sections = true;
+    return obj.getEmittedBin();
 }
