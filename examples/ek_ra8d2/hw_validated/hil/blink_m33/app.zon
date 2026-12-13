@@ -4,7 +4,8 @@
     .aux_srcs = .{"src/cpu1_main.zig"},
     .cpu1_image = true,
     .cpu1 = .{
-        .entry_source = "src/cpu1_main.c",
+        .entry_source = "src/cpu1_main.zig",
+        .entry_language = .zig,
         .shared_sources = .{},
         .linker_script = "linker_script_cpu1.ld",
     },

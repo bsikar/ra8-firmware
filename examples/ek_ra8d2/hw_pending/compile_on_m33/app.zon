@@ -9,15 +9,10 @@
         .zig_archives = .{.{ .dep = "book", .artifact = "ra8_book" }},
     },
     .cpu1 = .{
-        .entry_source = "src/cpu1_main.c",
-        .shared_sources = .{"libs/ra8_hal/src/ra8_ipc.c"},
-        .extra_sources = .{
-            "apps/shared_libs/rabook_compile/src/rabook_compile.c",
-            "apps/shared_libs/rabook_compile/src/ra8_rabook_finalize.c",
-            "apps/shared_libs/rabook_compile/src/ra8_rabook_gray4.c",
-            "apps/shared_libs/rabook_compile/src/ra8_rabook_xml_shim.c",
-            "apps/shared_libs/rabook_compile/src/ra8_rabook_pipeline.c",
-        },
+        .entry_source = "src/cpu1_main.zig",
+        .entry_language = .zig,
+        .shared_sources = .{},
+        .zig_libraries = .{"ra8_hal"},
         .suppressed_sources = .{.{
             .path = "apps/shared_libs/third_party/miniz/miniz.c",
             .suppressions = .{"-fno-strict-aliasing"},
@@ -52,6 +47,7 @@
             .{ .dep = "epub", .artifact = "ra8_epub_miniz" },
             .{ .dep = "epub", .artifact = "ra8_epub_img_import" },
             .{ .dep = "epub", .artifact = "ra8_epub" },
+            .{ .dep = "rabook_compile", .artifact = "rabook_compile" },
         },
         .extra_link_flags = .{
             "-Wl,--undefined=epub_open",

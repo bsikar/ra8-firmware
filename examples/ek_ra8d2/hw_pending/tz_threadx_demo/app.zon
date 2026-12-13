@@ -13,7 +13,7 @@
     },
     .ns = .{
         .name = "tz_threadx_demo_ns",
-        .app_sources = .{"src/ns_main.c"},
+        .app_sources = .{"src/ns_main.zig"},
         .private_sources = .{},
         .vendored = .{},
         .defines = .{

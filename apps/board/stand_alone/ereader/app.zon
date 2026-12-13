@@ -26,8 +26,9 @@
     .trust_zone = true,
     .cmse_implib = "ra8d2_cmse_import.o",
     .cpu1 = .{
-        .entry_source = "src/cpu1_main.c",
-        .shared_sources = .{"libs/ra8_hal/src/ra8_ipc.c"},
+        .entry_source = "src/cpu1_main.zig",
+        .entry_language = .zig,
+        .shared_sources = .{},
         .linker_script = "linker_script_cpu1.ld",
         .zig_libraries = .{"ra8_hal"},
         .extra_defines = .{
@@ -42,18 +43,15 @@
     .ns = .{
         .name = "ra8d2-ereader_ns",
         .app_sources = .{
-            "src/ns_main.c",
-            "src/er_panel.c",
-            "src/er_render_accel.c",
-            "src/er_render_accel_ns.c",
-            "src/er_lowpower.c",
-            "src/er_lowpower_ns.c",
-            "src/ns_pal_shims.c",
+            "src/ns_main.zig",
+            "src/er_panel.zig",
+            "src/er_render_accel.zig",
+            "src/er_render_accel_ns.zig",
+            "src/er_lowpower.zig",
+            "src/er_lowpower_ns.zig",
+            "src/ns_pal_shims.zig",
         },
-        .private_sources = .{
-            "libs/ra8_hal/src/ra8_drw_mve.c",
-            "libs/ra8_hal/src/ra8_sdhi.c",
-        },
+        .private_sources = .{},
         .vendored = .{},
         .vendored_units = .{
             .{

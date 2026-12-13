@@ -18,7 +18,7 @@
     },
     .ns = .{
         .name = "tz_nsc_cgc_usb_ns",
-        .app_sources = .{ "src/ns_main.c", "src/ns_usb.c", "src/ns_usb_host.c" },
+        .app_sources = .{ "src/ns_main.zig", "src/ns_usb.zig", "src/ns_usb_host.zig" },
         .vendored = .{
             .{
                 .dir = "pkg:usbx/common/core/src",
@@ -30,16 +30,9 @@
                 .prefix = "ux_device_class_cdc_acm_",
                 .suppressions = .{ "-Wno-discarded-qualifiers", "-Wno-cast-align" },
             },
-            .{ .dir = "port/usbx/src", .prefix = "ux_dcd_ra8_usb" },
         },
-        .private_sources = .{
-            "libs/ra8_hal/src/ra8_usb.c",
-            "libs/ra8_hal/src/ra8_usb_phy.c",
-            "libs/ra8_hal/src/ra8_usb_device.c",
-            "libs/ra8_hal/src/ra8_usb_xfer.c",
-            "libs/ra8_hal/src/ra8_usb_irq.c",
-            "libs/ra8_hal/src/ra8_usb_host_ctrl.c",
-        },
+        .private_sources = .{},
+        .zig_sources = .{"port/usbx/src/ux_dcd_ra8_usb.zig"},
         .defines = .{
             "-DRA8_TRUSTZONE_ENABLE",
             "-DRA8_PERIPH_NS_ALIAS",
