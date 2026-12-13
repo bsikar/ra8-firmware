@@ -835,6 +835,7 @@ fn translateHeaders(
     const translate_c = b.lazyImport(@This(), "translate_c") orelse return null;
     const translate_c_dep = b.lazyDependency("translate_c", .{}) orelse return null;
     var text: std.ArrayList(u8) = .empty;
+    text.appendSlice(b.allocator, "#include <stdbool.h>\n") catch @panic("OOM");
     for (source.c_headers) |header| text.print(b.allocator, "#include \"{s}\"\n", .{header}) catch @panic("OOM");
     const name = b.fmt("{s}_c.h", .{std.fs.path.stem(source.path)});
     const translator: translate_c.Translator = .init(translate_c_dep, .{

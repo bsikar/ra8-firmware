@@ -34,6 +34,7 @@ target_link_libraries(
          ra8_zig::ra8_wdt_supervisor
          ra8_zig::ra8_mpu
          ra8_zig::ra8_c6link
+         ra8_zig::ra8_esp_hosted_host
          ra8_zig::ra8_net_pal
   ra8_zig::ra8_nsc
          ra8_zig::ra8_nsc
@@ -100,6 +101,7 @@ link_libraries(
   ra8_zig::ra8_wdt_supervisor
   ra8_zig::ra8_mpu
   ra8_zig::ra8_c6link
+  ra8_zig::ra8_esp_hosted_host
   ra8_zig::ra8_net_pal
   ra8_zig::ra8_lsm6dso
   ra8_zig::ra8_board_ek_ra8d2

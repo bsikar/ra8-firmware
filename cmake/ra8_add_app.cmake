@@ -339,6 +339,18 @@ macro(ra8_add_app)
   # the command above. Cross-build and link their archives before anything
   # else touches the target, so a missing archive is a link error rather than
   # a quietly dropped implementation.
+  foreach(_ra8_use ${_RA8_APP_USES})
+    string(TOUPPER "${_ra8_use}" _ra8_use_up)
+    get_property(_ra8_port_archive GLOBAL PROPERTY RA8_${_ra8_use_up}_PORT_ARCHIVE)
+    if(_ra8_port_archive)
+      add_dependencies(${_ra8_elf} ${_ra8_port_archive})
+      target_link_libraries(
+        ${_ra8_elf} PRIVATE -Wl,--whole-archive $<TARGET_FILE:${_ra8_port_archive}>
+                            -Wl,--no-whole-archive
+      )
+    endif()
+  endforeach()
+
   _ra8_app_link_zig_libraries(${_ra8_elf})
 
   if(NOT _RA8_APP_NO_NSC)
@@ -466,10 +478,14 @@ macro(ra8_add_app)
     foreach(_ra8_port_zig_lib ${_ra8_port_zig})
       if(NOT TARGET ${_ra8_elf}_zig_${_ra8_port_zig_lib}_cortex_m85)
         ra8_link_zig_library_for_cpu(
-          TARGET ${_ra8_elf}
-          LIB ${_ra8_port_zig_lib}
-          CPU cortex_m85
-          FLOAT hard
+          TARGET
+          ${_ra8_elf}
+          LIB
+          ${_ra8_port_zig_lib}
+          CPU
+          cortex_m85
+          FLOAT
+          hard
         )
       endif()
     endforeach()
@@ -496,9 +512,7 @@ macro(ra8_add_app)
   # cmake/threadx.cmake forces _tx_timer_interrupt.
   if("ra8_camera" IN_LIST _RA8_APP_LIBS)
     target_link_options(
-      ${_ra8_elf}
-      PRIVATE
-      -Wl,--undefined=ra8_io_i2c_bus_bind_riic
+      ${_ra8_elf} PRIVATE -Wl,--undefined=ra8_io_i2c_bus_bind_riic
       -Wl,--undefined=ra8_io_i2c_bus_as_ops
     )
   endif()
@@ -689,7 +703,6 @@ function(ra8_add_cpu1_image)
     list(APPEND _c1_srcs ${CMAKE_CURRENT_SOURCE_DIR}/${_s})
   endforeach()
 
-
   # The M33 image: -mcpu=cortex-m33, no M85 startup (own cpu1_reset_handler),
   # freestanding, size-optimised to fit the 256 KiB MRAM_CPU1 region.
   add_executable(${C1_NAME}.elf ${_c1_srcs})
@@ -700,17 +713,26 @@ function(ra8_add_cpu1_image)
   # emits calls to these names from ordinary struct assignment and they have
   # to be present in this image's own instruction set.
   ra8_link_zig_library_for_cpu(
-    TARGET ${C1_NAME}.elf
-    LIB ra8_core
-    CPU cortex_m33
-    FLOAT hard
+    TARGET
+    ${C1_NAME}.elf
+    LIB
+    ra8_core
+    CPU
+    cortex_m33
+    FLOAT
+    hard
   )
   ra8_link_zig_library_for_cpu(
-    TARGET ${C1_NAME}.elf
-    LIB ra8_arch
-    DIR arch/armv8m
-    CPU cortex_m33
-    FLOAT hard
+    TARGET
+    ${C1_NAME}.elf
+    LIB
+    ra8_arch
+    DIR
+    arch/armv8m
+    CPU
+    cortex_m33
+    FLOAT
+    hard
   )
   target_compile_options(
     ${C1_NAME}.elf
