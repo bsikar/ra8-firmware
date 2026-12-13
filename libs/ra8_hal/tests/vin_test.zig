@@ -10,9 +10,15 @@ const FakeHw = struct {
     pub fn write32(self: *FakeHw, off: usize, val: u32) void {
         self.regs[off / 4] = val;
     }
-    pub fn waitEval(_: *const FakeHw, _: usize, _: u32, cond: bool) bool { return cond; }
-    pub fn mstpEnable(_: *FakeHw, _: u16) u16 { return vin.ok; }
-    pub fn mstpDisable(_: *FakeHw, _: u16) u16 { return vin.ok; }
+    pub fn waitEval(_: *const FakeHw, _: usize, _: u32, cond: bool) bool {
+        return cond;
+    }
+    pub fn mstpEnable(_: *FakeHw, _: u16) u16 {
+        return vin.ok;
+    }
+    pub fn mstpDisable(_: *FakeHw, _: u16) u16 {
+        return vin.ok;
+    }
     pub fn err(_: *FakeHw, _: [*:0]const u8) void {}
     pub fn errVal(_: *FakeHw, _: [*:0]const u8, _: u32) void {}
     pub fn info(_: *FakeHw, _: [*:0]const u8) void {}
@@ -51,5 +57,18 @@ test "vin Config/ModuleStatus layouts, init, arm/disarm, window, csc/uds" {
     try std.testing.expectEqual(@as(u32, 256), st.frame_len);
     try std.testing.expectEqual(vin.ok, vin.captureDisarm(&hw));
     try std.testing.expectEqual(vin.invalid_state, vin.captureDisarm(&hw));
+    var y: [256]u8 = undefined;
+    var cb: [256]u8 = undefined;
+    var cr: [256]u8 = undefined;
+    for (0..256) |i| {
+        y[i] = @intCast(i);
+        cb[i] = @intCast(i ^ 0xA5);
+        cr[i] = @intCast(i ^ 0x5A);
+    }
+    try std.testing.expectEqual(vin.ok, vin.lutProgram(&hw, &y, &cb, &cr, true));
+    try std.testing.expectEqual((@as(u32, 255) << 20) | (@as(u32, 255) << 10) | 255, hw.read32(vin.off_lutp));
+    try std.testing.expectEqual((@as(u32, 0xFF) << 16) | (@as(u32, 0x5A) << 8) | 0xA5, hw.read32(vin.off_lutd));
+    try std.testing.expect((hw.read32(vin.off_mc) & vin.mc_lute) != 0);
+
     try std.testing.expectEqual(vin.ok, vin.deinit(&hw, &st));
 }

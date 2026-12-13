@@ -345,7 +345,7 @@ pub fn lutProgram(hw: anytype, y_opt: ?[*]const u8, cb_opt: ?[*]const u8, cr_opt
     while (i < lut_entries) : (i += 1) {
         const idx: u32 = i;
         hw.write32(off_lutp, (idx << 20) | (idx << 10) | idx);
-        hw.write32(off_lutd, (@as(u32, y[i]) << 20) | (@as(u32, cb[i]) << 10) | @as(u32, cr[i]));
+        hw.write32(off_lutd, (@as(u32, y[i]) << 16) | (@as(u32, cb[i]) << 8) | @as(u32, cr[i]));
     }
     mcRmw(hw, mc_lute, if (enable) mc_lute else 0);
     return ok;
