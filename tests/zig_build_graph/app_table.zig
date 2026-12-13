@@ -358,6 +358,7 @@ pub const cross_apps = [_]CrossApp{
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{ "ra8_io", "ra8_fs", "ra8_sdmmc_spi", "ra8_usb_pal" },
         .zig_libraries = &.{},
+        .zig_main = "src/main.zig",
         .stack_bytes = 4096,
     },
     .{

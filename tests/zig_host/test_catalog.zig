@@ -333,8 +333,8 @@ fn applyTestOverrides(b: *std.Build, target: std.Build.ResolvedTarget, e: *TestE
         e.extra_include_dirs = &.{"../examples/ek_ra8d2/hw_pending/ereader_manga/inc"};
     } else if (std.mem.eql(u8, n, "test_app_translate_eval_e2e")) {
         e.extra_sources = &.{
-            "../examples/ek_ra8d2/hw_pending/translate_eval_e2e/src/translate_e2e_core.c",
-            "../examples/ek_ra8d2/hw_pending/translate_eval_e2e/src/translate_e2e_fixture.c",
+            "../examples/ek_ra8d2/hw_pending/translate_eval_e2e/src/translate_e2e_core.zig",
+            "../examples/ek_ra8d2/hw_pending/translate_eval_e2e/src/translate_e2e_fixture.zig",
         };
         e.extra_include_dirs = &.{"../examples/ek_ra8d2/hw_pending/translate_eval_e2e/inc"};
     } else if (std.mem.eql(u8, n, "test_app_usb_cdc_echo")) {
@@ -344,10 +344,8 @@ fn applyTestOverrides(b: *std.Build, target: std.Build.ResolvedTarget, e: *TestE
     } else if (std.mem.eql(u8, n, "test_ra8p1_ereader_budget")) {
         e.extra_include_dirs = &.{"../libs/ra8_board_ra8p1/inc"};
     } else if (std.mem.eql(u8, n, "test_ra8_usb_role_flip")) {
-        e.extra_include_dirs = &.{
-            "../examples/ek_ra8d2/hw_pending/usb_role_flip/inc",
-            "../examples/ek_ra8d2/hw_pending/usb_role_flip/src",
-        };
+        e.extra_sources = &.{"../examples/ek_ra8d2/hw_pending/usb_role_flip/src/usb_role_flip_steps.zig"};
+        e.extra_include_dirs = &.{"../examples/ek_ra8d2/hw_pending/usb_role_flip/inc"};
     } else if (std.mem.eql(u8, n, "test_app_ereader_zoom")) {
         e.extra_sources = &.{"../examples/ek_ra8d2/hw_pending/ereader_zoom/src/ez_scene.c"};
         e.extra_include_dirs = &.{"../examples/ek_ra8d2/hw_pending/ereader_zoom/inc"};

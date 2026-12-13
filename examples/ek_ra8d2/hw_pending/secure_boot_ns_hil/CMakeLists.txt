@@ -50,7 +50,7 @@ ra8_add_app(
   NAME secure_boot_ns_hil
   STACK_BYTES 32768
   DESCRIPTION "TrustZone BLXNS root-of-trust proof (Secure verify + NS liveness)" AUX_SRCS
-                                                                                  src/ns_main.c
+                                                                                  src/ns_main.zig
   LIBS ra8_tz_secure_boot ra8_psa_crypto ra8_rot
              MRAM_LENGTH 512K
 )
@@ -119,10 +119,13 @@ target_include_directories(
 include(${RA8_REPO_ROOT}/cmake/ra8_add_ns_image.cmake)
 ra8_ns_linker_script(_sbnh_ns_linker NAME secure_boot_ns_hil_ns)
 ra8_ns_rot_header_object(_sbnh_ns_rot_obj)
+_ra8_ns_zig_source_object(
+  secure_boot_ns_hil_ns "${CMAKE_CURRENT_SOURCE_DIR}/src/ns_main.zig" "ns_main" _sbnh_ns_main_obj
+)
 
 add_executable(
   secure_boot_ns_hil_ns.elf
-  ${CMAKE_CURRENT_SOURCE_DIR}/src/ns_main.c
+  ${_sbnh_ns_main_obj}
   ${_sbnh_ns_rot_obj}
 )
 # The freestanding runtime primitives (memcpy / memset / str* / abs) are Zig

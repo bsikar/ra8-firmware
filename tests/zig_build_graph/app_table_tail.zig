@@ -162,6 +162,7 @@ pub const apps = [_]CrossApp{
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{"ra8_board_ek_ra8d2"},
         .zig_libraries = &.{},
+        .zig_main = "src/main.zig",
         .threadx_heap = "SDRAM",
         .stack_bytes = 4000,
     },
@@ -185,7 +186,8 @@ pub const apps = [_]CrossApp{
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{ "ra8_mpu", "ra8_tz_secure_boot" },
         .zig_libraries = &.{},
-        .aux_srcs = &.{"src/ns_main.c"},
+        .zig_main = "src/main.zig",
+        .aux_srcs = &.{"src/ns_main.zig"},
         .mram_length = "512K",
         .boot_profile = "ns_usb_handoff",
         .trust_zone = true,
@@ -196,7 +198,7 @@ pub const apps = [_]CrossApp{
         },
         .ns = .{
             .name = "tz_threadx_demo_ns",
-            .app_sources = &.{"src/ns_main.c"},
+            .app_sources = &.{"src/ns_main.zig"},
             .private_sources = &.{},
             .vendored = &.{},
             .defines = &.{
