@@ -75,6 +75,7 @@ fn linkZigLibs(
     const core_lib = b.dependency("ra8_core", .{ .target = target, .optimize = optimize }).artifact("ra8_core_zig");
     const arch_lib = b.dependency("ra8_arch", .{ .target = target, .optimize = optimize }).artifact("ra8_arch");
     const fmt_lib = b.dependency("ra8_fmt", .{ .target = target, .optimize = optimize }).artifact("ra8_fmt");
+    const posix_lib = b.dependency("ra8_posix", .{ .target = target, .optimize = optimize }).artifact("ra8_posix");
     const if_lib = b.dependency("ra8_if", .{ .target = target, .optimize = optimize }).artifact("if");
     // The viewer needs only the stream units: its read path drives the ra8_io
     // stream ABI, and the one KEEP/DROP member that wanted more (epub_fs.c) is
@@ -124,6 +125,7 @@ fn linkZigLibs(
     mod.linkLibrary(jpeg_lib);
     mod.linkLibrary(compress_lib);
     mod.linkLibrary(miniz_archive_lib);
+    mod.linkLibrary(posix_lib);
     mod.linkLibrary(if_lib);
     mod.linkLibrary(io_lib);
     mod.linkLibrary(unarch_tar_lib);
@@ -176,12 +178,6 @@ pub fn build(b: *std.Build) void {
         "src/ra8_viewer_jof.c",
         "src/ra8_viewer_reflow.c",
         "src/ra8_viewer_ppm.c",
-        "../../port/posix/src/fw_if_fs_posix.c",
-        "../../port/posix/src/fw_if_fs_posix_bind.c",
-        "../../port/posix/src/fw_if_fs_posix_common.c",
-        "../../port/posix/src/fw_if_fs_posix_stream.c",
-        "../../port/posix/src/ra8_host.c",
-        "../../port/posix/src/ra8_io_stream_posix.c",
         "src/ra8_viewer_view_stub.c",
     };
     const exe_mod = b.createModule(.{
@@ -234,7 +230,6 @@ pub fn build(b: *std.Build) void {
             .files = &.{
                 "tests/src/test_viewer_output.c",
                 "src/ra8_viewer_output.c",
-                "../../port/posix/src/ra8_io_stream_posix.c",
             },
             .extra_includes = &.{ "inc", "../../port/posix/inc" },
         },

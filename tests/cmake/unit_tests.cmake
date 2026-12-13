@@ -513,9 +513,28 @@ foreach(rabook_compile_test IN ITEMS test_rabook_compile test_rabook_compile_str
   )
 endforeach()
 
+ra8_add_zig_library(
+  NAME
+  ra8_posix
+  ZIG_ROOT
+  ${FW_ROOT}/port/posix
+  LIBRARY_NAME
+  ra8_posix
+)
+ra8_add_zig_library(
+  NAME
+  ra8_posix_test
+  ZIG_ROOT
+  ${FW_ROOT}/port/posix
+  LIBRARY_NAME
+  ra8_posix
+  ZIG_OPTIONS
+  -Dposix_test=true
+)
+
 # The portable-filesystem conformance test runs the same vectors against the
 # firmware VFS adapter (from ra8_core_hal) and this hosted POSIX port. Keep the
-# POSIX source out of the firmware object library by adding it only here.
+# POSIX archive out of the firmware object library by linking it only here.
 if(TARGET test_fw_if_fs)
   target_sources(
     test_fw_if_fs
@@ -523,33 +542,24 @@ if(TARGET test_fw_if_fs)
             ${FW_ROOT}/tests/misc/src/fw_if_fs_posix_root_test.c
             ${FW_ROOT}/tests/support/src/fw_if_fs_contract_test.c
             ${FW_ROOT}/tests/support/src/fw_if_fs_cursor_test.c
-            ${FW_ROOT}/port/posix/src/fw_if_fs_posix.c
-            ${FW_ROOT}/port/posix/src/fw_if_fs_posix_bind.c
-            ${FW_ROOT}/port/posix/src/fw_if_fs_posix_common.c
-            ${FW_ROOT}/port/posix/src/fw_if_fs_posix_stream.c
   )
   target_include_directories(
     test_fw_if_fs PRIVATE ${FW_ROOT}/libs/if/inc ${FW_ROOT}/libs/if_ra8_vfs/inc
                           ${FW_ROOT}/port/posix/inc ${FW_ROOT}/port/posix/src
   )
+  target_link_libraries(test_fw_if_fs PRIVATE ra8_zig::ra8_posix ra8_zig::fw_if_fs)
 endif()
 
-# The raw POSIX directory test compiles the hosted adapter with a private read
-# injection seam. Production builds do not define RA8_POSIX_TEST and therefore
-# contain neither the mutable seam nor its setter.
+# The raw POSIX directory test links the hosted adapter built with the private
+# read injection seam (-Dposix_test=true). Production builds omit that option
+# and contain neither the mutable seam nor its setter.
 if(TARGET test_fw_if_fs_posix_raw)
-  target_sources(
-    test_fw_if_fs_posix_raw
-    PRIVATE ${FW_ROOT}/port/posix/src/fw_if_fs_posix.c
-            ${FW_ROOT}/port/posix/src/fw_if_fs_posix_bind.c
-            ${FW_ROOT}/port/posix/src/fw_if_fs_posix_common.c
-            ${FW_ROOT}/port/posix/src/fw_if_fs_posix_stream.c
-  )
   target_include_directories(
     test_fw_if_fs_posix_raw PRIVATE ${FW_ROOT}/libs/if/inc ${FW_ROOT}/port/posix/inc
                                     ${FW_ROOT}/port/posix/src
   )
   target_compile_definitions(test_fw_if_fs_posix_raw PRIVATE RA8_POSIX_TEST)
+  target_link_libraries(test_fw_if_fs_posix_raw PRIVATE ra8_zig::ra8_posix_test ra8_zig::fw_if_fs)
   if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_compile_definitions(test_fw_if_fs_posix_raw PRIVATE RA8_POSIX_CLOSE_WRAP_TEST)
     target_link_options(test_fw_if_fs_posix_raw PRIVATE "-Wl,--wrap=close")
@@ -559,22 +569,16 @@ endif()
 # The host composition root binds the POSIX filesystem, the standard stream
 # pair and the scratch arena in one call. Its test links the hosted port
 # directly for the same reason the conformance tests above do: the POSIX
-# sources must stay out of the firmware object library.
+# archive must stay out of the firmware object library.
 if(TARGET test_ra8_host)
-  target_sources(
-    test_ra8_host
-    PRIVATE ${FW_ROOT}/port/posix/src/ra8_host.c
-            ${FW_ROOT}/port/posix/src/ra8_io_stream_posix.c
-            ${FW_ROOT}/port/posix/src/fw_if_fs_posix.c
-            ${FW_ROOT}/port/posix/src/fw_if_fs_posix_bind.c
-            ${FW_ROOT}/port/posix/src/fw_if_fs_posix_common.c
-            ${FW_ROOT}/port/posix/src/fw_if_fs_posix_stream.c
-  )
   target_include_directories(
     test_ra8_host PRIVATE ${FW_ROOT}/libs/if/inc ${FW_ROOT}/port/posix/inc
                           ${FW_ROOT}/port/posix/src
   )
   target_compile_definitions(test_ra8_host PRIVATE _GNU_SOURCE RA8_OFF_TARGET)
+  target_link_libraries(
+    test_ra8_host PRIVATE ra8_zig::ra8_posix ra8_zig::fw_if_fs ra8_zig::ra8_io ra8_zig::ra8_mem
+  )
 endif()
 
 # The exact decimal -> binary64 conversion promoted out of the downloader's
@@ -678,10 +682,10 @@ ra8_test_add_include_dirs(
 # The hosted stream adapter is compiled only into its focused target: firmware
 # compositions never acquire POSIX descriptor dependencies transitively.
 if(TARGET test_ra8_io_stream_posix)
-  target_sources(test_ra8_io_stream_posix PRIVATE ${FW_ROOT}/port/posix/src/ra8_io_stream_posix.c)
   target_include_directories(
     test_ra8_io_stream_posix PRIVATE ${FW_ROOT}/port/posix/inc ${FW_ROOT}/port/posix/src
   )
+  target_link_libraries(test_ra8_io_stream_posix PRIVATE ra8_zig::ra8_posix ra8_zig::ra8_io)
 endif()
 
 # The strict book-stream MC/DC vectors call documented private validator seams
