@@ -140,7 +140,7 @@ test "read_packet arms pending RX with the caller length and points D at it" {
     var rx: [8]u8 = @splat(0);
     try std.testing.expectEqual(dsi.ok, dsi.readPacket(&f, 0x06, 0, 0x0A, 0, &rx, 8));
     try std.testing.expectEqual(@as(?[*]u8, &rx), f.pending);
-    try std.testing.expectEqual(dsi.payload_max, f.pending_len);
+    try std.testing.expectEqual(@as(u16, 8), f.pending_len);
     try std.testing.expectEqual(@as(u32, @truncate(@intFromPtr(&rx))), f.at(dsi.off_sqch0dsc + 12));
     try std.testing.expectEqual(@as(u32, 0x0A | 0x06 << 16 | 1 << 25 | 2 << 26), f.at(dsi.off_sqch0dsc));
 }
@@ -160,4 +160,24 @@ test "send_long_packet rejects data-less payloads before validating" {
     try std.testing.expectEqual(@as(u8, 0), f.vals);
     try std.testing.expectEqual(dsi.ok, dsi.sendLongPacket(&f, 0x39, 0, null, 0, true));
     try std.testing.expectEqual(@as(u32, 0), f.at(dsi.off_txppd0r));
+}
+
+test "read_packet preserves small rx_len (< payload_max) and skips pending RX on busy" {
+    var f = Fake{};
+    var small_rx: [2]u8 = @splat(0);
+    try std.testing.expectEqual(dsi.ok, dsi.readPacket(&f, 0x06, 0, 0x0A, 0, &small_rx, 2));
+    try std.testing.expectEqual(@as(?[*]u8, &small_rx), f.pending);
+    try std.testing.expectEqual(@as(u16, 2), f.pending_len);
+
+    var busy_fake = Fake{};
+    busy_fake.regs[dsi.off_linksr / 4] = dsi.link_sq0run;
+    try std.testing.expectEqual(dsi.busy, dsi.readPacket(&busy_fake, 0x06, 0, 0x0A, 0, &small_rx, 2));
+    try std.testing.expectEqual(@as(?[*]u8, null), busy_fake.pending);
+    try std.testing.expectEqual(@as(u16, 0), busy_fake.pending_len);
+
+    var direct_cmd = base(0x06);
+    direct_cmd.bta = dsi.bta_read;
+    direct_cmd.p_rx_buffer = &small_rx;
+    try std.testing.expectEqual(dsi.ok, dsi.sendCommand(&f, &direct_cmd));
+    try std.testing.expectEqual(dsi.payload_max, f.pending_len);
 }
