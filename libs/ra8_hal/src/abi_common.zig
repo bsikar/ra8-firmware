@@ -19,11 +19,13 @@ pub const k_ra8_err_hw_error: u16 = 0x204;
 pub const k_ra8_err_out_of_range: u16 = 0x208;
 pub const k_ra8_err_no_data: u16 = 0x10A;
 pub const k_ra8_err_checksum_mismatch: u16 = 0x502;
+pub const k_ra8_err_validation_failed: u16 = 0x501;
 pub const k_ra8_err_null_ptr: u16 = 0x504;
 
 pub extern fn ra8_log_emit_warn(tag: [*:0]const u8, message: [*:0]const u8) void;
 pub extern fn ra8_log_emit_info(tag: [*:0]const u8, message: [*:0]const u8) void;
 pub extern fn ra8_log_emit_info_val(tag: [*:0]const u8, message: [*:0]const u8, value: u32) void;
+pub extern fn ra8_log_emit_warn(tag: [*:0]const u8, message: [*:0]const u8) void;
 pub extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
 pub extern fn ra8_log_emit_error_val(tag: [*:0]const u8, message: [*:0]const u8, value: u32) void;
 
