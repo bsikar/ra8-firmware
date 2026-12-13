@@ -148,6 +148,12 @@ class RealRepoConfigTests(unittest.TestCase):
             "rot_verify_hil",
             "rtc_alarm",
             "rtc_periodic_demo",
+            "cache_hal_enable_demo",
+            "hal_timebase_demo",
+            "scb_diag_demo",
+            "mpu_boot_map_hal",
+            "eth_gptp_timestamp_demo",
+            "secure_app_vault_kat",
         ):
             _expect(
                 f"examples/ek_ra8d2/hw_validated/hil/{included_name}" in ek_ids,
@@ -157,7 +163,7 @@ class RealRepoConfigTests(unittest.TestCase):
             "examples/ek_ra8d2/hw_validated/hil/ereader_rabook" in ek_ids,
             "ereader_rabook should be enabled in EK-RA8D2 HIL config",
         )
-        _expect_eq(len(ek_cases), 140)
+        _expect_eq(len(ek_cases), 146)
 
         ereader_ui = next(c for c in ek_cases if c["id"].endswith("/ereader_ui"))
         _expect_eq(ereader_ui["seconds"], 4)

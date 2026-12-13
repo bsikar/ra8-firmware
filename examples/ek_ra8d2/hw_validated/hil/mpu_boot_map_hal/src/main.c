@@ -1,5 +1,5 @@
 /**
- * @file examples/ek_ra8d2/hw_pending/mpu_boot_map_hal/src/main.c
+ * @file examples/ek_ra8d2/hw_validated/hil/mpu_boot_map_hal/src/main.c
  * @brief "MPU boot map brought up through the ra8_mpu HAL" self-test
  *
  * @par Tag

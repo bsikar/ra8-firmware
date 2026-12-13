@@ -1,5 +1,5 @@
 /**
- * @file examples/ek_ra8d2/hw_pending/hal_timebase_demo/src/main.c
+ * @file examples/ek_ra8d2/hw_validated/hil/hal_timebase_demo/src/main.c
  * @brief HAL SysTick + DWT timebase demo for EK-RA8D2 (SCI8 @ 115200)
  *
  * @par Tag
