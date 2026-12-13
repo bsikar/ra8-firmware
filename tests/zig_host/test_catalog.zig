@@ -37,7 +37,6 @@ pub const TestEntry = struct {
 /// Standard domain directories under `tests/<domain>/src/test_*.c`.
 pub const domain_suites = [_][]const u8{
     "bench",
-    "core",
     "graphics",
     "hal",
     "if",

@@ -17,6 +17,7 @@
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
 const core_hal = @import("zig_host/core_hal.zig");
+const core_if_host_tests = @import("zig_host/core_if_host_tests.zig");
 const fs_glob = @import("zig_host/fs_glob.zig");
 const runner = @import("zig_host/runner.zig");
 const special_tests = @import("zig_host/special_tests.zig");
@@ -108,6 +109,7 @@ pub fn build(b: *std.Build) void {
         .run_step = test_step,
         .manifest = &manifest,
     };
+    _ = core_if_host_tests.wireCoreIfHostSuites(b, special_ctx);
     _ = special_tests.wireCoreCryptoNpuStorage(b, special_ctx);
     _ = special_wireless_cxx.wireWirelessAndCxx(b, special_ctx);
 

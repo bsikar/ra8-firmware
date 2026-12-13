@@ -19,38 +19,7 @@
 # is a tiny real exFAT image checked in gzipped; it is decompressed to the
 # build dir at build time and its path injected via RA8_EXFAT_FIXTURE.
 # ---------------------------------------------------------------------------
-set(RA8_EXFAT_FIXTURE_GZ ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/ra8_fs/exfat_small.img.gz)
-set(RA8_EXFAT_FIXTURE_IMG ${CMAKE_CURRENT_BINARY_DIR}/exfat_small.img)
-add_custom_command(
-  OUTPUT ${RA8_EXFAT_FIXTURE_IMG}
-  COMMAND bash -c "gunzip -c '${RA8_EXFAT_FIXTURE_GZ}' > '${RA8_EXFAT_FIXTURE_IMG}'"
-  DEPENDS ${RA8_EXFAT_FIXTURE_GZ}
-  COMMENT "Decompressing exFAT test fixture"
-  VERBATIM
-)
-add_custom_target(
-  ra8_exfat_fixture
-  DEPENDS ${RA8_EXFAT_FIXTURE_IMG}
-  COMMENT "Materialising the exFAT test fixture image"
-)
-# ra8_fs_fat.c was split into ra8_fs_fat*.c TUs for the 1000-line file-size cap;
-# glob them all so this standalone test still links the whole FAT driver (and
-# only the FAT driver -- no ra8_core_hal -> no ra8_time weak-extern).
-#
-# The UTF codec is Zig now (RA8FW-747) and comes from the ra8_fs archive.
-add_executable(
-  test_ra8_fs_exfat ${CMAKE_CURRENT_SOURCE_DIR}/host/src/exfat_fs_test.c
-)
-add_dependencies(test_ra8_fs_exfat ra8_exfat_fixture)
-# The library lock left ra8_fs_fat_lock.c for the ra8_fs archive (RA8FW-724).
-target_link_libraries(test_ra8_fs_exfat PRIVATE ra8_zig::ra8_fs)
-target_compile_options(test_ra8_fs_exfat PRIVATE -Wall -Wextra)
-target_include_directories(
-  test_ra8_fs_exfat PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/support/inc ${FW_ROOT}/libs/ra8_fs/inc
-                            ${FW_ROOT}/libs/ra8_core/inc ${FW_ROOT}/soc/ra8/inc ${FW_ROOT}/libs/ra8_hal/inc
-)
-target_compile_definitions(test_ra8_fs_exfat PRIVATE RA8_EXFAT_FIXTURE="${RA8_EXFAT_FIXTURE_IMG}")
-add_test(NAME test_ra8_fs_exfat COMMAND test_ra8_fs_exfat)
+# test_ra8_fs_exfat runs in ra8_suite_host_zig_tests (RA8FW-1573).
 
 # ---------------------------------------------------------------------------
 # test_ra8_cache_store: persistent key->blob cache over LevelX standalone.
