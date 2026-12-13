@@ -774,11 +774,7 @@ pub const cross_apps = [_]CrossApp{
         },
     },
     .{
-        // The two cores pass messages through a shared-SRAM mailbox.
-        // Declared through ra8_add_cpu1_image(), so its M33 half is the
-        // helper's shape: one entry TU, no shared first-party units, the
-        // board's linker_script_cpu1.ld and the five-directory include path.
-        // Appended last so the graph tests' positional picks stay put.
+        // Shared-SRAM mailbox across M85 and M33 (both cores in Zig).
         .name = "dualcore_mailbox",
         .dir = "examples/ek_ra8d2/hw_validated/hil/dualcore_mailbox",
         .cpu1_image = true,
@@ -786,19 +782,17 @@ pub const cross_apps = [_]CrossApp{
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{},
         .zig_libraries = &.{},
-        .aux_srcs = &.{"src/cpu1_main.c"},
+        .zig_main = "src/main.zig",
+        .aux_srcs = &.{"src/cpu1_main.zig"},
         .cpu1 = .{
-            .entry_source = "src/cpu1_main.c",
+            .entry_source = "src/cpu1_main.zig",
+            .entry_language = .zig,
             .shared_sources = &.{},
             .linker_script = "linker_script_cpu1.ld",
         },
     },
     .{
-        // The M33 counts on its own while the M85 yields.
-        // Declared through ra8_add_cpu1_image(), so its M33 half is the
-        // helper's shape: one entry TU, no shared first-party units, the
-        // board's linker_script_cpu1.ld and the five-directory include path.
-        // Appended last so the graph tests' positional picks stay put.
+        // M33 counts autonomously while M85 yields (both cores in Zig).
         .name = "dualcore_background_m33",
         .dir = "examples/ek_ra8d2/hw_validated/hil/dualcore_background_m33",
         .cpu1_image = true,
@@ -806,9 +800,11 @@ pub const cross_apps = [_]CrossApp{
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{},
         .zig_libraries = &.{},
-        .aux_srcs = &.{"src/cpu1_main.c"},
+        .zig_main = "src/main.zig",
+        .aux_srcs = &.{"src/cpu1_main.zig"},
         .cpu1 = .{
-            .entry_source = "src/cpu1_main.c",
+            .entry_source = "src/cpu1_main.zig",
+            .entry_language = .zig,
             .shared_sources = &.{},
             .linker_script = "linker_script_cpu1.ld",
         },

@@ -232,6 +232,8 @@ test "a Zig CPU1 entry is built for the M33 with the hard float ABI" {
 test "threadx_cpu1, the bare CPU1 examples and the Module Manager apps are the Zig CPU1 entries" {
     // A null kernel is a bare-metal CPU1 half that owns its own vector table.
     const expected = [_]struct { app: []const u8, kernel: ?[]const u8 }{
+        .{ .app = "dualcore_mailbox", .kernel = null },
+        .{ .app = "dualcore_background_m33", .kernel = null },
         .{ .app = "threadx_cpu1", .kernel = "threadx_m33" },
         .{ .app = "txm_manager_cpu1", .kernel = "threadx_m33_modules" },
         .{ .app = "txm_fault_cpu1", .kernel = "threadx_m33_modules" },

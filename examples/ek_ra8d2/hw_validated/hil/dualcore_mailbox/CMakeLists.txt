@@ -32,9 +32,8 @@ endwhile()
 include("${_d}/cmake/ra8_add_app.cmake")
 
 ra8_add_app(
-  NAME dualcore_mailbox
-  CPU1_IMAGE
-  STACK_BYTES 2200 AUX_SRCS src/cpu1_main.c
+  NAME dualcore_mailbox CPU1_IMAGE
+  STACK_BYTES 2200 AUX_SRCS src/cpu1_main.zig
   DESCRIPTION "Dual-core (M85 + M33) shared-SRAM mailbox demo for RA8D2"
 )
 
@@ -47,5 +46,5 @@ ra8_add_app(
 ra8_add_cpu1_image(
   PARENT dualcore_mailbox
   NAME dualcore_mailbox_cpu1
-  SOURCES src/cpu1_main.c
+  SOURCES src/cpu1_main.zig
 )

@@ -33,7 +33,11 @@ ra8_add_app(
   DESCRIPTION
     "Immutable USB-DFU MRAM bootloader: A/B slot boot + jump, or DFU the inactive slot over USB-FS"
   USES threadx usbx
-  LIBS ra8_dfu_device ra8_dfu ra8_psa_crypto ra8_rot_launch ra8_rot
+  LIBS ra8_dfu_device
+       ra8_dfu
+       ra8_psa_crypto
+       ra8_rot_launch
+       ra8_rot
        THREADX_HEAP
        SDRAM
        MRAM_LENGTH
@@ -57,8 +61,10 @@ ra8_add_app(
 include(${_d}/cmake/tf_psa_crypto.cmake)
 ra8_add_tf_psa_crypto(
   tfpsa_dfu
-  CONFIG "tf_psa_crypto_config_dfu.h"
-  CONFIG_INCLUDE_DIRS ${CMAKE_CURRENT_SOURCE_DIR}/inc
+  CONFIG
+  "tf_psa_crypto_config_dfu.h"
+  CONFIG_INCLUDE_DIRS
+  ${CMAKE_CURRENT_SOURCE_DIR}/inc
   P256M
 )
 
@@ -73,22 +79,58 @@ target_include_directories(
 # empty in all default and production builds so allow_dev stays 0.
 set(RA8_DFU_ENC_DEV_KEY_HEADER
     ""
-    CACHE
-      FILEPATH
-      "Opt-in dev decryption key header for non-OTP EIL/HIL tests (empty in production)"
+    CACHE FILEPATH
+          "Opt-in dev decryption key header for non-OTP EIL/HIL tests (empty in production)"
 )
+set(_dfu_key_deps "${CMAKE_CURRENT_SOURCE_DIR}/cmake/gen_dev_key_zig.py")
 if(NOT "${RA8_DFU_ENC_DEV_KEY_HEADER}" STREQUAL "")
-  if(NOT EXISTS "${RA8_DFU_ENC_DEV_KEY_HEADER}")
+  if(RA8_PRODUCTION_BUILD OR CMAKE_BUILD_TYPE STREQUAL "Release")
     message(
-      FATAL_ERROR
-        "RA8_DFU_ENC_DEV_KEY_HEADER not found: ${RA8_DFU_ENC_DEV_KEY_HEADER}"
+      FATAL_ERROR "RA8_DFU_ENC_DEV_KEY_HEADER is forbidden in Release / RA8_PRODUCTION_BUILD builds"
     )
   endif()
-  target_compile_definitions(
-    dfu_bootloader.elf
-    PRIVATE RA8_DFU_ENC_DEV_KEY_OPT_IN=1
-            RA8_DFU_ENC_DEV_KEY_HEADER="${RA8_DFU_ENC_DEV_KEY_HEADER}"
+  if(NOT EXISTS "${RA8_DFU_ENC_DEV_KEY_HEADER}")
+    message(FATAL_ERROR "RA8_DFU_ENC_DEV_KEY_HEADER not found: ${RA8_DFU_ENC_DEV_KEY_HEADER}")
+  endif()
+  list(APPEND _dfu_key_deps "${RA8_DFU_ENC_DEV_KEY_HEADER}")
+endif()
+
+if(CMAKE_C_COMPILER_ID STREQUAL "GNU" AND CMAKE_SYSTEM_NAME STREQUAL "Generic")
+  find_package(Python3 REQUIRED COMPONENTS Interpreter)
+  if(NOT RA8_ZIG_EXECUTABLE)
+    find_program(RA8_ZIG_EXECUTABLE zig)
+  endif()
+  if(NOT RA8_ZIG_EXECUTABLE)
+    message(FATAL_ERROR "ra8: dfu_bootloader requires zig to compile dfu_dev_key_opt.zig")
+  endif()
+  set(_dfu_key_dir "${CMAKE_CURRENT_BINARY_DIR}/zig_lib")
+  set(_dfu_key_zig "${_dfu_key_dir}/dfu_dev_key_opt.zig")
+  set(_dfu_key_obj "${_dfu_key_dir}/dfu_dev_key_opt.zig.o")
+  set(_dfu_key_cfg "${_dfu_key_dir}/dev_key_header.txt")
+  file(MAKE_DIRECTORY "${_dfu_key_dir}")
+  file(WRITE "${_dfu_key_cfg}" "${RA8_DFU_ENC_DEV_KEY_HEADER}")
+  list(APPEND _dfu_key_deps "${_dfu_key_cfg}")
+  _ra8_zig_target_for_toolchain(_dfu_zig_target _dfu_zig_cpu)
+  add_custom_command(
+    OUTPUT "${_dfu_key_zig}"
+    COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/cmake/gen_dev_key_zig.py" --header
+            "${RA8_DFU_ENC_DEV_KEY_HEADER}" --out "${_dfu_key_zig}"
+    DEPENDS ${_dfu_key_deps}
+    COMMENT "Generating dfu_dev_key_opt.zig"
+    VERBATIM
   )
+  add_custom_command(
+    OUTPUT "${_dfu_key_obj}"
+    COMMAND
+      ${CMAKE_COMMAND} -E env "${RA8_ZIG_EXECUTABLE}" build-obj -target ${_dfu_zig_target} -mcpu
+      ${_dfu_zig_cpu} -O ${RA8_ZIG_OPTIMIZE} -fno-unwind-tables -fno-compiler-rt "${_dfu_key_zig}"
+      --cache-dir "${CMAKE_CURRENT_BINARY_DIR}/zig/.cache" "-femit-bin=${_dfu_key_obj}"
+    DEPENDS "${_dfu_key_zig}"
+    COMMENT "Building Zig opt-in dev key object for ${_dfu_zig_target} ${_dfu_zig_cpu}"
+    VERBATIM
+  )
+  target_sources(dfu_bootloader.elf PRIVATE "${_dfu_key_obj}")
+  set_source_files_properties("${_dfu_key_obj}" PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
 endif()
 
 # The tf-psa include directories are SYSTEM, so its header diagnostics do not
