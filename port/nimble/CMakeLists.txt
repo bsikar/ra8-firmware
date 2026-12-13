@@ -3,44 +3,84 @@
 #
 # port/nimble/CMakeLists.txt
 #
-# Defines the `nimble_port_threadx` interface library that exposes
-# our adapter source files to the per-app build:
-#
-#   - `ble_hci_ra8_ble.c`    -- bridges NimBLE's HCI transport API
-#                              onto our `ra8_ble` HCI ring (host ->
-#                              controller HCI commands + ACL data
-#                              outbound, controller -> host events
-#                              + ACL data inbound).
-#   - `ble_hci_c6link.c`     -- optional binding routing `ra8_ble` onto
-#                              `ra8_c6link` ESP32-C6 SPI (`ESP_HCI_IF`).
-#   - `nimble_npl_threadx.c` -- ThreadX-backed implementation of the
-#                              NimBLE Native Porting Layer (mutex /
-#                              semaphore / event-queue / callout /
-#                              critical-section / timebase).
-#
-# Pulled in by `cmake/nimble.cmake` when `RA8_USE_NIMBLE=ON`, alongside
-# the compiled upstream `nimble_objs` host stack objects.
+# Defines the `nimble_port_threadx` interface library and compiles the
+# Zig-implemented NimBLE/ThreadX port static archive for target builds.
 
 cmake_minimum_required(VERSION 3.20)
 
-# Header-only interface for source consumers that prefer to compile
-# the .c themselves (mirroring the rest of the per-app glob style).
 add_library(nimble_port_threadx INTERFACE)
 
 target_include_directories(nimble_port_threadx INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/inc)
 
-target_link_libraries(nimble_port_threadx INTERFACE nimble threadx)
+find_program(RA8_NIMBLE_ZIG_EXECUTABLE zig)
+if(RA8_NIMBLE_ZIG_EXECUTABLE AND CMAKE_SYSTEM_NAME STREQUAL "Generic")
+  get_filename_component(_ra8_nimble_repo_root "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE)
+  ra8_zig_package_dir(threadx _ra8_nimble_threadx_dir)
+  ra8_zig_package_dir(nimble _ra8_nimble_vendor_dir)
 
-# Track the source list as a property so apps can splice it into
-# their own add_executable() globs. Same pattern used by
-# port/usbx/CMakeLists.txt.
-set_property(
-  GLOBAL
-  PROPERTY RA8_NIMBLE_PORT_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/src/ble_hci_ra8_ble.c
-           ${CMAKE_CURRENT_SOURCE_DIR}/src/nimble_npl_threadx.c
-           ${CMAKE_CURRENT_SOURCE_DIR}/src/nimble_port_alloc.c
-)
+  execute_process(
+    COMMAND "${CMAKE_C_COMPILER}" -print-file-name=include
+    OUTPUT_VARIABLE _ra8_nimble_gcc_inc
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+  )
+  execute_process(
+    COMMAND "${CMAKE_C_COMPILER}" -print-sysroot
+    OUTPUT_VARIABLE _ra8_nimble_sysroot
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+  )
+  set(_ra8_nimble_libc_inc "${_ra8_nimble_sysroot}/include")
 
-set_property(
-  GLOBAL PROPERTY RA8_NIMBLE_C6LINK_PORT_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/src/ble_hci_c6link.c
-)
+  set(_ra8_nimble_zig_prefix "${CMAKE_CURRENT_BINARY_DIR}/zig_port")
+  set(_ra8_nimble_port_archive "${_ra8_nimble_zig_prefix}/lib/libra8_nimble_port.a")
+
+  file(
+    GLOB_RECURSE
+    _ra8_nimble_zig_srcs
+    CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/*.zig"
+    "${CMAKE_CURRENT_SOURCE_DIR}/build.zig"
+    "${CMAKE_CURRENT_SOURCE_DIR}/build.zig.zon"
+  )
+
+  set(_ra8_nimble_zig_opt "${RA8_ZIG_OPTIMIZE}")
+  if(NOT _ra8_nimble_zig_opt)
+    set(_ra8_nimble_zig_opt "ReleaseSmall")
+  endif()
+
+  add_custom_command(
+    OUTPUT "${_ra8_nimble_port_archive}"
+    COMMAND
+      "${CMAKE_COMMAND}" -E env "${RA8_NIMBLE_ZIG_EXECUTABLE}" build --build-file
+      "${CMAKE_CURRENT_SOURCE_DIR}/build.zig" --prefix "${_ra8_nimble_zig_prefix}" --cache-dir
+      "${_ra8_nimble_zig_prefix}/.zig-cache" -Dtarget=thumb-freestanding-eabihf
+      -Dcpu=cortex_m85+fp_armv8d16sp -Doptimize=${_ra8_nimble_zig_opt} -Dwith-port-archive=true
+      -Dnimble-root=${_ra8_nimble_vendor_dir} -Dthreadx-root=${_ra8_nimble_threadx_dir}
+      -Dra8-root=${_ra8_nimble_repo_root} -Dgcc-include=${_ra8_nimble_gcc_inc}
+      -Dlibc-include=${_ra8_nimble_libc_inc}
+    DEPENDS ${_ra8_nimble_zig_srcs}
+    COMMENT "Building Zig NimBLE/ThreadX port archive"
+    VERBATIM
+  )
+  add_custom_target(nimble_port_zig_archive ALL DEPENDS "${_ra8_nimble_port_archive}")
+  add_library(ra8_nimble_port_zig STATIC IMPORTED GLOBAL)
+  set_target_properties(
+    ra8_nimble_port_zig PROPERTIES IMPORTED_LOCATION "${_ra8_nimble_port_archive}"
+  )
+  add_dependencies(ra8_nimble_port_zig nimble_port_zig_archive)
+
+  target_link_libraries(
+    nimble_port_threadx
+    INTERFACE -Wl,--whole-archive
+              $<TARGET_FILE:ra8_nimble_port_zig>
+              -Wl,--no-whole-archive
+              $<TARGET_FILE:threadx>
+              nimble
+              threadx
+  )
+  add_dependencies(nimble_port_threadx ra8_nimble_port_zig)
+else()
+  target_link_libraries(nimble_port_threadx INTERFACE nimble threadx)
+endif()
+
+set_property(GLOBAL PROPERTY RA8_NIMBLE_PORT_SOURCES "")
+set_property(GLOBAL PROPERTY RA8_NIMBLE_C6LINK_PORT_SOURCES "")

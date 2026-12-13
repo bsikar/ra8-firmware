@@ -1334,6 +1334,14 @@ ra8_add_zig_library(
   LIBRARY_NAME
   unarch_xz_pool
 )
+ra8_add_zig_library(
+  NAME
+  ra8_nimble_c6link
+  ZIG_ROOT
+  ${FW_ROOT}/port/nimble
+  LIBRARY_NAME
+  ra8_nimble_c6link
+)
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   link_libraries("-Wl,--end-group")
 endif()

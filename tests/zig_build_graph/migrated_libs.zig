@@ -38,6 +38,7 @@ const src_tree = @import("src_tree.zig");
 /// exists, which is the `ra8_io_bus` / `threadx` case: a LIBS name with no
 /// directory of its own, handled elsewhere and contributing no archive.
 pub fn pathFor(b: *std.Build, name: []const u8) ?[]const u8 {
+    if (std.mem.eql(u8, name, "ra8_nimble_c6link")) return "port/nimble";
     const candidates = [_][]const u8{
         b.fmt("libs/{s}", .{name}),
         b.fmt("apps/shared_libs/{s}", .{name}),

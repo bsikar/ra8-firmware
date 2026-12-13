@@ -89,12 +89,12 @@ add_test(NAME test_ra8_c6link COMMAND test_ra8_c6link)
 add_executable(
   test_ra8_ble_c6link
   ${CMAKE_CURRENT_SOURCE_DIR}/wireless/src/test_ra8_ble_c6link.c
-  ${FW_ROOT}/port/nimble/src/ble_hci_c6link.c
   ${RA8_C6LINK_TEST_SUPPORT}
   ${RA8_C6LINK_TEST_MODEL}
   ${RA8_C6LINK_SOURCES}
   $<TARGET_OBJECTS:ra8_core_hal>
 )
+target_link_libraries(test_ra8_ble_c6link PRIVATE ra8_zig::ra8_nimble_c6link)
 set_target_properties(test_ra8_ble_c6link PROPERTIES LINKER_LANGUAGE CXX)
 target_compile_options(test_ra8_ble_c6link PRIVATE -Wall -Wextra)
 target_include_directories(
@@ -109,12 +109,12 @@ add_executable(
   test_app_c6_ble_hci
   ${CMAKE_CURRENT_SOURCE_DIR}/wireless/src/test_app_c6_ble_hci.c
   ${FW_ROOT}/examples/ek_ra8d2/hw_validated/c6/c6_ble_hci/src/c6_ble_core.c
-  ${FW_ROOT}/port/nimble/src/ble_hci_c6link.c
   ${RA8_C6LINK_TEST_SUPPORT}
   ${RA8_C6LINK_TEST_MODEL}
   ${RA8_C6LINK_SOURCES}
   $<TARGET_OBJECTS:ra8_core_hal>
 )
+target_link_libraries(test_app_c6_ble_hci PRIVATE ra8_zig::ra8_nimble_c6link)
 set_target_properties(test_app_c6_ble_hci PROPERTIES LINKER_LANGUAGE CXX)
 target_compile_options(test_app_c6_ble_hci PRIVATE -Wall -Wextra)
 target_include_directories(
@@ -182,19 +182,31 @@ if(EXISTS "${RA8_NIMBLE_HOST_DIR}/nimble/host/include/host/ble_hs.h")
     nimble_host_test_objs PRIVATE -w -include${FW_ROOT}/port/nimble/inc/nimble_port_alloc.h
   )
 
+  ra8_add_zig_library(
+    NAME
+    ra8_nimble_host_port
+    ZIG_ROOT
+    ${FW_ROOT}/port/nimble
+    LIBRARY_NAME
+    ra8_nimble_host_port
+    ZIG_OPTIONS
+    -Dwith-host-port=true
+    -Dnimble-root=${RA8_NIMBLE_HOST_DIR}
+  )
+
   add_executable(
     test_app_c6_ble_nimble
     ${CMAKE_CURRENT_SOURCE_DIR}/wireless/src/test_app_c6_ble_nimble.c
     ${CMAKE_CURRENT_SOURCE_DIR}/wireless/src/nimble_npl_host.c
     ${FW_ROOT}/examples/ek_ra8d2/hw_validated/c6/c6_ble_nimble/src/c6_ble_nimble_core.c
-    ${FW_ROOT}/port/nimble/src/ble_hci_ra8_ble.c
-    ${FW_ROOT}/port/nimble/src/ble_hci_c6link.c
-    ${FW_ROOT}/port/nimble/src/nimble_port_alloc.c
     ${RA8_C6LINK_TEST_SUPPORT}
     ${RA8_C6LINK_TEST_MODEL}
     ${RA8_C6LINK_SOURCES}
     $<TARGET_OBJECTS:nimble_host_test_objs>
     $<TARGET_OBJECTS:ra8_core_hal>
+  )
+  target_link_libraries(
+    test_app_c6_ble_nimble PRIVATE ra8_zig::ra8_nimble_host_port ra8_zig::ra8_nimble_c6link
   )
   set_target_properties(test_app_c6_ble_nimble PROPERTIES LINKER_LANGUAGE CXX)
   target_compile_options(test_app_c6_ble_nimble PRIVATE -Wall -Wextra)
