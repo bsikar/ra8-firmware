@@ -89,21 +89,48 @@ pub fn wireCoreCryptoNpuStorage(b: *std.Build, ctx: SpecialContext) usize {
                 count += 1;
             }
             if (want_kat) {
+                const Translator = @import("translate_c").Translator;
+                const translate_c_dep = b.dependency("translate_c", .{});
+                const wf_kat = b.addWriteFiles();
+                const kat_hdr = wf_kat.add("psa_real_kat_c.h",
+                    \\#include <stdbool.h>
+                    \\#include <stddef.h>
+                    \\#include <stdint.h>
+                    \\#include <stdlib.h>
+                    \\#include <string.h>
+                    \\#include "psa/crypto.h"
+                    \\#include "ra8_test_output.h"
+                    \\
+                );
+                const t: Translator = .init(translate_c_dep, .{
+                    .c_source_file = kat_hdr,
+                    .target = ctx.target,
+                    .optimize = ctx.c_optimize,
+                    .link_libc = true,
+                    .default_init = true,
+                });
+                t.defineCMacro("UNIT_TEST", "1");
+                t.defineCMacro("static_assert", "_Static_assert");
+                t.defineCMacro("alignas", "_Alignas");
+                t.defineCMacro("alignof", "_Alignof");
+                t.defineCMacro("nullptr", "((void*)0)");
+                t.addSystemIncludePath(tfpsa.path("drivers/builtin/include"));
+                t.addSystemIncludePath(tfpsa.path("include"));
+                for (paths.test_shared_include_dirs) |dir| t.addIncludePath(b.path(dir));
+                t.addIncludePath(b.path("../libs/ra8_core/inc"));
                 const tfpsa_lib = buildTfPsaKatLib(b, ctx.target, ctx.c_optimize, tfpsa);
                 const mod = b.createModule(.{
+                    .root_source_file = b.path("misc/tests/psa_real_kat_test.zig"),
                     .target = ctx.target,
                     .optimize = ctx.c_optimize,
                     .link_libc = true,
                     .sanitize_c = .off,
                 });
+                mod.addImport("c", t.mod);
                 addTfPsaIncludes(mod, tfpsa);
                 for (paths.test_shared_include_dirs) |dir| mod.addIncludePath(b.path(dir));
                 mod.addIncludePath(b.path("../libs/ra8_core/inc"));
-                mod.addCSourceFile(.{
-                    .file = b.path("misc/src/test_psa_real_kat.c"),
-                    .flags = &.{ "-std=gnu23", "-DUNIT_TEST", "-Wall", "-Wextra", "-Werror" },
-                });
-                const exe = b.addExecutable(.{ .name = "test_psa_real_kat", .root_module = mod });
+                const exe = b.addTest(.{ .name = "test_psa_real_kat", .root_module = mod });
                 exe.root_module.linkLibrary(tfpsa_lib);
                 ctx.build_step.dependOn(&exe.step);
                 ctx.run_step.dependOn(&b.addRunArtifact(exe).step);
