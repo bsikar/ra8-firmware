@@ -40,7 +40,7 @@ Where each column comes from:
 A driver with no sources is a contract declared but not implemented here. One
 with no tests and no apps is exactly the gap this page exists to make visible.
 
-81 drivers: 72 named by a host test, 59 named by an app, 8 by neither, 61 declared but not implemented here.
+81 drivers: 72 named by a host test, 59 named by an app, 8 by neither, 63 declared but not implemented here.
 
 | Driver | Src | Hdr | API | Tests | Apps |
 |---|---:|---:|---:|---:|---:|
@@ -68,7 +68,7 @@ with no tests and no apps is exactly the gap this page exists to make visible.
 | `ra8_dual_core` | 0 | 2 | 1 | 1 | 0 |
 | `ra8_elc` | 0 | 1 | 6 | 2 | 4 |
 | `ra8_epaper` | 1 | 1 | 16 | 5 | 1 |
-| `ra8_eth` | 1 | 5 | 73 | 10 | 5 |
+| `ra8_eth` | 0 | 5 | 73 | 10 | 5 |
 | `ra8_etha` | 0 | 4 | 35 | 8 | 2 |
 | `ra8_ether_phy` | 0 | 1 | 6 | 2 | 0 |
 | `ra8_ethosu_kernel` | 0 | 1 | 1 | 0 | 1 |
@@ -104,7 +104,7 @@ with no tests and no apps is exactly the gap this page exists to make visible.
 | `ra8_pwr` | 0 | 1 | 9 | 1 | 0 |
 | `ra8_register_protection` | 0 | 1 | 0 | 0 | 0 |
 | `ra8_reset` | 0 | 1 | 9 | 3 | 4 |
-| `ra8_rmac` | 1 | 2 | 36 | 9 | 0 |
+| `ra8_rmac` | 0 | 2 | 36 | 9 | 0 |
 | `ra8_rsip` | 6 | 8 | 71 | 12 | 5 |
 | `ra8_rtc` | 0 | 1 | 13 | 2 | 6 |
 | `ra8_sau` | 0 | 1 | 8 | 3 | 2 |
