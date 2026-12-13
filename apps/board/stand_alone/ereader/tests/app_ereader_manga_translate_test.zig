@@ -84,7 +84,7 @@ fn mtSetupReader() !void {
         @intCast(k_mt_tile_edge),
     );
     try std.testing.expect(need > 0 and need <= s_work.len);
-    var cur: MtPngCursor = .{ .data = &c.k_mg_png, .len = c.k_mg_png_len, .pos = 0 };
+    var cur: MtPngCursor = .{ .data = c.k_mg_png, .len = c.k_mg_png_len, .pos = 0 };
     s_store = .{ .buf = &s_store_buf, .cap = s_store_buf.len, .len = 0 };
     const pcfg: c.jof_produce_cfg_t = .{
         .pull = mtPngPull,

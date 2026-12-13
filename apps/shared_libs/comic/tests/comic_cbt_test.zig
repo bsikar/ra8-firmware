@@ -234,8 +234,8 @@ test "cbt: gzip- and xz-wrapped comics open" {
     try std.testing.expectEqual(c.k_ra8_ok, internalTcbOpenWrapped(&comic));
     try internalTcbAssertTwoPages(&comic, c.k_comic_kind_cbt);
 
-    @memcpy(s_arc[0..c.k_fx_xz_cbt.len], &c.k_fx_xz_cbt);
-    s_arc_len = c.k_fx_xz_cbt.len;
+    @memcpy(s_arc[0..c.k_fx_xz_cbt_len], c.k_fx_xz_cbt[0..c.k_fx_xz_cbt_len]);
+    s_arc_len = c.k_fx_xz_cbt_len;
     try std.testing.expectEqual(c.k_ra8_ok, internalTcbOpenWrapped(&comic));
     try internalTcbAssertTwoPages(&comic, c.k_comic_kind_cbt);
 
@@ -290,7 +290,7 @@ fn internalTcbBombs(comic: *c.comic_t) !void {
     try std.testing.expectEqual(c.k_ra8_err_decomp_depth, internalTcbOpenWrapped(comic));
     try std.testing.expectEqual(c.k_comic_kind_none, c.comic_kind(comic));
 
-    try internalTcbGzipWrap(&c.k_fx_xz_crc32);
+    try internalTcbGzipWrap(c.k_fx_xz_crc32[0..c.k_fx_xz_crc32_len]);
     try std.testing.expectEqual(c.k_ra8_err_decomp_depth, internalTcbOpenWrapped(comic));
 
     try internalTcbGzipWrap("not an archive at all, promise!!"[0..32]);

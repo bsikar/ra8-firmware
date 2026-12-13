@@ -659,6 +659,7 @@ pub fn wireWirelessNetSuites(b: *std.Build, ctx: special.SpecialContext) usize {
             link_cmd.addArtifactArg(ctx.bundle.fake_mmap_obj);
             if (ctx.target.result.os.tag == .linux) link_cmd.addArg("-Wl,--start-group");
             link_cmd.addArtifactArg(ctx.bundle.lib);
+            link_cmd.addArtifactArg(ctx.bundle.mocks_lib);
             for (ctx.bundle.zig_archives.standard) |archive| link_cmd.addArtifactArg(archive);
             if (ctx.target.result.os.tag == .linux) link_cmd.addArg("-Wl,--end-group");
             link_cmd.addArg("-lm");

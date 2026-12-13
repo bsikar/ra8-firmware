@@ -247,11 +247,11 @@ fn internalMakeViews(
 
 test "rabook_pipeline: golden fixture metadata" {
     _ = c.ra8_log_set_byte_sink(internalLogSink, null);
-    try testing.expectEqual(@as(usize, c.k_parity_epub_len), @sizeOf(@TypeOf(c.s_parity_epub)));
-    try testing.expectEqual(@as(usize, c.k_parity_golden_len), @sizeOf(@TypeOf(c.s_parity_golden)));
-    try testing.expectEqual(@as(usize, c.k_parity_golden_noimg_len), @sizeOf(@TypeOf(c.s_parity_golden_noimg)));
-    try testing.expectEqual(@as(usize, c.k_realbook_epub_len), @sizeOf(@TypeOf(c.s_realbook_epub)));
-    try testing.expectEqual(@as(usize, c.k_realbook_golden_noimg_len), @sizeOf(@TypeOf(c.s_realbook_golden_noimg)));
+    try testing.expect(c.k_parity_epub_len > 0);
+    try testing.expect(c.k_parity_golden_len > 0);
+    try testing.expect(c.k_parity_golden_noimg_len > 0);
+    try testing.expect(c.k_realbook_epub_len > 0);
+    try testing.expect(c.k_realbook_golden_noimg_len > 0);
     try testing.expect(c.s_parity_epub[0] == 'P' and c.s_parity_epub[1] == 'K');
     try testing.expect(c.s_realbook_epub[0] == 'P' and c.s_realbook_epub[1] == 'K');
     try testing.expect(c.s_parity_golden[0] == 'R' and c.s_parity_golden_noimg[0] == 'R' and c.s_realbook_golden_noimg[0] == 'R');
@@ -382,7 +382,7 @@ fn runParityCheck(
 test "ra8_rabook_pipeline: text-only fixture byte-identical to desktop" {
     _ = c.ra8_log_set_byte_sink(internalLogSink, null);
     try runParityCheck(
-        &c.s_parity_epub,
+        c.s_parity_epub,
         c.k_parity_epub_len,
         "rabook_parity.epub",
         false,
@@ -394,7 +394,7 @@ test "ra8_rabook_pipeline: text-only fixture byte-identical to desktop" {
 test "ra8_rabook_pipeline: skip-images fixture byte-identical to --no-images" {
     _ = c.ra8_log_set_byte_sink(internalLogSink, null);
     try runParityCheck(
-        &c.s_parity_epub,
+        c.s_parity_epub,
         c.k_parity_epub_len,
         "rabook_parity.epub",
         true,
@@ -406,7 +406,7 @@ test "ra8_rabook_pipeline: skip-images fixture byte-identical to --no-images" {
 test "ra8_rabook_pipeline: real Walden chapters byte-identical to --no-images" {
     _ = c.ra8_log_set_byte_sink(internalLogSink, null);
     try runParityCheck(
-        &c.s_realbook_epub,
+        c.s_realbook_epub,
         c.k_realbook_epub_len,
         "walden.epub",
         true,

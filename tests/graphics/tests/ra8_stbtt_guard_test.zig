@@ -66,7 +66,7 @@ fn privInitAhemEngine(engine: *c.reflow_t) !void {
         c.reflow_init(
             k_g_vp_w,
             k_g_vp_h,
-            &c.k_fixture_ahem,
+            c.k_fixture_ahem,
             c.k_fixture_ahem_len,
             k_g_font_px,
             k_g_body_color,
@@ -79,7 +79,7 @@ fn privInitAhemEngine(engine: *c.reflow_t) !void {
 test "reflow_bind_font: bad sfnt directory rejected" {
     try privInitAhemEngine(&s_engine);
     defer _ = c.reflow_close(&s_engine);
-    const ahem_ptr: [*c]const u8 = &c.k_fixture_ahem;
+    const ahem_ptr: [*c]const u8 = c.k_fixture_ahem;
     try std.testing.expect(s_engine.font_data == ahem_ptr);
 
     try std.testing.expectEqual(

@@ -38,7 +38,7 @@ fn internalTfsInit() !void {
         c.reflow_init(
             k_tfs_viewport_w,
             k_tfs_viewport_h,
-            &c.k_fixture_ahem,
+            c.k_fixture_ahem,
             @intCast(c.k_fixture_ahem_len),
             k_tfs_font_px,
             k_tfs_body_color,
@@ -73,7 +73,7 @@ fn internalTfsRegisterAllFaces() !void {
             c.reflow_register_face(
                 &s_engine,
                 @intCast(ci),
-                &c.k_fixture_ahem,
+                c.k_fixture_ahem,
                 @intCast(c.k_fixture_ahem_len),
             ),
         );
@@ -120,7 +120,7 @@ test "face_select: cache bypassed when faces registered" {
 
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.reflow_register_face(&s_engine, 0, &c.k_fixture_ahem, @intCast(c.k_fixture_ahem_len)),
+        c.reflow_register_face(&s_engine, 0, c.k_fixture_ahem, @intCast(c.k_fixture_ahem_len)),
     );
     var n2: usize = 0;
     try std.testing.expectEqual(
@@ -140,7 +140,7 @@ test "face_select: register_face validation + cap" {
 
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
-        c.reflow_register_face(null, 0, &c.k_fixture_ahem, @intCast(c.k_fixture_ahem_len)),
+        c.reflow_register_face(null, 0, c.k_fixture_ahem, @intCast(c.k_fixture_ahem_len)),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
@@ -148,7 +148,7 @@ test "face_select: register_face validation + cap" {
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_size,
-        c.reflow_register_face(&s_engine, 0, &c.k_fixture_ahem, @as(usize, c.k_reflow_min_font_bytes) - 1),
+        c.reflow_register_face(&s_engine, 0, c.k_fixture_ahem, @as(usize, c.k_reflow_min_font_bytes) - 1),
     );
 
     @memset(&s_garbage, k_face_fill_garbage);
@@ -164,7 +164,7 @@ test "face_select: register_face validation + cap" {
             c.reflow_register_face(
                 &s_engine,
                 @intCast(k),
-                &c.k_fixture_ahem,
+                c.k_fixture_ahem,
                 @intCast(c.k_fixture_ahem_len),
             ),
         );
@@ -172,7 +172,7 @@ test "face_select: register_face validation + cap" {
     try std.testing.expectEqual(@as(u8, c.k_reflow_max_faces), s_engine.face_count);
     try std.testing.expectEqual(
         c.k_ra8_err_no_mem,
-        c.reflow_register_face(&s_engine, 0, &c.k_fixture_ahem, @intCast(c.k_fixture_ahem_len)),
+        c.reflow_register_face(&s_engine, 0, c.k_fixture_ahem, @intCast(c.k_fixture_ahem_len)),
     );
 
     _ = c.reflow_close(&s_engine);

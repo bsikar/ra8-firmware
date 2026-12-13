@@ -21,7 +21,7 @@ fn lay(doc: []const u8) !u32 {
         c.reflow_init(
             @intCast(k_w),
             @intCast(k_h),
-            &c.k_fixture_ahem,
+            c.k_fixture_ahem,
             c.k_fixture_ahem_len,
             16,
             0xFFFFFF,

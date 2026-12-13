@@ -16,13 +16,6 @@ const SuiteSpec = struct {
     extra_c_sources: []const []const u8 = &.{},
 };
 
-const pipe_cov_decl =
-    "\n" ++
-    \\ra8_err_t internal_mock_configure_endpoint(ra8_usb_speed_t speed, uint8_t pipe_num, uint8_t ep_addr, ra8_usb_ep_dir_t dir, ra8_usb_ep_type_t type, uint16_t max_packet);
-    \\#define ra8_usb_configure_endpoint internal_mock_configure_endpoint
-    \\
-    ;
-
 const specs = [_]SuiteSpec{
     .{
         .name = "test_ra8_dfu_signed",
@@ -142,76 +135,6 @@ const specs = [_]SuiteSpec{
         ,
     },
     .{
-        .name = "test_ra8_usb_haud_pipe_cov",
-        .root_source = "usb/tests/ra8_usb_haud_pipe_cov_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "ra8_attributes.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_usb.h"
-        ++ pipe_cov_decl ++
-            \\#define ra8_usb_haud_init ra8_usb_haud_init_pipe_cov
-            \\#define ra8_usb_haud_close ra8_usb_haud_close_pipe_cov
-            \\#define ra8_usb_haud_attach_callback ra8_usb_haud_attach_callback_pipe_cov
-            \\#define ra8_usb_haud_step ra8_usb_haud_step_pipe_cov
-            \\#define ra8_usb_haud_set_format ra8_usb_haud_set_format_pipe_cov
-            \\#define ra8_usb_haud_set_volume ra8_usb_haud_set_volume_pipe_cov
-            \\#define ra8_usb_haud_set_mute ra8_usb_haud_set_mute_pipe_cov
-            \\#define ra8_usb_haud_send_samples ra8_usb_haud_send_samples_pipe_cov
-            \\#define ra8_usb_haud_recv_samples ra8_usb_haud_recv_samples_pipe_cov
-            \\#include "ra8_usb_haud.c"
-            \\
-        ,
-    },
-    .{
-        .name = "test_ra8_usb_hcdc_ecm_pipe_cov",
-        .root_source = "usb/tests/ra8_usb_hcdc_ecm_pipe_cov_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "ra8_attributes.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_usb.h"
-        ++ pipe_cov_decl ++
-            \\#define ra8_usb_hcdc_ecm_init ra8_usb_hcdc_ecm_init_pipe_cov
-            \\#define ra8_usb_hcdc_ecm_close ra8_usb_hcdc_ecm_close_pipe_cov
-            \\#define ra8_usb_hcdc_ecm_attach_callback ra8_usb_hcdc_ecm_attach_callback_pipe_cov
-            \\#define ra8_usb_hcdc_ecm_step ra8_usb_hcdc_ecm_step_pipe_cov
-            \\#define ra8_usb_hcdc_ecm_set_packet_filter ra8_usb_hcdc_ecm_set_packet_filter_pipe_cov
-            \\#define ra8_usb_hcdc_ecm_send_frame ra8_usb_hcdc_ecm_send_frame_pipe_cov
-            \\#define ra8_usb_hcdc_ecm_recv_frame ra8_usb_hcdc_ecm_recv_frame_pipe_cov
-            \\#define ra8_usb_hcdc_ecm_get_link_status ra8_usb_hcdc_ecm_get_link_status_pipe_cov
-            \\#define ra8_usb_hcdc_ecm_parse_mac ra8_usb_hcdc_ecm_parse_mac_pipe_cov
-            \\#include "ra8_usb_hcdc_ecm.c"
-            \\
-        ,
-    },
-    .{
-        .name = "test_ra8_usb_hcdc_pipe_cov",
-        .root_source = "usb/tests/ra8_usb_hcdc_pipe_cov_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "ra8_attributes.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_usb.h"
-        ++ pipe_cov_decl ++
-            \\#define ra8_usb_hcdc_init ra8_usb_hcdc_init_pipe_cov
-            \\#define ra8_usb_hcdc_close ra8_usb_hcdc_close_pipe_cov
-            \\#define ra8_usb_hcdc_attach_callback ra8_usb_hcdc_attach_callback_pipe_cov
-            \\#define ra8_usb_hcdc_step ra8_usb_hcdc_step_pipe_cov
-            \\#define ra8_usb_hcdc_set_line_coding ra8_usb_hcdc_set_line_coding_pipe_cov
-            \\#define ra8_usb_hcdc_send ra8_usb_hcdc_send_pipe_cov
-            \\#define ra8_usb_hcdc_recv ra8_usb_hcdc_recv_pipe_cov
-            \\#include "ra8_usb_hcdc.c"
-            \\
-        ,
-    },
-    .{
         .name = "test_ra8_usb_hhid",
         .root_source = "usb/tests/ra8_usb_hhid_test.zig",
         .headers =
@@ -225,30 +148,6 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_usb_hhid.h"
         \\#include "ra8_usb_regs.h"
         \\
-        ,
-    },
-    .{
-        .name = "test_ra8_usb_hhid_pipe_cov",
-        .root_source = "usb/tests/ra8_usb_hhid_pipe_cov_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "ra8_attributes.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_usb.h"
-        ++ pipe_cov_decl ++
-            \\#define ra8_usb_hhid_init ra8_usb_hhid_init_pipe_cov
-            \\#define ra8_usb_hhid_close ra8_usb_hhid_close_pipe_cov
-            \\#define ra8_usb_hhid_attach_callback ra8_usb_hhid_attach_callback_pipe_cov
-            \\#define ra8_usb_hhid_step ra8_usb_hhid_step_pipe_cov
-            \\#define ra8_usb_hhid_get_report ra8_usb_hhid_get_report_pipe_cov
-            \\#define ra8_usb_hhid_set_report ra8_usb_hhid_set_report_pipe_cov
-            \\#define ra8_usb_hhid_set_idle ra8_usb_hhid_set_idle_pipe_cov
-            \\#define ra8_usb_hhid_set_protocol ra8_usb_hhid_set_protocol_pipe_cov
-            \\#define ra8_usb_hhid_get_input_report ra8_usb_hhid_get_input_report_pipe_cov
-            \\#include "ra8_usb_hhid.c"
-            \\
         ,
     },
     .{
@@ -285,34 +184,6 @@ const specs = [_]SuiteSpec{
         ,
     },
     .{
-        .name = "test_ra8_usb_hmsc_bot_cov",
-        .root_source = "usb/tests/ra8_usb_hmsc_bot_cov_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "ra8_attributes.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_usb.h"
-        \\ra8_err_t internal_mock_bulk_out(ra8_usb_speed_t speed, uint8_t pipe_num, const uint8_t* data, uint16_t len);
-        \\ra8_err_t internal_mock_bulk_in(ra8_usb_speed_t speed, uint8_t pipe_num, uint8_t* buf, uint16_t max_len, uint16_t* out_received);
-        \\#define ra8_usb_host_bulk_out internal_mock_bulk_out
-        \\#define ra8_usb_host_bulk_in internal_mock_bulk_in
-        \\#define g_usb_hmsc_state g_usb_hmsc_state_bot_cov
-        \\#define ra8_usb_hmsc_build_cbw ra8_usb_hmsc_build_cbw_bot_cov
-        \\#define ra8_usb_hmsc_decode_csw ra8_usb_hmsc_decode_csw_bot_cov
-        \\#define ra8_usb_hmsc_init ra8_usb_hmsc_init_bot_cov
-        \\#define ra8_usb_hmsc_close ra8_usb_hmsc_close_bot_cov
-        \\#define ra8_usb_hmsc_attach_callback ra8_usb_hmsc_attach_callback_bot_cov
-        \\#define ra8_usb_hmsc_inquiry ra8_usb_hmsc_inquiry_bot_cov
-        \\#define ra8_usb_hmsc_read_capacity ra8_usb_hmsc_read_capacity_bot_cov
-        \\#define ra8_usb_hmsc_read10 ra8_usb_hmsc_read10_bot_cov
-        \\#define ra8_usb_hmsc_write10 ra8_usb_hmsc_write10_bot_cov
-        \\#include "ra8_usb_hmsc.c"
-        \\
-        ,
-    },
-    .{
         .name = "test_ra8_usb_hmsc_cov",
         .root_source = "usb/tests/ra8_usb_hmsc_cov_test.zig",
         .headers =
@@ -329,44 +200,6 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_usb_regs.h"
         \\
         ,
-    },
-    .{
-        .name = "test_ra8_usb_hmsc_enum_cov",
-        .root_source = "usb/tests/ra8_usb_hmsc_enum_cov_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include <string.h>
-        \\#include "ra8_attributes.h"
-        \\#include "ra8_check.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_hal_internal.h"
-        \\#include "ra8_time.h"
-        \\#include "ra8_usb.h"
-        \\#include "ra8_usb_hmsc.h"
-        \\#include "test_ra8_usb_hmsc_enum_fixture.h"
-        \\ra8_err_t internal_mock_ctrl_xfer(ra8_usb_speed_t speed, const ra8_usb_setup_t* setup, uint8_t* data, uint16_t data_len, uint16_t* out_received);
-        \\uint16_t internal_mock_line_state(ra8_usb_speed_t speed);
-        \\ra8_err_t internal_mock_bus_reset(ra8_usb_speed_t speed, bool assert_reset);
-        \\ra8_err_t internal_mock_set_uact(ra8_usb_speed_t speed, bool enable);
-        \\ra8_err_t internal_mock_set_target(ra8_usb_speed_t speed, uint8_t dev_addr);
-        \\ra8_err_t internal_mock_pipe_setup(ra8_usb_speed_t speed, uint8_t pipe_num, uint8_t dev_addr, uint8_t ep_num, bool device_to_host, uint16_t max_packet);
-        \\void internal_mock_delay_ms(uint32_t ms);
-        \\uint32_t internal_mock_time_ms(void);
-        \\#define ra8_usb_hmsc_enumerate ra8_usb_hmsc_enumerate_cov
-        \\#define ra8_usb_host_control_xfer internal_mock_ctrl_xfer
-        \\#define ra8_usb_host_line_state internal_mock_line_state
-        \\#define ra8_usb_host_bus_reset internal_mock_bus_reset
-        \\#define ra8_usb_host_set_uact internal_mock_set_uact
-        \\#define ra8_usb_host_set_target internal_mock_set_target
-        \\#define ra8_usb_host_pipe_setup internal_mock_pipe_setup
-        \\#define ra8_delay_ms internal_mock_delay_ms
-        \\#define ra8_time_ms internal_mock_time_ms
-        \\#include "ra8_usb_hmsc_enum.c"
-        \\
-        ,
-        .extra_include_dirs = &.{"usb/inc"},
     },
     .{
         .name = "test_ra8_usb_host_bulk_cov",

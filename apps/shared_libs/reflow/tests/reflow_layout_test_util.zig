@@ -133,7 +133,7 @@ pub fn initEngine(w: u16, h: u16) !void {
         c.reflow_init(
             w,
             h,
-            &c.k_fixture_ahem,
+            c.k_fixture_ahem,
             c.k_fixture_ahem_len,
             k_font_px,
             k_body_color,

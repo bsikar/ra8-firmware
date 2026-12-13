@@ -242,6 +242,11 @@ fn addCommonTranslatorIncludes(
 pub fn wireEreaderTests(b: *std.Build, ctx: special.SpecialContext) usize {
     var count: usize = 0;
     const wf = b.addWriteFiles();
+    const er_types_mod = b.createModule(.{
+        .root_source_file = b.path("../apps/board/stand_alone/ereader/src/er_types.zig"),
+        .target = ctx.target,
+        .optimize = ctx.c_optimize,
+    });
 
     for (common_suites) |spec| {
         if (!special.matchesAnySuite(ctx.suite, ctx.filter, spec.name, &.{ "apps", "board_ereader" })) continue;
@@ -282,6 +287,7 @@ pub fn wireEreaderTests(b: *std.Build, ctx: special.SpecialContext) usize {
                     .optimize = ctx.c_optimize,
                     .link_libc = true,
                 });
+                zmod.addImport("er_types", er_types_mod);
                 const zobj = b.addObject(.{
                     .name = b.fmt("ereader_zig_{s}", .{std.fs.path.stem(src)}),
                     .root_module = zmod,

@@ -83,7 +83,7 @@ fn pngPull(ctx: ?*anyopaque, buf: [*c]u8, cap: usize, got: [*c]usize) callconv(.
 }
 
 fn setupReader() !void {
-    var cur: PngCursor = .{ .data = &c.k_mg_png, .len = c.k_mg_png_len, .pos = 0 };
+    var cur: PngCursor = .{ .data = c.k_mg_png, .len = c.k_mg_png_len, .pos = 0 };
     s_store = .{ .buf = &s_store_buf, .cap = s_store_buf.len, .len = 0 };
     const pcfg: c.jof_produce_cfg_t = .{
         .pull = pngPull,

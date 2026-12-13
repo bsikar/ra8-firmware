@@ -302,7 +302,7 @@ fn internalCountValidFrames() u32 {
 
 test "rabook_import_streamed: streamed compile == desktop golden" {
     c.ra8_log_set_byte_sink(internalLogSink, null);
-    const mount = try internalFreshVolumeSeeded("SRC.EPB", &c.s_parity_epub, c.k_parity_epub_len);
+    const mount = try internalFreshVolumeSeeded("SRC.EPB", c.s_parity_epub, c.k_parity_epub_len);
 
     var ctx = std.mem.zeroes(c.rabook_import_compiler_ctx_t);
     internalMakeCtx(&ctx);
@@ -366,7 +366,7 @@ fn internalStreamedGuardsNull(ctx: *c.rabook_import_compiler_ctx_t, mount: *c.ra
 
 test "rabook_import_streamed: adapter guards" {
     c.ra8_log_set_byte_sink(internalLogSink, null);
-    const mount = try internalFreshVolumeSeeded("SRC.EPB", &c.s_parity_epub, c.k_parity_epub_len);
+    const mount = try internalFreshVolumeSeeded("SRC.EPB", c.s_parity_epub, c.k_parity_epub_len);
 
     var ctx = std.mem.zeroes(c.rabook_import_compiler_ctx_t);
     internalMakeCtx(&ctx);
@@ -404,7 +404,7 @@ test "rabook_import_streamed: adapter guards" {
 
 test "rabook_import_streamed: corrupt FAT chain -> open fails, no output" {
     c.ra8_log_set_byte_sink(internalLogSink, null);
-    var mount: ?*c.ra8_fs_mount_t = try internalFreshVolumeSeeded("SRC.EPB", &c.s_parity_epub, c.k_parity_epub_len);
+    var mount: ?*c.ra8_fs_mount_t = try internalFreshVolumeSeeded("SRC.EPB", c.s_parity_epub, c.k_parity_epub_len);
     try testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(mount));
     mount = null;
 

@@ -580,23 +580,17 @@ fn wireAlphabetSoup(b: *std.Build, ctx: SpecialContext) usize {
     mod.addImport("c", translator.mod);
     for (incs) |inc| mod.addIncludePath(b.path(inc));
 
-    const flags = &[_][]const u8{
-        "-std=gnu23",
-        "-DRA8_OFF_TARGET",
-        "-Wall",
-        "-Wextra",
-        "-Werror",
-        "-Wformat=2",
-        "-Wconversion",
-        "-Wsign-conversion",
-        "-Wstrict-prototypes",
-        "-Wmissing-prototypes",
-    };
-    const srcs = [_][]const u8{
-        b.fmt("{s}/src/alphabet_soup.c", .{app_dir}),
-        b.fmt("{s}/src/alphabet_soup_cli.c", .{app_dir}),
-    };
-    for (srcs) |src| mod.addCSourceFile(.{ .file = b.path(src), .flags = flags });
+    const soup_mod = b.createModule(.{
+        .root_source_file = b.path(b.fmt("{s}/src/soup_root.zig", .{app_dir})),
+        .target = ctx.target,
+        .optimize = ctx.c_optimize,
+        .link_libc = true,
+        .sanitize_c = .off,
+    });
+    soup_mod.addImport("c", translator.mod);
+    for (incs) |inc| soup_mod.addIncludePath(b.path(inc));
+    const soup_obj = b.addObject(.{ .name = "alphabet_soup_zig_obj", .root_module = soup_mod });
+    mod.addObject(soup_obj);
 
     const exe = b.addTest(.{ .name = "test_alphabet_soup", .root_module = mod });
     exe.link_gc_sections = true;

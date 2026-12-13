@@ -88,7 +88,7 @@ fn buildFontEpub() !void {
     );
     try std.testing.expectEqual(
         @as(c.mz_bool, c.MZ_TRUE),
-        c.mz_zip_writer_add_mem(&zip, "OEBPS/fonts/face.ttf", &c.k_fixture_ahem, c.k_fixture_ahem_len, c.MZ_NO_COMPRESSION),
+        c.mz_zip_writer_add_mem(&zip, "OEBPS/fonts/face.ttf", c.k_fixture_ahem, c.k_fixture_ahem_len, c.MZ_NO_COMPRESSION),
     );
 
     var heap_buf: ?*anyopaque = null;
@@ -148,7 +148,7 @@ test "embedded_fonts: bind + measure + mcdc" {
         c.reflow_init(
             k_tef_viewport_w,
             k_tef_viewport_h,
-            &c.k_fixture_ahem,
+            c.k_fixture_ahem,
             c.k_fixture_ahem_len,
             k_tef_font_px,
             k_tef_body_color,

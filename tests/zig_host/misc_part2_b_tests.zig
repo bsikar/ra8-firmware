@@ -98,6 +98,7 @@ const specs_b = [_]part2a.MiscSpec{
     .{
         .name = "test_ra8_host",
         .root_source = "misc/tests/ra8_host_test.zig",
+        .is_host = true,
         .headers =
         \\#include <stdint.h>
         \\#include <unistd.h>

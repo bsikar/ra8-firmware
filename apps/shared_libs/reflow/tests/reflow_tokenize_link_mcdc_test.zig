@@ -157,7 +157,7 @@ test "priv_resolve_face_slot MC/DC" {
         c.reflow_init(
             @intCast(c.k_viewport_w),
             @intCast(c.k_viewport_h),
-            &c.k_fixture_ahem,
+            c.k_fixture_ahem,
             @intCast(c.k_fixture_ahem_len),
             @intCast(c.k_default_font_px),
             @intCast(c.k_body_color),
@@ -170,7 +170,7 @@ test "priv_resolve_face_slot MC/DC" {
         c.reflow_register_face(
             &c.s_engine,
             @intCast(c.k_face_css_idx),
-            &c.k_fixture_ahem,
+            c.k_fixture_ahem,
             @intCast(c.k_fixture_ahem_len),
         ),
     );
@@ -246,7 +246,7 @@ test "priv_resolve_face_slot family_len==0 unreachable arm doc (L1412)" {
         c.reflow_init(
             @intCast(c.k_viewport_w),
             @intCast(c.k_viewport_h),
-            &c.k_fixture_ahem,
+            c.k_fixture_ahem,
             @intCast(c.k_fixture_ahem_len),
             @intCast(c.k_default_font_px),
             @intCast(c.k_body_color),
@@ -259,7 +259,7 @@ test "priv_resolve_face_slot family_len==0 unreachable arm doc (L1412)" {
         c.reflow_register_face(
             &c.s_engine,
             @intCast(c.k_face_css_idx),
-            &c.k_fixture_ahem,
+            c.k_fixture_ahem,
             @intCast(c.k_fixture_ahem_len),
         ),
     );
@@ -280,7 +280,7 @@ test "reflow_tok_resolve_face_slot MC/DC: family_len==0 direct arm" {
         c.reflow_init(
             @intCast(c.k_viewport_w),
             @intCast(c.k_viewport_h),
-            &c.k_fixture_ahem,
+            c.k_fixture_ahem,
             @intCast(c.k_fixture_ahem_len),
             @intCast(c.k_default_font_px),
             @intCast(c.k_body_color),
@@ -293,7 +293,7 @@ test "reflow_tok_resolve_face_slot MC/DC: family_len==0 direct arm" {
         c.reflow_register_face(
             &c.s_engine,
             @intCast(c.k_face_css_idx),
-            &c.k_fixture_ahem,
+            c.k_fixture_ahem,
             @intCast(c.k_fixture_ahem_len),
         ),
     );

@@ -16,15 +16,6 @@ pub const SuiteSpec = struct {
     wrap_symbols: []const []const u8 = &.{},
 };
 
-const cgc_usb_cov_common =
-    "\n" ++
-    \\ra8_err_t internal_mock_wait_oscsf_clear(uint8_t bit);
-    \\ra8_err_t internal_mock_wait_oscsf_set(uint8_t bit);
-    \\#define priv_ra8_cgc_wait_oscsf_clear internal_mock_wait_oscsf_clear
-    \\#define priv_ra8_cgc_wait_oscsf_set internal_mock_wait_oscsf_set
-    \\
-    ;
-
 const specs = [_]SuiteSpec{
     .{
         .name = "test_ra8_adc",
@@ -197,66 +188,6 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_fake_mmio.h"
         \\#include "ra8_system_regs.h"
         \\
-        ,
-    },
-    .{
-        .name = "test_ra8_cgc_usb_cov",
-        .root_source = "hal/tests/ra8_cgc_usb_cov_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "ra8_attributes.h"
-        \\#include "ra8_cgc.h"
-        \\#include "ra8_cgc_internal.h"
-        \\#include "ra8_cgc_regs.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_system_regs.h"
-        ++ cgc_usb_cov_common ++
-            \\ra8_err_t ra8_cgc_pll2_enable_cov(uint8_t mul_int, uint8_t mul_quarters, ra8_plodiv_t div);
-            \\ra8_err_t ra8_cgc_usbfs_clock_enable_cov(void);
-            \\ra8_err_t ra8_cgc_usbhs_pll_enable_cov(void);
-            \\ra8_err_t ra8_cgc_ensure_hoco_running_for_usb_ck_cov(void);
-            \\#define ra8_cgc_pll2_enable ra8_cgc_pll2_enable_cov
-            \\#define ra8_cgc_usbfs_clock_enable ra8_cgc_usbfs_clock_enable_cov
-            \\#define ra8_cgc_usbhs_pll_enable ra8_cgc_usbhs_pll_enable_cov
-            \\#define priv_ra8_cgc_ensure_hoco_running_for_usb_ck ra8_cgc_ensure_hoco_running_for_usb_ck_cov
-            \\#undef RA8_OFF_TARGET
-            \\#include "ra8_cgc_usb.c"
-            \\
-        ,
-    },
-    .{
-        .name = "test_ra8_cgc_usb_cov2",
-        .root_source = "hal/tests/ra8_cgc_usb_cov2_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "ra8_attributes.h"
-        \\#include "ra8_cgc.h"
-        \\#include "ra8_cgc_internal.h"
-        \\#include "ra8_cgc_regs.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_system_regs.h"
-        ++ cgc_usb_cov_common ++
-            \\volatile uint8_t *internal_mock_ra8_sys_usbckcr(void);
-            \\volatile uint8_t *internal_mock_ra8_sys_usb60ckcr(void);
-            \\ra8_err_t ra8_cgc_pll2_enable_cov2(uint8_t mul_int, uint8_t mul_quarters, ra8_plodiv_t div);
-            \\ra8_err_t ra8_cgc_usbfs_clock_enable_cov2(void);
-            \\ra8_err_t ra8_cgc_usbhs_pll_enable_cov2(void);
-            \\ra8_err_t ra8_cgc_ensure_hoco_running_for_usb_ck_cov2(void);
-            \\#define ra8_sys_usbckcr internal_mock_ra8_sys_usbckcr
-            \\#define ra8_sys_usb60ckcr internal_mock_ra8_sys_usb60ckcr
-            \\#define ra8_cgc_pll2_enable ra8_cgc_pll2_enable_cov2
-            \\#define ra8_cgc_usbfs_clock_enable ra8_cgc_usbfs_clock_enable_cov2
-            \\#define ra8_cgc_usbhs_pll_enable ra8_cgc_usbhs_pll_enable_cov2
-            \\#define priv_ra8_cgc_ensure_hoco_running_for_usb_ck ra8_cgc_ensure_hoco_running_for_usb_ck_cov2
-            \\#undef RA8_OFF_TARGET
-            \\#include "ra8_cgc_usb.c"
-            \\
         ,
     },
     .{

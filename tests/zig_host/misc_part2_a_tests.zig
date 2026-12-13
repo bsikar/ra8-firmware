@@ -585,6 +585,7 @@ pub fn wireMiscSpecs(
             .use_llvm = true,
             .use_lld = true,
         });
+        if (spec.is_host) exe.root_module.linkLibrary(ctx.bundle.zig_archives.ra8_posix);
         ctx.bundle.attach(exe, ctx.target);
         ctx.build_step.dependOn(&exe.step);
         ctx.run_step.dependOn(&b.addRunArtifact(exe).step);

@@ -51,7 +51,7 @@ fn initEng(w: u16, h: u16) c.ra8_err_t {
     return c.reflow_init(
         w,
         h,
-        &c.k_fixture_ahem,
+        c.k_fixture_ahem,
         c.k_fixture_ahem_len,
         k_cov_font_px,
         k_cov_body_color,

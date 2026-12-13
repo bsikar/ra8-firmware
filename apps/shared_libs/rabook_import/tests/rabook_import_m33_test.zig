@@ -373,7 +373,7 @@ test "rabook_import_m33: missing source -> read error, no output" {
 
 test "rabook_import_m33: hw_error offload -> in-core fallback -> golden" {
     c.ra8_log_set_byte_sink(internalLogSink, null);
-    const mount = try internalFreshVolumeSeeded("SRC.EPB", &c.s_parity_epub, c.k_parity_epub_len);
+    const mount = try internalFreshVolumeSeeded("SRC.EPB", c.s_parity_epub, c.k_parity_epub_len);
 
     var incore = std.mem.zeroes(c.rabook_import_compiler_ctx_t);
     internalMakeIncoreCtx(&incore);
@@ -390,7 +390,7 @@ test "rabook_import_m33: hw_error offload -> in-core fallback -> golden" {
 
 test "rabook_import_m33: no_mem offload -> in-core fallback -> golden" {
     c.ra8_log_set_byte_sink(internalLogSink, null);
-    const mount = try internalFreshVolumeSeeded("SRC.EPB", &c.s_parity_epub, c.k_parity_epub_len);
+    const mount = try internalFreshVolumeSeeded("SRC.EPB", c.s_parity_epub, c.k_parity_epub_len);
 
     var incore = std.mem.zeroes(c.rabook_import_compiler_ctx_t);
     internalMakeIncoreCtx(&incore);
@@ -407,7 +407,7 @@ test "rabook_import_m33: no_mem offload -> in-core fallback -> golden" {
 
 test "rabook_import_m33: oversize source -> overflow -> streamed fallback" {
     c.ra8_log_set_byte_sink(internalLogSink, null);
-    const mount = try internalFreshVolumeSeeded("SRC.EPB", &c.s_parity_epub, c.k_parity_epub_len);
+    const mount = try internalFreshVolumeSeeded("SRC.EPB", c.s_parity_epub, c.k_parity_epub_len);
 
     var incore = std.mem.zeroes(c.rabook_import_compiler_ctx_t);
     internalMakeIncoreCtx(&incore);

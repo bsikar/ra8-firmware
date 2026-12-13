@@ -30,7 +30,7 @@ fn initEngine(w: u16, h: u16) !void {
         c.reflow_init(
             w,
             h,
-            &c.k_fixture_ahem,
+            c.k_fixture_ahem,
             @intCast(c.k_fixture_ahem_len),
             @intCast(c.k_font_px),
             @intCast(c.k_body_color),

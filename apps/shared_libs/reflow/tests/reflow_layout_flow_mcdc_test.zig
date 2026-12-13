@@ -99,7 +99,7 @@ test "reflow_register_face MC/DC: offset<0 || InitFont==0" {
     try std.testing.expectEqual(@as(u8, 0), u.s_eng.face_count);
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.reflow_register_face(&u.s_eng, 0, &c.k_fixture_ahem, c.k_fixture_ahem_len),
+        c.reflow_register_face(&u.s_eng, 0, c.k_fixture_ahem, c.k_fixture_ahem_len),
     );
     try std.testing.expectEqual(@as(u8, 1), u.s_eng.face_count);
 
