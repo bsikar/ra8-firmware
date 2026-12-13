@@ -407,39 +407,12 @@ pub const cross_apps = [_]CrossApp{
                 "libs/ra8_psa_crypto/inc",
                 "libs/ra8_dfu/inc",
             },
-            .vendored = .{
-                .name = "tfpsa_sb",
-                .source_dirs = &.{
-                    "pkg:tf_psa_crypto/core",
-                    "pkg:tf_psa_crypto/drivers/builtin/src",
-                    "pkg:tf_psa_crypto/platform",
-                    "pkg:tf_psa_crypto/utilities",
-                    "pkg:tf_psa_crypto/extras",
-                },
-                .system_include_dirs = &.{
-                    "examples/ek_ra8d2/hw_validated/hil/secure_boot_hil/inc",
-                    "pkg:tf_psa_crypto/include",
-                    "pkg:tf_psa_crypto/drivers/builtin/include",
-                    "pkg:tf_psa_crypto/core",
-                    "pkg:tf_psa_crypto/dispatch",
-                    "pkg:tf_psa_crypto/drivers/builtin/src",
-                    "pkg:tf_psa_crypto/platform",
-                    "pkg:tf_psa_crypto/utilities",
-                    "pkg:tf_psa_crypto/extras",
-                    "pkg:mbedtls/include",
-                    "port/mbedtls/inc",
-                },
-                .defines = &.{
-                    "-DMBEDTLS_CONFIG_FILE=\"mbedtls_config.h\"",
-                    "-DTF_PSA_CRYPTO_CONFIG_FILE=\"tf_psa_crypto_config_sb.h\"",
-                    "-DMBEDTLS_PLATFORM_MEMORY",
-                    "-DMBEDTLS_MEMORY_BUFFER_ALLOC_C",
-                },
-                // Not a diagnostic switch: it changes code generation, which
-                // is why it is the one option left after the audit recorded in
-                // the app's CMakeLists deleted the two -Wno- flags beside it.
-                .compile_options = &.{"-fno-strict-aliasing"},
-            },
+            .vendored = app_local_mod.tfPsaCryptoLibrary(
+                "tfpsa_sb",
+                "tf_psa_crypto_config_sb.h",
+                &.{"examples/ek_ra8d2/hw_validated/hil/secure_boot_hil/inc"},
+                false,
+            ),
         },
     },
     .{
