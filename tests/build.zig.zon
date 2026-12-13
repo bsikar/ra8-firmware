@@ -149,6 +149,7 @@
         "graphics",
         "hal",
         "storage",
+        "fuzz",
         "zig_host",
     },
 }

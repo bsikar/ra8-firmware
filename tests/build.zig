@@ -28,6 +28,7 @@ const hal_tests_part3 = @import("zig_host/hal_tests_part3.zig");
 const storage_tests = @import("zig_host/storage_tests.zig");
 const storage_tests_part2 = @import("zig_host/storage_tests_part2.zig");
 const storage_tests_part3 = @import("zig_host/storage_tests_part3.zig");
+const fuzz_tests = @import("zig_host/fuzz_tests.zig");
 const runner = @import("zig_host/runner.zig");
 const shared_libs_book_comic_tests = @import("zig_host/shared_libs_book_comic_tests.zig");
 const shared_libs_epub_unarch_tests = @import("zig_host/shared_libs_epub_unarch_tests.zig");
@@ -53,7 +54,7 @@ pub fn build(b: *std.Build) void {
     const suite = b.option(
         []const u8,
         "suite",
-        "Test suite selector: all, bench, core, if, security, host, hal, graphics, misc, mocks, net, storage, usb, wireless, apps, app_<name>, board_<name>, special, crypto, npu, storage_special, c6link, wifi, xml_cpp, tflm",
+        "Test suite selector: all, bench, core, fuzz, if, security, host, hal, graphics, misc, mocks, net, storage, usb, wireless, apps, app_<name>, board_<name>, special, crypto, npu, storage_special, c6link, wifi, xml_cpp, tflm",
     ) orelse "all";
     const filter = b.option(
         []const u8,
@@ -135,6 +136,7 @@ pub fn build(b: *std.Build) void {
     _ = storage_tests.wireStorageSuites(b, special_ctx);
     _ = storage_tests_part2.wireStorageSuites(b, special_ctx);
     _ = storage_tests_part3.wireStorageSuites(b, special_ctx);
+    _ = fuzz_tests.wireFuzzSuites(b, special_ctx);
     _ = special_tests.wireCoreCryptoNpuStorage(b, special_ctx);
     _ = wireless_net_tests.wireWirelessNetSuites(b, special_ctx);
     _ = special_wireless_cxx.wireWirelessAndCxx(b, special_ctx);
