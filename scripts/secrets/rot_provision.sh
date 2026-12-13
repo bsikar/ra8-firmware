@@ -127,7 +127,7 @@ if [[ "$-" == *p* ]]; then
 
   # 2. Optionally provision the public key into ra8_rot.c.
   if [[ "${PATCH}" -eq 1 ]]; then
-    python3 "${REPO_ROOT}/scripts/secrets/rot_patch_pubkey.py" "${ROT_C}" "${HEADER_TMP}"
+    /bin/bash -p "${REPO_ROOT}/scripts/ci/ra8_ci_tools.sh" rot-patch-pubkey "${ROT_C}" "${HEADER_TMP}"
     if command -v clang-format-22 >/dev/null 2>&1; then
       clang-format-22 -i "${ROT_C}"
     elif command -v clang-format >/dev/null 2>&1; then
@@ -138,7 +138,7 @@ if [[ "$-" == *p* ]]; then
   # 2b. Optionally persist the key into the versioned, tagged key store
   # (OpenBao when reachable, else a local dir -- see scripts/secrets/rot_keystore.py).
   if [[ "${STORE}" -eq 1 ]]; then
-    python3 "${REPO_ROOT}/scripts/secrets/rot_keystore.py" --backend "${BACKEND}" \
+    /bin/bash -p "${REPO_ROOT}/scripts/ci/ra8_ci_tools.sh" rot-keystore --backend "${BACKEND}" \
       store --key "${KEY_FILE}" --note "provision ceremony"
   fi
 

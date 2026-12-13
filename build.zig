@@ -87,6 +87,7 @@ pub const host_flags = @import("tests/zig_build_graph/host_flags.zig");
 pub const vendored_soup = @import("tests/zig_build_graph/vendored_soup.zig");
 pub const netxduo_host = @import("tests/zig_build_graph/netxduo_host.zig");
 pub const rust_apps = @import("tests/zig_build_graph/rust_apps.zig");
+pub const ci_tools = @import("tests/zig_build_graph/ci_tools.zig");
 
 /// One member of the migrated-library slice: the Zig archive, its public C
 /// header directory, and the C suite CMake links against that archive today.
@@ -336,6 +337,7 @@ pub fn build(b: *std.Build) void {
 
     const graph_tests = b.addTest(.{ .root_module = graph_test_module });
     zig_test_step.dependOn(&b.addRunArtifact(graph_tests).step);
+    ci_tools.addTests(b, zig_test_step, optimize);
 
     // The ra8app setup example (apps/board/threadx_modules/ra8app_setup_hello),
     // so the pack, sign, verify and gate walkthrough runs under `zig build
