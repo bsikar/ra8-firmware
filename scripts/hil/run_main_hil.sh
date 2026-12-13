@@ -76,7 +76,7 @@ rtt_script="${RA8_HIL_RTT_SCRIPT:-${script_dir}/rtt_scrape.sh}"
 eth_script="${RA8_HIL_ETH_SCRIPT:-${script_dir}/eth_tcp.sh}"
 exit_low_power_script="${RA8_HIL_EXIT_LOW_POWER_SCRIPT:-${script_dir}/exit_low_power.sh}"
 suite_script="${script_dir}/run_hil_suite.sh"
-lane_guard="${script_dir}/hil_lane_guard.py"
+emu_hil_tool="${script_dir}/../emu/ra8_emu_hil.sh"
 post_run_check="${RA8_HIL_POST_RUN_CHECK:-/usr/local/libexec/ra8-ci-post-run-check.py}"
 deployment_file="${RA8_HIL_DEPLOYMENT_FILE:-/etc/ra8-ci/deployment.yml}"
 
@@ -267,18 +267,7 @@ if [ -n "$manifest" ] || { [ -n "$lane" ] && [ -z "$elf" ]; }; then
   [ -n "$manifest" ] && echo "==> Manifest: $manifest"
   [ -n "$lane" ] && echo "==> Lane: $lane"
   if [ -n "$manifest" ]; then
-    python3 - "$manifest" <<'PY'
-import hashlib, json, sys
-from pathlib import Path
-m = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
-for c in m.get("cases", []):
-    if c.get("self_build") or not c.get("elf"):
-        continue
-    p = Path(c["elf"])
-    if p.is_file():
-        digest = hashlib.sha256(p.read_bytes()).hexdigest()
-        print(f"==> Case: {c['id']} ({c['mode']}) elf={p} sha256={digest}")
-PY
+    "$emu_hil_tool" manifest-hashes --manifest "$manifest"
   fi
   suite_args=(
     --board "$board"
@@ -327,12 +316,12 @@ sw4_args=(--config "$lanes_config" --repo-root "$repo_root" check-sw4 --board "$
 [ -n "$deployment_file" ] && [ -f "$deployment_file" ] && sw4_args+=(--deployment-file "$deployment_file")
 
 sw4_rc=0
-sw4_result_json="$(python3 "$lane_guard" "${sw4_args[@]}")" || sw4_rc=$?
+sw4_result_json="$("$emu_hil_tool" hil-lanes "${sw4_args[@]}")" || sw4_rc=$?
 if [ "$sw4_rc" -eq 78 ]; then
   printf 'HIL_SUMMARY verdict=CONFIG_ERROR exit_code=78 board=%s lane=%s passed=0 failed=0 skipped=0 total=1\n' \
     "$board" "${lane:-default}"
   if [ -n "$summary_file" ]; then
-    python3 "$lane_guard" --config "$lanes_config" --repo-root "$repo_root" write-summary \
+    "$emu_hil_tool" hil-lanes --config "$lanes_config" --repo-root "$repo_root" write-summary \
       --output "$summary_file" --verdict CONFIG_ERROR --exit-code 78 \
       --board "$board" --lane "${lane:-default}" --sw4-json "$sw4_result_json"
   fi
@@ -375,7 +364,7 @@ trap 'exit 143' TERM
 
 is_yield_requested() {
   local json="$1"
-  python3 -c 'import json, sys; d = json.load(sys.stdin); sys.exit(0 if (d.get("Phase") == "yield_requested" or d.get("phase") == "yield_requested" or d.get("yield_requested") is True) else 1)' >/dev/null 2>&1 <<<"$json"
+  "$emu_hil_tool" is-yield <<<"$json" >/dev/null 2>&1
 }
 
 acquire_lease() {
