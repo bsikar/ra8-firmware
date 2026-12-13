@@ -487,7 +487,7 @@ pub fn wireSpecList(
 ) usize {
     var wanted_any = false;
     for (list) |spec| {
-        if (special.matchesAnySuite(ctx.suite, ctx.filter, spec.name, &.{"storage"})) {
+        if (special.matchesAnySuite(ctx, spec.name, &.{"storage"})) {
             wanted_any = true;
             break;
         }
@@ -498,7 +498,7 @@ pub fn wireSpecList(
     var count: usize = 0;
 
     for (list, 0..) |spec, idx| {
-        if (!special.matchesAnySuite(ctx.suite, ctx.filter, spec.name, &.{"storage"})) continue;
+        if (!special.matchesAnySuite(ctx, spec.name, &.{"storage"})) continue;
 
         const test_mod = b.createModule(.{
             .root_source_file = b.path(spec.root_source),

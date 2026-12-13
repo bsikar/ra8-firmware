@@ -583,7 +583,7 @@ pub fn wireWirelessNetSuites(b: *std.Build, ctx: special.SpecialContext) usize {
     var wanted_any = false;
     for (specs) |spec| {
         const suites: []const []const u8 = if (spec.extra_suite) |es| &.{ spec.suite, es } else &.{spec.suite};
-        if (special.matchesAnySuite(ctx.suite, ctx.filter, spec.name, suites)) {
+        if (special.matchesAnySuite(ctx, spec.name, suites)) {
             wanted_any = true;
             break;
         }
@@ -597,7 +597,7 @@ pub fn wireWirelessNetSuites(b: *std.Build, ctx: special.SpecialContext) usize {
 
     for (specs, 0..) |spec, idx| {
         const suites: []const []const u8 = if (spec.extra_suite) |es| &.{ spec.suite, es } else &.{spec.suite};
-        if (!special.matchesAnySuite(ctx.suite, ctx.filter, spec.name, suites)) continue;
+        if (!special.matchesAnySuite(ctx, spec.name, suites)) continue;
         if (spec.needs_nimble and nimble_opt == null) continue;
         if (spec.needs_nimble and nimble_lib == null) {
             nimble_lib = special_wireless_cxx.buildNimbleHostLib(b, ctx.target, ctx.c_optimize, nimble_opt.?);

@@ -551,9 +551,9 @@ pub fn wireReflowTests(b: *std.Build, ctx: special.SpecialContext) usize {
 
     for (common_suites) |spec| {
         const matched = if (spec.is_fuzz)
-            special.matchesAnySuite(ctx.suite, ctx.filter, spec.name, &.{ "apps", "app_reflow", "fuzz" })
+            special.matchesAnySuite(ctx, spec.name, &.{ "apps", "app_reflow", "fuzz" })
         else
-            special.matchesAnySuite(ctx.suite, ctx.filter, spec.name, &.{ "apps", "app_reflow" });
+            special.matchesAnySuite(ctx, spec.name, &.{ "apps", "app_reflow" });
         if (!matched) continue;
 
         const hdr = wf.add(b.fmt("{s}_c.h", .{spec.name}), spec.header_source);

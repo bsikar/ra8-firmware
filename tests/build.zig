@@ -189,8 +189,29 @@ pub fn build(b: *std.Build) void {
             .collect_names = &candidates,
             .allocator = b.allocator,
         };
+        _ = mocks_tests.wireMocksSuites(b, collect_ctx);
+        _ = core_if_host_tests.wireCoreIfHostSuites(b, collect_ctx);
+        _ = usb_tests.wireUsbSuites(b, collect_ctx);
+        _ = graphics_tests.wireGraphicsSuites(b, collect_ctx);
+        _ = hal_tests.wireHalSuites(b, collect_ctx);
+        _ = hal_tests_part2.wireHalSuites(b, collect_ctx);
+        _ = hal_tests_part3.wireHalSuites(b, collect_ctx);
+        _ = storage_tests.wireStorageSuites(b, collect_ctx);
+        _ = storage_tests_part2.wireStorageSuites(b, collect_ctx);
+        _ = storage_tests_part3.wireStorageSuites(b, collect_ctx);
+        _ = fuzz_tests.wireFuzzSuites(b, collect_ctx);
         _ = special_tests.wireCoreCryptoNpuStorage(b, collect_ctx);
+        _ = wireless_net_tests.wireWirelessNetSuites(b, collect_ctx);
+        _ = misc_part1_a.wireMiscPart1A(b, collect_ctx);
+        _ = misc_part1_b.wireMiscPart1B(b, collect_ctx);
+        _ = misc_part2_a.wireMiscPart2A(b, collect_ctx);
+        _ = misc_part2_b.wireMiscPart2B(b, collect_ctx);
         _ = special_wireless_cxx.wireWirelessAndCxx(b, collect_ctx);
+        _ = shared_libs_reflow_tests.wireReflowTests(b, collect_ctx);
+        _ = shared_libs_book_comic_tests.wireBookComicAndMiscTests(b, collect_ctx);
+        _ = shared_libs_jof_rabook_tests.wireJofAndRabookTests(b, collect_ctx);
+        _ = shared_libs_epub_unarch_tests.wireEpubAndUnarchTests(b, collect_ctx);
+        _ = ereader_tests.wireEreaderTests(b, collect_ctx);
         _ = fuzz_bench.wireFuzz(b, collect_ctx, fuzz_step, false);
 
         var filtered_names: std.ArrayList([]const u8) = .empty;

@@ -322,7 +322,7 @@ fn buildGumboAndLitehtml(
 
 fn wireReflowV2Cxx(b: *std.Build, ctx: special.SpecialContext) usize {
     if (!ctx.reflow_litehtml) return 0;
-    if (!special.matchesAnySuite(ctx.suite, ctx.filter, "test_reflow_v2", &.{ "xml_cpp", "apps" })) return 0;
+    if (!special.matchesAnySuite(ctx, "test_reflow_v2", &.{ "xml_cpp", "apps" })) return 0;
 
     const libs = buildGumboAndLitehtml(b, ctx.target, ctx.c_optimize);
     const mod = b.createModule(.{

@@ -601,9 +601,9 @@ pub fn wireBookComicAndMiscTests(b: *std.Build, ctx: special.SpecialContext) usi
 
     for (common_suites) |spec| {
         const matched = if (spec.also_xml_cpp)
-            special.matchesAnySuite(ctx.suite, ctx.filter, spec.name, &.{ "apps", spec.suite_name, "xml_cpp" })
+            special.matchesAnySuite(ctx, spec.name, &.{ "apps", spec.suite_name, "xml_cpp" })
         else
-            special.matchesAnySuite(ctx.suite, ctx.filter, spec.name, &.{ "apps", spec.suite_name });
+            special.matchesAnySuite(ctx, spec.name, &.{ "apps", spec.suite_name });
         if (!matched) continue;
 
         const hdr = wf.add(b.fmt("{s}_c.h", .{spec.name}), spec.header_source);

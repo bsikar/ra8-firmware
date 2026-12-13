@@ -499,7 +499,7 @@ fn translateHeaders(
 pub fn wireUsbSuites(b: *std.Build, ctx: special.SpecialContext) usize {
     var wanted_any = false;
     for (specs) |spec| {
-        if (special.matchesAnySuite(ctx.suite, ctx.filter, spec.name, &.{"usb"})) {
+        if (special.matchesAnySuite(ctx, spec.name, &.{"usb"})) {
             wanted_any = true;
             break;
         }
@@ -510,7 +510,7 @@ pub fn wireUsbSuites(b: *std.Build, ctx: special.SpecialContext) usize {
     var count: usize = 0;
 
     for (specs, 0..) |spec, idx| {
-        if (!special.matchesAnySuite(ctx.suite, ctx.filter, spec.name, &.{"usb"})) continue;
+        if (!special.matchesAnySuite(ctx, spec.name, &.{"usb"})) continue;
 
         const test_mod = b.createModule(.{
             .root_source_file = b.path(spec.root_source),

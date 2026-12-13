@@ -328,11 +328,11 @@ fn makeLxTranslator(
 
 fn wireStorageSpecialSuites(b: *std.Build, ctx: SpecialContext) usize {
     var count: usize = 0;
-    const want_vfs = matchesAnySuite(ctx.suite, ctx.filter, "test_vfs_port_demo_consumer", &.{ "storage", "storage_special", "misc" });
-    const want_cs = matchesAnySuite(ctx.suite, ctx.filter, "test_ra8_cache_store", &.{ "storage", "storage_special", "misc" });
-    const want_lx = matchesAnySuite(ctx.suite, ctx.filter, "test_lx_fs_backend", &.{ "storage", "storage_special", "misc" });
-    const want_e2e = matchesAnySuite(ctx.suite, ctx.filter, "test_lx_fs_vfs_e2e", &.{ "storage", "storage_special", "misc" });
-    const want_demo = matchesAnySuite(ctx.suite, ctx.filter, "test_cache_store_demo", &.{ "storage", "storage_special", "misc" });
+    const want_vfs = matchesAnySuite(ctx, "test_vfs_port_demo_consumer", &.{ "storage", "storage_special", "misc" });
+    const want_cs = matchesAnySuite(ctx, "test_ra8_cache_store", &.{ "storage", "storage_special", "misc" });
+    const want_lx = matchesAnySuite(ctx, "test_lx_fs_backend", &.{ "storage", "storage_special", "misc" });
+    const want_e2e = matchesAnySuite(ctx, "test_lx_fs_vfs_e2e", &.{ "storage", "storage_special", "misc" });
+    const want_demo = matchesAnySuite(ctx, "test_cache_store_demo", &.{ "storage", "storage_special", "misc" });
 
     if (!(want_vfs or want_cs or want_lx or want_e2e or want_demo)) return 0;
 
@@ -697,7 +697,7 @@ fn buildLevelxNorLib(
 
 pub fn wireNetx(b: *std.Build, ctx: SpecialContext) usize {
     var count: usize = 0;
-    if (matchesAnySuite(ctx.suite, ctx.filter, "test_nx_ether_driver_netif", &.{ "net", "host" })) {
+    if (matchesAnySuite(ctx, "test_nx_ether_driver_netif", &.{ "net", "host" })) {
         const mod = b.createModule(.{
             .target = ctx.target,
             .optimize = ctx.c_optimize,

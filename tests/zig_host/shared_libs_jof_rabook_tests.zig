@@ -520,9 +520,9 @@ pub fn wireJofAndRabookTests(b: *std.Build, ctx: special.SpecialContext) usize {
 
     for (common_suites) |spec| {
         const matched = if (spec.is_fuzz)
-            special.matchesAnySuite(ctx.suite, ctx.filter, spec.name, &.{ "apps", spec.suite_name, "fuzz" })
+            special.matchesAnySuite(ctx, spec.name, &.{ "apps", spec.suite_name, "fuzz" })
         else
-            special.matchesAnySuite(ctx.suite, ctx.filter, spec.name, &.{ "apps", spec.suite_name });
+            special.matchesAnySuite(ctx, spec.name, &.{ "apps", spec.suite_name });
         if (!matched) continue;
 
         const hdr = wf.add(b.fmt("{s}_c.h", .{spec.name}), spec.header_source);

@@ -256,7 +256,7 @@ fn translateHeaders(
 pub fn wireFuzzSuites(b: *std.Build, ctx: special_tests.SpecialContext) usize {
     var wanted_any = false;
     for (fuzz_specs) |spec| {
-        if (special_tests.matchesAnySuite(ctx.suite, ctx.filter, spec.name, &.{"fuzz"})) {
+        if (special_tests.matchesAnySuite(ctx, spec.name, &.{"fuzz"})) {
             wanted_any = true;
             break;
         }
@@ -267,7 +267,7 @@ pub fn wireFuzzSuites(b: *std.Build, ctx: special_tests.SpecialContext) usize {
     var count: usize = 0;
 
     for (fuzz_specs) |spec| {
-        if (!special_tests.matchesAnySuite(ctx.suite, ctx.filter, spec.name, &.{"fuzz"})) {
+        if (!special_tests.matchesAnySuite(ctx, spec.name, &.{"fuzz"})) {
             continue;
         }
         const c_mod = translateHeaders(b, ctx, translate_c_dep, spec);

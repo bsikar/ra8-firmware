@@ -514,7 +514,7 @@ pub fn wireMiscSpecs(
 ) usize {
     var wanted_any = false;
     for (specs) |spec| {
-        if (special.matchesAnySuite(ctx.suite, ctx.filter, spec.name, &.{"misc"})) {
+        if (special.matchesAnySuite(ctx, spec.name, &.{"misc"})) {
             wanted_any = true;
             break;
         }
@@ -530,7 +530,7 @@ pub fn wireMiscSpecs(
 
     var count: usize = 0;
     for (specs, 0..) |spec, idx| {
-        if (!special.matchesAnySuite(ctx.suite, ctx.filter, spec.name, &.{"misc"})) continue;
+        if (!special.matchesAnySuite(ctx, spec.name, &.{"misc"})) continue;
 
         const mod = b.createModule(.{
             .root_source_file = b.path(spec.root_source),
