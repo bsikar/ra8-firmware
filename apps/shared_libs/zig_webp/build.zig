@@ -44,4 +44,32 @@ pub fn build(b: *std.Build) void {
         });
         test_step.dependOn(&b.addRunArtifact(t).step);
     }
+
+    const freestanding_step = b.step(
+        "check-freestanding",
+        "Verify freestanding Cortex-M85 and Cortex-M33 static library builds",
+    );
+    const arm_cpus = [_]struct { name: []const u8, model: *const std.Target.Cpu.Model }{
+        .{ .name = "cortex_m85", .model = &std.Target.arm.cpu.cortex_m85 },
+        .{ .name = "cortex_m33", .model = &std.Target.arm.cpu.cortex_m33 },
+    };
+    for (arm_cpus) |cpu_cfg| {
+        const resolved = b.resolveTargetQuery(.{
+            .cpu_arch = .thumb,
+            .os_tag = .freestanding,
+            .abi = .eabihf,
+            .cpu_model = .{ .explicit = cpu_cfg.model },
+        });
+        const arm_mod = b.createModule(.{
+            .root_source_file = b.path("src/root.zig"),
+            .target = resolved,
+            .optimize = .ReleaseSmall,
+        });
+        const arm_lib = b.addLibrary(.{
+            .name = b.fmt("zig_webp_{s}", .{cpu_cfg.name}),
+            .linkage = .static,
+            .root_module = arm_mod,
+        });
+        freestanding_step.dependOn(&arm_lib.step);
+    }
 }
