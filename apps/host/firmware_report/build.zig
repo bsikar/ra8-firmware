@@ -47,19 +47,13 @@ pub fn build(b: *std.Build) void {
 
     // Linked by rustc/rust-lld, which does not carry Zig's UBSan runtime.
     const c_mod = b.createModule(.{
+        .root_source_file = b.path("src/firmware_report_cli.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,
         .sanitize_c = .off,
     });
     c_mod.link_libc = true;
-    c_mod.addIncludePath(b.path("src"));
-    c_mod.addIncludePath(core_include_dir);
-    c_mod.addCSourceFiles(.{
-        .root = b.path("src"),
-        .files = &.{"firmware_report_cli.c"},
-        .flags = &first_party_flags,
-    });
     const c_lib = b.addLibrary(.{
         .name = "firmware_report_c",
         .linkage = .static,
@@ -163,13 +157,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
         });
         cli_test_mod.addImport("c", cli_t.mod);
-        cli_test_mod.addIncludePath(b.path("src"));
-        cli_test_mod.addIncludePath(core_include_dir);
-        cli_test_mod.addCSourceFiles(.{
-            .root = b.path("src"),
-            .files = &.{"firmware_report_cli.c"},
-            .flags = &first_party_flags,
-        });
+        cli_test_mod.linkLibrary(c_lib);
         const cli_test_exe = b.addTest(.{
             .name = "test_firmware_report_cli",
             .root_module = cli_test_mod,

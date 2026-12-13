@@ -17,76 +17,16 @@ const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
 const Translator = @import("translate_c").Translator;
 
-// Every first-party .c in src/ is part of the one cache_bench binary
-// (mirrors the authoritative tools recipe's source set), so new TUs need no
-// edit here or there. cache_bench_report.c is the command-line front end
-// (it defines main); the contract test drives the replay engine through
-// inc/cache_bench.h instead and excludes it.
-const bench_sources = [_][]const u8{
-    "cache_bench.c",
-    "cache_bench_host.c",
-    "cache_bench_io.c",
-    "cache_bench_report.c",
-    "policies.c",
-    "policy_scanresist.c",
-    "sweep_block.c",
-    "sweep_block_backends.c",
-    "sweep_block_payload.c",
-    "sweep_block_report.c",
-    "trace.c",
-};
-
-// The contract test drives the replay engine through inc/cache_bench.h:
-// same first-party set as the tool minus the command-line front end
-// (cache_bench_report.c defines main).
-const test_sources = [_][]const u8{
-    "cache_bench.c",
-    "cache_bench_host.c",
-    "cache_bench_io.c",
-    "policies.c",
-    "policy_scanresist.c",
-    "sweep_block.c",
-    "sweep_block_backends.c",
-    "sweep_block_payload.c",
-    "sweep_block_report.c",
-    "trace.c",
-};
-
-const c_flags = [_][]const u8{
-    "-std=gnu23",
-    "-Wall",
-    "-Wextra",
-    "-Werror",
-    "-DMINIZ_NO_ARCHIVE_APIS",
-    "-DMINIZ_NO_MALLOC",
-    "-DMINIZ_NO_STDIO",
-    "-DMINIZ_NO_TIME",
-};
-
-fn addSharedSources(b: *std.Build, mod: *std.Build.Module, files: []const []const u8) void {
-    mod.addCSourceFiles(.{
-        .root = b.path("src"),
-        .files = files,
-        .flags = &c_flags,
-    });
-}
-
-fn configureTargetModule(
-    b: *std.Build,
+fn linkBackendLibs(
     mod: *std.Build.Module,
-    core_include_dir: std.Build.LazyPath,
     mem_lib: *std.Build.Step.Compile,
     book_lib: *std.Build.Step.Compile,
     miniz_lib: *std.Build.Step.Compile,
-    files: []const []const u8,
 ) void {
     mod.link_libc = true;
     mod.linkLibrary(mem_lib);
     mod.linkLibrary(book_lib);
     mod.linkLibrary(miniz_lib);
-    mod.addIncludePath(b.path("inc"));
-    mod.addIncludePath(core_include_dir);
-    addSharedSources(b, mod, files);
 }
 
 pub fn build(b: *std.Build) void {
@@ -101,22 +41,32 @@ pub fn build(b: *std.Build) void {
     const book_lib = b.dependency("ra8_book", .{ .target = target, .optimize = optimize }).artifact("ra8_book");
     const miniz_lib = b.dependency("compress", .{ .target = target, .optimize = optimize }).artifact("miniz");
 
-    const mod = b.createModule(.{ .target = target, .optimize = optimize });
-    configureTargetModule(b, mod, core_include_dir, mem_lib, book_lib, miniz_lib, &bench_sources);
-    const exe = b.addExecutable(.{ .name = "cache_bench", .root_module = mod });
-
-    b.installArtifact(exe);
-
-    const cb_hdr = b.addWriteFiles().add("cache_bench_contract_c.h",
+    const cb_hdr = b.addWriteFiles().add("cache_bench_c.h",
+        \\#include <errno.h>
         \\#include <fcntl.h>
+        \\#include <limits.h>
+        \\#include <stdarg.h>
         \\#include <stdbool.h>
+        \\#include <stddef.h>
+        \\#include <stdint.h>
+        \\#include <stdio.h>
         \\#include <stdlib.h>
         \\#include <string.h>
+        \\#include <sys/stat.h>
+        \\#include <sys/types.h>
+        \\#include <time.h>
         \\#include <unistd.h>
+        \\#include "book_chunked.h"
         \\#include "cache_bench.h"
         \\#include "cache_bench_host.h"
         \\#include "cache_bench_io.h"
+        \\#include "miniz.h"
         \\#include "ra8_attributes.h"
+        \\#include "ra8_err.h"
+        \\#include "ra8_vmem.h"
+        \\#include "ra8_vsource.h"
+        \\#include "sweep_block.h"
+        \\#include "sweep_block_internal.h"
         \\#include "trace.h"
         \\
     );
@@ -131,11 +81,41 @@ pub fn build(b: *std.Build) void {
     cb_translator.defineCMacro("alignas", "_Alignas");
     cb_translator.defineCMacro("alignof", "_Alignof");
     cb_translator.defineCMacro("nullptr", "((void*)0)");
+    cb_translator.defineCMacro("MINIZ_NO_ARCHIVE_APIS", "1");
+    cb_translator.defineCMacro("MINIZ_NO_MALLOC", "1");
+    cb_translator.defineCMacro("MINIZ_NO_STDIO", "1");
+    cb_translator.defineCMacro("MINIZ_NO_TIME", "1");
     cb_translator.addIncludePath(b.path("inc"));
     cb_translator.addIncludePath(core_include_dir);
     cb_translator.addIncludePath(mem_lib.getEmittedIncludeTree());
     cb_translator.addIncludePath(book_lib.getEmittedIncludeTree());
     cb_translator.addIncludePath(miniz_lib.getEmittedIncludeTree());
+
+    // Pure-Zig engine object exposing all C ABI symbols declared in inc/*.h
+    // (excludes cache_bench_report.zig, which defines main).
+    const engine_mod = b.createModule(.{
+        .root_source_file = b.path("src/cache_bench.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    engine_mod.addImport("c", cb_translator.mod);
+    linkBackendLibs(engine_mod, mem_lib, book_lib, miniz_lib);
+    const engine_obj = b.addObject(.{
+        .name = "cache_bench_engine",
+        .root_module = engine_mod,
+    });
+
+    const mod = b.createModule(.{
+        .root_source_file = b.path("src/cache_bench_report.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    mod.addImport("c", cb_translator.mod);
+    mod.addObject(engine_obj);
+    linkBackendLibs(mod, mem_lib, book_lib, miniz_lib);
+    const exe = b.addExecutable(.{ .name = "cache_bench", .root_module = mod });
+
+    b.installArtifact(exe);
 
     const tmod = b.createModule(.{
         .root_source_file = b.path("tests/cache_bench_contract_test.zig"),
@@ -143,7 +123,8 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     tmod.addImport("c", cb_translator.mod);
-    configureTargetModule(b, tmod, core_include_dir, mem_lib, book_lib, miniz_lib, &test_sources);
+    tmod.addObject(engine_obj);
+    linkBackendLibs(tmod, mem_lib, book_lib, miniz_lib);
     const contract_tests = b.addTest(.{ .name = "test_cache_bench", .root_module = tmod });
     const run_test = b.addRunArtifact(contract_tests);
     const test_step = b.step("test", "Run the cache_bench contract tests");

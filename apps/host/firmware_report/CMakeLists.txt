@@ -28,12 +28,19 @@ else()
   set(FIRMWARE_REPORT_EXECUTABLE ${FIRMWARE_REPORT_TARGET_DIR}/debug/firmware_report)
 endif()
 
-add_library(firmware_report_c STATIC ${CMAKE_CURRENT_SOURCE_DIR}/src/firmware_report_cli.c)
-target_include_directories(
-  firmware_report_c PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src
-                            ${CMAKE_CURRENT_SOURCE_DIR}/../../../libs/ra8_core/inc
+find_program(ZIG_EXECUTABLE NAMES zig REQUIRED)
+set(FIRMWARE_REPORT_C_DIR ${CMAKE_CURRENT_BINARY_DIR}/zig-c-lib)
+set(FIRMWARE_REPORT_C_ARCHIVE ${FIRMWARE_REPORT_C_DIR}/lib/libfirmware_report_c.a)
+add_custom_command(
+  OUTPUT ${FIRMWARE_REPORT_C_ARCHIVE}
+  COMMAND ${ZIG_EXECUTABLE} build --prefix ${FIRMWARE_REPORT_C_DIR}
+  WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+  DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/firmware_report_cli.zig
+  BYPRODUCTS ${FIRMWARE_REPORT_C_ARCHIVE}
+  COMMENT "Building Zig firmware_report_c static archive"
+  VERBATIM
 )
-target_compile_options(firmware_report_c PRIVATE -Wall -Wextra -Werror)
+add_custom_target(firmware_report_c DEPENDS ${FIRMWARE_REPORT_C_ARCHIVE})
 
 add_custom_target(
   firmware_report_rust ALL
@@ -48,7 +55,7 @@ add_custom_target(
   firmware_report ALL
   COMMAND
     ${CMAKE_COMMAND} -E env CARGO_TARGET_DIR=${FIRMWARE_REPORT_TARGET_DIR}
-    FIRMWARE_REPORT_C_LIB_DIR=$<TARGET_FILE_DIR:firmware_report_c> ${CARGO_EXECUTABLE} build
+    FIRMWARE_REPORT_C_LIB_DIR=${FIRMWARE_REPORT_C_DIR}/lib ${CARGO_EXECUTABLE} build
     --locked --features
   command --bin firmware_report --manifest-path ${FIRMWARE_REPORT_RUST_DIR}/Cargo.toml
   BYPRODUCTS ${FIRMWARE_REPORT_EXECUTABLE}

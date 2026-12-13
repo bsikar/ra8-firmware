@@ -15,7 +15,7 @@
 //! carries; the reader's image path calls it from reflow_image.c.
 //!
 //! The Cocoa window backend is macOS-only; off Apple the build compiles the
-//! headless stub (src/ra8_viewer_view_stub.c), exactly the C-era split.
+//! headless stub (src/ra8_viewer_view_stub.zig), matching the C-era split.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
@@ -30,14 +30,6 @@ const first_party_flags = [_][]const u8{
     "-Wextra",          "-Werror",
     "-DRA8_OFF_TARGET", "-DMINIZ_NO_MALLOC",
     "-DMINIZ_NO_STDIO", "-DMINIZ_NO_TIME",
-};
-
-const third_party_flags = [_][]const u8{
-    "-std=gnu23",            "-Wall",
-    "-Wextra",               "-Werror",
-    "-Wno-unused-parameter", "-fno-strict-aliasing",
-    "-DRA8_OFF_TARGET",      "-DMINIZ_NO_MALLOC",
-    "-DMINIZ_NO_STDIO",      "-DMINIZ_NO_TIME",
 };
 
 fn addC(b: *std.Build, mod: *std.Build.Module, root: []const u8, files: []const []const u8, flags: []const []const u8) void {
@@ -141,7 +133,6 @@ fn addViewerTranslatorIncludes(
     t: Translator,
     target: std.Build.ResolvedTarget,
     optimize: std.builtin.OptimizeMode,
-    fonts_include_dir: std.Build.LazyPath,
 ) void {
     const book_lib = b.dependency("book", .{ .target = target, .optimize = optimize }).artifact("ra8_book");
     const comic_lib = b.dependency("comic", .{ .target = target, .optimize = optimize }).artifact("comic");
@@ -163,13 +154,16 @@ fn addViewerTranslatorIncludes(
     const unarch_dep = b.dependency("unarch", .{ .target = target, .optimize = optimize });
 
     t.addIncludePath(b.path("inc"));
-    t.addIncludePath(fonts_include_dir);
+    t.addIncludePath(b.path("../../apps/shared_libs/jof/seam_shim"));
     t.addIncludePath(fmt_lib.getEmittedIncludeTree());
     t.addIncludePath(unarch_dep.artifact("unarch_gzip").getEmittedIncludeTree());
     t.addIncludePath(unarch_dep.artifact("unarch_xz").getEmittedIncludeTree());
     t.addIncludePath(book_lib.getEmittedIncludeTree());
     t.addIncludePath(comic_lib.getEmittedIncludeTree());
     t.addIncludePath(epub_dep.artifact("ra8_epub").getEmittedIncludeTree());
+    t.addIncludePath(epub_dep.artifact("ra8_epub_miniz").getEmittedIncludeTree());
+    t.addIncludePath(unarch_dep.artifact("unarch_io").getEmittedIncludeTree());
+    t.addIncludePath(unarch_dep.artifact("unarch_tar").getEmittedIncludeTree());
     t.addIncludePath(xml_lib.getEmittedIncludeTree());
     t.addIncludePath(reflow_dep.artifact("ra8_reflow_parse").getEmittedIncludeTree());
     t.addIncludePath(longstrip_lib.getEmittedIncludeTree());
@@ -180,11 +174,62 @@ fn addViewerTranslatorIncludes(
     t.addIncludePath(jpeg_lib.getEmittedIncludeTree());
     t.addIncludePath(compress_dep.artifact("compress").getEmittedIncludeTree());
     t.addIncludePath(compress_dep.artifact("miniz_archive").getEmittedIncludeTree());
-    t.addIncludePath(b.path("../../apps/shared_libs/jof/seam_shim"));
     t.addIncludePath(if_lib.getEmittedIncludeTree());
     t.addIncludePath(io_lib.getEmittedIncludeTree());
     t.addIncludePath(mem_lib.getEmittedIncludeTree());
     t.addIncludePath(core_lib.getEmittedIncludeTree());
+}
+
+fn makeTranslator(
+    b: *std.Build,
+    wf: *std.Build.Step.WriteFile,
+    name: []const u8,
+    header_source: []const u8,
+    target: std.Build.ResolvedTarget,
+    optimize: std.builtin.OptimizeMode,
+    miniz_macros: bool,
+    extra_includes: []const []const u8,
+) Translator {
+    const hdr = wf.add(name, header_source);
+    const t: Translator = .init(b.dependency("translate_c", .{}), .{
+        .c_source_file = hdr,
+        .target = target,
+        .optimize = optimize,
+        .link_libc = true,
+        .default_init = true,
+    });
+    t.defineCMacro("RA8_OFF_TARGET", "1");
+    t.defineCMacro("static_assert", "_Static_assert");
+    t.defineCMacro("alignas", "_Alignas");
+    t.defineCMacro("alignof", "_Alignof");
+    t.defineCMacro("nullptr", "((void*)0)");
+    if (miniz_macros) {
+        t.defineCMacro("MINIZ_NO_MALLOC", "1");
+        t.defineCMacro("MINIZ_NO_STDIO", "1");
+        t.defineCMacro("MINIZ_NO_TIME", "1");
+    }
+    addViewerTranslatorIncludes(b, t, target, optimize);
+    for (extra_includes) |inc_path| t.addIncludePath(b.path(inc_path));
+    return t;
+}
+
+fn addZigObject(
+    b: *std.Build,
+    name: []const u8,
+    root_source_file: []const u8,
+    c_mod: *std.Build.Module,
+    target: std.Build.ResolvedTarget,
+    optimize: std.builtin.OptimizeMode,
+) *std.Build.Step.Compile {
+    const mod = b.createModule(.{
+        .root_source_file = b.path(root_source_file),
+        .target = target,
+        .optimize = optimize,
+        .sanitize_c = .off,
+    });
+    mod.link_libc = true;
+    mod.addImport("c", c_mod);
+    return b.addObject(.{ .name = name, .root_module = mod });
 }
 
 pub fn build(b: *std.Build) void {
@@ -193,21 +238,67 @@ pub fn build(b: *std.Build) void {
     // the C-era tool build did; an explicit -Doptimize still wins.
     const optimize = b.standardOptimizeOption(.{ .preferred_optimize_mode = .ReleaseFast });
 
-    // ---- rabook_viewer: C core + window backend ----
+    // ---- Translated C headers for the Zig viewer units ----
+    const wf_src = b.addWriteFiles();
+    const portable_hdr =
+        \\#include <stdalign.h>
+        \\#include <stdbool.h>
+        \\#include <stddef.h>
+        \\#include <stdint.h>
+        \\#include "book.h"
+        \\#include "comic.h"
+        \\#include "epub.h"
+        \\#include "jof.h"
+        \\extern const unsigned char g_ra8_font_literata_latin1[];
+        \\extern const unsigned int g_ra8_font_literata_latin1_len;
+        \\#include "longstrip.h"
+        \\#include "miniz.h"
+        \\#include "ra8_attributes.h"
+        \\#include "ra8_decomp_limits.h"
+        \\#include "ra8_err.h"
+        \\#include "ra8_fmt_io.h"
+        \\#include "ra8_gfx.h"
+        \\#include "ra8_img_arena.h"
+        \\#include "ra8_imgdec_name.h"
+        \\#include "ra8_io_stream.h"
+        \\#include "ra8_tile_cache.h"
+        \\#include "ra8_viewer_output_internal.h"
+        \\#include "ra8_viewer_reader.h"
+        \\#include "ra8_viewer_reader_internal.h"
+        \\#include "ra8_viewer_view.h"
+        \\#include "reflow.h"
+        \\#include "reflow_image.h"
+        \\
+    ;
+    const host_hdr = portable_hdr ++
+        \\#include <errno.h>
+        \\#include <fcntl.h>
+        \\#include <limits.h>
+        \\#include <sys/stat.h>
+        \\#include <time.h>
+        \\#include <unistd.h>
+        \\#include "ra8_arena.h"
+        \\#include "ra8_host.h"
+        \\#include "ra8_log.h"
+        \\
+    ;
+    const portable_t = makeTranslator(b, wf_src, "viewer_portable_c.h", portable_hdr, target, optimize, true, &.{"inc"});
+    const host_t = makeTranslator(b, wf_src, "viewer_host_c.h", host_hdr, target, optimize, true, &.{ "inc", "../../port/posix/inc" });
+
+    const obj_output = addZigObject(b, "ra8_viewer_output", "src/ra8_viewer_output.zig", portable_t.mod, target, optimize);
+    const obj_reader = addZigObject(b, "ra8_viewer_reader", "src/ra8_viewer_reader.zig", portable_t.mod, target, optimize);
+    const obj_comic = addZigObject(b, "ra8_viewer_comic", "src/ra8_viewer_comic.zig", portable_t.mod, target, optimize);
+    const obj_jof = addZigObject(b, "ra8_viewer_jof", "src/ra8_viewer_jof.zig", portable_t.mod, target, optimize);
+    const obj_reflow = addZigObject(b, "ra8_viewer_reflow", "src/ra8_viewer_reflow.zig", portable_t.mod, target, optimize);
+    const obj_view_stub = addZigObject(b, "ra8_viewer_view_stub", "src/ra8_viewer_view_stub.zig", portable_t.mod, target, optimize);
+    const obj_host_fd = addZigObject(b, "ra8_viewer_host_fd", "src/ra8_viewer_host_fd.zig", host_t.mod, target, optimize);
+    const obj_ppm = addZigObject(b, "ra8_viewer_ppm", "src/ra8_viewer_ppm.zig", host_t.mod, target, optimize);
+    const obj_main = addZigObject(b, "ra8_viewer_main", "src/main.zig", host_t.mod, target, optimize);
+
+    // ---- rabook_viewer: Zig core + window backend (ra8_posix linked via linkZigLibs) ----
     // Off Apple the headless stub supplies the identical C ABI and reports
-    // "no window" so main.c takes its existing headless branch; exactly one
+    // "no window" so main.zig takes its existing headless branch; exactly one
     // of the two backends is ever compiled.
-    const exe_sources = [_][]const u8{
-        "src/main.c",
-        "src/ra8_viewer_output.c",
-        "src/ra8_viewer_reader.c",
-        "src/ra8_viewer_host_fd.c",
-        "src/ra8_viewer_comic.c",
-        "src/ra8_viewer_jof.c",
-        "src/ra8_viewer_reflow.c",
-        "src/ra8_viewer_ppm.c",
-        "src/ra8_viewer_view_stub.c",
-    };
     const exe_mod = b.createModule(.{
         .target = target,
         .optimize = optimize,
@@ -218,7 +309,20 @@ pub fn build(b: *std.Build) void {
     exe_mod.addIncludePath(b.path("inc"));
     exe_mod.addIncludePath(b.path("../../port/posix/inc"));
     exe_mod.addIncludePath(b.path("../../port/posix/src"));
-    addC(b, exe_mod, ".", &exe_sources, &first_party_flags);
+    exe_mod.addObject(obj_main);
+    exe_mod.addObject(obj_output);
+    exe_mod.addObject(obj_reader);
+    exe_mod.addObject(obj_host_fd);
+    exe_mod.addObject(obj_comic);
+    exe_mod.addObject(obj_jof);
+    exe_mod.addObject(obj_reflow);
+    exe_mod.addObject(obj_ppm);
+    if (target.result.os.tag.isDarwin()) {
+        exe_mod.addCSourceFile(.{ .file = b.path("src/ra8_viewer_view.m"), .flags = &.{ "-fobjc-arc", "-DRA8_OFF_TARGET" } });
+        exe_mod.linkFramework("Cocoa", .{});
+    } else {
+        exe_mod.addObject(obj_view_stub);
+    }
     const exe = b.addExecutable(.{ .name = "rabook_viewer", .root_module = exe_mod });
     b.installArtifact(exe);
 
@@ -227,12 +331,30 @@ pub fn build(b: *std.Build) void {
         name: []const u8,
         root_source_file: []const u8,
         header_source: []const u8,
+        objs: []const *std.Build.Step.Compile,
         files: []const []const u8,
         extra_includes: []const []const u8,
         sanitize_c: bool = true,
         is_exe: bool = false,
         miniz_macros: bool = false,
     };
+
+    const host_reader_objs = [_]*std.Build.Step.Compile{
+        obj_reader,
+        obj_host_fd,
+        obj_comic,
+        obj_jof,
+        obj_reflow,
+        obj_ppm,
+    };
+    const portable_objs = [_]*std.Build.Step.Compile{
+        obj_reader,
+        obj_comic,
+        obj_jof,
+        obj_reflow,
+        obj_output,
+    };
+    const output_objs = [_]*std.Build.Step.Compile{obj_output};
 
     const units = [_]Unit{
         .{
@@ -249,14 +371,8 @@ pub fn build(b: *std.Build) void {
             \\#include "ra8_viewer_reader.h"
             \\
             ,
-            .files = &.{
-                "src/ra8_viewer_reader.c",
-                "src/ra8_viewer_host_fd.c",
-                "src/ra8_viewer_comic.c",
-                "src/ra8_viewer_jof.c",
-                "src/ra8_viewer_reflow.c",
-                "src/ra8_viewer_ppm.c",
-            },
+            .objs = &host_reader_objs,
+            .files = &.{},
             .extra_includes = &.{"inc"},
             .is_exe = true,
         },
@@ -275,14 +391,8 @@ pub fn build(b: *std.Build) void {
             \\#include "ra8_viewer_reader.h"
             \\
             ,
-            .files = &.{
-                "src/ra8_viewer_reader.c",
-                "src/ra8_viewer_host_fd.c",
-                "src/ra8_viewer_comic.c",
-                "src/ra8_viewer_jof.c",
-                "src/ra8_viewer_reflow.c",
-                "src/ra8_viewer_ppm.c",
-            },
+            .objs = &host_reader_objs,
+            .files = &.{},
             .extra_includes = &.{"inc"},
             .is_exe = true,
         },
@@ -303,9 +413,8 @@ pub fn build(b: *std.Build) void {
             \\#include "ra8_viewer_output_internal.h"
             \\
             ,
-            .files = &.{
-                "src/ra8_viewer_output.c",
-            },
+            .objs = &output_objs,
+            .files = &.{},
             .extra_includes = &.{ "inc", "../../port/posix/inc" },
         },
         .{
@@ -332,14 +441,8 @@ pub fn build(b: *std.Build) void {
             \\#include "reflow.h"
             \\
             ,
-            .files = &.{
-                "src/ra8_viewer_reader.c",
-                "src/ra8_viewer_host_fd.c",
-                "src/ra8_viewer_comic.c",
-                "src/ra8_viewer_jof.c",
-                "src/ra8_viewer_reflow.c",
-                "src/ra8_viewer_ppm.c",
-            },
+            .objs = &host_reader_objs,
+            .files = &.{},
             .extra_includes = &.{"inc"},
             .miniz_macros = true,
         },
@@ -365,13 +468,8 @@ pub fn build(b: *std.Build) void {
             \\#include "ra8_viewer_reader.h"
             \\
             ,
-            .files = &.{
-                "src/ra8_viewer_reader.c",
-                "src/ra8_viewer_comic.c",
-                "src/ra8_viewer_jof.c",
-                "src/ra8_viewer_reflow.c",
-                "src/ra8_viewer_output.c",
-            },
+            .objs = &portable_objs,
+            .files = &.{},
             .extra_includes = &.{"inc"},
             .sanitize_c = false,
             .is_exe = true,
@@ -383,26 +481,16 @@ pub fn build(b: *std.Build) void {
     const test_step = b.step("test", "Run the rabook_viewer unit tests");
     var test_exes: [units.len]*std.Build.Step.Compile = undefined;
     for (units, 0..) |unit, i| {
-        const hdr = wf_v.add(b.fmt("{s}_c.h", .{unit.name}), unit.header_source);
-        const t: Translator = .init(b.dependency("translate_c", .{}), .{
-            .c_source_file = hdr,
-            .target = target,
-            .optimize = optimize,
-            .link_libc = true,
-            .default_init = true,
-        });
-        t.defineCMacro("RA8_OFF_TARGET", "1");
-        t.defineCMacro("static_assert", "_Static_assert");
-        t.defineCMacro("alignas", "_Alignas");
-        t.defineCMacro("alignof", "_Alignof");
-        t.defineCMacro("nullptr", "((void*)0)");
-        if (unit.miniz_macros) {
-            t.defineCMacro("MINIZ_NO_MALLOC", "1");
-            t.defineCMacro("MINIZ_NO_STDIO", "1");
-            t.defineCMacro("MINIZ_NO_TIME", "1");
-        }
-        addViewerTranslatorIncludes(b, t, target, optimize, fonts_include_dir);
-        for (unit.extra_includes) |inc_path| t.addIncludePath(b.path(inc_path));
+        const t = makeTranslator(
+            b,
+            wf_v,
+            b.fmt("{s}_c.h", .{unit.name}),
+            unit.header_source,
+            target,
+            optimize,
+            unit.miniz_macros,
+            unit.extra_includes,
+        );
 
         const test_exe = if (std.mem.eql(u8, unit.name, "test_viewer_portable_arena")) blk: {
             const obj_mod = b.createModule(.{
@@ -425,10 +513,10 @@ pub fn build(b: *std.Build) void {
             });
             tmod.link_libc = true;
             tmod.addObject(test_obj);
-            linkZigLibs(b, tmod, target, optimize, fonts_include_dir);
+            for (unit.objs) |obj| tmod.addObject(obj);
+            linkZigLibs(b, tmod, target, optimize);
             for (unit.extra_includes) |inc_path| tmod.addIncludePath(b.path(inc_path));
-            addC(b, tmod, ".", unit.files, &first_party_flags);
-            tmod.linkLibrary(reader);
+            if (unit.files.len > 0) addC(b, tmod, ".", unit.files, &first_party_flags);
             break :blk b.addExecutable(.{ .name = unit.name, .root_module = tmod });
         } else blk: {
             const tmod = b.createModule(.{
@@ -439,10 +527,10 @@ pub fn build(b: *std.Build) void {
             });
             tmod.link_libc = true;
             tmod.addImport("c", t.mod);
-            linkZigLibs(b, tmod, target, optimize, fonts_include_dir);
+            for (unit.objs) |obj| tmod.addObject(obj);
+            linkZigLibs(b, tmod, target, optimize);
             for (unit.extra_includes) |inc_path| tmod.addIncludePath(b.path(inc_path));
-            addC(b, tmod, ".", unit.files, &first_party_flags);
-            tmod.linkLibrary(reader);
+            if (unit.files.len > 0) addC(b, tmod, ".", unit.files, &first_party_flags);
             break :blk if (unit.is_exe)
                 b.addExecutable(.{ .name = unit.name, .root_module = tmod })
             else
