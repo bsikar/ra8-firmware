@@ -2,49 +2,81 @@
   "version": "2.0.0",
   "tasks": [
     {
-      "type": "cmake",
-      "label": "RA8: build selected CMake target",
-      "command": "build",
-      "preset": "${command:cmake.activeBuildPresetName}",
-      "targets": [
-        "${command:cmake.launchTargetName}"
-      ],
-      "group": "build",
-      "problemMatcher": []
-    },
-    {
-      "label": "RA8: prepare selected firmware",
-      "dependsOrder": "sequence",
-      "dependsOn": [
-        "RA8: build selected CMake target"
-      ],
-      "problemMatcher": []
-    },
-    {
-      "label": "RA8: build emulator",
+      "label": "RA8: build firmware app (zig build arm)",
       "type": "shell",
-      "command": "/bin/bash",
+      "command": "zig",
       "args": [
-        "-p",
-        "${workspaceFolder}/scripts/dev/run_just.sh",
-        "tools::build_one",
-        "ra8_emulator"
+        "build",
+        "arm",
+        "-Dapp=${input:firmwareApp}"
       ],
       "options": {
         "cwd": "${workspaceFolder}"
+      },
+      "group": {
+        "kind": "build",
+        "isDefault": true
       },
       "problemMatcher": [
         "$gcc"
       ]
     },
     {
+      "label": "RA8: refresh compile_commands.json (zig build compile-db)",
+      "type": "shell",
+      "command": "zig",
+      "args": [
+        "build",
+        "compile-db"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "RA8: run Zig build-graph & migrated tests",
+      "type": "shell",
+      "command": "zig",
+      "args": [
+        "build",
+        "test"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "group": "test",
+      "problemMatcher": []
+    },
+    {
+      "label": "RA8: build emulator",
+      "type": "shell",
+      "command": "zig",
+      "args": [
+        "build",
+        "-Doptimize=ReleaseFast"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}/tools/ra8_emulator"
+      },
+      "problemMatcher": []
+    },
+    {
       "label": "RA8: prepare emulator session",
       "dependsOrder": "sequence",
       "dependsOn": [
-        "RA8: build selected CMake target",
+        "RA8: build firmware app (zig build arm)",
         "RA8: build emulator"
       ],
       "problemMatcher": []
+    }
+  ],
+  "inputs": [
+    {
+      "id": "firmwareApp",
+      "type": "promptString",
+      "description": "Firmware application name (zig build arm -Dapp=<name>)",
+      "default": "blink"
     }
   ]
 }

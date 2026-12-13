@@ -49,3 +49,6 @@ elf-parity cmake_dir zig_dir="zig-out/arm":
 # RA8FW-1456: self-test the ELF structural parity checker
 elf-parity-selftest:
     python3 scripts/checks/check_elf_parity.py --selftest
+# RA8FW-1503: reject new CMake files and non-shrinking CMake edits outside deletions
+cmake-freeze base="origin/dev" head="HEAD":
+    python3 scripts/checks/check_cmake_freeze.py --base "{{ base }}" --head "{{ head }}"

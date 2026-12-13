@@ -51,6 +51,7 @@ clean:
 ci_scripts:
     python3 ci/test_ci_config.py
     python3 scripts/checks/check_elf_parity.py --selftest
+    python3 scripts/checks/check_cmake_freeze.py --selftest
     python3 scripts/hil/hil_lane_guard.py validate
     python3 scripts/hil/test_hil_lane_guard.py
     python3 scripts/ci/test_main_build_partition.py
