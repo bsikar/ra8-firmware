@@ -32,8 +32,7 @@ endwhile()
 include("${_d}/cmake/ra8_add_app.cmake")
 
 ra8_add_app(
-  NAME compile_on_m33
-  CPU1_IMAGE
+  NAME compile_on_m33 CPU1_IMAGE
   STACK_BYTES 4096 AUX_SRCS src/cpu1_main.c
   DESCRIPTION "Dual-core M85 + M33: M33 runs the RABOOK1 emitter, M85 validates (#149b)"
 )
@@ -41,7 +40,9 @@ ra8_add_app(
 # The M85 image needs book_validate plus the header-only book.h inline
 # accessors. Link the migrated ra8_book archive directly rather than LIBS so
 # the standalone image keeps its explicit dependency set.
-_ra8_app_zig_library(ra8_book "${RA8_REPO_ROOT}/apps/shared_libs/book" _c0_book_archive _c0_book_stamp)
+_ra8_app_zig_library(
+  ra8_book "${RA8_REPO_ROOT}/apps/shared_libs/book" _c0_book_archive _c0_book_stamp
+)
 add_custom_target(compile_on_m33_zig_ra8_book DEPENDS "${_c0_book_stamp}")
 add_dependencies(compile_on_m33.elf compile_on_m33_zig_ra8_book)
 target_link_libraries(compile_on_m33.elf PRIVATE "${_c0_book_archive}" gcc)
@@ -65,7 +66,8 @@ ra8_add_cpu1_image(
   NAME compile_on_m33_cpu1
   SOURCES src/cpu1_main.c
   INCLUDES ${RA8_REPO_ROOT}/apps/shared_libs/book/inc
-           ${RA8_REPO_ROOT}/soc/ra8/inc ${RA8_REPO_ROOT}/libs/ra8_hal/inc
+           ${RA8_REPO_ROOT}/soc/ra8/inc
+           ${RA8_REPO_ROOT}/libs/ra8_hal/inc
            ${RA8_REPO_ROOT}/apps/shared_libs/rabook_compile/inc
            ${RA8_REPO_ROOT}/apps/shared_libs/epub/inc
            ${RA8_REPO_ROOT}/apps/shared_libs/epub/src
@@ -153,15 +155,21 @@ if(TARGET compile_on_m33_cpu1.elf)
 
   ra8_zig_archive_for_cpu(
     _c1_core_archive
-    LIB ra8_core
-    CPU cortex_m33
-    FLOAT hard
+    LIB
+    ra8_core
+    CPU
+    cortex_m33
+    FLOAT
+    hard
   )
   ra8_zig_archive_for_cpu(
     _c1_hal_archive
-    LIB ra8_hal
-    CPU cortex_m33
-    FLOAT hard
+    LIB
+    ra8_hal
+    CPU
+    cortex_m33
+    FLOAT
+    hard
   )
   add_custom_target(compile_on_m33_cpu1_zig_ra8_hal DEPENDS "${_c1_hal_archive}")
   add_dependencies(compile_on_m33_cpu1.elf compile_on_m33_cpu1_zig_ra8_hal)
@@ -188,14 +196,18 @@ if(TARGET compile_on_m33_cpu1.elf)
   set_property(
     TARGET compile_on_m33_cpu1.elf
     APPEND
-    PROPERTY LINK_DEPENDS "${_c1_rabook_archive}" "${_c1_xml_archive}" "${_c1_epub_archive}" "${_c1_core_archive}" "${_c1_hal_archive}"
+    PROPERTY LINK_DEPENDS
+             "${_c1_rabook_archive}"
+             "${_c1_xml_archive}"
+             "${_c1_epub_archive}"
+             "${_c1_core_archive}"
+             "${_c1_hal_archive}"
   )
   # Still plain target_sources(): vendored miniz.c only (SOUP, deliberately
   # outside the first-party bar). Every first-party TU on this image now goes
   # through the opt-in above, so the escape inventory holds no rows for it.
   target_sources(
-    compile_on_m33_cpu1.elf
-    PRIVATE ${RA8_REPO_ROOT}/apps/shared_libs/third_party/miniz/miniz.c
+    compile_on_m33_cpu1.elf PRIVATE ${RA8_REPO_ROOT}/apps/shared_libs/third_party/miniz/miniz.c
   )
   # MINIZ_NO_STDIO/NO_TIME on EVERY TU that includes miniz.h (miniz.c + epub)
   # so the header ABI matches and miniz.c's fopen/utime file path (absent on
