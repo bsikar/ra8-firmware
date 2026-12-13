@@ -9,7 +9,7 @@
         .entry_language = .zig,
         .shared_sources = .{},
         .linker_script = "linker_script_cpu1.ld",
-        .zig_libraries = .{"ra8_gfx"},
+        .zig_libraries = .{ "ra8_hal", "ra8_gfx" },
         .extra_include_dirs = .{
             "apps/shared_libs/book/inc",
             "libs/ra8_gfx/inc",

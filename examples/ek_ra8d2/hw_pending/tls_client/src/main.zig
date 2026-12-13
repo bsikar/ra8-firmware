@@ -115,7 +115,7 @@ extern fn mbedtls_platform_set_calloc_free(
     free_func: *const fn (?*anyopaque) callconv(.c) void,
 ) callconv(.c) c_int;
 
-extern fn tx_kernel_enter() callconv(.c) noreturn;
+extern fn _tx_initialize_kernel_enter() callconv(.c) noreturn;
 extern fn _txe_byte_pool_create(pool: *TX_BYTE_POOL, name: [*:0]u8, start: *anyopaque, size: u32, cb_size: u32) callconv(.c) u32;
 extern fn _txe_byte_allocate(pool: *TX_BYTE_POOL, ptr: *?*anyopaque, size: u32, wait_opt: u32) callconv(.c) u32;
 extern fn _txe_byte_release(ptr: ?*anyopaque) callconv(.c) u32;
@@ -444,5 +444,5 @@ pub export fn main() callconv(.c) void {
     demoSetupOrHalt();
     ra8_isr_globals_enable();
     demoPrint("[tls] booting ThreadX + NetX Duo + ra8_tls...\r\n");
-    tx_kernel_enter();
+    _tx_initialize_kernel_enter();
 }

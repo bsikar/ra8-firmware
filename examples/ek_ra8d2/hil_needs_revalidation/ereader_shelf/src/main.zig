@@ -50,8 +50,8 @@ const k_sh_display_cfg: sh.DisplayCfg = .{
 var s_display: ?*anyopaque = null;
 const k_msg_fail = "ereader-shelf: FAIL init\r\n";
 
-extern fn sh_library_count() callconv(.c) u16;
-extern fn sh_library_get(idx: u16) callconv(.c) ?*const sh.LibraryBook;
+extern const k_library_count: u16;
+extern const k_library: [sh.k_sh_max_books]sh.LibraryBook;
 
 extern fn ra8_board_uart_console_write(buf: [*]const u8, len: usize) callconv(.c) u32;
 extern fn ra8_board_bringup(cfg: *const sh.Ra8BoardBringupCfg, out: *sh.Ra8BoardBringupOut) callconv(.c) u32;
@@ -159,10 +159,10 @@ fn shPanicHalt() noreturn {
 
 fn shSeedBaked() void {
     sh.g_sh.book_count = 0;
-    const total = sh_library_count();
+    const total = k_library_count;
     var i: u16 = 0;
     while (i < total and sh.g_sh.book_count < sh.k_sh_max_books) : (i += 1) {
-        const lb = sh_library_get(i) orelse continue;
+        const lb = &k_library[i];
         const e = &sh.g_sh.entry[sh.g_sh.book_count];
         e.from_sd = false;
         e.blob = lb.blob;

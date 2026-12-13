@@ -39,8 +39,11 @@ pub fn zigMain(
             });
         module.addImport(import.name, imp_mod);
     }
+    if (std.mem.endsWith(u8, root, "font_fixture.zig")) {
+        module.addAnonymousImport("ahem_ttf", .{ .root_source_file = b.path("tests/fixtures/ahem.ttf") });
+    }
     const object = b.addObject(.{
-        .name = b.fmt("{s}_main", .{app.name}),
+        .name = b.fmt("{s}_{s}", .{ app.name, std.fs.path.stem(root) }),
         .root_module = module,
     });
     return object.getEmittedBin();
@@ -98,4 +101,3 @@ pub fn zigNscObject(
     });
     return object.getEmittedBin();
 }
-
