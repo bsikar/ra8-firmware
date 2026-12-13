@@ -45,6 +45,7 @@ test "the apps in the table with a Zig main are these eighteen, in this order" {
         "threadx_fpu_context",
         "rpc_ring_dualcore",
         "ereader_m33",
+        "ota_ab_orchestration",
     };
     var zig_mains: usize = 0;
     for (sources.cross_apps) |app| {

@@ -151,6 +151,7 @@ pub const apps = [_]CrossApp{
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{ "ra8_board_ek_ra8d2", "ra8_ota" },
         .zig_libraries = &.{},
+        .zig_main = "src/main.zig",
         .stack_bytes = 3072,
         .sram_text = &.{"ra8_flash.c"},
     },
