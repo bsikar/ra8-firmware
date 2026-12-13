@@ -193,7 +193,6 @@ const common_suites = [_]SuiteSpec{
         .extra_sources = &.{
             "../examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_reader.zig",
             "../examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_translate.zig",
-            "../examples/ek_ra8d2/hw_pending/ereader_manga/fixtures/mg_page_fixture.zig",
         },
         .extra_include_dirs = &.{"../examples/ek_ra8d2/hw_pending/ereader_manga/inc"},
     },
@@ -223,7 +222,6 @@ const common_suites = [_]SuiteSpec{
             "../examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_reader.zig",
             "../examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_translate.zig",
             "../examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_translate_fixture.zig",
-            "../examples/ek_ra8d2/hw_pending/ereader_manga/fixtures/mg_page_fixture.zig",
         },
         .extra_include_dirs = &.{"../examples/ek_ra8d2/hw_pending/ereader_manga/inc"},
     },
