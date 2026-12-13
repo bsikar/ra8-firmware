@@ -41,3 +41,11 @@ atlas-parity:
 # queued as follow-up slices.
 regen-drift:
     bash scripts/checks/check_regen_drift.sh
+
+# RA8FW-1456: per-app ELF structural parity check (Zig vs CMake)
+elf-parity cmake_dir zig_dir="zig-out/arm":
+    python3 scripts/checks/check_elf_parity.py --cmake-dir "{{ cmake_dir }}" --zig-dir "{{ zig_dir }}"
+
+# RA8FW-1456: self-test the ELF structural parity checker
+elf-parity-selftest:
+    python3 scripts/checks/check_elf_parity.py --selftest
