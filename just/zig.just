@@ -54,6 +54,7 @@ default:
     @echo "  just zig::checks               Run native Zig build, file-size, freestanding, and path checks"
     @echo "  just zig::stack-usage          Enforce STACK_BYTES budgets across .su files"
     @echo "  just zig::app-sizes            Print ELF text/data/bss size report"
+    @echo "  just zig::dfu-tool             Verify native Zig DFU sign/encrypt/stage tool"
     @echo "  just zig::clean             Remove this graph's build outputs"
     @echo ""
     @echo "The CMake path is unchanged: just tests::build, just apps::build,"
@@ -186,6 +187,9 @@ stack-usage: _zig
 # Emit ELF text/data/bss size report natively (RA8FW-1495).
 app-sizes: _zig
     "${RA8_ZIG}" build app-sizes
+# Verify native Zig DFU tool (RA8FW-1492).
+dfu-tool: _zig
+    "${RA8_ZIG}" build dfu-tool
 
 # Remove this graph's own build outputs; no CMake tree is touched
 clean:
