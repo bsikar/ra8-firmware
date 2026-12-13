@@ -142,6 +142,7 @@
         "net",
         "wireless",
         "usb",
+        "graphics",
         "zig_host",
     },
 }
