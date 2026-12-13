@@ -180,7 +180,6 @@ file(GLOB_RECURSE RA8_NSC_SOURCES CONFIGURE_DEPENDS ${FW_ROOT}/libs/ra8_nsc/src/
 # sources here; the unchanged C suite still covers it via the public header.
 file(GLOB_RECURSE EPUB_C_SOURCES CONFIGURE_DEPENDS ${FW_ROOT}/apps/shared_libs/epub/src/*.c)
 set(EPUB_CPP_SOURCES "")
-file(GLOB_RECURSE COMIC_SOURCES CONFIGURE_DEPENDS ${FW_ROOT}/apps/shared_libs/comic/src/*.c)
 # unarch is the Zig archives now (RA8FW-1204/1205): tar / gzip / io / xz_pool
 # C is gone and the app path links libunarch_*.a. RA8FW-1205 deleted the xz
 # wrapper too; the glob below finds only the test-fixture accessor stub, which

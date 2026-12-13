@@ -59,6 +59,7 @@ target_link_libraries(
          ra8_zig::ra8_camera_io
          ra8_zig::ra8_xml
          ra8_zig::ra8_xml_reader
+         ra8_zig::comic
          ${_ra8_epub_archives}
          ra8_zig::ra8_net_policy
          ra8_zig::ra8_reflow_parse
@@ -108,6 +109,7 @@ link_libraries(
   # archives ride the directory scope beside the other hal-facing archives:
   # callers first, callees after (ra8_fs before its epub_fs bridge, open and
   # chapter before the miniz plumbing and XML shim they reach).
+  ra8_zig::comic
   ${_ra8_epub_archives}
   ra8_zig::ra8_usb_pal
   ra8_zig::ra8_keyboard
