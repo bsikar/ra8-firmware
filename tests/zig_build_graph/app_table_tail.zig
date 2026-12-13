@@ -254,6 +254,7 @@ pub const apps = [_]CrossApp{
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{ "ra8_cache_store", "ra8_board_ek_ra8d2" },
         .zig_libraries = &.{},
+        .zig_main = "src/main.zig",
         .uses = &.{"levelx_standalone"},
     },
     .{

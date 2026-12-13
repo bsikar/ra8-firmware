@@ -23,8 +23,10 @@ test "an app with a Zig main has no main.c in its C set" {
 
 test "the apps in the table with a Zig main are these eighteen, in this order" {
     const expected = [_][]const u8{
+        "tz_nsc_cgc_usb",
         "ra8_io_swap_demo",
         "cpu1_pingpong_ipc",
+        "power_profiler",
         "threadx_cpu1",
         "npu_vela_conv",
         "txm_manager_cpu1",
@@ -49,6 +51,7 @@ test "the apps in the table with a Zig main are these eighteen, in this order" {
         "ota_ab_orchestration",
         "usb_printer_vendor",
         "tz_threadx_demo",
+        "ra8_cache_store_demo",
     };
     var zig_mains: usize = 0;
     for (sources.cross_apps) |app| {

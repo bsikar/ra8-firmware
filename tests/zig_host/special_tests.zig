@@ -354,10 +354,15 @@ fn wireStorageSpecialSuites(b: *std.Build, ctx: SpecialContext) usize {
         mod.addIncludePath(b.path("../libs/ra8_cache_store/src"));
         mod.addIncludePath(levelx.path("common/inc"));
         mod.addCSourceFile(.{ .file = b.path("misc/src/test_cache_store_demo.c"), .flags = lx_test_flags });
-        mod.addCSourceFile(.{ .file = b.path(b.fmt("{s}/src/cache_store_demo.c", .{demo_dir})), .flags = lx_test_flags });
-        mod.addCSourceFile(.{ .file = b.path(b.fmt("{s}/src/lx_nor_ram.c", .{demo_dir})), .flags = lx_test_flags });
+        const demo_zig_mod = b.createModule(.{
+            .root_source_file = b.path(b.fmt("{s}/src/cache_store_demo.zig", .{demo_dir})),
+            .target = ctx.target,
+            .optimize = ctx.c_optimize,
+        });
+        const demo_zig_obj = b.addObject(.{ .name = "cache_store_demo_zig", .root_module = demo_zig_mod });
         const exe = b.addExecutable(.{ .name = "test_cache_store_demo", .root_module = mod });
         exe.root_module.linkLibrary(lx_fs_be_lib);
+        exe.root_module.addObject(demo_zig_obj);
         exe.root_module.linkLibrary(lx_lib);
         exe.root_module.linkLibrary(ctx.bundle.zig_archives.cache_store);
         ctx.bundle.attach(exe, ctx.target);
