@@ -100,24 +100,23 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     }).artifact("ra8_core_zig").getEmittedIncludeTree();
 
-    // C support static library (PIC, without Zig UBSan runtime so rustc can link it).
+    const io_internal_h = translateHeaders(b, target, optimize, core_include_dir, "firmware_pipeline_io_c.h",
+        \\#include <stddef.h>
+        \\#include <stdint.h>
+        \\#include "firmware_pipeline_io_internal.h"
+        \\
+    );
+
+    // Host CLI + IO support static library (PIC, without Zig UBSan runtime so rustc can link it).
     const c_mod = b.createModule(.{
+        .root_source_file = b.path("src/c_support_root.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,
         .sanitize_c = .off,
     });
     c_mod.link_libc = true;
-    c_mod.addIncludePath(b.path("src"));
-    c_mod.addIncludePath(core_include_dir);
-    c_mod.addCSourceFiles(.{
-        .root = b.path("src"),
-        .files = &.{
-            "firmware_pipeline_cli.c",
-            "firmware_pipeline_io.c",
-        },
-        .flags = &first_party_flags,
-    });
+    c_mod.addImport("io_c", io_internal_h);
     const c_lib = b.addLibrary(.{
         .name = "firmware_pipeline_c",
         .linkage = .static,
@@ -186,18 +185,8 @@ pub fn build(b: *std.Build) void {
         \\#include "firmware_pipeline_io_internal.h"
         \\
     ));
-    zig_main_mod.addIncludePath(b.path("inc"));
-    zig_main_mod.addIncludePath(b.path("src"));
-    zig_main_mod.addIncludePath(core_include_dir);
     zig_main_mod.addObjectFile(zig_lib.getEmittedBin());
-    zig_main_mod.addCSourceFiles(.{
-        .root = b.path("src"),
-        .files = &.{
-            "firmware_pipeline_cli.c",
-            "firmware_pipeline_io.c",
-        },
-        .flags = &first_party_flags,
-    });
+    zig_main_mod.linkLibrary(c_lib);
     zig_main_mod.addObjectFile(rust_archive);
     linkRustRuntimeLibs(target, zig_main_mod);
     const zig_main_exe = b.addExecutable(.{
@@ -279,13 +268,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
         });
         cli_mod.addImport("c", cli_t.mod);
-        cli_mod.addIncludePath(b.path("src"));
-        cli_mod.addIncludePath(core_include_dir);
-        cli_mod.addCSourceFiles(.{
-            .root = b.path("src"),
-            .files = &.{"firmware_pipeline_cli.c"},
-            .flags = &first_party_flags,
-        });
+        cli_mod.linkLibrary(c_lib);
         const cli_exe = b.addTest(.{
             .name = "test_firmware_pipeline_cli",
             .root_module = cli_mod,
@@ -326,13 +309,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
         });
         io_mod.addImport("c", io_t.mod);
-        io_mod.addIncludePath(b.path("src"));
-        io_mod.addIncludePath(core_include_dir);
-        io_mod.addCSourceFiles(.{
-            .root = b.path("src"),
-            .files = &.{"firmware_pipeline_io.c"},
-            .flags = &first_party_flags,
-        });
+        io_mod.linkLibrary(c_lib);
         const io_exe = b.addTest(.{
             .name = "test_firmware_pipeline_io",
             .root_module = io_mod,

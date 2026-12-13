@@ -154,29 +154,67 @@ pub fn build(b: *std.Build) void {
         .rabook_compile_fixture_lib = rabook_dep.artifact("rabook_compile_fixture"),
     };
 
-    const tool_sources = [_][]const u8{
-        "src/main.c",
-        "src/ra8_fmt_host_fd.c",
-        "src/ra8_fmt_host_spool.c",
-        "src/ra8_fmt_portable_convert.c",
-        "src/ra8_fmt_portable_verify.c",
-        "src/ra8_fmt_portable_main.c",
-    };
+    const wf_tool = b.addWriteFiles();
+    const tool_hdr = wf_tool.add("rabook_imagepack_c.h",
+        \\#include <errno.h>
+        \\#include <fcntl.h>
+        \\#include <limits.h>
+        \\#include <stdbool.h>
+        \\#include <stddef.h>
+        \\#include <stdint.h>
+        \\#include <string.h>
+        \\#include <sys/stat.h>
+        \\#include <sys/types.h>
+        \\#include <unistd.h>
+        \\#include "ra8_arena.h"
+        \\#include "ra8_attributes.h"
+        \\#include "ra8_fmt_host_fd_internal.h"
+        \\#include "ra8_fmt_host_spool_internal.h"
+        \\#include "ra8_fmt_portable_main_internal.h"
+        \\#include "ra8_fmt_stream.h"
+        \\#include "ra8_log.h"
+        \\
+    );
+    const t_tool: Translator = .init(b.dependency("translate_c", .{}), .{
+        .c_source_file = tool_hdr,
+        .target = target,
+        .optimize = optimize,
+        .link_libc = true,
+        .default_init = true,
+    });
+    t_tool.defineCMacro("RA8_OFF_TARGET", "1");
+    t_tool.defineCMacro("_POSIX_C_SOURCE", "200809L");
+    t_tool.defineCMacro("static_assert", "_Static_assert");
+    t_tool.defineCMacro("alignas", "_Alignas");
+    t_tool.defineCMacro("alignof", "_Alignof");
+    t_tool.defineCMacro("nullptr", "((void*)0)");
+    addEngineTranslatorIncludes(b, t_tool, deps, false, false);
 
     // Production CLI binary enforces zero allocator/mmap symbols via
     // check_production_surface.sh, so disable C-UBSan on `mod` alone (avoiding
     // libubsan_rt's malloc/free/munmap in debug builds) while test_exes keep
     // default C sanitization.
     const mod = b.createModule(.{
+        .root_source_file = b.path("src/main.zig"),
         .target = target,
         .optimize = optimize,
         .sanitize_c = .off,
     });
     mod.link_libc = true;
+    mod.addImport("c", t_tool.mod);
     linkEngineDeps(b, mod, deps, true, false, false, false);
-    addC(b, mod, ".", &tool_sources, &first_party_flags);
     const exe = b.addExecutable(.{ .name = "rabook_imagepack", .root_module = mod });
     b.installArtifact(exe);
+
+    const host_fd_mod = b.createModule(.{
+        .root_source_file = b.path("src/ra8_fmt_host_fd.zig"),
+        .target = target,
+        .optimize = optimize,
+        .sanitize_c = .off,
+    });
+    host_fd_mod.link_libc = true;
+    host_fd_mod.addImport("c", t_tool.mod);
+    const host_fd_obj = b.addObject(.{ .name = "ra8_fmt_host_fd", .root_module = host_fd_mod });
 
     // ---- unit targets (the C-era add_test set) ----
     const Unit = struct {
@@ -265,7 +303,7 @@ pub fn build(b: *std.Build) void {
         name: []const u8,
         root_source_file: []const u8,
         header_source: []const u8,
-        c_files: []const []const u8 = &.{},
+        with_host_fd: bool = false,
         webp: bool,
         with_support_inc: bool = false,
         rabook: bool = false,
@@ -306,7 +344,7 @@ pub fn build(b: *std.Build) void {
             \\#include "ra8_fmt_host_fd_internal.h"
             \\
             ,
-            .c_files = &.{"src/ra8_fmt_host_fd.c"},
+            .with_host_fd = true,
             .webp = false,
             .posix_2008 = true,
         },
@@ -323,7 +361,7 @@ pub fn build(b: *std.Build) void {
             \\#include "ra8_fmt_stream.h"
             \\
             ,
-            .c_files = &.{"src/ra8_fmt_host_fd.c"},
+            .with_host_fd = true,
             .webp = true,
             .with_test_png = true,
         },
@@ -450,7 +488,7 @@ pub fn build(b: *std.Build) void {
         tmod.addImport("c", t.mod);
         linkEngineDeps(b, tmod, deps, zunit.webp, false, false, zunit.rabook);
         if (zunit.with_support_inc) tmod.addIncludePath(b.path(support_inc));
-        if (zunit.c_files.len > 0) addC(b, tmod, ".", zunit.c_files, &first_party_flags);
+        if (zunit.with_host_fd) tmod.addObject(host_fd_obj);
 
         const artifact = if (zunit.is_exe)
             b.addExecutable(.{ .name = zunit.name, .root_module = tmod })

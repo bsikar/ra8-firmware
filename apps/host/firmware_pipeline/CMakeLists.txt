@@ -26,15 +26,18 @@ set(PIPELINE_ZIG_LIBRARY ${PIPELINE_ZIG_PREFIX}/lib/libfirmware_pipeline_zig.a)
 set(PIPELINE_RUST_MAIN_EXECUTABLE ${PIPELINE_RUST_TARGET}/debug/firmware_pipeline_rust_main)
 set(PIPELINE_ZIG_MAIN_EXECUTABLE ${PIPELINE_ZIG_PREFIX}/bin/firmware_pipeline_zig_main)
 
-add_library(
-  firmware_pipeline_c STATIC ${CMAKE_CURRENT_SOURCE_DIR}/src/firmware_pipeline_cli.c
-                             ${CMAKE_CURRENT_SOURCE_DIR}/src/firmware_pipeline_io.c
+set(PIPELINE_C_ARCHIVE ${PIPELINE_ZIG_PREFIX}/lib/libfirmware_pipeline_c.a)
+add_custom_command(
+  OUTPUT ${PIPELINE_C_ARCHIVE}
+  COMMAND ${ZIG_EXECUTABLE} build --prefix ${PIPELINE_ZIG_PREFIX}
+  WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+  DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/firmware_pipeline_cli.zig
+          ${CMAKE_CURRENT_SOURCE_DIR}/src/firmware_pipeline_io.zig
+  BYPRODUCTS ${PIPELINE_C_ARCHIVE}
+  COMMENT "Building Zig firmware_pipeline_c static archive"
+  VERBATIM
 )
-target_include_directories(
-  firmware_pipeline_c PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src
-                              ${CMAKE_CURRENT_SOURCE_DIR}/../../../libs/ra8_core/inc
-)
-target_compile_options(firmware_pipeline_c PRIVATE -Wall -Wextra -Werror)
+add_custom_target(firmware_pipeline_c DEPENDS ${PIPELINE_C_ARCHIVE})
 
 add_custom_target(
   firmware_pipeline_rust ALL
@@ -58,7 +61,7 @@ add_custom_target(
   firmware_pipeline_rust_main ALL
   COMMAND
     ${CMAKE_COMMAND} -E env CARGO_TARGET_DIR=${PIPELINE_RUST_TARGET}
-    FIRMWARE_PIPELINE_C_LIB_DIR=$<TARGET_FILE_DIR:firmware_pipeline_c>
+    FIRMWARE_PIPELINE_C_LIB_DIR=${PIPELINE_ZIG_PREFIX}/lib
     FIRMWARE_PIPELINE_ZIG_LIB_DIR=${PIPELINE_ZIG_PREFIX}/lib ${CARGO_EXECUTABLE} build --locked
     --features
   command --bin firmware_pipeline_rust_main --manifest-path ${PIPELINE_RUST_DIR}/Cargo.toml

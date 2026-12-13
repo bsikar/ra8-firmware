@@ -85,36 +85,6 @@ pub fn build(b: *std.Build) void {
         }).artifact("ra8_arch"),
     };
 
-    const app_mod = b.createModule(.{
-        .target = target,
-        .optimize = optimize,
-    });
-    configureCommonModule(b, app_mod, deps);
-    app_mod.addCSourceFiles(.{
-        .root = b.path("src"),
-        .files = &.{
-            "main.c",
-            "alphabet_soup.c",
-            "alphabet_soup_cli.c",
-        },
-        .flags = &first_party_flags,
-    });
-    const exe = b.addExecutable(.{
-        .name = "alphabet_soup",
-        .root_module = app_mod,
-    });
-    exe.link_gc_sections = true;
-    b.installArtifact(exe);
-
-    b.step(
-        "verify-host-artifact",
-        "Check the emitted binary architecture, deployment target, and system linkage",
-    ).dependOn(ra8_build.addVerifyHostArtifactStep(b, exe));
-
-    const run_app = b.addRunArtifact(exe);
-    run_app.addPassthruArgs();
-    b.step("run", "Run the alphabet_soup word-search solver").dependOn(&run_app.step);
-
     const soup_hdr = b.addWriteFiles().add("alphabet_soup_test_c.h",
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -126,6 +96,7 @@ pub fn build(b: *std.Build) void {
         \\#include "fw_if_fs.h"
         \\#include "fw_if_fs_posix.h"
         \\#include "fw_if_fs_types.h"
+        \\#include "ra8_host.h"
         \\#include "ra8_err.h"
         \\#include "ra8_io_stream.h"
         \\#include "ra8_io_stream_posix.h"
@@ -152,6 +123,43 @@ pub fn build(b: *std.Build) void {
     soup_translator.addIncludePath(deps.mem_lib.getEmittedIncludeTree());
     soup_translator.addIncludePath(deps.core_lib.getEmittedIncludeTree());
 
+    const soup_lib_mod = b.createModule(.{
+        .root_source_file = b.path("src/soup_root.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    soup_lib_mod.addImport("c", soup_translator.mod);
+    configureCommonModule(b, soup_lib_mod, deps);
+    const soup_lib = b.addLibrary(.{
+        .name = "alphabet_soup_zig",
+        .linkage = .static,
+        .root_module = soup_lib_mod,
+    });
+
+    const app_mod = b.createModule(.{
+        .root_source_file = b.path("src/main.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    app_mod.addImport("c", soup_translator.mod);
+    configureCommonModule(b, app_mod, deps);
+    app_mod.linkLibrary(soup_lib);
+    const exe = b.addExecutable(.{
+        .name = "alphabet_soup",
+        .root_module = app_mod,
+    });
+    exe.link_gc_sections = true;
+    b.installArtifact(exe);
+
+    b.step(
+        "verify-host-artifact",
+        "Check the emitted binary architecture, deployment target, and system linkage",
+    ).dependOn(ra8_build.addVerifyHostArtifactStep(b, exe));
+
+    const run_app = b.addRunArtifact(exe);
+    run_app.addPassthruArgs();
+    b.step("run", "Run the alphabet_soup word-search solver").dependOn(&run_app.step);
+
     const test_mod = b.createModule(.{
         .root_source_file = b.path("tests/alphabet_soup_test.zig"),
         .target = target,
@@ -159,14 +167,7 @@ pub fn build(b: *std.Build) void {
     });
     test_mod.addImport("c", soup_translator.mod);
     configureCommonModule(b, test_mod, deps);
-    test_mod.addCSourceFiles(.{
-        .root = b.path("."),
-        .files = &.{
-            "src/alphabet_soup.c",
-            "src/alphabet_soup_cli.c",
-        },
-        .flags = &first_party_flags,
-    });
+    test_mod.linkLibrary(soup_lib);
     const unit_tests = b.addTest(.{
         .name = "test_alphabet_soup",
         .root_module = test_mod,
