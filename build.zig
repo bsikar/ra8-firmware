@@ -97,6 +97,7 @@ pub const emu_hil_tools = @import("tests/zig_build_graph/emu_hil_tools.zig");
 pub const host_tools = @import("tests/zig_build_graph/host_tools.zig");
 pub const host_tests = @import("tests/zig_build_graph/host_tests.zig");
 pub const build_checks = @import("tests/zig_build_graph/build_checks.zig");
+pub const size_gates = @import("tests/zig_build_graph/size_gates.zig");
 
 /// One member of the migrated-library slice: the Zig archive, its public C
 /// header directory, and the C suite CMake links against that archive today.
@@ -529,6 +530,9 @@ pub fn build(b: *std.Build) void {
     const emit_app_zon = b.option(bool, "emit-app-zon", "Emit app.zon manifests for all CMakeLists apps under zig-out/app_zon/") orelse false;
     const checks_step = b.step("checks", build_checks.step_description);
     build_checks.add(b, checks_step, zig_test_step, target, optimize);
+    const su_step = b.step("stack-usage", size_gates.stack_usage_desc);
+    const sz_step = b.step("app-sizes", size_gates.app_sizes_desc);
+    size_gates.add(b, su_step, sz_step, zig_test_step, target, optimize);
     const shapes_step = b.step("shapes", app_shapes.step_description);
     const shape_summary = app_shapes.add(b, shapes_step, test_step, emit_app_zon);
 

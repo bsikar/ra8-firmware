@@ -52,6 +52,8 @@ default:
     @echo "  just zig::host-tests          Run the full host C/C++/fuzz test suite via tests/build.zig"
     @echo "  just zig::txm-module-check     Build Zig module probes via C, check relocations"
     @echo "  just zig::checks               Run native Zig build, file-size, freestanding, and path checks"
+    @echo "  just zig::stack-usage          Enforce STACK_BYTES budgets across .su files"
+    @echo "  just zig::app-sizes            Print ELF text/data/bss size report"
     @echo "  just zig::clean             Remove this graph's build outputs"
     @echo ""
     @echo "The CMake path is unchanged: just tests::build, just apps::build,"
@@ -177,6 +179,13 @@ host-tests: _zig
 # Run native Zig build checks (RA8FW-1497).
 checks: _zig
     "${RA8_ZIG}" build checks
+# Enforce STACK_BYTES budgets natively (RA8FW-1494).
+stack-usage: _zig
+    "${RA8_ZIG}" build stack-usage
+
+# Emit ELF text/data/bss size report natively (RA8FW-1495).
+app-sizes: _zig
+    "${RA8_ZIG}" build app-sizes
 
 # Remove this graph's own build outputs; no CMake tree is touched
 clean:
