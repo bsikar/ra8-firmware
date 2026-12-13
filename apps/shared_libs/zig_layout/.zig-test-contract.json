@@ -1,0 +1,12 @@
+{
+  "test_roots": [
+    "src/root.zig",
+    "tests/layout_test.zig"
+  ],
+  "covered_sources": [
+    "src/root.zig",
+    "src/arena.zig",
+    "tests/layout_test.zig"
+  ],
+  "minimum_tests": 1
+}
