@@ -32,7 +32,16 @@
 #include "ra8_err.h"
 #include "unarch_io.h"
 #include "unarch_xz.h"
-#include "unarch_xz_fixture.h"
+extern const uint8_t  k_fx_xz_crc64_4k[];
+extern const uint32_t k_fx_xz_crc64_4k_len;
+extern const uint8_t  k_fx_xz_crc32[];
+extern const uint32_t k_fx_xz_crc32_len;
+extern const uint8_t  k_fx_xz_sha256[];
+extern const uint32_t k_fx_xz_sha256_len;
+extern const uint8_t  k_fx_xz_bigdict[];
+extern const uint32_t k_fx_xz_bigdict_len;
+extern const uint8_t  k_fx_xz_bomb_1m[];
+extern const uint32_t k_fx_xz_bomb_1m_len;
 #include "ra8_imgdec_scratch.h"
 #include "unarch_xz_pool.h"
 #include "unity_minimal.h"
@@ -274,7 +283,7 @@ static void internal_test_xz_magic_probe(void)
   TEST_BEGIN("xz: magic probe");
   TEST_ASSERT(!unarch_xz_magic(nullptr, 6U));
   TEST_ASSERT(!unarch_xz_magic(k_fx_xz_crc32, 5U)); /* too short */
-  TEST_ASSERT(unarch_xz_magic(k_fx_xz_crc32, sizeof(k_fx_xz_crc32)));
+  TEST_ASSERT(unarch_xz_magic(k_fx_xz_crc32, (size_t)k_fx_xz_crc32_len));
   const uint8_t junk[6] = {0x50U, 0x4BU, 0x03U, 0x04U, 0x00U, 0x00U};
   TEST_ASSERT(!unarch_xz_magic(junk, sizeof(junk)));
   TEST_END("xz: magic probe");
@@ -364,7 +373,7 @@ static void internal_test_xz_unwrap_guards(void)
 {
   TEST_BEGIN("xz: unwrap argument guards");
   size_t       got = 1U;
-  unarch_mem_t mem = {.base = k_fx_xz_crc32, .len = sizeof(k_fx_xz_crc32)};
+  unarch_mem_t mem = {.base = k_fx_xz_crc32, .len = (size_t)k_fx_xz_crc32_len};
   TEST_ASSERT_EQ(k_ra8_err_null_ptr,
                  unarch_xz_unwrap(nullptr, &mem, 8U, s_arena, 8U, s_scratch, 8U, nullptr, &got));
   TEST_ASSERT_EQ(
@@ -382,7 +391,7 @@ static void internal_test_xz_unwrap_guards(void)
   TEST_ASSERT_EQ(k_ra8_err_invalid_size,
                  unarch_xz_unwrap(unarch_mem_read,
                                   &mem,
-                                  (uint64_t)sizeof(k_fx_xz_crc32),
+                                  (uint64_t)(size_t)k_fx_xz_crc32_len,
                                   s_arena,
                                   0U,
                                   s_scratch,
@@ -393,13 +402,13 @@ static void internal_test_xz_unwrap_guards(void)
   ra8_decomp_limits_t bad = ra8_decomp_limits_default();
   bad.max_ratio           = 0U;
   TEST_ASSERT_EQ(k_ra8_err_invalid_arg,
-                 internal_tx_unwrap(k_fx_xz_crc32, sizeof(k_fx_xz_crc32), &bad, &got));
+                 internal_tx_unwrap(k_fx_xz_crc32, (size_t)k_fx_xz_crc32_len, &bad, &got));
 
   /* Undersized scratch propagates from the session begin. */
   TEST_ASSERT_EQ(k_ra8_err_invalid_size,
                  unarch_xz_unwrap(unarch_mem_read,
                                   &mem,
-                                  (uint64_t)sizeof(k_fx_xz_crc32),
+                                  (uint64_t)(size_t)k_fx_xz_crc32_len,
                                   s_arena,
                                   sizeof(s_arena),
                                   s_scratch,
@@ -433,13 +442,13 @@ static void internal_test_xz_unwrap_honest_streams(void)
   TEST_BEGIN("xz: honest CRC64 + CRC32 streams decode");
   size_t got = 0U;
   TEST_ASSERT_EQ(k_ra8_ok,
-                 internal_tx_unwrap(k_fx_xz_crc64_4k, sizeof(k_fx_xz_crc64_4k), nullptr, &got));
+                 internal_tx_unwrap(k_fx_xz_crc64_4k, (size_t)k_fx_xz_crc64_4k_len, nullptr, &got));
   TEST_ASSERT_EQ(k_tx_payload_4k, got);
   internal_tx_lcg_fill(s_expect, (size_t)k_tx_payload_4k);
   TEST_ASSERT_EQ(0, memcmp(s_arena, s_expect, (size_t)k_tx_payload_4k));
 
   got = 0U;
-  TEST_ASSERT_EQ(k_ra8_ok, internal_tx_unwrap(k_fx_xz_crc32, sizeof(k_fx_xz_crc32), nullptr, &got));
+  TEST_ASSERT_EQ(k_ra8_ok, internal_tx_unwrap(k_fx_xz_crc32, (size_t)k_fx_xz_crc32_len, nullptr, &got));
   const size_t small_len = internal_tx_small_fill(s_expect);
   TEST_ASSERT_EQ(small_len, got);
   TEST_ASSERT_EQ(0, memcmp(s_arena, s_expect, small_len));
@@ -493,12 +502,12 @@ RA8_INTERNAL
 static void internal_test_xz_unwrap_hostile_reader(void)
 {
   TEST_BEGIN("xz: over-reporting reader is clamped");
-  unarch_mem_t mem = {.base = k_fx_xz_crc32, .len = sizeof(k_fx_xz_crc32)};
+  unarch_mem_t mem = {.base = k_fx_xz_crc32, .len = (size_t)k_fx_xz_crc32_len};
   size_t       got = 0U;
   TEST_ASSERT_EQ(k_ra8_ok,
                  unarch_xz_unwrap(internal_tx_read_overreport,
                                   &mem,
-                                  (uint64_t)sizeof(k_fx_xz_crc32),
+                                  (uint64_t)(size_t)k_fx_xz_crc32_len,
                                   s_arena,
                                   sizeof(s_arena),
                                   s_scratch,
@@ -531,21 +540,23 @@ static void internal_test_xz_unwrap_hostile_reader(void)
 RA8_INTERNAL
 static void internal_test_xz_unwrap_rejects_hostile_streams(void)
 {
-  static uint8_t s_mut[sizeof(k_fx_xz_crc64_4k) + k_tx_trailing];
+  enum { k_tx_mut_cap = 8192U };
+  static uint8_t s_mut[k_tx_mut_cap];
+  TEST_ASSERT((size_t)k_fx_xz_crc64_4k_len + k_tx_trailing <= sizeof(s_mut));
   TEST_BEGIN("xz: hostile stream shapes rejected");
   size_t got = 1U;
 
   /* SHA-256 integrity check: not compiled in, must reject (never mis-decode). */
   TEST_ASSERT_EQ(
     k_ra8_err_not_supported,
-    internal_tx_unwrap(k_fx_xz_special.sha256, sizeof(k_fx_xz_special.sha256), nullptr, &got));
+    internal_tx_unwrap(k_fx_xz_sha256, (size_t)k_fx_xz_sha256_len, nullptr, &got));
   TEST_ASSERT_EQ(0U, got);
 
   /* Declared 8 MiB dictionary exceeds the scratch budget: reject, no growth. */
   got = 1U;
   TEST_ASSERT_EQ(
     k_ra8_err_no_mem,
-    internal_tx_unwrap(k_fx_xz_special.bigdict, sizeof(k_fx_xz_special.bigdict), nullptr, &got));
+    internal_tx_unwrap(k_fx_xz_bigdict, (size_t)k_fx_xz_bigdict_len, nullptr, &got));
   TEST_ASSERT_EQ(0U, got);
 
   /* Not an XZ stream at all. */
@@ -560,28 +571,28 @@ static void internal_test_xz_unwrap_rejects_hostile_streams(void)
 
   /* One corrupted payload byte: integrity check must catch it. */
   got = 1U;
-  (void)memcpy(s_mut, k_fx_xz_crc64_4k, sizeof(k_fx_xz_crc64_4k));
-  s_mut[sizeof(k_fx_xz_crc64_4k) / 2U] ^= k_t_corrupt_mask;
+  (void)memcpy(s_mut, k_fx_xz_crc64_4k, (size_t)k_fx_xz_crc64_4k_len);
+  s_mut[(size_t)k_fx_xz_crc64_4k_len / 2U] ^= k_t_corrupt_mask;
   TEST_ASSERT_EQ(k_ra8_err_validation_failed,
-                 internal_tx_unwrap(s_mut, sizeof(k_fx_xz_crc64_4k), nullptr, &got));
+                 internal_tx_unwrap(s_mut, (size_t)k_fx_xz_crc64_4k_len, nullptr, &got));
   TEST_ASSERT_EQ(0U, got);
 
   /* Truncated stream: the backing runs dry under the decoder. */
   got = 1U;
   TEST_ASSERT_EQ(k_ra8_err_validation_failed,
                  internal_tx_unwrap(k_fx_xz_crc64_4k,
-                                    sizeof(k_fx_xz_crc64_4k) - (size_t)k_tx_truncate_by,
+                                    (size_t)k_fx_xz_crc64_4k_len - (size_t)k_tx_truncate_by,
                                     nullptr,
                                     &got));
   TEST_ASSERT_EQ(0U, got);
 
   /* Trailing garbage after the verified footer: reject (no concatenation). */
   got = 1U;
-  (void)memcpy(s_mut, k_fx_xz_crc64_4k, sizeof(k_fx_xz_crc64_4k));
-  (void)memset(&s_mut[sizeof(k_fx_xz_crc64_4k)], k_tx_fill_trailing, (size_t)k_tx_trailing);
+  (void)memcpy(s_mut, k_fx_xz_crc64_4k, (size_t)k_fx_xz_crc64_4k_len);
+  (void)memset(&s_mut[(size_t)k_fx_xz_crc64_4k_len], k_tx_fill_trailing, (size_t)k_tx_trailing);
   TEST_ASSERT_EQ(
     k_ra8_err_validation_failed,
-    internal_tx_unwrap(s_mut, sizeof(k_fx_xz_crc64_4k) + (size_t)k_tx_trailing, nullptr, &got));
+    internal_tx_unwrap(s_mut, (size_t)k_fx_xz_crc64_4k_len + (size_t)k_tx_trailing, nullptr, &got));
   TEST_ASSERT_EQ(0U, got);
   TEST_END("xz: hostile stream shapes rejected");
 }
@@ -649,7 +660,7 @@ static void internal_test_xz_unwrap_policy_bounds(void)
    * 512 KiB arena, proving the bomb dies by policy, not by buffer size. */
   TEST_ASSERT_EQ(
     k_ra8_err_decomp_ratio,
-    internal_tx_unwrap(k_fx_xz_special.bomb_1m, sizeof(k_fx_xz_special.bomb_1m), nullptr, &got));
+    internal_tx_unwrap(k_fx_xz_bomb_1m, (size_t)k_fx_xz_bomb_1m_len, nullptr, &got));
   TEST_ASSERT_EQ(0U, got);
 
   /* Tightened output cap fires before the honest stream completes. */
@@ -657,7 +668,7 @@ static void internal_test_xz_unwrap_policy_bounds(void)
   ra8_decomp_limits_t lim = ra8_decomp_limits_default();
   lim.max_output_bytes    = (uint64_t)k_tx_small_out;
   TEST_ASSERT_EQ(k_ra8_err_decomp_output_cap,
-                 internal_tx_unwrap(k_fx_xz_crc64_4k, sizeof(k_fx_xz_crc64_4k), &lim, &got));
+                 internal_tx_unwrap(k_fx_xz_crc64_4k, (size_t)k_fx_xz_crc64_4k_len, &lim, &got));
   TEST_ASSERT_EQ(0U, got);
 
   /* Tightened iteration budget: the 4156-byte stream needs several 512-byte
@@ -666,15 +677,15 @@ static void internal_test_xz_unwrap_policy_bounds(void)
   lim                = ra8_decomp_limits_default();
   lim.max_iterations = 1U;
   TEST_ASSERT_EQ(k_ra8_err_decomp_iterations,
-                 internal_tx_unwrap(k_fx_xz_crc64_4k, sizeof(k_fx_xz_crc64_4k), &lim, &got));
+                 internal_tx_unwrap(k_fx_xz_crc64_4k, (size_t)k_fx_xz_crc64_4k_len, &lim, &got));
   TEST_ASSERT_EQ(0U, got);
 
   /* Arena smaller than the payload, input fully consumable: the stream can
    * never end, the backing runs dry, and the full arena maps to no_mem. */
   got              = 1U;
-  unarch_mem_t mem = {.base = k_fx_xz_crc64_4k, .len = sizeof(k_fx_xz_crc64_4k)};
+  unarch_mem_t mem = {.base = k_fx_xz_crc64_4k, .len = (size_t)k_fx_xz_crc64_4k_len};
   TEST_ASSERT_EQ(k_ra8_err_no_mem,
-                 internal_tx_unwrap_arena(&mem, sizeof(k_fx_xz_crc64_4k), nullptr, &got));
+                 internal_tx_unwrap_arena(&mem, (size_t)k_fx_xz_crc64_4k_len, nullptr, &got));
   TEST_ASSERT_EQ(0U, got);
 
   /* Arena smaller than the payload with input left over: the decoder stalls
@@ -684,9 +695,9 @@ static void internal_test_xz_unwrap_policy_bounds(void)
   got                       = 1U;
   ra8_decomp_limits_t loose = ra8_decomp_limits_default();
   loose.max_ratio           = k_t_ratio_loose;
-  unarch_mem_t bomb = {.base = k_fx_xz_special.bomb_1m, .len = sizeof(k_fx_xz_special.bomb_1m)};
+  unarch_mem_t bomb = {.base = k_fx_xz_bomb_1m, .len = (size_t)k_fx_xz_bomb_1m_len};
   TEST_ASSERT_EQ(k_ra8_err_no_mem,
-                 internal_tx_unwrap_arena(&bomb, sizeof(k_fx_xz_special.bomb_1m), &loose, &got));
+                 internal_tx_unwrap_arena(&bomb, (size_t)k_fx_xz_bomb_1m_len, &loose, &got));
   TEST_ASSERT_EQ(0U, got);
   TEST_END("xz: policy bounds fire");
 }

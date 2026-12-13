@@ -765,3 +765,54 @@ function(_ra8_app_attach_zig_nsc _elf _nsc_srcs _board)
   endif()
   target_sources("${_elf}" PRIVATE "${_object}")
 endfunction()
+
+# Compile an app-owned Zig source (such as an @embedFile fixture module) to an
+# object file using the active toolchain's target/mcpu/optimisation and attach
+# it to TARGET.
+function(ra8_add_app_zig_object)
+  cmake_parse_arguments(AZO "" "TARGET;NAME;SOURCE" "MODULES;DEPENDS" ${ARGN})
+  if(NOT AZO_TARGET OR NOT AZO_NAME OR NOT AZO_SOURCE)
+    message(FATAL_ERROR "ra8_add_app_zig_object(): TARGET, NAME, and SOURCE are required")
+  endif()
+  if(NOT RA8_ZIG_EXECUTABLE)
+    message(FATAL_ERROR "ra8_add_app_zig_object(): zig is required to compile ${AZO_SOURCE}")
+  endif()
+  _ra8_zig_target_for_toolchain(_zig_target _zig_cpu)
+  set(_dir "${CMAKE_CURRENT_BINARY_DIR}/zig/obj/${_zig_cpu}")
+  set(_obj "${_dir}/${AZO_NAME}.o")
+  set(_flags -target ${_zig_target} -mcpu ${_zig_cpu} -O ${RA8_ZIG_OPTIMIZE} -ffunction-sections
+             -fdata-sections -fno-unwind-tables -fno-compiler-rt
+  )
+  set(_dep_args "")
+  set(_mod_args "")
+  foreach(_m ${AZO_MODULES})
+    string(FIND "${_m}" "=" _eq)
+    if(_eq LESS 1)
+      message(FATAL_ERROR "ra8_add_app_zig_object(): invalid MODULES entry '${_m}' (expected name=path)")
+    endif()
+    string(SUBSTRING "${_m}" 0 ${_eq} _mname)
+    math(EXPR _rhs "${_eq} + 1")
+    string(SUBSTRING "${_m}" ${_rhs} -1 _mpath)
+    list(APPEND _dep_args --dep "${_mname}")
+    list(APPEND _mod_args "-M${_mname}=${_mpath}")
+  endforeach()
+  if(_dep_args)
+    set(_cmd_args ${_flags} ${_dep_args} "-Mroot=${AZO_SOURCE}" ${_mod_args})
+  else()
+    set(_cmd_args ${_flags} "${AZO_SOURCE}")
+  endif()
+  add_custom_command(
+    OUTPUT "${_obj}"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${_dir}"
+    COMMAND
+      ${CMAKE_COMMAND} -E env "${RA8_ZIG_EXECUTABLE}" build-obj ${_cmd_args}
+      --cache-dir "${CMAKE_CURRENT_BINARY_DIR}/zig/.cache" "-femit-bin=${_obj}"
+    DEPENDS "${AZO_SOURCE}" ${AZO_DEPENDS}
+    COMMENT "Building Zig object ${AZO_NAME} for ${_zig_target} ${_zig_cpu}"
+    VERBATIM
+  )
+  set_source_files_properties("${_obj}" PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
+  if(TARGET ${AZO_TARGET})
+    target_sources(${AZO_TARGET} PRIVATE "${_obj}")
+  endif()
+endfunction()

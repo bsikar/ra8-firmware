@@ -156,6 +156,7 @@ fn wireWrappedStandalone(
     const out_bin = link_cmd.addOutputFileArg(entry.name);
     link_cmd.addArtifactArg(test_obj);
     link_cmd.addArtifactArg(bundle.fake_mmap_obj);
+    for (bundle.fixture_objs) |fobj| link_cmd.addArtifactArg(fobj);
     if (opts.target.result.os.tag == .linux) {
         link_cmd.addArg("-Wl,--start-group");
     }

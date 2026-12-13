@@ -174,7 +174,7 @@ ra8_emulator_profile.*
 # the apps/board/stand_alone/ereader/content/library/*.epub sources (the Git-LFS source of truth).
 apps/board/stand_alone/ereader/content/compiled/*.rabook
 apps/shared_libs/book/inc/book_library.h
-# NOTE: examples/.../ereader_shelf/inc/library.h is deliberately TRACKED (a
+# NOTE: examples/.../ereader_shelf/fixtures/* is deliberately TRACKED (a
 # committed @generated fixture, like the epub/rabook parity fixtures): its
 # cover-thumbnail bytes are architecture-dependent to regenerate (libjpeg
 # SIMD decode rounding differs x86 vs arm64), so the EIL fb-hash golden pins

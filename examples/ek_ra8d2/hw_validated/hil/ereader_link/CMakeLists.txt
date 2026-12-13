@@ -34,3 +34,11 @@ ra8_add_app(
   DESCRIPTION "Headless <a href> hit-test + resolve + anchor nav -> banner over UART (hyperlink HIL)"
   LIBS ra8_gfx reflow ra8_board_ek_ra8d2
 )
+
+ra8_add_app_zig_object(
+  TARGET ereader_link.elf
+  NAME font_fixture
+  SOURCE ${CMAKE_CURRENT_SOURCE_DIR}/src/font_fixture.zig
+  MODULES ahem_ttf=${RA8_REPO_ROOT}/tests/fixtures/ahem.ttf
+  DEPENDS ${RA8_REPO_ROOT}/tests/fixtures/ahem.ttf
+)

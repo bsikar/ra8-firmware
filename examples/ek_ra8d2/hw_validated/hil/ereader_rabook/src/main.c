@@ -40,7 +40,8 @@
 #include <stdint.h>
 
 #include "book.h"
-#include "font_fixture.h"
+extern const uint8_t  k_ahem_ttf[];
+extern const uint32_t k_ahem_ttf_len;
 #include "ra8_board_ek_ra8d2.h"
 #include "ra8_boot_entry.h"
 #include "ra8_cgc.h"
@@ -51,7 +52,8 @@
 #include "ra8_sdramc.h"
 #include "ra8_time.h"
 #include "rabook_fixture.h"
-#include "rabook_gray8_fixture.h"
+extern const uint8_t  k_rabook_gray8_fixture[];
+extern const uint32_t k_rabook_gray8_fixture_len;
 #include "reflow.h"
 
 /** @enum erb_consts_t @brief Framebuffer / console / hash / buffer knobs. */

@@ -30,7 +30,8 @@
 #include <string.h>
 
 #include "epub.h"
-#include "fixture_ahem.h"
+extern const uint8_t  k_fixture_ahem[];
+extern const uint32_t k_fixture_ahem_len;
 #include "miniz.h"
 #include "ra8_err.h"
 #include "reflow.h"

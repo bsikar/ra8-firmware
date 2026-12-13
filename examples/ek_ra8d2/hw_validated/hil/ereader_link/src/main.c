@@ -34,7 +34,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "font_fixture.h"
+extern const uint8_t  k_ahem_ttf[];
+extern const uint32_t k_ahem_ttf_len;
 #include "ra8_board_ek_ra8d2.h"
 #include "ra8_boot_entry.h"
 #include "ra8_cgc.h"

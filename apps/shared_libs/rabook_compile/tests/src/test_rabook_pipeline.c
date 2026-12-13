@@ -71,9 +71,17 @@
 #include "ra8_rabook_pipeline.h"
 #include "ra8_test_output.h"
 #include "rabook_compile.h"
-#include "rabook_parity_fixture.h"
+extern const uint8_t  s_parity_epub[];
+extern const uint32_t k_parity_epub_len;
+extern const uint8_t  s_parity_golden[];
+extern const uint32_t k_parity_golden_len;
+extern const uint8_t  s_parity_golden_noimg[];
+extern const uint32_t k_parity_golden_noimg_len;
 #include "rabook_pipeline_fixture.h"
-#include "rabook_realbook_fixture.h"
+extern const uint8_t  s_realbook_epub[];
+extern const uint32_t k_realbook_epub_len;
+extern const uint8_t  s_realbook_golden_noimg[];
+extern const uint32_t k_realbook_golden_noimg_len;
 #include "unity_minimal.h"
 
 /** @brief Report the first byte mismatch through a caller-local raw descriptor. @details Implements the report diff fixture operation used only by this focused test executable. @param[in] label Fixture argument governed by the exercised interface contract. @param[in] offset Fixture argument governed by the exercised interface contract. @param[in] actual Fixture argument governed by the exercised interface contract. @param[in] expected Fixture argument governed by the exercised interface contract. @pre Fixed-capacity fixture storage required by this operation is available. @pre Arguments follow the interface contract exercised by this helper. @post Documented outputs contain the exercised result when the operation succeeds. @post Mutations remain confined to documented outputs and file-local fixture state. @note File-local helper; no ownership escapes this focused test executable. @since Version 0.1.0 */
@@ -434,11 +442,11 @@ internal_test_pipeline_parity_realbook_byte_identical(const uint8_t* epub,
 /** @brief Validate generated fixture metadata before exercising the pipeline. */
 RA8_INTERNAL static void internal_validate_golden_fixtures(void)
 {
-  TEST_ASSERT_EQ(k_parity_epub_len, sizeof(s_parity_epub));
-  TEST_ASSERT_EQ(k_parity_golden_len, sizeof(s_parity_golden));
-  TEST_ASSERT_EQ(k_parity_golden_noimg_len, sizeof(s_parity_golden_noimg));
-  TEST_ASSERT_EQ(k_realbook_epub_len, sizeof(s_realbook_epub));
-  TEST_ASSERT_EQ(k_realbook_golden_noimg_len, sizeof(s_realbook_golden_noimg));
+  TEST_ASSERT(k_parity_epub_len > 0U);
+  TEST_ASSERT(k_parity_golden_len > 0U);
+  TEST_ASSERT(k_parity_golden_noimg_len > 0U);
+  TEST_ASSERT(k_realbook_epub_len > 0U);
+  TEST_ASSERT(k_realbook_golden_noimg_len > 0U);
   TEST_ASSERT((s_parity_epub[0] == (uint8_t)'P') && (s_parity_epub[1] == (uint8_t)'K'));
   TEST_ASSERT((s_realbook_epub[0] == (uint8_t)'P') && (s_realbook_epub[1] == (uint8_t)'K'));
   TEST_ASSERT((s_parity_golden[0] == (uint8_t)'R') && (s_parity_golden_noimg[0] == (uint8_t)'R') &&

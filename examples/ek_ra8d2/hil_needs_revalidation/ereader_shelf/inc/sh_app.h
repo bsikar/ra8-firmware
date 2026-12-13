@@ -31,7 +31,20 @@
 
 #include "book.h"
 #include "book_paged.h"
-#include "library.h"
+/** @brief One openable baked book: compressed blob + deflated cover + metadata. */
+typedef struct {
+  const uint8_t* blob;      /**< RBKC container start.           */
+  uint32_t       len;       /**< Container length in bytes.      */
+  const uint8_t* thumb;     /**< Deflated gray8 cover, or NULL. */
+  uint32_t       thumb_len; /**< Deflated cover length in bytes. */
+  uint16_t       thumb_w;   /**< Thumbnail width in pixels.      */
+  uint16_t       thumb_h;   /**< Thumbnail height in pixels.     */
+  const char*    title;     /**< Display title.                  */
+  const char*    author;    /**< Display author.                 */
+} library_book_t;
+
+extern const library_book_t k_library[];
+extern const uint16_t       k_library_count;
 #include "ra8_panel.h"
 #include "ra8_ui.h"
 #include "ra8_vsource.h"
