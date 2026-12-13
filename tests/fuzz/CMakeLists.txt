@@ -79,37 +79,18 @@ endif()
 # peripheral registers; they add ra8_fake_mmap.c back as a direct source, so
 # it is compiled with THIS target's ASan flags and skips the shadow-gap
 # region (ra8_fake_region_mappable()) instead of aborting.
+# Remaining app-local C fuzz targets (shared_libs tests; RA8FW-1576 ported tests/fuzz/src/* to Zig).
 set(RA8_FUZZ_TARGETS
-    fuzz_ra8_jpeg_sw
-    fuzz_ra8_jpeg_sw_block
     fuzz_epub
-    fuzz_ra8_modem_at
-    fuzz_ra8_usb_pal
-    fuzz_ra8_tls
-    fuzz_ra8_canfd
-    fuzz_ra8_etha
-    fuzz_ra8_fs_fat
-    fuzz_ra8_stb_image
     fuzz_reflow_xml
-    fuzz_ra8_stbtt
-    fuzz_ra8_rar
-    fuzz_ra8_webp
     fuzz_jof
     fuzz_jof_produce
     fuzz_unarch_xz
     fuzz_unarch_tar
     fuzz_unarch_gzip
-    fuzz_ra8_decomp_limits
-    fuzz_ra8_c6link_rpc
 )
 
-# Harnesses that dereference real peripheral registers and therefore need
-# the ra8_fake_mmap host backing store. All touch only peripheral-bus
-# addresses (0x40000000-class), never the 0xE0000000 SCB/MPU window, so the
-# shadow-gap skip in ra8_fake_mmap.c does not affect them:
-#   fuzz_ra8_canfd    -- stages a CFDRF[0] RX block and decodes via ra8_canfd_receive
-#   fuzz_ra8_usb_pal  -- ra8_mstp_init + ra8_usb_pal_init / _ep_* touch USBFS regs
-set(RA8_FUZZ_MMIO_TARGETS fuzz_ra8_canfd fuzz_ra8_usb_pal)
+set(RA8_FUZZ_MMIO_TARGETS)
 
 file(GLOB_RECURSE RA8_APP_FUZZ_SOURCES CONFIGURE_DEPENDS ${FW_ROOT}/apps/fuzz_*.c)
 list(
@@ -139,7 +120,11 @@ foreach(_t ${RA8_FUZZ_TARGETS})
     endif()
     list(GET _t_matches 0 _t_src)
   endif()
-  set(_t_srcs ${_t_src} ${CMAKE_CURRENT_SOURCE_DIR}/src/fuzz_log_sink.c)
+  set(_fuzz_log_sink_gen ${CMAKE_CURRENT_BINARY_DIR}/fuzz_log_sink.c)
+  if(NOT EXISTS ${_fuzz_log_sink_gen})
+    file(WRITE ${_fuzz_log_sink_gen} "#ifdef RA8_OFF_TARGET\n#include <stdint.h>\n#include \"ra8_log.h\"\nstatic void fuzz_log_discard(void* ctx, uint8_t byte) { (void)ctx; (void)byte; }\n[[gnu::constructor]] static void fuzz_log_sink_install(void) { ra8_log_set_byte_sink(fuzz_log_discard, nullptr); }\n#else\ntypedef int fuzz_log_sink_placeholder_t;\n#endif\n")
+  endif()
+  set(_t_srcs ${_t_src} ${_fuzz_log_sink_gen})
   if(_t IN_LIST RA8_FUZZ_MMIO_TARGETS)
     list(APPEND _t_srcs ${CMAKE_CURRENT_SOURCE_DIR}/../mocks/src/ra8_fake_mmap.c)
   endif()
@@ -188,10 +173,6 @@ endforeach()
 # message that decodes. It is upstream's design and ABI-identical on every
 # target here; leaving the check on would stop each run at the first valid
 # frame and hide everything behind it. ASan and the rest of UBSan stay on.
-target_sources(fuzz_ra8_c6link_rpc PRIVATE ${RA8_C6LINK_SOUP})
-target_include_directories(fuzz_ra8_c6link_rpc PRIVATE ${RA8_C6LINK_INCLUDE_DIRS})
-target_compile_options(fuzz_ra8_c6link_rpc PRIVATE -fno-sanitize=function)
-target_link_options(fuzz_ra8_c6link_rpc PRIVATE -fno-sanitize=function)
 
 add_custom_target(
   ra8_fuzz_all
