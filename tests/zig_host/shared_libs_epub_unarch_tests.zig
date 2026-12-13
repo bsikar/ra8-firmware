@@ -485,6 +485,8 @@ pub fn wireEpubAndUnarchTests(b: *std.Build, ctx: special.SpecialContext) usize 
         count += 1;
     }
 
+    if (ctx.collect_names != null) return count;
+
     const probe_hdr = wf.add("epub_probe_c.h",
         \\#include <stdbool.h>
         \\#include <stddef.h>

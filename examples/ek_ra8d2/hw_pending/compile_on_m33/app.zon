@@ -47,7 +47,7 @@
             .{ .dep = "epub", .artifact = "ra8_epub_miniz" },
             .{ .dep = "epub", .artifact = "ra8_epub_img_import" },
             .{ .dep = "epub", .artifact = "ra8_epub" },
-            .{ .dep = "rabook_compile", .artifact = "rabook_compile" },
+            .{ .dep = "rabook_compile", .artifact = "rabook_compile_no_raster" },
         },
         .extra_link_flags = .{
             "-Wl,--undefined=epub_open",
