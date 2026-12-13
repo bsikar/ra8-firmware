@@ -796,6 +796,7 @@ fn compileDbEntries(b: *std.Build) []const compile_db.Entry {
     // rather than failing the step, the same skip the `arm` step takes; the
     // count on `zig build parity` is what shows which of the two you got.
     if (findArmTools(b)) |tools| {
+        const ns_memory_map_defines = ns_linker_script.memoryMapDefines(b);
         for (cross_sources.allCrossApps(b)) |app| {
             const app_globals = build_type.globalsForTarget(b.allocator, arm, app.min_build_type, cross_image.base());
             const global_defines = arm_flags.globalDefines(app_globals.production_build);
@@ -817,6 +818,7 @@ fn compileDbEntries(b: *std.Build) []const compile_db.Entry {
             // library's PUBLIC defines and its own PRIVATE ones are part of
             // the preprocessor view the compiler had.
             app_flags.appendSlice(b.allocator, app_local.appDefines(b.allocator, app.local)) catch @panic("OOM");
+            if (app.local.ns_memory_map) app_flags.appendSlice(b.allocator, ns_memory_map_defines) catch @panic("OOM");
             // Where a source-scope define belongs: after every target-scope
             // one. The off-target rows are the same vector with it spliced in
             // here, so an analysis gate reading this database preprocesses
@@ -827,6 +829,7 @@ fn compileDbEntries(b: *std.Build) []const compile_db.Entry {
             // build would hand clang-tidy a different bar than the compiler had.
             app_flags.appendSlice(b.allocator, armWarningFlags(b.allocator, app)) catch @panic("OOM");
             app_flags.appendSlice(b.allocator, &arm_target_dialect_flags) catch @panic("OOM");
+            app_flags.appendSlice(b.allocator, app.local.compile_options) catch @panic("OOM");
             if (app.trust_zone) app_flags.append(b.allocator, arm_flags.trust_zone.cmse) catch @panic("OOM");
             var include_dirs: std.ArrayList([]const u8) = .empty;
             include_dirs.appendSlice(b.allocator, cross_sources.crossIncludeDirs(b, app)) catch @panic("OOM");

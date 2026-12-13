@@ -1,0 +1,11 @@
+.{
+    .name = "ra8_io_swap_demo",
+    .stack_bytes = 4096,
+    .description = "ra8_io capstone: RAM + xSPI block devs swapped behind one vtable",
+    .libs = .{
+        "ra8_io",
+        "ra8_fs",
+        "ra8_sdmmc_spi",
+        "ra8_usb_pal",
+    },
+}

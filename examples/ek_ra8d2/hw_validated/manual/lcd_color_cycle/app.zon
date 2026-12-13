@@ -1,0 +1,1 @@
+.{ .name = "lcd_color_cycle", .description = "Two-layer GLCDC demo firmware for RA8D2" }

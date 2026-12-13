@@ -1,0 +1,10 @@
+.{
+    .name = "threadx_fs_levelx_demo",
+    .description = "ThreadX + ra8_fs-on-LevelX wear-levelled FAT demo for RA8D2",
+    .uses = .{ "threadx", "levelx" },
+    .libs = .{ "ra8_board_ek_ra8d2", "ra8_fs" },
+    .threadx_heap = "SDRAM",
+    .local = .{
+        .extra_sources = .{"port/levelx/src/lx_fs_backend.c"},
+    },
+}

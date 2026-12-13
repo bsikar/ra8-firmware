@@ -1,0 +1,5 @@
+.{
+    .name = "rtc_periodic_demo",
+    .description = "rtc_periodic_demo firmware for RA8D2",
+    .libs = .{"ra8_board_ek_ra8d2"},
+}

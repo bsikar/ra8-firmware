@@ -1,0 +1,9 @@
+.{
+    .name = "imu_lsm6dso_demo",
+    .description = "imu_lsm6dso_demo firmware for RA8D2",
+    .libs = .{
+        "ra8_lsm6dso",
+        "ra8_board_ek_ra8d2",
+        "ra8_io_bus",
+    },
+}

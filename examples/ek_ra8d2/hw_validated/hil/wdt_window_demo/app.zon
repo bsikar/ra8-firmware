@@ -1,0 +1,5 @@
+.{
+    .name = "wdt_window_demo",
+    .description = "wdt_window_demo firmware for RA8D2",
+    .libs = .{"ra8_board_ek_ra8d2"},
+}

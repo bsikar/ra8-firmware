@@ -1,0 +1,5 @@
+.{
+    .name = "usb_cdc_echo",
+    .description = "Bare-metal native USB CDC ACM echo demo for RA8D2 (ra8_usb_cdc)",
+    .libs = .{"ra8_board_ek_ra8d2"},
+}

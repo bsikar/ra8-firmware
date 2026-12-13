@@ -1,0 +1,5 @@
+.{
+    .name = "lpm_periodic_idle",
+    .description = "Periodic-app deep-idle loop: work-then-Software-Standby woken by ULPT0 self-wake",
+    .libs = .{"ra8_board_ek_ra8d2"},
+}

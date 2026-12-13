@@ -1,0 +1,9 @@
+.{
+    .name = "tz_secure_only_sd",
+    .description = "SPI-mode SD card round-trip demo for EK-RA8D2",
+    .libs = .{
+        "ra8_fs",
+        "ra8_sdmmc_spi",
+        "ra8_board_ek_ra8d2",
+    },
+}

@@ -1,0 +1,18 @@
+.{
+    .name = "cache_coherency_hil",
+    .description = "M85<->M33 cache-coherency HIL validator (D-cache ON, non-cacheable shared SRAM) for RA8D2",
+    .aux_srcs = .{"src/cpu1_main.c"},
+    .cpu1_image = true,
+    .cache_mpu = true,
+    .cpu1 = .{
+        .entry_source = "src/cpu1_main.c",
+        .shared_sources = .{},
+        .linker_script = "linker_script_cpu1.ld",
+    },
+    .local = .{
+        .defines = .{
+            "-DRA8_BOOT_ENABLE_CACHE_MPU",
+            "-DRA8_LOG_LEVEL=RA8_LOG_LEVEL_INFO",
+        },
+    },
+}

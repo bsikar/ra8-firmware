@@ -1,0 +1,5 @@
+.{
+    .name = "cac_accuracy_demo",
+    .description = "cac_accuracy_demo firmware for RA8D2",
+    .libs = .{"ra8_board_ek_ra8d2"},
+}

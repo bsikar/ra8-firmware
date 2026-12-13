@@ -856,6 +856,7 @@ pub fn crossIncludeDirs(b: *std.Build, app: CrossApp) []const []const u8 {
     // Then whatever the app's own CMakeLists adds, which lands after
     // ra8_add_app() has already run.
     dirs.appendSlice(b.allocator, app.local.include_dirs) catch @panic("OOM");
+    if (app.local.baked_font) dirs.append(b.allocator, "libs/ra8_fonts") catch @panic("OOM");
 
     var kept: std.ArrayList([]const u8) = .empty;
     var seen = std.StringHashMap(void).init(b.allocator);

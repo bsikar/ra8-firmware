@@ -1,0 +1,5 @@
+.{
+    .name = "camera_capture",
+    .description = "OV5640 CEU capture and firmware-side RGB rotations",
+    .libs = .{ "ra8_camera", "ra8_ov5640" },
+}

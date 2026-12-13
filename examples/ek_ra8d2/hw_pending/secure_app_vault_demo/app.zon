@@ -1,0 +1,12 @@
+.{
+    .name = "secure_app_vault_demo",
+    .stack_bytes = 4096,
+    .description = "ra8_secure_app: key-vault challenge, KAK provisioning, and OTA commit shadows",
+    .libs = .{
+        "ra8_secure_app",
+        "ra8_io",
+        "ra8_fs",
+        "ra8_sdmmc_spi",
+        "ra8_usb_pal",
+    },
+}

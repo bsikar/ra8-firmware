@@ -1,0 +1,5 @@
+.{
+    .name = "c6_spi_probe",
+    .description = "ESP32-C6 esp-hosted raw SPI link probe for RA8D2",
+    .libs = .{"ra8_board_ek_ra8d2"},
+}

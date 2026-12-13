@@ -57,6 +57,12 @@ pub const VendoredLibrary = struct {
 
 /// One additional source compiled into the app with narrow per-source
 /// warning suppressions (e.g. a vendored addon TU spliced via target_sources).
+pub const ZigArchive = struct {
+    dep: []const u8,
+    artifact: []const u8,
+    periph_ns_alias: bool = false,
+};
+
 pub const SuppressedSource = struct {
     path: []const u8,
     suppressions: []const []const u8 = &.{},
@@ -81,6 +87,14 @@ pub const AppLocal = struct {
     /// NS image's load and run bases on every one of its units. See
     /// ns_linker_script.memoryMapDefines.
     ns_memory_map: bool = false,
+    /// Run tools/font_to_c on libs/ra8_fonts/literata_latin1.ttf and compile it into the app.
+    baked_font: bool = false,
+    /// Additional per-target C compile options applied after target dialect flags.
+    compile_options: []const []const u8 = &.{},
+    /// App-relative `.zig` object units built beside C sources (e.g. `src/sdhi_demo.zig`).
+    zig_objects: []const []const u8 = &.{},
+    /// Explicit `{ dep, artifact }` Zig archives linked into the M85 app.
+    zig_archives: []const ZigArchive = &.{},
 };
 
 pub fn appendExtraSources(
@@ -319,4 +333,16 @@ pub fn appendCompileDbEntries(
             .object = b.fmt("arm/{s}/{s}.o", .{ lib.name, std.fs.path.basename(source) }),
         }) catch @panic("OOM");
     }
+}
+
+/// Invoke host `font_to_c` on `libs/ra8_fonts/literata_latin1.ttf`, emitting
+/// `ra8_font_literata_latin1.c` for apps that bake the fallback Latin-1 face.
+pub fn addLiterataLatin1C(b: *std.Build) std.Build.LazyPath {
+    const font_tool = b.dependency("font_to_c", .{});
+    const gen_font = b.addRunArtifact(font_tool.artifact("font_to_c"));
+    gen_font.addFileArg(b.path("libs/ra8_fonts/literata_latin1.ttf"));
+    const baked_c = gen_font.addOutputFileArg("ra8_font_literata_latin1.c");
+    gen_font.addArg("g_ra8_font_literata_latin1");
+    gen_font.addArg("literata_latin1.h");
+    return baked_c;
 }

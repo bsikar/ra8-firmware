@@ -110,10 +110,18 @@ pub fn extraIncludeDirs(b: *std.Build, libs: []const []const u8) []const []const
             "apps/shared_libs/reflow/src",
             "libs/ra8_imgdec/inc",
             "libs/ra8_jpeg/inc",
+            "apps/shared_libs/webp/inc",
+        }) |dir| appendUnique(b.allocator, &out, dir);
+    }
+    if (hasLib(libs, "rabook_compile")) {
+        for ([_][]const u8{
             "apps/shared_libs/compress/inc",
             "apps/shared_libs/third_party/miniz",
             "apps/shared_libs/webp/inc",
         }) |dir| appendUnique(b.allocator, &out, dir);
+    }
+    if (hasLib(libs, "epub") or hasLib(libs, "rabook_compile")) {
+        appendUnique(b.allocator, &out, "apps/shared_libs/xml/inc");
     }
     if (hasLib(libs, "epub")) {
         appendUnique(b.allocator, &out, "apps/shared_libs/third_party/miniz");
@@ -263,6 +271,9 @@ pub fn appendLibraryArchives(
     if (hasLib(libraries, "reflow") or hasLib(libraries, "jof") or hasLib(libraries, "rabook_compile")) {
         addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "webp", .artifact = "webp" });
         addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "ra8_jpeg", .artifact = "ra8_jpeg" });
+    }
+    if (hasLib(libraries, "epub") or hasLib(libraries, "rabook_compile")) {
+        addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "xml_reader", .artifact = "xml_reader" });
     }
     if (hasLib(libraries, "jof") or hasLib(libraries, "rabook_compile")) {
         addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "compress", .artifact = "compress" });

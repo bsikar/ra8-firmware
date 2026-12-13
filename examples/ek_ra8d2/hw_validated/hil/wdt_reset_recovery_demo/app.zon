@@ -1,0 +1,5 @@
+.{
+    .name = "wdt_reset_recovery_demo",
+    .description = "wdt_reset_recovery_demo firmware for RA8D2",
+    .libs = .{"ra8_board_ek_ra8d2"},
+}

@@ -1,0 +1,5 @@
+.{
+    .name = "dma_memcopy_hal",
+    .description = "dma_memcopy_hal firmware for RA8D2",
+    .libs = .{"ra8_board_ek_ra8d2"},
+}

@@ -1,0 +1,13 @@
+.{
+    .name = "widget_app",
+    .stack_bytes = 8192,
+    .description = "Headless ra8_widget + ra8_app compose -> framebuffer CRC over UART (widget + app framework HIL)",
+    .libs = .{
+        "ra8_app",
+        "ra8_widget",
+        "ra8_box",
+        "ra8_ui",
+        "ra8_gfx",
+        "ra8_board_ek_ra8d2",
+    },
+}

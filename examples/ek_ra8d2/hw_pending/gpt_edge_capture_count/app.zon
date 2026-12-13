@@ -1,0 +1,5 @@
+.{
+    .name = "gpt_edge_capture_count",
+    .stack_bytes = 2400,
+    .description = "GPT hardware input-capture + external event/pulse counting demo",
+}

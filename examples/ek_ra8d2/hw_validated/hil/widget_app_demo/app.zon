@@ -1,0 +1,14 @@
+.{
+    .name = "widget_app_demo",
+    .stack_bytes = 8192,
+    .description = "Interactive ra8_widget + ra8_app launcher on the live GLCDC panel (widget + app framework demo)",
+    .libs = .{
+        "ra8_app",
+        "ra8_widget",
+        "ra8_box",
+        "ra8_ui",
+        "ra8_gfx",
+        "ra8_display_pal",
+        "ra8_board_ek_ra8d2",
+    },
+}

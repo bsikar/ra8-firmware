@@ -1,0 +1,7 @@
+.{
+    .name = "wdt_supervisor_demo",
+    .description = "Eclipse ThreadX two-thread LED blink demo for RA8D2",
+    .uses = .{"threadx"},
+    .libs = .{"ra8_wdt_supervisor"},
+    .threadx_heap = "SDRAM",
+}

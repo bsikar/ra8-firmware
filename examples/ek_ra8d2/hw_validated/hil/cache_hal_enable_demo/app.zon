@@ -1,0 +1,13 @@
+.{
+    .name = "cache_hal_enable_demo",
+    .description = "M85 L1 cache brought up through the ra8_cache HAL for RA8D2",
+    .cache_mpu = true,
+    .cache_via_hal = true,
+    .libs = .{"ra8_board_ek_ra8d2"},
+    .local = .{
+        .defines = .{
+            "-DRA8_BOOT_ENABLE_CACHE_MPU",
+            "-DRA8_BOOT_CACHE_VIA_HAL",
+        },
+    },
+}

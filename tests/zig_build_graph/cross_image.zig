@@ -193,6 +193,13 @@ fn cpu1ZigArchives(b: *std.Build, image: cpu1_image.Cpu1Image, globals: build_ty
         });
         archives.append(b.allocator, dependency.artifact(lib_name).getEmittedBin()) catch @panic("OOM");
     }
+    for (image.zig_archives) |entry| {
+        const dependency = b.dependency(entry.dep, .{
+            .target = target,
+            .optimize = globals.configuration.zig_optimize,
+        });
+        archives.append(b.allocator, dependency.artifact(entry.artifact).getEmittedBin()) catch @panic("OOM");
+    }
     return archives.items;
 }
 
@@ -474,6 +481,19 @@ pub fn addCrossAppWithExtra(
             )) catch @panic("OOM");
         }
     }
+    if (board_archive.hasChipGptAdapter(b)) {
+        var names_gpt_adapter = false;
+        for (app.zig_libraries) |lib_name| {
+            if (std.mem.eql(u8, lib_name, board_archive.chip_gpt_adapter)) names_gpt_adapter = true;
+        }
+        if (!names_gpt_adapter) {
+            archives.append(b.allocator, board_archive.chipGptAdapterForTarget(
+                b,
+                arm_target,
+                app_globals.configuration.zig_optimize,
+            )) catch @panic("OOM");
+        }
+    }
 
     // The portable interface archive, on the same unconditional footing and
     // for the same reason. `fw_clock_bind` and `fw_clock_rate_for` are called
@@ -532,6 +552,13 @@ pub fn addCrossAppWithExtra(
     // option keeps that. A library reached this way has to declare the option,
     // and the dependency call fails loudly if it does not.
     var seen_archives = std.StringHashMap(void).init(b.allocator);
+    for (app.local.zig_archives) |entry| {
+        const dependency = b.dependency(entry.dep, .{
+            .target = arm_target,
+            .optimize = app_globals.configuration.zig_optimize,
+        });
+        archives.append(b.allocator, dependency.artifact(entry.artifact).getEmittedBin()) catch @panic("OOM");
+    }
     vendored_arm.appendLibraryArchives(
         b,
         &archives,
@@ -561,6 +588,10 @@ pub fn addCrossAppWithExtra(
         archives.append(b.allocator, dependency.artifact(library).getEmittedBin()) catch @panic("OOM");
     }
 
+    if (cross_sources.declaresLibrary(app, "ra8_camera") and !cross_sources.declaresLibrary(app, "ra8_jpeg")) {
+        const dep = b.dependency("ra8_jpeg", .{ .target = arm_target, .optimize = app_globals.configuration.zig_optimize });
+        archives.append(b.allocator, dep.artifact("ra8_jpeg").getEmittedBin()) catch @panic("OOM");
+    }
     // A LIBS alias with no directory of its own (ra8_io_bus) still links the
     // Zig archive of the library it borrows from, as sources.cmake does,
     // unless the app names that library and so links it above (RA8FW-709).
@@ -668,7 +699,14 @@ pub fn addCrossAppWithExtra(
     zig_app_defs.appendSlice(b.allocator, local_defines) catch @panic("OOM");
     if (app.local.ns_memory_map) zig_app_defs.appendSlice(b.allocator, ns_memory_map_defines) catch @panic("OOM");
 
-    for (app_sources.items) |source| {
+    for (app.local.zig_objects) |zig_rel| {
+        objects.append(b.allocator, zigMain(b, app, zig_rel, arm_target, app_globals.configuration.zig_optimize)) catch @panic("OOM");
+    }
+    const baked_font_c: ?std.Build.LazyPath = if (app.local.baked_font) app_local.addLiterataLatin1C(b) else null;
+    const total_units = app_sources.items.len + @as(usize, if (baked_font_c != null) 1 else 0);
+    for (0..total_units) |idx| {
+        const is_baked = idx == app_sources.items.len;
+        const source = if (is_baked) "ra8_font_literata_latin1.c" else app_sources.items[idx];
         if (std.mem.endsWith(u8, source, ".zig")) {
             objects.append(b.allocator, app_zig_source.build(
                 b,
@@ -701,25 +739,16 @@ pub fn addCrossAppWithExtra(
         compile.addArgs(vendored_arm.definesForLibraries(app.libraries));
         compile.addArgs(local_defines);
         if (app.local.ns_memory_map) compile.addArgs(ns_memory_map_defines);
-        // A SOURCE-scope define, so it lands after every target-scope one and
-        // on these units alone: OFF_TARGET_LIBS is the only rule here that
-        // compiles one executable at two preprocessor views.
-        if (cross_sources.isOffTargetSource(app, source)) compile.addArg(cross_sources.off_target_define);
+        if (!is_baked and cross_sources.isOffTargetSource(app, source)) compile.addArg(cross_sources.off_target_define);
         compile.addArgs(armWarningFlags(b.allocator, app));
         compile.addArgs(&arm_target_dialect_flags);
-        compile.addArgs(app_local.suppressionsFor(app.local, source));
-        compile.addArgs(vendored_arm.compileOptionsFor(source));
-        if (app.trust_zone) compile.addArg(arm_flags.trust_zone.cmse);
-        // Prefixed directory args, not bare -I strings: this both spells the
-        // include flag and declares the directory as an input of the step, so
-        // editing a header actually invalidates the cached object.
-        for (include_dirs.items) |include_dir| {
-            compile.addPrefixedDirectoryArg("-I", pkg_path.lazy(b, include_dir));
+        compile.addArgs(app.local.compile_options);
+        if (!is_baked) {
+            compile.addArgs(app_local.suppressionsFor(app.local, source));
+            compile.addArgs(vendored_arm.compileOptionsFor(source));
         }
-        // After every -I, and -isystem rather than -I: the vendor headers are
-        // not held to the app's -Werror bar, and putting them on the ordinary
-        // include path would fail the app's own compile on the middleware's
-        // diagnostics.
+        if (app.trust_zone) compile.addArg(arm_flags.trust_zone.cmse);
+        for (include_dirs.items) |include_dir| compile.addPrefixedDirectoryArg("-I", pkg_path.lazy(b, include_dir));
         for (middleware_system_dirs) |include_dir| {
             compile.addArg("-isystem");
             compile.addDirectoryArg(pkg_path.lazy(b, include_dir));
@@ -729,10 +758,9 @@ pub fn addCrossAppWithExtra(
             compile.addDirectoryArg(pkg_path.lazy(b, include_dir));
         }
         compile.addArg("-c");
-        compile.addFileArg(pkg_path.lazy(b, source));
+        if (is_baked) compile.addFileArg(baked_font_c.?) else compile.addFileArg(pkg_path.lazy(b, source));
         compile.addArg("-o");
-        const object_name = b.fmt("{s}.o", .{std.fs.path.basename(source)});
-        objects.append(b.allocator, compile.addOutputFileArg(object_name)) catch @panic("OOM");
+        objects.append(b.allocator, compile.addOutputFileArg(b.fmt("{s}.o", .{std.fs.path.basename(source)}))) catch @panic("OOM");
     }
 
     // A dual-core app's second image is built first and linked in as an
@@ -893,24 +921,15 @@ pub fn addCrossAppWithExtra(
         // (RA8FW-832), the NS image's HAL view at the IDAU alias; the option
         // is only passed to libraries that declare it, which today is ra8_hal
         // alone, so the other dependencies keep their default archives.
-        const ns_archives = b.allocator.alloc(std.Build.LazyPath, image.zig_libraries.len) catch @panic("OOM");
-        for (image.zig_libraries, 0..) |library, index| {
-            const ns_alias = index < image.zig_libraries_ns_alias.len and image.zig_libraries_ns_alias[index];
-            const dependency = if (ns_alias)
-                b.dependency(library, .{
-                    .target = arm_target,
-                    .optimize = app_globals.configuration.zig_optimize,
-                    .periph_ns_alias = true,
-                })
-            else
-                b.dependency(library, .{
-                    .target = arm_target,
-                    .optimize = app_globals.configuration.zig_optimize,
-                });
-            ns_archives[index] = dependency.artifact(library).getEmittedBin();
+        ctx.library_archives = ns_image.resolveArchives(b, image, arm_target, app_globals.configuration.zig_optimize);
+        var ns_mw_tc = cross_build.middlewareToolchain(tools, app_globals, global_defines);
+        if (image.middleware_compile_options.len != 0) {
+            var c_flags: std.ArrayList([]const u8) = .empty;
+            c_flags.appendSlice(b.allocator, ns_mw_tc.c_flags) catch @panic("OOM");
+            c_flags.appendSlice(b.allocator, image.middleware_compile_options) catch @panic("OOM");
+            ns_mw_tc.c_flags = c_flags.items;
         }
-        ctx.library_archives = ns_archives;
-        ctx.middleware_archive = middleware.add(b, ctx.middleware, cross_build.middlewareToolchain(tools, app_globals, global_defines));
+        ctx.middleware_archive = if (image.uses.len != 0) middleware.add(b, ctx.middleware, ns_mw_tc) else null;
         ctx.implib = implib;
         ctx.secure_elf = elf;
         ctx.merge_tool = ns_image.mergeTool(b);

@@ -1,0 +1,7 @@
+.{
+    .name = "cache_store_paged_demo",
+    .stack_bytes = 2400,
+    .description = "ra8_cache_store paged-read + crash-replay demo for RA8D2",
+    .uses = .{"levelx_standalone"},
+    .libs = .{ "ra8_cache_store", "ra8_board_ek_ra8d2" },
+}

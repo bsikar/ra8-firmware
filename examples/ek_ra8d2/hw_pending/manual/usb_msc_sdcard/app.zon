@@ -1,0 +1,12 @@
+.{
+    .name = "usb_msc_sdcard",
+    .stack_bytes = 4000,
+    .description = "USB MSC device serving the live full-capacity Pmod2 SD card read/write",
+    .uses = .{ "threadx", "usbx" },
+    .libs = .{
+        "ra8_sdmmc_spi",
+        "ra8_fs",
+        "ra8_board_ek_ra8d2",
+    },
+    .threadx_heap = "SDRAM",
+}

@@ -1,0 +1,10 @@
+.{
+    .name = "ereader_link",
+    .stack_bytes = 16384,
+    .description = "Headless <a href> hit-test + resolve + anchor nav -> banner over UART (hyperlink HIL)",
+    .libs = .{
+        "ra8_gfx",
+        "reflow",
+        "ra8_board_ek_ra8d2",
+    },
+}

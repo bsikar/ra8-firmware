@@ -291,7 +291,19 @@ pub fn nsContext(
     arm: build_type.Globals,
     global_defines: []const []const u8,
 ) ns_image.Context {
-    const mw = middleware.find(image.uses) orelse std.debug.panic(
+    const empty_mw = middleware.Middleware{
+        .name = "",
+        .soup_c_dirs = &.{},
+        .soup_asm_dirs = &.{},
+        .replaced_basenames = &.{},
+        .project_sources = &.{},
+        .private_include_dirs = &.{},
+        .public_include_dirs = &.{},
+        .public_system_include_dirs = &.{},
+        .public_defines = &.{},
+        .link_options = &.{},
+    };
+    const mw = if (image.uses.len == 0) empty_mw else middleware.find(image.uses) orelse std.debug.panic(
         "ra8: the NS image names middleware {s}, which the root build graph does not know yet",
         .{image.uses},
     );

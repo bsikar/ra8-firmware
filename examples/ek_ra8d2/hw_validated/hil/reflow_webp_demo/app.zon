@@ -1,0 +1,12 @@
+.{
+    .name = "reflow_webp_demo",
+    .stack_bytes = 8192,
+    .description = "Demonstrate inline WebP decoding in reflow text layout",
+    .libs = .{
+        "ra8_gfx",
+        "ra8_display_pal",
+        "reflow",
+        "webp",
+    },
+    .local = .{ .baked_font = true },
+}

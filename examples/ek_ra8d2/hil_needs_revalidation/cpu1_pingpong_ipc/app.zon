@@ -1,0 +1,18 @@
+.{
+    .name = "cpu1_pingpong_ipc",
+    .description = "Bare-metal cpu1_pingpong_ipc firmware for RA8D2",
+    .libs = .{"ra8_tz_secure_boot"},
+    .mram_length = "512K",
+    .no_nsc = true,
+    .aux_srcs = .{"src/cpu1_main.c"},
+    .cpu1_image = true,
+    .ns_inline_image = true,
+    .trust_zone = true,
+    .cpu1 = .{
+        .entry_source = "src/cpu1_main.c",
+        .shared_sources = .{"libs/ra8_hal/src/ra8_ipc.c"},
+        .linker_script = "linker_script_cpu1.ld",
+        .board_include_dir = false,
+        .zig_libraries = .{"ra8_hal"},
+    },
+}

@@ -1,0 +1,1 @@
+.{ .name = "canfd_loopback", .description = "canfd_loopback firmware for RA8D2" }

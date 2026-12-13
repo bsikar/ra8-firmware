@@ -1,0 +1,1 @@
+.{ .name = "gpt_dma_demo", .description = "gpt_dma_demo firmware for RA8D2" }

@@ -1,0 +1,16 @@
+.{
+    .name = "import_reader",
+    .stack_bytes = 16384,
+    .description = "On-import EPUB->.rabook compile+cache on SD, then read the cached book",
+    .libs = .{
+        "rabook_import",
+        "rabook_compile",
+        "epub",
+        "book",
+        "reflow",
+        "ra8_gfx",
+        "ra8_fs",
+        "ra8_sdmmc_spi",
+        "ra8_board_ek_ra8d2",
+    },
+}

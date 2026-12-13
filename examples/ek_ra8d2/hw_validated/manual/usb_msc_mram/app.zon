@@ -1,0 +1,6 @@
+.{
+    .name = "usb_msc_mram",
+    .description = "ThreadX + USBX MSC RAM-disk demo for RA8D2",
+    .uses = .{ "threadx", "usbx" },
+    .threadx_heap = "SDRAM",
+}

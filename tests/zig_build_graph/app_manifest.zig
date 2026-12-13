@@ -6,6 +6,7 @@
 
 const std = @import("std");
 const app_local = @import("app_local.zig");
+const build_type = @import("build_type.zig");
 const app_table = @import("app_table.zig");
 const cpu1_image_mod = @import("cpu1_image.zig");
 const ns_image_mod = @import("ns_image.zig");
@@ -39,6 +40,12 @@ pub const Manifest = struct {
     ns_inline_image: bool = false,
     links_in_debug: bool = true,
     trust_zone: bool = false,
+    cache_mpu: bool = false,
+    mpu_via_hal: bool = false,
+    cache_via_hal: bool = false,
+    cgc_before_tz: bool = false,
+    ns_xip: bool = false,
+    min_build_type: ?build_type.BuildType = null,
     cmse_implib: ?[]const u8 = null,
     zig_main: ?[]const u8 = null,
     zig_main_imports: []const app_table.ZigImport = &.{},
@@ -106,6 +113,12 @@ pub fn toCrossApp(allocator: std.mem.Allocator, app_dir: []const u8, m: Manifest
         .ns = m.ns,
         .cmse_implib = m.cmse_implib,
         .trust_zone = m.trust_zone,
+        .cache_mpu = m.cache_mpu,
+        .mpu_via_hal = m.mpu_via_hal,
+        .cache_via_hal = m.cache_via_hal,
+        .cgc_before_tz = m.cgc_before_tz,
+        .ns_xip = m.ns_xip,
+        .min_build_type = m.min_build_type,
     };
 }
 
@@ -135,6 +148,7 @@ pub fn parseZon(
 }
 
 pub fn renderZon(allocator: std.mem.Allocator, manifest: Manifest) ![]u8 {
+    @setEvalBranchQuota(10000);
     var aw: std.Io.Writer.Allocating = .init(allocator);
     defer aw.deinit();
     try std.zon.stringify.serialize(manifest, .{

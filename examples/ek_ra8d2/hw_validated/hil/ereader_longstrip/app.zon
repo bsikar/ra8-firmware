@@ -1,0 +1,14 @@
+.{
+    .name = "ereader_longstrip",
+    .stack_bytes = 16384,
+    .description = "Vertical-scroll strip on the GLCDC panel, tap-zone paging",
+    .libs = .{
+        "longstrip",
+        "jof",
+        "ra8_mem",
+        "ra8_gfx",
+        "ra8_display_pal",
+        "ra8_io_bus",
+        "miniz",
+    },
+}

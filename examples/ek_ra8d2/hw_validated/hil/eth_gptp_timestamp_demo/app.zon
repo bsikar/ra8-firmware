@@ -1,0 +1,5 @@
+.{
+    .name = "eth_gptp_timestamp_demo",
+    .description = "gPTP / IEEE 1588 hardware-timestamp clock demo for RA8D2",
+    .libs = .{"ra8_board_ek_ra8d2"},
+}

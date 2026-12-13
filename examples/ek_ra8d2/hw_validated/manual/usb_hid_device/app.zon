@@ -1,0 +1,6 @@
+.{
+    .name = "usb_hid_device",
+    .description = "ThreadX + USBX HID boot-mouse demo for RA8D2",
+    .uses = .{ "threadx", "usbx" },
+    .threadx_heap = "SDRAM",
+}

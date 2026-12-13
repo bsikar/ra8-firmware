@@ -1,0 +1,18 @@
+.{
+    .name = "ereader_m33",
+    .description = "Dual-core (M85 + M33) e-reader: M33 runs the page-turn loop while the M85 parks",
+    .mram_length = "768K",
+    .aux_srcs = .{"src/cpu1_main.c"},
+    .cpu1_image = true,
+    .cpu1 = .{
+        .entry_source = "src/cpu1_main.c",
+        .shared_sources = .{"libs/ra8_hal/src/ra8_ipc.c"},
+        .linker_script = "linker_script_cpu1.ld",
+        .zig_libraries = .{"ra8_gfx"},
+        .extra_include_dirs = .{
+            "apps/shared_libs/book/inc",
+            "libs/ra8_gfx/inc",
+        },
+        .extra_defines = .{"-DRA8_LOG_LEVEL=0"},
+    },
+}

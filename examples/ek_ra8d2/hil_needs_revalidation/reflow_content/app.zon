@@ -1,0 +1,10 @@
+.{
+    .name = "reflow_content",
+    .stack_bytes = 16384,
+    .description = "Headless multi-page reflow render + CRC + font-size re-flow over UART (reflow content HIL)",
+    .libs = .{
+        "ra8_gfx",
+        "reflow",
+        "ra8_board_ek_ra8d2",
+    },
+}

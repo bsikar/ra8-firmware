@@ -1,0 +1,6 @@
+.{
+    .name = "modem_at_demo",
+    .stack_bytes = 4096,
+    .description = "Cellular AT modem bring-up + CSQ/CREG/CGATT query over SCI7",
+    .libs = .{"ra8_modem_at"},
+}

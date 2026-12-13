@@ -1,0 +1,13 @@
+.{
+    .name = "c6_ble_nimble",
+    .stack_bytes = 8192,
+    .description = "Apache NimBLE GATT peripheral over ESP32-C6 SPI HCI (ble_hci_c6link)",
+    .uses = .{
+        "threadx",
+        "esp_hosted",
+        "nimble",
+    },
+    .libs = .{ "ra8_board_ek_ra8d2", "ra8_c6link" },
+    .threadx_heap = "SDRAM",
+    .extra_srcs = .{"port/nimble/src/ble_hci_c6link.c"},
+}

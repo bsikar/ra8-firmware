@@ -1,0 +1,11 @@
+.{
+    .name = "threadx_https_client",
+    .stack_bytes = 4096,
+    .description = "ThreadX + NetX Duo + Mbed TLS HTTPS client demo for RA8D2",
+    .uses = .{
+        "threadx",
+        "netxduo",
+        "mbedtls",
+    },
+    .threadx_heap = "SDRAM",
+}

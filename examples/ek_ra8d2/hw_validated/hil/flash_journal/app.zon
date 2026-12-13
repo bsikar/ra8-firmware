@@ -1,0 +1,1 @@
+.{ .name = "flash_journal", .description = "Octo-SPI flash erase/program/read journal self-test for RA8D2" }

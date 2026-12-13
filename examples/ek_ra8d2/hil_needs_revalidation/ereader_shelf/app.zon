@@ -1,0 +1,24 @@
+.{
+    .name = "ereader_shelf",
+    .stack_bytes = 16384,
+    .description = "Hybrid baked+SD e-reader: shelf, covers, TOC, full reader + CBZ/CBR comics (1024x600 panel)",
+    .libs = .{
+        "ra8_gfx",
+        "ra8_display_pal",
+        "ra8_box",
+        "ra8_ui",
+        "book",
+        "ra8_fs",
+        "ra8_sdmmc_spi",
+        "epub",
+        "reflow",
+        "comic",
+        "ra8_board_ek_ra8d2",
+        "ra8_io_bus",
+    },
+    .cache_mpu = true,
+    .local = .{
+        .defines = .{"-DRA8_BOOT_ENABLE_CACHE_MPU"},
+        .compile_options = .{"-Os"},
+    },
+}

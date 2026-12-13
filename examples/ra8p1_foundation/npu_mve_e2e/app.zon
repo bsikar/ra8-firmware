@@ -1,0 +1,9 @@
+.{
+    .name = "npu_mve_e2e",
+    .board = "ra8p1",
+    .stack_bytes = 2400,
+    .description = "RA8P1 end-to-end MVE/Helium + Ethos-U55 Vela Conv2D inference (R7KA8P1KFLCAC)",
+    .local = .{
+        .include_dirs = .{"tools/vela/generated"},
+    },
+}

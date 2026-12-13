@@ -1,0 +1,37 @@
+.{
+    .name = "tz_threadx_demo",
+    .description = "TrustZone ThreadX Demo (Secure side)",
+    .libs = .{ "ra8_mpu", "ra8_tz_secure_boot" },
+    .mram_length = "512K",
+    .boot_profile = "ns_usb_handoff",
+    .aux_srcs = .{"src/ns_main.c"},
+    .trust_zone = true,
+    .cmse_implib = "tz_threadx_demo_cmse_import.o",
+    .local = .{
+        .defines = .{"-DRA8_APP_UART_LOG"},
+        .ns_memory_map = true,
+    },
+    .ns = .{
+        .name = "tz_threadx_demo_ns",
+        .app_sources = .{"src/ns_main.c"},
+        .private_sources = .{},
+        .vendored = .{},
+        .defines = .{
+            "-DRA8_TRUSTZONE_ENABLE",
+            "-DRA8_PERIPH_NS_ALIAS",
+        },
+        .app_include_dirs = .{ "inc", "src" },
+        .include_dirs = .{
+            "arch/armv8m/inc",
+            "libs/ra8_core/inc",
+            "soc/ra8/inc",
+            "libs/ra8_hal/inc",
+            "libs/ra8_nsc/inc",
+            "libs/ra8_board_ek_ra8d2/inc",
+        },
+        .system_include_dirs = .{},
+        .uses = "threadx_ns",
+        .stack_bytes = 2200,
+        .link_flags = .{"-nostartfiles"},
+    },
+}

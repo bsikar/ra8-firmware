@@ -1,0 +1,8 @@
+.{
+    .name = "c6_hosted_init",
+    .stack_bytes = 4096,
+    .description = "Bring the esp-hosted RA8 port up against the ESP32-C6 over SPI",
+    .uses = .{ "threadx", "esp_hosted" },
+    .libs = .{"ra8_board_ek_ra8d2"},
+    .threadx_heap = "SDRAM",
+}

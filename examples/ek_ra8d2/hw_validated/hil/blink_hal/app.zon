@@ -1,0 +1,1 @@
+.{ .name = "blink_hal", .description = "HAL-based blink firmware for RA8D2" }

@@ -1,0 +1,6 @@
+.{
+    .name = "threadx_canfd_demo",
+    .description = "Eclipse ThreadX CANFD heartbeat / RX-logger demo for RA8D2",
+    .uses = .{"threadx"},
+    .threadx_heap = "SDRAM",
+}

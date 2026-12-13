@@ -1,0 +1,1 @@
+.{ .name = "gpt_capture_input", .description = "HAL-based blink firmware for RA8D2" }
