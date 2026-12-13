@@ -40,7 +40,7 @@ Where each column comes from:
 A driver with no sources is a contract declared but not implemented here. One
 with no tests and no apps is exactly the gap this page exists to make visible.
 
-81 drivers: 72 named by a host test, 59 named by an app, 8 by neither, 61 declared but not implemented here.
+81 drivers: 71 named by a host test, 59 named by an app, 9 by neither, 61 declared but not implemented here.
 
 | Driver | Src | Hdr | API | Tests | Apps |
 |---|---:|---:|---:|---:|---:|
@@ -63,11 +63,11 @@ with no tests and no apps is exactly the gap this page exists to make visible.
 | `ra8_dmac` | 0 | 1 | 12 | 5 | 3 |
 | `ra8_doc` | 0 | 1 | 5 | 3 | 1 |
 | `ra8_dotf` | 0 | 1 | 22 | 3 | 1 |
-| `ra8_drw` | 4 | 3 | 40 | 5 | 5 |
+| `ra8_drw` | 4 | 3 | 40 | 4 | 5 |
 | `ra8_dtc` | 0 | 1 | 13 | 1 | 3 |
 | `ra8_dual_core` | 0 | 2 | 1 | 1 | 0 |
 | `ra8_elc` | 0 | 1 | 6 | 2 | 4 |
-| `ra8_epaper` | 1 | 1 | 16 | 5 | 1 |
+| `ra8_epaper` | 1 | 1 | 16 | 4 | 1 |
 | `ra8_eth` | 1 | 5 | 73 | 10 | 5 |
 | `ra8_etha` | 0 | 4 | 35 | 8 | 2 |
 | `ra8_ether_phy` | 0 | 1 | 6 | 2 | 0 |
@@ -81,7 +81,7 @@ with no tests and no apps is exactly the gap this page exists to make visible.
 | `ra8_hw_err` | 0 | 1 | 0 | 0 | 0 |
 | `ra8_hw_intrinsics` | 0 | 1 | 0 | 0 | 0 |
 | `ra8_i2c` | 0 | 2 | 16 | 9 | 4 |
-| `ra8_i3c` | 1 | 3 | 50 | 15 | 7 |
+| `ra8_i3c` | 1 | 3 | 50 | 14 | 7 |
 | `ra8_icu` | 0 | 1 | 7 | 7 | 3 |
 | `ra8_ipc` | 1 | 4 | 43 | 7 | 3 |
 | `ra8_isr` | 0 | 1 | 9 | 14 | 192 |
@@ -93,7 +93,7 @@ with no tests and no apps is exactly the gap this page exists to make visible.
 | `ra8_mipi_dsi` | 0 | 3 | 40 | 5 | 0 |
 | `ra8_mipi_phy` | 2 | 4 | 40 | 4 | 0 |
 | `ra8_mpc` | 0 | 1 | 7 | 1 | 2 |
-| `ra8_mstp` | 0 | 1 | 5 | 162 | 7 |
+| `ra8_mstp` | 0 | 1 | 5 | 155 | 7 |
 | `ra8_npu` | 2 | 5 | 26 | 3 | 4 |
 | `ra8_ofs` | 0 | 1 | 0 | 0 | 0 |
 | `ra8_pcntr` | 0 | 1 | 2 | 1 | 2 |
@@ -113,15 +113,15 @@ with no tests and no apps is exactly the gap this page exists to make visible.
 | `ra8_sdhi` | 1 | 1 | 16 | 5 | 0 |
 | `ra8_sdramc` | 0 | 1 | 8 | 3 | 19 |
 | `ra8_smbus` | 0 | 1 | 11 | 2 | 1 |
-| `ra8_spi` | 0 | 2 | 20 | 10 | 2 |
+| `ra8_spi` | 0 | 2 | 20 | 9 | 2 |
 | `ra8_sram` | 0 | 1 | 20 | 5 | 2 |
 | `ra8_ssie` | 1 | 1 | 24 | 5 | 1 |
 | `ra8_target_model` | 0 | 1 | 0 | 0 | 0 |
-| `ra8_touch` | 0 | 1 | 7 | 6 | 9 |
+| `ra8_touch` | 0 | 1 | 7 | 4 | 9 |
 | `ra8_tsn` | 0 | 1 | 9 | 2 | 1 |
 | `ra8_ulpt` | 0 | 1 | 10 | 5 | 1 |
 | `ra8_usb` | 12 | 16 | 149 | 47 | 32 |
-| `ra8_vin` | 1 | 3 | 37 | 3 | 0 |
+| `ra8_vin` | 1 | 3 | 37 | 0 | 0 |
 | `ra8_vreg` | 0 | 1 | 17 | 1 | 0 |
 | `ra8_wdt` | 0 | 1 | 22 | 9 | 6 |
 | `ra8_xspi` | 0 | 1 | 22 | 11 | 5 |
