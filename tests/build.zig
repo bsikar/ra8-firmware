@@ -20,6 +20,7 @@ const core_hal = @import("zig_host/core_hal.zig");
 const fs_glob = @import("zig_host/fs_glob.zig");
 const runner = @import("zig_host/runner.zig");
 const special_tests = @import("zig_host/special_tests.zig");
+const usb_tests = @import("zig_host/usb_tests.zig");
 const special_wireless_cxx = @import("zig_host/special_wireless_cxx.zig");
 const test_catalog = @import("zig_host/test_catalog.zig");
 
@@ -108,6 +109,7 @@ pub fn build(b: *std.Build) void {
         .run_step = test_step,
         .manifest = &manifest,
     };
+    _ = usb_tests.wireUsbSuites(b, special_ctx);
     _ = special_tests.wireCoreCryptoNpuStorage(b, special_ctx);
     _ = special_wireless_cxx.wireWirelessAndCxx(b, special_ctx);
 

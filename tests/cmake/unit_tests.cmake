@@ -747,3 +747,15 @@ target_include_directories(
   test_ra8_rand_stub PRIVATE ${RA8_TEST_SHARED_INCLUDE_DIRS} ${FW_ROOT}/libs/ra8_core/inc
 )
 add_test(NAME test_ra8_rand_stub COMMAND test_ra8_rand_stub)
+
+if(ZIG_EXECUTABLE)
+  _ra8_zig_cache_dirs(_ra8_usb_global_cache _ra8_usb_local_cache)
+  add_test(
+    NAME ra8_suite_usb_zig_tests
+    COMMAND
+      "${CMAKE_COMMAND}" -E env "ZIG_GLOBAL_CACHE_DIR=${_ra8_usb_global_cache}"
+      "${ZIG_EXECUTABLE}" build test -Dsuite=usb --cache-dir "${_ra8_usb_local_cache}"
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+  )
+  set_tests_properties(ra8_suite_usb_zig_tests PROPERTIES TIMEOUT 600 RESOURCE_LOCK zig_build_test)
+endif()
