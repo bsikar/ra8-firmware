@@ -329,8 +329,16 @@ const common_suites = [_]SuiteSpec{
         \\#include "ra8_log.h"
         \\#include "ra8_rabook_pipeline.h"
         \\#include "rabook_compile.h"
-        \\#include "rabook_parity_fixture.h"
-        \\#include "rabook_realbook_fixture.h"
+        \\extern const uint8_t  s_parity_epub[];
+        \\extern const uint32_t k_parity_epub_len;
+        \\extern const uint8_t  s_parity_golden[];
+        \\extern const uint32_t k_parity_golden_len;
+        \\extern const uint8_t  s_parity_golden_noimg[];
+        \\extern const uint32_t k_parity_golden_noimg_len;
+        \\extern const uint8_t  s_realbook_epub[];
+        \\extern const uint32_t k_realbook_epub_len;
+        \\extern const uint8_t  s_realbook_golden_noimg[];
+        \\extern const uint32_t k_realbook_golden_noimg_len;
         \\
         ,
         .extra_include_dirs = &.{"../apps/shared_libs/rabook_compile/tests/inc"},
@@ -419,7 +427,12 @@ const common_suites = [_]SuiteSpec{
         \\#include "ra8_rabook_pipeline.h"
         \\#include "ra8_vmem.h"
         \\#include "rabook_import_compiler.h"
-        \\#include "rabook_parity_fixture.h"
+        \\extern const uint8_t  s_parity_epub[];
+        \\extern const uint32_t k_parity_epub_len;
+        \\extern const uint8_t  s_parity_golden[];
+        \\extern const uint32_t k_parity_golden_len;
+        \\extern const uint8_t  s_parity_golden_noimg[];
+        \\extern const uint32_t k_parity_golden_noimg_len;
         \\
         ,
         .extra_include_dirs = &.{"../apps/shared_libs/rabook_compile/tests/inc"},
@@ -441,7 +454,12 @@ const common_suites = [_]SuiteSpec{
         \\#include "ra8_rabook_pipeline.h"
         \\#include "ra8_vmem.h"
         \\#include "rabook_import_compiler.h"
-        \\#include "rabook_parity_fixture.h"
+        \\extern const uint8_t  s_parity_epub[];
+        \\extern const uint32_t k_parity_epub_len;
+        \\extern const uint8_t  s_parity_golden[];
+        \\extern const uint32_t k_parity_golden_len;
+        \\extern const uint8_t  s_parity_golden_noimg[];
+        \\extern const uint32_t k_parity_golden_noimg_len;
         \\
         ,
         .extra_include_dirs = &.{"../apps/shared_libs/rabook_compile/tests/inc"},
