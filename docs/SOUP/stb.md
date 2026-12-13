@@ -42,14 +42,21 @@ libraries into this firmware as Software Of Unknown Provenance (SOUP).
   set is JPEG, PNG, **GIF and BMP** (`STBI_ONLY_JPEG` / `_PNG` / `_GIF` /
   `_BMP` in `stb_image_impl.c`); GIF and BMP are silicon-validated by
   `ereader_imgfmt`. GIF in particular is the historically CVE-dense
-  loader in this set and is in the hazard scope accordingly. The call sites are
-  `apps/shared_libs/reflow/src/reflow_image.c` (with
-  `reflow_layout_image.c`) and
-  `apps/shared_libs/rabook_compile/src/ra8_rabook_pipeline.c` -- **not**
-  `apps/shared_libs/epub/` or `libs/ra8_gfx/`, neither of which calls any `stbi_*`
-  function.
-- `stb_truetype`: TTF font rasterization for the EPUB reader's text
-  layout path.
+  loader in this set and is in the hazard scope accordingly. Runtime decoding
+  flows through `apps/shared_libs/reflow/src/ra8_img_imgdec.zig` (the
+  `ra8_imgdec` residual backend bound into `ra8_imgdec_mux` by
+  `reflow_image.zig`, `apps/shared_libs/rabook_compile/src/ra8_rabook_raster.c`,
+  and `apps/shared_libs/comic/src/comic_tiles.c`) and directly in
+  `apps/shared_libs/rabook_compile/src/ra8_rabook_pipeline.c` (when
+  `RA8_RABOOK_NO_RASTER` is unset) -- **not** `apps/shared_libs/epub/` or
+  `libs/ra8_gfx/`, neither of which calls any `stbi_*` function. Host
+  tools `tools/rabook_imagepack` and `tools/rabook_viewer` also link it
+  through those shared libraries.
+- `stb_truetype`: runtime TrueType and CFF/OpenType font parsing and glyph
+  rasterization for `apps/shared_libs/reflow/` (`reflow_layout.zig`,
+  `reflow_layout_driver.zig`, `reflow_shape.zig`, `reflow_render.zig`,
+  `reflow_render_face.zig`) and `apps/shared_libs/epub/src/epub_chapter_abi.zig`,
+  consumed by `apps/board/stand_alone/ereader` and `tools/rabook_viewer`.
 - Integrity claim category: data-handling (decoders consume locally
   staged image / font payloads).
 
@@ -153,7 +160,7 @@ parser:
   `STBTT_memset(scanline,...)` wrote to a NULL pointer (an AddressSanitizer
   SEGV surfaced by `fuzz_ra8_stbtt` inside `stbtt__rasterize_sorted_edges`; the
   same `stbtt_MakeCodepointBitmap` path is reached by the real reader in
-  `epub_chapter.c` `priv_render_into`). The patch returns early on the NULL,
+  `apps/shared_libs/epub/src/epub_chapter_abi.zig` (`internal_render_into`)). The patch returns early on the NULL,
   rendering that glyph blank -- the same graceful degradation the arena already
   yields elsewhere on exhaustion. The other allocations on this rasterisation
   path already null-check upstream: the edge list (`stbtt__rasterize`), the
@@ -181,4 +188,6 @@ AddressSanitizer.
   GIF/BMP loaders were unstated.
 - stb_truetype.h memory-safety hardening: 2026-07-15
 - stb_truetype.h rasteriser arena-exhaustion NULL-deref guard: 2026-07-25
+- SOUP reduction evaluation against `libs/ra8_imgdec` and `libs/ra8_gfx`:
+  2026-12-12 (retain both components; see [stb-evaluation.md](stb-evaluation.md))
 - Expected re-review by: 2027-05-02

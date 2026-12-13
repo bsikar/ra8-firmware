@@ -27,7 +27,9 @@
 #include "ra8_rabook_xml_shim.h"
 #include "rabook_compile.h"
 #include "reflow_image.h"
+#ifndef RA8_RABOOK_NO_RASTER
 #include "stb_image.h"
+#endif
 
 /* -------------------------------------------------------------------------- */
 /* Private constants */
