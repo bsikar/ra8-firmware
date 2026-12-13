@@ -204,21 +204,6 @@ pub fn discover(b: *std.Build, target: std.Build.ResolvedTarget) []const TestEnt
         }
     }
 
-    // Example-local network provision test (explicitly registered in unit_tests.cmake).
-    const net_prov_src = "../examples/ek_ra8d2/common/network_provision/tests/src/test_ra8_net_provision.c";
-    if (fs_glob.fileExists(b, net_prov_src)) {
-        var entry: TestEntry = .{
-            .name = "test_ra8_net_provision",
-            .suite = "net",
-            .module = "ra8_tests_net",
-            .source_path = net_prov_src,
-            .extra_sources = &.{"../examples/ek_ra8d2/common/network_provision/src/ra8_net_provision.c"},
-            .extra_include_dirs = &.{"../examples/ek_ra8d2/common/network_provision/inc"},
-        };
-        applyTestOverrides(b, target, &entry);
-        list.append(b.allocator, entry) catch @panic("OOM");
-    }
-
     return list.toOwnedSlice(b.allocator) catch @panic("OOM");
 }
 
@@ -353,6 +338,8 @@ fn applyTestOverrides(b: *std.Build, target: std.Build.ResolvedTarget, e: *TestE
         e.extra_include_dirs = &.{"../examples/ek_ra8d2/hw_pending/ereader_zoom/inc"};
     } else if (std.mem.eql(u8, n, "test_app_blink_m33_hal")) {
         e.extra_include_dirs = &.{"../examples/ek_ra8d2/hw_pending/blink_m33_hal/inc"};
+    } else if (std.mem.eql(u8, n, "test_ra8_net_provision")) {
+        e.extra_include_dirs = &.{"../examples/ek_ra8d2/common/network_provision/inc"};
     }
     _ = b;
 }

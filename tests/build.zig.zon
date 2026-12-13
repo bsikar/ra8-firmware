@@ -37,6 +37,7 @@
         .ra8_modem_at = .{ .path = "../libs/ra8_modem_at" },
         .ra8_mpu = .{ .path = "../libs/ra8_mpu" },
         .ra8_net_pal = .{ .path = "../libs/ra8_net_pal" },
+        .ra8_net_provision = .{ .path = "../examples/ek_ra8d2/common/network_provision" },
         .ra8_net_policy = .{ .path = "../libs/ra8_net_policy" },
         .ra8_num = .{ .path = "../libs/ra8_num" },
         .ra8_ota = .{ .path = "../libs/ra8_ota" },

@@ -29,6 +29,9 @@ include("${_d}/cmake/ra8_add_app.cmake")
 # layer plus ra8_c6link (the link) and ra8_wifi (the facade this app is a demo
 # of). The wireless NetX driver is named to nx_ip_create, so the on-chip
 # Ethernet driver `USES netxduo` also links is dead-stripped.
+set(RA8_APP_EXTRA_ZIG_LIBS
+    "ra8_net_provision|${_d}/examples/ek_ra8d2/common/network_provision"
+)
 ra8_add_app(
   NAME wifi_hal_join
   THREADX_HEAP SDRAM
@@ -36,7 +39,6 @@ ra8_add_app(
   DESCRIPTION "Join the bench Wi-Fi and get an IP by DHCP, through the ra8_wifi facade"
   USES threadx netxduo esp_hosted
   LIBS ra8_board_ek_ra8d2 ra8_c6link ra8_wifi
-  EXTRA_SRCS "${_d}/examples/ek_ra8d2/common/network_provision/src/ra8_net_provision.c"
 )
 
 if(TARGET wifi_hal_join.elf)

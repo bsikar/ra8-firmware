@@ -1114,6 +1114,15 @@ ra8_add_zig_library(
   LIBRARY_NAME
   vfs_compress
 )
+ra8_add_zig_library(
+  NAME
+  ra8_net_provision
+  ZIG_ROOT
+  ${FW_ROOT}/examples/ek_ra8d2/common/network_provision
+  LIBRARY_NAME
+  ra8_net_provision
+)
+
 include(${CMAKE_CURRENT_LIST_DIR}/zig_link_order.cmake)
 
 # Fully migrated: the `ra8_imgdec` backend (inc/ra8_jpeg_imgdec.h) moved

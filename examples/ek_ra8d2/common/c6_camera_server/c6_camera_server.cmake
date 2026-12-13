@@ -20,6 +20,10 @@ function(c6_camera_server_add_app)
   endif()
 
   set(_common "${CMAKE_CURRENT_FUNCTION_LIST_DIR}")
+  set(RA8_APP_EXTRA_ZIG_LIBS
+      "ra8_c6_camera_server|${_common}"
+      "ra8_net_provision|${APP_ROOT}/examples/ek_ra8d2/common/network_provision"
+  )
   ra8_add_app(
     NAME ${APP_NAME}
     STACK_BYTES 12288
@@ -30,11 +34,6 @@ function(c6_camera_server_add_app)
          ra8_audio
          ra8_camera
          ra8_ov5640
-    EXTRA_SRCS "${_common}/src/c6_cam_app.c"
-               "${_common}/src/c6_cam_audio.c"
-               "${_common}/src/c6_cam_console.c"
-               "${_common}/src/c6_cam_net.c"
-               "${APP_ROOT}/examples/ek_ra8d2/common/network_provision/src/ra8_net_provision.c"
   )
 
   if(NOT TARGET ${APP_NAME}.elf)

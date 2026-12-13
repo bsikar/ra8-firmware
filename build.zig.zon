@@ -42,6 +42,7 @@
         .ra8_cache_store = .{ .path = "libs/ra8_cache_store" },
         .ra8_c6link = .{ .path = "libs/ra8_c6link", .lazy = true },
         .ra8_wifi = .{ .path = "libs/ra8_wifi", .lazy = true },
+        .ra8_net_provision = .{ .path = "examples/ek_ra8d2/common/network_provision", .lazy = true },
         .ra8_gfx = .{ .path = "libs/ra8_gfx" },
         .ra8_ui = .{ .path = "libs/ra8_ui" },
         .ra8_widget = .{ .path = "libs/ra8_widget" },
