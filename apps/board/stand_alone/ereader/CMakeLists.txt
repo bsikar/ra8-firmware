@@ -375,7 +375,6 @@ ra8_add_ns_image(
   ${CMAKE_CURRENT_SOURCE_DIR}/src/er_lowpower.c
   ${CMAKE_CURRENT_SOURCE_DIR}/src/er_lowpower_ns.c
   ${CMAKE_CURRENT_SOURCE_DIR}/src/ns_pal_shims.c
-  ${RA8_REPO_ROOT}/libs/ra8_hal/src/ra8_sdhi.c
   ${RA8_REPO_ROOT}/apps/shared_libs/third_party/miniz/miniz.c
   ${RA8_REPO_ROOT}/apps/shared_libs/third_party/stb/stb_image_impl.c
   ${RA8_REPO_ROOT}/apps/shared_libs/third_party/stb/stb_truetype_impl.c
