@@ -1,11 +1,12 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Native Zig and Zig-to-Rust membrane tests for the firmware pipeline.
+//! Native Zig provider and C ABI membrane tests for the firmware pipeline.
 
 const std = @import("std");
 const adapter = @import("adapter");
 const c = adapter.c;
+const provider = adapter.provider;
 
 comptime {
     _ = @import("standalone_firmware_pipeline_h.zig");
@@ -15,7 +16,26 @@ fn sentinel() c.firmware_pipeline_result_t {
     return std.mem.bytesToValue(c.firmware_pipeline_result_t, &(@as([@sizeOf(c.firmware_pipeline_result_t)]u8, @splat(0xa5))));
 }
 
-test "Zig and Rust stages publish a combined result" {
+test "provider rejects empty image" {
+    try std.testing.expectEqual(@as(?provider.Summary, null), provider.analyze(&.{}));
+}
+
+test "provider analyzes known text" {
+    const summary = provider.analyze("hello") orelse return error.TestUnexpectedResult;
+    try std.testing.expectEqual(@as(u64, 5), summary.byte_count);
+    try std.testing.expectEqual(@as(u64, 0), summary.zero_count);
+    try std.testing.expectEqual(@as(u64, 0), summary.erased_count);
+    try std.testing.expectEqual(@as(u64, 0xa430_d846_80aa_bd0b), summary.fnv1a64);
+}
+
+test "provider counts boundary values" {
+    const summary = provider.analyze(&[_]u8{ 0, 0xff, 7 }) orelse return error.TestUnexpectedResult;
+    try std.testing.expectEqual(@as(u64, 3), summary.byte_count);
+    try std.testing.expectEqual(@as(u64, 1), summary.zero_count);
+    try std.testing.expectEqual(@as(u64, 1), summary.erased_count);
+}
+
+test "Zig stages publish a combined result" {
     const input = [_]u8{ 0, 0xff, 7 };
     const config = c.firmware_pipeline_config_t{
         .abi_version = c.k_firmware_pipeline_abi_version,
@@ -73,7 +93,7 @@ test "each Zig value guard independently preserves output" {
     try expectPreserved(c.k_firmware_pipeline_invalid_size, &valid, &input, 16 * 1024 * 1024 + 1);
 }
 
-test "Rust empty-image failure preserves output" {
+test "empty-image failure preserves output" {
     const placeholder = [_]u8{0};
     const config = c.firmware_pipeline_config_t{
         .abi_version = c.k_firmware_pipeline_abi_version,

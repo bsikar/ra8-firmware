@@ -5,6 +5,7 @@
   "covered_sources": [
     "src/adapter.zig",
     "src/main.zig",
+    "src/provider.zig",
     "tests/native.zig",
     "tests/standalone_firmware_pipeline_h.zig"
   ],
@@ -19,5 +20,5 @@
       "-fno-emit-bin"
     ]
   },
-  "minimum_tests": 3
+  "minimum_tests": 7
 }

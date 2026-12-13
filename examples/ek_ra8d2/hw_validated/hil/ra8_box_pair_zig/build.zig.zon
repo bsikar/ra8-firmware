@@ -1,0 +1,17 @@
+.{
+    .name = .ra8_box_pair_zig,
+    .version = "0.1.0",
+    .fingerprint = 0x3664cddb9116307e,
+    .minimum_zig_version = "0.17.0",
+    .dependencies = .{
+        .ra8_zig_build = .{ .path = "../../../../../tools/zig_build" },
+        .ra8_box = .{ .path = "../../../../../libs/ra8_box" },
+        .ra8_core = .{ .path = "../../../../../libs/ra8_core" },
+    },
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "src",
+        "tests",
+    },
+}

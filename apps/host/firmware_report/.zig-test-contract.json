@@ -1,0 +1,27 @@
+{
+  "test_roots": [
+    "zig/tests/report_test.zig"
+  ],
+  "covered_sources": [
+    "zig/src/abi.zig",
+    "zig/src/main.zig",
+    "zig/src/provider.zig",
+    "zig/tests/report_test.zig"
+  ],
+  "standalone_source_args": {
+    "zig/src/main.zig": [
+      "-fno-emit-bin",
+      "--dep",
+      "abi",
+      "-Mroot=zig/src/main.zig",
+      "-Mabi=zig/src/abi.zig"
+    ],
+    "zig/tests/report_test.zig": [
+      "--dep",
+      "abi",
+      "-Mroot=zig/tests/report_test.zig",
+      "-Mabi=zig/src/abi.zig"
+    ]
+  },
+  "minimum_tests": 10
+}

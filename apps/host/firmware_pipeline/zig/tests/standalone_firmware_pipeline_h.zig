@@ -25,16 +25,3 @@ pub const firmware_pipeline_result_t = extern struct {
     zig_stage_marker: u8 = 0,
     reserved: [6]u8 = .{ 0, 0, 0, 0, 0, 0 },
 };
-
-pub const firmware_pipeline_rust_summary_t = extern struct {
-    byte_count: u64 = 0,
-    zero_count: u64 = 0,
-    erased_count: u64 = 0,
-    fnv1a64: u64 = 0,
-};
-
-pub extern fn firmware_pipeline_rust_analyze(
-    data: ?[*]const u8,
-    size: usize,
-    out_summary: ?*firmware_pipeline_rust_summary_t,
-) callconv(.c) firmware_pipeline_status_t;

@@ -1,9 +1,11 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Zig validation and composition stage for the firmware pipeline.
+//! Pure Zig validation, analysis, and C ABI adapter for the firmware pipeline.
 
+const std = @import("std");
 pub const c = @import("firmware_pipeline_h");
+pub const provider = @import("provider.zig");
 
 const max_image_size: usize = 16 * 1024 * 1024;
 const zig_stage_marker: u8 = 0x5a;
@@ -28,20 +30,16 @@ pub export fn firmware_pipeline_analyze(
     }
     if (size > max_image_size) return c.k_firmware_pipeline_invalid_size;
 
-    var rust_summary: c.firmware_pipeline_rust_summary_t = undefined;
-    const rust_status = c.firmware_pipeline_rust_analyze(data, size, &rust_summary);
-    if (rust_status != c.k_firmware_pipeline_ok) return rust_status;
-
     const image = data.?[0..size];
+    const summary = provider.analyze(image) orelse return c.k_firmware_pipeline_empty_image;
+
     var combined = std.mem.zeroes(c.firmware_pipeline_result_t);
-    combined.byte_count = rust_summary.byte_count;
-    combined.zero_count = rust_summary.zero_count;
-    combined.erased_count = rust_summary.erased_count;
-    combined.fnv1a64 = rust_summary.fnv1a64;
+    combined.byte_count = summary.byte_count;
+    combined.zero_count = summary.zero_count;
+    combined.erased_count = summary.erased_count;
+    combined.fnv1a64 = summary.fnv1a64;
     combined.zig_xor8 = xor8(image);
     combined.zig_stage_marker = zig_stage_marker;
     out_result.?.* = combined;
     return c.k_firmware_pipeline_ok;
 }
-
-const std = @import("std");

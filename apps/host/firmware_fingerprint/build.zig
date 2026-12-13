@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Standalone Zig build and test graph for the firmware_fingerprint Rust CLI.
+//! Standalone pure Zig build and test graph for the firmware_fingerprint CLI.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
@@ -11,62 +11,74 @@ pub fn build(b: *std.Build) void {
         .default_target = ra8_build.hostDefaultTargetQuery(b),
     });
     const optimize = b.standardOptimizeOption(.{});
-    const is_release = optimize != .debug;
-    const profile_dir = if (is_release) "release" else "debug";
-    const exe_name = b.fmt("firmware_fingerprint{s}", .{target.result.exeFileExt()});
 
-    const cargo_build = b.addSystemCommand(&.{
-        "cargo",
-        "build",
-        "--quiet",
-        "--locked",
-        "--offline",
+    const lib_mod = b.createModule(.{
+        .root_source_file = b.path("src/lib.zig"),
+        .target = target,
+        .optimize = optimize,
     });
-    cargo_build.setName("cargo build firmware_fingerprint");
-    if (is_release) cargo_build.addArg("--release");
-    cargo_build.addArg("--manifest-path");
-    cargo_build.addFileArg(b.path("Cargo.toml"));
-    cargo_build.addFileInput(b.path("Cargo.lock"));
-    cargo_build.addFileInput(b.path("src/lib.rs"));
-    cargo_build.addFileInput(b.path("src/main.rs"));
-    cargo_build.addArg("--target-dir");
-    const target_dir = cargo_build.addOutputDirectoryArg2("cargo-target", .{});
 
-    const built_bin = target_dir.path(b, b.fmt("{s}/{s}", .{ profile_dir, exe_name }));
-    const install_bin = b.addInstallBinFile(built_bin, exe_name);
-    b.getInstallStep().dependOn(&install_bin.step);
+    const exe_mod = b.createModule(.{
+        .root_source_file = b.path("src/main.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    exe_mod.addImport("firmware_fingerprint", lib_mod);
 
-    const run_cli = std.Build.Step.Run.create(b, "run firmware_fingerprint");
-    run_cli.addFileArg(built_bin);
+    const exe = b.addExecutable(.{
+        .name = "firmware_fingerprint",
+        .root_module = exe_mod,
+    });
+    b.installArtifact(exe);
+
+    b.step(
+        "verify-host-artifact",
+        "Check the emitted firmware_fingerprint architecture, deployment target, and system linkage",
+    ).dependOn(ra8_build.addVerifyHostArtifactStep(b, exe));
+
+    const run_cli = b.addRunArtifact(exe);
     run_cli.addPassthruArgs();
     b.step("run", "Run the firmware_fingerprint CLI").dependOn(&run_cli.step);
 
-    const test_step = b.step("test", "Run firmware_fingerprint Cargo and CLI smoke tests");
+    const test_step = b.step("test", "Run firmware_fingerprint Zig unit and CLI contract tests");
 
-    const cargo_test_target = b.root.joinString(b.allocator, ".zig-cache/cargo-test-target") catch @panic("OOM");
-    const cargo_test = b.addSystemCommand(&.{
-        "cargo",
-        "test",
-        "--locked",
-        "--offline",
-        "--manifest-path",
+    const unit_mod = b.createModule(.{
+        .root_source_file = b.path("tests/fingerprint_test.zig"),
+        .target = target,
+        .optimize = optimize,
     });
-    cargo_test.setName("cargo test firmware_fingerprint");
-    cargo_test.addFileArg(b.path("Cargo.toml"));
-    cargo_test.addArgs(&.{ "--target-dir", cargo_test_target });
-    cargo_test.has_side_effects = true;
-    test_step.dependOn(&cargo_test.step);
+    unit_mod.addImport("firmware_fingerprint", lib_mod);
+    const unit_tests = b.addTest(.{
+        .root_module = unit_mod,
+    });
+    const run_unit_tests = b.addRunArtifact(unit_tests);
+    ra8_build.configureHostTestRun(b, test_step, unit_tests, run_unit_tests);
+    test_step.dependOn(&run_unit_tests.step);
 
     const fixture = b.addWriteFiles().add("fixture.bin", "hello");
-    const cli_smoke = std.Build.Step.Run.create(b, "cli firmware_fingerprint smoke");
-    cli_smoke.addFileArg(built_bin);
+    const cli_smoke = b.addRunArtifact(exe);
+    cli_smoke.setName("cli firmware_fingerprint smoke");
     cli_smoke.addFileArg(fixture);
     cli_smoke.expectStdOutEqual("bytes=5\nfnv1a64=a430d84680aabd0b\n");
     test_step.dependOn(&cli_smoke.step);
 
-    const cli_usage = std.Build.Step.Run.create(b, "cli firmware_fingerprint usage");
-    cli_usage.addFileArg(built_bin);
+    const cli_usage = b.addRunArtifact(exe);
+    cli_usage.setName("cli firmware_fingerprint usage");
     cli_usage.expectExitCode(2);
     cli_usage.expectStdErrEqual("usage: firmware_fingerprint <firmware-image>\n");
     test_step.dependOn(&cli_usage.step);
+
+    const cli_extra = b.addRunArtifact(exe);
+    cli_extra.setName("cli firmware_fingerprint extra args");
+    cli_extra.addArgs(&.{ "one", "two" });
+    cli_extra.expectExitCode(2);
+    cli_extra.expectStdErrEqual("usage: firmware_fingerprint <firmware-image>\n");
+    test_step.dependOn(&cli_extra.step);
+
+    const cli_missing = b.addRunArtifact(exe);
+    cli_missing.setName("cli firmware_fingerprint missing file");
+    cli_missing.addArg("does-not-exist-firmware-fingerprint.bin");
+    cli_missing.expectExitCode(2);
+    cli_missing.expectStdErrEqual("firmware_fingerprint: does-not-exist-firmware-fingerprint.bin: No such file or directory\n");
+    test_step.dependOn(&cli_missing.step);
 }

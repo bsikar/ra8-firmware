@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Brighton Sikarskie
 
-# Run one executable and compare its complete observable result.
 function(
   run_case
   name
@@ -38,7 +37,7 @@ run_case(
   empty
   2
   ""
-  "firmware_pipeline: Rust rejected empty image\n"
+  "firmware_pipeline: empty image rejected\n"
   "${EMPTY_FIXTURE}"
 )
 run_case(

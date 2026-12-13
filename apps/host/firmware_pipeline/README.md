@@ -1,20 +1,11 @@
 # Firmware Pipeline
 
-`firmware_pipeline` is one C23-Zig-Rust composition with two real application owners. `firmware_pipeline_rust_main` starts in Rust; `firmware_pipeline_zig_main` starts in Zig. Both call the same C-owned argument and bounded-file support, execute the same Zig public ABI stage, and reach the same Rust provider through the private C ABI. C defines no production `main`.
+`firmware_pipeline` is a C23-and-Zig host application. `firmware_pipeline_zig_main` starts in Zig, calls the C-owned argument and bounded-file support, and executes the pure Zig public C23 ABI stage (`inc/firmware_pipeline.h`).
 
-The command accepts exactly one non-empty firmware image of at most 16 MiB. Its output contains Rust-owned count/digest fields and Zig-owned XOR/stage-marker fields, so tests can prove both stages executed. FNV-1a is not a cryptographic authenticity check.
+The command accepts exactly one non-empty firmware image of at most 16 MiB. Its output reports byte count, zero-byte count, erased-flash (`0xff`) count, FNV-1a 64-bit digest, XOR-8, and stage marker (`0x5a`). FNV-1a is not a cryptographic authenticity check.
 
 ```bash
-just apps::host::build firmware_pipeline
-# Run either staged executable from the host-app build directory:
-# firmware_pipeline_rust_main path/to/firmware.bin
-# firmware_pipeline_zig_main path/to/firmware.bin
-host check: lint-c
-host check: lint-rust
-host check: lint-zig
-host check: test-c
-host check: test-rust
-host check: test-zig
+zig build --build-file apps/host/firmware_pipeline/build.zig
+zig build --build-file apps/host/firmware_pipeline/build.zig test
+zig build --build-file apps/host/firmware_pipeline/build.zig run -- path/to/firmware.bin
 ```
-
-The public `inc/firmware_pipeline.h` membrane is caller-to-Zig. The private `inc/firmware_pipeline_rust.h` membrane is Zig-to-Rust. Both are hand-authored C23 contracts with fixed layout assertions, unchanged-output rules, exact export inventories, and no generated or native-language ABI leakage. Command tests require byte-identical output and diagnostics from the Rust-main and Zig-main executables.
