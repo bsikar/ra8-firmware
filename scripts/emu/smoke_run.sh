@@ -278,7 +278,9 @@ smoke_verdict_render_assert() {
   fi
   case " $golden_apps " in
     *" $app "*)
-      if python3 "$ROOT/scripts/gen/ereader_golden.py" check \
+      ra8_gen_bin="$ROOT/zig-out/bin/ra8_gen"
+      if [ ! -x "$ra8_gen_bin" ]; then (cd "$ROOT/tools/ra8_gen" && "${RA8_ZIG:-zig}" build --prefix "$ROOT/zig-out" >/dev/null); fi
+      if "$ra8_gen_bin" ereader-golden check \
         --elf "$elf" --emulator "$emu" --golden-dir "$golden_dir" \
         --out-dir /tmp/ereader_golden_out >"/tmp/golden_$app.log" 2>&1; then
         echo "OK (pc=$pc, render=$colors colors, golden OK)"

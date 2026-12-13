@@ -91,16 +91,16 @@ rabook_golden:
         exit 127
     fi
     fixture_dir="apps/shared_libs/rabook_compile/tests/inc"
-    python3 scripts/gen/rabook_parity_gen.py \
+    zig build gen-tool && ./zig-out/bin/ra8_gen rabook-parity \
         tests/fixtures/rabook_parity \
         "$fixture_dir/rabook_parity_fixture.h" \
         examples/ek_ra8d2/hw_pending/compile_on_m33/inc/parity_fixture.h
-    python3 scripts/gen/rabook_parity_gen.py --realbook \
+    ./zig-out/bin/ra8_gen rabook-parity --realbook \
         tests/fixtures/rabook_realbook \
         "$fixture_dir/rabook_realbook_fixture.h"
-    python3 scripts/gen/rabook_parity_gen.py --downscale \
+    ./zig-out/bin/ra8_gen rabook-parity --downscale \
         "$fixture_dir/rabook_downscale_parity_fixture.h"
-    python3 scripts/gen/rabook_parity_gen.py --color \
+    ./zig-out/bin/ra8_gen rabook-parity --color \
         "$fixture_dir/rabook_color_parity_fixture.h"
     "$formatter" -i \
         "$fixture_dir/rabook_parity_fixture.h" \
@@ -132,7 +132,7 @@ rabook_fixture:
         exit 127
     fi
     fixture="examples/ek_ra8d2/hw_validated/hil/ereader_rabook/inc/rabook_gray8_fixture.h"
-    python3 scripts/gen/rabook_gray8_fixture.py
+    zig build gen-tool && ./zig-out/bin/ra8_gen rabook-gray8
     "$formatter" -i "$fixture"
 
 # Regenerate the committed blue-noise dither threshold mask
@@ -144,7 +144,7 @@ bluenoise_update:
         exit 127
     fi
     mask="libs/ra8_gfx/src/internal/dither_mask.zig"
-    python3 scripts/gen/gen_bluenoise_mask.py
+    "${RA8_ZIG:-zig}" build gen-tool && ./zig-out/bin/ra8_gen bluenoise-mask
     zig fmt "$mask"
 
 # Build cache_bench host executable

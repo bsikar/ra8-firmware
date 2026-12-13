@@ -2,32 +2,12 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Brighton Sikarskie
 #
-# scripts/checks/check_regen_drift.sh -- regeneration drift gate for the kept
-# generators (RA8FW-1001, child of RA8FW-343).
+# scripts/checks/check_regen_drift.sh -- regeneration drift gate (RA8FW-1001, RA8FW-1579).
 #
 # Every kept generator must regenerate its committed output byte-identically.
-# This gate re-runs each registered generator against a throwaway worktree of
-# the current HEAD and fails when the regeneration leaves any tracked path
-# modified: the committed copy no longer matches what the generator produces,
-# so either the output is stale (regenerate and commit) or the generator is
-# not reproducible across hosts (that is a finding, not a skip).
-#
-# The gate runs every generator under the repository's locked Python
-# environment (RA8_TOOL_VENV when set, else the repo-local .venv). It refuses
-# to run on a bare interpreter: Pillow wheels bundle their own FreeType, so
-# glyph rasterization is only byte-stable inside the locked toolchain
-# (uv.lock pins the versions). A missing environment is FATAL rather than a
-# skipped gate -- exiting 0 here would report byte-identity for nothing,
-# which is exactly the vacuous green the gate-honesty epic exists to prevent.
-#
-#     bash scripts/checks/check_regen_drift.sh
-#     bash scripts/checks/check_regen_drift.sh --only pinouts widget_icons
-#
-# Not registered here, with reasons (it is a kept generator but cannot
-# regenerate on a bare checkout):
-#   scripts/gen/ereader_golden.py -- needs a cross-built ereader_ui.elf and
-#     the ra8_emulator binary; its byte-identity gate is the golden check in
-#     scripts/emu/smoke_run.sh, which runs it against the built pair.
+# Native Zig generators run via `ra8_gen`; approved Pillow/FreeType offline
+# font/icon asset scripts run under the locked Python environment
+# (RA8_TOOL_VENV or .venv).
 
 set -euo pipefail
 
@@ -39,23 +19,6 @@ die() {
   exit 2
 }
 
-# ---- locked Python environment resolution (fail-closed) --------------------
-python_bin=""
-if [[ -n "${RA8_TOOL_VENV:-}" ]]; then
-  python_bin="$(/usr/bin/python3 -I "$SCRIPT_DIR/../dev/managed_python_env.py" verify \
-    --env "${RA8_TOOL_VENV%/}" --pyproject "$ROOT/pyproject.toml" \
-    --lock "$ROOT/uv.lock" --group ci --print-bin 2>/dev/null)" ||
-    die "RA8_TOOL_VENV=$RA8_TOOL_VENV does not verify against pyproject.toml/uv.lock"
-elif [[ -x "$ROOT/.venv/bin/python3" ]]; then
-  python_bin="$ROOT/.venv/bin/python3"
-else
-  die "no locked Python environment found. Run scripts/dev/setup_python.sh (or set RA8_TOOL_VENV). Refusing to run the generators on a bare interpreter: Pillow bundles its own FreeType, so regeneration is only byte-stable inside the locked toolchain."
-fi
-
-# ---- the kept generators, name -> canonical command ------------------------
-# Each entry runs with the repo root as its working directory inside the
-# throwaway worktree. Paths the generator writes are committed paths; the
-# gate requires git status to stay empty afterwards.
 declare -a GEN_NAMES=(
   pinouts
   widget_icons
@@ -81,13 +44,34 @@ case "${1:-}" in
   *) die "usage: check_regen_drift.sh [--only NAME ...]" ;;
 esac
 
+needs_locked_python=0
+for name in "${GEN_NAMES[@]}"; do
+  case "$name" in
+    widget_icons | literata_atlas | display_atlases | rabook_parity)
+      needs_locked_python=1
+      ;;
+  esac
+done
+
+python_bin="python3"
+if [[ -n "${RA8_TOOL_VENV:-}" ]]; then
+  python_bin="$(/usr/bin/python3 -I "$SCRIPT_DIR/../dev/managed_python_env.py" verify \
+    --env "${RA8_TOOL_VENV%/}" --pyproject "$ROOT/pyproject.toml" \
+    --lock "$ROOT/uv.lock" --group ci --print-bin 2>/dev/null)" ||
+    die "RA8_TOOL_VENV=$RA8_TOOL_VENV does not verify against pyproject.toml/uv.lock"
+elif [[ -x "$ROOT/.venv/bin/python3" ]]; then
+  python_bin="$ROOT/.venv/bin/python3"
+elif [[ "$needs_locked_python" -eq 1 ]]; then
+  die "no locked Python environment found. Run scripts/dev/setup_python.sh (or set RA8_TOOL_VENV). Refusing to run Pillow generators on a bare interpreter."
+fi
+
 resolve_clang_format() {
   if command -v clang-format-22 >/dev/null 2>&1; then
     command -v clang-format-22
   elif command -v clang-format >/dev/null 2>&1; then
     command -v clang-format
   else
-    die "$1 needs clang-format-22 or clang-format for byte-identity (the just recipe formats every generated fixture)"
+    die "$1 needs clang-format-22 or clang-format for byte-identity"
   fi
 }
 
@@ -100,46 +84,51 @@ format_c_headers() {
   "$python_bin" scripts/checks/check_comment_format.py --fix "$@" >/dev/null
 }
 
+work="$(mktemp -d "${TMPDIR:-/tmp}/regen-drift.XXXXXX")"
+cleanup() {
+  git worktree remove --force "$work/wt" >/dev/null 2>&1 || true
+  rm -rf "$work"
+}
+trap cleanup EXIT
+
+(cd "$ROOT/tools/ra8_gen" && "${RA8_ZIG:-zig}" build --prefix "$work/prefix" >/dev/null) ||
+  die "failed to build native Zig generator tools/ra8_gen"
+RA8_GEN_BIN="$work/prefix/bin/ra8_gen"
+
 gen_cmd() {
   case "$1" in
-    pinouts) "$python_bin" scripts/gen/gen_pinouts.py ;;
+    pinouts) "$RA8_GEN_BIN" pinouts ;;
     widget_icons) "$python_bin" scripts/gen/widget_icons.py ;;
     literata_atlas) "$python_bin" scripts/gen/literata_atlas.py ;;
-    bluenoise_mask) "$python_bin" scripts/gen/gen_bluenoise_mask.py ;;
-    chapter_map) bash scripts/gen/build_chapter_map.sh ;;
-    comic_fixture) "$python_bin" scripts/gen/gen_comic_fixture.py ;;
-    comic_large_fixture) "$python_bin" scripts/gen/gen_comic_large_fixture.py ;;
-    manga_fixture) "$python_bin" scripts/gen/gen_manga_page_fixture.py ;;
+    bluenoise_mask) "$RA8_GEN_BIN" bluenoise-mask ;;
+    chapter_map) RA8_GEN_BIN="$RA8_GEN_BIN" bash scripts/gen/build_chapter_map.sh ;;
+    comic_fixture) "$RA8_GEN_BIN" comic-fixture ;;
+    comic_large_fixture) "$RA8_GEN_BIN" comic-large-fixture ;;
+    manga_fixture) "$RA8_GEN_BIN" manga-fixture ;;
     unarch_xz_fixture)
-      "$python_bin" scripts/gen/gen_unarch_xz_fixture.py
+      "$RA8_GEN_BIN" unarch-xz-fixture
       format_c_headers unarch_xz_fixture \
         apps/shared_libs/unarch/tests/inc/unarch_xz_fixture.h
       ;;
     rabook_gray8_fixture)
-      "$python_bin" scripts/gen/rabook_gray8_fixture.py
+      "$RA8_GEN_BIN" rabook-gray8
       format_c_headers rabook_gray8_fixture \
         examples/ek_ra8d2/hw_validated/hil/ereader_rabook/inc/rabook_gray8_fixture.h
       ;;
-    driver_status) "$python_bin" scripts/gen/gen_driver_status.py ;;
-    # Same pattern (RA8FW-340): the SBOM's --check mode fails when the
-    # committed SBOM is stale or the tree drifted.
-    sbom_check) "$python_bin" scripts/gen/gen_sbom.py --check ;;
-    # The four just/tools.just rabook_parity modes, generator then
-    # clang-format + comment alignment, matching rabook_golden. The
-    # formatter is load-bearing for byte-identity (it re-wraps the hex
-    # tables); no formatter is a FAIL, not a skip.
+    driver_status) "$RA8_GEN_BIN" driver-status ;;
+    sbom_check) "$RA8_GEN_BIN" sbom --check ;;
     rabook_parity)
       fixture_dir="apps/shared_libs/rabook_compile/tests/inc"
-      "$python_bin" scripts/gen/rabook_parity_gen.py \
+      "$RA8_GEN_BIN" rabook-parity \
         tests/fixtures/rabook_parity \
         "$fixture_dir/rabook_parity_fixture.h" \
         examples/ek_ra8d2/hw_pending/compile_on_m33/inc/parity_fixture.h
-      "$python_bin" scripts/gen/rabook_parity_gen.py --realbook \
+      "$RA8_GEN_BIN" rabook-parity --realbook \
         tests/fixtures/rabook_realbook \
         "$fixture_dir/rabook_realbook_fixture.h"
-      "$python_bin" scripts/gen/rabook_parity_gen.py --downscale \
+      "$RA8_GEN_BIN" rabook-parity --downscale \
         "$fixture_dir/rabook_downscale_parity_fixture.h"
-      "$python_bin" scripts/gen/rabook_parity_gen.py --color \
+      "$RA8_GEN_BIN" rabook-parity --color \
         "$fixture_dir/rabook_color_parity_fixture.h"
       format_c_headers rabook_parity \
         "$fixture_dir/rabook_parity_fixture.h" \
@@ -152,13 +141,6 @@ gen_cmd() {
     *) die "unknown generator $1" ;;
   esac
 }
-
-work="$(mktemp -d "${TMPDIR:-/tmp}/regen-drift.XXXXXX")"
-cleanup() {
-  git worktree remove --force "$work/wt" >/dev/null 2>&1 || true
-  rm -rf "$work"
-}
-trap cleanup EXIT
 
 git -C "$ROOT" worktree add --detach "$work/wt" HEAD >/dev/null || die "could not create the throwaway worktree"
 
