@@ -22,7 +22,9 @@ const src_tree = @import("src_tree.zig");
 const cpu1_image = @import("cpu1_image.zig");
 const app_local_mod = @import("app_local.zig");
 const ns_image_mod = @import("ns_image.zig");
+const migrated_libs = @import("migrated_libs.zig");
 const off_target_mod = @import("off_target.zig");
+const vendored_arm = @import("vendored_arm.zig");
 
 /// The app this slice cross-builds, spelled the way ra8_add_app() resolves it.
 pub const app_table = @import("app_table.zig");
@@ -753,10 +755,13 @@ pub fn crossSourcesWithMain(b: *std.Build, app: CrossApp, include_c_main: bool) 
     // universal glob already took, minus src/boot (the per-app override above
     // decides those), so it lands as duplicates and is deduplicated below.
     for (app.libraries) |library| {
-        const library_dir = b.fmt("libs/{s}/src", .{library});
-        const exists = src_tree.exists(b, library_dir);
-        if (exists) collectCSources(b, library_dir, &sources);
+        if (std.mem.eql(u8, library, "unarch")) continue;
+        if (migrated_libs.pathFor(b, library)) |lib_path| {
+            const library_dir = b.fmt("{s}/src", .{lib_path});
+            if (src_tree.exists(b, library_dir)) collectCSources(b, library_dir, &sources);
+        }
     }
+    sources.appendSlice(b.allocator, vendored_arm.extraSources(b, app.libraries)) catch @panic("OOM");
 
     // OFF_TARGET_LIBS, last of the whole list and at their own preprocessor
     // view. See off_target.zig.
@@ -809,10 +814,12 @@ pub fn crossIncludeDirs(b: *std.Build, app: CrossApp) []const []const u8 {
     }
 
     for (app.libraries) |library| {
-        const library_inc = b.fmt("libs/{s}/inc", .{library});
-        const exists = src_tree.exists(b, library_inc);
-        if (exists) dirs.append(b.allocator, library_inc) catch @panic("OOM");
+        if (migrated_libs.pathFor(b, library)) |lib_path| {
+            const library_inc = b.fmt("{s}/inc", .{lib_path});
+            if (src_tree.exists(b, library_inc)) dirs.append(b.allocator, library_inc) catch @panic("OOM");
+        }
     }
+    dirs.appendSlice(b.allocator, vendored_arm.extraIncludeDirs(b, app.libraries)) catch @panic("OOM");
     // The include directory a gated library unit's companion brings with it,
     // added where cmake/ra8_app/sources.cmake adds it: after the per-library
     // directories, before the alias one.

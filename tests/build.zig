@@ -71,8 +71,13 @@ pub fn build(b: *std.Build) void {
         "consolidate",
         "Consolidate standard tests into one runner executable per module (default: true)",
     ) orelse true;
+    const reflow_litehtml = b.option(
+        bool,
+        "reflow-litehtml",
+        "Use the LiteHTML v2 reflow engine and build test_reflow_v2 (REFLOW_USE_LITEHTML)",
+    ) orelse false;
 
-    const bundle = core_hal.CoreHalBundle.init(b, target, c_optimize, zig_optimize);
+    const bundle = core_hal.CoreHalBundle.init(b, target, c_optimize, zig_optimize, reflow_litehtml);
     const repo_root = fs_glob.absolutePath(b, "..");
 
     const check_core_step = b.step(
@@ -91,6 +96,9 @@ pub fn build(b: *std.Build) void {
     const all_entries = test_catalog.discover(b, target);
     var selected: std.ArrayList(test_catalog.TestEntry) = .empty;
     for (all_entries) |entry| {
+        if (reflow_litehtml and (std.mem.eql(u8, entry.name, "test_reflow") or std.mem.eql(u8, entry.name, "test_reflow_api_mcdc"))) {
+            continue;
+        }
         if (test_catalog.matchesSelection(entry, suite, filter)) {
             selected.append(b.allocator, entry) catch @panic("OOM");
         }
@@ -130,6 +138,7 @@ pub fn build(b: *std.Build) void {
         .build_step = build_only_step,
         .run_step = test_step,
         .manifest = &manifest,
+        .reflow_litehtml = reflow_litehtml,
     };
     _ = mocks_tests.wireMocksSuites(b, special_ctx);
     _ = core_if_host_tests.wireCoreIfHostSuites(b, special_ctx);

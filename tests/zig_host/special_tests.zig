@@ -26,6 +26,7 @@ pub const SpecialContext = struct {
     build_step: *std.Build.Step,
     run_step: *std.Build.Step,
     manifest: *std.ArrayList(u8),
+    reflow_litehtml: bool,
 };
 
 pub fn matchesAnySuite(

@@ -1,33 +1,10 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! ===========================================================================
-//! The third slice of RA8FW-339: a vendored third-party C tree compiled by the root
-//! build graph, with no CMake in the loop, and held to the SAME per-TU flag
-//! discipline CMake applies to it.
-//!
-//! xz-embedded is the right first one. It is four translation units, it is
-//! decode-only, and it is the vendored tree whose CMake treatment is the most
-//! precisely specified: tests/cmake/core_hal.cmake gives it exactly
-//! `-Wno-conversion -fno-strict-aliasing` and nothing else, with a comment
-//! recording that the set was measured one flag at a time on all four TUs
-//! (only -Wconversion ever fires, from the size_t -> uint32_t narrowing in the
-//! first-party porting header). A blanket `-w` would have made this slice
-//! meaningless, which is the whole point: the vendored TUs get the narrow
-//! suppression and the first-party wrapper beside them keeps the full bar.
-//!
-//! The suite is `apps/shared_libs/unarch/tests/src/test_unarch_xz.c`,
-//! unmodified, over the committed real .xz fixtures. It is the behavioural
-//! contract for the decoder's integration: honest streams decode byte-exactly,
-//! and every hostile shape (SHA-256 check, an 8 MiB declared dictionary,
-//! corruption, truncation, trailing bytes, a 3690:1 zeros bomb) is rejected
-//! fail-closed. A build graph that compiled the SOUP but got the porting header
-//! or the mode selection wrong would fail those cases rather than pass quietly.
-//!
-//! Nothing in CMake is changed or deleted; CMake stays authoritative.
-//!
-//! Split out of build.zig so the root graph stays under the repo's file-size
-//! cap; the root re-exports this module and the slice's behaviour is unchanged.
+//! Root-graph SOUP inventory, host suite wiring, and per-TU flag sets for all
+//! five third-party trees under `apps/shared_libs/third_party/` (RA8FW-339,
+//! RA8FW-1478): `xz_embedded`, `miniz`, `stb`, `libwebp`, and `litehtml` +
+//! `gumbo`. Nothing in CMake is changed or deleted; CMake stays authoritative.
 
 const std = @import("std");
 const host_flags = @import("host_flags.zig");
@@ -45,11 +22,7 @@ pub const slice = Slice{
     .zig_suite_path = "apps/shared_libs/unarch/tests/unarch_xz_test.zig",
 };
 
-/// The vendored decode-only TUs, exactly the set
-/// `RA8_XZ_THIRD_PARTY` in tests/cmake/library_sources.cmake lists. The
-/// upstream tree carries more (the BCJ filters, the single-call decoder); this
-/// firmware enables neither, so compiling them would be dead weight the CMake
-/// build does not carry either.
+/// Vendored decode-only xz-embedded TUs (`RA8_XZ_THIRD_PARTY`).
 pub const c_sources = [_][]const u8{
     "apps/shared_libs/third_party/xz_embedded/xz_crc32.c",
     "apps/shared_libs/third_party/xz_embedded/xz_crc64.c",
@@ -57,29 +30,13 @@ pub const c_sources = [_][]const u8{
     "apps/shared_libs/third_party/xz_embedded/xz_dec_stream.c",
 };
 
-/// The first-party sources that drive the SOUP: the zero-heap pool arena and
-/// the flat-memory read seam the wrapper decodes through. These are NOT
-/// vendored, so they take the full warning bar below. There are no C TUs left
-/// here: the pool and the read seam stopped being their own TUs in
-/// RA8FW-308/1204 (the ports live in unarch_xz_pool_abi.zig /
-/// unarch_io_abi.zig and arrive as archives below), and since RA8FW-1205 the
-/// bounded XZ wrapper itself is gone too -- unarch_xz.c is deleted and the
-/// suite drives it through the unarch_xz archive (unarch_xz_abi.zig), linked
-/// in addSuite below.
 pub const first_party_sources = [_][]const u8{};
 
-/// Include path for the slice. `apps/shared_libs/unarch/inc` has to be on it
-/// for the VENDORED TUs too: xz_private.h includes "xz_config.h", and that
-/// porting header is first-party and lives there. Getting this wrong is not a
-/// compile error, it is a different decoder (upstream's kernel-allocator
-/// defaults instead of the zero-heap pool), which is why the suite matters.
 pub const include_paths = [_][]const u8{
     "apps/shared_libs/third_party/xz_embedded",
     "apps/shared_libs/unarch/inc",
     "apps/shared_libs/unarch/tests/inc",
     "libs/ra8_core/inc",
-    // unarch_xz_pool.c includes "ra8_imgdec_scratch.h", which in turn includes
-    // "ra8_arena.h" (RA8FW-308), so both headers have to be reachable here.
     "libs/ra8_imgdec/inc",
     "libs/ra8_mem/inc",
     "tests/support/inc",
@@ -87,21 +44,308 @@ pub const include_paths = [_][]const u8{
     "tests/mocks/inc",
 };
 
-/// First-party bar for this slice: the host set plus `-Wconversion`, which is
-/// the one class CMake's measurement found the vendored TUs trip. Without it
-/// on the first-party TUs the narrow suppression below would be suppressing
-/// nothing, and the parity claim would be empty.
 pub const first_party_flags = host_flags.c_flags ++ [_][]const u8{"-Wconversion"};
 
-/// The vendored bar, from tests/cmake/core_hal.cmake: the first-party set with
-/// `-Wconversion` suppressed for the porting header's fixed-width narrowing,
-/// plus `-fno-strict-aliasing` because the decoder type-puns through byte
-/// buffers. -Werror stays in force for every other class, including the
-/// memory-safety ones, on an attacker-facing decoder.
+/// Narrow xz-embedded SOUP flags (`tests/cmake/core_hal.cmake`).
 pub const soup_flags = first_party_flags ++ [_][]const u8{
     "-Wno-conversion",
     "-fno-strict-aliasing",
 };
+
+/// Narrow ARM SOUP suppressions common to miniz / stb C/C++ compiles
+/// (`_ra8_soup_wno_common` in `cmake/ra8_app/sources.cmake`).
+pub const soup_wno_common = [_][]const u8{
+    "-Wno-cast-qual",
+    "-Wno-cast-align",
+    "-Wno-double-promotion",
+    "-Wno-unused-parameter",
+    "-Wno-type-limits",
+    "-Wno-duplicated-branches",
+    "-Wno-missing-declarations",
+    "-Wno-conversion",
+    "-Wno-sign-conversion",
+    "-Wno-stack-usage",
+};
+
+/// C-only ARM SOUP suppressions (`_ra8_soup_wno_c` in `cmake/ra8_app/sources.cmake`).
+pub const soup_wno_c = [_][]const u8{
+    "-Wno-bad-function-cast",
+    "-Wno-missing-prototypes",
+};
+
+pub const soup_c_arm_flags = soup_wno_common ++ soup_wno_c ++ [_][]const u8{"-fno-strict-aliasing"};
+
+pub const stbtt_arm_flags = soup_c_arm_flags ++ [_][]const u8{
+    "-include",
+    "apps/shared_libs/reflow/inc/ra8_stbtt_alloc.h",
+    "-DSTBTT_malloc(x,u)=ra8_stbtt_malloc(x)",
+    "-DSTBTT_free(x,u)=ra8_stbtt_free(x)",
+};
+
+pub const xz_arm_flags = [_][]const u8{
+    "-Wno-conversion",
+    "-fno-strict-aliasing",
+};
+
+pub const miniz_common_defines = [_][]const u8{
+    "-DMINIZ_NO_STDIO",
+    "-DMINIZ_NO_TIME",
+    "-DMINIZ_NO_MALLOC",
+};
+
+pub const miniz_bare_defines = miniz_common_defines ++ [_][]const u8{
+    "-DMINIZ_NO_ARCHIVE_APIS",
+};
+
+pub const webp_common_flags = [_][]const u8{
+    "-Wno-conversion",
+    "-Wno-cast-align",
+    "-Wno-cast-qual",
+    "-Wno-double-promotion",
+    "-Wno-bad-function-cast",
+    "-Wno-redundant-decls",
+    "-fno-strict-aliasing",
+    "-DRA8_WEBP_USE_ARENA",
+};
+
+pub const webp_arm_gnu_flags = webp_common_flags ++ [_][]const u8{
+    "-DNDEBUG",
+    "-Wno-stack-usage",
+};
+
+/// Decode-only libwebp subset (`cmake/ra8_webp_vendor.cmake`, 63 TUs).
+pub const webp_vendor_sources = [_][]const u8{
+    "dec/alpha_dec.c",
+    "dec/buffer_dec.c",
+    "dec/frame_dec.c",
+    "dec/idec_dec.c",
+    "dec/io_dec.c",
+    "dec/quant_dec.c",
+    "dec/tree_dec.c",
+    "dec/vp8_dec.c",
+    "dec/vp8l_dec.c",
+    "dec/webp_dec.c",
+    "dsp/alpha_processing.c",
+    "dsp/alpha_processing_mips_dsp_r2.c",
+    "dsp/alpha_processing_neon.c",
+    "dsp/alpha_processing_sse2.c",
+    "dsp/alpha_processing_sse41.c",
+    "dsp/cpu.c",
+    "dsp/dec.c",
+    "dsp/dec_clip_tables.c",
+    "dsp/dec_mips32.c",
+    "dsp/dec_mips_dsp_r2.c",
+    "dsp/dec_msa.c",
+    "dsp/dec_neon.c",
+    "dsp/dec_sse2.c",
+    "dsp/dec_sse41.c",
+    "dsp/filters.c",
+    "dsp/filters_mips_dsp_r2.c",
+    "dsp/filters_msa.c",
+    "dsp/filters_neon.c",
+    "dsp/filters_sse2.c",
+    "dsp/lossless.c",
+    "dsp/lossless_mips_dsp_r2.c",
+    "dsp/lossless_msa.c",
+    "dsp/lossless_neon.c",
+    "dsp/lossless_sse2.c",
+    "dsp/lossless_sse41.c",
+    "dsp/rescaler.c",
+    "dsp/rescaler_mips32.c",
+    "dsp/rescaler_mips_dsp_r2.c",
+    "dsp/rescaler_msa.c",
+    "dsp/rescaler_neon.c",
+    "dsp/rescaler_sse2.c",
+    "dsp/upsampling.c",
+    "dsp/upsampling_mips_dsp_r2.c",
+    "dsp/upsampling_msa.c",
+    "dsp/upsampling_neon.c",
+    "dsp/upsampling_sse2.c",
+    "dsp/upsampling_sse41.c",
+    "dsp/yuv.c",
+    "dsp/yuv_mips32.c",
+    "dsp/yuv_mips_dsp_r2.c",
+    "dsp/yuv_neon.c",
+    "dsp/yuv_sse2.c",
+    "dsp/yuv_sse41.c",
+    "utils/bit_reader_utils.c",
+    "utils/color_cache_utils.c",
+    "utils/filters_utils.c",
+    "utils/huffman_utils.c",
+    "utils/palette.c",
+    "utils/quant_levels_dec_utils.c",
+    "utils/random_utils.c",
+    "utils/rescaler_utils.c",
+    "utils/thread_utils.c",
+    "utils/utils.c",
+};
+
+/// Vendored LiteHTML C++17 translation units (`SOURCE_LITEHTML` in `litehtml/CMakeLists.txt`).
+pub const litehtml_cpp_sources = [_][]const u8{
+    "src/codepoint.cpp",
+    "src/css_length.cpp",
+    "src/css_selector.cpp",
+    "src/css_tokenizer.cpp",
+    "src/css_parser.cpp",
+    "src/document.cpp",
+    "src/document_container.cpp",
+    "src/el_anchor.cpp",
+    "src/el_base.cpp",
+    "src/el_before_after.cpp",
+    "src/el_body.cpp",
+    "src/el_break.cpp",
+    "src/el_cdata.cpp",
+    "src/el_comment.cpp",
+    "src/el_div.cpp",
+    "src/element.cpp",
+    "src/el_font.cpp",
+    "src/el_image.cpp",
+    "src/el_link.cpp",
+    "src/el_para.cpp",
+    "src/el_script.cpp",
+    "src/el_space.cpp",
+    "src/el_style.cpp",
+    "src/el_table.cpp",
+    "src/el_td.cpp",
+    "src/el_text.cpp",
+    "src/el_title.cpp",
+    "src/el_tr.cpp",
+    "src/encodings.cpp",
+    "src/html.cpp",
+    "src/html_tag.cpp",
+    "src/html_microsyntaxes.cpp",
+    "src/iterators.cpp",
+    "src/media_query.cpp",
+    "src/style.cpp",
+    "src/stylesheet.cpp",
+    "src/table.cpp",
+    "src/tstring_view.cpp",
+    "src/url.cpp",
+    "src/url_path.cpp",
+    "src/utf8_strings.cpp",
+    "src/web_color.cpp",
+    "src/num_cvt.cpp",
+    "src/strtod.cpp",
+    "src/string_id.cpp",
+    "src/css_properties.cpp",
+    "src/line_box.cpp",
+    "src/css_borders.cpp",
+    "src/render_item.cpp",
+    "src/render_block_context.cpp",
+    "src/render_block.cpp",
+    "src/render_inline_context.cpp",
+    "src/render_table.cpp",
+    "src/render_flex.cpp",
+    "src/render_image.cpp",
+    "src/formatting_context.cpp",
+    "src/flex_item.cpp",
+    "src/flex_line.cpp",
+    "src/background.cpp",
+    "src/gradient.cpp",
+};
+
+/// Measured LiteHTML C++17 flags (`litehtml/CMakeLists.txt` + `tests/cmake/library_sources.cmake:249`).
+pub const litehtml_cxx_flags = [_][]const u8{
+    "-std=c++17",
+    "-Wall",
+    "-Wextra",
+    "-Wpedantic",
+    "-Wfloat-conversion",
+    "-Wno-deprecated-declarations",
+};
+
+/// Vendored Gumbo C99 parser units (`SOURCE_GUMBO` in `gumbo/CMakeLists.txt`).
+pub const gumbo_c_sources = [_][]const u8{
+    "attribute.c",
+    "char_ref.c",
+    "error.c",
+    "parser.c",
+    "string_buffer.c",
+    "string_piece.c",
+    "tag.c",
+    "tokenizer.c",
+    "utf8.c",
+    "util.c",
+    "vector.c",
+};
+
+/// Measured Gumbo flags (`tests/cmake/library_sources.cmake:261-266`): zero `-Wno-*`.
+pub const gumbo_c_flags = [_][]const u8{"-std=c99"};
+
+pub const litehtml_system_include_dirs = [_][]const u8{
+    "apps/shared_libs/third_party/litehtml/src",
+    "apps/shared_libs/third_party/litehtml/include",
+    "apps/shared_libs/third_party/litehtml/src/gumbo/include",
+};
+
+pub fn addLitehtmlSuite(
+    b: *std.Build,
+    step: *std.Build.Step,
+    target: std.Build.ResolvedTarget,
+    optimize: std.lang.OptimizeMode,
+) void {
+    const gumbo_mod = b.createModule(.{
+        .target = target,
+        .optimize = optimize,
+        .link_libc = true,
+        .sanitize_c = .off,
+    });
+    gumbo_mod.addIncludePath(b.path("apps/shared_libs/third_party/litehtml/src/gumbo/include/gumbo"));
+    gumbo_mod.addSystemIncludePath(b.path("apps/shared_libs/third_party/litehtml/src/gumbo/include"));
+    gumbo_mod.addCSourceFiles(.{
+        .root = b.path("apps/shared_libs/third_party/litehtml/src/gumbo"),
+        .files = &gumbo_c_sources,
+        .flags = &gumbo_c_flags,
+    });
+    const gumbo_lib = b.addLibrary(.{ .name = "gumbo", .linkage = .static, .root_module = gumbo_mod });
+
+    const lh_mod = b.createModule(.{
+        .target = target,
+        .optimize = optimize,
+        .link_libc = true,
+        .link_libcpp = true,
+        .sanitize_c = .off,
+    });
+    lh_mod.addIncludePath(b.path("apps/shared_libs/third_party/litehtml/include/litehtml"));
+    for (litehtml_system_include_dirs) |inc| lh_mod.addSystemIncludePath(b.path(inc));
+    lh_mod.addCSourceFiles(.{
+        .root = b.path("apps/shared_libs/third_party/litehtml"),
+        .files = &litehtml_cpp_sources,
+        .flags = &litehtml_cxx_flags,
+    });
+    const lh_lib = b.addLibrary(.{ .name = "litehtml", .linkage = .static, .root_module = lh_mod });
+
+    const mod = b.createModule(.{
+        .target = target,
+        .optimize = optimize,
+        .link_libc = true,
+        .link_libcpp = true,
+        .sanitize_c = .off,
+    });
+    for ([_][]const u8{
+        "libs/ra8_core/inc",
+        "libs/ra8_gfx/inc",
+        "libs/ra8_imgdec/inc",
+        "libs/ra8_jpeg/inc",
+        "libs/ra8_mem/inc",
+        "apps/shared_libs/reflow/inc",
+        "apps/shared_libs/third_party/stb",
+        "tests/support/inc",
+        "tests/mocks/inc",
+    }) |inc| mod.addIncludePath(b.path(inc));
+    for (litehtml_system_include_dirs) |inc| mod.addSystemIncludePath(b.path(inc));
+    mod.addCSourceFiles(.{
+        .root = b.path("apps/shared_libs/reflow"),
+        .files = &.{ "v2/src/reflow_v2.cpp", "tests/src/test_reflow_v2.cpp" },
+        .flags = &.{ "-std=c++17", "-DRA8_OFF_TARGET", "-DUNIT_TEST", "-Wall", "-Wextra" },
+    });
+    const exe = b.addExecutable(.{ .name = "cxx_suite_reflow_v2", .root_module = mod });
+    exe.root_module.linkLibrary(lh_lib);
+    exe.root_module.linkLibrary(gumbo_lib);
+    const run_v2 = b.addRunArtifact(exe);
+    run_v2.expectExitCode(0);
+    step.dependOn(&run_v2.step);
+}
 
 pub fn addSuite(
     b: *std.Build,
@@ -193,30 +437,47 @@ pub fn addSuite(
     suite.root_module.linkLibrary(unarch_dep.artifact("xz_embedded"));
     suite.root_module.linkLibrary(unarch_dep.artifact("unarch_xz_pool"));
     suite.root_module.linkLibrary(unarch_dep.artifact("unarch_io"));
-    suite.root_module.linkLibrary(b.dependency("ra8_imgdec", .{
-        .target = target,
-        .optimize = optimize,
-    }).artifact("ra8_imgdec"));
-    // The suite's bound checks (ra8_decomp_*) and the log backend under them
-    // are both Zig now, so they arrive as this archive.
+    suite.root_module.linkLibrary(b.dependency("ra8_imgdec", .{ .target = target, .optimize = optimize }).artifact("ra8_imgdec"));
     const core_artifact_name: []const u8 =
         if (target.result.os.tag == .freestanding) "ra8_core" else "ra8_core_zig";
-    suite.root_module.linkLibrary(b.dependency("ra8_core", .{
-        .target = target,
-        .optimize = optimize,
-    }).artifact(core_artifact_name));
-    suite.root_module.linkLibrary(b.dependency("ra8_arch", .{
-        .target = target,
-        .optimize = optimize,
-    }).artifact("ra8_arch"));
-    // And the bump arena the pool carves from: ra8_mem's last C went
-    // (ra8_arena.c), so the seven ra8_arena_* entry points this suite resolves
-    // are ra8_mem_abi.zig's exports now.
-    suite.root_module.linkLibrary(b.dependency("ra8_mem", .{
-        .target = target,
-        .optimize = optimize,
-    }).artifact("ra8_mem"));
+    suite.root_module.linkLibrary(b.dependency("ra8_core", .{ .target = target, .optimize = optimize }).artifact(core_artifact_name));
+    suite.root_module.linkLibrary(b.dependency("ra8_arch", .{ .target = target, .optimize = optimize }).artifact("ra8_arch"));
+    suite.root_module.linkLibrary(b.dependency("ra8_mem", .{ .target = target, .optimize = optimize }).artifact("ra8_mem"));
 
     const run_suite = b.addRunArtifact(suite);
     step.dependOn(&run_suite.step);
+
+    for ([_][]const u8{ "webp", "compress", "reflow" }) |pkg_name| {
+        const dep = b.dependency(pkg_name, .{ .target = target, .optimize = optimize });
+        step.dependOn(&dep.builder.top_level_steps.get("test").?.step);
+    }
+    addLitehtmlSuite(b, step, target, optimize);
+}
+
+
+pub fn addParityTests(
+    b: *std.Build,
+    zig_test_step: *std.Build.Step,
+    build_graph_mod: *std.Build.Module,
+) void {
+    const mod = b.createModule(.{
+        .root_source_file = b.path("tests/zig_build_graph/vendored_soup_test.zig"),
+        .target = b.graph.host,
+    });
+    mod.addImport("build_graph", build_graph_mod);
+    const sources = [_]struct { name: []const u8, path: []const u8 }{
+        .{ .name = "cmake_webp_vendor", .path = "cmake/ra8_webp_vendor.cmake" },
+        .{ .name = "zig_webp_build", .path = "apps/shared_libs/webp/build.zig" },
+        .{ .name = "cmake_app_sources", .path = "cmake/ra8_app/sources.cmake" },
+        .{ .name = "cmake_app_vendored", .path = "cmake/ra8_app/vendored.cmake" },
+        .{ .name = "cmake_shared_libs", .path = "cmake/ra8_shared_libs.cmake" },
+        .{ .name = "cmake_shared_libs_list", .path = "cmake/shared_libs/CMakeLists.txt" },
+        .{ .name = "cmake_litehtml", .path = "apps/shared_libs/third_party/litehtml/CMakeLists.txt" },
+        .{ .name = "cmake_gumbo", .path = "apps/shared_libs/third_party/litehtml/src/gumbo/CMakeLists.txt" },
+        .{ .name = "cmake_tests_lib_srcs", .path = "tests/cmake/library_sources.cmake" },
+    };
+    for (sources) |src| {
+        mod.addAnonymousImport(src.name, .{ .root_source_file = b.path(src.path) });
+    }
+    zig_test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = mod })).step);
 }
