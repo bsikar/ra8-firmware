@@ -139,6 +139,8 @@
         "support",
         "core",
         "host",
+        "net",
+        "wireless",
         "zig_host",
     },
 }

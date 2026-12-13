@@ -170,7 +170,6 @@ const specs = [_]SuiteSpec{
         \\
         ,
         .extra_include_dirs = &.{ "../port/posix/inc", "../port/posix/src" },
-        .extra_c_sources = &.{"../port/posix/src/ra8_io_stream_posix.c"},
     },
     .{
         .suite = "core",
@@ -531,6 +530,9 @@ pub fn wireCoreIfHostSuites(b: *std.Build, ctx: special_tests.SpecialContext) us
             .use_llvm = true,
             .use_lld = true,
         });
+        if (std.mem.eql(u8, spec.name, "test_ra8_io_stream_posix")) {
+            exe.root_module.linkLibrary(ctx.bundle.zig_archives.ra8_posix);
+        }
         switch (spec.link_mode) {
             .core_hal => ctx.bundle.attach(exe, ctx.target),
             .freestanding_prefixed => exe.root_module.linkLibrary(ctx.bundle.zig_archives.core_freestanding_prefixed),
