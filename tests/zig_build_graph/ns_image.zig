@@ -45,6 +45,7 @@
 
 const std = @import("std");
 const zigcc_toolchain = @import("zigcc_toolchain.zig");
+const app_zig_source = @import("app_zig_source.zig");
 const middleware_mod = @import("middleware.zig");
 const pkg_path = @import("pkg_path.zig");
 const app_local = @import("app_local.zig");
