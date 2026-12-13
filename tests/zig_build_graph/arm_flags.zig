@@ -186,10 +186,13 @@ pub fn warningFlagsForStack(allocator: std.mem.Allocator, stack_bytes: u32) []co
 }
 
 /// Link flags from the toolchain file: no hosted runtime, prune unused
-/// sections, and report the region usage the map file details.
+/// sections, mark non-executable stack (suppresses GNU ld 15.2's stderr warning
+/// on libgcc `_dvmd_tls.o` and Zig Step.Run's failed-command stderr banner), and
+/// report the region usage the map file details.
 pub const link_flags = [_][]const u8{
     "-nostdlib",
     "-Wl,--gc-sections",
+    "-Wl,-z,noexecstack",
     "-Wl,--print-memory-usage",
 };
 
