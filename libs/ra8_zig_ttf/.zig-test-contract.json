@@ -1,0 +1,22 @@
+{
+  "test_roots": [
+    "tests/unit_test.zig",
+    "tests/golden_test.zig",
+    "tests/fuzz_test.zig"
+  ],
+  "covered_sources": [
+    "src/reader.zig",
+    "src/scratch.zig",
+    "src/sfnt.zig",
+    "src/cmap.zig",
+    "src/kern.zig",
+    "src/glyf.zig",
+    "src/flatten.zig",
+    "src/raster.zig",
+    "src/root.zig",
+    "tests/unit_test.zig",
+    "tests/golden_test.zig",
+    "tests/fuzz_test.zig"
+  ],
+  "minimum_tests": 17
+}
