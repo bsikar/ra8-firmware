@@ -1,23 +1,88 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for `rabook_compile`, exporting the core RABOOK1 builder /
-//! container emitter library and its host test fixture helper.
+//! Build graph for `rabook_compile`, exporting the Zig RABOOK1 builder /
+//! container / raster / XML / pipeline archives (`rabook_compile` and
+//! `rabook_compile_no_raster`), the host test fixture helper, and native Zig
+//! unit tests.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
 
-const c_sources = [_][]const u8{
-    "rabook_compile.c",
-    "ra8_rabook_finalize.c",
-    "ra8_rabook_container.c",
-    "ra8_rabook_comic.c",
-    "ra8_rabook_gray4.c",
-    "ra8_rabook_xml_shim.c",
-    "ra8_rabook_raster.c",
-    "ra8_rabook_pipeline.c",
-    "ra8_rabook_pipeline_fs.c",
-};
+fn addMemberObject(
+    b: *std.Build,
+    name: []const u8,
+    source_path: []const u8,
+    target: std.Build.ResolvedTarget,
+    optimize: std.builtin.OptimizeMode,
+    types_mod: *std.Build.Module,
+    build_options: ?*std.Build.Step.Options,
+) *std.Build.Step.Compile {
+    const mod = b.createModule(.{
+        .root_source_file = b.path(source_path),
+        .target = target,
+        .optimize = optimize,
+        .pic = true,
+    });
+    mod.addImport("rabook_types", types_mod);
+    if (build_options) |opts| mod.addOptions("rabook_build_options", opts);
+    const obj = b.addObject(.{ .name = name, .root_module = mod });
+    obj.link_function_sections = true;
+    obj.link_data_sections = true;
+    return obj;
+}
+
+fn configureModule(
+    b: *std.Build,
+    target: std.Build.ResolvedTarget,
+    optimize: std.builtin.OptimizeMode,
+    include_raster: bool,
+) *std.Build.Module {
+    const types_mod = b.createModule(.{
+        .root_source_file = b.path("src/rabook_types.zig"),
+        .target = target,
+        .optimize = optimize,
+        .pic = true,
+    });
+    const root_mod = b.createModule(.{
+        .root_source_file = b.path("src/rabook_compile.zig"),
+        .target = target,
+        .optimize = optimize,
+        .pic = true,
+    });
+    root_mod.addImport("rabook_types", types_mod);
+
+    const opts = b.addOptions();
+    opts.addOption(bool, "no_raster", !include_raster);
+
+    const common_members = [_]struct { name: []const u8, path: []const u8 }{
+        .{ .name = "ra8_rabook_finalize", .path = "src/ra8_rabook_finalize.zig" },
+        .{ .name = "ra8_rabook_container", .path = "src/ra8_rabook_container.zig" },
+        .{ .name = "ra8_rabook_gray4", .path = "src/ra8_rabook_gray4.zig" },
+        .{ .name = "ra8_rabook_xml_shim", .path = "src/ra8_rabook_xml_shim.zig" },
+        .{ .name = "ra8_rabook_pipeline_fs", .path = "src/ra8_rabook_pipeline_fs.zig" },
+    };
+    for (common_members) |m| {
+        root_mod.addObject(addMemberObject(b, m.name, m.path, target, optimize, types_mod, null));
+    }
+
+    const pipeline_name = if (include_raster) "ra8_rabook_pipeline" else "ra8_rabook_pipeline_no_raster";
+    root_mod.addObject(addMemberObject(b, pipeline_name, "src/ra8_rabook_pipeline.zig", target, optimize, types_mod, opts));
+
+    if (include_raster) {
+        root_mod.addObject(addMemberObject(b, "ra8_rabook_raster", "src/ra8_rabook_raster.zig", target, optimize, types_mod, null));
+        root_mod.addObject(addMemberObject(b, "ra8_rabook_comic", "src/ra8_rabook_comic.zig", target, optimize, types_mod, null));
+    }
+
+    return root_mod;
+}
+
+fn finalizeArchive(b: *std.Build, lib: *std.Build.Step.Compile) void {
+    lib.bundle_compiler_rt = lib.root_module.resolved_target.?.result.os.tag != .freestanding;
+    lib.link_function_sections = true;
+    lib.link_data_sections = true;
+    lib.installHeadersDirectory(b.path("inc"), "", .{});
+}
 
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{
@@ -30,107 +95,31 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     }).artifact(core_artifact);
-    const mem_lib = b.dependency("ra8_mem", .{
-        .target = target,
-        .optimize = optimize,
-    }).artifact("ra8_mem");
-    const fs_lib = b.dependency("ra8_fs", .{
-        .target = target,
-        .optimize = optimize,
-    }).artifact("ra8_fs");
-    const imgdec_lib = b.dependency("ra8_imgdec", .{
-        .target = target,
-        .optimize = optimize,
-    }).artifact("ra8_imgdec");
-    const jpeg_lib = b.dependency("ra8_jpeg", .{
-        .target = target,
-        .optimize = optimize,
-    }).artifact("ra8_jpeg");
     const book_lib = b.dependency("book", .{
         .target = target,
         .optimize = optimize,
     }).artifact("ra8_book");
-    const compress_dep = b.dependency("compress", .{
-        .target = target,
-        .optimize = optimize,
-    });
-    const compress_lib = compress_dep.artifact("compress");
-    const webp_lib = b.dependency("webp", .{
-        .target = target,
-        .optimize = optimize,
-    }).artifact("webp");
-    const xml_lib = b.dependency("xml", .{
-        .target = target,
-        .optimize = optimize,
-    }).artifact("xml_reader");
-    const epub_dep = b.dependency("epub", .{
-        .target = target,
-        .optimize = optimize,
-    });
-    const epub_lib = epub_dep.artifact("ra8_epub");
-    const epub_miniz_lib = epub_dep.artifact("ra8_epub_miniz");
-    const reflow_dep = b.dependency("reflow", .{
-        .target = target,
-        .optimize = optimize,
-    });
-    const reflow_lib = reflow_dep.artifact("ra8_reflow_parse");
-
-    const library_module = b.createModule(.{
-        .target = target,
-        .optimize = optimize,
-        .pic = true,
-        .sanitize_c = .off,
-    });
-    if (target.result.os.tag != .freestanding) library_module.link_libc = true;
-    var flags: std.ArrayList([]const u8) = .empty;
-    flags.appendSlice(b.allocator, &.{
-        "-std=gnu23",
-        "-Wall",
-        "-Wextra",
-        "-Werror",
-        "-DMINIZ_NO_ARCHIVE_APIS",
-        "-DMINIZ_NO_MALLOC",
-        "-DMINIZ_NO_STDIO",
-        "-DMINIZ_NO_TIME",
-    }) catch @panic("OOM");
-    if (target.result.os.tag != .freestanding) {
-        flags.append(b.allocator, "-DRA8_OFF_TARGET") catch @panic("OOM");
-        library_module.addIncludePath(compress_dep.artifact("miniz").getEmittedIncludeTree());
-        library_module.addIncludePath(reflow_dep.artifact("stb_image").getEmittedIncludeTree());
-    } else {
-        library_module.addIncludePath(compress_dep.namedWriteFiles("miniz_include").getDirectory());
-        library_module.addIncludePath(reflow_dep.namedWriteFiles("stb_include").getDirectory());
-    }
-    library_module.addIncludePath(b.path("inc"));
-    library_module.addIncludePath(b.path("src"));
-    library_module.addIncludePath(core_lib.getEmittedIncludeTree());
-    library_module.addIncludePath(mem_lib.getEmittedIncludeTree());
-    library_module.addIncludePath(fs_lib.getEmittedIncludeTree());
-    library_module.addIncludePath(imgdec_lib.getEmittedIncludeTree());
-    library_module.addIncludePath(jpeg_lib.getEmittedIncludeTree());
-    library_module.addIncludePath(book_lib.getEmittedIncludeTree());
-    library_module.addIncludePath(compress_lib.getEmittedIncludeTree());
-    library_module.addIncludePath(webp_lib.getEmittedIncludeTree());
-    library_module.addIncludePath(xml_lib.getEmittedIncludeTree());
-    library_module.addIncludePath(epub_lib.getEmittedIncludeTree());
-    library_module.addIncludePath(epub_miniz_lib.getEmittedIncludeTree());
-    library_module.addIncludePath(reflow_lib.getEmittedIncludeTree());
-    library_module.addCSourceFiles(.{
-        .root = b.path("src"),
-        .files = &c_sources,
-        .flags = flags.items,
-    });
 
     const library = b.addLibrary(.{
         .name = "rabook_compile",
         .linkage = .static,
-        .root_module = library_module,
+        .root_module = configureModule(b, target, optimize, true),
     });
-    library.installHeadersDirectory(b.path("inc"), "", .{});
+    finalizeArchive(b, library);
+    const library_no_raster = b.addLibrary(.{
+        .name = "rabook_compile_no_raster",
+        .linkage = .static,
+        .root_module = configureModule(b, target, optimize, false),
+    });
+    finalizeArchive(b, library_no_raster);
+    b.installArtifact(library);
+    b.installArtifact(library_no_raster);
 
     const fixture_module = b.createModule(.{
         .target = target,
         .optimize = optimize,
+        .pic = true,
+        .sanitize_c = .off,
     });
     if (target.result.os.tag != .freestanding) fixture_module.link_libc = true;
     fixture_module.addIncludePath(b.path("tests/inc"));
@@ -140,7 +129,7 @@ pub fn build(b: *std.Build) void {
     fixture_module.addIncludePath(b.path("../../../tests/support/inc"));
     fixture_module.addCSourceFile(.{
         .file = b.path("tests/src/rabook_compile_test_fixture.c"),
-        .flags = flags.items,
+        .flags = &.{ "-std=gnu23", "-Wall", "-Wextra", "-Werror", "-DRA8_OFF_TARGET" },
     });
     const fixture_lib = b.addLibrary(.{
         .name = "rabook_compile_fixture",
@@ -148,9 +137,7 @@ pub fn build(b: *std.Build) void {
         .root_module = fixture_module,
     });
     fixture_lib.installHeadersDirectory(b.path("tests/inc"), "", .{});
-
     if (target.result.os.tag != .freestanding) {
-        b.installArtifact(library);
         b.installArtifact(fixture_lib);
     }
 
@@ -181,8 +168,29 @@ pub fn build(b: *std.Build) void {
         .root_module = smoke_mod,
     });
 
-    const test_step = b.step("test", "Build rabook_compile library and verify public headers");
+    const zig_test_mod = b.createModule(.{
+        .root_source_file = b.path("tests/rabook_compile_zig_test.zig"),
+        .target = target,
+        .optimize = optimize,
+        .link_libc = true,
+    });
+    const test_types = b.createModule(.{ .root_source_file = b.path("src/rabook_types.zig"), .target = target, .optimize = optimize });
+    const test_compile = b.createModule(.{ .root_source_file = b.path("src/rabook_compile.zig"), .target = target, .optimize = optimize });
+    const test_finalize = b.createModule(.{ .root_source_file = b.path("src/ra8_rabook_finalize.zig"), .target = target, .optimize = optimize });
+    const test_gray4 = b.createModule(.{ .root_source_file = b.path("src/ra8_rabook_gray4.zig"), .target = target, .optimize = optimize });
+    const test_container = b.createModule(.{ .root_source_file = b.path("src/ra8_rabook_container.zig"), .target = target, .optimize = optimize });
+    for ([_]*std.Build.Module{ test_compile, test_finalize, test_gray4, test_container }) |m| m.addImport("rabook_types", test_types);
+    zig_test_mod.addImport("types", test_types);
+    zig_test_mod.addImport("compile", test_compile);
+    zig_test_mod.addImport("finalize", test_finalize);
+    zig_test_mod.addImport("gray4", test_gray4);
+    zig_test_mod.addImport("container", test_container);
+    const zig_tests = b.addTest(.{ .root_module = zig_test_mod });
+
+    const test_step = b.step("test", "Run rabook_compile Zig tests and verify public headers");
     test_step.dependOn(&library.step);
+    test_step.dependOn(&library_no_raster.step);
     test_step.dependOn(&fixture_lib.step);
     test_step.dependOn(&smoke_obj.step);
+    test_step.dependOn(&b.addRunArtifact(zig_tests).step);
 }

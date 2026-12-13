@@ -144,10 +144,7 @@ file(GLOB_RECURSE RA8_MEM_SOURCES CONFIGURE_DEPENDS ${FW_ROOT}/libs/ra8_mem/src/
 # cross build still compiles the retained C implementation through
 # ra8_add_app(LIBS ra8_box) until the Zig cross-build wiring lands.
 file(GLOB_RECURSE BOOK_SOURCES CONFIGURE_DEPENDS ${FW_ROOT}/apps/shared_libs/book/src/*.c)
-file(GLOB_RECURSE RABOOK_COMPILE_SOURCES CONFIGURE_DEPENDS
-     ${FW_ROOT}/apps/shared_libs/rabook_compile/src/*.c
-)
-set(RABOOK_COMPILE_CPP_SOURCES "")
+# rabook_compile is implemented in Zig (apps/shared_libs/rabook_compile/build.zig).
 file(GLOB_RECURSE RABOOK_IMPORT_SOURCES CONFIGURE_DEPENDS
      ${FW_ROOT}/apps/shared_libs/rabook_import/src/*.c
 )
