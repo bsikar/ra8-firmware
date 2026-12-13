@@ -169,9 +169,11 @@ function(ra8_add_test name src_file)
     list(APPEND _ra8_test_include_dirs ${FW_ROOT}/tools/mkbookimg/inc)
   elseif(name STREQUAL "test_ereader_pageturn")
     list(APPEND _ra8_test_include_dirs ${FW_ROOT}/examples/ek_ra8d2/hw_validated/hil/ereader_ui/inc)
-  elseif(name STREQUAL "test_ereader_panel"
-         OR name STREQUAL "test_ereader_lowpower"
-         OR name STREQUAL "test_ereader_render_accel")
+  elseif(
+    name STREQUAL "test_ereader_panel"
+    OR name STREQUAL "test_ereader_lowpower"
+    OR name STREQUAL "test_ereader_render_accel"
+  )
     list(APPEND _ra8_test_include_dirs ${FW_ROOT}/apps/board/stand_alone/ereader/inc)
   elseif(name STREQUAL "test_ra8_shelf_classify" OR name STREQUAL "test_app_ereader_shelf_comic")
     list(APPEND _ra8_test_include_dirs
@@ -231,7 +233,7 @@ function(ra8_add_test name src_file)
     set_property(GLOBAL PROPERTY "RA8_TEST_SRC_${name}" "${src_file}")
     set_property(
       GLOBAL PROPERTY "RA8_TEST_INCS_${name}"
-      "${_ra8_test_include_dirs};${RA8_UNIT_TEST_COMMON_INCLUDE_DIRS}"
+                      "${_ra8_test_include_dirs};${RA8_UNIT_TEST_COMMON_INCLUDE_DIRS}"
     )
     if(name STREQUAL "test_ra8_devcfg")
       ra8_test_add_link_libs(${name} ra8_zig::ra8_devcfg)
@@ -768,5 +770,16 @@ if(ZIG_EXECUTABLE)
   )
   set_tests_properties(
     ra8_suite_hal_zig_tests PROPERTIES TIMEOUT 900 RESOURCE_LOCK zig_build_test
+  )
+
+  _ra8_zig_cache_dirs(_ra8_stor_global_cache _ra8_stor_local_cache)
+  add_test(
+    NAME ra8_suite_storage_zig_tests
+    COMMAND "${CMAKE_COMMAND}" -E env "ZIG_GLOBAL_CACHE_DIR=${_ra8_stor_global_cache}"
+            "${ZIG_EXECUTABLE}" build test -Dsuite=storage --cache-dir "${_ra8_stor_local_cache}"
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+  )
+  set_tests_properties(
+    ra8_suite_storage_zig_tests PROPERTIES TIMEOUT 1800 RESOURCE_LOCK zig_build_test
   )
 endif()
