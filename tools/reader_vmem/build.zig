@@ -1,106 +1,90 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! tools/reader_vmem -- host build of the page-cache trace driver. The reader
-//! drives the REAL ra8_vmem/ra8_vsource page cache over a book read and emits
-//! the access trace cache_bench replays.
-//!
-//!   zig build --prefix build
-//!   ./build/bin/reader_vmem build/reader_vmem.trace
-//!
-//! RA8FW-999: built through the Zig graph like every other host tool; the
-//! C-era CMake build linked the same ra8_mem archive instead of compiling
-//! ra8_vsource.c by path.
+//! tools/reader_vmem -- pure Zig host build of the page-cache trace driver.
+//! Drives the real `ra8_vmem`/`ra8_vsource` archive over a synthetic book read
+//! and publishes an atomic trace for `cache_bench`.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
 const Translator = @import("translate_c").Translator;
 
-// Every first-party .c in src/ is part of the one reader_vmem binary;
-// reader_vmem.c defines main. The workspace test drives the planning layer
-// through inc/reader_vmem_internal.h and excludes the driver front end.
-const reader_sources = [_][]const u8{
-    "reader_vmem.c",
-    "reader_vmem_host.c",
-    "reader_vmem_workspace.c",
-};
+const vmem_c_header =
+    \\#include <stddef.h>
+    \\#include <stdint.h>
+    \\#include "ra8_attributes.h"
+    \\#include "ra8_err.h"
+    \\#include "ra8_vmem.h"
+    \\#include "ra8_vsource.h"
+    \\
+;
 
-const test_sources = [_][]const u8{
-    "reader_vmem_host.c",
-    "reader_vmem_workspace.c",
-};
-
-fn addSharedSources(b: *std.Build, mod: *std.Build.Module, files: []const []const u8) void {
-    mod.addCSourceFiles(.{
-        .root = b.path("src"),
-        .files = files,
-        .flags = &.{ "-std=gnu23", "-Wall", "-Wextra", "-Werror" },
-    });
-}
-
-fn configureTargetModule(
+fn translateVmemHeaders(
     b: *std.Build,
-    mod: *std.Build.Module,
+    target: std.Build.ResolvedTarget,
+    optimize: std.builtin.OptimizeMode,
     core_include_dir: std.Build.LazyPath,
-    mem_lib: *std.Build.Step.Compile,
-    files: []const []const u8,
-) void {
-    mod.link_libc = true;
-    mod.linkLibrary(mem_lib);
-    mod.addIncludePath(b.path("inc"));
-    mod.addIncludePath(core_include_dir);
-    addSharedSources(b, mod, files);
+    mem_include_dir: std.Build.LazyPath,
+) *std.Build.Module {
+    const header = b.addWriteFiles().add("reader_vmem_c.h", vmem_c_header);
+    const translator: Translator = .init(b.dependency("translate_c", .{}), .{
+        .c_source_file = header,
+        .target = target,
+        .optimize = optimize,
+        .link_libc = true,
+    });
+    translator.addIncludePath(core_include_dir);
+    translator.addIncludePath(mem_include_dir);
+    return translator.mod;
 }
 
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{ .default_target = ra8_build.hostDefaultTargetQuery(b) });
-    // The reader drives a real read, so the default build optimizes like the
-    // C-era tool build did (-O2); an explicit -Doptimize still wins.
     const optimize = b.standardOptimizeOption(.{ .preferred_optimize_mode = .ReleaseFast });
 
-    const core_include_dir = b.dependency("ra8_core", .{ .target = target, .optimize = optimize }).artifact("ra8_core").getEmittedIncludeTree();
-    const mem_dep = b.dependency("ra8_mem", .{ .target = target, .optimize = optimize });
-    const mem_lib = mem_dep.artifact("ra8_mem");
+    const core_lib = b.dependency("ra8_core", .{ .target = target, .optimize = optimize }).artifact("ra8_core");
+    const core_zig_lib = b.dependency("ra8_core", .{ .target = target, .optimize = optimize }).artifact("ra8_core_zig");
+    const mem_lib = b.dependency("ra8_mem", .{ .target = target, .optimize = optimize }).artifact("ra8_mem");
 
-    const mod = b.createModule(.{ .target = target, .optimize = optimize });
-    configureTargetModule(b, mod, core_include_dir, mem_lib, &reader_sources);
+    const vmem_c = translateVmemHeaders(
+        b,
+        target,
+        optimize,
+        core_lib.getEmittedIncludeTree(),
+        mem_lib.getEmittedIncludeTree(),
+    );
+
+    const mod = b.createModule(.{
+        .root_source_file = b.path("src/main.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    mod.addImport("vmem_c", vmem_c);
+    mod.link_libc = true;
+    mod.linkLibrary(mem_lib);
+    mod.linkLibrary(core_zig_lib);
+
     const exe = b.addExecutable(.{ .name = "reader_vmem", .root_module = mod });
-
     b.installArtifact(exe);
 
-    const rv_hdr = b.addWriteFiles().add("reader_vmem_workspace_c.h",
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "reader_vmem_internal.h"
-        \\
-    );
-    const rv_translator: Translator = .init(b.dependency("translate_c", .{}), .{
-        .c_source_file = rv_hdr,
-        .target = target,
-        .optimize = optimize,
-        .link_libc = true,
-        .default_init = true,
-    });
-    rv_translator.defineCMacro("static_assert", "_Static_assert");
-    rv_translator.defineCMacro("alignas", "_Alignas");
-    rv_translator.defineCMacro("alignof", "_Alignof");
-    rv_translator.defineCMacro("nullptr", "((void*)0)");
-    rv_translator.addIncludePath(b.path("inc"));
-    rv_translator.addIncludePath(core_include_dir);
-    rv_translator.addIncludePath(mem_lib.getEmittedIncludeTree());
+    const test_step = b.step("test", "Run the reader_vmem workspace and CLI tests");
 
-    const tmod = b.createModule(.{
-        .root_source_file = b.path("tests/reader_vmem_workspace_test.zig"),
+    const ws_mod = b.createModule(.{
+        .root_source_file = b.path("src/workspace.zig"),
         .target = target,
         .optimize = optimize,
     });
-    tmod.addImport("c", rv_translator.mod);
-    configureTargetModule(b, tmod, core_include_dir, mem_lib, &test_sources);
-    const ws_tests = b.addTest(.{ .name = "test_reader_vmem", .root_module = tmod });
-    const run_test = b.addRunArtifact(ws_tests);
-    const test_step = b.step("test", "Run the reader_vmem workspace tests");
-    ra8_build.configureHostTestRun(b, test_step, ws_tests, run_test);
-    test_step.dependOn(&run_test.step);
+    ws_mod.addImport("vmem_c", vmem_c);
+    const ws_test_mod = b.createModule(.{
+        .root_source_file = b.path("tests/workspace_test.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    ws_test_mod.addImport("workspace", ws_mod);
+    const ws_test = b.addTest(.{ .root_module = ws_test_mod });
+    const run_ws = b.addRunArtifact(ws_test);
+    ra8_build.configureHostTestRun(b, test_step, ws_test, run_ws);
+    test_step.dependOn(&run_ws.step);
 
     const test_options = b.addOptions();
     test_options.addOptionPath("tool_exe", exe.getEmittedBin());
