@@ -40,6 +40,7 @@ target_link_libraries(
          ra8_zig::ra8_nsc
          ra8_zig::ra8_lsm6dso
          ra8_zig::ra8_board_ek_ra8d2
+         ra8_zig::ereader
          ra8_zig::ra8_hal
          ra8_zig::rabook_compile
          ra8_zig::rabook_compile
@@ -109,6 +110,7 @@ link_libraries(
   ra8_zig::ra8_net_pal
   ra8_zig::ra8_lsm6dso
   ra8_zig::ra8_board_ek_ra8d2
+  ra8_zig::ereader
   ra8_zig::ra8_hal
   ra8_zig::rabook_compile
   ra8_zig::vfs_compress

@@ -65,6 +65,7 @@
         .if_ra8_gpt = .{ .path = "../libs/if_ra8_gpt" },
         .if_ra8_vfs = .{ .path = "../libs/if_ra8_vfs" },
         .ra8_posix = .{ .path = "../port/posix" },
+        .ereader = .{ .path = "../apps/board/stand_alone/ereader" },
         .book = .{ .path = "../apps/shared_libs/book" },
         .comic = .{ .path = "../apps/shared_libs/comic" },
         .rabook_import = .{ .path = "../apps/shared_libs/rabook_import" },
