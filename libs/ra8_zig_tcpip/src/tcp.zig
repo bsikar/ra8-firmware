@@ -1,0 +1,960 @@
+//! SPDX-License-Identifier: MIT
+//! Copyright (c) 2026 Brighton Sikarskie
+//!
+//! RFC 9293 freestanding TCP state machine and bounded static socket table:
+//! 3-way handshake (active & passive), sliding window sequence/ACK tracking,
+//! RFC 6298 RTO retransmission timer, 3-dup-ACK fast retransmit, single-segment
+//! out-of-order reassembly, and graceful FIN / immediate RST teardown.
+
+const std = @import("std");
+const types = @import("types.zig");
+const wire = @import("tcp_wire.zig");
+
+pub const State = enum {
+    closed,
+    listen,
+    syn_sent,
+    syn_received,
+    established,
+    fin_wait_1,
+    fin_wait_2,
+    close_wait,
+    closing,
+    last_ack,
+    time_wait,
+};
+
+pub const SocketHandle = struct {
+    index: u8,
+    generation: u16,
+
+    pub fn eql(self: SocketHandle, other: SocketHandle) bool {
+        return self.index == other.index and self.generation == other.generation;
+    }
+};
+
+pub const TxMeta = struct {
+    dst_ip: types.Ipv4Addr,
+    len: usize,
+    is_retransmit: bool,
+};
+
+/// Static bounded ring buffer for TCP send/receive byte streams.
+fn ByteRing(comptime cap: usize) type {
+    return struct {
+        const Self = @This();
+        buf: [cap]u8 = @splat(0),
+        head: usize = 0,
+        len: usize = 0,
+
+        pub fn clear(self: *Self) void {
+            self.head = 0;
+            self.len = 0;
+        }
+
+        pub fn freeSpace(self: *const Self) usize {
+            return cap - self.len;
+        }
+
+        pub fn push(self: *Self, data: []const u8) usize {
+            const n = @min(data.len, self.freeSpace());
+            if (n == 0) return 0;
+            const tail = (self.head + self.len) % cap;
+            const first = @min(n, cap - tail);
+            @memcpy(self.buf[tail .. tail + first], data[0..first]);
+            if (n > first) {
+                @memcpy(self.buf[0 .. n - first], data[first..n]);
+            }
+            self.len += n;
+            return n;
+        }
+
+        pub fn peekAt(self: *const Self, offset: usize, out: []u8) usize {
+            if (offset >= self.len) return 0;
+            const avail = self.len - offset;
+            const n = @min(out.len, avail);
+            if (n == 0) return 0;
+            const start = (self.head + offset) % cap;
+            const first = @min(n, cap - start);
+            @memcpy(out[0..first], self.buf[start .. start + first]);
+            if (n > first) {
+                @memcpy(out[first..n], self.buf[0 .. n - first]);
+            }
+            return n;
+        }
+
+        pub fn dropFront(self: *Self, count: usize) void {
+            const n = @min(count, self.len);
+            self.head = (self.head + n) % cap;
+            self.len -= n;
+        }
+
+        pub fn pop(self: *Self, out: []u8) usize {
+            const n = self.peekAt(0, out);
+            self.dropFront(n);
+            return n;
+        }
+    };
+}
+
+/// RFC 9293 TCP connection manager with static fixed-capacity TCB pool.
+pub const TcpManager = struct {
+    pub const max_sockets: usize = 8;
+    pub const tx_buf_size: usize = 4096;
+    pub const rx_buf_size: usize = 4096;
+    pub const initial_rto_ms: u64 = 300;
+    pub const min_rto_ms: u64 = 200;
+    pub const max_rto_ms: u64 = 12_000;
+    pub const max_rto_retries: u8 = 6;
+    pub const time_wait_ms: u64 = 2_000;
+    pub const ephemeral_start: u16 = 49152;
+    pub const ephemeral_end: u16 = 65535;
+    pub const max_pending_rsts: usize = 4;
+
+    const PendingRst = struct {
+        active: bool = false,
+        dst_ip: types.Ipv4Addr = types.Ipv4Addr.unspecified,
+        header: wire.Header = .{
+            .src_port = 0,
+            .dst_port = 0,
+            .seq_num = 0,
+            .ack_num = 0,
+            .flags = wire.flag_rst,
+            .window = 0,
+        },
+    };
+
+    const Tcb = struct {
+        in_use: bool = false,
+        generation: u16 = 1,
+        state: State = .closed,
+        local_port: u16 = 0,
+        remote: types.Endpoint = .{ .ip = types.Ipv4Addr.unspecified, .port = 0 },
+        parent_listen_idx: ?u8 = null,
+        accepted: bool = false,
+        last_error: ?types.Error = null,
+
+        // Sequence & window variables (RFC 9293 Section 3.3.1).
+        iss: u32 = 0,
+        snd_una: u32 = 0,
+        snd_nxt: u32 = 0,
+        snd_wnd: u16 = 0,
+        rcv_nxt: u32 = 0,
+        peer_mss: u16 = types.default_tcp_mss,
+
+        // Byte streams & FIN tracking.
+        tx_ring: ByteRing(tx_buf_size) = .{},
+        rx_ring: ByteRing(rx_buf_size) = .{},
+        tx_in_flight: usize = 0,
+        fin_queued: bool = false,
+        fin_sent: bool = false,
+        fin_acked: bool = false,
+
+        // Single-segment out-of-order reassembly buffer.
+        ooo_valid: bool = false,
+        ooo_seq: u32 = 0,
+        ooo_len: u16 = 0,
+        ooo_fin: bool = false,
+        ooo_data: [types.default_tcp_mss]u8 = @splat(0),
+
+        // Timers & control flags.
+        ack_pending: bool = false,
+        syn_pending: bool = false,
+        retransmit_pending: bool = false,
+        rst_pending: bool = false,
+        rto_active: bool = false,
+        rto_deadline_ms: u64 = 0,
+        rto_ms: u64 = initial_rto_ms,
+        rto_retries: u8 = 0,
+        srtt_ms: u64 = 0,
+        rttvar_ms: u64 = 0,
+        rtt_timing: bool = false,
+        rtt_seq: u32 = 0,
+        rtt_start_ms: u64 = 0,
+        dup_ack_count: u8 = 0,
+        time_wait_deadline_ms: u64 = 0,
+
+        fn rcvWnd(self: *const Tcb) u16 {
+            return @intCast(@min(self.rx_ring.freeSpace(), 65535));
+        }
+
+        fn effectiveMss(self: *const Tcb) usize {
+            const clamped = @max(@as(u16, 256), @min(self.peer_mss, types.default_tcp_mss));
+            return clamped;
+        }
+
+        fn armRto(self: *Tcb, now_ms: u64) void {
+            self.rto_active = true;
+            self.rto_deadline_ms = now_ms + self.rto_ms;
+        }
+
+        fn updateRtt(self: *Tcb, measured_ms: u64) void {
+            const sample = @max(measured_ms, 1);
+            if (self.srtt_ms == 0) {
+                self.srtt_ms = sample;
+                self.rttvar_ms = @max(sample / 2, 10);
+            } else {
+                const diff = if (sample > self.srtt_ms) sample - self.srtt_ms else self.srtt_ms - sample;
+                self.rttvar_ms = (3 * self.rttvar_ms + diff) / 4;
+                self.srtt_ms = (7 * self.srtt_ms + sample) / 8;
+            }
+            const computed = self.srtt_ms + @max(4 * self.rttvar_ms, 50);
+            self.rto_ms = std.math.clamp(computed, min_rto_ms, max_rto_ms);
+        }
+
+        fn resetForReuse(self: *Tcb) void {
+            const gen = self.generation;
+            self.* = .{};
+            self.generation = gen;
+        }
+    };
+
+    tcbs: [max_sockets]Tcb = @splat(.{}),
+    pending_rsts: [max_pending_rsts]PendingRst = @splat(.{}),
+    next_iss: u32 = 0x1000_0001,
+    next_ephemeral: u16 = ephemeral_start,
+    retransmit_count: u32 = 0,
+
+    pub fn init(seed_iss: u32) TcpManager {
+        return .{
+            .next_iss = if (seed_iss == 0) 0x1000_0001 else seed_iss,
+        };
+    }
+
+    /// Open a passive listening socket on `port`.
+    pub fn listen(self: *TcpManager, port: u16) types.Error!SocketHandle {
+        if (port == 0) return error.InvalidAddress;
+        for (self.tcbs) |tcb| {
+            if (tcb.in_use and tcb.state == .listen and tcb.local_port == port) {
+                return error.PortInUse;
+            }
+        }
+        const idx = try self.allocSlot();
+        const tcb = &self.tcbs[idx];
+        tcb.resetForReuse();
+        tcb.in_use = true;
+        tcb.state = .listen;
+        tcb.local_port = port;
+        return .{ .index = idx, .generation = tcb.generation };
+    }
+
+    /// Accept a completed child connection spawned by `listen_handle`.
+    pub fn accept(self: *TcpManager, listen_handle: SocketHandle) types.Error!?SocketHandle {
+        const listener = try self.getTcbConst(listen_handle);
+        if (listener.state != .listen) return error.InvalidState;
+
+        for (&self.tcbs, 0..) |*tcb, i| {
+            if (!tcb.in_use) continue;
+            if (tcb.parent_listen_idx == listen_handle.index and !tcb.accepted) {
+                if (tcb.state == .established or tcb.state == .close_wait) {
+                    tcb.accepted = true;
+                    return .{ .index = @intCast(i), .generation = tcb.generation };
+                }
+            }
+        }
+        return null;
+    }
+
+    /// Initiate an active TCP 3-way handshake to `dst`.
+    pub fn connect(self: *TcpManager, dst: types.Endpoint, now_ms: u64) types.Error!SocketHandle {
+        if (dst.ip.isUnspecified() or dst.ip.isBroadcast() or dst.port == 0) {
+            return error.InvalidAddress;
+        }
+        const local_port = try self.allocEphemeralPort();
+        const idx = try self.allocSlot();
+        const tcb = &self.tcbs[idx];
+        tcb.resetForReuse();
+        tcb.in_use = true;
+        tcb.state = .syn_sent;
+        tcb.local_port = local_port;
+        tcb.remote = dst;
+        tcb.iss = self.takeIss();
+        tcb.snd_una = tcb.iss;
+        tcb.snd_nxt = tcb.iss +% 1;
+        tcb.syn_pending = true;
+        tcb.armRto(now_ms);
+        return .{ .index = idx, .generation = tcb.generation };
+    }
+
+    /// Queue application data for transmission on an established/close_wait socket.
+    pub fn send(self: *TcpManager, handle: SocketHandle, data: []const u8) types.Error!usize {
+        const tcb = try self.getTcbMut(handle);
+        if (tcb.last_error) |err| return err;
+        if (tcb.state != .established and tcb.state != .close_wait) return error.NotConnected;
+        if (tcb.fin_queued) return error.InvalidState;
+        return tcb.tx_ring.push(data);
+    }
+
+    /// Read received in-order bytes into `out`. Returns 0 if no data is ready yet,
+    /// or `error.NotConnected` after EOF when the peer closed and RX buffer is drained.
+    pub fn recv(self: *TcpManager, handle: SocketHandle, out: []u8) types.Error!usize {
+        const tcb = try self.getTcbMut(handle);
+        const before_free = tcb.rx_ring.freeSpace();
+        const n = tcb.rx_ring.pop(out);
+        if (n > 0) {
+            // Advertise window opening if buffer was previously nearly full.
+            if (before_free < types.default_tcp_mss and tcb.rx_ring.freeSpace() >= types.default_tcp_mss) {
+                tcb.ack_pending = true;
+            }
+            return n;
+        }
+        if (tcb.last_error) |err| return err;
+        if (tcb.state == .closed or tcb.state == .time_wait) return error.NotConnected;
+        return 0;
+    }
+
+    /// Begin graceful FIN teardown (RFC 9293 CLOSE).
+    pub fn close(self: *TcpManager, handle: SocketHandle) types.Error!void {
+        const tcb = try self.getTcbMut(handle);
+        switch (tcb.state) {
+            .listen, .syn_sent => {
+                self.releaseSlot(tcb);
+            },
+            .syn_received, .established => {
+                tcb.fin_queued = true;
+                tcb.state = .fin_wait_1;
+            },
+            .close_wait => {
+                tcb.fin_queued = true;
+                tcb.state = .last_ack;
+            },
+            .fin_wait_1, .fin_wait_2, .closing, .last_ack, .time_wait => {},
+            .closed => self.releaseSlot(tcb),
+        }
+    }
+
+    /// Abort a connection immediately, sending RST if synchronized.
+    pub fn abort(self: *TcpManager, handle: SocketHandle) types.Error!void {
+        const tcb = try self.getTcbMut(handle);
+        if (tcb.state != .closed and tcb.state != .listen) {
+            self.enqueueRst(tcb.remote.ip, .{
+                .src_port = tcb.local_port,
+                .dst_port = tcb.remote.port,
+                .seq_num = tcb.snd_nxt,
+                .ack_num = tcb.rcv_nxt,
+                .flags = wire.flag_rst | wire.flag_ack,
+                .window = 0,
+            });
+        }
+        self.releaseSlot(tcb);
+    }
+
+    /// Release a closed TCB handle so its slot can be reused.
+    pub fn release(self: *TcpManager, handle: SocketHandle) types.Error!void {
+        const tcb = try self.getTcbMut(handle);
+        self.releaseSlot(tcb);
+    }
+
+    pub fn socketState(self: *const TcpManager, handle: SocketHandle) types.Error!State {
+        const tcb = try self.getTcbConst(handle);
+        return tcb.state;
+    }
+
+    pub fn lastError(self: *const TcpManager, handle: SocketHandle) types.Error!?types.Error {
+        const tcb = try self.getTcbConst(handle);
+        return tcb.last_error;
+    }
+
+    pub fn remoteEndpoint(self: *const TcpManager, handle: SocketHandle) types.Error!types.Endpoint {
+        const tcb = try self.getTcbConst(handle);
+        return tcb.remote;
+    }
+
+    /// Handle an inbound parsed TCP segment.
+    pub fn handleSegment(
+        self: *TcpManager,
+        src_ip: types.Ipv4Addr,
+        seg: wire.Segment,
+        now_ms: u64,
+    ) void {
+        const remote: types.Endpoint = .{ .ip = src_ip, .port = seg.header.src_port };
+
+        // 1. Exact 4-tuple match on active (non-listen) TCB.
+        for (&self.tcbs) |*tcb| {
+            if (!tcb.in_use or tcb.state == .closed or tcb.state == .listen) continue;
+            if (tcb.local_port == seg.header.dst_port and tcb.remote.eql(remote)) {
+                self.processActiveTcb(tcb, seg, now_ms);
+                return;
+            }
+        }
+
+        // 2. Match a listening TCB on `dst_port`.
+        for (&self.tcbs, 0..) |*listener, listen_idx| {
+            if (!listener.in_use or listener.state != .listen) continue;
+            if (listener.local_port == seg.header.dst_port) {
+                self.processListenTcb(@intCast(listen_idx), listener.local_port, remote, seg, now_ms);
+                return;
+            }
+        }
+
+        // 3. Closed port: send RST per RFC 9293 Section 3.10.7.1 unless segment is RST.
+        if (!seg.header.hasFlag(wire.flag_rst)) {
+            self.sendStatelessRst(src_ip, seg);
+        }
+    }
+
+    /// Drive RTO and TIME_WAIT timers across all TCBs.
+    pub fn tick(self: *TcpManager, now_ms: u64) void {
+        for (&self.tcbs) |*tcb| {
+            if (!tcb.in_use) continue;
+
+            if (tcb.state == .time_wait and now_ms >= tcb.time_wait_deadline_ms) {
+                tcb.state = .closed;
+                tcb.rto_active = false;
+                if (!tcb.accepted and tcb.parent_listen_idx != null) {
+                    self.releaseSlot(tcb);
+                }
+                continue;
+            }
+
+            if (tcb.rto_active and now_ms >= tcb.rto_deadline_ms) {
+                if (tcb.rto_retries >= max_rto_retries) {
+                    tcb.last_error = error.Timeout;
+                    tcb.state = .closed;
+                    tcb.rto_active = false;
+                    tcb.retransmit_pending = false;
+                    tcb.syn_pending = false;
+                    continue;
+                }
+                tcb.rto_retries += 1;
+                tcb.rto_ms = @min(tcb.rto_ms * 2, max_rto_ms);
+                tcb.rtt_timing = false; // Karn's algorithm: ignore RTT on retransmitted segments
+                tcb.armRto(now_ms);
+                self.retransmit_count +|= 1;
+
+                if (tcb.state == .syn_sent or tcb.state == .syn_received) {
+                    tcb.syn_pending = true;
+                } else if (tcb.tx_in_flight > 0 or (tcb.fin_sent and !tcb.fin_acked)) {
+                    tcb.retransmit_pending = true;
+                } else {
+                    tcb.rto_active = false;
+                }
+            }
+        }
+    }
+
+    /// Emit at most one pending outbound TCP segment into `out_tcp_buf`.
+    /// Call repeatedly until `null` to drain all pending outbound segments.
+    pub fn pollTx(
+        self: *TcpManager,
+        local_ip: types.Ipv4Addr,
+        out_tcp_buf: []u8,
+        now_ms: u64,
+    ) types.Error!?TxMeta {
+        // 1. Stateless RST queue first.
+        for (&self.pending_rsts) |*rst| {
+            if (!rst.active) continue;
+            rst.active = false;
+            const len = try wire.encode(out_tcp_buf, local_ip, rst.dst_ip, rst.header, &.{});
+            return .{ .dst_ip = rst.dst_ip, .len = len, .is_retransmit = false };
+        }
+
+        // 2. Scan active TCBs for SYN, retransmit, new data, FIN, or pure ACK.
+        for (&self.tcbs) |*tcb| {
+            if (!tcb.in_use or tcb.state == .closed or tcb.state == .listen) continue;
+
+            // SYN or SYN-ACK
+            if (tcb.syn_pending) {
+                tcb.syn_pending = false;
+                const is_syn_ack = tcb.state == .syn_received;
+                const flags: u8 = if (is_syn_ack) (wire.flag_syn | wire.flag_ack) else wire.flag_syn;
+                const hdr: wire.Header = .{
+                    .src_port = tcb.local_port,
+                    .dst_port = tcb.remote.port,
+                    .seq_num = tcb.iss,
+                    .ack_num = if (is_syn_ack) tcb.rcv_nxt else 0,
+                    .flags = flags,
+                    .window = tcb.rcvWnd(),
+                    .mss = types.default_tcp_mss,
+                };
+                const len = try wire.encode(out_tcp_buf, local_ip, tcb.remote.ip, hdr, &.{});
+                return .{
+                    .dst_ip = tcb.remote.ip,
+                    .len = len,
+                    .is_retransmit = tcb.rto_retries > 0,
+                };
+            }
+
+            // Retransmit oldest unacked segment at `snd_una`.
+            if (tcb.retransmit_pending) {
+                tcb.retransmit_pending = false;
+                var seg_payload: [types.default_tcp_mss]u8 = undefined;
+                const mss = tcb.effectiveMss();
+                const send_len = @min(tcb.tx_in_flight, mss);
+                const actual = tcb.tx_ring.peekAt(0, seg_payload[0..send_len]);
+                var flags: u8 = wire.flag_ack;
+                if (actual > 0) flags |= wire.flag_psh;
+                if (tcb.fin_sent and !tcb.fin_acked and actual == tcb.tx_in_flight) {
+                    flags |= wire.flag_fin;
+                }
+                tcb.ack_pending = false;
+                const hdr: wire.Header = .{
+                    .src_port = tcb.local_port,
+                    .dst_port = tcb.remote.port,
+                    .seq_num = tcb.snd_una,
+                    .ack_num = tcb.rcv_nxt,
+                    .flags = flags,
+                    .window = tcb.rcvWnd(),
+                };
+                const len = try wire.encode(out_tcp_buf, local_ip, tcb.remote.ip, hdr, seg_payload[0..actual]);
+                return .{ .dst_ip = tcb.remote.ip, .len = len, .is_retransmit = true };
+            }
+
+            // New data and/or queued FIN within peer sliding window.
+            if (tcb.state == .established or tcb.state == .fin_wait_1 or
+                tcb.state == .close_wait or tcb.state == .last_ack)
+            {
+                const unsent = tcb.tx_ring.len - tcb.tx_in_flight;
+                const peer_wnd: usize = tcb.snd_wnd;
+                const usable_wnd = if (peer_wnd > tcb.tx_in_flight) peer_wnd - tcb.tx_in_flight else 0;
+                const data_to_send = @min(@min(unsent, usable_wnd), tcb.effectiveMss());
+                const can_send_fin = tcb.fin_queued and !tcb.fin_sent and (tcb.tx_in_flight + data_to_send == tcb.tx_ring.len);
+
+                if (data_to_send > 0 or can_send_fin) {
+                    var seg_payload: [types.default_tcp_mss]u8 = undefined;
+                    const actual = tcb.tx_ring.peekAt(tcb.tx_in_flight, seg_payload[0..data_to_send]);
+                    var flags: u8 = wire.flag_ack;
+                    if (actual > 0) flags |= wire.flag_psh;
+                    if (can_send_fin) flags |= wire.flag_fin;
+
+                    const seq = tcb.snd_una +% @as(u32, @intCast(tcb.tx_in_flight));
+                    tcb.tx_in_flight += actual;
+                    tcb.snd_nxt = tcb.snd_nxt +% @as(u32, @intCast(actual));
+                    if (can_send_fin) {
+                        tcb.fin_sent = true;
+                        tcb.snd_nxt = tcb.snd_nxt +% 1;
+                    }
+                    tcb.ack_pending = false;
+
+                    if (!tcb.rto_active) {
+                        tcb.rto_retries = 0;
+                        tcb.armRto(now_ms);
+                    }
+                    if (!tcb.rtt_timing) {
+                        tcb.rtt_timing = true;
+                        tcb.rtt_seq = tcb.snd_nxt;
+                        tcb.rtt_start_ms = now_ms;
+                    }
+
+                    const hdr: wire.Header = .{
+                        .src_port = tcb.local_port,
+                        .dst_port = tcb.remote.port,
+                        .seq_num = seq,
+                        .ack_num = tcb.rcv_nxt,
+                        .flags = flags,
+                        .window = tcb.rcvWnd(),
+                    };
+                    const len = try wire.encode(out_tcp_buf, local_ip, tcb.remote.ip, hdr, seg_payload[0..actual]);
+                    return .{ .dst_ip = tcb.remote.ip, .len = len, .is_retransmit = false };
+                }
+            }
+
+            // Pure ACK.
+            if (tcb.ack_pending) {
+                tcb.ack_pending = false;
+                const hdr: wire.Header = .{
+                    .src_port = tcb.local_port,
+                    .dst_port = tcb.remote.port,
+                    .seq_num = tcb.snd_nxt,
+                    .ack_num = tcb.rcv_nxt,
+                    .flags = wire.flag_ack,
+                    .window = tcb.rcvWnd(),
+                };
+                const len = try wire.encode(out_tcp_buf, local_ip, tcb.remote.ip, hdr, &.{});
+                return .{ .dst_ip = tcb.remote.ip, .len = len, .is_retransmit = false };
+            }
+        }
+
+        return null;
+    }
+
+    fn processListenTcb(
+        self: *TcpManager,
+        listen_idx: u8,
+        local_port: u16,
+        remote: types.Endpoint,
+        seg: wire.Segment,
+        now_ms: u64,
+    ) void {
+        if (seg.header.hasFlag(wire.flag_rst)) return;
+        if (seg.header.hasFlag(wire.flag_ack)) {
+            self.sendStatelessRst(remote.ip, seg);
+            return;
+        }
+        if (!seg.header.hasFlag(wire.flag_syn)) return;
+
+        const child_idx = self.allocSlot() catch return;
+        const child = &self.tcbs[child_idx];
+        child.resetForReuse();
+        child.in_use = true;
+        child.state = .syn_received;
+        child.local_port = local_port;
+        child.remote = remote;
+        child.parent_listen_idx = listen_idx;
+        child.accepted = false;
+        child.iss = self.takeIss();
+        child.snd_una = child.iss;
+        child.snd_nxt = child.iss +% 1;
+        child.snd_wnd = seg.header.window;
+        child.rcv_nxt = seg.header.seq_num +% 1;
+        if (seg.header.mss) |m| child.peer_mss = m;
+        child.syn_pending = true;
+        child.armRto(now_ms);
+    }
+
+    fn processActiveTcb(self: *TcpManager, tcb: *Tcb, seg: wire.Segment, now_ms: u64) void {
+        const hdr = seg.header;
+
+        // SYN-SENT state (RFC 9293 Section 3.10.7.3).
+        if (tcb.state == .syn_sent) {
+            if (hdr.hasFlag(wire.flag_ack)) {
+                if (wire.seqLe(hdr.ack_num, tcb.iss) or wire.seqGt(hdr.ack_num, tcb.snd_nxt)) {
+                    if (!hdr.hasFlag(wire.flag_rst)) {
+                        self.enqueueRst(tcb.remote.ip, .{
+                            .src_port = tcb.local_port,
+                            .dst_port = tcb.remote.port,
+                            .seq_num = hdr.ack_num,
+                            .ack_num = 0,
+                            .flags = wire.flag_rst,
+                            .window = 0,
+                        });
+                    }
+                    return;
+                }
+            }
+            if (hdr.hasFlag(wire.flag_rst)) {
+                if (hdr.hasFlag(wire.flag_ack)) {
+                    tcb.last_error = error.ConnectionRefused;
+                    tcb.state = .closed;
+                    tcb.rto_active = false;
+                    tcb.syn_pending = false;
+                }
+                return;
+            }
+            if (hdr.hasFlag(wire.flag_syn) and hdr.hasFlag(wire.flag_ack)) {
+                tcb.snd_una = hdr.ack_num;
+                tcb.rcv_nxt = hdr.seq_num +% 1;
+                tcb.snd_wnd = hdr.window;
+                if (hdr.mss) |m| tcb.peer_mss = m;
+                tcb.state = .established;
+                tcb.syn_pending = false;
+                tcb.rto_active = false;
+                tcb.rto_retries = 0;
+                tcb.ack_pending = true;
+            }
+            return;
+        }
+
+        // Sequence acceptability check for synchronized states (RFC 9293 Section 3.10.7.4).
+        const rcv_wnd: u32 = tcb.rcvWnd();
+        const seg_len = seg.segLen();
+        const acceptable = blk: {
+            if (seg_len == 0 and rcv_wnd == 0) break :blk hdr.seq_num == tcb.rcv_nxt;
+            if (seg_len == 0 and rcv_wnd > 0) {
+                break :blk wire.seqGe(hdr.seq_num, tcb.rcv_nxt) and
+                    wire.seqLt(hdr.seq_num, tcb.rcv_nxt +% rcv_wnd);
+            }
+            if (seg_len > 0 and rcv_wnd == 0) break :blk false;
+            const seg_end = hdr.seq_num +% seg_len -% 1;
+            const start_ok = wire.seqGe(hdr.seq_num, tcb.rcv_nxt) and
+                wire.seqLt(hdr.seq_num, tcb.rcv_nxt +% rcv_wnd);
+            const end_ok = wire.seqGe(seg_end, tcb.rcv_nxt) and
+                wire.seqLt(seg_end, tcb.rcv_nxt +% rcv_wnd);
+            break :blk start_ok or end_ok;
+        };
+
+        if (!acceptable) {
+            if (!hdr.hasFlag(wire.flag_rst)) {
+                tcb.ack_pending = true;
+            }
+            return;
+        }
+
+        // RST handling.
+        if (hdr.hasFlag(wire.flag_rst)) {
+            tcb.last_error = error.ConnectionReset;
+            tcb.state = .closed;
+            tcb.rto_active = false;
+            tcb.retransmit_pending = false;
+            tcb.ack_pending = false;
+            return;
+        }
+
+        // Unexpected SYN in synchronized state triggers RST.
+        if (hdr.hasFlag(wire.flag_syn)) {
+            tcb.last_error = error.ConnectionReset;
+            tcb.state = .closed;
+            tcb.rto_active = false;
+            self.enqueueRst(tcb.remote.ip, .{
+                .src_port = tcb.local_port,
+                .dst_port = tcb.remote.port,
+                .seq_num = hdr.ack_num,
+                .ack_num = 0,
+                .flags = wire.flag_rst,
+                .window = 0,
+            });
+            return;
+        }
+
+        if (!hdr.hasFlag(wire.flag_ack)) return;
+
+        // ACK processing.
+        if (tcb.state == .syn_received) {
+            if (wire.seqGe(hdr.ack_num, tcb.snd_una) and wire.seqLe(hdr.ack_num, tcb.snd_nxt)) {
+                if (hdr.ack_num == tcb.snd_nxt) {
+                    tcb.snd_una = hdr.ack_num;
+                    tcb.snd_wnd = hdr.window;
+                    tcb.state = .established;
+                    tcb.syn_pending = false;
+                    tcb.rto_active = false;
+                    tcb.rto_retries = 0;
+                }
+            } else {
+                self.sendStatelessRst(tcb.remote.ip, seg);
+                return;
+            }
+        } else {
+            self.handleAck(tcb, hdr, seg.payload.len, now_ms);
+            if (tcb.state == .closed) return;
+        }
+
+        // Payload and FIN processing.
+        if (tcb.state == .established or tcb.state == .fin_wait_1 or tcb.state == .fin_wait_2) {
+            self.handleDataAndFin(tcb, seg, now_ms);
+        } else if (tcb.state == .time_wait and hdr.hasFlag(wire.flag_fin)) {
+            // Re-ACK retransmitted FIN and refresh 2*MSL timer.
+            tcb.ack_pending = true;
+            tcb.time_wait_deadline_ms = now_ms + time_wait_ms;
+        }
+    }
+
+    fn handleAck(self: *TcpManager, tcb: *Tcb, hdr: wire.Header, payload_len: usize, now_ms: u64) void {
+        tcb.snd_wnd = hdr.window;
+
+        if (wire.seqGt(hdr.ack_num, tcb.snd_nxt)) {
+            // ACK for unsent data: reply with current ACK.
+            tcb.ack_pending = true;
+            return;
+        }
+
+        if (wire.seqGt(hdr.ack_num, tcb.snd_una)) {
+            const acked_total: usize = @intCast(hdr.ack_num -% tcb.snd_una);
+            const data_acked = @min(acked_total, tcb.tx_in_flight);
+            if (data_acked > 0) {
+                tcb.tx_ring.dropFront(data_acked);
+                tcb.tx_in_flight -= data_acked;
+            }
+            if (tcb.fin_sent and !tcb.fin_acked and acked_total > data_acked) {
+                tcb.fin_acked = true;
+            }
+            tcb.snd_una = hdr.ack_num;
+            tcb.dup_ack_count = 0;
+            tcb.rto_retries = 0;
+
+            if (tcb.rtt_timing and wire.seqGe(hdr.ack_num, tcb.rtt_seq)) {
+                tcb.rtt_timing = false;
+                if (now_ms >= tcb.rtt_start_ms) {
+                    tcb.updateRtt(now_ms - tcb.rtt_start_ms);
+                }
+            }
+
+            if (tcb.tx_in_flight > 0 or (tcb.fin_sent and !tcb.fin_acked)) {
+                tcb.armRto(now_ms);
+            } else {
+                tcb.rto_active = false;
+            }
+
+            // State transitions driven by FIN acknowledgement.
+            if (tcb.fin_acked) {
+                switch (tcb.state) {
+                    .fin_wait_1 => tcb.state = .fin_wait_2,
+                    .closing => {
+                        tcb.state = .time_wait;
+                        tcb.time_wait_deadline_ms = now_ms + time_wait_ms;
+                        tcb.rto_active = false;
+                    },
+                    .last_ack => {
+                        tcb.state = .closed;
+                        tcb.rto_active = false;
+                    },
+                    else => {},
+                }
+            }
+        } else if (hdr.ack_num == tcb.snd_una and payload_len == 0 and tcb.tx_in_flight > 0) {
+            // Duplicate ACK detection (RFC 9293 / RFC 5681 fast retransmit).
+            tcb.dup_ack_count +|= 1;
+            if (tcb.dup_ack_count == 3) {
+                tcb.retransmit_pending = true;
+                tcb.rtt_timing = false;
+                self.retransmit_count +|= 1;
+            }
+        }
+    }
+
+    fn handleDataAndFin(self: *TcpManager, tcb: *Tcb, seg: wire.Segment, now_ms: u64) void {
+        _ = self;
+        const hdr = seg.header;
+        const payload = seg.payload;
+        const has_fin = hdr.hasFlag(wire.flag_fin);
+
+        if (payload.len > 0 or has_fin) {
+            if (wire.seqLe(hdr.seq_num, tcb.rcv_nxt)) {
+                // In-order or overlapping prefix.
+                const overlap: usize = @intCast(tcb.rcv_nxt -% hdr.seq_num);
+                if (overlap <= payload.len) {
+                    const fresh = payload[overlap..];
+                    const written = tcb.rx_ring.push(fresh);
+                    tcb.rcv_nxt = tcb.rcv_nxt +% @as(u32, @intCast(written));
+                    tcb.ack_pending = true;
+
+                    // Drain buffered out-of-order segment if now contiguous.
+                    if (tcb.ooo_valid and wire.seqLe(tcb.ooo_seq, tcb.rcv_nxt)) {
+                        const ooo_overlap: usize = @intCast(tcb.rcv_nxt -% tcb.ooo_seq);
+                        if (ooo_overlap <= tcb.ooo_len) {
+                            const ooo_fresh = tcb.ooo_data[ooo_overlap..tcb.ooo_len];
+                            const ooo_written = tcb.rx_ring.push(ooo_fresh);
+                            tcb.rcv_nxt = tcb.rcv_nxt +% @as(u32, @intCast(ooo_written));
+                            if (ooo_written == ooo_fresh.len) {
+                                const ooo_fin = tcb.ooo_fin;
+                                tcb.ooo_valid = false;
+                                if (ooo_fin) {
+                                    applyFin(tcb, now_ms);
+                                }
+                            }
+                        } else {
+                            tcb.ooo_valid = false;
+                        }
+                    }
+
+                    // Apply FIN only if all payload bytes preceding FIN were consumed.
+                    if (has_fin and written == fresh.len) {
+                        applyFin(tcb, now_ms);
+                    }
+                } else {
+                    // Pure duplicate segment: re-ACK.
+                    tcb.ack_pending = true;
+                }
+            } else {
+                // Future out-of-order segment: stash in single OOO slot and send dup ACK.
+                if (!tcb.ooo_valid and payload.len <= tcb.ooo_data.len) {
+                    tcb.ooo_valid = true;
+                    tcb.ooo_seq = hdr.seq_num;
+                    tcb.ooo_len = @intCast(payload.len);
+                    tcb.ooo_fin = has_fin;
+                    @memcpy(tcb.ooo_data[0..payload.len], payload);
+                }
+                tcb.ack_pending = true;
+            }
+        }
+    }
+
+    fn applyFin(tcb: *Tcb, now_ms: u64) void {
+        tcb.rcv_nxt = tcb.rcv_nxt +% 1;
+        tcb.ack_pending = true;
+        switch (tcb.state) {
+            .established => tcb.state = .close_wait,
+            .fin_wait_1 => {
+                if (tcb.fin_acked) {
+                    tcb.state = .time_wait;
+                    tcb.time_wait_deadline_ms = now_ms + time_wait_ms;
+                    tcb.rto_active = false;
+                } else {
+                    tcb.state = .closing;
+                }
+            },
+            .fin_wait_2 => {
+                tcb.state = .time_wait;
+                tcb.time_wait_deadline_ms = now_ms + time_wait_ms;
+                tcb.rto_active = false;
+            },
+            else => {},
+        }
+    }
+
+    fn sendStatelessRst(self: *TcpManager, dst_ip: types.Ipv4Addr, seg: wire.Segment) void {
+        if (seg.header.hasFlag(wire.flag_ack)) {
+            self.enqueueRst(dst_ip, .{
+                .src_port = seg.header.dst_port,
+                .dst_port = seg.header.src_port,
+                .seq_num = seg.header.ack_num,
+                .ack_num = 0,
+                .flags = wire.flag_rst,
+                .window = 0,
+            });
+        } else {
+            self.enqueueRst(dst_ip, .{
+                .src_port = seg.header.dst_port,
+                .dst_port = seg.header.src_port,
+                .seq_num = 0,
+                .ack_num = seg.header.seq_num +% seg.segLen(),
+                .flags = wire.flag_rst | wire.flag_ack,
+                .window = 0,
+            });
+        }
+    }
+
+    fn enqueueRst(self: *TcpManager, dst_ip: types.Ipv4Addr, header: wire.Header) void {
+        for (&self.pending_rsts) |*slot| {
+            if (!slot.active) {
+                slot.* = .{
+                    .active = true,
+                    .dst_ip = dst_ip,
+                    .header = header,
+                };
+                return;
+            }
+        }
+    }
+
+    fn allocSlot(self: *TcpManager) types.Error!u8 {
+        for (&self.tcbs, 0..) |*tcb, i| {
+            if (!tcb.in_use) return @intCast(i);
+        }
+        return error.SocketLimitReached;
+    }
+
+    fn releaseSlot(self: *TcpManager, tcb: *Tcb) void {
+        _ = self;
+        const next_gen = tcb.generation +% 1;
+        tcb.resetForReuse();
+        tcb.in_use = false;
+        tcb.generation = if (next_gen == 0) 1 else next_gen;
+    }
+
+    fn allocEphemeralPort(self: *TcpManager) types.Error!u16 {
+        const span: usize = @as(usize, ephemeral_end - ephemeral_start) + 1;
+        for (0..span) |_| {
+            const candidate = self.next_ephemeral;
+            self.next_ephemeral = if (candidate == ephemeral_end) ephemeral_start else candidate + 1;
+            var used = false;
+            for (self.tcbs) |tcb| {
+                if (tcb.in_use and tcb.local_port == candidate) {
+                    used = true;
+                    break;
+                }
+            }
+            if (!used) return candidate;
+        }
+        return error.PortInUse;
+    }
+
+    fn takeIss(self: *TcpManager) u32 {
+        const val = self.next_iss;
+        self.next_iss = self.next_iss +% 64_001;
+        return val;
+    }
+
+    fn getTcbConst(self: *const TcpManager, handle: SocketHandle) types.Error!*const Tcb {
+        if (handle.index >= max_sockets) return error.InvalidHandle;
+        const tcb = &self.tcbs[handle.index];
+        if (!tcb.in_use or tcb.generation != handle.generation) return error.InvalidHandle;
+        return tcb;
+    }
+
+    fn getTcbMut(self: *TcpManager, handle: SocketHandle) types.Error!*Tcb {
+        if (handle.index >= max_sockets) return error.InvalidHandle;
+        const tcb = &self.tcbs[handle.index];
+        if (!tcb.in_use or tcb.generation != handle.generation) return error.InvalidHandle;
+        return tcb;
+    }
+};
