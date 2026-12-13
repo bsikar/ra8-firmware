@@ -19,41 +19,8 @@
 # The OSAL conformance test drives the fw_os contract through its first real
 # binding. The binding is a host-only, single-threaded implementation kept in
 # tests/support so no firmware object library picks it up.
-# libs/ra8_wdt_supervisor speaks `fw_os` rather than tx_* since RA8FW-299, so its
-# host tests link the same binding test_fw_os uses. test_..._rtos_err also
-# arms one-shot failures through fw_os_host_test_fail_next, which replaced the
-# supervisor's own ThreadX shim.
-foreach(_ra8_wdt_sup_t test_ra8_wdt_supervisor test_ra8_wdt_supervisor_cov
-                       test_ra8_wdt_supervisor_extended test_ra8_wdt_supervisor_rtos_err)
-  ra8_test_add_sources(${_ra8_wdt_sup_t} ${FW_ROOT}/tests/support/src/fw_os_host_test.c)
-  ra8_test_add_include_dirs(${_ra8_wdt_sup_t} ${FW_ROOT}/libs/if/inc ${FW_ROOT}/tests/support/inc)
-endforeach()
-
 ra8_test_add_sources(test_fw_os ${FW_ROOT}/tests/support/src/fw_os_host_test.c)
 ra8_test_add_include_dirs(test_fw_os ${FW_ROOT}/libs/if/inc)
-
-# The clock-intent port has no chip adapter yet (RA8FW-299 step 1), so its vectors
-# drive the facade through a fake binding declared in the test itself. Only the
-# interface include directory is added: these vectors must not reach a
-# ra8_cgc_* header, which is the whole point of the seam.
-ra8_test_add_include_dirs(test_fw_if_clock ${FW_ROOT}/libs/if/inc)
-# The facade itself. ra8_add_test links only $<TARGET_OBJECTS:ra8_core_hal>,
-# and core_hal.cmake carries no libs/if sources -- there is no RA8_IF_SOURCES
-# glob and every library glob in library_sources.cmake is named explicitly --
-# so these vectors had no definition of fw_clock_bind to link against. The
-# six fw_clock_* exports ride in this archive since RA8FW-362, the same way
-# test_ra8_devcfg and test_ra8_num_decimal reach theirs.
-ra8_test_add_link_libs(test_fw_if_clock ra8_zig::fw_if_fs)
-
-# The timer port, the first half of the timer/PWM split (RA8FW-299 step 5). Same
-# deal as the clock port above: no chip adapter yet, so the vectors drive the
-# facade through a fake binding they declare themselves, and only the interface
-# include directory is added so they cannot reach a ra8_gpt_* header.
-ra8_test_add_include_dirs(test_fw_if_timer ${FW_ROOT}/libs/if/inc)
-
-# The PWM port, the second half of that split. Same rule: interface include
-# directory only, so its vectors cannot reach a ra8_gpt_* header.
-ra8_test_add_include_dirs(test_fw_if_pwm ${FW_ROOT}/libs/if/inc)
 
 # The RA8 chip adapter for that same port. Unlike the port's own vectors this
 # one is *allowed* the chip headers -- bridging to them is its whole job -- and

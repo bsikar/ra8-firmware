@@ -284,9 +284,9 @@ class RealRepoGraphTests(unittest.TestCase):
             "ra8_widget_zig_library",
             "ra8_app_zig_library",
             "ra8_translate_zig_library",
-            "test_ra8_widget",
-            "test_ra8_widget_keyboard",
-            "test_ra8_app",
+            "test_ra8_widget_book_grid",
+            "test_ra8_widget_reflow_view",
+            "test_ra8_app_launcher_render",
             "test_app_translate_eval_e2e",
         ):
             _expect(expected in targets, f"missing expected target {expected}")
@@ -295,7 +295,10 @@ class RealRepoGraphTests(unittest.TestCase):
         _expect(
             re.search(regex, "ra8_widget_zig_tests") is not None, "missing ra8_widget_zig_tests"
         )
-        _expect(re.search(regex, "test_ra8_widget") is not None, "missing test_ra8_widget")
+        _expect(
+            re.search(regex, "test_ra8_widget_book_grid") is not None,
+            "missing test_ra8_widget_book_grid",
+        )
         _expect_eq(
             plan["eil_ek_ra8d2"],
             {
