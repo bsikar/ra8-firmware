@@ -38,6 +38,33 @@ pub fn build(b: *std.Build) void {
     library.installHeadersDirectory(b.path("inc"), "", .{});
     b.installArtifact(library);
 
+    // Freestanding Cortex-M85 compile verification step
+    const arm_target = b.resolveTargetQuery(.{
+        .cpu_arch = .thumb,
+        .os_tag = .freestanding,
+        .abi = .eabihf,
+        .cpu_model = .{ .explicit = &std.Target.arm.cpu.cortex_m85 },
+    });
+    const arm_imgdec = b.createModule(.{
+        .root_source_file = b.path("src/root.zig"),
+        .target = arm_target,
+        .optimize = .ReleaseSmall,
+    });
+    const arm_abi = b.createModule(.{
+        .root_source_file = b.path("src/imgdec_abi.zig"),
+        .target = arm_target,
+        .optimize = .ReleaseSmall,
+    });
+    arm_abi.addImport("ra8_zig_imgdec", arm_imgdec);
+    const arm_lib = b.addLibrary(.{
+        .name = "ra8_zig_imgdec_m85",
+        .linkage = .static,
+        .root_module = arm_abi,
+    });
+    arm_lib.bundle_compiler_rt = false;
+    const freestanding_step = b.step("freestanding-check", "Verify Cortex-M85 thumb-freestanding-eabihf compilation");
+    freestanding_step.dependOn(&arm_lib.step);
+
     const test_step = b.step("test", "Run ra8_zig_imgdec unit, corruption, and fuzz tests");
 
     const test_roots = [_][]const u8{
