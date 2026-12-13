@@ -283,6 +283,8 @@ fn wireStorageSpecialSuites(b: *std.Build, ctx: SpecialContext) usize {
     if (!(want_cs or want_lx or want_e2e or want_demo)) return count;
     const levelx = b.lazyDependency("levelx", .{}) orelse return count;
     const lx_lib = buildLevelxNorLib(b, ctx.target, ctx.c_optimize, levelx);
+    const lx_port_dep = b.lazyDependency("ra8_levelx_port", .{ .target = ctx.target, .optimize = ctx.c_optimize, .standalone = true }) orelse return count;
+    const lx_fs_be_lib = lx_port_dep.artifact("ra8_lx_fs_backend");
 
     const lx_test_flags = &[_][]const u8{
         "-std=gnu23",
@@ -302,6 +304,7 @@ fn wireStorageSpecialSuites(b: *std.Build, ctx: SpecialContext) usize {
         mod.addCSourceFile(.{ .file = b.path("misc/src/test_ra8_cache_store.c"), .flags = lx_test_flags });
         mod.addCSourceFile(.{ .file = b.path("mocks/src/lx_nor_fake_ram.c"), .flags = lx_test_flags });
         const exe = b.addExecutable(.{ .name = "test_ra8_cache_store", .root_module = mod });
+        exe.root_module.linkLibrary(lx_fs_be_lib);
         exe.root_module.linkLibrary(lx_lib);
         exe.root_module.linkLibrary(ctx.bundle.zig_archives.cache_store);
         ctx.bundle.attach(exe, ctx.target);
@@ -317,9 +320,9 @@ fn wireStorageSpecialSuites(b: *std.Build, ctx: SpecialContext) usize {
         mod.addIncludePath(b.path("../port/levelx/inc"));
         mod.addIncludePath(levelx.path("common/inc"));
         mod.addCSourceFile(.{ .file = b.path("misc/src/test_lx_fs_backend.c"), .flags = lx_test_flags });
-        mod.addCSourceFile(.{ .file = b.path("../port/levelx/src/lx_fs_backend.c"), .flags = lx_test_flags });
         mod.addCSourceFile(.{ .file = b.path("mocks/src/lx_nor_fake_ram.c"), .flags = lx_test_flags });
         const exe = b.addExecutable(.{ .name = "test_lx_fs_backend", .root_module = mod });
+        exe.root_module.linkLibrary(lx_fs_be_lib);
         exe.root_module.linkLibrary(lx_lib);
         ctx.bundle.attach(exe, ctx.target);
         ctx.build_step.dependOn(&exe.step);
@@ -334,9 +337,9 @@ fn wireStorageSpecialSuites(b: *std.Build, ctx: SpecialContext) usize {
         mod.addIncludePath(b.path("../port/levelx/inc"));
         mod.addIncludePath(levelx.path("common/inc"));
         mod.addCSourceFile(.{ .file = b.path("misc/src/test_lx_fs_vfs_e2e.c"), .flags = lx_test_flags });
-        mod.addCSourceFile(.{ .file = b.path("../port/levelx/src/lx_fs_backend.c"), .flags = lx_test_flags });
         mod.addCSourceFile(.{ .file = b.path("mocks/src/lx_nor_fake_ram.c"), .flags = lx_test_flags });
         const exe = b.addExecutable(.{ .name = "test_lx_fs_vfs_e2e", .root_module = mod });
+        exe.root_module.linkLibrary(lx_fs_be_lib);
         exe.root_module.linkLibrary(lx_lib);
         ctx.bundle.attach(exe, ctx.target);
         ctx.build_step.dependOn(&exe.step);
@@ -357,6 +360,7 @@ fn wireStorageSpecialSuites(b: *std.Build, ctx: SpecialContext) usize {
         mod.addCSourceFile(.{ .file = b.path(b.fmt("{s}/src/cache_store_demo.c", .{demo_dir})), .flags = lx_test_flags });
         mod.addCSourceFile(.{ .file = b.path(b.fmt("{s}/src/lx_nor_ram.c", .{demo_dir})), .flags = lx_test_flags });
         const exe = b.addExecutable(.{ .name = "test_cache_store_demo", .root_module = mod });
+        exe.root_module.linkLibrary(lx_fs_be_lib);
         exe.root_module.linkLibrary(lx_lib);
         exe.root_module.linkLibrary(ctx.bundle.zig_archives.cache_store);
         ctx.bundle.attach(exe, ctx.target);

@@ -363,7 +363,15 @@ pub const levelx = Middleware{
     .soup_asm_dirs = &.{},
     .replaced_basenames = &.{},
     .project_sources = &.{},
-    .private_include_dirs = &.{},
+    .private_include_dirs = &.{
+        "arch/armv8m/inc",
+        "arch",
+        "libs/ra8_core/inc",
+        "soc/ra8/inc",
+        "libs/ra8_hal/inc",
+        "libs/ra8_board_ek_ra8d2/inc",
+        "port/levelx/inc",
+    },
     .public_include_dirs = &.{},
     .soup_c_globs = &.{.{
         .dir = "pkg:levelx/common/src",
@@ -375,7 +383,21 @@ pub const levelx = Middleware{
     .link_options = &.{},
     .requires = &.{"threadx"},
     .link_objects = true,
-    .app_sources = &.{"port/levelx/src/lx_nor_driver_ra8_xspi.c"},
+    .zig_sources = &.{.{
+        .path = "port/levelx/src/lx_nor_driver_ra8_xspi.zig",
+        .cpu = &std.Target.arm.cpu.cortex_m85,
+        .c_headers = &.{
+            "lx_nor_driver_ra8_xspi.h",
+            "ra8_attributes.h",
+            "ra8_board_ek_ra8d2.h",
+            "ra8_err.h",
+            "ra8_log.h",
+            "ra8_pfs_regs.h",
+            "ra8_port_constants.h",
+            "ra8_time.h",
+            "ra8_xspi.h",
+        },
+    }},
     .app_include_dirs = &.{"port/levelx/inc"},
 };
 
@@ -805,6 +827,10 @@ fn translateHeaders(
         .optimize = .ReleaseSmall,
         .link_libc = false,
     });
+    translator.defineCMacro("static_assert", "_Static_assert");
+    translator.defineCMacro("alignas", "_Alignas");
+    translator.defineCMacro("alignof", "_Alignof");
+    translator.defineCMacro("nullptr", "((void*)0)");
     for (patchedHeaderDirs(b, mw)) |dir| translator.addIncludePath(dir);
     for (includeDirs(b.allocator, mw)) |dir| translator.addIncludePath(pkg_path.lazy(b, dir));
     for (systemIncludeDirs(b.allocator, mw)) |dir| translator.addSystemIncludePath(pkg_path.lazy(b, dir));

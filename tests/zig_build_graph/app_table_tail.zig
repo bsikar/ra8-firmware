@@ -262,7 +262,7 @@ pub const apps = [_]CrossApp{
         .uses = &.{ "threadx", "levelx" },
         .threadx_heap = "SDRAM",
         .local = .{
-            .extra_sources = &.{"port/levelx/src/lx_fs_backend.c"},
+            .extra_sources = &.{"port/levelx/src/lx_fs_backend.zig"},
         },
     },
     .{
