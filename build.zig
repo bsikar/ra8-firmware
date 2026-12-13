@@ -87,6 +87,7 @@ pub const host_flags = @import("tests/zig_build_graph/host_flags.zig");
 pub const vendored_soup = @import("tests/zig_build_graph/vendored_soup.zig");
 pub const netxduo_host = @import("tests/zig_build_graph/netxduo_host.zig");
 pub const rust_apps = @import("tests/zig_build_graph/rust_apps.zig");
+pub const size_gates = @import("tests/zig_build_graph/size_gates.zig");
 
 /// One member of the migrated-library slice: the Zig archive, its public C
 /// header directory, and the C suite CMake links against that archive today.
@@ -573,6 +574,9 @@ pub fn build(b: *std.Build) void {
     // The app tree's own shape ledger: every ra8_add_app() declaration under
     // examples/ and apps/, reduced to its shape and diffed against the
     // committed file, so a new KIND of app fails this step.
+    const su_step = b.step("stack-usage", size_gates.stack_usage_desc);
+    const sz_step = b.step("app-sizes", size_gates.app_sizes_desc);
+    size_gates.add(b, su_step, sz_step, zig_test_step, target, optimize);
     const shapes_step = b.step("shapes", app_shapes.step_description);
     const shape_summary = app_shapes.add(b, shapes_step, test_step);
 

@@ -1,0 +1,15 @@
+.{
+    .name = .ra8_size_gates,
+    .version = "0.1.0",
+    .fingerprint = 0x2e327d638ccc4841,
+    .minimum_zig_version = "0.17.0",
+    .dependencies = .{
+        .ra8_zig_build = .{ .path = "../zig_build" },
+    },
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "src",
+        "tests",
+    },
+}
