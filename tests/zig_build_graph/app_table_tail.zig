@@ -373,6 +373,7 @@ pub const apps = [_]CrossApp{
         .stack_bytes = 8192,
         .uses = &.{ "threadx", "esp_hosted" },
         .threadx_heap = "SDRAM",
+        .zig_main = "src/main.zig",
     },
     .{
         // BLE HCI over ESP32-C6 SPI via ra8_ble and ble_hci_c6link.
@@ -385,6 +386,7 @@ pub const apps = [_]CrossApp{
         .stack_bytes = 8192,
         .uses = &.{ "threadx", "esp_hosted" },
         .threadx_heap = "SDRAM",
+        .zig_main = "src/main.zig",
         .local = .{
             .include_dirs = &.{"port/nimble/inc"},
         },
@@ -400,6 +402,7 @@ pub const apps = [_]CrossApp{
         .stack_bytes = 8192,
         .uses = &.{ "threadx", "netxduo", "esp_hosted" },
         .threadx_heap = "SDRAM",
+        .zig_main = "src/main.zig",
         .local = .{
             .include_dirs = &.{
                 "examples/ek_ra8d2/common/network_provision/inc",
@@ -443,6 +446,7 @@ pub const apps = [_]CrossApp{
         .stack_bytes = 8192,
         .uses = &.{ "threadx", "esp_hosted", "nimble" },
         .threadx_heap = "SDRAM",
+        .zig_main = "src/main.zig",
     },
     .{
         // RA8P1 Ethos-U55 inference runtime linking TFLite Micro (C++17).
@@ -454,5 +458,6 @@ pub const apps = [_]CrossApp{
         .zig_libraries = &.{},
         .stack_bytes = 3072,
         .uses = &.{"tflite_micro"},
+        .zig_main = "src/main.zig",
     },
 };

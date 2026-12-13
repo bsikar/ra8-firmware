@@ -98,17 +98,24 @@ target_link_libraries(test_ra8_ble_c6link PRIVATE ra8_zig::ra8_nimble_c6link)
 set_target_properties(test_ra8_ble_c6link PROPERTIES LINKER_LANGUAGE CXX)
 target_compile_options(test_ra8_ble_c6link PRIVATE -Wall -Wextra)
 target_include_directories(
-  test_ra8_ble_c6link PRIVATE ${RA8_C6LINK_INCLUDE_DIRS} ${FW_ROOT}/soc/ra8/inc ${FW_ROOT}/libs/ra8_hal/inc
-                              ${FW_ROOT}/libs/ra8_hal/src ${FW_ROOT}/port/nimble/inc
+  test_ra8_ble_c6link
+  PRIVATE ${RA8_C6LINK_INCLUDE_DIRS}
+          ${FW_ROOT}/soc/ra8/inc
+          ${FW_ROOT}/libs/ra8_hal/inc
+          ${FW_ROOT}/libs/ra8_hal/src
+          ${FW_ROOT}/port/nimble/inc
 )
 add_test(NAME test_ra8_ble_c6link COMMAND test_ra8_ble_c6link)
 
 # test_app_c6_ble_hci: host integration tests for examples/ek_ra8d2/hw_validated/c6/c6_ble_hci
 # driving c6_ble_core.c -> ble_hci_c6link -> ra8_ble -> ra8_c6link over the C6 model.
+_ra8_test_zig_object(
+  ${FW_ROOT}/examples/ek_ra8d2/hw_validated/c6/c6_ble_hci/src/c6_ble_core.zig _c6_ble_core_obj
+)
 add_executable(
   test_app_c6_ble_hci
   ${CMAKE_CURRENT_SOURCE_DIR}/wireless/src/test_app_c6_ble_hci.c
-  ${FW_ROOT}/examples/ek_ra8d2/hw_validated/c6/c6_ble_hci/src/c6_ble_core.c
+  ${_c6_ble_core_obj}
   ${RA8_C6LINK_TEST_SUPPORT}
   ${RA8_C6LINK_TEST_MODEL}
   ${RA8_C6LINK_SOURCES}
@@ -121,7 +128,8 @@ target_include_directories(
   test_app_c6_ble_hci
   PRIVATE ${FW_ROOT}/examples/ek_ra8d2/hw_validated/c6/c6_ble_hci/inc
           ${RA8_C6LINK_INCLUDE_DIRS}
-          ${FW_ROOT}/soc/ra8/inc ${FW_ROOT}/libs/ra8_hal/inc
+          ${FW_ROOT}/soc/ra8/inc
+          ${FW_ROOT}/libs/ra8_hal/inc
           ${FW_ROOT}/libs/ra8_hal/src
           ${FW_ROOT}/port/nimble/inc
 )
@@ -194,11 +202,15 @@ if(EXISTS "${RA8_NIMBLE_HOST_DIR}/nimble/host/include/host/ble_hs.h")
     -Dnimble-root=${RA8_NIMBLE_HOST_DIR}
   )
 
+  _ra8_test_zig_object(
+    ${FW_ROOT}/examples/ek_ra8d2/hw_validated/c6/c6_ble_nimble/src/c6_ble_nimble_core.zig
+    _c6_ble_nimble_core_obj
+  )
   add_executable(
     test_app_c6_ble_nimble
     ${CMAKE_CURRENT_SOURCE_DIR}/wireless/src/test_app_c6_ble_nimble.c
     ${CMAKE_CURRENT_SOURCE_DIR}/wireless/src/nimble_npl_host.c
-    ${FW_ROOT}/examples/ek_ra8d2/hw_validated/c6/c6_ble_nimble/src/c6_ble_nimble_core.c
+    ${_c6_ble_nimble_core_obj}
     ${RA8_C6LINK_TEST_SUPPORT}
     ${RA8_C6LINK_TEST_MODEL}
     ${RA8_C6LINK_SOURCES}
@@ -214,7 +226,8 @@ if(EXISTS "${RA8_NIMBLE_HOST_DIR}/nimble/host/include/host/ble_hs.h")
     test_app_c6_ble_nimble
     PRIVATE ${FW_ROOT}/examples/ek_ra8d2/hw_validated/c6/c6_ble_nimble/inc
             ${RA8_C6LINK_INCLUDE_DIRS}
-            ${FW_ROOT}/soc/ra8/inc ${FW_ROOT}/libs/ra8_hal/inc
+            ${FW_ROOT}/soc/ra8/inc
+            ${FW_ROOT}/libs/ra8_hal/inc
             ${FW_ROOT}/libs/ra8_hal/src
             ${CMAKE_CURRENT_SOURCE_DIR}/wireless/inc/nimble_host
             ${FW_ROOT}/port/nimble/inc

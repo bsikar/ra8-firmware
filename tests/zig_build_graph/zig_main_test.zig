@@ -61,6 +61,12 @@ test "the apps in the table with a Zig main are these eighteen, in this order" {
         "dfu_bootloader",
         "dfu_copy_to_run",
         "dfu_selftest_boot",
+        "blink_ra8p1",
+        "c6_fw_version",
+        "c6_ble_hci",
+        "c6_wifi_join",
+        "c6_ble_nimble",
+        "npu_infer",
     };
     var zig_mains: usize = 0;
     for (sources.cross_apps) |app| {
