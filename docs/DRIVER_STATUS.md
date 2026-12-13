@@ -40,12 +40,12 @@ Where each column comes from:
 A driver with no sources is a contract declared but not implemented here. One
 with no tests and no apps is exactly the gap this page exists to make visible.
 
-81 drivers: 72 named by a host test, 59 named by an app, 8 by neither, 61 declared but not implemented here.
+81 drivers: 72 named by a host test, 59 named by an app, 8 by neither, 64 declared but not implemented here.
 
 | Driver | Src | Hdr | API | Tests | Apps |
 |---|---:|---:|---:|---:|---:|
 | `ra8_acmphs` | 0 | 1 | 12 | 3 | 1 |
-| `ra8_adc` | 1 | 1 | 20 | 5 | 2 |
+| `ra8_adc` | 0 | 1 | 20 | 5 | 2 |
 | `ra8_agt` | 0 | 1 | 11 | 2 | 3 |
 | `ra8_bkup` | 0 | 1 | 23 | 2 | 1 |
 | `ra8_ble` | 0 | 1 | 14 | 3 | 3 |
@@ -54,11 +54,11 @@ with no tests and no apps is exactly the gap this page exists to make visible.
 | `ra8_cache` | 0 | 1 | 11 | 3 | 9 |
 | `ra8_canfd` | 0 | 1 | 18 | 11 | 4 |
 | `ra8_ceu` | 1 | 3 | 27 | 4 | 0 |
-| `ra8_cgc` | 2 | 1 | 12 | 20 | 58 |
+| `ra8_cgc` | 1 | 1 | 12 | 20 | 58 |
 | `ra8_cnecc` | 0 | 1 | 25 | 4 | 0 |
 | `ra8_crc` | 0 | 1 | 8 | 3 | 1 |
 | `ra8_dac_b` | 0 | 1 | 12 | 3 | 2 |
-| `ra8_dlm` | 1 | 1 | 10 | 1 | 0 |
+| `ra8_dlm` | 0 | 1 | 10 | 1 | 0 |
 | `ra8_dma` | 0 | 1 | 7 | 7 | 1 |
 | `ra8_dmac` | 0 | 1 | 12 | 5 | 3 |
 | `ra8_doc` | 0 | 1 | 5 | 3 | 1 |
@@ -94,7 +94,7 @@ with no tests and no apps is exactly the gap this page exists to make visible.
 | `ra8_mipi_phy` | 2 | 4 | 40 | 4 | 0 |
 | `ra8_mpc` | 0 | 1 | 7 | 1 | 2 |
 | `ra8_mstp` | 0 | 1 | 5 | 162 | 7 |
-| `ra8_npu` | 2 | 5 | 26 | 3 | 4 |
+| `ra8_npu` | 0 | 5 | 26 | 3 | 4 |
 | `ra8_ofs` | 0 | 1 | 0 | 0 | 0 |
 | `ra8_pcntr` | 0 | 1 | 2 | 1 | 2 |
 | `ra8_pdg` | 0 | 1 | 23 | 2 | 1 |

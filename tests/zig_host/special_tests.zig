@@ -217,7 +217,6 @@ fn wireNpuCSuites(b: *std.Build, ctx: SpecialContext) usize {
         mod.addIncludePath(b.path("../soc/ra8/inc"));
         mod.addIncludePath(b.path("../libs/ra8_hal/inc"));
         mod.addCSourceFile(.{ .file = b.path("misc/src/test_ra8_npu.c"), .flags = npu_flags });
-        mod.addCSourceFile(.{ .file = b.path("../libs/ra8_hal/src/ra8_npu.c"), .flags = npu_flags });
         const exe = b.addExecutable(.{ .name = "test_ra8_npu", .root_module = mod });
         ctx.bundle.attach(exe, ctx.target);
         ctx.build_step.dependOn(&exe.step);
@@ -239,8 +238,6 @@ fn wireNpuCSuites(b: *std.Build, ctx: SpecialContext) usize {
         mod.addIncludePath(b.path("../libs/ra8_hal/inc"));
         mod.addIncludePath(b.path("../tools/vela/generated"));
         mod.addCSourceFile(.{ .file = b.path("misc/src/test_ra8_npu_loader.c"), .flags = npu_flags });
-        mod.addCSourceFile(.{ .file = b.path("../libs/ra8_hal/src/ra8_npu.c"), .flags = npu_flags });
-        mod.addCSourceFile(.{ .file = b.path("../libs/ra8_hal/src/ra8_npu_loader.c"), .flags = npu_flags });
         const exe = b.addExecutable(.{ .name = "test_ra8_npu_loader", .root_module = mod });
         ctx.bundle.attach(exe, ctx.target);
         ctx.build_step.dependOn(&exe.step);
