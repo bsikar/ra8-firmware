@@ -1,0 +1,661 @@
+//! SPDX-License-Identifier: MIT
+//! Copyright (c) 2026 Brighton Sikarskie
+//!
+//! Unified freestanding embedded TCP/IP stack orchestrating:
+//! PacketPool, Ethernet/ARP, IPv4, ICMP, UDP, DHCP client, DNS stub resolver,
+//! and RFC 9293 TCP state machine over `LinkDevice` (`ra8_net_pal` or virtual wire).
+
+const std = @import("std");
+const types = @import("types.zig");
+const packet_pool = @import("packet_pool.zig");
+const eth_arp = @import("eth_arp.zig");
+const ipv4 = @import("ipv4.zig");
+const icmp = @import("icmp.zig");
+const udp = @import("udp.zig");
+const dhcp = @import("dhcp.zig");
+const dns = @import("dns.zig");
+const tcp_wire = @import("tcp_wire.zig");
+const tcp = @import("tcp.zig");
+
+pub const Stats = struct {
+    rx_frames: u64 = 0,
+    tx_frames: u64 = 0,
+    rx_dropped_malformed: u64 = 0,
+    rx_dropped_checksum: u64 = 0,
+    rx_dropped_fragmented: u64 = 0,
+    rx_dropped_unhandled: u64 = 0,
+    arp_rx: u64 = 0,
+    arp_hits: u64 = 0,
+    arp_misses: u64 = 0,
+    icmp_echo_rx: u64 = 0,
+    icmp_reply_rx: u64 = 0,
+    udp_rx: u64 = 0,
+    tcp_rx: u64 = 0,
+    tx_pool_drops: u64 = 0,
+};
+
+/// Freestanding IPv4/ARP/ICMP/UDP/DHCP/DNS/TCP stack instance.
+/// All storage is inline and statically bounded (zero heap allocation).
+pub const Stack = struct {
+    pub const max_arp_pending: usize = 4;
+    pub const arp_pending_timeout_ms: u64 = 5_000;
+    pub const dns_client_port: u16 = 53053;
+
+    const PendingArpPacket = struct {
+        active: bool = false,
+        next_hop: types.Ipv4Addr = types.Ipv4Addr.unspecified,
+        queued_ms: u64 = 0,
+        handle: packet_pool.Handle = .{ .index = 0, .generation = 0 },
+    };
+
+    config: types.NetConfig,
+    pool: packet_pool.DefaultPacketPool = .{},
+    tx_queue: packet_pool.HandleQueue(16) = .{},
+    arp_pending: [max_arp_pending]PendingArpPacket = @splat(.{}),
+    arp: eth_arp.ArpTable = .{},
+    ping: icmp.PingTracker = .{},
+    udp_sockets: udp.SocketTable = .{},
+    dhcp_client: dhcp.DhcpClient,
+    dns_resolver: dns.DnsResolver,
+    tcp_mgr: tcp.TcpManager,
+    ip_id: u16 = 1,
+    stats: Stats = .{},
+
+    pub fn init(config: types.NetConfig) Stack {
+        const seed: u32 = (@as(u32, config.mac.bytes[2]) << 24) |
+            (@as(u32, config.mac.bytes[3]) << 16) |
+            (@as(u32, config.mac.bytes[4]) << 8) |
+            @as(u32, config.mac.bytes[5]);
+        return .{
+            .config = config,
+            .dhcp_client = dhcp.DhcpClient.init(config.mac, seed ^ 0x5241_3801),
+            .dns_resolver = dns.DnsResolver.init(@truncate(seed ^ 0x1357)),
+            .tcp_mgr = tcp.TcpManager.init(seed ^ 0x2468_ace1),
+        };
+    }
+
+    /// Release all queued TX and ARP-pending packet pool handles.
+    pub fn drainAllQueues(self: *Stack) void {
+        while (self.tx_queue.pop()) |h| {
+            self.pool.free(h) catch {};
+        }
+        for (&self.arp_pending) |*slot| {
+            if (slot.active) {
+                self.pool.free(slot.handle) catch {};
+                slot.active = false;
+            }
+        }
+    }
+
+    /// Poll a `LinkDevice`: drain RX frames, advance timers, and transmit queued frames.
+    pub fn poll(self: *Stack, link: types.LinkDevice, now_ms: u64) void {
+        if (!link.linkUp()) {
+            self.tick(now_ms);
+            return;
+        }
+
+        // 1. Drain inbound frames from link (bounded per poll to prevent livelock).
+        var rx_buf: [types.ethernet_frame_max]u8 = undefined;
+        var rx_count: usize = 0;
+        while (rx_count < 16) : (rx_count += 1) {
+            const maybe_len = link.recvFrame(&rx_buf) catch break;
+            const n = maybe_len orelse break;
+            if (n == 0 or n > rx_buf.len) continue;
+            self.injectFrame(rx_buf[0..n], now_ms);
+        }
+
+        // 2. Advance protocol timers and generate outbound protocol traffic.
+        self.tick(now_ms);
+
+        // 3. Flush outbound Ethernet frames to the link.
+        var tx_count: usize = 0;
+        while (tx_count < 32) : (tx_count += 1) {
+            const handle = self.tx_queue.pop() orelse break;
+            defer self.pool.free(handle) catch {};
+            const frame = self.pool.slice(handle) catch continue;
+            link.sendFrame(frame) catch continue;
+            self.stats.tx_frames += 1;
+        }
+    }
+
+    /// Pop one queued outbound Ethernet frame (for direct host/fuzz harnesses).
+    pub fn popTxFrame(self: *Stack, out_buf: []u8) ?usize {
+        const handle = self.tx_queue.pop() orelse return null;
+        defer self.pool.free(handle) catch {};
+        const frame = self.pool.slice(handle) catch return null;
+        if (out_buf.len < frame.len) return null;
+        @memcpy(out_buf[0..frame.len], frame);
+        self.stats.tx_frames += 1;
+        return frame.len;
+    }
+
+    /// Advance internal protocol timers (ARP, DHCP, DNS, TCP) without link I/O.
+    pub fn tick(self: *Stack, now_ms: u64) void {
+        _ = self.arp.expire(now_ms);
+        self.expireArpPending(now_ms);
+
+        // DHCP client state machine & lease application.
+        var dhcp_buf: [576]u8 = undefined;
+        if (self.dhcp_client.poll(&dhcp_buf, now_ms) catch null) |action| {
+            self.sendUdpRaw(
+                if (action.use_zero_src_ip) types.Ipv4Addr.unspecified else self.config.ip,
+                action.dst_ip,
+                dhcp.client_port,
+                dhcp.server_port,
+                dhcp_buf[0..action.len],
+                now_ms,
+            ) catch {};
+        }
+        if (self.dhcp_client.takeLeaseUpdate()) |lease| {
+            self.config.ip = lease.ip;
+            self.config.subnet_mask = lease.subnet_mask;
+            self.config.gateway = lease.gateway;
+            if (!lease.dns_server.isUnspecified()) {
+                self.config.dns_server = lease.dns_server;
+            }
+        }
+
+        // DNS stub resolver queries & retries.
+        if (!self.config.dns_server.isUnspecified() and !self.config.ip.isUnspecified()) {
+            var dns_buf: [512]u8 = undefined;
+            var dns_emits: usize = 0;
+            while (dns_emits < 4) : (dns_emits += 1) {
+                const tx = (self.dns_resolver.poll(&dns_buf, now_ms) catch null) orelse break;
+                self.sendUdpRaw(
+                    self.config.ip,
+                    self.config.dns_server,
+                    dns_client_port,
+                    dns.dns_port,
+                    dns_buf[0..tx.len],
+                    now_ms,
+                ) catch break;
+            }
+        }
+
+        // TCP timers & outbound segments.
+        self.tcp_mgr.tick(now_ms);
+        if (!self.config.ip.isUnspecified()) {
+            var tcp_buf: [types.ethernet_mtu - types.ipv4_header_min_len]u8 = undefined;
+            var tcp_emits: usize = 0;
+            while (tcp_emits < 16) : (tcp_emits += 1) {
+                const meta = (self.tcp_mgr.pollTx(self.config.ip, &tcp_buf, now_ms) catch null) orelse break;
+                self.sendIpv4(self.config.ip, meta.dst_ip, .tcp, tcp_buf[0..meta.len], now_ms) catch break;
+            }
+        }
+    }
+
+    /// Inject a raw Ethernet frame into the stack (RX path; fuzz-safe).
+    pub fn injectFrame(self: *Stack, frame: []const u8, now_ms: u64) void {
+        self.stats.rx_frames += 1;
+        const eth = eth_arp.parseEth(frame) catch {
+            self.stats.rx_dropped_malformed += 1;
+            return;
+        };
+
+        // Destination MAC filter: accept unicast to us or broadcast.
+        if (!eth.header.dst.eql(self.config.mac) and !eth.header.dst.isBroadcast()) {
+            return;
+        }
+
+        switch (eth.header.ethertype) {
+            .arp => self.handleArpFrame(eth.payload, now_ms),
+            .ipv4 => self.handleIpv4Frame(eth.header.src, eth.payload, now_ms),
+            else => self.stats.rx_dropped_unhandled += 1,
+        }
+    }
+
+    // ---- High-level convenience APIs ----
+
+    /// Send an ICMP Echo Request (ping) to `dst`.
+    pub fn sendPing(
+        self: *Stack,
+        dst: types.Ipv4Addr,
+        identifier: u16,
+        sequence: u16,
+        payload: []const u8,
+        now_ms: u64,
+    ) types.Error!void {
+        if (self.config.ip.isUnspecified()) return error.InvalidState;
+        var icmp_buf: [types.ethernet_mtu - types.ipv4_header_min_len]u8 = undefined;
+        const n = try icmp.encodeEcho(&icmp_buf, .echo_request, identifier, sequence, payload);
+        self.ping.recordSent(dst, identifier, sequence, now_ms);
+        try self.sendIpv4(self.config.ip, dst, .icmp, icmp_buf[0..n], now_ms);
+    }
+
+    /// Bind a UDP socket (pass `0` for ephemeral port).
+    pub fn udpBind(self: *Stack, port: u16) types.Error!udp.SocketHandle {
+        return self.udp_sockets.bind(port);
+    }
+
+    pub fn udpUnbind(self: *Stack, handle: udp.SocketHandle) types.Error!void {
+        return self.udp_sockets.unbind(handle);
+    }
+
+    /// Send a UDP datagram from a bound socket handle.
+    pub fn udpSendTo(
+        self: *Stack,
+        handle: udp.SocketHandle,
+        dst: types.Endpoint,
+        payload: []const u8,
+        now_ms: u64,
+    ) types.Error!void {
+        if (self.config.ip.isUnspecified()) return error.InvalidState;
+        const src_port = try self.udp_sockets.localPort(handle);
+        try self.sendUdpRaw(self.config.ip, dst.ip, src_port, dst.port, payload, now_ms);
+    }
+
+    pub fn udpRecvFrom(self: *Stack, handle: udp.SocketHandle, out_buf: []u8) types.Error!?udp.RecvResult {
+        return self.udp_sockets.recvFrom(handle, out_buf);
+    }
+
+    /// Start DHCPv4 lease acquisition.
+    pub fn startDhcp(self: *Stack, now_ms: u64) void {
+        self.dhcp_client.start(now_ms);
+    }
+
+    pub fn releaseDhcp(self: *Stack, now_ms: u64) types.Error!void {
+        var dhcp_buf: [576]u8 = undefined;
+        if (try self.dhcp_client.release(&dhcp_buf)) |action| {
+            try self.sendUdpRaw(
+                self.config.ip,
+                action.dst_ip,
+                dhcp.client_port,
+                dhcp.server_port,
+                dhcp_buf[0..action.len],
+                now_ms,
+            );
+        }
+        self.config.ip = types.Ipv4Addr.unspecified;
+    }
+
+    /// Start an asynchronous DNS A-record query.
+    pub fn dnsResolve(self: *Stack, hostname: []const u8, now_ms: u64) types.Error!dns.QueryHandle {
+        return self.dns_resolver.startQuery(hostname, now_ms);
+    }
+
+    pub fn dnsStatus(self: *const Stack, handle: dns.QueryHandle) types.Error!dns.QueryStatus {
+        return self.dns_resolver.queryStatus(handle);
+    }
+
+    pub fn dnsRelease(self: *Stack, handle: dns.QueryHandle) types.Error!void {
+        return self.dns_resolver.releaseQuery(handle);
+    }
+
+    // ---- TCP APIs ----
+
+    pub fn tcpListen(self: *Stack, port: u16) types.Error!tcp.SocketHandle {
+        return self.tcp_mgr.listen(port);
+    }
+
+    pub fn tcpAccept(self: *Stack, listen_handle: tcp.SocketHandle) types.Error!?tcp.SocketHandle {
+        return self.tcp_mgr.accept(listen_handle);
+    }
+
+    pub fn tcpConnect(self: *Stack, dst: types.Endpoint, now_ms: u64) types.Error!tcp.SocketHandle {
+        if (self.config.ip.isUnspecified()) return error.InvalidState;
+        return self.tcp_mgr.connect(dst, now_ms);
+    }
+
+    pub fn tcpSend(self: *Stack, handle: tcp.SocketHandle, data: []const u8) types.Error!usize {
+        return self.tcp_mgr.send(handle, data);
+    }
+
+    pub fn tcpRecv(self: *Stack, handle: tcp.SocketHandle, out: []u8) types.Error!usize {
+        return self.tcp_mgr.recv(handle, out);
+    }
+
+    pub fn tcpClose(self: *Stack, handle: tcp.SocketHandle) types.Error!void {
+        return self.tcp_mgr.close(handle);
+    }
+
+    pub fn tcpAbort(self: *Stack, handle: tcp.SocketHandle) types.Error!void {
+        return self.tcp_mgr.abort(handle);
+    }
+
+    pub fn tcpState(self: *const Stack, handle: tcp.SocketHandle) types.Error!tcp.State {
+        return self.tcp_mgr.socketState(handle);
+    }
+
+    // ---- Internal RX/TX helpers ----
+
+    fn handleArpFrame(self: *Stack, payload: []const u8, now_ms: u64) void {
+        self.stats.arp_rx += 1;
+        const pkt = eth_arp.parseArp(payload) catch {
+            self.stats.rx_dropped_malformed += 1;
+            return;
+        };
+
+        // Learn sender MAC/IP opportunistically.
+        self.arp.insert(pkt.sender_ip, pkt.sender_mac, now_ms);
+        self.flushArpPendingFor(pkt.sender_ip, pkt.sender_mac);
+
+        if (pkt.operation == .request and !self.config.ip.isUnspecified() and pkt.target_ip.eql(self.config.ip)) {
+            const handle = self.pool.alloc() catch {
+                self.stats.tx_pool_drops += 1;
+                return;
+            };
+            const buf = self.pool.bufferMut(handle) catch {
+                self.pool.free(handle) catch {};
+                return;
+            };
+            const n = eth_arp.buildArpReplyFrame(
+                buf,
+                self.config.mac,
+                self.config.ip,
+                pkt.sender_mac,
+                pkt.sender_ip,
+            ) catch {
+                self.pool.free(handle) catch {};
+                return;
+            };
+            self.pool.setLen(handle, n) catch {
+                self.pool.free(handle) catch {};
+                return;
+            };
+            self.enqueueTxHandle(handle);
+        }
+    }
+
+    fn handleIpv4Frame(self: *Stack, src_mac: types.MacAddr, payload: []const u8, now_ms: u64) void {
+        const pkt = ipv4.parse(payload) catch |err| {
+            switch (err) {
+                error.BadChecksum => self.stats.rx_dropped_checksum += 1,
+                error.FragmentedPacket => self.stats.rx_dropped_fragmented += 1,
+                else => self.stats.rx_dropped_malformed += 1,
+            }
+            return;
+        };
+
+        // Allow DHCP replies before an IP is assigned (broadcast or directed while DHCP active).
+        const is_dhcp_rx = self.dhcp_client.state != .idle and pkt.header.protocol == .udp;
+        if (!ipv4.isDestinationForUs(pkt.header.dst, self.config) and !is_dhcp_rx) {
+            return;
+        }
+
+        // Opportunistically cache direct same-subnet sender MAC.
+        if (!pkt.header.src.isUnspecified() and !self.config.subnet_mask.isUnspecified() and
+            pkt.header.src.inSameSubnet(self.config.ip, self.config.subnet_mask))
+        {
+            self.arp.insert(pkt.header.src, src_mac, now_ms);
+            self.flushArpPendingFor(pkt.header.src, src_mac);
+        }
+
+        switch (pkt.header.protocol) {
+            .icmp => self.handleIcmp(pkt.header.src, pkt.payload, now_ms),
+            .udp => self.handleUdp(pkt.header.src, pkt.header.dst, pkt.payload, now_ms),
+            .tcp => self.handleTcp(pkt.header.src, pkt.header.dst, pkt.payload, now_ms),
+            else => self.stats.rx_dropped_unhandled += 1,
+        }
+    }
+
+    fn handleIcmp(self: *Stack, src_ip: types.Ipv4Addr, payload: []const u8, now_ms: u64) void {
+        const msg = icmp.parse(payload) catch |err| {
+            if (err == error.BadChecksum) {
+                self.stats.rx_dropped_checksum += 1;
+            } else {
+                self.stats.rx_dropped_malformed += 1;
+            }
+            return;
+        };
+
+        switch (msg.msg_type) {
+            .echo_request => {
+                self.stats.icmp_echo_rx += 1;
+                if (self.config.ip.isUnspecified()) return;
+                var reply_buf: [types.ethernet_mtu - types.ipv4_header_min_len]u8 = undefined;
+                const n = icmp.encodeEcho(&reply_buf, .echo_reply, msg.identifier, msg.sequence, msg.payload) catch return;
+                self.sendIpv4(self.config.ip, src_ip, .icmp, reply_buf[0..n], now_ms) catch {};
+            },
+            .echo_reply => {
+                self.stats.icmp_reply_rx += 1;
+                _ = self.ping.recordReply(src_ip, msg.identifier, msg.sequence, now_ms);
+            },
+            else => {},
+        }
+    }
+
+    fn handleUdp(
+        self: *Stack,
+        src_ip: types.Ipv4Addr,
+        dst_ip: types.Ipv4Addr,
+        payload: []const u8,
+        now_ms: u64,
+    ) void {
+        const dgram = udp.parse(src_ip, dst_ip, payload) catch |err| {
+            if (err == error.BadChecksum) {
+                self.stats.rx_dropped_checksum += 1;
+            } else {
+                self.stats.rx_dropped_malformed += 1;
+            }
+            return;
+        };
+        self.stats.udp_rx += 1;
+
+        if (dgram.header.dst_port == dhcp.client_port and self.dhcp_client.state != .idle) {
+            self.dhcp_client.handleMessage(dgram.payload, now_ms) catch {
+                self.stats.rx_dropped_malformed += 1;
+            };
+            if (self.dhcp_client.takeLeaseUpdate()) |lease| {
+                self.config.ip = lease.ip;
+                self.config.subnet_mask = lease.subnet_mask;
+                self.config.gateway = lease.gateway;
+                if (!lease.dns_server.isUnspecified()) {
+                    self.config.dns_server = lease.dns_server;
+                }
+            }
+            return;
+        }
+
+        if (dgram.header.dst_port == dns_client_port and dgram.header.src_port == dns.dns_port) {
+            const handled = self.dns_resolver.handleResponse(dgram.payload, now_ms) catch {
+                self.stats.rx_dropped_malformed += 1;
+                return;
+            };
+            if (handled) return;
+        }
+
+        _ = self.udp_sockets.deliver(src_ip, dgram);
+    }
+
+    fn handleTcp(
+        self: *Stack,
+        src_ip: types.Ipv4Addr,
+        dst_ip: types.Ipv4Addr,
+        payload: []const u8,
+        now_ms: u64,
+    ) void {
+        if (dst_ip.isBroadcast() or dst_ip.isMulticast()) return;
+        const seg = tcp_wire.parse(src_ip, dst_ip, payload) catch |err| {
+            if (err == error.BadChecksum) {
+                self.stats.rx_dropped_checksum += 1;
+            } else {
+                self.stats.rx_dropped_malformed += 1;
+            }
+            return;
+        };
+        self.stats.tcp_rx += 1;
+        self.tcp_mgr.handleSegment(src_ip, seg, now_ms);
+    }
+
+    fn sendUdpRaw(
+        self: *Stack,
+        src_ip: types.Ipv4Addr,
+        dst_ip: types.Ipv4Addr,
+        src_port: u16,
+        dst_port: u16,
+        payload: []const u8,
+        now_ms: u64,
+    ) types.Error!void {
+        var udp_buf: [types.ethernet_mtu - types.ipv4_header_min_len]u8 = undefined;
+        const n = try udp.encode(&udp_buf, src_ip, dst_ip, src_port, dst_port, payload);
+        try self.sendIpv4(src_ip, dst_ip, .udp, udp_buf[0..n], now_ms);
+    }
+
+    fn sendIpv4(
+        self: *Stack,
+        src_ip: types.Ipv4Addr,
+        dst_ip: types.Ipv4Addr,
+        protocol: ipv4.Protocol,
+        payload: []const u8,
+        now_ms: u64,
+    ) types.Error!void {
+        const next_hop = self.config.nextHop(dst_ip) orelse return error.InvalidAddress;
+        const ip_id = self.ip_id;
+        self.ip_id = self.ip_id +% 1;
+
+        if (self.arp.lookup(next_hop, now_ms)) |dst_mac| {
+            self.stats.arp_hits += 1;
+            const handle = self.pool.alloc() catch |err| {
+                self.stats.tx_pool_drops += 1;
+                return err;
+            };
+            errdefer self.pool.free(handle) catch {};
+
+            const frame_buf = try self.pool.bufferMut(handle);
+            const ip_len = try ipv4.encode(
+                frame_buf[types.ethernet_header_len..],
+                src_ip,
+                dst_ip,
+                protocol,
+                ip_id,
+                ipv4.default_ttl,
+                payload,
+            );
+            _ = try eth_arp.encodeEthHeader(frame_buf, .{
+                .dst = dst_mac,
+                .src = self.config.mac,
+                .ethertype = .ipv4,
+            });
+            try self.pool.setLen(handle, types.ethernet_header_len + ip_len);
+            self.enqueueTxHandle(handle);
+            return;
+        }
+
+        // Cache miss: stash IPv4 packet in ARP-pending queue and emit ARP request.
+        self.stats.arp_misses += 1;
+        const ip_handle = self.pool.alloc() catch |err| {
+            self.stats.tx_pool_drops += 1;
+            return err;
+        };
+        const ip_buf = self.pool.bufferMut(ip_handle) catch |err| {
+            self.pool.free(ip_handle) catch {};
+            return err;
+        };
+        const ip_len = ipv4.encode(
+            ip_buf,
+            src_ip,
+            dst_ip,
+            protocol,
+            ip_id,
+            ipv4.default_ttl,
+            payload,
+        ) catch |err| {
+            self.pool.free(ip_handle) catch {};
+            return err;
+        };
+        self.pool.setLen(ip_handle, ip_len) catch |err| {
+            self.pool.free(ip_handle) catch {};
+            return err;
+        };
+        self.stashArpPending(next_hop, ip_handle, now_ms);
+
+        if (self.arp.shouldSendRequest(next_hop, now_ms)) {
+            self.sendArpRequest(next_hop);
+        }
+    }
+
+    fn sendArpRequest(self: *Stack, target_ip: types.Ipv4Addr) void {
+        const handle = self.pool.alloc() catch {
+            self.stats.tx_pool_drops += 1;
+            return;
+        };
+        const buf = self.pool.bufferMut(handle) catch {
+            self.pool.free(handle) catch {};
+            return;
+        };
+        const n = eth_arp.buildArpRequestFrame(buf, self.config.mac, self.config.ip, target_ip) catch {
+            self.pool.free(handle) catch {};
+            return;
+        };
+        self.pool.setLen(handle, n) catch {
+            self.pool.free(handle) catch {};
+            return;
+        };
+        self.enqueueTxHandle(handle);
+    }
+
+    fn stashArpPending(self: *Stack, next_hop: types.Ipv4Addr, ip_handle: packet_pool.Handle, now_ms: u64) void {
+        for (&self.arp_pending) |*slot| {
+            if (!slot.active) {
+                slot.* = .{
+                    .active = true,
+                    .next_hop = next_hop,
+                    .queued_ms = now_ms,
+                    .handle = ip_handle,
+                };
+                return;
+            }
+        }
+        // Evict oldest pending slot safely without leaking its pool handle.
+        var oldest: *PendingArpPacket = &self.arp_pending[0];
+        for (self.arp_pending[1..]) |*slot| {
+            if (slot.queued_ms < oldest.queued_ms) oldest = slot;
+        }
+        self.pool.free(oldest.handle) catch {};
+        oldest.* = .{
+            .active = true,
+            .next_hop = next_hop,
+            .queued_ms = now_ms,
+            .handle = ip_handle,
+        };
+    }
+
+    fn flushArpPendingFor(self: *Stack, resolved_ip: types.Ipv4Addr, resolved_mac: types.MacAddr) void {
+        for (&self.arp_pending) |*slot| {
+            if (!slot.active or !slot.next_hop.eql(resolved_ip)) continue;
+            const ip_handle = slot.handle;
+            slot.active = false;
+            defer self.pool.free(ip_handle) catch {};
+
+            const ip_bytes = self.pool.slice(ip_handle) catch continue;
+            const frame_handle = self.pool.alloc() catch {
+                self.stats.tx_pool_drops += 1;
+                continue;
+            };
+            const frame_buf = self.pool.bufferMut(frame_handle) catch {
+                self.pool.free(frame_handle) catch {};
+                continue;
+            };
+            const total = eth_arp.encodeEthFrame(frame_buf, .{
+                .dst = resolved_mac,
+                .src = self.config.mac,
+                .ethertype = .ipv4,
+            }, ip_bytes) catch {
+                self.pool.free(frame_handle) catch {};
+                continue;
+            };
+            self.pool.setLen(frame_handle, total) catch {
+                self.pool.free(frame_handle) catch {};
+                continue;
+            };
+            self.enqueueTxHandle(frame_handle);
+        }
+    }
+
+    fn expireArpPending(self: *Stack, now_ms: u64) void {
+        for (&self.arp_pending) |*slot| {
+            if (!slot.active) continue;
+            if (now_ms >= slot.queued_ms and (now_ms - slot.queued_ms) >= arp_pending_timeout_ms) {
+                self.pool.free(slot.handle) catch {};
+                slot.active = false;
+            }
+        }
+    }
+
+    fn enqueueTxHandle(self: *Stack, handle: packet_pool.Handle) void {
+        self.tx_queue.push(handle) catch {
+            self.pool.free(handle) catch {};
+            self.stats.tx_pool_drops += 1;
+        };
+    }
+};
