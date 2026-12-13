@@ -323,7 +323,7 @@ smoke_build_app() {
       return 1
     fi
   fi
-  elf="$app_dir/build/$app.elf"
+  if [ -f "$ROOT/zig-out/arm/$app.elf" ]; then elf="$ROOT/zig-out/arm/$app.elf"; else elf="$app_dir/build/$app.elf"; fi
   if [ ! -f "$elf" ]; then
     echo "NO ELF"
     fail=1

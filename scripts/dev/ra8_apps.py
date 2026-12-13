@@ -54,9 +54,23 @@ EREADER_REL_DIR = "apps/board/stand_alone/ereader"
 EREADER_UI_REL_DIR = "examples/ek_ra8d2/hw_validated/hil/ereader_ui"
 
 
+def _parse_zon_field(zon_text: str, field: str) -> str:
+    """Extract one top-level string field (e.g. name, board, description) from app.zon."""
+    match = re.search(rf'^\s*\.{re.escape(field)}\s*=\s*"([^"]+)"', zon_text, re.MULTILINE)
+    return match.group(1).strip() if match else ""
+
+
 def _parse_desc(dirpath: str | Path) -> str:
-    """Extract DESCRIPTION text from CMakeLists.txt, Cargo.toml, or src/main.c @brief."""
+    """Extract description text from app.zon, CMakeLists.txt, Cargo.toml, or main.c."""
     app_dir = Path(dirpath)
+    zon_path = app_dir / "app.zon"
+    if zon_path.is_file():
+        desc = _parse_zon_field(
+            zon_path.read_text(encoding="utf-8", errors="ignore"), "description"
+        )
+        if desc:
+            return desc
+
     cmake_path = app_dir / "CMakeLists.txt"
     if cmake_path.is_file():
         content = cmake_path.read_text(encoding="utf-8", errors="ignore")
@@ -136,11 +150,20 @@ def _get_example_apps() -> list[AppRecord]:
     examples_dir = REPO_ROOT / "examples"
     if not examples_dir.is_dir():
         return apps
-    for app_dir in _iter_cmake_dirs(examples_dir):
-        if not (app_dir / "src" / "main.c").is_file():
+    seen_dirs: set[Path] = set()
+    manifest_dirs = list(_iter_manifest_dirs(examples_dir, "app.zon", ("build",)))
+    for app_dir in manifest_dirs + [
+        d for d in _iter_cmake_dirs(examples_dir) if d not in manifest_dirs
+    ]:
+        if app_dir in seen_dirs:
+            continue
+        seen_dirs.add(app_dir)
+        if not ((app_dir / "src" / "main.c").is_file() or (app_dir / "src" / "main.zig").is_file()):
             continue
         group = _relative_group(app_dir, examples_dir)
-        if group == "fpb_ra8e1" or group.startswith("fpb_ra8e1/"):
+        if (app_dir / "app.zon").is_file():
+            toolchain = "zig-arm"
+        elif group == "fpb_ra8e1" or group.startswith("fpb_ra8e1/"):
             toolchain = "cmake/toolchain-ra8e1.cmake"
         elif group == "fpb_ra4t1" or group.startswith("fpb_ra4t1/"):
             toolchain = "cmake/toolchain-ra4t1.cmake"
@@ -175,10 +198,16 @@ def _get_board_apps() -> list[AppRecord]:
     board_dir = REPO_ROOT / "apps" / "board" / "stand_alone"
     if not board_dir.is_dir():
         return apps
-    for app_dir in _iter_cmake_dirs(board_dir):
-        if not (app_dir / "src" / "main.c").is_file():
+    bd_manifests = list(_iter_manifest_dirs(board_dir, "app.zon", ("build",)))
+    seen_bd: set[Path] = set()
+    for app_dir in bd_manifests + [d for d in _iter_cmake_dirs(board_dir) if d not in bd_manifests]:
+        if app_dir in seen_bd:
+            continue
+        seen_bd.add(app_dir)
+        if not ((app_dir / "src" / "main.c").is_file() or (app_dir / "src" / "main.zig").is_file()):
             continue
         name = "ra8d2-ereader" if app_dir.name == "ereader" else app_dir.name
+        toolchain = "zig-arm" if (app_dir / "app.zon").is_file() else "cmake/toolchain-ra8d2.cmake"
         apps.append(
             {
                 "name": name,
@@ -186,7 +215,7 @@ def _get_board_apps() -> list[AppRecord]:
                 "dir": str(app_dir),
                 "rel_dir": str(app_dir.relative_to(REPO_ROOT)),
                 "desc": _parse_desc(app_dir) or "E-reader product firmware",
-                "toolchain": "cmake/toolchain-ra8d2.cmake",
+                "toolchain": toolchain,
             }
         )
     return apps
@@ -507,10 +536,24 @@ def _selftest_write_rust_app(root: Path, relative: str) -> None:
     (src / "lib.rs").write_text("#![no_std]\n", encoding="ascii")
 
 
+def _selftest_write_zig_app(root: Path, relative: str) -> None:
+    """Create one minimal discoverable app.zon Zig ARM application fixture."""
+    app_dir = root / relative
+    app_dir.mkdir(parents=True, exist_ok=True)
+    (app_dir / "app.zon").write_text(
+        '.{\n    .name = "gamma_zig",\n    .description = "Fixture Zig ARM app",\n}\n',
+        encoding="ascii",
+    )
+    src = app_dir / "src"
+    src.mkdir()
+    (src / "main.c").write_text("int main(void) { return 0; }\n", encoding="ascii")
+
+
 def _selftest_discovery(root: Path, failures: list[str]) -> None:
     """Check complete discovery, build variants, and ignored partial trees."""
     _selftest_write_app(root, "examples/tier/alpha")
     _selftest_write_rust_app(root, "examples/tier/beta_rs")
+    _selftest_write_zig_app(root, "examples/tier/gamma_zig")
     _selftest_write_app(root, "examples/tier/partial", main=False)
     _selftest_write_app(root, "examples/tier/alpha/build/ghost")
     _selftest_write_app(root, "apps/board/stand_alone/ereader")
@@ -520,9 +563,13 @@ def _selftest_discovery(root: Path, failures: list[str]) -> None:
         "board::stand_alone::ra8d2-ereader",
         "ek_ra8d2::hw_validated::hil::ereader_ui",
         "tier::alpha",
+        "tier::gamma_zig",
     ]
     if identifiers != expected:
         failures.append(f"discovery returned {identifiers!r}, expected {expected!r}")
+    zig_cfg = find_build_config("tier::gamma_zig")
+    if zig_cfg is None or zig_cfg["app"]["toolchain"] != "zig-arm":
+        failures.append("app.zon app did not resolve with zig-arm toolchain")
     rust_cfg = find_build_config("ek_ra8d2/tier/beta_rs".replace("ek_ra8d2/", ""))
     if rust_cfg is None or rust_cfg["app"]["toolchain"] != "zig-rust":
         failures.append("Zig/Rust app did not resolve via find_build_config")
@@ -533,6 +580,7 @@ def _selftest_discovery(root: Path, failures: list[str]) -> None:
         "ek_ra8d2::hw_validated::hil::ereader_ui",
         "ek_ra8d2::hw_validated::hil::ereader_ui@app-settings",
         "tier::alpha",
+        "tier::gamma_zig",
     ]
     if configs != expected_configs:
         failures.append(f"configuration matrix returned {configs!r}")

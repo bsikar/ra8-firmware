@@ -275,7 +275,8 @@ for case in resolved["cases"]:
     if case.get("self_build"):
         enriched_cases.append(rec)
         continue
-    elf_path = repo_root / case["elf"]
+    zig_elf = repo_root / "zig-out" / "arm" / Path(case["elf"]).name
+    elf_path = zig_elf if zig_elf.is_file() else (repo_root / case["elf"])
     if not elf_path.is_file():
         print(
             f"artifact_store.sh: missing built ELF for {case['id']}: {elf_path}",

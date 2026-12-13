@@ -614,7 +614,7 @@ if [ -n "$coproc_device" ] && [ -z "$coproc_probe_elf" ] && [ -n "$coproc_probe_
   done
   if [ -z "$coproc_probe_elf" ]; then
     probe_app_name="${coproc_probe_case##*/}"
-    coproc_probe_elf="${repo_root}/${coproc_probe_case}/build/${probe_app_name}.elf"
+    if [ -f "${repo_root}/zig-out/arm/${probe_app_name}.elf" ]; then coproc_probe_elf="${repo_root}/zig-out/arm/${probe_app_name}.elf"; else coproc_probe_elf="${repo_root}/${coproc_probe_case}/build/${probe_app_name}.elf"; fi
   fi
 fi
 
