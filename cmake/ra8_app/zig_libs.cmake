@@ -406,6 +406,57 @@ function(
   )
 endfunction()
 
+# Build an app-local Zig translation unit (src/main.zig, etc.) as an object for
+# THIS app's core and return its path. Rebuilds when any app-local .zig changes.
+function(
+  _ra8_app_zig_source_object
+  _source
+  _stem
+  _out_object
+)
+  if(NOT RA8_ZIG_EXECUTABLE)
+    message(
+      FATAL_ERROR
+        "ra8: ${_source} is a Zig source but no zig binary was found on PATH. "
+        "Install the pinned toolchain (scripts/dev/setup_python.sh) before "
+        "configuring an app that uses Zig sources."
+    )
+  endif()
+  _ra8_zig_target_for_toolchain(_zig_target _zig_cpu)
+  set(_dir "${CMAKE_CURRENT_BINARY_DIR}/zig/app/${_zig_cpu}")
+  set(_object "${_dir}/${_stem}.o")
+  set(_deps "${_source}")
+  if(ARGN)
+    list(APPEND _deps ${ARGN})
+  endif()
+  list(REMOVE_DUPLICATES _deps)
+  get_property(_declared DIRECTORY PROPERTY "ra8_zig_app_src_${_stem}_${_zig_cpu}")
+  if(NOT _declared)
+    set_property(DIRECTORY PROPERTY "ra8_zig_app_src_${_stem}_${_zig_cpu}" ON)
+    set(_inc_args "")
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/inc")
+      list(APPEND _inc_args "-I${CMAKE_CURRENT_SOURCE_DIR}/inc")
+    endif()
+    add_custom_command(
+      OUTPUT "${_object}"
+      COMMAND ${CMAKE_COMMAND} -E make_directory "${_dir}"
+      COMMAND
+        ${CMAKE_COMMAND} -E env "${RA8_ZIG_EXECUTABLE}" build-obj -target ${_zig_target}
+        -mcpu ${_zig_cpu} -O ${RA8_ZIG_OPTIMIZE} -fno-unwind-tables -fno-compiler-rt
+        ${_inc_args} "${_source}" --cache-dir "${CMAKE_CURRENT_BINARY_DIR}/zig/.cache"
+        "-femit-bin=${_object}"
+      DEPENDS ${_deps}
+      COMMENT "Building Zig app unit ${_stem} for ${_zig_target} ${_zig_cpu}"
+      VERBATIM
+    )
+    set_source_files_properties("${_object}" PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
+  endif()
+  set(${_out_object}
+      "${_object}"
+      PARENT_SCOPE
+  )
+endfunction()
+
 # Build one migrated library for THIS app's own target (core and float ABI
 # derived from the toolchain flags) and return the archive path. A trailing
 # OFF_TARGET is passed through to _ra8_zig_build_archive().

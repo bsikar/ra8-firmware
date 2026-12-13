@@ -72,6 +72,8 @@ def _parse_desc(dirpath: str | Path) -> str:
             return match.group(1).strip()
 
     main_path = app_dir / "src" / "main.c"
+    if not main_path.is_file():
+        main_path = app_dir / "src" / "main.zig"
     if main_path.is_file():
         content = main_path.read_text(encoding="utf-8", errors="ignore")
         match = re.search(r"@brief\s+([^\n*]+)", content)
@@ -137,7 +139,7 @@ def _get_example_apps() -> list[AppRecord]:
     if not examples_dir.is_dir():
         return apps
     for app_dir in _iter_cmake_dirs(examples_dir):
-        if not (app_dir / "src" / "main.c").is_file():
+        if not ((app_dir / "src" / "main.c").is_file() or (app_dir / "src" / "main.zig").is_file()):
             continue
         group = _relative_group(app_dir, examples_dir)
         if group == "fpb_ra8e1" or group.startswith("fpb_ra8e1/"):
@@ -176,7 +178,7 @@ def _get_board_apps() -> list[AppRecord]:
     if not board_dir.is_dir():
         return apps
     for app_dir in _iter_cmake_dirs(board_dir):
-        if not (app_dir / "src" / "main.c").is_file():
+        if not ((app_dir / "src" / "main.c").is_file() or (app_dir / "src" / "main.zig").is_file()):
             continue
         name = "ra8d2-ereader" if app_dir.name == "ereader" else app_dir.name
         apps.append(

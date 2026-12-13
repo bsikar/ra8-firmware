@@ -928,7 +928,7 @@ test "the NSC set is one decision with three arms, and every app takes one" {
     // unit.
     try std.testing.expect(sources.nscIsCompiled(
         no_nsc_app,
-        "examples/ek_ra8d2/hil_needs_revalidation/cpu1_pingpong_ipc/src/main.c",
+        "examples/ek_ra8d2/hil_needs_revalidation/cpu1_pingpong_ipc/src/main.zig",
     ));
     try std.testing.expect(sources.nscIsCompiled(no_nsc_app, "libs/ra8_core/src/ra8_scb.c"));
     // Both cpu1_pingpong_ipc and threadx_levelx_demo take the NO_NSC arm, so
@@ -969,12 +969,11 @@ test "the app that excludes the NSC set names nothing else that could explain it
     try std.testing.expectEqual(@as(usize, 1), no_nsc_app.libraries.len);
     try std.testing.expectEqualStrings("ra8_tz_secure_boot", no_nsc_app.libraries[0]);
 
-    // AUX_SRCS names ONE file here, so src/ns_main.c belongs to the M85 image
-    // despite its name: the arm of the app-local glob no other app takes.
+    // AUX_SRCS names the CPU1 entry point here so it stays excluded from the
+    // M85 image.
     try std.testing.expectEqual(@as(usize, 1), no_nsc_app.aux_srcs.len);
-    try std.testing.expect(sources.isAuxSource(no_nsc_app, "src/cpu1_main.c"));
-    try std.testing.expect(!sources.appLocalIsCompiled(no_nsc_app, "src/cpu1_main.c"));
-    try std.testing.expect(sources.appLocalIsCompiled(no_nsc_app, "src/ns_main.c"));
+    try std.testing.expect(sources.isAuxSource(no_nsc_app, "src/cpu1_main.zig"));
+    try std.testing.expect(!sources.appLocalIsCompiled(no_nsc_app, "src/cpu1_main.zig"));
     // cpu1_pingpong_ipc overrides trustzone_init.c (dual-core IPCSAR/CPU1),
     // while system_init comes from the shared SoC boot unit.
     const tz_resolved = sources.bootSourcePath(std.testing.allocator, no_nsc_app, "trustzone_init.c", true);

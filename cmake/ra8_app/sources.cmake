@@ -143,12 +143,21 @@ macro(_ra8_app_collect_sources)
   # The board library glob below excludes /src/boot/ wholesale, so profile and
   # override files are compiled only into the apps that select them.
   set(_ra8_soc_boot_dir "${RA8_REPO_ROOT}/soc/ra8/boot")
-  if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/main.c")
-    message(FATAL_ERROR "${CMAKE_CURRENT_SOURCE_DIR} must provide src/main.c")
-  endif()
   file(GLOB _ra8_app_local CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/*.c)
-  set(_ra8_primary "${CMAKE_CURRENT_SOURCE_DIR}/src/main.c")
-  list(REMOVE_ITEM _ra8_app_local "${_ra8_primary}")
+  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/main.c")
+    set(_ra8_primary "${CMAKE_CURRENT_SOURCE_DIR}/src/main.c")
+    list(REMOVE_ITEM _ra8_app_local "${_ra8_primary}")
+  elseif(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/main.zig")
+    file(GLOB _ra8_app_zig_deps CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/*.zig)
+    _ra8_app_zig_source_object(
+      "${CMAKE_CURRENT_SOURCE_DIR}/src/main.zig"
+      "main"
+      _ra8_primary
+      "${_ra8_app_zig_deps}"
+    )
+  else()
+    message(FATAL_ERROR "${CMAKE_CURRENT_SOURCE_DIR} must provide src/main.c or src/main.zig")
+  endif()
   set(_ra8_src "${_ra8_primary}")
   foreach(
     _ra8_boot
@@ -158,16 +167,29 @@ macro(_ra8_app_collect_sources)
     nmi_exception.c
     trustzone_init.c
   )
+    string(REGEX REPLACE "\\.c$" ".zig" _ra8_boot_zig "${_ra8_boot}")
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/${_ra8_boot}")
       list(APPEND _ra8_src "${CMAKE_CURRENT_SOURCE_DIR}/src/${_ra8_boot}")
       list(REMOVE_ITEM _ra8_app_local "${CMAKE_CURRENT_SOURCE_DIR}/src/${_ra8_boot}")
+    elseif(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/${_ra8_boot_zig}")
+      _ra8_app_zig_boot_object(
+        "${CMAKE_CURRENT_SOURCE_DIR}/src"
+        "app_${_RA8_APP_NAME}"
+        "${_ra8_boot_zig}"
+        "${RA8_APP_BOOT_CACHE_MPU}"
+        "${RA8_APP_BOOT_MPU_VIA_HAL}"
+        "${RA8_APP_BOOT_CACHE_VIA_HAL}"
+        "${RA8_APP_BOOT_CGC_BEFORE_TZ}"
+        "${RA8_APP_BOOT_NS_XIP}"
+        _ra8_boot_obj
+      )
+      list(APPEND _ra8_src "${_ra8_boot_obj}")
     else()
       # A boot unit written in Zig is built as its own object for this app's
       # core and linked where the C object would be. Never through a static
       # archive: the vector table's weak alias to Default_Handler would win
       # over an archive member, and an app or board copy above must still be
       # able to replace it.
-      string(REGEX REPLACE "\\.c$" ".zig" _ra8_boot_zig "${_ra8_boot}")
       set(_ra8_profile_dir "${_ra8_board_dir}/src/boot/${_RA8_APP_BOOT_PROFILE}")
       if(_RA8_APP_BOOT_PROFILE AND EXISTS "${_ra8_profile_dir}/${_ra8_boot}")
         list(APPEND _ra8_src "${_ra8_profile_dir}/${_ra8_boot}")

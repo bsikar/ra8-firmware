@@ -263,6 +263,12 @@ pub fn appLocalIsCompiled(app: CrossApp, relative_path: []const u8) bool {
     return true;
 }
 
+/// App-local override path for one Zig boot unit (`<app>/src/<stem>.zig`).
+pub fn appBootZigPath(allocator: std.mem.Allocator, app: CrossApp, boot: []const u8) []const u8 {
+    const stem = boot[0 .. boot.len - ".c".len];
+    return std.fmt.allocPrint(allocator, "{s}/src/{s}.zig", .{ app.dir, stem }) catch @panic("OOM");
+}
+
 /// Shared RA8 Cortex-M85 SoC boot directory, used as the fourth and final
 /// rung after app-local `src/`, board `src/boot/<profile>/`, and board
 /// `src/boot/` overrides.
@@ -370,6 +376,8 @@ fn bootPathExists(b: *std.Build, path: []const u8) bool {
 }
 
 fn resolveBoot(b: *std.Build, app: CrossApp, boot: []const u8) BootUnit {
+    const app_zig = appBootZigPath(b.allocator, app, boot);
+    if (bootPathExists(b, app_zig)) return .{ .zig = app_zig };
     const app_has_copy = bootPathExists(b, b.fmt("{s}/src/{s}", .{ app.dir, boot }));
     if (!app_has_copy) if (profileBootUnit(b, app, boot)) |unit| return unit;
     const board_has_zig = bootPathExists(b, bootZigPath(b.allocator, app, boot));

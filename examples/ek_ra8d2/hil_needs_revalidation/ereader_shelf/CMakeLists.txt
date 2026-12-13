@@ -85,11 +85,7 @@ ra8_add_app(
 # was the state before the -O1 fix -- ra8_emulator's emulate_lob mis-decoded the LE branch
 # offset (the scattered immediate LSB), branching mid-instruction; that bug is
 # fixed, so -O1 no longer diverges, only runs slower under emulation.
-if("$ENV{RA8_ZIG_EIL_M33}" STREQUAL "1")
-  target_compile_options(ereader_shelf.elf PRIVATE -Og)
-else()
-  target_compile_options(ereader_shelf.elf PRIVATE -Os)
-endif()
+target_compile_options(ereader_shelf.elf PRIVATE -Os)
 
 # Turn on the shared boot's Cortex-M85 L1 cache + MPU bring-up for this app. The
 # shared SystemInit (libs/ra8_board_ek_ra8d2/src/boot/system_init.zig) is compiled into
@@ -112,3 +108,41 @@ endif()
 # clean prevents stale scan-out on real silicon with the D-cache live -- is
 # HIL-only and remains bench-validation-pending for this app.
 target_compile_definitions(ereader_shelf.elf PRIVATE RA8_BOOT_ENABLE_CACHE_MPU)
+
+# Generate and compile baked book library data from inc/library.h -> library_data.zig.o
+# while leaving inc/library.h untouched for host tools and CI stub generation.
+if(CMAKE_C_COMPILER_ID STREQUAL "GNU" AND CMAKE_SYSTEM_NAME STREQUAL "Generic")
+  find_package(Python3 REQUIRED COMPONENTS Interpreter)
+  if(NOT RA8_ZIG_EXECUTABLE)
+    find_program(RA8_ZIG_EXECUTABLE zig)
+  endif()
+  if(NOT RA8_ZIG_EXECUTABLE)
+    message(FATAL_ERROR "ra8: ereader_shelf requires zig to compile generated library_data.zig")
+  endif()
+  set(_sh_lib_dir "${CMAKE_CURRENT_BINARY_DIR}/zig_lib")
+  set(_sh_lib_zig "${_sh_lib_dir}/library_data.zig")
+  set(_sh_lib_obj "${_sh_lib_dir}/library_data.zig.o")
+  _ra8_zig_target_for_toolchain(_sh_zig_target _sh_zig_cpu)
+  add_custom_command(
+    OUTPUT "${_sh_lib_zig}"
+    COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/cmake/gen_library_zig.py"
+            "${CMAKE_CURRENT_SOURCE_DIR}/inc/library.h" "${_sh_lib_dir}"
+    DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/inc/library.h"
+            "${CMAKE_CURRENT_SOURCE_DIR}/cmake/gen_library_zig.py"
+    COMMENT "Generating library_data.zig from inc/library.h"
+    VERBATIM
+  )
+  add_custom_command(
+    OUTPUT "${_sh_lib_obj}"
+    COMMAND ${CMAKE_COMMAND} -E env "${RA8_ZIG_EXECUTABLE}" build-obj
+            -target ${_sh_zig_target} -mcpu ${_sh_zig_cpu}
+            -O ${RA8_ZIG_OPTIMIZE} -fno-unwind-tables -fno-compiler-rt
+            "${_sh_lib_zig}" --cache-dir "${CMAKE_CURRENT_BINARY_DIR}/zig/.cache"
+            "-femit-bin=${_sh_lib_obj}"
+    DEPENDS "${_sh_lib_zig}"
+    COMMENT "Building Zig baked book library object for ${_sh_zig_target} ${_sh_zig_cpu}"
+    VERBATIM
+  )
+  target_sources(ereader_shelf.elf PRIVATE "${_sh_lib_obj}")
+  set_source_files_properties("${_sh_lib_obj}" PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
+endif()
