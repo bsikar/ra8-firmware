@@ -507,11 +507,6 @@ pub const cross_apps = [_]CrossApp{
             // ThreadX-backed pair in ns_usb.c rather than reprogramming the
             // SysTick ThreadX owns.
             .private_sources = &.{
-                "libs/ra8_hal/src/ra8_usb.c",
-                "libs/ra8_hal/src/ra8_usb_phy.c",
-                "libs/ra8_hal/src/ra8_usb_device.c",
-                "libs/ra8_hal/src/ra8_usb_xfer.c",
-                "libs/ra8_hal/src/ra8_usb_irq.c",
                 "libs/ra8_hal/src/ra8_usb_host_ctrl.c",
             },
             // RA8_PERIPH_NS_ALIAS routes ra8_usb at the IDAU bit[28]=1
