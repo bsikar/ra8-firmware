@@ -87,11 +87,13 @@
     "tests/i3c_i2c_irq_test.zig",
     "tests/i3c_i2c_peripheral_test.zig",
     "tests/i3c_i2c_scan_test.zig",
+    "tests/i3c_i2c_test.zig",
     "tests/i3c_ibi_test.zig",
     "tests/i3c_life_test.zig",
     "tests/i3c_xfer_test.zig",
     "tests/icu_test.zig",
     "tests/ipc_sem_ring_test.zig",
+    "tests/ipc_test.zig",
     "tests/isr_globals_test.zig",
     "tests/isr_test.zig",
     "tests/iwdt_test.zig",
@@ -141,6 +143,7 @@
     "tests/sci_dma_isr_test.zig",
     "tests/sci_lin_test.zig",
     "tests/sci_spi_test.zig",
+    "tests/sci_test.zig",
     "tests/sdcard_test.zig",
     "tests/sdramc_test.zig",
     "tests/smbus_test.zig",
@@ -153,6 +156,7 @@
     "tests/sram_security_test.zig",
     "tests/sram_test.zig",
     "tests/ssie_stream_test.zig",
+    "tests/ssie_test.zig",
     "tests/touch_test.zig",
     "tests/tsn_test.zig",
     "tests/ulpt_test.zig",
@@ -728,6 +732,12 @@
       "--dep",
       "ra8_hal_options",
       "-Mroot=src/ofs_words_abi.zig",
+      "-Mra8_hal_options=src/standalone_ra8_hal_options.zig"
+    ],
+    "src/ipc_abi.zig": [
+      "--dep",
+      "ra8_hal_options",
+      "-Mroot=src/ipc_abi.zig",
       "-Mra8_hal_options=src/standalone_ra8_hal_options.zig"
     ]
   },

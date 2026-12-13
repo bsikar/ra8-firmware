@@ -294,10 +294,9 @@ pub const cross_apps = [_]CrossApp{
         // AUX_SRCS keeps out of the M85 set above: one file, two images.
         .cpu1 = .{
             .entry_source = "src/cpu1_main.c",
-            .shared_sources = &.{
-                "libs/ra8_hal/src/ra8_ipc.c",
-            },
+            .shared_sources = &.{},
             .linker_script = "linker_script_cpu1.ld",
+            .zig_libraries = &.{"ra8_hal"},
         },
     },
     .{
@@ -677,9 +676,7 @@ pub const cross_apps = [_]CrossApp{
         .cpu1 = .{
             .entry_source = "src/cpu1_main.c",
             // The file its CMakeLists hands ra8_cpu1_add_first_party_sources().
-            .shared_sources = &.{
-                "libs/ra8_hal/src/ra8_ipc.c",
-            },
+            .shared_sources = &.{},
             .linker_script = "linker_script_cpu1.ld",
             .board_include_dir = false,
             // ra8_hal's M33 archive (RA8FW-572). It is not optional here:
