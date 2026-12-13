@@ -42,7 +42,7 @@ set_target_properties(test_ra8_wifi_c6link PROPERTIES LINKER_LANGUAGE CXX)
 # The facade and the c6 backend are both in the Zig archive now, and this
 # target takes ra8_core_hal as bare objects, which carry no link dependencies,
 # so name the archive here.
-target_link_libraries(test_ra8_wifi_c6link PRIVATE ra8_zig::ra8_wifi)
+target_link_libraries(test_ra8_wifi_c6link PRIVATE ra8_zig::ra8_wifi ra8_zig::ra8_c6_model)
 target_compile_options(test_ra8_wifi_c6link PRIVATE -Wall -Wextra)
 target_include_directories(test_ra8_wifi_c6link PRIVATE ${RA8_WIFI_INCLUDE_DIRS})
 add_test(NAME test_ra8_wifi_c6link COMMAND test_ra8_wifi_c6link)
@@ -55,18 +55,4 @@ add_test(NAME test_ra8_wifi_c6link COMMAND test_ra8_wifi_c6link)
 # auto-glob) because it must also compile the example core and add the example's
 # include directory. Same "example core on the host" shape as
 # test_cache_store_demo.
-set(RA8_WIFI_APP_DIR ${FW_ROOT}/examples/ek_ra8d2/hw_validated/c6/wifi_hal_join)
-_ra8_test_zig_object(${RA8_WIFI_APP_DIR}/src/wifi_hal_core.zig _wifi_hal_core_obj)
-add_executable(
-  test_app_wifi_hal_join ${CMAKE_CURRENT_SOURCE_DIR}/mocks/src/test_app_wifi_hal_join.c
-                         ${_wifi_hal_core_obj} $<TARGET_OBJECTS:ra8_core_hal>
-)
-set_target_properties(test_app_wifi_hal_join PROPERTIES LINKER_LANGUAGE CXX)
-# Same reason as above: the facade now arrives as ra8_zig::ra8_wifi.
-target_link_libraries(test_app_wifi_hal_join PRIVATE ra8_zig::ra8_wifi)
-target_compile_options(test_app_wifi_hal_join PRIVATE -Wall -Wextra)
-target_include_directories(
-  test_app_wifi_hal_join PRIVATE ${RA8_TEST_SHARED_INCLUDE_DIRS} ${FW_ROOT}/libs/ra8_core/inc
-                                 ${FW_ROOT}/libs/ra8_wifi/inc ${RA8_WIFI_APP_DIR}/inc
-)
-add_test(NAME test_app_wifi_hal_join COMMAND test_app_wifi_hal_join)
+# test_app_wifi_hal_join runs in ra8_mocks_zig_tests (RA8FW-1564).

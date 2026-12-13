@@ -140,12 +140,12 @@ fn wireC6linkAndWifi(b: *std.Build, ctx: special.SpecialContext) usize {
                 "wireless/src/test_ra8_c6link.c",
                 "wireless/src/test_ra8_c6link_session.c",
                 "wireless/src/test_ra8_c6link_transport.c",
-                "support/src/ra8_c6link_model_test.c",
-                "mocks/src/ra8_c6_model.c",
             },
             .flags = f,
         });
         const exe = b.addExecutable(.{ .name = "test_ra8_c6link", .root_module = mod });
+        exe.root_module.linkLibrary(ctx.bundle.support_c6link_model);
+        exe.root_module.linkLibrary(ctx.bundle.c6_model);
         ctx.bundle.attach(exe, ctx.target);
         ctx.build_step.dependOn(&exe.step);
         ctx.run_step.dependOn(&b.addRunArtifact(exe).step);
@@ -162,13 +162,13 @@ fn wireC6linkAndWifi(b: *std.Build, ctx: special.SpecialContext) usize {
             .root = b.path("."),
             .files = &.{
                 "wireless/src/test_ra8_ble_c6link.c",
-                "support/src/ra8_c6link_model_test.c",
-                "mocks/src/ra8_c6_model.c",
             },
             .flags = f,
         });
         const exe = b.addExecutable(.{ .name = "test_ra8_ble_c6link", .root_module = mod });
         exe.root_module.linkLibrary(ctx.bundle.zig_archives.ra8_nimble_c6link);
+        exe.root_module.linkLibrary(ctx.bundle.support_c6link_model);
+        exe.root_module.linkLibrary(ctx.bundle.c6_model);
         ctx.bundle.attach(exe, ctx.target);
         ctx.build_step.dependOn(&exe.step);
         ctx.run_step.dependOn(&b.addRunArtifact(exe).step);
@@ -187,13 +187,13 @@ fn wireC6linkAndWifi(b: *std.Build, ctx: special.SpecialContext) usize {
             .root = b.path("."),
             .files = &.{
                 "wireless/src/test_app_c6_ble_hci.c",
-                "support/src/ra8_c6link_model_test.c",
-                "mocks/src/ra8_c6_model.c",
             },
             .flags = f,
         });
         const exe = b.addExecutable(.{ .name = "test_app_c6_ble_hci", .root_module = mod });
         exe.root_module.linkLibrary(ctx.bundle.zig_archives.ra8_nimble_c6link);
+        exe.root_module.linkLibrary(ctx.bundle.support_c6link_model);
+        exe.root_module.linkLibrary(ctx.bundle.c6_model);
         ctx.bundle.attach(exe, ctx.target);
         ctx.build_step.dependOn(&exe.step);
         ctx.run_step.dependOn(&b.addRunArtifact(exe).step);
@@ -215,8 +215,6 @@ fn wireC6linkAndWifi(b: *std.Build, ctx: special.SpecialContext) usize {
                 .files = &.{
                     "wireless/src/test_app_c6_ble_nimble.c",
                     "wireless/src/nimble_npl_host.c",
-                    "support/src/ra8_c6link_model_test.c",
-                    "mocks/src/ra8_c6_model.c",
                 },
                 .flags = f,
             });
@@ -228,6 +226,8 @@ fn wireC6linkAndWifi(b: *std.Build, ctx: special.SpecialContext) usize {
             });
             exe.root_module.linkLibrary(host_port_dep.artifact("ra8_nimble_host_port"));
             exe.root_module.linkLibrary(ctx.bundle.zig_archives.ra8_nimble_c6link);
+            exe.root_module.linkLibrary(ctx.bundle.support_c6link_model);
+            exe.root_module.linkLibrary(ctx.bundle.c6_model);
             exe.root_module.linkLibrary(nimble_lib);
             ctx.bundle.attach(exe, ctx.target);
             ctx.build_step.dependOn(&exe.step);
@@ -245,36 +245,15 @@ fn wireC6linkAndWifi(b: *std.Build, ctx: special.SpecialContext) usize {
             .root = b.path("."),
             .files = &.{
                 "wireless/src/test_ra8_wifi_c6link.c",
-                "mocks/src/ra8_c6_model.c",
             },
             .flags = f,
         });
         const exe = b.addExecutable(.{ .name = "test_ra8_wifi_c6link", .root_module = mod });
+        exe.root_module.linkLibrary(ctx.bundle.c6_model);
         ctx.bundle.attach(exe, ctx.target);
         ctx.build_step.dependOn(&exe.step);
         ctx.run_step.dependOn(&b.addRunArtifact(exe).step);
         special.recordTest(b, ctx.manifest, "wifi", "test_ra8_wifi_c6link");
-        count += 1;
-    }
-
-    if (special.matchesAnySuite(ctx.suite, ctx.filter, "test_app_wifi_hal_join", &.{ "wireless", "wifi", "mocks" })) {
-        const app_dir = "../examples/ek_ra8d2/hw_validated/c6/wifi_hal_join";
-        const mod = b.createModule(.{ .target = ctx.target, .optimize = ctx.c_optimize, .link_libc = true, .sanitize_c = .off });
-        paths.addCommonIncludes(b, mod, ctx.bundle.esp_hosted);
-        mod.addIncludePath(b.path(b.fmt("{s}/inc", .{app_dir})));
-        addExtraZigObject(b, mod, ctx, b.fmt("{s}/src/wifi_hal_core.zig", .{app_dir}));
-        mod.addCSourceFiles(.{
-            .root = b.path("."),
-            .files = &.{
-                "mocks/src/test_app_wifi_hal_join.c",
-            },
-            .flags = f,
-        });
-        const exe = b.addExecutable(.{ .name = "test_app_wifi_hal_join", .root_module = mod });
-        ctx.bundle.attach(exe, ctx.target);
-        ctx.build_step.dependOn(&exe.step);
-        ctx.run_step.dependOn(&b.addRunArtifact(exe).step);
-        special.recordTest(b, ctx.manifest, "wifi", "test_app_wifi_hal_join");
         count += 1;
     }
 

@@ -48,8 +48,8 @@ file(GLOB RA8_C6LINK_SOURCES CONFIGURE_DEPENDS ${FW_ROOT}/libs/ra8_c6link/src/*.
 # The facade suites share one bounded model fixture.
 # It owns the decode arena and observation log inside each executable, while its
 # internal header exposes only deliberate test operations and observations.
-set(RA8_C6LINK_TEST_SUPPORT ${CMAKE_CURRENT_SOURCE_DIR}/support/src/ra8_c6link_model_test.c)
-set(RA8_C6LINK_TEST_MODEL ${CMAKE_CURRENT_SOURCE_DIR}/mocks/src/ra8_c6_model.c)
+set(RA8_C6LINK_TEST_SUPPORT "")
+set(RA8_C6LINK_TEST_MODEL "")
 
 # test_ra8_c6link_wire: the pure layers (decode arena, payload header, TLV
 # envelope) on their own, so a failure in the facade test is unambiguous about
@@ -81,6 +81,7 @@ target_compile_options(test_ra8_c6link PRIVATE -Wall -Wextra)
 target_include_directories(
   test_ra8_c6link PRIVATE ${RA8_C6LINK_INCLUDE_DIRS} ${CMAKE_CURRENT_SOURCE_DIR}/wireless/inc
 )
+target_link_libraries(test_ra8_c6link PRIVATE ra8_zig::ra8_support_c6link_model ra8_zig::ra8_c6_model)
 add_test(NAME test_ra8_c6link COMMAND test_ra8_c6link)
 
 # test_ra8_ble_c6link: end-to-end BLE HCI transport binding connecting `ra8_ble`
@@ -105,6 +106,7 @@ target_include_directories(
           ${FW_ROOT}/libs/ra8_hal/src
           ${FW_ROOT}/port/nimble/inc
 )
+target_link_libraries(test_ra8_ble_c6link PRIVATE ra8_zig::ra8_support_c6link_model ra8_zig::ra8_c6_model)
 add_test(NAME test_ra8_ble_c6link COMMAND test_ra8_ble_c6link)
 
 # test_app_c6_ble_hci: host integration tests for examples/ek_ra8d2/hw_validated/c6/c6_ble_hci
@@ -133,6 +135,7 @@ target_include_directories(
           ${FW_ROOT}/libs/ra8_hal/src
           ${FW_ROOT}/port/nimble/inc
 )
+target_link_libraries(test_app_c6_ble_hci PRIVATE ra8_zig::ra8_support_c6link_model ra8_zig::ra8_c6_model)
 add_test(NAME test_app_c6_ble_hci COMMAND test_app_c6_ble_hci)
 
 # test_app_c6_ble_nimble: host integration tests for examples/ek_ra8d2/hw_validated/c6/c6_ble_nimble
@@ -242,5 +245,6 @@ if(EXISTS "${RA8_NIMBLE_HOST_DIR}/nimble/host/include/host/ble_hs.h")
             ${RA8_NIMBLE_HOST_DIR}/nimble/transport/include
             ${RA8_NIMBLE_HOST_DIR}/porting/nimble/include
   )
-  add_test(NAME test_app_c6_ble_nimble COMMAND test_app_c6_ble_nimble)
+  target_link_libraries(test_app_c6_ble_nimble PRIVATE ra8_zig::ra8_support_c6link_model ra8_zig::ra8_c6_model)
+add_test(NAME test_app_c6_ble_nimble COMMAND test_app_c6_ble_nimble)
 endif()

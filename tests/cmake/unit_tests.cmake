@@ -376,7 +376,6 @@ list(REMOVE_ITEM RA8_TEST_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/wireless/src/test_
 # test_app_wifi_hal_join.c drives the wifi_hal_join example's core on the host.
 # It compiles the example's src/wifi_hal_core.c and adds the example include
 # dir, so it is registered by hand in tests_wifi.cmake rather than the auto-glob.
-list(REMOVE_ITEM RA8_TEST_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/mocks/src/test_app_wifi_hal_join.c)
 
 # Fixture tests speak custom C ABI boundaries with Zig/Rust libraries and are
 # registered explicitly in tests_zig_abi.cmake and rust_abi_contract.cmake.
@@ -520,9 +519,8 @@ if(TARGET test_fw_if_fs)
     test_fw_if_fs
     PRIVATE ${FW_ROOT}/tests/misc/src/fw_if_fs_posix_cases_test.c
             ${FW_ROOT}/tests/misc/src/fw_if_fs_posix_root_test.c
-            ${FW_ROOT}/tests/support/src/fw_if_fs_contract_test.c
-            ${FW_ROOT}/tests/support/src/fw_if_fs_cursor_test.c
   )
+  target_link_libraries(test_fw_if_fs PRIVATE ra8_zig::ra8_support_fw_if_fs)
   target_include_directories(
     test_fw_if_fs PRIVATE ${FW_ROOT}/libs/if/inc ${FW_ROOT}/libs/if_ra8_vfs/inc
                           ${FW_ROOT}/port/posix/inc ${FW_ROOT}/port/posix/src
@@ -719,3 +717,15 @@ target_include_directories(
   test_ra8_rand_stub PRIVATE ${RA8_TEST_SHARED_INCLUDE_DIRS} ${FW_ROOT}/libs/ra8_core/inc
 )
 add_test(NAME test_ra8_rand_stub COMMAND test_ra8_rand_stub)
+
+if(ZIG_EXECUTABLE)
+  _ra8_zig_cache_dirs(_ra8_mocks_global_cache _ra8_mocks_local_cache)
+  add_test(
+    NAME ra8_mocks_zig_tests
+    COMMAND
+      "${CMAKE_COMMAND}" -E env "ZIG_GLOBAL_CACHE_DIR=${_ra8_mocks_global_cache}"
+      "${ZIG_EXECUTABLE}" build test -Dsuite=mocks --cache-dir "${_ra8_mocks_local_cache}"
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+  )
+  set_tests_properties(ra8_mocks_zig_tests PROPERTIES TIMEOUT 1800 RESOURCE_LOCK zig_build_test)
+endif()

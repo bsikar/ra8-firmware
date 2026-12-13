@@ -1418,6 +1418,8 @@ ra8_add_zig_library(
   LIBRARY_NAME
   ra8_nimble_c6link
 )
+link_libraries(ra8_zig::ra8_test_mocks)
+link_libraries($<$<NOT:$<BOOL:$<TARGET_PROPERTY:RA8_NO_FAKE_MMAP>>>:ra8_zig::ra8_fake_mmap_obj>)
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   link_libraries("-Wl,--end-group")
 endif()
