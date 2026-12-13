@@ -401,9 +401,9 @@ pub const apps = [_]CrossApp{
                 "pkg:netxduo/addons/dhcp",
             },
             .extra_sources = &.{
-                "port/netxduo/src/nx_ether_driver_c6.c",
-                "port/netxduo/src/ra8_ipif.c",
-                "port/netxduo/src/ra8_ipif_wifi.c",
+                "port/netxduo/src/nx_ether_driver_c6.zig",
+                "port/netxduo/src/ra8_ipif.zig",
+                "port/netxduo/src/ra8_ipif_wifi.zig",
             },
             .suppressed_sources = &.{.{
                 .path = "pkg:netxduo/addons/dhcp/nxd_dhcp_client.c",

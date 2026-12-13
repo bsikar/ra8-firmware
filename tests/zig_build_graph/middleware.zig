@@ -398,7 +398,7 @@ pub const netxduo = Middleware{
     .link_options = &.{},
     .requires = &.{"threadx"},
     .link_objects = true,
-    .app_sources = &.{"port/netxduo/src/nx_ether_driver_ra8_eth.c"},
+    .app_sources = &.{"port/netxduo/src/nx_ether_driver_ra8_eth.zig"},
     .app_include_dirs = &.{"port/netxduo/inc"},
 };
 
