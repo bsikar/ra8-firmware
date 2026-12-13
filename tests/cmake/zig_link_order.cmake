@@ -36,15 +36,13 @@ target_link_libraries(
          ra8_zig::ra8_c6link
          ra8_zig::ra8_esp_hosted_host
          ra8_zig::ra8_net_pal
-  ra8_zig::ra8_nsc
          ra8_zig::ra8_nsc
          ra8_zig::ra8_lsm6dso
          ra8_zig::ra8_board_ek_ra8d2
          ra8_zig::ereader
          ra8_zig::ra8_hal
          ra8_zig::rabook_compile
-         ra8_zig::rabook_compile
-  ra8_zig::vfs_compress
+         ra8_zig::vfs_compress
          ra8_zig::ra8_io
          ra8_zig::rabook_import
          ra8_zig::ra8_fs
@@ -57,7 +55,6 @@ target_link_libraries(
          ra8_zig::ra8_camera
          ra8_zig::fw_if_fs
          ra8_zig::if_ra8_cgc
-         ra8_zig::if_ra8_gpt
          ra8_zig::if_ra8_gpt
          ra8_zig::ra8_ftl
          ra8_zig::ra8_sdmmc_spi
@@ -78,7 +75,6 @@ target_link_libraries(
          ra8_zig::ra8_secure_app
          ra8_zig::ra8_mem
          ra8_zig::ra8_widget
-         ra8_zig::ra8_gfx
          ra8_zig::ra8_gfx
          ra8_zig::unarch_io
          ra8_zig::unarch_tar
@@ -108,6 +104,7 @@ link_libraries(
   ra8_zig::ra8_c6link
   ra8_zig::ra8_esp_hosted_host
   ra8_zig::ra8_net_pal
+  ra8_zig::ra8_nsc
   ra8_zig::ra8_lsm6dso
   ra8_zig::ra8_board_ek_ra8d2
   ra8_zig::ereader
