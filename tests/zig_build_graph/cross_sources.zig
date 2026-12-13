@@ -322,6 +322,63 @@ pub fn bootOptions(app: CrossApp) BootOptions {
     };
 }
 
+pub const NscOptions = struct {
+    trust_zone: bool,
+    app_uart_log: bool,
+    has_ek_ra8d2_panel: bool,
+    modules: []const []const u8,
+};
+
+pub const all_nsc_modules = [_][]const u8{
+    "cgc",
+    "comms",
+    "drw",
+    "dualcore",
+    "eth",
+    "io",
+    "key_vault",
+    "log",
+    "lpm",
+    "ota",
+    "panel",
+    "periph_init",
+    "wdt",
+    "xspi",
+};
+
+fn nscModuleName(src_name: []const u8) []const u8 {
+    var stem = std.fs.path.basename(src_name);
+    if (std.mem.endsWith(u8, stem, ".c")) stem = stem[0 .. stem.len - 2] else if (std.mem.endsWith(u8, stem, ".zig")) stem = stem[0 .. stem.len - 4];
+    if (std.mem.startsWith(u8, stem, "ra8_nsc_")) stem = stem["ra8_nsc_".len..];
+    return stem;
+}
+
+/// Options passed to `libs/ra8_nsc/src/root.zig` when compiling the app's
+/// Zig NSC object (`null` when `NO_NSC` disables the NSC veneers).
+pub fn nscOptionsForApp(allocator: std.mem.Allocator, app: CrossApp) ?NscOptions {
+    if (app.no_nsc) return null;
+    var app_uart_log = false;
+    for (app.local.defines) |def| {
+        if (std.mem.eql(u8, def, "-DRA8_APP_UART_LOG")) {
+            app_uart_log = true;
+            break;
+        }
+    }
+    const modules: []const []const u8 = if (app.nsc_srcs.len == 0)
+        &all_nsc_modules
+    else blk: {
+        const list = allocator.alloc([]const u8, app.nsc_srcs.len) catch @panic("OOM");
+        for (app.nsc_srcs, 0..) |name, i| list[i] = nscModuleName(name);
+        break :blk list;
+    };
+    return .{
+        .trust_zone = app.trust_zone,
+        .app_uart_log = app_uart_log,
+        .has_ek_ra8d2_panel = std.mem.eql(u8, app.board, "libs/ra8_board_ek_ra8d2"),
+        .modules = modules,
+    };
+}
+
 /// Board-level override path for one Zig boot unit (`<board>/src/boot/<stem>.zig`).
 pub fn bootZigPath(allocator: std.mem.Allocator, app: CrossApp, boot: []const u8) []const u8 {
     const stem = boot[0 .. boot.len - ".c".len];
@@ -673,9 +730,8 @@ pub fn crossSourcesWithMain(b: *std.Build, app: CrossApp, include_c_main: bool) 
         // CrossApp.nsc_srcs: this is a subtraction no listing shows, and the
         // build succeeds either way.
         if (std.mem.eql(u8, dir_path, nsc_source_dir) and app.nsc_srcs.len > 0) {
-            for (app.nsc_srcs) |name| {
-                sources.append(b.allocator, b.fmt("{s}/{s}", .{ nsc_source_dir, name })) catch @panic("OOM");
-            }
+            // libs/ra8_nsc/src migrated to Zig (`zigNscObject`); skip the
+            // legacy C path list when NSC_SRCS narrows the module set.
             continue;
         }
         collectCSources(b, dir_path, &sources);

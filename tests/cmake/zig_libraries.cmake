@@ -160,6 +160,15 @@ ra8_add_zig_library(
   ra8_net_pal
 )
 
+ra8_add_zig_library(
+  NAME
+  ra8_nsc
+  ZIG_ROOT
+  ${FW_ROOT}/libs/ra8_nsc
+  LIBRARY_NAME
+  ra8_nsc
+)
+
 # Fully migrated: the CTRL1_XL / CTRL2_G bit-field encoders, the
 # little-endian sample decoders, the temperature conversion, the FIFO drain AND
 # the house-I2C binder are all Zig now, so libs/ra8_lsm6dso/src has

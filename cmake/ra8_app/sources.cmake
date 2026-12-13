@@ -360,13 +360,13 @@ macro(_ra8_app_collect_sources)
   if(_RA8_APP_NO_NSC)
     set(_ra8_lib_nsc "")
   elseif(_RA8_APP_NSC_SRCS)
-    # Compile only the named ra8_nsc sources (e.g. just ra8_nsc_cgc.c) instead
-    # of globbing all of libs/ra8_nsc/src -- lets an app pull the CGC veneers
-    # without dragging in ra8_nsc_comms/ra8_nsc_eth, which don't compile under
-    # -mcmse.
+    # NSC veneers migrated to Zig (`_ra8_app_attach_zig_nsc`); keep C list empty
+    # when the legacy .c files no longer exist.
     set(_ra8_lib_nsc "")
     foreach(_ra8_nsc_src ${_RA8_APP_NSC_SRCS})
-      list(APPEND _ra8_lib_nsc ${RA8_REPO_ROOT}/libs/ra8_nsc/src/${_ra8_nsc_src})
+      if(EXISTS "${RA8_REPO_ROOT}/libs/ra8_nsc/src/${_ra8_nsc_src}")
+        list(APPEND _ra8_lib_nsc ${RA8_REPO_ROOT}/libs/ra8_nsc/src/${_ra8_nsc_src})
+      endif()
     endforeach()
   else()
     file(GLOB_RECURSE _ra8_lib_nsc CONFIGURE_DEPENDS ${RA8_REPO_ROOT}/libs/ra8_nsc/src/*.c)

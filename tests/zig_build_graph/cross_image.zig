@@ -635,6 +635,9 @@ pub fn addCrossAppWithExtra(
     for (cross_sources.crossBootZigUnits(b, app)) |unit| {
         objects.append(b.allocator, zigBootObject(b, app, unit, arm_target, app_globals.configuration.zig_optimize)) catch @panic("OOM");
     }
+    if (cross_sources.nscOptionsForApp(b.allocator, app)) |nsc_opts| {
+        objects.append(b.allocator, zigNscObject(b, app, nsc_opts, arm_target, app_globals.configuration.zig_optimize)) catch @panic("OOM");
+    }
     for (app_sources.items) |source| {
         const compile = b.addSystemCommand(&.{tools.gcc});
         compile.addArgs(&arm_cpu_flags);
@@ -928,6 +931,32 @@ fn zigBootObject(
     module.addOptions("boot_options", options);
     const object = b.addObject(.{
         .name = b.fmt("{s}_{s}", .{ app.name, std.fs.path.stem(unit) }),
+        .root_module = module,
+    });
+    return object.getEmittedBin();
+}
+
+fn zigNscObject(
+    b: *std.Build,
+    app: CrossApp,
+    nsc_opts: cross_sources.NscOptions,
+    target: std.Build.ResolvedTarget,
+    optimize: std.lang.OptimizeMode,
+) std.Build.LazyPath {
+    const module = b.createModule(.{
+        .root_source_file = b.path("libs/ra8_nsc/src/root.zig"),
+        .target = target,
+        .optimize = optimize,
+        .unwind_tables = .none,
+    });
+    const options = b.addOptions();
+    options.addOption(bool, "trust_zone", nsc_opts.trust_zone);
+    options.addOption(bool, "app_uart_log", nsc_opts.app_uart_log);
+    options.addOption(bool, "has_ek_ra8d2_panel", nsc_opts.has_ek_ra8d2_panel);
+    options.addOption([]const []const u8, "modules", nsc_opts.modules);
+    module.addOptions("nsc_options", options);
+    const object = b.addObject(.{
+        .name = b.fmt("{s}_ra8_nsc", .{app.name}),
         .root_module = module,
     });
     return object.getEmittedBin();
