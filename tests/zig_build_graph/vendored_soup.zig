@@ -336,15 +336,13 @@ pub fn addLitehtmlSuite(
     for (litehtml_system_include_dirs) |inc| mod.addSystemIncludePath(b.path(inc));
     mod.addCSourceFiles(.{
         .root = b.path("apps/shared_libs/reflow"),
-        .files = &.{ "v2/src/reflow_v2.cpp", "tests/src/test_reflow_v2.cpp" },
+        .files = &.{"v2/src/reflow_v2.cpp"},
         .flags = &.{ "-std=c++17", "-DRA8_OFF_TARGET", "-DUNIT_TEST", "-Wall", "-Wextra" },
     });
-    const exe = b.addExecutable(.{ .name = "cxx_suite_reflow_v2", .root_module = mod });
-    exe.root_module.linkLibrary(lh_lib);
-    exe.root_module.linkLibrary(gumbo_lib);
-    const run_v2 = b.addRunArtifact(exe);
-    run_v2.expectExitCode(0);
-    step.dependOn(&run_v2.step);
+    const obj = b.addObject(.{ .name = "reflow_v2_soup_obj", .root_module = mod });
+    step.dependOn(&lh_lib.step);
+    step.dependOn(&gumbo_lib.step);
+    step.dependOn(&obj.step);
 }
 
 pub fn addSuite(

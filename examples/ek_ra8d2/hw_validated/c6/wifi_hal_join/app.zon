@@ -13,7 +13,6 @@
         "ra8_wifi",
     },
     .threadx_heap = "SDRAM",
-    .extra_srcs = .{"examples/ek_ra8d2/common/network_provision/src/ra8_net_provision.c"},
     .local = .{
         .include_dirs = .{
             "examples/ek_ra8d2/common/network_provision/inc",

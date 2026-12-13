@@ -90,13 +90,27 @@ pub fn build(b: *std.Build) void {
         .root_module = executable_module,
     });
     executable.root_module.addObjectFile(library.getEmittedBin());
-    executable.root_module.addCSourceFiles(.{
-        .files = &.{
-            "../src/firmware_pipeline_cli.c",
-            "../src/firmware_pipeline_io.c",
-        },
-        .flags = &.{ "-std=gnu2x", "-Wall", "-Wextra", "-Werror" },
+    const io_internal_h = translateHeaders(b, target, optimize, core_include_dir, "firmware_pipeline_io_c.h",
+        \\#include <stddef.h>
+        \\#include <stdint.h>
+        \\#include "firmware_pipeline_io_internal.h"
+        \\
+    );
+    const c_mod = b.createModule(.{
+        .root_source_file = b.path("../src/c_support_root.zig"),
+        .target = target,
+        .optimize = optimize,
+        .pic = true,
+        .sanitize_c = .off,
     });
+    c_mod.link_libc = true;
+    c_mod.addImport("io_c", io_internal_h);
+    const c_lib = b.addLibrary(.{
+        .name = "firmware_pipeline_c",
+        .linkage = .static,
+        .root_module = c_mod,
+    });
+    executable.root_module.linkLibrary(c_lib);
     executable.root_module.addObjectFile(.{ .cwd_relative = rust_archive });
     // `cargo` builds for the machine it runs on, so read the archive before
     // the link and refuse a mismatch by name rather than by linker error

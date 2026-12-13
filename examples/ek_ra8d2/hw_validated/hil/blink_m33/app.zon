@@ -1,7 +1,7 @@
 .{
     .name = "blink_m33",
     .description = "Cortex-M33 secondary-core LED blink template (M85 releases M33) for RA8D2",
-    .aux_srcs = .{"src/cpu1_main.c"},
+    .aux_srcs = .{"src/cpu1_main.zig"},
     .cpu1_image = true,
     .cpu1 = .{
         .entry_source = "src/cpu1_main.c",

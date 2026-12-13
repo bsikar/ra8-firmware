@@ -41,12 +41,19 @@ fn containsStr(haystack: []const []const u8, needle: []const u8) bool {
     return false;
 }
 
+fn containsZigSrc(haystack: anytype, needle: []const u8) bool {
+    for (haystack) |item| {
+        if (std.mem.eql(u8, item.path, needle)) return true;
+    }
+    return false;
+}
+
 test "RA8FW-1470: threadx and threadx_ns match cmake/threadx*.cmake project sources and includes" {
     _ = cpu1_tx;
     try std.testing.expect(std.mem.indexOf(u8, cmake_threadx, "fw_os_threadx.c") != null);
     try std.testing.expect(std.mem.indexOf(u8, cmake_threadx_ns, "fw_os_threadx.c") != null);
-    try std.testing.expect(containsStr(mw.threadx.project_sources, "port/threadx/src/fw_os_threadx.c"));
-    try std.testing.expect(containsStr(mw.threadx_ns.project_sources, "port/threadx/src/fw_os_threadx.c"));
+    try std.testing.expect(containsZigSrc(mw.threadx.zig_sources, "port/threadx/src/fw_os_threadx.zig"));
+    try std.testing.expect(containsZigSrc(mw.threadx_ns.zig_sources, "port/threadx/src/fw_os_threadx.zig"));
     try std.testing.expect(containsStr(mw.threadx.public_include_dirs, "libs/if/inc"));
     try std.testing.expect(containsStr(mw.threadx_ns.public_include_dirs, "libs/if/inc"));
     try std.testing.expect(containsStr(mw.threadx.public_defines, "-DTX_INCLUDE_USER_DEFINE_FILE"));
@@ -61,7 +68,7 @@ test "RA8FW-1471: netxduo matches cmake/netxduo.cmake core-only compile and nx_s
     try std.testing.expect(!containsStr(mw.netxduo.soup_c_dirs, "pkg:netxduo/crypto_libraries/src"));
     try std.testing.expect(containsStr(mw.netxduo.public_system_include_dirs, "pkg:netxduo/nx_secure/inc"));
     try std.testing.expect(containsStr(mw.netxduo.public_system_include_dirs, "pkg:netxduo/crypto_libraries/inc"));
-    try std.testing.expect(containsStr(mw.netxduo.app_sources, "port/netxduo/src/nx_ether_driver_ra8_eth.c"));
+    try std.testing.expect(containsStr(mw.netxduo.app_sources, "port/netxduo/src/nx_ether_driver_ra8_eth.zig"));
 }
 
 test "RA8FW-1472: usbx matches cmake/usbx.cmake defines, device classes, and host-stack exclusions" {
@@ -69,8 +76,8 @@ test "RA8FW-1472: usbx matches cmake/usbx.cmake defines, device classes, and hos
     try std.testing.expect(containsStr(mw.usbx.public_defines, "-DUX_DEVICE_SIDE_ONLY"));
     try std.testing.expect(containsStr(mw.usbx.public_defines, "-DUX_MAX_SLAVE_LUN=2"));
     try std.testing.expect(containsStr(mw.usbx.public_defines, "-DUX_SLAVE_REQUEST_DATA_MAX_LENGTH=4096"));
-    try std.testing.expectEqual(@as(usize, 9), mw.usbx.app_sources.len);
-    try std.testing.expect(containsStr(mw.usbx.app_sources, "port/usbx/src/ux_device_class_storage_inquiry.c"));
+    try std.testing.expectEqual(@as(usize, 2), mw.usbx.app_sources.len);
+    try std.testing.expect(containsStr(mw.usbx.app_sources, "port/usbx/src/ux_device_class_storage_inquiry.zig"));
 }
 
 test "RA8FW-1473: levelx and levelx_standalone match cmake/levelx*.cmake" {
@@ -80,7 +87,7 @@ test "RA8FW-1473: levelx and levelx_standalone match cmake/levelx*.cmake" {
     try std.testing.expectEqual(@as(usize, 0), mw.levelx_standalone.requires.len);
     try std.testing.expect(containsStr(mw.levelx_standalone.public_defines, "-DLX_STANDALONE_ENABLE"));
     try std.testing.expectEqual(@as(usize, 0), mw.levelx.public_defines.len);
-    try std.testing.expect(containsStr(mw.levelx.app_sources, "port/levelx/src/lx_nor_driver_ra8_xspi.c"));
+    try std.testing.expect(containsZigSrc(mw.levelx.zig_sources, "port/levelx/src/lx_nor_driver_ra8_xspi.zig"));
 }
 
 test "RA8FW-1474: nimble matches cmake/nimble.cmake defines, flags, force-include, and exclusions" {
@@ -91,7 +98,8 @@ test "RA8FW-1474: nimble matches cmake/nimble.cmake defines, flags, force-includ
     try std.testing.expect(containsStr(mw.nimble.soup_compile_options, "-ffreestanding"));
     try std.testing.expect(containsStr(mw.nimble.soup_compile_options, "-DNDEBUG"));
     try std.testing.expect(containsStr(mw.nimble.soup_force_includes, "port/nimble/inc/nimble_port_alloc.h"));
-    try std.testing.expectEqual(@as(usize, 3), mw.nimble.app_sources.len);
+    try std.testing.expectEqual(@as(usize, 0), mw.nimble.app_sources.len);
+    try std.testing.expectEqual(@as(usize, 3), mw.nimble.zig_sources.len);
 }
 
 test "RA8FW-1475: mbedtls and tf_psa_crypto helper match cmake/mbedtls.cmake and tf_psa_crypto.cmake" {
@@ -125,7 +133,8 @@ test "RA8FW-1477: esp_hosted + protobuf-c match cmake/esp_hosted.cmake" {
     try std.testing.expect(std.mem.indexOf(u8, cmake_esp_hosted, "esp_hosted_rpc.pb-c.c") != null);
     try std.testing.expect(std.mem.indexOf(u8, cmake_esp_hosted, "calloc=hosted_calloc") != null);
     try std.testing.expectEqual(@as(usize, 8), mw.esp_hosted.soup_c_sources.len);
-    try std.testing.expectEqual(@as(usize, 13), mw.esp_hosted.app_sources.len);
+    try std.testing.expectEqual(@as(usize, 0), mw.esp_hosted.app_sources.len);
+    try std.testing.expectEqual(@as(usize, 13), mw.esp_hosted.zig_sources.len);
     try std.testing.expect(containsStr(mw.esp_hosted.private_defines, "-Dcalloc=hosted_calloc"));
     try std.testing.expect(containsStr(mw.esp_hosted.zig_libraries, "ra8_io"));
     try std.testing.expectEqual(@as(usize, 0), mw.esp_hosted.soup_compile_options.len);

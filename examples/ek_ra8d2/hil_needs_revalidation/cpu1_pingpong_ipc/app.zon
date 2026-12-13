@@ -4,7 +4,7 @@
     .libs = .{"ra8_tz_secure_boot"},
     .mram_length = "512K",
     .no_nsc = true,
-    .aux_srcs = .{"src/cpu1_main.c"},
+    .aux_srcs = .{"src/cpu1_main.zig"},
     .cpu1_image = true,
     .ns_inline_image = true,
     .trust_zone = true,

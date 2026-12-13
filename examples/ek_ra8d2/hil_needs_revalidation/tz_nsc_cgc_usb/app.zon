@@ -6,9 +6,9 @@
     .boot_profile = "ns_usb_handoff",
     .nsc_srcs = .{"ra8_nsc_cgc.c"},
     .aux_srcs = .{
-        "src/ns_main.c",
-        "src/ns_usb.c",
-        "src/ns_usb_host.c",
+        "src/ns_main.zig",
+        "src/ns_usb.zig",
+        "src/ns_usb_host.zig",
     },
     .trust_zone = true,
     .cgc_before_tz = true,

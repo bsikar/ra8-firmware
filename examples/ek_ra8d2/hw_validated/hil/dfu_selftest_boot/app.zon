@@ -1,12 +1,9 @@
 .{
     .name = "dfu_selftest_boot",
-    .board = "ek_ra8d2",
     .stack_bytes = 4000,
+    .zig_main = "src/main.zig",
     .description = "USB self-loop A: HS host DFU-programs the inactive MRAM slot, verifies",
-    .uses = .{
-        "threadx",
-        "usbx",
-    },
+    .uses = .{ "threadx", "usbx" },
     .libs = .{
         "ra8_dfu_device",
         "ra8_dfu",
@@ -20,9 +17,6 @@
         .include_dirs = .{
             "libs/ra8_psa_crypto/inc",
             "libs/ra8_dfu/inc",
-        },
-        .extra_sources = .{
-            "examples/ek_ra8d2/hw_validated/hil/dfu_bootloader/src/psa_verify_rng.c",
         },
         .vendored = .{
             .name = "tfpsa_dfu_selftest",

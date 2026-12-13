@@ -20,6 +20,7 @@ const std = @import("std");
 const app_local = @import("app_local.zig");
 const arm_flags = @import("arm_flags.zig");
 const app_zig_source = @import("app_zig_source.zig");
+const cross_image_zig = @import("cross_image_zig.zig");
 const build_type = @import("build_type.zig");
 const cpu1_image = @import("cpu1_image.zig");
 const cpu1_threadx = @import("cpu1_threadx.zig");
@@ -708,16 +709,16 @@ pub fn addCrossAppWithExtra(
     var objects: std.ArrayList(std.Build.LazyPath) = .empty;
     // A Zig main goes first, where main.c would (RA8FW-408).
     if (app.zig_main) |root| {
-        objects.append(b.allocator, zigMain(b, app, root, arm_target, app_globals.configuration.zig_optimize)) catch @panic("OOM");
+        objects.append(b.allocator, cross_image_zig.zigMain(b, app, root, arm_target, app_globals.configuration.zig_optimize)) catch @panic("OOM");
     }
     // Board boot units written in Zig, each its own object where the C one
     // would sit (RA8FW-616): a strong handler has to beat the vector table's
     // weak alias, which an archive member cannot.
     for (cross_sources.crossBootZigUnits(b, app)) |unit| {
-        objects.append(b.allocator, zigBootObject(b, app, unit, arm_target, app_globals.configuration.zig_optimize)) catch @panic("OOM");
+        objects.append(b.allocator, cross_image_zig.zigBootObject(b, app, unit, arm_target, app_globals.configuration.zig_optimize)) catch @panic("OOM");
     }
     if (cross_sources.nscOptionsForApp(b.allocator, app)) |nsc_opts| {
-        objects.append(b.allocator, zigNscObject(b, app, nsc_opts, arm_target, app_globals.configuration.zig_optimize)) catch @panic("OOM");
+        objects.append(b.allocator, cross_image_zig.zigNscObject(b, app, nsc_opts, arm_target, app_globals.configuration.zig_optimize)) catch @panic("OOM");
     }
     var zig_app_defs: std.ArrayList([]const u8) = .empty;
     zig_app_defs.appendSlice(b.allocator, global_defines) catch @panic("OOM");
@@ -728,7 +729,7 @@ pub fn addCrossAppWithExtra(
     if (app.local.ns_memory_map) zig_app_defs.appendSlice(b.allocator, ns_memory_map_defines) catch @panic("OOM");
 
     for (app.local.zig_objects) |zig_rel| {
-        objects.append(b.allocator, zigMain(b, app, zig_rel, arm_target, app_globals.configuration.zig_optimize)) catch @panic("OOM");
+        objects.append(b.allocator, cross_image_zig.zigMain(b, app, zig_rel, arm_target, app_globals.configuration.zig_optimize)) catch @panic("OOM");
     }
     const baked_font_c: ?std.Build.LazyPath = if (app.local.baked_font) app_local.addLiterataLatin1C(b) else null;
     const total_units = app_sources.items.len + @as(usize, if (baked_font_c != null) 1 else 0);
@@ -961,95 +962,5 @@ pub fn addCrossAppWithExtra(
 
     // The size report CMake prints as a post-build command.
     zigcc_toolchain.reportSize(b, tools.zigcc, tools.size, arm_step, elf);
-}
-
-/// The app's Zig main as one relocatable M85 object. Unwind tables off, as
-/// in ra8_core's archive: an .ARM.exidx entry names __aeabi_unwind_cpp_pr0,
-/// which the app's link does not resolve.
-fn zigMain(
-    b: *std.Build,
-    app: CrossApp,
-    root: []const u8,
-    target: std.Build.ResolvedTarget,
-    optimize: std.lang.OptimizeMode,
-) std.Build.LazyPath {
-    const module = b.createModule(.{
-        .root_source_file = b.path(b.pathJoin(&.{ app.dir, root })),
-        .target = target,
-        .optimize = optimize,
-        .unwind_tables = .none,
-    });
-    // Generated Zig and library package modules sit outside the app's src/,
-    // so they arrive by name.
-    for (app.zig_main_imports) |import| {
-        const imp_mod = if (import.dep) |dep_name|
-            b.dependency(dep_name, .{}).module(import.module.?)
-        else
-            b.createModule(.{
-                .root_source_file = b.path(import.path.?),
-                .target = target,
-                .optimize = optimize,
-                .unwind_tables = .none,
-            });
-        module.addImport(import.name, imp_mod);
-    }
-    const object = b.addObject(.{
-        .name = b.fmt("{s}_main", .{app.name}),
-        .root_module = module,
-    });
-    return object.getEmittedBin();
-}
-
-fn zigBootObject(
-    b: *std.Build,
-    app: CrossApp,
-    unit: []const u8,
-    target: std.Build.ResolvedTarget,
-    optimize: std.lang.OptimizeMode,
-) std.Build.LazyPath {
-    const module = b.createModule(.{
-        .root_source_file = b.path(unit),
-        .target = target,
-        .optimize = optimize,
-        .unwind_tables = .none,
-    });
-    const options = b.addOptions();
-    const values = cross_sources.bootOptions(app);
-    const boot = @typeInfo(cross_sources.BootOptions).@"struct";
-    inline for (boot.field_names, boot.field_types) |name, field_type| {
-        options.addOption(field_type, name, @field(values, name));
-    }
-    module.addOptions("boot_options", options);
-    const object = b.addObject(.{
-        .name = b.fmt("{s}_{s}", .{ app.name, std.fs.path.stem(unit) }),
-        .root_module = module,
-    });
-    return object.getEmittedBin();
-}
-
-fn zigNscObject(
-    b: *std.Build,
-    app: CrossApp,
-    nsc_opts: cross_sources.NscOptions,
-    target: std.Build.ResolvedTarget,
-    optimize: std.lang.OptimizeMode,
-) std.Build.LazyPath {
-    const module = b.createModule(.{
-        .root_source_file = b.path("libs/ra8_nsc/src/root.zig"),
-        .target = target,
-        .optimize = optimize,
-        .unwind_tables = .none,
-    });
-    const options = b.addOptions();
-    options.addOption(bool, "trust_zone", nsc_opts.trust_zone);
-    options.addOption(bool, "app_uart_log", nsc_opts.app_uart_log);
-    options.addOption(bool, "has_ek_ra8d2_panel", nsc_opts.has_ek_ra8d2_panel);
-    options.addOption([]const []const u8, "modules", nsc_opts.modules);
-    module.addOptions("nsc_options", options);
-    const object = b.addObject(.{
-        .name = b.fmt("{s}_ra8_nsc", .{app.name}),
-        .root_module = module,
-    });
-    return object.getEmittedBin();
 }
 

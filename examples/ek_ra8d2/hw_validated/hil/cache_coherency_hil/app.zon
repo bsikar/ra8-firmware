@@ -1,7 +1,7 @@
 .{
     .name = "cache_coherency_hil",
     .description = "M85<->M33 cache-coherency HIL validator (D-cache ON, non-cacheable shared SRAM) for RA8D2",
-    .aux_srcs = .{"src/cpu1_main.c"},
+    .aux_srcs = .{"src/cpu1_main.zig"},
     .cpu1_image = true,
     .cache_mpu = true,
     .cpu1 = .{
