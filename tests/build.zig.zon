@@ -143,6 +143,7 @@
         "wireless",
         "usb",
         "graphics",
+        "hal",
         "zig_host",
     },
 }
