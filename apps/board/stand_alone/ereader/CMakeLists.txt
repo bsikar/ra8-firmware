@@ -532,9 +532,6 @@ ra8_add_cpu1_image(
 )
 
 if(TARGET ra8d2-ereader_cpu1.elf)
-  ra8_cpu1_add_first_party_sources(
-    ra8d2-ereader_cpu1.elf ${RA8_REPO_ROOT}/libs/ra8_hal/src/ra8_ipc.c
-  )
   target_compile_definitions(
     ra8d2-ereader_cpu1.elf PRIVATE RA8_BUILD_FOR_CPU1 RA8_LOG_LEVEL=0
   )
@@ -543,4 +540,11 @@ if(TARGET ra8d2-ereader_cpu1.elf)
       TARGET ra8d2-ereader_cpu1.elf LIB ra8_hal CPU cortex_m33 FLOAT hard
     )
   endif()
+  ra8_zig_archive_for_cpu(
+    _ereader_c1_core
+    LIB ra8_core
+    CPU cortex_m33
+    FLOAT hard
+  )
+  target_link_libraries(ra8d2-ereader_cpu1.elf PRIVATE "${_ereader_c1_core}")
 endif()

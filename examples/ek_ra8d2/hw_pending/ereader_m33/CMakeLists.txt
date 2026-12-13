@@ -89,9 +89,11 @@ if(TARGET ereader_m33_cpu1.elf)
   # not silenced: the unused s_tag went away when the compiled-out ra8_log
   # macros started using their arguments, and the channel-regs cast no longer
   # casts a call expression (-Wbad-function-cast).
-  ra8_cpu1_add_first_party_sources(
-    ereader_m33_cpu1.elf
-    ${RA8_REPO_ROOT}/libs/ra8_hal/src/ra8_ipc.c
+  ra8_link_zig_library_for_cpu(
+    TARGET ereader_m33_cpu1.elf
+    LIB ra8_hal
+    CPU cortex_m33
+    FLOAT hard
   )
   # g_gfx_text_state, the promoted helpers, the public entry points
   # (ra8_gfx_text_out included) and the ra8_gfx_font_8x16 descriptor all live
