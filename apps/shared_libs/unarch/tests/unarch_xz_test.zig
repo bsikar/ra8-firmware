@@ -111,8 +111,8 @@ test "xz io: flat-memory read seam clamps" {
 
 test "xz: magic probe" {
     try testing.expect(!c.unarch_xz_magic(null, 6));
-    try testing.expect(!c.unarch_xz_magic(&c.k_fx_xz_crc32, 5));
-    try testing.expect(c.unarch_xz_magic(&c.k_fx_xz_crc32, c.k_fx_xz_crc32.len));
+    try testing.expect(!c.unarch_xz_magic(c.k_fx_xz_crc32, 5));
+    try testing.expect(c.unarch_xz_magic(c.k_fx_xz_crc32, c.k_fx_xz_crc32_len));
     const junk = [_]u8{ 0x50, 0x4B, 0x03, 0x04, 0x00, 0x00 };
     try testing.expect(!c.unarch_xz_magic(&junk, junk.len));
 }
@@ -182,7 +182,7 @@ test "xz: session guards" {
 
 test "xz: unwrap argument guards" {
     var got: usize = 1;
-    var mem: c.unarch_mem_t = .{ .base = &c.k_fx_xz_crc32, .len = c.k_fx_xz_crc32.len };
+    var mem: c.unarch_mem_t = .{ .base = c.k_fx_xz_crc32, .len = c.k_fx_xz_crc32_len };
     try testing.expectEqual(
         @as(c.ra8_err_t, c.k_ra8_err_null_ptr),
         c.unarch_xz_unwrap(null, &mem, 8, &s_arena, 8, &s_scratch, 8, null, &got),
@@ -207,7 +207,7 @@ test "xz: unwrap argument guards" {
         c.unarch_xz_unwrap(
             c.unarch_mem_read,
             &mem,
-            @intCast(c.k_fx_xz_crc32.len),
+            @intCast(c.k_fx_xz_crc32_len),
             &s_arena,
             0,
             &s_scratch,
@@ -221,7 +221,7 @@ test "xz: unwrap argument guards" {
     bad.max_ratio = 0;
     try testing.expectEqual(
         @as(c.ra8_err_t, c.k_ra8_err_invalid_arg),
-        txUnwrap(&c.k_fx_xz_crc32, &bad, &got),
+        txUnwrap(c.k_fx_xz_crc32[0..c.k_fx_xz_crc32_len], &bad, &got),
     );
 
     try testing.expectEqual(
@@ -229,7 +229,7 @@ test "xz: unwrap argument guards" {
         c.unarch_xz_unwrap(
             c.unarch_mem_read,
             &mem,
-            @intCast(c.k_fx_xz_crc32.len),
+            @intCast(c.k_fx_xz_crc32_len),
             &s_arena,
             s_arena.len,
             &s_scratch,
@@ -242,13 +242,13 @@ test "xz: unwrap argument guards" {
 
 test "xz: honest CRC64 + CRC32 streams decode" {
     var got: usize = 0;
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), txUnwrap(&c.k_fx_xz_crc64_4k, null, &got));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), txUnwrap(c.k_fx_xz_crc64_4k[0..c.k_fx_xz_crc64_4k_len], null, &got));
     try testing.expectEqual(k_tx_payload_4k, got);
     txLcgFill(s_expect[0..k_tx_payload_4k]);
     try testing.expectEqualSlices(u8, s_expect[0..k_tx_payload_4k], s_arena[0..k_tx_payload_4k]);
 
     got = 0;
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), txUnwrap(&c.k_fx_xz_crc32, null, &got));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), txUnwrap(c.k_fx_xz_crc32[0..c.k_fx_xz_crc32_len], null, &got));
     const small_len = txSmallFill(&s_expect);
     try testing.expectEqual(small_len, got);
     try testing.expectEqualSlices(u8, s_expect[0..small_len], s_arena[0..small_len]);
@@ -261,14 +261,14 @@ fn txReadOverreport(ctx: ?*anyopaque, offset: u64, buf: ?*anyopaque, len: usize)
 }
 
 test "xz: over-reporting reader is clamped" {
-    var mem: c.unarch_mem_t = .{ .base = &c.k_fx_xz_crc32, .len = c.k_fx_xz_crc32.len };
+    var mem: c.unarch_mem_t = .{ .base = c.k_fx_xz_crc32, .len = c.k_fx_xz_crc32_len };
     var got: usize = 0;
     try testing.expectEqual(
         @as(c.ra8_err_t, c.k_ra8_ok),
         c.unarch_xz_unwrap(
             txReadOverreport,
             &mem,
-            @intCast(c.k_fx_xz_crc32.len),
+            @intCast(c.k_fx_xz_crc32_len),
             &s_arena,
             s_arena.len,
             &s_scratch,
@@ -282,21 +282,21 @@ test "xz: over-reporting reader is clamped" {
     try testing.expectEqualSlices(u8, s_expect[0..small_len], s_arena[0..small_len]);
 }
 
-var s_mut: [c.k_fx_xz_crc64_4k.len + k_tx_trailing]u8 = undefined;
+var s_mut: [8192]u8 = undefined;
 
 test "xz: hostile stream shapes rejected" {
     var got: usize = 1;
 
     try testing.expectEqual(
         @as(c.ra8_err_t, c.k_ra8_err_not_supported),
-        txUnwrap(&c.k_fx_xz_special.sha256, null, &got),
+        txUnwrap(c.k_fx_xz_sha256[0..c.k_fx_xz_sha256_len], null, &got),
     );
     try testing.expectEqual(@as(usize, 0), got);
 
     got = 1;
     try testing.expectEqual(
         @as(c.ra8_err_t, c.k_ra8_err_no_mem),
-        txUnwrap(&c.k_fx_xz_special.bigdict, null, &got),
+        txUnwrap(c.k_fx_xz_bigdict[0..c.k_fx_xz_bigdict_len], null, &got),
     );
     try testing.expectEqual(@as(usize, 0), got);
 
@@ -310,25 +310,25 @@ test "xz: hostile stream shapes rejected" {
     try testing.expectEqual(@as(usize, 0), got);
 
     got = 1;
-    @memcpy(s_mut[0..c.k_fx_xz_crc64_4k.len], &c.k_fx_xz_crc64_4k);
-    s_mut[c.k_fx_xz_crc64_4k.len / 2] ^= k_t_corrupt_mask;
+    @memcpy(s_mut[0..c.k_fx_xz_crc64_4k_len], c.k_fx_xz_crc64_4k[0..c.k_fx_xz_crc64_4k_len]);
+    s_mut[c.k_fx_xz_crc64_4k_len / 2] ^= k_t_corrupt_mask;
     try testing.expectEqual(
         @as(c.ra8_err_t, c.k_ra8_err_validation_failed),
-        txUnwrap(s_mut[0..c.k_fx_xz_crc64_4k.len], null, &got),
+        txUnwrap(s_mut[0..c.k_fx_xz_crc64_4k_len], null, &got),
     );
     try testing.expectEqual(@as(usize, 0), got);
 
     got = 1;
     try testing.expectEqual(
         @as(c.ra8_err_t, c.k_ra8_err_validation_failed),
-        txUnwrap(c.k_fx_xz_crc64_4k[0 .. c.k_fx_xz_crc64_4k.len - k_tx_truncate_by], null, &got),
+        txUnwrap(c.k_fx_xz_crc64_4k[0 .. c.k_fx_xz_crc64_4k_len - k_tx_truncate_by], null, &got),
     );
     try testing.expectEqual(@as(usize, 0), got);
 
     got = 1;
-    @memcpy(s_mut[0..c.k_fx_xz_crc64_4k.len], &c.k_fx_xz_crc64_4k);
-    @memset(s_mut[c.k_fx_xz_crc64_4k.len..][0..k_tx_trailing], k_tx_fill_trailing);
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_validation_failed), txUnwrap(&s_mut, null, &got));
+    @memcpy(s_mut[0..c.k_fx_xz_crc64_4k_len], c.k_fx_xz_crc64_4k[0..c.k_fx_xz_crc64_4k_len]);
+    @memset(s_mut[c.k_fx_xz_crc64_4k_len..][0..k_tx_trailing], k_tx_fill_trailing);
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_validation_failed), txUnwrap(s_mut[0 .. c.k_fx_xz_crc64_4k_len + k_tx_trailing], null, &got));
     try testing.expectEqual(@as(usize, 0), got);
 }
 
@@ -351,7 +351,7 @@ test "xz: policy bounds fire" {
 
     try testing.expectEqual(
         @as(c.ra8_err_t, c.k_ra8_err_decomp_ratio),
-        txUnwrap(&c.k_fx_xz_special.bomb_1m, null, &got),
+        txUnwrap(c.k_fx_xz_bomb_1m[0..c.k_fx_xz_bomb_1m_len], null, &got),
     );
     try testing.expectEqual(@as(usize, 0), got);
 
@@ -360,7 +360,7 @@ test "xz: policy bounds fire" {
     lim.max_output_bytes = k_tx_small_out;
     try testing.expectEqual(
         @as(c.ra8_err_t, c.k_ra8_err_decomp_output_cap),
-        txUnwrap(&c.k_fx_xz_crc64_4k, &lim, &got),
+        txUnwrap(c.k_fx_xz_crc64_4k[0..c.k_fx_xz_crc64_4k_len], &lim, &got),
     );
     try testing.expectEqual(@as(usize, 0), got);
 
@@ -369,7 +369,7 @@ test "xz: policy bounds fire" {
     lim.max_iterations = 1;
     try testing.expectEqual(
         @as(c.ra8_err_t, c.k_ra8_err_decomp_iterations),
-        txUnwrap(&c.k_fx_xz_crc64_4k, &lim, &got),
+        txUnwrap(c.k_fx_xz_crc64_4k[0..c.k_fx_xz_crc64_4k_len], &lim, &got),
     );
     try testing.expectEqual(@as(usize, 0), got);
 

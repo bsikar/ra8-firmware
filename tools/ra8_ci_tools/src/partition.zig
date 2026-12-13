@@ -50,7 +50,8 @@ fn findApps(alloc: std.mem.Allocator, io: std.Io, repo_root: []const u8, include
         if (!is_cmake and !is_rust) continue;
         if (is_cmake) {
             const c_main = try std.fs.path.join(alloc, &.{ app_dir, "src/main.c" });
-            if (!fs_util.fileExists(io, c_main)) continue;
+            const zig_main = try std.fs.path.join(alloc, &.{ app_dir, "src/main.zig" });
+            if (!fs_util.fileExists(io, c_main) and !fs_util.fileExists(io, zig_main)) continue;
         } else {
             const lib_rs = try std.fs.path.join(alloc, &.{ app_dir, "src/lib.rs" });
             if (!fs_util.fileExists(io, lib_rs)) continue;
@@ -76,7 +77,8 @@ fn findApps(alloc: std.mem.Allocator, io: std.Io, repo_root: []const u8, include
         if (!std.mem.eql(u8, std.fs.path.basename(f), "CMakeLists.txt")) continue;
         const app_dir = std.fs.path.dirname(f) orelse continue;
         const c_main = try std.fs.path.join(alloc, &.{ app_dir, "src/main.c" });
-        if (!fs_util.fileExists(io, c_main)) continue;
+        const zig_main = try std.fs.path.join(alloc, &.{ app_dir, "src/main.zig" });
+        if (!fs_util.fileExists(io, c_main) and !fs_util.fileExists(io, zig_main)) continue;
         const leaf = std.fs.path.basename(app_dir);
         const name = if (std.mem.eql(u8, leaf, "ereader")) "ra8d2-ereader" else leaf;
         const rel_dir = std.mem.trimStart(u8, app_dir[repo_root.len..], "/");

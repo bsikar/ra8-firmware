@@ -124,15 +124,6 @@ if(NOT TARGET ra8_zig::ra8_mem)
   )
 endif()
 
-set(ALPHABET_SOUP_PORT_SRC
-    ${ALPHABET_SOUP_REPO_ROOT}/port/posix/src/fw_if_fs_posix.c
-    ${ALPHABET_SOUP_REPO_ROOT}/port/posix/src/fw_if_fs_posix_bind.c
-    ${ALPHABET_SOUP_REPO_ROOT}/port/posix/src/fw_if_fs_posix_common.c
-    ${ALPHABET_SOUP_REPO_ROOT}/port/posix/src/fw_if_fs_posix_stream.c
-    ${ALPHABET_SOUP_REPO_ROOT}/port/posix/src/ra8_host.c
-    ${ALPHABET_SOUP_REPO_ROOT}/port/posix/src/ra8_io_stream_posix.c
-)
-
 # ---------------------------------------------------------------------------
 # Application Executable
 # ---------------------------------------------------------------------------
@@ -140,7 +131,7 @@ find_program(ZIG_EXECUTABLE NAMES zig REQUIRED)
 set(ALPHABET_SOUP_ZIG_PREFIX ${CMAKE_CURRENT_BINARY_DIR}/zig-out)
 set(ALPHABET_SOUP_CLI ${CMAKE_CURRENT_BINARY_DIR}/alphabet_soup)
 add_custom_target(
-  alphabet_soup ALL
+  alphabet_soup_cli ALL
   COMMAND ${ZIG_EXECUTABLE} build --prefix ${ALPHABET_SOUP_ZIG_PREFIX}
   COMMAND ${CMAKE_COMMAND} -E copy_if_different ${ALPHABET_SOUP_ZIG_PREFIX}/bin/alphabet_soup
           ${ALPHABET_SOUP_CLI}
@@ -158,37 +149,37 @@ add_test(NAME test_alphabet_soup COMMAND zig build test WORKING_DIRECTORY ${CMAK
 # deliberately cover every externally selectable path family: absolute and
 # relative success, argument/open/parse failures, and the bounded-file refusal.
 add_test(NAME test_alphabet_soup_cli_absolute
-         COMMAND alphabet_soup ${CMAKE_CURRENT_SOURCE_DIR}/resources/sample_5x5.txt
+         COMMAND ${ALPHABET_SOUP_CLI} ${CMAKE_CURRENT_SOURCE_DIR}/resources/sample_5x5.txt
 )
-add_test(NAME test_alphabet_soup_cli_relative COMMAND alphabet_soup sample_3x3.txt)
+add_test(NAME test_alphabet_soup_cli_relative COMMAND ${ALPHABET_SOUP_CLI} sample_3x3.txt)
 set_tests_properties(
   test_alphabet_soup_cli_relative PROPERTIES WORKING_DIRECTORY
                                              ${CMAKE_CURRENT_SOURCE_DIR}/resources
 )
 
-add_test(NAME test_alphabet_soup_cli_usage COMMAND alphabet_soup)
-add_test(NAME test_alphabet_soup_cli_empty_path COMMAND alphabet_soup "")
-add_test(NAME test_alphabet_soup_cli_missing COMMAND alphabet_soup does-not-exist.txt)
-add_test(NAME test_alphabet_soup_cli_root COMMAND alphabet_soup /)
-add_test(NAME test_alphabet_soup_cli_empty_file COMMAND alphabet_soup /dev/null)
+add_test(NAME test_alphabet_soup_cli_usage COMMAND ${ALPHABET_SOUP_CLI})
+add_test(NAME test_alphabet_soup_cli_empty_path COMMAND ${ALPHABET_SOUP_CLI} "")
+add_test(NAME test_alphabet_soup_cli_missing COMMAND ${ALPHABET_SOUP_CLI} does-not-exist.txt)
+add_test(NAME test_alphabet_soup_cli_root COMMAND ${ALPHABET_SOUP_CLI} /)
+add_test(NAME test_alphabet_soup_cli_empty_file COMMAND ${ALPHABET_SOUP_CLI} /dev/null)
 string(REPEAT "A" 65535 _alphabet_soup_oversize_fixture)
 file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/alphabet_soup_oversize.txt
      "${_alphabet_soup_oversize_fixture}"
 )
 unset(_alphabet_soup_oversize_fixture)
 add_test(NAME test_alphabet_soup_cli_oversize
-         COMMAND alphabet_soup ${CMAKE_CURRENT_BINARY_DIR}/alphabet_soup_oversize.txt
+         COMMAND ${ALPHABET_SOUP_CLI} ${CMAKE_CURRENT_BINARY_DIR}/alphabet_soup_oversize.txt
 )
 add_test(NAME test_alphabet_soup_cli_malformed
-         COMMAND alphabet_soup ${CMAKE_CURRENT_SOURCE_DIR}/resources/malformed.txt
+         COMMAND ${ALPHABET_SOUP_CLI} ${CMAKE_CURRENT_SOURCE_DIR}/resources/malformed.txt
 )
 string(REPEAT "a" 512 _alphabet_soup_long_path)
-add_test(NAME test_alphabet_soup_cli_long_path COMMAND alphabet_soup ${_alphabet_soup_long_path})
+add_test(NAME test_alphabet_soup_cli_long_path COMMAND ${ALPHABET_SOUP_CLI} ${_alphabet_soup_long_path})
 unset(_alphabet_soup_long_path)
-add_test(NAME test_alphabet_soup_cli_missing_parent COMMAND alphabet_soup
+add_test(NAME test_alphabet_soup_cli_missing_parent COMMAND ${ALPHABET_SOUP_CLI}
                                                             /ra8-alphabet-soup-missing/file.txt
 )
-add_test(NAME test_alphabet_soup_cli_read_error COMMAND alphabet_soup /proc/self/mem)
+add_test(NAME test_alphabet_soup_cli_read_error COMMAND ${ALPHABET_SOUP_CLI} /proc/self/mem)
 add_test(NAME test_alphabet_soup_cli_closed_stdout
          COMMAND /bin/sh -c "exec 1>&-; '${ALPHABET_SOUP_CLI}'"
 )
