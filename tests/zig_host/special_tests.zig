@@ -156,16 +156,6 @@ pub fn wireCoreCryptoNpuStorage(b: *std.Build, ctx: SpecialContext) usize {
 
 fn wireNpuCSuites(b: *std.Build, ctx: SpecialContext) usize {
     var count: usize = 0;
-    const npu_flags = &[_][]const u8{
-        "-std=gnu23",
-        "-DRA8_OFF_TARGET",
-        "-DUNIT_TEST",
-        "-DRA8_DEVICE_RA8P1",
-        "-Wall",
-        "-Wextra",
-        "-Werror",
-    };
-
     const translate_c_dep = b.dependency("translate_c", .{});
     const wf_npu = b.addWriteFiles();
 
