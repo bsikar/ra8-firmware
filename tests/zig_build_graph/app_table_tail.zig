@@ -365,6 +365,7 @@ pub const apps = [_]CrossApp{
         .stack_bytes = 8192,
         .uses = &.{ "threadx", "esp_hosted" },
         .threadx_heap = "SDRAM",
+        .zig_main = "src/main.zig",
     },
     .{
         // BLE HCI over ESP32-C6 SPI via ra8_ble and ble_hci_c6link.
@@ -377,6 +378,7 @@ pub const apps = [_]CrossApp{
         .stack_bytes = 8192,
         .uses = &.{ "threadx", "esp_hosted" },
         .threadx_heap = "SDRAM",
+        .zig_main = "src/main.zig",
         .extra_srcs = &.{"port/nimble/src/ble_hci_c6link.c"},
         .local = .{
             .include_dirs = &.{"port/nimble/inc"},
@@ -393,6 +395,7 @@ pub const apps = [_]CrossApp{
         .stack_bytes = 8192,
         .uses = &.{ "threadx", "netxduo", "esp_hosted" },
         .threadx_heap = "SDRAM",
+        .zig_main = "src/main.zig",
         .extra_srcs = &.{"examples/ek_ra8d2/common/network_provision/src/ra8_net_provision.c"},
         .local = .{
             .include_dirs = &.{
@@ -437,6 +440,7 @@ pub const apps = [_]CrossApp{
         .stack_bytes = 8192,
         .uses = &.{ "threadx", "esp_hosted", "nimble" },
         .threadx_heap = "SDRAM",
+        .zig_main = "src/main.zig",
         .extra_srcs = &.{"port/nimble/src/ble_hci_c6link.c"},
     },
     .{
@@ -449,5 +453,6 @@ pub const apps = [_]CrossApp{
         .zig_libraries = &.{},
         .stack_bytes = 3072,
         .uses = &.{"tflite_micro"},
+        .zig_main = "src/main.zig",
     },
 };

@@ -583,6 +583,7 @@ pub const cross_apps = [_]CrossApp{
         .linker_script = "libs/ra8_board_ra8p1/ld/linker_script.ld",
         .libraries = &.{},
         .zig_libraries = &.{},
+        .zig_main = "src/main.zig",
     },
     .{
         // The ninth app, and the one that takes the last source-set keyword

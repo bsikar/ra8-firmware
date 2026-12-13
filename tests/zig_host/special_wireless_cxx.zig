@@ -99,6 +99,19 @@ fn addC6linkCSources(b: *std.Build, mod: *std.Build.Module) void {
     });
 }
 
+fn addExtraZigObject(b: *std.Build, mod: *std.Build.Module, ctx: special.SpecialContext, src: []const u8) void {
+    const zig_mod = b.createModule(.{
+        .root_source_file = b.path(src),
+        .target = ctx.target,
+        .optimize = .safe,
+        .pic = true,
+    });
+    mod.addObject(b.addObject(.{
+        .name = b.fmt("extra_zig_{s}", .{std.fs.path.stem(src)}),
+        .root_module = zig_mod,
+    }));
+}
+
 fn wireC6linkAndWifi(b: *std.Build, ctx: special.SpecialContext) usize {
     var count: usize = 0;
     const f = &paths.special_test_c_flags;
@@ -168,12 +181,12 @@ fn wireC6linkAndWifi(b: *std.Build, ctx: special.SpecialContext) usize {
         addC6linkIncludes(b, mod, ctx);
         mod.addIncludePath(b.path("../port/nimble/inc"));
         mod.addIncludePath(b.path("../examples/ek_ra8d2/hw_validated/c6/c6_ble_hci/inc"));
+        addExtraZigObject(b, mod, ctx, "../examples/ek_ra8d2/hw_validated/c6/c6_ble_hci/src/c6_ble_core.zig");
         addC6linkCSources(b, mod);
         mod.addCSourceFiles(.{
             .root = b.path("."),
             .files = &.{
                 "wireless/src/test_app_c6_ble_hci.c",
-                "../examples/ek_ra8d2/hw_validated/c6/c6_ble_hci/src/c6_ble_core.c",
                 "../port/nimble/src/ble_hci_c6link.c",
                 "support/src/ra8_c6link_model_test.c",
                 "mocks/src/ra8_c6_model.c",
@@ -194,6 +207,7 @@ fn wireC6linkAndWifi(b: *std.Build, ctx: special.SpecialContext) usize {
             const mod = b.createModule(.{ .target = ctx.target, .optimize = ctx.c_optimize, .link_libc = true, .sanitize_c = .off });
             addC6linkIncludes(b, mod, ctx);
             mod.addIncludePath(b.path("../examples/ek_ra8d2/hw_validated/c6/c6_ble_nimble/inc"));
+            addExtraZigObject(b, mod, ctx, "../examples/ek_ra8d2/hw_validated/c6/c6_ble_nimble/src/c6_ble_nimble_core.zig");
             addNimbleIncludes(b, mod, nimble);
             addC6linkCSources(b, mod);
             mod.addCSourceFiles(.{
@@ -201,7 +215,6 @@ fn wireC6linkAndWifi(b: *std.Build, ctx: special.SpecialContext) usize {
                 .files = &.{
                     "wireless/src/test_app_c6_ble_nimble.c",
                     "wireless/src/nimble_npl_host.c",
-                    "../examples/ek_ra8d2/hw_validated/c6/c6_ble_nimble/src/c6_ble_nimble_core.c",
                     "../port/nimble/src/ble_hci_ra8_ble.c",
                     "../port/nimble/src/ble_hci_c6link.c",
                     "../port/nimble/src/nimble_port_alloc.c",
@@ -245,11 +258,11 @@ fn wireC6linkAndWifi(b: *std.Build, ctx: special.SpecialContext) usize {
         const mod = b.createModule(.{ .target = ctx.target, .optimize = ctx.c_optimize, .link_libc = true, .sanitize_c = .off });
         paths.addCommonIncludes(b, mod, ctx.bundle.esp_hosted);
         mod.addIncludePath(b.path(b.fmt("{s}/inc", .{app_dir})));
+        addExtraZigObject(b, mod, ctx, b.fmt("{s}/src/wifi_hal_core.zig", .{app_dir}));
         mod.addCSourceFiles(.{
             .root = b.path("."),
             .files = &.{
                 "mocks/src/test_app_wifi_hal_join.c",
-                b.fmt("{s}/src/wifi_hal_core.c", .{app_dir}),
             },
             .flags = f,
         });

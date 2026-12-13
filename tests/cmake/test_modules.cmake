@@ -43,7 +43,10 @@ function(ra8_test_module_for_source src_file out_var)
   else()
     set(_mod "ra8_tests_misc")
   endif()
-  set(${out_var} "${_mod}" PARENT_SCOPE)
+  set(${out_var}
+      "${_mod}"
+      PARENT_SCOPE
+  )
 endfunction()
 
 function(ra8_test_record_target_map logical_name actual_target)
@@ -51,16 +54,59 @@ function(ra8_test_record_target_map logical_name actual_target)
   set_property(GLOBAL PROPERTY "RA8_TEST_MAP_VAL_${logical_name}" "${actual_target}")
 endfunction()
 
+function(_ra8_test_zig_object src out_var)
+  if(NOT ZIG_EXECUTABLE)
+    find_program(ZIG_EXECUTABLE NAMES zig REQUIRED)
+  endif()
+  _ra8_zig_cache_dirs(_global_cache _local_cache)
+  get_filename_component(_stem "${src}" NAME_WE)
+  get_filename_component(_src_dir "${src}" DIRECTORY)
+  file(GLOB _src_deps CONFIGURE_DEPENDS "${_src_dir}/*.zig")
+  string(SHA256 _src_hash "${src}")
+  string(SUBSTRING "${_src_hash}" 0 8 _src_tag)
+  set(_obj_dir "${CMAKE_BINARY_DIR}/zig_test_objs")
+  set(_obj "${_obj_dir}/${_src_tag}_${_stem}.o")
+  get_property(_declared GLOBAL PROPERTY "ra8_test_zig_obj_${_src_tag}_${_stem}")
+  if(NOT _declared)
+    set_property(GLOBAL PROPERTY "ra8_test_zig_obj_${_src_tag}_${_stem}" ON)
+    file(MAKE_DIRECTORY "${_obj_dir}")
+    add_custom_command(
+      OUTPUT "${_obj}"
+      COMMAND
+        "${CMAKE_COMMAND}" -E env "ZIG_GLOBAL_CACHE_DIR=${_global_cache}" "${ZIG_EXECUTABLE}"
+        build-obj -fPIC -O ReleaseSafe -Mroot=${src} --cache-dir "${_local_cache}"
+        -femit-bin=${_obj}
+      DEPENDS ${_src_deps}
+      COMMENT "Compiling host test Zig unit ${_stem}.zig"
+      VERBATIM
+    )
+    set_source_files_properties("${_obj}" PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
+  endif()
+  set(${out_var}
+      "${_obj}"
+      PARENT_SCOPE
+  )
+endfunction()
+
 function(ra8_test_add_sources name)
+  set(_resolved_srcs "")
+  foreach(_s IN LISTS ARGN)
+    if(_s MATCHES "\.zig$")
+      _ra8_test_zig_object("${_s}" _zig_obj)
+      list(APPEND _resolved_srcs "${_zig_obj}")
+    else()
+      list(APPEND _resolved_srcs "${_s}")
+    endif()
+  endforeach()
   if(TARGET "${name}")
-    target_sources("${name}" PRIVATE ${ARGN})
+    target_sources("${name}" PRIVATE ${_resolved_srcs})
     return()
   endif()
   get_property(_mod GLOBAL PROPERTY "RA8_TEST_MOD_${name}")
   if(NOT _mod)
     return()
   endif()
-  foreach(_s IN LISTS ARGN)
+  foreach(_s IN LISTS _resolved_srcs)
     set_property(GLOBAL APPEND PROPERTY "RA8_MOD_${_mod}_EXTRA_SRCS" "${_s}")
   endforeach()
 endfunction()
@@ -144,10 +190,7 @@ function(ra8_finalize_test_modules)
           list(APPEND _defs_prop ${_tdefs})
         endif()
         set_source_files_properties(
-          "${_tsrc}"
-          PROPERTIES
-          COMPILE_DEFINITIONS "${_defs_prop}"
-          INCLUDE_DIRECTORIES "${_tincs}"
+          "${_tsrc}" PROPERTIES COMPILE_DEFINITIONS "${_defs_prop}" INCLUDE_DIRECTORIES "${_tincs}"
         )
 
         string(APPEND _decls "int ra8_test_entry_${_tname}(void);\n")
@@ -155,32 +198,31 @@ function(ra8_finalize_test_modules)
       endforeach()
 
       foreach(_esrc IN LISTS _extra_srcs)
+        if(_esrc MATCHES "\.o$")
+          continue()
+        endif()
         get_filename_component(_esrc_dir "${_esrc}" DIRECTORY)
         get_filename_component(_esrc_leaf "${_esrc_dir}" NAME)
         get_filename_component(_esrc_unit "${_esrc_dir}" DIRECTORY)
-        set(_eincs "${RA8_TEST_SHARED_INCLUDE_DIRS};${RA8_UNIT_TEST_COMMON_INCLUDE_DIRS};${_extra_incs}")
+        set(_eincs
+            "${RA8_TEST_SHARED_INCLUDE_DIRS};${RA8_UNIT_TEST_COMMON_INCLUDE_DIRS};${_extra_incs}"
+        )
         if(_esrc_leaf STREQUAL "src" AND IS_DIRECTORY "${_esrc_unit}/inc")
           list(APPEND _eincs "${_esrc_unit}/inc")
         endif()
         list(REMOVE_DUPLICATES _eincs)
-        set_source_files_properties(
-          "${_esrc}"
-          PROPERTIES
-          INCLUDE_DIRECTORIES "${_eincs}"
-        )
+        set_source_files_properties("${_esrc}" PROPERTIES INCLUDE_DIRECTORIES "${_eincs}")
       endforeach()
 
       set(_gen_main "${CMAKE_CURRENT_BINARY_DIR}/gen/${_mod}_main.c")
       set(RA8_GEN_MOD "${_mod}")
       set(RA8_GEN_DECLS "${_decls}")
       set(RA8_GEN_ENTRIES "${_entries}")
-      configure_file(
-        "${CMAKE_CURRENT_SOURCE_DIR}/cmake/module_main.c.in"
-        "${_gen_main}"
-        @ONLY
-      )
+      configure_file("${CMAKE_CURRENT_SOURCE_DIR}/cmake/module_main.c.in" "${_gen_main}" @ONLY)
 
-      add_executable(${_mod} "${_gen_main}" ${_test_srcs} ${_extra_srcs} $<TARGET_OBJECTS:ra8_core_hal>)
+      add_executable(
+        ${_mod} "${_gen_main}" ${_test_srcs} ${_extra_srcs} $<TARGET_OBJECTS:ra8_core_hal>
+      )
       target_compile_options(${_mod} PRIVATE -Wall -Wextra -Werror)
       target_compile_definitions(${_mod} PRIVATE RA8_TEST_REPO_ROOT="${FW_ROOT}")
       set_target_properties(${_mod} PROPERTIES LINKER_LANGUAGE CXX)
@@ -219,12 +261,22 @@ function(ra8_finalize_test_modules)
     endforeach()
   endif()
   string(APPEND _json_lines "}\n")
-  find_package(Python3 COMPONENTS Interpreter QUIET)
+  find_package(
+    Python3
+    COMPONENTS Interpreter
+    QUIET
+  )
   if(Python3_Interpreter_FOUND)
-    add_test(
-      NAME test_ra8_shard_tests
-      COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/test_shard_tests.py"
+    add_test(NAME test_ra8_shard_tests COMMAND "${Python3_EXECUTABLE}"
+                                               "${CMAKE_CURRENT_SOURCE_DIR}/test_shard_tests.py"
     )
   endif()
-  file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/test_target_map.json" CONTENT "${_json_lines}" @ONLY)
+  file(
+    CONFIGURE
+    OUTPUT
+    "${CMAKE_CURRENT_BINARY_DIR}/test_target_map.json"
+    CONTENT
+    "${_json_lines}"
+    @ONLY
+  )
 endfunction()
