@@ -475,4 +475,15 @@ pub fn build(b: *std.Build) void {
     const run_marian_batch = b.addRunArtifact(marian_batch_tests);
     ra8_build.configureHostTestRun(b, test_step, marian_batch_tests, run_marian_batch);
     test_step.dependOn(&run_marian_batch.step);
+    const marian_abi_tmod = b.createModule(.{
+        .root_source_file = b.path("tests/marian_abi_test.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    marian_abi_tmod.addImport("err", err_mod);
+    marian_abi_tmod.addImport("marian_abi", marian_abi_mod);
+    const marian_abi_tests = b.addTest(.{ .root_module = marian_abi_tmod });
+    const run_marian_abi = b.addRunArtifact(marian_abi_tests);
+    ra8_build.configureHostTestRun(b, test_step, marian_abi_tests, run_marian_abi);
+    test_step.dependOn(&run_marian_abi.step);
 }

@@ -27,13 +27,16 @@ const PulseLog = struct {
     var count: usize = 0;
     var regions: [8]u8 = @splat(0);
     var entering: [8]bool = @splat(false);
+    var last_ctx: ?*anyopaque = null;
+    var ctx_token: u8 = 0x5A;
 
     fn clear() void {
         count = 0;
+        last_ctx = null;
     }
 
     fn record(ctx: ?*anyopaque, region_id: u8, is_entering: bool) callconv(.c) void {
-        _ = ctx;
+        last_ctx = ctx;
         if (count < regions.len) {
             regions[count] = region_id;
             entering[count] = is_entering;
@@ -45,17 +48,29 @@ const PulseLog = struct {
 /// Mock clock, standing in for the C suite's injected RTC.
 const Clock = struct {
     var value: u64 = 0;
+    var last_ctx: ?*anyopaque = null;
+    var ctx_token: u8 = 0xA5;
+
+    fn clear() void {
+        value = 0;
+        last_ctx = null;
+    }
 
     fn read(ctx: ?*anyopaque) callconv(.c) u64 {
-        _ = ctx;
+        last_ctx = ctx;
         return value;
     }
 };
 
 fn initWithMocks() void {
     PulseLog.clear();
-    Clock.value = 0;
-    var cfg: abi.Config = .{ .pulse = PulseLog.record, .now_us = Clock.read };
+    Clock.clear();
+    var cfg: abi.Config = .{
+        .pulse = PulseLog.record,
+        .now_us = Clock.read,
+        .user_ctx_gpio = &PulseLog.ctx_token,
+        .user_ctx_time = &Clock.ctx_token,
+    };
     std.debug.assert(abi.ra8_power_profile_init(&cfg) == ok);
 }
 
@@ -163,12 +178,18 @@ test "reset_stats clears accumulators and keeps the hooks" {
 
     var stats: abi.Stats = .{};
     try std.testing.expectEqual(ok, abi.ra8_power_profile_get_stats(&stats));
-    try std.testing.expectEqual(@as(u64, 0), stats.regions[2].entries);
-    try std.testing.expectEqual(@as(u64, 0), stats.regions[2].total_time_us);
+    for (stats.regions) |slot| {
+        try std.testing.expectEqual(@as(u64, 0), slot.entries);
+        try std.testing.expectEqual(@as(u64, 0), slot.exits);
+        try std.testing.expectEqual(@as(u64, 0), slot.total_time_us);
+        try std.testing.expect(!slot.is_open);
+    }
 
     PulseLog.clear();
     try std.testing.expectEqual(ok, abi.ra8_power_profile_mark_enter(2));
     try std.testing.expectEqual(@as(usize, 1), PulseLog.count);
+    try std.testing.expectEqual(@as(?*anyopaque, &PulseLog.ctx_token), PulseLog.last_ctx);
+    try std.testing.expectEqual(@as(?*anyopaque, &Clock.ctx_token), Clock.last_ctx);
 }
 
 test "null hooks leave the profiler a pure software accumulator" {
@@ -190,16 +211,19 @@ test "regions stay independent across the ABI" {
     abi.testOnlyTeardown();
     initWithMocks();
 
-    Clock.value = 10;
+    Clock.value = 100;
     try std.testing.expectEqual(ok, abi.ra8_power_profile_mark_enter(0));
-    Clock.value = 20;
+    Clock.value = 200;
     try std.testing.expectEqual(ok, abi.ra8_power_profile_mark_enter(5));
-    Clock.value = 40;
+    Clock.value = 350;
+    try std.testing.expectEqual(ok, abi.ra8_power_profile_mark_exit(5));
+    Clock.value = 500;
     try std.testing.expectEqual(ok, abi.ra8_power_profile_mark_exit(0));
 
     var stats: abi.Stats = .{};
     try std.testing.expectEqual(ok, abi.ra8_power_profile_get_stats(&stats));
-    try std.testing.expectEqual(@as(u64, 30), stats.regions[0].total_time_us);
-    try std.testing.expect(stats.regions[5].is_open);
-    try std.testing.expectEqual(@as(u64, 0), stats.regions[5].total_time_us);
+    try std.testing.expectEqual(@as(u64, 400), stats.regions[0].total_time_us);
+    try std.testing.expectEqual(@as(u64, 150), stats.regions[5].total_time_us);
+    try std.testing.expect(!stats.regions[0].is_open);
+    try std.testing.expect(!stats.regions[5].is_open);
 }

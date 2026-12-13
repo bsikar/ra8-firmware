@@ -18,7 +18,6 @@ set(RA8_STANDALONE_TESTS
     test_ra8_crashlog
     test_ra8_exception
     test_ra8_sbrk_trap_cov
-    test_ra8_ota
     test_ra8_host
     test_fw_if_fs
     test_ra8_io_stream_posix

@@ -68,7 +68,7 @@ with no tests and no apps is exactly the gap this page exists to make visible.
 | `ra8_dual_core` | 0 | 2 | 1 | 1 | 0 |
 | `ra8_elc` | 0 | 1 | 6 | 2 | 4 |
 | `ra8_epaper` | 0 | 1 | 16 | 4 | 1 |
-| `ra8_eth` | 0 | 5 | 73 | 10 | 5 |
+| `ra8_eth` | 0 | 5 | 73 | 9 | 5 |
 | `ra8_etha` | 0 | 4 | 35 | 8 | 2 |
 | `ra8_ether_phy` | 0 | 1 | 6 | 2 | 0 |
 | `ra8_ethosu_kernel` | 0 | 1 | 1 | 0 | 1 |
@@ -93,7 +93,7 @@ with no tests and no apps is exactly the gap this page exists to make visible.
 | `ra8_mipi_dsi` | 0 | 3 | 40 | 5 | 0 |
 | `ra8_mipi_phy` | 0 | 4 | 40 | 4 | 0 |
 | `ra8_mpc` | 0 | 1 | 7 | 1 | 2 |
-| `ra8_mstp` | 0 | 1 | 5 | 162 | 7 |
+| `ra8_mstp` | 0 | 1 | 5 | 160 | 7 |
 | `ra8_npu` | 0 | 5 | 26 | 3 | 4 |
 | `ra8_ofs` | 0 | 1 | 0 | 0 | 0 |
 | `ra8_pcntr` | 0 | 1 | 2 | 1 | 2 |
@@ -117,11 +117,11 @@ with no tests and no apps is exactly the gap this page exists to make visible.
 | `ra8_sram` | 0 | 1 | 20 | 5 | 2 |
 | `ra8_ssie` | 0 | 1 | 24 | 5 | 1 |
 | `ra8_target_model` | 0 | 1 | 0 | 0 | 0 |
-| `ra8_touch` | 0 | 1 | 7 | 6 | 9 |
+| `ra8_touch` | 0 | 1 | 7 | 4 | 9 |
 | `ra8_tsn` | 0 | 1 | 9 | 2 | 1 |
 | `ra8_ulpt` | 0 | 1 | 10 | 5 | 1 |
-| `ra8_usb` | 0 | 16 | 149 | 41 | 32 |
+| `ra8_usb` | 0 | 16 | 149 | 37 | 32 |
 | `ra8_vin` | 0 | 3 | 37 | 3 | 0 |
 | `ra8_vreg` | 0 | 1 | 17 | 1 | 0 |
-| `ra8_wdt` | 0 | 1 | 22 | 9 | 5 |
+| `ra8_wdt` | 0 | 1 | 22 | 5 | 5 |
 | `ra8_xspi` | 0 | 1 | 22 | 11 | 5 |

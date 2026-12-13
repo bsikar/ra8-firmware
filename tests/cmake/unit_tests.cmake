@@ -242,15 +242,6 @@ function(ra8_add_test name src_file)
   endif()
 endfunction()
 
-# The public C ABI consumer is registered explicitly for the Zig ABI policy
-# inventory. The later auto-glob sees the same source but skips its existing
-# target, so this remains one CTest case.
-ra8_add_test(test_ra8_net_pal ${CMAKE_CURRENT_SOURCE_DIR}/net/src/test_ra8_net_pal.c)
-
-# Keep the LSM6DSO C ABI consumer registration literal for ABI-policy checks;
-# the later auto-glob skips this already-declared target.
-ra8_add_test(test_ra8_lsm6dso ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_ra8_lsm6dso.c)
-
 # Auto-discover every test_*.c file in each category's src/ directory and register it
 # via ra8_add_test(). The keyboard ABI consumer is security/src/test_ra8_keyboard.c.
 # Dropping a new test_foo.c file is enough -- no
@@ -580,12 +571,6 @@ if(TARGET test_ra8_host)
     test_ra8_host PRIVATE ra8_zig::ra8_posix ra8_zig::fw_if_fs ra8_zig::ra8_io ra8_zig::ra8_mem
   )
 endif()
-
-# The exact decimal -> binary64 conversion promoted out of the downloader's
-# state codec. The glob builds the case file alone, so the implementation
-# joins it here (RA8FW-302). It is Zig now, so the archive is linked rather than a
-# library TU compiled in by path.
-ra8_test_add_link_libs(test_ra8_num_decimal ra8_zig::ra8_num)
 
 # ---------------------------------------------------------------------------
 # test_app_ereader_manga: the ereader_manga host twin drives the app's shared

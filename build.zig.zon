@@ -48,6 +48,18 @@
         .jof = .{ .path = "apps/shared_libs/jof", .lazy = true },
         .if_ra8_cgc = .{ .path = "libs/if_ra8_cgc" },
         .@"if" = .{ .path = "libs/if", .lazy = true },
+        .ra8_batt = .{ .path = "libs/ra8_batt" },
+        .ra8_xml = .{ .path = "libs/ra8_xml" },
+        .ra8_num = .{ .path = "libs/ra8_num" },
+        .ra8_lsm6dso = .{ .path = "libs/ra8_lsm6dso" },
+        .ra8_ov5640 = .{ .path = "libs/ra8_ov5640" },
+        .ra8_touch_cal = .{ .path = "libs/ra8_touch_cal" },
+        .ra8_audio = .{ .path = "libs/ra8_audio" },
+        .ra8_wdt_supervisor = .{ .path = "libs/ra8_wdt_supervisor" },
+        .ra8_modem_at = .{ .path = "libs/ra8_modem_at" },
+        .ra8_camera = .{ .path = "libs/ra8_camera" },
+        .ra8_display_pal = .{ .path = "libs/ra8_display_pal" },
+        .ra8_ftl = .{ .path = "libs/ra8_ftl" },
         .ra8_abi_fixture = .{ .path = "tests/zig_abi_fixture" },
         // Translates C headers for the Zig roots in middleware archives.
         // Marked lazy so external consumers (ra8-emulator) that only import

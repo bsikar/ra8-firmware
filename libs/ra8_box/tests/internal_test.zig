@@ -111,3 +111,19 @@ test "layout rejects an out-of-range root and an empty tree" {
     try std.testing.expect(!implementation.layout(&tree, -1, frame));
     try std.testing.expect(implementation.layout(&tree, 0, frame));
 }
+
+test "horizontal stack splits remaining width equally among flex children" {
+    var storage: [8]implementation.Node = undefined;
+    var tree: implementation.Tree = undefined;
+    try std.testing.expect(implementation.treeInit(&tree, &storage, 8));
+
+    const root = implementation.add(&tree, -1, container(.stack_h, 0, 20, 1));
+    const a = implementation.add(&tree, root, leaf(0, 1));
+    const b = implementation.add(&tree, root, leaf(0, 1));
+
+    try std.testing.expect(implementation.layout(&tree, root, .{ .x = 0, .y = 0, .w = 220, .h = 50 }));
+    try std.testing.expectEqual(@as(i32, 0), storage[@intCast(a)].rect.x);
+    try std.testing.expectEqual(@as(i32, 100), storage[@intCast(a)].rect.w);
+    try std.testing.expectEqual(@as(i32, 120), storage[@intCast(b)].rect.x);
+    try std.testing.expectEqual(@as(i32, 100), storage[@intCast(b)].rect.w);
+}
