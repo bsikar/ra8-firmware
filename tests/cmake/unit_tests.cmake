@@ -169,9 +169,11 @@ function(ra8_add_test name src_file)
     list(APPEND _ra8_test_include_dirs ${FW_ROOT}/tools/mkbookimg/inc)
   elseif(name STREQUAL "test_ereader_pageturn")
     list(APPEND _ra8_test_include_dirs ${FW_ROOT}/examples/ek_ra8d2/hw_validated/hil/ereader_ui/inc)
-  elseif(name STREQUAL "test_ereader_panel"
-         OR name STREQUAL "test_ereader_lowpower"
-         OR name STREQUAL "test_ereader_render_accel")
+  elseif(
+    name STREQUAL "test_ereader_panel"
+    OR name STREQUAL "test_ereader_lowpower"
+    OR name STREQUAL "test_ereader_render_accel"
+  )
     list(APPEND _ra8_test_include_dirs ${FW_ROOT}/apps/board/stand_alone/ereader/inc)
   elseif(name STREQUAL "test_ra8_shelf_classify" OR name STREQUAL "test_app_ereader_shelf_comic")
     list(APPEND _ra8_test_include_dirs
@@ -233,7 +235,7 @@ function(ra8_add_test name src_file)
     set_property(GLOBAL PROPERTY "RA8_TEST_SRC_${name}" "${src_file}")
     set_property(
       GLOBAL PROPERTY "RA8_TEST_INCS_${name}"
-      "${_ra8_test_include_dirs};${RA8_UNIT_TEST_COMMON_INCLUDE_DIRS}"
+                      "${_ra8_test_include_dirs};${RA8_UNIT_TEST_COMMON_INCLUDE_DIRS}"
     )
     if(name STREQUAL "test_ra8_devcfg")
       ra8_test_add_link_libs(${name} ra8_zig::ra8_devcfg)
@@ -258,17 +260,6 @@ ra8_add_test(test_ra8_lsm6dso ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_ra8_lsm6
 # on the next build if the directory contents changed.)
 # ABI contract test registration: test_ra8_ota_parse_cov.c is included by this glob.
 file(GLOB RA8_TEST_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*/src/test_*.c)
-
-# v1's test_reflow.c and its split sibling test_reflow_api_mcdc.c
-# assert on glyph-array internals that v2 deliberately does not populate
-# (shared fixture: apps/shared_libs/reflow/tests/inc/reflow_v1_test_util.h); drop them under
-# v2 and add the C++ v2 test below in their place.
-if(REFLOW_USE_LITEHTML)
-  list(REMOVE_ITEM RA8_TEST_SOURCES ${FW_ROOT}/apps/shared_libs/reflow/tests/src/test_reflow.c)
-  list(REMOVE_ITEM RA8_TEST_SOURCES
-       ${FW_ROOT}/apps/shared_libs/reflow/tests/src/test_reflow_api_mcdc.c
-  )
-endif()
 
 # test_coverage_compile_all.c is the coverage aggregator: a single
 # no-op TU whose only purpose is to force every first-party source
@@ -483,35 +474,12 @@ if(NOT TARGET test_alphabet_soup)
   add_subdirectory(${FW_ROOT}/apps/host/alphabet_soup ${CMAKE_BINARY_DIR}/_alphabet_soup)
 endif()
 
-# The strict book-stream MC/DC vectors call documented private validator seams
-# whose types and declarations remain outside the public library ABI. The
-# strict-reader suites and the per-operand MC/DC suites are two translation
-# units so neither reaches the file-size cap, and each links its own copy of
-# the shared RABOOK1 fixture so neither test process depends on state owned by
-# its sibling.
-foreach(book_stream_test IN ITEMS test_book_stream test_book_stream_mcdc)
-  ra8_test_add_include_dirs(${book_stream_test} ${FW_ROOT}/apps/shared_libs/book/src)
-  ra8_test_add_sources(
-    ${book_stream_test} ${FW_ROOT}/apps/shared_libs/book/tests/src/book_stream_fixture.c
-  )
-endforeach()
-
 # The DOCTYPE lexer's entry guard re-checks a nine-byte prefix that
 # xml_reader_next() has already matched, so its length and mismatch
 # operands are only reachable through priv_xml_doctype(), declared in the
 # module's xml_internal.h (see CLAUDE.md "Test access to internal
 # symbols"). Expose that src/ directory to the XML reader test alone.
 ra8_test_add_include_dirs(test_xml ${FW_ROOT}/apps/shared_libs/xml/src)
-
-# The resident and streaming RABOOK1 tests share one caller-owned fixture
-# implementation. Compile it into each standalone executable so neither test
-# depends on state or symbols owned by its sibling process.
-foreach(rabook_compile_test IN ITEMS test_rabook_compile test_rabook_compile_stream)
-  ra8_test_add_sources(
-    ${rabook_compile_test}
-    ${FW_ROOT}/apps/shared_libs/rabook_compile/tests/src/rabook_compile_test_fixture.c
-  )
-endforeach()
 
 # The portable-filesystem conformance test runs the same vectors against the
 # firmware VFS adapter (from ra8_core_hal) and this hosted POSIX port. Keep the
@@ -591,8 +559,7 @@ ra8_test_add_link_libs(test_ra8_num_decimal ra8_zig::ra8_num)
 # the ra8_core_hal object library the auto-glob linked.
 # ---------------------------------------------------------------------------
 ra8_test_add_sources(
-  test_app_ereader_manga
-  ${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_reader.c
+  test_app_ereader_manga ${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_reader.c
   ${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_translate.c
 )
 ra8_test_add_include_dirs(
@@ -622,26 +589,18 @@ ra8_test_add_include_dirs(
   test_ereader_pageturn ${FW_ROOT}/examples/ek_ra8d2/hw_validated/hil/ereader_ui/inc
 )
 
-ra8_test_add_sources(
-  test_ereader_panel ${FW_ROOT}/apps/board/stand_alone/ereader/src/er_panel.c
-)
-ra8_test_add_include_dirs(
-  test_ereader_panel ${FW_ROOT}/apps/board/stand_alone/ereader/inc
-)
+ra8_test_add_sources(test_ereader_panel ${FW_ROOT}/apps/board/stand_alone/ereader/src/er_panel.c)
+ra8_test_add_include_dirs(test_ereader_panel ${FW_ROOT}/apps/board/stand_alone/ereader/inc)
 
 ra8_test_add_sources(
   test_ereader_lowpower ${FW_ROOT}/apps/board/stand_alone/ereader/src/er_lowpower.c
 )
-ra8_test_add_include_dirs(
-  test_ereader_lowpower ${FW_ROOT}/apps/board/stand_alone/ereader/inc
-)
+ra8_test_add_include_dirs(test_ereader_lowpower ${FW_ROOT}/apps/board/stand_alone/ereader/inc)
 
 ra8_test_add_sources(
   test_ereader_render_accel ${FW_ROOT}/apps/board/stand_alone/ereader/src/er_render_accel.c
 )
-ra8_test_add_include_dirs(
-  test_ereader_render_accel ${FW_ROOT}/apps/board/stand_alone/ereader/inc
-)
+ra8_test_add_include_dirs(test_ereader_render_accel ${FW_ROOT}/apps/board/stand_alone/ereader/inc)
 
 foreach(shelf_test IN ITEMS test_ra8_shelf_classify test_app_ereader_shelf_comic)
   ra8_test_add_include_dirs(
@@ -683,33 +642,6 @@ if(TARGET test_ra8_io_stream_posix)
     test_ra8_io_stream_posix PRIVATE ${FW_ROOT}/port/posix/inc ${FW_ROOT}/port/posix/src
   )
 endif()
-
-# The strict book-stream MC/DC vectors call documented private validator seams
-# whose types and declarations remain outside the public library ABI. The
-# strict-reader suites and the per-operand MC/DC suites are two translation
-# units so neither reaches the file-size cap, and each links its own copy of
-# the shared RABOOK1 fixture so neither test process depends on state owned by
-# its sibling.
-foreach(book_stream_test IN ITEMS test_book_stream test_book_stream_mcdc)
-  if(TARGET ${book_stream_test})
-    target_include_directories(${book_stream_test} PRIVATE ${FW_ROOT}/apps/shared_libs/book/src)
-    target_sources(
-      ${book_stream_test} PRIVATE ${FW_ROOT}/apps/shared_libs/book/tests/src/book_stream_fixture.c
-    )
-  endif()
-endforeach()
-
-# The resident and streaming RABOOK1 tests share one caller-owned fixture
-# implementation. Compile it into each standalone executable so neither test
-# depends on state or symbols owned by its sibling process.
-foreach(rabook_compile_test IN ITEMS test_rabook_compile test_rabook_compile_stream)
-  if(TARGET ${rabook_compile_test})
-    target_sources(
-      ${rabook_compile_test}
-      PRIVATE ${FW_ROOT}/apps/shared_libs/rabook_compile/tests/src/rabook_compile_test_fixture.c
-    )
-  endif()
-endforeach()
 
 # test_ra8_freestanding: standalone executable linking the project-owned
 # freestanding runtime primitives, proving execution of project primitives

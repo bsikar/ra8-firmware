@@ -120,7 +120,7 @@ with no tests and no apps is exactly the gap this page exists to make visible.
 | `ra8_touch` | 0 | 1 | 7 | 6 | 9 |
 | `ra8_tsn` | 0 | 1 | 9 | 2 | 1 |
 | `ra8_ulpt` | 0 | 1 | 10 | 5 | 1 |
-| `ra8_usb` | 12 | 16 | 149 | 47 | 32 |
+| `ra8_usb` | 12 | 16 | 149 | 47 | 31 |
 | `ra8_vin` | 1 | 3 | 37 | 3 | 0 |
 | `ra8_vreg` | 0 | 1 | 17 | 1 | 0 |
 | `ra8_wdt` | 0 | 1 | 22 | 9 | 6 |
