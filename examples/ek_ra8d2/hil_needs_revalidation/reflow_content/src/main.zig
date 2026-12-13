@@ -143,7 +143,7 @@ pub export fn main() callconv(.c) void {
     if (ra8_gfx_init(&s_framebuffer, k_rc_fb_w, k_rc_fb_h, k_ra8_gfx_format_rgb565) != k_ra8_ok) {
         rcPanicHalt(s_msg_fail);
     }
-    if (reflow_init(k_rc_fb_w, k_rc_fb_h, &s_ahem_ttf, s_ahem_ttf_len, k_rc_font_px, k_rc_ink, k_rc_link_col, &s_engine) != k_ra8_ok) {
+    if (reflow_init(k_rc_fb_w, k_rc_fb_h, @ptrCast(&s_ahem_ttf), s_ahem_ttf_len, k_rc_font_px, k_rc_ink, k_rc_link_col, &s_engine) != k_ra8_ok) {
         rcPanicHalt(s_msg_fail);
     }
     var pages: u32 = 0;

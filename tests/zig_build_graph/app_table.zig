@@ -247,6 +247,7 @@ pub const cross_apps = [_]CrossApp{
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{ "ra8_board_ek_ra8d2", "ra8_io_bus" },
         .zig_libraries = &.{},
+        .zig_main = "src/main.zig",
     },
     .{
         // The third app, for the rule NEITHER of the first two can see: both
@@ -325,6 +326,7 @@ pub const cross_apps = [_]CrossApp{
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{},
         .zig_libraries = &.{},
+        .zig_main = "src/main.zig",
         .uses = &.{"threadx"},
         .threadx_heap = "SDRAM",
     },
@@ -392,6 +394,7 @@ pub const cross_apps = [_]CrossApp{
         // ra8_dfu is linked via ra8_link_zig_library_for_cpu() rather than LIBS
         // in CMakeLists.txt, so zig_libraries pulls it explicitly.
         .zig_libraries = &.{"ra8_dfu"},
+        .zig_main = "src/main.zig",
         .stack_bytes = 32768,
         // RA8FW-309: the bootloader bank, and the two sources that run from SRAM.
         // Both replaced its 377-line linker_script.ld fork.
@@ -745,6 +748,7 @@ pub const cross_apps = [_]CrossApp{
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{"ra8_board_ek_ra8d2"},
         .zig_libraries = &.{},
+        .zig_main = "src/main.zig",
         .uses = &.{ "threadx", "usbx" },
         .threadx_heap = "SDRAM",
         .stack_bytes = 4000,

@@ -137,7 +137,7 @@ pub export fn main() callconv(.c) void {
     ra8_isr_globals_enable();
     alPrint(k_msg_boot);
 
-    if (reflow_init(k_al_view_w, k_al_view_h, &k_ahem_ttf, k_ahem_ttf_len, k_al_font_px, k_al_ink, k_al_link_col, &s_engine) != k_ra8_ok) {
+    if (reflow_init(k_al_view_w, k_al_view_h, @ptrCast(&k_ahem_ttf), k_ahem_ttf_len, k_al_font_px, k_al_ink, k_al_link_col, &s_engine) != k_ra8_ok) {
         alPanicHalt(k_msg_fail);
     }
     var pages: u32 = 0;
