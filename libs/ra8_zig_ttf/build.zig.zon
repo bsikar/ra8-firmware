@@ -1,0 +1,17 @@
+.{
+    .name = .ra8_zig_ttf,
+    .version = "0.1.0",
+    .fingerprint = 0x89e66b7d07b2d32d,
+    .minimum_zig_version = "0.17.0",
+    .dependencies = .{
+        .ra8_zig_build = .{ .path = "../../tools/zig_build" },
+    },
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        ".zig-test-contract.json",
+        "README.md",
+        "src",
+        "tests",
+    },
+}

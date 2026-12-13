@@ -1,0 +1,12 @@
+{
+  "test_roots": [
+    "tests/unit_test.zig"
+  ],
+  "covered_sources": [
+    "src/reader.zig",
+    "src/scratch.zig",
+    "src/root.zig",
+    "tests/unit_test.zig"
+  ],
+  "minimum_tests": 1
+}
