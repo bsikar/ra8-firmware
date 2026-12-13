@@ -45,7 +45,7 @@ OUT_DIR="$ROOT/apps/board/stand_alone/ereader/content/compiled"
 COMPILER="$ROOT/tools/epub_compile/src/epub_compile.py"
 MANIFEST_GEN="$ROOT/tools/epub_compile/src/gen_manifest.py"
 MANIFEST_HDR="$ROOT/apps/shared_libs/book/inc/book_library.h"
-SHELF_HDR="$ROOT/examples/ek_ra8d2/hil_needs_revalidation/ereader_shelf/inc/library.h"
+SHELF_ZIG="$ROOT/examples/ek_ra8d2/hil_needs_revalidation/ereader_shelf/fixtures/library_data.zig"
 MAX_EDGE="${RA8_BOOK_MAX_EDGE:-1024}"
 
 # Single source of truth for the ereader_shelf demo subset: one entry per baked
@@ -126,12 +126,14 @@ for spec in "${SHELF_BOOKS[@]}"; do
   meta="${spec#*|}"
   shelf_args+=("$OUT_DIR/$base.rabook|$meta")
 done
-python3 "$ROOT/tools/epub_compile/src/bake_library.py" "$SHELF_HDR" "${shelf_args[@]}"
-format_generated "$SHELF_HDR"
+python3 "$ROOT/tools/epub_compile/src/bake_library.py" "$SHELF_ZIG" "${shelf_args[@]}"
+if command -v zig >/dev/null 2>&1; then
+  zig fmt "$SHELF_ZIG"
+fi
 
 if [ "$SHELF_ONLY" -eq 1 ]; then
   echo "build_books: shelf-only -- $count book(s), max-edge=$MAX_EDGE"
-  echo "build_books: ereader_shelf library -> $SHELF_HDR"
+  echo "build_books: ereader_shelf library -> $SHELF_ZIG"
 else
   total_kb=$(du -sk "$OUT_DIR" | cut -f1)
   echo "build_books: $count book(s), max-edge=$MAX_EDGE, $((total_kb / 1024)) MB in $OUT_DIR"

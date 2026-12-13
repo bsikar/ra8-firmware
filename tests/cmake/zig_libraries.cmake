@@ -1338,3 +1338,34 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   link_libraries("-Wl,--end-group")
 endif()
 
+
+# Embedded @embedFile binary test fixtures (ahem, xz, rabook parity, manga page).
+set(_ra8_fixture_zig_specs
+    "ahem_fixture|${FW_ROOT}/tests/fixtures/ahem_fixture.zig"
+    "unarch_xz_fixture|${FW_ROOT}/apps/shared_libs/unarch/tests/unarch_xz_fixture.zig"
+    "rabook_parity_fixtures|${FW_ROOT}/apps/shared_libs/rabook_compile/tests/rabook_parity_fixtures.zig"
+    "mg_page_fixture|${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_manga/fixtures/mg_page_fixture.zig"
+)
+set(_ra8_fixture_objs "")
+foreach(_spec ${_ra8_fixture_zig_specs})
+  string(REPLACE "|" ";" _parts "${_spec}")
+  list(GET _parts 0 _fname)
+  list(GET _parts 1 _fsrc)
+  set(_fobj "${CMAKE_CURRENT_BINARY_DIR}/zig_fixtures/${_fname}.o")
+  add_custom_command(
+    OUTPUT "${_fobj}"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/zig_fixtures"
+    COMMAND
+      ${CMAKE_COMMAND} -E env zig build-obj -OReleaseSafe -fno-unwind-tables
+      "${_fsrc}" --cache-dir "${CMAKE_CURRENT_BINARY_DIR}/zig_fixtures/.cache"
+      "-femit-bin=${_fobj}"
+    DEPENDS "${_fsrc}"
+    COMMENT "Building host Zig @embedFile fixture ${_fname}"
+    VERBATIM
+  )
+  set_source_files_properties("${_fobj}" PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
+  list(APPEND _ra8_fixture_objs "${_fobj}")
+endforeach()
+add_library(ra8_test_fixtures STATIC ${_ra8_fixture_objs})
+set_target_properties(ra8_test_fixtures PROPERTIES LINKER_LANGUAGE C)
+link_libraries(ra8_test_fixtures)

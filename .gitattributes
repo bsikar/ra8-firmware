@@ -32,6 +32,11 @@ infra/network/fortigate-bench.conf binary
 *.jpeg binary
 *.elf binary
 *.bin binary
+*.ttf binary
+*.xz binary
+*.rabook binary
+*.thumb binary
+*.epub binary
 *.hex binary
 *.i8 binary
 *.rgb binary

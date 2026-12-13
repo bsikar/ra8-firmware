@@ -41,7 +41,8 @@
 #include <stdint.h>
 
 #include "epub.h"
-#include "epub_stress_fixture.h"
+extern const uint8_t k_epub_stress_fixture[];
+extern const size_t  k_epub_stress_fixture_len;
 #include "fw_if_clock.h"
 #include "ra8_board_ek_ra8d2.h"
 #include "ra8_board_ek_ra8d2_clock_profile.h"

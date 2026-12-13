@@ -192,6 +192,7 @@ pub fn build(b: *std.Build) void {
         const compress_lib = compress_dep.artifact("compress");
         const rabook_compile_lib = rabook_compile_dep.artifact("rabook_compile");
         const rabook_fixture_lib = rabook_compile_dep.artifact("rabook_compile_fixture");
+        const rabook_parity_fixtures_lib = rabook_compile_dep.artifact("rabook_parity_fixtures");
         const stb_image_lib = reflow_dep.artifact("stb_image");
         const stb_truetype_lib = reflow_dep.artifact("stb_truetype");
         const webp_lib = webp_dep.artifact("webp");
@@ -268,6 +269,7 @@ pub fn build(b: *std.Build) void {
             mod.linkLibrary(library);
             if (tc.needs_compiler_stack) {
                 mod.linkLibrary(rabook_compile_lib);
+                mod.linkLibrary(rabook_parity_fixtures_lib);
                 mod.linkLibrary(epub_lib);
                 mod.linkLibrary(epub_dep.artifact("ra8_epub_open"));
                 mod.linkLibrary(epub_dep.artifact("ra8_epub_chapter"));

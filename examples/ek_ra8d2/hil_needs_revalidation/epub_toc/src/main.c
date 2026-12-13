@@ -44,7 +44,12 @@
 
 #include "epub.h"
 #include "epub_fs.h"
-#include "epub_toc_fixture.h"
+extern const uint8_t k_etoc_ncx[];
+extern const size_t  k_etoc_ncx_len;
+extern const uint8_t k_etoc_nav[];
+extern const size_t  k_etoc_nav_len;
+extern const uint8_t k_etoc_bad[];
+extern const size_t  k_etoc_bad_len;
 #include "ra8_board_ek_ra8d2.h"
 #include "ra8_boot_entry.h"
 #include "ra8_cgc.h"

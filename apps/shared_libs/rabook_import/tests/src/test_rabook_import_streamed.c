@@ -61,7 +61,12 @@
 #include "ra8_rabook_pipeline.h"
 #include "ra8_vmem.h"
 #include "rabook_import_compiler.h"
-#include "rabook_parity_fixture.h"
+extern const uint8_t  s_parity_epub[];
+extern const uint32_t k_parity_epub_len;
+extern const uint8_t  s_parity_golden[];
+extern const uint32_t k_parity_golden_len;
+extern const uint8_t  s_parity_golden_noimg[];
+extern const uint32_t k_parity_golden_noimg_len;
 #include "unity_minimal.h"
 
 /**

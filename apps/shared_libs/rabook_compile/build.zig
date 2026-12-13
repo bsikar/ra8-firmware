@@ -149,9 +149,21 @@ pub fn build(b: *std.Build) void {
     });
     fixture_lib.installHeadersDirectory(b.path("tests/inc"), "", .{});
 
+    const parity_fixture_mod = b.createModule(.{
+        .root_source_file = b.path("tests/rabook_parity_fixtures.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    const parity_fixture_lib = b.addLibrary(.{
+        .name = "rabook_parity_fixtures",
+        .linkage = .static,
+        .root_module = parity_fixture_mod,
+    });
+
     if (target.result.os.tag != .freestanding) {
         b.installArtifact(library);
         b.installArtifact(fixture_lib);
+        b.installArtifact(parity_fixture_lib);
     }
 
     const smoke_files = b.addWriteFiles();
