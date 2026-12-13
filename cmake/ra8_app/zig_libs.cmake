@@ -683,3 +683,85 @@ function(_ra8_app_zig_hal_link_one _target _lib_path)
     target_sources(${_target} PRIVATE "${_ra8_ofs_words_obj}")
   endif()
 endfunction()
+
+function(_ra8_app_attach_zig_nsc _elf _nsc_srcs _board)
+  if(NOT RA8_ZIG_EXECUTABLE)
+    message(FATAL_ERROR "ra8: libs/ra8_nsc requires zig on PATH.")
+  endif()
+  get_target_property(_defs "${_elf}" COMPILE_DEFINITIONS)
+  get_target_property(_opts "${_elf}" COMPILE_OPTIONS)
+  set(_tz false)
+  set(_tz_tag notz)
+  if(RA8_TRUSTZONE_ENABLE OR RA8_APP_BOOT_TRUST_ZONE)
+    set(_tz true)
+    set(_tz_tag tz)
+  elseif(_defs AND "RA8_TRUSTZONE_ENABLE" IN_LIST _defs)
+    set(_tz true)
+    set(_tz_tag tz)
+  elseif(_opts AND "-mcmse" IN_LIST _opts)
+    set(_tz true)
+    set(_tz_tag tz)
+  endif()
+  set(_ulog false)
+  set(_ulog_tag nouart)
+  if(_defs AND "RA8_APP_UART_LOG" IN_LIST _defs)
+    set(_ulog true)
+    set(_ulog_tag uart)
+  endif()
+
+  if(_nsc_srcs)
+    set(_mods "")
+    foreach(_src IN LISTS _nsc_srcs)
+      get_filename_component(_stem "${_src}" NAME_WE)
+      string(REGEX REPLACE "^ra8_nsc_" "" _mod "${_stem}")
+      list(APPEND _mods "${_mod}")
+    endforeach()
+    string(REPLACE ";" "_" _mods_key "${_mods}")
+  else()
+    set(_mods cgc comms drw dualcore eth io key_vault log lpm ota panel periph_init wdt xspi)
+    set(_mods_key "all")
+  endif()
+
+  _ra8_zig_target_for_toolchain(_zig_target _zig_cpu)
+  set(_panel false)
+  set(_panel_tag nopanel)
+  if(_board STREQUAL "ek_ra8d2")
+    set(_panel true)
+    set(_panel_tag panel)
+  endif()
+  set(_nsc_key "${_zig_cpu}_${_tz_tag}_${_ulog_tag}_${_panel_tag}_${_mods_key}")
+  set(_dir "${CMAKE_CURRENT_BINARY_DIR}/zig/nsc/${_zig_cpu}/${_tz_tag}_${_ulog_tag}_${_panel_tag}")
+  set(_object "${_dir}/ra8_nsc_${_mods_key}.o")
+  set(_options "${_dir}/nsc_options_${_mods_key}.zig")
+
+  get_property(_declared DIRECTORY PROPERTY "ra8_zig_nsc_${_nsc_key}")
+  if(NOT _declared)
+    set_property(DIRECTORY PROPERTY "ra8_zig_nsc_${_nsc_key}" ON)
+    set(_zig_mods "")
+    foreach(_m IN LISTS _mods)
+      string(APPEND _zig_mods "\"${_m}\", ")
+    endforeach()
+    file(WRITE "${_options}"
+      "pub const trust_zone: bool = ${_tz};\n"
+      "pub const app_uart_log: bool = ${_ulog};\n"
+      "pub const has_ek_ra8d2_panel: bool = ${_panel};\n"
+      "pub const modules: []const []const u8 = &.{ ${_zig_mods} };\n"
+    )
+    set(_source "${RA8_REPO_ROOT}/libs/ra8_nsc/src/root.zig")
+    file(GLOB_RECURSE _nsc_deps CONFIGURE_DEPENDS "${RA8_REPO_ROOT}/libs/ra8_nsc/src/*.zig")
+    set(_module_flags -target ${_zig_target} -mcpu ${_zig_cpu} -O ${RA8_ZIG_OPTIMIZE} -fno-unwind-tables)
+    add_custom_command(
+      OUTPUT "${_object}"
+      COMMAND ${CMAKE_COMMAND} -E make_directory "${_dir}"
+      COMMAND
+        ${CMAKE_COMMAND} -E env ${RA8_ZIG_EXECUTABLE} build-obj ${_module_flags} --dep
+        nsc_options -Mroot=${_source} ${_module_flags} -Mnsc_options=${_options} --cache-dir
+        "${CMAKE_CURRENT_BINARY_DIR}/zig/.cache" -femit-bin=${_object}
+      DEPENDS ${_source} ${_options} ${_nsc_deps}
+      COMMENT "Building Zig NSC object (${_tz_tag}, ${_ulog_tag}, ${_panel_tag}) for ${_zig_target} ${_zig_cpu}"
+      VERBATIM
+    )
+    set_source_files_properties("${_object}" PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
+  endif()
+  target_sources("${_elf}" PRIVATE "${_object}")
+endfunction()

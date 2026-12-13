@@ -165,7 +165,7 @@ file(GLOB_RECURSE RABOOK_IMPORT_SOURCES CONFIGURE_DEPENDS
 # ra8_app is implemented in Zig (libs/ra8_app/build.zig). It is linked through
 # cmake/zig_libraries.cmake instead of being globbed as C sources here; the
 # unchanged C suite still covers it via the public header.
-file(GLOB_RECURSE RA8_NSC_SOURCES CONFIGURE_DEPENDS ${FW_ROOT}/libs/ra8_nsc/src/*.c)
+# ra8_nsc is migrated to Zig (libs/ra8_nsc/build.zig, linked via zig_libraries.cmake).
 # ra8_ota is fully implemented in Zig now (ra8_zig::ra8_ota): the parsing and
 # validation cluster, the orchestration state machine and the verify cluster.
 # libs/ra8_ota/src carries no C at all, so there is no glob here; the private

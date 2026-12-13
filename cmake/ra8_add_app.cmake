@@ -341,6 +341,14 @@ macro(ra8_add_app)
   # a quietly dropped implementation.
   _ra8_app_link_zig_libraries(${_ra8_elf})
 
+  if(NOT _RA8_APP_NO_NSC)
+    cmake_language(
+      DEFER
+      DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+      CALL _ra8_app_attach_zig_nsc "${_ra8_elf}" "${_RA8_APP_NSC_SRCS}" "${_RA8_APP_BOARD}"
+    )
+  endif()
+
   if(_ra8_use_shared_archive)
     target_link_libraries(
       ${_ra8_elf} PRIVATE -Wl,--whole-archive ${_ra8_shared_archive} -Wl,--no-whole-archive
