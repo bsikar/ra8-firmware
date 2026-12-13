@@ -494,12 +494,8 @@ pub const cross_apps = [_]CrossApp{
                     .prefix = "ux_device_class_cdc_acm_",
                     .suppressions = &usbx_suppressions,
                 },
-                // The first-party USBX<->ra8_usb bridge, globbed as the app
-                // globs it (ux_dcd_ra8_usb*.c, so neither ux_hcd_ra8_usb.c nor
-                // the storage class TU beside them joins) and WITHOUT the
-                // suppressions above: it is ours and keeps the full bar.
-                .{ .dir = "port/usbx/src", .prefix = "ux_dcd_ra8_usb" },
             },
+            .zig_sources = &.{"port/usbx/src/ux_dcd_ra8_usb.zig"},
             // Named one by one, in the app's order. The timebase is absent
             // here because it is Zig in ra8_core's archive, and the
             // NS half overrides its weak ra8_time_ms / ra8_delay_ms with the

@@ -346,15 +346,8 @@ pub const usbx = Middleware{
     .requires = &.{"threadx"},
     .link_objects = true,
     .app_sources = &.{
-        "port/usbx/src/ux_dcd_ra8_usb.c",
-        "port/usbx/src/ux_dcd_ra8_usb_ep.c",
-        "port/usbx/src/ux_dcd_ra8_usb_xfer.c",
-        "port/usbx/src/ux_dcd_ra8_usb_isr.c",
-        "port/usbx/src/ux_dcd_ra8_usb_setup.c",
-        "port/usbx/src/ux_dcd_ra8_usb_dvst.c",
-        "port/usbx/src/ux_dcd_ra8_usb_dvst_default.c",
-        "port/usbx/src/ux_dcd_ra8_usb_irq.c",
-        "port/usbx/src/ux_device_class_storage_inquiry.c",
+        "port/usbx/src/ux_dcd_ra8_usb.zig",
+        "port/usbx/src/ux_device_class_storage_inquiry.zig",
     },
     .app_include_dirs = &.{"port/usbx/inc"},
 };

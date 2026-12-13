@@ -1,15 +1,15 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Compile a first-party `.zig` source listed in an app's `app_sources` or
-//! `extra_sources` (such as `port/` middleware glue) using `translate-c` over
-//! the app's exact `-I`, `-isystem`, and `-D` view.
+//! Compile a first-party `.zig` source listed in an app's `app_sources`,
+//! `extra_sources`, or `NsImage.zig_sources` using `translate-c` over the
+//! target's exact `-I`, `-isystem`, and `-D` view.
 
 const std = @import("std");
 const middleware = @import("middleware.zig");
 const pkg_path = @import("pkg_path.zig");
 
-/// C headers translated for `.zig` port files wired via `app_sources` / `extra_sources`.
+/// C headers translated for `.zig` port files wired via `app_sources` / `zig_sources`.
 fn headersFor(path: []const u8) []const []const u8 {
     if (std.mem.endsWith(u8, path, "lx_fs_backend.zig")) {
         return &.{ "lx_fs_backend.h", "ra8_log.h" };
@@ -46,10 +46,39 @@ fn headersFor(path: []const u8) []const []const u8 {
     if (std.mem.endsWith(u8, path, "ra8_ipif_wifi.zig")) {
         return &.{"ra8_ipif_wifi.h"};
     }
+    if (std.mem.endsWith(u8, path, "ux_dcd_ra8_usb.zig")) {
+        return &.{
+            "stdint.h",
+            "string.h",
+            "ra8_check.h",
+            "ra8_elc_regs.h",
+            "ra8_isr.h",
+            "ra8_log.h",
+            "ra8_usb_regs.h",
+            "tx_api.h",
+            "ux_api.h",
+            "ux_dcd_ra8_usb.h",
+            "ux_dcd_ra8_usb_internal.h",
+            "ux_device_port.h",
+            "ux_device_stack.h",
+            "ux_system.h",
+            "ux_utility.h",
+        };
+    }
+    if (std.mem.endsWith(u8, path, "ux_device_class_storage_inquiry.zig")) {
+        return &.{
+            "stdint.h",
+            "ra8_attributes.h",
+            "ux_api.h",
+            "ux_device_class_storage.h",
+            "ux_device_stack.h",
+            "ux_utility.h",
+        };
+    }
     return &.{};
 }
 
-/// Compile one `.zig` file inside an ARM cross app's own preprocessor view.
+/// Compile one `.zig` file inside an ARM cross image's own preprocessor view.
 pub fn build(
     b: *std.Build,
     app_name: []const u8,
@@ -90,6 +119,10 @@ pub fn build(
                     translator.defineCMacro("alignas", "_Alignas");
                     translator.defineCMacro("alignof", "_Alignof");
                     translator.defineCMacro("nullptr", "((void*)0)");
+                    if (std.mem.startsWith(u8, source, "port/usbx/")) {
+                        translator.defineCMacro("UX_SOURCE_CODE", "1");
+                        translator.defineCMacro("UX_DEVICE_SIDE_ONLY", "1");
+                    }
                     for (include_dirs) |dir| translator.addIncludePath(pkg_path.lazy(b, dir));
                     for (middleware_system_dirs) |dir| translator.addSystemIncludePath(pkg_path.lazy(b, dir));
                     for (local_system_dirs) |dir| translator.addSystemIncludePath(pkg_path.lazy(b, dir));
@@ -108,6 +141,8 @@ pub fn build(
         .root_module = module,
     });
     obj.bundle_compiler_rt = false;
+    obj.link_function_sections = true;
+    obj.link_data_sections = true;
     return obj.getEmittedBin();
 }
 
