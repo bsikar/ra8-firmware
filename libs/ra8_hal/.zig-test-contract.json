@@ -206,7 +206,13 @@
     "tests/rsip_ecc_test.zig",
     "tests/rsip_key_injection_test.zig",
     "tests/rsip_rsa_test.zig",
-    "tests/rsip_test.zig"
+    "tests/rsip_test.zig",
+    "tests/cgc_usb_test.zig",
+    "tests/usb_core_test.zig",
+    "tests/usb_device_test.zig",
+    "tests/usb_irq_test.zig",
+    "tests/usb_phy_test.zig",
+    "tests/usb_xfer_test.zig"
   ],
   "covered_sources": [
     "src/abi_common.zig",
@@ -766,7 +772,13 @@
     "tests/xspi_read_test.zig",
     "tests/xspi_reset_test.zig",
     "tests/xspi_xip_test.zig",
-    "tools/fpu_lowering_check.zig"
+    "tools/fpu_lowering_check.zig",
+    "tests/cgc_usb_test.zig",
+    "tests/usb_core_test.zig",
+    "tests/usb_device_test.zig",
+    "tests/usb_irq_test.zig",
+    "tests/usb_phy_test.zig",
+    "tests/usb_xfer_test.zig"
   ],
   "standalone_source_args": {
     "src/mstp_abi.zig": [
@@ -821,6 +833,30 @@
       "--dep",
       "ra8_hal_options",
       "-Mroot=src/rsip_key_injection_abi.zig",
+      "-Mra8_hal_options=src/standalone_ra8_hal_options.zig"
+    ],
+    "src/cgc_usb_abi.zig": [
+      "--dep",
+      "ra8_hal_options",
+      "-Mroot=src/cgc_usb_abi.zig",
+      "-Mra8_hal_options=src/standalone_ra8_hal_options.zig"
+    ],
+    "src/usb_core_abi.zig": [
+      "--dep",
+      "ra8_hal_options",
+      "-Mroot=src/usb_core_abi.zig",
+      "-Mra8_hal_options=src/standalone_ra8_hal_options.zig"
+    ],
+    "src/usb_phy_abi.zig": [
+      "--dep",
+      "ra8_hal_options",
+      "-Mroot=src/usb_phy_abi.zig",
+      "-Mra8_hal_options=src/standalone_ra8_hal_options.zig"
+    ],
+    "src/usb_device_abi.zig": [
+      "--dep",
+      "ra8_hal_options",
+      "-Mroot=src/usb_device_abi.zig",
       "-Mra8_hal_options=src/standalone_ra8_hal_options.zig"
     ]
   },
