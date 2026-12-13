@@ -308,4 +308,20 @@ test "NAND compact 16-byte OOB mode without ECC persists cleanly" {
         sim.fillPattern(&wbuf, lba, @intCast(lba + 5));
         try std.testing.expectEqualSlices(u8, &wbuf, &rbuf);
     }
+
+    // Exercise BlockBackend adapter over NAND (unmapped sectors read back 0xFF).
+    const be = lx.BlockBackend.fromNand(&h.store);
+    const cap = try be.getCapacity();
+    try std.testing.expectEqual(@as(u64, 16), cap.block_count);
+    try std.testing.expectEqual(@as(u32, 512), cap.block_size);
+
+    var r2: [1024]u8 = undefined;
+    try be.readBlocks(11, 2, &r2);
+    sim.fillPattern(&wbuf, 11, 16);
+    try std.testing.expectEqualSlices(u8, &wbuf, r2[0..512]);
+    try std.testing.expect(lx.types.isAllErased(r2[512..1024]));
+
+    try be.releaseBlocks(11, 1);
+    try be.readBlocks(11, 1, r2[0..512]);
+    try std.testing.expect(lx.types.isAllErased(r2[0..512]));
 }

@@ -505,7 +505,7 @@ test "Multi-crash randomized endurance fuzzing (NOR + NAND)" {
             defer freeNorCold(alloc, m);
 
             const lba = rng.uintLessThan(u32, n);
-            const mode: sim.TornMode = @enumFromInt(cycle % 3);
+            const mode: sim.TornMode = @fromBackingInt(@intCast(cycle % 3));
             const cut_at: u64 = 1 + rng.uintLessThan(u64, 10);
 
             @memcpy(pending, known);
@@ -597,7 +597,7 @@ test "Multi-crash randomized endurance fuzzing (NOR + NAND)" {
             defer freeNandCold(alloc, m);
 
             const lba: u64 = rng.uintLessThan(u64, n);
-            const mode: sim.TornMode = @enumFromInt(cycle % 3);
+            const mode: sim.TornMode = @fromBackingInt(@intCast(cycle % 3));
             const cut_at: u64 = 1 + rng.uintLessThan(u64, 6);
 
             @memcpy(pending, known);
@@ -637,5 +637,78 @@ test "Multi-crash randomized endurance fuzzing (NOR + NAND)" {
                 if (std.mem.eql(u8, &rbuf, &exp_p)) known[@intCast(lba)] = pending[@intCast(lba)];
             } else |_| {}
         }
+    }
+}
+
+test "NAND dual-slot A/B BBT survives torn-erase power loss on active BBT rotation" {
+    const alloc = std.testing.allocator;
+    const cfg: lx.NandConfig = .{
+        .total_blocks = 10,
+        .pages_per_block = 4,
+        .page_size = 512,
+        .spare_size = 28,
+        .bbt_blocks = 2,
+        .spare_blocks = 3,
+        .ecc = lx.SoftwareEcc.hook(512),
+    };
+    var flash = try sim.NandSim.init(alloc, cfg.total_blocks, cfg.pages_per_block, cfg.page_size, cfg.spare_size);
+    defer flash.deinit();
+
+    // Format (writes BBT anchor generation 1 to BBT slot 1 = block 8).
+    var m0 = blk: {
+        const l2p = try alloc.alloc(u32, cfg.total_blocks);
+        const ecs = try alloc.alloc(u32, cfg.total_blocks);
+        const usages = try alloc.alloc(lx.BlockUsage, cfg.total_blocks);
+        const gens = try alloc.alloc(u32, cfg.total_blocks);
+        const bbt = try alloc.alloc(u8, lx.BadBlockTable.requiredBytes(cfg.total_blocks));
+        const ps = try alloc.alloc(u8, cfg.page_size);
+        const ss = try alloc.alloc(u8, cfg.spare_size);
+        var store = try lx.NandStore.init(flash.driver(), cfg, .{
+            .l2p_map = l2p,
+            .erase_counts = ecs,
+            .block_usages = usages,
+            .block_gens = gens,
+            .bbt_storage = bbt,
+            .page_scratch = ps,
+            .spare_scratch = ss,
+        });
+        try store.format();
+        break :blk .{ .l2p = l2p, .ecs = ecs, .usages = usages, .gens = gens, .bbt = bbt, .pscratch = ps, .sscratch = ss, .store = store };
+    };
+
+    var wbuf: [512]u8 = undefined;
+    sim.fillPattern(&wbuf, 0, 1);
+    try m0.store.writeSector(0, &wbuf);
+
+    // Trigger 1st runtime bad block -> rotates valid BBT anchor to the other BBT slot!
+    flash.fail_program_block = 2;
+    for (0..6) |i| {
+        sim.fillPattern(&wbuf, i, @intCast(i + 10));
+        try m0.store.writeSector(i, &wbuf);
+    }
+    try std.testing.expect(m0.store.bbt.isBad(2));
+
+    // Now manually corrupt the inactive BBT slot with a torn-erase pattern
+    // (simulating power loss right in the middle of rotating BBT!).
+    const inactive_idx: u8 = (m0.store.bbt_active_idx + 1) % m0.store.bbt_slot_count;
+    const inactive_blk = m0.store.bbt_slots[inactive_idx];
+    const base_off = @as(usize, inactive_blk) * cfg.pages_per_block * cfg.page_size;
+    @memset(flash.data[base_off .. base_off + 256], 0x5A);
+    @memset(flash.data[base_off + 256 .. base_off + 512], 0xFF);
+    m0.store.close();
+    freeNandCold(alloc, m0);
+
+    // Cold reboot MUST still mount cleanly from the intact alternate BBT slot
+    // and retain both the runtime bad block AND all committed sectors!
+    flash.fail_program_block = null;
+    var rec = try mountNandCold(alloc, &flash, cfg);
+    defer freeNandCold(alloc, rec);
+
+    try std.testing.expect(rec.store.bbt.isBad(2));
+    var rbuf: [512]u8 = undefined;
+    for (0..6) |i| {
+        try rec.store.readSector(i, &rbuf);
+        sim.fillPattern(&wbuf, i, @intCast(i + 10));
+        try std.testing.expectEqualSlices(u8, &wbuf, &rbuf);
     }
 }

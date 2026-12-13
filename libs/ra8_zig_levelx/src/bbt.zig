@@ -60,7 +60,7 @@ pub const BadBlockTable = struct {
         const byte_idx: usize = block >> 2;
         const shift: u3 = @intCast((block & 3) * 2);
         const raw: u2 = @truncate(self.storage[byte_idx] >> shift);
-        return @enumFromInt(raw);
+        return @fromBackingInt(@intCast(raw));
     }
 
     pub fn set(self: *BadBlockTable, block: u32, health: BlockHealth) Error!void {
@@ -68,7 +68,7 @@ pub const BadBlockTable = struct {
         const byte_idx: usize = block >> 2;
         const shift: u3 = @intCast((block & 3) * 2);
         const mask: u8 = @as(u8, 0x03) << shift;
-        self.storage[byte_idx] = (self.storage[byte_idx] & ~mask) | (@as(u8, @intFromEnum(health)) << shift);
+        self.storage[byte_idx] = (self.storage[byte_idx] & ~mask) | (@as(u8, @backingInt(health)) << shift);
     }
 
     pub fn isUsable(self: *const BadBlockTable, block: u32) bool {
@@ -169,7 +169,7 @@ pub const BadBlockTable = struct {
         while (b < self.total_blocks) : (b += 1) {
             const byte_idx: usize = b >> 2;
             const shift: u3 = @intCast((b & 3) * 2);
-            const loaded: BlockHealth = @enumFromInt(@as(u2, @truncate(payload[byte_idx] >> shift)));
+            const loaded: BlockHealth = @fromBackingInt(@intCast(@as(u2, @truncate(payload[byte_idx] >> shift))));
             if (self.get(b) == .factory_bad) continue;
             try self.set(b, loaded);
         }

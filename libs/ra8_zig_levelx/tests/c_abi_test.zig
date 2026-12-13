@@ -15,21 +15,21 @@ const CNorSimCtx = struct {
 fn cNorRead(ctx: ?*anyopaque, off: u64, dst: [*]u8, len: u32) callconv(.c) i32 {
     const c: *CNorSimCtx = @ptrCast(@alignCast(ctx.?));
     const drv = c.flash.driver();
-    drv.read(off, dst[0..len]) catch return @intFromEnum(c_abi.Status.driver_error);
+    drv.read(off, dst[0..len]) catch return @backingInt(c_abi.Status.driver_error);
     return 0;
 }
 
 fn cNorProg(ctx: ?*anyopaque, off: u64, src: [*]const u8, len: u32) callconv(.c) i32 {
     const c: *CNorSimCtx = @ptrCast(@alignCast(ctx.?));
     const drv = c.flash.driver();
-    drv.program(off, src[0..len]) catch return @intFromEnum(c_abi.Status.driver_error);
+    drv.program(off, src[0..len]) catch return @backingInt(c_abi.Status.driver_error);
     return 0;
 }
 
 fn cNorErase(ctx: ?*anyopaque, blk: u32) callconv(.c) i32 {
     const c: *CNorSimCtx = @ptrCast(@alignCast(ctx.?));
     const drv = c.flash.driver();
-    drv.eraseBlock(blk) catch return @intFromEnum(c_abi.Status.driver_error);
+    drv.eraseBlock(blk) catch return @backingInt(c_abi.Status.driver_error);
     return 0;
 }
 
@@ -40,21 +40,21 @@ const CNandSimCtx = struct {
 fn cNandRead(ctx: ?*anyopaque, blk: u32, pg: u32, dst: [*]u8, dlen: u32, sp: [*]u8, slen: u32) callconv(.c) i32 {
     const c: *CNandSimCtx = @ptrCast(@alignCast(ctx.?));
     const drv = c.flash.driver();
-    drv.readPage(blk, pg, dst[0..dlen], sp[0..slen]) catch return @intFromEnum(c_abi.Status.driver_error);
+    drv.readPage(blk, pg, dst[0..dlen], sp[0..slen]) catch return @backingInt(c_abi.Status.driver_error);
     return 0;
 }
 
 fn cNandProg(ctx: ?*anyopaque, blk: u32, pg: u32, src: [*]const u8, dlen: u32, sp: [*]const u8, slen: u32) callconv(.c) i32 {
     const c: *CNandSimCtx = @ptrCast(@alignCast(ctx.?));
     const drv = c.flash.driver();
-    drv.programPage(blk, pg, src[0..dlen], sp[0..slen]) catch return @intFromEnum(c_abi.Status.driver_error);
+    drv.programPage(blk, pg, src[0..dlen], sp[0..slen]) catch return @backingInt(c_abi.Status.driver_error);
     return 0;
 }
 
 fn cNandErase(ctx: ?*anyopaque, blk: u32) callconv(.c) i32 {
     const c: *CNandSimCtx = @ptrCast(@alignCast(ctx.?));
     const drv = c.flash.driver();
-    drv.eraseBlock(blk) catch return @intFromEnum(c_abi.Status.driver_error);
+    drv.eraseBlock(blk) catch return @backingInt(c_abi.Status.driver_error);
     return 0;
 }
 
@@ -83,9 +83,9 @@ test "C ABI NOR format, write, read, release, reopen, stats, and guard checks" {
 
     var handle: c_abi.CNorHandle = .{};
     // Null guards & undersized arena rejected cleanly.
-    try std.testing.expectEqual(@intFromEnum(c_abi.Status.invalid_arg), c_abi.ra8_lx_nor_init(null, &drv, &cfg, null, 0));
+    try std.testing.expectEqual(@backingInt(c_abi.Status.invalid_arg), c_abi.ra8_lx_nor_init(null, &drv, &cfg, null, 0));
     var tiny: [32]u8 = undefined;
-    try std.testing.expectEqual(@intFromEnum(c_abi.Status.buffer_too_small), c_abi.ra8_lx_nor_init(&handle, &drv, &cfg, &tiny, tiny.len));
+    try std.testing.expectEqual(@backingInt(c_abi.Status.buffer_too_small), c_abi.ra8_lx_nor_init(&handle, &drv, &cfg, &tiny, tiny.len));
 
     const arena_len = c_abi.ra8_lx_nor_required_arena_bytes(&cfg);
     const arena = try alloc.alloc(u8, arena_len);
@@ -112,7 +112,7 @@ test "C ABI NOR format, write, read, release, reopen, stats, and guard checks" {
     try std.testing.expectEqual(@as(u64, 1), st.mapped_sectors);
 
     try std.testing.expectEqual(@as(i32, 0), c_abi.ra8_lx_nor_release_sector(&handle, 7));
-    try std.testing.expectEqual(@intFromEnum(c_abi.Status.sector_not_found), c_abi.ra8_lx_nor_read_sector(&handle, 7, &rbuf, 512));
+    try std.testing.expectEqual(@backingInt(c_abi.Status.sector_not_found), c_abi.ra8_lx_nor_read_sector(&handle, 7, &rbuf, 512));
 }
 
 test "C ABI NAND format, write, read, release, reopen, and stats" {
@@ -161,5 +161,5 @@ test "C ABI NAND format, write, read, release, reopen, and stats" {
     try std.testing.expectEqual(@as(u64, 24), st.usable_sectors);
 
     try std.testing.expectEqual(@as(i32, 0), c_abi.ra8_lx_nand_release_block(&handle, 1));
-    try std.testing.expectEqual(@intFromEnum(c_abi.Status.sector_not_found), c_abi.ra8_lx_nand_read_sector(&handle, 5, &rbuf, 512));
+    try std.testing.expectEqual(@backingInt(c_abi.Status.sector_not_found), c_abi.ra8_lx_nand_read_sector(&handle, 5, &rbuf, 512));
 }

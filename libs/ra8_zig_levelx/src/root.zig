@@ -9,6 +9,7 @@ pub const bbt = @import("bbt.zig");
 pub const wear = @import("wear.zig");
 pub const nor = @import("nor.zig");
 pub const nand = @import("nand.zig");
+pub const adapter = @import("lx_adapter.zig");
 
 pub const Error = types.Error;
 pub const EccHook = types.EccHook;
@@ -32,3 +33,6 @@ pub const NandStore = nand.NandStore;
 pub const NandDriver = nand.NandDriver;
 pub const NandConfig = nand.NandConfig;
 pub const NandBuffers = nand.NandBuffers;
+
+pub const BlockBackend = adapter.BlockBackend;
+pub const Capacity = adapter.Capacity;

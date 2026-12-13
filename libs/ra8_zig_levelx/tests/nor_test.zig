@@ -312,3 +312,42 @@ test "NOR runtime bad-block retirement and SoftwareEcc correction/detection" {
     try std.testing.expect(h.store.stats().bad_blocks >= 1);
     try std.testing.expect(h.store.bbt.isBad(2));
 }
+
+test "NOR large 64KB block / 1024B sector geometry and BlockBackend unmapped-0xFF semantics" {
+    const alloc = std.testing.allocator;
+    const cfg: lx.NorConfig = .{
+        .total_blocks = 4,
+        .block_size = 65536,
+        .sector_size = 1024,
+        .spare_blocks = 1,
+    };
+    const h = try NorHarness.init(alloc, cfg, 32);
+    defer h.deinit();
+    try h.store.format();
+
+    // 65536 - 32 = 65504; 65504 / (1024 + 48) = 61 slots/block -> (4-1)*61 - 1 = 182 usable sectors.
+    try std.testing.expectEqual(@as(u16, 61), h.store.slots_per_block);
+    try std.testing.expectEqual(@as(u32, 182), h.store.usable_sectors);
+
+    const be = lx.BlockBackend.fromNor(&h.store);
+    const cap = try be.getCapacity();
+    try std.testing.expectEqual(@as(u64, 182), cap.block_count);
+    try std.testing.expectEqual(@as(u32, 1024), cap.block_size);
+
+    var w2: [2048]u8 = undefined;
+    sim.fillPattern(w2[0..1024], 4, 11);
+    sim.fillPattern(w2[1024..2048], 5, 12);
+    try be.writeBlocks(4, 2, &w2);
+
+    // Multi-sector read spanning unmapped (3), mapped (4, 5), unmapped (6).
+    var r4: [4096]u8 = undefined;
+    try be.readBlocks(3, 4, &r4);
+    try std.testing.expect(lx.types.isAllErased(r4[0..1024]));
+    try std.testing.expectEqualSlices(u8, w2[0..1024], r4[1024..2048]);
+    try std.testing.expectEqualSlices(u8, w2[1024..2048], r4[2048..3072]);
+    try std.testing.expect(lx.types.isAllErased(r4[3072..4096]));
+
+    try be.releaseBlocks(4, 1);
+    try be.readBlocks(4, 1, r4[0..1024]);
+    try std.testing.expect(lx.types.isAllErased(r4[0..1024]));
+}

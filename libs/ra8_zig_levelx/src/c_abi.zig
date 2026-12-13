@@ -61,7 +61,7 @@ fn mapError(err: Error) Status {
 
 fn unmapDriverStatus(rc: i32) Error!void {
     if (rc == 0) return;
-    if (rc == @intFromEnum(Status.power_loss)) return Error.PowerLoss;
+    if (rc == @backingInt(Status.power_loss)) return Error.PowerLoss;
     return Error.DriverError;
 }
 
@@ -247,12 +247,12 @@ pub export fn ra8_lx_nor_init(
     arena_opt: ?[*]u8,
     arena_bytes: usize,
 ) callconv(.c) i32 {
-    const handle = handle_opt orelse return @intFromEnum(Status.invalid_arg);
-    const c_drv = driver_opt orelse return @intFromEnum(Status.invalid_arg);
-    const c_cfg = cfg_opt orelse return @intFromEnum(Status.invalid_arg);
-    const arena_ptr = arena_opt orelse return @intFromEnum(Status.invalid_arg);
+    const handle = handle_opt orelse return @backingInt(Status.invalid_arg);
+    const c_drv = driver_opt orelse return @backingInt(Status.invalid_arg);
+    const c_cfg = cfg_opt orelse return @backingInt(Status.invalid_arg);
+    const arena_ptr = arena_opt orelse return @backingInt(Status.invalid_arg);
     if (c_drv.read_fn == null or c_drv.program_fn == null or c_drv.erase_block_fn == null) {
-        return @intFromEnum(Status.invalid_arg);
+        return @backingInt(Status.invalid_arg);
     }
 
     const box: *NorHandleBox = @ptrCast(@alignCast(&handle._opaque));
@@ -263,12 +263,12 @@ pub export fn ra8_lx_nor_init(
     const cache_n: usize = if (c_cfg.cache_entries == 0) 1 else c_cfg.cache_entries;
 
     const bufs: NorBuffers = .{
-        .sector_cache = carveSlice(SectorCacheEntry, arena, &cursor, cache_n) catch |e| return @intFromEnum(mapError(e)),
-        .erase_counts = carveSlice(u32, arena, &cursor, c_cfg.total_blocks) catch |e| return @intFromEnum(mapError(e)),
-        .block_meta = carveSlice(NorBlockMeta, arena, &cursor, c_cfg.total_blocks) catch |e| return @intFromEnum(mapError(e)),
-        .block_usages = carveSlice(BlockUsage, arena, &cursor, c_cfg.total_blocks) catch |e| return @intFromEnum(mapError(e)),
-        .bbt_storage = carveSlice(u8, arena, &cursor, BadBlockTable.requiredBytes(c_cfg.total_blocks)) catch |e| return @intFromEnum(mapError(e)),
-        .sector_scratch = carveSlice(u8, arena, &cursor, c_cfg.sector_size) catch |e| return @intFromEnum(mapError(e)),
+        .sector_cache = carveSlice(SectorCacheEntry, arena, &cursor, cache_n) catch |e| return @backingInt(mapError(e)),
+        .erase_counts = carveSlice(u32, arena, &cursor, c_cfg.total_blocks) catch |e| return @backingInt(mapError(e)),
+        .block_meta = carveSlice(NorBlockMeta, arena, &cursor, c_cfg.total_blocks) catch |e| return @backingInt(mapError(e)),
+        .block_usages = carveSlice(BlockUsage, arena, &cursor, c_cfg.total_blocks) catch |e| return @backingInt(mapError(e)),
+        .bbt_storage = carveSlice(u8, arena, &cursor, BadBlockTable.requiredBytes(c_cfg.total_blocks)) catch |e| return @backingInt(mapError(e)),
+        .sector_scratch = carveSlice(u8, arena, &cursor, c_cfg.sector_size) catch |e| return @backingInt(mapError(e)),
     };
 
     const drv: NorDriver = .{
@@ -289,22 +289,22 @@ pub export fn ra8_lx_nor_init(
         .ecc = if (c_cfg.enable_software_ecc != 0) lx.SoftwareEcc.hook(c_cfg.sector_size) else null,
     };
 
-    box.store = NorStore.init(drv, zcfg, bufs) catch |e| return @intFromEnum(mapError(e));
-    return @intFromEnum(Status.ok);
+    box.store = NorStore.init(drv, zcfg, bufs) catch |e| return @backingInt(mapError(e));
+    return @backingInt(Status.ok);
 }
 
 pub export fn ra8_lx_nor_format(handle_opt: ?*CNorHandle) callconv(.c) i32 {
-    const handle = handle_opt orelse return @intFromEnum(Status.invalid_arg);
+    const handle = handle_opt orelse return @backingInt(Status.invalid_arg);
     const box: *NorHandleBox = @ptrCast(@alignCast(&handle._opaque));
-    box.store.format() catch |e| return @intFromEnum(mapError(e));
-    return @intFromEnum(Status.ok);
+    box.store.format() catch |e| return @backingInt(mapError(e));
+    return @backingInt(Status.ok);
 }
 
 pub export fn ra8_lx_nor_open(handle_opt: ?*CNorHandle) callconv(.c) i32 {
-    const handle = handle_opt orelse return @intFromEnum(Status.invalid_arg);
+    const handle = handle_opt orelse return @backingInt(Status.invalid_arg);
     const box: *NorHandleBox = @ptrCast(@alignCast(&handle._opaque));
-    box.store.open() catch |e| return @intFromEnum(mapError(e));
-    return @intFromEnum(Status.ok);
+    box.store.open() catch |e| return @backingInt(mapError(e));
+    return @backingInt(Status.ok);
 }
 
 pub export fn ra8_lx_nor_close(handle_opt: ?*CNorHandle) callconv(.c) void {
@@ -319,11 +319,11 @@ pub export fn ra8_lx_nor_read_sector(
     dst_opt: ?[*]u8,
     dst_len: u32,
 ) callconv(.c) i32 {
-    const handle = handle_opt orelse return @intFromEnum(Status.invalid_arg);
-    const dst = dst_opt orelse return @intFromEnum(Status.invalid_arg);
+    const handle = handle_opt orelse return @backingInt(Status.invalid_arg);
+    const dst = dst_opt orelse return @backingInt(Status.invalid_arg);
     const box: *NorHandleBox = @ptrCast(@alignCast(&handle._opaque));
-    box.store.readSector(lba, dst[0..dst_len]) catch |e| return @intFromEnum(mapError(e));
-    return @intFromEnum(Status.ok);
+    box.store.readSector(lba, dst[0..dst_len]) catch |e| return @backingInt(mapError(e));
+    return @backingInt(Status.ok);
 }
 
 pub export fn ra8_lx_nor_write_sector(
@@ -332,27 +332,27 @@ pub export fn ra8_lx_nor_write_sector(
     src_opt: ?[*]const u8,
     src_len: u32,
 ) callconv(.c) i32 {
-    const handle = handle_opt orelse return @intFromEnum(Status.invalid_arg);
-    const src = src_opt orelse return @intFromEnum(Status.invalid_arg);
+    const handle = handle_opt orelse return @backingInt(Status.invalid_arg);
+    const src = src_opt orelse return @backingInt(Status.invalid_arg);
     const box: *NorHandleBox = @ptrCast(@alignCast(&handle._opaque));
-    box.store.writeSector(lba, src[0..src_len]) catch |e| return @intFromEnum(mapError(e));
-    return @intFromEnum(Status.ok);
+    box.store.writeSector(lba, src[0..src_len]) catch |e| return @backingInt(mapError(e));
+    return @backingInt(Status.ok);
 }
 
 pub export fn ra8_lx_nor_release_sector(handle_opt: ?*CNorHandle, lba: u32) callconv(.c) i32 {
-    const handle = handle_opt orelse return @intFromEnum(Status.invalid_arg);
+    const handle = handle_opt orelse return @backingInt(Status.invalid_arg);
     const box: *NorHandleBox = @ptrCast(@alignCast(&handle._opaque));
-    box.store.releaseSector(lba) catch |e| return @intFromEnum(mapError(e));
-    return @intFromEnum(Status.ok);
+    box.store.releaseSector(lba) catch |e| return @backingInt(mapError(e));
+    return @backingInt(Status.ok);
 }
 
 pub export fn ra8_lx_nor_stats(handle_opt: ?*const CNorHandle, out_opt: ?*CWearStats) callconv(.c) i32 {
-    const handle = handle_opt orelse return @intFromEnum(Status.invalid_arg);
-    const out = out_opt orelse return @intFromEnum(Status.invalid_arg);
+    const handle = handle_opt orelse return @backingInt(Status.invalid_arg);
+    const out = out_opt orelse return @backingInt(Status.invalid_arg);
     const box: *const NorHandleBox = @ptrCast(@alignCast(&handle._opaque));
     const s = box.store.stats();
     out.* = toCStats(s);
-    return @intFromEnum(Status.ok);
+    return @backingInt(Status.ok);
 }
 
 pub export fn ra8_lx_nand_init(
@@ -362,12 +362,12 @@ pub export fn ra8_lx_nand_init(
     arena_opt: ?[*]u8,
     arena_bytes: usize,
 ) callconv(.c) i32 {
-    const handle = handle_opt orelse return @intFromEnum(Status.invalid_arg);
-    const c_drv = driver_opt orelse return @intFromEnum(Status.invalid_arg);
-    const c_cfg = cfg_opt orelse return @intFromEnum(Status.invalid_arg);
-    const arena_ptr = arena_opt orelse return @intFromEnum(Status.invalid_arg);
+    const handle = handle_opt orelse return @backingInt(Status.invalid_arg);
+    const c_drv = driver_opt orelse return @backingInt(Status.invalid_arg);
+    const c_cfg = cfg_opt orelse return @backingInt(Status.invalid_arg);
+    const arena_ptr = arena_opt orelse return @backingInt(Status.invalid_arg);
     if (c_drv.read_page_fn == null or c_drv.program_page_fn == null or c_drv.erase_block_fn == null) {
-        return @intFromEnum(Status.invalid_arg);
+        return @backingInt(Status.invalid_arg);
     }
 
     const box: *NandHandleBox = @ptrCast(@alignCast(&handle._opaque));
@@ -377,13 +377,13 @@ pub export fn ra8_lx_nand_init(
     var cursor: usize = 0;
 
     const bufs: NandBuffers = .{
-        .l2p_map = carveSlice(u32, arena, &cursor, c_cfg.total_blocks) catch |e| return @intFromEnum(mapError(e)),
-        .erase_counts = carveSlice(u32, arena, &cursor, c_cfg.total_blocks) catch |e| return @intFromEnum(mapError(e)),
-        .block_usages = carveSlice(BlockUsage, arena, &cursor, c_cfg.total_blocks) catch |e| return @intFromEnum(mapError(e)),
-        .block_gens = carveSlice(u32, arena, &cursor, c_cfg.total_blocks) catch |e| return @intFromEnum(mapError(e)),
-        .bbt_storage = carveSlice(u8, arena, &cursor, BadBlockTable.requiredBytes(c_cfg.total_blocks)) catch |e| return @intFromEnum(mapError(e)),
-        .page_scratch = carveSlice(u8, arena, &cursor, c_cfg.page_size) catch |e| return @intFromEnum(mapError(e)),
-        .spare_scratch = carveSlice(u8, arena, &cursor, c_cfg.spare_size) catch |e| return @intFromEnum(mapError(e)),
+        .l2p_map = carveSlice(u32, arena, &cursor, c_cfg.total_blocks) catch |e| return @backingInt(mapError(e)),
+        .erase_counts = carveSlice(u32, arena, &cursor, c_cfg.total_blocks) catch |e| return @backingInt(mapError(e)),
+        .block_usages = carveSlice(BlockUsage, arena, &cursor, c_cfg.total_blocks) catch |e| return @backingInt(mapError(e)),
+        .block_gens = carveSlice(u32, arena, &cursor, c_cfg.total_blocks) catch |e| return @backingInt(mapError(e)),
+        .bbt_storage = carveSlice(u8, arena, &cursor, BadBlockTable.requiredBytes(c_cfg.total_blocks)) catch |e| return @backingInt(mapError(e)),
+        .page_scratch = carveSlice(u8, arena, &cursor, c_cfg.page_size) catch |e| return @backingInt(mapError(e)),
+        .spare_scratch = carveSlice(u8, arena, &cursor, c_cfg.spare_size) catch |e| return @backingInt(mapError(e)),
     };
 
     const drv: NandDriver = .{
@@ -407,22 +407,22 @@ pub export fn ra8_lx_nand_init(
         .ecc = if (c_cfg.enable_software_ecc != 0) lx.SoftwareEcc.hook(c_cfg.page_size) else null,
     };
 
-    box.store = NandStore.init(drv, zcfg, bufs) catch |e| return @intFromEnum(mapError(e));
-    return @intFromEnum(Status.ok);
+    box.store = NandStore.init(drv, zcfg, bufs) catch |e| return @backingInt(mapError(e));
+    return @backingInt(Status.ok);
 }
 
 pub export fn ra8_lx_nand_format(handle_opt: ?*CNandHandle) callconv(.c) i32 {
-    const handle = handle_opt orelse return @intFromEnum(Status.invalid_arg);
+    const handle = handle_opt orelse return @backingInt(Status.invalid_arg);
     const box: *NandHandleBox = @ptrCast(@alignCast(&handle._opaque));
-    box.store.format() catch |e| return @intFromEnum(mapError(e));
-    return @intFromEnum(Status.ok);
+    box.store.format() catch |e| return @backingInt(mapError(e));
+    return @backingInt(Status.ok);
 }
 
 pub export fn ra8_lx_nand_open(handle_opt: ?*CNandHandle) callconv(.c) i32 {
-    const handle = handle_opt orelse return @intFromEnum(Status.invalid_arg);
+    const handle = handle_opt orelse return @backingInt(Status.invalid_arg);
     const box: *NandHandleBox = @ptrCast(@alignCast(&handle._opaque));
-    box.store.open() catch |e| return @intFromEnum(mapError(e));
-    return @intFromEnum(Status.ok);
+    box.store.open() catch |e| return @backingInt(mapError(e));
+    return @backingInt(Status.ok);
 }
 
 pub export fn ra8_lx_nand_close(handle_opt: ?*CNandHandle) callconv(.c) void {
@@ -437,11 +437,11 @@ pub export fn ra8_lx_nand_read_sector(
     dst_opt: ?[*]u8,
     dst_len: u32,
 ) callconv(.c) i32 {
-    const handle = handle_opt orelse return @intFromEnum(Status.invalid_arg);
-    const dst = dst_opt orelse return @intFromEnum(Status.invalid_arg);
+    const handle = handle_opt orelse return @backingInt(Status.invalid_arg);
+    const dst = dst_opt orelse return @backingInt(Status.invalid_arg);
     const box: *NandHandleBox = @ptrCast(@alignCast(&handle._opaque));
-    box.store.readSector(lba, dst[0..dst_len]) catch |e| return @intFromEnum(mapError(e));
-    return @intFromEnum(Status.ok);
+    box.store.readSector(lba, dst[0..dst_len]) catch |e| return @backingInt(mapError(e));
+    return @backingInt(Status.ok);
 }
 
 pub export fn ra8_lx_nand_write_sector(
@@ -450,33 +450,33 @@ pub export fn ra8_lx_nand_write_sector(
     src_opt: ?[*]const u8,
     src_len: u32,
 ) callconv(.c) i32 {
-    const handle = handle_opt orelse return @intFromEnum(Status.invalid_arg);
-    const src = src_opt orelse return @intFromEnum(Status.invalid_arg);
+    const handle = handle_opt orelse return @backingInt(Status.invalid_arg);
+    const src = src_opt orelse return @backingInt(Status.invalid_arg);
     const box: *NandHandleBox = @ptrCast(@alignCast(&handle._opaque));
-    box.store.writeSector(lba, src[0..src_len]) catch |e| return @intFromEnum(mapError(e));
-    return @intFromEnum(Status.ok);
+    box.store.writeSector(lba, src[0..src_len]) catch |e| return @backingInt(mapError(e));
+    return @backingInt(Status.ok);
 }
 
 pub export fn ra8_lx_nand_release_sector(handle_opt: ?*CNandHandle, lba: u64) callconv(.c) i32 {
-    const handle = handle_opt orelse return @intFromEnum(Status.invalid_arg);
+    const handle = handle_opt orelse return @backingInt(Status.invalid_arg);
     const box: *NandHandleBox = @ptrCast(@alignCast(&handle._opaque));
-    box.store.releaseSector(lba) catch |e| return @intFromEnum(mapError(e));
-    return @intFromEnum(Status.ok);
+    box.store.releaseSector(lba) catch |e| return @backingInt(mapError(e));
+    return @backingInt(Status.ok);
 }
 
 pub export fn ra8_lx_nand_release_block(handle_opt: ?*CNandHandle, logical_block: u32) callconv(.c) i32 {
-    const handle = handle_opt orelse return @intFromEnum(Status.invalid_arg);
+    const handle = handle_opt orelse return @backingInt(Status.invalid_arg);
     const box: *NandHandleBox = @ptrCast(@alignCast(&handle._opaque));
-    box.store.releaseBlock(logical_block) catch |e| return @intFromEnum(mapError(e));
-    return @intFromEnum(Status.ok);
+    box.store.releaseBlock(logical_block) catch |e| return @backingInt(mapError(e));
+    return @backingInt(Status.ok);
 }
 
 pub export fn ra8_lx_nand_stats(handle_opt: ?*const CNandHandle, out_opt: ?*CWearStats) callconv(.c) i32 {
-    const handle = handle_opt orelse return @intFromEnum(Status.invalid_arg);
-    const out = out_opt orelse return @intFromEnum(Status.invalid_arg);
+    const handle = handle_opt orelse return @backingInt(Status.invalid_arg);
+    const out = out_opt orelse return @backingInt(Status.invalid_arg);
     const box: *const NandHandleBox = @ptrCast(@alignCast(&handle._opaque));
     out.* = toCStats(box.store.stats());
-    return @intFromEnum(Status.ok);
+    return @backingInt(Status.ok);
 }
 
 fn toCStats(s: lx.WearStats) CWearStats {
