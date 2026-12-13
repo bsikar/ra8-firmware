@@ -501,8 +501,7 @@ pub const cross_apps = [_]CrossApp{
             // NS half overrides its weak ra8_time_ms / ra8_delay_ms with the
             // ThreadX-backed pair in ns_usb.c rather than reprogramming the
             // SysTick ThreadX owns.
-            .private_sources = &.{
-            },
+            .private_sources = &.{},
             // RA8_PERIPH_NS_ALIAS routes ra8_usb at the IDAU bit[28]=1
             // Non-secure alias; the MSTP gate is Zig in ra8_hal's
             // periph_ns_alias archive variant, which picks the same alias
