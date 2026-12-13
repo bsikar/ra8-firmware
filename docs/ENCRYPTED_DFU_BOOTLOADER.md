@@ -12,8 +12,10 @@ and 128 KiB MRAM flash budget for encrypted application images loaded by
 - **Authenticity and integrity:** `ROT1` trailer verification (`SHA-256` +
   `ECDSA-P256` via `ra8_rot_verify_image` in `libs/ra8_rot`, backed by
   `tf-psa-crypto` `p256-m`).
-- **Rollback protection:** Monotonic Extra-MRAM counter (`0x02E07600`) checked
-  before copy-to-run launch (`ra8_rot_antirollback_verify` /
+- **Rollback protection:** Monotonic hardware Secure Anti-Rollback Counter
+  (`ARC_SEC` at `0x02F27E00`, 64-bit, values `0..64`, via
+  `ra8_flash_arc_read` / `ra8_flash_arc_increment`) checked before copy-to-run
+  launch (`ra8_rot_antirollback_verify` /
   `ra8_rot_antirollback_verify_no_commit`).
 - **Brick-safe recovery:** Dual 444 KiB A/B staging slots (`0x02020000`,
   `0x0208F000`), torn-write-safe `RA8B` ping-pong boot state (`0x020FE000`),
@@ -195,7 +197,7 @@ window (`0x02E076A0..0x02E076FF`, 6 x 16 B units), strictly clear of
 
 | Extra-MRAM Address | Offset | Size | Owner (HUM Rev. 1.30 Table 59.15 p 3593) |
 |---|---|---|---|
-| `0x02E07600..0x02E0760F` | `0x0000` | 16 B | FSBL setting (`FSBLCTRL0`) |
+| `0x02E07600..0x02E0760F` | `0x0000` | 16 B | FSBL setting (`FSBLCTRL0` / OTP-with-ECC; do not rewrite at runtime -- DFU anti-rollback lives in hardware `ARC_SEC` at `0x02F27E00`) |
 | `0x02E07610..0x02E0769F` | `0x0010` | 144 B | Measurement report / code certificate start address |
 | `0x02E076A0..0x02E076DF` | `0x00A0` | 64 B | **DFU device decryption key record (`ra8_dfu_enc_key_record_t`, GPOTP0..GPOTP15)** |
 | `0x02E076E0..0x02E076FF` | `0x00E0` | 32 B | Remaining General Purpose OTP (`GPOTP16..GPOTP23`) |

@@ -32,36 +32,35 @@
  * The non-volatile counter is reached only through a
  * ::ra8_rot_antirollback_store_t vtable (NASA Rule 9 deviation: function
  * pointers enable Dependency Inversion and host mock injection). Host unit
- * tests inject a mock counter; production wires the real backing once it
- * exists. ::ra8_rot_antirollback_default_store returns a non-faking stub whose
- * read/commit report "not provisioned" so that, until a real counter is wired,
- * the gate DEFAULT-DENIES rather than silently passes.
+ * tests inject a mock counter; production uses ::ra8_rot_antirollback_default_store,
+ * which reads and monotonically advances the RA8D2 hardware Secure
+ * Anti-Rollback Counter (`ARC_SEC` at `0x02F27E00`, 64-bit, values `0..64`,
+ * HUM Ch 7.2.22 p 296 and Ch 59.7.4) through `ra8_flash_arc_read()` and
+ * `ra8_flash_arc_increment()`.
  *
  * ## Enabling (opt-in, default OFF)
  *
  * Gated behind ``RA8_ENABLE_ROOT_OF_TRUST`` (default OFF), the same flag as the
- * root of trust. With the flag OFF the implementation in
- * ``ra8_dfu_antirollback.c`` compiles to nothing (an empty translation unit,
- * mirroring ``ra8_rot.c``) and the launch path does not check versions, so
- * existing apps are byte-for-byte unchanged. The declarations below are always
- * visible and reference no external symbol, so a flag-off translation unit
- * gains no link dependency.
+ * root of trust. Apps that enable the root of trust link the ``ra8_rot``
+ * archive; the declarations below reference no external symbol on their own, so
+ * a flag-off translation unit gains no link dependency.
  *
  * @note The trailer ``img_version`` IS covered by the image signature: the ECDSA
  *       signature authenticates ``SHA-256`` of the little-endian ``img_version``
  *       concatenated with the body digest, rather than the bare body digest (see
- *       ``ra8_rot_verify_image`` /
- *       ``internal_bind_version`` in ``ra8_rot.c``, matched by the signer
- *       ``scripts/secrets/rot_sign.py``). An attacker holding an older validly-signed image
- *       therefore cannot raise the trailer version to defeat this check -- the
- *       forged version invalidates the signature (T5-05).
- * @warning The downgrade check is only as strong as the durable counter store,
- *          which is provisioning-gated: on a fresh device the extra-MRAM counter
- *          word is blank and cannot be programmed at runtime on this silicon (no
- *          BlankCheck), so the first authentic image sets no floor and
- *          anti-rollback begins enforcing only once the counter is provisioned
- *          (see ``internal_default_store_commit`` in ``ra8_dfu_antirollback.c``).
- *          Provisioning that initial counter word is bench-gated.
+ *       ``ra8_rot_verify_image`` in ``libs/ra8_rot``, matched by the signer
+ *       ``scripts/secrets/rot_sign.py``). An attacker holding an older
+ *       validly-signed image therefore cannot raise the trailer version to
+ *       defeat this check -- the forged version invalidates the signature.
+ * @warning On freestanding RA8 targets the default store invokes
+ *          ``ra8_flash_arc_read()`` and ``ra8_flash_arc_increment()`` against
+ *          ``k_ra8_flash_arc_sec`` (`ARC_SEC` at `0x02F27E00`, capacity 0..64).
+ *          Callers MUST initialize the MRAM controller via ``ra8_flash_init()``
+ *          before calling ::ra8_rot_antirollback_verify against the default
+ *          store, otherwise every read fails closed with
+ *          ``k_ra8_err_not_initialized``. Versions above 64 exceed the 64-bit
+ *          hardware counter capacity and fail closed with
+ *          ``k_ra8_err_out_of_range``.
  *
  * @copyright Copyright (c) 2026 Brighton Sikarskie
  * SPDX-License-Identifier: MIT
@@ -248,62 +247,31 @@ ra8_rot_antirollback_verify_no_commit(const ra8_rot_antirollback_store_t* store,
                                       uint32_t                            image_version);
 
 /**
- * @brief Return the non-faking default store (reports "not provisioned").
+ * @brief Return the hardware `ARC_SEC`-backed default anti-rollback store.
  *
  * @details
- * The real OTP / data-flash monotonic counter is not yet wired (see the TODO
- * in ``ra8_dfu_antirollback.c``). Rather than fake a passing counter, this
- * default store's read and commit both report a "not provisioned" status, so
- * ::ra8_rot_antirollback_verify DEFAULT-DENIES until a real backing is wired.
- * The returned pointer is to storage with static lifetime; the caller must not
- * free it.
+ * Returns a process-lifetime store backed by the RA8D2 dedicated 64-bit
+ * Secure Anti-Rollback Counter (`ARC_SEC` at `0x02F27E00`, HUM Ch 7.2.22 p 296
+ * and Ch 59.7.4). On target, `read` queries `ra8_flash_arc_read(k_ra8_flash_arc_sec)`
+ * and `commit` monotonically advances the counter via `ra8_flash_arc_increment()`
+ * up to the 64-bit ceiling (`0..64`), failing closed on any HAL error or
+ * out-of-range version. On host unit-test builds (`RA8_OFF_TARGET`), an in-RAM
+ * 64-step monotonic shadow implements the same contract. The returned pointer
+ * has static lifetime; the caller must not free it.
  *
  * @return Pointer to the process-lifetime default store; never NULL.
- * @retval non-NULL The default (not-provisioned) store.
+ * @retval non-NULL The hardware `ARC_SEC`-backed default store.
  *
- * @pre ``RA8_ENABLE_ROOT_OF_TRUST`` is defined (otherwise this symbol is absent).
- * @pre The caller treats a verify failure against this store as DEFAULT-DENY.
+ * @pre On target, ``ra8_flash_init()`` has been called before using the store.
+ * @pre The caller treats any verify failure against this store as DEFAULT-DENY.
  * @post No state is mutated; the same pointer is returned on every call.
- * @post The returned store's read and commit never report ``k_ra8_ok``.
+ * @post Both ``read`` and ``commit`` pointers in the returned store are non-NULL.
  *
  * @note Thread-safe (returns a pointer to immutable static data).
  * @see ra8_rot_antirollback_verify
  * @since 0.1.0
  */
 const ra8_rot_antirollback_store_t* ra8_rot_antirollback_default_store(void);
-
-/**
- * @brief Recover a fault-tolerant counter probe from the app fault handler.
- *
- * @details
- * The default store reads the durable counter (extra-MRAM at
- * ::k_ra8_flash_extra_start) under a transient fault-catch, because a never-written
- * (blank) ECC-protected extra-MRAM word bus-faults on read and the RA8D2 has no
- * MRAM BlankCheck command. The app's BusFault/HardFault handler must call
- * this first with a pointer to the exception stack frame
- * ([R0 R1 R2 R3 R12 LR PC xPSR]): when a probe is in progress it records the fault,
- * advances the stacked PC past the faulting load, clears the sticky fault status,
- * and returns true so the handler does a plain exception return (the read then maps
- * the blank word to version 0). Outside a probe it returns false and the handler
- * proceeds with its normal fault reporting. No-op under ``RA8_OFF_TARGET``.
- *
- * @param[in,out] exc_frame Exception stack frame captured at handler entry (MSP or
- *                          PSP per EXC_RETURN); its stacked PC (index 6) is advanced.
- *
- * @return bool True if a probe fault was recovered; false otherwise.
- * @retval true  Probe fault recovered (handler should exception-return).
- * @retval false Not a probe fault (or ``exc_frame`` is NULL) -- handle as real.
- *
- * @pre Called only from a fault exception handler with a valid frame pointer.
- * @pre ``exc_frame`` points at an 8-word basic exception frame.
- * @post On true the frame's stacked PC skips the faulting load and CFSR is cleared.
- * @post On false no state is changed.
- *
- * @note Not thread-safe; runs in handler context on the boot path.
- * @see ra8_rot_antirollback_verify
- * @since 0.1.0
- */
-bool ra8_rot_antirollback_on_probe_fault(uint32_t* exc_frame);
 
 #ifdef __cplusplus
 }

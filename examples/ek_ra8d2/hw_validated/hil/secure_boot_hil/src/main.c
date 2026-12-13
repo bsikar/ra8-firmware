@@ -9,7 +9,7 @@
  * The end-to-end proof that the root of trust ENFORCES the boot on this
  * hardware. With RA8_ENABLE_ROOT_OF_TRUST, ::ra8_dfu_launch verifies an image's
  * ECDSA-P256 signature (SHA-256 body digest, via tf-psa-crypto) AND the
- * extra-MRAM anti-rollback floor BEFORE copying it to the SRAM run base and
+ * hardware ARC_SEC anti-rollback floor BEFORE copying it to the SRAM run base and
  * branching -- default-deny on any failure.
  *
  * This app embeds one RoT-signed copy-to-run image (``signed_payload.h``,
@@ -41,6 +41,7 @@
 #include "ra8_cgc.h"
 #include "ra8_dfu.h"
 #include "ra8_err.h"
+#include "ra8_flash.h"
 #include "ra8_isr.h"
 #include "ra8_psa_crypto.h"
 #include "ra8_time.h"
@@ -48,8 +49,10 @@
 
 /** @brief Demo tunables. */
 typedef enum : uint32_t {
-  k_sb_baud       = 115200U,  /**< Sb baud.                                      */
-  k_sb_heap_bytes = 0x10000U, /**< 64 KiB static heap for tf-psa mbedtls_calloc. */
+  k_sb_baud        = 115200U,  /**< Sb baud.                                      */
+  k_sb_heap_bytes  = 0x10000U, /**< 64 KiB static heap for tf-psa mbedtls_calloc. */
+  k_sb_mrcfreq_mhz = 250U,     /**< Code MRAM clock notification MHz.             */
+  k_sb_mrefreq_mhz = 125U,     /**< Extra MRAM clock notification MHz.            */
 } sb_const_t;
 
 /** @brief Byte flipped in the tampered copy (first body octet). */
@@ -103,6 +106,16 @@ static void sb_setup_or_halt(void)
     sb_panic_halt();
   }
   if (ra8_board_led_init(k_ra8_board_led2) != k_ra8_ok) {
+    sb_panic_halt();
+  }
+  const ra8_flash_cfg_t flash_cfg = {
+    .mrcfreq_mhz        = (uint16_t)k_sb_mrcfreq_mhz,
+    .mrefreq_mhz        = (uint8_t)k_sb_mrefreq_mhz,
+    .prefetch_en        = true,
+    .ecc_encoder_enable = true,
+    .ecc_decoder_enable = true,
+  };
+  if (ra8_flash_init(&flash_cfg) != k_ra8_ok) {
     sb_panic_halt();
   }
   sb_write(k_sb_msg_start, (size_t)(sizeof(k_sb_msg_start) - 1U));
