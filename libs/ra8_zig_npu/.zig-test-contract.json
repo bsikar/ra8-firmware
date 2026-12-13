@@ -1,0 +1,27 @@
+{
+  "test_roots": [
+    "tests/flatbuffer_test.zig",
+    "tests/vela_test.zig",
+    "tests/mmio_test.zig",
+    "tests/ops_test.zig",
+    "tests/parity_test.zig"
+  ],
+  "covered_sources": [
+    "src/abi.zig",
+    "src/flatbuffer.zig",
+    "src/mmio.zig",
+    "src/ops.zig",
+    "src/quant.zig",
+    "src/root.zig",
+    "src/runner.zig",
+    "src/tflite.zig",
+    "src/vela.zig",
+    "tests/fb_builder.zig",
+    "tests/flatbuffer_test.zig",
+    "tests/mmio_test.zig",
+    "tests/ops_test.zig",
+    "tests/parity_test.zig",
+    "tests/vela_test.zig"
+  ],
+  "minimum_tests": 20
+}

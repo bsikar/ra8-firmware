@@ -38,13 +38,71 @@ pub fn build(b: *std.Build) void {
     library.installHeadersDirectory(b.path("inc"), "", .{});
     b.installArtifact(library);
 
-    const test_step = b.step("test", "Run Zig ra8_zig_npu unit, bounds, and parity tests");
-    const test_root = b.createModule(.{
-        .root_source_file = b.path("tests/root_test.zig"),
+    // Freestanding Cortex-M85 compilation proof (zero heap, zero OS dependency).
+    const m85_target = b.resolveTargetQuery(.{
+        .cpu_arch = .thumb,
+        .cpu_model = .{ .explicit = &std.Target.arm.cpu.cortex_m85 },
+        .os_tag = .freestanding,
+        .abi = .eabihf,
+    });
+    const m85_pkg = b.createModule(.{
+        .root_source_file = b.path("src/root.zig"),
+        .target = m85_target,
+        .optimize = .ReleaseSmall,
+    });
+    const m85_abi = b.createModule(.{
+        .root_source_file = b.path("src/abi.zig"),
+        .target = m85_target,
+        .optimize = .ReleaseSmall,
+    });
+    m85_abi.addImport("ra8_zig_npu", m85_pkg);
+    const m85_lib = b.addLibrary(.{
+        .name = "ra8_zig_npu_m85",
+        .linkage = .static,
+        .root_module = m85_abi,
+    });
+    m85_lib.bundle_compiler_rt = false;
+    const freestanding_step = b.step(
+        "check-freestanding",
+        "Verify freestanding Cortex-M85 (thumbv8.1m) static archive compilation",
+    );
+    freestanding_step.dependOn(&m85_lib.step);
+
+    // Host unit, bounds, and TFLM/Vela parity test suites.
+    const conv_vela_model = b.createModule(.{
+        .root_source_file = b.path("../../tools/vela/generated/ra8_npu_model_conv_int8_vela.zig"),
         .target = target,
         .optimize = optimize,
     });
-    test_root.addImport("ra8_zig_npu", pkg_module);
-    const tests = b.addTest(.{ .root_module = test_root });
-    test_step.dependOn(&b.addRunArtifact(tests).step);
+    const conv_vela_golden = b.createModule(.{
+        .root_source_file = b.path("../../tools/vela/generated/conv_int8_vela_golden.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+
+    const test_step = b.step("test", "Run Zig ra8_zig_npu unit, bounds, and parity tests");
+    const test_suites = [_]struct { root: []const u8, needs_vela: bool, needs_abi: bool }{
+        .{ .root = "tests/flatbuffer_test.zig", .needs_vela = false, .needs_abi = false },
+        .{ .root = "tests/vela_test.zig", .needs_vela = true, .needs_abi = false },
+        .{ .root = "tests/mmio_test.zig", .needs_vela = false, .needs_abi = false },
+        .{ .root = "tests/ops_test.zig", .needs_vela = false, .needs_abi = false },
+        .{ .root = "tests/parity_test.zig", .needs_vela = true, .needs_abi = true },
+    };
+    for (test_suites) |suite| {
+        const mod = b.createModule(.{
+            .root_source_file = b.path(suite.root),
+            .target = target,
+            .optimize = optimize,
+        });
+        mod.addImport("ra8_zig_npu", pkg_module);
+        if (suite.needs_vela) {
+            mod.addImport("conv_int8_vela_model", conv_vela_model);
+            mod.addImport("conv_int8_vela_golden", conv_vela_golden);
+        }
+        if (suite.needs_abi) {
+            mod.addImport("abi", abi_module);
+        }
+        const tests = b.addTest(.{ .root_module = mod });
+        test_step.dependOn(&b.addRunArtifact(tests).step);
+    }
 }
