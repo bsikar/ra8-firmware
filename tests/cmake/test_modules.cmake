@@ -48,16 +48,57 @@ function(ra8_test_record_target_map logical_name actual_target)
   set_property(GLOBAL PROPERTY "RA8_TEST_MAP_VAL_${logical_name}" "${actual_target}")
 endfunction()
 
+function(_ra8_test_zig_object src out_var)
+  if(NOT ZIG_EXECUTABLE)
+    find_program(ZIG_EXECUTABLE NAMES zig REQUIRED)
+  endif()
+  _ra8_zig_cache_dirs(_global_cache _local_cache)
+  get_filename_component(_stem "${src}" NAME_WE)
+  string(SHA256 _src_hash "${src}")
+  string(SUBSTRING "${_src_hash}" 0 8 _src_tag)
+  set(_obj_dir "${CMAKE_BINARY_DIR}/zig_test_objs")
+  set(_obj "${_obj_dir}/${_src_tag}_${_stem}.o")
+  get_property(_declared GLOBAL PROPERTY "ra8_test_zig_obj_${_src_tag}_${_stem}")
+  if(NOT _declared)
+    set_property(GLOBAL PROPERTY "ra8_test_zig_obj_${_src_tag}_${_stem}" ON)
+    file(MAKE_DIRECTORY "${_obj_dir}")
+    add_custom_command(
+      OUTPUT "${_obj}"
+      COMMAND
+        "${CMAKE_COMMAND}" -E env "ZIG_GLOBAL_CACHE_DIR=${_global_cache}" "${ZIG_EXECUTABLE}"
+        build-obj -fPIC -O ReleaseSafe -Mroot=${src} --cache-dir "${_local_cache}"
+        -femit-bin=${_obj}
+      DEPENDS "${src}"
+      COMMENT "Compiling host test Zig unit ${_stem}.zig"
+      VERBATIM
+    )
+    set_source_files_properties("${_obj}" PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
+  endif()
+  set(${out_var}
+      "${_obj}"
+      PARENT_SCOPE
+  )
+endfunction()
+
 function(ra8_test_add_sources name)
+  set(_resolved_srcs "")
+  foreach(_s IN LISTS ARGN)
+    if(_s MATCHES "\.zig$")
+      _ra8_test_zig_object("${_s}" _zig_obj)
+      list(APPEND _resolved_srcs "${_zig_obj}")
+    else()
+      list(APPEND _resolved_srcs "${_s}")
+    endif()
+  endforeach()
   if(TARGET "${name}")
-    target_sources("${name}" PRIVATE ${ARGN})
+    target_sources("${name}" PRIVATE ${_resolved_srcs})
     return()
   endif()
   get_property(_mod GLOBAL PROPERTY "RA8_TEST_MOD_${name}")
   if(NOT _mod)
     return()
   endif()
-  foreach(_s IN LISTS ARGN)
+  foreach(_s IN LISTS _resolved_srcs)
     set_property(GLOBAL APPEND PROPERTY "RA8_MOD_${_mod}_EXTRA_SRCS" "${_s}")
   endforeach()
 endfunction()
@@ -152,6 +193,9 @@ function(ra8_finalize_test_modules)
       endforeach()
 
       foreach(_esrc IN LISTS _extra_srcs)
+        if(_esrc MATCHES "\.o$")
+          continue()
+        endif()
         get_filename_component(_esrc_dir "${_esrc}" DIRECTORY)
         get_filename_component(_esrc_leaf "${_esrc_dir}" NAME)
         get_filename_component(_esrc_unit "${_esrc_dir}" DIRECTORY)

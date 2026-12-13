@@ -242,6 +242,7 @@ test "threadx_cpu1, the bare CPU1 examples and the Module Manager apps are the Z
         .{ .app = "txm_dual_mailbox", .kernel = "threadx_m33_modules" },
         .{ .app = "cpu1_routed_irq", .kernel = null },
         .{ .app = "rpc_ring_dualcore", .kernel = null },
+        .{ .app = "ereader_m33", .kernel = null },
     };
     var zig_entries: usize = 0;
     for (graph.cross_apps) |app| {

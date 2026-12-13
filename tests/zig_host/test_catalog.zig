@@ -285,15 +285,15 @@ fn applyTestOverrides(b: *std.Build, target: std.Build.ResolvedTarget, e: *TestE
         e.extra_include_dirs = &.{"../examples/ek_ra8d2/hil_needs_revalidation/ereader_shelf/inc"};
     } else if (std.mem.eql(u8, n, "test_app_ereader_manga")) {
         e.extra_sources = &.{
-            "../examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_reader.c",
-            "../examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_translate.c",
+            "../examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_reader.zig",
+            "../examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_translate.zig",
         };
         e.extra_include_dirs = &.{"../examples/ek_ra8d2/hw_pending/ereader_manga/inc"};
     } else if (std.mem.eql(u8, n, "test_app_ereader_manga_translate")) {
         e.extra_sources = &.{
-            "../examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_reader.c",
-            "../examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_translate.c",
-            "../examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_translate_fixture.c",
+            "../examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_reader.zig",
+            "../examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_translate.zig",
+            "../examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_translate_fixture.zig",
         };
         e.extra_include_dirs = &.{"../examples/ek_ra8d2/hw_pending/ereader_manga/inc"};
     } else if (std.mem.eql(u8, n, "test_app_translate_eval_e2e")) {
@@ -314,7 +314,7 @@ fn applyTestOverrides(b: *std.Build, target: std.Build.ResolvedTarget, e: *TestE
             "../examples/ek_ra8d2/hw_pending/usb_role_flip/src",
         };
     } else if (std.mem.eql(u8, n, "test_app_ereader_zoom")) {
-        e.extra_sources = &.{"../examples/ek_ra8d2/hw_pending/ereader_zoom/src/ez_scene.c"};
+        e.extra_sources = &.{"../examples/ek_ra8d2/hw_pending/ereader_zoom/src/ez_scene.zig"};
         e.extra_include_dirs = &.{"../examples/ek_ra8d2/hw_pending/ereader_zoom/inc"};
     } else if (std.mem.eql(u8, n, "test_app_blink_m33_hal")) {
         e.extra_include_dirs = &.{"../examples/ek_ra8d2/hw_pending/blink_m33_hal/inc"};

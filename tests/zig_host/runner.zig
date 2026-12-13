@@ -19,9 +19,41 @@ const test_catalog = @import("test_catalog.zig");
 pub const RunnerOptions = struct {
     target: std.Build.ResolvedTarget,
     c_optimize: std.lang.Optimize,
+    zig_optimize: std.lang.Optimize = .safe,
     consolidate: bool,
     repo_root: []const u8,
 };
+
+fn compileExtraZigObject(
+    b: *std.Build,
+    opts: RunnerOptions,
+    src: []const u8,
+) *std.Build.Step.Compile {
+    const zig_mod = b.createModule(.{
+        .root_source_file = b.path(src),
+        .target = opts.target,
+        .optimize = opts.zig_optimize,
+        .pic = true,
+    });
+    return b.addObject(.{
+        .name = b.fmt("extra_zig_{s}", .{std.fs.path.stem(src)}),
+        .root_module = zig_mod,
+    });
+}
+
+fn addModuleExtraSource(
+    b: *std.Build,
+    mod: *std.Build.Module,
+    opts: RunnerOptions,
+    flags: []const []const u8,
+    src: []const u8,
+) void {
+    if (std.mem.endsWith(u8, src, ".zig")) {
+        mod.addObject(compileExtraZigObject(b, opts, src));
+    } else {
+        mod.addCSourceFile(.{ .file = b.path(src), .flags = flags });
+    }
+}
 
 /// Wire all selected standard unit tests onto `build_step` and `run_step`.
 /// Returns the number of logical tests wired.
@@ -93,7 +125,7 @@ fn wireStandalone(
     const flags = buildTestFlags(b, opts.repo_root, null, entry.extra_defines);
     mod.addCSourceFile(.{ .file = b.path(entry.source_path), .flags = flags });
     for (entry.extra_sources) |src| {
-        mod.addCSourceFile(.{ .file = b.path(src), .flags = flags });
+        addModuleExtraSource(b, mod, opts, flags, src);
     }
 
     const exe = b.addExecutable(.{
@@ -136,8 +168,13 @@ fn wireWrappedStandalone(
 
     const flags = buildTestFlags(b, opts.repo_root, null, entry.extra_defines);
     obj_mod.addCSourceFile(.{ .file = b.path(entry.source_path), .flags = flags });
+    var extra_zig_objs: std.ArrayList(*std.Build.Step.Compile) = .empty;
     for (entry.extra_sources) |src| {
-        obj_mod.addCSourceFile(.{ .file = b.path(src), .flags = flags });
+        if (std.mem.endsWith(u8, src, ".zig")) {
+            extra_zig_objs.append(b.allocator, compileExtraZigObject(b, opts, src)) catch @panic("OOM");
+        } else {
+            obj_mod.addCSourceFile(.{ .file = b.path(src), .flags = flags });
+        }
     }
 
     const test_obj = b.addObject(.{
@@ -155,6 +192,9 @@ fn wireWrappedStandalone(
     link_cmd.addArg("-o");
     const out_bin = link_cmd.addOutputFileArg(entry.name);
     link_cmd.addArtifactArg(test_obj);
+    for (extra_zig_objs.items) |zobj| {
+        link_cmd.addArtifactArg(zobj);
+    }
     link_cmd.addArtifactArg(bundle.fake_mmap_obj);
     for (bundle.fixture_objs) |fobj| link_cmd.addArtifactArg(fobj);
     if (opts.target.result.os.tag == .linux) {
@@ -235,7 +275,7 @@ fn wireConsolidatedModule(
         for (entry.extra_sources) |src| {
             if (!seen_srcs.contains(src)) {
                 seen_srcs.put(src, {}) catch @panic("OOM");
-                mod.addCSourceFile(.{ .file = b.path(src), .flags = base_flags });
+                addModuleExtraSource(b, mod, opts, base_flags, src);
             }
         }
     }

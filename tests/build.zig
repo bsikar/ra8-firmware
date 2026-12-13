@@ -81,6 +81,7 @@ pub fn build(b: *std.Build) void {
         .{
             .target = target,
             .c_optimize = c_optimize,
+            .zig_optimize = zig_optimize,
             .consolidate = consolidate,
             .repo_root = repo_root,
         },
