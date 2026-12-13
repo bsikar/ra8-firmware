@@ -200,7 +200,13 @@
     "tests/i3c_i2c_test.zig",
     "tests/ipc_test.zig",
     "tests/sci_test.zig",
-    "tests/ssie_test.zig"
+    "tests/ssie_test.zig",
+    "tests/rsip_asym_test.zig",
+    "tests/rsip_cipher_test.zig",
+    "tests/rsip_ecc_test.zig",
+    "tests/rsip_key_injection_test.zig",
+    "tests/rsip_rsa_test.zig",
+    "tests/rsip_test.zig"
   ],
   "covered_sources": [
     "src/abi_common.zig",
@@ -785,6 +791,36 @@
       "--dep",
       "ra8_hal_options",
       "-Mroot=src/ipc_abi.zig",
+      "-Mra8_hal_options=src/standalone_ra8_hal_options.zig"
+    ],
+    "src/rsip_cipher_abi.zig": [
+      "--dep",
+      "ra8_hal_options",
+      "-Mroot=src/rsip_cipher_abi.zig",
+      "-Mra8_hal_options=src/standalone_ra8_hal_options.zig"
+    ],
+    "src/rsip_asym_abi.zig": [
+      "--dep",
+      "ra8_hal_options",
+      "-Mroot=src/rsip_asym_abi.zig",
+      "-Mra8_hal_options=src/standalone_ra8_hal_options.zig"
+    ],
+    "src/rsip_ecc_abi.zig": [
+      "--dep",
+      "ra8_hal_options",
+      "-Mroot=src/rsip_ecc_abi.zig",
+      "-Mra8_hal_options=src/standalone_ra8_hal_options.zig"
+    ],
+    "src/rsip_rsa_abi.zig": [
+      "--dep",
+      "ra8_hal_options",
+      "-Mroot=src/rsip_rsa_abi.zig",
+      "-Mra8_hal_options=src/standalone_ra8_hal_options.zig"
+    ],
+    "src/rsip_key_injection_abi.zig": [
+      "--dep",
+      "ra8_hal_options",
+      "-Mroot=src/rsip_key_injection_abi.zig",
       "-Mra8_hal_options=src/standalone_ra8_hal_options.zig"
     ]
   },

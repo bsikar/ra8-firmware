@@ -14,6 +14,7 @@ pub const k_ra8_err_invalid_state: u16 = 0x104;
 pub const k_ra8_err_not_supported: u16 = 0x107;
 pub const k_ra8_err_exists: u16 = 0x10C;
 pub const k_ra8_err_not_initialized: u16 = 0x10F;
+pub const k_ra8_err_hw_init_failed: u16 = 0x201;
 pub const k_ra8_err_hw_timeout: u16 = 0x203;
 pub const k_ra8_err_hw_error: u16 = 0x204;
 pub const k_ra8_err_out_of_range: u16 = 0x208;
