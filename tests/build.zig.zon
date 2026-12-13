@@ -137,6 +137,8 @@
         "build.zig.zon",
         "mocks",
         "support",
+        "core",
+        "host",
         "zig_host",
     },
 }
