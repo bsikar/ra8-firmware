@@ -84,6 +84,7 @@ target_include_directories(ra8_tfpsa_host_kat PRIVATE ${_RA8_TFPSA_KAT_INCLUDE_D
 # masking nothing and are deleted. -fno-strict-aliasing stays: it changes code
 # generation, not diagnostics.
 target_compile_options(ra8_tfpsa_host_kat PRIVATE -fno-strict-aliasing)
+if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_psa_real_kat.c)
 add_executable(
   test_psa_real_kat ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_psa_real_kat.c
                     $<TARGET_OBJECTS:ra8_tfpsa_host_kat>
@@ -94,6 +95,7 @@ target_include_directories(
 )
 target_compile_options(test_psa_real_kat PRIVATE -Wall -Wextra -Werror)
 add_test(NAME test_psa_real_kat COMMAND test_psa_real_kat)
+endif()
 
 if(REFLOW_USE_LITEHTML)
   add_executable(

@@ -438,25 +438,27 @@ endforeach()
 # registered as ra8_zig::ra8_board_ra8p1_prefixed in zig_libraries.cmake. Same
 # mechanism ra8_zig::ra8_core_freestanding_prefixed already uses, and the same
 # test_* spellings the defines produced, so the suite's calls are unchanged.
-target_link_libraries(test_ra8_board_ra8p1_cov PRIVATE ra8_zig::ra8_board_ra8p1_prefixed)
-target_include_directories(test_ra8_board_ra8p1_cov PRIVATE ${FW_ROOT}/libs/ra8_board_ra8p1/inc)
-target_link_options(
-  test_ra8_board_ra8p1_cov
-  PRIVATE
-  -Wl,--wrap=ra8_cgc_get_clock_hz
-  -Wl,--wrap=ra8_gpio_output_init
-  -Wl,--wrap=ra8_gpio_input_init
-  -Wl,--wrap=ra8_gpio_write
-  -Wl,--wrap=ra8_gpio_toggle
-  -Wl,--wrap=ra8_gpio_read
-  -Wl,--wrap=ra8_icu_configure_irq_pin
-  -Wl,--wrap=ra8_isr_register
-  -Wl,--wrap=ra8_pfs_route_peripheral
-  -Wl,--wrap=ra8_sci_init
-  -Wl,--wrap=ra8_sci_write_polling
-  -Wl,--wrap=ra8_sci_getc_polling
-  -Wl,--wrap=ra8_sci_flush
-)
+if(TARGET test_ra8_board_ra8p1_cov)
+  target_link_libraries(test_ra8_board_ra8p1_cov PRIVATE ra8_zig::ra8_board_ra8p1_prefixed)
+  target_include_directories(test_ra8_board_ra8p1_cov PRIVATE ${FW_ROOT}/libs/ra8_board_ra8p1/inc)
+  target_link_options(
+    test_ra8_board_ra8p1_cov
+    PRIVATE
+    -Wl,--wrap=ra8_cgc_get_clock_hz
+    -Wl,--wrap=ra8_gpio_output_init
+    -Wl,--wrap=ra8_gpio_input_init
+    -Wl,--wrap=ra8_gpio_write
+    -Wl,--wrap=ra8_gpio_toggle
+    -Wl,--wrap=ra8_gpio_read
+    -Wl,--wrap=ra8_icu_configure_irq_pin
+    -Wl,--wrap=ra8_isr_register
+    -Wl,--wrap=ra8_pfs_route_peripheral
+    -Wl,--wrap=ra8_sci_init
+    -Wl,--wrap=ra8_sci_write_polling
+    -Wl,--wrap=ra8_sci_getc_polling
+    -Wl,--wrap=ra8_sci_flush
+  )
+endif()
 
 # The reusable EK-RA8D2 network-provision parser lives beside the examples
 # rather than under apps/shared_libs, so it is outside APP_TEST_SOURCES. Build
