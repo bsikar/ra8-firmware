@@ -23,7 +23,11 @@ test "an app with a Zig main has no main.c in its C set" {
 
 test "the apps in the table with a Zig main are these eighteen, in this order" {
     const expected = [_][]const u8{
+        "blink_hal",
+        "cpu1_pingpong",
+        "crypto_aes_demo",
         "cpu1_pingpong_ipc",
+        "blink_m33",
         "threadx_cpu1",
         "npu_vela_conv",
         "txm_manager_cpu1",

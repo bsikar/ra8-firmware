@@ -234,8 +234,8 @@ test "AUX_SRCS keeps the second image's entry point out of this image" {
     // cleanly into the WRONG image: it is the Cortex-M33 entry point, built by
     // a second executable in the app's own CMakeLists. A graph that globs
     // <app>/src/*.c and stops there links it into the M85 image.
-    try std.testing.expect(sources.isAuxSource(dual_core_app, "src/cpu1_main.c"));
-    try std.testing.expect(!sources.appLocalIsCompiled(dual_core_app, "src/cpu1_main.c"));
+    try std.testing.expect(sources.isAuxSource(dual_core_app, "src/cpu1_main.zig"));
+    try std.testing.expect(!sources.appLocalIsCompiled(dual_core_app, "src/cpu1_main.zig"));
 
     // Its sibling under the same directory is not aux and IS compiled.
     try std.testing.expect(!sources.isAuxSource(dual_core_app, "src/board_helper.c"));

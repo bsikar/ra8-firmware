@@ -40,7 +40,7 @@ set(RA8_APP_BOOT_CACHE_MPU ON)
 ra8_add_app(
   NAME cache_coherency_hil
   CPU1_IMAGE
-  STACK_BYTES 2200 AUX_SRCS src/cpu1_main.c
+  STACK_BYTES 2200 AUX_SRCS src/cpu1_main.zig
   DESCRIPTION
     "M85<->M33 cache-coherency HIL validator (D-cache ON, non-cacheable shared SRAM) for RA8D2"
 )
@@ -68,5 +68,5 @@ target_compile_definitions(cache_coherency_hil.elf PRIVATE RA8_LOG_LEVEL=RA8_LOG
 ra8_add_cpu1_image(
   PARENT cache_coherency_hil
   NAME cache_coherency_hil_cpu1
-  SOURCES src/cpu1_main.c
+  SOURCES src/cpu1_main.zig
 )

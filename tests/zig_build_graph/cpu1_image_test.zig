@@ -48,16 +48,10 @@ test "the second image compiles exactly the units its executable names" {
 
     const units = cpu1.sources(allocator, app, image);
     defer allocator.free(units);
-    defer allocator.free(units[0]);
-    // Two, not three: libs/ra8_core/src/ra8_scb.c was the third until the
-    // fault-block port to Zig deleted it. The SCB window is in
-    // ra8_core's archive now, which this image links built for its own core.
-    try std.testing.expectEqual(@as(usize, 2), units.len);
-    try std.testing.expectEqualStrings(
-        "examples/ek_ra8d2/hw_validated/hil/cpu1_pingpong/src/cpu1_main.c",
-        units[0],
-    );
-    try std.testing.expectEqualStrings("libs/ra8_hal/src/ra8_ipc.c", units[1]);
+    // One, not two: cpu1_main is Zig now so _ra8_cpu1_zig_source_object
+    // builds it, and only the shared C IPC unit stays on the C source list.
+    try std.testing.expectEqual(@as(usize, 1), units.len);
+    try std.testing.expectEqualStrings("libs/ra8_hal/src/ra8_ipc.c", units[0]);
 
     // The entry unit is the same file AUX_SRCS keeps out of the M85 image: one
     // file, two images, and each rule is the other's mirror.
@@ -232,7 +226,9 @@ test "a Zig CPU1 entry is built for the M33 with the hard float ABI" {
 test "threadx_cpu1, the bare CPU1 examples and the Module Manager apps are the Zig CPU1 entries" {
     // A null kernel is a bare-metal CPU1 half that owns its own vector table.
     const expected = [_]struct { app: []const u8, kernel: ?[]const u8 }{
+        .{ .app = "cpu1_pingpong", .kernel = null },
         .{ .app = "cpu1_pingpong_ipc", .kernel = null },
+        .{ .app = "blink_m33", .kernel = null },
         .{ .app = "threadx_cpu1", .kernel = "threadx_m33" },
         .{ .app = "txm_manager_cpu1", .kernel = "threadx_m33_modules" },
         .{ .app = "txm_fault_cpu1", .kernel = "threadx_m33_modules" },
