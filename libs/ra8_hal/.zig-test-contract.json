@@ -40,6 +40,7 @@
     "tests/elc_test.zig",
     "tests/epaper_devinfo_test.zig",
     "tests/epaper_geom_test.zig",
+    "tests/epaper_test.zig",
     "tests/eth_coma_test.zig",
     "tests/eth_gptp_test.zig",
     "tests/eth_gwca_bringup_test.zig",
@@ -71,6 +72,7 @@
     "tests/fuelgauge_test.zig",
     "tests/glcdc_gamma_test.zig",
     "tests/glcdc_layer_test.zig",
+    "tests/glcdc_test.zig",
     "tests/gpio_pins_test.zig",
     "tests/gpt_test.zig",
     "tests/i2c_bitrate_test.zig",
@@ -115,6 +117,8 @@
     "tests/mipi_dsi_status_test.zig",
     "tests/mipi_dsi_video_test.zig",
     "tests/mipi_phy_ops_test.zig",
+    "tests/mipi_phy_test.zig",
+    "tests/mipi_phy_timing_test.zig",
     "tests/mpc_test.zig",
     "tests/mstp_ids_test.zig",
     "tests/mstp_test.zig",
@@ -728,6 +732,12 @@
       "--dep",
       "ra8_hal_options",
       "-Mroot=src/ofs_words_abi.zig",
+      "-Mra8_hal_options=src/standalone_ra8_hal_options.zig"
+    ],
+    "src/mipi_phy_abi.zig": [
+      "--dep",
+      "ra8_hal_options",
+      "-Mroot=src/mipi_phy_abi.zig",
       "-Mra8_hal_options=src/standalone_ra8_hal_options.zig"
     ]
   },
