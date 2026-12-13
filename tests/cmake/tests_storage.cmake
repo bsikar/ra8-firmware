@@ -38,16 +38,18 @@ add_custom_target(
 # only the FAT driver -- no ra8_core_hal -> no ra8_time weak-extern).
 #
 # The UTF codec is Zig now (RA8FW-747) and comes from the ra8_fs archive.
-add_executable(
-  test_ra8_fs_exfat ${CMAKE_CURRENT_SOURCE_DIR}/host/src/exfat_fs_test.c
-)
+add_executable(test_ra8_fs_exfat ${CMAKE_CURRENT_SOURCE_DIR}/host/src/exfat_fs_test.c)
 add_dependencies(test_ra8_fs_exfat ra8_exfat_fixture)
 # The library lock left ra8_fs_fat_lock.c for the ra8_fs archive (RA8FW-724).
 target_link_libraries(test_ra8_fs_exfat PRIVATE ra8_zig::ra8_fs)
 target_compile_options(test_ra8_fs_exfat PRIVATE -Wall -Wextra)
 target_include_directories(
-  test_ra8_fs_exfat PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/support/inc ${FW_ROOT}/libs/ra8_fs/inc
-                            ${FW_ROOT}/libs/ra8_core/inc ${FW_ROOT}/soc/ra8/inc ${FW_ROOT}/libs/ra8_hal/inc
+  test_ra8_fs_exfat
+  PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/support/inc
+          ${FW_ROOT}/libs/ra8_fs/inc
+          ${FW_ROOT}/libs/ra8_core/inc
+          ${FW_ROOT}/soc/ra8/inc
+          ${FW_ROOT}/libs/ra8_hal/inc
 )
 target_compile_definitions(test_ra8_fs_exfat PRIVATE RA8_EXFAT_FIXTURE="${RA8_EXFAT_FIXTURE_IMG}")
 add_test(NAME test_ra8_fs_exfat COMMAND test_ra8_fs_exfat)
@@ -65,9 +67,7 @@ add_test(NAME test_ra8_fs_exfat COMMAND test_ra8_fs_exfat)
 # source glob for this library any more.
 include(${FW_ROOT}/cmake/zig_package.cmake)
 ra8_zig_package_dir(levelx _ra8_levelx_dir)
-file(GLOB RA8_LEVELX_NOR_STANDALONE CONFIGURE_DEPENDS
-     ${_ra8_levelx_dir}/common/src/lx_nor_*.c
-)
+file(GLOB RA8_LEVELX_NOR_STANDALONE CONFIGURE_DEPENDS ${_ra8_levelx_dir}/common/src/lx_nor_*.c)
 # Drop the upstream NOR simulator: this test supplies its own RAM NOR driver.
 list(
   FILTER
@@ -77,29 +77,28 @@ list(
   ".*/lx_nor_flash_simulator\\.c$"
 )
 if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_ra8_cache_store.c)
-add_executable(
-  test_ra8_cache_store
-  ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_ra8_cache_store.c
-  ${RA8_LEVELX_NOR_STANDALONE}
-  ${CMAKE_CURRENT_SOURCE_DIR}/mocks/src/lx_nor_fake_ram.c
-  $<TARGET_OBJECTS:ra8_core_hal>
-)
-set_target_properties(test_ra8_cache_store PROPERTIES LINKER_LANGUAGE CXX)
-target_link_libraries(test_ra8_cache_store PRIVATE ra8_zig::ra8_cache_store)
-target_compile_definitions(test_ra8_cache_store PRIVATE LX_STANDALONE_ENABLE)
-target_compile_options(test_ra8_cache_store PRIVATE -Wall -Wextra)
-target_include_directories(
-  test_ra8_cache_store
-  PRIVATE ${RA8_TEST_SHARED_INCLUDE_DIRS}
-          ${FW_ROOT}/libs/ra8_cache_store/inc
-          ${FW_ROOT}/libs/ra8_cache_store/src
-          ${FW_ROOT}/libs/ra8_core/inc
-          ${FW_ROOT}/soc/ra8/inc ${FW_ROOT}/libs/ra8_hal/inc
-          ${FW_ROOT}/libs/ra8_mem/inc
-          ${_ra8_levelx_dir}/common/inc
-          ${CMAKE_CURRENT_SOURCE_DIR}/mocks/inc
-)
-add_test(NAME test_ra8_cache_store COMMAND test_ra8_cache_store)
+  add_executable(
+    test_ra8_cache_store
+    ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_ra8_cache_store.c ${RA8_LEVELX_NOR_STANDALONE}
+    ${CMAKE_CURRENT_SOURCE_DIR}/mocks/src/lx_nor_fake_ram.c $<TARGET_OBJECTS:ra8_core_hal>
+  )
+  set_target_properties(test_ra8_cache_store PROPERTIES LINKER_LANGUAGE CXX)
+  target_link_libraries(test_ra8_cache_store PRIVATE ra8_zig::ra8_cache_store)
+  target_compile_definitions(test_ra8_cache_store PRIVATE LX_STANDALONE_ENABLE)
+  target_compile_options(test_ra8_cache_store PRIVATE -Wall -Wextra)
+  target_include_directories(
+    test_ra8_cache_store
+    PRIVATE ${RA8_TEST_SHARED_INCLUDE_DIRS}
+            ${FW_ROOT}/libs/ra8_cache_store/inc
+            ${FW_ROOT}/libs/ra8_cache_store/src
+            ${FW_ROOT}/libs/ra8_core/inc
+            ${FW_ROOT}/soc/ra8/inc
+            ${FW_ROOT}/libs/ra8_hal/inc
+            ${FW_ROOT}/libs/ra8_mem/inc
+            ${_ra8_levelx_dir}/common/inc
+            ${CMAKE_CURRENT_SOURCE_DIR}/mocks/inc
+  )
+  add_test(NAME test_ra8_cache_store COMMAND test_ra8_cache_store)
 endif()
 
 # ---------------------------------------------------------------------------
@@ -113,28 +112,29 @@ endif()
 # auto-glob).
 # ---------------------------------------------------------------------------
 if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_lx_fs_backend.c)
-add_executable(
-  test_lx_fs_backend
-  ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_lx_fs_backend.c
-  ${FW_ROOT}/port/levelx/src/lx_fs_backend.c
-  ${RA8_LEVELX_NOR_STANDALONE}
-  ${CMAKE_CURRENT_SOURCE_DIR}/mocks/src/lx_nor_fake_ram.c
-  $<TARGET_OBJECTS:ra8_core_hal>
-)
-set_target_properties(test_lx_fs_backend PROPERTIES LINKER_LANGUAGE CXX)
-target_compile_definitions(test_lx_fs_backend PRIVATE LX_STANDALONE_ENABLE)
-target_compile_options(test_lx_fs_backend PRIVATE -Wall -Wextra)
-target_include_directories(
-  test_lx_fs_backend
-  PRIVATE ${RA8_TEST_SHARED_INCLUDE_DIRS}
-          ${FW_ROOT}/port/levelx/inc
-          ${FW_ROOT}/libs/ra8_fs/inc
-          ${FW_ROOT}/libs/ra8_core/inc
-          ${FW_ROOT}/soc/ra8/inc ${FW_ROOT}/libs/ra8_hal/inc
-          ${_ra8_levelx_dir}/common/inc
-          ${CMAKE_CURRENT_SOURCE_DIR}/mocks/inc
-)
-add_test(NAME test_lx_fs_backend COMMAND test_lx_fs_backend)
+  add_executable(
+    test_lx_fs_backend
+    ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_lx_fs_backend.c
+    ${FW_ROOT}/port/levelx/src/lx_fs_backend.c
+    ${RA8_LEVELX_NOR_STANDALONE}
+    ${CMAKE_CURRENT_SOURCE_DIR}/mocks/src/lx_nor_fake_ram.c
+    $<TARGET_OBJECTS:ra8_core_hal>
+  )
+  set_target_properties(test_lx_fs_backend PROPERTIES LINKER_LANGUAGE CXX)
+  target_compile_definitions(test_lx_fs_backend PRIVATE LX_STANDALONE_ENABLE)
+  target_compile_options(test_lx_fs_backend PRIVATE -Wall -Wextra)
+  target_include_directories(
+    test_lx_fs_backend
+    PRIVATE ${RA8_TEST_SHARED_INCLUDE_DIRS}
+            ${FW_ROOT}/port/levelx/inc
+            ${FW_ROOT}/libs/ra8_fs/inc
+            ${FW_ROOT}/libs/ra8_core/inc
+            ${FW_ROOT}/soc/ra8/inc
+            ${FW_ROOT}/libs/ra8_hal/inc
+            ${_ra8_levelx_dir}/common/inc
+            ${CMAKE_CURRENT_SOURCE_DIR}/mocks/inc
+  )
+  add_test(NAME test_lx_fs_backend COMMAND test_lx_fs_backend)
 endif()
 
 # ---------------------------------------------------------------------------
@@ -149,31 +149,32 @@ endif()
 # auto-glob.
 # ---------------------------------------------------------------------------
 if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_lx_fs_vfs_e2e.c)
-add_executable(
-  test_lx_fs_vfs_e2e
-  ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_lx_fs_vfs_e2e.c
-  ${FW_ROOT}/port/levelx/src/lx_fs_backend.c
-  ${RA8_LEVELX_NOR_STANDALONE}
-  ${CMAKE_CURRENT_SOURCE_DIR}/mocks/src/lx_nor_fake_ram.c
-  $<TARGET_OBJECTS:ra8_core_hal>
-)
-set_target_properties(test_lx_fs_vfs_e2e PROPERTIES LINKER_LANGUAGE CXX)
-target_compile_definitions(test_lx_fs_vfs_e2e PRIVATE LX_STANDALONE_ENABLE)
-target_compile_options(test_lx_fs_vfs_e2e PRIVATE -Wall -Wextra)
-target_include_directories(
-  test_lx_fs_vfs_e2e
-  PRIVATE ${RA8_TEST_SHARED_INCLUDE_DIRS}
-          ${FW_ROOT}/port/levelx/inc
-          ${FW_ROOT}/libs/ra8_fs/inc
-          ${FW_ROOT}/libs/ra8_io/inc
-          ${FW_ROOT}/libs/if/inc
-          ${FW_ROOT}/libs/if_ra8_vfs/inc
-          ${FW_ROOT}/libs/ra8_core/inc
-          ${FW_ROOT}/soc/ra8/inc ${FW_ROOT}/libs/ra8_hal/inc
-          ${_ra8_levelx_dir}/common/inc
-          ${CMAKE_CURRENT_SOURCE_DIR}/mocks/inc
-)
-add_test(NAME test_lx_fs_vfs_e2e COMMAND test_lx_fs_vfs_e2e)
+  add_executable(
+    test_lx_fs_vfs_e2e
+    ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_lx_fs_vfs_e2e.c
+    ${FW_ROOT}/port/levelx/src/lx_fs_backend.c
+    ${RA8_LEVELX_NOR_STANDALONE}
+    ${CMAKE_CURRENT_SOURCE_DIR}/mocks/src/lx_nor_fake_ram.c
+    $<TARGET_OBJECTS:ra8_core_hal>
+  )
+  set_target_properties(test_lx_fs_vfs_e2e PROPERTIES LINKER_LANGUAGE CXX)
+  target_compile_definitions(test_lx_fs_vfs_e2e PRIVATE LX_STANDALONE_ENABLE)
+  target_compile_options(test_lx_fs_vfs_e2e PRIVATE -Wall -Wextra)
+  target_include_directories(
+    test_lx_fs_vfs_e2e
+    PRIVATE ${RA8_TEST_SHARED_INCLUDE_DIRS}
+            ${FW_ROOT}/port/levelx/inc
+            ${FW_ROOT}/libs/ra8_fs/inc
+            ${FW_ROOT}/libs/ra8_io/inc
+            ${FW_ROOT}/libs/if/inc
+            ${FW_ROOT}/libs/if_ra8_vfs/inc
+            ${FW_ROOT}/libs/ra8_core/inc
+            ${FW_ROOT}/soc/ra8/inc
+            ${FW_ROOT}/libs/ra8_hal/inc
+            ${_ra8_levelx_dir}/common/inc
+            ${CMAKE_CURRENT_SOURCE_DIR}/mocks/inc
+  )
+  add_test(NAME test_lx_fs_vfs_e2e COMMAND test_lx_fs_vfs_e2e)
 endif()
 
 # ---------------------------------------------------------------------------
@@ -188,24 +189,24 @@ endif()
 # it can carry the ra8_core_hal objects the Zig-backed chain resolves through.
 # ---------------------------------------------------------------------------
 if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_vfs_port_demo_consumer.c)
-add_executable(
-  test_vfs_port_demo_consumer
-  ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_vfs_port_demo_consumer.c
-  $<TARGET_OBJECTS:ra8_core_hal>
-)
-set_target_properties(test_vfs_port_demo_consumer PROPERTIES LINKER_LANGUAGE CXX)
-target_compile_options(test_vfs_port_demo_consumer PRIVATE -Wall -Wextra)
-target_include_directories(
-  test_vfs_port_demo_consumer
-  PRIVATE ${RA8_TEST_SHARED_INCLUDE_DIRS}
-          ${FW_ROOT}/libs/ra8_fs/inc
-          ${FW_ROOT}/libs/ra8_io/inc
-          ${FW_ROOT}/libs/if/inc
-          ${FW_ROOT}/libs/if_ra8_vfs/inc
-          ${FW_ROOT}/libs/ra8_core/inc
-          ${FW_ROOT}/soc/ra8/inc ${FW_ROOT}/libs/ra8_hal/inc
-)
-add_test(NAME test_vfs_port_demo_consumer COMMAND test_vfs_port_demo_consumer)
+  add_executable(
+    test_vfs_port_demo_consumer ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_vfs_port_demo_consumer.c
+                                $<TARGET_OBJECTS:ra8_core_hal>
+  )
+  set_target_properties(test_vfs_port_demo_consumer PROPERTIES LINKER_LANGUAGE CXX)
+  target_compile_options(test_vfs_port_demo_consumer PRIVATE -Wall -Wextra)
+  target_include_directories(
+    test_vfs_port_demo_consumer
+    PRIVATE ${RA8_TEST_SHARED_INCLUDE_DIRS}
+            ${FW_ROOT}/libs/ra8_fs/inc
+            ${FW_ROOT}/libs/ra8_io/inc
+            ${FW_ROOT}/libs/if/inc
+            ${FW_ROOT}/libs/if_ra8_vfs/inc
+            ${FW_ROOT}/libs/ra8_core/inc
+            ${FW_ROOT}/soc/ra8/inc
+            ${FW_ROOT}/libs/ra8_hal/inc
+  )
+  add_test(NAME test_vfs_port_demo_consumer COMMAND test_vfs_port_demo_consumer)
 endif()
 
 # ---------------------------------------------------------------------------
@@ -218,82 +219,83 @@ endif()
 # coverage filter), so they add no per-file coverage-floor obligation.
 # ---------------------------------------------------------------------------
 if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_cache_store_demo.c)
-set(RCS_DEMO_DIR ${FW_ROOT}/examples/ek_ra8d2/hw_validated/hil/ra8_cache_store_demo)
-add_executable(
-  test_cache_store_demo
-  ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_cache_store_demo.c
-  ${RCS_DEMO_DIR}/src/cache_store_demo.c
-  ${RCS_DEMO_DIR}/src/lx_nor_ram.c
-  ${RA8_LEVELX_NOR_STANDALONE}
-  $<TARGET_OBJECTS:ra8_core_hal>
-)
-set_target_properties(test_cache_store_demo PROPERTIES LINKER_LANGUAGE CXX)
-target_link_libraries(test_cache_store_demo PRIVATE ra8_zig::ra8_cache_store)
-target_compile_definitions(test_cache_store_demo PRIVATE LX_STANDALONE_ENABLE)
-target_compile_options(test_cache_store_demo PRIVATE -Wall -Wextra)
-target_include_directories(
-  test_cache_store_demo
-  PRIVATE ${RA8_TEST_SHARED_INCLUDE_DIRS}
-          # Cache-store demo specifics: the example core, the cache-store library
-          # (public + private for MC/DC access) and the standalone LevelX headers.
-          ${RCS_DEMO_DIR}/inc
-          ${FW_ROOT}/libs/ra8_cache_store/inc
-          ${FW_ROOT}/libs/ra8_cache_store/src
-          ${_ra8_levelx_dir}/common/inc
-          # This is the FIRST test to pull examples/ .c sources (cache_store_demo.c,
-          # lx_nor_ram.c) into the tidy compile_commands.json. clang-tidy lints every
-          # examples/<app> dir; an app not in the DB has its command INTERPOLATED from
-          # the nearest DB entry, and these examples/ entries become that neighbour for
-          # the other example apps. Give them the same broad first-party include set
-          # ra8_add_test() uses so an interpolated app (audio_loopback -> ra8_board...,
-          # threadx_nimble_peripheral -> port/nimble, ...) still resolves its headers
-          # instead of a clang-diagnostic-error. The extra dirs are harmless to the
-          # actual test build.
-          ${FW_ROOT}/libs/ra8_core/inc
-          ${FW_ROOT}/soc/ra8/inc ${FW_ROOT}/libs/ra8_hal/inc
-          ${FW_ROOT}/libs/ra8_net_pal/inc
-          ${FW_ROOT}/libs/ra8_modem_at/inc
-          ${FW_ROOT}/libs/ra8_usb_pal/inc
-          ${FW_ROOT}/libs/ra8_fs/inc
-          ${FW_ROOT}/libs/ra8_io/inc
-          ${FW_ROOT}/apps/shared_libs/compress/inc
-          ${FW_ROOT}/libs/ra8_ftl/inc
-          ${FW_ROOT}/libs/ra8_mem/inc
-          ${FW_ROOT}/libs/ra8_sdmmc_spi/inc
-          ${FW_ROOT}/libs/ra8_sdfont/inc
-          ${FW_ROOT}/libs/ra8_gfx/inc
-          ${FW_ROOT}/libs/ra8_ui/inc
-          ${FW_ROOT}/libs/ra8_keyboard/inc
-          ${FW_ROOT}/libs/ra8_box/inc
-          ${FW_ROOT}/apps/shared_libs/book/inc
-          ${FW_ROOT}/apps/shared_libs/rabook_compile/inc
-          ${FW_ROOT}/apps/shared_libs/rabook_import/inc
-          ${FW_ROOT}/libs/ra8_batt/inc
-          ${FW_ROOT}/libs/ra8_widget/inc
-          ${FW_ROOT}/libs/ra8_app/inc
-          ${FW_ROOT}/libs/ra8_tls/inc
-          ${FW_ROOT}/libs/ra8_nsc/inc
-          ${FW_ROOT}/libs/ra8_ota/inc
-          ${FW_ROOT}/libs/ra8_dfu/inc
-          ${FW_ROOT}/libs/ra8_display_pal/inc
-          ${FW_ROOT}/libs/ra8_power_profile/inc
-          ${FW_ROOT}/apps/shared_libs/epub/inc
-          ${FW_ROOT}/apps/shared_libs/comic/inc
-          ${FW_ROOT}/apps/shared_libs/unarch/inc
-          ${FW_ROOT}/apps/shared_libs/reflow/inc
-          ${FW_ROOT}/apps/shared_libs/webp/inc
-          ${FW_ROOT}/libs/ra8_touch_cal/inc
-          ${FW_ROOT}/libs/ra8_epd_cal/inc
-          ${FW_ROOT}/libs/ra8_mpu/inc
-          ${FW_ROOT}/libs/ra8_psa_crypto/inc
-          ${FW_ROOT}/libs/ra8_wdt_supervisor/inc
-          ${FW_ROOT}/libs/ra8_board_ek_ra8d2/inc
-          ${FW_ROOT}/libs/ra8_lsm6dso/inc
-          ${FW_ROOT}/libs/ra8_tz_secure_boot/inc
-          ${FW_ROOT}/port/threadx/inc
-          ${FW_ROOT}/apps/shared_libs/third_party/miniz
-          ${FW_ROOT}/apps/shared_libs/third_party/stb
-          ${FW_ROOT}/libs/ra8_secure_app/inc
-)
-add_test(NAME test_cache_store_demo COMMAND test_cache_store_demo)
+  set(RCS_DEMO_DIR ${FW_ROOT}/examples/ek_ra8d2/hw_validated/hil/ra8_cache_store_demo)
+  add_executable(
+    test_cache_store_demo
+    ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_cache_store_demo.c
+    ${RCS_DEMO_DIR}/src/cache_store_demo.c
+    ${RCS_DEMO_DIR}/src/lx_nor_ram.c
+    ${RA8_LEVELX_NOR_STANDALONE}
+    $<TARGET_OBJECTS:ra8_core_hal>
+  )
+  set_target_properties(test_cache_store_demo PROPERTIES LINKER_LANGUAGE CXX)
+  target_link_libraries(test_cache_store_demo PRIVATE ra8_zig::ra8_cache_store)
+  target_compile_definitions(test_cache_store_demo PRIVATE LX_STANDALONE_ENABLE)
+  target_compile_options(test_cache_store_demo PRIVATE -Wall -Wextra)
+  target_include_directories(
+    test_cache_store_demo
+    PRIVATE ${RA8_TEST_SHARED_INCLUDE_DIRS}
+            # Cache-store demo specifics: the example core, the cache-store library
+            # (public + private for MC/DC access) and the standalone LevelX headers.
+            ${RCS_DEMO_DIR}/inc
+            ${FW_ROOT}/libs/ra8_cache_store/inc
+            ${FW_ROOT}/libs/ra8_cache_store/src
+            ${_ra8_levelx_dir}/common/inc
+            # This is the FIRST test to pull examples/ .c sources (cache_store_demo.c,
+            # lx_nor_ram.c) into the tidy compile_commands.json. clang-tidy lints every
+            # examples/<app> dir; an app not in the DB has its command INTERPOLATED from
+            # the nearest DB entry, and these examples/ entries become that neighbour for
+            # the other example apps. Give them the same broad first-party include set
+            # ra8_add_test() uses so an interpolated app (audio_loopback -> ra8_board...,
+            # threadx_nimble_peripheral -> port/nimble, ...) still resolves its headers
+            # instead of a clang-diagnostic-error. The extra dirs are harmless to the
+            # actual test build.
+            ${FW_ROOT}/libs/ra8_core/inc
+            ${FW_ROOT}/soc/ra8/inc
+            ${FW_ROOT}/libs/ra8_hal/inc
+            ${FW_ROOT}/libs/ra8_net_pal/inc
+            ${FW_ROOT}/libs/ra8_modem_at/inc
+            ${FW_ROOT}/libs/ra8_usb_pal/inc
+            ${FW_ROOT}/libs/ra8_fs/inc
+            ${FW_ROOT}/libs/ra8_io/inc
+            ${FW_ROOT}/apps/shared_libs/compress/inc
+            ${FW_ROOT}/libs/ra8_ftl/inc
+            ${FW_ROOT}/libs/ra8_mem/inc
+            ${FW_ROOT}/libs/ra8_sdmmc_spi/inc
+            ${FW_ROOT}/libs/ra8_sdfont/inc
+            ${FW_ROOT}/libs/ra8_gfx/inc
+            ${FW_ROOT}/libs/ra8_ui/inc
+            ${FW_ROOT}/libs/ra8_keyboard/inc
+            ${FW_ROOT}/libs/ra8_box/inc
+            ${FW_ROOT}/apps/shared_libs/book/inc
+            ${FW_ROOT}/apps/shared_libs/rabook_compile/inc
+            ${FW_ROOT}/apps/shared_libs/rabook_import/inc
+            ${FW_ROOT}/libs/ra8_batt/inc
+            ${FW_ROOT}/libs/ra8_widget/inc
+            ${FW_ROOT}/libs/ra8_app/inc
+            ${FW_ROOT}/libs/ra8_tls/inc
+            ${FW_ROOT}/libs/ra8_nsc/inc
+            ${FW_ROOT}/libs/ra8_ota/inc
+            ${FW_ROOT}/libs/ra8_dfu/inc
+            ${FW_ROOT}/libs/ra8_display_pal/inc
+            ${FW_ROOT}/libs/ra8_power_profile/inc
+            ${FW_ROOT}/apps/shared_libs/epub/inc
+            ${FW_ROOT}/apps/shared_libs/comic/inc
+            ${FW_ROOT}/apps/shared_libs/unarch/inc
+            ${FW_ROOT}/apps/shared_libs/reflow/inc
+            ${FW_ROOT}/apps/shared_libs/webp/inc
+            ${FW_ROOT}/libs/ra8_touch_cal/inc
+            ${FW_ROOT}/libs/ra8_epd_cal/inc
+            ${FW_ROOT}/libs/ra8_mpu/inc
+            ${FW_ROOT}/libs/ra8_psa_crypto/inc
+            ${FW_ROOT}/libs/ra8_wdt_supervisor/inc
+            ${FW_ROOT}/libs/ra8_board_ek_ra8d2/inc
+            ${FW_ROOT}/libs/ra8_lsm6dso/inc
+            ${FW_ROOT}/libs/ra8_tz_secure_boot/inc
+            ${FW_ROOT}/port/threadx/inc
+            ${FW_ROOT}/apps/shared_libs/third_party/miniz
+            ${FW_ROOT}/apps/shared_libs/third_party/stb
+            ${FW_ROOT}/libs/ra8_secure_app/inc
+  )
+  add_test(NAME test_cache_store_demo COMMAND test_cache_store_demo)
 endif()

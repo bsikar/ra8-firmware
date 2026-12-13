@@ -25,21 +25,25 @@
 # because ra8_core_hal bundles C++ translation units.
 # ---------------------------------------------------------------------------
 if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_ra8_npu.c)
-add_executable(
-  test_ra8_npu ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_ra8_npu.c
-               ${FW_ROOT}/libs/ra8_hal/src/ra8_npu.c $<TARGET_OBJECTS:ra8_core_hal>
-)
-set_target_properties(test_ra8_npu PROPERTIES LINKER_LANGUAGE CXX)
-target_compile_definitions(test_ra8_npu PRIVATE RA8_DEVICE_RA8P1)
-target_compile_options(test_ra8_npu PRIVATE -Wall -Wextra -Werror)
-target_include_directories(
-  test_ra8_npu PRIVATE ${RA8_TEST_SHARED_INCLUDE_DIRS} ${FW_ROOT}/libs/ra8_core/inc
-                       ${FW_ROOT}/soc/ra8/inc ${FW_ROOT}/libs/ra8_hal/inc ${CMAKE_CURRENT_SOURCE_DIR}/mocks/inc
-)
-if(REFLOW_USE_LITEHTML)
-  target_link_libraries(test_ra8_npu PRIVATE litehtml gumbo)
-endif()
-add_test(NAME test_ra8_npu COMMAND test_ra8_npu)
+  add_executable(
+    test_ra8_npu ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_ra8_npu.c
+                 ${FW_ROOT}/libs/ra8_hal/src/ra8_npu.c $<TARGET_OBJECTS:ra8_core_hal>
+  )
+  set_target_properties(test_ra8_npu PROPERTIES LINKER_LANGUAGE CXX)
+  target_compile_definitions(test_ra8_npu PRIVATE RA8_DEVICE_RA8P1)
+  target_compile_options(test_ra8_npu PRIVATE -Wall -Wextra -Werror)
+  target_include_directories(
+    test_ra8_npu
+    PRIVATE ${RA8_TEST_SHARED_INCLUDE_DIRS}
+            ${FW_ROOT}/libs/ra8_core/inc
+            ${FW_ROOT}/soc/ra8/inc
+            ${FW_ROOT}/libs/ra8_hal/inc
+            ${CMAKE_CURRENT_SOURCE_DIR}/mocks/inc
+  )
+  if(REFLOW_USE_LITEHTML)
+    target_link_libraries(test_ra8_npu PRIVATE litehtml gumbo)
+  endif()
+  add_test(NAME test_ra8_npu COMMAND test_ra8_npu)
 endif()
 
 # ---------------------------------------------------------------------------
@@ -56,26 +60,28 @@ endif()
 # because ra8_core_hal bundles C++ translation units.
 # ---------------------------------------------------------------------------
 if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_ra8_npu_loader.c)
-add_executable(
-  test_ra8_npu_loader
-  ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_ra8_npu_loader.c ${FW_ROOT}/libs/ra8_hal/src/ra8_npu.c
-  ${FW_ROOT}/libs/ra8_hal/src/ra8_npu_loader.c $<TARGET_OBJECTS:ra8_core_hal>
-)
-set_target_properties(test_ra8_npu_loader PROPERTIES LINKER_LANGUAGE CXX)
-target_compile_definitions(test_ra8_npu_loader PRIVATE RA8_DEVICE_RA8P1)
-target_compile_options(test_ra8_npu_loader PRIVATE -Wall -Wextra -Werror)
-target_include_directories(
-  test_ra8_npu_loader
-  PRIVATE ${RA8_TEST_SHARED_INCLUDE_DIRS}
-          ${FW_ROOT}/libs/ra8_core/inc
-          ${FW_ROOT}/soc/ra8/inc ${FW_ROOT}/libs/ra8_hal/inc
-          ${FW_ROOT}/tools/vela/generated
-          ${CMAKE_CURRENT_SOURCE_DIR}/mocks/inc
-)
-if(REFLOW_USE_LITEHTML)
-  target_link_libraries(test_ra8_npu_loader PRIVATE litehtml gumbo)
-endif()
-add_test(NAME test_ra8_npu_loader COMMAND test_ra8_npu_loader)
+  add_executable(
+    test_ra8_npu_loader
+    ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_ra8_npu_loader.c
+    ${FW_ROOT}/libs/ra8_hal/src/ra8_npu.c ${FW_ROOT}/libs/ra8_hal/src/ra8_npu_loader.c
+    $<TARGET_OBJECTS:ra8_core_hal>
+  )
+  set_target_properties(test_ra8_npu_loader PROPERTIES LINKER_LANGUAGE CXX)
+  target_compile_definitions(test_ra8_npu_loader PRIVATE RA8_DEVICE_RA8P1)
+  target_compile_options(test_ra8_npu_loader PRIVATE -Wall -Wextra -Werror)
+  target_include_directories(
+    test_ra8_npu_loader
+    PRIVATE ${RA8_TEST_SHARED_INCLUDE_DIRS}
+            ${FW_ROOT}/libs/ra8_core/inc
+            ${FW_ROOT}/soc/ra8/inc
+            ${FW_ROOT}/libs/ra8_hal/inc
+            ${FW_ROOT}/tools/vela/generated
+            ${CMAKE_CURRENT_SOURCE_DIR}/mocks/inc
+  )
+  if(REFLOW_USE_LITEHTML)
+    target_link_libraries(test_ra8_npu_loader PRIVATE litehtml gumbo)
+  endif()
+  add_test(NAME test_ra8_npu_loader COMMAND test_ra8_npu_loader)
 endif()
 
 # ---------------------------------------------------------------------------
@@ -144,19 +150,22 @@ else()
   )
   target_include_directories(
     tflm_host_objs SYSTEM PUBLIC ${_ra8_tflm_host_dir} ${_ra8_flatb_host_dir}/include
-                                 ${_ra8_gemmlowp_host_dir}
-                                 ${_ra8_ruy_host_dir}
+                                 ${_ra8_gemmlowp_host_dir} ${_ra8_ruy_host_dir}
   )
   target_compile_definitions(tflm_host_objs PUBLIC TF_LITE_STATIC_MEMORY)
   target_compile_options(
-    tflm_host_objs PRIVATE -w -fno-rtti -fno-exceptions -fno-threadsafe-statics
-                           -fno-strict-aliasing
+    tflm_host_objs
+    PRIVATE -w
+            -fno-rtti
+            -fno-exceptions
+            -fno-threadsafe-statics
+            -fno-strict-aliasing
   )
 
   add_executable(
-    test_ra8_tflm_op_subset ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_ra8_tflm_op_subset.cc
-                            ${FW_ROOT}/libs/ra8_hal/src/ra8_ethosu_kernel.cc
-                            $<TARGET_OBJECTS:tflm_host_objs>
+    test_ra8_tflm_op_subset
+    ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_ra8_tflm_op_subset.cc
+    ${FW_ROOT}/libs/ra8_hal/src/ra8_ethosu_kernel.cc $<TARGET_OBJECTS:tflm_host_objs>
   )
   set_target_properties(
     test_ra8_tflm_op_subset
@@ -165,17 +174,20 @@ else()
                LINKER_LANGUAGE CXX
   )
   target_compile_options(
-    test_ra8_tflm_op_subset PRIVATE -Wall -Wextra -Werror -fno-rtti -fno-exceptions
-  )
-  target_include_directories(
     test_ra8_tflm_op_subset
-    PRIVATE ${RA8_TEST_SHARED_INCLUDE_DIRS} ${FW_ROOT}/libs/ra8_core/inc
-            ${FW_ROOT}/soc/ra8/inc ${FW_ROOT}/libs/ra8_hal/inc
+    PRIVATE -Wall
+            -Wextra
+            -Werror
+            -fno-rtti
+            -fno-exceptions
   )
   target_include_directories(
-    test_ra8_tflm_op_subset SYSTEM
-    PRIVATE ${_ra8_tflm_host_dir} ${_ra8_flatb_host_dir}/include
-            ${_ra8_gemmlowp_host_dir} ${_ra8_ruy_host_dir}
+    test_ra8_tflm_op_subset PRIVATE ${RA8_TEST_SHARED_INCLUDE_DIRS} ${FW_ROOT}/libs/ra8_core/inc
+                                    ${FW_ROOT}/soc/ra8/inc ${FW_ROOT}/libs/ra8_hal/inc
+  )
+  target_include_directories(
+    test_ra8_tflm_op_subset SYSTEM PRIVATE ${_ra8_tflm_host_dir} ${_ra8_flatb_host_dir}/include
+                                           ${_ra8_gemmlowp_host_dir} ${_ra8_ruy_host_dir}
   )
   target_compile_definitions(test_ra8_tflm_op_subset PRIVATE TF_LITE_STATIC_MEMORY)
   if(REFLOW_USE_LITEHTML)
@@ -202,9 +214,9 @@ else()
   # backing store nor ra8_core_hal because no NPU register is touched.
   # -------------------------------------------------------------------------
   add_executable(
-    test_ra8_tflm_interpreter ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_ra8_tflm_interpreter.cc
-                              ${FW_ROOT}/libs/ra8_hal/src/ra8_ethosu_kernel.cc
-                              $<TARGET_OBJECTS:tflm_host_objs>
+    test_ra8_tflm_interpreter
+    ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_ra8_tflm_interpreter.cc
+    ${FW_ROOT}/libs/ra8_hal/src/ra8_ethosu_kernel.cc $<TARGET_OBJECTS:tflm_host_objs>
   )
   set_target_properties(
     test_ra8_tflm_interpreter
@@ -213,17 +225,20 @@ else()
                LINKER_LANGUAGE CXX
   )
   target_compile_options(
-    test_ra8_tflm_interpreter PRIVATE -Wall -Wextra -Werror -fno-rtti -fno-exceptions
-  )
-  target_include_directories(
     test_ra8_tflm_interpreter
-    PRIVATE ${RA8_TEST_SHARED_INCLUDE_DIRS} ${FW_ROOT}/libs/ra8_core/inc
-            ${FW_ROOT}/soc/ra8/inc ${FW_ROOT}/libs/ra8_hal/inc
+    PRIVATE -Wall
+            -Wextra
+            -Werror
+            -fno-rtti
+            -fno-exceptions
   )
   target_include_directories(
-    test_ra8_tflm_interpreter SYSTEM
-    PRIVATE ${_ra8_tflm_host_dir} ${_ra8_flatb_host_dir}/include
-            ${_ra8_gemmlowp_host_dir} ${_ra8_ruy_host_dir}
+    test_ra8_tflm_interpreter PRIVATE ${RA8_TEST_SHARED_INCLUDE_DIRS} ${FW_ROOT}/libs/ra8_core/inc
+                                      ${FW_ROOT}/soc/ra8/inc ${FW_ROOT}/libs/ra8_hal/inc
+  )
+  target_include_directories(
+    test_ra8_tflm_interpreter SYSTEM PRIVATE ${_ra8_tflm_host_dir} ${_ra8_flatb_host_dir}/include
+                                             ${_ra8_gemmlowp_host_dir} ${_ra8_ruy_host_dir}
   )
   target_compile_definitions(test_ra8_tflm_interpreter PRIVATE TF_LITE_STATIC_MEMORY)
   if(REFLOW_USE_LITEHTML)
