@@ -51,6 +51,7 @@ default:
     @echo "  just zig::tools               Build and test every host app and developer tool"
     @echo "  just zig::host-tests          Run the full host C/C++/fuzz test suite via tests/build.zig"
     @echo "  just zig::txm-module-check     Build Zig module probes via C, check relocations"
+    @echo "  just zig::checks               Run native Zig build, file-size, freestanding, and path checks"
     @echo "  just zig::clean             Remove this graph's build outputs"
     @echo ""
     @echo "The CMake path is unchanged: just tests::build, just apps::build,"
@@ -173,6 +174,9 @@ tools: _zig
 # Run the full host C/C++/fuzz test suite via tests/build.zig (RA8FW-1486/1487).
 host-tests: _zig
     "${RA8_ZIG}" build host-tests
+# Run native Zig build checks (RA8FW-1497).
+checks: _zig
+    "${RA8_ZIG}" build checks
 
 # Remove this graph's own build outputs; no CMake tree is touched
 clean:

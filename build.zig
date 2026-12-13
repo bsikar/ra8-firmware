@@ -96,6 +96,7 @@ pub const ci_tools = @import("tests/zig_build_graph/ci_tools.zig");
 pub const emu_hil_tools = @import("tests/zig_build_graph/emu_hil_tools.zig");
 pub const host_tools = @import("tests/zig_build_graph/host_tools.zig");
 pub const host_tests = @import("tests/zig_build_graph/host_tests.zig");
+pub const build_checks = @import("tests/zig_build_graph/build_checks.zig");
 
 /// One member of the migrated-library slice: the Zig archive, its public C
 /// header directory, and the C suite CMake links against that archive today.
@@ -189,9 +190,9 @@ pub fn build(b: *std.Build) void {
     const tool_filter = b.option([]const u8, "tool", "Build and test only the named host app or tool in tools");
     const shard_filter = b.option([]const u8, "shard", "Deterministic 1-based shard <k>/<n> for test-c and host-tests");
     const changed_filter = b.option([]const u8, "changed", "Comma-separated changed paths for affected host-tests selection");
-    const production_build = b.option(bool, "production-build", "Arm ship-only guards (-DRA8_PRODUCTION_BUILD) and require RelWithDebInfo or Release") orelse false;
     const use_ccache = b.option(bool, "ccache", "Use ccache as compiler launcher for cross builds when available (default: true)") orelse true;
     const mcdc_build = b.option(bool, "mcdc", "MC/DC instrumentation active; disables ccache launcher per cmake/ccache.cmake") orelse false;
+    const production_build = (b.option(bool, "production", "Alias for -Dproduction-build (-DRA8_PRODUCTION_BUILD)") orelse false) or (b.option(bool, "production-build", "Arm ship-only guards (-DRA8_PRODUCTION_BUILD) and require RelWithDebInfo or Release") orelse false);
     if (build_type.validateProductionBuild(production_build, selected)) |reason| std.debug.panic("{s}", .{reason});
     arm = build_type.globalsWithProduction(b.allocator, selected, cross_image.base(), production_build);
 
@@ -526,6 +527,8 @@ pub fn build(b: *std.Build) void {
     const gen_check_step = b.step("gen-check", gen_tools.check_step_description);
     gen_tools.add(b, gen_tool_step, gen_check_step, zig_test_step, target, optimize);
     const emit_app_zon = b.option(bool, "emit-app-zon", "Emit app.zon manifests for all CMakeLists apps under zig-out/app_zon/") orelse false;
+    const checks_step = b.step("checks", build_checks.step_description);
+    build_checks.add(b, checks_step, zig_test_step, target, optimize);
     const shapes_step = b.step("shapes", app_shapes.step_description);
     const shape_summary = app_shapes.add(b, shapes_step, test_step, emit_app_zon);
 
