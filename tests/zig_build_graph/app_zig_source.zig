@@ -14,6 +14,38 @@ fn headersFor(path: []const u8) []const []const u8 {
     if (std.mem.endsWith(u8, path, "lx_fs_backend.zig")) {
         return &.{ "lx_fs_backend.h", "ra8_log.h" };
     }
+    if (std.mem.endsWith(u8, path, "nx_ether_driver_ra8_eth.zig")) {
+        return &.{
+            "nx_ether_driver_ra8_eth.h",
+            "nx_api.h",
+            "nx_arp.h",
+            "nx_ip.h",
+            "nx_rarp.h",
+            "ra8_attributes.h",
+            "ra8_err.h",
+            "ra8_eth.h",
+            "tx_api.h",
+        };
+    }
+    if (std.mem.endsWith(u8, path, "nx_ether_driver_c6.zig")) {
+        return &.{
+            "nx_ether_driver_c6.h",
+            "nx_api.h",
+            "nx_arp.h",
+            "nx_ip.h",
+            "nx_rarp.h",
+            "ra8_attributes.h",
+            "ra8_c6link.h",
+            "ra8_esp_hosted_port.h",
+            "tx_api.h",
+        };
+    }
+    if (std.mem.endsWith(u8, path, "ra8_ipif.zig")) {
+        return &.{"ra8_ipif.h"};
+    }
+    if (std.mem.endsWith(u8, path, "ra8_ipif_wifi.zig")) {
+        return &.{"ra8_ipif_wifi.h"};
+    }
     return &.{};
 }
 

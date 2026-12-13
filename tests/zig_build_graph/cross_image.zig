@@ -40,6 +40,7 @@ const cross_sources = @import("cross_sources.zig");
 pub const mram_budget_check = @import("mram_budget_check.zig");
 const device = @import("device.zig");
 const ld_fragments = @import("ld_fragments.zig");
+const app_zig_source = @import("app_zig_source.zig");
 const middleware = @import("middleware.zig");
 const pkg_path = @import("pkg_path.zig");
 
@@ -639,14 +640,16 @@ pub fn addCrossAppWithExtra(
     if (cross_sources.nscOptionsForApp(b.allocator, app)) |nsc_opts| {
         objects.append(b.allocator, zigNscObject(b, app, nsc_opts, arm_target, app_globals.configuration.zig_optimize)) catch @panic("OOM");
     }
+    var zig_app_defs: std.ArrayList([]const u8) = .empty;
+    zig_app_defs.appendSlice(b.allocator, global_defines) catch @panic("OOM");
+    if (app_globals.production_build) zig_app_defs.append(b.allocator, arm_flags.production_define) catch @panic("OOM");
+    if (app.trust_zone) zig_app_defs.append(b.allocator, arm_flags.trust_zone.define) catch @panic("OOM");
+    zig_app_defs.appendSlice(b.allocator, middleware_defines) catch @panic("OOM");
+    zig_app_defs.appendSlice(b.allocator, local_defines) catch @panic("OOM");
+    if (app.local.ns_memory_map) zig_app_defs.appendSlice(b.allocator, ns_memory_map_defines) catch @panic("OOM");
+
     for (app_sources.items) |source| {
         if (std.mem.endsWith(u8, source, ".zig")) {
-            var zig_defs: std.ArrayList([]const u8) = .empty;
-            if (app_globals.production_build) zig_defs.append(b.allocator, arm_flags.production_define) catch @panic("OOM");
-            if (app.trust_zone) zig_defs.append(b.allocator, arm_flags.trust_zone.define) catch @panic("OOM");
-            zig_defs.appendSlice(b.allocator, middleware_defines) catch @panic("OOM");
-            zig_defs.appendSlice(b.allocator, local_defines) catch @panic("OOM");
-            if (app.local.ns_memory_map) zig_defs.appendSlice(b.allocator, ns_memory_map_defines) catch @panic("OOM");
             objects.append(b.allocator, app_zig_source.build(
                 b,
                 app.name,
@@ -657,7 +660,7 @@ pub fn addCrossAppWithExtra(
                 include_dirs.items,
                 middleware_system_dirs,
                 local_system_dirs,
-                zig_defs.items,
+                zig_app_defs.items,
             )) catch @panic("OOM");
             continue;
         }
