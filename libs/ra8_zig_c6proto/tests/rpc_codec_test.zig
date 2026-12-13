@@ -18,44 +18,160 @@ fn roundTrip(msg: *const schema.RpcMessage) !schema.RpcMessage {
     return try c6.decodeRpc(encoded);
 }
 
-test "golden protobuf wire bytes match esp_hosted_rpc.proto / protobuf-c" {
-    var buf: [64]u8 = undefined;
+test "golden protobuf wire bytes match pinned esp_hosted_rpc.pb-c.c + protobuf-c byte-for-byte" {
+    var buf: [256]u8 = undefined;
 
-    // 1) Req_WifiStart (msg_type=1, msg_id=280, uid=1, field 280 len=0)
-    // field 280, wire_type 2 => (280<<3)|2 = 2242 = 0x8C2 => varint [0xC2, 0x11]
-    const req_start = schema.RpcMessage.initCmd(1, .wifi_start);
-    const enc_start = try c6.encodeRpc(&req_start, &buf);
-    const golden_start = [_]u8{
-        0x08, 0x01, // field 1: msg_type = Req (1)
-        0x10, 0x98, 0x02, // field 2: msg_id = Req_WifiStart (280)
-        0x18, 0x01, // field 3: uid = 1
-        0xC2, 0x11, 0x00, // field 280: req_wifi_start = {} (len 0)
-    };
-    try testing.expectEqualSlices(u8, &golden_start, enc_start);
+    // 1) Req_WifiStart (msg_type=Req, msg_id=280, uid=1, empty oneof)
+    {
+        const msg = schema.RpcMessage.initCmd(1, .wifi_start);
+        const golden = [_]u8{
+            0x08, 0x01, 0x10, 0x98, 0x02, 0x18, 0x01, 0xc2, 0x11, 0x00,
+        };
+        try testing.expectEqualSlices(u8, &golden, try c6.encodeRpc(&msg, &buf));
+        const dec = try c6.decodeRpc(&golden);
+        try testing.expectEqual(schema.RpcId.req_wifi_start, dec.msg_id);
+        try testing.expectEqual(@as(u32, 1), dec.uid);
+    }
 
-    // 2) Req_SetWifiMode (msg_type=1, msg_id=260, uid=2, mode=1)
-    // field 260, wire_type 2 => (260<<3)|2 = 2082 = 0x822 => varint [0xA2, 0x10]
-    const req_mode = schema.RpcMessage.initCmd(2, .{ .set_wifi_mode = .{ .mode = 1 } });
-    const enc_mode = try c6.encodeRpc(&req_mode, &buf);
-    const golden_mode = [_]u8{
-        0x08, 0x01,
-        0x10, 0x84,
-        0x02, 0x18,
-        0x02, 0xA2,
-        0x10, 0x02,
-        0x08, 0x01,
-    };
-    try testing.expectEqualSlices(u8, &golden_mode, enc_mode);
+    // 2) Req_SetWifiMode (msg_type=Req, msg_id=260, uid=2, mode=1)
+    {
+        const msg = schema.RpcMessage.initCmd(2, .{ .set_wifi_mode = .{ .mode = 1 } });
+        const golden = [_]u8{
+            0x08, 0x01, 0x10, 0x84, 0x02, 0x18, 0x02, 0xa2, 0x10, 0x02, 0x08, 0x01,
+        };
+        try testing.expectEqualSlices(u8, &golden, try c6.encodeRpc(&msg, &buf));
+        const dec = try c6.decodeRpc(&golden);
+        try testing.expectEqual(@as(i32, 1), dec.payload.cmd.set_wifi_mode.mode);
+    }
 
-    // 3) Resp_WifiStaGetRssi with negative RSSI (-65)
-    // field 597, wire_type 2 => (597<<3)|2 = 4778 = 0x12AA => varint [0xAA, 0x25]
-    const resp_rssi = schema.RpcMessage.initResp(9, .{ .wifi_sta_get_rssi = .{ .resp = 0, .rssi = -65 } });
-    const enc_rssi = try c6.encodeRpc(&resp_rssi, &buf);
-    const dec_rssi = try c6.decodeRpc(enc_rssi);
-    try testing.expectEqual(schema.RpcType.resp, dec_rssi.msg_type);
-    try testing.expectEqual(schema.RpcId.resp_wifi_sta_get_rssi, dec_rssi.msg_id);
-    try testing.expectEqual(@as(u32, 9), dec_rssi.uid);
-    try testing.expectEqual(@as(i32, -65), dec_rssi.payload.resp.wifi_sta_get_rssi.rssi);
+    // 3) Req_WifiInit (nested submessage + u64 feature_caps + bool + int32)
+    {
+        const msg = schema.RpcMessage.initCmd(10, .{
+            .wifi_init = .{ .cfg = .{
+                .static_rx_buf_num = 10,
+                .dynamic_rx_buf_num = 32,
+                .feature_caps = 0x1122334455667788,
+                .sta_disconnected_pm = true,
+                .magic = 0x1F2F3F4F,
+            } },
+        });
+        const golden = [_]u8{
+            0x08, 0x01, 0x10, 0x96, 0x02, 0x18, 0x0a, 0xb2, 0x11, 0x1b, 0x0a, 0x19,
+            0x08, 0x0a, 0x10, 0x20, 0x88, 0x01, 0x88, 0xef, 0x99, 0xab, 0xc5, 0xe8,
+            0x8c, 0x91, 0x11, 0x90, 0x01, 0x01, 0xa0, 0x01, 0xcf, 0xfe, 0xbc, 0xf9,
+            0x01,
+        };
+        try testing.expectEqualSlices(u8, &golden, try c6.encodeRpc(&msg, &buf));
+        const dec = try c6.decodeRpc(&golden);
+        try testing.expectEqual(@as(u64, 0x1122334455667788), dec.payload.cmd.wifi_init.cfg.?.feature_caps);
+        try testing.expect(dec.payload.cmd.wifi_init.cfg.?.sta_disconnected_pm);
+        try testing.expectEqual(@as(i32, 0x1F2F3F4F), dec.payload.cmd.wifi_init.cfg.?.magic);
+    }
+
+    // 4) Req_WifiSetConfig (4-level deep nested STA config with negative RSSI -80)
+    {
+        const msg = schema.RpcMessage.initCmd(11, .{
+            .wifi_set_config = .{
+                .iface = 0,
+                .cfg = .{ .sta = .{
+                    .ssid = try schema.BoundedBytes(33).fromSlice("RA8-Lab"),
+                    .password = try schema.BoundedBytes(65).fromSlice("pass1234"),
+                    .bssid_set = true,
+                    .bssid = try schema.BoundedBytes(6).fromSlice(&[_]u8{ 0xAA, 0xBB, 0xCC, 0x11, 0x22, 0x33 }),
+                    .channel = 6,
+                    .threshold = .{ .rssi = -80, .authmode = 3 },
+                    .pmf_cfg = .{ .capable = true, .required = false },
+                } },
+            },
+        });
+        const golden = [_]u8{
+            0x08, 0x01, 0x10, 0x9c, 0x02, 0x18, 0x0b, 0xe2, 0x11, 0x36, 0x12, 0x34,
+            0x12, 0x32, 0x0a, 0x07, 0x52, 0x41, 0x38, 0x2d, 0x4c, 0x61, 0x62, 0x12,
+            0x08, 0x70, 0x61, 0x73, 0x73, 0x31, 0x32, 0x33, 0x34, 0x20, 0x01, 0x2a,
+            0x06, 0xaa, 0xbb, 0xcc, 0x11, 0x22, 0x33, 0x30, 0x06, 0x4a, 0x0d, 0x08,
+            0xb0, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x01, 0x10, 0x03,
+            0x52, 0x02, 0x08, 0x01,
+        };
+        try testing.expectEqualSlices(u8, &golden, try c6.encodeRpc(&msg, &buf));
+        const dec = try c6.decodeRpc(&golden);
+        try testing.expectEqual(@as(i32, -80), dec.payload.cmd.wifi_set_config.cfg.?.sta.threshold.?.rssi);
+        try testing.expectEqualSlices(u8, "RA8-Lab", dec.payload.cmd.wifi_set_config.cfg.?.sta.ssid.slice());
+    }
+
+    // 5) Req_FeatureControl (Bluetooth BT_Init)
+    {
+        const msg = schema.RpcMessage.initCmd(13, .{
+            .feature_control = .{
+                .feature = .bluetooth,
+                .command = .bt_init,
+                .option = .none,
+            },
+        });
+        const golden = [_]u8{
+            0x08, 0x01, 0x10, 0x83, 0x03, 0x18, 0x0d, 0x9a, 0x18, 0x04, 0x08, 0x01,
+            0x10, 0x01,
+        };
+        try testing.expectEqualSlices(u8, &golden, try c6.encodeRpc(&msg, &buf));
+        const dec = try c6.decodeRpc(&golden);
+        try testing.expectEqual(schema.RpcFeature.bluetooth, dec.payload.cmd.feature_control.feature);
+    }
+
+    // 6) Resp_GetCoprocessorFwVersion
+    {
+        const msg = schema.RpcMessage.initResp(21, .{
+            .get_coprocessor_fw_version = .{
+                .resp = 0,
+                .major1 = 2,
+                .minor1 = 12,
+                .patch1 = 11,
+                .chip_id = 13,
+                .idf_target = try schema.BoundedBytes(16).fromSlice("esp32c6"),
+            },
+        });
+        const golden = [_]u8{
+            0x08, 0x02, 0x10, 0xde, 0x04, 0x18, 0x15, 0xf2, 0x25, 0x11, 0x10, 0x02,
+            0x18, 0x0c, 0x20, 0x0b, 0x40, 0x0d, 0x4a, 0x07, 0x65, 0x73, 0x70, 0x33,
+            0x32, 0x63, 0x36,
+        };
+        try testing.expectEqualSlices(u8, &golden, try c6.encodeRpc(&msg, &buf));
+        const dec = try c6.decodeRpc(&golden);
+        try testing.expectEqualSlices(u8, "esp32c6", dec.payload.resp.get_coprocessor_fw_version.idf_target.slice());
+    }
+
+    // 7) Resp_WifiStaGetRssi (-65)
+    {
+        const msg = schema.RpcMessage.initResp(9, .{ .wifi_sta_get_rssi = .{ .resp = 0, .rssi = -65 } });
+        const golden = [_]u8{
+            0x08, 0x02, 0x10, 0xd5, 0x04, 0x18, 0x09, 0xaa, 0x25, 0x0b, 0x10, 0xbf,
+            0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x01,
+        };
+        try testing.expectEqualSlices(u8, &golden, try c6.encodeRpc(&msg, &buf));
+        const dec = try c6.decodeRpc(&golden);
+        try testing.expectEqual(@as(i32, -65), dec.payload.resp.wifi_sta_get_rssi.rssi);
+    }
+
+    // 8) Event_StaDisconnected (uid=0, reason=201, rssi=-90)
+    {
+        const msg = schema.RpcMessage.initEvent(0, .{
+            .sta_disconnected = .{ .resp = 0, .sta_disconnected = .{
+                .ssid = try schema.BoundedBytes(33).fromSlice("HomeNet"),
+                .ssid_len = 7,
+                .bssid = try schema.BoundedBytes(6).fromSlice(&[_]u8{ 0xDE, 0xAD, 0xBE, 0xEF, 0x00, 0x01 }),
+                .reason = 201,
+                .rssi = -90,
+            } },
+        });
+        const golden = [_]u8{
+            0x08, 0x03, 0x10, 0x88, 0x06, 0xc2, 0x30, 0x23, 0x12, 0x21, 0x0a, 0x07,
+            0x48, 0x6f, 0x6d, 0x65, 0x4e, 0x65, 0x74, 0x10, 0x07, 0x1a, 0x06, 0xde,
+            0xad, 0xbe, 0xef, 0x00, 0x01, 0x20, 0xc9, 0x01, 0x28, 0xa6, 0xff, 0xff,
+            0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x01,
+        };
+        try testing.expectEqualSlices(u8, &golden, try c6.encodeRpc(&msg, &buf));
+        const dec = try c6.decodeRpc(&golden);
+        try testing.expectEqual(@as(i32, -90), dec.payload.event.sta_disconnected.sta_disconnected.?.rssi);
+        try testing.expectEqual(@as(u32, 201), dec.payload.event.sta_disconnected.sta_disconnected.?.reason);
+    }
 }
 
 test "all bare ctrl_cmd and status-only ctrl_resp round-trip" {
@@ -414,4 +530,123 @@ test "end-to-end Transport loopback: caps, RPC UID match, throttle, HCI, and fra
     const reasm_rpc = slave.processRxFrame(&wire_buf).rpc;
     try testing.expectEqual(@as(u32, 99), reasm_rpc.message.uid);
     try testing.expectEqualSlices(u8, "0123456789abcdef0123456789abcdef", reasm_rpc.message.payload.cmd.custom_rpc.data);
+}
+
+test "remaining ctrl_cmd and ctrl_resp variants, scan record truncation, and SPI frame RPC errors" {
+    // 1) Remaining parameterized CtrlCmds
+    const extra_cmds = [_]schema.CtrlCmd{
+        .{ .set_mac_address = .{ .mac = try schema.BoundedBytes(18).fromSlice(&[_]u8{ 0x12, 0x34, 0x56, 0x78, 0x9A, 0xBC }), .mode = 0 } },
+        .{ .wifi_set_ps = .{ .ps_type = 1 } },
+        .{ .ota_write = .{ .ota_data = "ota-chunk-payload-bytes" } },
+        .{ .wifi_set_max_tx_power = .{ .power = 60 } },
+        .{ .config_heartbeat = .{ .enable = true, .duration = 20 } },
+        .{ .wifi_get_config = .{ .iface = 1 } },
+        .{ .wifi_scan_start = .{
+            .config = .{
+                .ssid = try schema.BoundedBytes(33).fromSlice("ScanTarget"),
+                .bssid = try schema.BoundedBytes(6).fromSlice(&[_]u8{ 0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF }),
+                .channel = 6,
+                .show_hidden = true,
+                .scan_type = 1,
+                .scan_time = .{ .active = .{ .min = 50, .max = 120 }, .passive = 300 },
+                .home_chan_dwell_time = 30,
+                .channel_bitmap = .{ .ghz_2_channels = 0x3FFF, .ghz_5_channels = 0 },
+            },
+            .block = true,
+            .config_set = 1,
+        } },
+        .{ .wifi_scan_get_ap_records = .{ .number = 8 } },
+        .{ .wifi_set_channel = .{ .primary = 6, .second = 1 } },
+        .{ .wifi_set_country = .{ .country = .{ .cc = try schema.BoundedBytes(4).fromSlice("JP"), .schan = 1, .nchan = 14, .max_tx_power = 20, .policy = 1 } } },
+        .{ .custom_rpc = .{ .custom_msg_id = 42, .data = "req-data" } },
+    };
+    for (extra_cmds, 200..) |cmd, idx| {
+        const msg = schema.RpcMessage.initCmd(@intCast(idx), cmd);
+        const got = try roundTrip(&msg);
+        try testing.expectEqual(msg.msg_id, got.msg_id);
+        try testing.expectEqual(std.meta.activeTag(cmd), std.meta.activeTag(got.payload.cmd));
+    }
+
+    // 2) Remaining parameterized CtrlResps
+    const ap_rec: schema.WifiApRecord = .{
+        .bssid = try schema.BoundedBytes(6).fromSlice(&[_]u8{ 0x01, 0x02, 0x03, 0x04, 0x05, 0x06 }),
+        .ssid = try schema.BoundedBytes(33).fromSlice("AssocAP"),
+        .primary = 11,
+        .rssi = -52,
+        .authmode = 3,
+        .bandwidth = 2,
+    };
+    const extra_resps = [_]schema.CtrlResp{
+        .{ .get_wifi_mode = .{ .mode = 1, .resp = 0 } },
+        .{ .wifi_get_ps = .{ .resp = 0, .ps_type = 2 } },
+        .{ .wifi_get_max_tx_power = .{ .power = 78, .resp = 0 } },
+        .{ .wifi_scan_get_ap_num = .{ .resp = 0, .number = 12 } },
+        .{ .wifi_sta_get_ap_info = .{ .resp = 0, .ap_record = ap_rec } },
+        .{ .wifi_get_channel = .{ .resp = 0, .primary = 6, .second = 2 } },
+        .{ .wifi_get_country = .{ .resp = 0, .country = .{ .cc = try schema.BoundedBytes(4).fromSlice("US"), .schan = 1, .nchan = 11, .max_tx_power = 20 } } },
+        .{ .wifi_scan_get_ap_record = .{ .resp = 0, .ap_record = ap_rec } },
+        .{ .feature_control = .{ .resp = 0, .feature = .bluetooth, .command = .bt_enable, .option = .none } },
+        .{ .custom_rpc = .{ .resp = 0, .custom_msg_id = 42, .data = "resp-data" } },
+    };
+    for (extra_resps, 300..) |resp, idx| {
+        const msg = schema.RpcMessage.initResp(@intCast(idx), resp);
+        const got = try roundTrip(&msg);
+        try testing.expectEqual(msg.msg_id, got.msg_id);
+        try testing.expectEqual(std.meta.activeTag(resp), std.meta.activeTag(got.payload.resp));
+    }
+
+    // 3) BoundedList truncation when > max_scan_ap_records (20 records -> 16 stored, 4 truncated)
+    {
+        var raw_buf: [1024]u8 = undefined;
+        var enc = c6.Encoder.init(&raw_buf);
+        try enc.writeUint32(1, @backingInt(schema.RpcType.resp));
+        try enc.writeUint32(2, @backingInt(schema.RpcId.resp_wifi_scan_get_ap_records));
+        try enc.writeUint32(3, 500);
+        // Build inner Resp_WifiScanGetApRecords with 20 repeated ap_records
+        var inner_buf: [768]u8 = undefined;
+        var inner = c6.Encoder.init(&inner_buf);
+        try inner.writeInt32(2, 20);
+        for (0..20) |i| {
+            const rec: schema.WifiApRecord = .{ .primary = @intCast((i % 13) + 1), .rssi = -50 - @as(i32, @intCast(i)) };
+            try inner.writeSubmessage(3, &rec, c6.codec_sub.encodeWifiApRecord);
+        }
+        try enc.writeBytesAlways(545, inner.written());
+
+        const decoded = try c6.decodeRpc(enc.written());
+        const scan_list = decoded.payload.resp.wifi_scan_get_ap_records.ap_records;
+        try testing.expectEqual(schema.max_scan_ap_records, scan_list.len);
+        try testing.expectEqual(@as(u32, 4), scan_list.truncated_count);
+    }
+
+    // 4) Direct encodeRpcSpiFrame / decodeRpcSpiFrame round-trip + error paths
+    {
+        var spi_buf: [spi.Frame.bytes]u8 = undefined;
+        const msg = schema.RpcMessage.initCmd(77, .wifi_connect);
+        const span = try c6.encodeRpcSpiFrame(&msg, &spi_buf, 5, spi.Flags.none);
+        try testing.expect(span > spi.Frame.header_bytes + spi.SerialTlv.overhead);
+
+        const decoded = try c6.decodeRpcSpiFrame(&spi_buf);
+        try testing.expectEqual(@as(u32, 77), decoded.uid);
+        try testing.expectEqual(schema.RpcId.req_wifi_connect, decoded.msg_id);
+
+        // Corrupt checksum -> BadChecksum
+        spi_buf[spi.Frame.header_bytes] ^= 0xFF;
+        try testing.expectError(error.BadChecksum, c6.decodeRpcSpiFrame(&spi_buf));
+
+        // Idle filler -> InvalidSpiFrame
+        spi.writeFiller(&spi_buf);
+        try testing.expectError(error.InvalidSpiFrame, c6.decodeRpcSpiFrame(&spi_buf));
+
+        // Non-serial interface -> NotSerialInterface
+        try testing.expect(spi.packFrame(&spi_buf, .{ .if_type = .sta }, "eth-frame"));
+        try testing.expectError(error.NotSerialInterface, c6.decodeRpcSpiFrame(&spi_buf));
+
+        // Bad TLV envelope on serial interface -> InvalidTlvEnvelope
+        try testing.expect(spi.packFrame(&spi_buf, .{ .if_type = .serial }, "not-a-tlv-envelope"));
+        try testing.expectError(error.InvalidTlvEnvelope, c6.decodeRpcSpiFrame(&spi_buf));
+
+        // Too small TX buffer -> FrameTooSmall
+        var tiny: [16]u8 = undefined;
+        try testing.expectError(error.FrameTooSmall, c6.encodeRpcSpiFrame(&msg, &tiny, 0, 0));
+    }
 }
