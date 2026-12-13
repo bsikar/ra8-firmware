@@ -1,0 +1,409 @@
+//! SPDX-License-Identifier: MIT
+//! Copyright (c) 2026 Brighton Sikarskie
+//!
+//! Relocatable TXM-equivalent static Zig module loader and SVC syscall
+//! dispatcher for Cortex-M85 / Cortex-M33 (`RA8FW-1620`).
+//!
+//! Loads self-contained `ZMOD` binary images into caller-owned static RAM
+//! arenas with zero heap allocation:
+//! - Validates header magic, ABI version, alignment, bounds, and CRC32.
+//! - Enforces W^X separation (RX code/rodata vs RW-XN data/bss/stack).
+//! - Applies bounded relative 32-bit word relocations strictly inside the module.
+//! - Compiles the module's PMSAv8 MPU table + capability grant table.
+//! - Spawns the module entry thread in unprivileged Thread mode (`nPRIV=1`).
+
+const std = @import("std");
+const cfg_mod = @import("config.zig");
+const tcb_mod = @import("tcb.zig");
+const sched_mod = @import("scheduler.zig");
+const mpu = @import("mpu.zig");
+const tz = @import("tz.zig");
+const grant_mod = @import("grant.zig");
+
+pub const ModuleId = cfg_mod.ModuleId;
+pub const ThreadId = cfg_mod.ThreadId;
+pub const Priority = cfg_mod.Priority;
+pub const Capabilities = grant_mod.Capabilities;
+pub const SyscallKind = grant_mod.SyscallKind;
+
+/// 4-byte binary magic for relocatable Zig RTOS modules ("ZMOD").
+pub const module_magic: [4]u8 = .{ 'Z', 'M', 'O', 'D' };
+pub const module_abi_version: u16 = 1;
+
+/// Fixed 48-byte binary header at offset 0 of a relocatable module image.
+/// Layout on disk / MRAM:
+///   [0 .. 48):                            ModuleHeader
+///   [48 .. 48 + reloc_count * 4):         RelocEntry array (u32 offsets into data)
+///   [code_offset .. code_offset + code):  Code + rodata (32-byte aligned size)
+///   [data_offset .. data_offset + data):  Initialized .data payload
+pub const ModuleHeader = extern struct {
+    magic: [4]u8 = module_magic,
+    abi_version: u16 = module_abi_version,
+    flags: u16 = 0,
+    code_size: u32 = 0,
+    data_size: u32 = 0,
+    bss_size: u32 = 0,
+    entry_offset: u32 = 0,
+    stack_size: u32 = 1024,
+    reloc_count: u32 = 0,
+    requested_caps: u32 = 0,
+    priority: u8 = cfg_mod.prio_normal,
+    time_slice_ticks: u8 = 0,
+    _pad: u16 = 0,
+    /// CRC-32 (IEEE 802.3) over everything after `ModuleHeader` (relocs + code + data).
+    payload_crc32: u32 = 0,
+    /// Reserved for future signature/manifest extension.
+    _reserved: u32 = 0,
+};
+
+comptime {
+    std.debug.assert(@sizeOf(ModuleHeader) == 48);
+}
+
+/// One relative 32-bit word relocation entry:
+/// adds `base_delta` (`code_base` if `target_section == 0`, `data_base` if `1`)
+/// to the little-endian `u32` at `data_base + offset`.
+pub const RelocEntry = extern struct {
+    offset_in_data: u32,
+};
+
+pub const LoaderError = error{
+    ImageTooSmall,
+    BadMagic,
+    UnsupportedAbi,
+    ChecksumMismatch,
+    InvalidSegmentSize,
+    EntryOutOfBounds,
+    RelocationOutOfBounds,
+    ArenaTooSmall,
+    ArenaUnaligned,
+    OutOfModuleSlots,
+    ModuleNotLoaded,
+    InvalidSyscall,
+    GrantFailed,
+    ThreadCreateFailed,
+};
+
+/// Compute standard IEEE 802.3 CRC-32 without lookup table (tiny footprint).
+pub fn crc32(bytes: []const u8) u32 {
+    var crc: u32 = 0xFFFF_FFFF;
+    for (bytes) |b| {
+        crc ^= b;
+        var bit: u4 = 0;
+        while (bit < 8) : (bit += 1) {
+            const mask: u32 = @as(u32, 0) -% (crc & 1);
+            crc = (crc >> 1) ^ (0xEDB8_8320 & mask);
+        }
+    }
+    return ~crc;
+}
+
+/// Round `val` up to a multiple of PMSAv8's 32-byte granule.
+pub fn alignUp32(val: u32) u32 {
+    return (val + (mpu.granule_bytes - 1)) & ~(mpu.granule_bytes - 1);
+}
+
+/// Return value produced by the kernel syscall dispatcher.
+pub const SyscallResult = struct {
+    status: i32,
+    value: u32 = 0,
+};
+
+/// Static TXM-equivalent module manager bound to a `Kernel(cfg)`.
+pub fn ModuleManager(comptime cfg: cfg_mod.KernelConfig) type {
+    comptime cfg.validate();
+    const KernelType = sched_mod.Kernel(cfg);
+    const GrantTableType = grant_mod.ModuleGrantTable(cfg);
+
+    return struct {
+        const Self = @This();
+
+        pub const LoadedModule = struct {
+            active: bool = false,
+            id: ModuleId = cfg_mod.kernel_module_id,
+            entry_thread: ThreadId = cfg_mod.invalid_tid,
+            code_base: u32 = 0,
+            code_size: u32 = 0,
+            data_base: u32 = 0,
+            data_size: u32 = 0,
+            stack_base: u32 = 0,
+            stack_size: u32 = 0,
+            entry_addr: u32 = 0,
+            relocs_applied: u32 = 0,
+            grants: GrantTableType = .{},
+        };
+
+        kernel: *KernelType,
+        modules: [cfg.max_modules]LoadedModule = @splat(.{}),
+        reserved: [4]mpu.ReservedRange = .{
+            .{
+                .base = mpu.ek_ra8d2_shared_sram_base,
+                .end_exclusive = mpu.ek_ra8d2_shared_sram_end,
+            },
+            .{ .base = 0, .end_exclusive = 0 },
+            .{ .base = 0, .end_exclusive = 0 },
+            .{ .base = 0, .end_exclusive = 0 },
+        },
+        reserved_count: usize = 1,
+        tz_boundary: ?tz.TzBoundary = null,
+        syscall_count: u64 = 0,
+        denied_syscall_count: u64 = 0,
+
+        pub fn init(kernel: *KernelType, tz_boundary: ?tz.TzBoundary) Self {
+            return .{
+                .kernel = kernel,
+                .tz_boundary = tz_boundary,
+            };
+        }
+
+        /// Load a relocatable `ZMOD` image into a caller-supplied static RAM arena
+        /// (with an explicit 32-bit target virtual/physical base address `arena_base`
+        /// so host tests can simulate real Cortex-M85/M33 SRAM/MRAM maps!).
+        ///
+        /// `allowed_caps` caps the maximum privileges the module may receive
+        /// (`effective_caps = header.requested_caps & allowed_caps`).
+        pub fn loadModule(
+            self: *Self,
+            image: []const u8,
+            arena: []u8,
+            arena_base: u32,
+            allowed_caps: Capabilities,
+            auto_start: bool,
+        ) LoaderError!ModuleId {
+            if (image.len < @sizeOf(ModuleHeader)) return LoaderError.ImageTooSmall;
+            if ((arena_base % mpu.granule_bytes) != 0) return LoaderError.ArenaUnaligned;
+
+            const hdr = std.mem.bytesToValue(ModuleHeader, image[0..@sizeOf(ModuleHeader)]);
+            if (!std.mem.eql(u8, &hdr.magic, &module_magic)) return LoaderError.BadMagic;
+            if (hdr.abi_version != module_abi_version) return LoaderError.UnsupportedAbi;
+            if (hdr.code_size == 0) return LoaderError.InvalidSegmentSize;
+            if (hdr.entry_offset >= hdr.code_size) return LoaderError.EntryOutOfBounds;
+            if (hdr.stack_size < tcb_mod.min_stack_bytes) return LoaderError.InvalidSegmentSize;
+
+            const reloc_bytes: usize = @as(usize, hdr.reloc_count) * @sizeOf(RelocEntry);
+            const payload_start: usize = @sizeOf(ModuleHeader);
+            const code_start: usize = payload_start + reloc_bytes;
+            const data_start: usize = code_start + @as(usize, hdr.code_size);
+            const expected_len: usize = data_start + @as(usize, hdr.data_size);
+            if (image.len < expected_len) return LoaderError.ImageTooSmall;
+
+            const actual_crc = crc32(image[payload_start..expected_len]);
+            if (actual_crc != hdr.payload_crc32) return LoaderError.ChecksumMismatch;
+
+            // Compute 32-byte aligned PMSAv8 segment sizes (W^X separation).
+            const code_region_size = alignUp32(hdr.code_size);
+            const raw_data_total = @as(u64, hdr.data_size) + @as(u64, hdr.bss_size);
+            if (raw_data_total > std.math.maxInt(u32) - mpu.granule_bytes) {
+                return LoaderError.InvalidSegmentSize;
+            }
+            const data_region_size = alignUp32(@max(@as(u32, @intCast(raw_data_total)), mpu.granule_bytes));
+            const stack_region_size = alignUp32(hdr.stack_size);
+
+            const total_arena_needed: u64 =
+                @as(u64, code_region_size) +
+                @as(u64, data_region_size) +
+                @as(u64, stack_region_size);
+            if (total_arena_needed > arena.len) return LoaderError.ArenaTooSmall;
+            if (@as(u64, arena_base) + total_arena_needed > (@as(u64, 1) << 32)) {
+                return LoaderError.ArenaTooSmall;
+            }
+
+            // Find free module slot.
+            var free_slot: ?usize = null;
+            for (self.modules, 0..) |m, i| {
+                if (!m.active) {
+                    free_slot = i;
+                    break;
+                }
+            }
+            const slot_idx = free_slot orelse return LoaderError.OutOfModuleSlots;
+            const mid: ModuleId = @intCast(slot_idx);
+
+            const code_off: usize = 0;
+            const data_off: usize = code_region_size;
+            const stack_off: usize = data_off + data_region_size;
+
+            const code_base = arena_base;
+            const data_base = arena_base + code_region_size;
+            const stack_base = data_base + data_region_size;
+
+            // Intersect requested capabilities with policy ceiling.
+            const eff_caps_bits: u32 = hdr.requested_caps & @as(u32, @bitCast(allowed_caps));
+            const eff_caps: Capabilities = @bitCast(eff_caps_bits);
+
+            const tz_ptr: ?*const tz.TzBoundary = if (self.tz_boundary) |*b| b else null;
+            const grant_table = GrantTableType.init(
+                mid,
+                eff_caps,
+                code_base,
+                code_region_size,
+                data_base,
+                data_region_size,
+                stack_base,
+                stack_region_size,
+                self.reserved[0..self.reserved_count],
+                tz_ptr,
+            ) catch return LoaderError.GrantFailed;
+
+            // Copy code + .data and zero padding/.bss/stack inside the static arena.
+            @memset(arena[0..@intCast(total_arena_needed)], 0);
+            @memcpy(arena[code_off .. code_off + hdr.code_size], image[code_start .. code_start + hdr.code_size]);
+            if (hdr.data_size > 0) {
+                @memcpy(arena[data_off .. data_off + hdr.data_size], image[data_start .. data_start + hdr.data_size]);
+            }
+
+            // Apply bounded relative 32-bit word relocations strictly inside .data.
+            var relocs_applied: u32 = 0;
+            var r_idx: u32 = 0;
+            while (r_idx < hdr.reloc_count) : (r_idx += 1) {
+                const entry_off = payload_start + @as(usize, r_idx) * @sizeOf(RelocEntry);
+                const reloc = std.mem.bytesToValue(RelocEntry, image[entry_off .. entry_off + 4]);
+                if (@as(u64, reloc.offset_in_data) + 4 > hdr.data_size or (reloc.offset_in_data % 4) != 0) {
+                    return LoaderError.RelocationOutOfBounds;
+                }
+                const target_pos = data_off + @as(usize, reloc.offset_in_data);
+                const raw_val = std.mem.readInt(u32, arena[target_pos..][0..4], .little);
+                // High bit 31 clear => offset relative to code_base; set => offset relative to data_base.
+                const is_data_ref = (raw_val & 0x8000_0000) != 0;
+                const rel_off = raw_val & 0x7FFF_FFFF;
+                const relocated: u32 = if (is_data_ref) blk: {
+                    if (rel_off >= data_region_size) return LoaderError.RelocationOutOfBounds;
+                    break :blk data_base + rel_off;
+                } else blk: {
+                    if (rel_off >= code_region_size) return LoaderError.RelocationOutOfBounds;
+                    break :blk code_base + rel_off;
+                };
+                std.mem.writeInt(u32, arena[target_pos..][0..4], relocated, .little);
+                relocs_applied += 1;
+            }
+
+            self.modules[slot_idx] = .{
+                .active = true,
+                .id = mid,
+                .code_base = code_base,
+                .code_size = code_region_size,
+                .data_base = data_base,
+                .data_size = data_region_size,
+                .stack_base = stack_base,
+                .stack_size = stack_region_size,
+                .entry_addr = code_base + hdr.entry_offset,
+                .relocs_applied = relocs_applied,
+                .grants = grant_table,
+            };
+
+            const prio: Priority = @truncate(@min(hdr.priority, @as(u8, cfg_mod.prio_idle - 1)));
+            const tid = self.kernel.createThread(.{
+                .name = "module",
+                .entry = null,
+                .arg = data_base,
+                .priority = prio,
+                .time_slice_ticks = hdr.time_slice_ticks,
+                .stack = arena[stack_off .. stack_off + stack_region_size],
+                .privilege = .unprivileged,
+                .world = .non_secure,
+                .module_id = mid,
+                .mpu_table_ptr = @intFromPtr(&self.modules[slot_idx].grants.encoded_mpu),
+                .mpu_region_count = self.modules[slot_idx].grants.encoded_count,
+                .auto_start = auto_start,
+            }) catch {
+                self.modules[slot_idx].active = false;
+                return LoaderError.ThreadCreateFailed;
+            };
+
+            self.modules[slot_idx].entry_thread = tid;
+            return mid;
+        }
+
+        /// Issue a dynamic memory grant to a loaded module and refresh its TCB's MPU count.
+        pub fn grantMemory(self: *Self, mid: ModuleId, grant: grant_mod.MemoryGrant) grant_mod.GrantError!usize {
+            if (mid >= cfg.max_modules or !self.modules[mid].active) {
+                return grant_mod.GrantError.InvalidGrant;
+            }
+            const tz_ptr: ?*const tz.TzBoundary = if (self.tz_boundary) |*b| b else null;
+            const idx = try self.modules[mid].grants.addGrant(
+                grant,
+                self.reserved[0..self.reserved_count],
+                tz_ptr,
+            );
+            const tid = self.modules[mid].entry_thread;
+            if (tid != cfg_mod.invalid_tid) {
+                self.kernel.tcbs[tid].arch.mpu_region_count = self.modules[mid].grants.encoded_count;
+            }
+            return idx;
+        }
+
+        /// Unload a module, terminating its entry thread and clearing its MPU grants.
+        pub fn unloadModule(self: *Self, mid: ModuleId) LoaderError!void {
+            if (mid >= cfg.max_modules or !self.modules[mid].active) {
+                return LoaderError.ModuleNotLoaded;
+            }
+            const tid = self.modules[mid].entry_thread;
+            if (tid != cfg_mod.invalid_tid) {
+                self.kernel.terminateThread(tid) catch {};
+            }
+            self.modules[mid] = .{};
+        }
+
+        /// Kernel-side SVC syscall dispatcher invoked from `SVC_Handler` (or host tests).
+        /// Validates caller capability bits, pointer containment, and TrustZone NSC targets.
+        pub fn dispatchSyscall(
+            self: *Self,
+            caller_tid: ThreadId,
+            kind: SyscallKind,
+            arg0: u32,
+            arg1: u32,
+            arg2: u32,
+        ) SyscallResult {
+            self.syscall_count += 1;
+            const tcb = self.kernel.tcbConst(caller_tid) catch {
+                self.denied_syscall_count += 1;
+                return .{ .status = -1 };
+            };
+
+            // Unprivileged module threads must pass capability + span authorization.
+            if (tcb.privilege == .unprivileged) {
+                if (tcb.module_id >= cfg.max_modules or !self.modules[tcb.module_id].active) {
+                    self.denied_syscall_count += 1;
+                    return .{ .status = -2 };
+                }
+                const mod = &self.modules[tcb.module_id];
+                const check_ptr: u32 = switch (kind) {
+                    .queue_send, .queue_recv => arg1,
+                    else => 0,
+                };
+                const check_len: u32 = switch (kind) {
+                    .queue_send, .queue_recv => arg2,
+                    else => 0,
+                };
+                const need_write: bool = (kind == .queue_recv);
+
+                mod.grants.authorizeSyscall(kind, check_ptr, check_len, need_write) catch {
+                    self.denied_syscall_count += 1;
+                    return .{ .status = -3 };
+                };
+
+                if (kind == .nsc_gateway) {
+                    if (self.tz_boundary) |*boundary| {
+                        boundary.validateNscEntry(arg0) catch {
+                            self.denied_syscall_count += 1;
+                            return .{ .status = -4 };
+                        };
+                    }
+                }
+            }
+
+            return switch (kind) {
+                .yield => blk: {
+                    self.kernel.yield() catch break :blk .{ .status = -5 };
+                    break :blk .{ .status = 0 };
+                },
+                .sleep => blk: {
+                    self.kernel.sleep(arg0) catch break :blk .{ .status = -5 };
+                    break :blk .{ .status = 0 };
+                },
+                .nsc_gateway => .{ .status = 0, .value = arg0 },
+                else => .{ .status = 0, .value = arg0 },
+            };
+        }
+    };
+}
