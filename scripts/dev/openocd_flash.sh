@@ -81,8 +81,8 @@ if [[ "$-" == *p* ]]; then
   if [[ $# -gt 0 ]]; then
     HEX="$1"
   else
-    blink_dir="$(python3 "$FW_DIR/scripts/dev/ra8_apps.py" dir blink)"
-    blink_name="$(python3 "$FW_DIR/scripts/dev/ra8_apps.py" name blink)"
+    blink_dir="$(/bin/bash -p "$FW_DIR/scripts/dev/ra8_dev.sh" apps dir blink)"
+    blink_name="$(/bin/bash -p "$FW_DIR/scripts/dev/ra8_dev.sh" apps name blink)"
     HEX="$FW_DIR/$blink_dir/build/$blink_name.hex"
   fi
 
