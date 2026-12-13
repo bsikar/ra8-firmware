@@ -24,6 +24,7 @@ const build_type = @import("build_type.zig");
 const device = @import("device.zig");
 const middleware = @import("middleware.zig");
 const ns_image = @import("ns_image.zig");
+const zigcc_toolchain = @import("zigcc_toolchain.zig");
 const cross_sources = @import("cross_sources.zig");
 const CrossApp = cross_sources.CrossApp;
 
@@ -39,6 +40,7 @@ pub const Tools = struct {
     ar: []const u8,
     /// Optional compiler launcher (`ccache`) matching cmake/ccache.cmake.
     compiler_launcher: ?[]const u8 = null,
+    zigcc: ?zigcc_toolchain.Config = null,
 };
 
 /// Mirrors cmake/ccache.cmake: enable `ccache` when present and enabled, and
@@ -50,6 +52,29 @@ pub fn resolveCompilerLauncher(
 ) ?[]const u8 {
     if (mcdc or !use_ccache) return null;
     return ccache_program;
+}
+
+pub fn findToolsWithToolchain(
+    b: *std.Build,
+    toolchain: zigcc_toolchain.Toolchain,
+    opt_override: zigcc_toolchain.OptOverride,
+) ?Tools {
+    return findToolsWithOptionsAndToolchain(b, false, false, toolchain, opt_override);
+}
+
+pub fn findToolsWithOptionsAndToolchain(
+    b: *std.Build,
+    use_ccache: bool,
+    mcdc: bool,
+    toolchain: zigcc_toolchain.Toolchain,
+    opt_override: zigcc_toolchain.OptOverride,
+) ?Tools {
+    const base = findToolsWithOptions(b, use_ccache, mcdc) orelse return null;
+    if (toolchain == .gcc) return base;
+    var out = base;
+    out.zigcc = zigcc_toolchain.init(b, base.gcc, opt_override);
+    return out;
+}
 }
 
 pub fn findTools(b: *std.Build) ?Tools {
@@ -230,6 +255,7 @@ pub fn appLocalToolchain(tools: Tools, arm: build_type.Globals, global_defines: 
         .compiler_launcher = tools.compiler_launcher,
         .global_flags = arm.c_flags,
         .global_defines = global_defines,
+        .zigcc = tools.zigcc,
     };
 }
 
@@ -242,6 +268,7 @@ pub fn middlewareToolchain(tools: Tools, arm: build_type.Globals, global_defines
         .global_defines = global_defines,
         .c_flags = arm.c_flags,
         .asm_flags = arm.asm_flags,
+        .zigcc = tools.zigcc,
     };
 }
 
@@ -276,6 +303,7 @@ pub fn middlewareToolchainForBoard(
         .c_flags = arm.c_flags,
         .cxx_flags = cxx.toOwnedSlice(allocator) catch @panic("OOM"),
         .asm_flags = arm.asm_flags,
+        .zigcc = tools.zigcc,
     };
 }
 
@@ -321,6 +349,7 @@ pub fn nsContext(
         .global_link_flags = arm.link_flags,
         .zig_target = b.resolveTargetQuery(cross_sources.zig_target_query),
         .zig_optimize = arm.configuration.zig_optimize,
+        .zigcc = tools.zigcc,
     };
 }
 

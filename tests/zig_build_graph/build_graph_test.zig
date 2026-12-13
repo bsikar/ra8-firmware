@@ -1015,6 +1015,7 @@ test {
     _ = graph.host_tests.affected;
     _ = @import("zig_main_test.zig");
     _ = @import("cross_build_test.zig");
+    _ = graph.cross_image.zigcc_toolchain;
     _ = @import("app_local_test.zig");
     _ = @import("parity_dispatch_test.zig");
 }

@@ -195,6 +195,8 @@ pub fn build(b: *std.Build) void {
     const use_ccache = b.option(bool, "ccache", "Use ccache as compiler launcher for cross builds when available (default: true)") orelse true;
     const mcdc_build = b.option(bool, "mcdc", "MC/DC instrumentation active; disables ccache launcher per cmake/ccache.cmake") orelse false;
     const production_build = (b.option(bool, "production", "Alias for -Dproduction-build (-DRA8_PRODUCTION_BUILD)") orelse false) or (b.option(bool, "production-build", "Arm ship-only guards (-DRA8_PRODUCTION_BUILD) and require RelWithDebInfo or Release") orelse false);
+    const toolchain = b.option(cross_image.zigcc_toolchain.Toolchain, "toolchain", "ARM C/C++/linker toolchain: gcc (default) or zigcc") orelse .gcc;
+    const zigcc_opt = b.option(cross_image.zigcc_toolchain.OptOverride, "zigcc-opt", "Optimization override for zigcc toolchain: default (Release=-Os, Debug/RelWithDebInfo=-Oz), og, os, oz") orelse .default;
     if (build_type.validateProductionBuild(production_build, selected)) |reason| std.debug.panic("{s}", .{reason});
     arm = build_type.globalsWithProduction(b.allocator, selected, cross_image.base(), production_build);
 
@@ -461,7 +463,7 @@ pub fn build(b: *std.Build) void {
 
     const all_apps = cross_sources.allCrossApps(b);
     const arm_step = b.step("arm", b.fmt("Cross-build {d} example apps for RA8D2 and RA8P1 (Cortex-M85)", .{all_apps.len}));
-    cross_image.addCrossBuildWithOptions(b, arm_step, arm, app_filter, use_ccache, mcdc_build);
+    cross_image.addCrossBuildWithOptionsAndToolchain(b, arm_step, arm, app_filter, use_ccache, mcdc_build, toolchain, zigcc_opt);
 
     const host_tests_step = b.step("host-tests", host_tests.step_description);
     host_tests.add(b, host_tests_step, shard_filter, changed_filter);

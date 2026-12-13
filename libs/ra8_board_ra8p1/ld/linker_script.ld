@@ -224,12 +224,12 @@ SECTIONS
      * the linker MEMORY map will need a matching alias region;
      * for the scaffold we keep it inside MRAM so the
      * single-image build still loads cleanly. */
-    .gnu.sgstubs : ALIGN(32)
+    .gnu.sgstubs ALIGN(32) :
     {
-        g_ra8_ls_sgstubs_start = .;
         *(.gnu.sgstubs*)
-        g_ra8_ls_sgstubs_end = .;
     } > MRAM
+    g_ra8_ls_sgstubs_start = ADDR(.gnu.sgstubs);
+    g_ra8_ls_sgstubs_end = ADDR(.gnu.sgstubs) + SIZEOF(.gnu.sgstubs);
 
     /* ---- Option setting regions (fixed flash addresses) ----
      *
