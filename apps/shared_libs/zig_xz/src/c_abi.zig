@@ -95,18 +95,18 @@ pub export fn zig_xz_stream_begin(
     scratch_len: usize,
     cfg: ?*const ZigXzConfig,
 ) callconv(.c) u16 {
-    const s = xs orelse return @intFromEnum(ZigXzErr.null_ptr);
+    const s = xs orelse return @backingInt(ZigXzErr.null_ptr);
     s.* = .{};
-    const raw = scratch orelse return @intFromEnum(ZigXzErr.null_ptr);
+    const raw = scratch orelse return @backingInt(ZigXzErr.null_ptr);
 
     const dec_align = @alignOf(root.Decoder);
     const dec_size = @sizeOf(root.Decoder);
     const addr = @intFromPtr(raw);
     if ((addr & (dec_align - 1)) != 0) {
-        return @intFromEnum(ZigXzErr.invalid_size);
+        return @backingInt(ZigXzErr.invalid_size);
     }
     if (scratch_len < dec_size + root.stream.min_dict_len) {
-        return @intFromEnum(ZigXzErr.invalid_size);
+        return @backingInt(ZigXzErr.invalid_size);
     }
 
     const base: [*]u8 = @ptrCast(raw);
@@ -114,11 +114,11 @@ pub export fn zig_xz_stream_begin(
     const dict_buf = base[dec_size..scratch_len];
 
     dec.initInPlace(dict_buf, toConfig(cfg)) catch |e| {
-        return @intFromEnum(mapErr(e));
+        return @backingInt(mapErr(e));
     };
     s.dec = dec;
     s.live = true;
-    return @intFromEnum(ZigXzErr.ok);
+    return @backingInt(ZigXzErr.ok);
 }
 
 pub export fn zig_xz_stream_run(
@@ -131,28 +131,28 @@ pub export fn zig_xz_stream_run(
     out_used: ?*usize,
     ended: ?*bool,
 ) callconv(.c) u16 {
-    const s = xs orelse return @intFromEnum(ZigXzErr.null_ptr);
-    const iu = in_used orelse return @intFromEnum(ZigXzErr.null_ptr);
-    const ou = out_used orelse return @intFromEnum(ZigXzErr.null_ptr);
-    const ep = ended orelse return @intFromEnum(ZigXzErr.null_ptr);
+    const s = xs orelse return @backingInt(ZigXzErr.null_ptr);
+    const iu = in_used orelse return @backingInt(ZigXzErr.null_ptr);
+    const ou = out_used orelse return @backingInt(ZigXzErr.null_ptr);
+    const ep = ended orelse return @backingInt(ZigXzErr.null_ptr);
     iu.* = 0;
     ou.* = 0;
     ep.* = false;
 
-    if (in_len > 0 and in == null) return @intFromEnum(ZigXzErr.null_ptr);
-    if (out_cap > 0 and out == null) return @intFromEnum(ZigXzErr.null_ptr);
-    if (!s.live or s.dec == null) return @intFromEnum(ZigXzErr.invalid_state);
+    if (in_len > 0 and in == null) return @backingInt(ZigXzErr.null_ptr);
+    if (out_cap > 0 and out == null) return @backingInt(ZigXzErr.null_ptr);
+    if (!s.live or s.dec == null) return @backingInt(ZigXzErr.invalid_state);
 
     const in_slice: []const u8 = if (in_len == 0) &.{} else in.?[0..in_len];
     const out_slice: []u8 = if (out_cap == 0) &.{} else out.?[0..out_cap];
 
     const res = s.dec.?.step(in_slice, out_slice) catch |e| {
-        return @intFromEnum(mapErr(e));
+        return @backingInt(mapErr(e));
     };
     iu.* = res.in_used;
     ou.* = res.out_used;
     ep.* = (res.status == .stream_end);
-    return @intFromEnum(ZigXzErr.ok);
+    return @backingInt(ZigXzErr.ok);
 }
 
 pub export fn zig_xz_stream_end(xs: ?*ZigXzStream) callconv(.c) void {
@@ -182,21 +182,21 @@ pub export fn zig_xz_unwrap(
     cfg: ?*const ZigXzConfig,
     out_len: ?*usize,
 ) callconv(.c) u16 {
-    const rf = read_fn orelse return @intFromEnum(ZigXzErr.null_ptr);
-    const out_ptr = out orelse return @intFromEnum(ZigXzErr.null_ptr);
-    const raw = scratch orelse return @intFromEnum(ZigXzErr.null_ptr);
-    const ol = out_len orelse return @intFromEnum(ZigXzErr.null_ptr);
+    const rf = read_fn orelse return @backingInt(ZigXzErr.null_ptr);
+    const out_ptr = out orelse return @backingInt(ZigXzErr.null_ptr);
+    const raw = scratch orelse return @backingInt(ZigXzErr.null_ptr);
+    const ol = out_len orelse return @backingInt(ZigXzErr.null_ptr);
     ol.* = 0;
 
-    if (size == 0 or out_cap == 0) return @intFromEnum(ZigXzErr.invalid_size);
+    if (size == 0 or out_cap == 0) return @backingInt(ZigXzErr.invalid_size);
 
     const dec_align = @alignOf(root.Decoder);
     const dec_size = @sizeOf(root.Decoder);
     if ((@intFromPtr(raw) & (dec_align - 1)) != 0) {
-        return @intFromEnum(ZigXzErr.invalid_size);
+        return @backingInt(ZigXzErr.invalid_size);
     }
     if (scratch_len < dec_size + root.stream.min_dict_len) {
-        return @intFromEnum(ZigXzErr.invalid_size);
+        return @backingInt(ZigXzErr.invalid_size);
     }
 
     const base: [*]u8 = @ptrCast(raw);
@@ -213,9 +213,9 @@ pub export fn zig_xz_unwrap(
         dict_buf,
         toConfig(cfg),
     ) catch |e| {
-        return @intFromEnum(mapErr(e));
+        return @backingInt(mapErr(e));
     };
 
     ol.* = produced;
-    return @intFromEnum(ZigXzErr.ok);
+    return @backingInt(ZigXzErr.ok);
 }

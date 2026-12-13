@@ -126,6 +126,7 @@ pub const Decoder = struct {
                         if (ctrl == 0x01) {
                             self.dict.reset();
                             self.need_dict_reset = false;
+                            self.need_props = true;
                         } else if (self.need_dict_reset) {
                             return error.DataError;
                         }

@@ -1,10 +1,10 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Comprehensive unit, parity, BCJ, edge-case, budget, and C ABI tests for
+//! Comprehensive unit, parity, BCJ, corpus, budget, and C ABI tests for
 //! `zig_xz`. Includes exact parity checks against all committed `unarch_xz`
-//! fixtures and xz(1)-generated ARM/Thumb BCJ, multi-block, wrap, and
-//! uncompressed-chunk corpus fixtures.
+//! fixtures and xz(1)/liblzma-generated ARM/Thumb BCJ, multi-block, wrap,
+//! LZMA property-boundary, and uncompressed-chunk corpus fixtures.
 
 const std = @import("std");
 const testing = std.testing;
@@ -14,36 +14,114 @@ const unarch_fx = @import("unarch_fixtures");
 
 // Embedded corpus fixtures generated with xz(1) 5.4.5 / Python lzma.
 const fx_arm_bcj = @embedFile("fixtures/arm_bcj.xz");
-const fx_arm_bcj_raw = @embedFile("fixtures/arm_bcj.bin");
 const fx_arm_bcj_off = @embedFile("fixtures/arm_bcj_off.xz");
 const fx_thumb_bcj = @embedFile("fixtures/thumb_bcj.xz");
-const fx_thumb_bcj_raw = @embedFile("fixtures/thumb_bcj.bin");
 const fx_thumb_bcj_off = @embedFile("fixtures/thumb_bcj_off.xz");
+const fx_bcj_chain = @embedFile("fixtures/bcj_chain.xz");
 const fx_multi_block = @embedFile("fixtures/multi_block.xz");
-const fx_multi_block_raw = @embedFile("fixtures/multi_block.bin");
 const fx_uncomp_chunk = @embedFile("fixtures/uncomp_chunk.xz");
-const fx_uncomp_chunk_raw = @embedFile("fixtures/uncomp_chunk.bin");
 const fx_check_none = @embedFile("fixtures/check_none.xz");
 const fx_empty = @embedFile("fixtures/empty.xz");
 const fx_concat = @embedFile("fixtures/concat.xz");
 const fx_small_dict_wrap = @embedFile("fixtures/small_dict_wrap.xz");
-const fx_small_dict_wrap_raw = @embedFile("fixtures/small_dict_wrap.bin");
+const fx_lc0_lp4_pb4 = @embedFile("fixtures/lc0_lp4_pb4.xz");
+const fx_lc4_lp0_pb0 = @embedFile("fixtures/lc4_lp0_pb0.xz");
 
 var s_dec: xz.Decoder = undefined;
 var s_dict: [128 * 1024]u8 = undefined;
 var s_out: [512 * 1024]u8 = undefined;
+var s_expect: [32 * 1024]u8 = undefined;
 var s_scratch: [192 * 1024]u8 align(16) = undefined;
 
-fn lcgFill(dst: []u8) void {
-    var s: u32 = 0x12345678;
+fn lcgFill(dst: []u8, seed: u32) void {
+    var s: u32 = seed;
     for (dst) |*b| {
         s = s *% 1103515245 +% 12345;
         b.* = @truncate((s >> 16) & 0xFF);
     }
 }
 
-/// Stream-decode `data` using explicit chunk sizes `in_chunk` and `out_chunk`
-/// to stress every streaming boundary (down to 1 byte at a time).
+fn buildArmRaw(dst: []u8) void {
+    lcgFill(dst, 0xA001);
+    var i: usize = 0;
+    while (i + 4 < dst.len) : (i += 8) {
+        dst[i + 3] = 0xEB;
+        dst[i + 2] = @truncate((i >> 8) & 0x0F);
+        dst[i + 1] = @truncate((i * 3) & 0xFF);
+        dst[i + 0] = @truncate((i * 7) & 0xFF);
+    }
+}
+
+fn buildThumbRaw(dst: []u8) void {
+    lcgFill(dst, 0xB002);
+    var i: usize = 0;
+    while (i + 6 < dst.len) : (i += 10) {
+        dst[i + 0] = @truncate((i * 5) & 0xFF);
+        dst[i + 1] = 0xF0 | @as(u8, @truncate((i >> 4) & 0x07));
+        dst[i + 2] = @truncate((i * 11) & 0xFF);
+        dst[i + 3] = 0xF8 | @as(u8, @truncate((i >> 2) & 0x07));
+        if (i + 8 <= dst.len) {
+            dst[i + 5] = 0xF1;
+            dst[i + 7] = 0x20;
+        }
+    }
+}
+
+fn buildChainRaw(dst: []u8) void {
+    lcgFill(dst, 0xA0B0);
+    var i: usize = 0;
+    while (i + 8 < dst.len) : (i += 12) {
+        dst[i + 3] = 0xEB;
+        dst[i + 5] = 0xF1;
+        dst[i + 7] = 0xF9;
+    }
+}
+
+fn buildMultiBlockRaw(dst: []u8) usize {
+    const p1 = "Block one payload repeated! ";
+    const p3 = "Final block three payload.\n";
+    var pos: usize = 0;
+    for (0..64) |_| {
+        @memcpy(dst[pos .. pos + p1.len], p1);
+        pos += p1.len;
+    }
+    lcgFill(dst[pos .. pos + 1337], 0xC003);
+    pos += 1337;
+    for (0..40) |_| {
+        @memcpy(dst[pos .. pos + p3.len], p3);
+        pos += p3.len;
+    }
+    return pos;
+}
+
+fn buildWrapRaw(dst: []u8) usize {
+    const hex = "0123456789abcdef";
+    var lcg_part: [1024]u8 = undefined;
+    lcgFill(&lcg_part, 0xE005);
+    var pos: usize = 0;
+    for (0..16) |_| {
+        for (0..16) |_| {
+            @memcpy(dst[pos .. pos + hex.len], hex);
+            pos += hex.len;
+        }
+        @memcpy(dst[pos .. pos + lcg_part.len], &lcg_part);
+        pos += lcg_part.len;
+    }
+    return pos;
+}
+
+fn buildPropsRaw(dst: []u8) usize {
+    const line = "LZMA2-props-edge-test-0123456789\n";
+    var pos: usize = 0;
+    for (0..32) |_| {
+        @memcpy(dst[pos .. pos + line.len], line);
+        pos += line.len;
+    }
+    lcgFill(dst[pos .. pos + 1024], 0xF006);
+    pos += 1024;
+    return pos;
+}
+
 fn decodeChunked(
     data: []const u8,
     out: []u8,
@@ -85,7 +163,6 @@ test "CRC32 IEEE 802.3 and CRC64 ECMA-182 standard check vectors" {
     try testing.expectEqual(@as(u32, 0), xz.crc.Crc32.hash(""));
     try testing.expectEqual(@as(u64, 0), xz.crc.Crc64.hash(""));
 
-    // Incremental update equals one-shot hash.
     var c32 = xz.crc.Crc32.init();
     var c64 = xz.crc.Crc64.init();
     for (check_str) |b| {
@@ -121,7 +198,6 @@ test "VLI slice and incremental decoder boundaries" {
         try testing.expectEqual(c.val, dec.value);
     }
 
-    // 9th byte with MSB set must fail.
     const bad9 = [_]u8{ 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80 };
     try testing.expectError(error.InvalidVli, xz.vli.decodeSlice(&bad9));
     try testing.expectError(error.InvalidVli, xz.vli.decodeSlice(&.{}));
@@ -149,14 +225,12 @@ test "magic probe matches XZ signature only" {
 test "parity: unarch_xz crc64_4k fixture matches LCG payload" {
     const n = try xz.decodeSlice(&s_dec, unarch_fx.crc64_4k, &s_out, &s_dict, .{});
     try testing.expectEqual(@as(usize, 4096), n);
-    var expect: [4096]u8 = undefined;
-    lcgFill(&expect);
-    try testing.expectEqualSlices(u8, &expect, s_out[0..n]);
+    lcgFill(s_expect[0..4096], 0x12345678);
+    try testing.expectEqualSlices(u8, s_expect[0..4096], s_out[0..n]);
 
-    // Also verify 1-byte streaming input and 7-byte output chunks.
     const n_stream = try decodeChunked(unarch_fx.crc64_4k, &s_out, &s_dict, .{}, 1, 7);
     try testing.expectEqual(@as(usize, 4096), n_stream);
-    try testing.expectEqualSlices(u8, &expect, s_out[0..n_stream]);
+    try testing.expectEqualSlices(u8, s_expect[0..4096], s_out[0..n_stream]);
 }
 
 test "parity: unarch_xz crc32 fixture matches repeated-text payload" {
@@ -236,7 +310,6 @@ test "policy: tightened output cap, iteration budget, and external ChargeHook" {
     try testing.expectEqual(@as(u64, n), hst.out_bytes);
     try testing.expect(hst.iters >= 4);
 
-    // Zero limits must be rejected fail-closed.
     var bad_cfg = xz.Config{};
     bad_cfg.limits.max_ratio = 0;
     try testing.expectError(
@@ -246,21 +319,19 @@ test "policy: tightened output cap, iteration budget, and external ChargeHook" {
 }
 
 test "corpus: ARM BCJ filter (zero and non-zero start offset, 1-byte streaming)" {
+    buildArmRaw(s_expect[0..4099]);
     const n1 = try xz.decodeSlice(&s_dec, fx_arm_bcj, &s_out, s_dict[0..4096], .{});
-    try testing.expectEqual(fx_arm_bcj_raw.len, n1);
-    try testing.expectEqualSlices(u8, fx_arm_bcj_raw, s_out[0..n1]);
+    try testing.expectEqual(@as(usize, 4099), n1);
+    try testing.expectEqualSlices(u8, s_expect[0..4099], s_out[0..n1]);
 
-    // 1-byte input and 1-byte output stress test on BCJ carryover boundaries.
     const n1s = try decodeChunked(fx_arm_bcj, &s_out, s_dict[0..4096], .{}, 1, 1);
-    try testing.expectEqual(fx_arm_bcj_raw.len, n1s);
-    try testing.expectEqualSlices(u8, fx_arm_bcj_raw, s_out[0..n1s]);
+    try testing.expectEqual(@as(usize, 4099), n1s);
+    try testing.expectEqualSlices(u8, s_expect[0..4099], s_out[0..n1s]);
 
-    // Non-zero start_offset (256).
     const n2 = try decodeChunked(fx_arm_bcj_off, &s_out, s_dict[0..4096], .{}, 13, 5);
-    try testing.expectEqual(fx_arm_bcj_raw.len, n2);
-    try testing.expectEqualSlices(u8, fx_arm_bcj_raw, s_out[0..n2]);
+    try testing.expectEqual(@as(usize, 4099), n2);
+    try testing.expectEqualSlices(u8, s_expect[0..4099], s_out[0..n2]);
 
-    // Disabling BCJ via config rejects BCJ blocks cleanly.
     try testing.expectError(
         error.UnsupportedOptions,
         xz.decodeSlice(&s_dec, fx_arm_bcj, &s_out, s_dict[0..4096], .{ .allow_bcj = false }),
@@ -268,33 +339,53 @@ test "corpus: ARM BCJ filter (zero and non-zero start offset, 1-byte streaming)"
 }
 
 test "corpus: ARM-Thumb BCJ filter (zero and non-zero start offset, 1-byte streaming)" {
+    buildThumbRaw(s_expect[0..4101]);
     const n1 = try xz.decodeSlice(&s_dec, fx_thumb_bcj, &s_out, s_dict[0..4096], .{});
-    try testing.expectEqual(fx_thumb_bcj_raw.len, n1);
-    try testing.expectEqualSlices(u8, fx_thumb_bcj_raw, s_out[0..n1]);
+    try testing.expectEqual(@as(usize, 4101), n1);
+    try testing.expectEqualSlices(u8, s_expect[0..4101], s_out[0..n1]);
 
-    // 1-byte input and 1-byte output stress test on Thumb-2 2-byte/4-byte carryover.
     const n1s = try decodeChunked(fx_thumb_bcj, &s_out, s_dict[0..4096], .{}, 1, 1);
-    try testing.expectEqual(fx_thumb_bcj_raw.len, n1s);
-    try testing.expectEqualSlices(u8, fx_thumb_bcj_raw, s_out[0..n1s]);
+    try testing.expectEqual(@as(usize, 4101), n1s);
+    try testing.expectEqualSlices(u8, s_expect[0..4101], s_out[0..n1s]);
 
-    // Non-zero start_offset (258).
     const n2 = try decodeChunked(fx_thumb_bcj_off, &s_out, s_dict[0..4096], .{}, 11, 3);
-    try testing.expectEqual(fx_thumb_bcj_raw.len, n2);
-    try testing.expectEqualSlices(u8, fx_thumb_bcj_raw, s_out[0..n2]);
+    try testing.expectEqual(@as(usize, 4101), n2);
+    try testing.expectEqualSlices(u8, s_expect[0..4101], s_out[0..n2]);
+}
+
+test "corpus: chained ARM + ARM-Thumb + LZMA2 filters (1-byte streaming)" {
+    buildChainRaw(s_expect[0..2051]);
+    const n = try decodeChunked(fx_bcj_chain, &s_out, s_dict[0..4096], .{}, 1, 1);
+    try testing.expectEqual(@as(usize, 2051), n);
+    try testing.expectEqualSlices(u8, s_expect[0..2051], s_out[0..n]);
+}
+
+test "corpus: extreme LZMA properties (lc=0,lp=4,pb=4 and lc=4,lp=0,pb=0)" {
+    const exp_len = buildPropsRaw(&s_expect);
+    const n1 = try decodeChunked(fx_lc0_lp4_pb4, &s_out, s_dict[0..4096], .{}, 17, 19);
+    try testing.expectEqual(exp_len, n1);
+    try testing.expectEqualSlices(u8, s_expect[0..exp_len], s_out[0..n1]);
+
+    const n2 = try decodeChunked(fx_lc4_lp0_pb0, &s_out, s_dict[0..4096], .{}, 13, 23);
+    try testing.expectEqual(exp_len, n2);
+    try testing.expectEqualSlices(u8, s_expect[0..exp_len], s_out[0..n2]);
 }
 
 test "corpus: multi-block stream, uncompressed LZMA2 chunks, and 4 KiB ring dict wrap" {
+    const mb_len = buildMultiBlockRaw(&s_expect);
     const nm = try decodeChunked(fx_multi_block, &s_out, &s_dict, .{}, 17, 29);
-    try testing.expectEqual(fx_multi_block_raw.len, nm);
-    try testing.expectEqualSlices(u8, fx_multi_block_raw, s_out[0..nm]);
+    try testing.expectEqual(mb_len, nm);
+    try testing.expectEqualSlices(u8, s_expect[0..mb_len], s_out[0..nm]);
 
+    lcgFill(s_expect[0..6000], 0xD004);
     const nu = try decodeChunked(fx_uncomp_chunk, &s_out, s_dict[0..4096], .{}, 37, 41);
-    try testing.expectEqual(fx_uncomp_chunk_raw.len, nu);
-    try testing.expectEqualSlices(u8, fx_uncomp_chunk_raw, s_out[0..nu]);
+    try testing.expectEqual(@as(usize, 6000), nu);
+    try testing.expectEqualSlices(u8, s_expect[0..6000], s_out[0..nu]);
 
+    const wrap_len = buildWrapRaw(&s_expect);
     const nw = try decodeChunked(fx_small_dict_wrap, &s_out, s_dict[0..4096], .{}, 23, 53);
-    try testing.expectEqual(fx_small_dict_wrap_raw.len, nw);
-    try testing.expectEqualSlices(u8, fx_small_dict_wrap_raw, s_out[0..nw]);
+    try testing.expectEqual(wrap_len, nw);
+    try testing.expectEqualSlices(u8, s_expect[0..wrap_len], s_out[0..nw]);
 }
 
 test "corpus: empty stream, CHECK_NONE policy, and concatenated streams" {
@@ -308,7 +399,6 @@ test "corpus: empty stream, CHECK_NONE policy, and concatenated streams" {
         xz.decodeSlice(&s_dec, fx_check_none, &s_out, s_dict[0..4096], .{ .allow_check_none = false }),
     );
 
-    // Concatenated stream rejected in single-stream mode, accepted when enabled.
     try testing.expectError(
         error.TrailingData,
         xz.decodeSlice(&s_dec, fx_concat, &s_out, &s_dict, .{ .allow_concatenated = false }),
@@ -316,122 +406,6 @@ test "corpus: empty stream, CHECK_NONE policy, and concatenated streams" {
     const nc = try decodeChunked(fx_concat, &s_out, &s_dict, .{ .allow_concatenated = true }, 19, 31);
     const line = "hello xz stream, bounded and fail-closed\n";
     try testing.expectEqual(line.len * 16, nc);
-}
-
-test "LZMA2 all chunk reset modes: dict reset, uncompressed no-reset, state reset, props reset" {
-    // Construct a minimal valid XZ stream with Check=CRC32 containing a single block
-    // whose LZMA2 payload exercises:
-    //   1) 0x01 uncompressed chunk with dict reset ("ABCD")
-    //   2) 0x02 uncompressed chunk without dict reset ("EFGH")
-    //   3) 0x00 end-of-payload marker
-    var stream_buf: [128]u8 = undefined;
-    var p: usize = 0;
-
-    // Stream Header (12 bytes): magic + flags(0x00, 0x01 CRC32) + CRC32
-    @memcpy(stream_buf[p .. p + 6], &xz.stream.stream_magic);
-    p += 6;
-    stream_buf[p] = 0x00;
-    stream_buf[p + 1] = 0x01;
-    std.mem.writeInt(u32, stream_buf[p + 2 .. p + 6][0..4], xz.crc.Crc32.hash(stream_buf[p .. p + 2]), .little);
-    p += 6;
-
-    // Block Header (12 bytes): size_enc=2 -> 12 bytes, flags=0xC0 (comp+uncomp, 1 filter)
-    // Wait: let's compute exact block header with 1 filter (LZMA2 dict_prop=0 -> 4 KiB).
-    const payload = [_]u8{
-        0x01, 0x00, 0x03, 'A', 'B', 'C', 'D', // uncompressed + dict reset, len=4
-        0x02, 0x00, 0x03, 'E', 'F', 'G', 'H', // uncompressed no dict reset, len=4
-        0x00, // end of LZMA2
-    };
-    stream_buf[p] = 0x02; // (2 + 1) * 4 = 12 bytes
-    stream_buf[p + 1] = 0xC0; // has comp + has uncomp, 1 filter
-    stream_buf[p + 2] = payload.len; // comp_size VLI = 15
-    stream_buf[p + 3] = 8; // uncomp_size VLI = 8
-    stream_buf[p + 4] = 0x21; // filter ID = LZMA2
-    stream_buf[p + 5] = 0x01; // props size = 1
-    stream_buf[p + 6] = 0x00; // dict prop = 0 (4 KiB)
-    stream_buf[p + 7] = 0x00; // header padding
-    std.mem.writeInt(u32, stream_buf[p + 8 .. p + 12][0..4], xz.crc.Crc32.hash(stream_buf[p .. p + 8]), .little);
-    p += 12;
-
-    // Compressed payload (15 bytes) + 1 byte block padding (15 -> 16)
-    @memcpy(stream_buf[p .. p + payload.len], &payload);
-    p += payload.len;
-    stream_buf[p] = 0x00;
-    p += 1;
-
-    // Block Check: CRC32("ABCDEFGH")
-    std.mem.writeInt(u32, stream_buf[p .. p + 4][0..4], xz.crc.Crc32.hash("ABCDEFGH"), .little);
-    p += 4;
-
-    // Index: indicator(0x00), records(1), unpadded(12+15+4=31), uncomp(8), pad(0,0,0) -> 8 bytes + CRC32 = 12 bytes
-    const idx_start = p;
-    stream_buf[p] = 0x00;
-    stream_buf[p + 1] = 0x01;
-    stream_buf[p + 2] = 12 + payload.len + 4;
-    stream_buf[p + 3] = 8;
-    stream_buf[p + 4] = 0x00;
-    stream_buf[p + 5] = 0x00;
-    stream_buf[p + 6] = 0x00;
-    stream_buf[p + 7] = 0x00; // wait: 4 bytes so far (0..3), 4 is already 4-byte aligned!
-    p += 4;
-    std.mem.writeInt(u32, stream_buf[p .. p + 4][0..4], xz.crc.Crc32.hash(stream_buf[idx_start..p]), .little);
-    p += 4;
-    const idx_len = p - idx_start; // 8 bytes -> backward_size_raw = (8/4) - 1 = 1
-
-    // Stream Footer (12 bytes)
-    var footer_body: [6]u8 = undefined;
-    std.mem.writeInt(u32, footer_body[0..4], @intCast((idx_len / 4) - 1), .little);
-    footer_body[4] = 0x00;
-    footer_body[5] = 0x01;
-    std.mem.writeInt(u32, stream_buf[p .. p + 4][0..4], xz.crc.Crc32.hash(&footer_body), .little);
-    @memcpy(stream_buf[p + 4 .. p + 10], &footer_body);
-    stream_buf[p + 10] = 'Y';
-    stream_buf[p + 11] = 'Z';
-    p += 12;
-
-    const n = try decodeChunked(stream_buf[0..p], &s_out, s_dict[0..4096], .{}, 1, 1);
-    try testing.expectEqual(@as(usize, 8), n);
-    try testing.expectEqualStrings("ABCDEFGH", s_out[0..n]);
-
-    // Corrupting the first control byte from 0x01 to 0x02 (missing dict reset) must fail.
-    var bad = stream_buf;
-    bad[12 + 12] = 0x02;
-    try testing.expectError(error.DataError, xz.decodeSlice(&s_dec, bad[0..p], &s_out, s_dict[0..4096], .{}));
-}
-
-test "hostile mutations: magic, header CRC, payload flip, truncation, trailing bytes, undersized out" {
-    var mut: [4200]u8 = undefined;
-    const src = unarch_fx.crc64_4k;
-
-    // 1. Non-XZ magic
-    const junk = "NOT_XZ_STREAM_AT_ALL_0123456789";
-    try testing.expectError(error.InvalidMagic, xz.decodeSlice(&s_dec, junk, &s_out, &s_dict, .{}));
-
-    // 2. Corrupted mid-stream byte caught by LZMA2 or CRC64
-    @memcpy(mut[0..src.len], src);
-    mut[src.len / 2] ^= 0xFF;
-    const res_corrupt = xz.decodeSlice(&s_dec, mut[0..src.len], &s_out, &s_dict, .{});
-    try testing.expect(res_corrupt == error.DataError or res_corrupt == error.CheckFailed);
-
-    // 3. Corrupted block CRC64 check byte caught specifically as CheckFailed
-    @memcpy(mut[0..src.len], src);
-    // Stream footer (12) + index (12) = 24 bytes from end; CRC64 sits right before index.
-    mut[src.len - 25] ^= 0x01;
-    try testing.expectError(error.CheckFailed, xz.decodeSlice(&s_dec, mut[0..src.len], &s_out, &s_dict, .{}));
-
-    // 4. Truncated stream
-    try testing.expectError(error.TruncatedInput, xz.decodeSlice(&s_dec, src[0 .. src.len - 8], &s_out, &s_dict, .{}));
-
-    // 5. Trailing garbage after footer
-    @memcpy(mut[0..src.len], src);
-    @memset(mut[src.len .. src.len + 4], 0xA5);
-    try testing.expectError(error.TrailingData, xz.decodeSlice(&s_dec, mut[0 .. src.len + 4], &s_out, &s_dict, .{}));
-
-    // 6. Undersized output buffer
-    try testing.expectError(error.OutputBufferTooSmall, xz.decodeSlice(&s_dec, src, s_out[0..1024], &s_dict, .{}));
-
-    // 7. Undersized dictionary buffer (< 4096)
-    try testing.expectError(error.InvalidDictBuffer, xz.decodeSlice(&s_dec, src, &s_out, s_dict[0..2048], .{}));
 }
 
 test "C ABI: magic, stream begin/run/end, unwrap, and over-reporting reader clamp" {
@@ -467,32 +441,30 @@ test "C ABI: magic, stream begin/run/end, unwrap, and over-reporting reader clam
         null,
         &out_len,
     );
-    try testing.expectEqual(@intFromEnum(c_abi.ZigXzErr.ok), rc);
+    try testing.expectEqual(@backingInt(c_abi.ZigXzErr.ok), rc);
     try testing.expectEqual(@as(usize, 4096), out_len);
 
-    var expect: [4096]u8 = undefined;
-    lcgFill(&expect);
-    try testing.expectEqualSlices(u8, &expect, s_out[0..out_len]);
+    lcgFill(s_expect[0..4096], 0x12345678);
+    try testing.expectEqualSlices(u8, s_expect[0..4096], s_out[0..out_len]);
 
-    // Streaming C ABI begin/run/end guards.
     var xs = c_abi.ZigXzStream{};
     try testing.expectEqual(
-        @intFromEnum(c_abi.ZigXzErr.null_ptr),
+        @backingInt(c_abi.ZigXzErr.null_ptr),
         c_abi.zig_xz_stream_begin(null, &s_scratch, s_scratch.len, null),
     );
     try testing.expectEqual(
-        @intFromEnum(c_abi.ZigXzErr.invalid_size),
+        @backingInt(c_abi.ZigXzErr.invalid_size),
         c_abi.zig_xz_stream_begin(&xs, &s_scratch, 1024, null),
     );
     try testing.expectEqual(
-        @intFromEnum(c_abi.ZigXzErr.ok),
+        @backingInt(c_abi.ZigXzErr.ok),
         c_abi.zig_xz_stream_begin(&xs, &s_scratch, s_scratch.len, null),
     );
     var iu: usize = 0;
     var ou: usize = 0;
     var ended = false;
     try testing.expectEqual(
-        @intFromEnum(c_abi.ZigXzErr.ok),
+        @backingInt(c_abi.ZigXzErr.ok),
         c_abi.zig_xz_stream_run(&xs, unarch_fx.crc32.ptr, unarch_fx.crc32.len, &iu, &s_out, s_out.len, &ou, &ended),
     );
     try testing.expect(ended);

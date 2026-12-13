@@ -41,8 +41,8 @@ pub fn build(b: *std.Build) void {
     b.installArtifact(lib);
 
     // Host test suite: unit, corpus, unarch_xz fixture parity, ARM/Thumb BCJ,
-    // C ABI, budget/bomb limits, and deterministic fuzzing.
-    const test_step = b.step("test", "Run zig_xz unit, corpus, parity, BCJ, and fuzz tests");
+    // header/index/footer/LZMA2 edge cases, C ABI, budget limits, and fuzzing.
+    const test_step = b.step("test", "Run zig_xz unit, corpus, parity, BCJ, edge, and fuzz tests");
 
     const unarch_fixtures_mod = b.createModule(.{
         .root_source_file = b.path("../unarch/tests/unarch_xz_fixture.zig"),
@@ -60,6 +60,16 @@ pub fn build(b: *std.Build) void {
     core_test_mod.addImport("unarch_fixtures", unarch_fixtures_mod);
     const core_tests = b.addTest(.{ .root_module = core_test_mod });
     test_step.dependOn(&b.addRunArtifact(core_tests).step);
+
+    const edge_test_mod = b.createModule(.{
+        .root_source_file = b.path("tests/zig_xz_edge_test.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    edge_test_mod.addImport("zig_xz", zig_xz_mod);
+    edge_test_mod.addImport("unarch_fixtures", unarch_fixtures_mod);
+    const edge_tests = b.addTest(.{ .root_module = edge_test_mod });
+    test_step.dependOn(&b.addRunArtifact(edge_tests).step);
 
     const fuzz_test_mod = b.createModule(.{
         .root_source_file = b.path("tests/zig_xz_fuzz_test.zig"),

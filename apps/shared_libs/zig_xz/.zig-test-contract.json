@@ -1,6 +1,7 @@
 {
   "test_roots": [
     "tests/zig_xz_test.zig",
+    "tests/zig_xz_edge_test.zig",
     "tests/zig_xz_fuzz_test.zig"
   ],
   "covered_sources": [
@@ -14,6 +15,7 @@
     "src/stream.zig",
     "src/vli.zig",
     "tests/zig_xz_test.zig",
+    "tests/zig_xz_edge_test.zig",
     "tests/zig_xz_fuzz_test.zig"
   ],
   "minimum_tests": 25
