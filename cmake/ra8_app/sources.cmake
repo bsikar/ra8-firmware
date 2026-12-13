@@ -396,6 +396,10 @@ macro(_ra8_app_collect_sources)
   set(_ra8_lib_extra_off_target "")
   # Migrated (Zig) libraries, as "<lib>|<path>" entries.
   set(_ra8_lib_zig "")
+  if(RA8_APP_EXTRA_ZIG_LIBS)
+    list(APPEND _ra8_lib_zig ${RA8_APP_EXTRA_ZIG_LIBS})
+    unset(RA8_APP_EXTRA_ZIG_LIBS)
+  endif()
   # The board layer's archive, decided where the board is globbed above.
   if(_ra8_board_zig_entry)
     list(APPEND _ra8_lib_zig "${_ra8_board_zig_entry}")

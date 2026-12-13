@@ -37,6 +37,7 @@ target_link_libraries(
          ra8_zig::ra8_esp_hosted_host
          ra8_zig::ra8_net_pal
          ra8_zig::ra8_nsc
+         ra8_zig::ra8_net_provision
          ra8_zig::ra8_lsm6dso
          ra8_zig::ra8_board_ek_ra8d2
          ra8_zig::ereader
@@ -105,6 +106,7 @@ link_libraries(
   ra8_zig::ra8_esp_hosted_host
   ra8_zig::ra8_net_pal
   ra8_zig::ra8_nsc
+  ra8_zig::ra8_net_provision
   ra8_zig::ra8_lsm6dso
   ra8_zig::ra8_board_ek_ra8d2
   ra8_zig::ereader

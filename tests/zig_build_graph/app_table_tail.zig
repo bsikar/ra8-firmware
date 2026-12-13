@@ -388,11 +388,10 @@ pub const apps = [_]CrossApp{
         .board = "libs/ra8_board_ek_ra8d2",
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{ "ra8_board_ek_ra8d2", "ra8_c6link", "ra8_wifi" },
-        .zig_libraries = &.{},
+        .zig_libraries = &.{"ra8_net_provision"},
         .stack_bytes = 8192,
         .uses = &.{ "threadx", "netxduo", "esp_hosted" },
         .threadx_heap = "SDRAM",
-        .extra_srcs = &.{"examples/ek_ra8d2/common/network_provision/src/ra8_net_provision.c"},
         .local = .{
             .include_dirs = &.{
                 "examples/ek_ra8d2/common/network_provision/inc",

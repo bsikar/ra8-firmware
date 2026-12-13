@@ -449,18 +449,9 @@ target_link_options(
   -Wl,--wrap=ra8_sci_flush
 )
 
-# The reusable EK-RA8D2 network-provision parser lives beside the examples
-# rather than under apps/shared_libs, so it is outside APP_TEST_SOURCES. Build
-# the production translation unit into its focused host test explicitly; the
-# standard ra8_add_test profile supplies ra8_core_hal and the host warnings.
-ra8_add_test(
-  test_ra8_net_provision
-  ${FW_ROOT}/examples/ek_ra8d2/common/network_provision/tests/src/test_ra8_net_provision.c
-)
-ra8_test_add_sources(
-  test_ra8_net_provision
-  ${FW_ROOT}/examples/ek_ra8d2/common/network_provision/src/ra8_net_provision.c
-)
+# The reusable EK-RA8D2 network-provision parser is Zig now; its C test
+# in tests/net/src/test_ra8_net_provision.c is auto-discovered into ra8_tests_net
+# and links ra8_zig::ra8_net_provision through zig_link_order.cmake.
 ra8_test_add_include_dirs(
   test_ra8_net_provision ${FW_ROOT}/examples/ek_ra8d2/common/network_provision/inc
   ${FW_ROOT}/libs/ra8_imgdec/inc
