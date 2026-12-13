@@ -1,0 +1,222 @@
+//! SPDX-License-Identifier: MIT
+//! Copyright (c) 2026 Brighton Sikarskie
+//!
+//! Unit tests for the ra8_tsn driver (on-chip temperature sensor driver).
+
+const std = @import("std");
+const c = @import("c");
+
+const k_t_high_ref_valid: i16 = 80;
+const k_t_high_ref_over: i16 = 200;
+
+const k_ra8_tsn_test_stab_us: u16 = 30;
+const k_ra8_tsn_test_stab_below: u16 = 5;
+const k_ra8_tsn_test_cal_hi_125: u32 = 2400;
+const k_ra8_tsn_test_cal_lo_n40: u32 = 1500;
+const k_ra8_tsn_test_raw_at_125: u16 = 2400;
+const k_ra8_tsn_test_raw_at_n40: u16 = 1500;
+const k_ra8_tsn_test_raw_above_12b: u16 = 0xF000;
+
+fn injectCalWords(hi_code: u32, lo_code: u32) void {
+    const cal: *volatile c.r_tsn_cal_regs_t = @ptrFromInt(c.k_ra8_tsn_cal_base_addr);
+    cal.TSCDR = hi_code;
+    cal.TSCDR2 = lo_code;
+}
+
+fn makeCfg() c.ra8_tsn_config_t {
+    return .{
+        .high_ref_degc = c.k_ra8_tsn_cal_temp_high_125,
+        .low_ref_degc = c.k_ra8_tsn_cal_temp_low_n40,
+        .stab_us = k_ra8_tsn_test_stab_us,
+    };
+}
+
+test "tsn init happy" {
+    c.ra8_fake_mmap_reset();
+    _ = c.ra8_mstp_init();
+
+    const cfg = makeCfg();
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_tsn_init(&cfg));
+
+    const reg: *volatile c.r_tsn_ctrl_regs_t = @ptrCast(c.ra8_tsn());
+    // Both TSEN (bit 7) and TSOE (bit 4) must be set after init (HUM Ch 55.2.1 p 3498).
+    try std.testing.expectEqual(@as(u8, 0x80), c.k_ra8_tscr_mask_tsen);
+    try std.testing.expectEqual(@as(u8, 0x10), c.k_ra8_tscr_mask_tsoe);
+    try std.testing.expect((reg.TSCR & c.k_ra8_tscr_mask_tsen) != 0);
+    try std.testing.expect((reg.TSCR & c.k_ra8_tscr_mask_tsoe) != 0);
+
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_tsn_deinit());
+    try std.testing.expectEqual(@as(u8, 0), reg.TSCR);
+}
+
+test "tsn init null cfg" {
+    c.ra8_fake_mmap_reset();
+    _ = c.ra8_mstp_init();
+
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_tsn_init(null));
+}
+
+test "tsn init bad stab" {
+    c.ra8_fake_mmap_reset();
+    _ = c.ra8_mstp_init();
+
+    var cfg = makeCfg();
+    cfg.stab_us = k_ra8_tsn_test_stab_below;
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_tsn_init(&cfg));
+}
+
+test "tsn init bad high ref" {
+    c.ra8_fake_mmap_reset();
+    _ = c.ra8_mstp_init();
+
+    var cfg = makeCfg();
+    cfg.high_ref_degc = @intCast(k_t_high_ref_valid);
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_tsn_init(&cfg));
+}
+
+test "tsn read_raw masks to 12 bits" {
+    c.ra8_fake_mmap_reset();
+    _ = c.ra8_mstp_init();
+
+    const cfg = makeCfg();
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_tsn_init(&cfg));
+
+    var code: u16 = 0;
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_tsn_read_raw(k_ra8_tsn_test_raw_above_12b, &code));
+    // 0xF000 -> masked to 0x000 (top 4 bits dropped).
+    try std.testing.expectEqual(@as(u16, 0x000), code);
+
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_tsn_read_raw(0x0FFF, &code));
+    try std.testing.expectEqual(@as(u16, 0x0FFF), code);
+}
+
+test "tsn read_raw null out" {
+    c.ra8_fake_mmap_reset();
+    _ = c.ra8_mstp_init();
+
+    const cfg = makeCfg();
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_tsn_init(&cfg));
+
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_tsn_read_raw(0x100, null));
+}
+
+test "tsn read_raw before init" {
+    c.ra8_fake_mmap_reset();
+    _ = c.ra8_mstp_init();
+    _ = c.ra8_tsn_deinit();
+
+    var code: u16 = 0;
+    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_tsn_read_raw(0x100, &code));
+}
+
+test "tsn convert at high ref returns 125000 mC" {
+    c.ra8_fake_mmap_reset();
+    _ = c.ra8_mstp_init();
+
+    injectCalWords(k_ra8_tsn_test_cal_hi_125, k_ra8_tsn_test_cal_lo_n40);
+    const cfg = makeCfg();
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_tsn_init(&cfg));
+
+    var milli: i32 = 0;
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_tsn_convert_to_milli_c(k_ra8_tsn_test_raw_at_125, &milli));
+    try std.testing.expectEqual(@as(i32, 125000), milli);
+}
+
+test "tsn convert at low ref returns -40000 mC" {
+    c.ra8_fake_mmap_reset();
+    _ = c.ra8_mstp_init();
+
+    injectCalWords(k_ra8_tsn_test_cal_hi_125, k_ra8_tsn_test_cal_lo_n40);
+    const cfg = makeCfg();
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_tsn_init(&cfg));
+
+    var milli: i32 = 0;
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_tsn_convert_to_milli_c(k_ra8_tsn_test_raw_at_n40, &milli));
+    try std.testing.expectEqual(@as(i32, -40000), milli);
+}
+
+test "tsn convert refuses unprogrammed calibration" {
+    c.ra8_fake_mmap_reset();
+    _ = c.ra8_mstp_init();
+
+    injectCalWords(0, 0);
+    const cfg = makeCfg();
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_tsn_init(&cfg));
+
+    var milli: i32 = 0;
+    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_tsn_convert_to_milli_c(0x100, &milli));
+}
+
+test "tsn convert null out" {
+    c.ra8_fake_mmap_reset();
+    _ = c.ra8_mstp_init();
+
+    injectCalWords(k_ra8_tsn_test_cal_hi_125, k_ra8_tsn_test_cal_lo_n40);
+    const cfg = makeCfg();
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_tsn_init(&cfg));
+
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_tsn_convert_to_milli_c(0x100, null));
+}
+
+test "tsn get + clear status" {
+    c.ra8_fake_mmap_reset();
+    _ = c.ra8_mstp_init();
+
+    const cfg = makeCfg();
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_tsn_init(&cfg));
+
+    var mask: u8 = 0;
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_tsn_get_status(&mask));
+    try std.testing.expectEqual(c.k_ra8_tscr_mask_all, mask);
+
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_tsn_clear_status());
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_tsn_get_status(&mask));
+    try std.testing.expectEqual(@as(u8, 0), mask);
+
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_tsn_get_status(null));
+}
+
+test "tsn power transition" {
+    c.ra8_fake_mmap_reset();
+    _ = c.ra8_mstp_init();
+
+    const cfg = makeCfg();
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_tsn_init(&cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_tsn_enter_stop());
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_tsn_exit_stop());
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_tsn_deinit());
+}
+
+// MC/DC:
+// Decision A: `internal_validate_cfg` line 120, libs/ra8_hal/src/tsn_abi.zig:
+// `if ((cfg->high_ref_degc == 125) || (cfg->high_ref_degc == 105))`
+// (2 conditions, `||`). N+1 = 3: V1=125 -> dec T; V2=105 -> dec T; V3=200 -> dec F.
+// Decision B: `internal_validate_cfg` line 128,
+// `if (!high_ok || !low_ok)` (2 conditions, `||`). N+1 = 3:
+// V1: high=T,low=T -> dec F; V2: high=F,low=T -> dec T; V3: high=T,low=F -> dec T.
+test "tsn MC/DC: validate_cfg high/low ref decisions" {
+    c.ra8_fake_mmap_reset();
+    _ = c.ra8_mstp_init();
+    var cfg = makeCfg();
+    cfg.high_ref_degc = c.k_ra8_tsn_cal_temp_high_125;
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_tsn_init(&cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_tsn_deinit());
+
+    cfg.high_ref_degc = c.k_ra8_tsn_cal_temp_high_105;
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_tsn_init(&cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_tsn_deinit());
+
+    cfg.high_ref_degc = @intCast(k_t_high_ref_over);
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_tsn_init(&cfg));
+
+    cfg = makeCfg();
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_tsn_init(&cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_tsn_deinit());
+
+    cfg.high_ref_degc = @intCast(k_t_high_ref_over);
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_tsn_init(&cfg));
+
+    cfg = makeCfg();
+    cfg.low_ref_degc = 0;
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_tsn_init(&cfg));
+}

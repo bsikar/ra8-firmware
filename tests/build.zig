@@ -21,6 +21,7 @@ const fs_glob = @import("zig_host/fs_glob.zig");
 const runner = @import("zig_host/runner.zig");
 const special_tests = @import("zig_host/special_tests.zig");
 const special_wireless_cxx = @import("zig_host/special_wireless_cxx.zig");
+const wireless_net_tests = @import("zig_host/wireless_net_tests.zig");
 const test_catalog = @import("zig_host/test_catalog.zig");
 
 pub fn build(b: *std.Build) void {
@@ -109,6 +110,7 @@ pub fn build(b: *std.Build) void {
         .manifest = &manifest,
     };
     _ = special_tests.wireCoreCryptoNpuStorage(b, special_ctx);
+    _ = wireless_net_tests.wireWirelessNetSuites(b, special_ctx);
     _ = special_wireless_cxx.wireWirelessAndCxx(b, special_ctx);
 
     const wf = b.addWriteFiles();

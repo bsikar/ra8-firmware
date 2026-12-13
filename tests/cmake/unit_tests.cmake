@@ -364,25 +364,18 @@ list(REMOVE_ITEM RA8_TEST_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_ra8_
 # generated codec + the protobuf-c runtime compiled alongside them and the
 # esp-hosted include path, neither of which ra8_core_hal carries, so both are
 # registered by hand in tests_c6link.cmake rather than through the auto-glob.
-list(REMOVE_ITEM RA8_TEST_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/wireless/src/test_ra8_c6link.c)
 list(REMOVE_ITEM RA8_TEST_SOURCES
      ${CMAKE_CURRENT_SOURCE_DIR}/wireless/src/test_ra8_c6link_session.c
 )
 list(REMOVE_ITEM RA8_TEST_SOURCES
      ${CMAKE_CURRENT_SOURCE_DIR}/wireless/src/test_ra8_c6link_transport.c
 )
-list(REMOVE_ITEM RA8_TEST_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/wireless/src/test_ra8_c6link_wire.c)
-list(REMOVE_ITEM RA8_TEST_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/wireless/src/test_ra8_ble_c6link.c)
-list(REMOVE_ITEM RA8_TEST_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/wireless/src/test_app_c6_ble_hci.c)
-list(REMOVE_ITEM RA8_TEST_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/wireless/src/test_app_c6_ble_nimble.c)
-list(REMOVE_ITEM RA8_TEST_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/wireless/src/nimble_npl_host.c)
 
 # test_ra8_wifi_c6link.c drives the ESP32-C6 ra8_wifi backend, which -- like the
 # c6link tests above -- links libs/ra8_c6link + the vendored codec against the
 # co-processor model, none of which ra8_core_hal carries. It is registered by
 # hand in tests_wifi.cmake. (The pure facade test, test_ra8_wifi.c, stays in the
 # auto-glob: it needs only ra8_core_hal and its own mock backend.)
-list(REMOVE_ITEM RA8_TEST_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/wireless/src/test_ra8_wifi_c6link.c)
 
 # test_app_wifi_hal_join.c drives the wifi_hal_join example's core on the host.
 # It compiles the example's src/wifi_hal_core.c and adds the example include
@@ -747,3 +740,24 @@ target_include_directories(
   test_ra8_rand_stub PRIVATE ${RA8_TEST_SHARED_INCLUDE_DIRS} ${FW_ROOT}/libs/ra8_core/inc
 )
 add_test(NAME test_ra8_rand_stub COMMAND test_ra8_rand_stub)
+
+if(ZIG_EXECUTABLE)
+  _ra8_zig_cache_dirs(_ra8_wnet_global_cache _ra8_wnet_local_cache)
+  add_test(
+    NAME ra8_suite_net_zig_tests
+    COMMAND
+      "${CMAKE_COMMAND}" -E env "ZIG_GLOBAL_CACHE_DIR=${_ra8_wnet_global_cache}"
+      "${ZIG_EXECUTABLE}" build test -Dsuite=net --cache-dir "${_ra8_wnet_local_cache}"
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+  )
+  set_tests_properties(ra8_suite_net_zig_tests PROPERTIES TIMEOUT 600 RESOURCE_LOCK zig_build_test)
+
+  add_test(
+    NAME ra8_suite_tls_zig_tests
+    COMMAND
+      "${CMAKE_COMMAND}" -E env "ZIG_GLOBAL_CACHE_DIR=${_ra8_wnet_global_cache}"
+      "${ZIG_EXECUTABLE}" build test -Dsuite=wireless -Dfilter=test_ra8_tls --cache-dir "${_ra8_wnet_local_cache}"
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+  )
+  set_tests_properties(ra8_suite_tls_zig_tests PROPERTIES TIMEOUT 600 RESOURCE_LOCK zig_build_test)
+endif()

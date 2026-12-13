@@ -33,21 +33,17 @@ set(RA8_WIFI_INCLUDE_DIRS ${RA8_C6LINK_INCLUDE_DIRS} ${FW_ROOT}/libs/ra8_wifi/in
 # host transmits with the same generated codec the ESP32-C6 runs and synthesises
 # the answers and the station events a join produces, so association is exercised
 # for real, with no hardware.
-add_executable(
-  test_ra8_wifi_c6link
-  ${CMAKE_CURRENT_SOURCE_DIR}/wireless/src/test_ra8_wifi_c6link.c
-  ${RA8_C6LINK_TEST_MODEL}
-  ${RA8_C6LINK_SOURCES}
-  $<TARGET_OBJECTS:ra8_core_hal>
-)
-set_target_properties(test_ra8_wifi_c6link PROPERTIES LINKER_LANGUAGE CXX)
-# The facade and the c6 backend are both in the Zig archive now, and this
-# target takes ra8_core_hal as bare objects, which carry no link dependencies,
-# so name the archive here.
-target_link_libraries(test_ra8_wifi_c6link PRIVATE ra8_zig::ra8_wifi)
-target_compile_options(test_ra8_wifi_c6link PRIVATE -Wall -Wextra)
-target_include_directories(test_ra8_wifi_c6link PRIVATE ${RA8_WIFI_INCLUDE_DIRS})
-add_test(NAME test_ra8_wifi_c6link COMMAND test_ra8_wifi_c6link)
+if(ZIG_EXECUTABLE)
+  _ra8_zig_cache_dirs(_ra8_wifi_global_cache _ra8_wifi_local_cache)
+  add_test(
+    NAME ra8_suite_wifi_c6link_zig_tests
+    COMMAND
+      "${CMAKE_COMMAND}" -E env "ZIG_GLOBAL_CACHE_DIR=${_ra8_wifi_global_cache}"
+      "${ZIG_EXECUTABLE}" build test -Dsuite=wifi -Dfilter=test_ra8_wifi_c6link --cache-dir "${_ra8_wifi_local_cache}"
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+  )
+  set_tests_properties(ra8_suite_wifi_c6link_zig_tests PROPERTIES TIMEOUT 600 RESOURCE_LOCK zig_build_test)
+endif()
 
 # test_app_wifi_hal_join: the wifi_hal_join EXAMPLE's core wiring on the host.
 # Compiles the SAME core (wifi_hal_core.c) the ARM example runs, driven against a
