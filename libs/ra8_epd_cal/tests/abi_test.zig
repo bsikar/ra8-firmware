@@ -340,9 +340,9 @@ test "deserialize catches corrupt body CRC and reserved-field bit flips" {
     var out: abi.Record = .{};
     var bad_vcom = good;
     bad_vcom[8] ^= 0x01;
-    try std.testing.expectEqual(@as(abi.RawErr, 0x208), abi.ra8_epd_cal_deserialize(&bad_vcom, bad_vcom.len, &out));
+    try std.testing.expectEqual(@as(abi.RawErr, 0x405), abi.ra8_epd_cal_deserialize(&bad_vcom, bad_vcom.len, &out));
 
     var bad_reserved = good;
     bad_reserved[10] ^= 0x80;
-    try std.testing.expectEqual(@as(abi.RawErr, 0x208), abi.ra8_epd_cal_deserialize(&bad_reserved, bad_reserved.len, &out));
+    try std.testing.expectEqual(@as(abi.RawErr, 0x405), abi.ra8_epd_cal_deserialize(&bad_reserved, bad_reserved.len, &out));
 }

@@ -113,19 +113,19 @@ test "grid places children row-major across the C ABI" {
     const rootn = abiContainer(2, 0, 10, 2);
     const r = abi.ra8_box_add(&tree, -1, &rootn);
     const leafn = abiLeaf(0, 0);
-    const i0 = abi.ra8_box_add(&tree, r, &leafn);
-    const i1 = abi.ra8_box_add(&tree, r, &leafn);
-    const i2 = abi.ra8_box_add(&tree, r, &leafn);
+    const c0 = abi.ra8_box_add(&tree, r, &leafn);
+    const c1 = abi.ra8_box_add(&tree, r, &leafn);
+    const c2 = abi.ra8_box_add(&tree, r, &leafn);
 
     const frame: abi.Rect = .{ .x = 0, .y = 0, .w = 100, .h = 100 };
     try std.testing.expectEqual(abi.BoxError.ok, abi.ra8_box_layout(&tree, r, &frame));
-    try std.testing.expectEqual(@as(i32, 0), store[@intCast(i0)].rect.x);
-    try std.testing.expectEqual(@as(i32, 0), store[@intCast(i0)].rect.y);
-    try std.testing.expectEqual(@as(i32, 45), store[@intCast(i0)].rect.w);
-    try std.testing.expectEqual(@as(i32, 55), store[@intCast(i1)].rect.x);
-    try std.testing.expectEqual(@as(i32, 0), store[@intCast(i1)].rect.y);
-    try std.testing.expectEqual(@as(i32, 0), store[@intCast(i2)].rect.x);
-    try std.testing.expectEqual(@as(i32, 55), store[@intCast(i2)].rect.y);
+    try std.testing.expectEqual(@as(i32, 0), store[@intCast(c0)].rect.x);
+    try std.testing.expectEqual(@as(i32, 0), store[@intCast(c0)].rect.y);
+    try std.testing.expectEqual(@as(i32, 45), store[@intCast(c0)].rect.w);
+    try std.testing.expectEqual(@as(i32, 55), store[@intCast(c1)].rect.x);
+    try std.testing.expectEqual(@as(i32, 0), store[@intCast(c1)].rect.y);
+    try std.testing.expectEqual(@as(i32, 0), store[@intCast(c2)].rect.x);
+    try std.testing.expectEqual(@as(i32, 55), store[@intCast(c2)].rect.y);
 }
 
 test "ra8_box_add and ra8_box_layout enforce MC/DC guard vectors" {

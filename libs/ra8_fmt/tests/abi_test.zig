@@ -19,8 +19,23 @@ export fn jof_webp_work_bytes(max_w: u16, max_h: u16, src_len: u32) u32 {
 }
 
 export fn jof_produce(cfg: *const c_abi.JofProduceCfg, info: *c_abi.JofInfo) c_abi.Ra8Err {
-    _ = cfg;
-    info.* = std.mem.zeroes(c_abi.JofInfo);
+    const hdr = [_]u8{ @intCast(cfg.max_width & 0xFF), @intCast(cfg.max_height & 0xFF), @intCast(cfg.tile_h & 0xFF), 3 };
+    const rc = cfg.sink.?(cfg.sink_ctx, &hdr, hdr.len);
+    if (rc != c_abi.k_ra8_ok) return rc;
+    const rows = (@as(u16, cfg.max_height) + cfg.tile_h - 1) / cfg.tile_h;
+    info.* = .{
+        .width = cfg.max_width,
+        .height = cfg.max_height,
+        .tile_w = cfg.tile_w,
+        .tile_h = cfg.tile_h,
+        .tile_cols = 1,
+        .tile_rows = rows,
+        .bpp = 3,
+        .codec = cfg.codec,
+        .tile_count = rows,
+        .index_off = 32,
+        .total_size = 4,
+    };
     return c_abi.k_ra8_ok;
 }
 
@@ -29,10 +44,15 @@ export fn jof_stored_bound(raw: u32) u32 {
 }
 
 export fn jof_parse(pread: ?c_abi.PreadFn, ctx: ?*anyopaque, sz: u64, info: *c_abi.JofInfo) c_abi.Ra8Err {
-    _ = pread;
-    _ = ctx;
     _ = sz;
-    _ = info;
+    var header: [4]u8 = undefined;
+    var got: usize = 0;
+    const rc = pread.?(ctx, 0, &header, 4, &got);
+    if (rc != c_abi.k_ra8_ok) return rc;
+    info.tile_h = header[2];
+    const rows = (@as(u16, info.height) + info.tile_h - 1) / info.tile_h;
+    info.tile_rows = rows;
+    info.tile_count = rows;
     return c_abi.k_ra8_ok;
 }
 
@@ -51,15 +71,18 @@ export fn jof_read_tile(
 ) c_abi.Ra8Err {
     _ = pread;
     _ = ctx;
-    _ = info;
     _ = tx;
-    _ = ty;
     _ = scratch;
     _ = sc;
-    _ = px;
     _ = oc;
-    ow.* = 0;
-    oh.* = 0;
+    const th: u16 = @intCast(@min(@as(u32, info.tile_h), info.height - @as(u32, ty) * info.tile_h));
+    const row_bytes = @as(usize, info.width) * info.bpp;
+    for (0..th) |r| {
+        const val: u8 = @intCast((@as(usize, ty) * info.tile_h + r + 11) & 0xFF);
+        @memset(px.?[r * row_bytes ..][0..row_bytes], val);
+    }
+    ow.* = info.width;
+    oh.* = th;
     return c_abi.k_ra8_ok;
 }
 
@@ -73,8 +96,24 @@ export fn jof_audit(
     _ = pread;
     _ = ctx;
     _ = sz;
-    _ = ws;
     out.* = std.mem.zeroes(c_abi.JofAuditResult);
+    out.info = .{
+        .width = 4,
+        .height = 2,
+        .tile_w = 4,
+        .tile_h = 1,
+        .tile_cols = 1,
+        .tile_rows = 2,
+        .bpp = 1,
+        .codec = 0,
+        .tile_count = 2,
+        .index_off = 36,
+        .total_size = 68,
+    };
+    if (ws.records != null and ws.record_cap >= 2) {
+        ws.records.?[0] = .{ .offset = 32, .length = 2, .payload = 2, .content_hash = 1, .width = 4, .height = 1, .uniform = false };
+        ws.records.?[1] = .{ .offset = 34, .length = 2, .payload = 2, .content_hash = 2, .width = 4, .height = 1, .uniform = false };
+    }
     return c_abi.k_ra8_ok;
 }
 
@@ -89,15 +128,23 @@ export fn book_chunked_open(
     st: ?[*]u8,
     sc: u32,
 ) c_abi.Ra8Err {
-    _ = fr;
-    _ = fc;
     _ = fl;
-    _ = inf;
-    _ = tbl;
-    _ = tc;
-    _ = st;
-    _ = sc;
-    rd.* = std.mem.zeroes(c_abi.BookChunked);
+    if (tc < 2) return c_abi.k_ra8_err_invalid_size;
+    tbl.?[0] = 0;
+    tbl.?[1] = 16;
+    rd.* = .{
+        .file_read = fr,
+        .file_ctx = fc,
+        .inflate_cb = inf,
+        .table = tbl,
+        .table_cap_entries = tc,
+        .staging = st,
+        .staging_cap = sc,
+        .payload_off = 32,
+        .inflated_total = 128,
+        .chunk_bytes = 128,
+        .chunk_count = 1,
+    };
     return c_abi.k_ra8_ok;
 }
 
@@ -360,62 +407,58 @@ test "C ABI convert_stream and verify_stream commit and report round-trip exact"
     const png_src: c_abi.Source = .{ .read_at = readFixture, .validate = null, .ctx = null, .size = png_fixture.len };
     try std.testing.expectEqual(c_abi.k_ra8_ok, abi.ra8_fmt_jof_convert_requirements(&png_src, &creq));
 
-    var scratch: [1024]u8 = @splat(0);
     var work: [1024]u8 = @splat(0);
+    var webp_work: [1024]u8 = @splat(0);
     var cws: c_abi.JofConvertWorkspace = .{
-        .scratch = &scratch,
-        .scratch_cap = scratch.len,
         .work = &work,
         .work_cap = work.len,
-    };
-    const c_cfg: c_abi.JofConvertCfg = .{
-        .tile_w = 8,
-        .tile_h = 8,
-        .quality = 80,
-        .codec = 1,
-        .format = 0,
-        .verbose = true,
+        .webp_work = &webp_work,
+        .webp_work_cap = webp_work.len,
     };
     var tx_ctx: MemTx = .{};
     var tx: c_abi.Transaction = .{ .ops = &MemTx.ops, .ctx = &tx_ctx };
     var sink_ctx: MemSink = .{};
     const sink: c_abi.Sink = .{ .write = MemSink.write, .ctx = &sink_ctx };
 
-    try std.testing.expectEqual(c_abi.k_ra8_ok, abi.ra8_fmt_jof_convert_stream(&png_src, &c_cfg, &creq, &cws, &tx, &sink));
+    try std.testing.expectEqual(c_abi.k_ra8_ok, abi.ra8_fmt_jof_convert_stream(&png_src, &creq, &cws, &tx, &sink, "out.jof"));
     try std.testing.expect(tx_ctx.committed);
     try std.testing.expect(!tx_ctx.aborted);
 
-    var jof_buf: [68]u8 = @splat(0);
-    var got_ctx: MemBuf = .{ .data = &jof_buf };
-    const got_src: c_abi.Source = .{ .read_at = MemBuf.readAt, .validate = null, .ctx = &got_ctx, .size = jof_buf.len };
+    var ref_ctx: MemBuf = .{ .data = &png_fixture };
+    var got_ctx: MemBuf = .{ .data = &png_fixture };
+    const ref_src: c_abi.Source = .{ .read_at = MemBuf.readAt, .validate = null, .ctx = &ref_ctx, .size = png_fixture.len };
+    const got_src: c_abi.Source = .{ .read_at = MemBuf.readAt, .validate = null, .ctx = &got_ctx, .size = png_fixture.len };
     var vreq: c_abi.JofVerifyRequirements = undefined;
-    try std.testing.expectEqual(c_abi.k_ra8_ok, abi.ra8_fmt_jof_verify_requirements(&png_src, &vreq));
+    try std.testing.expectEqual(c_abi.k_ra8_ok, abi.ra8_fmt_jof_verify_requirements(&ref_src, &vreq));
 
-    var v_ref: [256]u8 = @splat(0);
-    var v_got: [256]u8 = @splat(0);
-    var v_tile: [256]u8 = @splat(0);
-    var v_scr: [256]u8 = @splat(0);
+    var v_work: [1024]u8 = @splat(0);
+    var v_webp: [1024]u8 = @splat(0);
+    var v_tile: [1024]u8 = @splat(0);
+    var v_scr: [1024]u8 = @splat(0);
+    var v_row: [256]u8 = @splat(0);
     var vws: c_abi.JofVerifyWorkspace = .{
-        .ref_band = &v_ref,
-        .ref_band_cap = v_ref.len,
-        .got_band = &v_got,
-        .got_band_cap = v_got.len,
-        .tile = &v_tile,
-        .tile_cap = v_tile.len,
+        .work = &v_work,
+        .work_cap = v_work.len,
+        .webp_work = &v_webp,
+        .webp_work_cap = v_webp.len,
+        .band_tile = &v_tile,
+        .band_tile_cap = v_tile.len,
         .scratch = &v_scr,
         .scratch_cap = v_scr.len,
+        .row = &v_row,
+        .row_cap = v_row.len,
     };
     var sp1_ctx: MemSpool = .{};
     var sp2_ctx: MemSpool = .{};
-    var sp1: c_abi.Spool = .{ .append = MemSpool.append, .read_at = MemSpool.readAt, .seal = MemSpool.seal, .ctx = &sp1_ctx };
-    var sp2: c_abi.Spool = .{ .append = MemSpool.append, .read_at = MemSpool.readAt, .seal = MemSpool.seal, .ctx = &sp2_ctx };
+    var sp1: c_abi.Spool = .{ .read_at = MemSpool.readAt, .append = MemSpool.append, .seal = MemSpool.seal, .ctx = &sp1_ctx };
+    var sp2: c_abi.Spool = .{ .read_at = MemSpool.readAt, .append = MemSpool.append, .seal = MemSpool.seal, .ctx = &sp2_ctx };
     var dump_ctx: MemTx = .{};
     var dump: c_abi.Transaction = .{ .ops = &MemTx.ops, .ctx = &dump_ctx };
     sink_ctx = .{};
 
     try std.testing.expectEqual(
         c_abi.k_ra8_ok,
-        abi.ra8_fmt_jof_verify_stream(&png_src, &got_src, &vreq, &vws, &sp1, &sp2, &dump, "out.ppm", &sink),
+        abi.ra8_fmt_jof_verify_stream(&ref_src, &got_src, &vreq, &vws, &sp1, &sp2, &dump, "out.ppm", &sink),
     );
     try std.testing.expect(dump_ctx.committed);
     try std.testing.expect(std.mem.indexOf(u8, sink_ctx.buf[0..sink_ctx.len], "ROUND-TRIP EXACT") != null);

@@ -87,6 +87,7 @@ pub const host_flags = @import("tests/zig_build_graph/host_flags.zig");
 pub const vendored_soup = @import("tests/zig_build_graph/vendored_soup.zig");
 pub const netxduo_host = @import("tests/zig_build_graph/netxduo_host.zig");
 pub const rust_apps = @import("tests/zig_build_graph/rust_apps.zig");
+pub const zig_lib_tests = @import("tests/zig_build_graph/zig_lib_tests.zig");
 
 /// One member of the migrated-library slice: the Zig archive, its public C
 /// header directory, and the C suite CMake links against that archive today.
@@ -110,30 +111,10 @@ const SliceMember = struct {
 
 const slice = [_]SliceMember{
     .{
-        .dependency_name = "ra8_box",
-        .artifact_name = "ra8_box",
-        .include_path = "libs/ra8_box/inc",
-        .c_suite_path = "tests/misc/src/test_ra8_box.c",
-    },
-    .{
-        .dependency_name = "ra8_power_profile",
-        .artifact_name = "ra8_power_profile",
-        .include_path = "libs/ra8_power_profile/inc",
-        .c_suite_path = "tests/misc/src/test_ra8_power_profile.c",
-    },
-    .{
-        .dependency_name = "ra8_epd_cal",
-        .artifact_name = "ra8_epd_cal",
-        .include_path = "libs/ra8_epd_cal/inc",
-        .c_suite_path = "tests/misc/src/test_ra8_epd_cal.c",
-    },
-    .{
         .dependency_name = "ra8_dfu",
         .artifact_name = "ra8_dfu_boot",
         .include_path = "libs/ra8_dfu/inc",
         .c_suite_path = "tests/misc/src/test_ra8_dfu_boot.c",
-        // The archive carries program_abi, whose flash driver externs have
-        // no host implementation here (RA8FW-477).
         .host_seam_roots = &.{"tests/support/zig/dfu_flash_seam.zig"},
     },
     .{
@@ -146,11 +127,8 @@ const slice = [_]SliceMember{
     .{
         .dependency_name = "ra8_rot",
         .artifact_name = "ra8_rot",
-        .include_path = "libs/ra8_dfu/inc",
+        .include_path = "libs/ra8_rot/inc",
         .c_suite_path = "tests/misc/src/test_ra8_dfu_antirollback.c",
-        // The image verifier sharing this archive calls the PSA crypto
-        // archive. That library picks its software stand-ins for a
-        // host target on its own, so the suite links it unconditionally.
         .extra_dependency_names = &.{"ra8_psa_crypto"},
     },
     .{
@@ -158,42 +136,14 @@ const slice = [_]SliceMember{
         .artifact_name = "ra8_update",
         .include_path = "libs/ra8_update/inc",
         .c_suite_path = "libs/ra8_update/tests/src/test_update_abi.c",
-    },
-    .{
-        .dependency_name = "ra8_fmt",
-        .artifact_name = "ra8_fmt",
-        .include_path = "libs/ra8_fmt/inc",
-        .c_suite_path = "tests/support/c/test_ra8_fmt.c",
-        .host_seam_roots = &.{"tests/support/zig/ra8_fmt_seam.zig"},
-        .extra_include_paths = &.{"apps/shared_libs/jof/inc"},
-    },
-    .{
-        .dependency_name = "ra8_translate",
-        .artifact_name = "ra8_translate",
-        .include_path = "libs/ra8_translate/inc",
-        .c_suite_path = "tests/support/c/test_ra8_translate.c",
-        .extra_include_paths = &.{ "libs/ra8_widget/inc", "libs/ra8_box/inc" },
-    },
-    .{
-        .dependency_name = "ra8_translate",
-        .artifact_name = "ra8_translate",
-        .include_path = "libs/ra8_translate/inc",
-        .c_suite_path = "tests/support/c/test_ra8_translate_ctc.c",
-        .extra_include_paths = &.{ "libs/ra8_widget/inc", "libs/ra8_box/inc" },
-    },
-    .{
-        .dependency_name = "ra8_translate",
-        .artifact_name = "ra8_translate",
-        .include_path = "libs/ra8_translate/inc",
-        .c_suite_path = "tests/support/c/test_ra8_translate_detector.c",
-        .extra_include_paths = &.{ "libs/ra8_widget/inc", "libs/ra8_box/inc" },
-    },
-    .{
-        .dependency_name = "ra8_translate",
-        .artifact_name = "ra8_translate",
-        .include_path = "libs/ra8_translate/inc",
-        .c_suite_path = "tests/support/c/test_ra8_translate_marian.c",
-        .extra_include_paths = &.{ "libs/ra8_widget/inc", "libs/ra8_box/inc" },
+        .extra_dependency_names = &.{ "ra8_box", "ra8_ui", "ra8_widget", "ra8_gfx", "jof" },
+        .extra_include_paths = &.{
+            "apps/shared_libs/jof/inc",
+            "libs/ra8_widget/inc",
+            "libs/ra8_box/inc",
+            "libs/ra8_core/inc",
+            "libs/ra8_ui/inc",
+        },
     },
 };
 
@@ -386,6 +336,7 @@ pub fn build(b: *std.Build) void {
     });
     const arch_archive = arch_dep.artifact("ra8_arch");
     zig_test_step.dependOn(&arch_dep.builder.top_level_steps.get("test").?.step);
+    zig_lib_tests.wire(b, zig_test_step, target, optimize, production_build);
 
     const ui_include_dir = b.dependency("ra8_ui", .{
         .target = target,

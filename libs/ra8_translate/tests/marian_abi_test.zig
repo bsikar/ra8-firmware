@@ -17,8 +17,8 @@ const flag_zero_bos: u16 = 0x10;
 const open_meta_only: u8 = 0x00;
 const open_verify_payload: u8 = 0x01;
 const dtype_none: u8 = 0;
-const dtype_f32: u8 = 1;
-const dtype_i8: u8 = 2;
+const dtype_i8: u8 = 1;
+const dtype_f32: u8 = 2;
 const nmt_ja_en: u8 = 1;
 const nmt_ko_en: u8 = 2;
 const batch_flag_use_shortlist: u16 = 0x01;
@@ -56,7 +56,7 @@ fn buildTestTmnt(out: []u8, force_tok: usize) usize {
     const k_slots: usize = 8 + 16 + 26;
     const k_weights_at: usize = (header_bytes + k_slots * tensor_desc_bytes + 3) & ~@as(usize, 3);
 
-    var specs: [k_slots]TensorSpec = [_]TensorSpec{.{}} ** k_slots;
+    var specs: [k_slots]TensorSpec = @splat(.{});
     specs[0] = .{ .dtype = dtype_i8, .rows = k_vocab, .cols = k_d, .scale = 0.05, .fill_i8 = 20 };
     specs[2] = .{ .dtype = dtype_i8, .rows = k_vocab, .cols = k_d, .scale = 0.05, .fill_i8 = 1 };
     specs[3] = .{ .dtype = dtype_f32, .rows = k_vocab, .cols = 1, .scale = 1.0, .fill_f32 = -5.0 };
@@ -158,7 +158,7 @@ fn attachTestShortlist(buf: []u8, base_len: usize, force_tok: u32) usize {
     wrU16(buf, sl_off + 6, 3);
     wrU32(buf, sl_off + 8, k_vocab);
     wrU32(buf, sl_off + 12, 1);
-    for (0..=k_vocab) |r| {
+    for (0..k_vocab + 1) |r| {
         wrU32(buf, sl_off + 16 + r * 4, if (r <= 4) 0 else 1);
     }
     wrU32(buf, sl_off + 16 + (k_vocab + 1) * 4, force_tok);
@@ -173,7 +173,7 @@ fn attachTestShortlist(buf: []u8, base_len: usize, force_tok: u32) usize {
     return new_len;
 }
 
-fn buildSsruTmnt(out: []u8, first_k: u16, force_tok: usize) usize {
+fn buildSsruTmnt(out: []u8, force_tok: usize, first_k: u16) usize {
     const k_vocab: u32 = 10;
     const k_d: u32 = 4;
     const k_ffn: u32 = 8;
@@ -181,7 +181,7 @@ fn buildSsruTmnt(out: []u8, first_k: u16, force_tok: usize) usize {
     const k_slots: usize = 8 + 16 + 21;
     const k_weights_at: usize = (header_bytes + k_slots * tensor_desc_bytes + 3) & ~@as(usize, 3);
 
-    var specs: [k_slots]TensorSpec = [_]TensorSpec{.{}} ** k_slots;
+    var specs: [k_slots]TensorSpec = @splat(.{});
     specs[0] = .{ .dtype = dtype_i8, .rows = k_vocab, .cols = k_d, .scale = 0.05, .fill_i8 = 20 };
     specs[2] = .{ .dtype = dtype_i8, .rows = k_vocab, .cols = k_d, .scale = 0.05, .fill_i8 = 1 };
     specs[3] = .{ .dtype = dtype_f32, .rows = k_vocab, .cols = 1, .scale = 1.0, .fill_f32 = -5.0 };
@@ -197,8 +197,9 @@ fn buildSsruTmnt(out: []u8, first_k: u16, force_tok: usize) usize {
     specs[23] = specs[17];
 
     // SSRU decoder block (slots 24..28) + cross attention (29..38) + ffn (39..44).
-    specs[24] = .{ .dtype = dtype_i8, .rows = k_d * 2, .cols = k_d, .scale = 0.02, .fill_i8 = 7 };
-    specs[26] = .{ .dtype = dtype_i8, .rows = k_d, .cols = k_d, .scale = 0.02, .fill_i8 = 7 };
+    specs[24] = .{ .dtype = dtype_i8, .rows = k_d, .cols = k_d, .scale = 0.02, .fill_i8 = 7 };
+    specs[25] = .{ .dtype = dtype_i8, .rows = k_d, .cols = k_d, .scale = 0.02, .fill_i8 = 7 };
+    specs[26] = specs[17];
     specs[27] = specs[16];
     specs[28] = specs[17];
     for (0..4) |p| {

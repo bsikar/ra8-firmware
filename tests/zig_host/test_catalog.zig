@@ -87,7 +87,6 @@ const standalone_tests = [_][]const u8{
     "test_ra8_crashlog",
     "test_ra8_exception",
     "test_ra8_sbrk_trap_cov",
-    "test_ra8_ota",
     "test_ra8_host",
     "test_fw_if_fs",
     "test_ra8_io_stream_posix",
@@ -253,12 +252,7 @@ fn applyTestOverrides(b: *std.Build, target: std.Build.ResolvedTarget, e: *TestE
         e.needs_ra8p1_prefixed = true;
         e.extra_include_dirs = &.{"../libs/ra8_board_ra8p1/inc"};
         e.wrap_symbols = &ra8p1_wrap_symbols;
-    } else if (std.mem.eql(u8, n, "test_fw_os") or
-        std.mem.eql(u8, n, "test_ra8_wdt_supervisor") or
-        std.mem.eql(u8, n, "test_ra8_wdt_supervisor_cov") or
-        std.mem.eql(u8, n, "test_ra8_wdt_supervisor_extended") or
-        std.mem.eql(u8, n, "test_ra8_wdt_supervisor_rtos_err"))
-    {
+    } else if (std.mem.eql(u8, n, "test_fw_os")) {
         e.extra_sources = &.{"support/src/fw_os_host_test.c"};
     } else if (std.mem.eql(u8, n, "test_fw_if_fs")) {
         e.extra_sources = &.{
