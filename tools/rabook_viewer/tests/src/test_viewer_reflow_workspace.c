@@ -23,7 +23,8 @@
 #include <unistd.h>
 
 #include "book.h"
-#include "literata_latin1.h"
+extern const unsigned char g_ra8_font_literata_latin1[];
+extern const unsigned int g_ra8_font_literata_latin1_len;
 #include "miniz.h"
 #include "ra8_attributes.h"
 #include "ra8_err.h"

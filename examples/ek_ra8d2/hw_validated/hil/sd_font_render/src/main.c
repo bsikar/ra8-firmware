@@ -43,7 +43,8 @@
 #include <stdint.h>
 #include <string.h>
 
-#include "literata_latin1.h"
+extern const unsigned char g_ra8_font_literata_latin1[];
+extern const unsigned int g_ra8_font_literata_latin1_len;
 #include "ra8_board_ek_ra8d2.h"
 #include "ra8_boot_entry.h"
 #include "ra8_cgc.h"

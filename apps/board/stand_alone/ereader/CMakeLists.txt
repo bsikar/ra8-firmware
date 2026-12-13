@@ -99,18 +99,27 @@ endif()
 
 # Bake the Latin-1 subset font into .rodata so the Reading body reflows real text
 # with or without a microSD card present.
-include("${RA8_REPO_ROOT}/cmake/ra8_zig_tool.cmake")
-ra8_add_zig_host_tool(NAME font_to_c ZIG_ROOT "${RA8_REPO_ROOT}/tools/font_to_c")
-set(_ra8_baked_font_c "${CMAKE_CURRENT_BINARY_DIR}/ra8_font_literata_latin1.c")
+set(_ra8_font_zig_target "thumb-freestanding-eabihf")
+set(_ra8_font_zig_cpu "cortex_m85+fp_armv8d16sp")
+if(COMMAND _ra8_zig_target_for_toolchain)
+  _ra8_zig_target_for_toolchain(_ra8_font_zig_target _ra8_font_zig_cpu)
+endif()
+set(_ra8_baked_font_obj "${CMAKE_CURRENT_BINARY_DIR}/ra8_font_literata_latin1.o")
 add_custom_command(
-  OUTPUT "${_ra8_baked_font_c}"
+  OUTPUT "${_ra8_baked_font_obj}"
+  COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/zig"
   COMMAND
-    $<TARGET_FILE:ra8_zig::font_to_c> "${RA8_REPO_ROOT}/libs/ra8_fonts/literata_latin1.ttf"
-    "${_ra8_baked_font_c}" g_ra8_font_literata_latin1 literata_latin1.h
-  DEPENDS "${RA8_REPO_ROOT}/libs/ra8_fonts/literata_latin1.ttf" "$<TARGET_FILE:ra8_zig::font_to_c>"
-          ra8_zig_tool_font_to_c
-  COMMENT "Generating baked Latin-1 font array (ra8d2-ereader)"
+    ${CMAKE_COMMAND} -E env ${RA8_ZIG_EXECUTABLE} build-obj
+    -target ${_ra8_font_zig_target} -mcpu ${_ra8_font_zig_cpu}
+    -O ${RA8_ZIG_OPTIMIZE} -ffunction-sections -fdata-sections -fno-unwind-tables -fno-compiler-rt
+    "-Mroot=${RA8_REPO_ROOT}/libs/ra8_fonts/literata_latin1.zig"
+    --cache-dir "${CMAKE_CURRENT_BINARY_DIR}/zig/.cache"
+    "-femit-bin=${_ra8_baked_font_obj}"
+  DEPENDS "${RA8_REPO_ROOT}/libs/ra8_fonts/literata_latin1.zig" "${RA8_REPO_ROOT}/libs/ra8_fonts/literata_latin1.ttf"
+  COMMENT "Embedding Latin-1 font via @embedFile (ra8d2-ereader)"
+  VERBATIM
 )
+set_source_files_properties("${_ra8_baked_font_obj}" PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
 
 # The NS world runs the ThreadX watchdog supervisor. The supervisor is Zig
 # now (libs/ra8_wdt_supervisor/src holds no .c), so its objects arrive as a
@@ -380,7 +389,7 @@ ra8_add_ns_image(
   ${RA8_REPO_ROOT}/apps/shared_libs/third_party/miniz/miniz.c
   ${RA8_REPO_ROOT}/apps/shared_libs/third_party/stb/stb_image_impl.c
   ${RA8_REPO_ROOT}/apps/shared_libs/third_party/stb/stb_truetype_impl.c
-  ${_ra8_baked_font_c}
+  ${_ra8_baked_font_obj}
   DEFINES
   RA8_TRUSTZONE_ENABLE
   RA8_PERIPH_NS_ALIAS
@@ -427,7 +436,6 @@ ra8_add_ns_image(
   ${RA8_REPO_ROOT}/apps/shared_libs/xml/inc
   ${RA8_REPO_ROOT}/apps/shared_libs/third_party/miniz
   ${RA8_REPO_ROOT}/examples/ek_ra8d2/hw_validated/hil/ereader_ui/inc
-  ${RA8_REPO_ROOT}/libs/ra8_fonts
   ${RA8_REPO_ROOT}/libs/if/inc
   LINK_LIBS
   ${_ra8_ns_wdt_sup}

@@ -41,7 +41,8 @@
 #include "er_panel.h"
 #include "er_render_accel.h"
 #include "figure_fixture.h"
-#include "literata_latin1.h"
+extern const unsigned char g_ra8_font_literata_latin1[];
+extern const unsigned int g_ra8_font_literata_latin1_len;
 #include "ra8_attributes.h"
 #include "ra8_board_ek_ra8d2_connectors.h"
 #include "ra8_display_pal_backlight.h"

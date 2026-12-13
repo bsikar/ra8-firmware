@@ -25,11 +25,11 @@ pub const FontSpec = struct {
     bold: bool,
 };
 
-/// Default C header exposing the baked Latin-1 fallback symbols.
-pub const baked_header_name = "literata_latin1.h";
-/// C symbol name of the baked Latin-1 byte array declared in `literata_latin1.h`.
+/// Zig `@embedFile` module exposing the baked Latin-1 fallback symbols.
+pub const baked_zig_module = "literata_latin1.zig";
+/// Exported symbol name of the baked Latin-1 byte array.
 pub const baked_symbol_name = "g_ra8_font_literata_latin1";
-/// C symbol name of the byte length declared in `literata_latin1.h`.
+/// Exported symbol name of the baked Latin-1 byte length.
 pub const baked_length_symbol_name = "g_ra8_font_literata_latin1_len";
 
 /// Complete ordered catalog of bundled font assets.

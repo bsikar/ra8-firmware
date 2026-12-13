@@ -3,6 +3,7 @@
     "tests/fonts_test.zig"
   ],
   "covered_sources": [
+    "literata_latin1.zig",
     "src/fonts.zig",
     "tests/fonts_test.zig"
   ],
@@ -10,9 +11,12 @@
     "tests/fonts_test.zig": [
       "--dep",
       "ra8_fonts",
+      "--dep",
+      "literata_latin1",
       "-Mroot=tests/fonts_test.zig",
-      "-Mra8_fonts=src/fonts.zig"
+      "-Mra8_fonts=src/fonts.zig",
+      "-Mliterata_latin1=literata_latin1.zig"
     ]
   },
-  "minimum_tests": 4
+  "minimum_tests": 5
 }

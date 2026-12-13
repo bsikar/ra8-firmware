@@ -43,7 +43,7 @@ test "exit 2 and usage on stderr when an argument is missing" {
     var streams = Streams.init(std.testing.allocator);
     defer streams.deinit();
 
-    const status = try run(tmp.dir, &streams, &.{ "font_to_c", "a.ttf", "a.c", "symbol" });
+    const status = try run(tmp.dir, &streams, &.{ "font_to_c", "a.ttf" });
 
     try std.testing.expectEqual(cli.exit_usage, status);
     try std.testing.expectEqualStrings(cli.usage ++ "\n", streams.err.written());
@@ -233,4 +233,40 @@ test "a nested input path is named by its basename in the provenance comment" {
     try std.testing.expect(
         std.mem.indexOf(u8, written, "/* Source: nested.ttf (1 bytes). */") != null,
     );
+}
+
+test "exit 0 writes a Zig @embedFile module for .zig output" {
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    var streams = Streams.init(std.testing.allocator);
+    defer streams.deinit();
+    try tmp.dir.writeFile(std.testing.io, .{ .sub_path = "literata_latin1.ttf", .data = &.{ 0x00, 0x01, 0x00, 0x00 } });
+
+    const status = try run(
+        tmp.dir,
+        &streams,
+        &.{ "font_to_c", "literata_latin1.ttf", "out.zig", "g_ra8_font_literata_latin1" },
+    );
+
+    try std.testing.expectEqual(cli.exit_ok, status);
+    const written = try tmp.dir.readFileAlloc(std.testing.io, "out.zig", std.testing.allocator, .limited(4096));
+    defer std.testing.allocator.free(written);
+    try std.testing.expect(std.mem.indexOf(u8, written, "@embedFile(\"literata_latin1.ttf\")") != null);
+    try std.testing.expect(std.mem.indexOf(u8, written, "pub export const g_ra8_font_literata_latin1: [data.len]u8 = data.*;") != null);
+}
+
+test "exit 0 writes raw verified binary for .bin output" {
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    var streams = Streams.init(std.testing.allocator);
+    defer streams.deinit();
+    const payload = [_]u8{ 0x00, 0x01, 0x00, 0x00, 0xAA, 0x55 };
+    try tmp.dir.writeFile(std.testing.io, .{ .sub_path = "font.ttf", .data = &payload });
+
+    const status = try run(tmp.dir, &streams, &.{ "font_to_c", "font.ttf", "font.bin" });
+
+    try std.testing.expectEqual(cli.exit_ok, status);
+    const written = try tmp.dir.readFileAlloc(std.testing.io, "font.bin", std.testing.allocator, .limited(4096));
+    defer std.testing.allocator.free(written);
+    try std.testing.expectEqualSlices(u8, &payload, written);
 }
