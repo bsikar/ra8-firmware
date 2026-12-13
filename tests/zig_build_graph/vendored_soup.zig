@@ -126,6 +126,16 @@ pub fn addSuite(
         .flags = &host_flags.c_flags,
     });
 
+    const xz_fixture_obj = b.addObject(.{
+        .name = "unarch_xz_fixture",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("apps/shared_libs/unarch/tests/unarch_xz_fixture.zig"),
+            .target = target,
+            .optimize = optimize,
+        }),
+    });
+    module.addObject(xz_fixture_obj);
+
     const suite = b.addExecutable(.{
         .name = "c_suite_unarch_xz",
         .root_module = module,
