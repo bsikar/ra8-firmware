@@ -39,22 +39,6 @@ pc_in_halt_loop() { # elf pcval -> 0 (true) if PC is inside a halt/fault symbol
 # handful of colors; a real UI frame has dozens+. Python 3 only, so the check
 # runs identically on macOS and the Linux runner.
 count_ppm_colors() { # ppm-path -> distinct color count on stdout (0 on error)
-  python3 - "$1" 2>/dev/null <<'PY' || echo 0
-import pathlib, sys
-d = pathlib.Path(sys.argv[1]).read_bytes()
-if d[:2] != b"P6":
-    print(0); sys.exit(0)
-i, t = 2, []
-while len(t) < 3:
-    while i < len(d) and d[i:i + 1].isspace():
-        i += 1
-    s = i
-    while i < len(d) and not d[i:i + 1].isspace():
-        i += 1
-    t.append(int(d[s:i]))
-i += 1
-w, h, _ = t
-px = d[i:i + w * h * 3]
-print(len({px[o:o + 3] for o in range(0, len(px) - 2, 3)}))
-PY
+  local tool="${emu_dir:-${ROOT}/scripts/emu}/ra8_emu_hil.sh"
+  "$tool" ppm-colors --ppm "$1" 2>/dev/null || echo 0
 }

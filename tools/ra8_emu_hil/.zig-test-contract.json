@@ -1,0 +1,17 @@
+{
+  "test_roots": [
+    "tests/emu_hil_test.zig"
+  ],
+  "covered_sources": [
+    "src/fs_util.zig",
+    "src/hil_schema.zig",
+    "src/hil_sw4.zig",
+    "src/emu_fixtures.zig",
+    "src/emu_resolve.zig",
+    "src/hil_probes.zig",
+    "src/root.zig",
+    "src/main.zig",
+    "tests/emu_hil_test.zig"
+  ],
+  "minimum_tests": 16
+}

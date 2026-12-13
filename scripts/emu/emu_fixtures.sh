@@ -38,21 +38,7 @@ emu_build_import_reader_card() { # <output.img> -> 0 on success
   [ -d "$fixture" ] || return 1
   (cd "$mk" && zig build --prefix build) >/dev/null 2>&1 || return 1
   epub="$(mktemp -t ra8_emulator_book.XXXXXX.epub)"
-  if ! python3 - "$fixture" "$epub" <<'PY'; then
-import sys, zipfile
-from pathlib import Path
-
-src, out = Path(sys.argv[1]), Path(sys.argv[2])
-epoch = (1980, 1, 1, 0, 0, 0)
-with zipfile.ZipFile(out, "w") as zf:
-    mimetype = zipfile.ZipInfo("mimetype", epoch)
-    mimetype.compress_type = zipfile.ZIP_STORED
-    zf.writestr(mimetype, b"application/epub+zip")
-    for path in sorted(candidate for candidate in src.rglob("*") if candidate.is_file()):
-        info = zipfile.ZipInfo(path.relative_to(src).as_posix(), epoch)
-        info.compress_type = zipfile.ZIP_STORED
-        zf.writestr(info, path.read_bytes())
-PY
+  if ! "${ROOT}/scripts/emu/ra8_emu_hil.sh" epub-pack --input-dir "$fixture" --output "$epub" >/dev/null 2>&1; then
     rm -f "$epub"
     return 1
   fi
