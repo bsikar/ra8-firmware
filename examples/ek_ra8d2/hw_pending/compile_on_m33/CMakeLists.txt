@@ -120,7 +120,6 @@ if(TARGET compile_on_m33_cpu1.elf)
   #     the inventory, which is now empty.
   ra8_cpu1_add_first_party_sources(
     compile_on_m33_cpu1.elf
-    ${RA8_REPO_ROOT}/libs/ra8_hal/src/ra8_ipc.c
     ${RA8_REPO_ROOT}/apps/shared_libs/rabook_compile/src/rabook_compile.c
     ${RA8_REPO_ROOT}/apps/shared_libs/rabook_compile/src/ra8_rabook_finalize.c
     ${RA8_REPO_ROOT}/apps/shared_libs/rabook_compile/src/ra8_rabook_gray4.c
@@ -157,6 +156,14 @@ if(TARGET compile_on_m33_cpu1.elf)
     CPU cortex_m33
     FLOAT hard
   )
+  ra8_zig_archive_for_cpu(
+    _c1_hal_archive
+    LIB ra8_hal
+    CPU cortex_m33
+    FLOAT hard
+  )
+  add_custom_target(compile_on_m33_cpu1_zig_ra8_hal DEPENDS "${_c1_hal_archive}")
+  add_dependencies(compile_on_m33_cpu1.elf compile_on_m33_cpu1_zig_ra8_hal)
   get_filename_component(_c1_epub_dir "${_c1_epub_archive}" DIRECTORY)
   target_link_directories(compile_on_m33_cpu1.elf PRIVATE "${_c1_epub_dir}")
   target_link_libraries(
@@ -172,13 +179,14 @@ if(TARGET compile_on_m33_cpu1.elf)
             -lra8_epub_img_import
             "${_c1_epub_archive}"
             "${_c1_core_archive}"
+            "${_c1_hal_archive}"
             gcc
             -Wl,--end-group
   )
   set_property(
     TARGET compile_on_m33_cpu1.elf
     APPEND
-    PROPERTY LINK_DEPENDS "${_c1_xml_archive}" "${_c1_epub_archive}" "${_c1_core_archive}"
+    PROPERTY LINK_DEPENDS "${_c1_xml_archive}" "${_c1_epub_archive}" "${_c1_core_archive}" "${_c1_hal_archive}"
   )
   # Still plain target_sources(): vendored miniz.c only (SOUP, deliberately
   # outside the first-party bar). Every first-party TU on this image now goes

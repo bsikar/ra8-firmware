@@ -52,12 +52,11 @@ test "the second image compiles exactly the units its executable names" {
     // Two, not three: libs/ra8_core/src/ra8_scb.c was the third until the
     // fault-block port to Zig deleted it. The SCB window is in
     // ra8_core's archive now, which this image links built for its own core.
-    try std.testing.expectEqual(@as(usize, 2), units.len);
+    try std.testing.expectEqual(@as(usize, 1), units.len);
     try std.testing.expectEqualStrings(
         "examples/ek_ra8d2/hw_validated/hil/cpu1_pingpong/src/cpu1_main.c",
         units[0],
     );
-    try std.testing.expectEqualStrings("libs/ra8_hal/src/ra8_ipc.c", units[1]);
 
     // The entry unit is the same file AUX_SRCS keeps out of the M85 image: one
     // file, two images, and each rule is the other's mirror.
@@ -209,7 +208,7 @@ test "a CPU1 image with no middleware keeps exactly its old flags and path" {
 
 const zig_entry_image = cpu1.Cpu1Image{
     .entry_source = "src/cpu1_main.zig",
-    .shared_sources = &.{"libs/ra8_hal/src/ra8_ipc.c"},
+    .shared_sources = &.{"src/shared.c"},
     .linker_script = "linker_script_cpu1.ld",
     .entry_language = .zig,
 };
@@ -218,7 +217,7 @@ test "a Zig CPU1 entry is never a gcc translation unit" {
     const units = cpu1.sources(std.testing.allocator, middleware_app, zig_entry_image);
     defer std.testing.allocator.free(units);
     try std.testing.expectEqual(@as(usize, 1), units.len);
-    try std.testing.expectEqualStrings("libs/ra8_hal/src/ra8_ipc.c", units[0]);
+    try std.testing.expectEqualStrings("src/shared.c", units[0]);
 }
 
 test "a Zig CPU1 entry is built for the M33 with the hard float ABI" {
@@ -325,23 +324,30 @@ test "the RA8P1 ping-pong pair links CPU1 from the RA8P1 board layer (RA8FW-496)
     try std.testing.expect(found);
 }
 
-test "only cpu1_pingpong_ipc and ereader_m33 link M33 Zig libraries beyond ra8_core" {
+test "only dual-core IPC apps link M33 Zig libraries beyond ra8_core" {
+    var found_pingpong = false;
     var found_ipc = false;
     var found_ereader = false;
     for (graph.cross_apps) |app| {
         const image = app.cpu1 orelse continue;
-        if (std.mem.eql(u8, app.name, "cpu1_pingpong_ipc")) {
+        if (std.mem.eql(u8, app.name, "cpu1_pingpong")) {
+            found_pingpong = true;
+            try std.testing.expectEqual(@as(usize, 1), image.zig_libraries.len);
+            try std.testing.expectEqualStrings("ra8_hal", image.zig_libraries[0]);
+        } else if (std.mem.eql(u8, app.name, "cpu1_pingpong_ipc")) {
             found_ipc = true;
             try std.testing.expectEqual(@as(usize, 1), image.zig_libraries.len);
             try std.testing.expectEqualStrings("ra8_hal", image.zig_libraries[0]);
         } else if (std.mem.eql(u8, app.name, "ereader_m33")) {
             found_ereader = true;
-            try std.testing.expectEqual(@as(usize, 1), image.zig_libraries.len);
+            try std.testing.expectEqual(@as(usize, 2), image.zig_libraries.len);
             try std.testing.expectEqualStrings("ra8_gfx", image.zig_libraries[0]);
+            try std.testing.expectEqualStrings("ra8_hal", image.zig_libraries[1]);
         } else {
             try std.testing.expectEqual(@as(usize, 0), image.zig_libraries.len);
         }
     }
+    try std.testing.expect(found_pingpong);
     try std.testing.expect(found_ipc);
     try std.testing.expect(found_ereader);
 }

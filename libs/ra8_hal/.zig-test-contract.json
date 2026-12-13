@@ -194,7 +194,11 @@
     "tests/xspi_program_test.zig",
     "tests/xspi_read_test.zig",
     "tests/xspi_reset_test.zig",
-    "tests/xspi_xip_test.zig"
+    "tests/xspi_xip_test.zig",
+    "tests/i3c_i2c_test.zig",
+    "tests/ipc_test.zig",
+    "tests/sci_test.zig",
+    "tests/ssie_test.zig"
   ],
   "covered_sources": [
     "src/abi_common.zig",
@@ -773,6 +777,12 @@
       "--dep",
       "ra8_hal_options",
       "-Mroot=src/mipi_phy_abi.zig",
+      "-Mra8_hal_options=src/standalone_ra8_hal_options.zig"
+    ],
+    "src/ipc_abi.zig": [
+      "--dep",
+      "ra8_hal_options",
+      "-Mroot=src/ipc_abi.zig",
       "-Mra8_hal_options=src/standalone_ra8_hal_options.zig"
     ]
   },

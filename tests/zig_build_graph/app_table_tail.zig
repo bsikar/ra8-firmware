@@ -231,9 +231,9 @@ pub const apps = [_]CrossApp{
         .aux_srcs = &.{"src/cpu1_main.c"},
         .cpu1 = .{
             .entry_source = "src/cpu1_main.c",
-            .shared_sources = &.{"libs/ra8_hal/src/ra8_ipc.c"},
+            .shared_sources = &.{},
             .linker_script = "linker_script_cpu1.ld",
-            .zig_libraries = &.{"ra8_gfx"},
+            .zig_libraries = &.{ "ra8_gfx", "ra8_hal" },
             .extra_include_dirs = &.{
                 "apps/shared_libs/book/inc",
                 "libs/ra8_gfx/inc",

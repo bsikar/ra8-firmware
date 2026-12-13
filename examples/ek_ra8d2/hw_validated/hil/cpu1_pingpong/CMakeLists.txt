@@ -46,7 +46,7 @@ if(CMAKE_C_COMPILER_ID STREQUAL "GNU" AND CMAKE_SYSTEM_NAME STREQUAL "Generic")
   set(CPU1_NAME cpu1_pingpong_cpu1)
   add_executable(
     ${CPU1_NAME}.elf
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/cpu1_main.c ${RA8_REPO_ROOT}/libs/ra8_hal/src/ra8_ipc.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/cpu1_main.c
   )
   target_compile_definitions(${CPU1_NAME}.elf PRIVATE RA8_BUILD_FOR_CPU1)
   # ra8_log is Zig now and ra8_scb followed with the fault block,
@@ -59,6 +59,12 @@ if(CMAKE_C_COMPILER_ID STREQUAL "GNU" AND CMAKE_SYSTEM_NAME STREQUAL "Generic")
   ra8_link_zig_library_for_cpu(
     TARGET ${CPU1_NAME}.elf
     LIB ra8_core
+    CPU cortex_m33
+    FLOAT hard
+  )
+  ra8_link_zig_library_for_cpu(
+    TARGET ${CPU1_NAME}.elf
+    LIB ra8_hal
     CPU cortex_m33
     FLOAT hard
   )
