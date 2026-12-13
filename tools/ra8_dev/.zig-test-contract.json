@@ -1,0 +1,20 @@
+{
+  "test_roots": [
+    "tests/dev_tools_test.zig"
+  ],
+  "covered_sources": [
+    "src/fs_util.zig",
+    "src/apps.zig",
+    "src/libs.zig",
+    "src/scaffold.zig",
+    "src/search.zig",
+    "src/audit_init.zig",
+    "src/lint_targets.zig",
+    "src/comment_format.zig",
+    "src/freestanding_static.zig",
+    "src/root.zig",
+    "src/main.zig",
+    "tests/dev_tools_test.zig"
+  ],
+  "minimum_tests": 5
+}

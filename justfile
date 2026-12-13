@@ -72,4 +72,4 @@ build_all:
 
 # Unified search across commands, apps, examples, libraries, tests, gates, and tools
 search keyword="":
-    python3 scripts/dev/search.py "{{ keyword }}"
+    /bin/bash -p scripts/dev/ra8_dev.sh search "{{ keyword }}"

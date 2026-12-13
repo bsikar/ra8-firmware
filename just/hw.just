@@ -34,8 +34,8 @@ flash app ocd="0":
     # SHEBANG-SECURITY: -p blocks BASH_ENV and exported-function startup injection.
     set -euo pipefail
     "{{ just_executable() }}" apps::build {{ app }}
-    app_dir="$(python3 scripts/dev/ra8_apps.py dir {{ app }})"
-    app_name="$(python3 scripts/dev/ra8_apps.py name {{ app }})"
+    app_dir="$(/bin/bash -p scripts/dev/ra8_dev.sh apps dir {{ app }})"
+    app_name="$(/bin/bash -p scripts/dev/ra8_dev.sh apps name {{ app }})"
     hex="$app_dir/build/$app_name.hex"
     if [ "{{ ocd }}" = "1" ]; then
         /bin/bash -p scripts/dev/openocd_flash.sh "$hex"
@@ -49,8 +49,8 @@ debug app ocd="0":
     # SHEBANG-SECURITY: -p blocks BASH_ENV and exported-function startup injection.
     set -euo pipefail
     "{{ just_executable() }}" apps::build {{ app }}
-    app_dir="$(python3 scripts/dev/ra8_apps.py dir {{ app }})"
-    app_name="$(python3 scripts/dev/ra8_apps.py name {{ app }})"
+    app_dir="$(/bin/bash -p scripts/dev/ra8_dev.sh apps dir {{ app }})"
+    app_name="$(/bin/bash -p scripts/dev/ra8_dev.sh apps name {{ app }})"
     elf="$app_dir/build/$app_name.elf"
     if [ "{{ ocd }}" = "1" ]; then
         /bin/bash -p scripts/dev/openocd_debug.sh "$elf"
@@ -64,8 +64,8 @@ ozone app:
     # SHEBANG-SECURITY: -p blocks BASH_ENV and exported-function startup injection.
     set -euo pipefail
     "{{ just_executable() }}" apps::build {{ app }}
-    app_dir="$(python3 scripts/dev/ra8_apps.py dir {{ app }})"
-    app_name="$(python3 scripts/dev/ra8_apps.py name {{ app }})"
+    app_dir="$(/bin/bash -p scripts/dev/ra8_dev.sh apps dir {{ app }})"
+    app_name="$(/bin/bash -p scripts/dev/ra8_dev.sh apps name {{ app }})"
     elf="$app_dir/build/$app_name.elf"
     /bin/bash -p scripts/dev/ozone.sh "$elf"
 

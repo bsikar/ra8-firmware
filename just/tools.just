@@ -107,7 +107,7 @@ rabook_golden:
         examples/ek_ra8d2/hw_pending/compile_on_m33/inc/parity_fixture.h \
         "$fixture_dir/rabook_downscale_parity_fixture.h" \
         "$fixture_dir/rabook_color_parity_fixture.h"
-    python3 scripts/checks/check_comment_format.py --fix \
+    /bin/bash -p scripts/dev/ra8_dev.sh comment-format --fix \
         examples/ek_ra8d2/hw_pending/compile_on_m33/inc/parity_fixture.h \
         "$fixture_dir/rabook_downscale_parity_fixture.h" \
         "$fixture_dir/rabook_color_parity_fixture.h" >/dev/null

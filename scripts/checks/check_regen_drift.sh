@@ -81,7 +81,7 @@ format_c_headers() {
   local formatter
   formatter="$(resolve_clang_format "$caller")"
   "$formatter" -i "$@"
-  "$python_bin" scripts/checks/check_comment_format.py --fix "$@" >/dev/null
+  /bin/bash -p scripts/dev/ra8_dev.sh comment-format --fix "$@" >/dev/null
 }
 
 work="$(mktemp -d "${TMPDIR:-/tmp}/regen-drift.XXXXXX")"

@@ -27,7 +27,7 @@ build app="all":
 
 # List all discovered examples
 list:
-    python3 scripts/dev/ra8_apps.py list --all
+    /bin/bash -p scripts/dev/ra8_dev.sh apps list --all
 
 # Search examples by keyword
 search keyword="":
@@ -37,7 +37,7 @@ search keyword="":
         echo "Usage: just apps::example::search <keyword>"
         exit 1
     fi
-    python3 scripts/dev/ra8_apps.py list "{{ keyword }}"
+    /bin/bash -p scripts/dev/ra8_dev.sh apps list "{{ keyword }}"
 
 # Scaffold a new example application
 new name="":
@@ -48,4 +48,4 @@ new name="":
         echo "Usage: just apps::example::new <name>"
         exit 1
     fi
-    python3 scripts/dev/scaffold.py example "{{ name }}"
+    /bin/bash -p scripts/dev/ra8_dev.sh scaffold example "{{ name }}"
