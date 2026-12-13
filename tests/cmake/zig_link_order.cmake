@@ -39,6 +39,7 @@ target_link_libraries(
          ra8_zig::ra8_hal
          ra8_zig::vfs_compress
          ra8_zig::ra8_io
+         ra8_zig::rabook_import
          ra8_zig::ra8_fs
          ra8_zig::ra8_usb_pal
          ra8_zig::ra8_keyboard
@@ -102,6 +103,7 @@ link_libraries(
   ra8_zig::ra8_hal
   ra8_zig::vfs_compress
   ra8_zig::ra8_io
+  ra8_zig::rabook_import
   ra8_zig::ra8_fs
   # The epub library is all Zig behind the unchanged C headers (RA8FW-1160
   # through RA8FW-1164). rabook_compile in the hal soup calls its ABI, so the

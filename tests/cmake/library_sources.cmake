@@ -148,9 +148,6 @@ file(GLOB_RECURSE RABOOK_COMPILE_SOURCES CONFIGURE_DEPENDS
      ${FW_ROOT}/apps/shared_libs/rabook_compile/src/*.c
 )
 set(RABOOK_COMPILE_CPP_SOURCES "")
-file(GLOB_RECURSE RABOOK_IMPORT_SOURCES CONFIGURE_DEPENDS
-     ${FW_ROOT}/apps/shared_libs/rabook_import/src/*.c
-)
 # ra8_batt is implemented in Zig (libs/ra8_batt/build.zig).
 # ra8_widget is entirely Zig now: the flat op core (rect maths, invalidate,
 # damage, the dispatch every widget routes through, render_dirty), the RA8_PRIV

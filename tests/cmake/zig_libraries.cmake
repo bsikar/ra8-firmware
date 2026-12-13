@@ -1253,6 +1253,16 @@ set_target_properties(
 add_dependencies(ra8_zig::ra8_board_ra8p1_prefixed ra8_board_ra8p1_prefixed_zig_library)
 ra8_add_zig_library(
   NAME
+  rabook_import
+  ZIG_ROOT
+  ${FW_ROOT}/apps/shared_libs/rabook_import
+  LIBRARY_NAME
+  rabook_import
+)
+link_libraries(ra8_zig::rabook_import)
+
+ra8_add_zig_library(
+  NAME
   jof
   ZIG_ROOT
   ${FW_ROOT}/apps/shared_libs/jof

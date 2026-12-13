@@ -31,7 +31,6 @@ const first_party_globs = [_]SourceGlob{
     .{ .root = "../libs/ra8_mem/src" },
     .{ .root = "../apps/shared_libs/book/src" },
     .{ .root = "../apps/shared_libs/rabook_compile/src" },
-    .{ .root = "../apps/shared_libs/rabook_import/src" },
     .{ .root = "../libs/ra8_nsc/src" },
     .{ .root = "../apps/shared_libs/epub/src" },
     .{ .root = "../apps/shared_libs/comic/src" },
