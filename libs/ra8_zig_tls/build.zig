@@ -30,8 +30,49 @@ pub fn build(b: *std.Build) void {
     b.installArtifact(lib);
 
     const test_step = b.step("test", "Run ra8_zig_tls unit, vector, and handshake tests");
-    const unit_tests = b.addTest(.{
-        .root_module = root_mod,
+    const root_tests = b.addTest(.{ .root_module = root_mod });
+    test_step.dependOn(&b.addRunArtifact(root_tests).step);
+
+    const test_suites = [_][]const u8{
+        "tests/crypto_test.zig",
+        "tests/x509_test.zig",
+        "tests/tls_vectors_test.zig",
+        "tests/handshake_test.zig",
+    };
+
+    for (test_suites) |suite_path| {
+        const mod = b.createModule(.{
+            .root_source_file = b.path(suite_path),
+            .target = target,
+            .optimize = optimize,
+        });
+        mod.addImport("ra8_zig_tls", root_mod);
+        const t = b.addTest(.{ .root_module = mod });
+        test_step.dependOn(&b.addRunArtifact(t).step);
+    }
+
+    // Freestanding Cortex-M85 compile gate (forces full codegen with zero heap/OS).
+    const freestanding_step = b.step("freestanding-check", "Verify freestanding thumb-freestanding-eabihf Cortex-M85 codegen");
+    const m85_target = b.resolveTargetQuery(.{
+        .cpu_arch = .thumb,
+        .os_tag = .freestanding,
+        .abi = .eabihf,
+        .cpu_model = .{ .explicit = &std.Target.arm.cpu.cortex_m85 },
     });
-    test_step.dependOn(&b.addRunArtifact(unit_tests).step);
+    const m85_root_mod = b.createModule(.{
+        .root_source_file = b.path("src/root.zig"),
+        .target = m85_target,
+        .optimize = .ReleaseSmall,
+    });
+    const m85_smoke_mod = b.createModule(.{
+        .root_source_file = b.path("tests/freestanding_smoke.zig"),
+        .target = m85_target,
+        .optimize = .ReleaseSmall,
+    });
+    m85_smoke_mod.addImport("ra8_zig_tls", m85_root_mod);
+    const m85_obj = b.addObject(.{
+        .name = "ra8_zig_tls_m85_smoke",
+        .root_module = m85_smoke_mod,
+    });
+    freestanding_step.dependOn(&m85_obj.step);
 }
