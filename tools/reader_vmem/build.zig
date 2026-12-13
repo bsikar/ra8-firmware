@@ -14,6 +14,7 @@
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
+const Translator = @import("translate_c").Translator;
 
 // Every first-party .c in src/ is part of the one reader_vmem binary;
 // reader_vmem.c defines main. The workspace test drives the planning layer
@@ -67,16 +68,38 @@ pub fn build(b: *std.Build) void {
 
     b.installArtifact(exe);
 
-    const tmod = b.createModule(.{ .target = target, .optimize = optimize });
-    configureTargetModule(b, tmod, core_include_dir, mem_lib, &test_sources);
-    tmod.addCSourceFiles(.{
-        .root = b.path("tests/src"),
-        .files = &.{"reader_vmem_workspace_test.c"},
-        .flags = &.{ "-std=gnu23", "-Wall", "-Wextra", "-Werror" },
+    const rv_hdr = b.addWriteFiles().add("reader_vmem_workspace_c.h",
+        \\#include <stddef.h>
+        \\#include <stdint.h>
+        \\#include "reader_vmem_internal.h"
+        \\
+    );
+    const rv_translator: Translator = .init(b.dependency("translate_c", .{}), .{
+        .c_source_file = rv_hdr,
+        .target = target,
+        .optimize = optimize,
+        .link_libc = true,
+        .default_init = true,
     });
-    const test_exe = b.addExecutable(.{ .name = "test_reader_vmem", .root_module = tmod });
-    const run_test = b.addRunArtifact(test_exe);
+    rv_translator.defineCMacro("static_assert", "_Static_assert");
+    rv_translator.defineCMacro("alignas", "_Alignas");
+    rv_translator.defineCMacro("alignof", "_Alignof");
+    rv_translator.defineCMacro("nullptr", "((void*)0)");
+    rv_translator.addIncludePath(b.path("inc"));
+    rv_translator.addIncludePath(core_include_dir);
+    rv_translator.addIncludePath(mem_lib.getEmittedIncludeTree());
+
+    const tmod = b.createModule(.{
+        .root_source_file = b.path("tests/reader_vmem_workspace_test.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    tmod.addImport("c", rv_translator.mod);
+    configureTargetModule(b, tmod, core_include_dir, mem_lib, &test_sources);
+    const ws_tests = b.addTest(.{ .name = "test_reader_vmem", .root_module = tmod });
+    const run_test = b.addRunArtifact(ws_tests);
     const test_step = b.step("test", "Run the reader_vmem workspace tests");
+    ra8_build.configureHostTestRun(b, test_step, ws_tests, run_test);
     test_step.dependOn(&run_test.step);
 
     const test_options = b.addOptions();

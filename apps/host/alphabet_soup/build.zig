@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
+const Translator = @import("translate_c").Translator;
 
 const first_party_flags = [_][]const u8{
     "-std=gnu23",
@@ -114,22 +115,59 @@ pub fn build(b: *std.Build) void {
     run_app.addPassthruArgs();
     b.step("run", "Run the alphabet_soup word-search solver").dependOn(&run_app.step);
 
+    const soup_hdr = b.addWriteFiles().add("alphabet_soup_test_c.h",
+        \\#include <stdbool.h>
+        \\#include <stddef.h>
+        \\#include <stdint.h>
+        \\#include <stdlib.h>
+        \\#include <unistd.h>
+        \\#include "alphabet_soup.h"
+        \\#include "alphabet_soup_cli_internal.h"
+        \\#include "fw_if_fs.h"
+        \\#include "fw_if_fs_posix.h"
+        \\#include "fw_if_fs_types.h"
+        \\#include "ra8_err.h"
+        \\#include "ra8_io_stream.h"
+        \\#include "ra8_io_stream_posix.h"
+        \\#include "ra8_io_stream_ram.h"
+        \\
+    );
+    const soup_translator: Translator = .init(b.dependency("translate_c", .{}), .{
+        .c_source_file = soup_hdr,
+        .target = target,
+        .optimize = optimize,
+        .link_libc = true,
+        .default_init = true,
+    });
+    soup_translator.defineCMacro("RA8_OFF_TARGET", "1");
+    soup_translator.defineCMacro("static_assert", "_Static_assert");
+    soup_translator.defineCMacro("alignas", "_Alignas");
+    soup_translator.defineCMacro("nullptr", "((void*)0)");
+    soup_translator.addIncludePath(b.path("inc"));
+    soup_translator.addIncludePath(b.path("src"));
+    soup_translator.addIncludePath(b.path("../../../port/posix/inc"));
+    soup_translator.addIncludePath(b.path("../../../port/posix/src"));
+    soup_translator.addIncludePath(deps.if_lib.getEmittedIncludeTree());
+    soup_translator.addIncludePath(deps.io_lib.getEmittedIncludeTree());
+    soup_translator.addIncludePath(deps.mem_lib.getEmittedIncludeTree());
+    soup_translator.addIncludePath(deps.core_lib.getEmittedIncludeTree());
+
     const test_mod = b.createModule(.{
+        .root_source_file = b.path("tests/alphabet_soup_test.zig"),
         .target = target,
         .optimize = optimize,
     });
+    test_mod.addImport("c", soup_translator.mod);
     configureCommonModule(b, test_mod, deps);
-    test_mod.addIncludePath(b.path("../../../tests/support/inc"));
     test_mod.addCSourceFiles(.{
         .root = b.path("."),
         .files = &.{
-            "tests/src/test_alphabet_soup.c",
             "src/alphabet_soup.c",
             "src/alphabet_soup_cli.c",
         },
         .flags = &first_party_flags,
     });
-    const unit_tests = b.addExecutable(.{
+    const unit_tests = b.addTest(.{
         .name = "test_alphabet_soup",
         .root_module = test_mod,
     });

@@ -184,50 +184,7 @@ target_compile_options(
 # ---------------------------------------------------------------------------
 enable_testing()
 
-add_executable(
-  test_alphabet_soup
-  ${CMAKE_CURRENT_SOURCE_DIR}/tests/src/test_alphabet_soup.c
-  ${CMAKE_CURRENT_SOURCE_DIR}/src/alphabet_soup.c
-  ${CMAKE_CURRENT_SOURCE_DIR}/src/alphabet_soup_cli.c ${ALPHABET_SOUP_PORT_SRC}
-)
-
-target_include_directories(
-  test_alphabet_soup
-  PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/inc
-          ${CMAKE_CURRENT_SOURCE_DIR}/src
-          ${FW}/if/inc
-          ${FW}/ra8_core/inc
-          ${FW}/ra8_io/inc
-          ${FW}/ra8_mem/inc
-          ${ALPHABET_SOUP_REPO_ROOT}/port/posix/inc
-          ${ALPHABET_SOUP_REPO_ROOT}/port/posix/src
-          ${ALPHABET_SOUP_REPO_ROOT}/tests/support/inc
-)
-
-target_compile_definitions(test_alphabet_soup PRIVATE RA8_OFF_TARGET)
-target_link_libraries(
-  test_alphabet_soup
-  PRIVATE ra8_zig::fw_if_fs
-          ra8_zig::ra8_io
-          ra8_zig::ra8_mem
-          ra8_zig::ra8_core
-          ra8_zig::ra8_arch
-)
-target_link_options(test_alphabet_soup PRIVATE -Wl,--gc-sections)
-
-target_compile_options(
-  test_alphabet_soup
-  PRIVATE -Wall
-          -Wextra
-          -Werror
-          -Wformat=2
-          -Wconversion
-          -Wsign-conversion
-          -Wstrict-prototypes
-          -Wmissing-prototypes
-)
-
-add_test(NAME test_alphabet_soup COMMAND test_alphabet_soup)
+add_test(NAME test_alphabet_soup COMMAND zig build test WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 
 # Exercise the hosted wrapper as well as the solver library. These invocations
 # deliberately cover every externally selectable path family: absolute and

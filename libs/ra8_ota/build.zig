@@ -10,6 +10,7 @@
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
+const Translator = @import("translate_c").Translator;
 
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{
@@ -125,25 +126,38 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&run_orchestration_tests.step);
 
     if (target.result.os.tag != .freestanding) {
-        const c_mod = b.createModule(.{
+        const ota_hdr = b.addWriteFiles().add("ota_bundle_abi_c.h",
+            \\#include <stdbool.h>
+            \\#include <stddef.h>
+            \\#include <stdint.h>
+            \\#include "ra8_bundle.h"
+            \\#include "ra8_err.h"
+            \\#include "ra8_ota.h"
+            \\
+        );
+        const ota_translator: Translator = .init(b.dependency("translate_c", .{}), .{
+            .c_source_file = ota_hdr,
+            .target = target,
+            .optimize = optimize,
+            .link_libc = false,
+            .default_init = true,
+        });
+        ota_translator.defineCMacro("static_assert", "_Static_assert");
+        ota_translator.defineCMacro("alignas", "_Alignas");
+        ota_translator.defineCMacro("nullptr", "((void*)0)");
+        ota_translator.addIncludePath(b.path("inc"));
+        ota_translator.addIncludePath(core_dep.artifact("ra8_core").getEmittedIncludeTree());
+        ota_translator.addIncludePath(update_dep.artifact("ra8_update").getEmittedIncludeTree());
+
+        const ota_abi_mod = b.createModule(.{
+            .root_source_file = b.path("tests/ota_bundle_abi_test.zig"),
             .target = target,
             .optimize = optimize,
             .link_libc = true,
         });
-        c_mod.addIncludePath(library.getEmittedIncludeTree());
-        c_mod.addIncludePath(core_dep.artifact("ra8_core").getEmittedIncludeTree());
-        c_mod.addIncludePath(update_dep.artifact("ra8_update").getEmittedIncludeTree());
-        c_mod.addCSourceFile(.{
-            .file = b.path("tests/src/test_ota_bundle_abi.c"),
-            .flags = &.{ "-std=c23", "-Wall", "-Wextra", "-Werror" },
-        });
-        const c_exe = b.addExecutable(.{
-            .name = "test_ra8_ota_bundle_abi",
-            .root_module = c_mod,
-        });
-        c_exe.root_module.linkLibrary(library);
-        const run_c = b.addRunArtifact(c_exe);
-        run_c.expectExitCode(0);
-        test_step.dependOn(&run_c.step);
+        ota_abi_mod.addImport("c", ota_translator.mod);
+        ota_abi_mod.linkLibrary(library);
+        const ota_abi_test = b.addTest(.{ .root_module = ota_abi_mod });
+        test_step.dependOn(&b.addRunArtifact(ota_abi_test).step);
     }
 }

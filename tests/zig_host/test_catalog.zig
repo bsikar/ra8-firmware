@@ -308,29 +308,6 @@ fn applyTestOverrides(b: *std.Build, target: std.Build.ResolvedTarget, e: *TestE
         e.extra_include_dirs = &.{"../apps/shared_libs/rabook_compile/tests/inc"};
     } else if (std.mem.eql(u8, n, "test_ra8_mkbookimg_names")) {
         e.extra_include_dirs = &.{"../tools/mkbookimg/inc"};
-    } else if (std.mem.eql(u8, n, "test_ereader_pageturn")) {
-        e.extra_include_dirs = &.{"../examples/ek_ra8d2/hw_validated/hil/ereader_ui/inc"};
-    } else if (std.mem.eql(u8, n, "test_ereader_panel")) {
-        e.extra_sources = &.{"../apps/board/stand_alone/ereader/src/er_panel.c"};
-        e.extra_include_dirs = &.{"../apps/board/stand_alone/ereader/inc"};
-    } else if (std.mem.eql(u8, n, "test_ereader_lowpower")) {
-        e.extra_sources = &.{"../apps/board/stand_alone/ereader/src/er_lowpower.c"};
-        e.extra_include_dirs = &.{"../apps/board/stand_alone/ereader/inc"};
-    } else if (std.mem.eql(u8, n, "test_ra8_shelf_classify") or std.mem.eql(u8, n, "test_app_ereader_shelf_comic")) {
-        e.extra_include_dirs = &.{"../examples/ek_ra8d2/hil_needs_revalidation/ereader_shelf/inc"};
-    } else if (std.mem.eql(u8, n, "test_app_ereader_manga")) {
-        e.extra_sources = &.{
-            "../examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_reader.c",
-            "../examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_translate.c",
-        };
-        e.extra_include_dirs = &.{"../examples/ek_ra8d2/hw_pending/ereader_manga/inc"};
-    } else if (std.mem.eql(u8, n, "test_app_ereader_manga_translate")) {
-        e.extra_sources = &.{
-            "../examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_reader.c",
-            "../examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_translate.c",
-            "../examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_translate_fixture.c",
-        };
-        e.extra_include_dirs = &.{"../examples/ek_ra8d2/hw_pending/ereader_manga/inc"};
     } else if (std.mem.eql(u8, n, "test_app_translate_eval_e2e")) {
         e.extra_sources = &.{
             "../examples/ek_ra8d2/hw_pending/translate_eval_e2e/src/translate_e2e_core.c",
@@ -348,9 +325,6 @@ fn applyTestOverrides(b: *std.Build, target: std.Build.ResolvedTarget, e: *TestE
             "../examples/ek_ra8d2/hw_pending/usb_role_flip/inc",
             "../examples/ek_ra8d2/hw_pending/usb_role_flip/src",
         };
-    } else if (std.mem.eql(u8, n, "test_app_ereader_zoom")) {
-        e.extra_sources = &.{"../examples/ek_ra8d2/hw_pending/ereader_zoom/src/ez_scene.c"};
-        e.extra_include_dirs = &.{"../examples/ek_ra8d2/hw_pending/ereader_zoom/inc"};
     } else if (std.mem.eql(u8, n, "test_app_blink_m33_hal")) {
         e.extra_include_dirs = &.{"../examples/ek_ra8d2/hw_pending/blink_m33_hal/inc"};
     }

@@ -24,6 +24,7 @@
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
+const Translator = @import("translate_c").Translator;
 
 /// Every unit under `src/internal/`, in dependency order, with the units it
 /// imports. Adding a unit means adding one row here.
@@ -259,27 +260,39 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&b.addRunArtifact(boot_state_tests).step);
 
     // Host C ABI acceptance suite for ra8_dfu_host_run / ra8_dfu_host_program.
-    // Built only for hosted targets where libc and test mocks exist.
     if (target.result.os.tag != .freestanding) {
-        const c_host_module = b.createModule(.{
+        const dfu_hdr = b.addWriteFiles().add("dfu_host_abi_c.h",
+            \\#include <stdbool.h>
+            \\#include <stddef.h>
+            \\#include <stdint.h>
+            \\#include "ra8_dfu_host.h"
+            \\#include "ra8_err.h"
+            \\#include "ra8_usb.h"
+            \\
+        );
+        const dfu_translator: Translator = .init(b.dependency("translate_c", .{}), .{
+            .c_source_file = dfu_hdr,
+            .target = target,
+            .optimize = optimize,
+            .link_libc = false,
+            .default_init = true,
+        });
+        dfu_translator.defineCMacro("static_assert", "_Static_assert");
+        dfu_translator.defineCMacro("alignas", "_Alignas");
+        dfu_translator.defineCMacro("nullptr", "((void*)0)");
+        dfu_translator.addIncludePath(library.getEmittedIncludeTree());
+        dfu_translator.addIncludePath(core_dep.artifact("ra8_core").getEmittedIncludeTree());
+        dfu_translator.addIncludePath(hal_dep.artifact("ra8_hal").getEmittedIncludeTree());
+
+        const host_abi_mod = b.createModule(.{
+            .root_source_file = b.path("tests/dfu_host_abi_test.zig"),
             .target = target,
             .optimize = optimize,
             .link_libc = true,
         });
-        c_host_module.addIncludePath(library.getEmittedIncludeTree());
-        c_host_module.addIncludePath(core_dep.artifact("ra8_core").getEmittedIncludeTree());
-        c_host_module.addIncludePath(hal_dep.artifact("ra8_hal").getEmittedIncludeTree());
-        c_host_module.addCSourceFile(.{
-            .file = b.path("tests/src/test_dfu_host.c"),
-            .flags = &.{ "-std=c23", "-Wall", "-Wextra", "-Werror" },
-        });
-        const c_host_test = b.addExecutable(.{
-            .name = "test_dfu_host",
-            .root_module = c_host_module,
-        });
-        c_host_test.root_module.linkLibrary(library);
-        const run_c_host = b.addRunArtifact(c_host_test);
-        run_c_host.expectExitCode(0);
-        test_step.dependOn(&run_c_host.step);
+        host_abi_mod.addImport("c", dfu_translator.mod);
+        host_abi_mod.linkLibrary(library);
+        const host_abi_test = b.addTest(.{ .root_module = host_abi_mod });
+        test_step.dependOn(&b.addRunArtifact(host_abi_test).step);
     }
 }

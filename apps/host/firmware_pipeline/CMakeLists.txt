@@ -77,36 +77,7 @@ add_custom_target(
   VERBATIM
 )
 
-add_executable(
-  test_firmware_pipeline_cli ${CMAKE_CURRENT_SOURCE_DIR}/tests/src/test_cli.c
-                             ${CMAKE_CURRENT_SOURCE_DIR}/src/firmware_pipeline_cli.c
-)
-target_include_directories(
-  test_firmware_pipeline_cli PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src
-                                     ${CMAKE_CURRENT_SOURCE_DIR}/../../../libs/ra8_core/inc
-)
-target_compile_options(test_firmware_pipeline_cli PRIVATE -Wall -Wextra -Werror)
-add_test(NAME test_firmware_pipeline_cli COMMAND test_firmware_pipeline_cli)
-
-add_executable(
-  test_firmware_pipeline_io ${CMAKE_CURRENT_SOURCE_DIR}/tests/src/test_io.c
-                            ${CMAKE_CURRENT_SOURCE_DIR}/src/firmware_pipeline_io.c
-)
-target_include_directories(
-  test_firmware_pipeline_io PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src
-                                    ${CMAKE_CURRENT_SOURCE_DIR}/../../../libs/ra8_core/inc
-)
-target_compile_options(test_firmware_pipeline_io PRIVATE -Wall -Wextra -Werror)
-add_test(NAME test_firmware_pipeline_io COMMAND test_firmware_pipeline_io)
-
-add_executable(test_firmware_pipeline_abi ${CMAKE_CURRENT_SOURCE_DIR}/tests/src/test_abi.c)
-target_include_directories(test_firmware_pipeline_abi PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/inc)
-target_compile_options(test_firmware_pipeline_abi PRIVATE -Wall -Wextra -Werror)
-target_link_libraries(
-  test_firmware_pipeline_abi PRIVATE ${PIPELINE_ZIG_LIBRARY} ${PIPELINE_RUST_LIBRARY}
-)
-add_dependencies(test_firmware_pipeline_abi firmware_pipeline_zig)
-add_test(NAME test_firmware_pipeline_abi COMMAND test_firmware_pipeline_abi)
+add_test(NAME test_firmware_pipeline_zig_host COMMAND zig build test WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 
 add_test(
   NAME test_firmware_pipeline_rust

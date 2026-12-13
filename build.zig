@@ -154,12 +154,6 @@ const slice = [_]SliceMember{
         .extra_dependency_names = &.{"ra8_psa_crypto"},
     },
     .{
-        .dependency_name = "ra8_update",
-        .artifact_name = "ra8_update",
-        .include_path = "libs/ra8_update/inc",
-        .c_suite_path = "libs/ra8_update/tests/src/test_update_abi.c",
-    },
-    .{
         .dependency_name = "ra8_fmt",
         .artifact_name = "ra8_fmt",
         .include_path = "libs/ra8_fmt/inc",
@@ -386,6 +380,11 @@ pub fn build(b: *std.Build) void {
     });
     const arch_archive = arch_dep.artifact("ra8_arch");
     zig_test_step.dependOn(&arch_dep.builder.top_level_steps.get("test").?.step);
+    const ra8_update_dep = b.dependency("ra8_update", .{
+        .target = target,
+        .optimize = optimize,
+    });
+    zig_test_step.dependOn(&ra8_update_dep.builder.top_level_steps.get("test").?.step);
 
     const ui_include_dir = b.dependency("ra8_ui", .{
         .target = target,
