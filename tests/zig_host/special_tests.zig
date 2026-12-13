@@ -346,7 +346,7 @@ fn wireStorageSpecialSuites(b: *std.Build, ctx: SpecialContext) usize {
     }
 
     if (want_demo) {
-        const demo_dir = "../examples/ek_ra8d2/hil_needs_revalidation/ra8_cache_store_demo";
+        const demo_dir = "../examples/ek_ra8d2/hw_validated/hil/ra8_cache_store_demo";
         const mod = b.createModule(.{ .target = ctx.target, .optimize = ctx.c_optimize, .link_libc = true, .sanitize_c = .off });
         paths.addCommonIncludes(b, mod, ctx.bundle.esp_hosted);
         mod.addIncludePath(b.path(b.fmt("{s}/inc", .{demo_dir})));

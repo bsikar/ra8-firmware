@@ -11,7 +11,7 @@
  * deterministic RAM backend, and asserts the decorator's documented contract
  * rather than merely observing that some cache hit occurred.
  *
- * The parked `hil_needs_revalidation/ra8_io_cache_demo` reaches the cache only
+ * `hw_validated/hil/ra8_io_cache_demo` reaches the cache only
  * indirectly, through FAT12 + VFS traffic, and requires just `hits != 0`; the
  * cache therefore had no maintained consumer that pins its behaviour. This demo
  * is deliberately not a copy of it: there is no filesystem in the path, every
