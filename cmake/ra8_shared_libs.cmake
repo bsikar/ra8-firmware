@@ -53,10 +53,7 @@ function(ra8_shared_lib_sources out_var repo_root board_dir)
   file(GLOB _board CONFIGURE_DEPENDS ${board_dir}/src/*.c)
   file(GLOB_RECURSE _secure CONFIGURE_DEPENDS ${repo_root}/libs/ra8_secure_app/src/*.c)
   set(${out_var}
-      ${_core}
-      ${_hal}
-      ${_board}
-      ${_secure}
+      ${_core} ${_hal} ${_board} ${_secure}
       PARENT_SCOPE
   )
 endfunction()
@@ -125,6 +122,14 @@ function(ra8_add_shared_lib_archive)
   ra8_shared_lib_sources(_srcs ${_SL_REPO_ROOT} ${_board_dir})
   ra8_shared_lib_includes(_incs ${_SL_REPO_ROOT} ${_board_dir})
 
+  if(NOT _srcs)
+    set(_empty_c "${CMAKE_CURRENT_BINARY_DIR}/${_SL_NAME}_empty.c")
+    file(
+      WRITE "${_empty_c}"
+      "/* All universal C library sources migrated to Zig. */\ntypedef int _ra8_shared_libs_archive_anchor;\n"
+    )
+    set(_srcs "${_empty_c}")
+  endif()
   add_library(${_SL_NAME} STATIC ${_srcs})
   ra8_target_enable_project_warnings(${_SL_NAME} STACK_USAGE_BYTES ${_SL_STACK_BYTES})
   target_compile_options(${_SL_NAME} PRIVATE -fshort-enums)

@@ -230,6 +230,7 @@ pub const cross_apps = [_]CrossApp{
         // cannot be cross-built by either build system yet.
         .libraries = &.{},
         .zig_libraries = &.{},
+        .zig_main = "src/main.zig",
     },
     .{
         // The second app, and the reason there is a table here at all: one app
@@ -246,6 +247,7 @@ pub const cross_apps = [_]CrossApp{
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{ "ra8_board_ek_ra8d2", "ra8_io_bus" },
         .zig_libraries = &.{},
+        .zig_main = "src/main.zig",
     },
     .{
         // The third app, for the rule NEITHER of the first two can see: both
@@ -289,15 +291,16 @@ pub const cross_apps = [_]CrossApp{
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{},
         .zig_libraries = &.{},
-        .aux_srcs = &.{"src/cpu1_main.c"},
+        .zig_main = "src/main.zig",
+        .aux_srcs = &.{"src/cpu1_main.zig"},
         // The M33 half of this app. Its entry TU is the same file
         // AUX_SRCS keeps out of the M85 set above: one file, two images.
         .cpu1 = .{
-            .entry_source = "src/cpu1_main.c",
-            .shared_sources = &.{
-                "libs/ra8_hal/src/ra8_ipc.c",
-            },
+            .entry_source = "src/cpu1_main.zig",
+            .entry_language = .zig,
+            .shared_sources = &.{},
             .linker_script = "linker_script_cpu1.ld",
+            .zig_libraries = &.{"ra8_hal"},
         },
     },
     .{
@@ -323,6 +326,7 @@ pub const cross_apps = [_]CrossApp{
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{},
         .zig_libraries = &.{},
+        .zig_main = "src/main.zig",
         .uses = &.{"threadx"},
         .threadx_heap = "SDRAM",
     },
@@ -358,6 +362,7 @@ pub const cross_apps = [_]CrossApp{
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{ "ra8_io", "ra8_fs", "ra8_sdmmc_spi", "ra8_usb_pal" },
         .zig_libraries = &.{},
+        .zig_main = "src/main.zig",
         .stack_bytes = 4096,
     },
     .{
@@ -389,6 +394,7 @@ pub const cross_apps = [_]CrossApp{
         // ra8_dfu is linked via ra8_link_zig_library_for_cpu() rather than LIBS
         // in CMakeLists.txt, so zig_libraries pulls it explicitly.
         .zig_libraries = &.{"ra8_dfu"},
+        .zig_main = "src/main.zig",
         .stack_bytes = 32768,
         // RA8FW-309: the bootloader bank, and the two sources that run from SRAM.
         // Both replaced its 377-line linker_script.ld fork.
@@ -438,7 +444,8 @@ pub const cross_apps = [_]CrossApp{
         // the same LIBS row here instead of a universal include directory.
         .libraries = &.{ "ra8_mpu", "ra8_tz_secure_boot" },
         .zig_libraries = &.{},
-        .aux_srcs = &.{ "src/ns_main.c", "src/ns_usb.c", "src/ns_usb_host.c" },
+        .zig_main = "src/main.zig",
+        .aux_srcs = &.{ "src/ns_main.zig", "src/ns_usb.zig", "src/ns_usb_host.zig" },
         .nsc_srcs = &.{"ra8_nsc_cgc.c"},
         .trust_zone = true,
         .cmse_implib = "tz_nsc_cgc_usb_cmse_import.o",
@@ -456,7 +463,7 @@ pub const cross_apps = [_]CrossApp{
         // whole vendored USB stack and an RTOS variant on top.
         .ns = .{
             .name = "tz_nsc_cgc_usb_ns",
-            .app_sources = &.{ "src/ns_main.c", "src/ns_usb.c", "src/ns_usb_host.c" },
+            .app_sources = &.{ "src/ns_main.zig", "src/ns_usb.zig", "src/ns_usb_host.zig" },
             .vendored = &.{
                 .{
                     .dir = "pkg:usbx/common/core/src",
@@ -468,25 +475,14 @@ pub const cross_apps = [_]CrossApp{
                     .prefix = "ux_device_class_cdc_acm_",
                     .suppressions = &usbx_suppressions,
                 },
-                // The first-party USBX<->ra8_usb bridge, globbed as the app
-                // globs it (ux_dcd_ra8_usb*.c, so neither ux_hcd_ra8_usb.c nor
-                // the storage class TU beside them joins) and WITHOUT the
-                // suppressions above: it is ours and keeps the full bar.
-                .{ .dir = "port/usbx/src", .prefix = "ux_dcd_ra8_usb" },
             },
+            .zig_sources = &.{"port/usbx/src/ux_dcd_ra8_usb.zig"},
             // Named one by one, in the app's order. The timebase is absent
             // here because it is Zig in ra8_core's archive, and the
             // NS half overrides its weak ra8_time_ms / ra8_delay_ms with the
             // ThreadX-backed pair in ns_usb.c rather than reprogramming the
             // SysTick ThreadX owns.
-            .private_sources = &.{
-                "libs/ra8_hal/src/ra8_usb.c",
-                "libs/ra8_hal/src/ra8_usb_phy.c",
-                "libs/ra8_hal/src/ra8_usb_device.c",
-                "libs/ra8_hal/src/ra8_usb_xfer.c",
-                "libs/ra8_hal/src/ra8_usb_irq.c",
-                "libs/ra8_hal/src/ra8_usb_host_ctrl.c",
-            },
+            .private_sources = &.{},
             // RA8_PERIPH_NS_ALIAS routes ra8_usb at the IDAU bit[28]=1
             // Non-secure alias; the MSTP gate is Zig in ra8_hal's
             // periph_ns_alias archive variant, which picks the same alias
@@ -556,6 +552,7 @@ pub const cross_apps = [_]CrossApp{
         .linker_script = "libs/ra8_board_ra8p1/ld/linker_script.ld",
         .libraries = &.{},
         .zig_libraries = &.{},
+        .zig_main = "src/main.zig",
     },
     .{
         // The ninth app, and the one that takes the last source-set keyword
@@ -594,6 +591,7 @@ pub const cross_apps = [_]CrossApp{
         .libraries = &.{"ra8_board_ek_ra8d2"},
         .zig_libraries = &.{},
         .off_target_libs = &.{"ra8_psa_crypto"},
+        .zig_main = "src/main.zig",
     },
     .{
         // The TENTH app, and the one that takes the last arm of the last
@@ -641,18 +639,18 @@ pub const cross_apps = [_]CrossApp{
         .mram_length = "512K",
         .libraries = &.{"ra8_tz_secure_boot"},
         .zig_libraries = &.{},
-        .aux_srcs = &.{"src/cpu1_main.c"},
+        .zig_main = "src/main.zig",
+        .aux_srcs = &.{"src/cpu1_main.zig"},
         .no_nsc = true,
         .trust_zone = true,
         // The M33 half. Same four units and the same hand-rolled target shape
         // as cpu1_pingpong, with the board include directory absent:
-        // this app's cpu1_main.c reaches core and HAL headers only.
+        // this app's cpu1_main.zig reaches core and HAL headers only.
         .cpu1 = .{
-            .entry_source = "src/cpu1_main.c",
+            .entry_source = "src/cpu1_main.zig",
+            .entry_language = .zig,
             // The file its CMakeLists hands ra8_cpu1_add_first_party_sources().
-            .shared_sources = &.{
-                "libs/ra8_hal/src/ra8_ipc.c",
-            },
+            .shared_sources = &.{},
             .linker_script = "linker_script_cpu1.ld",
             .board_include_dir = false,
             // ra8_hal's M33 archive (RA8FW-572). It is not optional here:
@@ -703,6 +701,7 @@ pub const cross_apps = [_]CrossApp{
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{ "ra8_power_profile", "ra8_board_ek_ra8d2" },
         .zig_libraries = &.{"ra8_power_profile"},
+        .zig_main = "src/main.zig",
     },
     .{
         // The first app with USBX, and the largest kind the table did not
@@ -722,6 +721,7 @@ pub const cross_apps = [_]CrossApp{
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{"ra8_board_ek_ra8d2"},
         .zig_libraries = &.{},
+        .zig_main = "src/main.zig",
         .uses = &.{ "threadx", "usbx" },
         .threadx_heap = "SDRAM",
         .stack_bytes = 4000,
@@ -739,19 +739,17 @@ pub const cross_apps = [_]CrossApp{
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{},
         .zig_libraries = &.{},
-        .aux_srcs = &.{"src/cpu1_main.c"},
+        .zig_main = "src/main.zig",
+        .aux_srcs = &.{"src/cpu1_main.zig"},
         .cpu1 = .{
-            .entry_source = "src/cpu1_main.c",
+            .entry_source = "src/cpu1_main.zig",
+            .entry_language = .zig,
             .shared_sources = &.{},
             .linker_script = "linker_script_cpu1.ld",
         },
     },
     .{
-        // The two cores pass messages through a shared-SRAM mailbox.
-        // Declared through ra8_add_cpu1_image(), so its M33 half is the
-        // helper's shape: one entry TU, no shared first-party units, the
-        // board's linker_script_cpu1.ld and the five-directory include path.
-        // Appended last so the graph tests' positional picks stay put.
+        // Shared-SRAM mailbox across M85 and M33 (both cores in Zig).
         .name = "dualcore_mailbox",
         .dir = "examples/ek_ra8d2/hw_validated/hil/dualcore_mailbox",
         .cpu1_image = true,
@@ -759,19 +757,17 @@ pub const cross_apps = [_]CrossApp{
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{},
         .zig_libraries = &.{},
-        .aux_srcs = &.{"src/cpu1_main.c"},
+        .zig_main = "src/main.zig",
+        .aux_srcs = &.{"src/cpu1_main.zig"},
         .cpu1 = .{
-            .entry_source = "src/cpu1_main.c",
+            .entry_source = "src/cpu1_main.zig",
+            .entry_language = .zig,
             .shared_sources = &.{},
             .linker_script = "linker_script_cpu1.ld",
         },
     },
     .{
-        // The M33 counts on its own while the M85 yields.
-        // Declared through ra8_add_cpu1_image(), so its M33 half is the
-        // helper's shape: one entry TU, no shared first-party units, the
-        // board's linker_script_cpu1.ld and the five-directory include path.
-        // Appended last so the graph tests' positional picks stay put.
+        // M33 counts autonomously while M85 yields (both cores in Zig).
         .name = "dualcore_background_m33",
         .dir = "examples/ek_ra8d2/hw_validated/hil/dualcore_background_m33",
         .cpu1_image = true,
@@ -779,9 +775,11 @@ pub const cross_apps = [_]CrossApp{
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{},
         .zig_libraries = &.{},
-        .aux_srcs = &.{"src/cpu1_main.c"},
+        .zig_main = "src/main.zig",
+        .aux_srcs = &.{"src/cpu1_main.zig"},
         .cpu1 = .{
-            .entry_source = "src/cpu1_main.c",
+            .entry_source = "src/cpu1_main.zig",
+            .entry_language = .zig,
             .shared_sources = &.{},
             .linker_script = "linker_script_cpu1.ld",
         },

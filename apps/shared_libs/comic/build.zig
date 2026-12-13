@@ -1,22 +1,27 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for `comic`, exporting the static C library and public headers
-//! in `inc/` with its upstream decompression and image-cache dependencies.
+//! Build graph for `comic`, exporting the Zig-implemented static library and
+//! public headers in `inc/`, plus native Zig unit tests.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
 
-const c_sources = [_][]const u8{
-    "comic.c",
-    "comic_cbr.c",
-    "comic_cbt.c",
-    "comic_cbz.c",
-    "comic_tiles.c",
-    "comic_wrapped.c",
-    "ra8_rar.c",
-    "ra8_rar5.c",
-    "ra8_rar5_tables.c",
+const ObjectSpec = struct {
+    name: []const u8,
+    src: []const u8,
+};
+
+const zig_objects = [_]ObjectSpec{
+    .{ .name = "comic_core", .src = "src/comic.zig" },
+    .{ .name = "comic_cbz", .src = "src/comic_cbz.zig" },
+    .{ .name = "comic_cbr", .src = "src/comic_cbr.zig" },
+    .{ .name = "comic_cbt", .src = "src/comic_cbt.zig" },
+    .{ .name = "comic_wrapped", .src = "src/comic_wrapped.zig" },
+    .{ .name = "comic_tiles", .src = "src/comic_tiles.zig" },
+    .{ .name = "ra8_rar", .src = "src/ra8_rar.zig" },
+    .{ .name = "ra8_rar5", .src = "src/ra8_rar5.zig" },
+    .{ .name = "ra8_rar5_tables", .src = "src/ra8_rar5_tables.zig" },
 };
 
 pub fn build(b: *std.Build) void {
@@ -34,10 +39,6 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     }).artifact("ra8_mem");
-    const imgdec_lib = b.dependency("ra8_imgdec", .{
-        .target = target,
-        .optimize = optimize,
-    }).artifact("ra8_imgdec");
     const unarch_dep = b.dependency("unarch", .{
         .target = target,
         .optimize = optimize,
@@ -50,48 +51,43 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     }).artifact("jof");
-    const compress_dep = b.dependency("compress", .{
+    const compress_dep = if (target.result.os.tag != .freestanding)
+        b.dependency("compress", .{
+            .target = target,
+            .optimize = optimize,
+        })
+    else
+        null;
+
+    const types_mod = b.createModule(.{
+        .root_source_file = b.path("src/comic_types.zig"),
         .target = target,
         .optimize = optimize,
+        .pic = true,
     });
 
     const library_module = b.createModule(.{
         .target = target,
         .optimize = optimize,
         .pic = true,
-        .sanitize_c = .off,
     });
-    if (target.result.os.tag != .freestanding) library_module.link_libc = true;
-    var flags: std.ArrayList([]const u8) = .empty;
-    flags.appendSlice(b.allocator, &.{
-        "-std=gnu23",
-        "-Wall",
-        "-Wextra",
-        "-Werror",
-        "-DMINIZ_NO_MALLOC",
-        "-DMINIZ_NO_STDIO",
-        "-DMINIZ_NO_TIME",
-    }) catch @panic("OOM");
-    if (target.result.os.tag != .freestanding) {
-        flags.append(b.allocator, "-DRA8_OFF_TARGET") catch @panic("OOM");
-        library_module.addIncludePath(compress_dep.artifact("miniz_archive").getEmittedIncludeTree());
+
+    for (zig_objects) |spec| {
+        const obj_mod = b.createModule(.{
+            .root_source_file = b.path(spec.src),
+            .target = target,
+            .optimize = optimize,
+            .pic = true,
+        });
+        obj_mod.addImport("comic_types", types_mod);
+        const obj = b.addObject(.{
+            .name = spec.name,
+            .root_module = obj_mod,
+        });
+        obj.link_function_sections = true;
+        obj.link_data_sections = true;
+        library_module.addObject(obj);
     }
-    library_module.addIncludePath(b.path("inc"));
-    library_module.addIncludePath(b.path("src"));
-    library_module.addIncludePath(core_lib.getEmittedIncludeTree());
-    library_module.addIncludePath(mem_lib.getEmittedIncludeTree());
-    library_module.addIncludePath(imgdec_lib.getEmittedIncludeTree());
-    library_module.addIncludePath(unarch_dep.artifact("unarch_io").getEmittedIncludeTree());
-    library_module.addIncludePath(unarch_dep.artifact("unarch_tar").getEmittedIncludeTree());
-    library_module.addIncludePath(unarch_dep.artifact("unarch_gzip").getEmittedIncludeTree());
-    library_module.addIncludePath(unarch_dep.artifact("unarch_xz").getEmittedIncludeTree());
-    library_module.addIncludePath(epub_miniz_lib.getEmittedIncludeTree());
-    library_module.addIncludePath(jof_lib.getEmittedIncludeTree());
-    library_module.addCSourceFiles(.{
-        .root = b.path("src"),
-        .files = &c_sources,
-        .flags = flags.items,
-    });
 
     const library = b.addLibrary(.{
         .name = "comic",
@@ -99,9 +95,7 @@ pub fn build(b: *std.Build) void {
         .root_module = library_module,
     });
     library.installHeadersDirectory(b.path("inc"), "", .{});
-    if (target.result.os.tag != .freestanding) {
-        b.installArtifact(library);
-    }
+    b.installArtifact(library);
 
     const smoke_files = b.addWriteFiles();
     const smoke_c = smoke_files.add("comic_header_smoke.c",
@@ -136,7 +130,29 @@ pub fn build(b: *std.Build) void {
         .root_module = smoke_mod,
     });
 
-    const test_step = b.step("test", "Build comic static library and verify public headers");
+    const test_step = b.step("test", "Build comic static library, verify headers, and run Zig tests");
     test_step.dependOn(&library.step);
     test_step.dependOn(&smoke_obj.step);
+
+    if (compress_dep) |cdep| {
+        const test_mod = b.createModule(.{
+            .root_source_file = b.path("tests/comic_zig_test.zig"),
+            .target = target,
+            .optimize = optimize,
+            .link_libc = true,
+        });
+        test_mod.addImport("comic_types", types_mod);
+        test_mod.linkLibrary(library);
+        test_mod.linkLibrary(epub_miniz_lib);
+        test_mod.linkLibrary(cdep.artifact("miniz_archive"));
+        test_mod.linkLibrary(unarch_dep.artifact("unarch_tar"));
+        test_mod.linkLibrary(unarch_dep.artifact("unarch_io"));
+
+        const zig_tests = b.addTest(.{
+            .name = "comic_zig_tests",
+            .root_module = test_mod,
+        });
+        const run_zig_tests = b.addRunArtifact(zig_tests);
+        test_step.dependOn(&run_zig_tests.step);
+    }
 }

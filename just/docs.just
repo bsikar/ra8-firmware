@@ -24,4 +24,4 @@ sizes:
 
 # Run the read-only init-order audit across apps
 audit_init:
-    python3 scripts/checks/audit_init_order.py
+    /bin/bash -p scripts/dev/ra8_dev.sh audit-init

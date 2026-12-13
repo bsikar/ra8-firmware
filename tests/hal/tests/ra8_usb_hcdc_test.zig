@@ -1,0 +1,222 @@
+//! SPDX-License-Identifier: MIT
+//! Copyright (c) 2026 Brighton Sikarskie
+//!
+//! Unit tests for the native USB host-side CDC ACM class layer.
+
+const std = @import("std");
+const c = @import("c");
+
+const k_test_hcdc_max_steps: u8 = 16;
+const k_test_hcdc_ctx_token: usize = 0xCAFEBABE;
+
+var s_attach_count: u32 = 0;
+var s_attach_last_device: c.ra8_usb_hcdc_device_t = std.mem.zeroes(c.ra8_usb_hcdc_device_t);
+var s_attach_last_ctx: ?*anyopaque = null;
+
+fn prep() void {
+    c.ra8_fake_mmap_reset();
+    _ = c.ra8_mstp_init();
+    _ = c.ra8_usb_hcdc_close();
+    s_attach_count = 0;
+    s_attach_last_device = std.mem.zeroes(c.ra8_usb_hcdc_device_t);
+    s_attach_last_ctx = null;
+}
+
+fn stubOnAttach(ctx: ?*anyopaque, device: [*c]const c.ra8_usb_hcdc_device_t) callconv(.c) void {
+    s_attach_count += 1;
+    s_attach_last_ctx = ctx;
+    s_attach_last_device = device.*;
+}
+
+fn walkToAttach() !void {
+    for (0..k_test_hcdc_max_steps) |_| {
+        if (s_attach_count != 0) break;
+        c.ra8_usb_fs().*.DCPCTR = 0;
+        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_hcdc_step());
+    }
+}
+
+test "ra8_usb_hcdc_init FS returns k_ra8_ok and flips DCFM" {
+    prep();
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_hcdc_init(c.k_ra8_usb_speed_fs));
+
+    const reg = c.ra8_usb_fs();
+    const dcfm: u16 = @as(u16, 1) << @intCast(c.k_ra8_syscfg_bit_dcfm);
+    const drpd: u16 = @as(u16, 1) << @intCast(c.k_ra8_syscfg_bit_drpd);
+    const dprpu: u16 = @as(u16, 1) << @intCast(c.k_ra8_syscfg_bit_dprpu);
+    try std.testing.expect((reg.*.SYSCFG & dcfm) != 0);
+    try std.testing.expect((reg.*.SYSCFG & drpd) != 0);
+    try std.testing.expectEqual(@as(u16, 0), reg.*.SYSCFG & dprpu);
+}
+
+test "ra8_usb_hcdc_init HS returns k_ra8_ok and sets HSE" {
+    prep();
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_hcdc_init(c.k_ra8_usb_speed_hs));
+    const hse: u16 = @as(u16, 1) << @intCast(c.k_ra8_syscfg_bit_hse);
+    try std.testing.expect((c.ra8_usb_hs().*.SYSCFG & hse) != 0);
+}
+
+test "ra8_usb_hcdc_init rejects bogus speed" {
+    prep();
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_usb_hcdc_init(@as(c.ra8_usb_speed_t, 9)));
+}
+
+test "ra8_usb_hcdc_close before init returns invalid_state" {
+    prep();
+    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_usb_hcdc_close());
+}
+
+test "attach callback fires once after the enum step machine completes" {
+    prep();
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_hcdc_init(c.k_ra8_usb_speed_fs));
+    try std.testing.expectEqual(
+        c.k_ra8_ok,
+        c.ra8_usb_hcdc_attach_callback(stubOnAttach, @ptrFromInt(k_test_hcdc_ctx_token)),
+    );
+    try walkToAttach();
+
+    try std.testing.expectEqual(@as(u32, 1), s_attach_count);
+    try std.testing.expectEqual(k_test_hcdc_ctx_token, @intFromPtr(s_attach_last_ctx));
+    try std.testing.expectEqual(@as(u8, 1), s_attach_last_device.bulk_in_ep);
+    try std.testing.expectEqual(@as(u8, 2), s_attach_last_device.bulk_out_ep);
+    try std.testing.expectEqual(@as(u8, 3), s_attach_last_device.intr_in_ep);
+    try std.testing.expectEqual(@as(u8, 1), s_attach_last_device.device_address);
+}
+
+test "ra8_usb_hcdc_send rejects null buffer with non-zero len" {
+    prep();
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_hcdc_init(c.k_ra8_usb_speed_fs));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_usb_hcdc_send(null, 0));
+
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_hcdc_attach_callback(stubOnAttach, null));
+    try walkToAttach();
+    try std.testing.expectEqual(@as(u32, 1), s_attach_count);
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_usb_hcdc_send(null, 8));
+}
+
+test "ra8_usb_hcdc_recv rejects null buf / null got_len / zero max_len" {
+    prep();
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_hcdc_init(c.k_ra8_usb_speed_fs));
+
+    var buf: [8]u8 = @splat(0);
+    var got: u16 = 0;
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_usb_hcdc_recv(null, buf.len, &got));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_usb_hcdc_recv(&buf, buf.len, null));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_usb_hcdc_recv(&buf, buf.len, &got));
+
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_hcdc_attach_callback(stubOnAttach, null));
+    try walkToAttach();
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_usb_hcdc_recv(&buf, 0, &got));
+}
+
+test "ra8_usb_hcdc_set_line_coding rejects bogus args" {
+    prep();
+    try std.testing.expectEqual(
+        c.k_ra8_err_invalid_state,
+        c.ra8_usb_hcdc_set_line_coding(9600, c.k_ra8_hcdc_parity_none, c.k_ra8_hcdc_stop_1),
+    );
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_hcdc_init(c.k_ra8_usb_speed_fs));
+    try std.testing.expectEqual(
+        c.k_ra8_err_invalid_state,
+        c.ra8_usb_hcdc_set_line_coding(9600, c.k_ra8_hcdc_parity_none, c.k_ra8_hcdc_stop_1),
+    );
+
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_hcdc_attach_callback(stubOnAttach, null));
+    try walkToAttach();
+
+    try std.testing.expectEqual(
+        c.k_ra8_err_invalid_arg,
+        c.ra8_usb_hcdc_set_line_coding(0, c.k_ra8_hcdc_parity_none, c.k_ra8_hcdc_stop_1),
+    );
+    try std.testing.expectEqual(
+        c.k_ra8_err_invalid_arg,
+        c.ra8_usb_hcdc_set_line_coding(9600, @as(c.ra8_usb_hcdc_parity_t, 99), c.k_ra8_hcdc_stop_1),
+    );
+    try std.testing.expectEqual(
+        c.k_ra8_err_invalid_arg,
+        c.ra8_usb_hcdc_set_line_coding(9600, c.k_ra8_hcdc_parity_none, @as(c.ra8_usb_hcdc_stop_bits_t, 99)),
+    );
+
+    c.ra8_usb_fs().*.DCPCTR = 0;
+    try std.testing.expectEqual(
+        c.k_ra8_ok,
+        c.ra8_usb_hcdc_set_line_coding(115200, c.k_ra8_hcdc_parity_even, c.k_ra8_hcdc_stop_2),
+    );
+}
+
+test "attach_callback / step / send / recv reject pre-init" {
+    prep();
+    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_usb_hcdc_attach_callback(stubOnAttach, null));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_usb_hcdc_step());
+
+    var buf: [4]u8 = @splat(0);
+    var got: u16 = 0;
+    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_usb_hcdc_send(&buf, buf.len));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_usb_hcdc_recv(&buf, buf.len, &got));
+}
+
+test "ra8_usb_host_set_uact + bus_reset toggle DVSTCTR0 bits" {
+    prep();
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_host_init(c.k_ra8_usb_speed_fs));
+
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_host_set_uact(c.k_ra8_usb_speed_fs, true));
+    const reg = c.ra8_usb_fs();
+    try std.testing.expect((reg.*.DVSTCTR0 & 0x10) != 0);
+
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_host_bus_reset(c.k_ra8_usb_speed_fs, true));
+    try std.testing.expect((reg.*.DVSTCTR0 & 0x40) != 0);
+    try std.testing.expectEqual(@as(u16, 0), reg.*.DVSTCTR0 & 0x10);
+
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_host_bus_reset(c.k_ra8_usb_speed_fs, false));
+    try std.testing.expectEqual(@as(u16, 0), reg.*.DVSTCTR0 & 0x40);
+
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_usb_host_set_uact(@as(c.ra8_usb_speed_t, 9), true));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_usb_host_bus_reset(@as(c.ra8_usb_speed_t, 9), true));
+
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_host_deinit(c.k_ra8_usb_speed_fs));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_usb_host_init(@as(c.ra8_usb_speed_t, 9)));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_usb_host_deinit(@as(c.ra8_usb_speed_t, 9)));
+}
+
+test "ra8_usb_host_setup_request validates args" {
+    prep();
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_host_init(c.k_ra8_usb_speed_fs));
+
+    const setup: c.ra8_usb_setup_t = .{
+        .bm_request_type = 0x80,
+        .b_request = 0x06,
+        .w_value = 0x0100,
+        .w_index = 0,
+        .w_length = 18,
+    };
+
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_usb_host_setup_request(c.k_ra8_usb_speed_fs, null));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_usb_host_setup_request(@as(c.ra8_usb_speed_t, 9), &setup));
+
+    const reg = c.ra8_usb_fs();
+    reg.*.DCPCTR = 0;
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_host_setup_request(c.k_ra8_usb_speed_fs, &setup));
+    try std.testing.expectEqual(@as(u16, 0x0680), reg.*.USBREQ);
+    try std.testing.expectEqual(@as(u16, 0x0100), reg.*.USBVAL);
+    try std.testing.expectEqual(@as(u16, 18), reg.*.USBLENG);
+    try std.testing.expectEqual(c.k_ra8_err_busy, c.ra8_usb_host_setup_request(c.k_ra8_usb_speed_fs, &setup));
+}
+
+test "hcdc MC/DC: init speed / send NULL-with-len" {
+    prep();
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_hcdc_init(c.k_ra8_usb_speed_fs));
+    prep();
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_hcdc_init(c.k_ra8_usb_speed_hs));
+    prep();
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_usb_hcdc_init(@as(c.ra8_usb_speed_t, 9)));
+
+    prep();
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_hcdc_init(c.k_ra8_usb_speed_fs));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_hcdc_attach_callback(stubOnAttach, null));
+    try walkToAttach();
+
+    const buf: [16]u8 = @splat(0);
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_usb_hcdc_send(null, 4));
+    try std.testing.expect(c.ra8_usb_hcdc_send(null, 0) != c.k_ra8_err_invalid_arg);
+    try std.testing.expect(c.ra8_usb_hcdc_send(&buf, 4) != c.k_ra8_err_invalid_arg);
+}

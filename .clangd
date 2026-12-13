@@ -1,5 +1,5 @@
 CompileFlags:
-  CompilationDatabase: .
+  CompilationDatabase: zig-out/analysis
   Add:
     - -std=c23
     # arm-none-eabi toolchain headers: install from ARM GNU Toolchain

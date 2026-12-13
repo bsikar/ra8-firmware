@@ -1,0 +1,32 @@
+//! SPDX-License-Identifier: MIT
+//! Copyright (c) 2026 Brighton Sikarskie
+//!
+//! NSC veneers: secure-side watchdog arm + refresh.
+
+const abi = @import("internal/abi.zig");
+const cmse = @import("internal/cmse.zig");
+
+const s_wdt_cfg = abi.WdtCfg{
+    .timeout = 0, // k_ra8_wdt_timeout_1024
+    .clock_div = 1, // k_ra8_wdt_clkdiv_4
+    .window_start = 3, // k_ra8_wdt_window_start_100
+    .window_end = 3, // k_ra8_wdt_window_end_0
+    .on_expiry = 0, // k_ra8_wdt_on_expiry_nmi
+    .stop_in_sleep = 1, // k_ra8_wdt_sleep_stop_count
+};
+
+extern fn ra8_wdt_init(cfg: *const abi.WdtCfg) callconv(.c) abi.Err;
+extern fn ra8_wdt_refresh_deferred() callconv(.c) void;
+
+fn wdtStart() callconv(.c) abi.Err {
+    return ra8_wdt_init(&s_wdt_cfg);
+}
+
+fn wdtRefresh() callconv(.c) void {
+    ra8_wdt_refresh_deferred();
+}
+
+comptime {
+    cmse.exportVeneer("ra8_nsc_wdt_start", &wdtStart, .u16_err);
+    cmse.exportVeneer("ra8_nsc_wdt_refresh", &wdtRefresh, .void_ret);
+}

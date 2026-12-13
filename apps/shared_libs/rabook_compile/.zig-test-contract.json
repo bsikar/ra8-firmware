@@ -1,0 +1,19 @@
+{
+  "test_roots": [
+    "tests/rabook_compile_zig_test.zig"
+  ],
+  "covered_sources": [
+    "src/ra8_rabook_comic.zig",
+    "src/ra8_rabook_container.zig",
+    "src/ra8_rabook_finalize.zig",
+    "src/ra8_rabook_gray4.zig",
+    "src/ra8_rabook_pipeline.zig",
+    "src/ra8_rabook_pipeline_fs.zig",
+    "src/ra8_rabook_raster.zig",
+    "src/ra8_rabook_xml_shim.zig",
+    "src/rabook_compile.zig",
+    "src/rabook_types.zig",
+    "tests/rabook_compile_zig_test.zig"
+  ],
+  "minimum_tests": 6
+}

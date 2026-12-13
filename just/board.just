@@ -92,4 +92,4 @@ new name="":
         echo "Usage: just apps::board::new <name>"
         exit 1
     fi
-    python3 scripts/dev/scaffold.py app "{{ name }}"
+    /bin/bash -p scripts/dev/ra8_dev.sh scaffold app "{{ name }}"

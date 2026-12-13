@@ -27,19 +27,25 @@ ra8_add_app(
 # The font baker moved from Python to Zig (font_to_c); it is built for the
 # HOST with the pinned toolchain even in this Arm cross build, and a missing zig
 # is a configure-time error rather than a silently skipped bake.
-include("${_d}/cmake/ra8_zig_tool.cmake")
-ra8_add_zig_host_tool(NAME font_to_c ZIG_ROOT "${_d}/tools/font_to_c")
-set(_ra8_baked_font_c "${CMAKE_CURRENT_BINARY_DIR}/ra8_font_literata_latin1.c")
+set(_ra8_font_zig_target "thumb-freestanding-eabihf")
+set(_ra8_font_zig_cpu "cortex_m85+fp_armv8d16sp")
+if(COMMAND _ra8_zig_target_for_toolchain)
+  _ra8_zig_target_for_toolchain(_ra8_font_zig_target _ra8_font_zig_cpu)
+endif()
+set(_ra8_baked_font_obj "${CMAKE_CURRENT_BINARY_DIR}/ra8_font_literata_latin1.o")
 add_custom_command(
-  OUTPUT "${_ra8_baked_font_c}"
+  OUTPUT "${_ra8_baked_font_obj}"
+  COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/zig"
   COMMAND
-    $<TARGET_FILE:ra8_zig::font_to_c> "${_d}/libs/ra8_fonts/literata_latin1.ttf"
-    "${_ra8_baked_font_c}" g_ra8_font_literata_latin1 literata_latin1.h
-  # The font baker executable is a FILE input: a custom TARGET in DEPENDS is only
-  # order-only under Ninja, so a rebuilt font_to_c must invalidate the baked array.
-  DEPENDS "${_d}/libs/ra8_fonts/literata_latin1.ttf" "$<TARGET_FILE:ra8_zig::font_to_c>"
-          ra8_zig_tool_font_to_c
-  COMMENT "Generating baked Latin-1 font array (reflow_webp_demo)"
+    ${CMAKE_COMMAND} -E env ${RA8_ZIG_EXECUTABLE} build-obj
+    -target ${_ra8_font_zig_target} -mcpu ${_ra8_font_zig_cpu}
+    -O ${RA8_ZIG_OPTIMIZE} -ffunction-sections -fdata-sections -fno-unwind-tables -fno-compiler-rt
+    "-Mroot=${_d}/libs/ra8_fonts/literata_latin1.zig"
+    --cache-dir "${CMAKE_CURRENT_BINARY_DIR}/zig/.cache"
+    "-femit-bin=${_ra8_baked_font_obj}"
+  DEPENDS "${_d}/libs/ra8_fonts/literata_latin1.zig" "${_d}/libs/ra8_fonts/literata_latin1.ttf"
+  COMMENT "Embedding Latin-1 font via @embedFile (reflow_webp_demo.elf)"
+  VERBATIM
 )
-target_sources(reflow_webp_demo.elf PRIVATE "${_ra8_baked_font_c}")
-target_include_directories(reflow_webp_demo.elf PRIVATE "${_d}/libs/ra8_fonts")
+set_source_files_properties("${_ra8_baked_font_obj}" PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
+target_sources(reflow_webp_demo.elf PRIVATE "${_ra8_baked_font_obj}")

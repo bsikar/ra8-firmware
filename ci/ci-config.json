@@ -20,9 +20,7 @@
           "rtt_scrape",
           "hil_eth_tcp"
         ],
-        "exclude": {
-          "examples/ek_ra8d2/hw_validated/hil/ereader_rabook": "EIL vs silicon CRC divergence on identical ELF (ra8_emulator 60BD27C5/26512625 vs EK-RA8D2 silicon 915D9DC5/B2E82F25); needs emulator/DTCM investigation"
-        }
+        "exclude": {}
       },
       "cases": [
         {

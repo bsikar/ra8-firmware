@@ -1,3 +1,4 @@
+if(EXISTS ${FW_ROOT}/apps/shared_libs/epub/tests/src/test_epub_xml_shim.cpp)
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Brighton Sikarskie
 #
@@ -99,3 +100,4 @@ if(REFLOW_USE_LITEHTML)
   target_link_libraries(test_ra8_rabook_xml_shim PRIVATE litehtml gumbo)
 endif()
 add_test(NAME test_ra8_rabook_xml_shim COMMAND test_ra8_rabook_xml_shim)
+endif()

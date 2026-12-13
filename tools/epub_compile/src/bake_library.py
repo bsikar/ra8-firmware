@@ -1,25 +1,15 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Brighton Sikarskie
-"""Bake compiled .rabook files into a C header of MRAM-resident byte arrays.
+"""Bake compiled .rabook files into raw binary assets and a Zig @embedFile module.
 
-Each blob is embedded as the chunked RBKC container tools/epub_compile emits --
-still compressed. The firmware inflates one into SDRAM only when
-`book_open()` is called, which is what lets several full books (covers and
-inline images included) sit alongside the firmware in MRAM at all.
-
-Cover thumbnails are the reason this tool does more than embed bytes. Each
-book's cover is pre-decoded here into a gray8 thumbnail, matching the firmware's
-`sh_image_decode_gray8` exactly, so boot can draw the whole shelf without
-inflating a single book. If the two decoders ever diverge, the shelf renders
-differently before and after a book is opened.
-
-The emitted thumbnail bytes are architecture-dependent to regenerate, so
-re-baking moves the framebuffer golden -- see scripts/builders/books.sh, and re-pin
-the golden in the same change.
+Each blob is stored as the chunked RBKC container tools/epub_compile emits --
+still compressed. Cover thumbnails are pre-decoded and zlib-deflated into
+``.thumb`` binary assets alongside ``bookNN.rabook``, and loaded in firmware
+via Zig ``@embedFile`` inside ``library_data.zig``.
 
 Usage:
-    bake_library.py <out.h> <rabook>|<title>|<author> [<rabook>|<title>|<author> ...]
+    bake_library.py <out.zig> <rabook>|<title>|<author> [<rabook>|<title>|<author> ...]
 """
 
 from __future__ import annotations
@@ -35,19 +25,12 @@ THUMB_H = 195
 
 # Sentinel value in the .rabook header meaning "no cover image present".
 COVER_ABSENT = 0xFFFFFFFF
-# Maximum line length (characters) for emitted C array initializer rows.
-ARRAY_LINE_LIMIT = 96
-# Minimum number of argv entries: script, out.h, at least one spec.
+# Minimum number of argv entries: script, out.zig, at least one spec.
 MIN_ARGV_COUNT = 3
 
 
 def unwrap_container(data: bytes) -> bytes:
-    """Inflate a chunked RBKC .rabook container back to its flat blob.
-
-    Keep in sync with book_container_t in apps/shared_libs/book/inc/book.h:
-    "RBKC" + <I chunk_bytes + <Q total + <I count + <I reserved(0), a
-    (count + 1)-entry <Q offset table, then count concatenated zlib streams.
-    """
+    """Inflate a chunked RBKC .rabook container back to its flat blob."""
     if data[:4] != b"RBKC":
         msg = "not an RBKC container"
         raise ValueError(msg)
@@ -67,11 +50,7 @@ def unwrap_container(data: bytes) -> bytes:
 
 
 def decode_cover_thumb(blob: bytes) -> tuple[bytes, int, int] | None:
-    """Decode the book cover into a (gray8 bytes, w, h) thumbnail, or None.
-
-    Mirrors sh_image_decode_gray8 / sh_fit_box / sh_gray4_at byte-for-byte so the
-    baked thumbnail is identical to a runtime decode (keeps the render hash stable).
-    """
+    """Decode the book cover into a (deflated gray8 bytes, w, h) thumbnail, or None."""
     try:
         inflated = unwrap_container(blob)
     except ValueError:
@@ -107,48 +86,10 @@ def decode_cover_thumb(blob: bytes) -> tuple[bytes, int, int] | None:
             byte = data[flat >> 1]
             nib = (byte & 0x0F) if (flat & 1) else (byte >> 4)
             out[(dy * fit_w) + dx] = (nib << 4) | nib
-    return bytes(out), fit_w, fit_h
+    return zlib.compress(bytes(out), 9), fit_w, fit_h
 
 
-def emit_array(name: str, data: bytes) -> str:
-    """Render bytes as a 4-byte-aligned `static const uint8_t` C array.
-
-    The `alignas(4)` is not cosmetic: the firmware casts into these blobs to
-    read the container's 32-bit header fields, and an unaligned load faults on
-    the target. Every byte is emitted with a `U` suffix and lines are wrapped
-    near ARRAY_LINE_LIMIT characters -- a soft limit, checked after appending,
-    so a line may overrun by one element's width.
-
-    Output is deterministic for identical input, which is what lets the
-    generated header be committed and diffed.
-
-    Args:
-        name: C identifier for the array; used unquoted and unvalidated.
-        data: Bytes to emit. Empty input still yields a well-formed (if
-            zero-length, and therefore not valid C) array.
-
-    Returns:
-        The declaration as a newline-joined string, no trailing newline.
-    """
-    out = [f"alignas(4) static const uint8_t {name}[{len(data)}U] = {{"]
-    line = "  "
-    for b in data:
-        line += f"{b}U,"
-        if len(line) >= ARRAY_LINE_LIMIT:
-            out.append(line)
-            line = "  "
-    if line.strip():
-        out.append(line)
-    out.append("};")
-    return "\n".join(out)
-
-
-def _load_books(specs: list[str]) -> list[tuple[bytes, str, str, tuple | None]]:
-    """Read every `<path>|<title>|<author>` spec into a blob + metadata tuple.
-
-    The `|` separator is unescaped, so a title containing a pipe splits into
-    the wrong fields and raises rather than silently baking a mangled shelf.
-    """
+def _load_books(specs: list[str]) -> list[tuple[bytes, str, str, tuple[bytes, int, int] | None]]:
     books = []
     for spec in specs:
         path, title, author = spec.split("|")
@@ -158,125 +99,85 @@ def _load_books(specs: list[str]) -> list[tuple[bytes, str, str, tuple | None]]:
     return books
 
 
-def _header_preamble() -> list[str]:
-    """The generated-file banner, include guard and includes.
-
-    The `NOLINTBEGIN` line carries its rationale inline, matching the committed
-    header. Emitting the bare pragma meant every regeneration silently deleted
-    that rationale and showed up as diff noise in an otherwise data-only
-    refresh.
-    """
-    return [
-        "/**",
-        " * @file library.h",
-        " * @generated by tools/epub_compile/src/bake_library.py -- do not edit by hand.",
-        " * @brief Baked full .rabook blobs + pre-decoded cover thumbnails (generated).",
-        " * @details Each entry is the chunked RBKC container (book_open inflates it",
-        " *          on demand) plus a gray8 cover thumbnail the shelf blits without any",
-        " *          boot-time inflation. Regenerate with tools/epub_compile/src/",
-        " *          bake_library.py (the",
-        " *          thumbnail bytes are architecture-dependent to regenerate; see",
-        " *          scripts/builders/books.sh -- re-pin the fb golden when re-baking).",
-        " *",
-        " * @copyright Copyright (c) 2026 Brighton Sikarskie",
-        " * SPDX-License-Identifier: MIT",
-        " * @since Version 0.1.0",
-        " */",
-        "#pragma once",
+def _emit_zig(out_dir: Path, books: list[tuple[bytes, str, str, tuple[bytes, int, int] | None]]) -> str:
+    lines = [
+        "// SPDX-License-Identifier: MIT",
+        "// Copyright (c) 2026 Brighton Sikarskie",
         "",
-        "#include <stdint.h>",
+        "//! Baked shelf `.rabook` containers and deflated cover thumbnails loaded via",
+        "//! `@embedFile`. `@generated` by `tools/epub_compile/src/bake_library.py`.",
         "",
-        "// NOLINTBEGIN(readability-magic-numbers) -- Generated serialized bytes "
-        "are payload data, not control constants.",
+        "pub const LibraryBook = extern struct {",
+        "    blob: [*]const u8,",
+        "    len: u32,",
+        "    thumb: ?[*]const u8,",
+        "    thumb_len: u32,",
+        "    thumb_w: u16,",
+        "    thumb_h: u16,",
+        "    title: [*:0]const u8,",
+        "    author: [*:0]const u8,",
+        "};",
+        "",
     ]
-
-
-def _emit_book_arrays(
-    books: list[tuple[bytes, str, str, tuple | None]],
-) -> tuple[list[str], list[tuple]]:
-    """Emit one byte array per blob (and per thumbnail), in shelf order.
-
-    Returns ``(lines, names)``; ``names`` feeds the table below and carries the
-    symbol names just emitted, so the two cannot disagree about what exists.
-    """
-    parts: list[str] = []
-    names: list[tuple] = []
+    embed_lines = []
+    const_lines = []
+    entries = []
     for i, (data, title, author, thumb) in enumerate(books):
-        blob_name = f"k_lib_blob{i:02d}"
-        parts.append(f'/** @brief "{title}" by {author} -- {len(data)} bytes. */')
-        parts.append(emit_array(blob_name, data))
-        thumb_name, tw, th = "nullptr", 0, 0
+        blob_file = f"book{i:02d}.rabook"
+        (out_dir / blob_file).write_bytes(data)
+        embed_lines.append(f'const blob{i:02d}_raw = @embedFile("{blob_file}");')
+        const_lines.append(f"const k_lib_blob{i:02d}: [blob{i:02d}_raw.len]u8 align(4) = blob{i:02d}_raw.*;")
+        thumb_ptr, thumb_len, tw, th = "null", "0", 0, 0
         if thumb is not None:
             tbytes, tw, th = thumb
-            thumb_name = f"k_lib_thumb{i:02d}"
-            parts.append(f"/** @brief Cover thumbnail for {blob_name} ({tw}x{th} gray8). */")
-            parts.append(emit_array(thumb_name, tbytes))
-        names.append((blob_name, len(data), title, author, thumb_name, tw, th))
-        parts.append("")
-    return parts, names
-
-
-def _emit_library_table(count: int, names: list[tuple]) -> list[str]:
-    """Emit the library_book_t struct, the count enum and the shelf table.
-
-    Command-line order is shelf order, and this preserves it.
-    """
-    parts = [
-        "/** @brief One openable baked book: compressed blob + cover thumbnail + metadata. */",
-        "typedef struct {",
-        "  const uint8_t* blob;     /**< RBKC container start.           */",
-        "  uint32_t       len;      /**< Container length in bytes.      */",
-        "  const uint8_t* thumb;    /**< gray8 cover thumbnail, or NULL. */",
-        "  uint16_t       thumb_w;  /**< Thumbnail width in pixels.      */",
-        "  uint16_t       thumb_h;  /**< Thumbnail height in pixels.     */",
-        "  const char*    title;    /**< Display title.                  */",
-        "  const char*    author;   /**< Display author.                 */",
-        "} library_book_t;",
-        "",
-        "typedef enum : uint16_t {",
-        f"  k_library_count = {count}U, /**< Number of entries in k_library. */",
-        "} library_count_t;",
-        "",
-        "static const library_book_t k_library[k_library_count] = {",
-    ]
-    for blob_name, n, title, author, thumb_name, tw, th in names:
+            thumb_file = f"thumb{i:02d}.thumb"
+            (out_dir / thumb_file).write_bytes(tbytes)
+            embed_lines.append(f'const thumb{i:02d}_raw = @embedFile("{thumb_file}");')
+            const_lines.append(
+                f"const k_lib_thumb{i:02d}: [thumb{i:02d}_raw.len]u8 align(4) = thumb{i:02d}_raw.*;"
+            )
+            thumb_ptr = f"&k_lib_thumb{i:02d}"
+            thumb_len = f"@intCast(thumb{i:02d}_raw.len)"
         t = title.replace('"', '\\"')
         a = author.replace('"', '\\"')
-        parts.append(f'    {{ {blob_name}, {n}U, {thumb_name}, {tw}U, {th}U, "{t}", "{a}" }},')
-    parts.extend(["};", "// NOLINTEND(readability-magic-numbers)", ""])
-    return parts
+        entries.append(
+            "\n".join(
+                [
+                    "    .{",
+                    f"        .blob = &k_lib_blob{i:02d},",
+                    f"        .len = @intCast(blob{i:02d}_raw.len),",
+                    f"        .thumb = {thumb_ptr},",
+                    f"        .thumb_len = {thumb_len},",
+                    f"        .thumb_w = {tw},",
+                    f"        .thumb_h = {th},",
+                    f'        .title = "{t}",',
+                    f'        .author = "{a}",',
+                    "    },",
+                ]
+            )
+        )
+
+    lines.extend(embed_lines)
+    lines.append("")
+    lines.extend(const_lines)
+    lines.append("")
+    lines.append(f"pub export const k_library_count: u16 = {len(books)};")
+    lines.append("")
+    lines.append(f"pub export const k_library = [{len(books)}]LibraryBook{{")
+    lines.extend(entries)
+    lines.append("};")
+    lines.append("")
+    return "\n".join(lines)
 
 
 def main(argv: list[str]) -> int:
-    """Bake every `<path>|<title>|<author>` spec into the output header.
-
-    Title and author are passed on the command line rather than read from the
-    blob because the baked shelf shows them before any book is inflated -- the
-    metadata inside the container is not reachable without inflating it.
-
-    The `|` separator is unescaped, so a title containing a pipe splits into the
-    wrong fields and raises. Books appear in the header in command-line order,
-    and that order is the shelf order.
-
-    Args:
-        argv: Full argument vector INCLUDING the program name at index 0.
-
-    Returns:
-        0 on success, 2 on a usage error.
-
-    Raises:
-        ValueError: A spec did not split into exactly three fields.
-        OSError: A .rabook path could not be read, or the header not written.
-    """
     if len(argv) < MIN_ARGV_COUNT:
-        sys.stderr.write("usage: bake_library.py <out.h> <rabook>|<title>|<author> ...\n")
+        sys.stderr.write("usage: bake_library.py <out.zig> <rabook>|<title>|<author> ...\n")
         return 2
-    out_path = argv[1]
+    out_path = Path(argv[1])
+    out_path.parent.mkdir(parents=True, exist_ok=True)
     books = _load_books(argv[2:])
-    arrays, names = _emit_book_arrays(books)
-    parts = [*_header_preamble(), *arrays, *_emit_library_table(len(books), names)]
-    with Path(out_path).open("w") as f:
-        f.write("\n".join(parts))
+    out_path.write_text(_emit_zig(out_path.parent, books), encoding="utf-8")
     sys.stderr.write(
         f"bake_library: wrote {out_path} ({len(books)} books, "
         f"{sum(len(d) for d, _, _, _ in books)} blob bytes + thumbnails)\n"
@@ -285,4 +186,4 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv))
+    raise SystemExit(main(sys.argv))

@@ -35,3 +35,10 @@ ra8_add_app(
   DESCRIPTION "epub_stress firmware for RA8D2"
   LIBS epub reflow ra8_gfx ra8_board_ek_ra8d2
 )
+
+ra8_add_app_zig_object(
+  TARGET epub_stress.elf
+  NAME epub_stress_fixture
+  SOURCE ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/epub_stress_fixture.zig
+  DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/epub_stress.epub
+)

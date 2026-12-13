@@ -25,40 +25,40 @@ default:
 
 # Filter HIL automated test applications
 hil:
-    python3 scripts/dev/ra8_apps.py list ek_ra8d2/hw_validated/hil
+    /bin/bash -p scripts/dev/ra8_dev.sh apps list ek_ra8d2/hw_validated/hil
 
 # Filter manual interactive board demos
 manual:
-    python3 scripts/dev/ra8_apps.py list ek_ra8d2/hw_validated/manual
+    /bin/bash -p scripts/dev/ra8_dev.sh apps list ek_ra8d2/hw_validated/manual
 
 # Filter ESP32-C6 wireless co-processor applications
 c6:
-    python3 scripts/dev/ra8_apps.py list ek_ra8d2/hw_validated/c6
+    /bin/bash -p scripts/dev/ra8_dev.sh apps list ek_ra8d2/hw_validated/c6
 
 # Filter Standalone E-Reader product firmware
 stand_alone:
-    python3 scripts/dev/ra8_apps.py list board/stand_alone
+    /bin/bash -p scripts/dev/ra8_dev.sh apps list board/stand_alone
 
 # Filter RA8P1 Cortex-M85 + NPU foundation applications
 ra8p1:
-    python3 scripts/dev/ra8_apps.py list ra8p1_foundation
+    /bin/bash -p scripts/dev/ra8_dev.sh apps list ra8p1_foundation
 
 # Filter hardware validation pending applications
 pending:
-    python3 scripts/dev/ra8_apps.py list ek_ra8d2/hw_pending
+    /bin/bash -p scripts/dev/ra8_dev.sh apps list ek_ra8d2/hw_pending
 
 # Filter ESP32-C6 bring-up pending applications
 pending_c6:
-    python3 scripts/dev/ra8_apps.py list ek_ra8d2/hw_pending/c6
+    /bin/bash -p scripts/dev/ra8_dev.sh apps list ek_ra8d2/hw_pending/c6
 
 # Filter manual validation pending applications
 pending_manual:
-    python3 scripts/dev/ra8_apps.py list ek_ra8d2/hw_pending/manual
+    /bin/bash -p scripts/dev/ra8_dev.sh apps list ek_ra8d2/hw_pending/manual
 
 # Filter HIL revalidation queue applications
 revalidation:
-    python3 scripts/dev/ra8_apps.py list ek_ra8d2/hil_needs_revalidation
+    /bin/bash -p scripts/dev/ra8_dev.sh apps list ek_ra8d2/hil_needs_revalidation
 
 # Filter unsupported legacy applications
 unsupported:
-    python3 scripts/dev/ra8_apps.py list _unsupported
+    /bin/bash -p scripts/dev/ra8_dev.sh apps list _unsupported

@@ -56,8 +56,8 @@ pub const vendored_flags = [_][]const u8{ "-std=gnu11", "-D_GNU_SOURCE", "-fno-s
 /// it. No warning bar, for the same reason; c23 is the repo's host dialect,
 /// and its `bool` keyword is why ra8_ipif needs no stdbool.h shim here.
 pub const first_party_sources = [_][]const u8{
-    "port/netxduo/src/ra8_ipif.c",
-    "port/netxduo/tests/host/netx_ipif_harness.c",
+    "port/netxduo/src/ra8_ipif.zig",
+    "port/netxduo/tests/host/netx_ipif_harness.zig",
 };
 pub const first_party_flags = [_][]const u8{ "-std=c23", "-fno-sanitize=undefined" };
 
@@ -126,12 +126,58 @@ pub fn add(
     // The vendored ThreadX Linux port uses glibc pthread internals and
     // <sys/sysinfo.h>, so this host harness only targets Linux.
     if (target.result.os.tag != .linux) return;
-    const module = b.createModule(.{
+    const patched_tx_dir = patchedTxPortDir(b);
+    const root = @import("root");
+    if (!comptime @hasDecl(root, "dependencies")) return;
+    const translate_c = b.lazyImport(@This(), "translate_c") orelse return;
+    const translate_c_dep = b.lazyDependency("translate_c", .{}) orelse return;
+
+    const c_header = b.addWriteFiles().add("netxduo_host_c.h",
+        \\#include <stdio.h>
+        \\#include <stdbool.h>
+        \\#include <stdint.h>
+        \\#include "tx_api.h"
+        \\#include "nx_api.h"
+        \\#include "nxd_dhcp_client.h"
+        \\#include "ra8_ipif.h"
+        \\
+    );
+    const translator: translate_c.Translator = .init(translate_c_dep, .{
+        .c_source_file = c_header,
         .target = target,
         .optimize = optimize,
         .link_libc = true,
     });
-    module.addIncludePath(patchedTxPortDir(b));
+    translator.defineCMacro("static_assert", "_Static_assert");
+    translator.defineCMacro("alignas", "_Alignas");
+    translator.defineCMacro("alignof", "_Alignof");
+    translator.defineCMacro("nullptr", "((void*)0)");
+    translator.addIncludePath(patched_tx_dir);
+    for (include_paths) |include_path| {
+        translator.addIncludePath(pkg_path.lazy(b, include_path));
+    }
+
+    const ipif_mod = b.createModule(.{
+        .root_source_file = b.path(first_party_sources[0]),
+        .target = target,
+        .optimize = optimize,
+        .link_libc = true,
+    });
+    ipif_mod.addImport("c", translator.mod);
+    const ipif_obj = b.addObject(.{
+        .name = "ra8_ipif",
+        .root_module = ipif_mod,
+    });
+
+    const module = b.createModule(.{
+        .root_source_file = b.path(first_party_sources[1]),
+        .target = target,
+        .optimize = optimize,
+        .link_libc = true,
+    });
+    module.addImport("c", translator.mod);
+    module.addObject(ipif_obj);
+    module.addIncludePath(patched_tx_dir);
     for (include_paths) |include_path| {
         module.addIncludePath(pkg_path.lazy(b, include_path));
     }
@@ -142,10 +188,6 @@ pub fn add(
             .flags = &vendored_flags,
         });
     }
-    module.addCSourceFiles(.{
-        .files = &first_party_sources,
-        .flags = &first_party_flags,
-    });
     // The ThreadX Linux port runs the kernel on pthreads; NetX needs libm.
     module.linkSystemLibrary("pthread", .{});
     module.linkSystemLibrary("m", .{});

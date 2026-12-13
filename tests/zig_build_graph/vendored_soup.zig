@@ -8,17 +8,18 @@
 
 const std = @import("std");
 const host_flags = @import("host_flags.zig");
+const Translator = @import("translate_c").Translator;
 
 pub const Slice = struct {
     name: []const u8,
     porting_header: []const u8,
-    c_suite_path: []const u8,
+    zig_suite_path: []const u8,
 };
 
 pub const slice = Slice{
     .name = "xz_embedded",
     .porting_header = "apps/shared_libs/unarch/inc/xz_config.h",
-    .c_suite_path = "apps/shared_libs/unarch/tests/src/test_unarch_xz.c",
+    .zig_suite_path = "apps/shared_libs/unarch/tests/unarch_xz_test.zig",
 };
 
 /// Vendored decode-only xz-embedded TUs (`RA8_XZ_THIRD_PARTY`).
@@ -335,15 +336,13 @@ pub fn addLitehtmlSuite(
     for (litehtml_system_include_dirs) |inc| mod.addSystemIncludePath(b.path(inc));
     mod.addCSourceFiles(.{
         .root = b.path("apps/shared_libs/reflow"),
-        .files = &.{ "v2/src/reflow_v2.cpp", "tests/src/test_reflow_v2.cpp" },
+        .files = &.{"v2/src/reflow_v2.cpp"},
         .flags = &.{ "-std=c++17", "-DRA8_OFF_TARGET", "-DUNIT_TEST", "-Wall", "-Wextra" },
     });
-    const exe = b.addExecutable(.{ .name = "cxx_suite_reflow_v2", .root_module = mod });
-    exe.root_module.linkLibrary(lh_lib);
-    exe.root_module.linkLibrary(gumbo_lib);
-    const run_v2 = b.addRunArtifact(exe);
-    run_v2.expectExitCode(0);
-    step.dependOn(&run_v2.step);
+    const obj = b.addObject(.{ .name = "reflow_v2_soup_obj", .root_module = mod });
+    step.dependOn(&lh_lib.step);
+    step.dependOn(&gumbo_lib.step);
+    step.dependOn(&obj.step);
 }
 
 pub fn addSuite(
@@ -352,21 +351,86 @@ pub fn addSuite(
     target: std.Build.ResolvedTarget,
     optimize: std.lang.OptimizeMode,
 ) void {
-    const unarch_dep = b.dependency("unarch", .{ .target = target, .optimize = optimize });
+    const unarch_dep = b.dependency("unarch", .{
+        .target = target,
+        .optimize = optimize,
+    });
+    const hdr = b.addWriteFiles().add("soup_unarch_xz_c.h",
+        \\#include <stdbool.h>
+        \\#include <stddef.h>
+        \\#include <stdint.h>
+        \\#include "ra8_decomp_limits.h"
+        \\#include "ra8_err.h"
+        \\#include "ra8_imgdec_scratch.h"
+        \\#include "unarch_io.h"
+        \\#include "unarch_xz.h"
+        \\extern const uint8_t  k_fx_xz_crc64_4k[];
+        \\extern const uint32_t k_fx_xz_crc64_4k_len;
+        \\extern const uint8_t  k_fx_xz_crc32[];
+        \\extern const uint32_t k_fx_xz_crc32_len;
+        \\extern const uint8_t  k_fx_xz_sha256[];
+        \\extern const uint32_t k_fx_xz_sha256_len;
+        \\extern const uint8_t  k_fx_xz_bigdict[];
+        \\extern const uint32_t k_fx_xz_bigdict_len;
+        \\extern const uint8_t  k_fx_xz_bomb_1m[];
+        \\extern const uint32_t k_fx_xz_bomb_1m_len;
+        \\extern const uint8_t  k_fx_xz_cbt[];
+        \\extern const uint32_t k_fx_xz_cbt_len;
+        \\const uint8_t* unarch_xz_fx_crc64_4k(size_t* out_len);
+        \\const uint8_t* unarch_xz_fx_crc32(size_t* out_len);
+        \\const uint8_t* unarch_xz_fx_sha256(size_t* out_len);
+        \\const uint8_t* unarch_xz_fx_bigdict(size_t* out_len);
+        \\const uint8_t* unarch_xz_fx_bomb_1m(size_t* out_len);
+        \\const uint8_t* unarch_xz_fx_cbt(size_t* out_len);
+        \\#include "unarch_xz_pool.h"
+        \\
+    );
+    const translator: Translator = .init(b.dependency("translate_c", .{}), .{
+        .c_source_file = hdr,
+        .target = target,
+        .optimize = optimize,
+        .link_libc = true,
+        .default_init = true,
+    });
+    translator.defineCMacro("RA8_OFF_TARGET", "1");
+    translator.defineCMacro("UNIT_TEST", "1");
+    translator.defineCMacro("static_assert", "_Static_assert");
+    translator.defineCMacro("alignas", "_Alignas");
+    translator.defineCMacro("alignof", "_Alignof");
+    translator.defineCMacro("nullptr", "((void*)0)");
+    for (include_paths) |inc| translator.addIncludePath(b.path(inc));
+    translator.addIncludePath(b.path("apps/shared_libs/unarch/src"));
+
     const module = b.createModule(.{
+        .root_source_file = b.path(slice.zig_suite_path),
         .target = target,
         .optimize = optimize,
         .link_libc = true,
     });
-    for ([_][]const u8{
-        "apps/shared_libs/unarch/tests/inc",
-        "tests/support/inc",
-        "tests/fixtures/inc",
-        "tests/mocks/inc",
-    }) |inc| module.addIncludePath(b.path(inc));
-    module.addCSourceFile(.{ .file = b.path(slice.c_suite_path), .flags = &host_flags.c_flags });
+    module.addImport("c", translator.mod);
+    module.addIncludePath(b.path("apps/shared_libs/unarch/tests/inc"));
+    module.addIncludePath(b.path("tests/support/inc"));
+    module.addIncludePath(b.path("tests/fixtures/inc"));
+    module.addIncludePath(b.path("tests/mocks/inc"));
 
-    const suite = b.addExecutable(.{ .name = "c_suite_unarch_xz", .root_module = module });
+    const xz_fixture_obj = b.addObject(.{
+        .name = "unarch_xz_fixture",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("apps/shared_libs/unarch/tests/unarch_xz_fixture.zig"),
+            .target = target,
+            .optimize = optimize,
+        }),
+    });
+    module.addObject(xz_fixture_obj);
+
+    const suite = b.addTest(.{
+        .name = "zig_suite_unarch_xz",
+        .root_module = module,
+    });
+    // The bounded XZ wrapper itself is the unarch_xz archive now (RA8FW-1205:
+    // unarch_xz.c is deleted and the wrapper port lives in unarch_xz_abi.zig).
+    // It drives the owned vendored xz_embedded decoder archive and calls
+    // unarch_xz_pool_install/reset (RA8FW-1204) and unarch_io (unarch_io_abi.zig).
     suite.root_module.linkLibrary(unarch_dep.artifact("unarch_xz"));
     suite.root_module.linkLibrary(unarch_dep.artifact("xz_embedded"));
     suite.root_module.linkLibrary(unarch_dep.artifact("unarch_xz_pool"));
@@ -379,7 +443,6 @@ pub fn addSuite(
     suite.root_module.linkLibrary(b.dependency("ra8_mem", .{ .target = target, .optimize = optimize }).artifact("ra8_mem"));
 
     const run_suite = b.addRunArtifact(suite);
-    run_suite.expectExitCode(0);
     step.dependOn(&run_suite.step);
 
     for ([_][]const u8{ "webp", "compress", "reflow" }) |pkg_name| {

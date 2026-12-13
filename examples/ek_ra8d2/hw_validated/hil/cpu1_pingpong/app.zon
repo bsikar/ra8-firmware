@@ -1,11 +1,13 @@
 .{
     .name = "cpu1_pingpong",
     .description = "Bare-metal cpu1_pingpong firmware for RA8D2",
-    .aux_srcs = .{"src/cpu1_main.c"},
+    .aux_srcs = .{"src/cpu1_main.zig"},
     .cpu1_image = true,
     .cpu1 = .{
-        .entry_source = "src/cpu1_main.c",
-        .shared_sources = .{"libs/ra8_hal/src/ra8_ipc.c"},
+        .entry_source = "src/cpu1_main.zig",
+        .entry_language = .zig,
+        .shared_sources = .{},
+        .zig_libraries = .{"ra8_hal"},
         .linker_script = "linker_script_cpu1.ld",
     },
 }

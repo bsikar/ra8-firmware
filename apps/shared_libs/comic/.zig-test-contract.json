@@ -1,0 +1,19 @@
+{
+  "test_roots": [
+    "tests/comic_zig_test.zig"
+  ],
+  "covered_sources": [
+    "src/comic.zig",
+    "src/comic_cbr.zig",
+    "src/comic_cbt.zig",
+    "src/comic_cbz.zig",
+    "src/comic_tiles.zig",
+    "src/comic_types.zig",
+    "src/comic_wrapped.zig",
+    "src/ra8_rar.zig",
+    "src/ra8_rar5.zig",
+    "src/ra8_rar5_tables.zig",
+    "tests/comic_zig_test.zig"
+  ],
+  "minimum_tests": 5
+}

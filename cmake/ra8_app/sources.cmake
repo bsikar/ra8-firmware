@@ -143,12 +143,21 @@ macro(_ra8_app_collect_sources)
   # The board library glob below excludes /src/boot/ wholesale, so profile and
   # override files are compiled only into the apps that select them.
   set(_ra8_soc_boot_dir "${RA8_REPO_ROOT}/soc/ra8/boot")
-  if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/main.c")
-    message(FATAL_ERROR "${CMAKE_CURRENT_SOURCE_DIR} must provide src/main.c")
-  endif()
   file(GLOB _ra8_app_local CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/*.c)
-  set(_ra8_primary "${CMAKE_CURRENT_SOURCE_DIR}/src/main.c")
-  list(REMOVE_ITEM _ra8_app_local "${_ra8_primary}")
+  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/main.c")
+    set(_ra8_primary "${CMAKE_CURRENT_SOURCE_DIR}/src/main.c")
+    list(REMOVE_ITEM _ra8_app_local "${_ra8_primary}")
+  elseif(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/main.zig")
+    file(GLOB _ra8_app_zig_deps CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/*.zig)
+    _ra8_app_zig_source_object(
+      "${CMAKE_CURRENT_SOURCE_DIR}/src/main.zig"
+      "main"
+      _ra8_primary
+      "${_ra8_app_zig_deps}"
+    )
+  else()
+    message(FATAL_ERROR "${CMAKE_CURRENT_SOURCE_DIR} must provide src/main.c or src/main.zig")
+  endif()
   set(_ra8_src "${_ra8_primary}")
   foreach(
     _ra8_boot
@@ -158,16 +167,29 @@ macro(_ra8_app_collect_sources)
     nmi_exception.c
     trustzone_init.c
   )
+    string(REGEX REPLACE "\\.c$" ".zig" _ra8_boot_zig "${_ra8_boot}")
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/${_ra8_boot}")
       list(APPEND _ra8_src "${CMAKE_CURRENT_SOURCE_DIR}/src/${_ra8_boot}")
       list(REMOVE_ITEM _ra8_app_local "${CMAKE_CURRENT_SOURCE_DIR}/src/${_ra8_boot}")
+    elseif(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/${_ra8_boot_zig}")
+      _ra8_app_zig_boot_object(
+        "${CMAKE_CURRENT_SOURCE_DIR}/src"
+        "app_${_RA8_APP_NAME}"
+        "${_ra8_boot_zig}"
+        "${RA8_APP_BOOT_CACHE_MPU}"
+        "${RA8_APP_BOOT_MPU_VIA_HAL}"
+        "${RA8_APP_BOOT_CACHE_VIA_HAL}"
+        "${RA8_APP_BOOT_CGC_BEFORE_TZ}"
+        "${RA8_APP_BOOT_NS_XIP}"
+        _ra8_boot_obj
+      )
+      list(APPEND _ra8_src "${_ra8_boot_obj}")
     else()
       # A boot unit written in Zig is built as its own object for this app's
       # core and linked where the C object would be. Never through a static
       # archive: the vector table's weak alias to Default_Handler would win
       # over an archive member, and an app or board copy above must still be
       # able to replace it.
-      string(REGEX REPLACE "\\.c$" ".zig" _ra8_boot_zig "${_ra8_boot}")
       set(_ra8_profile_dir "${_ra8_board_dir}/src/boot/${_RA8_APP_BOOT_PROFILE}")
       if(_RA8_APP_BOOT_PROFILE AND EXISTS "${_ra8_profile_dir}/${_ra8_boot}")
         list(APPEND _ra8_src "${_ra8_profile_dir}/${_ra8_boot}")
@@ -360,13 +382,13 @@ macro(_ra8_app_collect_sources)
   if(_RA8_APP_NO_NSC)
     set(_ra8_lib_nsc "")
   elseif(_RA8_APP_NSC_SRCS)
-    # Compile only the named ra8_nsc sources (e.g. just ra8_nsc_cgc.c) instead
-    # of globbing all of libs/ra8_nsc/src -- lets an app pull the CGC veneers
-    # without dragging in ra8_nsc_comms/ra8_nsc_eth, which don't compile under
-    # -mcmse.
+    # NSC veneers migrated to Zig (`_ra8_app_attach_zig_nsc`); keep C list empty
+    # when the legacy .c files no longer exist.
     set(_ra8_lib_nsc "")
     foreach(_ra8_nsc_src ${_RA8_APP_NSC_SRCS})
-      list(APPEND _ra8_lib_nsc ${RA8_REPO_ROOT}/libs/ra8_nsc/src/${_ra8_nsc_src})
+      if(EXISTS "${RA8_REPO_ROOT}/libs/ra8_nsc/src/${_ra8_nsc_src}")
+        list(APPEND _ra8_lib_nsc ${RA8_REPO_ROOT}/libs/ra8_nsc/src/${_ra8_nsc_src})
+      endif()
     endforeach()
   else()
     file(GLOB_RECURSE _ra8_lib_nsc CONFIGURE_DEPENDS ${RA8_REPO_ROOT}/libs/ra8_nsc/src/*.c)
@@ -396,6 +418,10 @@ macro(_ra8_app_collect_sources)
   set(_ra8_lib_extra_off_target "")
   # Migrated (Zig) libraries, as "<lib>|<path>" entries.
   set(_ra8_lib_zig "")
+  if(RA8_APP_EXTRA_ZIG_LIBS)
+    list(APPEND _ra8_lib_zig ${RA8_APP_EXTRA_ZIG_LIBS})
+    unset(RA8_APP_EXTRA_ZIG_LIBS)
+  endif()
   # The board layer's archive, decided where the board is globbed above.
   if(_ra8_board_zig_entry)
     list(APPEND _ra8_lib_zig "${_ra8_board_zig_entry}")
@@ -467,6 +493,8 @@ macro(_ra8_app_collect_sources)
       set(_ra8_lib_path "${RA8_REPO_ROOT}/libs/${_ra8_lib}")
     elseif(EXISTS "${RA8_REPO_ROOT}/apps/shared_libs/${_ra8_lib}")
       set(_ra8_lib_path "${RA8_REPO_ROOT}/apps/shared_libs/${_ra8_lib}")
+    elseif(_ra8_lib STREQUAL "ra8_nimble_c6link")
+      set(_ra8_lib_path "${RA8_REPO_ROOT}/port/nimble")
     else()
       set(_ra8_lib_path "")
     endif()

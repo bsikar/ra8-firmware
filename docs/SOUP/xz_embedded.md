@@ -113,4 +113,6 @@ None. The vendored tree is unmodified (byte-identical to upstream commit
 - Integrity sentence corrected: 2026-08-04. It cited a transcribed
   aggregate hash "recorded in `sbom_registry.py`" -- a field since removed,
   and a value no gate parsed.
+- SOUP reduction evaluation against Zig 0.17.0 `std.compress.xz`:
+  2026-12-12 (retain on Zig 0.17.0; see [xz_embedded-evaluation.md](xz_embedded-evaluation.md))
 - Expected re-review by: 2027-07-16

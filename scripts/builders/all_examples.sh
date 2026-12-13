@@ -88,48 +88,32 @@ if ((selected_mode)); then
     [[ "$selected_app" == *"::ereader_shelf" ]] && need_shelf=1
   done
 fi
-shelf_lib="examples/ek_ra8d2/hil_needs_revalidation/ereader_shelf/inc/library.h"
+shelf_lib="examples/ek_ra8d2/hil_needs_revalidation/ereader_shelf/fixtures/library_data.zig"
 if ((need_shelf)) && [ ! -f "$shelf_lib" ]; then
   echo "build_all: emitting a 0-book stub $shelf_lib (run 'just tools::books' for the full library)"
+  mkdir -p "$(dirname "$shelf_lib")"
   cat >"$shelf_lib" <<'STUB'
-/**
- * @file library.h
- * @generated build_all_examples.sh stub -- do not edit by hand.
- * @brief Stub baked book library (0 books) emitted by build_all_examples.sh.
- * @details ereader_shelf includes this generated header. The real version
- *          (full .rabook blobs + pre-decoded cover thumbnails) is produced by
- *          tools/epub_compile/src/bake_library.py via `just tools::books`. This
- *          0-book stub lets the
- *          app compile for the cross-build when the Git-LFS .epub sources and
- *          the book-compile tooling are unavailable; it loads books from the SD
- *          card at runtime instead.
- * @since Version 1.0.0
- */
-#pragma once
-
-#include <stdint.h>
-
-/** @brief One openable baked book: compressed blob + cover thumbnail + metadata. */
-typedef struct {
-  const uint8_t* blob;    /**< RBKZ container start.            */
-  uint32_t       len;     /**< Container length in bytes.       */
-  const uint8_t* thumb;   /**< gray8 cover thumbnail, or NULL.  */
-  uint16_t       thumb_w; /**< Thumbnail width in pixels.       */
-  uint16_t       thumb_h; /**< Thumbnail height in pixels.      */
-  const char*    title;   /**< Display title.                   */
-  const char*    author;  /**< Display author.                  */
-} library_book_t;
-
-/** @brief Number of baked books: one empty placeholder in this compile stub. */
-typedef enum : uint16_t {
-  k_library_count = 1U, /**< Number of entries in k_library. */
-} library_count_t;
-
-/** @brief Baked book table; a single empty placeholder (cross-build is
- *         compile-only, so the null blob is never opened at runtime). */
-static const library_book_t k_library[k_library_count] = {
-    {nullptr, 0U, nullptr, 0U, 0U, "", ""},
+pub const LibraryBook = extern struct {
+    blob: ?[*]const u8,
+    len: u32,
+    thumb: ?[*]const u8,
+    thumb_len: u32,
+    thumb_w: u16,
+    thumb_h: u16,
+    title: [*:0]const u8,
+    author: [*:0]const u8,
 };
+pub export const k_library_count: u16 = 0;
+pub export const k_library = [1]LibraryBook{.{
+    .blob = null,
+    .len = 0,
+    .thumb = null,
+    .thumb_len = 0,
+    .thumb_w = 0,
+    .thumb_h = 0,
+    .title = "",
+    .author = "",
+}};
 STUB
 fi
 

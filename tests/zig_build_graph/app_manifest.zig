@@ -186,12 +186,19 @@ pub fn discover(b: *std.Build) []const DiscoveredApp {
                 "ra8: invalid manifest {s}: {s}",
                 .{ manifest_path, @errorName(err) },
             );
+            var cross_app = toCrossApp(b.allocator, app_dir, manifest);
+            if (cross_app.zig_main == null and
+                src_tree.exists(b, b.fmt("{s}/src/main.zig", .{app_dir})) and
+                !src_tree.exists(b, b.fmt("{s}/src/main.c", .{app_dir})))
+            {
+                cross_app.zig_main = "src/main.zig";
+            }
             out.append(b.allocator, .{
                 .dir = app_dir,
                 .manifest_path = manifest_path,
                 .raw_text = text,
                 .manifest = manifest,
-                .cross_app = toCrossApp(b.allocator, app_dir, manifest),
+                .cross_app = cross_app,
             }) catch @panic("OOM");
         }
     }

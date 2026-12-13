@@ -601,11 +601,6 @@
       ],
       "contract_tests": [
         {
-          "language": "c",
-          "path": "tests/misc/src/test_ra8_app.c",
-          "registration": "tests/cmake/unit_tests.cmake"
-        },
-        {
           "language": "zig",
           "path": "libs/ra8_app/tests/abi_test.zig",
           "registration": "libs/ra8_app/.zig-test-contract.json"
@@ -932,11 +927,6 @@
       ],
       "contract_tests": [
         {
-          "language": "c",
-          "path": "tests/hal/src/test_ra8_wdt_supervisor.c",
-          "registration": "tests/cmake/unit_tests.cmake"
-        },
-        {
           "language": "zig",
           "path": "libs/ra8_wdt_supervisor/tests/abi_test.zig",
           "registration": "libs/ra8_wdt_supervisor/.zig-test-contract.json"
@@ -1023,11 +1013,6 @@
       ],
       "contract_tests": [
         {
-          "language": "c",
-          "path": "tests/misc/src/test_ra8_mpu.c",
-          "registration": "tests/cmake/unit_tests.cmake"
-        },
-        {
           "language": "zig",
           "path": "libs/ra8_mpu/tests/abi_test.zig",
           "registration": "libs/ra8_mpu/.zig-test-contract.json"
@@ -1096,11 +1081,6 @@
         "libs/ra8_core/inc"
       ],
       "contract_tests": [
-        {
-          "language": "c",
-          "path": "tests/net/src/test_ra8_net_pal.c",
-          "registration": "tests/cmake/unit_tests.cmake"
-        },
         {
           "language": "zig",
           "path": "libs/ra8_net_pal/tests/abi_test.zig",
@@ -1179,11 +1159,6 @@
         "libs/ra8_core/inc"
       ],
       "contract_tests": [
-        {
-          "language": "c",
-          "path": "tests/misc/src/test_ra8_lsm6dso.c",
-          "registration": "tests/cmake/unit_tests.cmake"
-        },
         {
           "language": "zig",
           "path": "libs/ra8_lsm6dso/tests/abi_test.zig",
@@ -1277,17 +1252,6 @@
         "libs/ra8_hal/inc"
       ],
       "contract_tests": [
-        {
-          "language": "c",
-          "path": "tests/usb/src/test_ra8_usb_pal.c",
-          "registration": "tests/cmake/unit_tests.cmake"
-        },
-        {
-          "language": "c",
-          "path": "tests/usb/src/test_ra8_usb_pal_event_map.c",
-          "symbol_evidence": "libs/ra8_usb_pal/src/ra8_usb_pal_abi.zig",
-          "registration": "tests/cmake/unit_tests.cmake"
-        },
         {
           "language": "zig",
           "path": "libs/ra8_usb_pal/tests/abi_test.zig",
@@ -1584,11 +1548,6 @@
       "contract_tests": [
         {
           "language": "c",
-          "path": "tests/misc/src/test_ra8_audio.c",
-          "registration": "tests/cmake/unit_tests.cmake"
-        },
-        {
-          "language": "c",
           "path": "tests/hal/src/test_ra8_pdm.c",
           "registration": "tests/cmake/unit_tests.cmake"
         },
@@ -1690,16 +1649,6 @@
       ],
       "contract_tests": [
         {
-          "language": "c",
-          "path": "tests/wireless/src/test_ra8_modem_at.c",
-          "registration": "tests/cmake/unit_tests.cmake"
-        },
-        {
-          "language": "c",
-          "path": "tests/wireless/src/test_ra8_modem_at_mcdc.c",
-          "registration": "tests/cmake/unit_tests.cmake"
-        },
-        {
           "language": "zig",
           "path": "libs/ra8_modem_at/tests/abi_test.zig",
           "registration": "libs/ra8_modem_at/.zig-test-contract.json"
@@ -1763,11 +1712,6 @@
         "libs/ra8_core/inc"
       ],
       "contract_tests": [
-        {
-          "language": "c",
-          "path": "tests/wireless/src/test_ra8_wifi.c",
-          "registration": "tests/cmake/unit_tests.cmake"
-        },
         {
           "language": "c",
           "path": "tests/wireless/src/test_ra8_wifi_c6link.c",
@@ -1912,11 +1856,6 @@
         "libs/ra8_core/inc"
       ],
       "contract_tests": [
-        {
-          "language": "c",
-          "path": "tests/graphics/src/test_ra8_ov5640.c",
-          "registration": "tests/cmake/unit_tests.cmake"
-        },
         {
           "language": "zig",
           "path": "libs/ra8_ov5640/tests/abi_test.zig",
@@ -2126,16 +2065,6 @@
         "libs/ra8_core/inc"
       ],
       "contract_tests": [
-        {
-          "language": "c",
-          "path": "tests/misc/src/test_ra8_camera_contract.c",
-          "registration": "tests/cmake/unit_tests.cmake"
-        },
-        {
-          "language": "c",
-          "path": "tests/misc/src/test_ra8_camera_source_memory.c",
-          "registration": "tests/cmake/unit_tests.cmake"
-        },
         {
           "language": "c",
           "path": "tests/misc/src/test_ra8_camera.c",
@@ -2500,21 +2429,6 @@
       ],
       "contract_tests": [
         {
-          "language": "c",
-          "path": "tests/storage/src/test_ra8_ftl.c",
-          "registration": "tests/cmake/unit_tests.cmake"
-        },
-        {
-          "language": "c",
-          "path": "tests/storage/src/test_ra8_ftl_cov.c",
-          "registration": "tests/cmake/unit_tests.cmake"
-        },
-        {
-          "language": "c",
-          "path": "tests/storage/src/test_ra8_ftl_persist.c",
-          "registration": "tests/cmake/unit_tests.cmake"
-        },
-        {
           "language": "zig",
           "path": "libs/ra8_ftl/tests/abi_test.zig",
           "registration": "libs/ra8_ftl/.zig-test-contract.json"
@@ -2661,11 +2575,6 @@
         {
           "language": "c",
           "path": "tests/storage/src/test_ra8_sdmmc_spi_write.c",
-          "registration": "tests/cmake/unit_tests.cmake"
-        },
-        {
-          "language": "c",
-          "path": "tests/storage/src/test_ra8_sdmmc_spi_cov.c",
           "registration": "tests/cmake/unit_tests.cmake"
         },
         {
@@ -2899,16 +2808,6 @@
         {
           "language": "c",
           "path": "tests/graphics/src/test_ra8_display_pal.c",
-          "registration": "tests/cmake/unit_tests.cmake"
-        },
-        {
-          "language": "c",
-          "path": "tests/graphics/src/test_ra8_display_pal_policy.c",
-          "registration": "tests/cmake/unit_tests.cmake"
-        },
-        {
-          "language": "c",
-          "path": "tests/graphics/src/test_ra8_display_pal_backlight.c",
           "registration": "tests/cmake/unit_tests.cmake"
         },
         {
@@ -3146,24 +3045,6 @@
       ],
       "contract_tests": [
         {
-          "language": "c",
-          "path": "tests/misc/src/test_ra8_ota.c",
-          "symbol_evidence": "libs/ra8_ota/src/ra8_ota_abi.zig",
-          "registration": "tests/cmake/unit_tests.cmake"
-        },
-        {
-          "language": "c",
-          "path": "tests/misc/src/test_ra8_ota_cov.c",
-          "symbol_evidence": "libs/ra8_ota/src/ra8_ota_abi.zig",
-          "registration": "tests/cmake/unit_tests.cmake"
-        },
-        {
-          "language": "c",
-          "path": "tests/misc/src/test_ra8_ota_parse_cov.c",
-          "symbol_evidence": "libs/ra8_ota/src/ra8_ota_abi.zig",
-          "registration": "tests/cmake/unit_tests.cmake"
-        },
-        {
           "language": "zig",
           "path": "libs/ra8_ota/tests/abi_test.zig",
           "symbol_evidence": "libs/ra8_ota/src/ra8_ota_abi.zig",
@@ -3396,30 +3277,6 @@
         "libs/ra8_core/inc"
       ],
       "contract_tests": [
-        {
-          "language": "c",
-          "path": "tests/graphics/src/test_ra8_gfx.c",
-          "symbol_evidence": "libs/ra8_gfx/src/ra8_gfx_abi.zig",
-          "registration": "tests/cmake/unit_tests.cmake"
-        },
-        {
-          "language": "c",
-          "path": "tests/graphics/src/test_ra8_gfx_text.c",
-          "symbol_evidence": "libs/ra8_gfx/src/ra8_gfx_abi.zig",
-          "registration": "tests/cmake/unit_tests.cmake"
-        },
-        {
-          "language": "c",
-          "path": "tests/graphics/src/test_ra8_gfx_text_cov.c",
-          "symbol_evidence": "libs/ra8_gfx/src/ra8_gfx_abi.zig",
-          "registration": "tests/cmake/unit_tests.cmake"
-        },
-        {
-          "language": "c",
-          "path": "tests/graphics/src/test_ra8_gfx_surface.c",
-          "symbol_evidence": "libs/ra8_gfx/src/ra8_gfx_abi.zig",
-          "registration": "tests/cmake/unit_tests.cmake"
-        },
         {
           "language": "c",
           "path": "tests/graphics/src/test_ra8_gfx_tone.c",
@@ -4013,30 +3870,6 @@
       ],
       "contract_tests": [
         {
-          "language": "c",
-          "path": "tests/support/c/test_ra8_translate.c",
-          "symbol_evidence": "libs/ra8_translate/src/ra8_translate_abi.zig",
-          "registration": "build.zig"
-        },
-        {
-          "language": "c",
-          "path": "tests/support/c/test_ra8_translate_ctc.c",
-          "symbol_evidence": "libs/ra8_translate/src/ctc_decode_abi.zig",
-          "registration": "build.zig"
-        },
-        {
-          "language": "c",
-          "path": "tests/support/c/test_ra8_translate_detector.c",
-          "symbol_evidence": "libs/ra8_translate/src/detector_post_abi.zig",
-          "registration": "build.zig"
-        },
-        {
-          "language": "c",
-          "path": "tests/support/c/test_ra8_translate_marian.c",
-          "symbol_evidence": "libs/ra8_translate/src/marian_abi.zig",
-          "registration": "build.zig"
-        },
-        {
           "language": "zig",
           "path": "libs/ra8_translate/tests/abi_test.zig",
           "symbol_evidence": "libs/ra8_translate/src/ra8_translate_abi.zig",
@@ -4069,6 +3902,12 @@
         {
           "language": "zig",
           "path": "libs/ra8_translate/tests/marian_batch_test.zig",
+          "symbol_evidence": "libs/ra8_translate/src/marian_abi.zig",
+          "registration": "libs/ra8_translate/.zig-test-contract.json"
+        },
+        {
+          "language": "zig",
+          "path": "libs/ra8_translate/tests/marian_abi_test.zig",
           "symbol_evidence": "libs/ra8_translate/src/marian_abi.zig",
           "registration": "libs/ra8_translate/.zig-test-contract.json"
         }

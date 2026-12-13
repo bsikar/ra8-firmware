@@ -10,6 +10,7 @@ const Fake = struct {
     regs: std.AutoHashMap(usize, u8),
     log: [32]struct { a: usize, v: u8 } = undefined,
     n: usize = 0,
+    waits: u32 = 0,
 
     fn init() Fake {
         return .{ .regs = std.AutoHashMap(usize, u8).init(std.testing.allocator) };
@@ -24,6 +25,9 @@ const Fake = struct {
         self.regs.put(a, v) catch unreachable;
         self.log[self.n] = .{ .a = a, .v = v };
         self.n += 1;
+    }
+    pub fn waitStabilize(self: *Fake) void {
+        self.waits += 1;
     }
 };
 
@@ -76,16 +80,19 @@ test "reserved bits: bit3 on m, bit6 on n" {
     try std.testing.expectEqual(@as(u8, 0x40), lvd.withReserved(lvd.map[3], 0));
 }
 
-test "init sequence on PVD1 matches the C order" {
+test "init sequence on PVD1 keeps DFDIS set and waits td(E-A) before CMPE" {
     var f = Fake.init();
     defer f.deinit();
     const m = lvd.map[0];
+    try f.regs.put(m.cmpcr, 0x0B);
+    try f.regs.put(m.sr, 0x03);
     lvd.programCmpcr(&f, m, cfg());
+    try std.testing.expectEqual(@as(u32, 1), f.waits);
     lvd.programCr0Chain(&f, m, cfg());
     const want = [_]struct { a: usize, v: u8 }{
-        .{ .a = m.cr0, .v = 0x08 }, .{ .a = m.cmpcr, .v = 0 },    .{ .a = m.cmpcr, .v = 0x07 },
+        .{ .a = m.cr0, .v = 0x0A }, .{ .a = m.cmpcr, .v = 0x0B }, .{ .a = m.cmpcr, .v = 0x07 },
         .{ .a = m.fcr, .v = 0 },    .{ .a = m.cmpcr, .v = 0x87 }, .{ .a = m.cr0, .v = 0x6A },
-        .{ .a = m.cr0, .v = 0x68 }, .{ .a = m.cr1, .v = 0x05 },   .{ .a = m.sr, .v = 0 },
+        .{ .a = m.cr0, .v = 0x68 }, .{ .a = m.cr1, .v = 0x05 },   .{ .a = m.sr, .v = 0x02 },
         .{ .a = m.cr0, .v = 0x69 }, .{ .a = m.cr0, .v = 0x6D },
     };
     try std.testing.expectEqual(want.len, f.n);
@@ -128,8 +135,10 @@ test "threshold keeps pvde, edge and kind keep other cr1 bits" {
     const m = lvd.map[0];
     try f.regs.put(m.cmpcr, 0x87);
     lvd.setThreshold(&f, m, 0x0F);
-    try std.testing.expectEqual(@as(u8, 0), f.log[0].v);
+    try std.testing.expectEqual(@as(u8, 0x07), f.log[0].v);
+    try std.testing.expectEqual(@as(u8, 0x0F), f.log[1].v);
     try std.testing.expectEqual(@as(u8, 0x8F), f.read8(m.cmpcr));
+    try std.testing.expectEqual(@as(u32, 1), f.waits);
     try f.regs.put(m.cr1, 0x05);
     lvd.setEdge(&f, m, 2);
     try std.testing.expectEqual(@as(u8, 0x06), f.read8(m.cr1));

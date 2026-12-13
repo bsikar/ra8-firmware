@@ -4,6 +4,10 @@
     .fingerprint = 0xef2bb2f04b84c02,
     .minimum_zig_version = "0.17.0",
     .dependencies = .{
+        .translate_c = .{
+            .url = "git+https://codeberg.org/ziglang/translate-c#875969d3493e245e01bf5d7860f792d8f3eb9ef5",
+            .hash = "translate_c-0.0.0-Q_BUWoFOBwAhz77Zd15HCVuhTKzdUKc94kezmCeJ7IC_",
+        },
         .ra8_zig_build = .{ .path = "../../tools/zig_build" },
         .ra8_fmt = .{ .path = "../../libs/ra8_fmt" },
         .webp = .{ .path = "../../apps/shared_libs/webp" },

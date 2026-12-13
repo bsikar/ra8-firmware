@@ -1358,7 +1358,7 @@
         },
         {
           "name": "ra8:note1",
-          "value": "Also bundled: libs/ra8_fonts/literata_latin1.ttf and the baked libs/ra8_fonts/literata_latin1.h (Latin-1 subset). Same provenance."
+          "value": "Also bundled: libs/ra8_fonts/literata_latin1.ttf and the baked libs/ra8_fonts/literata_latin1.zig (Latin-1 subset). Same provenance."
         },
         {
           "name": "ra8:note2",

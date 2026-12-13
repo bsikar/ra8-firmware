@@ -60,3 +60,10 @@ if(TARGET ereader_manga.elf)
     -Wl,--undefined=ra8_io_i2c_bus_as_ops
   )
 endif()
+
+ra8_add_app_zig_object(
+  TARGET ereader_manga.elf
+  NAME mg_page_fixture
+  SOURCE ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/mg_page_fixture.zig
+  DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/mg_page.png
+)

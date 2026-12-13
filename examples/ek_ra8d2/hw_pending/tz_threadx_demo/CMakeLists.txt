@@ -29,7 +29,7 @@ include("${RA8_REPO_ROOT}/cmake/ra8_add_app.cmake")
 ra8_add_app(
   NAME tz_threadx_demo BOOT_PROFILE ns_usb_handoff
   STACK_BYTES 2200
-  DESCRIPTION "TrustZone ThreadX Demo (Secure side)" AUX_SRCS src/ns_main.c
+  DESCRIPTION "TrustZone ThreadX Demo (Secure side)" AUX_SRCS src/ns_main.zig
   LIBS ra8_mpu ra8_tz_secure_boot MRAM_LENGTH 512K
 )
 
@@ -78,7 +78,7 @@ ra8_add_ns_image(
   MERGED_HEX
   tz_threadx_demo.hex
   SOURCES
-  ${CMAKE_CURRENT_SOURCE_DIR}/src/ns_main.c
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/ns_main.zig
   DEFINES
   RA8_TRUSTZONE_ENABLE
   RA8_PERIPH_NS_ALIAS

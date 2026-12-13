@@ -1,14 +1,33 @@
 {
   "test_roots": [
     "tests/appimg_verify_test.zig",
-    "tests/appimg_pubkey_test.zig"
+    "tests/appimg_pubkey_test.zig",
+    "tests/cmse_test.zig"
   ],
   "covered_sources": [
+    "src/internal/abi.zig",
+    "src/internal/cmse.zig",
     "src/ra8_nsc_appimg_pubkey.zig",
     "src/ra8_nsc_appimg_verify.zig",
     "src/ra8_nsc_appimg_verify_veneer.zig",
+    "src/ra8_nsc_cgc.zig",
+    "src/ra8_nsc_comms.zig",
+    "src/ra8_nsc_drw.zig",
+    "src/ra8_nsc_dualcore.zig",
+    "src/ra8_nsc_eth.zig",
+    "src/ra8_nsc_io.zig",
+    "src/ra8_nsc_key_vault.zig",
+    "src/ra8_nsc_log.zig",
+    "src/ra8_nsc_lpm.zig",
+    "src/ra8_nsc_ota.zig",
+    "src/ra8_nsc_panel.zig",
+    "src/ra8_nsc_periph_init.zig",
+    "src/ra8_nsc_wdt.zig",
+    "src/ra8_nsc_xspi.zig",
+    "src/root.zig",
     "tests/appimg_pubkey_test.zig",
-    "tests/appimg_verify_test.zig"
+    "tests/appimg_verify_test.zig",
+    "tests/cmse_test.zig"
   ],
   "standalone_source_args": {
     "src/ra8_nsc_appimg_verify_veneer.zig": [
@@ -18,5 +37,5 @@
       "-mcpu=cortex_m85"
     ]
   },
-  "minimum_tests": 6
+  "minimum_tests": 10
 }

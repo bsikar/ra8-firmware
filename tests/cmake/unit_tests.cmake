@@ -169,9 +169,11 @@ function(ra8_add_test name src_file)
     list(APPEND _ra8_test_include_dirs ${FW_ROOT}/tools/mkbookimg/inc)
   elseif(name STREQUAL "test_ereader_pageturn")
     list(APPEND _ra8_test_include_dirs ${FW_ROOT}/examples/ek_ra8d2/hw_validated/hil/ereader_ui/inc)
-  elseif(name STREQUAL "test_ereader_panel"
-         OR name STREQUAL "test_ereader_lowpower"
-         OR name STREQUAL "test_ereader_render_accel")
+  elseif(
+    name STREQUAL "test_ereader_panel"
+    OR name STREQUAL "test_ereader_lowpower"
+    OR name STREQUAL "test_ereader_render_accel"
+  )
     list(APPEND _ra8_test_include_dirs ${FW_ROOT}/apps/board/stand_alone/ereader/inc)
   elseif(name STREQUAL "test_ra8_shelf_classify" OR name STREQUAL "test_app_ereader_shelf_comic")
     list(APPEND _ra8_test_include_dirs
@@ -194,9 +196,7 @@ function(ra8_add_test name src_file)
   elseif(name STREQUAL "test_ra8p1_ereader_budget")
     list(APPEND _ra8_test_include_dirs ${FW_ROOT}/libs/ra8_board_ra8p1/inc)
   elseif(name STREQUAL "test_ra8_usb_role_flip")
-    list(APPEND _ra8_test_include_dirs ${FW_ROOT}/examples/ek_ra8d2/hw_pending/usb_role_flip/inc
-         ${FW_ROOT}/examples/ek_ra8d2/hw_pending/usb_role_flip/src
-    )
+    list(APPEND _ra8_test_include_dirs ${FW_ROOT}/examples/ek_ra8d2/hw_pending/usb_role_flip/inc)
   endif()
 
   if(NOT RA8_TEST_CONSOLIDATE OR name IN_LIST RA8_STANDALONE_TESTS)
@@ -233,7 +233,7 @@ function(ra8_add_test name src_file)
     set_property(GLOBAL PROPERTY "RA8_TEST_SRC_${name}" "${src_file}")
     set_property(
       GLOBAL PROPERTY "RA8_TEST_INCS_${name}"
-      "${_ra8_test_include_dirs};${RA8_UNIT_TEST_COMMON_INCLUDE_DIRS}"
+                      "${_ra8_test_include_dirs};${RA8_UNIT_TEST_COMMON_INCLUDE_DIRS}"
     )
     if(name STREQUAL "test_ra8_devcfg")
       ra8_test_add_link_libs(${name} ra8_zig::ra8_devcfg)
@@ -242,15 +242,6 @@ function(ra8_add_test name src_file)
   endif()
 endfunction()
 
-# The public C ABI consumer is registered explicitly for the Zig ABI policy
-# inventory. The later auto-glob sees the same source but skips its existing
-# target, so this remains one CTest case.
-ra8_add_test(test_ra8_net_pal ${CMAKE_CURRENT_SOURCE_DIR}/net/src/test_ra8_net_pal.c)
-
-# Keep the LSM6DSO C ABI consumer registration literal for ABI-policy checks;
-# the later auto-glob skips this already-declared target.
-ra8_add_test(test_ra8_lsm6dso ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_ra8_lsm6dso.c)
-
 # Auto-discover every test_*.c file in each category's src/ directory and register it
 # via ra8_add_test(). The keyboard ABI consumer is security/src/test_ra8_keyboard.c.
 # Dropping a new test_foo.c file is enough -- no
@@ -258,17 +249,6 @@ ra8_add_test(test_ra8_lsm6dso ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_ra8_lsm6
 # on the next build if the directory contents changed.)
 # ABI contract test registration: test_ra8_ota_parse_cov.c is included by this glob.
 file(GLOB RA8_TEST_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*/src/test_*.c)
-
-# v1's test_reflow.c and its split sibling test_reflow_api_mcdc.c
-# assert on glyph-array internals that v2 deliberately does not populate
-# (shared fixture: apps/shared_libs/reflow/tests/inc/reflow_v1_test_util.h); drop them under
-# v2 and add the C++ v2 test below in their place.
-if(REFLOW_USE_LITEHTML)
-  list(REMOVE_ITEM RA8_TEST_SOURCES ${FW_ROOT}/apps/shared_libs/reflow/tests/src/test_reflow.c)
-  list(REMOVE_ITEM RA8_TEST_SOURCES
-       ${FW_ROOT}/apps/shared_libs/reflow/tests/src/test_reflow_api_mcdc.c
-  )
-endif()
 
 # test_coverage_compile_all.c is the coverage aggregator: a single
 # no-op TU whose only purpose is to force every first-party source
@@ -316,7 +296,6 @@ list(REMOVE_ITEM RA8_TEST_SOURCES
 # (ra8_freestanding_mem.c, ra8_freestanding_str.c, ra8_freestanding_math.c) with
 # RA8_TEST_FREESTANDING so calls demonstrably execute project implementations
 # rather than host libc. Registered by hand below with direct sources.
-list(REMOVE_ITEM RA8_TEST_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/core/src/test_ra8_freestanding.c)
 
 # test_ra8_rand_stub.c tests the freestanding rand()/srand() override, now Zig,
 # and it reaches the unit under test through bare rand()/srand() calls.
@@ -326,7 +305,6 @@ list(REMOVE_ITEM RA8_TEST_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/core/src/test_ra8_
 # the file while testing nothing of ours, so the suite follows
 # test_ra8_freestanding instead: registered by hand below against the ra8_
 # prefixed archive, with RA8_TEST_FREESTANDING rewriting its call sites.
-list(REMOVE_ITEM RA8_TEST_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/core/src/test_ra8_rand_stub.c)
 
 # test_cache_store_demo.c compiles the ra8_cache_store_demo example
 # core + RAM NOR driver from examples/ plus the vendored LevelX NOR sources with
@@ -364,30 +342,22 @@ list(REMOVE_ITEM RA8_TEST_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_ra8_
 # generated codec + the protobuf-c runtime compiled alongside them and the
 # esp-hosted include path, neither of which ra8_core_hal carries, so both are
 # registered by hand in tests_c6link.cmake rather than through the auto-glob.
-list(REMOVE_ITEM RA8_TEST_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/wireless/src/test_ra8_c6link.c)
 list(REMOVE_ITEM RA8_TEST_SOURCES
      ${CMAKE_CURRENT_SOURCE_DIR}/wireless/src/test_ra8_c6link_session.c
 )
 list(REMOVE_ITEM RA8_TEST_SOURCES
      ${CMAKE_CURRENT_SOURCE_DIR}/wireless/src/test_ra8_c6link_transport.c
 )
-list(REMOVE_ITEM RA8_TEST_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/wireless/src/test_ra8_c6link_wire.c)
-list(REMOVE_ITEM RA8_TEST_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/wireless/src/test_ra8_ble_c6link.c)
-list(REMOVE_ITEM RA8_TEST_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/wireless/src/test_app_c6_ble_hci.c)
-list(REMOVE_ITEM RA8_TEST_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/wireless/src/test_app_c6_ble_nimble.c)
-list(REMOVE_ITEM RA8_TEST_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/wireless/src/nimble_npl_host.c)
 
 # test_ra8_wifi_c6link.c drives the ESP32-C6 ra8_wifi backend, which -- like the
 # c6link tests above -- links libs/ra8_c6link + the vendored codec against the
 # co-processor model, none of which ra8_core_hal carries. It is registered by
 # hand in tests_wifi.cmake. (The pure facade test, test_ra8_wifi.c, stays in the
 # auto-glob: it needs only ra8_core_hal and its own mock backend.)
-list(REMOVE_ITEM RA8_TEST_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/wireless/src/test_ra8_wifi_c6link.c)
 
 # test_app_wifi_hal_join.c drives the wifi_hal_join example's core on the host.
 # It compiles the example's src/wifi_hal_core.c and adds the example include
 # dir, so it is registered by hand in tests_wifi.cmake rather than the auto-glob.
-list(REMOVE_ITEM RA8_TEST_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/mocks/src/test_app_wifi_hal_join.c)
 
 # Fixture tests speak custom C ABI boundaries with Zig/Rust libraries and are
 # registered explicitly in tests_zig_abi.cmake and rust_abi_contract.cmake.
@@ -438,38 +408,31 @@ endforeach()
 # registered as ra8_zig::ra8_board_ra8p1_prefixed in zig_libraries.cmake. Same
 # mechanism ra8_zig::ra8_core_freestanding_prefixed already uses, and the same
 # test_* spellings the defines produced, so the suite's calls are unchanged.
-target_link_libraries(test_ra8_board_ra8p1_cov PRIVATE ra8_zig::ra8_board_ra8p1_prefixed)
-target_include_directories(test_ra8_board_ra8p1_cov PRIVATE ${FW_ROOT}/libs/ra8_board_ra8p1/inc)
-target_link_options(
-  test_ra8_board_ra8p1_cov
-  PRIVATE
-  -Wl,--wrap=ra8_cgc_get_clock_hz
-  -Wl,--wrap=ra8_gpio_output_init
-  -Wl,--wrap=ra8_gpio_input_init
-  -Wl,--wrap=ra8_gpio_write
-  -Wl,--wrap=ra8_gpio_toggle
-  -Wl,--wrap=ra8_gpio_read
-  -Wl,--wrap=ra8_icu_configure_irq_pin
-  -Wl,--wrap=ra8_isr_register
-  -Wl,--wrap=ra8_pfs_route_peripheral
-  -Wl,--wrap=ra8_sci_init
-  -Wl,--wrap=ra8_sci_write_polling
-  -Wl,--wrap=ra8_sci_getc_polling
-  -Wl,--wrap=ra8_sci_flush
-)
+if(TARGET test_ra8_board_ra8p1_cov)
+  target_link_libraries(test_ra8_board_ra8p1_cov PRIVATE ra8_zig::ra8_board_ra8p1_prefixed)
+  target_include_directories(test_ra8_board_ra8p1_cov PRIVATE ${FW_ROOT}/libs/ra8_board_ra8p1/inc)
+  target_link_options(
+    test_ra8_board_ra8p1_cov
+    PRIVATE
+    -Wl,--wrap=ra8_cgc_get_clock_hz
+    -Wl,--wrap=ra8_gpio_output_init
+    -Wl,--wrap=ra8_gpio_input_init
+    -Wl,--wrap=ra8_gpio_write
+    -Wl,--wrap=ra8_gpio_toggle
+    -Wl,--wrap=ra8_gpio_read
+    -Wl,--wrap=ra8_icu_configure_irq_pin
+    -Wl,--wrap=ra8_isr_register
+    -Wl,--wrap=ra8_pfs_route_peripheral
+    -Wl,--wrap=ra8_sci_init
+    -Wl,--wrap=ra8_sci_write_polling
+    -Wl,--wrap=ra8_sci_getc_polling
+    -Wl,--wrap=ra8_sci_flush
+  )
+endif()
 
-# The reusable EK-RA8D2 network-provision parser lives beside the examples
-# rather than under apps/shared_libs, so it is outside APP_TEST_SOURCES. Build
-# the production translation unit into its focused host test explicitly; the
-# standard ra8_add_test profile supplies ra8_core_hal and the host warnings.
-ra8_add_test(
-  test_ra8_net_provision
-  ${FW_ROOT}/examples/ek_ra8d2/common/network_provision/tests/src/test_ra8_net_provision.c
-)
-ra8_test_add_sources(
-  test_ra8_net_provision
-  ${FW_ROOT}/examples/ek_ra8d2/common/network_provision/src/ra8_net_provision.c
-)
+# The reusable EK-RA8D2 network-provision parser is Zig now; its C test
+# in tests/net/src/test_ra8_net_provision.c is auto-discovered into ra8_tests_net
+# and links ra8_zig::ra8_net_provision through zig_link_order.cmake.
 ra8_test_add_include_dirs(
   test_ra8_net_provision ${FW_ROOT}/examples/ek_ra8d2/common/network_provision/inc
   ${FW_ROOT}/libs/ra8_imgdec/inc
@@ -483,19 +446,6 @@ if(NOT TARGET test_alphabet_soup)
   add_subdirectory(${FW_ROOT}/apps/host/alphabet_soup ${CMAKE_BINARY_DIR}/_alphabet_soup)
 endif()
 
-# The strict book-stream MC/DC vectors call documented private validator seams
-# whose types and declarations remain outside the public library ABI. The
-# strict-reader suites and the per-operand MC/DC suites are two translation
-# units so neither reaches the file-size cap, and each links its own copy of
-# the shared RABOOK1 fixture so neither test process depends on state owned by
-# its sibling.
-foreach(book_stream_test IN ITEMS test_book_stream test_book_stream_mcdc)
-  ra8_test_add_include_dirs(${book_stream_test} ${FW_ROOT}/apps/shared_libs/book/src)
-  ra8_test_add_sources(
-    ${book_stream_test} ${FW_ROOT}/apps/shared_libs/book/tests/src/book_stream_fixture.c
-  )
-endforeach()
-
 # The DOCTYPE lexer's entry guard re-checks a nine-byte prefix that
 # xml_reader_next() has already matched, so its length and mismatch
 # operands are only reachable through priv_xml_doctype(), declared in the
@@ -503,53 +453,52 @@ endforeach()
 # symbols"). Expose that src/ directory to the XML reader test alone.
 ra8_test_add_include_dirs(test_xml ${FW_ROOT}/apps/shared_libs/xml/src)
 
-# The resident and streaming RABOOK1 tests share one caller-owned fixture
-# implementation. Compile it into each standalone executable so neither test
-# depends on state or symbols owned by its sibling process.
-foreach(rabook_compile_test IN ITEMS test_rabook_compile test_rabook_compile_stream)
-  ra8_test_add_sources(
-    ${rabook_compile_test}
-    ${FW_ROOT}/apps/shared_libs/rabook_compile/tests/src/rabook_compile_test_fixture.c
-  )
-endforeach()
+ra8_add_zig_library(
+  NAME
+  ra8_posix
+  ZIG_ROOT
+  ${FW_ROOT}/port/posix
+  LIBRARY_NAME
+  ra8_posix
+)
+ra8_add_zig_library(
+  NAME
+  ra8_posix_test
+  ZIG_ROOT
+  ${FW_ROOT}/port/posix
+  LIBRARY_NAME
+  ra8_posix
+  ZIG_OPTIONS
+  -Dposix_test=true
+)
 
 # The portable-filesystem conformance test runs the same vectors against the
 # firmware VFS adapter (from ra8_core_hal) and this hosted POSIX port. Keep the
-# POSIX source out of the firmware object library by adding it only here.
+# POSIX archive out of the firmware object library by linking it only here.
 if(TARGET test_fw_if_fs)
   target_sources(
     test_fw_if_fs
     PRIVATE ${FW_ROOT}/tests/misc/src/fw_if_fs_posix_cases_test.c
             ${FW_ROOT}/tests/misc/src/fw_if_fs_posix_root_test.c
-            ${FW_ROOT}/tests/support/src/fw_if_fs_contract_test.c
-            ${FW_ROOT}/tests/support/src/fw_if_fs_cursor_test.c
-            ${FW_ROOT}/port/posix/src/fw_if_fs_posix.c
-            ${FW_ROOT}/port/posix/src/fw_if_fs_posix_bind.c
-            ${FW_ROOT}/port/posix/src/fw_if_fs_posix_common.c
-            ${FW_ROOT}/port/posix/src/fw_if_fs_posix_stream.c
   )
+  target_link_libraries(test_fw_if_fs PRIVATE ra8_zig::ra8_support_fw_if_fs)
   target_include_directories(
     test_fw_if_fs PRIVATE ${FW_ROOT}/libs/if/inc ${FW_ROOT}/libs/if_ra8_vfs/inc
                           ${FW_ROOT}/port/posix/inc ${FW_ROOT}/port/posix/src
   )
+  target_link_libraries(test_fw_if_fs PRIVATE ra8_zig::ra8_posix ra8_zig::fw_if_fs)
 endif()
 
-# The raw POSIX directory test compiles the hosted adapter with a private read
-# injection seam. Production builds do not define RA8_POSIX_TEST and therefore
-# contain neither the mutable seam nor its setter.
+# The raw POSIX directory test links the hosted adapter built with the private
+# read injection seam (-Dposix_test=true). Production builds omit that option
+# and contain neither the mutable seam nor its setter.
 if(TARGET test_fw_if_fs_posix_raw)
-  target_sources(
-    test_fw_if_fs_posix_raw
-    PRIVATE ${FW_ROOT}/port/posix/src/fw_if_fs_posix.c
-            ${FW_ROOT}/port/posix/src/fw_if_fs_posix_bind.c
-            ${FW_ROOT}/port/posix/src/fw_if_fs_posix_common.c
-            ${FW_ROOT}/port/posix/src/fw_if_fs_posix_stream.c
-  )
   target_include_directories(
     test_fw_if_fs_posix_raw PRIVATE ${FW_ROOT}/libs/if/inc ${FW_ROOT}/port/posix/inc
                                     ${FW_ROOT}/port/posix/src
   )
   target_compile_definitions(test_fw_if_fs_posix_raw PRIVATE RA8_POSIX_TEST)
+  target_link_libraries(test_fw_if_fs_posix_raw PRIVATE ra8_zig::ra8_posix_test ra8_zig::fw_if_fs)
   if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_compile_definitions(test_fw_if_fs_posix_raw PRIVATE RA8_POSIX_CLOSE_WRAP_TEST)
     target_link_options(test_fw_if_fs_posix_raw PRIVATE "-Wl,--wrap=close")
@@ -559,41 +508,29 @@ endif()
 # The host composition root binds the POSIX filesystem, the standard stream
 # pair and the scratch arena in one call. Its test links the hosted port
 # directly for the same reason the conformance tests above do: the POSIX
-# sources must stay out of the firmware object library.
+# archive must stay out of the firmware object library.
 if(TARGET test_ra8_host)
-  target_sources(
-    test_ra8_host
-    PRIVATE ${FW_ROOT}/port/posix/src/ra8_host.c
-            ${FW_ROOT}/port/posix/src/ra8_io_stream_posix.c
-            ${FW_ROOT}/port/posix/src/fw_if_fs_posix.c
-            ${FW_ROOT}/port/posix/src/fw_if_fs_posix_bind.c
-            ${FW_ROOT}/port/posix/src/fw_if_fs_posix_common.c
-            ${FW_ROOT}/port/posix/src/fw_if_fs_posix_stream.c
-  )
   target_include_directories(
     test_ra8_host PRIVATE ${FW_ROOT}/libs/if/inc ${FW_ROOT}/port/posix/inc
                           ${FW_ROOT}/port/posix/src
   )
   target_compile_definitions(test_ra8_host PRIVATE _GNU_SOURCE RA8_OFF_TARGET)
+  target_link_libraries(
+    test_ra8_host PRIVATE ra8_zig::ra8_posix ra8_zig::fw_if_fs ra8_zig::ra8_io ra8_zig::ra8_mem
+  )
 endif()
-
-# The exact decimal -> binary64 conversion promoted out of the downloader's
-# state codec. The glob builds the case file alone, so the implementation
-# joins it here (RA8FW-302). It is Zig now, so the archive is linked rather than a
-# library TU compiled in by path.
-ra8_test_add_link_libs(test_ra8_num_decimal ra8_zig::ra8_num)
 
 # ---------------------------------------------------------------------------
 # test_app_ereader_manga: the ereader_manga host twin drives the app's shared
-# pan/zoom presentation model directly, so compile the app's src/mg_reader.c into
-# the test target (and expose its inc/) -- the tested render IS the production
-# render. The JOF / gfx / tile-cache libraries it calls already come from
-# the ra8_core_hal object library the auto-glob linked.
+# pan/zoom presentation model directly, so compile the app's src/mg_reader.zig
+# into the test target (and expose its inc/) -- the tested render IS the
+# production render. The JOF / gfx / tile-cache libraries it calls already come
+# from the ra8_core_hal object library the auto-glob linked.
 # ---------------------------------------------------------------------------
 ra8_test_add_sources(
   test_app_ereader_manga
-  ${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_reader.c
-  ${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_translate.c
+  ${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_reader.zig
+  ${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_translate.zig
 )
 ra8_test_add_include_dirs(
   test_app_ereader_manga ${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_manga/inc
@@ -601,18 +538,21 @@ ra8_test_add_include_dirs(
 
 ra8_test_add_sources(
   test_app_ereader_manga_translate
-  ${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_reader.c
-  ${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_translate.c
-  ${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_translate_fixture.c
+  ${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_reader.zig
+  ${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_translate.zig
+  ${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_translate_fixture.zig
 )
 ra8_test_add_include_dirs(
   test_app_ereader_manga_translate ${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_manga/inc
 )
 
 ra8_test_add_sources(
+  test_ra8_usb_role_flip ${FW_ROOT}/examples/ek_ra8d2/hw_pending/usb_role_flip/src/usb_role_flip_steps.zig
+)
+ra8_test_add_sources(
   test_app_translate_eval_e2e
-  ${FW_ROOT}/examples/ek_ra8d2/hw_pending/translate_eval_e2e/src/translate_e2e_core.c
-  ${FW_ROOT}/examples/ek_ra8d2/hw_pending/translate_eval_e2e/src/translate_e2e_fixture.c
+  ${FW_ROOT}/examples/ek_ra8d2/hw_pending/translate_eval_e2e/src/translate_e2e_core.zig
+  ${FW_ROOT}/examples/ek_ra8d2/hw_pending/translate_eval_e2e/src/translate_e2e_fixture.zig
 )
 ra8_test_add_include_dirs(
   test_app_translate_eval_e2e ${FW_ROOT}/examples/ek_ra8d2/hw_pending/translate_eval_e2e/inc
@@ -622,23 +562,14 @@ ra8_test_add_include_dirs(
   test_ereader_pageturn ${FW_ROOT}/examples/ek_ra8d2/hw_validated/hil/ereader_ui/inc
 )
 
-ra8_test_add_sources(
-  test_ereader_panel ${FW_ROOT}/apps/board/stand_alone/ereader/src/er_panel.c
-)
 ra8_test_add_include_dirs(
   test_ereader_panel ${FW_ROOT}/apps/board/stand_alone/ereader/inc
 )
 
-ra8_test_add_sources(
-  test_ereader_lowpower ${FW_ROOT}/apps/board/stand_alone/ereader/src/er_lowpower.c
-)
 ra8_test_add_include_dirs(
   test_ereader_lowpower ${FW_ROOT}/apps/board/stand_alone/ereader/inc
 )
 
-ra8_test_add_sources(
-  test_ereader_render_accel ${FW_ROOT}/apps/board/stand_alone/ereader/src/er_render_accel.c
-)
 ra8_test_add_include_dirs(
   test_ereader_render_accel ${FW_ROOT}/apps/board/stand_alone/ereader/inc
 )
@@ -651,13 +582,13 @@ endforeach()
 
 # ---------------------------------------------------------------------------
 # test_app_ereader_zoom: the ereader_zoom host twin drives the app's own
-# ez_scene.c, so the four framebuffer hashes it asserts come out of the
+# ez_scene.zig, so the four framebuffer hashes it asserts come out of the
 # PRODUCTION render rather than a re-implementation -- which is the only thing
 # that makes them a golden for hil.conf's banner. zoom / ra8_gfx /
 # ra8_mem already come from the ra8_core_hal object library the auto-glob linked.
 # ---------------------------------------------------------------------------
 ra8_test_add_sources(
-  test_app_ereader_zoom ${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_zoom/src/ez_scene.c
+  test_app_ereader_zoom ${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_zoom/src/ez_scene.zig
 )
 ra8_test_add_include_dirs(
   test_app_ereader_zoom ${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_zoom/inc
@@ -677,39 +608,7 @@ ra8_test_add_include_dirs(
 
 # The hosted stream adapter is compiled only into its focused target: firmware
 # compositions never acquire POSIX descriptor dependencies transitively.
-if(TARGET test_ra8_io_stream_posix)
-  target_sources(test_ra8_io_stream_posix PRIVATE ${FW_ROOT}/port/posix/src/ra8_io_stream_posix.c)
-  target_include_directories(
-    test_ra8_io_stream_posix PRIVATE ${FW_ROOT}/port/posix/inc ${FW_ROOT}/port/posix/src
-  )
-endif()
-
-# The strict book-stream MC/DC vectors call documented private validator seams
-# whose types and declarations remain outside the public library ABI. The
-# strict-reader suites and the per-operand MC/DC suites are two translation
-# units so neither reaches the file-size cap, and each links its own copy of
-# the shared RABOOK1 fixture so neither test process depends on state owned by
-# its sibling.
-foreach(book_stream_test IN ITEMS test_book_stream test_book_stream_mcdc)
-  if(TARGET ${book_stream_test})
-    target_include_directories(${book_stream_test} PRIVATE ${FW_ROOT}/apps/shared_libs/book/src)
-    target_sources(
-      ${book_stream_test} PRIVATE ${FW_ROOT}/apps/shared_libs/book/tests/src/book_stream_fixture.c
-    )
-  endif()
-endforeach()
-
-# The resident and streaming RABOOK1 tests share one caller-owned fixture
-# implementation. Compile it into each standalone executable so neither test
-# depends on state or symbols owned by its sibling process.
-foreach(rabook_compile_test IN ITEMS test_rabook_compile test_rabook_compile_stream)
-  if(TARGET ${rabook_compile_test})
-    target_sources(
-      ${rabook_compile_test}
-      PRIVATE ${FW_ROOT}/apps/shared_libs/rabook_compile/tests/src/rabook_compile_test_fixture.c
-    )
-  endif()
-endforeach()
+# test_ra8_io_stream_posix runs in ra8_suite_core_zig_tests (RA8FW-1573).
 
 # test_ra8_freestanding: standalone executable linking the project-owned
 # freestanding runtime primitives, proving execution of project primitives
@@ -722,28 +621,106 @@ endforeach()
 # memset from the archive would collide with this host's real libc.
 # -fno-builtin keeps the host compiler from folding direct primitive calls
 # into builtins, which would bypass the implementations under test.
-add_executable(test_ra8_freestanding ${CMAKE_CURRENT_SOURCE_DIR}/core/src/test_ra8_freestanding.c)
-target_link_libraries(test_ra8_freestanding PRIVATE ra8_zig::ra8_core_freestanding_prefixed)
-target_compile_definitions(test_ra8_freestanding PRIVATE RA8_TEST_FREESTANDING)
-target_compile_options(test_ra8_freestanding PRIVATE -Wall -Wextra -Werror -fno-builtin)
-target_include_directories(
-  test_ra8_freestanding PRIVATE ${RA8_TEST_SHARED_INCLUDE_DIRS} ${FW_ROOT}/libs/ra8_core/inc
-)
-add_test(NAME test_ra8_freestanding COMMAND test_ra8_freestanding)
+if(ZIG_EXECUTABLE)
+  _ra8_zig_cache_dirs(_ra8_core_global_cache _ra8_core_local_cache)
+  add_test(
+    NAME ra8_suite_core_zig_tests
+    COMMAND
+      "${CMAKE_COMMAND}" -E env "ZIG_GLOBAL_CACHE_DIR=${_ra8_core_global_cache}"
+      "${ZIG_EXECUTABLE}" build test -Dsuite=core --cache-dir "${_ra8_core_local_cache}"
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+  )
+  set_tests_properties(ra8_suite_core_zig_tests PROPERTIES TIMEOUT 900 RESOURCE_LOCK zig_build_test)
 
-# test_ra8_rand_stub: the same standalone shape for the same reason.
-# rand() and srand() are libc-named primitives, so they live in the
-# freestanding archive beside memset and abs rather than in ra8_core_zig, and a
-# host binary that link_libraries()'d the bare-name archive would collide with
-# its own libc. RA8_TEST_FREESTANDING turns this suite's rand()/srand() into
-# ra8_rand()/ra8_srand(), which is what the prefixed archive exports.
-# -fno-builtin matches the sibling suite: nothing here should be folded away
-# before it reaches the implementation under test.
-add_executable(test_ra8_rand_stub ${CMAKE_CURRENT_SOURCE_DIR}/core/src/test_ra8_rand_stub.c)
-target_link_libraries(test_ra8_rand_stub PRIVATE ra8_zig::ra8_core_freestanding_prefixed)
-target_compile_definitions(test_ra8_rand_stub PRIVATE RA8_TEST_FREESTANDING)
-target_compile_options(test_ra8_rand_stub PRIVATE -Wall -Wextra -Werror -fno-builtin)
-target_include_directories(
-  test_ra8_rand_stub PRIVATE ${RA8_TEST_SHARED_INCLUDE_DIRS} ${FW_ROOT}/libs/ra8_core/inc
-)
-add_test(NAME test_ra8_rand_stub COMMAND test_ra8_rand_stub)
+  _ra8_zig_cache_dirs(_ra8_mocks_global_cache _ra8_mocks_local_cache)
+  add_test(
+    NAME ra8_mocks_zig_tests
+    COMMAND
+      "${CMAKE_COMMAND}" -E env "ZIG_GLOBAL_CACHE_DIR=${_ra8_mocks_global_cache}"
+      "${ZIG_EXECUTABLE}" build test -Dsuite=mocks --cache-dir "${_ra8_mocks_local_cache}"
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+  )
+  set_tests_properties(ra8_mocks_zig_tests PROPERTIES TIMEOUT 1800 RESOURCE_LOCK zig_build_test)
+
+  add_test(
+    NAME ra8_suite_if_ra8_zig_tests
+    COMMAND
+      "${CMAKE_COMMAND}" -E env "ZIG_GLOBAL_CACHE_DIR=${_ra8_core_global_cache}"
+      "${ZIG_EXECUTABLE}" build test -Dsuite=if -Dfilter=_ra8 --cache-dir "${_ra8_core_local_cache}"
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+  )
+  set_tests_properties(ra8_suite_if_ra8_zig_tests PROPERTIES TIMEOUT 900 RESOURCE_LOCK zig_build_test)
+
+  add_test(
+    NAME ra8_suite_host_zig_tests
+    COMMAND
+      "${CMAKE_COMMAND}" -E env "ZIG_GLOBAL_CACHE_DIR=${_ra8_core_global_cache}"
+      "${ZIG_EXECUTABLE}" build test -Dsuite=host --cache-dir "${_ra8_core_local_cache}"
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+  )
+  set_tests_properties(ra8_suite_host_zig_tests PROPERTIES TIMEOUT 900 RESOURCE_LOCK zig_build_test)
+
+  _ra8_zig_cache_dirs(_ra8_wnet_global_cache _ra8_wnet_local_cache)
+  add_test(
+    NAME ra8_suite_net_zig_tests
+    COMMAND
+      "${CMAKE_COMMAND}" -E env "ZIG_GLOBAL_CACHE_DIR=${_ra8_wnet_global_cache}"
+      "${ZIG_EXECUTABLE}" build test -Dsuite=net --cache-dir "${_ra8_wnet_local_cache}"
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+  )
+  set_tests_properties(ra8_suite_net_zig_tests PROPERTIES TIMEOUT 600 RESOURCE_LOCK zig_build_test)
+
+  add_test(
+    NAME ra8_suite_tls_zig_tests
+    COMMAND
+      "${CMAKE_COMMAND}" -E env "ZIG_GLOBAL_CACHE_DIR=${_ra8_wnet_global_cache}"
+      "${ZIG_EXECUTABLE}" build test -Dsuite=wireless -Dfilter=test_ra8_tls --cache-dir "${_ra8_wnet_local_cache}"
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+  )
+  set_tests_properties(ra8_suite_tls_zig_tests PROPERTIES TIMEOUT 600 RESOURCE_LOCK zig_build_test)
+
+  _ra8_zig_cache_dirs(_ra8_usb_global_cache _ra8_usb_local_cache)
+  add_test(
+    NAME ra8_suite_usb_zig_tests
+    COMMAND
+      "${CMAKE_COMMAND}" -E env "ZIG_GLOBAL_CACHE_DIR=${_ra8_usb_global_cache}"
+      "${ZIG_EXECUTABLE}" build test -Dsuite=usb --cache-dir "${_ra8_usb_local_cache}"
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+  )
+  set_tests_properties(ra8_suite_usb_zig_tests PROPERTIES TIMEOUT 600 RESOURCE_LOCK zig_build_test)
+
+  _ra8_zig_cache_dirs(_ra8_gfx_global_cache _ra8_gfx_local_cache)
+  add_test(
+    NAME ra8_suite_graphics_zig_tests
+    COMMAND
+      "${CMAKE_COMMAND}" -E env "ZIG_GLOBAL_CACHE_DIR=${_ra8_gfx_global_cache}"
+      "${ZIG_EXECUTABLE}" build test -Dsuite=graphics --cache-dir "${_ra8_gfx_local_cache}"
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+  )
+  set_tests_properties(
+    ra8_suite_graphics_zig_tests PROPERTIES TIMEOUT 600 RESOURCE_LOCK zig_build_test
+  )
+
+  _ra8_zig_cache_dirs(_ra8_hal_global_cache _ra8_hal_local_cache)
+  add_test(
+    NAME ra8_suite_hal_zig_tests
+    COMMAND
+      "${CMAKE_COMMAND}" -E env "ZIG_GLOBAL_CACHE_DIR=${_ra8_hal_global_cache}"
+      "${ZIG_EXECUTABLE}" build test -Dsuite=hal --cache-dir "${_ra8_hal_local_cache}"
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+  )
+  set_tests_properties(
+    ra8_suite_hal_zig_tests PROPERTIES TIMEOUT 900 RESOURCE_LOCK zig_build_test
+  )
+
+  _ra8_zig_cache_dirs(_ra8_stor_global_cache _ra8_stor_local_cache)
+  add_test(
+    NAME ra8_suite_storage_zig_tests
+    COMMAND "${CMAKE_COMMAND}" -E env "ZIG_GLOBAL_CACHE_DIR=${_ra8_stor_global_cache}"
+            "${ZIG_EXECUTABLE}" build test -Dsuite=storage --cache-dir "${_ra8_stor_local_cache}"
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+  )
+  set_tests_properties(
+    ra8_suite_storage_zig_tests PROPERTIES TIMEOUT 1800 RESOURCE_LOCK zig_build_test
+  )
+endif()

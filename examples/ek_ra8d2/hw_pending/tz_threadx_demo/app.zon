@@ -4,7 +4,7 @@
     .libs = .{ "ra8_mpu", "ra8_tz_secure_boot" },
     .mram_length = "512K",
     .boot_profile = "ns_usb_handoff",
-    .aux_srcs = .{"src/ns_main.c"},
+    .aux_srcs = .{"src/ns_main.zig"},
     .trust_zone = true,
     .cmse_implib = "tz_threadx_demo_cmse_import.o",
     .local = .{
@@ -13,7 +13,7 @@
     },
     .ns = .{
         .name = "tz_threadx_demo_ns",
-        .app_sources = .{"src/ns_main.c"},
+        .app_sources = .{"src/ns_main.zig"},
         .private_sources = .{},
         .vendored = .{},
         .defines = .{

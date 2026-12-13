@@ -34,7 +34,7 @@ include("${_d}/cmake/ra8_add_app.cmake")
 ra8_add_app(
   NAME lowpower_holdpage
   CPU1_IMAGE
-  STACK_BYTES 2200 AUX_SRCS src/cpu1_main.c
+  STACK_BYTES 2200 AUX_SRCS src/cpu1_main.zig
   DESCRIPTION "Low-power hold-page demo: M85 parks, M33 holds the page (RA8D2)"
 )
 
@@ -47,5 +47,5 @@ ra8_add_app(
 ra8_add_cpu1_image(
   PARENT lowpower_holdpage
   NAME lowpower_holdpage_cpu1
-  SOURCES src/cpu1_main.c
+  SOURCES src/cpu1_main.zig
 )

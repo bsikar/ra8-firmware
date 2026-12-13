@@ -15,7 +15,7 @@
         "Literata-Regular.ttf",
         "RA8UISans",
         "README.md",
-        "literata_latin1.h",
+        "literata_latin1.zig",
         "literata_latin1.ttf",
         "src",
         "tests",

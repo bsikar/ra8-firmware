@@ -6,18 +6,24 @@
 //! points. Declarations only, so it adds no code or strings to any object.
 
 pub const k_ra8_ok: u16 = 0;
+pub const k_ra8_fail: u16 = 0x101;
+pub const k_ra8_err_no_mem: u16 = 0x102;
 pub const k_ra8_err_invalid_arg: u16 = 0x103;
 pub const k_ra8_err_invalid_size: u16 = 0x105;
 pub const k_ra8_err_invalid_state: u16 = 0x104;
 pub const k_ra8_err_not_supported: u16 = 0x107;
 pub const k_ra8_err_exists: u16 = 0x10C;
 pub const k_ra8_err_not_initialized: u16 = 0x10F;
+pub const k_ra8_err_hw_init_failed: u16 = 0x201;
 pub const k_ra8_err_hw_timeout: u16 = 0x203;
 pub const k_ra8_err_hw_error: u16 = 0x204;
 pub const k_ra8_err_out_of_range: u16 = 0x208;
 pub const k_ra8_err_no_data: u16 = 0x10A;
+pub const k_ra8_err_checksum_mismatch: u16 = 0x502;
+pub const k_ra8_err_validation_failed: u16 = 0x501;
 pub const k_ra8_err_null_ptr: u16 = 0x504;
 
+pub extern fn ra8_log_emit_warn(tag: [*:0]const u8, message: [*:0]const u8) void;
 pub extern fn ra8_log_emit_info(tag: [*:0]const u8, message: [*:0]const u8) void;
 pub extern fn ra8_log_emit_info_val(tag: [*:0]const u8, message: [*:0]const u8, value: u32) void;
 pub extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;

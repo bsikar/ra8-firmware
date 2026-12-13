@@ -51,29 +51,34 @@ ra8_add_app(
 
 # Bake the Latin-1 subset font (libs/ra8_fonts/literata_latin1.ttf) into .rodata so
 # the Reading body reflows real text with no microSD card (see the per-font
-# header libs/ra8_fonts/literata_latin1.h). The hex array is generated at build time
+# header libs/ra8_fonts/literata_latin1.zig). The hex array is generated at build time
 # -- not committed -- so the ~37 KB of byte literals never reach the QC gates.
 # ${_d} is the repo root resolved above.
 # The font baker moved from Python to Zig (font_to_c, epic RA8FW-335); it is built for the
 # HOST with the pinned toolchain even in this Arm cross build, and a missing zig
 # is a configure-time error rather than a silently skipped bake.
-include("${_d}/cmake/ra8_zig_tool.cmake")
-ra8_add_zig_host_tool(NAME font_to_c ZIG_ROOT "${_d}/tools/font_to_c")
-set(_ra8_baked_font_c "${CMAKE_CURRENT_BINARY_DIR}/ra8_font_literata_latin1.c")
+set(_ra8_font_zig_target "thumb-freestanding-eabihf")
+set(_ra8_font_zig_cpu "cortex_m85+fp_armv8d16sp")
+if(COMMAND _ra8_zig_target_for_toolchain)
+  _ra8_zig_target_for_toolchain(_ra8_font_zig_target _ra8_font_zig_cpu)
+endif()
+set(_ra8_baked_font_obj "${CMAKE_CURRENT_BINARY_DIR}/ra8_font_literata_latin1.o")
 add_custom_command(
-  OUTPUT "${_ra8_baked_font_c}"
+  OUTPUT "${_ra8_baked_font_obj}"
+  COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/zig"
   COMMAND
-    $<TARGET_FILE:ra8_zig::font_to_c> "${_d}/libs/ra8_fonts/literata_latin1.ttf"
-    "${_ra8_baked_font_c}" g_ra8_font_literata_latin1 literata_latin1.h
-  # The baker binary itself is a FILE input: a custom TARGET in DEPENDS is only
-  # order-only under Ninja, so without $<TARGET_FILE:...> a rebuilt font_to_c
-  # would leave the previously baked array in place.
-  DEPENDS "${_d}/libs/ra8_fonts/literata_latin1.ttf" "$<TARGET_FILE:ra8_zig::font_to_c>"
-          ra8_zig_tool_font_to_c
-  COMMENT "Generating baked Latin-1 font array (ereader_ui)"
+    ${CMAKE_COMMAND} -E env ${RA8_ZIG_EXECUTABLE} build-obj
+    -target ${_ra8_font_zig_target} -mcpu ${_ra8_font_zig_cpu}
+    -O ${RA8_ZIG_OPTIMIZE} -ffunction-sections -fdata-sections -fno-unwind-tables -fno-compiler-rt
+    "-Mroot=${_d}/libs/ra8_fonts/literata_latin1.zig"
+    --cache-dir "${CMAKE_CURRENT_BINARY_DIR}/zig/.cache"
+    "-femit-bin=${_ra8_baked_font_obj}"
+  DEPENDS "${_d}/libs/ra8_fonts/literata_latin1.zig" "${_d}/libs/ra8_fonts/literata_latin1.ttf"
+  COMMENT "Embedding Latin-1 font via @embedFile (ereader_ui.elf)"
+  VERBATIM
 )
-target_sources(ereader_ui.elf PRIVATE "${_ra8_baked_font_c}")
-target_include_directories(ereader_ui.elf PRIVATE "${_d}/libs/ra8_fonts")
+set_source_files_properties("${_ra8_baked_font_obj}" PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
+target_sources(ereader_ui.elf PRIVATE "${_ra8_baked_font_obj}")
 
 # ---- Optional Settings app ("core uninstallable") -------------------------
 # libs/ra8_app/inc/ra8_app.h documents RA8_APP_SETTINGS as the build-time knob

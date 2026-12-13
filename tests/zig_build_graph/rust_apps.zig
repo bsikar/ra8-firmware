@@ -8,8 +8,10 @@
 
 const std = @import("std");
 const build_type = @import("build_type.zig");
-const cross_image = @import("cross_image.zig");
+const cross_build = @import("cross_build.zig");
 const cross_sources = @import("cross_sources.zig");
+const cross_image = @import("cross_image.zig");
+const zigcc_toolchain = @import("zigcc_toolchain.zig");
 
 pub const step_description =
     "Cross-build paired Rust firmware apps for RA8D2 (Cortex-M85) into zig-out/arm";
@@ -97,8 +99,10 @@ pub fn addRustCrossBuild(
     globals: build_type.Globals,
     supplied_lib_dir: ?[]const u8,
     app_filter: ?[]const u8,
+    toolchain: zigcc_toolchain.Toolchain,
+    opt_override: zigcc_toolchain.OptOverride,
 ) void {
-    const tools = cross_image.findArmTools(b) orelse {
+    const tools = cross_build.findToolsWithToolchain(b, toolchain, opt_override) orelse {
         const notice = b.addSystemCommand(&.{
             "echo",
             "rust-arm: skipped -- no arm-none-eabi-gcc/objcopy/size on PATH",

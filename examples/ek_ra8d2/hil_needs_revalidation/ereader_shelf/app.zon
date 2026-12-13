@@ -20,5 +20,6 @@
     .local = .{
         .defines = .{"-DRA8_BOOT_ENABLE_CACHE_MPU"},
         .compile_options = .{"-Os"},
+        .zig_objects = .{"fixtures/library_data.zig"},
     },
 }

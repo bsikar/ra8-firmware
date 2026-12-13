@@ -44,6 +44,8 @@
 //! `compile_commands.json` and `build.ninja`, not read off the listfiles.
 
 const std = @import("std");
+const zigcc_toolchain = @import("zigcc_toolchain.zig");
+const app_zig_source = @import("app_zig_source.zig");
 const middleware_mod = @import("middleware.zig");
 const pkg_path = @import("pkg_path.zig");
 const app_local = @import("app_local.zig");
@@ -84,6 +86,9 @@ pub const NsImage = struct {
     /// one by one. Never globbed: a glob of `libs/ra8_hal/src` would build a
     /// second 200-TU image.
     private_sources: []const []const u8,
+    /// First-party Zig bridge sources built with `translate-c` over this
+    /// image's own include and define set.
+    zig_sources: []const []const u8 = &.{},
     vendored: []const VendoredSet,
     /// `target_compile_definitions(... PRIVATE ...)` on this target.
     defines: []const []const u8,
@@ -391,7 +396,25 @@ pub const Context = struct {
     /// with. Optional for the compile database, which has no Zig rows.
     zig_target: ?std.Build.ResolvedTarget = null,
     zig_optimize: std.lang.OptimizeMode = .ReleaseSmall,
+    zigcc: ?zigcc_toolchain.Config = null,
 };
+
+fn zigAppObject(b: *std.Build, ctx: Context, rel_path: []const u8) std.Build.LazyPath {
+    const target = ctx.zig_target orelse @panic("ra8: the NS link needs the Arm Zig target");
+    const module = b.createModule(.{
+        .root_source_file = b.path(rel_path),
+        .target = target,
+        .optimize = ctx.zig_optimize,
+        .unwind_tables = .none,
+    });
+    app_zig_source.addAppSiblingImports(b, module, rel_path, target, ctx.zig_optimize);
+    const stem = std.fs.path.stem(std.fs.path.basename(rel_path));
+    const object = b.addObject(.{
+        .name = b.fmt("{s}_{s}", .{ ctx.image.name, stem }),
+        .root_module = module,
+    });
+    return object.getEmittedBin();
+}
 
 /// The `.ns_rot_header` record as a Zig object, built the way CMake's
 /// `ra8_ns_rot_header_object()` builds it.
@@ -440,15 +463,11 @@ fn objcopyTo(
     b: *std.Build,
     ctx: Context,
     format: []const u8,
-    extra: []const []const u8,
+    remove_sections: []const []const u8,
     elf: std.Build.LazyPath,
     output_name: []const u8,
 ) std.Build.LazyPath {
-    const run = b.addSystemCommand(&.{ctx.objcopy});
-    run.addArgs(extra);
-    run.addArgs(&.{ "-O", format });
-    run.addFileArg(elf);
-    return run.addOutputFileArg(output_name);
+    return zigcc_toolchain.objcopyTo(b, ctx.zigcc, ctx.objcopy, format, remove_sections, elf, output_name);
 }
 
 /// The script this image links with: the app's own override when it names one,
@@ -472,9 +491,14 @@ pub fn add(b: *std.Build, arm_step: *std.Build.Step, ctx: Context) void {
 
     var objects: std.ArrayList(std.Build.LazyPath) = .empty;
     for (units(b, ctx.app_dir, image)) |unit| {
-        const compile = b.addSystemCommand(&.{ctx.gcc});
-        compile.addArgs(define_flags);
-        compile.addArgs(compileFlagsForImage(b.allocator, ctx.global_compile_flags, ctx.warning_flags, image, unit));
+        if (std.mem.endsWith(u8, unit.path, ".zig")) {
+            objects.append(b.allocator, zigAppObject(b, ctx, unit.path)) catch @panic("OOM");
+            continue;
+        }
+        const is_asm = zigcc_toolchain.isAsmSource(unit.path);
+        const compile = zigcc_toolchain.startCompile(b, ctx.zigcc, ctx.gcc, .cortex_m85, false, is_asm);
+        zigcc_toolchain.addCompileArgs(b, compile, ctx.zigcc, is_asm, false, define_flags);
+        zigcc_toolchain.addCompileArgs(b, compile, ctx.zigcc, is_asm, false, compileFlagsForImage(b.allocator, ctx.global_compile_flags, ctx.warning_flags, image, unit));
         for (include_dirs) |dir_path| compile.addPrefixedDirectoryArg("-I", pkg_path.lazy(b, dir_path));
         for (system_dirs) |dir_path| {
             compile.addArg("-isystem");
@@ -487,34 +511,38 @@ pub fn add(b: *std.Build, arm_step: *std.Build.Step, ctx: Context) void {
         objects.append(b.allocator, compile.addOutputFileArg(object_name)) catch @panic("OOM");
     }
     objects.insert(b.allocator, image.app_sources.len, rotHeaderObject(b, ctx)) catch @panic("OOM");
+    for (image.zig_sources) |source| {
+        const zig_target = ctx.zig_target orelse @panic("ra8: the NS link needs the Arm Zig target");
+        objects.append(b.allocator, app_zig_source.build(
+            b,
+            image.name,
+            source,
+            zig_target,
+            ctx.zig_optimize,
+            ctx.gcc,
+            include_dirs,
+            ctx.middleware.public_system_include_dirs,
+            system_dirs,
+            define_flags,
+        )) catch @panic("OOM");
+    }
     if (image.baked_font) {
-        const baked_c = app_local.addLiterataLatin1C(b);
-        const compile = b.addSystemCommand(&.{ctx.gcc});
-        compile.addArgs(define_flags);
-        compile.addArgs(compileFlagsForImage(b.allocator, ctx.global_compile_flags, ctx.warning_flags, image, .{ .path = "ra8_font_literata_latin1.c" }));
-        for (include_dirs) |dir_path| compile.addPrefixedDirectoryArg("-I", pkg_path.lazy(b, dir_path));
-        for (system_dirs) |dir_path| {
-            compile.addArg("-isystem");
-            compile.addDirectoryArg(pkg_path.lazy(b, dir_path));
-        }
-        compile.addArg("-c");
-        compile.addFileArg(baked_c);
-        compile.addArg("-o");
-        objects.append(b.allocator, compile.addOutputFileArg("ra8_font_literata_latin1.c.o")) catch @panic("OOM");
+        const zig_target = ctx.zig_target orelse @panic("ra8: the NS link needs the Arm Zig target");
+        objects.append(b.allocator, app_local.addLiterataLatin1Obj(b, zig_target, ctx.zig_optimize)) catch @panic("OOM");
     }
 
-    const link = b.addSystemCommand(&.{ctx.gcc});
-    link.addArgs(ctx.global_link_flags);
-    link.addArgs(image.link_flags);
+    const link = zigcc_toolchain.startLink(b, ctx.zigcc, ctx.gcc);
+    zigcc_toolchain.addLinkArgs(link, ctx.zigcc, ctx.global_link_flags);
+    zigcc_toolchain.addLinkArgs(link, ctx.zigcc, image.link_flags);
     link.addPrefixedFileArg("-T", linkerScript(b, ctx.app_dir, image));
-    const map = link.addPrefixedOutputFileArg("-Wl,--Map=", b.fmt("{s}.map", .{image.name}));
+    const map = link.addPrefixedOutputFileArg(zigcc_toolchain.mapPrefix(ctx.zigcc), b.fmt("{s}.map", .{image.name}));
     // The import library sits here, as a positional input between the map and
     // the middleware's --undefined options: CMake carries it in LINK_FLAGS,
     // not in LINK_LIBRARIES.
     if (ctx.implib) |imp| link.addFileArg(imp);
-    if (image.uses.len != 0) link.addArgs(middleware_mod.appLinkOptions(b.allocator, &.{ctx.middleware}));
+    if (image.uses.len != 0) zigcc_toolchain.addLinkArgs(link, ctx.zigcc, middleware_mod.appLinkOptions(b.allocator, &.{ctx.middleware}));
     link.addArg("-o");
-    const elf = link.addOutputFileArg(b.fmt("{s}.elf", .{image.name}));
+    const raw_elf = link.addOutputFileArg(b.fmt("{s}_raw.elf", .{image.name}));
     for (objects.items) |object| link.addFileArg(object);
     // The archives last and NO -lgcc: this target names threadx_ns as its only
     // link library, and ra8_core rides in behind it as that library's
@@ -522,7 +550,7 @@ pub fn add(b: *std.Build, arm_step: *std.Build.Step, ctx: Context) void {
     // libc. Until the port the freestanding primitives were three ra8_core C
     // files compiled into the kernel archive itself; they are Zig now and
     // cmake/threadx_ns.cmake stopped naming them in the same change.
-    link.addArg("-Wl,--start-group");
+    zigcc_toolchain.addLinkArgs(link, ctx.zigcc, &.{"-Wl,--start-group"});
     if (ctx.middleware_archive) |mw_arc| link.addFileArg(mw_arc);
     const expected_libs = if (image.zig_archives.len != 0) image.zig_archives.len else image.zig_libraries.len;
     if (ctx.library_archives.len != expected_libs) {
@@ -534,8 +562,10 @@ pub fn add(b: *std.Build, arm_step: *std.Build.Step, ctx: Context) void {
     for (ctx.library_archives) |archive| link.addFileArg(archive);
     link.addFileArg(ctx.core_archive orelse @panic("ra8: the NS link needs ra8_core's archive"));
     if (ctx.arch_archive) |arch| link.addFileArg(arch);
-    link.addArg("-Wl,--end-group");
-    link.addArgs(image.link_libs);
+    zigcc_toolchain.addLinkArgs(link, ctx.zigcc, &.{"-Wl,--end-group"});
+    zigcc_toolchain.addRuntimeLib(link, ctx.zigcc, .cortex_m85);
+    zigcc_toolchain.addLinkArgs(link, ctx.zigcc, image.link_libs);
+    const elf = zigcc_toolchain.finalizeElf(b, ctx.zigcc, raw_elf, b.fmt("{s}.elf", .{image.name}));
 
     const bin = objcopyTo(b, ctx, "binary", &.{}, elf, b.fmt("{s}.bin", .{image.name}));
     const ns_hex = objcopyTo(b, ctx, "ihex", &.{}, elf, b.fmt("{s}.hex", .{image.name}));
@@ -565,9 +595,7 @@ pub fn add(b: *std.Build, arm_step: *std.Build.Step, ctx: Context) void {
         arm_step.dependOn(&b.addInstallFileWithDir(merged, .{ .custom = "arm" }, b.fmt("{s}.hex", .{ctx.app_name})).step);
     }
 
-    const report_size = b.addSystemCommand(&.{ctx.size});
-    report_size.addFileArg(elf);
-    arm_step.dependOn(&report_size.step);
+    zigcc_toolchain.reportSize(b, ctx.zigcc, ctx.size, arm_step, elf);
 }
 
 /// The NS image's rows for `zig build compile-db`. Their own rows, not a
@@ -585,6 +613,7 @@ pub fn appendCompileDbEntries(
     const system_dirs = systemIncludeDirs(b.allocator, image, ctx.middleware);
     const define_flags = defines(b.allocator, image, ctx.middleware, ctx.global_defines);
     for (units(b, ctx.app_dir, image)) |unit| {
+        if (std.mem.endsWith(u8, unit.path, ".zig")) continue;
         var flags: std.ArrayList([]const u8) = .empty;
         flags.appendSlice(b.allocator, define_flags) catch @panic("OOM");
         flags.appendSlice(b.allocator, compileFlags(b.allocator, ctx.global_compile_flags, ctx.warning_flags, unit)) catch @panic("OOM");

@@ -6,3 +6,5 @@
 pub const periph_ns_alias: bool = false;
 pub const ofs1: u32 = 0xFFFFFFFF;
 pub const ofs1_sec: u32 = 0xFFFFFFFF;
+pub const off_target: bool = false;
+pub const insecure_stub_crypto: bool = false;

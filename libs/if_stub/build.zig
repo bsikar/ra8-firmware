@@ -16,6 +16,7 @@
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
+const Translator = @import("translate_c").Translator;
 
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{
@@ -196,28 +197,45 @@ pub fn build(b: *std.Build) void {
     const if_include_dir = if_lib.getEmittedIncludeTree();
     const core_include_dir = core_lib.getEmittedIncludeTree();
 
-    const smoke_specs = [_]struct { name: []const u8, file: []const u8 }{
-        .{ .name = "if_stub_clock_smoke", .file = "tests/clock_stub_smoke.c" },
-        .{ .name = "if_stub_rng_smoke", .file = "tests/rng_stub_smoke.c" },
-        .{ .name = "if_stub_gpio_smoke", .file = "tests/gpio_stub_smoke.c" },
-        .{ .name = "if_stub_uart_smoke", .file = "tests/uart_stub_smoke.c" },
-    };
-    for (smoke_specs) |spec| {
-        const obj = b.addObject(.{
-            .name = spec.name,
-            .root_module = b.createModule(.{
-                .target = target,
-                .optimize = optimize,
-            }),
+    const smoke_hdr = b.addWriteFiles().add("if_stub_smoke.h",
+        \\#include <stdbool.h>
+        \\#include <stddef.h>
+        \\#include <stdint.h>
+        \\#include "fw_if_clock_stub.h"
+        \\#include "fw_if_gpio_stub.h"
+        \\#include "fw_if_rng_stub.h"
+        \\#include "fw_if_uart_stub.h"
+        \\
+    );
+    const smoke_translator: Translator = .init(b.dependency("translate_c", .{}), .{
+        .c_source_file = smoke_hdr,
+        .target = target,
+        .optimize = optimize,
+        .link_libc = false,
+    });
+    smoke_translator.addIncludePath(b.path("inc"));
+    smoke_translator.addIncludePath(if_include_dir);
+    smoke_translator.addIncludePath(core_include_dir);
+
+    const smoke_obj_mod = b.createModule(.{
+        .root_source_file = b.path("tests/smoke_test.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    smoke_obj_mod.addImport("c", smoke_translator.mod);
+    const smoke_obj = b.addObject(.{
+        .name = "if_stub_smoke",
+        .root_module = smoke_obj_mod,
+    });
+    b.default_step.dependOn(&smoke_obj.step);
+    if (target.result.os.tag != .freestanding) {
+        const smoke_test_mod = b.createModule(.{
+            .root_source_file = b.path("tests/smoke_test.zig"),
+            .target = target,
+            .optimize = optimize,
         });
-        obj.root_module.addCSourceFile(.{
-            .file = b.path(spec.file),
-            .flags = &.{"-std=c11"},
-        });
-        obj.root_module.addIncludePath(b.path("inc"));
-        obj.root_module.addIncludePath(if_include_dir);
-        obj.root_module.addIncludePath(core_include_dir);
-        b.default_step.dependOn(&obj.step);
+        smoke_test_mod.addImport("c", smoke_translator.mod);
+        test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = smoke_test_mod })).step);
     }
 
     const library = b.addLibrary(.{

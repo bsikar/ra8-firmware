@@ -33,7 +33,7 @@ include("${_d}/cmake/ra8_add_app.cmake")
 ra8_add_app(
   NAME blink_m33
   CPU1_IMAGE
-  STACK_BYTES 2200 AUX_SRCS src/cpu1_main.c
+  STACK_BYTES 2200 AUX_SRCS src/cpu1_main.zig
   DESCRIPTION "Cortex-M33 secondary-core LED blink template (M85 releases M33) for RA8D2"
 )
 
@@ -46,5 +46,5 @@ ra8_add_app(
 ra8_add_cpu1_image(
   PARENT blink_m33
   NAME blink_m33_cpu1
-  SOURCES src/cpu1_main.c
+  SOURCES src/cpu1_main.zig
 )

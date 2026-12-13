@@ -33,6 +33,7 @@
     "tests/xspi_pins_test.zig"
   ],
   "covered_sources": [
+    "src/boot/ns_usb_handoff/system_init.zig",
     "src/boot/ns_usb_handoff/trustzone_init.zig",
     "src/boot/secure_only/trustzone_init.zig",
     "src/internal/arduino.zig",
@@ -140,6 +141,12 @@
       "build_config",
       "-Mroot=src/root.zig",
       "-Mbuild_config=src/internal/standalone_build_config.zig"
+    ],
+    "src/boot/ns_usb_handoff/system_init.zig": [
+      "--dep",
+      "boot_options",
+      "-Mroot=src/boot/ns_usb_handoff/system_init.zig",
+      "-Mboot_options=../../soc/ra8/boot/standalone_boot_options.zig"
     ]
   },
   "minimum_tests": 359

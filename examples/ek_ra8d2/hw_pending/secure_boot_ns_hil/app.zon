@@ -8,7 +8,7 @@
         "ra8_rot",
     },
     .mram_length = "512K",
-    .aux_srcs = .{"src/ns_main.c"},
+    .aux_srcs = .{"src/ns_main.zig"},
     .trust_zone = true,
     .cgc_before_tz = true,
     .local = .{
@@ -51,7 +51,7 @@
     },
     .ns = .{
         .name = "secure_boot_ns_hil_ns",
-        .app_sources = .{"src/ns_main.c"},
+        .app_sources = .{"src/ns_main.zig"},
         .private_sources = .{},
         .vendored = .{},
         .defines = .{},

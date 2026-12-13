@@ -159,3 +159,4 @@ compile_commands:
         fi
     fi
     "${RA8_ZIG:-zig}" build compile-db
+    cp zig-out/analysis/compile_commands.json compile_commands.json

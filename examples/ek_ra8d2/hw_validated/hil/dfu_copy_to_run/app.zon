@@ -3,6 +3,6 @@
     .description = "Copy-to-run HIL proof: launch one embedded image at the SRAM run base via ra8_dfu_launch",
     .libs = .{"ra8_dfu"},
     .mram_length = "128K",
-    .aux_srcs = .{"src/payload.c"},
+    .aux_srcs = .{"src/payload.zig"},
     .sram_text = .{"ra8_flash.c"},
 }

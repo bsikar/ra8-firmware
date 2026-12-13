@@ -101,15 +101,56 @@ endif()
 # ---------------------------------------------------------------------------
 # Build the static library.
 # ---------------------------------------------------------------------------
+if(NOT COMMAND _ra8_zig_target_for_toolchain)
+  include("${RA8_REPO_ROOT}/cmake/ra8_app/zig_libs.cmake")
+endif()
+if(NOT RA8_ZIG_EXECUTABLE)
+  message(FATAL_ERROR "threadx: Zig port glue requires zig on PATH")
+endif()
+_ra8_zig_target_for_toolchain(_tx_zig_target _tx_zig_cpu)
+execute_process(
+  COMMAND "${CMAKE_C_COMPILER}" -print-file-name=include
+  OUTPUT_VARIABLE _tx_gcc_inc
+  OUTPUT_STRIP_TRAILING_WHITESPACE
+)
+execute_process(
+  COMMAND "${CMAKE_C_COMPILER}" -print-sysroot
+  OUTPUT_VARIABLE _tx_sysroot
+  OUTPUT_STRIP_TRAILING_WHITESPACE
+)
+set(_tx_libc_inc "${_tx_sysroot}/include")
+set(_tx_zig_prefix "${CMAKE_CURRENT_BINARY_DIR}/zig/threadx_port/${_tx_zig_cpu}")
+set(_tx_zig_objs
+    "${_tx_zig_prefix}/obj/tx_systick_ready.o"
+    "${_tx_zig_prefix}/obj/tx_systick_retune.o"
+    "${_tx_zig_prefix}/obj/fw_os_threadx.o"
+)
+add_custom_command(
+  OUTPUT ${_tx_zig_objs}
+  COMMAND
+    "${CMAKE_COMMAND}" -E env ${RA8_ZIG_EXECUTABLE} build --build-file
+    "${RA8_THREADX_PORT_DIR}/build.zig" --prefix "${_tx_zig_prefix}" --cache-dir
+    "${_tx_zig_prefix}/.zig-cache" -Dtarget=${_tx_zig_target} -Dcpu=${_tx_zig_cpu}
+    -Doptimize=${RA8_ZIG_OPTIMIZE} -Dthreadx-root=${RA8_THREADX_ROOT} -Dnon-secure=false
+    -Dgcc-inc=${_tx_gcc_inc} -Dlibc-inc=${_tx_libc_inc}
+  DEPENDS
+    "${RA8_THREADX_PORT_DIR}/build.zig"
+    "${RA8_THREADX_PORT_DIR}/build.zig.zon"
+    "${RA8_THREADX_PORT_DIR}/src/cortex_m85/tx_systick_ready.zig"
+    "${RA8_THREADX_PORT_DIR}/src/cortex_m85/tx_systick_retune.zig"
+    "${RA8_THREADX_PORT_DIR}/src/fw_os_threadx.zig"
+  COMMENT "Building port/threadx Zig objects for ${_tx_zig_target} ${_tx_zig_cpu}"
+  VERBATIM
+)
+set_source_files_properties(${_tx_zig_objs} PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
+
 add_library(
   threadx STATIC
   ${RA8_THREADX_COMMON_SOURCES}
   ${RA8_THREADX_PORT_ASM}
   ${RA8_THREADX_PORT_C}
   ${RA8_THREADX_PROJECT_LOW_LEVEL}
-  "${RA8_THREADX_PORT_DIR}/src/cortex_m85/tx_systick_ready.c"
-  "${RA8_THREADX_PORT_DIR}/src/cortex_m85/tx_systick_retune.c"
-  "${RA8_THREADX_PORT_DIR}/src/fw_os_threadx.c"
+  ${_tx_zig_objs}
 )
 
 # tx_systick_retune.c reprograms SysTick from a clock handle the app binds,

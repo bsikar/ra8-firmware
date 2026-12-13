@@ -220,6 +220,7 @@ pub const common_include_dirs = [_][]const u8{
     "../libs/ra8_nsc/inc",
     "../libs/ra8_ota/inc",
     "../libs/ra8_dfu/inc",
+    "../libs/ra8_update/inc",
     "../libs/ra8_devcfg/inc",
     "../libs/ra8_wifi/inc",
     "../libs/ra8_display_pal/inc",

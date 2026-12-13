@@ -292,6 +292,7 @@ build_from_source() {
 }
 
 run_selftest() {
+  "${SCRIPT_DIR}/ra8_emu_hil.sh" --help >/dev/null
   local srv_port="" repo_dir="" commit1="" commit2=""
   local fake_bin_dir="" zig_count_file="" cfg_file="" out_dir=""
   _ra8_selftest_tmp_dir="$(mktemp -d "${TMPDIR:-/tmp}/ra8_emu_selftest.XXXXXX")"
@@ -559,17 +560,8 @@ while [ "$#" -gt 0 ]; do
       ;;
     --write-override)
       local_ov="${XDG_CACHE_HOME:-${HOME:-/tmp}/.cache}/ra8-emulator/override.json"
-      mkdir -p "$(dirname -- "$local_ov")"
-      python3 - "$local_ov" "${RA8_EMULATOR_COMMIT:-}" "${RA8_EMULATOR_FORCE_RECOMPILE:-}" <<'OVPY'
-import json, sys
-from pathlib import Path
-out, commit, force = Path(sys.argv[1]), sys.argv[2].strip(), sys.argv[3].strip().lower()
-data = {
-    "commit": commit if commit else None,
-    "force_recompile": force in ("1", "true", "yes", "on"),
-}
-out.write_text(json.dumps(data) + "\n", encoding="utf-8")
-OVPY
+      "${SCRIPT_DIR}/ra8_emu_hil.sh" override-write --out "$local_ov" \
+        --commit "${RA8_EMULATOR_COMMIT:-}" --force-recompile "${RA8_EMULATOR_FORCE_RECOMPILE:-}"
       exit 0
       ;;
     --clear-override)
@@ -594,10 +586,10 @@ fi
 override_file="${XDG_CACHE_HOME:-${HOME:-/tmp}/.cache}/ra8-emulator/override.json"
 if [ -f "$override_file" ]; then
   if [ -z "$cli_commit" ]; then
-    cli_commit="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("commit") or "")' "$override_file")"
+    cli_commit="$("${SCRIPT_DIR}/ra8_emu_hil.sh" override-get --file "$override_file" --field commit)"
   fi
   if [ -z "$cli_force" ]; then
-    cli_force="$(python3 -c 'import json,sys; v=json.load(open(sys.argv[1])).get("force_recompile"); print("true" if v is True else ("false" if v is False else ""))' "$override_file")"
+    cli_force="$("${SCRIPT_DIR}/ra8_emu_hil.sh" override-get --file "$override_file" --field force_recompile)"
   fi
 fi
 
@@ -607,10 +599,10 @@ resolver_args=(--config "$cfg_path" --repo-root "$ROOT" resolve-emulator)
 [ -n "$cli_cache_url" ] && resolver_args+=(--cache-url "$cli_cache_url")
 
 resolved_json="$(python3 "${ROOT}/ci/validate_ci_config.py" "${resolver_args[@]}")"
-target_commit="$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["commit"])' "$resolved_json")"
-custom_commit="$(python3 -c 'import json,sys; print("true" if json.loads(sys.argv[1])["custom_commit"] else "false")' "$resolved_json")"
-force_recompile="$(python3 -c 'import json,sys; print("true" if json.loads(sys.argv[1])["force_recompile"] else "false")' "$resolved_json")"
-configured_cache_url="$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["cache_url"])' "$resolved_json")"
+target_commit="$("${SCRIPT_DIR}/ra8_emu_hil.sh" json-field --json "$resolved_json" --field commit)"
+custom_commit="$("${SCRIPT_DIR}/ra8_emu_hil.sh" json-field --json "$resolved_json" --field custom_commit)"
+force_recompile="$("${SCRIPT_DIR}/ra8_emu_hil.sh" json-field --json "$resolved_json" --field force_recompile)"
+configured_cache_url="$("${SCRIPT_DIR}/ra8_emu_hil.sh" json-field --json "$resolved_json" --field cache_url)"
 
 cache_key="$(compute_cache_key "$target_commit" "$build_flags")"
 if [ "$print_key" -eq 1 ]; then

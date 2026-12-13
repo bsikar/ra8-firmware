@@ -284,7 +284,9 @@ list_targets() {
     fi
   done < <(
     {
-      find "${ROOT}/tests/fuzz/src" -maxdepth 1 -type f -name 'fuzz_*.c' ! -name 'fuzz_log_sink.c'
+      if [[ -d "${ROOT}/tests/fuzz/src" ]]; then
+        find "${ROOT}/tests/fuzz/src" -maxdepth 1 -type f -name 'fuzz_*.c' ! -name 'fuzz_log_sink.c'
+      fi
       find "${ROOT}/apps" -type f -path '*/tests/src/fuzz_*.c'
     } | sort
   )

@@ -172,7 +172,7 @@ if [[ "$-" == *p* ]]; then
 
   # Ensure ereader_shelf's baked MRAM library header (library.h) exists.
   build_shelf_library() {
-    local hdr="${HIL_DIR}/ereader_shelf/inc/library.h"
+    local hdr="${HIL_DIR}/ereader_shelf/fixtures/library_data.zig"
     [ -f "$hdr" ] && return 0
     echo -e "${CYAN}[eil_all]${NC} generating ereader_shelf library.h (build_books.sh --shelf-only) ..."
     if ! /bin/bash -p "${REPO_ROOT}/scripts/builders/books.sh" --shelf-only \

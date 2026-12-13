@@ -135,8 +135,10 @@ test "an app in the table actually names a migrated library" {
             }
             const expected_inc = std.fmt.allocPrint(std.testing.allocator, "libs/{s}/inc", .{lib_name}) catch @panic("OOM");
             defer std.testing.allocator.free(expected_inc);
+            const common_inc = "examples/ek_ra8d2/common/network_provision/inc";
             for (app.local.include_dirs) |dir| {
                 if (std.mem.eql(u8, dir, expected_inc)) declared = true;
+                if (std.mem.eql(u8, lib_name, "ra8_net_provision") and std.mem.eql(u8, dir, common_inc)) declared = true;
             }
             if (!declared) {
                 std.debug.print(

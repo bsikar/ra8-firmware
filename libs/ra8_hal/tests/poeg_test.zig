@@ -53,7 +53,7 @@ test "mstp ids follow MSTPD14 down to MSTPD11" {
 }
 
 test "cfg maps each flag to its POEGG enable bit" {
-    try std.testing.expectEqual(@as(u32, 0x1700), poeg.cfgToPoegg(all_on));
+    try std.testing.expectEqual(@as(u32, 0x1000_0070), poeg.cfgToPoegg(all_on));
     const pin_only: poeg.Cfg = .{ .enable_pin = true, .enable_ioc = false, .enable_osc_stop = false, .invert_input = false };
     try std.testing.expectEqual(poeg.en_pide, poeg.cfgToPoegg(pin_only));
     try std.testing.expectEqual(@as(usize, 4), @sizeOf(poeg.Cfg));
@@ -64,7 +64,7 @@ test "init enables the module and writes POEGG" {
     var c = Svc{};
     try std.testing.expectEqual(poeg.ok, poeg.init(&r, &c, 2, &all_on));
     try std.testing.expectEqual(poeg.mstpId(2), c.enabled);
-    try std.testing.expectEqual(@as(u32, 0x1700), r.poegg[2]);
+    try std.testing.expectEqual(@as(u32, 0x1000_0070), r.poegg[2]);
     try std.testing.expectEqual(@as(u32, 2), c.info_val);
 }
 
@@ -86,7 +86,7 @@ test "init returns the mstp error and leaves POEGG alone" {
 }
 
 test "deinit clears POEGG and the slot and ignores the mstp result" {
-    var r = Regs{ .poegg = .{ 0, 0x1700, 0, 0 } };
+    var r = Regs{ .poegg = .{ 0, 0x1000_0070, 0, 0 } };
     var c = Svc{};
     var slots: [poeg.group_count]poeg.Slot = @splat(.{});
     var dummy: u8 = 0;
@@ -99,15 +99,15 @@ test "deinit clears POEGG and the slot and ignores the mstp result" {
 }
 
 test "trigger stop sets SSF and keeps the enables" {
-    var r = Regs{ .poegg = .{ 0x0100, 0, 0, 0 } };
+    var r = Regs{ .poegg = .{ 0x0000_0010, 0, 0, 0 } };
     var c = Svc{};
     try std.testing.expectEqual(poeg.ok, poeg.triggerStop(&r, &c, 0));
-    try std.testing.expectEqual(@as(u32, 0x0108), r.poegg[0]);
+    try std.testing.expectEqual(@as(u32, 0x0000_0018), r.poegg[0]);
     try std.testing.expectEqual(poeg.err_null_ptr, poeg.triggerStop(&r, &c, 4));
 }
 
 test "get status masks to the status bits" {
-    var r = Regs{ .poegg = .{ 0, 0, 0, 0x0001_170F } };
+    var r = Regs{ .poegg = .{ 0, 0, 0, 0x1001_007F } };
     var c = Svc{};
     var out: u32 = 0;
     try std.testing.expectEqual(poeg.ok, poeg.getStatus(&r, &c, 3, &out));
@@ -118,10 +118,10 @@ test "get status masks to the status bits" {
 }
 
 test "clear status only clears status bits in the mask" {
-    var r = Regs{ .poegg = .{ 0x0001_170F, 0, 0, 0 } };
+    var r = Regs{ .poegg = .{ 0x1001_007F, 0, 0, 0 } };
     var c = Svc{};
     try std.testing.expectEqual(poeg.ok, poeg.clearStatus(&r, &c, 0, 0xFFFF_FFF3));
-    try std.testing.expectEqual(@as(u32, 0x0000_170C), r.poegg[0]);
+    try std.testing.expectEqual(@as(u32, 0x1000_007C), r.poegg[0]);
     try std.testing.expectEqual(poeg.err_null_ptr, poeg.clearStatus(&r, &c, 4, 1));
 }
 
@@ -143,7 +143,7 @@ fn record(ctx: ?*anyopaque, mask: u32) callconv(.c) void {
 }
 
 test "dispatch hands the latched status to the attached handler" {
-    var r = Regs{ .poegg = .{ 0, 0, 0x0001_1709, 0 } };
+    var r = Regs{ .poegg = .{ 0, 0, 0x1001_0079, 0 } };
     var slots: [poeg.group_count]poeg.Slot = @splat(.{});
     var token: u8 = 7;
     try std.testing.expectEqual(poeg.ok, poeg.attachHandler(&slots, 2, record, &token));

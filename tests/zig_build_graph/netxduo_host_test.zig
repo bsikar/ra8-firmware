@@ -24,8 +24,8 @@ test "tx_port.h rewrite widens the one __x86_64__ ULONG line" {
 test "the vendored and first-party source sets are named" {
     try std.testing.expectEqual(@as(usize, 4), host.vendored_dirs.len);
     try std.testing.expectEqual(@as(usize, 2), host.first_party_sources.len);
-    try std.testing.expect(std.mem.endsWith(u8, host.first_party_sources[0], "ra8_ipif.c"));
-    try std.testing.expect(std.mem.endsWith(u8, host.first_party_sources[1], "netx_ipif_harness.c"));
+    try std.testing.expect(std.mem.endsWith(u8, host.first_party_sources[0], "ra8_ipif.zig"));
+    try std.testing.expect(std.mem.endsWith(u8, host.first_party_sources[1], "netx_ipif_harness.zig"));
     // The generated tx_port.h copy goes first on the include path.
     try std.testing.expect(!std.mem.startsWith(u8, host.include_paths[0], "pkg:netxduo"));
     try std.testing.expectEqual(@as(usize, 8), host.include_paths.len);

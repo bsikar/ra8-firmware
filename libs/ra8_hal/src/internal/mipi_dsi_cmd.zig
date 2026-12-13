@@ -130,7 +130,7 @@ fn stageAndPulse(dsi: anytype, cmd: *const Command) void {
     dsi.write32(off_sqch1set0r, sqch_chsel | (if (channel == 1) sqch_start else 0));
 }
 
-pub fn sendCommand(dsi: anytype, maybe_cmd: ?*const Command) u16 {
+fn sendCommandWithRxLen(dsi: anytype, maybe_cmd: ?*const Command, rx_len: u16) u16 {
     const cmd = maybe_cmd orelse {
         dsi.errMsg("cmd must not be nullptr");
         return null_ptr;
@@ -146,8 +146,12 @@ pub fn sendCommand(dsi: anytype, maybe_cmd: ?*const Command) u16 {
         return link_err;
     }
     stageAndPulse(dsi, cmd);
-    if (cmd.p_rx_buffer) |rx| dsi.setPendingRx(rx, payload_max);
+    if (cmd.p_rx_buffer) |rx| dsi.setPendingRx(rx, rx_len);
     return ok;
+}
+
+pub fn sendCommand(dsi: anytype, maybe_cmd: ?*const Command) u16 {
+    return sendCommandWithRxLen(dsi, maybe_cmd, payload_max);
 }
 
 pub fn sendShortPacket(dsi: anytype, cmd_id: u8, vc: u8, p0: u8, p1: u8) u16 {
@@ -204,6 +208,5 @@ pub fn readPacket(dsi: anytype, cmd_id: u8, vc: u8, p0: u8, p1: u8, rx: ?[*]u8, 
         .p_tx_buffer = &tx,
         .p_rx_buffer = sink,
     };
-    dsi.setPendingRx(sink, rx_len);
-    return sendCommand(dsi, &cmd);
+    return sendCommandWithRxLen(dsi, &cmd, rx_len);
 }

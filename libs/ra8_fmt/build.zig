@@ -7,6 +7,7 @@
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
+const Translator = @import("translate_c").Translator;
 
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{
@@ -106,17 +107,27 @@ pub fn build(b: *std.Build) void {
     library.installHeadersDirectory(b.path("inc"), "", .{});
     b.installArtifact(library);
 
-    // Keep the cross-target C contract header smoke compile on default_step.
+    // Keep the cross-target C contract header smoke check on default_step.
+    const smoke_hdr = b.addWriteFiles().add("ra8_fmt_smoke_c.h",
+        \\#include <stddef.h>
+        \\#include <stdint.h>
+        \\#include "ra8_fmt_io.h"
+        \\
+    );
+    const smoke_translator: Translator = .init(b.dependency("translate_c", .{}), .{
+        .c_source_file = smoke_hdr,
+        .target = target,
+        .optimize = optimize,
+        .link_libc = false,
+    });
+    smoke_translator.addIncludePath(b.path("inc"));
+    smoke_translator.addIncludePath(core_lib.getEmittedIncludeTree());
     const smoke_module = b.createModule(.{
+        .root_source_file = b.path("tests/ra8_fmt_smoke_test.zig"),
         .target = target,
         .optimize = optimize,
     });
-    smoke_module.addIncludePath(b.path("inc"));
-    smoke_module.addIncludePath(core_lib.getEmittedIncludeTree());
-    smoke_module.addCSourceFile(.{
-        .file = b.path("tests/ra8_fmt_smoke.c"),
-        .flags = &.{"-std=c11"},
-    });
+    smoke_module.addImport("c", smoke_translator.mod);
     const smoke = b.addObject(.{
         .name = "ra8_fmt_smoke",
         .root_module = smoke_module,
@@ -146,6 +157,18 @@ pub fn build(b: *std.Build) void {
     };
 
     const test_step = b.step("test", "Run Zig ra8_fmt unit and ABI tests");
+    if (target.result.os.tag != .freestanding) {
+        const smoke_test_mod = b.createModule(.{
+            .root_source_file = b.path("tests/ra8_fmt_smoke_test.zig"),
+            .target = target,
+            .optimize = optimize,
+        });
+        smoke_test_mod.addImport("c", smoke_translator.mod);
+        const smoke_tests = b.addTest(.{ .root_module = smoke_test_mod });
+        const run_smoke = b.addRunArtifact(smoke_tests);
+        ra8_build.configureHostTestRun(b, test_step, smoke_tests, run_smoke);
+        test_step.dependOn(&run_smoke.step);
+    }
     for (units) |unit| {
         const tmod = b.createModule(.{
             .root_source_file = b.path(unit.root),

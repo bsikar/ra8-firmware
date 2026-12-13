@@ -1,0 +1,12 @@
+{
+  "test_roots": [
+    "tests/ereader_zig_test.zig"
+  ],
+  "covered_sources": [
+    "src/er_lowpower.zig",
+    "src/er_panel.zig",
+    "src/er_render_accel.zig",
+    "src/er_types.zig",
+    "tests/ereader_zig_test.zig"
+  ],
+  "minimum_t

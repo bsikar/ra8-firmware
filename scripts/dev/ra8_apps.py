@@ -86,6 +86,8 @@ def _parse_desc(dirpath: str | Path) -> str:
             return match.group(1).strip()
 
     main_path = app_dir / "src" / "main.c"
+    if not main_path.is_file():
+        main_path = app_dir / "src" / "main.zig"
     if main_path.is_file():
         content = main_path.read_text(encoding="utf-8", errors="ignore")
         match = re.search(r"@brief\s+([^\n*]+)", content)

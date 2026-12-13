@@ -1,0 +1,297 @@
+//! SPDX-License-Identifier: MIT
+//! Copyright (c) 2026 Brighton Sikarskie
+//!
+//! Shared USB controller primitives (was ra8_usb.c): register selection,
+//! CFIFO window switching and 8/16/32-bit byte movers, PIPEBUF/PIPECFG
+//! packing, PID control, and bounded FRDY polling.
+
+pub const speed_fs: u8 = 0;
+pub const speed_hs: u8 = 1;
+
+pub const mstp_usbfs: u16 = (1 << 8) | 11;
+pub const mstp_usbhs: u16 = (1 << 8) | 12;
+
+pub const ok: u16 = 0;
+pub const err_hw_timeout: u16 = 0x203;
+
+pub const usb_fs_base: usize = 0x4025_0000;
+pub const usb_hs_base: usize = 0x4035_1000;
+
+pub const off_syscfg: usize = 0x000;
+pub const off_buswait: usize = 0x002;
+pub const off_syssts0: usize = 0x004;
+pub const off_pllsta: usize = 0x006;
+pub const off_dvstctr0: usize = 0x008;
+pub const off_cfifo: usize = 0x014;
+pub const off_cfifoh: usize = 0x016;
+pub const off_cfifohh: usize = 0x017;
+pub const off_cfifosel: usize = 0x020;
+pub const off_cfifoctr: usize = 0x022;
+pub const off_d0fifosel: usize = 0x028;
+pub const off_d1fifosel: usize = 0x02C;
+pub const off_intenb0: usize = 0x030;
+pub const off_intenb1: usize = 0x032;
+pub const off_brdyenb: usize = 0x036;
+pub const off_nrdyenb: usize = 0x038;
+pub const off_bempenb: usize = 0x03A;
+pub const off_physet: usize = 0x03E;
+pub const off_intsts0: usize = 0x040;
+pub const off_intsts1: usize = 0x042;
+pub const off_brdysts: usize = 0x046;
+pub const off_nrdysts: usize = 0x048;
+pub const off_bempsts: usize = 0x04A;
+pub const off_usbaddr: usize = 0x050;
+pub const off_usbreq: usize = 0x054;
+pub const off_usbval: usize = 0x056;
+pub const off_usbindx: usize = 0x058;
+pub const off_usbleng: usize = 0x05A;
+pub const off_dcpcfg: usize = 0x05C;
+pub const off_dcpmaxp: usize = 0x05E;
+pub const off_dcpctr: usize = 0x060;
+pub const off_pipesel: usize = 0x064;
+pub const off_pipecfg: usize = 0x068;
+pub const off_pipebuf: usize = 0x06A;
+pub const off_pipemaxp: usize = 0x06C;
+pub const off_pipeperi: usize = 0x06E;
+pub const off_pipectr: usize = 0x070;
+pub const off_lpsts: usize = 0x102;
+
+pub const pipectr_count: usize = 9;
+pub const max_pipe_num: u8 = 9;
+pub const max_ep_addr: u8 = 15;
+pub const max_address: u8 = 127;
+pub const dcp_max_packet: u16 = 64;
+pub const pipe_max_packet: u16 = 1024;
+
+pub const ep_dir_out: u8 = 0;
+pub const ep_dir_in: u8 = 1;
+pub const ep_type_bulk: u8 = 0;
+pub const ep_type_intr: u8 = 1;
+pub const ep_type_iso: u8 = 2;
+
+pub const pid_nak: u16 = 0;
+pub const pid_buf: u16 = 1;
+pub const pid_stall: u16 = 2;
+pub const pid_mask: u16 = 3;
+
+pub const fifosel_curpipe: u16 = 0x000F;
+pub const fifosel_isel: u16 = 0x0020;
+pub const fifosel_mbw_8: u16 = 0x0000;
+pub const fifosel_mbw_16: u16 = 0x0400;
+pub const fifosel_mbw_32: u16 = 0x0800;
+pub const fifosel_mbw_msk: u16 = 0x0C00;
+
+pub const fifoctr_dtln: u16 = 0x0FFF;
+pub const fifoctr_frdy: u16 = 0x2000;
+pub const fifoctr_bclr: u16 = 0x4000;
+pub const fifoctr_bval: u16 = 0x8000;
+
+pub const pipecfg_epnum_mask: u16 = 0x000F;
+pub const pipecfg_dir_in: u16 = 0x0010;
+pub const pipecfg_shtnak: u16 = 0x0080;
+pub const pipecfg_dblb: u16 = 0x0200;
+pub const pipecfg_type_bulk: u16 = 0x4000;
+pub const pipecfg_type_intr: u16 = 0x8000;
+pub const pipecfg_type_iso: u16 = 0xC000;
+
+pub const pipebuf_bufnmb_mask: u16 = 0x00FF;
+pub const pipebuf_bufsize_shift: u4 = 10;
+pub const pipebuf_block_bytes: u32 = 64;
+
+pub const frdy_poll_limit: u32 = 10_000_000;
+pub const fifosel_settle_limit: u32 = 1000;
+
+pub fn mstpId(speed: u8) u16 {
+    return if (speed == speed_hs) mstp_usbhs else mstp_usbfs;
+}
+
+pub fn selectCfifo(io: anytype, is_hs: bool, pipe_num: u16, is_in_dir: bool) void {
+    var sel: u16 = pipe_num & fifosel_curpipe;
+    sel |= if (is_hs) fifosel_mbw_32 else fifosel_mbw_16;
+    if (is_in_dir) sel |= fifosel_isel;
+    io.write16(off_cfifosel, sel);
+
+    const key = sel & (fifosel_curpipe | fifosel_isel);
+    var i: u32 = 0;
+    while (i < fifosel_settle_limit) : (i += 1) {
+        const now = io.read16(off_cfifosel) & (fifosel_curpipe | fifosel_isel);
+        if (now == key) return;
+    }
+}
+
+pub fn waitFrdy(io: anytype) u16 {
+    var i: u32 = 0;
+    while (i < frdy_poll_limit) : (i += 1) {
+        const frdy = (io.read16(off_cfifoctr) & fifoctr_frdy) != 0;
+        if (io.evalFrdy(i, frdy)) return ok;
+    }
+    return err_hw_timeout;
+}
+
+pub fn pipebufWord(pipe_num: u8, max_packet: u16) u16 {
+    const mps_blocks: u16 = @intCast((@as(u32, max_packet) + (pipebuf_block_bytes - 1)) / pipebuf_block_bytes);
+    const blocks_per_pipe: u16 = mps_blocks *% 2;
+    const bufsize_field: u16 = blocks_per_pipe -% 1;
+    const bufnmb_field: u16 = 8 +% (@as(u16, pipe_num -% 1) *% blocks_per_pipe);
+    return (bufsize_field << pipebuf_bufsize_shift) | (bufnmb_field & pipebuf_bufnmb_mask);
+}
+
+pub fn pipecfgWord(ep_addr: u8, dir: u8, ep_type: u8, dblb_in: bool) u16 {
+    var cfg: u16 = @as(u16, ep_addr) & pipecfg_epnum_mask;
+    if (dir == ep_dir_in) {
+        cfg |= pipecfg_dir_in;
+    }
+    if (ep_type == ep_type_bulk) {
+        cfg |= pipecfg_type_bulk | pipecfg_shtnak;
+        if (dir == ep_dir_out) {
+            cfg |= pipecfg_dblb;
+        }
+        if (dblb_in and dir == ep_dir_in) {
+            cfg |= pipecfg_dblb;
+        }
+    } else if (ep_type == ep_type_intr) {
+        cfg |= pipecfg_type_intr;
+    } else {
+        cfg |= pipecfg_type_iso;
+    }
+    return cfg;
+}
+
+pub fn pipeQuiesce(io: anytype, pipe_num: u8) void {
+    const pipe_bit: u16 = @as(u16, 1) << @intCast(pipe_num & 0xF);
+    io.write16(off_brdyenb, io.read16(off_brdyenb) & ~pipe_bit);
+    io.write16(off_nrdyenb, io.read16(off_nrdyenb) & ~pipe_bit);
+    io.write16(off_bempenb, io.read16(off_bempenb) & ~pipe_bit);
+    const idx = @as(usize, pipe_num - 1) * 2;
+    io.rmw16(off_pipectr + idx, pid_nak, pid_mask);
+}
+
+fn fifoWriteHsHead(io: anytype, data: [*]const u8, len: u16) void {
+    const quads = len >> 2;
+    var i: usize = 0;
+    while (i < quads) : (i += 1) {
+        const word: u32 =
+            @as(u32, data[4 * i + 0]) |
+            (@as(u32, data[4 * i + 1]) << 8) |
+            (@as(u32, data[4 * i + 2]) << 16) |
+            (@as(u32, data[4 * i + 3]) << 24);
+        io.write32(off_cfifo, word);
+    }
+}
+
+fn fifoWriteHsTail(io: anytype, data: [*]const u8, len: u16) void {
+    const tail = len & 0x3;
+    if (tail == 0) return;
+
+    const sel_save = io.read16(off_cfifosel);
+    const sel_base = sel_save & ~fifosel_mbw_msk;
+    var offset: usize = len & ~@as(u16, 0x3);
+
+    if ((tail & 0x2) != 0) {
+        io.write16(off_cfifosel, sel_base | fifosel_mbw_16);
+        const lo: u16 = data[offset + 0];
+        const hi: u16 = data[offset + 1];
+        io.write16(off_cfifoh, lo | (hi << 8));
+        offset += 2;
+    }
+    if ((tail & 0x1) != 0) {
+        io.write16(off_cfifosel, sel_base | fifosel_mbw_8);
+        io.write8(off_cfifohh, data[offset]);
+    }
+    io.write16(off_cfifosel, sel_save);
+}
+
+pub fn fifoWrite(io: anytype, is_hs: bool, data: ?[*]const u8, len: u16) void {
+    if (len == 0) return;
+    const ptr = data orelse return;
+    if (is_hs) {
+        fifoWriteHsHead(io, ptr, len);
+        fifoWriteHsTail(io, ptr, len);
+        return;
+    }
+    const even = len >> 1;
+    var i: usize = 0;
+    while (i < even) : (i += 1) {
+        const lo: u16 = ptr[2 * i + 0];
+        const hi: u16 = ptr[2 * i + 1];
+        io.write16(off_cfifo, lo | (hi << 8));
+    }
+    if ((len & 1) != 0) {
+        const sel_save = io.read16(off_cfifosel);
+        const sel_8 = (sel_save & ~fifosel_mbw_msk) | fifosel_mbw_8;
+        io.write16(off_cfifosel, sel_8);
+        io.write8(off_cfifo, ptr[len - 1]);
+        io.write16(off_cfifosel, sel_save);
+    }
+}
+
+fn fifoReadHsHead(io: anytype, data: [*]u8, len: u16) void {
+    const quads = len >> 2;
+    var i: usize = 0;
+    while (i < quads) : (i += 1) {
+        const word = io.read32(off_cfifo);
+        data[4 * i + 0] = @truncate(word);
+        data[4 * i + 1] = @truncate(word >> 8);
+        data[4 * i + 2] = @truncate(word >> 16);
+        data[4 * i + 3] = @truncate(word >> 24);
+    }
+}
+
+fn fifoReadHsTail(io: anytype, data: [*]u8, len: u16) void {
+    const tail = len & 0x3;
+    if (tail == 0) return;
+    const word = io.read32(off_cfifo);
+    const off_base: usize = len & ~@as(u16, 0x3);
+    const bytes = [4]u8{
+        @truncate(word),
+        @truncate(word >> 8),
+        @truncate(word >> 16),
+        @truncate(word >> 24),
+    };
+    var i: usize = 0;
+    while (i < tail) : (i += 1) {
+        data[off_base + i] = bytes[i];
+    }
+}
+
+pub fn fifoRead(io: anytype, is_hs: bool, data: [*]u8, len: u16) void {
+    if (len == 0) return;
+    if (is_hs) {
+        fifoReadHsHead(io, data, len);
+        fifoReadHsTail(io, data, len);
+        return;
+    }
+    const even = len >> 1;
+    var i: usize = 0;
+    while (i < even) : (i += 1) {
+        const word = io.read16(off_cfifo);
+        data[2 * i + 0] = @truncate(word);
+        data[2 * i + 1] = @truncate(word >> 8);
+    }
+    if ((len & 1) != 0) {
+        const sel_save = io.read16(off_cfifosel);
+        const sel_8 = (sel_save & ~fifosel_mbw_msk) | fifosel_mbw_8;
+        io.write16(off_cfifosel, sel_8);
+        data[len - 1] = io.read8(off_cfifo);
+        io.write16(off_cfifosel, sel_save);
+    }
+}
+
+pub fn dcpPushChunk(io: anytype, ops: anytype, is_hs: bool, p: ?[*]const u8, n: u16) u16 {
+    const ready = waitFrdy(io);
+    if (ready != ok) {
+        ops.errVal("dcp_in_data: FRDY timeout (chunk)", ready);
+        return ready;
+    }
+    fifoWrite(io, is_hs, p, n);
+    io.write16(off_cfifoctr, fifoctr_bval);
+    return ok;
+}
+
+pub const SetupPacket = extern struct {
+    bm_request_type: u8,
+    b_request: u8,
+    w_value: u16,
+    w_index: u16,
+    w_length: u16,
+};

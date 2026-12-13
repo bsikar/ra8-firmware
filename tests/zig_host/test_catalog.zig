@@ -30,19 +30,23 @@ pub const TestEntry = struct {
     wrap_symbols: []const []const u8 = &.{},
     /// Whether this test must link `ra8_board_ra8p1_prefixed`.
     needs_ra8p1_prefixed: bool = false,
+    /// Whether this test must link `ra8_posix`.
+    needs_ra8_posix: bool = false,
+    /// Whether this test must link `ra8_posix` built with `-Dposix_test=true`.
+    needs_ra8_posix_test: bool = false,
     /// Whether this test must stay a standalone executable instead of consolidating.
     standalone: bool = false,
+    needs_fw_os_support: bool = false,
+    needs_fw_if_fs_support: bool = false,
 };
 
 /// Standard domain directories under `tests/<domain>/src/test_*.c`.
 pub const domain_suites = [_][]const u8{
     "bench",
-    "core",
     "graphics",
     "hal",
     "if",
     "misc",
-    "mocks",
     "net",
     "security",
     "storage",
@@ -87,19 +91,11 @@ const standalone_tests = [_][]const u8{
     "test_ra8_crashlog",
     "test_ra8_exception",
     "test_ra8_sbrk_trap_cov",
-    "test_ra8_ota",
     "test_ra8_host",
     "test_fw_if_fs",
     "test_ra8_io_stream_posix",
     "test_ra8_usb_role_flip",
     "test_ra8_flash_config_cov",
-};
-
-const posix_fs_sources = [_][]const u8{
-    "../port/posix/src/fw_if_fs_posix.c",
-    "../port/posix/src/fw_if_fs_posix_bind.c",
-    "../port/posix/src/fw_if_fs_posix_common.c",
-    "../port/posix/src/fw_if_fs_posix_stream.c",
 };
 
 const posix_include_dirs = [_][]const u8{
@@ -204,21 +200,6 @@ pub fn discover(b: *std.Build, target: std.Build.ResolvedTarget) []const TestEnt
         }
     }
 
-    // Example-local network provision test (explicitly registered in unit_tests.cmake).
-    const net_prov_src = "../examples/ek_ra8d2/common/network_provision/tests/src/test_ra8_net_provision.c";
-    if (fs_glob.fileExists(b, net_prov_src)) {
-        var entry: TestEntry = .{
-            .name = "test_ra8_net_provision",
-            .suite = "net",
-            .module = "ra8_tests_net",
-            .source_path = net_prov_src,
-            .extra_sources = &.{"../examples/ek_ra8d2/common/network_provision/src/ra8_net_provision.c"},
-            .extra_include_dirs = &.{"../examples/ek_ra8d2/common/network_provision/inc"},
-        };
-        applyTestOverrides(b, target, &entry);
-        list.append(b.allocator, entry) catch @panic("OOM");
-    }
-
     return list.toOwnedSlice(b.allocator) catch @panic("OOM");
 }
 
@@ -259,22 +240,18 @@ fn applyTestOverrides(b: *std.Build, target: std.Build.ResolvedTarget, e: *TestE
         std.mem.eql(u8, n, "test_ra8_wdt_supervisor_extended") or
         std.mem.eql(u8, n, "test_ra8_wdt_supervisor_rtos_err"))
     {
-        e.extra_sources = &.{"support/src/fw_os_host_test.c"};
+        e.needs_fw_os_support = true;
     } else if (std.mem.eql(u8, n, "test_fw_if_fs")) {
+        e.needs_fw_if_fs_support = true;
         e.extra_sources = &.{
             "misc/src/fw_if_fs_posix_cases_test.c",
             "misc/src/fw_if_fs_posix_root_test.c",
-            "support/src/fw_if_fs_contract_test.c",
-            "support/src/fw_if_fs_cursor_test.c",
-            "../port/posix/src/fw_if_fs_posix.c",
-            "../port/posix/src/fw_if_fs_posix_bind.c",
-            "../port/posix/src/fw_if_fs_posix_common.c",
-            "../port/posix/src/fw_if_fs_posix_stream.c",
         };
         e.extra_include_dirs = &posix_include_dirs;
+        e.needs_ra8_posix = true;
     } else if (std.mem.eql(u8, n, "test_fw_if_fs_posix_raw")) {
-        e.extra_sources = &posix_fs_sources;
         e.extra_include_dirs = &posix_include_dirs;
+        e.needs_ra8_posix_test = true;
         if (target.result.os.tag == .linux) {
             e.extra_defines = &.{ "-DRA8_POSIX_TEST", "-DRA8_POSIX_CLOSE_WRAP_TEST" };
             e.wrap_symbols = &.{"close"};
@@ -282,59 +259,41 @@ fn applyTestOverrides(b: *std.Build, target: std.Build.ResolvedTarget, e: *TestE
             e.extra_defines = &.{"-DRA8_POSIX_TEST"};
         }
     } else if (std.mem.eql(u8, n, "test_ra8_host")) {
-        e.extra_sources = &.{
-            "../port/posix/src/ra8_host.c",
-            "../port/posix/src/ra8_io_stream_posix.c",
-            "../port/posix/src/fw_if_fs_posix.c",
-            "../port/posix/src/fw_if_fs_posix_bind.c",
-            "../port/posix/src/fw_if_fs_posix_common.c",
-            "../port/posix/src/fw_if_fs_posix_stream.c",
-        };
         e.extra_include_dirs = &posix_include_dirs;
         e.extra_defines = &.{"-D_GNU_SOURCE"};
+        e.needs_ra8_posix = true;
     } else if (std.mem.eql(u8, n, "test_ra8_io_stream_posix")) {
-        e.extra_sources = &.{"../port/posix/src/ra8_io_stream_posix.c"};
         e.extra_include_dirs = &posix_include_dirs;
-    } else if (std.mem.eql(u8, n, "test_book_stream") or std.mem.eql(u8, n, "test_book_stream_mcdc")) {
-        e.extra_sources = &.{"../apps/shared_libs/book/tests/src/book_stream_fixture.c"};
-        e.extra_include_dirs = &.{"../apps/shared_libs/book/src"};
-    } else if (std.mem.eql(u8, n, "test_xml")) {
-        e.extra_include_dirs = &.{"../apps/shared_libs/xml/src"};
-    } else if (std.mem.eql(u8, n, "test_rabook_compile") or std.mem.eql(u8, n, "test_rabook_compile_stream")) {
-        e.extra_sources = &.{"../apps/shared_libs/rabook_compile/tests/src/rabook_compile_test_fixture.c"};
-    } else if (std.mem.eql(u8, n, "test_comic_cbt")) {
-        e.extra_include_dirs = &.{"../apps/shared_libs/unarch/tests/inc"};
-    } else if (std.mem.eql(u8, n, "test_rabook_import_streamed") or std.mem.eql(u8, n, "test_rabook_import_m33")) {
-        e.extra_include_dirs = &.{"../apps/shared_libs/rabook_compile/tests/inc"};
-    } else if (std.mem.eql(u8, n, "test_ra8_mkbookimg_names")) {
-        e.extra_include_dirs = &.{"../tools/mkbookimg/inc"};
+        e.needs_ra8_posix = true;
     } else if (std.mem.eql(u8, n, "test_ereader_pageturn")) {
         e.extra_include_dirs = &.{"../examples/ek_ra8d2/hw_validated/hil/ereader_ui/inc"};
-    } else if (std.mem.eql(u8, n, "test_ereader_panel")) {
-        e.extra_sources = &.{"../apps/board/stand_alone/ereader/src/er_panel.c"};
+    } else if (std.mem.eql(u8, n, "test_ereader_panel") or
+        std.mem.eql(u8, n, "test_ereader_lowpower") or
+        std.mem.eql(u8, n, "test_ereader_render_accel"))
+    {
         e.extra_include_dirs = &.{"../apps/board/stand_alone/ereader/inc"};
-    } else if (std.mem.eql(u8, n, "test_ereader_lowpower")) {
-        e.extra_sources = &.{"../apps/board/stand_alone/ereader/src/er_lowpower.c"};
+    } else if (std.mem.eql(u8, n, "test_ereader_render_accel")) {
+        e.extra_sources = &.{"../apps/board/stand_alone/ereader/src/er_render_accel.c"};
         e.extra_include_dirs = &.{"../apps/board/stand_alone/ereader/inc"};
     } else if (std.mem.eql(u8, n, "test_ra8_shelf_classify") or std.mem.eql(u8, n, "test_app_ereader_shelf_comic")) {
         e.extra_include_dirs = &.{"../examples/ek_ra8d2/hil_needs_revalidation/ereader_shelf/inc"};
     } else if (std.mem.eql(u8, n, "test_app_ereader_manga")) {
         e.extra_sources = &.{
-            "../examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_reader.c",
-            "../examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_translate.c",
+            "../examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_reader.zig",
+            "../examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_translate.zig",
         };
         e.extra_include_dirs = &.{"../examples/ek_ra8d2/hw_pending/ereader_manga/inc"};
     } else if (std.mem.eql(u8, n, "test_app_ereader_manga_translate")) {
         e.extra_sources = &.{
-            "../examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_reader.c",
-            "../examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_translate.c",
-            "../examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_translate_fixture.c",
+            "../examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_reader.zig",
+            "../examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_translate.zig",
+            "../examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_translate_fixture.zig",
         };
         e.extra_include_dirs = &.{"../examples/ek_ra8d2/hw_pending/ereader_manga/inc"};
     } else if (std.mem.eql(u8, n, "test_app_translate_eval_e2e")) {
         e.extra_sources = &.{
-            "../examples/ek_ra8d2/hw_pending/translate_eval_e2e/src/translate_e2e_core.c",
-            "../examples/ek_ra8d2/hw_pending/translate_eval_e2e/src/translate_e2e_fixture.c",
+            "../examples/ek_ra8d2/hw_pending/translate_eval_e2e/src/translate_e2e_core.zig",
+            "../examples/ek_ra8d2/hw_pending/translate_eval_e2e/src/translate_e2e_fixture.zig",
         };
         e.extra_include_dirs = &.{"../examples/ek_ra8d2/hw_pending/translate_eval_e2e/inc"};
     } else if (std.mem.eql(u8, n, "test_app_usb_cdc_echo")) {
@@ -344,15 +303,15 @@ fn applyTestOverrides(b: *std.Build, target: std.Build.ResolvedTarget, e: *TestE
     } else if (std.mem.eql(u8, n, "test_ra8p1_ereader_budget")) {
         e.extra_include_dirs = &.{"../libs/ra8_board_ra8p1/inc"};
     } else if (std.mem.eql(u8, n, "test_ra8_usb_role_flip")) {
-        e.extra_include_dirs = &.{
-            "../examples/ek_ra8d2/hw_pending/usb_role_flip/inc",
-            "../examples/ek_ra8d2/hw_pending/usb_role_flip/src",
-        };
+        e.extra_sources = &.{"../examples/ek_ra8d2/hw_pending/usb_role_flip/src/usb_role_flip_steps.zig"};
+        e.extra_include_dirs = &.{"../examples/ek_ra8d2/hw_pending/usb_role_flip/inc"};
     } else if (std.mem.eql(u8, n, "test_app_ereader_zoom")) {
-        e.extra_sources = &.{"../examples/ek_ra8d2/hw_pending/ereader_zoom/src/ez_scene.c"};
+        e.extra_sources = &.{"../examples/ek_ra8d2/hw_pending/ereader_zoom/src/ez_scene.zig"};
         e.extra_include_dirs = &.{"../examples/ek_ra8d2/hw_pending/ereader_zoom/inc"};
     } else if (std.mem.eql(u8, n, "test_app_blink_m33_hal")) {
         e.extra_include_dirs = &.{"../examples/ek_ra8d2/hw_pending/blink_m33_hal/inc"};
+    } else if (std.mem.eql(u8, n, "test_ra8_net_provision")) {
+        e.extra_include_dirs = &.{"../examples/ek_ra8d2/common/network_provision/inc"};
     }
     _ = b;
 }

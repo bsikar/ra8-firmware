@@ -33,7 +33,6 @@ const ExtraArchiveEntry = struct {
 /// compiled by CMake rather than `build.zig`.
 const partial_c_libs = [_][]const u8{
     "libs/ra8_hal",
-    "libs/ra8_nsc",
 };
 
 /// Sibling Zig packages whose archives satisfy declarations in another

@@ -17,13 +17,18 @@
  * with it (RA8FW-309).
  */
 
+MEMORY
+{
+    CPU1_MRAM (rx) : ORIGIN = @RA8_CPU1_IMAGE_ORIGIN@, LENGTH = 256K
+}
+
 SECTIONS
 {
     .cpu1_image @RA8_CPU1_IMAGE_ORIGIN@ : ALIGN(4)
     {
         KEEP(*(.cpu1_image))
         KEEP(*(.cpu1_image.*))
-    }
+    } > CPU1_MRAM
 }
 
 /* Where the M33 image is flashed; ra8_cpu1_release() starts the core here. */

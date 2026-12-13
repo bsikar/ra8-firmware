@@ -85,11 +85,7 @@ ra8_add_app(
 # was the state before the -O1 fix -- ra8_emulator's emulate_lob mis-decoded the LE branch
 # offset (the scattered immediate LSB), branching mid-instruction; that bug is
 # fixed, so -O1 no longer diverges, only runs slower under emulation.
-if("$ENV{RA8_ZIG_EIL_M33}" STREQUAL "1")
-  target_compile_options(ereader_shelf.elf PRIVATE -Og)
-else()
-  target_compile_options(ereader_shelf.elf PRIVATE -Os)
-endif()
+target_compile_options(ereader_shelf.elf PRIVATE -Os)
 
 # Turn on the shared boot's Cortex-M85 L1 cache + MPU bring-up for this app. The
 # shared SystemInit (libs/ra8_board_ek_ra8d2/src/boot/system_init.zig) is compiled into
@@ -112,3 +108,13 @@ endif()
 # clean prevents stale scan-out on real silicon with the D-cache live -- is
 # HIL-only and remains bench-validation-pending for this app.
 target_compile_definitions(ereader_shelf.elf PRIVATE RA8_BOOT_ENABLE_CACHE_MPU)
+
+file(GLOB _sh_fixture_bins CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/*.rabook"
+                                             "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/*.thumb"
+)
+ra8_add_app_zig_object(
+  TARGET ereader_shelf.elf
+  NAME library_data
+  SOURCE ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/library_data.zig
+  DEPENDS ${_sh_fixture_bins}
+)

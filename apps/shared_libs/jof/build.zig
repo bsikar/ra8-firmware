@@ -122,27 +122,6 @@ pub fn build(b: *std.Build) void {
     library.installHeadersDirectory(b.path("inc"), "", .{});
     b.installArtifact(library);
 
-    // Export C test suite sources + internal headers needed by host tools
-    // running the portable JOF unit binaries without exposing raw src/ paths.
-    const c_tests = b.addNamedWriteFiles("c_tests");
-    const jof_test_files = [_][]const u8{
-        "test_jof_audit.c",
-        "test_jof.c",
-        "test_jof_edges.c",
-        "test_jof_png_hostile.c",
-        "test_jof_probe_dims.c",
-        "test_jof_produce.c",
-        "test_jof_produce_guards.c",
-        "test_jof_produce_reject.c",
-        "test_jof_produce_webp.c",
-    };
-    for (jof_test_files) |file_name| {
-        _ = c_tests.addCopyFile(b.path(b.fmt("tests/src/{s}", .{file_name})), file_name);
-    }
-    _ = c_tests.addCopyFile(b.path("tests/inc/jof_png_hostile_fixture.h"), "jof_png_hostile_fixture.h");
-    _ = c_tests.addCopyFile(b.path("src/jof_internal.h"), "jof_internal.h");
-    _ = c_tests.addCopyFile(b.path("src/jof_png_internal.h"), "jof_png_internal.h");
-
     const test_step = b.step("test", "Run Zig jof tests");
     // The streaming trio calls sibling C symbols whose real definitions live
     // in the consumers' C TUs; the standalone test link stubs them

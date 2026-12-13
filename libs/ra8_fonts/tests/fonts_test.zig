@@ -1,10 +1,12 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Unit tests verifying the `ra8_fonts` catalog metadata and SFNT checks.
+//! Unit tests verifying the `ra8_fonts` catalog metadata, SFNT checks, and
+//! `@embedFile`-backed Latin-1 asset exports.
 
 const std = @import("std");
 const fonts = @import("ra8_fonts");
+const literata_latin1 = @import("literata_latin1");
 
 test "every FontId has a unique entry and non-empty metadata" {
     const ids = std.meta.tags(fonts.FontId);
@@ -34,10 +36,18 @@ test "findByPath resolves bundled font paths and rejects unknown ones" {
     try std.testing.expect(fonts.findByPath("does_not_exist.ttf") == null);
 }
 
-test "baked font header and symbol identifiers match literata_latin1.h" {
-    try std.testing.expectEqualStrings("literata_latin1.h", fonts.baked_header_name);
+test "baked font module and symbol identifiers match literata_latin1.zig" {
+    try std.testing.expectEqualStrings("literata_latin1.zig", fonts.baked_zig_module);
     try std.testing.expectEqualStrings("g_ra8_font_literata_latin1", fonts.baked_symbol_name);
     try std.testing.expectEqualStrings("g_ra8_font_literata_latin1_len", fonts.baked_length_symbol_name);
+}
+
+test "embedded literata_latin1 TTF via @embedFile has valid SFNT header and matching C ABI exports" {
+    try std.testing.expectEqual(@as(usize, 37392), literata_latin1.data.len);
+    try std.testing.expectEqual(@as(u32, 37392), literata_latin1.len);
+    try std.testing.expect(fonts.isSfntHeader(literata_latin1.data));
+    try std.testing.expectEqual(@as(c_uint, 37392), literata_latin1.g_ra8_font_literata_latin1_len);
+    try std.testing.expectEqualSlices(u8, literata_latin1.data, &literata_latin1.g_ra8_font_literata_latin1);
 }
 
 test "isSfntHeader recognizes TrueType/OTF magic bytes and rejects short or invalid inputs" {

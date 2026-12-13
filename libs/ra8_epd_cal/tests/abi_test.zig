@@ -310,3 +310,39 @@ test "provision propagates a store write failure" {
 
     try std.testing.expectEqual(hw_error, abi.ra8_epd_cal_provision(&cfg, 1530));
 }
+
+test "vcom_in_range holds inclusive bounds and rejects zero and blank 0xFFFF" {
+    try std.testing.expect(abi.ra8_epd_cal_vcom_in_range(200, &limits));
+    try std.testing.expect(abi.ra8_epd_cal_vcom_in_range(4000, &limits));
+    try std.testing.expect(!abi.ra8_epd_cal_vcom_in_range(199, &limits));
+    try std.testing.expect(!abi.ra8_epd_cal_vcom_in_range(0, &limits));
+    try std.testing.expect(!abi.ra8_epd_cal_vcom_in_range(0xFFFF, &limits));
+}
+
+test "deserialize rejects corrupted magic bytes as not_found (MC/DC)" {
+    const rec: abi.Record = .{ .vcom_mv = 1530, .schema_version = abi.schema_version };
+    var good: [abi.blob_size]u8 = @splat(0);
+    try std.testing.expectEqual(ok, abi.ra8_epd_cal_serialize(&rec, &good, good.len));
+
+    var out: abi.Record = .{};
+    for (0..4) |i| {
+        var bad = good;
+        bad[i] ^= 0x55;
+        try std.testing.expectEqual(@as(abi.RawErr, 0x106), abi.ra8_epd_cal_deserialize(&bad, bad.len, &out));
+    }
+}
+
+test "deserialize catches corrupt body CRC and reserved-field bit flips" {
+    const rec: abi.Record = .{ .vcom_mv = 1530, .schema_version = abi.schema_version };
+    var good: [abi.blob_size]u8 = @splat(0);
+    try std.testing.expectEqual(ok, abi.ra8_epd_cal_serialize(&rec, &good, good.len));
+
+    var out: abi.Record = .{};
+    var bad_vcom = good;
+    bad_vcom[8] ^= 0x01;
+    try std.testing.expectEqual(@as(abi.RawErr, 0x405), abi.ra8_epd_cal_deserialize(&bad_vcom, bad_vcom.len, &out));
+
+    var bad_reserved = good;
+    bad_reserved[10] ^= 0x80;
+    try std.testing.expectEqual(@as(abi.RawErr, 0x405), abi.ra8_epd_cal_deserialize(&bad_reserved, bad_reserved.len, &out));
+}

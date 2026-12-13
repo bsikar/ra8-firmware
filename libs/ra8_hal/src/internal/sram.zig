@@ -172,21 +172,32 @@ pub fn sarOf(s: SecurityCfg) u32 {
 }
 
 pub fn writeCr(hw: anytype, bank: u8, v: u8) void {
+    // HUM Ch 58.3.4 Fig 58.2 p 3539: DMB before and after SRAMCRn mode changes,
+    // plus read-back to drain the peripheral bus bridge before touching SRAM.
+    hw.dmb();
     hw.write16(reg.prcr_s, prcr_unlock);
     hw.write8(reg.cr(bank), v);
+    _ = hw.read8(reg.cr(bank));
     hw.write16(reg.prcr_s, prcr_lock);
+    hw.dmb();
 }
 
 pub fn writeEccrgn(hw: anytype, bank: u8, v: u8) void {
+    hw.dmb();
     hw.write16(reg.prcr_s, prcr_unlock);
     hw.write8(reg.eccrgn(bank), v & 0x07);
+    _ = hw.read8(reg.eccrgn(bank));
     hw.write16(reg.prcr_s, prcr_lock);
+    hw.dmb();
 }
 
 pub fn writeWtsc(hw: anytype, v: u8) void {
+    hw.dmb();
     hw.write16(reg.prcr_s, prcr_unlock);
     hw.write8(reg.wtsc, v & 0x01);
+    _ = hw.read8(reg.wtsc);
     hw.write16(reg.prcr_s, prcr_lock);
+    hw.dmb();
 }
 
 pub fn applySecurity(hw: anytype, s: SecurityCfg) void {
@@ -238,16 +249,23 @@ pub fn readStatus(hw: anytype) Status {
     return s;
 }
 
-/// HUM 58.3.4: seed under encode-only, bypass-read and flip, arm verify,
-/// read the line, then check SRAMESR.
+/// HUM Ch 58.3.4 Fig 58.2 p 3539: seed 8 bytes under encode-only, read/flip
+/// the 8-bit ECC code in bypass mode with a single 32-bit access (HUM Ch
+/// 58.2.7 p 3533: lower 8 bits hold the ECC code, upper bits ignored/invalid),
+/// arm verify, read the 64-bit line, barrier, then check SRAMESR.
 pub fn selfTest(hw: anytype, bank: u8, offset: u32, two_bit: bool) bool {
     const addr = bankInfo(bank).data_base + offset;
     writeCr(hw, bank, cr.test_write);
     hw.write64(addr, 0);
+    hw.flushLine(addr);
     writeCr(hw, bank, cr.test_bypass);
-    const syndrome = hw.read64(addr);
-    hw.write64(addr, syndrome ^ @as(u64, if (two_bit) 0x03 else 0x01));
+    hw.flushLine(addr);
+    const syndrome = hw.read32(addr) & 0xFF;
+    hw.write32(addr, syndrome ^ @as(u32, if (two_bit) 0x03 else 0x01));
+    hw.flushLine(addr);
     writeCr(hw, bank, cr.test_verify);
+    hw.flushLine(addr);
     _ = hw.read64(addr);
+    hw.dmb();
     return hw.read16(reg.esr) & errBit(bank, @intFromBool(two_bit)) != 0;
 }

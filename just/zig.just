@@ -35,7 +35,9 @@ default:
     @echo "  just zig::compile_commands  Emit the graph's compile_commands.json"
     @echo "  just zig::analysis          Prove every compile command still compiles"
     @echo "  just zig::shapes            Check the app-shape ledger against the tree"
-    @echo "  just zig::abi               Prove the Zig-to-C ABI contract"
+    @echo "  just zig::abi               Prove the Zig-to-C ABI contract
+    @echo "  just zig::gen-tool          Build zig-out/bin/ra8_gen"
+    @echo "  just zig::gen-check         Run native Zig generator checks""
     @echo "  just zig::parity            Print the slice manifest"
     @echo "  just zig::threadx-m33       Build the ThreadX kernel for CPU1 (Cortex-M33)"
     @echo "  just zig::threadx-m33-modules  Build the ThreadX Module Manager for CPU1"
@@ -46,7 +48,13 @@ default:
     @echo "  just zig::txm-touch-led-m33    Build the touch-to-LED demo module for CPU1"
     @echo "  just zig::threadx-m85-modules  Build the ThreadX Module Manager for the M85"
     @echo "  just zig::netxduo-host        Compile the ThreadX Linux port and NetX, run the ra8_ipif harness"
+    @echo "  just zig::tools               Build and test every host app and developer tool"
+    @echo "  just zig::host-tests          Run the full host C/C++/fuzz test suite via tests/build.zig"
     @echo "  just zig::txm-module-check     Build Zig module probes via C, check relocations"
+    @echo "  just zig::checks               Run native Zig build, file-size, freestanding, and path checks"
+    @echo "  just zig::stack-usage          Enforce STACK_BYTES budgets across .su files"
+    @echo "  just zig::app-sizes            Print ELF text/data/bss size report"
+    @echo "  just zig::dfu-tool             Verify native Zig DFU sign/encrypt/stage tool"
     @echo "  just zig::clean             Remove this graph's build outputs"
     @echo ""
     @echo "The CMake path is unchanged: just tests::build, just apps::build,"
@@ -110,6 +118,14 @@ shapes: _zig
 abi: _zig
     "${RA8_ZIG}" build abi
 
+# Build and install the native Zig generator tool (ra8_gen)
+gen-tool: _zig
+    "${RA8_ZIG}" build gen-tool
+
+# Run native Zig generator checks (SBOM, pinouts, driver-status, bluenoise, chapter-map, atlas)
+gen-check: _zig
+    "${RA8_ZIG}" build gen-check
+
 # Print the slice manifest the CMake-side parity check reads
 parity: _zig
     "${RA8_ZIG}" build parity
@@ -154,6 +170,26 @@ netxduo-host: _zig
 # data-relocation check on the linked probes (RA8FW-540).
 txm-module-check: _zig
     "${RA8_ZIG}" build txm-module-check
+
+# Build and test every host app and developer tool with a build.zig (RA8FW-1489).
+tools: _zig
+    "${RA8_ZIG}" build tools
+# Run the full host C/C++/fuzz test suite via tests/build.zig (RA8FW-1486/1487).
+host-tests: _zig
+    "${RA8_ZIG}" build host-tests
+# Run native Zig build checks (RA8FW-1497).
+checks: _zig
+    "${RA8_ZIG}" build checks
+# Enforce STACK_BYTES budgets natively (RA8FW-1494).
+stack-usage: _zig
+    "${RA8_ZIG}" build stack-usage
+
+# Emit ELF text/data/bss size report natively (RA8FW-1495).
+app-sizes: _zig
+    "${RA8_ZIG}" build app-sizes
+# Verify native Zig DFU tool (RA8FW-1492).
+dfu-tool: _zig
+    "${RA8_ZIG}" build dfu-tool
 
 # Remove this graph's own build outputs; no CMake tree is touched
 clean:

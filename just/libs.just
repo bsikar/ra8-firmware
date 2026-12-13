@@ -23,11 +23,11 @@ new name="":
         echo "Usage: just libs::new <name>"
         exit 1
     fi
-    python3 scripts/dev/scaffold.py lib "{{ name }}"
+    /bin/bash -p scripts/dev/ra8_dev.sh scaffold lib "{{ name }}"
 
 # List all shared libraries
 list:
-    python3 scripts/dev/list_libs.py
+    /bin/bash -p scripts/dev/ra8_dev.sh libs
 
 # Search shared libraries by keyword
 search keyword="":
@@ -38,4 +38,4 @@ search keyword="":
         echo "Usage: just libs::search <keyword>"
         exit 1
     fi
-    python3 scripts/dev/list_libs.py "{{ keyword }}"
+    /bin/bash -p scripts/dev/ra8_dev.sh libs "{{ keyword }}"

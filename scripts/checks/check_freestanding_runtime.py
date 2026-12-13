@@ -237,6 +237,7 @@ def _parse_map_discarded(
 _FIRST_PARTY_ZIG_PACKAGE_ROOTS = (
     "libs",
     "apps/shared_libs",
+    "apps/board/stand_alone",
     "arch",
     "soc",
     "port",

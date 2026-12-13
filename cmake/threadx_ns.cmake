@@ -51,18 +51,54 @@ set(RA8_THREADX_NS_PROJECT_LOW_LEVEL
     "${RA8_THREADX_PORT_DIR}/src/cortex_m85/tx_initialize_low_level.S"
 )
 
+if(NOT COMMAND _ra8_zig_target_for_toolchain)
+  include("${RA8_REPO_ROOT}/cmake/ra8_app/zig_libs.cmake")
+endif()
+if(NOT RA8_ZIG_EXECUTABLE)
+  message(FATAL_ERROR "threadx_ns: Zig port glue requires zig on PATH")
+endif()
+_ra8_zig_target_for_toolchain(_tx_ns_zig_target _tx_ns_zig_cpu)
+execute_process(
+  COMMAND "${CMAKE_C_COMPILER}" -print-file-name=include
+  OUTPUT_VARIABLE _tx_ns_gcc_inc
+  OUTPUT_STRIP_TRAILING_WHITESPACE
+)
+execute_process(
+  COMMAND "${CMAKE_C_COMPILER}" -print-sysroot
+  OUTPUT_VARIABLE _tx_ns_sysroot
+  OUTPUT_STRIP_TRAILING_WHITESPACE
+)
+set(_tx_ns_libc_inc "${_tx_ns_sysroot}/include")
+set(_tx_ns_zig_prefix "${CMAKE_CURRENT_BINARY_DIR}/zig/threadx_ns_port/${_tx_ns_zig_cpu}")
+set(_tx_ns_zig_objs
+    "${_tx_ns_zig_prefix}/obj/tx_systick_ready.o"
+    "${_tx_ns_zig_prefix}/obj/fw_os_threadx.o"
+)
+add_custom_command(
+  OUTPUT ${_tx_ns_zig_objs}
+  COMMAND
+    "${CMAKE_COMMAND}" -E env ${RA8_ZIG_EXECUTABLE} build --build-file
+    "${RA8_THREADX_PORT_DIR}/build.zig" --prefix "${_tx_ns_zig_prefix}" --cache-dir
+    "${_tx_ns_zig_prefix}/.zig-cache" -Dtarget=${_tx_ns_zig_target} -Dcpu=${_tx_ns_zig_cpu}
+    -Doptimize=${RA8_ZIG_OPTIMIZE} -Dthreadx-root=${RA8_THREADX_ROOT} -Dnon-secure=true
+    -Dgcc-inc=${_tx_ns_gcc_inc} -Dlibc-inc=${_tx_ns_libc_inc}
+  DEPENDS
+    "${RA8_THREADX_PORT_DIR}/build.zig"
+    "${RA8_THREADX_PORT_DIR}/build.zig.zon"
+    "${RA8_THREADX_PORT_DIR}/src/cortex_m85/tx_systick_ready.zig"
+    "${RA8_THREADX_PORT_DIR}/src/fw_os_threadx.zig"
+  COMMENT "Building port/threadx NS Zig objects for ${_tx_ns_zig_target} ${_tx_ns_zig_cpu}"
+  VERBATIM
+)
+set_source_files_properties(${_tx_ns_zig_objs} PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
+
 add_library(
   threadx_ns STATIC
   ${RA8_THREADX_NS_COMMON_SOURCES}
   ${RA8_THREADX_NS_PORT_ASM}
   ${RA8_THREADX_NS_PORT_C}
   ${RA8_THREADX_NS_PROJECT_LOW_LEVEL}
-  "${RA8_THREADX_PORT_DIR}/src/cortex_m85/tx_systick_ready.c"
-  # fw_os_threadx.c binds the libs/if `fw_os` port contract onto ThreadX.
-  # cmake/threadx.cmake already compiles it into the secure-world library;
-  # the NS world needs it too now that libs/ra8_wdt_supervisor calls
-  # fw_os_* instead of tx_* and the ereader app globs that source in.
-  "${RA8_THREADX_PORT_DIR}/src/fw_os_threadx.c"
+  ${_tx_ns_zig_objs}
 )
 
 # The freestanding runtime primitives (memcpy / memset / str* / abs) that the

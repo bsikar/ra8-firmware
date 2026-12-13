@@ -35,7 +35,7 @@ ra8_add_app(
   STACK_BYTES
     2200
     AUX_SRCS
-    src/cpu1_main.c
+    src/cpu1_main.zig
     # The M33 image is flashed at 0x020C0000, so the M85's own MRAM stops there.
     MRAM_LENGTH
     768K
@@ -74,7 +74,7 @@ ra8_add_app(
 ra8_add_cpu1_image(
   PARENT ereader_m33
   NAME ereader_m33_cpu1
-  SOURCES src/cpu1_main.c
+  SOURCES src/cpu1_main.zig
   INCLUDES ${RA8_REPO_ROOT}/apps/shared_libs/book/inc ${RA8_REPO_ROOT}/libs/ra8_gfx/inc
            ${RA8_REPO_ROOT}/soc/ra8/inc ${RA8_REPO_ROOT}/libs/ra8_hal/inc
 )
@@ -89,9 +89,11 @@ if(TARGET ereader_m33_cpu1.elf)
   # not silenced: the unused s_tag went away when the compiled-out ra8_log
   # macros started using their arguments, and the channel-regs cast no longer
   # casts a call expression (-Wbad-function-cast).
-  ra8_cpu1_add_first_party_sources(
-    ereader_m33_cpu1.elf
-    ${RA8_REPO_ROOT}/libs/ra8_hal/src/ra8_ipc.c
+  ra8_link_zig_library_for_cpu(
+    TARGET ereader_m33_cpu1.elf
+    LIB ra8_hal
+    CPU cortex_m33
+    FLOAT hard
   )
   # g_gfx_text_state, the promoted helpers, the public entry points
   # (ra8_gfx_text_out included) and the ra8_gfx_font_8x16 descriptor all live

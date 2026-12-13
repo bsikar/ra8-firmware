@@ -5,11 +5,16 @@
 //! internal/lvd.zig. This file exports g_lvd_map and the priv_ra8_lvd_internal_*
 //! helpers that lvd_runtime_abi.zig and lvd_events_abi.zig link against.
 
+const builtin = @import("builtin");
 const common = @import("abi_common.zig");
 const lvd = @import("internal/lvd.zig");
 
 const tag = "LVD";
 const ok = lvd.codes.ok;
+
+/// Bounded nop count guaranteeing >= 50 us at max 1 GHz CPUCLK0 (>= 2.5x the
+/// 20 us max td(E-A) comparator stabilization time in HUM Table 69.118 p 4248).
+const stabilize_nops: u32 = 50_000;
 
 const Hw = struct {
     pub fn read8(_: Hw, a: usize) u8 {
@@ -19,6 +24,17 @@ const Hw = struct {
     pub fn write8(_: Hw, a: usize, v: u8) void {
         const p: *volatile u8 = @ptrFromInt(a);
         p.* = v;
+    }
+    /// HUM Ch 8.2.4 "PVDmCR0" p 305 & Table 69.118 p 4248: wait td(E-A) after
+    /// enabling PVDE before asserting CMPE, without depending on unmasked IRQs.
+    pub fn waitStabilize(_: Hw) void {
+        if (comptime builtin.cpu.arch != .thumb) return;
+        asm volatile ("dsb 0xF" ::: .{ .memory = true });
+        var i: u32 = 0;
+        while (i < stabilize_nops) : (i += 1) {
+            asm volatile ("nop");
+        }
+        asm volatile ("dsb 0xF" ::: .{ .memory = true });
     }
 };
 

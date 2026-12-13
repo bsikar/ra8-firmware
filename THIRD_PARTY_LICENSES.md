@@ -40,7 +40,7 @@ and that cross-check.
   first-party and licensed under the root MIT `LICENSE.txt`. In particular
   `port/` is the project's own RA8D2 glue for the middleware (project Ring /
   World tags, project copyright) -- it is NOT vendored SOUP.
-- **Generated font tables** (`libs/ra8_fonts/literata_latin1.h` and the `.ttf`
+- **Generated font tables** (`libs/ra8_fonts/literata_latin1.zig` and the `.ttf`
   bytes it bakes) are derived data, not hand-authored; their license follows
   the source font (see the Literata entry -- SIL OFL 1.1, redistributable).
 
