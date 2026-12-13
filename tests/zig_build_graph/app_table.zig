@@ -230,6 +230,7 @@ pub const cross_apps = [_]CrossApp{
         // cannot be cross-built by either build system yet.
         .libraries = &.{},
         .zig_libraries = &.{},
+        .zig_main = "src/main.zig",
     },
     .{
         // The second app, and the reason there is a table here at all: one app
@@ -289,11 +290,13 @@ pub const cross_apps = [_]CrossApp{
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{},
         .zig_libraries = &.{},
-        .aux_srcs = &.{"src/cpu1_main.c"},
+        .zig_main = "src/main.zig",
+        .aux_srcs = &.{"src/cpu1_main.zig"},
         // The M33 half of this app. Its entry TU is the same file
         // AUX_SRCS keeps out of the M85 set above: one file, two images.
         .cpu1 = .{
-            .entry_source = "src/cpu1_main.c",
+            .entry_source = "src/cpu1_main.zig",
+            .entry_language = .zig,
             .shared_sources = &.{},
             .linker_script = "linker_script_cpu1.ld",
             .zig_libraries = &.{"ra8_hal"},
@@ -611,6 +614,7 @@ pub const cross_apps = [_]CrossApp{
         .libraries = &.{"ra8_board_ek_ra8d2"},
         .zig_libraries = &.{},
         .off_target_libs = &.{"ra8_psa_crypto"},
+        .zig_main = "src/main.zig",
     },
     .{
         // The TENTH app, and the one that takes the last arm of the last
@@ -757,9 +761,11 @@ pub const cross_apps = [_]CrossApp{
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{},
         .zig_libraries = &.{},
-        .aux_srcs = &.{"src/cpu1_main.c"},
+        .zig_main = "src/main.zig",
+        .aux_srcs = &.{"src/cpu1_main.zig"},
         .cpu1 = .{
-            .entry_source = "src/cpu1_main.c",
+            .entry_source = "src/cpu1_main.zig",
+            .entry_language = .zig,
             .shared_sources = &.{},
             .linker_script = "linker_script_cpu1.ld",
         },

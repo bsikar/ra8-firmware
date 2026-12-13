@@ -33,7 +33,7 @@ include("${_d}/cmake/ra8_add_app.cmake")
 
 ra8_add_app(
   NAME cpu1_pingpong CPU1_IMAGE
-  STACK_BYTES 2200 AUX_SRCS src/cpu1_main.c
+  STACK_BYTES 2200 AUX_SRCS src/cpu1_main.zig
   DESCRIPTION "Bare-metal cpu1_pingpong firmware for RA8D2"
 )
 
@@ -44,10 +44,31 @@ if(CMAKE_C_COMPILER_ID STREQUAL "GNU" AND CMAKE_SYSTEM_NAME STREQUAL "Generic")
   # The shared M33 map (RA8FW-309) -- this app's copy was byte-identical to it.
   set(CPU1_LINKER_SCRIPT ${RA8_REPO_ROOT}/libs/ra8_board_ek_ra8d2/ld/linker_script_cpu1.ld)
   set(CPU1_NAME cpu1_pingpong_cpu1)
-  add_executable(
-    ${CPU1_NAME}.elf
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/cpu1_main.c
+  if(NOT RA8_ZIG_EXECUTABLE)
+    find_program(RA8_ZIG_EXECUTABLE zig)
+  endif()
+  if(NOT RA8_ZIG_EXECUTABLE)
+    message(FATAL_ERROR "ra8: cpu1_pingpong requires zig to compile src/cpu1_main.zig")
+  endif()
+
+  set(CPU1_MAIN_OBJ ${CMAKE_CURRENT_BINARY_DIR}/zig/cpu1_main.zig.o)
+  add_custom_command(
+    OUTPUT ${CPU1_MAIN_OBJ}
+    COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_CURRENT_BINARY_DIR}/zig
+    COMMAND
+      ${CMAKE_COMMAND} -E env ${RA8_ZIG_EXECUTABLE} build-obj -target thumb-freestanding-eabihf
+      -mcpu cortex_m33+fp_armv8d16sp -O ${RA8_ZIG_OPTIMIZE} -fno-unwind-tables -fno-compiler-rt
+      ${CMAKE_CURRENT_SOURCE_DIR}/src/cpu1_main.zig --cache-dir
+      ${CMAKE_CURRENT_BINARY_DIR}/zig/.cache -femit-bin=${CPU1_MAIN_OBJ}
+    DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/cpu1_main.zig
+    COMMENT
+      "Building Zig CPU1 unit cpu1_main for thumb-freestanding-eabihf cortex_m33+fp_armv8d16sp"
+    VERBATIM
   )
+  set_source_files_properties(${CPU1_MAIN_OBJ} PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
+
+  add_executable(${CPU1_NAME}.elf ${CPU1_MAIN_OBJ})
+  set_target_properties(${CPU1_NAME}.elf PROPERTIES LINKER_LANGUAGE C)
   target_compile_definitions(${CPU1_NAME}.elf PRIVATE RA8_BUILD_FOR_CPU1)
   # ra8_log is Zig now and ra8_scb followed with the fault block,
   # so this image cannot pick either up by compiling
@@ -57,16 +78,24 @@ if(CMAKE_C_COMPILER_ID STREQUAL "GNU" AND CMAKE_SYSTEM_NAME STREQUAL "Generic")
   # so this one call brings the log backend, ra8_err_to_str and the
   # freestanding primitives together.
   ra8_link_zig_library_for_cpu(
-    TARGET ${CPU1_NAME}.elf
-    LIB ra8_core
-    CPU cortex_m33
-    FLOAT hard
+    TARGET
+    ${CPU1_NAME}.elf
+    LIB
+    ra8_core
+    CPU
+    cortex_m33
+    FLOAT
+    hard
   )
   ra8_link_zig_library_for_cpu(
-    TARGET ${CPU1_NAME}.elf
-    LIB ra8_hal
-    CPU cortex_m33
-    FLOAT hard
+    TARGET
+    ${CPU1_NAME}.elf
+    LIB
+    ra8_hal
+    CPU
+    cortex_m33
+    FLOAT
+    hard
   )
   target_compile_options(
     ${CPU1_NAME}.elf
@@ -102,10 +131,13 @@ if(CMAKE_C_COMPILER_ID STREQUAL "GNU" AND CMAKE_SYSTEM_NAME STREQUAL "Generic")
             ${CMAKE_CURRENT_SOURCE_DIR}/src
             ${RA8_REPO_ROOT}/arch/armv8m/inc
             ${RA8_REPO_ROOT}/libs/ra8_core/inc
-            ${RA8_REPO_ROOT}/soc/ra8/inc ${RA8_REPO_ROOT}/libs/ra8_hal/inc
+            ${RA8_REPO_ROOT}/soc/ra8/inc
+            ${RA8_REPO_ROOT}/libs/ra8_hal/inc
             ${_ra8_board_dir}/inc
   )
-  set_target_properties(${CPU1_NAME}.elf PROPERTIES LINK_DEPENDS ${CPU1_LINKER_SCRIPT})
+  set_target_properties(
+    ${CPU1_NAME}.elf PROPERTIES LINKER_LANGUAGE C LINK_DEPENDS ${CPU1_LINKER_SCRIPT}
+  )
   add_custom_command(
     TARGET ${CPU1_NAME}.elf
     POST_BUILD
