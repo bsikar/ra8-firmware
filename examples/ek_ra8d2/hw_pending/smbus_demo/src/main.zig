@@ -82,9 +82,9 @@ pub export fn main() callconv(.c) void {
         panicHalt("smbus: NAK (no LSM6DSO)\r\n");
     }
     if (a != k_whoami_val or b != k_whoami_val) panicHalt("smbus: BAD WHO_AM_I\r\n");
-    puts("smbus: whoami=0x");
+    puts("smbus: whoami=");
     printHex8(a);
-    puts(" sr=0x");
+    puts(" sendrecv=");
     printHex8(b);
     puts(" PASS\r\n");
     while (true) asm volatile ("wfi");
