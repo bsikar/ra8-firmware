@@ -551,6 +551,7 @@ fn wireAlphabetSoup(b: *std.Build, ctx: SpecialContext) usize {
         \\#include "fw_if_fs.h"
         \\#include "fw_if_fs_posix.h"
         \\#include "fw_if_fs_types.h"
+        \\#include "ra8_host.h"
         \\#include "ra8_err.h"
         \\#include "ra8_io_stream.h"
         \\#include "ra8_io_stream_posix.h"
