@@ -145,9 +145,7 @@ file(GLOB_RECURSE RA8_MEM_SOURCES CONFIGURE_DEPENDS ${FW_ROOT}/libs/ra8_mem/src/
 # ra8_add_app(LIBS ra8_box) until the Zig cross-build wiring lands.
 file(GLOB_RECURSE BOOK_SOURCES CONFIGURE_DEPENDS ${FW_ROOT}/apps/shared_libs/book/src/*.c)
 # rabook_compile is implemented in Zig (apps/shared_libs/rabook_compile/build.zig).
-file(GLOB_RECURSE RABOOK_IMPORT_SOURCES CONFIGURE_DEPENDS
-     ${FW_ROOT}/apps/shared_libs/rabook_import/src/*.c
-)
+# rabook_import is implemented in Zig (apps/shared_libs/rabook_import/build.zig).
 # ra8_batt is implemented in Zig (libs/ra8_batt/build.zig).
 # ra8_widget is entirely Zig now: the flat op core (rect maths, invalidate,
 # damage, the dispatch every widget routes through, render_dirty), the RA8_PRIV

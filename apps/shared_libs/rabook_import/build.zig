@@ -1,16 +1,21 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for `rabook_import`, exporting the on-import EPUB -> .rabook
-//! compile-and-cache manager and production compiler adapter as a static C
-//! library together with its host unit tests.
+//! Build graph for `rabook_import`, exporting the Zig-implemented on-import
+//! EPUB -> .rabook compile-and-cache manager and production compiler adapter as
+//! a static library together with its native Zig and host C unit tests.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
 
-const c_sources = [_][]const u8{
-    "rabook_import.c",
-    "rabook_import_compiler.c",
+const ObjectSpec = struct {
+    name: []const u8,
+    src: []const u8,
+};
+
+const zig_objects = [_]ObjectSpec{
+    .{ .name = "rabook_import_core", .src = "src/rabook_import.zig" },
+    .{ .name = "rabook_import_compiler", .src = "src/rabook_import_compiler.zig" },
 };
 
 const base_c_flags = [_][]const u8{
@@ -85,41 +90,35 @@ pub fn build(b: *std.Build) void {
     else
         rabook_compile_dep.artifact("rabook_compile").getEmittedIncludeTree();
 
-    const freestanding_shim = b.addWriteFiles();
-    _ = freestanding_shim.add("string.h",
-        \\#pragma once
-        \\#include "ra8_freestanding.h"
-        \\
-    );
+    const types_mod = b.createModule(.{
+        .root_source_file = b.path("src/rabook_import_types.zig"),
+        .target = target,
+        .optimize = optimize,
+        .pic = true,
+    });
 
     const library_module = b.createModule(.{
         .target = target,
         .optimize = optimize,
         .pic = true,
-        .sanitize_c = .off,
     });
-    if (!is_freestanding) {
-        library_module.link_libc = true;
-    } else {
-        library_module.addIncludePath(freestanding_shim.getDirectory());
+
+    for (zig_objects) |spec| {
+        const obj_mod = b.createModule(.{
+            .root_source_file = b.path(spec.src),
+            .target = target,
+            .optimize = optimize,
+            .pic = true,
+        });
+        obj_mod.addImport("rabook_import_types", types_mod);
+        const obj = b.addObject(.{
+            .name = spec.name,
+            .root_module = obj_mod,
+        });
+        obj.link_function_sections = true;
+        obj.link_data_sections = true;
+        library_module.addObject(obj);
     }
-    library_module.addIncludePath(b.path("inc"));
-    library_module.addIncludePath(core_lib.getEmittedIncludeTree());
-    library_module.addIncludePath(fs_lib.getEmittedIncludeTree());
-    library_module.addIncludePath(hal_lib.getEmittedIncludeTree());
-    library_module.addIncludePath(imgdec_lib.getEmittedIncludeTree());
-    library_module.addIncludePath(mem_lib.getEmittedIncludeTree());
-    library_module.addIncludePath(book_lib.getEmittedIncludeTree());
-    library_module.addIncludePath(epub_lib.getEmittedIncludeTree());
-    library_module.addIncludePath(epub_miniz_lib.getEmittedIncludeTree());
-    library_module.addIncludePath(rabook_compile_inc);
-    library_module.addIncludePath(reflow_lib.getEmittedIncludeTree());
-    library_module.addIncludePath(xml_lib.getEmittedIncludeTree());
-    library_module.addCSourceFiles(.{
-        .root = b.path("src"),
-        .files = &c_sources,
-        .flags = if (is_freestanding) &base_c_flags else &host_c_flags,
-    });
 
     const library = b.addLibrary(.{
         .name = "rabook_import",
@@ -167,11 +166,25 @@ pub fn build(b: *std.Build) void {
         .root_module = smoke_mod,
     });
 
-    const test_step = b.step("test", "Build rabook_import library, verify headers, and run host tests");
+    const test_step = b.step("test", "Build rabook_import library, verify headers, and run Zig + host tests");
     test_step.dependOn(&library.step);
     test_step.dependOn(&smoke_obj.step);
 
     if (!is_freestanding) {
+        const zig_test_mod = b.createModule(.{
+            .root_source_file = b.path("tests/rabook_import_zig_test.zig"),
+            .target = target,
+            .optimize = optimize,
+            .link_libc = true,
+        });
+        zig_test_mod.addImport("rabook_import_types", types_mod);
+        zig_test_mod.linkLibrary(library);
+        const zig_tests = b.addTest(.{
+            .name = "rabook_import_zig_tests",
+            .root_module = zig_test_mod,
+        });
+        test_step.dependOn(&b.addRunArtifact(zig_tests).step);
+
         const arch_lib = b.dependency("ra8_arch", .{
             .target = target,
             .optimize = optimize,

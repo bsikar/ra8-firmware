@@ -1299,6 +1299,15 @@ ra8_add_zig_library(
   comic
 )
 link_libraries(ra8_zig::comic)
+ra8_add_zig_library(
+  NAME
+  rabook_import
+  ZIG_ROOT
+  ${FW_ROOT}/apps/shared_libs/rabook_import
+  LIBRARY_NAME
+  rabook_import
+)
+link_libraries(ra8_zig::rabook_import)
 
 ra8_add_zig_library(
   NAME
