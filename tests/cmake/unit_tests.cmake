@@ -194,9 +194,7 @@ function(ra8_add_test name src_file)
   elseif(name STREQUAL "test_ra8p1_ereader_budget")
     list(APPEND _ra8_test_include_dirs ${FW_ROOT}/libs/ra8_board_ra8p1/inc)
   elseif(name STREQUAL "test_ra8_usb_role_flip")
-    list(APPEND _ra8_test_include_dirs ${FW_ROOT}/examples/ek_ra8d2/hw_pending/usb_role_flip/inc
-         ${FW_ROOT}/examples/ek_ra8d2/hw_pending/usb_role_flip/src
-    )
+    list(APPEND _ra8_test_include_dirs ${FW_ROOT}/examples/ek_ra8d2/hw_pending/usb_role_flip/inc)
   endif()
 
   if(NOT RA8_TEST_CONSOLIDATE OR name IN_LIST RA8_STANDALONE_TESTS)
@@ -590,9 +588,12 @@ ra8_test_add_include_dirs(
 )
 
 ra8_test_add_sources(
+  test_ra8_usb_role_flip ${FW_ROOT}/examples/ek_ra8d2/hw_pending/usb_role_flip/src/usb_role_flip_steps.zig
+)
+ra8_test_add_sources(
   test_app_translate_eval_e2e
-  ${FW_ROOT}/examples/ek_ra8d2/hw_pending/translate_eval_e2e/src/translate_e2e_core.c
-  ${FW_ROOT}/examples/ek_ra8d2/hw_pending/translate_eval_e2e/src/translate_e2e_fixture.c
+  ${FW_ROOT}/examples/ek_ra8d2/hw_pending/translate_eval_e2e/src/translate_e2e_core.zig
+  ${FW_ROOT}/examples/ek_ra8d2/hw_pending/translate_eval_e2e/src/translate_e2e_fixture.zig
 )
 ra8_test_add_include_dirs(
   test_app_translate_eval_e2e ${FW_ROOT}/examples/ek_ra8d2/hw_pending/translate_eval_e2e/inc
