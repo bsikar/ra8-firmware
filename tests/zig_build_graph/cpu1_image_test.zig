@@ -227,6 +227,8 @@ test "threadx_cpu1, the bare CPU1 examples and the Module Manager apps are the Z
         .{ .app = "cpu1_pingpong", .kernel = null },
         .{ .app = "cpu1_pingpong_ipc", .kernel = null },
         .{ .app = "blink_m33", .kernel = null },
+        .{ .app = "dualcore_mailbox", .kernel = null },
+        .{ .app = "dualcore_background_m33", .kernel = null },
         .{ .app = "threadx_cpu1", .kernel = "threadx_m33" },
         .{ .app = "txm_manager_cpu1", .kernel = "threadx_m33_modules" },
         .{ .app = "txm_fault_cpu1", .kernel = "threadx_m33_modules" },

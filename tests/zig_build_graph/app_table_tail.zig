@@ -51,6 +51,7 @@ pub const apps = [_]CrossApp{
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{ "ra8_dfu_device", "ra8_dfu", "ra8_psa_crypto", "ra8_rot_launch", "ra8_rot" },
         .zig_libraries = &.{},
+        .zig_main = "src/main.zig",
         .min_build_type = .relwithdebinfo,
         .stack_bytes = 32768,
         .uses = &.{ "threadx", "usbx" },
@@ -175,7 +176,8 @@ pub const apps = [_]CrossApp{
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{"ra8_dfu"},
         .zig_libraries = &.{},
-        .aux_srcs = &.{"src/payload.c"},
+        .zig_main = "src/main.zig",
+        .aux_srcs = &.{"src/payload.zig"},
         .mram_length = "128K",
         .sram_text = &.{"ra8_flash.c"},
     },
@@ -314,6 +316,7 @@ pub const apps = [_]CrossApp{
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{ "ra8_dfu_device", "ra8_dfu", "ra8_rot", "ra8_psa_crypto", "ra8_board_ek_ra8d2" },
         .zig_libraries = &.{},
+        .zig_main = "src/main.zig",
         .stack_bytes = 4000,
         .uses = &.{ "threadx", "usbx" },
         .threadx_heap = "SDRAM",
@@ -323,7 +326,6 @@ pub const apps = [_]CrossApp{
                 "libs/ra8_psa_crypto/inc",
                 "libs/ra8_dfu/inc",
             },
-            .extra_sources = &.{"examples/ek_ra8d2/hw_validated/hil/dfu_bootloader/src/psa_verify_rng.c"},
             .vendored = .{
                 .name = "tfpsa_dfu_selftest",
                 .source_dirs = &.{

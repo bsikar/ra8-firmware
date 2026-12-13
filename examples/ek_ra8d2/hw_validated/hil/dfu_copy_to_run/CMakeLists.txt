@@ -34,7 +34,7 @@ ra8_add_app(
   STACK_BYTES 2200
   DESCRIPTION
     "Copy-to-run HIL proof: launch one embedded image at the SRAM run base via ra8_dfu_launch"
-    AUX_SRCS src/payload.c
+    AUX_SRCS src/payload.zig
   LIBS ra8_dfu
        MRAM_LENGTH
        128K

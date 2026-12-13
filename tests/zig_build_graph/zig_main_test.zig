@@ -56,6 +56,11 @@ test "the apps in the table with a Zig main are these eighteen, in this order" {
         "usb_printer_vendor",
         "tz_threadx_demo",
         "ra8_cache_store_demo",
+        "dualcore_mailbox",
+        "dualcore_background_m33",
+        "dfu_bootloader",
+        "dfu_copy_to_run",
+        "dfu_selftest_boot",
     };
     var zig_mains: usize = 0;
     for (sources.cross_apps) |app| {
