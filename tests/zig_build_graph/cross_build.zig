@@ -46,11 +46,20 @@ pub fn findToolsWithToolchain(
     toolchain: zigcc_toolchain.Toolchain,
     opt_override: zigcc_toolchain.OptOverride,
 ) ?Tools {
-    const base = findTools(b) orelse return null;
-    if (toolchain == .gcc) return base;
-    var out = base;
-    out.zigcc = zigcc_toolchain.init(b, base.gcc, opt_override);
-    return out;
+    if (toolchain == .gcc) return findTools(b);
+    // -Dtoolchain=zigcc compiles via `zig cc`/`c++`, archives via `zig ar`,
+    // links via `zig ld.lld`, and converts/reports via `elf_tool`; only
+    // `arm-none-eabi-gcc` is still queried (for `-print-sysroot` headers and
+    // TXM `-msingle-pic-base` objects).
+    const gcc = findProgram(b, "arm-none-eabi-gcc") orelse return null;
+    return .{
+        .gcc = gcc,
+        .gxx = "",
+        .objcopy = "",
+        .size = "",
+        .ar = "",
+        .zigcc = zigcc_toolchain.init(b, gcc, opt_override),
+    };
 }
 
 pub fn findTools(b: *std.Build) ?Tools {

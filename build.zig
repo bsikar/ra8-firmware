@@ -519,7 +519,7 @@ pub fn build(b: *std.Build) void {
 
     const rust_lib_dir = b.option([]const u8, "rust-lib-dir", "Directory containing prebuilt Rust static archives for rust-arm (defaults to invoking cargo)");
     const rust_arm_step = b.step("rust-arm", rust_apps.step_description);
-    rust_apps.addRustCrossBuild(b, rust_arm_step, arm, rust_lib_dir, app_filter);
+    rust_apps.addRustCrossBuild(b, rust_arm_step, arm, rust_lib_dir, app_filter, toolchain, zigcc_opt);
 
     const threadx_m33_step = b.step("threadx-m33", cpu1_threadx.step_description);
     cross_image.addThreadxM33(b, threadx_m33_step, arm);

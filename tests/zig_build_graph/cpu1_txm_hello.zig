@@ -24,6 +24,7 @@ const pkg_path = @import("pkg_path.zig");
 const cpu1_image = @import("cpu1_image.zig");
 const cpu1_txm_lib = @import("cpu1_txm_lib.zig");
 const module_object = @import("txm_module_object.zig");
+const zigcc_toolchain = @import("zigcc_toolchain.zig");
 
 pub const step_description = "Build the hello-world ThreadX module for CPU1 (Cortex-M33) as arm/txm_hello_m33.elf";
 
@@ -209,8 +210,15 @@ pub const Artifacts = struct {
 
 /// Builds `module`, installs its ELF, binary and map under `arm/`, and
 /// returns them for a later step (txm_ra8app.zig packs the binary).
-pub fn add(b: *std.Build, step: *std.Build.Step, base: middleware.Toolchain, objcopy: []const u8, module: Module) Artifacts {
-    const built = image(b, base, objcopy, module);
+pub fn add(
+    b: *std.Build,
+    step: *std.Build.Step,
+    base: middleware.Toolchain,
+    objcopy: []const u8,
+    link_zigcc: ?zigcc_toolchain.Config,
+    module: Module,
+) Artifacts {
+    const built = image(b, base, objcopy, link_zigcc, module);
     const outputs = [_]struct { ?std.Build.LazyPath, []const u8 }{
         .{ built.elf, "elf" }, .{ built.bin, "bin" }, .{ built.map, "map" },
     };
@@ -226,26 +234,38 @@ pub fn add(b: *std.Build, step: *std.Build.Step, base: middleware.Toolchain, obj
 }
 
 /// Links `module` and converts it to a raw binary.
-pub fn image(b: *std.Build, base: middleware.Toolchain, objcopy: []const u8, module: Module) Artifacts {
-    if (module.through_c) return imageThroughC(b, base, objcopy, module);
+pub fn image(
+    b: *std.Build,
+    base: middleware.Toolchain,
+    objcopy: []const u8,
+    link_zigcc: ?zigcc_toolchain.Config,
+    module: Module,
+) Artifacts {
+    if (module.through_c) return imageThroughC(b, base, objcopy, link_zigcc, module);
     if (module.core != .cortex_m33) @panic("a module for the M85 must be built through C");
     const archive = middleware.add(b, cpu1_txm_lib.txm_m33, cpu1_txm_lib.toolchain(b.allocator, base));
     const flags = asmFlags(b.allocator);
 
-    const link = b.addSystemCommand(&.{base.gcc});
-    link.addArgs(&link_flags);
+    const link = if (link_zigcc != null) blk: {
+        const r = b.addSystemCommand(&.{ b.graph.zig_exe, "ld.lld" });
+        r.addArgs(&.{ "-e", entry_symbol, "-z", "noexecstack", "--no-check-sections" });
+        break :blk r;
+    } else blk: {
+        const r = b.addSystemCommand(&.{base.gcc});
+        r.addArgs(&link_flags);
+        break :blk r;
+    };
     link.addPrefixedFileArg("-T", pkg_path.lazy(b, linker_script));
-    const map = link.addPrefixedOutputFileArg("-Wl,--Map=", b.fmt("{s}.map", .{module.name}));
+    const map = link.addPrefixedOutputFileArg(zigcc_toolchain.mapPrefix(link_zigcc), b.fmt("{s}.map", .{module.name}));
     link.addArg("-o");
     const elf = link.addOutputFileArg(b.fmt("{s}.elf", .{module.name}));
     link.addFileArg(assemble(b, base.gcc, flags, preamble, "txm_module_preamble.o"));
     link.addFileArg(assemble(b, base.gcc, flags, gcc_setup, "gcc_setup.o"));
-    link.addFileArg(zigEntry(b, objcopy, module));
+    link.addFileArg(zigEntry(b, link_zigcc, objcopy, module));
     link.addFileArg(archive);
 
-    const to_bin = b.addSystemCommand(&.{ objcopy, "-O", "binary" });
-    to_bin.addFileArg(elf);
-    return .{ .elf = elf, .bin = to_bin.addOutputFileArg(b.fmt("{s}.bin", .{module.name})), .map = map };
+    const bin = zigcc_toolchain.objcopyTo(b, link_zigcc, objcopy, "binary", &.{}, elf, b.fmt("{s}.bin", .{module.name}));
+    return .{ .elf = elf, .bin = bin, .map = map };
 }
 
 /// The same, for a module whose Zig goes through C: txm_module_object.zig's
@@ -254,30 +274,40 @@ fn imageThroughC(
     b: *std.Build,
     base: middleware.Toolchain,
     objcopy: []const u8,
+    link_zigcc: ?zigcc_toolchain.Config,
     module: Module,
 ) Artifacts {
     const ctx: module_object.Context = .{
         .gnu = .{ .gcc = base.gcc, .ar = base.ar, .objcopy = objcopy },
         .core = module.core,
         .base = base,
+        .link_with_lld = link_zigcc != null,
     };
     const root = module_object.rootModule(b, ctx.core, module.entry_source);
     if (module.api) root.addImport("ra8_app_api", appApiModuleCore(b, ctx.core));
     const entry = module_object.object(b, ctx, module.name, root);
     const elf = module_object.link(b, ctx, module.name, entry, null, module.stack_size);
-    const to_bin = b.addSystemCommand(&.{ objcopy, "-O", "binary" });
-    to_bin.addFileArg(elf);
-    const bin = to_bin.addOutputFileArg(b.fmt("{s}.bin", .{module.name}));
+    const bin = zigcc_toolchain.objcopyTo(b, link_zigcc, objcopy, "binary", &.{}, elf, b.fmt("{s}.bin", .{module.name}));
     return .{ .elf = elf, .bin = bin, .map = null };
 }
 
 /// `module`'s binary as a relocatable object whose one section is
 /// `module_section`, for a CPU1 image to link.
-pub fn pack(b: *std.Build, objcopy: []const u8, module: Module, bin: std.Build.LazyPath) std.Build.LazyPath {
-    const run = b.addSystemCommand(&.{ objcopy, "-I", "binary", "-O", "elf32-littlearm", "-B", "arm", "--rename-section" });
-    run.addArg(".data=" ++ module_section ++ ",alloc,load,readonly,contents");
-    run.addFileArg(bin);
-    return run.addOutputFileArg(b.fmt("{s}_module.o", .{module.name}));
+pub fn pack(
+    b: *std.Build,
+    link_zigcc: ?zigcc_toolchain.Config,
+    objcopy: []const u8,
+    module: Module,
+    bin: std.Build.LazyPath,
+) std.Build.LazyPath {
+    return zigcc_toolchain.packBinaryObject(
+        b,
+        link_zigcc,
+        objcopy,
+        module_section,
+        bin,
+        b.fmt("{s}_module.o", .{module.name}),
+    );
 }
 
 fn assemble(b: *std.Build, gcc: []const u8, flags: []const []const u8, source: []const u8, object: []const u8) std.Build.LazyPath {
@@ -290,7 +320,12 @@ fn assemble(b: *std.Build, gcc: []const u8, flags: []const []const u8, source: [
 }
 
 /// The Zig start thread as one object for the M33, its unwind index removed.
-fn zigEntry(b: *std.Build, objcopy: []const u8, module: Module) std.Build.LazyPath {
+fn zigEntry(
+    b: *std.Build,
+    link_zigcc: ?zigcc_toolchain.Config,
+    objcopy: []const u8,
+    module: Module,
+) std.Build.LazyPath {
     const root = b.createModule(.{
         .root_source_file = b.path(module.entry_source),
         .target = b.resolveTargetQuery(cpu1_image.zig_target_query),
@@ -299,10 +334,14 @@ fn zigEntry(b: *std.Build, objcopy: []const u8, module: Module) std.Build.LazyPa
     });
     if (module.api) root.addImport("ra8_app_api", appApiModule(b));
     const object = b.addObject(.{ .name = b.fmt("{s}_entry", .{module.name}), .root_module = root });
-    const strip = b.addSystemCommand(&.{objcopy});
-    strip.addArgs(&strip_args);
-    strip.addFileArg(object.getEmittedBin());
-    return strip.addOutputFileArg(b.fmt("{s}_entry.o", .{module.name}));
+    return zigcc_toolchain.stripSections(
+        b,
+        link_zigcc,
+        objcopy,
+        &.{ ".ARM.exidx", ".rel.ARM.exidx" },
+        object.getEmittedBin(),
+        b.fmt("{s}_entry.o", .{module.name}),
+    );
 }
 
 /// The module's side of `ra8_app_api_t`: the typed shims a module binds,

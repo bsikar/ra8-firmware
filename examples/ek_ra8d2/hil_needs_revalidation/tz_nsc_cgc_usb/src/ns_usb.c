@@ -195,14 +195,14 @@ static TX_THREAD s_ns_usb_thread;
  * @brief Stack backing storage for ::s_ns_usb_thread.
  * @since 0.1.0
  */
-static UCHAR s_ns_usb_stack[k_ns_usb_thread_stack];
+alignas(8) static UCHAR s_ns_usb_stack[k_ns_usb_thread_stack];
 
 /**
  * @var s_ns_usbx_pool
  * @brief USBX memory pool (USBX manages it as a ``tx_byte_pool``).
  * @since 0.1.0
  */
-static UCHAR s_ns_usbx_pool[k_ns_usb_pool_bytes];
+alignas(8) static UCHAR s_ns_usbx_pool[k_ns_usb_pool_bytes];
 
 /**
  * @var s_ns_usb_thread_name

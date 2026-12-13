@@ -15,6 +15,7 @@ pub const Config = struct {
     cxx_incs: []const []const u8,
     compiler_rt_m85: std.Build.LazyPath,
     compiler_rt_m33: std.Build.LazyPath,
+    elf_tool: *std.Build.Step.Compile,
     opt_override: OptOverride = .default,
 
     pub fn compilerRt(self: Config, cpu: Cpu) std.Build.LazyPath {
@@ -36,7 +37,9 @@ pub fn cpuForFlags(flags: []const []const u8) Cpu {
 
 pub fn cpuTargetArg(cpu: Cpu) []const u8 {
     return switch (cpu) {
-        .cortex_m85 => "-mcpu=cortex_m85+fp_armv8d16sp",
+        // Disable Armv8.1-M low-overhead loops (-lob): Clang emits `le`
+        // instructions that ra8_emulator does not yet decode (RA8FW-1513).
+        .cortex_m85 => "-mcpu=cortex_m85+fp_armv8d16sp-lob",
         .cortex_m33 => "-mcpu=cortex_m33+fp_armv8d16sp",
     };
 }
@@ -91,11 +94,20 @@ pub fn init(b: *std.Build, gcc_path: []const u8, opt_override: OptOverride) Conf
         std.debug.panic("{s} -print-sysroot failed for zigcc sysroot lookup", .{gcc_path});
     const sysroot = std.mem.trim(u8, raw, " \r\n");
     const sysroot_inc = b.pathJoin(&.{ sysroot, "include" });
+    const elf_tool = b.addExecutable(.{
+        .name = "elf_tool",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("tests/zig_build_graph/elf_tool.zig"),
+            .target = b.graph.host,
+            .optimize = .ReleaseSafe,
+        }),
+    });
     return .{
         .sysroot_inc = sysroot_inc,
         .cxx_incs = findCxxIncludeDirs(b, sysroot_inc),
         .compiler_rt_m85 = buildCompilerRt(b, .cortex_m85),
         .compiler_rt_m33 = buildCompilerRt(b, .cortex_m33),
+        .elf_tool = elf_tool,
         .opt_override = opt_override,
     };
 }
@@ -214,7 +226,7 @@ pub fn addCompileArgs(
 }
 
 pub fn startAr(b: *std.Build, zigcc: ?Config, ar_fallback: []const u8) *std.Build.Step.Run {
-    if (zigcc != null) return b.addSystemCommand(&.{ b.graph.zig_exe, "ar", "rcs" });
+    if (zigcc != null or ar_fallback.len == 0) return b.addSystemCommand(&.{ b.graph.zig_exe, "ar", "rcs" });
     return b.addSystemCommand(&.{ ar_fallback, "rcs" });
 }
 
@@ -233,6 +245,7 @@ fn skipDriverFlagOnLld(arg: []const u8) bool {
         std.mem.eql(u8, arg, "-fdata-sections") or
         std.mem.eql(u8, arg, "-ffunction-sections") or
         std.mem.eql(u8, arg, "-lgcc") or
+        std.mem.eql(u8, arg, "--no-warn-rwx-segments") or
         std.mem.startsWith(u8, arg, "-mcpu=") or
         std.mem.startsWith(u8, arg, "-O") or
         std.mem.startsWith(u8, arg, "-g") or
@@ -271,8 +284,127 @@ pub fn addRuntimeLib(run: *std.Build.Step.Run, zigcc: ?Config, cpu: Cpu) void {
     }
 }
 
-test "cpuTargetArg enables fp_armv8d16sp for both Cortex-M cores" {
-    try std.testing.expectEqualStrings("-mcpu=cortex_m85+fp_armv8d16sp", cpuTargetArg(.cortex_m85));
+/// Remove empty `.option_setting*` sections and their spanning empty `PT_LOAD`
+/// segments emitted by `ld.lld` so `ra8_emulator` and flashing tools agree
+/// with GNU `ld` (RA8FW-1513). No-op on GCC links.
+pub fn finalizeElf(
+    b: *std.Build,
+    zigcc: ?Config,
+    raw_elf: std.Build.LazyPath,
+    output_name: []const u8,
+) std.Build.LazyPath {
+    const cfg = zigcc orelse return raw_elf;
+    const run = b.addRunArtifact(cfg.elf_tool);
+    run.addArg("strip-empty-opt");
+    run.addFileArg(raw_elf);
+    return run.addOutputFileArg(output_name);
+}
+
+/// Convert `elf` to `binary` or `ihex`, optionally removing matching sections.
+/// Uses pure-Zig `elf_tool` under `-Dtoolchain=zigcc` (`RA8FW-1510`).
+pub fn objcopyTo(
+    b: *std.Build,
+    zigcc: ?Config,
+    objcopy_fallback: []const u8,
+    format: []const u8,
+    remove_sections: []const []const u8,
+    elf: std.Build.LazyPath,
+    output_name: []const u8,
+) std.Build.LazyPath {
+    if (zigcc) |cfg| {
+        const sub = if (std.mem.eql(u8, format, "ihex")) "ihex" else "bin";
+        const run = b.addRunArtifact(cfg.elf_tool);
+        run.addArg(sub);
+        for (remove_sections) |pat| {
+            run.addArg(b.fmt("--remove-section={s}", .{pat}));
+        }
+        run.addFileArg(elf);
+        return run.addOutputFileArg(output_name);
+    }
+    const run = b.addSystemCommand(&.{objcopy_fallback});
+    for (remove_sections) |pat| {
+        run.addArg(b.fmt("--remove-section={s}", .{pat}));
+    }
+    run.addArgs(&.{ "-O", format });
+    run.addFileArg(elf);
+    return run.addOutputFileArg(output_name);
+}
+
+/// Pack a raw binary blob into an ARM ELF32 relocatable object in `section_name`.
+pub fn packBinaryObject(
+    b: *std.Build,
+    zigcc: ?Config,
+    objcopy_fallback: []const u8,
+    section_name: []const u8,
+    bin: std.Build.LazyPath,
+    output_name: []const u8,
+) std.Build.LazyPath {
+    if (zigcc) |cfg| {
+        const run = b.addRunArtifact(cfg.elf_tool);
+        run.addArgs(&.{ "pack", b.fmt("--section={s}", .{section_name}) });
+        run.addFileArg(bin);
+        return run.addOutputFileArg(output_name);
+    }
+    const run = b.addSystemCommand(&.{
+        objcopy_fallback,
+        "-I",
+        "binary",
+        "-O",
+        "elf32-littlearm",
+        "-B",
+        "arm",
+        "--rename-section",
+        b.fmt(".data={s},alloc,load,readonly,contents", .{section_name}),
+    });
+    run.addFileArg(bin);
+    return run.addOutputFileArg(output_name);
+}
+
+/// Strip named sections from a relocatable object.
+pub fn stripSections(
+    b: *std.Build,
+    zigcc: ?Config,
+    objcopy_fallback: []const u8,
+    remove_sections: []const []const u8,
+    in_obj: std.Build.LazyPath,
+    output_name: []const u8,
+) std.Build.LazyPath {
+    if (zigcc) |cfg| {
+        const run = b.addRunArtifact(cfg.elf_tool);
+        run.addArg("strip");
+        for (remove_sections) |sec| {
+            run.addArg(b.fmt("--remove-section={s}", .{sec}));
+        }
+        run.addFileArg(in_obj);
+        return run.addOutputFileArg(output_name);
+    }
+    const run = b.addSystemCommand(&.{objcopy_fallback});
+    for (remove_sections) |sec| {
+        run.addArgs(&.{ "-R", sec });
+    }
+    run.addFileArg(in_obj);
+    return run.addOutputFileArg(output_name);
+}
+
+/// Print section sizes (`text`, `data`, `bss`) for `elf`.
+pub fn reportSize(
+    b: *std.Build,
+    zigcc: ?Config,
+    size_fallback: []const u8,
+    step: *std.Build.Step,
+    elf: std.Build.LazyPath,
+) void {
+    const run = if (zigcc) |cfg| blk: {
+        const r = b.addRunArtifact(cfg.elf_tool);
+        r.addArg("size");
+        break :blk r;
+    } else b.addSystemCommand(&.{size_fallback});
+    run.addFileArg(elf);
+    step.dependOn(&run.step);
+}
+
+test "cpuTargetArg enables fp_armv8d16sp for both Cortex-M cores and disables lob on M85" {
+    try std.testing.expectEqualStrings("-mcpu=cortex_m85+fp_armv8d16sp-lob", cpuTargetArg(.cortex_m85));
     try std.testing.expectEqualStrings("-mcpu=cortex_m33+fp_armv8d16sp", cpuTargetArg(.cortex_m33));
     try std.testing.expectEqual(Cpu.cortex_m33, cpuForFlags(&.{ "-mcpu=cortex-m85", "-mcpu=cortex-m33" }));
 }
