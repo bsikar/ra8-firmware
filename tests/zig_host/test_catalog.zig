@@ -32,6 +32,8 @@ pub const TestEntry = struct {
     needs_ra8p1_prefixed: bool = false,
     /// Whether this test must stay a standalone executable instead of consolidating.
     standalone: bool = false,
+    needs_fw_os_support: bool = false,
+    needs_fw_if_fs_support: bool = false,
 };
 
 /// Standard domain directories under `tests/<domain>/src/test_*.c`.
@@ -42,7 +44,6 @@ pub const domain_suites = [_][]const u8{
     "hal",
     "if",
     "misc",
-    "mocks",
     "net",
     "security",
     "storage",
@@ -259,13 +260,12 @@ fn applyTestOverrides(b: *std.Build, target: std.Build.ResolvedTarget, e: *TestE
         std.mem.eql(u8, n, "test_ra8_wdt_supervisor_extended") or
         std.mem.eql(u8, n, "test_ra8_wdt_supervisor_rtos_err"))
     {
-        e.extra_sources = &.{"support/src/fw_os_host_test.c"};
+        e.needs_fw_os_support = true;
     } else if (std.mem.eql(u8, n, "test_fw_if_fs")) {
+        e.needs_fw_if_fs_support = true;
         e.extra_sources = &.{
             "misc/src/fw_if_fs_posix_cases_test.c",
             "misc/src/fw_if_fs_posix_root_test.c",
-            "support/src/fw_if_fs_contract_test.c",
-            "support/src/fw_if_fs_cursor_test.c",
             "../port/posix/src/fw_if_fs_posix.c",
             "../port/posix/src/fw_if_fs_posix_bind.c",
             "../port/posix/src/fw_if_fs_posix_common.c",

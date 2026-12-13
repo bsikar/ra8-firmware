@@ -13,6 +13,7 @@
 
 const std = @import("std");
 const fs_glob = @import("fs_glob.zig");
+const mocks_support = @import("mocks_support.zig");
 const paths = @import("paths.zig");
 const zig_libs = @import("zig_libs.zig");
 
@@ -80,13 +81,6 @@ const explicit_first_party_sources = [_][]const u8{
     "../port/esp-hosted/src/ra8_esp_hosted_rtos_pool.c",
     "../port/esp-hosted/src/ra8_esp_hosted_rtos_sync.c",
     "../port/esp-hosted/src/ra8_esp_hosted_spi.c",
-    "mocks/src/ra8_fake_irq.c",
-    "mocks/src/ra8_fake_dma.c",
-    "mocks/src/ra8_fake_time.c",
-    "mocks/src/ra8_fake_world.c",
-    "mocks/src/ra8_fake_mmio.c",
-    "mocks/src/ra8_fake_xspi_flash.c",
-    "mocks/src/ra8_host_asm_stub.c",
 };
 
 const xz_third_party_sources = [_][]const u8{
@@ -98,7 +92,12 @@ const xz_third_party_sources = [_][]const u8{
 
 pub const CoreHalBundle = struct {
     lib: *std.Build.Step.Compile,
+    mocks_lib: *std.Build.Step.Compile,
     fake_mmap_obj: *std.Build.Step.Compile,
+    support_fw_os: *std.Build.Step.Compile,
+    support_fw_if_fs: *std.Build.Step.Compile,
+    c6_model: *std.Build.Step.Compile,
+    support_c6link_model: *std.Build.Step.Compile,
     zig_archives: zig_libs.ZigArchives,
     esp_hosted: *std.Build.Dependency,
     protobuf_c: *std.Build.Dependency,
@@ -191,26 +190,21 @@ pub const CoreHalBundle = struct {
             .root_module = core_mod,
         });
 
-        // Separate object for ra8_fake_mmap.c so its constructor is always linked.
-        const mmap_mod = b.createModule(.{
-            .target = target,
-            .optimize = c_optimize,
-            .link_libc = true,
-            .sanitize_c = .off,
-        });
-        paths.addCommonIncludes(b, mmap_mod, esp_hosted);
-        mmap_mod.addCSourceFile(.{
-            .file = b.path("mocks/src/ra8_fake_mmap.c"),
-            .flags = &paths.core_hal_c_flags,
-        });
-        const fake_mmap_obj = b.addObject(.{
-            .name = "ra8_fake_mmap",
-            .root_module = mmap_mod,
-        });
+        const mocks_lib = mocks_support.buildTestMocksLib(b, target, zig_optimize, esp_hosted);
+        const fake_mmap_obj = mocks_support.buildFakeMmapObj(b, target, zig_optimize, esp_hosted, false);
+        const support_fw_os = mocks_support.buildSupportFwOsLib(b, target, zig_optimize, esp_hosted);
+        const support_fw_if_fs = mocks_support.buildSupportFwIfFsLib(b, target, zig_optimize, esp_hosted);
+        const c6_model = mocks_support.buildC6ModelLib(b, target, zig_optimize, esp_hosted, protobuf_c);
+        const support_c6link_model = mocks_support.buildSupportC6linkModelLib(b, target, zig_optimize, esp_hosted, protobuf_c);
 
         return .{
             .lib = lib,
+            .mocks_lib = mocks_lib,
             .fake_mmap_obj = fake_mmap_obj,
+            .support_fw_os = support_fw_os,
+            .support_fw_if_fs = support_fw_if_fs,
+            .c6_model = c6_model,
+            .support_c6link_model = support_c6link_model,
             .zig_archives = archives,
             .esp_hosted = esp_hosted,
             .protobuf_c = protobuf_c,
@@ -226,6 +220,7 @@ pub const CoreHalBundle = struct {
     ) void {
         exe.root_module.addObject(self.fake_mmap_obj);
         exe.root_module.linkLibrary(self.lib);
+        exe.root_module.linkLibrary(self.mocks_lib);
         self.zig_archives.linkAll(exe.root_module);
         exe.root_module.linkSystemLibrary("m", .{});
         paths.applyHostImagePin(exe, target);

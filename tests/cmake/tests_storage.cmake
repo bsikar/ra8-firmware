@@ -80,11 +80,10 @@ add_executable(
   test_ra8_cache_store
   ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_ra8_cache_store.c
   ${RA8_LEVELX_NOR_STANDALONE}
-  ${CMAKE_CURRENT_SOURCE_DIR}/mocks/src/lx_nor_fake_ram.c
   $<TARGET_OBJECTS:ra8_core_hal>
 )
 set_target_properties(test_ra8_cache_store PROPERTIES LINKER_LANGUAGE CXX)
-target_link_libraries(test_ra8_cache_store PRIVATE ra8_zig::ra8_cache_store)
+target_link_libraries(test_ra8_cache_store PRIVATE ra8_zig::ra8_cache_store ra8_zig::lx_nor_fake_ram)
 target_compile_definitions(test_ra8_cache_store PRIVATE LX_STANDALONE_ENABLE)
 target_compile_options(test_ra8_cache_store PRIVATE -Wall -Wextra)
 target_include_directories(
@@ -115,7 +114,6 @@ add_executable(
   ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_lx_fs_backend.c
   ${FW_ROOT}/port/levelx/src/lx_fs_backend.c
   ${RA8_LEVELX_NOR_STANDALONE}
-  ${CMAKE_CURRENT_SOURCE_DIR}/mocks/src/lx_nor_fake_ram.c
   $<TARGET_OBJECTS:ra8_core_hal>
 )
 set_target_properties(test_lx_fs_backend PROPERTIES LINKER_LANGUAGE CXX)
@@ -131,6 +129,7 @@ target_include_directories(
           ${_ra8_levelx_dir}/common/inc
           ${CMAKE_CURRENT_SOURCE_DIR}/mocks/inc
 )
+target_link_libraries(test_lx_fs_backend PRIVATE ra8_zig::lx_nor_fake_ram)
 add_test(NAME test_lx_fs_backend COMMAND test_lx_fs_backend)
 
 # ---------------------------------------------------------------------------
@@ -149,7 +148,6 @@ add_executable(
   ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_lx_fs_vfs_e2e.c
   ${FW_ROOT}/port/levelx/src/lx_fs_backend.c
   ${RA8_LEVELX_NOR_STANDALONE}
-  ${CMAKE_CURRENT_SOURCE_DIR}/mocks/src/lx_nor_fake_ram.c
   $<TARGET_OBJECTS:ra8_core_hal>
 )
 set_target_properties(test_lx_fs_vfs_e2e PROPERTIES LINKER_LANGUAGE CXX)
@@ -168,6 +166,7 @@ target_include_directories(
           ${_ra8_levelx_dir}/common/inc
           ${CMAKE_CURRENT_SOURCE_DIR}/mocks/inc
 )
+target_link_libraries(test_lx_fs_vfs_e2e PRIVATE ra8_zig::lx_nor_fake_ram)
 add_test(NAME test_lx_fs_vfs_e2e COMMAND test_lx_fs_vfs_e2e)
 
 # ---------------------------------------------------------------------------

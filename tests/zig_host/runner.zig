@@ -104,6 +104,12 @@ fn wireStandalone(
     if (entry.needs_ra8p1_prefixed) {
         exe.root_module.linkLibrary(bundle.zig_archives.board_ra8p1_prefixed);
     }
+    if (entry.needs_fw_os_support) {
+        exe.root_module.linkLibrary(bundle.support_fw_os);
+    }
+    if (entry.needs_fw_if_fs_support) {
+        exe.root_module.linkLibrary(bundle.support_fw_if_fs);
+    }
 
     build_step.dependOn(&exe.step);
     const run = b.addRunArtifact(exe);
@@ -155,6 +161,13 @@ fn wireWrappedStandalone(
         link_cmd.addArg("-Wl,--start-group");
     }
     link_cmd.addArtifactArg(bundle.lib);
+    link_cmd.addArtifactArg(bundle.mocks_lib);
+    if (entry.needs_fw_os_support) {
+        link_cmd.addArtifactArg(bundle.support_fw_os);
+    }
+    if (entry.needs_fw_if_fs_support) {
+        link_cmd.addArtifactArg(bundle.support_fw_if_fs);
+    }
     if (entry.needs_ra8p1_prefixed) {
         link_cmd.addArtifactArg(bundle.zig_archives.board_ra8p1_prefixed);
     }
@@ -233,6 +246,18 @@ fn wireConsolidatedModule(
         .name = mod_name,
         .root_module = mod,
     });
+    var linked_fw_os = false;
+    var linked_fw_if_fs = false;
+    for (group) |entry| {
+        if (entry.needs_fw_os_support and !linked_fw_os) {
+            linked_fw_os = true;
+            exe.root_module.linkLibrary(bundle.support_fw_os);
+        }
+        if (entry.needs_fw_if_fs_support and !linked_fw_if_fs) {
+            linked_fw_if_fs = true;
+            exe.root_module.linkLibrary(bundle.support_fw_if_fs);
+        }
+    }
     bundle.attach(exe, opts.target);
 
     build_step.dependOn(&exe.step);

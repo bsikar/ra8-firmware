@@ -1,0 +1,47 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Brighton Sikarskie
+
+//! Integration test: SDRAM init + mbps helper bench math.
+
+const std = @import("std");
+const c = @import("c");
+
+const k_ms_per_second: u32 = 1000;
+const k_test_sdram_app_block_bytes: u32 = 65536;
+
+fn resetWorld() void {
+    c.ra8_fake_mmap_reset();
+    c.ra8_pin_validator_reset();
+}
+
+fn appMbps(bytes: u32, ms: u32) u32 {
+    const ms_clamped: u32 = if (ms == 0) 1 else ms;
+    return bytes / (ms_clamped * k_ms_per_second);
+}
+
+// MC/DC: Decision `ra8_sdramc_init != ok` (ok vector).
+test "sdram_benchmark: init ok" {
+    resetWorld();
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sdramc_init());
+}
+
+// MC/DC: Decision `out_enabled == nullptr` (NULL vector).
+test "sdram_benchmark: get_status NULL rejected" {
+    resetWorld();
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sdramc_init());
+    try std.testing.expect(c.ra8_sdramc_get_status(null) != c.k_ra8_ok);
+}
+
+// MC/DC: Decision `out_enabled == nullptr` (non-NULL vector).
+test "sdram_benchmark: get_status ok" {
+    resetWorld();
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sdramc_init());
+    var enabled: u8 = 0;
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sdramc_get_status(&enabled));
+}
+
+// MC/DC: Decision `ms == 0` (clamped + non-zero vectors).
+test "sdram_benchmark: mbps clamps ms==0" {
+    try std.testing.expectEqual(@as(u32, 65), appMbps(k_test_sdram_app_block_bytes, 0));
+    try std.testing.expectEqual(@as(u32, 6), appMbps(k_test_sdram_app_block_bytes, 10));
+}
