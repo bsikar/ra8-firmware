@@ -154,6 +154,55 @@ function(_ra8_ns_link_libgcc)
   endforeach()
 endfunction()
 
+function(
+  _ra8_ns_zig_source_object
+  _ns_name
+  _source
+  _stem
+  _out_object
+)
+  if(NOT COMMAND _ra8_zig_target_for_toolchain)
+    include("${RA8_REPO_ROOT}/cmake/ra8_app/zig_libs.cmake")
+  endif()
+  if(NOT RA8_ZIG_EXECUTABLE)
+    message(
+      FATAL_ERROR
+        "ra8: ${_source} is a Zig source but no zig binary was found on PATH. "
+        "Install the pinned toolchain (scripts/dev/setup_python.sh) before "
+        "configuring an NS image that uses Zig sources."
+    )
+  endif()
+  _ra8_zig_target_for_toolchain(_zig_target _zig_cpu)
+  set(_dir "${CMAKE_CURRENT_BINARY_DIR}/zig/${_ns_name}/${_zig_cpu}")
+  set(_object "${_dir}/${_stem}.o")
+  set(_deps "${_source}")
+  if(ARGN)
+    list(APPEND _deps ${ARGN})
+  endif()
+  list(REMOVE_DUPLICATES _deps)
+  get_property(_declared DIRECTORY PROPERTY "ra8_zig_ns_src_${_ns_name}_${_stem}_${_zig_cpu}")
+  if(NOT _declared)
+    set_property(DIRECTORY PROPERTY "ra8_zig_ns_src_${_ns_name}_${_stem}_${_zig_cpu}" ON)
+    add_custom_command(
+      OUTPUT "${_object}"
+      COMMAND ${CMAKE_COMMAND} -E make_directory "${_dir}"
+      COMMAND
+        ${CMAKE_COMMAND} -E env "${RA8_ZIG_EXECUTABLE}" build-obj -target ${_zig_target}
+        -mcpu ${_zig_cpu} -O ${RA8_ZIG_OPTIMIZE} -fno-unwind-tables -fno-compiler-rt
+        "${_source}" --cache-dir "${CMAKE_CURRENT_BINARY_DIR}/zig/.cache"
+        "-femit-bin=${_object}"
+      DEPENDS ${_deps}
+      COMMENT "Building Zig NS unit ${_stem} for ${_zig_target} ${_zig_cpu}"
+      VERBATIM
+    )
+    set_source_files_properties("${_object}" PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
+  endif()
+  set(${_out_object}
+      "${_object}"
+      PARENT_SCOPE
+  )
+endfunction()
+
 function(ra8_add_ns_image)
   set(_opts XIP)
   set(_one SECURE_TARGET NAME LINKER STACK_BYTES MERGED_HEX IMPLIB)
@@ -218,7 +267,19 @@ function(ra8_add_ns_image)
   # ra8_tz_secure_boot.h.
   set(_ns_rot_dir ${RA8_REPO_ROOT}/libs/ra8_tz_secure_boot)
   ra8_ns_rot_header_object(_ns_rot_obj)
-  add_executable(${_ns_elf} ${_NS_SOURCES} ${_ns_rot_obj})
+  set(_ns_exe_sources "")
+  foreach(_ns_src ${_NS_SOURCES})
+    if(_ns_src MATCHES "\\.zig$")
+      get_filename_component(_ns_stem "${_ns_src}" NAME_WE)
+      get_filename_component(_ns_src_dir "${_ns_src}" DIRECTORY)
+      file(GLOB _ns_zig_deps CONFIGURE_DEPENDS "${_ns_src_dir}/*.zig")
+      _ra8_ns_zig_source_object(${_NS_NAME} "${_ns_src}" "${_ns_stem}" _ns_zig_obj ${_ns_zig_deps})
+      list(APPEND _ns_exe_sources "${_ns_zig_obj}")
+    else()
+      list(APPEND _ns_exe_sources "${_ns_src}")
+    endif()
+  endforeach()
+  add_executable(${_ns_elf} ${_ns_exe_sources} ${_ns_rot_obj})
   target_include_directories(${_ns_elf} PRIVATE ${_ns_rot_dir}/inc)
   if(_NS_DEFINES)
     target_compile_definitions(${_ns_elf} PRIVATE ${_NS_DEFINES})

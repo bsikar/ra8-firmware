@@ -465,7 +465,8 @@ pub const cross_apps = [_]CrossApp{
         // the same LIBS row here instead of a universal include directory.
         .libraries = &.{ "ra8_mpu", "ra8_tz_secure_boot" },
         .zig_libraries = &.{},
-        .aux_srcs = &.{ "src/ns_main.c", "src/ns_usb.c", "src/ns_usb_host.c" },
+        .zig_main = "src/main.zig",
+        .aux_srcs = &.{ "src/ns_main.zig", "src/ns_usb.zig", "src/ns_usb_host.zig" },
         .nsc_srcs = &.{"ra8_nsc_cgc.c"},
         .trust_zone = true,
         .cmse_implib = "tz_nsc_cgc_usb_cmse_import.o",
@@ -483,7 +484,7 @@ pub const cross_apps = [_]CrossApp{
         // whole vendored USB stack and an RTOS variant on top.
         .ns = .{
             .name = "tz_nsc_cgc_usb_ns",
-            .app_sources = &.{ "src/ns_main.c", "src/ns_usb.c", "src/ns_usb_host.c" },
+            .app_sources = &.{ "src/ns_main.zig", "src/ns_usb.zig", "src/ns_usb_host.zig" },
             .vendored = &.{
                 .{
                     .dir = "pkg:usbx/common/core/src",
@@ -732,6 +733,7 @@ pub const cross_apps = [_]CrossApp{
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{ "ra8_power_profile", "ra8_board_ek_ra8d2" },
         .zig_libraries = &.{"ra8_power_profile"},
+        .zig_main = "src/main.zig",
     },
     .{
         // The first app with USBX, and the largest kind the table did not

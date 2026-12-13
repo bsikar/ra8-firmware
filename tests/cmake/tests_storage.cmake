@@ -210,11 +210,29 @@ add_test(NAME test_vfs_port_demo_consumer COMMAND test_vfs_port_demo_consumer)
 # coverage filter), so they add no per-file coverage-floor obligation.
 # ---------------------------------------------------------------------------
 set(RCS_DEMO_DIR ${FW_ROOT}/examples/ek_ra8d2/hil_needs_revalidation/ra8_cache_store_demo)
+find_program(ZIG_EXECUTABLE NAMES zig)
+if(NOT ZIG_EXECUTABLE)
+  message(FATAL_ERROR "test_cache_store_demo: zig binary not found on PATH")
+endif()
+set(_rcs_demo_zig_dir "${CMAKE_CURRENT_BINARY_DIR}/zig/ra8_cache_store_demo")
+set(_rcs_demo_zig_obj "${_rcs_demo_zig_dir}/cache_store_demo.o")
+add_custom_command(
+  OUTPUT "${_rcs_demo_zig_obj}"
+  COMMAND ${CMAKE_COMMAND} -E make_directory "${_rcs_demo_zig_dir}"
+  COMMAND
+    ${ZIG_EXECUTABLE} build-obj -O Debug -fno-unwind-tables
+    "${RCS_DEMO_DIR}/src/cache_store_demo.zig"
+    --cache-dir "${CMAKE_CURRENT_BINARY_DIR}/zig/.cache"
+    "-femit-bin=${_rcs_demo_zig_obj}"
+  DEPENDS "${RCS_DEMO_DIR}/src/cache_store_demo.zig" "${RCS_DEMO_DIR}/src/lx_nor_ram.zig"
+  COMMENT "Building Zig cache_store_demo + lx_nor_ram host object"
+  VERBATIM
+)
+set_source_files_properties("${_rcs_demo_zig_obj}" PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
 add_executable(
   test_cache_store_demo
   ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_cache_store_demo.c
-  ${RCS_DEMO_DIR}/src/cache_store_demo.c
-  ${RCS_DEMO_DIR}/src/lx_nor_ram.c
+  ${_rcs_demo_zig_obj}
   ${RA8_LEVELX_NOR_STANDALONE}
   $<TARGET_OBJECTS:ra8_core_hal>
 )

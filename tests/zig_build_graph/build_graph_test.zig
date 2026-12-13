@@ -646,9 +646,9 @@ test "the secure half names the CMSE import library, and only it does" {
     // Non-Secure executable. They are the app-local glob's sharpest case
     // here: compiled into the secure image they would be a second world's
     // code inside the secure one, and the link would not complain.
-    try std.testing.expect(sources.isAuxSource(trust_zone_app, "src/ns_main.c"));
-    try std.testing.expect(sources.isAuxSource(trust_zone_app, "src/ns_usb.c"));
-    try std.testing.expect(!sources.appLocalIsCompiled(trust_zone_app, "src/ns_usb_host.c"));
+    try std.testing.expect(sources.isAuxSource(trust_zone_app, "src/ns_main.zig"));
+    try std.testing.expect(sources.isAuxSource(trust_zone_app, "src/ns_usb.zig"));
+    try std.testing.expect(!sources.appLocalIsCompiled(trust_zone_app, "src/ns_usb_host.zig"));
     // While its own two boot overrides are compiled from the app's copy, not
     // the board's. First app in the table to override more than one.
     for ([_][]const u8{ "system_init.c", "trustzone_init.c" }) |boot| {
