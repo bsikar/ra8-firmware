@@ -23,7 +23,7 @@ list:
     set -euo pipefail
     echo "HOST APPS DISCOVERED:"
     for dir in apps/host/*; do
-        if [ -d "$dir" ] && [ -f "$dir/CMakeLists.txt" ]; then
+        if [ -d "$dir" ] && [ -f "$dir/build.zig" ]; then
             echo "  - $(basename "$dir")"
         fi
     done
@@ -40,7 +40,7 @@ search keyword="":
     echo "SEARCH RESULTS IN HOST APPS:"
     found=0
     for dir in apps/host/*; do
-        if [ -d "$dir" ] && [ -f "$dir/CMakeLists.txt" ]; then
+        if [ -d "$dir" ] && [ -f "$dir/build.zig" ]; then
             app_name=$(basename "$dir")
             if echo "$app_name" | grep -qi "{{ keyword }}"; then
                 echo "  - $app_name"
@@ -68,9 +68,9 @@ build app="all":
     set -euo pipefail
     if [ "{{ app }}" = "all" ]; then
         for dir in apps/host/*; do
-            if [ -d "$dir" ] && [ -f "$dir/CMakeLists.txt" ]; then
+            if [ -d "$dir" ] && [ -f "$dir/build.zig" ]; then
                 echo "==> Building $dir"
-                bash scripts/builders/host_cmake.sh "$dir" "$dir/build"
+                (cd "$dir" && "${RA8_ZIG:-zig}" build --prefix build)
             fi
         done
     else
@@ -78,7 +78,7 @@ build app="all":
             echo "Error: Host app '{{ app }}' not found."
             exit 1
         fi
-        bash scripts/builders/host_cmake.sh "apps/host/{{ app }}" "apps/host/{{ app }}/build"
+        (cd "apps/host/{{ app }}" && "${RA8_ZIG:-zig}" build --prefix build)
     fi
 
 # Run a host application with arguments
@@ -86,7 +86,7 @@ run app args="":
     #!/usr/bin/env bash
     set -euo pipefail
     "{{ just_executable() }}" apps::host::build "{{ app }}"
-    "apps/host/{{ app }}/build/{{ app }}" {{ args }}
+    if [ -x "apps/host/{{ app }}/build/bin/{{ app }}" ]; then "apps/host/{{ app }}/build/bin/{{ app }}" {{ args }}; else "apps/host/{{ app }}/build/{{ app }}" {{ args }}; fi
 
 # Scaffold a new host application
 new name="":

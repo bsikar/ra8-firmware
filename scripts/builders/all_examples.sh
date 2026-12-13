@@ -419,49 +419,23 @@ PY_ZON
 )
 fi
 
-# Warm the one shared prerequisite BEFORE the pool starts.
-echo "==> Warming shared build/compile_commands.json (serial, pre-pool)"
-if ! cmake -DCMAKE_TOOLCHAIN_FILE="$REPO_ROOT/cmake/toolchain-ra8d2.cmake" -B "$REPO_ROOT/build" "$REPO_ROOT" >"$LOG_DIR/compile_commands.log" 2>&1; then
-  echo "error: failed to generate build/compile_commands.json (log: $LOG_DIR/compile_commands.log)" >&2
-  tail -n 40 "$LOG_DIR/compile_commands.log" >&2 || true
-  echo "error: zig=$(command -v zig || echo missing) version=$(zig version 2>/dev/null || echo unknown) cmake=$(cmake --version | head -n1) generator=${CMAKE_GENERATOR:-default}" >&2
-  df -h "$REPO_ROOT/build" "$LOG_DIR" 2>/dev/null || true
-  exit 1
+# Warm zig-out/analysis/compile_commands.json BEFORE the pool starts so shared
+# Zig package dependencies and analysis entries settle serially.
+zig_bin="${RA8_ZIG:-zig}"
+if ! command -v "$zig_bin" >/dev/null 2>&1; then
+  # shellcheck source=scripts/builders/find_tools.sh
+  . "$REPO_ROOT/scripts/builders/find_tools.sh"
+  ra8_find_tools_activate
+  zig_bin="${RA8_ZIG:-zig}"
 fi
 
-# Prebuild the universal first-party library archive ONCE, then hand every
-# eligible per-app build a pointer to it so it links the archive instead of
-# recompiling ~180 identical library sources (ra8_core / ra8_hal / ra8_net_pal
-# / ra8_usb_pal / board / ra8_secure_app) into its own ELF. That redundant
-# recompile -- ~180 sources x ~200 apps -- was the dominant cost of this gate.
-# cmake/ra8_add_app.cmake reads RA8_SHARED_LIB_ARCHIVE at configure time and
-# links it with --whole-archive (+ the toolchain --gc-sections), producing a
-# byte-identical flashable image to the from-source build. Ineligible apps
-# (TrustZone -mcmse, non-ek board, insecure-crypto opt-in) ignore the archive
-# and compile from source, so their objects and gates (e.g. the tz_nsc_cgc_usb
-# SG-veneer offsets) stay correct. Set RA8_NO_SHARED_LIBS=1 to force every app
-# back onto the from-source path (the pre-fast-path behaviour).
-SHARED_LIB_DIR="$REPO_ROOT/build/shared_libs"
-SHARED_LIB_ARCHIVE="$SHARED_LIB_DIR/libra8_shared_ek_ra8d2.a"
-if [ "${RA8_NO_SHARED_LIBS:-0}" != "1" ]; then
-  echo "==> Prebuilding the universal library archive (serial, pre-pool)"
-  if cmake -S "$REPO_ROOT/cmake/shared_libs" -B "$SHARED_LIB_DIR" \
-    -DCMAKE_TOOLCHAIN_FILE="$REPO_ROOT/cmake/toolchain-ra8d2.cmake" \
-    -DCMAKE_BUILD_TYPE=RelWithDebInfo \
-    >"$LOG_DIR/shared_libs.log" 2>&1 &&
-    cmake --build "$SHARED_LIB_DIR" --parallel "$MAX_JOBS" \
-      >>"$LOG_DIR/shared_libs.log" 2>&1 &&
-    [ -f "$SHARED_LIB_ARCHIVE" ]; then
-    export RA8_SHARED_LIB_ARCHIVE="$SHARED_LIB_ARCHIVE"
-    echo "    archive ready: $SHARED_LIB_ARCHIVE"
-  else
-    echo "error: failed to prebuild $SHARED_LIB_ARCHIVE (log: $LOG_DIR/shared_libs.log)" >&2
-    echo "       the shared libraries do not compile under the canonical flags;" >&2
-    echo "       fix that, or set RA8_NO_SHARED_LIBS=1 to force the from-source path." >&2
-    exit 1
-  fi
-else
-  echo "==> RA8_NO_SHARED_LIBS=1: every app compiles the libraries from source"
+echo "==> Warming zig build compile-db (serial, pre-pool)"
+if ! "$zig_bin" build compile-db >"$LOG_DIR/compile_commands.log" 2>&1; then
+  echo "error: failed to generate zig-out/analysis/compile_commands.json (log: $LOG_DIR/compile_commands.log)" >&2
+  tail -n 40 "$LOG_DIR/compile_commands.log" >&2 || true
+  echo "error: zig=$(command -v zig || echo missing) version=$(zig version 2>/dev/null || echo unknown)" >&2
+  df -h "$REPO_ROOT" "$LOG_DIR" 2>/dev/null || true
+  exit 1
 fi
 
 # Bounded worker pool across apps. Records are NUL-delimited so selected IDs are

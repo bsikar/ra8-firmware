@@ -157,7 +157,7 @@ build_and_resolve() { # app src-dir result-file -> "elf<TAB>note<TAB>extra core 
     printf 'BUILD_FAIL\tBUILD FAIL (see %s)\n' "$run_dir/$app.build.log" >"$rf"
     return 1
   fi
-  elf="$src_dir/build/$app.elf"
+  if [ -f "$ROOT/zig-out/arm/$app.elf" ]; then elf="$ROOT/zig-out/arm/$app.elf"; else elf="$src_dir/build/$app.elf"; fi
   if [ ! -f "$elf" ]; then
     printf 'NO_ELF\tNO ELF\n' >"$rf"
     return 1

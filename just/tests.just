@@ -32,7 +32,13 @@ default:
     @echo "  just tests::tools          Desktop Developer Tools and Codecs"
 
 build:
-    bash tests/build_tests.sh
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if grep -q 'b\.step("host-tests"' build.zig; then
+        "${RA8_ZIG:-zig}" build host-tests
+    else
+        bash tests/build_tests.sh
+    fi
 
 # Run the root Zig build-graph test suites
 zig:
@@ -80,8 +86,7 @@ net:
 
 # Build and run alphabet_soup unit tests
 alphabet_soup:
-    bash scripts/builders/host_cmake.sh apps/host/alphabet_soup apps/host/alphabet_soup/build
-    ctest --test-dir apps/host/alphabet_soup/build --output-on-failure
+    (cd apps/host/alphabet_soup && "${RA8_ZIG:-zig}" build test)
 
 shared:
     bash scripts/builders/list_tests.sh shared

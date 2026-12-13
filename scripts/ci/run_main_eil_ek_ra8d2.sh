@@ -31,17 +31,11 @@ dualcore_apps_raw="$(
   /bin/bash -p -c 'set -e; ROOT="$1"; . "$ROOT/scripts/emu/smoke_apps.sh"; printf "%s\n" "${dualcore_itm_apps:-}"' \
     _ "$REPO_ROOT"
 )"
-shared_lib_archive="$REPO_ROOT/build/shared_libs/libra8_shared_ek_ra8d2.a"
 for dc_app in $dualcore_apps_raw; do
   dc_id="$(python3 scripts/dev/ra8_apps.py id "$dc_app")"
   dc_dir="$(python3 scripts/dev/ra8_apps.py dir "$dc_id")"
   rm -rf "$dc_dir/build"
-  if [ -f "$shared_lib_archive" ]; then
-    RA8_SHARED_LIB_ARCHIVE="$shared_lib_archive" \
-      /bin/bash -p scripts/dev/run_just.sh apps::build "$dc_id" RelWithDebInfo
-  else
-    /bin/bash -p scripts/dev/run_just.sh apps::build "$dc_id" RelWithDebInfo
-  fi
+  /bin/bash -p scripts/dev/run_just.sh apps::build "$dc_id" RelWithDebInfo
 done
 
 if [ "${RA8_SKIP_PUBLISH:-0}" != "1" ]; then

@@ -19,7 +19,7 @@ list:
     set -euo pipefail
     echo "TESTABLE HOST APPS DISCOVERED:"
     for dir in apps/host/*; do
-        if [ -d "$dir" ] && [ -f "$dir/CMakeLists.txt" ]; then
+        if [ -d "$dir" ] && [ -f "$dir/build.zig" ]; then
             echo "  - $(basename "$dir")"
         fi
     done
@@ -36,7 +36,7 @@ search keyword="":
     echo "SEARCH RESULTS IN TESTABLE HOST APPS:"
     found=0
     for dir in apps/host/*; do
-        if [ -d "$dir" ] && [ -f "$dir/CMakeLists.txt" ]; then
+        if [ -d "$dir" ] && [ -f "$dir/build.zig" ]; then
             app_name=$(basename "$dir")
             if echo "$app_name" | grep -qi "{{ keyword }}"; then
                 echo "  - $app_name"
@@ -64,10 +64,9 @@ run app="all":
     set -euo pipefail
     if [ "{{ app }}" = "all" ]; then
         for dir in apps/host/*; do
-            if [ -d "$dir" ] && [ -f "$dir/CMakeLists.txt" ]; then
+            if [ -d "$dir" ] && [ -f "$dir/build.zig" ]; then
                 echo "==> Testing $dir"
-                bash scripts/builders/host_cmake.sh "$dir" "$dir/build"
-                ctest --test-dir "$dir/build" --output-on-failure
+                (cd "$dir" && "${RA8_ZIG:-zig}" build test)
             fi
         done
     else
@@ -75,7 +74,6 @@ run app="all":
             echo "Error: Host app '{{ app }}' not found."
             exit 1
         fi
-        bash scripts/builders/host_cmake.sh "apps/host/{{ app }}" "apps/host/{{ app }}/build"
-        ctest --test-dir "apps/host/{{ app }}/build" --output-on-failure
+        (cd "apps/host/{{ app }}" && "${RA8_ZIG:-zig}" build test)
     fi
 

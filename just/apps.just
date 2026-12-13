@@ -78,17 +78,26 @@ build app="" build_type="RelWithDebInfo":
         python3 - "$1" <<'PY_ZIG_APP'
     import pathlib, re, sys
 
-    wanted = sys.argv[1].strip()
-    if "@" in wanted:
-        raise SystemExit(1)
+    wanted = sys.argv[1].strip().partition("@")[0]
+    if wanted in ("ereader", "board::stand_alone::ereader"):
+        wanted = "ra8d2-ereader"
     short = wanted.replace("/", "::").split("::")[-1]
+    name_pat = re.compile(r'^\s*\.name\s*=\s*"([^"]+)"', re.M)
+    for base in (pathlib.Path("apps"), pathlib.Path("examples")):
+        if not base.is_dir():
+            continue
+        for manifest in sorted(base.rglob("app.zon")):
+            m = name_pat.search(manifest.read_text(encoding="utf-8", errors="ignore"))
+            if m and m.group(1) == short:
+                print(f"{m.group(1)}\t{manifest.parent.as_posix()}")
+                raise SystemExit(0)
     root = pathlib.Path("tests/zig_build_graph")
     pat = re.compile(r'^\s*\.name\s*=\s*"([^"]+)",\s*\n\s*\.dir\s*=\s*"([^"]+)",', re.M)
     for fname in ("app_table.zig", "app_table_m85_txm.zig", "app_table_tail.zig"):
-        p = root / fname
-        if not p.is_file():
+        tbl = root / fname
+        if not tbl.is_file():
             continue
-        for m in pat.finditer(p.read_text(encoding="utf-8")):
+        for m in pat.finditer(tbl.read_text(encoding="utf-8")):
             name, rel_dir = m.group(1), m.group(2)
             if name == short:
                 print(f"{name}\t{rel_dir}")
@@ -96,28 +105,11 @@ build app="" build_type="RelWithDebInfo":
     raise SystemExit(1)
     PY_ZIG_APP
     }
-    # Check whether the selector resolves to an app owned by the root Zig graph.
-    if [[ "{{ app }}" != *"@"* ]]; then
-        if zig_entry="$(lookup_zig_cross_app "{{ app }}" 2>/dev/null)"; then
-            app_name="${zig_entry%%$'\t'*}"
-            app_dir="${zig_entry#*$'\t'}"
-            build_dir="${app_dir}/build"
-            activate_zig_arm
-            zig_prefix="${build_dir}/.zig-out"
-            "${RA8_ZIG:-zig}" build arm -Dapp="$app_name" -Dbuild-type="{{ build_type }}" --prefix "$zig_prefix"
-            copy_zig_arm_artifacts "$zig_prefix/arm" "$build_dir" "$app_name"
-            exit 0
-        fi
-    fi
     app_dir="$(python3 scripts/dev/ra8_apps.py dir "{{ app }}")"
     toolchain="$(python3 scripts/dev/ra8_apps.py toolchain "{{ app }}")"
     build_dir="$(python3 scripts/dev/ra8_apps.py build-dir "{{ app }}")"
-    cmake_args=()
-    while IFS= read -r -d '' argument; do
-        cmake_args+=("$argument")
-    done < <(python3 scripts/dev/ra8_apps.py cmake-args "{{ app }}")
+    app_name="$(python3 scripts/dev/ra8_apps.py name "{{ app }}")"
     if [ "$toolchain" = "zig-rust" ]; then
-        app_name="$(python3 scripts/dev/ra8_apps.py name "{{ app }}")"
         if ! command -v cargo >/dev/null 2>&1 && [ -x "${HOME:-}/.cargo/bin/cargo" ]; then
             export PATH="${HOME}/.cargo/bin:${PATH}"
         fi
@@ -127,27 +119,23 @@ build app="" build_type="RelWithDebInfo":
         copy_zig_arm_artifacts "$zig_prefix/arm" "$build_dir" "$app_name"
         exit 0
     fi
-    # CMake caches absolute source paths; discard only an incompatible cache
-    # when switching between native macOS and the /workspace devcontainer.
-    # shellcheck source=scripts/builders/select_host_compiler.sh
-    . scripts/builders/select_host_compiler.sh
-    ra8_cmake_reset_if_incompatible "$build_dir" "$app_dir"
-    mkdir -p "$build_dir"
-    unset RA8_C6_WIFI_SSID RA8_C6_WIFI_PSK
-    cmake -S "$app_dir" -B "$build_dir" \
-      -DCMAKE_TOOLCHAIN_FILE="$PWD/$toolchain" \
-      -DCMAKE_BUILD_TYPE="{{ build_type }}" \
-      -U 'RA8_C6_WIFI_*' \
-      -DCMAKE_EXPORT_COMPILE_COMMANDS=ON ${cmake_args[@]+"${cmake_args[@]}"}
-    cmake --build "$build_dir"
-    if [ -d "$build_dir/zig" ] && { [ ! -f "$build_dir/compile_commands.json" ] || [ "$(tr -d "[:space:]" < "$build_dir/compile_commands.json")" = "[]" ]; }; then
-        rm -f "$build_dir/compile_commands.json"
-        app_name="$(python3 scripts/dev/ra8_apps.py name "{{ app }}")"
-        python3 scripts/checks/check_freestanding_runtime.py --check-scripts \
-          --elf "$build_dir/${app_name}.elf" --map "$build_dir/${app_name}.map" --app-name "$app_name"
-    else
-        python3 scripts/checks/check_freestanding_runtime.py --scan-dir "$build_dir"
+    if zig_entry="$(lookup_zig_cross_app "{{ app }}" 2>/dev/null)"; then
+        app_name="${zig_entry%%$'\t'*}"
+        app_dir="${zig_entry#*$'\t'}"
     fi
+    activate_zig_arm
+    zig_prefix="${build_dir}/.zig-out"
+    "${RA8_ZIG:-zig}" build arm -Dapp="$app_name" -Dbuild-type="{{ build_type }}" --prefix "$zig_prefix"
+    copy_zig_arm_artifacts "$zig_prefix/arm" "$build_dir" "$app_name"
+    for elf in "$build_dir"/*.elf; do
+        [ -f "$elf" ] || continue
+        map="${elf%.elf}.map"
+        if [ -f "$map" ]; then
+            python3 scripts/checks/check_freestanding_runtime.py --elf "$elf" --map "$map" --app-name "$(basename "${elf%.elf}")"
+        else
+            python3 scripts/checks/check_freestanding_runtime.py --elf "$elf" --app-name "$(basename "${elf%.elf}")"
+        fi
+    done
 
 # Remove all build output directories
 clean:
@@ -161,5 +149,14 @@ clean:
 
 # Regenerate the repository-root compile_commands.json across all apps
 compile_commands:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ -z "${RA8_ZIG:-}" ] || ! command -v "${RA8_ZIG}" >/dev/null 2>&1; then
+        if ! command -v zig >/dev/null 2>&1; then
+            # shellcheck source=scripts/builders/find_tools.sh
+            . scripts/builders/find_tools.sh
+            ra8_find_tools_activate
+        fi
+    fi
     "${RA8_ZIG:-zig}" build compile-db
     cp zig-out/analysis/compile_commands.json compile_commands.json
