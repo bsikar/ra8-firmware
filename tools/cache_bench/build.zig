@@ -15,6 +15,7 @@
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
+const Translator = @import("translate_c").Translator;
 
 // Every first-party .c in src/ is part of the one cache_bench binary
 // (mirrors the authoritative tools recipe's source set), so new TUs need no
@@ -106,16 +107,47 @@ pub fn build(b: *std.Build) void {
 
     b.installArtifact(exe);
 
-    const tmod = b.createModule(.{ .target = target, .optimize = optimize });
-    configureTargetModule(b, tmod, core_include_dir, mem_lib, book_lib, miniz_lib, &test_sources);
-    tmod.addCSourceFiles(.{
-        .root = b.path("tests/src"),
-        .files = &.{"test_cache_bench.c"},
-        .flags = &c_flags,
+    const cb_hdr = b.addWriteFiles().add("cache_bench_contract_c.h",
+        \\#include <fcntl.h>
+        \\#include <stdbool.h>
+        \\#include <stdlib.h>
+        \\#include <string.h>
+        \\#include <unistd.h>
+        \\#include "cache_bench.h"
+        \\#include "cache_bench_host.h"
+        \\#include "cache_bench_io.h"
+        \\#include "ra8_attributes.h"
+        \\#include "trace.h"
+        \\
+    );
+    const cb_translator: Translator = .init(b.dependency("translate_c", .{}), .{
+        .c_source_file = cb_hdr,
+        .target = target,
+        .optimize = optimize,
+        .link_libc = true,
+        .default_init = true,
     });
-    const test_exe = b.addExecutable(.{ .name = "test_cache_bench", .root_module = tmod });
-    const run_test = b.addRunArtifact(test_exe);
+    cb_translator.defineCMacro("static_assert", "_Static_assert");
+    cb_translator.defineCMacro("alignas", "_Alignas");
+    cb_translator.defineCMacro("alignof", "_Alignof");
+    cb_translator.defineCMacro("nullptr", "((void*)0)");
+    cb_translator.addIncludePath(b.path("inc"));
+    cb_translator.addIncludePath(core_include_dir);
+    cb_translator.addIncludePath(mem_lib.getEmittedIncludeTree());
+    cb_translator.addIncludePath(book_lib.getEmittedIncludeTree());
+    cb_translator.addIncludePath(miniz_lib.getEmittedIncludeTree());
+
+    const tmod = b.createModule(.{
+        .root_source_file = b.path("tests/cache_bench_contract_test.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    tmod.addImport("c", cb_translator.mod);
+    configureTargetModule(b, tmod, core_include_dir, mem_lib, book_lib, miniz_lib, &test_sources);
+    const contract_tests = b.addTest(.{ .name = "test_cache_bench", .root_module = tmod });
+    const run_test = b.addRunArtifact(contract_tests);
     const test_step = b.step("test", "Run the cache_bench contract tests");
+    ra8_build.configureHostTestRun(b, test_step, contract_tests, run_test);
     test_step.dependOn(&run_test.step);
 
     const test_options = b.addOptions();

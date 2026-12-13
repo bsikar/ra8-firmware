@@ -1,0 +1,307 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Brighton Sikarskie
+
+//! Zig-native host unit tests ported from `apps/board/stand_alone/ereader/tests/src/`.
+//! Matches the `-Dsuite=apps` / `-Dsuite=board_ereader` / `-Dfilter=...` contract.
+
+const std = @import("std");
+const paths = @import("paths.zig");
+const special = @import("special_tests.zig");
+const Translator = @import("translate_c").Translator;
+
+const SuiteSpec = struct {
+    name: []const u8,
+    root_source_file: []const u8,
+    header_source: []const u8,
+    extra_sources: []const []const u8 = &.{},
+    extra_include_dirs: []const []const u8 = &.{},
+};
+
+const common_suites = [_]SuiteSpec{
+    .{
+        .name = "test_ereader_pageturn",
+        .root_source_file = "../apps/board/stand_alone/ereader/tests/ereader_pageturn_test.zig",
+        .header_source =
+        \\#include <stdbool.h>
+        \\#include <stdint.h>
+        \\#include "er_pageturn.h"
+        \\
+        ,
+        .extra_include_dirs = &.{"../examples/ek_ra8d2/hw_validated/hil/ereader_ui/inc"},
+    },
+    .{
+        .name = "test_ereader_panel",
+        .root_source_file = "../apps/board/stand_alone/ereader/tests/ereader_panel_test.zig",
+        .header_source =
+        \\#include <stdbool.h>
+        \\#include <stddef.h>
+        \\#include <stdint.h>
+        \\#include "er_panel.h"
+        \\#include "ra8_display_pal.h"
+        \\#include "ra8_display_pal_internal.h"
+        \\#include "ra8_display_pal_policy.h"
+        \\#include "ra8_err.h"
+        \\
+        ,
+        .extra_sources = &.{"../apps/board/stand_alone/ereader/src/er_panel.zig"},
+        .extra_include_dirs = &.{"../apps/board/stand_alone/ereader/inc"},
+    },
+    .{
+        .name = "test_ereader_lowpower",
+        .root_source_file = "../apps/board/stand_alone/ereader/tests/ereader_lowpower_test.zig",
+        .header_source =
+        \\#include <stdbool.h>
+        \\#include <stdint.h>
+        \\#include "er_lowpower.h"
+        \\#include "ra8_err.h"
+        \\
+        ,
+        .extra_sources = &.{"../apps/board/stand_alone/ereader/src/er_lowpower.zig"},
+        .extra_include_dirs = &.{"../apps/board/stand_alone/ereader/inc"},
+    },
+    .{
+        .name = "test_ereader_render_accel",
+        .root_source_file = "../apps/board/stand_alone/ereader/tests/ereader_render_accel_test.zig",
+        .header_source =
+        \\#include <stdbool.h>
+        \\#include <stddef.h>
+        \\#include <stdint.h>
+        \\#include "er_render_accel.h"
+        \\#include "ra8_drw.h"
+        \\#include "ra8_err.h"
+        \\#include "ra8_gfx.h"
+        \\#include "ra8_gfx_accel.h"
+        \\
+        ,
+        .extra_sources = &.{"../apps/board/stand_alone/ereader/src/er_render_accel.zig"},
+        .extra_include_dirs = &.{"../apps/board/stand_alone/ereader/inc"},
+    },
+    .{
+        .name = "test_ereader_shelf_geometry",
+        .root_source_file = "../apps/board/stand_alone/ereader/tests/ereader_shelf_geometry_test.zig",
+        .header_source =
+        \\#include <stdbool.h>
+        \\#include <stddef.h>
+        \\#include <stdint.h>
+        \\#include "ra8_box.h"
+        \\#include "ra8_err.h"
+        \\#include "ra8_gfx.h"
+        \\#include "ra8_ui.h"
+        \\
+        ,
+    },
+    .{
+        .name = "test_ra8_shelf_classify",
+        .root_source_file = "../apps/board/stand_alone/ereader/tests/ra8_shelf_classify_test.zig",
+        .header_source =
+        \\#include <stdbool.h>
+        \\#include <stddef.h>
+        \\#include <stdint.h>
+        \\#include "ra8_err.h"
+        \\#include "ra8_fs.h"
+        \\#include "ra8_log.h"
+        \\#include "sh_classify.h"
+        \\
+        ,
+        .extra_include_dirs = &.{"../examples/ek_ra8d2/hil_needs_revalidation/ereader_shelf/inc"},
+    },
+    .{
+        .name = "test_app_ereader_shelf_comic",
+        .root_source_file = "../apps/board/stand_alone/ereader/tests/app_ereader_shelf_comic_test.zig",
+        .header_source =
+        \\#include <stdbool.h>
+        \\#include <stddef.h>
+        \\#include <stdint.h>
+        \\#include "comic.h"
+        \\#include "ra8_err.h"
+        \\#include "ra8_gfx.h"
+        \\#include "reflow_image.h"
+        \\#include "sh_comic_fixture.h"
+        \\
+        ,
+        .extra_include_dirs = &.{"../examples/ek_ra8d2/hil_needs_revalidation/ereader_shelf/inc"},
+    },
+    .{
+        .name = "test_app_ereader_zoom",
+        .root_source_file = "../apps/board/stand_alone/ereader/tests/app_ereader_zoom_test.zig",
+        .header_source =
+        \\#include <stdbool.h>
+        \\#include <stdint.h>
+        \\#include "ez_scene.h"
+        \\#include "ra8_err.h"
+        \\#include "ra8_gfx.h"
+        \\#include "ra8_tile_cache.h"
+        \\#include "ra8_ui.h"
+        \\#include "zoom.h"
+        \\
+        ,
+        .extra_sources = &.{"../examples/ek_ra8d2/hw_pending/ereader_zoom/src/ez_scene.zig"},
+        .extra_include_dirs = &.{"../examples/ek_ra8d2/hw_pending/ereader_zoom/inc"},
+    },
+    .{
+        .name = "test_ra8_manga_stream",
+        .root_source_file = "../apps/board/stand_alone/ereader/tests/ra8_manga_stream_test.zig",
+        .header_source =
+        \\#include <stdbool.h>
+        \\#include <stddef.h>
+        \\#include <stdint.h>
+        \\#include "jof.h"
+        \\#include "ra8_err.h"
+        \\#include "ra8_keycache.h"
+        \\#include "ra8_tile_cache.h"
+        \\#include "ra8_vmem.h"
+        \\#include "ra8_vmem_stream.h"
+        \\#include "ra8_vsource.h"
+        \\
+        ,
+    },
+    .{
+        .name = "test_ra8_manga_stream_policy",
+        .root_source_file = "../apps/board/stand_alone/ereader/tests/ra8_manga_stream_policy_test.zig",
+        .header_source =
+        \\#include <stdbool.h>
+        \\#include <stddef.h>
+        \\#include <stdint.h>
+        \\#include "jof.h"
+        \\#include "ra8_err.h"
+        \\#include "ra8_keycache.h"
+        \\#include "ra8_tile_cache.h"
+        \\#include "ra8_vmem.h"
+        \\#include "ra8_vmem_stream.h"
+        \\#include "ra8_vsource.h"
+        \\
+        ,
+    },
+    .{
+        .name = "test_app_ereader_manga",
+        .root_source_file = "../apps/board/stand_alone/ereader/tests/app_ereader_manga_test.zig",
+        .header_source =
+        \\#include <stdbool.h>
+        \\#include <stddef.h>
+        \\#include <stdint.h>
+        \\#include "jof.h"
+        \\#include "jof_produce.h"
+        \\extern const uint8_t k_mg_png[];
+        \\extern const uint32_t k_mg_png_len;
+        \\#include "mg_reader.h"
+        \\#include "ra8_err.h"
+        \\#include "ra8_gfx.h"
+        \\#include "ra8_log.h"
+        \\#include "ra8_tile_cache.h"
+        \\
+        ,
+        .extra_sources = &.{
+            "../examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_reader.zig",
+            "../examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_translate.zig",
+            "../examples/ek_ra8d2/hw_pending/ereader_manga/fixtures/mg_page_fixture.zig",
+        },
+        .extra_include_dirs = &.{"../examples/ek_ra8d2/hw_pending/ereader_manga/inc"},
+    },
+    .{
+        .name = "test_app_ereader_manga_translate",
+        .root_source_file = "../apps/board/stand_alone/ereader/tests/app_ereader_manga_translate_test.zig",
+        .header_source =
+        \\#include <stdbool.h>
+        \\#include <stddef.h>
+        \\#include <stdint.h>
+        \\#include "jof.h"
+        \\#include "jof_produce.h"
+        \\extern const uint8_t k_mg_png[];
+        \\extern const uint32_t k_mg_png_len;
+        \\#include "mg_reader.h"
+        \\#include "mg_translate.h"
+        \\#include "mg_translate_fixture.h"
+        \\#include "ra8_err.h"
+        \\#include "ra8_gfx.h"
+        \\#include "ra8_log.h"
+        \\#include "ra8_tile_cache.h"
+        \\#include "ra8_translate.h"
+        \\#include "ra8_translate_job.h"
+        \\
+        ,
+        .extra_sources = &.{
+            "../examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_reader.zig",
+            "../examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_translate.zig",
+            "../examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_translate_fixture.zig",
+            "../examples/ek_ra8d2/hw_pending/ereader_manga/fixtures/mg_page_fixture.zig",
+        },
+        .extra_include_dirs = &.{"../examples/ek_ra8d2/hw_pending/ereader_manga/inc"},
+    },
+};
+
+fn addCommonTranslatorIncludes(
+    b: *std.Build,
+    translator: Translator,
+    esp_hosted: *std.Build.Dependency,
+) void {
+    for (paths.test_shared_include_dirs) |dir| translator.addIncludePath(b.path(dir));
+    for (paths.common_include_dirs) |dir| translator.addIncludePath(b.path(dir));
+    for (paths.esp_hosted_include_subdirs) |sub| translator.addIncludePath(esp_hosted.path(sub));
+}
+
+pub fn wireEreaderTests(b: *std.Build, ctx: special.SpecialContext) usize {
+    var count: usize = 0;
+    const wf = b.addWriteFiles();
+
+    for (common_suites) |spec| {
+        if (!special.matchesAnySuite(ctx.suite, ctx.filter, spec.name, &.{ "apps", "board_ereader" })) continue;
+
+        const hdr_name = b.fmt("{s}_c.h", .{spec.name});
+        const hdr = wf.add(hdr_name, spec.header_source);
+        const translator: Translator = .init(b.dependency("translate_c", .{}), .{
+            .c_source_file = hdr,
+            .target = ctx.target,
+            .optimize = ctx.c_optimize,
+            .link_libc = true,
+            .default_init = true,
+        });
+        translator.defineCMacro("RA8_OFF_TARGET", "1");
+        translator.defineCMacro("UNIT_TEST", "1");
+        translator.defineCMacro("static_assert", "_Static_assert");
+        translator.defineCMacro("alignas", "_Alignas");
+        translator.defineCMacro("alignof", "_Alignof");
+        translator.defineCMacro("nullptr", "((void*)0)");
+        for (spec.extra_include_dirs) |inc| translator.addIncludePath(b.path(inc));
+        addCommonTranslatorIncludes(b, translator, ctx.bundle.esp_hosted);
+
+        const mod = b.createModule(.{
+            .root_source_file = b.path(spec.root_source_file),
+            .target = ctx.target,
+            .optimize = ctx.c_optimize,
+            .link_libc = true,
+            .sanitize_c = .off,
+        });
+        mod.addImport("c", translator.mod);
+        for (spec.extra_include_dirs) |inc| mod.addIncludePath(b.path(inc));
+        paths.addCommonIncludes(b, mod, ctx.bundle.esp_hosted);
+        for (spec.extra_sources) |src| {
+            if (std.mem.endsWith(u8, src, ".zig")) {
+                const zmod = b.createModule(.{
+                    .root_source_file = b.path(src),
+                    .target = target,
+                    .optimize = ctx.c_optimize,
+                    .link_libc = true,
+                });
+                const zobj = b.addObject(.{
+                    .name = b.fmt("ereader_zig_{s}", .{std.fs.path.stem(src)}),
+                    .root_module = zmod,
+                    .use_llvm = true,
+                });
+                mod.addObject(zobj);
+            } else {
+                mod.addCSourceFile(.{ .file = b.path(src), .flags = &paths.unit_test_c_flags });
+            }
+        }
+
+        const exe = b.addTest(.{ .name = spec.name, .root_module = mod });
+        exe.use_llvm = true;
+        exe.use_lld = true;
+        ctx.bundle.attach(exe, ctx.target);
+        ctx.build_step.dependOn(&exe.step);
+        ctx.run_step.dependOn(&b.addRunArtifact(exe).step);
+        special.recordTest(b, ctx.manifest, "board_ereader", spec.name);
+        count += 1;
+    }
+
+    return count;
+}

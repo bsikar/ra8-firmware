@@ -34,6 +34,7 @@ const shared_libs_book_comic_tests = @import("zig_host/shared_libs_book_comic_te
 const shared_libs_epub_unarch_tests = @import("zig_host/shared_libs_epub_unarch_tests.zig");
 const shared_libs_jof_rabook_tests = @import("zig_host/shared_libs_jof_rabook_tests.zig");
 const shared_libs_reflow_tests = @import("zig_host/shared_libs_reflow_tests.zig");
+const ereader_tests = @import("zig_host/ereader_tests.zig");
 const special_tests = @import("zig_host/special_tests.zig");
 const usb_tests = @import("zig_host/usb_tests.zig");
 const misc_part1_a = @import("zig_host/misc_part1_a_tests.zig");
@@ -177,6 +178,7 @@ pub fn build(b: *std.Build) void {
         const install_lx_fake = b.addInstallArtifact(lx_fake, .{});
         mocks_support_step.dependOn(&install_lx_fake.step);
     }
+    _ = ereader_tests.wireEreaderTests(b, special_ctx);
 
     const wf = b.addWriteFiles();
     const manifest_file = wf.add("selected_tests.tsv", manifest.items);

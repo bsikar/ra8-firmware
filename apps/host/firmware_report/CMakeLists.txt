@@ -57,23 +57,7 @@ add_custom_target(
   VERBATIM
 )
 
-add_executable(
-  test_firmware_report_cli ${CMAKE_CURRENT_SOURCE_DIR}/tests/src/test_cli.c
-                           ${CMAKE_CURRENT_SOURCE_DIR}/src/firmware_report_cli.c
-)
-target_include_directories(
-  test_firmware_report_cli PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src
-                                   ${CMAKE_CURRENT_SOURCE_DIR}/../../../libs/ra8_core/inc
-)
-target_compile_options(test_firmware_report_cli PRIVATE -Wall -Wextra -Werror)
-add_test(NAME test_firmware_report_cli COMMAND test_firmware_report_cli)
-
-add_executable(test_firmware_report_abi ${CMAKE_CURRENT_SOURCE_DIR}/tests/src/test_abi.c)
-target_include_directories(test_firmware_report_abi PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/inc)
-target_compile_options(test_firmware_report_abi PRIVATE -Wall -Wextra -Werror)
-target_link_libraries(test_firmware_report_abi PRIVATE ${FIRMWARE_REPORT_RUST_LIBRARY})
-add_dependencies(test_firmware_report_abi firmware_report_rust)
-add_test(NAME test_firmware_report_abi COMMAND test_firmware_report_abi)
+add_test(NAME test_firmware_report_zig_host COMMAND zig build test WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 
 add_test(
   NAME test_firmware_report_rust

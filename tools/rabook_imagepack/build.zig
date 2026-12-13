@@ -15,6 +15,7 @@
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
+const Translator = @import("translate_c").Translator;
 
 // First-party sources carry the project warning bar (NASA Power of 10 Rule
 // 10) exactly as they do in the ARM and host-test builds; only vendored SOUP
@@ -52,6 +53,35 @@ const Deps = struct {
     rabook_compile_lib: *std.Build.Step.Compile,
     rabook_compile_fixture_lib: *std.Build.Step.Compile,
 };
+
+fn addEngineTranslatorIncludes(
+    b: *std.Build,
+    t: Translator,
+    deps: Deps,
+    with_stb_image: bool,
+    with_rabook: bool,
+) void {
+    t.addIncludePath(b.path("inc"));
+    t.addIncludePath(deps.io_include_dir);
+    if (with_stb_image) {
+        t.addIncludePath(deps.reflow_include_dir);
+    }
+    if (with_rabook) {
+        t.addIncludePath(deps.rabook_compile_fixture_lib.getEmittedIncludeTree());
+        t.addIncludePath(deps.rabook_compile_lib.getEmittedIncludeTree());
+        t.addIncludePath(b.path("../../apps/shared_libs/jof/seam_shim"));
+    }
+    t.addIncludePath(deps.fmt_lib.getEmittedIncludeTree());
+    t.addIncludePath(deps.webp_lib.getEmittedIncludeTree());
+    t.addIncludePath(deps.imgdec_lib.getEmittedIncludeTree());
+    t.addIncludePath(deps.jpeg_lib.getEmittedIncludeTree());
+    t.addIncludePath(deps.jof_lib.getEmittedIncludeTree());
+    t.addIncludePath(deps.compress_lib.getEmittedIncludeTree());
+    t.addIncludePath(deps.miniz_lib.getEmittedIncludeTree());
+    t.addIncludePath(deps.book_lib.getEmittedIncludeTree());
+    t.addIncludePath(deps.mem_lib.getEmittedIncludeTree());
+    t.addIncludePath(deps.core_lib.getEmittedIncludeTree());
+}
 
 fn linkEngineDeps(
     b: *std.Build,
@@ -159,35 +189,118 @@ pub fn build(b: *std.Build) void {
     };
 
     const support_inc = "../../tests/support/inc";
-    const units = [_]Unit{
+    const units = [_]Unit{};
+
+    const ZigUnit = struct {
+        name: []const u8,
+        root_source_file: []const u8,
+        header_source: []const u8,
+        c_files: []const []const u8 = &.{},
+        webp: bool,
+        with_support_inc: bool = false,
+        rabook: bool = false,
+        is_exe: bool = false,
+        posix_2008: bool = false,
+        with_test_png: bool = false,
+        with_miniz_macros: bool = false,
+    };
+
+    const zig_units = [_]ZigUnit{
         .{
             .name = "test_ra8_fmt_stream_inspect",
-            .files = &.{"tests/src/test_ra8_fmt_stream_inspect.c"},
+            .root_source_file = "tests/ra8_fmt_stream_inspect_test.zig",
+            .header_source =
+            \\#include <stdbool.h>
+            \\#include <stddef.h>
+            \\#include <stdint.h>
+            \\#include <string.h>
+            \\#include "ra8_attributes.h"
+            \\#include "ra8_fmt_stream.h"
+            \\
+            ,
             .webp = true,
         },
         .{
             .name = "test_ra8_fmt_host_fd",
-            .files = &.{ "tests/src/test_ra8_fmt_host_fd.c", "src/ra8_fmt_host_fd.c" },
+            .root_source_file = "tests/ra8_fmt_host_fd_test.zig",
+            .header_source =
+            \\#include <fcntl.h>
+            \\#include <stdbool.h>
+            \\#include <stddef.h>
+            \\#include <stdint.h>
+            \\#include <stdlib.h>
+            \\#include <string.h>
+            \\#include <sys/stat.h>
+            \\#include <unistd.h>
+            \\#include "ra8_attributes.h"
+            \\#include "ra8_fmt_host_fd_internal.h"
+            \\
+            ,
+            .c_files = &.{"src/ra8_fmt_host_fd.c"},
             .webp = false,
+            .posix_2008 = true,
         },
         .{
             .name = "test_ra8_fmt_stream_convert",
-            .files = &.{ "tests/src/test_ra8_fmt_stream_convert.c", "src/ra8_fmt_host_fd.c" },
+            .root_source_file = "tests/ra8_fmt_stream_convert_test.zig",
+            .header_source =
+            \\#include <stdbool.h>
+            \\#include <stddef.h>
+            \\#include <stdint.h>
+            \\#include <string.h>
+            \\#include "ra8_attributes.h"
+            \\#include "ra8_fmt_host_fd_internal.h"
+            \\#include "ra8_fmt_stream.h"
+            \\
+            ,
+            .c_files = &.{"src/ra8_fmt_host_fd.c"},
             .webp = true,
-            .extra_defs = &.{"-DRA8_FMT_TEST_PNG=\"../../tests/fixtures/rabook_fixed_layout/OEBPS/images/page1.png\""},
+            .with_test_png = true,
         },
         .{
             .name = "test_ra8_fmt_stream_verify",
-            .files = &.{"tests/src/test_ra8_fmt_stream_verify.c"},
+            .root_source_file = "tests/ra8_fmt_stream_verify_test.zig",
+            .header_source =
+            \\#include <fcntl.h>
+            \\#include <stdbool.h>
+            \\#include <stddef.h>
+            \\#include <stdint.h>
+            \\#include <string.h>
+            \\#include <unistd.h>
+            \\#include "ra8_attributes.h"
+            \\#include "ra8_fmt_stream.h"
+            \\#include "ra8_log.h"
+            \\
+            ,
             .webp = true,
-            .extra_defs = &.{"-DRA8_FMT_TEST_PNG=\"../../tests/fixtures/rabook_fixed_layout/OEBPS/images/page1.png\""},
+            .with_test_png = true,
         },
         .{
             .name = "test_ra8_fmt_stream_rabook",
-            .files = &.{"tests/src/test_ra8_fmt_stream_rabook.c"},
+            .root_source_file = "tests/ra8_fmt_stream_rabook_test.zig",
+            .header_source =
+            \\#include <fcntl.h>
+            \\#include <stdbool.h>
+            \\#include <stddef.h>
+            \\#include <stdint.h>
+            \\#include <stdio.h>
+            \\#include <string.h>
+            \\#include <unistd.h>
+            \\#include "ra8_attributes.h"
+            \\#include "ra8_compress.h"
+            \\#include "ra8_err.h"
+            \\#include "ra8_fmt_stream.h"
+            \\#include "ra8_log.h"
+            \\#include "ra8_rabook_container.h"
+            \\#include "rabook_compile.h"
+            \\#include "rabook_compile_test_fixture.h"
+            \\
+            ,
             .webp = true,
             .with_support_inc = true,
             .rabook = true,
+            .is_exe = true,
+            .with_miniz_macros = true,
         },
     };
 
@@ -217,13 +330,65 @@ pub fn build(b: *std.Build) void {
         unit_flags.appendSlice(b.allocator, unit.extra_defs) catch @panic("oom");
         if (unit.files.len > 0) addC(b, tmod, ".", unit.files, unit_flags.items);
         const test_exe = b.addExecutable(.{ .name = unit.name, .root_module = tmod });
-        if (std.mem.eql(u8, unit.name, "test_ra8_fmt_stream_rabook")) {
-            rabook_fixture_exe = test_exe;
-        }
         b.installArtifact(test_exe);
         const run_test = b.addRunArtifact(test_exe);
         run_test.setCwd(b.path("."));
         test_step.dependOn(&run_test.step);
+    }
+
+    const wf_zig = b.addWriteFiles();
+    for (zig_units) |zunit| {
+        const hdr = wf_zig.add(b.fmt("{s}_c.h", .{zunit.name}), zunit.header_source);
+        const t: Translator = .init(b.dependency("translate_c", .{}), .{
+            .c_source_file = hdr,
+            .target = target,
+            .optimize = optimize,
+            .link_libc = true,
+            .default_init = true,
+        });
+        t.defineCMacro("RA8_OFF_TARGET", "1");
+        t.defineCMacro("static_assert", "_Static_assert");
+        t.defineCMacro("alignas", "_Alignas");
+        t.defineCMacro("alignof", "_Alignof");
+        t.defineCMacro("nullptr", "((void*)0)");
+        if (zunit.posix_2008) t.defineCMacro("_POSIX_C_SOURCE", "200809L");
+        if (zunit.with_test_png) {
+            t.defineCMacro("RA8_FMT_TEST_PNG", "\"../../tests/fixtures/rabook_fixed_layout/OEBPS/images/page1.png\"");
+        }
+        if (zunit.with_miniz_macros) {
+            t.defineCMacro("MINIZ_NO_ARCHIVE_APIS", "1");
+            t.defineCMacro("MINIZ_NO_MALLOC", "1");
+            t.defineCMacro("MINIZ_NO_STDIO", "1");
+            t.defineCMacro("MINIZ_NO_TIME", "1");
+        }
+        addEngineTranslatorIncludes(b, t, deps, false, zunit.rabook);
+        if (zunit.with_support_inc) t.addIncludePath(b.path(support_inc));
+
+        const tmod = b.createModule(.{
+            .root_source_file = b.path(zunit.root_source_file),
+            .target = target,
+            .optimize = optimize,
+            .link_libc = true,
+        });
+        tmod.addImport("c", t.mod);
+        linkEngineDeps(b, tmod, deps, zunit.webp, false, false, zunit.rabook);
+        if (zunit.with_support_inc) tmod.addIncludePath(b.path(support_inc));
+        if (zunit.c_files.len > 0) addC(b, tmod, ".", zunit.c_files, &first_party_flags);
+
+        const artifact = if (zunit.is_exe)
+            b.addExecutable(.{ .name = zunit.name, .root_module = tmod })
+        else
+            b.addTest(.{ .name = zunit.name, .root_module = tmod });
+        if (std.mem.eql(u8, zunit.name, "test_ra8_fmt_stream_rabook")) {
+            rabook_fixture_exe = artifact;
+        }
+        b.installArtifact(artifact);
+        const run_z = b.addRunArtifact(artifact);
+        run_z.setCwd(b.path("."));
+        if (!zunit.is_exe) {
+            ra8_build.configureHostTestRun(b, test_step, artifact, run_z);
+        }
+        test_step.dependOn(&run_z.step);
     }
 
     // ---- the four C-era integration scripts, driven against the built exes ----

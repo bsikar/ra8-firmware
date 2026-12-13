@@ -145,6 +145,42 @@ const slice = [_]SliceMember{
             "libs/ra8_ui/inc",
         },
     },
+    .{
+        .dependency_name = "ra8_fmt",
+        .artifact_name = "ra8_fmt",
+        .include_path = "libs/ra8_fmt/inc",
+        .c_suite_path = "tests/support/c/test_ra8_fmt.c",
+        .host_seam_roots = &.{"tests/support/zig/ra8_fmt_seam.zig"},
+        .extra_include_paths = &.{"apps/shared_libs/jof/inc"},
+    },
+    .{
+        .dependency_name = "ra8_translate",
+        .artifact_name = "ra8_translate",
+        .include_path = "libs/ra8_translate/inc",
+        .c_suite_path = "tests/support/c/test_ra8_translate.c",
+        .extra_include_paths = &.{ "libs/ra8_widget/inc", "libs/ra8_box/inc" },
+    },
+    .{
+        .dependency_name = "ra8_translate",
+        .artifact_name = "ra8_translate",
+        .include_path = "libs/ra8_translate/inc",
+        .c_suite_path = "tests/support/c/test_ra8_translate_ctc.c",
+        .extra_include_paths = &.{ "libs/ra8_widget/inc", "libs/ra8_box/inc" },
+    },
+    .{
+        .dependency_name = "ra8_translate",
+        .artifact_name = "ra8_translate",
+        .include_path = "libs/ra8_translate/inc",
+        .c_suite_path = "tests/support/c/test_ra8_translate_detector.c",
+        .extra_include_paths = &.{ "libs/ra8_widget/inc", "libs/ra8_box/inc" },
+    },
+    .{
+        .dependency_name = "ra8_translate",
+        .artifact_name = "ra8_translate",
+        .include_path = "libs/ra8_translate/inc",
+        .c_suite_path = "tests/support/c/test_ra8_translate_marian.c",
+        .extra_include_paths = &.{ "libs/ra8_widget/inc", "libs/ra8_box/inc" },
+    },
 };
 
 /// Header directories every C suite in the slice needs. These are the same
@@ -337,6 +373,11 @@ pub fn build(b: *std.Build) void {
     const arch_archive = arch_dep.artifact("ra8_arch");
     zig_test_step.dependOn(&arch_dep.builder.top_level_steps.get("test").?.step);
     zig_lib_tests.wire(b, zig_test_step, target, optimize, production_build);
+    const ra8_update_dep = b.dependency("ra8_update", .{
+        .target = target,
+        .optimize = optimize,
+    });
+    zig_test_step.dependOn(&ra8_update_dep.builder.top_level_steps.get("test").?.step);
 
     const ui_include_dir = b.dependency("ra8_ui", .{
         .target = target,
