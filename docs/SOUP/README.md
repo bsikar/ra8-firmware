@@ -69,8 +69,10 @@ see [esp-hosted-host.md](esp-hosted-host.md) for how the two halves differ.
 - **litehtml** -- HTML/CSS layout engine for the EPUB reader.
 - **miniz** -- Deflate / inflate / ZIP support behind the EPUB, CBZ, PNG and
   gzip decode paths and the app-owned `compress` VFS composition seam.
+  Evaluation decision: retain on Zig 0.17.0 ([miniz-evaluation.md](miniz-evaluation.md)).
 - **XZ Embedded** (decode-only) -- XZ/LZMA2 decoding for wrapped archive
   content (`.tar.xz`) behind the bounded `apps/shared_libs/unarch` wrapper.
+  Evaluation decision: retain on Zig 0.17.0 ([xz_embedded-evaluation.md](xz_embedded-evaluation.md)).
 - **stb** -- PNG / GIF / BMP (and direct pipeline JPEG) decoding (`stb_image`, via
   `apps/shared_libs/reflow/` and `apps/shared_libs/rabook_compile/`) and runtime
   TTF/OTF rasterization (`stb_truetype`) for the EPUB reader. Evaluation
