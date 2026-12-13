@@ -1,0 +1,23 @@
+{
+  "test_roots": [
+    "tests/unit_test.zig",
+    "tests/golden_test.zig",
+    "tests/fuzz_test.zig"
+  ],
+  "covered_sources": [
+    "src/root.zig",
+    "src/arena.zig",
+    "src/container.zig",
+    "src/bit_reader.zig",
+    "src/vp8l_huffman.zig",
+    "src/vp8l_transforms.zig",
+    "src/vp8l.zig",
+    "src/alph.zig",
+    "src/vp8_tables.zig",
+    "src/vp8_predict.zig",
+    "src/vp8_loopfilter.zig",
+    "src/vp8_yuv.zig",
+    "src/vp8.zig"
+  ],
+  "minimum_tests": 17
+}
