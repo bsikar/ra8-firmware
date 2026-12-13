@@ -95,6 +95,7 @@ pub const dev_tools = @import("tests/zig_build_graph/dev_tools.zig");
 pub const ci_tools = @import("tests/zig_build_graph/ci_tools.zig");
 pub const emu_hil_tools = @import("tests/zig_build_graph/emu_hil_tools.zig");
 pub const host_tools = @import("tests/zig_build_graph/host_tools.zig");
+pub const host_tests = @import("tests/zig_build_graph/host_tests.zig");
 
 /// One member of the migrated-library slice: the Zig archive, its public C
 /// header directory, and the C suite CMake links against that archive today.
@@ -186,6 +187,8 @@ pub fn build(b: *std.Build) void {
     const app_filter = b.option([]const u8, "app", "Build only the named firmware app in arm/rust-arm");
     const suite_filter = b.option([]const u8, "suite", "Run only the named C host suite in test-c");
     const tool_filter = b.option([]const u8, "tool", "Build and test only the named host app or tool in tools");
+    const shard_filter = b.option([]const u8, "shard", "Deterministic 1-based shard <k>/<n> for test-c and host-tests");
+    const changed_filter = b.option([]const u8, "changed", "Comma-separated changed paths for affected host-tests selection");
     const production_build = b.option(bool, "production-build", "Arm ship-only guards (-DRA8_PRODUCTION_BUILD) and require RelWithDebInfo or Release") orelse false;
     const use_ccache = b.option(bool, "ccache", "Use ccache as compiler launcher for cross builds when available (default: true)") orelse true;
     const mcdc_build = b.option(bool, "mcdc", "MC/DC instrumentation active; disables ccache launcher per cmake/ccache.cmake") orelse false;
@@ -345,10 +348,11 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     }).artifact("jof").getEmittedIncludeTree();
 
+    const slice_shard = host_tests.ShardSelector.init(shard_filter);
     var matched_suite = false;
-    for (slice) |member| {
+    for (slice, 0..) |member, slice_pos| {
         const suite_stem = std.fs.path.stem(member.c_suite_path);
-        const include_c_suite = if (suite_filter) |wanted| std.mem.eql(u8, wanted, suite_stem) else true;
+        const include_c_suite = (if (suite_filter) |wanted| std.mem.eql(u8, wanted, suite_stem) else true) and slice_shard.includes(slice_pos);
         if (suite_filter != null and include_c_suite) matched_suite = true;
         const dependency = if (std.mem.eql(u8, member.dependency_name, "ra8_epd_cal"))
             b.dependency(member.dependency_name, .{
@@ -455,6 +459,10 @@ pub fn build(b: *std.Build) void {
     const all_apps = cross_sources.allCrossApps(b);
     const arm_step = b.step("arm", b.fmt("Cross-build {d} example apps for RA8D2 and RA8P1 (Cortex-M85)", .{all_apps.len}));
     cross_image.addCrossBuildWithOptions(b, arm_step, arm, app_filter, use_ccache, mcdc_build);
+
+    const host_tests_step = b.step("host-tests", host_tests.step_description);
+    host_tests.add(b, host_tests_step, shard_filter, changed_filter);
+
 
     const rust_lib_dir = b.option([]const u8, "rust-lib-dir", "Directory containing prebuilt Rust static archives for rust-arm (defaults to invoking cargo)");
     const rust_arm_step = b.step("rust-arm", rust_apps.step_description);

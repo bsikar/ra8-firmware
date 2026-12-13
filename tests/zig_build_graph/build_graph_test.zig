@@ -1011,6 +1011,8 @@ test {
     _ = @import("middleware_zig_test.zig");
     _ = @import("ra8p1_cpu1_ld_test.zig");
     _ = @import("host_tools_test.zig");
+    _ = graph.host_tests.shard;
+    _ = graph.host_tests.affected;
     _ = @import("zig_main_test.zig");
     _ = @import("cross_build_test.zig");
     _ = @import("app_local_test.zig");

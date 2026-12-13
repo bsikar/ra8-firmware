@@ -87,8 +87,8 @@ fn wireC6linkAndWifi(_: *std.Build, _: special.SpecialContext) usize {
 
 fn wireTflmCxx(b: *std.Build, ctx: special.SpecialContext) usize {
     var count: usize = 0;
-    const want_ops = special.matchesAnySuite(ctx.suite, ctx.filter, "test_ra8_tflm_op_subset", &.{ "tflm", "npu", "misc" });
-    const want_interp = special.matchesAnySuite(ctx.suite, ctx.filter, "test_ra8_tflm_interpreter", &.{ "tflm", "npu", "misc" });
+    const want_ops = special.matchesAnySuite(ctx, "test_ra8_tflm_op_subset", &.{ "tflm", "npu", "misc" });
+    const want_interp = special.matchesAnySuite(ctx, "test_ra8_tflm_interpreter", &.{ "tflm", "npu", "misc" });
     if (!(want_ops or want_interp)) return 0;
 
     const tflm = b.lazyDependency("tflite_micro", .{}) orelse return 0;
