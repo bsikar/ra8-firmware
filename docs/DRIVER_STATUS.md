@@ -40,7 +40,7 @@ Where each column comes from:
 A driver with no sources is a contract declared but not implemented here. One
 with no tests and no apps is exactly the gap this page exists to make visible.
 
-81 drivers: 72 named by a host test, 59 named by an app, 8 by neither, 61 declared but not implemented here.
+81 drivers: 71 named by a host test, 59 named by an app, 8 by neither, 61 declared but not implemented here.
 
 | Driver | Src | Hdr | API | Tests | Apps |
 |---|---:|---:|---:|---:|---:|
@@ -93,7 +93,7 @@ with no tests and no apps is exactly the gap this page exists to make visible.
 | `ra8_mipi_dsi` | 0 | 3 | 40 | 5 | 0 |
 | `ra8_mipi_phy` | 2 | 4 | 40 | 4 | 0 |
 | `ra8_mpc` | 0 | 1 | 7 | 1 | 2 |
-| `ra8_mstp` | 0 | 1 | 5 | 162 | 7 |
+| `ra8_mstp` | 0 | 1 | 5 | 155 | 7 |
 | `ra8_npu` | 2 | 5 | 26 | 3 | 4 |
 | `ra8_ofs` | 0 | 1 | 0 | 0 | 0 |
 | `ra8_pcntr` | 0 | 1 | 2 | 1 | 2 |
@@ -108,20 +108,20 @@ with no tests and no apps is exactly the gap this page exists to make visible.
 | `ra8_rsip` | 6 | 8 | 71 | 12 | 5 |
 | `ra8_rtc` | 0 | 1 | 13 | 2 | 6 |
 | `ra8_sau` | 0 | 1 | 8 | 3 | 2 |
-| `ra8_sci` | 1 | 3 | 42 | 15 | 28 |
-| `ra8_sdcard` | 0 | 1 | 6 | 3 | 5 |
-| `ra8_sdhi` | 1 | 1 | 16 | 5 | 0 |
-| `ra8_sdramc` | 0 | 1 | 8 | 3 | 19 |
+| `ra8_sci` | 1 | 3 | 42 | 14 | 28 |
+| `ra8_sdcard` | 0 | 1 | 6 | 0 | 5 |
+| `ra8_sdhi` | 1 | 1 | 16 | 2 | 0 |
+| `ra8_sdramc` | 0 | 1 | 8 | 1 | 19 |
 | `ra8_smbus` | 0 | 1 | 11 | 2 | 1 |
 | `ra8_spi` | 0 | 2 | 20 | 10 | 2 |
-| `ra8_sram` | 0 | 1 | 20 | 5 | 2 |
+| `ra8_sram` | 0 | 1 | 20 | 3 | 2 |
 | `ra8_ssie` | 1 | 1 | 24 | 5 | 1 |
 | `ra8_target_model` | 0 | 1 | 0 | 0 | 0 |
 | `ra8_touch` | 0 | 1 | 7 | 6 | 9 |
 | `ra8_tsn` | 0 | 1 | 9 | 2 | 1 |
 | `ra8_ulpt` | 0 | 1 | 10 | 5 | 1 |
-| `ra8_usb` | 12 | 16 | 149 | 47 | 32 |
+| `ra8_usb` | 12 | 16 | 149 | 46 | 32 |
 | `ra8_vin` | 1 | 3 | 37 | 3 | 0 |
 | `ra8_vreg` | 0 | 1 | 17 | 1 | 0 |
 | `ra8_wdt` | 0 | 1 | 22 | 9 | 6 |
-| `ra8_xspi` | 0 | 1 | 22 | 11 | 5 |
+| `ra8_xspi` | 0 | 1 | 22 | 9 | 5 |

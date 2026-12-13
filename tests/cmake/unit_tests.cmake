@@ -169,9 +169,11 @@ function(ra8_add_test name src_file)
     list(APPEND _ra8_test_include_dirs ${FW_ROOT}/tools/mkbookimg/inc)
   elseif(name STREQUAL "test_ereader_pageturn")
     list(APPEND _ra8_test_include_dirs ${FW_ROOT}/examples/ek_ra8d2/hw_validated/hil/ereader_ui/inc)
-  elseif(name STREQUAL "test_ereader_panel"
-         OR name STREQUAL "test_ereader_lowpower"
-         OR name STREQUAL "test_ereader_render_accel")
+  elseif(
+    name STREQUAL "test_ereader_panel"
+    OR name STREQUAL "test_ereader_lowpower"
+    OR name STREQUAL "test_ereader_render_accel"
+  )
     list(APPEND _ra8_test_include_dirs ${FW_ROOT}/apps/board/stand_alone/ereader/inc)
   elseif(name STREQUAL "test_ra8_shelf_classify" OR name STREQUAL "test_app_ereader_shelf_comic")
     list(APPEND _ra8_test_include_dirs
@@ -233,7 +235,7 @@ function(ra8_add_test name src_file)
     set_property(GLOBAL PROPERTY "RA8_TEST_SRC_${name}" "${src_file}")
     set_property(
       GLOBAL PROPERTY "RA8_TEST_INCS_${name}"
-      "${_ra8_test_include_dirs};${RA8_UNIT_TEST_COMMON_INCLUDE_DIRS}"
+                      "${_ra8_test_include_dirs};${RA8_UNIT_TEST_COMMON_INCLUDE_DIRS}"
     )
     if(name STREQUAL "test_ra8_devcfg")
       ra8_test_add_link_libs(${name} ra8_zig::ra8_devcfg)
@@ -591,8 +593,7 @@ ra8_test_add_link_libs(test_ra8_num_decimal ra8_zig::ra8_num)
 # the ra8_core_hal object library the auto-glob linked.
 # ---------------------------------------------------------------------------
 ra8_test_add_sources(
-  test_app_ereader_manga
-  ${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_reader.c
+  test_app_ereader_manga ${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_reader.c
   ${FW_ROOT}/examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_translate.c
 )
 ra8_test_add_include_dirs(
@@ -622,26 +623,18 @@ ra8_test_add_include_dirs(
   test_ereader_pageturn ${FW_ROOT}/examples/ek_ra8d2/hw_validated/hil/ereader_ui/inc
 )
 
-ra8_test_add_sources(
-  test_ereader_panel ${FW_ROOT}/apps/board/stand_alone/ereader/src/er_panel.c
-)
-ra8_test_add_include_dirs(
-  test_ereader_panel ${FW_ROOT}/apps/board/stand_alone/ereader/inc
-)
+ra8_test_add_sources(test_ereader_panel ${FW_ROOT}/apps/board/stand_alone/ereader/src/er_panel.c)
+ra8_test_add_include_dirs(test_ereader_panel ${FW_ROOT}/apps/board/stand_alone/ereader/inc)
 
 ra8_test_add_sources(
   test_ereader_lowpower ${FW_ROOT}/apps/board/stand_alone/ereader/src/er_lowpower.c
 )
-ra8_test_add_include_dirs(
-  test_ereader_lowpower ${FW_ROOT}/apps/board/stand_alone/ereader/inc
-)
+ra8_test_add_include_dirs(test_ereader_lowpower ${FW_ROOT}/apps/board/stand_alone/ereader/inc)
 
 ra8_test_add_sources(
   test_ereader_render_accel ${FW_ROOT}/apps/board/stand_alone/ereader/src/er_render_accel.c
 )
-ra8_test_add_include_dirs(
-  test_ereader_render_accel ${FW_ROOT}/apps/board/stand_alone/ereader/inc
-)
+ra8_test_add_include_dirs(test_ereader_render_accel ${FW_ROOT}/apps/board/stand_alone/ereader/inc)
 
 foreach(shelf_test IN ITEMS test_ra8_shelf_classify test_app_ereader_shelf_comic)
   ra8_test_add_include_dirs(
@@ -747,3 +740,17 @@ target_include_directories(
   test_ra8_rand_stub PRIVATE ${RA8_TEST_SHARED_INCLUDE_DIRS} ${FW_ROOT}/libs/ra8_core/inc
 )
 add_test(NAME test_ra8_rand_stub COMMAND test_ra8_rand_stub)
+
+# Non-#4383 storage tests ported to Zig (RA8FW-1567).
+if(ZIG_EXECUTABLE)
+  _ra8_zig_cache_dirs(_ra8_stor_global_cache _ra8_stor_local_cache)
+  add_test(
+    NAME ra8_suite_storage_zig_tests
+    COMMAND "${CMAKE_COMMAND}" -E env "ZIG_GLOBAL_CACHE_DIR=${_ra8_stor_global_cache}"
+            "${ZIG_EXECUTABLE}" build test -Dsuite=storage --cache-dir "${_ra8_stor_local_cache}"
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+  )
+  set_tests_properties(
+    ra8_suite_storage_zig_tests PROPERTIES TIMEOUT 1800 RESOURCE_LOCK zig_build_test
+  )
+endif()
