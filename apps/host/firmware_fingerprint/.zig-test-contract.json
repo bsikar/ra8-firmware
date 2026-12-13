@@ -1,0 +1,26 @@
+{
+  "test_roots": [
+    "tests/fingerprint_test.zig"
+  ],
+  "covered_sources": [
+    "src/lib.zig",
+    "src/main.zig",
+    "tests/fingerprint_test.zig"
+  ],
+  "standalone_source_args": {
+    "src/main.zig": [
+      "-fno-emit-bin",
+      "--dep",
+      "firmware_fingerprint",
+      "-Mroot=src/main.zig",
+      "-Mfirmware_fingerprint=src/lib.zig"
+    ],
+    "tests/fingerprint_test.zig": [
+      "--dep",
+      "firmware_fingerprint",
+      "-Mroot=tests/fingerprint_test.zig",
+      "-Mfirmware_fingerprint=src/lib.zig"
+    ]
+  },
+  "minimum_tests": 8
+}

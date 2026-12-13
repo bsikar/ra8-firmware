@@ -2,82 +2,47 @@
 # Copyright (c) 2026 Brighton Sikarskie
 
 cmake_minimum_required(VERSION 3.20)
-project(firmware_report C)
+project(firmware_report NONE)
 
-set(CMAKE_C_STANDARD 23)
-set(CMAKE_C_STANDARD_REQUIRED ON)
-set(CMAKE_C_EXTENSIONS ON)
-set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 enable_testing()
 
-find_program(CARGO_EXECUTABLE NAMES cargo REQUIRED)
+find_program(ZIG_EXECUTABLE NAMES zig REQUIRED)
 find_program(NM_EXECUTABLE NAMES llvm-nm nm REQUIRED)
 
-set(FIRMWARE_REPORT_RUST_DIR ${CMAKE_CURRENT_SOURCE_DIR}/rust)
-set(FIRMWARE_REPORT_TARGET_DIR ${CMAKE_CURRENT_BINARY_DIR}/cargo-target)
+set(FIRMWARE_REPORT_ZIG_PREFIX ${CMAKE_CURRENT_BINARY_DIR}/zig-out)
 if(WIN32)
-  set(FIRMWARE_REPORT_RUST_LIBRARY ${FIRMWARE_REPORT_TARGET_DIR}/debug/firmware_report_provider.lib)
+  set(FIRMWARE_REPORT_ZIG_LIBRARY ${FIRMWARE_REPORT_ZIG_PREFIX}/lib/firmware_report_provider.lib)
+  set(FIRMWARE_REPORT_EXECUTABLE ${FIRMWARE_REPORT_ZIG_PREFIX}/bin/firmware_report.exe)
 else()
-  set(FIRMWARE_REPORT_RUST_LIBRARY
-      ${FIRMWARE_REPORT_TARGET_DIR}/debug/libfirmware_report_provider.a
+  set(FIRMWARE_REPORT_ZIG_LIBRARY
+      ${FIRMWARE_REPORT_ZIG_PREFIX}/lib/libfirmware_report_provider.a
   )
-endif()
-if(WIN32)
-  set(FIRMWARE_REPORT_EXECUTABLE ${FIRMWARE_REPORT_TARGET_DIR}/debug/firmware_report.exe)
-else()
-  set(FIRMWARE_REPORT_EXECUTABLE ${FIRMWARE_REPORT_TARGET_DIR}/debug/firmware_report)
+  set(FIRMWARE_REPORT_EXECUTABLE ${FIRMWARE_REPORT_ZIG_PREFIX}/bin/firmware_report)
 endif()
 
-find_program(ZIG_EXECUTABLE NAMES zig REQUIRED)
-set(FIRMWARE_REPORT_C_DIR ${CMAKE_CURRENT_BINARY_DIR}/zig-c-lib)
-set(FIRMWARE_REPORT_C_ARCHIVE ${FIRMWARE_REPORT_C_DIR}/lib/libfirmware_report_c.a)
-add_custom_command(
-  OUTPUT ${FIRMWARE_REPORT_C_ARCHIVE}
-  COMMAND ${ZIG_EXECUTABLE} build --prefix ${FIRMWARE_REPORT_C_DIR}
+add_custom_target(
+  firmware_report_zig ALL
+  COMMAND ${ZIG_EXECUTABLE} build --prefix ${FIRMWARE_REPORT_ZIG_PREFIX}
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different ${FIRMWARE_REPORT_EXECUTABLE}
+          ${CMAKE_CURRENT_BINARY_DIR}/firmware_report${CMAKE_EXECUTABLE_SUFFIX}
   WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
-  DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/firmware_report_cli.zig
-  BYPRODUCTS ${FIRMWARE_REPORT_C_ARCHIVE}
-  COMMENT "Building Zig firmware_report_c static archive"
+  BYPRODUCTS ${FIRMWARE_REPORT_ZIG_LIBRARY} ${FIRMWARE_REPORT_EXECUTABLE}
+             ${CMAKE_CURRENT_BINARY_DIR}/firmware_report${CMAKE_EXECUTABLE_SUFFIX}
+  COMMENT "Building pure Zig firmware_report provider and CLI"
   VERBATIM
 )
-add_custom_target(firmware_report_c DEPENDS ${FIRMWARE_REPORT_C_ARCHIVE})
-
-add_custom_target(
-  firmware_report_rust ALL
-  COMMAND ${CMAKE_COMMAND} -E env CARGO_TARGET_DIR=${FIRMWARE_REPORT_TARGET_DIR} ${CARGO_EXECUTABLE}
-          build --locked --lib --manifest-path ${FIRMWARE_REPORT_RUST_DIR}/Cargo.toml
-  BYPRODUCTS ${FIRMWARE_REPORT_RUST_LIBRARY}
-  COMMENT "Building firmware_report Rust provider"
-  VERBATIM
-)
-
-add_custom_target(
-  firmware_report ALL
-  COMMAND
-    ${CMAKE_COMMAND} -E env CARGO_TARGET_DIR=${FIRMWARE_REPORT_TARGET_DIR}
-    FIRMWARE_REPORT_C_LIB_DIR=${FIRMWARE_REPORT_C_DIR}/lib ${CARGO_EXECUTABLE} build
-    --locked --features
-  command --bin firmware_report --manifest-path ${FIRMWARE_REPORT_RUST_DIR}/Cargo.toml
-  BYPRODUCTS ${FIRMWARE_REPORT_EXECUTABLE}
-  DEPENDS firmware_report_c
-  COMMENT "Building Rust firmware_report"
-  VERBATIM
-)
-
-add_test(NAME test_firmware_report_zig_host COMMAND zig build test WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 
 add_test(
-  NAME test_firmware_report_rust
-  COMMAND
-    ${CMAKE_COMMAND} -E env CARGO_TARGET_DIR=${FIRMWARE_REPORT_TARGET_DIR} ${CARGO_EXECUTABLE} test
-    --locked --all-features --manifest-path ${FIRMWARE_REPORT_RUST_DIR}/Cargo.toml
+  NAME test_firmware_report_zig
+  COMMAND ${ZIG_EXECUTABLE} build test
+  WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
 )
 add_test(
   NAME test_firmware_report_symbols
   COMMAND
-    ${CMAKE_COMMAND} -DNM=${NM_EXECUTABLE} -DLIBRARY=${FIRMWARE_REPORT_RUST_LIBRARY}
+    ${CMAKE_COMMAND} -DNM=${NM_EXECUTABLE} -DLIBRARY=${FIRMWARE_REPORT_ZIG_LIBRARY}
     -DHEADER=${CMAKE_CURRENT_SOURCE_DIR}/inc/firmware_report.h
-    -DRUST_SOURCE=${FIRMWARE_REPORT_RUST_DIR}/src/foreign.rs -P
+    -DZIG_SOURCE=${CMAKE_CURRENT_SOURCE_DIR}/zig/src/abi.zig -P
     ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_symbols.cmake
 )
 file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/negative_abi_header.h
@@ -87,13 +52,11 @@ file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/negative_abi_header.h
 add_test(
   NAME test_firmware_report_symbols_selftest
   COMMAND
-    ${CMAKE_COMMAND} -DNM=${NM_EXECUTABLE} -DLIBRARY=${FIRMWARE_REPORT_RUST_LIBRARY}
+    ${CMAKE_COMMAND} -DNM=${NM_EXECUTABLE} -DLIBRARY=${FIRMWARE_REPORT_ZIG_LIBRARY}
     -DHEADER=${CMAKE_CURRENT_BINARY_DIR}/negative_abi_header.h
-    -DRUST_SOURCE=${FIRMWARE_REPORT_RUST_DIR}/src/foreign.rs -P
+    -DZIG_SOURCE=${CMAKE_CURRENT_SOURCE_DIR}/zig/src/abi.zig -P
     ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_symbols.cmake
 )
-# This is the must-fire half of the symbol-contract selftest: the deliberately
-# incomplete header must be rejected, so a non-zero checker result is success.
 set_tests_properties(test_firmware_report_symbols_selftest PROPERTIES WILL_FAIL TRUE)
 
 file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/cli_fixture.bin "hello")
@@ -106,21 +69,17 @@ add_test(
 )
 
 add_test(NAME test_firmware_report_inventory_selftest
-         COMMAND ${CMAKE_COMMAND} -DACTUAL_TESTS=test_firmware_report_cli -P
+         COMMAND ${CMAKE_COMMAND} -DACTUAL_TESTS=test_firmware_report_zig -P
                  ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_test_inventory.cmake
 )
-# This is the must-fire half of the inventory selftest: an intentionally
-# incomplete test-name list must be rejected by the inventory checker.
 set_tests_properties(test_firmware_report_inventory_selftest PROPERTIES WILL_FAIL TRUE)
 
 set(FIRMWARE_REPORT_REQUIRED_TESTS
-    test_firmware_report_abi
-    test_firmware_report_cli
     test_firmware_report_command
     test_firmware_report_inventory_selftest
-    test_firmware_report_rust
     test_firmware_report_symbols
     test_firmware_report_symbols_selftest
+    test_firmware_report_zig
 )
 get_property(
   FIRMWARE_REPORT_REGISTERED_TESTS

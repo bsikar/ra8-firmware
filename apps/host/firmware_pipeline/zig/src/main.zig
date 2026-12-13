@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Zig entry point for the C, Zig, and Rust firmware pipeline.
+//! Pure Zig entry point for the C23-and-Zig firmware pipeline.
 
 const std = @import("std");
 const c = @import("firmware_pipeline_main_h");
@@ -42,7 +42,7 @@ pub fn main(init: std.process.Init) u8 {
     const status = firmware_pipeline_analyze(&config, data, image.size, &result);
     if (status != c.k_firmware_pipeline_ok) {
         return fail(if (status == c.k_firmware_pipeline_empty_image)
-            "Rust rejected empty image"
+            "empty image rejected"
         else
             "language pipeline failed");
     }

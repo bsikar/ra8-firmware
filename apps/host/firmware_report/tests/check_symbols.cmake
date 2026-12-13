@@ -61,44 +61,18 @@ if(NOT "${HEADER_EXPORTS}" STREQUAL "${EXPECTED}")
   message(FATAL_ERROR "firmware_report header declares ${HEADER_EXPORTS}; expected ${EXPECTED}")
 endif()
 
-file(READ "${RUST_SOURCE}" rust_source)
-string(REGEX REPLACE "[ \t\r\n]" "" normalized_rust "${rust_source}")
-string(CONCAT RUST_CREATE_SIGNATURE
-              "const_:unsafeextern\"C\"fn(*constu8,usize,*mut*mutReportHandle)->ReportStatus="
-              "firmware_report_create"
+file(READ "${ZIG_SOURCE}" zig_source)
+string(REGEX MATCHALL "pub[ \t\r\n]+export[ \t\r\n]+fn[ \t\r\n]+firmware_report_[A-Za-z0-9_]+"
+             zig_matches "${zig_source}"
 )
-string(CONCAT RUST_QUERY_SIGNATURE
-              "const_:unsafeextern\"C\"fn(*constReportHandle,*mutReportSummary)->ReportStatus="
-              "firmware_report_query"
-)
-set(REQUIRED_RUST_CONTRACT
-    "${RUST_CREATE_SIGNATURE}"
-    "${RUST_QUERY_SIGNATURE}"
-    "const_:unsafeextern\"C\"fn(*mut*mutReportHandle)->ReportStatus=firmware_report_release"
-    "assert!(size_of::<ReportStatus>()==4)"
-    "assert!(size_of::<ReportSummary>()==32)"
-    "assert!(align_of::<ReportSummary>()==8)"
-    "assert!(std::mem::offset_of!(ReportSummary,fnv1a64)==24)"
-)
-foreach(fragment IN LISTS REQUIRED_RUST_CONTRACT)
-  string(FIND "${normalized_rust}" "${fragment}" position)
-  if(position EQUAL -1)
-    message(
-      FATAL_ERROR "firmware_report Rust adapter is missing ABI contract fragment: ${fragment}"
-    )
-  endif()
-endforeach()
-string(REGEX MATCHALL "extern[ \t\r\n]+\"C\"[ \t\r\n]+fn[ \t\r\n]+firmware_report_[A-Za-z0-9_]+"
-             rust_matches "${rust_source}"
-)
-set(RUST_EXPORTS)
-foreach(match IN LISTS rust_matches)
+set(ZIG_EXPORTS)
+foreach(match IN LISTS zig_matches)
   string(REGEX MATCH "firmware_report_[A-Za-z0-9_]+$" name "${match}")
-  list(APPEND RUST_EXPORTS "${name}")
+  list(APPEND ZIG_EXPORTS "${name}")
 endforeach()
-list(REMOVE_DUPLICATES RUST_EXPORTS)
-list(SORT RUST_EXPORTS)
-if(NOT "${RUST_EXPORTS}" STREQUAL "${EXPECTED}")
-  message(FATAL_ERROR "firmware_report Rust adapter defines ${RUST_EXPORTS}; expected ${EXPECTED}")
+list(REMOVE_DUPLICATES ZIG_EXPORTS)
+list(SORT ZIG_EXPORTS)
+if(NOT "${ZIG_EXPORTS}" STREQUAL "${EXPECTED}")
+  message(FATAL_ERROR "firmware_report Zig adapter defines ${ZIG_EXPORTS}; expected ${EXPECTED}")
 endif()
-message(STATUS "firmware_report header, Rust adapter, and archive agree on ${EXPECTED}")
+message(STATUS "firmware_report header, Zig adapter, and archive agree on ${EXPECTED}")

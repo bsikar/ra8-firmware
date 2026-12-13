@@ -15,8 +15,8 @@
         "build.zig",
         "build.zig.zon",
         "inc",
-        "rust",
         "src",
         "tests",
+        "zig",
     },
 }

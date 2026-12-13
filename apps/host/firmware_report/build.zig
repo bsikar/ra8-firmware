@@ -1,57 +1,28 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Standalone Zig build and test graph for the firmware_report C/Rust host CLI.
+//! Standalone pure Zig build and test graph for the firmware_report host CLI.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
 const Translator = @import("translate_c").Translator;
-
-const first_party_flags = [_][]const u8{
-    "-std=gnu23",
-    "-Wall",
-    "-Wextra",
-    "-Werror",
-};
-
-fn linkRustRuntimeLibs(target: std.Build.ResolvedTarget, mod: *std.Build.Module) void {
-    switch (target.result.os.tag) {
-        .linux => {
-            mod.linkSystemLibrary("gcc_s", .{});
-            mod.linkSystemLibrary("pthread", .{});
-            mod.linkSystemLibrary("dl", .{});
-            mod.linkSystemLibrary("m", .{});
-        },
-        .macos => mod.linkSystemLibrary("System", .{}),
-        else => {},
-    }
-}
 
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{
         .default_target = ra8_build.hostDefaultTargetQuery(b),
     });
     const optimize = b.standardOptimizeOption(.{});
-    const is_release = optimize != .debug;
-    const profile_dir = if (is_release) "release" else "debug";
-    const exe_name = b.fmt("firmware_report{s}", .{target.result.exeFileExt()});
-    const rust_lib_name = if (target.result.os.tag == .windows)
-        "firmware_report_provider.lib"
-    else
-        "libfirmware_report_provider.a";
 
     const core_include_dir = b.dependency("ra8_core", .{
         .target = target,
         .optimize = optimize,
     }).artifact("ra8_core_zig").getEmittedIncludeTree();
 
-    // Linked by rustc/rust-lld, which does not carry Zig's UBSan runtime.
     const c_mod = b.createModule(.{
         .root_source_file = b.path("src/firmware_report_cli.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,
-        .sanitize_c = .off,
     });
     c_mod.link_libc = true;
     const c_lib = b.addLibrary(.{
@@ -61,74 +32,48 @@ pub fn build(b: *std.Build) void {
     });
     b.installArtifact(c_lib);
 
-    const rust_watch_inputs = [_][]const u8{
-        "rust/Cargo.lock",
-        "rust/build.rs",
-        "rust/src/lib.rs",
-        "rust/src/foreign.rs",
-        "rust/src/provider.rs",
-    };
-
-    const cargo_lib = b.addSystemCommand(&.{
-        "cargo",
-        "build",
-        "--quiet",
-        "--locked",
-        "--offline",
-        "--lib",
+    const abi_mod = b.createModule(.{
+        .root_source_file = b.path("zig/src/abi.zig"),
+        .target = target,
+        .optimize = optimize,
+        .pic = true,
     });
-    cargo_lib.setName("cargo build firmware_report_provider");
-    if (is_release) cargo_lib.addArg("--release");
-    cargo_lib.addArg("--manifest-path");
-    cargo_lib.addFileArg(b.path("rust/Cargo.toml"));
-    for (rust_watch_inputs) |path| cargo_lib.addFileInput(b.path(path));
-    cargo_lib.addArg("--target-dir");
-    const lib_target_dir = cargo_lib.addOutputDirectoryArg2("cargo-lib-target", .{});
-    const rust_archive = lib_target_dir.path(b, b.fmt("{s}/{s}", .{ profile_dir, rust_lib_name }));
-
-    const install_rust_lib = b.addInstallLibFile(rust_archive, rust_lib_name);
-    b.getInstallStep().dependOn(&install_rust_lib.step);
-
-    const cargo_bin = b.addSystemCommand(&.{
-        "sh",
-        "-c",
-        "c_dir=\"$(cd \"$(dirname \"$1\")\" && pwd)\"; shift; FIRMWARE_REPORT_C_LIB_DIR=\"$c_dir\" exec \"$@\"",
-        "_",
+    const provider_lib = b.addLibrary(.{
+        .name = "firmware_report_provider",
+        .linkage = .static,
+        .root_module = abi_mod,
     });
-    cargo_bin.setName("cargo build firmware_report");
-    cargo_bin.addArtifactArg(c_lib);
-    cargo_bin.addArgs(&.{
-        "cargo",
-        "build",
-        "--quiet",
-        "--locked",
-        "--offline",
-        "--features",
-        "command",
-        "--bin",
-        "firmware_report",
+    provider_lib.bundle_compiler_rt = true;
+    const install_provider = b.addInstallArtifact(provider_lib, .{});
+    b.getInstallStep().dependOn(&install_provider.step);
+    b.step("library", "Build and install the pure Zig firmware_report_provider archive").dependOn(&install_provider.step);
+
+    const exe_mod = b.createModule(.{
+        .root_source_file = b.path("zig/src/main.zig"),
+        .target = target,
+        .optimize = optimize,
+        .link_libc = true,
     });
-    if (is_release) cargo_bin.addArg("--release");
-    cargo_bin.addArg("--manifest-path");
-    cargo_bin.addFileArg(b.path("rust/Cargo.toml"));
-    for (rust_watch_inputs) |path| cargo_bin.addFileInput(b.path(path));
-    cargo_bin.addFileInput(b.path("rust/src/command_ffi.rs"));
-    cargo_bin.addFileInput(b.path("rust/src/main.rs"));
-    cargo_bin.addArg("--target-dir");
-    const bin_target_dir = cargo_bin.addOutputDirectoryArg2("cargo-bin-target", .{});
-    const built_bin = bin_target_dir.path(b, b.fmt("{s}/{s}", .{ profile_dir, exe_name }));
+    exe_mod.addImport("abi", abi_mod);
+    exe_mod.addObjectFile(provider_lib.getEmittedBin());
+    exe_mod.linkLibrary(c_lib);
+    const exe = b.addExecutable(.{
+        .name = "firmware_report",
+        .root_module = exe_mod,
+    });
+    b.installArtifact(exe);
 
-    const install_bin = b.addInstallBinFile(built_bin, exe_name);
-    b.getInstallStep().dependOn(&install_bin.step);
+    b.step(
+        "verify-host-artifact",
+        "Check the emitted firmware_report architecture, deployment target, and system linkage",
+    ).dependOn(ra8_build.addVerifyHostArtifactStep(b, exe));
 
-    const run_cli = std.Build.Step.Run.create(b, "run firmware_report");
-    run_cli.addFileArg(built_bin);
+    const run_cli = b.addRunArtifact(exe);
     run_cli.addPassthruArgs();
     b.step("run", "Run the firmware_report CLI").dependOn(&run_cli.step);
 
-    const test_step = b.step("test", "Run firmware_report C, Rust, and CLI contract tests");
+    const test_step = b.step("test", "Run firmware_report Zig and CLI contract tests");
 
-    // Zig CLI parser tests.
     {
         const cli_hdr = b.addWriteFiles().add("fr_cli_test_c.h",
             \\#include <stdbool.h>
@@ -167,7 +112,6 @@ pub fn build(b: *std.Build) void {
         test_step.dependOn(&run_cli_tests.step);
     }
 
-    // Zig ABI consumer tests linked against the Rust provider static archive.
     {
         const abi_hdr = b.addWriteFiles().add("fr_abi_test_c.h",
             \\#include <stdbool.h>
@@ -196,8 +140,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
         });
         abi_test_mod.addImport("c", abi_t.mod);
-        abi_test_mod.addObjectFile(rust_archive);
-        linkRustRuntimeLibs(target, abi_test_mod);
+        abi_test_mod.addObjectFile(provider_lib.getEmittedBin());
         const abi_test_exe = b.addTest(.{
             .name = "test_firmware_report_abi",
             .root_module = abi_test_mod,
@@ -207,48 +150,45 @@ pub fn build(b: *std.Build) void {
         test_step.dependOn(&run_abi_tests.step);
     }
 
-    // Rust crate unit, FFI, and CLI integration tests.
     {
-        const cargo_test_target = b.root.joinString(b.allocator, ".zig-cache/cargo-test-target") catch @panic("OOM");
-        const cargo_test = b.addSystemCommand(&.{
-            "sh",
-            "-c",
-            "c_dir=\"$(cd \"$(dirname \"$1\")\" && pwd)\"; shift; FIRMWARE_REPORT_C_LIB_DIR=\"$c_dir\" exec \"$@\"",
-            "_",
+        const zig_test_mod = b.createModule(.{
+            .root_source_file = b.path("zig/tests/report_test.zig"),
+            .target = target,
+            .optimize = optimize,
         });
-        cargo_test.setName("cargo test firmware_report");
-        cargo_test.addArtifactArg(c_lib);
-        cargo_test.addArgs(&.{
-            "cargo",
-            "test",
-            "--locked",
-            "--offline",
-            "--all-features",
-            "--manifest-path",
+        zig_test_mod.addImport("abi", abi_mod);
+        const zig_tests = b.addTest(.{
+            .root_module = zig_test_mod,
         });
-        cargo_test.addFileArg(b.path("rust/Cargo.toml"));
-        cargo_test.addArgs(&.{ "--target-dir", cargo_test_target });
-        cargo_test.has_side_effects = true;
-        test_step.dependOn(&cargo_test.step);
+        const run_zig_tests = b.addRunArtifact(zig_tests);
+        ra8_build.configureHostTestRun(b, test_step, zig_tests, run_zig_tests);
+        test_step.dependOn(&run_zig_tests.step);
     }
 
-    // CLI contract tests matching tests/check_cli.cmake.
     {
-        const fixture = b.addWriteFiles().add("cli_fixture.bin", "hello");
-        const cli_ok = std.Build.Step.Run.create(b, "cli firmware_report success");
-        cli_ok.addFileArg(built_bin);
+        const fixtures = b.addWriteFiles();
+        const fixture = fixtures.add("cli_fixture.bin", "hello");
+        const cli_ok = b.addRunArtifact(exe);
+        cli_ok.setName("cli firmware_report success");
         cli_ok.addFileArg(fixture);
         cli_ok.expectStdOutEqual("bytes=5\nzero=0\nerased=0\nfnv1a64=a430d84680aabd0b\n");
         test_step.dependOn(&cli_ok.step);
 
-        const cli_usage = std.Build.Step.Run.create(b, "cli firmware_report usage");
-        cli_usage.addFileArg(built_bin);
+        const cli_usage = b.addRunArtifact(exe);
+        cli_usage.setName("cli firmware_report usage");
         cli_usage.expectExitCode(2);
         cli_usage.expectStdErrEqual("usage: firmware_report <firmware-image>\n");
         test_step.dependOn(&cli_usage.step);
 
-        const cli_missing = std.Build.Step.Run.create(b, "cli firmware_report missing");
-        cli_missing.addFileArg(built_bin);
+        const cli_extra = b.addRunArtifact(exe);
+        cli_extra.setName("cli firmware_report extra args");
+        cli_extra.addArgs(&.{ "a", "b" });
+        cli_extra.expectExitCode(2);
+        cli_extra.expectStdErrEqual("usage: firmware_report <firmware-image>\n");
+        test_step.dependOn(&cli_extra.step);
+
+        const cli_missing = b.addRunArtifact(exe);
+        cli_missing.setName("cli firmware_report missing");
         cli_missing.addArg("does-not-exist.bin");
         cli_missing.expectExitCode(2);
         cli_missing.expectStdErrEqual("firmware_report: cannot open input\n");

@@ -9,8 +9,6 @@
     .paths = .{
         "build.zig",
         "build.zig.zon",
-        "Cargo.toml",
-        "Cargo.lock",
         "src",
         "tests",
     },

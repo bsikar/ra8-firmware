@@ -6,41 +6,36 @@ project(firmware_fingerprint NONE)
 
 enable_testing()
 
-find_program(CARGO_EXECUTABLE NAMES cargo REQUIRED)
+find_program(ZIG_EXECUTABLE NAMES zig REQUIRED)
 
+set(FIRMWARE_FINGERPRINT_PREFIX ${CMAKE_CURRENT_BINARY_DIR}/zig-out)
 set(FIRMWARE_FINGERPRINT_BINARY
     ${CMAKE_CURRENT_BINARY_DIR}/firmware_fingerprint${CMAKE_EXECUTABLE_SUFFIX}
 )
-set(FIRMWARE_FINGERPRINT_TARGET_DIR ${CMAKE_CURRENT_BINARY_DIR}/cargo-target)
-set(FIRMWARE_FINGERPRINT_CARGO_BINARY
-    ${FIRMWARE_FINGERPRINT_TARGET_DIR}/debug/firmware_fingerprint${CMAKE_EXECUTABLE_SUFFIX}
+set(FIRMWARE_FINGERPRINT_ZIG_BINARY
+    ${FIRMWARE_FINGERPRINT_PREFIX}/bin/firmware_fingerprint${CMAKE_EXECUTABLE_SUFFIX}
 )
 set(FIRMWARE_FINGERPRINT_SOURCES
-    ${CMAKE_CURRENT_SOURCE_DIR}/Cargo.toml ${CMAKE_CURRENT_SOURCE_DIR}/Cargo.lock
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/lib.rs ${CMAKE_CURRENT_SOURCE_DIR}/src/main.rs
+    ${CMAKE_CURRENT_SOURCE_DIR}/build.zig
+    ${CMAKE_CURRENT_SOURCE_DIR}/build.zig.zon
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/lib.zig
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/main.zig
 )
 
 add_custom_command(
   OUTPUT ${FIRMWARE_FINGERPRINT_BINARY}
-  COMMAND ${CMAKE_COMMAND} -E env CARGO_TARGET_DIR=${FIRMWARE_FINGERPRINT_TARGET_DIR}
-          ${CARGO_EXECUTABLE} build --locked
-  COMMAND ${CMAKE_COMMAND} -E copy_if_different ${FIRMWARE_FINGERPRINT_CARGO_BINARY}
+  COMMAND ${ZIG_EXECUTABLE} build --prefix ${FIRMWARE_FINGERPRINT_PREFIX}
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different ${FIRMWARE_FINGERPRINT_ZIG_BINARY}
           ${FIRMWARE_FINGERPRINT_BINARY}
   WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
   DEPENDS ${FIRMWARE_FINGERPRINT_SOURCES}
-  COMMENT "Building firmware_fingerprint CLI with Cargo"
+  COMMENT "Building pure Zig firmware_fingerprint"
   VERBATIM
 )
-
-add_custom_target(
-  firmware_fingerprint_host ALL
-  DEPENDS ${FIRMWARE_FINGERPRINT_BINARY}
-  COMMENT "Ensuring the firmware_fingerprint host CLI is current"
-)
+add_custom_target(firmware_fingerprint_zig ALL DEPENDS ${FIRMWARE_FINGERPRINT_BINARY})
 
 add_test(
-  NAME test_firmware_fingerprint
-  COMMAND ${CMAKE_COMMAND} -E env CARGO_TARGET_DIR=${FIRMWARE_FINGERPRINT_TARGET_DIR}
-          ${CARGO_EXECUTABLE} test --locked
+  NAME test_firmware_fingerprint_zig
+  COMMAND ${ZIG_EXECUTABLE} build test
   WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
 )

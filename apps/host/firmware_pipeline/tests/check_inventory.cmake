@@ -1,19 +1,18 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Brighton Sikarskie
 
-set(EXPECTED
-    test_firmware_pipeline_abi
-    test_firmware_pipeline_cli
-    test_firmware_pipeline_command
+set(REQUIRED_TESTS
     test_firmware_pipeline_inventory_selftest
-    test_firmware_pipeline_rust
+    test_firmware_pipeline_non_utf8
     test_firmware_pipeline_symbols
     test_firmware_pipeline_symbols_selftest
     test_firmware_pipeline_zig
+    test_firmware_pipeline_zig_host
+    test_firmware_pipeline_zig_main_command
 )
-list(SORT EXPECTED)
-set(ACTUAL ${ACTUAL_TESTS})
-list(SORT ACTUAL)
-if(NOT "${ACTUAL}" STREQUAL "${EXPECTED}")
-  message(FATAL_ERROR "firmware_pipeline tests ${ACTUAL}; required ${EXPECTED}")
+list(SORT REQUIRED_TESTS)
+set(ACTUAL_LIST ${ACTUAL_TESTS})
+list(SORT ACTUAL_LIST)
+if(NOT "${ACTUAL_LIST}" STREQUAL "${REQUIRED_TESTS}")
+  message(FATAL_ERROR "firmware_pipeline test inventory mismatch: got ${ACTUAL_LIST}; expected ${REQUIRED_TESTS}")
 endif()
