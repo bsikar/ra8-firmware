@@ -40,6 +40,12 @@ fi
 plan_json="$(/bin/bash -p scripts/ci/ra8_ci_tools.sh affected --base "$base_ref" --head HEAD)"
 printf 'affected-ci plan (%s):\n%s\n' "$job_name" "$plan_json"
 
+if [ "$job_name" = "test-suites" ] && { [ -z "${RA8_TEST_SHARD:-}" ] || [[ "${RA8_TEST_SHARD}" == 1/* ]]; }; then
+  echo "language-ledger: running unit tests and shrinks-only check vs ${base_ref}..."
+  python3 scripts/checks/test_language_ledger.py
+  python3 scripts/checks/check_language_ledger.py --base "$base_ref"
+fi
+
 if [ "$job_name" = "test-suites" ]; then
   run_tests="0"
   ctest_regex=""

@@ -9,6 +9,7 @@ default:
     @echo ""
     @echo "COMMANDS:"
     @echo "  just checks::local                  Run pre-commit checks natively (macOS/Linux)"
+    @echo "  just checks::language-ledger        Verify shrinking non-Zig language allowlist"
 
 # Local pre-commit verification natively (macOS/Linux)
 local:
@@ -49,6 +50,12 @@ elf-parity cmake_dir zig_dir="zig-out/arm":
 # RA8FW-1456: self-test the ELF structural parity checker
 elf-parity-selftest:
     python3 scripts/checks/check_elf_parity.py --selftest
+
 # RA8FW-1503: reject new CMake files and non-shrinking CMake edits outside deletions
 cmake-freeze base="origin/dev" head="HEAD":
     python3 scripts/checks/check_cmake_freeze.py --base "{{ base }}" --head "{{ head }}"
+
+# RA8FW-1561: enforce the shrinking first-party non-Zig language allowlist
+language-ledger:
+    python3 scripts/checks/check_language_ledger.py --selftest
+    python3 scripts/checks/check_language_ledger.py
