@@ -407,17 +407,12 @@ fn wireAlphabetSoup(b: *std.Build, ctx: SpecialContext) usize {
         b.fmt("{s}/tests/src/test_alphabet_soup.c", .{app_dir}),
         b.fmt("{s}/src/alphabet_soup.c", .{app_dir}),
         b.fmt("{s}/src/alphabet_soup_cli.c", .{app_dir}),
-        "../port/posix/src/fw_if_fs_posix.c",
-        "../port/posix/src/fw_if_fs_posix_bind.c",
-        "../port/posix/src/fw_if_fs_posix_common.c",
-        "../port/posix/src/fw_if_fs_posix_stream.c",
-        "../port/posix/src/ra8_host.c",
-        "../port/posix/src/ra8_io_stream_posix.c",
     };
     for (srcs) |src| mod.addCSourceFile(.{ .file = b.path(src), .flags = flags });
 
     const exe = b.addExecutable(.{ .name = "test_alphabet_soup", .root_module = mod });
     exe.link_gc_sections = true;
+    exe.root_module.linkLibrary(ctx.bundle.zig_archives.ra8_posix);
     exe.root_module.linkLibrary(ctx.bundle.zig_archives.fw_if_fs);
     exe.root_module.linkLibrary(ctx.bundle.zig_archives.ra8_io);
     exe.root_module.linkLibrary(ctx.bundle.zig_archives.ra8_mem);

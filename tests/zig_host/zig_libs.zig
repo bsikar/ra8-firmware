@@ -114,6 +114,8 @@ pub const ZigArchives = struct {
     ra8_io: *std.Build.Step.Compile,
     ra8_mem: *std.Build.Step.Compile,
     fw_if_fs: *std.Build.Step.Compile,
+    ra8_posix: *std.Build.Step.Compile,
+    ra8_posix_test: *std.Build.Step.Compile,
     ra8_wifi: *std.Build.Step.Compile,
     ra8_nimble_c6link: *std.Build.Step.Compile,
     c6link_soup: *std.Build.Step.Compile,
@@ -166,6 +168,15 @@ pub const ZigArchives = struct {
             .target = target,
             .optimize = optimize,
         });
+        const ra8_posix_dep = b.dependency("ra8_posix", .{
+            .target = target,
+            .optimize = optimize,
+        });
+        const ra8_posix_test_dep = b.dependency("ra8_posix", .{
+            .target = target,
+            .optimize = optimize,
+            .posix_test = true,
+        });
 
         return .{
             .standard = list.toOwnedSlice(b.allocator) catch @panic("OOM"),
@@ -178,6 +189,8 @@ pub const ZigArchives = struct {
             .ra8_io = deps.get("ra8_io").?.artifact("ra8_io"),
             .ra8_mem = deps.get("ra8_mem").?.artifact("ra8_mem"),
             .fw_if_fs = deps.get("if").?.artifact("if"),
+            .ra8_posix = ra8_posix_dep.artifact("ra8_posix"),
+            .ra8_posix_test = ra8_posix_test_dep.artifact("ra8_posix"),
             .ra8_wifi = deps.get("ra8_wifi").?.artifact("ra8_wifi"),
             .ra8_nimble_c6link = deps.get("ra8_nimble_c6link").?.artifact("ra8_nimble_c6link"),
             .c6link_soup = c6link_soup,

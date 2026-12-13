@@ -10,6 +10,7 @@
         .ra8_mem = .{ .path = "../../../libs/ra8_mem" },
         .ra8_core = .{ .path = "../../../libs/ra8_core" },
         .ra8_arch = .{ .path = "../../../arch/armv8m" },
+        .ra8_posix = .{ .path = "../../../port/posix" },
     },
     .paths = .{
         "build.zig",

@@ -19,16 +19,8 @@ const first_party_flags = [_][]const u8{
     "-DRA8_OFF_TARGET",
 };
 
-const posix_port_sources = [_][]const u8{
-    "fw_if_fs_posix.c",
-    "fw_if_fs_posix_bind.c",
-    "fw_if_fs_posix_common.c",
-    "fw_if_fs_posix_stream.c",
-    "ra8_host.c",
-    "ra8_io_stream_posix.c",
-};
-
 const Deps = struct {
+    posix_lib: *std.Build.Step.Compile,
     if_lib: *std.Build.Step.Compile,
     io_lib: *std.Build.Step.Compile,
     mem_lib: *std.Build.Step.Compile,
@@ -42,16 +34,12 @@ fn configureCommonModule(b: *std.Build, mod: *std.Build.Module, deps: Deps) void
     mod.addIncludePath(b.path("src"));
     mod.addIncludePath(b.path("../../../port/posix/inc"));
     mod.addIncludePath(b.path("../../../port/posix/src"));
+    mod.linkLibrary(deps.posix_lib);
     mod.linkLibrary(deps.if_lib);
     mod.linkLibrary(deps.io_lib);
     mod.linkLibrary(deps.mem_lib);
     mod.linkLibrary(deps.core_lib);
     mod.linkLibrary(deps.arch_lib);
-    mod.addCSourceFiles(.{
-        .root = b.path("../../../port/posix/src"),
-        .files = &posix_port_sources,
-        .flags = &first_party_flags,
-    });
 }
 
 pub fn build(b: *std.Build) void {
@@ -61,6 +49,10 @@ pub fn build(b: *std.Build) void {
     const optimize = b.standardOptimizeOption(.{});
 
     const deps = Deps{
+        .posix_lib = b.dependency("ra8_posix", .{
+            .target = target,
+            .optimize = optimize,
+        }).artifact("ra8_posix"),
         .if_lib = b.dependency("ra8_if", .{
             .target = target,
             .optimize = optimize,
