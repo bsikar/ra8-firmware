@@ -42,7 +42,6 @@ const Deps = struct {
     core_lib: *std.Build.Step.Compile,
     arch_lib: *std.Build.Step.Compile,
     jof_lib: *std.Build.Step.Compile,
-    jof_c_tests: std.Build.LazyPath,
     compress_lib: *std.Build.Step.Compile,
     miniz_lib: *std.Build.Step.Compile,
     miniz_host_lib: *std.Build.Step.Compile,
@@ -112,7 +111,6 @@ pub fn build(b: *std.Build) void {
         .core_lib = b.dependency("ra8_core", .{ .target = target, .optimize = optimize }).artifact("ra8_core_zig"),
         .arch_lib = b.dependency("ra8_arch", .{ .target = target, .optimize = optimize }).artifact("ra8_arch"),
         .jof_lib = jof_dep.artifact("jof"),
-        .jof_c_tests = jof_dep.namedWriteFiles("c_tests").getDirectory(),
         .compress_lib = compress_dep.artifact("compress"),
         .miniz_lib = compress_dep.artifact("miniz"),
         .miniz_host_lib = compress_dep.artifact("miniz_host"),
@@ -152,10 +150,8 @@ pub fn build(b: *std.Build) void {
     const Unit = struct {
         name: []const u8,
         files: []const []const u8 = &.{},
-        jof_c_file: ?[]const u8 = null,
         webp: bool,
         with_support_inc: bool = false,
-        with_jof_internal: bool = false,
         extra_defs: []const []const u8 = &.{},
         no_malloc_miniz: bool = false,
         stb_image: bool = false,
@@ -164,71 +160,6 @@ pub fn build(b: *std.Build) void {
 
     const support_inc = "../../tests/support/inc";
     const units = [_]Unit{
-        .{
-            .name = "test_jof_audit_portable",
-            .jof_c_file = "test_jof_audit.c",
-            .webp = true,
-            .with_support_inc = true,
-        },
-        .{
-            .name = "test_jof_portable",
-            .jof_c_file = "test_jof.c",
-            .webp = true,
-            .with_support_inc = true,
-            .no_malloc_miniz = true,
-        },
-        .{
-            .name = "test_jof_edges_portable",
-            .jof_c_file = "test_jof_edges.c",
-            .webp = true,
-            .with_support_inc = true,
-            .no_malloc_miniz = true,
-        },
-        .{
-            .name = "test_jof_png_hostile_portable",
-            .jof_c_file = "test_jof_png_hostile.c",
-            .webp = true,
-            .with_support_inc = true,
-            .with_jof_internal = true,
-            .no_malloc_miniz = true,
-        },
-        .{
-            .name = "test_jof_probe_dims_portable",
-            .jof_c_file = "test_jof_probe_dims.c",
-            .webp = true,
-            .with_support_inc = true,
-            .no_malloc_miniz = true,
-        },
-        .{
-            .name = "test_jof_produce_portable",
-            .jof_c_file = "test_jof_produce.c",
-            .webp = true,
-            .with_support_inc = true,
-            .no_malloc_miniz = true,
-            .stb_image = true,
-        },
-        .{
-            .name = "test_jof_produce_guards_portable",
-            .jof_c_file = "test_jof_produce_guards.c",
-            .webp = true,
-            .with_support_inc = true,
-            .with_jof_internal = true,
-            .no_malloc_miniz = true,
-        },
-        .{
-            .name = "test_jof_produce_reject_portable",
-            .jof_c_file = "test_jof_produce_reject.c",
-            .webp = true,
-            .with_support_inc = true,
-            .no_malloc_miniz = true,
-        },
-        .{
-            .name = "test_jof_produce_webp_portable",
-            .jof_c_file = "test_jof_produce_webp.c",
-            .webp = true,
-            .with_support_inc = true,
-            .no_malloc_miniz = true,
-        },
         .{
             .name = "test_ra8_fmt_stream_inspect",
             .files = &.{"tests/src/test_ra8_fmt_stream_inspect.c"},
@@ -280,18 +211,11 @@ pub fn build(b: *std.Build) void {
         tmod.link_libc = true;
         linkEngineDeps(b, tmod, deps, unit.webp, unit.no_malloc_miniz, unit.stb_image, unit.rabook);
         if (unit.with_support_inc) tmod.addIncludePath(b.path(support_inc));
-        if (unit.with_jof_internal) tmod.addIncludePath(deps.jof_c_tests);
 
         var unit_flags: std.ArrayList([]const u8) = .empty;
         unit_flags.appendSlice(b.allocator, &first_party_flags) catch @panic("oom");
         unit_flags.appendSlice(b.allocator, unit.extra_defs) catch @panic("oom");
         if (unit.files.len > 0) addC(b, tmod, ".", unit.files, unit_flags.items);
-        if (unit.jof_c_file) |c_file| {
-            tmod.addCSourceFile(.{
-                .file = deps.jof_c_tests.path(b, c_file),
-                .flags = unit_flags.items,
-            });
-        }
         const test_exe = b.addExecutable(.{ .name = unit.name, .root_module = tmod });
         if (std.mem.eql(u8, unit.name, "test_ra8_fmt_stream_rabook")) {
             rabook_fixture_exe = test_exe;

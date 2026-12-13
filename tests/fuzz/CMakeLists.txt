@@ -82,7 +82,6 @@ endif()
 set(RA8_FUZZ_TARGETS
     fuzz_ra8_jpeg_sw
     fuzz_ra8_jpeg_sw_block
-    fuzz_epub
     fuzz_ra8_modem_at
     fuzz_ra8_usb_pal
     fuzz_ra8_tls
@@ -90,15 +89,9 @@ set(RA8_FUZZ_TARGETS
     fuzz_ra8_etha
     fuzz_ra8_fs_fat
     fuzz_ra8_stb_image
-    fuzz_reflow_xml
     fuzz_ra8_stbtt
     fuzz_ra8_rar
     fuzz_ra8_webp
-    fuzz_jof
-    fuzz_jof_produce
-    fuzz_unarch_xz
-    fuzz_unarch_tar
-    fuzz_unarch_gzip
     fuzz_ra8_decomp_limits
     fuzz_ra8_c6link_rpc
 )

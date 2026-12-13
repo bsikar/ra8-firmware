@@ -6,6 +6,7 @@
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
+const Translator = @import("translate_c").Translator;
 
 const c_sources = [_][]const u8{
     "rabook_compile.c",
@@ -128,20 +129,42 @@ pub fn build(b: *std.Build) void {
     });
     library.installHeadersDirectory(b.path("inc"), "", .{});
 
-    const fixture_module = b.createModule(.{
+    const fix_hdr = b.addWriteFiles().add("rabook_compile_fixture_c.h",
+        \\#include <stdbool.h>
+        \\#include <stddef.h>
+        \\#include <stdint.h>
+        \\#include "book.h"
+        \\#include "ra8_err.h"
+        \\#include "rabook_compile.h"
+        \\#include "rabook_compile_test_fixture.h"
+        \\
+    );
+    const fix_t: Translator = .init(b.dependency("translate_c", .{}), .{
+        .c_source_file = fix_hdr,
         .target = target,
         .optimize = optimize,
+        .link_libc = target.result.os.tag != .freestanding,
+        .default_init = true,
+    });
+    if (target.result.os.tag != .freestanding) fix_t.defineCMacro("RA8_OFF_TARGET", "1");
+    fix_t.defineCMacro("static_assert", "_Static_assert");
+    fix_t.defineCMacro("alignas", "_Alignas");
+    fix_t.defineCMacro("alignof", "_Alignof");
+    fix_t.defineCMacro("nullptr", "((void*)0)");
+    fix_t.addIncludePath(b.path("tests/inc"));
+    fix_t.addIncludePath(b.path("inc"));
+    fix_t.addIncludePath(core_lib.getEmittedIncludeTree());
+    fix_t.addIncludePath(book_lib.getEmittedIncludeTree());
+    fix_t.addIncludePath(b.path("../../../tests/support/inc"));
+
+    const fixture_module = b.createModule(.{
+        .root_source_file = b.path("tests/rabook_compile_test_fixture.zig"),
+        .target = target,
+        .optimize = optimize,
+        .pic = true,
     });
     if (target.result.os.tag != .freestanding) fixture_module.link_libc = true;
-    fixture_module.addIncludePath(b.path("tests/inc"));
-    fixture_module.addIncludePath(b.path("inc"));
-    fixture_module.addIncludePath(core_lib.getEmittedIncludeTree());
-    fixture_module.addIncludePath(book_lib.getEmittedIncludeTree());
-    fixture_module.addIncludePath(b.path("../../../tests/support/inc"));
-    fixture_module.addCSourceFile(.{
-        .file = b.path("tests/src/rabook_compile_test_fixture.c"),
-        .flags = flags.items,
-    });
+    fixture_module.addImport("c", fix_t.mod);
     const fixture_lib = b.addLibrary(.{
         .name = "rabook_compile_fixture",
         .linkage = .static,
