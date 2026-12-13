@@ -92,6 +92,9 @@
             .hash = "N-V-__8AAGXETQH82E7iW1WCWsDfDOuaNu545OeJ4Z_ffPs6",
             .lazy = true,
         },
+        .ra8_nimble_c6link = .{
+            .path = "../port/nimble",
+        },
         .nimble = .{
             .url = "https://github.com/apache/mynewt-nimble/archive/a7a156f28954819e158b62dd613008f22f9cf73b.tar.gz",
             .hash = "N-V-__8AAGXukwCsPZWLszqjHEq2BSv7gwvQcmCQ8FZ3C7BA",

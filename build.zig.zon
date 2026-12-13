@@ -122,6 +122,9 @@
             .lazy = true,
         },
         // Eclipse USBX device stack (usbx middleware, tz_nsc_cgc_usb NS image).
+        .ra8_nimble_c6link = .{
+            .path = "port/nimble",
+        },
         .usbx = .{
             .url = "https://github.com/eclipse-threadx/usbx/archive/6dc0cf233d5b7ee6e1a7434581964975f8d8d37b.tar.gz",
             .hash = "N-V-__8AAOXoRQGfmvONnuF6PJBJcnL5BhJXM69TKQ9f_w3A",

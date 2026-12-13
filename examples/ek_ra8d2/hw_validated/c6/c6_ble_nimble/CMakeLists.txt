@@ -21,6 +21,5 @@ ra8_add_app(
   STACK_BYTES 8192
   DESCRIPTION "Apache NimBLE GATT peripheral over ESP32-C6 SPI HCI (ble_hci_c6link)"
   USES threadx esp_hosted nimble
-  LIBS ra8_board_ek_ra8d2 ra8_c6link
-  EXTRA_SRCS "${_d}/port/nimble/src/ble_hci_c6link.c"
+  LIBS ra8_board_ek_ra8d2 ra8_c6link ra8_nimble_c6link
 )

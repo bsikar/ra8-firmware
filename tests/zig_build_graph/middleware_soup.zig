@@ -5,6 +5,7 @@
 //! graph, split out of middleware.zig to keep each file well below the
 //! repository line-count ceiling.
 
+const std = @import("std");
 const middleware = @import("middleware.zig");
 const Middleware = middleware.Middleware;
 
@@ -138,7 +139,7 @@ pub const nimble = Middleware{
     .soup_asm_dirs = &.{},
     .replaced_basenames = &.{},
     .project_sources = &.{},
-    .private_include_dirs = &.{},
+    .private_include_dirs = &.{ "libs/ra8_core/inc", "libs/ra8_hal/inc" },
     .public_include_dirs = &.{},
     .soup_c_globs = &.{.{
         .dir = "pkg:nimble/nimble/host/src",
@@ -185,12 +186,35 @@ pub const nimble = Middleware{
     .soup_force_includes = &.{"port/nimble/inc/nimble_port_alloc.h"},
     .link_options = &.{},
     .requires = &.{"threadx"},
-    .link_objects = true,
-    .app_sources = &.{
-        "port/nimble/src/ble_hci_ra8_ble.c",
-        "port/nimble/src/nimble_npl_threadx.c",
-        "port/nimble/src/nimble_port_alloc.c",
+    .zig_sources = &.{
+        .{
+            .path = "port/nimble/src/nimble_port_alloc.zig",
+            .cpu = &std.Target.arm.cpu.cortex_m85,
+        },
+        .{
+            .path = "port/nimble/src/ble_hci_ra8_ble.zig",
+            .cpu = &std.Target.arm.cpu.cortex_m85,
+            .c_headers = &.{
+                "ble_hci_ra8_ble.h",
+                "syscfg/syscfg.h",
+                "os/os_mbuf.h",
+                "nimble/transport.h",
+                "ra8_ble.h",
+                "ra8_err.h",
+                "tx_api.h",
+            },
+        },
+        .{
+            .path = "port/nimble/src/nimble_npl_threadx.zig",
+            .cpu = &std.Target.arm.cpu.cortex_m85,
+            .c_headers = &.{
+                "nimble_npl_threadx.h",
+                "tx_api.h",
+            },
+        },
     },
+    .link_objects = true,
+    .app_sources = &.{},
     .app_include_dirs = &.{"port/nimble/inc"},
 };
 

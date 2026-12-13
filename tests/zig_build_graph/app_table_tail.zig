@@ -372,12 +372,11 @@ pub const apps = [_]CrossApp{
         .dir = "examples/ek_ra8d2/hw_validated/c6/c6_ble_hci",
         .board = "libs/ra8_board_ek_ra8d2",
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
-        .libraries = &.{ "ra8_board_ek_ra8d2", "ra8_c6link" },
+        .libraries = &.{ "ra8_board_ek_ra8d2", "ra8_c6link", "ra8_nimble_c6link" },
         .zig_libraries = &.{},
         .stack_bytes = 8192,
         .uses = &.{ "threadx", "esp_hosted" },
         .threadx_heap = "SDRAM",
-        .extra_srcs = &.{"port/nimble/src/ble_hci_c6link.c"},
         .local = .{
             .include_dirs = &.{"port/nimble/inc"},
         },
@@ -432,12 +431,11 @@ pub const apps = [_]CrossApp{
         .dir = "examples/ek_ra8d2/hw_validated/c6/c6_ble_nimble",
         .board = "libs/ra8_board_ek_ra8d2",
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
-        .libraries = &.{ "ra8_board_ek_ra8d2", "ra8_c6link" },
+        .libraries = &.{ "ra8_board_ek_ra8d2", "ra8_c6link", "ra8_nimble_c6link" },
         .zig_libraries = &.{},
         .stack_bytes = 8192,
         .uses = &.{ "threadx", "esp_hosted", "nimble" },
         .threadx_heap = "SDRAM",
-        .extra_srcs = &.{"port/nimble/src/ble_hci_c6link.c"},
     },
     .{
         // RA8P1 Ethos-U55 inference runtime linking TFLite Micro (C++17).

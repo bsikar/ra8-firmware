@@ -31,6 +31,7 @@ const standard_archive_specs = [_]ArchiveSpec{
     .{ .dep = "ra8_wdt_supervisor", .artifact = "ra8_wdt_supervisor" },
     .{ .dep = "ra8_mpu", .artifact = "ra8_mpu" },
     .{ .dep = "ra8_c6link", .artifact = "ra8_c6link" },
+    .{ .dep = "ra8_nimble_c6link", .artifact = "ra8_nimble_c6link" },
     .{ .dep = "ra8_net_pal", .artifact = "ra8_net_pal" },
     .{ .dep = "ra8_nsc", .artifact = "ra8_nsc" },
     .{ .dep = "ra8_lsm6dso", .artifact = "ra8_lsm6dso" },
@@ -114,6 +115,7 @@ pub const ZigArchives = struct {
     ra8_mem: *std.Build.Step.Compile,
     fw_if_fs: *std.Build.Step.Compile,
     ra8_wifi: *std.Build.Step.Compile,
+    ra8_nimble_c6link: *std.Build.Step.Compile,
     c6link_soup: *std.Build.Step.Compile,
 
     /// Build the full set of migrated Zig archives and the `ra8_c6link` protobuf soup.
@@ -177,6 +179,7 @@ pub const ZigArchives = struct {
             .ra8_mem = deps.get("ra8_mem").?.artifact("ra8_mem"),
             .fw_if_fs = deps.get("if").?.artifact("if"),
             .ra8_wifi = deps.get("ra8_wifi").?.artifact("ra8_wifi"),
+            .ra8_nimble_c6link = deps.get("ra8_nimble_c6link").?.artifact("ra8_nimble_c6link"),
             .c6link_soup = c6link_soup,
         };
     }
