@@ -669,12 +669,12 @@ set_source_files_properties("${_er_cpu1_obj}" PROPERTIES EXTERNAL_OBJECT TRUE GE
 ra8_add_cpu1_image(
   PARENT ra8d2-ereader
   NAME ra8d2-ereader_cpu1
-  SOURCES "${_er_cpu1_obj}"
   INCLUDES ${CMAKE_CURRENT_SOURCE_DIR}/inc ${RA8_REPO_ROOT}/soc/ra8/inc
            ${RA8_REPO_ROOT}/libs/ra8_hal/inc
 )
 
 if(TARGET ra8d2-ereader_cpu1.elf)
+  target_sources(ra8d2-ereader_cpu1.elf PRIVATE "${_er_cpu1_obj}")
   target_compile_definitions(ra8d2-ereader_cpu1.elf PRIVATE RA8_BUILD_FOR_CPU1 RA8_LOG_LEVEL=0)
   if(NOT TARGET ra8d2-ereader_cpu1.elf_zig_ra8_hal_cortex_m33)
     ra8_link_zig_library_for_cpu(
