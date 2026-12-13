@@ -198,8 +198,21 @@ pub const threadx = Middleware{
     .replaced_basenames = &.{"tx_initialize_low_level.S"},
     .project_sources = &.{
         "port/threadx/src/cortex_m85/tx_initialize_low_level.S",
-        "port/threadx/src/cortex_m85/tx_systick_ready.c",
-        "port/threadx/src/cortex_m85/tx_systick_retune.c",
+    },
+    .zig_sources = &.{
+        .{
+            .path = "port/threadx/src/cortex_m85/tx_systick_ready.zig",
+            .cpu = &std.Target.arm.cpu.cortex_m85,
+        },
+        .{
+            .path = "port/threadx/src/cortex_m85/tx_systick_retune.zig",
+            .cpu = &std.Target.arm.cpu.cortex_m85,
+        },
+        .{
+            .path = "port/threadx/src/fw_os_threadx.zig",
+            .cpu = &std.Target.arm.cpu.cortex_m85,
+            .c_headers = &.{ "fw_os.h", "fw_os_threadx.h", "tx_api.h" },
+        },
     },
     // tx_systick_retune.c reprograms SysTick from the live CGC clock, so the
     // middleware's own TUs need the first-party headers. PRIVATE: the symbols
@@ -258,10 +271,20 @@ pub const threadx_ns = Middleware{
     .replaced_basenames = &.{"tx_initialize_low_level.S"},
     .project_sources = &.{
         "port/threadx/src/cortex_m85/tx_initialize_low_level.S",
-        "port/threadx/src/cortex_m85/tx_systick_ready.c",
     },
     .private_include_dirs = &.{ "arch/armv8m/inc", "libs/ra8_core/inc" },
-    .public_include_dirs = &.{"port/threadx/inc"},
+    .public_include_dirs = &.{ "port/threadx/inc", "libs/if/inc" },
+    .zig_sources = &.{
+        .{
+            .path = "port/threadx/src/cortex_m85/tx_systick_ready.zig",
+            .cpu = &std.Target.arm.cpu.cortex_m85,
+        },
+        .{
+            .path = "port/threadx/src/fw_os_threadx.zig",
+            .cpu = &std.Target.arm.cpu.cortex_m85,
+            .c_headers = &.{ "fw_os.h", "fw_os_threadx.h", "tx_api.h" },
+        },
+    },
     .public_system_include_dirs = &.{
         "pkg:threadx/common/inc",
         "pkg:threadx/ports/cortex_m85/gnu/inc",
@@ -805,6 +828,7 @@ fn translateHeaders(
         .optimize = .ReleaseSmall,
         .link_libc = false,
     });
+    translator.defineCMacro("static_assert", "_Static_assert");
     for (patchedHeaderDirs(b, mw)) |dir| translator.addIncludePath(dir);
     for (includeDirs(b.allocator, mw)) |dir| translator.addIncludePath(pkg_path.lazy(b, dir));
     for (systemIncludeDirs(b.allocator, mw)) |dir| translator.addSystemIncludePath(pkg_path.lazy(b, dir));

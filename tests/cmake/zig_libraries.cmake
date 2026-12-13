@@ -10,6 +10,15 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/zig_library.cmake)
 
 ra8_add_zig_library(
   NAME
+  ra8_threadx_retune
+  ZIG_ROOT
+  ${FW_ROOT}/port/threadx
+  LIBRARY_NAME
+  ra8_threadx_retune
+)
+
+ra8_add_zig_library(
+  NAME
   ra8_box
   ZIG_ROOT
   ${FW_ROOT}/libs/ra8_box

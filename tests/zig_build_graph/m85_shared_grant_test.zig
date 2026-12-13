@@ -44,7 +44,11 @@ test "the shared SRAM bounds still match the board header" {
 test "the M85 Module Manager takes the shared grant from Zig, not the port's C" {
     const m = m85.threadx_m85_modules;
     try std.testing.expect(mw.isReplaced(m, "txm_module_manager_external_memory_enable.c"));
-    try std.testing.expectEqual(@as(usize, 1), m.zig_sources.len);
-    try std.testing.expectEqualStrings(m85.external_memory_source, m.zig_sources[0].path);
+    try std.testing.expectEqual(mw.threadx.zig_sources.len + 1, m.zig_sources.len);
+    var has_external = false;
+    for (m.zig_sources) |source| {
+        if (std.mem.eql(u8, source.path, m85.external_memory_source)) has_external = true;
+    }
+    try std.testing.expect(has_external);
     try std.testing.expect(!mw.isReplaced(graph.cpu1_threadx_modules.threadx_m33_modules, "txm_module_manager_external_memory_enable.c"));
 }

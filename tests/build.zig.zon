@@ -41,6 +41,7 @@
         .ra8_num = .{ .path = "../libs/ra8_num" },
         .ra8_ota = .{ .path = "../libs/ra8_ota" },
         .ra8_ov5640 = .{ .path = "../libs/ra8_ov5640" },
+        .ra8_threadx_retune = .{ .path = "../port/threadx" },
         .ra8_power_profile = .{ .path = "../libs/ra8_power_profile" },
         .ra8_psa_crypto = .{ .path = "../libs/ra8_psa_crypto" },
         .ra8_rot = .{ .path = "../libs/ra8_rot" },

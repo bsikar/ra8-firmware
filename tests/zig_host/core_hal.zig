@@ -67,7 +67,6 @@ const first_party_globs = [_]SourceGlob{
 /// `mocks/src/ra8_fake_mmap.c` is intentionally omitted here and compiled as
 /// `fake_mmap_obj` so its load-time constructor always links into executables.
 const explicit_first_party_sources = [_][]const u8{
-    "../port/threadx/src/cortex_m85/tx_systick_retune.c",
     "../port/esp-hosted/src/ra8_esp_hosted_fmt.c",
     "../port/esp-hosted/src/ra8_esp_hosted_gpio.c",
     "../port/esp-hosted/src/ra8_esp_hosted_gpio_edge.c",
