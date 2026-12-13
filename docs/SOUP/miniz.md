@@ -113,4 +113,6 @@ document makes. Both files were restored to the release artifact's bytes.
 - Use case + risk mitigation re-verified against the tree and corrected:
   2026-08-04. The qualification had been scoped to EPUB alone while
   five first-party libraries decode through this component.
+- SOUP reduction evaluation against Zig 0.17.0 `std.compress.flate` and `std.zip`:
+  2026-12-12 (retain on Zig 0.17.0; see [miniz-evaluation.md](miniz-evaluation.md))
 - Expected re-review by: 2027-05-02
