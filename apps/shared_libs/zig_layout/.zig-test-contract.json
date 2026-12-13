@@ -1,0 +1,21 @@
+{
+  "test_roots": [
+    "src/root.zig",
+    "tests/layout_test.zig"
+  ],
+  "covered_sources": [
+    "src/root.zig",
+    "src/arena.zig",
+    "src/xhtml.zig",
+    "src/css.zig",
+    "src/selector.zig",
+    "src/style.zig",
+    "src/bidi.zig",
+    "src/display_list.zig",
+    "src/inline.zig",
+    "src/table.zig",
+    "src/layout.zig",
+    "tests/layout_test.zig"
+  ],
+  "minimum_tests": 16
+}
