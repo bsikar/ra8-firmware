@@ -47,13 +47,28 @@ pub fn build(b: *std.Build) void {
 
     const test_step = b.step("test", "Run all ra8_zig_usb unit and wire-loopback tests");
 
-    const unit_tests = b.addTest(.{
-        .root_module = b.createModule(.{
-            .root_source_file = b.path("src/root.zig"),
+    const test_files = [_][]const u8{
+        "tests/ch9_desc_test.zig",
+        "tests/device_cdc_test.zig",
+        "tests/device_msc_test.zig",
+        "tests/device_hid_test.zig",
+        "tests/device_dfu_test.zig",
+        "tests/device_uac_test.zig",
+        "tests/host_hub_test.zig",
+        "tests/host_cdc_ecm_test.zig",
+        "tests/ra8_hal_adapter_test.zig",
+        "tests/composite_and_edge_test.zig",
+    };
+
+    for (test_files) |tf| {
+        const mod = b.createModule(.{
+            .root_source_file = b.path(tf),
             .target = target,
             .optimize = optimize,
-        }),
-    });
-    const run_unit_tests = b.addRunArtifact(unit_tests);
-    test_step.dependOn(&run_unit_tests.step);
+        });
+        mod.addImport("ra8_zig_usb", usb_mod);
+        const t = b.addTest(.{ .root_module = mod });
+        const run_t = b.addRunArtifact(t);
+        test_step.dependOn(&run_t.step);
+    }
 }

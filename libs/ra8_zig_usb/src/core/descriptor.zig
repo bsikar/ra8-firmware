@@ -30,7 +30,7 @@ pub const DeviceDesc = struct {
     pub fn encode(self: DeviceDesc, out: []u8) UsbError!usize {
         if (out.len < wire_len) return error.BufferTooSmall;
         out[0] = wire_len;
-        out[1] = @intFromEnum(ch9.DescriptorType.device);
+        out[1] = @backingInt(ch9.DescriptorType.device);
         std.mem.writeInt(u16, out[2..4], self.bcd_usb, .little);
         out[4] = self.device_class;
         out[5] = self.device_subclass;
@@ -48,7 +48,7 @@ pub const DeviceDesc = struct {
 
     pub fn decode(data: []const u8) UsbError!DeviceDesc {
         if (data.len < wire_len) return error.InvalidDescriptor;
-        if (data[0] < wire_len or data[1] != @intFromEnum(ch9.DescriptorType.device)) {
+        if (data[0] < wire_len or data[1] != @backingInt(ch9.DescriptorType.device)) {
             return error.InvalidDescriptor;
         }
         return .{
@@ -81,7 +81,7 @@ pub const ConfigDesc = struct {
 
     pub fn decode(data: []const u8) UsbError!ConfigDesc {
         if (data.len < wire_len) return error.InvalidDescriptor;
-        if (data[0] < wire_len or data[1] != @intFromEnum(ch9.DescriptorType.configuration)) {
+        if (data[0] < wire_len or data[1] != @backingInt(ch9.DescriptorType.configuration)) {
             return error.InvalidDescriptor;
         }
         return .{
@@ -108,7 +108,7 @@ pub const IadDesc = struct {
 
     pub fn decode(data: []const u8) UsbError!IadDesc {
         if (data.len < wire_len or data[0] < wire_len or
-            data[1] != @intFromEnum(ch9.DescriptorType.interface_association))
+            data[1] != @backingInt(ch9.DescriptorType.interface_association))
         {
             return error.InvalidDescriptor;
         }
@@ -137,7 +137,7 @@ pub const InterfaceDesc = struct {
 
     pub fn decode(data: []const u8) UsbError!InterfaceDesc {
         if (data.len < wire_len or data[0] < wire_len or
-            data[1] != @intFromEnum(ch9.DescriptorType.interface))
+            data[1] != @backingInt(ch9.DescriptorType.interface))
         {
             return error.InvalidDescriptor;
         }
@@ -163,12 +163,12 @@ pub const EndpointDesc = struct {
     pub const wire_len: usize = 7;
 
     pub fn transferType(self: EndpointDesc) ch9.TransferType {
-        return @enumFromInt(@as(u2, @truncate(self.attributes & 0x03)));
+        return @fromBackingInt(@intCast(@as(u2, @truncate(self.attributes & 0x03))));
     }
 
     pub fn decode(data: []const u8) UsbError!EndpointDesc {
         if (data.len < wire_len or data[0] < wire_len or
-            data[1] != @intFromEnum(ch9.DescriptorType.endpoint))
+            data[1] != @backingInt(ch9.DescriptorType.endpoint))
         {
             return error.InvalidDescriptor;
         }
@@ -186,14 +186,14 @@ pub const HidDesc = struct {
     bcd_hid: u16 = 0x0111,
     country_code: u8 = 0,
     num_descriptors: u8 = 1,
-    report_desc_type: u8 = @intFromEnum(ch9.DescriptorType.hid_report),
+    report_desc_type: u8 = @backingInt(ch9.DescriptorType.hid_report),
     report_desc_length: u16,
 
     pub const wire_len: usize = 9;
 
     pub fn decode(data: []const u8) UsbError!HidDesc {
         if (data.len < wire_len or data[0] < wire_len or
-            data[1] != @intFromEnum(ch9.DescriptorType.hid))
+            data[1] != @backingInt(ch9.DescriptorType.hid))
         {
             return error.InvalidDescriptor;
         }
@@ -244,7 +244,7 @@ pub const CdcEcmFuncDesc = struct {
 
     pub fn decode(data: []const u8) UsbError!CdcEcmFuncDesc {
         if (data.len < wire_len or data[0] < wire_len or
-            data[1] != @intFromEnum(ch9.DescriptorType.cs_interface) or
+            data[1] != @backingInt(ch9.DescriptorType.cs_interface) or
             data[2] != subtype)
         {
             return error.InvalidDescriptor;
@@ -273,7 +273,7 @@ pub const HubDesc = struct {
         const total: usize = 7 + 2 * bitmap_bytes;
         if (out.len < total) return error.BufferTooSmall;
         out[0] = @intCast(total);
-        out[1] = @intFromEnum(ch9.DescriptorType.hub);
+        out[1] = @backingInt(ch9.DescriptorType.hub);
         out[2] = self.num_ports;
         std.mem.writeInt(u16, out[3..5], self.hub_characteristics, .little);
         out[5] = self.pwr_on_to_pwr_good_2ms;
@@ -286,7 +286,7 @@ pub const HubDesc = struct {
     }
 
     pub fn decode(data: []const u8) UsbError!HubDesc {
-        if (data.len < 9 or data[0] < 9 or data[1] != @intFromEnum(ch9.DescriptorType.hub)) {
+        if (data.len < 9 or data[0] < 9 or data[1] != @backingInt(ch9.DescriptorType.hub)) {
             return error.InvalidDescriptor;
         }
         const n = data[2];
@@ -338,7 +338,7 @@ pub const DescWriter = struct {
         self.config_start = self.pos;
         const s = try self.allocBytes(ConfigDesc.wire_len);
         s[0] = ConfigDesc.wire_len;
-        s[1] = @intFromEnum(ch9.DescriptorType.configuration);
+        s[1] = @backingInt(ch9.DescriptorType.configuration);
         std.mem.writeInt(u16, s[2..4], ConfigDesc.wire_len, .little);
         s[4] = cfg.num_interfaces;
         s[5] = cfg.configuration_value;
@@ -359,7 +359,7 @@ pub const DescWriter = struct {
     pub fn writeIad(self: *DescWriter, iad: IadDesc) UsbError!void {
         const s = try self.allocBytes(IadDesc.wire_len);
         s[0] = IadDesc.wire_len;
-        s[1] = @intFromEnum(ch9.DescriptorType.interface_association);
+        s[1] = @backingInt(ch9.DescriptorType.interface_association);
         s[2] = iad.first_interface;
         s[3] = iad.interface_count;
         s[4] = iad.function_class;
@@ -371,7 +371,7 @@ pub const DescWriter = struct {
     pub fn writeInterface(self: *DescWriter, iface: InterfaceDesc) UsbError!void {
         const s = try self.allocBytes(InterfaceDesc.wire_len);
         s[0] = InterfaceDesc.wire_len;
-        s[1] = @intFromEnum(ch9.DescriptorType.interface);
+        s[1] = @backingInt(ch9.DescriptorType.interface);
         s[2] = iface.interface_number;
         s[3] = iface.alternate_setting;
         s[4] = iface.num_endpoints;
@@ -384,7 +384,7 @@ pub const DescWriter = struct {
     pub fn writeEndpoint(self: *DescWriter, ep: EndpointDesc) UsbError!void {
         const s = try self.allocBytes(EndpointDesc.wire_len);
         s[0] = EndpointDesc.wire_len;
-        s[1] = @intFromEnum(ch9.DescriptorType.endpoint);
+        s[1] = @backingInt(ch9.DescriptorType.endpoint);
         s[2] = ep.address.raw;
         s[3] = ep.attributes;
         std.mem.writeInt(u16, s[4..6], ep.max_packet_size, .little);
@@ -395,7 +395,7 @@ pub const DescWriter = struct {
     pub fn writeAudioEndpoint(self: *DescWriter, ep: EndpointDesc, refresh: u8, synch_addr: u8) UsbError!void {
         const s = try self.allocBytes(9);
         s[0] = 9;
-        s[1] = @intFromEnum(ch9.DescriptorType.endpoint);
+        s[1] = @backingInt(ch9.DescriptorType.endpoint);
         s[2] = ep.address.raw;
         s[3] = ep.attributes;
         std.mem.writeInt(u16, s[4..6], ep.max_packet_size, .little);
@@ -407,7 +407,7 @@ pub const DescWriter = struct {
     pub fn writeHid(self: *DescWriter, hid: HidDesc) UsbError!void {
         const s = try self.allocBytes(HidDesc.wire_len);
         s[0] = HidDesc.wire_len;
-        s[1] = @intFromEnum(ch9.DescriptorType.hid);
+        s[1] = @backingInt(ch9.DescriptorType.hid);
         std.mem.writeInt(u16, s[2..4], hid.bcd_hid, .little);
         s[4] = hid.country_code;
         s[5] = hid.num_descriptors;
@@ -428,7 +428,7 @@ pub const DescWriter = struct {
     pub fn writeCdcHeader(self: *DescWriter, bcd_cdc: u16) UsbError!void {
         const s = try self.allocBytes(5);
         s[0] = 5;
-        s[1] = @intFromEnum(ch9.DescriptorType.cs_interface);
+        s[1] = @backingInt(ch9.DescriptorType.cs_interface);
         s[2] = 0x00;
         std.mem.writeInt(u16, s[3..5], bcd_cdc, .little);
     }
@@ -436,7 +436,7 @@ pub const DescWriter = struct {
     pub fn writeCdcCallMgmt(self: *DescWriter, caps: u8, data_iface: u8) UsbError!void {
         const s = try self.allocBytes(5);
         s[0] = 5;
-        s[1] = @intFromEnum(ch9.DescriptorType.cs_interface);
+        s[1] = @backingInt(ch9.DescriptorType.cs_interface);
         s[2] = 0x01;
         s[3] = caps;
         s[4] = data_iface;
@@ -445,7 +445,7 @@ pub const DescWriter = struct {
     pub fn writeCdcAcm(self: *DescWriter, caps: u8) UsbError!void {
         const s = try self.allocBytes(4);
         s[0] = 4;
-        s[1] = @intFromEnum(ch9.DescriptorType.cs_interface);
+        s[1] = @backingInt(ch9.DescriptorType.cs_interface);
         s[2] = 0x02;
         s[3] = caps;
     }
@@ -453,7 +453,7 @@ pub const DescWriter = struct {
     pub fn writeCdcUnion(self: *DescWriter, control_iface: u8, subordinate_iface: u8) UsbError!void {
         const s = try self.allocBytes(5);
         s[0] = 5;
-        s[1] = @intFromEnum(ch9.DescriptorType.cs_interface);
+        s[1] = @backingInt(ch9.DescriptorType.cs_interface);
         s[2] = 0x06;
         s[3] = control_iface;
         s[4] = subordinate_iface;
@@ -462,7 +462,7 @@ pub const DescWriter = struct {
     pub fn writeCdcEcm(self: *DescWriter, ecm: CdcEcmFuncDesc) UsbError!void {
         const s = try self.allocBytes(CdcEcmFuncDesc.wire_len);
         s[0] = CdcEcmFuncDesc.wire_len;
-        s[1] = @intFromEnum(ch9.DescriptorType.cs_interface);
+        s[1] = @backingInt(ch9.DescriptorType.cs_interface);
         s[2] = CdcEcmFuncDesc.subtype;
         s[3] = ecm.i_mac_address;
         std.mem.writeInt(u32, s[4..8], ecm.ethernet_statistics, .little);
@@ -476,7 +476,7 @@ pub const DescWriter = struct {
 pub fn encodeLangId(langid: u16, out: []u8) UsbError!usize {
     if (out.len < 4) return error.BufferTooSmall;
     out[0] = 4;
-    out[1] = @intFromEnum(ch9.DescriptorType.string);
+    out[1] = @backingInt(ch9.DescriptorType.string);
     std.mem.writeInt(u16, out[2..4], langid, .little);
     return 4;
 }
@@ -487,7 +487,7 @@ pub fn encodeAsciiString(text: []const u8, out: []u8) UsbError!usize {
     if (wire_len > 255) return error.InvalidArg;
     if (out.len < wire_len) return error.BufferTooSmall;
     out[0] = @intCast(wire_len);
-    out[1] = @intFromEnum(ch9.DescriptorType.string);
+    out[1] = @backingInt(ch9.DescriptorType.string);
     for (text, 0..) |ch, i| {
         out[2 + i * 2] = ch;
         out[2 + i * 2 + 1] = 0;
@@ -497,7 +497,7 @@ pub fn encodeAsciiString(text: []const u8, out: []u8) UsbError!usize {
 
 /// Decode a USB UTF-16LE String Descriptor into ASCII bytes in `out`.
 pub fn decodeAsciiString(desc: []const u8, out: []u8) UsbError!usize {
-    if (desc.len < 2 or desc[1] != @intFromEnum(ch9.DescriptorType.string)) {
+    if (desc.len < 2 or desc[1] != @backingInt(ch9.DescriptorType.string)) {
         return error.InvalidDescriptor;
     }
     const wire_len = @min(@as(usize, desc[0]), desc.len);
@@ -555,7 +555,7 @@ pub const DescIter = struct {
         const slice = self.data[self.offset .. self.offset + len];
         self.offset += len;
         return .{
-            .desc_type = @enumFromInt(slice[1]),
+            .desc_type = @fromBackingInt(@intCast(slice[1])),
             .bytes = slice,
         };
     }

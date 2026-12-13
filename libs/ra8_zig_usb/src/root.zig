@@ -1,29 +1,56 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! `ra8_zig_usb`: First-party freestanding Zig 0.17.0 USB 2.0 Device & Host stack.
+//! `ra8_zig_usb`: First-party freestanding Zig 0.17.0 USB 2.0 Device & Host stack
+//! over hardware-agnostic `Dcd` / `Hcd` traits and `ra8_hal` USB adapters.
+//! Zero heap allocation.
 
 pub const ch9 = @import("core/ch9.zig");
 pub const descriptor = @import("core/descriptor.zig");
+
 pub const dcd = @import("hal/dcd.zig");
 pub const hcd = @import("hal/hcd.zig");
 pub const ra8_hal_adapter = @import("hal/ra8_hal_adapter.zig");
 
-test "ch9 and descriptor smoke" {
-    const std = @import("std");
-    const setup = ch9.SetupPacket{
-        .bm_request_type = ch9.makeRequestType(.in, .standard, .device),
-        .b_request = @intFromEnum(ch9.StandardRequest.get_descriptor),
-        .w_value = (@as(u16, @intFromEnum(ch9.DescriptorType.device)) << 8) | 0,
-        .w_index = 0,
-        .w_length = 18,
-    };
-    const raw = setup.encode();
-    const decoded = ch9.SetupPacket.decode(&raw);
-    try std.testing.expectEqual(setup, decoded);
-    try std.testing.expectEqual(ch9.Direction.in, decoded.direction());
-    try std.testing.expectEqual(ch9.DescriptorType.device, decoded.descType());
+pub const device = struct {
+    pub const stack = @import("device/stack.zig");
+    pub const cdc_acm = @import("device/cdc_acm.zig");
+    pub const msc_bot = @import("device/msc_bot.zig");
+    pub const hid = @import("device/hid.zig");
+    pub const dfu = @import("device/dfu.zig");
+    pub const uac_audio = @import("device/uac_audio.zig");
+};
+
+pub const host = struct {
+    pub const stack = @import("host/stack.zig");
+    pub const hub = @import("host/hub.zig");
+    pub const msc = @import("host/msc.zig");
+    pub const hid = @import("host/hid.zig");
+    pub const cdc_ecm = @import("host/cdc_ecm.zig");
+};
+
+pub const sim = struct {
+    pub const wire_bus = @import("sim/wire_bus.zig");
+    pub const virtual_hub = @import("sim/virtual_hub.zig");
+};
+
+comptime {
+    _ = ch9;
+    _ = descriptor;
     _ = dcd;
     _ = hcd;
     _ = ra8_hal_adapter;
+    _ = device.stack;
+    _ = device.cdc_acm;
+    _ = device.msc_bot;
+    _ = device.hid;
+    _ = device.dfu;
+    _ = device.uac_audio;
+    _ = host.stack;
+    _ = host.hub;
+    _ = host.msc;
+    _ = host.hid;
+    _ = host.cdc_ecm;
+    _ = sim.wire_bus;
+    _ = sim.virtual_hub;
 }

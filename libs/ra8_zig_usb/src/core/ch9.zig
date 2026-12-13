@@ -59,7 +59,7 @@ pub const EndpointAddr = struct {
     raw: u8,
 
     pub fn init(ep_num: u4, direction: Direction) EndpointAddr {
-        return .{ .raw = @as(u8, ep_num) | (@as(u8, @intFromEnum(direction)) << 7) };
+        return .{ .raw = @as(u8, ep_num) | (@as(u8, @backingInt(direction)) << 7) };
     }
 
     pub fn num(self: EndpointAddr) u4 {
@@ -106,9 +106,9 @@ pub const Recipient = enum(u5) {
 
 /// Build a bmRequestType byte.
 pub fn makeRequestType(dir: Direction, req_type: RequestType, recipient: Recipient) u8 {
-    return (@as(u8, @intFromEnum(dir)) << 7) |
-        (@as(u8, @intFromEnum(req_type)) << 5) |
-        @as(u8, @intFromEnum(recipient));
+    return (@as(u8, @backingInt(dir)) << 7) |
+        (@as(u8, @backingInt(req_type)) << 5) |
+        @as(u8, @backingInt(recipient));
 }
 
 /// Standard USB 2.0 bRequest codes (Table 9-4).
@@ -187,15 +187,15 @@ pub const SetupPacket = struct {
     }
 
     pub fn requestType(self: SetupPacket) RequestType {
-        return @enumFromInt(@as(u2, @truncate((self.bm_request_type >> 5) & 0x03)));
+        return @fromBackingInt(@intCast(@as(u2, @truncate((self.bm_request_type >> 5) & 0x03))));
     }
 
     pub fn recipient(self: SetupPacket) Recipient {
-        return @enumFromInt(@as(u5, @truncate(self.bm_request_type & 0x1F)));
+        return @fromBackingInt(@intCast(@as(u5, @truncate(self.bm_request_type & 0x1F))));
     }
 
     pub fn descType(self: SetupPacket) DescriptorType {
-        return @enumFromInt(@as(u8, @truncate(self.w_value >> 8)));
+        return @fromBackingInt(@intCast(@as(u8, @truncate(self.w_value >> 8))));
     }
 
     pub fn descIndex(self: SetupPacket) u8 {
