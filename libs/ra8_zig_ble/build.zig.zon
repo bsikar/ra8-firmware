@@ -1,0 +1,14 @@
+.{
+    .name = .ra8_zig_ble,
+    .version = "0.1.0",
+    .fingerprint = 0x8a5f7d5ca68de806,
+    .minimum_zig_version = "0.17.0",
+    .dependencies = .{},
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "README.md",
+        "src",
+        "tests",
+    },
+}
