@@ -82,6 +82,7 @@ pub const ns_image = @import("tests/zig_build_graph/ns_image.zig");
 const ns_linker_script = @import("tests/zig_build_graph/ns_linker_script.zig");
 pub const command_surface = @import("tests/zig_build_graph/command_surface.zig");
 pub const zig_archive = @import("tests/zig_build_graph/zig_archive.zig");
+pub const app_manifest = @import("tests/zig_build_graph/app_manifest.zig");
 pub const app_shapes = @import("tests/zig_build_graph/app_shapes.zig");
 pub const host_flags = @import("tests/zig_build_graph/host_flags.zig");
 pub const vendored_arm = @import("tests/zig_build_graph/vendored_arm.zig");
@@ -255,6 +256,7 @@ pub fn build(b: *std.Build) void {
         .root_source_file = b.path("examples/ek_ra8d2/hw_validated/hil/dfu_bootloader/CMakeLists.txt"),
     });
 
+    app_manifest.addTests(b, zig_test_step, graph_test_module);
     const graph_tests = b.addTest(.{ .root_module = graph_test_module });
     zig_test_step.dependOn(&b.addRunArtifact(graph_tests).step);
     dev_tools.addTests(b, zig_test_step, optimize);
@@ -445,7 +447,8 @@ pub fn build(b: *std.Build) void {
     netxduo_host.add(b, netxduo_host_step, target, optimize);
     test_step.dependOn(netxduo_host_step);
 
-    const arm_step = b.step("arm", b.fmt("Cross-build {d} example apps for RA8D2 and RA8P1 (Cortex-M85)", .{cross_apps.len}));
+    const all_apps = cross_sources.allCrossApps(b);
+    const arm_step = b.step("arm", b.fmt("Cross-build {d} example apps for RA8D2 and RA8P1 (Cortex-M85)", .{all_apps.len}));
     cross_image.addCrossBuildWithOptions(b, arm_step, arm, app_filter, use_ccache, mcdc_build);
 
     const rust_lib_dir = b.option([]const u8, "rust-lib-dir", "Directory containing prebuilt Rust static archives for rust-arm (defaults to invoking cargo)");
@@ -509,8 +512,9 @@ pub fn build(b: *std.Build) void {
     const gen_tool_step = b.step("gen-tool", gen_tools.tool_step_description);
     const gen_check_step = b.step("gen-check", gen_tools.check_step_description);
     gen_tools.add(b, gen_tool_step, gen_check_step, zig_test_step, target, optimize);
+    const emit_app_zon = b.option(bool, "emit-app-zon", "Emit app.zon manifests for all CMakeLists apps under zig-out/app_zon/") orelse false;
     const shapes_step = b.step("shapes", app_shapes.step_description);
-    const shape_summary = app_shapes.add(b, shapes_step, test_step);
+    const shape_summary = app_shapes.add(b, shapes_step, test_step, emit_app_zon);
 
     const parity_step = b.step("parity", "Print the slice manifest the CMake parity check reads");
     for (slice) |member| {
@@ -526,7 +530,7 @@ pub fn build(b: *std.Build) void {
     // parity check compares against a real CMake configure of the same app,
     // and it is what makes a second app worth having here -- two apps with
     // different counts prove the source rules are rules.
-    for (cross_apps) |app| {
+    for (all_apps) |app| {
         const print_app = b.addSystemCommand(&.{ "printf", "%s\t%s\t%s\n" });
         print_app.addArg(app.name);
         print_app.addArg(app.linker_script);
@@ -792,7 +796,7 @@ fn compileDbEntries(b: *std.Build) []const compile_db.Entry {
     // rather than failing the step, the same skip the `arm` step takes; the
     // count on `zig build parity` is what shows which of the two you got.
     if (findArmTools(b)) |tools| {
-        for (cross_apps) |app| {
+        for (cross_sources.allCrossApps(b)) |app| {
             const app_globals = build_type.globalsForTarget(b.allocator, arm, app.min_build_type, cross_image.base());
             const global_defines = arm_flags.globalDefines(app_globals.production_build);
             const middlewares = middleware.resolve(b.allocator, app.uses);

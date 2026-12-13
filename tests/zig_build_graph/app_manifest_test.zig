@@ -1,0 +1,107 @@
+//! SPDX-License-Identifier: MIT
+//! Copyright (c) 2026 Brighton Sikarskie
+//!
+//! Unit tests for `app.zon` schema parsing, ZON serialization, table merge,
+//! and CMakeLists parity across pilot manifests (RA8FW-1454, 1455, 1457).
+
+const std = @import("std");
+const graph = @import("build_graph");
+const app_manifest = graph.app_manifest;
+const app_shapes = graph.app_shapes;
+const app_zon_index = @import("app_zon_index");
+
+test "app.zon schema parses all ra8_add_app keywords and round-trips through renderZon" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const alloc = arena.allocator();
+
+    const full = app_manifest.Manifest{
+        .name = "full_schema_probe",
+        .board = "ra8p1",
+        .stack_bytes = 8192,
+        .description = "Covers every schema flag",
+        .uses = &.{ "threadx", "usbx", "netxduo", "levelx", "nimble", "mbedtls", "esp_hosted", "tflite_micro" },
+        .libs = &.{ "ra8_io", "ra8_fs", "ra8_board_ra8p1" },
+        .zig_libraries = &.{"ra8_core"},
+        .off_target_libs = &.{"ra8_psa_crypto"},
+        .threadx_heap = "SDRAM",
+        .mram_length = "512K",
+        .boot_profile = "ns_usb_handoff",
+        .no_nsc = true,
+        .nsc_srcs = &.{"ra8_nsc_cgc.c"},
+        .extra_srcs = &.{"examples/common/helper.c"},
+        .aux_srcs = &.{"src/cpu1_main.c"},
+        .sram_text = &.{"ra8_flash.c"},
+        .cpu1_image = true,
+        .ns_inline_image = true,
+        .links_in_debug = false,
+        .trust_zone = true,
+        .cmse_implib = "app_implib.o",
+        .zig_main = "src/main.zig",
+        .txm_module = "hello",
+        .txm_manager = true,
+        .ra8app_module = "setup",
+        .ra8app_modules = &.{ "a", "b" },
+    };
+
+    const rendered = try app_manifest.renderZon(alloc, full);
+    const parsed = try app_manifest.parseZon(std.testing.allocator, alloc, "probe/app.zon", rendered);
+    try std.testing.expect(app_manifest.findDriftField(parsed, full) == null);
+    try std.testing.expectEqualStrings("full_schema_probe", parsed.name);
+    try std.testing.expectEqual(@as(u32, 8192), parsed.stack_bytes);
+    try std.testing.expect(parsed.cpu1_image);
+    try std.testing.expect(parsed.ns_inline_image);
+    try std.testing.expect(parsed.no_nsc);
+    try std.testing.expect(!parsed.links_in_debug);
+    try std.testing.expect(parsed.trust_zone);
+    try std.testing.expectEqualStrings("app_implib.o", parsed.cmse_implib.?);
+    try std.testing.expectEqualStrings("src/main.zig", parsed.zig_main.?);
+
+    const cross = app_manifest.toCrossApp(alloc, "examples/probe", parsed);
+    try std.testing.expectEqualStrings("libs/ra8_board_ra8p1", cross.board);
+    try std.testing.expectEqualStrings("libs/ra8_board_ra8p1/ld/linker_script.ld", cross.linker_script);
+    try std.testing.expectEqualStrings("SDRAM", cross.threadx_heap.?);
+    try std.testing.expectEqualStrings("512K", cross.mram_length.?);
+    try std.testing.expectEqualStrings("ns_usb_handoff", cross.boot_profile.?);
+}
+
+test "mergeWithTable overrides matching dirs in place and appends new manifests" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const alloc = arena.allocator();
+
+    const table = [_]graph.cross_sources.CrossApp{
+        .{ .name = "first", .dir = "examples/a", .board = "libs/ra8_board_ek_ra8d2", .linker_script = "x.ld", .libraries = &.{}, .zig_libraries = &.{} },
+        .{ .name = "second", .dir = "examples/b", .board = "libs/ra8_board_ek_ra8d2", .linker_script = "x.ld", .libraries = &.{}, .zig_libraries = &.{} },
+    };
+    const m_override = app_manifest.Manifest{ .name = "first", .stack_bytes = 4096 };
+    const m_new = app_manifest.Manifest{ .name = "third", .uses = &.{"threadx"} };
+    const disc = [_]app_manifest.DiscoveredApp{
+        .{ .dir = "examples/a", .manifest_path = "examples/a/app.zon", .raw_text = "", .manifest = m_override, .cross_app = app_manifest.toCrossApp(alloc, "examples/a", m_override) },
+        .{ .dir = "examples/c", .manifest_path = "examples/c/app.zon", .raw_text = "", .manifest = m_new, .cross_app = app_manifest.toCrossApp(alloc, "examples/c", m_new) },
+    };
+    const merged = app_manifest.mergeWithTable(alloc, &table, &disc);
+    try std.testing.expectEqual(@as(usize, 3), merged.len);
+    try std.testing.expectEqual(@as(u32, 4096), merged[0].stack_bytes);
+    try std.testing.expectEqualStrings("second", merged[1].name);
+    try std.testing.expectEqualStrings("third", merged[2].name);
+}
+
+test "findDriftField detects CMake drift and accepts pilot dfu_selftest_* manifests" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const alloc = arena.allocator();
+
+    const a = app_manifest.Manifest{ .name = "x", .stack_bytes = 4000, .uses = &.{"threadx"} };
+    const b = app_manifest.Manifest{ .name = "x", .stack_bytes = 2200, .uses = &.{"threadx"} };
+    try std.testing.expectEqualStrings("stack_bytes", app_manifest.findDriftField(a, b).?);
+
+    var found: usize = 0;
+    for (app_zon_index.entries) |entry| {
+        if (std.mem.indexOf(u8, entry.dir, "dfu_selftest_") != null) found += 1;
+        const m = try app_manifest.parseZon(std.testing.allocator, alloc, entry.path, entry.zon);
+        try std.testing.expect(m.name.len > 0);
+    }
+    try std.testing.expectEqual(@as(usize, 3), found);
+    _ = app_shapes;
+}
