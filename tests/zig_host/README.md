@@ -43,6 +43,7 @@ zig build test -Dsuite=all -j2
 | `core_hal.zig` | Builds `libra8_core_hal.a` once and `ra8_fake_mmap.o` as a separate object so its `[[gnu::constructor]]` is unconditionally linked into every host test binary. |
 | `test_catalog.zig` | Auto-discovers standard tests under `tests/<domain>/src/`, `apps/board/stand_alone/*/tests/src/`, `apps/shared_libs/*/tests/src/`, and `examples/ek_ra8d2/common/network_provision/tests/src/`, plus per-test overrides and standalone flags. |
 | `runner.zig` | Generates consolidated per-module runner binaries (forking per test case for isolation) and builds standalone targets, including `zig cc -Wl,--wrap=...` linking for symbol-wrapping coverage tests. |
+| `security_tests.zig` | Native Zig unit suites ported from `tests/security/src/*.c` using `translate-c`, `CoreHalBundle`, and `tf_psa_crypto`. |
 | `special_tests.zig` | Special C targets outside the auto-glob: freestanding core primitives, standalone exFAT fixture test, real TF-PSA-Crypto suites, RA8P1-gated NPU suites, LevelX storage suites, and `test_alphabet_soup`. |
 | `special_wireless_cxx.zig` | Special wireless targets (`ra8_c6link`, NimBLE BLE host, `ra8_wifi` C6 backend, `wifi_hal_join`) and C++17 targets (EPUB/RABOOK XML shims, TFLite-micro op-subset and interpreter suites). |
 
@@ -53,7 +54,7 @@ zig build test -Dsuite=all -j2
 | `bench` | 1 | `test_ra8_bench_output` |
 | `core` | 22 | Includes standalone `test_ra8_freestanding`, `test_ra8_rand_stub`, `test_ra8_io_stream_posix` |
 | `if` | 6 | `fw_if` clock/timer/PWM ports and RA8 adapters |
-| `security` | 31 | Includes `--wrap` `test_ra8_nsc_periph_init_cov`, `test_mbedtls_psa_rng`, `test_psa_real_kat` |
+| `security` | 31 | 30 native Zig suites in `tests/security/tests/*_test.zig` (incl. `test_mbedtls_psa_rng`) plus `test_psa_real_kat` |
 | `host` | 2 | `test_ra8_fs_exfat` (decompressed `.gz` fixture) and `test_alphabet_soup` |
 | `hal` | 99 | Peripheral HAL unit and MC/DC suites |
 | `graphics` | 45 | GLCDC, DRW2D, e-paper, camera, display PAL, OV5640 |

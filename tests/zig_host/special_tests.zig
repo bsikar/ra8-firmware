@@ -69,45 +69,11 @@ pub fn recordTest(b: *std.Build, manifest: *std.ArrayList(u8), suite_name: []con
 pub fn wireCoreCryptoNpuStorage(b: *std.Build, ctx: SpecialContext) usize {
     var count: usize = 0;
 
-    // 3. Real TF-PSA-Crypto suites
-    const want_rng = matchesAnySuite(ctx, "test_mbedtls_psa_rng", &.{ "security", "crypto" });
+    // 3. Real TF-PSA-Crypto KAT suite (test_mbedtls_psa_rng lives in security_tests.zig)
     const want_kat = matchesAnySuite(ctx, "test_psa_real_kat", &.{ "misc", "security", "crypto" });
-    if (want_rng or want_kat) {
+    if (want_kat) {
         if (b.lazyDependency("tf_psa_crypto", .{})) |tfpsa| {
-            if (want_rng) {
-                const mod = b.createModule(.{
-                    .target = ctx.target,
-                    .optimize = ctx.c_optimize,
-                    .link_libc = true,
-                    .sanitize_c = .off,
-                });
-                mod.addIncludePath(b.path("support/inc"));
-                mod.addIncludePath(b.path("../libs/ra8_core/inc"));
-                mod.addIncludePath(b.path("../soc/ra8/inc"));
-                mod.addIncludePath(b.path("../libs/ra8_hal/inc"));
-                mod.addSystemIncludePath(tfpsa.path("drivers/builtin/include"));
-                mod.addSystemIncludePath(tfpsa.path("include"));
-                const flags = &[_][]const u8{
-                    "-std=gnu23",
-                    "-DUNIT_TEST",
-                    "-DMBEDTLS_PSA_CRYPTO_EXTERNAL_RNG=1",
-                    "-DRA8_LOG_LEVEL=0",
-                    "-Wall",
-                    "-Wextra",
-                    "-Werror",
-                };
-                mod.addCSourceFile(.{ .file = b.path("security/src/test_mbedtls_psa_rng.c"), .flags = flags });
-                mod.addCSourceFile(.{
-                    .file = b.path("../examples/_unsupported/threadx_https_client/src/mbedtls_psa_rng.c"),
-                    .flags = flags,
-                });
-                const exe = b.addExecutable(.{ .name = "test_mbedtls_psa_rng", .root_module = mod });
-                ctx.build_step.dependOn(&exe.step);
-                ctx.run_step.dependOn(&b.addRunArtifact(exe).step);
-                recordTest(b, ctx.manifest, "crypto", "test_mbedtls_psa_rng");
-                count += 1;
-            }
-            if (want_kat) {
+            {
                 const translate_c_dep = b.dependency("translate_c", .{});
                 const wf_kat = b.addWriteFiles();
                 const kat_hdr = wf_kat.add("psa_real_kat_c.h",
