@@ -312,11 +312,7 @@ list(REMOVE_ITEM RA8_TEST_SOURCES
 # ra8_add_test() auto-glob.
 list(REMOVE_ITEM RA8_TEST_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_cache_store_demo.c)
 
-# test_mbedtls_psa_rng.c compiles the HTTPS example's production RNG adapter
-# with RA8_OFF_TARGET undefined and a test-scoped PSA ABI header. Register it by
-# hand in tests_crypto.cmake so the shared off-target object library cannot hide
-# the production callback body.
-list(REMOVE_ITEM RA8_TEST_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/security/src/test_mbedtls_psa_rng.c)
+# (test_mbedtls_psa_rng was ported to Zig in tests/security/tests/mbedtls_psa_rng_test.zig)
 
 # test_ra8_npu.c drives the Arm Ethos-U55 NPU driver, whose body in
 # ra8_npu.c is device-gated behind RA8_HAS_NPU (RA8P1-only). The shared ra8_core_hal

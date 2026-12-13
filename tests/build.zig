@@ -37,6 +37,7 @@ const shared_libs_epub_unarch_tests = @import("zig_host/shared_libs_epub_unarch_
 const shared_libs_jof_rabook_tests = @import("zig_host/shared_libs_jof_rabook_tests.zig");
 const shared_libs_reflow_tests = @import("zig_host/shared_libs_reflow_tests.zig");
 const ereader_tests = @import("zig_host/ereader_tests.zig");
+const security_tests = @import("zig_host/security_tests.zig");
 const fuzz_bench = @import("zig_host/fuzz_bench.zig");
 const shard = @import("zig_host/shard.zig");
 const special_tests = @import("zig_host/special_tests.zig");
@@ -200,6 +201,7 @@ pub fn build(b: *std.Build) void {
         _ = storage_tests_part2.wireStorageSuites(b, collect_ctx);
         _ = storage_tests_part3.wireStorageSuites(b, collect_ctx);
         _ = fuzz_tests.wireFuzzSuites(b, collect_ctx);
+        _ = security_tests.wireSecuritySuites(b, collect_ctx);
         _ = special_tests.wireCoreCryptoNpuStorage(b, collect_ctx);
         _ = wireless_net_tests.wireWirelessNetSuites(b, collect_ctx);
         _ = misc_part1_a.wireMiscPart1A(b, collect_ctx);
@@ -301,6 +303,7 @@ pub fn build(b: *std.Build) void {
     _ = storage_tests_part2.wireStorageSuites(b, special_ctx);
     _ = storage_tests_part3.wireStorageSuites(b, special_ctx);
     _ = fuzz_tests.wireFuzzSuites(b, special_ctx);
+    _ = security_tests.wireSecuritySuites(b, special_ctx);
     _ = special_tests.wireCoreCryptoNpuStorage(b, special_ctx);
     _ = wireless_net_tests.wireWirelessNetSuites(b, special_ctx);
     _ = misc_part1_a.wireMiscPart1A(b, special_ctx);

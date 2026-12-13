@@ -14,15 +14,10 @@
 # to the driver and to the fragments included after it.
 
 # ---------------------------------------------------------------------------
-# test_stub_crypto_gate: reachability half of the stub-vs-production
-# crypto gate. The auto-glob above already registered it (it links ra8_core_hal,
-# built under RA8_OFF_TARGET, so the guarded #if branch is active). Define
-# RA8_INSECURE_STUB_CRYPTO on it too, so it faithfully compiles under the opt-in
-# flag the gate governs -- both flags select the same insecure #if branch, and
-# the test asserts those stub bodies are reachable-but-insecure (a fail-closed
-# #else would return k_ra8_err_not_supported and fail every case).
+# All C security suites under tests/security/src/ (including
+# test_stub_crypto_gate and test_mbedtls_psa_rng) were ported to native Zig
+# tests in tests/security/tests/*_test.zig (RA8FW-1571).
 # ---------------------------------------------------------------------------
-ra8_test_add_compile_defs(test_stub_crypto_gate RA8_INSECURE_STUB_CRYPTO)
 
 # ---------------------------------------------------------------------------
 # The RSIP device-security fail-closed contract moved to the Zig unit with
@@ -30,36 +25,8 @@ ra8_test_add_compile_defs(test_stub_crypto_gate RA8_INSECURE_STUB_CRYPTO)
 # libs/ra8_hal/tests/rsip_devsec_test.zig in the test-zig run, so the
 # hand-built test_ra8_rsip_devsec_failclosed target is gone.
 
-# ---------------------------------------------------------------------------
-# The HTTPS example's PSA external-RNG adapter is normally firmware-only. Build
-# that exact production TU without RA8_OFF_TARGET and provide only its RSIP seam
-# from the test so null rejection, device failure, and success are measured.
-# ---------------------------------------------------------------------------
-add_executable(
-  test_mbedtls_psa_rng ${CMAKE_CURRENT_SOURCE_DIR}/security/src/test_mbedtls_psa_rng.c
-                       ${FW_ROOT}/examples/_unsupported/threadx_https_client/src/mbedtls_psa_rng.c
-)
-target_include_directories(
-  test_mbedtls_psa_rng PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/support/inc ${FW_ROOT}/libs/ra8_core/inc
-                               ${FW_ROOT}/soc/ra8/inc ${FW_ROOT}/libs/ra8_hal/inc
-)
 include(${FW_ROOT}/cmake/tf_psa_crypto.cmake)
 ra8_tf_psa_crypto_paths(_RA8_TFPSA_KAT)
-target_include_directories(
-  test_mbedtls_psa_rng SYSTEM
-  PRIVATE ${_RA8_TFPSA_KAT_DIR}/drivers/builtin/include
-          ${_RA8_TFPSA_KAT_DIR}/include
-)
-target_compile_definitions(test_mbedtls_psa_rng PRIVATE MBEDTLS_PSA_CRYPTO_EXTERNAL_RNG=1)
-target_compile_options(
-  test_mbedtls_psa_rng
-  PRIVATE -Wall
-          -Wextra
-          -Werror
-          -URA8_OFF_TARGET
-          -DRA8_LOG_LEVEL=0
-)
-add_test(NAME test_mbedtls_psa_rng COMMAND test_mbedtls_psa_rng)
 
 # ---------------------------------------------------------------------------
 # T5-04: real-backend crypto known-answer test. The rest of the host build

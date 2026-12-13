@@ -48,7 +48,6 @@ pub const domain_suites = [_][]const u8{
     "if",
     "misc",
     "net",
-    "security",
     "storage",
     "usb",
     "wireless",
@@ -66,7 +65,6 @@ const excluded_tests = [_][]const u8{
     "test_ra8_freestanding",
     "test_ra8_rand_stub",
     "test_cache_store_demo",
-    "test_mbedtls_psa_rng",
     "test_ra8_npu",
     "test_ra8_npu_loader",
     "test_ra8_c6link",
@@ -226,9 +224,7 @@ fn moduleNameForDomainTest(b: *std.Build, domain: []const u8, name: []const u8) 
 
 fn applyTestOverrides(b: *std.Build, target: std.Build.ResolvedTarget, e: *TestEntry) void {
     const n = e.name;
-    if (std.mem.eql(u8, n, "test_stub_crypto_gate")) {
-        e.extra_defines = &.{"-DRA8_INSECURE_STUB_CRYPTO"};
-    } else if (std.mem.eql(u8, n, "test_ra8_nsc_periph_init_cov")) {
+    if (std.mem.eql(u8, n, "test_ra8_nsc_periph_init_cov")) {
         e.wrap_symbols = &nsc_wrap_symbols;
     } else if (std.mem.eql(u8, n, "test_ra8_board_ra8p1_cov")) {
         e.needs_ra8p1_prefixed = true;
