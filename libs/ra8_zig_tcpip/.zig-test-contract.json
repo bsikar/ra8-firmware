@@ -33,5 +33,5 @@
     "tests/tcp_test.zig",
     "tests/virtual_net_test.zig"
   ],
-  "minimum_tests": 20
+  "minimum_tests": 30
 }

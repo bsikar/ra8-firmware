@@ -105,7 +105,7 @@ pub fn parseMessage(buf: []const u8) types.Error!ParsedMessage {
     if (htype != 1 or hlen != 6) return error.UnsupportedProtocol;
 
     var parsed: ParsedMessage = .{
-        .op = @enumFromInt(buf[0]),
+        .op = @fromBackingInt(@intCast(buf[0])),
         .xid = std.mem.readInt(u32, buf[4..8], .big),
         .yiaddr = types.Ipv4Addr.fromBytes(buf[16..20].*),
         .siaddr = types.Ipv4Addr.fromBytes(buf[20..24].*),
@@ -114,7 +114,7 @@ pub fn parseMessage(buf: []const u8) types.Error!ParsedMessage {
 
     var pos: usize = min_packet_len;
     while (pos < buf.len) {
-        const code: OptionCode = @enumFromInt(buf[pos]);
+        const code: OptionCode = @fromBackingInt(@intCast(buf[pos]));
         pos += 1;
         if (code == .pad) continue;
         if (code == .end) break;
@@ -130,7 +130,7 @@ pub fn parseMessage(buf: []const u8) types.Error!ParsedMessage {
         switch (code) {
             .message_type => {
                 if (opt_len != 1) return error.MalformedPacket;
-                parsed.msg_type = @enumFromInt(val[0]);
+                parsed.msg_type = @fromBackingInt(@intCast(val[0]));
             },
             .subnet_mask => {
                 if (opt_len == 4) parsed.subnet_mask = types.Ipv4Addr.fromBytes(val[0..4].*);
@@ -178,7 +178,7 @@ pub fn encodeClientMessage(
     if (out.len < min_out) return error.BufferTooSmall;
     @memset(out[0..min_out], 0);
 
-    out[0] = @intFromEnum(Op.bootrequest);
+    out[0] = @backingInt(Op.bootrequest);
     out[1] = 1;
     out[2] = 6;
     out[3] = 0;
@@ -189,14 +189,14 @@ pub fn encodeClientMessage(
     @memcpy(out[fixed_header_len..min_packet_len], &magic_cookie);
 
     var pos: usize = min_packet_len;
-    out[pos] = @intFromEnum(OptionCode.message_type);
+    out[pos] = @backingInt(OptionCode.message_type);
     out[pos + 1] = 1;
-    out[pos + 2] = @intFromEnum(msg_type);
+    out[pos + 2] = @backingInt(msg_type);
     pos += 3;
 
     if (requested_ip) |rip| {
         if (pos + 6 >= out.len) return error.BufferTooSmall;
-        out[pos] = @intFromEnum(OptionCode.requested_ip);
+        out[pos] = @backingInt(OptionCode.requested_ip);
         out[pos + 1] = 4;
         @memcpy(out[pos + 2 .. pos + 6], &rip.octets);
         pos += 6;
@@ -204,7 +204,7 @@ pub fn encodeClientMessage(
 
     if (server_id) |sid| {
         if (pos + 6 >= out.len) return error.BufferTooSmall;
-        out[pos] = @intFromEnum(OptionCode.server_id);
+        out[pos] = @backingInt(OptionCode.server_id);
         out[pos + 1] = 4;
         @memcpy(out[pos + 2 .. pos + 6], &sid.octets);
         pos += 6;
@@ -212,16 +212,16 @@ pub fn encodeClientMessage(
 
     if (msg_type == .discover or msg_type == .request) {
         if (pos + 6 >= out.len) return error.BufferTooSmall;
-        out[pos] = @intFromEnum(OptionCode.param_request_list);
+        out[pos] = @backingInt(OptionCode.param_request_list);
         out[pos + 1] = 3;
-        out[pos + 2] = @intFromEnum(OptionCode.subnet_mask);
-        out[pos + 3] = @intFromEnum(OptionCode.router);
-        out[pos + 4] = @intFromEnum(OptionCode.dns_server);
+        out[pos + 2] = @backingInt(OptionCode.subnet_mask);
+        out[pos + 3] = @backingInt(OptionCode.router);
+        out[pos + 4] = @backingInt(OptionCode.dns_server);
         pos += 5;
     }
 
     if (pos >= out.len) return error.BufferTooSmall;
-    out[pos] = @intFromEnum(OptionCode.end);
+    out[pos] = @backingInt(OptionCode.end);
     pos += 1;
 
     return @max(pos, min_out);
@@ -244,7 +244,7 @@ pub fn encodeServerMessage(
     if (out.len < min_out) return error.BufferTooSmall;
     @memset(out[0..min_out], 0);
 
-    out[0] = @intFromEnum(Op.bootreply);
+    out[0] = @backingInt(Op.bootreply);
     out[1] = 1;
     out[2] = 6;
     std.mem.writeInt(u32, out[4..8], xid, .big);
@@ -254,39 +254,39 @@ pub fn encodeServerMessage(
     @memcpy(out[fixed_header_len..min_packet_len], &magic_cookie);
 
     var pos: usize = min_packet_len;
-    out[pos] = @intFromEnum(OptionCode.message_type);
+    out[pos] = @backingInt(OptionCode.message_type);
     out[pos + 1] = 1;
-    out[pos + 2] = @intFromEnum(msg_type);
+    out[pos + 2] = @backingInt(msg_type);
     pos += 3;
 
-    out[pos] = @intFromEnum(OptionCode.server_id);
+    out[pos] = @backingInt(OptionCode.server_id);
     out[pos + 1] = 4;
     @memcpy(out[pos + 2 .. pos + 6], &server_id.octets);
     pos += 6;
 
     if (msg_type != .nak) {
-        out[pos] = @intFromEnum(OptionCode.subnet_mask);
+        out[pos] = @backingInt(OptionCode.subnet_mask);
         out[pos + 1] = 4;
         @memcpy(out[pos + 2 .. pos + 6], &subnet_mask.octets);
         pos += 6;
 
-        out[pos] = @intFromEnum(OptionCode.router);
+        out[pos] = @backingInt(OptionCode.router);
         out[pos + 1] = 4;
         @memcpy(out[pos + 2 .. pos + 6], &router.octets);
         pos += 6;
 
-        out[pos] = @intFromEnum(OptionCode.dns_server);
+        out[pos] = @backingInt(OptionCode.dns_server);
         out[pos + 1] = 4;
         @memcpy(out[pos + 2 .. pos + 6], &dns_server.octets);
         pos += 6;
 
-        out[pos] = @intFromEnum(OptionCode.lease_time);
+        out[pos] = @backingInt(OptionCode.lease_time);
         out[pos + 1] = 4;
         std.mem.writeInt(u32, out[pos + 2 ..][0..4], lease_time_s, .big);
         pos += 6;
     }
 
-    out[pos] = @intFromEnum(OptionCode.end);
+    out[pos] = @backingInt(OptionCode.end);
     pos += 1;
     return @max(pos, min_out);
 }

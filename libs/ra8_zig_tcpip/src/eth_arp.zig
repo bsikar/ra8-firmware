@@ -37,7 +37,7 @@ pub fn parseEth(frame: []const u8) types.Error!EthFrame {
         .header = .{
             .dst = types.MacAddr.init(frame[0..6].*),
             .src = types.MacAddr.init(frame[6..12].*),
-            .ethertype = @enumFromInt(ethertype_raw),
+            .ethertype = @fromBackingInt(@intCast(ethertype_raw)),
         },
         .payload = frame[types.ethernet_header_len..],
     };
@@ -48,7 +48,7 @@ pub fn encodeEthHeader(out: []u8, header: EthHeader) types.Error!usize {
     if (out.len < types.ethernet_header_len) return error.BufferTooSmall;
     @memcpy(out[0..6], &header.dst.bytes);
     @memcpy(out[6..12], &header.src.bytes);
-    std.mem.writeInt(u16, out[12..14], @intFromEnum(header.ethertype), .big);
+    std.mem.writeInt(u16, out[12..14], @backingInt(header.ethertype), .big);
     return types.ethernet_header_len;
 }
 
@@ -92,11 +92,11 @@ pub fn parseArp(payload: []const u8) types.Error!ArpPacket {
         return error.UnsupportedProtocol;
     }
     const op_raw = std.mem.readInt(u16, payload[6..8], .big);
-    if (op_raw != @intFromEnum(ArpOp.request) and op_raw != @intFromEnum(ArpOp.reply)) {
+    if (op_raw != @backingInt(ArpOp.request) and op_raw != @backingInt(ArpOp.reply)) {
         return error.UnsupportedProtocol;
     }
     return .{
-        .operation = @enumFromInt(op_raw),
+        .operation = @fromBackingInt(@intCast(op_raw)),
         .sender_mac = types.MacAddr.init(payload[8..14].*),
         .sender_ip = types.Ipv4Addr.fromBytes(payload[14..18].*),
         .target_mac = types.MacAddr.init(payload[18..24].*),
@@ -111,7 +111,7 @@ pub fn encodeArp(out: []u8, pkt: ArpPacket) types.Error!usize {
     std.mem.writeInt(u16, out[2..4], arp_ptype_ipv4, .big);
     out[4] = 6;
     out[5] = 4;
-    std.mem.writeInt(u16, out[6..8], @intFromEnum(pkt.operation), .big);
+    std.mem.writeInt(u16, out[6..8], @backingInt(pkt.operation), .big);
     @memcpy(out[8..14], &pkt.sender_mac.bytes);
     @memcpy(out[14..18], &pkt.sender_ip.octets);
     @memcpy(out[18..24], &pkt.target_mac.bytes);

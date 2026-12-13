@@ -729,7 +729,6 @@ pub const TcpManager = struct {
     }
 
     fn handleAck(self: *TcpManager, tcb: *Tcb, hdr: wire.Header, payload_len: usize, now_ms: u64) void {
-        _ = self;
         tcb.snd_wnd = hdr.window;
 
         if (wire.seqGt(hdr.ack_num, tcb.snd_nxt)) {
@@ -787,6 +786,7 @@ pub const TcpManager = struct {
             if (tcb.dup_ack_count == 3) {
                 tcb.retransmit_pending = true;
                 tcb.rtt_timing = false;
+                self.retransmit_count +|= 1;
             }
         }
     }

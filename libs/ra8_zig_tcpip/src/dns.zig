@@ -165,7 +165,7 @@ pub fn buildQuery(out: []u8, id: u16, hostname: []const u8, qtype: QType) types.
     const qname_len = try encodeName(out[header_len..], hostname);
     const tail = header_len + qname_len;
     if (tail + 4 > out.len) return error.BufferTooSmall;
-    std.mem.writeInt(u16, out[tail..][0..2], @intFromEnum(qtype), .big);
+    std.mem.writeInt(u16, out[tail..][0..2], @backingInt(qtype), .big);
     std.mem.writeInt(u16, out[tail + 2 ..][0..2], class_in, .big);
     return tail + 4;
 }
@@ -189,12 +189,12 @@ pub fn buildResponseA(
     const qname_len = try encodeName(out[header_len..], hostname);
     var pos = header_len + qname_len;
     if (pos + 4 + 16 > out.len) return error.BufferTooSmall;
-    std.mem.writeInt(u16, out[pos..][0..2], @intFromEnum(QType.a), .big);
+    std.mem.writeInt(u16, out[pos..][0..2], @backingInt(QType.a), .big);
     std.mem.writeInt(u16, out[pos + 2 ..][0..2], class_in, .big);
     pos += 4;
 
     std.mem.writeInt(u16, out[pos..][0..2], 0xc00c, .big);
-    std.mem.writeInt(u16, out[pos + 2 ..][0..2], @intFromEnum(QType.a), .big);
+    std.mem.writeInt(u16, out[pos + 2 ..][0..2], @backingInt(QType.a), .big);
     std.mem.writeInt(u16, out[pos + 4 ..][0..2], class_in, .big);
     std.mem.writeInt(u32, out[pos + 6 ..][0..4], ttl_s, .big);
     std.mem.writeInt(u16, out[pos + 10 ..][0..2], 4, .big);
@@ -240,7 +240,7 @@ pub fn parseResponse(
         const dec = try decodeName(packet, pos, null);
         pos = dec.next_offset;
         if (pos + 10 > packet.len) return error.MalformedPacket;
-        const rtype: QType = @enumFromInt(std.mem.readInt(u16, packet[pos..][0..2], .big));
+        const rtype: QType = @fromBackingInt(@intCast(std.mem.readInt(u16, packet[pos..][0..2], .big)));
         const rclass = std.mem.readInt(u16, packet[pos + 2 ..][0..2], .big);
         const ttl = std.mem.readInt(u32, packet[pos + 4 ..][0..4], .big);
         const rdlength = std.mem.readInt(u16, packet[pos + 8 ..][0..2], .big);

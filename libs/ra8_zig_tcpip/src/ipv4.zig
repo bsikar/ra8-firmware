@@ -80,7 +80,7 @@ pub fn parse(buf: []const u8) types.Error!Packet {
         .identification = std.mem.readInt(u16, buf[4..6], .big),
         .flags_frag = std.mem.readInt(u16, buf[6..8], .big),
         .ttl = ttl,
-        .protocol = @enumFromInt(buf[9]),
+        .protocol = @fromBackingInt(@intCast(buf[9])),
         .header_checksum = std.mem.readInt(u16, buf[10..12], .big),
         .src = types.Ipv4Addr.fromBytes(buf[12..16].*),
         .dst = types.Ipv4Addr.fromBytes(buf[16..20].*),
@@ -115,7 +115,7 @@ pub fn encode(
     std.mem.writeInt(u16, out[4..6], identification, .big);
     std.mem.writeInt(u16, out[6..8], flag_df, .big);
     out[8] = if (ttl == 0) default_ttl else ttl;
-    out[9] = @intFromEnum(protocol);
+    out[9] = @backingInt(protocol);
     out[10] = 0;
     out[11] = 0;
     @memcpy(out[12..16], &src.octets);

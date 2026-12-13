@@ -40,7 +40,7 @@ pub fn parse(buf: []const u8) types.Error!Message {
     if (!checksum.verifyChecksum(buf)) return error.BadChecksum;
 
     return .{
-        .msg_type = @enumFromInt(buf[0]),
+        .msg_type = @fromBackingInt(@intCast(buf[0])),
         .code = buf[1],
         .checksum = std.mem.readInt(u16, buf[2..4], .big),
         .identifier = std.mem.readInt(u16, buf[4..6], .big),
@@ -61,7 +61,7 @@ pub fn encodeEcho(
     if (total > types.ethernet_mtu - types.ipv4_header_min_len) return error.MessageTooLarge;
     if (out.len < total) return error.BufferTooSmall;
 
-    out[0] = @intFromEnum(msg_type);
+    out[0] = @backingInt(msg_type);
     out[1] = 0;
     out[2] = 0;
     out[3] = 0;
@@ -85,8 +85,8 @@ pub fn encodeDestUnreachable(
     const total = header_len + quote_len;
     if (out.len < total) return error.BufferTooSmall;
 
-    out[0] = @intFromEnum(Type.dest_unreachable);
-    out[1] = @intFromEnum(code);
+    out[0] = @backingInt(Type.dest_unreachable);
+    out[1] = @backingInt(code);
     out[2] = 0;
     out[3] = 0;
     @memset(out[4..8], 0);

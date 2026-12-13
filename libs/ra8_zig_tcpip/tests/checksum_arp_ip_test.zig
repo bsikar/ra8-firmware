@@ -142,4 +142,21 @@ test "IPv4 encode/parse validates checksum, version, IHL, TTL, and rejects fragm
     const zcsum = net.checksum.internetChecksum(zero_ttl[0..20]);
     std.mem.writeInt(u16, zero_ttl[10..12], zcsum, .big);
     try testing.expectError(error.MalformedPacket, net.ipv4.parse(zero_ttl[0..len]));
+
+    // IPv4 header with 4 bytes of NOP options (IHL=6 -> 24-byte header).
+    var opt_pkt: [32]u8 = @splat(0);
+    opt_pkt[0] = 0x46; // version=4, ihl=6
+    std.mem.writeInt(u16, opt_pkt[2..4], 28, .big); // 24 hdr + 4 payload
+    opt_pkt[6] = 0x40; // DF
+    opt_pkt[8] = 64; // TTL
+    opt_pkt[9] = @backingInt(net.ipv4.Protocol.udp);
+    @memcpy(opt_pkt[12..16], &src.octets);
+    @memcpy(opt_pkt[16..20], &dst.octets);
+    @memset(opt_pkt[20..24], 0x01); // 4x NOP option
+    @memcpy(opt_pkt[24..28], "ABCD");
+    const opt_csum = net.checksum.internetChecksum(opt_pkt[0..24]);
+    std.mem.writeInt(u16, opt_pkt[10..12], opt_csum, .big);
+    const parsed_opt = try net.ipv4.parse(opt_pkt[0..28]);
+    try testing.expectEqual(@as(u4, 6), parsed_opt.header.ihl);
+    try testing.expectEqualStrings("ABCD", parsed_opt.payload);
 }

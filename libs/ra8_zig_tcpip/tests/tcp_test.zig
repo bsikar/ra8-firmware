@@ -214,3 +214,156 @@ test "TCP RST on closed port refuses connection and abort resets peer" {
     try testing.expectEqual(net.tcp.State.closed, try server.socketState(srv_h.?));
     try testing.expectEqual(@as(?net.Error, error.ConnectionReset), try server.lastError(srv_h.?));
 }
+
+test "TCP 3-duplicate-ACK fast retransmit fires before RTO deadline" {
+    var client = net.tcp.TcpManager.init(0x7100_0000);
+    var server = net.tcp.TcpManager.init(0x7200_0000);
+
+    const listen_h = try server.listen(7100);
+    const cli_h = try client.connect(.{ .ip = server_ip, .port = 7100 }, 0);
+    var no_drop = false;
+    var srv_h: ?net.tcp.SocketHandle = null;
+    for (0..6) |i| {
+        _ = try pumpPair(&client, client_ip, &server, server_ip, i * 10, &no_drop);
+        if (srv_h == null) srv_h = try server.accept(listen_h);
+    }
+    try testing.expect(srv_h != null);
+
+    // Queue 4 small chunks as 4 separate segments (using small sends interleaved with pollTx).
+    var buf: [1500]u8 = undefined;
+    var now: u64 = 100;
+    const chunks = [_][]const u8{ "AAAA", "BBBB", "CCCC", "DDDD" };
+    for (chunks, 0..) |chunk, idx| {
+        _ = try client.send(cli_h, chunk);
+        const tx = (try client.pollTx(client_ip, &buf, now)).?;
+        if (idx == 0) continue; // Drop first segment!
+        const seg = try net.tcp_wire.parse(client_ip, tx.dst_ip, buf[0..tx.len]);
+        server.handleSegment(client_ip, seg, now);
+        // Deliver duplicate ACK immediately back to client (well before 300ms RTO!).
+        while (try server.pollTx(server_ip, &buf, now)) |ack_tx| {
+            const ack_seg = try net.tcp_wire.parse(server_ip, ack_tx.dst_ip, buf[0..ack_tx.len]);
+            client.handleSegment(server_ip, ack_seg, now);
+        }
+        now += 5;
+    }
+
+    // Fast retransmit must have fired before RTO (elapsed only 20ms < 300ms).
+    try testing.expect(client.retransmit_count >= 1);
+    const fast_rtx = (try client.pollTx(client_ip, &buf, now)).?;
+    try testing.expect(fast_rtx.is_retransmit);
+    const rtx_seg = try net.tcp_wire.parse(client_ip, fast_rtx.dst_ip, buf[0..fast_rtx.len]);
+    server.handleSegment(client_ip, rtx_seg, now);
+
+    // Server should immediately have at least "AAAA" + OOO-buffered "BBBB" in order.
+    var rx: [32]u8 = undefined;
+    const n = try server.recv(srv_h.?, &rx);
+    try testing.expect(n >= 8);
+    try testing.expectEqualStrings("AAAABBBB", rx[0..8]);
+}
+
+test "TCP simultaneous close transitions through CLOSING -> TIME_WAIT -> CLOSED" {
+    var client = net.tcp.TcpManager.init(0x8100_0000);
+    var server = net.tcp.TcpManager.init(0x8200_0000);
+
+    const listen_h = try server.listen(8100);
+    const cli_h = try client.connect(.{ .ip = server_ip, .port = 8100 }, 0);
+    var no_drop = false;
+    var srv_h: ?net.tcp.SocketHandle = null;
+    for (0..6) |i| {
+        _ = try pumpPair(&client, client_ip, &server, server_ip, i * 10, &no_drop);
+        if (srv_h == null) srv_h = try server.accept(listen_h);
+    }
+    try testing.expect(srv_h != null);
+
+    // Both sides initiate close before either FIN is delivered.
+    try client.close(cli_h);
+    try server.close(srv_h.?);
+
+    var c_fin: [128]u8 = undefined;
+    var s_fin: [128]u8 = undefined;
+    const c_tx = (try client.pollTx(client_ip, &c_fin, 100)).?;
+    const s_tx = (try server.pollTx(server_ip, &s_fin, 100)).?;
+
+    server.handleSegment(client_ip, try net.tcp_wire.parse(client_ip, server_ip, c_fin[0..c_tx.len]), 105);
+    client.handleSegment(server_ip, try net.tcp_wire.parse(server_ip, client_ip, s_fin[0..s_tx.len]), 105);
+
+    try testing.expectEqual(net.tcp.State.closing, try client.socketState(cli_h));
+    try testing.expectEqual(net.tcp.State.closing, try server.socketState(srv_h.?));
+
+    for (0..4) |i| {
+        _ = try pumpPair(&client, client_ip, &server, server_ip, 110 + i * 10, &no_drop);
+    }
+    try testing.expectEqual(net.tcp.State.time_wait, try client.socketState(cli_h));
+    try testing.expectEqual(net.tcp.State.time_wait, try server.socketState(srv_h.?));
+
+    client.tick(110 + net.tcp.TcpManager.time_wait_ms + 100);
+    server.tick(110 + net.tcp.TcpManager.time_wait_ms + 100);
+    try testing.expectEqual(net.tcp.State.closed, try client.socketState(cli_h));
+    try testing.expectEqual(net.tcp.State.closed, try server.socketState(srv_h.?));
+}
+
+test "TCP zero-window backpressure pauses sender and resumes after recv()" {
+    var client = net.tcp.TcpManager.init(0x9100_0000);
+    var server = net.tcp.TcpManager.init(0x9200_0000);
+
+    const listen_h = try server.listen(8200);
+    const cli_h = try client.connect(.{ .ip = server_ip, .port = 8200 }, 0);
+    var no_drop = false;
+    var srv_h: ?net.tcp.SocketHandle = null;
+    for (0..6) |i| {
+        _ = try pumpPair(&client, client_ip, &server, server_ip, i * 10, &no_drop);
+        if (srv_h == null) srv_h = try server.accept(listen_h);
+    }
+    try testing.expect(srv_h != null);
+
+    // Fill server's 4096-byte RX buffer without calling recv(), plus queue extra data at client.
+    var payload: [6000]u8 = undefined;
+    for (&payload, 0..) |*b, i| b.* = @truncate(i);
+    var sent: usize = 0;
+    var now: u64 = 100;
+    for (0..12) |_| {
+        if (sent < payload.len) {
+            sent += try client.send(cli_h, payload[sent..]);
+        }
+        _ = try pumpPair(&client, client_ip, &server, server_ip, now, &no_drop);
+        now += 10;
+    }
+
+    // Now drain server RX buffer; window update ACK opens peer window and remaining bytes arrive.
+    var received: [6000]u8 = undefined;
+    var got_total: usize = 0;
+    for (0..40) |_| {
+        while (got_total < payload.len) {
+            const n = try server.recv(srv_h.?, received[got_total..]);
+            if (n == 0) break;
+            got_total += n;
+        }
+        if (sent < payload.len) {
+            sent += try client.send(cli_h, payload[sent..]);
+        }
+        _ = try pumpPair(&client, client_ip, &server, server_ip, now, &no_drop);
+        now += 10;
+        if (got_total == payload.len) break;
+    }
+
+    try testing.expectEqual(payload.len, sent);
+    try testing.expectEqual(payload.len, got_total);
+    try testing.expectEqualSlices(u8, &payload, &received);
+}
+
+test "TCP blackholed SYN exhausts RTO retries and fails with Timeout" {
+    var client = net.tcp.TcpManager.init(0xa100_0000);
+    const cli_h = try client.connect(.{ .ip = server_ip, .port = 12345 }, 0);
+
+    var buf: [128]u8 = undefined;
+    var now: u64 = 0;
+    while (now < 100_000) : (now += 100) {
+        client.tick(now);
+        while (try client.pollTx(client_ip, &buf, now) != null) {}
+        if ((try client.socketState(cli_h)) == .closed) break;
+    }
+
+    try testing.expectEqual(net.tcp.State.closed, try client.socketState(cli_h));
+    try testing.expectEqual(@as(?net.Error, error.Timeout), try client.lastError(cli_h));
+    try testing.expectEqual(@as(u32, net.tcp.TcpManager.max_rto_retries), client.retransmit_count);
+}
