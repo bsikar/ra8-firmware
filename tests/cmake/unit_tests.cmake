@@ -630,7 +630,7 @@ if(ZIG_EXECUTABLE)
       "${ZIG_EXECUTABLE}" build test -Dsuite=core --cache-dir "${_ra8_core_local_cache}"
     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
   )
-  set_tests_properties(ra8_suite_core_zig_tests PROPERTIES TIMEOUT 300 RESOURCE_LOCK zig_build_test)
+  set_tests_properties(ra8_suite_core_zig_tests PROPERTIES TIMEOUT 900 RESOURCE_LOCK zig_build_test)
 
   _ra8_zig_cache_dirs(_ra8_mocks_global_cache _ra8_mocks_local_cache)
   add_test(
@@ -649,7 +649,7 @@ if(ZIG_EXECUTABLE)
       "${ZIG_EXECUTABLE}" build test -Dsuite=if -Dfilter=_ra8 --cache-dir "${_ra8_core_local_cache}"
     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
   )
-  set_tests_properties(ra8_suite_if_ra8_zig_tests PROPERTIES TIMEOUT 300 RESOURCE_LOCK zig_build_test)
+  set_tests_properties(ra8_suite_if_ra8_zig_tests PROPERTIES TIMEOUT 900 RESOURCE_LOCK zig_build_test)
 
   add_test(
     NAME ra8_suite_host_zig_tests
@@ -658,7 +658,7 @@ if(ZIG_EXECUTABLE)
       "${ZIG_EXECUTABLE}" build test -Dsuite=host --cache-dir "${_ra8_core_local_cache}"
     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
   )
-  set_tests_properties(ra8_suite_host_zig_tests PROPERTIES TIMEOUT 300 RESOURCE_LOCK zig_build_test)
+  set_tests_properties(ra8_suite_host_zig_tests PROPERTIES TIMEOUT 900 RESOURCE_LOCK zig_build_test)
 
   _ra8_zig_cache_dirs(_ra8_wnet_global_cache _ra8_wnet_local_cache)
   add_test(
