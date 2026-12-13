@@ -33,6 +33,7 @@ const arm_flags = @import("arm_flags.zig");
 const src_tree = @import("src_tree.zig");
 const cpu1_threadx = @import("cpu1_threadx.zig");
 const middleware = @import("middleware.zig");
+const app_local = @import("app_local.zig");
 const pkg_path = @import("pkg_path.zig");
 
 /// The dual-core app this image belongs to, spelled as `CrossApp` spells it.
@@ -98,6 +99,10 @@ pub const Cpu1Image = struct {
     extra_include_dirs: []const []const u8 = &.{},
     /// Additional compile definitions added to the CPU1 target (e.g. `-DRA8_LOG_LEVEL=0`).
     extra_defines: []const []const u8 = &.{},
+    extra_sources: []const []const u8 = &.{},
+    suppressed_sources: []const app_local.SuppressedSource = &.{},
+    zig_archives: []const app_local.ZigArchive = &.{},
+    extra_link_flags: []const []const u8 = &.{},
 };
 
 pub const ZigImport = struct {
@@ -162,6 +167,8 @@ pub fn sources(allocator: std.mem.Allocator, app: App, image: Cpu1Image) []const
         out.append(allocator, join(allocator, app.dir, image.entry_source)) catch @panic("OOM");
     }
     out.appendSlice(allocator, image.shared_sources) catch @panic("OOM");
+    out.appendSlice(allocator, image.extra_sources) catch @panic("OOM");
+    for (image.suppressed_sources) |entry| out.append(allocator, entry.path) catch @panic("OOM");
     return out.toOwnedSlice(allocator) catch @panic("OOM");
 }
 
@@ -329,6 +336,7 @@ pub fn add(b: *std.Build, step: *std.Build.Step, options: Options) std.Build.Laz
     for (sources(b.allocator, options.app, options.image)) |source| {
         const compile = b.addSystemCommand(&.{options.gcc});
         compile.addArgs(flags);
+        compile.addArgs(app_local.suppressionsFor(.{ .suppressed_sources = options.image.suppressed_sources }, source));
         for (include_dirs) |include_dir| {
             compile.addPrefixedDirectoryArg("-I", pkg_path.lazy(b, include_dir));
         }
@@ -354,9 +362,12 @@ pub fn add(b: *std.Build, step: *std.Build.Step, options: Options) std.Build.Laz
     for (options.extra_objects) |object| link.addFileArg(object);
     for (options.middleware_archives) |archive| link.addFileArg(archive);
     link.addArgs(middleware.appLinkOptions(b.allocator, cpu1_threadx.resolve(b.allocator, options.image.uses)));
+    link.addArg("-Wl,--start-group");
     for (options.zig_archives) |archive| link.addFileArg(archive);
     link.addFileArg(options.core_archive orelse @panic("ra8: the CPU1 link needs ra8_core's archive built for cortex_m33"));
     if (options.arch_archive) |arch| link.addFileArg(arch);
+    link.addArg("-Wl,--end-group");
+    link.addArgs(options.image.extra_link_flags);
 
     const hex = objcopyTo(b, options.objcopy, "ihex", elf, b.fmt("{s}.hex", .{name}));
     const bin = objcopyTo(b, options.objcopy, "binary", elf, b.fmt("{s}.bin", .{name}));

@@ -1,0 +1,11 @@
+.{
+    .name = "epub_parse",
+    .stack_bytes = 16384,
+    .description = "epub_parse firmware for RA8D2",
+    .libs = .{
+        "epub",
+        "reflow",
+        "ra8_gfx",
+        "ra8_board_ek_ra8d2",
+    },
+}

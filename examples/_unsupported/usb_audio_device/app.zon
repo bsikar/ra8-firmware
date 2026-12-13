@@ -1,0 +1,5 @@
+.{
+    .name = "usb_audio_device",
+    .description = "usb_audio_device firmware for RA8D2",
+    .libs = .{"ra8_board_ek_ra8d2"},
+}

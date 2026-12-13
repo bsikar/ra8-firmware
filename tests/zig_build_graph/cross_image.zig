@@ -192,6 +192,13 @@ fn cpu1ZigArchives(b: *std.Build, image: cpu1_image.Cpu1Image, globals: build_ty
         });
         archives.append(b.allocator, dependency.artifact(lib_name).getEmittedBin()) catch @panic("OOM");
     }
+    for (image.zig_archives) |entry| {
+        const dependency = b.dependency(entry.dep, .{
+            .target = target,
+            .optimize = globals.configuration.zig_optimize,
+        });
+        archives.append(b.allocator, dependency.artifact(entry.artifact).getEmittedBin()) catch @panic("OOM");
+    }
     return archives.items;
 }
 
@@ -544,6 +551,13 @@ pub fn addCrossAppWithExtra(
     // option keeps that. A library reached this way has to declare the option,
     // and the dependency call fails loudly if it does not.
     var seen_archives = std.StringHashMap(void).init(b.allocator);
+    for (app.local.zig_archives) |entry| {
+        const dependency = b.dependency(entry.dep, .{
+            .target = arm_target,
+            .optimize = app_globals.configuration.zig_optimize,
+        });
+        archives.append(b.allocator, dependency.artifact(entry.artifact).getEmittedBin()) catch @panic("OOM");
+    }
     vendored_arm.appendLibraryArchives(
         b,
         &archives,
@@ -673,6 +687,9 @@ pub fn addCrossAppWithExtra(
     for (cross_sources.crossBootZigUnits(b, app)) |unit| {
         objects.append(b.allocator, zigBootObject(b, app, unit, arm_target, app_globals.configuration.zig_optimize)) catch @panic("OOM");
     }
+    for (app.local.zig_objects) |zig_rel| {
+        objects.append(b.allocator, zigMain(b, app, zig_rel, arm_target, app_globals.configuration.zig_optimize)) catch @panic("OOM");
+    }
     const baked_font_c: ?std.Build.LazyPath = if (app.local.baked_font) app_local.addLiterataLatin1C(b) else null;
     const total_units = app_sources.items.len + @as(usize, if (baked_font_c != null) 1 else 0);
     for (0..total_units) |idx| {
@@ -698,6 +715,7 @@ pub fn addCrossAppWithExtra(
         if (!is_baked and cross_sources.isOffTargetSource(app, source)) compile.addArg(cross_sources.off_target_define);
         compile.addArgs(armWarningFlags(b.allocator, app));
         compile.addArgs(&arm_target_dialect_flags);
+        compile.addArgs(app.local.compile_options);
         if (!is_baked) {
             compile.addArgs(app_local.suppressionsFor(app.local, source));
             compile.addArgs(vendored_arm.compileOptionsFor(source));
@@ -884,7 +902,7 @@ pub fn addCrossAppWithExtra(
             c_flags.appendSlice(b.allocator, image.middleware_compile_options) catch @panic("OOM");
             ns_mw_tc.c_flags = c_flags.items;
         }
-        ctx.middleware_archive = middleware.add(b, ctx.middleware, ns_mw_tc);
+        ctx.middleware_archive = if (image.uses.len != 0) middleware.add(b, ctx.middleware, ns_mw_tc) else null;
         ctx.implib = implib;
         ctx.secure_elf = elf;
         ctx.merge_tool = ns_image.mergeTool(b);

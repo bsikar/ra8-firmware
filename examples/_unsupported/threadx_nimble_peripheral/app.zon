@@ -1,0 +1,7 @@
+.{
+    .name = "threadx_nimble_peripheral",
+    .description = "ThreadX + NimBLE Battery Service peripheral demo for RA8D2",
+    .uses = .{ "threadx", "nimble" },
+    .libs = .{"ra8_board_ek_ra8d2"},
+    .threadx_heap = "SDRAM",
+}

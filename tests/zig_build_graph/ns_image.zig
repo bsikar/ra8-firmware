@@ -51,11 +51,7 @@ const ns_linker_script = @import("ns_linker_script.zig");
 
 /// One vendored tree the NS image compiles into itself, as the app's own
 /// `file(GLOB)` selects it.
-pub const ZigArchive = struct {
-    dep: []const u8,
-    artifact: []const u8,
-    periph_ns_alias: bool = false,
-};
+pub const ZigArchive = app_local.ZigArchive;
 
 pub const VendoredSet = struct {
     dir: []const u8,
@@ -144,6 +140,7 @@ pub const NsImage = struct {
     baked_font: bool = false,
     compile_options: []const []const u8 = &.{},
     middleware_compile_options: []const []const u8 = &.{},
+    skip_hex_merge: bool = false,
     zig_archives: []const ZigArchive = &.{},
     link_libs: []const []const u8 = &.{},
 };
@@ -514,8 +511,8 @@ pub fn add(b: *std.Build, arm_step: *std.Build.Step, ctx: Context) void {
     // The import library sits here, as a positional input between the map and
     // the middleware's --undefined options: CMake carries it in LINK_FLAGS,
     // not in LINK_LIBRARIES.
-    link.addFileArg(ctx.implib orelse @panic("ra8: the NS link needs the secure link's CMSE import library"));
-    link.addArgs(middleware_mod.appLinkOptions(b.allocator, &.{ctx.middleware}));
+    if (ctx.implib) |imp| link.addFileArg(imp);
+    if (image.uses.len != 0) link.addArgs(middleware_mod.appLinkOptions(b.allocator, &.{ctx.middleware}));
     link.addArg("-o");
     const elf = link.addOutputFileArg(b.fmt("{s}.elf", .{image.name}));
     for (objects.items) |object| link.addFileArg(object);
@@ -526,7 +523,7 @@ pub fn add(b: *std.Build, arm_step: *std.Build.Step, ctx: Context) void {
     // files compiled into the kernel archive itself; they are Zig now and
     // cmake/threadx_ns.cmake stopped naming them in the same change.
     link.addArg("-Wl,--start-group");
-    link.addFileArg(ctx.middleware_archive orelse @panic("ra8: the NS link needs the threadx_ns archive"));
+    if (ctx.middleware_archive) |mw_arc| link.addFileArg(mw_arc);
     const expected_libs = if (image.zig_archives.len != 0) image.zig_archives.len else image.zig_libraries.len;
     if (ctx.library_archives.len != expected_libs) {
         @panic("ra8: the NS link needs one archive per zig_libraries/zig_archives entry");
@@ -542,33 +539,30 @@ pub fn add(b: *std.Build, arm_step: *std.Build.Step, ctx: Context) void {
 
     const bin = objcopyTo(b, ctx, "binary", &.{}, elf, b.fmt("{s}.bin", .{image.name}));
     const ns_hex = objcopyTo(b, ctx, "ihex", &.{}, elf, b.fmt("{s}.hex", .{image.name}));
-    // The Secure side's option-setting records cannot be written by the MRAM
-    // flasher, so they are stripped before the merge; the Secure ELF keeps
-    // them.
-    const secure_hex = objcopyTo(
-        b,
-        ctx,
-        "ihex",
-        &.{"--remove-section=.option_setting*"},
-        ctx.secure_elf orelse @panic("ra8: the hex merge needs the secure ELF"),
-        b.fmt("{s}_secure.hex", .{ctx.app_name}),
-    );
-
-    const merge = b.addRunArtifact(ctx.merge_tool orelse @panic("ra8: the hex merge needs the merge_ihex tool"));
-    merge.addFileArg(secure_hex);
-    merge.addFileArg(ns_hex);
-    const merged = merge.addOutputFileArg(b.fmt("{s}.hex", .{ctx.app_name}));
-
-    const installs = [_]struct { path: std.Build.LazyPath, name: []const u8 }{
+    const base_installs = [_]struct { path: std.Build.LazyPath, name: []const u8 }{
         .{ .path = elf, .name = b.fmt("{s}.elf", .{image.name}) },
         .{ .path = bin, .name = b.fmt("{s}.bin", .{image.name}) },
         .{ .path = map, .name = b.fmt("{s}.map", .{image.name}) },
         .{ .path = ns_hex, .name = b.fmt("{s}.hex", .{image.name}) },
-        .{ .path = secure_hex, .name = b.fmt("{s}_secure.hex", .{ctx.app_name}) },
-        .{ .path = merged, .name = b.fmt("{s}.hex", .{ctx.app_name}) },
     };
-    for (installs) |entry| {
+    for (base_installs) |entry| {
         arm_step.dependOn(&b.addInstallFileWithDir(entry.path, .{ .custom = "arm" }, entry.name).step);
+    }
+    if (!image.skip_hex_merge) {
+        const secure_hex = objcopyTo(
+            b,
+            ctx,
+            "ihex",
+            &.{"--remove-section=.option_setting*"},
+            ctx.secure_elf orelse @panic("ra8: the hex merge needs the secure ELF"),
+            b.fmt("{s}_secure.hex", .{ctx.app_name}),
+        );
+        const merge = b.addRunArtifact(ctx.merge_tool orelse @panic("ra8: the hex merge needs the merge_ihex tool"));
+        merge.addFileArg(secure_hex);
+        merge.addFileArg(ns_hex);
+        const merged = merge.addOutputFileArg(b.fmt("{s}.hex", .{ctx.app_name}));
+        arm_step.dependOn(&b.addInstallFileWithDir(secure_hex, .{ .custom = "arm" }, b.fmt("{s}_secure.hex", .{ctx.app_name})).step);
+        arm_step.dependOn(&b.addInstallFileWithDir(merged, .{ .custom = "arm" }, b.fmt("{s}.hex", .{ctx.app_name})).step);
     }
 
     const report_size = b.addSystemCommand(&.{ctx.size});

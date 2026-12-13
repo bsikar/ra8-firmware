@@ -57,6 +57,12 @@ pub const VendoredLibrary = struct {
 
 /// One additional source compiled into the app with narrow per-source
 /// warning suppressions (e.g. a vendored addon TU spliced via target_sources).
+pub const ZigArchive = struct {
+    dep: []const u8,
+    artifact: []const u8,
+    periph_ns_alias: bool = false,
+};
+
 pub const SuppressedSource = struct {
     path: []const u8,
     suppressions: []const []const u8 = &.{},
@@ -83,6 +89,12 @@ pub const AppLocal = struct {
     ns_memory_map: bool = false,
     /// Run tools/font_to_c on libs/ra8_fonts/literata_latin1.ttf and compile it into the app.
     baked_font: bool = false,
+    /// Additional per-target C compile options applied after target dialect flags.
+    compile_options: []const []const u8 = &.{},
+    /// App-relative `.zig` object units built beside C sources (e.g. `src/sdhi_demo.zig`).
+    zig_objects: []const []const u8 = &.{},
+    /// Explicit `{ dep, artifact }` Zig archives linked into the M85 app.
+    zig_archives: []const ZigArchive = &.{},
 };
 
 pub fn appendExtraSources(

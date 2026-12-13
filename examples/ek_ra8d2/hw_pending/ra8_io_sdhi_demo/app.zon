@@ -1,0 +1,15 @@
+.{
+    .name = "ra8_io_sdhi_demo",
+    .stack_bytes = 4096,
+    .description = "ra8_io swappable native-SDHI backend: VFS round-trip on microSD",
+    .libs = .{
+        "ra8_io",
+        "ra8_fs",
+        "ra8_sdmmc_spi",
+        "ra8_usb_pal",
+        "ra8_board_ek_ra8d2",
+    },
+    .local = .{
+        .zig_objects = .{"src/sdhi_demo.zig"},
+    },
+}
