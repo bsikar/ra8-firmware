@@ -675,6 +675,7 @@ ra8_add_cpu1_image(
 
 if(TARGET ra8d2-ereader_cpu1.elf)
   target_sources(ra8d2-ereader_cpu1.elf PRIVATE "${_er_cpu1_obj}")
+  set_target_properties(ra8d2-ereader_cpu1.elf PROPERTIES LINKER_LANGUAGE C)
   target_compile_definitions(ra8d2-ereader_cpu1.elf PRIVATE RA8_BUILD_FOR_CPU1 RA8_LOG_LEVEL=0)
   if(NOT TARGET ra8d2-ereader_cpu1.elf_zig_ra8_hal_cortex_m33)
     ra8_link_zig_library_for_cpu(
