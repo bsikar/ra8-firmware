@@ -656,14 +656,16 @@ pub const cross_apps = [_]CrossApp{
         .mram_length = "512K",
         .libraries = &.{"ra8_tz_secure_boot"},
         .zig_libraries = &.{},
-        .aux_srcs = &.{"src/cpu1_main.c"},
+        .zig_main = "src/main.zig",
+        .aux_srcs = &.{"src/cpu1_main.zig"},
         .no_nsc = true,
         .trust_zone = true,
         // The M33 half. Same four units and the same hand-rolled target shape
         // as cpu1_pingpong, with the board include directory absent:
-        // this app's cpu1_main.c reaches core and HAL headers only.
+        // this app's cpu1_main.zig reaches core and HAL headers only.
         .cpu1 = .{
-            .entry_source = "src/cpu1_main.c",
+            .entry_source = "src/cpu1_main.zig",
+            .entry_language = .zig,
             // The file its CMakeLists hands ra8_cpu1_add_first_party_sources().
             .shared_sources = &.{},
             .linker_script = "linker_script_cpu1.ld",

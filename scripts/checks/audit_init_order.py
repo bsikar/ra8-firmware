@@ -113,7 +113,7 @@ def is_init_call(symbol: str) -> bool:
     return symbol.endswith(("_init", "_pins_init")) or "_init_" in symbol
 
 
-_MAIN_SIG_RE = re.compile(r"\b(?:int|int32_t|void)\s+main\s*\(")
+_MAIN_SIG_RE = re.compile(r"\b(?:int|int32_t|void)\s+main\s*\(|\bexport\s+fn\s+main\s*\(")
 
 
 def extract_calls(main_path: Path) -> list[InitCall]:
@@ -183,9 +183,11 @@ def collect_apps(repo_root: Path) -> list[tuple[str, Path]]:
     instance, so the fix here is the recursive form plus the floor in ``main()``
     that makes a collapsed discovery fail instead of pass.
     """
-    return [
-        (main.parent.parent.name, main) for main in sorted(repo_root.glob("examples/**/src/main.c"))
-    ]
+    seen: dict[Path, Path] = {}
+    for pattern in ("examples/**/src/main.c", "examples/**/src/main.zig"):
+        for main in sorted(repo_root.glob(pattern)):
+            seen.setdefault(main.parent.parent, main)
+    return [(app_dir.name, main) for app_dir, main in sorted(seen.items())]
 
 
 def render_markdown(audits: list[AppAudit], repo_root: Path) -> str:
