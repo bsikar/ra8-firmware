@@ -506,7 +506,6 @@ pub const cross_apps = [_]CrossApp{
             // ThreadX-backed pair in ns_usb.c rather than reprogramming the
             // SysTick ThreadX owns.
             .private_sources = &.{
-                "libs/ra8_hal/src/ra8_usb_host_ctrl.c",
             },
             // RA8_PERIPH_NS_ALIAS routes ra8_usb at the IDAU bit[28]=1
             // Non-secure alias; the MSTP gate is Zig in ra8_hal's
