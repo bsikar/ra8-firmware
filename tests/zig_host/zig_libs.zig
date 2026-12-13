@@ -43,6 +43,7 @@ const standard_archive_specs = [_]ArchiveSpec{
     .{ .dep = "compress", .artifact = "compress" },
     .{ .dep = "ra8_io", .artifact = "ra8_io" },
     .{ .dep = "ra8_fs", .artifact = "ra8_fs" },
+    .{ .dep = "comic", .artifact = "comic" },
     .{ .dep = "epub", .artifact = "ra8_epub" },
     .{ .dep = "epub", .artifact = "ra8_epub_fs" },
     .{ .dep = "epub", .artifact = "ra8_epub_open" },

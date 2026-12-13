@@ -32,7 +32,6 @@ const first_party_globs = [_]SourceGlob{
     .{ .root = "../apps/shared_libs/book/src" },
     .{ .root = "../apps/shared_libs/rabook_import/src" },
     .{ .root = "../apps/shared_libs/epub/src" },
-    .{ .root = "../apps/shared_libs/comic/src" },
     .{
         .root = "../apps/shared_libs/unarch/src",
         .exclude = &.{"unarch_xz_fixture_stub.c"},
