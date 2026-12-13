@@ -28,12 +28,19 @@ else()
   set(FIRMWARE_REPORT_EXECUTABLE ${FIRMWARE_REPORT_TARGET_DIR}/debug/firmware_report)
 endif()
 
-add_library(firmware_report_c STATIC ${CMAKE_CURRENT_SOURCE_DIR}/src/firmware_report_cli.c)
-target_include_directories(
-  firmware_report_c PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src
-                            ${CMAKE_CURRENT_SOURCE_DIR}/../../../libs/ra8_core/inc
+find_program(ZIG_EXECUTABLE NAMES zig REQUIRED)
+set(FIRMWARE_REPORT_C_DIR ${CMAKE_CURRENT_BINARY_DIR}/zig-c-lib)
+set(FIRMWARE_REPORT_C_ARCHIVE ${FIRMWARE_REPORT_C_DIR}/lib/libfirmware_report_c.a)
+add_custom_command(
+  OUTPUT ${FIRMWARE_REPORT_C_ARCHIVE}
+  COMMAND ${ZIG_EXECUTABLE} build --prefix ${FIRMWARE_REPORT_C_DIR}
+  WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+  DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/firmware_report_cli.zig
+  BYPRODUCTS ${FIRMWARE_REPORT_C_ARCHIVE}
+  COMMENT "Building Zig firmware_report_c static archive"
+  VERBATIM
 )
-target_compile_options(firmware_report_c PRIVATE -Wall -Wextra -Werror)
+add_custom_target(firmware_report_c DEPENDS ${FIRMWARE_REPORT_C_ARCHIVE})
 
 add_custom_target(
   firmware_report_rust ALL
@@ -48,7 +55,7 @@ add_custom_target(
   firmware_report ALL
   COMMAND
     ${CMAKE_COMMAND} -E env CARGO_TARGET_DIR=${FIRMWARE_REPORT_TARGET_DIR}
-    FIRMWARE_REPORT_C_LIB_DIR=$<TARGET_FILE_DIR:firmware_report_c> ${CARGO_EXECUTABLE} build
+    FIRMWARE_REPORT_C_LIB_DIR=${FIRMWARE_REPORT_C_DIR}/lib ${CARGO_EXECUTABLE} build
     --locked --features
   command --bin firmware_report --manifest-path ${FIRMWARE_REPORT_RUST_DIR}/Cargo.toml
   BYPRODUCTS ${FIRMWARE_REPORT_EXECUTABLE}
@@ -57,23 +64,7 @@ add_custom_target(
   VERBATIM
 )
 
-add_executable(
-  test_firmware_report_cli ${CMAKE_CURRENT_SOURCE_DIR}/tests/src/test_cli.c
-                           ${CMAKE_CURRENT_SOURCE_DIR}/src/firmware_report_cli.c
-)
-target_include_directories(
-  test_firmware_report_cli PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src
-                                   ${CMAKE_CURRENT_SOURCE_DIR}/../../../libs/ra8_core/inc
-)
-target_compile_options(test_firmware_report_cli PRIVATE -Wall -Wextra -Werror)
-add_test(NAME test_firmware_report_cli COMMAND test_firmware_report_cli)
-
-add_executable(test_firmware_report_abi ${CMAKE_CURRENT_SOURCE_DIR}/tests/src/test_abi.c)
-target_include_directories(test_firmware_report_abi PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/inc)
-target_compile_options(test_firmware_report_abi PRIVATE -Wall -Wextra -Werror)
-target_link_libraries(test_firmware_report_abi PRIVATE ${FIRMWARE_REPORT_RUST_LIBRARY})
-add_dependencies(test_firmware_report_abi firmware_report_rust)
-add_test(NAME test_firmware_report_abi COMMAND test_firmware_report_abi)
+add_test(NAME test_firmware_report_zig_host COMMAND zig build test WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 
 add_test(
   NAME test_firmware_report_rust

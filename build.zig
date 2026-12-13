@@ -88,6 +88,10 @@ pub const vendored_soup = @import("tests/zig_build_graph/vendored_soup.zig");
 pub const netxduo_host = @import("tests/zig_build_graph/netxduo_host.zig");
 pub const rust_apps = @import("tests/zig_build_graph/rust_apps.zig");
 pub const zig_lib_tests = @import("tests/zig_build_graph/zig_lib_tests.zig");
+pub const gen_tools = @import("tests/zig_build_graph/gen_tools.zig");
+pub const dev_tools = @import("tests/zig_build_graph/dev_tools.zig");
+pub const ci_tools = @import("tests/zig_build_graph/ci_tools.zig");
+pub const emu_hil_tools = @import("tests/zig_build_graph/emu_hil_tools.zig");
 
 /// One member of the migrated-library slice: the Zig archive, its public C
 /// header directory, and the C suite CMake links against that archive today.
@@ -109,43 +113,7 @@ const SliceMember = struct {
     extra_include_paths: []const []const u8 = &.{},
 };
 
-const slice = [_]SliceMember{
-    .{
-        .dependency_name = "ra8_dfu",
-        .artifact_name = "ra8_dfu_boot",
-        .include_path = "libs/ra8_dfu/inc",
-        .c_suite_path = "tests/misc/src/test_ra8_dfu_boot.c",
-        .host_seam_roots = &.{"tests/support/zig/dfu_flash_seam.zig"},
-    },
-    .{
-        .dependency_name = "ra8_dfu",
-        .artifact_name = "ra8_dfu_boot",
-        .include_path = "libs/ra8_dfu/inc",
-        .c_suite_path = "tests/misc/src/test_ra8_dfu_launch.c",
-        .host_seam_roots = &.{"tests/support/zig/dfu_flash_seam.zig"},
-    },
-    .{
-        .dependency_name = "ra8_rot",
-        .artifact_name = "ra8_rot",
-        .include_path = "libs/ra8_rot/inc",
-        .c_suite_path = "tests/misc/src/test_ra8_dfu_antirollback.c",
-        .extra_dependency_names = &.{"ra8_psa_crypto"},
-    },
-    .{
-        .dependency_name = "ra8_update",
-        .artifact_name = "ra8_update",
-        .include_path = "libs/ra8_update/inc",
-        .c_suite_path = "libs/ra8_update/tests/src/test_update_abi.c",
-        .extra_dependency_names = &.{ "ra8_box", "ra8_ui", "ra8_widget", "ra8_gfx", "jof" },
-        .extra_include_paths = &.{
-            "apps/shared_libs/jof/inc",
-            "libs/ra8_widget/inc",
-            "libs/ra8_box/inc",
-            "libs/ra8_core/inc",
-            "libs/ra8_ui/inc",
-        },
-    },
-};
+const slice = [_]SliceMember{};
 
 /// Header directories every C suite in the slice needs. These are the same
 /// directories tests/cmake/core_hal.cmake puts on the host test include path.
@@ -286,6 +254,9 @@ pub fn build(b: *std.Build) void {
 
     const graph_tests = b.addTest(.{ .root_module = graph_test_module });
     zig_test_step.dependOn(&b.addRunArtifact(graph_tests).step);
+    dev_tools.addTests(b, zig_test_step, optimize);
+    ci_tools.addTests(b, zig_test_step, optimize);
+    emu_hil_tools.addTests(b, zig_test_step, optimize);
 
     // The ra8app setup example (apps/board/threadx_modules/ra8app_setup_hello),
     // so the pack, sign, verify and gate walkthrough runs under `zig build
@@ -337,6 +308,11 @@ pub fn build(b: *std.Build) void {
     const arch_archive = arch_dep.artifact("ra8_arch");
     zig_test_step.dependOn(&arch_dep.builder.top_level_steps.get("test").?.step);
     zig_lib_tests.wire(b, zig_test_step, target, optimize, production_build);
+    const ra8_update_dep = b.dependency("ra8_update", .{
+        .target = target,
+        .optimize = optimize,
+    });
+    zig_test_step.dependOn(&ra8_update_dep.builder.top_level_steps.get("test").?.step);
 
     const ui_include_dir = b.dependency("ra8_ui", .{
         .target = target,
@@ -524,6 +500,9 @@ pub fn build(b: *std.Build) void {
     // The app tree's own shape ledger: every ra8_add_app() declaration under
     // examples/ and apps/, reduced to its shape and diffed against the
     // committed file, so a new KIND of app fails this step.
+    const gen_tool_step = b.step("gen-tool", gen_tools.tool_step_description);
+    const gen_check_step = b.step("gen-check", gen_tools.check_step_description);
+    gen_tools.add(b, gen_tool_step, gen_check_step, zig_test_step, target, optimize);
     const shapes_step = b.step("shapes", app_shapes.step_description);
     const shape_summary = app_shapes.add(b, shapes_step, test_step);
 
@@ -583,7 +562,7 @@ pub fn build(b: *std.Build) void {
     const print_soup = b.addSystemCommand(&.{ "printf", "%s\t%s\t%s\n" });
     print_soup.addArg(vendored_soup.slice.name);
     print_soup.addArg(vendored_soup.slice.porting_header);
-    print_soup.addArg(vendored_soup.slice.c_suite_path);
+    print_soup.addArg(vendored_soup.slice.zig_suite_path);
     parity_step.dependOn(&print_soup.step);
 
     const abi_step = b.step("abi", "Prove the Zig-to-C ABI contract, negative controls included");
@@ -797,13 +776,6 @@ fn compileDbEntries(b: *std.Build) []const compile_db.Entry {
             .object = b.fmt("soup/{s}.o", .{std.fs.path.basename(source)}),
         }) catch @panic("OOM");
     }
-    candidates.append(b.allocator, .{
-        .file = vendored_soup.slice.c_suite_path,
-        .driver = host_c_driver,
-        .flags = &c_flags,
-        .include_dirs = &vendored_soup.include_paths,
-        .object = b.fmt("soup/{s}.o", .{std.fs.path.basename(vendored_soup.slice.c_suite_path)}),
-    }) catch @panic("OOM");
 
     // --- the ABI-contract slice ------------------------------------
     abi_contract.appendCompileDbEntries(b, compile_db.Entry, &candidates, host_c_driver);

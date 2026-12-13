@@ -6,6 +6,10 @@
     .dependencies = .{
         .ra8_zig_build = .{ .path = "../../../tools/zig_build" },
         .ra8_core = .{ .path = "../../../libs/ra8_core" },
+        .translate_c = .{
+            .url = "git+https://codeberg.org/ziglang/translate-c#875969d3493e245e01bf5d7860f792d8f3eb9ef5",
+            .hash = "translate_c-0.0.0-Q_BUWoFOBwAhz77Zd15HCVuhTKzdUKc94kezmCeJ7IC_",
+        },
     },
     .paths = .{
         "build.zig",

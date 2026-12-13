@@ -1,9 +1,14 @@
 {
   "test_roots": [
-    "tests/reader_vmem_test.zig"
+    "tests/reader_vmem_test.zig",
+    "tests/workspace_test.zig"
   ],
   "covered_sources": [
-    "tests/reader_vmem_test.zig"
+    "src/workspace.zig",
+    "src/trace_io.zig",
+    "src/main.zig",
+    "tests/reader_vmem_test.zig",
+    "tests/workspace_test.zig"
   ],
-  "minimum_tests": 6
+  "minimum_tests": 9
 }

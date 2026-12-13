@@ -13,7 +13,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd -P)"
 cd "$REPO_ROOT"
 
-python3 scripts/ci/main_build_partition.py --summary
+/bin/bash -p scripts/ci/ra8_ci_tools.sh partition --summary
 
-python3 scripts/ci/main_build_partition.py --set build-cross-remainder --nul |
+/bin/bash -p scripts/ci/ra8_ci_tools.sh partition --set build-cross-remainder --nul |
   RA8_PREWARM=1 /bin/bash -p scripts/builders/all_examples.sh --selected0

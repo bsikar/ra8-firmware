@@ -77,7 +77,7 @@ format_generated() {
   if command -v clang-format >/dev/null 2>&1; then
     clang-format -i "$hdr"
   fi
-  python3 "$ROOT/scripts/checks/check_comment_format.py" --fix "$hdr" >/dev/null
+  /bin/bash -p "$ROOT/scripts/dev/ra8_dev.sh" comment-format --fix "$hdr" >/dev/null
 }
 
 # Compile one book's epub to its .rabook (basename shared between the two).

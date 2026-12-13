@@ -1,0 +1,83 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Brighton Sikarskie
+
+//! Zig port of `tests/mocks/src/test_app_blink_hal.c`.
+//! Mirrors `examples/ek_ra8d2/hw_validated/hil/blink_hal/src/main.c`.
+
+const std = @import("std");
+const c = @import("c");
+
+const k_test_blink_hal_cpu_hz_reset: u32 = 8400000;
+const k_test_blink_hal_iters: u8 = 3;
+
+fn resetWorld() void {
+    c.ra8_fake_mmap_reset();
+    c.ra8_pin_validator_reset();
+}
+
+// Bring up SysTick at the reset-default MOCO clock.
+test "blink_hal: ra8_time_init at MOCO" {
+    resetWorld();
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_time_init(k_test_blink_hal_cpu_hz_reset));
+}
+
+// Init every user LED -- the loop body main() runs.
+// MC/DC: `ra8_board_led_init(i) != ok` (all-ok vector; invalid vector below).
+test "blink_hal: init LED1 + LED2 + LED3" {
+    resetWorld();
+    var i: u8 = 0;
+    while (i < c.k_ra8_board_led_count) : (i += 1) {
+        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_led_init(@intCast(i)));
+    }
+}
+
+// Toggle every LED in a steady-state loop.
+// MC/DC: `ra8_board_led_toggle(i) != ok` (all-ok vector; invalid vector below).
+test "blink_hal: toggle LED1+LED2+LED3 loop" {
+    resetWorld();
+    var i: u8 = 0;
+    while (i < c.k_ra8_board_led_count) : (i += 1) {
+        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_led_init(@intCast(i)));
+    }
+    var k: u8 = 0;
+    while (k < k_test_blink_hal_iters) : (k += 1) {
+        i = 0;
+        while (i < c.k_ra8_board_led_count) : (i += 1) {
+            try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_led_toggle(@intCast(i)));
+        }
+    }
+}
+
+// Out-of-range LED id during init must be rejected.
+// MC/DC: `led_id >= k_ra8_board_led_count` failure vector.
+test "blink_hal: init rejects out-of-range LED id" {
+    resetWorld();
+    try std.testing.expectEqual(
+        c.k_ra8_err_invalid_arg,
+        c.ra8_board_led_init(c.k_ra8_board_led_count),
+    );
+}
+
+// Out-of-range LED id during toggle is also rejected.
+// MC/DC: `led_id >= k_ra8_board_led_count` failure vector.
+test "blink_hal: toggle rejects out-of-range LED id" {
+    resetWorld();
+    try std.testing.expectEqual(
+        c.k_ra8_err_invalid_arg,
+        c.ra8_board_led_toggle(c.k_ra8_board_led_count),
+    );
+}
+
+// Full bring-up sequence end-to-end (the exact main() flow).
+test "blink_hal: full main() sequence" {
+    resetWorld();
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_time_init(k_test_blink_hal_cpu_hz_reset));
+    var i: u8 = 0;
+    while (i < c.k_ra8_board_led_count) : (i += 1) {
+        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_led_init(@intCast(i)));
+    }
+    i = 0;
+    while (i < c.k_ra8_board_led_count) : (i += 1) {
+        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_led_toggle(@intCast(i)));
+    }
+}

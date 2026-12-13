@@ -35,7 +35,9 @@ default:
     @echo "  just zig::compile_commands  Emit the graph's compile_commands.json"
     @echo "  just zig::analysis          Prove every compile command still compiles"
     @echo "  just zig::shapes            Check the app-shape ledger against the tree"
-    @echo "  just zig::abi               Prove the Zig-to-C ABI contract"
+    @echo "  just zig::abi               Prove the Zig-to-C ABI contract
+    @echo "  just zig::gen-tool          Build zig-out/bin/ra8_gen"
+    @echo "  just zig::gen-check         Run native Zig generator checks""
     @echo "  just zig::parity            Print the slice manifest"
     @echo "  just zig::threadx-m33       Build the ThreadX kernel for CPU1 (Cortex-M33)"
     @echo "  just zig::threadx-m33-modules  Build the ThreadX Module Manager for CPU1"
@@ -109,6 +111,14 @@ shapes: _zig
 # Prove the Zig-to-C ABI contract of the migrated archives, negative controls included
 abi: _zig
     "${RA8_ZIG}" build abi
+
+# Build and install the native Zig generator tool (ra8_gen)
+gen-tool: _zig
+    "${RA8_ZIG}" build gen-tool
+
+# Run native Zig generator checks (SBOM, pinouts, driver-status, bluenoise, chapter-map, atlas)
+gen-check: _zig
+    "${RA8_ZIG}" build gen-check
 
 # Print the slice manifest the CMake-side parity check reads
 parity: _zig

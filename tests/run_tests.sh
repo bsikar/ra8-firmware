@@ -168,7 +168,8 @@ ctest --test-dir "$BUILD_DIR" --show-only=json-v1 >"$ALL_JSON"
 # macOS/Linux; 786 registered on Linux; two Linux-specific Alphabet Soup cases
 # stay disabled on macOS). Scoped -R / --tests-regex invocations bypass the
 # full-suite floor while still requiring at least one matching CTest case.
-MIN_TEST_COUNT=650
+# Train 3 floor (650 -> 150 after Zig host-test migration; 155 on Linux).
+MIN_TEST_COUNT=150
 MATCHED_JSON=""
 TEST_COUNT="$(python3 -c \
   'import json, sys; print(len(json.load(open(sys.argv[1], encoding="utf-8")).get("tests", [])))' \

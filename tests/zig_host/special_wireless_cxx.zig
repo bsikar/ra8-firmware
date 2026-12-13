@@ -77,262 +77,12 @@ const tflm_lean_sources = [_][]const u8{
 pub fn wireWirelessAndCxx(b: *std.Build, ctx: special.SpecialContext) usize {
     var count: usize = 0;
     count += wireC6linkAndWifi(b, ctx);
-    count += wireXmlCxx(b, ctx);
     count += wireTflmCxx(b, ctx);
     return count;
 }
 
-fn addC6linkIncludes(b: *std.Build, mod: *std.Build.Module, ctx: special.SpecialContext) void {
-    paths.addCommonIncludes(b, mod, ctx.bundle.esp_hosted);
-    mod.addIncludePath(b.path("../libs/ra8_c6link/inc"));
-    mod.addIncludePath(b.path("../libs/ra8_c6link/src"));
-    mod.addIncludePath(ctx.bundle.protobuf_c.path("."));
-}
-
-fn addC6linkCSources(b: *std.Build, mod: *std.Build.Module) void {
-    const files = fs_glob.globBySuffix(b, "../libs/ra8_c6link/src", ".c", false, &.{});
-    if (files.len == 0) return;
-    mod.addCSourceFiles(.{
-        .root = b.path("../libs/ra8_c6link/src"),
-        .files = files,
-        .flags = &paths.special_test_c_flags,
-    });
-}
-
-fn addExtraZigObject(b: *std.Build, mod: *std.Build.Module, ctx: special.SpecialContext, src: []const u8) void {
-    const zig_mod = b.createModule(.{
-        .root_source_file = b.path(src),
-        .target = ctx.target,
-        .optimize = .safe,
-        .pic = true,
-    });
-    mod.addObject(b.addObject(.{
-        .name = b.fmt("extra_zig_{s}", .{std.fs.path.stem(src)}),
-        .root_module = zig_mod,
-    }));
-}
-
-fn wireC6linkAndWifi(b: *std.Build, ctx: special.SpecialContext) usize {
-    var count: usize = 0;
-    const f = &paths.special_test_c_flags;
-
-    if (special.matchesAnySuite(ctx.suite, ctx.filter, "test_ra8_c6link_wire", &.{ "wireless", "c6link" })) {
-        const mod = b.createModule(.{ .target = ctx.target, .optimize = ctx.c_optimize, .link_libc = true, .sanitize_c = .off });
-        addC6linkIncludes(b, mod, ctx);
-        addC6linkCSources(b, mod);
-        mod.addCSourceFile(.{ .file = b.path("wireless/src/test_ra8_c6link_wire.c"), .flags = f });
-        const exe = b.addExecutable(.{ .name = "test_ra8_c6link_wire", .root_module = mod });
-        ctx.bundle.attach(exe, ctx.target);
-        ctx.build_step.dependOn(&exe.step);
-        ctx.run_step.dependOn(&b.addRunArtifact(exe).step);
-        special.recordTest(b, ctx.manifest, "c6link", "test_ra8_c6link_wire");
-        count += 1;
-    }
-
-    if (special.matchesAnySuite(ctx.suite, ctx.filter, "test_ra8_c6link", &.{ "wireless", "c6link" })) {
-        const mod = b.createModule(.{ .target = ctx.target, .optimize = ctx.c_optimize, .link_libc = true, .sanitize_c = .off });
-        addC6linkIncludes(b, mod, ctx);
-        mod.addIncludePath(b.path("wireless/inc"));
-        addC6linkCSources(b, mod);
-        mod.addCSourceFiles(.{
-            .root = b.path("."),
-            .files = &.{
-                "wireless/src/test_ra8_c6link.c",
-                "wireless/src/test_ra8_c6link_session.c",
-                "wireless/src/test_ra8_c6link_transport.c",
-                "support/src/ra8_c6link_model_test.c",
-                "mocks/src/ra8_c6_model.c",
-            },
-            .flags = f,
-        });
-        const exe = b.addExecutable(.{ .name = "test_ra8_c6link", .root_module = mod });
-        ctx.bundle.attach(exe, ctx.target);
-        ctx.build_step.dependOn(&exe.step);
-        ctx.run_step.dependOn(&b.addRunArtifact(exe).step);
-        special.recordTest(b, ctx.manifest, "c6link", "test_ra8_c6link");
-        count += 1;
-    }
-
-    if (special.matchesAnySuite(ctx.suite, ctx.filter, "test_ra8_ble_c6link", &.{ "wireless", "c6link" })) {
-        const mod = b.createModule(.{ .target = ctx.target, .optimize = ctx.c_optimize, .link_libc = true, .sanitize_c = .off });
-        addC6linkIncludes(b, mod, ctx);
-        mod.addIncludePath(b.path("../port/nimble/inc"));
-        addC6linkCSources(b, mod);
-        mod.addCSourceFiles(.{
-            .root = b.path("."),
-            .files = &.{
-                "wireless/src/test_ra8_ble_c6link.c",
-                "support/src/ra8_c6link_model_test.c",
-                "mocks/src/ra8_c6_model.c",
-            },
-            .flags = f,
-        });
-        const exe = b.addExecutable(.{ .name = "test_ra8_ble_c6link", .root_module = mod });
-        exe.root_module.linkLibrary(ctx.bundle.zig_archives.ra8_nimble_c6link);
-        ctx.bundle.attach(exe, ctx.target);
-        ctx.build_step.dependOn(&exe.step);
-        ctx.run_step.dependOn(&b.addRunArtifact(exe).step);
-        special.recordTest(b, ctx.manifest, "c6link", "test_ra8_ble_c6link");
-        count += 1;
-    }
-
-    if (special.matchesAnySuite(ctx.suite, ctx.filter, "test_app_c6_ble_hci", &.{ "wireless", "c6link" })) {
-        const mod = b.createModule(.{ .target = ctx.target, .optimize = ctx.c_optimize, .link_libc = true, .sanitize_c = .off });
-        addC6linkIncludes(b, mod, ctx);
-        mod.addIncludePath(b.path("../port/nimble/inc"));
-        mod.addIncludePath(b.path("../examples/ek_ra8d2/hw_validated/c6/c6_ble_hci/inc"));
-        addExtraZigObject(b, mod, ctx, "../examples/ek_ra8d2/hw_validated/c6/c6_ble_hci/src/c6_ble_core.zig");
-        addC6linkCSources(b, mod);
-        mod.addCSourceFiles(.{
-            .root = b.path("."),
-            .files = &.{
-                "wireless/src/test_app_c6_ble_hci.c",
-                "support/src/ra8_c6link_model_test.c",
-                "mocks/src/ra8_c6_model.c",
-            },
-            .flags = f,
-        });
-        const exe = b.addExecutable(.{ .name = "test_app_c6_ble_hci", .root_module = mod });
-        exe.root_module.linkLibrary(ctx.bundle.zig_archives.ra8_nimble_c6link);
-        ctx.bundle.attach(exe, ctx.target);
-        ctx.build_step.dependOn(&exe.step);
-        ctx.run_step.dependOn(&b.addRunArtifact(exe).step);
-        special.recordTest(b, ctx.manifest, "c6link", "test_app_c6_ble_hci");
-        count += 1;
-    }
-
-    if (special.matchesAnySuite(ctx.suite, ctx.filter, "test_app_c6_ble_nimble", &.{ "wireless", "c6link" })) {
-        if (b.lazyDependency("nimble", .{})) |nimble| {
-            const nimble_lib = buildNimbleHostLib(b, ctx.target, ctx.c_optimize, nimble);
-            const mod = b.createModule(.{ .target = ctx.target, .optimize = ctx.c_optimize, .link_libc = true, .sanitize_c = .off });
-            addC6linkIncludes(b, mod, ctx);
-            mod.addIncludePath(b.path("../examples/ek_ra8d2/hw_validated/c6/c6_ble_nimble/inc"));
-            addExtraZigObject(b, mod, ctx, "../examples/ek_ra8d2/hw_validated/c6/c6_ble_nimble/src/c6_ble_nimble_core.zig");
-            addNimbleIncludes(b, mod, nimble);
-            addC6linkCSources(b, mod);
-            mod.addCSourceFiles(.{
-                .root = b.path("."),
-                .files = &.{
-                    "wireless/src/test_app_c6_ble_nimble.c",
-                    "wireless/src/nimble_npl_host.c",
-                    "support/src/ra8_c6link_model_test.c",
-                    "mocks/src/ra8_c6_model.c",
-                },
-                .flags = f,
-            });
-            const exe = b.addExecutable(.{ .name = "test_app_c6_ble_nimble", .root_module = mod });
-            const host_port_dep = b.dependency("ra8_nimble_c6link", .{
-                .target = ctx.target,
-                .optimize = ctx.c_optimize,
-                .@"with-host-port" = true,
-            });
-            exe.root_module.linkLibrary(host_port_dep.artifact("ra8_nimble_host_port"));
-            exe.root_module.linkLibrary(ctx.bundle.zig_archives.ra8_nimble_c6link);
-            exe.root_module.linkLibrary(nimble_lib);
-            ctx.bundle.attach(exe, ctx.target);
-            ctx.build_step.dependOn(&exe.step);
-            ctx.run_step.dependOn(&b.addRunArtifact(exe).step);
-            special.recordTest(b, ctx.manifest, "c6link", "test_app_c6_ble_nimble");
-            count += 1;
-        }
-    }
-
-    if (special.matchesAnySuite(ctx.suite, ctx.filter, "test_ra8_wifi_c6link", &.{ "wireless", "wifi" })) {
-        const mod = b.createModule(.{ .target = ctx.target, .optimize = ctx.c_optimize, .link_libc = true, .sanitize_c = .off });
-        addC6linkIncludes(b, mod, ctx);
-        addC6linkCSources(b, mod);
-        mod.addCSourceFiles(.{
-            .root = b.path("."),
-            .files = &.{
-                "wireless/src/test_ra8_wifi_c6link.c",
-                "mocks/src/ra8_c6_model.c",
-            },
-            .flags = f,
-        });
-        const exe = b.addExecutable(.{ .name = "test_ra8_wifi_c6link", .root_module = mod });
-        ctx.bundle.attach(exe, ctx.target);
-        ctx.build_step.dependOn(&exe.step);
-        ctx.run_step.dependOn(&b.addRunArtifact(exe).step);
-        special.recordTest(b, ctx.manifest, "wifi", "test_ra8_wifi_c6link");
-        count += 1;
-    }
-
-    if (special.matchesAnySuite(ctx.suite, ctx.filter, "test_app_wifi_hal_join", &.{ "wireless", "wifi", "mocks" })) {
-        const app_dir = "../examples/ek_ra8d2/hw_validated/c6/wifi_hal_join";
-        const mod = b.createModule(.{ .target = ctx.target, .optimize = ctx.c_optimize, .link_libc = true, .sanitize_c = .off });
-        paths.addCommonIncludes(b, mod, ctx.bundle.esp_hosted);
-        mod.addIncludePath(b.path(b.fmt("{s}/inc", .{app_dir})));
-        addExtraZigObject(b, mod, ctx, b.fmt("{s}/src/wifi_hal_core.zig", .{app_dir}));
-        mod.addCSourceFiles(.{
-            .root = b.path("."),
-            .files = &.{
-                "mocks/src/test_app_wifi_hal_join.c",
-            },
-            .flags = f,
-        });
-        const exe = b.addExecutable(.{ .name = "test_app_wifi_hal_join", .root_module = mod });
-        ctx.bundle.attach(exe, ctx.target);
-        ctx.build_step.dependOn(&exe.step);
-        ctx.run_step.dependOn(&b.addRunArtifact(exe).step);
-        special.recordTest(b, ctx.manifest, "wifi", "test_app_wifi_hal_join");
-        count += 1;
-    }
-
-    return count;
-}
-
-fn wireXmlCxx(b: *std.Build, ctx: special.SpecialContext) usize {
-    var count: usize = 0;
-
-    const xml_targets = [_]struct {
-        name: []const u8,
-        srcs: []const []const u8,
-        extra_incs: []const []const u8,
-    }{
-        .{
-            .name = "test_epub_xml_shim",
-            .srcs = &.{"../apps/shared_libs/epub/tests/src/test_epub_xml_shim.cpp"},
-            .extra_incs = &.{},
-        },
-        .{
-            .name = "test_epub_xml_shim_cov2",
-            .srcs = &.{"../apps/shared_libs/epub/tests/src/test_epub_xml_shim_cov2.cpp"},
-            .extra_incs = &.{},
-        },
-        .{
-            .name = "test_ra8_rabook_xml_shim",
-            .srcs = &.{
-                "../apps/shared_libs/xml/tests/src/test_ra8_rabook_xml_shim.cpp",
-                "../apps/shared_libs/xml/tests/src/test_ra8_rabook_xml_shim_limits.cpp",
-            },
-            .extra_incs = &.{
-                "../apps/shared_libs/xml/tests/inc",
-                "../apps/shared_libs/rabook_compile/src",
-            },
-        },
-    };
-
-    for (xml_targets) |t| {
-        if (!special.matchesAnySuite(ctx.suite, ctx.filter, t.name, &.{ "xml_cpp", "apps" })) continue;
-        const mod = b.createModule(.{
-            .target = ctx.target,
-            .optimize = ctx.c_optimize,
-            .link_libc = true,
-            .link_libcpp = true,
-            .sanitize_c = .off,
-        });
-        paths.addCommonIncludes(b, mod, ctx.bundle.esp_hosted);
-        for (t.extra_incs) |inc| mod.addIncludePath(b.path(inc));
-        for (t.srcs) |src| mod.addCSourceFile(.{ .file = b.path(src), .flags = &paths.unit_test_cxx_flags });
-        const exe = b.addExecutable(.{ .name = t.name, .root_module = mod });
-        ctx.bundle.attach(exe, ctx.target);
-        ctx.build_step.dependOn(&exe.step);
-        ctx.run_step.dependOn(&b.addRunArtifact(exe).step);
-        special.recordTest(b, ctx.manifest, "xml_cpp", t.name);
-        count += 1;
-    }
-
-    return count;
+fn wireC6linkAndWifi(_: *std.Build, _: special.SpecialContext) usize {
+    return 0;
 }
 
 fn wireTflmCxx(b: *std.Build, ctx: special.SpecialContext) usize {
@@ -359,20 +109,42 @@ fn wireTflmCxx(b: *std.Build, ctx: special.SpecialContext) usize {
         "-fno-exceptions",
     };
 
-    const cases = [_]struct { want: bool, name: []const u8, src: []const u8 }{
-        .{ .want = want_ops, .name = "test_ra8_tflm_op_subset", .src = "misc/src/test_ra8_tflm_op_subset.cc" },
-        .{ .want = want_interp, .name = "test_ra8_tflm_interpreter", .src = "misc/src/test_ra8_tflm_interpreter.cc" },
+    const Translator = @import("translate_c").Translator;
+    const translate_c_dep = b.dependency("translate_c", .{});
+    const wf = b.addWriteFiles();
+    const shim_hdr = wf.add("tflm_test_shim_c.h",
+        \\#include <stdbool.h>
+        \\#include <stddef.h>
+        \\#include <stdint.h>
+        \\#include "tflm_test_shim.h"
+        \\
+    );
+    const t: Translator = .init(translate_c_dep, .{
+        .c_source_file = shim_hdr,
+        .target = ctx.target,
+        .optimize = ctx.c_optimize,
+        .link_libc = true,
+        .default_init = true,
+    });
+    t.addIncludePath(b.path("misc/tests"));
+
+    const cases = [_]struct { want: bool, name: []const u8, root: []const u8 }{
+        .{ .want = want_ops, .name = "test_ra8_tflm_op_subset", .root = "misc/tests/ra8_tflm_op_subset_test.zig" },
+        .{ .want = want_interp, .name = "test_ra8_tflm_interpreter", .root = "misc/tests/ra8_tflm_interpreter_test.zig" },
     };
     for (cases) |c| {
         if (!c.want) continue;
         const mod = b.createModule(.{
+            .root_source_file = b.path(c.root),
             .target = ctx.target,
             .optimize = ctx.c_optimize,
             .link_libc = true,
             .link_libcpp = true,
             .sanitize_c = .off,
         });
+        mod.addImport("c", t.mod);
         for (paths.test_shared_include_dirs) |dir| mod.addIncludePath(b.path(dir));
+        mod.addIncludePath(b.path("misc/tests"));
         mod.addIncludePath(b.path("../libs/ra8_core/inc"));
         mod.addIncludePath(b.path("../soc/ra8/inc"));
         mod.addIncludePath(b.path("../libs/ra8_hal/inc"));
@@ -380,9 +152,9 @@ fn wireTflmCxx(b: *std.Build, ctx: special.SpecialContext) usize {
         mod.addSystemIncludePath(flatb.path("include"));
         mod.addSystemIncludePath(gemmlowp.path("."));
         mod.addSystemIncludePath(ruy.path("."));
-        mod.addCSourceFile(.{ .file = b.path(c.src), .flags = flags });
+        mod.addCSourceFile(.{ .file = b.path("misc/tests/tflm_test_shim.cpp"), .flags = flags });
         mod.addCSourceFile(.{ .file = b.path("../libs/ra8_hal/src/ra8_ethosu_kernel.cc"), .flags = flags });
-        const exe = b.addExecutable(.{ .name = c.name, .root_module = mod });
+        const exe = b.addTest(.{ .name = c.name, .root_module = mod });
         exe.root_module.linkLibrary(tflm_lib);
         exe.root_module.linkSystemLibrary("m", .{});
         ctx.build_step.dependOn(&exe.step);
@@ -412,7 +184,7 @@ fn addNimbleIncludes(b: *std.Build, mod: *std.Build.Module, nimble: *std.Build.D
     for (subs) |sub| mod.addSystemIncludePath(nimble.path(sub));
 }
 
-fn buildNimbleHostLib(
+pub fn buildNimbleHostLib(
     b: *std.Build,
     target: std.Build.ResolvedTarget,
     optimize: std.lang.Optimize,

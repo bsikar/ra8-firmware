@@ -20,6 +20,67 @@ include(${FW_ROOT}/cmake/zig_package.cmake)
 ra8_zig_package_dir(esp_hosted RA8_ESP_HOSTED_HOST_DIR)
 ra8_zig_package_dir(protobuf_c RA8_PROTOBUF_C_DIR)
 
+
+if(NOT ZIG_EXECUTABLE)
+  find_program(ZIG_EXECUTABLE NAMES zig)
+endif()
+if(NOT ZIG_EXECUTABLE)
+  message(FATAL_ERROR "ra8_mocks_support_zig requires zig on PATH")
+endif()
+set(_ra8_ms_dir "${CMAKE_CURRENT_BINARY_DIR}/zig_mocks_support")
+file(
+  GLOB_RECURSE
+  _ra8_ms_zig_sources
+  CONFIGURE_DEPENDS
+  "${CMAKE_CURRENT_SOURCE_DIR}/mocks/src/*.zig"
+  "${CMAKE_CURRENT_SOURCE_DIR}/support/zig/*.zig"
+  "${CMAKE_CURRENT_SOURCE_DIR}/zig_host/mocks_support.zig"
+  "${CMAKE_CURRENT_SOURCE_DIR}/build.zig"
+  "${CMAKE_CURRENT_SOURCE_DIR}/build.zig.zon"
+)
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/zig_library.cmake)
+_ra8_zig_cache_dirs(_ra8_ms_global_cache _ra8_ms_local_cache)
+set(_ra8_ms_outputs
+    "${_ra8_ms_dir}/lib/libra8_test_mocks.a"
+    "${_ra8_ms_dir}/lib/ra8_fake_mmap.o"
+    "${_ra8_ms_dir}/lib/ra8_fake_mmap_asan.o"
+    "${_ra8_ms_dir}/lib/libra8_support_fw_os.a"
+    "${_ra8_ms_dir}/lib/libra8_support_fw_if_fs.a"
+    "${_ra8_ms_dir}/lib/libra8_c6_model.a"
+    "${_ra8_ms_dir}/lib/libra8_support_c6link_model.a"
+    "${_ra8_ms_dir}/lib/liblx_nor_fake_ram.a"
+)
+add_custom_command(
+  OUTPUT ${_ra8_ms_outputs}
+  COMMAND
+    "${CMAKE_COMMAND}" -E env "ZIG_GLOBAL_CACHE_DIR=${_ra8_ms_global_cache}" "${ZIG_EXECUTABLE}"
+    build mocks-support -Doptimize=ReleaseSafe --prefix "${_ra8_ms_dir}" --cache-dir
+    "${_ra8_ms_local_cache}"
+  DEPENDS ${_ra8_ms_zig_sources}
+  WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+  COMMENT "Building Zig test mock and support archives"
+  VERBATIM
+)
+add_custom_target(ra8_mocks_support_zig ALL DEPENDS ${_ra8_ms_outputs})
+set_source_files_properties(
+  "${_ra8_ms_dir}/lib/ra8_fake_mmap.o" "${_ra8_ms_dir}/lib/ra8_fake_mmap_asan.o"
+  PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE
+)
+foreach(_ms_lib IN ITEMS ra8_test_mocks ra8_support_fw_os ra8_support_fw_if_fs ra8_c6_model
+                         ra8_support_c6link_model lx_nor_fake_ram)
+  add_library(ra8_zig::${_ms_lib} STATIC IMPORTED GLOBAL)
+  set_target_properties(
+    ra8_zig::${_ms_lib} PROPERTIES IMPORTED_LOCATION "${_ra8_ms_dir}/lib/lib${_ms_lib}.a"
+  )
+  add_dependencies(ra8_zig::${_ms_lib} ra8_mocks_support_zig)
+endforeach()
+
+add_library(ra8_zig::ra8_fake_mmap_obj INTERFACE IMPORTED GLOBAL)
+set_target_properties(
+  ra8_zig::ra8_fake_mmap_obj PROPERTIES INTERFACE_LINK_LIBRARIES "${_ra8_ms_dir}/lib/ra8_fake_mmap.o"
+)
+add_dependencies(ra8_zig::ra8_fake_mmap_obj ra8_mocks_support_zig)
+
 add_library(
   ra8_core_hal OBJECT
   ${XML_SOURCES}
@@ -46,19 +107,13 @@ add_library(
   # recording shim in port/esp-hosted/tests/inc under
   # RA8_OFF_TARGET, and the SPI and GPIO slices take their bus and pin
   # interfaces through injectable seams.
-  ${CMAKE_CURRENT_SOURCE_DIR}/mocks/src/ra8_fake_mmap.c
-  ${CMAKE_CURRENT_SOURCE_DIR}/mocks/src/ra8_fake_irq.c
-  ${CMAKE_CURRENT_SOURCE_DIR}/mocks/src/ra8_fake_dma.c
-  ${CMAKE_CURRENT_SOURCE_DIR}/mocks/src/ra8_fake_time.c
-  ${CMAKE_CURRENT_SOURCE_DIR}/mocks/src/ra8_fake_world.c
-  ${CMAKE_CURRENT_SOURCE_DIR}/mocks/src/ra8_fake_mmio.c
-  ${CMAKE_CURRENT_SOURCE_DIR}/mocks/src/ra8_fake_xspi_flash.c
-  ${CMAKE_CURRENT_SOURCE_DIR}/mocks/src/ra8_host_asm_stub.c
+  ${CMAKE_CURRENT_BINARY_DIR}/zig_mocks_support/lib/ra8_fake_mmap.o
 )
 # STACK_USAGE_BYTES 0 disables the per-function stack gate for the host
 # build (see the line 41 note): the host ABI pushes wider frames than the
 # Cortex-M85, so -Wstack-usage here is a false-positive generator. The real
 # target stack budget is enforced by the firmware build + stack_usage_check.py.
+add_dependencies(ra8_core_hal ra8_mocks_support_zig)
 ra8_target_enable_project_warnings(ra8_core_hal STACK_USAGE_BYTES 0)
 target_compile_options(ra8_core_hal PRIVATE)
 target_include_directories(
@@ -328,7 +383,6 @@ enable_language(CXX)
 option(RA8_FUZZ "Build libFuzzer harnesses for parsers (clang only)" OFF)
 if(RA8_FUZZ)
   get_target_property(_ra8_core_hal_srcs ra8_core_hal SOURCES)
-  list(REMOVE_ITEM _ra8_core_hal_srcs ${CMAKE_CURRENT_SOURCE_DIR}/mocks/src/ra8_fake_mmap.c)
   add_library(ra8_core_hal_fuzz OBJECT ${_ra8_core_hal_srcs})
   ra8_target_enable_project_warnings(ra8_core_hal_fuzz STACK_USAGE_BYTES 0)
   target_compile_options(ra8_core_hal_fuzz PRIVATE)

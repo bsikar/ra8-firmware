@@ -6,6 +6,7 @@
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
+const Translator = @import("translate_c").Translator;
 
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{
@@ -134,24 +135,38 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&b.addRunArtifact(reconcile_tests).step);
 
     if (target.result.os.tag != .freestanding) {
-        const c_mod = b.createModule(.{
+        const upd_hdr = b.addWriteFiles().add("update_abi_c.h",
+            \\#include <stdbool.h>
+            \\#include <stddef.h>
+            \\#include <stdint.h>
+            \\#include "ra8_bundle.h"
+            \\#include "ra8_err.h"
+            \\#include "ra8_reconcile.h"
+            \\#include "ra8_update.h"
+            \\
+        );
+        const upd_translator: Translator = .init(b.dependency("translate_c", .{}), .{
+            .c_source_file = upd_hdr,
+            .target = target,
+            .optimize = optimize,
+            .link_libc = false,
+            .default_init = true,
+        });
+        upd_translator.defineCMacro("static_assert", "_Static_assert");
+        upd_translator.defineCMacro("alignas", "_Alignas");
+        upd_translator.defineCMacro("alignof", "_Alignof");
+        upd_translator.defineCMacro("nullptr", "((void*)0)");
+        upd_translator.addIncludePath(b.path("inc"));
+        upd_translator.addIncludePath(b.path("../ra8_core/inc"));
+
+        const upd_abi_mod = b.createModule(.{
+            .root_source_file = b.path("tests/update_abi_test.zig"),
             .target = target,
             .optimize = optimize,
             .link_libc = true,
         });
-        c_mod.addIncludePath(b.path("inc"));
-        c_mod.addIncludePath(b.path("../ra8_core/inc"));
-        c_mod.addCSourceFile(.{
-            .file = b.path("tests/src/test_update_abi.c"),
-            .flags = &.{ "-std=c23", "-Wall", "-Wextra", "-Werror" },
-        });
-        const c_exe = b.addExecutable(.{
-            .name = "test_ra8_update_abi",
-            .root_module = c_mod,
-        });
-        c_exe.root_module.linkLibrary(library);
-        const run_c = b.addRunArtifact(c_exe);
-        run_c.expectExitCode(0);
-        test_step.dependOn(&run_c.step);
+        upd_abi_mod.addImport("c", upd_translator.mod);
+        upd_abi_mod.linkLibrary(library);
+        test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = upd_abi_mod })).step);
     }
 }

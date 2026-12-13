@@ -6,6 +6,7 @@
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
+const Translator = @import("translate_c").Translator;
 
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{
@@ -284,19 +285,36 @@ pub fn build(b: *std.Build) void {
     b.installArtifact(library);
 
     // Keep the cross-target C23 header contract smoke compile on default_step.
+    const smoke_hdr = b.addWriteFiles().add("ra8_translate_smoke_c.h",
+        \\#include <stdbool.h>
+        \\#include <stddef.h>
+        \\#include <stdint.h>
+        \\#include "ra8_translate.h"
+        \\
+    );
+    const smoke_translator: Translator = .init(b.dependency("translate_c", .{}), .{
+        .c_source_file = smoke_hdr,
+        .target = target,
+        .optimize = optimize,
+        .link_libc = false,
+        .default_init = true,
+    });
+    smoke_translator.defineCMacro("static_assert", "_Static_assert");
+    smoke_translator.defineCMacro("alignas", "_Alignas");
+    smoke_translator.defineCMacro("alignof", "_Alignof");
+    smoke_translator.defineCMacro("nullptr", "((void*)0)");
+    smoke_translator.addIncludePath(library.getEmittedIncludeTree());
+    smoke_translator.addIncludePath(core_lib.getEmittedIncludeTree());
+    smoke_translator.addIncludePath(widget_lib.getEmittedIncludeTree());
+    smoke_translator.addIncludePath(box_lib.getEmittedIncludeTree());
+    smoke_translator.addIncludePath(ui_lib.getEmittedIncludeTree());
+
     const smoke_mod = b.createModule(.{
+        .root_source_file = b.path("tests/ra8_translate_smoke_test.zig"),
         .target = target,
         .optimize = optimize,
     });
-    smoke_mod.addIncludePath(library.getEmittedIncludeTree());
-    smoke_mod.addIncludePath(core_lib.getEmittedIncludeTree());
-    smoke_mod.addIncludePath(widget_lib.getEmittedIncludeTree());
-    smoke_mod.addIncludePath(box_lib.getEmittedIncludeTree());
-    smoke_mod.addIncludePath(ui_lib.getEmittedIncludeTree());
-    smoke_mod.addCSourceFile(.{
-        .file = b.path("tests/ra8_translate_smoke.c"),
-        .flags = &.{"-std=c23"},
-    });
+    smoke_mod.addImport("c", smoke_translator.mod);
     const smoke = b.addObject(.{
         .name = "ra8_translate_smoke",
         .root_module = smoke_mod,
@@ -304,6 +322,19 @@ pub fn build(b: *std.Build) void {
     b.default_step.dependOn(&smoke.step);
 
     const test_step = b.step("test", "Run Zig ra8_translate unit and ABI tests");
+    if (target.result.os.tag != .freestanding) {
+        const smoke_test_mod = b.createModule(.{
+            .root_source_file = b.path("tests/ra8_translate_smoke_test.zig"),
+            .target = target,
+            .optimize = optimize,
+        });
+        smoke_test_mod.addImport("c", smoke_translator.mod);
+        smoke_test_mod.linkLibrary(library);
+        const smoke_tests = b.addTest(.{ .root_module = smoke_test_mod });
+        const run_smoke = b.addRunArtifact(smoke_tests);
+        ra8_build.configureHostTestRun(b, test_step, smoke_tests, run_smoke);
+        test_step.dependOn(&run_smoke.step);
+    }
 
     const crc_tmod = b.createModule(.{
         .root_source_file = b.path("tests/crc32_test.zig"),

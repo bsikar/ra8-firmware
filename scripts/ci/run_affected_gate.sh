@@ -3,7 +3,7 @@
 # Copyright (c) 2026 Brighton Sikarskie
 # SHEBANG-SECURITY: -p blocks BASH_ENV and exported-function startup injection.
 #
-# scripts/ci/run_affected_gate.sh -- PR CI dispatcher using select_affected.py.
+# scripts/ci/run_affected_gate.sh -- PR CI dispatcher using ra8_ci_tools affected.
 #
 # Usage:
 #   /bin/bash -p scripts/ci/run_affected_gate.sh <job-name> [base-sha]
@@ -37,25 +37,25 @@ else
   fi
 fi
 
-plan_json="$(python3 scripts/ci/select_affected.py --base "$base_ref" --head HEAD)"
+plan_json="$(/bin/bash -p scripts/ci/ra8_ci_tools.sh affected --base "$base_ref" --head HEAD)"
 printf 'affected-ci plan (%s):\n%s\n' "$job_name" "$plan_json"
 
 if [ "$job_name" = "test-suites" ]; then
-  run_tests="$(
-    python3 -c 'import json,sys; print("1" if json.loads(sys.argv[1])["run_host_tests"] else "0")' \
-      "$plan_json"
-  )"
+  run_tests="0"
+  ctest_regex=""
+  host_targets=()
+  while IFS= read -r line; do
+    case "$line" in
+      RA8_PLAN_RUN=*) run_tests="${line#RA8_PLAN_RUN=}" ;;
+      RA8_PLAN_REGEX=*) ctest_regex="${line#RA8_PLAN_REGEX=}" ;;
+      RA8_PLAN_TARGET=*) host_targets+=("${line#RA8_PLAN_TARGET=}") ;;
+    esac
+  done < <(/bin/bash -p scripts/ci/ra8_ci_tools.sh affected --base "$base_ref" --head HEAD --shell-job test-suites)
+
   if [ "$run_tests" = "0" ]; then
     echo "affected-ci: skipping test-suites (no affected host tests)."
     exit 0
   fi
-  ctest_regex="$(
-    python3 -c 'import json,sys; print(json.loads(sys.argv[1])["ctest_regex"])' "$plan_json"
-  )"
-  mapfile -t host_targets < <(
-    python3 -c 'import json,sys; print("\n".join(json.loads(sys.argv[1])["host_targets"]))' \
-      "$plan_json"
-  )
   if [ "${#host_targets[@]}" -gt 0 ] && [ -n "$ctest_regex" ]; then
     echo "affected-ci: building ${#host_targets[@]} scoped host test target(s)..."
     /bin/bash -p tests/build_tests.sh --targets "${host_targets[@]}"
@@ -73,43 +73,31 @@ if [ "$job_name" = "test-suites" ]; then
 fi
 
 case "$job_name" in
-  eil-ek-ra8d2)
-    json_key="eil_ek_ra8d2"
-    board_target="ek-ra8d2"
-    ;;
-  eil-fpb-ra8e1)
-    json_key="eil_fpb_ra8e1"
-    board_target="fpb-ra8e1"
-    ;;
-  eil-fpb-ra4t1)
-    json_key="eil_fpb_ra4t1"
-    board_target="fpb-ra4t1"
-    ;;
+  eil-ek-ra8d2) board_target="ek-ra8d2" ;;
+  eil-fpb-ra8e1) board_target="fpb-ra8e1" ;;
+  eil-fpb-ra4t1) board_target="fpb-ra4t1" ;;
 esac
 
-board_run="$(
-  python3 -c 'import json,sys; print("1" if json.loads(sys.argv[1])[sys.argv[2]]["run"] else "0")' \
-    "$plan_json" "$json_key"
-)"
-board_mode="$(
-  python3 -c 'import json,sys; print(json.loads(sys.argv[1])[sys.argv[2]]["mode"])' \
-    "$plan_json" "$json_key"
-)"
+board_run="0"
+board_mode="skip"
+apps=()
+while IFS= read -r line; do
+  case "$line" in
+    RA8_BOARD_RUN=*) board_run="${line#RA8_BOARD_RUN=}" ;;
+    RA8_BOARD_MODE=*) board_mode="${line#RA8_BOARD_MODE=}" ;;
+    RA8_BOARD_APP=*) apps+=("${line#RA8_BOARD_APP=}") ;;
+  esac
+done < <(/bin/bash -p scripts/ci/ra8_ci_tools.sh affected --base "$base_ref" --head HEAD --shell-job "$job_name")
+
 if [ "$board_run" = "0" ] || [ "$board_mode" = "skip" ]; then
   echo "affected-ci: skipping $job_name (board not affected)."
   exit 0
 fi
 
-if [ "$board_mode" = "scoped" ]; then
-  mapfile -t apps < <(
-    python3 -c 'import json,sys; print("\n".join(json.loads(sys.argv[1])[sys.argv[2]]["apps"]))' \
-      "$plan_json" "$json_key"
-  )
-  if [ "${#apps[@]}" -gt 0 ]; then
-    echo "affected-ci: running scoped EIL ($board_target): ${apps[*]}"
-    /bin/bash -p scripts/emu/smoke.sh --target "$board_target" "${apps[@]}"
-    exit 0
-  fi
+if [ "$board_mode" = "scoped" ] && [ "${#apps[@]}" -gt 0 ]; then
+  echo "affected-ci: running scoped EIL ($board_target): ${apps[*]}"
+  /bin/bash -p scripts/emu/smoke.sh --target "$board_target" "${apps[@]}"
+  exit 0
 fi
 
 echo "affected-ci: running full ra8-ci $job_name."

@@ -17,10 +17,32 @@
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
 const core_hal = @import("zig_host/core_hal.zig");
+const core_if_host_tests = @import("zig_host/core_if_host_tests.zig");
 const fs_glob = @import("zig_host/fs_glob.zig");
+const mocks_support = @import("zig_host/mocks_support.zig");
+const mocks_tests = @import("zig_host/mocks_tests.zig");
+const graphics_tests = @import("zig_host/graphics_tests.zig");
+const hal_tests = @import("zig_host/hal_tests.zig");
+const hal_tests_part2 = @import("zig_host/hal_tests_part2.zig");
+const hal_tests_part3 = @import("zig_host/hal_tests_part3.zig");
+const storage_tests = @import("zig_host/storage_tests.zig");
+const storage_tests_part2 = @import("zig_host/storage_tests_part2.zig");
+const storage_tests_part3 = @import("zig_host/storage_tests_part3.zig");
+const fuzz_tests = @import("zig_host/fuzz_tests.zig");
 const runner = @import("zig_host/runner.zig");
+const shared_libs_book_comic_tests = @import("zig_host/shared_libs_book_comic_tests.zig");
+const shared_libs_epub_unarch_tests = @import("zig_host/shared_libs_epub_unarch_tests.zig");
+const shared_libs_jof_rabook_tests = @import("zig_host/shared_libs_jof_rabook_tests.zig");
+const shared_libs_reflow_tests = @import("zig_host/shared_libs_reflow_tests.zig");
+const ereader_tests = @import("zig_host/ereader_tests.zig");
 const special_tests = @import("zig_host/special_tests.zig");
+const usb_tests = @import("zig_host/usb_tests.zig");
+const misc_part1_a = @import("zig_host/misc_part1_a_tests.zig");
+const misc_part1_b = @import("zig_host/misc_part1_b_tests.zig");
+const misc_part2_a = @import("zig_host/misc_part2_a_tests.zig");
+const misc_part2_b = @import("zig_host/misc_part2_b_tests.zig");
 const special_wireless_cxx = @import("zig_host/special_wireless_cxx.zig");
+const wireless_net_tests = @import("zig_host/wireless_net_tests.zig");
 const test_catalog = @import("zig_host/test_catalog.zig");
 
 pub fn build(b: *std.Build) void {
@@ -37,7 +59,7 @@ pub fn build(b: *std.Build) void {
     const suite = b.option(
         []const u8,
         "suite",
-        "Test suite selector: all, bench, core, if, security, host, hal, graphics, misc, mocks, net, storage, usb, wireless, apps, app_<name>, board_<name>, special, crypto, npu, storage_special, c6link, wifi, xml_cpp, tflm",
+        "Test suite selector: all, bench, core, fuzz, if, security, host, hal, graphics, misc, mocks, net, storage, usb, wireless, apps, app_<name>, board_<name>, special, crypto, npu, storage_special, c6link, wifi, xml_cpp, tflm",
     ) orelse "all";
     const filter = b.option(
         []const u8,
@@ -109,8 +131,54 @@ pub fn build(b: *std.Build) void {
         .run_step = test_step,
         .manifest = &manifest,
     };
+    _ = mocks_tests.wireMocksSuites(b, special_ctx);
+    _ = core_if_host_tests.wireCoreIfHostSuites(b, special_ctx);
+    _ = usb_tests.wireUsbSuites(b, special_ctx);
+    _ = graphics_tests.wireGraphicsSuites(b, special_ctx);
+    _ = hal_tests.wireHalSuites(b, special_ctx);
+    _ = hal_tests_part2.wireHalSuites(b, special_ctx);
+    _ = hal_tests_part3.wireHalSuites(b, special_ctx);
+    _ = storage_tests.wireStorageSuites(b, special_ctx);
+    _ = storage_tests_part2.wireStorageSuites(b, special_ctx);
+    _ = storage_tests_part3.wireStorageSuites(b, special_ctx);
+    _ = fuzz_tests.wireFuzzSuites(b, special_ctx);
     _ = special_tests.wireCoreCryptoNpuStorage(b, special_ctx);
+    _ = wireless_net_tests.wireWirelessNetSuites(b, special_ctx);
+    _ = misc_part1_a.wireMiscPart1A(b, special_ctx);
+    _ = misc_part1_b.wireMiscPart1B(b, special_ctx);
+    _ = misc_part2_a.wireMiscPart2A(b, special_ctx);
+    _ = misc_part2_b.wireMiscPart2B(b, special_ctx);
     _ = special_wireless_cxx.wireWirelessAndCxx(b, special_ctx);
+    _ = shared_libs_reflow_tests.wireReflowTests(b, special_ctx);
+    _ = shared_libs_book_comic_tests.wireBookComicAndMiscTests(b, special_ctx);
+    _ = shared_libs_jof_rabook_tests.wireJofAndRabookTests(b, special_ctx);
+    _ = shared_libs_epub_unarch_tests.wireEpubAndUnarchTests(b, special_ctx);
+
+    const mocks_support_step = b.step(
+        "mocks-support",
+        "Build and install Zig mock/support archives and fake_mmap objects for CMake",
+    );
+    const install_mocks = b.addInstallArtifact(bundle.mocks_lib, .{});
+    const install_fw_os = b.addInstallArtifact(bundle.support_fw_os, .{});
+    const install_fw_if_fs = b.addInstallArtifact(bundle.support_fw_if_fs, .{});
+    const install_c6_model = b.addInstallArtifact(bundle.c6_model, .{});
+    const install_c6link_model = b.addInstallArtifact(bundle.support_c6link_model, .{});
+    const install_mmap_obj = b.addInstallFile(bundle.fake_mmap_obj.getEmittedBin(), "lib/ra8_fake_mmap.o");
+    const fake_mmap_asan_obj = mocks_support.buildFakeMmapObj(b, target, zig_optimize, bundle.esp_hosted, true);
+    const install_mmap_asan_obj = b.addInstallFile(fake_mmap_asan_obj.getEmittedBin(), "lib/ra8_fake_mmap_asan.o");
+    mocks_support_step.dependOn(&install_mocks.step);
+    mocks_support_step.dependOn(&install_fw_os.step);
+    mocks_support_step.dependOn(&install_fw_if_fs.step);
+    mocks_support_step.dependOn(&install_c6_model.step);
+    mocks_support_step.dependOn(&install_c6link_model.step);
+    mocks_support_step.dependOn(&install_mmap_obj.step);
+    mocks_support_step.dependOn(&install_mmap_asan_obj.step);
+    if (b.lazyDependency("levelx", .{})) |levelx| {
+        const lx_fake = mocks_support.buildLxNorFakeRamLib(b, target, zig_optimize, bundle.esp_hosted, levelx);
+        const install_lx_fake = b.addInstallArtifact(lx_fake, .{});
+        mocks_support_step.dependOn(&install_lx_fake.step);
+    }
+    _ = ereader_tests.wireEreaderTests(b, special_ctx);
 
     const wf = b.addWriteFiles();
     const manifest_file = wf.add("selected_tests.tsv", manifest.items);

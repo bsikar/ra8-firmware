@@ -36,17 +36,17 @@ pub const TestEntry = struct {
     needs_ra8_posix_test: bool = false,
     /// Whether this test must stay a standalone executable instead of consolidating.
     standalone: bool = false,
+    needs_fw_os_support: bool = false,
+    needs_fw_if_fs_support: bool = false,
 };
 
 /// Standard domain directories under `tests/<domain>/src/test_*.c`.
 pub const domain_suites = [_][]const u8{
     "bench",
-    "core",
     "graphics",
     "hal",
     "if",
     "misc",
-    "mocks",
     "net",
     "security",
     "storage",
@@ -234,14 +234,18 @@ fn applyTestOverrides(b: *std.Build, target: std.Build.ResolvedTarget, e: *TestE
         e.needs_ra8p1_prefixed = true;
         e.extra_include_dirs = &.{"../libs/ra8_board_ra8p1/inc"};
         e.wrap_symbols = &ra8p1_wrap_symbols;
-    } else if (std.mem.eql(u8, n, "test_fw_os")) {
-        e.extra_sources = &.{"support/src/fw_os_host_test.c"};
+    } else if (std.mem.eql(u8, n, "test_fw_os") or
+        std.mem.eql(u8, n, "test_ra8_wdt_supervisor") or
+        std.mem.eql(u8, n, "test_ra8_wdt_supervisor_cov") or
+        std.mem.eql(u8, n, "test_ra8_wdt_supervisor_extended") or
+        std.mem.eql(u8, n, "test_ra8_wdt_supervisor_rtos_err"))
+    {
+        e.needs_fw_os_support = true;
     } else if (std.mem.eql(u8, n, "test_fw_if_fs")) {
+        e.needs_fw_if_fs_support = true;
         e.extra_sources = &.{
             "misc/src/fw_if_fs_posix_cases_test.c",
             "misc/src/fw_if_fs_posix_root_test.c",
-            "support/src/fw_if_fs_contract_test.c",
-            "support/src/fw_if_fs_cursor_test.c",
         };
         e.extra_include_dirs = &posix_include_dirs;
         e.needs_ra8_posix = true;
@@ -261,19 +265,6 @@ fn applyTestOverrides(b: *std.Build, target: std.Build.ResolvedTarget, e: *TestE
     } else if (std.mem.eql(u8, n, "test_ra8_io_stream_posix")) {
         e.extra_include_dirs = &posix_include_dirs;
         e.needs_ra8_posix = true;
-    } else if (std.mem.eql(u8, n, "test_book_stream") or std.mem.eql(u8, n, "test_book_stream_mcdc")) {
-        e.extra_sources = &.{"../apps/shared_libs/book/tests/src/book_stream_fixture.c"};
-        e.extra_include_dirs = &.{"../apps/shared_libs/book/src"};
-    } else if (std.mem.eql(u8, n, "test_xml")) {
-        e.extra_include_dirs = &.{"../apps/shared_libs/xml/src"};
-    } else if (std.mem.eql(u8, n, "test_rabook_compile") or std.mem.eql(u8, n, "test_rabook_compile_stream")) {
-        e.extra_sources = &.{"../apps/shared_libs/rabook_compile/tests/src/rabook_compile_test_fixture.c"};
-    } else if (std.mem.eql(u8, n, "test_comic_cbt")) {
-        e.extra_include_dirs = &.{"../apps/shared_libs/unarch/tests/inc"};
-    } else if (std.mem.eql(u8, n, "test_rabook_import_streamed") or std.mem.eql(u8, n, "test_rabook_import_m33")) {
-        e.extra_include_dirs = &.{"../apps/shared_libs/rabook_compile/tests/inc"};
-    } else if (std.mem.eql(u8, n, "test_ra8_mkbookimg_names")) {
-        e.extra_include_dirs = &.{"../tools/mkbookimg/inc"};
     } else if (std.mem.eql(u8, n, "test_ereader_pageturn")) {
         e.extra_include_dirs = &.{"../examples/ek_ra8d2/hw_validated/hil/ereader_ui/inc"};
     } else if (std.mem.eql(u8, n, "test_ereader_panel") or

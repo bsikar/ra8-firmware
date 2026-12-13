@@ -1,0 +1,331 @@
+//! SPDX-License-Identifier: MIT
+//! Copyright (c) 2026 Brighton Sikarskie
+//!
+//! Unit tests for the ra8_pdg driver (init, auto-tune, delay setters).
+
+const std = @import("std");
+const c = @import("c");
+
+const k_ra8_pdg_test_ch_first: u8 = 0;
+const k_ra8_pdg_test_ch_mid: u8 = 2;
+const k_ra8_pdg_test_ch_last: u8 = 3;
+const k_ra8_pdg_test_ch_bad: u8 = 4;
+const k_ra8_pdg_test_ch_way: u8 = 200;
+const k_ra8_pdg_test_code_lo: u8 = 0x05;
+const k_ra8_pdg_test_code_hi: u8 = 0x42;
+const k_ra8_pdg_test_code_max: u8 = 0x7F;
+const k_ra8_pdg_test_code_bad: u8 = 0x80;
+const k_ra8_pdg_test_mask_all: u8 = 0x0F;
+const k_ra8_pdg_test_mask_bad: u8 = 0x10;
+
+const k_ra8_pdg_test_clk_low_band: u32 = 100_000_000;
+const k_ra8_pdg_test_clk_high_band: u32 = 250_000_000;
+const k_ra8_pdg_test_clk_too_low: u32 = 50_000_000;
+const k_ra8_pdg_test_clk_too_high: u32 = 400_000_000;
+const k_ra8_pdg_test_delay_short_ns: u32 = 1;
+const k_ra8_pdg_test_delay_long_ns: u32 = 100;
+
+fn prep() void {
+    c.ra8_fake_mmap_reset();
+    _ = c.ra8_mstp_init();
+}
+
+fn makeCfg() c.ra8_pdg_config_t {
+    return .{
+        .frange = c.k_ra8_pdg_frange_80_160_mhz,
+        .channel_mask = k_ra8_pdg_test_mask_all,
+        .auto_tune = 0,
+        .gptclk_hz = 0,
+    };
+}
+
+test "pdg init happy" {
+    prep();
+
+    const cfg = makeCfg();
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_pdg_init(&cfg));
+
+    const reg = c.ra8_pdg();
+    try std.testing.expect((reg.*.GTDLYCR & @as(u16, @intCast(c.k_ra8_pdg_gtdlycr_mask_dllen))) != 0);
+    try std.testing.expect((reg.*.GTDLYCR & @as(u16, @intCast(c.k_ra8_pdg_gtdlycr_mask_dlyrst))) == 0);
+
+    const expected_dlybs: u16 = @as(u16, k_ra8_pdg_test_mask_all) << @intCast(c.k_ra8_pdg_gtdlycr2_shift_dlybs);
+    try std.testing.expectEqual(
+        expected_dlybs,
+        reg.*.GTDLYCR2 & @as(u16, @intCast(c.k_ra8_pdg_gtdlycr2_mask_dlybs)),
+    );
+}
+
+test "pdg init null cfg" {
+    prep();
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_pdg_init(null));
+}
+
+test "pdg init bad frange" {
+    prep();
+    var cfg = makeCfg();
+    cfg.frange = @as(c.ra8_pdg_frange_t, 0x3);
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_pdg_init(&cfg));
+}
+
+test "pdg init bad channel mask" {
+    prep();
+    var cfg = makeCfg();
+    cfg.channel_mask = k_ra8_pdg_test_mask_bad;
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_pdg_init(&cfg));
+}
+
+test "pdg init auto-tune low band" {
+    prep();
+    var cfg = makeCfg();
+    cfg.auto_tune = 1;
+    cfg.gptclk_hz = k_ra8_pdg_test_clk_low_band;
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_pdg_init(&cfg));
+
+    const reg = c.ra8_pdg();
+    const f: u16 = (reg.*.GTDLYCR & @as(u16, @intCast(c.k_ra8_pdg_gtdlycr_mask_frange))) >>
+        @intCast(c.k_ra8_pdg_gtdlycr_shift_frange);
+    try std.testing.expectEqual(@as(u16, @intCast(c.k_ra8_pdg_frange_80_160_mhz)), f);
+}
+
+test "pdg init auto-tune high band" {
+    prep();
+    var cfg = makeCfg();
+    cfg.auto_tune = 1;
+    cfg.gptclk_hz = k_ra8_pdg_test_clk_high_band;
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_pdg_init(&cfg));
+
+    const reg = c.ra8_pdg();
+    const f: u16 = (reg.*.GTDLYCR & @as(u16, @intCast(c.k_ra8_pdg_gtdlycr_mask_frange))) >>
+        @intCast(c.k_ra8_pdg_gtdlycr_shift_frange);
+    try std.testing.expectEqual(@as(u16, @intCast(c.k_ra8_pdg_frange_155_300_mhz)), f);
+}
+
+test "pdg init auto-tune zero hz" {
+    prep();
+    var cfg = makeCfg();
+    cfg.auto_tune = 1;
+    cfg.gptclk_hz = 0;
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_pdg_init(&cfg));
+}
+
+test "pdg init auto-tune out of range" {
+    prep();
+    var cfg = makeCfg();
+    cfg.auto_tune = 1;
+    cfg.gptclk_hz = k_ra8_pdg_test_clk_too_low;
+    try std.testing.expectEqual(c.k_ra8_err_out_of_range, c.ra8_pdg_init(&cfg));
+
+    cfg.gptclk_hz = k_ra8_pdg_test_clk_too_high;
+    try std.testing.expectEqual(c.k_ra8_err_out_of_range, c.ra8_pdg_init(&cfg));
+}
+
+test "pdg set_delay rising pin A" {
+    prep();
+    const cfg = makeCfg();
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_pdg_init(&cfg));
+
+    try std.testing.expectEqual(
+        c.k_ra8_ok,
+        c.ra8_pdg_set_delay(k_ra8_pdg_test_ch_first, c.k_ra8_pdg_pin_a, c.k_ra8_pdg_edge_rising, k_ra8_pdg_test_code_lo),
+    );
+
+    const reg = c.ra8_pdg();
+    try std.testing.expectEqual(
+        @as(u16, k_ra8_pdg_test_code_lo),
+        reg.*.GTDLYR[k_ra8_pdg_test_ch_first].A & @as(u16, @intCast(c.k_ra8_pdg_dly_mask)),
+    );
+}
+
+test "pdg set_delay falling pin B" {
+    prep();
+    const cfg = makeCfg();
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_pdg_init(&cfg));
+
+    try std.testing.expectEqual(
+        c.k_ra8_ok,
+        c.ra8_pdg_set_delay(k_ra8_pdg_test_ch_mid, c.k_ra8_pdg_pin_b, c.k_ra8_pdg_edge_falling, k_ra8_pdg_test_code_hi),
+    );
+
+    const reg = c.ra8_pdg();
+    try std.testing.expectEqual(
+        @as(u16, k_ra8_pdg_test_code_hi),
+        reg.*.GTDLYF[k_ra8_pdg_test_ch_mid].B & @as(u16, @intCast(c.k_ra8_pdg_dly_mask)),
+    );
+}
+
+test "pdg set_delay bad inputs" {
+    prep();
+    try std.testing.expectEqual(
+        c.k_ra8_err_not_initialized,
+        c.ra8_pdg_set_delay(k_ra8_pdg_test_ch_first, c.k_ra8_pdg_pin_a, c.k_ra8_pdg_edge_rising, k_ra8_pdg_test_code_lo),
+    );
+
+    const cfg = makeCfg();
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_pdg_init(&cfg));
+
+    try std.testing.expectEqual(
+        c.k_ra8_err_invalid_arg,
+        c.ra8_pdg_set_delay(k_ra8_pdg_test_ch_bad, c.k_ra8_pdg_pin_a, c.k_ra8_pdg_edge_rising, k_ra8_pdg_test_code_lo),
+    );
+    try std.testing.expectEqual(
+        c.k_ra8_err_invalid_arg,
+        c.ra8_pdg_set_delay(k_ra8_pdg_test_ch_way, c.k_ra8_pdg_pin_a, c.k_ra8_pdg_edge_rising, k_ra8_pdg_test_code_lo),
+    );
+    try std.testing.expectEqual(
+        c.k_ra8_err_invalid_arg,
+        c.ra8_pdg_set_delay(k_ra8_pdg_test_ch_first, @as(c.ra8_pdg_pin_t, 0xFF), c.k_ra8_pdg_edge_rising, k_ra8_pdg_test_code_lo),
+    );
+    try std.testing.expectEqual(
+        c.k_ra8_err_invalid_arg,
+        c.ra8_pdg_set_delay(k_ra8_pdg_test_ch_first, c.k_ra8_pdg_pin_a, @as(c.ra8_pdg_edge_t, 0xFF), k_ra8_pdg_test_code_lo),
+    );
+    try std.testing.expectEqual(
+        c.k_ra8_err_invalid_arg,
+        c.ra8_pdg_set_delay(k_ra8_pdg_test_ch_first, c.k_ra8_pdg_pin_a, c.k_ra8_pdg_edge_rising, k_ra8_pdg_test_code_bad),
+    );
+}
+
+test "pdg get_delay round-trip" {
+    prep();
+    const cfg = makeCfg();
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_pdg_init(&cfg));
+
+    try std.testing.expectEqual(
+        c.k_ra8_ok,
+        c.ra8_pdg_set_delay(k_ra8_pdg_test_ch_last, c.k_ra8_pdg_pin_b, c.k_ra8_pdg_edge_rising, k_ra8_pdg_test_code_hi),
+    );
+    var got: u8 = 0;
+    try std.testing.expectEqual(
+        c.k_ra8_ok,
+        c.ra8_pdg_get_delay(k_ra8_pdg_test_ch_last, c.k_ra8_pdg_pin_b, c.k_ra8_pdg_edge_rising, &got),
+    );
+    try std.testing.expectEqual(k_ra8_pdg_test_code_hi, got);
+
+    try std.testing.expectEqual(
+        c.k_ra8_err_null_ptr,
+        c.ra8_pdg_get_delay(k_ra8_pdg_test_ch_last, c.k_ra8_pdg_pin_a, c.k_ra8_pdg_edge_rising, null),
+    );
+    try std.testing.expectEqual(
+        c.k_ra8_err_invalid_arg,
+        c.ra8_pdg_get_delay(k_ra8_pdg_test_ch_bad, c.k_ra8_pdg_pin_a, c.k_ra8_pdg_edge_rising, &got),
+    );
+}
+
+test "pdg set_delay batch happy" {
+    prep();
+    const cfg = makeCfg();
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_pdg_init(&cfg));
+
+    const batch = [_]c.ra8_pdg_delay_entry_t{
+        .{
+            .channel = k_ra8_pdg_test_ch_first,
+            .pin = c.k_ra8_pdg_pin_a,
+            .edge = c.k_ra8_pdg_edge_rising,
+            .code = k_ra8_pdg_test_code_lo,
+        },
+        .{
+            .channel = k_ra8_pdg_test_ch_first,
+            .pin = c.k_ra8_pdg_pin_b,
+            .edge = c.k_ra8_pdg_edge_falling,
+            .code = k_ra8_pdg_test_code_hi,
+        },
+        .{
+            .channel = k_ra8_pdg_test_ch_last,
+            .pin = c.k_ra8_pdg_pin_a,
+            .edge = c.k_ra8_pdg_edge_falling,
+            .code = k_ra8_pdg_test_code_max,
+        },
+    };
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_pdg_set_delay_batch(&batch, batch.len));
+
+    const reg = c.ra8_pdg();
+    try std.testing.expectEqual(
+        @as(u16, k_ra8_pdg_test_code_lo),
+        reg.*.GTDLYR[k_ra8_pdg_test_ch_first].A & @as(u16, @intCast(c.k_ra8_pdg_dly_mask)),
+    );
+    try std.testing.expectEqual(
+        @as(u16, k_ra8_pdg_test_code_hi),
+        reg.*.GTDLYF[k_ra8_pdg_test_ch_first].B & @as(u16, @intCast(c.k_ra8_pdg_dly_mask)),
+    );
+    try std.testing.expectEqual(
+        @as(u16, k_ra8_pdg_test_code_max),
+        reg.*.GTDLYF[k_ra8_pdg_test_ch_last].A & @as(u16, @intCast(c.k_ra8_pdg_dly_mask)),
+    );
+}
+
+test "pdg set_delay batch bad inputs" {
+    prep();
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_pdg_set_delay_batch(null, 1));
+
+    const cfg = makeCfg();
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_pdg_init(&cfg));
+
+    const one = [_]c.ra8_pdg_delay_entry_t{.{
+        .channel = k_ra8_pdg_test_ch_bad,
+        .pin = c.k_ra8_pdg_pin_a,
+        .edge = c.k_ra8_pdg_edge_rising,
+        .code = k_ra8_pdg_test_code_lo,
+    }};
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_pdg_set_delay_batch(&one, 1));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_pdg_set_delay_batch(&one, 0));
+    try std.testing.expectEqual(
+        c.k_ra8_err_invalid_arg,
+        c.ra8_pdg_set_delay_batch(&one, @intCast(c.k_ra8_pdg_slot_count + 1)),
+    );
+}
+
+test "pdg set_delay before init" {
+    prep();
+    try std.testing.expectEqual(
+        c.k_ra8_err_not_initialized,
+        c.ra8_pdg_set_delay(k_ra8_pdg_test_ch_first, c.k_ra8_pdg_pin_a, c.k_ra8_pdg_edge_rising, k_ra8_pdg_test_code_lo),
+    );
+    const one = [_]c.ra8_pdg_delay_entry_t{.{
+        .channel = k_ra8_pdg_test_ch_first,
+        .pin = c.k_ra8_pdg_pin_a,
+        .edge = c.k_ra8_pdg_edge_rising,
+        .code = k_ra8_pdg_test_code_lo,
+    }};
+    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_pdg_set_delay_batch(&one, 1));
+}
+
+test "pdg delay_ns_to_code low band" {
+    prep();
+
+    var code: u8 = 0;
+    try std.testing.expectEqual(
+        c.k_ra8_ok,
+        c.ra8_pdg_delay_ns_to_code(
+            k_ra8_pdg_test_delay_long_ns,
+            k_ra8_pdg_test_clk_low_band,
+            c.k_ra8_pdg_frange_80_160_mhz,
+            &code,
+        ),
+    );
+    try std.testing.expectEqual(k_ra8_pdg_test_code_max, code);
+
+    try std.testing.expectEqual(
+        c.k_ra8_ok,
+        c.ra8_pdg_delay_ns_to_code(
+            k_ra8_pdg_test_delay_short_ns,
+            k_ra8_pdg_test_clk_low_band,
+            c.k_ra8_pdg_frange_80_160_mhz,
+            &code,
+        ),
+    );
+    try std.testing.expectEqual(@as(u8, 13), code);
+
+    try std.testing.expectEqual(
+        c.k_ra8_err_null_ptr,
+        c.ra8_pdg_delay_ns_to_code(1, 1, c.k_ra8_pdg_frange_80_160_mhz, null),
+    );
+    try std.testing.expectEqual(
+        c.k_ra8_err_invalid_arg,
+        c.ra8_pdg_delay_ns_to_code(1, 0, c.k_ra8_pdg_frange_80_160_mhz, &code),
+    );
+    try std.testing.expectEqual(
+        c.k_ra8_err_invalid_arg,
+        c.ra8_pdg_delay_ns_to_code(1, 1, @as(c.ra8_pdg_frange_t, 0xFF), &code),
+    );
+}
