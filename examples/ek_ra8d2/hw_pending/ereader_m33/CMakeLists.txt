@@ -35,7 +35,7 @@ ra8_add_app(
   STACK_BYTES
     2200
     AUX_SRCS
-    src/cpu1_main.c
+    src/cpu1_main.zig
     # The M33 image is flashed at 0x020C0000, so the M85's own MRAM stops there.
     MRAM_LENGTH
     768K
@@ -74,7 +74,7 @@ ra8_add_app(
 ra8_add_cpu1_image(
   PARENT ereader_m33
   NAME ereader_m33_cpu1
-  SOURCES src/cpu1_main.c
+  SOURCES src/cpu1_main.zig
   INCLUDES ${RA8_REPO_ROOT}/apps/shared_libs/book/inc ${RA8_REPO_ROOT}/libs/ra8_gfx/inc
            ${RA8_REPO_ROOT}/soc/ra8/inc ${RA8_REPO_ROOT}/libs/ra8_hal/inc
 )

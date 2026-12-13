@@ -639,6 +639,45 @@ function(ra8_cpu1_add_first_party_sources _target)
   )
 endfunction()
 
+# Compile one freestanding Cortex-M33 Zig source unit (e.g. src/cpu1_main.zig)
+# into a standalone object file and return its path.
+function(_ra8_cpu1_zig_source_object _zig_src _out_obj)
+  if(NOT RA8_ZIG_EXECUTABLE)
+    message(
+      FATAL_ERROR
+        "ra8: ${_zig_src} is a Zig CPU1 unit but no zig binary was found on PATH."
+    )
+  endif()
+  get_filename_component(_stem "${_zig_src}" NAME_WE)
+  string(SHA256 _src_hash "${_zig_src}")
+  string(SUBSTRING "${_src_hash}" 0 8 _src_tag)
+  set(_obj_dir "${CMAKE_CURRENT_BINARY_DIR}/zig/cpu1")
+  set(_obj "${_obj_dir}/${_src_tag}_${_stem}.o")
+  get_property(_declared DIRECTORY PROPERTY "ra8_cpu1_zig_${_src_tag}_${_stem}")
+  if(NOT _declared)
+    set_property(DIRECTORY PROPERTY "ra8_cpu1_zig_${_src_tag}_${_stem}" ON)
+    file(GLOB_RECURSE _zig_deps CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/*.zig")
+    set(_zig_target "thumb-freestanding-eabihf")
+    set(_zig_cpu "cortex_m33+fp_armv8d16sp")
+    add_custom_command(
+      OUTPUT "${_obj}"
+      COMMAND ${CMAKE_COMMAND} -E make_directory "${_obj_dir}"
+      COMMAND
+        ${CMAKE_COMMAND} -E env "${RA8_ZIG_EXECUTABLE}" build-obj -target ${_zig_target} -mcpu
+        ${_zig_cpu} -O ${RA8_ZIG_OPTIMIZE} -fno-unwind-tables -Mroot=${_zig_src} --cache-dir
+        "${CMAKE_CURRENT_BINARY_DIR}/zig/.cache" -femit-bin=${_obj}
+      DEPENDS ${_zig_src} ${_zig_deps}
+      COMMENT "Building Zig CPU1 unit ${_stem}.zig for ${_zig_target} ${_zig_cpu}"
+      VERBATIM
+    )
+    set_source_files_properties("${_obj}" PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
+  endif()
+  set(${_out_obj}
+      "${_obj}"
+      PARENT_SCOPE
+  )
+endfunction()
+
 function(ra8_add_cpu1_image)
   cmake_parse_arguments(
     C1
@@ -676,15 +715,32 @@ function(ra8_add_cpu1_image)
   else()
     set(_c1_ld ${RA8_REPO_ROOT}/libs/ra8_board_ek_ra8d2/ld/${C1_LINKER})
   endif()
-  set(_c1_srcs "")
+  # When an app's CPU1 entry or companion .c has been ported to a sibling
+  # .zig file, compile the .zig unit directly into a Cortex-M33 object so the
+  # app's CMakeLists.txt stub keeps its declared SOURCES unchanged.
+  set(_c1_c_srcs "")
+  set(_c1_zig_objs "")
   foreach(_s ${C1_SOURCES})
-    list(APPEND _c1_srcs ${CMAKE_CURRENT_SOURCE_DIR}/${_s})
+    if(_s MATCHES "\\.c$")
+      string(REGEX REPLACE "\\.c$" ".zig" _s_zig "${_s}")
+      if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${_s}"
+         AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${_s_zig}"
+      )
+        set(_s "${_s_zig}")
+      endif()
+    endif()
+    if(_s MATCHES "\\.zig$")
+      _ra8_cpu1_zig_source_object("${CMAKE_CURRENT_SOURCE_DIR}/${_s}" _c1_zig_obj)
+      list(APPEND _c1_zig_objs "${_c1_zig_obj}")
+    else()
+      list(APPEND _c1_c_srcs "${CMAKE_CURRENT_SOURCE_DIR}/${_s}")
+    endif()
   endforeach()
-
 
   # The M33 image: -mcpu=cortex-m33, no M85 startup (own cpu1_reset_handler),
   # freestanding, size-optimised to fit the 256 KiB MRAM_CPU1 region.
-  add_executable(${C1_NAME}.elf ${_c1_srcs})
+  add_executable(${C1_NAME}.elf ${_c1_c_srcs} ${_c1_zig_objs})
+  set_target_properties(${C1_NAME}.elf PROPERTIES LINKER_LANGUAGE C)
   target_compile_definitions(${C1_NAME}.elf PRIVATE RA8_BUILD_FOR_CPU1 RA8_FREESTANDING)
   # The freestanding runtime primitives (memcpy / memset / str* / abs) are Zig
   # now. The M33 image links ra8_core's archive built for its own core
@@ -744,8 +800,10 @@ function(ra8_add_cpu1_image)
   # The extended warning profile, spelled as a list so no single line runs
   # past the 100-column limit. COMPILE_OPTIONS takes a ;-separated list,
   # which is exactly what set() builds from these arguments.
-  ra8_cpu1_warning_profile(_c1_warnings)
-  set_source_files_properties(${_c1_srcs} PROPERTIES COMPILE_OPTIONS "${_c1_warnings}")
+  if(_c1_c_srcs)
+    ra8_cpu1_warning_profile(_c1_warnings)
+    set_source_files_properties(${_c1_c_srcs} PROPERTIES COMPILE_OPTIONS "${_c1_warnings}")
+  endif()
   target_link_options(
     ${C1_NAME}.elf
     PRIVATE
