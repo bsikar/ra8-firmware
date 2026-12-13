@@ -1,0 +1,11 @@
+.{
+    .name = "usb_host_file_ops",
+    .stack_bytes = 4000,
+    .description = "usb_host_file_ops firmware for RA8D2",
+    .libs = .{
+        "ra8_io",
+        "ra8_fs",
+        "ra8_sdmmc_spi",
+        "ra8_board_ek_ra8d2",
+    },
+}

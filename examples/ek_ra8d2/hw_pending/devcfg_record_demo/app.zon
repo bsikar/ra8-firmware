@@ -1,0 +1,12 @@
+.{
+    .name = "devcfg_record_demo",
+    .stack_bytes = 4096,
+    .description = "ra8_devcfg: RAM-store commit/resolve round trip plus a read-only unit probe",
+    .libs = .{
+        "ra8_devcfg",
+        "ra8_io",
+        "ra8_fs",
+        "ra8_sdmmc_spi",
+        "ra8_usb_pal",
+    },
+}

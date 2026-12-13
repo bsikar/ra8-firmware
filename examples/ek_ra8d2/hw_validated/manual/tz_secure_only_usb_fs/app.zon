@@ -1,0 +1,7 @@
+.{
+    .name = "tz_secure_only_usb_fs",
+    .description = "Secure-world-only USB CDC ACM echo experiment for RA8D2",
+    .uses = .{ "threadx", "usbx" },
+    .threadx_heap = "SDRAM",
+    .boot_profile = "secure_only",
+}

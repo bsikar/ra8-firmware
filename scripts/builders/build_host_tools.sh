@@ -33,8 +33,7 @@ list_tools() {
 }
 
 build_one() {
-  local dir="$1" name="${1##*/}" mode=()
-  [ "$name" != ra8_emulator ] || mode=(--emulator)
+  local dir="$1" name="${1##*/}"
   if [ "$name" = ra8_emulator ] && [ ! -f "$dir/build.zig" ] && [ ! -f "$dir/CMakeLists.txt" ]; then
     echo "tools/ra8_emulator is a submodule (bsikar/ra8-emulator) and is not checked out." >&2
     echo "Run 'git submodule update --init --recursive tools/ra8_emulator' and retry." >&2
@@ -51,11 +50,8 @@ build_one() {
     fi
     return 0
   fi
-  if ! "$SCRIPT_DIR/host_cmake.sh" "${mode[@]}" "$dir" "$dir/build"; then
-    echo "tools/$name failed to build." >&2
-    echo "Run 'just setup' and ensure a C23 host compiler/toolchain is on PATH (see docs/TOOLCHAIN.md)." >&2
-    return 1
-  fi
+  echo "tools/$name has no build.zig (cannot build without Zig)." >&2
+  return 1
 }
 
 clean_one() {

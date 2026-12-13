@@ -1,0 +1,8 @@
+.{
+    .name = "usb_selftest_dfu",
+    .stack_bytes = 4000,
+    .description = "USB self-loop: HS host DFU-downloads firmware to an FS DFU device, uploads + verifies",
+    .uses = .{ "threadx", "usbx" },
+    .libs = .{"ra8_board_ek_ra8d2"},
+    .threadx_heap = "SDRAM",
+}

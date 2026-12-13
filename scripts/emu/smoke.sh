@@ -102,6 +102,15 @@ smoke_run_ra8p1_banner_app() {
   fi
 }
 
+smoke_resolve_elf() {
+  local app_dir="$1" app_name="$2"
+  if [ -f "$ROOT/zig-out/arm/${app_name}.elf" ]; then
+    printf '%s\n' "$ROOT/zig-out/arm/${app_name}.elf"
+  else
+    printf '%s\n' "${app_dir}/build/${app_name}.elf"
+  fi
+}
+
 smoke_run_ra8p1_probe_app() {
   local app_name="$1" elf_path="$2" sym="$3" min_val="$4"
   local out val
@@ -549,18 +558,18 @@ if [ "$smoke_target" != "ek-ra8d2" ]; then
   trap smoke_cleanup EXIT
   case "$smoke_target" in
     fpb-ra8e1)
-      smoke_run_single_target "fpb-ra8e1" "fpb_ra8e1::blink_fpb_ra8e1"         "$ROOT/examples/fpb_ra8e1/blink_fpb_ra8e1/build/blink_fpb_ra8e1.elf" "0x410fd232" || fail=1
+      smoke_run_single_target "fpb-ra8e1" "fpb_ra8e1::blink_fpb_ra8e1"         "$(smoke_resolve_elf "$ROOT/examples/fpb_ra8e1/blink_fpb_ra8e1" "blink_fpb_ra8e1")" "0x410fd232" || fail=1
       ;;
     fpb-ra4t1)
-      smoke_run_single_target "fpb-ra4t1" "fpb_ra4t1::blink_fpb_ra4t1"         "$ROOT/examples/fpb_ra4t1/blink_fpb_ra4t1/build/blink_fpb_ra4t1.elf" "0x410fd214" || fail=1
+      smoke_run_single_target "fpb-ra4t1" "fpb_ra4t1::blink_fpb_ra4t1"         "$(smoke_resolve_elf "$ROOT/examples/fpb_ra4t1/blink_fpb_ra4t1" "blink_fpb_ra4t1")" "0x410fd214" || fail=1
       ;;
     ra8p1)
-      smoke_run_ra8p1_probe_app "blink_ra8p1" "$ROOT/examples/ra8p1_foundation/blink_ra8p1/build/blink_ra8p1.elf" "g_blink_ra8p1_tick" 5 || fail=1
-      smoke_run_ra8p1_banner_app "npu_smoke" "$ROOT/examples/ra8p1_foundation/npu_smoke/build/npu_smoke.elf" "verdict=PASS" "verdict=FAIL|id=0xFFFFFFFF|HardFault" || fail=1
-      smoke_run_ra8p1_banner_app "npu_vela" "$ROOT/examples/ra8p1_foundation/npu_vela/build/npu_vela.elf" "verdict=PASS" "verdict=FAIL|id=0xFFFFFFFF|HardFault" || fail=1
-      smoke_run_ra8p1_banner_app "npu_infer" "$ROOT/examples/ra8p1_foundation/npu_infer/build/npu_infer.elf" "verdict=PASS" "verdict=FAIL|tflm=FAIL|irq=FAIL|id=0xFFFFFFFF|HardFault" || fail=1
-      smoke_run_ra8p1_banner_app "npu_vela_conv" "$ROOT/examples/ra8p1_foundation/npu_vela_conv/build/npu_vela_conv.elf" "npu_vela_conv: PASS" "npu_vela_conv: FAIL|HardFault" || fail=1
-      smoke_run_ra8p1_banner_app "npu_mve_e2e" "$ROOT/examples/ra8p1_foundation/npu_mve_e2e/build/npu_mve_e2e.elf" "verdict=PASS" "verdict=FAIL|mve=FAIL|npu=FAIL|id=0xFFFFFFFF|HardFault" || fail=1
+      smoke_run_ra8p1_probe_app "blink_ra8p1" "$(smoke_resolve_elf "$ROOT/examples/ra8p1_foundation/blink_ra8p1" "blink_ra8p1")" "g_blink_ra8p1_tick" 5 || fail=1
+      smoke_run_ra8p1_banner_app "npu_smoke" "$(smoke_resolve_elf "$ROOT/examples/ra8p1_foundation/npu_smoke" "npu_smoke")" "verdict=PASS" "verdict=FAIL|id=0xFFFFFFFF|HardFault" || fail=1
+      smoke_run_ra8p1_banner_app "npu_vela" "$(smoke_resolve_elf "$ROOT/examples/ra8p1_foundation/npu_vela" "npu_vela")" "verdict=PASS" "verdict=FAIL|id=0xFFFFFFFF|HardFault" || fail=1
+      smoke_run_ra8p1_banner_app "npu_infer" "$(smoke_resolve_elf "$ROOT/examples/ra8p1_foundation/npu_infer" "npu_infer")" "verdict=PASS" "verdict=FAIL|tflm=FAIL|irq=FAIL|id=0xFFFFFFFF|HardFault" || fail=1
+      smoke_run_ra8p1_banner_app "npu_vela_conv" "$(smoke_resolve_elf "$ROOT/examples/ra8p1_foundation/npu_vela_conv" "npu_vela_conv")" "npu_vela_conv: PASS" "npu_vela_conv: FAIL|HardFault" || fail=1
+      smoke_run_ra8p1_banner_app "npu_mve_e2e" "$(smoke_resolve_elf "$ROOT/examples/ra8p1_foundation/npu_mve_e2e" "npu_mve_e2e")" "verdict=PASS" "verdict=FAIL|mve=FAIL|npu=FAIL|id=0xFFFFFFFF|HardFault" || fail=1
       ;;
   esac
   if [ "$fail" -ne 0 ]; then
@@ -581,7 +590,7 @@ done
 # 8% must raise CRITICAL; default 72% above proves healthy level does not nag.
 case " ${apps[*]} " in
   *" battery_monitor_demo "*)
-    belf="$(smoke_app_dir battery_monitor_demo)/build/battery_monitor_demo.elf"
+    belf="$(smoke_resolve_elf "$(smoke_app_dir battery_monitor_demo)" "battery_monitor_demo")"
     printf '  %-24s ' "battery nag LOW"
     lout="$("$emu" "$belf" --console --click --battery 15 --until NAG --ms 5000 </dev/null 2>&1 || true)"
     if grep -q "NAG LOW soc=15%" <<<"$lout"; then

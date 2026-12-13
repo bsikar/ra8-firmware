@@ -1,0 +1,6 @@
+.{
+    .name = "usb_msc_mram_hs",
+    .description = "USB-HS device MSC: onboard MRAM as a read-only drive",
+    .uses = .{ "threadx", "usbx" },
+    .threadx_heap = "SDRAM",
+}

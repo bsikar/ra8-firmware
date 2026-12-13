@@ -1,0 +1,9 @@
+.{
+    .name = "cache_mpu_hil",
+    .description = "M85 L1 cache + MPU enabled HIL self-test for RA8D2",
+    .libs = .{"ra8_board_ek_ra8d2"},
+    .cache_mpu = true,
+    .local = .{
+        .defines = .{"-DRA8_BOOT_ENABLE_CACHE_MPU"},
+    },
+}

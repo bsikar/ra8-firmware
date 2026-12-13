@@ -1,0 +1,6 @@
+.{
+    .name = "bscan_selftest",
+    .stack_bytes = 2048,
+    .description = "bscan_selftest firmware for RA8D2",
+    .libs = .{"ra8_board_ek_ra8d2"},
+}

@@ -98,6 +98,7 @@ pub fn build(
         .unwind_tables = .none,
         .single_threaded = true,
     });
+    addAppSiblingImports(b, module, source, target, optimize);
     const headers = headersFor(source);
     if (headers.len != 0) {
         const root = @import("root");
@@ -174,4 +175,65 @@ fn containsPath(haystack: []const []const u8, needle: []const u8) bool {
         if (std.mem.eql(u8, item, needle)) return true;
     }
     return false;
+}
+
+pub fn addAppSiblingImports(
+    b: *std.Build,
+    module: *std.Build.Module,
+    source: []const u8,
+    target: std.Build.ResolvedTarget,
+    optimize: std.lang.OptimizeMode,
+) void {
+    const ereader_prefix = "apps/board/stand_alone/ereader/src/";
+    if (!std.mem.startsWith(u8, source, ereader_prefix)) return;
+
+    const er_types = b.createModule(.{
+        .root_source_file = pkg_path.lazy(b, ereader_prefix ++ "er_types.zig"),
+        .target = target,
+        .optimize = optimize,
+        .unwind_tables = .none,
+        .single_threaded = true,
+    });
+    const er_nsc_guard = b.createModule(.{
+        .root_source_file = pkg_path.lazy(b, ereader_prefix ++ "er_nsc_guard.zig"),
+        .target = target,
+        .optimize = optimize,
+        .unwind_tables = .none,
+        .single_threaded = true,
+    });
+    const er_figure_fixture = b.createModule(.{
+        .root_source_file = pkg_path.lazy(b, ereader_prefix ++ "er_figure_fixture.zig"),
+        .target = target,
+        .optimize = optimize,
+        .unwind_tables = .none,
+        .single_threaded = true,
+    });
+    const lp_options_file = b.addWriteFiles().add(
+        "lp_options.zig",
+        "pub const emu_soak: bool = false;\npub const ns_xip: bool = false;\n",
+    );
+    const lp_options = b.createModule(.{
+        .root_source_file = lp_options_file,
+        .target = target,
+        .optimize = optimize,
+        .unwind_tables = .none,
+        .single_threaded = true,
+    });
+    const ns_reader = b.createModule(.{
+        .root_source_file = pkg_path.lazy(b, ereader_prefix ++ "ns_reader.zig"),
+        .target = target,
+        .optimize = optimize,
+        .unwind_tables = .none,
+        .single_threaded = true,
+    });
+    ns_reader.addImport("lp_options", lp_options);
+    ns_reader.addImport("er_types", er_types);
+    ns_reader.addImport("er_nsc_guard", er_nsc_guard);
+    ns_reader.addImport("er_figure_fixture", er_figure_fixture);
+
+    module.addImport("er_types", er_types);
+    module.addImport("er_nsc_guard", er_nsc_guard);
+    module.addImport("er_figure_fixture", er_figure_fixture);
+    module.addImport("lp_options", lp_options);
+    module.addImport("ns_reader", ns_reader);
 }

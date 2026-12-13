@@ -31,6 +31,7 @@
 const std = @import("std");
 const pkg_path = @import("pkg_path.zig");
 const src_tree = @import("src_tree.zig");
+const zigcc_toolchain = @import("zigcc_toolchain.zig");
 
 /// A static library declared in an app's own CMakeLists, built from globbed
 /// vendored sources, with usage requirements that reach the app.
@@ -57,6 +58,12 @@ pub const VendoredLibrary = struct {
 
 /// One additional source compiled into the app with narrow per-source
 /// warning suppressions (e.g. a vendored addon TU spliced via target_sources).
+pub const ZigArchive = struct {
+    dep: []const u8,
+    artifact: []const u8,
+    periph_ns_alias: bool = false,
+};
+
 pub const SuppressedSource = struct {
     path: []const u8,
     suppressions: []const []const u8 = &.{},
@@ -81,6 +88,14 @@ pub const AppLocal = struct {
     /// NS image's load and run bases on every one of its units. See
     /// ns_linker_script.memoryMapDefines.
     ns_memory_map: bool = false,
+    /// Run tools/font_to_c on libs/ra8_fonts/literata_latin1.ttf and compile it into the app.
+    baked_font: bool = false,
+    /// Additional per-target C compile options applied after target dialect flags.
+    compile_options: []const []const u8 = &.{},
+    /// App-relative `.zig` object units built beside C sources (e.g. `src/sdhi_demo.zig`).
+    zig_objects: []const []const u8 = &.{},
+    /// Explicit `{ dep, artifact }` Zig archives linked into the M85 app.
+    zig_archives: []const ZigArchive = &.{},
 };
 
 pub fn appendExtraSources(
@@ -115,15 +130,74 @@ pub fn flagsForSource(
 
 /// The tools and global flag sets a vendored library is built with. The global
 /// sets are the toolchain's, not the app target's: that is the whole point.
+/// Build a vendored TF-PSA-Crypto archive matching cmake/tf_psa_crypto.cmake's
+/// `ra8_add_tf_psa_crypto(<target> [CONFIG <hdr>] [CONFIG_INCLUDE_DIRS ...] [P256M])`.
+pub fn tfPsaCryptoLibrary(
+    comptime name: []const u8,
+    comptime config_header: []const u8,
+    comptime config_include_dirs: []const []const u8,
+    comptime p256m: bool,
+) VendoredLibrary {
+    const base_sources = [_][]const u8{
+        "pkg:tf_psa_crypto/core",
+        "pkg:tf_psa_crypto/drivers/builtin/src",
+    };
+    const p256m_sources = [_][]const u8{
+        "pkg:tf_psa_crypto/drivers/p256-m",
+        "pkg:tf_psa_crypto/drivers/p256-m/p256-m",
+    };
+    const tail_sources = [_][]const u8{
+        "pkg:tf_psa_crypto/platform",
+        "pkg:tf_psa_crypto/utilities",
+        "pkg:tf_psa_crypto/extras",
+    };
+    const head_includes = [_][]const u8{
+        "pkg:tf_psa_crypto/include",
+        "pkg:tf_psa_crypto/drivers/builtin/include",
+    };
+    const tail_includes = [_][]const u8{
+        "pkg:tf_psa_crypto/core",
+        "pkg:tf_psa_crypto/dispatch",
+        "pkg:tf_psa_crypto/drivers/builtin/src",
+        "pkg:tf_psa_crypto/platform",
+        "pkg:tf_psa_crypto/utilities",
+        "pkg:tf_psa_crypto/extras",
+        "pkg:mbedtls/include",
+        "port/mbedtls/inc",
+    };
+    const src_dirs: []const []const u8 = if (p256m)
+        &(base_sources ++ p256m_sources ++ tail_sources)
+    else
+        &(base_sources ++ tail_sources);
+    const inc_dirs: []const []const u8 = if (p256m)
+        &(config_include_dirs[0..config_include_dirs.len].* ++ head_includes ++ p256m_sources ++ tail_includes)
+    else
+        &(config_include_dirs[0..config_include_dirs.len].* ++ head_includes ++ tail_includes);
+    return .{
+        .name = name,
+        .source_dirs = src_dirs,
+        .system_include_dirs = inc_dirs,
+        .defines = &.{
+            "-DMBEDTLS_CONFIG_FILE=\"mbedtls_config.h\"",
+            "-DTF_PSA_CRYPTO_CONFIG_FILE=\"" ++ config_header ++ "\"",
+            "-DMBEDTLS_PLATFORM_MEMORY",
+            "-DMBEDTLS_MEMORY_BUFFER_ALLOC_C",
+        },
+        .compile_options = &.{"-fno-strict-aliasing"},
+    };
+}
+
 pub const Toolchain = struct {
     gcc: []const u8,
     ar: []const u8,
+    compiler_launcher: ?[]const u8 = null,
     /// CMAKE_C_FLAGS + the build-type flags + the language standard, i.e. what
     /// every TU in this project gets regardless of target.
     global_flags: []const []const u8,
     /// Definitions added at DIRECTORY scope by cmake/toolchain-ra8d2.cmake, so
     /// they reach a target that carries no project profile at all.
     global_defines: []const []const u8,
+    zigcc: ?zigcc_toolchain.Config = null,
 };
 
 /// Directory resolver seam for source collection: returns null only when a
@@ -220,8 +294,13 @@ pub fn add(b: *std.Build, lib: VendoredLibrary, tc: Toolchain) std.Build.LazyPat
     const flags = compileFlags(b.allocator, tc, lib);
     var objects: std.ArrayList(std.Build.LazyPath) = .empty;
     for (sources(b, lib)) |source| {
-        const compile = b.addSystemCommand(&.{tc.gcc});
-        compile.addArgs(flags);
+        const is_cxx = zigcc_toolchain.isCxxSource(source);
+        const is_asm = zigcc_toolchain.isAsmSource(source);
+        const compile = if (tc.zigcc == null and tc.compiler_launcher != null)
+            b.addSystemCommand(&.{ tc.compiler_launcher.?, tc.gcc })
+        else
+            zigcc_toolchain.startCompile(b, tc.zigcc, tc.gcc, zigcc_toolchain.cpuForFlags(flags), is_cxx, is_asm);
+        zigcc_toolchain.addCompileArgs(b, compile, tc.zigcc, is_asm, is_cxx, flags);
         for (lib.system_include_dirs) |include_dir| {
             compile.addArg("-isystem");
             compile.addDirectoryArg(pkg_path.lazy(b, include_dir));
@@ -232,7 +311,7 @@ pub fn add(b: *std.Build, lib: VendoredLibrary, tc: Toolchain) std.Build.LazyPat
         const object_name = b.fmt("{s}.o", .{std.fs.path.basename(source)});
         objects.append(b.allocator, compile.addOutputFileArg(object_name)) catch @panic("OOM");
     }
-    const archive_step = b.addSystemCommand(&.{ tc.ar, "rcs" });
+    const archive_step = zigcc_toolchain.startAr(b, tc.zigcc, tc.ar);
     const archive = archive_step.addOutputFileArg(b.fmt("lib{s}.a", .{lib.name}));
     for (objects.items) |object| archive_step.addFileArg(object);
     return archive;
@@ -258,4 +337,29 @@ pub fn appendCompileDbEntries(
             .object = b.fmt("arm/{s}/{s}.o", .{ lib.name, std.fs.path.basename(source) }),
         }) catch @panic("OOM");
     }
+}
+
+/// Compile `libs/ra8_fonts/literata_latin1.zig` (`@embedFile("literata_latin1.ttf")`)
+/// into a Cortex-M object exporting `g_ra8_font_literata_latin1` and
+/// `g_ra8_font_literata_latin1_len`.
+pub fn addLiterataLatin1Obj(
+    b: *std.Build,
+    target: std.Build.ResolvedTarget,
+    optimize: std.lang.OptimizeMode,
+) std.Build.LazyPath {
+    const mod = b.createModule(.{
+        .root_source_file = b.path("libs/ra8_fonts/literata_latin1.zig"),
+        .target = target,
+        .optimize = optimize,
+        .unwind_tables = .none,
+        .single_threaded = true,
+    });
+    const obj = b.addObject(.{
+        .name = "ra8_font_literata_latin1",
+        .root_module = mod,
+    });
+    obj.bundle_compiler_rt = false;
+    obj.link_function_sections = true;
+    obj.link_data_sections = true;
+    return obj.getEmittedBin();
 }

@@ -31,8 +31,10 @@
 const std = @import("std");
 const arm_flags = @import("arm_flags.zig");
 const src_tree = @import("src_tree.zig");
+const zigcc_toolchain = @import("zigcc_toolchain.zig");
 const cpu1_threadx = @import("cpu1_threadx.zig");
 const middleware = @import("middleware.zig");
+const app_local = @import("app_local.zig");
 const pkg_path = @import("pkg_path.zig");
 
 /// The dual-core app this image belongs to, spelled as `CrossApp` spells it.
@@ -98,6 +100,10 @@ pub const Cpu1Image = struct {
     extra_include_dirs: []const []const u8 = &.{},
     /// Additional compile definitions added to the CPU1 target (e.g. `-DRA8_LOG_LEVEL=0`).
     extra_defines: []const []const u8 = &.{},
+    extra_sources: []const []const u8 = &.{},
+    suppressed_sources: []const app_local.SuppressedSource = &.{},
+    zig_archives: []const app_local.ZigArchive = &.{},
+    extra_link_flags: []const []const u8 = &.{},
 };
 
 pub const ZigImport = struct {
@@ -162,6 +168,8 @@ pub fn sources(allocator: std.mem.Allocator, app: App, image: Cpu1Image) []const
         out.append(allocator, join(allocator, app.dir, image.entry_source)) catch @panic("OOM");
     }
     out.appendSlice(allocator, image.shared_sources) catch @panic("OOM");
+    out.appendSlice(allocator, image.extra_sources) catch @panic("OOM");
+    for (image.suppressed_sources) |entry| out.append(allocator, entry.path) catch @panic("OOM");
     return out.toOwnedSlice(allocator) catch @panic("OOM");
 }
 
@@ -267,6 +275,7 @@ pub const Options = struct {
     /// The archives of `image.zig_libraries`, built for the M33, in order.
     /// Linked ahead of ra8_core's archive, since a hal unit can call ra8_log.
     zig_archives: []const std.Build.LazyPath = &.{},
+    zigcc: ?zigcc_toolchain.Config = null,
 };
 
 /// Build the M33 image, install its `.elf` / `.hex` / `.bin` / `.map` beside
@@ -327,8 +336,10 @@ pub fn add(b: *std.Build, step: *std.Build.Step, options: Options) std.Build.Laz
         objects.append(b.allocator, zigEntry(b, options, name)) catch @panic("OOM");
     }
     for (sources(b.allocator, options.app, options.image)) |source| {
-        const compile = b.addSystemCommand(&.{options.gcc});
-        compile.addArgs(flags);
+        const is_asm = zigcc_toolchain.isAsmSource(source);
+        const compile = zigcc_toolchain.startCompile(b, options.zigcc, options.gcc, .cortex_m33, false, is_asm);
+        zigcc_toolchain.addCompileArgs(b, compile, options.zigcc, is_asm, false, flags);
+        zigcc_toolchain.addCompileArgs(b, compile, options.zigcc, is_asm, false, app_local.suppressionsFor(.{ .suppressed_sources = options.image.suppressed_sources }, source));
         for (include_dirs) |include_dir| {
             compile.addPrefixedDirectoryArg("-I", pkg_path.lazy(b, include_dir));
         }
@@ -343,43 +354,37 @@ pub fn add(b: *std.Build, step: *std.Build.Step, options: Options) std.Build.Laz
         objects.append(b.allocator, compile.addOutputFileArg(object_name)) catch @panic("OOM");
     }
 
-    const link = b.addSystemCommand(&.{options.gcc});
-    link.addArgs(options.global_link_flags);
-    link.addArgs(&link_target_flags);
+    const link = zigcc_toolchain.startLink(b, options.zigcc, options.gcc);
+    zigcc_toolchain.addLinkArgs(link, options.zigcc, options.global_link_flags);
+    zigcc_toolchain.addLinkArgs(link, options.zigcc, &link_target_flags);
     link.addPrefixedFileArg("-T", linkScriptArg(b, options.app, options.image));
-    const map = link.addPrefixedOutputFileArg("-Wl,--Map=", b.fmt("{s}.map", .{name}));
+    const map = link.addPrefixedOutputFileArg(zigcc_toolchain.mapPrefix(options.zigcc), b.fmt("{s}.map", .{name}));
     link.addArg("-o");
-    const elf = link.addOutputFileArg(b.fmt("{s}.elf", .{name}));
+    const raw_elf = link.addOutputFileArg(b.fmt("{s}_raw.elf", .{name}));
     for (objects.items) |object| link.addFileArg(object);
     for (options.extra_objects) |object| link.addFileArg(object);
     for (options.middleware_archives) |archive| link.addFileArg(archive);
-    link.addArgs(middleware.appLinkOptions(b.allocator, cpu1_threadx.resolve(b.allocator, options.image.uses)));
+    zigcc_toolchain.addLinkArgs(link, options.zigcc, middleware.appLinkOptions(b.allocator, cpu1_threadx.resolve(b.allocator, options.image.uses)));
+    zigcc_toolchain.addLinkArgs(link, options.zigcc, &.{"-Wl,--start-group"});
     for (options.zig_archives) |archive| link.addFileArg(archive);
     link.addFileArg(options.core_archive orelse @panic("ra8: the CPU1 link needs ra8_core's archive built for cortex_m33"));
     if (options.arch_archive) |arch| link.addFileArg(arch);
+    zigcc_toolchain.addLinkArgs(link, options.zigcc, &.{"-Wl,--end-group"});
+    zigcc_toolchain.addRuntimeLib(link, options.zigcc, .cortex_m33);
+    zigcc_toolchain.addLinkArgs(link, options.zigcc, options.image.extra_link_flags);
+    const elf = zigcc_toolchain.finalizeElf(b, options.zigcc, raw_elf, b.fmt("{s}.elf", .{name}));
 
-    const hex = objcopyTo(b, options.objcopy, "ihex", elf, b.fmt("{s}.hex", .{name}));
-    const bin = objcopyTo(b, options.objcopy, "binary", elf, b.fmt("{s}.bin", .{name}));
+    const hex = zigcc_toolchain.objcopyTo(b, options.zigcc, options.objcopy, "ihex", &.{}, elf, b.fmt("{s}.hex", .{name}));
+    const bin = zigcc_toolchain.objcopyTo(b, options.zigcc, options.objcopy, "binary", &.{}, elf, b.fmt("{s}.bin", .{name}));
 
-    // The raw image packed as a relocatable object whose single section is the
-    // one the M85 linker script pins. objcopy also emits `_binary_*_start` /
-    // `_end` / `_size` symbols derived from the INPUT PATH; nothing in the tree
-    // references them (the M85 side finds the image through the linker
-    // script's own symbols), which is why a build-directory-dependent symbol
-    // name is not a parity difference.
-    const pack = b.addSystemCommand(&.{
+    const blob = zigcc_toolchain.packBinaryObject(
+        b,
+        options.zigcc,
         options.objcopy,
-        "-I",
-        "binary",
-        "-O",
-        "elf32-littlearm",
-        "-B",
-        "arm",
-        "--rename-section",
-        b.fmt(".data={s},alloc,load,readonly,contents", .{options.image.section}),
-    });
-    pack.addFileArg(bin);
-    const blob = pack.addOutputFileArg(b.fmt("{s}_blob.o", .{name}));
+        options.image.section,
+        bin,
+        b.fmt("{s}_blob.o", .{name}),
+    );
 
     inline for (.{ .{ elf, "elf" }, .{ hex, "hex" }, .{ bin, "bin" }, .{ map, "map" } }) |artifact| {
         step.dependOn(&b.addInstallFileWithDir(
@@ -389,9 +394,7 @@ pub fn add(b: *std.Build, step: *std.Build.Step, options: Options) std.Build.Laz
         ).step);
     }
 
-    const report_size = b.addSystemCommand(&.{options.size});
-    report_size.addFileArg(elf);
-    step.dependOn(&report_size.step);
+    zigcc_toolchain.reportSize(b, options.zigcc, options.size, step, elf);
 
     return blob;
 }
@@ -442,9 +445,7 @@ fn objcopyTo(
     elf: std.Build.LazyPath,
     output_name: []const u8,
 ) std.Build.LazyPath {
-    const run = b.addSystemCommand(&.{ objcopy_path, "-O", format });
-    run.addFileArg(elf);
-    return run.addOutputFileArg(output_name);
+    return zigcc_toolchain.objcopyTo(b, null, objcopy_path, format, &.{}, elf, output_name);
 }
 
 /// The CPU1 translation units, as compile-database rows. Generic over the

@@ -1,0 +1,5 @@
+.{
+    .name = "fault_crashlog_hil",
+    .description = "Cross-reset crash-log + reset-loop guard demo for RA8D2",
+    .libs = .{"ra8_board_ek_ra8d2"},
+}

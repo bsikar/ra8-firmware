@@ -69,7 +69,6 @@ test "the apps in the table with a Zig main are these eighteen, in this order" {
         "threadx_fs_demo",
         "threadx_levelx_demo",
         "threadx_netx_tcp_echo",
-        "dfu_selftest_boot",
         "c6_fw_version",
         "c6_ble_hci",
         "c6_wifi_join",

@@ -45,21 +45,20 @@ new name="":
 test lib="all":
     #!/usr/bin/env bash
     set -euo pipefail
-
-    # We leverage the global firmware test suite for shared_libs because
-    # they require the ra8_core_hal hardware mocks and unified coverage.
-    "{{ just_executable() }}" tests::build
-
     if [ "{{ lib }}" = "all" ]; then
-        echo "==> Testing all shared libraries..."
-        bash tests/run_tests.sh -R "test_(ra8_)?(reflow|rabook|xml|css|svg|rar|unarch|shelf|manga|gfx|ui|widget|tile|zoom|longstrip|jpeg|webp|jof|img_arena|glyph|touch|vin|ov5640|epub|book|comic|format)"
+        for dir in apps/shared_libs/*; do
+            if [ -d "$dir" ] && [ -f "$dir/build.zig" ]; then
+                echo "==> Testing $dir"
+                (cd "$dir" && "${RA8_ZIG:-zig}" build test)
+            fi
+        done
     else
-        if [ ! -d "apps/shared_libs/{{ lib }}" ]; then
-            echo "Error: Shared lib '{{ lib }}' not found."
+        if [ ! -f "apps/shared_libs/{{ lib }}/build.zig" ]; then
+            echo "Error: Shared lib '{{ lib }}' build.zig not found."
             exit 1
         fi
         echo "==> Testing apps/shared_libs/{{ lib }}"
-        bash tests/run_tests.sh -R "test_.*{{ lib }}"
+        (cd "apps/shared_libs/{{ lib }}" && "${RA8_ZIG:-zig}" build test)
     fi
 
 # List available shared libraries
@@ -67,7 +66,7 @@ list:
     #!/usr/bin/env bash
     echo "AVAILABLE SHARED LIBRARIES:"
     for dir in apps/shared_libs/*; do
-        if [ -d "$dir" ] && [ -f "$dir/CMakeLists.txt" ]; then
+        if [ -d "$dir" ] && [ -f "$dir/build.zig" ]; then
             echo "  $(basename "$dir")"
         fi
     done

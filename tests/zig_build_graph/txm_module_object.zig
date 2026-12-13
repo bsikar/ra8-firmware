@@ -53,6 +53,8 @@ pub const Context = struct {
     core: Core,
     /// The M85 middleware toolchain, with `gnu`'s tools in it.
     base: middleware.Toolchain,
+    /// When true, link modules via `zig ld.lld` (RA8FW-1515) instead of `gnu.gcc`.
+    link_with_lld: bool = false,
 };
 
 /// Emit C for `root` and compile it with gcc and the module flags.
@@ -212,9 +214,16 @@ fn linkOnce(
     parts: Parts,
     rebase_table: std.Build.LazyPath,
 ) std.Build.LazyPath {
-    const run = b.addSystemCommand(&.{ctx.gnu.gcc});
-    run.addArgs(ctx.core.cpuFlags());
-    run.addArgs(&link_flags);
+    const run = if (ctx.link_with_lld) blk: {
+        const r = b.addSystemCommand(&.{ b.graph.zig_exe, "ld.lld" });
+        r.addArgs(&.{ "-e", cpu1_txm_hello.entry_symbol, "-z", "noexecstack", "--no-check-sections", "--emit-relocs" });
+        break :blk r;
+    } else blk: {
+        const r = b.addSystemCommand(&.{ctx.gnu.gcc});
+        r.addArgs(ctx.core.cpuFlags());
+        r.addArgs(&link_flags);
+        break :blk r;
+    };
     run.addPrefixedFileArg("-T", pkg_path.lazy(b, cpu1_txm_hello.linker_script));
     run.addArg("-o");
     const elf = run.addOutputFileArg(b.fmt("{s}.elf", .{name}));

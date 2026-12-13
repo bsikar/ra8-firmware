@@ -1,0 +1,12 @@
+.{
+    .name = "touch_cal_matrix_demo",
+    .stack_bytes = 4096,
+    .description = "ra8_touch_cal: five-target run, affine solve, apply, and blob round trip",
+    .libs = .{
+        "ra8_touch_cal",
+        "ra8_io",
+        "ra8_fs",
+        "ra8_sdmmc_spi",
+        "ra8_usb_pal",
+    },
+}

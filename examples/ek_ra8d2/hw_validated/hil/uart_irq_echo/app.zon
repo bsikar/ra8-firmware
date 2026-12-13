@@ -1,0 +1,1 @@
+.{ .name = "uart_irq_echo", .description = "uart_irq_echo firmware for RA8D2" }

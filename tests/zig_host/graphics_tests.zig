@@ -509,7 +509,7 @@ fn translateHeaders(
 pub fn wireGraphicsSuites(b: *std.Build, ctx: special.SpecialContext) usize {
     var wanted_any = false;
     for (specs) |spec| {
-        if (special.matchesAnySuite(ctx.suite, ctx.filter, spec.name, &.{"graphics"})) {
+        if (special.matchesAnySuite(ctx, spec.name, &.{"graphics"})) {
             wanted_any = true;
             break;
         }
@@ -520,7 +520,7 @@ pub fn wireGraphicsSuites(b: *std.Build, ctx: special.SpecialContext) usize {
     var count: usize = 0;
 
     for (specs, 0..) |spec, idx| {
-        if (!special.matchesAnySuite(ctx.suite, ctx.filter, spec.name, &.{"graphics"})) continue;
+        if (!special.matchesAnySuite(ctx, spec.name, &.{"graphics"})) continue;
 
         const test_mod = b.createModule(.{
             .root_source_file = b.path(spec.root_source),

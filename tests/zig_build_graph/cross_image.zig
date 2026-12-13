@@ -20,6 +20,7 @@ const std = @import("std");
 const app_local = @import("app_local.zig");
 const arm_flags = @import("arm_flags.zig");
 const app_zig_source = @import("app_zig_source.zig");
+const cross_image_zig = @import("cross_image_zig.zig");
 const build_type = @import("build_type.zig");
 const cpu1_image = @import("cpu1_image.zig");
 const cpu1_threadx = @import("cpu1_threadx.zig");
@@ -35,6 +36,7 @@ const core_archive = @import("core_archive.zig");
 const board_archive = @import("board_archive.zig");
 const interface_archive = @import("interface_archive.zig");
 const migrated_libs = @import("migrated_libs.zig");
+const vendored_arm = @import("vendored_arm.zig");
 const cross_build = @import("cross_build.zig");
 const cross_sources = @import("cross_sources.zig");
 pub const mram_budget_check = @import("mram_budget_check.zig");
@@ -53,6 +55,7 @@ const universal_zig_libs = [_][]const u8{
 };
 const ns_image = @import("ns_image.zig");
 const ns_linker_script = @import("ns_linker_script.zig");
+pub const zigcc_toolchain = @import("zigcc_toolchain.zig");
 
 const CrossApp = cross_sources.CrossApp;
 
@@ -96,8 +99,16 @@ pub fn selectCrossApps(
     allocator: std.mem.Allocator,
     app_filter: ?[]const u8,
 ) ?[]const CrossApp {
-    const wanted = app_filter orelse return &cross_sources.cross_apps;
-    for (cross_sources.cross_apps) |app| {
+    return selectCrossAppsFrom(allocator, &cross_sources.cross_apps, app_filter);
+}
+
+pub fn selectCrossAppsFrom(
+    allocator: std.mem.Allocator,
+    apps: []const CrossApp,
+    app_filter: ?[]const u8,
+) ?[]const CrossApp {
+    const wanted = app_filter orelse return apps;
+    for (apps) |app| {
         if (std.mem.eql(u8, app.name, wanted)) {
             return allocator.dupe(CrossApp, &.{app}) catch @panic("OOM");
         }
@@ -113,8 +124,34 @@ pub fn addCrossBuild(
     arm_step: *std.Build.Step,
     globals: build_type.Globals,
     app_filter: ?[]const u8,
+    toolchain: zigcc_toolchain.Toolchain,
+    opt_override: zigcc_toolchain.OptOverride,
 ) void {
-    const tools = findArmTools(b) orelse {
+    addCrossBuildWithOptionsAndToolchain(b, arm_step, globals, app_filter, false, false, toolchain, opt_override);
+}
+
+pub fn addCrossBuildWithOptions(
+    b: *std.Build,
+    arm_step: *std.Build.Step,
+    globals: build_type.Globals,
+    app_filter: ?[]const u8,
+    use_ccache: bool,
+    mcdc: bool,
+) void {
+    addCrossBuildWithOptionsAndToolchain(b, arm_step, globals, app_filter, use_ccache, mcdc, .gcc, .default);
+}
+
+pub fn addCrossBuildWithOptionsAndToolchain(
+    b: *std.Build,
+    arm_step: *std.Build.Step,
+    globals: build_type.Globals,
+    app_filter: ?[]const u8,
+    use_ccache: bool,
+    mcdc: bool,
+    toolchain: zigcc_toolchain.Toolchain,
+    opt_override: zigcc_toolchain.OptOverride,
+) void {
+    const tools = cross_build.findToolsWithOptionsAndToolchain(b, use_ccache, mcdc, toolchain, opt_override) orelse {
         const notice = b.addSystemCommand(&.{
             "echo",
             "arm: skipped -- no arm-none-eabi-gcc/objcopy/size on PATH (run `just setup` for the pinned Arm GNU Toolchain)",
@@ -122,7 +159,7 @@ pub fn addCrossBuild(
         arm_step.dependOn(&notice.step);
         return;
     };
-    const selected = selectCrossApps(b.allocator, app_filter) orelse {
+    const selected = selectCrossAppsFrom(b.allocator, cross_sources.allCrossApps(b), app_filter) orelse {
         arm_step.dependOn(&b.addFail(b.fmt("ra8: -Dapp={s} is not in cross_apps", .{app_filter.?})).step);
         return;
     };
@@ -173,6 +210,13 @@ fn cpu1ZigArchives(b: *std.Build, image: cpu1_image.Cpu1Image, globals: build_ty
         });
         archives.append(b.allocator, dependency.artifact(lib_name).getEmittedBin()) catch @panic("OOM");
     }
+    for (image.zig_archives) |entry| {
+        const dependency = b.dependency(entry.dep, .{
+            .target = target,
+            .optimize = globals.configuration.zig_optimize,
+        });
+        archives.append(b.allocator, dependency.artifact(entry.artifact).getEmittedBin()) catch @panic("OOM");
+    }
     return archives.items;
 }
 
@@ -182,9 +226,11 @@ fn cpu1ZigArchives(b: *std.Build, image: cpu1_image.Cpu1Image, globals: build_ty
 fn txmModuleObjects(b: *std.Build, named: ?[]const u8, tools: cross_build.Tools, globals: build_type.Globals) []const std.Build.LazyPath {
     const wanted = named orelse return &.{};
     const module = cpu1_txm_hello.find(wanted) orelse @panic("an image names a ThreadX module with no entry in cpu1_txm_hello.modules");
-    const module_tc = cross_build.middlewareToolchain(tools, globals, arm_flags.globalDefines(globals.production_build));
-    const built = cpu1_txm_hello.image(b, module_tc, tools.objcopy, module);
-    return b.allocator.dupe(std.Build.LazyPath, &.{cpu1_txm_hello.pack(b, tools.objcopy, module, built.bin)}) catch @panic("OOM");
+    var gnu_tools = tools;
+    gnu_tools.zigcc = null;
+    const module_tc = cross_build.middlewareToolchain(gnu_tools, globals, arm_flags.globalDefines(globals.production_build));
+    const built = cpu1_txm_hello.image(b, module_tc, tools.objcopy, tools.zigcc, module);
+    return b.allocator.dupe(std.Build.LazyPath, &.{cpu1_txm_hello.pack(b, tools.zigcc, tools.objcopy, module, built.bin)}) catch @panic("OOM");
 }
 
 /// The signed `.ra8app` of a module an image carries to admit and load
@@ -196,8 +242,10 @@ fn txmModuleObjects(b: *std.Build, named: ?[]const u8, tools: cross_build.Tools,
 fn ra8appModuleObjects(b: *std.Build, step: *std.Build.Step, named: ?[]const u8, tools: cross_build.Tools, globals: build_type.Globals) []const std.Build.LazyPath {
     const wanted = named orelse return &.{};
     const module = cpu1_txm_hello.find(wanted) orelse @panic("an image names a ThreadX module with no entry in cpu1_txm_hello.modules");
-    const module_tc = cross_build.middlewareToolchain(tools, globals, arm_flags.globalDefines(globals.production_build));
-    const built = cpu1_txm_hello.image(b, module_tc, tools.objcopy, module);
+    var gnu_tools = tools;
+    gnu_tools.zigcc = null;
+    const module_tc = cross_build.middlewareToolchain(gnu_tools, globals, arm_flags.globalDefines(globals.production_build));
+    const built = cpu1_txm_hello.image(b, module_tc, tools.objcopy, tools.zigcc, module);
     const identity: txm_ra8app.Identity = if (std.mem.eql(u8, wanted, "txm_translate_m33"))
         txm_ra8app.translate
     else if (std.mem.eql(u8, wanted, "txm_touch_led_m33"))
@@ -211,7 +259,7 @@ fn ra8appModuleObjects(b: *std.Build, step: *std.Build.Step, named: ?[]const u8,
     else
         @panic("an image names a module txm_ra8app has no Identity for");
     const ra8app = txm_ra8app.add(b, step, module.name, built.bin, identity);
-    return b.allocator.dupe(std.Build.LazyPath, &.{cpu1_txm_hello.pack(b, tools.objcopy, module, ra8app)}) catch @panic("OOM");
+    return b.allocator.dupe(std.Build.LazyPath, &.{cpu1_txm_hello.pack(b, tools.zigcc, tools.objcopy, module, ra8app)}) catch @panic("OOM");
 }
 
 fn ra8appModulesObjects(b: *std.Build, step: *std.Build.Step, names: []const []const u8, tools: cross_build.Tools, globals: build_type.Globals) []const std.Build.LazyPath {
@@ -236,10 +284,12 @@ pub fn addTxmHelloM33(b: *std.Build, step: *std.Build.Step, test_step: *std.Buil
         test_step.dependOn(&notice.step);
         return;
     };
-    const module_tc = cross_build.middlewareToolchain(tools, globals, arm_flags.globalDefines(globals.production_build));
-    const built = cpu1_txm_hello.add(b, step, module_tc, tools.objcopy, cpu1_txm_hello.hello_world);
+    var gnu_tools = tools;
+    gnu_tools.zigcc = null;
+    const module_tc = cross_build.middlewareToolchain(gnu_tools, globals, arm_flags.globalDefines(globals.production_build));
+    const built = cpu1_txm_hello.add(b, step, module_tc, tools.objcopy, null, cpu1_txm_hello.hello_world);
     txm_ra8app.addCheck(b, test_step, txm_ra8app.add(b, step, cpu1_txm_hello.hello_world.name, built.bin, txm_ra8app.hello));
-    const fault = cpu1_txm_hello.image(b, module_tc, tools.objcopy, cpu1_txm_hello.fault);
+    const fault = cpu1_txm_hello.image(b, module_tc, tools.objcopy, null, cpu1_txm_hello.fault);
     _ = txm_ra8app.add(b, step, cpu1_txm_hello.fault.name, fault.bin, txm_ra8app.hello);
 }
 
@@ -252,8 +302,10 @@ pub fn addTxmTourM33(b: *std.Build, step: *std.Build.Step, globals: build_type.G
         step.dependOn(&notice.step);
         return;
     };
-    const module_tc = cross_build.middlewareToolchain(tools, globals, arm_flags.globalDefines(globals.production_build));
-    const built = cpu1_txm_hello.add(b, step, module_tc, tools.objcopy, cpu1_txm_hello.tour);
+    var gnu_tools = tools;
+    gnu_tools.zigcc = null;
+    const module_tc = cross_build.middlewareToolchain(gnu_tools, globals, arm_flags.globalDefines(globals.production_build));
+    const built = cpu1_txm_hello.add(b, step, module_tc, tools.objcopy, null, cpu1_txm_hello.tour);
     _ = txm_ra8app.add(b, step, cpu1_txm_hello.tour.name, built.bin, txm_ra8app.tour);
 }
 
@@ -266,8 +318,10 @@ pub fn addTxmTranslateM33(b: *std.Build, step: *std.Build.Step, globals: build_t
         step.dependOn(&notice.step);
         return;
     };
-    const module_tc = cross_build.middlewareToolchain(tools, globals, arm_flags.globalDefines(globals.production_build));
-    const built = cpu1_txm_hello.add(b, step, module_tc, tools.objcopy, cpu1_txm_hello.translate);
+    var gnu_tools = tools;
+    gnu_tools.zigcc = null;
+    const module_tc = cross_build.middlewareToolchain(gnu_tools, globals, arm_flags.globalDefines(globals.production_build));
+    const built = cpu1_txm_hello.add(b, step, module_tc, tools.objcopy, null, cpu1_txm_hello.translate);
     _ = txm_ra8app.add(b, step, cpu1_txm_hello.translate.name, built.bin, txm_ra8app.translate);
 }
 
@@ -279,8 +333,10 @@ pub fn addTxmTouchLedM33(b: *std.Build, step: *std.Build.Step, globals: build_ty
         step.dependOn(&notice.step);
         return;
     };
-    const module_tc = cross_build.middlewareToolchain(tools, globals, arm_flags.globalDefines(globals.production_build));
-    const built = cpu1_txm_hello.add(b, step, module_tc, tools.objcopy, cpu1_txm_hello.touch_led);
+    var gnu_tools = tools;
+    gnu_tools.zigcc = null;
+    const module_tc = cross_build.middlewareToolchain(gnu_tools, globals, arm_flags.globalDefines(globals.production_build));
+    const built = cpu1_txm_hello.add(b, step, module_tc, tools.objcopy, null, cpu1_txm_hello.touch_led);
     _ = txm_ra8app.add(b, step, cpu1_txm_hello.touch_led.name, built.bin, txm_ra8app.touch_led);
 }
 
@@ -454,6 +510,19 @@ pub fn addCrossAppWithExtra(
             )) catch @panic("OOM");
         }
     }
+    if (board_archive.hasChipGptAdapter(b)) {
+        var names_gpt_adapter = false;
+        for (app.zig_libraries) |lib_name| {
+            if (std.mem.eql(u8, lib_name, board_archive.chip_gpt_adapter)) names_gpt_adapter = true;
+        }
+        if (!names_gpt_adapter) {
+            archives.append(b.allocator, board_archive.chipGptAdapterForTarget(
+                b,
+                arm_target,
+                app_globals.configuration.zig_optimize,
+            )) catch @panic("OOM");
+        }
+    }
 
     // The portable interface archive, on the same unconditional footing and
     // for the same reason. `fw_clock_bind` and `fw_clock_rate_for` are called
@@ -511,35 +580,47 @@ pub fn addCrossAppWithExtra(
     // this app under RA8_OFF_TARGET, i.e. on its software stand-ins; the
     // option keeps that. A library reached this way has to declare the option,
     // and the dependency call fails loudly if it does not.
-    for ([_]struct { list: []const []const u8, off_target: bool }{
-        .{ .list = app.libraries, .off_target = false },
-        .{ .list = app.off_target_libs, .off_target = true },
-    }) |group| {
-        for (group.list) |library| {
-            if (std.mem.eql(u8, library, board_lib)) continue;
-            if (std.mem.eql(u8, library, core_archive.lib_name)) continue;
-            var already = false;
-            for (app.zig_libraries) |named| {
-                if (std.mem.eql(u8, named, library)) already = true;
-            }
-            if (already) continue;
-            if (!migrated_libs.contributesArchive(b, library)) continue;
-            const dependency = if (group.off_target) b.dependency(library, .{
-                .target = arm_target,
-                .optimize = app_globals.configuration.zig_optimize,
-                .@"off-target" = true,
-            }) else if (std.mem.eql(u8, library, "ra8_epd_cal")) b.dependency(library, .{
-                .target = arm_target,
-                .optimize = app_globals.configuration.zig_optimize,
-                .@"production-build" = app_globals.production_build,
-            }) else b.dependency(library, .{
-                .target = arm_target,
-                .optimize = app_globals.configuration.zig_optimize,
-            });
-            archives.append(b.allocator, dependency.artifact(library).getEmittedBin()) catch @panic("OOM");
+    var seen_archives = std.StringHashMap(void).init(b.allocator);
+    for (app.local.zig_archives) |entry| {
+        const dependency = b.dependency(entry.dep, .{
+            .target = arm_target,
+            .optimize = app_globals.configuration.zig_optimize,
+        });
+        archives.append(b.allocator, dependency.artifact(entry.artifact).getEmittedBin()) catch @panic("OOM");
+    }
+    vendored_arm.appendLibraryArchives(
+        b,
+        &archives,
+        &seen_archives,
+        app.libraries,
+        app.zig_libraries,
+        arm_target,
+        app_globals.configuration.zig_optimize,
+        app_globals.production_build,
+        board_lib,
+        core_archive.lib_name,
+    );
+    for (app.off_target_libs) |library| {
+        if (std.mem.eql(u8, library, board_lib)) continue;
+        if (std.mem.eql(u8, library, core_archive.lib_name)) continue;
+        var already = false;
+        for (app.zig_libraries) |named| {
+            if (std.mem.eql(u8, named, library)) already = true;
         }
+        if (already) continue;
+        if (!migrated_libs.contributesArchive(b, library)) continue;
+        const dependency = b.dependency(library, .{
+            .target = arm_target,
+            .optimize = app_globals.configuration.zig_optimize,
+            .@"off-target" = true,
+        });
+        archives.append(b.allocator, dependency.artifact(library).getEmittedBin()) catch @panic("OOM");
     }
 
+    if (cross_sources.declaresLibrary(app, "ra8_camera") and !cross_sources.declaresLibrary(app, "ra8_jpeg")) {
+        const dep = b.dependency("ra8_jpeg", .{ .target = arm_target, .optimize = app_globals.configuration.zig_optimize });
+        archives.append(b.allocator, dep.artifact("ra8_jpeg").getEmittedBin()) catch @panic("OOM");
+    }
     // A LIBS alias with no directory of its own (ra8_io_bus) still links the
     // Zig archive of the library it borrows from, as sources.cmake does,
     // unless the app names that library and so links it above (RA8FW-709).
@@ -628,16 +709,16 @@ pub fn addCrossAppWithExtra(
     var objects: std.ArrayList(std.Build.LazyPath) = .empty;
     // A Zig main goes first, where main.c would (RA8FW-408).
     if (app.zig_main) |root| {
-        objects.append(b.allocator, zigMain(b, app, root, arm_target, app_globals.configuration.zig_optimize)) catch @panic("OOM");
+        objects.append(b.allocator, cross_image_zig.zigMain(b, app, root, arm_target, app_globals.configuration.zig_optimize)) catch @panic("OOM");
     }
     // Board boot units written in Zig, each its own object where the C one
     // would sit (RA8FW-616): a strong handler has to beat the vector table's
     // weak alias, which an archive member cannot.
     for (cross_sources.crossBootZigUnits(b, app)) |unit| {
-        objects.append(b.allocator, zigBootObject(b, app, unit, arm_target, app_globals.configuration.zig_optimize)) catch @panic("OOM");
+        objects.append(b.allocator, cross_image_zig.zigBootObject(b, app, unit, arm_target, app_globals.configuration.zig_optimize)) catch @panic("OOM");
     }
     if (cross_sources.nscOptionsForApp(b.allocator, app)) |nsc_opts| {
-        objects.append(b.allocator, zigNscObject(b, app, nsc_opts, arm_target, app_globals.configuration.zig_optimize)) catch @panic("OOM");
+        objects.append(b.allocator, cross_image_zig.zigNscObject(b, app, nsc_opts, arm_target, app_globals.configuration.zig_optimize)) catch @panic("OOM");
     }
     var zig_app_defs: std.ArrayList([]const u8) = .empty;
     zig_app_defs.appendSlice(b.allocator, global_defines) catch @panic("OOM");
@@ -647,6 +728,9 @@ pub fn addCrossAppWithExtra(
     zig_app_defs.appendSlice(b.allocator, local_defines) catch @panic("OOM");
     if (app.local.ns_memory_map) zig_app_defs.appendSlice(b.allocator, ns_memory_map_defines) catch @panic("OOM");
 
+    for (app.local.zig_objects) |zig_rel| {
+        objects.append(b.allocator, cross_image_zig.zigMain(b, app, zig_rel, arm_target, app_globals.configuration.zig_optimize)) catch @panic("OOM");
+    }
     for (app_sources.items) |source| {
         if (std.mem.endsWith(u8, source, ".zig")) {
             objects.append(b.allocator, app_zig_source.build(
@@ -663,37 +747,29 @@ pub fn addCrossAppWithExtra(
             )) catch @panic("OOM");
             continue;
         }
-        const compile = b.addSystemCommand(&.{tools.gcc});
-        compile.addArgs(&arm_cpu_flags);
-        // The device tail, where the toolchain file's *_INIT append puts it:
-        // after the shared CPU flags (so its -mfpu wins) and before the
-        // configuration's own set. Empty for every ek_ra8d2 app.
-        compile.addArgs(device.compileFlags(app.board));
-        compile.addArgs(app_globals.config_flags);
-        compile.addArgs(&arm_dialect_flags);
+        const is_asm = zigcc_toolchain.isAsmSource(source);
+        const compile = if (tools.zigcc == null and tools.compiler_launcher != null)
+            b.addSystemCommand(&.{ tools.compiler_launcher.?, tools.gcc })
+        else
+            zigcc_toolchain.startCompile(b, tools.zigcc, tools.gcc, zigcc_toolchain.cpuForFlags(device.cpuFlags(app.board)), false, is_asm);
+        zigcc_toolchain.addCompileArgs(b, compile, tools.zigcc, is_asm, false, device.cpuFlags(app.board));
+        zigcc_toolchain.addCompileArgs(b, compile, tools.zigcc, is_asm, false, device.compileFlags(app.board));
+        zigcc_toolchain.addCompileArgs(b, compile, tools.zigcc, is_asm, false, app_globals.config_flags);
+        zigcc_toolchain.addCompileArgs(b, compile, tools.zigcc, is_asm, false, &arm_dialect_flags);
         if (app_globals.production_build) compile.addArg(arm_flags.production_define);
         if (app.trust_zone) compile.addArg(arm_flags.trust_zone.define);
-        compile.addArgs(middleware_defines);
-        compile.addArgs(local_defines);
-        if (app.local.ns_memory_map) compile.addArgs(ns_memory_map_defines);
-        // A SOURCE-scope define, so it lands after every target-scope one and
-        // on these units alone: OFF_TARGET_LIBS is the only rule here that
-        // compiles one executable at two preprocessor views.
+        zigcc_toolchain.addCompileArgs(b, compile, tools.zigcc, is_asm, false, middleware_defines);
+        zigcc_toolchain.addCompileArgs(b, compile, tools.zigcc, is_asm, false, vendored_arm.definesForLibraries(app.libraries));
+        zigcc_toolchain.addCompileArgs(b, compile, tools.zigcc, is_asm, false, local_defines);
+        if (app.local.ns_memory_map) zigcc_toolchain.addCompileArgs(b, compile, tools.zigcc, is_asm, false, ns_memory_map_defines);
         if (cross_sources.isOffTargetSource(app, source)) compile.addArg(cross_sources.off_target_define);
-        compile.addArgs(armWarningFlags(b.allocator, app));
-        compile.addArgs(&arm_target_dialect_flags);
-        compile.addArgs(app_local.suppressionsFor(app.local, source));
-        if (app.trust_zone) compile.addArg(arm_flags.trust_zone.cmse);
-        // Prefixed directory args, not bare -I strings: this both spells the
-        // include flag and declares the directory as an input of the step, so
-        // editing a header actually invalidates the cached object.
-        for (include_dirs.items) |include_dir| {
-            compile.addPrefixedDirectoryArg("-I", pkg_path.lazy(b, include_dir));
-        }
-        // After every -I, and -isystem rather than -I: the vendor headers are
-        // not held to the app's -Werror bar, and putting them on the ordinary
-        // include path would fail the app's own compile on the middleware's
-        // diagnostics.
+        zigcc_toolchain.addCompileArgs(b, compile, tools.zigcc, is_asm, false, armWarningFlags(b.allocator, app));
+        zigcc_toolchain.addCompileArgs(b, compile, tools.zigcc, is_asm, false, &arm_target_dialect_flags);
+        zigcc_toolchain.addCompileArgs(b, compile, tools.zigcc, is_asm, false, app.local.compile_options);
+        zigcc_toolchain.addCompileArgs(b, compile, tools.zigcc, is_asm, false, app_local.suppressionsFor(app.local, source));
+        zigcc_toolchain.addCompileArgs(b, compile, tools.zigcc, is_asm, false, vendored_arm.compileOptionsFor(source));
+        if (app.trust_zone and !(tools.zigcc != null and is_asm)) compile.addArg(arm_flags.trust_zone.cmse);
+        for (include_dirs.items) |include_dir| compile.addPrefixedDirectoryArg("-I", pkg_path.lazy(b, include_dir));
         for (middleware_system_dirs) |include_dir| {
             compile.addArg("-isystem");
             compile.addDirectoryArg(pkg_path.lazy(b, include_dir));
@@ -705,8 +781,10 @@ pub fn addCrossAppWithExtra(
         compile.addArg("-c");
         compile.addFileArg(pkg_path.lazy(b, source));
         compile.addArg("-o");
-        const object_name = b.fmt("{s}.o", .{std.fs.path.basename(source)});
-        objects.append(b.allocator, compile.addOutputFileArg(object_name)) catch @panic("OOM");
+        objects.append(b.allocator, compile.addOutputFileArg(b.fmt("{s}.o", .{std.fs.path.basename(source)}))) catch @panic("OOM");
+    }
+    if (app.local.baked_font) {
+        objects.append(b.allocator, app_local.addLiterataLatin1Obj(b, arm_target, app_globals.configuration.zig_optimize)) catch @panic("OOM");
     }
 
     // A dual-core app's second image is built first and linked in as an
@@ -738,6 +816,7 @@ pub fn addCrossAppWithExtra(
         ),
         .extra_objects = txmModuleObjects(b, image.txm_module, tools, app_globals),
         .zig_archives = cpu1ZigArchives(b, image, app_globals),
+        .zigcc = tools.zigcc,
     }) else null;
 
     // An app that does not link in a Debug configure under EITHER build system
@@ -757,19 +836,13 @@ pub fn addCrossAppWithExtra(
         return;
     }
 
-    const link = b.addSystemCommand(&.{tools.gcc});
-    link.addArgs(&arm_cpu_flags);
-    link.addArgs(device.linkFlags(app.board));
-    link.addArgs(app_globals.config_flags);
-    link.addArgs(&arm_link_flags);
-    // The middleware's INTERFACE link options. Dropping these does not fail
-    // the link, it produces a firmware image whose kernel time base never
-    // advances (the USB-FS no-timer-tick bug), which is the sharpest reason middleware belongs in
-    // the graph as data rather than as a pile of source paths.
-    link.addArgs(middleware.appLinkOptions(b.allocator, middlewares));
-    // Before -T, where CMake puts it: the link picks its multilib and its
-    // secure-gateway handling from this flag.
-    if (app.trust_zone) link.addArg(arm_flags.trust_zone.cmse);
+    const link = zigcc_toolchain.startLink(b, tools.zigcc, tools.gcc);
+    zigcc_toolchain.addLinkArgs(link, tools.zigcc, &arm_cpu_flags);
+    zigcc_toolchain.addLinkArgs(link, tools.zigcc, device.linkFlags(app.board));
+    zigcc_toolchain.addLinkArgs(link, tools.zigcc, app_globals.config_flags);
+    zigcc_toolchain.addLinkArgs(link, tools.zigcc, &arm_link_flags);
+    zigcc_toolchain.addLinkArgs(link, tools.zigcc, middleware.appLinkOptions(b.allocator, middlewares));
+    if (app.trust_zone and tools.zigcc == null) link.addArg(arm_flags.trust_zone.cmse);
     // Both board memory maps INCLUDE ra8_app_pre_memory.ld and
     // ra8_app_pre_text.ld by bare name, and ra8_add_app() generates both into
     // the directory the link runs in. There is no such directory here, so the
@@ -785,16 +858,13 @@ pub fn addCrossAppWithExtra(
     } else {
         link.addPrefixedFileArg("-T", b.path(app.linker_script));
     }
-    const map = link.addPrefixedOutputFileArg("-Wl,--Map=", b.fmt("{s}.map", .{app.name}));
-    // The import library the Non-Secure link binds veneer names against. It
-    // is an OUTPUT of the secure link, so it is declared as one: a follow-up
-    // slice building the NS half consumes this path rather than re-deriving it.
+    const map = link.addPrefixedOutputFileArg(zigcc_toolchain.mapPrefix(tools.zigcc), b.fmt("{s}.map", .{app.name}));
     const implib: ?std.Build.LazyPath = if (app.cmse_implib) |name| blk: {
-        link.addArg(arm_flags.trust_zone.implib_flag);
-        break :blk link.addPrefixedOutputFileArg(arm_flags.trust_zone.out_implib_prefix, name);
+        zigcc_toolchain.addLinkArgs(link, tools.zigcc, &.{arm_flags.trust_zone.implib_flag});
+        break :blk link.addPrefixedOutputFileArg(zigcc_toolchain.outImplibPrefix(tools.zigcc), name);
     } else null;
     link.addArg("-o");
-    const elf = link.addOutputFileArg(b.fmt("{s}.elf", .{app.name}));
+    const raw_elf = link.addOutputFileArg(b.fmt("{s}_raw.elf", .{app.name}));
     if (cpu1_blob) |blob| link.addFileArg(blob);
     // The M85 manager's own module blob, pinned by the app script's
     // `.txm_module` section the way the CPU1 image pins its own.
@@ -813,20 +883,26 @@ pub fn addCrossAppWithExtra(
     // predecessor was an app object this never came up. A rescan only
     // resolves what is still undefined, so links that already closed pull
     // the same members as before.
-    link.addArg("-Wl,--start-group");
+    zigcc_toolchain.addLinkArgs(link, tools.zigcc, &.{"-Wl,--start-group"});
     if (extra_archive) |archive| link.addFileArg(archive);
     for (middleware_archives.items) |archive| link.addFileArg(archive);
     for (archives.items) |archive| link.addFileArg(archive);
-    link.addArg("-Wl,--end-group");
-    link.addArg("-lgcc");
+    zigcc_toolchain.addLinkArgs(link, tools.zigcc, &.{"-Wl,--end-group"});
+    if (tools.zigcc != null) {
+        zigcc_toolchain.addRuntimeLib(link, tools.zigcc, .cortex_m85);
+    } else {
+        link.addArg("-lgcc");
+    }
+    if (vendored_arm.needsMathLib(app.libraries)) zigcc_toolchain.addLinkArgs(link, tools.zigcc, &.{"-lm"});
     // After -lgcc, which is where CMake puts it: target_link_libraries() in
     // the app's own CMakeLists appends to a list that already holds -lgcc, and
     // a static archive resolved on either side of libgcc can pull a different
     // set of members.
     if (local_archive) |archive| link.addFileArg(archive);
+    const elf = zigcc_toolchain.finalizeElf(b, tools.zigcc, raw_elf, b.fmt("{s}.elf", .{app.name}));
 
-    const hex = objcopyTo(b, tools.objcopy, "ihex", elf, b.fmt("{s}.hex", .{app.name}));
-    const bin = objcopyTo(b, tools.objcopy, "binary", elf, b.fmt("{s}.bin", .{app.name}));
+    const hex = zigcc_toolchain.objcopyTo(b, tools.zigcc, tools.objcopy, "ihex", &.{}, elf, b.fmt("{s}.hex", .{app.name}));
+    const bin = zigcc_toolchain.objcopyTo(b, tools.zigcc, tools.objcopy, "binary", &.{}, elf, b.fmt("{s}.bin", .{app.name}));
     if (app.mram_length) |mram_spec| {
         if (!app.cpu1_image) {
             const budget = build_type.parseMramBytes(mram_spec) orelse
@@ -866,24 +942,15 @@ pub fn addCrossAppWithExtra(
         // (RA8FW-832), the NS image's HAL view at the IDAU alias; the option
         // is only passed to libraries that declare it, which today is ra8_hal
         // alone, so the other dependencies keep their default archives.
-        const ns_archives = b.allocator.alloc(std.Build.LazyPath, image.zig_libraries.len) catch @panic("OOM");
-        for (image.zig_libraries, 0..) |library, index| {
-            const ns_alias = index < image.zig_libraries_ns_alias.len and image.zig_libraries_ns_alias[index];
-            const dependency = if (ns_alias)
-                b.dependency(library, .{
-                    .target = arm_target,
-                    .optimize = app_globals.configuration.zig_optimize,
-                    .periph_ns_alias = true,
-                })
-            else
-                b.dependency(library, .{
-                    .target = arm_target,
-                    .optimize = app_globals.configuration.zig_optimize,
-                });
-            ns_archives[index] = dependency.artifact(library).getEmittedBin();
+        ctx.library_archives = ns_image.resolveArchives(b, image, arm_target, app_globals.configuration.zig_optimize);
+        var ns_mw_tc = cross_build.middlewareToolchain(tools, app_globals, global_defines);
+        if (image.middleware_compile_options.len != 0) {
+            var c_flags: std.ArrayList([]const u8) = .empty;
+            c_flags.appendSlice(b.allocator, ns_mw_tc.c_flags) catch @panic("OOM");
+            c_flags.appendSlice(b.allocator, image.middleware_compile_options) catch @panic("OOM");
+            ns_mw_tc.c_flags = c_flags.items;
         }
-        ctx.library_archives = ns_archives;
-        ctx.middleware_archive = middleware.add(b, ctx.middleware, cross_build.middlewareToolchain(tools, app_globals, global_defines));
+        ctx.middleware_archive = if (image.uses.len != 0) middleware.add(b, ctx.middleware, ns_mw_tc) else null;
         ctx.implib = implib;
         ctx.secure_elf = elf;
         ctx.merge_tool = ns_image.mergeTool(b);
@@ -891,109 +958,5 @@ pub fn addCrossAppWithExtra(
     }
 
     // The size report CMake prints as a post-build command.
-    const report_size = b.addSystemCommand(&.{tools.size});
-    report_size.addFileArg(elf);
-    arm_step.dependOn(&report_size.step);
-}
-
-/// The app's Zig main as one relocatable M85 object. Unwind tables off, as
-/// in ra8_core's archive: an .ARM.exidx entry names __aeabi_unwind_cpp_pr0,
-/// which the app's link does not resolve.
-fn zigMain(
-    b: *std.Build,
-    app: CrossApp,
-    root: []const u8,
-    target: std.Build.ResolvedTarget,
-    optimize: std.lang.OptimizeMode,
-) std.Build.LazyPath {
-    const module = b.createModule(.{
-        .root_source_file = b.path(b.pathJoin(&.{ app.dir, root })),
-        .target = target,
-        .optimize = optimize,
-        .unwind_tables = .none,
-    });
-    // Generated Zig and library package modules sit outside the app's src/,
-    // so they arrive by name.
-    for (app.zig_main_imports) |import| {
-        const imp_mod = if (import.dep) |dep_name|
-            b.dependency(dep_name, .{}).module(import.module.?)
-        else
-            b.createModule(.{
-                .root_source_file = b.path(import.path.?),
-                .target = target,
-                .optimize = optimize,
-                .unwind_tables = .none,
-            });
-        module.addImport(import.name, imp_mod);
-    }
-    const object = b.addObject(.{
-        .name = b.fmt("{s}_main", .{app.name}),
-        .root_module = module,
-    });
-    return object.getEmittedBin();
-}
-
-fn zigBootObject(
-    b: *std.Build,
-    app: CrossApp,
-    unit: []const u8,
-    target: std.Build.ResolvedTarget,
-    optimize: std.lang.OptimizeMode,
-) std.Build.LazyPath {
-    const module = b.createModule(.{
-        .root_source_file = b.path(unit),
-        .target = target,
-        .optimize = optimize,
-        .unwind_tables = .none,
-    });
-    const options = b.addOptions();
-    const values = cross_sources.bootOptions(app);
-    const boot = @typeInfo(cross_sources.BootOptions).@"struct";
-    inline for (boot.field_names, boot.field_types) |name, field_type| {
-        options.addOption(field_type, name, @field(values, name));
-    }
-    module.addOptions("boot_options", options);
-    const object = b.addObject(.{
-        .name = b.fmt("{s}_{s}", .{ app.name, std.fs.path.stem(unit) }),
-        .root_module = module,
-    });
-    return object.getEmittedBin();
-}
-
-fn zigNscObject(
-    b: *std.Build,
-    app: CrossApp,
-    nsc_opts: cross_sources.NscOptions,
-    target: std.Build.ResolvedTarget,
-    optimize: std.lang.OptimizeMode,
-) std.Build.LazyPath {
-    const module = b.createModule(.{
-        .root_source_file = b.path("libs/ra8_nsc/src/root.zig"),
-        .target = target,
-        .optimize = optimize,
-        .unwind_tables = .none,
-    });
-    const options = b.addOptions();
-    options.addOption(bool, "trust_zone", nsc_opts.trust_zone);
-    options.addOption(bool, "app_uart_log", nsc_opts.app_uart_log);
-    options.addOption(bool, "has_ek_ra8d2_panel", nsc_opts.has_ek_ra8d2_panel);
-    options.addOption([]const []const u8, "modules", nsc_opts.modules);
-    module.addOptions("nsc_options", options);
-    const object = b.addObject(.{
-        .name = b.fmt("{s}_ra8_nsc", .{app.name}),
-        .root_module = module,
-    });
-    return object.getEmittedBin();
-}
-
-fn objcopyTo(
-    b: *std.Build,
-    objcopy_path: []const u8,
-    format: []const u8,
-    elf: std.Build.LazyPath,
-    output_name: []const u8,
-) std.Build.LazyPath {
-    const run = b.addSystemCommand(&.{ objcopy_path, "-O", format });
-    run.addFileArg(elf);
-    return run.addOutputFileArg(output_name);
+    zigcc_toolchain.reportSize(b, tools.zigcc, tools.size, arm_step, elf);
 }

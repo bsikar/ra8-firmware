@@ -103,20 +103,28 @@ pub fn add(
     base: middleware.Toolchain,
 ) void {
     const tool = module_object.checker(b);
-    for (cores) |core| {
-        const ctx: module_object.Context = .{ .gnu = gnu, .core = core, .base = base };
-        for (probes) |probe| {
-            const name = b.fmt("txm_probe_{s}_{s}", .{ probe.name, core.suffix() });
-            const root = module_object.rootModule(b, core, probe.source);
-            const entry = module_object.object(b, ctx, name, root);
-            const elf = module_object.link(b, ctx, name, entry, probe.leave_out, null);
-            const install = b.addInstallFileWithDir(
-                elf,
-                .{ .custom = "arm" },
-                b.fmt("{s}.elf", .{name}),
-            );
-            step.dependOn(&install.step);
-            step.dependOn(check(b, tool, probe, elf));
+    for ([_]bool{ false, true }) |link_with_lld| {
+        const suffix = if (link_with_lld) "_lld" else "";
+        for (cores) |core| {
+            const ctx: module_object.Context = .{
+                .gnu = gnu,
+                .core = core,
+                .base = base,
+                .link_with_lld = link_with_lld,
+            };
+            for (probes) |probe| {
+                const name = b.fmt("txm_probe_{s}_{s}{s}", .{ probe.name, core.suffix(), suffix });
+                const root = module_object.rootModule(b, core, probe.source);
+                const entry = module_object.object(b, ctx, name, root);
+                const elf = module_object.link(b, ctx, name, entry, probe.leave_out, null);
+                const install = b.addInstallFileWithDir(
+                    elf,
+                    .{ .custom = "arm" },
+                    b.fmt("{s}.elf", .{name}),
+                );
+                step.dependOn(&install.step);
+                step.dependOn(check(b, tool, probe, elf));
+            }
         }
     }
 }

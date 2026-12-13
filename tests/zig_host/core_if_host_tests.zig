@@ -483,7 +483,7 @@ pub fn wireCoreIfHostSuites(b: *std.Build, ctx: special_tests.SpecialContext) us
             &.{ "host", "storage", "storage_special" }
         else
             &.{spec.suite};
-        if (special_tests.matchesAnySuite(ctx.suite, ctx.filter, spec.name, suites)) {
+        if (special_tests.matchesAnySuite(ctx, spec.name, suites)) {
             wanted_any = true;
             break;
         }
@@ -498,7 +498,7 @@ pub fn wireCoreIfHostSuites(b: *std.Build, ctx: special_tests.SpecialContext) us
             &.{ "host", "storage", "storage_special" }
         else
             &.{spec.suite};
-        if (!special_tests.matchesAnySuite(ctx.suite, ctx.filter, spec.name, suites)) {
+        if (!special_tests.matchesAnySuite(ctx, spec.name, suites)) {
             continue;
         }
         const c_mod = translateHeaders(b, ctx, translate_c_dep, spec, idx);

@@ -1,0 +1,7 @@
+.{
+    .name = "threadx_sdcard_demo",
+    .description = "Eclipse ThreadX SD card boot-sector dump demo for RA8D2",
+    .uses = .{"threadx"},
+    .libs = .{"ra8_board_ek_ra8d2"},
+    .threadx_heap = "SDRAM",
+}

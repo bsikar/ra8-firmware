@@ -1,0 +1,11 @@
+.{
+    .name = "ereader_cover",
+    .stack_bytes = 16384,
+    .description = "ereader_cover firmware for RA8D2",
+    .libs = .{
+        "epub",
+        "reflow",
+        "ra8_gfx",
+        "ra8_board_ek_ra8d2",
+    },
+}

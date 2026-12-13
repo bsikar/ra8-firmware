@@ -1,0 +1,7 @@
+.{
+    .name = "threadx_mpu_partition_demo",
+    .description = "Eclipse ThreadX MPU partition demo for RA8D2",
+    .uses = .{"threadx"},
+    .libs = .{"ra8_mpu"},
+    .threadx_heap = "SDRAM",
+}

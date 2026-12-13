@@ -82,8 +82,10 @@ pub const ns_image = @import("tests/zig_build_graph/ns_image.zig");
 const ns_linker_script = @import("tests/zig_build_graph/ns_linker_script.zig");
 pub const command_surface = @import("tests/zig_build_graph/command_surface.zig");
 pub const zig_archive = @import("tests/zig_build_graph/zig_archive.zig");
+pub const app_manifest = @import("tests/zig_build_graph/app_manifest.zig");
 pub const app_shapes = @import("tests/zig_build_graph/app_shapes.zig");
 pub const host_flags = @import("tests/zig_build_graph/host_flags.zig");
+pub const vendored_arm = @import("tests/zig_build_graph/vendored_arm.zig");
 pub const vendored_soup = @import("tests/zig_build_graph/vendored_soup.zig");
 pub const netxduo_host = @import("tests/zig_build_graph/netxduo_host.zig");
 pub const rust_apps = @import("tests/zig_build_graph/rust_apps.zig");
@@ -92,6 +94,11 @@ pub const gen_tools = @import("tests/zig_build_graph/gen_tools.zig");
 pub const dev_tools = @import("tests/zig_build_graph/dev_tools.zig");
 pub const ci_tools = @import("tests/zig_build_graph/ci_tools.zig");
 pub const emu_hil_tools = @import("tests/zig_build_graph/emu_hil_tools.zig");
+pub const host_tools = @import("tests/zig_build_graph/host_tools.zig");
+pub const host_tests = @import("tests/zig_build_graph/host_tests.zig");
+pub const build_checks = @import("tests/zig_build_graph/build_checks.zig");
+pub const size_gates = @import("tests/zig_build_graph/size_gates.zig");
+pub const dfu_tool = @import("tests/zig_build_graph/dfu_tool.zig");
 
 /// One member of the migrated-library slice: the Zig archive, its public C
 /// header directory, and the C suite CMake links against that archive today.
@@ -182,7 +189,14 @@ pub fn build(b: *std.Build) void {
     );
     const app_filter = b.option([]const u8, "app", "Build only the named firmware app in arm/rust-arm");
     const suite_filter = b.option([]const u8, "suite", "Run only the named C host suite in test-c");
-    const production_build = b.option(bool, "production-build", "Arm ship-only guards (-DRA8_PRODUCTION_BUILD) and require RelWithDebInfo or Release") orelse false;
+    const tool_filter = b.option([]const u8, "tool", "Build and test only the named host app or tool in tools");
+    const shard_filter = b.option([]const u8, "shard", "Deterministic 1-based shard <k>/<n> for test-c and host-tests");
+    const changed_filter = b.option([]const u8, "changed", "Comma-separated changed paths for affected host-tests selection");
+    const use_ccache = b.option(bool, "ccache", "Use ccache as compiler launcher for cross builds when available (default: true)") orelse true;
+    const mcdc_build = b.option(bool, "mcdc", "MC/DC instrumentation active; disables ccache launcher per cmake/ccache.cmake") orelse false;
+    const production_build = (b.option(bool, "production", "Alias for -Dproduction-build (-DRA8_PRODUCTION_BUILD)") orelse false) or (b.option(bool, "production-build", "Arm ship-only guards (-DRA8_PRODUCTION_BUILD) and require RelWithDebInfo or Release") orelse false);
+    const toolchain = b.option(cross_image.zigcc_toolchain.Toolchain, "toolchain", "ARM C/C++/linker toolchain: gcc (default) or zigcc") orelse .gcc;
+    const zigcc_opt = b.option(cross_image.zigcc_toolchain.OptOverride, "zigcc-opt", "Optimization override for zigcc toolchain: default (Release=-Os, Debug/RelWithDebInfo=-Oz), og, os, oz") orelse .default;
     if (build_type.validateProductionBuild(production_build, selected)) |reason| std.debug.panic("{s}", .{reason});
     arm = build_type.globalsWithProduction(b.allocator, selected, cross_image.base(), production_build);
 
@@ -252,11 +266,15 @@ pub fn build(b: *std.Build) void {
         .root_source_file = b.path("examples/ek_ra8d2/hw_validated/hil/dfu_bootloader/CMakeLists.txt"),
     });
 
+    app_manifest.addTests(b, zig_test_step, graph_test_module);
     const graph_tests = b.addTest(.{ .root_module = graph_test_module });
     zig_test_step.dependOn(&b.addRunArtifact(graph_tests).step);
     dev_tools.addTests(b, zig_test_step, optimize);
     ci_tools.addTests(b, zig_test_step, optimize);
     emu_hil_tools.addTests(b, zig_test_step, optimize);
+    vendored_soup.addParityTests(b, zig_test_step, graph_test_module.import_table.get("build_graph").?);
+
+    cross_build.addSoupParityTests(b, zig_test_step, graph_test_module.import_table.get("build_graph").?);
 
     // The ra8app setup example (apps/board/threadx_modules/ra8app_setup_hello),
     // so the pack, sign, verify and gate walkthrough runs under `zig build
@@ -335,10 +353,11 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     }).artifact("jof").getEmittedIncludeTree();
 
+    const slice_shard = host_tests.ShardSelector.init(shard_filter);
     var matched_suite = false;
-    for (slice) |member| {
+    for (slice, 0..) |member, slice_pos| {
         const suite_stem = std.fs.path.stem(member.c_suite_path);
-        const include_c_suite = if (suite_filter) |wanted| std.mem.eql(u8, wanted, suite_stem) else true;
+        const include_c_suite = (if (suite_filter) |wanted| std.mem.eql(u8, wanted, suite_stem) else true) and slice_shard.includes(slice_pos);
         if (suite_filter != null and include_c_suite) matched_suite = true;
         const dependency = if (std.mem.eql(u8, member.dependency_name, "ra8_epd_cal"))
             b.dependency(member.dependency_name, .{
@@ -431,7 +450,7 @@ pub fn build(b: *std.Build) void {
         c_test_step.dependOn(&b.addFail(b.fmt("ra8: -Dsuite={s} is not in the C host suite table", .{suite_filter.?})).step);
     }
 
-    const soup_step = b.step("test-soup", "Compile the vendored third-party C (xz-embedded) and run its C suite");
+    const soup_step = b.step("test-soup", "Compile vendored third-party SOUP (xz-embedded, libwebp, miniz, stb, litehtml+gumbo) and run their suites");
     vendored_soup.addSuite(b, soup_step, target, optimize);
     test_step.dependOn(soup_step);
 
@@ -439,12 +458,20 @@ pub fn build(b: *std.Build) void {
     netxduo_host.add(b, netxduo_host_step, target, optimize);
     test_step.dependOn(netxduo_host_step);
 
-    const arm_step = b.step("arm", b.fmt("Cross-build {d} example apps for RA8D2 and RA8P1 (Cortex-M85)", .{cross_apps.len}));
-    cross_image.addCrossBuild(b, arm_step, arm, app_filter);
+    const tools_step = b.step("tools", host_tools.step_description);
+    host_tools.add(b, tools_step, tool_filter);
+
+    const all_apps = cross_sources.allCrossApps(b);
+    const arm_step = b.step("arm", b.fmt("Cross-build {d} example apps for RA8D2 and RA8P1 (Cortex-M85)", .{all_apps.len}));
+    cross_image.addCrossBuildWithOptionsAndToolchain(b, arm_step, arm, app_filter, use_ccache, mcdc_build, toolchain, zigcc_opt);
+
+    const host_tests_step = b.step("host-tests", host_tests.step_description);
+    host_tests.add(b, host_tests_step, shard_filter, changed_filter);
+
 
     const rust_lib_dir = b.option([]const u8, "rust-lib-dir", "Directory containing prebuilt Rust static archives for rust-arm (defaults to invoking cargo)");
     const rust_arm_step = b.step("rust-arm", rust_apps.step_description);
-    rust_apps.addRustCrossBuild(b, rust_arm_step, arm, rust_lib_dir, app_filter);
+    rust_apps.addRustCrossBuild(b, rust_arm_step, arm, rust_lib_dir, app_filter, toolchain, zigcc_opt);
 
     const threadx_m33_step = b.step("threadx-m33", cpu1_threadx.step_description);
     cross_image.addThreadxM33(b, threadx_m33_step, arm);
@@ -503,8 +530,16 @@ pub fn build(b: *std.Build) void {
     const gen_tool_step = b.step("gen-tool", gen_tools.tool_step_description);
     const gen_check_step = b.step("gen-check", gen_tools.check_step_description);
     gen_tools.add(b, gen_tool_step, gen_check_step, zig_test_step, target, optimize);
+    const emit_app_zon = b.option(bool, "emit-app-zon", "Emit app.zon manifests for all CMakeLists apps under zig-out/app_zon/") orelse false;
+    const checks_step = b.step("checks", build_checks.step_description);
+    build_checks.add(b, checks_step, zig_test_step, target, optimize);
+    const su_step = b.step("stack-usage", size_gates.stack_usage_desc);
+    const sz_step = b.step("app-sizes", size_gates.app_sizes_desc);
+    size_gates.add(b, su_step, sz_step, zig_test_step, target, optimize);
+    const dfu_step = b.step("dfu-tool", dfu_tool.step_description);
+    dfu_tool.add(b, dfu_step, zig_test_step, target, optimize);
     const shapes_step = b.step("shapes", app_shapes.step_description);
-    const shape_summary = app_shapes.add(b, shapes_step, test_step);
+    const shape_summary = app_shapes.add(b, shapes_step, test_step, emit_app_zon);
 
     const parity_step = b.step("parity", "Print the slice manifest the CMake parity check reads");
     for (slice) |member| {
@@ -520,7 +555,7 @@ pub fn build(b: *std.Build) void {
     // parity check compares against a real CMake configure of the same app,
     // and it is what makes a second app worth having here -- two apps with
     // different counts prove the source rules are rules.
-    for (cross_apps) |app| {
+    for (all_apps) |app| {
         const print_app = b.addSystemCommand(&.{ "printf", "%s\t%s\t%s\n" });
         print_app.addArg(app.name);
         print_app.addArg(app.linker_script);
@@ -786,7 +821,8 @@ fn compileDbEntries(b: *std.Build) []const compile_db.Entry {
     // rather than failing the step, the same skip the `arm` step takes; the
     // count on `zig build parity` is what shows which of the two you got.
     if (findArmTools(b)) |tools| {
-        for (cross_apps) |app| {
+        const ns_memory_map_defines = ns_linker_script.memoryMapDefines(b);
+        for (cross_sources.allCrossApps(b)) |app| {
             const app_globals = build_type.globalsForTarget(b.allocator, arm, app.min_build_type, cross_image.base());
             const global_defines = arm_flags.globalDefines(app_globals.production_build);
             const middlewares = middleware.resolve(b.allocator, app.uses);
@@ -795,17 +831,19 @@ fn compileDbEntries(b: *std.Build) []const compile_db.Entry {
             // compiler had. Get this wrong and clang-tidy parses the app
             // against a different tx_api.h than the build does.
             var app_flags: std.ArrayList([]const u8) = .empty;
-            app_flags.appendSlice(b.allocator, &arm_cpu_flags) catch @panic("OOM");
+            app_flags.appendSlice(b.allocator, device.cpuFlags(app.board)) catch @panic("OOM");
             app_flags.appendSlice(b.allocator, device.compileFlags(app.board)) catch @panic("OOM");
             app_flags.appendSlice(b.allocator, app_globals.config_flags) catch @panic("OOM");
             app_flags.appendSlice(b.allocator, &arm_dialect_flags) catch @panic("OOM");
             if (app_globals.production_build) app_flags.append(b.allocator, arm_flags.production_define) catch @panic("OOM");
             if (app.trust_zone) app_flags.append(b.allocator, arm_flags.trust_zone.define) catch @panic("OOM");
             app_flags.appendSlice(b.allocator, middleware.appDefines(b.allocator, middlewares)) catch @panic("OOM");
+            app_flags.appendSlice(b.allocator, vendored_arm.definesForLibraries(app.libraries)) catch @panic("OOM");
             // Same reason for the app's own CMakeLists: its vendored
             // library's PUBLIC defines and its own PRIVATE ones are part of
             // the preprocessor view the compiler had.
             app_flags.appendSlice(b.allocator, app_local.appDefines(b.allocator, app.local)) catch @panic("OOM");
+            if (app.local.ns_memory_map) app_flags.appendSlice(b.allocator, ns_memory_map_defines) catch @panic("OOM");
             // Where a source-scope define belongs: after every target-scope
             // one. The off-target rows are the same vector with it spliced in
             // here, so an analysis gate reading this database preprocesses
@@ -816,6 +854,7 @@ fn compileDbEntries(b: *std.Build) []const compile_db.Entry {
             // build would hand clang-tidy a different bar than the compiler had.
             app_flags.appendSlice(b.allocator, armWarningFlags(b.allocator, app)) catch @panic("OOM");
             app_flags.appendSlice(b.allocator, &arm_target_dialect_flags) catch @panic("OOM");
+            app_flags.appendSlice(b.allocator, app.local.compile_options) catch @panic("OOM");
             if (app.trust_zone) app_flags.append(b.allocator, arm_flags.trust_zone.cmse) catch @panic("OOM");
             var include_dirs: std.ArrayList([]const u8) = .empty;
             include_dirs.appendSlice(b.allocator, cross_sources.crossIncludeDirs(b, app)) catch @panic("OOM");
@@ -836,7 +875,7 @@ fn compileDbEntries(b: *std.Build) []const compile_db.Entry {
                 candidates.append(b.allocator, .{
                     .file = source,
                     .driver = tools.gcc,
-                    .flags = app_local.flagsForSource(b.allocator, app.local, source, base_flags),
+                    .flags = vendored_arm.flagsForRow(b.allocator, source, app_local.flagsForSource(b.allocator, app.local, source, base_flags)),
                     .include_dirs = include_dirs.items,
                     .system_include_dirs = system_dirs.items,
                     .object = b.fmt("arm/{s}/{s}.o", .{ app.name, std.fs.path.basename(source) }),

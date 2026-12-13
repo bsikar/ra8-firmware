@@ -1,0 +1,17 @@
+.{
+    .name = "ereader_manga",
+    .stack_bytes = 32768,
+    .description = "Manga reader: baked PNG to JOF tile atlas, pan/zoom over ra8_tile_cache",
+    .libs = .{
+        "ra8_translate",
+        "ra8_ui",
+        "ra8_widget",
+        "ra8_box",
+        "ra8_gfx",
+        "ra8_display_pal",
+        "jof",
+        "ra8_mem",
+        "ra8_io_bus",
+        "miniz",
+    },
+}

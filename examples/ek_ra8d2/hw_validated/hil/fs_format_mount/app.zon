@@ -1,0 +1,9 @@
+.{
+    .name = "fs_format_mount",
+    .description = "Format + mount + file-ops HIL demo across FAT12/16/32",
+    .libs = .{
+        "ra8_fs",
+        "ra8_sdmmc_spi",
+        "ra8_board_ek_ra8d2",
+    },
+}

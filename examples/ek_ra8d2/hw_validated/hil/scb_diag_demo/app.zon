@@ -1,0 +1,6 @@
+.{
+    .name = "scb_diag_demo",
+    .stack_bytes = 2048,
+    .description = "scb_diag_demo firmware for RA8D2",
+    .libs = .{"ra8_board_ek_ra8d2"},
+}

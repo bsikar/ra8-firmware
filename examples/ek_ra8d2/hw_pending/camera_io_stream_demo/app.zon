@@ -1,0 +1,14 @@
+.{
+    .name = "camera_io_stream_demo",
+    .stack_bytes = 4096,
+    .description = "ra8_camera_io: encoded frame -> ra8_io_stream sink, self-checked",
+    .libs = .{
+        "ra8_camera_io",
+        "ra8_camera",
+        "ra8_io",
+        "ra8_fs",
+        "ra8_sdmmc_spi",
+        "ra8_usb_pal",
+        "ra8_board_ek_ra8d2",
+    },
+}

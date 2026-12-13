@@ -6,6 +6,7 @@
 //! these after the M85 TXM apps so the positional picks stay put.
 
 const CrossApp = @import("app_table.zig").CrossApp;
+const app_local_mod = @import("app_local.zig");
 
 pub const apps = [_]CrossApp{
     .{
@@ -64,40 +65,12 @@ pub const apps = [_]CrossApp{
                 "libs/ra8_psa_crypto/inc",
                 "libs/ra8_dfu/inc",
             },
-            .vendored = .{
-                .name = "tfpsa_dfu",
-                .source_dirs = &.{
-                    "pkg:tf_psa_crypto/core",
-                    "pkg:tf_psa_crypto/drivers/builtin/src",
-                    "pkg:tf_psa_crypto/drivers/p256-m",
-                    "pkg:tf_psa_crypto/drivers/p256-m/p256-m",
-                    "pkg:tf_psa_crypto/platform",
-                    "pkg:tf_psa_crypto/utilities",
-                    "pkg:tf_psa_crypto/extras",
-                },
-                .system_include_dirs = &.{
-                    "examples/ek_ra8d2/hw_validated/hil/dfu_bootloader/inc",
-                    "pkg:tf_psa_crypto/include",
-                    "pkg:tf_psa_crypto/drivers/builtin/include",
-                    "pkg:tf_psa_crypto/drivers/p256-m",
-                    "pkg:tf_psa_crypto/drivers/p256-m/p256-m",
-                    "pkg:tf_psa_crypto/core",
-                    "pkg:tf_psa_crypto/dispatch",
-                    "pkg:tf_psa_crypto/drivers/builtin/src",
-                    "pkg:tf_psa_crypto/platform",
-                    "pkg:tf_psa_crypto/utilities",
-                    "pkg:tf_psa_crypto/extras",
-                    "pkg:mbedtls/include",
-                    "port/mbedtls/inc",
-                },
-                .defines = &.{
-                    "-DMBEDTLS_CONFIG_FILE=\"mbedtls_config.h\"",
-                    "-DTF_PSA_CRYPTO_CONFIG_FILE=\"tf_psa_crypto_config_dfu.h\"",
-                    "-DMBEDTLS_PLATFORM_MEMORY",
-                    "-DMBEDTLS_MEMORY_BUFFER_ALLOC_C",
-                },
-                .compile_options = &.{"-fno-strict-aliasing"},
-            },
+            .vendored = app_local_mod.tfPsaCryptoLibrary(
+                "tfpsa_dfu",
+                "tf_psa_crypto_config_dfu.h",
+                &.{"examples/ek_ra8d2/hw_validated/hil/dfu_bootloader/inc"},
+                true,
+            ),
         },
     },
     .{
@@ -313,60 +286,6 @@ pub const apps = [_]CrossApp{
         .threadx_heap = "SDRAM",
     },
     .{
-        // USBX-on-ThreadX DFU self-test image placing ra8_flash.c in SRAM_TEXT.
-        .name = "dfu_selftest_boot",
-        .dir = "examples/ek_ra8d2/hw_validated/hil/dfu_selftest_boot",
-        .board = "libs/ra8_board_ek_ra8d2",
-        .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
-        .libraries = &.{ "ra8_dfu_device", "ra8_dfu", "ra8_rot", "ra8_psa_crypto", "ra8_board_ek_ra8d2" },
-        .zig_libraries = &.{},
-        .zig_main = "src/main.zig",
-        .stack_bytes = 4000,
-        .uses = &.{ "threadx", "usbx" },
-        .threadx_heap = "SDRAM",
-        .sram_text = &.{"ra8_flash.c"},
-        .local = .{
-            .include_dirs = &.{
-                "libs/ra8_psa_crypto/inc",
-                "libs/ra8_dfu/inc",
-            },
-            .vendored = .{
-                .name = "tfpsa_dfu_selftest",
-                .source_dirs = &.{
-                    "pkg:tf_psa_crypto/core",
-                    "pkg:tf_psa_crypto/drivers/builtin/src",
-                    "pkg:tf_psa_crypto/drivers/p256-m",
-                    "pkg:tf_psa_crypto/drivers/p256-m/p256-m",
-                    "pkg:tf_psa_crypto/platform",
-                    "pkg:tf_psa_crypto/utilities",
-                    "pkg:tf_psa_crypto/extras",
-                },
-                .system_include_dirs = &.{
-                    "examples/ek_ra8d2/hw_validated/hil/dfu_bootloader/inc",
-                    "pkg:tf_psa_crypto/include",
-                    "pkg:tf_psa_crypto/drivers/builtin/include",
-                    "pkg:tf_psa_crypto/drivers/p256-m",
-                    "pkg:tf_psa_crypto/drivers/p256-m/p256-m",
-                    "pkg:tf_psa_crypto/core",
-                    "pkg:tf_psa_crypto/dispatch",
-                    "pkg:tf_psa_crypto/drivers/builtin/src",
-                    "pkg:tf_psa_crypto/platform",
-                    "pkg:tf_psa_crypto/utilities",
-                    "pkg:tf_psa_crypto/extras",
-                    "pkg:mbedtls/include",
-                    "port/mbedtls/inc",
-                },
-                .defines = &.{
-                    "-DMBEDTLS_CONFIG_FILE=\"mbedtls_config.h\"",
-                    "-DTF_PSA_CRYPTO_CONFIG_FILE=\"tf_psa_crypto_config_dfu.h\"",
-                    "-DMBEDTLS_PLATFORM_MEMORY",
-                    "-DMBEDTLS_MEMORY_BUFFER_ALLOC_C",
-                },
-                .compile_options = &.{"-fno-strict-aliasing"},
-            },
-        },
-    },
-    .{
         // ESP32-C6 esp-hosted RPC round-trip over SPI and ThreadX.
         .name = "c6_fw_version",
         .dir = "examples/ek_ra8d2/hw_validated/c6/c6_fw_version",
@@ -463,5 +382,35 @@ pub const apps = [_]CrossApp{
         .stack_bytes = 3072,
         .uses = &.{"tflite_micro"},
         .zig_main = "src/main.zig",
+    },
+    .{
+        .name = "webp_decode_demo",
+        .dir = "examples/ek_ra8d2/hw_pending/webp_decode_demo",
+        .board = "libs/ra8_board_ek_ra8d2",
+        .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
+        .libraries = &.{ "webp", "ra8_board_ek_ra8d2" },
+        .zig_libraries = &.{},
+        .stack_bytes = 4096,
+        .uses = &.{},
+    },
+    .{
+        .name = "ereader_rabook",
+        .dir = "examples/ek_ra8d2/hw_validated/hil/ereader_rabook",
+        .board = "libs/ra8_board_ek_ra8d2",
+        .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
+        .libraries = &.{ "ra8_gfx", "reflow", "book", "ra8_board_ek_ra8d2" },
+        .zig_libraries = &.{},
+        .stack_bytes = 16384,
+        .uses = &.{},
+    },
+    .{
+        .name = "compress_demo",
+        .dir = "examples/ek_ra8d2/hil_needs_revalidation/compress_demo",
+        .board = "libs/ra8_board_ek_ra8d2",
+        .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
+        .libraries = &.{ "ra8_io", "compress", "miniz", "ra8_fs", "ra8_sdmmc_spi", "ra8_usb_pal" },
+        .zig_libraries = &.{},
+        .stack_bytes = 4096,
+        .uses = &.{},
     },
 };

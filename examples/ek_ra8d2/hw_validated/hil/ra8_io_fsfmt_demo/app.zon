@@ -1,0 +1,11 @@
+.{
+    .name = "ra8_io_fsfmt_demo",
+    .stack_bytes = 4096,
+    .description = "ra8_io filesystem-format registry: probe built-in FAT + a foreign-format seam",
+    .libs = .{
+        "ra8_io",
+        "ra8_fs",
+        "ra8_sdmmc_spi",
+        "ra8_usb_pal",
+    },
+}

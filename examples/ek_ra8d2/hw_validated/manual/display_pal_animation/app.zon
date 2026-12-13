@@ -1,0 +1,5 @@
+.{
+    .name = "display_pal_animation",
+    .description = "Two-layer GLCDC demo firmware for RA8D2",
+    .libs = .{"ra8_display_pal"},
+}

@@ -50,12 +50,22 @@ run app="ereader_ui" build_type="RelWithDebInfo":
     "{{ just_executable() }}" apps::emulator::build_emu
     app_name="$(python3 scripts/dev/ra8_apps.py name "{{ app }}")"
 
+    resolve_emu_elf() {
+        local app_dir="$1" name="$2"
+        if [ -f "zig-out/arm/${name}.elf" ]; then
+            printf '%s\n' "zig-out/arm/${name}.elf"
+        else
+            printf '%s\n' "${app_dir}/build/${name}.elf"
+        fi
+    }
     if [ "$app_name" = "ra8d2-ereader" ]; then
         dir="apps/board/stand_alone/ereader"
-        build_dir="$dir/build-emu"
-        cmake -S "$dir" -B "$build_dir" -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-ra8d2.cmake -DCMAKE_BUILD_TYPE="{{ build_type }}" -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
-        cmake --build "$build_dir" -j
-        tools/ra8_emulator/zig-out/bin/ra8_emulator "$build_dir/ra8d2-ereader.elf" --ns "$build_dir/ra8d2-ereader_ns.elf"
+        "{{ just_executable() }}" apps::build ra8d2-ereader "{{ build_type }}"
+        elf="$(resolve_emu_elf "$dir" "ra8d2-ereader")"
+        extra_args=()
+        [ -f "${elf%.elf}_ns.elf" ] && extra_args+=(--ns "${elf%.elf}_ns.elf")
+        [ -f "${elf%.elf}_cpu1.elf" ] && extra_args+=(--cpu1 "${elf%.elf}_cpu1.elf")
+        tools/ra8_emulator/zig-out/bin/ra8_emulator "$elf" ${extra_args[@]+"${extra_args[@]}"}
     elif [ "$app_name" = "dualcore_mailbox" ]; then
         dir="$(python3 scripts/dev/ra8_apps.py dir dualcore_mailbox)"
         "{{ just_executable() }}" apps::build dualcore_mailbox Debug

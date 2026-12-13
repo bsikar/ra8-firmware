@@ -32,7 +32,13 @@ default:
     @echo "  just tests::tools          Desktop Developer Tools and Codecs"
 
 build:
-    bash tests/build_tests.sh
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if grep -q 'b\.step("host-tests"' build.zig; then
+        "${RA8_ZIG:-zig}" build host-tests
+    else
+        bash tests/build_tests.sh
+    fi
 
 # Run the root Zig build-graph test suites
 zig:
@@ -44,6 +50,8 @@ clean:
 # Run CI configuration, affected-test, and HIL harness self-tests
 ci_scripts:
     python3 ci/test_ci_config.py
+    python3 scripts/checks/check_elf_parity.py --selftest
+    python3 scripts/checks/check_cmake_freeze.py --selftest
     python3 scripts/hil/hil_lane_guard.py validate
     python3 scripts/hil/test_hil_lane_guard.py
     python3 scripts/ci/test_main_build_partition.py
@@ -79,8 +87,7 @@ net:
 
 # Build and run alphabet_soup unit tests
 alphabet_soup:
-    bash scripts/builders/host_cmake.sh apps/host/alphabet_soup apps/host/alphabet_soup/build
-    ctest --test-dir apps/host/alphabet_soup/build --output-on-failure
+    (cd apps/host/alphabet_soup && "${RA8_ZIG:-zig}" build test)
 
 shared:
     bash scripts/builders/list_tests.sh shared

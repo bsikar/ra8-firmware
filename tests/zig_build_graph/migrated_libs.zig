@@ -7,25 +7,14 @@
 //! `cmake/ra8_app/sources.cmake` holds the whole rule, and it runs over every
 //! `LIBS` entry:
 //!
-//!     if(EXISTS "${_ra8_lib_path}/build.zig")
+//!     file(GLOB_RECURSE _ra8_lib_zig_srcs CONFIGURE_DEPENDS "${_ra8_lib_path}/src/*.zig")
+//!     if(EXISTS "${_ra8_lib_path}/build.zig" AND _ra8_lib_zig_srcs)
 //!       list(APPEND _ra8_lib_zig "${_ra8_lib}|${_ra8_lib_path}")
 //!
-//! A `build.zig` alone is the test. The rule once also required the primary
-//! `src/<lib>.c` to be gone, on the theory that a library mid-port keeps a
-//! complete C implementation for ARM. Ports do not work that way: each slice
-//! deletes the C it replaces, so the C that remains calls into Zig.
-//! `ra8_c6link` kept `src/ra8_c6link.c` while its `priv_c6link_*` helpers and
-//! handle lifecycle moved to Zig, and that second clause left every app naming
-//! it without them at link.
-//!
-//! The Zig graph had the OUTPUT of this rule hand-written into
-//! `app_table.zig`'s `zig_libraries` instead of the rule itself: eleven of the
-//! twelve apps carried an empty list and the twelfth carried one name. Applying
-//! the rule to the libraries the table already names turns up six that qualify,
-//! so five archives were missing from the link and nothing could notice,
-//! because a hand-kept copy of a derived set cannot drift loudly. Deriving it
-//! here means a library joins the link by gaining a `build.zig`, exactly as it
-//! does under CMake, with no second edit in this graph.
+//! Pure-C libraries whose `build.zig` exists only for host unit tests or C
+//! header smoke checks (`comic`, `rabook_compile`, `rabook_import`) have no
+//! `src/*.zig` sources, so CMake compiles their `src/*.c` directly into the
+//! app instead of linking a Zig archive.
 //!
 //! `zig_libraries` stays as the explicit escape hatch for a library this rule
 //! cannot see; it is unioned with what this returns.
@@ -49,9 +38,29 @@ pub fn pathFor(b: *std.Build, name: []const u8) ?[]const u8 {
     return null;
 }
 
-/// The rule itself: a `build.zig` present.
+fn dirHasZigSources(b: *std.Build, rel: []const u8) bool {
+    var dir = src_tree.openDir(b, rel) catch return false;
+    defer dir.close(b.graph.io);
+
+    var it = dir.iterate();
+    while (it.next(b.graph.io) catch return false) |entry| {
+        switch (entry.kind) {
+            .file => if (std.mem.endsWith(u8, entry.name, ".zig")) return true,
+            .directory => {
+                const sub = b.fmt("{s}/{s}", .{ rel, entry.name });
+                if (dirHasZigSources(b, sub)) return true;
+            },
+            else => {},
+        }
+    }
+    return false;
+}
+
+/// The rule itself: `build.zig` present alongside at least one `src/**/*.zig`.
 pub fn contributesArchive(b: *std.Build, name: []const u8) bool {
     const path = pathFor(b, name) orelse return false;
     const build_file = b.fmt("{s}/build.zig", .{path});
-    return src_tree.exists(b, build_file);
+    if (!src_tree.exists(b, build_file)) return false;
+    const src_dir = b.fmt("{s}/src", .{path});
+    return dirHasZigSources(b, src_dir);
 }

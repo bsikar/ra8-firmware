@@ -44,6 +44,7 @@
 //! the gate that reads it lives.
 
 const std = @import("std");
+const app_manifest = @import("app_manifest.zig");
 const src_tree = @import("src_tree.zig");
 
 /// The committed ledger, repo-relative. `zig build shapes` diffs the tree
@@ -223,6 +224,7 @@ pub const Row = struct {
     listfile: []const u8,
     shape: Shape,
     stack_bytes: u32 = default_stack_bytes,
+    manifest: ?app_manifest.Manifest = null,
 };
 
 /// One declaration that did not parse, and why. A refusal is data, not a
@@ -372,7 +374,17 @@ pub fn parseBlock(allocator: std.mem.Allocator, listfile: []const u8, body: []co
     var app_name: ?[]const u8 = null;
     var board: ?[]const u8 = null;
     var stack_text: ?[]const u8 = null;
+    var description: []const u8 = "";
+    var threadx_heap_val: ?[]const u8 = null;
+    var mram_length_val: ?[]const u8 = null;
+    var boot_profile_val: ?[]const u8 = null;
     var uses: std.ArrayList([]const u8) = .empty;
+    var libs: std.ArrayList([]const u8) = .empty;
+    var off_target_libs: std.ArrayList([]const u8) = .empty;
+    var nsc_srcs: std.ArrayList([]const u8) = .empty;
+    var extra_srcs: std.ArrayList([]const u8) = .empty;
+    var aux_srcs: std.ArrayList([]const u8) = .empty;
+    var sram_text: std.ArrayList([]const u8) = .empty;
     var shape = Shape{};
     var current: ?Keyword = null;
     // A one-value keyword's value is whatever token follows it, even when that
@@ -424,16 +436,42 @@ pub fn parseBlock(allocator: std.mem.Allocator, listfile: []const u8, body: []co
             .name => app_name = app_name orelse token.text,
             .board => board = board orelse token.text,
             .stack_bytes => stack_text = stack_text orelse token.text,
+            .description => description = token.text,
             .uses => try uses.append(allocator, token.text),
-            .nsc_srcs => shape.nsc_srcs = true,
-            .extra_srcs => shape.extra_srcs = true,
-            .aux_srcs => shape.aux_srcs = true,
-            .sram_text => shape.sram_text = true,
-            .off_target_libs => shape.off_target_libs = true,
-            .threadx_heap => shape.threadx_heap = true,
-            .mram_length => shape.mram_length = true,
-            .boot_profile => shape.boot_profile = true,
-            .description, .libs => {},
+            .libs => try libs.append(allocator, token.text),
+            .nsc_srcs => {
+                shape.nsc_srcs = true;
+                try nsc_srcs.append(allocator, token.text);
+            },
+            .extra_srcs => {
+                shape.extra_srcs = true;
+                const clean = if (std.mem.startsWith(u8, token.text, "${_d}/")) token.text["${_d}/".len..] else token.text;
+                try extra_srcs.append(allocator, clean);
+            },
+            .aux_srcs => {
+                shape.aux_srcs = true;
+                try aux_srcs.append(allocator, token.text);
+            },
+            .sram_text => {
+                shape.sram_text = true;
+                try sram_text.append(allocator, token.text);
+            },
+            .off_target_libs => {
+                shape.off_target_libs = true;
+                try off_target_libs.append(allocator, token.text);
+            },
+            .threadx_heap => {
+                shape.threadx_heap = true;
+                threadx_heap_val = threadx_heap_val orelse token.text;
+            },
+            .mram_length => {
+                shape.mram_length = true;
+                mram_length_val = mram_length_val orelse token.text;
+            },
+            .boot_profile => {
+                shape.boot_profile = true;
+                boot_profile_val = boot_profile_val orelse token.text;
+            },
             .no_nsc, .cpu1_image, .ns_inline_image => unreachable,
         }
     }
@@ -456,6 +494,25 @@ pub fn parseBlock(allocator: std.mem.Allocator, listfile: []const u8, body: []co
         .listfile = listfile,
         .shape = shape,
         .stack_bytes = stack,
+        .manifest = .{
+            .name = resolved_name,
+            .board = shape.board,
+            .stack_bytes = stack,
+            .description = description,
+            .uses = try uses.toOwnedSlice(allocator),
+            .libs = try libs.toOwnedSlice(allocator),
+            .off_target_libs = try off_target_libs.toOwnedSlice(allocator),
+            .threadx_heap = threadx_heap_val,
+            .mram_length = mram_length_val,
+            .boot_profile = boot_profile_val,
+            .no_nsc = shape.no_nsc,
+            .nsc_srcs = try nsc_srcs.toOwnedSlice(allocator),
+            .extra_srcs = try extra_srcs.toOwnedSlice(allocator),
+            .aux_srcs = try aux_srcs.toOwnedSlice(allocator),
+            .sram_text = try sram_text.toOwnedSlice(allocator),
+            .cpu1_image = shape.cpu1_image,
+            .ns_inline_image = shape.ns_inline_image,
+        },
     } };
 }
 
@@ -784,7 +841,7 @@ pub const step_description = "Hold the committed app-shape ledger to the tree's 
 /// regenerated copy, and diff it against the committed file. `test_step`
 /// gains it, so an ordinary test run fails on a tree the committed ledger no
 /// longer describes.
-pub fn add(b: *std.Build, step: *std.Build.Step, test_step: *std.Build.Step) Summary {
+pub fn add(b: *std.Build, step: *std.Build.Step, test_step: *std.Build.Step, emit_app_zon: bool) Summary {
     const entries = collect(b);
     const text = renderLedger(b.allocator, entries) catch @panic("OOM");
     const files = b.addWriteFiles();
@@ -796,6 +853,35 @@ pub fn add(b: *std.Build, step: *std.Build.Step, test_step: *std.Build.Step) Sum
     ledger_diff.addFileArg(generated);
     ledger_diff.step.dependOn(&install.step);
     step.dependOn(&ledger_diff.step);
+
+    // Emit app.zon for every declaration (installed when `-Demit-app-zon=true`)
+    // and check every checked-in app.zon against its CMakeLists.txt for drift.
+    const zon_files = b.addWriteFiles();
+    const discovered = app_manifest.discover(b);
+    for (entries) |entry| {
+        const row = switch (entry) {
+            .row => |r| r,
+            .refusal => continue,
+        };
+        const app_dir = std.fs.path.dirname(row.listfile) orelse continue;
+        const m = row.manifest orelse continue;
+        if (emit_app_zon) {
+            const zon_text = app_manifest.renderZon(b.allocator, m) catch @panic("OOM");
+            const out_rel = b.fmt("{s}/app.zon", .{app_dir});
+            const gen_zon = zon_files.add(out_rel, zon_text);
+            const inst_zon = b.addInstallFileWithDir(gen_zon, .{ .custom = "app_zon" }, out_rel);
+            step.dependOn(&inst_zon.step);
+        }
+        for (discovered) |disc| {
+            if (!std.mem.eql(u8, disc.dir, app_dir)) continue;
+            if (app_manifest.findDriftField(disc.manifest, m)) |field| {
+                step.dependOn(&b.addFail(b.fmt(
+                    "ra8: {s}/app.zon drifted from {s} on field '{s}'",
+                    .{ app_dir, row.listfile, field },
+                )).step);
+            }
+        }
+    }
     test_step.dependOn(step);
 
     const kinds = distinctShapes(b.allocator, entries) catch @panic("OOM");

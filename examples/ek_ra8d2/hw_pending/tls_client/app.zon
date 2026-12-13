@@ -1,0 +1,17 @@
+.{
+    .name = "tls_client",
+    .stack_bytes = 4096,
+    .description = "TLS client over ra8_tls + ra8_net_pal (NetX Duo transport) for RA8D2",
+    .uses = .{
+        "threadx",
+        "netxduo",
+        "mbedtls",
+    },
+    .libs = .{"ra8_tls"},
+    .threadx_heap = "SDRAM",
+    .local = .{
+        .defines = .{
+            "-DMBEDTLS_PLATFORM_MEMORY",
+        },
+    },
+}

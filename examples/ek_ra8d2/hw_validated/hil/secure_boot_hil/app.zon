@@ -1,0 +1,52 @@
+.{
+    .name = "secure_boot_hil",
+    .stack_bytes = 32768,
+    .description = "On-silicon enforcing secure boot (verify + anti-rollback via ra8_dfu_launch)",
+    .libs = .{
+        "ra8_board_ek_ra8d2",
+        "ra8_psa_crypto",
+        "ra8_rot_launch",
+        "ra8_rot",
+    },
+    .mram_length = "128K",
+    .sram_text = .{"ra8_flash.c"},
+    .zig_libraries = .{"ra8_dfu"},
+    .min_build_type = .relwithdebinfo,
+    .local = .{
+        .defines = .{"-DRA8_ENABLE_ROOT_OF_TRUST"},
+        .include_dirs = .{
+            "libs/ra8_psa_crypto/inc",
+            "libs/ra8_dfu/inc",
+        },
+        .vendored = .{
+            .name = "tfpsa_sb",
+            .source_dirs = .{
+                "pkg:tf_psa_crypto/core",
+                "pkg:tf_psa_crypto/drivers/builtin/src",
+                "pkg:tf_psa_crypto/platform",
+                "pkg:tf_psa_crypto/utilities",
+                "pkg:tf_psa_crypto/extras",
+            },
+            .system_include_dirs = .{
+                "examples/ek_ra8d2/hw_validated/hil/secure_boot_hil/inc",
+                "pkg:tf_psa_crypto/include",
+                "pkg:tf_psa_crypto/drivers/builtin/include",
+                "pkg:tf_psa_crypto/core",
+                "pkg:tf_psa_crypto/dispatch",
+                "pkg:tf_psa_crypto/drivers/builtin/src",
+                "pkg:tf_psa_crypto/platform",
+                "pkg:tf_psa_crypto/utilities",
+                "pkg:tf_psa_crypto/extras",
+                "pkg:mbedtls/include",
+                "port/mbedtls/inc",
+            },
+            .defines = .{
+                "-DMBEDTLS_CONFIG_FILE=\"mbedtls_config.h\"",
+                "-DTF_PSA_CRYPTO_CONFIG_FILE=\"tf_psa_crypto_config_sb.h\"",
+                "-DMBEDTLS_PLATFORM_MEMORY",
+                "-DMBEDTLS_MEMORY_BUFFER_ALLOC_C",
+            },
+            .compile_options = .{"-fno-strict-aliasing"},
+        },
+    },
+}

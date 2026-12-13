@@ -1,0 +1,11 @@
+.{
+    .name = "touch_cal",
+    .stack_bytes = 4096,
+    .description = "N-point affine touch calibration (GT911 + GLCDC) for RA8D2",
+    .libs = .{
+        "ra8_touch_cal",
+        "ra8_io_bus",
+        "ra8_display_pal",
+        "ra8_board_ek_ra8d2",
+    },
+}

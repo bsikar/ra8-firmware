@@ -1,0 +1,6 @@
+.{
+    .name = "eth_hal_bringup",
+    .stack_bytes = 2048,
+    .description = "HAL-based ESWM/COMA + RGMII media bring-up demo",
+    .libs = .{"ra8_board_ek_ra8d2"},
+}

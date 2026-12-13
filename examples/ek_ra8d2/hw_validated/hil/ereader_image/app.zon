@@ -1,0 +1,10 @@
+.{
+    .name = "ereader_image",
+    .stack_bytes = 32768,
+    .description = "Headless zero-heap PNG decode+scale+blit -> framebuffer CRC over UART (reflow image HIL)",
+    .libs = .{
+        "ra8_gfx",
+        "reflow",
+        "ra8_board_ek_ra8d2",
+    },
+}

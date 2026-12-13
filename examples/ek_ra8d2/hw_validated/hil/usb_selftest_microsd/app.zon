@@ -1,0 +1,12 @@
+.{
+    .name = "usb_selftest_microsd",
+    .stack_bytes = 4000,
+    .description = "USB self-loop: HS host reads the microSD card exposed read-only as an FS device MSC",
+    .uses = .{ "threadx", "usbx" },
+    .libs = .{
+        "ra8_sdmmc_spi",
+        "ra8_fs",
+        "ra8_board_ek_ra8d2",
+    },
+    .threadx_heap = "SDRAM",
+}

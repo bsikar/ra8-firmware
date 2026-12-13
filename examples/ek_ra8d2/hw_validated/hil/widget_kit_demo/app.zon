@@ -1,0 +1,13 @@
+.{
+    .name = "widget_kit_demo",
+    .stack_bytes = 8192,
+    .description = "ra8_widget leaf widgets composited through ra8_widget_panel",
+    .libs = .{
+        "ra8_widget",
+        "ra8_box",
+        "ra8_ui",
+        "ra8_gfx",
+        "ra8_display_pal",
+        "ra8_board_ek_ra8d2",
+    },
+}

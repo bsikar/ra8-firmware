@@ -435,7 +435,7 @@ if [[ "$-" == *p* ]]; then
         return 0
       fi
     fi
-    elf="${appdir}/build/${app}.elf"
+    if [ -f "${REPO_ROOT}/zig-out/arm/${app}.elf" ]; then elf="${REPO_ROOT}/zig-out/arm/${app}.elf"; else elf="${appdir}/build/${app}.elf"; fi
     if [ ! -f "$elf" ]; then
       eil_emit "$rf" FAIL "$app" "no ELF at build/${app}.elf"
       eil_progress "$app" FAIL

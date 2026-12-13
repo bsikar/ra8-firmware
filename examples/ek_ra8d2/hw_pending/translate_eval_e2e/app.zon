@@ -1,0 +1,14 @@
+.{
+    .name = "translate_eval_e2e",
+    .stack_bytes = 32768,
+    .description = "End-to-end manga translation E2E runner: TPAK SD harness, chapter job, and TRJC resume",
+    .libs = .{
+        "ra8_translate",
+        "ra8_ui",
+        "ra8_widget",
+        "ra8_box",
+        "ra8_gfx",
+        "ra8_fs",
+        "ra8_board_ek_ra8d2",
+    },
+}

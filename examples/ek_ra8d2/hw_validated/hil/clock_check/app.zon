@@ -1,0 +1,1 @@
+.{ .name = "clock_check", .description = "clock_check firmware for RA8D2" }

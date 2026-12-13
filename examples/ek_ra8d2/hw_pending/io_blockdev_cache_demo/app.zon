@@ -1,0 +1,11 @@
+.{
+    .name = "io_blockdev_cache_demo",
+    .stack_bytes = 4096,
+    .description = "ra8_io caching block device: write-through, LRU eviction order, erase drop",
+    .libs = .{
+        "ra8_io",
+        "ra8_fs",
+        "ra8_sdmmc_spi",
+        "ra8_usb_pal",
+    },
+}

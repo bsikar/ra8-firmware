@@ -1,0 +1,5 @@
+.{
+    .name = "mpu_partition_simple",
+    .description = "mpu_partition_simple firmware for RA8D2",
+    .libs = .{"ra8_mpu"},
+}

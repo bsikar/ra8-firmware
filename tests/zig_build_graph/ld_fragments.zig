@@ -175,26 +175,26 @@ fn nsInlineImage(b: *std.Build, board: []const u8) []const u8 {
             "    {{\n" ++
             "        KEEP(*(.ns_vectors))\n" ++
             "        KEEP(*(.ns_vectors.*))\n" ++
-            "    }}\n" ++
+            "    }} > NS_MRAM\n" ++
             "    .ns_text ADDR(.ns_vectors) + SIZEOF(.ns_vectors) :\n" ++
             "        AT(LOADADDR(.ns_vectors) + SIZEOF(.ns_vectors)) ALIGN(4)\n" ++
             "    {{\n" ++
             "        *(.ns_text)\n" ++
             "        *(.ns_text.*)\n" ++
-            "    }}\n" ++
+            "    }} > NS_MRAM\n" ++
             "    .ns_rodata ADDR(.ns_text) + SIZEOF(.ns_text) :\n" ++
             "        AT(LOADADDR(.ns_text) + SIZEOF(.ns_text)) ALIGN(4)\n" ++
             "    {{\n" ++
             "        *(.ns_rodata)\n" ++
             "        *(.ns_rodata.*)\n" ++
-            "    }}\n" ++
+            "    }} > NS_MRAM\n" ++
             "    .ns_bss {s} (NOLOAD) : ALIGN(4)\n" ++
             "    {{\n" ++
             "        g_ra8_ls_ns_bss_start = .;\n" ++
             "        *(.ns_bss)\n" ++
             "        *(.ns_bss.*)\n" ++
             "        g_ra8_ls_ns_bss_end = .;\n" ++
-            "    }}\n" ++
+            "    }} > NS_SRAM\n" ++
             "}}\n" ++
             // Slot 0 of the NS vector table is the initial MSP_NS; BLXNS in
             // ra8_tz_secure_boot_jump_ns issues `msr msp_ns` with this value.

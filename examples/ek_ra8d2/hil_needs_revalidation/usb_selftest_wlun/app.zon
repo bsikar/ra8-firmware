@@ -1,0 +1,8 @@
+.{
+    .name = "usb_selftest_wlun",
+    .stack_bytes = 4000,
+    .description = "USB self-loop: HS host WRITE(10)s + reads back a RAM-backed FS device",
+    .uses = .{ "threadx", "usbx" },
+    .libs = .{"ra8_board_ek_ra8d2"},
+    .threadx_heap = "SDRAM",
+}

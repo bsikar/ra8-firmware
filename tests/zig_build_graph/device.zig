@@ -35,9 +35,11 @@
 //! existing.
 
 const std = @import("std");
+const arm_flags = @import("arm_flags.zig");
+const build_type = @import("build_type.zig");
 
 /// One device of the family: the board layer that selects it, and the tail its
-/// toolchain file appends to the shared RA8D2 flag body.
+/// toolchain file appends to the shared RA8D2 flag body (or M33 for RA4T1).
 pub const Device = struct {
     /// The `BOARD` name, as ra8_add_app() spells it.
     name: []const u8,
@@ -47,6 +49,12 @@ pub const Device = struct {
     /// Carried for the record: it is what the per-app justfile names, and it
     /// is the reason these flags exist at all.
     toolchain_file: []const u8,
+    /// CPU selection flags (`-mcpu=... -mthumb -mfloat-abi=hard -mfpu=...`).
+    cpu_select_flags: []const []const u8 = &arm_flags.cpu_select_flags,
+    /// CPU compile flags (`cpu_select_flags` + section splitting).
+    cpu_flags: []const []const u8 = &arm_flags.cpu_flags,
+    /// Assembler flags (`cpu_select_flags` + `-g3`).
+    asm_flags: []const []const u8 = &arm_flags.asm_flags,
     /// What that toolchain file appends, in its own order. Emitted after the
     /// shared CPU flags and before the configuration's -O/-g/-D set, which is
     /// where CMake's *_INIT append puts it.
@@ -76,6 +84,21 @@ pub const devices = [_]Device{
         // to CMAKE_EXE_LINKER_FLAGS_INIT, so the link line gets nothing.
         .compile_flags = &.{"-DRA8_DEVICE_RA8P1"},
     },
+    .{
+        .name = "fpb_ra8e1",
+        .board = "libs/ra8_board_fpb_ra8e1",
+        .toolchain_file = "cmake/toolchain-ra8e1.cmake",
+        .compile_flags = &.{"-DRA8_DEVICE_RA8E1"},
+    },
+    .{
+        .name = "fpb_ra4t1",
+        .board = "libs/ra8_board_fpb_ra4t1",
+        .toolchain_file = "cmake/toolchain-ra4t1.cmake",
+        .cpu_select_flags = &arm_flags.m33_cpu_select_flags,
+        .cpu_flags = &arm_flags.m33_cpu_flags,
+        .asm_flags = &arm_flags.m33_asm_flags,
+        .compile_flags = &.{"-DRA8_DEVICE_RA4T1"},
+    },
 };
 
 /// The device an app's board layer selects. Panics on an unknown board rather
@@ -97,6 +120,32 @@ pub fn compileFlags(board: []const u8) []const []const u8 {
 /// The device tail for a board, on the link line.
 pub fn linkFlags(board: []const u8) []const []const u8 {
     return forBoard(board).link_flags;
+}
+
+/// CPU compile flags (`-mcpu=... -mthumb -mfloat-abi=... -mfpu=... -fdata-sections -ffunction-sections`).
+pub fn cpuFlags(board: []const u8) []const []const u8 {
+    return forBoard(board).cpu_flags;
+}
+
+/// CPU selection flags (`-mcpu=... -mthumb -mfloat-abi=... -mfpu=...`).
+pub fn cpuSelectFlags(board: []const u8) []const []const u8 {
+    return forBoard(board).cpu_select_flags;
+}
+
+/// Assembler base flags for a board (`cpu_select_flags` + `-g3`).
+pub fn asmFlags(board: []const u8) []const []const u8 {
+    return forBoard(board).asm_flags;
+}
+
+/// Build-type Base flag sets specialized for a board's CPU family.
+pub fn baseForBoard(board: []const u8) build_type.Base {
+    const dev = forBoard(board);
+    return .{
+        .c_flags = dev.cpu_flags,
+        .c_dialect = &.{"-std=gnu2x"},
+        .asm_flags = dev.cpu_select_flags,
+        .link_flags = &arm_flags.link_flags,
+    };
 }
 
 test "the RA8D2 is the base and adds nothing" {

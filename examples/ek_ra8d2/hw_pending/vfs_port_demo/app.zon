@@ -1,0 +1,13 @@
+.{
+    .name = "vfs_port_demo",
+    .stack_bytes = 4096,
+    .description = "if_ra8_vfs: portable fw_if_fs facade bound to a RAM/FAT12/VFS volume",
+    .libs = .{
+        "if",
+        "if_ra8_vfs",
+        "ra8_io",
+        "ra8_fs",
+        "ra8_sdmmc_spi",
+        "ra8_usb_pal",
+    },
+}

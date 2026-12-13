@@ -1,0 +1,6 @@
+.{
+    .name = "webp_decode_demo",
+    .stack_bytes = 4096,
+    .description = "On-target WebP (libwebp) decode smoke test over the ra8_webp facade",
+    .libs = .{ "webp", "ra8_board_ek_ra8d2" },
+}

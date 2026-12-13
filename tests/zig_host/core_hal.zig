@@ -90,10 +90,11 @@ pub const CoreHalBundle = struct {
         target: std.Build.ResolvedTarget,
         c_optimize: std.lang.Optimize,
         zig_optimize: std.lang.Optimize,
+        reflow_litehtml: bool,
     ) CoreHalBundle {
         const esp_hosted = b.dependency("esp_hosted", .{});
         const protobuf_c = b.dependency("protobuf_c", .{});
-        const archives = zig_libs.ZigArchives.init(b, target, zig_optimize, esp_hosted, protobuf_c);
+        const archives = zig_libs.ZigArchives.init(b, target, zig_optimize, esp_hosted, protobuf_c, reflow_litehtml);
 
         const core_mod = b.createModule(.{
             .target = target,

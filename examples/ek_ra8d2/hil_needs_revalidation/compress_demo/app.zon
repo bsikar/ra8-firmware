@@ -1,0 +1,13 @@
+.{
+    .name = "compress_demo",
+    .stack_bytes = 4096,
+    .description = "ra8_io fabric + DEFLATE: RAM disk -> FAT -> compress -> store -> inflate -> verify",
+    .libs = .{
+        "ra8_io",
+        "compress",
+        "miniz",
+        "ra8_fs",
+        "ra8_sdmmc_spi",
+        "ra8_usb_pal",
+    },
+}

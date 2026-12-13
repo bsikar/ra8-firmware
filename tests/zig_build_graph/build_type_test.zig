@@ -121,6 +121,7 @@ fn containsFlag(flags: []const []const u8, needle: []const u8) bool {
 test "build.zig defaults -Dbuild-type to Debug and guards -Dproduction-build" {
     try std.testing.expect(std.mem.indexOf(u8, build_zig_source, "orelse \"Debug\";") != null);
     try std.testing.expect(std.mem.indexOf(u8, build_zig_source, "\"production-build\"") != null);
+    try std.testing.expect(std.mem.indexOf(u8, build_zig_source, "\"production\"") != null);
     try std.testing.expect(std.mem.indexOf(u8, build_zig_source, "validateProductionBuild") != null);
 
     try std.testing.expectEqual(build_type.BuildType.debug, build_type.default_build_type);

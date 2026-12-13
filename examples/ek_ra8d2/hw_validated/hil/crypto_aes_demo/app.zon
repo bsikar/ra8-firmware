@@ -1,0 +1,6 @@
+.{
+    .name = "crypto_aes_demo",
+    .description = "crypto_aes_demo firmware for RA8D2",
+    .libs = .{"ra8_board_ek_ra8d2"},
+    .off_target_libs = .{"ra8_psa_crypto"},
+}

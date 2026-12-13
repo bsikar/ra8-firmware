@@ -1,0 +1,16 @@
+.{
+    .name = "ereader_comic",
+    .stack_bytes = 32768,
+    .description = "Page-turn comic reader: baked CBZ to the GLCDC panel, tap-zone nav",
+    .libs = .{
+        "ra8_gfx",
+        "reflow",
+        "comic",
+        "epub",
+        "jof",
+        "ra8_mem",
+        "ra8_display_pal",
+        "ra8_io_bus",
+        "ra8_board_ek_ra8d2",
+    },
+}

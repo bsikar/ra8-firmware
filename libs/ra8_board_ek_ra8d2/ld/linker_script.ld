@@ -231,7 +231,7 @@ SECTIONS
      * the linker MEMORY map will need a matching alias region;
      * for the scaffold we keep it inside MRAM so the
      * single-image build still loads cleanly. */
-    .gnu.sgstubs : ALIGN(32)
+    .gnu.sgstubs ALIGN(32) :
     {
         *(.gnu.sgstubs*)
     } > MRAM

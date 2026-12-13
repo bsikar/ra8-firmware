@@ -1,0 +1,11 @@
+.{
+    .name = "app_shell_demo",
+    .stack_bytes = 4096,
+    .description = "ra8_app chrome: launch reader/library/settings + back-stack, headless on ITM",
+    .libs = .{
+        "ra8_app",
+        "ra8_widget",
+        "ra8_box",
+        "ra8_ui",
+    },
+}

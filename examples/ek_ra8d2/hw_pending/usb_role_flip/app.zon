@@ -1,0 +1,8 @@
+.{
+    .name = "usb_role_flip",
+    .stack_bytes = 4000,
+    .description = "USB runtime role flip: swap HS and FS roles at runtime via DCD/HCD/PAL deinit",
+    .uses = .{ "threadx", "usbx" },
+    .libs = .{ "ra8_board_ek_ra8d2", "ra8_usb_pal" },
+    .threadx_heap = "SDRAM",
+}

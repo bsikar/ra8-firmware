@@ -44,13 +44,17 @@
 //! `compile_commands.json` and `build.ninja`, not read off the listfiles.
 
 const std = @import("std");
+const zigcc_toolchain = @import("zigcc_toolchain.zig");
 const app_zig_source = @import("app_zig_source.zig");
 const middleware_mod = @import("middleware.zig");
 const pkg_path = @import("pkg_path.zig");
+const app_local = @import("app_local.zig");
 const ns_linker_script = @import("ns_linker_script.zig");
 
 /// One vendored tree the NS image compiles into itself, as the app's own
 /// `file(GLOB)` selects it.
+pub const ZigArchive = app_local.ZigArchive;
+
 pub const VendoredSet = struct {
     dir: []const u8,
     /// Basename prefix the glob selects. Empty means every `*.c` in the
@@ -137,6 +141,13 @@ pub const NsImage = struct {
     /// because the Secure boot copies `.data` and `ns_reset_handler` zeroes
     /// `.bss`, so there is no C runtime startup to link.
     link_flags: []const []const u8,
+    vendored_units: []const Unit = &.{},
+    baked_font: bool = false,
+    compile_options: []const []const u8 = &.{},
+    middleware_compile_options: []const []const u8 = &.{},
+    skip_hex_merge: bool = false,
+    zig_archives: []const ZigArchive = &.{},
+    link_libs: []const []const u8 = &.{},
 };
 
 /// The RoT header unit every NS image carries (a Zig object since RA8FW-639),
@@ -220,6 +231,7 @@ pub fn units(b: *std.Build, app_dir: []const u8, image: NsImage) []const Unit {
     // The RoT header is a Zig object now (RA8FW-639): `add` links it right
     // after these, where CMake's `add_executable` names it.
     for (image.vendored) |set| collectVendored(b, set, &out);
+    for (image.vendored_units) |u| out.append(b.allocator, u) catch @panic("OOM");
     for (image.private_sources) |source| out.append(b.allocator, .{ .path = source }) catch @panic("OOM");
     return out.items;
 }
@@ -297,18 +309,40 @@ pub fn systemIncludeDirs(
 /// global C flags, this target's dialect options, the first-party warning
 /// profile at this image's frame budget, then whatever suppressions the unit's
 /// own vendored set carries.
-pub fn compileFlags(
+pub fn compileFlagsForImage(
     allocator: std.mem.Allocator,
     global_flags: []const []const u8,
     warning_flags: []const []const u8,
+    image: NsImage,
     unit: Unit,
 ) []const []const u8 {
     var out: std.ArrayList([]const u8) = .empty;
     out.appendSlice(allocator, global_flags) catch @panic("OOM");
     out.appendSlice(allocator, &target_dialect_flags) catch @panic("OOM");
     out.appendSlice(allocator, warning_flags) catch @panic("OOM");
+    out.appendSlice(allocator, image.compile_options) catch @panic("OOM");
     out.appendSlice(allocator, unit.suppressions) catch @panic("OOM");
     return out.items;
+}
+
+pub fn compileFlags(
+    allocator: std.mem.Allocator,
+    global_flags: []const []const u8,
+    warning_flags: []const []const u8,
+    unit: Unit,
+) []const []const u8 {
+    return compileFlagsForImage(allocator, global_flags, warning_flags, .{
+        .name = "",
+        .app_sources = &.{},
+        .private_sources = &.{},
+        .vendored = &.{},
+        .defines = &.{},
+        .app_include_dirs = &.{},
+        .include_dirs = &.{},
+        .system_include_dirs = &.{},
+        .uses = "",
+        .link_flags = &.{},
+    }, unit);
 }
 
 /// Everything the NS link and its post-build need that the graph owns
@@ -362,6 +396,7 @@ pub const Context = struct {
     /// with. Optional for the compile database, which has no Zig rows.
     zig_target: ?std.Build.ResolvedTarget = null,
     zig_optimize: std.lang.OptimizeMode = .ReleaseSmall,
+    zigcc: ?zigcc_toolchain.Config = null,
 };
 
 fn zigAppObject(b: *std.Build, ctx: Context, rel_path: []const u8) std.Build.LazyPath {
@@ -372,6 +407,7 @@ fn zigAppObject(b: *std.Build, ctx: Context, rel_path: []const u8) std.Build.Laz
         .optimize = ctx.zig_optimize,
         .unwind_tables = .none,
     });
+    app_zig_source.addAppSiblingImports(b, module, rel_path, target, ctx.zig_optimize);
     const stem = std.fs.path.stem(std.fs.path.basename(rel_path));
     const object = b.addObject(.{
         .name = b.fmt("{s}_{s}", .{ ctx.image.name, stem }),
@@ -427,15 +463,11 @@ fn objcopyTo(
     b: *std.Build,
     ctx: Context,
     format: []const u8,
-    extra: []const []const u8,
+    remove_sections: []const []const u8,
     elf: std.Build.LazyPath,
     output_name: []const u8,
 ) std.Build.LazyPath {
-    const run = b.addSystemCommand(&.{ctx.objcopy});
-    run.addArgs(extra);
-    run.addArgs(&.{ "-O", format });
-    run.addFileArg(elf);
-    return run.addOutputFileArg(output_name);
+    return zigcc_toolchain.objcopyTo(b, ctx.zigcc, ctx.objcopy, format, remove_sections, elf, output_name);
 }
 
 /// The script this image links with: the app's own override when it names one,
@@ -463,9 +495,10 @@ pub fn add(b: *std.Build, arm_step: *std.Build.Step, ctx: Context) void {
             objects.append(b.allocator, zigAppObject(b, ctx, unit.path)) catch @panic("OOM");
             continue;
         }
-        const compile = b.addSystemCommand(&.{ctx.gcc});
-        compile.addArgs(define_flags);
-        compile.addArgs(compileFlags(b.allocator, ctx.global_compile_flags, ctx.warning_flags, unit));
+        const is_asm = zigcc_toolchain.isAsmSource(unit.path);
+        const compile = zigcc_toolchain.startCompile(b, ctx.zigcc, ctx.gcc, .cortex_m85, false, is_asm);
+        zigcc_toolchain.addCompileArgs(b, compile, ctx.zigcc, is_asm, false, define_flags);
+        zigcc_toolchain.addCompileArgs(b, compile, ctx.zigcc, is_asm, false, compileFlagsForImage(b.allocator, ctx.global_compile_flags, ctx.warning_flags, image, unit));
         for (include_dirs) |dir_path| compile.addPrefixedDirectoryArg("-I", pkg_path.lazy(b, dir_path));
         for (system_dirs) |dir_path| {
             compile.addArg("-isystem");
@@ -493,19 +526,23 @@ pub fn add(b: *std.Build, arm_step: *std.Build.Step, ctx: Context) void {
             define_flags,
         )) catch @panic("OOM");
     }
+    if (image.baked_font) {
+        const zig_target = ctx.zig_target orelse @panic("ra8: the NS link needs the Arm Zig target");
+        objects.append(b.allocator, app_local.addLiterataLatin1Obj(b, zig_target, ctx.zig_optimize)) catch @panic("OOM");
+    }
 
-    const link = b.addSystemCommand(&.{ctx.gcc});
-    link.addArgs(ctx.global_link_flags);
-    link.addArgs(image.link_flags);
+    const link = zigcc_toolchain.startLink(b, ctx.zigcc, ctx.gcc);
+    zigcc_toolchain.addLinkArgs(link, ctx.zigcc, ctx.global_link_flags);
+    zigcc_toolchain.addLinkArgs(link, ctx.zigcc, image.link_flags);
     link.addPrefixedFileArg("-T", linkerScript(b, ctx.app_dir, image));
-    const map = link.addPrefixedOutputFileArg("-Wl,--Map=", b.fmt("{s}.map", .{image.name}));
+    const map = link.addPrefixedOutputFileArg(zigcc_toolchain.mapPrefix(ctx.zigcc), b.fmt("{s}.map", .{image.name}));
     // The import library sits here, as a positional input between the map and
     // the middleware's --undefined options: CMake carries it in LINK_FLAGS,
     // not in LINK_LIBRARIES.
-    link.addFileArg(ctx.implib orelse @panic("ra8: the NS link needs the secure link's CMSE import library"));
-    link.addArgs(middleware_mod.appLinkOptions(b.allocator, &.{ctx.middleware}));
+    if (ctx.implib) |imp| link.addFileArg(imp);
+    if (image.uses.len != 0) zigcc_toolchain.addLinkArgs(link, ctx.zigcc, middleware_mod.appLinkOptions(b.allocator, &.{ctx.middleware}));
     link.addArg("-o");
-    const elf = link.addOutputFileArg(b.fmt("{s}.elf", .{image.name}));
+    const raw_elf = link.addOutputFileArg(b.fmt("{s}_raw.elf", .{image.name}));
     for (objects.items) |object| link.addFileArg(object);
     // The archives last and NO -lgcc: this target names threadx_ns as its only
     // link library, and ra8_core rides in behind it as that library's
@@ -513,9 +550,11 @@ pub fn add(b: *std.Build, arm_step: *std.Build.Step, ctx: Context) void {
     // libc. Until the port the freestanding primitives were three ra8_core C
     // files compiled into the kernel archive itself; they are Zig now and
     // cmake/threadx_ns.cmake stopped naming them in the same change.
-    link.addFileArg(ctx.middleware_archive orelse @panic("ra8: the NS link needs the threadx_ns archive"));
-    if (ctx.library_archives.len != image.zig_libraries.len) {
-        @panic("ra8: the NS link needs one archive per zig_libraries entry");
+    zigcc_toolchain.addLinkArgs(link, ctx.zigcc, &.{"-Wl,--start-group"});
+    if (ctx.middleware_archive) |mw_arc| link.addFileArg(mw_arc);
+    const expected_libs = if (image.zig_archives.len != 0) image.zig_archives.len else image.zig_libraries.len;
+    if (ctx.library_archives.len != expected_libs) {
+        @panic("ra8: the NS link needs one archive per zig_libraries/zig_archives entry");
     }
     if (image.zig_libraries_ns_alias.len > 0 and image.zig_libraries_ns_alias.len != image.zig_libraries.len) {
         @panic("ra8: the ns-alias marker needs one flag per zig_libraries entry");
@@ -523,41 +562,40 @@ pub fn add(b: *std.Build, arm_step: *std.Build.Step, ctx: Context) void {
     for (ctx.library_archives) |archive| link.addFileArg(archive);
     link.addFileArg(ctx.core_archive orelse @panic("ra8: the NS link needs ra8_core's archive"));
     if (ctx.arch_archive) |arch| link.addFileArg(arch);
+    zigcc_toolchain.addLinkArgs(link, ctx.zigcc, &.{"-Wl,--end-group"});
+    zigcc_toolchain.addRuntimeLib(link, ctx.zigcc, .cortex_m85);
+    zigcc_toolchain.addLinkArgs(link, ctx.zigcc, image.link_libs);
+    const elf = zigcc_toolchain.finalizeElf(b, ctx.zigcc, raw_elf, b.fmt("{s}.elf", .{image.name}));
 
     const bin = objcopyTo(b, ctx, "binary", &.{}, elf, b.fmt("{s}.bin", .{image.name}));
     const ns_hex = objcopyTo(b, ctx, "ihex", &.{}, elf, b.fmt("{s}.hex", .{image.name}));
-    // The Secure side's option-setting records cannot be written by the MRAM
-    // flasher, so they are stripped before the merge; the Secure ELF keeps
-    // them.
-    const secure_hex = objcopyTo(
-        b,
-        ctx,
-        "ihex",
-        &.{"--remove-section=.option_setting*"},
-        ctx.secure_elf orelse @panic("ra8: the hex merge needs the secure ELF"),
-        b.fmt("{s}_secure.hex", .{ctx.app_name}),
-    );
-
-    const merge = b.addRunArtifact(ctx.merge_tool orelse @panic("ra8: the hex merge needs the merge_ihex tool"));
-    merge.addFileArg(secure_hex);
-    merge.addFileArg(ns_hex);
-    const merged = merge.addOutputFileArg(b.fmt("{s}.hex", .{ctx.app_name}));
-
-    const installs = [_]struct { path: std.Build.LazyPath, name: []const u8 }{
+    const base_installs = [_]struct { path: std.Build.LazyPath, name: []const u8 }{
         .{ .path = elf, .name = b.fmt("{s}.elf", .{image.name}) },
         .{ .path = bin, .name = b.fmt("{s}.bin", .{image.name}) },
         .{ .path = map, .name = b.fmt("{s}.map", .{image.name}) },
         .{ .path = ns_hex, .name = b.fmt("{s}.hex", .{image.name}) },
-        .{ .path = secure_hex, .name = b.fmt("{s}_secure.hex", .{ctx.app_name}) },
-        .{ .path = merged, .name = b.fmt("{s}.hex", .{ctx.app_name}) },
     };
-    for (installs) |entry| {
+    for (base_installs) |entry| {
         arm_step.dependOn(&b.addInstallFileWithDir(entry.path, .{ .custom = "arm" }, entry.name).step);
     }
+    if (!image.skip_hex_merge) {
+        const secure_hex = objcopyTo(
+            b,
+            ctx,
+            "ihex",
+            &.{"--remove-section=.option_setting*"},
+            ctx.secure_elf orelse @panic("ra8: the hex merge needs the secure ELF"),
+            b.fmt("{s}_secure.hex", .{ctx.app_name}),
+        );
+        const merge = b.addRunArtifact(ctx.merge_tool orelse @panic("ra8: the hex merge needs the merge_ihex tool"));
+        merge.addFileArg(secure_hex);
+        merge.addFileArg(ns_hex);
+        const merged = merge.addOutputFileArg(b.fmt("{s}.hex", .{ctx.app_name}));
+        arm_step.dependOn(&b.addInstallFileWithDir(secure_hex, .{ .custom = "arm" }, b.fmt("{s}_secure.hex", .{ctx.app_name})).step);
+        arm_step.dependOn(&b.addInstallFileWithDir(merged, .{ .custom = "arm" }, b.fmt("{s}.hex", .{ctx.app_name})).step);
+    }
 
-    const report_size = b.addSystemCommand(&.{ctx.size});
-    report_size.addFileArg(elf);
-    arm_step.dependOn(&report_size.step);
+    zigcc_toolchain.reportSize(b, ctx.zigcc, ctx.size, arm_step, elf);
 }
 
 /// The NS image's rows for `zig build compile-db`. Their own rows, not a
@@ -588,4 +626,33 @@ pub fn appendCompileDbEntries(
             .object = b.fmt("arm/{s}/{s}.o", .{ image.name, std.fs.path.basename(unit.path) }),
         }) catch @panic("OOM");
     }
+}
+
+pub fn resolveArchives(
+    b: *std.Build,
+    image: NsImage,
+    arm_target: std.Build.ResolvedTarget,
+    optimize: std.lang.OptimizeMode,
+) []const std.Build.LazyPath {
+    if (image.zig_archives.len != 0) {
+        const out = b.allocator.alloc(std.Build.LazyPath, image.zig_archives.len) catch @panic("OOM");
+        for (image.zig_archives, 0..) |entry, i| {
+            const dep = if (entry.periph_ns_alias)
+                b.dependency(entry.dep, .{ .target = arm_target, .optimize = optimize, .periph_ns_alias = true })
+            else
+                b.dependency(entry.dep, .{ .target = arm_target, .optimize = optimize });
+            out[i] = dep.artifact(entry.artifact).getEmittedBin();
+        }
+        return out;
+    }
+    const out = b.allocator.alloc(std.Build.LazyPath, image.zig_libraries.len) catch @panic("OOM");
+    for (image.zig_libraries, 0..) |library, index| {
+        const ns_alias = index < image.zig_libraries_ns_alias.len and image.zig_libraries_ns_alias[index];
+        const dep = if (ns_alias)
+            b.dependency(library, .{ .target = arm_target, .optimize = optimize, .periph_ns_alias = true })
+        else
+            b.dependency(library, .{ .target = arm_target, .optimize = optimize });
+        out[index] = dep.artifact(library).getEmittedBin();
+    }
+    return out;
 }

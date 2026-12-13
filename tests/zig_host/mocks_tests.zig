@@ -731,7 +731,7 @@ pub fn wireMocksSuites(b: *std.Build, ctx: special_tests.SpecialContext) usize {
     var wanted_any = false;
     const all_specs = specs_part1 ++ mocks_tests_part2.specs;
     for (all_specs) |spec| {
-        if (special_tests.matchesAnySuite(ctx.suite, ctx.filter, spec.name, spec.suites)) {
+        if (special_tests.matchesAnySuite(ctx, spec.name, spec.suites)) {
             wanted_any = true;
             break;
         }
@@ -743,7 +743,7 @@ pub fn wireMocksSuites(b: *std.Build, ctx: special_tests.SpecialContext) usize {
     var count: usize = 0;
 
     for (all_specs, 0..) |spec, idx| {
-        if (!special_tests.matchesAnySuite(ctx.suite, ctx.filter, spec.name, spec.suites)) {
+        if (!special_tests.matchesAnySuite(ctx, spec.name, spec.suites)) {
             continue;
         }
         const c_mod = if (spec.extra_include_dirs.len == 0) blk: {

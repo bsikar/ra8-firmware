@@ -1,0 +1,13 @@
+.{
+    .name = "pagecache",
+    .stack_bytes = 4400,
+    .description = "reflow pagination-cache round-trip from SD via ra8_fs",
+    .libs = .{
+        "reflow",
+        "ra8_gfx",
+        "ra8_fs",
+        "ra8_sdmmc_spi",
+        "ra8_board_ek_ra8d2",
+    },
+    .local = .{ .baked_font = true },
+}

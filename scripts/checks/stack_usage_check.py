@@ -44,6 +44,7 @@ from __future__ import annotations
 import argparse
 import csv
 import re
+import struct
 import sys
 import tempfile
 from collections import defaultdict
@@ -120,6 +121,7 @@ RC_ENUMERATION_BROKE = 2
 THIRD_PARTY_PATH_FRAGMENTS = (
     "/libs/third_party/",
     "/apps/shared_libs/third_party/",
+    "/zig-pkg/",
     # Vendor-supplied port shims live under port/ but mostly call into
     # third_party/ libraries; they remain first-party and gated.
 )
@@ -325,6 +327,146 @@ def parse_su(su_file: Path, app: str) -> list:
     return entries
 
 
+
+def _uleb128(buf: bytes, pos: int) -> tuple[int, int]:
+    """Decode an unsigned LEB128 integer starting at ``pos``."""
+    val, shift = 0, 0
+    while pos < len(buf):
+        b = buf[pos]
+        pos += 1
+        val |= (b & 0x7F) << shift
+        if not (b & 0x80):
+            return val, pos
+        shift += 7
+    return val, pos
+
+
+def _elf32_sections(data: bytes) -> tuple[list, bytes] | None:
+    """Read section headers and shstrtab from an ELF32 little-endian file."""
+    if len(data) < 52 or data[:4] != b"\x7fELF" or data[4] != 1 or data[5] != 1:
+        return None
+    (e_shoff,) = struct.unpack_from("<I", data, 32)
+    e_shentsize, e_shnum, e_shstrndx = struct.unpack_from("<HHH", data, 46)
+    if e_shoff == 0 or e_shentsize < 40 or e_shstrndx >= e_shnum:
+        return None
+    shdrs = [struct.unpack_from("<10I", data, e_shoff + i * e_shentsize) for i in range(e_shnum)]
+    str_sh = shdrs[e_shstrndx]
+    return shdrs, data[str_sh[4] : str_sh[4] + str_sh[5]]
+
+
+def _elf32_symtab_map(data: bytes, shdrs: list) -> tuple[str, dict]:
+    """Extract source TU name (STT_FILE) and section->offset->func map."""
+    sym_sh = next((sh for sh in shdrs if sh[1] == 2), None)
+    if sym_sh is None or sym_sh[6] >= len(shdrs):
+        return "", {}
+    str_sh = shdrs[sym_sh[6]]
+    strtab = data[str_sh[4] : str_sh[4] + str_sh[5]]
+    tu_name = ""
+    funcs_by_sec: dict = {}
+    step = sym_sh[9] or 16
+    for off in range(sym_sh[4], sym_sh[4] + sym_sh[5], step):
+        st_name, st_val, _sz, st_info, _oth, st_shndx = struct.unpack_from("<IIIBBH", data, off)
+        end = strtab.find(b"\0", st_name)
+        name = strtab[st_name : end if end != -1 else None].decode("utf-8", errors="replace")
+        stype = st_info & 0xF
+        if stype == 4 and name and not tu_name:
+            tu_name = name
+        elif stype == 2 and name:
+            funcs_by_sec.setdefault(st_shndx, {})[st_val & ~1] = name
+    return tu_name, funcs_by_sec
+
+
+def _repo_source_index(repo_root: Path) -> tuple[dict, dict]:
+    """Index source basenames under ``repo_root`` into first-party vs third-party."""
+    fp_map, tp_map = {}, {}
+    for top in ("libs", "apps", "examples", "port"):
+        base = repo_root / top
+        if not base.is_dir():
+            continue
+        for pat in ("*.c", "*.cpp", "*.cc", "*.S", "*.s"):
+            for path in base.rglob(pat):
+                rel = "/" + path.relative_to(repo_root).as_posix()
+                if any(frag in rel for frag in THIRD_PARTY_PATH_FRAGMENTS):
+                    tp_map.setdefault(path.name, rel)
+                else:
+                    fp_map.setdefault(path.name, rel)
+    return fp_map, tp_map
+
+
+def _resolve_elf_tu(tu_name: str, obj_file: Path, src_idx: tuple[dict, dict] | None) -> str:
+    """Resolve LLVM bare STT_FILE basenames against the repository source index."""
+    if not tu_name:
+        return str(obj_file)
+    if "/" in tu_name or "\\" in tu_name or src_idx is None:
+        return tu_name
+    fp_map, tp_map = src_idx
+    if not fp_map and not tp_map:
+        return tu_name
+    if tu_name in fp_map and tu_name not in tp_map:
+        return fp_map[tu_name]
+    if tu_name in tp_map:
+        return tp_map[tu_name]
+    return f"/libs/third_party/external/{tu_name}"
+
+
+def parse_elf_stack_sizes(
+    obj_file: Path, app: str, src_idx: tuple[dict, dict] | None = None
+) -> list:
+    """Parse LLVM/clang ``-fstack-size-section`` ``.stack_sizes`` sections."""
+    try:
+        data = obj_file.read_bytes()
+    except OSError:
+        return []
+    parsed = _elf32_sections(data)
+    if parsed is None:
+        return []
+    shdrs, shstrtab = parsed
+    tu_name, funcs_by_sec = _elf32_symtab_map(data, shdrs)
+    tu = _resolve_elf_tu(tu_name, obj_file, src_idx)
+    entries: list = []
+    for sh in shdrs:
+        end = shstrtab.find(b"\0", sh[0])
+        sec_name = shstrtab[sh[0] : end if end != -1 else None].decode("utf-8", errors="replace")
+        if sh[1] != 1 or not sec_name.startswith(".stack_sizes"):
+            continue
+        entries.extend(_decode_stack_size_sec(data[sh[4] : sh[4] + sh[5]], shdrs, sh, tu, funcs_by_sec, shstrtab, app, obj_file))
+    return entries
+
+
+def _decode_stack_size_sec(
+    buf: bytes, shdrs: list, sh: tuple, tu: str, funcs_by_sec: dict, shstrtab: bytes, app: str, obj_file: Path
+) -> list:
+    """Decode one ``.stack_sizes`` section blob into StackEntry rows."""
+    target_sec = sh[6]
+    fn_map = funcs_by_sec.get(target_sec, {})
+    fallback = ""
+    if 0 <= target_sec < len(shdrs):
+        t_name_off = shdrs[target_sec][0]
+        t_end = shstrtab.find(b"\0", t_name_off)
+        fallback = shstrtab[t_name_off : t_end if t_end != -1 else None].decode("utf-8", errors="replace").removeprefix(".text.")
+    out: list = []
+    pos = 0
+    while pos + 4 < len(buf):
+        (addend,) = struct.unpack_from("<I", buf, pos)
+        pos += 4
+        nbytes, pos = _uleb128(buf, pos)
+        fn = fn_map.get(addend & ~1) or fn_map.get(0) or fallback or f"sec{target_sec}+{addend}"
+        out.append(StackEntry(app, tu, fn, nbytes, "static", obj_file))
+    return out
+
+
+def find_stack_objects(repo_root: Path, su_files: list, obj_root: Path | None) -> list:
+    """Collect ELF object files carrying clang ``.stack_sizes`` when no .su covers them."""
+    if obj_root is not None:
+        return sorted(p for p in obj_root.rglob("*.o") if p.is_file()) if obj_root.is_dir() else []
+    su_stems = {p.with_suffix("") for p in su_files}
+    found: list = []
+    for base in (repo_root / "examples", repo_root / SHARED_LIB_BUILD_SUBDIR):
+        if base.is_dir():
+            found.extend(p for p in base.rglob("*.o") if p.is_file() and p.with_suffix("") not in su_stems)
+    return sorted(found)
+
+
 def write_csv(out_path: Path, entries: list) -> None:
     """Write the flat machine-readable report of every parsed frame.
 
@@ -425,6 +567,12 @@ def _add_enumeration_args(parser: argparse.ArgumentParser) -> None:
             "fresh clone, and still fails. Omit this flag in CI so an empty or "
             "collapsed sweep goes red."
         ),
+    )
+    parser.add_argument(
+        "--obj-root",
+        type=Path,
+        default=None,
+        help="Optional root containing clang -fstack-size-section .o files (e.g. .zig-cache/o).",
     )
     parser.add_argument(
         "--selftest",
@@ -548,13 +696,19 @@ def _report_dynamic(all_entries: list) -> int:
     return 1
 
 
-def _collect_entries(repo_root: Path, su_files: list) -> list:
-    """Parse every .su file into entries tagged with their owning app."""
+def _collect_entries(repo_root: Path, su_files: list, obj_files: list | None = None) -> tuple[list, int]:
+    """Parse every .su and clang .stack_sizes .o file into StackEntry records."""
     all_entries = []
+    used_files = len(su_files)
     for su in su_files:
-        app = app_name_for(su, repo_root)
-        all_entries.extend(parse_su(su, app))
-    return all_entries
+        all_entries.extend(parse_su(su, app_name_for(su, repo_root)))
+    src_idx = _repo_source_index(repo_root) if obj_files else None
+    for obj in obj_files or ():
+        parsed = parse_elf_stack_sizes(obj, app_name_for(obj, repo_root), src_idx)
+        if parsed:
+            used_files += 1
+            all_entries.extend(parsed)
+    return all_entries, used_files
 
 
 def _print_census(su_count: int, func_count: int) -> None:
@@ -661,9 +815,9 @@ def main(argv: list) -> int:
 
     repo_root = args.repo_root.resolve()
     su_files = find_su_files(repo_root)
-    all_entries = _collect_entries(repo_root, su_files)
-
-    su_count = len(su_files)
+    obj_root = args.obj_root.resolve() if args.obj_root else None
+    obj_files = find_stack_objects(repo_root, su_files, obj_root)
+    all_entries, su_count = _collect_entries(repo_root, su_files, obj_files)
     func_count = len(all_entries)
     _print_census(su_count, func_count)
 
@@ -707,6 +861,52 @@ def _write_su_fixture(build_dir: Path, name: str, lines: list) -> None:
     """Write a synthetic .su file under a fake app build tree for the selftest."""
     build_dir.mkdir(parents=True, exist_ok=True)
     (build_dir / name).write_text("".join(f"{line}\n" for line in lines), encoding="ascii")
+
+
+
+def _make_test_elf_stack_sizes(tu_name: str, func_name: str, frame_bytes: int) -> bytes:
+    """Build a minimal valid ELF32 LE ARM object carrying a .stack_sizes section."""
+    shstr = b"\0.shstrtab\0.strtab\0.symtab\0.text\0.stack_sizes\0"
+    strtab = b"\0" + tu_name.encode() + b"\0" + func_name.encode() + b"\0"
+    symtab = (
+        struct.pack("<IIIBBH", 0, 0, 0, 0, 0, 0)
+        + struct.pack("<IIIBBH", 1, 0, 0, 4, 0, 0xFFF1)
+        + struct.pack("<IIIBBH", 2 + len(tu_name), 1, 4, 2, 0, 4)
+    )
+    leb = bytes([frame_bytes & 0x7F]) if frame_bytes < 128 else bytes([(frame_bytes & 0x7F) | 0x80, frame_bytes >> 7])
+    ss = struct.pack("<I", 0) + leb
+    text = b"\x70\x47\x00\x00"
+    blobs = [b"", shstr, strtab, symtab, text, ss]
+    offs = []
+    cur = 52
+    for b_part in blobs:
+        offs.append(cur)
+        cur += len(b_part)
+    shdrs = [
+        (0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+        (1, 3, 0, 0, offs[1], len(shstr), 0, 0, 1, 0),
+        (11, 3, 0, 0, offs[2], len(strtab), 0, 0, 1, 0),
+        (19, 2, 0, 0, offs[3], len(symtab), 2, 2, 4, 16),
+        (27, 1, 6, 0, offs[4], len(text), 0, 0, 2, 0),
+        (33, 1, 0x80, 0, offs[5], len(ss), 4, 0, 1, 0),
+    ]
+    ehdr = struct.pack("<16sHHIIIIIHHHHHH", b"\x7fELF\x01\x01\x01" + b"\0" * 9, 1, 40, 1, 0, 0, cur, 0, 52, 0, 0, 40, len(shdrs), 1)
+    return ehdr + b"".join(blobs[1:]) + b"".join(struct.pack("<10I", *s) for s in shdrs)
+
+def _selftest_elf_stack_sizes(tmp: str, low: list, expect_green, expect_red) -> None:
+    """Verify clang .stack_sizes ELF parsing gates first-party frames properly."""
+    elf_root = Path(tmp) / "elf_tree"
+    elf_build = elf_root / "examples" / "app2" / "build"
+    elf_build.mkdir(parents=True, exist_ok=True)
+    tp_src = elf_root / "libs" / "third_party" / "soup"
+    tp_src.mkdir(parents=True, exist_ok=True)
+    (tp_src / "soup_big.c").write_text("", encoding="ascii")
+    (elf_build / "soup_big.o").write_bytes(_make_test_elf_stack_sizes("soup_big.c", "soup_fn", 4096))
+    expect_green(main(["--repo-root", str(elf_root), *low]), "clang .stack_sizes bare SOUP exempt")
+    (elf_build / "ok.o").write_bytes(_make_test_elf_stack_sizes("apps/foo/ok.c", "ok_fn", 96))
+    expect_green(main(["--repo-root", str(elf_root), *low]), "clang .stack_sizes clean")
+    (elf_build / "big.o").write_bytes(_make_test_elf_stack_sizes("apps/foo/big.c", "big_fn", 4096))
+    expect_red(main(["--repo-root", str(elf_root), *low]), "clang .stack_sizes over-budget")
 
 
 def selftest() -> int:
@@ -768,6 +968,8 @@ def selftest() -> int:
             [clean_line, "apps/shared_libs/epub/src/big.c:20:1:priv_scratch\t9000\tstatic"],
         )
         expect_red(main(["--repo-root", str(root), *low]), "over-budget frame")
+
+        _selftest_elf_stack_sizes(tmp, low, expect_green, expect_red)
 
     if failures:
         print("SELFTEST FAILED:", file=sys.stderr)

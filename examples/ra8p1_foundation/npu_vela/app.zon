@@ -1,0 +1,9 @@
+.{
+    .name = "npu_vela",
+    .board = "ra8p1",
+    .stack_bytes = 2400,
+    .description = "RA8P1 Ethos-U55 .npub container loader end-to-end (R7KA8P1KFLCAC)",
+    .local = .{
+        .include_dirs = .{"tools/vela/generated"},
+    },
+}

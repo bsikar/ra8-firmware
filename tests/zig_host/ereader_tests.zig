@@ -247,7 +247,7 @@ pub fn wireEreaderTests(b: *std.Build, ctx: special.SpecialContext) usize {
     });
 
     for (common_suites) |spec| {
-        if (!special.matchesAnySuite(ctx.suite, ctx.filter, spec.name, &.{ "apps", "board_ereader" })) continue;
+        if (!special.matchesAnySuite(ctx, spec.name, &.{ "apps", "board_ereader" })) continue;
 
         const hdr_name = b.fmt("{s}_c.h", .{spec.name});
         const hdr = wf.add(hdr_name, spec.header_source);

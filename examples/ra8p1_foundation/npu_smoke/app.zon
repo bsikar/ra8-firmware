@@ -1,0 +1,6 @@
+.{
+    .name = "npu_smoke",
+    .board = "ra8p1",
+    .stack_bytes = 2400,
+    .description = "RA8P1 Ethos-U55 NPU command/queue foundation smoke (R7KA8P1KFLCAC)",
+}

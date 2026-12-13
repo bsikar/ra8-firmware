@@ -1,0 +1,5 @@
+.{
+    .name = "eth_l3switch_forward_demo",
+    .description = "L3 switch / MFWD frame-forwarding config demo for RA8D2",
+    .libs = .{"ra8_board_ek_ra8d2"},
+}

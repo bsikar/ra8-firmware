@@ -26,22 +26,40 @@ pub const SpecialContext = struct {
     build_step: *std.Build.Step,
     run_step: *std.Build.Step,
     manifest: *std.ArrayList(u8),
+    reflow_litehtml: bool = false,
+    selected_names: ?*const std.StringHashMap(void) = null,
+    collect_names: ?*std.ArrayList([]const u8) = null,
+    allocator: ?std.mem.Allocator = null,
 };
 
 pub fn matchesAnySuite(
-    suite_opt: []const u8,
-    filter_opt: ?[]const u8,
+    ctx: SpecialContext,
     name: []const u8,
     suites: []const []const u8,
 ) bool {
-    if (filter_opt) |needle| {
+    if (ctx.filter) |needle| {
         if (needle.len > 0 and std.mem.indexOf(u8, name, needle) == null) return false;
     }
-    if (std.mem.eql(u8, suite_opt, "all") or std.mem.eql(u8, suite_opt, "special")) return true;
-    for (suites) |s| {
-        if (std.mem.eql(u8, suite_opt, s)) return true;
+    var suite_ok = std.mem.eql(u8, ctx.suite, "all") or std.mem.eql(u8, ctx.suite, "special");
+    if (!suite_ok) {
+        for (suites) |s| {
+            if (std.mem.eql(u8, ctx.suite, s)) {
+                suite_ok = true;
+                break;
+            }
+        }
     }
-    return false;
+    if (!suite_ok) return false;
+
+    if (ctx.collect_names) |list| {
+        const alloc = ctx.allocator orelse @panic("SpecialContext.allocator required with collect_names");
+        list.append(alloc, name) catch @panic("OOM");
+        return false;
+    }
+    if (ctx.selected_names) |set| {
+        if (!set.contains(name)) return false;
+    }
+    return true;
 }
 
 pub fn recordTest(b: *std.Build, manifest: *std.ArrayList(u8), suite_name: []const u8, name: []const u8) void {
@@ -52,8 +70,8 @@ pub fn wireCoreCryptoNpuStorage(b: *std.Build, ctx: SpecialContext) usize {
     var count: usize = 0;
 
     // 3. Real TF-PSA-Crypto suites
-    const want_rng = matchesAnySuite(ctx.suite, ctx.filter, "test_mbedtls_psa_rng", &.{ "security", "crypto" });
-    const want_kat = matchesAnySuite(ctx.suite, ctx.filter, "test_psa_real_kat", &.{ "misc", "security", "crypto" });
+    const want_rng = matchesAnySuite(ctx, "test_mbedtls_psa_rng", &.{ "security", "crypto" });
+    const want_kat = matchesAnySuite(ctx, "test_psa_real_kat", &.{ "misc", "security", "crypto" });
     if (want_rng or want_kat) {
         if (b.lazyDependency("tf_psa_crypto", .{})) |tfpsa| {
             if (want_rng) {
@@ -147,7 +165,7 @@ pub fn wireCoreCryptoNpuStorage(b: *std.Build, ctx: SpecialContext) usize {
     count += wireStorageSpecialSuites(b, ctx);
 
     // 6. Hosted Alphabet Soup unit suite
-    if (matchesAnySuite(ctx.suite, ctx.filter, "test_alphabet_soup", &.{ "host", "apps", "host_alphabet_soup" })) {
+    if (matchesAnySuite(ctx, "test_alphabet_soup", &.{ "host", "apps", "host_alphabet_soup" })) {
         count += wireAlphabetSoup(b, ctx);
     }
 
@@ -159,7 +177,7 @@ fn wireNpuCSuites(b: *std.Build, ctx: SpecialContext) usize {
     const translate_c_dep = b.dependency("translate_c", .{});
     const wf_npu = b.addWriteFiles();
 
-    if (matchesAnySuite(ctx.suite, ctx.filter, "test_ra8_npu", &.{ "misc", "npu" })) {
+    if (matchesAnySuite(ctx, "test_ra8_npu", &.{ "misc", "npu" })) {
         const hdr = wf_npu.add("npu_c.h",
             \\#include <stdbool.h>
             \\#include <stddef.h>
@@ -213,7 +231,7 @@ fn wireNpuCSuites(b: *std.Build, ctx: SpecialContext) usize {
         count += 1;
     }
 
-    if (matchesAnySuite(ctx.suite, ctx.filter, "test_ra8_npu_loader", &.{ "misc", "npu" })) {
+    if (matchesAnySuite(ctx, "test_ra8_npu_loader", &.{ "misc", "npu" })) {
         const hdr = wf_npu.add("npu_loader_c.h",
             \\#include <stdbool.h>
             \\#include <stddef.h>
@@ -310,11 +328,11 @@ fn makeLxTranslator(
 
 fn wireStorageSpecialSuites(b: *std.Build, ctx: SpecialContext) usize {
     var count: usize = 0;
-    const want_vfs = matchesAnySuite(ctx.suite, ctx.filter, "test_vfs_port_demo_consumer", &.{ "storage", "storage_special", "misc" });
-    const want_cs = matchesAnySuite(ctx.suite, ctx.filter, "test_ra8_cache_store", &.{ "storage", "storage_special", "misc" });
-    const want_lx = matchesAnySuite(ctx.suite, ctx.filter, "test_lx_fs_backend", &.{ "storage", "storage_special", "misc" });
-    const want_e2e = matchesAnySuite(ctx.suite, ctx.filter, "test_lx_fs_vfs_e2e", &.{ "storage", "storage_special", "misc" });
-    const want_demo = matchesAnySuite(ctx.suite, ctx.filter, "test_cache_store_demo", &.{ "storage", "storage_special", "misc" });
+    const want_vfs = matchesAnySuite(ctx, "test_vfs_port_demo_consumer", &.{ "storage", "storage_special", "misc" });
+    const want_cs = matchesAnySuite(ctx, "test_ra8_cache_store", &.{ "storage", "storage_special", "misc" });
+    const want_lx = matchesAnySuite(ctx, "test_lx_fs_backend", &.{ "storage", "storage_special", "misc" });
+    const want_e2e = matchesAnySuite(ctx, "test_lx_fs_vfs_e2e", &.{ "storage", "storage_special", "misc" });
+    const want_demo = matchesAnySuite(ctx, "test_cache_store_demo", &.{ "storage", "storage_special", "misc" });
 
     if (!(want_vfs or want_cs or want_lx or want_e2e or want_demo)) return 0;
 
@@ -675,4 +693,49 @@ fn buildLevelxNorLib(
         .flags = &.{ "-std=gnu23", "-DLX_STANDALONE_ENABLE", "-fno-strict-aliasing", "-w" },
     });
     return b.addLibrary(.{ .name = "ra8_levelx_nor", .linkage = .static, .root_module = mod });
+}
+
+pub fn wireNetx(b: *std.Build, ctx: SpecialContext) usize {
+    var count: usize = 0;
+    if (matchesAnySuite(ctx, "test_nx_ether_driver_netif", &.{ "net", "host" })) {
+        const mod = b.createModule(.{
+            .target = ctx.target,
+            .optimize = ctx.c_optimize,
+            .link_libc = true,
+            .sanitize_c = .off,
+        });
+        const incs = [_][]const u8{
+            "../port/netxduo/tests/host/stubs",
+            "../port/netxduo/inc",
+            "../libs/ra8_core/inc",
+            "../libs/ra8_io/inc",
+            "../libs/ra8_io/src",
+        };
+        for (incs) |inc| mod.addIncludePath(b.path(inc));
+        const flags = &[_][]const u8{
+            "-std=c23",
+            "-DRA8_OFF_TARGET",
+            "-DUNIT_TEST",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+        };
+        mod.addCSourceFiles(.{
+            .root = b.path(".."),
+            .files = &.{
+                "port/netxduo/tests/host/test_nx_ether_driver_netif.c",
+                "port/netxduo/src/nx_ether_driver_netif.c",
+            },
+            .flags = flags,
+        });
+        const exe = b.addExecutable(.{
+            .name = "test_nx_ether_driver_netif",
+            .root_module = mod,
+        });
+        ctx.build_step.dependOn(&exe.step);
+        ctx.run_step.dependOn(&b.addRunArtifact(exe).step);
+        recordTest(b, ctx.manifest, "net", "test_nx_ether_driver_netif");
+        count += 1;
+    }
+    return count;
 }

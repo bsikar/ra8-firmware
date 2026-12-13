@@ -48,7 +48,13 @@ default:
     @echo "  just zig::txm-touch-led-m33    Build the touch-to-LED demo module for CPU1"
     @echo "  just zig::threadx-m85-modules  Build the ThreadX Module Manager for the M85"
     @echo "  just zig::netxduo-host        Compile the ThreadX Linux port and NetX, run the ra8_ipif harness"
+    @echo "  just zig::tools               Build and test every host app and developer tool"
+    @echo "  just zig::host-tests          Run the full host C/C++/fuzz test suite via tests/build.zig"
     @echo "  just zig::txm-module-check     Build Zig module probes via C, check relocations"
+    @echo "  just zig::checks               Run native Zig build, file-size, freestanding, and path checks"
+    @echo "  just zig::stack-usage          Enforce STACK_BYTES budgets across .su files"
+    @echo "  just zig::app-sizes            Print ELF text/data/bss size report"
+    @echo "  just zig::dfu-tool             Verify native Zig DFU sign/encrypt/stage tool"
     @echo "  just zig::clean             Remove this graph's build outputs"
     @echo ""
     @echo "The CMake path is unchanged: just tests::build, just apps::build,"
@@ -164,6 +170,26 @@ netxduo-host: _zig
 # data-relocation check on the linked probes (RA8FW-540).
 txm-module-check: _zig
     "${RA8_ZIG}" build txm-module-check
+
+# Build and test every host app and developer tool with a build.zig (RA8FW-1489).
+tools: _zig
+    "${RA8_ZIG}" build tools
+# Run the full host C/C++/fuzz test suite via tests/build.zig (RA8FW-1486/1487).
+host-tests: _zig
+    "${RA8_ZIG}" build host-tests
+# Run native Zig build checks (RA8FW-1497).
+checks: _zig
+    "${RA8_ZIG}" build checks
+# Enforce STACK_BYTES budgets natively (RA8FW-1494).
+stack-usage: _zig
+    "${RA8_ZIG}" build stack-usage
+
+# Emit ELF text/data/bss size report natively (RA8FW-1495).
+app-sizes: _zig
+    "${RA8_ZIG}" build app-sizes
+# Verify native Zig DFU tool (RA8FW-1492).
+dfu-tool: _zig
+    "${RA8_ZIG}" build dfu-tool
 
 # Remove this graph's own build outputs; no CMake tree is touched
 clean:

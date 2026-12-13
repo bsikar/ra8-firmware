@@ -1,0 +1,1 @@
+.{ .name = "canfd_filter_demo", .description = "HAL-based blink firmware for RA8D2" }
