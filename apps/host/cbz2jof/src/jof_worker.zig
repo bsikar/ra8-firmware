@@ -1,0 +1,153 @@
+//! SPDX-License-Identifier: MIT
+//! Copyright (c) 2026 Brighton Sikarskie
+//!
+//! Single-image to JOF worker: per-page JPEG/PNG/WebP -> JOF band-tile transcode.
+
+const std = @import("std");
+const c = @import("worker_c");
+
+pub const max_input_bytes: usize = 256 * 1024 * 1024;
+pub const worker_tile_h: u16 = 256;
+
+pub const Result = enum(u8) {
+    ok = 0,
+    usage = 1,
+    input = 2,
+    output = 3,
+    geometry = 4,
+    decode = 5,
+    memory = 6,
+};
+
+const PullCtx = struct {
+    data: []const u8,
+    pos: usize = 0,
+};
+
+const SinkCtx = struct {
+    io: std.Io,
+    file: std.Io.File,
+    failed: bool = false,
+};
+
+fn pullFn(ctx_opaque: ?*anyopaque, buf: [*c]u8, cap: usize, got: [*c]usize) callconv(.c) c.ra8_err_t {
+    const ctx: *PullCtx = @ptrCast(@alignCast(ctx_opaque.?));
+    const rem = ctx.data.len - ctx.pos;
+    const n = @min(rem, cap);
+    if (n > 0) {
+        @memcpy(buf[0..n], ctx.data[ctx.pos .. ctx.pos + n]);
+        ctx.pos += n;
+    }
+    got.* = n;
+    return c.k_ra8_ok;
+}
+
+fn sinkFn(ctx_opaque: ?*anyopaque, buf: [*c]const u8, len: usize) callconv(.c) c.ra8_err_t {
+    const ctx: *SinkCtx = @ptrCast(@alignCast(ctx_opaque.?));
+    if (len == 0) return c.k_ra8_ok;
+    ctx.file.writeStreamingAll(ctx.io, buf[0..len]) catch {
+        ctx.failed = true;
+        return c.k_ra8_fail;
+    };
+    return c.k_ra8_ok;
+}
+
+fn isWebp(src: []const u8) bool {
+    const capped: u32 = @intCast(@min(src.len, std.math.maxInt(u32)));
+    var fmt: c.ra8_imgdec_format_t = c.k_ra8_imgdec_format_none;
+    if (c.ra8_imgdec_sniff(src.ptr, capped, &fmt) != c.k_ra8_ok) return false;
+    return fmt == c.k_ra8_imgdec_format_webp;
+}
+
+fn mapProducerErr(err_code: c.ra8_err_t) Result {
+    return switch (err_code) {
+        c.k_ra8_err_invalid_arg, c.k_ra8_err_invalid_size => .geometry,
+        c.k_ra8_err_no_mem => .memory,
+        else => .decode,
+    };
+}
+
+fn readSource(allocator: std.mem.Allocator, io: std.Io, in_path: []const u8) union(enum) { ok: []u8, err: Result } {
+    const cwd = std.Io.Dir.cwd();
+    const file = cwd.openFile(io, in_path, .{}) catch return .{ .err = .input };
+    defer file.close(io);
+    const stat = file.stat(io) catch return .{ .err = .input };
+    if (stat.size == 0 or stat.size > max_input_bytes) return .{ .err = .input };
+    const size: usize = @intCast(stat.size);
+    const src = allocator.alloc(u8, size) catch return .{ .err = .memory };
+    var buf: [4096]u8 = undefined;
+    var reader = file.reader(io, &buf);
+    reader.interface.readSliceAll(src) catch {
+        allocator.free(src);
+        return .{ .err = .input };
+    };
+    return .{ .ok = src };
+}
+
+pub fn convert(allocator: std.mem.Allocator, io: std.Io, in_path: []const u8, out_path: []const u8) Result {
+    if (in_path.len == 0 or out_path.len == 0) return .usage;
+
+    const src = switch (readSource(allocator, io, in_path)) {
+        .ok => |bytes| bytes,
+        .err => |rc| return rc,
+    };
+    defer allocator.free(src);
+
+    var w: u16 = 0;
+    var h: u16 = 0;
+    if (c.jof_probe_dims(src.ptr, src.len, &w, &h) != c.k_ra8_ok) return .geometry;
+
+    const tile_h: u16 = @min(h, worker_tile_h);
+    const work_cap = c.jof_work_bytes(w, h, w, tile_h);
+    if (work_cap == 0) return .geometry;
+
+    const work = allocator.alloc(u8, work_cap) catch return .memory;
+    defer allocator.free(work);
+
+    var webp_work: ?[]u8 = null;
+    defer if (webp_work) |ww| allocator.free(ww);
+    if (isWebp(src)) {
+        if (src.len > std.math.maxInt(u32)) return .geometry;
+        const webp_cap = c.jof_webp_work_bytes(w, h, @intCast(src.len));
+        if (webp_cap == 0) return .geometry;
+        webp_work = allocator.alloc(u8, webp_cap) catch return .memory;
+    }
+
+    const cwd = std.Io.Dir.cwd();
+    const out_file = cwd.createFile(io, out_path, .{ .truncate = true }) catch return .output;
+    var pull = PullCtx{ .data = src };
+    var sink = SinkCtx{ .io = io, .file = out_file };
+
+    var cfg: c.jof_produce_cfg_t = std.mem.zeroes(c.jof_produce_cfg_t);
+    cfg.pull = pullFn;
+    cfg.pull_ctx = &pull;
+    cfg.sink = sinkFn;
+    cfg.sink_ctx = &sink;
+    cfg.tile_w = w;
+    cfg.tile_h = tile_h;
+    cfg.codec = @intCast(c.k_jof_codec_deflate);
+    cfg.max_width = w;
+    cfg.max_height = h;
+    cfg.work = work.ptr;
+    cfg.work_cap = work.len;
+    if (webp_work) |ww| {
+        cfg.webp_work = ww.ptr;
+        cfg.webp_work_cap = ww.len;
+    }
+
+    var info: c.jof_info_t = std.mem.zeroes(c.jof_info_t);
+    const produce_rc = c.jof_produce(&cfg, &info);
+    out_file.close(io);
+
+    const rc: Result = if (sink.failed)
+        .output
+    else if (produce_rc != c.k_ra8_ok)
+        mapProducerErr(produce_rc)
+    else
+        .ok;
+
+    if (rc != .ok) {
+        cwd.deleteFile(io, out_path) catch {};
+    }
+    return rc;
+}

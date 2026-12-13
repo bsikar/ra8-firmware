@@ -1,0 +1,11 @@
+{
+  "test_roots": [
+    "tests/worker_test.zig"
+  ],
+  "covered_sources": [
+    "src/jof_worker.zig",
+    "src/main.zig",
+    "tests/worker_test.zig"
+  ],
+  "minimum_tests": 2
+}
