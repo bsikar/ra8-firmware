@@ -140,7 +140,14 @@ build app="" build_type="RelWithDebInfo":
       -U 'RA8_C6_WIFI_*' \
       -DCMAKE_EXPORT_COMPILE_COMMANDS=ON ${cmake_args[@]+"${cmake_args[@]}"}
     cmake --build "$build_dir"
-    python3 scripts/checks/check_freestanding_runtime.py --scan-dir "$build_dir"
+    if [ -d "$build_dir/zig" ] && { [ ! -f "$build_dir/compile_commands.json" ] || [ "$(tr -d "[:space:]" < "$build_dir/compile_commands.json")" = "[]" ]; }; then
+        rm -f "$build_dir/compile_commands.json"
+        app_name="$(python3 scripts/dev/ra8_apps.py name "{{ app }}")"
+        python3 scripts/checks/check_freestanding_runtime.py --check-scripts \
+          --elf "$build_dir/${app_name}.elf" --map "$build_dir/${app_name}.map" --app-name "$app_name"
+    else
+        python3 scripts/checks/check_freestanding_runtime.py --scan-dir "$build_dir"
+    fi
 
 # Remove all build output directories
 clean:

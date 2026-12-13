@@ -137,7 +137,7 @@ def _get_example_apps() -> list[AppRecord]:
     if not examples_dir.is_dir():
         return apps
     for app_dir in _iter_cmake_dirs(examples_dir):
-        if not (app_dir / "src" / "main.c").is_file():
+        if not ((app_dir / "src" / "main.c").is_file() or (app_dir / "src" / "main.zig").is_file()):
             continue
         group = _relative_group(app_dir, examples_dir)
         if group == "fpb_ra8e1" or group.startswith("fpb_ra8e1/"):
