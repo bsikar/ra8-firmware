@@ -17,6 +17,7 @@
 //! failure rather than a skipped test.
 
 const std = @import("std");
+const builtin = @import("builtin");
 
 /// Flags appended to a candidate to decide whether it is usable, and also the
 /// flags the contract test itself compiles the generated headers with.
@@ -34,6 +35,8 @@ pub const probe_source =
 /// Candidate names tried in order when nothing is pinned. clang-18 first keeps
 /// the pinned Linux CI compiler authoritative wherever it exists.
 pub const default_names = [_][]const u8{ "clang-18", "clang-19", "clang-20", "clang", "cc" };
+
+var tmp_seq: std.atomic.Value(usize) = .init(0);
 
 pub const Options = struct {
     /// Raw RA8_C23_CC value. When it is set and non-blank it is the ONLY
@@ -89,13 +92,70 @@ pub fn candidates(allocator: std.mem.Allocator, options: Options) ![]const []con
     return list.toOwnedSlice(allocator);
 }
 
+fn isZigCc(argv_prefix: []const []const u8) bool {
+    if (argv_prefix.len < 2) return false;
+    if (!std.mem.eql(u8, argv_prefix[argv_prefix.len - 1], "cc")) return false;
+    const bin = std.fs.path.basename(argv_prefix[0]);
+    return std.mem.eql(u8, bin, "zig") or std.mem.eql(u8, bin, "zig.exe");
+}
+
 /// Feed `source` to `argv_prefix ++ compile_args` on stdin and report whether
 /// it exited 0. A candidate that cannot even be spawned is simply not there.
 pub fn compiles(allocator: std.mem.Allocator, io: std.Io, argv_prefix: []const []const u8, source: []const u8) !bool {
     var argv: std.ArrayList([]const u8) = .empty;
     defer argv.deinit(allocator);
     try argv.appendSlice(allocator, argv_prefix);
-    try argv.appendSlice(allocator, &compile_args);
+
+    var stdin_bytes = source;
+    var tmp_dir: ?[]u8 = null;
+    var header_rel: ?[]u8 = null;
+    var include_stdin: ?[]u8 = null;
+    defer {
+        if (header_rel) |p| {
+            std.Io.Dir.cwd().deleteFile(io, p) catch {};
+            allocator.free(p);
+        }
+        if (tmp_dir) |d| allocator.free(d);
+        if (include_stdin) |s| allocator.free(s);
+    }
+
+    if (isZigCc(argv_prefix)) {
+        // `zig cc` tries to emit a PCH on `-fsyntax-only -x c-header -` and fails renaming `-.o`,
+        // while compiling `-x c -` directly triggers `#pragma once in main file` and `-Wunused-function`
+        // on `static inline` helpers. Writing a transient header and `#include`-ing it from stdin
+        // exercises the header under exact `-std=c23 -Wall -Wextra -Werror` rules.
+        const id = tmp_seq.fetchAdd(1, .monotonic);
+        const dir = try allocator.dupe(u8, ".zig-cache/c23_cc");
+        tmp_dir = dir;
+        const cwd = std.Io.Dir.cwd();
+        try cwd.createDirPath(io, dir);
+        const hdr_name = try std.fmt.allocPrint(allocator, "header_{d}.h", .{id});
+        defer allocator.free(hdr_name);
+        const hdr_path = try std.fmt.allocPrint(allocator, "{s}/{s}", .{ dir, hdr_name });
+        header_rel = hdr_path;
+        try cwd.writeFile(io, .{ .sub_path = hdr_path, .data = source });
+        const inc = try std.fmt.allocPrint(allocator, "#include \"{s}\"\n", .{hdr_name});
+        include_stdin = inc;
+        stdin_bytes = inc;
+
+        const null_dev = if (builtin.os.tag == .windows) "NUL" else "/dev/null";
+        try argv.appendSlice(allocator, &.{
+            "-std=c23",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            "-c",
+            "-x",
+            "c",
+            "-I",
+            dir,
+            "-",
+            "-o",
+            null_dev,
+        });
+    } else {
+        try argv.appendSlice(allocator, &compile_args);
+    }
 
     var child = std.process.spawn(io, .{
         .argv = argv.items,
@@ -104,7 +164,7 @@ pub fn compiles(allocator: std.mem.Allocator, io: std.Io, argv_prefix: []const [
         .stderr = .inherit,
     }) catch return false;
 
-    child.stdin.?.writeStreamingAll(io, source) catch {
+    child.stdin.?.writeStreamingAll(io, stdin_bytes) catch {
         child.stdin.?.close(io);
         child.stdin = null;
         _ = child.wait(io) catch {};
