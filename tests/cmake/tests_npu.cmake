@@ -24,6 +24,7 @@
 # its own (empty) ra8_npu TU never collides with this one. LINKER_LANGUAGE CXX
 # because ra8_core_hal bundles C++ translation units.
 # ---------------------------------------------------------------------------
+if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_ra8_npu.c)
 add_executable(
   test_ra8_npu ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_ra8_npu.c
                ${FW_ROOT}/libs/ra8_hal/src/ra8_npu.c $<TARGET_OBJECTS:ra8_core_hal>
@@ -39,6 +40,7 @@ if(REFLOW_USE_LITEHTML)
   target_link_libraries(test_ra8_npu PRIVATE litehtml gumbo)
 endif()
 add_test(NAME test_ra8_npu COMMAND test_ra8_npu)
+endif()
 
 # ---------------------------------------------------------------------------
 # test_ra8_npu_loader: the .npub Vela-blob loader. ra8_npu_loader.c
@@ -53,6 +55,7 @@ add_test(NAME test_ra8_npu COMMAND test_ra8_npu)
 # ra8_npu / ra8_npu_loader TUs never collide with these. LINKER_LANGUAGE CXX
 # because ra8_core_hal bundles C++ translation units.
 # ---------------------------------------------------------------------------
+if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_ra8_npu_loader.c)
 add_executable(
   test_ra8_npu_loader
   ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_ra8_npu_loader.c ${FW_ROOT}/libs/ra8_hal/src/ra8_npu.c
@@ -73,6 +76,7 @@ if(REFLOW_USE_LITEHTML)
   target_link_libraries(test_ra8_npu_loader PRIVATE litehtml gumbo)
 endif()
 add_test(NAME test_ra8_npu_loader COMMAND test_ra8_npu_loader)
+endif()
 
 # ---------------------------------------------------------------------------
 # test_ra8_tflm_op_subset: the vendored TFLite-micro operator
@@ -109,7 +113,8 @@ ra8_zig_package_dir(flatbuffers _ra8_flatb_host_dir)
 ra8_zig_package_dir(gemmlowp _ra8_gemmlowp_host_dir)
 ra8_zig_package_dir(ruy _ra8_ruy_host_dir)
 
-if(NOT EXISTS "${_ra8_tflm_host_dir}/tensorflow/lite/micro/micro_interpreter.h"
+if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_ra8_tflm_op_subset.cc"
+   OR NOT EXISTS "${_ra8_tflm_host_dir}/tensorflow/lite/micro/micro_interpreter.h"
    OR NOT EXISTS "${_ra8_flatb_host_dir}/include/flatbuffers/flatbuffers.h"
 )
   message(

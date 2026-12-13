@@ -342,20 +342,42 @@ fn wireTflmCxx(b: *std.Build, ctx: special.SpecialContext) usize {
         "-fno-exceptions",
     };
 
-    const cases = [_]struct { want: bool, name: []const u8, src: []const u8 }{
-        .{ .want = want_ops, .name = "test_ra8_tflm_op_subset", .src = "misc/src/test_ra8_tflm_op_subset.cc" },
-        .{ .want = want_interp, .name = "test_ra8_tflm_interpreter", .src = "misc/src/test_ra8_tflm_interpreter.cc" },
+    const Translator = @import("translate_c").Translator;
+    const translate_c_dep = b.dependency("translate_c", .{});
+    const wf = b.addWriteFiles();
+    const shim_hdr = wf.add("tflm_test_shim_c.h",
+        \\#include <stdbool.h>
+        \\#include <stddef.h>
+        \\#include <stdint.h>
+        \\#include "tflm_test_shim.h"
+        \\
+    );
+    const t: Translator = .init(translate_c_dep, .{
+        .c_source_file = shim_hdr,
+        .target = ctx.target,
+        .optimize = ctx.c_optimize,
+        .link_libc = true,
+        .default_init = true,
+    });
+    t.addIncludePath(b.path("misc/tests"));
+
+    const cases = [_]struct { want: bool, name: []const u8, root: []const u8 }{
+        .{ .want = want_ops, .name = "test_ra8_tflm_op_subset", .root = "misc/tests/ra8_tflm_op_subset_test.zig" },
+        .{ .want = want_interp, .name = "test_ra8_tflm_interpreter", .root = "misc/tests/ra8_tflm_interpreter_test.zig" },
     };
     for (cases) |c| {
         if (!c.want) continue;
         const mod = b.createModule(.{
+            .root_source_file = b.path(c.root),
             .target = ctx.target,
             .optimize = ctx.c_optimize,
             .link_libc = true,
             .link_libcpp = true,
             .sanitize_c = .off,
         });
+        mod.addImport("c", t.mod);
         for (paths.test_shared_include_dirs) |dir| mod.addIncludePath(b.path(dir));
+        mod.addIncludePath(b.path("misc/tests"));
         mod.addIncludePath(b.path("../libs/ra8_core/inc"));
         mod.addIncludePath(b.path("../soc/ra8/inc"));
         mod.addIncludePath(b.path("../libs/ra8_hal/inc"));
@@ -363,9 +385,9 @@ fn wireTflmCxx(b: *std.Build, ctx: special.SpecialContext) usize {
         mod.addSystemIncludePath(flatb.path("include"));
         mod.addSystemIncludePath(gemmlowp.path("."));
         mod.addSystemIncludePath(ruy.path("."));
-        mod.addCSourceFile(.{ .file = b.path(c.src), .flags = flags });
+        mod.addCSourceFile(.{ .file = b.path("misc/tests/tflm_test_shim.cpp"), .flags = flags });
         mod.addCSourceFile(.{ .file = b.path("../libs/ra8_hal/src/ra8_ethosu_kernel.cc"), .flags = flags });
-        const exe = b.addExecutable(.{ .name = c.name, .root_module = mod });
+        const exe = b.addTest(.{ .name = c.name, .root_module = mod });
         exe.root_module.linkLibrary(tflm_lib);
         exe.root_module.linkSystemLibrary("m", .{});
         ctx.build_step.dependOn(&exe.step);
