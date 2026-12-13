@@ -583,7 +583,7 @@ pub fn build(b: *std.Build) void {
     const print_soup = b.addSystemCommand(&.{ "printf", "%s\t%s\t%s\n" });
     print_soup.addArg(vendored_soup.slice.name);
     print_soup.addArg(vendored_soup.slice.porting_header);
-    print_soup.addArg(vendored_soup.slice.c_suite_path);
+    print_soup.addArg(vendored_soup.slice.zig_suite_path);
     parity_step.dependOn(&print_soup.step);
 
     const abi_step = b.step("abi", "Prove the Zig-to-C ABI contract, negative controls included");
@@ -797,13 +797,6 @@ fn compileDbEntries(b: *std.Build) []const compile_db.Entry {
             .object = b.fmt("soup/{s}.o", .{std.fs.path.basename(source)}),
         }) catch @panic("OOM");
     }
-    candidates.append(b.allocator, .{
-        .file = vendored_soup.slice.c_suite_path,
-        .driver = host_c_driver,
-        .flags = &c_flags,
-        .include_dirs = &vendored_soup.include_paths,
-        .object = b.fmt("soup/{s}.o", .{std.fs.path.basename(vendored_soup.slice.c_suite_path)}),
-    }) catch @panic("OOM");
 
     // --- the ABI-contract slice ------------------------------------
     abi_contract.appendCompileDbEntries(b, compile_db.Entry, &candidates, host_c_driver);

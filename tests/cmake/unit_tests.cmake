@@ -250,17 +250,6 @@ endfunction()
 # ABI contract test registration: test_ra8_ota_parse_cov.c is included by this glob.
 file(GLOB RA8_TEST_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*/src/test_*.c)
 
-# v1's test_reflow.c and its split sibling test_reflow_api_mcdc.c
-# assert on glyph-array internals that v2 deliberately does not populate
-# (shared fixture: apps/shared_libs/reflow/tests/inc/reflow_v1_test_util.h); drop them under
-# v2 and add the C++ v2 test below in their place.
-if(REFLOW_USE_LITEHTML)
-  list(REMOVE_ITEM RA8_TEST_SOURCES ${FW_ROOT}/apps/shared_libs/reflow/tests/src/test_reflow.c)
-  list(REMOVE_ITEM RA8_TEST_SOURCES
-       ${FW_ROOT}/apps/shared_libs/reflow/tests/src/test_reflow_api_mcdc.c
-  )
-endif()
-
 # test_coverage_compile_all.c is the coverage aggregator: a single
 # no-op TU whose only purpose is to force every first-party source
 # to be linked with the active coverage instrumentation flags so
@@ -455,35 +444,12 @@ if(NOT TARGET test_alphabet_soup)
   add_subdirectory(${FW_ROOT}/apps/host/alphabet_soup ${CMAKE_BINARY_DIR}/_alphabet_soup)
 endif()
 
-# The strict book-stream MC/DC vectors call documented private validator seams
-# whose types and declarations remain outside the public library ABI. The
-# strict-reader suites and the per-operand MC/DC suites are two translation
-# units so neither reaches the file-size cap, and each links its own copy of
-# the shared RABOOK1 fixture so neither test process depends on state owned by
-# its sibling.
-foreach(book_stream_test IN ITEMS test_book_stream test_book_stream_mcdc)
-  ra8_test_add_include_dirs(${book_stream_test} ${FW_ROOT}/apps/shared_libs/book/src)
-  ra8_test_add_sources(
-    ${book_stream_test} ${FW_ROOT}/apps/shared_libs/book/tests/src/book_stream_fixture.c
-  )
-endforeach()
-
 # The DOCTYPE lexer's entry guard re-checks a nine-byte prefix that
 # xml_reader_next() has already matched, so its length and mismatch
 # operands are only reachable through priv_xml_doctype(), declared in the
 # module's xml_internal.h (see CLAUDE.md "Test access to internal
 # symbols"). Expose that src/ directory to the XML reader test alone.
 ra8_test_add_include_dirs(test_xml ${FW_ROOT}/apps/shared_libs/xml/src)
-
-# The resident and streaming RABOOK1 tests share one caller-owned fixture
-# implementation. Compile it into each standalone executable so neither test
-# depends on state or symbols owned by its sibling process.
-foreach(rabook_compile_test IN ITEMS test_rabook_compile test_rabook_compile_stream)
-  ra8_test_add_sources(
-    ${rabook_compile_test}
-    ${FW_ROOT}/apps/shared_libs/rabook_compile/tests/src/rabook_compile_test_fixture.c
-  )
-endforeach()
 
 ra8_add_zig_library(
   NAME
@@ -641,33 +607,6 @@ ra8_test_add_include_dirs(
 # The hosted stream adapter is compiled only into its focused target: firmware
 # compositions never acquire POSIX descriptor dependencies transitively.
 # test_ra8_io_stream_posix runs in ra8_suite_core_zig_tests (RA8FW-1573).
-
-# The strict book-stream MC/DC vectors call documented private validator seams
-# whose types and declarations remain outside the public library ABI. The
-# strict-reader suites and the per-operand MC/DC suites are two translation
-# units so neither reaches the file-size cap, and each links its own copy of
-# the shared RABOOK1 fixture so neither test process depends on state owned by
-# its sibling.
-foreach(book_stream_test IN ITEMS test_book_stream test_book_stream_mcdc)
-  if(TARGET ${book_stream_test})
-    target_include_directories(${book_stream_test} PRIVATE ${FW_ROOT}/apps/shared_libs/book/src)
-    target_sources(
-      ${book_stream_test} PRIVATE ${FW_ROOT}/apps/shared_libs/book/tests/src/book_stream_fixture.c
-    )
-  endif()
-endforeach()
-
-# The resident and streaming RABOOK1 tests share one caller-owned fixture
-# implementation. Compile it into each standalone executable so neither test
-# depends on state or symbols owned by its sibling process.
-foreach(rabook_compile_test IN ITEMS test_rabook_compile test_rabook_compile_stream)
-  if(TARGET ${rabook_compile_test})
-    target_sources(
-      ${rabook_compile_test}
-      PRIVATE ${FW_ROOT}/apps/shared_libs/rabook_compile/tests/src/rabook_compile_test_fixture.c
-    )
-  endif()
-endforeach()
 
 # test_ra8_freestanding: standalone executable linking the project-owned
 # freestanding runtime primitives, proving execution of project primitives

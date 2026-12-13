@@ -265,19 +265,6 @@ fn applyTestOverrides(b: *std.Build, target: std.Build.ResolvedTarget, e: *TestE
     } else if (std.mem.eql(u8, n, "test_ra8_io_stream_posix")) {
         e.extra_include_dirs = &posix_include_dirs;
         e.needs_ra8_posix = true;
-    } else if (std.mem.eql(u8, n, "test_book_stream") or std.mem.eql(u8, n, "test_book_stream_mcdc")) {
-        e.extra_sources = &.{"../apps/shared_libs/book/tests/src/book_stream_fixture.c"};
-        e.extra_include_dirs = &.{"../apps/shared_libs/book/src"};
-    } else if (std.mem.eql(u8, n, "test_xml")) {
-        e.extra_include_dirs = &.{"../apps/shared_libs/xml/src"};
-    } else if (std.mem.eql(u8, n, "test_rabook_compile") or std.mem.eql(u8, n, "test_rabook_compile_stream")) {
-        e.extra_sources = &.{"../apps/shared_libs/rabook_compile/tests/src/rabook_compile_test_fixture.c"};
-    } else if (std.mem.eql(u8, n, "test_comic_cbt")) {
-        e.extra_include_dirs = &.{"../apps/shared_libs/unarch/tests/inc"};
-    } else if (std.mem.eql(u8, n, "test_rabook_import_streamed") or std.mem.eql(u8, n, "test_rabook_import_m33")) {
-        e.extra_include_dirs = &.{"../apps/shared_libs/rabook_compile/tests/inc"};
-    } else if (std.mem.eql(u8, n, "test_ra8_mkbookimg_names")) {
-        e.extra_include_dirs = &.{"../tools/mkbookimg/inc"};
     } else if (std.mem.eql(u8, n, "test_ereader_pageturn")) {
         e.extra_include_dirs = &.{"../examples/ek_ra8d2/hw_validated/hil/ereader_ui/inc"};
     } else if (std.mem.eql(u8, n, "test_ereader_panel") or

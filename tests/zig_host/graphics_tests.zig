@@ -335,7 +335,8 @@ const specs = [_]SuiteSpec{
         \\#include <stdint.h>
         \\#include <string.h>
         \\#include "epub.h"
-        \\#include "fixture_ahem.h"
+        \\extern const uint8_t  k_fixture_ahem[];
+        \\extern const uint32_t k_fixture_ahem_len;
         \\#include "ra8_err.h"
         \\#include "ra8_stbtt_guard.h"
         \\#include "reflow.h"

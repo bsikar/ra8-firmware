@@ -77,67 +77,12 @@ const tflm_lean_sources = [_][]const u8{
 pub fn wireWirelessAndCxx(b: *std.Build, ctx: special.SpecialContext) usize {
     var count: usize = 0;
     count += wireC6linkAndWifi(b, ctx);
-    count += wireXmlCxx(b, ctx);
     count += wireTflmCxx(b, ctx);
     return count;
 }
 
 fn wireC6linkAndWifi(_: *std.Build, _: special.SpecialContext) usize {
     return 0;
-}
-
-fn wireXmlCxx(b: *std.Build, ctx: special.SpecialContext) usize {
-    var count: usize = 0;
-
-    const xml_targets = [_]struct {
-        name: []const u8,
-        srcs: []const []const u8,
-        extra_incs: []const []const u8,
-    }{
-        .{
-            .name = "test_epub_xml_shim",
-            .srcs = &.{"../apps/shared_libs/epub/tests/src/test_epub_xml_shim.cpp"},
-            .extra_incs = &.{},
-        },
-        .{
-            .name = "test_epub_xml_shim_cov2",
-            .srcs = &.{"../apps/shared_libs/epub/tests/src/test_epub_xml_shim_cov2.cpp"},
-            .extra_incs = &.{},
-        },
-        .{
-            .name = "test_ra8_rabook_xml_shim",
-            .srcs = &.{
-                "../apps/shared_libs/xml/tests/src/test_ra8_rabook_xml_shim.cpp",
-                "../apps/shared_libs/xml/tests/src/test_ra8_rabook_xml_shim_limits.cpp",
-            },
-            .extra_incs = &.{
-                "../apps/shared_libs/xml/tests/inc",
-                "../apps/shared_libs/rabook_compile/src",
-            },
-        },
-    };
-
-    for (xml_targets) |t| {
-        if (!special.matchesAnySuite(ctx.suite, ctx.filter, t.name, &.{ "xml_cpp", "apps" })) continue;
-        const mod = b.createModule(.{
-            .target = ctx.target,
-            .optimize = ctx.c_optimize,
-            .link_libc = true,
-            .link_libcpp = true,
-            .sanitize_c = .off,
-        });
-        paths.addCommonIncludes(b, mod, ctx.bundle.esp_hosted);
-        for (t.extra_incs) |inc| mod.addIncludePath(b.path(inc));
-        for (t.srcs) |src| mod.addCSourceFile(.{ .file = b.path(src), .flags = &paths.unit_test_cxx_flags });
-        const exe = b.addExecutable(.{ .name = t.name, .root_module = mod });
-        ctx.bundle.attach(exe, ctx.target);
-        ctx.build_step.dependOn(&exe.step);
-        ctx.run_step.dependOn(&b.addRunArtifact(exe).step);
-        special.recordTest(b, ctx.manifest, "xml_cpp", t.name);
-        count += 1;
-    }
-
-    return count;
 }
 
 fn wireTflmCxx(b: *std.Build, ctx: special.SpecialContext) usize {

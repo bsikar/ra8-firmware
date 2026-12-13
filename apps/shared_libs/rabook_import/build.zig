@@ -7,6 +7,7 @@
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
+const Translator = @import("translate_c").Translator;
 
 const ObjectSpec = struct {
     name: []const u8,
@@ -214,68 +215,131 @@ pub fn build(b: *std.Build) void {
         const TestCase = struct {
             name: []const u8,
             src: []const u8,
+            header_source: []const u8,
             needs_compiler_stack: bool,
             needs_miniz: bool,
         };
         const cases = [_]TestCase{
             .{
                 .name = "test_rabook_import_crc",
-                .src = "tests/src/test_rabook_import_crc.c",
+                .src = "tests/rabook_import_crc_test.zig",
+                .header_source =
+                \\#include <stdbool.h>
+                \\#include <stddef.h>
+                \\#include <stdint.h>
+                \\#include "ra8_err.h"
+                \\#include "rabook_import_internal.h"
+                \\
+                ,
                 .needs_compiler_stack = false,
                 .needs_miniz = false,
             },
             .{
                 .name = "test_rabook_import",
-                .src = "tests/src/test_rabook_import.c",
+                .src = "tests/rabook_import_test.zig",
+                .header_source =
+                \\#include <stdbool.h>
+                \\#include <stddef.h>
+                \\#include <stdint.h>
+                \\#include "ra8_err.h"
+                \\#include "ra8_fs.h"
+                \\#include "ra8_log.h"
+                \\#include "rabook_import.h"
+                \\
+                ,
                 .needs_compiler_stack = false,
                 .needs_miniz = true,
             },
             .{
                 .name = "test_rabook_import_streamed",
-                .src = "tests/src/test_rabook_import_streamed.c",
+                .src = "tests/rabook_import_streamed_test.zig",
+                .header_source =
+                \\#include <stdbool.h>
+                \\#include <stddef.h>
+                \\#include <stdint.h>
+                \\#include "book.h"
+                \\#include "epub.h"
+                \\#include "ra8_err.h"
+                \\#include "ra8_fs.h"
+                \\#include "ra8_img_arena.h"
+                \\#include "ra8_log.h"
+                \\#include "ra8_rabook_pipeline.h"
+                \\#include "ra8_vmem.h"
+                \\#include "rabook_import_compiler.h"
+                \\#include "rabook_parity_fixture.h"
+                \\
+                ,
                 .needs_compiler_stack = true,
                 .needs_miniz = true,
             },
             .{
                 .name = "test_rabook_import_m33",
-                .src = "tests/src/test_rabook_import_m33.c",
+                .src = "tests/rabook_import_m33_test.zig",
+                .header_source =
+                \\#include <stdbool.h>
+                \\#include <stddef.h>
+                \\#include <stdint.h>
+                \\#include "book.h"
+                \\#include "epub.h"
+                \\#include "ra8_err.h"
+                \\#include "ra8_fs.h"
+                \\#include "ra8_img_arena.h"
+                \\#include "ra8_log.h"
+                \\#include "ra8_rabook_pipeline.h"
+                \\#include "ra8_vmem.h"
+                \\#include "rabook_import_compiler.h"
+                \\#include "rabook_parity_fixture.h"
+                \\
+                ,
                 .needs_compiler_stack = true,
                 .needs_miniz = true,
             },
         };
 
+        const wf_ri = b.addWriteFiles();
         for (cases) |tc| {
+            const hdr = wf_ri.add(b.fmt("{s}_c.h", .{tc.name}), tc.header_source);
+            const t: Translator = .init(b.dependency("translate_c", .{}), .{
+                .c_source_file = hdr,
+                .target = target,
+                .optimize = optimize,
+                .link_libc = true,
+                .default_init = true,
+            });
+            t.defineCMacro("RA8_OFF_TARGET", "1");
+            t.defineCMacro("UNIT_TEST", "1");
+            t.defineCMacro("static_assert", "_Static_assert");
+            t.defineCMacro("alignas", "_Alignas");
+            t.defineCMacro("alignof", "_Alignof");
+            t.defineCMacro("nullptr", "((void*)0)");
+            t.addIncludePath(b.path("src"));
+            t.addIncludePath(library.getEmittedIncludeTree());
+            t.addIncludePath(core_lib.getEmittedIncludeTree());
+            t.addIncludePath(fs_lib.getEmittedIncludeTree());
+            t.addIncludePath(b.path("../../../tests/support/inc"));
+            if (tc.needs_miniz) t.addIncludePath(miniz_host_lib.getEmittedIncludeTree());
+            if (tc.needs_compiler_stack) {
+                t.addIncludePath(hal_lib.getEmittedIncludeTree());
+                t.addIncludePath(imgdec_lib.getEmittedIncludeTree());
+                t.addIncludePath(mem_lib.getEmittedIncludeTree());
+                t.addIncludePath(book_lib.getEmittedIncludeTree());
+                t.addIncludePath(epub_lib.getEmittedIncludeTree());
+                t.addIncludePath(epub_miniz_lib.getEmittedIncludeTree());
+                t.addIncludePath(rabook_compile_lib.getEmittedIncludeTree());
+                t.addIncludePath(rabook_fixture_lib.getEmittedIncludeTree());
+                t.addIncludePath(reflow_lib.getEmittedIncludeTree());
+                t.addIncludePath(xml_lib.getEmittedIncludeTree());
+            }
+
             const mod = b.createModule(.{
+                .root_source_file = b.path(tc.src),
                 .target = target,
                 .optimize = optimize,
                 .link_libc = true,
                 .sanitize_c = .off,
             });
-            mod.addIncludePath(library.getEmittedIncludeTree());
-            mod.addIncludePath(core_lib.getEmittedIncludeTree());
-            mod.addIncludePath(fs_lib.getEmittedIncludeTree());
-            mod.addIncludePath(b.path("../../../tests/support/inc"));
-            if (tc.needs_miniz) {
-                mod.addIncludePath(miniz_host_lib.getEmittedIncludeTree());
-            }
-            if (tc.needs_compiler_stack) {
-                mod.addIncludePath(hal_lib.getEmittedIncludeTree());
-                mod.addIncludePath(imgdec_lib.getEmittedIncludeTree());
-                mod.addIncludePath(mem_lib.getEmittedIncludeTree());
-                mod.addIncludePath(book_lib.getEmittedIncludeTree());
-                mod.addIncludePath(epub_lib.getEmittedIncludeTree());
-                mod.addIncludePath(epub_miniz_lib.getEmittedIncludeTree());
-                mod.addIncludePath(rabook_compile_lib.getEmittedIncludeTree());
-                mod.addIncludePath(rabook_fixture_lib.getEmittedIncludeTree());
-                mod.addIncludePath(reflow_lib.getEmittedIncludeTree());
-                mod.addIncludePath(xml_lib.getEmittedIncludeTree());
-            }
-            mod.addCSourceFile(.{
-                .file = b.path(tc.src),
-                .flags = &host_c_flags,
-            });
-
-            const exe = b.addExecutable(.{
+            mod.addImport("c", t.mod);
+            const exe = b.addTest(.{
                 .name = tc.name,
                 .root_module = mod,
             });
@@ -309,7 +373,9 @@ pub fn build(b: *std.Build) void {
             mod.linkLibrary(core_lib);
             mod.linkLibrary(arch_lib);
 
-            _ = ra8_build.addHostTestRun(b, test_step, exe);
+            const run_test = b.addRunArtifact(exe);
+            ra8_build.configureHostTestRun(b, test_step, exe, run_test);
+            test_step.dependOn(&run_test.step);
         }
     }
 }

@@ -29,6 +29,10 @@ const storage_tests = @import("zig_host/storage_tests.zig");
 const storage_tests_part2 = @import("zig_host/storage_tests_part2.zig");
 const storage_tests_part3 = @import("zig_host/storage_tests_part3.zig");
 const runner = @import("zig_host/runner.zig");
+const shared_libs_book_comic_tests = @import("zig_host/shared_libs_book_comic_tests.zig");
+const shared_libs_epub_unarch_tests = @import("zig_host/shared_libs_epub_unarch_tests.zig");
+const shared_libs_jof_rabook_tests = @import("zig_host/shared_libs_jof_rabook_tests.zig");
+const shared_libs_reflow_tests = @import("zig_host/shared_libs_reflow_tests.zig");
 const special_tests = @import("zig_host/special_tests.zig");
 const usb_tests = @import("zig_host/usb_tests.zig");
 const special_wireless_cxx = @import("zig_host/special_wireless_cxx.zig");
@@ -134,6 +138,10 @@ pub fn build(b: *std.Build) void {
     _ = special_tests.wireCoreCryptoNpuStorage(b, special_ctx);
     _ = wireless_net_tests.wireWirelessNetSuites(b, special_ctx);
     _ = special_wireless_cxx.wireWirelessAndCxx(b, special_ctx);
+    _ = shared_libs_reflow_tests.wireReflowTests(b, special_ctx);
+    _ = shared_libs_book_comic_tests.wireBookComicAndMiscTests(b, special_ctx);
+    _ = shared_libs_jof_rabook_tests.wireJofAndRabookTests(b, special_ctx);
+    _ = shared_libs_epub_unarch_tests.wireEpubAndUnarchTests(b, special_ctx);
 
     const mocks_support_step = b.step(
         "mocks-support",

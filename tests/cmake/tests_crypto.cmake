@@ -95,7 +95,7 @@ target_include_directories(
 target_compile_options(test_psa_real_kat PRIVATE -Wall -Wextra -Werror)
 add_test(NAME test_psa_real_kat COMMAND test_psa_real_kat)
 
-if(REFLOW_USE_LITEHTML)
+if(REFLOW_USE_LITEHTML AND EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/../apps/shared_libs/reflow/tests/src/test_reflow_v2.cpp)
   add_executable(
     test_reflow_v2
     ${CMAKE_CURRENT_SOURCE_DIR}/../apps/shared_libs/reflow/tests/src/test_reflow_v2.cpp
