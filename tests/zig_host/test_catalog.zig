@@ -310,11 +310,10 @@ fn applyTestOverrides(b: *std.Build, target: std.Build.ResolvedTarget, e: *TestE
         e.extra_include_dirs = &.{"../tools/mkbookimg/inc"};
     } else if (std.mem.eql(u8, n, "test_ereader_pageturn")) {
         e.extra_include_dirs = &.{"../examples/ek_ra8d2/hw_validated/hil/ereader_ui/inc"};
-    } else if (std.mem.eql(u8, n, "test_ereader_panel")) {
-        e.extra_sources = &.{"../apps/board/stand_alone/ereader/src/er_panel.c"};
-        e.extra_include_dirs = &.{"../apps/board/stand_alone/ereader/inc"};
-    } else if (std.mem.eql(u8, n, "test_ereader_lowpower")) {
-        e.extra_sources = &.{"../apps/board/stand_alone/ereader/src/er_lowpower.c"};
+    } else if (std.mem.eql(u8, n, "test_ereader_panel") or
+        std.mem.eql(u8, n, "test_ereader_lowpower") or
+        std.mem.eql(u8, n, "test_ereader_render_accel"))
+    {
         e.extra_include_dirs = &.{"../apps/board/stand_alone/ereader/inc"};
     } else if (std.mem.eql(u8, n, "test_ra8_shelf_classify") or std.mem.eql(u8, n, "test_app_ereader_shelf_comic")) {
         e.extra_include_dirs = &.{"../examples/ek_ra8d2/hil_needs_revalidation/ereader_shelf/inc"};

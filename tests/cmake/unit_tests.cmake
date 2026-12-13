@@ -622,23 +622,14 @@ ra8_test_add_include_dirs(
   test_ereader_pageturn ${FW_ROOT}/examples/ek_ra8d2/hw_validated/hil/ereader_ui/inc
 )
 
-ra8_test_add_sources(
-  test_ereader_panel ${FW_ROOT}/apps/board/stand_alone/ereader/src/er_panel.c
-)
 ra8_test_add_include_dirs(
   test_ereader_panel ${FW_ROOT}/apps/board/stand_alone/ereader/inc
 )
 
-ra8_test_add_sources(
-  test_ereader_lowpower ${FW_ROOT}/apps/board/stand_alone/ereader/src/er_lowpower.c
-)
 ra8_test_add_include_dirs(
   test_ereader_lowpower ${FW_ROOT}/apps/board/stand_alone/ereader/inc
 )
 
-ra8_test_add_sources(
-  test_ereader_render_accel ${FW_ROOT}/apps/board/stand_alone/ereader/src/er_render_accel.c
-)
 ra8_test_add_include_dirs(
   test_ereader_render_accel ${FW_ROOT}/apps/board/stand_alone/ereader/inc
 )

@@ -528,6 +528,15 @@ ra8_add_zig_library(
 # unit_tests.cmake.
 ra8_add_zig_library(
   NAME
+  ereader
+  ZIG_ROOT
+  ${FW_ROOT}/apps/board/stand_alone/ereader
+  LIBRARY_NAME
+  ereader
+)
+
+ra8_add_zig_library(
+  NAME
   ra8_display_pal
   ZIG_ROOT
   ${FW_ROOT}/libs/ra8_display_pal

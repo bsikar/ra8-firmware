@@ -33,6 +33,7 @@ const standard_archive_specs = [_]ArchiveSpec{
     .{ .dep = "ra8_net_pal", .artifact = "ra8_net_pal" },
     .{ .dep = "ra8_lsm6dso", .artifact = "ra8_lsm6dso" },
     .{ .dep = "ra8_board_ek_ra8d2", .artifact = "ra8_board_ek_ra8d2" },
+    .{ .dep = "ereader", .artifact = "ereader" },
     .{ .dep = "ra8_hal", .artifact = "ra8_hal" },
     .{ .dep = "compress", .artifact = "vfs_compress" },
     .{ .dep = "compress", .artifact = "compress" },

@@ -1,0 +1,22 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Brighton Sikarskie
+.{
+    .name = .ereader,
+    .version = "0.1.0",
+    .fingerprint = 0x391f94a3e7a6752b,
+    .minimum_zig_version = "0.17.0",
+    .dependencies = .{
+        .ra8_zig_build = .{ .path = "../../../../tools/zig_build" },
+        .ra8_core = .{ .path = "../../../../libs/ra8_core" },
+        .ra8_display_pal = .{ .path = "../../../../libs/ra8_display_pal" },
+        .ra8_gfx = .{ .path = "../../../../libs/ra8_gfx" },
+        .ra8_hal = .{ .path = "../../../../libs/ra8_hal" },
+    },
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "inc",
+        "src",
+        "tests",
+    },
+}

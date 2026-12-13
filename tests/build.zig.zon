@@ -60,6 +60,7 @@
         .if_ra8_cgc = .{ .path = "../libs/if_ra8_cgc" },
         .if_ra8_gpt = .{ .path = "../libs/if_ra8_gpt" },
         .if_ra8_vfs = .{ .path = "../libs/if_ra8_vfs" },
+        .ereader = .{ .path = "../apps/board/stand_alone/ereader" },
         .book = .{ .path = "../apps/shared_libs/book" },
         .compress = .{ .path = "../apps/shared_libs/compress" },
         .epub = .{ .path = "../apps/shared_libs/epub" },
