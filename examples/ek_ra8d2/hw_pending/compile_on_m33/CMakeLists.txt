@@ -118,14 +118,15 @@ if(TARGET compile_on_m33_cpu1.elf)
   #     compile clean and none reaches -Wstack-usage=2048, so the EPUB parse
   #     path now carries real stack evidence. Their rows were the last ten in
   #     the inventory, which is now empty.
-  ra8_cpu1_add_first_party_sources(
-    compile_on_m33_cpu1.elf
-    ${RA8_REPO_ROOT}/apps/shared_libs/rabook_compile/src/rabook_compile.c
-    ${RA8_REPO_ROOT}/apps/shared_libs/rabook_compile/src/ra8_rabook_finalize.c
-    ${RA8_REPO_ROOT}/apps/shared_libs/rabook_compile/src/ra8_rabook_gray4.c
-    ${RA8_REPO_ROOT}/apps/shared_libs/rabook_compile/src/ra8_rabook_xml_shim.c
-    ${RA8_REPO_ROOT}/apps/shared_libs/rabook_compile/src/ra8_rabook_pipeline.c
+  _ra8_zig_build_archive(
+    rabook_compile_no_raster
+    "${RA8_REPO_ROOT}/apps/shared_libs/rabook_compile"
+    thumb-freestanding-eabihf
+    cortex_m33
+    _c1_rabook_archive
   )
+  add_custom_target(compile_on_m33_cpu1_zig_rabook DEPENDS "${_c1_rabook_archive}")
+  add_dependencies(compile_on_m33_cpu1.elf compile_on_m33_cpu1_zig_rabook)
   # The XML reader and EPUB front end are Zig archives now: cross-build them
   # for cortex_m33 and link them inside --start-group/--end-group alongside
   # ra8_core so __aeabi_* helpers emitted in ARM release builds resolve even
@@ -169,6 +170,7 @@ if(TARGET compile_on_m33_cpu1.elf)
   target_link_libraries(
     compile_on_m33_cpu1.elf
     PRIVATE -Wl,--start-group
+            "${_c1_rabook_archive}"
             "${_c1_xml_archive}"
             -lra8_epub_open
             -lra8_epub_chapter
@@ -186,7 +188,7 @@ if(TARGET compile_on_m33_cpu1.elf)
   set_property(
     TARGET compile_on_m33_cpu1.elf
     APPEND
-    PROPERTY LINK_DEPENDS "${_c1_xml_archive}" "${_c1_epub_archive}" "${_c1_core_archive}" "${_c1_hal_archive}"
+    PROPERTY LINK_DEPENDS "${_c1_rabook_archive}" "${_c1_xml_archive}" "${_c1_epub_archive}" "${_c1_core_archive}" "${_c1_hal_archive}"
   )
   # Still plain target_sources(): vendored miniz.c only (SOUP, deliberately
   # outside the first-party bar). Every first-party TU on this image now goes

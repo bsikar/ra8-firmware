@@ -952,6 +952,15 @@ ra8_add_zig_library(
 # strict book-stream suites keep testing it from outside.
 ra8_add_zig_library(
   NAME
+  rabook_compile
+  ZIG_ROOT
+  ${FW_ROOT}/apps/shared_libs/rabook_compile
+  LIBRARY_NAME
+  rabook_compile
+)
+
+ra8_add_zig_library(
+  NAME
   ra8_book
   ZIG_ROOT
   ${FW_ROOT}/apps/shared_libs/book

@@ -70,6 +70,7 @@
         .epub = .{ .path = "../apps/shared_libs/epub" },
         .jof = .{ .path = "../apps/shared_libs/jof" },
         .longstrip = .{ .path = "../apps/shared_libs/longstrip" },
+        .rabook_compile = .{ .path = "../apps/shared_libs/rabook_compile" },
         .reflow = .{ .path = "../apps/shared_libs/reflow" },
         .unarch = .{ .path = "../apps/shared_libs/unarch" },
         .webp = .{ .path = "../apps/shared_libs/webp" },
