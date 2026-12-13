@@ -1018,6 +1018,7 @@ test {
     _ = graph.cross_image.zigcc_toolchain;
     _ = @import("app_local_test.zig");
     _ = @import("parity_dispatch_test.zig");
+    _ = @import("elf_tool_test.zig");
 }
 
 test "a Zig boot unit learns TrustZone and the cache/MPU gates from its app" {

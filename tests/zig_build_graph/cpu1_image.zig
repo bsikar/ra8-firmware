@@ -360,7 +360,7 @@ pub fn add(b: *std.Build, step: *std.Build.Step, options: Options) std.Build.Laz
     link.addPrefixedFileArg("-T", linkScriptArg(b, options.app, options.image));
     const map = link.addPrefixedOutputFileArg(zigcc_toolchain.mapPrefix(options.zigcc), b.fmt("{s}.map", .{name}));
     link.addArg("-o");
-    const elf = link.addOutputFileArg(b.fmt("{s}.elf", .{name}));
+    const raw_elf = link.addOutputFileArg(b.fmt("{s}_raw.elf", .{name}));
     for (objects.items) |object| link.addFileArg(object);
     for (options.extra_objects) |object| link.addFileArg(object);
     for (options.middleware_archives) |archive| link.addFileArg(archive);
@@ -372,29 +372,19 @@ pub fn add(b: *std.Build, step: *std.Build.Step, options: Options) std.Build.Laz
     zigcc_toolchain.addLinkArgs(link, options.zigcc, &.{"-Wl,--end-group"});
     zigcc_toolchain.addRuntimeLib(link, options.zigcc, .cortex_m33);
     zigcc_toolchain.addLinkArgs(link, options.zigcc, options.image.extra_link_flags);
+    const elf = zigcc_toolchain.finalizeElf(b, options.zigcc, raw_elf, b.fmt("{s}.elf", .{name}));
 
-    const hex = objcopyTo(b, options.objcopy, "ihex", elf, b.fmt("{s}.hex", .{name}));
-    const bin = objcopyTo(b, options.objcopy, "binary", elf, b.fmt("{s}.bin", .{name}));
+    const hex = zigcc_toolchain.objcopyTo(b, options.zigcc, options.objcopy, "ihex", &.{}, elf, b.fmt("{s}.hex", .{name}));
+    const bin = zigcc_toolchain.objcopyTo(b, options.zigcc, options.objcopy, "binary", &.{}, elf, b.fmt("{s}.bin", .{name}));
 
-    // The raw image packed as a relocatable object whose single section is the
-    // one the M85 linker script pins. objcopy also emits `_binary_*_start` /
-    // `_end` / `_size` symbols derived from the INPUT PATH; nothing in the tree
-    // references them (the M85 side finds the image through the linker
-    // script's own symbols), which is why a build-directory-dependent symbol
-    // name is not a parity difference.
-    const pack = b.addSystemCommand(&.{
+    const blob = zigcc_toolchain.packBinaryObject(
+        b,
+        options.zigcc,
         options.objcopy,
-        "-I",
-        "binary",
-        "-O",
-        "elf32-littlearm",
-        "-B",
-        "arm",
-        "--rename-section",
-        b.fmt(".data={s},alloc,load,readonly,contents", .{options.image.section}),
-    });
-    pack.addFileArg(bin);
-    const blob = pack.addOutputFileArg(b.fmt("{s}_blob.o", .{name}));
+        options.image.section,
+        bin,
+        b.fmt("{s}_blob.o", .{name}),
+    );
 
     inline for (.{ .{ elf, "elf" }, .{ hex, "hex" }, .{ bin, "bin" }, .{ map, "map" } }) |artifact| {
         step.dependOn(&b.addInstallFileWithDir(
@@ -404,9 +394,7 @@ pub fn add(b: *std.Build, step: *std.Build.Step, options: Options) std.Build.Laz
         ).step);
     }
 
-    const report_size = b.addSystemCommand(&.{options.size});
-    report_size.addFileArg(elf);
-    step.dependOn(&report_size.step);
+    zigcc_toolchain.reportSize(b, options.zigcc, options.size, step, elf);
 
     return blob;
 }
@@ -457,9 +445,7 @@ fn objcopyTo(
     elf: std.Build.LazyPath,
     output_name: []const u8,
 ) std.Build.LazyPath {
-    const run = b.addSystemCommand(&.{ objcopy_path, "-O", format });
-    run.addFileArg(elf);
-    return run.addOutputFileArg(output_name);
+    return zigcc_toolchain.objcopyTo(b, null, objcopy_path, format, &.{}, elf, output_name);
 }
 
 /// The CPU1 translation units, as compile-database rows. Generic over the

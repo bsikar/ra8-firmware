@@ -228,8 +228,8 @@ fn txmModuleObjects(b: *std.Build, named: ?[]const u8, tools: cross_build.Tools,
     var gnu_tools = tools;
     gnu_tools.zigcc = null;
     const module_tc = cross_build.middlewareToolchain(gnu_tools, globals, arm_flags.globalDefines(globals.production_build));
-    const built = cpu1_txm_hello.image(b, module_tc, tools.objcopy, module);
-    return b.allocator.dupe(std.Build.LazyPath, &.{cpu1_txm_hello.pack(b, tools.objcopy, module, built.bin)}) catch @panic("OOM");
+    const built = cpu1_txm_hello.image(b, module_tc, tools.objcopy, tools.zigcc, module);
+    return b.allocator.dupe(std.Build.LazyPath, &.{cpu1_txm_hello.pack(b, tools.zigcc, tools.objcopy, module, built.bin)}) catch @panic("OOM");
 }
 
 /// The signed `.ra8app` of a module an image carries to admit and load
@@ -244,7 +244,7 @@ fn ra8appModuleObjects(b: *std.Build, step: *std.Build.Step, named: ?[]const u8,
     var gnu_tools = tools;
     gnu_tools.zigcc = null;
     const module_tc = cross_build.middlewareToolchain(gnu_tools, globals, arm_flags.globalDefines(globals.production_build));
-    const built = cpu1_txm_hello.image(b, module_tc, tools.objcopy, module);
+    const built = cpu1_txm_hello.image(b, module_tc, tools.objcopy, tools.zigcc, module);
     const identity: txm_ra8app.Identity = if (std.mem.eql(u8, wanted, "txm_translate_m33"))
         txm_ra8app.translate
     else if (std.mem.eql(u8, wanted, "txm_touch_led_m33"))
@@ -258,7 +258,7 @@ fn ra8appModuleObjects(b: *std.Build, step: *std.Build.Step, named: ?[]const u8,
     else
         @panic("an image names a module txm_ra8app has no Identity for");
     const ra8app = txm_ra8app.add(b, step, module.name, built.bin, identity);
-    return b.allocator.dupe(std.Build.LazyPath, &.{cpu1_txm_hello.pack(b, tools.objcopy, module, ra8app)}) catch @panic("OOM");
+    return b.allocator.dupe(std.Build.LazyPath, &.{cpu1_txm_hello.pack(b, tools.zigcc, tools.objcopy, module, ra8app)}) catch @panic("OOM");
 }
 
 fn ra8appModulesObjects(b: *std.Build, step: *std.Build.Step, names: []const []const u8, tools: cross_build.Tools, globals: build_type.Globals) []const std.Build.LazyPath {
@@ -286,9 +286,9 @@ pub fn addTxmHelloM33(b: *std.Build, step: *std.Build.Step, test_step: *std.Buil
     var gnu_tools = tools;
     gnu_tools.zigcc = null;
     const module_tc = cross_build.middlewareToolchain(gnu_tools, globals, arm_flags.globalDefines(globals.production_build));
-    const built = cpu1_txm_hello.add(b, step, module_tc, tools.objcopy, cpu1_txm_hello.hello_world);
+    const built = cpu1_txm_hello.add(b, step, module_tc, tools.objcopy, null, cpu1_txm_hello.hello_world);
     txm_ra8app.addCheck(b, test_step, txm_ra8app.add(b, step, cpu1_txm_hello.hello_world.name, built.bin, txm_ra8app.hello));
-    const fault = cpu1_txm_hello.image(b, module_tc, tools.objcopy, cpu1_txm_hello.fault);
+    const fault = cpu1_txm_hello.image(b, module_tc, tools.objcopy, null, cpu1_txm_hello.fault);
     _ = txm_ra8app.add(b, step, cpu1_txm_hello.fault.name, fault.bin, txm_ra8app.hello);
 }
 
@@ -304,7 +304,7 @@ pub fn addTxmTourM33(b: *std.Build, step: *std.Build.Step, globals: build_type.G
     var gnu_tools = tools;
     gnu_tools.zigcc = null;
     const module_tc = cross_build.middlewareToolchain(gnu_tools, globals, arm_flags.globalDefines(globals.production_build));
-    const built = cpu1_txm_hello.add(b, step, module_tc, tools.objcopy, cpu1_txm_hello.tour);
+    const built = cpu1_txm_hello.add(b, step, module_tc, tools.objcopy, null, cpu1_txm_hello.tour);
     _ = txm_ra8app.add(b, step, cpu1_txm_hello.tour.name, built.bin, txm_ra8app.tour);
 }
 
@@ -320,7 +320,7 @@ pub fn addTxmTranslateM33(b: *std.Build, step: *std.Build.Step, globals: build_t
     var gnu_tools = tools;
     gnu_tools.zigcc = null;
     const module_tc = cross_build.middlewareToolchain(gnu_tools, globals, arm_flags.globalDefines(globals.production_build));
-    const built = cpu1_txm_hello.add(b, step, module_tc, tools.objcopy, cpu1_txm_hello.translate);
+    const built = cpu1_txm_hello.add(b, step, module_tc, tools.objcopy, null, cpu1_txm_hello.translate);
     _ = txm_ra8app.add(b, step, cpu1_txm_hello.translate.name, built.bin, txm_ra8app.translate);
 }
 
@@ -335,7 +335,7 @@ pub fn addTxmTouchLedM33(b: *std.Build, step: *std.Build.Step, globals: build_ty
     var gnu_tools = tools;
     gnu_tools.zigcc = null;
     const module_tc = cross_build.middlewareToolchain(gnu_tools, globals, arm_flags.globalDefines(globals.production_build));
-    const built = cpu1_txm_hello.add(b, step, module_tc, tools.objcopy, cpu1_txm_hello.touch_led);
+    const built = cpu1_txm_hello.add(b, step, module_tc, tools.objcopy, null, cpu1_txm_hello.touch_led);
     _ = txm_ra8app.add(b, step, cpu1_txm_hello.touch_led.name, built.bin, txm_ra8app.touch_led);
 }
 
@@ -866,7 +866,7 @@ pub fn addCrossAppWithExtra(
         break :blk link.addPrefixedOutputFileArg(zigcc_toolchain.outImplibPrefix(tools.zigcc), name);
     } else null;
     link.addArg("-o");
-    const elf = link.addOutputFileArg(b.fmt("{s}.elf", .{app.name}));
+    const raw_elf = link.addOutputFileArg(b.fmt("{s}_raw.elf", .{app.name}));
     if (cpu1_blob) |blob| link.addFileArg(blob);
     // The M85 manager's own module blob, pinned by the app script's
     // `.txm_module` section the way the CPU1 image pins its own.
@@ -901,9 +901,10 @@ pub fn addCrossAppWithExtra(
     // a static archive resolved on either side of libgcc can pull a different
     // set of members.
     if (local_archive) |archive| link.addFileArg(archive);
+    const elf = zigcc_toolchain.finalizeElf(b, tools.zigcc, raw_elf, b.fmt("{s}.elf", .{app.name}));
 
-    const hex = objcopyTo(b, tools.objcopy, "ihex", elf, b.fmt("{s}.hex", .{app.name}));
-    const bin = objcopyTo(b, tools.objcopy, "binary", elf, b.fmt("{s}.bin", .{app.name}));
+    const hex = zigcc_toolchain.objcopyTo(b, tools.zigcc, tools.objcopy, "ihex", &.{}, elf, b.fmt("{s}.hex", .{app.name}));
+    const bin = zigcc_toolchain.objcopyTo(b, tools.zigcc, tools.objcopy, "binary", &.{}, elf, b.fmt("{s}.bin", .{app.name}));
     if (app.mram_length) |mram_spec| {
         if (!app.cpu1_image) {
             const budget = build_type.parseMramBytes(mram_spec) orelse
@@ -959,9 +960,7 @@ pub fn addCrossAppWithExtra(
     }
 
     // The size report CMake prints as a post-build command.
-    const report_size = b.addSystemCommand(&.{tools.size});
-    report_size.addFileArg(elf);
-    arm_step.dependOn(&report_size.step);
+    zigcc_toolchain.reportSize(b, tools.zigcc, tools.size, arm_step, elf);
 }
 
 /// The app's Zig main as one relocatable M85 object. Unwind tables off, as
@@ -1054,14 +1053,3 @@ fn zigNscObject(
     return object.getEmittedBin();
 }
 
-fn objcopyTo(
-    b: *std.Build,
-    objcopy_path: []const u8,
-    format: []const u8,
-    elf: std.Build.LazyPath,
-    output_name: []const u8,
-) std.Build.LazyPath {
-    const run = b.addSystemCommand(&.{ objcopy_path, "-O", format });
-    run.addFileArg(elf);
-    return run.addOutputFileArg(output_name);
-}

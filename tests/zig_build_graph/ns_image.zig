@@ -461,15 +461,11 @@ fn objcopyTo(
     b: *std.Build,
     ctx: Context,
     format: []const u8,
-    extra: []const []const u8,
+    remove_sections: []const []const u8,
     elf: std.Build.LazyPath,
     output_name: []const u8,
 ) std.Build.LazyPath {
-    const run = b.addSystemCommand(&.{ctx.objcopy});
-    run.addArgs(extra);
-    run.addArgs(&.{ "-O", format });
-    run.addFileArg(elf);
-    return run.addOutputFileArg(output_name);
+    return zigcc_toolchain.objcopyTo(b, ctx.zigcc, ctx.objcopy, format, remove_sections, elf, output_name);
 }
 
 /// The script this image links with: the app's own override when it names one,
@@ -555,7 +551,7 @@ pub fn add(b: *std.Build, arm_step: *std.Build.Step, ctx: Context) void {
     if (ctx.implib) |imp| link.addFileArg(imp);
     if (image.uses.len != 0) zigcc_toolchain.addLinkArgs(link, ctx.zigcc, middleware_mod.appLinkOptions(b.allocator, &.{ctx.middleware}));
     link.addArg("-o");
-    const elf = link.addOutputFileArg(b.fmt("{s}.elf", .{image.name}));
+    const raw_elf = link.addOutputFileArg(b.fmt("{s}_raw.elf", .{image.name}));
     for (objects.items) |object| link.addFileArg(object);
     // The archives last and NO -lgcc: this target names threadx_ns as its only
     // link library, and ra8_core rides in behind it as that library's
@@ -578,6 +574,7 @@ pub fn add(b: *std.Build, arm_step: *std.Build.Step, ctx: Context) void {
     zigcc_toolchain.addLinkArgs(link, ctx.zigcc, &.{"-Wl,--end-group"});
     zigcc_toolchain.addRuntimeLib(link, ctx.zigcc, .cortex_m85);
     zigcc_toolchain.addLinkArgs(link, ctx.zigcc, image.link_libs);
+    const elf = zigcc_toolchain.finalizeElf(b, ctx.zigcc, raw_elf, b.fmt("{s}.elf", .{image.name}));
 
     const bin = objcopyTo(b, ctx, "binary", &.{}, elf, b.fmt("{s}.bin", .{image.name}));
     const ns_hex = objcopyTo(b, ctx, "ihex", &.{}, elf, b.fmt("{s}.hex", .{image.name}));
@@ -607,9 +604,7 @@ pub fn add(b: *std.Build, arm_step: *std.Build.Step, ctx: Context) void {
         arm_step.dependOn(&b.addInstallFileWithDir(merged, .{ .custom = "arm" }, b.fmt("{s}.hex", .{ctx.app_name})).step);
     }
 
-    const report_size = b.addSystemCommand(&.{ctx.size});
-    report_size.addFileArg(elf);
-    arm_step.dependOn(&report_size.step);
+    zigcc_toolchain.reportSize(b, ctx.zigcc, ctx.size, arm_step, elf);
 }
 
 /// The NS image's rows for `zig build compile-db`. Their own rows, not a
