@@ -222,12 +222,18 @@ jobs:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           RA8_TEST_SHARD: ${{ matrix.shard }}/4
         run: /bin/bash -p scripts/ci/run_affected_gate.sh test-suites "$PR_BASE_SHA"
-      - name: Build host tests
+      - name: Run Zig build-graph tests and shapes ledger (shard 1)
+        if: github.event_name != 'pull_request' && matrix.shard == 1
+        run: zig build test test-soup shapes
+      - name: Build and run host tests (shard ${{ matrix.shard }}/4)
         if: github.event_name != 'pull_request'
-        run: /bin/bash -p tests/build_tests.sh
-      - name: Run host tests (shard ${{ matrix.shard }}/4)
-        if: github.event_name != 'pull_request'
-        run: /bin/bash -p tests/run_tests.sh --shard "${{ matrix.shard }}/4"
+        run: |
+          if grep -q 'b\.step("host-tests"' build.zig; then
+            zig build host-tests -Dshard=${{ matrix.shard }}/4
+          else
+            /bin/bash -p tests/build_tests.sh
+            /bin/bash -p tests/run_tests.sh --shard "${{ matrix.shard }}/4"
+          fi
 
   eil-ek-ra8d2:
     needs: [gate]
