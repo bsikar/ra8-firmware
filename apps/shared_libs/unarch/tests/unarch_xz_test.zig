@@ -374,20 +374,20 @@ test "xz: policy bounds fire" {
     try testing.expectEqual(@as(usize, 0), got);
 
     got = 1;
-    var mem: c.unarch_mem_t = .{ .base = &c.k_fx_xz_crc64_4k, .len = c.k_fx_xz_crc64_4k.len };
+    var mem: c.unarch_mem_t = .{ .base = c.k_fx_xz_crc64_4k, .len = c.k_fx_xz_crc64_4k_len };
     try testing.expectEqual(
         @as(c.ra8_err_t, c.k_ra8_err_no_mem),
-        txUnwrapArena(&mem, c.k_fx_xz_crc64_4k.len, null, &got),
+        txUnwrapArena(&mem, c.k_fx_xz_crc64_4k_len, null, &got),
     );
     try testing.expectEqual(@as(usize, 0), got);
 
     got = 1;
     var loose = c.ra8_decomp_limits_default();
     loose.max_ratio = k_t_ratio_loose;
-    var bomb: c.unarch_mem_t = .{ .base = &c.k_fx_xz_special.bomb_1m, .len = c.k_fx_xz_special.bomb_1m.len };
+    var bomb: c.unarch_mem_t = .{ .base = c.k_fx_xz_bomb_1m, .len = c.k_fx_xz_bomb_1m_len };
     try testing.expectEqual(
         @as(c.ra8_err_t, c.k_ra8_err_no_mem),
-        txUnwrapArena(&bomb, c.k_fx_xz_special.bomb_1m.len, &loose, &got),
+        txUnwrapArena(&bomb, c.k_fx_xz_bomb_1m_len, &loose, &got),
     );
     try testing.expectEqual(@as(usize, 0), got);
 }

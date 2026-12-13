@@ -278,7 +278,7 @@ pub fn wireEreaderTests(b: *std.Build, ctx: special.SpecialContext) usize {
             if (std.mem.endsWith(u8, src, ".zig")) {
                 const zmod = b.createModule(.{
                     .root_source_file = b.path(src),
-                    .target = target,
+                    .target = ctx.target,
                     .optimize = ctx.c_optimize,
                     .link_libc = true,
                 });

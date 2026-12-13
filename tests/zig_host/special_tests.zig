@@ -90,7 +90,6 @@ pub fn wireCoreCryptoNpuStorage(b: *std.Build, ctx: SpecialContext) usize {
                 count += 1;
             }
             if (want_kat) {
-                const Translator = @import("translate_c").Translator;
                 const translate_c_dep = b.dependency("translate_c", .{});
                 const wf_kat = b.addWriteFiles();
                 const kat_hdr = wf_kat.add("psa_real_kat_c.h",
@@ -167,7 +166,6 @@ fn wireNpuCSuites(b: *std.Build, ctx: SpecialContext) usize {
         "-Werror",
     };
 
-    const Translator = @import("translate_c").Translator;
     const translate_c_dep = b.dependency("translate_c", .{});
     const wf_npu = b.addWriteFiles();
 
@@ -294,7 +292,6 @@ fn makeLxTranslator(
     levelx: ?*std.Build.Dependency,
     extra_incs: []const []const u8,
 ) *std.Build.Module {
-    const Translator = @import("translate_c").Translator;
     const hdr = wf.add(b.fmt("{s}_c.h", .{name}), headers);
     const t: Translator = .init(translate_c_dep, .{
         .c_source_file = hdr,
@@ -371,15 +368,6 @@ fn wireStorageSpecialSuites(b: *std.Build, ctx: SpecialContext) usize {
     const lx_port_dep = b.lazyDependency("ra8_levelx_port", .{ .target = ctx.target, .optimize = ctx.c_optimize, .standalone = true }) orelse return count;
     const lx_fs_be_lib = lx_port_dep.artifact("ra8_lx_fs_backend");
     const lx_fake_ram = mocks_support.buildLxNorFakeRamLib(b, ctx.target, ctx.c_optimize, ctx.bundle.esp_hosted, levelx);
-
-    const lx_test_flags = &[_][]const u8{
-        "-std=gnu23",
-        "-DRA8_OFF_TARGET",
-        "-DUNIT_TEST",
-        "-DLX_STANDALONE_ENABLE",
-        "-Wall",
-        "-Wextra",
-    };
 
     if (want_cs) {
         const cs_incs = &[_][]const u8{ "../libs/ra8_cache_store/inc", "../libs/ra8_cache_store/src" };
