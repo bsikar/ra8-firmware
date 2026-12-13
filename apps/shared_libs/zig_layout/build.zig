@@ -49,4 +49,31 @@ pub fn build(b: *std.Build) void {
     suite_mod.addImport("zig_layout", zig_layout_mod);
     const suite_tests = b.addTest(.{ .root_module = suite_mod });
     test_step.dependOn(&b.addRunArtifact(suite_tests).step);
+
+    // Freestanding Cortex-M85 codegen verification (zero heap, zero libc/OS)
+    const arm_target = b.resolveTargetQuery(.{
+        .cpu_arch = .thumb,
+        .os_tag = .freestanding,
+        .abi = .eabihf,
+        .cpu_model = .{ .explicit = &std.Target.arm.cpu.cortex_m85 },
+    });
+    const arm_pkg_mod = b.createModule(.{
+        .root_source_file = b.path("src/root.zig"),
+        .target = arm_target,
+        .optimize = .ReleaseSmall,
+    });
+    const arm_probe_mod = b.createModule(.{
+        .root_source_file = b.path("tests/freestanding_check.zig"),
+        .target = arm_target,
+        .optimize = .ReleaseSmall,
+    });
+    arm_probe_mod.addImport("zig_layout", arm_pkg_mod);
+    const arm_probe_exe = b.addExecutable(.{
+        .name = "zig_layout_m85_probe.elf",
+        .root_module = arm_probe_mod,
+    });
+    arm_probe_exe.entry = .{ .symbol_name = "_start" };
+    const install_probe = b.addInstallFile(arm_probe_exe.getEmittedBin(), "freestanding/zig_layout_m85_probe.elf");
+    const fs_step = b.step("freestanding-check", "Compile full layout engine for thumb-freestanding-eabihf Cortex-M85");
+    fs_step.dependOn(&install_probe.step);
 }
