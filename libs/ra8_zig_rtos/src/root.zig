@@ -18,6 +18,8 @@ pub const tz = @import("tz.zig");
 pub const grant = @import("grant.zig");
 pub const module_loader = @import("module_loader.zig");
 pub const arch_armv8m = @import("arch_armv8m.zig");
+pub const zmod = @import("zmod.zig");
+pub const fw_os_rtos = @import("fw_os_rtos.zig");
 
 pub const KernelConfig = config.KernelConfig;
 pub const RtosError = config.RtosError;
@@ -33,3 +35,5 @@ pub const ModuleGrantTable = grant.ModuleGrantTable;
 pub const ModuleManager = module_loader.ModuleManager;
 pub const TzBoundary = tz.TzBoundary;
 pub const Armv8mPort = arch_armv8m.Armv8mPort;
+pub const ModulePortBinding = zmod.ModulePortBinding;
+pub const FwOsRuntime = fw_os_rtos.FwOsRuntime;

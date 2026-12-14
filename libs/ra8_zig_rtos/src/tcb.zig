@@ -228,6 +228,7 @@ comptime {
 pub const ThreadDesc = struct {
     name: []const u8 = "thread",
     entry: ?*const fn (usize) void = null,
+    entry_addr: usize = 0,
     arg: usize = 0,
     priority: Priority = cfg_mod.prio_normal,
     time_slice_ticks: u32 = 0,

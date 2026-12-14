@@ -41,6 +41,7 @@ pub fn build(b: *std.Build) void {
         "tests/scheduler_test.zig",
         "tests/sync_test.zig",
         "tests/isolation_test.zig",
+        "tests/zmod_fw_os_test.zig",
     };
 
     for (test_files) |path| {

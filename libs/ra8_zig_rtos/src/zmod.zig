@@ -1,0 +1,214 @@
+//! SPDX-License-Identifier: MIT
+//! Copyright (c) 2026 Brighton Sikarskie
+//!
+//! `ZMOD` relocatable module runtime helpers, `SVC` syscall stubs, `ZMOD`
+//! packer, and `Armv8mPort` <-> `ModuleManager` wiring (`RA8FW-1621`).
+
+const std = @import("std");
+const cfg_mod = @import("config.zig");
+const tcb_mod = @import("tcb.zig");
+const grant_mod = @import("grant.zig");
+const ml_mod = @import("module_loader.zig");
+const arch_mod = @import("arch_armv8m.zig");
+
+pub const SyscallKind = grant_mod.SyscallKind;
+pub const ModuleHeader = ml_mod.ModuleHeader;
+pub const RelocEntry = ml_mod.RelocEntry;
+
+/// Argument block passed by pointer in `r1` for `SyscallKind.app_request`.
+pub const AppRequestFrame = extern struct {
+    request: u32 = 0,
+    arg0: u32 = 0,
+    arg1: u32 = 0,
+    arg2: u32 = 0,
+};
+
+/// Pack a `ZMOD` relocatable image into `out_buf` and return the populated slice.
+pub fn packImage(
+    out_buf: []u8,
+    params: struct {
+        flags: u16 = 0,
+        code: []const u8,
+        data: []const u8 = &.{},
+        bss_size: u32 = 0,
+        entry_offset: u32 = 0,
+        stack_size: u32 = 1024,
+        relocs: []const RelocEntry = &.{},
+        requested_caps: grant_mod.Capabilities = grant_mod.Capabilities.all_standard,
+        priority: cfg_mod.Priority = cfg_mod.prio_normal,
+        time_slice_ticks: u8 = 0,
+    },
+) ml_mod.LoaderError![]const u8 {
+    if (params.code.len == 0) return ml_mod.LoaderError.InvalidSegmentSize;
+    if (params.entry_offset >= params.code.len) return ml_mod.LoaderError.EntryOutOfBounds;
+    if (params.stack_size < tcb_mod.min_stack_bytes) return ml_mod.LoaderError.InvalidSegmentSize;
+
+    const payload_start: usize = @sizeOf(ModuleHeader);
+    const reloc_bytes: usize = params.relocs.len * @sizeOf(RelocEntry);
+    const code_start: usize = payload_start + reloc_bytes;
+    const data_start: usize = code_start + params.code.len;
+    const total_len: usize = data_start + params.data.len;
+    if (out_buf.len < total_len) return ml_mod.LoaderError.ArenaTooSmall;
+
+    for (params.relocs, 0..) |rel, idx| {
+        const off = payload_start + idx * @sizeOf(RelocEntry);
+        @memcpy(out_buf[off .. off + @sizeOf(RelocEntry)], std.mem.asBytes(&rel));
+    }
+    @memcpy(out_buf[code_start .. code_start + params.code.len], params.code);
+    if (params.data.len > 0) {
+        @memcpy(out_buf[data_start .. data_start + params.data.len], params.data);
+    }
+
+    const crc = ml_mod.crc32(out_buf[payload_start..total_len]);
+    const hdr = ModuleHeader{
+        .magic = ml_mod.module_magic,
+        .abi_version = ml_mod.module_abi_version,
+        .flags = params.flags,
+        .code_size = @intCast(params.code.len),
+        .data_size = @intCast(params.data.len),
+        .bss_size = params.bss_size,
+        .entry_offset = params.entry_offset,
+        .stack_size = params.stack_size,
+        .reloc_count = @intCast(params.relocs.len),
+        .requested_caps = @bitCast(params.requested_caps),
+        .priority = params.priority,
+        .time_slice_ticks = params.time_slice_ticks,
+        .payload_crc32 = crc,
+    };
+    @memcpy(out_buf[0..@sizeOf(ModuleHeader)], std.mem.asBytes(&hdr));
+    return out_buf[0..total_len];
+}
+
+/// Bind a `ModuleManager(cfg)` to `Armv8mPort(cfg)` so `SVC_Handler` and
+/// `MemManage_Handler` / `BusFault_Handler` dispatch directly into the module
+/// manager with zero boilerplate in firmware images.
+pub fn ModulePortBinding(comptime cfg: cfg_mod.KernelConfig) type {
+    const Port = arch_mod.Armv8mPort(cfg);
+    const Mgr = ml_mod.ModuleManager(cfg);
+
+    return struct {
+        pub var active_mgr: ?*Mgr = null;
+
+        pub fn bind(mgr: *Mgr) void {
+            active_mgr = mgr;
+            Port.bind(mgr.kernel);
+            Port.svc_callback = &onSvc;
+            Port.fault_handler = &onFault;
+        }
+
+        fn onSvc(svc_num: u8, frame: *tcb_mod.HardwareFrame) void {
+            const mgr = active_mgr orelse return;
+            const k = mgr.kernel;
+            const tid = k.currentThread() orelse return;
+
+            switch (svc_num) {
+                @backingInt(arch_mod.SvcNumber.yield) => {
+                    k.yield() catch {};
+                },
+                @backingInt(arch_mod.SvcNumber.module_syscall) => {
+                    const kind = std.enums.fromInt(SyscallKind, frame.r0) orelse {
+                        frame.r0 = @bitCast(@as(i32, -1));
+                        return;
+                    };
+                    if (kind == .app_request) {
+                        const tcb = k.tcbConst(tid) catch {
+                            frame.r0 = @bitCast(@as(i32, -1));
+                            return;
+                        };
+                        if (tcb.privilege == .unprivileged) {
+                            if (tcb.module_id >= cfg.max_modules or !mgr.modules[tcb.module_id].active) {
+                                frame.r0 = @bitCast(@as(i32, -2));
+                                return;
+                            }
+                            const mod = &mgr.modules[tcb.module_id];
+                            mod.grants.checkUserSpan(frame.r1, @sizeOf(AppRequestFrame), false) catch {
+                                mgr.denied_syscall_count += 1;
+                                frame.r0 = @bitCast(@as(i32, -3));
+                                return;
+                            };
+                        }
+                        const req_ptr: *const AppRequestFrame = @ptrFromInt(frame.r1);
+                        const handler = mgr.app_request_handler orelse {
+                            frame.r0 = @bitCast(@as(i32, -6));
+                            return;
+                        };
+                        const rc = handler(tcb.module_id, req_ptr.request, req_ptr.arg0, req_ptr.arg1, req_ptr.arg2);
+                        frame.r0 = @bitCast(rc);
+                        return;
+                    }
+                    const res = mgr.dispatchSyscall(tid, kind, frame.r1, frame.r2, frame.r3);
+                    frame.r0 = if (kind == .ticks and res.status == 0) res.value else @bitCast(res.status);
+                },
+                else => {},
+            }
+        }
+
+        fn onFault(
+            frame: *tcb_mod.HardwareFrame,
+            cfsr: u32,
+            mmfar: u32,
+            bfar: u32,
+            shcsr: u32,
+        ) bool {
+            const mgr = active_mgr orelse return false;
+            const tid = mgr.kernel.currentThread() orelse return false;
+            const tcb = mgr.kernel.tcbConst(tid) catch return false;
+            const info = ml_mod.FaultInfo{
+                .thread_id = tid,
+                .module_id = tcb.module_id,
+                .pc = frame.pc,
+                .shcsr = shcsr,
+                .cfsr = cfsr,
+                .mmfar = mmfar,
+                .bfar = bfar,
+                .control = tcb.arch.control_npriv,
+            };
+            return mgr.handleMemoryFault(tid, &info);
+        }
+    };
+}
+
+/// Unprivileged module-side syscall ABI (`SVC #2`).
+pub const client = struct {
+    pub fn syscall(kind: SyscallKind, arg0: u32, arg1: u32, arg2: u32) i32 {
+        if (comptime cfg_mod.is_armv8m_target) {
+            return asm volatile ("svc #2"
+                : [ret] "={r0}" (-> i32),
+                : [k] "{r0}" (@as(u32, @intFromEnum(kind))),
+                  [a0] "{r1}" (arg0),
+                  [a1] "{r2}" (arg1),
+                  [a2] "{r3}" (arg2),
+                : .{ .memory = true, .r12 = true, .lr = true, .cpsr = true });
+        }
+        return 0;
+    }
+
+    pub fn yield() void {
+        if (comptime cfg_mod.is_armv8m_target) {
+            asm volatile ("svc #1" ::: .{ .memory = true });
+        }
+    }
+
+    pub fn sleep(sleep_ticks: u32) void {
+        _ = syscall(.sleep, sleep_ticks, 0, 0);
+    }
+
+    pub fn ticks() u32 {
+        return @bitCast(syscall(.ticks, 0, 0, 0));
+    }
+
+    pub fn exit(code: u32) noreturn {
+        _ = syscall(.exit, code, 0, 0);
+        while (true) {}
+    }
+
+    pub fn appRequest(request: u32, arg0: u32, arg1: u32, arg2: u32) i32 {
+        const frame = AppRequestFrame{
+            .request = request,
+            .arg0 = arg0,
+            .arg1 = arg1,
+            .arg2 = arg2,
+        };
+        return syscall(.app_request, @intFromPtr(&frame), @sizeOf(AppRequestFrame), 0);
+    }
+};

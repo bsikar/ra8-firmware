@@ -36,12 +36,13 @@ fn workerA(_: usize) void {
 
 comptime {
     ArmPort.exportHandlers();
+    ArmPort.exportModuleFaultHandlers();
 }
 
 export fn ra8_zig_rtos_arm_boot_check() callconv(.c) noreturn {
     g_kernel = ArmKernel.init();
     g_modules = ArmModules.init(&g_kernel, rtos.TzBoundary.ekRa8d2Canonical());
-    ArmPort.bind(&g_kernel);
+    rtos.ModulePortBinding(arm_cfg).bind(&g_modules);
 
     _ = g_kernel.createThread(.{
         .name = "worker_a",

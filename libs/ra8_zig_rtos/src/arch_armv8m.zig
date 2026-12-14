@@ -17,9 +17,7 @@ const sched_mod = @import("scheduler.zig");
 const mpu = @import("mpu.zig");
 
 /// True when compiling for freestanding Armv8-M Thumb (Cortex-M85 / Cortex-M33).
-pub const is_armv8m_target: bool =
-    (builtin.cpu.arch == .thumb or builtin.cpu.arch == .thumbeb) and
-    builtin.os.tag == .freestanding;
+pub const is_armv8m_target: bool = cfg_mod.is_armv8m_target;
 
 /// True when the Armv8-M target exposes hardware FP registers (`s0`-`s31`).
 pub const has_fpu: bool = is_armv8m_target and
@@ -101,24 +99,12 @@ pub fn pendContextSwitch() void {
 
 /// Save `PRIMASK` and disable interrupts; returns previous `PRIMASK`.
 pub fn enterCritical() u32 {
-    if (comptime is_armv8m_target) {
-        const saved = asm volatile ("mrs %[r], primask"
-            : [r] "=r" (-> u32),
-        );
-        asm volatile ("cpsid i" ::: .{ .memory = true });
-        return saved;
-    }
-    return 0;
+    return cfg_mod.enterCritical();
 }
 
 /// Restore `PRIMASK` returned by `enterCritical()`.
 pub fn exitCritical(saved_primask: u32) void {
-    if (comptime is_armv8m_target) {
-        asm volatile ("msr primask, %[s]"
-            :
-            : [s] "r" (saved_primask),
-            : .{ .memory = true });
-    }
+    cfg_mod.exitCritical(saved_primask);
 }
 
 /// Program SysTick reload from live `cpuclk_hz` and `tick_hz`, enable lazy FPU
@@ -214,9 +200,11 @@ pub fn Armv8mPort(comptime cfg: cfg_mod.KernelConfig) type {
 
         /// Called from `PendSV_Handler` on MSP: saves outgoing PSP, selects next
         /// thread, switches PMSAv8 MPU map, and returns incoming `ArchContext`.
+        pub var fault_handler: ?*const fn (frame: *tcb_mod.HardwareFrame, cfsr: u32, mmfar: u32, bfar: u32, shcsr: u32) bool = null;
+
         pub fn pendsvSelect(outgoing_psp: usize) callconv(.c) *const tcb_mod.ArchContext {
             const k = active_kernel orelse unreachable;
-            if (outgoing_psp != 0 and k.current_tid != cfg_mod.invalid_tid) {
+            if (outgoing_psp != 0 and k.current_tid != cfg_mod.invalid_tid and k.tcbs[k.current_tid].state == .running) {
                 k.tcbs[k.current_tid].arch.sp = outgoing_psp;
             }
             _ = k.commitSwitch();
@@ -251,7 +239,59 @@ pub fn Armv8mPort(comptime cfg: cfg_mod.KernelConfig) type {
         /// Called from `SysTick_Handler`: advances the tick wheel and pends `PendSV`.
         pub fn systickHandler() callconv(.c) void {
             if (active_kernel) |k| {
-                k.tick();
+                if (k.started) k.tick();
+            }
+        }
+
+        /// Called from `MemManage_Handler` / `BusFault_Handler` on MSP with stacked `HardwareFrame`.
+        pub fn faultDispatch(frame: *tcb_mod.HardwareFrame) callconv(.c) void {
+            const shcsr = if (comptime is_armv8m_target) mmioRead(scs.shcsr) else 0;
+            const cfsr = if (comptime is_armv8m_target) mmioRead(0xE000_ED28) else 0;
+            const mmfar = if (comptime is_armv8m_target) mmioRead(0xE000_ED34) else 0;
+            const bfar = if (comptime is_armv8m_target) mmioRead(0xE000_ED38) else 0;
+
+            if (fault_handler) |cb| {
+                if (cb(frame, cfsr, mmfar, bfar, shcsr)) {
+                    if (comptime is_armv8m_target) {
+                        mmioWrite(0xE000_ED28, cfsr & 0xFFFF);
+                        mmioWrite(scs.fpccr, mmioRead(scs.fpccr) & ~@as(u32, 1));
+                        asm volatile (
+                            \\mrs r0, control
+                            \\bic r0, r0, #1
+                            \\msr control, r0
+                            \\dsb sy
+                            \\isb
+                            ::: .{ .r0 = true, .memory = true });
+                        pendContextSwitch();
+                    }
+                    return;
+                }
+            }
+            while (true) {}
+        }
+
+        /// Naked `MemManage_Handler` / `BusFault_Handler` isolating faulting modules.
+        pub fn faultHandler() callconv(.naked) void {
+            if (comptime is_armv8m_target) {
+                asm volatile (
+                    \\cpsid i
+                    \\tst lr, #4
+                    \\ite eq
+                    \\mrseq r0, msp
+                    \\mrsne r0, psp
+                    \\push {r4, lr}
+                    \\bl ra8_rtos_fault_dispatch
+                    \\cpsie i
+                    \\pop {r4, pc}
+                );
+            }
+        }
+
+        pub fn exportModuleFaultHandlers() void {
+            if (comptime is_armv8m_target) {
+                @export(&faultDispatch, .{ .name = "ra8_rtos_fault_dispatch" });
+                @export(&faultHandler, .{ .name = "MemManage_Handler" });
+                @export(&faultHandler, .{ .name = "BusFault_Handler" });
             }
         }
 
