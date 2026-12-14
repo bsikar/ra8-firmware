@@ -16,6 +16,7 @@ const SuiteSpec = struct {
     header_source: []const u8,
     extra_include_dirs: []const []const u8 = &.{},
     is_fuzz: bool = false,
+    is_v2: bool = false,
 };
 
 const common_suites = [_]SuiteSpec{
@@ -519,6 +520,22 @@ const common_suites = [_]SuiteSpec{
         .extra_include_dirs = &.{"../apps/shared_libs/reflow/tests/inc"},
     },
     .{
+        .name = "test_reflow_v2",
+        .root_source_file = "../apps/shared_libs/reflow/tests/reflow_v2_test.zig",
+        .header_source =
+        \\#include <stdbool.h>
+        \\#include <stddef.h>
+        \\#include <stdint.h>
+        \\#include "ra8_err.h"
+        \\#include "ra8_gfx.h"
+        \\#include "ra8_test_file.h"
+        \\#include "ra8_test_file_posix.h"
+        \\#include "reflow.h"
+        \\
+        ,
+        .is_v2 = true,
+    },
+    .{
         .name = "test_svg",
         .root_source_file = "../apps/shared_libs/reflow/tests/reflow_svg_c_test.zig",
         .header_source =
@@ -588,7 +605,11 @@ pub fn wireReflowTests(b: *std.Build, ctx: special.SpecialContext) usize {
         const exe = b.addTest(.{ .name = spec.name, .root_module = mod });
         exe.use_llvm = true;
         exe.use_lld = true;
-        ctx.bundle.attach(exe, ctx.target);
+        if (spec.is_v2) {
+            ctx.bundle.attachWithReflowV2(exe, ctx.target);
+        } else {
+            ctx.bundle.attach(exe, ctx.target);
+        }
         ctx.build_step.dependOn(&exe.step);
         ctx.run_step.dependOn(&b.addRunArtifact(exe).step);
         special.recordTest(b, ctx.manifest, if (spec.is_fuzz) "fuzz" else "app_reflow", spec.name);

@@ -78,7 +78,6 @@ Mbed TLS and TF-PSA-Crypto carry no separate `NOTICE` beyond their `LICENSE`.
 | Mbed TLS | 4.1.0 | Apache-2.0 (elected; dual w/ GPL-2.0) | `build.zig.zon` (`mbedtls`, bsikar fork) | <https://github.com/Mbed-TLS/mbedtls> |
 | TF-PSA-Crypto | 1.1.0 | Apache-2.0 (elected; dual w/ GPL-2.0) | `build.zig.zon` (`tf_psa_crypto`, bsikar fork) | <https://github.com/Mbed-TLS/TF-PSA-Crypto> |
 | Apache NimBLE | 1.10.0 (tag `nimble_1_10_0_tag`, git `a7a156f2`) | Apache-2.0 | `build.zig.zon` (pinned tarball) | <https://github.com/apache/mynewt-nimble> |
-| litehtml | git `8836bc1b` (post-v0.9 dev snapshot) | BSD-3-Clause | `apps/shared_libs/third_party/litehtml/` | <https://github.com/litehtml/litehtml> |
 | miniz | 11.0.2 (`MZ_VERSION`; release artifact `miniz-3.0.2.zip`) | MIT (zlib-style) | `apps/shared_libs/third_party/miniz/` | <https://github.com/richgel999/miniz> |
 | XZ Embedded (decode-only) | tag `v2024-12-30` (git `ae63ae3a`) | 0BSD | `apps/shared_libs/third_party/xz_embedded/` | <https://github.com/tukaani-project/xz-embedded> |
 | stb (stb_image + stb_truetype) | image 2.30 / truetype 1.26 | MIT OR Unlicense (public domain) | `apps/shared_libs/third_party/stb/` | <https://github.com/nothings/stb> |
@@ -131,7 +130,6 @@ permitted to differ.
 | Mbed TLS | `development` `d12fbb991c0822f347bbc569badef904629ce605` | 252/256 | 1 patched, 3 generated |
 | TF-PSA-Crypto | `development` `bbf1eaf5f4a72bcc3e0cfe854e0313c93b75cd77` | 217/222 | 5 generated |
 | Apache NimBLE | tag `nimble_1_10_0_tag` `a7a156f28954819e158b62dd613008f22f9cf73b` | 615/615 | none |
-| litehtml | `8836bc1bc35ca0cfd71dc0386ef841d5cbc3bd5e` | 215/215 | none |
 | miniz | release artifact `miniz-3.0.2.zip`, SHA-256 `ada38db0...5332c5` | 3/3 | none |
 | XZ Embedded | tag `v2024-12-30` `ae63ae3a36ed01724674e8f3d750dc47bf125410` | 11/11 | none (8 relocated) |
 | stb | `31c1ad37456438565541f4919958214b6e762fb4` | 1/4 | 1 patched, 2 first-party |
@@ -141,8 +139,8 @@ permitted to differ.
 | Literata | tag `3.103` `0c2761b727a1b3a7cffd313c37f0f5163dfc7a63` | 1/1 | none (1 relocated) |
 | DejaVu Sans | tag `version_2_37` `0eda8a319c08835009849583cd090bb5b141ce25` | 2/2 | none |
 
-**Totals: 20 components, 8940 vendored files, 8920 byte-identical to their
-pinned upstream revision, 20 declared deviations.**
+**Totals: 19 components, 8725 vendored files, 8705 byte-identical to their
+pinned upstream revision, 19 declared deviations.**
 
 ### Why there are no hash values in this table
 
@@ -198,8 +196,6 @@ below); this section reproduces the copyright line and points to that text.
 - **Apache NimBLE** -- Apache-2.0. Apache Software Foundation. Text:
   `LICENSE` in the pinned `nimble` package; **NOTICE:**
   `NOTICE` in the same package (must be propagated).
-- **litehtml** -- BSD-3-Clause. "Copyright (c) 2013, Yuri Kobets (tordex).
-  All rights reserved." Text: `apps/shared_libs/third_party/litehtml/LICENSE`.
 - **miniz** -- MIT. "Copyright 2013-2014 RAD Game Tools and Valve Software;
   Copyright 2010-2014 Rich Geldreich and Tenacious Software LLC." Text:
   `apps/shared_libs/third_party/miniz/LICENSE`.
@@ -307,17 +303,10 @@ These are real gaps, tracked so they are not forgotten. None blocks internal
 development (the project is unreleased), but each is a live obligation the
 moment a binary is shared.
 
-1. **litehtml is a dev-branch snapshot, not a tagged release (SOUP-4).**
-   It is pinned to its exact upstream commit (byte-identical tree
-   fingerprint; see the provenance table), which closes the unpinned half
-   of the finding, but re-vendoring at a tagged release remains preferable
-   -- litehtml is on the untrusted-EPUB path (linked via
-   `apps/shared_libs/reflow`). NimBLE was the other half of this finding and is
-   now resolved: it is vendored at the `nimble_1_10_0_tag` release tag.
-2. **stb has no standalone `LICENSE` file (SOUP-5).** The `MIT OR Unlicense`
+1. **stb has no standalone `LICENSE` file (SOUP-5).** The `MIT OR Unlicense`
    text exists only in the header tails. Adding a standalone license file to
    `apps/shared_libs/third_party/stb/` would make the attribution self-contained.
-3. **CVE monitoring resolves only for commit-pinned components (SOUP-3).** The
+2. **CVE monitoring resolves only for commit-pinned components (SOUP-3).** The
    weekly OSV scan in `ra8-ci` (`osv_scan.sh`) runs the
    pinned `osv-scanner` release against the SBOM and against every recorded
    upstream commit. OSV.dev resolves C/C++

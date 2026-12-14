@@ -476,8 +476,8 @@ pub export fn reflow_register_face(
     return k_ra8_ok;
 }
 
-// RA8FW-1263: the core lifecycle + layout ABI belongs to the LiteHTML v2
-// engine when it is linked (REFLOW_USE_LITEHTML=ON); the archive then keeps
+// RA8FW-1624: the core lifecycle + layout ABI belongs to the zig_layout v2
+// engine when reflow_v2_engine is enabled; the archive then keeps
 // the loader/font-binding seams and the link/anchor queries only, so the
 // final link has one definition of each core symbol. The default (v1) build
 // keeps every export.

@@ -70,14 +70,11 @@ surface is exactly:
    **because the chrome markup is authored in-tree**, so only the properties
    actually used are implemented.
 
-**litehtml stays benched.** A litehtml-backed `v2` exists behind
-`REFLOW_USE_LITEHTML` (default **OFF**). litehtml brings the full CSS box
-model but pulls C++/STL + `malloc` (violates NASA P10 Rule 3) and a large
-SOUP surface onto the content path. It is the **content-only** escape hatch: if a real
-EPUB 3 corpus visibly defeats v1's text-flow model (tables, floats, embedded
-fonts), the flag may be flipped for **book content rendering only -- never for
-chrome** (see `docs/SOUP/litehtml.md`). The boundary is explicit: chrome
-is always v1.
+**`zig_layout` replaces `litehtml` (`RA8FW-1623` / `RA8FW-1624`).**
+The vendored `litehtml` C++ engine and `reflow_v2.cpp` adapter are retired.
+The v2 reflow engine (`ra8_reflow_v2`) is backed by the first-party,
+freestanding, zero-heap `apps/shared_libs/zig_layout` engine (full CSS cascade,
+box model, tables, bidi, CJK line breaking, and deterministic display list).
 
 ---
 
@@ -118,8 +115,7 @@ Each unsupported feature has one defined behavior. None is undefined.
 | Container / package | `apps/shared_libs/epub/` |
 | Element subset + flow-through | `apps/shared_libs/reflow/src/reflow_tokenize_lex.c` (tag table) |
 | Block/heading/inline layout | `apps/shared_libs/reflow/src/reflow_layout.c` |
-| CSS off by default | `REFLOW_USE_LITEHTML` (CMake option, default OFF) |
-| litehtml content-only scope | `docs/SOUP/litehtml.md` |
+| v2 CSS/box layout | `apps/shared_libs/zig_layout/` (`ra8_reflow_v2`) |
 
 Changes to the accepted element set or a degradation behavior must update this
 document in the same change.

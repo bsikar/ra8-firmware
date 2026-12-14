@@ -162,7 +162,7 @@ if [[ "$-" == *p* ]]; then
 
   # Bake a FAT card carrying FONT.OTF once (for sd_font_render).
   build_font_card() {
-    local font="${REPO_ROOT}/apps/shared_libs/third_party/litehtml/containers/test/fonts/ahem.ttf"
+    local font="${REPO_ROOT}/tests/fixtures/ahem.ttf"
     local mk="${REPO_ROOT}/tools/mkfontimg"
     [ -f "$font" ] || return 0
     (cd "${mk}" && zig build --prefix build) >/dev/null 2>&1 || return 0

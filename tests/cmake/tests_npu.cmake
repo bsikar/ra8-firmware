@@ -36,9 +36,6 @@ target_include_directories(
   test_ra8_npu PRIVATE ${RA8_TEST_SHARED_INCLUDE_DIRS} ${FW_ROOT}/libs/ra8_core/inc
                        ${FW_ROOT}/soc/ra8/inc ${FW_ROOT}/libs/ra8_hal/inc ${CMAKE_CURRENT_SOURCE_DIR}/mocks/inc
 )
-if(REFLOW_USE_LITEHTML)
-  target_link_libraries(test_ra8_npu PRIVATE litehtml gumbo)
-endif()
 endif()
 
 # ---------------------------------------------------------------------------
@@ -70,9 +67,6 @@ target_include_directories(
           ${FW_ROOT}/tools/vela/generated
           ${CMAKE_CURRENT_SOURCE_DIR}/mocks/inc
 )
-if(REFLOW_USE_LITEHTML)
-  target_link_libraries(test_ra8_npu_loader PRIVATE litehtml gumbo)
-endif()
 endif()
 
 # ---------------------------------------------------------------------------
@@ -181,9 +175,6 @@ else()
                                            ${_ra8_gemmlowp_host_dir} ${_ra8_ruy_host_dir}
   )
   target_compile_definitions(test_ra8_tflm_op_subset PRIVATE TF_LITE_STATIC_MEMORY)
-  if(REFLOW_USE_LITEHTML)
-    target_link_libraries(test_ra8_tflm_op_subset PRIVATE litehtml gumbo)
-  endif()
   add_test(NAME test_ra8_tflm_op_subset COMMAND test_ra8_tflm_op_subset)
   # -------------------------------------------------------------------------
   # test_ra8_tflm_interpreter: the model-driven MicroInterpreter
@@ -232,8 +223,5 @@ else()
                                              ${_ra8_gemmlowp_host_dir} ${_ra8_ruy_host_dir}
   )
   target_compile_definitions(test_ra8_tflm_interpreter PRIVATE TF_LITE_STATIC_MEMORY)
-  if(REFLOW_USE_LITEHTML)
-    target_link_libraries(test_ra8_tflm_interpreter PRIVATE litehtml gumbo)
-  endif()
   add_test(NAME test_ra8_tflm_interpreter COMMAND test_ra8_tflm_interpreter)
 endif()

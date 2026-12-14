@@ -217,9 +217,6 @@ function(ra8_add_test name src_file)
     target_include_directories(
       ${name} PRIVATE ${_ra8_test_include_dirs} ${RA8_UNIT_TEST_COMMON_INCLUDE_DIRS}
     )
-    if(REFLOW_USE_LITEHTML)
-      target_link_libraries(${name} PRIVATE litehtml gumbo)
-    endif()
     if(name STREQUAL "test_ra8_devcfg")
       target_link_libraries(${name} PRIVATE ra8_zig::ra8_devcfg)
     endif()

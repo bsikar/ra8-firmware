@@ -336,6 +336,12 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     zig_test_step.dependOn(&ra8_update_dep.builder.top_level_steps.get("test").?.step);
+    const zig_layout_dep = b.dependency("zig_layout", .{
+        .target = b.graph.host,
+        .optimize = optimize,
+    });
+    zig_test_step.dependOn(&zig_layout_dep.builder.top_level_steps.get("test").?.step);
+    zig_test_step.dependOn(&zig_layout_dep.builder.top_level_steps.get("freestanding-check").?.step);
 
     const ui_include_dir = b.dependency("ra8_ui", .{
         .target = target,
@@ -455,7 +461,7 @@ pub fn build(b: *std.Build) void {
         c_test_step.dependOn(&b.addFail(b.fmt("ra8: -Dsuite={s} is not in the C host suite table", .{suite_filter.?})).step);
     }
 
-    const soup_step = b.step("test-soup", "Compile vendored third-party SOUP (xz-embedded, libwebp, miniz, stb, litehtml+gumbo) and run their suites");
+    const soup_step = b.step("test-soup", "Compile vendored third-party SOUP (xz-embedded, libwebp, miniz, stb) and run their suites");
     vendored_soup.addSuite(b, soup_step, target, optimize);
     test_step.dependOn(soup_step);
 

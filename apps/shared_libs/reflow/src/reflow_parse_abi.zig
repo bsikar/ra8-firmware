@@ -290,14 +290,16 @@ comptime {
     _ = render;
 }
 
-// RA8FW-1263: when the LiteHTML v2 engine is linked it owns the core reflow
-// ABI (REFLOW_USE_LITEHTML=ON); the archive then keeps only the auxiliary
-// seams and suppresses this core entry point so the final link has one
-// definition of it. The default (v1) build keeps every export.
+// RA8FW-1624: when the zig_layout v2 engine is enabled it owns the core reflow
+// ABI; the archive keeps the auxiliary seams and routes core calls through
+// reflow_v2_zig.zig. The default (v1) build keeps every v1 export.
 const build_options = @import("reflow_build_options");
+pub const v2_zig = if (build_options.reflow_v2_engine) @import("reflow_v2_zig.zig") else struct {};
 
 comptime {
-    if (!build_options.reflow_v2_engine) {
+    if (build_options.reflow_v2_engine) {
+        _ = v2_zig;
+    } else {
         @export(&reflow_parse_xhtml, .{ .name = "reflow_parse_xhtml" });
     }
 }

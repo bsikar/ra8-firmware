@@ -103,7 +103,6 @@ apps/shared_libs/reflow/tests/inc/reflow_layout_test_util.h
 apps/shared_libs/reflow/tests/inc/reflow_svg_test_util.h
 apps/shared_libs/reflow/tests/inc/reflow_tokenize_test_util.h
 apps/shared_libs/reflow/tests/inc/reflow_v1_test_util.h
-apps/shared_libs/reflow/v2/src/reflow_v2.cpp
 apps/shared_libs/unarch/inc/unarch_gzip.h
 apps/shared_libs/unarch/inc/unarch_io.h
 apps/shared_libs/unarch/inc/unarch_tar.h

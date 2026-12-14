@@ -576,7 +576,7 @@ pub fn reflow_render_page(engine: ?*ReflowEngine, page_idx: c_uint, framebuffer:
     return renderPage(e, page_idx, 0, 0);
 }
 
-export fn reflow_render_page_at(engine: ?*ReflowEngine, page_idx: c_uint, origin_x: i32, origin_y: i32) c_int {
+pub fn reflow_render_page_at(engine: ?*ReflowEngine, page_idx: c_uint, origin_x: i32, origin_y: i32) callconv(.c) c_int {
     const e = engine orelse return k_ra8_err_null_ptr;
     return renderPage(e, page_idx, origin_x, origin_y);
 }
@@ -652,14 +652,15 @@ pub export fn priv_reflow_render_tofu_rect(advance_px: i32, ascent_px: i32, font
     return true;
 }
 
-// RA8FW-1263: reflow_render_page belongs to the LiteHTML v2 engine when it
-// is linked (REFLOW_USE_LITEHTML=ON); the archive then suppresses this
-// export so the final link has one definition of it. The default (v1)
-// build keeps it exported.
+// RA8FW-1624: reflow_render_page and reflow_render_page_at belong to the
+// zig_layout v2 engine when reflow_v2_engine is enabled; the archive then
+// suppresses these exports so the final link has one definition. The default
+// (v1) build keeps them exported for golden HIL CRC parity.
 const build_options = @import("reflow_build_options");
 
 comptime {
     if (!build_options.reflow_v2_engine) {
         @export(&reflow_render_page, .{ .name = "reflow_render_page" });
+        @export(&reflow_render_page_at, .{ .name = "reflow_render_page_at" });
     }
 }

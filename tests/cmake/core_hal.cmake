@@ -347,12 +347,6 @@ if(RA8_MCDC)
     )
   endforeach()
 endif()
-if(REFLOW_USE_LITEHTML)
-  target_include_directories(
-    ra8_core_hal PUBLIC ${FW_ROOT}/apps/shared_libs/third_party/litehtml/include
-  )
-  target_link_libraries(ra8_core_hal PUBLIC litehtml gumbo)
-endif()
 target_compile_features(ra8_core_hal PUBLIC cxx_std_17)
 
 # C++ is enabled here for the optional reflow implementation and C++ tests.
@@ -390,7 +384,4 @@ if(RA8_FUZZ)
     ra8_core_hal_fuzz PUBLIC $<TARGET_PROPERTY:ra8_core_hal,INTERFACE_INCLUDE_DIRECTORIES>
   )
   target_compile_features(ra8_core_hal_fuzz PUBLIC cxx_std_17)
-  if(REFLOW_USE_LITEHTML)
-    target_link_libraries(ra8_core_hal_fuzz PUBLIC litehtml gumbo ra8_zig::ra8_reflow_parse)
-  endif()
 endif()

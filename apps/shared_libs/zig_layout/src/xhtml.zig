@@ -77,18 +77,16 @@ pub const Tag = enum(u8) {
     colgroup,
     col,
 
-    pub fn fromName(name: []const u8) Tag {
-        if (name.len == 0 or name.len > 16) return .unknown;
-        var lower_buf: [16]u8 = undefined;
-        for (name, 0..) |ch, idx| {
-            lower_buf[idx] = std.ascii.toLower(ch);
-        }
-        const lower = lower_buf[0..name.len];
-        const local = if (std.mem.lastIndexOfScalar(u8, lower, ':')) |colon|
-            lower[colon + 1 ..]
+    pub noinline fn fromName(name: []const u8) Tag {
+        const local = if (std.mem.lastIndexOfScalar(u8, name, ':')) |colon|
+            name[colon + 1 ..]
         else
-            lower;
-        return tag_map.get(local) orelse .unknown;
+            name;
+        if (local.len == 0) return .unknown;
+        for (tag_names, 1..) |tn, idx| {
+            if (xhtmlEqlCI(tn, local)) return @fromBackingInt(@intCast(idx));
+        }
+        return .unknown;
     }
 
     pub fn isVoid(self: Tag) bool {
@@ -103,69 +101,69 @@ pub const Tag = enum(u8) {
     }
 };
 
-const tag_map = std.StaticStringMap(Tag).initComptime(.{
-    .{ "html", .html },
-    .{ "head", .head },
-    .{ "title", .title },
-    .{ "meta", .meta },
-    .{ "link", .link },
-    .{ "style", .style },
-    .{ "script", .script },
-    .{ "body", .body },
-    .{ "div", .div },
-    .{ "section", .section },
-    .{ "article", .article },
-    .{ "header", .header },
-    .{ "footer", .footer },
-    .{ "nav", .nav },
-    .{ "aside", .aside },
-    .{ "main", .main },
-    .{ "figure", .figure },
-    .{ "figcaption", .figcaption },
-    .{ "p", .p },
-    .{ "h1", .h1 },
-    .{ "h2", .h2 },
-    .{ "h3", .h3 },
-    .{ "h4", .h4 },
-    .{ "h5", .h5 },
-    .{ "h6", .h6 },
-    .{ "blockquote", .blockquote },
-    .{ "pre", .pre },
-    .{ "ul", .ul },
-    .{ "ol", .ol },
-    .{ "li", .li },
-    .{ "dl", .dl },
-    .{ "dt", .dt },
-    .{ "dd", .dd },
-    .{ "hr", .hr },
-    .{ "br", .br },
-    .{ "wbr", .wbr },
-    .{ "span", .span },
-    .{ "a", .a },
-    .{ "em", .em },
-    .{ "i", .i },
-    .{ "strong", .strong },
-    .{ "b", .b },
-    .{ "u", .u },
-    .{ "s", .s },
-    .{ "del", .del },
-    .{ "sup", .sup },
-    .{ "sub", .sub },
-    .{ "code", .code },
-    .{ "small", .small },
-    .{ "img", .img },
-    .{ "svg", .svg },
-    .{ "table", .table },
-    .{ "thead", .thead },
-    .{ "tbody", .tbody },
-    .{ "tfoot", .tfoot },
-    .{ "tr", .tr },
-    .{ "th", .th },
-    .{ "td", .td },
-    .{ "caption", .caption },
-    .{ "colgroup", .colgroup },
-    .{ "col", .col },
-});
+const tag_names = [_][]const u8{
+    "html",
+    "head",
+    "title",
+    "meta",
+    "link",
+    "style",
+    "script",
+    "body",
+    "div",
+    "section",
+    "article",
+    "header",
+    "footer",
+    "nav",
+    "aside",
+    "main",
+    "figure",
+    "figcaption",
+    "p",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "blockquote",
+    "pre",
+    "ul",
+    "ol",
+    "li",
+    "dl",
+    "dt",
+    "dd",
+    "hr",
+    "br",
+    "wbr",
+    "span",
+    "a",
+    "em",
+    "i",
+    "strong",
+    "b",
+    "u",
+    "s",
+    "del",
+    "sup",
+    "sub",
+    "code",
+    "small",
+    "img",
+    "svg",
+    "table",
+    "thead",
+    "tbody",
+    "tfoot",
+    "tr",
+    "th",
+    "td",
+    "caption",
+    "colgroup",
+    "col",
+};
 
 pub const NodeKind = enum(u8) {
     document,
@@ -192,7 +190,7 @@ pub const Node = struct {
 
     pub fn getAttr(self: *const Node, name: []const u8) ?[]const u8 {
         for (self.attrs) |attr| {
-            if (std.ascii.eqlIgnoreCase(attr.name, name)) return attr.value;
+            if (xhtmlEqlCI(attr.name, name)) return attr.value;
         }
         return null;
     }
@@ -218,11 +216,11 @@ pub const Node = struct {
         const val = self.getAttr(name) orelse return null;
         const trimmed = std.mem.trim(u8, val, " \t\r\n");
         if (trimmed.len == 0) return null;
-        const num_str = if (trimmed.len >= 2 and std.ascii.eqlIgnoreCase(trimmed[trimmed.len - 2 ..], "px"))
+        const num_str = if (trimmed.len >= 2 and xhtmlEqlCI(trimmed[trimmed.len - 2 ..], "px"))
             trimmed[0 .. trimmed.len - 2]
         else
             trimmed;
-        return std.fmt.parseInt(i32, num_str, 10) catch null;
+        return parseDecI32(num_str);
     }
 };
 
@@ -349,7 +347,7 @@ pub const Tokenizer = struct {
         var i = self.pos;
         while (i < self.input.len) : (i += 1) {
             if (self.input[i] == '<' and i + target.len <= self.input.len) {
-                if (std.ascii.eqlIgnoreCase(self.input[i .. i + target.len], target)) {
+                if (xhtmlEqlCI(self.input[i .. i + target.len], target)) {
                     const after = i + target.len;
                     if (after == self.input.len or self.input[after] == '>' or std.ascii.isWhitespace(self.input[after])) {
                         self.raw_end_tag = null;
@@ -508,53 +506,95 @@ pub fn decodeEntities(arena: *FixedArena, raw: []const u8) arena_mod.Error![]con
     return out[0..out_len];
 }
 
+noinline fn xhtmlEqlCI(a: []const u8, b: []const u8) bool {
+    return std.ascii.eqlIgnoreCase(a, b);
+}
+
+noinline fn parseUintBase(raw: []const u8, base: u8) ?u32 {
+    if (raw.len == 0) return null;
+    var acc: u64 = 0;
+    for (raw) |ch| {
+        const d: u8 = if (ch >= '0' and ch <= '9')
+            ch - '0'
+        else if (base == 16 and ch >= 'a' and ch <= 'f')
+            ch - 'a' + 10
+        else if (base == 16 and ch >= 'A' and ch <= 'F')
+            ch - 'A' + 10
+        else
+            return null;
+        acc = acc * base + d;
+        if (acc > 0xFFFFFFFF) return null;
+    }
+    return @intCast(acc);
+}
+
+fn parseDecI32(raw: []const u8) ?i32 {
+    if (raw.len == 0) return null;
+    var i: usize = 0;
+    var neg = false;
+    if (raw[0] == '-') {
+        neg = true;
+        i = 1;
+    } else if (raw[0] == '+') {
+        i = 1;
+    }
+    const u = parseUintBase(raw[i..], 10) orelse return null;
+    if (u > 0x7FFFFFFF) return null;
+    const v: i32 = @intCast(u);
+    return if (neg) -v else v;
+}
+
 fn decodeEntityCodepoint(ent: []const u8) ?u21 {
     if (ent[0] == '#') {
         if (ent.len < 2) return null;
         const val: u32 = if (ent[1] == 'x' or ent[1] == 'X')
-            std.fmt.parseInt(u32, ent[2..], 16) catch return null
+            parseUintBase(ent[2..], 16) orelse return null
         else
-            std.fmt.parseInt(u32, ent[1..], 10) catch return null;
+            parseUintBase(ent[1..], 10) orelse return null;
         if (val == 0 or val > 0x10FFFF or (val >= 0xD800 and val <= 0xDFFF)) return 0xFFFD;
         return @intCast(val);
     }
-    return named_entities.get(ent);
+    for (named_entities) |e| {
+        if (std.mem.eql(u8, e.k, ent)) return e.v;
+    }
+    return null;
 }
 
-const named_entities = std.StaticStringMap(u21).initComptime(.{
-    .{ "amp", '&' },
-    .{ "lt", '<' },
-    .{ "gt", '>' },
-    .{ "quot", '"' },
-    .{ "apos", '\'' },
-    .{ "nbsp", 0x00A0 },
-    .{ "shy", 0x00AD },
-    .{ "ndash", 0x2013 },
-    .{ "mdash", 0x2014 },
-    .{ "hellip", 0x2026 },
-    .{ "lsquo", 0x2018 },
-    .{ "rsquo", 0x2019 },
-    .{ "ldquo", 0x201C },
-    .{ "rdquo", 0x201D },
-    .{ "bull", 0x2022 },
-    .{ "middot", 0x00B7 },
-    .{ "copy", 0x00A9 },
-    .{ "reg", 0x00AE },
-    .{ "trade", 0x2122 },
-    .{ "times", 0x00D7 },
-    .{ "divide", 0x00F7 },
-    .{ "laquo", 0x00AB },
-    .{ "raquo", 0x00BB },
-    .{ "sect", 0x00A7 },
-    .{ "para", 0x00B6 },
-    .{ "ensp", 0x2002 },
-    .{ "emsp", 0x2003 },
-    .{ "thinsp", 0x2009 },
-    .{ "zwnj", 0x200C },
-    .{ "zwj", 0x200D },
-    .{ "lrm", 0x200E },
-    .{ "rlm", 0x200F },
-});
+const EntityEntry = struct { k: []const u8, v: u21 };
+const named_entities = [_]EntityEntry{
+    .{ .k = "amp", .v = '&' },
+    .{ .k = "lt", .v = '<' },
+    .{ .k = "gt", .v = '>' },
+    .{ .k = "quot", .v = '"' },
+    .{ .k = "apos", .v = '\'' },
+    .{ .k = "nbsp", .v = 0x00A0 },
+    .{ .k = "shy", .v = 0x00AD },
+    .{ .k = "ndash", .v = 0x2013 },
+    .{ .k = "mdash", .v = 0x2014 },
+    .{ .k = "hellip", .v = 0x2026 },
+    .{ .k = "lsquo", .v = 0x2018 },
+    .{ .k = "rsquo", .v = 0x2019 },
+    .{ .k = "ldquo", .v = 0x201C },
+    .{ .k = "rdquo", .v = 0x201D },
+    .{ .k = "bull", .v = 0x2022 },
+    .{ .k = "middot", .v = 0x00B7 },
+    .{ .k = "copy", .v = 0x00A9 },
+    .{ .k = "reg", .v = 0x00AE },
+    .{ .k = "trade", .v = 0x2122 },
+    .{ .k = "times", .v = 0x00D7 },
+    .{ .k = "divide", .v = 0x00F7 },
+    .{ .k = "laquo", .v = 0x00AB },
+    .{ .k = "raquo", .v = 0x00BB },
+    .{ .k = "sect", .v = 0x00A7 },
+    .{ .k = "para", .v = 0x00B6 },
+    .{ .k = "ensp", .v = 0x2002 },
+    .{ .k = "emsp", .v = 0x2003 },
+    .{ .k = "thinsp", .v = 0x2009 },
+    .{ .k = "zwnj", .v = 0x200C },
+    .{ .k = "zwj", .v = 0x200D },
+    .{ .k = "lrm", .v = 0x200E },
+    .{ .k = "rlm", .v = 0x200F },
+};
 
 const max_nesting: usize = 128;
 
@@ -595,7 +635,7 @@ pub fn parse(arena: *FixedArena, input: []const u8) arena_mod.Error!Document {
                 if (token.tag == .link) {
                     const el = &nodes.items[new_idx];
                     if (el.getAttr("rel")) |rel| {
-                        if (std.ascii.eqlIgnoreCase(std.mem.trim(u8, rel, " \t"), "stylesheet")) {
+                        if (xhtmlEqlCI(std.mem.trim(u8, rel, " \t"), "stylesheet")) {
                             if (el.getAttr("href")) |href| {
                                 if (href.len > 0) try stylesheet_hrefs.append(arena, href);
                             }
@@ -615,7 +655,7 @@ pub fn parse(arena: *FixedArena, input: []const u8) arena_mod.Error!Document {
                     d -= 1;
                     const n = &nodes.items[stack[d]];
                     if ((token.tag != .unknown and n.tag == token.tag) or
-                        (token.tag == .unknown and std.ascii.eqlIgnoreCase(n.tag_name, token.name)))
+                        (token.tag == .unknown and xhtmlEqlCI(n.tag_name, token.name)))
                     {
                         match_pos = d;
                         break;

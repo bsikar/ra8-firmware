@@ -133,7 +133,7 @@
             .{ .dep = "ra8_display_pal", .artifact = "ra8_display_pal" },
             .{ .dep = "ra8_gfx", .artifact = "ra8_gfx" },
             .{ .dep = "zoom", .artifact = "zoom" },
-            .{ .dep = "reflow", .artifact = "ra8_reflow_parse" },
+            .{ .dep = "reflow", .artifact = "ra8_reflow_v2" },
             .{ .dep = "ra8_ui", .artifact = "ra8_ui" },
             .{ .dep = "epub", .artifact = "ra8_epub_fs" },
             .{ .dep = "epub", .artifact = "ra8_epub_open" },

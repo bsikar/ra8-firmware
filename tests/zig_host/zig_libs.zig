@@ -125,6 +125,7 @@ pub const ZigArchives = struct {
     ra8_wifi: *std.Build.Step.Compile,
     ra8_nimble_c6link: *std.Build.Step.Compile,
     c6link_soup: *std.Build.Step.Compile,
+    ra8_reflow_v2: *std.Build.Step.Compile,
 
     /// Build the full set of migrated Zig archives and the `ra8_c6link` protobuf soup.
     pub fn init(
@@ -133,7 +134,6 @@ pub const ZigArchives = struct {
         optimize: std.lang.Optimize,
         esp_hosted: *std.Build.Dependency,
         protobuf_c: *std.Build.Dependency,
-        reflow_litehtml: bool,
     ) ZigArchives {
         var deps = std.StringHashMap(*std.Build.Dependency).init(b.allocator);
         var list: std.ArrayList(*std.Build.Step.Compile) = .empty;
@@ -149,17 +149,10 @@ pub const ZigArchives = struct {
         for (standard_archive_specs) |spec| {
             const gop = deps.getOrPut(spec.dep) catch @panic("OOM");
             if (!gop.found_existing) {
-                gop.value_ptr.* = if (std.mem.eql(u8, spec.dep, "reflow"))
-                    b.dependency(spec.dep, .{
-                        .target = target,
-                        .optimize = optimize,
-                        .@"reflow-v2-engine" = reflow_litehtml,
-                    })
-                else
-                    b.dependency(spec.dep, .{
-                        .target = target,
-                        .optimize = optimize,
-                    });
+                gop.value_ptr.* = b.dependency(spec.dep, .{
+                    .target = target,
+                    .optimize = optimize,
+                });
             }
             list.append(b.allocator, gop.value_ptr.*.artifact(spec.artifact)) catch @panic("OOM");
         }
@@ -208,6 +201,7 @@ pub const ZigArchives = struct {
             .ra8_wifi = deps.get("ra8_wifi").?.artifact("ra8_wifi"),
             .ra8_nimble_c6link = deps.get("ra8_nimble_c6link").?.artifact("ra8_nimble_c6link"),
             .c6link_soup = c6link_soup,
+            .ra8_reflow_v2 = deps.get("reflow").?.artifact("ra8_reflow_v2"),
         };
     }
 
@@ -215,6 +209,18 @@ pub const ZigArchives = struct {
     pub fn linkAll(self: ZigArchives, mod: *std.Build.Module) void {
         for (self.standard) |lib| {
             mod.linkLibrary(lib);
+        }
+    }
+
+    /// Link all standard host Zig archives, swapping `ra8_reflow_parse` (v1)
+    /// for `ra8_reflow_v2` (zig_layout-backed v2).
+    pub fn linkAllReflowV2(self: ZigArchives, mod: *std.Build.Module) void {
+        for (self.standard) |lib| {
+            if (std.mem.eql(u8, lib.name, "ra8_reflow_parse")) {
+                mod.linkLibrary(self.ra8_reflow_v2);
+            } else {
+                mod.linkLibrary(lib);
+            }
         }
     }
 };

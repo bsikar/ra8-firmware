@@ -1,13 +1,11 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for the Zig reflow parse + tokenize port (RA8FW-1212 +
-//! RA8FW-1213): src/reflow_parse_abi.zig is the public parse entry point
-//! `reflow_parse_xhtml` and src/reflow_tokenize.zig is the markup walk
-//! `priv_reflow_xml_walk`, both behind the unchanged C headers in inc/.
-//! The entities unit and the CSS library stay C and are linked in for the
-//! host test step (the lexical + attribute primitives are Zig since RA8FW-1214/1215); CMake consumes the installed static
-//! library through inc/reflow_api.h.
+//! Build graph for `apps/shared_libs/reflow`, exporting:
+//! - `ra8_reflow_parse`: default v1 reflow archive (preserves pinned v1 HIL CRCs),
+//!   or zig_layout v2 when `-Dreflow-v2-engine=true`.
+//! - `ra8_reflow_v2`: zig_layout-backed v2 reflow archive (RA8FW-1624).
+//! - `zig_layout`: re-exported freestanding layout engine module.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
@@ -18,26 +16,24 @@ pub fn build(b: *std.Build) void {
     });
     const optimize = b.standardOptimizeOption(.{});
 
-    const library_module = b.createModule(.{
-        .root_source_file = b.path("src/reflow_parse_abi.zig"),
+    const zig_layout_dep = b.dependency("zig_layout", .{
+        .target = target,
+        .optimize = optimize,
+    });
+    const zig_layout_mod = zig_layout_dep.module("zig_layout");
+    _ = b.addModule("zig_layout", .{
+        .root_source_file = zig_layout_dep.path("src/root.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,
     });
 
-    // RA8FW-1263: when the LiteHTML v2 engine is linked (CMake passes
-    // -Dreflow-v2-engine=true under REFLOW_USE_LITEHTML), it owns the core
-    // reflow ABI and the archive keeps only the auxiliary seams (loader /
-    // font binding, link + anchor queries). The default (v1) build keeps
-    // every export.
     const reflow_v2_engine = b.option(
         bool,
         "reflow-v2-engine",
-        "The LiteHTML v2 engine owns the core reflow ABI",
+        "Use the zig_layout v2 engine as the core reflow ABI",
     ) orelse false;
-    const build_options = b.addOptions();
-    build_options.addOption(bool, "reflow_v2_engine", reflow_v2_engine);
-    library_module.addOptions("reflow_build_options", build_options);
+
     const core_lib = b.dependency("ra8_core", .{
         .target = target,
         .optimize = optimize,
@@ -59,6 +55,28 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     }).artifact("webp");
+
+    const build_options = b.addOptions();
+    build_options.addOption(bool, "reflow_v2_engine", reflow_v2_engine);
+    const library_module = b.createModule(.{
+        .root_source_file = b.path("src/reflow_parse_abi.zig"),
+        .target = target,
+        .optimize = optimize,
+        .pic = true,
+    });
+    library_module.addOptions("reflow_build_options", build_options);
+    library_module.addImport("zig_layout", zig_layout_mod);
+
+    const v2_options = b.addOptions();
+    v2_options.addOption(bool, "reflow_v2_engine", true);
+    const v2_module = b.createModule(.{
+        .root_source_file = b.path("src/reflow_parse_abi.zig"),
+        .target = target,
+        .optimize = optimize,
+        .pic = true,
+    });
+    v2_module.addOptions("reflow_build_options", v2_options);
+    v2_module.addImport("zig_layout", zig_layout_mod);
 
     // Owned vendored stb implementations (`stb_truetype` for host/libc tests,
     // `stb_truetype_arena` with `ra8_stbtt_malloc` hooks, and `stb_image` over
@@ -155,7 +173,18 @@ pub fn build(b: *std.Build) void {
     library.installHeadersDirectory(b.path("inc"), "", .{});
     b.installArtifact(library);
 
-    const test_step = b.step("test", "Run Zig reflow parse entry tests");
+    const v2_library = b.addLibrary(.{
+        .name = "ra8_reflow_v2",
+        .linkage = .static,
+        .root_module = v2_module,
+    });
+    v2_library.bundle_compiler_rt = v2_library.root_module.resolved_target.?.result.os.tag != .freestanding;
+    v2_library.root_module.pic = true;
+    v2_library.link_function_sections = true;
+    v2_library.link_data_sections = true;
+    b.installArtifact(v2_library);
+
+    const test_step = b.step("test", "Run Zig reflow parse and zig_layout tests");
     const test_module = b.createModule(.{
         .root_source_file = b.path("tests/reflow_parse_test.zig"),
         .target = target,
@@ -175,4 +204,6 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&b.addRunArtifact(reflow_parse_test).step);
     test_step.dependOn(&stb_tt_arena_lib.step);
     test_step.dependOn(&stb_img_lib.step);
+    test_step.dependOn(&zig_layout_dep.builder.top_level_steps.get("test").?.step);
+    test_step.dependOn(&v2_library.step);
 }

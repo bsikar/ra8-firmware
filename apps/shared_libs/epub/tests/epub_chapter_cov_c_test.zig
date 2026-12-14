@@ -32,7 +32,7 @@ const s_render_px: f32 = 16.0;
 
 fn ensureAhemLoaded() !void {
     if (s_have_font) return;
-    const path = c.RA8_TEST_REPO_ROOT ++ "/apps/shared_libs/third_party/litehtml/containers/test/fonts/ahem.ttf";
+    const path = c.RA8_TEST_REPO_ROOT ++ "/tests/fixtures/ahem.ttf";
     const file = try std.Io.Dir.openFileAbsolute(testing.io, path, .{});
     defer file.close(testing.io);
     const used = try file.readPositionalAll(testing.io, &s_font_buf, 0);

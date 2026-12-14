@@ -10,9 +10,9 @@
  * test_reflow_api_mcdc.c. Everything here has internal linkage, so each
  * including test executable owns a private engine and framebuffer.
  *
- * These fixtures assert on v1 glyph-array internals that the litehtml v2
+ * These fixtures assert on v1 glyph-array internals that the zig_layout v2
  * adapter deliberately does not populate; both including test files are
- * excluded from the build under REFLOW_USE_LITEHTML (see
+ * excluded from the build under reflow-v2-engine (see
  * tests/CMakeLists.txt).
  *
  * @copyright Copyright (c) 2026 Brighton Sikarskie

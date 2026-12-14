@@ -192,92 +192,18 @@ set(RA8_XZ_THIRD_PARTY
     ${FW_ROOT}/apps/shared_libs/third_party/xz_embedded/xz_dec_stream.c
 )
 file(GLOB_RECURSE ZOOM_SOURCES CONFIGURE_DEPENDS ${FW_ROOT}/apps/shared_libs/zoom/src/*.c)
-# reflow has two implementations: v1 (hand-rolled, default) and v2
-# (LiteHTML-backed, REFLOW_USE_LITEHTML=ON). Only one set is compiled.
-option(REFLOW_USE_LITEHTML "Use the LiteHTML v2 reflow engine" OFF)
-if(REFLOW_USE_LITEHTML)
-  # The static stb_truetype arena allocator (ra8_stbtt_malloc/free) is shared:
-  # both v1 and the litehtml v2 engine rasterise glyphs through stb_truetype,
-  # so this one file stays in even when the v1 reflow engine is excluded.
-  # ra8_img_arena, ra8_stbtt_alloc and ra8_stbtt_guard are Zig archive
-  # members now (RA8FW-1238, RA8FW-1239, RA8FW-1240): the stb_image and
-  # stb_truetype allocator hooks and the sfnt table-directory guard live in
-  # libs/ra8_imgdec/src/ra8_img_arena.zig, ra8_stbtt_alloc.zig and
-  # ra8_stbtt_guard.zig and arrive with the ra8_imgdec archive the build
-  # already links, so no C TU is listed here for them (epub's priv_font_init
-  # resolves the guard symbol from that archive in the v2 engine too).
-  # reflow_link.c is deleted (RA8FW-1270): the link/anchor API is pure query
-  # logic over engine fields (no layout/stbtt) and lives in Zig on both
-  # branches now (RA8FW-1228, reflow_link.zig in the ra8_reflow_parse
-  # archive). The v2 branch links that archive with ra8_core_hal (see
-  # core_hal.cmake), so no first-party reflow C TU is compiled here.
-  set(REFLOW_C_SOURCES "")
-  set(REFLOW_CPP_SOURCES ${FW_ROOT}/apps/shared_libs/reflow/v2/src/reflow_v2.cpp)
-  enable_language(CXX)
-  set(_RA8_SAVED_C_FLAGS "${CMAKE_C_FLAGS}")
-  set(_RA8_SAVED_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
-  string(REPLACE "-Werror" "" CMAKE_C_FLAGS "${CMAKE_C_FLAGS}")
-  string(REPLACE "-Werror" "" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
-  if(NOT TARGET litehtml)
-    add_subdirectory(
-      ${FW_ROOT}/apps/shared_libs/third_party/litehtml ${CMAKE_BINARY_DIR}/_litehtml
-      EXCLUDE_FROM_ALL
-    )
-  endif()
-  if(TARGET litehtml)
-    # One measured flag. All three names were tested on their own across the 60
-    # LiteHTML C++ TUs under both pinned host compilers. Only
-    # -Wdeprecated-declarations fires, and only under clang 18: LiteHTML's
-    # render-item pool calls std::get_temporary_buffer, removed in C++17 and
-    # deprecated in libstdc++'s stl_tempbuf.h. -Wno-error masked nothing --
-    # -Werror is stripped from CMAKE_C_FLAGS / CMAKE_CXX_FLAGS a few lines above
-    # precisely so this vendored subdirectory does not inherit it, and LiteHTML's
-    # own listfile sets -Wall -Wextra -Wpedantic without -Werror -- and
-    # -Wno-void-pointer-to-enum-cast fired on neither compiler. Both are deleted.
-    target_compile_options(
-      litehtml PRIVATE -Wno-deprecated-declarations # clang-18 diagnoses std::get_temporary_buffer.
-    )
-    # The first-party reflow_v2 wrapper includes LiteHTML's public headers.
-    # Treat those vendored headers as SYSTEM so their diagnostics do not
-    # require suppressing warnings on the wrapper translation unit itself.
-    target_include_directories(
-      litehtml SYSTEM
-      INTERFACE $<BUILD_INTERFACE:${FW_ROOT}/apps/shared_libs/third_party/litehtml/src>
-                $<BUILD_INTERFACE:${FW_ROOT}/apps/shared_libs/third_party/litehtml/include>
-    )
-  endif()
-  if(TARGET gumbo)
-    # No warning suppression: gumbo carried -Wno-error and -Wno-unused-parameter
-    # and neither masked anything. Its whole compile line is the toolchain
-    # defaults plus those two flags -- no -Wall, no -Wextra, so
-    # -Wunused-parameter is never enabled, and no -Werror for -Wno-error to
-    # undo. Compiling all 11 gumbo TUs with both removed emits nothing under
-    # gcc 14.2.0 or clang 18.
-    target_include_directories(
-      gumbo SYSTEM
-      INTERFACE
-        $<BUILD_INTERFACE:${FW_ROOT}/apps/shared_libs/third_party/litehtml/src/gumbo/include>
-    )
-  endif()
-  set(CMAKE_C_FLAGS "${_RA8_SAVED_C_FLAGS}")
-  set(CMAKE_CXX_FLAGS "${_RA8_SAVED_CXX_FLAGS}")
-else()
-  file(GLOB_RECURSE REFLOW_C_SOURCES CONFIGURE_DEPENDS ${FW_ROOT}/apps/shared_libs/reflow/src/*.c)
-  # RA8FW-1212: the parse entry point is Zig now (archive ra8_reflow_parse,
-  # registered in zig_libraries.cmake and linked by zig_link_order.cmake),
-  # so its former TU stays out of the v1 source set. Later reflow ports
-  # (RA8FW-1213..1218: tokenizer + CSS) keep the same rule.
-  list(
-    FILTER
-    REFLOW_C_SOURCES
-    EXCLUDE
-    REGEX
-    "reflow_(parse|tokenize|css|layout|layout_table|layout_image|layout_driver|render_face|link|svg|svg_shape|svg_xform|svg_path|svg_doc)\\.c$"
-  )
-  file(GLOB_RECURSE REFLOW_CPP_SOURCES CONFIGURE_DEPENDS
-       ${FW_ROOT}/apps/shared_libs/reflow/src/*.cpp
-  )
-endif()
+# reflow v1 CMake fallback sources (zig_layout powers ra8_reflow_v2; LiteHTML is retired).
+file(GLOB_RECURSE REFLOW_C_SOURCES CONFIGURE_DEPENDS ${FW_ROOT}/apps/shared_libs/reflow/src/*.c)
+list(
+  FILTER
+  REFLOW_C_SOURCES
+  EXCLUDE
+  REGEX
+  "reflow_(parse|tokenize|css|layout|layout_table|layout_image|layout_driver|render_face|link|svg|svg_shape|svg_xform|svg_path|svg_doc)\\.c$"
+)
+file(GLOB_RECURSE REFLOW_CPP_SOURCES CONFIGURE_DEPENDS
+     ${FW_ROOT}/apps/shared_libs/reflow/src/*.cpp
+)
 set(EPUB_THIRD_PARTY
     ${FW_ROOT}/apps/shared_libs/third_party/miniz/miniz.c
     ${FW_ROOT}/apps/shared_libs/third_party/stb/stb_truetype_impl.c

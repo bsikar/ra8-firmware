@@ -33,9 +33,6 @@ target_include_directories(
           ${FW_ROOT}/apps/shared_libs/third_party/stb
           ${CMAKE_CURRENT_SOURCE_DIR}/mocks/inc
 )
-if(REFLOW_USE_LITEHTML)
-  target_link_libraries(test_epub_xml_shim PRIVATE litehtml gumbo)
-endif()
 add_test(NAME test_epub_xml_shim COMMAND test_epub_xml_shim)
 
 # ---------------------------------------------------------------------------
@@ -66,9 +63,6 @@ target_include_directories(
           ${FW_ROOT}/apps/shared_libs/epub/src
           ${CMAKE_CURRENT_SOURCE_DIR}/mocks/inc
 )
-if(REFLOW_USE_LITEHTML)
-  target_link_libraries(test_epub_xml_shim_cov2 PRIVATE litehtml gumbo)
-endif()
 add_test(NAME test_epub_xml_shim_cov2 COMMAND test_epub_xml_shim_cov2)
 
 # ---------------------------------------------------------------------------
@@ -96,8 +90,5 @@ target_include_directories(
           ${FW_ROOT}/apps/shared_libs/rabook_compile/src
           ${CMAKE_CURRENT_SOURCE_DIR}/mocks/inc
 )
-if(REFLOW_USE_LITEHTML)
-  target_link_libraries(test_ra8_rabook_xml_shim PRIVATE litehtml gumbo)
-endif()
 add_test(NAME test_ra8_rabook_xml_shim COMMAND test_ra8_rabook_xml_shim)
 endif()

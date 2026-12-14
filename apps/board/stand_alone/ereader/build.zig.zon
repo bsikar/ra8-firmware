@@ -11,6 +11,7 @@
         .ra8_display_pal = .{ .path = "../../../../libs/ra8_display_pal" },
         .ra8_gfx = .{ .path = "../../../../libs/ra8_gfx" },
         .ra8_hal = .{ .path = "../../../../libs/ra8_hal" },
+        .zig_layout = .{ .path = "../../../../apps/shared_libs/zig_layout" },
     },
     .paths = .{
         "build.zig",
