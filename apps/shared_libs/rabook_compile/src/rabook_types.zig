@@ -6,6 +6,9 @@
 //! `ra8_imgdec*.h`, and `ra8_rabook_*.h`.
 
 const std = @import("std");
+const ra8_core = @import("ra8_core");
+const ra8_imgdec = @import("ra8_imgdec");
+const xml = @import("xml");
 
 pub const ra8_err_t = u16;
 pub const k_ra8_ok: ra8_err_t = 0;
@@ -43,10 +46,8 @@ pub const k_rabook_pool_external: u8 = 2;
 
 pub const k_c_max_align: usize = @max(@alignOf(u64), @alignOf(c_longdouble));
 
-extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) callconv(.c) void;
-
 pub fn logError(tag: [*:0]const u8, message: [*:0]const u8) void {
-    ra8_log_emit_error(tag, message);
+    ra8_core.log.emitError(tag, message);
 }
 
 pub const BookHeader = extern struct {
@@ -170,13 +171,7 @@ pub const ContainerWorkspace = extern struct {
     offset_cap: u32 = 0,
 };
 
-pub const ImgdecScratch = extern struct {
-    base: ?[*]u8 = null,
-    cap: usize = 0,
-    offset: usize = 0,
-    live: usize = 0,
-    high_water: usize = 0,
-};
+pub const ImgdecScratch = ra8_imgdec.Scratch;
 
 pub const RasterWorkspace = extern struct {
     stb_arena: ?*ImgdecScratch = null,

@@ -53,6 +53,8 @@ pub fn build(b: *std.Build) void {
         .default_target = ra8_build.hostDefaultTargetQuery(b),
     });
     const optimize = b.standardOptimizeOption(.{});
+    const ra8_fs_mod = b.dependency("ra8_fs", .{ .target = target, .optimize = optimize }).module("ra8_fs");
+    const ra8_io_mod = b.dependency("ra8_io", .{ .target = target, .optimize = optimize }).module("ra8_io");
 
     const miniz_include = b.addNamedWriteFiles("miniz_include");
     _ = miniz_include.addCopyFile(b.path("../third_party/miniz/miniz.h"), "miniz.h");
@@ -70,7 +72,7 @@ pub fn build(b: *std.Build) void {
         b.installArtifact(miniz_host_lib);
     }
 
-    _ = b.addModule("compress", .{
+    const compress_api_mod = b.addModule("compress", .{
         .root_source_file = b.path("src/compress.zig"),
     });
 
@@ -91,6 +93,7 @@ pub fn build(b: *std.Build) void {
     b.installArtifact(library);
 
     const vfs_module = b.createModule(.{
+        .imports = &.{ .{ .name = "ra8_fs", .module = ra8_fs_mod }, .{ .name = "ra8_io", .module = ra8_io_mod }, .{ .name = "compress", .module = compress_api_mod } },
         .root_source_file = b.path("src/ra8_vfs_compress_abi.zig"),
         .target = target,
         .optimize = optimize,
@@ -108,6 +111,7 @@ pub fn build(b: *std.Build) void {
     b.installArtifact(vfs_library);
 
     const vfs_test_under = b.createModule(.{
+        .imports = &.{ .{ .name = "ra8_fs", .module = ra8_fs_mod }, .{ .name = "ra8_io", .module = ra8_io_mod }, .{ .name = "compress", .module = compress_api_mod } },
         .root_source_file = b.path("src/ra8_vfs_compress_abi.zig"),
         .target = target,
         .optimize = optimize,

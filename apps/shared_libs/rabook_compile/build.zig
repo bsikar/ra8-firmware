@@ -18,6 +18,11 @@ fn addMemberObject(
     optimize: std.builtin.OptimizeMode,
     types_mod: *std.Build.Module,
     build_options: ?*std.Build.Step.Options,
+    xml_mod: *std.Build.Module,
+    fs_mod: *std.Build.Module,
+    imgdec_mod: *std.Build.Module,
+    jpeg_mod: *std.Build.Module,
+    webp_mod: *std.Build.Module,
 ) *std.Build.Step.Compile {
     const mod = b.createModule(.{
         .root_source_file = b.path(source_path),
@@ -26,6 +31,11 @@ fn addMemberObject(
         .pic = true,
     });
     mod.addImport("rabook_types", types_mod);
+    mod.addImport("xml", xml_mod);
+    mod.addImport("ra8_fs", fs_mod);
+    mod.addImport("ra8_imgdec", imgdec_mod);
+    mod.addImport("ra8_jpeg", jpeg_mod);
+    mod.addImport("webp", webp_mod);
     if (build_options) |opts| mod.addOptions("rabook_build_options", opts);
     const obj = b.addObject(.{ .name = name, .root_module = mod });
     obj.link_function_sections = true;
@@ -38,6 +48,12 @@ fn configureModule(
     target: std.Build.ResolvedTarget,
     optimize: std.builtin.OptimizeMode,
     include_raster: bool,
+    core_mod: *std.Build.Module,
+    xml_mod: *std.Build.Module,
+    fs_mod: *std.Build.Module,
+    imgdec_mod: *std.Build.Module,
+    jpeg_mod: *std.Build.Module,
+    webp_mod: *std.Build.Module,
 ) *std.Build.Module {
     const types_mod = b.createModule(.{
         .root_source_file = b.path("src/rabook_types.zig"),
@@ -45,6 +61,9 @@ fn configureModule(
         .optimize = optimize,
         .pic = true,
     });
+    types_mod.addImport("ra8_core", core_mod);
+    types_mod.addImport("ra8_imgdec", imgdec_mod);
+    types_mod.addImport("xml", xml_mod);
     const root_mod = b.createModule(.{
         .root_source_file = b.path("src/rabook_compile.zig"),
         .target = target,
@@ -64,15 +83,15 @@ fn configureModule(
         .{ .name = "ra8_rabook_pipeline_fs", .path = "src/ra8_rabook_pipeline_fs.zig" },
     };
     for (common_members) |m| {
-        root_mod.addObject(addMemberObject(b, m.name, m.path, target, optimize, types_mod, null));
+        root_mod.addObject(addMemberObject(b, m.name, m.path, target, optimize, types_mod, null, xml_mod, fs_mod, imgdec_mod, jpeg_mod, webp_mod));
     }
 
     const pipeline_name = if (include_raster) "ra8_rabook_pipeline" else "ra8_rabook_pipeline_no_raster";
-    root_mod.addObject(addMemberObject(b, pipeline_name, "src/ra8_rabook_pipeline.zig", target, optimize, types_mod, opts));
+    root_mod.addObject(addMemberObject(b, pipeline_name, "src/ra8_rabook_pipeline.zig", target, optimize, types_mod, opts, xml_mod, fs_mod, imgdec_mod, jpeg_mod, webp_mod));
 
     if (include_raster) {
-        root_mod.addObject(addMemberObject(b, "ra8_rabook_raster", "src/ra8_rabook_raster.zig", target, optimize, types_mod, null));
-        root_mod.addObject(addMemberObject(b, "ra8_rabook_comic", "src/ra8_rabook_comic.zig", target, optimize, types_mod, null));
+        root_mod.addObject(addMemberObject(b, "ra8_rabook_raster", "src/ra8_rabook_raster.zig", target, optimize, types_mod, null, xml_mod, fs_mod, imgdec_mod, jpeg_mod, webp_mod));
+        root_mod.addObject(addMemberObject(b, "ra8_rabook_comic", "src/ra8_rabook_comic.zig", target, optimize, types_mod, null, xml_mod, fs_mod, imgdec_mod, jpeg_mod, webp_mod));
     }
 
     return root_mod;
@@ -92,10 +111,21 @@ pub fn build(b: *std.Build) void {
     const optimize = b.standardOptimizeOption(.{});
 
     const core_artifact = if (target.result.os.tag == .freestanding) "ra8_core" else "ra8_core_zig";
-    const core_lib = b.dependency("ra8_core", .{
-        .target = target,
-        .optimize = optimize,
-    }).artifact(core_artifact);
+    const core_dep = b.dependency("ra8_core", .{ .target = target, .optimize = optimize });
+    const core_lib = core_dep.artifact(core_artifact);
+    const core_mod = core_dep.module("ra8_core");
+    const xml_mod = b.dependency("xml", .{ .target = target, .optimize = optimize }).module("xml");
+    const fs_mod = b.dependency("ra8_fs", .{ .target = target, .optimize = optimize }).module("ra8_fs");
+    const imgdec_mod = b.dependency("ra8_imgdec", .{ .target = target, .optimize = optimize }).module("ra8_imgdec");
+    const jpeg_mod = b.dependency("ra8_jpeg", .{ .target = target, .optimize = optimize }).module("ra8_jpeg");
+    const webp_mod = b.dependency("webp", .{ .target = target, .optimize = optimize }).module("webp");
+
+    const api_mod = b.addModule("rabook_compile", .{
+        .root_source_file = b.path("src/rabook_compile_api.zig"),
+    });
+    api_mod.addImport("ra8_core", core_mod);
+    api_mod.addImport("ra8_imgdec", imgdec_mod);
+    api_mod.addImport("xml", xml_mod);
     const book_lib = b.dependency("book", .{
         .target = target,
         .optimize = optimize,
@@ -104,13 +134,13 @@ pub fn build(b: *std.Build) void {
     const library = b.addLibrary(.{
         .name = "rabook_compile",
         .linkage = .static,
-        .root_module = configureModule(b, target, optimize, true),
+        .root_module = configureModule(b, target, optimize, true, core_mod, xml_mod, fs_mod, imgdec_mod, jpeg_mod, webp_mod),
     });
     finalizeArchive(b, library);
     const library_no_raster = b.addLibrary(.{
         .name = "rabook_compile_no_raster",
         .linkage = .static,
-        .root_module = configureModule(b, target, optimize, false),
+        .root_module = configureModule(b, target, optimize, false, core_mod, xml_mod, fs_mod, imgdec_mod, jpeg_mod, webp_mod),
     });
     finalizeArchive(b, library_no_raster);
     b.installArtifact(library);
@@ -209,6 +239,9 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
     });
     const test_types = b.createModule(.{ .root_source_file = b.path("src/rabook_types.zig"), .target = target, .optimize = optimize });
+    test_types.addImport("ra8_core", core_mod);
+    test_types.addImport("ra8_imgdec", imgdec_mod);
+    test_types.addImport("xml", xml_mod);
     const test_compile = b.createModule(.{ .root_source_file = b.path("src/rabook_compile.zig"), .target = target, .optimize = optimize });
     const test_finalize = b.createModule(.{ .root_source_file = b.path("src/ra8_rabook_finalize.zig"), .target = target, .optimize = optimize });
     const test_gray4 = b.createModule(.{ .root_source_file = b.path("src/ra8_rabook_gray4.zig"), .target = target, .optimize = optimize });

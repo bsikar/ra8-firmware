@@ -26,6 +26,7 @@ pub fn build(b: *std.Build) void {
 
     const core_mod = b.dependency("ra8_core", .{ .target = target, .optimize = optimize }).module("ra8_core");
     const mem_mod = b.dependency("ra8_mem", .{ .target = target, .optimize = optimize }).module("ra8_mem");
+    const fs_mod = b.dependency("ra8_fs", .{ .target = target, .optimize = optimize }).module("ra8_fs");
     const jof_mod = b.dependency("jof", .{ .target = target, .optimize = optimize }).module("jof");
     const xml_mod = b.dependency("xml", .{ .target = target, .optimize = optimize }).module("xml");
 
@@ -37,6 +38,7 @@ pub fn build(b: *std.Build) void {
     });
 
     const library_module = b.createModule(.{
+        .imports = &.{ .{ .name = "ra8_core", .module = core_mod } },
         .root_source_file = b.path("src/epub_abi.zig"),
         .target = target,
         .optimize = optimize,
@@ -56,6 +58,7 @@ pub fn build(b: *std.Build) void {
     // exports, which is exactly the __has_include("ra8_fs.h") gate the C TU
     // expressed.
     const fs_module = b.createModule(.{
+        .imports = &.{ .{ .name = "ra8_fs", .module = fs_mod } },
         .root_source_file = b.path("src/epub_fs_abi.zig"),
         .target = target,
         .optimize = optimize,
@@ -73,6 +76,7 @@ pub fn build(b: *std.Build) void {
     // XML shim, the policy preflight and the guard exports) only load when a
     // consumer references the open/close entry points.
     const open_module = b.createModule(.{
+        .imports = &.{ .{ .name = "ra8_core", .module = core_mod } },
         .root_source_file = b.path("src/epub_open_abi.zig"),
         .target = target,
         .optimize = optimize,
@@ -103,6 +107,7 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&b.addRunArtifact(epub_test).step);
 
     const fs_test_module_sut = b.createModule(.{
+        .imports = &.{ .{ .name = "ra8_fs", .module = fs_mod } },
         .root_source_file = b.path("src/epub_fs_abi.zig"),
         .target = target,
         .optimize = optimize,
@@ -117,6 +122,7 @@ pub fn build(b: *std.Build) void {
     const fs_test = b.addTest(.{ .root_module = fs_test_module });
     test_step.dependOn(&b.addRunArtifact(fs_test).step);
     const open_test_module_sut = b.createModule(.{
+        .imports = &.{ .{ .name = "ra8_core", .module = core_mod } },
         .root_source_file = b.path("src/epub_open_abi.zig"),
         .target = target,
         .optimize = optimize,
@@ -383,6 +389,7 @@ pub fn build(b: *std.Build) void {
     installStaticLib(b, img_tiles_library, &.{"epub_img_tiles.h"});
 
     const img_tiles_test_module_sut = b.createModule(.{
+        .imports = &.{ .{ .name = "ra8_core", .module = core_mod } },
         .root_source_file = b.path("src/epub_img_tiles_abi.zig"),
         .target = target,
         .optimize = optimize,

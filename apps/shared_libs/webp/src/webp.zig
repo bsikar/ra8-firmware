@@ -36,3 +36,9 @@ pub fn decodeRgba(data: []const u8, arena_ptr: *Scratch, out_rgba: []u8, out_str
     return ra8_webp_decode_rgba(data.ptr, data.len, arena_ptr, out_rgba.ptr, out_stride, out_rgba.len, out_w, out_h);
 }
 pub fn imgdecBind(out: *imgdec.Handle, scratch: *Scratch) u16 { return ra8_webp_imgdec_bind(out, scratch); }
+
+pub const abi = struct {
+    pub fn webpImgdecBind(out: anytype, scratch: anytype) u16 {
+        return ra8_webp_imgdec_bind(@ptrCast(out), @ptrCast(scratch));
+    }
+};

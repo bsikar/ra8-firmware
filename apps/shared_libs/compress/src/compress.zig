@@ -242,3 +242,8 @@ pub fn ra8_decompress(
     out_len.?.* = @intCast(n);
     return k_ra8_ok;
 }
+
+pub const abi = struct {
+    pub extern fn ra8_compress(src: ?[*]const u8, src_len: u32, out: ?[*]u8, out_cap: u32, scratch: ?*anyopaque, scratch_len: u32, out_len: ?*u32) callconv(.c) u16;
+    pub extern fn ra8_decompress(src: ?[*]const u8, src_len: u32, out: ?[*]u8, out_cap: u32, out_len: ?*u32) callconv(.c) u16;
+};

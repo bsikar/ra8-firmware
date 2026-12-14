@@ -6,6 +6,9 @@
 
 const std = @import("std");
 const t = @import("rabook_types");
+const ra8_imgdec = @import("ra8_imgdec");
+const ra8_jpeg = @import("ra8_jpeg");
+const webp = @import("webp");
 
 const k_imgdec_mux_max: usize = 4;
 const k_imgdec_format_none: u32 = 0;
@@ -68,28 +71,21 @@ const DecodedRaster = struct {
     webp: bool,
 };
 
-extern fn ra8_imgdec_sniff(bytes: ?[*]const u8, byte_count: u32, out_format: ?*u32) callconv(.c) t.ra8_err_t;
-extern fn ra8_imgdec_pixel_bytes(pixel: u32) callconv(.c) u32;
-extern fn ra8_imgdec_mux_init(mux: *ImgdecMux) callconv(.c) t.ra8_err_t;
-extern fn ra8_imgdec_mux_add(mux: *ImgdecMux, dec: *const ImgdecHandle) callconv(.c) t.ra8_err_t;
-extern fn ra8_imgdec_mux_probe(
-    mux: *const ImgdecMux,
-    bytes: ?[*]const u8,
-    byte_count: u32,
-    pixel: u32,
-    out_geom: *ImgdecGeom,
-    out_member: ?*?*const ImgdecHandle,
-) callconv(.c) t.ra8_err_t;
-extern fn ra8_imgdec_mux_decode(
-    mux: *const ImgdecMux,
-    req: *const ImgdecReq,
-    out: *ImgdecImage,
-) callconv(.c) t.ra8_err_t;
-extern fn ra8_imgdec_scratch_init(scratch: *t.ImgdecScratch, base: ?[*]u8, cap: usize) callconv(.c) t.ra8_err_t;
-extern fn ra8_imgdec_scratch_alloc(scratch: *t.ImgdecScratch, bytes: usize) callconv(.c) ?[*]u8;
-extern fn ra8_imgdec_scratch_free(scratch: *t.ImgdecScratch, ptr: ?*anyopaque) callconv(.c) void;
-extern fn ra8_jpeg_imgdec_bind(out: *ImgdecHandle) callconv(.c) t.ra8_err_t;
-extern fn ra8_webp_imgdec_bind(out: *ImgdecHandle, scratch: *t.ImgdecScratch) callconv(.c) t.ra8_err_t;
+const ra8_imgdec_sniff = ra8_imgdec.c_abi.ra8_imgdec_sniff;
+const ra8_imgdec_pixel_bytes = ra8_imgdec.c_abi.ra8_imgdec_pixel_bytes;
+inline fn ra8_imgdec_mux_init(mux: *ImgdecMux) t.ra8_err_t { return ra8_imgdec.c_abi.ra8_imgdec_mux_init(mux); }
+inline fn ra8_imgdec_mux_add(mux: *ImgdecMux, dec: *const ImgdecHandle) t.ra8_err_t { return ra8_imgdec.c_abi.ra8_imgdec_mux_add(mux, dec); }
+inline fn ra8_imgdec_mux_probe(mux: *const ImgdecMux, bytes: ?[*]const u8, byte_count: u32, pixel: u32, out_geom: *ImgdecGeom, out_member: ?*?*const ImgdecHandle) t.ra8_err_t {
+    return ra8_imgdec.c_abi.ra8_imgdec_mux_probe(mux, bytes, byte_count, pixel, out_geom, @ptrCast(out_member));
+}
+inline fn ra8_imgdec_mux_decode(mux: *const ImgdecMux, req: *const ImgdecReq, out: *ImgdecImage) t.ra8_err_t {
+    return ra8_imgdec.c_abi.ra8_imgdec_mux_decode(mux, req, out);
+}
+const ra8_imgdec_scratch_init = ra8_imgdec.c_abi.ra8_imgdec_scratch_init;
+const ra8_imgdec_scratch_alloc = ra8_imgdec.c_abi.ra8_imgdec_scratch_alloc;
+const ra8_imgdec_scratch_free = ra8_imgdec.c_abi.ra8_imgdec_scratch_free;
+inline fn ra8_jpeg_imgdec_bind(out: *ImgdecHandle) t.ra8_err_t { return ra8_jpeg.abi.imgdecBind(out); }
+inline fn ra8_webp_imgdec_bind(out: *ImgdecHandle, scratch: *t.ImgdecScratch) t.ra8_err_t { return webp.abi.webpImgdecBind(out, scratch); }
 extern fn ra8_img_imgdec_bind(out: *ImgdecHandle, scratch: *t.ImgdecScratch) callconv(.c) t.ra8_err_t;
 
 extern fn ra8_rabook_gray4_output_dims(src_w: u16, src_h: u16, max_edge: u16, out_w: *u16, out_h: *u16) callconv(.c) void;

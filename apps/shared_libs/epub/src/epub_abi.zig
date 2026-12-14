@@ -46,10 +46,10 @@ extern fn mz_zip_reader_get_num_files(pZip: ?*mz_zip_archive) c_uint;
 // ---- ra8_decomp_limits.h (libs/ra8_core/inc) -------------------------------
 const ra8_decomp_limits_t = ra8_core.decomp.Limits;
 
-extern fn ra8_decomp_limits_default() callconv(.c) ra8_decomp_limits_t;
-extern fn ra8_decomp_check_declared(limits: ?*const ra8_decomp_limits_t, comp_size: u64, out_size: u64) callconv(.c) ra8_err_t;
 
-extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
+const ra8_decomp_limits_default = ra8_core.decomp.abi.ra8_decomp_limits_default;
+const ra8_decomp_check_declared = ra8_core.decomp.abi.ra8_decomp_check_declared;
+const ra8_log_emit_error = ra8_core.log.emitError;
 
 // Test-only knob, defined by teststub/zip_guard_test_stubs.c.
 

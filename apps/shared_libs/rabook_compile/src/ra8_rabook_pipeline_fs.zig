@@ -5,6 +5,7 @@
 //! (`rabook_compile_from_epub`).
 
 const t = @import("rabook_types");
+const ra8_fs = @import("ra8_fs");
 
 const s_tag: [*:0]const u8 = "ra8_rabook_pipeline";
 
@@ -22,12 +23,9 @@ extern fn rabook_compile_from_epub_to_buffer(
     out_len: *u32,
 ) callconv(.c) t.ra8_err_t;
 
-extern fn ra8_fs_write_file(
-    handle: *anyopaque,
-    path: [*:0]const u8,
-    data: ?[*]const u8,
-    len: u32,
-) callconv(.c) t.ra8_err_t;
+inline fn ra8_fs_write_file(handle: *anyopaque, path: [*:0]const u8, data: ?[*]const u8, len: u32) t.ra8_err_t {
+    return ra8_fs.abi.ra8_fs_write_file(@ptrCast(handle), path, data, len);
+}
 
 /// Compile an open EPUB and write the resulting RABOOK1 blob to `ra8_fs`.
 pub export fn rabook_compile_from_epub(

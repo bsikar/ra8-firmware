@@ -23,10 +23,9 @@ pub const ra8_err_t = u16;
 pub const k_ra8_ok: ra8_err_t = 0;
 pub const k_ra8_err_null_ptr: ra8_err_t = 0x504;
 pub const k_ra8_err_out_of_range: ra8_err_t = 0x208;
-/// ra8_fs_types.h: `k_ra8_fs_mode_read = 0`.
-const k_ra8_fs_mode_read: c_int = 0;
-
-pub const ra8_fs_file_t = opaque {};
+const ra8_fs = @import("ra8_fs");
+const k_ra8_fs_mode_read: c_int = ra8_fs.mode_read;
+pub const ra8_fs_file_t = ra8_fs.File;
 const ra8_fs_mount_t = opaque {};
 const epub_book_t = opaque {};
 
@@ -46,11 +45,15 @@ const epub_stream_media_t = extern struct {
     size: u64,
 };
 
-extern fn ra8_fs_open(mount: ?*ra8_fs_mount_t, path: ?[*:0]const u8, mode: c_int, out_file: ?*?*ra8_fs_file_t) ra8_err_t;
-extern fn ra8_fs_close(file: ?*ra8_fs_file_t) ra8_err_t;
-extern fn ra8_fs_seek(file: ?*ra8_fs_file_t, offset_bytes: u64) ra8_err_t;
-extern fn ra8_fs_read(file: ?*ra8_fs_file_t, buf: ?[*]u8, max_len: c_uint, got_len: ?*c_uint) ra8_err_t;
-extern fn ra8_fs_size(file: ?*const ra8_fs_file_t, out_bytes: ?*u64) ra8_err_t;
+inline fn ra8_fs_open(mount: ?*ra8_fs_mount_t, path: ?[*:0]const u8, mode: c_int, out_file: ?*?*ra8_fs_file_t) ra8_err_t {
+    return ra8_fs.abi.ra8_fs_open(@ptrCast(mount), path, mode, out_file);
+}
+const ra8_fs_close = ra8_fs.abi.ra8_fs_close;
+const ra8_fs_seek = ra8_fs.abi.ra8_fs_seek;
+inline fn ra8_fs_read(file: ?*ra8_fs_file_t, buf: ?[*]u8, max_len: c_uint, got_len: ?*c_uint) ra8_err_t {
+    return ra8_fs.abi.ra8_fs_read(file, buf, @intCast(max_len), @ptrCast(got_len));
+}
+const ra8_fs_size = ra8_fs.abi.ra8_fs_size;
 extern fn epub_open_streamed(media: ?*epub_stream_media_t, path: ?[*:0]const u8, out_book: ?*epub_book_t) ra8_err_t;
 extern fn epub_close(book: ?*epub_book_t) ra8_err_t;
 

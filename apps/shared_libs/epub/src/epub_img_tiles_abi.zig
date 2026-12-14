@@ -104,10 +104,11 @@ inline fn jof_parse(pread: ?jof_pread_fn, pread_ctx: ?*anyopaque, total_size: u6
 inline fn jof_read_tile(pread: ?jof_pread_fn, pread_ctx: ?*anyopaque, info: ?*const jof_info_t, tile_x: u16, tile_y: u16, scratch: ?[*]u8, scratch_cap: u32, out_px: ?[*]u8, out_cap: u32, out_w: ?*u16, out_h: ?*u16) ra8_err_t {
     return jof.readTile(pread, pread_ctx, info orelse return k_ra8_err_null_ptr, tile_x, tile_y, scratch, scratch_cap, out_px orelse return k_ra8_err_null_ptr, out_cap, out_w orelse return k_ra8_err_null_ptr, out_h orelse return k_ra8_err_null_ptr);
 }
-extern fn ra8_tile_cache_init(tc: ?*ra8_tile_cache_t, cfg: ?*const ra8_tile_cache_cfg_t) callconv(.c) ra8_err_t;
-extern fn ra8_tile_cache_get(tc: ?*ra8_tile_cache_t, key: ?*const ra8_tile_key_t, out_tile: ?*ra8_tile_t) callconv(.c) ra8_err_t;
-extern fn ra8_tile_cache_put(tc: ?*ra8_tile_cache_t, pixels: ?[*]const u8) callconv(.c) ra8_err_t;
-extern fn ra8_tile_cache_prefetch_pan(tc: ?*ra8_tile_cache_t, req: ?*const ra8_tile_prefetch_req_t, out_warmed: ?*u16) callconv(.c) ra8_err_t;
+const ra8_mem_abi = @import("ra8_mem").abi;
+inline fn ra8_tile_cache_init(tc: ?*ra8_tile_cache_t, cfg: ?*const ra8_tile_cache_cfg_t) ra8_err_t { return ra8_mem_abi.ra8_tile_cache_init(@ptrCast(tc), @ptrCast(cfg)); }
+inline fn ra8_tile_cache_get(tc: ?*ra8_tile_cache_t, key: ?*const ra8_tile_key_t, out_tile: ?*ra8_tile_t) ra8_err_t { return ra8_mem_abi.ra8_tile_cache_get(@ptrCast(tc), @ptrCast(key), @ptrCast(out_tile)); }
+inline fn ra8_tile_cache_put(tc: ?*ra8_tile_cache_t, pixels: ?[*]const u8) ra8_err_t { return ra8_mem_abi.ra8_tile_cache_put(@ptrCast(tc), pixels); }
+inline fn ra8_tile_cache_prefetch_pan(tc: ?*ra8_tile_cache_t, req: ?*const ra8_tile_prefetch_req_t, out_warmed: ?*u16) ra8_err_t { return ra8_mem_abi.ra8_tile_cache_prefetch_pan(@ptrCast(tc), @ptrCast(req), out_warmed); }
 
 comptime {
     // The key is compared byte-wise over 12 bytes; the reader is 40 B on the

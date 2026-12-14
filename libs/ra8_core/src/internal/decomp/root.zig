@@ -85,3 +85,9 @@ pub fn zipEntryPreflight(read: ?ReadFn, ctx: ?*anyopaque, archive_size: u64) err
         .over_entry_cap => err.k_ra8_err_decomp_entries,
     };
 }
+
+pub const abi = struct {
+    pub extern fn ra8_decomp_limits_default() callconv(.c) Limits;
+    pub extern fn ra8_decomp_check_declared(limits: ?*const Limits, comp_size: u64, out_size: u64) callconv(.c) u16;
+    pub extern fn ra8_decomp_zip_entry_preflight(read: ReadFn, ctx: ?*anyopaque, archive_size: u64) callconv(.c) u16;
+};

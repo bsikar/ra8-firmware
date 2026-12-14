@@ -80,15 +80,15 @@ pub const Space = extern struct {
 pub const abi = struct {
     pub extern fn ra8_fs_mount(backend: ?*const Backend, out_handle: ?*?*Mount) callconv(.c) Err;
     pub extern fn ra8_fs_mount_raw(backend: ?*const Backend, out_handle: ?*?*anyopaque) callconv(.c) Err;
-    pub extern fn ra8_fs_unmount(handle: ?*Mount) callconv(.c) Err;
-    pub extern fn ra8_fs_open(handle: ?*Mount, path: ?[*:0]const u8, mode: c_int, out_file: ?*?*File) callconv(.c) Err;
+    pub extern fn ra8_fs_unmount(handle: ?*anyopaque) callconv(.c) Err;
+    pub extern fn ra8_fs_open(handle: ?*anyopaque, path: ?[*:0]const u8, mode: c_int, out_file: ?*?*File) callconv(.c) Err;
     pub extern fn ra8_fs_close(file: ?*File) callconv(.c) Err;
     pub extern fn ra8_fs_read(file: ?*File, buf: ?[*]u8, max_len: u32, got_len: ?*u32) callconv(.c) Err;
     pub extern fn ra8_fs_write(file: ?*File, buf: ?[*]const u8, len: u32) callconv(.c) Err;
-    pub extern fn ra8_fs_write_file(handle: ?*Mount, path: ?[*:0]const u8, data: ?[*]const u8, len: u32) callconv(.c) Err;
+    pub extern fn ra8_fs_write_file(handle: ?*anyopaque, path: ?[*:0]const u8, data: ?[*]const u8, len: u32) callconv(.c) Err;
     pub extern fn ra8_fs_seek(file: ?*File, offset_bytes: u64) callconv(.c) Err;
     pub extern fn ra8_fs_tell(file: ?*const File, out_offset: ?*u64) callconv(.c) Err;
     pub extern fn ra8_fs_size(file: ?*const File, out_bytes: ?*u64) callconv(.c) Err;
-    pub extern fn ra8_fs_unlink(handle: ?*const Mount, path: ?[*:0]const u8) callconv(.c) Err;
-    pub extern fn ra8_fs_rename(handle: ?*const Mount, old_path: ?[*:0]const u8, new_path: ?[*:0]const u8) callconv(.c) Err;
+    pub extern fn ra8_fs_unlink(handle: ?*const anyopaque, path: ?[*:0]const u8) callconv(.c) Err;
+    pub extern fn ra8_fs_rename(handle: ?*const anyopaque, old_path: ?[*:0]const u8, new_path: ?[*:0]const u8) callconv(.c) Err;
 };

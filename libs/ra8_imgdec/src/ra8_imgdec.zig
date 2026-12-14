@@ -97,3 +97,16 @@ pub fn dimsCode(bytes: ?[*]const u8, byte_count: u32, out: ?*Geom) u16 {
     };
     return Err.ok;
 }
+
+pub const c_abi = struct {
+    pub extern fn ra8_imgdec_sniff(bytes: ?[*]const u8, byte_count: u32, out_format: ?*u32) callconv(.c) u16;
+    pub extern fn ra8_imgdec_dims(bytes: ?[*]const u8, byte_count: u32, out: ?*Geom) callconv(.c) u16;
+    pub extern fn ra8_imgdec_pixel_bytes(pixel: u32) callconv(.c) u32;
+    pub extern fn ra8_imgdec_mux_init(mux_ptr: ?*anyopaque) callconv(.c) u16;
+    pub extern fn ra8_imgdec_mux_add(mux_ptr: ?*anyopaque, dec: ?*const anyopaque) callconv(.c) u16;
+    pub extern fn ra8_imgdec_mux_probe(mux_ptr: ?*const anyopaque, bytes: ?[*]const u8, byte_count: u32, pixel: u32, out_geom: ?*anyopaque, out_member: ?*?*const anyopaque) callconv(.c) u16;
+    pub extern fn ra8_imgdec_mux_decode(mux_ptr: ?*const anyopaque, req: ?*const anyopaque, out: ?*anyopaque) callconv(.c) u16;
+    pub extern fn ra8_imgdec_scratch_init(s: ?*Scratch, base: ?[*]u8, cap: usize) callconv(.c) u16;
+    pub extern fn ra8_imgdec_scratch_alloc(s: ?*Scratch, bytes: usize) callconv(.c) ?[*]u8;
+    pub extern fn ra8_imgdec_scratch_free(s: ?*Scratch, ptr: ?*anyopaque) callconv(.c) void;
+};

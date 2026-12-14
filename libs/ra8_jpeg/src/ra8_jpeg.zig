@@ -74,3 +74,15 @@ pub fn encode(rgb: []const u8, width: u16, height: u16, quality: u8, out: []u8, 
 pub fn imgdecBind(out: *imgdec.Handle) u16 {
     return ra8_jpeg_imgdec_bind(out);
 }
+
+pub const abi = struct {
+    pub fn swDecodeStripes(pull: anytype, pull_ctx: ?*anyopaque, window: ?[*]u8, window_cap: u32, on_geom: anytype, on_rows: anytype, cb_ctx: ?*anyopaque) u16 {
+        return ra8_jpeg_sw_decode_stripes(@ptrCast(pull), pull_ctx, window, window_cap, @ptrCast(on_geom), @ptrCast(on_rows), cb_ctx);
+    }
+    pub fn swGetDimensions(jpeg_buf: ?[*]const u8, jpeg_len: u32, out_w: ?*u16, out_h: ?*u16) u16 {
+        return ra8_jpeg_sw_get_dimensions(jpeg_buf, jpeg_len, out_w, out_h);
+    }
+    pub fn imgdecBind(out: anytype) u16 {
+        return ra8_jpeg_imgdec_bind(@ptrCast(out));
+    }
+};

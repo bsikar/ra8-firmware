@@ -21,18 +21,26 @@ pub const k_ra8_ok: ra8_err_t = 0;
 pub const k_ra8_err_invalid_size: ra8_err_t = 0x105;
 pub const k_ra8_err_null_ptr: ra8_err_t = 0x504;
 
-/// ra8_fs_types.h: `k_ra8_fs_mode_read = 0`, `k_ra8_fs_mode_write = 1`.
-const k_ra8_fs_mode_read: c_int = 0;
-const k_ra8_fs_mode_write: c_int = 1;
+const ra8_fs = @import("ra8_fs");
+const ra8_io = @import("ra8_io");
+const compress = @import("compress");
 
-const ra8_fs_file_t = opaque {};
+const k_ra8_fs_mode_read: c_int = ra8_fs.mode_read;
+const k_ra8_fs_mode_write: c_int = ra8_fs.mode_write;
+const ra8_fs_file_t = ra8_fs.File;
 
-extern fn ra8_io_vfs_open(path: ?[*:0]const u8, mode: c_int, out_file: ?*?*ra8_fs_file_t) ra8_err_t;
-extern fn ra8_fs_close(file: ?*ra8_fs_file_t) ra8_err_t;
-extern fn ra8_fs_read(file: ?*ra8_fs_file_t, buf: ?[*]u8, max_len: c_uint, got_len: ?*c_uint) ra8_err_t;
-extern fn ra8_fs_write(file: ?*ra8_fs_file_t, buf: ?[*]const u8, len: c_uint) ra8_err_t;
-extern fn ra8_compress(src: ?[*]const u8, src_len: u32, out: ?[*]u8, out_cap: u32, scratch: ?*anyopaque, scratch_len: u32, out_len: ?*u32) ra8_err_t;
-extern fn ra8_decompress(src: ?[*]const u8, src_len: u32, out: ?[*]u8, out_cap: u32, out_len: ?*u32) ra8_err_t;
+inline fn ra8_io_vfs_open(path: ?[*:0]const u8, mode: c_int, out_file: ?*?*ra8_fs_file_t) ra8_err_t {
+    return ra8_io.abi.ra8_io_vfs_open(path, mode, @ptrCast(out_file));
+}
+const ra8_fs_close = ra8_fs.abi.ra8_fs_close;
+inline fn ra8_fs_read(file: ?*ra8_fs_file_t, buf: ?[*]u8, max_len: c_uint, got_len: ?*c_uint) ra8_err_t {
+    return ra8_fs.abi.ra8_fs_read(file, buf, @intCast(max_len), @ptrCast(got_len));
+}
+inline fn ra8_fs_write(file: ?*ra8_fs_file_t, buf: ?[*]const u8, len: c_uint) ra8_err_t {
+    return ra8_fs.abi.ra8_fs_write(file, buf, @intCast(len));
+}
+const ra8_compress = compress.abi.ra8_compress;
+const ra8_decompress = compress.abi.ra8_decompress;
 
 /// ra8_vfs_compress.h: `[[nodiscard]] ra8_err_t ra8_vfs_compress_write(...)`.
 /// Validate, compress into the caller blob, stream the blob to the file.

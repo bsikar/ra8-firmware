@@ -15,6 +15,10 @@
 //! (RA8FW-1148); jof.c keeps the bounded per-tile decode.
 
 const jof_h = @import("jof_h");
+const ra8_core = @import("ra8_core");
+const compress = @import("compress");
+const ra8_imgdec = @import("ra8_imgdec");
+const ra8_jpeg = @import("ra8_jpeg");
 
 pub export fn jof_webp_work_bytes(max_width: u16, max_height: u16, max_src_bytes: u32) callconv(.c) u32 {
     const k_jof_webp_bpp: u64 = 4;
@@ -426,7 +430,7 @@ pub export fn priv_jof_png_finish(st: *jof_h.ra8_png_state_t) callconv(.c) jof_h
 /// The ra8_log_error macro's backend entry (ra8_log.h): tag + free-form
 /// message. Declared here because the seam's include closure does not reach
 /// ra8_log.h's macro surface.
-extern fn ra8_log_emit_error(tag: [*c]const u8, message: [*c]const u8) callconv(.c) void;
+inline fn ra8_log_emit_error(tag: [*c]const u8, message: [*c]const u8) void { ra8_core.log.emitError(@ptrCast(tag), @ptrCast(message)); }
 
 /// Paeth predictor (PNG sec 9.4 "Filter type 4: Paeth"). Ports
 /// internal_png_paeth verbatim.
@@ -1559,8 +1563,8 @@ pub export fn jof_work_bytes(max_width: u16, max_height: u16, tile_w: u16, tile_
 // ---- jof_read_tile: bounded per-tile decode (ported from jof.c, RA8FW-1149) ----
 
 /// Deflate seam from ra8_compress (the C TU consumers compile beside the archive).
-extern fn ra8_decompress(src: [*c]const u8, src_len: u32, out: [*c]u8, out_cap: u32, out_len: [*c]u32) callconv(.c) jof_h.ra8_err_t;
-pub extern fn ra8_compress(src: [*c]const u8, src_len: u32, out: [*c]u8, out_cap: u32, scratch: ?*anyopaque, scratch_len: u32, out_len: [*c]u32) callconv(.c) jof_h.ra8_err_t;
+const ra8_decompress = compress.abi.ra8_decompress;
+const ra8_compress = compress.abi.ra8_compress;
 
 /// Fetch + window-validate the index entry for tile `n` (ports internal_index_entry).
 fn readTileIndexEntry(
@@ -1990,10 +1994,18 @@ const k_jof_jpeg_soi_second: u8 = 0xD8;
 /// (ra8_jpeg_sw.h).
 const k_ra8_jpeg_sw_stream_min_window: u32 = 131072;
 
-extern fn ra8_imgdec_sniff(bytes: [*c]const u8, byte_count: u32, out: [*c]ra8_imgdec_format_t) callconv(.c) jof_h.ra8_err_t;
-extern fn ra8_imgdec_dims(bytes: [*c]const u8, byte_count: u32, out: [*c]ra8_imgdec_geom_t) callconv(.c) jof_h.ra8_err_t;
-extern fn ra8_jpeg_sw_decode_stripes(pull: jof_h.jof_pull_fn, pull_ctx: ?*anyopaque, window: [*c]u8, window_cap: u32, on_geom: ra8_jpeg_sw_geom_fn, on_rows: ra8_jpeg_sw_rows_fn, cb_ctx: ?*anyopaque) callconv(.c) jof_h.ra8_err_t;
-extern fn ra8_jpeg_sw_get_dimensions(jpeg_buf: [*c]const u8, jpeg_len: u32, out_w: [*c]u16, out_h: [*c]u16) callconv(.c) jof_h.ra8_err_t;
+inline fn ra8_imgdec_sniff(bytes: [*c]const u8, byte_count: u32, out: [*c]ra8_imgdec_format_t) jof_h.ra8_err_t {
+    return ra8_imgdec.c_abi.ra8_imgdec_sniff(bytes, byte_count, @ptrCast(out));
+}
+inline fn ra8_imgdec_dims(bytes: [*c]const u8, byte_count: u32, out: [*c]ra8_imgdec_geom_t) jof_h.ra8_err_t {
+    return ra8_imgdec.c_abi.ra8_imgdec_dims(bytes, byte_count, @ptrCast(out));
+}
+inline fn ra8_jpeg_sw_decode_stripes(pull: jof_h.jof_pull_fn, pull_ctx: ?*anyopaque, window: [*c]u8, window_cap: u32, on_geom: ra8_jpeg_sw_geom_fn, on_rows: ra8_jpeg_sw_rows_fn, cb_ctx: ?*anyopaque) jof_h.ra8_err_t {
+    return ra8_jpeg.abi.swDecodeStripes(pull, pull_ctx, window, window_cap, on_geom, on_rows, cb_ctx);
+}
+inline fn ra8_jpeg_sw_get_dimensions(jpeg_buf: [*c]const u8, jpeg_len: u32, out_w: [*c]u16, out_h: [*c]u16) jof_h.ra8_err_t {
+    return ra8_jpeg.abi.swGetDimensions(jpeg_buf, jpeg_len, out_w, out_h);
+}
 
 /// Container sniff behind the dispatch decision: the shared
 /// ra8_imgdec_sniff over the pulled head, collapsed to format_none on any

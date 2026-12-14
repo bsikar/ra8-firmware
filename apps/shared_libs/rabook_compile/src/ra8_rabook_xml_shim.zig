@@ -6,34 +6,37 @@
 
 const std = @import("std");
 const t = @import("rabook_types");
+const xml_mod = @import("xml");
 
 const Selection = struct {
     offset: u32 = 0,
     depth: u16 = 0,
 };
 
-extern fn xml_validate(source: ?[*]const u8, source_len: usize, workspace: *t.XmlWorkspace) callconv(.c) t.ra8_err_t;
-extern fn xml_reader_init(reader: *t.XmlReader, source: ?[*]const u8, source_len: usize, workspace: *t.XmlWorkspace) callconv(.c) t.ra8_err_t;
-extern fn xml_reader_next(reader: *t.XmlReader, out_event: *t.XmlEvent) callconv(.c) t.ra8_err_t;
-extern fn xml_attr_begin(event: *const t.XmlEvent, cursor: *t.XmlAttrCursor) callconv(.c) void;
-extern fn xml_attr_next(
-    source: ?[*]const u8,
-    source_len: usize,
-    event: *const t.XmlEvent,
-    cursor: *t.XmlAttrCursor,
-    out_attribute: *t.XmlAttribute,
-    out_has_value: *bool,
-) callconv(.c) t.ra8_err_t;
-extern fn xml_span_equal(source: ?[*]const u8, source_len: usize, span: t.XmlSpan, literal: [*:0]const u8) callconv(.c) bool;
-extern fn xml_decoded_size(source: ?[*]const u8, source_len: usize, span: t.XmlSpan, out_length: *usize) callconv(.c) t.ra8_err_t;
-extern fn xml_decode(
-    source: ?[*]const u8,
-    source_len: usize,
-    span: t.XmlSpan,
-    destination: [*]u8,
-    capacity: usize,
-    out_length: *usize,
-) callconv(.c) t.ra8_err_t;
+inline fn xml_validate(source: ?[*]const u8, source_len: usize, workspace: *t.XmlWorkspace) t.ra8_err_t {
+    return xml_mod.xml_validate(source, source_len, @ptrCast(workspace));
+}
+inline fn xml_reader_init(reader: *t.XmlReader, source: ?[*]const u8, source_len: usize, workspace: *t.XmlWorkspace) t.ra8_err_t {
+    return xml_mod.xml_reader_init(@ptrCast(reader), source, source_len, @ptrCast(workspace));
+}
+inline fn xml_reader_next(reader: *t.XmlReader, out_event: *t.XmlEvent) t.ra8_err_t {
+    return xml_mod.xml_reader_next(@ptrCast(reader), @ptrCast(out_event));
+}
+inline fn xml_attr_begin(event: *const t.XmlEvent, cursor: *t.XmlAttrCursor) void {
+    xml_mod.xml_attr_begin(@ptrCast(event), @ptrCast(cursor));
+}
+inline fn xml_attr_next(source: ?[*]const u8, source_len: usize, event: *const t.XmlEvent, cursor: *t.XmlAttrCursor, out_attribute: *t.XmlAttribute, out_has_value: *bool) t.ra8_err_t {
+    return xml_mod.xml_attr_next(source, source_len, @ptrCast(event), @ptrCast(cursor), @ptrCast(out_attribute), out_has_value);
+}
+inline fn xml_span_equal(source: ?[*]const u8, source_len: usize, span: t.XmlSpan, literal: [*:0]const u8) bool {
+    return xml_mod.xml_span_equal(source, source_len, .{ .offset = span.offset, .length = span.length }, literal);
+}
+inline fn xml_decoded_size(source: ?[*]const u8, source_len: usize, span: t.XmlSpan, out_length: *usize) t.ra8_err_t {
+    return xml_mod.xml_decoded_size(source, source_len, .{ .offset = span.offset, .length = span.length }, out_length);
+}
+inline fn xml_decode(source: ?[*]const u8, source_len: usize, span: t.XmlSpan, destination: [*]u8, capacity: usize, out_length: *usize) t.ra8_err_t {
+    return xml_mod.xml_decode(source, source_len, .{ .offset = span.offset, .length = span.length }, destination, capacity, out_length);
+}
 
 extern fn ra8_rabook_intern(ctx: *t.Ctx, str: [*:0]const u8) callconv(.c) u32;
 extern fn ra8_rabook_add_element(ctx: *t.Ctx, name_off: u32, attrs: ?[*]const t.BookAttr, attr_count: u16) callconv(.c) u32;

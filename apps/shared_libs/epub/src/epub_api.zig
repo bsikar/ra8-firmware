@@ -105,3 +105,8 @@ pub extern fn epub_get_toc_count(book: ?*const EpubBook, out_count: *u16) callco
 pub extern fn epub_toc_entry_to_chapter(book: ?*const EpubBook, toc_idx: u16, out_chapter_idx: *u16) callconv(.c) ra8_err_t;
 pub extern fn epub_get_toc_entry(book: ?*const EpubBook, idx: u16, out_entry: *EpubTocEntry) callconv(.c) ra8_err_t;
 pub extern fn epub_get_metadata(book: ?*const EpubBook, out_meta: *EpubMetadata) callconv(.c) ra8_err_t;
+
+pub const abi = struct {
+    pub extern fn epub_open_streamed(media: ?*const anyopaque, path: ?[*:0]const u8, out_book: ?*anyopaque) callconv(.c) u16;
+    pub extern fn epub_close(book: ?*anyopaque) callconv(.c) u16;
+};

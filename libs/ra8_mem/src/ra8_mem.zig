@@ -82,3 +82,25 @@ pub fn vsourceLoader(
     const dst = frame orelse return Err.null_ptr.code();
     return vsource.load(self, object_id, offset, dst[0..frame_bytes]).code();
 }
+
+pub const abi = struct {
+    pub extern fn ra8_tile_cache_init(tc: ?*anyopaque, cfg: ?*const tile_cache.Cfg) callconv(.c) u16;
+    pub extern fn ra8_tile_cache_get(tc: ?*anyopaque, key: ?*const tile_cache.Key, out_tile: ?*tile_cache.Tile) callconv(.c) u16;
+    pub extern fn ra8_tile_cache_put(tc: ?*anyopaque, pixels: ?[*]const u8) callconv(.c) u16;
+    pub extern fn ra8_tile_cache_prefetch_pan(tc: ?*anyopaque, req: ?*const tile_cache.PrefetchReq, out_warmed: ?*u16) callconv(.c) u16;
+
+    pub extern fn ra8_vmem_init(vm: ?*anyopaque, cfg: ?*const anyopaque) callconv(.c) u16;
+    pub extern fn ra8_vmem_stream_init(st: ?*anyopaque, vm: ?*anyopaque, object_id: u32, size: u64) callconv(.c) u16;
+    pub extern fn ra8_vmem_stream_read(ctx: ?*anyopaque, offset: u64, buf: ?*anyopaque, len: u32, out_read: ?*u32) callconv(.c) u16;
+
+    pub extern fn ra8_vsource_init(vs: ?*anyopaque, objs: ?*anyopaque, cap: u32) callconv(.c) u16;
+    pub extern fn ra8_vsource_add_paged(
+        vs: ?*anyopaque,
+        read: ?*const fn (?*anyopaque, u64, [*]u8, u32) callconv(.c) u16,
+        ctx: ?*anyopaque,
+        base: u64,
+        size: u64,
+        out_id: ?*u32,
+    ) callconv(.c) u16;
+    pub extern fn ra8_vsource_loader(ctx: ?*anyopaque, key: ?*const anyopaque, frame_dst: ?[*]u8, frame_bytes: u32) callconv(.c) u16;
+};
