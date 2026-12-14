@@ -106,7 +106,7 @@ pub fn wireBenchTests(b: *std.Build, ctx: special.SpecialContext) usize {
             \\#include <stdbool.h>
             \\#include <stddef.h>
             \\#include <stdbool.h>
-        \\#include <stdint.h>
+            \\#include <stdint.h>
             \\#include "ra8_attributes.h"
             \\#include "ra8_bench.h"
             \\
