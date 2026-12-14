@@ -6,6 +6,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const soc = @import("soc_ra8");
 
 const k_t_got_unset: u16 = 0xFFFF;
 const k_test_paud_iso_out_bit: u16 = 0x0004;
@@ -61,7 +62,7 @@ test "ra8_usb_paud_recv_frame drains a seeded iso-OUT FIFO" {
 
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_usb_paud_recv_frame(&buf, 0, &got));
 
-    const reg = c.ra8_usb_fs();
+    const reg = soc.usb.ra8_usb_fs();
 
     reg.*.BRDYSTS = 0;
     got = k_t_got_unset;
@@ -69,7 +70,7 @@ test "ra8_usb_paud_recv_frame drains a seeded iso-OUT FIFO" {
     try std.testing.expectEqual(@as(u16, 0), got);
 
     reg.*.BRDYSTS = k_test_paud_iso_out_bit;
-    reg.*.CFIFOCTR = @as(u16, @intCast(c.k_ra8_fifoctr_frdy)) | k_test_paud_drain_len;
+    reg.*.CFIFOCTR = @as(u16, @intCast(soc.usb.k_ra8_fifoctr_frdy)) | k_test_paud_drain_len;
     reg.*.CFIFO = k_test_paud_fifo_word;
     got = k_t_got_unset;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_paud_recv_frame(&buf, k_test_paud_recv_cap, &got));

@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const soc = @import("soc_ra8");
 
 const k_lvd_probe_cr1: u8 = 0xA5;
 const k_ra8_lvd_test_bogus_ch: u8 = 99;
@@ -37,38 +38,38 @@ test "lvd init happy ch1" {
     const cfg = makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_lvd_channel_init(c.k_ra8_lvd_ch1, &cfg));
 
-    const cmpcr = c.ra8_lvd_reg8(c.k_ra8_lvd_pvd1_cmpcr_off)[0];
-    try std.testing.expect((cmpcr & c.k_ra8_lvd_cmpcr_mask_pvde) != 0);
-    try std.testing.expectEqual(c.k_ra8_lvd_pvdlvl_2_85v, cmpcr & c.k_ra8_lvd_cmpcr_mask_pvdlvl);
+    const cmpcr = soc.lvd.ra8_lvd_reg8(soc.lvd.k_ra8_lvd_pvd1_cmpcr_off).*;
+    try std.testing.expect((cmpcr & soc.lvd.k_ra8_lvd_cmpcr_mask_pvde) != 0);
+    try std.testing.expectEqual(c.k_ra8_lvd_pvdlvl_2_85v, cmpcr & soc.lvd.k_ra8_lvd_cmpcr_mask_pvdlvl);
 
-    const cr0 = c.ra8_lvd_reg8(c.k_ra8_lvd_pvd1_cr0_off)[0];
-    try std.testing.expect((cr0 & c.k_ra8_lvd_cr0_mask_cmpe) != 0);
-    try std.testing.expect((cr0 & c.k_ra8_lvd_cr0_mask_rie) != 0);
-    try std.testing.expect((cr0 & c.k_ra8_lvd_cr0_mask_bit3) != 0);
-    try std.testing.expect((cr0 & c.k_ra8_lvd_cr0_mask_dfdis) == 0);
+    const cr0 = soc.lvd.ra8_lvd_reg8(soc.lvd.k_ra8_lvd_pvd1_cr0_off).*;
+    try std.testing.expect((cr0 & soc.lvd.k_ra8_lvd_cr0_mask_cmpe) != 0);
+    try std.testing.expect((cr0 & soc.lvd.k_ra8_lvd_cr0_mask_rie) != 0);
+    try std.testing.expect((cr0 & soc.lvd.k_ra8_lvd_cr0_mask_bit3) != 0);
+    try std.testing.expect((cr0 & soc.lvd.k_ra8_lvd_cr0_mask_dfdis) == 0);
 
-    const cr1 = c.ra8_lvd_reg8(c.k_ra8_lvd_pvd1_cr1_off)[0];
-    try std.testing.expect((cr1 & c.k_ra8_lvd_cr1_mask_irqsel) != 0);
-    try std.testing.expectEqual(c.k_ra8_lvd_edge_fall, cr1 & c.k_ra8_lvd_cr1_mask_idtsel);
+    const cr1 = soc.lvd.ra8_lvd_reg8(soc.lvd.k_ra8_lvd_pvd1_cr1_off).*;
+    try std.testing.expect((cr1 & soc.lvd.k_ra8_lvd_cr1_mask_irqsel) != 0);
+    try std.testing.expectEqual(c.k_ra8_lvd_edge_fall, cr1 & soc.lvd.k_ra8_lvd_cr1_mask_idtsel);
 }
 
 test "lvd init n-channel: no CR1 / SR write" {
     prep();
 
-    c.ra8_lvd_reg8(c.k_ra8_lvd_pvd2_cr1_off)[0] = k_lvd_probe_cr1;
+    soc.lvd.ra8_lvd_reg8(soc.lvd.k_ra8_lvd_pvd2_cr1_off).* = k_lvd_probe_cr1;
 
     var cfg = makeCfg();
     cfg.response = c.k_ra8_lvd_response_reset;
     cfg.irq_enable = true;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_lvd_channel_init(c.k_ra8_lvd_ch4, &cfg));
 
-    const cmpcr = c.ra8_lvd_reg8(c.k_ra8_lvd_pvd4_cmpcr_off)[0];
-    try std.testing.expect((cmpcr & c.k_ra8_lvd_cmpcr_mask_pvde) != 0);
-    try std.testing.expectEqual(k_lvd_probe_cr1, c.ra8_lvd_reg8(c.k_ra8_lvd_pvd2_cr1_off)[0]);
+    const cmpcr = soc.lvd.ra8_lvd_reg8(soc.lvd.k_ra8_lvd_pvd4_cmpcr_off).*;
+    try std.testing.expect((cmpcr & soc.lvd.k_ra8_lvd_cmpcr_mask_pvde) != 0);
+    try std.testing.expectEqual(k_lvd_probe_cr1, soc.lvd.ra8_lvd_reg8(soc.lvd.k_ra8_lvd_pvd2_cr1_off).*);
 
-    const cr0 = c.ra8_lvd_reg8(c.k_ra8_lvd_pvd4_cr0_off)[0];
-    try std.testing.expect((cr0 & c.k_ra8_lvd_cr0_mask_n_bit6) != 0);
-    try std.testing.expect((cr0 & c.k_ra8_lvd_cr0_mask_re) != 0);
+    const cr0 = soc.lvd.ra8_lvd_reg8(soc.lvd.k_ra8_lvd_pvd4_cr0_off).*;
+    try std.testing.expect((cr0 & soc.lvd.k_ra8_lvd_cr0_mask_n_bit6) != 0);
+    try std.testing.expect((cr0 & soc.lvd.k_ra8_lvd_cr0_mask_re) != 0);
 }
 
 test "lvd init n-channel rejects IRQ/NMI response" {
@@ -138,9 +139,9 @@ test "lvd init response=none leaves RIE clear" {
     cfg.irq_enable = true;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_lvd_channel_init(c.k_ra8_lvd_ch1, &cfg));
 
-    const cr0 = c.ra8_lvd_reg8(c.k_ra8_lvd_pvd1_cr0_off)[0];
-    try std.testing.expect((cr0 & c.k_ra8_lvd_cr0_mask_rie) == 0);
-    try std.testing.expect((cr0 & c.k_ra8_lvd_cr0_mask_cmpe) != 0);
+    const cr0 = soc.lvd.ra8_lvd_reg8(soc.lvd.k_ra8_lvd_pvd1_cr0_off).*;
+    try std.testing.expect((cr0 & soc.lvd.k_ra8_lvd_cr0_mask_rie) == 0);
+    try std.testing.expect((cr0 & soc.lvd.k_ra8_lvd_cr0_mask_cmpe) != 0);
 }
 
 test "lvd init filter_en=false sets DFDIS" {
@@ -150,8 +151,8 @@ test "lvd init filter_en=false sets DFDIS" {
     cfg.filter_en = false;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_lvd_channel_init(c.k_ra8_lvd_ch1, &cfg));
 
-    const cr0 = c.ra8_lvd_reg8(c.k_ra8_lvd_pvd1_cr0_off)[0];
-    try std.testing.expect((cr0 & c.k_ra8_lvd_cr0_mask_dfdis) != 0);
+    const cr0 = soc.lvd.ra8_lvd_reg8(soc.lvd.k_ra8_lvd_pvd1_cr0_off).*;
+    try std.testing.expect((cr0 & soc.lvd.k_ra8_lvd_cr0_mask_dfdis) != 0);
 }
 
 test "lvd init response=reset sets RI on m channel" {
@@ -162,9 +163,9 @@ test "lvd init response=reset sets RI on m channel" {
     cfg.irq_enable = true;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_lvd_channel_init(c.k_ra8_lvd_ch1, &cfg));
 
-    const cr0 = c.ra8_lvd_reg8(c.k_ra8_lvd_pvd1_cr0_off)[0];
-    try std.testing.expect((cr0 & c.k_ra8_lvd_cr0_mask_ri) != 0);
-    try std.testing.expect((cr0 & c.k_ra8_lvd_cr0_mask_rie) != 0);
+    const cr0 = soc.lvd.ra8_lvd_reg8(soc.lvd.k_ra8_lvd_pvd1_cr0_off).*;
+    try std.testing.expect((cr0 & soc.lvd.k_ra8_lvd_cr0_mask_ri) != 0);
+    try std.testing.expect((cr0 & soc.lvd.k_ra8_lvd_cr0_mask_rie) != 0);
 }
 
 test "lvd deinit clears regs" {
@@ -174,14 +175,14 @@ test "lvd deinit clears regs" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_lvd_channel_init(c.k_ra8_lvd_ch2, &cfg));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_lvd_channel_deinit(c.k_ra8_lvd_ch2));
 
-    try std.testing.expectEqual(@as(u8, 0), c.ra8_lvd_reg8(c.k_ra8_lvd_pvd2_cmpcr_off)[0]);
-    const cr0 = c.ra8_lvd_reg8(c.k_ra8_lvd_pvd2_cr0_off)[0];
-    try std.testing.expectEqual(@as(u8, c.k_ra8_lvd_cr0_mask_bit3), cr0 & c.k_ra8_lvd_cr0_mask_bit3);
-    try std.testing.expect((cr0 & c.k_ra8_lvd_cr0_mask_cmpe) == 0);
-    try std.testing.expect((cr0 & c.k_ra8_lvd_cr0_mask_rie) == 0);
-    try std.testing.expectEqual(@as(u8, 0), c.ra8_lvd_reg8(c.k_ra8_lvd_pvd2_cr1_off)[0]);
-    try std.testing.expectEqual(@as(u8, 0), c.ra8_lvd_reg8(c.k_ra8_lvd_pvd2_sr_off)[0]);
-    try std.testing.expectEqual(@as(u8, 0), c.ra8_lvd_reg8(c.k_ra8_lvd_pvd2_fcr_off)[0]);
+    try std.testing.expectEqual(@as(u8, 0), soc.lvd.ra8_lvd_reg8(soc.lvd.k_ra8_lvd_pvd2_cmpcr_off).*);
+    const cr0 = soc.lvd.ra8_lvd_reg8(soc.lvd.k_ra8_lvd_pvd2_cr0_off).*;
+    try std.testing.expectEqual(@as(u8, soc.lvd.k_ra8_lvd_cr0_mask_bit3), cr0 & soc.lvd.k_ra8_lvd_cr0_mask_bit3);
+    try std.testing.expect((cr0 & soc.lvd.k_ra8_lvd_cr0_mask_cmpe) == 0);
+    try std.testing.expect((cr0 & soc.lvd.k_ra8_lvd_cr0_mask_rie) == 0);
+    try std.testing.expectEqual(@as(u8, 0), soc.lvd.ra8_lvd_reg8(soc.lvd.k_ra8_lvd_pvd2_cr1_off).*);
+    try std.testing.expectEqual(@as(u8, 0), soc.lvd.ra8_lvd_reg8(soc.lvd.k_ra8_lvd_pvd2_sr_off).*);
+    try std.testing.expectEqual(@as(u8, 0), soc.lvd.ra8_lvd_reg8(soc.lvd.k_ra8_lvd_pvd2_fcr_off).*);
 
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_lvd_channel_deinit(k_ra8_lvd_test_bogus_ch));
 }
@@ -193,9 +194,9 @@ test "lvd set_threshold preserves PVDE" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_lvd_channel_init(c.k_ra8_lvd_ch1, &cfg));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_lvd_set_threshold(c.k_ra8_lvd_ch1, c.k_ra8_lvd_pvdlvl_1_71v));
 
-    const cmpcr = c.ra8_lvd_reg8(c.k_ra8_lvd_pvd1_cmpcr_off)[0];
-    try std.testing.expect((cmpcr & c.k_ra8_lvd_cmpcr_mask_pvde) != 0);
-    try std.testing.expectEqual(c.k_ra8_lvd_pvdlvl_1_71v, cmpcr & c.k_ra8_lvd_cmpcr_mask_pvdlvl);
+    const cmpcr = soc.lvd.ra8_lvd_reg8(soc.lvd.k_ra8_lvd_pvd1_cmpcr_off).*;
+    try std.testing.expect((cmpcr & soc.lvd.k_ra8_lvd_cmpcr_mask_pvde) != 0);
+    try std.testing.expectEqual(c.k_ra8_lvd_pvdlvl_1_71v, cmpcr & soc.lvd.k_ra8_lvd_cmpcr_mask_pvdlvl);
 
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_lvd_set_threshold(c.k_ra8_lvd_ch1, 0x20));
     try std.testing.expectEqual(
@@ -211,9 +212,9 @@ test "lvd set_irq_edge happy + reject 0b11 + n-chan unsupported" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_lvd_channel_init(c.k_ra8_lvd_ch1, &cfg));
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_lvd_set_irq_edge(c.k_ra8_lvd_ch1, c.k_ra8_lvd_edge_both));
-    const cr1 = c.ra8_lvd_reg8(c.k_ra8_lvd_pvd1_cr1_off)[0];
-    try std.testing.expectEqual(c.k_ra8_lvd_edge_both, cr1 & c.k_ra8_lvd_cr1_mask_idtsel);
-    try std.testing.expect((cr1 & c.k_ra8_lvd_cr1_mask_irqsel) != 0);
+    const cr1 = soc.lvd.ra8_lvd_reg8(soc.lvd.k_ra8_lvd_pvd1_cr1_off).*;
+    try std.testing.expectEqual(c.k_ra8_lvd_edge_both, cr1 & soc.lvd.k_ra8_lvd_cr1_mask_idtsel);
+    try std.testing.expect((cr1 & soc.lvd.k_ra8_lvd_cr1_mask_irqsel) != 0);
 
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_lvd_set_irq_edge(c.k_ra8_lvd_ch1, 0x3));
     try std.testing.expectEqual(c.k_ra8_err_not_supported, c.ra8_lvd_set_irq_edge(c.k_ra8_lvd_ch4, c.k_ra8_lvd_edge_rise));
@@ -228,9 +229,9 @@ test "lvd set_irq_kind nmi/maskable preserves IDTSEL" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_lvd_channel_init(c.k_ra8_lvd_ch1, &cfg));
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_lvd_set_irq_kind(c.k_ra8_lvd_ch1, c.k_ra8_lvd_irq_nmi));
-    const cr1 = c.ra8_lvd_reg8(c.k_ra8_lvd_pvd1_cr1_off)[0];
-    try std.testing.expect((cr1 & c.k_ra8_lvd_cr1_mask_irqsel) == 0);
-    try std.testing.expectEqual(c.k_ra8_lvd_edge_rise, cr1 & c.k_ra8_lvd_cr1_mask_idtsel);
+    const cr1 = soc.lvd.ra8_lvd_reg8(soc.lvd.k_ra8_lvd_pvd1_cr1_off).*;
+    try std.testing.expect((cr1 & soc.lvd.k_ra8_lvd_cr1_mask_irqsel) == 0);
+    try std.testing.expectEqual(c.k_ra8_lvd_edge_rise, cr1 & soc.lvd.k_ra8_lvd_cr1_mask_idtsel);
 
     try std.testing.expectEqual(c.k_ra8_err_not_supported, c.ra8_lvd_set_irq_kind(c.k_ra8_lvd_ch5, c.k_ra8_lvd_irq_maskable));
 }
@@ -242,16 +243,16 @@ test "lvd enable_irq / disable_irq" {
     cfg.irq_enable = false;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_lvd_channel_init(c.k_ra8_lvd_ch1, &cfg));
 
-    var cr0 = c.ra8_lvd_reg8(c.k_ra8_lvd_pvd1_cr0_off)[0];
-    try std.testing.expect((cr0 & c.k_ra8_lvd_cr0_mask_rie) == 0);
+    var cr0 = soc.lvd.ra8_lvd_reg8(soc.lvd.k_ra8_lvd_pvd1_cr0_off).*;
+    try std.testing.expect((cr0 & soc.lvd.k_ra8_lvd_cr0_mask_rie) == 0);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_lvd_enable_irq(c.k_ra8_lvd_ch1));
-    cr0 = c.ra8_lvd_reg8(c.k_ra8_lvd_pvd1_cr0_off)[0];
-    try std.testing.expect((cr0 & c.k_ra8_lvd_cr0_mask_rie) != 0);
+    cr0 = soc.lvd.ra8_lvd_reg8(soc.lvd.k_ra8_lvd_pvd1_cr0_off).*;
+    try std.testing.expect((cr0 & soc.lvd.k_ra8_lvd_cr0_mask_rie) != 0);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_lvd_disable_irq(c.k_ra8_lvd_ch1));
-    cr0 = c.ra8_lvd_reg8(c.k_ra8_lvd_pvd1_cr0_off)[0];
-    try std.testing.expect((cr0 & c.k_ra8_lvd_cr0_mask_rie) == 0);
+    cr0 = soc.lvd.ra8_lvd_reg8(soc.lvd.k_ra8_lvd_pvd1_cr0_off).*;
+    try std.testing.expect((cr0 & soc.lvd.k_ra8_lvd_cr0_mask_rie) == 0);
 
     try std.testing.expectEqual(c.k_ra8_err_not_supported, c.ra8_lvd_enable_irq(c.k_ra8_lvd_ch4));
     try std.testing.expectEqual(c.k_ra8_err_not_supported, c.ra8_lvd_disable_irq(c.k_ra8_lvd_ch5));
@@ -268,13 +269,13 @@ test "lvd enable_reset / disable_reset (m channel)" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_lvd_channel_init(c.k_ra8_lvd_ch1, &cfg));
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_lvd_enable_reset(c.k_ra8_lvd_ch1));
-    var cr0 = c.ra8_lvd_reg8(c.k_ra8_lvd_pvd1_cr0_off)[0];
-    try std.testing.expect((cr0 & c.k_ra8_lvd_cr0_mask_ri) != 0);
-    try std.testing.expect((cr0 & c.k_ra8_lvd_cr0_mask_rie) != 0);
+    var cr0 = soc.lvd.ra8_lvd_reg8(soc.lvd.k_ra8_lvd_pvd1_cr0_off).*;
+    try std.testing.expect((cr0 & soc.lvd.k_ra8_lvd_cr0_mask_ri) != 0);
+    try std.testing.expect((cr0 & soc.lvd.k_ra8_lvd_cr0_mask_rie) != 0);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_lvd_disable_reset(c.k_ra8_lvd_ch1));
-    cr0 = c.ra8_lvd_reg8(c.k_ra8_lvd_pvd1_cr0_off)[0];
-    try std.testing.expect((cr0 & c.k_ra8_lvd_cr0_mask_rie) == 0);
+    cr0 = soc.lvd.ra8_lvd_reg8(soc.lvd.k_ra8_lvd_pvd1_cr0_off).*;
+    try std.testing.expect((cr0 & soc.lvd.k_ra8_lvd_cr0_mask_rie) == 0);
 }
 
 test "lvd enable_reset / disable_reset (n channel uses RE)" {
@@ -288,13 +289,13 @@ test "lvd enable_reset / disable_reset (n channel uses RE)" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_lvd_channel_init(c.k_ra8_lvd_ch4, &cfg));
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_lvd_enable_reset(c.k_ra8_lvd_ch4));
-    var cr0 = c.ra8_lvd_reg8(c.k_ra8_lvd_pvd4_cr0_off)[0];
-    try std.testing.expect((cr0 & c.k_ra8_lvd_cr0_mask_re) != 0);
+    var cr0 = soc.lvd.ra8_lvd_reg8(soc.lvd.k_ra8_lvd_pvd4_cr0_off).*;
+    try std.testing.expect((cr0 & soc.lvd.k_ra8_lvd_cr0_mask_re) != 0);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_lvd_disable_reset(c.k_ra8_lvd_ch4));
-    cr0 = c.ra8_lvd_reg8(c.k_ra8_lvd_pvd4_cr0_off)[0];
-    try std.testing.expect((cr0 & c.k_ra8_lvd_cr0_mask_re) == 0);
-    try std.testing.expect((cr0 & c.k_ra8_lvd_cr0_mask_n_bit6) != 0);
+    cr0 = soc.lvd.ra8_lvd_reg8(soc.lvd.k_ra8_lvd_pvd4_cr0_off).*;
+    try std.testing.expect((cr0 & soc.lvd.k_ra8_lvd_cr0_mask_re) == 0);
+    try std.testing.expect((cr0 & soc.lvd.k_ra8_lvd_cr0_mask_n_bit6) != 0);
 }
 
 test "lvd enable_cmpe / disable_cmpe" {
@@ -304,12 +305,12 @@ test "lvd enable_cmpe / disable_cmpe" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_lvd_channel_init(c.k_ra8_lvd_ch1, &cfg));
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_lvd_disable_cmpe(c.k_ra8_lvd_ch1));
-    var cr0 = c.ra8_lvd_reg8(c.k_ra8_lvd_pvd1_cr0_off)[0];
-    try std.testing.expect((cr0 & c.k_ra8_lvd_cr0_mask_cmpe) == 0);
+    var cr0 = soc.lvd.ra8_lvd_reg8(soc.lvd.k_ra8_lvd_pvd1_cr0_off).*;
+    try std.testing.expect((cr0 & soc.lvd.k_ra8_lvd_cr0_mask_cmpe) == 0);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_lvd_enable_cmpe(c.k_ra8_lvd_ch1));
-    cr0 = c.ra8_lvd_reg8(c.k_ra8_lvd_pvd1_cr0_off)[0];
-    try std.testing.expect((cr0 & c.k_ra8_lvd_cr0_mask_cmpe) != 0);
+    cr0 = soc.lvd.ra8_lvd_reg8(soc.lvd.k_ra8_lvd_pvd1_cr0_off).*;
+    try std.testing.expect((cr0 & soc.lvd.k_ra8_lvd_cr0_mask_cmpe) != 0);
 
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_lvd_enable_cmpe(k_ra8_lvd_test_bogus_ch));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_lvd_disable_cmpe(k_ra8_lvd_test_bogus_ch));

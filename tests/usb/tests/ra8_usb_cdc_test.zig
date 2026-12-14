@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const soc = @import("soc_ra8");
 
 const k_t_bmreq_class_out: u8 = 0x21;
 const k_t_bmreq_class_in: u8 = 0xA1;
@@ -57,7 +58,7 @@ test "ra8_usb_cdc_init rejects bogus speed" {
 test "ra8_usb_cdc_init on HS configures 512-byte bulk pipes" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_cdc_init(c.k_ra8_usb_speed_hs));
-    const reg = c.ra8_usb_hs();
+    const reg = soc.usb.ra8_usb_hs();
     try std.testing.expectEqual(@as(u16, 0), reg.*.PIPESEL);
     try std.testing.expectEqual(@as(u16, c.k_ra8_cdc_intr_max_packet), reg.*.PIPEMAXP);
 }
@@ -67,8 +68,8 @@ test "ra8_usb_cdc_attach toggles DPRPU" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_cdc_init(c.k_ra8_usb_speed_fs));
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_cdc_attach(true));
-    const reg = c.ra8_usb_fs();
-    const dpbit: u16 = @as(u16, 1) << @intCast(c.k_ra8_syscfg_bit_dprpu);
+    const reg = soc.usb.ra8_usb_fs();
+    const dpbit: u16 = @as(u16, 1) << @intCast(soc.usb.k_ra8_syscfg_bit_dprpu);
     try std.testing.expect((reg.*.SYSCFG & dpbit) != 0);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_cdc_attach(false));
@@ -134,9 +135,9 @@ test "ra8_usb_cdc_handle_setup ACKs GET_LINE_CODING" {
         .w_length = k_t_wlen_line_coding,
     };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_cdc_handle_setup(&setup));
-    const reg = c.ra8_usb_fs();
-    try std.testing.expectEqual(@as(u16, c.k_ra8_pid_buf), reg.*.DCPCTR & c.k_ra8_pid_mask);
-    try std.testing.expect((reg.*.DCPCTR & (@as(u16, 1) << @intCast(c.k_ra8_dcpctr_bit_ccpl))) != 0);
+    const reg = soc.usb.ra8_usb_fs();
+    try std.testing.expectEqual(@as(u16, soc.usb.k_ra8_pid_buf), reg.*.DCPCTR & soc.usb.k_ra8_pid_mask);
+    try std.testing.expect((reg.*.DCPCTR & (@as(u16, 1) << @intCast(soc.usb.k_ra8_dcpctr_bit_ccpl))) != 0);
 }
 
 test "ra8_usb_cdc_handle_setup rejects non-class SETUPs" {

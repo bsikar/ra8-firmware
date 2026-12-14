@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const soc = @import("soc_ra8");
 
 const k_io_poison_written: u32 = 0xFFFFFFFF;
 const k_uart_cov_channel: u8 = 0;
@@ -12,8 +13,8 @@ const k_uart_cov_test_byte: u8 = 0x41;
 
 fn internalFixtureSeedTdre() void {
     c.ra8_fake_mmap_reset();
-    const reg = c.ra8_sci(k_uart_cov_channel);
-    reg.*.CSR = @as(u32, 1) << @as(u5, @intCast(c.k_ra8_sci_csr_bit_tdre));
+    const reg = soc.sci.ra8_sci(k_uart_cov_channel).?;
+    reg.*.CSR = @as(u32, 1) << @as(u5, @intCast(soc.sci.k_ra8_sci_csr_bit_tdre));
 }
 
 test "uart write success: out_written supplied" {

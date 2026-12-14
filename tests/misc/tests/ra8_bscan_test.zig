@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const soc = @import("soc_ra8");
 
 const k_ra8_bscan_test_idcode_expected: u32 = 0x085DA447;
 const k_ra8_bscan_test_bad_mask: u32 = 0xDEADBEEF;
@@ -20,12 +21,12 @@ test "bscan init happy" {
 
     var status: c.ra8_bscan_status_t = .{
         .initialized = false,
-        .last_instruction = c.k_ra8_bscan_instr_extest,
+        .last_instruction = soc.bscan.k_ra8_bscan_instr_extest,
         .expected_idcode = 0,
     };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_bscan_get_status(&status));
     try std.testing.expect(status.initialized);
-    try std.testing.expectEqual(c.k_ra8_bscan_instr_bypass, status.last_instruction);
+    try std.testing.expectEqual(soc.bscan.k_ra8_bscan_instr_bypass, status.last_instruction);
     try std.testing.expectEqual(k_ra8_bscan_test_idcode_expected, status.expected_idcode);
 }
 
@@ -65,15 +66,15 @@ test "bscan set_instruction happy" {
     _ = c.ra8_bscan_deinit();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_bscan_init());
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_bscan_set_instruction(c.k_ra8_bscan_instr_idcode));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_bscan_set_instruction(soc.bscan.k_ra8_bscan_instr_idcode));
 
     var status: c.ra8_bscan_status_t = .{
         .initialized = false,
-        .last_instruction = c.k_ra8_bscan_instr_bypass,
+        .last_instruction = soc.bscan.k_ra8_bscan_instr_bypass,
         .expected_idcode = 0,
     };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_bscan_get_status(&status));
-    try std.testing.expectEqual(c.k_ra8_bscan_instr_idcode, status.last_instruction);
+    try std.testing.expectEqual(soc.bscan.k_ra8_bscan_instr_idcode, status.last_instruction);
 }
 
 test "bscan set_instruction reserved" {
@@ -99,24 +100,24 @@ test "bscan set_instruction not initialized" {
     c.ra8_fake_mmap_reset();
     _ = c.ra8_bscan_deinit();
 
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_bscan_set_instruction(c.k_ra8_bscan_instr_extest));
+    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_bscan_set_instruction(soc.bscan.k_ra8_bscan_instr_extest));
 }
 
 test "bscan clear_status happy" {
     c.ra8_fake_mmap_reset();
     _ = c.ra8_bscan_deinit();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_bscan_init());
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_bscan_set_instruction(c.k_ra8_bscan_instr_extest));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_bscan_set_instruction(soc.bscan.k_ra8_bscan_instr_extest));
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_bscan_clear_status(0));
 
     var status: c.ra8_bscan_status_t = .{
         .initialized = false,
-        .last_instruction = c.k_ra8_bscan_instr_extest,
+        .last_instruction = soc.bscan.k_ra8_bscan_instr_extest,
         .expected_idcode = 0,
     };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_bscan_get_status(&status));
-    try std.testing.expectEqual(c.k_ra8_bscan_instr_bypass, status.last_instruction);
+    try std.testing.expectEqual(soc.bscan.k_ra8_bscan_instr_bypass, status.last_instruction);
     try std.testing.expect(status.initialized);
 }
 
@@ -142,14 +143,14 @@ test "bscan deinit idempotent" {
 
     var status: c.ra8_bscan_status_t = .{
         .initialized = true,
-        .last_instruction = c.k_ra8_bscan_instr_extest,
+        .last_instruction = soc.bscan.k_ra8_bscan_instr_extest,
         .expected_idcode = 0,
     };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_bscan_get_status(&status));
     try std.testing.expect(!status.initialized);
-    try std.testing.expectEqual(c.k_ra8_bscan_instr_bypass, status.last_instruction);
+    try std.testing.expectEqual(soc.bscan.k_ra8_bscan_instr_bypass, status.last_instruction);
 }
 
 test "bscan idcode constant matches header" {
-    try std.testing.expectEqual(k_ra8_bscan_test_idcode_expected, @as(u32, c.k_ra8_bscan_jtidr_reset));
+    try std.testing.expectEqual(k_ra8_bscan_test_idcode_expected, @as(u32, soc.bscan.k_ra8_bscan_jtidr_reset));
 }

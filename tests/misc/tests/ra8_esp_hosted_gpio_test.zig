@@ -9,6 +9,7 @@
 const std = @import("std");
 const c = @import("c");
 const ra8_core = @import("ra8_core");
+const soc = @import("soc_ra8");
 
 const k_gpio_test_level_rows: usize = 8;
 const k_gpio_test_bad_port: u8 = 15;
@@ -302,7 +303,7 @@ test "esp_hosted gpio: hold refuses honestly, wakeup reason is real" {
     try std.testing.expectEqual(c.HOSTED_WAKEUP_NORMAL_REBOOT, f._h_get_host_wakeup_or_reboot_reason.?());
 
     // HUM Ch 6.2.2 "RSTSR0" p 257-258
-    c.ra8_reset_rstsr0().* = c.k_ra8_reset_rstsr0_dpsrstf_msk;
+    soc.reset.ra8_reset_rstsr0().* = soc.reset.k_ra8_reset_rstsr0_dpsrstf_msk;
     c.ra8_reset_test_only_reset_state();
     try std.testing.expectEqual(c.HOSTED_WAKEUP_DEEP_SLEEP, f._h_get_host_wakeup_or_reboot_reason.?());
 }
@@ -311,28 +312,28 @@ test "esp_hosted gpio: edge detection across every sense and pair" {
     internalResetState();
 
     // Falling: only 1 -> 0 counts.
-    try std.testing.expect(!c.priv_ra8_esp_hosted_gpio_edge_seen(0, 0, c.k_ra8_icu_irqmd_falling));
-    try std.testing.expect(!c.priv_ra8_esp_hosted_gpio_edge_seen(0, 1, c.k_ra8_icu_irqmd_falling));
-    try std.testing.expect(c.priv_ra8_esp_hosted_gpio_edge_seen(1, 0, c.k_ra8_icu_irqmd_falling));
-    try std.testing.expect(!c.priv_ra8_esp_hosted_gpio_edge_seen(1, 1, c.k_ra8_icu_irqmd_falling));
+    try std.testing.expect(!c.priv_ra8_esp_hosted_gpio_edge_seen(0, 0, soc.icu.k_ra8_icu_irqmd_falling));
+    try std.testing.expect(!c.priv_ra8_esp_hosted_gpio_edge_seen(0, 1, soc.icu.k_ra8_icu_irqmd_falling));
+    try std.testing.expect(c.priv_ra8_esp_hosted_gpio_edge_seen(1, 0, soc.icu.k_ra8_icu_irqmd_falling));
+    try std.testing.expect(!c.priv_ra8_esp_hosted_gpio_edge_seen(1, 1, soc.icu.k_ra8_icu_irqmd_falling));
 
     // Rising: only 0 -> 1 counts.
-    try std.testing.expect(!c.priv_ra8_esp_hosted_gpio_edge_seen(0, 0, c.k_ra8_icu_irqmd_rising));
-    try std.testing.expect(c.priv_ra8_esp_hosted_gpio_edge_seen(0, 1, c.k_ra8_icu_irqmd_rising));
-    try std.testing.expect(!c.priv_ra8_esp_hosted_gpio_edge_seen(1, 0, c.k_ra8_icu_irqmd_rising));
-    try std.testing.expect(!c.priv_ra8_esp_hosted_gpio_edge_seen(1, 1, c.k_ra8_icu_irqmd_rising));
+    try std.testing.expect(!c.priv_ra8_esp_hosted_gpio_edge_seen(0, 0, soc.icu.k_ra8_icu_irqmd_rising));
+    try std.testing.expect(c.priv_ra8_esp_hosted_gpio_edge_seen(0, 1, soc.icu.k_ra8_icu_irqmd_rising));
+    try std.testing.expect(!c.priv_ra8_esp_hosted_gpio_edge_seen(1, 0, soc.icu.k_ra8_icu_irqmd_rising));
+    try std.testing.expect(!c.priv_ra8_esp_hosted_gpio_edge_seen(1, 1, soc.icu.k_ra8_icu_irqmd_rising));
 
     // Both: any transition counts.
-    try std.testing.expect(!c.priv_ra8_esp_hosted_gpio_edge_seen(0, 0, c.k_ra8_icu_irqmd_both));
-    try std.testing.expect(c.priv_ra8_esp_hosted_gpio_edge_seen(0, 1, c.k_ra8_icu_irqmd_both));
-    try std.testing.expect(c.priv_ra8_esp_hosted_gpio_edge_seen(1, 0, c.k_ra8_icu_irqmd_both));
-    try std.testing.expect(!c.priv_ra8_esp_hosted_gpio_edge_seen(1, 1, c.k_ra8_icu_irqmd_both));
+    try std.testing.expect(!c.priv_ra8_esp_hosted_gpio_edge_seen(0, 0, soc.icu.k_ra8_icu_irqmd_both));
+    try std.testing.expect(c.priv_ra8_esp_hosted_gpio_edge_seen(0, 1, soc.icu.k_ra8_icu_irqmd_both));
+    try std.testing.expect(c.priv_ra8_esp_hosted_gpio_edge_seen(1, 0, soc.icu.k_ra8_icu_irqmd_both));
+    try std.testing.expect(!c.priv_ra8_esp_hosted_gpio_edge_seen(1, 1, soc.icu.k_ra8_icu_irqmd_both));
 
     // Low level: current sample alone decides.
-    try std.testing.expect(c.priv_ra8_esp_hosted_gpio_edge_seen(0, 0, c.k_ra8_icu_irqmd_low));
-    try std.testing.expect(!c.priv_ra8_esp_hosted_gpio_edge_seen(0, 1, c.k_ra8_icu_irqmd_low));
-    try std.testing.expect(c.priv_ra8_esp_hosted_gpio_edge_seen(1, 0, c.k_ra8_icu_irqmd_low));
-    try std.testing.expect(!c.priv_ra8_esp_hosted_gpio_edge_seen(1, 1, c.k_ra8_icu_irqmd_low));
+    try std.testing.expect(c.priv_ra8_esp_hosted_gpio_edge_seen(0, 0, soc.icu.k_ra8_icu_irqmd_low));
+    try std.testing.expect(!c.priv_ra8_esp_hosted_gpio_edge_seen(0, 1, soc.icu.k_ra8_icu_irqmd_low));
+    try std.testing.expect(c.priv_ra8_esp_hosted_gpio_edge_seen(1, 0, soc.icu.k_ra8_icu_irqmd_low));
+    try std.testing.expect(!c.priv_ra8_esp_hosted_gpio_edge_seen(1, 1, soc.icu.k_ra8_icu_irqmd_low));
 
     // Out-of-range sense reports no event.
     try std.testing.expect(!c.priv_ra8_esp_hosted_gpio_edge_seen(0, 1, @intCast(k_gpio_test_bad_sense)));
@@ -443,7 +444,7 @@ test "esp_hosted gpio: a pin with no ICU channel is sampled in software" {
 
 test "esp_hosted gpio: the polled table fills up and then refuses" {
     internalResetState();
-    const sense: u8 = c.k_ra8_icu_irqmd_rising;
+    const sense: u8 = soc.icu.k_ra8_icu_irqmd_rising;
 
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,

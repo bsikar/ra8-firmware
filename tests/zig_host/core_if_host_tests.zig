@@ -175,7 +175,6 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_io_stream.h"
         \\#include "ra8_io_stream_uart.h"
-        \\#include "ra8_sci_regs.h"
         \\
         ,
     },
@@ -318,7 +317,6 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_vreg.h"
-        \\#include "ra8_vreg_regs.h"
         \\
         ,
     },
@@ -385,7 +383,6 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_gpt.h"
-        \\#include "ra8_gpt_regs.h"
         \\
         ,
     },
@@ -402,7 +399,6 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_gpt.h"
-        \\#include "ra8_gpt_regs.h"
         \\
         ,
     },
@@ -479,6 +475,7 @@ pub fn wireCoreIfHostSuites(b: *std.Build, ctx: special_tests.SpecialContext) us
     if (!wanted_any) return 0;
 
     const translate_c_dep = b.dependency("translate_c", .{});
+    const soc_ra8_mod = b.dependency("soc_ra8", .{}).module("soc_ra8");
     var count: usize = 0;
 
     for (specs, 0..) |spec, idx| {
@@ -499,6 +496,7 @@ pub fn wireCoreIfHostSuites(b: *std.Build, ctx: special_tests.SpecialContext) us
         });
         test_mod.addImport("c", c_mod);
         test_mod.addImport("ra8_io", ctx.bundle.zig_archives.ra8_io.root_module);
+        test_mod.addImport("soc_ra8", soc_ra8_mod);
 
         if (spec.extra_c_sources.len > 0) {
             for (spec.extra_include_dirs) |dir| {

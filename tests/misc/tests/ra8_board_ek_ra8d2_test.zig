@@ -6,6 +6,7 @@
 const std = @import("std");
 const c = @import("c");
 const ra8_core = @import("ra8_core");
+const soc = @import("soc_ra8");
 
 const k_board_poison_len: usize = 0xAA;
 
@@ -336,7 +337,7 @@ test "board_ethernet_init forwards to hal" {
 
 test "board_ethernet_init reports CABPIRM.BPR timeout" {
     resetBoardHalState();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(c.ra8_coma_cabpirm()));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(soc.ether.ra8_coma_cabpirm()));
     try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.ra8_board_ethernet_init());
     c.ra8_fake_mmio_reset();
 }

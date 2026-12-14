@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const soc = @import("soc_ra8");
 
 const k_fix_hz_50m: u32 = 50_000_000;
 const k_fix_hz_100m: u32 = 100_000_000;
@@ -77,27 +78,27 @@ test "gptp init" {
     try std.testing.expectEqual(c.k_ra8_err_out_of_range, c.ra8_eth_gptp_init(&slow));
 
     try internalArm125m();
-    const reg = c.ra8_gptp();
-    try std.testing.expectEqual(k_fix_tiv_125m, reg.*.TIMER[c.k_ra8_gptp_timer_0].PTPTIVC);
-    try std.testing.expectEqual(k_fix_tiv_125m, reg.*.TIMER[c.k_ra8_gptp_timer_1].PTPTIVC);
-    try std.testing.expectEqual(@as(u32, 0), reg.*.TIMER[c.k_ra8_gptp_timer_0].PTPTOVCL);
-    try std.testing.expectEqual(@as(u32, 0), reg.*.TIMER[c.k_ra8_gptp_timer_1].PTPTOVCU);
-    try std.testing.expectEqual(@as(u32, 1) << @intCast(c.k_ra8_gptp_timer_1), reg.*.PTPTMDC);
+    const reg = soc.ether.ra8_gptp();
+    try std.testing.expectEqual(k_fix_tiv_125m, reg.*.TIMER[soc.ether.k_ra8_gptp_timer_0].PTPTIVC);
+    try std.testing.expectEqual(k_fix_tiv_125m, reg.*.TIMER[soc.ether.k_ra8_gptp_timer_1].PTPTIVC);
+    try std.testing.expectEqual(@as(u32, 0), reg.*.TIMER[soc.ether.k_ra8_gptp_timer_0].PTPTOVCL);
+    try std.testing.expectEqual(@as(u32, 0), reg.*.TIMER[soc.ether.k_ra8_gptp_timer_1].PTPTOVCU);
+    try std.testing.expectEqual(@as(u32, 1) << @intCast(soc.ether.k_ra8_gptp_timer_1), reg.*.PTPTMDC);
 }
 
 test "gptp deinit" {
     internalPrep();
     try internalArm125m();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_gptp_deinit());
-    const reg = c.ra8_gptp();
-    try std.testing.expectEqual(@as(u32, 0), reg.*.TIMER[c.k_ra8_gptp_timer_0].PTPTIVC);
-    try std.testing.expectEqual(@as(u32, 0), reg.*.TIMER[c.k_ra8_gptp_timer_1].PTPTIVC);
+    const reg = soc.ether.ra8_gptp();
+    try std.testing.expectEqual(@as(u32, 0), reg.*.TIMER[soc.ether.k_ra8_gptp_timer_0].PTPTIVC);
+    try std.testing.expectEqual(@as(u32, 0), reg.*.TIMER[soc.ether.k_ra8_gptp_timer_1].PTPTIVC);
 }
 
 test "gptp ip version" {
     internalPrep();
     try internalArm125m();
-    c.ra8_gptp().*.PTPIPV = k_probe_ipv;
+    soc.ether.ra8_gptp().*.PTPIPV = k_probe_ipv;
     var version: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_gptp_ip_version(&version));
     try std.testing.expectEqual(k_probe_ipv, version);
@@ -107,42 +108,42 @@ test "gptp ip version" {
 test "gptp timer enable/disable" {
     internalPrep();
     try internalArm125m();
-    const reg = c.ra8_gptp();
+    const reg = soc.ether.ra8_gptp();
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_gptp_timer_enable(c.k_ra8_gptp_timer_1));
-    try std.testing.expectEqual(@as(u32, 1) << @intCast(c.k_ra8_gptp_timer_1), reg.*.PTPTMEC);
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_gptp_timer_enable(soc.ether.k_ra8_gptp_timer_1));
+    try std.testing.expectEqual(@as(u32, 1) << @intCast(soc.ether.k_ra8_gptp_timer_1), reg.*.PTPTMEC);
 
     var enabled = false;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_gptp_timer_is_enabled(c.k_ra8_gptp_timer_1, &enabled));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_gptp_timer_is_enabled(soc.ether.k_ra8_gptp_timer_1, &enabled));
     try std.testing.expect(enabled);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_gptp_timer_is_enabled(c.k_ra8_gptp_timer_0, &enabled));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_gptp_timer_is_enabled(soc.ether.k_ra8_gptp_timer_0, &enabled));
     try std.testing.expect(!enabled);
 
     reg.*.PTPTMDC = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_gptp_timer_disable(c.k_ra8_gptp_timer_0));
-    try std.testing.expectEqual(@as(u32, 1) << @intCast(c.k_ra8_gptp_timer_0), reg.*.PTPTMDC);
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_gptp_timer_disable(soc.ether.k_ra8_gptp_timer_0));
+    try std.testing.expectEqual(@as(u32, 1) << @intCast(soc.ether.k_ra8_gptp_timer_0), reg.*.PTPTMDC);
 
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_eth_gptp_timer_enable(c.k_ra8_gptp_timer_count));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_eth_gptp_timer_disable(c.k_ra8_gptp_timer_count));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_eth_gptp_timer_is_enabled(c.k_ra8_gptp_timer_count, &enabled));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_eth_gptp_timer_is_enabled(c.k_ra8_gptp_timer_0, null));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_eth_gptp_timer_enable(soc.ether.k_ra8_gptp_timer_count));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_eth_gptp_timer_disable(soc.ether.k_ra8_gptp_timer_count));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_eth_gptp_timer_is_enabled(soc.ether.k_ra8_gptp_timer_count, &enabled));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_eth_gptp_timer_is_enabled(soc.ether.k_ra8_gptp_timer_0, null));
 }
 
 test "gptp increment" {
     internalPrep();
     try internalArm125m();
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_gptp_set_increment(c.k_ra8_gptp_timer_1, k_probe_tiv));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_gptp_set_increment(soc.ether.k_ra8_gptp_timer_1, k_probe_tiv));
     var tiv: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_gptp_get_increment(c.k_ra8_gptp_timer_1, &tiv));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_gptp_get_increment(soc.ether.k_ra8_gptp_timer_1, &tiv));
     try std.testing.expectEqual(k_probe_tiv, tiv);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_gptp_get_increment(c.k_ra8_gptp_timer_0, &tiv));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_gptp_get_increment(soc.ether.k_ra8_gptp_timer_0, &tiv));
     try std.testing.expectEqual(k_fix_tiv_125m, tiv);
 
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_eth_gptp_set_increment(c.k_ra8_gptp_timer_count, k_probe_tiv));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_eth_gptp_set_increment(c.k_ra8_gptp_timer_0, 0));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_eth_gptp_get_increment(c.k_ra8_gptp_timer_count, &tiv));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_eth_gptp_get_increment(c.k_ra8_gptp_timer_0, null));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_eth_gptp_set_increment(soc.ether.k_ra8_gptp_timer_count, k_probe_tiv));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_eth_gptp_set_increment(soc.ether.k_ra8_gptp_timer_0, 0));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_eth_gptp_get_increment(soc.ether.k_ra8_gptp_timer_count, &tiv));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_eth_gptp_get_increment(soc.ether.k_ra8_gptp_timer_0, null));
 }
 
 test "gptp set offset" {
@@ -151,62 +152,62 @@ test "gptp set offset" {
 
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_eth_gptp_set_offset(c.k_ra8_gptp_timer_0, k_probe_off_sec, k_probe_off_nsec),
+        c.ra8_eth_gptp_set_offset(soc.ether.k_ra8_gptp_timer_0, k_probe_off_sec, k_probe_off_nsec),
     );
-    const t0 = &c.ra8_gptp().*.TIMER[c.k_ra8_gptp_timer_0];
+    const t0 = &soc.ether.ra8_gptp().*.TIMER[soc.ether.k_ra8_gptp_timer_0];
     try std.testing.expectEqual(k_probe_sec_hi, t0.*.PTPTOVCU);
     try std.testing.expectEqual(k_probe_sec_lo, t0.*.PTPTOVCM);
     try std.testing.expectEqual(k_probe_off_nsec, t0.*.PTPTOVCL);
 
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_eth_gptp_set_offset(c.k_ra8_gptp_timer_count, 0, 0));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_eth_gptp_set_offset(soc.ether.k_ra8_gptp_timer_count, 0, 0));
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_eth_gptp_set_offset(c.k_ra8_gptp_timer_0, k_probe_off_sec_bad, 0),
+        c.ra8_eth_gptp_set_offset(soc.ether.k_ra8_gptp_timer_0, k_probe_off_sec_bad, 0),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_eth_gptp_set_offset(c.k_ra8_gptp_timer_0, 0, k_probe_off_nsec_bad),
+        c.ra8_eth_gptp_set_offset(soc.ether.k_ra8_gptp_timer_0, 0, k_probe_off_nsec_bad),
     );
 }
 
 test "gptp get time" {
     internalPrep();
     try internalArm125m();
-    const t1 = &c.ra8_gptp().*.TIMER[c.k_ra8_gptp_timer_1];
+    const t1 = &soc.ether.ra8_gptp().*.TIMER[soc.ether.k_ra8_gptp_timer_1];
     t1.*.PTPGPTPTML = k_probe_nsec;
     t1.*.PTPGPTPTMM = k_probe_sec_lo;
     t1.*.PTPGPTPTMU = k_probe_sec_hi;
 
     var sec: u64 = 0;
     var nsec: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_gptp_get_time(c.k_ra8_gptp_timer_1, &sec, &nsec));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_gptp_get_time(soc.ether.k_ra8_gptp_timer_1, &sec, &nsec));
     try std.testing.expectEqual(k_probe_nsec, nsec);
     try std.testing.expectEqual((@as(u64, k_probe_sec_hi) << k_probe_shift_hi) | k_probe_sec_lo, sec);
 
     t1.*.PTPGPTPTML = k_probe_all_ones;
     t1.*.PTPGPTPTMU = k_probe_all_ones;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_gptp_get_time(c.k_ra8_gptp_timer_1, &sec, &nsec));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_gptp_get_time(soc.ether.k_ra8_gptp_timer_1, &sec, &nsec));
     try std.testing.expectEqual(k_probe_mask_nsec, nsec);
     try std.testing.expectEqual((k_probe_mask_sec_u << k_probe_shift_hi) | k_probe_sec_lo, sec);
 
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_eth_gptp_get_time(c.k_ra8_gptp_timer_count, &sec, &nsec));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_eth_gptp_get_time(c.k_ra8_gptp_timer_0, null, &nsec));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_eth_gptp_get_time(c.k_ra8_gptp_timer_0, &sec, null));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_eth_gptp_get_time(soc.ether.k_ra8_gptp_timer_count, &sec, &nsec));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_eth_gptp_get_time(soc.ether.k_ra8_gptp_timer_0, null, &nsec));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_eth_gptp_get_time(soc.ether.k_ra8_gptp_timer_0, &sec, null));
 }
 
 test "gptp get avtp ns" {
     internalPrep();
     try internalArm125m();
-    const t0 = &c.ra8_gptp().*.TIMER[c.k_ra8_gptp_timer_0];
+    const t0 = &soc.ether.ra8_gptp().*.TIMER[soc.ether.k_ra8_gptp_timer_0];
     t0.*.PTPAVTPTML = k_probe_avtp_lo;
     t0.*.PTPAVTPTMU = k_probe_avtp_hi;
 
     var ns: u64 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_gptp_get_avtp_ns(c.k_ra8_gptp_timer_0, &ns));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_gptp_get_avtp_ns(soc.ether.k_ra8_gptp_timer_0, &ns));
     try std.testing.expectEqual((@as(u64, k_probe_avtp_hi) << k_probe_shift_hi) | k_probe_avtp_lo, ns);
 
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_eth_gptp_get_avtp_ns(c.k_ra8_gptp_timer_count, &ns));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_eth_gptp_get_avtp_ns(c.k_ra8_gptp_timer_0, null));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_eth_gptp_get_avtp_ns(soc.ether.k_ra8_gptp_timer_count, &ns));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_eth_gptp_get_avtp_ns(soc.ether.k_ra8_gptp_timer_0, null));
 }
 
 test "gptp power transition" {
@@ -215,7 +216,7 @@ test "gptp power transition" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_gptp_enter_stop());
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_gptp_exit_stop());
     var tiv: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_gptp_get_increment(c.k_ra8_gptp_timer_0, &tiv));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_gptp_get_increment(soc.ether.k_ra8_gptp_timer_0, &tiv));
     try std.testing.expectEqual(k_fix_tiv_125m, tiv);
 }
 
@@ -232,14 +233,14 @@ test "gptp use before init" {
 
     try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_eth_gptp_deinit());
     try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_eth_gptp_ip_version(&word));
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_eth_gptp_timer_enable(c.k_ra8_gptp_timer_0));
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_eth_gptp_timer_disable(c.k_ra8_gptp_timer_0));
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_eth_gptp_timer_is_enabled(c.k_ra8_gptp_timer_0, &enabled));
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_eth_gptp_set_increment(c.k_ra8_gptp_timer_0, k_probe_tiv));
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_eth_gptp_get_increment(c.k_ra8_gptp_timer_0, &word));
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_eth_gptp_set_offset(c.k_ra8_gptp_timer_0, 0, 0));
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_eth_gptp_get_time(c.k_ra8_gptp_timer_0, &sec, &nsec));
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_eth_gptp_get_avtp_ns(c.k_ra8_gptp_timer_0, &ns));
+    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_eth_gptp_timer_enable(soc.ether.k_ra8_gptp_timer_0));
+    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_eth_gptp_timer_disable(soc.ether.k_ra8_gptp_timer_0));
+    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_eth_gptp_timer_is_enabled(soc.ether.k_ra8_gptp_timer_0, &enabled));
+    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_eth_gptp_set_increment(soc.ether.k_ra8_gptp_timer_0, k_probe_tiv));
+    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_eth_gptp_get_increment(soc.ether.k_ra8_gptp_timer_0, &word));
+    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_eth_gptp_set_offset(soc.ether.k_ra8_gptp_timer_0, 0, 0));
+    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_eth_gptp_get_time(soc.ether.k_ra8_gptp_timer_0, &sec, &nsec));
+    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_eth_gptp_get_avtp_ns(soc.ether.k_ra8_gptp_timer_0, &ns));
     try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_eth_gptp_enter_stop());
     try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_eth_gptp_exit_stop());
 
@@ -249,7 +250,7 @@ test "gptp use before init" {
 
 test "gptp mstp timeout" {
     internalPrep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&c.ra8_mstp().*.MSTPCRC));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&soc.mstp.ra8_mstp().*.MSTPCRC));
     const cfg: c.ra8_eth_gptp_cfg_t = .{ .clk_hz = k_fix_hz_125m };
     try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.ra8_eth_gptp_init(&cfg));
 

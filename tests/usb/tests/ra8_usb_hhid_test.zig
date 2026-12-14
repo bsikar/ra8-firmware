@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const soc = @import("soc_ra8");
 
 const k_t_cfifo_word_a: u16 = 0xCAFE;
 const k_t_cfifo_word_b: u16 = 0xBEEF;
@@ -39,7 +40,7 @@ fn walkToAttach() !void {
     );
     for (0..k_test_hhid_max_steps) |_| {
         if (s_attach_count != 0) break;
-        c.ra8_usb_fs().*.DCPCTR = 0;
+        soc.usb.ra8_usb_fs().*.DCPCTR = 0;
         try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_hhid_step());
     }
     try std.testing.expectEqual(@as(u32, 1), s_attach_count);
@@ -56,10 +57,10 @@ test "ra8_usb_hhid_init FS returns k_ra8_ok and flips DCFM" {
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_hhid_init(c.k_ra8_usb_speed_fs));
 
-    const reg = c.ra8_usb_fs();
-    const dcfm: u16 = @as(u16, 1) << @intCast(c.k_ra8_syscfg_bit_dcfm);
-    const drpd: u16 = @as(u16, 1) << @intCast(c.k_ra8_syscfg_bit_drpd);
-    const dprpu: u16 = @as(u16, 1) << @intCast(c.k_ra8_syscfg_bit_dprpu);
+    const reg = soc.usb.ra8_usb_fs();
+    const dcfm: u16 = @as(u16, 1) << @intCast(soc.usb.k_ra8_syscfg_bit_dcfm);
+    const drpd: u16 = @as(u16, 1) << @intCast(soc.usb.k_ra8_syscfg_bit_drpd);
+    const dprpu: u16 = @as(u16, 1) << @intCast(soc.usb.k_ra8_syscfg_bit_dprpu);
     try std.testing.expect((reg.*.SYSCFG & dcfm) != 0);
     try std.testing.expect((reg.*.SYSCFG & drpd) != 0);
     try std.testing.expectEqual(@as(u16, 0), reg.*.SYSCFG & dprpu);
@@ -157,7 +158,7 @@ test "set_report rejects (NULL, len > 0) post-attach" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_hhid_init(c.k_ra8_usb_speed_fs));
     try walkToAttach();
-    c.ra8_usb_fs().*.DCPCTR = 0;
+    soc.usb.ra8_usb_fs().*.DCPCTR = 0;
 
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
@@ -169,7 +170,7 @@ test "get_report / set_report reject bogus report_type; set_protocol rejects bog
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_hhid_init(c.k_ra8_usb_speed_fs));
     try walkToAttach();
-    c.ra8_usb_fs().*.DCPCTR = 0;
+    soc.usb.ra8_usb_fs().*.DCPCTR = 0;
 
     var buf: [8]u8 = @splat(0);
     var got: u16 = 0;
@@ -196,7 +197,7 @@ test "ra8_usb_hhid_get_report stages bmRequestType=0xA1 + bRequest=0x01" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_hhid_init(c.k_ra8_usb_speed_fs));
     try walkToAttach();
-    c.ra8_usb_fs().*.DCPCTR = 0;
+    soc.usb.ra8_usb_fs().*.DCPCTR = 0;
 
     var buf: [8]u8 = @splat(0);
     var got: u16 = 0;
@@ -204,61 +205,61 @@ test "ra8_usb_hhid_get_report stages bmRequestType=0xA1 + bRequest=0x01" {
         c.k_ra8_ok,
         c.ra8_usb_hhid_get_report(c.k_ra8_hhid_report_type_input, 0x05, &buf, buf.len, &got),
     );
-    try std.testing.expectEqual(@as(u16, 0x01A1), c.ra8_usb_fs().*.USBREQ);
-    try std.testing.expectEqual(@as(u16, 0x0105), c.ra8_usb_fs().*.USBVAL);
-    try std.testing.expectEqual(@as(u16, buf.len), c.ra8_usb_fs().*.USBLENG);
+    try std.testing.expectEqual(@as(u16, 0x01A1), soc.usb.ra8_usb_fs().*.USBREQ);
+    try std.testing.expectEqual(@as(u16, 0x0105), soc.usb.ra8_usb_fs().*.USBVAL);
+    try std.testing.expectEqual(@as(u16, buf.len), soc.usb.ra8_usb_fs().*.USBLENG);
 }
 
 test "ra8_usb_hhid_set_idle stages bmRequestType=0x21 + bRequest=0x0A" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_hhid_init(c.k_ra8_usb_speed_fs));
     try walkToAttach();
-    c.ra8_usb_fs().*.DCPCTR = 0;
+    soc.usb.ra8_usb_fs().*.DCPCTR = 0;
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_hhid_set_idle(10, 0));
-    try std.testing.expectEqual(@as(u16, 0x0A21), c.ra8_usb_fs().*.USBREQ);
-    try std.testing.expectEqual(@as(u16, 0x0A00), c.ra8_usb_fs().*.USBVAL);
-    try std.testing.expectEqual(@as(u16, 0), c.ra8_usb_fs().*.USBLENG);
+    try std.testing.expectEqual(@as(u16, 0x0A21), soc.usb.ra8_usb_fs().*.USBREQ);
+    try std.testing.expectEqual(@as(u16, 0x0A00), soc.usb.ra8_usb_fs().*.USBVAL);
+    try std.testing.expectEqual(@as(u16, 0), soc.usb.ra8_usb_fs().*.USBLENG);
 }
 
 test "ra8_usb_hhid_set_protocol stages bmRequestType=0x21 + bRequest=0x0B" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_hhid_init(c.k_ra8_usb_speed_fs));
     try walkToAttach();
-    c.ra8_usb_fs().*.DCPCTR = 0;
+    soc.usb.ra8_usb_fs().*.DCPCTR = 0;
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_hhid_set_protocol(c.k_ra8_hhid_proto_report));
-    try std.testing.expectEqual(@as(u16, 0x0B21), c.ra8_usb_fs().*.USBREQ);
-    try std.testing.expectEqual(@as(u16, 1), c.ra8_usb_fs().*.USBVAL);
+    try std.testing.expectEqual(@as(u16, 0x0B21), soc.usb.ra8_usb_fs().*.USBREQ);
+    try std.testing.expectEqual(@as(u16, 1), soc.usb.ra8_usb_fs().*.USBVAL);
 
-    c.ra8_usb_fs().*.DCPCTR = 0;
+    soc.usb.ra8_usb_fs().*.DCPCTR = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_hhid_set_protocol(c.k_ra8_hhid_proto_boot));
-    try std.testing.expectEqual(@as(u16, 0), c.ra8_usb_fs().*.USBVAL);
+    try std.testing.expectEqual(@as(u16, 0), soc.usb.ra8_usb_fs().*.USBVAL);
 }
 
 test "ra8_usb_hhid_set_report stages bmRequestType=0x21 + bRequest=0x09" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_hhid_init(c.k_ra8_usb_speed_fs));
     try walkToAttach();
-    c.ra8_usb_fs().*.DCPCTR = 0;
+    soc.usb.ra8_usb_fs().*.DCPCTR = 0;
 
     const led_payload = [1]u8{0x07};
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.ra8_usb_hhid_set_report(c.k_ra8_hhid_report_type_output, 0x00, &led_payload, led_payload.len),
     );
-    try std.testing.expectEqual(@as(u16, 0x0921), c.ra8_usb_fs().*.USBREQ);
-    try std.testing.expectEqual(@as(u16, 0x0200), c.ra8_usb_fs().*.USBVAL);
-    try std.testing.expectEqual(@as(u16, 1), c.ra8_usb_fs().*.USBLENG);
+    try std.testing.expectEqual(@as(u16, 0x0921), soc.usb.ra8_usb_fs().*.USBREQ);
+    try std.testing.expectEqual(@as(u16, 0x0200), soc.usb.ra8_usb_fs().*.USBVAL);
+    try std.testing.expectEqual(@as(u16, 1), soc.usb.ra8_usb_fs().*.USBLENG);
 }
 
 test "ra8_usb_hhid_get_report drains EP0 IN FIFO into out_buf" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_hhid_init(c.k_ra8_usb_speed_fs));
     try walkToAttach();
-    c.ra8_usb_fs().*.DCPCTR = 0;
+    soc.usb.ra8_usb_fs().*.DCPCTR = 0;
 
-    const reg = c.ra8_usb_fs();
+    const reg = soc.usb.ra8_usb_fs();
     reg.*.CFIFOCTR = k_t_cfifoctr_bval | 2;
     reg.*.CFIFO = k_t_cfifo_word_a;
 
@@ -277,9 +278,9 @@ test "ra8_usb_hhid_get_report returns got_len=0 when FIFO never ready" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_hhid_init(c.k_ra8_usb_speed_fs));
     try walkToAttach();
-    c.ra8_usb_fs().*.DCPCTR = 0;
+    soc.usb.ra8_usb_fs().*.DCPCTR = 0;
 
-    c.ra8_usb_fs().*.CFIFOCTR = 0;
+    soc.usb.ra8_usb_fs().*.CFIFOCTR = 0;
 
     var buf: [8]u8 = @splat(0);
     var got: u16 = k_t_got_unset;
@@ -294,9 +295,9 @@ test "ra8_usb_hhid_get_report caps drained byte count at max_len" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_hhid_init(c.k_ra8_usb_speed_fs));
     try walkToAttach();
-    c.ra8_usb_fs().*.DCPCTR = 0;
+    soc.usb.ra8_usb_fs().*.DCPCTR = 0;
 
-    const reg = c.ra8_usb_fs();
+    const reg = soc.usb.ra8_usb_fs();
     reg.*.CFIFOCTR = k_t_cfifoctr_bval | 4;
     reg.*.CFIFO = k_t_cfifo_word_b;
 

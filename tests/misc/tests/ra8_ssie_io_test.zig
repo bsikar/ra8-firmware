@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const soc = @import("soc_ra8");
 
 const k_ssie_src_words: usize = 40;
 const k_ssie_io_lit_xaa00: u32 = 0xAA00;
@@ -23,8 +24,8 @@ var s_dma_rx_buf: [16]u32 = @splat(0);
 var s_dma_tx_only_buf: [8]u32 = @splat(0);
 var s_dma_bad_buf = [2]u32{ 1, 2 };
 
-fn ssieRegs(ch: u8) *volatile c.r_ssie_regs_t {
-    return @ptrCast(c.ra8_ssie(ch));
+fn ssieRegs(ch: u8) *volatile soc.ssie.r_ssie_regs_t {
+    return @ptrCast(soc.ssie.ra8_ssie(ch).?);
 }
 
 fn stubSsieCb(ctx: ?*anyopaque, channel: u8, events: u8, ssisr: u32) callconv(.c) void {
@@ -96,7 +97,7 @@ test "ssie write_buffer pumps until FIFO full" {
     prep();
 
     const reg = ssieRegs(c.k_ra8_ssie_test_ch0);
-    reg.SSIFSR = @as(u32, 2) << @intCast(c.k_ra8_ssie_shift_tdc);
+    reg.SSIFSR = @as(u32, 2) << @intCast(soc.ssie.k_ra8_ssie_shift_tdc);
     var buf: [k_ssie_src_words]u32 = @splat(0);
     for (0..k_ssie_src_words) |i| {
         buf[i] = k_ssie_io_lit_xaa00 + @as(u32, @intCast(i));
@@ -116,7 +117,7 @@ test "ssie write_buffer pumps until FIFO full" {
 test "ssie write_buffer stops when TDC reaches depth" {
     prep();
     const reg = ssieRegs(c.k_ra8_ssie_test_ch0);
-    reg.SSIFSR = @as(u32, c.k_ra8_ssie_fifo_depth) << @intCast(c.k_ra8_ssie_shift_tdc);
+    reg.SSIFSR = @as(u32, soc.ssie.k_ra8_ssie_fifo_depth) << @intCast(soc.ssie.k_ra8_ssie_shift_tdc);
     const buf = [4]u32{ 1, 2, 3, 4 };
     var written: u16 = k_ssie_io_lit_99;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ssie_write_buffer(c.k_ra8_ssie_test_ch0, &buf, 4, &written));
@@ -127,7 +128,7 @@ test "ssie read_buffer pumps until FIFO empty" {
     prep();
 
     const reg = ssieRegs(c.k_ra8_ssie_test_ch1);
-    reg.SSIFSR = @as(u32, 8) << @intCast(c.k_ra8_ssie_shift_rdc);
+    reg.SSIFSR = @as(u32, 8) << @intCast(soc.ssie.k_ra8_ssie_shift_rdc);
     reg.SSIFRDR = c.k_ra8_ssie_test_sample_b;
     var buf: [8]u32 = @splat(0);
     var read: u16 = 0;
@@ -217,7 +218,7 @@ test "ssie get_status decodes RDC/TDC + flags" {
 
     const reg = ssieRegs(c.k_ra8_ssie_test_ch0);
     reg.SSIFSR = c.k_ra8_ssie_test_ssifsr_demo;
-    reg.SSISR = @as(u32, c.k_ra8_ssie_mask_iirq) | @as(u32, c.k_ra8_ssie_test_ssisr_err);
+    reg.SSISR = @as(u32, soc.ssie.k_ra8_ssie_mask_iirq) | @as(u32, c.k_ra8_ssie_test_ssisr_err);
 
     var st: c.ra8_ssie_status_t = std.mem.zeroes(c.ra8_ssie_status_t);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ssie_get_status(c.k_ra8_ssie_test_ch0, &st));
@@ -242,19 +243,19 @@ test "ssie clear_status only touches error bits" {
     prep();
 
     const reg = ssieRegs(c.k_ra8_ssie_test_ch0);
-    reg.SSISR = @as(u32, c.k_ra8_ssie_mask_iirq) | @as(u32, c.k_ra8_ssie_mask_err_all);
+    reg.SSISR = @as(u32, soc.ssie.k_ra8_ssie_mask_iirq) | @as(u32, soc.ssie.k_ra8_ssie_mask_err_all);
 
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.ra8_ssie_clear_status(
             c.k_ra8_ssie_test_ch0,
-            @as(u32, c.k_ra8_ssie_mask_roirq) | @as(u32, c.k_ra8_ssie_mask_toirq) | 0x1,
+            @as(u32, soc.ssie.k_ra8_ssie_mask_roirq) | @as(u32, soc.ssie.k_ra8_ssie_mask_toirq) | 0x1,
         ),
     );
 
-    const expected: u32 = @as(u32, c.k_ra8_ssie_mask_iirq) |
-        @as(u32, c.k_ra8_ssie_mask_ruirq) |
-        @as(u32, c.k_ra8_ssie_mask_tuirq);
+    const expected: u32 = @as(u32, soc.ssie.k_ra8_ssie_mask_iirq) |
+        @as(u32, soc.ssie.k_ra8_ssie_mask_ruirq) |
+        @as(u32, soc.ssie.k_ra8_ssie_mask_tuirq);
     try std.testing.expectEqual(expected, reg.SSISR);
 
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_ssie_clear_status(c.k_ra8_ssie_test_ch_bad, 0));
@@ -267,15 +268,15 @@ test "ssie set_irq_enable updates SSICR IRQ mask" {
 
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_ssie_set_irq_enable(c.k_ra8_ssie_test_ch0, c.k_ra8_ssie_mask_irq_all, true),
+        c.ra8_ssie_set_irq_enable(c.k_ra8_ssie_test_ch0, soc.ssie.k_ra8_ssie_mask_irq_all, true),
     );
     const reg = ssieRegs(c.k_ra8_ssie_test_ch0);
-    try std.testing.expectEqual(@as(u32, c.k_ra8_ssie_mask_irq_all), reg.SSICR & @as(u32, c.k_ra8_ssie_mask_irq_all));
+    try std.testing.expectEqual(@as(u32, soc.ssie.k_ra8_ssie_mask_irq_all), reg.SSICR & @as(u32, soc.ssie.k_ra8_ssie_mask_irq_all));
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_ssie_set_irq_enable(c.k_ra8_ssie_test_ch0, c.k_ra8_ssie_mask_iien, false),
+        c.ra8_ssie_set_irq_enable(c.k_ra8_ssie_test_ch0, soc.ssie.k_ra8_ssie_mask_iien, false),
     );
-    try std.testing.expectEqual(@as(u32, 0), reg.SSICR & @as(u32, c.k_ra8_ssie_mask_iien));
+    try std.testing.expectEqual(@as(u32, 0), reg.SSICR & @as(u32, soc.ssie.k_ra8_ssie_mask_iien));
 
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
@@ -288,8 +289,8 @@ test "ssie attach + dispatch decodes events" {
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ssie_attach_handler(stubSsieCb, @ptrFromInt(0xA1B2)));
     const reg = ssieRegs(c.k_ra8_ssie_test_ch1);
-    reg.SSISR = @as(u32, c.k_ra8_ssie_test_ssisr_err) | @as(u32, c.k_ra8_ssie_mask_tuirq);
-    reg.SSIFSR = c.k_ra8_ssie_mask_tde;
+    reg.SSISR = @as(u32, c.k_ra8_ssie_test_ssisr_err) | @as(u32, soc.ssie.k_ra8_ssie_mask_tuirq);
+    reg.SSIFSR = soc.ssie.k_ra8_ssie_mask_tde;
 
     c.ra8_ssie_dispatch(c.k_ra8_ssie_test_ch1);
     try std.testing.expectEqual(@as(u32, 1), s_ssie_cb_count);
@@ -326,8 +327,8 @@ test "ssie set_fifo_threshold programmes SSISCR" {
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ssie_set_fifo_threshold(c.k_ra8_ssie_test_ch0, 0x10, 0x05));
     const reg = ssieRegs(c.k_ra8_ssie_test_ch0);
-    try std.testing.expect((reg.SSISCR & @as(u32, c.k_ra8_ssie_mask_tdes)) != 0);
-    try std.testing.expect((reg.SSISCR & @as(u32, c.k_ra8_ssie_mask_rdfs)) != 0);
+    try std.testing.expect((reg.SSISCR & @as(u32, soc.ssie.k_ra8_ssie_mask_tdes)) != 0);
+    try std.testing.expect((reg.SSISCR & @as(u32, soc.ssie.k_ra8_ssie_mask_rdfs)) != 0);
 }
 
 test "ssie set_fifo_threshold rejects bad arguments" {
@@ -389,7 +390,7 @@ test "ssie recv_iso drains rx FIFO" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ssie_init(c.k_ra8_ssie_test_ch0, &cfg));
 
     const reg = ssieRegs(c.k_ra8_ssie_test_ch0);
-    reg.SSIFSR = @as(u32, 1) << @intCast(c.k_ra8_ssie_shift_rdc);
+    reg.SSIFSR = @as(u32, 1) << @intCast(soc.ssie.k_ra8_ssie_shift_rdc);
     reg.SSIFRDR = k_ssie_io_stamp_ssifrdr;
 
     var out = [2]u32{ 0, 0 };

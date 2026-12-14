@@ -7,6 +7,7 @@ const std = @import("std");
 const c = @import("c");
 const board = @import("ra8_board_ek_ra8d2");
 const ra8_core = @import("ra8_core");
+const soc = @import("soc_ra8");
 
 fn resetState() void {
     c.ra8_fake_mmap_reset();
@@ -37,12 +38,12 @@ test "ethernet ESWM bring-up propagates both MSTP failures" {
     var hz: u32 = 0;
     resetState();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_init());
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_nth_wait(&c.ra8_mstp().*.MSTPCRC, 0));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_nth_wait(&soc.mstp.ra8_mstp().*.MSTPCRC, 0));
     try std.testing.expectEqual(c.k_ra8_err_hw_timeout, board.internal.ethEswmBringUp(&hz));
 
     resetState();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_init());
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_nth_wait(&c.ra8_mstp().*.MSTPCRC, 1));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_nth_wait(&soc.mstp.ra8_mstp().*.MSTPCRC, 1));
     try std.testing.expectEqual(c.k_ra8_err_hw_timeout, board.internal.ethEswmBringUp(&hz));
 
     resetState();
@@ -54,12 +55,12 @@ test "ethernet ESWM bring-up propagates both MSTP failures" {
 test "ethernet ETHA init and mode failures propagate" {
     resetState();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_init());
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&c.ra8_mstp().*.MSTPCRC));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&soc.mstp.ra8_mstp().*.MSTPCRC));
     try std.testing.expectEqual(c.k_ra8_err_hw_timeout, board.internal.ethEthaToConfig());
 
     resetState();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_init());
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&c.ra8_etha(1).*.EAMS));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&soc.etha.ra8_etha(1).*.EAMS));
     try std.testing.expectEqual(c.k_ra8_err_hw_timeout, board.internal.ethEthaToConfig());
 
     resetState();

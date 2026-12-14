@@ -5,13 +5,14 @@
 
 const std = @import("std");
 const c = @import("c");
+const soc = @import("soc_ra8");
 
 const k_ssie_cfg_tx_threshold: u8 = 7;
 const k_ssie_cfg_tx_threshold2: u8 = 0x40;
 const k_ssie_cfg_rx_threshold: u8 = 0x40;
 
-fn ssieRegs(ch: u8) *volatile c.r_ssie_regs_t {
-    return @ptrCast(c.ra8_ssie(ch));
+fn ssieRegs(ch: u8) *volatile soc.ssie.r_ssie_regs_t {
+    return @ptrCast(soc.ssie.ra8_ssie(ch).?);
 }
 
 fn prep() void {
@@ -46,33 +47,33 @@ test "ssie init happy (controller I2S)" {
     const cfg = makeControllerI2sCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ssie_init(c.k_ra8_ssie_test_ch0, &cfg));
 
-    const reg_ptr = c.ra8_ssie(c.k_ra8_ssie_test_ch0);
+    const reg_ptr = soc.ssie.ra8_ssie(c.k_ra8_ssie_test_ch0);
     try std.testing.expect(reg_ptr != null);
-    const reg: *volatile c.r_ssie_regs_t = @ptrCast(reg_ptr);
+    const reg: *volatile soc.ssie.r_ssie_regs_t = @ptrCast(reg_ptr);
 
-    try std.testing.expect((reg.SSICR & @as(u32, c.k_ra8_ssie_mask_mst)) != 0);
+    try std.testing.expect((reg.SSICR & @as(u32, soc.ssie.k_ra8_ssie_mask_mst)) != 0);
     try std.testing.expectEqual(
-        @as(u32, c.k_ra8_ssie_bclk_div_4) << @intCast(c.k_ra8_ssie_bit_ckdv0),
-        reg.SSICR & @as(u32, c.k_ra8_ssie_mask_ckdv),
+        @as(u32, c.k_ra8_ssie_bclk_div_4) << @intCast(soc.ssie.k_ra8_ssie_bit_ckdv0),
+        reg.SSICR & @as(u32, soc.ssie.k_ra8_ssie_mask_ckdv),
     );
     try std.testing.expectEqual(
-        @as(u32, c.k_ra8_ssie_swl_32) << @intCast(c.k_ra8_ssie_bit_swl0),
-        reg.SSICR & @as(u32, c.k_ra8_ssie_mask_swl),
+        @as(u32, c.k_ra8_ssie_swl_32) << @intCast(soc.ssie.k_ra8_ssie_bit_swl0),
+        reg.SSICR & @as(u32, soc.ssie.k_ra8_ssie_mask_swl),
     );
     try std.testing.expectEqual(
-        @as(u32, c.k_ra8_ssie_dwl_16) << @intCast(c.k_ra8_ssie_bit_dwl0),
-        reg.SSICR & @as(u32, c.k_ra8_ssie_mask_dwl),
+        @as(u32, c.k_ra8_ssie_dwl_16) << @intCast(soc.ssie.k_ra8_ssie_bit_dwl0),
+        reg.SSICR & @as(u32, soc.ssie.k_ra8_ssie_mask_dwl),
     );
 
-    try std.testing.expectEqual(@as(u32, 0), reg.SSICR & @as(u32, c.k_ra8_ssie_mask_ren_ten));
-    try std.testing.expectEqual(@as(u32, 0), reg.SSIOFR & @as(u32, c.k_ra8_ssie_mask_omod));
+    try std.testing.expectEqual(@as(u32, 0), reg.SSICR & @as(u32, soc.ssie.k_ra8_ssie_mask_ren_ten));
+    try std.testing.expectEqual(@as(u32, 0), reg.SSIOFR & @as(u32, soc.ssie.k_ra8_ssie_mask_omod));
 }
 
 test "ssie init propagates MSTP timeout" {
     prep();
     c.ra8_fake_mmio_reset();
     const cfg = makeControllerI2sCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&c.ra8_mstp().*.MSTPCRC));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&soc.mstp.ra8_mstp().*.MSTPCRC));
     try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.ra8_ssie_init(c.k_ra8_ssie_test_ch0, &cfg));
 
     prep();
@@ -93,15 +94,15 @@ test "ssie init peripheral TDM-4 24-bit" {
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ssie_init(c.k_ra8_ssie_test_ch1, &cfg));
 
-    const reg_ptr = c.ra8_ssie(c.k_ra8_ssie_test_ch1);
+    const reg_ptr = soc.ssie.ra8_ssie(c.k_ra8_ssie_test_ch1);
     try std.testing.expect(reg_ptr != null);
-    const reg: *volatile c.r_ssie_regs_t = @ptrCast(reg_ptr);
-    try std.testing.expectEqual(@as(u32, 0), reg.SSICR & @as(u32, c.k_ra8_ssie_mask_mst));
-    try std.testing.expect((reg.SSICR & @as(u32, c.k_ra8_ssie_mask_cks)) != 0);
-    try std.testing.expectEqual(@as(u32, c.k_ra8_ssie_omod_tdm), reg.SSIOFR & @as(u32, c.k_ra8_ssie_mask_omod));
+    const reg: *volatile soc.ssie.r_ssie_regs_t = @ptrCast(reg_ptr);
+    try std.testing.expectEqual(@as(u32, 0), reg.SSICR & @as(u32, soc.ssie.k_ra8_ssie_mask_mst));
+    try std.testing.expect((reg.SSICR & @as(u32, soc.ssie.k_ra8_ssie_mask_cks)) != 0);
+    try std.testing.expectEqual(@as(u32, soc.ssie.k_ra8_ssie_omod_tdm), reg.SSIOFR & @as(u32, soc.ssie.k_ra8_ssie_mask_omod));
     try std.testing.expectEqual(
-        @as(u32, c.k_ra8_ssie_frm_alt1) << @intCast(c.k_ra8_ssie_bit_frm0),
-        reg.SSICR & @as(u32, c.k_ra8_ssie_mask_frm),
+        @as(u32, soc.ssie.k_ra8_ssie_frm_alt1) << @intCast(soc.ssie.k_ra8_ssie_bit_frm0),
+        reg.SSICR & @as(u32, soc.ssie.k_ra8_ssie_mask_frm),
     );
 }
 
@@ -113,13 +114,13 @@ test "ssie init covers all seven formats" {
         expect_pdta: bool,
     };
     const cases = [_]Case{
-        .{ .fmt = c.k_ra8_ssie_format_i2s, .omod = c.k_ra8_ssie_omod_i2s, .frm = c.k_ra8_ssie_frm_default, .expect_pdta = false },
-        .{ .fmt = c.k_ra8_ssie_format_left_just, .omod = c.k_ra8_ssie_omod_i2s, .frm = c.k_ra8_ssie_frm_default, .expect_pdta = false },
-        .{ .fmt = c.k_ra8_ssie_format_right_just, .omod = c.k_ra8_ssie_omod_i2s, .frm = c.k_ra8_ssie_frm_default, .expect_pdta = true },
-        .{ .fmt = c.k_ra8_ssie_format_monaural, .omod = c.k_ra8_ssie_omod_monaural, .frm = c.k_ra8_ssie_frm_default, .expect_pdta = false },
-        .{ .fmt = c.k_ra8_ssie_format_tdm_4, .omod = c.k_ra8_ssie_omod_tdm, .frm = c.k_ra8_ssie_frm_alt1, .expect_pdta = false },
-        .{ .fmt = c.k_ra8_ssie_format_tdm_6, .omod = c.k_ra8_ssie_omod_tdm, .frm = c.k_ra8_ssie_frm_alt2, .expect_pdta = false },
-        .{ .fmt = c.k_ra8_ssie_format_tdm_8, .omod = c.k_ra8_ssie_omod_tdm, .frm = c.k_ra8_ssie_frm_alt3, .expect_pdta = false },
+        .{ .fmt = c.k_ra8_ssie_format_i2s, .omod = soc.ssie.k_ra8_ssie_omod_i2s, .frm = soc.ssie.k_ra8_ssie_frm_default, .expect_pdta = false },
+        .{ .fmt = c.k_ra8_ssie_format_left_just, .omod = soc.ssie.k_ra8_ssie_omod_i2s, .frm = soc.ssie.k_ra8_ssie_frm_default, .expect_pdta = false },
+        .{ .fmt = c.k_ra8_ssie_format_right_just, .omod = soc.ssie.k_ra8_ssie_omod_i2s, .frm = soc.ssie.k_ra8_ssie_frm_default, .expect_pdta = true },
+        .{ .fmt = c.k_ra8_ssie_format_monaural, .omod = soc.ssie.k_ra8_ssie_omod_monaural, .frm = soc.ssie.k_ra8_ssie_frm_default, .expect_pdta = false },
+        .{ .fmt = c.k_ra8_ssie_format_tdm_4, .omod = soc.ssie.k_ra8_ssie_omod_tdm, .frm = soc.ssie.k_ra8_ssie_frm_alt1, .expect_pdta = false },
+        .{ .fmt = c.k_ra8_ssie_format_tdm_6, .omod = soc.ssie.k_ra8_ssie_omod_tdm, .frm = soc.ssie.k_ra8_ssie_frm_alt2, .expect_pdta = false },
+        .{ .fmt = c.k_ra8_ssie_format_tdm_8, .omod = soc.ssie.k_ra8_ssie_omod_tdm, .frm = soc.ssie.k_ra8_ssie_frm_alt3, .expect_pdta = false },
     };
 
     for (cases) |tc| {
@@ -129,12 +130,12 @@ test "ssie init covers all seven formats" {
         try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ssie_init(c.k_ra8_ssie_test_ch0, &cfg));
 
         const reg = ssieRegs(c.k_ra8_ssie_test_ch0);
-        try std.testing.expectEqual(tc.omod, reg.SSIOFR & @as(u32, c.k_ra8_ssie_mask_omod));
+        try std.testing.expectEqual(tc.omod, reg.SSIOFR & @as(u32, soc.ssie.k_ra8_ssie_mask_omod));
         try std.testing.expectEqual(
-            tc.frm << @intCast(c.k_ra8_ssie_bit_frm0),
-            reg.SSICR & @as(u32, c.k_ra8_ssie_mask_frm),
+            tc.frm << @intCast(soc.ssie.k_ra8_ssie_bit_frm0),
+            reg.SSICR & @as(u32, soc.ssie.k_ra8_ssie_mask_frm),
         );
-        try std.testing.expectEqual(tc.expect_pdta, (reg.SSICR & @as(u32, c.k_ra8_ssie_mask_pdta)) != 0);
+        try std.testing.expectEqual(tc.expect_pdta, (reg.SSICR & @as(u32, soc.ssie.k_ra8_ssie_mask_pdta)) != 0);
     }
 }
 
@@ -163,8 +164,8 @@ test "ssie init walks all 13 CKDV values" {
 
         const reg = ssieRegs(c.k_ra8_ssie_test_ch0);
         try std.testing.expectEqual(
-            @as(u32, @intCast(div)) << @intCast(c.k_ra8_ssie_bit_ckdv0),
-            reg.SSICR & @as(u32, c.k_ra8_ssie_mask_ckdv),
+            @as(u32, @intCast(div)) << @intCast(soc.ssie.k_ra8_ssie_bit_ckdv0),
+            reg.SSICR & @as(u32, soc.ssie.k_ra8_ssie_mask_ckdv),
         );
     }
 }
@@ -200,12 +201,12 @@ test "ssie init covers every SWL+DWL combination" {
 
             const reg = ssieRegs(c.k_ra8_ssie_test_ch0);
             try std.testing.expectEqual(
-                @as(u32, @intCast(s)) << @intCast(c.k_ra8_ssie_bit_swl0),
-                reg.SSICR & @as(u32, c.k_ra8_ssie_mask_swl),
+                @as(u32, @intCast(s)) << @intCast(soc.ssie.k_ra8_ssie_bit_swl0),
+                reg.SSICR & @as(u32, soc.ssie.k_ra8_ssie_mask_swl),
             );
             try std.testing.expectEqual(
-                @as(u32, @intCast(d)) << @intCast(c.k_ra8_ssie_bit_dwl0),
-                reg.SSICR & @as(u32, c.k_ra8_ssie_mask_dwl),
+                @as(u32, @intCast(d)) << @intCast(soc.ssie.k_ra8_ssie_bit_dwl0),
+                reg.SSICR & @as(u32, soc.ssie.k_ra8_ssie_mask_dwl),
             );
         }
     }
@@ -225,14 +226,14 @@ test "ssie init exposes every polarity flag" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ssie_init(c.k_ra8_ssie_test_ch0, &cfg));
 
     const reg = ssieRegs(c.k_ra8_ssie_test_ch0);
-    try std.testing.expect((reg.SSICR & @as(u32, c.k_ra8_ssie_mask_del)) != 0);
-    try std.testing.expect((reg.SSICR & @as(u32, c.k_ra8_ssie_mask_bckp)) != 0);
-    try std.testing.expect((reg.SSICR & @as(u32, c.k_ra8_ssie_mask_lrckp)) != 0);
-    try std.testing.expect((reg.SSICR & @as(u32, c.k_ra8_ssie_mask_spdp)) != 0);
-    try std.testing.expect((reg.SSIFCR & @as(u32, c.k_ra8_ssie_mask_bsw)) != 0);
-    try std.testing.expect((reg.SSIFCR & @as(u32, c.k_ra8_ssie_mask_aucke)) != 0);
+    try std.testing.expect((reg.SSICR & @as(u32, soc.ssie.k_ra8_ssie_mask_del)) != 0);
+    try std.testing.expect((reg.SSICR & @as(u32, soc.ssie.k_ra8_ssie_mask_bckp)) != 0);
+    try std.testing.expect((reg.SSICR & @as(u32, soc.ssie.k_ra8_ssie_mask_lrckp)) != 0);
+    try std.testing.expect((reg.SSICR & @as(u32, soc.ssie.k_ra8_ssie_mask_spdp)) != 0);
+    try std.testing.expect((reg.SSIFCR & @as(u32, soc.ssie.k_ra8_ssie_mask_bsw)) != 0);
+    try std.testing.expect((reg.SSIFCR & @as(u32, soc.ssie.k_ra8_ssie_mask_aucke)) != 0);
 
-    try std.testing.expectEqual((@as(u32, 7) << @intCast(c.k_ra8_ssie_shift_tdes)) | 1, reg.SSISCR);
+    try std.testing.expectEqual((@as(u32, 7) << @intCast(soc.ssie.k_ra8_ssie_shift_tdes)) | 1, reg.SSISCR);
 }
 
 test "ssie init: LRCONT wins over BCKASTP when both requested" {
@@ -243,8 +244,8 @@ test "ssie init: LRCONT wins over BCKASTP when both requested" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ssie_init(c.k_ra8_ssie_test_ch0, &cfg));
 
     const reg = ssieRegs(c.k_ra8_ssie_test_ch0);
-    try std.testing.expect((reg.SSIOFR & @as(u32, c.k_ra8_ssie_mask_lrcont)) != 0);
-    try std.testing.expectEqual(@as(u32, 0), reg.SSIOFR & @as(u32, c.k_ra8_ssie_mask_bckastp));
+    try std.testing.expect((reg.SSIOFR & @as(u32, soc.ssie.k_ra8_ssie_mask_lrcont)) != 0);
+    try std.testing.expectEqual(@as(u32, 0), reg.SSIOFR & @as(u32, soc.ssie.k_ra8_ssie_mask_bckastp));
 }
 
 test "ssie init: BCKASTP alone is honoured" {
@@ -254,7 +255,7 @@ test "ssie init: BCKASTP alone is honoured" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ssie_init(c.k_ra8_ssie_test_ch0, &cfg));
 
     const reg = ssieRegs(c.k_ra8_ssie_test_ch0);
-    try std.testing.expect((reg.SSIOFR & @as(u32, c.k_ra8_ssie_mask_bckastp)) != 0);
+    try std.testing.expect((reg.SSIOFR & @as(u32, soc.ssie.k_ra8_ssie_mask_bckastp)) != 0);
 }
 
 test "ssie init null cfg" {
@@ -286,12 +287,12 @@ test "ssie deinit clears TEN/REN + AUCKE" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ssie_init(c.k_ra8_ssie_test_ch0, &cfg));
 
     const reg = ssieRegs(c.k_ra8_ssie_test_ch0);
-    reg.SSICR = reg.SSICR | @as(u32, c.k_ra8_ssie_mask_ren_ten);
-    reg.SSIFCR = reg.SSIFCR | @as(u32, c.k_ra8_ssie_mask_aucke);
+    reg.SSICR = reg.SSICR | @as(u32, soc.ssie.k_ra8_ssie_mask_ren_ten);
+    reg.SSIFCR = reg.SSIFCR | @as(u32, soc.ssie.k_ra8_ssie_mask_aucke);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ssie_deinit(c.k_ra8_ssie_test_ch0));
-    try std.testing.expectEqual(@as(u32, 0), reg.SSICR & @as(u32, c.k_ra8_ssie_mask_ren_ten));
-    try std.testing.expectEqual(@as(u32, 0), reg.SSIFCR & @as(u32, c.k_ra8_ssie_mask_aucke));
+    try std.testing.expectEqual(@as(u32, 0), reg.SSICR & @as(u32, soc.ssie.k_ra8_ssie_mask_ren_ten));
+    try std.testing.expectEqual(@as(u32, 0), reg.SSIFCR & @as(u32, soc.ssie.k_ra8_ssie_mask_aucke));
 
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_ssie_deinit(c.k_ra8_ssie_test_ch_bad));
 }
@@ -302,20 +303,20 @@ test "ssie start TX sets TEN + TIE + TUIEN" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ssie_init(c.k_ra8_ssie_test_ch0, &cfg));
 
     const reg = ssieRegs(c.k_ra8_ssie_test_ch0);
-    reg.SSISR = c.k_ra8_ssie_mask_iirq;
+    reg.SSISR = soc.ssie.k_ra8_ssie_mask_iirq;
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ssie_start(c.k_ra8_ssie_test_ch0, c.k_ra8_ssie_dir_tx));
-    try std.testing.expect((reg.SSICR & @as(u32, c.k_ra8_ssie_mask_ten)) != 0);
-    try std.testing.expectEqual(@as(u32, 0), reg.SSICR & @as(u32, c.k_ra8_ssie_mask_ren));
-    try std.testing.expect((reg.SSICR & (@as(u32, 1) << @intCast(c.k_ra8_ssie_bit_tuien))) != 0);
-    try std.testing.expect((reg.SSIFCR & @as(u32, c.k_ra8_ssie_mask_tie)) != 0);
-    try std.testing.expectEqual(@as(u32, 0), reg.SSIFCR & @as(u32, c.k_ra8_ssie_mask_rie));
+    try std.testing.expect((reg.SSICR & @as(u32, soc.ssie.k_ra8_ssie_mask_ten)) != 0);
+    try std.testing.expectEqual(@as(u32, 0), reg.SSICR & @as(u32, soc.ssie.k_ra8_ssie_mask_ren));
+    try std.testing.expect((reg.SSICR & (@as(u32, 1) << @intCast(soc.ssie.k_ra8_ssie_bit_tuien))) != 0);
+    try std.testing.expect((reg.SSIFCR & @as(u32, soc.ssie.k_ra8_ssie_mask_tie)) != 0);
+    try std.testing.expectEqual(@as(u32, 0), reg.SSIFCR & @as(u32, soc.ssie.k_ra8_ssie_mask_rie));
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ssie_stop(c.k_ra8_ssie_test_ch0));
-    try std.testing.expectEqual(@as(u32, 0), reg.SSICR & @as(u32, c.k_ra8_ssie_mask_ren_ten));
-    try std.testing.expectEqual(@as(u32, 0), reg.SSICR & @as(u32, c.k_ra8_ssie_mask_err_ien));
-    try std.testing.expect((reg.SSICR & @as(u32, c.k_ra8_ssie_mask_iien)) != 0);
-    try std.testing.expectEqual(@as(u32, 0), reg.SSIFCR & @as(u32, c.k_ra8_ssie_mask_rie_tie));
+    try std.testing.expectEqual(@as(u32, 0), reg.SSICR & @as(u32, soc.ssie.k_ra8_ssie_mask_ren_ten));
+    try std.testing.expectEqual(@as(u32, 0), reg.SSICR & @as(u32, soc.ssie.k_ra8_ssie_mask_err_ien));
+    try std.testing.expect((reg.SSICR & @as(u32, soc.ssie.k_ra8_ssie_mask_iien)) != 0);
+    try std.testing.expectEqual(@as(u32, 0), reg.SSIFCR & @as(u32, soc.ssie.k_ra8_ssie_mask_rie_tie));
 }
 
 test "ssie start refuses when SSIE not idle" {
@@ -327,8 +328,8 @@ test "ssie start refuses when SSIE not idle" {
     reg.SSISR = 0;
     try std.testing.expectEqual(c.k_ra8_err_busy, c.ra8_ssie_start(c.k_ra8_ssie_test_ch0, c.k_ra8_ssie_dir_rx));
 
-    reg.SSISR = c.k_ra8_ssie_mask_iirq;
-    reg.SSICR = reg.SSICR | @as(u32, c.k_ra8_ssie_mask_ten);
+    reg.SSISR = soc.ssie.k_ra8_ssie_mask_iirq;
+    reg.SSICR = reg.SSICR | @as(u32, soc.ssie.k_ra8_ssie_mask_ten);
     try std.testing.expectEqual(c.k_ra8_err_busy, c.ra8_ssie_start(c.k_ra8_ssie_test_ch0, c.k_ra8_ssie_dir_rx));
 }
 
@@ -338,7 +339,7 @@ test "ssie start is idempotent when already in mode" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ssie_init(c.k_ra8_ssie_test_ch0, &cfg));
 
     const reg = ssieRegs(c.k_ra8_ssie_test_ch0);
-    reg.SSISR = c.k_ra8_ssie_mask_iirq;
+    reg.SSISR = soc.ssie.k_ra8_ssie_mask_iirq;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ssie_start(c.k_ra8_ssie_test_ch0, c.k_ra8_ssie_dir_tx));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ssie_start(c.k_ra8_ssie_test_ch0, c.k_ra8_ssie_dir_tx));
 }
@@ -363,10 +364,10 @@ test "ssie start_recovery clears error flags + SSIRST" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ssie_init(c.k_ra8_ssie_test_ch0, &cfg));
 
     const reg = ssieRegs(c.k_ra8_ssie_test_ch0);
-    reg.SSISR = @as(u32, c.k_ra8_ssie_mask_err_all) | @as(u32, c.k_ra8_ssie_mask_iirq);
+    reg.SSISR = @as(u32, soc.ssie.k_ra8_ssie_mask_err_all) | @as(u32, soc.ssie.k_ra8_ssie_mask_iirq);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ssie_start_recovery(c.k_ra8_ssie_test_ch0));
-    try std.testing.expectEqual(@as(u32, 0), reg.SSISR & @as(u32, c.k_ra8_ssie_mask_err_all));
-    try std.testing.expectEqual(@as(u32, 0), reg.SSIFCR & @as(u32, c.k_ra8_ssie_mask_ssirst));
+    try std.testing.expectEqual(@as(u32, 0), reg.SSISR & @as(u32, soc.ssie.k_ra8_ssie_mask_err_all));
+    try std.testing.expectEqual(@as(u32, 0), reg.SSIFCR & @as(u32, soc.ssie.k_ra8_ssie_mask_ssirst));
 
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_ssie_start_recovery(c.k_ra8_ssie_test_ch_bad));
 }
@@ -378,9 +379,9 @@ test "ssie mute toggles SSICR.MUEN" {
 
     const reg = ssieRegs(c.k_ra8_ssie_test_ch0);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ssie_mute(c.k_ra8_ssie_test_ch0, true));
-    try std.testing.expect((reg.SSICR & @as(u32, c.k_ra8_ssie_mask_muen)) != 0);
+    try std.testing.expect((reg.SSICR & @as(u32, soc.ssie.k_ra8_ssie_mask_muen)) != 0);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ssie_mute(c.k_ra8_ssie_test_ch0, false));
-    try std.testing.expectEqual(@as(u32, 0), reg.SSICR & @as(u32, c.k_ra8_ssie_mask_muen));
+    try std.testing.expectEqual(@as(u32, 0), reg.SSICR & @as(u32, soc.ssie.k_ra8_ssie_mask_muen));
 
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_ssie_mute(c.k_ra8_ssie_test_ch_bad, true));
 }
@@ -392,7 +393,7 @@ test "ssie set_thresholds writes SSISCR" {
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ssie_set_thresholds(c.k_ra8_ssie_test_ch0, 0x10, 0x05));
     const reg = ssieRegs(c.k_ra8_ssie_test_ch0);
-    try std.testing.expectEqual((@as(u32, 0x10) << @intCast(c.k_ra8_ssie_shift_tdes)) | 0x05, reg.SSISCR);
+    try std.testing.expectEqual((@as(u32, 0x10) << @intCast(soc.ssie.k_ra8_ssie_shift_tdes)) | 0x05, reg.SSISCR);
 
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
@@ -415,7 +416,7 @@ test "ssie reset wait timeouts" {
     prep();
     c.ra8_fake_mmio_reset();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ssie_init(c.k_ra8_ssie_test_ch0, &cfg));
-    reg.SSISR = c.k_ra8_ssie_mask_iirq;
+    reg.SSISR = soc.ssie.k_ra8_ssie_mask_iirq;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&reg.SSIFCR));
     try std.testing.expectEqual(
         c.k_ra8_err_hw_timeout,

@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const soc = @import("soc_ra8");
 
 const k_mfwd_probe_sts_a: u32 = 0xABCD;
 const k_mfwd_probe_sts_b: u32 = 0xDEAD;
@@ -39,7 +40,7 @@ test "mfwd deinit" {
 
 test "mfwd status read + clear" {
     prep();
-    c.ra8_mfwd().*.MFWD_STS = k_mfwd_probe_sts_wide;
+    soc.ether.ra8_mfwd().*.MFWD_STS = k_mfwd_probe_sts_wide;
     var mask: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_mfwd_get_status(&mask));
     try std.testing.expectEqual(@as(u32, 0xFEEDFACE), mask);
@@ -53,13 +54,13 @@ test "mfwd attach + dispatch" {
         c.k_ra8_ok,
         c.ra8_eth_mfwd_attach_handler(stubMfwdCb, @ptrFromInt(0xA0)),
     );
-    c.ra8_mfwd().*.MFWD_STS = k_mfwd_probe_sts_a;
+    soc.ether.ra8_mfwd().*.MFWD_STS = k_mfwd_probe_sts_a;
     c.ra8_eth_mfwd_dispatch();
     try std.testing.expectEqual(@as(u32, 1), s_mfwd_cb_count);
     try std.testing.expectEqual(@as(u32, 0xABCD), s_mfwd_cb_last_mask);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_mfwd_attach_handler(null, null));
-    c.ra8_mfwd().*.MFWD_STS = k_mfwd_probe_sts_b;
+    soc.ether.ra8_mfwd().*.MFWD_STS = k_mfwd_probe_sts_b;
     c.ra8_eth_mfwd_dispatch();
     try std.testing.expectEqual(@as(u32, 1), s_mfwd_cb_count);
 }

@@ -5,14 +5,15 @@
 
 const std = @import("std");
 const c = @import("c");
+const soc = @import("soc_ra8");
 
 const k_doc_wt_lower: u16 = 0x1000;
 const k_doc_wt_upper: u16 = 0x2000;
 const k_doc_wt_mid: u16 = 0x1800;
 const k_doc_wt_bad_polarity: u8 = 2;
 
-fn docRegs() *volatile c.r_doc_regs_t {
-    return @ptrCast(c.ra8_doc());
+fn docRegs() *volatile soc.doc.r_doc_regs_t {
+    return @ptrCast(soc.doc.ra8_doc());
 }
 
 fn prepWindow() void {
@@ -34,7 +35,7 @@ test "doc set_window inside -> DOCR/DODSR0/DODSR1" {
     const dodsr1: *volatile u16 = @ptrCast(&reg.DODSR1);
     try std.testing.expectEqual(k_doc_wt_lower, dodsr0.*);
     try std.testing.expectEqual(k_doc_wt_upper, dodsr1.*);
-    try std.testing.expectEqual(@as(u8, 0), reg.DOSR & @as(u8, c.k_ra8_doc_mask_dopcf));
+    try std.testing.expectEqual(@as(u8, 0), reg.DOSR & @as(u8, soc.doc.k_ra8_doc_mask_dopcf));
 }
 
 test "doc set_window outside -> DOCR DCSEL=101b" {
@@ -58,14 +59,14 @@ test "doc window_compare: staged DOPCF set -> flag true + trace" {
     );
 
     const reg = docRegs();
-    reg.DOSR = @as(u8, c.k_ra8_doc_mask_dopcf);
+    reg.DOSR = @as(u8, soc.doc.k_ra8_doc_mask_dopcf);
 
     var flag: bool = false;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_doc_window_compare(k_doc_wt_mid, &flag));
     try std.testing.expect(flag);
     const dodir: *volatile u16 = @ptrCast(&reg.DODIR);
     try std.testing.expectEqual(k_doc_wt_mid, dodir.*);
-    try std.testing.expectEqual(@as(u8, c.k_ra8_doc_mask_dopcfcl), reg.DOSCR);
+    try std.testing.expectEqual(@as(u8, soc.doc.k_ra8_doc_mask_dopcfcl), reg.DOSCR);
 }
 
 test "doc window_compare: DOSR clear -> flag false" {
@@ -93,7 +94,7 @@ test "doc window_compare: each call re-reads DOSR" {
     );
 
     const reg = docRegs();
-    reg.DOSR = @as(u8, c.k_ra8_doc_mask_dopcf);
+    reg.DOSR = @as(u8, soc.doc.k_ra8_doc_mask_dopcf);
     var flag: bool = false;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_doc_window_compare(k_doc_wt_mid, &flag));
     try std.testing.expect(flag);
@@ -140,7 +141,7 @@ test "doc window_compare null out_flag -> k_ra8_err_null_ptr" {
 test "doc window_compare OMS!=0 -> k_ra8_err_invalid_state" {
     prepWindow();
     const reg = docRegs();
-    reg.DOCR = @as(u8, c.k_ra8_doc_mode_add);
+    reg.DOCR = @as(u8, soc.doc.k_ra8_doc_mode_add);
 
     var flag: bool = false;
     try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_doc_window_compare(k_doc_wt_mid, &flag));

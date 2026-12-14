@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const soc = @import("soc_ra8");
 
 const k_etha_mcdc_lit_xaa: u8 = 0xAA;
 const k_etha_mcdc_lit_xbb: u8 = 0xBB;
@@ -24,7 +25,7 @@ fn prep() void {
     _ = c.ra8_mstp_init();
 }
 
-fn makeCfg(mode: c.ra8_etha_opc_t) c.ra8_etha_config_t {
+fn makeCfg(mode: soc.etha.ra8_etha_opc_t) c.ra8_etha_config_t {
     return .{
         .initial_mode = mode,
         .eaeie0_mask = 0,
@@ -35,172 +36,172 @@ fn makeCfg(mode: c.ra8_etha_opc_t) c.ra8_etha_config_t {
 
 test "etha clear_status MC/DC: !port_ok || !block_ok" {
     prep();
-    const cfg = makeCfg(c.k_ra8_etha_opc_operation);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_etha_init(c.k_ra8_etha_port_0, &cfg));
+    const cfg = makeCfg(soc.etha.k_ra8_etha_opc_operation);
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_etha_init(soc.etha.k_ra8_etha_port_0, &cfg));
 
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_etha_clear_status(c.k_ra8_etha_port_count, c.k_ra8_etha_irq_class_0, 0),
+        c.ra8_etha_clear_status(soc.etha.k_ra8_etha_port_count, soc.etha.k_ra8_etha_irq_class_0, 0),
     );
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_etha_clear_status(c.k_ra8_etha_port_0, c.k_ra8_etha_irq_class_0, 0),
+        c.ra8_etha_clear_status(soc.etha.k_ra8_etha_port_0, soc.etha.k_ra8_etha_irq_class_0, 0),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_etha_clear_status(c.k_ra8_etha_port_0, c.k_ra8_etha_irq_class_count, 0),
+        c.ra8_etha_clear_status(soc.etha.k_ra8_etha_port_0, soc.etha.k_ra8_etha_irq_class_count, 0),
     );
 }
 
 test "etha set_mode MC/DC: !port_ok || mode > mask" {
     prep();
-    const cfg = makeCfg(c.k_ra8_etha_opc_config);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_etha_init(c.k_ra8_etha_port_0, &cfg));
+    const cfg = makeCfg(soc.etha.k_ra8_etha_opc_config);
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_etha_init(soc.etha.k_ra8_etha_port_0, &cfg));
 
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_etha_set_mode(c.k_ra8_etha_port_count, c.k_ra8_etha_opc_config),
+        c.ra8_etha_set_mode(soc.etha.k_ra8_etha_port_count, soc.etha.k_ra8_etha_opc_config),
     );
 
-    c.ra8_etha(c.k_ra8_etha_port_0).*.EAMS = c.k_ra8_etha_ops_config;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_etha_set_mode(c.k_ra8_etha_port_0, c.k_ra8_etha_opc_config));
+    soc.etha.ra8_etha(soc.etha.k_ra8_etha_port_0).*.EAMS = soc.etha.k_ra8_etha_ops_config;
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_etha_set_mode(soc.etha.k_ra8_etha_port_0, soc.etha.k_ra8_etha_opc_config));
 
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_etha_set_mode(c.k_ra8_etha_port_0, c.k_ra8_etha_mask_opc + 1),
+        c.ra8_etha_set_mode(soc.etha.k_ra8_etha_port_0, soc.etha.k_ra8_etha_mask_opc + 1),
     );
 }
 
 test "etha enable_irq MC/DC: !port_ok || !block_ok" {
     prep();
-    const cfg = makeCfg(c.k_ra8_etha_opc_config);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_etha_init(c.k_ra8_etha_port_0, &cfg));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_etha_enable_irq(c.k_ra8_etha_port_0, c.k_ra8_etha_irq_class_0, 0xFF));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_etha_enable_irq(99, c.k_ra8_etha_irq_class_0, 0xFF));
+    const cfg = makeCfg(soc.etha.k_ra8_etha_opc_config);
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_etha_init(soc.etha.k_ra8_etha_port_0, &cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_etha_enable_irq(soc.etha.k_ra8_etha_port_0, soc.etha.k_ra8_etha_irq_class_0, 0xFF));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_etha_enable_irq(99, soc.etha.k_ra8_etha_irq_class_0, 0xFF));
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_etha_enable_irq(c.k_ra8_etha_port_0, c.k_ra8_etha_irq_class_count, 0xFF),
+        c.ra8_etha_enable_irq(soc.etha.k_ra8_etha_port_0, soc.etha.k_ra8_etha_irq_class_count, 0xFF),
     );
 }
 
 test "etha disable_irq MC/DC: !port_ok || !block_ok" {
     prep();
-    const cfg = makeCfg(c.k_ra8_etha_opc_config);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_etha_init(c.k_ra8_etha_port_0, &cfg));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_etha_disable_irq(c.k_ra8_etha_port_0, c.k_ra8_etha_irq_class_0, 0xFF));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_etha_disable_irq(99, c.k_ra8_etha_irq_class_0, 0xFF));
+    const cfg = makeCfg(soc.etha.k_ra8_etha_opc_config);
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_etha_init(soc.etha.k_ra8_etha_port_0, &cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_etha_disable_irq(soc.etha.k_ra8_etha_port_0, soc.etha.k_ra8_etha_irq_class_0, 0xFF));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_etha_disable_irq(99, soc.etha.k_ra8_etha_irq_class_0, 0xFF));
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_etha_disable_irq(c.k_ra8_etha_port_0, c.k_ra8_etha_irq_class_count, 0xFF),
+        c.ra8_etha_disable_irq(soc.etha.k_ra8_etha_port_0, soc.etha.k_ra8_etha_irq_class_count, 0xFF),
     );
 }
 
 test "etha set_queue_arb MC/DC: !port_ok || !tc_ok || arb>mask" {
     prep();
-    const cfg = makeCfg(c.k_ra8_etha_opc_config);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_etha_init(c.k_ra8_etha_port_0, &cfg));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_etha_set_queue_arb(c.k_ra8_etha_port_0, 0, 1));
+    const cfg = makeCfg(soc.etha.k_ra8_etha_opc_config);
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_etha_init(soc.etha.k_ra8_etha_port_0, &cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_etha_set_queue_arb(soc.etha.k_ra8_etha_port_0, 0, 1));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_etha_set_queue_arb(99, 0, 1));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_etha_set_queue_arb(c.k_ra8_etha_port_0, c.k_ra8_etha_tc_count, 1));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_etha_set_queue_arb(c.k_ra8_etha_port_0, 0, 0xFF));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_etha_set_queue_arb(soc.etha.k_ra8_etha_port_0, soc.etha.k_ra8_etha_tc_count, 1));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_etha_set_queue_arb(soc.etha.k_ra8_etha_port_0, 0, 0xFF));
 }
 
 test "etha set_queue_depth MC/DC: !port_ok || !tc_ok || depth>mask" {
     prep();
-    const cfg = makeCfg(c.k_ra8_etha_opc_config);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_etha_init(c.k_ra8_etha_port_0, &cfg));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_etha_set_queue_depth(c.k_ra8_etha_port_0, 0, 16));
+    const cfg = makeCfg(soc.etha.k_ra8_etha_opc_config);
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_etha_init(soc.etha.k_ra8_etha_port_0, &cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_etha_set_queue_depth(soc.etha.k_ra8_etha_port_0, 0, 16));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_etha_set_queue_depth(99, 0, 16));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_etha_set_queue_depth(c.k_ra8_etha_port_0, c.k_ra8_etha_tc_count, 16));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_etha_set_queue_depth(c.k_ra8_etha_port_0, 0, 0x800));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_etha_set_queue_depth(soc.etha.k_ra8_etha_port_0, soc.etha.k_ra8_etha_tc_count, 16));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_etha_set_queue_depth(soc.etha.k_ra8_etha_port_0, 0, 0x800));
 }
 
 test "etha descriptor_ring_init MC/DC: 6-cond AND args_ok" {
     prep();
-    const cfg = makeCfg(c.k_ra8_etha_opc_config);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_etha_init(c.k_ra8_etha_port_0, &cfg));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_etha_descriptor_ring_init(c.k_ra8_etha_port_0, 4, 4, 1500));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_etha_descriptor_ring_init(c.k_ra8_etha_port_0, 0, 4, 1500));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_etha_descriptor_ring_init(c.k_ra8_etha_port_0, 4097, 4, 1500));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_etha_descriptor_ring_init(c.k_ra8_etha_port_0, 4, 0, 1500));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_etha_descriptor_ring_init(c.k_ra8_etha_port_0, 4, 4097, 1500));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_etha_descriptor_ring_init(c.k_ra8_etha_port_0, 4, 4, 1));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_etha_descriptor_ring_init(c.k_ra8_etha_port_0, 4, 4, 16384));
+    const cfg = makeCfg(soc.etha.k_ra8_etha_opc_config);
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_etha_init(soc.etha.k_ra8_etha_port_0, &cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_etha_descriptor_ring_init(soc.etha.k_ra8_etha_port_0, 4, 4, 1500));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_etha_descriptor_ring_init(soc.etha.k_ra8_etha_port_0, 0, 4, 1500));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_etha_descriptor_ring_init(soc.etha.k_ra8_etha_port_0, 4097, 4, 1500));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_etha_descriptor_ring_init(soc.etha.k_ra8_etha_port_0, 4, 0, 1500));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_etha_descriptor_ring_init(soc.etha.k_ra8_etha_port_0, 4, 4097, 1500));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_etha_descriptor_ring_init(soc.etha.k_ra8_etha_port_0, 4, 4, 1));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_etha_descriptor_ring_init(soc.etha.k_ra8_etha_port_0, 4, 4, 16384));
 }
 
 test "etha set_vlan_tag MC/DC: 6-cond OR field range" {
     prep();
-    const cfg = makeCfg(c.k_ra8_etha_opc_config);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_etha_init(c.k_ra8_etha_port_0, &cfg));
+    const cfg = makeCfg(soc.etha.k_ra8_etha_opc_config);
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_etha_init(soc.etha.k_ra8_etha_port_0, &cfg));
     const ok_c: c.ra8_etha_vlan_tag_t = .{ .vid = 100, .pcp = 5, .dei = 1 };
     const ok_s: c.ra8_etha_vlan_tag_t = .{ .vid = 200, .pcp = 3, .dei = 0 };
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_etha_set_vlan_tag(c.k_ra8_etha_port_0, &ok_c, &ok_s));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_etha_set_vlan_tag(soc.etha.k_ra8_etha_port_0, &ok_c, &ok_s));
 
     const v2: c.ra8_etha_vlan_tag_t = .{ .vid = 0x1000, .pcp = 0, .dei = 0 };
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_etha_set_vlan_tag(c.k_ra8_etha_port_0, &v2, &ok_s));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_etha_set_vlan_tag(c.k_ra8_etha_port_0, &ok_c, &v2));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_etha_set_vlan_tag(soc.etha.k_ra8_etha_port_0, &v2, &ok_s));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_etha_set_vlan_tag(soc.etha.k_ra8_etha_port_0, &ok_c, &v2));
 
     const v4: c.ra8_etha_vlan_tag_t = .{ .vid = 0, .pcp = 8, .dei = 0 };
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_etha_set_vlan_tag(c.k_ra8_etha_port_0, &v4, &ok_s));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_etha_set_vlan_tag(c.k_ra8_etha_port_0, &ok_c, &v4));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_etha_set_vlan_tag(soc.etha.k_ra8_etha_port_0, &v4, &ok_s));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_etha_set_vlan_tag(soc.etha.k_ra8_etha_port_0, &ok_c, &v4));
 
     const v6: c.ra8_etha_vlan_tag_t = .{ .vid = 0, .pcp = 0, .dei = 2 };
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_etha_set_vlan_tag(c.k_ra8_etha_port_0, &v6, &ok_s));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_etha_set_vlan_tag(c.k_ra8_etha_port_0, &ok_c, &v6));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_etha_set_vlan_tag(soc.etha.k_ra8_etha_port_0, &v6, &ok_s));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_etha_set_vlan_tag(soc.etha.k_ra8_etha_port_0, &ok_c, &v6));
 }
 
 test "etha get_queue_level MC/DC: !port_ok || !tc_ok" {
     prep();
-    const cfg = makeCfg(c.k_ra8_etha_opc_config);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_etha_init(c.k_ra8_etha_port_0, &cfg));
+    const cfg = makeCfg(soc.etha.k_ra8_etha_opc_config);
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_etha_init(soc.etha.k_ra8_etha_port_0, &cfg));
     var cur: u16 = 0;
     var pk: u16 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_etha_get_queue_level(c.k_ra8_etha_port_0, 0, &cur, &pk));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_etha_get_queue_level(soc.etha.k_ra8_etha_port_0, 0, &cur, &pk));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_etha_get_queue_level(99, 0, &cur, &pk));
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_etha_get_queue_level(c.k_ra8_etha_port_0, c.k_ra8_etha_tc_count, &cur, &pk),
+        c.ra8_etha_get_queue_level(soc.etha.k_ra8_etha_port_0, soc.etha.k_ra8_etha_tc_count, &cur, &pk),
     );
 }
 
 test "etha set_max_frame_size MC/DC: !port_ok || !tc_ok" {
     prep();
-    const cfg = makeCfg(c.k_ra8_etha_opc_config);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_etha_init(c.k_ra8_etha_port_0, &cfg));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_etha_set_max_frame_size(c.k_ra8_etha_port_0, 0, 1500));
+    const cfg = makeCfg(soc.etha.k_ra8_etha_opc_config);
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_etha_init(soc.etha.k_ra8_etha_port_0, &cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_etha_set_max_frame_size(soc.etha.k_ra8_etha_port_0, 0, 1500));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_etha_set_max_frame_size(99, 0, 1500));
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_etha_set_max_frame_size(c.k_ra8_etha_port_0, c.k_ra8_etha_tc_count, 1500),
+        c.ra8_etha_set_max_frame_size(soc.etha.k_ra8_etha_port_0, soc.etha.k_ra8_etha_tc_count, 1500),
     );
 }
 
 test "etha configure_cut_through + cbs MC/DC" {
     prep();
-    const cfg = makeCfg(c.k_ra8_etha_opc_config);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_etha_init(c.k_ra8_etha_port_0, &cfg));
+    const cfg = makeCfg(soc.etha.k_ra8_etha_opc_config);
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_etha_init(soc.etha.k_ra8_etha_port_0, &cfg));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_etha_configure_cut_through(c.k_ra8_etha_port_0, 16, 1));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_etha_configure_cut_through(soc.etha.k_ra8_etha_port_0, 16, 1));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_etha_configure_cut_through(99, 16, 1));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_etha_configure_cut_through(c.k_ra8_etha_port_0, 16, 0x80));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_etha_configure_cut_through(soc.etha.k_ra8_etha_port_0, 16, 0x80));
 
     const ok_cbs: c.ra8_etha_cbs_param_t = .{ .increment = 100, .upper_lim = 1000 };
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_etha_configure_cbs(c.k_ra8_etha_port_0, 0, 1, &ok_cbs));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_etha_configure_cbs(soc.etha.k_ra8_etha_port_0, 0, 1, &ok_cbs));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_etha_configure_cbs(99, 0, 1, &ok_cbs));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_etha_configure_cbs(c.k_ra8_etha_port_0, c.k_ra8_etha_tc_count, 1, &ok_cbs));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_etha_configure_cbs(soc.etha.k_ra8_etha_port_0, soc.etha.k_ra8_etha_tc_count, 1, &ok_cbs));
     const bad_inc: c.ra8_etha_cbs_param_t = .{ .increment = 0x100000, .upper_lim = 1 };
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_etha_configure_cbs(c.k_ra8_etha_port_0, 0, 1, &bad_inc));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_etha_configure_cbs(soc.etha.k_ra8_etha_port_0, 0, 1, &bad_inc));
     const bad_ul: c.ra8_etha_cbs_param_t = .{ .increment = 1, .upper_lim = 0x80000000 };
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_etha_configure_cbs(c.k_ra8_etha_port_0, 0, 1, &bad_ul));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_etha_configure_cbs(soc.etha.k_ra8_etha_port_0, 0, 1, &bad_ul));
 
     var en: u8 = 0;
     var gop: u8 = 0;
     var oprm = std.mem.zeroes(c.ra8_etha_cbs_param_t);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_etha_get_cbs_state(c.k_ra8_etha_port_0, 0, &en, &gop, &oprm));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_etha_get_cbs_state(soc.etha.k_ra8_etha_port_0, 0, &en, &gop, &oprm));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_etha_get_cbs_state(99, 0, &en, &gop, &oprm));
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_etha_get_cbs_state(c.k_ra8_etha_port_0, c.k_ra8_etha_tc_count, &en, &gop, &oprm),
+        c.ra8_etha_get_cbs_state(soc.etha.k_ra8_etha_port_0, soc.etha.k_ra8_etha_tc_count, &en, &gop, &oprm),
     );
 }
 

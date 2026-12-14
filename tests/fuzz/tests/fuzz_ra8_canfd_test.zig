@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const soc = @import("soc_ra8");
 const fuzz_common = @import("fuzz_common.zig");
 
 const max_input: usize = 1024;
@@ -23,16 +24,16 @@ fn fuzzOne(data: []const u8) void {
     const fdsts_word = std.mem.readInt(u32, data[8..12], .little);
     const payload = data[header_bytes..];
 
-    const reg = c.ra8_canfd(channel) orelse return;
+    const reg = soc.canfd.ra8_canfd(channel) orelse return;
     reg.*.CFDRF[0].ID = id_word;
     reg.*.CFDRF[0].PTR = ptr_word;
     reg.*.CFDRF[0].FDSTS = fdsts_word;
 
-    const copy_len = @min(payload.len, c.k_ra8_canfd_data_bytes_max);
+    const copy_len = @min(payload.len, soc.canfd.k_ra8_canfd_data_bytes_max);
     for (payload[0..copy_len], 0..) |b, idx| {
         reg.*.CFDRF[0].DF[idx] = b;
     }
-    reg.*.CFDRFSTS[0] &= ~@as(u32, c.k_ra8_rfsts_bit_empty);
+    reg.*.CFDRFSTS[0] &= ~@as(u32, soc.canfd.k_ra8_rfsts_bit_empty);
 
     var out: c.ra8_canfd_frame_t = .{};
     _ = c.ra8_canfd_receive(channel, &out);

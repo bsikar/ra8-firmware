@@ -98,7 +98,6 @@ const fuzz_specs = [_]FuzzTestSpec{
         \\#include <stdint.h>
         \\#include <stdbool.h>
         \\#include "ra8_canfd.h"
-        \\#include "ra8_canfd_regs.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
         \\
@@ -264,6 +263,7 @@ pub fn wireFuzzSuites(b: *std.Build, ctx: special_tests.SpecialContext) usize {
     if (!wanted_any) return 0;
 
     const translate_c_dep = b.dependency("translate_c", .{});
+    const soc_ra8_mod = b.dependency("soc_ra8", .{}).module("soc_ra8");
     var count: usize = 0;
 
     for (fuzz_specs) |spec| {
@@ -279,6 +279,7 @@ pub fn wireFuzzSuites(b: *std.Build, ctx: special_tests.SpecialContext) usize {
             .sanitize_c = .off,
         });
         test_mod.addImport("c", c_mod);
+        test_mod.addImport("soc_ra8", soc_ra8_mod);
         if (std.mem.eql(u8, spec.name, "fuzz_ra8_stbtt")) {
             test_mod.addAnonymousImport("crash_glyf_oob", .{
                 .root_source_file = b.path("fuzz/corpus/fuzz_ra8_stbtt/crash-3c1c53513113a34cbe60414887e1632540bade93"),

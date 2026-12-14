@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const soc = @import("soc_ra8");
 
 const k_gwca_desc_size_hi: u8 = 0xF;
 const k_gwca_desc_size_lo: u8 = 0xFF;
@@ -99,10 +100,10 @@ test "default_send guards + rearm" {
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_eth_gwca_default_send(&st, &s_frame, 0));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_eth_gwca_default_send(&st, &s_frame, 65));
 
-    s_tx_chain[1].base.setDt(c.k_ra8_gwdcc_dt_lempty);
+    s_tx_chain[1].base.setDt(soc.ether.k_ra8_gwdcc_dt_lempty);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_gwca_default_send(&st, &s_frame, 64));
-    try std.testing.expectEqual(c.k_ra8_gwdcc_dt_link, s_tx_chain[1].base.getDt());
-    try std.testing.expectEqual(c.k_ra8_gwdcc_dt_fsingle, s_tx_chain[0].base.getDt());
+    try std.testing.expectEqual(soc.ether.k_ra8_gwdcc_dt_link, s_tx_chain[1].base.getDt());
+    try std.testing.expectEqual(soc.ether.k_ra8_gwdcc_dt_fsingle, s_tx_chain[0].base.getDt());
 }
 
 test "default_send reload failure" {
@@ -111,7 +112,7 @@ test "default_send reload failure" {
     var s_tx_pool: [k_gwca_tx_pool_bytes]u8 = @splat(0);
     const s_frame: [k_gwca_frame_bytes]u8 = @splat(0);
 
-    s_tx_chain[1].base.setDt(c.k_ra8_gwdcc_dt_link);
+    s_tx_chain[1].base.setDt(soc.ether.k_ra8_gwdcc_dt_link);
     var st = std.mem.zeroes(c.ra8_eth_gwca_default_state_t);
     st.tx_chain = @ptrCast(&s_tx_chain);
     st.tx_depth = 2;
@@ -139,9 +140,9 @@ test "default_recv rearm disabled" {
     st.rx_head = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_gwca_init_ring(st.rx_chain, 4, 128));
 
-    s_rx_chain[3].setDt(c.k_ra8_gwdcc_dt_lempty);
+    s_rx_chain[3].setDt(soc.ether.k_ra8_gwdcc_dt_lempty);
     try std.testing.expectEqual(c.k_ra8_err_no_data, c.ra8_eth_gwca_default_recv(&st, &s_out, s_out.len, &got_len));
-    try std.testing.expectEqual(c.k_ra8_gwdcc_dt_link, s_rx_chain[3].getDt());
+    try std.testing.expectEqual(soc.ether.k_ra8_gwdcc_dt_link, s_rx_chain[3].getDt());
     try std.testing.expectEqual(@as(u32, 0), st.rx_head);
 }
 
@@ -160,7 +161,7 @@ test "rx_frame drain reject" {
     st.rx_queue_index = 0;
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_gwca_init_ring(st.rx_chain, 4, 128));
-    s_rx_chain[0].setDt(c.k_ra8_gwdcc_dt_fsingle);
+    s_rx_chain[0].setDt(soc.ether.k_ra8_gwdcc_dt_fsingle);
     s_rx_chain[0].ptr_h = 0;
     s_rx_chain[0].ptr_l = 0;
     s_rx_chain[0].ds_l = @truncate(k_gwca_slot_bytes_valid);
@@ -169,7 +170,7 @@ test "rx_frame drain reject" {
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_eth_gwca_default_recv(&st, &s_out, s_out.len, &got_len));
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_gwca_init_ring(st.rx_chain, 4, 128));
-    s_rx_chain[0].setDt(c.k_ra8_gwdcc_dt_fsingle);
+    s_rx_chain[0].setDt(soc.ether.k_ra8_gwdcc_dt_fsingle);
     s_rx_chain[0].ptr_h = 0;
     s_rx_chain[0].ptr_l = k_gwca_desc_ptr_lo;
     s_rx_chain[0].ds_l = k_gwca_desc_size_lo;

@@ -6,6 +6,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const soc = @import("soc_ra8");
 
 const k_test_ch: u32 = 7;
 const k_test_ch_other: u32 = 3;
@@ -71,7 +72,7 @@ test "capture mode and capture_read are refused" {
 test "free-run open programs GTPR, saw mode, counter not started" {
     c.ra8_fake_mmap_reset();
     const tmr = try bound();
-    const reg = c.ra8_gpt(@intCast(k_test_ch));
+    const reg = soc.gpt.ra8_gpt(@intCast(k_test_ch)).?;
 
     try std.testing.expectEqual(
         c.k_ra8_ok,
@@ -92,7 +93,7 @@ test "one-shot open selects GTCR.MD saw one-shot" {
     );
     try std.testing.expectEqual(
         k_test_md_oneshot,
-        c.ra8_gpt(@intCast(k_test_ch_other)).*.GTCR & k_test_gtcr_md,
+        soc.gpt.ra8_gpt(@intCast(k_test_ch_other)).?.GTCR & k_test_gtcr_md,
     );
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_timer_close(&tmr, chOf(k_test_ch_other)));
 }
@@ -100,7 +101,7 @@ test "one-shot open selects GTCR.MD saw one-shot" {
 test "start and stop write channel 7's own bit, and close stops it" {
     c.ra8_fake_mmap_reset();
     const tmr = try bound();
-    const reg = c.ra8_gpt(@intCast(k_test_ch));
+    const reg = soc.gpt.ra8_gpt(@intCast(k_test_ch)).?;
 
     try std.testing.expectEqual(
         c.k_ra8_ok,
@@ -119,7 +120,7 @@ test "start and stop write channel 7's own bit, and close stops it" {
 test "read returns GTCNT; set_period while stopped lands in GTPR" {
     c.ra8_fake_mmap_reset();
     const tmr = try bound();
-    const reg = c.ra8_gpt(@intCast(k_test_ch));
+    const reg = soc.gpt.ra8_gpt(@intCast(k_test_ch)).?;
     var count: u32 = 0;
 
     try std.testing.expectEqual(
@@ -137,7 +138,7 @@ test "read returns GTCNT; set_period while stopped lands in GTPR" {
 test "take_wrap reports TCFPO once, clears only it, leaves other flags" {
     c.ra8_fake_mmap_reset();
     const tmr = try bound();
-    const reg = c.ra8_gpt(@intCast(k_test_ch));
+    const reg = soc.gpt.ra8_gpt(@intCast(k_test_ch)).?;
     var wrapped = true;
 
     try std.testing.expectEqual(
@@ -187,7 +188,7 @@ test "start, stop, read, set_period, close refuse an unopened channel" {
         c.fw_timer_set_period(&tmr, chOf(k_test_ch_other), k_test_period),
     );
     try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.fw_timer_close(&tmr, chOf(k_test_ch_other)));
-    try std.testing.expectEqual(@as(u32, 0), c.ra8_gpt(@intCast(k_test_ch_other)).*.GTSTR);
+    try std.testing.expectEqual(@as(u32, 0), soc.gpt.ra8_gpt(@intCast(k_test_ch_other)).?.GTSTR);
 }
 
 test "open_capture refuses a channel past ten, zero period, empty or reserved source" {
@@ -208,13 +209,13 @@ test "open_capture refuses a channel past ten, zero period, empty or reserved so
         c.k_ra8_err_invalid_arg,
         c.fw_timer_ra8_open_capture(chOf(k_test_ch), k_test_period, k_test_cap_bad),
     );
-    try std.testing.expectEqual(@as(u32, 0), c.ra8_gpt(@intCast(k_test_ch)).*.GTICASR);
+    try std.testing.expectEqual(@as(u32, 0), soc.gpt.ra8_gpt(@intCast(k_test_ch)).?.GTICASR);
 }
 
 test "capture arms GTICASR, blocks before an edge, then keeps the last latch" {
     c.ra8_fake_mmap_reset();
     const tmr = try bound();
-    const reg = c.ra8_gpt(@intCast(k_test_ch));
+    const reg = soc.gpt.ra8_gpt(@intCast(k_test_ch)).?;
     var count: u32 = 0;
 
     try std.testing.expectEqual(
@@ -247,7 +248,7 @@ test "capture arms GTICASR, blocks before an edge, then keeps the last latch" {
 test "capture_read refuses a channel opened free-run, and a reopen starts unlatched" {
     c.ra8_fake_mmap_reset();
     const tmr = try bound();
-    const reg = c.ra8_gpt(@intCast(k_test_ch_other));
+    const reg = soc.gpt.ra8_gpt(@intCast(k_test_ch_other)).?;
     var count: u32 = 0;
 
     try std.testing.expectEqual(

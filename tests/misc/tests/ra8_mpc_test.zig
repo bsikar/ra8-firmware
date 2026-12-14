@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const soc = @import("soc_ra8");
 
 const k_t_pfs_all_ones: u32 = 0xFFFF_FFFF;
 const k_t_pfs_pattern: u32 = 0xDEAD_BEEF;
@@ -17,52 +18,52 @@ test "ra8_mpc_route_peripheral: PMR+PSEL set" {
         c.ra8_mpc_route_peripheral(c.k_ra8_port_1, 5, c.k_ra8_mpc_psel_sci0),
     );
 
-    const pfs = c.ra8_pfs_pmn(c.k_ra8_port_1, c.k_ra8_pin_5);
+    const pfs = soc.pfs.ra8_pfs_pmn(c.k_ra8_port_1, c.k_ra8_pin_5);
     try std.testing.expect(pfs != null);
-    try std.testing.expect((pfs[0] & c.k_ra8_pfs_mask_pmr) != 0);
-    const expected_psel: u32 = (@as(u32, c.k_ra8_mpc_psel_sci0) << @intCast(c.k_ra8_pfs_bit_psel0)) &
-        c.k_ra8_pfs_mask_psel;
-    try std.testing.expectEqual(expected_psel, pfs[0] & c.k_ra8_pfs_mask_psel);
+    try std.testing.expect((pfs.?.* & soc.pfs.k_ra8_pfs_mask_pmr) != 0);
+    const expected_psel: u32 = (@as(u32, c.k_ra8_mpc_psel_sci0) << @intCast(soc.pfs.k_ra8_pfs_bit_psel0)) &
+        soc.pfs.k_ra8_pfs_mask_psel;
+    try std.testing.expectEqual(expected_psel, pfs.?.* & soc.pfs.k_ra8_pfs_mask_psel);
 }
 
 test "ra8_mpc_set_gpio output: clears PMR, sets PDR" {
     c.ra8_fake_mmap_reset();
 
-    const pfs = c.ra8_pfs_pmn(c.k_ra8_port_3, c.k_ra8_pin_7);
+    const pfs = soc.pfs.ra8_pfs_pmn(c.k_ra8_port_3, c.k_ra8_pin_7);
     try std.testing.expect(pfs != null);
-    pfs[0] = k_t_pfs_all_ones;
+    pfs.?.* = k_t_pfs_all_ones;
 
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.ra8_mpc_set_gpio(c.k_ra8_port_3, 7, c.k_ra8_mpc_dir_output),
     );
-    try std.testing.expectEqual(@as(u32, c.k_ra8_pfs_mask_pdr), c.ra8_pfs_pmn(c.k_ra8_port_3, 7)[0]);
+    try std.testing.expectEqual(@as(u32, soc.pfs.k_ra8_pfs_mask_pdr), soc.pfs.ra8_pfs_pmn(c.k_ra8_port_3, 7).?.*);
 }
 
 test "ra8_mpc_set_gpio input: all bits clear" {
     c.ra8_fake_mmap_reset();
 
-    const pfs = c.ra8_pfs_pmn(c.k_ra8_port_2, 0);
+    const pfs = soc.pfs.ra8_pfs_pmn(c.k_ra8_port_2, 0);
     try std.testing.expect(pfs != null);
-    pfs[0] = k_t_pfs_pattern;
+    pfs.?.* = k_t_pfs_pattern;
 
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.ra8_mpc_set_gpio(c.k_ra8_port_2, 0, c.k_ra8_mpc_dir_input),
     );
-    try std.testing.expectEqual(@as(u32, 0), c.ra8_pfs_pmn(c.k_ra8_port_2, 0)[0]);
+    try std.testing.expectEqual(@as(u32, 0), soc.pfs.ra8_pfs_pmn(c.k_ra8_port_2, 0).?.*);
 }
 
 test "ra8_mpc_set_analog: ASEL set" {
     c.ra8_fake_mmap_reset();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mpc_set_analog(c.k_ra8_port_0, 1));
-    try std.testing.expectEqual(@as(u32, c.k_ra8_pfs_mask_asel), c.ra8_pfs_pmn(c.k_ra8_port_0, 1)[0]);
+    try std.testing.expectEqual(@as(u32, soc.pfs.k_ra8_pfs_mask_asel), soc.pfs.ra8_pfs_pmn(c.k_ra8_port_0, 1).?.*);
 }
 
 test "ra8_mpc_set_irq: ISEL set" {
     c.ra8_fake_mmap_reset();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mpc_set_irq(c.k_ra8_port_4, 2));
-    try std.testing.expectEqual(@as(u32, c.k_ra8_pfs_mask_isel), c.ra8_pfs_pmn(c.k_ra8_port_4, 2)[0]);
+    try std.testing.expectEqual(@as(u32, soc.pfs.k_ra8_pfs_mask_isel), soc.pfs.ra8_pfs_pmn(c.k_ra8_port_4, 2).?.*);
 }
 
 test "ra8_mpc_set_pull: up -> off" {
@@ -72,25 +73,25 @@ test "ra8_mpc_set_pull: up -> off" {
         c.k_ra8_ok,
         c.ra8_mpc_set_pull(c.k_ra8_port_5, 3, c.k_ra8_mpc_pull_up),
     );
-    const pfs = c.ra8_pfs_pmn(c.k_ra8_port_5, 3);
-    try std.testing.expect((pfs[0] & c.k_ra8_pfs_mask_pcr) != 0);
+    const pfs = soc.pfs.ra8_pfs_pmn(c.k_ra8_port_5, 3);
+    try std.testing.expect((pfs.?.* & soc.pfs.k_ra8_pfs_mask_pcr) != 0);
 
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.ra8_mpc_set_pull(c.k_ra8_port_5, 3, c.k_ra8_mpc_pull_off),
     );
-    try std.testing.expectEqual(@as(u32, 0), pfs[0] & c.k_ra8_pfs_mask_pcr);
+    try std.testing.expectEqual(@as(u32, 0), pfs.?.* & soc.pfs.k_ra8_pfs_mask_pcr);
 }
 
 test "ra8_mpc_set_open_drain: NCODR toggled" {
     c.ra8_fake_mmap_reset();
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mpc_set_open_drain(c.k_ra8_port_6, 4, true));
-    const pfs = c.ra8_pfs_pmn(c.k_ra8_port_6, 4);
-    try std.testing.expect((pfs[0] & c.k_ra8_pfs_mask_ncodr) != 0);
+    const pfs = soc.pfs.ra8_pfs_pmn(c.k_ra8_port_6, 4);
+    try std.testing.expect((pfs.?.* & soc.pfs.k_ra8_pfs_mask_ncodr) != 0);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mpc_set_open_drain(c.k_ra8_port_6, 4, false));
-    try std.testing.expectEqual(@as(u32, 0), pfs[0] & c.k_ra8_pfs_mask_ncodr);
+    try std.testing.expectEqual(@as(u32, 0), pfs.?.* & soc.pfs.k_ra8_pfs_mask_ncodr);
 }
 
 test "ra8_mpc_read_pfs: NULL out rejected" {
@@ -103,7 +104,7 @@ test "ra8_mpc_read_pfs: round-trip" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mpc_set_analog(c.k_ra8_port_0, 2));
     var v: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mpc_read_pfs(c.k_ra8_port_0, 2, &v));
-    try std.testing.expectEqual(@as(u32, c.k_ra8_pfs_mask_asel), v);
+    try std.testing.expectEqual(@as(u32, soc.pfs.k_ra8_pfs_mask_asel), v);
 }
 
 test "ra8_mpc: bounds checks" {

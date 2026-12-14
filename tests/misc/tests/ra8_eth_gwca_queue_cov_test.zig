@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const soc = @import("soc_ra8");
 
 const k_gwca_frame_fill_len: usize = 64;
 const k_gwca_frame_seed: u8 = 0xA5;
@@ -56,10 +57,10 @@ test "compose stop_on_last -> SL" {
     };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_gwca_configure_queue(tbl, 0, &cfg));
 
-    const gwdcc0 = c.ra8_gwca_gwdcc(0).*;
-    try std.testing.expectEqual(@as(u32, c.k_ra8_gwdcc_sl), gwdcc0 & @as(u32, c.k_ra8_gwdcc_sl));
-    try std.testing.expectEqual(@as(u32, c.k_ra8_gwdcc_dqt), gwdcc0 & @as(u32, c.k_ra8_gwdcc_dqt));
-    try std.testing.expectEqual(c.k_ra8_gwdcc_dt_linkfix, s_table[0].getDt());
+    const gwdcc0 = soc.ether.ra8_gwca_gwdcc(0).?.*;
+    try std.testing.expectEqual(@as(u32, soc.ether.k_ra8_gwdcc_sl), gwdcc0 & @as(u32, soc.ether.k_ra8_gwdcc_sl));
+    try std.testing.expectEqual(@as(u32, soc.ether.k_ra8_gwdcc_dqt), gwdcc0 & @as(u32, soc.ether.k_ra8_gwdcc_dqt));
+    try std.testing.expectEqual(soc.ether.k_ra8_gwdcc_dt_linkfix, s_table[0].getDt());
 }
 
 test "decode_ptr null guard" {
@@ -85,7 +86,7 @@ test "tx_frame happy path" {
 
     try std.testing.expectEqualSlices(u8, s_frame[0..k_gwca_frame_fill_len], pool[0..k_gwca_frame_fill_len]);
     try std.testing.expectEqual(@as(u32, 64), s_chain[0].getDs());
-    try std.testing.expectEqual(c.k_ra8_gwdcc_dt_fsingle, s_chain[0].getDt());
+    try std.testing.expectEqual(soc.ether.k_ra8_gwdcc_dt_fsingle, s_chain[0].getDt());
     try std.testing.expectEqual(@as(u32, 1), tail);
 }
 
@@ -100,9 +101,9 @@ test "tx_frame queue full" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_gwca_init_ring(ch, 4, 128));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_gwca_attach_buffers(ch, 4, 128, pool));
 
-    s_chain[0].setDt(c.k_ra8_gwdcc_dt_fsingle);
-    s_chain[1].setDt(c.k_ra8_gwdcc_dt_fsingle);
-    s_chain[2].setDt(c.k_ra8_gwdcc_dt_fsingle);
+    s_chain[0].setDt(soc.ether.k_ra8_gwdcc_dt_fsingle);
+    s_chain[1].setDt(soc.ether.k_ra8_gwdcc_dt_fsingle);
+    s_chain[2].setDt(soc.ether.k_ra8_gwdcc_dt_fsingle);
 
     try std.testing.expectEqual(c.k_ra8_err_no_data, c.ra8_eth_gwca_tx_frame(ch, 4, &tail, &s_frame, 64, 128));
 }

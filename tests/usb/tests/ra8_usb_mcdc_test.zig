@@ -7,6 +7,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const soc = @import("soc_ra8");
 
 const k_t_oversize_buf: u16 = 128;
 
@@ -190,7 +191,7 @@ test "mcdc: queue_in pipe_num decision" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_device_init(c.k_ra8_usb_speed_fs));
 
     var buf: [4]u8 = @splat(0);
-    c.ra8_usb_fs().*.CFIFOCTR = @intCast(c.k_ra8_fifoctr_frdy);
+    soc.usb.ra8_usb_fs().*.CFIFOCTR = @intCast(soc.usb.k_ra8_fifoctr_frdy);
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.ra8_usb_queue_in(c.k_ra8_usb_speed_fs, @intCast(k_mcdc_usb_pipe_ok), &buf, k_mcdc_usb_len_ok),
@@ -210,7 +211,7 @@ test "mcdc: queue_in (len/data) compound decision" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_device_init(c.k_ra8_usb_speed_fs));
 
     var buf: [4]u8 = @splat(0);
-    c.ra8_usb_fs().*.CFIFOCTR = @intCast(c.k_ra8_fifoctr_frdy);
+    soc.usb.ra8_usb_fs().*.CFIFOCTR = @intCast(soc.usb.k_ra8_fifoctr_frdy);
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.ra8_usb_queue_in(c.k_ra8_usb_speed_fs, @intCast(k_mcdc_usb_pipe_ok), &buf, k_mcdc_usb_len_ok),
@@ -223,7 +224,7 @@ test "mcdc: queue_in (len/data) compound decision" {
         c.k_ra8_err_invalid_arg,
         c.ra8_usb_queue_in(c.k_ra8_usb_speed_fs, @intCast(k_mcdc_usb_pipe_ok), null, k_mcdc_usb_len_ok),
     );
-    c.ra8_usb_fs().*.CFIFOCTR = @intCast(c.k_ra8_fifoctr_frdy);
+    soc.usb.ra8_usb_fs().*.CFIFOCTR = @intCast(soc.usb.k_ra8_fifoctr_frdy);
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.ra8_usb_queue_in(c.k_ra8_usb_speed_fs, @intCast(k_mcdc_usb_pipe_ok), null, k_mcdc_usb_len_zero),
@@ -237,7 +238,7 @@ test "mcdc: queue_out NULL-arg decision" {
     var buf: [8]u8 = @splat(0);
     var len: u16 = 8;
 
-    c.ra8_usb_fs().*.CFIFOCTR = @intCast(c.k_ra8_fifoctr_frdy);
+    soc.usb.ra8_usb_fs().*.CFIFOCTR = @intCast(soc.usb.k_ra8_fifoctr_frdy);
     try std.testing.expectEqual(
         c.k_ra8_err_no_data,
         c.ra8_usb_queue_out(c.k_ra8_usb_speed_fs, @intCast(k_mcdc_usb_pipe_ok), &buf, &len, true),
@@ -260,7 +261,7 @@ test "mcdc: queue_out pipe_num decision" {
     var buf: [8]u8 = @splat(0);
     var len: u16 = 8;
 
-    c.ra8_usb_fs().*.CFIFOCTR = @intCast(c.k_ra8_fifoctr_frdy);
+    soc.usb.ra8_usb_fs().*.CFIFOCTR = @intCast(soc.usb.k_ra8_fifoctr_frdy);
     try std.testing.expectEqual(
         c.k_ra8_err_no_data,
         c.ra8_usb_queue_out(c.k_ra8_usb_speed_fs, @intCast(k_mcdc_usb_pipe_ok), &buf, &len, true),
@@ -283,7 +284,7 @@ test "mcdc: queue_out *inout_len decision" {
     var buf: [8]u8 = @splat(0);
     var len: u16 = k_mcdc_usb_len_ok + 4;
 
-    c.ra8_usb_fs().*.CFIFOCTR = @intCast(c.k_ra8_fifoctr_frdy);
+    soc.usb.ra8_usb_fs().*.CFIFOCTR = @intCast(soc.usb.k_ra8_fifoctr_frdy);
     try std.testing.expectEqual(
         c.k_ra8_err_no_data,
         c.ra8_usb_queue_out(c.k_ra8_usb_speed_fs, @intCast(k_mcdc_usb_pipe_ok), &buf, &len, true),
@@ -333,12 +334,12 @@ test "mcdc: dcp_in_data (len/data) compound decision" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_device_init(c.k_ra8_usb_speed_fs));
 
     var big_buf: [k_t_oversize_buf]u8 = @splat(0);
-    c.ra8_usb_fs().*.CFIFOCTR = @intCast(c.k_ra8_fifoctr_frdy);
+    soc.usb.ra8_usb_fs().*.CFIFOCTR = @intCast(soc.usb.k_ra8_fifoctr_frdy);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_dcp_in_data(c.k_ra8_usb_speed_fs, &big_buf, 4));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_usb_dcp_in_data(c.k_ra8_usb_speed_fs, null, 4));
-    c.ra8_usb_fs().*.CFIFOCTR = @intCast(c.k_ra8_fifoctr_frdy);
+    soc.usb.ra8_usb_fs().*.CFIFOCTR = @intCast(soc.usb.k_ra8_fifoctr_frdy);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_dcp_in_data(c.k_ra8_usb_speed_fs, null, 0));
-    c.ra8_usb_fs().*.CFIFOCTR = @intCast(c.k_ra8_fifoctr_frdy);
+    soc.usb.ra8_usb_fs().*.CFIFOCTR = @intCast(soc.usb.k_ra8_fifoctr_frdy);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_dcp_in_data(c.k_ra8_usb_speed_fs, &big_buf, 64));
 }

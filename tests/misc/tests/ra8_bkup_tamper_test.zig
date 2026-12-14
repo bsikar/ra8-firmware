@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const soc = @import("soc_ra8");
 
 const k_bkup_field_invalid: u8 = 0xFF;
 
@@ -116,7 +117,7 @@ test "bkup RA8FW-254: init arms VBTBER.VBAE for VBTBKRn access" {
     var cfg = makeCfg();
     cfg.enable_backup = true;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_bkup_init(&cfg));
-    try std.testing.expect((c.ra8_bkup_vbtber().* & @as(u8, @intCast(c.k_ra8_bkup_vbtber_mask_vbae))) != 0);
+    try std.testing.expect((soc.bkup.ra8_bkup_vbtber().* & @as(u8, @intCast(soc.bkup.k_ra8_bkup_vbtber_mask_vbae))) != 0);
 
     var v: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_bkup_write_word(k_ra8_bkup_test_word_mid, k_ra8_bkup_test_pattern_a));
@@ -125,7 +126,7 @@ test "bkup RA8FW-254: init arms VBTBER.VBAE for VBTBKRn access" {
 
     cfg.enable_backup = false;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_bkup_init(&cfg));
-    try std.testing.expect((c.ra8_bkup_vbtber().* & @as(u8, @intCast(c.k_ra8_bkup_vbtber_mask_vbae))) == 0);
+    try std.testing.expect((soc.bkup.ra8_bkup_vbtber().* & @as(u8, @intCast(soc.bkup.k_ra8_bkup_vbtber_mask_vbae))) == 0);
 }
 
 test "bkup byte read/write roundtrip" {
@@ -160,11 +161,11 @@ test "bkup byte bad args" {
 
 test "bkup zero_all" {
     prep();
-    for (0..c.k_ra8_bkup_reg_count) |i| {
+    for (0..soc.bkup.k_ra8_bkup_reg_count) |i| {
         try std.testing.expectEqual(c.k_ra8_ok, c.ra8_bkup_write_byte(@intCast(i), k_ra8_bkup_test_byte_pat_a));
     }
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_bkup_zero_all());
-    for (0..c.k_ra8_bkup_reg_count) |i| {
+    for (0..soc.bkup.k_ra8_bkup_reg_count) |i| {
         var b: u8 = k_bkup_field_invalid;
         try std.testing.expectEqual(c.k_ra8_ok, c.ra8_bkup_read_byte(@intCast(i), &b));
         try std.testing.expectEqual(@as(u8, 0), b);
@@ -173,38 +174,38 @@ test "bkup zero_all" {
 
 test "bkup tamper_init happy" {
     prep();
-    c.ra8_bkup_vbtadsr().* = @intCast(c.k_ra8_bkup_vbtadsr_mask_all);
+    soc.bkup.ra8_bkup_vbtadsr().* = @intCast(soc.bkup.k_ra8_bkup_vbtadsr_mask_all);
 
     const cfg = makeTamperCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_bkup_tamper_init(&cfg));
 
     const expected_ictlr: u8 =
-        @as(u8, @intCast(c.k_ra8_bkup_vbtictlr_mask_vch0inen)) |
-        @as(u8, @intCast(c.k_ra8_bkup_vbtictlr_mask_vch1inen));
-    try std.testing.expectEqual(expected_ictlr, c.ra8_bkup_vbtictlr().*);
+        @as(u8, @intCast(soc.bkup.k_ra8_bkup_vbtictlr_mask_vch0inen)) |
+        @as(u8, @intCast(soc.bkup.k_ra8_bkup_vbtictlr_mask_vch1inen));
+    try std.testing.expectEqual(expected_ictlr, soc.bkup.ra8_bkup_vbtictlr().*);
 
     const expected_ictlr2: u8 =
-        @as(u8, @intCast(c.k_ra8_bkup_vbtictlr2_mask_nce_all)) |
-        @as(u8, @intCast(c.k_ra8_bkup_vbtictlr2_mask_vch1eg));
-    try std.testing.expectEqual(expected_ictlr2, c.ra8_bkup_vbtictlr2().*);
+        @as(u8, @intCast(soc.bkup.k_ra8_bkup_vbtictlr2_mask_nce_all)) |
+        @as(u8, @intCast(soc.bkup.k_ra8_bkup_vbtictlr2_mask_vch1eg));
+    try std.testing.expectEqual(expected_ictlr2, soc.bkup.ra8_bkup_vbtictlr2().*);
 
-    try std.testing.expectEqual(@as(u8, @intCast(c.k_ra8_bkup_nc_width_64hz)), c.ra8_bkup_vbtncwcr().*);
+    try std.testing.expectEqual(@as(u8, @intCast(c.k_ra8_bkup_nc_width_64hz)), soc.bkup.ra8_bkup_vbtncwcr().*);
 
     const expected_adcr1: u8 =
-        @as(u8, @intCast(c.k_ra8_bkup_vbtadcr1_mask_vbtadie0)) |
-        @as(u8, @intCast(c.k_ra8_bkup_vbtadcr1_mask_vbtadie1)) |
-        @as(u8, @intCast(c.k_ra8_bkup_vbtadcr1_mask_vbtadce0)) |
-        @as(u8, @intCast(c.k_ra8_bkup_vbtadcr1_mask_vbtadce2));
-    try std.testing.expectEqual(expected_adcr1, c.ra8_bkup_vbtadcr1().*);
+        @as(u8, @intCast(soc.bkup.k_ra8_bkup_vbtadcr1_mask_vbtadie0)) |
+        @as(u8, @intCast(soc.bkup.k_ra8_bkup_vbtadcr1_mask_vbtadie1)) |
+        @as(u8, @intCast(soc.bkup.k_ra8_bkup_vbtadcr1_mask_vbtadce0)) |
+        @as(u8, @intCast(soc.bkup.k_ra8_bkup_vbtadcr1_mask_vbtadce2));
+    try std.testing.expectEqual(expected_adcr1, soc.bkup.ra8_bkup_vbtadcr1().*);
 
-    try std.testing.expectEqual(@as(u8, @intCast(c.k_ra8_bkup_vbtadcr2_mask_all)), c.ra8_bkup_vbtadcr2().*);
+    try std.testing.expectEqual(@as(u8, @intCast(soc.bkup.k_ra8_bkup_vbtadcr2_mask_all)), soc.bkup.ra8_bkup_vbtadcr2().*);
 
     const expected_adcr3: u8 =
-        @as(u8, @intCast(c.k_ra8_bkup_vbtadcr3_mask_vbtadze1)) |
-        @as(u8, @intCast(c.k_ra8_bkup_vbtadcr3_mask_vbtadze2));
-    try std.testing.expectEqual(expected_adcr3, c.ra8_bkup_vbtadcr3().*);
+        @as(u8, @intCast(soc.bkup.k_ra8_bkup_vbtadcr3_mask_vbtadze1)) |
+        @as(u8, @intCast(soc.bkup.k_ra8_bkup_vbtadcr3_mask_vbtadze2));
+    try std.testing.expectEqual(expected_adcr3, soc.bkup.ra8_bkup_vbtadcr3().*);
 
-    try std.testing.expectEqual(@as(u8, 0), c.ra8_bkup_vbtadsr().*);
+    try std.testing.expectEqual(@as(u8, 0), soc.bkup.ra8_bkup_vbtadsr().*);
 }
 
 test "bkup tamper_init bad args" {
@@ -226,28 +227,28 @@ test "bkup tamper_init bad args" {
 
 test "bkup tamper_disable" {
     prep();
-    c.ra8_bkup_vbtictlr().* = @intCast(c.k_ra8_bkup_vbtictlr_mask_all);
-    c.ra8_bkup_vbtictlr2().* = k_bkup_field_invalid;
-    c.ra8_bkup_vbtadsr().* = @intCast(c.k_ra8_bkup_vbtadsr_mask_all);
-    c.ra8_bkup_vbtadcr1().* = k_bkup_field_invalid;
-    c.ra8_bkup_vbtadcr2().* = @intCast(c.k_ra8_bkup_vbtadcr2_mask_all);
-    c.ra8_bkup_vbtadcr3().* = @intCast(c.k_ra8_bkup_vbtadcr3_mask_all);
+    soc.bkup.ra8_bkup_vbtictlr().* = @intCast(soc.bkup.k_ra8_bkup_vbtictlr_mask_all);
+    soc.bkup.ra8_bkup_vbtictlr2().* = k_bkup_field_invalid;
+    soc.bkup.ra8_bkup_vbtadsr().* = @intCast(soc.bkup.k_ra8_bkup_vbtadsr_mask_all);
+    soc.bkup.ra8_bkup_vbtadcr1().* = k_bkup_field_invalid;
+    soc.bkup.ra8_bkup_vbtadcr2().* = @intCast(soc.bkup.k_ra8_bkup_vbtadcr2_mask_all);
+    soc.bkup.ra8_bkup_vbtadcr3().* = @intCast(soc.bkup.k_ra8_bkup_vbtadcr3_mask_all);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_bkup_tamper_disable());
 
-    try std.testing.expectEqual(@as(u8, 0), c.ra8_bkup_vbtictlr().*);
-    try std.testing.expectEqual(@as(u8, 0), c.ra8_bkup_vbtictlr2().*);
-    try std.testing.expectEqual(@as(u8, 0), c.ra8_bkup_vbtadsr().*);
-    try std.testing.expectEqual(@as(u8, 0), c.ra8_bkup_vbtadcr1().*);
-    try std.testing.expectEqual(@as(u8, 0), c.ra8_bkup_vbtadcr2().*);
-    try std.testing.expectEqual(@as(u8, 0), c.ra8_bkup_vbtadcr3().*);
+    try std.testing.expectEqual(@as(u8, 0), soc.bkup.ra8_bkup_vbtictlr().*);
+    try std.testing.expectEqual(@as(u8, 0), soc.bkup.ra8_bkup_vbtictlr2().*);
+    try std.testing.expectEqual(@as(u8, 0), soc.bkup.ra8_bkup_vbtadsr().*);
+    try std.testing.expectEqual(@as(u8, 0), soc.bkup.ra8_bkup_vbtadcr1().*);
+    try std.testing.expectEqual(@as(u8, 0), soc.bkup.ra8_bkup_vbtadcr2().*);
+    try std.testing.expectEqual(@as(u8, 0), soc.bkup.ra8_bkup_vbtadcr3().*);
 }
 
 test "bkup read_input" {
     prep();
-    c.ra8_bkup_vbtimonr().* =
-        @as(u8, @intCast(c.k_ra8_bkup_vbtimonr_mask_vch0mon)) |
-        @as(u8, @intCast(c.k_ra8_bkup_vbtimonr_mask_vch2mon));
+    soc.bkup.ra8_bkup_vbtimonr().* =
+        @as(u8, @intCast(soc.bkup.k_ra8_bkup_vbtimonr_mask_vch0mon)) |
+        @as(u8, @intCast(soc.bkup.k_ra8_bkup_vbtimonr_mask_vch2mon));
 
     var high: bool = false;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_bkup_read_input(c.k_ra8_bkup_chan_rtcic0, &high));
@@ -266,13 +267,13 @@ test "bkup read_input" {
 
 test "bkup set_input_enable" {
     prep();
-    c.ra8_bkup_vbtictlr().* = 0;
+    soc.bkup.ra8_bkup_vbtictlr().* = 0;
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_bkup_set_input_enable(c.k_ra8_bkup_chan_rtcic1, true));
-    try std.testing.expect((c.ra8_bkup_vbtictlr().* & @as(u8, @intCast(c.k_ra8_bkup_vbtictlr_mask_vch1inen))) != 0);
+    try std.testing.expect((soc.bkup.ra8_bkup_vbtictlr().* & @as(u8, @intCast(soc.bkup.k_ra8_bkup_vbtictlr_mask_vch1inen))) != 0);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_bkup_set_input_enable(c.k_ra8_bkup_chan_rtcic1, false));
-    try std.testing.expectEqual(@as(u8, 0), c.ra8_bkup_vbtictlr().*);
+    try std.testing.expectEqual(@as(u8, 0), soc.bkup.ra8_bkup_vbtictlr().*);
 
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
@@ -287,12 +288,12 @@ test "bkup voltage_monitor" {
     try std.testing.expect(!en);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_bkup_set_voltage_monitor(true));
-    try std.testing.expectEqual(@as(u8, @intCast(c.k_ra8_bkup_vbattmnselr_mask_vbtmnsel)), c.ra8_bkup_vbattmnselr().*);
+    try std.testing.expectEqual(@as(u8, @intCast(soc.bkup.k_ra8_bkup_vbattmnselr_mask_vbtmnsel)), soc.bkup.ra8_bkup_vbattmnselr().*);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_bkup_get_voltage_monitor_enabled(&en));
     try std.testing.expect(en);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_bkup_set_voltage_monitor(false));
-    try std.testing.expectEqual(@as(u8, 0), c.ra8_bkup_vbattmnselr().*);
+    try std.testing.expectEqual(@as(u8, 0), soc.bkup.ra8_bkup_vbattmnselr().*);
 
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_bkup_get_voltage_monitor_enabled(null));
 }
@@ -307,10 +308,10 @@ test "bkup security apply/get" {
     };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_bkup_security_apply(&in));
 
-    try std.testing.expectEqual(k_ra8_bkup_test_bbfsar_value, c.ra8_bkup_bbfsar().*);
-    try std.testing.expectEqual(k_ra8_bkup_test_saba_aligned, c.ra8_bkup_vbrsabar().*);
-    try std.testing.expectEqual(@as(u16, 0), c.ra8_bkup_vbrpabars().*);
-    try std.testing.expectEqual(k_ra8_bkup_test_saba_max_ok, c.ra8_bkup_vbrpabarns().*);
+    try std.testing.expectEqual(k_ra8_bkup_test_bbfsar_value, soc.bkup.ra8_bkup_bbfsar().*);
+    try std.testing.expectEqual(k_ra8_bkup_test_saba_aligned, soc.bkup.ra8_bkup_vbrsabar().*);
+    try std.testing.expectEqual(@as(u16, 0), soc.bkup.ra8_bkup_vbrpabars().*);
+    try std.testing.expectEqual(k_ra8_bkup_test_saba_max_ok, soc.bkup.ra8_bkup_vbrpabarns().*);
 
     var out = std.mem.zeroes(c.ra8_bkup_security_config_t);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_bkup_security_get(&out));
@@ -351,13 +352,13 @@ test "bkup attach + dispatch" {
     const cookie: ?*anyopaque = @ptrFromInt(0xCAFE);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_bkup_attach_handler(stubBkupCb, cookie));
 
-    c.ra8_bkup_dispatch(@intCast(c.k_ra8_bkup_vbtadsr_mask_vbtadf2));
+    c.ra8_bkup_dispatch(@intCast(soc.bkup.k_ra8_bkup_vbtadsr_mask_vbtadf2));
     try std.testing.expectEqual(@as(u32, 1), s_bkup_cb_count);
-    try std.testing.expectEqual(@as(u8, @intCast(c.k_ra8_bkup_vbtadsr_mask_vbtadf2)), s_bkup_cb_last_flags);
+    try std.testing.expectEqual(@as(u8, @intCast(soc.bkup.k_ra8_bkup_vbtadsr_mask_vbtadf2)), s_bkup_cb_last_flags);
     try std.testing.expect(s_bkup_cb_last_ctx == cookie);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_bkup_attach_handler(null, null));
-    c.ra8_bkup_dispatch(@intCast(c.k_ra8_bkup_vbtadsr_mask_vbtadf0));
+    c.ra8_bkup_dispatch(@intCast(soc.bkup.k_ra8_bkup_vbtadsr_mask_vbtadf0));
     try std.testing.expectEqual(@as(u32, 1), s_bkup_cb_count);
 }
 
@@ -366,19 +367,19 @@ test "bkup isr_handle armed+fired" {
     const cfg = makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_bkup_init(&cfg));
 
-    c.ra8_bkup_vbtadcr1().* =
-        @as(u8, @intCast(c.k_ra8_bkup_vbtadcr1_mask_vbtadie0)) |
-        @as(u8, @intCast(c.k_ra8_bkup_vbtadcr1_mask_vbtadie2));
-    c.ra8_bkup_vbtadsr().* =
-        @as(u8, @intCast(c.k_ra8_bkup_vbtadsr_mask_vbtadf0)) |
-        @as(u8, @intCast(c.k_ra8_bkup_vbtadsr_mask_vbtadf1));
+    soc.bkup.ra8_bkup_vbtadcr1().* =
+        @as(u8, @intCast(soc.bkup.k_ra8_bkup_vbtadcr1_mask_vbtadie0)) |
+        @as(u8, @intCast(soc.bkup.k_ra8_bkup_vbtadcr1_mask_vbtadie2));
+    soc.bkup.ra8_bkup_vbtadsr().* =
+        @as(u8, @intCast(soc.bkup.k_ra8_bkup_vbtadsr_mask_vbtadf0)) |
+        @as(u8, @intCast(soc.bkup.k_ra8_bkup_vbtadsr_mask_vbtadf1));
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_bkup_attach_handler(stubBkupCb, @ptrFromInt(1)));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_bkup_isr_handle());
     try std.testing.expectEqual(@as(u32, 1), s_bkup_cb_count);
-    try std.testing.expectEqual(@as(u8, @intCast(c.k_ra8_bkup_vbtadsr_mask_vbtadf0)), s_bkup_cb_last_flags);
-    try std.testing.expect((c.ra8_bkup_vbtadsr().* & @as(u8, @intCast(c.k_ra8_bkup_vbtadsr_mask_vbtadf0))) == 0);
-    try std.testing.expect((c.ra8_bkup_vbtadsr().* & @as(u8, @intCast(c.k_ra8_bkup_vbtadsr_mask_vbtadf1))) != 0);
+    try std.testing.expectEqual(@as(u8, @intCast(soc.bkup.k_ra8_bkup_vbtadsr_mask_vbtadf0)), s_bkup_cb_last_flags);
+    try std.testing.expect((soc.bkup.ra8_bkup_vbtadsr().* & @as(u8, @intCast(soc.bkup.k_ra8_bkup_vbtadsr_mask_vbtadf0))) == 0);
+    try std.testing.expect((soc.bkup.ra8_bkup_vbtadsr().* & @as(u8, @intCast(soc.bkup.k_ra8_bkup_vbtadsr_mask_vbtadf1))) != 0);
 }
 
 test "bkup isr_handle no fire" {
@@ -386,13 +387,13 @@ test "bkup isr_handle no fire" {
     const cfg = makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_bkup_init(&cfg));
 
-    c.ra8_bkup_vbtadcr1().* = 0;
-    c.ra8_bkup_vbtadsr().* = @intCast(c.k_ra8_bkup_vbtadsr_mask_vbtadf2);
+    soc.bkup.ra8_bkup_vbtadcr1().* = 0;
+    soc.bkup.ra8_bkup_vbtadsr().* = @intCast(soc.bkup.k_ra8_bkup_vbtadsr_mask_vbtadf2);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_bkup_attach_handler(stubBkupCb, null));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_bkup_isr_handle());
     try std.testing.expectEqual(@as(u32, 0), s_bkup_cb_count);
-    try std.testing.expect((c.ra8_bkup_vbtadsr().* & @as(u8, @intCast(c.k_ra8_bkup_vbtadsr_mask_vbtadf2))) != 0);
+    try std.testing.expect((soc.bkup.ra8_bkup_vbtadsr().* & @as(u8, @intCast(soc.bkup.k_ra8_bkup_vbtadsr_mask_vbtadf2))) != 0);
 }
 
 test "bkup isr_handle not initialized" {
@@ -417,7 +418,7 @@ test "bkup all vdet levels accepted" {
         try std.testing.expectEqual(c.k_ra8_ok, c.ra8_bkup_init(&cfg));
         try std.testing.expectEqual(
             @as(u8, @intCast(lvl)),
-            c.ra8_bkup_vbtbpcr2().* & @as(u8, @intCast(c.k_ra8_bkup_vbtbpcr2_mask_lvl)),
+            soc.bkup.ra8_bkup_vbtbpcr2().* & @as(u8, @intCast(soc.bkup.k_ra8_bkup_vbtbpcr2_mask_lvl)),
         );
     }
 }
@@ -429,7 +430,7 @@ test "bkup all nc widths accepted" {
         var cfg = makeTamperCfg();
         cfg.nc_width = i;
         try std.testing.expectEqual(c.k_ra8_ok, c.ra8_bkup_tamper_init(&cfg));
-        try std.testing.expectEqual(i, c.ra8_bkup_vbtncwcr().*);
+        try std.testing.expectEqual(i, soc.bkup.ra8_bkup_vbtncwcr().*);
     }
 }
 

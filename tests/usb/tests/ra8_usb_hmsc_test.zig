@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const soc = @import("soc_ra8");
 
 const k_t_csw_sig_b0: u8 = 0x55;
 const k_t_csw_sig_b1: u8 = 0x53;
@@ -60,10 +61,10 @@ test "ra8_usb_hmsc_init FS returns k_ra8_ok" {
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_hmsc_init(c.k_ra8_usb_speed_fs));
 
-    const reg = c.ra8_usb_fs();
-    const dcfm: u16 = @as(u16, 1) << @intCast(c.k_ra8_syscfg_bit_dcfm);
-    const drpd: u16 = @as(u16, 1) << @intCast(c.k_ra8_syscfg_bit_drpd);
-    const dprpu: u16 = @as(u16, 1) << @intCast(c.k_ra8_syscfg_bit_dprpu);
+    const reg = soc.usb.ra8_usb_fs();
+    const dcfm: u16 = @as(u16, 1) << @intCast(soc.usb.k_ra8_syscfg_bit_dcfm);
+    const drpd: u16 = @as(u16, 1) << @intCast(soc.usb.k_ra8_syscfg_bit_drpd);
+    const dprpu: u16 = @as(u16, 1) << @intCast(soc.usb.k_ra8_syscfg_bit_dprpu);
     try std.testing.expect((reg.*.SYSCFG & dcfm) != 0);
     try std.testing.expect((reg.*.SYSCFG & drpd) != 0);
     try std.testing.expectEqual(@as(u16, 0), reg.*.SYSCFG & dprpu);
@@ -81,7 +82,7 @@ test "ra8_usb_hmsc_init propagates USBFS MSTP saturation" {
     prep();
 
     for (0..std.math.maxInt(u8)) |_| {
-        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_enable(c.k_ra8_mstp_usbfs));
+        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_enable(soc.mstp.k_ra8_mstp_usbfs));
     }
 
     try std.testing.expectEqual(c.k_ra8_err_hw_init_failed, c.ra8_usb_hmsc_init(c.k_ra8_usb_speed_fs));
@@ -100,7 +101,7 @@ test "enumerate fails cleanly when nothing answers, callback never fires" {
         c.ra8_usb_hmsc_attach_callback(stubOnAttach, @ptrFromInt(k_test_hmsc_ctx_token)),
     );
 
-    c.ra8_usb_fs().*.SYSSTS0 = k_test_lnst_j_state;
+    soc.usb.ra8_usb_fs().*.SYSSTS0 = k_test_lnst_j_state;
 
     var device: c.ra8_usb_hmsc_device_t = .{};
     try std.testing.expect(c.ra8_usb_hmsc_enumerate(&device) != c.k_ra8_ok);

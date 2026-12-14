@@ -6,6 +6,7 @@
 const std = @import("std");
 const c = @import("c");
 const ra8_io = @import("ra8_io");
+const soc = @import("soc_ra8");
 
 const k_epaper_wait_cmd_second: u32 = 1;
 const k_epaper_wait_data_first: u32 = 2;
@@ -22,7 +23,7 @@ const k_epaper_test_vcom_loopback: u16 = 0xFFFF;
 var s_bus: c.ra8_io_spi_bus_t = std.mem.zeroes(c.ra8_io_spi_bus_t);
 var s_bus_ops: c.ra8_spi_bus_ops_t = std.mem.zeroes(c.ra8_spi_bus_ops_t);
 
-fn pinPort(pin: c.ra8_port_pin_t) c.ra8_port_t {
+fn pinPort(pin: soc.common.ra8_port_pin_t) soc.common.ra8_port_t {
     return @intCast((pin >> 8) & 0xFF);
 }
 
@@ -55,17 +56,17 @@ fn prep() !void {
 }
 
 fn stageSpsrReady() void {
-    const both: u32 = @as(u32, c.k_ra8_spsr_mask_sptef) | @as(u32, c.k_ra8_spsr_mask_sprf);
+    const both: u32 = @as(u32, soc.spi.k_ra8_spsr_mask_sptef) | @as(u32, soc.spi.k_ra8_spsr_mask_sprf);
     for (0..2) |ch| {
-        const reg = c.ra8_spi(@intCast(ch));
+        const reg = soc.spi.ra8_spi(@intCast(ch));
         if (reg != null) {
-            reg.*.SPSR = both;
+            reg.?.SPSR = both;
         }
     }
 }
 
 fn hrdyKey(cfg: *const c.ra8_epaper_cfg_t) *const volatile anyopaque {
-    return @ptrCast(&c.ra8_port(pinPort(cfg.busy_pin)).*.PCNTR2);
+    return @ptrCast(&soc.port.ra8_port(pinPort(cfg.busy_pin)).?.PCNTR2);
 }
 
 test "epaper write_cmd: second HRDY wait timeout re-raises" {

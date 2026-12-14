@@ -6,6 +6,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const soc = @import("soc_ra8");
 
 const k_resolvable = [_]c.fw_clock_module_kind_t{
     c.k_fw_clock_module_core,
@@ -53,9 +54,9 @@ test "kinds with no row report not_found, not a zeroed row" {
 }
 
 test "uart 0..9 walk SCI0 down to SCI9" {
-    const want = [_]c.ra8_mstp_t{
-        c.k_ra8_mstp_sci0, c.k_ra8_mstp_sci1, c.k_ra8_mstp_sci2, c.k_ra8_mstp_sci3, c.k_ra8_mstp_sci4,
-        c.k_ra8_mstp_sci5, c.k_ra8_mstp_sci6, c.k_ra8_mstp_sci7, c.k_ra8_mstp_sci8, c.k_ra8_mstp_sci9,
+    const want = [_]soc.mstp.ra8_mstp_t{
+        soc.mstp.k_ra8_mstp_sci0, soc.mstp.k_ra8_mstp_sci1, soc.mstp.k_ra8_mstp_sci2, soc.mstp.k_ra8_mstp_sci3, soc.mstp.k_ra8_mstp_sci4,
+        soc.mstp.k_ra8_mstp_sci5, soc.mstp.k_ra8_mstp_sci6, soc.mstp.k_ra8_mstp_sci7, soc.mstp.k_ra8_mstp_sci8, soc.mstp.k_ra8_mstp_sci9,
     };
 
     for (want, 0..) |expected_gate, i| {
@@ -79,15 +80,15 @@ test "i2c, spi, can, sdhost and dac runs match the MSTP table" {
     var row = std.mem.zeroes(c.fw_clock_ra8_row_t);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_clock_ra8_resolve(i2c2, &row));
-    try std.testing.expectEqual(c.k_ra8_mstp_iic2, row.gate);
+    try std.testing.expectEqual(soc.mstp.k_ra8_mstp_iic2, row.gate);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_clock_ra8_resolve(spi1, &row));
-    try std.testing.expectEqual(c.k_ra8_mstp_spi1, row.gate);
+    try std.testing.expectEqual(soc.mstp.k_ra8_mstp_spi1, row.gate);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_clock_ra8_resolve(can1, &row));
-    try std.testing.expectEqual(c.k_ra8_mstp_canfd1, row.gate);
+    try std.testing.expectEqual(soc.mstp.k_ra8_mstp_canfd1, row.gate);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_clock_ra8_resolve(sd1, &row));
-    try std.testing.expectEqual(c.k_ra8_mstp_sdhi1, row.gate);
+    try std.testing.expectEqual(soc.mstp.k_ra8_mstp_sdhi1, row.gate);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_clock_ra8_resolve(dac1, &row));
-    try std.testing.expectEqual(c.k_ra8_mstp_dac12_1, row.gate);
+    try std.testing.expectEqual(soc.mstp.k_ra8_mstp_dac12_1, row.gate);
 }
 
 test "one past the last instance of a run is not_found" {

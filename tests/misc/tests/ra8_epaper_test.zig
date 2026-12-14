@@ -6,6 +6,7 @@
 const std = @import("std");
 const c = @import("c");
 const ra8_io = @import("ra8_io");
+const soc = @import("soc_ra8");
 
 const k_epaper_dimension_over_max: u16 = 0xFFFF;
 const k_epaper_test_pclka_hz: u32 = 100000000;
@@ -30,11 +31,11 @@ const k_epaper_bytes_8bpp_8x8: usize = 64;
 var s_bus: c.ra8_io_spi_bus_t = std.mem.zeroes(c.ra8_io_spi_bus_t);
 var s_bus_ops: c.ra8_spi_bus_ops_t = std.mem.zeroes(c.ra8_spi_bus_ops_t);
 
-fn pinPort(pin: c.ra8_port_pin_t) c.ra8_port_t {
+fn pinPort(pin: soc.common.ra8_port_pin_t) soc.common.ra8_port_t {
     return @intCast((pin >> 8) & 0xFF);
 }
 
-fn pinIndex(pin: c.ra8_port_pin_t) c.ra8_pin_t {
+fn pinIndex(pin: soc.common.ra8_port_pin_t) soc.common.ra8_pin_t {
     return @intCast(pin & 0xFF);
 }
 
@@ -67,11 +68,11 @@ fn prep() !void {
 }
 
 fn stageSpsrReady() void {
-    const both: u32 = @as(u32, c.k_ra8_spsr_mask_sptef) | @as(u32, c.k_ra8_spsr_mask_sprf);
+    const both: u32 = @as(u32, soc.spi.k_ra8_spsr_mask_sptef) | @as(u32, soc.spi.k_ra8_spsr_mask_sprf);
     for (0..2) |ch| {
-        const reg = c.ra8_spi(@intCast(ch));
+        const reg = soc.spi.ra8_spi(@intCast(ch));
         if (reg != null) {
-            reg.*.SPSR = both;
+            reg.?.SPSR = both;
         }
     }
 }
@@ -172,7 +173,7 @@ test "epaper HRDY wait timeout (real seam poll)" {
     try grantVcomPermit();
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_fake_mmio_fail_wait(@ptrCast(&c.ra8_port(pinPort(cfg.busy_pin)).*.PCNTR2)),
+        c.ra8_fake_mmio_fail_wait(@ptrCast(&soc.port.ra8_port(pinPort(cfg.busy_pin)).?.PCNTR2)),
     );
     const area: c.ra8_epaper_area_t = .{ .x = 0, .y = 0, .width = 8, .height = 8 };
     try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.ra8_epaper_display_area(&area, c.k_ra8_epaper_wf_gc16));
@@ -185,10 +186,10 @@ test "epaper init pulses /RESET for real on host" {
     try prep();
     stageSpsrReady();
     const cfg = makeCfg();
-    const port = c.ra8_port(pinPort(cfg.reset_pin));
+    const port = soc.port.ra8_port(pinPort(cfg.reset_pin)).?;
     const pin_mask: u32 = @as(u32, 1) << @intCast(pinIndex(cfg.reset_pin));
 
-    port.*.PCNTR3 = pin_mask << c.k_ra8_pcntr_high_half_shift;
+    port.*.PCNTR3 = pin_mask << soc.port.k_ra8_pcntr_high_half_shift;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_epaper_init(&cfg));
     try std.testing.expectEqual(pin_mask, port.*.PCNTR3);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_epaper_sleep());

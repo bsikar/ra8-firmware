@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const soc = @import("soc_ra8");
 
 const k_test_cov_buf_a: usize = 0x68000040;
 const k_test_cov_buf_b: usize = 0x68001000;
@@ -170,7 +171,7 @@ fn internalTestCamSourceProductionCapture(
 
     const buffer: c.ra8_camera_buffer_t = .{ .data = data, .capacity = k_cam_frame_bytes };
     try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.ra8_camera_source_capture(source, &buffer, &frame));
-    try std.testing.expectEqual(@as(u32, k_test_cov_buf_a), c.ra8_ceu_reg32(c.k_ra8_ceu_off_cdayr).*);
+    try std.testing.expectEqual(@as(u32, k_test_cov_buf_a), soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cdayr).*);
     try std.testing.expectEqual(@as([*c]const u8, null), frame.data);
 
     var events: u32 = k_cam_poison_events;
@@ -259,10 +260,10 @@ test "ceu cov: program_addresses bundle-2 writes" {
     };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ceu_capture_start_ex(&bufs));
 
-    try std.testing.expectEqual(@as(u32, k_test_cov_buf_e), c.ra8_ceu_reg32(c.k_ra8_ceu_off_cdayr2).*);
-    try std.testing.expectEqual(@as(u32, k_test_cov_buf_f), c.ra8_ceu_reg32(c.k_ra8_ceu_off_cdacr2).*);
-    try std.testing.expectEqual(@as(u32, k_test_cov_buf_g), c.ra8_ceu_reg32(c.k_ra8_ceu_off_cdbyr2).*);
-    try std.testing.expectEqual(@as(u32, k_test_cov_buf_h), c.ra8_ceu_reg32(c.k_ra8_ceu_off_cdbcr2).*);
+    try std.testing.expectEqual(@as(u32, k_test_cov_buf_e), soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cdayr2).*);
+    try std.testing.expectEqual(@as(u32, k_test_cov_buf_f), soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cdacr2).*);
+    try std.testing.expectEqual(@as(u32, k_test_cov_buf_g), soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cdbyr2).*);
+    try std.testing.expectEqual(@as(u32, k_test_cov_buf_h), soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cdbcr2).*);
 }
 
 test "ceu cov: plane_b_apply_overrides all fields non-null" {
@@ -280,30 +281,30 @@ test "ceu cov: plane_b_apply_overrides all fields non-null" {
     };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ceu_plane_b_program(&bufs));
 
-    try std.testing.expectEqual(@as(u32, k_test_cov_buf_a), c.ra8_ceu_reg32_plane(c.k_ra8_ceu_off_cdayr, c.k_ra8_ceu_plane_b_off).*);
-    try std.testing.expectEqual(@as(u32, k_test_cov_buf_b), c.ra8_ceu_reg32_plane(c.k_ra8_ceu_off_cdacr, c.k_ra8_ceu_plane_b_off).*);
-    try std.testing.expectEqual(@as(u32, k_test_cov_buf_c), c.ra8_ceu_reg32_plane(c.k_ra8_ceu_off_cdbyr, c.k_ra8_ceu_plane_b_off).*);
-    try std.testing.expectEqual(@as(u32, k_test_cov_buf_d), c.ra8_ceu_reg32_plane(c.k_ra8_ceu_off_cdbcr, c.k_ra8_ceu_plane_b_off).*);
-    try std.testing.expectEqual(@as(u32, k_test_cov_buf_e), c.ra8_ceu_reg32_plane(c.k_ra8_ceu_off_cdayr2, c.k_ra8_ceu_plane_b_off).*);
-    try std.testing.expectEqual(@as(u32, k_test_cov_buf_f), c.ra8_ceu_reg32_plane(c.k_ra8_ceu_off_cdacr2, c.k_ra8_ceu_plane_b_off).*);
-    try std.testing.expectEqual(@as(u32, k_test_cov_buf_g), c.ra8_ceu_reg32_plane(c.k_ra8_ceu_off_cdbyr2, c.k_ra8_ceu_plane_b_off).*);
-    try std.testing.expectEqual(@as(u32, k_test_cov_buf_h), c.ra8_ceu_reg32_plane(c.k_ra8_ceu_off_cdbcr2, c.k_ra8_ceu_plane_b_off).*);
-    try std.testing.expectEqual(k_test_cov_bundle_sz, c.ra8_ceu_reg32_plane(c.k_ra8_ceu_off_cbdsr, c.k_ra8_ceu_plane_b_off).*);
+    try std.testing.expectEqual(@as(u32, k_test_cov_buf_a), soc.ceu.ra8_ceu_reg32_plane(soc.ceu.k_ra8_ceu_off_cdayr, soc.ceu.k_ra8_ceu_plane_b_off).*);
+    try std.testing.expectEqual(@as(u32, k_test_cov_buf_b), soc.ceu.ra8_ceu_reg32_plane(soc.ceu.k_ra8_ceu_off_cdacr, soc.ceu.k_ra8_ceu_plane_b_off).*);
+    try std.testing.expectEqual(@as(u32, k_test_cov_buf_c), soc.ceu.ra8_ceu_reg32_plane(soc.ceu.k_ra8_ceu_off_cdbyr, soc.ceu.k_ra8_ceu_plane_b_off).*);
+    try std.testing.expectEqual(@as(u32, k_test_cov_buf_d), soc.ceu.ra8_ceu_reg32_plane(soc.ceu.k_ra8_ceu_off_cdbcr, soc.ceu.k_ra8_ceu_plane_b_off).*);
+    try std.testing.expectEqual(@as(u32, k_test_cov_buf_e), soc.ceu.ra8_ceu_reg32_plane(soc.ceu.k_ra8_ceu_off_cdayr2, soc.ceu.k_ra8_ceu_plane_b_off).*);
+    try std.testing.expectEqual(@as(u32, k_test_cov_buf_f), soc.ceu.ra8_ceu_reg32_plane(soc.ceu.k_ra8_ceu_off_cdacr2, soc.ceu.k_ra8_ceu_plane_b_off).*);
+    try std.testing.expectEqual(@as(u32, k_test_cov_buf_g), soc.ceu.ra8_ceu_reg32_plane(soc.ceu.k_ra8_ceu_off_cdbyr2, soc.ceu.k_ra8_ceu_plane_b_off).*);
+    try std.testing.expectEqual(@as(u32, k_test_cov_buf_h), soc.ceu.ra8_ceu_reg32_plane(soc.ceu.k_ra8_ceu_off_cdbcr2, soc.ceu.k_ra8_ceu_plane_b_off).*);
+    try std.testing.expectEqual(k_test_cov_bundle_sz, soc.ceu.ra8_ceu_reg32_plane(soc.ceu.k_ra8_ceu_off_cbdsr, soc.ceu.k_ra8_ceu_plane_b_off).*);
 }
 
 test "ceu cov: byte_swap_set swap_16_bit true" {
     prep();
-    c.ra8_ceu_reg32(c.k_ra8_ceu_off_cdocr).* = 0;
+    soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cdocr).* = 0;
     const sw: c.ra8_ceu_byte_swap_t = .{
         .swap_8_bit = false,
         .swap_16_bit = true,
         .swap_32_bit = false,
     };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ceu_byte_swap_set(&sw));
-    const cdocr = c.ra8_ceu_reg32(c.k_ra8_ceu_off_cdocr).*;
-    try std.testing.expect((cdocr & c.k_ra8_ceu_cdocr_mask_cows) != 0);
-    try std.testing.expectEqual(@as(u32, 0), cdocr & c.k_ra8_ceu_cdocr_mask_cobs);
-    try std.testing.expectEqual(@as(u32, 0), cdocr & c.k_ra8_ceu_cdocr_mask_cols);
+    const cdocr = soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cdocr).*;
+    try std.testing.expect((cdocr & soc.ceu.k_ra8_ceu_cdocr_mask_cows) != 0);
+    try std.testing.expectEqual(@as(u32, 0), cdocr & soc.ceu.k_ra8_ceu_cdocr_mask_cobs);
+    try std.testing.expectEqual(@as(u32, 0), cdocr & soc.ceu.k_ra8_ceu_cdocr_mask_cols);
 }
 
 test "camera ceu: init rejects invalid configuration" {
@@ -317,7 +318,7 @@ test "camera ceu: init rejects invalid configuration" {
 
     cfg = internalCamMakeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_camera_source_ceu_init(&source, &state, &cfg));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(c.ra8_ceu_reg32(c.k_ra8_ceu_off_cstsr)));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cstsr)));
     try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.ra8_camera_source_ceu_init(&source, &state, &cfg));
     try std.testing.expectEqual(@as([*c]const c.ra8_camera_source_iface_t, null), source.iface);
     try std.testing.expect(!state.initialized);
@@ -337,7 +338,7 @@ test "camera ceu: init binds source and reports info" {
     try std.testing.expectEqual(c.k_ra8_ceu_fmt_image_capture, state.capture_format);
     try std.testing.expect(source.iface != null);
     try std.testing.expectEqual(@as(?*anyopaque, &state), source.ctx);
-    try std.testing.expectEqual(@as(u32, cfg.ceu.dst_stride), c.ra8_ceu_reg32(c.k_ra8_ceu_off_cdwdr).*);
+    try std.testing.expectEqual(@as(u32, cfg.ceu.dst_stride), soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cdwdr).*);
 
     var info = std.mem.zeroes(c.ra8_camera_source_info_t);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_camera_source_get_info(&source, &info));
@@ -392,8 +393,8 @@ test "camera ceu: capture rejects unusable storage" {
     const empty: c.ra8_camera_buffer_t = .{ .data = null, .capacity = k_cam_frame_bytes };
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, source.iface.*.capture.?(source.ctx, &empty, &frame));
 
-    try std.testing.expectEqual(@as(u32, 0), c.ra8_ceu_reg32(c.k_ra8_ceu_off_cdayr).*);
-    try std.testing.expectEqual(@as(u32, 0), c.ra8_ceu_reg32(c.k_ra8_ceu_off_capsr).*);
+    try std.testing.expectEqual(@as(u32, 0), soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cdayr).*);
+    try std.testing.expectEqual(@as(u32, 0), soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_capsr).*);
 }
 
 test "camera ceu: capture reports busy engine and poll expiry" {
@@ -407,14 +408,14 @@ test "camera ceu: capture reports busy engine and poll expiry" {
     const buffer: c.ra8_camera_buffer_t = .{ .data = data, .capacity = k_cam_frame_bytes };
     var frame = std.mem.zeroes(c.ra8_camera_frame_t);
 
-    c.ra8_ceu_reg32(c.k_ra8_ceu_off_cstsr).* = c.k_ra8_ceu_cstsr_mask_cpton;
+    soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cstsr).* = soc.ceu.k_ra8_ceu_cstsr_mask_cpton;
     try std.testing.expectEqual(c.k_ra8_err_busy, c.ra8_camera_source_capture(&source, &buffer, &frame));
-    try std.testing.expectEqual(@as(u32, 0), c.ra8_ceu_reg32(c.k_ra8_ceu_off_cdayr).*);
-    c.ra8_ceu_reg32(c.k_ra8_ceu_off_cstsr).* = 0;
+    try std.testing.expectEqual(@as(u32, 0), soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cdayr).*);
+    soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cstsr).* = 0;
 
     try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.ra8_camera_source_capture(&source, &buffer, &frame));
-    try std.testing.expectEqual(@as(u32, k_test_cov_buf_a), c.ra8_ceu_reg32(c.k_ra8_ceu_off_cdayr).*);
-    try std.testing.expect((c.ra8_ceu_reg32(c.k_ra8_ceu_off_capsr).* & c.k_ra8_ceu_capsr_mask_cpkil) != 0);
+    try std.testing.expectEqual(@as(u32, k_test_cov_buf_a), soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cdayr).*);
+    try std.testing.expect((soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_capsr).* & soc.ceu.k_ra8_ceu_capsr_mask_cpkil) != 0);
     try std.testing.expectEqual(@as([*c]const u8, null), frame.data);
     try std.testing.expectEqual(@as(u32, 0), frame.bytes);
 
@@ -426,25 +427,25 @@ test "camera ceu: capture reports busy engine and poll expiry" {
 test "camera ceu: capture-end byte counts" {
     internalCamPrep();
     var state = internalCamBareState(k_cam_frame_bytes, c.k_ra8_ceu_fmt_image_capture);
-    c.ra8_ceu_reg32(c.k_ra8_ceu_off_cetcr).* = c.k_ra8_ceu_evt_cpe;
-    c.ra8_ceu_reg32(c.k_ra8_ceu_off_cdssr).* = k_cam_data_size;
+    soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cetcr).* = soc.ceu.k_ra8_ceu_evt_cpe;
+    soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cdssr).* = k_cam_data_size;
     var bytes: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.priv_cam_ceu_wait_for_frame(&state, &bytes));
     try std.testing.expectEqual(k_cam_frame_bytes, bytes);
-    try std.testing.expectEqual(@as(u32, c.k_ra8_ceu_evt_cpe), state.last_events);
-    try std.testing.expectEqual(@as(u32, 0), c.ra8_ceu_reg32(c.k_ra8_ceu_off_cetcr).*);
+    try std.testing.expectEqual(@as(u32, soc.ceu.k_ra8_ceu_evt_cpe), state.last_events);
+    try std.testing.expectEqual(@as(u32, 0), soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cetcr).*);
 
     internalCamPrep();
     state = internalCamBareState(k_cam_frame_bytes, c.k_ra8_ceu_fmt_data_enable);
-    c.ra8_ceu_reg32(c.k_ra8_ceu_off_cetcr).* = c.k_ra8_ceu_evt_cpe;
-    c.ra8_ceu_reg32(c.k_ra8_ceu_off_cdssr).* = k_cam_data_size;
+    soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cetcr).* = soc.ceu.k_ra8_ceu_evt_cpe;
+    soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cdssr).* = k_cam_data_size;
     bytes = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.priv_cam_ceu_wait_for_frame(&state, &bytes));
     try std.testing.expectEqual(k_cam_data_size, bytes);
 
     internalCamPrep();
     state = internalCamBareState(k_cam_frame_bytes, c.k_ra8_ceu_fmt_data_enable);
-    c.ra8_ceu_reg32(c.k_ra8_ceu_off_cetcr).* = c.k_ra8_ceu_evt_cpe;
+    soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cetcr).* = soc.ceu.k_ra8_ceu_evt_cpe;
     bytes = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.priv_cam_ceu_wait_for_frame(&state, &bytes));
     try std.testing.expectEqual(k_cam_frame_bytes, bytes);
@@ -453,32 +454,32 @@ test "camera ceu: capture-end byte counts" {
 test "camera ceu: fatal faults and reset failure" {
     internalCamPrep();
     var state = internalCamBareState(k_cam_frame_bytes, c.k_ra8_ceu_fmt_image_capture);
-    const fatal: u32 = c.k_ra8_ceu_evt_cram_overflow | c.k_ra8_ceu_evt_cpe;
-    c.ra8_ceu_reg32(c.k_ra8_ceu_off_cetcr).* = fatal;
+    const fatal: u32 = soc.ceu.k_ra8_ceu_evt_cram_overflow | soc.ceu.k_ra8_ceu_evt_cpe;
+    soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cetcr).* = fatal;
     var bytes: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_err_hw_error, c.priv_cam_ceu_wait_for_frame(&state, &bytes));
     try std.testing.expectEqual(@as(u32, 0), bytes);
     try std.testing.expectEqual(fatal, state.last_events);
-    try std.testing.expectEqual(@as(u32, 0), c.ra8_ceu_reg32(c.k_ra8_ceu_off_cetcr).*);
+    try std.testing.expectEqual(@as(u32, 0), soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cetcr).*);
 
     internalCamPrep();
     state = internalCamBareState(k_cam_frame_bytes, c.k_ra8_ceu_fmt_image_capture);
-    const sync_ev: u32 = c.k_ra8_ceu_evt_hd | c.k_ra8_ceu_evt_vd;
-    c.ra8_ceu_reg32(c.k_ra8_ceu_off_cetcr).* = sync_ev;
+    const sync_ev: u32 = soc.ceu.k_ra8_ceu_evt_hd | soc.ceu.k_ra8_ceu_evt_vd;
+    soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cetcr).* = sync_ev;
     try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.priv_cam_ceu_wait_for_frame(&state, &bytes));
     try std.testing.expectEqual(sync_ev, state.last_events);
 
     internalCamPrep();
     state = internalCamBareState(k_cam_frame_bytes, c.k_ra8_ceu_fmt_image_capture);
-    c.ra8_ceu_reg32(c.k_ra8_ceu_off_cetcr).* = c.k_ra8_ceu_evt_firewall;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(c.ra8_ceu_reg32(c.k_ra8_ceu_off_cstsr)));
+    soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cetcr).* = soc.ceu.k_ra8_ceu_evt_firewall;
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cstsr)));
     try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.priv_cam_ceu_wait_for_frame(&state, &bytes));
-    try std.testing.expectEqual(@as(u32, c.k_ra8_ceu_evt_firewall), state.last_events);
+    try std.testing.expectEqual(@as(u32, soc.ceu.k_ra8_ceu_evt_firewall), state.last_events);
     c.ra8_fake_mmio_reset();
 
     internalCamPrep();
     state = internalCamBareState(k_cam_frame_bytes, c.k_ra8_ceu_fmt_image_capture);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(c.ra8_ceu_reg32(c.k_ra8_ceu_off_cstsr)));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cstsr)));
     try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.priv_cam_ceu_wait_for_frame(&state, &bytes));
     try std.testing.expectEqual(@as(u32, 0), state.last_events);
     c.ra8_fake_mmio_reset();
