@@ -943,14 +943,8 @@ ra8_add_zig_library(
   ra8_reflow_parse
 )
 
-ra8_add_zig_library(
-  NAME
-  ra8_reflow_v2
-  ZIG_ROOT
-  ${FW_ROOT}/apps/shared_libs/reflow
-  LIBRARY_NAME
-  ra8_reflow_v2
-)
+ra8_add_zig_library(NAME ra8_reflow_v2
+  ZIG_ROOT ${FW_ROOT}/apps/shared_libs/reflow LIBRARY_NAME ra8_reflow_v2)
 
 # RA8FW-1242: the streamed wire decoding + canonical layout validation for a
 # .rabook (book_stream_wire.c, book_chunked.c, book_stream.c) is Zig now
