@@ -5,11 +5,12 @@ SPDX-License-Identifier: MIT
 
 # cbz2jof
 
-A host CLI that converts a CBZ archive into the repository's JOF page-atlas
-format, one worker invocation per image entry. The Go layer owns archive
-policy; the `jof-worker` C binary owns pixels, running the firmware's own
-`jof_produce()` pipeline so a page converted here is byte-identical to one
-the RA8 would produce from the same source bytes.
+A pure-Zig host CLI that converts a CBZ archive into the repository's JOF
+page-atlas format, one worker invocation per image entry. The `cbz2jof` CLI
+(`src/cbz2jof.zig`, `src/cbz2jof_main.zig`) owns archive policy; the
+`jof-worker` binary (`src/jof_worker.zig`, `src/main.zig`) owns pixels, running
+the firmware's own `jof_produce()` pipeline so a page converted here is
+byte-identical to one the RA8 would produce from the same source bytes.
 
 ```text
 cbz2jof [--worker PATH] input.cbz output-directory
@@ -21,44 +22,38 @@ contain a separator, so neither can smuggle in a `PATH` lookup.
 
 ## What `--worker` is (and when you need it)
 
-The Go CLI never touches pixels itself. For each image it shells out to a
-separate C binary, `jof-worker` (`inc/jof_worker.h`, `src/jof_worker.c`),
-which drives the firmware's own `jof_produce()` pipeline under the codebase's
-embedded-grade constraints (bounded POSIX I/O, `RA8_NASA_RULE_3_OK`-annotated
-arenas, no `FILE *`). It is a separate process -- rather than cgo -- so the Go
-side stays dependency-free and the C side keeps those constraints intact.
+The CLI never touches pixels itself. For each image it shells out to the
+separate `jof-worker` binary, which drives the firmware's own `jof_produce()`
+pipeline under the codebase's image-decoder bounds. One adversarial image may
+fail a worker process without crashing the archive converter or losing earlier
+pages.
 
-You normally never pass `--worker` by hand: CMake stages `jof-worker` beside
-the CLI in the same build directory, so the sibling fallback just works.
+## Building and running
 
-```sh
-just apps::host::build cbz2jof                # builds both, stages worker beside CLI
-just apps::host::run cbz2jof "book.cbz out-dir"
+```text
+zig build --prefix build                      # builds cbz2jof and jof-worker in build/bin/
+zig build test                                # runs worker and cbz2jof unit + integration tests
+zig build run -- book.cbz out-dir
+```
 
-cbz2jof book.cbz out-dir                       # sibling jof-worker resolves automatically
-cbz2jof --worker /abs/path/jof-worker book.cbz out-dir   # explicit path
+Installed beside one another in `zig-out/bin/`, `cbz2jof` resolves the sibling
+`jof-worker` automatically. You can also override the worker explicitly:
+
+```text
+cbz2jof --worker /abs/path/jof-worker book.cbz out-dir
 CBZ2JOF_WORKER=/abs/path/jof-worker cbz2jof book.cbz out-dir
 ```
 
-## Where the code lives
+## Layout
 
-Each language has its own subtree, Go-idiomatic inside its module root and C
-following the firmware `inc`+`src` split:
-
-- `go/cbz2jof.go` -- reusable conversion package: argument grammar, worker
-  resolution, entry selection and ordering, limits, atomic publication.
-- `go/cmd/cbz2jof/main.go` -- CLI process entry; sibling lookup via
-  `os.Executable`.
-- `go/tests/` -- Go unit tests plus the tagged `realworker` integration test.
-- `go/go.mod` -- the Go module root (no external dependencies).
-- `inc/jof_worker.h`, `src/jof_worker.c`, `src/jof_worker_main.c` -- the
-  per-page C worker and its entry point.
-
-The Go module lives under `go/` rather than sharing the package root because
-the Go tool rejects a directory mixing Go and C sources without cgo; keeping
-the two languages in separate subtrees preserves each one's own convention
-(the C worker keeps the firmware `inc/`+`src/` split, the Go code keeps the
-module-root-plus-`cmd/` layout).
+- `src/cbz2jof.zig` -- reusable conversion library: argument grammar, worker
+  resolution, entry selection, limits, atomic page publication.
+- `src/cbz2jof_main.zig` -- CLI process entry; resolves sibling worker and
+  translates exit status (`0` ok, `1` conversion failure, `2` usage error).
+- `src/jof_worker.zig`, `src/main.zig` -- the `jof-worker` executable; reads one
+  JPEG/PNG/WebP file and writes one JOF atlas using `jof_produce()`.
+- `tests/cbz2jof_test.zig`, `tests/worker_test.zig` -- unit and real-worker
+  integration suites.
 
 ## Behavior
 

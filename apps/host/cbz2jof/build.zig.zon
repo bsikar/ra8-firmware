@@ -21,8 +21,6 @@
     .paths = .{
         "build.zig",
         "build.zig.zon",
-        "go",
-        "inc",
         "src",
         "tests",
     },
