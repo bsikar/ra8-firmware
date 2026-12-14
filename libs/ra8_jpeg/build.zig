@@ -59,6 +59,17 @@ pub fn build(b: *std.Build) void {
         built.put(entry.name, module) catch @panic("OOM");
     }
 
+    const imgdec_mod = b.dependency("ra8_imgdec", .{
+        .target = target,
+        .optimize = optimize,
+    }).module("ra8_imgdec");
+    const jpeg_mod = b.addModule("ra8_jpeg", .{
+        .root_source_file = b.path("src/ra8_jpeg.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    jpeg_mod.addImport("ra8_imgdec", imgdec_mod);
+
     const root_module = b.createModule(.{
         .root_source_file = b.path("src/root.zig"),
         .target = target,

@@ -28,6 +28,12 @@ pub fn build(b: *std.Build) void {
     });
     const optimize = b.standardOptimizeOption(.{});
 
+    _ = b.addModule("ra8_mem", .{
+        .root_source_file = b.path("src/ra8_mem.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+
     const library_module = b.createModule(.{
         .root_source_file = b.path("src/ra8_mem_abi.zig"),
         .target = target,

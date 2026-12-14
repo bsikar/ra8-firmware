@@ -22,6 +22,10 @@ pub fn build(b: *std.Build) void {
         .root_source_file = b.path("src/ra8_ui_abi.zig"),
     });
 
+    _ = b.addModule("core", .{
+        .root_source_file = b.path("src/internal/root.zig"),
+    });
+
     const library_module = b.createModule(.{
         .root_source_file = b.path("src/ra8_ui_abi.zig"),
         .target = target,

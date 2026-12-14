@@ -18,6 +18,10 @@ pub fn build(b: *std.Build) void {
         .root_source_file = b.path("src/ra8_box_abi.zig"),
     });
 
+    _ = b.addModule("core", .{
+        .root_source_file = b.path("src/internal/root.zig"),
+    });
+
     const library = b.addLibrary(.{
         .name = "ra8_box",
         .linkage = .static,

@@ -30,24 +30,19 @@ const Mux = abi.Mux;
 const Req = abi.Req;
 const Scratch = abi.Scratch;
 
-// =============================================================================
-// The ring below, still C.
-// =============================================================================
-
-extern fn ra8_arena_carve(
-    arena_ptr: ?*anyopaque,
-    bytes: u32,
-    alignment: u32,
-    out_ptr: *?*anyopaque,
-) u16;
-extern fn ra8_arena_remaining(arena_ptr: ?*const anyopaque, out_remaining: *u32) u16;
+const ra8_mem = @import("ra8_mem");
 
 fn arenaRemaining(arena_ptr: ?*anyopaque, out: *u32) u16 {
-    return ra8_arena_remaining(arena_ptr, out);
+    const self: *const ra8_mem.arena.Arena = @ptrCast(@alignCast(arena_ptr orelse
+        return Err.null_ptr));
+    out.* = ra8_mem.arena.remaining(self);
+    return Err.ok;
 }
 
 fn arenaCarve(arena_ptr: ?*anyopaque, bytes: u32, alignment: u32, out: *?*anyopaque) u16 {
-    return ra8_arena_carve(arena_ptr, bytes, alignment, out);
+    const self: *ra8_mem.arena.Arena = @ptrCast(@alignCast(arena_ptr orelse
+        return Err.null_ptr));
+    return ra8_mem.arena.carve(self, bytes, alignment, out).code();
 }
 
 const ops = arena.Ops{ .remaining = arenaRemaining, .carve = arenaCarve };

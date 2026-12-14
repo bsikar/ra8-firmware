@@ -1,0 +1,76 @@
+//! SPDX-License-Identifier: MIT
+//! Copyright (c) 2026 Brighton Sikarskie
+//!
+//! Typed Zig facade for `ra8_jpeg` over `libra8_jpeg.a` singletons (no
+//! `export fn`, no duplicate global buffers).
+
+const imgdec = @import("ra8_imgdec");
+
+pub const PullFn = *const fn (ctx: ?*anyopaque, dst: ?[*]u8, len: u32) callconv(.c) i32;
+pub const GeomFn = *const fn (ctx: ?*anyopaque, w: u16, h: u16) callconv(.c) u16;
+pub const RowsFn = *const fn (ctx: ?*anyopaque, y: u16, h: u16, rgb: ?[*]const u8, stride: u32) callconv(.c) u16;
+
+extern fn ra8_jpeg_sw_decode(
+    jpeg_buf: ?[*]const u8,
+    jpeg_len: u32,
+    out_buf: ?[*]u8,
+    out_buf_len: u32,
+    out_w: ?*u16,
+    out_h: ?*u16,
+) callconv(.c) u16;
+
+extern fn ra8_jpeg_sw_decode_stripes(
+    pull: ?PullFn,
+    pull_ctx: ?*anyopaque,
+    window: ?[*]u8,
+    window_cap: u32,
+    on_geom: ?GeomFn,
+    on_rows: ?RowsFn,
+    cb_ctx: ?*anyopaque,
+) callconv(.c) u16;
+
+extern fn ra8_jpeg_sw_get_dimensions(
+    jpeg_buf: ?[*]const u8,
+    jpeg_len: u32,
+    out_w: ?*u16,
+    out_h: ?*u16,
+) callconv(.c) u16;
+
+extern fn ra8_jpeg_sw_encode(
+    rgb_buf: ?[*]const u8,
+    width: u16,
+    height: u16,
+    quality: u8,
+    out_buf: ?[*]u8,
+    out_buf_len: u32,
+    out_len: ?*u32,
+) callconv(.c) u16;
+
+extern fn ra8_jpeg_imgdec_bind(out: ?*imgdec.Handle) callconv(.c) u16;
+
+pub fn decode(jpeg: []const u8, out: []u8, out_w: *u16, out_h: *u16) u16 {
+    return ra8_jpeg_sw_decode(jpeg.ptr, @intCast(jpeg.len), out.ptr, @intCast(out.len), out_w, out_h);
+}
+
+pub fn decodeStripes(
+    pull: PullFn,
+    pull_ctx: ?*anyopaque,
+    window: []u8,
+    on_geom: GeomFn,
+    on_rows: RowsFn,
+    cb_ctx: ?*anyopaque,
+) u16 {
+    return ra8_jpeg_sw_decode_stripes(pull, pull_ctx, window.ptr, @intCast(window.len), on_geom, on_rows, cb_ctx);
+}
+
+pub fn getDimensions(jpeg: []const u8, out_w: *u16, out_h: *u16) u16 {
+    return ra8_jpeg_sw_get_dimensions(jpeg.ptr, @intCast(jpeg.len), out_w, out_h);
+}
+
+pub fn encode(rgb: []const u8, width: u16, height: u16, quality: u8, out: []u8, out_len: *u32) u16 {
+    return ra8_jpeg_sw_encode(rgb.ptr, width, height, quality, out.ptr, @intCast(out.len), out_len);
+}
+
+pub fn imgdecBind(out: *imgdec.Handle) u16 {
+    return ra8_jpeg_imgdec_bind(out);
+}

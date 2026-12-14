@@ -1,0 +1,85 @@
+//! SPDX-License-Identifier: MIT
+//! Copyright (c) 2026 Brighton Sikarskie
+//!
+//! Pure-Zig package root for `ra8_imgdec`: exports stateless decoding, mux,
+//! scratch, sniffing, and sfnt-guard modules directly, plus typed extern
+//! bindings for the global `s_arena` / `s_scratch` singletons owned by
+//! `libra8_imgdec.a`.
+
+const ra8_mem = @import("ra8_mem");
+
+pub const abi = @import("internal/abi.zig");
+pub const arena = @import("internal/arena.zig");
+pub const dims = @import("internal/dims.zig");
+pub const fabric = @import("internal/fabric.zig");
+pub const mux = @import("internal/mux.zig");
+pub const name = @import("internal/name.zig");
+pub const scratch = @import("internal/scratch.zig");
+pub const sniff = @import("internal/sniff.zig");
+pub const stbtt_guard = @import("internal/stbtt_guard.zig");
+pub const vocab = @import("internal/vocab.zig");
+
+pub const Caps = abi.Caps;
+pub const Req = abi.Req;
+pub const Image = abi.Image;
+pub const Geom = abi.Geom;
+pub const Handle = abi.Handle;
+pub const Name = abi.Name;
+pub const Scratch = abi.Scratch;
+pub const Mux = abi.Mux;
+pub const Err = vocab.Err;
+pub const Format = vocab.Format;
+pub const Pixel = vocab.Pixel;
+
+fn arenaRemaining(arena_ptr: ?*anyopaque, out: *u32) u16 {
+    const self: *const ra8_mem.arena.Arena = @ptrCast(@alignCast(arena_ptr orelse
+        return Err.null_ptr));
+    out.* = ra8_mem.arena.remaining(self);
+    return Err.ok;
+}
+
+fn arenaCarve(arena_ptr: ?*anyopaque, bytes: u32, alignment: u32, out: *?*anyopaque) u16 {
+    const self: *ra8_mem.arena.Arena = @ptrCast(@alignCast(arena_ptr orelse
+        return Err.null_ptr));
+    return ra8_mem.arena.carve(self, bytes, alignment, out).code();
+}
+
+pub const arena_ops = arena.Ops{ .remaining = arenaRemaining, .carve = arenaCarve };
+
+pub fn pixelBytes(pixel: u32) u32 {
+    return vocab.pixelBytes(pixel);
+}
+
+pub fn sniffBytes(bytes: []const u8) vocab.Fault!u32 {
+    return sniff.sniff(bytes);
+}
+
+pub fn probeDims(bytes: []const u8) vocab.Fault!Geom {
+    return dims.dims(bytes);
+}
+
+pub fn scratchCarve(slot: *Scratch, arena_handle: *ra8_mem.arena.Arena, bytes: u32, alignment: u32) u16 {
+    slot.* = .{};
+    const want = switch (scratch.carveAlign(bytes, alignment)) {
+        .fault => |code| return code,
+        .ok => |value| value,
+    };
+    var block: ?*anyopaque = null;
+    const err = ra8_mem.arena.carve(arena_handle, bytes, want, &block).code();
+    if (err != Err.ok) return err;
+    const raw: [*]u8 = @ptrCast(block orelse return Err.no_mem);
+    return scratch.init(slot, raw[0..bytes]);
+}
+
+pub const arena_hooks = struct {
+    extern fn ra8_img_arena_bind(arena_ptr: ?*Scratch) callconv(.c) void;
+    extern fn ra8_img_arena_unbind() callconv(.c) void;
+
+    pub fn bind(arena_ptr: ?*Scratch) void {
+        ra8_img_arena_bind(arena_ptr);
+    }
+
+    pub fn unbind() void {
+        ra8_img_arena_unbind();
+    }
+};
