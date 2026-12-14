@@ -31,8 +31,10 @@ comptime {
     ));
 }
 
-extern fn ra8_log_emit_error(tag: ?[*:0]const u8, message: ?[*:0]const u8) void;
-extern fn ra8_log_emit_error_val(tag: ?[*:0]const u8, message: ?[*:0]const u8, value: u32) void;
+const log = @import("ra8_core").log;
+const hal_abi = @import("ra8_hal").abi;
+fn ra8_log_emit_error(t: [*:0]const u8, m: [*:0]const u8) void { log.emitError(t, m); }
+fn ra8_log_emit_error_val(t: [*:0]const u8, m: [*:0]const u8, v: u32) void { log.emitErrorVal(t, m, v); }
 
 const tag: [*:0]const u8 = "SDSPI";
 
@@ -405,9 +407,9 @@ pub const SciPins = core.SciPins;
 pub const SciSpiCfg = core.SciSpiCfg;
 pub const FsBackend = core.FsBackend;
 
-extern fn ra8_sci_spi_init(channel: u8, cfg: ?*const core.SciSpiCfg) u16;
-extern fn ra8_sci_spi_set_clock(channel: u8, baud_hz: u32, pclk_hz: u32) u16;
-extern fn ra8_sci_spi_xfer(channel: u8, tx: ?[*]const u8, rx: ?[*]u8, len: u32) u16;
+fn ra8_sci_spi_init(channel: u8, cfg: ?*const core.SciSpiCfg) u16 { return hal_abi.ra8_sci_spi_init(channel, @ptrCast(cfg)); }
+const ra8_sci_spi_set_clock = hal_abi.ra8_sci_spi_set_clock;
+const ra8_sci_spi_xfer = hal_abi.ra8_sci_spi_xfer;
 
 /// `ra8_pin_interface_t` (libs/ra8_core/inc/ra8_pin_interface.h), whole
 /// vtable in declaration order so the layout matches what the C side hands
@@ -422,8 +424,8 @@ const PinInterface = extern struct {
     ctx: ?*anyopaque,
 };
 
-extern fn ra8_pin_interface_default() *const PinInterface;
-extern fn ra8_pfs_route_peripheral(pin: u16, sel: u8, owner: ?[*:0]const u8) u16;
+fn ra8_pin_interface_default() *const PinInterface { return @ptrCast(hal_abi.ra8_pin_interface_default()); }
+const ra8_pfs_route_peripheral = hal_abi.ra8_pfs_route_peripheral;
 
 // ---------------------------------------------------------------------------
 // Convenience SCI Simple-SPI transport factory (Pmod SD on EK-RA8D2)

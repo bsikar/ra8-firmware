@@ -16,6 +16,8 @@ pub fn build(b: *std.Build) void {
         .default_target = ra8_build.hostDefaultTargetQuery(b),
     });
     const optimize = b.standardOptimizeOption(.{});
+    const dfu_mod = b.dependency("ra8_dfu", .{ .target = target, .optimize = optimize }).module("ra8_dfu");
+    const hal_mod = b.dependency("ra8_hal", .{ .target = target, .optimize = optimize }).module("ra8_hal");
 
     const device = b.createModule(.{
         .root_source_file = b.path("src/internal/device.zig"),
@@ -35,6 +37,8 @@ pub fn build(b: *std.Build) void {
     });
     abi.addImport("device", device);
     abi.addImport("usbx", usbx);
+    abi.addImport("ra8_dfu", dfu_mod);
+    abi.addImport("ra8_hal", hal_mod);
 
     const root_module = b.createModule(.{
         .root_source_file = b.path("src/root.zig"),

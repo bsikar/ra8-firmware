@@ -14,7 +14,8 @@ const program = @import("program");
 const slot = @import("slot");
 const upd_sess = @import("upd_session");
 
-extern fn ra8_dfu_crc32(data: [*]const u8, len: u32) u32;
+const crc32_mod = @import("crc32");
+fn ra8_dfu_crc32(data: [*]const u8, len: u32) u32 { return crc32_mod.compute(data[0..len]); }
 
 fn mramPrepare(_: ?*anyopaque, which: slot.Slot) u16 {
     const slot_base = program.base(which);

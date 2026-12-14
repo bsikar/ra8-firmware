@@ -82,9 +82,16 @@ pub const boot = struct {
 };
 
 pub const time = struct {
+    extern fn ra8_time_init(cpuclk_hz: u32) callconv(.c) ra8_err_t;
     extern fn ra8_time_ms() callconv(.c) u32;
     extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
 
+    pub fn init(cpuclk_hz: u32) ra8_err_t { return ra8_time_init(cpuclk_hz); }
     pub fn ms() u32 { return ra8_time_ms(); }
     pub fn delayMs(duration_ms: u32) void { ra8_delay_ms(duration_ms); }
+};
+
+pub const secure_abi = struct {
+    extern fn ra8_secure_memzero(ptr: ?*anyopaque, len: usize) callconv(.c) void;
+    pub fn memzero(ptr: ?*anyopaque, len: usize) void { ra8_secure_memzero(ptr, len); }
 };

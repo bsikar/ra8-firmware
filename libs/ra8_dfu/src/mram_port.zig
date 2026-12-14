@@ -31,9 +31,10 @@ const FlashCfg = extern struct {
 /// `k_ra8_flash_world_s`: MRCPC1 secure gate.
 const world_secure: u8 = 1;
 
-extern fn ra8_flash_open(cfg: *const FlashCfg) u16;
-extern fn ra8_flash_set_window(low: usize, high: usize) u16;
-extern fn ra8_flash_write_block(mram_addr: u32, src: [*]const u8, len: u32, world: u8) u16;
+const hal_abi = @import("ra8_hal").abi;
+fn ra8_flash_open(cfg: *const FlashCfg) u16 { return hal_abi.ra8_flash_open(cfg); }
+const ra8_flash_set_window = hal_abi.ra8_flash_set_window;
+const ra8_flash_write_block = hal_abi.ra8_flash_write_block;
 
 const flash_cfg = FlashCfg{
     .mrcfreq_mhz = clocks.mrcfreq_mhz,

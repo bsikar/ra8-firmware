@@ -15,20 +15,8 @@ pub const Buffer = core.Buffer;
 pub const Frame = core.Frame;
 
 /// `ra8_camera_codec_encode`, from the `ra8_camera` archive.
-extern fn ra8_camera_codec_encode(
-    codec: ?*anyopaque,
-    input: ?*const Frame,
-    output_buffer: ?*const Buffer,
-    out_frame: ?*Frame,
-) callconv(.c) u16;
-
-/// `ra8_io_stream_write`, from the `ra8_io` objects inside `ra8_core_hal`.
-extern fn ra8_io_stream_write(
-    stream: ?*anyopaque,
-    buf: ?[*]const u8,
-    len: u32,
-    out_written: ?*u32,
-) callconv(.c) u16;
+const ra8_camera_codec_encode = @import("ra8_camera").abi.ra8_camera_codec_encode;
+const ra8_io_stream_write = @import("ra8_io").abi.ra8_io_stream_write;
 
 /// `ra8_camera_codec_encode_to_stream`: encode one frame, then write the
 /// whole result to the sink in a single bounded operation.

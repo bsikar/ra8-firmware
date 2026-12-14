@@ -36,21 +36,19 @@ comptime {
     std.debug.assert(@offsetOf(Setup, "w_length") == 6);
 }
 
-extern fn ra8_usb_host_init(speed: u8) callconv(.c) u16;
-extern fn ra8_usb_host_deinit(speed: u8) callconv(.c) u16;
-extern fn ra8_usb_host_bus_reset(speed: u8, assert_reset: bool) callconv(.c) u16;
-extern fn ra8_usb_host_set_uact(speed: u8, enable: bool) callconv(.c) u16;
-extern fn ra8_usb_host_set_target(speed: u8, dev_addr: u8) callconv(.c) u16;
-extern fn ra8_usb_host_line_state(speed: u8) callconv(.c) u16;
-extern fn ra8_usb_host_control_xfer(
-    speed: u8,
-    setup: *const Setup,
-    data: ?[*]u8,
-    data_len: u16,
-    out_received: ?*u16,
-) callconv(.c) u16;
-extern fn ra8_time_ms() callconv(.c) u32;
-extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
+const hal_abi = @import("ra8_hal").abi;
+const core_time = @import("ra8_core").time;
+const ra8_usb_host_init = hal_abi.ra8_usb_host_init;
+const ra8_usb_host_deinit = hal_abi.ra8_usb_host_deinit;
+const ra8_usb_host_bus_reset = hal_abi.ra8_usb_host_bus_reset;
+const ra8_usb_host_set_uact = hal_abi.ra8_usb_host_set_uact;
+const ra8_usb_host_set_target = hal_abi.ra8_usb_host_set_target;
+const ra8_usb_host_line_state = hal_abi.ra8_usb_host_line_state;
+fn ra8_usb_host_control_xfer(speed: u8, setup: *const Setup, data: ?[*]u8, data_len: u16, out_received: ?*u16) u16 {
+    return hal_abi.ra8_usb_host_control_xfer(speed, setup, data, data_len, out_received);
+}
+const ra8_time_ms = core_time.ms;
+const ra8_delay_ms = core_time.delayMs;
 
 /// The real controller. Firmware links this; the tests do not.
 pub const Hardware = struct {

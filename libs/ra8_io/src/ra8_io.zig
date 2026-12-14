@@ -35,7 +35,7 @@ pub const Blockdev = extern struct {
 };
 
 pub const abi = struct {
-    pub extern fn ra8_io_stream_write(s: ?*Stream, buf: ?[*]const u8, len: u32, out_written: ?*u32) callconv(.c) Err;
+    pub extern fn ra8_io_stream_write(s: ?*anyopaque, buf: ?[*]const u8, len: u32, out_written: ?*u32) callconv(.c) Err;
 
     pub extern fn ra8_io_blockdev_read(bd: ?*const Blockdev, lba: u32, count: u32, buf: ?[*]u8) callconv(.c) Err;
     pub extern fn ra8_io_blockdev_write(bd: ?*const Blockdev, lba: u32, count: u32, buf: ?[*]const u8) callconv(.c) Err;

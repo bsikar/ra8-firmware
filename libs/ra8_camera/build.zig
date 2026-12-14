@@ -22,6 +22,22 @@ pub fn build(b: *std.Build) void {
         .default_target = ra8_build.hostDefaultTargetQuery(b),
     });
     const optimize = b.standardOptimizeOption(.{});
+    const core_mod = b.dependency("ra8_core", .{ .target = target, .optimize = optimize }).module("ra8_core");
+    const hal_mod = b.dependency("ra8_hal", .{ .target = target, .optimize = optimize }).module("ra8_hal");
+    const jpeg_mod = b.dependency("ra8_jpeg", .{ .target = target, .optimize = optimize }).module("ra8_jpeg");
+    const ov5640_mod = b.dependency("ra8_ov5640", .{ .target = target, .optimize = optimize }).module("ra8_ov5640");
+    const cam_facade_mod = b.addModule("ra8_camera", .{
+        .root_source_file = b.path("src/ra8_camera.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    const cam_imports = &[_]std.Build.Module.Import{
+        .{ .name = "ra8_core", .module = core_mod },
+        .{ .name = "ra8_hal", .module = hal_mod },
+        .{ .name = "ra8_jpeg", .module = jpeg_mod },
+        .{ .name = "ra8_ov5640", .module = ov5640_mod },
+        .{ .name = "ra8_camera", .module = cam_facade_mod },
+    };
 
     // Keep the public C entry points and each backend in separate archive
     // members. This lets the system linker pull only the adapter(s) an
@@ -53,6 +69,7 @@ pub fn build(b: *std.Build) void {
     };
     for (archive_roots) |root| {
         const module = b.createModule(.{
+            .imports = cam_imports,
             .root_source_file = b.path(root),
             .target = target,
             .optimize = optimize,
@@ -80,7 +97,8 @@ pub fn build(b: *std.Build) void {
     // One module root re-exporting the facade and every backend, so the ABI
     // membrane is compiled once per test binary.
     const backends_module = b.createModule(.{
-        .root_source_file = b.path("src/backends.zig"),
+        .imports = cam_imports,
+            .root_source_file = b.path("src/backends.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -89,7 +107,8 @@ pub fn build(b: *std.Build) void {
     // symbols of the modelled peripheral, which must not be linked into the
     // other test binaries.
     const source_ceu_module = b.createModule(.{
-        .root_source_file = b.path("src/source_ceu.zig"),
+        .imports = cam_imports,
+            .root_source_file = b.path("src/source_ceu.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -102,7 +121,8 @@ pub fn build(b: *std.Build) void {
     const source_ceu_tests = b.addTest(.{ .root_module = source_ceu_test_module });
 
     const ov5640_open_module = b.createModule(.{
-        .root_source_file = b.path("src/ov5640_open.zig"),
+        .imports = cam_imports,
+            .root_source_file = b.path("src/ov5640_open.zig"),
         .target = target,
         .optimize = optimize,
     });

@@ -23,6 +23,14 @@ pub fn build(b: *std.Build) void {
         .default_target = ra8_build.hostDefaultTargetQuery(b),
     });
     const optimize = b.standardOptimizeOption(.{});
+    const core_mod = b.dependency("ra8_core", .{ .target = target, .optimize = optimize }).module("ra8_core");
+    const hal_mod = b.dependency("ra8_hal", .{ .target = target, .optimize = optimize }).module("ra8_hal");
+    const board_mod = b.dependency("ra8_board_ek_ra8d2", .{ .target = target, .optimize = optimize }).module("ra8_board_ek_ra8d2");
+    const pal_imports = &[_]std.Build.Module.Import{
+        .{ .name = "ra8_core", .module = core_mod },
+        .{ .name = "ra8_hal", .module = hal_mod },
+        .{ .name = "ra8_board_ek_ra8d2", .module = board_mod },
+    };
 
     const off_target = b.option(
         bool,
@@ -43,6 +51,7 @@ pub fn build(b: *std.Build) void {
     build_options.addOption(bool, "boot_enable_cache_mpu", boot_enable_cache_mpu);
 
     const library_module = b.createModule(.{
+        .imports = pal_imports,
         .root_source_file = b.path("src/ra8_display_pal_abi.zig"),
         .target = target,
         .optimize = optimize,
@@ -66,7 +75,8 @@ pub fn build(b: *std.Build) void {
     const backlight_obj = b.addObject(.{
         .name = "ra8_display_pal_backlight",
         .root_module = b.createModule(.{
-            .root_source_file = b.path("src/ra8_display_pal_backlight_abi.zig"),
+            .imports = pal_imports,
+        .root_source_file = b.path("src/ra8_display_pal_backlight_abi.zig"),
             .target = target,
             .optimize = optimize,
             .pic = true,
@@ -84,6 +94,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     const abi_module = b.createModule(.{
+        .imports = pal_imports,
         .root_source_file = b.path("src/ra8_display_pal_abi.zig"),
         .target = target,
         .optimize = optimize,
@@ -146,6 +157,7 @@ pub fn build(b: *std.Build) void {
     const backlight_tests = b.addTest(.{ .root_module = backlight_test_module });
 
     const backlight_abi_module = b.createModule(.{
+        .imports = pal_imports,
         .root_source_file = b.path("src/ra8_display_pal_backlight_abi.zig"),
         .target = target,
         .optimize = optimize,

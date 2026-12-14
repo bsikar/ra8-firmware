@@ -30,14 +30,15 @@ pub const MpuError = enum(u16) {
 /// Component tag on the library log lines, matching `s_tag` from C.
 const tag: [*:0]const u8 = "MPU";
 
-extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
+const ra8_log_emit_error = @import("ra8_core").log.emitError;
+const hal_abi = @import("ra8_hal").abi;
 
 // The host build routes the barriers through the stub translation unit the C
 // header declares under RA8_OFF_TARGET; a freestanding build emits them
 // inline. `dsb sy` / `isb sy` are the assembler spellings in the C
 // `dsb 0xF` / `isb 0xF`: option 0xF is SY.
-extern fn ra8_hw_dsb() void;
-extern fn ra8_hw_isb() void;
+const ra8_hw_dsb = hal_abi.ra8_hw_dsb;
+const ra8_hw_isb = hal_abi.ra8_hw_isb;
 
 inline fn dsb() void {
     if (build_config.off_target) {

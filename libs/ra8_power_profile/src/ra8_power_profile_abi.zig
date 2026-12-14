@@ -43,7 +43,7 @@ pub const Config = extern struct {
 /// Component tag for diagnostic logging, matching the C `RA8_POWER_PROFILE_TAG`.
 const tag: [*:0]const u8 = "PWRPROF";
 
-extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
+const ra8_log_emit_error = @import("ra8_core").log.emitError;
 
 var state: implementation.Profiler = .{};
 var config: Config = .{};

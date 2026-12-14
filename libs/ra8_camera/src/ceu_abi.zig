@@ -132,19 +132,10 @@ comptime {
 }
 
 /// Claim the CEU and program one capture descriptor: Closed to Idle.
-pub extern fn ra8_ceu_init(cfg: *const Config) callconv(.c) u16;
-
-/// Release the CEU claim: Idle to Closed.
-pub extern fn ra8_ceu_deinit() callconv(.c) u16;
-
-/// Software-reset an in-flight capture: Capturing to Idle.
-pub extern fn ra8_ceu_reset() callconv(.c) u16;
-
-/// Clear the named CETCR event latches.
-pub extern fn ra8_ceu_clear_status(event_bits: u32) callconv(.c) u16;
-
-/// Observe CETCR, CDSSR and CSTSR in one read.
-pub extern fn ra8_ceu_status_snapshot(out_status: *Status) callconv(.c) u16;
-
-/// Arm one capture against the supplied DMA addresses.
-pub extern fn ra8_ceu_capture_start_ex(buffers: *const Buffers) callconv(.c) u16;
+const hal_abi = @import("ra8_hal").abi;
+pub fn ra8_ceu_init(cfg: *const Config) u16 { return hal_abi.ra8_ceu_init(cfg); }
+pub fn ra8_ceu_deinit() u16 { return hal_abi.ra8_ceu_deinit(); }
+pub fn ra8_ceu_reset() u16 { return hal_abi.ra8_ceu_reset(); }
+pub fn ra8_ceu_clear_status(event_bits: u32) u16 { return hal_abi.ra8_ceu_clear_status(event_bits); }
+pub fn ra8_ceu_status_snapshot(out_status: *Status) u16 { return hal_abi.ra8_ceu_status_snapshot(out_status); }
+pub fn ra8_ceu_capture_start_ex(buffers: *const Buffers) u16 { return hal_abi.ra8_ceu_capture_start_ex(buffers); }

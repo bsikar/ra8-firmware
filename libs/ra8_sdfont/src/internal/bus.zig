@@ -35,7 +35,10 @@ const Transport = extern struct {
     ctx: ?*anyopaque,
 };
 
-extern fn ra8_pfs_route_peripheral(pin: u16, psel: Psel, owner: [*:0]const u8) u16;
+const hal_abi = @import("ra8_hal").abi;
+const sdmmc_abi = @import("ra8_sdmmc_spi").abi;
+const fs_abi = @import("ra8_fs").abi;
+fn ra8_pfs_route_peripheral(pin: u16, psel: Psel, owner: [*:0]const u8) u16 { return hal_abi.ra8_pfs_route_peripheral(pin, @intFromEnum(psel), owner); }
 
 /// `ra8_pin_interface_t` (libs/ra8_core/inc/ra8_pin_interface.h). The whole
 /// vtable, in declaration order, because the layout has to be exact: this
@@ -50,12 +53,12 @@ const PinInterface = extern struct {
     ctx: ?*anyopaque,
 };
 
-extern fn ra8_pin_interface_default() *const PinInterface;
-extern fn ra8_sci_spi_init(channel: u8, cfg: *const SciSpiCfg) u16;
-extern fn ra8_sci_spi_set_clock(channel: u8, baud_hz: u32, pclk_hz: u32) u16;
-extern fn ra8_sci_spi_xfer(channel: u8, tx: ?[*]const u8, rx: ?[*]u8, len: u32) u16;
-extern fn ra8_sdmmc_spi_init(transport: *const Transport) u16;
-extern fn ra8_sdmmc_spi_bind_fs_backend(out_backend: *FsBackend) u16;
+fn ra8_pin_interface_default() *const PinInterface { return @ptrCast(hal_abi.ra8_pin_interface_default()); }
+fn ra8_sci_spi_init(channel: u8, cfg: *const SciSpiCfg) u16 { return hal_abi.ra8_sci_spi_init(channel, @ptrCast(cfg)); }
+const ra8_sci_spi_set_clock = hal_abi.ra8_sci_spi_set_clock;
+const ra8_sci_spi_xfer = hal_abi.ra8_sci_spi_xfer;
+fn ra8_sdmmc_spi_init(transport: *const Transport) u16 { return sdmmc_abi.ra8_sdmmc_spi_init(transport); }
+fn ra8_sdmmc_spi_bind_fs_backend(out_backend: *FsBackend) u16 { return sdmmc_abi.ra8_sdmmc_spi_bind_fs_backend(out_backend); }
 
 /// `ra8_fs_backend_t`: block-device vtable plus its context. Filled by the SD
 /// driver and handed straight to the mount, never read here, but the layout
@@ -70,8 +73,8 @@ const FsBackend = extern struct {
     ctx: ?*anyopaque = null,
 };
 
-extern fn ra8_fs_mount(backend: *const FsBackend, out_handle: *?*anyopaque) u16;
-extern fn ra8_fs_unmount(handle: *anyopaque) u16;
+fn ra8_fs_mount(backend: *const FsBackend, out_handle: *?*anyopaque) u16 { return fs_abi.ra8_fs_mount(@ptrCast(backend), out_handle); }
+fn ra8_fs_unmount(handle: *anyopaque) u16 { return fs_abi.ra8_fs_unmount(handle); }
 
 /// What the transport callbacks need, carried through `ctx`. One card at a
 /// time, matching the single static context the C kept.

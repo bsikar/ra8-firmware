@@ -63,9 +63,10 @@ comptime {
     std.debug.assert(@sizeOf(State) == 36);
 }
 
-extern fn ra8_cache_dcache_clean_invalidate_by_addr(addr: ?*const anyopaque, size: u32) callconv(.c) u16;
-extern fn ra8_cache_dcache_invalidate_by_addr(addr: ?*const anyopaque, size: u32) callconv(.c) u16;
-extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
+const hal_abi = @import("ra8_hal").abi;
+const ra8_cache_dcache_clean_invalidate_by_addr = hal_abi.ra8_cache_dcache_clean_invalidate_by_addr;
+const ra8_cache_dcache_invalidate_by_addr = hal_abi.ra8_cache_dcache_invalidate_by_addr;
+const ra8_delay_ms = @import("ra8_core").time.delayMs;
 
 /// `ra8_err_t` values only the CEU path produces.
 const hw = struct {

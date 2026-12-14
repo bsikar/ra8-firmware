@@ -15,8 +15,12 @@ pub fn build(b: *std.Build) void {
         .default_target = ra8_build.hostDefaultTargetQuery(b),
     });
     const optimize = b.standardOptimizeOption(.{});
+    const hal_mod = b.dependency("ra8_hal", .{ .target = target, .optimize = optimize }).module("ra8_hal");
+    const sdmmc_mod = b.dependency("ra8_sdmmc_spi", .{ .target = target, .optimize = optimize }).module("ra8_sdmmc_spi");
+    const fs_mod = b.dependency("ra8_fs", .{ .target = target, .optimize = optimize }).module("ra8_fs");
 
     const library_module = b.createModule(.{
+        .imports = &.{ .{ .name = "ra8_hal", .module = hal_mod }, .{ .name = "ra8_sdmmc_spi", .module = sdmmc_mod }, .{ .name = "ra8_fs", .module = fs_mod } },
         .root_source_file = b.path("src/ra8_sdfont_abi.zig"),
         .target = target,
         .optimize = optimize,

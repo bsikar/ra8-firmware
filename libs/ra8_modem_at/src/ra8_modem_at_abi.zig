@@ -28,7 +28,7 @@ const Err = struct {
 /// `RA8_MODEM_AT_TAG` in the C.
 const tag: [*:0]const u8 = "MODEM_AT";
 
-extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
+const ra8_log_emit_error = @import("ra8_core").log.emitError;
 
 /// `ra8_modem_at_urc_fn_t`.
 pub const UrcFn = *const fn (line: [*:0]const u8, ctx: ?*anyopaque) callconv(.c) void;

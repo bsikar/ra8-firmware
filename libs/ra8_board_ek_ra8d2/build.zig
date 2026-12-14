@@ -24,6 +24,11 @@ pub fn build(b: *std.Build) void {
         .default_target = ra8_build.hostDefaultTargetQuery(b),
     });
     const optimize = b.standardOptimizeOption(.{});
+    _ = b.addModule("ra8_board_ek_ra8d2", .{
+        .root_source_file = b.path("src/ra8_board_ek_ra8d2.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
 
     // The boot MPU marks the CPU0 <-> CPU1 window Normal non-cacheable only
     // under RA8_BOOT_ENABLE_CACHE_MPU, and the shared-RAM descriptor reports

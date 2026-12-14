@@ -36,8 +36,9 @@ const tag: [*:0]const u8 = "ra8_display_pal";
 /// dispatcher's, exactly as the two C translation units had.
 const tag_policy: [*:0]const u8 = "disp_policy";
 
-extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
-extern fn ra8_log_emit_info(tag: [*:0]const u8, message: [*:0]const u8) void;
+const log = @import("ra8_core").log;
+const ra8_log_emit_error = log.emitError;
+const ra8_log_emit_info = log.emitInfo;
 
 /// Log a rejected pointer the way `RA8_CHECK_NULL_PTR` did, then answer
 /// `k_ra8_err_null_ptr`.

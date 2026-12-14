@@ -76,6 +76,9 @@ pub fn imgdecBind(out: *imgdec.Handle) u16 {
 }
 
 pub const abi = struct {
+    pub fn swEncode(rgb_buf: ?[*]const u8, width: u16, height: u16, quality: u8, out_buf: ?[*]u8, out_buf_len: u32, out_len: ?*u32) u16 {
+        return ra8_jpeg_sw_encode(rgb_buf, width, height, quality, out_buf, out_buf_len, out_len);
+    }
     pub fn swDecodeStripes(pull: anytype, pull_ctx: ?*anyopaque, window: ?[*]u8, window_cap: u32, on_geom: anytype, on_rows: anytype, cb_ctx: ?*anyopaque) u16 {
         return ra8_jpeg_sw_decode_stripes(@ptrCast(pull), pull_ctx, window, window_cap, @ptrCast(on_geom), @ptrCast(on_rows), cb_ctx);
     }
