@@ -18,6 +18,7 @@ pub const bench_targets = [_]struct {
         .name = "bench_ra8_crc",
         .src = "bench/src/bench_ra8_crc.zig",
         .headers =
+        \\#include <stdbool.h>
         \\#include <stdint.h>
         \\#include <unistd.h>
         \\#include "ra8_bench.h"
@@ -30,6 +31,7 @@ pub const bench_targets = [_]struct {
         .name = "bench_ra8_jpeg_sw",
         .src = "bench/src/bench_ra8_jpeg_sw.zig",
         .headers =
+        \\#include <stdbool.h>
         \\#include <stdint.h>
         \\#include <unistd.h>
         \\#include "ra8_bench.h"
@@ -42,6 +44,7 @@ pub const bench_targets = [_]struct {
         .name = "bench_ra8_gfx_text",
         .src = "bench/src/bench_ra8_gfx_text.zig",
         .headers =
+        \\#include <stdbool.h>
         \\#include <stdint.h>
         \\#include <unistd.h>
         \\#include "ra8_bench.h"
@@ -100,8 +103,10 @@ pub fn wireBenchTests(b: *std.Build, ctx: special.SpecialContext) usize {
             b,
             ctx,
             "test_ra8_bench_output",
+            \\#include <stdbool.h>
             \\#include <stddef.h>
-            \\#include <stdint.h>
+            \\#include <stdbool.h>
+        \\#include <stdint.h>
             \\#include "ra8_attributes.h"
             \\#include "ra8_bench.h"
             \\

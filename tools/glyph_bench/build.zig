@@ -1,33 +1,29 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! tools/glyph_bench -- host build of the glyph-cache budget sweep. The sweep
-//! drives the REAL ra8_glyph_atlas over a realistic page-render glyph stream
-//! and reports hit rate and rasterisations saved per cell budget.
-//!
-//!   zig build --prefix build
-//!   ./build/bin/glyph_bench
-//!
-//! RA8FW-999: built through the Zig graph like every other host tool; the
-//! C-era CMake build linked the same three Zig archives (ra8_io, ra8_mem,
-//! ra8_core's ra8_core_zig) instead of compiling their sources by path.
+//! tools/glyph_bench -- pure-Zig host build of the glyph-cache budget sweep.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
+const Translator = @import("translate_c").Translator;
+
+const c_header =
+    \\#include <stddef.h>
+    \\#include <stdint.h>
+    \\#include "ra8_attributes.h"
+    \\#include "ra8_err.h"
+    \\#include "ra8_glyph_atlas.h"
+    \\#include "ra8_host.h"
+    \\#include "ra8_io_stream.h"
+    \\#include "ra8_keycache.h"
+    \\#include "ra8_log.h"
+    \\
+;
 
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{ .default_target = ra8_build.hostDefaultTargetQuery(b) });
-    // The benchmark measures, so the default build optimizes like the C-era
-    // tool build did (-O2); an explicit -Doptimize still wins.
     const optimize = b.standardOptimizeOption(.{ .preferred_optimize_mode = .ReleaseFast });
 
-    // ra8_log and the glyph atlas are Zig now, so the bench links the ra8_core,
-    // ra8_mem and ra8_io archives instead of compiling those sources by path.
-    // ra8_io is built with function sections, so the linker drops the
-    // block-device units the bench never reaches (--gc-sections below).
-    // The bench reaches only the stream ABI, so it links ra8_io's narrow
-    // stream archive: root.zig's comptime block would keep every facade (and
-    // its extern driver deps) in the archive, which --gc-sections cannot drop.
     const posix_dep = b.dependency("ra8_posix", .{ .target = target, .optimize = optimize });
     const if_dep = b.dependency("ra8_if", .{ .target = target, .optimize = optimize });
     const io_dep = b.dependency("ra8_io", .{ .target = target, .optimize = optimize, .units = "stream" });
@@ -35,21 +31,48 @@ pub fn build(b: *std.Build) void {
     const core_dep = b.dependency("ra8_core", .{ .target = target, .optimize = optimize });
     const arch_dep = b.dependency("ra8_arch", .{ .target = target, .optimize = optimize });
 
-    const mod = b.createModule(.{ .target = target, .optimize = optimize });
-    mod.link_libc = true;
-    mod.linkLibrary(posix_dep.artifact("ra8_posix"));
-    mod.linkLibrary(if_dep.artifact("if"));
-    mod.linkLibrary(io_dep.artifact("ra8_io"));
-    mod.linkLibrary(mem_dep.artifact("ra8_mem"));
-    mod.linkLibrary(core_dep.artifact("ra8_core_zig"));
-    mod.linkLibrary(arch_dep.artifact("ra8_arch"));
-    mod.addIncludePath(b.path("../../port/posix/inc"));
-    mod.addIncludePath(b.path("../../port/posix/src"));
-    mod.addCSourceFiles(.{
-        .root = b.path("src"),
-        .files = &.{"glyph_bench.c"},
-        .flags = &.{ "-std=gnu23", "-Wall", "-Wextra", "-Werror", "-DRA8_OFF_TARGET" },
+    const posix_lib = posix_dep.artifact("ra8_posix");
+    const if_lib = if_dep.artifact("if");
+    const io_lib = io_dep.artifact("ra8_io");
+    const mem_lib = mem_dep.artifact("ra8_mem");
+    const core_c_lib = core_dep.artifact("ra8_core");
+    const core_lib = core_dep.artifact("ra8_core_zig");
+    const arch_lib = arch_dep.artifact("ra8_arch");
+
+    const hdr = b.addWriteFiles().add("glyph_bench_c.h", c_header);
+    const t: Translator = .init(b.dependency("translate_c", .{}), .{
+        .c_source_file = hdr,
+        .target = target,
+        .optimize = optimize,
+        .link_libc = true,
+        .default_init = true,
     });
+    t.defineCMacro("RA8_OFF_TARGET", "1");
+    t.defineCMacro("static_assert", "_Static_assert");
+    t.defineCMacro("alignas", "_Alignas");
+    t.defineCMacro("alignof", "_Alignof");
+    t.defineCMacro("nullptr", "((void*)0)");
+    t.addIncludePath(core_c_lib.getEmittedIncludeTree());
+    t.addIncludePath(mem_lib.getEmittedIncludeTree());
+    t.addIncludePath(io_lib.getEmittedIncludeTree());
+    t.addIncludePath(if_lib.getEmittedIncludeTree());
+    t.addIncludePath(b.path("../../port/posix/inc"));
+    t.addIncludePath(b.path("../../port/posix/src"));
+
+    const mod = b.createModule(.{
+        .root_source_file = b.path("src/glyph_bench.zig"),
+        .target = target,
+        .optimize = optimize,
+        .link_libc = true,
+        .sanitize_c = .off,
+    });
+    mod.addImport("c", t.mod);
+    mod.linkLibrary(posix_lib);
+    mod.linkLibrary(if_lib);
+    mod.linkLibrary(io_lib);
+    mod.linkLibrary(mem_lib);
+    mod.linkLibrary(core_lib);
+    mod.linkLibrary(arch_lib);
 
     const exe = b.addExecutable(.{ .name = "glyph_bench", .root_module = mod });
     exe.link_gc_sections = true;
