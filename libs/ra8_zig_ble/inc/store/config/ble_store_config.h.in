@@ -1,0 +1,10 @@
+#pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
+int ble_store_config_read(int obj_type, const void* key, void* dst);
+int ble_store_config_write(int obj_type, const void* val);
+int ble_store_config_delete(int obj_type, const void* key);
+#ifdef __cplusplus
+}
+#endif

@@ -217,6 +217,10 @@ pub fn appendLibraryArchives(
             addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "xml_reader", .artifact = "xml_reader" });
             continue;
         }
+        if (std.mem.eql(u8, library, "ra8_nimble_c6link")) {
+            addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "ra8_zig_ble", .artifact = "ra8_nimble_c6link" });
+            continue;
+        }
         if (!migrated_libs.contributesArchive(b, library)) continue;
         const dep = if (std.mem.eql(u8, library, "ra8_epd_cal")) b.dependency(library, .{
             .target = arm_target,

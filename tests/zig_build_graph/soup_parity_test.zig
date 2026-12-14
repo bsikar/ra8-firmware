@@ -17,7 +17,6 @@ const cpu1_tx = graph.cross_image;
 
 const cmake_netxduo = @embedFile("cmake_netxduo");
 const cmake_usbx = @embedFile("cmake_usbx");
-const cmake_nimble = @embedFile("cmake_nimble");
 const cmake_ra8_warnings = @embedFile("cmake_ra8_warnings");
 const cmake_ccache = @embedFile("cmake_ccache");
 const cmake_tc_ra8d2 = @embedFile("cmake_toolchain_ra8d2");
@@ -78,16 +77,13 @@ test "RA8FW-1473: levelx and levelx_standalone resolve to ra8_zig_levelx" {
     try std.testing.expect(containsZigSrc(mw.levelx.zig_sources, "libs/ra8_zig_levelx/src/lx_nor_driver_ra8_xspi.zig"));
 }
 
-test "RA8FW-1474: nimble matches cmake/nimble.cmake defines, flags, force-include, and exclusions" {
-    try std.testing.expect(std.mem.indexOf(u8, cmake_nimble, "ble_gatts_lcl") != null);
-    try std.testing.expect(std.mem.indexOf(u8, cmake_nimble, "-fshort-enums") != null);
-    try std.testing.expect(containsStr(mw.nimble.public_defines, "-DRA8_TARGET_BUILD"));
-    try std.testing.expect(containsStr(mw.nimble.soup_compile_options, "-fshort-enums"));
-    try std.testing.expect(containsStr(mw.nimble.soup_compile_options, "-ffreestanding"));
-    try std.testing.expect(containsStr(mw.nimble.soup_compile_options, "-DNDEBUG"));
-    try std.testing.expect(containsStr(mw.nimble.soup_force_includes, "port/nimble/inc/nimble_port_alloc.h"));
+test "RA8FW-1474: nimble resolves to ra8_zig_ble_compat archive and headers" {
+    try std.testing.expectEqual(@as(usize, 0), mw.nimble.soup_c_sources.len);
     try std.testing.expectEqual(@as(usize, 0), mw.nimble.app_sources.len);
-    try std.testing.expectEqual(@as(usize, 3), mw.nimble.zig_sources.len);
+    try std.testing.expect(containsStr(mw.nimble.public_defines, "-DRA8_TARGET_BUILD"));
+    try std.testing.expectEqualStrings("ra8_zig_ble_compat", mw.nimble.zig_archives[0].artifact);
+    try std.testing.expect(containsStr(mw.nimble.public_system_include_dirs, "gen:ra8_zig_ble:ble_headers"));
+    try std.testing.expectEqual(@as(usize, 2), mw.nimble.zig_sources.len);
 }
 
 test "RA8FW-1475: mbedtls resolves to ra8_zig_tls archives and headers" {

@@ -378,7 +378,6 @@ pub fn addSoupParityTests(
     const cmake_parity_files = [_]struct { name: []const u8, path: []const u8 }{
         .{ .name = "cmake_netxduo", .path = "cmake/netxduo.cmake" },
         .{ .name = "cmake_usbx", .path = "cmake/usbx.cmake" },
-        .{ .name = "cmake_nimble", .path = "cmake/nimble.cmake" },
         .{ .name = "cmake_ra8_warnings", .path = "cmake/ra8_warnings.cmake" },
         .{ .name = "cmake_ccache", .path = "cmake/ccache.cmake" },
         .{ .name = "cmake_toolchain_ra8d2", .path = "cmake/toolchain-ra8d2.cmake" },

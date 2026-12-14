@@ -1377,7 +1377,7 @@ ra8_add_zig_library(
   NAME
   ra8_nimble_c6link
   ZIG_ROOT
-  ${FW_ROOT}/port/nimble
+  ${FW_ROOT}/libs/ra8_zig_ble
   LIBRARY_NAME
   ra8_nimble_c6link
 )

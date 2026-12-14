@@ -218,6 +218,12 @@ pub fn addC6ProtoIncludes(obj: anytype, c6proto: *std.Build.Dependency) void {
     obj.addIncludePath(c6proto.namedWriteFiles("c6proto_idf_headers").getDirectory());
 }
 
+/// Attach generated `ra8_zig_ble` compatibility headers (`ble_hci_*`,
+/// `nimble/*`, `host/*`, `services/*`, `os/*`, `syscfg/*`) to a module or Translator.
+pub fn addBleIncludes(obj: anytype, ble: *std.Build.Dependency) void {
+    obj.addIncludePath(ble.namedWriteFiles("ble_headers").getDirectory());
+}
+
 /// Attach all common include directories (first-party + test support + c6proto)
 /// to a module.
 pub fn addCommonIncludes(

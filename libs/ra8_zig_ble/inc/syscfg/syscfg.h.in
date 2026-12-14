@@ -9,7 +9,7 @@
  * Apache NimBLE translation units include ``"syscfg/syscfg.h"``. Putting this
  * directory ahead of upstream ``porting/nimble/include`` lets this header
  * pre-define RA8-specific overrides before pulling in the upstream defaults
- * via ``#include_next "syscfg/syscfg.h"`` (which wraps each default in
+ * originally via ``#include_next "syscfg/syscfg.h"`` (which wraps each default in
  * ``#ifndef``).
  *
  * Key overrides:
@@ -102,4 +102,4 @@
 #define MYNEWT_VAL_BLE_SVC_BAS_BATTERY_LEVEL_READ_PERM (0)
 
 /* Inherit upstream NimBLE defaults for every macro not overridden above. */
-#include_next "syscfg/syscfg.h"
+/* First-party Zig BLE stack; no upstream syscfg defaults needed. */

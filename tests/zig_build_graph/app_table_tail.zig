@@ -285,7 +285,7 @@ pub const apps = [_]CrossApp{
         .threadx_heap = "SDRAM",
         .zig_main = "src/main.zig",
         .local = .{
-            .include_dirs = &.{"port/nimble/inc"},
+            .include_dirs = &.{"gen:ra8_zig_ble:ble_headers"},
         },
     },
     .{

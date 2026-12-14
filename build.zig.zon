@@ -118,11 +118,7 @@
             .hash = "translate_c-0.0.0-Q_BUWoFOBwAhz77Zd15HCVuhTKzdUKc94kezmCeJ7IC_",
             .lazy = true,
         },
-        .nimble = .{
-            .url = "https://github.com/apache/mynewt-nimble/archive/a7a156f28954819e158b62dd613008f22f9cf73b.tar.gz",
-            .hash = "N-V-__8AAGXukwCsPZWLszqjHEq2BSv7gwvQcmCQ8FZ3C7BA",
-            .lazy = true,
-        },
+        .ra8_zig_ble = .{ .path = "libs/ra8_zig_ble" },
         .netxduo = .{
             .url = "https://github.com/eclipse-threadx/netxduo/archive/8b6e03ac30ab688bec02c69d42f2304b7f72a202.tar.gz",
             .hash = "N-V-__8AAPZtwAhYa3pneorsST1dPMt0UEWk2_bDy9Cdc3To",
@@ -132,9 +128,6 @@
         // Mbed TLS and TF-PSA-Crypto, from bsikar forks that only add the
         // generated headers upstream builds at configure time. The Zig build
         // Eclipse USBX device stack (usbx middleware, tz_nsc_cgc_usb NS image).
-        .ra8_nimble_c6link = .{
-            .path = "port/nimble",
-        },
         .usbx = .{
             .url = "https://github.com/eclipse-threadx/usbx/archive/6dc0cf233d5b7ee6e1a7434581964975f8d8d37b.tar.gz",
             .hash = "N-V-__8AAOXoRQGfmvONnuF6PJBJcnL5BhJXM69TKQ9f_w3A",

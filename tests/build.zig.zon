@@ -27,6 +27,7 @@
         .ra8_zig_levelx = .{ .path = "../libs/ra8_zig_levelx" },
         .ra8_zig_tls = .{ .path = "../libs/ra8_zig_tls" },
         .ra8_zig_c6proto = .{ .path = "../libs/ra8_zig_c6proto" },
+        .ra8_zig_ble = .{ .path = "../libs/ra8_zig_ble" },
         .ra8_devcfg = .{ .path = "../libs/ra8_devcfg" },
         .ra8_dfu = .{ .path = "../libs/ra8_dfu" },
         .ra8_display_pal = .{ .path = "../libs/ra8_display_pal" },
@@ -89,14 +90,6 @@
         .xml_reader = .{ .path = "../apps/shared_libs/xml" },
         .zoom = .{ .path = "../apps/shared_libs/zoom" },
         // Pinned vendored third-party packages (same URLs/hashes as root build.zig.zon)
-        .ra8_nimble_c6link = .{
-            .path = "../port/nimble",
-        },
-        .nimble = .{
-            .url = "https://github.com/apache/mynewt-nimble/archive/a7a156f28954819e158b62dd613008f22f9cf73b.tar.gz",
-            .hash = "N-V-__8AAGXukwCsPZWLszqjHEq2BSv7gwvQcmCQ8FZ3C7BA",
-            .lazy = true,
-        },
     },
     .paths = .{
         "build.zig",

@@ -72,8 +72,7 @@ pub const esp_hosted = Middleware{
     .zig_libraries = &.{"ra8_io"},
 };
 
-/// Apache NimBLE 1.10.0 host stack + ThreadX NPL port, matching
-/// cmake/nimble.cmake and port/nimble/CMakeLists.txt.
+/// First-party Zig BLE host stack + NimBLE C-ABI compat (`libs/ra8_zig_ble`).
 pub const nimble = Middleware{
     .name = "nimble",
     .soup_c_dirs = &.{},
@@ -82,58 +81,19 @@ pub const nimble = Middleware{
     .project_sources = &.{},
     .private_include_dirs = &.{ "libs/ra8_core/inc", "libs/ra8_hal/inc" },
     .public_include_dirs = &.{},
-    .soup_c_globs = &.{.{
-        .dir = "pkg:nimble/nimble/host/src",
-        .excluded_prefixes = &.{"ble_gatts_lcl.c"},
-    }},
-    .soup_c_sources = &.{
-        "pkg:nimble/nimble/host/util/src/addr.c",
-        "pkg:nimble/nimble/host/services/bas/src/ble_svc_bas.c",
-        "pkg:nimble/nimble/host/services/dis/src/ble_svc_dis.c",
-        "pkg:nimble/nimble/host/services/gap/src/ble_svc_gap.c",
-        "pkg:nimble/nimble/host/services/gatt/src/ble_svc_gatt.c",
-        "pkg:nimble/nimble/host/store/config/src/ble_store_config.c",
-        "pkg:nimble/nimble/host/store/config/src/ble_store_config_conf.c",
-        "pkg:nimble/nimble/transport/src/monitor.c",
-        "pkg:nimble/nimble/transport/src/transport.c",
-        "pkg:nimble/porting/nimble/src/endian.c",
-        "pkg:nimble/porting/nimble/src/mem.c",
-        "pkg:nimble/porting/nimble/src/nimble_port.c",
-        "pkg:nimble/porting/nimble/src/os_mbuf.c",
-        "pkg:nimble/porting/nimble/src/os_mempool.c",
-        "pkg:nimble/porting/nimble/src/os_msys.c",
-    },
     .public_system_include_dirs = &.{
-        "port/nimble/inc",
-        "pkg:nimble/nimble/include",
-        "pkg:nimble/nimble/host/include",
-        "pkg:nimble/nimble/host/services/bas/include",
-        "pkg:nimble/nimble/host/services/dis/include",
-        "pkg:nimble/nimble/host/services/gap/include",
-        "pkg:nimble/nimble/host/services/gatt/include",
-        "pkg:nimble/nimble/host/store/config/include",
-        "pkg:nimble/nimble/host/util/include",
-        "pkg:nimble/nimble/transport/include",
-        "pkg:nimble/porting/nimble/include",
-    },
-    .private_system_include_dirs = &.{
-        "pkg:nimble/nimble/host/src",
-        "pkg:nimble/nimble/host/store/config/src",
+        "gen:ra8_zig_ble:ble_headers",
+        "gen:ra8_zig_ble:ble_threadx_os_headers",
     },
     .public_defines = &.{"-DRA8_TARGET_BUILD"},
-    // Undefine DEBUG for NimBLE's vendored TUs so Debug builds' -DDEBUG does
-    // not expand the DEBUG log-level token inside BLE_NPL_LOG_IMPL(DEBUG).
-    .soup_compile_options = &.{ "-fshort-enums", "-ffreestanding", "-DNDEBUG", "-UDEBUG" },
-    .soup_force_includes = &.{"port/nimble/inc/nimble_port_alloc.h"},
     .link_options = &.{},
     .requires = &.{"rtos_tx_compat"},
+    .zig_archives = &.{
+        .{ .dep = "ra8_zig_ble", .artifact = "ra8_zig_ble_compat" },
+    },
     .zig_sources = &.{
         .{
-            .path = "port/nimble/src/nimble_port_alloc.zig",
-            .cpu = &std.Target.arm.cpu.cortex_m85,
-        },
-        .{
-            .path = "port/nimble/src/ble_hci_ra8_ble.zig",
+            .path = "libs/ra8_zig_ble/src/ble_hci_ra8_ble.zig",
             .cpu = &std.Target.arm.cpu.cortex_m85,
             .c_headers = &.{
                 "ble_hci_ra8_ble.h",
@@ -146,7 +106,7 @@ pub const nimble = Middleware{
             },
         },
         .{
-            .path = "port/nimble/src/nimble_npl_threadx.zig",
+            .path = "libs/ra8_zig_ble/src/nimble_npl_threadx.zig",
             .cpu = &std.Target.arm.cpu.cortex_m85,
             .c_headers = &.{
                 "nimble_npl_threadx.h",
@@ -156,5 +116,5 @@ pub const nimble = Middleware{
     },
     .link_objects = true,
     .app_sources = &.{},
-    .app_include_dirs = &.{"port/nimble/inc"},
+    .app_include_dirs = &.{"gen:ra8_zig_ble:ble_headers"},
 };
