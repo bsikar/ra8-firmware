@@ -99,15 +99,12 @@ pub fn build(b: *std.Build) void {
     const smoke_files = b.addWriteFiles();
     const smoke_c = smoke_files.add("ereader_header_smoke.c",
         \\#include "er_lowpower.h"
-        \\#include "er_ns_nsc_guard.h"
         \\#include "er_panel.h"
         \\#include "er_render_accel.h"
         \\
         \\int ra8_ereader_header_smoke_symbol(void) {
-        \\    uint32_t g = er_ns_nsc_enter();
-        \\    er_ns_nsc_exit(g);
         \\    return (int)(sizeof(er_panel_state_t) + sizeof(er_lp_ctx_t) +
-        \\                 sizeof(er_render_accel_t) + g);
+        \\                 sizeof(er_render_accel_t));
         \\}
         \\
     );

@@ -41,7 +41,6 @@ add_test(
   NAME test_firmware_report_symbols
   COMMAND
     ${CMAKE_COMMAND} -DNM=${NM_EXECUTABLE} -DLIBRARY=${FIRMWARE_REPORT_ZIG_LIBRARY}
-    -DHEADER=${CMAKE_CURRENT_SOURCE_DIR}/inc/firmware_report.h
     -DZIG_SOURCE=${CMAKE_CURRENT_SOURCE_DIR}/zig/src/abi.zig -P
     ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_symbols.cmake
 )

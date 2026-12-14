@@ -42,7 +42,6 @@ add_test(
   NAME test_firmware_pipeline_symbols
   COMMAND
     ${CMAKE_COMMAND} -DNM=${NM_EXECUTABLE} -DZIG_LIBRARY=${PIPELINE_ZIG_LIBRARY}
-    -DPUBLIC_HEADER=${CMAKE_CURRENT_SOURCE_DIR}/inc/firmware_pipeline.h
     -DZIG_SOURCE=${PIPELINE_ZIG_DIR}/src/adapter.zig -P
     ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_symbols.cmake
 )

@@ -26,15 +26,8 @@ endfunction()
 
 scan_archive("${ZIG_LIBRARY}" "firmware_pipeline_analyze")
 
-file(READ "${PUBLIC_HEADER}" PUBLIC_HEADER_TEXT)
 file(READ "${ZIG_SOURCE}" ZIG_SOURCE_TEXT)
-string(REGEX REPLACE "[ \t\r\n]" "" PUBLIC_HEADER_TEXT "${PUBLIC_HEADER_TEXT}")
 string(REGEX REPLACE "[ \t\r\n]" "" ZIG_SOURCE_TEXT "${ZIG_SOURCE_TEXT}")
-
-string(CONCAT PUBLIC_SIGNATURE "firmware_pipeline_status_tfirmware_pipeline_analyze("
-              "constfirmware_pipeline_config_t*config,constuint8_t*data,"
-              "size_tsize,firmware_pipeline_result_t*out_result)"
-)
 string(
   CONCAT ZIG_SIGNATURE
          "pubexportfnfirmware_pipeline_analyze("
@@ -42,22 +35,28 @@ string(
          "out_result:?*c.firmware_pipeline_result_t,)"
          "callconv(.c)c.firmware_pipeline_status_t"
 )
-foreach(PAIR IN
-        ITEMS "PUBLIC_HEADER_TEXT;${PUBLIC_SIGNATURE}" "ZIG_SOURCE_TEXT;${ZIG_SIGNATURE}"
-)
-  list(GET PAIR 0 VARIABLE)
-  list(GET PAIR 1 FRAGMENT)
-  string(FIND "${${VARIABLE}}" "${FRAGMENT}" POSITION)
-  if(POSITION EQUAL -1)
-    message(FATAL_ERROR "${VARIABLE} is missing ABI signature ${FRAGMENT}")
-  endif()
-endforeach()
+string(FIND "${ZIG_SOURCE_TEXT}" "${ZIG_SIGNATURE}" ZIG_POS)
+if(ZIG_POS EQUAL -1)
+  message(FATAL_ERROR "ZIG_SOURCE_TEXT is missing ABI signature ${ZIG_SIGNATURE}")
+endif()
 
-foreach(FRAGMENT IN ITEMS "sizeof(firmware_pipeline_result_t)==40U"
-                          "offsetof(firmware_pipeline_result_t,zig_xor8)==32U"
-)
-  string(FIND "${PUBLIC_HEADER_TEXT}" "${FRAGMENT}" POSITION)
-  if(POSITION EQUAL -1)
-    message(FATAL_ERROR "public header is missing layout contract ${FRAGMENT}")
+if(DEFINED PUBLIC_HEADER AND NOT "${PUBLIC_HEADER}" STREQUAL "")
+  file(READ "${PUBLIC_HEADER}" PUBLIC_HEADER_TEXT)
+  string(REGEX REPLACE "[ \t\r\n]" "" PUBLIC_HEADER_TEXT "${PUBLIC_HEADER_TEXT}")
+  string(CONCAT PUBLIC_SIGNATURE "firmware_pipeline_status_tfirmware_pipeline_analyze("
+                "constfirmware_pipeline_config_t*config,constuint8_t*data,"
+                "size_tsize,firmware_pipeline_result_t*out_result)"
+  )
+  string(FIND "${PUBLIC_HEADER_TEXT}" "${PUBLIC_SIGNATURE}" HDR_POS)
+  if(HDR_POS EQUAL -1)
+    message(FATAL_ERROR "PUBLIC_HEADER_TEXT is missing ABI signature ${PUBLIC_SIGNATURE}")
   endif()
-endforeach()
+  foreach(FRAGMENT IN ITEMS "sizeof(firmware_pipeline_result_t)==40U"
+                            "offsetof(firmware_pipeline_result_t,zig_xor8)==32U"
+  )
+    string(FIND "${PUBLIC_HEADER_TEXT}" "${FRAGMENT}" POSITION)
+    if(POSITION EQUAL -1)
+      message(FATAL_ERROR "public header is missing layout contract ${FRAGMENT}")
+    endif()
+  endforeach()
+endif()

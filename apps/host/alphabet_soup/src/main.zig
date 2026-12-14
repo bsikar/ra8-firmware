@@ -5,9 +5,12 @@
 
 const std = @import("std");
 const c = @import("c");
+const soup_mod = @import("soup");
+const soup = soup_mod.soup;
+const soup_cli = soup_mod.cli;
 
-var s_solver_ctx: c.soup_context_t = std.mem.zeroes(c.soup_context_t);
-var s_file_buffer: [c.k_soup_max_file_capacity]u8 = @splat(0);
+var s_solver_ctx: soup.soup_context_t = std.mem.zeroes(soup.soup_context_t);
+var s_file_buffer: [soup.k_soup_max_file_capacity]u8 = @splat(0);
 
 pub fn main(init: std.process.Init) !u8 {
     const args = try init.minimal.args.toSlice(init.arena.allocator());
@@ -24,7 +27,7 @@ pub fn main(init: std.process.Init) !u8 {
     }
 
     var file_size: u32 = 0;
-    const load_rc = c.priv_alphabet_soup_load_file_contents(
+    const load_rc = soup_cli.priv_alphabet_soup_load_file_contents(
         args[1].ptr,
         &s_file_buffer,
         s_file_buffer.len - 1,
@@ -37,7 +40,7 @@ pub fn main(init: std.process.Init) !u8 {
     }
     s_file_buffer[file_size] = 0;
 
-    if (c.soup_solve(&s_solver_ctx, &s_file_buffer, file_size, host.output) != c.k_ra8_ok) {
+    if (soup.soup_solve(&s_solver_ctx, &s_file_buffer, file_size, host.output) != c.k_ra8_ok) {
         _ = c.ra8_io_stream_puts(host.output, "Error: Failed solving puzzle\n");
         _ = c.ra8_io_stream_flush(host.output);
         return 1;

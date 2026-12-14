@@ -5,6 +5,9 @@
 
 const std = @import("std");
 const c = @import("c");
+const soup_mod = @import("soup");
+const soup = soup_mod.soup;
+const soup_cli = soup_mod.cli;
 
 const alphabet_count: u32 = 26;
 const file_work_capacity: usize = 64;
@@ -19,7 +22,7 @@ const ListContext = struct {
     entry_count: u32 = 0,
 };
 
-var s_test_ctx: c.soup_context_t = .{};
+var s_test_ctx: soup.soup_context_t = .{};
 
 fn listCallback(ctx: ?*anyopaque, entry: ?*const c.fw_fs_dirent_t, out_continue: ?*bool) callconv(.c) c.ra8_err_t {
     if (ctx == null or entry == null or out_continue == null) return c.k_ra8_err_null_ptr;
@@ -60,24 +63,24 @@ test "cli file helper null and invalid-handle guards" {
     var leaf: [8]u8 = @splat(0);
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
-        c.priv_alphabet_soup_split_path(null, &root, root.len, &leaf, leaf.len),
+        soup_cli.priv_alphabet_soup_split_path(null, &root, root.len, &leaf, leaf.len),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
-        c.priv_alphabet_soup_split_path("a", null, root.len, &leaf, leaf.len),
+        soup_cli.priv_alphabet_soup_split_path("a", null, root.len, &leaf, leaf.len),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
-        c.priv_alphabet_soup_split_path("a", &root, root.len, null, leaf.len),
+        soup_cli.priv_alphabet_soup_split_path("a", &root, root.len, null, leaf.len),
     );
 
     var file: c.fw_fs_file_t = .{};
-    var byte: u8 = 0;
+    var byte: [1]u8 = .{0};
     var size: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.priv_alphabet_soup_read_all(null, &byte, 1, &size));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.priv_alphabet_soup_read_all(&file, null, 1, &size));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.priv_alphabet_soup_read_all(&file, &byte, 1, null));
-    try std.testing.expect(c.priv_alphabet_soup_read_all(&file, &byte, 1, &size) != c.k_ra8_ok);
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, soup_cli.priv_alphabet_soup_read_all(null, &byte, 1, &size));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, soup_cli.priv_alphabet_soup_read_all(&file, null, 1, &size));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, soup_cli.priv_alphabet_soup_read_all(&file, &byte, 1, null));
+    try std.testing.expect(soup_cli.priv_alphabet_soup_read_all(&file, &byte, 1, &size) != c.k_ra8_ok);
 }
 
 fn writeAndCheckLetter(fs: *c.fw_fs_t, letter: u8) !void {
@@ -230,7 +233,7 @@ fn runSolveCheck(puzzle: []const u8, expected: []const u8) !void {
     );
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.soup_solve(&s_test_ctx, puzzle.ptr, @intCast(puzzle.len), &stream),
+        soup.soup_solve(&s_test_ctx, puzzle.ptr, @intCast(puzzle.len), &stream),
     );
     try std.testing.expectEqualStrings(expected, buf[0..ram_state.len]);
 }
@@ -251,7 +254,7 @@ test "solver sample 3x3, 5x5, and 8x8 spaces puzzles" {
 }
 
 test "solver and find_word error handling and dimension bounds" {
-    var grid: c.soup_grid_t = .{};
+    var grid: soup.soup_grid_t = .{};
     grid.row_count = 1;
     grid.col_count = 1;
     grid.cells[0][0] = 'A';
@@ -260,42 +263,42 @@ test "solver and find_word error handling and dimension bounds" {
     var end_row: u32 = 0;
     var end_col: u32 = 0;
 
-    try std.testing.expect(!c.soup_find_word(null, "A", 1, &start_row, &start_col, &end_row, &end_col));
-    try std.testing.expect(!c.soup_find_word(&grid, null, 1, &start_row, &start_col, &end_row, &end_col));
-    try std.testing.expect(!c.soup_find_word(&grid, "A", 1, null, &start_col, &end_row, &end_col));
-    try std.testing.expect(!c.soup_find_word(&grid, "A", 1, &start_row, null, &end_row, &end_col));
-    try std.testing.expect(!c.soup_find_word(&grid, "A", 1, &start_row, &start_col, null, &end_col));
-    try std.testing.expect(!c.soup_find_word(&grid, "A", 1, &start_row, &start_col, &end_row, null));
-    try std.testing.expect(!c.soup_find_word(&grid, "A", 0, &start_row, &start_col, &end_row, &end_col));
-    try std.testing.expect(!c.soup_find_word(&grid, "A", c.k_soup_max_word_chars + 1, &start_row, &start_col, &end_row, &end_col));
+    try std.testing.expect(!soup.soup_find_word(null, "A", 1, &start_row, &start_col, &end_row, &end_col));
+    try std.testing.expect(!soup.soup_find_word(&grid, null, 1, &start_row, &start_col, &end_row, &end_col));
+    try std.testing.expect(!soup.soup_find_word(&grid, "A", 1, null, &start_col, &end_row, &end_col));
+    try std.testing.expect(!soup.soup_find_word(&grid, "A", 1, &start_row, null, &end_row, &end_col));
+    try std.testing.expect(!soup.soup_find_word(&grid, "A", 1, &start_row, &start_col, null, &end_col));
+    try std.testing.expect(!soup.soup_find_word(&grid, "A", 1, &start_row, &start_col, &end_row, null));
+    try std.testing.expect(!soup.soup_find_word(&grid, "A", 0, &start_row, &start_col, &end_row, &end_col));
+    try std.testing.expect(!soup.soup_find_word(&grid, "A", soup.k_soup_max_word_chars + 1, &start_row, &start_col, &end_row, &end_col));
 
     grid.row_count = 0;
-    try std.testing.expect(!c.soup_find_word(&grid, "A", 1, &start_row, &start_col, &end_row, &end_col));
-    grid.row_count = c.k_soup_max_grid_rows + 1;
-    try std.testing.expect(!c.soup_find_word(&grid, "A", 1, &start_row, &start_col, &end_row, &end_col));
+    try std.testing.expect(!soup.soup_find_word(&grid, "A", 1, &start_row, &start_col, &end_row, &end_col));
+    grid.row_count = soup.k_soup_max_grid_rows + 1;
+    try std.testing.expect(!soup.soup_find_word(&grid, "A", 1, &start_row, &start_col, &end_row, &end_col));
     grid.row_count = 1;
     grid.col_count = 0;
-    try std.testing.expect(!c.soup_find_word(&grid, "A", 1, &start_row, &start_col, &end_row, &end_col));
-    grid.col_count = c.k_soup_max_grid_cols + 1;
-    try std.testing.expect(!c.soup_find_word(&grid, "A", 1, &start_row, &start_col, &end_row, &end_col));
+    try std.testing.expect(!soup.soup_find_word(&grid, "A", 1, &start_row, &start_col, &end_row, &end_col));
+    grid.col_count = soup.k_soup_max_grid_cols + 1;
+    try std.testing.expect(!soup.soup_find_word(&grid, "A", 1, &start_row, &start_col, &end_row, &end_col));
     grid.col_count = 1;
-    try std.testing.expect(!c.soup_find_word(&grid, "Z", 1, &start_row, &start_col, &end_row, &end_col));
+    try std.testing.expect(!soup.soup_find_word(&grid, "Z", 1, &start_row, &start_col, &end_row, &end_col));
 
     var buf: [capture_buf_cap]u8 = @splat(0);
     var stream: c.ra8_io_stream_t = .{};
     var ram_state: c.ra8_io_stream_ram_state_t = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_stream_ram_init(&stream, &ram_state, &buf, buf.len - 1));
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.soup_init(null));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, soup.soup_init(null));
 
     const sample = "3x3\nA B C\nD E F\nG H I\nABC\n";
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.soup_solve(null, sample.ptr, 10, &stream));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.soup_solve(&s_test_ctx, null, 10, &stream));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.soup_solve(&s_test_ctx, sample.ptr, 10, null));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.soup_solve(&s_test_ctx, sample.ptr, 0, &stream));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, soup.soup_solve(null, sample.ptr, 10, &stream));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, soup.soup_solve(&s_test_ctx, null, 10, &stream));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, soup.soup_solve(&s_test_ctx, sample.ptr, 10, null));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_size, soup.soup_solve(&s_test_ctx, sample.ptr, 0, &stream));
 
     const invalid_dim = "999x999\nA\n";
-    try std.testing.expectEqual(c.k_ra8_err_range_check_failed, c.soup_solve(&s_test_ctx, invalid_dim.ptr, invalid_dim.len, &stream));
+    try std.testing.expectEqual(c.k_ra8_err_range_check_failed, soup.soup_solve(&s_test_ctx, invalid_dim.ptr, invalid_dim.len, &stream));
 
     const bad_dimensions = [_][]const u8{
         "x1\nA\n",
@@ -307,15 +310,15 @@ test "solver and find_word error handling and dimension bounds" {
         "1x129\nA\n",
     };
     for (bad_dimensions) |bad| {
-        try std.testing.expect(c.soup_solve(&s_test_ctx, bad.ptr, @intCast(bad.len), &stream) != c.k_ra8_ok);
+        try std.testing.expect(soup.soup_solve(&s_test_ctx, bad.ptr, @intCast(bad.len), &stream) != c.k_ra8_ok);
     }
 
     const blank_word = "1x1\nA\n \nZ\n";
-    try std.testing.expectEqual(c.k_ra8_ok, c.soup_solve(&s_test_ctx, blank_word.ptr, blank_word.len, &stream));
+    try std.testing.expectEqual(c.k_ra8_ok, soup.soup_solve(&s_test_ctx, blank_word.ptr, blank_word.len, &stream));
 
     const row_too_short = "3x3\nA B\nD E F\nG H I\nABC\n";
-    try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.soup_solve(&s_test_ctx, row_too_short.ptr, row_too_short.len, &stream));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_size, soup.soup_solve(&s_test_ctx, row_too_short.ptr, row_too_short.len, &stream));
 
     const row_too_long = "3x3\nA B C D\nD E F\nG H I\nABC\n";
-    try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.soup_solve(&s_test_ctx, row_too_long.ptr, row_too_long.len, &stream));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_size, soup.soup_solve(&s_test_ctx, row_too_long.ptr, row_too_long.len, &stream));
 }

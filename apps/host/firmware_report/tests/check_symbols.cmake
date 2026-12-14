@@ -26,39 +26,34 @@ if(NOT "${ARCHIVE_EXPORTS}" STREQUAL "${EXPECTED}")
   message(FATAL_ERROR "firmware_report archive exports ${ARCHIVE_EXPORTS}; expected ${EXPECTED}")
 endif()
 
-file(READ "${HEADER}" header)
-string(REGEX REPLACE "[ \t\r\n]" "" normalized_header "${header}")
-string(CONCAT HEADER_CREATE_SIGNATURE
-              "firmware_report_status_tfirmware_report_create(constuint8_t*data,size_tsize,"
-              "firmware_report_handle_t**out_handle)"
-)
-string(CONCAT HEADER_QUERY_SIGNATURE "firmware_report_status_tfirmware_report_query("
-              "constfirmware_report_handle_t*handle,firmware_report_summary_t*out_summary)"
-)
-set(REQUIRED_HEADER_CONTRACT
-    "${HEADER_CREATE_SIGNATURE}"
-    "${HEADER_QUERY_SIGNATURE}"
-    "firmware_report_status_tfirmware_report_release(firmware_report_handle_t**in_out_handle)"
-    "static_assert(sizeof(firmware_report_status_t)==4U"
-    "static_assert(sizeof(firmware_report_summary_t)==32U"
-    "static_assert(alignof(firmware_report_summary_t)==8U"
-)
-foreach(fragment IN LISTS REQUIRED_HEADER_CONTRACT)
-  string(FIND "${normalized_header}" "${fragment}" position)
-  if(position EQUAL -1)
-    message(FATAL_ERROR "firmware_report header is missing ABI contract fragment: ${fragment}")
+if(DEFINED HEADER AND NOT "${HEADER}" STREQUAL "")
+  file(READ "${HEADER}" header)
+  string(REGEX REPLACE "[ \t\r\n]" "" normalized_header "${header}")
+  set(REQUIRED_HEADER_CONTRACT
+      "firmware_report_status_tfirmware_report_create(constuint8_t*data,size_tsize,firmware_report_handle_t**out_handle)"
+      "firmware_report_status_tfirmware_report_query(constfirmware_report_handle_t*handle,firmware_report_summary_t*out_summary)"
+      "firmware_report_status_tfirmware_report_release(firmware_report_handle_t**in_out_handle)"
+      "static_assert(sizeof(firmware_report_status_t)==4U"
+      "static_assert(sizeof(firmware_report_summary_t)==32U"
+      "static_assert(alignof(firmware_report_summary_t)==8U"
+  )
+  foreach(fragment IN LISTS REQUIRED_HEADER_CONTRACT)
+    string(FIND "${normalized_header}" "${fragment}" position)
+    if(position EQUAL -1)
+      message(FATAL_ERROR "firmware_report header is missing ABI contract fragment: ${fragment}")
+    endif()
+  endforeach()
+  string(REGEX MATCHALL "firmware_report_[A-Za-z0-9_]+[ \t\r\n]*\\(" header_matches "${header}")
+  set(HEADER_EXPORTS)
+  foreach(match IN LISTS header_matches)
+    string(REGEX REPLACE "[ \t\r\n]*\\($" "" name "${match}")
+    list(APPEND HEADER_EXPORTS "${name}")
+  endforeach()
+  list(REMOVE_DUPLICATES HEADER_EXPORTS)
+  list(SORT HEADER_EXPORTS)
+  if(NOT "${HEADER_EXPORTS}" STREQUAL "${EXPECTED}")
+    message(FATAL_ERROR "firmware_report header declares ${HEADER_EXPORTS}; expected ${EXPECTED}")
   endif()
-endforeach()
-string(REGEX MATCHALL "firmware_report_[A-Za-z0-9_]+[ \t\r\n]*\\(" header_matches "${header}")
-set(HEADER_EXPORTS)
-foreach(match IN LISTS header_matches)
-  string(REGEX REPLACE "[ \t\r\n]*\\($" "" name "${match}")
-  list(APPEND HEADER_EXPORTS "${name}")
-endforeach()
-list(REMOVE_DUPLICATES HEADER_EXPORTS)
-list(SORT HEADER_EXPORTS)
-if(NOT "${HEADER_EXPORTS}" STREQUAL "${EXPECTED}")
-  message(FATAL_ERROR "firmware_report header declares ${HEADER_EXPORTS}; expected ${EXPECTED}")
 endif()
 
 file(READ "${ZIG_SOURCE}" zig_source)

@@ -3,38 +3,21 @@
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
-const Translator = @import("translate_c").Translator;
-
-fn translateHeaders(
-    b: *std.Build,
-    target: std.Build.ResolvedTarget,
-    optimize: std.lang.OptimizeMode,
-    core_include_dir: std.Build.LazyPath,
-    name: []const u8,
-    includes: []const u8,
-) *std.Build.Module {
-    const header = b.addWriteFiles().add(name, includes);
-    const translator: Translator = .init(b.dependency("translate_c", .{}), .{
-        .c_source_file = header,
-        .target = target,
-        .optimize = optimize,
-        .link_libc = true,
-    });
-    translator.defineCMacro("static_assert", "_Static_assert");
-    translator.defineCMacro("alignof", "_Alignof");
-    translator.addIncludePath(b.path("../inc"));
-    translator.addIncludePath(b.path("../src"));
-    translator.addIncludePath(core_include_dir);
-    return translator.mod;
-}
 
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{ .default_target = ra8_build.hostDefaultTargetQuery(b) });
     const optimize = b.standardOptimizeOption(.{});
-    const core_include_dir = b.dependency("ra8_core", .{
+
+    const abi_types = b.createModule(.{
+        .root_source_file = b.path("src/abi_types.zig"),
         .target = target,
         .optimize = optimize,
-    }).artifact("ra8_core_zig").getEmittedIncludeTree();
+    });
+    const io_types = b.createModule(.{
+        .root_source_file = b.path("../src/io_types.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
 
     const adapter = b.createModule(.{
         .root_source_file = b.path("src/adapter.zig"),
@@ -42,11 +25,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
         .link_libc = true,
     });
-    const firmware_pipeline_h = translateHeaders(b, target, optimize, core_include_dir, "firmware_pipeline_c.h",
-        \\#include "firmware_pipeline.h"
-        \\
-    );
-    adapter.addImport("firmware_pipeline_h", firmware_pipeline_h);
+    adapter.addImport("abi_types", abi_types);
     const library = b.addLibrary(.{
         .name = "firmware_pipeline_zig",
         .linkage = .static,
@@ -63,26 +42,14 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
         .link_libc = true,
     });
-    executable_module.addImport("firmware_pipeline_main_h", translateHeaders(b, target, optimize, core_include_dir, "firmware_pipeline_main_c.h",
-        \\#include "firmware_pipeline.h"
-        \\#include "firmware_pipeline_io_internal.h"
-        \\
-    ));
-    executable_module.addIncludePath(b.path("../inc"));
-    executable_module.addIncludePath(b.path("../src"));
-    executable_module.addIncludePath(core_include_dir);
+    executable_module.addImport("abi_types", abi_types);
+    executable_module.addImport("io_types", io_types);
     const executable = b.addExecutable(.{
         .name = "firmware_pipeline_zig_main",
         .root_module = executable_module,
     });
     executable.root_module.addObjectFile(library.getEmittedBin());
 
-    const io_internal_h = translateHeaders(b, target, optimize, core_include_dir, "firmware_pipeline_io_c.h",
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "firmware_pipeline_io_internal.h"
-        \\
-    );
     const c_mod = b.createModule(.{
         .root_source_file = b.path("../src/c_support_root.zig"),
         .target = target,
@@ -90,7 +57,6 @@ pub fn build(b: *std.Build) void {
         .pic = true,
     });
     c_mod.link_libc = true;
-    c_mod.addImport("io_c", io_internal_h);
     const c_lib = b.addLibrary(.{
         .name = "firmware_pipeline_c",
         .linkage = .static,

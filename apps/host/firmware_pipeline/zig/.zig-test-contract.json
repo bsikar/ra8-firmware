@@ -3,20 +3,27 @@
     "tests/native.zig"
   ],
   "covered_sources": [
+    "src/abi_types.zig",
     "src/adapter.zig",
     "src/main.zig",
     "src/provider.zig",
-    "tests/native.zig",
-    "tests/standalone_firmware_pipeline_h.zig"
+    "tests/native.zig"
   ],
   "standalone_source_args": {
     "src/adapter.zig": [
       "--dep",
-      "firmware_pipeline_h",
+      "abi_types",
       "-Mroot=src/adapter.zig",
-      "-Mfirmware_pipeline_h=tests/standalone_firmware_pipeline_h.zig"
+      "-Mabi_types=src/abi_types.zig"
     ],
     "src/main.zig": [
+      "--dep",
+      "abi_types",
+      "--dep",
+      "io_types",
+      "-Mroot=src/main.zig",
+      "-Mabi_types=src/abi_types.zig",
+      "-Mio_types=../src/io_types.zig",
       "-fno-emit-bin"
     ]
   },

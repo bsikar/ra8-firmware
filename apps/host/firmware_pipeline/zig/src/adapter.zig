@@ -4,7 +4,7 @@
 //! Pure Zig validation, analysis, and C ABI adapter for the firmware pipeline.
 
 const std = @import("std");
-pub const c = @import("firmware_pipeline_h");
+pub const c = @import("abi_types");
 pub const provider = @import("provider.zig");
 
 const max_image_size: usize = 16 * 1024 * 1024;

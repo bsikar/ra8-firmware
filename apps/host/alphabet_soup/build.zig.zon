@@ -19,7 +19,6 @@
     .paths = .{
         "build.zig",
         "build.zig.zon",
-        "inc",
         "resources",
         "src",
         "tests",

@@ -513,8 +513,6 @@ fn wireStorageSpecialSuites(b: *std.Build, ctx: SpecialContext) usize {
 fn wireAlphabetSoup(b: *std.Build, ctx: SpecialContext) usize {
     const app_dir = "../apps/host/alphabet_soup";
     const incs = [_][]const u8{
-        b.fmt("{s}/inc", .{app_dir}),
-        b.fmt("{s}/src", .{app_dir}),
         "../libs/if/inc",
         "../libs/ra8_core/inc",
         "../libs/ra8_io/inc",
@@ -529,8 +527,6 @@ fn wireAlphabetSoup(b: *std.Build, ctx: SpecialContext) usize {
         \\#include <stdint.h>
         \\#include <stdlib.h>
         \\#include <unistd.h>
-        \\#include "alphabet_soup.h"
-        \\#include "alphabet_soup_cli_internal.h"
         \\#include "fw_if_fs.h"
         \\#include "fw_if_fs_posix.h"
         \\#include "fw_if_fs_types.h"
@@ -573,8 +569,7 @@ fn wireAlphabetSoup(b: *std.Build, ctx: SpecialContext) usize {
     });
     soup_mod.addImport("c", translator.mod);
     for (incs) |inc| soup_mod.addIncludePath(b.path(inc));
-    const soup_obj = b.addObject(.{ .name = "alphabet_soup_zig_obj", .root_module = soup_mod });
-    mod.addObject(soup_obj);
+    mod.addImport("soup", soup_mod);
 
     const exe = b.addTest(.{ .name = "test_alphabet_soup", .root_module = mod });
     exe.link_gc_sections = true;
