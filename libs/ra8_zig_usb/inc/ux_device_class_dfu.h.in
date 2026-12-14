@@ -1,0 +1,43 @@
+/* SPDX-License-Identifier: MIT */
+/* Copyright (c) 2026 Brighton Sikarskie */
+#ifndef RA8_UX_DEVICE_CLASS_DFU_H
+#define RA8_UX_DEVICE_CLASS_DFU_H
+
+#include "ux_api.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define UX_SLAVE_CLASS_DFU_NOTIFICATION_BEGIN_DOWNLOAD 0x01UL
+#define UX_SLAVE_CLASS_DFU_NOTIFICATION_END_DOWNLOAD 0x02UL
+#define UX_SLAVE_CLASS_DFU_NOTIFICATION_ABORT_DOWNLOAD 0x03UL
+#define UX_SLAVE_CLASS_DFU_NOTIFICATION_BEGIN_UPLOAD 0x04UL
+#define UX_SLAVE_CLASS_DFU_NOTIFICATION_END_UPLOAD 0x05UL
+#define UX_SLAVE_CLASS_DFU_CAPABILITY_CAN_DOWNLOAD 0x01UL
+#define UX_SLAVE_CLASS_DFU_CAPABILITY_CAN_UPLOAD 0x02UL
+#define UX_SLAVE_CLASS_DFU_CAPABILITY_MANIFESTATION_TOLERANT 0x04UL
+#define UX_SLAVE_CLASS_DFU_CAPABILITY_WILL_DETACH 0x08UL
+#define UX_SLAVE_CLASS_DFU_MEDIA_STATUS_OK 0x00UL
+#define UX_SLAVE_CLASS_DFU_MEDIA_STATUS_ERROR 0x02UL
+
+typedef struct UX_SLAVE_CLASS_DFU_PARAMETER_STRUCT {
+  ULONG ux_slave_class_dfu_parameter_will_detach;
+  ULONG ux_slave_class_dfu_parameter_capabilities;
+  VOID (*ux_slave_class_dfu_parameter_instance_activate)(VOID *);
+  VOID (*ux_slave_class_dfu_parameter_instance_deactivate)(VOID *);
+  UINT (*ux_slave_class_dfu_parameter_read)(VOID *dfu, ULONG block_number, UCHAR *data_pointer, ULONG length, ULONG *actual_length);
+  UINT (*ux_slave_class_dfu_parameter_write)(VOID *dfu, ULONG block_number, UCHAR *data_pointer, ULONG length, ULONG *media_status);
+  UINT (*ux_slave_class_dfu_parameter_get_status)(VOID *dfu, ULONG *media_status);
+  UINT (*ux_slave_class_dfu_parameter_notify)(VOID *dfu, ULONG notification);
+  UCHAR *ux_slave_class_dfu_parameter_framework;
+  ULONG ux_slave_class_dfu_parameter_framework_length;
+} UX_SLAVE_CLASS_DFU_PARAMETER;
+
+UINT _ux_device_class_dfu_entry(UX_SLAVE_CLASS_COMMAND *command);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

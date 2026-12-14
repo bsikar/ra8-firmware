@@ -15,7 +15,6 @@ const cross_build = graph.cross_build;
 const app_local = graph.app_local;
 const cpu1_tx = graph.cross_image;
 
-const cmake_usbx = @embedFile("cmake_usbx");
 const cmake_ra8_warnings = @embedFile("cmake_ra8_warnings");
 const cmake_ccache = @embedFile("cmake_ccache");
 const cmake_tc_ra8d2 = @embedFile("cmake_toolchain_ra8d2");
@@ -53,13 +52,15 @@ test "RA8FW-1471: netxduo resolves to ra8_zig_tcpip_compat archive and headers" 
     try std.testing.expect(containsStr(mw.netxduo.app_sources, "libs/ra8_zig_tcpip/src/nx_ether_driver_ra8_eth.zig"));
 }
 
-test "RA8FW-1472: usbx matches cmake/usbx.cmake defines, device classes, and host-stack exclusions" {
-    try std.testing.expect(std.mem.indexOf(u8, cmake_usbx, "UX_DEVICE_SIDE_ONLY") != null);
+test "RA8FW-1472: usbx resolves to ra8_zig_usb_compat archive, headers, and bridge sources" {
+    try std.testing.expectEqual(@as(usize, 0), mw.usbx.soup_c_globs.len);
     try std.testing.expect(containsStr(mw.usbx.public_defines, "-DUX_DEVICE_SIDE_ONLY"));
     try std.testing.expect(containsStr(mw.usbx.public_defines, "-DUX_MAX_SLAVE_LUN=2"));
     try std.testing.expect(containsStr(mw.usbx.public_defines, "-DUX_SLAVE_REQUEST_DATA_MAX_LENGTH=4096"));
+    try std.testing.expectEqualStrings("ra8_zig_usb_compat", mw.usbx.zig_archives[0].artifact);
+    try std.testing.expect(containsStr(mw.usbx.public_system_include_dirs, "gen:ra8_zig_usb:usb_headers"));
     try std.testing.expectEqual(@as(usize, 2), mw.usbx.app_sources.len);
-    try std.testing.expect(containsStr(mw.usbx.app_sources, "port/usbx/src/ux_device_class_storage_inquiry.zig"));
+    try std.testing.expect(containsStr(mw.usbx.app_sources, "libs/ra8_zig_usb/src/ux_device_class_storage_inquiry.zig"));
 }
 
 test "RA8FW-1473: levelx and levelx_standalone resolve to ra8_zig_levelx" {

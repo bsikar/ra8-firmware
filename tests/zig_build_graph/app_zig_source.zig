@@ -120,7 +120,7 @@ pub fn build(
                     translator.defineCMacro("alignas", "_Alignas");
                     translator.defineCMacro("alignof", "_Alignof");
                     translator.defineCMacro("nullptr", "((void*)0)");
-                    if (std.mem.startsWith(u8, source, "port/usbx/")) {
+                    if (std.mem.startsWith(u8, source, "libs/ra8_zig_usb/")) {
                         translator.defineCMacro("UX_SOURCE_CODE", "1");
                         translator.defineCMacro("UX_DEVICE_SIDE_ONLY", "1");
                     }

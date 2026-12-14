@@ -453,7 +453,6 @@ macro(ra8_add_app)
   # Each middleware <m> ships a board-port interface library <m>_port_<bus>
   # that carries the RA-specific bridge headers; link it alongside the core.
   set(_ra8_port_lib_threadx "")
-  set(_ra8_port_lib_usbx usbx_port_ra8_usb)
   set(_ra8_port_lib_netxduo netxduo_port_ra8_eth)
   set(_ra8_port_lib_nimble nimble_port_threadx)
   set(_ra8_port_lib_esp_hosted esp_hosted_port_ra8_spi)

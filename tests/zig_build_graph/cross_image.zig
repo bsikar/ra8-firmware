@@ -661,7 +661,7 @@ pub fn addCrossAppWithExtra(
     include_dirs.appendSlice(b.allocator, cross_sources.crossIncludeDirs(b, app)) catch @panic("OOM");
     include_dirs.appendSlice(b.allocator, middleware_include_dirs) catch @panic("OOM");
 
-    // The middleware's port sources (port/usbx/src) are the app's own TUs as
+    // The middleware's port sources (libs/ra8_zig_usb/src) are the app's own TUs as
     // far as CMake is concerned, compiled at the app's -Werror bar.
     var app_sources: std.ArrayList([]const u8) = .empty;
     app_sources.appendSlice(b.allocator, cross_sources.crossSourcesWithMain(b, app, include_c_main)) catch @panic("OOM");

@@ -123,12 +123,8 @@
         // Eclipse ThreadX kernel (threadx / threadx_ns middleware).
         // Mbed TLS and TF-PSA-Crypto, from bsikar forks that only add the
         // generated headers upstream builds at configure time. The Zig build
-        // Eclipse USBX device stack (usbx middleware, tz_nsc_cgc_usb NS image).
-        .usbx = .{
-            .url = "https://github.com/eclipse-threadx/usbx/archive/6dc0cf233d5b7ee6e1a7434581964975f8d8d37b.tar.gz",
-            .hash = "N-V-__8AAOXoRQGfmvONnuF6PJBJcnL5BhJXM69TKQ9f_w3A",
-            .lazy = true,
-        },
+        // First-party Zig USB 2.0 device/host stack + USBX C-ABI compat (RA8FW-1639).
+        .ra8_zig_usb = .{ .path = "libs/ra8_zig_usb" },
     },
     .paths = .{
         "build.zig",

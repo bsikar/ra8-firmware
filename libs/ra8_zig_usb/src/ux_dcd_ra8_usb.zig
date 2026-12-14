@@ -5,14 +5,14 @@
 //! `ux_device_port_stack_ops*` seam implementation.
 
 const std = @import("std");
-pub const dvst = @import("internal/dvst.zig");
-pub const dvst_default = @import("internal/dvst_default.zig");
-pub const ep = @import("internal/ep.zig");
-pub const irq = @import("internal/irq.zig");
-pub const isr = @import("internal/isr.zig");
-pub const setup = @import("internal/setup.zig");
-pub const state = @import("internal/state.zig");
-pub const xfer = @import("internal/xfer.zig");
+pub const dvst = @import("dcd_internal/dvst.zig");
+pub const dvst_default = @import("dcd_internal/dvst_default.zig");
+pub const ep = @import("dcd_internal/ep.zig");
+pub const irq = @import("dcd_internal/irq.zig");
+pub const isr = @import("dcd_internal/isr.zig");
+pub const setup = @import("dcd_internal/setup.zig");
+pub const state = @import("dcd_internal/state.zig");
+pub const xfer = @import("dcd_internal/xfer.zig");
 pub const ux_dcd_ra8_usb_irq = irq.ux_dcd_ra8_usb_irq;
 const c = state.c;
 

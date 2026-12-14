@@ -214,9 +214,7 @@ pub const rtos_tx_compat = Middleware{
     },
 };
 
-/// Eclipse USBX device stack, from cmake/usbx.cmake and port/usbx/CMakeLists.txt.
-/// Measured from usb_selftest_cdc's own cross configure (RA8FW-317): 247 vendored
-/// TUs in usbx_objs, 10 port TUs compiled into the app.
+/// First-party Zig USB 2.0 device stack + USBX C-ABI compat (`libs/ra8_zig_usb`).
 pub const usbx = Middleware{
     .name = "usbx",
     .soup_c_dirs = &.{},
@@ -225,43 +223,16 @@ pub const usbx = Middleware{
     .project_sources = &.{},
     .private_include_dirs = &.{},
     .public_include_dirs = &.{},
-    .soup_c_globs = &.{
-        // The simulator host and device controllers are dropped; the RA8
-        // bridges in port/usbx/src replace them. 172 of 221 core TUs.
-        .{
-            .dir = "pkg:usbx/common/core/src",
-            .excluded_prefixes = &.{ "ux_dcd_sim_slave_", "ux_hcd_sim_host_" },
-        },
-        // Four device classes, 75 of 225 TUs. PIMA is not storage, and the
-        // stock inquiry handler is replaced by the port's own copy.
-        .{
-            .dir = "pkg:usbx/common/usbx_device_classes/src",
-            .prefixes = &.{
-                "ux_device_class_cdc_acm_",
-                "ux_device_class_hid_",
-                "ux_device_class_storage_",
-                "ux_device_class_dfu_",
-            },
-            .excluded_prefixes = &.{ "ux_device_class_pima_storage_", "ux_device_class_storage_inquiry.c" },
-        },
-    },
-    .public_system_include_dirs = &.{
-        "pkg:usbx/common/core/inc",
-        "pkg:usbx/common/usbx_device_classes/inc",
-        "pkg:usbx/ports/cortex_m33/gnu/inc",
-    },
-    // RA8_USBX_MAX_PERIPHERAL_LUN and RA8_USBX_REQUEST_DATA_MAX_LENGTH, at
-    // their cache defaults. Both size structures the app shares with the
-    // stack, so a mismatch is an ABI break nothing reports.
+    .public_system_include_dirs = &.{"gen:ra8_zig_usb:usb_headers"},
     .public_defines = &.{ "-DUX_MAX_SLAVE_LUN=2", "-DUX_DEVICE_SIDE_ONLY", "-DUX_SLAVE_REQUEST_DATA_MAX_LENGTH=4096" },
     .link_options = &.{},
     .requires = &.{"rtos_tx_compat"},
-    .link_objects = true,
+    .zig_archives = &.{.{ .dep = "ra8_zig_usb", .artifact = "ra8_zig_usb_compat" }},
     .app_sources = &.{
-        "port/usbx/src/ux_dcd_ra8_usb.zig",
-        "port/usbx/src/ux_device_class_storage_inquiry.zig",
+        "libs/ra8_zig_usb/src/ux_dcd_ra8_usb.zig",
+        "libs/ra8_zig_usb/src/ux_device_class_storage_inquiry.zig",
     },
-    .app_include_dirs = &.{"port/usbx/inc"},
+    .app_include_dirs = &.{"gen:ra8_zig_usb:usb_headers"},
 };
 
 /// First-party Zig NOR wear-levelling (`ra8_zig_levelx`) in standalone mode.
