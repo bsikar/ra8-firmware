@@ -1,0 +1,23 @@
+#ifndef RA8_ZIG_TLS_MBEDTLS_X509_CRT_H
+#define RA8_ZIG_TLS_MBEDTLS_X509_CRT_H
+#include <stddef.h>
+#include <stdint.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+typedef struct {
+    int tag;
+    size_t len;
+    unsigned char* p;
+} mbedtls_x509_buf;
+typedef struct mbedtls_x509_crt {
+    mbedtls_x509_buf raw;
+    uint64_t opaque[256];
+} mbedtls_x509_crt;
+void mbedtls_x509_crt_init(mbedtls_x509_crt* crt);
+void mbedtls_x509_crt_free(mbedtls_x509_crt* crt);
+int mbedtls_x509_crt_parse(mbedtls_x509_crt* chain, const unsigned char* buf, size_t buflen);
+#ifdef __cplusplus
+}
+#endif
+#endif

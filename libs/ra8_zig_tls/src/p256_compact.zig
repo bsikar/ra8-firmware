@@ -1,0 +1,303 @@
+//! SPDX-License-Identifier: MIT
+//! Copyright (c) 2026 Brighton Sikarskie
+//!
+//! Compact 32-bit 8-limb NIST P-256 (secp256r1) ECDSA verify and ECDH
+//! using generic CIOS Montgomery arithmetic for minimal Thumb-2 MRAM usage.
+
+const std = @import("std");
+
+pub const Limbs = [8]u32;
+
+const k_p: Limbs = .{ 0xffffffff, 0xffffffff, 0xffffffff, 0x00000000, 0x00000000, 0x00000000, 0x00000001, 0xffffffff };
+const k_n: Limbs = .{ 0xfc632551, 0xf3b9cac2, 0xa7179e84, 0xbce6faad, 0xffffffff, 0xffffffff, 0x00000000, 0xffffffff };
+const k_r2_p: Limbs = .{ 0x00000003, 0x00000000, 0xffffffff, 0xfffffffb, 0xfffffffe, 0xffffffff, 0xfffffffd, 0x00000004 };
+const k_r2_n: Limbs = .{ 0xbe79eea2, 0x83244c95, 0x49bd6fa6, 0x4699799c, 0x2b6bec59, 0x2845b239, 0xf3d95620, 0x66e12d94 };
+const k_p_minus_2: Limbs = .{ 0xfffffffd, 0xffffffff, 0xffffffff, 0x00000000, 0x00000000, 0x00000000, 0x00000001, 0xffffffff };
+const k_n_minus_2: Limbs = .{ 0xfc63254f, 0xf3b9cac2, 0xa7179e84, 0xbce6faad, 0xffffffff, 0xffffffff, 0x00000000, 0xffffffff };
+const k_k0_p: u32 = 0x00000001;
+const k_k0_n: u32 = 0xee00bc4f;
+
+const k_b: Limbs = .{ 0x27d2604b, 0x3bce3c3e, 0xcc53b0f6, 0x651d06b0, 0x769886bc, 0xb3ebbd55, 0xaa3a93e7, 0x5ac635d8 };
+const k_gx: Limbs = .{ 0xd898c296, 0xf4a13945, 0x2deb33a0, 0x77037d81, 0x63a440f2, 0xf8bce6e5, 0xe12c4247, 0x6b17d1f2 };
+const k_gy: Limbs = .{ 0x37bf51f5, 0xcbb64068, 0x6b315ece, 0x2bce3357, 0x7c0f9e16, 0x8ee7eb4a, 0xfe1a7f9b, 0x4fe342e2 };
+const k_one: Limbs = .{ 1, 0, 0, 0, 0, 0, 0, 0 };
+
+fn limbsFromBe(bytes: *const [32]u8) Limbs {
+    var out: Limbs = undefined;
+    for (0..8) |i| {
+        const off = (7 - i) * 4;
+        out[i] = std.mem.readInt(u32, bytes[off..][0..4], .big);
+    }
+    return out;
+}
+
+fn limbsToBe(a: Limbs, out: *[32]u8) void {
+    for (0..8) |i| {
+        const off = (7 - i) * 4;
+        std.mem.writeInt(u32, out[off..][0..4], a[i], .big);
+    }
+}
+
+fn cmpLimbs(a: Limbs, b_v: Limbs) std.math.Order {
+    var i: usize = 8;
+    while (i > 0) {
+        i -= 1;
+        if (a[i] < b_v[i]) return .lt;
+        if (a[i] > b_v[i]) return .gt;
+    }
+    return .eq;
+}
+
+fn isZeroLimbs(a: Limbs) bool {
+    var acc: u32 = 0;
+    for (a) |v| acc |= v;
+    return acc == 0;
+}
+
+fn addRaw(a: Limbs, b_v: Limbs) struct { val: Limbs, carry: u32 } {
+    var res: Limbs = undefined;
+    var c: u64 = 0;
+    for (0..8) |i| {
+        const s: u64 = @as(u64, a[i]) + b_v[i] + c;
+        res[i] = @truncate(s);
+        c = s >> 32;
+    }
+    return .{ .val = res, .carry = @truncate(c) };
+}
+
+fn subRaw(a: Limbs, b_v: Limbs) struct { val: Limbs, borrow: u32 } {
+    var res: Limbs = undefined;
+    var bw: u64 = 0;
+    for (0..8) |i| {
+        const diff: u64 = @as(u64, a[i]) -% b_v[i] -% bw;
+        res[i] = @truncate(diff);
+        bw = (diff >> 63) & 1;
+    }
+    return .{ .val = res, .borrow = @truncate(bw) };
+}
+
+fn ModField(comptime mod: Limbs, comptime k0: u32, comptime r2: Limbs) type {
+    return struct {
+        pub fn add(a: Limbs, b_v: Limbs) Limbs {
+            const s = addRaw(a, b_v);
+            const d = subRaw(s.val, mod);
+            return if (s.carry != 0 or d.borrow == 0) d.val else s.val;
+        }
+
+        pub fn sub(a: Limbs, b_v: Limbs) Limbs {
+            const d = subRaw(a, b_v);
+            return if (d.borrow != 0) addRaw(d.val, mod).val else d.val;
+        }
+
+        pub fn mul(a: Limbs, b_v: Limbs) Limbs {
+            var t: [10]u32 = @splat(0);
+            for (0..8) |i| {
+                var c: u64 = 0;
+                for (0..8) |j| {
+                    const p1: u64 = @as(u64, a[j]) * b_v[i] + t[j] + c;
+                    t[j] = @truncate(p1);
+                    c = p1 >> 32;
+                }
+                const sum_top: u64 = @as(u64, t[8]) + c;
+                t[8] = @truncate(sum_top);
+                t[9] = @truncate(sum_top >> 32);
+
+                const m: u32 = t[0] *% k0;
+                var c2: u64 = (@as(u64, m) * mod[0] + t[0]) >> 32;
+                for (1..8) |j| {
+                    const p2: u64 = @as(u64, m) * mod[j] + t[j] + c2;
+                    t[j - 1] = @truncate(p2);
+                    c2 = p2 >> 32;
+                }
+                const up1: u64 = @as(u64, t[8]) + c2;
+                t[7] = @truncate(up1);
+                t[8] = @truncate(@as(u64, t[9]) + (up1 >> 32));
+                t[9] = 0;
+            }
+            var out: Limbs = undefined;
+            for (0..8) |i| out[i] = t[i];
+            const d = subRaw(out, mod);
+            return if (t[8] != 0 or d.borrow == 0) d.val else out;
+        }
+
+        pub fn sq(a: Limbs) Limbs {
+            return mul(a, a);
+        }
+
+        pub fn toMont(a: Limbs) Limbs {
+            return mul(a, r2);
+        }
+
+        pub fn fromMont(a: Limbs) Limbs {
+            return mul(a, k_one);
+        }
+
+        pub fn inv(a: Limbs, exp: Limbs) Limbs {
+            var res = toMont(k_one);
+            var bit: usize = 256;
+            while (bit > 0) {
+                bit -= 1;
+                res = sq(res);
+                if (((exp[bit >> 5] >> @intCast(bit & 31)) & 1) != 0) {
+                    res = mul(res, a);
+                }
+            }
+            return res;
+        }
+    };
+}
+
+const Fp = ModField(k_p, k_k0_p, k_r2_p);
+const Fn = ModField(k_n, k_k0_n, k_r2_n);
+
+const Point = struct {
+    x: Limbs,
+    y: Limbs,
+    z: Limbs,
+
+    fn isInf(self: Point) bool {
+        return isZeroLimbs(self.z);
+    }
+};
+
+fn pointDouble(p1: Point) Point {
+    if (p1.isInf() or isZeroLimbs(p1.y)) return .{ .x = @splat(0), .y = Fp.toMont(k_one), .z = @splat(0) };
+    // Complete-for-nonzero Jacobian doubling with a = -3:
+    // delta = Z^2, gamma = Y^2, beta = X*gamma, alpha = 3*(X-delta)*(X+delta)
+    const delta = Fp.sq(p1.z);
+    const gamma = Fp.sq(p1.y);
+    const beta = Fp.mul(p1.x, gamma);
+    const xm = Fp.sub(p1.x, delta);
+    const xp = Fp.add(p1.x, delta);
+    const t0 = Fp.mul(xm, xp);
+    const alpha = Fp.add(Fp.add(t0, t0), t0);
+
+    const alpha_sq = Fp.sq(alpha);
+    const beta2 = Fp.add(beta, beta);
+    const beta4 = Fp.add(beta2, beta2);
+    const beta8 = Fp.add(beta4, beta4);
+    const x3 = Fp.sub(alpha_sq, beta8);
+
+    const yz = Fp.mul(p1.y, p1.z);
+    const z3 = Fp.add(yz, yz);
+
+    const g_sq = Fp.sq(gamma);
+    const g_sq2 = Fp.add(g_sq, g_sq);
+    const g_sq4 = Fp.add(g_sq2, g_sq2);
+    const g_sq8 = Fp.add(g_sq4, g_sq4);
+    const y3 = Fp.sub(Fp.mul(alpha, Fp.sub(beta4, x3)), g_sq8);
+    return .{ .x = x3, .y = y3, .z = z3 };
+}
+
+fn pointAdd(p1: Point, p2: Point) Point {
+    if (p1.isInf()) return p2;
+    if (p2.isInf()) return p1;
+
+    const z1z1 = Fp.sq(p1.z);
+    const z2z2 = Fp.sq(p2.z);
+    const uu1 = Fp.mul(p1.x, z2z2);
+    const uu2 = Fp.mul(p2.x, z1z1);
+    const s1 = Fp.mul(p1.y, Fp.mul(p2.z, z2z2));
+    const s2 = Fp.mul(p2.y, Fp.mul(p1.z, z1z1));
+
+    const h = Fp.sub(uu2, uu1);
+    const r = Fp.sub(s2, s1);
+    if (isZeroLimbs(h)) {
+        if (isZeroLimbs(r)) return pointDouble(p1);
+        return .{ .x = @splat(0), .y = Fp.toMont(k_one), .z = @splat(0) };
+    }
+
+    const h2 = Fp.sq(h);
+    const h3 = Fp.mul(h, h2);
+    const uu1h2 = Fp.mul(uu1, h2);
+    const x3 = Fp.sub(Fp.sub(Fp.sq(r), h3), Fp.add(uu1h2, uu1h2));
+    const y3 = Fp.sub(Fp.mul(r, Fp.sub(uu1h2, x3)), Fp.mul(s1, h3));
+    const z3 = Fp.mul(h, Fp.mul(p1.z, p2.z));
+    return .{ .x = x3, .y = y3, .z = z3 };
+}
+
+fn scalarMul(k: Limbs, base: Point) Point {
+    var acc = Point{ .x = @splat(0), .y = Fp.toMont(k_one), .z = @splat(0) };
+    var bit: usize = 256;
+    while (bit > 0) {
+        bit -= 1;
+        acc = pointDouble(acc);
+        if (((k[bit >> 5] >> @intCast(bit & 31)) & 1) != 0) {
+            acc = pointAdd(acc, base);
+        }
+    }
+    return acc;
+}
+
+fn parseUncompressedPoint(pub64: *const [64]u8) ?Point {
+    const x_raw = limbsFromBe(pub64[0..32]);
+    const y_raw = limbsFromBe(pub64[32..64]);
+    if (cmpLimbs(x_raw, k_p) != .lt or cmpLimbs(y_raw, k_p) != .lt) return null;
+
+    const x = Fp.toMont(x_raw);
+    const y = Fp.toMont(y_raw);
+    const b_m = Fp.toMont(k_b);
+    const one_m = Fp.toMont(k_one);
+    const three_x = Fp.add(Fp.add(x, x), x);
+    // y^2 == x^3 - 3x + b (mod p)
+    const lhs = Fp.sq(y);
+    const rhs = Fp.add(Fp.sub(Fp.mul(Fp.sq(x), x), three_x), b_m);
+    if (cmpLimbs(lhs, rhs) != .eq) return null;
+    return .{ .x = x, .y = y, .z = one_m };
+}
+
+pub fn verifyPrehashed(pub_sec1: []const u8, digest32: [32]u8, sig64: [64]u8) enum { ok, invalid_key, invalid_sig } {
+    if (pub_sec1.len != 65 or pub_sec1[0] != 0x04) return .invalid_key;
+    const q = parseUncompressedPoint(pub_sec1[1..65]) orelse return .invalid_key;
+
+    const r = limbsFromBe(sig64[0..32]);
+    const s = limbsFromBe(sig64[32..64]);
+    if (isZeroLimbs(r) or cmpLimbs(r, k_n) != .lt) return .invalid_sig;
+    if (isZeroLimbs(s) or cmpLimbs(s, k_n) != .lt) return .invalid_sig;
+
+    var e = limbsFromBe(&digest32);
+    if (cmpLimbs(e, k_n) != .lt) e = subRaw(e, k_n).val;
+
+    const s_inv = Fn.inv(Fn.toMont(s), k_n_minus_2);
+    const uu1 = Fn.fromMont(Fn.mul(Fn.toMont(e), s_inv));
+    const uu2 = Fn.fromMont(Fn.mul(Fn.toMont(r), s_inv));
+
+    const g = Point{ .x = Fp.toMont(k_gx), .y = Fp.toMont(k_gy), .z = Fp.toMont(k_one) };
+    // Double-and-add Shamir trick over (uu1, G) and (uu2, Q)
+    const g_plus_q = pointAdd(g, q);
+    var acc = Point{ .x = @splat(0), .y = Fp.toMont(k_one), .z = @splat(0) };
+    var bit: usize = 256;
+    while (bit > 0) {
+        bit -= 1;
+        acc = pointDouble(acc);
+        const b1 = ((uu1[bit >> 5] >> @intCast(bit & 31)) & 1) != 0;
+        const b2 = ((uu2[bit >> 5] >> @intCast(bit & 31)) & 1) != 0;
+        if (b1 and b2) {
+            acc = pointAdd(acc, g_plus_q);
+        } else if (b1) {
+            acc = pointAdd(acc, g);
+        } else if (b2) {
+            acc = pointAdd(acc, q);
+        }
+    }
+    if (acc.isInf()) return .invalid_sig;
+
+    const z_inv = Fp.inv(acc.z, k_p_minus_2);
+    const z_inv2 = Fp.sq(z_inv);
+    var x_aff = Fp.fromMont(Fp.mul(acc.x, z_inv2));
+    if (cmpLimbs(x_aff, k_n) != .lt) x_aff = subRaw(x_aff, k_n).val;
+    return if (cmpLimbs(x_aff, r) == .eq) .ok else .invalid_sig;
+}
+
+pub fn ecdhShared(priv32: [32]u8, pub64: *const [64]u8, out32: *[32]u8) enum { ok, invalid_priv, invalid_pub } {
+    const d = limbsFromBe(&priv32);
+    if (isZeroLimbs(d) or cmpLimbs(d, k_n) != .lt) return .invalid_priv;
+    const q = parseUncompressedPoint(pub64) orelse return .invalid_pub;
+    const p_res = scalarMul(d, q);
+    if (p_res.isInf()) return .invalid_pub;
+    const z_inv = Fp.inv(p_res.z, k_p_minus_2);
+    const z_inv2 = Fp.sq(z_inv);
+    const x_aff = Fp.fromMont(Fp.mul(p_res.x, z_inv2));
+    limbsToBe(x_aff, out32);
+    return .ok;
+}

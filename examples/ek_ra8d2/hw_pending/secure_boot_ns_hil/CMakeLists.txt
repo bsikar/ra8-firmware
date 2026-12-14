@@ -59,10 +59,7 @@ ra8_add_app(
 # cmake/tf_psa_crypto.cmake: SYSTEM includes keep the vendored psa headers out
 # of -Werror; the port config is software-only with EXTERNAL_RNG; a
 # static-buffer allocator backs mbedtls_calloc (no libc heap on target).
-include(${_d}/cmake/tf_psa_crypto.cmake)
-ra8_add_tf_psa_crypto(tfpsa_sbns)
 
-target_link_libraries(secure_boot_ns_hil.elf PRIVATE tfpsa_sbns)
 include(${RA8_REPO_ROOT}/libs/ra8_board_ek_ra8d2/ld/ns_memory_map.cmake)
 # The Secure boot copies/jumps to the NS image, so it needs the NS addresses as
 # constants. They come from the same map the NS linker script is generated from

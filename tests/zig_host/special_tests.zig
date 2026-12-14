@@ -71,55 +71,52 @@ pub fn wireCoreCryptoNpuStorage(b: *std.Build, ctx: SpecialContext) usize {
     // 3. Real TF-PSA-Crypto KAT suite
     const want_kat = matchesAnySuite(ctx, "test_psa_real_kat", &.{ "misc", "security", "crypto" });
     if (want_kat) {
-        if (b.lazyDependency("tf_psa_crypto", .{})) |tfpsa| {
-            {
-                const translate_c_dep = b.dependency("translate_c", .{});
-                const wf_kat = b.addWriteFiles();
-                const kat_hdr = wf_kat.add("psa_real_kat_c.h",
-                    \\#include <stdbool.h>
-                    \\#include <stddef.h>
-                    \\#include <stdint.h>
-                    \\#include <stdlib.h>
-                    \\#include <string.h>
-                    \\#include "psa/crypto.h"
-                    \\#include "ra8_test_output.h"
-                    \\
-                );
-                const t: Translator = .init(translate_c_dep, .{
-                    .c_source_file = kat_hdr,
-                    .target = ctx.target,
-                    .optimize = ctx.c_optimize,
-                    .link_libc = true,
-                    .default_init = true,
-                });
-                t.defineCMacro("UNIT_TEST", "1");
-                t.defineCMacro("static_assert", "_Static_assert");
-                t.defineCMacro("alignas", "_Alignas");
-                t.defineCMacro("alignof", "_Alignof");
-                t.defineCMacro("nullptr", "((void*)0)");
-                t.addSystemIncludePath(tfpsa.path("drivers/builtin/include"));
-                t.addSystemIncludePath(tfpsa.path("include"));
-                for (paths.test_shared_include_dirs) |dir| t.addIncludePath(b.path(dir));
-                t.addIncludePath(b.path("../libs/ra8_core/inc"));
-                const tfpsa_lib = buildTfPsaKatLib(b, ctx.target, ctx.c_optimize, tfpsa);
-                const mod = b.createModule(.{
-                    .root_source_file = b.path("misc/tests/psa_real_kat_test.zig"),
-                    .target = ctx.target,
-                    .optimize = ctx.c_optimize,
-                    .link_libc = true,
-                    .sanitize_c = .off,
-                });
-                mod.addImport("c", t.mod);
-                addTfPsaIncludes(mod, tfpsa);
-                for (paths.test_shared_include_dirs) |dir| mod.addIncludePath(b.path(dir));
-                mod.addIncludePath(b.path("../libs/ra8_core/inc"));
-                const exe = b.addTest(.{ .name = "test_psa_real_kat", .root_module = mod });
-                exe.root_module.linkLibrary(tfpsa_lib);
-                ctx.build_step.dependOn(&exe.step);
-                ctx.run_step.dependOn(&b.addRunArtifact(exe).step);
-                recordTest(b, ctx.manifest, "crypto", "test_psa_real_kat");
-                count += 1;
-            }
+        if (b.lazyDependency("ra8_zig_tls", .{ .target = ctx.target, .optimize = ctx.c_optimize })) |ra8_zig_tls| {
+            const tls_headers = ra8_zig_tls.namedWriteFiles("tls_headers").getDirectory();
+            const translate_c_dep = b.dependency("translate_c", .{});
+            const wf_kat = b.addWriteFiles();
+            const kat_hdr = wf_kat.add("psa_real_kat_c.h",
+                \\#include <stdbool.h>
+                \\#include <stddef.h>
+                \\#include <stdint.h>
+                \\#include <stdlib.h>
+                \\#include <string.h>
+                \\#include "psa/crypto.h"
+                \\#include "ra8_test_output.h"
+                \\
+            );
+            const t: Translator = .init(translate_c_dep, .{
+                .c_source_file = kat_hdr,
+                .target = ctx.target,
+                .optimize = ctx.c_optimize,
+                .link_libc = true,
+                .default_init = true,
+            });
+            t.defineCMacro("UNIT_TEST", "1");
+            t.defineCMacro("static_assert", "_Static_assert");
+            t.defineCMacro("alignas", "_Alignas");
+            t.defineCMacro("alignof", "_Alignof");
+            t.defineCMacro("nullptr", "((void*)0)");
+            t.addSystemIncludePath(tls_headers);
+            for (paths.test_shared_include_dirs) |dir| t.addIncludePath(b.path(dir));
+            t.addIncludePath(b.path("../libs/ra8_core/inc"));
+            const mod = b.createModule(.{
+                .root_source_file = b.path("misc/tests/psa_real_kat_test.zig"),
+                .target = ctx.target,
+                .optimize = ctx.c_optimize,
+                .link_libc = true,
+                .sanitize_c = .off,
+            });
+            mod.addImport("c", t.mod);
+            mod.addSystemIncludePath(tls_headers);
+            for (paths.test_shared_include_dirs) |dir| mod.addIncludePath(b.path(dir));
+            mod.addIncludePath(b.path("../libs/ra8_core/inc"));
+            const exe = b.addTest(.{ .name = "test_psa_real_kat", .root_module = mod, .use_llvm = true, .use_lld = true });
+            exe.root_module.linkLibrary(ra8_zig_tls.artifact("ra8_zig_tls_compat"));
+            ctx.build_step.dependOn(&exe.step);
+            ctx.run_step.dependOn(&b.addRunArtifact(exe).step);
+            recordTest(b, ctx.manifest, "crypto", "test_psa_real_kat");
+            count += 1;
         }
     }
 
@@ -580,47 +577,6 @@ fn wireAlphabetSoup(b: *std.Build, ctx: SpecialContext) usize {
     ctx.run_step.dependOn(&b.addRunArtifact(exe).step);
     recordTest(b, ctx.manifest, "host", "test_alphabet_soup");
     return 1;
-}
-
-fn addTfPsaIncludes(mod: *std.Build.Module, tfpsa: *std.Build.Dependency) void {
-    const dirs = [_][]const u8{
-        "include",
-        "drivers/builtin/include",
-        "core",
-        "dispatch",
-        "drivers/builtin/src",
-        "platform",
-        "utilities",
-        "extras",
-    };
-    for (dirs) |d| mod.addIncludePath(tfpsa.path(d));
-}
-
-fn buildTfPsaKatLib(
-    b: *std.Build,
-    target: std.Build.ResolvedTarget,
-    optimize: std.lang.Optimize,
-    tfpsa: *std.Build.Dependency,
-) *std.Build.Step.Compile {
-    const mod = b.createModule(.{
-        .target = target,
-        .optimize = optimize,
-        .link_libc = true,
-        .sanitize_c = .off,
-    });
-    addTfPsaIncludes(mod, tfpsa);
-    const flags = &[_][]const u8{ "-std=gnu23", "-fno-strict-aliasing", "-w" };
-    const subdirs = [_][]const u8{ "core", "drivers/builtin/src", "platform", "utilities", "extras" };
-    for (subdirs) |sub| {
-        const files = fs_glob.globDepBySuffix(b, tfpsa, sub, "", ".c", &.{});
-        if (files.len == 0) continue;
-        mod.addCSourceFiles(.{
-            .root = tfpsa.path(sub),
-            .files = files,
-            .flags = flags,
-        });
-    }
-    return b.addLibrary(.{ .name = "ra8_tfpsa_host_kat", .linkage = .static, .root_module = mod });
 }
 
 pub fn wireNetx(b: *std.Build, ctx: SpecialContext) usize {

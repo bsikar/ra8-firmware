@@ -163,6 +163,8 @@ pub fn TlsClient(comptime Crypto: type, comptime buf_cfg: BufferConfig) type {
         // Leaf server certificate public key extracted during Certificate message.
         server_pubkey: ?x509.PublicKey = null,
         cert_verified: bool = false,
+        leaf_der_buf: [1536]u8 = undefined,
+        leaf_der_len: usize = 0,
         last_alert: ?rec.AlertDescription = null,
 
         // Fixed bounded scratch / reassembly buffers (zero heap allocation).
@@ -325,6 +327,10 @@ pub fn TlsClient(comptime Crypto: type, comptime buf_cfg: BufferConfig) type {
             var chain_ders: [verify.max_chain_depth][]const u8 = undefined;
             const cert_count = try hs.parseCertificate(cert_msg[4..], &chain_ders);
             if (cert_count == 0) return TlsError.EmptyChain;
+            if (chain_ders[0].len <= self.leaf_der_buf.len) {
+                @memcpy(self.leaf_der_buf[0..chain_ders[0].len], chain_ders[0]);
+                self.leaf_der_len = chain_ders[0].len;
+            }
 
             switch (self.cfg.verify_mode) {
                 .required => {

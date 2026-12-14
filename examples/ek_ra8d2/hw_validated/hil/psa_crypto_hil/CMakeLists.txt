@@ -39,10 +39,7 @@ ra8_add_app(
 # (mbedtls_memory_buffer_alloc_init) because the firmware forbids libc heap
 # (ra8_sbrk_trap, NASA Rule 3), so psa_crypto_init never calls sbrk.
 # ---------------------------------------------------------------------------
-include(${_d}/cmake/tf_psa_crypto.cmake)
-ra8_add_tf_psa_crypto(tfpsa_arm)
 
-target_link_libraries(psa_crypto_hil.elf PRIVATE tfpsa_arm)
 
 # The tf-psa include directories are SYSTEM, so its header diagnostics do not
 # weaken the full project warning profile on the first-party app and RNG shim.

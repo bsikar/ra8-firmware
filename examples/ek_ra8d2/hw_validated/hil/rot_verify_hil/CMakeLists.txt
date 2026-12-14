@@ -37,10 +37,7 @@ ra8_add_app(
 # psa headers out of -Werror + clang-tidy; the port config is software-only
 # with EXTERNAL_RNG; a static-buffer allocator backs mbedtls_calloc (no libc
 # heap).
-include(${_d}/cmake/tf_psa_crypto.cmake)
-ra8_add_tf_psa_crypto(tfpsa_rot)
 
-target_link_libraries(rot_verify_hil.elf PRIVATE tfpsa_rot)
 
 # Turn the root of trust on for this app (undefined in every production build).
 target_compile_definitions(rot_verify_hil.elf PRIVATE RA8_ENABLE_ROOT_OF_TRUST)

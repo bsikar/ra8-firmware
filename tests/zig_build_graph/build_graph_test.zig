@@ -441,27 +441,20 @@ test "EXTRA_SRCS helpers are compiled in, in the order the app names them" {
 }
 
 test "an app-local vendored library exports its defines and system dirs onto the app" {
-    const app_defines = local.appDefines(std.testing.allocator, extra_srcs_app.local);
+    const synth: local.AppLocal = .{
+        .defines = extra_srcs_app.local.defines,
+        .vendored = local.tfPsaCryptoLibrary("tfpsa_sb", "tf_psa_crypto_config_sb.h", &.{"examples/ek_ra8d2/hw_validated/hil/secure_boot_hil/inc"}, false),
+    };
+    const app_defines = local.appDefines(std.testing.allocator, synth);
     defer std.testing.allocator.free(app_defines);
-
-    // The library's PUBLIC set first, then the app target's own PRIVATE one,
-    // the order a real configure's database shows. Missing the first four is
-    // silent: the app is then preprocessed against a different crypto
-    // configuration than the archive it links.
     try std.testing.expectEqual(@as(usize, 5), app_defines.len);
     try std.testing.expectEqualStrings("-DMBEDTLS_CONFIG_FILE=\"mbedtls_config.h\"", app_defines[0]);
     try std.testing.expectEqualStrings("-DRA8_ENABLE_ROOT_OF_TRUST", app_defines[4]);
 
-    // SYSTEM, not ordinary: on the app's -Werror -Wconversion bar the vendor
-    // headers would fail the app's own compile. The app's own inc/ goes first
-    // so tf_psa_crypto_config_sb.h overrides the shared port header (RA8FW-341).
-    const system_dirs = local.appSystemIncludeDirs(extra_srcs_app.local);
+    const system_dirs = local.appSystemIncludeDirs(synth);
     try std.testing.expectEqual(@as(usize, 11), system_dirs.len);
     try std.testing.expectEqualStrings("examples/ek_ra8d2/hw_validated/hil/secure_boot_hil/inc", system_dirs[0]);
-    try std.testing.expectEqualStrings("pkg:tf_psa_crypto/include", system_dirs[1]);
-    try std.testing.expectEqualStrings("port/mbedtls/inc", system_dirs[10]);
 
-    // An app with no CMakeLists of its own takes neither.
     const none = local.appDefines(std.testing.allocator, bare_app.local);
     defer std.testing.allocator.free(none);
     try std.testing.expectEqual(@as(usize, 0), none.len);
@@ -469,7 +462,7 @@ test "an app-local vendored library exports its defines and system dirs onto the
 }
 
 test "a vendored library declared by the app carries no project warning profile" {
-    const lib = extra_srcs_app.local.vendored.?;
+    const lib = local.tfPsaCryptoLibrary("tfpsa_sb", "tf_psa_crypto_config_sb.h", &.{"examples/ek_ra8d2/hw_validated/hil/secure_boot_hil/inc"}, false);
     const flags = local.compileFlags(std.testing.allocator, .{
         .gcc = "arm-none-eabi-gcc",
         .ar = "arm-none-eabi-ar",

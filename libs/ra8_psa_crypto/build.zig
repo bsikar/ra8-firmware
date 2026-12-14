@@ -18,42 +18,8 @@
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
-const Translator = @import("translate_c").Translator;
 
 /// Package (pinned in build.zig.zon) and the include root inside it.
-const VendorRoot = struct { package: []const u8, dir: []const u8 };
-
-const vendor_include_roots = [_]VendorRoot{
-    .{ .package = "tf_psa_crypto", .dir = "include" },
-    .{ .package = "tf_psa_crypto", .dir = "drivers/builtin/include" },
-    .{ .package = "mbedtls", .dir = "include" },
-};
-
-/// On the configure pass that first asks for a package zig fetches it and
-/// runs the configure again, so a missing one is skipped here.
-fn addPsaHeaders(
-    b: *std.Build,
-    module: *std.Build.Module,
-    target: std.Build.ResolvedTarget,
-    optimize: std.lang.OptimizeMode,
-) void {
-    const header = b.addWriteFiles().add("psa_c.h", "#include <psa/crypto.h>\n");
-    const translator: Translator = .init(b.dependency("translate_c", .{}), .{
-        .c_source_file = header,
-        .target = target,
-        .optimize = optimize,
-        .link_libc = false,
-    });
-    for (vendor_include_roots) |root| {
-        const dep = b.lazyDependency(root.package, .{}) orelse continue;
-        translator.addIncludePath(dep.path(root.dir));
-    }
-    translator.addIncludePath(b.path("../../port/mbedtls/inc"));
-    translator.defineCMacro("TF_PSA_CRYPTO_CONFIG_FILE", "\"tf_psa_crypto_config.h\"");
-    translator.defineCMacro("MBEDTLS_CONFIG_FILE", "\"mbedtls_config.h\"");
-    module.addImport("psa_h", translator.mod);
-}
-
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{
         .default_target = ra8_build.hostDefaultTargetQuery(b),
@@ -81,7 +47,6 @@ pub fn build(b: *std.Build) void {
         .pic = true,
     });
     library_module.addOptions("build_config", build_options);
-    if (!off_target) addPsaHeaders(b, library_module, target, optimize);
 
     const library = b.addLibrary(.{
         .name = "ra8_psa_crypto",
@@ -92,6 +57,8 @@ pub fn build(b: *std.Build) void {
     // soft-float and would shadow newlib's hard-float one (RA8FW-943).
     library.bundle_compiler_rt = library.root_module.resolved_target.?.result.os.tag != .freestanding;
     library.root_module.pic = true;
+    library.link_function_sections = true;
+    library.link_data_sections = true;
     b.installArtifact(library);
 
     const test_step = b.step("test", "Run Zig ra8_psa_crypto tests");

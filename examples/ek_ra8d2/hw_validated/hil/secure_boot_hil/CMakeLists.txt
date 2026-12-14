@@ -48,12 +48,7 @@ ra8_link_zig_library_for_cpu(
 
 # tf-psa-crypto software crypto for ARM, built by the shared recipe in
 # cmake/tf_psa_crypto.cmake with this app's tf_psa_crypto_config_sb.h.
-include(${_d}/cmake/tf_psa_crypto.cmake)
-ra8_add_tf_psa_crypto(
-  tfpsa_sb CONFIG "tf_psa_crypto_config_sb.h" CONFIG_INCLUDE_DIRS ${CMAKE_CURRENT_SOURCE_DIR}/inc
-)
 
-target_link_libraries(secure_boot_hil.elf PRIVATE tfpsa_sb)
 target_compile_definitions(secure_boot_hil.elf PRIVATE RA8_ENABLE_ROOT_OF_TRUST)
 target_include_directories(
   secure_boot_hil.elf PRIVATE ${_d}/libs/ra8_psa_crypto/inc ${_d}/libs/ra8_dfu/inc

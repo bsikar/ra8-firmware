@@ -18,8 +18,6 @@ const cpu1_tx = graph.cross_image;
 const cmake_netxduo = @embedFile("cmake_netxduo");
 const cmake_usbx = @embedFile("cmake_usbx");
 const cmake_nimble = @embedFile("cmake_nimble");
-const cmake_mbedtls = @embedFile("cmake_mbedtls");
-const cmake_tf_psa_crypto = @embedFile("cmake_tf_psa_crypto");
 const cmake_esp_hosted = @embedFile("cmake_esp_hosted");
 const cmake_ra8_warnings = @embedFile("cmake_ra8_warnings");
 const cmake_ccache = @embedFile("cmake_ccache");
@@ -93,21 +91,11 @@ test "RA8FW-1474: nimble matches cmake/nimble.cmake defines, flags, force-includ
     try std.testing.expectEqual(@as(usize, 3), mw.nimble.zig_sources.len);
 }
 
-test "RA8FW-1475: mbedtls and tf_psa_crypto helper match cmake/mbedtls.cmake and tf_psa_crypto.cmake" {
-    try std.testing.expect(std.mem.indexOf(u8, cmake_mbedtls, "MBEDTLS_CONFIG_FILE") != null);
-    try std.testing.expect(std.mem.indexOf(u8, cmake_tf_psa_crypto, "MBEDTLS_MEMORY_BUFFER_ALLOC_C") != null);
+test "RA8FW-1475: mbedtls resolves to ra8_zig_tls archives and headers" {
     try std.testing.expect(containsStr(mw.mbedtls.public_defines, "-DMBEDTLS_CONFIG_FILE=<mbedtls_config.h>"));
     try std.testing.expect(containsStr(mw.mbedtls.public_defines, "-DTF_PSA_CRYPTO_CONFIG_FILE=<tf_psa_crypto_config.h>"));
-
-    const no_p256 = app_local.tfPsaCryptoLibrary("tfpsa_sb", "tf_psa_crypto_config_sb.h", &.{"inc_sb"}, false);
-    try std.testing.expectEqual(@as(usize, 5), no_p256.source_dirs.len);
-    try std.testing.expect(containsStr(no_p256.defines, "-DMBEDTLS_MEMORY_BUFFER_ALLOC_C"));
-    try std.testing.expect(containsStr(no_p256.compile_options, "-fno-strict-aliasing"));
-
-    const with_p256 = app_local.tfPsaCryptoLibrary("tfpsa_dfu", "tf_psa_crypto_config_dfu.h", &.{"inc_dfu"}, true);
-    try std.testing.expectEqual(@as(usize, 7), with_p256.source_dirs.len);
-    try std.testing.expect(containsStr(with_p256.source_dirs, "pkg:tf_psa_crypto/drivers/p256-m"));
-    try std.testing.expect(containsStr(with_p256.system_include_dirs, "inc_dfu"));
+    try std.testing.expectEqualStrings("ra8_zig_tls_compat", mw.mbedtls.zig_archives[0].artifact);
+    try std.testing.expectEqualStrings("ra8_zig_tls_mbedtls", mw.mbedtls.zig_archives[1].artifact);
 }
 
 test "RA8FW-1477: esp_hosted + protobuf-c match cmake/esp_hosted.cmake" {

@@ -75,15 +75,12 @@ test "pkg: vendored source_dirs contribute sorted C units alongside repo dirs (R
     try std.testing.expectEqualStrings("repo_vendor/local.c", deferred[0]);
 }
 
-test "secure_boot_hil tfpsa_sb declares pkg: source_dirs parsed by pkg_path" {
+test "secure_boot_hil links first-party ra8_zig_tls_compat" {
     for (graph.cross_apps) |app| {
         if (!std.mem.eql(u8, app.name, "secure_boot_hil")) continue;
-        const lib = app.local.vendored.?;
-        try std.testing.expect(lib.source_dirs.len > 0);
-        for (lib.source_dirs) |dir_path| {
-            const parsed = pkg_path.split(dir_path).?;
-            try std.testing.expectEqualStrings("tf_psa_crypto", parsed.name);
-        }
+        try std.testing.expect(app.local.vendored == null);
+        try std.testing.expectEqualStrings("ra8_zig_tls", app.local.zig_archives[0].dep);
+        try std.testing.expectEqualStrings("ra8_zig_tls_compat", app.local.zig_archives[0].artifact);
         return;
     }
     return error.TestExpectedSecureBootHil;

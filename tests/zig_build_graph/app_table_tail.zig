@@ -64,12 +64,7 @@ pub const apps = [_]CrossApp{
                 "libs/ra8_psa_crypto/inc",
                 "libs/ra8_dfu/inc",
             },
-            .vendored = app_local_mod.tfPsaCryptoLibrary(
-                "tfpsa_dfu",
-                "tf_psa_crypto_config_dfu.h",
-                &.{"examples/ek_ra8d2/hw_validated/hil/dfu_bootloader/inc"},
-                true,
-            ),
+            .zig_archives = &.{.{ .dep = "ra8_zig_tls", .artifact = "ra8_zig_tls_compat" }},
         },
     },
     .{

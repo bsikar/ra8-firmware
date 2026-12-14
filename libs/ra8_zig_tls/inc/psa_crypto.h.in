@@ -1,0 +1,75 @@
+#ifndef RA8_ZIG_TLS_PSA_CRYPTO_H
+#define RA8_ZIG_TLS_PSA_CRYPTO_H
+#include <stddef.h>
+#include <stdint.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef int32_t psa_status_t;
+typedef uint32_t psa_key_id_t;
+typedef uint16_t psa_key_type_t;
+typedef uint32_t psa_algorithm_t;
+typedef uint32_t psa_key_usage_t;
+typedef struct { uint32_t opaque; } mbedtls_psa_external_random_context_t;
+
+typedef struct {
+    psa_key_usage_t usage;
+    psa_algorithm_t alg;
+    psa_algorithm_t alg2;
+} psa_key_policy_t;
+
+typedef struct {
+    psa_key_type_t type;
+    uint16_t bits;
+    uint32_t lifetime;
+    psa_key_policy_t policy;
+    psa_key_id_t id;
+} psa_key_attributes_t;
+
+#define PSA_SUCCESS ((psa_status_t)0)
+#define PSA_ERROR_GENERIC_ERROR ((psa_status_t)-132)
+#define PSA_ERROR_NOT_SUPPORTED ((psa_status_t)-134)
+#define PSA_ERROR_INVALID_ARGUMENT ((psa_status_t)-135)
+#define PSA_ERROR_INSUFFICIENT_MEMORY ((psa_status_t)-141)
+#define PSA_ERROR_HARDWARE_FAILURE ((psa_status_t)-147)
+#define PSA_ERROR_INVALID_SIGNATURE ((psa_status_t)-149)
+
+#define PSA_KEY_TYPE_RAW_DATA ((psa_key_type_t)0x1001U)
+#define PSA_KEY_TYPE_HMAC ((psa_key_type_t)0x1100U)
+#define PSA_KEY_TYPE_AES ((psa_key_type_t)0x2400U)
+#define PSA_ECC_FAMILY_SECP_R1 ((uint8_t)0x12U)
+#define PSA_KEY_TYPE_ECC_KEY_PAIR(curve) ((psa_key_type_t)(0x7100U | (uint16_t)(curve)))
+#define PSA_KEY_TYPE_ECC_PUBLIC_KEY(curve) ((psa_key_type_t)(0x4100U | (uint16_t)(curve)))
+
+#define PSA_ALG_SHA_256 ((psa_algorithm_t)0x02000009U)
+#define PSA_ALG_GCM ((psa_algorithm_t)0x05500200U)
+#define PSA_ALG_ECDSA(hash_alg) ((psa_algorithm_t)(0x06000600U | ((hash_alg) & 0xffU)))
+
+#define PSA_KEY_USAGE_ENCRYPT ((psa_key_usage_t)0x00000100U)
+#define PSA_KEY_USAGE_DECRYPT ((psa_key_usage_t)0x00000200U)
+#define PSA_KEY_USAGE_SIGN_HASH ((psa_key_usage_t)0x00001000U)
+#define PSA_KEY_USAGE_VERIFY_HASH ((psa_key_usage_t)0x00002000U)
+#define PSA_KEY_USAGE_DERIVE ((psa_key_usage_t)0x00004000U)
+
+psa_status_t psa_crypto_init(void);
+void mbedtls_psa_crypto_free(void);
+psa_key_attributes_t psa_key_attributes_init(void);
+void psa_set_key_type(psa_key_attributes_t* attributes, psa_key_type_t type);
+void psa_set_key_algorithm(psa_key_attributes_t* attributes, psa_algorithm_t alg);
+void psa_set_key_usage_flags(psa_key_attributes_t* attributes, psa_key_usage_t usage_flags);
+void psa_set_key_bits(psa_key_attributes_t* attributes, size_t bits);
+psa_status_t psa_import_key(const psa_key_attributes_t* attributes, const uint8_t* data, size_t data_length, psa_key_id_t* key);
+psa_status_t psa_destroy_key(psa_key_id_t key);
+psa_status_t psa_hash_compute(psa_algorithm_t alg, const uint8_t* input, size_t input_length, uint8_t* hash, size_t hash_size, size_t* hash_length);
+psa_status_t psa_sign_hash(psa_key_id_t key, psa_algorithm_t alg, const uint8_t* hash, size_t hash_length, uint8_t* signature, size_t signature_size, size_t* signature_length);
+psa_status_t psa_verify_hash(psa_key_id_t key, psa_algorithm_t alg, const uint8_t* hash, size_t hash_length, const uint8_t* signature, size_t signature_length);
+psa_status_t psa_aead_encrypt(psa_key_id_t key, psa_algorithm_t alg, const uint8_t* nonce, size_t nonce_length, const uint8_t* additional_data, size_t additional_data_length, const uint8_t* plaintext, size_t plaintext_length, uint8_t* ciphertext, size_t ciphertext_size, size_t* ciphertext_length);
+psa_status_t psa_aead_decrypt(psa_key_id_t key, psa_algorithm_t alg, const uint8_t* nonce, size_t nonce_length, const uint8_t* additional_data, size_t additional_data_length, const uint8_t* ciphertext, size_t ciphertext_length, uint8_t* plaintext, size_t plaintext_size, size_t* plaintext_length);
+psa_status_t psa_generate_random(uint8_t* output, size_t output_size);
+psa_status_t mbedtls_psa_external_get_random(mbedtls_psa_external_random_context_t* context, uint8_t* output, size_t output_size, size_t* output_length);
+
+#ifdef __cplusplus
+}
+#endif
+#endif

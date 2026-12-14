@@ -13,37 +13,23 @@ const Middleware = middleware.Middleware;
 /// cmake/mbedtls.cmake and port/mbedtls/CMakeLists.txt.
 pub const mbedtls = Middleware{
     .name = "mbedtls",
-    .soup_c_dirs = &.{
-        "pkg:mbedtls/library",
-        "pkg:tf_psa_crypto/core",
-        "pkg:tf_psa_crypto/drivers/builtin/src",
-        "pkg:tf_psa_crypto/platform",
-        "pkg:tf_psa_crypto/utilities",
-        "pkg:tf_psa_crypto/extras",
-    },
+    .soup_c_dirs = &.{},
     .soup_asm_dirs = &.{},
     .replaced_basenames = &.{},
     .project_sources = &.{},
     .private_include_dirs = &.{},
-    .public_include_dirs = &.{ "port/mbedtls/inc", "port/mbedtls" },
-    .public_system_include_dirs = &.{
-        "pkg:mbedtls/include",
-        "pkg:tf_psa_crypto/include",
-        "pkg:tf_psa_crypto/drivers/builtin/include",
-        "pkg:tf_psa_crypto/core",
-        "pkg:tf_psa_crypto/dispatch",
-        "pkg:tf_psa_crypto/drivers/builtin/src",
-        "pkg:tf_psa_crypto/platform",
-        "pkg:tf_psa_crypto/utilities",
-        "pkg:tf_psa_crypto/extras",
-    },
-    .private_system_include_dirs = &.{"pkg:mbedtls/library"},
+    .public_include_dirs = &.{"gen:ra8_zig_tls:tls_headers"},
+    .public_system_include_dirs = &.{"gen:ra8_zig_tls:tls_headers"},
     .public_defines = &.{
         "-DMBEDTLS_CONFIG_FILE=<mbedtls_config.h>",
         "-DTF_PSA_CRYPTO_CONFIG_FILE=<tf_psa_crypto_config.h>",
     },
     .link_options = &.{},
     .link_objects = true,
+    .zig_archives = &.{
+        .{ .dep = "ra8_zig_tls", .artifact = "ra8_zig_tls_compat" },
+        .{ .dep = "ra8_zig_tls", .artifact = "ra8_zig_tls_mbedtls" },
+    },
 };
 
 /// Espressif esp-hosted-mcu host driver + protobuf-c over ThreadX and the
@@ -319,4 +305,3 @@ pub const nimble = Middleware{
     .app_sources = &.{},
     .app_include_dirs = &.{"port/nimble/inc"},
 };
-
