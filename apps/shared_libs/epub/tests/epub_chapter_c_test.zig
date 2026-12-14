@@ -6,6 +6,7 @@
 const std = @import("std");
 const testing = std.testing;
 const c = @import("c");
+const epub = @import("epub");
 
 const k_epub_scratch_bytes: usize = 64;
 const k_test_epub_font_min_bytes: usize = 16;
@@ -35,19 +36,19 @@ test "epub open private guard MC/DC" {
     const bytes = [4]u8{ 0x11, 0x22, 0x33, 0x44 };
     var media: c.epub_mem_media_t = .{ .data = &bytes, .size = bytes.len };
     var output: [2]u8 = @splat(0);
-    try testing.expectEqual(@as(usize, 0), c.priv_epub_mem_read(null, 0, &output, 1));
-    try testing.expectEqual(@as(usize, 0), c.priv_epub_mem_read(&media, 0, null, 1));
-    try testing.expectEqual(@as(usize, 0), c.priv_epub_mem_read(&media, bytes.len + 1, &output, 1));
-    try testing.expectEqual(@as(usize, 0), c.priv_epub_mem_read(&media, bytes.len - 1, &output, 2));
-    try testing.expectEqual(output.len, c.priv_epub_mem_read(&media, 1, &output, output.len));
+    try testing.expectEqual(@as(usize, 0), epub.priv_epub_mem_read(null, 0, &output, 1));
+    try testing.expectEqual(@as(usize, 0), epub.priv_epub_mem_read(&media, 0, null, 1));
+    try testing.expectEqual(@as(usize, 0), epub.priv_epub_mem_read(&media, bytes.len + 1, &output, 1));
+    try testing.expectEqual(@as(usize, 0), epub.priv_epub_mem_read(&media, bytes.len - 1, &output, 2));
+    try testing.expectEqual(output.len, epub.priv_epub_mem_read(&media, 1, &output, output.len));
     try testing.expectEqual(bytes[1], output[0]);
     try testing.expectEqual(bytes[2], output[1]);
 
     var zip: c.mz_zip_archive = std.mem.zeroes(c.mz_zip_archive);
     var book: c.epub_book_t = std.mem.zeroes(c.epub_book_t);
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.priv_epub_set_miniz_alloc(null, &book));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.priv_epub_set_miniz_alloc(&zip, null));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.priv_epub_set_miniz_alloc(&zip, &book));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), epub.priv_epub_set_miniz_alloc(null, &book));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), epub.priv_epub_set_miniz_alloc(&zip, null));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), epub.priv_epub_set_miniz_alloc(&zip, &book));
     try testing.expect(zip.m_pAlloc == c.epub_miniz_alloc);
     try testing.expect(zip.m_pFree == c.epub_miniz_free);
     try testing.expect(zip.m_pRealloc == c.epub_miniz_realloc);
@@ -123,19 +124,19 @@ test "epub_get_embedded_font MC/DC: (book||out_buf||got_len) NULL" {
 test "epub MC/DC: join_path (dst||cap=0) guard" {
     var buf: [16]u8 = @splat(0);
     buf[0] = '!';
-    c.priv_epub_join_path("abc", "x", &buf, buf.len);
+    epub.priv_epub_join_path("abc", "x", &buf, buf.len);
     try testing.expectEqualStrings("abcx", std.mem.sliceTo(&buf, 0));
-    c.priv_epub_join_path("abc", "x", null, buf.len);
+    epub.priv_epub_join_path("abc", "x", null, buf.len);
     buf[0] = '!';
-    c.priv_epub_join_path("abc", "x", &buf, 0);
+    epub.priv_epub_join_path("abc", "x", &buf, 0);
     try testing.expectEqual(@as(u8, '!'), buf[0]);
 }
 
 test "epub MC/DC: join_path dir-copy loop AND" {
     var buf: [16]u8 = @splat(0);
-    c.priv_epub_join_path("ab", null, &buf, buf.len);
+    epub.priv_epub_join_path("ab", null, &buf, buf.len);
     try testing.expectEqualStrings("ab", std.mem.sliceTo(&buf, 0));
-    c.priv_epub_join_path("XYZ", null, &buf, 2);
+    epub.priv_epub_join_path("XYZ", null, &buf, 2);
     const s = std.mem.sliceTo(&buf, 0);
     try testing.expectEqual(@as(usize, 1), s.len);
     try testing.expectEqual(@as(u8, 'X'), s[0]);
@@ -143,24 +144,24 @@ test "epub MC/DC: join_path dir-copy loop AND" {
 
 test "epub MC/DC: join_path name-copy loop AND" {
     var buf: [16]u8 = @splat(0);
-    c.priv_epub_join_path(null, "cd", &buf, buf.len);
+    epub.priv_epub_join_path(null, "cd", &buf, buf.len);
     try testing.expectEqualStrings("cd", std.mem.sliceTo(&buf, 0));
-    c.priv_epub_join_path(null, "cdef", &buf, 3);
+    epub.priv_epub_join_path(null, "cdef", &buf, 3);
     const s = std.mem.sliceTo(&buf, 0);
     try testing.expectEqual(@as(usize, 2), s.len);
     try testing.expectEqualStrings("cd", s);
 }
 
 test "epub MC/DC: glyph_dim_invalid OR" {
-    try testing.expect(!c.priv_epub_glyph_dim_invalid(10, 10));
-    try testing.expect(c.priv_epub_glyph_dim_invalid(-1, 10));
-    try testing.expect(c.priv_epub_glyph_dim_invalid(10, -1));
+    try testing.expect(!epub.priv_epub_glyph_dim_invalid(10, 10));
+    try testing.expect(epub.priv_epub_glyph_dim_invalid(-1, 10));
+    try testing.expect(epub.priv_epub_glyph_dim_invalid(10, -1));
 }
 
 test "epub MC/DC: book_not_ready OR" {
-    try testing.expect(!c.priv_epub_book_not_ready(1, 1));
-    try testing.expect(c.priv_epub_book_not_ready(0, 1));
-    try testing.expect(c.priv_epub_book_not_ready(1, 0));
+    try testing.expect(!epub.priv_epub_book_not_ready(1, 1));
+    try testing.expect(epub.priv_epub_book_not_ready(0, 1));
+    try testing.expect(epub.priv_epub_book_not_ready(1, 0));
 }
 
 test "epub_get_chapter_count success path" {

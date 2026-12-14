@@ -6,6 +6,8 @@
 const std = @import("std");
 const testing = std.testing;
 const c = @import("c");
+const rabook_compile = @import("rabook_compile");
+const rabook_import = @import("rabook_import");
 
 const k_mz_true: c_int = 1;
 const k_mz_no_compression: c_uint = 0;
@@ -220,7 +222,7 @@ const StreamedCompilerStorage = struct {
     imgpool: [k_st_imgpool_cap]u8 = undefined,
     out: [k_st_out_cap]u8 = undefined,
     xhtml: [k_st_xhtml_cap]u8 = undefined,
-    xml_workspace: c.ra8_rabook_xml_workspace_t = undefined,
+    xml_workspace: rabook_compile.t.XmlShimWorkspace = undefined,
     image_raw: [k_st_imgraw_cap]u8 = undefined,
     img_scratch: [k_st_arena_cap]u8 = undefined,
     gray: [k_st_gray_cap]u8 = undefined,
@@ -230,25 +232,25 @@ const StreamedCompilerStorage = struct {
     cache_buckets: [k_st_cache_buckets]i32 = undefined,
     book: c.epub_book_t = undefined,
     arena: c.ra8_img_arena_t = undefined,
-    scratch: c.ra8_rabook_pipeline_scratch_t = undefined,
+    scratch: rabook_compile.t.PipelineScratch = undefined,
 };
 
 var s_cache_meta: [k_st_cache_frames]c.ra8_vmem_frame_t = std.mem.zeroes([k_st_cache_frames]c.ra8_vmem_frame_t);
 var s_cache: c.ra8_vmem_t = std.mem.zeroes(c.ra8_vmem_t);
-var s_bufs: c.ra8_rabook_buffers_t = std.mem.zeroes(c.ra8_rabook_buffers_t);
+var s_bufs: rabook_compile.t.Buffers = std.mem.zeroes(rabook_compile.t.Buffers);
 var s_storage: StreamedCompilerStorage = undefined;
 
 fn internalBindCompilerStorage(storage: *StreamedCompilerStorage) void {
-    s_bufs = std.mem.zeroes(c.ra8_rabook_buffers_t);
-    s_bufs.chapters = &storage.chapters;
+    s_bufs = std.mem.zeroes(rabook_compile.t.Buffers);
+    s_bufs.chapters = @ptrCast(&storage.chapters);
     s_bufs.chapter_cap = k_st_chapter_cap;
-    s_bufs.nodes = &storage.nodes;
+    s_bufs.nodes = @ptrCast(&storage.nodes);
     s_bufs.node_cap = k_st_node_cap;
-    s_bufs.attrs = &storage.attrs;
+    s_bufs.attrs = @ptrCast(&storage.attrs);
     s_bufs.attr_cap = k_st_attr_cap;
-    s_bufs.stylesheets = &storage.styles;
+    s_bufs.stylesheets = @ptrCast(&storage.styles);
     s_bufs.stylesheet_cap = k_st_style_cap;
-    s_bufs.images = &storage.images;
+    s_bufs.images = @ptrCast(&storage.images);
     s_bufs.image_cap = k_st_image_cap;
     s_bufs.string_pool = &storage.strpool;
     s_bufs.string_cap = k_st_string_cap;
@@ -261,35 +263,35 @@ fn internalBindCompilerStorage(storage: *StreamedCompilerStorage) void {
     storage.arena.base = &storage.img_scratch;
     storage.arena.cap = storage.img_scratch.len;
 
-    storage.scratch = std.mem.zeroes(c.ra8_rabook_pipeline_scratch_t);
+    storage.scratch = std.mem.zeroes(rabook_compile.t.PipelineScratch);
     storage.scratch.xhtml = &storage.xhtml;
     storage.scratch.xhtml_cap = storage.xhtml.len;
     storage.scratch.image_raw = &storage.image_raw;
     storage.scratch.image_cap = storage.image_raw.len;
-    storage.scratch.img_arena = &storage.arena;
+    storage.scratch.img_arena = @ptrCast(&storage.arena);
     storage.scratch.gray = &storage.gray;
     storage.scratch.gray_cap = k_st_gray_cap;
     storage.scratch.css = &storage.css;
     storage.scratch.css_cap = storage.css.len;
-    storage.scratch.xml_workspace = &storage.xml_workspace;
+    storage.scratch.xml_workspace = @ptrCast(&storage.xml_workspace);
 
     storage.book = std.mem.zeroes(c.epub_book_t);
 }
 
-fn internalMakeCtx(ctx: *c.rabook_import_compiler_ctx_t) void {
+fn internalMakeCtx(ctx: *rabook_import.t.RabookImportCompilerCtx) void {
     internalBindCompilerStorage(&s_storage);
-    ctx.* = std.mem.zeroes(c.rabook_import_compiler_ctx_t);
-    ctx.epub = &s_storage.book;
-    ctx.cache = &s_cache;
+    ctx.* = std.mem.zeroes(rabook_import.t.RabookImportCompilerCtx);
+    ctx.epub = @ptrCast(&s_storage.book);
+    ctx.cache = @ptrCast(&s_cache);
     ctx.cache_frames = &s_storage.cache_frames;
     ctx.cache_frame_bytes = k_st_cache_frame_bytes;
     ctx.cache_frame_count = k_st_cache_frames;
-    ctx.cache_meta = &s_cache_meta;
-    ctx.cache_keys = &s_storage.cache_keys;
+    ctx.cache_meta = @ptrCast(&s_cache_meta);
+    ctx.cache_keys = @ptrCast(&s_storage.cache_keys);
     ctx.cache_buckets = &s_storage.cache_buckets;
     ctx.cache_bucket_count = k_st_cache_buckets;
-    ctx.bufs = &s_bufs;
-    ctx.scr = &s_storage.scratch;
+    ctx.bufs = @ptrCast(&s_bufs);
+    ctx.scr = @ptrCast(&s_storage.scratch);
 }
 
 fn internalReadOutput(mount: *c.ra8_fs_mount_t, path: [*:0]const u8) !u32 {
@@ -313,9 +315,9 @@ test "rabook_import_streamed: streamed compile == desktop golden" {
     c.ra8_log_set_byte_sink(internalLogSink, null);
     const mount = try internalFreshVolumeSeeded("SRC.EPB", c.s_parity_epub, c.k_parity_epub_len);
 
-    var ctx = std.mem.zeroes(c.rabook_import_compiler_ctx_t);
+    var ctx = std.mem.zeroes(rabook_import.t.RabookImportCompilerCtx);
     internalMakeCtx(&ctx);
-    try testing.expectEqual(c.k_ra8_ok, c.rabook_import_compile_adapter(&ctx, mount, "SRC.EPB", "OUT.RAB"));
+    try testing.expectEqual(c.k_ra8_ok, rabook_import.rabook_import_compile_adapter(&ctx, mount, "SRC.EPB", "OUT.RAB"));
 
     const got = try internalReadOutput(mount, "OUT.RAB");
     try testing.expectEqual(@as(u32, c.k_parity_golden_len), got);
@@ -335,10 +337,10 @@ test "rabook_import_streamed: bounded RAM high-water on an oversize source" {
 
     const mount = try internalFreshVolumeSeeded("BIG.EPB", &s_arc, @intCast(s_arc_size));
 
-    var ctx = std.mem.zeroes(c.rabook_import_compiler_ctx_t);
+    var ctx = std.mem.zeroes(rabook_import.t.RabookImportCompilerCtx);
     internalMakeCtx(&ctx);
     @memset(std.mem.sliceAsBytes(&s_cache_meta), 0);
-    try testing.expectEqual(c.k_ra8_ok, c.rabook_import_compile_adapter(&ctx, mount, "BIG.EPB", "BIG.RAB"));
+    try testing.expectEqual(c.k_ra8_ok, rabook_import.rabook_import_compile_adapter(&ctx, mount, "BIG.EPB", "BIG.RAB"));
 
     const got = try internalReadOutput(mount, "BIG.RAB");
     try testing.expectEqual(c.k_ra8_ok, c.book_validate(&s_readback, got));
@@ -358,52 +360,52 @@ test "rabook_import_streamed: bounded RAM high-water on an oversize source" {
     try internalTeardown(mount);
 }
 
-fn internalStreamedGuardsNull(ctx: *c.rabook_import_compiler_ctx_t, mount: *c.ra8_fs_mount_t) !void {
-    try testing.expectEqual(c.k_ra8_err_null_ptr, c.rabook_import_compile_adapter(null, mount, "SRC.EPB", "OUT.RAB"));
-    try testing.expectEqual(c.k_ra8_err_null_ptr, c.rabook_import_compile_adapter(ctx, null, "SRC.EPB", "OUT.RAB"));
-    try testing.expectEqual(c.k_ra8_err_null_ptr, c.rabook_import_compile_adapter(ctx, mount, null, "OUT.RAB"));
-    try testing.expectEqual(c.k_ra8_err_null_ptr, c.rabook_import_compile_adapter(ctx, mount, "SRC.EPB", null));
+fn internalStreamedGuardsNull(ctx: *rabook_import.t.RabookImportCompilerCtx, mount: *c.ra8_fs_mount_t) !void {
+    try testing.expectEqual(c.k_ra8_err_null_ptr, rabook_import.rabook_import_compile_adapter(null, mount, "SRC.EPB", "OUT.RAB"));
+    try testing.expectEqual(c.k_ra8_err_null_ptr, rabook_import.rabook_import_compile_adapter(ctx, null, "SRC.EPB", "OUT.RAB"));
+    try testing.expectEqual(c.k_ra8_err_null_ptr, rabook_import.rabook_import_compile_adapter(ctx, mount, null, "OUT.RAB"));
+    try testing.expectEqual(c.k_ra8_err_null_ptr, rabook_import.rabook_import_compile_adapter(ctx, mount, "SRC.EPB", null));
 
-    var bad = std.mem.zeroes(c.rabook_import_compiler_ctx_t);
+    var bad = std.mem.zeroes(rabook_import.t.RabookImportCompilerCtx);
     internalMakeCtx(&bad);
     bad.epub = null;
-    try testing.expectEqual(c.k_ra8_err_null_ptr, c.rabook_import_compile_adapter(&bad, mount, "SRC.EPB", "OUT.RAB"));
+    try testing.expectEqual(c.k_ra8_err_null_ptr, rabook_import.rabook_import_compile_adapter(&bad, mount, "SRC.EPB", "OUT.RAB"));
     internalMakeCtx(&bad);
     bad.cache = null;
-    try testing.expectEqual(c.k_ra8_err_null_ptr, c.rabook_import_compile_adapter(&bad, mount, "SRC.EPB", "OUT.RAB"));
+    try testing.expectEqual(c.k_ra8_err_null_ptr, rabook_import.rabook_import_compile_adapter(&bad, mount, "SRC.EPB", "OUT.RAB"));
 }
 
 test "rabook_import_streamed: adapter guards" {
     c.ra8_log_set_byte_sink(internalLogSink, null);
     const mount = try internalFreshVolumeSeeded("SRC.EPB", c.s_parity_epub, c.k_parity_epub_len);
 
-    var ctx = std.mem.zeroes(c.rabook_import_compiler_ctx_t);
+    var ctx = std.mem.zeroes(rabook_import.t.RabookImportCompilerCtx);
     internalMakeCtx(&ctx);
 
     try internalStreamedGuardsNull(&ctx, mount);
 
-    try testing.expect(c.rabook_import_compile_adapter(&ctx, mount, "NOPE.EPB", "OUT.RAB") != c.k_ra8_ok);
+    try testing.expect(rabook_import.rabook_import_compile_adapter(&ctx, mount, "NOPE.EPB", "OUT.RAB") != c.k_ra8_ok);
 
     {
         var ef: ?*c.ra8_fs_file_t = null;
         try testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(mount, "EMPTY.EPB", c.k_ra8_fs_mode_write, &ef));
         try testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(ef));
     }
-    try testing.expectEqual(c.k_ra8_err_invalid_size, c.rabook_import_compile_adapter(&ctx, mount, "EMPTY.EPB", "OUT.RAB"));
+    try testing.expectEqual(c.k_ra8_err_invalid_size, rabook_import.rabook_import_compile_adapter(&ctx, mount, "EMPTY.EPB", "OUT.RAB"));
 
-    var bad = std.mem.zeroes(c.rabook_import_compiler_ctx_t);
+    var bad = std.mem.zeroes(rabook_import.t.RabookImportCompilerCtx);
     internalMakeCtx(&bad);
     bad.cache_frame_count = 0;
-    try testing.expectEqual(c.k_ra8_err_invalid_size, c.rabook_import_compile_adapter(&bad, mount, "SRC.EPB", "OUT.RAB"));
+    try testing.expectEqual(c.k_ra8_err_invalid_size, rabook_import.rabook_import_compile_adapter(&bad, mount, "SRC.EPB", "OUT.RAB"));
 
     const k_junk = "this is not a zip archive at all";
     try testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write_file(mount, "JUNK.EPB", k_junk.ptr, k_junk.len));
     internalMakeCtx(&ctx);
-    try testing.expectEqual(c.k_ra8_err_validation_failed, c.rabook_import_compile_adapter(&ctx, mount, "JUNK.EPB", "OUT.RAB"));
+    try testing.expectEqual(c.k_ra8_err_validation_failed, rabook_import.rabook_import_compile_adapter(&ctx, mount, "JUNK.EPB", "OUT.RAB"));
 
     internalMakeCtx(&ctx);
     s_bufs.out_cap = 4;
-    try testing.expect(c.rabook_import_compile_adapter(&ctx, mount, "SRC.EPB", "OUT.RAB") != c.k_ra8_ok);
+    try testing.expect(rabook_import.rabook_import_compile_adapter(&ctx, mount, "SRC.EPB", "OUT.RAB") != c.k_ra8_ok);
 
     var file: ?*c.ra8_fs_file_t = null;
     try testing.expect(c.ra8_fs_open(mount, "OUT.RAB", c.k_ra8_fs_mode_read, &file) != c.k_ra8_ok);
@@ -429,9 +431,9 @@ test "rabook_import_streamed: corrupt FAT chain -> open fails, no output" {
     }
     try testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &mount));
 
-    var ctx = std.mem.zeroes(c.rabook_import_compiler_ctx_t);
+    var ctx = std.mem.zeroes(rabook_import.t.RabookImportCompilerCtx);
     internalMakeCtx(&ctx);
-    try testing.expect(c.rabook_import_compile_adapter(&ctx, mount.?, "SRC.EPB", "OUT.RAB") != c.k_ra8_ok);
+    try testing.expect(rabook_import.rabook_import_compile_adapter(&ctx, mount.?, "SRC.EPB", "OUT.RAB") != c.k_ra8_ok);
 
     var file: ?*c.ra8_fs_file_t = null;
     try testing.expect(c.ra8_fs_open(mount.?, "OUT.RAB", c.k_ra8_fs_mode_read, &file) != c.k_ra8_ok);

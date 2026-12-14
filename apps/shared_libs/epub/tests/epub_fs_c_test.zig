@@ -6,6 +6,7 @@
 const std = @import("std");
 const testing = std.testing;
 const c = @import("c");
+const epub = @import("epub");
 
 const k_bpb_sig_lo: u8 = 0x55;
 const k_bpb_sig_hi: u8 = 0xAA;
@@ -185,23 +186,23 @@ test "epub_fs MC/DC: stream callback context/file/buffer OR" {
 
     var file: ?*c.ra8_fs_file_t = null;
     try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_fs_open(mount, "BOOK.EPB", @intCast(c.k_ra8_fs_mode_read), &file));
-    var valid: c.epub_stream_fs_ctx_t = .{ .file = file };
-    var no_file: c.epub_stream_fs_ctx_t = .{ .file = null };
+    var valid: epub.EpubStreamFsCtx = .{ .file = file };
+    var no_file: epub.EpubStreamFsCtx = .{ .file = null };
     var byte: u8 = 0;
     var got: u32 = 0;
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.priv_epub_fs_stream_read(&valid, 0, &byte, 1, &got));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), epub.priv_epub_fs_stream_read(&valid, 0, &byte, 1, &got));
     try testing.expectEqual(@as(u32, 1), got);
     try testing.expectEqual(@as(u8, 'P'), byte);
     got = 1;
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.priv_epub_fs_stream_read(null, 0, &byte, 1, &got));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), epub.priv_epub_fs_stream_read(null, 0, &byte, 1, &got));
     try testing.expectEqual(@as(u32, 0), got);
     got = 1;
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.priv_epub_fs_stream_read(&no_file, 0, &byte, 1, &got));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), epub.priv_epub_fs_stream_read(&no_file, 0, &byte, 1, &got));
     try testing.expectEqual(@as(u32, 0), got);
     got = 1;
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.priv_epub_fs_stream_read(&valid, 0, null, 1, &got));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), epub.priv_epub_fs_stream_read(&valid, 0, null, 1, &got));
     try testing.expectEqual(@as(u32, 0), got);
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.priv_epub_fs_stream_read(&valid, 0, &byte, 1, null));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), epub.priv_epub_fs_stream_read(&valid, 0, &byte, 1, null));
 
     try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_fs_close(file));
     try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_fs_unmount(mount));
@@ -216,9 +217,9 @@ test "epub_fs: streamed open roundtrip (no whole-file residency)" {
 
     try checkFsByteRoundtrip(mount.?);
 
-    var io: c.epub_stream_fs_ctx_t = std.mem.zeroes(c.epub_stream_fs_ctx_t);
+    var io: epub.EpubStreamFsCtx = std.mem.zeroes(epub.EpubStreamFsCtx);
     var book: c.epub_book_t = std.mem.zeroes(c.epub_book_t);
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.epub_open_streamed_fs(mount, "BOOK.EPB", &io, &book));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), epub.epub_open_streamed_fs(mount, "BOOK.EPB", &io, &book));
     try testing.expect(io.file != null);
     try testing.expectEqual(@as(u8, 1), book.in_use);
     try testing.expect(book.zip_bytes == null);
@@ -238,7 +239,7 @@ test "epub_fs: streamed open roundtrip (no whole-file residency)" {
     try testing.expect(got2 > 0);
     try testing.expect(std.mem.indexOf(u8, chbuf[0..got2], "Genevese") != null);
 
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.epub_close_streamed_fs(&io, &book));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), epub.epub_close_streamed_fs(&io, &book));
     try testing.expect(io.file == null);
     try testing.expectEqual(@as(u8, 0), book.in_use);
 
@@ -260,23 +261,23 @@ test "epub_fs: streamed open guards" {
         try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_fs_close(gf));
     }
 
-    var io: c.epub_stream_fs_ctx_t = std.mem.zeroes(c.epub_stream_fs_ctx_t);
+    var io: epub.EpubStreamFsCtx = std.mem.zeroes(epub.EpubStreamFsCtx);
     var book: c.epub_book_t = std.mem.zeroes(c.epub_book_t);
 
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.epub_open_streamed_fs(null, "BOOK.EPB", &io, &book));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.epub_open_streamed_fs(mount, null, &io, &book));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.epub_open_streamed_fs(mount, "BOOK.EPB", null, &book));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.epub_open_streamed_fs(mount, "BOOK.EPB", &io, null));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), epub.epub_open_streamed_fs(null, "BOOK.EPB", &io, &book));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), epub.epub_open_streamed_fs(mount, null, &io, &book));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), epub.epub_open_streamed_fs(mount, "BOOK.EPB", null, &book));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), epub.epub_open_streamed_fs(mount, "BOOK.EPB", &io, null));
 
-    try testing.expect(c.epub_open_streamed_fs(mount, "NOPE.EPB", &io, &book) != c.k_ra8_ok);
+    try testing.expect(epub.epub_open_streamed_fs(mount, "NOPE.EPB", &io, &book) != c.k_ra8_ok);
     try testing.expect(io.file == null);
 
-    try testing.expect(c.epub_open_streamed_fs(mount, "BAD.EPB", &io, &book) != c.k_ra8_ok);
+    try testing.expect(epub.epub_open_streamed_fs(mount, "BAD.EPB", &io, &book) != c.k_ra8_ok);
     try testing.expect(io.file == null);
 
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.epub_close_streamed_fs(null, &book));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.epub_close_streamed_fs(&io, null));
-    try testing.expect(c.epub_close_streamed_fs(&io, &book) != c.k_ra8_ok);
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), epub.epub_close_streamed_fs(null, &book));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), epub.epub_close_streamed_fs(&io, null));
+    try testing.expect(epub.epub_close_streamed_fs(&io, &book) != c.k_ra8_ok);
     try testing.expect(io.file == null);
 
     try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_fs_unmount(mount));
@@ -295,9 +296,9 @@ test "epub_fs: corrupt FAT chain -> streamed open fails, file closed" {
     put16(s_disk.bytes, (k_fat16_fat1_lba * k_disk_block_size) + k_fat16_clus2_ent_byte, k_fat16_offdisk_clus);
     try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_fs_mount(&s_backend, &mount));
 
-    var io: c.epub_stream_fs_ctx_t = std.mem.zeroes(c.epub_stream_fs_ctx_t);
+    var io: epub.EpubStreamFsCtx = std.mem.zeroes(epub.EpubStreamFsCtx);
     var book: c.epub_book_t = std.mem.zeroes(c.epub_book_t);
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_validation_failed), c.epub_open_streamed_fs(mount, "BOOK.EPB", &io, &book));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_validation_failed), epub.epub_open_streamed_fs(mount, "BOOK.EPB", &io, &book));
     try testing.expect(io.file == null);
     try testing.expectEqual(@as(u8, 0), book.in_use);
 

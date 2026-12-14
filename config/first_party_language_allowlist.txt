@@ -20,12 +20,7 @@ apps/shared_libs/comic/tests/inc/rar_fixture_layout.h
 apps/shared_libs/compress/inc/ra8_compress.h
 apps/shared_libs/compress/inc/ra8_vfs_compress.h
 apps/shared_libs/epub/inc/epub.h
-apps/shared_libs/epub/inc/epub_entry.h
-apps/shared_libs/epub/inc/epub_fs.h
-apps/shared_libs/epub/inc/epub_img_tiles.h
 apps/shared_libs/epub/inc/epub_miniz_alloc.h
-apps/shared_libs/epub/src/epub_fs_internal.h
-apps/shared_libs/epub/src/epub_internal.h
 apps/shared_libs/epub/src/epub_xml_shim_internal.h
 apps/shared_libs/jof/inc/jof.h
 apps/shared_libs/jof/inc/jof_audit.h
@@ -44,8 +39,6 @@ apps/shared_libs/longstrip/seam_shim/stdlib.h
 apps/shared_libs/longstrip/seam_shim/string.h
 apps/shared_libs/rabook_compile/inc/ra8_rabook_comic.h
 apps/shared_libs/rabook_compile/inc/ra8_rabook_container.h
-apps/shared_libs/rabook_compile/inc/ra8_rabook_gray4.h
-apps/shared_libs/rabook_compile/inc/ra8_rabook_pipeline.h
 apps/shared_libs/rabook_compile/inc/ra8_rabook_raster.h
 apps/shared_libs/rabook_compile/inc/ra8_rabook_xml_shim.h
 apps/shared_libs/rabook_compile/inc/rabook_compile.h
@@ -53,9 +46,6 @@ apps/shared_libs/rabook_compile/src/ra8_rabook_xml_shim_test_internal.h
 apps/shared_libs/rabook_compile/tests/inc/rabook_color_parity_fixture.h
 apps/shared_libs/rabook_compile/tests/inc/rabook_compile_test_fixture.h
 apps/shared_libs/rabook_compile/tests/inc/rabook_downscale_parity_fixture.h
-apps/shared_libs/rabook_import/inc/rabook_import.h
-apps/shared_libs/rabook_import/inc/rabook_import_compiler.h
-apps/shared_libs/rabook_import/inc/rabook_import_internal.h
 apps/shared_libs/reflow/inc/ra8_img_arena.h
 apps/shared_libs/reflow/inc/ra8_img_imgdec.h
 apps/shared_libs/reflow/inc/ra8_stbtt_alloc.h

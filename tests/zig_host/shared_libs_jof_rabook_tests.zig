@@ -208,7 +208,6 @@ const common_suites = [_]SuiteSpec{
         \\#include "ra8_err.h"
         \\#include "ra8_img_arena.h"
         \\#include "ra8_log.h"
-        \\#include "ra8_rabook_gray4.h"
         \\#include "rabook_color_parity_fixture.h"
         \\#include "stb_image.h"
         \\
@@ -225,7 +224,6 @@ const common_suites = [_]SuiteSpec{
         \\#include <stdint.h>
         \\#include "ra8_err.h"
         \\#include "ra8_log.h"
-        \\#include "ra8_rabook_gray4.h"
         \\#include "rabook_downscale_parity_fixture.h"
         \\
         ,
@@ -310,7 +308,6 @@ const common_suites = [_]SuiteSpec{
         \\#include <stdint.h>
         \\#include "ra8_err.h"
         \\#include "ra8_log.h"
-        \\#include "ra8_rabook_gray4.h"
         \\
         ,
     },
@@ -327,7 +324,7 @@ const common_suites = [_]SuiteSpec{
         \\#include "ra8_err.h"
         \\#include "ra8_fs.h"
         \\#include "ra8_log.h"
-        \\#include "ra8_rabook_pipeline.h"
+        \\#include "ra8_img_arena.h"
         \\#include "rabook_compile.h"
         \\extern const uint8_t  s_parity_epub[];
         \\extern const uint32_t k_parity_epub_len;
@@ -357,7 +354,6 @@ const common_suites = [_]SuiteSpec{
         \\#include "ra8_fs.h"
         \\#include "ra8_img_arena.h"
         \\#include "ra8_log.h"
-        \\#include "ra8_rabook_pipeline.h"
         \\#include "rabook_compile.h"
         \\#include "reflow_image.h"
         \\
@@ -390,7 +386,6 @@ const common_suites = [_]SuiteSpec{
         \\#include <stddef.h>
         \\#include <stdint.h>
         \\#include "ra8_err.h"
-        \\#include "rabook_import_internal.h"
         \\
         ,
         .extra_include_dirs = &.{"../apps/shared_libs/rabook_import/src"},
@@ -406,7 +401,6 @@ const common_suites = [_]SuiteSpec{
         \\#include "ra8_err.h"
         \\#include "ra8_fs.h"
         \\#include "ra8_log.h"
-        \\#include "rabook_import.h"
         \\
         ,
     },
@@ -424,9 +418,7 @@ const common_suites = [_]SuiteSpec{
         \\#include "ra8_fs.h"
         \\#include "ra8_img_arena.h"
         \\#include "ra8_log.h"
-        \\#include "ra8_rabook_pipeline.h"
         \\#include "ra8_vmem.h"
-        \\#include "rabook_import_compiler.h"
         \\extern const uint8_t  s_parity_epub[];
         \\extern const uint32_t k_parity_epub_len;
         \\extern const uint8_t  s_parity_golden[];
@@ -451,9 +443,7 @@ const common_suites = [_]SuiteSpec{
         \\#include "ra8_fs.h"
         \\#include "ra8_img_arena.h"
         \\#include "ra8_log.h"
-        \\#include "ra8_rabook_pipeline.h"
         \\#include "ra8_vmem.h"
-        \\#include "rabook_import_compiler.h"
         \\extern const uint8_t  s_parity_epub[];
         \\extern const uint32_t k_parity_epub_len;
         \\extern const uint8_t  s_parity_golden[];
@@ -556,6 +546,9 @@ pub fn wireJofAndRabookTests(b: *std.Build, ctx: special.SpecialContext) usize {
             .sanitize_c = .off,
         });
         mod.addImport("c", translator.mod);
+        mod.addImport("ra8_core", ctx.bundle.zig_archives.ra8_core_mod);
+        mod.addImport("rabook_compile", ctx.bundle.zig_archives.rabook_compile_mod);
+        mod.addImport("rabook_import", ctx.bundle.zig_archives.rabook_import_mod);
         for (spec.extra_include_dirs) |inc| mod.addIncludePath(b.path(inc));
         paths.addCommonIncludes(b, mod, ctx.bundle.c6proto);
         if (spec.needs_rabook_fixture) mod.addObject(fix_obj);

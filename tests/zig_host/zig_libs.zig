@@ -132,6 +132,9 @@ pub const ZigArchives = struct {
     ra8_core_mod: *std.Build.Module,
     ra8_freestanding_prefixed_mod: *std.Build.Module,
     ra8_board_ek_ra8d2_mod: *std.Build.Module,
+    epub_mod: *std.Build.Module,
+    rabook_compile_mod: *std.Build.Module,
+    rabook_import_mod: *std.Build.Module,
 
     /// Build the full set of migrated Zig archives and the `ra8_c6link` protobuf soup.
     pub fn init(
@@ -211,6 +214,9 @@ pub const ZigArchives = struct {
             .ra8_core_mod = deps.get("ra8_core").?.module("ra8_core"),
             .ra8_freestanding_prefixed_mod = core_prefixed_dep.module("ra8_freestanding"),
             .ra8_board_ek_ra8d2_mod = deps.get("ra8_board_ek_ra8d2").?.module("ra8_board_ek_ra8d2"),
+            .epub_mod = deps.get("epub").?.module("epub"),
+            .rabook_compile_mod = deps.get("rabook_compile").?.module("rabook_compile"),
+            .rabook_import_mod = deps.get("rabook_import").?.module("rabook_import"),
         };
     }
 

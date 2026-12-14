@@ -1,5 +1,6 @@
 const std = @import("std");
 const c = @import("c");
+const rabook_compile = @import("rabook_compile");
 const testing = std.testing;
 
 const k_mz_true: c_int = 1;
@@ -80,7 +81,7 @@ const PipeStorage = struct {
     imgpool: [k_imgpool_cap]u8 = @splat(0),
     out: [k_out_cap]u8 = @splat(0),
     xhtml: [k_xhtml_cap]u8 = @splat(0),
-    xml_workspace: c.ra8_rabook_xml_workspace_t = std.mem.zeroes(c.ra8_rabook_xml_workspace_t),
+    xml_workspace: rabook_compile.t.XmlShimWorkspace = std.mem.zeroes(rabook_compile.t.XmlShimWorkspace),
     image_raw: [k_imgraw_cap]u8 = @splat(0),
     img_scratch: [k_arena_cap]u8 = @splat(0),
     gray: [k_graypix_cap]u8 = @splat(0),
@@ -210,7 +211,7 @@ fn internalTeardown(mount: *c.ra8_fs_mount_t) !void {
 
 fn internalMakeViews(
     bufs: *c.ra8_rabook_buffers_t,
-    scr: *c.ra8_rabook_pipeline_scratch_t,
+    scr: *rabook_compile.t.PipelineScratch,
     arena: *c.ra8_img_arena_t,
 ) void {
     bufs.* = .{
@@ -232,17 +233,17 @@ fn internalMakeViews(
         .out_cap = k_out_cap,
     };
     arena.* = .{ .base = &s_pipe.img_scratch, .cap = s_pipe.img_scratch.len };
-    scr.* = std.mem.zeroes(c.ra8_rabook_pipeline_scratch_t);
+    scr.* = std.mem.zeroes(rabook_compile.t.PipelineScratch);
     scr.xhtml = &s_pipe.xhtml;
     scr.xhtml_cap = s_pipe.xhtml.len;
     scr.image_raw = &s_pipe.image_raw;
     scr.image_cap = s_pipe.image_raw.len;
-    scr.img_arena = arena;
+    scr.img_arena = @ptrCast(arena);
     scr.gray = &s_pipe.gray;
     scr.gray_cap = k_graypix_cap;
     scr.css = @ptrCast(&s_pipe.css);
     scr.css_cap = s_pipe.css.len;
-    scr.xml_workspace = &s_pipe.xml_workspace;
+    scr.xml_workspace = @ptrCast(&s_pipe.xml_workspace);
 }
 
 test "rabook_pipeline: golden fixture metadata" {
@@ -267,11 +268,11 @@ test "ra8_rabook_pipeline: text-only EPUB -> valid .rabook" {
     try testing.expectEqual(c.k_ra8_ok, c.epub_open(&media, "pipe.epub", &book));
 
     var bufs: c.ra8_rabook_buffers_t = undefined;
-    var scr: c.ra8_rabook_pipeline_scratch_t = undefined;
+    var scr: rabook_compile.t.PipelineScratch = undefined;
     var arena: c.ra8_img_arena_t = undefined;
     internalMakeViews(&bufs, &scr, &arena);
 
-    try testing.expectEqual(c.k_ra8_ok, c.rabook_compile_from_epub(&book, &bufs, &scr, mount, "OUT.RAB"));
+    try testing.expectEqual(c.k_ra8_ok, rabook_compile.abi.rabook_compile_from_epub(&book, &bufs, &scr, mount, "OUT.RAB"));
     try testing.expectEqual(c.k_ra8_ok, c.epub_close(&book));
 
     var file: ?*c.ra8_fs_file_t = null;
@@ -315,11 +316,11 @@ test "ra8_rabook_pipeline: present-but-undecodable cover -> skipped" {
     try testing.expect(book.cover_path[0] != 0);
 
     var bufs: c.ra8_rabook_buffers_t = undefined;
-    var scr: c.ra8_rabook_pipeline_scratch_t = undefined;
+    var scr: rabook_compile.t.PipelineScratch = undefined;
     var arena: c.ra8_img_arena_t = undefined;
     internalMakeViews(&bufs, &scr, &arena);
 
-    try testing.expectEqual(c.k_ra8_ok, c.rabook_compile_from_epub(&book, &bufs, &scr, mount, "OUT.RAB"));
+    try testing.expectEqual(c.k_ra8_ok, rabook_compile.abi.rabook_compile_from_epub(&book, &bufs, &scr, mount, "OUT.RAB"));
     try testing.expectEqual(c.k_ra8_ok, c.epub_close(&book));
 
     var file: ?*c.ra8_fs_file_t = null;
@@ -350,12 +351,12 @@ fn runParityCheck(
     try testing.expectEqual(c.k_ra8_ok, c.epub_open(&media, name, &book));
 
     var bufs: c.ra8_rabook_buffers_t = undefined;
-    var scr: c.ra8_rabook_pipeline_scratch_t = undefined;
+    var scr: rabook_compile.t.PipelineScratch = undefined;
     var arena: c.ra8_img_arena_t = undefined;
     internalMakeViews(&bufs, &scr, &arena);
     scr.skip_images = skip_images;
 
-    try testing.expectEqual(c.k_ra8_ok, c.rabook_compile_from_epub(&book, &bufs, &scr, mount, "OUT.RAB"));
+    try testing.expectEqual(c.k_ra8_ok, rabook_compile.abi.rabook_compile_from_epub(&book, &bufs, &scr, mount, "OUT.RAB"));
     try testing.expectEqual(c.k_ra8_ok, c.epub_close(&book));
 
     var file: ?*c.ra8_fs_file_t = null;

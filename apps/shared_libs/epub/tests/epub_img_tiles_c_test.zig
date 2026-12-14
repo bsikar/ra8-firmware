@@ -1,6 +1,7 @@
 const std = @import("std");
 const testing = std.testing;
 const c = @import("c");
+const epub = @import("epub");
 
 const k_tile_store_cap: u32 = 64;
 const k_fig_pattern_stride: u32 = 13;
@@ -87,7 +88,7 @@ var s_fixture: Fixture = .{};
 var s_raw: [(@as(usize, k_big_w) + 1) * @as(usize, k_big_h)]u8 = @splat(0);
 var s_zbuf: [k_png_cap]u8 = @splat(0);
 var s_book: c.epub_book_t = std.mem.zeroes(c.epub_book_t);
-var s_binder: c.epub_tile_binder_t = std.mem.zeroes(c.epub_tile_binder_t);
+var s_binder: epub.EpubTileBinder = std.mem.zeroes(epub.EpubTileBinder);
 
 const MemPull = struct {
     pos: usize = 0,
@@ -336,9 +337,9 @@ fn internalMakeStorage() c.ra8_tile_cache_cfg_t {
     };
 }
 
-fn internalInitBinder(binder: *c.epub_tile_binder_t) !void {
+fn internalInitBinder(binder: *epub.EpubTileBinder) !void {
     const storage = internalMakeStorage();
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.epub_tile_binder_init(
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), epub.epub_tile_binder_init(
         binder,
         &storage,
         &s_fixture.binder_scratch,
@@ -346,9 +347,9 @@ fn internalInitBinder(binder: *c.epub_tile_binder_t) !void {
     ));
 }
 
-fn internalVerifyTile(b: *c.epub_tile_binder_t, image_id: u32, tx: u32, ty: u32, exp_w: u32, exp_h: u32) !void {
+fn internalVerifyTile(b: *epub.EpubTileBinder, image_id: u32, tx: u32, ty: u32, exp_w: u32, exp_h: u32) !void {
     var t: c.ra8_tile_t = std.mem.zeroes(c.ra8_tile_t);
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.epub_tile_binder_get(b, image_id, @intCast(tx), @intCast(ty), &t));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), epub.epub_tile_binder_get(b, image_id, @intCast(tx), @intCast(ty), &t));
     try testing.expectEqual(@as(u16, @intCast(exp_w)), t.width);
     try testing.expectEqual(@as(u16, @intCast(exp_h)), t.height);
     for (0..exp_h) |r| {
@@ -358,7 +359,7 @@ fn internalVerifyTile(b: *c.epub_tile_binder_t, image_id: u32, tx: u32, ty: u32,
             try testing.expectEqual(internalPix(sx, sy), t.pixels[(r * exp_w) + col]);
         }
     }
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.epub_tile_binder_put(b, t.pixels));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), epub.epub_tile_binder_put(b, t.pixels));
 }
 
 fn internalAssertBigAtlasGeometry(info: *const c.jof_info_t) !void {
@@ -369,7 +370,7 @@ fn internalAssertBigAtlasGeometry(info: *const c.jof_info_t) !void {
     try testing.expectEqual(@as(u8, @intCast(c.k_jof_codec_deflate)), info.codec);
 }
 
-fn internalVerifyAllTiles(binder: *c.epub_tile_binder_t, info: *const c.jof_info_t) !void {
+fn internalVerifyAllTiles(binder: *epub.EpubTileBinder, info: *const c.jof_info_t) !void {
     for (0..info.tile_rows) |ty| {
         for (0..info.tile_cols) |tx| {
             try internalVerifyTile(binder, k_id_big, @intCast(tx), @intCast(ty), k_tile, k_tile);
@@ -377,17 +378,17 @@ fn internalVerifyAllTiles(binder: *c.epub_tile_binder_t, info: *const c.jof_info
     }
 }
 
-fn internalAssertCachePagedAndRehit(binder: *c.epub_tile_binder_t, info: *const c.jof_info_t) !void {
+fn internalAssertCachePagedAndRehit(binder: *epub.EpubTileBinder, info: *const c.jof_info_t) !void {
     var hits: u32 = 0;
     var miss: u32 = 0;
     var evic: u32 = 0;
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_tile_cache_stats(&binder.cache, &hits, &miss, &evic));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_tile_cache_stats(@ptrCast(&binder.cache), &hits, &miss, &evic));
     try testing.expect(miss >= (@as(u32, info.tile_cols) * @as(u32, info.tile_rows)));
     try testing.expect(evic > 0);
     const hits_before = hits;
     try internalVerifyTile(binder, k_id_big, 0, 0, k_tile, k_tile);
     try internalVerifyTile(binder, k_id_big, 0, 0, k_tile, k_tile);
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_tile_cache_stats(&binder.cache, &hits, null, null));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_tile_cache_stats(@ptrCast(&binder.cache), &hits, null, null));
     try testing.expect(hits > hits_before);
 }
 
@@ -404,12 +405,12 @@ test "epub tiles: page a deflate atlas through a tiny cache, bounded" {
     s_book = std.mem.zeroes(c.epub_book_t);
     try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.epub_open_streamed(&media, "tiles.epub", &s_book));
 
-    s_binder = std.mem.zeroes(c.epub_tile_binder_t);
+    s_binder = std.mem.zeroes(epub.EpubTileBinder);
     try internalInitBinder(&s_binder);
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.epub_tile_binder_add(&s_binder, &s_book, "big.rta", k_id_big));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), epub.epub_tile_binder_add(&s_binder, &s_book, "big.rta", k_id_big));
 
     var info: c.jof_info_t = std.mem.zeroes(c.jof_info_t);
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.epub_tile_binder_info(&s_binder, k_id_big, &info));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), epub.epub_tile_binder_info(&s_binder, k_id_big, &info));
     try internalAssertBigAtlasGeometry(&info);
 
     s_peak = 0;
@@ -429,13 +430,13 @@ test "epub tiles: clamped edge tiles (raw atlas)" {
     const mem: c.epub_mem_media_t = .{ .data = &s_fixture.archive, .size = s_fixture.archive_size };
     try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.epub_open(&mem, "tiles.epub", &s_book));
 
-    s_binder = std.mem.zeroes(c.epub_tile_binder_t);
+    s_binder = std.mem.zeroes(epub.EpubTileBinder);
     const storage = internalMakeStorage();
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.epub_tile_binder_init(&s_binder, &storage, null, 0));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.epub_tile_binder_add(&s_binder, &s_book, "edge.rta", k_id_edge));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), epub.epub_tile_binder_init(&s_binder, &storage, null, 0));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), epub.epub_tile_binder_add(&s_binder, &s_book, "edge.rta", k_id_edge));
 
     var info: c.jof_info_t = std.mem.zeroes(c.jof_info_t);
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.epub_tile_binder_info(&s_binder, k_id_edge, &info));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), epub.epub_tile_binder_info(&s_binder, k_id_edge, &info));
     try testing.expectEqual(@as(u16, 2), info.tile_cols);
     try testing.expectEqual(@as(u16, 2), info.tile_rows);
     try testing.expectEqual(@as(u8, @intCast(c.k_jof_codec_raw)), info.codec);
@@ -450,23 +451,23 @@ test "epub tiles: clamped edge tiles (raw atlas)" {
     try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.epub_close(&s_book));
 }
 
-fn internalImportErrorArms(binder: *c.epub_tile_binder_t, book: *c.epub_book_t, base: *const c.epub_atlas_import_cfg_t) !void {
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_not_found), c.epub_tile_binder_import(binder, book, "missing.png", 40, base));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_not_supported), c.epub_tile_binder_import(binder, book, "ch1.xhtml", 41, base));
+fn internalImportErrorArms(binder: *epub.EpubTileBinder, book: *c.epub_book_t, base: *const epub.EpubAtlasImportCfg) !void {
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_not_found), epub.epub_tile_binder_import(binder, book, "missing.png", 40, base));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_not_supported), epub.epub_tile_binder_import(binder, book, "ch1.xhtml", 41, base));
 
     var small = base.*;
     small.max_width = 16;
     var fresh: c.jof_memstore_t = .{ .buf = &s_fixture.imported, .cap = s_fixture.imported.len, .len = 0 };
     small.store.sink_ctx = &fresh;
     small.store.pread_ctx = &fresh;
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_invalid_size), c.epub_tile_binder_import(binder, book, "page1.png", 42, &small));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_invalid_size), epub.epub_tile_binder_import(binder, book, "page1.png", 42, &small));
 
     var tiny = base.*;
     var tinystore: c.jof_memstore_t = .{ .buf = &s_fixture.imported, .cap = k_tile_store_cap, .len = 0 };
     tiny.store.sink_ctx = &tinystore;
     tiny.store.pread_ctx = &tinystore;
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_no_mem), c.epub_tile_binder_import(binder, book, "page1.png", 43, &tiny));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.epub_tile_binder_import(binder, book, "page1.png", 44, null));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_no_mem), epub.epub_tile_binder_import(binder, book, "page1.png", 43, &tiny));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), epub.epub_tile_binder_import(binder, book, "page1.png", 44, null));
 }
 
 test "epub tiles: import-time transcode (PNG entry -> atlas -> tiles)" {
@@ -475,11 +476,11 @@ test "epub tiles: import-time transcode (PNG entry -> atlas -> tiles)" {
     const mem: c.epub_mem_media_t = .{ .data = &s_fixture.archive, .size = s_fixture.archive_size };
     try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.epub_open(&mem, "tiles.epub", &s_book));
 
-    s_binder = std.mem.zeroes(c.epub_tile_binder_t);
+    s_binder = std.mem.zeroes(epub.EpubTileBinder);
     try internalInitBinder(&s_binder);
 
     s_fixture.import_store = .{ .buf = &s_fixture.imported, .cap = s_fixture.imported.len, .len = 0 };
-    const cfg: c.epub_atlas_import_cfg_t = .{
+    const cfg: epub.EpubAtlasImportCfg = .{
         .tile_w = @intCast(k_tile),
         .tile_h = @intCast(k_tile),
         .codec = @intCast(c.k_jof_codec_deflate),
@@ -496,11 +497,11 @@ test "epub tiles: import-time transcode (PNG entry -> atlas -> tiles)" {
             .pread_ctx = &s_fixture.import_store,
         },
     };
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.epub_tile_binder_import(&s_binder, &s_book, "page1.png", k_id_imp, &cfg));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), epub.epub_tile_binder_import(&s_binder, &s_book, "page1.png", k_id_imp, &cfg));
     try testing.expect(s_fixture.import_store.len > 0);
 
     var info: c.jof_info_t = std.mem.zeroes(c.jof_info_t);
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.epub_tile_binder_info(&s_binder, k_id_imp, &info));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), epub.epub_tile_binder_info(&s_binder, k_id_imp, &info));
     try testing.expectEqual(@as(u16, @intCast(k_imp_w)), info.width);
     try testing.expectEqual(@as(u16, @intCast(k_imp_h)), info.height);
     for (0..info.tile_rows) |ty_u| {
@@ -524,10 +525,10 @@ test "epub tiles: import classify + href-length arms" {
     s_book = std.mem.zeroes(c.epub_book_t);
     const mem: c.epub_mem_media_t = .{ .data = &s_fixture.archive, .size = s_fixture.archive_size };
     try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.epub_open(&mem, "tiles.epub", &s_book));
-    s_binder = std.mem.zeroes(c.epub_tile_binder_t);
+    s_binder = std.mem.zeroes(epub.EpubTileBinder);
     try internalInitBinder(&s_binder);
     s_fixture.import_store = .{ .buf = &s_fixture.imported, .cap = s_fixture.imported.len, .len = 0 };
-    const cfg: c.epub_atlas_import_cfg_t = .{
+    const cfg: epub.EpubAtlasImportCfg = .{
         .tile_w = @intCast(k_tile),
         .tile_h = @intCast(k_tile),
         .codec = @intCast(c.k_jof_codec_deflate),
@@ -545,12 +546,12 @@ test "epub tiles: import classify + href-length arms" {
         },
     };
 
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_not_supported), c.epub_tile_binder_import(&s_binder, &s_book, "mimetype", 45, &cfg));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_protocol_error), c.epub_tile_binder_import(&s_binder, &s_book, "tiny.bin", 46, &cfg));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_invalid_arg), c.epub_tile_binder_import(&s_binder, &s_book, "", 47, &cfg));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_not_supported), epub.epub_tile_binder_import(&s_binder, &s_book, "mimetype", 45, &cfg));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_protocol_error), epub.epub_tile_binder_import(&s_binder, &s_book, "tiny.bin", 46, &cfg));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_invalid_arg), epub.epub_tile_binder_import(&s_binder, &s_book, "", 47, &cfg));
     var longp: [c.k_epub_max_path_len + 8]u8 = @splat('b');
     longp[longp.len - 1] = 0;
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_invalid_arg), c.epub_tile_binder_import(&s_binder, &s_book, &longp, 48, &cfg));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_invalid_arg), epub.epub_tile_binder_import(&s_binder, &s_book, &longp, 48, &cfg));
 
     try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.epub_close(&s_book));
 }
@@ -561,10 +562,10 @@ test "epub tiles: import passthrough (stored atlas registers in place)" {
     const mem: c.epub_mem_media_t = .{ .data = &s_fixture.archive, .size = s_fixture.archive_size };
     try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.epub_open(&mem, "tiles.epub", &s_book));
 
-    s_binder = std.mem.zeroes(c.epub_tile_binder_t);
+    s_binder = std.mem.zeroes(epub.EpubTileBinder);
     try internalInitBinder(&s_binder);
     s_fixture.import_store = .{ .buf = &s_fixture.imported, .cap = s_fixture.imported.len, .len = 0 };
-    const cfg: c.epub_atlas_import_cfg_t = .{
+    const cfg: epub.EpubAtlasImportCfg = .{
         .tile_w = @intCast(k_tile),
         .tile_h = @intCast(k_tile),
         .codec = @intCast(c.k_jof_codec_deflate),
@@ -581,22 +582,22 @@ test "epub tiles: import passthrough (stored atlas registers in place)" {
             .pread_ctx = &s_fixture.import_store,
         },
     };
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.epub_tile_binder_import(&s_binder, &s_book, "big.rta", k_id_big, &cfg));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), epub.epub_tile_binder_import(&s_binder, &s_book, "big.rta", k_id_big, &cfg));
     try testing.expectEqual(@as(usize, 0), s_fixture.import_store.len);
     try internalVerifyTile(&s_binder, k_id_big, 0, 0, k_tile, k_tile);
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_validation_failed), c.epub_tile_binder_import(&s_binder, &s_book, "bad.rta", 50, &cfg));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_validation_failed), epub.epub_tile_binder_import(&s_binder, &s_book, "bad.rta", 50, &cfg));
 
     try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.epub_close(&s_book));
 }
 
-fn internalAddArgGuards(binder: *c.epub_tile_binder_t, book: *c.epub_book_t) !void {
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.epub_tile_binder_add(null, book, "big.rta", 1));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.epub_tile_binder_add(binder, null, "big.rta", 1));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.epub_tile_binder_add(binder, book, null, 1));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_invalid_arg), c.epub_tile_binder_add(binder, book, "", 1));
+fn internalAddArgGuards(binder: *epub.EpubTileBinder, book: *c.epub_book_t) !void {
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), epub.epub_tile_binder_add(null, book, "big.rta", 1));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), epub.epub_tile_binder_add(binder, null, "big.rta", 1));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), epub.epub_tile_binder_add(binder, book, null, 1));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_invalid_arg), epub.epub_tile_binder_add(binder, book, "", 1));
     var longp: [c.k_epub_max_path_len + 8]u8 = @splat('a');
     longp[longp.len - 1] = 0;
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_invalid_arg), c.epub_tile_binder_add(binder, book, &longp, 1));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_invalid_arg), epub.epub_tile_binder_add(binder, book, &longp, 1));
 }
 
 test "epub tiles: binder guards + bad entries" {
@@ -605,38 +606,38 @@ test "epub tiles: binder guards + bad entries" {
     const mem: c.epub_mem_media_t = .{ .data = &s_fixture.archive, .size = s_fixture.archive_size };
     try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.epub_open(&mem, "tiles.epub", &s_book));
 
-    s_binder = std.mem.zeroes(c.epub_tile_binder_t);
+    s_binder = std.mem.zeroes(epub.EpubTileBinder);
     const storage = internalMakeStorage();
 
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.epub_tile_binder_init(null, &storage, null, 0));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.epub_tile_binder_init(&s_binder, null, null, 0));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), epub.epub_tile_binder_init(null, &storage, null, 0));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), epub.epub_tile_binder_init(&s_binder, null, null, 0));
     try internalInitBinder(&s_binder);
 
     try internalAddArgGuards(&s_binder, &s_book);
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_not_supported), c.epub_tile_binder_add(&s_binder, &s_book, "fig.png", 9));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.epub_tile_binder_add(&s_binder, &s_book, "big.rta", k_id_big));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_invalid_size), c.epub_tile_binder_add(&s_binder, &s_book, "mimetype", 7));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_validation_failed), c.epub_tile_binder_add(&s_binder, &s_book, "bad.rta", 8));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_invalid_arg), c.epub_tile_binder_add(&s_binder, &s_book, "edge.rta", k_id_big));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.epub_tile_binder_add_ext(&s_binder, null, null, 64, 60));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_not_supported), epub.epub_tile_binder_add(&s_binder, &s_book, "fig.png", 9));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), epub.epub_tile_binder_add(&s_binder, &s_book, "big.rta", k_id_big));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_invalid_size), epub.epub_tile_binder_add(&s_binder, &s_book, "mimetype", 7));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_validation_failed), epub.epub_tile_binder_add(&s_binder, &s_book, "bad.rta", 8));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_invalid_arg), epub.epub_tile_binder_add(&s_binder, &s_book, "edge.rta", k_id_big));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), epub.epub_tile_binder_add_ext(&s_binder, null, null, 64, 60));
 
-    for (1..c.k_epub_tile_max_sources) |i| {
-        try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.epub_tile_binder_add(&s_binder, &s_book, "edge.rta", @intCast(100 + i)));
+    for (1..epub.k_epub_tile_max_sources) |i| {
+        try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), epub.epub_tile_binder_add(&s_binder, &s_book, "edge.rta", @intCast(100 + i)));
     }
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_no_mem), c.epub_tile_binder_add(&s_binder, &s_book, "edge.rta", 200));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_no_mem), epub.epub_tile_binder_add(&s_binder, &s_book, "edge.rta", 200));
 
     var info: c.jof_info_t = std.mem.zeroes(c.jof_info_t);
     var t: c.ra8_tile_t = std.mem.zeroes(c.ra8_tile_t);
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.epub_tile_binder_info(null, k_id_big, &info));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.epub_tile_binder_info(&s_binder, k_id_big, null));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_not_found), c.epub_tile_binder_info(&s_binder, 999, &info));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.epub_tile_binder_get(null, k_id_big, 0, 0, &t));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.epub_tile_binder_get(&s_binder, k_id_big, 0, 0, null));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_not_found), c.epub_tile_binder_get(&s_binder, 999, 0, 0, &t));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_out_of_range), c.epub_tile_binder_get(&s_binder, k_id_big, @intCast(k_big_w), 0, &t));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_out_of_range), c.epub_tile_binder_get(&s_binder, k_id_big, 0, @intCast(k_big_h), &t));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.epub_tile_binder_put(null, &s_fixture.cells));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.epub_tile_binder_put(&s_binder, null));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), epub.epub_tile_binder_info(null, k_id_big, &info));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), epub.epub_tile_binder_info(&s_binder, k_id_big, null));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_not_found), epub.epub_tile_binder_info(&s_binder, 999, &info));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), epub.epub_tile_binder_get(null, k_id_big, 0, 0, &t));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), epub.epub_tile_binder_get(&s_binder, k_id_big, 0, 0, null));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_not_found), epub.epub_tile_binder_get(&s_binder, 999, 0, 0, &t));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_out_of_range), epub.epub_tile_binder_get(&s_binder, k_id_big, @intCast(k_big_w), 0, &t));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_out_of_range), epub.epub_tile_binder_get(&s_binder, k_id_big, 0, @intCast(k_big_h), &t));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), epub.epub_tile_binder_put(null, &s_fixture.cells));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), epub.epub_tile_binder_put(&s_binder, null));
 
     try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.epub_close(&s_book));
 }
@@ -647,10 +648,10 @@ test "epub tiles: real reflow <img> loader" {
     const mem: c.epub_mem_media_t = .{ .data = &s_fixture.archive, .size = s_fixture.archive_size };
     try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.epub_open(&mem, "tiles.epub", &s_book));
 
-    const as_loader: c.reflow_image_loader_fn = c.epub_reflow_img_load;
+    const as_loader: c.reflow_image_loader_fn = epub.epub_reflow_img_load;
     try testing.expect(as_loader != null);
 
-    var ld: c.epub_img_loader_t = .{
+    var ld: epub.EpubImgLoader = .{
         .book = &s_book,
         .scratch = &s_fixture.loader_scratch,
         .scratch_cap = k_ldr_cap,
@@ -658,31 +659,31 @@ test "epub tiles: real reflow <img> loader" {
     var bytes: [*c]const u8 = null;
     var blen: usize = 0;
 
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.epub_reflow_img_load(&ld, "fig.png", "fig.png".len, &bytes, &blen));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), epub.epub_reflow_img_load(&ld, "fig.png", "fig.png".len, &bytes, &blen));
     try testing.expectEqual(k_fig_bytes, blen);
     try testing.expectEqualSlices(u8, s_fixture.figure[0..blen], bytes[0..blen]);
 
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_no_mem), c.epub_reflow_img_load(&ld, "big.rta", "big.rta".len, &bytes, &blen));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_no_mem), epub.epub_reflow_img_load(&ld, "big.rta", "big.rta".len, &bytes, &blen));
     try testing.expectEqual(@as(usize, 0), blen);
 
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_not_found), c.epub_reflow_img_load(&ld, "nope.png", "nope.png".len, &bytes, &blen));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_not_found), epub.epub_reflow_img_load(&ld, "nope.png", "nope.png".len, &bytes, &blen));
 
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.epub_reflow_img_load(null, "fig.png", 7, &bytes, &blen));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.epub_reflow_img_load(&ld, null, 7, &bytes, &blen));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.epub_reflow_img_load(&ld, "fig.png", 7, null, &blen));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.epub_reflow_img_load(&ld, "fig.png", 7, &bytes, null));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), epub.epub_reflow_img_load(null, "fig.png", 7, &bytes, &blen));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), epub.epub_reflow_img_load(&ld, null, 7, &bytes, &blen));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), epub.epub_reflow_img_load(&ld, "fig.png", 7, null, &blen));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), epub.epub_reflow_img_load(&ld, "fig.png", 7, &bytes, null));
 
     var bad = ld;
     bad.book = null;
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_invalid_arg), c.epub_reflow_img_load(&bad, "fig.png", 7, &bytes, &blen));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_invalid_arg), epub.epub_reflow_img_load(&bad, "fig.png", 7, &bytes, &blen));
     bad = ld;
     bad.scratch = null;
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_invalid_arg), c.epub_reflow_img_load(&bad, "fig.png", 7, &bytes, &blen));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_invalid_arg), epub.epub_reflow_img_load(&bad, "fig.png", 7, &bytes, &blen));
     bad = ld;
     bad.scratch_cap = 0;
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_invalid_arg), c.epub_reflow_img_load(&bad, "fig.png", 7, &bytes, &blen));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_invalid_arg), c.epub_reflow_img_load(&ld, "fig.png", 0, &bytes, &blen));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_invalid_arg), c.epub_reflow_img_load(&ld, "fig.png", c.k_epub_max_path_len, &bytes, &blen));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_invalid_arg), epub.epub_reflow_img_load(&bad, "fig.png", 7, &bytes, &blen));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_invalid_arg), epub.epub_reflow_img_load(&ld, "fig.png", 0, &bytes, &blen));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_invalid_arg), epub.epub_reflow_img_load(&ld, "fig.png", c.k_epub_max_path_len, &bytes, &blen));
 
     try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.epub_close(&s_book));
 }

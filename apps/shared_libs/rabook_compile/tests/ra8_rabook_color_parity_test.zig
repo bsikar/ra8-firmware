@@ -6,6 +6,7 @@
 const std = @import("std");
 const testing = std.testing;
 const c = @import("c");
+const rabook_compile = @import("rabook_compile");
 
 const k_cp_stb_arena_bytes: usize = 256 * 1024;
 const k_cp_stb_grey: c_int = 1;
@@ -46,7 +47,7 @@ test "color parity matches host" {
     try testing.expectEqual(@as(c_int, c.k_color_img_h), h);
 
     var n: u32 = 0;
-    const err = c.ra8_rabook_gray4_encode(px, c.k_color_img_w, c.k_color_img_h, &s_cp_packed, s_cp_packed.len, &n);
+    const err = rabook_compile.abi.ra8_rabook_gray4_encode(px, c.k_color_img_w, c.k_color_img_h, &s_cp_packed, s_cp_packed.len, &n);
     try testing.expectEqual(c.k_ra8_ok, err);
     try testing.expectEqual(@as(u32, c.k_color_golden_len), n);
     try testing.expectEqualSlices(u8, c.s_color_golden[0..c.k_color_golden_len], s_cp_packed[0..c.k_color_golden_len]);

@@ -256,7 +256,6 @@ const specs_b = [_]part1a.MiscSpec{
         \\#include "ra8_err.h"
         \\#include "ra8_attributes.h"
         \\#include "miniz.h"
-        \\#include "epub_internal.h"
         \\
         ,
         .needs_miniz_patch = true,

@@ -6,6 +6,7 @@
 const std = @import("std");
 const testing = std.testing;
 const c = @import("c");
+const rabook_compile = @import("rabook_compile");
 
 fn internalLogSink(ctx: ?*anyopaque, byte: u8) callconv(.c) void {
     _ = ctx;
@@ -26,17 +27,17 @@ test "downscale parity matches host" {
 
     var ow: u16 = 0;
     var oh: u16 = 0;
-    c.ra8_rabook_gray4_output_dims(c.k_ds_src_w, c.k_ds_src_h, c.k_ds_max_edge, &ow, &oh);
+    rabook_compile.abi.ra8_rabook_gray4_output_dims(c.k_ds_src_w, c.k_ds_src_h, c.k_ds_max_edge, &ow, &oh);
     try testing.expectEqual(@as(u16, c.k_ds_out_w), ow);
     try testing.expectEqual(@as(u16, c.k_ds_out_h), oh);
 
     var gray: [c.k_ds_out_w * c.k_ds_out_h]u8 = @splat(0);
-    var err = c.ra8_rabook_gray4_downscale(&c.s_ds_src, c.k_ds_src_w, c.k_ds_src_h, &gray, ow, oh);
+    var err = rabook_compile.abi.ra8_rabook_gray4_downscale(&c.s_ds_src, c.k_ds_src_w, c.k_ds_src_h, &gray, ow, oh);
     try testing.expectEqual(c.k_ra8_ok, err);
 
     var packed_buf: [c.k_ds_golden_len]u8 = @splat(0);
     var n: u32 = 0;
-    err = c.ra8_rabook_gray4_encode(&gray, ow, oh, &packed_buf, packed_buf.len, &n);
+    err = rabook_compile.abi.ra8_rabook_gray4_encode(&gray, ow, oh, &packed_buf, packed_buf.len, &n);
     try testing.expectEqual(c.k_ra8_ok, err);
     try testing.expectEqual(@as(u32, c.k_ds_golden_len), n);
     try testing.expectEqualSlices(u8, c.s_ds_golden[0..c.k_ds_golden_len], packed_buf[0..c.k_ds_golden_len]);
