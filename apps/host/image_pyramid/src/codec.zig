@@ -7,7 +7,7 @@ const degrade = @import("degrade.zig");
 // The ra8_jpeg software implementations currently use shared static working
 // state, despite stale thread-safe declarations in the public header. This
 // single-threaded application never calls the codec concurrently.
-const c = @import("ra8_jpeg_sw_h");
+const jpeg = @import("ra8_jpeg");
 
 pub const CodecFailure = struct { code: u32 };
 pub const DimensionsResult = union(enum) { value: degrade.Dimensions, failure: CodecFailure };
@@ -42,8 +42,8 @@ pub fn checkedEncodedLength(capacity: usize, output_len: u32) error{InvalidCodec
 pub fn dimensions(bytes: []const u8) !DimensionsResult {
     var width: u16 = 0;
     var height: u16 = 0;
-    const rc = c.ra8_jpeg_sw_get_dimensions(bytes.ptr, try checkedInputLength(bytes.len), &width, &height);
-    if (rc != c.k_ra8_ok) return .{ .failure = .{ .code = @intCast(rc) } };
+    const rc = jpeg.getDimensions(bytes[0..try checkedInputLength(bytes.len)], &width, &height);
+    if (rc != @backingInt(jpeg.Error.ok)) return .{ .failure = .{ .code = @intCast(rc) } };
     return .{ .value = .{ .width = width, .height = height } };
 }
 
@@ -59,8 +59,8 @@ pub fn decode(allocator: std.mem.Allocator, bytes: []const u8) !ImageResult {
     errdefer allocator.free(pixels);
     var width: u16 = 0;
     var height: u16 = 0;
-    const rc = c.ra8_jpeg_sw_decode(bytes.ptr, input_len, pixels.ptr, c_output_len, &width, &height);
-    if (rc != c.k_ra8_ok) {
+    const rc = jpeg.decode(bytes[0..input_len], pixels[0..c_output_len], &width, &height);
+    if (rc != @backingInt(jpeg.Error.ok)) {
         allocator.free(pixels);
         return .{ .failure = .{ .code = @intCast(rc) } };
     }
@@ -79,15 +79,15 @@ pub fn encode(allocator: std.mem.Allocator, image: degrade.Image) !BytesResult {
         const output = try allocator.alloc(u8, capacity);
         errdefer allocator.free(output);
         var output_len: u32 = 0;
-        const rc = c.ra8_jpeg_sw_encode(image.pixels.ptr, image.width, image.height, 25, output.ptr, @intCast(output.len), &output_len);
-        if (rc == c.k_ra8_ok) {
+        const rc = jpeg.encode(image.pixels, image.width, image.height, 25, output, &output_len);
+        if (rc == @backingInt(jpeg.Error.ok)) {
             const encoded_len = try checkedEncodedLength(output.len, output_len);
             return .{ .value = try allocator.realloc(output, encoded_len) };
         }
         allocator.free(output);
-        if (rc != c.k_ra8_err_invalid_size) return .{ .failure = .{ .code = @intCast(rc) } };
+        if (rc != @backingInt(jpeg.Error.invalid_size)) return .{ .failure = .{ .code = @intCast(rc) } };
         if (capacity > 8 * 1024 * 1024) break;
         capacity *= 2;
     }
-    return .{ .failure = .{ .code = @intCast(c.k_ra8_err_invalid_size) } };
+    return .{ .failure = .{ .code = @intCast(@backingInt(jpeg.Error.invalid_size)) } };
 }

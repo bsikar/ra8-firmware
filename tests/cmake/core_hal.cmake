@@ -134,7 +134,6 @@ target_include_directories(
          ${FW_ROOT}/apps/shared_libs/compress/inc
          ${FW_ROOT}/libs/ra8_audio/inc
          ${FW_ROOT}/libs/ra8_camera/inc
-         ${FW_ROOT}/libs/ra8_camera_io/inc
          ${FW_ROOT}/libs/ra8_ftl/inc
          ${FW_ROOT}/libs/ra8_mem/inc
          ${FW_ROOT}/libs/ra8_sdmmc_spi/inc

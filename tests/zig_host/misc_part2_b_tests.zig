@@ -140,7 +140,6 @@ const specs_b = [_]part2a.MiscSpec{
         \\#include "ra8_err.h"
         \\#include "ra8_imgdec.h"
         \\#include "ra8_imgdec_backend.h"
-        \\#include "ra8_imgdec_mux.h"
         \\
         ,
     },
@@ -155,7 +154,6 @@ const specs_b = [_]part2a.MiscSpec{
         \\#include "ra8_err.h"
         \\#include "ra8_imgdec.h"
         \\#include "ra8_imgdec_backend.h"
-        \\#include "ra8_imgdec_mux.h"
         \\#include "ra8_imgdec_scratch.h"
         \\
         ,
@@ -170,7 +168,6 @@ const specs_b = [_]part2a.MiscSpec{
         \\#include "ra8_err.h"
         \\#include "ra8_imgdec.h"
         \\#include "ra8_imgdec_backend.h"
-        \\#include "ra8_imgdec_mux.h"
         \\
         ,
     },

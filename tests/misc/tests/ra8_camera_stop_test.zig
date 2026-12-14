@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const cam = @import("ra8_camera");
 
 const k_stop_width: u16 = 16;
 const k_stop_height: u16 = 16;
@@ -18,22 +19,22 @@ const TestStopCtx = struct {
     calls: u32 = 0,
 };
 
-fn testStopGetInfo(ctx: ?*anyopaque, out_info: [*c]c.ra8_camera_source_info_t) callconv(.c) c.ra8_err_t {
+fn testStopGetInfo(ctx: ?*anyopaque, out_info: ?*cam.Info) callconv(.c) c.ra8_err_t {
     _ = ctx;
-    out_info.* = .{
+    out_info.?.* = .{
         .frame_bytes_max = k_stop_frame_bytes,
         .stride_bytes = k_stop_stride,
         .width = k_stop_width,
         .height = k_stop_height,
-        .format = c.k_ra8_camera_format_uyvy422,
+        .format = cam.core.format.uyvy422,
     };
     return c.k_ra8_ok;
 }
 
 fn testStopCapture(
     ctx: ?*anyopaque,
-    buffer: [*c]const c.ra8_camera_buffer_t,
-    out_frame: [*c]c.ra8_camera_frame_t,
+    buffer: ?*const cam.Buffer,
+    out_frame: ?*cam.Frame,
 ) callconv(.c) c.ra8_err_t {
     _ = ctx;
     _ = buffer;
@@ -47,13 +48,13 @@ fn testStopStop(ctx: ?*anyopaque) callconv(.c) c.ra8_err_t {
     return fixture.result;
 }
 
-const s_stop_iface: c.ra8_camera_source_iface_t = .{
+const s_stop_iface: cam.SourceIface = .{
     .get_info = testStopGetInfo,
     .capture = testStopCapture,
     .stop = testStopStop,
 };
 
-const s_no_stop_iface: c.ra8_camera_source_iface_t = .{
+const s_no_stop_iface: cam.SourceIface = .{
     .get_info = testStopGetInfo,
     .capture = testStopCapture,
     .stop = null,
@@ -110,7 +111,7 @@ fn testStopMakeCfg() c.ra8_camera_source_ceu_cfg_t {
             .stride_bytes = k_stop_stride,
             .width = k_stop_width,
             .height = k_stop_height,
-            .format = c.k_ra8_camera_format_uyvy422,
+            .format = cam.core.format.uyvy422,
         },
         .poll_interval_ms = k_stop_poll_ms,
         .poll_attempts = k_stop_poll_attempts,
@@ -118,83 +119,83 @@ fn testStopMakeCfg() c.ra8_camera_source_ceu_cfg_t {
 }
 
 test "camera stop: facade guards" {
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_camera_source_stop(null));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, cam.ra8_camera_source_stop(null));
 
-    var unbound = std.mem.zeroes(c.ra8_camera_source_t);
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_camera_source_stop(&unbound));
+    var unbound = std.mem.zeroes(cam.Source);
+    try std.testing.expectEqual(c.k_ra8_err_not_initialized, cam.ra8_camera_source_stop(&unbound));
 
     var no_row_ctx: TestStopCtx = .{};
-    var no_row: c.ra8_camera_source_t = .{ .iface = &s_no_stop_iface, .ctx = &no_row_ctx };
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_camera_source_stop(&no_row));
+    var no_row: cam.Source = .{ .iface = &s_no_stop_iface, .ctx = &no_row_ctx };
+    try std.testing.expectEqual(c.k_ra8_err_not_initialized, cam.ra8_camera_source_stop(&no_row));
     try std.testing.expectEqual(@as(u32, 0), no_row_ctx.calls);
     try std.testing.expect(no_row.iface != null);
 
     var refuse_ctx: TestStopCtx = .{ .result = c.k_ra8_err_hw_error, .calls = 0 };
-    var refused: c.ra8_camera_source_t = .{ .iface = &s_stop_iface, .ctx = &refuse_ctx };
-    try std.testing.expectEqual(c.k_ra8_err_hw_error, c.ra8_camera_source_stop(&refused));
+    var refused: cam.Source = .{ .iface = &s_stop_iface, .ctx = &refuse_ctx };
+    try std.testing.expectEqual(c.k_ra8_err_hw_error, cam.ra8_camera_source_stop(&refused));
     try std.testing.expectEqual(@as(u32, 1), refuse_ctx.calls);
     try std.testing.expect(refused.iface != null);
     try std.testing.expectEqual(@as(?*anyopaque, &refuse_ctx), refused.ctx);
 
     var ok_ctx: TestStopCtx = .{};
-    var released: c.ra8_camera_source_t = .{ .iface = &s_stop_iface, .ctx = &ok_ctx };
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_camera_source_stop(&released));
+    var released: cam.Source = .{ .iface = &s_stop_iface, .ctx = &ok_ctx };
+    try std.testing.expectEqual(c.k_ra8_ok, cam.ra8_camera_source_stop(&released));
     try std.testing.expectEqual(@as(u32, 1), ok_ctx.calls);
-    try std.testing.expectEqual(@as([*c]const c.ra8_camera_source_iface_t, null), released.iface);
+    try std.testing.expectEqual(@as(?*const cam.SourceIface, null), released.iface);
     try std.testing.expectEqual(@as(?*anyopaque, null), released.ctx);
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_camera_source_stop(&released));
+    try std.testing.expectEqual(c.k_ra8_err_not_initialized, cam.ra8_camera_source_stop(&released));
 }
 
 test "camera stop: fixed-frame backend" {
     var pixels: [k_stop_stride]u8 = @splat(0);
-    const frame: c.ra8_camera_frame_t = .{
+    const frame: cam.Frame = .{
         .data = &pixels,
         .bytes = pixels.len,
         .stride_bytes = pixels.len,
         .width = k_stop_width,
         .height = 1,
-        .format = c.k_ra8_camera_format_uyvy422,
+        .format = cam.core.format.uyvy422,
     };
 
-    var source = std.mem.zeroes(c.ra8_camera_source_t);
-    var state = std.mem.zeroes(c.ra8_camera_source_memory_state_t);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_camera_source_memory_init(&source, &state, &frame));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_camera_source_stop(&source));
-    try std.testing.expectEqual(@as([*c]const c.ra8_camera_source_iface_t, null), source.iface);
+    var source = std.mem.zeroes(cam.Source);
+    var state = std.mem.zeroes(cam.MemorySourceState);
+    try std.testing.expectEqual(c.k_ra8_ok, cam.ra8_camera_source_memory_init(&source, &state, &frame));
+    try std.testing.expectEqual(c.k_ra8_ok, cam.ra8_camera_source_stop(&source));
+    try std.testing.expectEqual(@as(?*const cam.SourceIface, null), source.iface);
     try std.testing.expectEqual(@as([*c]const u8, null), state.frame.data);
 
-    var info = std.mem.zeroes(c.ra8_camera_source_info_t);
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_camera_source_get_info(&source, &info));
+    var info = std.mem.zeroes(cam.Info);
+    try std.testing.expectEqual(c.k_ra8_err_not_initialized, cam.ra8_camera_source_get_info(&source, &info));
 }
 
 test "camera stop: ceu backend releases the peripheral" {
     testStopPrep();
-    var source = std.mem.zeroes(c.ra8_camera_source_t);
+    var source = std.mem.zeroes(cam.Source);
     var state = std.mem.zeroes(c.ra8_camera_source_ceu_state_t);
     const cfg = testStopMakeCfg();
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_camera_source_ceu_init(&source, &state, &cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, cam.ra8_camera_source_ceu_init(&source, &state, &cfg));
     try std.testing.expect(state.initialized);
 
     var no_ctx = source;
     no_ctx.ctx = null;
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_camera_source_stop(&no_ctx));
+    try std.testing.expectEqual(c.k_ra8_err_not_initialized, cam.ra8_camera_source_stop(&no_ctx));
 
     state.initialized = false;
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_camera_source_stop(&source));
+    try std.testing.expectEqual(c.k_ra8_err_not_initialized, cam.ra8_camera_source_stop(&source));
     state.initialized = true;
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_camera_source_stop(&source));
-    try std.testing.expectEqual(@as([*c]const c.ra8_camera_source_iface_t, null), source.iface);
+    try std.testing.expectEqual(c.k_ra8_ok, cam.ra8_camera_source_stop(&source));
+    try std.testing.expectEqual(@as(?*const cam.SourceIface, null), source.iface);
     try std.testing.expectEqual(@as(?*anyopaque, null), source.ctx);
     try std.testing.expect(!state.initialized);
     try std.testing.expectEqual(@as(u32, 0), state.info.frame_bytes_max);
 
-    var info = std.mem.zeroes(c.ra8_camera_source_info_t);
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_camera_source_get_info(&source, &info));
+    var info = std.mem.zeroes(cam.Info);
+    try std.testing.expectEqual(c.k_ra8_err_not_initialized, cam.ra8_camera_source_get_info(&source, &info));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_camera_source_ceu_init(&source, &state, &cfg));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_camera_source_get_info(&source, &info));
+    try std.testing.expectEqual(c.k_ra8_ok, cam.ra8_camera_source_ceu_init(&source, &state, &cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, cam.ra8_camera_source_get_info(&source, &info));
     try std.testing.expectEqual(k_stop_frame_bytes, info.frame_bytes_max);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_camera_source_stop(&source));
+    try std.testing.expectEqual(c.k_ra8_ok, cam.ra8_camera_source_stop(&source));
 }

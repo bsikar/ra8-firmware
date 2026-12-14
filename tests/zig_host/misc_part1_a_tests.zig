@@ -579,6 +579,8 @@ pub fn wireMiscSpecs(
             paths.addTranslatorCommonIncludes(b, &t);
             paths.addC6ProtoIncludes(&t, ctx.bundle.c6proto);
             mod.addImport("c", t.mod);
+            mod.addImport("ra8_camera", b.dependency("ra8_camera", .{}).module("ra8_camera"));
+            mod.addImport("ra8_camera_io", b.dependency("ra8_camera_io", .{}).module("ra8_camera_io"));
         }
         mod.addImport("soc_ra8", soc_ra8_mod);
 

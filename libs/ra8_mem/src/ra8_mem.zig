@@ -19,6 +19,8 @@ pub const vocab = @import("internal/vocab.zig");
 pub const vsource = @import("internal/vsource.zig");
 
 pub const Err = vocab.Err;
+pub const Slab = slab.Slab;
+pub const SlabLimits = vocab.SlabLimits;
 
 /// Shared keycache engine binding for `Atlas`, `Pages`, and `Tiles`.
 pub const Engine = struct {
@@ -84,6 +86,10 @@ pub fn vsourceLoader(
 }
 
 pub const abi = struct {
+    pub extern fn ra8_slab_init(handle: ?*slab.Slab, buffer: ?*anyopaque, buffer_bytes: u32, cell_bytes: u32) callconv(.c) u16;
+    pub extern fn ra8_slab_alloc(handle: ?*slab.Slab, out_cell: ?*?*anyopaque) callconv(.c) u16;
+    pub extern fn ra8_slab_free(handle: ?*slab.Slab, cell: ?*anyopaque) callconv(.c) u16;
+    pub extern fn ra8_slab_stats(handle: ?*const slab.Slab, out_free: ?*u32, out_total: ?*u32) callconv(.c) u16;
     pub extern fn ra8_arena_carve(handle: ?*anyopaque, bytes: u32, alignment: u32, out_ptr: ?*?*anyopaque) callconv(.c) u16;
     pub extern fn ra8_arena_remaining(handle: ?*const anyopaque, out_remaining: ?*u32) callconv(.c) u16;
     pub extern fn ra8_tile_cache_init(tc: ?*anyopaque, cfg: ?*const tile_cache.Cfg) callconv(.c) u16;

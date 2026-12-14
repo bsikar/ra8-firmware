@@ -11,7 +11,6 @@ const worker_c_header =
     \\#include <stddef.h>
     \\#include <stdint.h>
     \\#include "ra8_err.h"
-    \\#include "ra8_imgdec.h"
     \\#include "jof_produce.h"
     \\
 ;
@@ -22,7 +21,6 @@ fn translateWorkerHeaders(
     optimize: std.builtin.OptimizeMode,
     core_inc: std.Build.LazyPath,
     mem_inc: std.Build.LazyPath,
-    imgdec_inc: std.Build.LazyPath,
     jof_inc: std.Build.LazyPath,
 ) *std.Build.Module {
     const header = b.addWriteFiles().add("jof_worker_c.h", worker_c_header);
@@ -34,7 +32,6 @@ fn translateWorkerHeaders(
     });
     translator.addIncludePath(core_inc);
     translator.addIncludePath(mem_inc);
-    translator.addIncludePath(imgdec_inc);
     translator.addIncludePath(jof_inc);
     return translator.mod;
 }
@@ -44,7 +41,7 @@ fn configureWorkerDeps(
     worker_c: *std.Build.Module,
     webp_dep: *std.Build.Dependency,
     compress_dep: *std.Build.Dependency,
-    imgdec_lib: *std.Build.Step.Compile,
+    imgdec_dep: *std.Build.Dependency,
     jof_lib: *std.Build.Step.Compile,
     jpeg_lib: *std.Build.Step.Compile,
     mem_lib: *std.Build.Step.Compile,
@@ -53,8 +50,9 @@ fn configureWorkerDeps(
 ) void {
     mod.link_libc = true;
     mod.addImport("worker_c", worker_c);
+    mod.addImport("ra8_imgdec", imgdec_dep.module("ra8_imgdec"));
     mod.linkLibrary(webp_dep.artifact("webp"));
-    mod.linkLibrary(imgdec_lib);
+    mod.linkLibrary(imgdec_dep.artifact("ra8_imgdec"));
     mod.linkLibrary(jof_lib);
     mod.linkLibrary(jpeg_lib);
     mod.linkLibrary(compress_dep.artifact("compress"));
@@ -72,7 +70,7 @@ pub fn build(b: *std.Build) void {
 
     const webp_dep = b.dependency("webp", .{ .target = target, .optimize = optimize });
     const compress_dep = b.dependency("compress", .{ .target = target, .optimize = optimize });
-    const imgdec_lib = b.dependency("ra8_imgdec", .{ .target = target, .optimize = optimize }).artifact("ra8_imgdec");
+    const imgdec_dep = b.dependency("ra8_imgdec", .{ .target = target, .optimize = optimize });
     const jof_lib = b.dependency("jof", .{ .target = target, .optimize = optimize }).artifact("jof");
     const jpeg_lib = b.dependency("ra8_jpeg", .{ .target = target, .optimize = optimize }).artifact("ra8_jpeg");
     const mem_lib = b.dependency("ra8_mem", .{ .target = target, .optimize = optimize }).artifact("ra8_mem");
@@ -87,7 +85,6 @@ pub fn build(b: *std.Build) void {
         optimize,
         core_c_lib.getEmittedIncludeTree(),
         mem_lib.getEmittedIncludeTree(),
-        imgdec_lib.getEmittedIncludeTree(),
         jof_lib.getEmittedIncludeTree(),
     );
 
@@ -96,7 +93,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    configureWorkerDeps(worker_mod, worker_c, webp_dep, compress_dep, imgdec_lib, jof_lib, jpeg_lib, mem_lib, core_lib, arch_lib);
+    configureWorkerDeps(worker_mod, worker_c, webp_dep, compress_dep, imgdec_dep, jof_lib, jpeg_lib, mem_lib, core_lib, arch_lib);
 
     const worker = b.addExecutable(.{
         .name = "jof-worker",
@@ -134,14 +131,14 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    configureWorkerDeps(jw_mod, worker_c, webp_dep, compress_dep, imgdec_lib, jof_lib, jpeg_lib, mem_lib, core_lib, arch_lib);
+    configureWorkerDeps(jw_mod, worker_c, webp_dep, compress_dep, imgdec_dep, jof_lib, jpeg_lib, mem_lib, core_lib, arch_lib);
     const worker_test_mod = b.createModule(.{
         .root_source_file = b.path("tests/worker_test.zig"),
         .target = target,
         .optimize = optimize,
     });
     worker_test_mod.addImport("jof_worker", jw_mod);
-    configureWorkerDeps(worker_test_mod, worker_c, webp_dep, compress_dep, imgdec_lib, jof_lib, jpeg_lib, mem_lib, core_lib, arch_lib);
+    configureWorkerDeps(worker_test_mod, worker_c, webp_dep, compress_dep, imgdec_dep, jof_lib, jpeg_lib, mem_lib, core_lib, arch_lib);
     const worker_test = b.addTest(.{ .root_module = worker_test_mod });
     const run_worker_test = b.addRunArtifact(worker_test);
     ra8_build.configureHostTestRun(b, test_step, worker_test, run_worker_test);
