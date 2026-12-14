@@ -61,7 +61,9 @@ pub fn exports(comptime include_jpeg: bool) type {
             }
             if (x) |px| px.* = @intCast(info.width);
             if (y) |py| py.* = @intCast(info.height);
-            if (comp) |pc| pc.* = @intCast(info.components);
+            // Upstream stb_image always reports 4 channels for GIFs (RGBA in stbi__gif_info).
+            const compat_comp: u32 = if (info.format == .gif) 4 else info.components;
+            if (comp) |pc| pc.* = @intCast(compat_comp);
             return 1;
         }
 
@@ -120,8 +122,9 @@ pub fn exports(comptime include_jpeg: bool) type {
                 return null;
             }
 
-            const file_ch: c_int = @intCast(info.components);
-            const out_ch: u32 = if (desired_channels == 0) info.components else @intCast(desired_channels);
+            const compat_comp: u32 = if (info.format == .gif) 4 else info.components;
+            const file_ch: c_int = @intCast(compat_comp);
+            const out_ch: u32 = if (desired_channels == 0) compat_comp else @intCast(desired_channels);
             const px_count = std.math.mul(usize, info.width, info.height) catch {
                 s_last_reason = "too large";
                 return null;
