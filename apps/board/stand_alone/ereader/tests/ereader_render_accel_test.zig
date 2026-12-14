@@ -5,6 +5,8 @@
 
 const std = @import("std");
 const c = @import("c");
+const er = @import("er_types");
+const accel_mod = @import("er_render_accel");
 
 const k_t_fb_w: u16 = 64;
 const k_t_fb_h: u16 = 48;
@@ -40,12 +42,12 @@ fn internalPackRgb565(argb: u32) u16 {
     return (r << 11) | (g << 5) | b;
 }
 
-fn fakeDrwInit(cfg: [*c]const c.ra8_drw_config_t, height_px: u16) callconv(.c) c.ra8_err_t {
+fn fakeDrwInit(cfg: *const er.ra8_drw_config_t, height_px: u16) callconv(.c) c.ra8_err_t {
     s_fake_drw.init_calls += 1;
     if (s_fake_drw.init_err != c.k_ra8_ok) {
         return s_fake_drw.init_err;
     }
-    const cfg_ptr = &cfg[0];
+    const cfg_ptr = cfg;
     s_fake_drw.fb = @ptrFromInt(cfg_ptr.framebuffer_addr);
     s_fake_drw.pitch_px = cfg_ptr.pitch_px;
     s_fake_drw.height_px = height_px;
@@ -53,7 +55,7 @@ fn fakeDrwInit(cfg: [*c]const c.ra8_drw_config_t, height_px: u16) callconv(.c) c
     return c.k_ra8_ok;
 }
 
-fn fakeDrwFillRect(rect: [*c]const c.ra8_drw_rect_t) callconv(.c) c.ra8_err_t {
+fn fakeDrwFillRect(rect: *const er.ra8_drw_rect_t) callconv(.c) c.ra8_err_t {
     s_fake_drw.fill_calls += 1;
     if (s_fake_drw.fill_err != c.k_ra8_ok) {
         return s_fake_drw.fill_err;
@@ -61,7 +63,7 @@ fn fakeDrwFillRect(rect: [*c]const c.ra8_drw_rect_t) callconv(.c) c.ra8_err_t {
     if (!s_fake_drw.initialized or s_fake_drw.fb == null) {
         return c.k_ra8_err_not_initialized;
     }
-    const r_ptr = &rect[0];
+    const r_ptr = rect;
     const fb = s_fake_drw.fb.?;
     const px = internalPackRgb565(r_ptr.color_argb8888);
     var r: u16 = 0;
@@ -83,7 +85,7 @@ fn fakeDrwDeinit() callconv(.c) c.ra8_err_t {
     return c.k_ra8_ok;
 }
 
-const k_fake_ops: c.er_render_drw_ops_t = .{
+const k_fake_ops: er.er_render_drw_ops_t = .{
     .init = fakeDrwInit,
     .fill_rect = fakeDrwFillRect,
     .deinit = fakeDrwDeinit,
@@ -173,22 +175,22 @@ test "er_render_accel: pixel-exact parity vs software reference" {
         c.k_ra8_ok,
         c.ra8_gfx_init(&s_fb_hw, k_t_fb_w, k_t_fb_h, c.k_ra8_gfx_format_rgb565),
     );
-    var accel: c.er_render_accel_t = .{};
-    const cfg: c.er_render_accel_cfg_t = .{
+    var accel: er.er_render_accel_t = .{};
+    const cfg: er.er_render_accel_cfg_t = .{
         .fb_pixels = &s_fb_hw,
         .fb_width_px = k_t_fb_w,
         .fb_height_px = k_t_fb_h,
         .fb_pitch_px = k_t_fb_w,
         .ops = &k_fake_ops,
     };
-    try std.testing.expectEqual(c.k_ra8_ok, c.er_render_accel_init(&accel, &cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, accel_mod.er_render_accel_init(&accel, &cfg));
     try renderScene();
 
     // Pixel-for-pixel comparison across the entire framebuffer.
     try std.testing.expectEqualSlices(u16, &s_fb_ref, &s_fb_hw);
 
-    var stats: c.er_render_accel_stats_t = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.er_render_accel_get_stats(&accel, &stats));
+    var stats: er.er_render_accel_stats_t = .{};
+    try std.testing.expectEqual(c.k_ra8_ok, accel_mod.er_render_accel_get_stats(&accel, &stats));
     try std.testing.expect(stats.drw_active);
     try std.testing.expectEqual(false, stats.mve_hw_enabled);
     // 5 fills: clear + statusbar + hline + vline + clipped rect.
@@ -200,9 +202,9 @@ test "er_render_accel: pixel-exact parity vs software reference" {
     // 1 software fallback: argb8888 blit declined cleanly to software path.
     try std.testing.expectEqual(@as(u32, 1), stats.sw_fallbacks);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.er_render_accel_deinit(&accel));
+    try std.testing.expectEqual(c.k_ra8_ok, accel_mod.er_render_accel_deinit(&accel));
     try std.testing.expectEqual(@as(u32, 1), s_fake_drw.deinit_calls);
-    try std.testing.expectEqual(c.k_ra8_ok, c.er_render_accel_get_stats(&accel, &stats));
+    try std.testing.expectEqual(c.k_ra8_ok, accel_mod.er_render_accel_get_stats(&accel, &stats));
     try std.testing.expect(!stats.drw_active);
 
     // After deinit, further draws stay purely software (fake DRW not called).
@@ -226,42 +228,42 @@ test "er_render_accel: DRW error falls back transparently" {
         c.k_ra8_ok,
         c.ra8_gfx_init(&s_fb_hw, k_t_fb_w, k_t_fb_h, c.k_ra8_gfx_format_rgb565),
     );
-    var accel: c.er_render_accel_t = .{};
-    const cfg: c.er_render_accel_cfg_t = .{
+    var accel: er.er_render_accel_t = .{};
+    const cfg: er.er_render_accel_cfg_t = .{
         .fb_pixels = &s_fb_hw,
         .fb_width_px = k_t_fb_w,
         .fb_height_px = k_t_fb_h,
         .fb_pitch_px = k_t_fb_w,
         .ops = &k_fake_ops,
     };
-    try std.testing.expectEqual(c.k_ra8_ok, c.er_render_accel_init(&accel, &cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, accel_mod.er_render_accel_init(&accel, &cfg));
     s_fake_drw.fill_err = c.k_ra8_err_hw_timeout;
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gfx_clear(k_t_col_bar));
     try std.testing.expectEqualSlices(u16, &s_fb_ref, &s_fb_hw);
 
-    var stats: c.er_render_accel_stats_t = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.er_render_accel_get_stats(&accel, &stats));
+    var stats: er.er_render_accel_stats_t = .{};
+    try std.testing.expectEqual(c.k_ra8_ok, accel_mod.er_render_accel_get_stats(&accel, &stats));
     try std.testing.expectEqual(@as(u32, 0), stats.drw_fills);
     try std.testing.expectEqual(@as(u32, 1), stats.sw_fallbacks);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.er_render_accel_deinit(&accel));
+    try std.testing.expectEqual(c.k_ra8_ok, accel_mod.er_render_accel_deinit(&accel));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gfx_deinit());
 }
 
 test "er_render_accel: validation and fail-closed guards" {
     resetFixture();
-    var accel: c.er_render_accel_t = .{};
-    var stats: c.er_render_accel_stats_t = .{};
+    var accel: er.er_render_accel_t = .{};
+    var stats: er.er_render_accel_stats_t = .{};
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.er_render_accel_init(null, null));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.er_render_accel_init(&accel, null));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.er_render_accel_deinit(null));
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.er_render_accel_deinit(&accel));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.er_render_accel_get_stats(null, &stats));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.er_render_accel_get_stats(&accel, null));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, accel_mod.er_render_accel_init(null, null));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, accel_mod.er_render_accel_init(&accel, null));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, accel_mod.er_render_accel_deinit(null));
+    try std.testing.expectEqual(c.k_ra8_err_not_initialized, accel_mod.er_render_accel_deinit(&accel));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, accel_mod.er_render_accel_get_stats(null, &stats));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, accel_mod.er_render_accel_get_stats(&accel, null));
 
-    var cfg: c.er_render_accel_cfg_t = .{
+    var cfg: er.er_render_accel_cfg_t = .{
         .fb_pixels = &s_fb_hw,
         .fb_width_px = k_t_fb_w,
         .fb_height_px = k_t_fb_h,
@@ -271,40 +273,40 @@ test "er_render_accel: validation and fail-closed guards" {
 
     // Missing fb_pixels / ops / individual op pointers.
     cfg.fb_pixels = null;
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.er_render_accel_init(&accel, &cfg));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, accel_mod.er_render_accel_init(&accel, &cfg));
     cfg.fb_pixels = &s_fb_hw;
 
     cfg.ops = null;
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.er_render_accel_init(&accel, &cfg));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, accel_mod.er_render_accel_init(&accel, &cfg));
 
     var bad_ops = k_fake_ops;
     bad_ops.init = null;
     cfg.ops = &bad_ops;
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.er_render_accel_init(&accel, &cfg));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, accel_mod.er_render_accel_init(&accel, &cfg));
     bad_ops.init = fakeDrwInit;
     bad_ops.fill_rect = null;
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.er_render_accel_init(&accel, &cfg));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, accel_mod.er_render_accel_init(&accel, &cfg));
     bad_ops.fill_rect = fakeDrwFillRect;
     bad_ops.deinit = null;
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.er_render_accel_init(&accel, &cfg));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, accel_mod.er_render_accel_init(&accel, &cfg));
     cfg.ops = &k_fake_ops;
 
     // Invalid dimensions, pitch, and 4-byte alignment.
     cfg.fb_width_px = 0;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.er_render_accel_init(&accel, &cfg));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, accel_mod.er_render_accel_init(&accel, &cfg));
     cfg.fb_width_px = k_t_fb_w;
     cfg.fb_height_px = 0;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.er_render_accel_init(&accel, &cfg));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, accel_mod.er_render_accel_init(&accel, &cfg));
     cfg.fb_height_px = k_t_fb_h;
     cfg.fb_pitch_px = k_t_fb_w - 1;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.er_render_accel_init(&accel, &cfg));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, accel_mod.er_render_accel_init(&accel, &cfg));
     cfg.fb_pitch_px = k_t_fb_w;
-    cfg.fb_pixels = &s_fb_hw[1];
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.er_render_accel_init(&accel, &cfg));
+    cfg.fb_pixels = @ptrCast(&s_fb_hw[1]);
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, accel_mod.er_render_accel_init(&accel, &cfg));
     cfg.fb_pixels = &s_fb_hw;
 
     // Init when ra8_gfx is not initialized rolls back DRW cleanly.
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.er_render_accel_init(&accel, &cfg));
+    try std.testing.expectEqual(c.k_ra8_err_not_initialized, accel_mod.er_render_accel_init(&accel, &cfg));
     try std.testing.expectEqual(@as(u32, 1), s_fake_drw.deinit_calls);
     try std.testing.expect(!accel.initialized);
 
@@ -314,13 +316,13 @@ test "er_render_accel: validation and fail-closed guards" {
         c.ra8_gfx_init(&s_fb_hw, k_t_fb_w, k_t_fb_h, c.k_ra8_gfx_format_rgb565),
     );
     s_fake_drw.init_err = c.k_ra8_err_hw_init_failed;
-    try std.testing.expectEqual(c.k_ra8_err_hw_init_failed, c.er_render_accel_init(&accel, &cfg));
+    try std.testing.expectEqual(c.k_ra8_err_hw_init_failed, accel_mod.er_render_accel_init(&accel, &cfg));
     try std.testing.expect(!accel.initialized);
     s_fake_drw.init_err = c.k_ra8_ok;
 
     // Double init rejected with k_ra8_err_busy.
-    try std.testing.expectEqual(c.k_ra8_ok, c.er_render_accel_init(&accel, &cfg));
-    try std.testing.expectEqual(c.k_ra8_err_busy, c.er_render_accel_init(&accel, &cfg));
-    try std.testing.expectEqual(c.k_ra8_ok, c.er_render_accel_deinit(&accel));
+    try std.testing.expectEqual(c.k_ra8_ok, accel_mod.er_render_accel_init(&accel, &cfg));
+    try std.testing.expectEqual(c.k_ra8_err_busy, accel_mod.er_render_accel_init(&accel, &cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, accel_mod.er_render_accel_deinit(&accel));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gfx_deinit());
 }

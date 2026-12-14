@@ -9,10 +9,18 @@ const paths = @import("paths.zig");
 const special = @import("special_tests.zig");
 const Translator = @import("translate_c").Translator;
 
+const ZigImportSpec = struct {
+    name: []const u8,
+    path: []const u8,
+    needs_er_types: bool = false,
+};
+
 const SuiteSpec = struct {
     name: []const u8,
     root_source_file: []const u8,
-    header_source: []const u8,
+    header_source: []const u8 = "",
+    zig_imports: []const ZigImportSpec = &.{},
+    needs_er_types: bool = false,
     extra_sources: []const []const u8 = &.{},
     extra_include_dirs: []const []const u8 = &.{},
 };
@@ -21,13 +29,9 @@ const common_suites = [_]SuiteSpec{
     .{
         .name = "test_ereader_pageturn",
         .root_source_file = "../apps/board/stand_alone/ereader/tests/ereader_pageturn_test.zig",
-        .header_source =
-        \\#include <stdbool.h>
-        \\#include <stdint.h>
-        \\#include "er_pageturn.h"
-        \\
-        ,
-        .extra_include_dirs = &.{"../examples/ek_ra8d2/hw_validated/hil/ereader_ui/inc"},
+        .zig_imports = &.{
+            .{ .name = "er_pageturn", .path = "../examples/ek_ra8d2/hw_validated/hil/ereader_ui/src/er_pageturn.zig" },
+        },
     },
     .{
         .name = "test_ereader_panel",
@@ -36,28 +40,24 @@ const common_suites = [_]SuiteSpec{
         \\#include <stdbool.h>
         \\#include <stddef.h>
         \\#include <stdint.h>
-        \\#include "er_panel.h"
         \\#include "ra8_display_pal.h"
         \\#include "ra8_display_pal_internal.h"
         \\#include "ra8_display_pal_policy.h"
         \\#include "ra8_err.h"
         \\
         ,
-        .extra_sources = &.{"../apps/board/stand_alone/ereader/src/er_panel.zig"},
-        .extra_include_dirs = &.{"../apps/board/stand_alone/ereader/inc"},
+        .needs_er_types = true,
+        .zig_imports = &.{
+            .{ .name = "er_panel", .path = "../apps/board/stand_alone/ereader/src/er_panel.zig", .needs_er_types = true },
+        },
     },
     .{
         .name = "test_ereader_lowpower",
         .root_source_file = "../apps/board/stand_alone/ereader/tests/ereader_lowpower_test.zig",
-        .header_source =
-        \\#include <stdbool.h>
-        \\#include <stdint.h>
-        \\#include "er_lowpower.h"
-        \\#include "ra8_err.h"
-        \\
-        ,
-        .extra_sources = &.{"../apps/board/stand_alone/ereader/src/er_lowpower.zig"},
-        .extra_include_dirs = &.{"../apps/board/stand_alone/ereader/inc"},
+        .needs_er_types = true,
+        .zig_imports = &.{
+            .{ .name = "er_lowpower", .path = "../apps/board/stand_alone/ereader/src/er_lowpower.zig", .needs_er_types = true },
+        },
     },
     .{
         .name = "test_ereader_render_accel",
@@ -66,15 +66,16 @@ const common_suites = [_]SuiteSpec{
         \\#include <stdbool.h>
         \\#include <stddef.h>
         \\#include <stdint.h>
-        \\#include "er_render_accel.h"
         \\#include "ra8_drw.h"
         \\#include "ra8_err.h"
         \\#include "ra8_gfx.h"
         \\#include "ra8_gfx_accel.h"
         \\
         ,
-        .extra_sources = &.{"../apps/board/stand_alone/ereader/src/er_render_accel.zig"},
-        .extra_include_dirs = &.{"../apps/board/stand_alone/ereader/inc"},
+        .needs_er_types = true,
+        .zig_imports = &.{
+            .{ .name = "er_render_accel", .path = "../apps/board/stand_alone/ereader/src/er_render_accel.zig", .needs_er_types = true },
+        },
     },
     .{
         .name = "test_ereader_shelf_geometry",
@@ -100,10 +101,11 @@ const common_suites = [_]SuiteSpec{
         \\#include "ra8_err.h"
         \\#include "ra8_fs.h"
         \\#include "ra8_log.h"
-        \\#include "sh_classify.h"
         \\
         ,
-        .extra_include_dirs = &.{"../examples/ek_ra8d2/hil_needs_revalidation/ereader_shelf/inc"},
+        .zig_imports = &.{
+            .{ .name = "sh_classify", .path = "../examples/ek_ra8d2/hil_needs_revalidation/ereader_shelf/src/sh_classify.zig" },
+        },
     },
     .{
         .name = "test_app_ereader_shelf_comic",
@@ -116,10 +118,11 @@ const common_suites = [_]SuiteSpec{
         \\#include "ra8_err.h"
         \\#include "ra8_gfx.h"
         \\#include "reflow_image.h"
-        \\#include "sh_comic_fixture.h"
         \\
         ,
-        .extra_include_dirs = &.{"../examples/ek_ra8d2/hil_needs_revalidation/ereader_shelf/inc"},
+        .zig_imports = &.{
+            .{ .name = "sh_comic_fixture", .path = "../examples/ek_ra8d2/hil_needs_revalidation/ereader_shelf/src/sh_comic_fixture.zig" },
+        },
     },
     .{
         .name = "test_app_ereader_zoom",
@@ -127,7 +130,6 @@ const common_suites = [_]SuiteSpec{
         .header_source =
         \\#include <stdbool.h>
         \\#include <stdint.h>
-        \\#include "ez_scene.h"
         \\#include "ra8_err.h"
         \\#include "ra8_gfx.h"
         \\#include "ra8_tile_cache.h"
@@ -135,8 +137,9 @@ const common_suites = [_]SuiteSpec{
         \\#include "zoom.h"
         \\
         ,
-        .extra_sources = &.{"../examples/ek_ra8d2/hw_pending/ereader_zoom/src/ez_scene.zig"},
-        .extra_include_dirs = &.{"../examples/ek_ra8d2/hw_pending/ereader_zoom/inc"},
+        .zig_imports = &.{
+            .{ .name = "ez_scene", .path = "../examples/ek_ra8d2/hw_pending/ereader_zoom/src/ez_scene.zig" },
+        },
     },
     .{
         .name = "test_ra8_manga_stream",
@@ -183,18 +186,18 @@ const common_suites = [_]SuiteSpec{
         \\#include "jof_produce.h"
         \\extern const uint8_t k_mg_png[];
         \\extern const uint32_t k_mg_png_len;
-        \\#include "mg_reader.h"
         \\#include "ra8_err.h"
         \\#include "ra8_gfx.h"
         \\#include "ra8_log.h"
         \\#include "ra8_tile_cache.h"
         \\
         ,
+        .zig_imports = &.{
+            .{ .name = "mg_reader", .path = "../examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_reader.zig" },
+        },
         .extra_sources = &.{
-            "../examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_reader.zig",
             "../examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_translate.zig",
         },
-        .extra_include_dirs = &.{"../examples/ek_ra8d2/hw_pending/ereader_manga/inc"},
     },
     .{
         .name = "test_app_ereader_manga_translate",
@@ -207,9 +210,6 @@ const common_suites = [_]SuiteSpec{
         \\#include "jof_produce.h"
         \\extern const uint8_t k_mg_png[];
         \\extern const uint32_t k_mg_png_len;
-        \\#include "mg_reader.h"
-        \\#include "mg_translate.h"
-        \\#include "mg_translate_fixture.h"
         \\#include "ra8_err.h"
         \\#include "ra8_gfx.h"
         \\#include "ra8_log.h"
@@ -218,12 +218,11 @@ const common_suites = [_]SuiteSpec{
         \\#include "ra8_translate_job.h"
         \\
         ,
-        .extra_sources = &.{
-            "../examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_reader.zig",
-            "../examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_translate.zig",
-            "../examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_translate_fixture.zig",
+        .zig_imports = &.{
+            .{ .name = "mg_reader", .path = "../examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_reader.zig" },
+            .{ .name = "mg_translate", .path = "../examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_translate.zig" },
+            .{ .name = "mg_translate_fixture", .path = "../examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_translate_fixture.zig" },
         },
-        .extra_include_dirs = &.{"../examples/ek_ra8d2/hw_pending/ereader_manga/inc"},
     },
 };
 
@@ -249,24 +248,6 @@ pub fn wireEreaderTests(b: *std.Build, ctx: special.SpecialContext) usize {
     for (common_suites) |spec| {
         if (!special.matchesAnySuite(ctx, spec.name, &.{ "apps", "board_ereader" })) continue;
 
-        const hdr_name = b.fmt("{s}_c.h", .{spec.name});
-        const hdr = wf.add(hdr_name, spec.header_source);
-        const translator: Translator = .init(b.dependency("translate_c", .{}), .{
-            .c_source_file = hdr,
-            .target = ctx.target,
-            .optimize = ctx.c_optimize,
-            .link_libc = true,
-            .default_init = true,
-        });
-        translator.defineCMacro("RA8_OFF_TARGET", "1");
-        translator.defineCMacro("UNIT_TEST", "1");
-        translator.defineCMacro("static_assert", "_Static_assert");
-        translator.defineCMacro("alignas", "_Alignas");
-        translator.defineCMacro("alignof", "_Alignof");
-        translator.defineCMacro("nullptr", "((void*)0)");
-        for (spec.extra_include_dirs) |inc| translator.addIncludePath(b.path(inc));
-        addCommonTranslatorIncludes(b, translator, ctx.bundle.c6proto);
-
         const mod = b.createModule(.{
             .root_source_file = b.path(spec.root_source_file),
             .target = ctx.target,
@@ -274,7 +255,42 @@ pub fn wireEreaderTests(b: *std.Build, ctx: special.SpecialContext) usize {
             .link_libc = true,
             .sanitize_c = .off,
         });
-        mod.addImport("c", translator.mod);
+
+        if (spec.header_source.len > 0) {
+            const hdr_name = b.fmt("{s}_c.h", .{spec.name});
+            const hdr = wf.add(hdr_name, spec.header_source);
+            const translator: Translator = .init(b.dependency("translate_c", .{}), .{
+                .c_source_file = hdr,
+                .target = ctx.target,
+                .optimize = ctx.c_optimize,
+                .link_libc = true,
+                .default_init = true,
+            });
+            translator.defineCMacro("RA8_OFF_TARGET", "1");
+            translator.defineCMacro("UNIT_TEST", "1");
+            translator.defineCMacro("static_assert", "_Static_assert");
+            translator.defineCMacro("alignas", "_Alignas");
+            translator.defineCMacro("alignof", "_Alignof");
+            translator.defineCMacro("nullptr", "((void*)0)");
+            for (spec.extra_include_dirs) |inc| translator.addIncludePath(b.path(inc));
+            addCommonTranslatorIncludes(b, translator, ctx.bundle.c6proto);
+            mod.addImport("c", translator.mod);
+        }
+
+        if (spec.needs_er_types) {
+            mod.addImport("er_types", er_types_mod);
+        }
+        for (spec.zig_imports) |imp| {
+            const zmod = b.createModule(.{
+                .root_source_file = b.path(imp.path),
+                .target = ctx.target,
+                .optimize = ctx.c_optimize,
+                .link_libc = true,
+            });
+            if (imp.needs_er_types) zmod.addImport("er_types", er_types_mod);
+            mod.addImport(imp.name, zmod);
+        }
+
         for (spec.extra_include_dirs) |inc| mod.addIncludePath(b.path(inc));
         paths.addCommonIncludes(b, mod, ctx.bundle.c6proto);
         for (spec.extra_sources) |src| {

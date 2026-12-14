@@ -2,10 +2,10 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 //! Host integration tests for `translate_eval_e2e` firmware runner and `TPAK` codec.
-//! Requires app header `translate_e2e.h`.
 
 const std = @import("std");
 const c = @import("c");
+const te2e = @import("translate_e2e");
 
 const k_test_trace_cap: usize = 16384;
 const k_test_tpak_cap: usize = 65536;
@@ -16,12 +16,13 @@ const Te2eTraceSink = struct {
     overflowed: bool = false,
 };
 
-var s_arena: c.translate_e2e_arena_t = .{};
+var s_arena: te2e.types.translate_e2e_arena_t = .{};
 var s_tpak_buf: [k_test_tpak_cap]u8 = @splat(0);
 var s_bad_buf: [k_test_tpak_cap]u8 = @splat(0);
 var s_sink: Te2eTraceSink = .{};
 
-fn testEmitSink(ctx: ?*anyopaque, bytes: [*c]const u8, len: usize) callconv(.c) void {
+fn testEmitSink(ctx: ?*anyopaque, bytes_opt: ?[*]const u8, len: usize) callconv(.c) void {
+    const bytes = bytes_opt orelse return;
     const sink: *Te2eTraceSink = @ptrCast(@alignCast(ctx.?));
     if ((sink.len + len + 1) > sink.buf.len) {
         sink.overflowed = true;
@@ -34,8 +35,8 @@ fn testEmitSink(ctx: ?*anyopaque, bytes: [*c]const u8, len: usize) callconv(.c) 
 
 test "translate_eval_e2e: chapter suite and TRJC bit-exact restore" {
     @memset(std.mem.asBytes(&s_arena), 0);
-    var report: c.translate_e2e_chapter_report_t = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.translate_e2e_run_chapter_suite(&s_arena, &report));
+    var report: te2e.types.translate_e2e_chapter_report_t = .{};
+    try std.testing.expectEqual(c.k_ra8_ok, te2e.core.translate_e2e_run_chapter_suite(&s_arena, &report));
     try std.testing.expectEqual(@as(u8, 1), report.policy_verified);
     try std.testing.expectEqual(@as(u8, 1), report.checkpoint_bit_exact);
     try std.testing.expectEqual(@as(u32, 3), report.bubble_count);
@@ -51,7 +52,7 @@ test "translate_eval_e2e: mini TPAK det->OCR->Marian trace emission" {
     var tpak_len: usize = 0;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.translate_e2e_build_mini_tpak(
+        te2e.fixture.translate_e2e_build_mini_tpak(
             &s_arena.pages[0],
             &s_arena.bubbles[0],
             &s_tpak_buf,
@@ -59,12 +60,12 @@ test "translate_eval_e2e: mini TPAK det->OCR->Marian trace emission" {
             &tpak_len,
         ),
     );
-    try std.testing.expect(tpak_len > @as(usize, c.k_te2e_tpak_header_bytes));
+    try std.testing.expect(tpak_len > @as(usize, te2e.types.k_te2e_tpak_header_bytes));
 
-    var stats: c.translate_e2e_tpak_stats_t = .{};
+    var stats: te2e.types.translate_e2e_tpak_stats_t = .{};
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.translate_e2e_run_tpak(
+        te2e.core.translate_e2e_run_tpak(
             &s_tpak_buf,
             tpak_len,
             &s_arena.model_work,
@@ -102,7 +103,7 @@ test "translate_eval_e2e: corrupt and malformed TPAK rejection" {
     var tpak_len: usize = 0;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.translate_e2e_build_mini_tpak(
+        te2e.fixture.translate_e2e_build_mini_tpak(
             &s_arena.pages[0],
             &s_arena.bubbles[0],
             &s_tpak_buf,
@@ -111,11 +112,11 @@ test "translate_eval_e2e: corrupt and malformed TPAK rejection" {
         ),
     );
 
-    var stats: c.translate_e2e_tpak_stats_t = .{};
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.translate_e2e_run_chapter_suite(null, null));
+    var stats: te2e.types.translate_e2e_tpak_stats_t = .{};
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, te2e.core.translate_e2e_run_chapter_suite(null, null));
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
-        c.translate_e2e_run_tpak(
+        te2e.core.translate_e2e_run_tpak(
             null,
             tpak_len,
             &s_arena.model_work,
@@ -130,7 +131,7 @@ test "translate_eval_e2e: corrupt and malformed TPAK rejection" {
     s_sink = .{};
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_size,
-        c.translate_e2e_run_tpak(
+        te2e.core.translate_e2e_run_tpak(
             &s_tpak_buf,
             12,
             &s_arena.model_work,
@@ -147,7 +148,7 @@ test "translate_eval_e2e: corrupt and malformed TPAK rejection" {
     s_bad_buf[tpak_len - 1] ^= 0x5A;
     try std.testing.expectEqual(
         c.k_ra8_err_crc_mismatch,
-        c.translate_e2e_run_tpak(
+        te2e.core.translate_e2e_run_tpak(
             &s_bad_buf,
             tpak_len,
             &s_arena.model_work,
@@ -164,7 +165,7 @@ test "translate_eval_e2e: corrupt and malformed TPAK rejection" {
     s_bad_buf[0] ^= 0x01;
     try std.testing.expectEqual(
         c.k_ra8_err_not_supported,
-        c.translate_e2e_run_tpak(
+        te2e.core.translate_e2e_run_tpak(
             &s_bad_buf,
             tpak_len,
             &s_arena.model_work,

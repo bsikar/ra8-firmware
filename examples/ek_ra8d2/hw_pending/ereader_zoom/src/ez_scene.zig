@@ -5,48 +5,48 @@
 
 const std = @import("std");
 
-const k_ez_page_w: u32 = 4096;
-const k_ez_page_h: u32 = 3072;
-const k_ez_tile_edge: u32 = 256;
-const k_ez_image_id: u32 = 1;
+pub const k_ez_page_w: u32 = 4096;
+pub const k_ez_page_h: u32 = 3072;
+pub const k_ez_tile_edge: u32 = 256;
+pub const k_ez_image_id: u32 = 1;
 
-const k_ez_status_h: i32 = 48;
-const k_ez_lens_edge: i32 = 320;
-const k_ez_lens_border: i32 = 3;
-const k_ez_edge_band: i32 = 176;
-const k_ez_ind_block: i32 = 20;
-const k_ez_ind_gap: i32 = 8;
+pub const k_ez_status_h: i32 = 48;
+pub const k_ez_lens_edge: i32 = 320;
+pub const k_ez_lens_border: i32 = 3;
+pub const k_ez_edge_band: i32 = 176;
+pub const k_ez_ind_block: i32 = 20;
+pub const k_ez_ind_gap: i32 = 8;
 
-const k_ez_page_scale_max: u8 = 4;
-const k_ez_lens_scale_min: u8 = 4;
-const k_ez_lens_scale_max: u8 = 8;
-const k_zoom_scale_min: u8 = 1;
+pub const k_ez_page_scale_max: u8 = 4;
+pub const k_ez_lens_scale_min: u8 = 4;
+pub const k_ez_lens_scale_max: u8 = 8;
+pub const k_zoom_scale_min: u8 = 1;
 
-const k_ez_cell_bytes: u32 = k_ez_tile_edge * k_ez_tile_edge;
-const k_ez_cells: u32 = (6 + 1) * (4 + 1);
-const k_ez_buckets: u32 = 64;
-const k_ez_prefetch_max: u16 = 6;
+pub const k_ez_cell_bytes: u32 = k_ez_tile_edge * k_ez_tile_edge;
+pub const k_ez_cells: u32 = (6 + 1) * (4 + 1);
+pub const k_ez_buckets: u32 = 64;
+pub const k_ez_prefetch_max: u16 = 6;
 
-const k_ez_row_bytes: u32 = 1024;
-const k_ez_strip_bytes: u32 = 1024 * 16;
-const k_ez_packed_bytes: u32 = (1024 * 16) / 2;
+pub const k_ez_row_bytes: u32 = 1024;
+pub const k_ez_strip_bytes: u32 = 1024 * 16;
+pub const k_ez_packed_bytes: u32 = (1024 * 16) / 2;
 
-const k_ez_zone_none: u8 = 0;
-const k_ez_zone_pan_left: u8 = 1;
-const k_ez_zone_pan_right: u8 = 2;
-const k_ez_zone_pan_up: u8 = 3;
-const k_ez_zone_pan_down: u8 = 4;
-const k_ez_zone_zoom: u8 = 5;
-const k_ez_zone_lens: u8 = 6;
-const k_ez_zone_toggle: u8 = 7;
+pub const k_ez_zone_none: u8 = 0;
+pub const k_ez_zone_pan_left: u8 = 1;
+pub const k_ez_zone_pan_right: u8 = 2;
+pub const k_ez_zone_pan_up: u8 = 3;
+pub const k_ez_zone_pan_down: u8 = 4;
+pub const k_ez_zone_zoom: u8 = 5;
+pub const k_ez_zone_lens: u8 = 6;
+pub const k_ez_zone_toggle: u8 = 7;
 
-const k_zoom_refresh_quality: u8 = 1;
-const k_zoom_policy_responsive: u8 = 0;
-const k_zoom_pan_none: u8 = 0;
-const k_zoom_pan_left: u8 = 1;
-const k_zoom_pan_right: u8 = 2;
-const k_zoom_pan_up: u8 = 3;
-const k_zoom_pan_down: u8 = 4;
+pub const k_zoom_refresh_quality: u8 = 1;
+pub const k_zoom_policy_responsive: u8 = 0;
+pub const k_zoom_pan_none: u8 = 0;
+pub const k_zoom_pan_left: u8 = 1;
+pub const k_zoom_pan_right: u8 = 2;
+pub const k_zoom_pan_up: u8 = 3;
+pub const k_zoom_pan_down: u8 = 4;
 
 const k_ez_bg_lo: u32 = 140;
 const k_ez_grad_shift: u5 = 4;
@@ -611,3 +611,8 @@ pub export fn ez_scene_selftest(s_opt: ?*EzScene, out_opt: ?*EzSelftest) callcon
     if (rc != k_ra8_ok) return rc;
     return ra8_tile_cache_stats(&s.cache, &out.hits, &out.misses, &out.evictions);
 }
+
+pub const ez_scene_t = EzScene;
+pub const ez_scene_cfg_t = EzSceneCfg;
+pub const ez_present_t = EzPresent;
+pub const ez_selftest_t = EzSelftest;

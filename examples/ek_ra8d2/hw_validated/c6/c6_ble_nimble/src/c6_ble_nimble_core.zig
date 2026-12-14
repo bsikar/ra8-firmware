@@ -408,3 +408,9 @@ pub export fn c6_ble_nimble_reset_state() callconv(.c) void {
     s_state = .{};
     setDeviceName("EK-RA8D2");
 }
+
+pub const k_c6_ble_nimble_battery_init: u8 = 85;
+pub const c6_ble_nimble_evt_t = u8;
+pub const c6_ble_nimble_state_t = C6BleNimbleState;
+pub const c6_ble_nimble_link_cfg_t = C6BleNimbleLinkCfg;
+pub const c6_ble_nimble_app_cfg_t = C6BleNimbleAppCfg;

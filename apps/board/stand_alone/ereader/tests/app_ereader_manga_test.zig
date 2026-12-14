@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const mg = @import("mg_reader");
 
 const k_manga_line_cap: usize = 48;
 
@@ -14,7 +15,7 @@ const k_t_tile_edge: u32 = 256;
 const k_t_cap_edge: u32 = 2048;
 const k_t_cell_bytes: u32 = 256 * 256;
 const k_t_view_cols: u32 = ((k_t_fb_w + k_t_tile_edge - 1) / k_t_tile_edge) + 1;
-const k_t_view_rows: u32 = (((k_t_fb_h - c.k_mg_statusbar_h) + k_t_tile_edge - 1) / k_t_tile_edge) + 1;
+const k_t_view_rows: u32 = (((k_t_fb_h - mg.k_mg_statusbar_h) + k_t_tile_edge - 1) / k_t_tile_edge) + 1;
 const k_t_cells: u32 = (k_t_view_cols + 1) * (k_t_view_rows + 1);
 const k_t_stress_cells: u32 = 4;
 const k_t_buckets: u32 = 64;
@@ -54,8 +55,8 @@ var s_store_buf: [k_t_store]u8 = @splat(0);
 var s_store: c.jof_memstore_t = .{};
 var s_info: c.jof_info_t = .{};
 var s_cache: c.ra8_tile_cache_t = std.mem.zeroes(c.ra8_tile_cache_t);
-var s_tile_src: c.mg_tile_src_t = .{};
-var s_reader: c.mg_reader_t = std.mem.zeroes(c.mg_reader_t);
+var s_tile_src: mg.mg_tile_src_t = .{};
+var s_reader: mg.mg_reader_t = std.mem.zeroes(mg.mg_reader_t);
 
 var s_probe_cell: [k_t_cell_bytes]u8 = @splat(0);
 var s_stress_cell_mem: [@as(usize, k_t_stress_cells) * @as(usize, k_t_cell_bytes)]u8 = @splat(0);
@@ -105,7 +106,7 @@ fn setupReader() !void {
         c.jof_parse(c.jof_memstore_pread, &s_store, s_store.len, &s_info),
     );
     s_tile_src = .{
-        .info = &s_info,
+        .info = @ptrCast(&s_info),
         .pread = c.jof_memstore_pread,
         .pread_ctx = &s_store,
         .scratch = &s_scratch,
@@ -120,7 +121,7 @@ fn setupReader() !void {
         .dims = &s_dims,
         .buckets = &s_buckets,
         .bucket_count = k_t_buckets,
-        .decode = c.mg_tile_decode,
+        .decode = @ptrCast(&mg.mg_tile_decode),
         .decode_ctx = &s_tile_src,
     };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_tile_cache_init(&s_cache, &ccfg));
@@ -128,15 +129,15 @@ fn setupReader() !void {
         c.k_ra8_ok,
         c.ra8_gfx_init(&s_fb, @intCast(k_t_fb_w), @intCast(k_t_fb_h), c.k_ra8_gfx_format_rgb565),
     );
-    const rcfg: c.mg_reader_cfg_t = .{
+    const rcfg: mg.mg_reader_cfg_t = .{
         .fb = &s_fb,
         .fb_w = @intCast(k_t_fb_w),
         .fb_h = @intCast(k_t_fb_h),
         .cache = &s_cache,
-        .info = &s_info,
+        .info = @ptrCast(&s_info),
         .image_id = k_t_image_id,
     };
-    try std.testing.expectEqual(c.k_ra8_ok, c.mg_reader_init(&s_reader, &rcfg));
+    try std.testing.expectEqual(c.k_ra8_ok, mg.mg_reader_init(&s_reader, &rcfg));
 }
 
 fn tPutU16(st: *c.jof_memstore_t, v: u16) !void {
@@ -215,27 +216,27 @@ fn runPanThrash(store: *const PanStore) !PanStats {
         .dims = store.dims,
         .buckets = store.buckets,
         .bucket_count = store.bucket_count,
-        .decode = c.mg_tile_decode,
+        .decode = @ptrCast(&mg.mg_tile_decode),
         .decode_ctx = &s_tile_src,
     };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_tile_cache_init(&cache, &ccfg));
-    var reader: c.mg_reader_t = std.mem.zeroes(c.mg_reader_t);
-    const rcfg: c.mg_reader_cfg_t = .{
+    var reader: mg.mg_reader_t = std.mem.zeroes(mg.mg_reader_t);
+    const rcfg: mg.mg_reader_cfg_t = .{
         .fb = &s_fb,
         .fb_w = @intCast(k_t_fb_w),
         .fb_h = @intCast(k_t_fb_h),
         .cache = &cache,
-        .info = &s_info,
+        .info = @ptrCast(&s_info),
         .image_id = k_t_image_id,
     };
-    try std.testing.expectEqual(c.k_ra8_ok, c.mg_reader_init(&reader, &rcfg));
-    try std.testing.expectEqual(c.k_ra8_ok, c.mg_reader_render(&reader)); // initial 1:1 frame
+    try std.testing.expectEqual(c.k_ra8_ok, mg.mg_reader_init(&reader, &rcfg));
+    try std.testing.expectEqual(c.k_ra8_ok, mg.mg_reader_render(&reader)); // initial 1:1 frame
     var i: u32 = 0;
     while (i < k_t_pan_cycles) : (i += 1) {
-        try std.testing.expect(c.mg_reader_tap(&reader, 950, 300)); // pan right one tile
-        try std.testing.expectEqual(c.k_ra8_ok, c.mg_reader_render(&reader));
-        try std.testing.expect(c.mg_reader_tap(&reader, 50, 300)); // pan left one tile
-        try std.testing.expectEqual(c.k_ra8_ok, c.mg_reader_render(&reader));
+        try std.testing.expect(mg.mg_reader_tap(&reader, 950, 300)); // pan right one tile
+        try std.testing.expectEqual(c.k_ra8_ok, mg.mg_reader_render(&reader));
+        try std.testing.expect(mg.mg_reader_tap(&reader, 50, 300)); // pan left one tile
+        try std.testing.expectEqual(c.k_ra8_ok, mg.mg_reader_render(&reader));
     }
     var decodes: u32 = 0;
     var evicts: u32 = 0;
@@ -287,8 +288,8 @@ test "ereader_manga: produce + tile render == golden banner" {
     try std.testing.expectEqual(k_t_tiles_want, s_info.tile_count);
     try std.testing.expectEqual(k_t_golden_atlas_bytes, s_info.total_size);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.mg_reader_render(&s_reader));
-    const crc = c.mg_fnv1a(&s_fb, @intCast(@sizeOf(@TypeOf(s_fb))));
+    try std.testing.expectEqual(c.k_ra8_ok, mg.mg_reader_render(&s_reader));
+    const crc = mg.mg_fnv1a(&s_fb, @intCast(@sizeOf(@TypeOf(s_fb))));
     try std.testing.expectEqual(k_t_golden_crc, crc);
 }
 
@@ -344,16 +345,16 @@ test "ereader_manga: mg_zone_hit tap-zone classification" {
     defer c.ra8_log_set_byte_sink(null, null);
 
     try setupReader();
-    try std.testing.expectEqual(c.k_mg_zone_none, c.mg_zone_hit(&s_reader, 500, 20)); // status bar
-    try std.testing.expectEqual(c.k_mg_zone_none, c.mg_zone_hit(&s_reader, -1, 300)); // left of panel
-    try std.testing.expectEqual(c.k_mg_zone_none, c.mg_zone_hit(&s_reader, 1024, 300)); // right of panel
-    try std.testing.expectEqual(c.k_mg_zone_none, c.mg_zone_hit(&s_reader, 500, 600)); // below panel
-    try std.testing.expectEqual(c.k_mg_zone_pan_up, c.mg_zone_hit(&s_reader, 500, 100));
-    try std.testing.expectEqual(c.k_mg_zone_pan_down, c.mg_zone_hit(&s_reader, 500, 500));
-    try std.testing.expectEqual(c.k_mg_zone_pan_left, c.mg_zone_hit(&s_reader, 50, 300));
-    try std.testing.expectEqual(c.k_mg_zone_pan_right, c.mg_zone_hit(&s_reader, 950, 300));
-    try std.testing.expectEqual(c.k_mg_zone_zoom, c.mg_zone_hit(&s_reader, 500, 300));
-    try std.testing.expectEqual(c.k_mg_zone_none, c.mg_zone_hit(null, 500, 300)); // null guard
+    try std.testing.expectEqual(mg.k_mg_zone_none, mg.mg_zone_hit(&s_reader, 500, 20)); // status bar
+    try std.testing.expectEqual(mg.k_mg_zone_none, mg.mg_zone_hit(&s_reader, -1, 300)); // left of panel
+    try std.testing.expectEqual(mg.k_mg_zone_none, mg.mg_zone_hit(&s_reader, 1024, 300)); // right of panel
+    try std.testing.expectEqual(mg.k_mg_zone_none, mg.mg_zone_hit(&s_reader, 500, 600)); // below panel
+    try std.testing.expectEqual(mg.k_mg_zone_pan_up, mg.mg_zone_hit(&s_reader, 500, 100));
+    try std.testing.expectEqual(mg.k_mg_zone_pan_down, mg.mg_zone_hit(&s_reader, 500, 500));
+    try std.testing.expectEqual(mg.k_mg_zone_pan_left, mg.mg_zone_hit(&s_reader, 50, 300));
+    try std.testing.expectEqual(mg.k_mg_zone_pan_right, mg.mg_zone_hit(&s_reader, 950, 300));
+    try std.testing.expectEqual(mg.k_mg_zone_zoom, mg.mg_zone_hit(&s_reader, 500, 300));
+    try std.testing.expectEqual(mg.k_mg_zone_none, mg.mg_zone_hit(null, 500, 300)); // null guard
 }
 
 test "ereader_manga: mg_reader_tap pan / clamp / zoom" {
@@ -362,18 +363,18 @@ test "ereader_manga: mg_reader_tap pan / clamp / zoom" {
 
     try setupReader();
     try std.testing.expectEqual(@as(i32, 0), s_reader.view_x);
-    try std.testing.expect(c.mg_reader_tap(&s_reader, 950, 300));
+    try std.testing.expect(mg.mg_reader_tap(&s_reader, 950, 300));
     try std.testing.expectEqual(k_t_pan_step, s_reader.view_x);
-    try std.testing.expect(c.mg_reader_tap(&s_reader, 950, 300));
+    try std.testing.expect(mg.mg_reader_tap(&s_reader, 950, 300));
     try std.testing.expectEqual(@as(i32, @intCast(k_t_page_w - k_t_fb_w)), s_reader.view_x);
-    try std.testing.expect(!c.mg_reader_tap(&s_reader, 950, 300));
-    try std.testing.expect(c.mg_reader_tap(&s_reader, 500, 300));
-    try std.testing.expectEqual(@as(u8, c.k_mg_zoom_fit), s_reader.zoom);
+    try std.testing.expect(!mg.mg_reader_tap(&s_reader, 950, 300));
+    try std.testing.expect(mg.mg_reader_tap(&s_reader, 500, 300));
+    try std.testing.expectEqual(@as(u8, mg.k_mg_zoom_fit), s_reader.zoom);
     try std.testing.expectEqual(@as(i32, 0), s_reader.view_x);
-    try std.testing.expectEqual(c.k_ra8_ok, c.mg_reader_render(&s_reader));
-    try std.testing.expect(!c.mg_reader_tap(&s_reader, 950, 300));
-    try std.testing.expect(c.mg_reader_tap(&s_reader, 500, 300)); // back to 1:1
-    try std.testing.expect(c.mg_reader_tap(&s_reader, 500, 500));
+    try std.testing.expectEqual(c.k_ra8_ok, mg.mg_reader_render(&s_reader));
+    try std.testing.expect(!mg.mg_reader_tap(&s_reader, 950, 300));
+    try std.testing.expect(mg.mg_reader_tap(&s_reader, 500, 300)); // back to 1:1
+    try std.testing.expect(mg.mg_reader_tap(&s_reader, 500, 500));
     try std.testing.expectEqual(k_t_pan_step, s_reader.view_y);
 }
 
@@ -383,13 +384,13 @@ test "ereader_manga: mg_reader_status formatting" {
 
     try setupReader();
     var line: [k_manga_line_cap]u8 = @splat(0);
-    try std.testing.expectEqual(c.k_ra8_ok, c.mg_reader_status(&s_reader, &line, @intCast(line.len)));
+    try std.testing.expectEqual(c.k_ra8_ok, mg.mg_reader_status(&s_reader, &line, @intCast(line.len)));
     try std.testing.expectEqualStrings("MANGA  1:1  x=0 y=0", std.mem.sliceTo(&line, 0));
-    try std.testing.expect(c.mg_reader_tap(&s_reader, 950, 300)); // pan right one step
-    try std.testing.expectEqual(c.k_ra8_ok, c.mg_reader_status(&s_reader, &line, @intCast(line.len)));
+    try std.testing.expect(mg.mg_reader_tap(&s_reader, 950, 300)); // pan right one step
+    try std.testing.expectEqual(c.k_ra8_ok, mg.mg_reader_status(&s_reader, &line, @intCast(line.len)));
     try std.testing.expectEqualStrings("MANGA  1:1  x=256 y=0", std.mem.sliceTo(&line, 0));
     var tiny = [1]u8{'x'};
-    try std.testing.expectEqual(c.k_ra8_ok, c.mg_reader_status(&s_reader, &tiny, @intCast(tiny.len)));
+    try std.testing.expectEqual(c.k_ra8_ok, mg.mg_reader_status(&s_reader, &tiny, @intCast(tiny.len)));
     try std.testing.expectEqual(@as(u8, 0), tiny[0]);
 }
 
@@ -400,7 +401,7 @@ test "ereader_manga: partial edge tiles are clipped" {
     try setupReader();
     s_reader.view_x = 1;
     s_reader.view_y = 1;
-    try std.testing.expectEqual(c.k_ra8_ok, c.mg_reader_render(&s_reader));
+    try std.testing.expectEqual(c.k_ra8_ok, mg.mg_reader_render(&s_reader));
     try std.testing.expectEqual(@as(i32, 1), s_reader.view_x);
     try std.testing.expectEqual(@as(i32, 1), s_reader.view_y);
 }
@@ -410,38 +411,38 @@ test "ereader_manga: each geometry bound is enforced" {
     defer c.ra8_log_set_byte_sink(null, null);
 
     try setupReader();
-    var reader: c.mg_reader_t = std.mem.zeroes(c.mg_reader_t);
+    var reader: mg.mg_reader_t = std.mem.zeroes(mg.mg_reader_t);
     var info: c.jof_info_t = s_info;
-    var cfg: c.mg_reader_cfg_t = .{
+    var cfg: mg.mg_reader_cfg_t = .{
         .fb = &s_fb,
         .fb_w = @intCast(k_t_fb_w),
         .fb_h = @intCast(k_t_fb_h),
         .cache = &s_cache,
-        .info = &info,
+        .info = @ptrCast(&info),
         .image_id = k_t_image_id,
     };
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.mg_reader_init(&reader, &cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, mg.mg_reader_init(&reader, &cfg));
     cfg.fb_w = 0;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.mg_reader_init(&reader, &cfg));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_size, mg.mg_reader_init(&reader, &cfg));
     cfg.fb_w = @intCast(k_t_fb_w);
-    cfg.fb_h = @intCast(c.k_mg_statusbar_h);
-    try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.mg_reader_init(&reader, &cfg));
+    cfg.fb_h = @intCast(mg.k_mg_statusbar_h);
+    try std.testing.expectEqual(c.k_ra8_err_invalid_size, mg.mg_reader_init(&reader, &cfg));
     cfg.fb_h = @intCast(k_t_fb_h);
 
     info.width = 0;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.mg_reader_init(&reader, &cfg));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_size, mg.mg_reader_init(&reader, &cfg));
     info = s_info;
     info.height = 0;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.mg_reader_init(&reader, &cfg));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_size, mg.mg_reader_init(&reader, &cfg));
     info = s_info;
     info.tile_w = 0;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.mg_reader_init(&reader, &cfg));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_size, mg.mg_reader_init(&reader, &cfg));
     info = s_info;
     info.tile_h = 0;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.mg_reader_init(&reader, &cfg));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_size, mg.mg_reader_init(&reader, &cfg));
     info = s_info;
-    try std.testing.expectEqual(c.k_ra8_ok, c.mg_reader_init(&reader, &cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, mg.mg_reader_init(&reader, &cfg));
 }
 
 test "ereader_manga: reader rejects a non-gray8 (colour) JOF atlas" {
@@ -457,20 +458,20 @@ test "ereader_manga: reader rejects a non-gray8 (colour) JOF atlas" {
         c.jof_parse(c.jof_memstore_pread, &store3, store3.len, &info3),
     );
     try std.testing.expectEqual(k_t_colour_bpp, info3.bpp);
-    var reader3: c.mg_reader_t = std.mem.zeroes(c.mg_reader_t);
-    const rcfg3: c.mg_reader_cfg_t = .{
+    var reader3: mg.mg_reader_t = std.mem.zeroes(mg.mg_reader_t);
+    const rcfg3: mg.mg_reader_cfg_t = .{
         .fb = &s_fb,
         .fb_w = @intCast(k_t_fb_w),
         .fb_h = @intCast(k_t_fb_h),
         .cache = &s_cache,
-        .info = &info3,
+        .info = @ptrCast(&info3),
         .image_id = k_t_image_id,
     };
-    try std.testing.expectEqual(c.k_ra8_err_not_supported, c.mg_reader_init(&reader3, &rcfg3));
+    try std.testing.expectEqual(c.k_ra8_err_not_supported, mg.mg_reader_init(&reader3, &rcfg3));
 
     try setupReader();
     try std.testing.expectEqual(k_t_gray8_bpp, s_info.bpp);
-    try std.testing.expectEqual(c.k_ra8_ok, c.mg_reader_render(&s_reader));
+    try std.testing.expectEqual(c.k_ra8_ok, mg.mg_reader_render(&s_reader));
 }
 
 test "ereader_manga: sized tile cache stops the pan thrash" {
@@ -512,15 +513,15 @@ test "ereader_manga: pan prefetch warms the next column, resident" {
     defer c.ra8_log_set_byte_sink(null, null);
 
     try setupReader();
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.mg_reader_prefetch(null));
-    try std.testing.expectEqual(c.k_ra8_ok, c.mg_reader_render(&s_reader));
-    try std.testing.expectEqual(c.k_ra8_ok, c.mg_reader_prefetch(&s_reader));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, mg.mg_reader_prefetch(null));
+    try std.testing.expectEqual(c.k_ra8_ok, mg.mg_reader_render(&s_reader));
+    try std.testing.expectEqual(c.k_ra8_ok, mg.mg_reader_prefetch(&s_reader));
 
-    try std.testing.expect(c.mg_reader_tap(&s_reader, 950, 300));
+    try std.testing.expect(mg.mg_reader_tap(&s_reader, 950, 300));
     try std.testing.expectEqual(k_t_pan_step, s_reader.view_x);
-    try std.testing.expectEqual(c.k_ra8_ok, c.mg_reader_render(&s_reader));
+    try std.testing.expectEqual(c.k_ra8_ok, mg.mg_reader_render(&s_reader));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.mg_reader_prefetch(&s_reader));
+    try std.testing.expectEqual(c.k_ra8_ok, mg.mg_reader_prefetch(&s_reader));
 
     var miss_before: u32 = 0;
     var evic_before: u32 = 0;
@@ -540,10 +541,10 @@ test "ereader_manga: pan prefetch warms the next column, resident" {
     try std.testing.expectEqual(miss_before, miss_after);
     try std.testing.expectEqual(evic_before, evic_after);
 
-    try std.testing.expect(c.mg_reader_tap(&s_reader, 500, 500)); // pan down
-    try std.testing.expectEqual(c.k_ra8_ok, c.mg_reader_render(&s_reader));
-    try std.testing.expectEqual(c.k_ra8_ok, c.mg_reader_prefetch(&s_reader));
-    try std.testing.expect(c.mg_reader_tap(&s_reader, 500, 100)); // pan up
-    try std.testing.expectEqual(c.k_ra8_ok, c.mg_reader_render(&s_reader));
-    try std.testing.expectEqual(c.k_ra8_ok, c.mg_reader_prefetch(&s_reader));
+    try std.testing.expect(mg.mg_reader_tap(&s_reader, 500, 500)); // pan down
+    try std.testing.expectEqual(c.k_ra8_ok, mg.mg_reader_render(&s_reader));
+    try std.testing.expectEqual(c.k_ra8_ok, mg.mg_reader_prefetch(&s_reader));
+    try std.testing.expect(mg.mg_reader_tap(&s_reader, 500, 100)); // pan up
+    try std.testing.expectEqual(c.k_ra8_ok, mg.mg_reader_render(&s_reader));
+    try std.testing.expectEqual(c.k_ra8_ok, mg.mg_reader_prefetch(&s_reader));
 }

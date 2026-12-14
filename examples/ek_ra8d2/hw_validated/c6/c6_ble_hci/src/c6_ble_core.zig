@@ -14,12 +14,12 @@ const k_c6_ble_cmd_poll_budget: u16 = 200;
 const k_c6_ble_evt_cap_bytes: usize = 64;
 const k_ra8_ble_addr_bytes: usize = 6;
 
-const k_c6_ble_op_reset: u16 = 0x0C03;
-const k_c6_ble_op_read_bd_addr: u16 = 0x1009;
-const k_c6_ble_op_le_adv_params: u16 = 0x2006;
-const k_c6_ble_op_le_adv_data: u16 = 0x2008;
-const k_c6_ble_op_le_adv_enable: u16 = 0x200A;
-const k_c6_ble_evt_cmd_complete: u8 = 0x0E;
+pub const k_c6_ble_op_reset: u16 = 0x0C03;
+pub const k_c6_ble_op_read_bd_addr: u16 = 0x1009;
+pub const k_c6_ble_op_le_adv_params: u16 = 0x2006;
+pub const k_c6_ble_op_le_adv_data: u16 = 0x2008;
+pub const k_c6_ble_op_le_adv_enable: u16 = 0x200A;
+pub const k_c6_ble_evt_cmd_complete: u8 = 0x0E;
 const k_c6_ble_adv_interval_slot: u16 = 0x00A0;
 const k_c6_ble_cmd_complete_min: usize = 4;
 const k_c6_ble_adv_all_channels: u8 = 0x07;
@@ -253,3 +253,6 @@ pub export fn c6_ble_hci_run(cfg_opt: ?*const C6BleRunCfg, out_opt: ?*C6BleResul
     }
     return out.passed;
 }
+
+pub const c6_ble_result_t = C6BleResult;
+pub const c6_ble_run_cfg_t = C6BleRunCfg;

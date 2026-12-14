@@ -5,6 +5,8 @@
 
 const std = @import("std");
 const c = @import("c");
+const er = @import("er_types");
+const panel_mod = @import("er_panel");
 
 const k_t_panel_w: u16 = 320;
 const k_t_panel_h: u16 = 180;
@@ -124,20 +126,20 @@ fn fbChecksum() u32 {
 
 test "er_panel: init + display_bind_gfx + initial render" {
     resetMock();
-    var panel: c.er_panel_state_t = .{};
+    var panel: er.er_panel_state_t = .{};
     const cfg = makeValidCfg();
 
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.er_panel_init(&panel, &cfg, c.k_er_refresh_fast_clean, k_t_clean_every),
+        panel_mod.er_panel_init(&panel, @ptrCast(&cfg), er.k_er_refresh_fast_clean, k_t_clean_every),
     );
     try std.testing.expect(panel.initialized);
-    try std.testing.expectEqual(c.k_er_refresh_fast_clean, panel.mode);
+    try std.testing.expectEqual(er.k_er_refresh_fast_clean, panel.mode);
 
     const before = fbChecksum();
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.er_panel_render_frame(&panel, c.k_display_event_open, "RA8D2 E-Reader", "Display PAL test"),
+        panel_mod.er_panel_render_frame(&panel, er.k_display_event_open, "RA8D2 E-Reader", "Display PAL test"),
     );
     const after = fbChecksum();
     try std.testing.expect(after != before);
@@ -147,108 +149,108 @@ test "er_panel: init + display_bind_gfx + initial render" {
     try std.testing.expectEqual(k_t_panel_h, s_mock_ctx.last_rect.h);
     try std.testing.expectEqual(@as(u32, 1), panel.frame_count);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.er_panel_deinit(&panel));
+    try std.testing.expectEqual(c.k_ra8_ok, panel_mod.er_panel_deinit(&panel));
     try std.testing.expect(s_mock_ctx.deinit_called);
     try std.testing.expect(!panel.initialized);
 }
 
 test "er_panel: selectable full vs fast refresh mode switching" {
     resetMock();
-    var panel: c.er_panel_state_t = .{};
+    var panel: er.er_panel_state_t = .{};
     const cfg = makeValidCfg();
 
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.er_panel_init(&panel, &cfg, c.k_er_refresh_fast, k_t_clean_every),
+        panel_mod.er_panel_init(&panel, @ptrCast(&cfg), er.k_er_refresh_fast, k_t_clean_every),
     );
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.er_panel_render_frame(&panel, c.k_display_event_turn, "Title", "Fast 1"),
+        panel_mod.er_panel_render_frame(&panel, er.k_display_event_turn, "Title", "Fast 1"),
     );
-    try std.testing.expectEqual(c.k_display_refresh_fast, panel.last_hint);
+    try std.testing.expectEqual(@as(u8, c.k_display_refresh_fast), @backingInt(panel.last_hint));
 
     // Cycle fast -> full: every subsequent turn emits quality (full) refresh.
-    try std.testing.expectEqual(c.k_ra8_ok, c.er_panel_cycle_refresh_mode(&panel));
-    try std.testing.expectEqual(c.k_er_refresh_full, panel.mode);
+    try std.testing.expectEqual(c.k_ra8_ok, panel_mod.er_panel_cycle_refresh_mode(&panel));
+    try std.testing.expectEqual(er.k_er_refresh_full, panel.mode);
     const fast_crc = fbChecksum();
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.er_panel_render_frame(&panel, c.k_display_event_turn, "Title", "Full mode"),
+        panel_mod.er_panel_render_frame(&panel, er.k_display_event_turn, "Title", "Full mode"),
     );
-    try std.testing.expectEqual(c.k_display_refresh_quality, panel.last_hint);
+    try std.testing.expectEqual(@as(u8, c.k_display_refresh_quality), @backingInt(panel.last_hint));
     try std.testing.expect(fbChecksum() != fast_crc);
 
     // Cycle full -> fast+clean: emits clean_every cadence (fast, fast, periodic quality).
-    try std.testing.expectEqual(c.k_ra8_ok, c.er_panel_cycle_refresh_mode(&panel));
-    try std.testing.expectEqual(c.k_er_refresh_fast_clean, panel.mode);
+    try std.testing.expectEqual(c.k_ra8_ok, panel_mod.er_panel_cycle_refresh_mode(&panel));
+    try std.testing.expectEqual(er.k_er_refresh_fast_clean, panel.mode);
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.er_panel_render_frame(&panel, c.k_display_event_turn, "Title", "Turn 1"),
+        panel_mod.er_panel_render_frame(&panel, er.k_display_event_turn, "Title", "Turn 1"),
     );
-    try std.testing.expectEqual(c.k_display_refresh_fast, panel.last_hint);
+    try std.testing.expectEqual(@as(u8, c.k_display_refresh_fast), @backingInt(panel.last_hint));
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.er_panel_render_frame(&panel, c.k_display_event_turn, "Title", "Turn 2"),
+        panel_mod.er_panel_render_frame(&panel, er.k_display_event_turn, "Title", "Turn 2"),
     );
-    try std.testing.expectEqual(c.k_display_refresh_fast, panel.last_hint);
+    try std.testing.expectEqual(@as(u8, c.k_display_refresh_fast), @backingInt(panel.last_hint));
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.er_panel_render_frame(&panel, c.k_display_event_turn, "Title", "Turn 3"),
+        panel_mod.er_panel_render_frame(&panel, er.k_display_event_turn, "Title", "Turn 3"),
     );
-    try std.testing.expectEqual(c.k_display_refresh_quality, panel.last_hint);
+    try std.testing.expectEqual(@as(u8, c.k_display_refresh_quality), @backingInt(panel.last_hint));
 
     // Cycle fast+clean -> fast wraps cleanly back to fast.
-    try std.testing.expectEqual(c.k_ra8_ok, c.er_panel_cycle_refresh_mode(&panel));
-    try std.testing.expectEqual(c.k_er_refresh_fast, panel.mode);
+    try std.testing.expectEqual(c.k_ra8_ok, panel_mod.er_panel_cycle_refresh_mode(&panel));
+    try std.testing.expectEqual(er.k_er_refresh_fast, panel.mode);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.er_panel_deinit(&panel));
+    try std.testing.expectEqual(c.k_ra8_ok, panel_mod.er_panel_deinit(&panel));
 }
 
 test "er_panel: negative error guards and state safety" {
     resetMock();
-    var panel: c.er_panel_state_t = .{};
+    var panel: er.er_panel_state_t = .{};
     const cfg = makeValidCfg();
 
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
-        c.er_panel_init(null, &cfg, c.k_er_refresh_fast, 0),
+        panel_mod.er_panel_init(null, @ptrCast(&cfg), er.k_er_refresh_fast, 0),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
-        c.er_panel_init(&panel, null, c.k_er_refresh_fast, 0),
+        panel_mod.er_panel_init(&panel, null, er.k_er_refresh_fast, 0),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.er_panel_init(&panel, &cfg, c.k_er_refresh_mode_count, 0),
+        panel_mod.er_panel_init(&panel, @ptrCast(&cfg), @as(er.er_refresh_mode_t, @fromBackingInt(@intCast(er.k_er_refresh_mode_count))), 0),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_not_initialized,
-        c.er_panel_set_refresh_mode(&panel, c.k_er_refresh_full, 0),
+        panel_mod.er_panel_set_refresh_mode(&panel, er.k_er_refresh_full, 0),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_not_initialized,
-        c.er_panel_render_frame(&panel, c.k_display_event_turn, "A", "B"),
+        panel_mod.er_panel_render_frame(&panel, er.k_display_event_turn, "A", "B"),
     );
 
     s_mock_ctx.fail_init = true;
     try std.testing.expectEqual(
         c.k_ra8_err_hw_init_failed,
-        c.er_panel_init(&panel, &cfg, c.k_er_refresh_fast, 0),
+        panel_mod.er_panel_init(&panel, @ptrCast(&cfg), er.k_er_refresh_fast, 0),
     );
     try std.testing.expect(!panel.initialized);
     s_mock_ctx.fail_init = false;
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.er_panel_init(&panel, &cfg, c.k_er_refresh_fast, 0));
-    try std.testing.expectEqual(c.k_ra8_err_busy, c.er_panel_init(&panel, &cfg, c.k_er_refresh_full, 0));
+    try std.testing.expectEqual(c.k_ra8_ok, panel_mod.er_panel_init(&panel, @ptrCast(&cfg), er.k_er_refresh_fast, 0));
+    try std.testing.expectEqual(c.k_ra8_err_busy, panel_mod.er_panel_init(&panel, @ptrCast(&cfg), er.k_er_refresh_full, 0));
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.er_panel_set_refresh_mode(&panel, @as(c.er_refresh_mode_t, 99), 0),
+        panel_mod.er_panel_set_refresh_mode(&panel, @as(er.er_refresh_mode_t, @fromBackingInt(99)), 0),
     );
-    try std.testing.expectEqual(c.k_er_refresh_fast, panel.mode);
+    try std.testing.expectEqual(er.k_er_refresh_fast, panel.mode);
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
-        c.er_panel_render_frame(&panel, c.k_display_event_turn, null, "B"),
+        panel_mod.er_panel_render_frame(&panel, er.k_display_event_turn, null, "B"),
     );
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.er_panel_deinit(&panel));
+    try std.testing.expectEqual(c.k_ra8_ok, panel_mod.er_panel_deinit(&panel));
 }
