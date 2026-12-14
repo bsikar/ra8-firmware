@@ -335,9 +335,13 @@ export fn ra8_board_arduino_gpio_write(pin: u16, level: u32) u32 {
     return arduino.write(pin, level);
 }
 
-export fn ra8_board_arduino_gpio_read(pin: u16, out_level: ?*u32) u32 {
+export fn ra8_board_arduino_gpio_read(pin: u16, out_level: ?*u8) u32 {
     const dst = out_level orelse return vocab.Err.invalid_arg;
-    return arduino.read(pin, dst);
+    var level: u32 = 0;
+    const err = arduino.read(pin, &level);
+    if (err != vocab.Err.ok) return err;
+    dst.* = @truncate(level);
+    return vocab.Err.ok;
 }
 
 comptime {
