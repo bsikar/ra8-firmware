@@ -57,7 +57,6 @@ test "vendored stb, miniz, and xz flag sets match cmake/ra8_app/sources.cmake an
     try std.testing.expect(!arm.needsMathLib(&.{"webp"}));
 }
 
-
 test "universal shared_libs include parity matches cmake/ra8_shared_libs.cmake" {
     try std.testing.expect(std.mem.indexOf(u8, cmake_shared_libs, "ra8_shared_lib_sources") != null);
     try std.testing.expect(std.mem.indexOf(u8, cmake_shared_libs, "ra8_shared_lib_includes") != null);

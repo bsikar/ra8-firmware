@@ -281,5 +281,3 @@ fn buildTflmLib(
     });
     return b.addLibrary(.{ .name = "tflm_host", .linkage = .static, .root_module = mod });
 }
-
-

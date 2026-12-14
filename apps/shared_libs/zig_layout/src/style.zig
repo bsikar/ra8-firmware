@@ -584,12 +584,12 @@ fn applyFontSize(st: *ComputedStyle, val: []const u8, parent_px: u16, root_px: u
 }
 
 noinline fn applyDeclaration(st: *ComputedStyle, decl: css.Declaration, parent: *const ComputedStyle, root_px: u16) void {
-    const prop: Prop = @enumFromInt(lookupU8(&stbl.prop_table, decl.name) orelse return);
+    const prop: Prop = @fromBackingInt(@intCast(lookupU8(&stbl.prop_table, decl.name) orelse return));
     const val = decl.value;
 
     switch (prop) {
         .display => if (lookupU8(&stbl.display_table, val)) |d| {
-            st.display = @enumFromInt(d);
+            st.display = @fromBackingInt(@intCast(d));
         },
         .color => {
             if (eqlCI(val, "inherit")) {
@@ -677,7 +677,7 @@ noinline fn applyDeclaration(st: *ComputedStyle, decl: css.Declaration, parent: 
             }
         },
         .white_space => if (lookupU8(&stbl.white_space_table, val)) |ws| {
-            st.white_space = @enumFromInt(ws);
+            st.white_space = @fromBackingInt(@intCast(ws));
         },
         .direction => {
             if (eqlCI(val, "rtl")) {
@@ -726,21 +726,21 @@ noinline fn applyDeclaration(st: *ComputedStyle, decl: css.Declaration, parent: 
         .max_height => setLengthIfValid(&st.max_height, val),
         .list_style_type, .list_style => {
             const list_kws = [_]EntryU8{
-                .{ .k = "none", .v = @intFromEnum(ListStyleType.none) },
-                .{ .k = "decimal", .v = @intFromEnum(ListStyleType.decimal) },
-                .{ .k = "circle", .v = @intFromEnum(ListStyleType.circle) },
-                .{ .k = "square", .v = @intFromEnum(ListStyleType.square) },
-                .{ .k = "disc", .v = @intFromEnum(ListStyleType.disc) },
+                .{ .k = "none", .v = @backingInt(ListStyleType.none) },
+                .{ .k = "decimal", .v = @backingInt(ListStyleType.decimal) },
+                .{ .k = "circle", .v = @backingInt(ListStyleType.circle) },
+                .{ .k = "square", .v = @backingInt(ListStyleType.square) },
+                .{ .k = "disc", .v = @backingInt(ListStyleType.disc) },
             };
             for (list_kws) |lk| {
                 if (css.indexOfIgnoreCase(val, lk.k) != null) {
-                    st.list_style_type = @enumFromInt(lk.v);
+                    st.list_style_type = @fromBackingInt(@intCast(lk.v));
                     break;
                 }
             }
         },
         .vertical_align => if (lookupU8(&stbl.vertical_align_table, val)) |va| {
-            st.vertical_align = @enumFromInt(va);
+            st.vertical_align = @fromBackingInt(@intCast(va));
         },
         .border_collapse => {
             if (eqlCI(val, "collapse")) {
@@ -804,15 +804,15 @@ fn applyBorderShorthand(st: *ComputedStyle, val: []const u8, side: BorderSide) v
 }
 
 fn parseBorderStyle(val: []const u8) ?BorderStyle {
-    return if (lookupU8(&stbl.border_style_table, val)) |v| @enumFromInt(v) else null;
+    return if (lookupU8(&stbl.border_style_table, val)) |v| @fromBackingInt(@intCast(v)) else null;
 }
 
 fn parseTextAlign(val: []const u8) ?TextAlign {
-    return if (lookupU8(&stbl.text_align_table, val)) |v| @enumFromInt(v) else null;
+    return if (lookupU8(&stbl.text_align_table, val)) |v| @fromBackingInt(@intCast(v)) else null;
 }
 
 fn parseBreakValue(val: []const u8) BreakValue {
-    return if (lookupU8(&stbl.break_value_table, val)) |v| @enumFromInt(v) else .auto;
+    return if (lookupU8(&stbl.break_value_table, val)) |v| @fromBackingInt(@intCast(v)) else .auto;
 }
 
 fn parseAttrDimension(raw: []const u8) css.Length {

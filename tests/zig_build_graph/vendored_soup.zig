@@ -286,7 +286,6 @@ pub fn addSuite(
     }
 }
 
-
 pub fn addParityTests(
     b: *std.Build,
     zig_test_step: *std.Build.Step,

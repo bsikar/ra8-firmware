@@ -84,7 +84,7 @@ pub const Tag = enum(u8) {
             name;
         if (local.len == 0) return .unknown;
         for (tag_names, 1..) |tn, idx| {
-            if (xhtmlEqlCI(tn, local)) return @enumFromInt(idx);
+            if (xhtmlEqlCI(tn, local)) return @fromBackingInt(@intCast(idx));
         }
         return .unknown;
     }
