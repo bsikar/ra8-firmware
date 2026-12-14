@@ -7,7 +7,7 @@
 //! made through `RA8_CHECK_NULL_PTR`.
 
 const std = @import("std");
-const implementation = @import("internal/root.zig");
+const implementation = @import("core");
 
 /// Rectangle type of the published ABI (`ra8_ui_rect_t`).
 pub const Rect = implementation.Rect;

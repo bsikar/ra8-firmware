@@ -10,7 +10,9 @@
 //! stays in zoom_render.zig (RA8FW-1260) and the zoom_view_* C ABI seams live
 //! in zoom_abi.zig.
 
+const builtin = @import("builtin");
 const std = @import("std");
+const ra8_core = @import("ra8_core");
 
 /// Viewport fraction retained across a pan step (k_zoom_overlap_div).
 pub const overlap_div: i32 = 8;
@@ -253,29 +255,22 @@ pub const Err = enum(u32) {
     hw_error = 0x204, // k_ra8_err_hw_error: the render pipeline surfaces it (gfx blit/dither).
 };
 
-/// The ra8_log_error macro's backend entry (ra8_log.h): tag + free-form
-/// message. Declared here because the port's include closure does not reach
-/// ra8_log.h's macro surface; the real build links the C core's definition.
-extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) callconv(.c) void;
-
 /// Component tag for the module's log lines (zoom.c s_tag).
 const s_tag: [*:0]const u8 = "zoom";
 
-/// Caller-installed log override, null by default. Installed, the hook
-/// receives every diagnostic line instead of the C core's sink; the
-/// standalone test build installs nothing and the extern stays silent.
 pub const LogFn = *const fn (msg: []const u8) void;
 pub var log_hook: ?LogFn = null;
 
-/// One log line per rejected configuration, the same messages the C module
-/// emits (zoom.c RA8_CHECK_* calls), routed through the C core's
-/// ra8_log_emit_error under the module's tag unless a hook overrides.
-pub fn logErr(comptime msg: [:0]const u8) void {
+pub fn emitLogTag(tag: [*:0]const u8, msg: [*:0]const u8) void {
     if (log_hook) |f| {
-        f(msg);
-    } else {
-        ra8_log_emit_error(s_tag, msg.ptr);
+        f(std.mem.span(msg));
+    } else if (!builtin.is_test) {
+        ra8_core.log.emitError(tag, msg);
     }
+}
+
+pub fn logErr(comptime msg: [:0]const u8) void {
+    emitLogTag(s_tag, msg.ptr);
 }
 
 /// The view's required pointers must all be live (internal_cfg_ptrs_ok).

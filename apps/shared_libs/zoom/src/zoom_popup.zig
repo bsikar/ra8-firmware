@@ -10,6 +10,7 @@
 
 const std = @import("std");
 pub const zoom = @import("zoom.zig");
+const ra8_gfx = @import("ra8_gfx");
 pub const render = @import("zoom_render.zig");
 
 const Err = zoom.Err;
@@ -35,8 +36,18 @@ const glyph_h: i32 = 16;
 const bar_pad_x: i32 = 8;
 const btn_inset: i32 = 4;
 
-extern fn ra8_gfx_rect(x: i32, y: i32, w: i32, h: i32, color: u32, filled: bool) callconv(.c) Err;
-extern fn ra8_gfx_text_out_face(x: i32, y: i32, str: [*:0]const u8, face: u8, fg: u32, bg: u32) callconv(.c) Err;
+pub const RealSeams = struct {
+    pub const ditherGray8ToGray4Tone = render.RealSeams.ditherGray8ToGray4Tone;
+    pub const blitGray4Zoom = render.RealSeams.blitGray4Zoom;
+
+    pub fn gfxRect(x: i32, y: i32, w: i32, h: i32, color: u32, filled: bool) Err {
+        return @enumFromInt(ra8_gfx.abi.ra8_gfx_rect(x, y, w, h, color, filled));
+    }
+
+    pub fn gfxTextOutFace(x: i32, y: i32, str: [*:0]const u8, face: u8, fg: u32, bg: u32) Err {
+        return @enumFromInt(ra8_gfx.abi.ra8_gfx_text_out_face(x, y, str, face, fg, bg));
+    }
+};
 
 /// Discrete tap zones (`zoom_popup_zone_t`).
 pub const PopupZone = enum(u8) {
@@ -307,62 +318,74 @@ pub fn popupStatus(p: ?*const Popup, buf: ?[*]u8, buf_cap: usize) Err {
     return .ok;
 }
 
-fn drawBoundedText(x: i32, y: i32, text: []const u8, max_w: i32, fg: u32, bg: u32) Err {
-    if (max_w < glyph_w or text.len == 0) return .ok;
-    const max_chars: usize = @intCast(@divTrunc(max_w, glyph_w));
-    const n = @min(text.len, @min(max_chars, 47));
-    if (n == 0) return .ok;
-    var tmp: [48]u8 = undefined;
-    @memcpy(tmp[0..n], text[0..n]);
-    tmp[n] = 0;
-    return ra8_gfx_text_out_face(x, y, @ptrCast(&tmp), face_sans, fg, bg);
-}
+pub fn For(comptime Seams: type) type {
+    return struct {
+        pub const open = popupOpen;
+        pub const close = popupClose;
+        pub const zoneHit = popupZoneHit;
+        pub const tap = popupTap;
+        pub const tick = popupTick;
+        pub const present = popupPresent;
+        pub const status = popupStatus;
 
-fn drawChrome(s: *const Popup) Err {
-    const bw: i32 = s.fb_w;
-    const bh: i32 = s.bar_h;
-    var err = ra8_gfx_rect(0, 0, bw, bh, col_bar_bg, true);
-    if (err != .ok) return err;
-    err = ra8_gfx_rect(0, bh - 1, bw, 1, col_bar_fg, true);
-    if (err != .ok) return err;
-    const cw: i32 = @min(@as(i32, s.close_w), bw);
-    if (cw > (2 * btn_inset)) {
-        const bx = btn_inset;
-        const by = btn_inset;
-        const b_w = cw - (2 * btn_inset);
-        const b_h = @max(1, bh - (2 * btn_inset));
-        err = ra8_gfx_rect(bx, by, b_w, b_h, col_btn_bg, true);
-        if (err != .ok) return err;
-        if (bh >= glyph_h + (2 * btn_inset)) {
-            const ty = @divTrunc(bh - glyph_h, 2);
-            err = drawBoundedText(bx + bar_pad_x, ty, "CLOSE", b_w - (2 * bar_pad_x), col_btn_fg, col_btn_bg);
-            if (err != .ok) return err;
+        fn drawBoundedText(x: i32, y: i32, text: []const u8, max_w: i32, fg: u32, bg: u32) Err {
+            if (max_w < glyph_w or text.len == 0) return .ok;
+            const max_chars: usize = @intCast(@divTrunc(max_w, glyph_w));
+            const n = @min(text.len, @min(max_chars, 47));
+            if (n == 0) return .ok;
+            var tmp: [48]u8 = undefined;
+            @memcpy(tmp[0..n], text[0..n]);
+            tmp[n] = 0;
+            return Seams.gfxTextOutFace(x, y, @ptrCast(&tmp), face_sans, fg, bg);
         }
-    }
-    if (bh >= glyph_h) {
-        var status: [48]u8 = undefined;
-        if (popupStatus(s, &status, status.len) == .ok) {
-            const len = std.mem.indexOfScalar(u8, &status, 0) orelse 0;
-            const tx: i32 = cw + bar_pad_x;
-            const ty: i32 = @divTrunc(bh - glyph_h, 2);
-            err = drawBoundedText(tx, ty, status[0..len], bw - tx - bar_pad_x, col_bar_fg, col_bar_bg);
-            if (err != .ok) return err;
-        }
-    }
-    return .ok;
-}
 
-/// Composite chrome bar and zoomed image into the bound `ra8_gfx` framebuffer (`zoom_popup_render`).
-pub fn popupRender(p: ?*Popup) Err {
-    if (p == null) {
-        zoom.logErr("popup must not be nullptr");
-        return .null_ptr;
-    }
-    if (!p.?.active) {
-        zoom.logErr("render on closed popup");
-        return .invalid_state;
-    }
-    const err = render.viewRender(&p.?.view);
-    if (err != .ok) return err;
-    return drawChrome(p.?);
+        fn drawChrome(s: *const Popup) Err {
+            const bw: i32 = s.fb_w;
+            const bh: i32 = s.bar_h;
+            var err = Seams.gfxRect(0, 0, bw, bh, col_bar_bg, true);
+            if (err != .ok) return err;
+            err = Seams.gfxRect(0, bh - 1, bw, 1, col_bar_fg, true);
+            if (err != .ok) return err;
+            const cw: i32 = @min(@as(i32, s.close_w), bw);
+            if (cw > (2 * btn_inset)) {
+                const bx = btn_inset;
+                const by = btn_inset;
+                const b_w = cw - (2 * btn_inset);
+                const b_h = @max(1, bh - (2 * btn_inset));
+                err = Seams.gfxRect(bx, by, b_w, b_h, col_btn_bg, true);
+                if (err != .ok) return err;
+                if (bh >= glyph_h + (2 * btn_inset)) {
+                    const ty = @divTrunc(bh - glyph_h, 2);
+                    err = drawBoundedText(bx + bar_pad_x, ty, "CLOSE", b_w - (2 * bar_pad_x), col_btn_fg, col_btn_bg);
+                    if (err != .ok) return err;
+                }
+            }
+            if (bh >= glyph_h) {
+                var status_buf: [48]u8 = undefined;
+                if (popupStatus(s, &status_buf, status_buf.len) == .ok) {
+                    const len = std.mem.indexOfScalar(u8, &status_buf, 0) orelse 0;
+                    const tx: i32 = cw + bar_pad_x;
+                    const ty: i32 = @divTrunc(bh - glyph_h, 2);
+                    err = drawBoundedText(tx, ty, status_buf[0..len], bw - tx - bar_pad_x, col_bar_fg, col_bar_bg);
+                    if (err != .ok) return err;
+                }
+            }
+            return .ok;
+        }
+
+        /// Composite chrome bar and zoomed image into the bound `ra8_gfx` framebuffer (`zoom_popup_render`).
+        pub fn popupRender(p: ?*Popup) Err {
+            if (p == null) {
+                zoom.logErr("popup must not be nullptr");
+                return .null_ptr;
+            }
+            if (!p.?.active) {
+                zoom.logErr("render on closed popup");
+                return .invalid_state;
+            }
+            const err = render.For(Seams).viewRender(&p.?.view);
+            if (err != .ok) return err;
+            return drawChrome(p.?);
+        }
+    };
 }

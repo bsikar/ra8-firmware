@@ -14,12 +14,15 @@ pub fn build(b: *std.Build) void {
     });
     const optimize = b.standardOptimizeOption(.{});
 
-    _ = b.addModule("ra8_box", .{
-        .root_source_file = b.path("src/ra8_box_abi.zig"),
+    const core_mod = b.addModule("core", .{
+        .root_source_file = b.path("src/internal/root.zig"),
+        .target = target,
+        .optimize = optimize,
     });
 
-    _ = b.addModule("core", .{
-        .root_source_file = b.path("src/internal/root.zig"),
+    _ = b.addModule("ra8_box", .{
+        .root_source_file = b.path("src/ra8_box_abi.zig"),
+        .imports = &.{.{ .name = "core", .module = core_mod }},
     });
 
     const library = b.addLibrary(.{
@@ -29,6 +32,7 @@ pub fn build(b: *std.Build) void {
             .root_source_file = b.path("src/ra8_box_abi.zig"),
             .target = target,
             .optimize = optimize,
+            .imports = &.{.{ .name = "core", .module = core_mod }},
         }),
     });
     // The host C/C++ test executables are linked by the system toolchain, not
@@ -42,15 +46,12 @@ pub fn build(b: *std.Build) void {
     library.installHeadersDirectory(b.path("inc"), "", .{});
     b.installArtifact(library);
 
-    const implementation_module = b.createModule(.{
-        .root_source_file = b.path("src/internal/root.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
+    const implementation_module = core_mod;
     const abi_module = b.createModule(.{
         .root_source_file = b.path("src/ra8_box_abi.zig"),
         .target = target,
         .optimize = optimize,
+        .imports = &.{.{ .name = "core", .module = core_mod }},
     });
 
     const internal_test_module = b.createModule(.{

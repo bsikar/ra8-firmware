@@ -30,16 +30,20 @@ pub fn build(b: *std.Build) void {
     });
     exported_debug.addOptions("build_options", debug_build_options);
 
+    const core_dep = b.dependency("ra8_core", .{ .target = target, .optimize = optimize });
     const gfx_dep = b.dependency("ra8_gfx", .{ .target = target, .optimize = optimize });
     const box_dep = b.dependency("ra8_box", .{ .target = target, .optimize = optimize });
     const ui_dep = b.dependency("ra8_ui", .{ .target = target, .optimize = optimize });
+    const core_mod = core_dep.module("ra8_core");
     const gfx_module = gfx_dep.module("ra8_gfx");
     const box_module = box_dep.module("ra8_box");
     const ui_module = ui_dep.module("ra8_ui");
+    const box_core_mod = box_dep.module("core");
+    const ui_core_mod = ui_dep.module("core");
 
     const exported_widget = b.addModule("ra8_widget", .{
         .root_source_file = b.path("src/ra8_widget_abi.zig"),
-        .imports = &.{.{ .name = "debug", .module = exported_debug }},
+        .imports = &.{ .{ .name = "debug", .module = exported_debug }, .{ .name = "ra8_core", .module = core_mod }, .{ .name = "ra8_box_core", .module = box_core_mod }, .{ .name = "ra8_ui_core", .module = ui_core_mod } },
     });
     const exported_panel_paint = b.addModule("panel_paint", .{
         .root_source_file = b.path("src/panel_paint.zig"),
@@ -81,6 +85,9 @@ pub fn build(b: *std.Build) void {
     // A cortex-m image links with -lgcc -lm; compiler_rt's libm there is
     // soft-float and would shadow newlib's hard-float one (RA8FW-943).
     library.bundle_compiler_rt = library.root_module.resolved_target.?.result.os.tag != .freestanding;
+    library.root_module.addImport("ra8_core", core_mod);
+    library.root_module.addImport("ra8_box_core", box_core_mod);
+    library.root_module.addImport("ra8_ui_core", ui_core_mod);
     if (optimize == .debug) library.root_module.addImport("debug", debug_module);
     library.installHeadersDirectory(b.path("inc"), "", .{});
     b.installArtifact(library);
@@ -117,6 +124,9 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
+    label_module.addImport("ra8_core", core_mod);
+    label_module.addImport("ra8_box_core", box_core_mod);
+    label_module.addImport("ra8_ui_core", ui_core_mod);
     const label_test_module = b.createModule(.{
         .root_source_file = b.path("tests/label_test.zig"),
         .target = target,
@@ -130,6 +140,9 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
+    button_module.addImport("ra8_core", core_mod);
+    button_module.addImport("ra8_box_core", box_core_mod);
+    button_module.addImport("ra8_ui_core", ui_core_mod);
     const button_test_module = b.createModule(.{
         .root_source_file = b.path("tests/button_test.zig"),
         .target = target,
@@ -155,6 +168,9 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
+    host_render_abi_module.addImport("ra8_core", core_mod);
+    host_render_abi_module.addImport("ra8_box_core", box_core_mod);
+    host_render_abi_module.addImport("ra8_ui_core", ui_core_mod);
     host_render_abi_module.addImport("debug", debug_module);
     host_render_test_module.addImport("abi", host_render_abi_module);
     host_render_test_module.addImport("debug", debug_module);
@@ -253,6 +269,9 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
+    toggle_module.addImport("ra8_core", core_mod);
+    toggle_module.addImport("ra8_box_core", box_core_mod);
+    toggle_module.addImport("ra8_ui_core", ui_core_mod);
     const toggle_test_module = b.createModule(.{
         .root_source_file = b.path("tests/toggle_test.zig"),
         .target = target,
@@ -266,6 +285,9 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
+    segmented_module.addImport("ra8_core", core_mod);
+    segmented_module.addImport("ra8_box_core", box_core_mod);
+    segmented_module.addImport("ra8_ui_core", ui_core_mod);
     const segmented_test_module = b.createModule(.{
         .root_source_file = b.path("tests/segmented_test.zig"),
         .target = target,
@@ -279,6 +301,9 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
+    progress_bar_module.addImport("ra8_core", core_mod);
+    progress_bar_module.addImport("ra8_box_core", box_core_mod);
+    progress_bar_module.addImport("ra8_ui_core", ui_core_mod);
     const progress_bar_test_module = b.createModule(.{
         .root_source_file = b.path("tests/progress_bar_test.zig"),
         .target = target,
@@ -292,6 +317,9 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
+    level_bar_module.addImport("ra8_core", core_mod);
+    level_bar_module.addImport("ra8_box_core", box_core_mod);
+    level_bar_module.addImport("ra8_ui_core", ui_core_mod);
     const level_bar_test_module = b.createModule(.{
         .root_source_file = b.path("tests/level_bar_test.zig"),
         .target = target,
@@ -305,6 +333,9 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
+    status_bar_module.addImport("ra8_core", core_mod);
+    status_bar_module.addImport("ra8_box_core", box_core_mod);
+    status_bar_module.addImport("ra8_ui_core", ui_core_mod);
     const status_bar_test_module = b.createModule(.{
         .root_source_file = b.path("tests/status_bar_test.zig"),
         .target = target,
@@ -318,6 +349,9 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
+    toolbar_module.addImport("ra8_core", core_mod);
+    toolbar_module.addImport("ra8_box_core", box_core_mod);
+    toolbar_module.addImport("ra8_ui_core", ui_core_mod);
     const toolbar_test_module = b.createModule(.{
         .root_source_file = b.path("tests/toolbar_test.zig"),
         .target = target,
@@ -331,6 +365,9 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
+    keyboard_module.addImport("ra8_core", core_mod);
+    keyboard_module.addImport("ra8_box_core", box_core_mod);
+    keyboard_module.addImport("ra8_ui_core", ui_core_mod);
     const keyboard_test_module = b.createModule(.{
         .root_source_file = b.path("tests/keyboard_test.zig"),
         .target = target,
@@ -344,6 +381,9 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
+    nav_bar_module.addImport("ra8_core", core_mod);
+    nav_bar_module.addImport("ra8_box_core", box_core_mod);
+    nav_bar_module.addImport("ra8_ui_core", ui_core_mod);
     const nav_bar_test_module = b.createModule(.{
         .root_source_file = b.path("tests/nav_bar_test.zig"),
         .target = target,
@@ -357,6 +397,9 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
+    panel_module.addImport("ra8_core", core_mod);
+    panel_module.addImport("ra8_box_core", box_core_mod);
+    panel_module.addImport("ra8_ui_core", ui_core_mod);
     if (optimize == .debug) panel_module.addImport("debug", debug_module);
     const panel_test_module = b.createModule(.{
         .root_source_file = b.path("tests/panel_test.zig"),
@@ -372,6 +415,9 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
+    reflow_view_module.addImport("ra8_core", core_mod);
+    reflow_view_module.addImport("ra8_box_core", box_core_mod);
+    reflow_view_module.addImport("ra8_ui_core", ui_core_mod);
     const reflow_view_test_module = b.createModule(.{
         .root_source_file = b.path("tests/reflow_view_test.zig"),
         .target = target,
@@ -385,6 +431,9 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
+    pager_module.addImport("ra8_core", core_mod);
+    pager_module.addImport("ra8_box_core", box_core_mod);
+    pager_module.addImport("ra8_ui_core", ui_core_mod);
     const pager_test_module = b.createModule(.{
         .root_source_file = b.path("tests/pager_test.zig"),
         .target = target,
@@ -398,6 +447,9 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
+    core_module.addImport("ra8_core", core_mod);
+    core_module.addImport("ra8_box_core", box_core_mod);
+    core_module.addImport("ra8_ui_core", ui_core_mod);
     const core_test_module = b.createModule(.{
         .root_source_file = b.path("tests/core_test.zig"),
         .target = target,
@@ -412,6 +464,9 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
+    image_module.addImport("ra8_core", core_mod);
+    image_module.addImport("ra8_box_core", box_core_mod);
+    image_module.addImport("ra8_ui_core", ui_core_mod);
     const image_test_module = b.createModule(.{
         .root_source_file = b.path("tests/image_test.zig"),
         .target = target,
@@ -436,6 +491,9 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
+    image_widget_module.addImport("ra8_core", core_mod);
+    image_widget_module.addImport("ra8_box_core", box_core_mod);
+    image_widget_module.addImport("ra8_ui_core", ui_core_mod);
     const image_widget_test_module = b.createModule(.{
         .root_source_file = b.path("tests/image_widget_test.zig"),
         .target = target,
@@ -449,6 +507,9 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
+    book_module.addImport("ra8_core", core_mod);
+    book_module.addImport("ra8_box_core", box_core_mod);
+    book_module.addImport("ra8_ui_core", ui_core_mod);
     const book_test_module = b.createModule(.{
         .root_source_file = b.path("tests/book_test.zig"),
         .target = target,
@@ -458,7 +519,16 @@ pub fn build(b: *std.Build) void {
     const book_tests = b.addTest(.{ .root_module = book_test_module });
 
     const run_host_render_tests = b.addRunArtifact(host_render_tests);
-    const list_module = b.createModule(.{ .root_source_file = b.path("src/widget_list_abi.zig"), .target = target, .optimize = optimize });
+    const list_module = b.createModule(.{
+        .root_source_file = b.path("src/widget_list_abi.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "ra8_core", .module = core_mod },
+            .{ .name = "ra8_box_core", .module = box_core_mod },
+            .{ .name = "ra8_ui_core", .module = ui_core_mod },
+        },
+    });
     const list_test_module = b.createModule(.{ .root_source_file = b.path("tests/list_test.zig"), .target = target, .optimize = optimize });
     list_test_module.addImport("abi", list_module);
     const list_tests = b.addTest(.{ .root_module = list_test_module });
@@ -527,6 +597,9 @@ fn addArmLayoutCheck(b: *std.Build, test_step: *std.Build.Step, arm_gfx_mod: *st
         .abi = .eabihf,
         .cpu_model = .{ .explicit = &std.Target.arm.cpu.cortex_m85 },
     });
+    const arm_core_mod = b.dependency("ra8_core", .{ .target = arm, .optimize = .small }).module("ra8_core");
+    const arm_box_core_mod = b.dependency("ra8_box", .{ .target = arm, .optimize = .small }).module("core");
+    const arm_ui_core_mod = b.dependency("ra8_ui", .{ .target = arm, .optimize = .small }).module("core");
     const arm_library = b.addLibrary(.{
         .name = "ra8_widget_arm_layout",
         .linkage = .static,
@@ -534,6 +607,11 @@ fn addArmLayoutCheck(b: *std.Build, test_step: *std.Build.Step, arm_gfx_mod: *st
             .root_source_file = b.path("src/ra8_widget_abi.zig"),
             .target = arm,
             .optimize = .small,
+            .imports = &.{
+                .{ .name = "ra8_core", .module = arm_core_mod },
+                .{ .name = "ra8_box_core", .module = arm_box_core_mod },
+                .{ .name = "ra8_ui_core", .module = arm_ui_core_mod },
+            },
         }),
     });
     test_step.dependOn(&arm_library.step);

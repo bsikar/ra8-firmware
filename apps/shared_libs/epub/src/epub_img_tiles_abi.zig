@@ -19,16 +19,19 @@
 //! returned codes are identical.
 
 const std = @import("std");
+const ra8_core = @import("ra8_core");
+const ra8_mem = @import("ra8_mem");
+const jof = @import("jof");
 
 // ---- ra8_err_t (libs/ra8_core/inc/ra8_err.h, C23 enum : uint16_t) -----------
-pub const ra8_err_t = u16;
-pub const k_ra8_ok: ra8_err_t = 0;
-pub const k_ra8_err_no_mem: ra8_err_t = 0x102;
-pub const k_ra8_err_invalid_arg: ra8_err_t = 0x103;
-pub const k_ra8_err_invalid_size: ra8_err_t = 0x105;
-pub const k_ra8_err_not_found: ra8_err_t = 0x106;
-pub const k_ra8_err_out_of_range: ra8_err_t = 0x208;
-pub const k_ra8_err_null_ptr: ra8_err_t = 0x504;
+pub const ra8_err_t = ra8_core.err.ra8_err_t;
+pub const k_ra8_ok = ra8_core.err.k_ra8_ok;
+pub const k_ra8_err_no_mem = ra8_core.err.k_ra8_err_no_mem;
+pub const k_ra8_err_invalid_arg = ra8_core.err.k_ra8_err_invalid_arg;
+pub const k_ra8_err_invalid_size = ra8_core.err.k_ra8_err_invalid_size;
+pub const k_ra8_err_not_found = ra8_core.err.k_ra8_err_not_found;
+pub const k_ra8_err_out_of_range = ra8_core.err.k_ra8_err_out_of_range;
+pub const k_ra8_err_null_ptr = ra8_core.err.k_ra8_err_null_ptr;
 
 // ---- epub.h / epub_img_tiles.h sizes ----------------------------------------
 pub const k_epub_max_path_len = 192;
@@ -36,144 +39,20 @@ pub const k_epub_tile_max_sources = 8;
 
 pub const epub_book_t = opaque {};
 
-// ---- jof.h (exact C layout) --------------------------------------------------
-const jof_pread_fn = *const fn (?*anyopaque, u64, ?[*]u8, usize, ?*usize) callconv(.c) ra8_err_t;
+const jof_pread_fn = jof.PreadFn;
+pub const jof_info_t = jof.Info;
 
-/// jof_info_t (jof.h): produced atlas geometry.
-pub const jof_info_t = extern struct {
-    width: u16,
-    height: u16,
-    tile_w: u16,
-    tile_h: u16,
-    tile_cols: u16,
-    tile_rows: u16,
-    bpp: u8,
-    codec: u8,
-    tile_count: u32,
-    index_off: u32,
-    total_size: u32,
-};
-
-// ---- ra8_keycache.h (exact C layout; the tile cache embeds one) --------------
-const ra8_keycache_hash_fn = *const fn (?*const anyopaque, u32, ?*anyopaque) callconv(.c) u32;
-const ra8_keycache_render_fn = *const fn (?*anyopaque, ?*const anyopaque, ?[*]u8, u32, ?*anyopaque) callconv(.c) ra8_err_t;
-
-/// ra8_keycache_evict_t (C23 enum : uint8_t).
-const ra8_keycache_evict_t = u8;
-
-/// ra8_keycache_cell_t: per-cell link metadata.
-pub const ra8_keycache_cell_t = extern struct {
-    prev: i32,
-    next: i32,
-    hash_next: i32,
-    pin_count: u16,
-    seg: u8,
-    valid: u8,
-};
-
-/// ra8_keycache_cfg_t: caller-supplied storage + policy (copied at init).
-const ra8_keycache_cfg_t = extern struct {
-    cell_mem: ?[*]u8,
-    cell_bytes: u32,
-    cell_count: u32,
-    key_mem: ?[*]u8,
-    key_bytes: u32,
-    user_mem: ?[*]u8,
-    user_bytes: u32,
-    meta: ?[*]ra8_keycache_cell_t,
-    buckets: ?[*]i32,
-    bucket_count: u32,
-    render: ?ra8_keycache_render_fn,
-    render_ctx: ?*anyopaque,
-    evict: ra8_keycache_evict_t,
-    protected_pct: u8,
-    hash: ?ra8_keycache_hash_fn,
-    hash_ctx: ?*anyopaque,
-};
-
-/// ra8_keycache_t: the underlying keyed-LRU cache engine.
-const ra8_keycache_t = extern struct {
-    cfg: ra8_keycache_cfg_t,
-    pb_head: i32,
-    pb_tail: i32,
-    pt_head: i32,
-    pt_tail: i32,
-    protected_count: u32,
-    protected_cap: u32,
-    hits: u32,
-    misses: u32,
-    evictions: u32,
-};
-
-// ---- ra8_tile_cache.h (exact C layout) ---------------------------------------
-/// ra8_tile_key_t: padding-free 12 bytes (byte-wise key comparison).
-pub const ra8_tile_key_t = extern struct {
-    image_id: u32,
-    tile_x: u16,
-    tile_y: u16,
-    zoom: u16,
-    reserved: u16,
-};
-
-/// ra8_tile_dims_t: decoded tile dimensions.
-pub const ra8_tile_dims_t = extern struct {
-    w: u16,
-    h: u16,
-};
-
-/// ra8_tile_t: a pinned view of a cached tile.
-pub const ra8_tile_t = extern struct {
-    pixels: ?[*]const u8,
-    width: u16,
-    height: u16,
-};
-
-const ra8_tile_decode_fn = ?*const fn (?*anyopaque, ?*const ra8_tile_key_t, ?[*]u8, u32, ?*u16, ?*u16) callconv(.c) ra8_err_t;
-
-/// ra8_tile_cache_cfg_t: caller-supplied tile-cache storage + decoder.
-pub const ra8_tile_cache_cfg_t = extern struct {
-    cell_mem: ?[*]u8,
-    cell_bytes: u32,
-    cell_count: u32,
-    meta: ?[*]ra8_keycache_cell_t,
-    keys: ?[*]ra8_tile_key_t,
-    dims: ?[*]ra8_tile_dims_t,
-    buckets: ?[*]i32,
-    bucket_count: u32,
-    decode: ra8_tile_decode_fn,
-    decode_ctx: ?*anyopaque,
-};
-
-/// ra8_tile_cache_t: the tile cache the binder owns.
-const ra8_tile_cache_t = extern struct {
-    kc: ra8_keycache_t,
-    decode: ra8_tile_decode_fn,
-    decode_ctx: ?*anyopaque,
-};
-
-/// ra8_tile_pan_dir_t (C23 enum : uint8_t).
+pub const ra8_keycache_cell_t = ra8_mem.keycache.Cell;
+pub const ra8_tile_key_t = ra8_mem.tile_cache.Key;
+pub const ra8_tile_dims_t = ra8_mem.tile_cache.Dims;
+pub const ra8_tile_t = ra8_mem.tile_cache.Tile;
+const ra8_tile_decode_fn = ra8_mem.tile_cache.DecodeFn;
+pub const ra8_tile_cache_cfg_t = ra8_mem.tile_cache.Cfg;
+const ra8_tile_cache_t = ra8_mem.Tiles;
 const ra8_tile_pan_dir_t = u8;
+pub const ra8_tile_rect_t = ra8_mem.tile_cache.Rect;
+const ra8_tile_prefetch_req_t = ra8_mem.tile_cache.PrefetchReq;
 
-/// ra8_tile_rect_t: inclusive tile-column/row viewport bounds.
-pub const ra8_tile_rect_t = extern struct {
-    tx0: u16,
-    ty0: u16,
-    tx1: u16,
-    ty1: u16,
-};
-
-/// ra8_tile_prefetch_req_t: one pan-prefetch request.
-const ra8_tile_prefetch_req_t = extern struct {
-    image_id: u32,
-    view: ra8_tile_rect_t,
-    tile_cols: u16,
-    tile_rows: u16,
-    zoom: u16,
-    max_tiles: u16,
-    dir: ra8_tile_pan_dir_t,
-};
-
-// ---- epub_entry.h (exact C layout) --------------------------------------------
 /// epub_entry_reader_t (epub_entry.h): forward streaming cursor over one
 /// ZIP entry, 8-byte aligned with the reserved tail rounding `done` up.
 const epub_entry_reader_t = extern struct {
@@ -219,8 +98,12 @@ extern fn epub_entry_open(book: ?*epub_book_t, path: ?[*:0]const u8, out_reader:
 extern fn epub_entry_close(reader: ?*epub_entry_reader_t) callconv(.c) ra8_err_t;
 extern fn epub_entry_pread(book: ?*epub_book_t, path: ?[*:0]const u8, offset: u64, buf: ?[*]u8, len: usize, got: ?*usize) callconv(.c) ra8_err_t;
 extern fn epub_get_resource(book: ?*epub_book_t, path: ?[*:0]const u8, out_buf: ?[*]u8, max_len: usize, got_len: ?*usize) callconv(.c) ra8_err_t;
-extern fn jof_parse(pread: jof_pread_fn, pread_ctx: ?*anyopaque, total_size: u64, out_info: ?*jof_info_t) callconv(.c) ra8_err_t;
-extern fn jof_read_tile(pread: jof_pread_fn, pread_ctx: ?*anyopaque, info: ?*const jof_info_t, tile_x: u16, tile_y: u16, scratch: ?[*]u8, scratch_cap: u32, out_px: ?[*]u8, out_cap: u32, out_w: ?*u16, out_h: ?*u16) callconv(.c) ra8_err_t;
+inline fn jof_parse(pread: ?jof_pread_fn, pread_ctx: ?*anyopaque, total_size: u64, out_info: ?*jof_info_t) ra8_err_t {
+    return jof.parse(pread, pread_ctx, total_size, out_info orelse return k_ra8_err_null_ptr);
+}
+inline fn jof_read_tile(pread: ?jof_pread_fn, pread_ctx: ?*anyopaque, info: ?*const jof_info_t, tile_x: u16, tile_y: u16, scratch: ?[*]u8, scratch_cap: u32, out_px: ?[*]u8, out_cap: u32, out_w: ?*u16, out_h: ?*u16) ra8_err_t {
+    return jof.readTile(pread, pread_ctx, info orelse return k_ra8_err_null_ptr, tile_x, tile_y, scratch, scratch_cap, out_px orelse return k_ra8_err_null_ptr, out_cap, out_w orelse return k_ra8_err_null_ptr, out_h orelse return k_ra8_err_null_ptr);
+}
 extern fn ra8_tile_cache_init(tc: ?*ra8_tile_cache_t, cfg: ?*const ra8_tile_cache_cfg_t) callconv(.c) ra8_err_t;
 extern fn ra8_tile_cache_get(tc: ?*ra8_tile_cache_t, key: ?*const ra8_tile_key_t, out_tile: ?*ra8_tile_t) callconv(.c) ra8_err_t;
 extern fn ra8_tile_cache_put(tc: ?*ra8_tile_cache_t, pixels: ?[*]const u8) callconv(.c) ra8_err_t;
@@ -440,7 +323,7 @@ pub export fn epub_tile_binder_prefetch_pan(binder: ?*epub_tile_binder_t, image_
         .tile_rows = info.tile_rows,
         .zoom = 0,
         .max_tiles = max_tiles,
-        .dir = dir,
+        .dir = @enumFromInt(dir),
     };
     return ra8_tile_cache_prefetch_pan(&b.cache, &req, out_warmed);
 }

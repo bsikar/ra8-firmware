@@ -17,8 +17,30 @@ pub fn build(b: *std.Build) void {
     });
     const optimize = b.standardOptimizeOption(.{});
 
+    const core_mod = b.dependency("ra8_core", .{
+        .target = target,
+        .optimize = optimize,
+    }).module("ra8_core");
+    const mem_mod = b.dependency("ra8_mem", .{
+        .target = target,
+        .optimize = optimize,
+    }).module("ra8_mem");
+
     _ = b.addModule("ra8_book", .{
         .root_source_file = b.path("src/book_root.zig"),
+        .imports = &.{
+            .{ .name = "ra8_core", .module = core_mod },
+            .{ .name = "ra8_mem", .module = mem_mod },
+        },
+    });
+
+    _ = b.addModule("book", .{
+        .root_source_file = b.path("src/book_api.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "ra8_core", .module = core_mod },
+        },
     });
 
     const library_module = b.createModule(.{
@@ -26,6 +48,10 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
         .pic = true,
+        .imports = &.{
+            .{ .name = "ra8_core", .module = core_mod },
+            .{ .name = "ra8_mem", .module = mem_mod },
+        },
     });
     const library = b.addLibrary(.{
         .name = "ra8_book",
@@ -41,14 +67,14 @@ pub fn build(b: *std.Build) void {
     b.installArtifact(library);
 
     const test_step = b.step("test", "Run Zig book archive tests");
-    const suites = [_]struct { alias: []const u8, source: []const u8, root: []const u8 }{
-        .{ .alias = "wire", .source = "src/book_stream_wire.zig", .root = "tests/book_stream_wire_test.zig" },
-        .{ .alias = "chunked", .source = "src/book_chunked.zig", .root = "tests/book_chunked_test.zig" },
-        .{ .alias = "validate", .source = "src/book_chunked_validate.zig", .root = "tests/book_chunked_validate_test.zig" },
-        .{ .alias = "stream", .source = "src/book_stream.zig", .root = "tests/book_stream_test.zig" },
-        .{ .alias = "paged", .source = "src/book_paged.zig", .root = "tests/book_paged_test.zig" },
-        .{ .alias = "xhtml", .source = "src/book_xhtml.zig", .root = "tests/book_xhtml_test.zig" },
-        .{ .alias = "book", .source = "src/book.zig", .root = "tests/book_test.zig" },
+    const suites = [_]struct { alias: []const u8, source: []const u8, root: []const u8, needs_deps: bool }{
+        .{ .alias = "wire", .source = "src/book_stream_wire.zig", .root = "tests/book_stream_wire_test.zig", .needs_deps = false },
+        .{ .alias = "chunked", .source = "src/book_chunked.zig", .root = "tests/book_chunked_test.zig", .needs_deps = false },
+        .{ .alias = "validate", .source = "src/book_chunked_validate.zig", .root = "tests/book_chunked_validate_test.zig", .needs_deps = false },
+        .{ .alias = "stream", .source = "src/book_stream.zig", .root = "tests/book_stream_test.zig", .needs_deps = false },
+        .{ .alias = "paged", .source = "src/book_paged.zig", .root = "tests/book_paged_test.zig", .needs_deps = true },
+        .{ .alias = "xhtml", .source = "src/book_xhtml.zig", .root = "tests/book_xhtml_test.zig", .needs_deps = false },
+        .{ .alias = "book", .source = "src/book.zig", .root = "tests/book_test.zig", .needs_deps = false },
     };
     for (suites) |suite| {
         const sut = b.createModule(.{
@@ -56,6 +82,10 @@ pub fn build(b: *std.Build) void {
             .target = target,
             .optimize = optimize,
         });
+        if (suite.needs_deps) {
+            sut.addImport("ra8_core", core_mod);
+            sut.addImport("ra8_mem", mem_mod);
+        }
         const mod = b.createModule(.{
             .root_source_file = b.path(suite.root),
             .target = target,

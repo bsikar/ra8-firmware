@@ -17,10 +17,34 @@ pub fn build(b: *std.Build) void {
     });
     const optimize = b.standardOptimizeOption(.{});
 
+    const core_dep = b.dependency("ra8_core", .{ .target = target, .optimize = optimize });
+    const core_mod = core_dep.module("ra8_core");
+    const ui_core_mod = b.dependency("ra8_ui", .{ .target = target, .optimize = optimize }).module("core");
+
+    const core_kbd_mod = b.addModule("core", .{
+        .root_source_file = b.path("src/ra8_keyboard_core.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "ra8_core", .module = core_mod },
+            .{ .name = "ra8_ui_core", .module = ui_core_mod },
+        },
+    });
+    _ = b.addModule("ra8_keyboard", .{
+        .root_source_file = b.path("src/ra8_keyboard_core.zig"),
+        .imports = &.{
+            .{ .name = "ra8_core", .module = core_mod },
+            .{ .name = "ra8_ui_core", .module = ui_core_mod },
+        },
+    });
+
     const library_module = b.createModule(.{
         .root_source_file = b.path("src/ra8_keyboard_abi.zig"),
         .target = target,
         .optimize = optimize,
+        .imports = &.{
+            .{ .name = "core", .module = core_kbd_mod },
+        },
     });
 
     const library = b.addLibrary(.{
@@ -40,11 +64,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    const abi_module = b.createModule(.{
-        .root_source_file = b.path("src/ra8_keyboard_abi.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
+    const abi_module = core_kbd_mod;
 
     const internal_test_module = b.createModule(.{
         .root_source_file = b.path("tests/internal_test.zig"),
@@ -60,6 +80,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     abi_test_module.addImport("abi", abi_module);
+    abi_test_module.addImport("abi_symbols", library_module);
     const abi_tests = b.addTest(.{ .root_module = abi_test_module });
 
     const run_internal_tests = b.addRunArtifact(internal_tests);

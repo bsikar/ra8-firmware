@@ -15,14 +15,25 @@ pub fn build(b: *std.Build) void {
     });
     const optimize = b.standardOptimizeOption(.{});
 
-    const core_lib = b.dependency("ra8_core", .{
+    const core_dep = b.dependency("ra8_core", .{
         .target = target,
         .optimize = optimize,
-    }).artifact("ra8_core");
-    const imgdec_lib = b.dependency("ra8_imgdec", .{
+    });
+    const core_lib = core_dep.artifact("ra8_core");
+    const core_mod = core_dep.module("ra8_core");
+    const imgdec_dep = b.dependency("ra8_imgdec", .{
         .target = target,
         .optimize = optimize,
-    }).artifact("ra8_imgdec");
+    });
+    const imgdec_lib = imgdec_dep.artifact("ra8_imgdec");
+    const imgdec_mod = imgdec_dep.module("ra8_imgdec");
+
+    const unarch_mod = b.addModule("unarch", .{
+        .root_source_file = b.path("src/unarch.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    unarch_mod.addImport("ra8_core", core_mod);
     const mem_lib = b.dependency("ra8_mem", .{
         .target = target,
         .optimize = optimize,
@@ -58,6 +69,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
         .pic = true,
     });
+    tar_module.addImport("ra8_core", core_mod);
     const tar = b.addLibrary(.{
         .name = "unarch_tar",
         .linkage = .static,
@@ -79,6 +91,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
         .pic = true,
     });
+    gzip_module.addImport("ra8_core", core_mod);
     const gzip = b.addLibrary(.{
         .name = "unarch_gzip",
         .linkage = .static,
@@ -108,19 +121,9 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
+    tar_test_module.addImport("ra8_core", core_mod);
     const tar_test = b.addTest(.{ .root_module = tar_test_module });
 
-    const tar_stub_module = b.createModule(.{
-        .root_source_file = b.path("src/unarch_tar_teststub.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    const tar_stub = b.addLibrary(.{
-        .name = "unarch_tar_teststub",
-        .linkage = .static,
-        .root_module = tar_stub_module,
-    });
-    tar_test.root_module.linkLibrary(tar_stub);
 
     const run_tar_test = b.addRunArtifact(tar_test);
     const gzip_test_module_sut = b.createModule(.{
@@ -128,6 +131,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
+    gzip_test_module_sut.addImport("ra8_core", core_mod);
     const gzip_test_module = b.createModule(.{
         .root_source_file = b.path("tests/unarch_gzip_abi_test.zig"),
         .target = target,
@@ -140,17 +144,6 @@ pub fn build(b: *std.Build) void {
         gzip_test.root_module.link_libc = true;
     }
 
-    const gzip_stub_module = b.createModule(.{
-        .root_source_file = b.path("src/unarch_gzip_teststub.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    const gzip_stub = b.addLibrary(.{
-        .name = "unarch_gzip_teststub",
-        .linkage = .static,
-        .root_module = gzip_stub_module,
-    });
-    gzip_test.root_module.linkLibrary(gzip_stub);
 
     const run_gzip_test = b.addRunArtifact(gzip_test);
 
@@ -165,6 +158,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
         .pic = true,
     });
+    xz_module.addImport("ra8_core", core_mod);
     const xz = b.addLibrary(.{
         .name = "unarch_xz",
         .linkage = .static,
@@ -223,6 +217,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
+    xz_test_module_sut.addImport("ra8_core", core_mod);
     const xz_test_module = b.createModule(.{
         .root_source_file = b.path("tests/unarch_xz_abi_test.zig"),
         .target = target,
@@ -238,6 +233,8 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
+    pool_module.addImport("ra8_core", core_mod);
+    pool_module.addImport("ra8_imgdec", imgdec_mod);
     const pool = b.addLibrary(.{
         .name = "unarch_xz_pool",
         .linkage = .static,
@@ -265,17 +262,6 @@ pub fn build(b: *std.Build) void {
     xz_test.root_module.addIncludePath(b.path("tests/inc"));
     xz_test.root_module.link_libc = true;
 
-    const xz_stub_module = b.createModule(.{
-        .root_source_file = b.path("src/unarch_xz_teststub.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    const xz_stub = b.addLibrary(.{
-        .name = "unarch_xz_teststub",
-        .linkage = .static,
-        .root_module = xz_stub_module,
-    });
-    xz_test.root_module.linkLibrary(xz_stub);
 
     const run_xz_test = b.addRunArtifact(xz_test);
 

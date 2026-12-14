@@ -70,6 +70,10 @@ pub fn build(b: *std.Build) void {
         b.installArtifact(miniz_host_lib);
     }
 
+    _ = b.addModule("compress", .{
+        .root_source_file = b.path("src/compress.zig"),
+    });
+
     const library_module = b.createModule(.{
         .root_source_file = b.path("src/ra8_compress_abi.zig"),
         .target = target,

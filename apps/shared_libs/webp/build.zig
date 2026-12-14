@@ -84,15 +84,26 @@ pub fn build(b: *std.Build) void {
     });
     const optimize = b.standardOptimizeOption(.{});
 
-    const imgdec_lib = b.dependency("ra8_imgdec", .{
+    const imgdec_dep = b.dependency("ra8_imgdec", .{
         .target = target,
         .optimize = optimize,
-    }).artifact("ra8_imgdec");
+    });
+    const imgdec_lib = imgdec_dep.artifact("ra8_imgdec");
+    const imgdec_mod = imgdec_dep.module("ra8_imgdec");
     const core_artifact = if (target.result.os.tag == .freestanding) "ra8_core" else "ra8_core_zig";
-    const core_lib = b.dependency("ra8_core", .{
+    const core_dep = b.dependency("ra8_core", .{
         .target = target,
         .optimize = optimize,
-    }).artifact(core_artifact);
+    });
+    const core_lib = core_dep.artifact(core_artifact);
+    const core_mod = core_dep.module("ra8_core");
+
+    const webp_mod = b.addModule("webp", .{
+        .root_source_file = b.path("src/webp.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    webp_mod.addImport("ra8_imgdec", imgdec_mod);
     const arch_lib = b.dependency("ra8_arch", .{
         .target = target,
         .optimize = optimize,
@@ -108,6 +119,8 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
         .pic = true,
     });
+    library_module.addImport("ra8_core", core_mod);
+    library_module.addImport("ra8_imgdec", imgdec_mod);
     const library = b.addLibrary(.{
         .name = "webp",
         .linkage = .static,
@@ -156,6 +169,8 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
+    sut_module.addImport("ra8_core", core_mod);
+    sut_module.addImport("ra8_imgdec", imgdec_mod);
     const test_module = b.createModule(.{
         .root_source_file = b.path("tests/ra8_webp_abi_test.zig"),
         .target = target,

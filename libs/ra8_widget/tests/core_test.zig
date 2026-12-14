@@ -25,10 +25,6 @@ export fn ra8_log_emit_error(_: [*:0]const u8, message: [*:0]const u8) void {
     last_log = message;
 }
 
-export fn ra8_ui_rect_contains(r: *const abi.Rect, px: i32, py: i32) callconv(.c) bool {
-    return px >= r.x and px < r.x + r.w and py >= r.y and py < r.y + r.h;
-}
-
 var init_calls: u32 = 0;
 var layout_calls: u32 = 0;
 var layout_root: i16 = -1;
@@ -37,38 +33,43 @@ var init_fails: bool = false;
 var layout_fails: bool = false;
 var add_fails_at: ?u16 = null;
 
-export fn ra8_box_tree_init(tree: *abi.BoxTree, storage: [*]abi.Box, cap: u16) callconv(.c) u16 {
-    init_calls += 1;
-    if (init_fails) return abi.err.invalid_arg;
-    tree.* = .{ .nodes = storage, .cap = cap, .count = 0 };
-    return abi.err.ok;
-}
-
-export fn ra8_box_add(tree: *abi.BoxTree, parent: i16, node: *const abi.Box) callconv(.c) i16 {
-    if (add_fails_at) |n| {
-        if (tree.count == n) return -1;
+const TestSeams = struct {
+    pub fn rectContains(r: *const abi.Rect, px: i32, py: i32) bool {
+        return px >= r.x and px < r.x + r.w and py >= r.y and py < r.y + r.h;
     }
-    if (tree.count >= tree.cap) return -1;
-    const idx = tree.count;
-    tree.nodes.?[idx] = node.*;
-    tree.nodes.?[idx].first_child = parent;
-    tree.count += 1;
-    return @intCast(idx);
-}
 
-export fn ra8_box_layout(tree: *abi.BoxTree, root: i16, frame: *const abi.Rect) callconv(.c) u16 {
-    layout_calls += 1;
-    layout_root = root;
-    layout_frame = frame.*;
-    if (layout_fails) return abi.err.invalid_arg;
-    // Recognisable output: node i lands at x = 1000 + i so a copy-back that
-    // takes the wrong node is visible in the assertion.
-    var i: u16 = 0;
-    while (i < tree.count) : (i += 1) {
-        tree.nodes.?[i].rect = .{ .x = 1000 + @as(i32, i), .y = 7, .w = 20, .h = 30 };
+    pub fn boxTreeInit(tree: *abi.BoxTree, storage: [*]abi.Box, cap: u16) u16 {
+        init_calls += 1;
+        if (init_fails) return abi.err.invalid_arg;
+        tree.* = .{ .nodes = storage, .cap = cap, .count = 0 };
+        return abi.err.ok;
     }
-    return abi.err.ok;
-}
+
+    pub fn boxAdd(tree: *abi.BoxTree, parent: i16, node: *const abi.Box) i16 {
+        if (add_fails_at) |n| {
+            if (tree.count == n) return -1;
+        }
+        if (tree.count >= tree.cap) return -1;
+        const idx = tree.count;
+        tree.nodes.?[idx] = node.*;
+        tree.nodes.?[idx].first_child = parent;
+        tree.count += 1;
+        return @intCast(idx);
+    }
+
+    pub fn boxLayout(tree: *abi.BoxTree, root: i16, frame: *const abi.Rect) u16 {
+        layout_calls += 1;
+        layout_root = root;
+        layout_frame = frame.*;
+        if (layout_fails) return abi.err.invalid_arg;
+        var i: u16 = 0;
+        while (i < tree.count) : (i += 1) {
+            tree.nodes.?[i].rect = .{ .x = 1000 + @as(i32, i), .y = 7, .w = 20, .h = 30 };
+        }
+        return abi.err.ok;
+    }
+};
+const core_impl = abi.For(TestSeams);
 
 fn resetSubstitutes() void {
     last_log = null;
@@ -275,15 +276,15 @@ test "layout_stack refuses a null widget array, frame or scratch" {
 
     try std.testing.expectEqual(
         abi.err.null_ptr,
-        abi.ra8_widget_layout_stack(null, 1, &frame, .col, 0, 0, &scratch, 4),
+        core_impl.ra8_widget_layout_stack(null, 1, &frame, .col, 0, 0, &scratch, 4),
     );
     try std.testing.expectEqual(
         abi.err.null_ptr,
-        abi.ra8_widget_layout_stack(&ws, 1, null, .col, 0, 0, &scratch, 4),
+        core_impl.ra8_widget_layout_stack(&ws, 1, null, .col, 0, 0, &scratch, 4),
     );
     try std.testing.expectEqual(
         abi.err.null_ptr,
-        abi.ra8_widget_layout_stack(&ws, 1, &frame, .col, 0, 0, null, 4),
+        core_impl.ra8_widget_layout_stack(&ws, 1, &frame, .col, 0, 0, null, 4),
     );
     try std.testing.expectEqual(0, init_calls);
 }
@@ -296,7 +297,7 @@ test "layout_stack copies each visible widget's rect back in add order" {
 
     try std.testing.expectEqual(
         abi.err.ok,
-        abi.ra8_widget_layout_stack(&ws, 3, &frame, .col, 4, 2, &scratch, 8),
+        core_impl.ra8_widget_layout_stack(&ws, 3, &frame, .col, 4, 2, &scratch, 8),
     );
     // Node 0 is the container, so the children are nodes 1, 2, 3.
     try std.testing.expectEqual(1001, ws[0].rect.x);
@@ -317,7 +318,7 @@ test "an invisible widget gets no leaf and keeps its own rect" {
 
     try std.testing.expectEqual(
         abi.err.ok,
-        abi.ra8_widget_layout_stack(&ws, 3, &frame, .col, 0, 0, &scratch, 8),
+        core_impl.ra8_widget_layout_stack(&ws, 3, &frame, .col, 0, 0, &scratch, 8),
     );
     try std.testing.expectEqual(1001, ws[0].rect.x);
     try std.testing.expectEqual(-1, ws[1].rect.x);
@@ -330,14 +331,14 @@ test "the container carries the axis, gap and padding it was given" {
     var scratch: [4]abi.Box = @splat(.{});
     const frame: abi.Rect = .{ .x = 0, .y = 0, .w = 100, .h = 100 };
 
-    _ = abi.ra8_widget_layout_stack(&ws, 1, &frame, .row, 6, 3, &scratch, 4);
+    _ = core_impl.ra8_widget_layout_stack(&ws, 1, &frame, .row, 6, 3, &scratch, 4);
     try std.testing.expectEqual(abi.box.stack_h, scratch[0].kind);
     try std.testing.expectEqual(6, scratch[0].gap);
     try std.testing.expectEqual(3, scratch[0].pad);
     try std.testing.expectEqual(1, scratch[0].flex);
     try std.testing.expectEqual(abi.box.none, scratch[0].tag);
 
-    _ = abi.ra8_widget_layout_stack(&ws, 1, &frame, .col, 0, 0, &scratch, 4);
+    _ = core_impl.ra8_widget_layout_stack(&ws, 1, &frame, .col, 0, 0, &scratch, 4);
     try std.testing.expectEqual(abi.box.stack_v, scratch[0].kind);
 }
 
@@ -349,7 +350,7 @@ test "a leaf carries the widget's fixed extent, flex weight and action id" {
     var scratch: [4]abi.Box = @splat(.{});
     const frame: abi.Rect = .{ .x = 0, .y = 0, .w = 100, .h = 100 };
 
-    _ = abi.ra8_widget_layout_stack(&ws, 1, &frame, .col, 0, 0, &scratch, 4);
+    _ = core_impl.ra8_widget_layout_stack(&ws, 1, &frame, .col, 0, 0, &scratch, 4);
     try std.testing.expectEqual(abi.box.leaf, scratch[1].kind);
     try std.testing.expectEqual(24, scratch[1].fixed);
     try std.testing.expectEqual(5, scratch[1].flex);
@@ -365,7 +366,7 @@ test "a widget pinning no extent is measured against the frame's content box" {
     var scratch: [4]abi.Box = @splat(.{});
     const frame: abi.Rect = .{ .x = 0, .y = 0, .w = 100, .h = 60 };
 
-    _ = abi.ra8_widget_layout_stack(&ws, 1, &frame, .col, 0, 5, &scratch, 4);
+    _ = core_impl.ra8_widget_layout_stack(&ws, 1, &frame, .col, 0, 5, &scratch, 4);
     try std.testing.expectEqual(1, measure_calls);
     // The content box is the frame inset by the padding on both sides.
     try std.testing.expectEqual(90, measure_avail_w);
@@ -382,7 +383,7 @@ test "a widget that already pins an extent is not measured" {
     var scratch: [4]abi.Box = @splat(.{});
     const frame: abi.Rect = .{ .x = 0, .y = 0, .w = 100, .h = 100 };
 
-    _ = abi.ra8_widget_layout_stack(&ws, 1, &frame, .col, 0, 0, &scratch, 4);
+    _ = core_impl.ra8_widget_layout_stack(&ws, 1, &frame, .col, 0, 0, &scratch, 4);
     try std.testing.expectEqual(0, measure_calls);
     try std.testing.expectEqual(12, scratch[1].fixed);
 }
@@ -395,7 +396,7 @@ test "padding wider than the frame offers a content box of zero, not a negative 
     var scratch: [4]abi.Box = @splat(.{});
     const frame: abi.Rect = .{ .x = 0, .y = 0, .w = 10, .h = 10 };
 
-    _ = abi.ra8_widget_layout_stack(&ws, 1, &frame, .col, 0, 40, &scratch, 4);
+    _ = core_impl.ra8_widget_layout_stack(&ws, 1, &frame, .col, 0, 40, &scratch, 4);
     try std.testing.expectEqual(0, measure_avail_w);
     try std.testing.expectEqual(0, measure_avail_h);
 }
@@ -408,7 +409,7 @@ test "a scratch too small for the container plus its leaves is refused early" {
 
     try std.testing.expectEqual(
         abi.err.invalid_arg,
-        abi.ra8_widget_layout_stack(&ws, 3, &frame, .col, 0, 0, &scratch, 3),
+        core_impl.ra8_widget_layout_stack(&ws, 3, &frame, .col, 0, 0, &scratch, 3),
     );
     try std.testing.expectEqual(0, init_calls);
     try std.testing.expectEqual(0, layout_calls);
@@ -423,7 +424,7 @@ test "three widgets with one hidden fit a scratch sized for two plus the contain
 
     try std.testing.expectEqual(
         abi.err.ok,
-        abi.ra8_widget_layout_stack(&ws, 3, &frame, .col, 0, 0, &scratch, 3),
+        core_impl.ra8_widget_layout_stack(&ws, 3, &frame, .col, 0, 0, &scratch, 3),
     );
 }
 
@@ -436,7 +437,7 @@ test "a failure inside the box tree is forwarded, not swallowed" {
     init_fails = true;
     try std.testing.expectEqual(
         abi.err.invalid_arg,
-        abi.ra8_widget_layout_stack(&ws, 1, &frame, .col, 0, 0, &scratch, 4),
+        core_impl.ra8_widget_layout_stack(&ws, 1, &frame, .col, 0, 0, &scratch, 4),
     );
     try std.testing.expectEqual(0, layout_calls);
 
@@ -444,7 +445,7 @@ test "a failure inside the box tree is forwarded, not swallowed" {
     layout_fails = true;
     try std.testing.expectEqual(
         abi.err.invalid_arg,
-        abi.ra8_widget_layout_stack(&ws, 1, &frame, .col, 0, 0, &scratch, 4),
+        core_impl.ra8_widget_layout_stack(&ws, 1, &frame, .col, 0, 0, &scratch, 4),
     );
 }
 
@@ -457,7 +458,7 @@ test "a refused container add stops the layout" {
     add_fails_at = 0;
     try std.testing.expectEqual(
         abi.err.invalid_arg,
-        abi.ra8_widget_layout_stack(&ws, 1, &frame, .col, 0, 0, &scratch, 4),
+        core_impl.ra8_widget_layout_stack(&ws, 1, &frame, .col, 0, 0, &scratch, 4),
     );
     try std.testing.expectEqual(0, layout_calls);
 }
@@ -471,7 +472,7 @@ test "a refused leaf add stops the layout" {
     add_fails_at = 2;
     try std.testing.expectEqual(
         abi.err.invalid_arg,
-        abi.ra8_widget_layout_stack(&ws, 2, &frame, .col, 0, 0, &scratch, 4),
+        core_impl.ra8_widget_layout_stack(&ws, 2, &frame, .col, 0, 0, &scratch, 4),
     );
     try std.testing.expectEqual(0, layout_calls);
 }
@@ -484,7 +485,7 @@ test "a stack of no widgets still lays its container out" {
 
     try std.testing.expectEqual(
         abi.err.ok,
-        abi.ra8_widget_layout_stack(&ws, 0, &frame, .col, 0, 0, &scratch, 2),
+        core_impl.ra8_widget_layout_stack(&ws, 0, &frame, .col, 0, 0, &scratch, 2),
     );
     try std.testing.expectEqual(1, layout_calls);
 }
@@ -509,11 +510,11 @@ test "dispatch refuses a null event or a null out flag" {
 
     try std.testing.expectEqual(
         abi.err.null_ptr,
-        abi.ra8_widget_dispatch(&ws, 1, null, &handled),
+        core_impl.ra8_widget_dispatch(&ws, 1, null, &handled),
     );
     try std.testing.expectEqual(
         abi.err.null_ptr,
-        abi.ra8_widget_dispatch(&ws, 1, &ev, null),
+        core_impl.ra8_widget_dispatch(&ws, 1, &ev, null),
     );
 }
 
@@ -524,11 +525,11 @@ test "dispatch refuses a null array only when it is asked to walk one" {
 
     try std.testing.expectEqual(
         abi.err.null_ptr,
-        abi.ra8_widget_dispatch(null, 3, &ev, &handled),
+        core_impl.ra8_widget_dispatch(null, 3, &ev, &handled),
     );
     try std.testing.expectEqual(
         abi.err.ok,
-        abi.ra8_widget_dispatch(null, 0, &ev, &handled),
+        core_impl.ra8_widget_dispatch(null, 0, &ev, &handled),
     );
     try std.testing.expect(!handled);
 }
@@ -542,7 +543,7 @@ test "a touch is offered only to the widget it lands inside" {
 
     var handled = false;
     const ev = touchAt(22, 3);
-    try std.testing.expectEqual(abi.err.ok, abi.ra8_widget_dispatch(&ws, 2, &ev, &handled));
+    try std.testing.expectEqual(abi.err.ok, core_impl.ra8_widget_dispatch(&ws, 2, &ev, &handled));
     try std.testing.expect(handled);
     try std.testing.expectEqual(1, inputs);
 }
@@ -556,7 +557,7 @@ test "a touch inside a widget that declines it stops there" {
 
     var handled = true;
     const ev = touchAt(5, 5);
-    try std.testing.expectEqual(abi.err.ok, abi.ra8_widget_dispatch(&ws, 2, &ev, &handled));
+    try std.testing.expectEqual(abi.err.ok, core_impl.ra8_widget_dispatch(&ws, 2, &ev, &handled));
     try std.testing.expect(!handled);
     // The second overlapping widget is never offered the touch.
     try std.testing.expectEqual(1, inputs);
@@ -569,7 +570,7 @@ test "a touch outside every widget is handled by nobody" {
 
     var handled = true;
     const ev = touchAt(50, 50);
-    try std.testing.expectEqual(abi.err.ok, abi.ra8_widget_dispatch(&ws, 1, &ev, &handled));
+    try std.testing.expectEqual(abi.err.ok, core_impl.ra8_widget_dispatch(&ws, 1, &ev, &handled));
     try std.testing.expect(!handled);
     try std.testing.expectEqual(0, inputs);
 }
@@ -585,13 +586,13 @@ test "a button press is offered to each visible widget until one consumes it" {
 
     var handled = true;
     const ev = buttonPress(9);
-    try std.testing.expectEqual(abi.err.ok, abi.ra8_widget_dispatch(&ws, 3, &ev, &handled));
+    try std.testing.expectEqual(abi.err.ok, core_impl.ra8_widget_dispatch(&ws, 3, &ev, &handled));
     try std.testing.expect(!handled);
     try std.testing.expectEqual(3, inputs);
 
     reset();
     consume = true;
-    try std.testing.expectEqual(abi.err.ok, abi.ra8_widget_dispatch(&ws, 3, &ev, &handled));
+    try std.testing.expectEqual(abi.err.ok, core_impl.ra8_widget_dispatch(&ws, 3, &ev, &handled));
     try std.testing.expect(handled);
     try std.testing.expectEqual(1, inputs);
 }
@@ -604,7 +605,7 @@ test "a button press ignores where the widget is drawn" {
 
     var handled = false;
     const ev = buttonPress(3);
-    try std.testing.expectEqual(abi.err.ok, abi.ra8_widget_dispatch(&ws, 1, &ev, &handled));
+    try std.testing.expectEqual(abi.err.ok, core_impl.ra8_widget_dispatch(&ws, 1, &ev, &handled));
     try std.testing.expect(handled);
 }
 
@@ -621,7 +622,7 @@ test "hidden widgets and widgets with no input callback are skipped" {
 
     var handled = true;
     const ev = buttonPress(1);
-    try std.testing.expectEqual(abi.err.ok, abi.ra8_widget_dispatch(&ws, 4, &ev, &handled));
+    try std.testing.expectEqual(abi.err.ok, core_impl.ra8_widget_dispatch(&ws, 4, &ev, &handled));
     try std.testing.expect(!handled);
     try std.testing.expectEqual(0, inputs);
 }

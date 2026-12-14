@@ -59,11 +59,24 @@ pub fn build(b: *std.Build) void {
     else
         null;
 
+    const core_mod = b.dependency("ra8_core", .{ .target = target, .optimize = optimize }).module("ra8_core");
+    const mem_mod = b.dependency("ra8_mem", .{ .target = target, .optimize = optimize }).module("ra8_mem");
+    const imgdec_mod = b.dependency("ra8_imgdec", .{ .target = target, .optimize = optimize }).module("ra8_imgdec");
+    const unarch_mod = unarch_dep.module("unarch");
+    const jof_mod = b.dependency("jof", .{ .target = target, .optimize = optimize }).module("jof");
+
     const types_mod = b.createModule(.{
         .root_source_file = b.path("src/comic_types.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,
+        .imports = &.{
+            .{ .name = "ra8_core", .module = core_mod },
+            .{ .name = "ra8_mem", .module = mem_mod },
+            .{ .name = "ra8_imgdec", .module = imgdec_mod },
+            .{ .name = "unarch", .module = unarch_mod },
+            .{ .name = "jof", .module = jof_mod },
+        },
     });
 
     const library_module = b.createModule(.{

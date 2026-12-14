@@ -23,6 +23,9 @@ pub const Caps = abi.Caps;
 pub const Req = abi.Req;
 pub const Image = abi.Image;
 pub const Geom = abi.Geom;
+pub const Iface = abi.Iface;
+pub const CapsFn = abi.CapsFn;
+pub const DecodeFn = abi.DecodeFn;
 pub const Handle = abi.Handle;
 pub const Name = abi.Name;
 pub const Scratch = abi.Scratch;
@@ -83,3 +86,14 @@ pub const arena_hooks = struct {
         ra8_img_arena_unbind();
     }
 };
+
+pub fn dimsCode(bytes: ?[*]const u8, byte_count: u32, out: ?*Geom) u16 {
+    const slot = out orelse return Err.null_ptr;
+    slot.* = .{};
+    const raw = bytes orelse return Err.null_ptr;
+    slot.* = dims.dims(raw[0..byte_count]) catch |fault| {
+        slot.* = .{};
+        return vocab.faultCode(fault);
+    };
+    return Err.ok;
+}

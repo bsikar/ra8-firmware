@@ -10,6 +10,7 @@
 //! target. The tiling helpers are `pub` and pure, and drawing and hit-testing
 //! both go through `cellRect`, so a tap opens the card it looks like it opens.
 
+const ra8_ui = @import("ra8_ui_core");
 const types = @import("widget_abi_types.zig");
 const paint_abi = @import("widget_paint_abi.zig");
 const ops = @import("paint_ops.zig");
@@ -49,7 +50,6 @@ const tag: [*:0]const u8 = "ra8_widget_book_grid";
 
 /// `ra8_ui_rect_contains` from `libs/ra8_ui`: the hit test the C grid used,
 /// kept so a card's tap target stays bit-identical to the C's.
-extern fn ra8_ui_rect_contains(r: *const Rect, px: i32, py: i32) callconv(.c) bool;
 
 /// One card's data (`ra8_widget_book_t`): the grid owns the backend and the
 /// colours, so a record is just the per-book content.
@@ -205,7 +205,7 @@ fn onInput(w: *Widget, event: *const Event) callconv(.c) bool {
     for (books, 0..) |_, i| {
         const idx: u16 = @intCast(i);
         const cell = cellRect(content, idx, cols, rows, grid.gap);
-        if (!ra8_ui_rect_contains(&cell, event.x, event.y)) continue;
+        if (!(@as(*const ra8_ui.Rect, @ptrCast(&cell))).contains(event.x, event.y)) continue;
 
         grid.selected = idx;
         _ = types.ra8_widget_invalidate(w, .fast);

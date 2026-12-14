@@ -9,6 +9,7 @@
 //! until the package flip slice (CMake still globs them for consumers).
 
 const std = @import("std");
+const ra8_core = @import("ra8_core");
 pub const arena = @import("ra8_webp_arena_abi.zig");
 pub const fixture = @import("webp_fixture.zig");
 const imgdec = @import("ra8_webp_imgdec_abi.zig");
@@ -29,10 +30,8 @@ const webp_tag: [*:0]const u8 = "WEBP";
 
 extern fn WebPGetInfo(data: [*]const u8, data_size: usize, width: ?*c_int, height: ?*c_int) c_int;
 extern fn WebPDecodeRGBAInto(data: [*]const u8, data_size: usize, output_buffer: [*]u8, output_buffer_size: usize, output_stride: c_int) ?[*]u8;
-extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
-
 fn logError(message: [*:0]const u8) void {
-    ra8_log_emit_error(webp_tag, message);
+    ra8_core.log.emitError(webp_tag, message);
 }
 
 /// Read a WebP header's pixel dimensions without decoding the body.

@@ -11,7 +11,7 @@
 //! three rejections apart by which argument it nulled.
 
 const std = @import("std");
-const implementation = @import("internal/root.zig");
+const implementation = @import("core");
 
 /// Rectangle in framebuffer pixels (`ra8_ui_rect_t`).
 pub const Rect = implementation.Rect;

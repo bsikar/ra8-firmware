@@ -9,6 +9,7 @@
 //! lives here is only what all of them share, so porting the next translation
 //! unit does not re-declare `ra8_widget_t` a tenth time.
 
+const ra8_core = @import("ra8_core");
 const paint_abi = @import("widget_paint_abi.zig");
 
 /// Rectangle of the published ABI (`ra8_ui_rect_t`).
@@ -29,12 +30,11 @@ pub const err = struct {
     pub const null_ptr: u16 = 0x504;
 };
 
-extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
 
 /// `RA8_CHECK_NULL_PTR(ptr, s_tag, message)`: log under the caller's tag, then
 /// answer null_ptr.
 pub fn refuseNull(tag: [*:0]const u8, message: [*:0]const u8) u16 {
-    ra8_log_emit_error(tag, message);
+    ra8_core.log.emitError(tag, message);
     return err.null_ptr;
 }
 

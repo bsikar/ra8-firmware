@@ -17,14 +17,16 @@
 //! returned codes are identical.
 
 const std = @import("std");
+const ra8_core = @import("ra8_core");
+const jof = @import("jof");
 
 // ---- ra8_err_t (libs/ra8_core/inc/ra8_err.h, C23 enum : uint16_t) -----------
-pub const ra8_err_t = u16;
-pub const k_ra8_ok: ra8_err_t = 0;
-pub const k_ra8_err_invalid_arg: ra8_err_t = 0x103;
-pub const k_ra8_err_not_found: ra8_err_t = 0x106;
-pub const k_ra8_err_not_supported: ra8_err_t = 0x107;
-pub const k_ra8_err_null_ptr: ra8_err_t = 0x504;
+pub const ra8_err_t = ra8_core.err.ra8_err_t;
+pub const k_ra8_ok = ra8_core.err.k_ra8_ok;
+pub const k_ra8_err_invalid_arg = ra8_core.err.k_ra8_err_invalid_arg;
+pub const k_ra8_err_not_found = ra8_core.err.k_ra8_err_not_found;
+pub const k_ra8_err_not_supported = ra8_core.err.k_ra8_err_not_supported;
+pub const k_ra8_err_null_ptr = ra8_core.err.k_ra8_err_null_ptr;
 
 // ---- epub.h / epub_img_tiles.h / epub_entry.h (exact C layout) --------------
 const k_epub_max_path_len = 192;
@@ -35,9 +37,9 @@ pub const k_epub_import_magic_len = 4;
 pub const epub_book_t = opaque {};
 pub const epub_tile_binder_t = opaque {};
 
-const jof_sink_fn = *const fn (?*anyopaque, ?[*]const u8, usize) callconv(.c) ra8_err_t;
-const jof_pread_fn = *const fn (?*anyopaque, u64, ?[*]u8, usize, ?*usize) callconv(.c) ra8_err_t;
-const jof_pull_fn = *const fn (?*anyopaque, ?[*]u8, usize, ?*usize) callconv(.c) ra8_err_t;
+const jof_sink_fn = jof.SinkFn;
+const jof_pread_fn = jof.PreadFn;
+const jof_pull_fn = jof.PullFn;
 
 /// epub_atlas_store_t (epub_img_tiles.h): sink + pread over one backing store.
 const epub_atlas_store_t = extern struct {
@@ -73,37 +75,8 @@ const epub_entry_reader_t = extern struct {
     reserved: [7]u8,
 };
 
-/// jof_info_t (jof.h): produced atlas geometry.
-const jof_info_t = extern struct {
-    width: u16,
-    height: u16,
-    tile_w: u16,
-    tile_h: u16,
-    tile_cols: u16,
-    tile_rows: u16,
-    bpp: u8,
-    codec: u8,
-    tile_count: u32,
-    index_off: u32,
-    total_size: u32,
-};
-
-/// jof_produce_cfg_t (jof_produce.h): the producer configuration.
-const jof_produce_cfg_t = extern struct {
-    pull: ?jof_pull_fn,
-    pull_ctx: ?*anyopaque,
-    sink: ?jof_sink_fn,
-    sink_ctx: ?*anyopaque,
-    tile_w: u16,
-    tile_h: u16,
-    codec: u8,
-    max_width: u16,
-    max_height: u16,
-    work: ?[*]u8,
-    work_cap: usize,
-    webp_work: ?[*]u8,
-    webp_work_cap: usize,
-};
+const jof_info_t = jof.Info;
+const jof_produce_cfg_t = jof.ProduceCfg;
 
 // ---- extern surface (resolved at the final link) ----------------------------
 extern fn epub_entry_open(book: ?*epub_book_t, path: ?[*:0]const u8, out_reader: ?*epub_entry_reader_t, out_size: ?*u64) callconv(.c) ra8_err_t;
@@ -112,7 +85,7 @@ extern fn epub_entry_close(reader: ?*epub_entry_reader_t) callconv(.c) ra8_err_t
 extern fn epub_entry_pread(book: ?*epub_book_t, path: ?[*:0]const u8, offset: u64, buf: ?[*]u8, len: usize, got: ?*usize) callconv(.c) ra8_err_t;
 extern fn epub_tile_binder_add(binder: ?*epub_tile_binder_t, book: ?*epub_book_t, path: ?[*:0]const u8, image_id: u32) callconv(.c) ra8_err_t;
 extern fn epub_tile_binder_add_ext(binder: ?*epub_tile_binder_t, pread: ?jof_pread_fn, pread_ctx: ?*anyopaque, total_size: u64, image_id: u32) callconv(.c) ra8_err_t;
-extern fn jof_produce(cfg: ?*const jof_produce_cfg_t, out_info: ?*jof_info_t) callconv(.c) ra8_err_t;
+const jof_produce = jof.produce;
 
 comptime {
     // Pointer-shaped like the C header: 40 B on the probed 64-bit host,

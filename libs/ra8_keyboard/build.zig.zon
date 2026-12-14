@@ -5,6 +5,8 @@
     .minimum_zig_version = "0.17.0",
     .dependencies = .{
         .ra8_zig_build = .{ .path = "../../tools/zig_build" },
+        .ra8_core = .{ .path = "../ra8_core" },
+        .ra8_ui = .{ .path = "../ra8_ui" },
     },
     .paths = .{
         "build.zig",

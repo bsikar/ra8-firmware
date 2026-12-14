@@ -13,6 +13,7 @@
 //! rectangle. Guard order, log lines and error codes are the C's, byte for
 //! byte.
 
+const ra8_ui = @import("ra8_ui_core");
 const types = @import("widget_abi_types.zig");
 const ops = @import("paint_ops.zig");
 
@@ -46,7 +47,11 @@ const tag: [*:0]const u8 = "ra8_widget_toolbar";
 
 /// `ra8_ui_rect_contains` from `libs/ra8_ui`: the hit test the C toolbar used,
 /// so the field's tap target keeps one definition across the tree.
-extern fn ra8_ui_rect_contains(r: *const Rect, px: i32, py: i32) callconv(.c) bool;
+pub const RealSeams = struct {
+    pub fn rectContains(r: *const Rect, px: i32, py: i32) bool {
+        return (@as(*const ra8_ui.Rect, @ptrCast(r))).contains(px, py);
+    }
+};
 
 /// Toolbar descriptor of the published ABI (`ra8_widget_toolbar_t`).
 /// Caller-owned plain data: a null `paint` draws nothing, either string may be
@@ -139,40 +144,55 @@ fn renderToolbar(w: *Widget) callconv(.c) void {
 ///
 /// The tap target is the drawn field, not the band: a touch on the count chip
 /// or a button event is declined so it keeps routing.
-fn onInputToolbar(w: *Widget, event: *const Event) callconv(.c) bool {
-    const bar: *Toolbar = @ptrCast(@alignCast(w.ctx orelse return false));
-    if (event.kind != .touch) return false;
+pub fn For(comptime Seams: type) type {
+    return struct {
 
-    const field = fieldRect(bar, &w.rect);
-    if (!ra8_ui_rect_contains(&field, event.x, event.y)) return false;
+        pub fn onInputToolbar(w: *Widget, event: *const Event) callconv(.c) bool {
+            const bar: *Toolbar = @ptrCast(@alignCast(w.ctx orelse return false));
+            if (event.kind != .touch) return false;
 
-    bar.searches +%= 1;
-    _ = types.ra8_widget_invalidate(w, .fast);
-    if (bar.on_search) |notify| notify(w);
-    return true;
+            const field = fieldRect(bar, &w.rect);
+            if (!Seams.rectContains(&field, event.x, event.y)) return false;
+
+            bar.searches +%= 1;
+            _ = types.ra8_widget_invalidate(w, .fast);
+            if (bar.on_search) |notify| notify(w);
+            return true;
+        }
+
+        /// The single immutable vtable shared by every toolbar: it renders and routes,
+        /// and leaves sizing to its parent.
+        const toolbar_vtable: Vtable = .{
+            .measure = null,
+            .render = renderToolbar,
+            .on_input = onInputToolbar,
+        };
+
+        /// `ra8_widget_toolbar_vtable`: the shared toolbar vtable, in static storage.
+        pub fn ra8_widget_toolbar_vtable() *const Vtable {
+            return &toolbar_vtable;
+        }
+
+        /// `ra8_widget_toolbar_init`: bind `w` to render and route `bar`. The caller
+        /// still sets `w`'s `fixed` / `flex` for its parent's layout.
+        pub fn ra8_widget_toolbar_init(w: ?*Widget, bar: ?*Toolbar) u16 {
+            const widget = w orelse return types.refuseNull(tag, "w must not be nullptr");
+            const descriptor = bar orelse return types.refuseNull(tag, "bar must not be nullptr");
+
+            widget.vt = @This().ra8_widget_toolbar_vtable();
+            widget.ctx = descriptor;
+            widget.visible = true;
+            return err.ok;
+        }
+    };
 }
 
-/// The single immutable vtable shared by every toolbar: it renders and routes,
-/// and leaves sizing to its parent.
-const toolbar_vtable: Vtable = .{
-    .measure = null,
-    .render = renderToolbar,
-    .on_input = onInputToolbar,
-};
+const prod = For(RealSeams);
 
-/// `ra8_widget_toolbar_vtable`: the shared toolbar vtable, in static storage.
 pub export fn ra8_widget_toolbar_vtable() callconv(.c) *const Vtable {
-    return &toolbar_vtable;
+    return prod.ra8_widget_toolbar_vtable();
 }
 
-/// `ra8_widget_toolbar_init`: bind `w` to render and route `bar`. The caller
-/// still sets `w`'s `fixed` / `flex` for its parent's layout.
 pub export fn ra8_widget_toolbar_init(w: ?*Widget, bar: ?*Toolbar) callconv(.c) u16 {
-    const widget = w orelse return types.refuseNull(tag, "w must not be nullptr");
-    const descriptor = bar orelse return types.refuseNull(tag, "bar must not be nullptr");
-
-    widget.vt = ra8_widget_toolbar_vtable();
-    widget.ctx = descriptor;
-    widget.visible = true;
-    return err.ok;
+    return prod.ra8_widget_toolbar_init(w, bar);
 }

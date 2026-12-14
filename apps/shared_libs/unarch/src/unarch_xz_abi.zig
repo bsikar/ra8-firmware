@@ -11,6 +11,7 @@
 //! Clean-room: no code from XZ Utils.
 
 const std = @import("std");
+const ra8_core = @import("ra8_core");
 
 // ---- ra8_err_t (libs/ra8_core/inc/ra8_err.h, C23 enum : uint16_t) ---------
 
@@ -35,29 +36,8 @@ const k_xz_out_window: usize = 4096;
 
 // ---- The decompression-policy seam (libs/ra8_core) ------------------------
 
-/// ra8_decomp_limits_t mirror (libs/ra8_core/src/internal/decomp/policy.zig).
-pub const Limits = extern struct {
-    max_output_bytes: u64 = 0,
-    max_ratio: u32 = 0,
-    ratio_grace_bytes: u32 = 0,
-    max_entries: u32 = 0,
-    max_iterations: u32 = 0,
-    max_depth: u8 = 0,
-};
-
-/// ra8_decomp_budget_t mirror (libs/ra8_core/src/internal/decomp/budget.zig).
-pub const Budget = extern struct {
-    limits: Limits = .{},
-    out_bytes: u64 = 0,
-    in_bytes: u64 = 0,
-    entries: u32 = 0,
-    iters: u32 = 0,
-    depth: u8 = 0,
-};
-
-extern fn ra8_decomp_budget_init(b: ?*Budget, limits: ?*const Limits) callconv(.c) c_int;
-extern fn ra8_decomp_budget_charge_iter(b: ?*Budget) callconv(.c) c_int;
-extern fn ra8_decomp_budget_charge_output(b: ?*Budget, in_pos: u64, out_bytes: u64) callconv(.c) c_int;
+pub const Limits = ra8_core.decomp.Limits;
+pub const Budget = ra8_core.decomp.Budget;
 
 // ---- The vendored xz-embedded decoder seam (SOUP, decode-only) ------------
 
@@ -264,7 +244,7 @@ const UnwrapState = struct {
 /// zero-byte refill before the stream ended is a truncated backing; a full
 /// arena with the stream still open is an undersized arena.
 fn unwrapPass(st: *UnwrapState, end: *bool) u16 {
-    const ierr = ra8_decomp_budget_charge_iter(&st.budget);
+    const ierr = ra8_core.decomp.budgetChargeIter(&st.budget);
     if (ierr != 0) {
         return @intCast(ierr);
     }
@@ -293,7 +273,7 @@ fn unwrapPass(st: *UnwrapState, end: *bool) u16 {
         }
         return rerr;
     }
-    const oerr = ra8_decomp_budget_charge_output(&st.budget, st.in_off, @intCast(produced));
+    const oerr = ra8_core.decomp.budgetChargeOutput(&st.budget, st.in_off, @intCast(produced));
     if (oerr != 0) {
         return @intCast(oerr);
     }
@@ -336,7 +316,7 @@ pub export fn unarch_xz_unwrap(
         return k_ra8_err_invalid_size;
     }
     var st = UnwrapState{ .read = read.?, .ctx = ctx, .size = size, .out = out.?, .out_cap = out_cap };
-    const berr = ra8_decomp_budget_init(&st.budget, limits);
+    const berr = ra8_core.decomp.budgetInit(&st.budget, limits);
     if (berr != 0) {
         return @intCast(berr);
     }

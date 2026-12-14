@@ -26,7 +26,7 @@ const ComicTilesPull = struct {
 
 fn internalPageGeometry(enc: [*]const u8, len: usize, out_w: *u16, out_h: *u16) t.ra8_err_t {
     const n: u32 = if (len > std.math.maxInt(u32)) std.math.maxInt(u32) else @intCast(len);
-    var geom: t.Ra8ImgdecGeom = .{};
+    var geom: t.Ra8ImgdecGeom = std.mem.zeroes(t.Ra8ImgdecGeom);
     const rc = t.ra8_imgdec_dims(enc, n, &geom);
     if (rc == t.k_ra8_err_not_found) return t.k_ra8_err_not_supported;
     if (rc != t.k_ra8_ok) return rc;
@@ -203,7 +203,7 @@ fn internalTranscode(
         .webp_work = cfg.webp_work,
         .webp_work_cap = cfg.webp_work_cap,
     };
-    var produced: t.JofInfo = .{};
+    var produced: t.JofInfo = std.mem.zeroes(t.JofInfo);
     const perr = t.jof_produce(&pcfg, &produced);
     if (perr != t.k_ra8_ok) return perr;
     return t.jof_parse(t.jof_memstore_pread, &r.store, @intCast(r.store.len), &r.info);

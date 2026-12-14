@@ -20,13 +20,13 @@ pub fn For(comptime abi: type) type {
             contains_calls = 0;
         }
 
-        fn emitError(tag_text: [*:0]const u8, message_text: [*:0]const u8) callconv(.c) void {
+        pub fn emitError(tag_text: [*:0]const u8, message_text: [*:0]const u8) void {
             _ = tag_text;
             log_calls += 1;
             last_message = message_text;
         }
 
-        fn rectContains(r: ?*const Rect, px: i32, py: i32) callconv(.c) bool {
+        pub fn rectContains(r: ?*const Rect, px: i32, py: i32) bool {
             contains_calls += 1;
             const rect = r orelse return false;
             const left: i64 = rect.x;
@@ -36,11 +36,10 @@ pub fn For(comptime abi: type) type {
             return px >= left and px < right and py >= top and py < bottom;
         }
 
-        pub const Exports = struct {
-            comptime {
-                @export(&emitError, .{ .name = "ra8_log_emit_error" });
-                @export(&rectContains, .{ .name = "ra8_ui_rect_contains" });
-            }
-        };
     };
+}
+
+export fn ra8_log_emit_error(tag_text: [*:0]const u8, message_text: [*:0]const u8) callconv(.c) void {
+    _ = tag_text;
+    _ = message_text;
 }

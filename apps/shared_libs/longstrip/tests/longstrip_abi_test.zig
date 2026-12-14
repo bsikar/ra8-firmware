@@ -4,34 +4,21 @@
 //! Host tests for `longstrip_abi.zig`.
 
 const std = @import("std");
-const ls_h = @import("longstrip_h");
-const sut = @import("longstrip_abi");
+const longstrip = @import("longstrip");
+const ls_h = longstrip.types;
 const stubs = @import("abi_stubs.zig");
+const impl = longstrip.For(stubs.Seams);
 
-comptime {
-    _ = @import("abi_stubs.zig");
-    _ = stubs.Exports;
-}
-
-const longstrip_band_at_y = sut.longstrip_band_at_y;
-const longstrip_clamp_scroll = sut.longstrip_clamp_scroll;
-const longstrip_fling = sut.longstrip_fling;
-const longstrip_open = sut.longstrip_open;
-const longstrip_prefetch = sut.longstrip_prefetch;
-const longstrip_render = sut.longstrip_render;
-const longstrip_scroll_by = sut.longstrip_scroll_by;
-const longstrip_set_viewport = sut.longstrip_set_viewport;
-const longstrip_tick = sut.longstrip_tick;
-const longstrip_visible_bands = sut.longstrip_visible_bands;
-
-// ---------------------------------------------------------------------------
-// Zig unit tests. The JOF reader, tile cache and log backend are the
-// deterministic fakes in tests/abi_stubs.zig; the blit sink is a recording
-// test double. Control flags ride exported stub vars.
-// ---------------------------------------------------------------------------
-extern var ls_stub_multi_column: c_int;
-extern var ls_stub_cache_miss: c_int;
-extern var ls_stub_puts: c_int;
+const longstrip_band_at_y = impl.bandAtY;
+const longstrip_clamp_scroll = impl.clampScroll;
+const longstrip_fling = impl.fling;
+const longstrip_open = impl.open;
+const longstrip_prefetch = impl.prefetch;
+const longstrip_render = impl.render;
+const longstrip_scroll_by = impl.scrollBy;
+const longstrip_set_viewport = impl.setViewport;
+const longstrip_tick = impl.tick;
+const longstrip_visible_bands = impl.visibleBands;
 
 const BlitRec = struct {
     calls: usize = 0,
@@ -109,8 +96,8 @@ test "open binds geometry and homes the scroll" {
 }
 
 test "open rejects a non full-width atlas" {
-    ls_stub_multi_column = 1;
-    defer ls_stub_multi_column = 0;
+    stubs.stub_multi_column = 1;
+    defer stubs.stub_multi_column = 0;
     var wt = std.mem.zeroes(ls_h.longstrip_t);
     var cfg = std.mem.zeroes(ls_h.longstrip_cfg_t);
     cfg.pread = dummy_pread;
@@ -200,8 +187,8 @@ test "render composites the visible range and counts coverage" {
 
 test "render records a miss as a skip and still completes" {
     var wt = open_ok();
-    ls_stub_cache_miss = 1;
-    defer ls_stub_cache_miss = 0;
+    stubs.stub_cache_miss = 1;
+    defer stubs.stub_cache_miss = 0;
     var stats = std.mem.zeroes(ls_h.longstrip_render_stats_t);
     try std.testing.expectEqual(ls_h.k_ra8_ok, longstrip_render(&wt, &stats));
     try std.testing.expectEqual(@as(u32, 0), stats.bands_drawn);
@@ -211,29 +198,29 @@ test "render records a miss as a skip and still completes" {
 
 test "prefetch warms downward and skips a strip that fits" {
     var wt = open_ok();
-    ls_stub_puts = 0;
+    stubs.stub_puts = 0;
     try std.testing.expectEqual(ls_h.k_ra8_ok, longstrip_prefetch(&wt, 3));
-    try std.testing.expectEqual(@as(c_int, 3), ls_stub_puts);
+    try std.testing.expectEqual(@as(c_int, 3), stubs.stub_puts);
     // Depth above the cap clamps; bands 3..8 available below the window.
     try std.testing.expectEqual(ls_h.k_ra8_ok, longstrip_prefetch(&wt, 64));
-    try std.testing.expectEqual(@as(c_int, 10), ls_stub_puts);
+    try std.testing.expectEqual(@as(c_int, 10), stubs.stub_puts);
     // A viewport as tall as the strip leaves nothing to prefetch.
     try std.testing.expectEqual(ls_h.k_ra8_ok, longstrip_set_viewport(&wt, 200, 1000));
     try std.testing.expectEqual(ls_h.k_ra8_ok, longstrip_prefetch(&wt, 3));
-    try std.testing.expectEqual(@as(c_int, 10), ls_stub_puts);
+    try std.testing.expectEqual(@as(c_int, 10), stubs.stub_puts);
 }
 
 test "clip_band handles overhang, interior, disjoint, and invalid args" {
     var clip = std.mem.zeroes(ls_h.longstrip_clip_rect_t);
-    try std.testing.expectEqual(ls_h.k_ra8_err_null_ptr, sut.longstrip_clip_band(0, 0, 10, 10, 10, 10, null));
-    try std.testing.expectEqual(ls_h.k_ra8_err_invalid_arg, sut.longstrip_clip_band(0, 0, 0, 10, 10, 10, &clip));
+    try std.testing.expectEqual(ls_h.k_ra8_err_null_ptr, longstrip.clipBand(0, 0, 10, 10, 10, 10, null));
+    try std.testing.expectEqual(ls_h.k_ra8_err_invalid_arg, longstrip.clipBand(0, 0, 0, 10, 10, 10, &clip));
 
     // Completely above viewport
-    try std.testing.expectEqual(ls_h.k_ra8_ok, sut.longstrip_clip_band(0, -50, 20, 40, 100, 100, &clip));
+    try std.testing.expectEqual(ls_h.k_ra8_ok, longstrip.clipBand(0, -50, 20, 40, 100, 100, &clip));
     try std.testing.expectEqual(false, clip.visible);
 
     // Top-left and bottom-right clipped
-    try std.testing.expectEqual(ls_h.k_ra8_ok, sut.longstrip_clip_band(-10, -20, 120, 140, 100, 80, &clip));
+    try std.testing.expectEqual(ls_h.k_ra8_ok, longstrip.clipBand(-10, -20, 120, 140, 100, 80, &clip));
     try std.testing.expectEqual(true, clip.visible);
     try std.testing.expectEqual(@as(u16, 10), clip.src_x);
     try std.testing.expectEqual(@as(u16, 20), clip.src_y);
@@ -250,7 +237,7 @@ test "sw_blit_rgb565 converts bpp 1, 2, 3, 4 with exact clipping" {
         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // row 0 (clipped)
         0xF8, 0x00, 0x00, 0x00, 0xFC, 0x00, // row 1 -> dst row 0
     };
-    try std.testing.expectEqual(ls_h.k_ra8_ok, sut.longstrip_sw_blit_rgb565(&fb, 16, 16, 8, &rgb888, 2, 2, 3, 1, -1));
+    try std.testing.expectEqual(ls_h.k_ra8_ok, longstrip.swBlitRgb565(&fb, 16, 16, 8, &rgb888, 2, 2, 3, 1, -1));
     try std.testing.expectEqual(@as(u16, 0xFFFF), fb[0]);
     try std.testing.expectEqual(@as(u16, 0xF800), fb[1]);
     try std.testing.expectEqual(@as(u16, 0x07E0), fb[2]);
@@ -258,19 +245,19 @@ test "sw_blit_rgb565 converts bpp 1, 2, 3, 4 with exact clipping" {
 
     // Gray8 (0xFF -> 0xFFFF, 0x00 -> 0x0000)
     const gray = [_]u8{ 0xFF, 0x00 };
-    try std.testing.expectEqual(ls_h.k_ra8_ok, sut.longstrip_sw_blit_rgb565(&fb, 16, 16, 8, &gray, 2, 1, 1, 0, 2));
+    try std.testing.expectEqual(ls_h.k_ra8_ok, longstrip.swBlitRgb565(&fb, 16, 16, 8, &gray, 2, 1, 1, 0, 2));
     try std.testing.expectEqual(@as(u16, 0xFFFF), fb[2 * 16 + 0]);
     try std.testing.expectEqual(@as(u16, 0x0000), fb[2 * 16 + 1]);
 
     // Native LE RGB565 and RGBA8888 + invalid bpp
     const p565 = [_]u8{ 0x1F, 0x00 };
-    try std.testing.expectEqual(ls_h.k_ra8_ok, sut.longstrip_sw_blit_rgb565(&fb, 16, 16, 8, &p565, 1, 1, 2, 3, 2));
+    try std.testing.expectEqual(ls_h.k_ra8_ok, longstrip.swBlitRgb565(&fb, 16, 16, 8, &p565, 1, 1, 2, 3, 2));
     try std.testing.expectEqual(@as(u16, 0x001F), fb[2 * 16 + 3]);
 
     const rgba = [_]u8{ 0x00, 0x00, 0xF8, 0x42 };
-    try std.testing.expectEqual(ls_h.k_ra8_ok, sut.longstrip_sw_blit_rgb565(&fb, 16, 16, 8, &rgba, 1, 1, 4, 4, 2));
+    try std.testing.expectEqual(ls_h.k_ra8_ok, longstrip.swBlitRgb565(&fb, 16, 16, 8, &rgba, 1, 1, 4, 4, 2));
     try std.testing.expectEqual(@as(u16, 0x001F), fb[2 * 16 + 4]);
-    try std.testing.expectEqual(ls_h.k_ra8_err_invalid_arg, sut.longstrip_sw_blit_rgb565(&fb, 16, 16, 8, &rgba, 1, 1, 5, 0, 0));
+    try std.testing.expectEqual(ls_h.k_ra8_err_invalid_arg, longstrip.swBlitRgb565(&fb, 16, 16, 8, &rgba, 1, 1, 5, 0, 0));
 }
 
 const MockHwState = struct {
@@ -322,15 +309,15 @@ test "target_blit and target_fill dispatch HW ops and SW fallback" {
         },
     };
     const px = [_]u8{ 0xF8, 0x00, 0x00 };
-    try std.testing.expectEqual(ls_h.k_ra8_ok, sut.longstrip_target_blit(&target, &px, 1, 1, 3, 2, 1));
+    try std.testing.expectEqual(ls_h.k_ra8_ok, longstrip.targetBlit(&target, &px, 1, 1, 3, 2, 1));
     try std.testing.expectEqual(@as(u32, 1), hw_state.blits);
     try std.testing.expectEqual(@as(i32, 5), hw_state.last_x);
-    try std.testing.expectEqual(ls_h.k_ra8_ok, sut.longstrip_target_fill(&target, 0, 0, 4, 2, 0xFFFF0000));
+    try std.testing.expectEqual(ls_h.k_ra8_ok, longstrip.targetFill(&target, 0, 0, 4, 2, 0xFFFF0000));
     try std.testing.expectEqual(@as(u32, 1), hw_state.fills);
 
     target.prefer_hw = false;
-    try std.testing.expectEqual(ls_h.k_ra8_ok, sut.longstrip_target_blit(&target, &px, 1, 1, 3, 2, 1));
+    try std.testing.expectEqual(ls_h.k_ra8_ok, longstrip.targetBlit(&target, &px, 1, 1, 3, 2, 1));
     try std.testing.expectEqual(@as(u16, 0xF800), fb[1 * 16 + 5]);
-    try std.testing.expectEqual(ls_h.k_ra8_ok, sut.longstrip_target_fill(&target, 0, 0, 2, 1, 0xFF00FC00));
+    try std.testing.expectEqual(ls_h.k_ra8_ok, longstrip.targetFill(&target, 0, 0, 2, 1, 0xFF00FC00));
     try std.testing.expectEqual(@as(u16, 0x07E0), fb[0]);
 }

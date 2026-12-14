@@ -15,6 +15,7 @@
 //! archive link, so the C callers and the C++ tests stay untouched.
 
 const std = @import("std");
+const ra8_core = @import("ra8_core");
 
 // ---- ra8_err_t (libs/ra8_core/inc/ra8_err.h, enum : uint16_t) --------------
 pub const ra8_err_t = u16;
@@ -43,14 +44,7 @@ pub const mz_zip_archive_file_stat = extern struct {
 extern fn mz_zip_reader_get_num_files(pZip: ?*mz_zip_archive) c_uint;
 
 // ---- ra8_decomp_limits.h (libs/ra8_core/inc) -------------------------------
-const ra8_decomp_limits_t = extern struct {
-    max_output_bytes: u64,
-    max_ratio: c_uint,
-    ratio_grace_bytes: c_uint,
-    max_entries: c_uint,
-    max_iterations: c_uint,
-    max_depth: u8,
-};
+const ra8_decomp_limits_t = ra8_core.decomp.Limits;
 
 extern fn ra8_decomp_limits_default() callconv(.c) ra8_decomp_limits_t;
 extern fn ra8_decomp_check_declared(limits: ?*const ra8_decomp_limits_t, comp_size: u64, out_size: u64) callconv(.c) ra8_err_t;

@@ -5,12 +5,7 @@
 
 const std = @import("std");
 const zoom = @import("zoom");
-const stubs = @import("zoom_stubs.zig");
 
-comptime {
-    _ = @import("zoom_stubs.zig");
-    _ = stubs.LogSink();
-}
 
 const Err = zoom.Err;
 const Rect = zoom.Rect;

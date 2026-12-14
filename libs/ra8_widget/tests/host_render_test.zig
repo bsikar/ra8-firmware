@@ -697,6 +697,8 @@ test "full panel compose clears gaps left by the previous screen" {
     var first = abi.label.Label{ .paint = &paint, .text = null, .fg = 0, .bg = 0x333333, .pad = 0, .alignment = .left, .face = .sans };
     var second = abi.label.Label{ .paint = &paint, .text = null, .fg = 0, .bg = 0x666666, .pad = 0, .alignment = .left, .face = .sans };
     var kids = [_]abi.label.Widget{ widget(.{ .x = 0, .y = 0, .w = 0, .h = 0 }), widget(.{ .x = 0, .y = 0, .w = 0, .h = 0 }) };
+    kids[0].flex = 1;
+    kids[1].flex = 1;
     try std.testing.expectEqual(abi.types.err.ok, abi.label.ra8_widget_label_init(&kids[0], &first));
     try std.testing.expectEqual(abi.types.err.ok, abi.label.ra8_widget_label_init(&kids[1], &second));
     kids[1].visible = false;

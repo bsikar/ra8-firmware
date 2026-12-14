@@ -12,8 +12,10 @@
 //! until the package flip slice.
 
 const std = @import("std");
+const ra8_core = @import("ra8_core");
+const imgdec = @import("ra8_imgdec");
 const arena = @import("ra8_webp_arena_abi.zig");
-const Scratch = arena.Scratch;
+const Scratch = imgdec.Scratch;
 
 const ok: u16 = 0;
 const err_invalid_state: u16 = 0x104;
@@ -43,63 +45,18 @@ const l8_shift: u5 = 28; // VP8L packed word: alpha_is_used bit.
 
 const tag: [*:0]const u8 = "ra8_webp_imgdec";
 
-extern fn ra8_log_emit_error(t: [*:0]const u8, message: [*:0]const u8) void;
-extern fn ra8_imgdec_dims(bytes: ?[*]const u8, byte_count: u32, out: ?*Geom) callconv(.c) u16;
-extern fn ra8_imgdec_pixel_bytes(pixel: u32) callconv(.c) u32;
 extern fn ra8_webp_decode_rgba(data: ?[*]const u8, size: usize, arena_ptr: ?*Scratch, out_rgba: ?[*]u8, out_stride: usize, out_capacity: usize, out_w: ?*u32, out_h: ?*u32) callconv(.c) u16;
 
 fn logError(message: [*:0]const u8) void {
-    ra8_log_emit_error(tag, message);
+    ra8_core.log.emitError(tag, message);
 }
 
-/// Layout mirrors of the ra8_imgdec ABI (libs/ra8_imgdec/inc/ra8_imgdec.h,
-/// ra8_imgdec_backend.h), kept as extern structs so the vtable crosses the
-/// C ABI without importing across package roots.
-pub const Caps = extern struct {
-    formats: u32 = 0,
-    pixels: u32 = 0,
-    scratch_bytes: u32 = 0,
-    scratch_align: u32 = 0,
-    dim_max: u32 = 0,
-    streams: bool = false,
-};
-
-pub const Req = extern struct {
-    bytes: ?[*]const u8 = null,
-    byte_count: u32 = 0,
-    arena: ?*anyopaque = null,
-    dst: ?[*]u8 = null,
-    dst_bytes: u32 = 0,
-    dst_stride: u32 = 0,
-    format: u32 = 0,
-    want: u32 = 0,
-};
-
-pub const Image = extern struct {
-    width_px: u32 = 0,
-    height_px: u32 = 0,
-    stride: u32 = 0,
-    used_bytes: u32 = 0,
-    format: u32 = 0,
-    pixel: u32 = 0,
-    had_alpha: bool = false,
-};
-
-pub const Geom = extern struct {
-    format: u32 = 0,
-    width_px: u32 = 0,
-    height_px: u32 = 0,
-};
-
-pub const Iface = extern struct {
-    get_caps: *const fn (?*anyopaque, ?*Caps) callconv(.c) u16,
-    decode: *const fn (?*anyopaque, ?*const Req, ?*Image) callconv(.c) u16,
-};
-
-pub const Dec = extern struct {
-    iface: ?*const Iface = null,
-    ctx: ?*anyopaque = null,
-};
+pub const Caps = imgdec.Caps;
+pub const Req = imgdec.Req;
+pub const Image = imgdec.Image;
+pub const Geom = imgdec.Geom;
+pub const Iface = imgdec.Iface;
+pub const Dec = imgdec.Handle;
 
 comptime {
     // The whole surface is measured in 32 bits, so the widest frame this
@@ -126,11 +83,10 @@ fn le32(p: [*]const u8) u32 {
 /// refusing it here means a consumer routing by format gets the same
 /// not_supported from every backend rather than one facade's validation_failed.
 fn probe(req: *const Req, out_w: *u32, out_h: *u32) u16 {
-    var geom: Geom = .{};
-    const err = ra8_imgdec_dims(req.bytes, req.byte_count, &geom);
-    if (err != ok) {
-        return err;
-    }
+    const bytes = req.bytes orelse return err_null_ptr;
+    const geom = imgdec.probeDims(bytes[0..req.byte_count]) catch |fault| {
+        return imgdec.vocab.faultCode(fault);
+    };
     if (geom.format != req.format) {
         return err_not_supported;
     }
@@ -188,9 +144,9 @@ fn hadAlpha(bytes: [*]const u8, count: u32) bool {
 /// Report this backend's static capabilities. The arena came through the
 /// binder, not the request, so scratch_bytes is 0: this backend draws nothing
 /// from req.arena.
-fn internalCaps(ctx: ?*anyopaque, out: ?*Caps) callconv(.c) u16 {
+fn internalCaps(ctx: ?*anyopaque, out: *Caps) callconv(.c) u16 {
     _ = ctx;
-    out.?.* = .{
+    out.* = .{
         .formats = format_webp,
         .pixels = pixel_rgba8888,
         .scratch_bytes = 0,
@@ -206,12 +162,11 @@ fn internalCaps(ctx: ?*anyopaque, out: ?*Caps) callconv(.c) u16 {
 /// ra8_webp_decode_rgba() with the arena recorded at bind time. The facade
 /// resets that arena on entry and drains it before returning on every path,
 /// so no handle is left holding the previous decode's store.
-fn internalDecode(ctx: ?*anyopaque, req_ptr: ?*const Req, out: ?*Image) callconv(.c) u16 {
+fn internalDecode(ctx: ?*anyopaque, req: *const Req, out: *Image) callconv(.c) u16 {
     const arena_ptr: ?*Scratch = @ptrCast(@alignCast(ctx));
     if (arena_ptr == null) {
         return err_invalid_state;
     }
-    const req = req_ptr.?;
 
     var src_w: u32 = 0;
     var src_h: u32 = 0;
@@ -221,7 +176,7 @@ fn internalDecode(ctx: ?*anyopaque, req_ptr: ?*const Req, out: ?*Image) callconv
         return geom;
     }
 
-    const bpp = ra8_imgdec_pixel_bytes(req.want);
+    const bpp = imgdec.pixelBytes(req.want);
     const packed_row: u32 = src_w * bpp;
     const stride: u32 = if (req.dst_stride != 0) req.dst_stride else packed_row;
     var span: u32 = 0;
@@ -248,7 +203,7 @@ fn internalDecode(ctx: ?*anyopaque, req_ptr: ?*const Req, out: ?*Image) callconv
         return err_validation_failed;
     }
 
-    out.?.* = .{
+    out.* = .{
         .width_px = src_w,
         .height_px = src_h,
         .stride = stride,

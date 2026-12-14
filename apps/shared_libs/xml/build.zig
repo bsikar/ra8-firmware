@@ -17,10 +17,19 @@ pub fn build(b: *std.Build) void {
     });
     const optimize = b.standardOptimizeOption(.{});
 
-    const core_lib = b.dependency("ra8_core", .{
+    const core_dep = b.dependency("ra8_core", .{
         .target = target,
         .optimize = optimize,
-    }).artifact("ra8_core");
+    });
+    const core_lib = core_dep.artifact("ra8_core");
+    const core_mod = core_dep.module("ra8_core");
+
+    const xml_mod = b.addModule("xml", .{
+        .root_source_file = b.path("src/xml.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    xml_mod.addImport("ra8_core", core_mod);
 
     const library_module = b.createModule(.{
         .root_source_file = b.path("src/xml_abi.zig"),
@@ -28,6 +37,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
         .pic = true,
     });
+    library_module.addImport("ra8_core", core_mod);
     const library = b.addLibrary(.{
         .name = "xml_reader",
         .linkage = .static,
@@ -44,6 +54,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
+    sut_module.addImport("ra8_core", core_mod);
     const test_module = b.createModule(.{
         .root_source_file = b.path("tests/xml_abi_test.zig"),
         .target = target,
