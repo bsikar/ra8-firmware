@@ -20,3 +20,4 @@ adding a new ADR with status `Supersedes ADR-NNNN`.
 | [0024](./0024-retire-non-zig-first-party-consumers.md) | Retire non-Zig first-party consumers: Rust, Go, and Objective-C (`RA8FW-1517`) | Accepted |
 | [0025](./0025-prune-unsupported-and-duplicate-examples.md) | Prune `_unsupported` and duplicate examples before Zig porting (`RA8FW-1518`) | Accepted |
 | [0026](./0026-permanent-non-zig-allowlist-policy.md) | Permanent non-Zig file allowlist policy (`RA8FW-1519`) | Accepted |
+| [0027](./0027-portable-libraries-fw-prefix.md) | Portable library `fw_` prefix and in-tree boundary (`RA8FW-974`) | Accepted |

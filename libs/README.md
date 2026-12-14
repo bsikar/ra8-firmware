@@ -99,6 +99,12 @@ the portable C rows for the host, riscv32 (ESP32-C) and thumbv7em
 shim in tools/portability_gate_libc; a real port supplies its own libc, so the
 gate checks ISA/semantics portability, not libc availability. Semantic Zig cross-target builds run behind `--image-builds`: the real freestanding image build for each portable library with a build.zig, riscv32-freestanding-none and thumb-freestanding-eabi cortex_m4, ReleaseSmall, via `just checks::portability-image-builds`.
 
+> **Naming decision ([ADR-0027](../docs/adr/0027-portable-libraries-fw-prefix.md) / `RA8FW-974`):**
+> Portable libraries adopt the uniform `fw_` prefix (keeping `libs/if` and
+> `libs/if_stub` as-is and reserving `ra8_*` / `if_ra8_*` strictly for
+> RA8-coupled code), strictly in-tree with zero compatibility aliases.
+> Table row and directory names below stay unchanged until `RA8FW-1641` / `RA8FW-301` execute.
+
 | Library | Class | Decided by |
 |---|---|---|
 | `if` | portable | ra8_core only; this directory is the seam itself |
