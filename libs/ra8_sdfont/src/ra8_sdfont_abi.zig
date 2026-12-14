@@ -27,8 +27,8 @@ pub const Config = abi_types.Config;
 const volume = struct {
     const fs_abi = @import("ra8_fs").abi;
     fn ra8_fs_open(handle: *anyopaque, path: [*:0]const u8, mode: u8, out_file: *?policy.File) u16 { return fs_abi.ra8_fs_open(handle, path, mode, @ptrCast(out_file)); }
-    fn ra8_fs_read(file: policy.File, buf: [*]u8, max_len: u32, out_got: *u32) u16 { return fs_abi.ra8_fs_read(file, buf, max_len, out_got); }
-    fn ra8_fs_close(file: policy.File) u16 { return fs_abi.ra8_fs_close(file); }
+    fn ra8_fs_read(file: policy.File, buf: [*]u8, max_len: u32, out_got: *u32) u16 { return fs_abi.ra8_fs_read(@ptrCast(file), buf, max_len, out_got); }
+    fn ra8_fs_close(file: policy.File) u16 { return fs_abi.ra8_fs_close(@ptrCast(file)); }
     fn ra8_fs_write_file(handle: *anyopaque, path: [*:0]const u8, data: [*]const u8, len: u32) u16 { return fs_abi.ra8_fs_write_file(handle, path, data, len); }
 
     /// `k_ra8_fs_mode_read`.

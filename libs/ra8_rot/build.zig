@@ -55,11 +55,7 @@ pub fn build(b: *std.Build) void {
     const core_mod = b.dependency("ra8_core", .{ .target = target, .optimize = optimize }).module("ra8_core");
     const hal_mod = b.dependency("ra8_hal", .{ .target = target, .optimize = optimize }).module("ra8_hal");
     const psa_mod = b.dependency("ra8_psa_crypto", .{ .target = target, .optimize = optimize }).module("ra8_psa_crypto");
-    _ = b.addModule("ra8_rot", .{
-        .root_source_file = b.path("src/ra8_rot.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
+
 
     const root_module = b.createModule(.{
         .root_source_file = b.path("src/root.zig"),
@@ -69,6 +65,11 @@ pub fn build(b: *std.Build) void {
 
     const test_step = b.step("test", "Run Zig ra8_rot tests");
 
+    const rot_facade = b.addModule("ra8_rot", .{
+        .root_source_file = b.path("src/ra8_rot.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
     var enc_key_mod: ?*std.Build.Module = null;
 
     inline for (units) |unit| {
@@ -93,6 +94,7 @@ pub fn build(b: *std.Build) void {
         abi.addImport("ra8_core", core_mod);
         abi.addImport("ra8_hal", hal_mod);
         abi.addImport("ra8_psa_crypto", psa_mod);
+        abi.addImport("ra8_rot", rot_facade);
         root_module.addImport(b.fmt("{s}_abi", .{unit.name}), abi);
 
         const unit_test = b.createModule(.{

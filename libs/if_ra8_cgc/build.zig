@@ -39,6 +39,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     map_abi.addImport("clock_map", clock_map);
+    map_abi.addImport("fw_if_api", fw_if_api_mod);
 
     const ops_abi = b.createModule(.{
         .imports = &.{ .{ .name = "fw_if_api", .module = fw_if_api_mod }, .{ .name = "ra8_hal", .module = ra8_hal_mod } },

@@ -73,7 +73,7 @@ const FsBackend = extern struct {
     ctx: ?*anyopaque = null,
 };
 
-fn ra8_fs_mount(backend: *const FsBackend, out_handle: *?*anyopaque) u16 { return fs_abi.ra8_fs_mount(@ptrCast(backend), out_handle); }
+fn ra8_fs_mount(backend: *const FsBackend, out_handle: *?*anyopaque) u16 { return fs_abi.ra8_fs_mount(@ptrCast(backend), @ptrCast(out_handle)); }
 fn ra8_fs_unmount(handle: *anyopaque) u16 { return fs_abi.ra8_fs_unmount(handle); }
 
 /// What the transport callbacks need, carried through `ctx`. One card at a
