@@ -26,7 +26,7 @@ maintained once instead of copied into two files.
 | **Board** | EK-RA8D2 with 7.0-inch 1024x600 parallel TFT, OV5640 5 MP camera |
 | **External Memory** | 64 MB Octo-SPI flash, 64 MB SDRAM |
 | **Debugger** | On-board SEGGER J-Link OB (SWD/JTAG) |
-| **Toolchain** | ARM GNU Toolchain (arm-none-eabi-gcc) + CMake |
+| **Toolchain** | Zig 0.17.0 (`zig cc` + `ld.lld`) + legacy CMake |
 | **RTOS** | Optional Eclipse ThreadX 6.5.0; applications may instead use a bare-metal main loop. |
 
 ## Development Approach

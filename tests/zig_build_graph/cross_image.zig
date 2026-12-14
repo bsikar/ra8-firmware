@@ -154,7 +154,7 @@ pub fn addCrossBuildWithOptionsAndToolchain(
     const tools = cross_build.findToolsWithOptionsAndToolchain(b, use_ccache, mcdc, toolchain, opt_override) orelse {
         const notice = b.addSystemCommand(&.{
             "echo",
-            "arm: skipped -- no arm-none-eabi-gcc/objcopy/size on PATH (run `just setup` for the pinned Arm GNU Toolchain)",
+            "arm: skipped -- no arm-none-eabi-gcc/objcopy/size on PATH (pass -Dtoolchain=zigcc to build with Zig)",
         });
         arm_step.dependOn(&notice.step);
         return;

@@ -136,8 +136,12 @@ pub fn build(
                         seen_sys.append(b.allocator, dir) catch @panic("OOM");
                         translator.addSystemIncludePath(pkg_path.lazy(b, dir));
                     }
-                    translator.addSystemIncludePath(.{ .cwd_relative = gccInclude(b, gcc_path) });
-                    translator.addSystemIncludePath(.{ .cwd_relative = libcInclude(b, gcc_path) });
+                    if (gcc_path.len > 0) {
+                        translator.addSystemIncludePath(.{ .cwd_relative = gccInclude(b, gcc_path) });
+                        translator.addSystemIncludePath(.{ .cwd_relative = libcInclude(b, gcc_path) });
+                    } else {
+                        translator.addSystemIncludePath(std.Build.LazyPath.zig_lib.path(b, "include"));
+                    }
                     for (defines) |flag| {
                         if (middleware.splitDefine(flag)) |d| translator.defineCMacro(d.name, d.value);
                     }

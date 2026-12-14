@@ -507,10 +507,20 @@ def analyze_image(
         if candidate_map.is_file():
             map_path = candidate_map
 
-    nm_bin = nm_binary or find_tool("arm-none-eabi-nm")
-    readelf_bin = readelf_binary or find_tool("arm-none-eabi-readelf")
+    nm_bin = (
+        nm_binary
+        or find_tool("arm-none-eabi-nm")
+        or find_tool("llvm-nm")
+        or find_tool("nm")
+    )
+    readelf_bin = (
+        readelf_binary
+        or find_tool("arm-none-eabi-readelf")
+        or find_tool("llvm-readelf")
+        or find_tool("readelf")
+    )
     if not nm_bin:
-        msg = "arm-none-eabi-nm tool not found"
+        msg = "nm tool not found (tried arm-none-eabi-nm, llvm-nm, nm)"
         raise RuntimeError(msg)
 
     symbols, has_heap_section = _read_symbols_and_heap(elf_path, nm_bin, readelf_bin)

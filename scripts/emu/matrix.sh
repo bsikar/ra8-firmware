@@ -139,7 +139,14 @@ is_dualcore_embedded() { # elf src-dir -> 0 (true) if dual-core image
     return 0
   fi
   if [ -n "$elf" ] && [ -f "$elf" ]; then
-    nm_syms="$(arm-none-eabi-nm "$elf" 2>/dev/null || true)"
+    local nm_bin=""
+    for nm_bin in "${RA8_NM:-}" arm-none-eabi-nm llvm-nm nm; do
+      [ -n "$nm_bin" ] && command -v "$nm_bin" >/dev/null 2>&1 && break
+      nm_bin=""
+    done
+    if [ -n "$nm_bin" ]; then
+      nm_syms="$("$nm_bin" "$elf" 2>/dev/null || true)"
+    fi
     if grep -q 'cpu1_reset_handler' <<<"$nm_syms"; then
       return 0
     fi
@@ -272,14 +279,10 @@ EOF
   exit "$sel_fail"
 fi
 
-# The gate calls bare `zig` and `arm-none-eabi-nm`, and the app builds configure
-# through cmake/toolchain-ra8d2.cmake. On the runner and in the devcontainer all
-# of it is on PATH; on a dev box it often lives in user-space installs instead
-# (the Arm toolchain under ~/opt, a zig distribution beside an older one,
-# cmake/just/ninja in ~/.local/bin). Discover and export it here -- RA8_ZIG and
-# RA8_ARM_TOOLCHAIN_BIN keep their documented precedence -- so a local matrix
-# run needs no hand-built PATH and no sudo. After --selftest, which must stay
-# tool-free.
+# The gate calls bare `zig` (and `nm` / `llvm-nm` / optional `arm-none-eabi-nm`).
+# Discover and export user-space tools here -- RA8_ZIG keeps its documented
+# precedence -- so a local matrix run needs no hand-built PATH and no sudo.
+# After --selftest, which must stay tool-free.
 # shellcheck source=scripts/builders/find_tools.sh
 . "$ROOT/scripts/builders/find_tools.sh"
 ra8_find_tools_activate

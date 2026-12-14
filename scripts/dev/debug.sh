@@ -17,7 +17,7 @@
 #
 # Requires:
 #   - SEGGER J-Link package (`JLinkGDBServer`)
-#   - ARM GNU Toolchain (`arm-none-eabi-gdb`)
+#   - `gdb-multiarch` or `arm-none-eabi-gdb`
 
 if [[ "$-" == *p* ]]; then
   unset -v BASH_ENV ENV
@@ -98,8 +98,15 @@ if [[ "$-" == *p* ]]; then
     exit 1
   fi
 
-  if ! command -v arm-none-eabi-gdb &>/dev/null; then
-    echo -e "${RED}Error:${NC} arm-none-eabi-gdb not found in PATH"
+  GDB_BIN=""
+  for cand in gdb-multiarch arm-none-eabi-gdb; do
+    if command -v "$cand" &>/dev/null; then
+      GDB_BIN="$cand"
+      break
+    fi
+  done
+  if [[ -z "$GDB_BIN" ]]; then
+    echo -e "${RED}Error:${NC} neither gdb-multiarch nor arm-none-eabi-gdb found in PATH"
     exit 1
   fi
 
@@ -129,7 +136,7 @@ if [[ "$-" == *p* ]]; then
   sleep 1
 
   # Run gdb with a scripted connect.
-  arm-none-eabi-gdb "$ELF" \
+  "$GDB_BIN" "$ELF" \
     -ex "target remote :2331" \
     -ex "monitor reset halt" \
     -ex "load" \

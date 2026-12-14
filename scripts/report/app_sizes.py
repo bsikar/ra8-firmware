@@ -89,8 +89,8 @@ class AppSizes:
 
 
 def find_size_tool() -> str | None:
-    """Locate arm-none-eabi-size on PATH."""
-    return shutil.which(SIZE_TOOL)
+    """Locate arm-none-eabi-size, llvm-size, or size on PATH."""
+    return shutil.which(SIZE_TOOL) or shutil.which("llvm-size") or shutil.which("size")
 
 
 def collect_elfs(apps_dir: Path = APPS_DIR) -> list[Path]:

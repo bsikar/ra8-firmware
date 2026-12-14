@@ -861,8 +861,12 @@ fn translateHeaders(
     for (patchedHeaderDirs(b, mw)) |dir| translator.addIncludePath(dir);
     for (includeDirs(b.allocator, mw)) |dir| translator.addIncludePath(pkg_path.lazy(b, dir));
     for (systemIncludeDirs(b.allocator, mw)) |dir| translator.addSystemIncludePath(pkg_path.lazy(b, dir));
-    translator.addSystemIncludePath(.{ .cwd_relative = gccInclude(b, tc) });
-    translator.addSystemIncludePath(.{ .cwd_relative = libcInclude(b, tc) });
+    if (tc.gcc.len > 0) {
+        translator.addSystemIncludePath(.{ .cwd_relative = gccInclude(b, tc) });
+        translator.addSystemIncludePath(.{ .cwd_relative = libcInclude(b, tc) });
+    } else {
+        translator.addSystemIncludePath(std.Build.LazyPath.zig_lib.path(b, "include"));
+    }
     for ([_][]const []const u8{ tc.global_defines, unitDefines(b.allocator, mw) }) |set| {
         for (set) |flag| if (splitDefine(flag)) |d| translator.defineCMacro(d.name, d.value);
     }

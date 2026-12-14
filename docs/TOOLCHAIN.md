@@ -18,7 +18,7 @@ versa) -- the cause is almost always a version skew documented below.
 
 | Environment | Role | Can do | Cannot do |
 |-------------|------|--------|-----------|
-| **Mac** (Apple Silicon) | ARM cross-builds + code authoring + containerized Linux builds | `arm-none-eabi-gcc`, `clang-format`, `zig`, `git` | Low-address host unit tests require Linux (`mmap MAP_FIXED <4 GiB`) |
+| **Mac** (Apple Silicon) | ARM cross-builds + code authoring + containerized Linux builds | `zig`, `clang-format`, `git` | Low-address host unit tests require Linux (`mmap MAP_FIXED <4 GiB`) |
 | **Linux host** | Host unit tests, coverage, static checks, ARM cross-build | Full host-side + cross toolchain | -- |
 | **CI** (`.github/workflows/`) | Verification builds on push/PR | Pinned toolchain container | -- |
 | **HIL rig** (Linux controller + on-board J-Link) | Silicon validation (flash + read EK-RA8D2, FPB-RA8E1, and FPB-RA4T1) | The only oracle for cache/power/TZ/timing | -- |
@@ -74,7 +74,7 @@ target; the "status" column flags the known skews.
 
 | Tool | Target (CI) | Mac | dev box | Status |
 |------|-------------|-----|---------|--------|
-| `arm-none-eabi-gcc` (ship binaries) | **15.2.rel1** (`/opt/arm-gnu-toolchain-15.2`: runner + devcontainer, latter by URL+sha256; 13.3 fallback) | **15.2.1** (`~/opt/arm-gnu-toolchain-15.2`) | **15.2.1** (`/opt/arm-gnu-toolchain-15.2`) | **CONVERGED** -- pinned 15.2.rel1 (13.3 fallback), enforced; see 3.1 |
+| `zig` (`zig cc` + `ld.lld` ARM cross-builds) | **0.17.0** (`ZIG_VERSION`, devcontainer `/usr/local/zig`) | 0.17.0 | 0.17.0 | **CONVERGED** -- single ARM cross & host toolchain; see 3.1 and 3.3 |
 | host `gcc` / `g++` (host tools / tests) | **gcc-14** / **g++-14** (Ubuntu 26.04 devcontainer) | n/a (host tests SIGKILL) | **gcc-14** / **g++-14** | CONVERGED -- pinned major in `.devcontainer/Dockerfile` and `check_tool_versions.py` |
 | `zig` (host tools, emulator, Zig build graph) | **0.17.0** (`ZIG_VERSION`, devcontainer `/usr/local/zig`) | 0.17.0 | 0.17.0 | CONVERGED -- checked by `check_tool_versions.py` |
 | `just` | **1.58.0** (`JUST_VERSION`, devcontainer) | 1.58.0 | 1.58.0 (`/usr/local/bin`) | CONVERGED -- checked by `check_tool_versions.py` |
@@ -92,56 +92,18 @@ target; the "status" column flags the known skews.
 
 ## 3. Known divergences + how to handle each
 
-### 3.1 arm-none-eabi-gcc: converged on 15.2.rel1 (with 13.3.rel1 fallback) everywhere (T5-02)
+### 3.1 Arm GNU Toolchain retired: `zig cc` + `ld.lld` + `elf_tool` (RA8FW-1512)
 
-Codegen correctness on the attacker-facing `miniz` ZIP inflater is
-version-specific (arm-gcc 13.3 miscompiles it under strict aliasing where other
-majors do not; worked around with `-fno-strict-aliasing` on the SOUP TUs in
-`cmake/ra8_add_app.cmake`), so every environment is pinned to the **same** Arm GNU
-Toolchain release: **15.2.rel1** (gcc `15.2.1`), while preserving backward-compatible
-fallback support for **13.3.rel1** (gcc `13.3.1`).
+The Arm GNU Toolchain (`arm-gnu-toolchain-15.2` / `arm-none-eabi-gcc`) has been
+removed from `.devcontainer/Dockerfile` and `just setup`. ARM firmware
+cross-builds use the pinned `zig` (`0.17.0`) toolchain (`zig cc` / `zig c++`,
+`zig ar`, `zig ld.lld`, Zig `compiler_rt`, and `tests/zig_build_graph/elf_tool.zig`)
+with `-Dtoolchain=zigcc` (the automatic default whenever `arm-none-eabi-gcc` is
+not present on `PATH`).
 
-**How the pin is enforced:**
-- **Install path + HINTS.** Each environment installs 15.2.rel1 at a standard
-  path: the runner, devcontainer and dev box at
-  `/opt/arm-gnu-toolchain-15.2`, and the Mac at
-  `~/opt/arm-gnu-toolchain-15.2`. `cmake/toolchain-ra8d2.cmake`
-  `find_program`s the cross tools with `HINTS` on those paths (searched before
-  13.3 and `PATH`), so the pinned 15.2 wins regardless of what stray arm-gcc sits on `PATH`
-  (e.g. a Homebrew 14.x). Override with `-DRA8_ARM_TOOLCHAIN_BIN=<dir>`. The `scripts/emu` gates
-  (smoke.sh, eil_all.sh, matrix.sh) additionally locate the toolchain at run
-  time -- `RA8_ARM_TOOLCHAIN_BIN`, then PATH, then `/opt` and `~/opt`
-  `arm-gnu-toolchain-*` layouts -- export it into PATH for the bare
-  `arm-none-eabi-*` calls, and hand the same dir to the configure, so a local
-  run needs no PATH surgery (see `scripts/builders/find_tools.sh`, which
-  discovers `zig` the same way via `RA8_ZIG`).
-- **Version assertion.** The toolchain file runs `-dumpfullversion` and requires
-  major.minor `15.2` (or `13.3` fallback; patch-tolerant; rejects 13.2 and 14.x). A mismatch is a
-  **FATAL error by default** (`RA8_STRICT_TOOLCHAIN` defaults ON) -- a build that
-  silently picks up a stray arm-gcc fails loudly instead of shipping divergent
-  codegen. Pass `-DRA8_STRICT_TOOLCHAIN=OFF` (or `RA8_STRICT_TOOLCHAIN=0` in the
-  environment) for a deliberate one-off local build on a different toolchain.
-- **Reproducible fetch.** `.devcontainer/Dockerfile` owns the 15.2.rel1 release
-  and **URL + sha256** pins for supported host assets: Linux x86-64 /
-  AArch64 and Darwin arm64. The container consumes the matching Linux
-  `ARM_GCC_SHA256_X86_64` / `_AARCH64` archive and installs it to
-  `/opt/arm-gnu-toolchain-15.2` -- byte-identical to the runner, bundling
-  libstdc++ (the old apt `gcc-arm-none-eabi` did not, so C++ apps could not build
-  in the devcontainer) and its own newlib. Linux and Darwin archives are
-  platform-specific and therefore intentionally have different hashes. The
-  base image is digest-pinned.
-
-**To move the pin:** bump `ARM_GCC_RELEASE` + all four `ARM_GCC_SHA256_*` values
-in the Dockerfile and `RA8_PINNED_ARM_GCC_VERSION` in the toolchain file. On
-the Mac, download from
-`developer.arm.com/downloads/-/arm-gnu-toolchain-downloads` and extract to
-`~/opt/arm-gnu-toolchain-<rel>` with `--strip-components=1`; converge the dev
-box through Ansible so its managed install moves under `/opt`. Keep the
-`-fno-strict-aliasing` SOUP guard.
-
-Every build environment should install the pinned toolchain release under
-`/opt/arm-gnu-toolchain-15.2` (or `/opt/arm-gnu-toolchain-13.3`) with its
-checksum verified.
+If `arm-none-eabi-gcc` is present locally for legacy CMake builds or comparison
+runs, `scripts/builders/find_tools.sh` still honors `RA8_ARM_TOOLCHAIN_BIN` and
+`/opt` / `~/opt` installs, and `-Dtoolchain=gcc` remains selectable explicitly.
 
 ### 3.2 clang-format: converged at 22.1.8
 
@@ -192,7 +154,7 @@ formatter and the linter), `.yamllint.yaml`, and `.hadolint.yaml`.
 ### 3.5 ccache: shared across agents, bypassed for instrumented builds
 
 `cmake/ccache.cmake` wires ccache in as `CMAKE_<LANG>_COMPILER_LAUNCHER` for the
-host builds, the arm-none-eabi cross builds and the containerised gate run
+host builds, the ARM cross builds and the containerised gate run
 alike, and the dev box points every one of them at one shared cache
 (`CCACHE_DIR=/var/cache/ccache-ra8`). Measured on that box, a rebuild into a
 *different* build directory goes from almost no hits to almost all of them,

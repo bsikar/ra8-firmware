@@ -11,7 +11,7 @@ pub const OptOverride = enum { default, og, os, oz };
 pub const Cpu = enum { cortex_m85, cortex_m33 };
 
 pub const Config = struct {
-    sysroot_inc: []const u8,
+    sysroot_inc: ?[]const u8 = null,
     cxx_incs: []const []const u8,
     compiler_rt_m85: std.Build.LazyPath,
     compiler_rt_m33: std.Build.LazyPath,
@@ -89,23 +89,31 @@ fn buildCompilerRt(b: *std.Build, cpu: Cpu) std.Build.LazyPath {
     return run.addPrefixedOutputFileArg("-femit-bin=", b.fmt("libcompiler_rt_{s}.a", .{@tagName(cpu)}));
 }
 
-pub fn init(b: *std.Build, gcc_path: []const u8, opt_override: OptOverride) Config {
-    var code: u8 = 0;
-    const raw = b.runAllowFail(&.{ gcc_path, "-print-sysroot" }, &code, .ignore) catch
-        std.debug.panic("{s} -print-sysroot failed for zigcc sysroot lookup", .{gcc_path});
-    const sysroot = std.mem.trim(u8, raw, " \r\n");
-    const sysroot_inc = b.pathJoin(&.{ sysroot, "include" });
-    var libm_code: u8 = 0;
-    const raw_libm = b.runAllowFail(&.{
-        gcc_path,
-        "-mcpu=cortex-m85",
-        "-mthumb",
-        "-mfloat-abi=hard",
-        "-mfpu=fpv5-sp-d16",
-        "-print-file-name=libm.a",
-    }, &libm_code, .ignore) catch "";
-    const libm_trimmed = std.mem.trim(u8, raw_libm, " \r\n");
-    const libm_path = if (std.fs.path.isAbsolute(libm_trimmed)) libm_trimmed else "";
+pub fn init(b: *std.Build, gcc_path: ?[]const u8, opt_override: OptOverride) Config {
+    var sysroot_inc: ?[]const u8 = null;
+    var cxx_incs: []const []const u8 = &.{};
+    var libm_path: []const u8 = "";
+    if (gcc_path) |gcc| {
+        var code: u8 = 0;
+        const raw = b.runAllowFail(&.{ gcc, "-print-sysroot" }, &code, .ignore) catch "";
+        const sysroot = std.mem.trim(u8, raw, " \r\n");
+        if (sysroot.len > 0) {
+            const inc = b.pathJoin(&.{ sysroot, "include" });
+            sysroot_inc = inc;
+            cxx_incs = findCxxIncludeDirs(b, inc);
+        }
+        var libm_code: u8 = 0;
+        const raw_libm = b.runAllowFail(&.{
+            gcc,
+            "-mcpu=cortex-m85",
+            "-mthumb",
+            "-mfloat-abi=hard",
+            "-mfpu=fpv5-sp-d16",
+            "-print-file-name=libm.a",
+        }, &libm_code, .ignore) catch "";
+        const libm_trimmed = std.mem.trim(u8, raw_libm, " \r\n");
+        if (std.fs.path.isAbsolute(libm_trimmed)) libm_path = libm_trimmed;
+    }
     const elf_tool = b.addExecutable(.{
         .name = "elf_tool",
         .root_module = b.createModule(.{
@@ -116,7 +124,7 @@ pub fn init(b: *std.Build, gcc_path: []const u8, opt_override: OptOverride) Conf
     });
     return .{
         .sysroot_inc = sysroot_inc,
-        .cxx_incs = findCxxIncludeDirs(b, sysroot_inc),
+        .cxx_incs = cxx_incs,
         .compiler_rt_m85 = buildCompilerRt(b, .cortex_m85),
         .compiler_rt_m33 = buildCompilerRt(b, .cortex_m33),
         .libm_path = libm_path,
@@ -153,8 +161,10 @@ pub fn startCompile(
             run.addArg(inc);
         }
     }
-    run.addArg("-isystem");
-    run.addArg(cfg.sysroot_inc);
+    if (cfg.sysroot_inc) |inc| {
+        run.addArg("-isystem");
+        run.addArg(inc);
+    }
     return run;
 }
 

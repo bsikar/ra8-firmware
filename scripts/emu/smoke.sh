@@ -488,13 +488,9 @@ else
   apps=("${resolved_apps[@]}")
 fi
 
-# The gate calls bare `zig` and `arm-none-eabi-nm`, and the app builds configure
-# through cmake/toolchain-ra8d2.cmake. On the runner and in the devcontainer all
-# of it is on PATH; on a dev box it often lives in user-space installs instead
-# (the Arm toolchain under ~/opt, a zig distribution beside an older one,
-# cmake/just/ninja in ~/.local/bin). Discover and export it here -- RA8_ZIG and
-# RA8_ARM_TOOLCHAIN_BIN keep their documented precedence -- so a local smoke
-# run needs no hand-built PATH and no sudo.
+# The gate calls bare `zig` (and `nm` / `llvm-nm` / optional `arm-none-eabi-nm`).
+# Discover and export user-space tools here -- RA8_ZIG keeps its documented
+# precedence -- so a local smoke run needs no hand-built PATH and no sudo.
 # shellcheck source=scripts/builders/find_tools.sh
 . "$ROOT/scripts/builders/find_tools.sh"
 ra8_find_tools_activate

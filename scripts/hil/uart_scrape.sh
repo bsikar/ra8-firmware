@@ -101,6 +101,12 @@ find_objcopy() {
       return 0
     fi
   done
+  for cand in llvm-objcopy objcopy; do
+    if command -v "$cand" >/dev/null 2>&1; then
+      command -v "$cand"
+      return 0
+    fi
+  done
   return 1
 }
 

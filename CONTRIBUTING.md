@@ -69,13 +69,11 @@ You need two toolchains:
   Desktop, or another compatible container runtime running because the host
   test fake uses `mmap(MAP_FIXED, ...)`
   at MCU peripheral addresses, which macOS arm64 refuses below 4 GiB.
-* **arm-none-eabi-gcc** (ARM GNU Toolchain) for the cross-compiled
-  firmware build. Use the repository-pinned 13.3.rel1 toolchain shipped in
-  the dev container; compiler output is version-sensitive and other releases
-  are not supported verification environments.
+* **Zig (`0.17.0`)** (`zig cc` + `ld.lld` + `elf_tool`) for cross-compiled
+  ARM firmware builds and host Zig targets (shipped in `.devcontainer/`).
 
-CMake, the C/C++ compilers, the Arm cross-compiler, and Zig are used by the
-build scripts in `just/` and `scripts/`.
+Zig, the host C/C++ compilers, and legacy CMake tooling are driven by the
+recipes in `just/` and `scripts/`.
 
 ## 4. Daily workflow
 
