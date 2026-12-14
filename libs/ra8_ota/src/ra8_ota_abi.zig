@@ -38,7 +38,7 @@ pub const parse = @import("ra8_ota_parse_abi.zig");
 /// Re-exported so the ABI tests share these exact types with the membrane.
 pub const internal = impl;
 
-extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
+const ra8_log_emit_error = @import("ra8_core").log.emitError;
 
 /// The weak hook below, reached through the symbol table so a strong
 /// definition in the firmware (or in a test suite) overrides it at link time.

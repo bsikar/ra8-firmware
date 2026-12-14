@@ -29,7 +29,7 @@ pub const Lsm6dsoError = enum(u16) {
 /// Component tag on this library log lines, matching the C `s_lsm6dso_tag`.
 const tag: [*:0]const u8 = "lsm6dso";
 
-extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
+const ra8_log_emit_error = @import("ra8_core").log.emitError;
 
 /// `ra8_lsm6dso_read_fn_t`.
 pub const ReadFn = *const fn (ctx: ?*anyopaque, reg: u8, buf: ?[*]u8, len: u32) callconv(.c) u16;

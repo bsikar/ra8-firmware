@@ -14,8 +14,18 @@ pub fn build(b: *std.Build) void {
         .default_target = ra8_build.hostDefaultTargetQuery(b),
     });
     const optimize = b.standardOptimizeOption(.{});
+    const jof_mod = b.dependency("jof", .{ .target = target, .optimize = optimize }).module("jof");
+    const book_mod = b.dependency("book", .{ .target = target, .optimize = optimize }).module("book");
+    const imgdec_mod = b.dependency("ra8_imgdec", .{ .target = target, .optimize = optimize }).module("ra8_imgdec");
+    const webp_mod = b.dependency("webp", .{ .target = target, .optimize = optimize }).module("webp");
 
     const c_abi_mod = b.createModule(.{
+        .imports = &.{
+            .{ .name = "jof", .module = jof_mod },
+            .{ .name = "book", .module = book_mod },
+            .{ .name = "ra8_imgdec", .module = imgdec_mod },
+            .{ .name = "webp", .module = webp_mod },
+        },
         .root_source_file = b.path("src/internal/c_abi.zig"),
         .target = target,
         .optimize = optimize,

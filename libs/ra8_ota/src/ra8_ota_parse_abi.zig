@@ -16,7 +16,7 @@ const impl = @import("internal/root.zig");
 /// Re-exported so the ABI tests share these exact types with the membrane.
 pub const internal = impl;
 
-extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
+const ra8_log_emit_error = @import("ra8_core").log.emitError;
 
 /// The C duplicates this immutable literal in every ra8_ota TU.
 const tag: [*:0]const u8 = "ra8_ota";

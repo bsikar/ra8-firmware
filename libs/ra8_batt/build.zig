@@ -17,8 +17,10 @@ pub fn build(b: *std.Build) void {
         .default_target = ra8_build.hostDefaultTargetQuery(b),
     });
     const optimize = b.standardOptimizeOption(.{});
+    const core_mod = b.dependency("ra8_core", .{ .target = target, .optimize = optimize }).module("ra8_core");
 
     const library_module = b.createModule(.{
+        .imports = &.{.{ .name = "ra8_core", .module = core_mod }},
         .root_source_file = b.path("src/ra8_batt_abi.zig"),
         .target = target,
         .optimize = optimize,
@@ -41,6 +43,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     const abi_module = b.createModule(.{
+        .imports = &.{.{ .name = "ra8_core", .module = core_mod }},
         .root_source_file = b.path("src/ra8_batt_abi.zig"),
         .target = target,
         .optimize = optimize,

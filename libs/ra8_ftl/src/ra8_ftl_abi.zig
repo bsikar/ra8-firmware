@@ -16,7 +16,8 @@ pub const mount_core = @import("internal/mount.zig");
 
 const Err = core.Err;
 
-extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
+const ra8_log_emit_error = @import("ra8_core").log.emitError;
+const ra8_io = @import("ra8_io");
 
 const tag: [*:0]const u8 = "ra8_ftl";
 
@@ -91,11 +92,11 @@ comptime {
     std.debug.assert(@offsetOf(Cfg, "reserved_tail_blocks") == ptr * 5 + 8);
 }
 
-extern fn ra8_io_blockdev_read(bd: *const Blockdev, lba: u32, count: u32, buf: [*]u8) Err;
-extern fn ra8_io_blockdev_write(bd: *const Blockdev, lba: u32, count: u32, buf: [*]const u8) Err;
-extern fn ra8_io_blockdev_erase(bd: *const Blockdev, lba: u32, count: u32) Err;
-extern fn ra8_io_blockdev_sync(bd: *const Blockdev) Err;
-extern fn ra8_io_blockdev_get_caps(bd: *const Blockdev, out: *core.Caps) Err;
+inline fn ra8_io_blockdev_read(bd: *const Blockdev, lba: u32, count: u32, buf: [*]u8) Err { return ra8_io.abi.ra8_io_blockdev_read(@ptrCast(bd), lba, count, buf); }
+inline fn ra8_io_blockdev_write(bd: *const Blockdev, lba: u32, count: u32, buf: [*]const u8) Err { return ra8_io.abi.ra8_io_blockdev_write(@ptrCast(bd), lba, count, buf); }
+inline fn ra8_io_blockdev_erase(bd: *const Blockdev, lba: u32, count: u32) Err { return ra8_io.abi.ra8_io_blockdev_erase(@ptrCast(bd), lba, count); }
+inline fn ra8_io_blockdev_sync(bd: *const Blockdev) Err { return ra8_io.abi.ra8_io_blockdev_sync(@ptrCast(bd)); }
+inline fn ra8_io_blockdev_get_caps(bd: *const Blockdev, out: *core.Caps) Err { return ra8_io.abi.ra8_io_blockdev_get_caps(@ptrCast(bd), @ptrCast(out)); }
 
 // ---------------------------------------------------------------------------
 // Physical-block allocation (wear-levelling + reclamation).

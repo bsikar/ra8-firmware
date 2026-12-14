@@ -159,3 +159,31 @@ pub fn auditRequirements(pread: ?PreadFn, pread_ctx: ?*anyopaque, total_size: u6
 pub fn audit(pread: ?PreadFn, pread_ctx: ?*anyopaque, total_size: u64, workspace: *AuditWorkspace, out: *AuditResult) ra8_err_t {
     return jof_audit(pread, pread_ctx, total_size, workspace, out);
 }
+
+pub const c_abi = struct {
+    pub extern fn jof_work_bytes(max_width: u16, max_height: u16, tile_w: u16, tile_h: u16) callconv(.c) u32;
+    pub extern fn jof_webp_work_bytes(max_width: u16, max_height: u16, max_src_bytes: u32) callconv(.c) u32;
+    pub extern fn jof_produce(cfg: ?*const anyopaque, out_info: ?*anyopaque) callconv(.c) ra8_err_t;
+    pub extern fn jof_stored_bound(raw_bytes: u32) callconv(.c) u32;
+    pub extern fn jof_parse(pread: ?*const anyopaque, pread_ctx: ?*anyopaque, total_size: u64, out_info: ?*anyopaque) callconv(.c) ra8_err_t;
+    pub extern fn jof_read_tile(
+        pread: ?*const anyopaque,
+        pread_ctx: ?*anyopaque,
+        info: ?*const anyopaque,
+        tile_x: u16,
+        tile_y: u16,
+        scratch: ?[*]u8,
+        scratch_cap: u32,
+        out_px: ?[*]u8,
+        out_cap: u32,
+        out_w: ?*u16,
+        out_h: ?*u16,
+    ) callconv(.c) ra8_err_t;
+    pub extern fn jof_audit(
+        pread: ?*const anyopaque,
+        pread_ctx: ?*anyopaque,
+        total_size: u64,
+        workspace: ?*anyopaque,
+        out: ?*anyopaque,
+    ) callconv(.c) ra8_err_t;
+};

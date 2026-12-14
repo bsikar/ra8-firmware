@@ -81,3 +81,23 @@ pub extern fn book_src_image_rect(src: ?*const BookSrc, img: ?*const BookImage, 
 pub extern fn book_chapter_text_src(src: ?*const BookSrc, chapter_idx: u32, out: ?[*]u8, cap: usize, out_len: ?*usize) callconv(.c) ra8_err_t;
 pub extern fn book_src_prefetch_chapter(src: ?*const BookSrc, chapter_idx: u32) callconv(.c) ra8_err_t;
 pub extern fn book_chapter_text(base: [*]const u8, chapter_idx: u32, out: [*]u8, cap: usize, out_len: ?*usize) callconv(.c) ra8_err_t;
+
+pub extern fn book_chunked_open(
+    rd: ?*anyopaque,
+    file_read: ?*const anyopaque,
+    file_ctx: ?*anyopaque,
+    file_len: u64,
+    inflate: ?*const anyopaque,
+    table_buf: ?[*]u64,
+    table_cap_entries: u32,
+    staging: ?[*]u8,
+    staging_cap: u32,
+) callconv(.c) ra8_err_t;
+pub extern fn book_chunked_validate_strict(
+    rd: ?*anyopaque,
+    chunk: ?[*]u8,
+    chunk_cap: u32,
+    scratch: ?[*]u8,
+    scratch_cap: u32,
+    out_header: ?*anyopaque,
+) callconv(.c) ra8_err_t;

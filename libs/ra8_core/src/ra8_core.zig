@@ -19,6 +19,7 @@ pub const log = struct {
     extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) callconv(.c) void;
     extern fn ra8_log_emit_warn(tag: [*:0]const u8, message: [*:0]const u8) callconv(.c) void;
     extern fn ra8_log_emit_info(tag: [*:0]const u8, message: [*:0]const u8) callconv(.c) void;
+    extern fn ra8_log_emit_error_val(tag: [*:0]const u8, message: [*:0]const u8, value: u32) callconv(.c) void;
     extern fn ra8_log_emit_debug(tag: [*:0]const u8, message: [*:0]const u8) callconv(.c) void;
     extern fn ra8_log_set_byte_sink(sink: ?ByteSinkFn, ctx: ?*anyopaque) callconv(.c) void;
 
@@ -32,6 +33,10 @@ pub const log = struct {
 
     pub fn emitInfo(tag: [*:0]const u8, message: [*:0]const u8) void {
         ra8_log_emit_info(tag, message);
+    }
+
+    pub fn emitErrorVal(tag: [*:0]const u8, message: [*:0]const u8, value: u32) void {
+        ra8_log_emit_error_val(tag, message, value);
     }
 
     pub fn emitDebug(tag: [*:0]const u8, message: [*:0]const u8) void {
@@ -74,4 +79,12 @@ pub const boot = struct {
     pub fn zeroSdramBss() ra8_err_t {
         return ra8_boot_zero_sdram_bss();
     }
+};
+
+pub const time = struct {
+    extern fn ra8_time_ms() callconv(.c) u32;
+    extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
+
+    pub fn ms() u32 { return ra8_time_ms(); }
+    pub fn delayMs(duration_ms: u32) void { ra8_delay_ms(duration_ms); }
 };
