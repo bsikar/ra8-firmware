@@ -43,6 +43,7 @@
         .ra8_zig_levelx = .{ .path = "libs/ra8_zig_levelx", .lazy = true },
         .ra8_zig_c6proto = .{ .path = "libs/ra8_zig_c6proto", .lazy = true },
         .ra8_zig_tls = .{ .path = "libs/ra8_zig_tls", .lazy = true },
+        .soc_ra8 = .{ .path = "soc/ra8" },
         .ra8_target_model = .{ .path = "libs/ra8_target_model" },
         .ra8_app = .{ .path = "libs/ra8_app" },
         .ra8_nsc = .{ .path = "libs/ra8_nsc" },

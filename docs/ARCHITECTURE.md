@@ -45,10 +45,10 @@ apps/board/stand_alone/<product>/ a proving product, structured as its own repo
   linker_script.ld                 optional app-local memory-map override
   README.md, configs, assets       non-source artifacts stay at the unit root
 
-soc/ra8/boot/                      shared RA8 Cortex-M85 default boot units
+soc/ra8/                           canonical pure-Zig SoC register package (`soc_ra8`) + boot substrate
+  soc/ra8/src/*.zig
   soc/ra8/boot/vector_table.c
   soc/ra8/boot/{system_init,nmi_exception,secure_exception,trustzone_init}.zig
-  soc/ra8/boot/inc/trustzone_init.h
 
 libs/ra8_board_<board>/            board-specific boot profiles and linker scripts
   libs/ra8_board_<board>/src/boot/<profile>/   optional board boot profiles

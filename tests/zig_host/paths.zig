@@ -181,7 +181,6 @@ pub const common_include_dirs = [_][]const u8{
     "../libs/ra8_core/inc",
     "../apps/shared_libs/xml/inc",
     "../soc/ra8/inc",
-    "../soc/ra8/boot/inc",
     "../libs/ra8_hal/inc",
     "../libs/ra8_jpeg/inc",
     "../libs/ra8_net_pal/inc",
