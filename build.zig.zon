@@ -93,7 +93,7 @@
         .ra8_camera = .{ .path = "libs/ra8_camera" },
         .ra8_display_pal = .{ .path = "libs/ra8_display_pal" },
         .ra8_ftl = .{ .path = "libs/ra8_ftl" },
-        .ra8_abi_fixture = .{ .path = "tests/zig_abi_fixture" },
+        .ra8_box_pair_zig = .{ .path = "examples/ek_ra8d2/hw_validated/hil/ra8_box_pair_zig" },
         // Translates C headers for the Zig roots in middleware archives.
         // Marked lazy so external consumers (ra8-emulator) that only import
         // pure-Zig modules (ra8_rpc, ra8_target_model) never fetch translate-c.
@@ -189,7 +189,7 @@
         "libs",
         "tests",
         // What build.zig reads when this package is somebody's dependency:
-        // libs/ra8_hal and tests/zig_abi_fixture reach tools/zig_build by
+        // libs/ra8_hal reaches tools/zig_build by
         // path, and the cross-build graph lists examples/ and port/.
         "tools/zig_build",
         // tests/zig_build_graph imports or builds these host tools.

@@ -456,42 +456,6 @@ def _register_special_test_suites(reg: _TestRegistry) -> None:
         )
         reg.ensure_ctest("test_ra8_npu", "test_ra8_npu")
         reg.ensure_ctest("test_ra8_npu_loader", "test_ra8_npu_loader")
-    fixture_specs = (
-        (
-            "tests/zig_abi_fixture",
-            ("ra8_abi_fixture_c_consumer", "ra8_abi_fixture_rust_consumer"),
-            (
-                "ra8_abi_fixture_c_consumer",
-                "ra8_abi_fixture_rust_consumer",
-                "ra8_abi_fixture_negative_layout",
-                "ra8_abi_fixture_negative_missing_symbol",
-            ),
-        ),
-        (
-            "tests/rust_abi_fixture",
-            (
-                "ra8_rust_abi_fixture_library",
-                "ra8_rust_abi_fixture_c_consumer",
-                "ra8_rust_abi_fixture_zig_consumer",
-            ),
-            (
-                "ra8_rust_abi_fixture_c_consumer",
-                "ra8_rust_abi_fixture_native",
-                "ra8_rust_abi_fixture_zig_consumer",
-                "ra8_rust_abi_fixture_symbols",
-            ),
-        ),
-        (
-            "tests/abi_chain_fixture",
-            ("ra8_abi_chain_library", "ra8_abi_chain_c_consumer"),
-            ("ra8_abi_chain_c_consumer",),
-        ),
-    )
-    for fixture_dir, targets, ctests in fixture_specs:
-        if (reg.repo_root / fixture_dir).is_dir():
-            for tgt in targets:
-                spec = reg.test_targets.setdefault(tgt, TestTargetSpec(cmake_target=tgt))
-                spec.ctest_names.update(ctests)
 
 
 def _ingest_zig_and_removals(cmake_file: Path, clean: str, reg: _TestRegistry) -> None:

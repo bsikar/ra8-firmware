@@ -20,9 +20,6 @@ test category uses the same layout: implementation and test translation units
 live in `<category>/src/`, while authored headers live in `<category>/inc/`.
 Targets include those `inc/` directories and use header basenames, so source
 files do not depend on the repository's physical directory depth.
-The host-only `zig_abi_fixture/` is the intentional exception: its local Zig
-build root, C23 public header, C consumer, and negative fixtures prove the ABI
-membrane rather than an ordinary C unit-test category.
 
 The deliberate exemptions are non-code assets and build machinery. Fixture
 payloads stay below `fixtures/`, fuzz corpora stay below `fuzz/corpus/`, pinned
@@ -57,7 +54,3 @@ cell of each row below and fails if it drifts from the tree in either direction
 | `wireless/` | Wireless and coprocessor interface tests: ESP32-C6 link protocol, Wi-Fi command framing, and BLE transport. |
 | `zig_build_graph/` | Zig tests for the root build graph itself, imported from `build.zig`: the analysis compile commands, the ABI contract, the compile database, app-local modules, the CPU1 image and the app-shape ledger. |
 | `zig_host/` | Modular Zig build-graph helpers imported by `tests/build.zig` to compile `libra8_core_hal.a`, migrated Zig static archives, and consolidated or standalone host unit-test suites without CMake. |
-| `zig_abi_fixture/` | Host-only Zig C-ABI reference fixture: one Zig static library, hand-authored C23 header, C and Rust consumers, and negative layout/symbol fixtures exercised through the reusable CMake helper. |
-| `zig_abi_pairs/` | Single-source ABI behavior vector specs (`vectors.json`), checked C headers under `inc/`, and host parity tests shared by paired C and Rust firmware examples. |
-| `rust_abi_fixture/` | Host-only Rust C-ABI provider fixture: safe Rust logic, a narrow `extern "C"` adapter, authoritative C23 header, native Rust tests, C and Zig consumer vectors, and exact namespaced-symbol enforcement. |
-| `abi_chain_fixture/` | Host-only integration proof that C enters a Zig adapter which calls the Rust provider through a second documented C ABI membrane. |

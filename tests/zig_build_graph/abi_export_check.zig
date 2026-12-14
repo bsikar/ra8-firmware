@@ -6,7 +6,7 @@
 //!
 //! Usage:
 //!   abi_export_check all <zig_exe> <nm_or_dash> <cache_root> <stamp_out>
-//!   abi_export_check negative <nm_or_dash> <fixture_archive> <stamp_out>
+//!   abi_export_check negative <nm_or_dash> <box_archive> <stamp_out>
 
 const builtin = @import("builtin");
 const std = @import("std");
@@ -74,7 +74,7 @@ pub fn main(init: std.process.Init) !void {
 
     if (std.mem.eql(u8, args[1], "negative")) {
         if (args.len != 5) {
-            std.process.fatal("usage: abi_export_check negative <nm_or_dash> <fixture_archive> <stamp_out>", .{});
+            std.process.fatal("usage: abi_export_check negative <nm_or_dash> <box_archive> <stamp_out>", .{});
         }
         try runNegativeMode(arena, init.io, args[2], args[3], args[4]);
         return;
@@ -95,16 +95,16 @@ fn runNegativeMode(
     arena: std.mem.Allocator,
     io: std.Io,
     nm_arg: []const u8,
-    fixture_archive: []const u8,
+    box_archive: []const u8,
     stamp_out: []const u8,
 ) !void {
     const cwd = std.Io.Dir.cwd();
     const nm_exe: ?[]const u8 = if (std.mem.eql(u8, nm_arg, "-")) null else nm_arg;
-    const syms = try extractArchiveSymbols(arena, io, nm_exe, fixture_archive);
+    const syms = try extractArchiveSymbols(arena, io, nm_exe, box_archive);
 
     const fixture_header = try cwd.readFileAlloc(
         io,
-        "tests/zig_abi_fixture/inc/ra8_abi_fixture.h",
+        "libs/ra8_box/inc/ra8_box.h",
         arena,
         .limited(4 * 1024 * 1024),
     );
@@ -120,7 +120,7 @@ fn runNegativeMode(
         );
     }
 
-    const removed_symbol = "ra8_abi_fixture_removed_export";
+    const removed_symbol = "ra8_box_removed_export";
     const negative_header = try std.fmt.allocPrint(
         arena,
         "{s}\nvoid {s}(void);\n",

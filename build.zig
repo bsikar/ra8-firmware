@@ -38,7 +38,6 @@
 //!   test-soup             Compile vendored third-party C (xz-embedded) and run its C suite
 //!   netxduo-host          Compile vendored ThreadX Linux port and NetX Duo and run ra8_ipif
 //!   arm                   Cross-build every app in tests/zig_build_graph/app_table.zig
-//!   rust-arm              Cross-build paired Rust firmware apps (examples/ek_ra8d2)
 //!   threadx-m33           Build the ThreadX kernel for CPU1 (Cortex-M33) as libthreadx_m33.a
 //!   threadx-m33-modules   Build the ThreadX Module Manager for CPU1 as libthreadx_m33_modules.a
 //!   txm-m33               Build the ThreadX module library for CPU1 as libtxm_m33.a
@@ -88,7 +87,6 @@ pub const host_flags = @import("tests/zig_build_graph/host_flags.zig");
 pub const vendored_arm = @import("tests/zig_build_graph/vendored_arm.zig");
 pub const vendored_soup = @import("tests/zig_build_graph/vendored_soup.zig");
 pub const netxduo_host = @import("tests/zig_build_graph/netxduo_host.zig");
-pub const rust_apps = @import("tests/zig_build_graph/rust_apps.zig");
 pub const zig_lib_tests = @import("tests/zig_build_graph/zig_lib_tests.zig");
 pub const gen_tools = @import("tests/zig_build_graph/gen_tools.zig");
 pub const dev_tools = @import("tests/zig_build_graph/dev_tools.zig");
@@ -187,7 +185,7 @@ pub fn build(b: *std.Build) void {
         "ra8: -Dbuild-type={s} is not a configuration this graph declares; it knows {s}",
         .{ build_type_name, build_type.names(b.allocator) },
     );
-    const app_filter = b.option([]const u8, "app", "Build only the named firmware app in arm/rust-arm");
+    const app_filter = b.option([]const u8, "app", "Build only the named firmware app in arm");
     const suite_filter = b.option([]const u8, "suite", "Run only the named C host suite in test-c");
     const tool_filter = b.option([]const u8, "tool", "Build and test only the named host app or tool in tools");
     const shard_filter = b.option([]const u8, "shard", "Deterministic 1-based shard <k>/<n> for test-c and host-tests");
@@ -468,9 +466,6 @@ pub fn build(b: *std.Build) void {
     const host_tests_step = b.step("host-tests", host_tests.step_description);
     host_tests.add(b, host_tests_step, shard_filter, changed_filter);
 
-    const rust_lib_dir = b.option([]const u8, "rust-lib-dir", "Directory containing prebuilt Rust static archives for rust-arm (defaults to invoking cargo)");
-    const rust_arm_step = b.step("rust-arm", rust_apps.step_description);
-    rust_apps.addRustCrossBuild(b, rust_arm_step, arm, rust_lib_dir, app_filter, toolchain, zigcc_opt);
 
     const threadx_m33_step = b.step("threadx-m33", cpu1_threadx.step_description);
     cross_image.addThreadxM33(b, threadx_m33_step, arm);
@@ -599,8 +594,8 @@ pub fn build(b: *std.Build) void {
     print_soup.addArg(vendored_soup.slice.zig_suite_path);
     parity_step.dependOn(&print_soup.step);
 
-    const abi_step = b.step("abi", "Prove the Zig-to-C ABI contract, negative controls included");
-    abi_contract.add(b, abi_step, parity_step, target, optimize);
+    const abi_step = b.step("abi", "Prove migrated Zig libraries export their public C ABI headers");
+    abi_contract.add(b, abi_step, target, optimize);
     test_step.dependOn(abi_step);
 
     // The analysis-input slice's own manifest row: the database, where it
@@ -810,9 +805,6 @@ fn compileDbEntries(b: *std.Build) []const compile_db.Entry {
             .object = b.fmt("soup/{s}.o", .{std.fs.path.basename(source)}),
         }) catch @panic("OOM");
     }
-
-    // --- the ABI-contract slice ------------------------------------
-    abi_contract.appendCompileDbEntries(b, compile_db.Entry, &candidates, host_c_driver);
 
     // --- the ARM cross slice ---------------------------------------
     // The set a host database structurally cannot describe, and the reason

@@ -7,7 +7,6 @@
 const std = @import("std");
 const graph = @import("build_graph");
 const cross_image = graph.cross_image;
-const rust_apps = graph.rust_apps;
 const mw = graph.middleware;
 
 test "selectCrossApps returns all apps when unfiltered and narrows to one when filtered" {
@@ -29,19 +28,6 @@ test "selectCrossApps returns all apps when unfiltered and narrows to one when f
     try std.testing.expect(cross_image.selectCrossApps(allocator, "no_such_app") == null);
 }
 
-test "selectRustApps returns all Rust apps when unfiltered and fails closed on unknown names" {
-    const allocator = std.testing.allocator;
-
-    const all = rust_apps.selectRustApps(allocator, null).?;
-    try std.testing.expectEqual(rust_apps.rust_apps.len, all.len);
-
-    const single = rust_apps.selectRustApps(allocator, "ra8_box_pair_rs").?;
-    defer allocator.free(single);
-    try std.testing.expectEqual(@as(usize, 1), single.len);
-    try std.testing.expectEqualStrings("ra8_box_pair_rs", single[0].cross.name);
-
-    try std.testing.expect(rust_apps.selectRustApps(allocator, "no_such_rust_app") == null);
-}
 
 test "levelx_standalone exports LX_STANDALONE_ENABLE without ThreadX" {
     const record = mw.find("levelx_standalone") orelse return error.TestUnexpectedResult;

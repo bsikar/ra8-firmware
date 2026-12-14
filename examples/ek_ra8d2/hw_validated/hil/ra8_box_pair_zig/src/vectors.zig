@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Freestanding vector table and executor matching
-//! `tests/zig_abi_pairs/ra8_box_pair/vectors.json`.
+//! `vectors.json`.
 
 const ffi = @import("ffi.zig");
 const Ra8Box = ffi.Ra8Box;

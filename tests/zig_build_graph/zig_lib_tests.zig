@@ -31,6 +31,7 @@ const zig_only_test_deps = [_][]const u8{
     "ra8_camera",
     "ra8_display_pal",
     "ra8_ftl",
+    "ra8_box_pair_zig",
 };
 
 /// Wire `test` steps for the Zig-only-tested slice archives and all migrated

@@ -30,9 +30,6 @@ run name="":
     elif [ "${REGEX}" = "test_unarch_xz" ]; then
         "{{ just_executable() }}" zig::test_soup
         exit $?
-    elif [ "${REGEX}" = "test_abi_fixture" ]; then
-        "{{ just_executable() }}" zig::abi
-        exit $?
     elif [ "${REGEX}" = "ra8_ipif" ] || [ "${REGEX}" = "netxduo-host" ]; then
         "{{ just_executable() }}" zig::netxduo-host
         exit $?

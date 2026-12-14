@@ -131,7 +131,6 @@ class RealRepoConfigTests(unittest.TestCase):
             "usb_selftest_cdc",
             "ulpt_demo",
             "lpm_deep_sleep_demo",
-            "ra8_box_pair_rs",
             "ra8_box_pair_zig",
             "rtt_log_demo",
             "threadx_netx_tcp_echo",

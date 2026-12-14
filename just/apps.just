@@ -109,16 +109,6 @@ build app="" build_type="RelWithDebInfo":
     toolchain="$(python3 scripts/dev/ra8_apps.py toolchain "{{ app }}")"
     build_dir="$(python3 scripts/dev/ra8_apps.py build-dir "{{ app }}")"
     app_name="$(python3 scripts/dev/ra8_apps.py name "{{ app }}")"
-    if [ "$toolchain" = "zig-rust" ]; then
-        if ! command -v cargo >/dev/null 2>&1 && [ -x "${HOME:-}/.cargo/bin/cargo" ]; then
-            export PATH="${HOME}/.cargo/bin:${PATH}"
-        fi
-        activate_zig_arm
-        zig_prefix="${build_dir}/.zig-out"
-        "${RA8_ZIG:-zig}" build rust-arm -Dapp="$app_name" -Dbuild-type="{{ build_type }}" --prefix "$zig_prefix"
-        copy_zig_arm_artifacts "$zig_prefix/arm" "$build_dir" "$app_name"
-        exit 0
-    fi
     if zig_entry="$(lookup_zig_cross_app "{{ app }}" 2>/dev/null)"; then
         app_name="${zig_entry%%$'\t'*}"
         app_dir="${zig_entry#*$'\t'}"

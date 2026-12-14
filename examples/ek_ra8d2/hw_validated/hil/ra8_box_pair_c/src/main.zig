@@ -1,6 +1,7 @@
 //! Paired client verifying `ra8_box` Zig C ABI vectors on EK-RA8D2.
 
 const std = @import("std");
+const vectors = @import("vectors.zig");
 
 const k_ra8_ok: u16 = 0;
 const k_ra8_board_led1: u8 = 0;
@@ -12,18 +13,13 @@ const k_pair_dec_base: u16 = 10;
 
 const BringupCfg = extern struct { console_baud: u32 = 0, leds_mask: u32 = 0, enable_interrupts: bool = false };
 const BringupOut = extern struct { cpuclk0_hz: u32 = 0, pclka_hz: u32 = 0 };
-const BoxPairResult = extern struct { total: u16 = 0, passed: u16 = 0, failed: u16 = 0, failed_id: ?[*:0]const u8 = null };
-
-comptime {
-    if (@sizeOf(BoxPairResult) != 12) @compileError("BoxPairResult size mismatch");
-}
+const BoxPairResult = vectors.PairResult;
 
 extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u16;
 extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u16;
 extern fn ra8_board_led_toggle(led: u8) callconv(.c) u16;
 extern fn ra8_isr_globals_enable() callconv(.c) void;
 extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
-extern fn ra8_box_pair_run_all(out: *BoxPairResult) callconv(.c) bool;
 
 export var g_ra8_box_pair_c_pass: u32 = 0;
 
@@ -72,7 +68,7 @@ fn emitBanner(ok: bool, res: *const BoxPairResult) void {
         len = appendU16(&buf, len, res.total);
         len = appendSlice(&buf, len, "\r\n");
     } else {
-        const id: []const u8 = if (res.failed_id) |ptr| std.mem.span(ptr) else "unknown";
+        const id: []const u8 = res.failed_id orelse "unknown";
         len = appendSlice(&buf, len, "RA8_BOX_PAIR_C FAIL ");
         len = appendU16(&buf, len, res.failed);
         len = appendSlice(&buf, len, "/");
@@ -93,8 +89,8 @@ fn setupOrHalt() void {
 export fn main() callconv(.c) void {
     setupOrHalt();
     ra8_isr_globals_enable();
-    var result = BoxPairResult{};
-    const ok = ra8_box_pair_run_all(&result);
+    const result = vectors.runAll();
+    const ok = result.failed == 0;
     const pass_latch: *volatile u32 = &g_ra8_box_pair_c_pass;
     if (!ok) {
         pass_latch.* = 0;

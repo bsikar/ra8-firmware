@@ -100,8 +100,7 @@ pub const apps = [_]CrossApp{
         },
     },
     .{
-        // RA8FW-997: C client of the ra8_box Zig C ABI executing shared
-        // vectors from tests/zig_abi_pairs/ra8_box_pair/vectors.json.
+        // RA8FW-997: Paired client of the ra8_box Zig C ABI executing shared vectors.
         .name = "ra8_box_pair_c",
         .dir = "examples/ek_ra8d2/hw_validated/hil/ra8_box_pair_c",
         .board = "libs/ra8_board_ek_ra8d2",
@@ -110,13 +109,6 @@ pub const apps = [_]CrossApp{
         .zig_libraries = &.{"ra8_box"},
         .zig_main = "src/main.zig",
         .stack_bytes = 4096,
-        .extra_srcs = &.{"tests/zig_abi_pairs/ra8_box_pair/src/ra8_box_pair_runner.c"},
-        .local = .{
-            .include_dirs = &.{
-                "libs/ra8_ui/inc",
-                "tests/zig_abi_pairs/ra8_box_pair/inc",
-            },
-        },
     },
     .{
         // A/B OTA orchestration firmware running ra8_flash.c out of SRAM.
