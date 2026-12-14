@@ -303,22 +303,13 @@ pub const apps = [_]CrossApp{
         .local = .{
             .include_dirs = &.{
                 "examples/ek_ra8d2/common/network_provision/inc",
-                "port/netxduo/inc",
-                "pkg:netxduo/addons/dhcp",
+                "gen:ra8_zig_tcpip:tcpip_headers",
             },
             .extra_sources = &.{
-                "port/netxduo/src/nx_ether_driver_c6.zig",
-                "port/netxduo/src/ra8_ipif.zig",
-                "port/netxduo/src/ra8_ipif_wifi.zig",
+                "libs/ra8_zig_tcpip/src/nx_ether_driver_c6.zig",
+                "libs/ra8_zig_tcpip/src/ra8_ipif.zig",
+                "libs/ra8_zig_tcpip/src/ra8_ipif_wifi.zig",
             },
-            .suppressed_sources = &.{.{
-                .path = "pkg:netxduo/addons/dhcp/nxd_dhcp_client.c",
-                .suppressions = &.{
-                    "-Wno-discarded-qualifiers",
-                    "-Wno-cast-align",
-                    "-Wno-cast-qual",
-                },
-            }},
         },
     },
     .{

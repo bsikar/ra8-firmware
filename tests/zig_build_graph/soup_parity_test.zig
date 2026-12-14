@@ -15,7 +15,6 @@ const cross_build = graph.cross_build;
 const app_local = graph.app_local;
 const cpu1_tx = graph.cross_image;
 
-const cmake_netxduo = @embedFile("cmake_netxduo");
 const cmake_usbx = @embedFile("cmake_usbx");
 const cmake_ra8_warnings = @embedFile("cmake_ra8_warnings");
 const cmake_ccache = @embedFile("cmake_ccache");
@@ -47,15 +46,11 @@ test "RA8FW-1621: rtos_tx_compat replaces retired threadx and threadx_ns with fi
     try std.testing.expectEqual(@as(usize, 0), mw.rtos_tx_compat.soup_c_dirs.len);
 }
 
-test "RA8FW-1471: netxduo matches cmake/netxduo.cmake core-only compile and nx_secure inc posture" {
-    try std.testing.expect(std.mem.indexOf(u8, cmake_netxduo, "nx_secure/inc") != null);
-    try std.testing.expect(std.mem.indexOf(u8, cmake_netxduo, "crypto_libraries/inc") != null);
-    try std.testing.expect(containsStr(mw.netxduo.soup_c_dirs, "pkg:netxduo/common/src"));
-    try std.testing.expect(!containsStr(mw.netxduo.soup_c_dirs, "pkg:netxduo/nx_secure/src"));
-    try std.testing.expect(!containsStr(mw.netxduo.soup_c_dirs, "pkg:netxduo/crypto_libraries/src"));
-    try std.testing.expect(containsStr(mw.netxduo.public_system_include_dirs, "pkg:netxduo/nx_secure/inc"));
-    try std.testing.expect(containsStr(mw.netxduo.public_system_include_dirs, "pkg:netxduo/crypto_libraries/inc"));
-    try std.testing.expect(containsStr(mw.netxduo.app_sources, "port/netxduo/src/nx_ether_driver_ra8_eth.zig"));
+test "RA8FW-1471: netxduo resolves to ra8_zig_tcpip_compat archive and headers" {
+    try std.testing.expectEqual(@as(usize, 0), mw.netxduo.soup_c_dirs.len);
+    try std.testing.expectEqualStrings("ra8_zig_tcpip_compat", mw.netxduo.zig_archives[0].artifact);
+    try std.testing.expect(containsStr(mw.netxduo.public_system_include_dirs, "gen:ra8_zig_tcpip:tcpip_headers"));
+    try std.testing.expect(containsStr(mw.netxduo.app_sources, "libs/ra8_zig_tcpip/src/nx_ether_driver_ra8_eth.zig"));
 }
 
 test "RA8FW-1472: usbx matches cmake/usbx.cmake defines, device classes, and host-stack exclusions" {

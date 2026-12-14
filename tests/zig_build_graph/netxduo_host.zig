@@ -10,10 +10,7 @@ const pkg_path = @import("pkg_path.zig");
 
 pub const step_description = "Run the ra8_ipif host harness over tx_compat_posix and NetX Duo";
 
-pub const vendored_dirs = [_][]const u8{
-    "pkg:netxduo/common/src",
-    "pkg:netxduo/addons/dhcp",
-};
+pub const vendored_dirs = [_][]const u8{};
 pub const vendored_flags = [_][]const u8{
     "-std=gnu11",
     "-D_GNU_SOURCE",
@@ -22,18 +19,14 @@ pub const vendored_flags = [_][]const u8{
 };
 
 pub const first_party_sources = [_][]const u8{
-    "port/netxduo/src/ra8_ipif.zig",
-    "port/netxduo/tests/host/netx_ipif_harness.zig",
+    "libs/ra8_zig_tcpip/src/ra8_ipif.zig",
+    "libs/ra8_zig_tcpip/tests/host/netx_ipif_harness.zig",
     "libs/ra8_zig_rtos/src/tx_compat_posix.zig",
 };
 pub const first_party_flags = [_][]const u8{ "-std=c23", "-DTX_INCLUDE_USER_DEFINE_FILE", "-fno-sanitize=undefined" };
 
 pub const include_paths = [_][]const u8{
     "libs/ra8_zig_rtos/inc",
-    "pkg:netxduo/common/inc",
-    "pkg:netxduo/addons/dhcp",
-    "pkg:netxduo/ports/linux/gnu/inc",
-    "port/netxduo/inc",
     "libs/ra8_core/inc",
     "libs/ra8_wifi/inc",
 };
@@ -92,6 +85,12 @@ pub fn add(
     translator.defineCMacro("alignof", "_Alignof");
     translator.defineCMacro("nullptr", "((void*)0)");
     translator.defineCMacro("TX_INCLUDE_USER_DEFINE_FILE", "1");
+    const tcpip_dep = b.dependency("ra8_zig_tcpip", .{
+        .target = target,
+        .optimize = optimize,
+    });
+    const tcpip_hdr_dir = tcpip_dep.namedWriteFiles("tcpip_headers").getDirectory();
+    translator.addIncludePath(tcpip_hdr_dir);
     for (include_paths) |include_path| {
         translator.addIncludePath(pkg_path.lazy(b, include_path));
     }
@@ -128,6 +127,7 @@ pub fn add(
     module.addImport("c", translator.mod);
     module.addObject(ipif_obj);
     module.addObject(tx_obj);
+    module.addIncludePath(tcpip_hdr_dir);
     for (include_paths) |include_path| {
         module.addIncludePath(pkg_path.lazy(b, include_path));
     }
@@ -138,6 +138,7 @@ pub fn add(
             .flags = &vendored_flags,
         });
     }
+    module.linkLibrary(tcpip_dep.artifact("ra8_zig_tcpip_compat"));
     module.linkSystemLibrary("pthread", .{});
     module.linkSystemLibrary("m", .{});
 

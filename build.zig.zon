@@ -119,11 +119,7 @@
             .lazy = true,
         },
         .ra8_zig_ble = .{ .path = "libs/ra8_zig_ble" },
-        .netxduo = .{
-            .url = "https://github.com/eclipse-threadx/netxduo/archive/8b6e03ac30ab688bec02c69d42f2304b7f72a202.tar.gz",
-            .hash = "N-V-__8AAPZtwAhYa3pneorsST1dPMt0UEWk2_bDy9Cdc3To",
-            .lazy = true,
-        },
+        .ra8_zig_tcpip = .{ .path = "libs/ra8_zig_tcpip" },
         // Eclipse ThreadX kernel (threadx / threadx_ns middleware).
         // Mbed TLS and TF-PSA-Crypto, from bsikar forks that only add the
         // generated headers upstream builds at configure time. The Zig build

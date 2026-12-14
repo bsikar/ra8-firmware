@@ -5,7 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
-const common = @import("internal/nx_ether_common.zig");
+const common = @import("nx_ether_common.zig");
 const C = common.Common(c);
 
 const k_worker_stack_bytes: usize = 4096;

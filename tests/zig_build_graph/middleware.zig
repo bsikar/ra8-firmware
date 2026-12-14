@@ -322,27 +322,23 @@ pub const levelx = Middleware{
     .app_include_dirs = &.{"gen:ra8_zig_levelx:lx_headers"},
 };
 
-/// Eclipse NetX Duo core TCP/IP stack over ThreadX and the ra8_eth driver.
+/// First-party Zig TCP/IP stack + NetX Duo C-ABI compat (`libs/ra8_zig_tcpip`).
 pub const netxduo = Middleware{
     .name = "netxduo",
-    .soup_c_dirs = &.{"pkg:netxduo/common/src"},
+    .soup_c_dirs = &.{},
     .soup_asm_dirs = &.{},
     .replaced_basenames = &.{},
     .project_sources = &.{},
     .private_include_dirs = &.{},
     .public_include_dirs = &.{},
-    .public_system_include_dirs = &.{
-        "pkg:netxduo/common/inc",
-        "pkg:netxduo/crypto_libraries/inc",
-        "pkg:netxduo/nx_secure/inc",
-        "pkg:netxduo/ports/cortex_m85/gnu/inc",
-    },
+    .public_system_include_dirs = &.{"gen:ra8_zig_tcpip:tcpip_headers"},
     .public_defines = &.{},
     .link_options = &.{},
     .requires = &.{"rtos_tx_compat"},
     .link_objects = true,
-    .app_sources = &.{"port/netxduo/src/nx_ether_driver_ra8_eth.zig"},
-    .app_include_dirs = &.{"port/netxduo/inc"},
+    .zig_archives = &.{.{ .dep = "ra8_zig_tcpip", .artifact = "ra8_zig_tcpip_compat" }},
+    .app_sources = &.{"libs/ra8_zig_tcpip/src/nx_ether_driver_ra8_eth.zig"},
+    .app_include_dirs = &.{"gen:ra8_zig_tcpip:tcpip_headers"},
 };
 
 pub const mbedtls = soup.mbedtls;
