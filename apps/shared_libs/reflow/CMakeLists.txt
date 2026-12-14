@@ -30,26 +30,10 @@
 #
 
 # =============================================================================
-# v1 vs v2 (LiteHTML) selection
+# v1 (ra8_reflow_parse) vs v2 (ra8_reflow_v2 / zig_layout)
 # =============================================================================
 #
-# The v1 engine (src/*.c) is the hand-rolled
-# greedy line-break / page-break implementation that was validated
-# against the EK-RA8D2 panel. v2 lives in v2/src/ and uses
-# LiteHTML (vendored at apps/shared_libs/third_party/litehtml/) as the rendering
-# engine. v2 is OFF by default until validated.
-#
-# Consumers (apps/board/stand_alone/ereader/, tests/) check this option and add
-# either the v1 src/*.c globs or the v2/src/reflow_v2.cpp source.
-
-option(REFLOW_USE_LITEHTML
-       "Build the LiteHTML-backed v2 reflow engine instead of the v1 hand-rolled one" OFF
-)
-
-if(REFLOW_USE_LITEHTML)
-  message(STATUS "reflow: using v2 (LiteHTML) engine")
-else()
-  message(STATUS "reflow: using v1 (hand-rolled) engine [default]")
-endif()
-
-# Consumers reach into inc/ + src/ (or v2/src/) directly.
+# LiteHTML (third_party/litehtml) and reflow_v2.cpp are retired (RA8FW-1624).
+# v1 (ra8_reflow_parse) stays the default for pinned HIL CRC demos, while
+# v2 (ra8_reflow_v2) is backed by the freestanding Zig zig_layout engine
+# (apps/shared_libs/zig_layout).

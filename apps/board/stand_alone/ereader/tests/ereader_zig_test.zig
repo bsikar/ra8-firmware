@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const t = @import("er_types");
+const zl = @import("zig_layout");
 
 extern fn er_lowpower_init(ctx: ?*t.er_lp_ctx_t, cfg: ?*const t.er_lp_config_t) callconv(.c) t.ra8_err_t;
 extern fn er_lowpower_set_enabled(ctx: ?*t.er_lp_ctx_t, enabled: bool) callconv(.c) t.ra8_err_t;
@@ -243,4 +244,38 @@ test "er_render_accel validation guards" {
     try std.testing.expectEqual(t.k_ra8_err_null_ptr, er_render_accel_init(null, null));
     try std.testing.expectEqual(t.k_ra8_err_invalid_arg, er_render_accel_init(&accel, &bad_cfg));
     try std.testing.expectEqual(t.k_ra8_err_not_initialized, er_render_accel_deinit(&accel));
+}
+
+test "ereader chapter zig_layout deterministic golden digest and pagination" {
+    var arena_buf: [256 * 1024]u8 align(16) = undefined;
+    const ch0 =
+        "<html><head><style>" ++
+        "h1 { text-align: center; } p { text-align: justify; }" ++
+        "</style></head><body>" ++
+        "<h1>Chapter I: Down the Rabbit-Hole</h1>" ++
+        "<p>Alice was beginning to get very tired of sitting by her sister on the bank, " ++
+        "and of having nothing to do: once or twice she had peeped into the book her sister " ++
+        "was reading, but it had no pictures or conversations in it.</p>" ++
+        "<p><a href=\"ch2.xhtml#pool\">Chapter II</a></p>" ++
+        "</body></html>";
+
+    const r1 = try zl.renderXhtml(&arena_buf, ch0, .{
+        .layout = .{
+            .viewport_w = 896,
+            .viewport_h = 432,
+            .defaults = .{ .font_px = 22 },
+        },
+    });
+    const d1 = r1.display_list.digest64();
+    try std.testing.expect(d1 != 0);
+    try std.testing.expect(r1.display_list.pages.items.len >= 1);
+
+    const r2 = try zl.renderXhtml(&arena_buf, ch0, .{
+        .layout = .{
+            .viewport_w = 896,
+            .viewport_h = 432,
+            .defaults = .{ .font_px = 22 },
+        },
+    });
+    try std.testing.expectEqual(d1, r2.display_list.digest64());
 }

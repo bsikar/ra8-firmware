@@ -1,7 +1,7 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:8ea57bc5-537e-5266-b3af-3859f1ac0e4c",
+  "serialNumber": "urn:uuid:08630f6d-7c52-51e3-ab63-9de36d33f670",
   "version": 1,
   "metadata": {
     "tools": [
@@ -428,73 +428,6 @@
         {
           "name": "ra8:note4",
           "value": "Second attribution file: NOTICE at the package root."
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "litehtml",
-      "name": "litehtml",
-      "group": "litehtml",
-      "version": "0.9+git.8836bc1b (2026-01-10 default-branch snapshot)",
-      "description": "HTML/CSS layout engine; linked by apps/shared_libs/reflow (EPUB).",
-      "scope": "required",
-      "licenses": [
-        {
-          "license": {
-            "id": "BSD-3-Clause"
-          }
-        }
-      ],
-      "purl": "pkg:github/litehtml/litehtml@8836bc1bc35ca0cfd71dc0386ef841d5cbc3bd5e",
-      "hashes": [
-        {
-          "alg": "SHA-256",
-          "content": "4af469c0ec46828d290f9348293e557b50d0e026acab296b2754d997ed2a1e9e"
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "vcs",
-          "url": "https://github.com/litehtml/litehtml"
-        }
-      ],
-      "properties": [
-        {
-          "name": "ra8:provenance",
-          "value": "commit-pinned-sha256"
-        },
-        {
-          "name": "ra8:path",
-          "value": "apps/shared_libs/third_party/litehtml"
-        },
-        {
-          "name": "ra8:fileCount",
-          "value": "215"
-        },
-        {
-          "name": "ra8:upstreamCommit",
-          "value": "8836bc1bc35ca0cfd71dc0386ef841d5cbc3bd5e"
-        },
-        {
-          "name": "ra8:upstreamRef",
-          "value": "8836bc1bc35ca0cfd71dc0386ef841d5cbc3bd5e"
-        },
-        {
-          "name": "ra8:licenseFile",
-          "value": "apps/shared_libs/third_party/litehtml/LICENSE"
-        },
-        {
-          "name": "ra8:modified",
-          "value": "false"
-        },
-        {
-          "name": "ra8:note0",
-          "value": "Pinned by tree fingerprint: all 215 vendored files are byte-identical to upstream commit 8836bc1b, the single exact match among the 1040 commits reachable from the upstream default branch (340 commits past the v0.9 tag). The vendored subset drops doc/, support/, README.md and the MSVC project files."
-        },
-        {
-          "name": "ra8:note1",
-          "value": "Feeds untrusted EPUB HTML/CSS from a dev-branch snapshot; prefer a tagged release at the next re-vendor (SOUP-4)."
         }
       ]
     },

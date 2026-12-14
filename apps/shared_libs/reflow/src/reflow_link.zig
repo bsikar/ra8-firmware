@@ -15,7 +15,7 @@
 //!
 //! Pure query logic over engine fields: no layout state, no stbtt, no
 //! allocation. The exports keep C linkage so the remaining C callers
-//! (and the litehtml v2 engine branch, which still compiles the C TU)
+//! (and the zig_layout v2 engine branch, RA8FW-1624)
 //! link against them exactly as before.
 //!
 //! @since 0.1.0

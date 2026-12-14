@@ -72,7 +72,7 @@ zig build test -Dsuite=all -j2
 The following CMake targets are intentionally outside `tests/build.zig`:
 
 - `test_coverage_compile_all`: coverage-only aggregator built only when `RA8_MCDC=ON`.
-- `test_reflow_v2`: opt-in LiteHTML v2 C++ engine test (`REFLOW_USE_LITEHTML=ON`; default builds v1 reflow).
+- `test_reflow_v2`: `zig_layout`-backed reflow v2 host unit and golden parity suite (`ra8_reflow_v2`, included in `apps` / `app_reflow`).
 - `test_ra8_shard_tests`: Python test script (`tests/test_shard_tests.py`).
 - `test_alphabet_soup_cli_*`: shell/CLI exit-code wrapper checks over the `alphabet_soup` executable.
 - Per-library native Zig unit tests (`*_zig_tests`): owned by each library's `build.zig` and the root `zig build test-zig` step.

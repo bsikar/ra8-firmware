@@ -54,18 +54,45 @@ pub const FixedArena = struct {
         return self.high_water;
     }
 
-    pub fn allocBytes(self: *FixedArena, len: usize, comptime alignment: usize) Error![]u8 {
-        comptime std.debug.assert(std.math.isPowerOfTwo(alignment));
+    pub noinline fn allocBytesAligned(self: *FixedArena, len: usize, alignment: usize) Error![]u8 {
         if (len == 0) return self.buf[self.offset..self.offset];
         const base_addr = @intFromPtr(self.buf.ptr);
         const cur_addr = base_addr + self.offset;
-        const aligned_addr = std.mem.alignForward(usize, cur_addr, alignment);
+        const aligned_addr = (cur_addr + alignment - 1) & ~(alignment - 1);
         const aligned_off = aligned_addr - base_addr;
         const end_off = std.math.add(usize, aligned_off, len) catch return error.OutOfMemory;
         if (end_off > self.buf.len) return error.OutOfMemory;
         self.offset = end_off;
         if (end_off > self.high_water) self.high_water = end_off;
         return self.buf[aligned_off..end_off];
+    }
+
+    pub fn allocBytes(self: *FixedArena, len: usize, comptime alignment: usize) Error![]u8 {
+        comptime std.debug.assert(std.math.isPowerOfTwo(alignment));
+        return self.allocBytesAligned(len, alignment);
+    }
+
+    noinline fn listGrowBytes(
+        self: *FixedArena,
+        cur_ptr: ?[*]const u8,
+        cur_len: usize,
+        cap: *usize,
+        elem_size: usize,
+        elem_align: usize,
+        min_need: usize,
+    ) Error![*]u8 {
+        var new_cap: usize = if (cap.* == 0) 8 else cap.* * 2;
+        while (new_cap < min_need) {
+            new_cap = std.math.mul(usize, new_cap, 2) catch return error.OutOfMemory;
+        }
+        const new_bytes_len = std.math.mul(usize, new_cap, elem_size) catch return error.OutOfMemory;
+        const new_slice = try self.allocBytesAligned(new_bytes_len, elem_align);
+        if (cur_len > 0) {
+            const old_bytes_len = cur_len * elem_size;
+            @memcpy(new_slice[0..old_bytes_len], cur_ptr.?[0..old_bytes_len]);
+        }
+        cap.* = new_cap;
+        return new_slice.ptr;
     }
 
     pub fn create(self: *FixedArena, comptime T: type) Error!*T {
@@ -97,37 +124,27 @@ pub const FixedArena = struct {
             const Self = @This();
 
             pub fn append(self: *Self, arena: *FixedArena, item: T) Error!void {
-                if (self.items.len == self.cap) {
-                    const new_cap: usize = if (self.cap == 0) 8 else self.cap * 2;
-                    const new_buf = try arena.alloc(T, new_cap);
-                    if (self.items.len > 0) {
-                        @memcpy(new_buf[0..self.items.len], self.items);
-                    }
-                    self.items = new_buf[0..self.items.len];
-                    self.cap = new_cap;
+                const len = self.items.len;
+                var full: [*]T = self.items.ptr;
+                if (len == self.cap) {
+                    const raw = try arena.listGrowBytes(@ptrCast(full), len, &self.cap, @sizeOf(T), @alignOf(T), len + 1);
+                    full = @ptrCast(@alignCast(raw));
                 }
-                const full: [*]T = self.items.ptr;
-                full[self.items.len] = item;
-                self.items = full[0 .. self.items.len + 1];
+                full[len] = item;
+                self.items = full[0 .. len + 1];
             }
 
             pub fn appendSlice(self: *Self, arena: *FixedArena, slice: []const T) Error!void {
                 if (slice.len == 0) return;
-                if (self.items.len + slice.len > self.cap) {
-                    var new_cap: usize = if (self.cap == 0) 8 else self.cap * 2;
-                    while (new_cap < self.items.len + slice.len) {
-                        new_cap = std.math.mul(usize, new_cap, 2) catch return error.OutOfMemory;
-                    }
-                    const new_buf = try arena.alloc(T, new_cap);
-                    if (self.items.len > 0) {
-                        @memcpy(new_buf[0..self.items.len], self.items);
-                    }
-                    self.items = new_buf[0..self.items.len];
-                    self.cap = new_cap;
+                const len = self.items.len;
+                const need = len + slice.len;
+                var full: [*]T = self.items.ptr;
+                if (need > self.cap) {
+                    const raw = try arena.listGrowBytes(@ptrCast(full), len, &self.cap, @sizeOf(T), @alignOf(T), need);
+                    full = @ptrCast(@alignCast(raw));
                 }
-                const full: [*]T = self.items.ptr;
-                @memcpy(full[self.items.len .. self.items.len + slice.len], slice);
-                self.items = full[0 .. self.items.len + slice.len];
+                @memcpy(full[len..need], slice);
+                self.items = full[0..need];
             }
 
             pub fn clearRetainingCapacity(self: *Self) void {

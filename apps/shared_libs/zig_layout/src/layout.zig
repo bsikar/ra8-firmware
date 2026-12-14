@@ -119,6 +119,43 @@ fn cellLayoutCallback(
     return res.height;
 }
 
+fn resolveBoxExtent(
+    len: css.Length,
+    fs: i32,
+    root_fs: i32,
+    ref_px: i32,
+    chrome: i32,
+    border_box: bool,
+    min_clamp: i32,
+) i32 {
+    const spec = len.resolve(fs, root_fs, ref_px);
+    return @max(min_clamp, if (border_box) spec - chrome else spec);
+}
+
+pub noinline fn emitBoxChrome(
+    arena: *FixedArena,
+    dl: *DisplayList,
+    rect: dl_mod.Rect,
+    bg: css.Color,
+    border: style_mod.EdgePx,
+    border_color: css.Color,
+) arena_mod.Error!void {
+    if (bg.a > 0) {
+        try dl.ops.append(arena, .{ .kind = .fill_rect, .rect = rect, .color = bg });
+    }
+    if (border.top > 0 or border.right > 0 or border.bottom > 0 or border.left > 0) {
+        try dl.ops.append(arena, .{
+            .kind = .border_rect,
+            .rect = rect,
+            .color = border_color,
+            .border_top = @intCast(border.top),
+            .border_right = @intCast(border.right),
+            .border_bottom = @intCast(border.bottom),
+            .border_left = @intCast(border.left),
+        });
+    }
+}
+
 fn layoutBlock(
     lctx: *LayoutContext,
     node_idx: xhtml.NodeIndex,
@@ -146,20 +183,16 @@ fn layoutBlock(
     var mr = if (st.margin.right.unit == .auto) @as(i32, 0) else st.margin.right.resolve(fs, root_fs, contain_w);
 
     const chrome_h = pad.horizontal() + border.horizontal();
+    const is_bb = (st.box_sizing == .border_box);
     var content_w: i32 = @max(1, contain_w - ml - mr - chrome_h);
     if (st.width.unit != .auto and st.width.unit != .none) {
-        const spec_w = st.width.resolve(fs, root_fs, contain_w);
-        content_w = if (st.box_sizing == .border_box) @max(1, spec_w - chrome_h) else @max(1, spec_w);
+        content_w = resolveBoxExtent(st.width, fs, root_fs, contain_w, chrome_h, is_bb, 1);
     }
     if (st.min_width.unit != .none and st.min_width.unit != .auto) {
-        const min_w = st.min_width.resolve(fs, root_fs, contain_w);
-        const min_cw = if (st.box_sizing == .border_box) @max(1, min_w - chrome_h) else @max(1, min_w);
-        content_w = @max(content_w, min_cw);
+        content_w = @max(content_w, resolveBoxExtent(st.min_width, fs, root_fs, contain_w, chrome_h, is_bb, 1));
     }
     if (st.max_width.unit != .none and st.max_width.unit != .auto) {
-        const max_w = st.max_width.resolve(fs, root_fs, contain_w);
-        const max_cw = if (st.box_sizing == .border_box) @max(1, max_w - chrome_h) else @max(1, max_w);
-        content_w = @min(content_w, max_cw);
+        content_w = @min(content_w, resolveBoxExtent(st.max_width, fs, root_fs, contain_w, chrome_h, is_bb, 1));
     }
 
     const border_box_w = content_w + chrome_h;
@@ -258,20 +291,16 @@ fn layoutBlock(
     const child_start_y = cur_y + border.top + pad.top;
     const child_res = try layoutChildren(lctx, node_idx, inner_x, child_start_y, content_w, emit, !can_collapse_top);
 
+    const chrome_v = pad.vertical() + border.vertical();
     var content_h = child_res.height;
     if (st.height.unit != .auto and st.height.unit != .none) {
-        const spec_h = st.height.resolve(fs, root_fs, lctx.config.viewport_h);
-        content_h = if (st.box_sizing == .border_box) @max(0, spec_h - pad.vertical() - border.vertical()) else @max(0, spec_h);
+        content_h = resolveBoxExtent(st.height, fs, root_fs, lctx.config.viewport_h, chrome_v, is_bb, 0);
     }
     if (st.min_height.unit != .none and st.min_height.unit != .auto) {
-        const min_h = st.min_height.resolve(fs, root_fs, lctx.config.viewport_h);
-        const min_ch = if (st.box_sizing == .border_box) @max(0, min_h - pad.vertical() - border.vertical()) else @max(0, min_h);
-        content_h = @max(content_h, min_ch);
+        content_h = @max(content_h, resolveBoxExtent(st.min_height, fs, root_fs, lctx.config.viewport_h, chrome_v, is_bb, 0));
     }
     if (st.max_height.unit != .none and st.max_height.unit != .auto) {
-        const max_h = st.max_height.resolve(fs, root_fs, lctx.config.viewport_h);
-        const max_ch = if (st.box_sizing == .border_box) @max(0, max_h - pad.vertical() - border.vertical()) else @max(0, max_h);
-        content_h = @min(content_h, max_ch);
+        content_h = @min(content_h, resolveBoxExtent(st.max_height, fs, root_fs, lctx.config.viewport_h, chrome_v, is_bb, 0));
     }
 
     const box_h = border.top + pad.top + content_h + pad.bottom + border.bottom;
@@ -292,22 +321,13 @@ fn layoutBlock(
         });
     }
 
-    if (emit) {
-        if (st.break_inside == .avoid and box_h > 0) {
-            try lctx.ictx.dl.atoms.append(lctx.ictx.arena, .{
-                .y_top = cur_y,
-                .y_bottom = cur_y + box_h,
-                .avoid_after = (st.break_after == .avoid),
-                .force_after = (st.break_after == .always),
-            });
-        } else if (st.break_after == .avoid or st.break_after == .always) {
-            try lctx.ictx.dl.atoms.append(lctx.ictx.arena, .{
-                .y_top = cur_y,
-                .y_bottom = cur_y + box_h,
-                .avoid_after = (st.break_after == .avoid),
-                .force_after = (st.break_after == .always),
-            });
-        }
+    if (emit and ((st.break_inside == .avoid and box_h > 0) or st.break_after == .avoid or st.break_after == .always)) {
+        try lctx.ictx.dl.atoms.append(lctx.ictx.arena, .{
+            .y_top = cur_y,
+            .y_bottom = cur_y + box_h,
+            .avoid_after = (st.break_after == .avoid),
+            .force_after = (st.break_after == .always),
+        });
     }
 
     const out_mt = if (can_collapse_top) collapseMargins(mt, child_res.margin_top) else mt;
@@ -462,6 +482,22 @@ fn layoutChildren(
     };
 }
 
+fn formatDecimalDot(buf: *[16]u8, ordinal: u32) []const u8 {
+    var v = ordinal;
+    var i: usize = 15;
+    buf[i] = '.';
+    if (v == 0) {
+        i -= 1;
+        buf[i] = '0';
+    } else {
+        while (v > 0 and i > 0) : (v /= 10) {
+            i -= 1;
+            buf[i] = @intCast('0' + (v % 10));
+        }
+    }
+    return buf[i..16];
+}
+
 fn emitListMarker(lctx: *LayoutContext, st: *const ComputedStyle, box_x: i32, y: i32, ordinal: u32) arena_mod.Error!void {
     const marker_text: []const u8 = switch (st.list_style_type) {
         .disc => "\u{2022}",
@@ -469,8 +505,7 @@ fn emitListMarker(lctx: *LayoutContext, st: *const ComputedStyle, box_x: i32, y:
         .square => "\u{25AA}",
         .decimal => blk: {
             var tmp: [16]u8 = undefined;
-            const s = std.fmt.bufPrint(&tmp, "{d}.", .{ordinal}) catch "1.";
-            break :blk try lctx.ictx.arena.dupe(u8, s);
+            break :blk try lctx.ictx.arena.dupe(u8, formatDecimalDot(&tmp, ordinal));
         },
         .none => return,
     };
@@ -555,10 +590,10 @@ fn paginateDisplayList(arena: *FixedArena, dl: *DisplayList, cfg: LayoutConfig) 
         counts[p] += 1;
     }
 
-    const offsets = try arena.alloc(u32, num_pages);
+    const cursors = try arena.alloc(u32, num_pages);
     var running: u32 = 0;
     for (0..num_pages) |p| {
-        offsets[p] = running;
+        cursors[p] = running;
         const p_start = page_starts.items[p];
         const p_end = if (p + 1 < num_pages) page_starts.items[p + 1] else dl.document_height;
         try dl.pages.append(arena, .{
@@ -568,8 +603,6 @@ fn paginateDisplayList(arena: *FixedArena, dl: *DisplayList, cfg: LayoutConfig) 
         });
         running += counts[p];
     }
-
-    const cursors = try arena.dupe(u32, offsets);
     for (orig_ops, 0..) |op, oi| {
         const p = op_page[oi];
         const p_start = page_starts.items[p];
@@ -586,15 +619,17 @@ fn paginateDisplayList(arena: *FixedArena, dl: *DisplayList, cfg: LayoutConfig) 
 
     // Shift link rects and anchors into page-local coordinates
     for (dl.link_rects.items) |*lr| {
-        const p = findPageForY(page_starts.items, lr.rect.y);
-        lr.page_index = p;
-        lr.rect.y = (lr.rect.y - page_starts.items[p]) + cfg.page_margin_top;
+        shiftPageY(page_starts.items, cfg.page_margin_top, &lr.rect.y, &lr.page_index);
     }
     for (dl.anchors.items) |*anc| {
-        const p = findPageForY(page_starts.items, anc.y);
-        anc.page_index = p;
-        anc.y = (anc.y - page_starts.items[p]) + cfg.page_margin_top;
+        shiftPageY(page_starts.items, cfg.page_margin_top, &anc.y, &anc.page_index);
     }
+}
+
+fn shiftPageY(page_starts: []const i32, margin_top: i32, y: *i32, page_out: *u32) void {
+    const p = findPageForY(page_starts, y.*);
+    page_out.* = p;
+    y.* = (y.* - page_starts[p]) + margin_top;
 }
 
 fn findPageForY(page_starts: []const i32, y: i32) u32 {

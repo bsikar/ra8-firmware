@@ -74,7 +74,7 @@ pub const Length = struct {
     pub const zero: Length = .{ .val_100 = 0, .unit = .px };
     pub const unset: Length = .{ .val_100 = 0, .unit = .none };
 
-    pub fn resolve(self: Length, font_px: i32, root_font_px: i32, ref_px: i32) i32 {
+    pub noinline fn resolve(self: Length, font_px: i32, root_font_px: i32, ref_px: i32) i32 {
         return switch (self.unit) {
             .none, .auto, .inherit => 0,
             .px => @divTrunc(self.val_100 + (if (self.val_100 >= 0) @as(i32, 50) else @as(i32, -50)), 100),
@@ -269,7 +269,7 @@ const Parser = struct {
 
         const prelude_start = self.pos;
         while (self.pos < self.src.len and self.src[self.pos] != '{' and self.src[self.pos] != ';') : (self.pos += 1) {}
-        const prelude = std.mem.trim(u8, self.src[prelude_start..self.pos], " \t\r\n");
+        const prelude = trimAny(u8, self.src[prelude_start..self.pos], " \t\r\n");
 
         if (self.pos >= self.src.len) return;
         if (self.src[self.pos] == ';') {
@@ -291,43 +291,43 @@ const Parser = struct {
         const body_end = if (depth == 0 and self.pos > 0) self.pos - 1 else self.pos;
         const body = self.src[body_start..body_end];
 
-        if (std.ascii.eqlIgnoreCase(name, "font-face")) {
+        if (eqlCI(name, "font-face")) {
             const decls = try parseDeclarationBlock(arena, body);
             var ff: FontFace = .{};
             for (decls) |d| {
-                if (std.ascii.eqlIgnoreCase(d.name, "font-family")) {
+                if (eqlCI(d.name, "font-family")) {
                     ff.family = stripQuotes(d.value);
-                } else if (std.ascii.eqlIgnoreCase(d.name, "src")) {
+                } else if (eqlCI(d.name, "src")) {
                     ff.src = extractUrl(d.value);
-                } else if (std.ascii.eqlIgnoreCase(d.name, "font-weight")) {
+                } else if (eqlCI(d.name, "font-weight")) {
                     ff.bold = isBoldWeight(d.value);
-                } else if (std.ascii.eqlIgnoreCase(d.name, "font-style")) {
-                    ff.italic = std.ascii.eqlIgnoreCase(d.value, "italic") or std.ascii.eqlIgnoreCase(d.value, "oblique");
+                } else if (eqlCI(d.name, "font-style")) {
+                    ff.italic = eqlCI(d.value, "italic") or eqlCI(d.value, "oblique");
                 }
             }
             if (ff.family.len > 0) {
                 try sheet.font_faces.append(arena, ff);
             }
-        } else if (std.ascii.eqlIgnoreCase(name, "page")) {
+        } else if (eqlCI(name, "page")) {
             const decls = try parseDeclarationBlock(arena, body);
             for (decls) |d| {
-                if (std.ascii.eqlIgnoreCase(d.name, "margin")) {
+                if (eqlCI(d.name, "margin")) {
                     const edges = parseBoxShorthand(d.value);
                     sheet.page_rule.margin_top = edges[0];
                     sheet.page_rule.margin_right = edges[1];
                     sheet.page_rule.margin_bottom = edges[2];
                     sheet.page_rule.margin_left = edges[3];
-                } else if (std.ascii.eqlIgnoreCase(d.name, "margin-top")) {
+                } else if (eqlCI(d.name, "margin-top")) {
                     sheet.page_rule.margin_top = parseLength(d.value);
-                } else if (std.ascii.eqlIgnoreCase(d.name, "margin-right")) {
+                } else if (eqlCI(d.name, "margin-right")) {
                     sheet.page_rule.margin_right = parseLength(d.value);
-                } else if (std.ascii.eqlIgnoreCase(d.name, "margin-bottom")) {
+                } else if (eqlCI(d.name, "margin-bottom")) {
                     sheet.page_rule.margin_bottom = parseLength(d.value);
-                } else if (std.ascii.eqlIgnoreCase(d.name, "margin-left")) {
+                } else if (eqlCI(d.name, "margin-left")) {
                     sheet.page_rule.margin_left = parseLength(d.value);
                 }
             }
-        } else if (std.ascii.eqlIgnoreCase(name, "media")) {
+        } else if (eqlCI(name, "media")) {
             // Apply rules inside `@media all`, `@media screen`, `@media paged`, or empty prelude
             if (prelude.len == 0 or
                 indexOfIgnoreCase(prelude, "all") != null or
@@ -424,7 +424,7 @@ fn parseCompound(arena: *FixedArena, raw: []const u8, pos: *usize, spec: *Specif
         } else if (ch == '[') {
             pos.* += 1;
             const close = std.mem.indexOfScalarPos(u8, raw, pos.*, ']') orelse return null;
-            const inside = std.mem.trim(u8, raw[pos.*..close], " \t");
+            const inside = trimAny(u8, raw[pos.*..close], " \t");
             pos.* = close + 1;
             if (inside.len == 0) return null;
             if (std.mem.indexOfScalar(u8, inside, '=')) |eq| {
@@ -438,9 +438,9 @@ fn parseCompound(arena: *FixedArena, raw: []const u8, pos: *usize, spec: *Specif
                     name_end = eq - 1;
                 }
                 comp.attr = .{
-                    .name = std.mem.trim(u8, inside[0..name_end], " \t"),
+                    .name = trimAny(u8, inside[0..name_end], " \t"),
                     .op = op,
-                    .value = stripQuotes(std.mem.trim(u8, inside[eq + 1 ..], " \t")),
+                    .value = stripQuotes(trimAny(u8, inside[eq + 1 ..], " \t")),
                 };
             } else {
                 comp.attr = .{ .name = inside, .op = .exists };
@@ -454,19 +454,21 @@ fn parseCompound(arena: *FixedArena, raw: []const u8, pos: *usize, spec: *Specif
             const start = pos.*;
             while (pos.* < raw.len and isIdentChar(raw[pos.*])) : (pos.* += 1) {}
             const pname = raw[start..pos.*];
-            if (std.ascii.eqlIgnoreCase(pname, "first-child")) {
-                comp.pseudo = .first_child;
-            } else if (std.ascii.eqlIgnoreCase(pname, "last-child")) {
-                comp.pseudo = .last_child;
-            } else if (std.ascii.eqlIgnoreCase(pname, "only-child")) {
-                comp.pseudo = .only_child;
-            } else if (std.ascii.eqlIgnoreCase(pname, "root")) {
-                comp.pseudo = .root;
-            } else if (std.ascii.eqlIgnoreCase(pname, "empty")) {
-                comp.pseudo = .empty;
-            } else {
-                return null;
+            const pseudos = [_]struct { k: []const u8, v: PseudoClass }{
+                .{ .k = "first-child", .v = .first_child },
+                .{ .k = "last-child", .v = .last_child },
+                .{ .k = "only-child", .v = .only_child },
+                .{ .k = "root", .v = .root },
+                .{ .k = "empty", .v = .empty },
+            };
+            var matched_p: ?PseudoClass = null;
+            for (pseudos) |ps| {
+                if (eqlCI(pname, ps.k)) {
+                    matched_p = ps.v;
+                    break;
+                }
             }
+            comp.pseudo = matched_p orelse return null;
             spec.classes += 1;
             consumed_any = true;
         } else if (isIdentStart(ch)) {
@@ -515,7 +517,7 @@ pub fn parseDeclarationBlock(arena: *FixedArena, raw: []const u8) arena_mod.Erro
             if (pos < raw.len) pos += 1;
             continue;
         }
-        const name = std.mem.trim(u8, raw[name_start..pos], " \t\r\n");
+        const name = trimAny(u8, raw[name_start..pos], " \t\r\n");
         pos += 1; // skip ':'
 
         const val_start = pos;
@@ -536,15 +538,15 @@ pub fn parseDeclarationBlock(arena: *FixedArena, raw: []const u8) arena_mod.Erro
         var important = false;
         if (val.len >= 10) {
             const tail = val[val.len - 10 ..];
-            if (std.ascii.eqlIgnoreCase(tail, "!important")) {
+            if (eqlCI(tail, "!important")) {
                 important = true;
-                val = std.mem.trim(u8, val[0 .. val.len - 10], " \t\r\n");
+                val = trimAny(u8, val[0 .. val.len - 10], " \t\r\n");
             }
         } else if (std.mem.lastIndexOfScalar(u8, val, '!')) |bang| {
-            const after = std.mem.trim(u8, val[bang + 1 ..], " \t\r\n");
-            if (std.ascii.eqlIgnoreCase(after, "important")) {
+            const after = trimAny(u8, val[bang + 1 ..], " \t\r\n");
+            if (eqlCI(after, "important")) {
                 important = true;
-                val = std.mem.trim(u8, val[0..bang], " \t\r\n");
+                val = trimAny(u8, val[0..bang], " \t\r\n");
             }
         }
 
@@ -560,13 +562,13 @@ pub fn parseDeclarationBlock(arena: *FixedArena, raw: []const u8) arena_mod.Erro
 }
 
 pub fn parseLength(raw: []const u8) Length {
-    const s = std.mem.trim(u8, raw, " \t\r\n");
+    const s = trimAny(u8, raw, " \t\r\n");
     if (s.len == 0) return .unset;
-    if (std.ascii.eqlIgnoreCase(s, "auto")) return .auto_val;
-    if (std.ascii.eqlIgnoreCase(s, "inherit")) return .{ .unit = .inherit };
-    if (std.ascii.eqlIgnoreCase(s, "thin")) return Length.px(1);
-    if (std.ascii.eqlIgnoreCase(s, "medium")) return Length.px(2);
-    if (std.ascii.eqlIgnoreCase(s, "thick")) return Length.px(4);
+    if (eqlCI(s, "auto")) return .auto_val;
+    if (eqlCI(s, "inherit")) return .{ .unit = .inherit };
+    if (eqlCI(s, "thin")) return Length.px(1);
+    if (eqlCI(s, "medium")) return Length.px(2);
+    if (eqlCI(s, "thick")) return Length.px(4);
 
     var idx: usize = 0;
     var neg = false;
@@ -605,16 +607,16 @@ pub fn parseLength(raw: []const u8) Length {
     val_100 = std.math.add(i32, val_100, frac_part) catch return .unset;
     if (neg) val_100 = -val_100;
 
-    const unit_str = std.mem.trim(u8, s[idx..], " \t");
+    const unit_str = trimAny(u8, s[idx..], " \t");
     const unit: Unit = if (unit_str.len == 0)
         (if (val_100 == 0) .px else .none)
-    else if (std.ascii.eqlIgnoreCase(unit_str, "px"))
+    else if (eqlCI(unit_str, "px"))
         .px
-    else if (std.ascii.eqlIgnoreCase(unit_str, "em"))
+    else if (eqlCI(unit_str, "em"))
         .em
-    else if (std.ascii.eqlIgnoreCase(unit_str, "rem"))
+    else if (eqlCI(unit_str, "rem"))
         .rem
-    else if (std.ascii.eqlIgnoreCase(unit_str, "pt"))
+    else if (eqlCI(unit_str, "pt"))
         .pt
     else if (std.mem.eql(u8, unit_str, "%"))
         .pct
@@ -646,28 +648,26 @@ pub fn parseBoxShorthand(raw: []const u8) [4]Length {
 }
 
 pub fn parseColor(raw: []const u8) ?Color {
-    const s = std.mem.trim(u8, raw, " \t\r\n");
+    const s = trimAny(u8, raw, " \t\r\n");
     if (s.len == 0) return null;
-    if (std.ascii.eqlIgnoreCase(s, "transparent")) return Color.transparent;
+    if (eqlCI(s, "transparent")) return Color.transparent;
 
     if (s[0] == '#') {
         const hex = s[1..];
         if (hex.len == 3) {
-            const r = parseHexNibble(hex[0]) orelse return null;
-            const g = parseHexNibble(hex[1]) orelse return null;
-            const b = parseHexNibble(hex[2]) orelse return null;
-            return .{ .r = r * 17, .g = g * 17, .b = b * 17, .a = 255 };
-        } else if (hex.len == 6) {
-            const r = parseHexByte(hex[0..2]) orelse return null;
-            const g = parseHexByte(hex[2..4]) orelse return null;
-            const b = parseHexByte(hex[4..6]) orelse return null;
-            return .{ .r = r, .g = g, .b = b, .a = 255 };
-        } else if (hex.len == 8) {
-            const r = parseHexByte(hex[0..2]) orelse return null;
-            const g = parseHexByte(hex[2..4]) orelse return null;
-            const b = parseHexByte(hex[4..6]) orelse return null;
-            const a = parseHexByte(hex[6..8]) orelse return null;
-            return .{ .r = r, .g = g, .b = b, .a = a };
+            var ch: [3]u8 = undefined;
+            for (0..3) |idx| {
+                const nib = parseHexNibble(hex[idx]) orelse return null;
+                ch[idx] = nib * 17;
+            }
+            return .{ .r = ch[0], .g = ch[1], .b = ch[2], .a = 255 };
+        } else if (hex.len == 6 or hex.len == 8) {
+            var ch: [4]u8 = .{ 0, 0, 0, 255 };
+            const n = hex.len / 2;
+            for (0..n) |idx| {
+                ch[idx] = parseHexByte(hex[idx * 2 .. idx * 2 + 2]) orelse return null;
+            }
+            return .{ .r = ch[0], .g = ch[1], .b = ch[2], .a = ch[3] };
         }
         return null;
     }
@@ -677,9 +677,13 @@ pub fn parseColor(raw: []const u8) ?Color {
         const rparen = std.mem.lastIndexOfScalar(u8, s, ')') orelse return null;
         if (rparen <= lparen) return null;
         var it = std.mem.tokenizeAny(u8, s[lparen + 1 .. rparen], ", /");
-        const r = parseByteClamp(it.next() orelse return null) orelse return null;
-        const g = parseByteClamp(it.next() orelse return null) orelse return null;
-        const b = parseByteClamp(it.next() orelse return null) orelse return null;
+        var rgb_ch: [3]u8 = undefined;
+        for (0..3) |idx| {
+            rgb_ch[idx] = parseByteClamp(it.next() orelse return null) orelse return null;
+        }
+        const r = rgb_ch[0];
+        const g = rgb_ch[1];
+        const b = rgb_ch[2];
         var a: u8 = 255;
         if (it.next()) |a_str| {
             const len = parseLength(a_str);
@@ -691,57 +695,85 @@ pub fn parseColor(raw: []const u8) ?Color {
         return .{ .r = r, .g = g, .b = b, .a = a };
     }
 
-    var lower_buf: [20]u8 = undefined;
-    if (s.len <= lower_buf.len) {
-        for (s, 0..) |ch, i| lower_buf[i] = std.ascii.toLower(ch);
-        if (named_colors.get(lower_buf[0..s.len])) |rgb| {
-            return Color.fromRgb24(rgb);
-        }
+    for (named_colors) |nc| {
+        if (eqlCI(nc.k, s)) return Color.fromRgb24(nc.v);
     }
     return null;
 }
 
-const named_colors = std.StaticStringMap(u24).initComptime(.{
-    .{ "black", 0x000000 },
-    .{ "white", 0xFFFFFF },
-    .{ "red", 0xFF0000 },
-    .{ "green", 0x008000 },
-    .{ "blue", 0x0000FF },
-    .{ "navy", 0x000080 },
-    .{ "gray", 0x808080 },
-    .{ "grey", 0x808080 },
-    .{ "silver", 0xC0C0C0 },
-    .{ "darkgray", 0xA9A9A9 },
-    .{ "lightgray", 0xD3D3D3 },
-    .{ "yellow", 0xFFFF00 },
-    .{ "orange", 0xFFA500 },
-    .{ "purple", 0x800080 },
-    .{ "maroon", 0x800000 },
-    .{ "olive", 0x808000 },
-    .{ "teal", 0x008080 },
-    .{ "aqua", 0x00FFFF },
-    .{ "cyan", 0x00FFFF },
-    .{ "fuchsia", 0xFF00FF },
-    .{ "magenta", 0xFF00FF },
-    .{ "lime", 0x00FF00 },
-    .{ "brown", 0xA52A2A },
-    .{ "crimson", 0xDC143C },
-    .{ "gold", 0xFFD700 },
-    .{ "indigo", 0x4B0082 },
-    .{ "ivory", 0xFFFFF0 },
-    .{ "beige", 0xF5F5DC },
-    .{ "wheat", 0xF5DEB3 },
-    .{ "slategray", 0x708090 },
-    .{ "darkslategray", 0x2F4F4F },
-    .{ "midnightblue", 0x191970 },
-    .{ "steelblue", 0x4682B4 },
-    .{ "royalblue", 0x4169E1 },
-});
+const NamedColor = struct { k: []const u8, v: u24 };
+const named_colors = [_]NamedColor{
+    .{ .k = "black", .v = 0x000000 },
+    .{ .k = "white", .v = 0xFFFFFF },
+    .{ .k = "red", .v = 0xFF0000 },
+    .{ .k = "green", .v = 0x008000 },
+    .{ .k = "blue", .v = 0x0000FF },
+    .{ .k = "navy", .v = 0x000080 },
+    .{ .k = "gray", .v = 0x808080 },
+    .{ .k = "grey", .v = 0x808080 },
+    .{ .k = "silver", .v = 0xC0C0C0 },
+    .{ .k = "darkgray", .v = 0xA9A9A9 },
+    .{ .k = "lightgray", .v = 0xD3D3D3 },
+    .{ .k = "yellow", .v = 0xFFFF00 },
+    .{ .k = "orange", .v = 0xFFA500 },
+    .{ .k = "purple", .v = 0x800080 },
+    .{ .k = "maroon", .v = 0x800000 },
+    .{ .k = "olive", .v = 0x808000 },
+    .{ .k = "teal", .v = 0x008080 },
+    .{ .k = "aqua", .v = 0x00FFFF },
+    .{ .k = "cyan", .v = 0x00FFFF },
+    .{ .k = "fuchsia", .v = 0xFF00FF },
+    .{ .k = "magenta", .v = 0xFF00FF },
+    .{ .k = "lime", .v = 0x00FF00 },
+    .{ .k = "brown", .v = 0xA52A2A },
+    .{ .k = "crimson", .v = 0xDC143C },
+    .{ .k = "gold", .v = 0xFFD700 },
+    .{ .k = "indigo", .v = 0x4B0082 },
+    .{ .k = "ivory", .v = 0xFFFFF0 },
+    .{ .k = "beige", .v = 0xF5F5DC },
+    .{ .k = "wheat", .v = 0xF5DEB3 },
+    .{ .k = "slategray", .v = 0x708090 },
+    .{ .k = "darkslategray", .v = 0x2F4F4F },
+    .{ .k = "midnightblue", .v = 0x191970 },
+    .{ .k = "steelblue", .v = 0x4682B4 },
+    .{ .k = "royalblue", .v = 0x4169E1 },
+};
+
+noinline fn trimAny(comptime T: type, s: []const T, chars: []const T) []const T {
+    return std.mem.trim(T, s, chars);
+}
+
+pub noinline fn eqlCI(a: []const u8, b: []const u8) bool {
+    return std.ascii.eqlIgnoreCase(a, b);
+}
+
+pub noinline fn parseSignedDec(raw: []const u8) ?i32 {
+    const s = trimAny(u8, raw, " \t\r\n");
+    if (s.len == 0) return null;
+    var i: usize = 0;
+    var neg = false;
+    if (s[0] == '-') {
+        neg = true;
+        i = 1;
+    } else if (s[0] == '+') {
+        i = 1;
+    }
+    if (i >= s.len) return null;
+    var acc: i64 = 0;
+    const limit: i64 = if (neg) 2147483648 else 2147483647;
+    while (i < s.len) : (i += 1) {
+        const ch = s[i];
+        if (ch < '0' or ch > '9') return null;
+        acc = acc * 10 + (ch - '0');
+        if (acc > limit) return null;
+    }
+    return @intCast(if (neg) -acc else acc);
+}
 
 pub fn isBoldWeight(val: []const u8) bool {
-    const s = std.mem.trim(u8, val, " \t");
-    if (std.ascii.eqlIgnoreCase(s, "bold") or std.ascii.eqlIgnoreCase(s, "bolder")) return true;
-    const n = std.fmt.parseInt(i32, s, 10) catch return false;
+    const s = trimAny(u8, val, " \t");
+    if (eqlCI(s, "bold") or eqlCI(s, "bolder")) return true;
+    const n = parseSignedDec(s) orelse return false;
     return n >= 600;
 }
 
@@ -750,13 +782,13 @@ pub fn indexOfIgnoreCase(haystack: []const u8, needle: []const u8) ?usize {
     if (needle.len > haystack.len) return null;
     var i: usize = 0;
     while (i + needle.len <= haystack.len) : (i += 1) {
-        if (std.ascii.eqlIgnoreCase(haystack[i .. i + needle.len], needle)) return i;
+        if (eqlCI(haystack[i .. i + needle.len], needle)) return i;
     }
     return null;
 }
 
 pub fn stripQuotes(raw: []const u8) []const u8 {
-    const s = std.mem.trim(u8, raw, " \t\r\n");
+    const s = trimAny(u8, raw, " \t\r\n");
     if (s.len >= 2 and ((s[0] == '"' and s[s.len - 1] == '"') or (s[0] == '\'' and s[s.len - 1] == '\''))) {
         return s[1 .. s.len - 1];
     }
@@ -774,10 +806,10 @@ fn extractUrl(raw: []const u8) []const u8 {
 }
 
 fn trimCss(raw: []const u8) []const u8 {
-    var s = std.mem.trim(u8, raw, " \t\r\n");
+    var s = trimAny(u8, raw, " \t\r\n");
     while (std.mem.startsWith(u8, s, "/*")) {
         if (std.mem.indexOf(u8, s[2..], "*/")) |end| {
-            s = std.mem.trim(u8, s[end + 4 ..], " \t\r\n");
+            s = trimAny(u8, s[end + 4 ..], " \t\r\n");
         } else {
             return "";
         }
@@ -807,7 +839,7 @@ fn parseHexByte(pair: []const u8) ?u8 {
 }
 
 fn parseByteClamp(s: []const u8) ?u8 {
-    const n = std.fmt.parseInt(i32, std.mem.trim(u8, s, " \t"), 10) catch return null;
+    const n = parseSignedDec(s) orelse return null;
     return @intCast(std.math.clamp(n, 0, 255));
 }
 

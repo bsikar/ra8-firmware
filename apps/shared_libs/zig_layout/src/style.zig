@@ -180,7 +180,13 @@ pub const ComputedStyle = struct {
     }
 
     pub fn inheritFrom(parent: *const ComputedStyle) ComputedStyle {
-        var child: ComputedStyle = .{};
+        var child: ComputedStyle = undefined;
+        inheritInto(&child, parent);
+        return child;
+    }
+
+    pub noinline fn inheritInto(child: *ComputedStyle, parent: *const ComputedStyle) void {
+        child.* = .{};
         child.color = parent.color;
         child.font_size_px = parent.font_size_px;
         child.font_bold = parent.font_bold;
@@ -200,7 +206,6 @@ pub const ComputedStyle = struct {
         child.orphans = parent.orphans;
         child.widows = parent.widows;
         child.text_decoration = parent.text_decoration;
-        return child;
     }
 
     pub fn resolvePadding(self: *const ComputedStyle, root_font_px: i32, containing_w: i32) EdgePx {
@@ -276,16 +281,27 @@ fn resolveSubtree(
     while (child != xhtml.none) {
         const n = doc.node(child);
         if (n.kind == .text) {
-            var tst = parent_style.*;
+            styles[child] = parent_style.*;
             if (parent_style.display.isBlockLike()) {
-                tst.background_color = css.Color.transparent;
+                styles[child].background_color = css.Color.transparent;
             }
-            styles[child] = tst;
         } else {
-            styles[child] = try computeElementStyle(arena, doc, child, sheet, defaults, parent_style);
+            try computeElementStyleInto(arena, doc, child, sheet, defaults, parent_style, &styles[child]);
             try resolveSubtree(arena, doc, sheet, defaults, &styles[child], child, styles);
         }
         child = n.next_sibling;
+    }
+}
+
+fn sortMatchedDecls(items: []MatchedDecl) void {
+    var i: usize = 1;
+    while (i < items.len) : (i += 1) {
+        const key = items[i];
+        var j = i;
+        while (j > 0 and compareMatchedDecl({}, key, items[j - 1])) : (j -= 1) {
+            items[j] = items[j - 1];
+        }
+        items[j] = key;
     }
 }
 
@@ -297,16 +313,31 @@ pub fn computeElementStyle(
     defaults: RootDefaults,
     parent: *const ComputedStyle,
 ) arena_mod.Error!ComputedStyle {
-    var st = ComputedStyle.inheritFrom(parent);
+    var st: ComputedStyle = undefined;
+    try computeElementStyleInto(arena, doc, node_idx, sheet, defaults, parent, &st);
+    return st;
+}
+
+fn computeElementStyleInto(
+    arena: *FixedArena,
+    doc: *const xhtml.Document,
+    node_idx: xhtml.NodeIndex,
+    sheet: *const css.Stylesheet,
+    defaults: RootDefaults,
+    parent: *const ComputedStyle,
+    st_ptr: *ComputedStyle,
+) arena_mod.Error!void {
+    ComputedStyle.inheritInto(st_ptr, parent);
+    const st = st_ptr;
     const node = doc.node(node_idx);
 
-    applyUaDefaults(&st, node, defaults, parent);
+    applyUaDefaults(st, node, defaults, parent);
 
     if (node.getAttr("dir")) |dir_str| {
-        if (std.ascii.eqlIgnoreCase(dir_str, "rtl")) {
+        if (eqlCI(dir_str, "rtl")) {
             st.direction = .rtl;
             st.direction_explicit = true;
-        } else if (std.ascii.eqlIgnoreCase(dir_str, "ltr")) {
+        } else if (eqlCI(dir_str, "ltr")) {
             st.direction = .ltr;
             st.direction_explicit = true;
         }
@@ -362,19 +393,23 @@ pub fn computeElementStyle(
         }
     }
 
-    std.mem.sort(MatchedDecl, matched.items, {}, compareMatchedDecl);
+    sortMatchedDecls(matched.items);
 
     for (matched.items) |m| {
-        if (std.ascii.eqlIgnoreCase(m.decl.name, "font-size")) {
-            applyFontSize(&st, m.decl.value, parent.font_size_px, defaults.font_px);
+        if (eqlCI(m.decl.name, "font-size")) {
+            applyFontSize(st, m.decl.value, parent.font_size_px, defaults.font_px);
         }
     }
     for (matched.items) |m| {
-        if (std.ascii.eqlIgnoreCase(m.decl.name, "font-size")) continue;
-        applyDeclaration(&st, m.decl, parent, defaults.font_px);
+        if (eqlCI(m.decl.name, "font-size")) continue;
+        applyDeclaration(st, m.decl, parent, defaults.font_px);
     }
+}
 
-    return st;
+fn setVertMarginPx(st: *ComputedStyle, px: i32) void {
+    const l = css.Length.px(px);
+    st.margin.top = l;
+    st.margin.bottom = l;
 }
 
 fn applyUaDefaults(st: *ComputedStyle, node: *const xhtml.Node, defaults: RootDefaults, parent: *const ComputedStyle) void {
@@ -401,13 +436,11 @@ fn applyUaDefaults(st: *ComputedStyle, node: *const xhtml.Node, defaults: RootDe
                 else => 100,
             };
             st.font_size_px = clampFontPx(@divTrunc(body_px * scale + 50, 100));
-            st.margin.top = css.Length.px(8);
-            st.margin.bottom = css.Length.px(8);
+            setVertMarginPx(st, 8);
         },
         .blockquote => {
             st.display = .block;
-            st.margin.top = css.Length.px(8);
-            st.margin.bottom = css.Length.px(8);
+            setVertMarginPx(st, 8);
             st.margin.left = css.Length.px(24);
             st.margin.right = css.Length.px(24);
         },
@@ -415,22 +448,13 @@ fn applyUaDefaults(st: *ComputedStyle, node: *const xhtml.Node, defaults: RootDe
             st.display = .block;
             st.font_monospace = true;
             st.white_space = .pre;
-            st.margin.top = css.Length.px(8);
-            st.margin.bottom = css.Length.px(8);
+            setVertMarginPx(st, 8);
         },
-        .ul => {
+        .ul, .ol => {
             st.display = .block;
-            st.margin.top = css.Length.px(8);
-            st.margin.bottom = css.Length.px(8);
+            setVertMarginPx(st, 8);
             st.padding.left = css.Length.px(24);
-            st.list_style_type = .disc;
-        },
-        .ol => {
-            st.display = .block;
-            st.margin.top = css.Length.px(8);
-            st.margin.bottom = css.Length.px(8);
-            st.padding.left = css.Length.px(24);
-            st.list_style_type = .decimal;
+            st.list_style_type = if (node.tag == .ul) .disc else .decimal;
         },
         .li => {
             st.display = .list_item;
@@ -442,8 +466,7 @@ fn applyUaDefaults(st: *ComputedStyle, node: *const xhtml.Node, defaults: RootDe
         },
         .hr => {
             st.display = .block;
-            st.margin.top = css.Length.px(8);
-            st.margin.bottom = css.Length.px(8);
+            setVertMarginPx(st, 8);
             st.border_style = .solid;
             st.border_width.top = css.Length.px(1);
             st.border_color = css.Color.rule_gray;
@@ -469,13 +492,10 @@ fn applyUaDefaults(st: *ComputedStyle, node: *const xhtml.Node, defaults: RootDe
             st.display = .inline_flow;
             st.font_monospace = true;
         },
-        .small => {
+        .small, .sup, .sub => {
             st.display = .inline_flow;
-            st.font_size_px = clampFontPx(@divTrunc(@as(i32, parent.font_size_px) * 85, 100));
-        },
-        .sup, .sub => {
-            st.display = .inline_flow;
-            st.font_size_px = clampFontPx(@divTrunc(@as(i32, parent.font_size_px) * 75, 100));
+            const pct: i32 = if (node.tag == .small) 85 else 75;
+            st.font_size_px = clampFontPx(@divTrunc(@as(i32, parent.font_size_px) * pct, 100));
         },
         .a => {
             st.display = .inline_flow;
@@ -489,8 +509,7 @@ fn applyUaDefaults(st: *ComputedStyle, node: *const xhtml.Node, defaults: RootDe
         },
         .table => {
             st.display = .table;
-            st.margin.top = css.Length.px(8);
-            st.margin.bottom = css.Length.px(8);
+            setVertMarginPx(st, 8);
             st.border_spacing_px = 2;
         },
         .thead => st.display = .table_header_group,
@@ -500,26 +519,16 @@ fn applyUaDefaults(st: *ComputedStyle, node: *const xhtml.Node, defaults: RootDe
             st.display = .table_row;
             st.break_inside = .avoid;
         },
-        .td => {
+        .td, .th => {
             st.display = .table_cell;
+            st.font_bold = (node.tag == .th);
             st.padding = .{
                 .top = css.Length.px(4),
                 .right = css.Length.px(6),
                 .bottom = css.Length.px(4),
                 .left = css.Length.px(6),
             };
-            st.vertical_align = .top;
-        },
-        .th => {
-            st.display = .table_cell;
-            st.font_bold = true;
-            st.padding = .{
-                .top = css.Length.px(4),
-                .right = css.Length.px(6),
-                .bottom = css.Length.px(4),
-                .left = css.Length.px(6),
-            };
-            st.vertical_align = .middle;
+            st.vertical_align = if (node.tag == .th) .middle else .top;
         },
         .caption => {
             st.display = .table_caption;
@@ -532,39 +541,227 @@ fn applyUaDefaults(st: *ComputedStyle, node: *const xhtml.Node, defaults: RootDe
     }
 }
 
+const eqlCI = css.eqlCI;
+
+const EntryU8 = struct {
+    k: []const u8,
+    v: u8,
+};
+
+noinline fn lookupU8(entries: []const EntryU8, raw: []const u8) ?u8 {
+    for (entries) |e| {
+        if (eqlCI(e.k, raw)) return e.v;
+    }
+    return null;
+}
+
+const font_size_kw_table = [_]EntryU8{
+    .{ .k = "xx-small", .v = 60 },
+    .{ .k = "x-small", .v = 75 },
+    .{ .k = "small", .v = 89 },
+    .{ .k = "medium", .v = 100 },
+    .{ .k = "large", .v = 120 },
+    .{ .k = "x-large", .v = 150 },
+    .{ .k = "xx-large", .v = 200 },
+};
+
+const Prop = enum(u8) {
+    background,
+    background_color,
+    border,
+    border_bottom,
+    border_collapse,
+    border_color,
+    border_left,
+    border_right,
+    border_spacing,
+    border_style,
+    border_top,
+    border_width,
+    box_sizing,
+    break_after,
+    break_before,
+    break_inside,
+    color,
+    direction,
+    display,
+    font_family,
+    font_style,
+    font_weight,
+    height,
+    line_height,
+    list_style,
+    list_style_type,
+    margin,
+    margin_bottom,
+    margin_left,
+    margin_right,
+    margin_top,
+    max_height,
+    max_width,
+    min_height,
+    min_width,
+    orphans,
+    padding,
+    padding_bottom,
+    padding_left,
+    padding_right,
+    padding_top,
+    page_break_after,
+    page_break_before,
+    page_break_inside,
+    text_align,
+    text_decoration,
+    text_decoration_line,
+    text_indent,
+    vertical_align,
+    white_space,
+    widows,
+    width,
+};
+
+const prop_table = [_]EntryU8{
+    .{ .k = "background", .v = @intFromEnum(Prop.background) },
+    .{ .k = "background-color", .v = @intFromEnum(Prop.background_color) },
+    .{ .k = "border", .v = @intFromEnum(Prop.border) },
+    .{ .k = "border-bottom", .v = @intFromEnum(Prop.border_bottom) },
+    .{ .k = "border-collapse", .v = @intFromEnum(Prop.border_collapse) },
+    .{ .k = "border-color", .v = @intFromEnum(Prop.border_color) },
+    .{ .k = "border-left", .v = @intFromEnum(Prop.border_left) },
+    .{ .k = "border-right", .v = @intFromEnum(Prop.border_right) },
+    .{ .k = "border-spacing", .v = @intFromEnum(Prop.border_spacing) },
+    .{ .k = "border-style", .v = @intFromEnum(Prop.border_style) },
+    .{ .k = "border-top", .v = @intFromEnum(Prop.border_top) },
+    .{ .k = "border-width", .v = @intFromEnum(Prop.border_width) },
+    .{ .k = "box-sizing", .v = @intFromEnum(Prop.box_sizing) },
+    .{ .k = "break-after", .v = @intFromEnum(Prop.break_after) },
+    .{ .k = "break-before", .v = @intFromEnum(Prop.break_before) },
+    .{ .k = "break-inside", .v = @intFromEnum(Prop.break_inside) },
+    .{ .k = "color", .v = @intFromEnum(Prop.color) },
+    .{ .k = "direction", .v = @intFromEnum(Prop.direction) },
+    .{ .k = "display", .v = @intFromEnum(Prop.display) },
+    .{ .k = "font-family", .v = @intFromEnum(Prop.font_family) },
+    .{ .k = "font-style", .v = @intFromEnum(Prop.font_style) },
+    .{ .k = "font-weight", .v = @intFromEnum(Prop.font_weight) },
+    .{ .k = "height", .v = @intFromEnum(Prop.height) },
+    .{ .k = "line-height", .v = @intFromEnum(Prop.line_height) },
+    .{ .k = "list-style", .v = @intFromEnum(Prop.list_style) },
+    .{ .k = "list-style-type", .v = @intFromEnum(Prop.list_style_type) },
+    .{ .k = "margin", .v = @intFromEnum(Prop.margin) },
+    .{ .k = "margin-bottom", .v = @intFromEnum(Prop.margin_bottom) },
+    .{ .k = "margin-left", .v = @intFromEnum(Prop.margin_left) },
+    .{ .k = "margin-right", .v = @intFromEnum(Prop.margin_right) },
+    .{ .k = "margin-top", .v = @intFromEnum(Prop.margin_top) },
+    .{ .k = "max-height", .v = @intFromEnum(Prop.max_height) },
+    .{ .k = "max-width", .v = @intFromEnum(Prop.max_width) },
+    .{ .k = "min-height", .v = @intFromEnum(Prop.min_height) },
+    .{ .k = "min-width", .v = @intFromEnum(Prop.min_width) },
+    .{ .k = "orphans", .v = @intFromEnum(Prop.orphans) },
+    .{ .k = "padding", .v = @intFromEnum(Prop.padding) },
+    .{ .k = "padding-bottom", .v = @intFromEnum(Prop.padding_bottom) },
+    .{ .k = "padding-left", .v = @intFromEnum(Prop.padding_left) },
+    .{ .k = "padding-right", .v = @intFromEnum(Prop.padding_right) },
+    .{ .k = "padding-top", .v = @intFromEnum(Prop.padding_top) },
+    .{ .k = "page-break-after", .v = @intFromEnum(Prop.page_break_after) },
+    .{ .k = "page-break-before", .v = @intFromEnum(Prop.page_break_before) },
+    .{ .k = "page-break-inside", .v = @intFromEnum(Prop.page_break_inside) },
+    .{ .k = "text-align", .v = @intFromEnum(Prop.text_align) },
+    .{ .k = "text-decoration", .v = @intFromEnum(Prop.text_decoration) },
+    .{ .k = "text-decoration-line", .v = @intFromEnum(Prop.text_decoration_line) },
+    .{ .k = "text-indent", .v = @intFromEnum(Prop.text_indent) },
+    .{ .k = "vertical-align", .v = @intFromEnum(Prop.vertical_align) },
+    .{ .k = "white-space", .v = @intFromEnum(Prop.white_space) },
+    .{ .k = "widows", .v = @intFromEnum(Prop.widows) },
+    .{ .k = "width", .v = @intFromEnum(Prop.width) },
+};
+
+const display_table = [_]EntryU8{
+    .{ .k = "block", .v = @intFromEnum(Display.block) },
+    .{ .k = "inline", .v = @intFromEnum(Display.inline_flow) },
+    .{ .k = "inline-block", .v = @intFromEnum(Display.inline_block) },
+    .{ .k = "list-item", .v = @intFromEnum(Display.list_item) },
+    .{ .k = "none", .v = @intFromEnum(Display.none) },
+    .{ .k = "table", .v = @intFromEnum(Display.table) },
+    .{ .k = "table-caption", .v = @intFromEnum(Display.table_caption) },
+    .{ .k = "table-cell", .v = @intFromEnum(Display.table_cell) },
+    .{ .k = "table-footer-group", .v = @intFromEnum(Display.table_footer_group) },
+    .{ .k = "table-header-group", .v = @intFromEnum(Display.table_header_group) },
+    .{ .k = "table-row", .v = @intFromEnum(Display.table_row) },
+    .{ .k = "table-row-group", .v = @intFromEnum(Display.table_row_group) },
+};
+
+const text_align_table = [_]EntryU8{
+    .{ .k = "center", .v = @intFromEnum(TextAlign.center) },
+    .{ .k = "end", .v = @intFromEnum(TextAlign.end) },
+    .{ .k = "justify", .v = @intFromEnum(TextAlign.justify) },
+    .{ .k = "left", .v = @intFromEnum(TextAlign.left) },
+    .{ .k = "right", .v = @intFromEnum(TextAlign.right) },
+    .{ .k = "start", .v = @intFromEnum(TextAlign.start) },
+};
+
+const white_space_table = [_]EntryU8{
+    .{ .k = "normal", .v = @intFromEnum(WhiteSpace.normal) },
+    .{ .k = "nowrap", .v = @intFromEnum(WhiteSpace.nowrap) },
+    .{ .k = "pre", .v = @intFromEnum(WhiteSpace.pre) },
+    .{ .k = "pre-line", .v = @intFromEnum(WhiteSpace.pre_wrap) },
+    .{ .k = "pre-wrap", .v = @intFromEnum(WhiteSpace.pre_wrap) },
+};
+
+const border_style_table = [_]EntryU8{
+    .{ .k = "dashed", .v = @intFromEnum(BorderStyle.dashed) },
+    .{ .k = "dotted", .v = @intFromEnum(BorderStyle.dotted) },
+    .{ .k = "double", .v = @intFromEnum(BorderStyle.solid) },
+    .{ .k = "groove", .v = @intFromEnum(BorderStyle.solid) },
+    .{ .k = "hidden", .v = @intFromEnum(BorderStyle.none) },
+    .{ .k = "inset", .v = @intFromEnum(BorderStyle.solid) },
+    .{ .k = "none", .v = @intFromEnum(BorderStyle.none) },
+    .{ .k = "outset", .v = @intFromEnum(BorderStyle.solid) },
+    .{ .k = "ridge", .v = @intFromEnum(BorderStyle.solid) },
+    .{ .k = "solid", .v = @intFromEnum(BorderStyle.solid) },
+};
+
+const vertical_align_table = [_]EntryU8{
+    .{ .k = "baseline", .v = @intFromEnum(VerticalAlign.baseline) },
+    .{ .k = "bottom", .v = @intFromEnum(VerticalAlign.bottom) },
+    .{ .k = "middle", .v = @intFromEnum(VerticalAlign.middle) },
+    .{ .k = "top", .v = @intFromEnum(VerticalAlign.top) },
+};
+
+const break_value_table = [_]EntryU8{
+    .{ .k = "always", .v = @intFromEnum(BreakValue.always) },
+    .{ .k = "avoid", .v = @intFromEnum(BreakValue.avoid) },
+    .{ .k = "avoid-page", .v = @intFromEnum(BreakValue.avoid) },
+    .{ .k = "left", .v = @intFromEnum(BreakValue.always) },
+    .{ .k = "page", .v = @intFromEnum(BreakValue.always) },
+    .{ .k = "right", .v = @intFromEnum(BreakValue.always) },
+};
+
+fn setLengthIfValid(dst: *css.Length, val: []const u8) void {
+    const l = css.parseLength(val);
+    if (l.unit != .none) dst.* = l;
+}
+
+fn setBoxIfValid(dst: *EdgeLengths, val: []const u8) void {
+    const e = css.parseBoxShorthand(val);
+    if (e[0].unit != .none) dst.* = .{ .top = e[0], .right = e[1], .bottom = e[2], .left = e[3] };
+}
+
 fn applyFontSize(st: *ComputedStyle, val: []const u8, parent_px: u16, root_px: u16) void {
     const s = std.mem.trim(u8, val, " \t");
-    if (std.ascii.eqlIgnoreCase(s, "inherit")) {
+    if (eqlCI(s, "inherit")) {
         st.font_size_px = parent_px;
         return;
     }
-    if (std.ascii.eqlIgnoreCase(s, "smaller")) {
+    if (eqlCI(s, "smaller")) {
         st.font_size_px = clampFontPx(@divTrunc(@as(i32, parent_px) * 85, 100));
         return;
     }
-    if (std.ascii.eqlIgnoreCase(s, "larger")) {
+    if (eqlCI(s, "larger")) {
         st.font_size_px = clampFontPx(@divTrunc(@as(i32, parent_px) * 120, 100));
         return;
     }
-    const kw_pct: ?i32 = if (std.ascii.eqlIgnoreCase(s, "xx-small"))
-        60
-    else if (std.ascii.eqlIgnoreCase(s, "x-small"))
-        75
-    else if (std.ascii.eqlIgnoreCase(s, "small"))
-        89
-    else if (std.ascii.eqlIgnoreCase(s, "medium"))
-        100
-    else if (std.ascii.eqlIgnoreCase(s, "large"))
-        120
-    else if (std.ascii.eqlIgnoreCase(s, "x-large"))
-        150
-    else if (std.ascii.eqlIgnoreCase(s, "xx-large"))
-        200
-    else
-        null;
-
-    if (kw_pct) |pct| {
-        st.font_size_px = clampFontPx(@divTrunc(@as(i32, root_px) * pct + 50, 100));
+    if (lookupU8(&font_size_kw_table, s)) |pct| {
+        st.font_size_px = clampFontPx(@divTrunc(@as(i32, root_px) * @as(i32, pct) + 50, 100));
         return;
     }
     const len = css.parseLength(s);
@@ -574,248 +771,188 @@ fn applyFontSize(st: *ComputedStyle, val: []const u8, parent_px: u16, root_px: u
     }
 }
 
-fn applyDeclaration(st: *ComputedStyle, decl: css.Declaration, parent: *const ComputedStyle, root_px: u16) void {
-    const name = decl.name;
+noinline fn applyDeclaration(st: *ComputedStyle, decl: css.Declaration, parent: *const ComputedStyle, root_px: u16) void {
+    const prop: Prop = @enumFromInt(lookupU8(&prop_table, decl.name) orelse return);
     const val = decl.value;
 
-    if (std.ascii.eqlIgnoreCase(name, "display")) {
-        if (std.ascii.eqlIgnoreCase(val, "none")) {
-            st.display = .none;
-        } else if (std.ascii.eqlIgnoreCase(val, "block")) {
-            st.display = .block;
-        } else if (std.ascii.eqlIgnoreCase(val, "inline")) {
-            st.display = .inline_flow;
-        } else if (std.ascii.eqlIgnoreCase(val, "inline-block")) {
-            st.display = .inline_block;
-        } else if (std.ascii.eqlIgnoreCase(val, "list-item")) {
-            st.display = .list_item;
-        } else if (std.ascii.eqlIgnoreCase(val, "table")) {
-            st.display = .table;
-        } else if (std.ascii.eqlIgnoreCase(val, "table-row")) {
-            st.display = .table_row;
-        } else if (std.ascii.eqlIgnoreCase(val, "table-cell")) {
-            st.display = .table_cell;
-        } else if (std.ascii.eqlIgnoreCase(val, "table-row-group")) {
-            st.display = .table_row_group;
-        } else if (std.ascii.eqlIgnoreCase(val, "table-header-group")) {
-            st.display = .table_header_group;
-        } else if (std.ascii.eqlIgnoreCase(val, "table-footer-group")) {
-            st.display = .table_footer_group;
-        } else if (std.ascii.eqlIgnoreCase(val, "table-caption")) {
-            st.display = .table_caption;
-        }
-    } else if (std.ascii.eqlIgnoreCase(name, "color")) {
-        if (std.ascii.eqlIgnoreCase(val, "inherit")) {
-            st.color = parent.color;
-        } else if (css.parseColor(val)) |c| {
-            st.color = c;
-        }
-    } else if (std.ascii.eqlIgnoreCase(name, "background-color") or std.ascii.eqlIgnoreCase(name, "background")) {
-        var it = std.mem.tokenizeAny(u8, val, " \t");
-        while (it.next()) |tok| {
-            if (css.parseColor(tok)) |c| {
-                st.background_color = c;
-                break;
+    switch (prop) {
+        .display => if (lookupU8(&display_table, val)) |d| {
+            st.display = @enumFromInt(d);
+        },
+        .color => {
+            if (eqlCI(val, "inherit")) {
+                st.color = parent.color;
+            } else if (css.parseColor(val)) |c| {
+                st.color = c;
             }
-        }
-    } else if (std.ascii.eqlIgnoreCase(name, "font-weight")) {
-        if (std.ascii.eqlIgnoreCase(val, "inherit")) {
-            st.font_bold = parent.font_bold;
-        } else if (std.ascii.eqlIgnoreCase(val, "normal") or std.ascii.eqlIgnoreCase(val, "lighter")) {
-            st.font_bold = false;
-        } else {
-            st.font_bold = css.isBoldWeight(val);
-        }
-    } else if (std.ascii.eqlIgnoreCase(name, "font-style")) {
-        if (std.ascii.eqlIgnoreCase(val, "inherit")) {
-            st.font_italic = parent.font_italic;
-        } else if (std.ascii.eqlIgnoreCase(val, "italic") or std.ascii.eqlIgnoreCase(val, "oblique")) {
-            st.font_italic = true;
-        } else if (std.ascii.eqlIgnoreCase(val, "normal")) {
-            st.font_italic = false;
-        }
-    } else if (std.ascii.eqlIgnoreCase(name, "font-family")) {
-        st.font_family = css.stripQuotes(val);
-        st.font_monospace = css.indexOfIgnoreCase(val, "mono") != null or
-            css.indexOfIgnoreCase(val, "courier") != null;
-    } else if (std.ascii.eqlIgnoreCase(name, "line-height")) {
-        if (std.ascii.eqlIgnoreCase(val, "normal")) {
-            st.line_height_pct = 120;
-            st.line_height_px = 0;
-        } else if (std.ascii.eqlIgnoreCase(val, "inherit")) {
-            st.line_height_pct = parent.line_height_pct;
-            st.line_height_px = parent.line_height_px;
-        } else {
+        },
+        .background_color, .background => {
+            var it = std.mem.tokenizeAny(u8, val, " \t");
+            while (it.next()) |tok| {
+                if (css.parseColor(tok)) |c| {
+                    st.background_color = c;
+                    break;
+                }
+            }
+        },
+        .font_weight => {
+            if (eqlCI(val, "inherit")) {
+                st.font_bold = parent.font_bold;
+            } else if (eqlCI(val, "normal") or eqlCI(val, "lighter")) {
+                st.font_bold = false;
+            } else {
+                st.font_bold = css.isBoldWeight(val);
+            }
+        },
+        .font_style => {
+            if (eqlCI(val, "inherit")) {
+                st.font_italic = parent.font_italic;
+            } else if (eqlCI(val, "italic") or eqlCI(val, "oblique")) {
+                st.font_italic = true;
+            } else if (eqlCI(val, "normal")) {
+                st.font_italic = false;
+            }
+        },
+        .font_family => {
+            st.font_family = css.stripQuotes(val);
+            st.font_monospace = css.indexOfIgnoreCase(val, "mono") != null or
+                css.indexOfIgnoreCase(val, "courier") != null;
+        },
+        .line_height => {
+            if (eqlCI(val, "normal")) {
+                st.line_height_pct = 120;
+                st.line_height_px = 0;
+            } else if (eqlCI(val, "inherit")) {
+                st.line_height_pct = parent.line_height_pct;
+                st.line_height_px = parent.line_height_px;
+            } else {
+                const len = css.parseLength(val);
+                if (len.unit == .none and len.val_100 > 0) {
+                    st.line_height_pct = @intCast(std.math.clamp(len.val_100, 80, 400));
+                    st.line_height_px = 0;
+                } else if (len.unit == .pct or len.unit == .em) {
+                    const pct = if (len.unit == .pct) @divTrunc(len.val_100, 100) else len.val_100;
+                    st.line_height_pct = @intCast(std.math.clamp(pct, 80, 400));
+                    st.line_height_px = 0;
+                } else if (len.unit == .px or len.unit == .pt or len.unit == .rem) {
+                    const px = len.resolve(@intCast(st.font_size_px), @intCast(root_px), @intCast(st.font_size_px));
+                    if (px > 0) st.line_height_px = @intCast(std.math.clamp(px, 8, 256));
+                }
+            }
+        },
+        .text_align => {
+            if (eqlCI(val, "inherit")) {
+                st.text_align = parent.text_align;
+            } else if (parseTextAlign(val)) |ta| {
+                st.text_align = ta;
+            }
+        },
+        .text_indent => {
             const len = css.parseLength(val);
-            if (len.unit == .none and len.val_100 > 0) {
-                st.line_height_pct = @intCast(std.math.clamp(len.val_100, 80, 400));
-                st.line_height_px = 0;
-            } else if (len.unit == .pct or len.unit == .em) {
-                const pct = if (len.unit == .pct) @divTrunc(len.val_100, 100) else len.val_100;
-                st.line_height_pct = @intCast(std.math.clamp(pct, 80, 400));
-                st.line_height_px = 0;
-            } else if (len.unit == .px or len.unit == .pt or len.unit == .rem) {
-                const px = len.resolve(@intCast(st.font_size_px), @intCast(root_px), @intCast(st.font_size_px));
-                if (px > 0) st.line_height_px = @intCast(std.math.clamp(px, 8, 256));
+            if (len.unit == .inherit) {
+                st.text_indent = parent.text_indent;
+            } else if (len.unit != .none and len.unit != .auto) {
+                st.text_indent = len;
             }
-        }
-    } else if (std.ascii.eqlIgnoreCase(name, "text-align")) {
-        if (std.ascii.eqlIgnoreCase(val, "inherit")) {
-            st.text_align = parent.text_align;
-        } else if (parseTextAlign(val)) |ta| {
-            st.text_align = ta;
-        }
-    } else if (std.ascii.eqlIgnoreCase(name, "text-indent")) {
-        const len = css.parseLength(val);
-        if (len.unit == .inherit) {
-            st.text_indent = parent.text_indent;
-        } else if (len.unit != .none and len.unit != .auto) {
-            st.text_indent = len;
-        }
-    } else if (std.ascii.eqlIgnoreCase(name, "text-decoration") or std.ascii.eqlIgnoreCase(name, "text-decoration-line")) {
-        if (css.indexOfIgnoreCase(val, "underline") != null) {
-            st.text_decoration = .underline;
-        } else if (css.indexOfIgnoreCase(val, "line-through") != null) {
-            st.text_decoration = .line_through;
-        } else if (std.ascii.eqlIgnoreCase(val, "none")) {
-            st.text_decoration = .none;
-        }
-    } else if (std.ascii.eqlIgnoreCase(name, "white-space")) {
-        if (std.ascii.eqlIgnoreCase(val, "normal")) {
-            st.white_space = .normal;
-        } else if (std.ascii.eqlIgnoreCase(val, "nowrap")) {
-            st.white_space = .nowrap;
-        } else if (std.ascii.eqlIgnoreCase(val, "pre")) {
-            st.white_space = .pre;
-        } else if (std.ascii.eqlIgnoreCase(val, "pre-wrap") or std.ascii.eqlIgnoreCase(val, "pre-line")) {
-            st.white_space = .pre_wrap;
-        }
-    } else if (std.ascii.eqlIgnoreCase(name, "direction")) {
-        if (std.ascii.eqlIgnoreCase(val, "rtl")) {
-            st.direction = .rtl;
-            st.direction_explicit = true;
-        } else if (std.ascii.eqlIgnoreCase(val, "ltr")) {
-            st.direction = .ltr;
-            st.direction_explicit = true;
-        }
-    } else if (std.ascii.eqlIgnoreCase(name, "box-sizing")) {
-        if (std.ascii.eqlIgnoreCase(val, "border-box")) {
-            st.box_sizing = .border_box;
-        } else if (std.ascii.eqlIgnoreCase(val, "content-box")) {
-            st.box_sizing = .content_box;
-        }
-    } else if (std.ascii.eqlIgnoreCase(name, "margin")) {
-        const e = css.parseBoxShorthand(val);
-        if (e[0].unit != .none) st.margin = .{ .top = e[0], .right = e[1], .bottom = e[2], .left = e[3] };
-    } else if (std.ascii.eqlIgnoreCase(name, "margin-top")) {
-        const l = css.parseLength(val);
-        if (l.unit != .none) st.margin.top = l;
-    } else if (std.ascii.eqlIgnoreCase(name, "margin-right")) {
-        const l = css.parseLength(val);
-        if (l.unit != .none) st.margin.right = l;
-    } else if (std.ascii.eqlIgnoreCase(name, "margin-bottom")) {
-        const l = css.parseLength(val);
-        if (l.unit != .none) st.margin.bottom = l;
-    } else if (std.ascii.eqlIgnoreCase(name, "margin-left")) {
-        const l = css.parseLength(val);
-        if (l.unit != .none) st.margin.left = l;
-    } else if (std.ascii.eqlIgnoreCase(name, "padding")) {
-        const e = css.parseBoxShorthand(val);
-        if (e[0].unit != .none) st.padding = .{ .top = e[0], .right = e[1], .bottom = e[2], .left = e[3] };
-    } else if (std.ascii.eqlIgnoreCase(name, "padding-top")) {
-        const l = css.parseLength(val);
-        if (l.unit != .none) st.padding.top = l;
-    } else if (std.ascii.eqlIgnoreCase(name, "padding-right")) {
-        const l = css.parseLength(val);
-        if (l.unit != .none) st.padding.right = l;
-    } else if (std.ascii.eqlIgnoreCase(name, "padding-bottom")) {
-        const l = css.parseLength(val);
-        if (l.unit != .none) st.padding.bottom = l;
-    } else if (std.ascii.eqlIgnoreCase(name, "padding-left")) {
-        const l = css.parseLength(val);
-        if (l.unit != .none) st.padding.left = l;
-    } else if (std.ascii.eqlIgnoreCase(name, "border")) {
-        applyBorderShorthand(st, val, .all);
-    } else if (std.ascii.eqlIgnoreCase(name, "border-top")) {
-        applyBorderShorthand(st, val, .top);
-    } else if (std.ascii.eqlIgnoreCase(name, "border-right")) {
-        applyBorderShorthand(st, val, .right);
-    } else if (std.ascii.eqlIgnoreCase(name, "border-bottom")) {
-        applyBorderShorthand(st, val, .bottom);
-    } else if (std.ascii.eqlIgnoreCase(name, "border-left")) {
-        applyBorderShorthand(st, val, .left);
-    } else if (std.ascii.eqlIgnoreCase(name, "border-width")) {
-        const e = css.parseBoxShorthand(val);
-        if (e[0].unit != .none) st.border_width = .{ .top = e[0], .right = e[1], .bottom = e[2], .left = e[3] };
-    } else if (std.ascii.eqlIgnoreCase(name, "border-style")) {
-        if (parseBorderStyle(val)) |bs| st.border_style = bs;
-    } else if (std.ascii.eqlIgnoreCase(name, "border-color")) {
-        if (css.parseColor(val)) |c| {
+        },
+        .text_decoration, .text_decoration_line => {
+            if (css.indexOfIgnoreCase(val, "underline") != null) {
+                st.text_decoration = .underline;
+            } else if (css.indexOfIgnoreCase(val, "line-through") != null) {
+                st.text_decoration = .line_through;
+            } else if (eqlCI(val, "none")) {
+                st.text_decoration = .none;
+            }
+        },
+        .white_space => if (lookupU8(&white_space_table, val)) |ws| {
+            st.white_space = @enumFromInt(ws);
+        },
+        .direction => {
+            if (eqlCI(val, "rtl")) {
+                st.direction = .rtl;
+                st.direction_explicit = true;
+            } else if (eqlCI(val, "ltr")) {
+                st.direction = .ltr;
+                st.direction_explicit = true;
+            }
+        },
+        .box_sizing => {
+            if (eqlCI(val, "border-box")) {
+                st.box_sizing = .border_box;
+            } else if (eqlCI(val, "content-box")) {
+                st.box_sizing = .content_box;
+            }
+        },
+        .margin => setBoxIfValid(&st.margin, val),
+        .margin_top => setLengthIfValid(&st.margin.top, val),
+        .margin_right => setLengthIfValid(&st.margin.right, val),
+        .margin_bottom => setLengthIfValid(&st.margin.bottom, val),
+        .margin_left => setLengthIfValid(&st.margin.left, val),
+        .padding => setBoxIfValid(&st.padding, val),
+        .padding_top => setLengthIfValid(&st.padding.top, val),
+        .padding_right => setLengthIfValid(&st.padding.right, val),
+        .padding_bottom => setLengthIfValid(&st.padding.bottom, val),
+        .padding_left => setLengthIfValid(&st.padding.left, val),
+        .border => applyBorderShorthand(st, val, .all),
+        .border_top => applyBorderShorthand(st, val, .top),
+        .border_right => applyBorderShorthand(st, val, .right),
+        .border_bottom => applyBorderShorthand(st, val, .bottom),
+        .border_left => applyBorderShorthand(st, val, .left),
+        .border_width => setBoxIfValid(&st.border_width, val),
+        .border_style => if (parseBorderStyle(val)) |bs| {
+            st.border_style = bs;
+        },
+        .border_color => if (css.parseColor(val)) |c| {
             st.border_color = c;
             st.border_color_explicit = true;
-        }
-    } else if (std.ascii.eqlIgnoreCase(name, "width")) {
-        const l = css.parseLength(val);
-        if (l.unit != .none) st.width = l;
-    } else if (std.ascii.eqlIgnoreCase(name, "height")) {
-        const l = css.parseLength(val);
-        if (l.unit != .none) st.height = l;
-    } else if (std.ascii.eqlIgnoreCase(name, "min-width")) {
-        const l = css.parseLength(val);
-        if (l.unit != .none) st.min_width = l;
-    } else if (std.ascii.eqlIgnoreCase(name, "max-width")) {
-        const l = css.parseLength(val);
-        if (l.unit != .none) st.max_width = l;
-    } else if (std.ascii.eqlIgnoreCase(name, "min-height")) {
-        const l = css.parseLength(val);
-        if (l.unit != .none) st.min_height = l;
-    } else if (std.ascii.eqlIgnoreCase(name, "max-height")) {
-        const l = css.parseLength(val);
-        if (l.unit != .none) st.max_height = l;
-    } else if (std.ascii.eqlIgnoreCase(name, "list-style-type") or std.ascii.eqlIgnoreCase(name, "list-style")) {
-        if (css.indexOfIgnoreCase(val, "none") != null) {
-            st.list_style_type = .none;
-        } else if (css.indexOfIgnoreCase(val, "decimal") != null) {
-            st.list_style_type = .decimal;
-        } else if (css.indexOfIgnoreCase(val, "circle") != null) {
-            st.list_style_type = .circle;
-        } else if (css.indexOfIgnoreCase(val, "square") != null) {
-            st.list_style_type = .square;
-        } else if (css.indexOfIgnoreCase(val, "disc") != null) {
-            st.list_style_type = .disc;
-        }
-    } else if (std.ascii.eqlIgnoreCase(name, "vertical-align")) {
-        if (std.ascii.eqlIgnoreCase(val, "top")) {
-            st.vertical_align = .top;
-        } else if (std.ascii.eqlIgnoreCase(val, "middle")) {
-            st.vertical_align = .middle;
-        } else if (std.ascii.eqlIgnoreCase(val, "bottom")) {
-            st.vertical_align = .bottom;
-        } else if (std.ascii.eqlIgnoreCase(val, "baseline")) {
-            st.vertical_align = .baseline;
-        }
-    } else if (std.ascii.eqlIgnoreCase(name, "border-collapse")) {
-        if (std.ascii.eqlIgnoreCase(val, "collapse")) {
-            st.border_collapse = .collapse;
-        } else if (std.ascii.eqlIgnoreCase(val, "separate")) {
-            st.border_collapse = .separate;
-        }
-    } else if (std.ascii.eqlIgnoreCase(name, "border-spacing")) {
-        const l = css.parseLength(val);
-        if (l.unit != .none and l.unit != .auto) {
-            const px = l.resolve(@intCast(st.font_size_px), @intCast(root_px), 0);
-            st.border_spacing_px = @intCast(std.math.clamp(px, 0, 64));
-        }
-    } else if (std.ascii.eqlIgnoreCase(name, "page-break-before") or std.ascii.eqlIgnoreCase(name, "break-before")) {
-        st.break_before = parseBreakValue(val);
-    } else if (std.ascii.eqlIgnoreCase(name, "page-break-after") or std.ascii.eqlIgnoreCase(name, "break-after")) {
-        st.break_after = parseBreakValue(val);
-    } else if (std.ascii.eqlIgnoreCase(name, "page-break-inside") or std.ascii.eqlIgnoreCase(name, "break-inside")) {
-        st.break_inside = parseBreakValue(val);
-    } else if (std.ascii.eqlIgnoreCase(name, "orphans")) {
-        if (std.fmt.parseInt(u8, val, 10)) |n| st.orphans = @max(1, n) else |_| {}
-    } else if (std.ascii.eqlIgnoreCase(name, "widows")) {
-        if (std.fmt.parseInt(u8, val, 10)) |n| st.widows = @max(1, n) else |_| {}
+        },
+        .width => setLengthIfValid(&st.width, val),
+        .height => setLengthIfValid(&st.height, val),
+        .min_width => setLengthIfValid(&st.min_width, val),
+        .max_width => setLengthIfValid(&st.max_width, val),
+        .min_height => setLengthIfValid(&st.min_height, val),
+        .max_height => setLengthIfValid(&st.max_height, val),
+        .list_style_type, .list_style => {
+            const list_kws = [_]EntryU8{
+                .{ .k = "none", .v = @intFromEnum(ListStyleType.none) },
+                .{ .k = "decimal", .v = @intFromEnum(ListStyleType.decimal) },
+                .{ .k = "circle", .v = @intFromEnum(ListStyleType.circle) },
+                .{ .k = "square", .v = @intFromEnum(ListStyleType.square) },
+                .{ .k = "disc", .v = @intFromEnum(ListStyleType.disc) },
+            };
+            for (list_kws) |lk| {
+                if (css.indexOfIgnoreCase(val, lk.k) != null) {
+                    st.list_style_type = @enumFromInt(lk.v);
+                    break;
+                }
+            }
+        },
+        .vertical_align => if (lookupU8(&vertical_align_table, val)) |va| {
+            st.vertical_align = @enumFromInt(va);
+        },
+        .border_collapse => {
+            if (eqlCI(val, "collapse")) {
+                st.border_collapse = .collapse;
+            } else if (eqlCI(val, "separate")) {
+                st.border_collapse = .separate;
+            }
+        },
+        .border_spacing => {
+            const l = css.parseLength(val);
+            if (l.unit != .none and l.unit != .auto) {
+                const px = l.resolve(@intCast(st.font_size_px), @intCast(root_px), 0);
+                st.border_spacing_px = @intCast(std.math.clamp(px, 0, 64));
+            }
+        },
+        .page_break_before, .break_before => st.break_before = parseBreakValue(val),
+        .page_break_after, .break_after => st.break_after = parseBreakValue(val),
+        .page_break_inside, .break_inside => st.break_inside = parseBreakValue(val),
+        .orphans => if (css.parseSignedDec(val)) |n| {
+            st.orphans = @intCast(std.math.clamp(n, 1, 255));
+        },
+        .widows => if (css.parseSignedDec(val)) |n| {
+            st.widows = @intCast(std.math.clamp(n, 1, 255));
+        },
     }
 }
 
@@ -855,38 +992,23 @@ fn applyBorderShorthand(st: *ComputedStyle, val: []const u8, side: BorderSide) v
 }
 
 fn parseBorderStyle(val: []const u8) ?BorderStyle {
-    if (std.ascii.eqlIgnoreCase(val, "none") or std.ascii.eqlIgnoreCase(val, "hidden")) return .none;
-    if (std.ascii.eqlIgnoreCase(val, "solid") or std.ascii.eqlIgnoreCase(val, "double") or
-        std.ascii.eqlIgnoreCase(val, "groove") or std.ascii.eqlIgnoreCase(val, "ridge") or
-        std.ascii.eqlIgnoreCase(val, "inset") or std.ascii.eqlIgnoreCase(val, "outset")) return .solid;
-    if (std.ascii.eqlIgnoreCase(val, "dashed")) return .dashed;
-    if (std.ascii.eqlIgnoreCase(val, "dotted")) return .dotted;
-    return null;
+    return if (lookupU8(&border_style_table, val)) |v| @enumFromInt(v) else null;
 }
 
 fn parseTextAlign(val: []const u8) ?TextAlign {
-    if (std.ascii.eqlIgnoreCase(val, "left")) return .left;
-    if (std.ascii.eqlIgnoreCase(val, "right")) return .right;
-    if (std.ascii.eqlIgnoreCase(val, "center")) return .center;
-    if (std.ascii.eqlIgnoreCase(val, "justify")) return .justify;
-    if (std.ascii.eqlIgnoreCase(val, "start")) return .start;
-    if (std.ascii.eqlIgnoreCase(val, "end")) return .end;
-    return null;
+    return if (lookupU8(&text_align_table, val)) |v| @enumFromInt(v) else null;
 }
 
 fn parseBreakValue(val: []const u8) BreakValue {
-    if (std.ascii.eqlIgnoreCase(val, "always") or std.ascii.eqlIgnoreCase(val, "page") or
-        std.ascii.eqlIgnoreCase(val, "left") or std.ascii.eqlIgnoreCase(val, "right")) return .always;
-    if (std.ascii.eqlIgnoreCase(val, "avoid") or std.ascii.eqlIgnoreCase(val, "avoid-page")) return .avoid;
-    return .auto;
+    return if (lookupU8(&break_value_table, val)) |v| @enumFromInt(v) else .auto;
 }
 
 fn parseAttrDimension(raw: []const u8) css.Length {
     const s = std.mem.trim(u8, raw, " \t\r\n");
     if (s.len == 0) return .unset;
-    if (std.fmt.parseInt(i32, s, 10)) |n| {
+    if (css.parseSignedDec(s)) |n| {
         return css.Length.px(n);
-    } else |_| {
+    } else {
         return css.parseLength(s);
     }
 }

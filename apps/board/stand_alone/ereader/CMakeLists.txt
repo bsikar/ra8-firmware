@@ -288,7 +288,7 @@ ra8_zig_archive_for_cpu(
 ra8_zig_archive_for_cpu(
   _ra8_ns_reflow
   LIB
-  ra8_reflow_parse
+  ra8_reflow_v2
   CPU
   cortex_m85
   FLOAT

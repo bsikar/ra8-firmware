@@ -13,7 +13,7 @@
 //! The C ABI symbol `ra8_stbtt_sfnt_dir_in_bounds` is kept for the callers that
 //! declare it extern (the reflow driver seam, the epub chapter TU and the stb
 //! fuzz harness) and arrives with the ra8_imgdec archive the build already
-//! links, so it resolves in every link, reflow v1 or litehtml v2.
+//! links, so it resolves in every link, reflow v1 or zig_layout v2.
 
 const std = @import("std");
 

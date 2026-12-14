@@ -183,10 +183,10 @@ chapter XHTML to `reflow` for layout.
 ## reflow
 
 HTML reflow + paginate engine for the ereader: it pages chapter content
-into the viewport so the GLCDC layer can blit one page at a time. The
-default engine is first-party, zero-allocation and MC/DC-testable; a
-litehtml-backed variant exists behind a build option that is off, and
-`docs/EPUB_CONFORMANCE.md` is the contract for what either one renders.
+into the viewport so the GLCDC layer can blit one page at a time. Both v1 (`ra8_reflow_parse`) and v2 (`ra8_reflow_v2`, backed by the
+freestanding Zig `apps/shared_libs/zig_layout` engine) are first-party,
+zero-heap-allocation Zig implementations, and `docs/EPUB_CONFORMANCE.md`
+documents the rendered contract.
 
 * Header: `apps/shared_libs/reflow/inc/reflow.h`
 * Main entry points: `reflow_init()`,

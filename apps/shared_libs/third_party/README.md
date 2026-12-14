@@ -8,7 +8,6 @@ first-party facades and ownership seams remain adjacent under
 | Library | Application ownership |
 |---|---|
 | `libwebp` | Reader image decode, through `apps/shared_libs/webp/` |
-| `litehtml` | EPUB reflow/rendering |
 | `miniz` | Book/archive compression and decompression |
 | `stb` | Reader raster image and font parsing |
 | `xz_embedded` | Reader archive decompression |

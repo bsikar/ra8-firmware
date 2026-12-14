@@ -23,7 +23,6 @@ basis.
 | Mbed TLS        | 4.1.0+dev git `d12fbb99` | TrustedFirmware.org     | [mbedtls.md](mbedtls.md)           |
 | TF-PSA-Crypto   | 1.1.0+dev git `bbf1eaf5` | TrustedFirmware.org     | [tf-psa-crypto.md](tf-psa-crypto.md) |
 | Apache NimBLE   | 1.10.0 tag `nimble_1_10_0_tag` git `a7a156f2` | Apache Software Foundation  | [nimble.md](nimble.md)             |
-| litehtml        | 0.9+dev git `8836bc1b` | Yuri Kobets / community     | [litehtml.md](litehtml.md)         |
 | miniz           | 11.0.2 release zip `miniz-3.0.2.zip` | Rich Geldreich / RAD | [miniz.md](miniz.md)   |
 | XZ Embedded (decode) | tag `v2024-12-30` git `ae63ae3a` | Lasse Collin / Tukaani | [xz_embedded.md](xz_embedded.md) |
 | stb             | image v2.30 / truetype v1.26, base git `31c1ad37` | Sean Barrett | [stb.md](stb.md)     |
@@ -64,7 +63,6 @@ see [esp-hosted-host.md](esp-hosted-host.md) for how the two halves differ.
 - **Apache NimBLE** -- Bluetooth 5.4 host + controller stack. Staged for
   BLE bring-up (`c6_ble_nimble`); legacy `_unsupported` demo
   `threadx_nimble_peripheral` was pruned under ADR-0025 (`RA8FW-1518`).
-- **litehtml** -- HTML/CSS layout engine for the EPUB reader.
 - **miniz** -- Deflate / inflate / ZIP support behind the EPUB, CBZ, PNG and
   gzip decode paths and the app-owned `compress` VFS composition seam.
   Evaluation decision: retain on Zig 0.17.0 ([miniz-evaluation.md](miniz-evaluation.md)).

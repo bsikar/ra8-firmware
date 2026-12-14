@@ -13,6 +13,7 @@ const css = @import("css.zig");
 const style_mod = @import("style.zig");
 const dl_mod = @import("display_list.zig");
 const inline_mod = @import("inline.zig");
+const layout_mod = @import("layout.zig");
 
 const FixedArena = arena_mod.FixedArena;
 const ComputedStyle = style_mod.ComputedStyle;
@@ -67,33 +68,25 @@ pub fn layoutTable(
 
     // 1. Collect caption and ordered rows (thead -> tbody/direct tr -> tfoot)
     var caption_node: xhtml.NodeIndex = xhtml.none;
-    var head_rows: FixedArena.List(xhtml.NodeIndex) = .{};
-    var body_rows: FixedArena.List(xhtml.NodeIndex) = .{};
-    var foot_rows: FixedArena.List(xhtml.NodeIndex) = .{};
-
-    var ch = ictx.doc.node(table_node).first_child;
-    while (ch != xhtml.none) {
-        const cn = ictx.doc.node(ch);
-        const cst = &ictx.styles[ch];
-        if (cn.kind == .element and cst.display != .none) {
-            switch (cst.display) {
-                .table_caption => if (caption_node == xhtml.none) {
-                    caption_node = ch;
-                },
-                .table_header_group => try collectRows(ictx, ch, &head_rows),
-                .table_row_group => try collectRows(ictx, ch, &body_rows),
-                .table_footer_group => try collectRows(ictx, ch, &foot_rows),
-                .table_row => try body_rows.append(ictx.arena, ch),
-                else => {},
-            }
-        }
-        ch = cn.next_sibling;
-    }
-
     var rows: FixedArena.List(xhtml.NodeIndex) = .{};
-    try rows.appendSlice(ictx.arena, head_rows.items);
-    try rows.appendSlice(ictx.arena, body_rows.items);
-    try rows.appendSlice(ictx.arena, foot_rows.items);
+    const passes = [_]style_mod.Display{ .table_header_group, .table_row_group, .table_footer_group };
+    for (passes, 0..) |target_disp, pass_idx| {
+        var ch = ictx.doc.node(table_node).first_child;
+        while (ch != xhtml.none) {
+            const cn = ictx.doc.node(ch);
+            const cst = &ictx.styles[ch];
+            if (cn.kind == .element and cst.display != .none) {
+                if (pass_idx == 0 and cst.display == .table_caption and caption_node == xhtml.none) {
+                    caption_node = ch;
+                } else if (cst.display == target_disp) {
+                    try collectRows(ictx, ch, &rows);
+                } else if (pass_idx == 1 and cst.display == .table_row) {
+                    try rows.append(ictx.arena, ch);
+                }
+            }
+            ch = cn.next_sibling;
+        }
+    }
 
     var cur_y = y;
     var caption_h: i32 = 0;
@@ -191,15 +184,14 @@ pub fn layoutTable(
                 span_min += col_min[k];
                 span_max += col_max[k];
             }
+            const span_n: i32 = @intCast(c.colspan);
             const target_min = @max(c.min_w, c.explicit_w) - span_spacing;
-            if (target_min > span_min) {
-                const add_each = @divTrunc(target_min - span_min + @as(i32, @intCast(c.colspan)) - 1, @as(i32, @intCast(c.colspan)));
-                for (c.col..c.col + c.colspan) |k| col_min[k] += add_each;
-            }
             const target_max = (if (c.explicit_w > 0) c.explicit_w else c.max_w) - span_spacing;
-            if (target_max > span_max) {
-                const add_each = @divTrunc(target_max - span_max + @as(i32, @intCast(c.colspan)) - 1, @as(i32, @intCast(c.colspan)));
-                for (c.col..c.col + c.colspan) |k| col_max[k] = @max(col_max[k] + add_each, col_min[k]);
+            const add_min = if (target_min > span_min) @divTrunc(target_min - span_min + span_n - 1, span_n) else 0;
+            const add_max = if (target_max > span_max) @divTrunc(target_max - span_max + span_n - 1, span_n) else 0;
+            for (c.col..c.col + c.colspan) |k| {
+                col_min[k] += add_min;
+                col_max[k] = @max(col_max[k] + add_max, col_min[k]);
             }
         }
     }
@@ -272,24 +264,7 @@ pub fn layoutTable(
     const table_y = cur_y;
     if (emit) {
         const table_rect: dl_mod.Rect = .{ .x = x, .y = table_y, .w = table_box_w, .h = table_box_h };
-        if (tstyle.background_color.a > 0) {
-            try ictx.dl.ops.append(ictx.arena, .{
-                .kind = .fill_rect,
-                .rect = table_rect,
-                .color = tstyle.background_color,
-            });
-        }
-        if (tborder.top > 0 or tborder.right > 0 or tborder.bottom > 0 or tborder.left > 0) {
-            try ictx.dl.ops.append(ictx.arena, .{
-                .kind = .border_rect,
-                .rect = table_rect,
-                .color = tstyle.resolvedBorderColor(),
-                .border_top = @intCast(tborder.top),
-                .border_right = @intCast(tborder.right),
-                .border_bottom = @intCast(tborder.bottom),
-                .border_left = @intCast(tborder.left),
-            });
-        }
+        try layout_mod.emitBoxChrome(ictx.arena, ictx.dl, table_rect, tstyle.background_color, tborder, tstyle.resolvedBorderColor());
     }
 
     // Precompute column X and row Y positions
@@ -334,24 +309,7 @@ pub fn layoutTable(
             const cst = &ictx.styles[c.node_idx];
             const cell_rect: dl_mod.Rect = .{ .x = cell_x, .y = cell_y, .w = cell_w, .h = cell_h };
 
-            if (cst.background_color.a > 0) {
-                try ictx.dl.ops.append(ictx.arena, .{
-                    .kind = .fill_rect,
-                    .rect = cell_rect,
-                    .color = cst.background_color,
-                });
-            }
-            if (c.border.top > 0 or c.border.right > 0 or c.border.bottom > 0 or c.border.left > 0) {
-                try ictx.dl.ops.append(ictx.arena, .{
-                    .kind = .border_rect,
-                    .rect = cell_rect,
-                    .color = cst.resolvedBorderColor(),
-                    .border_top = @intCast(c.border.top),
-                    .border_right = @intCast(c.border.right),
-                    .border_bottom = @intCast(c.border.bottom),
-                    .border_left = @intCast(c.border.left),
-                });
-            }
+            try layout_mod.emitBoxChrome(ictx.arena, ictx.dl, cell_rect, cst.background_color, c.border, cst.resolvedBorderColor());
 
             const inner_h = @max(0, cell_h - c.pad.vertical() - c.border.vertical());
             const v_slack = @max(0, inner_h - c.content_h);

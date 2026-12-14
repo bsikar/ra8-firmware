@@ -315,6 +315,33 @@ fn styleFontFlags(st: *const ComputedStyle) dl_mod.FontFlags {
     };
 }
 
+noinline fn appendStyledAtom(
+    arena: *FixedArena,
+    out: *FixedArena.List(InlineAtom),
+    st: *const ComputedStyle,
+    link_idx: u32,
+    kind: InlineKind,
+    text: []const u8,
+    width: i32,
+    hyphen_w: i32,
+    breakable: bool,
+) arena_mod.Error!void {
+    try out.append(arena, .{
+        .kind = kind,
+        .text = text,
+        .width = width,
+        .height = st.resolvedLineHeight(),
+        .ascent = dl_mod.FontMeasurer.ascent(st.font_size_px),
+        .font_px = st.font_size_px,
+        .flags = styleFontFlags(st),
+        .color = st.color,
+        .bg_color = st.background_color,
+        .link_index = link_idx,
+        .hyphen_width = hyphen_w,
+        .breakable_after = breakable,
+    });
+}
+
 fn tokenizeTextIntoAtoms(
     ctx: *InlineContext,
     text: []const u8,
@@ -325,8 +352,6 @@ fn tokenizeTextIntoAtoms(
 ) arena_mod.Error!void {
     const flags = styleFontFlags(st);
     const preserve_ws = (st.white_space == .pre or st.white_space == .pre_wrap);
-    const lh = st.resolvedLineHeight();
-    const asc = dl_mod.FontMeasurer.ascent(st.font_size_px);
     const space_w = ctx.measurer.measureCodepoint(' ', st.font_size_px, flags);
     const hyphen_w = ctx.measurer.measureCodepoint('-', st.font_size_px, flags);
 
@@ -337,12 +362,7 @@ fn tokenizeTextIntoAtoms(
 
         if (preserve_ws and d.cp == '\n') {
             pos += d.len;
-            try out.append(ctx.arena, .{
-                .kind = .hard_break,
-                .height = lh,
-                .ascent = asc,
-                .font_px = st.font_size_px,
-            });
+            try appendStyledAtom(ctx.arena, out, st, link_idx, .hard_break, "", 0, 0, false);
             prev_was_space.* = true;
             continue;
         }
@@ -350,19 +370,7 @@ fn tokenizeTextIntoAtoms(
         if (!preserve_ws and bidi.isSpaceCp(d.cp)) {
             pos += d.len;
             if (!prev_was_space.*) {
-                try out.append(ctx.arena, .{
-                    .kind = .space,
-                    .text = " ",
-                    .width = space_w,
-                    .height = lh,
-                    .ascent = asc,
-                    .font_px = st.font_size_px,
-                    .flags = flags,
-                    .color = st.color,
-                    .bg_color = st.background_color,
-                    .link_index = link_idx,
-                    .breakable_after = true,
-                });
+                try appendStyledAtom(ctx.arena, out, st, link_idx, .space, " ", space_w, 0, true);
                 prev_was_space.* = true;
             }
             continue;
@@ -370,54 +378,20 @@ fn tokenizeTextIntoAtoms(
 
         if (preserve_ws and d.cp == ' ') {
             pos += d.len;
-            try out.append(ctx.arena, .{
-                .kind = .space,
-                .text = " ",
-                .width = space_w,
-                .height = lh,
-                .ascent = asc,
-                .font_px = st.font_size_px,
-                .flags = flags,
-                .color = st.color,
-                .bg_color = st.background_color,
-                .link_index = link_idx,
-                .breakable_after = st.white_space == .pre_wrap,
-            });
+            try appendStyledAtom(ctx.arena, out, st, link_idx, .space, " ", space_w, 0, st.white_space == .pre_wrap);
             prev_was_space.* = false;
             continue;
         }
 
         if (bidi.isSoftHyphen(d.cp)) {
             pos += d.len;
-            try out.append(ctx.arena, .{
-                .kind = .soft_hyphen,
-                .height = lh,
-                .ascent = asc,
-                .font_px = st.font_size_px,
-                .flags = flags,
-                .color = st.color,
-                .bg_color = st.background_color,
-                .link_index = link_idx,
-                .hyphen_width = hyphen_w,
-                .breakable_after = true,
-            });
+            try appendStyledAtom(ctx.arena, out, st, link_idx, .soft_hyphen, "", 0, hyphen_w, true);
             continue;
         }
 
         if (bidi.isZeroWidthSpace(d.cp)) {
             pos += d.len;
-            try out.append(ctx.arena, .{
-                .kind = .soft_hyphen,
-                .height = lh,
-                .ascent = asc,
-                .font_px = st.font_size_px,
-                .flags = flags,
-                .color = st.color,
-                .bg_color = st.background_color,
-                .link_index = link_idx,
-                .hyphen_width = 0,
-                .breakable_after = true,
-            });
+            try appendStyledAtom(ctx.arena, out, st, link_idx, .soft_hyphen, "", 0, 0, true);
             continue;
         }
 
@@ -426,19 +400,7 @@ fn tokenizeTextIntoAtoms(
             pos += d.len;
             const slice = text[start..pos];
             const w = ctx.measurer.measureCodepoint(d.cp, st.font_size_px, flags);
-            try out.append(ctx.arena, .{
-                .kind = .word,
-                .text = slice,
-                .width = w,
-                .height = lh,
-                .ascent = asc,
-                .font_px = st.font_size_px,
-                .flags = flags,
-                .color = st.color,
-                .bg_color = st.background_color,
-                .link_index = link_idx,
-                .breakable_after = true,
-            });
+            try appendStyledAtom(ctx.arena, out, st, link_idx, .word, slice, w, 0, true);
             prev_was_space.* = false;
             continue;
         }
@@ -460,19 +422,7 @@ fn tokenizeTextIntoAtoms(
                 break;
             }
         }
-        try out.append(ctx.arena, .{
-            .kind = .word,
-            .text = text[start..pos],
-            .width = w,
-            .height = lh,
-            .ascent = asc,
-            .font_px = st.font_size_px,
-            .flags = flags,
-            .color = st.color,
-            .bg_color = st.background_color,
-            .link_index = link_idx,
-            .breakable_after = ended_with_hyphen,
-        });
+        try appendStyledAtom(ctx.arena, out, st, link_idx, .word, text[start..pos], w, 0, ended_with_hyphen);
         prev_was_space.* = false;
     }
 }
@@ -590,40 +540,43 @@ fn breakAndEmitLines(
         }
 
         // Build placed runs for this line (excluding invisible soft_hyphen markers)
-        var runs: FixedArena.List(PlacedRun) = .{};
+        var stack_runs: [64]PlacedRun = undefined;
+        var stack_len: usize = 0;
+        var heap_runs: FixedArena.List(PlacedRun) = .{};
         var line_h: i32 = params.block_style.resolvedLineHeight();
         var line_ascent: i32 = dl_mod.FontMeasurer.ascent(params.block_style.font_size_px);
         var line_content_w: i32 = 0;
 
         if (split_forced) |sf| {
-            try runs.append(ctx.arena, .{ .atom = sf, .bidi_level = sf.bidi_level });
+            const orig = atoms[i];
             line_h = @max(line_h, sf.height);
             line_ascent = @max(line_ascent, sf.ascent);
-            line_content_w = sf.width;
-            // Mutate remaining tail? Instead, handle via inline loop below cleanly:
-            // Since `atoms` is const, emit tail chunks right here in a sub-loop!
-            var tail_off: usize = split_consumed_bytes;
-            const orig = atoms[i];
-            const is_last_line_first = false;
-            try emitLineRuns(ctx, runs.items, params.x + indent, y, avail_w, line_h, line_ascent, align_mode, is_last_line_first, base_dir, params.emit);
-            max_line_w = @max(max_line_w, line_content_w + indent);
-            y += line_h;
-            line_idx += 1;
-
+            var tail_off: usize = 0;
+            var first_chunk = true;
             while (tail_off < orig.text.len) {
                 var rem_atom = orig;
-                rem_atom.text = orig.text[tail_off..];
-                rem_atom.width = ctx.measurer.measureText(rem_atom.text, rem_atom.font_px, rem_atom.flags);
-                const chunk = splitWordToFit(ctx.measurer, rem_atom, params.max_width);
-                const take = if (chunk.bytes == 0) rem_atom.text.len else chunk.bytes;
-                rem_atom.text = rem_atom.text[0..take];
-                rem_atom.width = if (chunk.bytes == 0) rem_atom.width else chunk.width;
-                tail_off += take;
-
-                var sub_runs: [1]PlacedRun = .{.{ .atom = rem_atom, .bidi_level = rem_atom.bidi_level }};
+                var cur_w_fit: i32 = 0;
+                if (first_chunk) {
+                    rem_atom = sf;
+                    tail_off = split_consumed_bytes;
+                    cur_w_fit = sf.width;
+                } else {
+                    rem_atom.text = orig.text[tail_off..];
+                    rem_atom.width = ctx.measurer.measureText(rem_atom.text, rem_atom.font_px, rem_atom.flags);
+                    const chunk = splitWordToFit(ctx.measurer, rem_atom, params.max_width);
+                    const take = if (chunk.bytes == 0) rem_atom.text.len else chunk.bytes;
+                    rem_atom.text = rem_atom.text[0..take];
+                    cur_w_fit = if (chunk.bytes == 0) rem_atom.width else chunk.width;
+                    rem_atom.width = cur_w_fit;
+                    tail_off += take;
+                }
+                const cur_indent: i32 = if (first_chunk) indent else 0;
+                const cur_avail: i32 = if (first_chunk) avail_w else params.max_width;
+                first_chunk = false;
+                stack_runs[0] = .{ .atom = rem_atom, .bidi_level = rem_atom.bidi_level };
                 const sub_last = (tail_off >= orig.text.len and i + 1 >= atoms.len);
-                try emitLineRuns(ctx, &sub_runs, params.x, y, params.max_width, line_h, line_ascent, align_mode, sub_last, base_dir, params.emit);
-                max_line_w = @max(max_line_w, rem_atom.width);
+                try emitLineRuns(ctx, stack_runs[0..1], params.x + cur_indent, y, cur_avail, line_h, line_ascent, align_mode, sub_last, base_dir, params.emit);
+                max_line_w = @max(max_line_w, cur_w_fit + cur_indent);
                 y += line_h;
                 line_idx += 1;
             }
@@ -635,14 +588,24 @@ fn breakAndEmitLines(
         while (k < emit_end) : (k += 1) {
             const at = atoms[k];
             if (at.kind == .soft_hyphen) continue;
-            try runs.append(ctx.arena, .{ .atom = at, .bidi_level = at.bidi_level });
+            const run: PlacedRun = .{ .atom = at, .bidi_level = at.bidi_level };
+            if (heap_runs.items.len > 0) {
+                try heap_runs.append(ctx.arena, run);
+            } else if (stack_len < stack_runs.len) {
+                stack_runs[stack_len] = run;
+                stack_len += 1;
+            } else {
+                try heap_runs.appendSlice(ctx.arena, stack_runs[0..stack_len]);
+                try heap_runs.append(ctx.arena, run);
+            }
             line_h = @max(line_h, at.height);
             line_ascent = @max(line_ascent, at.ascent);
             line_content_w += at.width;
         }
 
-        if (insert_hyphen and runs.items.len > 0) {
-            var last_run = &runs.items[runs.items.len - 1];
+        const active_runs: []PlacedRun = if (heap_runs.items.len > 0) heap_runs.items else stack_runs[0..stack_len];
+        if (insert_hyphen and active_runs.len > 0) {
+            var last_run = &active_runs[active_runs.len - 1];
             const hw = ctx.measurer.measureCodepoint('-', last_run.atom.font_px, last_run.atom.flags);
             last_run.append_hyphen = true;
             last_run.atom.width += hw;
@@ -650,7 +613,7 @@ fn breakAndEmitLines(
         }
 
         const is_last_line = ended_by_hard_break or (next_i >= atoms.len);
-        try emitLineRuns(ctx, runs.items, params.x + indent, y, avail_w, line_h, line_ascent, align_mode, is_last_line, base_dir, params.emit);
+        try emitLineRuns(ctx, active_runs, params.x + indent, y, avail_w, line_h, line_ascent, align_mode, is_last_line, base_dir, params.emit);
         max_line_w = @max(max_line_w, line_content_w + indent);
         y += line_h;
         line_idx += 1;

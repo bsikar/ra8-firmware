@@ -3,7 +3,7 @@
 //!
 //! Root-graph SOUP inventory, host suite wiring, and per-TU flag sets for all
 //! five third-party trees under `apps/shared_libs/third_party/` (RA8FW-339,
-//! RA8FW-1478): `xz_embedded`, `miniz`, `stb`, `libwebp`, and `litehtml` +
+//! RA8FW-1478): `xz_embedded`, `miniz`, `stb`, and `libwebp`.
 //! `gumbo`. Nothing in CMake is changed or deleted; CMake stays authoritative.
 
 const std = @import("std");
@@ -180,171 +180,6 @@ pub const webp_vendor_sources = [_][]const u8{
     "utils/utils.c",
 };
 
-/// Vendored LiteHTML C++17 translation units (`SOURCE_LITEHTML` in `litehtml/CMakeLists.txt`).
-pub const litehtml_cpp_sources = [_][]const u8{
-    "src/codepoint.cpp",
-    "src/css_length.cpp",
-    "src/css_selector.cpp",
-    "src/css_tokenizer.cpp",
-    "src/css_parser.cpp",
-    "src/document.cpp",
-    "src/document_container.cpp",
-    "src/el_anchor.cpp",
-    "src/el_base.cpp",
-    "src/el_before_after.cpp",
-    "src/el_body.cpp",
-    "src/el_break.cpp",
-    "src/el_cdata.cpp",
-    "src/el_comment.cpp",
-    "src/el_div.cpp",
-    "src/element.cpp",
-    "src/el_font.cpp",
-    "src/el_image.cpp",
-    "src/el_link.cpp",
-    "src/el_para.cpp",
-    "src/el_script.cpp",
-    "src/el_space.cpp",
-    "src/el_style.cpp",
-    "src/el_table.cpp",
-    "src/el_td.cpp",
-    "src/el_text.cpp",
-    "src/el_title.cpp",
-    "src/el_tr.cpp",
-    "src/encodings.cpp",
-    "src/html.cpp",
-    "src/html_tag.cpp",
-    "src/html_microsyntaxes.cpp",
-    "src/iterators.cpp",
-    "src/media_query.cpp",
-    "src/style.cpp",
-    "src/stylesheet.cpp",
-    "src/table.cpp",
-    "src/tstring_view.cpp",
-    "src/url.cpp",
-    "src/url_path.cpp",
-    "src/utf8_strings.cpp",
-    "src/web_color.cpp",
-    "src/num_cvt.cpp",
-    "src/strtod.cpp",
-    "src/string_id.cpp",
-    "src/css_properties.cpp",
-    "src/line_box.cpp",
-    "src/css_borders.cpp",
-    "src/render_item.cpp",
-    "src/render_block_context.cpp",
-    "src/render_block.cpp",
-    "src/render_inline_context.cpp",
-    "src/render_table.cpp",
-    "src/render_flex.cpp",
-    "src/render_image.cpp",
-    "src/formatting_context.cpp",
-    "src/flex_item.cpp",
-    "src/flex_line.cpp",
-    "src/background.cpp",
-    "src/gradient.cpp",
-};
-
-/// Measured LiteHTML C++17 flags (`litehtml/CMakeLists.txt` + `tests/cmake/library_sources.cmake:249`).
-pub const litehtml_cxx_flags = [_][]const u8{
-    "-std=c++17",
-    "-Wall",
-    "-Wextra",
-    "-Wpedantic",
-    "-Wfloat-conversion",
-    "-Wno-deprecated-declarations",
-};
-
-/// Vendored Gumbo C99 parser units (`SOURCE_GUMBO` in `gumbo/CMakeLists.txt`).
-pub const gumbo_c_sources = [_][]const u8{
-    "attribute.c",
-    "char_ref.c",
-    "error.c",
-    "parser.c",
-    "string_buffer.c",
-    "string_piece.c",
-    "tag.c",
-    "tokenizer.c",
-    "utf8.c",
-    "util.c",
-    "vector.c",
-};
-
-/// Measured Gumbo flags (`tests/cmake/library_sources.cmake:261-266`): zero `-Wno-*`.
-pub const gumbo_c_flags = [_][]const u8{"-std=c99"};
-
-pub const litehtml_system_include_dirs = [_][]const u8{
-    "apps/shared_libs/third_party/litehtml/src",
-    "apps/shared_libs/third_party/litehtml/include",
-    "apps/shared_libs/third_party/litehtml/src/gumbo/include",
-};
-
-pub fn addLitehtmlSuite(
-    b: *std.Build,
-    step: *std.Build.Step,
-    target: std.Build.ResolvedTarget,
-    optimize: std.lang.OptimizeMode,
-) void {
-    const gumbo_mod = b.createModule(.{
-        .target = target,
-        .optimize = optimize,
-        .link_libc = true,
-        .sanitize_c = .off,
-    });
-    gumbo_mod.addIncludePath(b.path("apps/shared_libs/third_party/litehtml/src/gumbo/include/gumbo"));
-    gumbo_mod.addSystemIncludePath(b.path("apps/shared_libs/third_party/litehtml/src/gumbo/include"));
-    gumbo_mod.addCSourceFiles(.{
-        .root = b.path("apps/shared_libs/third_party/litehtml/src/gumbo"),
-        .files = &gumbo_c_sources,
-        .flags = &gumbo_c_flags,
-    });
-    const gumbo_lib = b.addLibrary(.{ .name = "gumbo", .linkage = .static, .root_module = gumbo_mod });
-
-    const lh_mod = b.createModule(.{
-        .target = target,
-        .optimize = optimize,
-        .link_libc = true,
-        .link_libcpp = true,
-        .sanitize_c = .off,
-    });
-    lh_mod.addIncludePath(b.path("apps/shared_libs/third_party/litehtml/include/litehtml"));
-    for (litehtml_system_include_dirs) |inc| lh_mod.addSystemIncludePath(b.path(inc));
-    lh_mod.addCSourceFiles(.{
-        .root = b.path("apps/shared_libs/third_party/litehtml"),
-        .files = &litehtml_cpp_sources,
-        .flags = &litehtml_cxx_flags,
-    });
-    const lh_lib = b.addLibrary(.{ .name = "litehtml", .linkage = .static, .root_module = lh_mod });
-
-    const mod = b.createModule(.{
-        .target = target,
-        .optimize = optimize,
-        .link_libc = true,
-        .link_libcpp = true,
-        .sanitize_c = .off,
-    });
-    for ([_][]const u8{
-        "libs/ra8_core/inc",
-        "libs/ra8_gfx/inc",
-        "libs/ra8_imgdec/inc",
-        "libs/ra8_jpeg/inc",
-        "libs/ra8_mem/inc",
-        "apps/shared_libs/reflow/inc",
-        "apps/shared_libs/third_party/stb",
-        "tests/support/inc",
-        "tests/mocks/inc",
-    }) |inc| mod.addIncludePath(b.path(inc));
-    for (litehtml_system_include_dirs) |inc| mod.addSystemIncludePath(b.path(inc));
-    mod.addCSourceFiles(.{
-        .root = b.path("apps/shared_libs/reflow"),
-        .files = &.{"v2/src/reflow_v2.cpp"},
-        .flags = &.{ "-std=c++17", "-DRA8_OFF_TARGET", "-DUNIT_TEST", "-Wall", "-Wextra" },
-    });
-    const obj = b.addObject(.{ .name = "reflow_v2_soup_obj", .root_module = mod });
-    step.dependOn(&lh_lib.step);
-    step.dependOn(&gumbo_lib.step);
-    step.dependOn(&obj.step);
-}
-
 pub fn addSuite(
     b: *std.Build,
     step: *std.Build.Step,
@@ -449,7 +284,6 @@ pub fn addSuite(
         const dep = b.dependency(pkg_name, .{ .target = target, .optimize = optimize });
         step.dependOn(&dep.builder.top_level_steps.get("test").?.step);
     }
-    addLitehtmlSuite(b, step, target, optimize);
 }
 
 
@@ -470,8 +304,6 @@ pub fn addParityTests(
         .{ .name = "cmake_app_vendored", .path = "cmake/ra8_app/vendored.cmake" },
         .{ .name = "cmake_shared_libs", .path = "cmake/ra8_shared_libs.cmake" },
         .{ .name = "cmake_shared_libs_list", .path = "cmake/shared_libs/CMakeLists.txt" },
-        .{ .name = "cmake_litehtml", .path = "apps/shared_libs/third_party/litehtml/CMakeLists.txt" },
-        .{ .name = "cmake_gumbo", .path = "apps/shared_libs/third_party/litehtml/src/gumbo/CMakeLists.txt" },
         .{ .name = "cmake_tests_lib_srcs", .path = "tests/cmake/library_sources.cmake" },
     };
     for (sources) |src| {

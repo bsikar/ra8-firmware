@@ -26,7 +26,6 @@ pub const SpecialContext = struct {
     build_step: *std.Build.Step,
     run_step: *std.Build.Step,
     manifest: *std.ArrayList(u8),
-    reflow_litehtml: bool = false,
     selected_names: ?*const std.StringHashMap(void) = null,
     collect_names: ?*std.ArrayList([]const u8) = null,
     allocator: ?std.mem.Allocator = null,

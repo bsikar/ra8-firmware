@@ -64,25 +64,3 @@ target_compile_options(test_psa_real_kat PRIVATE -Wall -Wextra -Werror)
 add_test(NAME test_psa_real_kat COMMAND test_psa_real_kat)
 endif()
 
-if(REFLOW_USE_LITEHTML AND EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/../apps/shared_libs/reflow/tests/src/test_reflow_v2.cpp)
-  add_executable(
-    test_reflow_v2
-    ${CMAKE_CURRENT_SOURCE_DIR}/../apps/shared_libs/reflow/tests/src/test_reflow_v2.cpp
-    $<TARGET_OBJECTS:ra8_core_hal>
-  )
-  set_target_properties(test_reflow_v2 PROPERTIES LINKER_LANGUAGE CXX)
-  target_compile_options(test_reflow_v2 PRIVATE -Wall -Wextra)
-  target_compile_features(test_reflow_v2 PRIVATE cxx_std_17)
-  target_include_directories(
-    test_reflow_v2
-    PRIVATE ${RA8_TEST_SHARED_INCLUDE_DIRS}
-            ${FW_ROOT}/libs/ra8_core/inc
-            ${FW_ROOT}/apps/shared_libs/reflow/inc
-            ${FW_ROOT}/libs/ra8_mem/inc
-            ${FW_ROOT}/apps/shared_libs/third_party/litehtml/include
-            ${FW_ROOT}/apps/shared_libs/third_party/stb
-            ${CMAKE_CURRENT_SOURCE_DIR}/mocks/inc
-  )
-  target_link_libraries(test_reflow_v2 PRIVATE litehtml gumbo)
-  add_test(NAME test_reflow_v2 COMMAND test_reflow_v2)
-endif()

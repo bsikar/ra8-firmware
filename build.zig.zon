@@ -76,6 +76,7 @@
         .zoom = .{ .path = "apps/shared_libs/zoom", .lazy = true },
         .font_to_c = .{ .path = "tools/font_to_c", .lazy = true },
         .reflow = .{ .path = "apps/shared_libs/reflow", .lazy = true },
+        .zig_layout = .{ .path = "apps/shared_libs/zig_layout" },
         .webp = .{ .path = "apps/shared_libs/webp", .lazy = true },
         .xml_reader = .{ .path = "apps/shared_libs/xml", .lazy = true },
         .if_ra8_cgc = .{ .path = "libs/if_ra8_cgc" },
