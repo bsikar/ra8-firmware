@@ -163,7 +163,15 @@ pub export fn priv_epub_xml_attr_contains(source: ?[*]const u8, source_len: usiz
     }
     const decoded = std.mem.sliceTo(@as([*:0]const u8, @ptrCast(&value)), 0);
     const wanted = std.mem.span(needle);
-    return std.mem.indexOf(u8, decoded, wanted) != null;
+    if (wanted.len == 0) return true;
+    if (decoded.len < wanted.len) return false;
+    var i: usize = 0;
+    while (i <= decoded.len - wanted.len) : (i += 1) {
+        var j: usize = 0;
+        while (j < wanted.len and decoded[i + j] == wanted[j]) : (j += 1) {}
+        if (j == wanted.len) return true;
+    }
+    return false;
 }
 
 /// The element-name span retained on one live reader frame.

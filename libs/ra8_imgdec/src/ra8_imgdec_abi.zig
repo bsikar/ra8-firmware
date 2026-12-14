@@ -33,13 +33,11 @@ const Scratch = abi.Scratch;
 const ra8_mem = @import("ra8_mem");
 
 fn arenaRemaining(arena_ptr: ?*anyopaque, out: *u32) u16 {
-    const self: ?*const ra8_mem.arena.Arena = @ptrCast(@alignCast(arena_ptr));
-    return ra8_mem.abi.ra8_arena_remaining(self, out);
+    return ra8_mem.abi.ra8_arena_remaining(arena_ptr, out);
 }
 
 fn arenaCarve(arena_ptr: ?*anyopaque, bytes: u32, alignment: u32, out: *?*anyopaque) u16 {
-    const self: ?*ra8_mem.arena.Arena = @ptrCast(@alignCast(arena_ptr));
-    return ra8_mem.abi.ra8_arena_carve(self, bytes, alignment, out);
+    return ra8_mem.abi.ra8_arena_carve(arena_ptr, bytes, alignment, out);
 }
 
 const ops = arena.Ops{ .remaining = arenaRemaining, .carve = arenaCarve };

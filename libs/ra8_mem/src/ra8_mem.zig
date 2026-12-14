@@ -84,8 +84,8 @@ pub fn vsourceLoader(
 }
 
 pub const abi = struct {
-    pub extern fn ra8_arena_carve(handle: ?*arena.Arena, bytes: u32, alignment: u32, out_ptr: ?*?*anyopaque) callconv(.c) u16;
-    pub extern fn ra8_arena_remaining(handle: ?*const arena.Arena, out_remaining: ?*u32) callconv(.c) u16;
+    pub extern fn ra8_arena_carve(handle: ?*anyopaque, bytes: u32, alignment: u32, out_ptr: ?*?*anyopaque) callconv(.c) u16;
+    pub extern fn ra8_arena_remaining(handle: ?*const anyopaque, out_remaining: ?*u32) callconv(.c) u16;
     pub extern fn ra8_tile_cache_init(tc: ?*anyopaque, cfg: ?*const tile_cache.Cfg) callconv(.c) u16;
     pub extern fn ra8_tile_cache_get(tc: ?*anyopaque, key: ?*const tile_cache.Key, out_tile: ?*tile_cache.Tile) callconv(.c) u16;
     pub extern fn ra8_tile_cache_put(tc: ?*anyopaque, pixels: ?[*]const u8) callconv(.c) u16;

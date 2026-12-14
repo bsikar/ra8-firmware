@@ -261,7 +261,7 @@ const s_tag: [*:0]const u8 = "zoom";
 pub const LogFn = *const fn (msg: []const u8) void;
 pub var log_hook: ?LogFn = null;
 
-pub fn emitLogTag(tag: [*:0]const u8, msg: [*:0]const u8) void {
+pub inline fn emitLogTag(tag: [*:0]const u8, msg: [*:0]const u8) void {
     if (log_hook) |f| {
         f(std.mem.span(msg));
     } else if (!builtin.is_test) {

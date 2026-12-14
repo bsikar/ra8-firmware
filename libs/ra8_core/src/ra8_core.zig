@@ -23,29 +23,12 @@ pub const log = struct {
     extern fn ra8_log_emit_debug(tag: [*:0]const u8, message: [*:0]const u8) callconv(.c) void;
     extern fn ra8_log_set_byte_sink(sink: ?ByteSinkFn, ctx: ?*anyopaque) callconv(.c) void;
 
-    pub inline fn emitError(tag: [*:0]const u8, message: [*:0]const u8) void {
-        ra8_log_emit_error(tag, message);
-    }
-
-    pub inline fn emitWarn(tag: [*:0]const u8, message: [*:0]const u8) void {
-        ra8_log_emit_warn(tag, message);
-    }
-
-    pub inline fn emitInfo(tag: [*:0]const u8, message: [*:0]const u8) void {
-        ra8_log_emit_info(tag, message);
-    }
-
-    pub inline fn emitErrorVal(tag: [*:0]const u8, message: [*:0]const u8, value: u32) void {
-        ra8_log_emit_error_val(tag, message, value);
-    }
-
-    pub inline fn emitDebug(tag: [*:0]const u8, message: [*:0]const u8) void {
-        ra8_log_emit_debug(tag, message);
-    }
-
-    pub inline fn setByteSink(sink: ?ByteSinkFn, ctx: ?*anyopaque) void {
-        ra8_log_set_byte_sink(sink, ctx);
-    }
+    pub const emitError = ra8_log_emit_error;
+    pub const emitWarn = ra8_log_emit_warn;
+    pub const emitInfo = ra8_log_emit_info;
+    pub const emitErrorVal = ra8_log_emit_error_val;
+    pub const emitDebug = ra8_log_emit_debug;
+    pub const setByteSink = ra8_log_set_byte_sink;
 };
 
 /// Pin-claim validator facade over the global `ra8_pin_validator` registry.
@@ -86,12 +69,20 @@ pub const time = struct {
     extern fn ra8_time_ms() callconv(.c) u32;
     extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
 
-    pub inline fn init(cpuclk_hz: u32) ra8_err_t { return ra8_time_init(cpuclk_hz); }
-    pub inline fn ms() u32 { return ra8_time_ms(); }
-    pub inline fn delayMs(duration_ms: u32) void { ra8_delay_ms(duration_ms); }
+    pub inline fn init(cpuclk_hz: u32) ra8_err_t {
+        return ra8_time_init(cpuclk_hz);
+    }
+    pub inline fn ms() u32 {
+        return ra8_time_ms();
+    }
+    pub inline fn delayMs(duration_ms: u32) void {
+        ra8_delay_ms(duration_ms);
+    }
 };
 
 pub const secure_abi = struct {
     extern fn ra8_secure_memzero(ptr: ?*anyopaque, len: usize) callconv(.c) void;
-    pub inline fn memzero(ptr: ?*anyopaque, len: usize) void { ra8_secure_memzero(ptr, len); }
+    pub inline fn memzero(ptr: ?*anyopaque, len: usize) void {
+        ra8_secure_memzero(ptr, len);
+    }
 };

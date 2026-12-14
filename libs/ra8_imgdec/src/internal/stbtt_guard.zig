@@ -3,8 +3,6 @@
 //!
 //! Pure Zig sfnt table-directory bounds validator run before `stbtt_InitFont()`.
 
-const std = @import("std");
-
 const sfnt_offset_table_bytes: u64 = 12;
 const sfnt_num_tables_off: u64 = 4;
 const sfnt_table_record_bytes: u64 = 16;
@@ -22,12 +20,13 @@ const cmap_record_bytes: u64 = 8;
 const head_loc_format_end: u64 = 52;
 const maxp_num_glyphs_end: u64 = 6;
 
-fn rdBeU16(p: []const u8) u16 {
-    return std.mem.readInt(u16, p[0..2], .big);
+inline fn rdBeU16(buf: []const u8) u16 {
+    return (@as(u16, buf[0]) << 8) | @as(u16, buf[1]);
 }
 
-fn rdBeU32(p: []const u8) u32 {
-    return std.mem.readInt(u32, p[0..4], .big);
+inline fn rdBeU32(buf: []const u8) u32 {
+    return (@as(u32, buf[0]) << 24) | (@as(u32, buf[1]) << 16) |
+        (@as(u32, buf[2]) << 8) | @as(u32, buf[3]);
 }
 
 fn tableInternalInBounds(buf: []const u8, tag: u32, t_off: u64) bool {
@@ -49,7 +48,7 @@ fn tableInternalInBounds(buf: []const u8, tag: u32, t_off: u64) bool {
     return true;
 }
 
-pub fn sfntDirInBounds(data: []const u8, fontstart: u32) bool {
+pub inline fn sfntDirInBounds(data: []const u8, fontstart: u32) bool {
     const buf_len: u64 = data.len;
     const start: u64 = fontstart;
 
