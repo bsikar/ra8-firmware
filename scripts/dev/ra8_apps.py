@@ -194,6 +194,25 @@ def _get_rust_example_apps() -> list[AppRecord]:
     return apps
 
 
+def _get_zig_standalone_example_apps() -> list[AppRecord]:
+    """Discover standalone Zig HIL examples carrying ``build.zig`` + ``src/firmware.zig``."""
+    apps: list[AppRecord] = []
+    examples_dir = REPO_ROOT / "examples"
+    if not examples_dir.is_dir():
+        return apps
+    for app_dir in _iter_manifest_dirs(
+        examples_dir, "build.zig", ("build", ".zig-cache", "zig-out")
+    ):
+        if (app_dir / "app.zon").is_file() or (app_dir / "CMakeLists.txt").is_file():
+            continue
+        if not (app_dir / "src" / "firmware.zig").is_file():
+            continue
+        record = _build_example_record(app_dir, examples_dir, "zig-standalone")
+        if record is not None:
+            apps.append(record)
+    return apps
+
+
 def _get_board_apps() -> list[AppRecord]:
     """Discover standalone board applications."""
     apps: list[AppRecord] = []
@@ -232,7 +251,7 @@ def get_apps() -> list[AppRecord]:
 
 def _get_all_apps() -> list[AppRecord]:
     """Discover CMake and Zig/Rust firmware applications in examples/ and apps/board/."""
-    apps = get_apps() + _get_rust_example_apps()
+    apps = get_apps() + _get_rust_example_apps() + _get_zig_standalone_example_apps()
     apps.sort(key=lambda app: (app["group"], app["name"]))
     return apps
 

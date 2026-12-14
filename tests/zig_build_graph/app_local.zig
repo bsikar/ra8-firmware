@@ -96,6 +96,9 @@ pub const AppLocal = struct {
     zig_objects: []const []const u8 = &.{},
     /// Explicit `{ dep, artifact }` Zig archives linked into the M85 app.
     zig_archives: []const ZigArchive = &.{},
+    /// Freestanding pure-Zig board app linking `<board>/src/boot/startup.zig`,
+    /// `<board>/src/<board>.zig`, and `<app>/src/main.zig` directly.
+    standalone_board_zig: bool = false,
 };
 
 pub fn appendExtraSources(

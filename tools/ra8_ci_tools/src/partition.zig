@@ -36,30 +36,50 @@ fn replaceSlashesColons(alloc: std.mem.Allocator, s: []const u8) ![]u8 {
     return std.mem.replaceOwned(u8, alloc, s, "/", "::");
 }
 
-fn findApps(alloc: std.mem.Allocator, io: std.Io, repo_root: []const u8, include_rust: bool) ![]AppEntry {
+fn hasMainEntry(alloc: std.mem.Allocator, io: std.Io, app_dir: []const u8) !bool {
+    const c_main = try std.fs.path.join(alloc, &.{ app_dir, "src/main.c" });
+    const zig_main = try std.fs.path.join(alloc, &.{ app_dir, "src/main.zig" });
+    return fs_util.fileExists(io, c_main) or fs_util.fileExists(io, zig_main);
+}
+
+fn isExampleManifestMatch(
+    alloc: std.mem.Allocator,
+    io: std.Io,
+    base: []const u8,
+    app_dir: []const u8,
+    include_extra: bool,
+) !bool {
+    if (std.mem.eql(u8, base, "app.zon") or std.mem.eql(u8, base, "CMakeLists.txt")) {
+        return try hasMainEntry(alloc, io, app_dir);
+    }
+    if (!include_extra) return false;
+    if (std.mem.eql(u8, base, "Cargo.toml")) {
+        return fs_util.fileExists(io, try std.fs.path.join(alloc, &.{ app_dir, "src/lib.rs" }));
+    }
+    if (std.mem.eql(u8, base, "build.zig")) {
+        return fs_util.fileExists(io, try std.fs.path.join(alloc, &.{ app_dir, "src/firmware.zig" }));
+    }
+    return false;
+}
+
+fn findApps(alloc: std.mem.Allocator, io: std.Io, repo_root: []const u8, include_extra: bool) ![]AppEntry {
     var out: std.ArrayList(AppEntry) = .empty;
+    var seen = std.StringHashMap(void).init(alloc);
+
     const ex_root = try std.fs.path.join(alloc, &.{ repo_root, "examples" });
     var ex_files: std.ArrayList([]const u8) = .empty;
-    try fs_util.collectFilesRecursive(alloc, io, ex_root, &.{ "build", "target" }, &ex_files);
+    try fs_util.collectFilesRecursive(alloc, io, ex_root, &.{ "build", "target", ".zig-cache", "zig-out" }, &ex_files);
 
     for (ex_files.items) |f| {
         const base = std.fs.path.basename(f);
         const app_dir = std.fs.path.dirname(f) orelse continue;
-        const is_cmake = std.mem.eql(u8, base, "CMakeLists.txt");
-        const is_rust = include_rust and std.mem.eql(u8, base, "Cargo.toml");
-        if (!is_cmake and !is_rust) continue;
-        if (is_cmake) {
-            const c_main = try std.fs.path.join(alloc, &.{ app_dir, "src/main.c" });
-            const zig_main = try std.fs.path.join(alloc, &.{ app_dir, "src/main.zig" });
-            if (!fs_util.fileExists(io, c_main) and !fs_util.fileExists(io, zig_main)) continue;
-        } else {
-            const lib_rs = try std.fs.path.join(alloc, &.{ app_dir, "src/lib.rs" });
-            if (!fs_util.fileExists(io, lib_rs)) continue;
-        }
+        if (!try isExampleManifestMatch(alloc, io, base, app_dir, include_extra)) continue;
         const rel_ex = std.mem.trimStart(u8, app_dir[ex_root.len..], "/");
         const group = std.fs.path.dirname(rel_ex) orelse "";
         if (group.len == 0 or std.mem.startsWith(u8, group, "shared")) continue;
         const rel_dir = std.mem.trimStart(u8, app_dir[repo_root.len..], "/");
+        if (seen.contains(rel_dir)) continue;
+        try seen.put(rel_dir, {});
         const name = std.fs.path.basename(app_dir);
         const g_col = try replaceSlashesColons(alloc, group);
         try out.append(alloc, .{
@@ -74,14 +94,15 @@ fn findApps(alloc: std.mem.Allocator, io: std.Io, repo_root: []const u8, include
     var bd_files: std.ArrayList([]const u8) = .empty;
     try fs_util.collectFilesRecursive(alloc, io, bd_root, &.{"build"}, &bd_files);
     for (bd_files.items) |f| {
-        if (!std.mem.eql(u8, std.fs.path.basename(f), "CMakeLists.txt")) continue;
+        const base = std.fs.path.basename(f);
+        if (!std.mem.eql(u8, base, "app.zon") and !std.mem.eql(u8, base, "CMakeLists.txt")) continue;
         const app_dir = std.fs.path.dirname(f) orelse continue;
-        const c_main = try std.fs.path.join(alloc, &.{ app_dir, "src/main.c" });
-        const zig_main = try std.fs.path.join(alloc, &.{ app_dir, "src/main.zig" });
-        if (!fs_util.fileExists(io, c_main) and !fs_util.fileExists(io, zig_main)) continue;
+        if (!try hasMainEntry(alloc, io, app_dir)) continue;
+        const rel_dir = std.mem.trimStart(u8, app_dir[repo_root.len..], "/");
+        if (seen.contains(rel_dir)) continue;
+        try seen.put(rel_dir, {});
         const leaf = std.fs.path.basename(app_dir);
         const name = if (std.mem.eql(u8, leaf, "ereader")) "ra8d2-ereader" else leaf;
-        const rel_dir = std.mem.trimStart(u8, app_dir[repo_root.len..], "/");
         try out.append(alloc, .{
             .name = name,
             .group = "board/stand_alone",

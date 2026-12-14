@@ -105,3 +105,26 @@ test "findDriftField detects CMake drift and accepts pilot dfu_selftest_* manife
     try std.testing.expectEqual(@as(usize, 3), found);
     _ = app_shapes;
 }
+
+test "app.zon index includes standalone FPB blink manifests" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const alloc = arena.allocator();
+
+    var seen_ra4t1 = false;
+    var seen_ra8e1 = false;
+    for (app_zon_index.entries) |entry| {
+        const m = try app_manifest.parseZon(std.testing.allocator, alloc, entry.path, entry.zon);
+        if (std.mem.eql(u8, m.name, "blink_fpb_ra4t1")) {
+            try std.testing.expectEqualStrings("fpb_ra4t1", m.board);
+            try std.testing.expect(m.local.standalone_board_zig);
+            seen_ra4t1 = true;
+        } else if (std.mem.eql(u8, m.name, "blink_fpb_ra8e1")) {
+            try std.testing.expectEqualStrings("fpb_ra8e1", m.board);
+            try std.testing.expect(m.local.standalone_board_zig);
+            seen_ra8e1 = true;
+        }
+    }
+    try std.testing.expect(seen_ra4t1);
+    try std.testing.expect(seen_ra8e1);
+}

@@ -63,6 +63,17 @@ if [ "$job_name" = "test-suites" ]; then
     exit 0
   fi
   if [ "${#host_targets[@]}" -gt 0 ] && [ -n "$ctest_regex" ]; then
+    if grep -q 'b\.step("host-tests"' build.zig; then
+      changed_csv="$(git diff --name-only "$base_ref" HEAD | tr '\n' ',' | sed 's/,$//')"
+      if [ -n "$changed_csv" ]; then
+        if [ -n "${RA8_TEST_SHARD:-}" ]; then
+          echo "affected-ci: running scoped host tests (shard $RA8_TEST_SHARD)..."
+          exec zig build host-tests -Dchanged="$changed_csv" -Dshard="$RA8_TEST_SHARD"
+        fi
+        echo "affected-ci: running scoped host tests..."
+        exec zig build host-tests -Dchanged="$changed_csv"
+      fi
+    fi
     echo "affected-ci: building ${#host_targets[@]} scoped host test target(s)..."
     /bin/bash -p tests/build_tests.sh --targets "${host_targets[@]}"
     echo "affected-ci: running scoped ctest regex: $ctest_regex"
@@ -71,6 +82,9 @@ if [ "$job_name" = "test-suites" ]; then
   fi
   if [ -n "${RA8_TEST_SHARD:-}" ]; then
     echo "affected-ci: running full host tests (shard $RA8_TEST_SHARD)."
+    if grep -q 'b\.step("host-tests"' build.zig; then
+      exec zig build host-tests -Dshard="$RA8_TEST_SHARD"
+    fi
     /bin/bash -p tests/build_tests.sh
     exec /bin/bash -p tests/run_tests.sh --shard "$RA8_TEST_SHARD"
   fi

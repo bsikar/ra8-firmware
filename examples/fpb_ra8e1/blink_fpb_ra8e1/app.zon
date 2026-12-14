@@ -1,0 +1,6 @@
+.{
+    .name = "blink_fpb_ra8e1",
+    .board = "fpb_ra8e1",
+    .description = "FPB-RA8E1 freestanding LED blink and VCOM smoke firmware",
+    .local = .{ .standalone_board_zig = true },
+}
