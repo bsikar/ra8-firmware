@@ -192,7 +192,7 @@ const Roots = struct {
     ra8_root: ?[]const u8,
     headers: std.Build.LazyPath,
     idf_headers: std.Build.LazyPath,
-    threadx: ?std.Build.LazyPath,
+    tx_headers: ?std.Build.LazyPath,
     gcc_inc: ?[]const u8,
     libc_inc: ?[]const u8,
 
@@ -272,10 +272,8 @@ fn translateUnitHeaders(
     };
     for (repo_incs) |rel| tr.addIncludePath(roots.repoPath(b, rel));
 
-    if (roots.threadx) |tx| {
-        tr.addIncludePath(roots.repoPath(b, "port/threadx/inc"));
-        tr.addSystemIncludePath(tx.path(b, "common/inc"));
-        tr.addSystemIncludePath(tx.path(b, "ports/cortex_m85/gnu/inc"));
+    if (roots.tx_headers) |tx_inc| {
+        tr.addSystemIncludePath(tx_inc);
     }
 
     return tr.mod;
@@ -385,22 +383,35 @@ pub fn build(b: *std.Build) void {
     b.installArtifact(compat_lib);
 
     const ra8_root = b.option([]const u8, "ra8-root", "Repository root override");
-    const tx_opt = b.option([]const u8, "threadx-root", "Vendored threadx root override");
     const gcc_opt = b.option([]const u8, "gcc-include", "GCC freestanding include dir override");
     const libc_opt = b.option([]const u8, "libc-include", "Newlib include dir override");
 
-    var tx_path: ?std.Build.LazyPath = null;
+    var tx_headers_path: ?std.Build.LazyPath = null;
     if (is_freestanding) {
-        tx_path = if (tx_opt) |p|
-            .{ .cwd_relative = p }
-        else
-            (b.lazyDependency("threadx", .{}) orelse return).path(".");
+        const tx_wf = b.addWriteFiles();
+        const rtos_hdrs = [_][]const u8{
+            "tx_api.h",
+            "tx_port.h",
+            "tx_thread.h",
+            "tx_timer.h",
+            "tx_trace.h",
+            "tx_user.h",
+        };
+        for (rtos_hdrs) |hdr| {
+            const rel = b.fmt("libs/ra8_zig_rtos/inc/{s}.in", .{hdr});
+            const src_lp: std.Build.LazyPath = if (ra8_root) |root|
+                .{ .cwd_relative = b.pathJoin(&.{ root, rel }) }
+            else
+                b.path(b.fmt("../../{s}", .{rel}));
+            _ = tx_wf.addCopyFile(src_lp, hdr);
+        }
+        tx_headers_path = tx_wf.getDirectory();
     }
     const roots = Roots{
         .ra8_root = ra8_root,
         .headers = c6proto_headers.getDirectory(),
         .idf_headers = c6proto_idf_headers.getDirectory(),
-        .threadx = tx_path,
+        .tx_headers = tx_headers_path,
         .gcc_inc = if (is_freestanding) (gcc_opt orelse probeGccArg(b, "-print-file-name=include")) else gcc_opt,
         .libc_inc = if (is_freestanding) blk: {
             if (libc_opt) |p| break :blk p;
