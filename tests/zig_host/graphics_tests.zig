@@ -398,7 +398,6 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_fake_mmio.h"
         \\#include "ra8_mstp.h"
-        \\#include "ra8_vin.h"
         \\#include "ra8_vin_regs.h"
         \\
         ,
@@ -414,7 +413,6 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_mstp.h"
-        \\#include "ra8_vin.h"
         \\#include "ra8_vin_regs.h"
         \\
         ,
@@ -430,7 +428,6 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_mstp.h"
-        \\#include "ra8_vin.h"
         \\#include "ra8_vin_regs.h"
         \\
         ,
@@ -521,6 +518,12 @@ pub fn wireGraphicsSuites(b: *std.Build, ctx: special.SpecialContext) usize {
         });
         test_mod.addImport("c", translateHeaders(b, ctx, translate_c_dep, spec, idx));
         test_mod.addImport("ra8_io", ctx.bundle.zig_archives.ra8_io.root_module);
+        const hal_ext_mod = b.createModule(.{
+            .root_source_file = b.path("support/zig/ra8_hal_ext.zig"),
+            .target = ctx.target,
+            .optimize = ctx.c_optimize,
+        });
+        test_mod.addImport("ra8_hal_ext", hal_ext_mod);
 
         const exe = b.addTest(.{
             .name = spec.name,

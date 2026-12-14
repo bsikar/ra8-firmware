@@ -92,7 +92,6 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_mstp.h"
         \\#include "ra8_usb.h"
-        \\#include "ra8_usb_composite.h"
         \\
         ,
     },
@@ -123,7 +122,7 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_mstp.h"
         \\#include "ra8_usb.h"
-        \\#include "ra8_usb_haud.h"
+        \\#include "ra8_usb_regs.h"
         \\
         ,
     },
@@ -138,7 +137,7 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_mstp.h"
         \\#include "ra8_usb.h"
-        \\#include "ra8_usb_hhid.h"
+        \\#include "ra8_usb_regs.h"
         \\
         ,
     },
@@ -153,7 +152,7 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_mstp.h"
         \\#include "ra8_usb.h"
-        \\#include "ra8_usb_hhub.h"
+        \\#include "ra8_usb_regs.h"
         \\
         ,
     },
@@ -278,7 +277,7 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_fake_mmio.h"
         \\#include "ra8_mstp.h"
         \\#include "ra8_usb.h"
-        \\#include "ra8_usb_phid.h"
+        \\#include "ra8_usb_regs.h"
         \\
         ,
     },
@@ -341,7 +340,6 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_mstp.h"
         \\#include "ra8_usb.h"
-        \\#include "ra8_usb_pprn.h"
         \\
         ,
     },
@@ -356,7 +354,7 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_mstp.h"
         \\#include "ra8_usb.h"
-        \\#include "ra8_usb_pprn.h"
+        \\#include "ra8_usb_regs.h"
         \\
         ,
     },
@@ -372,7 +370,6 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_mstp.h"
         \\#include "ra8_usb.h"
-        \\#include "ra8_usb_pvnd.h"
         \\
         ,
     },
@@ -388,7 +385,7 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_mstp.h"
         \\#include "ra8_usb.h"
-        \\#include "ra8_usb_pvnd.h"
+        \\#include "ra8_usb_regs.h"
         \\
         ,
     },
@@ -507,6 +504,12 @@ pub fn wireUsbSuites(b: *std.Build, ctx: special.SpecialContext) usize {
             });
             test_mod.addImport(imp.name, zmod);
         }
+        const hal_ext_mod = b.createModule(.{
+            .root_source_file = b.path("support/zig/ra8_hal_ext.zig"),
+            .target = ctx.target,
+            .optimize = ctx.c_optimize,
+        });
+        test_mod.addImport("ra8_hal_ext", hal_ext_mod);
         if (spec.extra_c_sources.len > 0) {
             for (spec.extra_include_dirs) |dir| test_mod.addIncludePath(b.path(dir));
             paths.addCommonIncludes(b, test_mod, ctx.bundle.c6proto);

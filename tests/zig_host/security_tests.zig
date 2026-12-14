@@ -103,7 +103,6 @@ const standard_specs = [_]SecurityTestSpec{
         \\#include <stdbool.h>
         \\#include "key_vault.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_rsip_key_injection.h"
         \\#include "secure_trng_internal.h"
         \\
         ,
@@ -322,7 +321,6 @@ const standard_specs = [_]SecurityTestSpec{
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_mstp.h"
         \\#include "ra8_rsip.h"
-        \\#include "ra8_rsip_key_injection.h"
         \\#include "ra8_rsip_regs.h"
         \\
         ,
@@ -388,8 +386,6 @@ const standard_specs = [_]SecurityTestSpec{
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_mstp.h"
         \\#include "ra8_rsip.h"
-        \\#include "ra8_rsip_key_injection.h"
-        \\#include "ra8_rsip_protected.h"
         \\#include "ra8_rsip_regs.h"
         \\
         ,
@@ -521,6 +517,12 @@ pub fn wireSecuritySuites(b: *std.Build, ctx: special_tests.SpecialContext) usiz
             .sanitize_c = .off,
         });
         test_mod.addImport("c", c_mod);
+        const hal_ext_mod = b.createModule(.{
+            .root_source_file = b.path("support/zig/ra8_hal_ext.zig"),
+            .target = ctx.target,
+            .optimize = ctx.c_optimize,
+        });
+        test_mod.addImport("ra8_hal_ext", hal_ext_mod);
 
         const exe = b.addTest(.{
             .name = spec.name,

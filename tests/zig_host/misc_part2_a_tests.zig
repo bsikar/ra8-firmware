@@ -530,6 +530,12 @@ pub fn wireMiscSpecs(
         mod.addImport("ra8_io", ctx.bundle.zig_archives.ra8_io.root_module);
         mod.addImport("soc_ra8", soc_ra8_mod);
         mod.addImport("ra8_imgdec", b.dependency("ra8_imgdec", .{}).module("ra8_imgdec"));
+        const hal_ext_mod = b.createModule(.{
+            .root_source_file = b.path("support/zig/ra8_hal_ext.zig"),
+            .target = ctx.target,
+            .optimize = ctx.c_optimize,
+        });
+        mod.addImport("ra8_hal_ext", hal_ext_mod);
 
         const c_flags: []const []const u8 = if (spec.is_host)
             &.{ "-std=gnu23", "-DRA8_OFF_TARGET", "-DUNIT_TEST", "-D_GNU_SOURCE", "-Wall", "-Wextra", "-Werror" }

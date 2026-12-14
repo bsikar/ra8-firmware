@@ -7,6 +7,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const rsip_ext = @import("ra8_hal_ext").rsip_ext(c);
 
 const k_stub_trng_len: usize = 32;
 const k_stub_key_bytes: usize = 32;
@@ -60,10 +61,10 @@ test "stub-gate: RSIP key-wrap round-trips (non-cryptographic)" {
 
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_rsip_key_inject_aes(&wrapped, &raw, c.k_ra8_rsip_aes_key_bits_128),
+        rsip_ext.ra8_rsip_key_inject_aes(&wrapped, &raw, rsip_ext.k_ra8_rsip_aes_key_bits_128),
     );
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_rsip_key_validate(&wrapped, c.k_ra8_rsip_wrapped_type_aes),
+        rsip_ext.ra8_rsip_key_validate(&wrapped, rsip_ext.k_ra8_rsip_wrapped_type_aes),
     );
 }

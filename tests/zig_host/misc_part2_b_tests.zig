@@ -294,7 +294,8 @@ const specs_b = [_]part2a.MiscSpec{
         \\#include <stdint.h>
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_mpc.h"
+        \\#include "ra8_port_constants.h"
+        \\#include "ra8_pfs_regs.h"
         \\
         ,
     },

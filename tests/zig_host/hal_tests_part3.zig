@@ -34,7 +34,6 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_fake_mmio.h"
-        \\#include "ra8_rtc.h"
         \\#include "ra8_rtc_regs.h"
         \\#include "ra8_system_regs.h"
         \\
@@ -363,7 +362,6 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_mstp.h"
         \\#include "ra8_usb.h"
-        \\#include "ra8_usb_hcdc_ecm.h"
         \\#include "ra8_usb_regs.h"
         \\
         ,

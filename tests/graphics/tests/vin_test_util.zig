@@ -3,7 +3,10 @@
 
 //! Shared fixture helpers for the `test_ra8_vin_*` sibling suites.
 
+const hal_ext = @import("ra8_hal_ext");
+
 pub fn forC(comptime C: type) type {
+    const hal_vin = hal_ext.vin(C);
     return struct {
         const k_sdram_base: u32 = if (@hasDecl(C, "k_ra8_board_sdram_base")) C.k_ra8_board_sdram_base else 0x68000000;
         pub const k_ra8_vin_test_fb1: u32 = k_sdram_base;
@@ -18,9 +21,9 @@ pub fn forC(comptime C: type) type {
         pub const k_ra8_vin_test_status: u32 = 0x00000080;
         pub const k_ra8_vin_test_si_val: u32 = 600;
 
-        pub fn makeCfg() C.ra8_vin_config_t {
+        pub fn makeCfg() hal_vin.ra8_vin_config_t {
             return .{
-                .input_fmt = C.k_ra8_vin_input_rgb888,
+                .input_fmt = hal_vin.k_ra8_vin_input_rgb888,
                 .bypass_csc = true,
                 .big_endian = false,
                 .interlace_mode = @intCast(C.k_ra8_vin_im_odd_even),
