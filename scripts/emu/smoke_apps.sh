@@ -102,7 +102,7 @@ dualcore_assert() { # app -> ITM verdict substring to assert on stdout
 }
 
 build_sd_image() {
-  local font="$ROOT/apps/shared_libs/third_party/litehtml/containers/test/fonts/ahem.ttf"
+  local font="$ROOT/tests/fixtures/ahem.ttf"
   local mk="$ROOT/tools/mkfontimg"
   [ -f "$font" ] || return 0
   (cd "$mk" && zig build --prefix build) >/dev/null 2>&1 || return 0
