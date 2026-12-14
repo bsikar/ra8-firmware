@@ -530,17 +530,14 @@ def _selftest_write_app(root: Path, relative: str, *, main: bool = True) -> None
         (src / "main.c").write_text("int main(void) { return 0; }\n", encoding="ascii")
 
 
-def _selftest_write_rust_app(root: Path, relative: str) -> None:
-    """Create one minimal discoverable Zig/Rust application fixture."""
+def _selftest_write_standalone_zig_app(root: Path, relative: str) -> None:
+    """Create one minimal discoverable standalone Zig application fixture."""
     app_dir = root / relative
     app_dir.mkdir(parents=True, exist_ok=True)
-    (app_dir / "Cargo.toml").write_text(
-        '[package]\nname = "fixture_rs"\ndescription = "Fixture Rust app"\n',
-        encoding="ascii",
-    )
+    (app_dir / "build.zig").write_text("// fixture\n", encoding="ascii")
     src = app_dir / "src"
     src.mkdir()
-    (src / "lib.rs").write_text("#![no_std]\n", encoding="ascii")
+    (src / "firmware.zig").write_text("pub export fn run() void {}\n", encoding="ascii")
 
 
 def _selftest_write_zig_app(root: Path, relative: str) -> None:
@@ -559,7 +556,7 @@ def _selftest_write_zig_app(root: Path, relative: str) -> None:
 def _selftest_discovery(root: Path, failures: list[str]) -> None:
     """Check complete discovery, build variants, and ignored partial trees."""
     _selftest_write_app(root, "examples/tier/alpha")
-    _selftest_write_rust_app(root, "examples/tier/beta_rs")
+    _selftest_write_standalone_zig_app(root, "examples/tier/beta_zig")
     _selftest_write_zig_app(root, "examples/tier/gamma_zig")
     _selftest_write_app(root, "examples/tier/partial", main=False)
     _selftest_write_app(root, "examples/tier/alpha/build/ghost")
@@ -577,9 +574,9 @@ def _selftest_discovery(root: Path, failures: list[str]) -> None:
     zig_cfg = find_build_config("tier::gamma_zig")
     if zig_cfg is None or zig_cfg["app"]["toolchain"] != "zig-arm":
         failures.append("app.zon app did not resolve with zig-arm toolchain")
-    rust_cfg = find_build_config("ek_ra8d2/tier/beta_rs".replace("ek_ra8d2/", ""))
-    if rust_cfg is None or rust_cfg["app"]["toolchain"] != "zig-rust":
-        failures.append("Zig/Rust app did not resolve via find_build_config")
+    standalone_cfg = find_build_config("tier/beta_zig")
+    if standalone_cfg is None or standalone_cfg["app"]["toolchain"] != "zig-standalone":
+        failures.append("Standalone Zig app did not resolve via find_build_config")
     configs = [config["id"] for config in get_build_configs()]
     expected_configs = [
         "board::stand_alone::ra8d2-ereader",

@@ -28,7 +28,6 @@ test "selectCrossApps returns all apps when unfiltered and narrows to one when f
     try std.testing.expect(cross_image.selectCrossApps(allocator, "no_such_app") == null);
 }
 
-
 test "levelx_standalone exports LX_STANDALONE_ENABLE without ThreadX" {
     const record = mw.find("levelx_standalone") orelse return error.TestUnexpectedResult;
     try std.testing.expect(record.link_objects);

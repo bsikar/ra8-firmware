@@ -53,9 +53,6 @@ fn isExampleManifestMatch(
         return try hasMainEntry(alloc, io, app_dir);
     }
     if (!include_extra) return false;
-    if (std.mem.eql(u8, base, "Cargo.toml")) {
-        return fs_util.fileExists(io, try std.fs.path.join(alloc, &.{ app_dir, "src/lib.rs" }));
-    }
     if (std.mem.eql(u8, base, "build.zig")) {
         return fs_util.fileExists(io, try std.fs.path.join(alloc, &.{ app_dir, "src/firmware.zig" }));
     }
