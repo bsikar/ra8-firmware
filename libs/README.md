@@ -120,7 +120,7 @@ gate checks ISA/semantics portability, not libc availability. Semantic Zig cross
 | `ra8_fonts` | portable | no library imports; font blob plus a generated header |
 | `ra8_fs` | portable | ra8_core only |
 | `ra8_gfx` | portable | ra8_core only |
-| `ra8_imgdec` | portable | ra8_core, ra8_mem |
+| `ra8_imgdec` | portable | no library imports (includes pure-Zig BMP/PNG/JPEG codec + C ABI fabric) |
 | `ra8_jpeg` | portable | ra8_core, ra8_imgdec |
 | `ra8_keyboard` | portable | ra8_core, ra8_ui |
 | `ra8_mem` | portable | ra8_core only |
@@ -146,7 +146,7 @@ gate checks ISA/semantics portability, not libc availability. Semantic Zig cross
 | `ra8_wdt_supervisor` | portable | ra8_core only |
 | `ra8_widget` | portable | ra8_core, ra8_ui, ra8_box |
 | `ra8_wifi` | portable | ra8_core, ra8_c6link |
-| `ra8_xml` | portable | ra8_core only |
+| `ra8_xml` | portable | bounded XML writer and pull XML reader |
 | `if_ra8_vfs` | port-through-interface | composes portable ra8_fs; inherits ra8_io's block backends |
 | `ra8_audio` | port-through-interface | capture core is seam-injected; the in-tree PDM source adapter imports ra8_pdm from ra8_hal |
 | `ra8_camera` | port-through-interface | capture core is seam-injected; the in-tree CEU source adapter imports ra8_ceu from ra8_hal |

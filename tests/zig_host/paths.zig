@@ -170,7 +170,7 @@ pub const common_include_dirs = [_][]const u8{
     "../libs/ra8_ov5640/inc",
     "../libs/ra8_tz_secure_boot/inc",
     "../apps/shared_libs/zig_deflate/inc",
-    "../libs/ra8_zig_imgdec/inc",
+
     "../libs/ra8_zig_ttf/inc",
     "../libs/ra8_secure_app/inc",
     // Module-private src/ directories for MC/DC internal header access
@@ -232,7 +232,7 @@ pub fn addTranslatorCommonIncludes(b: *std.Build, obj: anytype) void {
         obj.addIncludePath(b.path(dir));
     }
     obj.addIncludePath(b.dependency("zig_deflate", .{}).namedWriteFiles("miniz_headers").getDirectory());
-    obj.addIncludePath(b.dependency("ra8_zig_imgdec", .{}).namedWriteFiles("stb_image_headers").getDirectory());
+    obj.addIncludePath(b.dependency("ra8_imgdec", .{}).namedWriteFiles("stb_image_headers").getDirectory());
     obj.addIncludePath(b.dependency("ra8_zig_ttf", .{}).namedWriteFiles("stb_truetype_headers").getDirectory());
 }
 

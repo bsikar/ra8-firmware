@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 
 const std = @import("std");
-const imgdec = @import("ra8_zig_imgdec");
+const imgdec = @import("codec");
 
 test "gif: decode 2x2 palette GIF89a into RGBA and Gray8" {
     const gif_bytes = [_]u8{

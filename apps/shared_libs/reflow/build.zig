@@ -79,7 +79,7 @@ pub fn build(b: *std.Build) void {
     v2_module.addImport("zig_layout", zig_layout_mod);
 
     // First-party Zig stb compatibility archives backed by ra8_zig_ttf & ra8_zig_imgdec.
-    const zig_imgdec_dep = b.dependency("ra8_zig_imgdec", .{ .target = target, .optimize = optimize });
+    const zig_imgdec_dep = b.dependency("ra8_imgdec", .{ .target = target, .optimize = optimize });
     const zig_ttf_dep = b.dependency("ra8_zig_ttf", .{ .target = target, .optimize = optimize });
 
     const stb_tt_opts = b.addOptions();
@@ -112,12 +112,12 @@ pub fn build(b: *std.Build) void {
     stb_tt_arena_lib.installHeader(zig_ttf_dep.namedWriteFiles("stb_truetype_headers").getDirectory().path(b, "stb_truetype.h"), "stb_truetype.h");
 
     const stb_img_mod = b.createModule(.{
-        .root_source_file = zig_imgdec_dep.path("src/stb_image_compat.zig"),
+        .root_source_file = zig_imgdec_dep.path("src/codec/stb_image_compat.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,
     });
-    stb_img_mod.addImport("ra8_zig_imgdec", zig_imgdec_dep.module("ra8_zig_imgdec"));
+    stb_img_mod.addImport("ra8_zig_imgdec", zig_imgdec_dep.module("codec"));
     const stb_img_lib = b.addLibrary(.{ .name = "stb_image", .linkage = .static, .root_module = stb_img_mod });
     stb_img_lib.bundle_compiler_rt = target.result.os.tag != .freestanding;
     stb_img_lib.installHeader(zig_imgdec_dep.namedWriteFiles("stb_image_headers").getDirectory().path(b, "stb_image.h"), "stb_image.h");

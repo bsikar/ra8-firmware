@@ -25,7 +25,6 @@ const SourceGlob = struct {
 
 /// First-party library C source globs matching `tests/cmake/library_sources.cmake`.
 const first_party_globs = [_]SourceGlob{
-    .{ .root = "../apps/shared_libs/xml/src" },
     .{ .root = "../libs/ra8_hal/src" },
     .{ .root = "../libs/ra8_io/src" },
     .{ .root = "../apps/shared_libs/compress/src" },

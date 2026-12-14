@@ -10,7 +10,7 @@
         .ra8_mem = .{ .path = "../../../libs/ra8_mem" },
         .ra8_imgdec = .{ .path = "../../../libs/ra8_imgdec" },
         .jof = .{ .path = "../jof" },
-        .xml = .{ .path = "../xml" },
+        .ra8_xml = .{ .path = "../../../libs/ra8_xml" },
     },
     .paths = .{
         "build.zig",

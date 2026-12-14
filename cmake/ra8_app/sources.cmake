@@ -526,7 +526,7 @@ macro(_ra8_app_collect_sources)
           list(APPEND _ra8_lib_zig "ra8_book|${_ra8_lib_path}")
           set(_ra8_lib_has_archive ON)
         elseif(_ra8_lib STREQUAL "xml")
-          list(APPEND _ra8_lib_zig "xml_reader|${_ra8_lib_path}")
+          list(APPEND _ra8_lib_zig "ra8_xml|${RA8_REPO_ROOT}/libs/ra8_xml")
           set(_ra8_lib_has_archive ON)
         else()
           list(APPEND _ra8_lib_zig "${_ra8_lib}|${_ra8_lib_path}")
@@ -578,7 +578,7 @@ macro(_ra8_app_collect_sources)
         if(_ra8_lib STREQUAL "book")
           list(APPEND _ra8_lib_zig "ra8_book|${_ra8_lib_path}|off_target")
         elseif(_ra8_lib STREQUAL "xml")
-          list(APPEND _ra8_lib_zig "xml_reader|${_ra8_lib_path}|off_target")
+          list(APPEND _ra8_lib_zig "ra8_xml|${_ra8_lib_path}/../../../libs/ra8_xml|off_target")
         else()
           list(APPEND _ra8_lib_zig "${_ra8_lib}|${_ra8_lib_path}|off_target")
         endif()
@@ -614,7 +614,7 @@ macro(_ra8_app_collect_sources)
   if("reflow" IN_LIST _RA8_APP_LIBS)
     list(APPEND _ra8_lib_zig
       "ra8_zig_ttf_stb_arena|${RA8_REPO_ROOT}/libs/ra8_zig_ttf"
-      "ra8_zig_imgdec_stb|${RA8_REPO_ROOT}/libs/ra8_zig_imgdec"
+      "ra8_zig_imgdec_stb|${RA8_REPO_ROOT}/libs/ra8_imgdec"
     )
     # Callers before callees (single-pass GNU ld): ra8_reflow_parse reaches
     # ra8_jpeg, webp, ra8_imgdec, ra8_gfx, and ra8_mem, so register it ahead of
@@ -644,14 +644,14 @@ macro(_ra8_app_collect_sources)
     list(
       APPEND
       _ra8_lib_inc
-      ${RA8_REPO_ROOT}/libs/ra8_zig_imgdec/inc
+      ${RA8_REPO_ROOT}/libs/ra8_imgdec/inc
       ${RA8_REPO_ROOT}/libs/ra8_zig_ttf/inc
       ${RA8_REPO_ROOT}/apps/shared_libs/reflow/src
       ${RA8_REPO_ROOT}/libs/ra8_imgdec/inc
       ${RA8_REPO_ROOT}/libs/ra8_jpeg/inc
     )
   elseif("rabook_compile" IN_LIST _RA8_APP_LIBS)
-    list(APPEND _ra8_lib_zig "ra8_zig_imgdec_stb|${RA8_REPO_ROOT}/libs/ra8_zig_imgdec")
+    list(APPEND _ra8_lib_zig "ra8_zig_imgdec_stb|${RA8_REPO_ROOT}/libs/ra8_imgdec")
     if(NOT "ra8_jpeg" IN_LIST _RA8_APP_LIBS)
       _ra8_app_jpeg_zig_entry(_ra8_jpeg_zig)
       _ra8_app_require_compilable_lib(
@@ -669,7 +669,7 @@ macro(_ra8_app_collect_sources)
     list(
       APPEND
       _ra8_lib_inc
-      ${RA8_REPO_ROOT}/libs/ra8_zig_imgdec/inc
+      ${RA8_REPO_ROOT}/libs/ra8_imgdec/inc
       ${RA8_REPO_ROOT}/apps/shared_libs/reflow/inc
       ${RA8_REPO_ROOT}/apps/shared_libs/reflow/src
       ${RA8_REPO_ROOT}/libs/ra8_imgdec/inc
@@ -761,15 +761,13 @@ macro(_ra8_app_collect_sources)
   if(("epub" IN_LIST _RA8_APP_LIBS) OR ("rabook_compile" IN_LIST _RA8_APP_LIBS))
     # xml is fully ported to Zig (no C sources remain under xml/src).
     set(_xml_zig "")
-    if(EXISTS "${RA8_REPO_ROOT}/apps/shared_libs/xml/build.zig")
-      # xml's Zig build installs libxml_reader.a (xml_reader) rather than
-      # libxml.a (RA8FW-1389).
-      set(_xml_zig "xml_reader|${RA8_REPO_ROOT}/apps/shared_libs/xml")
+    if(EXISTS "${RA8_REPO_ROOT}/libs/ra8_xml/build.zig")
+      set(_xml_zig "ra8_xml|${RA8_REPO_ROOT}/libs/ra8_xml")
       list(APPEND _ra8_lib_zig "${_xml_zig}")
     endif()
     _ra8_app_require_compilable_lib(
       xml
-      "${RA8_REPO_ROOT}/apps/shared_libs/xml"
+      "${RA8_REPO_ROOT}/libs/ra8_xml"
       "pulls in xml for LIBS epub/rabook_compile"
       ""
       "${_xml_zig}"

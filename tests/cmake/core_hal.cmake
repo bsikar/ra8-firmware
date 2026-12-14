@@ -125,7 +125,7 @@ target_include_directories(
          ${FW_ROOT}/libs/ra8_fs/inc
          ${FW_ROOT}/libs/if/inc
          ${FW_ROOT}/libs/ra8_net_policy/inc
-         ${FW_ROOT}/libs/ra8_xml/inc
+         ${FW_ROOT}/apps/shared_libs/xml/inc
          ${FW_ROOT}/libs/ra8_imgdec/inc
          ${FW_ROOT}/libs/if_ra8_vfs/inc
          ${FW_ROOT}/libs/if_ra8_cgc/inc
@@ -174,7 +174,7 @@ target_include_directories(
          ${FW_ROOT}/libs/ra8_ov5640/inc
          ${FW_ROOT}/libs/ra8_tz_secure_boot/inc
          ${FW_ROOT}/apps/shared_libs/zig_deflate/inc
-         ${FW_ROOT}/libs/ra8_zig_imgdec/inc ${FW_ROOT}/libs/ra8_zig_ttf/inc
+         ${FW_ROOT}/libs/ra8_imgdec/inc ${FW_ROOT}/libs/ra8_zig_ttf/inc
          ${FW_ROOT}/apps/shared_libs/webp/inc
          ${FW_ROOT}/libs/ra8_secure_app/inc
          # Per-module src/ directories exposed for MC/DC test access to

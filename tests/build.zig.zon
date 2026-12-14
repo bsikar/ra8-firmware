@@ -38,7 +38,6 @@
         .soc_ra8 = .{ .path = "../soc/ra8" },
         .ra8_hal = .{ .path = "../libs/ra8_hal" },
         .ra8_zig_npu = .{ .path = "../libs/ra8_zig_npu" },
-        .ra8_zig_imgdec = .{ .path = "../libs/ra8_zig_imgdec" },
         .ra8_zig_ttf = .{ .path = "../libs/ra8_zig_ttf" },
         .zig_deflate = .{ .path = "../apps/shared_libs/zig_deflate" },
         .ra8_imgdec = .{ .path = "../libs/ra8_imgdec" },
@@ -89,7 +88,6 @@
         .reflow = .{ .path = "../apps/shared_libs/reflow" },
         .unarch = .{ .path = "../apps/shared_libs/unarch" },
         .webp = .{ .path = "../apps/shared_libs/webp" },
-        .xml_reader = .{ .path = "../apps/shared_libs/xml" },
         .zoom = .{ .path = "../apps/shared_libs/zoom" },
         // Pinned vendored third-party packages (same URLs/hashes as root build.zig.zon)
     },

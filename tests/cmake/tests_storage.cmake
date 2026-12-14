@@ -269,7 +269,7 @@ target_include_directories(
           ${FW_ROOT}/libs/ra8_lsm6dso/inc
           ${FW_ROOT}/libs/ra8_tz_secure_boot/inc
           ${FW_ROOT}/apps/shared_libs/zig_deflate/inc
-          ${FW_ROOT}/libs/ra8_zig_imgdec/inc ${FW_ROOT}/libs/ra8_zig_ttf/inc
+          ${FW_ROOT}/libs/ra8_imgdec/inc ${FW_ROOT}/libs/ra8_zig_ttf/inc
           ${FW_ROOT}/libs/ra8_secure_app/inc
 )
 add_test(NAME test_cache_store_demo COMMAND test_cache_store_demo)

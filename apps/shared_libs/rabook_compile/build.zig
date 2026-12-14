@@ -114,7 +114,7 @@ pub fn build(b: *std.Build) void {
     const core_dep = b.dependency("ra8_core", .{ .target = target, .optimize = optimize });
     const core_lib = core_dep.artifact(core_artifact);
     const core_mod = core_dep.module("ra8_core");
-    const xml_mod = b.dependency("xml", .{ .target = target, .optimize = optimize }).module("xml");
+    const xml_mod = b.dependency("ra8_xml", .{ .target = target, .optimize = optimize }).module("xml");
     const fs_mod = b.dependency("ra8_fs", .{ .target = target, .optimize = optimize }).module("ra8_fs");
     const imgdec_mod = b.dependency("ra8_imgdec", .{ .target = target, .optimize = optimize }).module("ra8_imgdec");
     const jpeg_mod = b.dependency("ra8_jpeg", .{ .target = target, .optimize = optimize }).module("ra8_jpeg");

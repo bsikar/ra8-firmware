@@ -15,10 +15,11 @@ pub fn build(b: *std.Build) void {
     });
     const optimize = b.standardOptimizeOption(.{});
 
-    const zig_webp_mod = b.dependency("zig_webp", .{
+    const webp_core_mod = b.addModule("core", .{
+        .root_source_file = b.path("src/core/root.zig"),
         .target = target,
         .optimize = optimize,
-    }).module("zig_webp");
+    });
     const imgdec_dep = b.dependency("ra8_imgdec", .{
         .target = target,
         .optimize = optimize,
@@ -56,7 +57,7 @@ pub fn build(b: *std.Build) void {
     });
     library_module.addImport("ra8_core", core_mod);
     library_module.addImport("ra8_imgdec", imgdec_mod);
-    library_module.addImport("zig_webp", zig_webp_mod);
+    library_module.addImport("core", webp_core_mod);
     const library = b.addLibrary(.{
         .name = "webp",
         .linkage = .static,
@@ -75,7 +76,7 @@ pub fn build(b: *std.Build) void {
     });
     sut_module.addImport("ra8_core", core_mod);
     sut_module.addImport("ra8_imgdec", imgdec_mod);
-    sut_module.addImport("zig_webp", zig_webp_mod);
+    sut_module.addImport("core", webp_core_mod);
     const test_module = b.createModule(.{
         .root_source_file = b.path("tests/ra8_webp_abi_test.zig"),
         .target = target,
@@ -93,4 +94,40 @@ pub fn build(b: *std.Build) void {
     test_module.linkLibrary(mem_lib);
 
     test_step.dependOn(&b.addRunArtifact(webp_test).step);
+
+    const core_test_roots = [_][]const u8{
+        "tests/unit_test.zig",
+        "tests/golden_test.zig",
+        "tests/fuzz_test.zig",
+    };
+    for (core_test_roots) |root_path| {
+        const test_mod = b.createModule(.{
+            .root_source_file = b.path(root_path),
+            .target = target,
+            .optimize = optimize,
+        });
+        test_mod.addImport("webp", webp_core_mod);
+        const t = b.addTest(.{ .root_module = test_mod });
+        test_step.dependOn(&b.addRunArtifact(t).step);
+    }
+
+    const arm_target = b.resolveTargetQuery(.{
+        .cpu_arch = .thumb,
+        .os_tag = .freestanding,
+        .abi = .eabihf,
+        .cpu_model = .{ .explicit = &std.Target.arm.cpu.cortex_m85 },
+    });
+    const arm_core = b.createModule(.{
+        .root_source_file = b.path("src/core/root.zig"),
+        .target = arm_target,
+        .optimize = .ReleaseSmall,
+    });
+    const arm_lib = b.addLibrary(.{
+        .name = "webp_core_m85",
+        .linkage = .static,
+        .root_module = arm_core,
+    });
+    arm_lib.bundle_compiler_rt = false;
+    const freestanding_step = b.step("check-freestanding", "Verify Cortex-M85 thumb-freestanding-eabihf compilation");
+    freestanding_step.dependOn(&arm_lib.step);
 }

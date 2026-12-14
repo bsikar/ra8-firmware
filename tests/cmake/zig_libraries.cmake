@@ -671,17 +671,6 @@ ra8_add_zig_library(
 # all live behind inc/ra8_xml.h with no C source left in the tree.
 # The ra8_xml name is taken by the XML WRITER archive above, so
 # this one is ra8_xml_reader.
-ra8_add_zig_library(
-  NAME
-  ra8_xml_reader
-  ZIG_ROOT
-  ${FW_ROOT}/apps/shared_libs/xml
-  LIBRARY_NAME
-  xml_reader
-)
-
-# Host tests tree links the strict XML reader archive like the other migrated libraries.
-link_libraries(ra8_zig::ra8_xml_reader)
 
 # The epub decompression guard (RA8FW-1160) is Zig: the central-directory
 # entry cap and the declared-sizes check behind the unchanged C headers. The
@@ -1120,7 +1109,7 @@ ra8_add_zig_library(
 # inc/ra8_webp.h ABI; the vendored libwebp TUs it drives still compile on
 # the C side, inside ra8_core_hal.
 ra8_add_zig_library(NAME webp ZIG_ROOT ${FW_ROOT}/apps/shared_libs/webp LIBRARY_NAME webp)
-ra8_add_zig_library(NAME ra8_zig_imgdec_stb ZIG_ROOT ${FW_ROOT}/libs/ra8_zig_imgdec LIBRARY_NAME ra8_zig_imgdec_stb)
+ra8_add_zig_library(NAME ra8_zig_imgdec_stb ZIG_ROOT ${FW_ROOT}/libs/ra8_imgdec LIBRARY_NAME ra8_zig_imgdec_stb)
 ra8_add_zig_library(NAME ra8_zig_ttf_stb_arena ZIG_ROOT ${FW_ROOT}/libs/ra8_zig_ttf LIBRARY_NAME ra8_zig_ttf_stb_arena)
 ra8_add_zig_library(NAME vfs_compress ZIG_ROOT ${FW_ROOT}/apps/shared_libs/compress LIBRARY_NAME vfs_compress)
 ra8_add_zig_library(NAME zig_deflate_miniz ZIG_ROOT ${FW_ROOT}/apps/shared_libs/zig_deflate LIBRARY_NAME zig_deflate_miniz)

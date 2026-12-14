@@ -73,7 +73,6 @@ apps/shared_libs/webp/inc/ra8_webp.h
 apps/shared_libs/webp/inc/ra8_webp_arena.h
 apps/shared_libs/webp/inc/ra8_webp_imgdec.h
 apps/shared_libs/xml/inc/xml.h
-apps/shared_libs/xml/src/xml_internal.h
 apps/shared_libs/zig_xz/inc/zig_xz.h
 apps/shared_libs/zoom/inc/zoom.h
 apps/shared_libs/zoom/inc/zoom_book.h

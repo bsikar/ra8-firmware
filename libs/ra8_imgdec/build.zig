@@ -19,6 +19,9 @@ pub fn build(b: *std.Build) void {
     });
     const optimize = b.standardOptimizeOption(.{});
 
+    const stb_hdr_wf = b.addNamedWriteFiles("stb_image_headers");
+    const stb_h = stb_hdr_wf.addCopyFile(b.path("inc/stb_image.h.in"), "stb_image.h");
+
     const mem_mod = b.dependency("ra8_mem", .{
         .target = target,
         .optimize = optimize,
@@ -26,6 +29,22 @@ pub fn build(b: *std.Build) void {
 
     _ = b.addModule("stbtt_guard", .{
         .root_source_file = b.path("src/ra8_stbtt_guard.zig"),
+    });
+    const codec_mod = b.addModule("codec", .{
+        .root_source_file = b.path("src/codec/root.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    const zig_imgdec_abi_mod = b.createModule(.{
+        .root_source_file = b.path("src/ra8_zig_imgdec_abi.zig"),
+        .target = target,
+        .optimize = optimize,
+        .pic = true,
+    });
+    zig_imgdec_abi_mod.addImport("codec", codec_mod);
+    const zig_imgdec_obj = b.addObject(.{
+        .name = "ra8_zig_imgdec_abi",
+        .root_module = zig_imgdec_abi_mod,
     });
 
     const imgdec_mod = b.addModule("ra8_imgdec", .{
@@ -47,12 +66,37 @@ pub fn build(b: *std.Build) void {
         .linkage = .static,
         .root_module = library_module,
     });
+    library_module.addObject(zig_imgdec_obj);
     // A cortex-m image links with -lgcc -lm; compiler_rt's libm there is
     // soft-float and would shadow newlib's hard-float one (RA8FW-943).
     library.bundle_compiler_rt = library.root_module.resolved_target.?.result.os.tag != .freestanding;
     library.root_module.pic = true;
     library.installHeadersDirectory(b.path("inc"), "", .{});
     b.installArtifact(library);
+
+    const stb_specs = [_]struct { name: []const u8, mod: []const u8, src: []const u8 }{
+        .{ .name = "ra8_zig_imgdec_stb", .mod = "stb_image_compat", .src = "src/codec/stb_image_compat.zig" },
+        .{ .name = "ra8_zig_imgdec_stb_residual", .mod = "stb_image_residual_compat", .src = "src/codec/stb_image_residual_compat.zig" },
+    };
+    for (stb_specs) |spec| {
+        const stb_mod = b.addModule(spec.mod, .{
+            .root_source_file = b.path(spec.src),
+            .target = target,
+            .optimize = optimize,
+            .pic = true,
+        });
+        stb_mod.addImport("ra8_zig_imgdec", codec_mod);
+        const stb_lib = b.addLibrary(.{
+            .name = spec.name,
+            .linkage = .static,
+            .root_module = stb_mod,
+        });
+        stb_lib.bundle_compiler_rt = stb_lib.root_module.resolved_target.?.result.os.tag != .freestanding;
+        stb_lib.link_function_sections = true;
+        stb_lib.link_data_sections = true;
+        stb_lib.installHeader(stb_h, "stb_image.h");
+        b.installArtifact(stb_lib);
+    }
 
     const test_step = b.step("test", "Run Zig ra8_imgdec tests");
 
@@ -87,5 +131,81 @@ pub fn build(b: *std.Build) void {
         test_module.addImport(unit.name, under_test);
         const tests = b.addTest(.{ .root_module = test_module });
         test_step.dependOn(&b.addRunArtifact(tests).step);
+    }
+
+    const arm_target = b.resolveTargetQuery(.{
+        .cpu_arch = .thumb,
+        .os_tag = .freestanding,
+        .abi = .eabihf,
+        .cpu_model = .{ .explicit = &std.Target.arm.cpu.cortex_m85 },
+    });
+    const arm_codec_mod = b.createModule(.{
+        .root_source_file = b.path("src/codec/root.zig"),
+        .target = arm_target,
+        .optimize = .ReleaseSmall,
+    });
+    const arm_zig_abi_mod = b.createModule(.{
+        .root_source_file = b.path("src/ra8_zig_imgdec_abi.zig"),
+        .target = arm_target,
+        .optimize = .ReleaseSmall,
+    });
+    arm_zig_abi_mod.addImport("codec", arm_codec_mod);
+    const arm_zig_obj = b.addObject(.{
+        .name = "ra8_zig_imgdec_abi_m85",
+        .root_module = arm_zig_abi_mod,
+    });
+    const arm_mem_mod = b.dependency("ra8_mem", .{
+        .target = arm_target,
+        .optimize = .ReleaseSmall,
+    }).module("ra8_mem");
+    const arm_lib_mod = b.createModule(.{
+        .root_source_file = b.path("src/ra8_imgdec_abi.zig"),
+        .target = arm_target,
+        .optimize = .ReleaseSmall,
+    });
+    arm_lib_mod.addImport("ra8_mem", arm_mem_mod);
+    const arm_lib = b.addLibrary(.{
+        .name = "ra8_imgdec_m85",
+        .linkage = .static,
+        .root_module = arm_lib_mod,
+    });
+    arm_lib_mod.addObject(arm_zig_obj);
+    arm_lib.bundle_compiler_rt = false;
+    const freestanding_step = b.step("freestanding-check", "Verify Cortex-M85 thumb-freestanding-eabihf compilation");
+    freestanding_step.dependOn(&arm_lib.step);
+    const arm_stb = b.createModule(.{
+        .root_source_file = b.path("src/codec/stb_image_compat.zig"),
+        .target = arm_target,
+        .optimize = .ReleaseSmall,
+    });
+    arm_stb.addImport("ra8_zig_imgdec", arm_codec_mod);
+    const arm_stb_lib = b.addLibrary(.{
+        .name = "ra8_zig_imgdec_stb_m85",
+        .linkage = .static,
+        .root_module = arm_stb,
+    });
+    arm_stb_lib.bundle_compiler_rt = false;
+    freestanding_step.dependOn(&arm_stb_lib.step);
+
+    const codec_test_roots = [_][]const u8{
+        "tests/codec/scratch_test.zig",
+        "tests/codec/inflate_test.zig",
+        "tests/codec/bmp_test.zig",
+        "tests/codec/png_test.zig",
+        "tests/codec/jpeg_test.zig",
+        "tests/codec/fuzz_test.zig",
+        "tests/codec/abi_test.zig",
+        "tests/codec/gif_test.zig",
+    };
+    for (codec_test_roots) |root_path| {
+        const test_mod = b.createModule(.{
+            .root_source_file = b.path(root_path),
+            .target = target,
+            .optimize = optimize,
+        });
+        test_mod.addImport("codec", codec_mod);
+        test_mod.addImport("ra8_zig_imgdec_abi", zig_imgdec_abi_mod);
+        const t = b.addTest(.{ .root_module = test_mod });
+        test_step.dependOn(&b.addRunArtifact(t).step);
     }
 }

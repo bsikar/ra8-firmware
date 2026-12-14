@@ -127,7 +127,7 @@ fn span(text: [*:0]const u8) []const u8 {
 }
 
 /// Escape the five XML predefined entities into a bounded buffer.
-export fn ra8_xml_escape(src: ?[*:0]const u8, out: ?[*]u8, cap: usize) callconv(.c) XmlError {
+pub export fn ra8_xml_escape(src: ?[*:0]const u8, out: ?[*]u8, cap: usize) callconv(.c) XmlError {
     const buffer = out orelse return .invalid_arg;
     if (cap == 0) return .invalid_arg;
     buffer[0] = 0;
@@ -144,7 +144,7 @@ export fn ra8_xml_escape(src: ?[*:0]const u8, out: ?[*]u8, cap: usize) callconv(
 }
 
 /// Bind a writer to a caller-owned buffer and element stack.
-export fn ra8_xml_writer_init(
+pub export fn ra8_xml_writer_init(
     w: ?*Writer,
     out: ?[*]u8,
     cap: usize,
@@ -172,18 +172,18 @@ export fn ra8_xml_writer_init(
 }
 
 /// Emit the XML declaration.
-export fn ra8_xml_writer_declaration(w: ?*Writer) callconv(.c) XmlError {
+pub export fn ra8_xml_writer_declaration(w: ?*Writer) callconv(.c) XmlError {
     return drive(w, writer.Writer.declaration, .{});
 }
 
 /// Open an element, leaving its start tag ready to take attributes.
-export fn ra8_xml_writer_start_element(w: ?*Writer, tag: ?[*:0]const u8) callconv(.c) XmlError {
+pub export fn ra8_xml_writer_start_element(w: ?*Writer, tag: ?[*:0]const u8) callconv(.c) XmlError {
     const text = tag orelse return nullArgument(w);
     return drive(w, writer.Writer.startElement, .{span(text)});
 }
 
 /// Add an attribute to the start tag still being written.
-export fn ra8_xml_writer_attr(
+pub export fn ra8_xml_writer_attr(
     w: ?*Writer,
     key: ?[*:0]const u8,
     value: ?[*:0]const u8,
@@ -194,18 +194,18 @@ export fn ra8_xml_writer_attr(
 }
 
 /// Append escaped character data inside the open element.
-export fn ra8_xml_writer_text(w: ?*Writer, content: ?[*:0]const u8) callconv(.c) XmlError {
+pub export fn ra8_xml_writer_text(w: ?*Writer, content: ?[*:0]const u8) callconv(.c) XmlError {
     const text = content orelse return nullArgument(w);
     return drive(w, writer.Writer.text, .{span(text)});
 }
 
 /// Close the innermost open element.
-export fn ra8_xml_writer_end_element(w: ?*Writer) callconv(.c) XmlError {
+pub export fn ra8_xml_writer_end_element(w: ?*Writer) callconv(.c) XmlError {
     return drive(w, writer.Writer.endElement, .{});
 }
 
 /// Settle the document and hand back its length.
-export fn ra8_xml_writer_finish(w: ?*Writer, out_len: ?*usize) callconv(.c) XmlError {
+pub export fn ra8_xml_writer_finish(w: ?*Writer, out_len: ?*usize) callconv(.c) XmlError {
     if (out_len) |slot| slot.* = 0;
 
     const handle = w orelse return .invalid_arg;

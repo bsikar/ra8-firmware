@@ -10,7 +10,6 @@
 //! RA8FW-999: built through the Zig graph like every other host tool; the
 //! C-era CMake build linked the same Zig archives (ra8_imgdec, ra8_mem,
 //! ra8_jpeg, ra8_core) instead of compiling those libraries by path, carried
-//! the WebP decode stack through cmake/ra8_webp_vendor.cmake, and ran the
 //! six unit targets plus the four integration scripts through CTest.
 
 const std = @import("std");

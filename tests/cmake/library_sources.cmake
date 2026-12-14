@@ -26,7 +26,7 @@ get_filename_component(FW_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
 # membrane, so tests/core, tests/security and every other C suite include the
 # same headers and link the archive without knowing the bodies moved. There is
 # no RA8_CORE_SOURCES glob any more.
-file(GLOB_RECURSE XML_SOURCES CONFIGURE_DEPENDS ${FW_ROOT}/apps/shared_libs/xml/src/*.c)
+file(GLOB_RECURSE XML_SOURCES CONFIGURE_DEPENDS ${FW_ROOT}/libs/ra8_xml/src/*.c)
 file(GLOB_RECURSE RA8_HAL_SOURCES CONFIGURE_DEPENDS ${FW_ROOT}/libs/ra8_hal/src/*.c)
 # libs/ra8_jpeg has no C sources left: the imgdec backend, the encoder
 # and the marker walk, whole-buffer decoder and stripe driver

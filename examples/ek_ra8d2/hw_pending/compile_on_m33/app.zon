@@ -35,7 +35,7 @@
             "-DRA8_RABOOK_NO_RASTER",
         },
         .zig_archives = .{
-            .{ .dep = "xml_reader", .artifact = "xml_reader" },
+            .{ .dep = "ra8_xml", .artifact = "ra8_xml" },
             .{ .dep = "epub", .artifact = "ra8_epub_open" },
             .{ .dep = "epub", .artifact = "ra8_epub_chapter" },
             .{ .dep = "epub", .artifact = "ra8_epub_entry" },

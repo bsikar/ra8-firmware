@@ -74,10 +74,10 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     const reflow_lib = reflow_dep.artifact("ra8_reflow_parse");
-    const xml_lib = b.dependency("xml", .{
+    const xml_lib = b.dependency("ra8_xml", .{
         .target = target,
         .optimize = optimize,
-    }).artifact("xml_reader");
+    }).artifact("ra8_xml");
 
     const types_mod = b.createModule(.{
         .root_source_file = b.path("src/rabook_import_types.zig"),
@@ -294,7 +294,7 @@ pub fn build(b: *std.Build) void {
                 t.addIncludePath(rabook_compile_lib.getEmittedIncludeTree());
                 t.addIncludePath(rabook_fixture_lib.getEmittedIncludeTree());
                 t.addIncludePath(reflow_lib.getEmittedIncludeTree());
-                t.addIncludePath(xml_lib.getEmittedIncludeTree());
+                t.addIncludePath(b.path("../xml/inc"));
             }
 
             const mod = b.createModule(.{

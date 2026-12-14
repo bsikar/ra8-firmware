@@ -7,7 +7,7 @@
 
 const std = @import("std");
 const testing = std.testing;
-const webp = @import("zig_webp");
+const webp = @import("webp");
 const fixtures = @import("golden_fixtures.zig");
 
 const Sha256 = std.crypto.hash.sha2.Sha256;

@@ -6,6 +6,11 @@
 const std = @import("std");
 const c = @import("c");
 
+const k_priv_utf8_bom_first: u8 = 0xEF;
+const k_priv_utf8_bom_second: u8 = 0xBB;
+const k_priv_utf8_bom_third: u8 = 0xBF;
+extern fn priv_xml_doctype(reader: *c.xml_reader_t) callconv(.c) c.ra8_err_t;
+
 fn deepDocument(destination: []u8, levels: u16) !usize {
     const xml_open = "<x>";
     const xml_close = "</x>";
@@ -289,9 +294,9 @@ test "declarations and bom" {
     const valid_pi = "<?build target?><a><?inside?></a><?after?>";
     const bom_tail = "<?xml version='1.0' encoding='UTF-8'?><!DOCTYPE a><a/>";
     var bom: [3 + bom_tail.len]u8 = @splat(0);
-    bom[0] = @intCast(c.k_priv_utf8_bom_first);
-    bom[1] = @intCast(c.k_priv_utf8_bom_second);
-    bom[2] = @intCast(c.k_priv_utf8_bom_third);
+    bom[0] = @intCast(k_priv_utf8_bom_first);
+    bom[1] = @intCast(k_priv_utf8_bom_second);
+    bom[2] = @intCast(k_priv_utf8_bom_third);
     @memcpy(bom[3..], bom_tail);
 
     const feff_text = [_]u8{ '<', 'a', '>', 0xEF, 0xBB, 0xBF, '<', '/', 'a', '>' };
@@ -458,9 +463,9 @@ test "doctype direct seam" {
     var workspace = std.mem.zeroes(c.xml_workspace_t);
     var reader = std.mem.zeroes(c.xml_reader_t);
     try std.testing.expectEqual(c.k_ra8_ok, c.xml_reader_init(&reader, truncated.ptr, truncated.len, &workspace));
-    try std.testing.expectEqual(c.k_ra8_err_validation_failed, c.priv_xml_doctype(&reader));
+    try std.testing.expectEqual(c.k_ra8_err_validation_failed, priv_xml_doctype(&reader));
     try std.testing.expectEqual(c.k_ra8_ok, c.xml_reader_init(&reader, mistyped.ptr, mistyped.len, &workspace));
-    try std.testing.expectEqual(c.k_ra8_err_validation_failed, c.priv_xml_doctype(&reader));
+    try std.testing.expectEqual(c.k_ra8_err_validation_failed, priv_xml_doctype(&reader));
 }
 
 test "xml lexer vectors" {

@@ -7,7 +7,7 @@
 
 const std = @import("std");
 const ra8_core = @import("ra8_core");
-const zig_webp = @import("zig_webp");
+pub const core = @import("core");
 pub const arena = @import("ra8_webp_arena_abi.zig");
 pub const fixture = @import("webp_fixture.zig");
 const imgdec = @import("ra8_webp_imgdec_abi.zig");
@@ -41,7 +41,7 @@ pub export fn ra8_webp_get_info(data: ?[*]const u8, size: usize, out_w: ?*u32, o
         return err_invalid_arg;
     }
 
-    const info = zig_webp.probeWithLimit(data.?[0..size], max_dim) catch |err| switch (err) {
+    const info = core.probeWithLimit(data.?[0..size], max_dim) catch |err| switch (err) {
         error.DimensionTooLarge => {
             logError("WebP dimension exceeds cap");
             return err_not_supported;
@@ -99,8 +99,8 @@ pub export fn ra8_webp_decode_rgba(
     const base = slot.base orelse return err_validation_failed;
     if (slot.cap == 0) return err_validation_failed;
 
-    var scratch = zig_webp.ScratchArena.init(base[0..slot.cap]);
-    const info = zig_webp.decodeRgba(
+    var scratch = core.ScratchArena.init(base[0..slot.cap]);
+    const info = core.decodeRgba(
         data.?[0..size],
         &scratch,
         out_rgba.?[0..out_capacity],

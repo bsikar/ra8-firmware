@@ -58,7 +58,6 @@ target_link_libraries(
          ra8_zig::ra8_tz_secure_boot
          ra8_zig::ra8_camera_io
          ra8_zig::ra8_xml
-         ra8_zig::ra8_xml_reader
          ra8_zig::comic
          ${_ra8_epub_archives}
          ra8_zig::ra8_net_policy

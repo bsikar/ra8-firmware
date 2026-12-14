@@ -60,21 +60,19 @@ const common_suites = [_]SuiteSpec{
     .{
         .name = "test_xml",
         .suite_name = "app_xml",
-        .root_source_file = "../apps/shared_libs/xml/tests/xml_c_test.zig",
+        .root_source_file = "../libs/ra8_xml/tests/xml_c_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
         \\#include <stdint.h>
         \\#include "xml.h"
-        \\#include "xml_internal.h"
         \\
         ,
-        .extra_include_dirs = &.{"../apps/shared_libs/xml/src"},
     },
     .{
         .name = "test_ra8_rabook_xml_shim",
         .suite_name = "app_xml",
-        .root_source_file = "../apps/shared_libs/xml/tests/ra8_rabook_xml_shim_test.zig",
+        .root_source_file = "../libs/ra8_xml/tests/ra8_rabook_xml_shim_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -88,13 +86,13 @@ const common_suites = [_]SuiteSpec{
         \\#include "xml.h"
         \\
         ,
-        .extra_include_dirs = &.{ "../apps/shared_libs/rabook_compile/src", "../apps/shared_libs/xml/tests/inc" },
+        .extra_include_dirs = &.{ "../apps/shared_libs/rabook_compile/src", "../libs/ra8_xml/tests/inc" },
         .also_xml_cpp = true,
     },
     .{
         .name = "test_ra8_rabook_xml_shim_limits",
         .suite_name = "app_xml",
-        .root_source_file = "../apps/shared_libs/xml/tests/ra8_rabook_xml_shim_limits_test.zig",
+        .root_source_file = "../libs/ra8_xml/tests/ra8_rabook_xml_shim_limits_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -108,7 +106,7 @@ const common_suites = [_]SuiteSpec{
         \\#include "xml.h"
         \\
         ,
-        .extra_include_dirs = &.{ "../apps/shared_libs/rabook_compile/src", "../apps/shared_libs/xml/tests/inc" },
+        .extra_include_dirs = &.{ "../apps/shared_libs/rabook_compile/src", "../libs/ra8_xml/tests/inc" },
         .also_xml_cpp = true,
     },
     // ---- zoom ----

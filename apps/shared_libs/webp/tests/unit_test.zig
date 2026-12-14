@@ -7,7 +7,7 @@
 
 const std = @import("std");
 const testing = std.testing;
-const webp = @import("zig_webp");
+const webp = @import("webp");
 
 test "ScratchArena alignment, rewind, high_water, and exhaustion" {
     var backing: [128]u8 align(16) = undefined;

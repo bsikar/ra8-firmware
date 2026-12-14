@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 
 const std = @import("std");
-const imgdec = @import("ra8_zig_imgdec");
+const imgdec = @import("codec");
 const ScratchArena = imgdec.ScratchArena;
 
 fn writeU16LE(buf: []u8, off: usize, v: u16) void {

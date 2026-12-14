@@ -82,7 +82,7 @@ set(RA8_UNIT_TEST_COMMON_INCLUDE_DIRS
     ${FW_ROOT}/apps/shared_libs/webp/inc
     ${FW_ROOT}/libs/ra8_imgdec/inc
     ${FW_ROOT}/libs/ra8_net_policy/inc
-    ${FW_ROOT}/libs/ra8_xml/inc
+    ${FW_ROOT}/apps/shared_libs/xml/inc
     ${FW_ROOT}/libs/if/inc
     ${FW_ROOT}/libs/ra8_touch_cal/inc
     ${FW_ROOT}/libs/ra8_epd_cal/inc
@@ -94,7 +94,7 @@ set(RA8_UNIT_TEST_COMMON_INCLUDE_DIRS
     ${FW_ROOT}/libs/ra8_ov5640/inc
     ${FW_ROOT}/libs/ra8_tz_secure_boot/inc
     ${FW_ROOT}/apps/shared_libs/zig_deflate/inc
-    ${FW_ROOT}/libs/ra8_zig_imgdec/inc ${FW_ROOT}/libs/ra8_zig_ttf/inc
+    ${FW_ROOT}/libs/ra8_imgdec/inc ${FW_ROOT}/libs/ra8_zig_ttf/inc
     ${FW_ROOT}/libs/ra8_secure_app/inc
     ${FW_ROOT}/libs/ra8_core/src
     ${FW_ROOT}/libs/ra8_hal/src
@@ -407,7 +407,7 @@ endif()
 # operands are only reachable through priv_xml_doctype(), declared in the
 # module's xml_internal.h (see CLAUDE.md "Test access to internal
 # symbols"). Expose that src/ directory to the XML reader test alone.
-ra8_test_add_include_dirs(test_xml ${FW_ROOT}/apps/shared_libs/xml/src)
+ra8_test_add_include_dirs(test_xml ${FW_ROOT}/libs/ra8_xml/src)
 
 ra8_add_zig_library(
   NAME

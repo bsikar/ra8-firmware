@@ -27,7 +27,7 @@
         .epub = .{ .path = "../../apps/shared_libs/epub" },
         .reflow = .{ .path = "../../apps/shared_libs/reflow" },
         .book = .{ .path = "../../apps/shared_libs/book" },
-        .xml = .{ .path = "../../apps/shared_libs/xml" },
+        .ra8_xml = .{ .path = "../../libs/ra8_xml" },
         .ra8_fonts = .{ .path = "../../libs/ra8_fonts" },
         .font_to_c = .{ .path = "../../tools/font_to_c" },
         .ra8_zig_build = .{ .path = "../../tools/zig_build" },
