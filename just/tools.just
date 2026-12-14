@@ -12,7 +12,7 @@ default:
     @echo "  just tools::build                           Build all host developer tools"
     @echo "  just tools::build_one <tool>                Build one compiled host tool"
     @echo "  just tools::clean                           Remove all tool build artifacts"
-    @echo "  just tools::viewer                          Build native macOS rabook_viewer GUI"
+    @echo "  just tools::viewer                          Build headless rabook_viewer tool"
     @echo "  just tools::view <path>                     Open a .rabook file in the viewer"
     @echo "  just tools::mcp                             Run Model Context Protocol server selftest"
     @echo "  just tools::mcp_server                      Start the Model Context Protocol server"
@@ -43,7 +43,7 @@ build tool="all":
 build_one tool:
     bash scripts/builders/build_host_tools.sh build "{{ tool }}"
 
-# Build the native macOS/POSIX document viewer
+# Build the headless POSIX document viewer
 viewer:
     bash scripts/builders/build_host_tools.sh build rabook_viewer
 

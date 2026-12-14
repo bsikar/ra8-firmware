@@ -14,8 +14,8 @@
 //! The WebP decode stack rides the shared recipe cmake/ra8_webp_vendor.cmake
 //! carries; the reader's image path calls it from reflow_image.c.
 //!
-//! The Cocoa window backend is macOS-only; off Apple the build compiles the
-//! headless stub (src/ra8_viewer_view_stub.zig), matching the C-era split.
+//! The legacy Cocoa window backend (ra8_viewer_view.m) is retired (RA8FW-1584);
+//! all host targets compile the pure-Zig headless view stub.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
@@ -295,10 +295,9 @@ pub fn build(b: *std.Build) void {
     const obj_ppm = addZigObject(b, "ra8_viewer_ppm", "src/ra8_viewer_ppm.zig", host_t.mod, target, optimize);
     const obj_main = addZigObject(b, "ra8_viewer_main", "src/main.zig", host_t.mod, target, optimize);
 
-    // ---- rabook_viewer: Zig core + window backend (ra8_posix linked via linkZigLibs) ----
-    // Off Apple the headless stub supplies the identical C ABI and reports
-    // "no window" so main.zig takes its existing headless branch; exactly one
-    // of the two backends is ever compiled.
+    // ---- rabook_viewer: Zig core + headless view stub (ra8_posix linked via linkZigLibs) ----
+    // The headless stub supplies the C view ABI and reports "no window" so
+    // main.zig runs headlessly on every host OS (RA8FW-1584).
     const exe_mod = b.createModule(.{
         .target = target,
         .optimize = optimize,
@@ -317,12 +316,7 @@ pub fn build(b: *std.Build) void {
     exe_mod.addObject(obj_jof);
     exe_mod.addObject(obj_reflow);
     exe_mod.addObject(obj_ppm);
-    if (target.result.os.tag.isDarwin()) {
-        exe_mod.addCSourceFile(.{ .file = b.path("src/ra8_viewer_view.m"), .flags = &.{ "-fobjc-arc", "-DRA8_OFF_TARGET" } });
-        exe_mod.linkFramework("Cocoa", .{});
-    } else {
-        exe_mod.addObject(obj_view_stub);
-    }
+    exe_mod.addObject(obj_view_stub);
     const exe = b.addExecutable(.{ .name = "rabook_viewer", .root_module = exe_mod });
     b.installArtifact(exe);
 

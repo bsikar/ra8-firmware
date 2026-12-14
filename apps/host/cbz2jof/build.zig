@@ -105,12 +105,30 @@ pub fn build(b: *std.Build) void {
     });
     b.installArtifact(worker);
 
-    b.step(
-        "verify-host-artifact",
-        "Check the emitted jof-worker architecture, deployment target, and system linkage",
-    ).dependOn(ra8_build.addVerifyHostArtifactStep(b, worker));
+    const cli_mod = b.createModule(.{
+        .root_source_file = b.path("src/cbz2jof_main.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    const cli = b.addExecutable(.{
+        .name = "cbz2jof",
+        .root_module = cli_mod,
+    });
+    b.installArtifact(cli);
 
-    const test_step = b.step("test", "Run cbz2jof worker and Go test suites");
+    const verify_step = b.step(
+        "verify-host-artifact",
+        "Check the emitted jof-worker and cbz2jof architecture, deployment target, and system linkage",
+    );
+    verify_step.dependOn(ra8_build.addVerifyHostArtifactStep(b, worker));
+    verify_step.dependOn(ra8_build.addVerifyHostArtifactStep(b, cli));
+
+    const run_cli = b.addRunArtifact(cli);
+    run_cli.step.dependOn(b.getInstallStep());
+    run_cli.addPassthruArgs();
+    b.step("run", "Run the cbz2jof CLI").dependOn(&run_cli.step);
+
+    const test_step = b.step("test", "Run cbz2jof worker and CLI test suites");
 
     const jw_mod = b.createModule(.{
         .root_source_file = b.path("src/jof_worker.zig"),
@@ -136,53 +154,23 @@ pub fn build(b: *std.Build) void {
     ra8_build.configureHostTestRun(b, test_step, worker, worker_usage);
     test_step.dependOn(&worker_usage.step);
 
-    const go_exe = b.findProgram(.{ .names = &.{"go"} });
-    if (go_exe) |go| {
-        const go_build = b.addSystemCommand(&.{ go, "build", "-trimpath", "-o" });
-        const cbz2jof_bin = go_build.addOutputFileArg("cbz2jof");
-        go_build.addArg("./cmd/cbz2jof");
-        go_build.setCwd(b.path("go"));
-        go_build.addFileInput(b.path("go/go.mod"));
-        go_build.addFileInput(b.path("go/cbz2jof.go"));
-        go_build.addFileInput(b.path("go/cmd/cbz2jof/main.go"));
+    const cbz2jof_mod = b.createModule(.{
+        .root_source_file = b.path("src/cbz2jof.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    const test_options = b.addOptions();
+    test_options.addOptionPath("worker_exe", worker.getEmittedBin());
 
-        const install_cli = b.addInstallBinFile(cbz2jof_bin, "cbz2jof");
-        b.getInstallStep().dependOn(&install_cli.step);
-
-        const run_cli = b.addSystemCommand(&.{
-            "sh",
-            "-c",
-            "worker=\"$(cd \"$(dirname \"$1\")\" && pwd)/$(basename \"$1\")\"; cli=\"$2\"; shift 2; CBZ2JOF_WORKER=\"$worker\" exec \"$cli\" \"$@\"",
-            "_",
-        });
-        run_cli.setName("run cbz2jof");
-        run_cli.addArtifactArg(worker);
-        run_cli.addFileArg(cbz2jof_bin);
-        run_cli.addPassthruArgs();
-        run_cli.step.dependOn(&install_cli.step);
-        b.step("run", "Run the cbz2jof CLI").dependOn(&run_cli.step);
-
-        const go_unit = b.addSystemCommand(&.{ go, "test", "./..." });
-        go_unit.setName("cbz2jof go unit tests");
-        go_unit.setCwd(b.path("go"));
-        go_unit.has_side_effects = true;
-        test_step.dependOn(&go_unit.step);
-
-        const go_realworker = b.addSystemCommand(&.{
-            "sh",
-            "-c",
-            "worker=\"$(cd \"$(dirname \"$1\")\" && pwd)/$(basename \"$1\")\"; shift; CBZ2JOF_WORKER=\"$worker\" exec \"$@\"",
-            "_",
-        });
-        go_realworker.setName("cbz2jof go realworker tests");
-        go_realworker.addArtifactArg(worker);
-        go_realworker.addArgs(&.{ go, "test", "-tags", "realworker", "./tests/" });
-        go_realworker.setCwd(b.path("go"));
-        go_realworker.has_side_effects = true;
-        test_step.dependOn(&go_realworker.step);
-    } else {
-        const run_worker = b.addRunArtifact(worker);
-        run_worker.addPassthruArgs();
-        b.step("run", "Run the jof-worker binary").dependOn(&run_worker.step);
-    }
+    const cbz2jof_test_mod = b.createModule(.{
+        .root_source_file = b.path("tests/cbz2jof_test.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    cbz2jof_test_mod.addImport("cbz2jof", cbz2jof_mod);
+    cbz2jof_test_mod.addOptions("tool_options", test_options);
+    const cbz2jof_test = b.addTest(.{ .root_module = cbz2jof_test_mod });
+    const run_cbz2jof_test = b.addRunArtifact(cbz2jof_test);
+    ra8_build.configureHostTestRun(b, test_step, cbz2jof_test, run_cbz2jof_test);
+    test_step.dependOn(&run_cbz2jof_test.step);
 }

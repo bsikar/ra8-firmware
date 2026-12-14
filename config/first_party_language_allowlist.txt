@@ -8,11 +8,6 @@ apps/board/stand_alone/ereader/inc/er_render_accel.h
 apps/board/stand_alone/ereader/src/main.c
 apps/host/alphabet_soup/inc/alphabet_soup.h
 apps/host/alphabet_soup/src/alphabet_soup_cli_internal.h
-apps/host/cbz2jof/go/cbz2jof.go
-apps/host/cbz2jof/go/cmd/cbz2jof/main.go
-apps/host/cbz2jof/go/tests/main_test.go
-apps/host/cbz2jof/go/tests/real_worker_test.go
-apps/host/cbz2jof/inc/jof_worker.h
 apps/host/firmware_pipeline/inc/firmware_pipeline.h
 apps/host/firmware_pipeline/src/firmware_pipeline_cli_internal.h
 apps/host/firmware_pipeline/src/firmware_pipeline_io_internal.h
@@ -906,7 +901,6 @@ tools/rabook_viewer/inc/ra8_viewer_output_internal.h
 tools/rabook_viewer/inc/ra8_viewer_reader.h
 tools/rabook_viewer/inc/ra8_viewer_reader_internal.h
 tools/rabook_viewer/inc/ra8_viewer_view.h
-tools/rabook_viewer/src/ra8_viewer_view.m
 tools/reader_vmem/inc/reader_vmem_internal.h
 tools/vela/generated/ra8_npu_model_addk_fake.h
 tools/vela/generated/ra8_npu_model_conv_int8_vela.h
