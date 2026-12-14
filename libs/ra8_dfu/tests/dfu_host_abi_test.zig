@@ -7,6 +7,10 @@
 
 const std = @import("std");
 const c = @import("c");
+const dfu_host = @import("ra8_dfu_host");
+
+extern fn ra8_dfu_host_run(host_speed: c.ra8_usb_speed_t, image: ?[*]const u8, image_len: u32, out_result: ?*dfu_host.Result) callconv(.c) u16;
+extern fn ra8_dfu_host_program(host_speed: c.ra8_usb_speed_t, image: ?[*]const u8, image_len: u32, out_result: ?*dfu_host.Result) callconv(.c) u16;
 
 const test_block_bytes: usize = 64;
 const test_img_fill: u8 = 0xA5;
@@ -106,11 +110,11 @@ export fn ra8_scb_set_vtor(_: usize) callconv(.c) void {}
 test "dfu_host_run preserves named and unknown init error codes across C ABI" {
     var img: [test_block_bytes]u8 = @splat(0);
     img[0] = test_img_fill;
-    var res: c.ra8_dfu_host_result_t = .{};
+    var res = std.mem.zeroes(dfu_host.Result);
 
     resetMock();
     s_mock.init_err = c.k_ra8_err_hw_init_failed;
-    var err = c.ra8_dfu_host_run(c.k_ra8_usb_speed_hs, &img, img.len, &res);
+    var err = ra8_dfu_host_run(c.k_ra8_usb_speed_hs, &img, img.len, &res);
     try std.testing.expectEqual(c.k_ra8_err_hw_init_failed, err);
     try std.testing.expectEqual(c.k_ra8_err_hw_init_failed, res.last_err);
     try std.testing.expectEqual(@as(u32, 1), s_mock.init_calls);
@@ -118,7 +122,7 @@ test "dfu_host_run preserves named and unknown init error codes across C ABI" {
 
     resetMock();
     s_mock.init_err = test_err_unknown;
-    err = c.ra8_dfu_host_run(c.k_ra8_usb_speed_fs, &img, img.len, &res);
+    err = ra8_dfu_host_run(c.k_ra8_usb_speed_fs, &img, img.len, &res);
     try std.testing.expectEqual(test_err_unknown, @as(u16, @intCast(err)));
     try std.testing.expectEqual(test_err_unknown, @as(u16, @intCast(res.last_err)));
 }
@@ -126,18 +130,18 @@ test "dfu_host_run preserves named and unknown init error codes across C ABI" {
 test "dfu_host_program preserves named and unknown xfer error codes and deinits" {
     var img: [test_block_bytes]u8 = @splat(0);
     img[0] = test_img_fill;
-    var res: c.ra8_dfu_host_result_t = .{};
+    var res = std.mem.zeroes(dfu_host.Result);
 
     resetMock();
     s_mock.xfer_err = c.k_ra8_err_busy;
-    var err = c.ra8_dfu_host_program(c.k_ra8_usb_speed_hs, &img, img.len, &res);
+    var err = ra8_dfu_host_program(c.k_ra8_usb_speed_hs, &img, img.len, &res);
     try std.testing.expectEqual(c.k_ra8_err_busy, err);
     try std.testing.expectEqual(c.k_ra8_err_busy, res.last_err);
     try std.testing.expectEqual(@as(u32, 1), s_mock.deinit_calls);
 
     resetMock();
     s_mock.xfer_err = test_err_custom;
-    err = c.ra8_dfu_host_program(c.k_ra8_usb_speed_hs, &img, img.len, &res);
+    err = ra8_dfu_host_program(c.k_ra8_usb_speed_hs, &img, img.len, &res);
     try std.testing.expectEqual(test_err_custom, @as(u16, @intCast(err)));
     try std.testing.expectEqual(test_err_custom, @as(u16, @intCast(res.last_err)));
     try std.testing.expectEqual(@as(u32, 1), s_mock.deinit_calls);

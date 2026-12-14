@@ -10,6 +10,8 @@
 //! `test_ra8_dfu_program.c`) link this root instead: the boot, launch and
 //! program exports, whose only externs the host HAL already provides.
 
+pub const program = @import("program_abi");
+
 comptime {
     _ = @import("dfu_boot_abi");
     _ = @import("launch_abi");

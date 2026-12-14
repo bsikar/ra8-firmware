@@ -13,6 +13,7 @@ pub const console = @import("internal/console.zig");
 pub const identity = @import("internal/identity.zig");
 pub const pins = @import("internal/pins.zig");
 pub const vocab = @import("internal/vocab.zig");
+pub const workloads = @import("internal/workloads.zig");
 
 comptime {
     _ = abi;

@@ -15,8 +15,8 @@
 
 const std = @import("std");
 const implementation = @import("internal/root.zig");
-const appimg = @import("internal/appimg.zig");
-const appimg_verify = @import("internal/appimg_verify.zig");
+pub const appimg = @import("internal/appimg.zig");
+pub const appimg_verify = @import("internal/appimg_verify.zig");
 
 /// Lifecycle state of one app (`ra8_app_state_t`).
 pub const AppState = implementation.AppState;

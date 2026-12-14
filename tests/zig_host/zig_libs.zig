@@ -127,6 +127,12 @@ pub const ZigArchives = struct {
     ra8_wifi: *std.Build.Step.Compile,
     ra8_nimble_c6link: *std.Build.Step.Compile,
     ra8_zig_ble_dep: *std.Build.Dependency,
+    ra8_app: *std.Build.Step.Compile,
+    ra8_devcfg: *std.Build.Step.Compile,
+    ra8_rot: *std.Build.Step.Compile,
+    ra8_dfu_boot: *std.Build.Step.Compile,
+    ra8_update_bundle: *std.Build.Module,
+    ra8_update_pipeline: *std.Build.Module,
     c6link_soup: *std.Build.Step.Compile,
     ra8_reflow_v2: *std.Build.Step.Compile,
     ra8_core_mod: *std.Build.Module,
@@ -187,6 +193,10 @@ pub const ZigArchives = struct {
             .target = target,
             .optimize = optimize,
         });
+        const ra8_update_dep = b.dependency("ra8_update", .{
+            .target = target,
+            .optimize = optimize,
+        });
         const ra8_posix_test_dep = b.dependency("ra8_posix", .{
             .target = target,
             .optimize = optimize,
@@ -209,6 +219,12 @@ pub const ZigArchives = struct {
             .ra8_wifi = deps.get("ra8_wifi").?.artifact("ra8_wifi"),
             .ra8_nimble_c6link = deps.get("ra8_zig_ble").?.artifact("ra8_nimble_c6link"),
             .ra8_zig_ble_dep = deps.get("ra8_zig_ble").?,
+            .ra8_app = deps.get("ra8_app").?.artifact("ra8_app"),
+            .ra8_devcfg = deps.get("ra8_devcfg").?.artifact("ra8_devcfg"),
+            .ra8_rot = deps.get("ra8_rot").?.artifact("ra8_rot"),
+            .ra8_dfu_boot = deps.get("ra8_dfu").?.artifact("ra8_dfu_boot"),
+            .ra8_update_bundle = ra8_update_dep.module("bundle"),
+            .ra8_update_pipeline = ra8_update_dep.module("pipeline"),
             .c6link_soup = c6link_soup,
             .ra8_reflow_v2 = deps.get("reflow").?.artifact("ra8_reflow_v2"),
             .ra8_core_mod = deps.get("ra8_core").?.module("ra8_core"),

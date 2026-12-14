@@ -20,6 +20,7 @@ const std = @import("std");
 const implementation = @import("internal/root.zig");
 
 /// Decoded per-unit payload (`ra8_devcfg_body_t`).
+pub const constants = implementation;
 pub const Body = implementation.Body;
 /// Decoded record: body plus header discriminators (`ra8_devcfg_record_t`).
 pub const Record = implementation.Record;
@@ -444,6 +445,8 @@ pub export fn ra8_devcfg_set_challenge_for_test(nonce: ?[*]const u8) callconv(.c
         @memset(&s_challenge_nonce, 0);
     }
 }
+
+pub const ra8_devcfg_default_store = @import("store_extra_mram.zig").ra8_devcfg_default_store;
 
 comptime {
     // The production extra-MRAM binding keeps its own file, as its own

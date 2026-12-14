@@ -699,7 +699,6 @@ pub const specs = [_]mocks_tests.MockTestSpec{
         \\#include <stdint.h>
         \\#include <stdbool.h>
         \\#include "ra8_app.h"
-        \\#include "ra8_appimg.h"
         \\#include "ra8_box.h"
         \\#include "ra8_err.h"
         \\#include "ra8_gfx.h"

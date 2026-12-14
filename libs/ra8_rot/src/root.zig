@@ -12,6 +12,8 @@
 //! already link `ra8_psa_crypto` and the RSIP HAL. Apps that do not opt in
 //! link nothing new.
 
+pub const antirollback = @import("antirollback_abi");
+
 comptime {
     _ = @import("rot_abi");
     _ = @import("antirollback_abi");
