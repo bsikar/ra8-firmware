@@ -41,9 +41,9 @@ const k_xml_event_start = xml.k_xml_event_start;
 const k_xml_event_end = xml.k_xml_event_end;
 const k_xml_event_text = xml.k_xml_event_text;
 
-const xml_validate = xml.xml_validate;
-const xml_reader_next = xml.xml_reader_next;
-const xml_span_local_equal = xml.xml_span_local_equal;
+const xml_validate = xml.abi.xml_validate;
+const xml_reader_next = xml.abi.xml_reader_next;
+const xml_span_local_equal = xml.abi.xml_span_local_equal;
 
 // ---- the epub book and workspace (epub.h, exact C layout) ------------------
 const epub_xml_workspace_t = extern struct {

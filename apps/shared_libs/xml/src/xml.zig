@@ -1401,3 +1401,50 @@ pub fn xml_validate(source: [*c]const u8, source_len: usize, workspace: [*c]xml_
     }
     return err;
 }
+
+/// C-ABI link-time extern declarations for consumers linked against `xml_reader`
+/// (`libxml_reader.a`) so separate static archives share one compiled XML parser.
+pub const abi = struct {
+    pub extern fn priv_xml_span_valid(source_len: usize, span: xml_span_t) callconv(.c) bool;
+    pub extern fn xml_decode(
+        source: [*c]const u8,
+        source_len: usize,
+        span: xml_span_t,
+        destination: [*c]u8,
+        capacity: usize,
+        out_length: [*c]usize,
+    ) callconv(.c) ra8_err_t;
+    pub extern fn xml_decode_prefix(
+        source: [*c]const u8,
+        source_len: usize,
+        span: xml_span_t,
+        destination: [*c]u8,
+        capacity: usize,
+        out_length: [*c]usize,
+    ) callconv(.c) ra8_err_t;
+    pub extern fn xml_decoded_size(source: [*c]const u8, source_len: usize, span: xml_span_t, out_length: [*c]usize) callconv(.c) ra8_err_t;
+    pub extern fn xml_span_equal(source: [*c]const u8, source_len: usize, span: xml_span_t, literal: [*c]const u8) callconv(.c) bool;
+    pub extern fn xml_span_local_equal(source: [*c]const u8, source_len: usize, span: xml_span_t, literal: [*c]const u8) callconv(.c) bool;
+    pub extern fn xml_decoded_equal(source: [*c]const u8, source_len: usize, left: xml_span_t, right: xml_span_t) callconv(.c) bool;
+    pub extern fn priv_xml_raw(source: [*c]const u8, start: usize, end: usize) callconv(.c) ra8_err_t;
+    pub extern fn priv_xml_qname(source: [*c]const u8, end: usize, start: usize, out_end: [*c]usize) callconv(.c) ra8_err_t;
+    pub extern fn xml_attr_begin(event: [*c]const xml_event_t, cursor: [*c]xml_attr_cursor_t) callconv(.c) void;
+    pub extern fn xml_attr_next(
+        source: [*c]const u8,
+        source_len: usize,
+        event: [*c]const xml_event_t,
+        cursor: [*c]xml_attr_cursor_t,
+        out_attribute: [*c]xml_attribute_t,
+        out_has_value: [*c]bool,
+    ) callconv(.c) ra8_err_t;
+    pub extern fn xml_reader_init(
+        reader: [*c]xml_reader_t,
+        source: [*c]const u8,
+        source_len: usize,
+        workspace: [*c]xml_workspace_t,
+    ) callconv(.c) ra8_err_t;
+    pub extern fn xml_reader_next(reader: [*c]xml_reader_t, out_event: [*c]xml_event_t) callconv(.c) ra8_err_t;
+    pub extern fn xml_validate(source: [*c]const u8, source_len: usize, workspace: [*c]xml_workspace_t) callconv(.c) ra8_err_t;
+    pub extern fn priv_xml_bytes_equal(source: [*c]const u8, offset: usize, literal: [*c]const u8, length: usize) callconv(.c) bool;
+    pub extern fn priv_xml_doctype(reader: [*c]xml_reader_t) callconv(.c) ra8_err_t;
+};

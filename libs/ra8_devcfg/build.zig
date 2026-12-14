@@ -36,7 +36,7 @@ pub fn build(b: *std.Build) void {
     build_options.addOption(bool, "off_target", off_target);
 
     const library_module = b.createModule(.{
-        .imports = &.{ .{ .name = "ra8_core", .module = core_mod } },
+        .imports = &.{ .{ .name = "ra8_core", .module = core_mod }, .{ .name = "ra8_hal", .module = hal_mod } },
         .root_source_file = b.path("src/ra8_devcfg_abi.zig"),
         .target = target,
         .optimize = optimize,
@@ -60,7 +60,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     const abi_module = b.createModule(.{
-        .imports = &.{ .{ .name = "ra8_core", .module = core_mod } },
+        .imports = &.{ .{ .name = "ra8_core", .module = core_mod }, .{ .name = "ra8_hal", .module = hal_mod } },
         .root_source_file = b.path("src/ra8_devcfg_abi.zig"),
         .target = target,
         .optimize = optimize,

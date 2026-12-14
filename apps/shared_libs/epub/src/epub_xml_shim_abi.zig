@@ -59,16 +59,16 @@ pub const k_xml_event_start = xml.k_xml_event_start;
 const k_xml_event_end = xml.k_xml_event_end;
 const k_xml_event_text = xml.k_xml_event_text;
 
-const xml_validate = xml.xml_validate;
-const xml_reader_init = xml.xml_reader_init;
-pub const xml_reader_next = xml.xml_reader_next;
-const xml_decode = xml.xml_decode;
-const xml_decode_prefix = xml.xml_decode_prefix;
-const xml_span_equal = xml.xml_span_equal;
-pub const xml_span_local_equal = xml.xml_span_local_equal;
-const xml_decoded_equal = xml.xml_decoded_equal;
-const xml_attr_begin = xml.xml_attr_begin;
-const xml_attr_next = xml.xml_attr_next;
+const xml_validate = xml.abi.xml_validate;
+const xml_reader_init = xml.abi.xml_reader_init;
+pub const xml_reader_next = xml.abi.xml_reader_next;
+const xml_decode = xml.abi.xml_decode;
+const xml_decode_prefix = xml.abi.xml_decode_prefix;
+const xml_span_equal = xml.abi.xml_span_equal;
+pub const xml_span_local_equal = xml.abi.xml_span_local_equal;
+const xml_decoded_equal = xml.abi.xml_decoded_equal;
+const xml_attr_begin = xml.abi.xml_attr_begin;
+const xml_attr_next = xml.abi.xml_attr_next;
 
 // ---- the epub book and workspace (epub.h, exact C layout) ------------------
 pub const epub_xml_workspace_t = extern struct {

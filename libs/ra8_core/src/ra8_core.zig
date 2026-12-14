@@ -23,27 +23,27 @@ pub const log = struct {
     extern fn ra8_log_emit_debug(tag: [*:0]const u8, message: [*:0]const u8) callconv(.c) void;
     extern fn ra8_log_set_byte_sink(sink: ?ByteSinkFn, ctx: ?*anyopaque) callconv(.c) void;
 
-    pub fn emitError(tag: [*:0]const u8, message: [*:0]const u8) void {
+    pub inline fn emitError(tag: [*:0]const u8, message: [*:0]const u8) void {
         ra8_log_emit_error(tag, message);
     }
 
-    pub fn emitWarn(tag: [*:0]const u8, message: [*:0]const u8) void {
+    pub inline fn emitWarn(tag: [*:0]const u8, message: [*:0]const u8) void {
         ra8_log_emit_warn(tag, message);
     }
 
-    pub fn emitInfo(tag: [*:0]const u8, message: [*:0]const u8) void {
+    pub inline fn emitInfo(tag: [*:0]const u8, message: [*:0]const u8) void {
         ra8_log_emit_info(tag, message);
     }
 
-    pub fn emitErrorVal(tag: [*:0]const u8, message: [*:0]const u8, value: u32) void {
+    pub inline fn emitErrorVal(tag: [*:0]const u8, message: [*:0]const u8, value: u32) void {
         ra8_log_emit_error_val(tag, message, value);
     }
 
-    pub fn emitDebug(tag: [*:0]const u8, message: [*:0]const u8) void {
+    pub inline fn emitDebug(tag: [*:0]const u8, message: [*:0]const u8) void {
         ra8_log_emit_debug(tag, message);
     }
 
-    pub fn setByteSink(sink: ?ByteSinkFn, ctx: ?*anyopaque) void {
+    pub inline fn setByteSink(sink: ?ByteSinkFn, ctx: ?*anyopaque) void {
         ra8_log_set_byte_sink(sink, ctx);
     }
 };
@@ -55,19 +55,19 @@ pub const pin_validator = struct {
     extern fn ra8_pin_validator_is_claimed(pin: u16) callconv(.c) bool;
     extern fn ra8_pin_validator_reset() callconv(.c) void;
 
-    pub fn claim(pin: u16, owner: ?*const anyopaque) ra8_err_t {
+    pub inline fn claim(pin: u16, owner: ?*const anyopaque) ra8_err_t {
         return @intCast(ra8_pin_validator_claim(pin, owner));
     }
 
-    pub fn release(pin: u16) ra8_err_t {
+    pub inline fn release(pin: u16) ra8_err_t {
         return @intCast(ra8_pin_validator_release(pin));
     }
 
-    pub fn isClaimed(pin: u16) bool {
+    pub inline fn isClaimed(pin: u16) bool {
         return ra8_pin_validator_is_claimed(pin);
     }
 
-    pub fn reset() void {
+    pub inline fn reset() void {
         ra8_pin_validator_reset();
     }
 };
@@ -76,7 +76,7 @@ pub const pin_validator = struct {
 pub const boot = struct {
     extern fn ra8_boot_zero_sdram_bss() callconv(.c) ra8_err_t;
 
-    pub fn zeroSdramBss() ra8_err_t {
+    pub inline fn zeroSdramBss() ra8_err_t {
         return ra8_boot_zero_sdram_bss();
     }
 };
@@ -86,12 +86,12 @@ pub const time = struct {
     extern fn ra8_time_ms() callconv(.c) u32;
     extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
 
-    pub fn init(cpuclk_hz: u32) ra8_err_t { return ra8_time_init(cpuclk_hz); }
-    pub fn ms() u32 { return ra8_time_ms(); }
-    pub fn delayMs(duration_ms: u32) void { ra8_delay_ms(duration_ms); }
+    pub inline fn init(cpuclk_hz: u32) ra8_err_t { return ra8_time_init(cpuclk_hz); }
+    pub inline fn ms() u32 { return ra8_time_ms(); }
+    pub inline fn delayMs(duration_ms: u32) void { ra8_delay_ms(duration_ms); }
 };
 
 pub const secure_abi = struct {
     extern fn ra8_secure_memzero(ptr: ?*anyopaque, len: usize) callconv(.c) void;
-    pub fn memzero(ptr: ?*anyopaque, len: usize) void { ra8_secure_memzero(ptr, len); }
+    pub inline fn memzero(ptr: ?*anyopaque, len: usize) void { ra8_secure_memzero(ptr, len); }
 };

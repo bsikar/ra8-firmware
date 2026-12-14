@@ -41,46 +41,19 @@ pub const TilePrefetchReq = ra8_mem.tile_cache.PrefetchReq;
 
 pub const RealSeams = struct {
     pub fn tileCacheGet(tc: ?*TileCache, key: ?*const TileKey, out_tile: ?*Tile) Err {
-        const cache: *ra8_mem.Tiles = @ptrCast(@alignCast(tc orelse return .null_ptr));
-        const k = key orelse return .null_ptr;
-        const out = out_tile orelse return .null_ptr;
-        switch (ra8_mem.Tiles.get(cache, k)) {
-            .tile => |t| {
-                out.* = t;
-                return .ok;
-            },
-            .failed => |e| return @enumFromInt(e.code()),
-        }
+        return @enumFromInt(ra8_mem.abi.ra8_tile_cache_get(tc, key, out_tile));
     }
 
     pub fn tileCachePut(tc: ?*TileCache, pixels: ?[*]const u8) Err {
-        const cache: *ra8_mem.Tiles = @ptrCast(@alignCast(tc orelse return .null_ptr));
-        const px = pixels orelse return .null_ptr;
-        return @enumFromInt(ra8_mem.Tiles.put(cache, px).code());
+        return @enumFromInt(ra8_mem.abi.ra8_tile_cache_put(tc, pixels));
     }
 
     pub fn tileCachePrefetchPan(tc: ?*TileCache, req: ?*const TilePrefetchReq, out_warmed: ?*u16) Err {
-        const cache: *ra8_mem.Tiles = @ptrCast(@alignCast(tc orelse return .null_ptr));
-        const r = req orelse return .null_ptr;
-        switch (ra8_mem.Tiles.prefetchPan(cache, r)) {
-            .warmed => |n| {
-                if (out_warmed) |ow| ow.* = n;
-                return .ok;
-            },
-            .failed => |e| return @enumFromInt(e.code()),
-        }
+        return @enumFromInt(ra8_mem.abi.ra8_tile_cache_prefetch_pan(tc, req, out_warmed));
     }
 
     pub fn tileRectOfPixels(px: u32, py: u32, pw: u32, ph: u32, tile_w: u16, tile_h: u16, tile_cols: u16, tile_rows: u16, out: ?*TileRect) Err {
-        const o = out orelse return .null_ptr;
-        const res = ra8_mem.tile_cache.geometry.rectOfPixels(px, py, pw, ph, .{
-            .tile_w = tile_w,
-            .tile_h = tile_h,
-            .cols = tile_cols,
-            .rows = tile_rows,
-        }) orelse return .invalid_arg;
-        o.* = res;
-        return .ok;
+        return @enumFromInt(ra8_mem.abi.ra8_tile_rect_of_pixels(px, py, pw, ph, tile_w, tile_h, tile_cols, tile_rows, out));
     }
 };
 

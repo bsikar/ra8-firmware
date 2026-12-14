@@ -84,10 +84,13 @@ pub fn vsourceLoader(
 }
 
 pub const abi = struct {
+    pub extern fn ra8_arena_carve(handle: ?*arena.Arena, bytes: u32, alignment: u32, out_ptr: ?*?*anyopaque) callconv(.c) u16;
+    pub extern fn ra8_arena_remaining(handle: ?*const arena.Arena, out_remaining: ?*u32) callconv(.c) u16;
     pub extern fn ra8_tile_cache_init(tc: ?*anyopaque, cfg: ?*const tile_cache.Cfg) callconv(.c) u16;
     pub extern fn ra8_tile_cache_get(tc: ?*anyopaque, key: ?*const tile_cache.Key, out_tile: ?*tile_cache.Tile) callconv(.c) u16;
     pub extern fn ra8_tile_cache_put(tc: ?*anyopaque, pixels: ?[*]const u8) callconv(.c) u16;
     pub extern fn ra8_tile_cache_prefetch_pan(tc: ?*anyopaque, req: ?*const tile_cache.PrefetchReq, out_warmed: ?*u16) callconv(.c) u16;
+    pub extern fn ra8_tile_rect_of_pixels(px: u32, py: u32, pw: u32, ph: u32, tile_w: u16, tile_h: u16, tile_cols: u16, tile_rows: u16, out: ?*tile_cache.Rect) callconv(.c) u16;
 
     pub extern fn ra8_vmem_init(vm: ?*anyopaque, cfg: ?*const anyopaque) callconv(.c) u16;
     pub extern fn ra8_vmem_stream_init(st: ?*anyopaque, vm: ?*anyopaque, object_id: u32, size: u64) callconv(.c) u16;
