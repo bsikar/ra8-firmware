@@ -5,47 +5,39 @@
 //! vtable to `ra8_hal` SCI_B UART functions.
 
 const adapter = @import("uart_adapter");
+const fw_uart = @import("fw_if_api").uart;
+const hal = @import("ra8_hal").abi;
 
 pub const Config = adapter.Config;
 pub const HalConfig = adapter.HalConfig;
 
-pub const Iface = extern struct {
-    configure: *const fn (ctx: ?*anyopaque, uart: u8, cfg: Config) callconv(.c) u16,
-    write: *const fn (ctx: ?*anyopaque, uart: u8, bytes: ?[*]const u8, len: usize) callconv(.c) u16,
-    read: *const fn (ctx: ?*anyopaque, uart: u8, out: ?[*]u8, len: usize, out_count: ?*usize) callconv(.c) u16,
-};
+pub const Iface = fw_uart.Iface;
 
-pub const Uart = opaque {};
+pub const Uart = fw_uart.Uart;
 
-extern fn ra8_cgc_get_clock_hz(id: u8, out_hz: ?*u32) callconv(.c) u16;
-extern fn ra8_sci_init(channel: u8, cfg: *const HalConfig) callconv(.c) u16;
-extern fn ra8_sci_deinit(channel: u8) callconv(.c) u16;
-extern fn ra8_sci_write_polling(channel: u8, data: ?[*]const u8, len: u32) callconv(.c) u16;
-extern fn ra8_sci_getc_polling(channel: u8, out_byte: ?*u8) callconv(.c) u16;
-extern fn fw_uart_bind(uart: ?*Uart, iface: ?*const Iface, ctx: ?*anyopaque) callconv(.c) u16;
 
 const Hal = struct {
     pub fn getClockHz(_: Hal, id: u8, out_hz: *u32) u16 {
-        return ra8_cgc_get_clock_hz(id, out_hz);
+        return hal.ra8_cgc_get_clock_hz(id, out_hz);
     }
     pub fn init(_: Hal, channel: u8, cfg: *const HalConfig) u16 {
-        return ra8_sci_init(channel, cfg);
+        return hal.ra8_sci_init(channel, @ptrCast(cfg));
     }
     pub fn deinit(_: Hal, channel: u8) u16 {
-        return ra8_sci_deinit(channel);
+        return hal.ra8_sci_deinit(channel);
     }
     pub fn writePolling(_: Hal, channel: u8, data: [*]const u8, len: u32) u16 {
-        return ra8_sci_write_polling(channel, data, len);
+        return hal.ra8_sci_write_polling(channel, data, len);
     }
     pub fn getcPolling(_: Hal, channel: u8, out_byte: *u8) u16 {
-        return ra8_sci_getc_polling(channel, out_byte);
+        return hal.ra8_sci_getc_polling(channel, out_byte);
     }
 };
 
 var g_state: adapter.State = .{};
 
-fn opConfigure(_: ?*anyopaque, uart: u8, cfg: Config) callconv(.c) u16 {
-    return g_state.configure(Hal{}, uart, cfg);
+fn opConfigure(_: ?*anyopaque, uart: u8, cfg: fw_uart.Config) callconv(.c) u16 {
+    return g_state.configure(Hal{}, uart, .{ .baud = cfg.baud, .data_bits = cfg.data_bits, .parity = cfg.parity, .stop_bits = cfg.stop_bits });
 }
 
 fn opWrite(_: ?*anyopaque, uart: u8, bytes: ?[*]const u8, len: usize) callconv(.c) u16 {
@@ -73,7 +65,7 @@ pub export fn fw_uart_ra8_iface() callconv(.c) *const Iface {
 }
 
 pub export fn fw_uart_ra8_bind(uart: ?*Uart) callconv(.c) u16 {
-    return fw_uart_bind(uart, &iface, null);
+    return fw_uart.bind(uart, &iface, null);
 }
 
 pub export fn fw_uart_ra8_close(channel: u8) callconv(.c) u16 {

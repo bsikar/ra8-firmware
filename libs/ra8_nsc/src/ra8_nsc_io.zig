@@ -8,25 +8,26 @@ const cmse = @import("internal/cmse.zig");
 
 const s_tag: [*:0]const u8 = "NSCIO";
 
-extern fn ra8_gpt_init(channel: u8, cfg: *const abi.GptCfg) callconv(.c) abi.Err;
-extern fn ra8_gpt_read(channel: u8, out: *u32) callconv(.c) abi.Err;
-extern fn ra8_adc_init() callconv(.c) abi.Err;
-extern fn ra8_adc_read_channel(channel: u8, out_raw: *u16) callconv(.c) abi.Err;
-extern fn ra8_dac_b_init() callconv(.c) abi.Err;
-extern fn ra8_dac_b_write(channel: u8, value: u16) callconv(.c) abi.Err;
-extern fn ra8_acmphs_init() callconv(.c) abi.Err;
-extern fn ra8_acmphs_read_output(channel: u8, out: *u8) callconv(.c) abi.Err;
-extern fn ra8_crc_init(poly: u8) callconv(.c) abi.Err;
-extern fn ra8_crc_compute(data: [*]const u8, len: u32, out_crc: *u32) callconv(.c) abi.Err;
-extern fn ra8_glcdc_init(cfg: *const abi.GlcdcConfig) callconv(.c) abi.Err;
-extern fn ra8_glcdc_set_background_color(argb: u32) callconv(.c) abi.Err;
-extern fn ra8_glcdc_start(enable: bool) callconv(.c) abi.Err;
-extern fn ra8_glcdc_layer1_show(fb_addr: usize) callconv(.c) abi.Err;
-extern fn ra8_glcdc_deinit() callconv(.c) abi.Err;
-extern fn ra8_sdramc_init() callconv(.c) abi.Err;
-extern fn ra8_cache_dcache_clean_by_addr(addr: ?*const anyopaque, size: u32) callconv(.c) abi.Err;
-extern fn ra8_pdm_init() callconv(.c) abi.Err;
-extern fn ra8_eth_init() callconv(.c) abi.Err;
+const hal_abi = @import("ra8_hal").abi;
+fn ra8_gpt_init(channel: u8, cfg: *const abi.GptCfg) abi.Err { return hal_abi.ra8_gpt_init(channel, @ptrCast(cfg)); }
+fn ra8_gpt_read(channel: u8, out: *u32) abi.Err { return hal_abi.ra8_gpt_read(channel, out); }
+const ra8_adc_init = hal_abi.ra8_adc_init;
+const ra8_adc_read_channel = hal_abi.ra8_adc_read_channel;
+const ra8_dac_b_init = hal_abi.ra8_dac_b_init;
+const ra8_dac_b_write = hal_abi.ra8_dac_b_write;
+const ra8_acmphs_init = hal_abi.ra8_acmphs_init;
+const ra8_acmphs_read_output = hal_abi.ra8_acmphs_read_output;
+const ra8_crc_init = hal_abi.ra8_crc_init;
+const ra8_crc_compute = hal_abi.ra8_crc_compute;
+fn ra8_glcdc_init(cfg: *const abi.GlcdcConfig) abi.Err { return hal_abi.ra8_glcdc_init(cfg); }
+const ra8_glcdc_set_background_color = hal_abi.ra8_glcdc_set_background_color;
+const ra8_glcdc_start = hal_abi.ra8_glcdc_start;
+const ra8_glcdc_layer1_show = hal_abi.ra8_glcdc_layer1_show;
+const ra8_glcdc_deinit = hal_abi.ra8_glcdc_deinit;
+const ra8_sdramc_init = hal_abi.ra8_sdramc_init;
+const ra8_cache_dcache_clean_by_addr = hal_abi.ra8_cache_dcache_clean_by_addr;
+const ra8_pdm_init = hal_abi.ra8_pdm_init;
+const ra8_eth_init = hal_abi.ra8_eth_init;
 
 fn gptInit(channel: u8, cfg: ?*const abi.GptCfg) callconv(.c) abi.Err {
     if (abi.checkNullPtr(cfg, s_tag, "gpt_init: cfg")) |err| return err;

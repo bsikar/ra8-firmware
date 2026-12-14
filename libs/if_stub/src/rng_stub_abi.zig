@@ -13,6 +13,7 @@
 //! Static storage with no context, because the stub serves one source: the
 //! ops ignore the context the port hands them.
 
+const fw_rng = @import("fw_if_api").rng;
 const stub = @import("rng_stub");
 
 /// `ra8_err.h` codes these ops can return.
@@ -21,7 +22,6 @@ pub const Err = struct {
     pub const invalid_arg: u16 = 0x103;
 };
 
-extern fn fw_rng_bind(rng: ?*Handle, iface: ?*const Iface, ctx: ?*anyopaque) callconv(.c) u16;
 
 /// `fw_rng_iface_t`. Both ops are required by the facade's bind, so neither
 /// pointer is optional here.
@@ -70,5 +70,5 @@ pub export fn fw_rng_stub_iface() callconv(.c) *const Iface {
 }
 
 pub export fn fw_rng_stub_bind(rng: ?*Handle) callconv(.c) u16 {
-    return fw_rng_bind(rng, &iface, null);
+    return fw_rng.bind(@ptrCast(rng), @ptrCast(&iface), null);
 }

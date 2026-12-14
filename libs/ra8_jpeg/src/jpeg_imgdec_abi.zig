@@ -35,7 +35,7 @@ pub const pixel = struct {
 /// Component tag on the backend's log lines, matching the C's `s_tag`.
 const tag: [*:0]const u8 = "ra8_jpeg_imgdec";
 
-extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
+const ra8_log_emit_error = @import("ra8_core").log.emitError;
 
 extern fn ra8_jpeg_sw_get_dimensions(
     jpeg_buf: [*]const u8,

@@ -55,11 +55,10 @@ const err_ok: abi.RawErr = 0;
 const err_out_of_range: abi.RawErr = 0x208;
 const err_null_ptr: abi.RawErr = 0x504;
 
-extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
-extern fn ra8_log_emit_error_val(tag: [*:0]const u8, message: [*:0]const u8, value: u32) void;
-
-/// `ra8_flash_extra_mram_write`: program 1..32 bytes inside one page.
-extern fn ra8_flash_extra_mram_write(mram_addr: u32, src: [*]const u8, len: u32) callconv(.c) abi.RawErr;
+const log = @import("ra8_core").log;
+const ra8_log_emit_error = log.emitError;
+const ra8_log_emit_error_val = log.emitErrorVal;
+const ra8_flash_extra_mram_write = @import("ra8_hal").abi.ra8_flash_extra_mram_write;
 
 /// Host-test RAM shadow of the extra-MRAM devcfg region, blank-filled on first
 /// access so an unwritten read is indistinguishable from virgin silicon.

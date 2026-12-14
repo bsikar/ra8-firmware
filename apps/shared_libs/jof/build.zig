@@ -82,14 +82,26 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     }).artifact("webp");
-    const core_lib = b.dependency("ra8_core", .{
+    const core_dep = b.dependency("ra8_core", .{
         .target = target,
         .optimize = optimize,
-    }).artifact("ra8_core");
+    });
+    const core_lib = core_dep.artifact("ra8_core");
+    const core_mod = core_dep.module("ra8_core");
+
+    const jof_mod = b.addModule("jof", .{
+        .root_source_file = b.path("src/jof.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    jof_mod.addImport("ra8_core", core_mod);
     const imgdec_lib = b.dependency("ra8_imgdec", .{
         .target = target,
         .optimize = optimize,
     }).artifact("ra8_imgdec");
+    const compress_mod = b.dependency("compress", .{ .target = target, .optimize = optimize }).module("compress");
+    const imgdec_mod = b.dependency("ra8_imgdec", .{ .target = target, .optimize = optimize }).module("ra8_imgdec");
+    const jpeg_mod = b.dependency("ra8_jpeg", .{ .target = target, .optimize = optimize }).module("ra8_jpeg");
     const mem_lib = b.dependency("ra8_mem", .{
         .target = target,
         .optimize = optimize,
@@ -112,6 +124,10 @@ pub fn build(b: *std.Build) void {
         mem_lib.getEmittedIncludeTree(),
     );
     library_module.addImport("jof_h", jof_h_mod);
+    library_module.addImport("ra8_core", core_mod);
+    library_module.addImport("compress", compress_mod);
+    library_module.addImport("ra8_imgdec", imgdec_mod);
+    library_module.addImport("ra8_jpeg", jpeg_mod);
     const library = b.addLibrary(.{
         .name = "jof",
         .linkage = .static,
@@ -133,6 +149,10 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     sut_module.addImport("jof_h", jof_h_mod);
+    sut_module.addImport("ra8_core", core_mod);
+    sut_module.addImport("compress", compress_mod);
+    sut_module.addImport("ra8_imgdec", imgdec_mod);
+    sut_module.addImport("ra8_jpeg", jpeg_mod);
     const test_module = b.createModule(.{
         .root_source_file = b.path("tests/jof_abi_test.zig"),
         .target = target,

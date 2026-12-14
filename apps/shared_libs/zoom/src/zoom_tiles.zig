@@ -25,6 +25,7 @@
 //! all of them; the firmware build links the real definitions.
 //!
 const std = @import("std");
+const ra8_mem = @import("ra8_mem");
 
 pub const zoom = @import("zoom.zig");
 
@@ -33,50 +34,27 @@ const Source = zoom.Source;
 const View = zoom.View;
 const Rect = zoom.Rect;
 
-extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) callconv(.c) void;
-extern fn ra8_tile_cache_get(tc: ?*TileCache, key: ?*const TileKey, out_tile: ?*Tile) callconv(.c) Err;
-extern fn ra8_tile_cache_put(tc: ?*TileCache, pixels: ?[*]const u8) callconv(.c) Err;
-extern fn ra8_tile_cache_prefetch_pan(tc: ?*TileCache, req: ?*const TilePrefetchReq, out_warmed: ?*u16) callconv(.c) Err;
-extern fn ra8_tile_rect_of_pixels(px: u32, py: u32, pw: u32, ph: u32, tile_w: u16, tile_h: u16, tile_cols: u16, tile_rows: u16, out: ?*TileRect) callconv(.c) Err;
+pub const TileKey = ra8_mem.tile_cache.Key;
+pub const Tile = ra8_mem.tile_cache.Tile;
+pub const TileRect = ra8_mem.tile_cache.Rect;
+pub const TilePrefetchReq = ra8_mem.tile_cache.PrefetchReq;
 
-/// Mirror of ra8_tile_key_t (libs/ra8_mem/inc/ra8_tile_cache.h). The key is
-/// compared byte-wise over its full extent, so its layout parity is pinned:
-/// 4 + 2 + 2 + 2 + 2 bytes, padding-free.
-pub const TileKey = extern struct {
-    image_id: u32,
-    tile_x: u16,
-    tile_y: u16,
-    zoom: u16,
-    reserved: u16,
-};
+pub const RealSeams = struct {
+    pub fn tileCacheGet(tc: ?*TileCache, key: ?*const TileKey, out_tile: ?*Tile) Err {
+        return @enumFromInt(ra8_mem.abi.ra8_tile_cache_get(tc, key, out_tile));
+    }
 
-/// Mirror of ra8_tile_t: a pinned view of a cached tile returned by
-/// ra8_tile_cache_get and released back through ra8_tile_cache_put.
-pub const Tile = extern struct {
-    pixels: ?[*]const u8 = null,
-    width: u16 = 0,
-    height: u16 = 0,
-};
+    pub fn tileCachePut(tc: ?*TileCache, pixels: ?[*]const u8) Err {
+        return @enumFromInt(ra8_mem.abi.ra8_tile_cache_put(tc, pixels));
+    }
 
-/// Mirror of ra8_tile_rect_t: an inclusive tile rectangle (ra8_mem's
-/// `tx0..tx1` / `ty0..ty1` naming kept verbatim).
-pub const TileRect = extern struct {
-    tx0: u16 = 0,
-    ty0: u16 = 0,
-    tx1: u16 = 0,
-    ty1: u16 = 0,
-};
+    pub fn tileCachePrefetchPan(tc: ?*TileCache, req: ?*const TilePrefetchReq, out_warmed: ?*u16) Err {
+        return @enumFromInt(ra8_mem.abi.ra8_tile_cache_prefetch_pan(tc, req, out_warmed));
+    }
 
-/// Mirror of ra8_tile_prefetch_req_t: what ra8_tile_cache_prefetch_pan
-/// warms around the viewport. Field order matches the C struct.
-pub const TilePrefetchReq = extern struct {
-    image_id: u32 = 0,
-    view: TileRect = .{},
-    tile_cols: u16 = 0,
-    tile_rows: u16 = 0,
-    zoom: u16 = 0,
-    max_tiles: u16 = 0,
-    dir: u8 = 0,
+    pub fn tileRectOfPixels(px: u32, py: u32, pw: u32, ph: u32, tile_w: u16, tile_h: u16, tile_cols: u16, tile_rows: u16, out: ?*TileRect) Err {
+        return @enumFromInt(ra8_mem.abi.ra8_tile_rect_of_pixels(px, py, pw, ph, tile_w, tile_h, tile_cols, tile_rows, out));
+    }
 };
 
 /// Opaque to this adapter: the cache type is owned by ra8_mem and only ever
@@ -115,11 +93,7 @@ pub const native_level: u16 = 0;
 const s_tag: [*:0]const u8 = "zoom_tiles";
 
 fn emitLog(msg: [*:0]const u8) void {
-    if (zoom.log_hook) |f| {
-        f(std.mem.span(msg));
-    } else {
-        ra8_log_emit_error(s_tag, msg);
-    }
+    zoom.emitLogTag(s_tag, msg);
 }
 
 /// One log line per failure the C module emits through RA8_CHECK_* /
@@ -168,254 +142,259 @@ comptime {
     }
 }
 
-/// Copy one tile's overlap with the requested rectangle into the output
-/// (internal_tile_copy). Both rectangles are half-open, so the overlap is
-/// the usual [max(starts), min(ends)) on each axis; an empty overlap copies
-/// nothing (the caller only ever passes intersecting tiles, so it is a
-/// guard, not a path). Row addresses are computed once per row from the
-/// tile origin and the output stride.
-fn tileCopy(tile: *const Tile, org_x: u32, org_y: u32, span: Span, out: [*]u8, stride: u32) void {
-    const x0 = @max(span.x, org_x);
-    const y0 = @max(span.y, org_y);
-    const tx_end = org_x + @as(u32, tile.width);
-    const ty_end = org_y + @as(u32, tile.height);
-    const x1 = @min(span.x + span.w, tx_end);
-    const y1 = @min(span.y + span.h, ty_end);
-    var sy = y0;
-    while (sy < y1) : (sy += 1) {
-        const src_row: [*]const u8 = tile.pixels.? +
-            @as(usize, sy - org_y) * @as(usize, tile.width) + (x0 - org_x);
-        const dst_row: [*]u8 = out + @as(usize, sy - span.y) * stride + (x0 - span.x);
-        @memcpy(dst_row[0..(x1 - x0)], src_row[0..(x1 - x0)]);
-    }
-}
+pub fn For(comptime Seams: type) type {
+    return struct {
 
-/// Fetch one tile, copy its overlap, and release it (internal_tile_fetch).
-/// The fetched tile's decoded extent is cross-checked against the geometry
-/// declared at bind time before a single byte is read: a decoder that
-/// produced RGB tiles, or a different tile edge, shows up here as a size
-/// mismatch rather than as a wrong picture. The cell is released on every
-/// return path.
-fn tileFetch(ts: *TileSrc, tx: u16, ty: u16, span: Span, out: [*]u8, stride: u32) Err {
-    const key = TileKey{
-        .image_id = ts.image_id,
-        .tile_x = tx,
-        .tile_y = ty,
-        .zoom = native_level,
-        .reserved = 0,
-    };
-    var tile = Tile{};
-    const got = ra8_tile_cache_get(ts.cache, &key, &tile);
-    if (got != .ok) {
-        logErr("tile fetch");
-        return got;
-    }
-
-    const org_x = @as(u32, tx) * ts.tile_w;
-    const org_y = @as(u32, ty) * ts.tile_h;
-    const exp_w = if (org_x + ts.tile_w > ts.width) ts.width - org_x else ts.tile_w;
-    const exp_h = if (org_y + ts.tile_h > ts.height) ts.height - org_y else ts.tile_h;
-    // Decision: a tile that did not decode to the declared gray8 geometry is
-    // a format mismatch, not a picture (2 conditions).
-    if (@as(u32, tile.width) != exp_w or @as(u32, tile.height) != exp_h) {
-        _ = ra8_tile_cache_put(ts.cache, tile.pixels);
-        logErr("tile decoded to an unexpected extent (wrong bpp or geometry)");
-        return .invalid_size;
-    }
-    tileCopy(&tile, org_x, org_y, span, out, stride);
-    return ra8_tile_cache_put(ts.cache, tile.pixels);
-}
-
-/// Fetch, copy and release one inclusive run of tiles along a tile row
-/// (internal_walk_tile_row). Split out of walkTiles purely so the tile walk
-/// stays inside the project's nesting bar; behaviourally it is the inner
-/// loop, unchanged.
-fn walkTileRow(ts: *TileSrc, ty: u16, tx0: u16, tx1: u16, span: Span, out: [*]u8, stride: u32) Err {
-    var tx = tx0;
-    while (tx <= tx1) : (tx += 1) {
-        const e = tileFetch(ts, tx, ty, span, out, stride);
-        if (e != .ok) {
-            logErr("tile copy");
-            return e;
+        /// Copy one tile's overlap with the requested rectangle into the output
+        /// (internal_tile_copy). Both rectangles are half-open, so the overlap is
+        /// the usual [max(starts), min(ends)) on each axis; an empty overlap copies
+        /// nothing (the caller only ever passes intersecting tiles, so it is a
+        /// guard, not a path). Row addresses are computed once per row from the
+        /// tile origin and the output stride.
+        fn tileCopy(tile: *const Tile, org_x: u32, org_y: u32, span: Span, out: [*]u8, stride: u32) void {
+            const x0 = @max(span.x, org_x);
+            const y0 = @max(span.y, org_y);
+            const tx_end = org_x + @as(u32, tile.width);
+            const ty_end = org_y + @as(u32, tile.height);
+            const x1 = @min(span.x + span.w, tx_end);
+            const y1 = @min(span.y + span.h, ty_end);
+            var sy = y0;
+            while (sy < y1) : (sy += 1) {
+                const src_row: [*]const u8 = tile.pixels.? +
+                    @as(usize, sy - org_y) * @as(usize, tile.width) + (x0 - org_x);
+                const dst_row: [*]u8 = out + @as(usize, sy - span.y) * stride + (x0 - span.x);
+                @memcpy(dst_row[0..(x1 - x0)], src_row[0..(x1 - x0)]);
+            }
         }
-    }
-    return .ok;
-}
 
-/// Fetch, copy and release every tile of an inclusive tile rectangle
-/// (internal_walk_tiles). The residency claim in one loop: tiles are visited
-/// one at a time and each is released before the next is acquired, so the
-/// pin count never exceeds one and a cache smaller than the rectangle
-/// degrades to re-decoding rather than to a no_mem error.
-fn walkTiles(ts: *TileSrc, tiles: *const TileRect, span: Span, out: [*]u8, stride: u32) Err {
-    var ty = tiles.ty0;
-    while (ty <= tiles.ty1) : (ty += 1) {
-        const e = walkTileRow(ts, ty, tiles.tx0, tiles.tx1, span, out, stride);
-        if (e != .ok) {
-            logErr("tile row");
-            return e;
+        /// Fetch one tile, copy its overlap, and release it (internal_tile_fetch).
+        /// The fetched tile's decoded extent is cross-checked against the geometry
+        /// declared at bind time before a single byte is read: a decoder that
+        /// produced RGB tiles, or a different tile edge, shows up here as a size
+        /// mismatch rather than as a wrong picture. The cell is released on every
+        /// return path.
+        fn tileFetch(ts: *TileSrc, tx: u16, ty: u16, span: Span, out: [*]u8, stride: u32) Err {
+            const key = TileKey{
+                .image_id = ts.image_id,
+                .tile_x = tx,
+                .tile_y = ty,
+                .zoom = native_level,
+                .reserved = 0,
+            };
+            var tile = std.mem.zeroes(Tile);
+            const got = Seams.tileCacheGet(ts.cache, &key, &tile);
+            if (got != .ok) {
+                logErr("tile fetch");
+                return got;
+            }
+
+            const org_x = @as(u32, tx) * ts.tile_w;
+            const org_y = @as(u32, ty) * ts.tile_h;
+            const exp_w = if (org_x + ts.tile_w > ts.width) ts.width - org_x else ts.tile_w;
+            const exp_h = if (org_y + ts.tile_h > ts.height) ts.height - org_y else ts.tile_h;
+            // Decision: a tile that did not decode to the declared gray8 geometry is
+            // a format mismatch, not a picture (2 conditions).
+            if (@as(u32, tile.width) != exp_w or @as(u32, tile.height) != exp_h) {
+                _ = Seams.tileCachePut(ts.cache, tile.pixels);
+                logErr("tile decoded to an unexpected extent (wrong bpp or geometry)");
+                return .invalid_size;
+            }
+            tileCopy(&tile, org_x, org_y, span, out, stride);
+            return Seams.tileCachePut(ts.cache, tile.pixels);
         }
-    }
-    return .ok;
-}
 
-/// Validate a requested read rectangle against the bound image
-/// (internal_read_rect_ok). Two fail-closed rules, kept out of tileRead so
-/// the read body is the tile walk and nothing else. Neither is a clamp: the
-/// zoom engine only ever asks for rectangles inside the extent it was handed
-/// at bind time, so anything else is a caller defect, and silently shrinking
-/// it would hide the real bug behind a partly-correct image.
-fn readRectOk(ts: *const TileSrc, x: u32, y: u32, w: u32, h: u32, out_stride: u32) Err {
-    // Decision: an empty rectangle, or one narrower than its own stride, is
-    // a caller defect rather than something to clamp (3 conditions).
-    if (w == 0 or h == 0 or out_stride < w) {
-        logErr("read rect must be non-empty and fit its stride");
-        return .invalid_arg;
-    }
-    // Decision: the rectangle must lie wholly inside the bound image.
-    if (x + w > ts.width or y + h > ts.height) {
-        logErr("read rect leaves the bound image");
-        return .out_of_range;
-    }
-    return .ok;
-}
+        /// Fetch, copy and release one inclusive run of tiles along a tile row
+        /// (internal_walk_tile_row). Split out of walkTiles purely so the tile walk
+        /// stays inside the project's nesting bar; behaviourally it is the inner
+        /// loop, unchanged.
+        fn walkTileRow(ts: *TileSrc, ty: u16, tx0: u16, tx1: u16, span: Span, out: [*]u8, stride: u32) Err {
+            var tx = tx0;
+            while (tx <= tx1) : (tx += 1) {
+                const e = tileFetch(ts, tx, ty, span, out, stride);
+                if (e != .ok) {
+                    logErr("tile copy");
+                    return e;
+                }
+            }
+            return .ok;
+        }
 
-/// Bind a tiled image and its cache, deriving the tile grid
-/// (zoom_tile_src_init). Derives tile_cols / tile_rows rather than accepting
-/// them, so the grid can never disagree with the extent it is supposed to
-/// cover.
-pub fn tileSrcInit(ts: ?*TileSrc, cache: ?*TileCache, image_id: u32, width: u32, height: u32, tile_w: u16, tile_h: u16) Err {
-    if (ts == null) {
-        logErr("binding must not be nullptr");
-        return .null_ptr;
-    }
-    if (cache == null) {
-        logErr("tile cache must not be nullptr");
-        return .null_ptr;
-    }
-    // Decision: every extent and tile edge must be non-zero (4 conditions).
-    if (width == 0 or height == 0 or tile_w == 0 or tile_h == 0) {
-        logErr("image extent and tile edges must all be non-zero");
-        return .invalid_arg;
-    }
-    const cols = (width + tile_w - 1) / tile_w;
-    const rows = (height + tile_h - 1) / tile_h;
-    // Decision: the derived grid must fit the cache key's 16-bit tile
-    // indices.
-    if (cols > std.math.maxInt(u16) or rows > std.math.maxInt(u16)) {
-        logErr("derived tile grid exceeds the 16-bit tile index range");
-        return .invalid_size;
-    }
-    ts.?.cache = cache;
-    ts.?.image_id = image_id;
-    ts.?.width = width;
-    ts.?.height = height;
-    ts.?.tile_w = tile_w;
-    ts.?.tile_h = tile_h;
-    ts.?.tile_cols = @intCast(cols);
-    ts.?.tile_rows = @intCast(rows);
-    return .ok;
-}
+        /// Fetch, copy and release every tile of an inclusive tile rectangle
+        /// (internal_walk_tiles). The residency claim in one loop: tiles are visited
+        /// one at a time and each is released before the next is acquired, so the
+        /// pin count never exceeds one and a cache smaller than the rectangle
+        /// degrades to re-decoding rather than to a no_mem error.
+        fn walkTiles(ts: *TileSrc, tiles: *const TileRect, span: Span, out: [*]u8, stride: u32) Err {
+            var ty = tiles.ty0;
+            while (ty <= tiles.ty1) : (ty += 1) {
+                const e = walkTileRow(ts, ty, tiles.tx0, tiles.tx1, span, out, stride);
+                if (e != .ok) {
+                    logErr("tile row");
+                    return e;
+                }
+            }
+            return .ok;
+        }
 
-/// Bind the adapter as a zoom source (zoom_tile_src_bind): the engine's
-/// read seam points at tileRead with the binding as its context, and the
-/// extent is the bound image's own.
-pub fn tileSrcBind(ts: ?*TileSrc, out: ?*Source) Err {
-    if (ts == null) {
-        logErr("binding must not be nullptr");
-        return .null_ptr;
-    }
-    if (out == null) {
-        logErr("source out must not be nullptr");
-        return .null_ptr;
-    }
-    if (ts.?.cache == null) {
-        logErr("binding was never initialised");
-        return .null_ptr;
-    }
-    return zoom.sourceInit(out, tileRead, ts.?, ts.?.width, ts.?.height);
-}
+        /// Validate a requested read rectangle against the bound image
+        /// (internal_read_rect_ok). Two fail-closed rules, kept out of tileRead so
+        /// the read body is the tile walk and nothing else. Neither is a clamp: the
+        /// zoom engine only ever asks for rectangles inside the extent it was handed
+        /// at bind time, so anything else is a caller defect, and silently shrinking
+        /// it would hide the real bug behind a partly-correct image.
+        fn readRectOk(ts: *const TileSrc, x: u32, y: u32, w: u32, h: u32, out_stride: u32) Err {
+            // Decision: an empty rectangle, or one narrower than its own stride, is
+            // a caller defect rather than something to clamp (3 conditions).
+            if (w == 0 or h == 0 or out_stride < w) {
+                logErr("read rect must be non-empty and fit its stride");
+                return .invalid_arg;
+            }
+            // Decision: the rectangle must lie wholly inside the bound image.
+            if (x + w > ts.width or y + h > ts.height) {
+                logErr("read rect leaves the bound image");
+                return .out_of_range;
+            }
+            return .ok;
+        }
 
-/// The gray8 sub-rectangle reader (zoom_tile_read): validate the rectangle,
-/// map it onto tiles, and walk them. ctx is the TileSrc the binder handed
-/// the engine.
-pub fn tileRead(ctx: ?*anyopaque, x: u32, y: u32, w: u32, h: u32, out: [*]u8, out_stride: u32) callconv(.c) Err {
-    if (ctx == null) {
-        logErr("read ctx must not be nullptr");
-        return .null_ptr;
-    }
-    const ts: *TileSrc = @ptrCast(@alignCast(ctx.?));
-    if (ts.cache == null) {
-        logErr("binding was never initialised");
-        return .null_ptr;
-    }
-    const rect = readRectOk(ts, x, y, w, h, out_stride);
-    if (rect != .ok) {
-        logErr("read rect check");
-        return rect;
-    }
+        /// Bind a tiled image and its cache, deriving the tile grid
+        /// (zoom_tile_src_init). Derives tile_cols / tile_rows rather than accepting
+        /// them, so the grid can never disagree with the extent it is supposed to
+        /// cover.
+        pub fn tileSrcInit(ts: ?*TileSrc, cache: ?*TileCache, image_id: u32, width: u32, height: u32, tile_w: u16, tile_h: u16) Err {
+            if (ts == null) {
+                logErr("binding must not be nullptr");
+                return .null_ptr;
+            }
+            if (cache == null) {
+                logErr("tile cache must not be nullptr");
+                return .null_ptr;
+            }
+            // Decision: every extent and tile edge must be non-zero (4 conditions).
+            if (width == 0 or height == 0 or tile_w == 0 or tile_h == 0) {
+                logErr("image extent and tile edges must all be non-zero");
+                return .invalid_arg;
+            }
+            const cols = (width + tile_w - 1) / tile_w;
+            const rows = (height + tile_h - 1) / tile_h;
+            // Decision: the derived grid must fit the cache key's 16-bit tile
+            // indices.
+            if (cols > std.math.maxInt(u16) or rows > std.math.maxInt(u16)) {
+                logErr("derived tile grid exceeds the 16-bit tile index range");
+                return .invalid_size;
+            }
+            ts.?.cache = cache;
+            ts.?.image_id = image_id;
+            ts.?.width = width;
+            ts.?.height = height;
+            ts.?.tile_w = tile_w;
+            ts.?.tile_h = tile_h;
+            ts.?.tile_cols = @intCast(cols);
+            ts.?.tile_rows = @intCast(rows);
+            return .ok;
+        }
 
-    var tiles = TileRect{};
-    const mapped = ra8_tile_rect_of_pixels(x, y, w, h, ts.tile_w, ts.tile_h, ts.tile_cols, ts.tile_rows, &tiles);
-    if (mapped != .ok) {
-        logErr("pixel rect to tile rect");
-        return mapped;
-    }
+        /// Bind the adapter as a zoom source (zoom_tile_src_bind): the engine's
+        /// read seam points at tileRead with the binding as its context, and the
+        /// extent is the bound image's own.
+        pub fn tileSrcBind(ts: ?*TileSrc, out: ?*Source) Err {
+            if (ts == null) {
+                logErr("binding must not be nullptr");
+                return .null_ptr;
+            }
+            if (out == null) {
+                logErr("source out must not be nullptr");
+                return .null_ptr;
+            }
+            if (ts.?.cache == null) {
+                logErr("binding was never initialised");
+                return .null_ptr;
+            }
+            return zoom.sourceInit(out, tileRead, ts.?, ts.?.width, ts.?.height);
+        }
 
-    const span = Span{ .x = x, .y = y, .w = w, .h = h };
-    return walkTiles(ts, &tiles, span, out, out_stride);
-}
+        /// The gray8 sub-rectangle reader (zoom_tile_read): validate the rectangle,
+        /// map it onto tiles, and walk them. ctx is the TileSrc the binder handed
+        /// the engine.
+        pub fn tileRead(ctx: ?*anyopaque, x: u32, y: u32, w: u32, h: u32, out: [*]u8, out_stride: u32) callconv(.c) Err {
+            if (ctx == null) {
+                logErr("read ctx must not be nullptr");
+                return .null_ptr;
+            }
+            const ts: *TileSrc = @ptrCast(@alignCast(ctx.?));
+            if (ts.cache == null) {
+                logErr("binding was never initialised");
+                return .null_ptr;
+            }
+            const rect = readRectOk(ts, x, y, w, h, out_stride);
+            if (rect != .ok) {
+                logErr("read rect check");
+                return rect;
+            }
 
-/// Warm the tiles one step of viewport travel will reveal
-/// (zoom_tiles_prefetch): the visible window mapped onto tiles, handed to
-/// the cache's directional prefetcher with the pan direction forwarded
-/// verbatim (value agreement pinned at compile time above).
-pub fn tilesPrefetch(ts: ?*TileSrc, v: ?*const View, dir: zoom.Pan, max_tiles: u16, out_warmed: ?*u16) Err {
-    if (ts == null) {
-        logErr("binding must not be nullptr");
-        return .null_ptr;
-    }
-    if (v == null) {
-        logErr("view must not be nullptr");
-        return .null_ptr;
-    }
-    if (ts.?.cache == null) {
-        logErr("binding was never initialised");
-        return .null_ptr;
-    }
+            var tiles = TileRect{};
+            const mapped = Seams.tileRectOfPixels(x, y, w, h, ts.tile_w, ts.tile_h, ts.tile_cols, ts.tile_rows, &tiles);
+            if (mapped != .ok) {
+                logErr("pixel rect to tile rect");
+                return mapped;
+            }
 
-    var win = Rect{};
-    const windowed = zoom.viewWindow(v, &win);
-    if (windowed != .ok) {
-        logErr("visible window");
-        return windowed;
-    }
+            const span = Span{ .x = x, .y = y, .w = w, .h = h };
+            return walkTiles(ts, &tiles, span, out, out_stride);
+        }
 
-    var tiles = TileRect{};
-    const mapped = ra8_tile_rect_of_pixels(
-        @intCast(win.x),
-        @intCast(win.y),
-        @intCast(win.w),
-        @intCast(win.h),
-        ts.?.tile_w,
-        ts.?.tile_h,
-        ts.?.tile_cols,
-        ts.?.tile_rows,
-        &tiles,
-    );
-    if (mapped != .ok) {
-        logErr("visible window to tile rect");
-        return mapped;
-    }
+        /// Warm the tiles one step of viewport travel will reveal
+        /// (zoom_tiles_prefetch): the visible window mapped onto tiles, handed to
+        /// the cache's directional prefetcher with the pan direction forwarded
+        /// verbatim (value agreement pinned at compile time above).
+        pub fn tilesPrefetch(ts: ?*TileSrc, v: ?*const View, dir: zoom.Pan, max_tiles: u16, out_warmed: ?*u16) Err {
+            if (ts == null) {
+                logErr("binding must not be nullptr");
+                return .null_ptr;
+            }
+            if (v == null) {
+                logErr("view must not be nullptr");
+                return .null_ptr;
+            }
+            if (ts.?.cache == null) {
+                logErr("binding was never initialised");
+                return .null_ptr;
+            }
 
-    const req = TilePrefetchReq{
-        .image_id = ts.?.image_id,
-        .view = tiles,
-        .tile_cols = ts.?.tile_cols,
-        .tile_rows = ts.?.tile_rows,
-        .zoom = native_level,
-        .max_tiles = max_tiles,
-        .dir = @backingInt(dir),
+            var win = Rect{};
+            const windowed = zoom.viewWindow(v, &win);
+            if (windowed != .ok) {
+                logErr("visible window");
+                return windowed;
+            }
+
+            var tiles = TileRect{};
+            const mapped = Seams.tileRectOfPixels(
+                @intCast(win.x),
+                @intCast(win.y),
+                @intCast(win.w),
+                @intCast(win.h),
+                ts.?.tile_w,
+                ts.?.tile_h,
+                ts.?.tile_cols,
+                ts.?.tile_rows,
+                &tiles,
+            );
+            if (mapped != .ok) {
+                logErr("visible window to tile rect");
+                return mapped;
+            }
+
+            const req = TilePrefetchReq{
+                .image_id = ts.?.image_id,
+                .view = tiles,
+                .tile_cols = ts.?.tile_cols,
+                .tile_rows = ts.?.tile_rows,
+                .zoom = native_level,
+                .max_tiles = max_tiles,
+                .dir = @enumFromInt(@backingInt(dir)),
+            };
+            return Seams.tileCachePrefetchPan(ts.?.cache, &req, out_warmed);
+        }
     };
-    return ra8_tile_cache_prefetch_pan(ts.?.cache, &req, out_warmed);
 }

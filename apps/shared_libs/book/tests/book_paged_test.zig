@@ -12,6 +12,7 @@
 const std = @import("std");
 const paged = @import("paged");
 const wire = paged.wire;
+const impl = paged.For(FakeSeams);
 
 const k_ra8_ok: u16 = 0;
 const k_ra8_err_invalid_arg: u16 = 0x103;
@@ -99,39 +100,41 @@ const FakeVm = struct {
 
 var g_vm = FakeVm{};
 
-export fn ra8_vmem_get(vm: *anyopaque, object_id: u32, offset: u64, out_page: *?*anyopaque) callconv(.c) u16 {
-    _ = vm;
-    _ = object_id;
-    if (g_vm.fault_code != 0) {
-        const e = g_vm.fault_code;
-        g_vm.fault_code = 0;
-        return e;
+const FakeSeams = struct {
+    pub fn vmemGet(vm: *anyopaque, object_id: u32, offset: u64, out_page: *?*anyopaque) u16 {
+        _ = vm;
+        _ = object_id;
+        if (g_vm.fault_code != 0) {
+            const e = g_vm.fault_code;
+            g_vm.fault_code = 0;
+            return e;
+        }
+        const fb: u64 = g_vm.frame_bytes;
+        const start: u64 = offset - (offset % fb);
+        var i: u64 = 0;
+        while (i < fb) : (i += 1) {
+            const idx = start + i;
+            g_vm.frame[@intCast(i)] = if (idx < g_vm.backing.len) g_vm.backing[@intCast(idx)] else 0;
+        }
+        out_page.* = @ptrCast(&g_vm.frame);
+        return k_ra8_ok;
     }
-    const fb: u64 = g_vm.frame_bytes;
-    const start: u64 = offset - (offset % fb);
-    var i: u64 = 0;
-    while (i < fb) : (i += 1) {
-        const idx = start + i;
-        g_vm.frame[@intCast(i)] = if (idx < g_vm.backing.len) g_vm.backing[@intCast(idx)] else 0;
+
+    pub fn vmemPut(vm: *anyopaque, page: *anyopaque) u16 {
+        _ = vm;
+        _ = page;
+        g_vm.puts += 1;
+        return k_ra8_ok;
     }
-    out_page.* = @ptrCast(&g_vm.frame);
-    return k_ra8_ok;
-}
 
-export fn ra8_vmem_put(vm: *anyopaque, page: *anyopaque) callconv(.c) u16 {
-    _ = vm;
-    _ = page;
-    g_vm.puts += 1;
-    return k_ra8_ok;
-}
-
-export fn ra8_vmem_prefetch(vm: *anyopaque, object_id: u32, offset: u64) callconv(.c) u16 {
-    _ = vm;
-    _ = object_id;
-    g_vm.prefetches[g_vm.prefetch_count % g_vm.prefetches.len] = offset;
-    g_vm.prefetch_count += 1;
-    return k_ra8_ok;
-}
+    pub fn vmemPrefetch(vm: *anyopaque, object_id: u32, offset: u64) u16 {
+        _ = vm;
+        _ = object_id;
+        g_vm.prefetches[g_vm.prefetch_count % g_vm.prefetches.len] = offset;
+        g_vm.prefetch_count += 1;
+        return k_ra8_ok;
+    }
+};
 
 // ---- Built-in-memory RABOOK1 blob ------------------------------------------
 
@@ -192,13 +195,13 @@ fn buildBlob() []const u8 {
 }
 
 fn bindResident(src: *paged.BookSrc, blob: []const u8) void {
-    const err = paged.book_src_resident(src, @ptrCast(blob.ptr), @intCast(blob.len));
+    const err = impl.book_src_resident(src, @ptrCast(blob.ptr), @intCast(blob.len));
     std.testing.expectEqual(k_ra8_ok, err) catch unreachable;
 }
 
 fn bindPaged(src: *paged.BookSrc, blob: []const u8, frame_bytes: u32) void {
     g_vm = .{ .backing = blob, .frame_bytes = frame_bytes };
-    const err = paged.book_src_paged(src, @ptrCast(&g_vm), 7, frame_bytes, @intCast(blob.len));
+    const err = impl.book_src_paged(src, @ptrCast(&g_vm), 7, frame_bytes, @intCast(blob.len));
     std.testing.expectEqual(k_ra8_ok, err) catch unreachable;
 }
 
@@ -207,9 +210,9 @@ fn bindPaged(src: *paged.BookSrc, blob: []const u8, frame_bytes: u32) void {
 test "book_src_resident gates" {
     var src: paged.BookSrc = undefined;
     const blob = buildBlob();
-    try std.testing.expectEqual(k_ra8_err_null_ptr, paged.book_src_resident(null, @ptrCast(blob.ptr), @intCast(blob.len)));
-    try std.testing.expectEqual(k_ra8_err_null_ptr, paged.book_src_resident(&src, null, @intCast(blob.len)));
-    try std.testing.expectEqual(k_ra8_err_invalid_size, paged.book_src_resident(&src, @ptrCast(blob.ptr), 0));
+    try std.testing.expectEqual(k_ra8_err_null_ptr, impl.book_src_resident(null, @ptrCast(blob.ptr), @intCast(blob.len)));
+    try std.testing.expectEqual(k_ra8_err_null_ptr, impl.book_src_resident(&src, null, @intCast(blob.len)));
+    try std.testing.expectEqual(k_ra8_err_invalid_size, impl.book_src_resident(&src, @ptrCast(blob.ptr), 0));
 }
 
 test "book_src_resident binds and copies the header" {
@@ -226,10 +229,10 @@ test "book_src_resident binds and copies the header" {
 test "book_src_paged gates" {
     var src: paged.BookSrc = undefined;
     const blob = buildBlob();
-    try std.testing.expectEqual(k_ra8_err_null_ptr, paged.book_src_paged(null, @ptrCast(&g_vm), 7, 4, @intCast(blob.len)));
-    try std.testing.expectEqual(k_ra8_err_null_ptr, paged.book_src_paged(&src, null, 7, 4, @intCast(blob.len)));
-    try std.testing.expectEqual(k_ra8_err_invalid_size, paged.book_src_paged(&src, @ptrCast(&g_vm), 7, 4, 0));
-    try std.testing.expectEqual(k_ra8_err_invalid_size, paged.book_src_paged(&src, @ptrCast(&g_vm), 7, 1, @intCast(blob.len)));
+    try std.testing.expectEqual(k_ra8_err_null_ptr, impl.book_src_paged(null, @ptrCast(&g_vm), 7, 4, @intCast(blob.len)));
+    try std.testing.expectEqual(k_ra8_err_null_ptr, impl.book_src_paged(&src, null, 7, 4, @intCast(blob.len)));
+    try std.testing.expectEqual(k_ra8_err_invalid_size, impl.book_src_paged(&src, @ptrCast(&g_vm), 7, 4, 0));
+    try std.testing.expectEqual(k_ra8_err_invalid_size, impl.book_src_paged(&src, @ptrCast(&g_vm), 7, 1, @intCast(blob.len)));
 }
 
 test "book_src_paged binds and caches the header" {
@@ -247,11 +250,11 @@ test "book_src_read resident: whole blob, range gate, zero len, null gates" {
     const blob = buildBlob();
     bindResident(&src, blob);
     var buf: [k_blob_size]u8 = undefined;
-    try std.testing.expectEqual(k_ra8_err_null_ptr, paged.book_src_read(null, 0, &buf, 4));
-    try std.testing.expectEqual(k_ra8_err_null_ptr, paged.book_src_read(&src, 0, null, 4));
-    try std.testing.expectEqual(k_ra8_err_out_of_range, paged.book_src_read(&src, @intCast(blob.len - 1), &buf, 2));
-    try std.testing.expectEqual(k_ra8_ok, paged.book_src_read(&src, 0, &buf, 0));
-    try std.testing.expectEqual(k_ra8_ok, paged.book_src_read(&src, 0, &buf, @intCast(blob.len)));
+    try std.testing.expectEqual(k_ra8_err_null_ptr, impl.book_src_read(null, 0, &buf, 4));
+    try std.testing.expectEqual(k_ra8_err_null_ptr, impl.book_src_read(&src, 0, null, 4));
+    try std.testing.expectEqual(k_ra8_err_out_of_range, impl.book_src_read(&src, @intCast(blob.len - 1), &buf, 2));
+    try std.testing.expectEqual(k_ra8_ok, impl.book_src_read(&src, 0, &buf, 0));
+    try std.testing.expectEqual(k_ra8_ok, impl.book_src_read(&src, 0, &buf, @intCast(blob.len)));
     try std.testing.expectEqualSlices(u8, blob, buf[0..blob.len]);
 }
 
@@ -259,7 +262,7 @@ test "book_src_read unbound source is invalid state" {
     var src: paged.BookSrc = std.mem.zeroes(paged.BookSrc);
     src.size = k_blob_size;
     var buf: [4]u8 = undefined;
-    try std.testing.expectEqual(k_ra8_err_invalid_state, paged.book_src_read(&src, 0, &buf, 4));
+    try std.testing.expectEqual(k_ra8_err_invalid_state, impl.book_src_read(&src, 0, &buf, 4));
 }
 
 test "book_src_read paged: frames span the copy" {
@@ -269,7 +272,7 @@ test "book_src_read paged: frames span the copy" {
     var buf: [16]u8 = undefined;
     // A 7-byte read at offset 2 crosses four frames (2..9): the bounded
     // copy-out must reassemble it byte-for-byte.
-    try std.testing.expectEqual(k_ra8_ok, paged.book_src_read(&src, 2, &buf, 7));
+    try std.testing.expectEqual(k_ra8_ok, impl.book_src_read(&src, 2, &buf, 7));
     try std.testing.expectEqualSlices(u8, blob[2..9], buf[0..7]);
     try std.testing.expect(g_vm.puts >= 4);
 }
@@ -280,7 +283,7 @@ test "book_src_read paged: vmem fault propagates verbatim" {
     bindPaged(&src, blob, 4);
     var buf: [4]u8 = undefined;
     g_vm.fault_code = k_ra8_err_out_of_range;
-    try std.testing.expectEqual(k_ra8_err_out_of_range, paged.book_src_read(&src, 0, &buf, 4));
+    try std.testing.expectEqual(k_ra8_err_out_of_range, impl.book_src_read(&src, 0, &buf, 4));
     try std.testing.expectEqual(k_ra8_ok, g_vm.fault_code); // consumed
 }
 
@@ -289,10 +292,10 @@ test "book_src_image: gates, index gate, descriptor copy" {
     const blob = buildBlob();
     bindResident(&src, blob);
     var img: paged.BookImage = undefined;
-    try std.testing.expectEqual(k_ra8_err_null_ptr, paged.book_src_image(null, 0, &img));
-    try std.testing.expectEqual(k_ra8_err_null_ptr, paged.book_src_image(&src, 0, null));
-    try std.testing.expectEqual(k_ra8_err_invalid_arg, paged.book_src_image(&src, 2, &img));
-    try std.testing.expectEqual(k_ra8_ok, paged.book_src_image(&src, 1, &img));
+    try std.testing.expectEqual(k_ra8_err_null_ptr, impl.book_src_image(null, 0, &img));
+    try std.testing.expectEqual(k_ra8_err_null_ptr, impl.book_src_image(&src, 0, null));
+    try std.testing.expectEqual(k_ra8_err_invalid_arg, impl.book_src_image(&src, 2, &img));
+    try std.testing.expectEqual(k_ra8_ok, impl.book_src_image(&src, 1, &img));
     try std.testing.expectEqual(@as(u16, 3), img.width);
     try std.testing.expectEqual(@as(u8, 1), img.pixel_format);
     try std.testing.expectEqual(@as(u32, 8), img.data_off);
@@ -303,22 +306,22 @@ test "book_src_image_rect: argument and geometry gates" {
     const blob = buildBlob();
     bindResident(&src, blob);
     var img: paged.BookImage = undefined;
-    try std.testing.expectEqual(k_ra8_ok, paged.book_src_image(&src, 0, &img));
+    try std.testing.expectEqual(k_ra8_ok, impl.book_src_image(&src, 0, &img));
     var out: [9]u8 = undefined;
-    try std.testing.expectEqual(k_ra8_err_null_ptr, paged.book_src_image_rect(null, &img, 0, 0, 1, 1, &out, 3));
-    try std.testing.expectEqual(k_ra8_err_null_ptr, paged.book_src_image_rect(&src, null, 0, 0, 1, 1, &out, 3));
-    try std.testing.expectEqual(k_ra8_err_null_ptr, paged.book_src_image_rect(&src, &img, 0, 0, 1, 1, null, 3));
+    try std.testing.expectEqual(k_ra8_err_null_ptr, impl.book_src_image_rect(null, &img, 0, 0, 1, 1, &out, 3));
+    try std.testing.expectEqual(k_ra8_err_null_ptr, impl.book_src_image_rect(&src, null, 0, 0, 1, 1, &out, 3));
+    try std.testing.expectEqual(k_ra8_err_null_ptr, impl.book_src_image_rect(&src, &img, 0, 0, 1, 1, null, 3));
     // SVG has no pixel grid; a corrupt pixel_format is refused too.
     var svg = img;
     svg.format = 1;
-    try std.testing.expectEqual(k_ra8_err_invalid_arg, paged.book_src_image_rect(&src, &svg, 0, 0, 1, 1, &out, 3));
+    try std.testing.expectEqual(k_ra8_err_invalid_arg, impl.book_src_image_rect(&src, &svg, 0, 0, 1, 1, &out, 3));
     var bad_pf = img;
     bad_pf.pixel_format = 2;
-    try std.testing.expectEqual(k_ra8_err_invalid_arg, paged.book_src_image_rect(&src, &bad_pf, 0, 0, 1, 1, &out, 3));
-    try std.testing.expectEqual(k_ra8_err_invalid_arg, paged.book_src_image_rect(&src, &img, 0, 0, 0, 1, &out, 3));
-    try std.testing.expectEqual(k_ra8_err_invalid_arg, paged.book_src_image_rect(&src, &img, 0, 0, 1, 1, &out, 0));
-    try std.testing.expectEqual(k_ra8_err_out_of_range, paged.book_src_image_rect(&src, &img, 2, 0, 2, 1, &out, 3));
-    try std.testing.expectEqual(k_ra8_err_out_of_range, paged.book_src_image_rect(&src, &img, 0, 1, 1, 2, &out, 3));
+    try std.testing.expectEqual(k_ra8_err_invalid_arg, impl.book_src_image_rect(&src, &bad_pf, 0, 0, 1, 1, &out, 3));
+    try std.testing.expectEqual(k_ra8_err_invalid_arg, impl.book_src_image_rect(&src, &img, 0, 0, 0, 1, &out, 3));
+    try std.testing.expectEqual(k_ra8_err_invalid_arg, impl.book_src_image_rect(&src, &img, 0, 0, 1, 1, &out, 0));
+    try std.testing.expectEqual(k_ra8_err_out_of_range, impl.book_src_image_rect(&src, &img, 2, 0, 2, 1, &out, 3));
+    try std.testing.expectEqual(k_ra8_err_out_of_range, impl.book_src_image_rect(&src, &img, 0, 1, 1, 2, &out, 3));
 }
 
 test "book_src_image_rect gray4: nibble parity and odd width" {
@@ -326,13 +329,13 @@ test "book_src_image_rect gray4: nibble parity and odd width" {
     const blob = buildBlob();
     bindResident(&src, blob);
     var img: paged.BookImage = undefined;
-    try std.testing.expectEqual(k_ra8_ok, paged.book_src_image(&src, 0, &img));
+    try std.testing.expectEqual(k_ra8_ok, impl.book_src_image(&src, 0, &img));
     var out: [9]u8 = undefined;
-    try std.testing.expectEqual(k_ra8_ok, paged.book_src_image_rect(&src, &img, 0, 0, 3, 2, &out, 3));
+    try std.testing.expectEqual(k_ra8_ok, impl.book_src_image_rect(&src, &img, 0, 0, 3, 2, &out, 3));
     // Nibble expand: high nibble even index, low nibble odd.
     try std.testing.expectEqualSlices(u8, &[_]u8{ 0x11, 0x22, 0x33, 0x44, 0x55, 0x66 }, out[0..6]);
     // Sub-rect starting on an odd flat index keeps the parity correct.
-    try std.testing.expectEqual(k_ra8_ok, paged.book_src_image_rect(&src, &img, 1, 0, 2, 1, &out, 3));
+    try std.testing.expectEqual(k_ra8_ok, impl.book_src_image_rect(&src, &img, 1, 0, 2, 1, &out, 3));
     try std.testing.expectEqualSlices(u8, &[_]u8{ 0x22, 0x33 }, out[0..2]);
 }
 
@@ -341,12 +344,12 @@ test "book_src_image_rect gray8: verbatim rows over the pool" {
     const blob = buildBlob();
     bindResident(&src, blob);
     var img: paged.BookImage = undefined;
-    try std.testing.expectEqual(k_ra8_ok, paged.book_src_image(&src, 1, &img));
+    try std.testing.expectEqual(k_ra8_ok, impl.book_src_image(&src, 1, &img));
     var out: [9]u8 = undefined;
-    try std.testing.expectEqual(k_ra8_ok, paged.book_src_image_rect(&src, &img, 0, 0, 3, 2, &out, 3));
+    try std.testing.expectEqual(k_ra8_ok, impl.book_src_image_rect(&src, &img, 0, 0, 3, 2, &out, 3));
     try std.testing.expectEqualSlices(u8, pool_bytes[8..14], out[0..6]);
     // One row mid-image.
-    try std.testing.expectEqual(k_ra8_ok, paged.book_src_image_rect(&src, &img, 0, 1, 3, 1, &out, 3));
+    try std.testing.expectEqual(k_ra8_ok, impl.book_src_image_rect(&src, &img, 0, 1, 3, 1, &out, 3));
     try std.testing.expectEqualSlices(u8, pool_bytes[11..14], out[0..3]);
 }
 
@@ -356,11 +359,11 @@ test "book_chapter_text_src: resident delegates to the fast path" {
     bindResident(&src, blob);
     var buf: [32]u8 = undefined;
     var len: usize = 0;
-    try std.testing.expectEqual(k_ra8_err_null_ptr, paged.book_chapter_text_src(null, 0, &buf, buf.len, &len));
-    try std.testing.expectEqual(k_ra8_err_null_ptr, paged.book_chapter_text_src(&src, 0, null, buf.len, &len));
-    try std.testing.expectEqual(k_ra8_err_null_ptr, paged.book_chapter_text_src(&src, 0, &buf, buf.len, null));
-    try std.testing.expectEqual(k_ra8_err_invalid_arg, paged.book_chapter_text_src(&src, 1, &buf, buf.len, &len));
-    try std.testing.expectEqual(k_ra8_ok, paged.book_chapter_text_src(&src, 0, &buf, buf.len, &len));
+    try std.testing.expectEqual(k_ra8_err_null_ptr, impl.book_chapter_text_src(null, 0, &buf, buf.len, &len));
+    try std.testing.expectEqual(k_ra8_err_null_ptr, impl.book_chapter_text_src(&src, 0, null, buf.len, &len));
+    try std.testing.expectEqual(k_ra8_err_null_ptr, impl.book_chapter_text_src(&src, 0, &buf, buf.len, null));
+    try std.testing.expectEqual(k_ra8_err_invalid_arg, impl.book_chapter_text_src(&src, 1, &buf, buf.len, &len));
+    try std.testing.expectEqual(k_ra8_ok, impl.book_chapter_text_src(&src, 0, &buf, buf.len, &len));
     try std.testing.expectEqualStrings("RESIDENT", buf[0..len]);
 }
 
@@ -370,7 +373,7 @@ test "book_chapter_text_src paged: block break then text run" {
     bindPaged(&src, blob, 16);
     var buf: [64]u8 = undefined;
     var len: usize = 0;
-    try std.testing.expectEqual(k_ra8_ok, paged.book_chapter_text_src(&src, 0, &buf, buf.len, &len));
+    try std.testing.expectEqual(k_ra8_ok, impl.book_chapter_text_src(&src, 0, &buf, buf.len, &len));
     try std.testing.expectEqualStrings("\nhello world", buf[0..len]);
 }
 
@@ -380,19 +383,19 @@ test "book_chapter_text_src paged: overflow reports invalid size" {
     bindPaged(&src, blob, 16);
     var buf: [8]u8 = undefined;
     var len: usize = 0;
-    try std.testing.expectEqual(k_ra8_err_invalid_size, paged.book_chapter_text_src(&src, 0, &buf, buf.len, &len));
+    try std.testing.expectEqual(k_ra8_err_invalid_size, impl.book_chapter_text_src(&src, 0, &buf, buf.len, &len));
 }
 
 test "book_src_prefetch_chapter: gates and root-node warm" {
     var src: paged.BookSrc = undefined;
     const blob = buildBlob();
     bindResident(&src, blob);
-    try std.testing.expectEqual(k_ra8_err_null_ptr, paged.book_src_prefetch_chapter(null, 0));
-    try std.testing.expectEqual(k_ra8_err_invalid_state, paged.book_src_prefetch_chapter(&src, 0));
+    try std.testing.expectEqual(k_ra8_err_null_ptr, impl.book_src_prefetch_chapter(null, 0));
+    try std.testing.expectEqual(k_ra8_err_invalid_state, impl.book_src_prefetch_chapter(&src, 0));
     bindPaged(&src, blob, 16);
-    try std.testing.expectEqual(k_ra8_err_invalid_arg, paged.book_src_prefetch_chapter(&src, 1));
+    try std.testing.expectEqual(k_ra8_err_invalid_arg, impl.book_src_prefetch_chapter(&src, 1));
     g_vm.prefetch_count = 0;
-    try std.testing.expectEqual(k_ra8_ok, paged.book_src_prefetch_chapter(&src, 0));
+    try std.testing.expectEqual(k_ra8_ok, impl.book_src_prefetch_chapter(&src, 0));
     try std.testing.expectEqual(@as(usize, 1), g_vm.prefetch_count);
     // Chapter 0's root node sits at node_off + 0 * sizeof(node).
     try std.testing.expectEqual(@as(u64, k_node_off), g_vm.prefetches[0]);

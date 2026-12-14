@@ -68,6 +68,7 @@ pub fn build(b: *std.Build) void {
         .default_target = ra8_build.hostDefaultTargetQuery(b),
     });
     const optimize = b.standardOptimizeOption(.{});
+    const core_mod = b.dependency("ra8_core", .{ .target = target, .optimize = optimize }).module("ra8_core");
 
     const off_target = b.option(
         bool,
@@ -79,6 +80,7 @@ pub fn build(b: *std.Build) void {
     build_options.addOption(bool, "off_target", off_target);
 
     const library_module = b.createModule(.{
+        .imports = &.{ .{ .name = "ra8_core", .module = core_mod } },
         .root_source_file = b.path("src/root.zig"),
         .target = target,
         .optimize = optimize,
@@ -130,6 +132,7 @@ pub fn build(b: *std.Build) void {
             .target = target,
             .optimize = optimize,
         });
+        under_test.addImport("ra8_core", core_mod);
         if (suite.needs_config) under_test.addOptions("build_config", build_options);
         const test_module = b.createModule(.{
             .root_source_file = b.path(suite.root),

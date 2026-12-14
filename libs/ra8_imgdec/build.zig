@@ -19,9 +19,21 @@ pub fn build(b: *std.Build) void {
     });
     const optimize = b.standardOptimizeOption(.{});
 
+    const mem_mod = b.dependency("ra8_mem", .{
+        .target = target,
+        .optimize = optimize,
+    }).module("ra8_mem");
+
     _ = b.addModule("stbtt_guard", .{
         .root_source_file = b.path("src/ra8_stbtt_guard.zig"),
     });
+
+    const imgdec_mod = b.addModule("ra8_imgdec", .{
+        .root_source_file = b.path("src/ra8_imgdec.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    imgdec_mod.addImport("ra8_mem", mem_mod);
 
     const library_module = b.createModule(.{
         .root_source_file = b.path("src/ra8_imgdec_abi.zig"),
@@ -29,6 +41,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
         .pic = true,
     });
+    library_module.addImport("ra8_mem", mem_mod);
     const library = b.addLibrary(.{
         .name = "ra8_imgdec",
         .linkage = .static,

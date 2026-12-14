@@ -19,6 +19,12 @@ pub fn build(b: *std.Build) void {
         .default_target = ra8_build.hostDefaultTargetQuery(b),
     });
     const optimize = b.standardOptimizeOption(.{});
+    const hal_mod = b.dependency("ra8_hal", .{ .target = target, .optimize = optimize }).module("ra8_hal");
+    _ = b.addModule("ra8_wdt_supervisor", .{
+        .root_source_file = b.path("src/ra8_wdt_supervisor.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
 
     const off_target = b.option(
         bool,
@@ -30,6 +36,7 @@ pub fn build(b: *std.Build) void {
     build_options.addOption(bool, "off_target", off_target);
 
     const library_module = b.createModule(.{
+        .imports = &.{ .{ .name = "ra8_hal", .module = hal_mod } },
         .root_source_file = b.path("src/ra8_wdt_supervisor_abi.zig"),
         .target = target,
         .optimize = optimize,
@@ -62,6 +69,7 @@ pub fn build(b: *std.Build) void {
     const internal_tests = b.addTest(.{ .root_module = internal_test_module });
 
     const abi_module = b.createModule(.{
+        .imports = &.{ .{ .name = "ra8_hal", .module = hal_mod } },
         .root_source_file = b.path("src/ra8_wdt_supervisor_abi.zig"),
         .target = target,
         .optimize = optimize,

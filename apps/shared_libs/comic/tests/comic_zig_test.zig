@@ -10,37 +10,6 @@ const t = @import("comic_types");
 
 export fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) callconv(.c) void {}
 
-export fn ra8_decomp_limits_default() callconv(.c) t.Ra8DecompLimits {
-    return .{
-        .max_output_bytes = 64 * 1024 * 1024,
-        .max_ratio = 1024,
-        .ratio_grace_bytes = 64 * 1024,
-        .max_entries = 4096,
-        .max_iterations = 1048576,
-        .max_depth = 2,
-    };
-}
-
-export fn ra8_decomp_budget_init(_: ?*anyopaque, _: ?*const anyopaque) callconv(.c) c_int {
-    return 0;
-}
-
-export fn ra8_decomp_budget_charge_entry(_: ?*t.Ra8DecompBudget) callconv(.c) t.ra8_err_t {
-    return t.k_ra8_ok;
-}
-
-export fn ra8_decomp_budget_charge_iter(_: ?*anyopaque) callconv(.c) c_int {
-    return 0;
-}
-
-export fn ra8_decomp_check_declared(_: ?*const t.Ra8DecompLimits, _: u64, _: u64) callconv(.c) t.ra8_err_t {
-    return t.k_ra8_ok;
-}
-
-export fn ra8_decomp_zip_entry_preflight(_: ?t.Ra8DecompReadFn, _: ?*anyopaque, _: u64) callconv(.c) t.ra8_err_t {
-    return t.k_ra8_ok;
-}
-
 export fn unarch_gzip_magic(_: ?[*]const u8, _: usize) callconv(.c) bool {
     return false;
 }
@@ -75,10 +44,6 @@ export fn unarch_xz_unwrap(
     return t.k_ra8_err_not_supported;
 }
 
-export fn ra8_imgdec_dims(_: ?[*]const u8, _: u32, _: ?*t.Ra8ImgdecGeom) callconv(.c) t.ra8_err_t {
-    return t.k_ra8_err_not_supported;
-}
-
 export fn jof_memstore_sink(_: ?*anyopaque, _: ?[*]const u8, _: usize) callconv(.c) t.ra8_err_t {
     return t.k_ra8_err_not_supported;
 }
@@ -108,18 +73,6 @@ export fn jof_read_tile(
     _: ?*u16,
     _: ?*u16,
 ) callconv(.c) t.ra8_err_t {
-    return t.k_ra8_err_not_supported;
-}
-
-export fn ra8_tile_cache_init(_: ?*t.Ra8TileCache, _: ?*const t.Ra8TileCacheCfg) callconv(.c) t.ra8_err_t {
-    return t.k_ra8_err_not_supported;
-}
-
-export fn ra8_tile_cache_get(_: ?*t.Ra8TileCache, _: ?*const t.Ra8TileKey, _: ?*t.Ra8Tile) callconv(.c) t.ra8_err_t {
-    return t.k_ra8_err_not_supported;
-}
-
-export fn ra8_tile_cache_put(_: ?*t.Ra8TileCache, _: ?[*]const u8) callconv(.c) t.ra8_err_t {
     return t.k_ra8_err_not_supported;
 }
 
@@ -318,9 +271,9 @@ test "comic_tiles budget and unbound state guards" {
     var empty: [1]u8 = .{0};
     try std.testing.expectEqual(t.k_ra8_err_invalid_size, comic_tiles_footprint(&empty, 0, &w, &h, &dec));
 
-    var r: t.ComicTileReader = .{};
-    var info: t.JofInfo = .{};
-    var tile: t.Ra8Tile = .{};
+    var r: t.ComicTileReader = std.mem.zeroes(t.ComicTileReader);
+    var info: t.JofInfo = std.mem.zeroes(t.JofInfo);
+    var tile: t.Ra8Tile = std.mem.zeroes(t.Ra8Tile);
     try std.testing.expectEqual(t.k_ra8_err_invalid_state, comic_tiles_info(&r, &info));
     try std.testing.expectEqual(t.k_ra8_err_invalid_state, comic_tiles_tile(&r, 0, 0, &tile));
     try std.testing.expectEqual(t.k_ra8_err_null_ptr, comic_tiles_release(&r, null));

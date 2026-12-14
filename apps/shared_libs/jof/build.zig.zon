@@ -4,6 +4,7 @@
     .fingerprint = 0xfcb524e107af7068,
     .minimum_zig_version = "0.17.0",
     .dependencies = .{
+        .ra8_jpeg = .{ .path = "../../../libs/ra8_jpeg" },
         .ra8_zig_build = .{ .path = "../../../tools/zig_build" },
         .compress = .{ .path = "../compress" },
         .webp = .{ .path = "../webp" },

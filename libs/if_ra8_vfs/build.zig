@@ -18,8 +18,12 @@ pub fn build(b: *std.Build) void {
         .default_target = ra8_build.hostDefaultTargetQuery(b),
     });
     const optimize = b.standardOptimizeOption(.{});
+    const fw_if_api_mod = b.dependency("if", .{ .target = target, .optimize = optimize }).module("fw_if_api");
+    const ra8_fs_mod = b.dependency("ra8_fs", .{ .target = target, .optimize = optimize }).module("ra8_fs");
+    const ra8_io_mod = b.dependency("ra8_io", .{ .target = target, .optimize = optimize }).module("ra8_io");
 
     const library_module = b.createModule(.{
+        .imports = &.{ .{ .name = "fw_if_api", .module = fw_if_api_mod }, .{ .name = "ra8_fs", .module = ra8_fs_mod }, .{ .name = "ra8_io", .module = ra8_io_mod } },
         .root_source_file = b.path("src/fw_if_fs_ra8_vfs_abi.zig"),
         .target = target,
         .optimize = optimize,
@@ -37,6 +41,7 @@ pub fn build(b: *std.Build) void {
     b.installArtifact(library);
 
     const abi_module = b.createModule(.{
+        .imports = &.{ .{ .name = "fw_if_api", .module = fw_if_api_mod }, .{ .name = "ra8_fs", .module = ra8_fs_mod }, .{ .name = "ra8_io", .module = ra8_io_mod } },
         .root_source_file = b.path("src/fw_if_fs_ra8_vfs_abi.zig"),
         .target = target,
         .optimize = optimize,

@@ -5,6 +5,12 @@
 //! `apps/shared_libs/rabook_import`.
 
 const std = @import("std");
+const ra8_core = @import("ra8_core");
+const ra8_fs = @import("ra8_fs");
+const ra8_mem = @import("ra8_mem");
+const book = @import("book");
+const epub = @import("epub");
+const rabook_compile = @import("rabook_compile");
 
 // ---- ra8_err_t (libs/ra8_core/inc/ra8_err.h, C23 enum : uint16_t) ---------
 
@@ -17,8 +23,8 @@ pub const k_ra8_err_hw_error: ra8_err_t = 0x204;
 pub const k_ra8_err_out_of_range: ra8_err_t = 0x208;
 pub const k_ra8_err_null_ptr: ra8_err_t = 0x504;
 
-pub extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) callconv(.c) void;
-pub extern fn ra8_log_emit_warn(tag: [*:0]const u8, message: [*:0]const u8) callconv(.c) void;
+pub const ra8_log_emit_error = ra8_core.log.emitError;
+pub const ra8_log_emit_warn = ra8_core.log.emitWarn;
 
 pub inline fn logError(tag: [:0]const u8, msg: [:0]const u8) void {
     ra8_log_emit_error(tag.ptr, msg.ptr);
@@ -31,7 +37,7 @@ pub inline fn logWarn(tag: [:0]const u8, msg: [:0]const u8) void {
 // ---- Opaque external handles ----------------------------------------------
 
 pub const Ra8FsMount = opaque {};
-pub const Ra8FsFile = opaque {};
+pub const Ra8FsFile = ra8_fs.File;
 pub const EpubBook = opaque {};
 pub const Ra8RabookBuffers = opaque {};
 pub const Ra8RabookPipelineScratch = opaque {};
@@ -40,33 +46,16 @@ pub const Ra8RabookPipelineScratch = opaque {};
 
 pub const k_ra8_fs_mode_read: u8 = 0;
 
-pub extern fn ra8_fs_open(
-    handle: ?*Ra8FsMount,
-    path: ?[*:0]const u8,
-    mode: u8,
-    out_file: ?*?*Ra8FsFile,
-) callconv(.c) ra8_err_t;
-pub extern fn ra8_fs_close(file: ?*Ra8FsFile) callconv(.c) ra8_err_t;
-pub extern fn ra8_fs_read(
-    file: ?*Ra8FsFile,
-    buf: ?[*]u8,
-    max_len: u32,
-    got_len: ?*u32,
-) callconv(.c) ra8_err_t;
-pub extern fn ra8_fs_write_file(
-    handle: ?*Ra8FsMount,
-    path: ?[*:0]const u8,
-    data: ?[*]const u8,
-    len: u32,
-) callconv(.c) ra8_err_t;
-pub extern fn ra8_fs_seek(file: ?*Ra8FsFile, offset_bytes: u64) callconv(.c) ra8_err_t;
-pub extern fn ra8_fs_size(file: ?*const Ra8FsFile, out_bytes: ?*u64) callconv(.c) ra8_err_t;
-pub extern fn ra8_fs_unlink(handle: ?*const Ra8FsMount, path: ?[*:0]const u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_fs_rename(
-    handle: ?*const Ra8FsMount,
-    old_path: ?[*:0]const u8,
-    new_path: ?[*:0]const u8,
-) callconv(.c) ra8_err_t;
+pub inline fn ra8_fs_open(handle: ?*Ra8FsMount, path: ?[*:0]const u8, mode: u8, out_file: ?*?*Ra8FsFile) ra8_err_t {
+    return ra8_fs.abi.ra8_fs_open(handle, path, @intCast(mode), out_file);
+}
+pub const ra8_fs_close = ra8_fs.abi.ra8_fs_close;
+pub const ra8_fs_read = ra8_fs.abi.ra8_fs_read;
+pub const ra8_fs_write_file = ra8_fs.abi.ra8_fs_write_file;
+pub const ra8_fs_seek = ra8_fs.abi.ra8_fs_seek;
+pub const ra8_fs_size = ra8_fs.abi.ra8_fs_size;
+pub const ra8_fs_unlink = ra8_fs.abi.ra8_fs_unlink;
+pub const ra8_fs_rename = ra8_fs.abi.ra8_fs_rename;
 
 // ---- epub.h / book.h / ra8_rabook_pipeline.h ------------------------------
 
@@ -78,20 +67,16 @@ pub const EpubStreamMedia = extern struct {
     size: u64 = 0,
 };
 
-pub extern fn epub_open_streamed(
-    media: ?*const EpubStreamMedia,
-    path: ?[*:0]const u8,
-    out_book: ?*EpubBook,
-) callconv(.c) ra8_err_t;
-pub extern fn epub_close(book: ?*EpubBook) callconv(.c) ra8_err_t;
-pub extern fn book_validate(blob: ?[*]const u8, size: usize) callconv(.c) ra8_err_t;
-pub extern fn rabook_compile_from_epub(
-    book: ?*EpubBook,
-    bufs: ?*const Ra8RabookBuffers,
-    scr: ?*const Ra8RabookPipelineScratch,
-    mount: ?*Ra8FsMount,
-    out_path: ?[*:0]const u8,
-) callconv(.c) ra8_err_t;
+pub inline fn epub_open_streamed(media: ?*const EpubStreamMedia, path: ?[*:0]const u8, out_book: ?*EpubBook) ra8_err_t {
+    return epub.abi.epub_open_streamed(media, path, out_book);
+}
+pub inline fn epub_close(bk: ?*EpubBook) ra8_err_t {
+    return epub.abi.epub_close(bk);
+}
+pub const book_validate = book.book_validate;
+pub inline fn rabook_compile_from_epub(bk: ?*EpubBook, bufs: ?*const Ra8RabookBuffers, scr: ?*const Ra8RabookPipelineScratch, mount: ?*Ra8FsMount, out_path: ?[*:0]const u8) ra8_err_t {
+    return rabook_compile.abi.rabook_compile_from_epub(@ptrCast(bk), @ptrCast(bufs), @ptrCast(scr), mount, out_path);
+}
 
 // ---- ra8_mem (vsource / keycache / vmem / vmem_stream) --------------------
 
@@ -187,35 +172,20 @@ pub const Ra8VmemStream = extern struct {
     size: u64 = 0,
 };
 
-pub extern fn ra8_vsource_init(vs: ?*Ra8Vsource, objs: ?[*]Ra8VsourceObj, cap: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_vsource_add_paged(
-    vs: ?*Ra8Vsource,
-    read: ?Ra8VsourceReadFn,
-    ctx: ?*anyopaque,
-    base: u64,
-    size: u64,
-    out_id: ?*u32,
-) callconv(.c) ra8_err_t;
-pub extern fn ra8_vsource_loader(
-    ctx: ?*anyopaque,
-    key: ?*const Ra8VmemKey,
-    frame_dst: ?[*]u8,
-    frame_bytes: u32,
-) callconv(.c) ra8_err_t;
-pub extern fn ra8_vmem_init(vm: ?*Ra8Vmem, cfg: ?*const Ra8VmemCfg) callconv(.c) ra8_err_t;
-pub extern fn ra8_vmem_stream_init(
-    st: ?*Ra8VmemStream,
-    vm: ?*Ra8Vmem,
-    object_id: u32,
-    size: u64,
-) callconv(.c) ra8_err_t;
-pub extern fn ra8_vmem_stream_read(
-    ctx: ?*anyopaque,
-    offset: u64,
-    buf: ?*anyopaque,
-    len: u32,
-    out_read: ?*u32,
-) callconv(.c) ra8_err_t;
+pub inline fn ra8_vsource_init(vs: ?*Ra8Vsource, objs: ?[*]Ra8VsourceObj, cap: u32) ra8_err_t {
+    return ra8_mem.abi.ra8_vsource_init(vs, objs, cap);
+}
+pub inline fn ra8_vsource_add_paged(vs: ?*Ra8Vsource, read: ?Ra8VsourceReadFn, ctx: ?*anyopaque, base: u64, size: u64, out_id: ?*u32) ra8_err_t {
+    return ra8_mem.abi.ra8_vsource_add_paged(vs, read, ctx, base, size, out_id);
+}
+pub const ra8_vsource_loader: *const fn (?*anyopaque, ?*const Ra8VmemKey, ?[*]u8, u32) callconv(.c) ra8_err_t = @ptrCast(&ra8_mem.abi.ra8_vsource_loader);
+pub inline fn ra8_vmem_init(vm: ?*Ra8Vmem, cfg: ?*const Ra8VmemCfg) ra8_err_t {
+    return ra8_mem.abi.ra8_vmem_init(vm, cfg);
+}
+pub inline fn ra8_vmem_stream_init(st: ?*Ra8VmemStream, vm: ?*Ra8Vmem, object_id: u32, size: u64) ra8_err_t {
+    return ra8_mem.abi.ra8_vmem_stream_init(st, vm, object_id, size);
+}
+pub const ra8_vmem_stream_read = ra8_mem.abi.ra8_vmem_stream_read;
 
 // ---- rabook_import.h / rabook_import_compiler.h / internal.h --------------
 

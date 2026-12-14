@@ -14,15 +14,7 @@ const err = abi.err;
 
 /// `ra8_jpeg_sw_encode`, resolved from `libs/ra8_jpeg` at link time. Left as an
 /// extern so the host suites keep substituting exactly what they do under C.
-extern fn ra8_jpeg_sw_encode(
-    rgb_buf: [*]const u8,
-    width: u16,
-    height: u16,
-    quality: u8,
-    out_buf: [*]u8,
-    out_capacity: u32,
-    out_bytes: *u32,
-) callconv(.c) u16;
+const ra8_jpeg_sw_encode = @import("ra8_jpeg").abi.swEncode;
 
 /// `ra8_camera_codec_jpeg_sw_cfg_t`.
 pub const Cfg = extern struct {

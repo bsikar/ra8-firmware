@@ -349,6 +349,40 @@ pub fn build(b: *std.Build) void {
     secure_abi.addImport("secure_compare", secure_compare);
     secure_abi.addImport("secure_scrub", secure_scrub);
 
+    const exported_err = b.addModule("err", .{
+        .root_source_file = b.path("src/internal/err.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    exported_err.addImport("log_err_names", log_err_names);
+
+    const exported_decomp = b.addModule("decomp", .{
+        .root_source_file = b.path("src/internal/decomp/root.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    inline for (decomp_units) |unit| {
+        exported_decomp.addImport(b.fmt("decomp_{s}", .{unit}), decomp_modules_by_unit.get(unit).?);
+    }
+    exported_decomp.addImport("err", exported_err);
+
+    const exported_secure = b.addModule("secure", .{
+        .root_source_file = b.path("src/internal/secure/root.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    exported_secure.addImport("secure_compare", secure_compare);
+    exported_secure.addImport("secure_scrub", secure_scrub);
+
+    const exported_core = b.addModule("ra8_core", .{
+        .root_source_file = b.path("src/ra8_core.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    exported_core.addImport("err", exported_err);
+    exported_core.addImport("decomp", exported_decomp);
+    exported_core.addImport("secure", exported_secure);
+
     // The startup zero-fill for `.sdram_data`. One internal unit: the
     // half-open span rule and the byte fill, plus the target/host split over
     // where the section actually is, which is the same shape the stack

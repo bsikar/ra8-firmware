@@ -6,31 +6,34 @@
 
 const builtin = @import("builtin");
 const std = @import("std");
+const ra8_core = @import("ra8_core");
+const ra8_mem = @import("ra8_mem");
+const ra8_imgdec = @import("ra8_imgdec");
+const unarch = @import("unarch");
+const jof = @import("jof");
 
 pub const k_c_max_align: usize = @max(@alignOf(u64), @alignOf(c_longdouble));
 pub const mz_enum_t = if (builtin.target.cpu.arch.isArm() and builtin.os.tag == .freestanding) u8 else c_int;
 
-// ---- ra8_err_t (libs/ra8_core/inc/ra8_err.h, C23 enum : uint16_t) ---------
+// ---- ra8_err_t & ra8_log (via @import("ra8_core")) ------------------------
 
-pub const ra8_err_t = u16;
-pub const k_ra8_ok: ra8_err_t = 0;
-pub const k_ra8_err_no_mem: ra8_err_t = 0x102;
-pub const k_ra8_err_invalid_arg: ra8_err_t = 0x103;
-pub const k_ra8_err_invalid_state: ra8_err_t = 0x104;
-pub const k_ra8_err_invalid_size: ra8_err_t = 0x105;
-pub const k_ra8_err_not_found: ra8_err_t = 0x106;
-pub const k_ra8_err_not_supported: ra8_err_t = 0x107;
-pub const k_ra8_err_out_of_range: ra8_err_t = 0x208;
-pub const k_ra8_err_validation_failed: ra8_err_t = 0x501;
-pub const k_ra8_err_checksum_mismatch: ra8_err_t = 0x502;
-pub const k_ra8_err_null_ptr: ra8_err_t = 0x504;
-pub const k_ra8_err_decomp_entries: ra8_err_t = 0x507;
-pub const k_ra8_err_decomp_depth: ra8_err_t = 0x508;
-
-pub extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) callconv(.c) void;
+pub const ra8_err_t = ra8_core.err.ra8_err_t;
+pub const k_ra8_ok = ra8_core.err.k_ra8_ok;
+pub const k_ra8_err_no_mem = ra8_core.err.k_ra8_err_no_mem;
+pub const k_ra8_err_invalid_arg = ra8_core.err.k_ra8_err_invalid_arg;
+pub const k_ra8_err_invalid_state = ra8_core.err.k_ra8_err_invalid_state;
+pub const k_ra8_err_invalid_size = ra8_core.err.k_ra8_err_invalid_size;
+pub const k_ra8_err_not_found = ra8_core.err.k_ra8_err_not_found;
+pub const k_ra8_err_not_supported = ra8_core.err.k_ra8_err_not_supported;
+pub const k_ra8_err_out_of_range = ra8_core.err.k_ra8_err_out_of_range;
+pub const k_ra8_err_validation_failed = ra8_core.err.k_ra8_err_validation_failed;
+pub const k_ra8_err_checksum_mismatch = ra8_core.err.k_ra8_err_checksum_mismatch;
+pub const k_ra8_err_null_ptr = ra8_core.err.k_ra8_err_null_ptr;
+pub const k_ra8_err_decomp_entries = ra8_core.err.k_ra8_err_decomp_entries;
+pub const k_ra8_err_decomp_depth = ra8_core.err.k_ra8_err_decomp_depth;
 
 pub inline fn logError(tag: [:0]const u8, msg: [:0]const u8) void {
-    ra8_log_emit_error(tag.ptr, msg.ptr);
+    ra8_core.log.emitError(tag.ptr, msg.ptr);
 }
 
 // ---- epub_miniz_alloc.h ---------------------------------------------------
@@ -144,113 +147,57 @@ pub extern fn mz_zip_reader_extract_to_mem(
 ) callconv(.c) c_int;
 pub extern fn mz_zip_reader_end(pZip: ?*MzZipArchive) callconv(.c) c_int;
 
-// ---- ra8_decomp_limits.h --------------------------------------------------
+// ---- ra8_decomp & unarch (via @import("ra8_core") / @import("unarch")) ----
 
-pub const Ra8DecompLimits = extern struct {
-    max_output_bytes: u64 = 0,
-    max_ratio: u32 = 0,
-    ratio_grace_bytes: u32 = 0,
-    max_entries: u32 = 0,
-    max_iterations: u32 = 0,
-    max_depth: u8 = 0,
-};
+pub const Ra8DecompLimits = ra8_core.decomp.Limits;
+pub const Ra8DecompBudget = ra8_core.decomp.Budget;
+pub const Ra8DecompReadFn = ra8_core.decomp.ReadFn;
 
-pub const Ra8DecompBudget = extern struct {
-    limits: Ra8DecompLimits = .{},
-    out_bytes: u64 = 0,
-    in_bytes: u64 = 0,
-    entries: u32 = 0,
-    iters: u32 = 0,
-    depth: u8 = 0,
-};
+pub fn ra8_decomp_limits_default() Ra8DecompLimits {
+    return ra8_core.decomp.defaultLimits();
+}
+pub fn ra8_decomp_budget_charge_entry(b: ?*Ra8DecompBudget) ra8_err_t {
+    const tracker = b orelse return k_ra8_err_null_ptr;
+    return ra8_core.decomp.budgetChargeEntry(tracker);
+}
+pub fn ra8_decomp_check_declared(limits: ?*const Ra8DecompLimits, comp_size: u64, out_size: u64) ra8_err_t {
+    const bound = limits orelse return k_ra8_err_null_ptr;
+    return ra8_core.decomp.checkDeclaredCode(bound, comp_size, out_size);
+}
+pub const ra8_decomp_zip_entry_preflight = ra8_core.decomp.zipEntryPreflight;
 
-pub const Ra8DecompReadFn = *const fn (?*anyopaque, u64, ?*anyopaque, usize) callconv(.c) usize;
-
-pub extern fn ra8_decomp_limits_default() callconv(.c) Ra8DecompLimits;
-pub extern fn ra8_decomp_budget_charge_entry(b: ?*Ra8DecompBudget) callconv(.c) ra8_err_t;
-pub extern fn ra8_decomp_check_declared(
-    limits: ?*const Ra8DecompLimits,
-    comp_size: u64,
-    out_size: u64,
-) callconv(.c) ra8_err_t;
-pub extern fn ra8_decomp_zip_entry_preflight(
-    read: ?Ra8DecompReadFn,
-    ctx: ?*anyopaque,
-    archive_size: u64,
-) callconv(.c) ra8_err_t;
-
-// ---- unarch_io.h / unarch_tar.h / unarch_gzip.h / unarch_xz.h -------------
-
-pub const UnarchReadFn = *const fn (?*anyopaque, u64, ?*anyopaque, usize) callconv(.c) usize;
-
-pub const UnarchMem = extern struct {
-    base: ?[*]const u8 = null,
-    len: usize = 0,
-};
-
-pub const UnarchTar = extern struct {
-    read: ?UnarchReadFn = null,
-    ctx: ?*anyopaque = null,
-    size: u64 = 0,
-    budget: Ra8DecompBudget = .{},
-    live: bool = false,
-};
-
-pub const UnarchTarEntry = extern struct {
-    data_off: u64 = 0,
-    size: u64 = 0,
-    next_off: u64 = 0,
-    name_len: u16 = 0,
-    is_file: u8 = 0,
-    is_dir: u8 = 0,
-};
-
-pub extern fn unarch_mem_read(ctx: ?*const anyopaque, offset: u64, buf: ?*anyopaque, len: usize) callconv(.c) usize;
-pub extern fn unarch_tar_open(
-    t: ?*UnarchTar,
-    read: ?UnarchReadFn,
-    ctx: ?*anyopaque,
-    size: u64,
-    limits: ?*const Ra8DecompLimits,
-) callconv(.c) ra8_err_t;
-pub extern fn unarch_tar_next(
-    t: ?*UnarchTar,
-    off: u64,
-    name_buf: ?[*]u8,
-    name_cap: u16,
-    out: ?*UnarchTarEntry,
-) callconv(.c) ra8_err_t;
-pub extern fn unarch_tar_read(
-    t: ?*UnarchTar,
-    ent: ?*const UnarchTarEntry,
-    buf: ?[*]u8,
-    cap: usize,
-    got: ?*usize,
-) callconv(.c) ra8_err_t;
-
-pub extern fn unarch_gzip_magic(bytes: ?[*]const u8, len: usize) callconv(.c) bool;
-pub extern fn unarch_gzip_unwrap(
-    read: ?UnarchReadFn,
-    ctx: ?*anyopaque,
-    size: u64,
-    out: ?[*]u8,
-    out_cap: usize,
-    limits: ?*const Ra8DecompLimits,
-    out_len: ?*usize,
-) callconv(.c) ra8_err_t;
-
-pub extern fn unarch_xz_magic(bytes: ?[*]const u8, len: usize) callconv(.c) bool;
-pub extern fn unarch_xz_unwrap(
-    read: ?UnarchReadFn,
-    ctx: ?*anyopaque,
-    size: u64,
-    out: ?[*]u8,
-    out_cap: usize,
-    scratch: ?*anyopaque,
-    scratch_len: u32,
-    limits: ?*const Ra8DecompLimits,
-    out_len: ?*usize,
-) callconv(.c) ra8_err_t;
+pub const UnarchReadFn = unarch.ReadFn;
+pub const UnarchMem = unarch.Mem;
+pub const UnarchTar = unarch.Tar;
+pub const UnarchTarEntry = unarch.TarEntry;
+pub const unarch_mem_read = unarch.memRead;
+pub inline fn unarch_tar_open(t_ptr: ?*UnarchTar, read: ?UnarchReadFn, ctx: ?*anyopaque, size: u64, limits: ?*const Ra8DecompLimits) ra8_err_t {
+    return unarch.tarOpen(t_ptr orelse return k_ra8_err_null_ptr, read orelse return k_ra8_err_null_ptr, ctx, size, limits);
+}
+pub inline fn unarch_tar_next(t_ptr: ?*UnarchTar, off: u64, name_buf: ?[*]u8, name_cap: u16, out: ?*UnarchTarEntry) ra8_err_t {
+    const buf = if (name_buf) |p| p[0..name_cap] else return k_ra8_err_null_ptr;
+    return unarch.tarNext(t_ptr orelse return k_ra8_err_null_ptr, off, buf, out orelse return k_ra8_err_null_ptr);
+}
+pub inline fn unarch_tar_read(t_ptr: ?*UnarchTar, ent: ?*const UnarchTarEntry, buf: ?[*]u8, cap: usize, got: ?*usize) ra8_err_t {
+    const out = if (buf) |p| p[0..cap] else return k_ra8_err_null_ptr;
+    return unarch.tarRead(t_ptr orelse return k_ra8_err_null_ptr, ent orelse return k_ra8_err_null_ptr, out, got orelse return k_ra8_err_null_ptr);
+}
+pub inline fn unarch_gzip_magic(bytes: ?[*]const u8, len: usize) bool {
+    const ptr = bytes orelse return false;
+    return unarch.gzipMagic(ptr[0..len]);
+}
+pub inline fn unarch_gzip_unwrap(read: ?UnarchReadFn, ctx: ?*anyopaque, size: u64, out: ?[*]u8, out_cap: usize, limits: ?*const Ra8DecompLimits, out_len: ?*usize) ra8_err_t {
+    const dst = if (out) |p| p[0..out_cap] else return k_ra8_err_null_ptr;
+    return unarch.gzipUnwrap(read orelse return k_ra8_err_null_ptr, ctx, size, dst, limits, out_len orelse return k_ra8_err_null_ptr);
+}
+pub inline fn unarch_xz_magic(bytes: ?[*]const u8, len: usize) bool {
+    const ptr = bytes orelse return false;
+    return unarch.xzMagic(ptr[0..len]);
+}
+pub inline fn unarch_xz_unwrap(read: ?UnarchReadFn, ctx: ?*anyopaque, size: u64, out: ?[*]u8, out_cap: usize, scratch: ?*anyopaque, scratch_len: u32, limits: ?*const Ra8DecompLimits, out_len: ?*usize) ra8_err_t {
+    const dst = if (out) |p| p[0..out_cap] else return k_ra8_err_null_ptr;
+    return unarch.xzUnwrap(read orelse return k_ra8_err_null_ptr, ctx, size, dst, scratch, scratch_len, limits, out_len orelse return k_ra8_err_null_ptr);
+}
 
 // ---- ra8_rar.h ------------------------------------------------------------
 
@@ -405,188 +352,73 @@ pub const Comic = extern struct {
     miniz_workspace: EpubMinizWorkspace = .{},
 };
 
-// ---- jof / ra8_tile_cache / ra8_imgdec / comic_tiles.h --------------------
+// ---- ra8_imgdec / jof / ra8_mem (direct Zig module imports) ---------------
 
-pub const k_ra8_imgdec_format_jpeg: u32 = 1 << 0;
-pub const k_ra8_imgdec_format_png: u32 = 1 << 1;
-pub const k_ra8_imgdec_format_webp: u32 = 1 << 2;
-pub const k_ra8_imgdec_dim_max: u32 = 4096;
+pub const k_ra8_imgdec_format_jpeg: u32 = ra8_imgdec.Format.jpeg;
+pub const k_ra8_imgdec_format_png: u32 = ra8_imgdec.Format.png;
+pub const k_ra8_imgdec_format_webp: u32 = ra8_imgdec.Format.webp;
+pub const k_ra8_imgdec_dim_max: u32 = ra8_imgdec.vocab.Limits.dim_max;
+pub const Ra8ImgdecGeom = ra8_imgdec.Geom;
+pub const ra8_imgdec_dims = ra8_imgdec.dimsCode;
 
-pub const Ra8ImgdecGeom = extern struct {
-    format: u32 = 0,
-    width_px: u32 = 0,
-    height_px: u32 = 0,
-};
+pub const JofPreadFn = jof.PreadFn;
+pub const JofPullFn = jof.PullFn;
+pub const JofSinkFn = jof.SinkFn;
+pub const JofInfo = jof.Info;
+pub const JofMemstore = jof.Memstore;
+pub const JofProduceCfg = jof.ProduceCfg;
+pub const jof_memstore_sink = jof.memstoreSink;
+pub const jof_memstore_pread = jof.memstorePread;
+pub const jof_produce = jof.produce;
+pub const jof_parse = jof.parse;
+pub inline fn jof_read_tile(pread: ?JofPreadFn, ctx: ?*anyopaque, info: ?*const JofInfo, tile_x: u16, tile_y: u16, scratch: ?[*]u8, scratch_cap: u32, out_px: ?[*]u8, out_cap: usize, out_w: ?*u16, out_h: ?*u16) ra8_err_t {
+    return jof.readTile(
+        pread,
+        ctx,
+        info orelse return k_ra8_err_null_ptr,
+        tile_x,
+        tile_y,
+        scratch,
+        scratch_cap,
+        out_px orelse return k_ra8_err_null_ptr,
+        @intCast(out_cap),
+        out_w orelse return k_ra8_err_null_ptr,
+        out_h orelse return k_ra8_err_null_ptr,
+    );
+}
 
-pub extern fn ra8_imgdec_dims(
-    bytes: ?[*]const u8,
-    byte_count: u32,
-    out: ?*Ra8ImgdecGeom,
-) callconv(.c) ra8_err_t;
+pub const Ra8KeycacheCell = ra8_mem.keycache.Cell;
+pub const Ra8KeycacheCfg = ra8_mem.keycache.Cfg;
+pub const Ra8Keycache = ra8_mem.keycache.State;
+pub const Ra8TileKey = ra8_mem.tile_cache.Key;
+pub const Ra8TileDims = ra8_mem.tile_cache.Dims;
+pub const Ra8Tile = ra8_mem.tile_cache.Tile;
+pub const Ra8TileDecodeFn = ra8_mem.tile_cache.DecodeFn;
+pub const Ra8TileCacheCfg = ra8_mem.tile_cache.Cfg;
+pub const Ra8TileCache = ra8_mem.Tiles;
 
-pub const JofPreadFn = *const fn (?*anyopaque, u64, ?[*]u8, usize, ?*usize) callconv(.c) ra8_err_t;
-pub const JofPullFn = *const fn (?*anyopaque, ?[*]u8, usize, ?*usize) callconv(.c) ra8_err_t;
-pub const JofSinkFn = *const fn (?*anyopaque, ?[*]const u8, usize) callconv(.c) ra8_err_t;
-
-pub const JofInfo = extern struct {
-    width: u16 = 0,
-    height: u16 = 0,
-    tile_w: u16 = 0,
-    tile_h: u16 = 0,
-    tile_cols: u16 = 0,
-    tile_rows: u16 = 0,
-    bpp: u8 = 0,
-    codec: u8 = 0,
-    tile_count: u32 = 0,
-    index_off: u32 = 0,
-    total_size: u32 = 0,
-};
-
-pub const JofMemstore = extern struct {
-    buf: ?[*]u8 = null,
-    cap: usize = 0,
-    len: usize = 0,
-};
-
-pub const JofProduceCfg = extern struct {
-    pull: ?JofPullFn = null,
-    pull_ctx: ?*anyopaque = null,
-    sink: ?JofSinkFn = null,
-    sink_ctx: ?*anyopaque = null,
-    tile_w: u16 = 0,
-    tile_h: u16 = 0,
-    codec: u8 = 0,
-    max_width: u16 = 0,
-    max_height: u16 = 0,
-    work: ?[*]u8 = null,
-    work_cap: usize = 0,
-    webp_work: ?[*]u8 = null,
-    webp_work_cap: usize = 0,
-};
-
-pub extern fn jof_memstore_sink(ctx: ?*anyopaque, bytes: ?[*]const u8, len: usize) callconv(.c) ra8_err_t;
-pub extern fn jof_memstore_pread(
-    ctx: ?*anyopaque,
-    offset: u64,
-    buf: ?[*]u8,
-    len: usize,
-    got: ?*usize,
-) callconv(.c) ra8_err_t;
-pub extern fn jof_produce(cfg: ?*const JofProduceCfg, out_info: ?*JofInfo) callconv(.c) ra8_err_t;
-pub extern fn jof_parse(
-    pread: ?JofPreadFn,
-    ctx: ?*anyopaque,
-    total_size: u64,
-    out_info: ?*JofInfo,
-) callconv(.c) ra8_err_t;
-pub extern fn jof_read_tile(
-    pread: ?JofPreadFn,
-    ctx: ?*anyopaque,
-    info: ?*const JofInfo,
-    tile_x: u16,
-    tile_y: u16,
-    scratch: ?[*]u8,
-    scratch_cap: u32,
-    out_px: ?[*]u8,
-    out_cap: usize,
-    out_w: ?*u16,
-    out_h: ?*u16,
-) callconv(.c) ra8_err_t;
-
-pub const Ra8KeycacheHashFn = *const fn (?*const anyopaque, u32, ?*anyopaque) callconv(.c) u32;
-pub const Ra8KeycacheRenderFn = *const fn (?*anyopaque, ?*const anyopaque, ?[*]u8, u32, ?*anyopaque) callconv(.c) ra8_err_t;
-
-pub const Ra8KeycacheCell = extern struct {
-    prev: i32 = 0,
-    next: i32 = 0,
-    hash_next: i32 = 0,
-    pin_count: u16 = 0,
-    seg: u8 = 0,
-    valid: u8 = 0,
-};
-
-pub const Ra8KeycacheCfg = extern struct {
-    cell_mem: ?[*]u8 = null,
-    cell_bytes: u32 = 0,
-    cell_count: u32 = 0,
-    key_mem: ?[*]u8 = null,
-    key_bytes: u32 = 0,
-    user_mem: ?[*]u8 = null,
-    user_bytes: u32 = 0,
-    meta: ?[*]Ra8KeycacheCell = null,
-    buckets: ?[*]i32 = null,
-    bucket_count: u32 = 0,
-    render: ?Ra8KeycacheRenderFn = null,
-    render_ctx: ?*anyopaque = null,
-    evict: u8 = 0,
-    protected_pct: u8 = 0,
-    hash: ?Ra8KeycacheHashFn = null,
-    hash_ctx: ?*anyopaque = null,
-};
-
-pub const Ra8Keycache = extern struct {
-    cfg: Ra8KeycacheCfg = .{},
-    pb_head: i32 = 0,
-    pb_tail: i32 = 0,
-    pt_head: i32 = 0,
-    pt_tail: i32 = 0,
-    protected_count: u32 = 0,
-    protected_cap: u32 = 0,
-    hits: u32 = 0,
-    misses: u32 = 0,
-    evictions: u32 = 0,
-};
-
-pub const Ra8TileKey = extern struct {
-    image_id: u32 = 0,
-    tile_x: u16 = 0,
-    tile_y: u16 = 0,
-    zoom: u16 = 0,
-    reserved: u16 = 0,
-};
-
-pub const Ra8TileDims = extern struct {
-    w: u16 = 0,
-    h: u16 = 0,
-};
-
-pub const Ra8Tile = extern struct {
-    pixels: ?[*]const u8 = null,
-    width: u16 = 0,
-    height: u16 = 0,
-};
-
-pub const Ra8TileDecodeFn = *const fn (
-    ?*anyopaque,
-    ?*const Ra8TileKey,
-    ?[*]u8,
-    u32,
-    ?*u16,
-    ?*u16,
-) callconv(.c) ra8_err_t;
-
-pub const Ra8TileCacheCfg = extern struct {
-    cell_mem: ?[*]u8 = null,
-    cell_bytes: u32 = 0,
-    cell_count: u32 = 0,
-    meta: ?[*]Ra8KeycacheCell = null,
-    keys: ?[*]Ra8TileKey = null,
-    dims: ?[*]Ra8TileDims = null,
-    buckets: ?[*]i32 = null,
-    bucket_count: u32 = 0,
-    decode: ?Ra8TileDecodeFn = null,
-    decode_ctx: ?*anyopaque = null,
-};
-
-pub const Ra8TileCache = extern struct {
-    kc: Ra8Keycache = .{},
-    decode: ?Ra8TileDecodeFn = null,
-    decode_ctx: ?*anyopaque = null,
-};
-
-pub extern fn ra8_tile_cache_init(tc: ?*Ra8TileCache, cfg: ?*const Ra8TileCacheCfg) callconv(.c) ra8_err_t;
-pub extern fn ra8_tile_cache_get(tc: ?*Ra8TileCache, key: ?*const Ra8TileKey, out: ?*Ra8Tile) callconv(.c) ra8_err_t;
-pub extern fn ra8_tile_cache_put(tc: ?*Ra8TileCache, pixels: ?[*]const u8) callconv(.c) ra8_err_t;
+pub fn ra8_tile_cache_init(tc: ?*Ra8TileCache, cfg: ?*const Ra8TileCacheCfg) ra8_err_t {
+    const cache = tc orelse return k_ra8_err_null_ptr;
+    const c = cfg orelse return k_ra8_err_null_ptr;
+    return ra8_mem.Tiles.init(cache, c).code();
+}
+pub fn ra8_tile_cache_get(tc: ?*Ra8TileCache, key: ?*const Ra8TileKey, out: ?*Ra8Tile) ra8_err_t {
+    const cache = tc orelse return k_ra8_err_null_ptr;
+    const k = key orelse return k_ra8_err_null_ptr;
+    const o = out orelse return k_ra8_err_null_ptr;
+    switch (ra8_mem.Tiles.get(cache, k)) {
+        .tile => |tile| {
+            o.* = tile;
+            return k_ra8_ok;
+        },
+        .failed => |err| return err.code(),
+    }
+}
+pub fn ra8_tile_cache_put(tc: ?*Ra8TileCache, pixels: ?[*]const u8) ra8_err_t {
+    const cache = tc orelse return k_ra8_err_null_ptr;
+    const px = pixels orelse return k_ra8_err_null_ptr;
+    return ra8_mem.Tiles.put(cache, px).code();
+}
 
 pub const k_comic_tiles_decoded_bpp: u64 = 4;
 
@@ -605,7 +437,7 @@ pub const ComicTilesImportCfg = extern struct {
 };
 
 pub const ComicTileReader = extern struct {
-    cache: Ra8TileCache = .{},
+    cache: Ra8TileCache = std.mem.zeroes(Ra8TileCache),
     store: JofMemstore = .{},
     info: JofInfo = .{},
     scratch: ?[*]u8 = null,

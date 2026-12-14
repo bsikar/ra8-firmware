@@ -11,6 +11,7 @@
 //! Static storage with no context, because the stub serves one port: the ops
 //! ignore the context the port hands them.
 
+const fw_uart = @import("fw_if_api").uart;
 const stub = @import("uart_stub");
 
 /// `ra8_err.h` codes these ops can return.
@@ -20,7 +21,6 @@ pub const Err = struct {
     pub const not_found: u16 = 0x106;
 };
 
-extern fn fw_uart_bind(uart: ?*Handle, iface: ?*const Iface, ctx: ?*anyopaque) callconv(.c) u16;
 
 /// `fw_uart_config_t`, as the C header lays it out (u32 then three u8s).
 pub const Config = extern struct {
@@ -116,5 +116,5 @@ pub export fn fw_uart_stub_iface() callconv(.c) *const Iface {
 }
 
 pub export fn fw_uart_stub_bind(uart: ?*Handle) callconv(.c) u16 {
-    return fw_uart_bind(uart, &iface, null);
+    return fw_uart.bind(@ptrCast(uart), @ptrCast(&iface), null);
 }

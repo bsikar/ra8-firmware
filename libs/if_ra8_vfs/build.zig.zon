@@ -4,6 +4,9 @@
     .fingerprint = 0x7db05783c1c5e69b,
     .minimum_zig_version = "0.17.0",
     .dependencies = .{
+        .ra8_io = .{ .path = "../ra8_io" },
+        .ra8_fs = .{ .path = "../ra8_fs" },
+        .@"if" = .{ .path = "../if" },
         // Shared host-target selection (see tools/zig_build/macos_host.zig, RA8FW-330).
         .ra8_zig_build = .{ .path = "../../tools/zig_build" },
     },

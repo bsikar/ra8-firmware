@@ -33,9 +33,11 @@ pub const NetPalError = enum(u16) {
 /// Component tag on the library's log lines, matching the C's `s_tag`.
 const tag: [*:0]const u8 = "NETPAL";
 
-extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
-extern fn ra8_log_emit_error_val(tag: [*:0]const u8, message: [*:0]const u8, value: u32) void;
-extern fn ra8_log_emit_info(tag: [*:0]const u8, message: [*:0]const u8) void;
+const ra8_core_log = @import("ra8_core").log;
+const ra8_hal = @import("ra8_hal");
+const ra8_log_emit_error = ra8_core_log.emitError;
+const ra8_log_emit_error_val = ra8_core_log.emitErrorVal;
+const ra8_log_emit_info = ra8_core_log.emitInfo;
 
 /// Stack-facing event callback (`ra8_net_pal_event_fn_t`).
 pub const EventFn = *const fn (ctx: ?*anyopaque, event_mask: u32) callconv(.c) void;
@@ -44,17 +46,11 @@ pub const EventFn = *const fn (ctx: ?*anyopaque, event_mask: u32) callconv(.c) v
 const EthEventFn = *const fn (ctx: ?*anyopaque, status_mask: u32) callconv(.c) void;
 
 /// PHY link snapshot (`ra8_eth_link_t`), filled by `ra8_eth_link_status`.
-const EthLink = extern struct {
-    link_up: u8 = 0,
-    speed_mbps: u16 = 0,
-    full_duplex: u8 = 0,
-    bmsr: u16 = 0,
-};
-
-extern fn ra8_eth_init() u16;
-extern fn ra8_eth_deinit() u16;
-extern fn ra8_eth_attach_handler(handler: ?EthEventFn, ctx: ?*anyopaque) void;
-extern fn ra8_eth_link_status(out_status: *EthLink) u16;
+const EthLink = ra8_hal.eth.Link;
+const ra8_eth_init = ra8_hal.abi.ra8_eth_init;
+const ra8_eth_deinit = ra8_hal.abi.ra8_eth_deinit;
+const ra8_eth_attach_handler = ra8_hal.abi.ra8_eth_attach_handler;
+const ra8_eth_link_status = ra8_hal.abi.ra8_eth_link_status;
 
 /// Singleton PAL state: one ESWM block per chip, so one instance.
 const State = struct {

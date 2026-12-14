@@ -6,14 +6,6 @@
 const std = @import("std");
 
 /// Installs the silent `ra8_log_emit_error` backend sink.
-pub fn LogSink() type {
-    return struct {
-        comptime {
-            _ = &ra8_log_emit_error;
-        }
-        export fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) callconv(.c) void {}
-    };
-}
 
 /// Book descriptor and sub-rectangle read stubs for `zoom_book` tests.
 pub fn BookStubs(comptime book: type) type {
@@ -26,12 +18,8 @@ pub fn BookStubs(comptime book: type) type {
         pub var test_rect_err: Err = .ok;
         pub var test_last: struct { x: u32 = 0, y: u32 = 0, w: u32 = 0, h: u32 = 0, stride: u32 = 0 } = .{};
 
-        comptime {
-            _ = &book_src_image;
-            _ = &book_src_image_rect;
-        }
 
-        export fn book_src_image(src: ?*const anyopaque, idx: u32, out_img: ?*BookImage) callconv(.c) Err {
+        pub fn bookSrcImage(src: ?*const anyopaque, idx: u32, out_img: ?*BookImage) Err {
             _ = src;
             if (out_img == null) return .null_ptr;
             out_img.?.* = test_img;
@@ -41,7 +29,7 @@ pub fn BookStubs(comptime book: type) type {
             return test_img_err;
         }
 
-        export fn book_src_image_rect(src: ?*const anyopaque, img: ?*const BookImage, x: u32, y: u32, w: u32, h: u32, out: ?[*]u8, out_stride: u32) callconv(.c) Err {
+        pub fn bookSrcImageRect(src: ?*const anyopaque, img: ?*const BookImage, x: u32, y: u32, w: u32, h: u32, out: ?[*]u8, out_stride: u32) Err {
             _ = src;
             _ = img;
             test_rect_calls += 1;
@@ -68,12 +56,8 @@ pub fn DitherBlitStubs(comptime render: type) type {
         pub var blit_args: BlitArgs = .{};
         pub var read_fail: bool = false;
 
-        comptime {
-            _ = &ra8_gfx_dither_gray8_to_gray4_tone;
-            _ = &ra8_gfx_blit_gray4_zoom;
-        }
 
-        export fn ra8_gfx_dither_gray8_to_gray4_tone(map: ?*const ToneMap, src: [*]const u8, w: i32, h: i32, origin_x: i32, origin_y: i32, out: [*]u8, out_cap: u32, out_size: *u32) callconv(.c) Err {
+        pub fn ditherGray8ToGray4Tone(map: ?*const ToneMap, src: [*]const u8, w: i32, h: i32, origin_x: i32, origin_y: i32, out: [*]u8, out_cap: u32, out_size: *u32) Err {
             _ = map;
             dither_calls += 1;
             dither_args = .{ .w = w, .h = h, .origin_x = origin_x, .origin_y = origin_y, .out_cap = out_cap };
@@ -90,7 +74,7 @@ pub fn DitherBlitStubs(comptime render: type) type {
             return dither_err;
         }
 
-        export fn ra8_gfx_blit_gray4_zoom(src: [*]const u8, src_w: i32, src_h: i32, sx: i32, sy: i32, sw: i32, sh: i32, zoom_arg: i32, dst_x: i32, dst_y: i32) callconv(.c) Err {
+        pub fn blitGray4Zoom(src: [*]const u8, src_w: i32, src_h: i32, sx: i32, sy: i32, sw: i32, sh: i32, zoom_arg: i32, dst_x: i32, dst_y: i32) Err {
             _ = src;
             _ = sx;
             _ = sy;
@@ -123,12 +107,8 @@ pub fn ChromeStubs(comptime Err: type) type {
         pub var text_calls: u32 = 0;
         pub var last_text: [48]u8 = @splat(0);
 
-        comptime {
-            _ = &ra8_gfx_rect;
-            _ = &ra8_gfx_text_out_face;
-        }
 
-        export fn ra8_gfx_rect(x: i32, y: i32, w: i32, h: i32, color: u32, filled: bool) callconv(.c) Err {
+        pub fn gfxRect(x: i32, y: i32, w: i32, h: i32, color: u32, filled: bool) Err {
             _ = x;
             _ = y;
             _ = w;
@@ -139,7 +119,7 @@ pub fn ChromeStubs(comptime Err: type) type {
             return .ok;
         }
 
-        export fn ra8_gfx_text_out_face(x: i32, y: i32, str: [*:0]const u8, face: u8, fg: u32, bg: u32) callconv(.c) Err {
+        pub fn gfxTextOutFace(x: i32, y: i32, str: [*:0]const u8, face: u8, fg: u32, bg: u32) Err {
             _ = x;
             _ = y;
             _ = face;
@@ -193,14 +173,8 @@ pub fn TileStubs(comptime tiles: type) type {
         pub var cache_cell: u8 = 0;
         pub var tile_bytes: [t_cols * t_rows][32 * 32]u8 = undefined;
 
-        comptime {
-            _ = &ra8_tile_cache_get;
-            _ = &ra8_tile_cache_put;
-            _ = &ra8_tile_rect_of_pixels;
-            _ = &ra8_tile_cache_prefetch_pan;
-        }
 
-        export fn ra8_tile_cache_get(tc: ?*TileCache, key: ?*const TileKey, out_tile: ?*Tile) callconv(.c) Err {
+        pub fn tileCacheGet(tc: ?*TileCache, key: ?*const TileKey, out_tile: ?*Tile) Err {
             _ = tc;
             get_calls += 1;
             if (out_tile == null) return .null_ptr;
@@ -217,14 +191,14 @@ pub fn TileStubs(comptime tiles: type) type {
             return .ok;
         }
 
-        export fn ra8_tile_cache_put(tc: ?*TileCache, pixels: ?[*]const u8) callconv(.c) Err {
+        pub fn tileCachePut(tc: ?*TileCache, pixels: ?[*]const u8) Err {
             _ = tc;
             _ = pixels;
             put_calls += 1;
             return put_err;
         }
 
-        export fn ra8_tile_rect_of_pixels(px: u32, py: u32, pw: u32, ph: u32, tile_w: u16, tile_h: u16, tile_cols: u16, tile_rows: u16, out: ?*TileRect) callconv(.c) Err {
+        pub fn tileRectOfPixels(px: u32, py: u32, pw: u32, ph: u32, tile_w: u16, tile_h: u16, tile_cols: u16, tile_rows: u16, out: ?*TileRect) Err {
             if (out == null) return .null_ptr;
             if (rect_err != .ok) return rect_err;
             if (pw == 0 or ph == 0) return .invalid_arg;
@@ -235,7 +209,7 @@ pub fn TileStubs(comptime tiles: type) type {
             return .ok;
         }
 
-        export fn ra8_tile_cache_prefetch_pan(tc: ?*TileCache, req: ?*const TilePrefetchReq, out_warmed: ?*u16) callconv(.c) Err {
+        pub fn tileCachePrefetchPan(tc: ?*TileCache, req: ?*const TilePrefetchReq, out_warmed: ?*u16) Err {
             _ = tc;
             if (req != null) pf_req = req.?.*;
             if (out_warmed) |w| w.* = warmed;
@@ -261,7 +235,7 @@ pub fn TileStubs(comptime tiles: type) type {
 
         pub fn boundFixture() TileSrc {
             var ts = std.mem.zeroes(TileSrc);
-            const e = tiles.tileSrcInit(&ts, testCache(), 42, 100, 90, 32, 32);
+            const e = tiles.For(@This()).tileSrcInit(&ts, testCache(), 42, 100, 90, 32, 32);
             std.debug.assert(e == .ok);
             return ts;
         }

@@ -33,7 +33,7 @@ const ok: u16 = @backingInt(Ov5640Error.ok);
 /// Component tag on this library's log lines, matching the C's call sites.
 const tag: [*:0]const u8 = "ov5640";
 
-extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
+const ra8_log_emit_error = @import("ra8_core").log.emitError;
 
 /// `ra8_ov5640_read_fn_t`.
 pub const ReadFn = *const fn (ctx: ?*anyopaque, address: u8, reg: u16, out_value: ?*u8) callconv(.c) u16;

@@ -9,6 +9,7 @@
 //! pulls the TOC TU.
 const builtin = @import("builtin");
 const std = @import("std");
+const xml = @import("xml");
 
 const k_c_max_align: usize = @max(@alignOf(u64), @alignOf(c_longdouble));
 
@@ -30,39 +31,19 @@ const k_epub_max_path_len = 192;
 const k_epub_meta_len = 128;
 const k_epub_max_fonts = 8;
 
-// ---- xml.h (apps/shared_libs/xml/inc/xml.h, ra8_xml stays linked) ----------
-const xml_span_t = extern struct { offset: u32, length: u32 };
-const xml_frame_t = extern struct { name_offset: u32, name_length: u16, consumer: u16 };
-const k_xml_workspace_frames = 512;
-const xml_workspace_t = extern struct { frames: [k_xml_workspace_frames]xml_frame_t };
-const xml_event_t = extern struct {
-    markup: xml_span_t,
-    name: xml_span_t,
-    depth: u16,
-    attribute_count: u16,
-    kind: u8,
-    self_closing: u8,
-};
-const xml_reader_t = extern struct {
-    source: ?[*]const u8,
-    source_len: usize,
-    position: usize,
-    workspace: ?*xml_workspace_t,
-    stack_size: u16,
-    root_count: u8,
-    root_closed: u8,
-    declaration_seen: u8,
-    doctype_seen: u8,
-    finished: u8,
-};
-const k_xml_event_none: u8 = 0;
-const k_xml_event_start: u8 = 1;
-const k_xml_event_end: u8 = 2;
-const k_xml_event_text: u8 = 3;
+// ---- xml (via @import("xml")) ---------------------------------------------
+const xml_span_t = xml.xml_span_t;
+const xml_workspace_t = xml.xml_workspace_t;
+const xml_event_t = xml.xml_event_t;
+const xml_reader_t = xml.xml_reader_t;
+const k_xml_event_none = xml.k_xml_event_none;
+const k_xml_event_start = xml.k_xml_event_start;
+const k_xml_event_end = xml.k_xml_event_end;
+const k_xml_event_text = xml.k_xml_event_text;
 
-extern fn xml_validate(source: ?[*]const u8, source_len: usize, workspace: ?*xml_workspace_t) callconv(.c) ra8_err_t;
-extern fn xml_reader_next(reader: ?*xml_reader_t, out_event: ?*xml_event_t) callconv(.c) ra8_err_t;
-extern fn xml_span_local_equal(source: ?[*]const u8, source_len: usize, span: xml_span_t, literal: [*:0]const u8) callconv(.c) bool;
+const xml_validate = xml.abi.xml_validate;
+const xml_reader_next = xml.abi.xml_reader_next;
+const xml_span_local_equal = xml.abi.xml_span_local_equal;
 
 // ---- the epub book and workspace (epub.h, exact C layout) ------------------
 const epub_xml_workspace_t = extern struct {
@@ -181,7 +162,7 @@ fn internal_toc_reserve(source: [*]const u8, source_len: usize, event: *const xm
         marker = slot + 1;
     }
     if (event.self_closing == 0) {
-        reader.workspace.?.frames[event.depth].consumer = marker;
+        reader.workspace[0].frames[event.depth].consumer = marker;
     }
     return marker;
 }
@@ -190,7 +171,7 @@ fn internal_toc_marker(reader: *const xml_reader_t, depth: u16) u16 {
     var level = depth;
     while (level > 0) {
         level -= 1;
-        const marker = reader.workspace.?.frames[level].consumer;
+        const marker = reader.workspace[0].frames[level].consumer;
         if (marker != 0) {
             return marker;
         }
@@ -278,7 +259,7 @@ pub export fn priv_epub_xml_parse_ncx(xml_bytes: ?[*]const u8, xml_len: usize, b
     }
     const source = xml_bytes.?;
     const target = book.?;
-    var err = xml_validate(source, xml_len, &target.xml_workspace.reader);
+    var err: ra8_err_t = xml_validate(source, xml_len, &target.xml_workspace.reader);
     var selected: xml_event_t = std.mem.zeroes(xml_event_t);
     if (err == k_ra8_ok) {
         err = priv_epub_xml_find(source, xml_len, &target.xml_workspace, "navMap", false, 0, 0, &selected);
@@ -388,7 +369,7 @@ fn internal_nav_event_start(ctx: *priv_nav_ctx_t, event: *const xml_event_t) voi
     if ((marker == 0) or (event.self_closing != 0)) {
         return;
     }
-    ctx.reader.workspace.?.frames[event.depth].consumer = marker;
+    ctx.reader.workspace[0].frames[event.depth].consumer = marker;
     if (!xml_span_local_equal(ctx.source, ctx.source_len, event.name, "a")) {
         return;
     }
@@ -434,7 +415,7 @@ pub export fn priv_epub_xml_parse_nav(xml_bytes: ?[*]const u8, xml_len: usize, b
     }
     const source = xml_bytes.?;
     const target = book.?;
-    var err = xml_validate(source, xml_len, &target.xml_workspace.reader);
+    var err: ra8_err_t = xml_validate(source, xml_len, &target.xml_workspace.reader);
     var selected: xml_event_t = std.mem.zeroes(xml_event_t);
     if (err == k_ra8_ok) {
         err = internal_select_nav(source, xml_len, &target.xml_workspace, &selected);

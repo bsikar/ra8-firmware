@@ -5,7 +5,7 @@
 //! band compositor for `longstrip`. Keeps zero dependency on HAL/board layers
 //! so host tools (`rabook_viewer`) and EK-RA8D2 DRW firmware share one contract.
 
-const ls_h = @import("longstrip_h");
+const ls_h = @import("longstrip_types.zig");
 
 /// Supported source bytes-per-pixel widths matching JOF and ra8_drw_mve.
 pub const Bpp = enum(u8) {

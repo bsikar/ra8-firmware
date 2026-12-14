@@ -21,8 +21,9 @@ const ra8_io_netif_poll = @extern(?*const NetifPollFn, .{
     .linkage = .weak,
 });
 
-extern fn ra8_net_pal_send_frame(frame: [*]const u8, len: u16) callconv(.c) abi.Err;
-extern fn ra8_net_pal_recv_frame(out_buf: [*]u8, inout_len: *u16) callconv(.c) abi.Err;
+const net_abi = @import("ra8_net_pal").abi;
+const ra8_net_pal_send_frame = net_abi.ra8_net_pal_send_frame;
+const ra8_net_pal_recv_frame = net_abi.ra8_net_pal_recv_frame;
 
 var s_netif: ?*const anyopaque = null;
 

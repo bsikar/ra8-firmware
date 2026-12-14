@@ -17,6 +17,7 @@
 //! that only clears m_state, so a zeroed block is the fresh init.
 
 const std = @import("std");
+const ra8_core = @import("ra8_core");
 
 // ---- ra8_err_t (libs/ra8_core/inc/ra8_err.h, C23 enum : uint16_t) ---------
 pub const k_ra8_ok: u16 = 0;
@@ -28,29 +29,8 @@ pub const k_ra8_err_validation_failed: u16 = 0x501;
 pub const k_ra8_err_checksum_mismatch: u16 = 0x502;
 pub const k_ra8_err_null_ptr: u16 = 0x504;
 
-/// ra8_decomp_limits_t mirror (libs/ra8_core/src/internal/decomp/policy.zig).
-pub const Limits = extern struct {
-    max_output_bytes: u64 = 0,
-    max_ratio: u32 = 0,
-    ratio_grace_bytes: u32 = 0,
-    max_entries: u32 = 0,
-    max_iterations: u32 = 0,
-    max_depth: u8 = 0,
-};
-
-/// ra8_decomp_budget_t mirror (libs/ra8_core/src/internal/decomp/budget.zig).
-pub const Budget = extern struct {
-    limits: Limits = .{},
-    out_bytes: u64 = 0,
-    in_bytes: u64 = 0,
-    entries: u32 = 0,
-    iters: u32 = 0,
-    depth: u8 = 0,
-};
-
-extern fn ra8_decomp_budget_init(b: ?*Budget, limits: ?*const Limits) callconv(.c) c_int;
-extern fn ra8_decomp_budget_charge_iter(b: ?*Budget) callconv(.c) c_int;
-extern fn ra8_decomp_budget_charge_output(b: ?*Budget, in_pos: u64, out_bytes: u64) callconv(.c) c_int;
+pub const Limits = ra8_core.decomp.Limits;
+pub const Budget = ra8_core.decomp.Budget;
 
 // ---- miniz seam (vendored miniz; the consumers link it) -------------------
 //
@@ -266,7 +246,7 @@ const GzInflate = struct {
 
 /// One refill + inflate pass: charge, refill, tinfl, fold CRC, charge output.
 fn inflatePass(st: *GzInflate) u16 {
-    const ierr = ra8_decomp_budget_charge_iter(&st.budget);
+    const ierr = ra8_core.decomp.budgetChargeIter(&st.budget);
     if (ierr != 0) {
         return @intCast(ierr);
     }
@@ -305,7 +285,7 @@ fn inflatePass(st: *GzInflate) u16 {
         st.crc = @truncate(mz_crc32(st.crc, st.out + st.total, out_bytes));
     }
     st.total += out_bytes;
-    const oerr = ra8_decomp_budget_charge_output(&st.budget, st.src.pos, out_bytes);
+    const oerr = ra8_core.decomp.budgetChargeOutput(&st.budget, st.src.pos, out_bytes);
     if (oerr != 0) {
         return @intCast(oerr);
     }
@@ -382,7 +362,7 @@ pub export fn unarch_gzip_unwrap(
         return herr;
     }
     var st = GzInflate{ .src = &src, .out = out.?, .out_cap = out_cap };
-    const berr = ra8_decomp_budget_init(&st.budget, limits);
+    const berr = ra8_core.decomp.budgetInit(&st.budget, limits);
     if (berr != 0) {
         return @intCast(berr);
     }

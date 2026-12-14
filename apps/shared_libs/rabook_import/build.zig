@@ -42,14 +42,12 @@ pub fn build(b: *std.Build) void {
     const is_freestanding = target.result.os.tag == .freestanding;
 
     const core_artifact = if (is_freestanding) "ra8_core" else "ra8_core_zig";
-    const core_lib = b.dependency("ra8_core", .{
-        .target = target,
-        .optimize = optimize,
-    }).artifact(core_artifact);
-    const fs_lib = b.dependency("ra8_fs", .{
-        .target = target,
-        .optimize = optimize,
-    }).artifact("ra8_fs");
+    const core_dep = b.dependency("ra8_core", .{ .target = target, .optimize = optimize });
+    const core_lib = core_dep.artifact(core_artifact);
+    const core_mod = core_dep.module("ra8_core");
+    const fs_dep = b.dependency("ra8_fs", .{ .target = target, .optimize = optimize });
+    const fs_lib = fs_dep.artifact("ra8_fs");
+    const fs_mod = fs_dep.module("ra8_fs");
     const hal_lib = b.dependency("ra8_hal", .{
         .target = target,
         .optimize = optimize,
@@ -58,14 +56,12 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     }).artifact("ra8_imgdec");
-    const mem_lib = b.dependency("ra8_mem", .{
-        .target = target,
-        .optimize = optimize,
-    }).artifact("ra8_mem");
-    const book_lib = b.dependency("book", .{
-        .target = target,
-        .optimize = optimize,
-    }).artifact("ra8_book");
+    const mem_dep = b.dependency("ra8_mem", .{ .target = target, .optimize = optimize });
+    const mem_lib = mem_dep.artifact("ra8_mem");
+    const mem_mod = mem_dep.module("ra8_mem");
+    const book_dep = b.dependency("book", .{ .target = target, .optimize = optimize });
+    const book_lib = book_dep.artifact("ra8_book");
+    const book_mod = book_dep.module("book");
     const epub_dep = b.dependency("epub", .{
         .target = target,
         .optimize = optimize,
@@ -96,6 +92,14 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
         .pic = true,
+        .imports = &.{
+            .{ .name = "ra8_core", .module = core_mod },
+            .{ .name = "ra8_fs", .module = fs_mod },
+            .{ .name = "ra8_mem", .module = mem_mod },
+            .{ .name = "book", .module = book_mod },
+            .{ .name = "epub", .module = epub_dep.module("epub") },
+            .{ .name = "rabook_compile", .module = rabook_compile_dep.module("rabook_compile") },
+        },
     });
 
     const library_module = b.createModule(.{

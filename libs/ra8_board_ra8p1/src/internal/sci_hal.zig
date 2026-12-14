@@ -11,12 +11,13 @@ const ErrCode = console.vocab.ErrCode;
 // Every C HAL entry point returns `ra8_err_t` (`enum : uint16_t`). Reading it as
 // `u32` on host targets reads the uninitialized upper half of the return
 // register.
-extern fn ra8_cgc_get_clock_hz(id: u8, out_hz: *u32) callconv(.c) ErrCode;
-extern fn ra8_pfs_route_peripheral(pin: u16, psel: u8, owner: [*:0]const u8) callconv(.c) ErrCode;
-extern fn ra8_sci_init(channel: u8, cfg: *const SciCfg) callconv(.c) ErrCode;
-extern fn ra8_sci_write_polling(channel: u8, data: [*]const u8, len: u32) callconv(.c) ErrCode;
-extern fn ra8_sci_getc_polling(channel: u8, out_byte: *u8) callconv(.c) ErrCode;
-extern fn ra8_sci_flush(channel: u8) callconv(.c) ErrCode;
+const hal_abi = @import("ra8_hal").abi;
+fn ra8_cgc_get_clock_hz(id: u8, out_hz: *u32) ErrCode { return hal_abi.ra8_cgc_get_clock_hz(id, out_hz); }
+const ra8_pfs_route_peripheral = hal_abi.ra8_pfs_route_peripheral;
+fn ra8_sci_init(channel: u8, cfg: *const SciCfg) ErrCode { return hal_abi.ra8_sci_init(channel, @ptrCast(cfg)); }
+const ra8_sci_write_polling = hal_abi.ra8_sci_write_polling;
+const ra8_sci_getc_polling = hal_abi.ra8_sci_getc_polling;
+const ra8_sci_flush = hal_abi.ra8_sci_flush;
 
 /// `ra8_sci_cfg_t` (libs/ra8_hal/inc/ra8_sci.h).
 const SciCfg = extern struct {

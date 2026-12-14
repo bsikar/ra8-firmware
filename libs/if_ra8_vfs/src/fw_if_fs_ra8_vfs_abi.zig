@@ -6,40 +6,16 @@
 
 const std = @import("std");
 pub const core = @import("internal/root.zig");
+const fw_fs = @import("fw_if_api").fs;
+const ra8_fs = @import("ra8_fs");
+const ra8_io = @import("ra8_io");
 
 // ---------------------------------------------------------------------------
 // Mirrors of the types this adapter is handed across the C boundary.
 // ---------------------------------------------------------------------------
 
-/// ra8_fs_backend_t.
-pub const Backend = extern struct {
-    read_block: ?*const fn (?*anyopaque, u64, u32, [*]u8) callconv(.c) u16 = null,
-    write_block: ?*const fn (?*anyopaque, u64, u32, [*]const u8) callconv(.c) u16 = null,
-    get_capacity: ?*const fn (?*anyopaque, *u64, *u32) callconv(.c) u16 = null,
-    erase_blocks: ?*const fn (?*anyopaque, u64, u64) callconv(.c) u16 = null,
-    ctx: ?*anyopaque = null,
-};
-
-/// ra8_fs_mount_t. `fs_type` is the C member named `type`.
-pub const Mount = extern struct {
-    backend: Backend = .{},
-    fs_type: u8 = 0,
-    bytes_per_sector: u32 = 0,
-    sectors_per_cluster: u32 = 0,
-    reserved_sectors: u32 = 0,
-    num_fats: u32 = 0,
-    root_entries: u32 = 0,
-    total_sectors: u64 = 0,
-    fat_size_sectors: u32 = 0,
-    root_cluster: u32 = 0,
-    first_fat_lba: u64 = 0,
-    first_root_lba: u64 = 0,
-    first_data_lba: u64 = 0,
-    count_of_clusters: u32 = 0,
-    partition_base_lba: u64 = 0,
-    in_use: u8 = 0,
-    exfat_upcase_ok: u8 = 0,
-};
+pub const Backend = ra8_fs.Backend;
+pub const Mount = ra8_fs.Mount;
 
 /// fw_fs_namespace_iface.
 pub const NamespaceIface = extern struct {
@@ -150,53 +126,26 @@ pub const State = extern struct {
 // The seams. Everything below the adapter stays C and substitutes at link time.
 // ---------------------------------------------------------------------------
 
-extern fn ra8_io_vfs_stat(path: [*:0]const u8, out: *core.NativeStat) callconv(.c) u16;
-extern fn ra8_io_vfs_open(path: [*:0]const u8, mode: u8, out_file: *?*anyopaque) callconv(.c) u16;
-extern fn ra8_io_vfs_rename(old_path: [*:0]const u8, new_path: [*:0]const u8) callconv(.c) u16;
-extern fn ra8_io_vfs_mkdir(path: [*:0]const u8) callconv(.c) u16;
-extern fn ra8_io_vfs_unlink(path: [*:0]const u8) callconv(.c) u16;
-extern fn ra8_io_vfs_rmdir(path: [*:0]const u8) callconv(.c) u16;
-extern fn ra8_io_vfs_listdir(
-    path: [*:0]const u8,
-    cb: *const fn ([*:0]const u8, u8, u64, ?*anyopaque) callconv(.c) void,
-    ctx: ?*anyopaque,
-) callconv(.c) u16;
-extern fn ra8_io_vfs_free_space(name: [*:0]const u8, out: *core.NativeSpace) callconv(.c) u16;
-extern fn ra8_io_vfs_dir_requirements(
-    path: [*:0]const u8,
-    out_bytes: *u32,
-    out_align: *u8,
-    out_max_open: *u16,
-) callconv(.c) u16;
-extern fn ra8_io_vfs_dir_open(
-    path: [*:0]const u8,
-    directory: *core.NativeDir,
-    workspace: ?*anyopaque,
-    workspace_bytes: u32,
-) callconv(.c) u16;
-extern fn ra8_io_vfs_dir_next(
-    directory: *core.NativeDir,
-    out: *core.NativeDirent,
-    out_entry: *bool,
-) callconv(.c) u16;
-extern fn ra8_io_vfs_dir_close(directory: *core.NativeDir) callconv(.c) u16;
-
-extern fn ra8_fs_read(file: ?*anyopaque, buf: [*]u8, max_len: u32, got_len: *u32) callconv(.c) u16;
-extern fn ra8_fs_write(file: ?*anyopaque, buf: [*]const u8, length: u32) callconv(.c) u16;
-extern fn ra8_fs_seek(file: ?*anyopaque, offset_bytes: u64) callconv(.c) u16;
-extern fn ra8_fs_tell(file: ?*anyopaque, out_offset: *u64) callconv(.c) u16;
-extern fn ra8_fs_size(file: ?*anyopaque, out_bytes: *u64) callconv(.c) u16;
-extern fn ra8_fs_close(file: ?*anyopaque) callconv(.c) u16;
-
-extern fn fw_fs_bind(
-    out: *Fs,
-    namespace_iface: *const NamespaceIface,
-    stream_iface: *const StreamIface,
-    transaction_iface: *const TransactionIface,
-    ctx: ?*anyopaque,
-    caps: *const core.Caps,
-) callconv(.c) u16;
-extern fn fw_fs_close(file: *File) callconv(.c) u16;
+const ra8_io_vfs_mkdir = ra8_io.abi.ra8_io_vfs_mkdir;
+const ra8_io_vfs_unlink = ra8_io.abi.ra8_io_vfs_unlink;
+const ra8_io_vfs_rmdir = ra8_io.abi.ra8_io_vfs_rmdir;
+inline fn ra8_io_vfs_stat(path: [*:0]const u8, out: *core.NativeStat) u16 { return ra8_io.abi.ra8_io_vfs_stat(path, out); }
+inline fn ra8_io_vfs_open(path: [*:0]const u8, mode: u8, out_file: *?*anyopaque) u16 { return ra8_io.abi.ra8_io_vfs_open(path, mode, out_file); }
+inline fn ra8_io_vfs_rename(old_path: [*:0]const u8, new_path: [*:0]const u8) u16 { return ra8_io.abi.ra8_io_vfs_rename(old_path, new_path); }
+inline fn ra8_io_vfs_listdir(path: [*:0]const u8, cb: *const fn ([*:0]const u8, u8, u64, ?*anyopaque) callconv(.c) void, ctx: ?*anyopaque) u16 { return ra8_io.abi.ra8_io_vfs_listdir(path, cb, ctx); }
+inline fn ra8_io_vfs_free_space(name: [*:0]const u8, out: *core.NativeSpace) u16 { return ra8_io.abi.ra8_io_vfs_free_space(name, out); }
+inline fn ra8_io_vfs_dir_requirements(path: [*:0]const u8, out_state_bytes: *u32, out_state_align: *u8, out_max_open: *u16) u16 { return ra8_io.abi.ra8_io_vfs_dir_requirements(path, out_state_bytes, out_state_align, out_max_open); }
+inline fn ra8_io_vfs_dir_open(path: [*:0]const u8, directory: *core.NativeDir, workspace: ?*anyopaque, workspace_bytes: u32) u16 { return ra8_io.abi.ra8_io_vfs_dir_open(path, directory, workspace, workspace_bytes); }
+inline fn ra8_io_vfs_dir_next(directory: *core.NativeDir, out: *core.NativeDirent, out_entry: *bool) u16 { return ra8_io.abi.ra8_io_vfs_dir_next(directory, out, out_entry); }
+inline fn ra8_io_vfs_dir_close(directory: *core.NativeDir) u16 { return ra8_io.abi.ra8_io_vfs_dir_close(directory); }
+inline fn ra8_fs_read(file: ?*anyopaque, buf: [*]u8, max_len: u32, got_len: *u32) u16 { return ra8_fs.abi.ra8_fs_read(@ptrCast(file), buf, max_len, got_len); }
+inline fn ra8_fs_write(file: ?*anyopaque, buf: [*]const u8, length: u32) u16 { return ra8_fs.abi.ra8_fs_write(@ptrCast(file), buf, length); }
+inline fn ra8_fs_seek(file: ?*anyopaque, offset_bytes: u64) u16 { return ra8_fs.abi.ra8_fs_seek(@ptrCast(file), offset_bytes); }
+inline fn ra8_fs_tell(file: ?*anyopaque, out_offset: *u64) u16 { return ra8_fs.abi.ra8_fs_tell(@ptrCast(file), out_offset); }
+inline fn ra8_fs_size(file: ?*anyopaque, out_bytes: *u64) u16 { return ra8_fs.abi.ra8_fs_size(@ptrCast(file), out_bytes); }
+inline fn ra8_fs_close(file: ?*anyopaque) u16 { return ra8_fs.abi.ra8_fs_close(@ptrCast(file)); }
+inline fn fw_fs_bind(out: *Fs, namespace_iface: *const NamespaceIface, stream_iface: *const StreamIface, transaction_iface: *const TransactionIface, ctx: ?*anyopaque, caps: *const core.Caps) u16 { return fw_fs.abi.fw_fs_bind(@ptrCast(out), @ptrCast(namespace_iface), @ptrCast(stream_iface), @ptrCast(transaction_iface), ctx, @ptrCast(caps)); }
+inline fn fw_fs_close(file: *File) u16 { return fw_fs.abi.fw_fs_close(@ptrCast(file)); }
 
 // ---------------------------------------------------------------------------
 // Namespace operations.

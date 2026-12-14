@@ -7,7 +7,7 @@
 //! made through `RA8_CHECK_NULL_PTR`.
 
 const std = @import("std");
-const implementation = @import("internal/root.zig");
+const implementation = @import("core");
 
 /// Rectangle type of the published ABI (`ra8_ui_rect_t`).
 pub const Rect = implementation.Rect;
@@ -28,7 +28,7 @@ pub const BoxError = enum(u16) {
 /// Component tag for diagnostic logging, matching the C `s_tag`.
 const tag: [*:0]const u8 = "ra8_box";
 
-extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
+const ra8_log_emit_error = @import("ra8_core").log.emitError;
 
 comptime {
     if (@sizeOf(BoxError) != 2) @compileError("ra8_box error width");

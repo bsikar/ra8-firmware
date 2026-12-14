@@ -19,32 +19,16 @@
 //! in the caller and not something to swallow.
 
 const abi = @import("clock_map_abi");
+const fw_clock = @import("fw_if_api").clock;
+const hal = @import("ra8_hal").abi;
 
 const Err = abi.Err;
 const ErrCode = abi.ErrCode;
 const Module = abi.Module;
 const Row = abi.Row;
 
-extern fn ra8_cgc_get_clock_hz(id: u8, out_hz: ?*u32) callconv(.c) ErrCode;
-extern fn ra8_mstp_enable(id: u16) callconv(.c) ErrCode;
-extern fn ra8_mstp_disable(id: u16) callconv(.c) ErrCode;
-extern fn fw_clock_bind(clk: ?*Handle, iface: ?*const Iface, ctx: ?*anyopaque) callconv(.c) ErrCode;
-
-/// `fw_clock_iface_t`. A binding that cannot gate a module returns
-/// not-supported from `set_gate` rather than leaving the pointer null: a null
-/// op is a malformed binding, not a declined capability.
-pub const Iface = extern struct {
-    rate_for: *const fn (ctx: ?*anyopaque, module: Module, out_hz: ?*u32) callconv(.c) ErrCode,
-    set_gate: *const fn (ctx: ?*anyopaque, module: Module, on: bool) callconv(.c) ErrCode,
-    has_module: *const fn (ctx: ?*anyopaque, module: Module, out_present: ?*bool) callconv(.c) ErrCode,
-};
-
-/// `fw_clock_t`, caller-owned and opaque once `fw_clock_bind` has filled it.
-pub const Handle = extern struct {
-    iface: ?*const Iface,
-    ctx: ?*anyopaque,
-    bound: bool,
-};
+pub const Iface = fw_clock.Iface;
+pub const Handle = fw_clock.Clock;
 
 /// Read the rate of the domain feeding one module. The RA8 clock tree is a
 /// chip singleton, so the context is unused.
@@ -56,7 +40,7 @@ fn rateFor(ctx: ?*anyopaque, module: Module, out_hz: ?*u32) callconv(.c) ErrCode
     if (err != Err.ok) return err;
     if (!row.has_domain) return Err.not_supported;
 
-    return ra8_cgc_get_clock_hz(row.domain, out_hz);
+    return hal.ra8_cgc_get_clock_hz(row.domain, out_hz);
 }
 
 /// Ungate or gate one module's clock.
@@ -68,7 +52,7 @@ fn setGate(ctx: ?*anyopaque, module: Module, on: bool) callconv(.c) ErrCode {
     if (err != Err.ok) return err;
     if (!row.has_gate) return Err.not_supported;
 
-    return if (on) ra8_mstp_enable(row.gate) else ra8_mstp_disable(row.gate);
+    return if (on) hal.ra8_mstp_enable(row.gate) else hal.ra8_mstp_disable(row.gate);
 }
 
 /// Whether this adapter can resolve a module instance. Reports resolvability,
@@ -103,5 +87,5 @@ pub export fn fw_clock_ra8_iface() callconv(.c) *const Iface {
 }
 
 pub export fn fw_clock_ra8_bind(clk: ?*Handle) callconv(.c) ErrCode {
-    return fw_clock_bind(clk, &iface, null);
+    return fw_clock.bind(clk, &iface, null);
 }

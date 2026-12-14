@@ -115,8 +115,9 @@ extern fn priv_cache_store_dir_save(store: ?*Store, out_entry_count: ?*u32) RawE
 // the Zig side has to name the implementation rather than the macro.
 extern fn _lx_nor_flash_close(flash: ?*anyopaque) c_uint;
 
-extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
-extern fn ra8_log_emit_error_val(tag: [*:0]const u8, message: [*:0]const u8, value: u32) void;
+const log = @import("ra8_core").log;
+const ra8_log_emit_error = log.emitError;
+const ra8_log_emit_error_val = log.emitErrorVal;
 
 const tag: [*:0]const u8 = "ra8_cache_store";
 

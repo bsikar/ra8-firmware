@@ -8,6 +8,7 @@
 //! libarchive / busybox.
 
 const std = @import("std");
+const ra8_core = @import("ra8_core");
 const fields = @import("unarch_tar_fields_abi.zig");
 
 // ---- ra8_err_t (libs/ra8_core/inc/ra8_err.h, C23 enum : uint16_t) ---------
@@ -29,30 +30,8 @@ const k_unarch_tar_pax_max: usize = 2048;
 
 // ---- The decompression-policy seam (libs/ra8_core) ------------------------
 
-/// ra8_decomp_limits_t mirror (libs/ra8_core/src/internal/decomp/policy.zig).
-pub const Limits = extern struct {
-    max_output_bytes: u64 = 0,
-    max_ratio: u32 = 0,
-    ratio_grace_bytes: u32 = 0,
-    max_entries: u32 = 0,
-    max_iterations: u32 = 0,
-    max_depth: u8 = 0,
-};
-
-/// ra8_decomp_budget_t mirror (libs/ra8_core/src/internal/decomp/budget.zig).
-pub const Budget = extern struct {
-    limits: Limits = .{},
-    out_bytes: u64 = 0,
-    in_bytes: u64 = 0,
-    entries: u32 = 0,
-    iters: u32 = 0,
-    depth: u8 = 0,
-};
-
-extern fn ra8_decomp_budget_init(b: ?*Budget, limits: ?*const Limits) callconv(.c) c_int;
-extern fn ra8_decomp_budget_charge_entry(b: ?*Budget) callconv(.c) c_int;
-extern fn ra8_decomp_budget_charge_iter(b: ?*Budget) callconv(.c) c_int;
-extern fn ra8_decomp_check_declared(limits: ?*const Limits, comp_size: u64, out_size: u64) callconv(.c) c_int;
+pub const Limits = ra8_core.decomp.Limits;
+pub const Budget = ra8_core.decomp.Budget;
 
 // ---- The public types (inc/unarch_tar.h, inc/unarch_io.h) -----------------
 
@@ -255,11 +234,11 @@ fn internal_finish_member(
     if (msize > t.size - doff) {
         return k_ra8_err_validation_failed; // lying size: data overruns archive
     }
-    const derr = ra8_decomp_check_declared(&t.budget.limits, msize, msize);
+    const derr = ra8_core.decomp.checkDeclaredCode(&t.budget.limits, msize, msize);
     if (derr != 0) {
         return @intCast(derr);
     }
-    const eerr = ra8_decomp_budget_charge_entry(&t.budget);
+    const eerr = ra8_core.decomp.budgetChargeEntry(&t.budget);
     if (eerr != 0) {
         return @intCast(eerr);
     }
@@ -311,7 +290,7 @@ pub export fn unarch_tar_open(
     if (size < k_unarch_tar_block) {
         return k_ra8_err_invalid_size;
     }
-    const berr = ra8_decomp_budget_init(&t.?.budget, limits);
+    const berr = ra8_core.decomp.budgetInit(&t.?.budget, limits);
     if (berr != 0) {
         return @intCast(berr);
     }
@@ -358,7 +337,7 @@ pub export fn unarch_tar_next(
     var cur = off;
     var m: u32 = 0;
     while (m <= k_unarch_tar_meta_max) : (m += 1) {
-        const ierr = ra8_decomp_budget_charge_iter(&walker.budget);
+        const ierr = ra8_core.decomp.budgetChargeIter(&walker.budget);
         if (ierr != 0) {
             return @intCast(ierr);
         }

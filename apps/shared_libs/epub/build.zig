@@ -24,12 +24,27 @@ pub fn build(b: *std.Build) void {
     });
     const optimize = b.standardOptimizeOption(.{});
 
+    const core_mod = b.dependency("ra8_core", .{ .target = target, .optimize = optimize }).module("ra8_core");
+    const mem_mod = b.dependency("ra8_mem", .{ .target = target, .optimize = optimize }).module("ra8_mem");
+    const fs_mod = b.dependency("ra8_fs", .{ .target = target, .optimize = optimize }).module("ra8_fs");
+    const jof_mod = b.dependency("jof", .{ .target = target, .optimize = optimize }).module("jof");
+    const xml_mod = b.dependency("xml", .{ .target = target, .optimize = optimize }).module("xml");
+
+    _ = b.addModule("epub", .{
+        .root_source_file = b.path("src/epub_api.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{ .{ .name = "ra8_core", .module = core_mod }, .{ .name = "xml", .module = xml_mod } },
+    });
+
     const library_module = b.createModule(.{
+        .imports = &.{ .{ .name = "ra8_core", .module = core_mod } },
         .root_source_file = b.path("src/epub_abi.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,
     });
+    library_module.addImport("ra8_core", core_mod);
     const library = b.addLibrary(.{
         .name = "ra8_epub",
         .linkage = .static,
@@ -43,6 +58,7 @@ pub fn build(b: *std.Build) void {
     // exports, which is exactly the __has_include("ra8_fs.h") gate the C TU
     // expressed.
     const fs_module = b.createModule(.{
+        .imports = &.{ .{ .name = "ra8_fs", .module = fs_mod } },
         .root_source_file = b.path("src/epub_fs_abi.zig"),
         .target = target,
         .optimize = optimize,
@@ -60,6 +76,7 @@ pub fn build(b: *std.Build) void {
     // XML shim, the policy preflight and the guard exports) only load when a
     // consumer references the open/close entry points.
     const open_module = b.createModule(.{
+        .imports = &.{ .{ .name = "ra8_core", .module = core_mod } },
         .root_source_file = b.path("src/epub_open_abi.zig"),
         .target = target,
         .optimize = optimize,
@@ -78,6 +95,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
+    test_module_sut.addImport("ra8_core", core_mod);
     const test_module = b.createModule(.{
         .root_source_file = b.path("tests/epub_abi_test.zig"),
         .target = target,
@@ -89,6 +107,7 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&b.addRunArtifact(epub_test).step);
 
     const fs_test_module_sut = b.createModule(.{
+        .imports = &.{ .{ .name = "ra8_fs", .module = fs_mod } },
         .root_source_file = b.path("src/epub_fs_abi.zig"),
         .target = target,
         .optimize = optimize,
@@ -103,6 +122,7 @@ pub fn build(b: *std.Build) void {
     const fs_test = b.addTest(.{ .root_module = fs_test_module });
     test_step.dependOn(&b.addRunArtifact(fs_test).step);
     const open_test_module_sut = b.createModule(.{
+        .imports = &.{ .{ .name = "ra8_core", .module = core_mod } },
         .root_source_file = b.path("src/epub_open_abi.zig"),
         .target = target,
         .optimize = optimize,
@@ -192,6 +212,8 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
         .pic = true,
     });
+    xml_shim_module.addImport("ra8_core", core_mod);
+    xml_shim_module.addImport("xml", xml_mod);
     const xml_shim_library = b.addLibrary(.{
         .name = "ra8_epub_xml",
         .linkage = .static,
@@ -207,6 +229,8 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
+    xml_shim_test_module_sut.addImport("ra8_core", core_mod);
+    xml_shim_test_module_sut.addImport("xml", xml_mod);
     const xml_shim_test_module = b.createModule(.{
         .root_source_file = b.path("tests/epub_xml_shim_abi_test.zig"),
         .target = target,
@@ -231,6 +255,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
         .pic = true,
     });
+    toc_module.addImport("xml", xml_mod);
     const toc_library = b.addLibrary(.{
         .name = "ra8_epub_toc",
         .linkage = .static,
@@ -245,6 +270,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
+    toc_test_module_sut.addImport("xml", xml_mod);
     const toc_test_module = b.createModule(.{
         .root_source_file = b.path("tests/epub_xml_toc_abi_test.zig"),
         .target = target,
@@ -256,6 +282,8 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
+    toc_shim_module.addImport("ra8_core", core_mod);
+    toc_shim_module.addImport("xml", xml_mod);
     const toc_shim_library = b.addLibrary(.{
         .name = "ra8_epub_xml_toc_test",
         .linkage = .static,
@@ -311,6 +339,8 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
         .pic = true,
     });
+    img_import_module.addImport("ra8_core", core_mod);
+    img_import_module.addImport("jof", jof_mod);
     const img_import_library = b.addLibrary(.{
         .name = "ra8_epub_img_import",
         .linkage = .static,
@@ -323,6 +353,8 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
+    img_import_test_module_sut.addImport("ra8_core", core_mod);
+    img_import_test_module_sut.addImport("jof", jof_mod);
     const img_import_test_module = b.createModule(.{
         .root_source_file = b.path("tests/epub_img_import_abi_test.zig"),
         .target = target,
@@ -346,6 +378,9 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
         .pic = true,
     });
+    img_tiles_module.addImport("ra8_core", core_mod);
+    img_tiles_module.addImport("ra8_mem", mem_mod);
+    img_tiles_module.addImport("jof", jof_mod);
     const img_tiles_library = b.addLibrary(.{
         .name = "ra8_epub_img_tiles",
         .linkage = .static,
@@ -354,10 +389,14 @@ pub fn build(b: *std.Build) void {
     installStaticLib(b, img_tiles_library, &.{"epub_img_tiles.h"});
 
     const img_tiles_test_module_sut = b.createModule(.{
+        .imports = &.{ .{ .name = "ra8_core", .module = core_mod } },
         .root_source_file = b.path("src/epub_img_tiles_abi.zig"),
         .target = target,
         .optimize = optimize,
     });
+    img_tiles_test_module_sut.addImport("ra8_core", core_mod);
+    img_tiles_test_module_sut.addImport("ra8_mem", mem_mod);
+    img_tiles_test_module_sut.addImport("jof", jof_mod);
     const img_tiles_test_module = b.createModule(.{
         .root_source_file = b.path("tests/epub_img_tiles_abi_test.zig"),
         .target = target,

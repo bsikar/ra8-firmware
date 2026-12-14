@@ -18,9 +18,10 @@ pub const Source = abi.Source;
 /// `ra8_ov5640_mode_t`: the sensor output mode's ABI width.
 pub const Mode = u8;
 
-extern fn ra8_ov5640_probe(dev: ?*anyopaque, out_id: ?*u16) callconv(.c) u16;
-extern fn ra8_ov5640_configure(dev: ?*anyopaque, mode: Mode) callconv(.c) u16;
-extern fn ra8_camera_source_ceu_init(source: ?*Source, state: ?*anyopaque, cfg: ?*const anyopaque) callconv(.c) u16;
+const ov_abi = @import("ra8_ov5640").abi;
+const ra8_ov5640_probe = ov_abi.ra8_ov5640_probe;
+const ra8_ov5640_configure = ov_abi.ra8_ov5640_configure;
+const ra8_camera_source_ceu_init = @import("ra8_camera").abi.ra8_camera_source_ceu_init;
 
 /// Probe the sensor, program one validated output mode, then bind the CEU
 /// capture source behind it. The three stages run in that order and stop at

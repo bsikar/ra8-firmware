@@ -18,38 +18,22 @@ const types = @import("ra8_wifi_types.zig");
 /// Component tag on this backend's log lines, matching `RA8_WIFI_C6_TAG`.
 const tag: [*:0]const u8 = "WIFI-C6";
 
-extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
-extern fn ra8_secure_memzero(ptr: ?*anyopaque, len: usize) void;
-
-extern fn ra8_c6link_open(link: ?*anyopaque, cfg: ?*const implementation.LinkCfg) u16;
-extern fn ra8_c6link_close(link: ?*anyopaque) u16;
-extern fn ra8_c6link_poll(
-    link: ?*anyopaque,
-    max_transactions: u16,
-    stats: ?*implementation.Stats,
-) u16;
-extern fn ra8_c6link_await_ready(
-    link: ?*anyopaque,
-    max_transactions: u16,
-    out: ?*implementation.FwVersion,
-) u16;
-extern fn ra8_c6link_sta_cfg_set(
-    cfg: ?*implementation.StaCfg,
-    ssid: ?[*:0]const u8,
-    pass: ?[*:0]const u8,
-) u16;
-extern fn ra8_c6link_wifi_start(link: ?*anyopaque) u16;
-extern fn ra8_c6link_wifi_stop(link: ?*anyopaque) u16;
-extern fn ra8_c6link_wifi_join(link: ?*anyopaque, cfg: ?*const implementation.StaCfg) u16;
-extern fn ra8_c6link_wifi_leave(link: ?*anyopaque) u16;
-extern fn ra8_c6link_wifi_mac(link: ?*anyopaque, out: ?*implementation.Mac) u16;
-extern fn ra8_c6link_wifi_ap_info(link: ?*anyopaque, out: ?*implementation.ApInfo) u16;
-extern fn ra8_c6link_wifi_scan(
-    link: ?*anyopaque,
-    out: ?[*]implementation.ApInfo,
-    max: u16,
-    count: ?*u16,
-) u16;
+const ra8_core = @import("ra8_core");
+const c6_abi = @import("ra8_c6link").abi;
+const ra8_log_emit_error = ra8_core.log.emitError;
+const ra8_secure_memzero = ra8_core.secure_abi.memzero;
+fn ra8_c6link_open(link: ?*anyopaque, cfg: ?*const implementation.LinkCfg) u16 { return c6_abi.ra8_c6link_open(link, cfg); }
+const ra8_c6link_close = c6_abi.ra8_c6link_close;
+fn ra8_c6link_poll(link: ?*anyopaque, max_transactions: u16, stats: ?*implementation.Stats) u16 { return c6_abi.ra8_c6link_poll(link, max_transactions, stats); }
+fn ra8_c6link_await_ready(link: ?*anyopaque, max_transactions: u16, out: ?*implementation.FwVersion) u16 { return c6_abi.ra8_c6link_await_ready(link, max_transactions, out); }
+fn ra8_c6link_sta_cfg_set(cfg: ?*implementation.StaCfg, ssid: ?[*:0]const u8, pass: ?[*:0]const u8) u16 { return c6_abi.ra8_c6link_sta_cfg_set(cfg, ssid, pass); }
+const ra8_c6link_wifi_start = c6_abi.ra8_c6link_wifi_start;
+const ra8_c6link_wifi_stop = c6_abi.ra8_c6link_wifi_stop;
+fn ra8_c6link_wifi_join(link: ?*anyopaque, cfg: ?*const implementation.StaCfg) u16 { return c6_abi.ra8_c6link_wifi_join(link, cfg); }
+const ra8_c6link_wifi_leave = c6_abi.ra8_c6link_wifi_leave;
+fn ra8_c6link_wifi_mac(link: ?*anyopaque, out: ?*implementation.Mac) u16 { return c6_abi.ra8_c6link_wifi_mac(link, out); }
+fn ra8_c6link_wifi_ap_info(link: ?*anyopaque, out: ?*implementation.ApInfo) u16 { return c6_abi.ra8_c6link_wifi_ap_info(link, out); }
+fn ra8_c6link_wifi_scan(link: ?*anyopaque, out: ?[*]implementation.ApInfo, max: u16, count: ?*u16) u16 { return c6_abi.ra8_c6link_wifi_scan(link, @ptrCast(out), max, count); }
 
 /// Log a rejected pointer the way `RA8_CHECK_NULL_PTR` did, then answer
 /// `k_ra8_err_null_ptr`.

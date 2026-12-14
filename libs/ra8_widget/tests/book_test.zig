@@ -30,10 +30,6 @@ export fn ra8_widget_invalidate(w: *abi.Widget, refresh: abi.Refresh) callconv(.
     return abi.err.ok;
 }
 
-export fn ra8_ui_rect_contains(r: *const abi.Rect, px: i32, py: i32) callconv(.c) bool {
-    return px >= r.x and px < r.x + r.w and py >= r.y and py < r.y + r.h;
-}
-
 /// One recorded draw call, so a test can say what was painted where.
 const Fill = struct { x: i32, y: i32, w: i32, h: i32, color: u32 };
 const Text = struct { x: i32, y: i32, str: [*:0]const u8, fg: u32, bg: u32 };

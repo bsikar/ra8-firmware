@@ -37,14 +37,17 @@ const err_null_ptr: u16 = 0x504;
 // Link-time seams
 // =============================================================================
 
-extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
-extern fn ra8_log_emit_error_val(tag: [*:0]const u8, message: [*:0]const u8, value: u32) void;
-extern fn ra8_log_emit_info(tag: [*:0]const u8, message: [*:0]const u8) void;
-
-extern fn ra8_usb_device_init(speed: u8) u16;
-extern fn ra8_usb_device_deinit(speed: u8) u16;
-extern fn ra8_usb_device_attach(speed: u8, attached: bool) u16;
-extern fn ra8_usb_attach_handler(speed: u8, fn_ptr: ?UsbEventFn, ctx: ?*anyopaque) void;
+const log = @import("ra8_core").log;
+const hal_abi = @import("ra8_hal").abi;
+const ra8_log_emit_error = log.emitError;
+const ra8_log_emit_error_val = log.emitErrorVal;
+const ra8_log_emit_info = log.emitInfo;
+const ra8_usb_device_init = hal_abi.ra8_usb_device_init;
+const ra8_usb_device_deinit = hal_abi.ra8_usb_device_deinit;
+const ra8_usb_device_attach = hal_abi.ra8_usb_device_attach;
+fn ra8_usb_attach_handler(speed: u8, fn_ptr: ?UsbEventFn, ctx: ?*anyopaque) void {
+    hal_abi.ra8_usb_attach_handler(speed, fn_ptr, ctx);
+}
 
 pub const UsbEventFn = *const fn (ctx: ?*anyopaque, speed: u8, status_mask: u16) callconv(.c) void;
 pub const PalEventFn = *const fn (ctx: ?*anyopaque, speed: u8, event_mask: u16) callconv(.c) void;

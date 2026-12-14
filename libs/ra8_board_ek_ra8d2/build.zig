@@ -24,6 +24,23 @@ pub fn build(b: *std.Build) void {
         .default_target = ra8_build.hostDefaultTargetQuery(b),
     });
     const optimize = b.standardOptimizeOption(.{});
+    const core_mod = b.dependency("ra8_core", .{ .target = target, .optimize = optimize }).module("ra8_core");
+    const hal_mod = b.dependency("ra8_hal", .{ .target = target, .optimize = optimize }).module("ra8_hal");
+    const if_mod = b.dependency("if", .{ .target = target, .optimize = optimize }).module("fw_if_api");
+    const if_cgc_mod = b.dependency("if_ra8_cgc", .{ .target = target, .optimize = optimize }).module("if_ra8_cgc");
+    const if_gpt_mod = b.dependency("if_ra8_gpt", .{ .target = target, .optimize = optimize }).module("if_ra8_gpt");
+    const board_imports = &[_]std.Build.Module.Import{
+        .{ .name = "ra8_core", .module = core_mod },
+        .{ .name = "ra8_hal", .module = hal_mod },
+        .{ .name = "fw_if_api", .module = if_mod },
+        .{ .name = "if_ra8_cgc", .module = if_cgc_mod },
+        .{ .name = "if_ra8_gpt", .module = if_gpt_mod },
+    };
+    _ = b.addModule("ra8_board_ek_ra8d2", .{
+        .root_source_file = b.path("src/ra8_board_ek_ra8d2.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
 
     // The boot MPU marks the CPU0 <-> CPU1 window Normal non-cacheable only
     // under RA8_BOOT_ENABLE_CACHE_MPU, and the shared-RAM descriptor reports
@@ -38,6 +55,7 @@ pub fn build(b: *std.Build) void {
     build_options.addOption(bool, "boot_cache_mpu", boot_cache_mpu);
 
     const library_module = b.createModule(.{
+        .imports = board_imports,
         .root_source_file = b.path("src/root.zig"),
         .target = target,
         .optimize = optimize,
@@ -261,6 +279,7 @@ pub fn build(b: *std.Build) void {
     };
     for (suites) |suite| {
         const under_test = b.createModule(.{
+            .imports = board_imports,
             .root_source_file = b.path(suite.source),
             .target = target,
             .optimize = optimize,

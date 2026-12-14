@@ -99,6 +99,12 @@ pub fn zigNscObject(
     options.addOption(bool, "has_ek_ra8d2_panel", nsc_opts.has_ek_ra8d2_panel);
     options.addOption([]const []const u8, "modules", nsc_opts.modules);
     module.addOptions("nsc_options", options);
+    const dep_args = .{ .target = target, .optimize = optimize };
+    module.addImport("ra8_core", b.dependency("ra8_core", dep_args).module("ra8_core"));
+    module.addImport("ra8_hal", b.dependency("ra8_hal", dep_args).module("ra8_hal"));
+    module.addImport("ra8_board_ek_ra8d2", b.dependency("ra8_board_ek_ra8d2", dep_args).module("ra8_board_ek_ra8d2"));
+    module.addImport("ra8_net_pal", b.dependency("ra8_net_pal", dep_args).module("ra8_net_pal"));
+    module.addImport("ra8_secure_app", b.dependency("ra8_secure_app", dep_args).module("ra8_secure_app"));
     const object = b.addObject(.{
         .name = b.fmt("{s}_ra8_nsc", .{app.name}),
         .root_module = module,

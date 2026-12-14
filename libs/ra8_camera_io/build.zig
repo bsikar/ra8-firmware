@@ -18,8 +18,11 @@ pub fn build(b: *std.Build) void {
         .default_target = ra8_build.hostDefaultTargetQuery(b),
     });
     const optimize = b.standardOptimizeOption(.{});
+    const cam_mod = b.dependency("ra8_camera", .{ .target = target, .optimize = optimize }).module("ra8_camera");
+    const io_mod = b.dependency("ra8_io", .{ .target = target, .optimize = optimize }).module("ra8_io");
 
     const library_module = b.createModule(.{
+        .imports = &.{ .{ .name = "ra8_camera", .module = cam_mod }, .{ .name = "ra8_io", .module = io_mod } },
         .root_source_file = b.path("src/ra8_camera_stream_abi.zig"),
         .target = target,
         .optimize = optimize,
@@ -53,6 +56,7 @@ pub fn build(b: *std.Build) void {
     // The ABI test root defines both seams itself, so the membrane's exported
     // entry point is driven end to end rather than mocked.
     const bridge_module = b.createModule(.{
+        .imports = &.{ .{ .name = "ra8_camera", .module = cam_mod }, .{ .name = "ra8_io", .module = io_mod } },
         .root_source_file = b.path("src/ra8_camera_stream_abi.zig"),
         .target = target,
         .optimize = optimize,

@@ -40,25 +40,23 @@
 //! the real definitions.
 //!
 const std = @import("std");
+const ra8_gfx = @import("ra8_gfx");
 
 pub const zoom = @import("zoom.zig");
+pub const ToneMap = ra8_gfx.ToneMap;
 
 const Err = zoom.Err;
 const View = zoom.View;
 const Axis = zoom.Axis;
 
-extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) callconv(.c) void;
-extern fn ra8_gfx_dither_gray8_to_gray4_tone(map: ?*const ToneMap, src: [*]const u8, w: i32, h: i32, origin_x: i32, origin_y: i32, out: [*]u8, out_cap: u32, out_size: *u32) callconv(.c) Err;
-extern fn ra8_gfx_blit_gray4_zoom(src: [*]const u8, src_w: i32, src_h: i32, sx: i32, sy: i32, sw: i32, sh: i32, zoom: i32, dst_x: i32, dst_y: i32) callconv(.c) Err;
+pub const RealSeams = struct {
+    pub fn ditherGray8ToGray4Tone(map: ?*const ToneMap, src: [*]const u8, w: i32, h: i32, origin_x: i32, origin_y: i32, out: [*]u8, out_cap: u32, out_size: *u32) Err {
+        return @enumFromInt(ra8_gfx.abi.ra8_gfx_dither_gray8_to_gray4_tone(map, src, w, h, origin_x, origin_y, out, out_cap, out_size));
+    }
 
-/// Mirror of ra8_gfx_tone_map_t (libs/ra8_gfx/inc/ra8_gfx_tone.h): the
-/// prepared tone curve the dither hot loop reads. `level[v]` is the panel
-/// level at or below gray8 sample `v`; `up_threshold[v]` is the exclusive
-/// blue-noise round-up threshold. Layout parity is pinned at compile time
-/// because the render hands a borrowed caller pointer to the C dither.
-pub const ToneMap = extern struct {
-    level: [256]u8,
-    up_threshold: [256]u16,
+    pub fn blitGray4Zoom(src: [*]const u8, src_w: i32, src_h: i32, sx: i32, sy: i32, sw: i32, sh: i32, zoom_val: i32, dst_x: i32, dst_y: i32) Err {
+        return @enumFromInt(ra8_gfx.abi.ra8_gfx_blit_gray4_zoom(src, src_w, src_h, sx, sy, sw, sh, zoom_val, dst_x, dst_y));
+    }
 };
 
 comptime {
@@ -74,11 +72,7 @@ comptime {
 const s_tag: [*:0]const u8 = "zoom_render";
 
 fn emitLog(msg: [*:0]const u8) void {
-    if (zoom.log_hook) |f| {
-        f(std.mem.span(msg));
-    } else {
-        ra8_log_emit_error(s_tag, msg);
-    }
+    zoom.emitLogTag(s_tag, msg);
 }
 
 /// One log line per failure the C module emits through RA8_CHECK_* /
@@ -117,175 +111,180 @@ const blit_native: i32 = 1;
 /// buffer once the axis' own `s0` is subtracted. Columns outside
 /// `[ax.d0, ax.d1)` are letterbox and are left at the background fill the
 /// caller wrote.
-pub fn expandRow(v: *View, ax: *const Axis, drow: [*]u8) void {
-    const scale: i32 = v.scale;
-    // The whole index calculation stays signed and the only conversion is of
-    // the axis' own simple `s0` -- a cast of the composite `(anchor + d) /
-    // scale` to an unsigned type would change essential type mid-expression
-    // (MISRA 10.8) for no benefit: every value here is non-negative by
-    // construction.
-    const base: i32 = @intCast(ax.s0);
-    var d: i32 = ax.d0;
-    while (d < ax.d1) : (d += 1) {
-        const si: i32 = @divTrunc(v.anchor_x + d, scale) - base;
-        drow[@intCast(d)] = v.scratch.row.?[@intCast(si)];
-    }
-}
+pub fn For(comptime Seams: type) type {
+    return struct {
 
-/// Composite one destination row: decide coverage, fault, replicate
-/// (internal_fill_row). A row above the image, below it, or on an axis with
-/// no horizontal coverage is letterbox and returns having written nothing --
-/// the caller has already filled it with the background. A covered row reads
-/// its source row only when it differs from the one already in the row
-/// buffer, which at zoom `n` is once per `n` destination rows and never twice
-/// across a strip boundary, since `cached_sy` carries over.
-pub fn fillRow(v: *View, ax: *const Axis, plane_y: i32, drow: [*]u8, cached_sy: *i32) Err {
-    const scale: i32 = v.scale;
-    const height: i32 = @intCast(v.src.height);
-    const sy: i32 = if (plane_y >= 0) @divTrunc(plane_y, scale) else -1;
-    // Decision: this destination row shows image only if the plane row lies
-    // inside the image. The horizontal span is NOT re-tested here -- it is
-    // constant across the frame and fillStrip settles it once, which keeps
-    // this decision to two conditions that are each independently reachable
-    // rather than three where one never varies.
-    const covered = (sy >= 0) and (sy < height);
-    if (!covered) {
-        return .ok;
-    }
-    if (sy != cached_sy.*) {
-        const rc = v.src.read.?(v.src.ctx, ax.s0, @intCast(sy), ax.count, 1, v.scratch.row.?, ax.count);
-        if (rc != .ok) {
-            // Name the row. The caller only learns that the frame was
-            // abandoned, and on a paged source which source row faulted IS the
-            // diagnostic.
-            logErrVal("source read failed at row ", @intCast(sy));
-            cached_sy.* = -1;
-            return rc;
+        pub fn expandRow(v: *View, ax: *const Axis, drow: [*]u8) void {
+            const scale: i32 = v.scale;
+            // The whole index calculation stays signed and the only conversion is of
+            // the axis' own simple `s0` -- a cast of the composite `(anchor + d) /
+            // scale` to an unsigned type would change essential type mid-expression
+            // (MISRA 10.8) for no benefit: every value here is non-negative by
+            // construction.
+            const base: i32 = @intCast(ax.s0);
+            var d: i32 = ax.d0;
+            while (d < ax.d1) : (d += 1) {
+                const si: i32 = @divTrunc(v.anchor_x + d, scale) - base;
+                drow[@intCast(d)] = v.scratch.row.?[@intCast(si)];
+            }
         }
-        cached_sy.* = sy;
-    }
-    expandRow(v, ax, drow);
-    return .ok;
-}
 
-/// Build one gray8 destination strip: background fill, then per-row
-/// composite (internal_fill_strip). The background fill is unconditional and
-/// covers the whole strip in one pass, so a letterbox row needs no second
-/// visit and the caller never has to pre-clear the viewport. The
-/// horizontal-coverage test is settled here, once per strip, rather than per
-/// row: it is constant across the frame, and a zero-width row would violate
-/// the source seam's `w > 0` contract if it ever reached zoom_read_fn.
-/// Everything else is fillRow's decision.
-pub fn fillStrip(v: *View, ax: *const Axis, top: i32, rows: i32, cached_sy: *i32) Err {
-    const stride: usize = @intCast(v.dst.w);
-    const strip = v.scratch.strip.?;
-    @memset(strip[0 .. @as(usize, @intCast(rows)) * stride], zoom.bg_gray);
-    if (ax.count == 0) {
-        // The image misses the viewport horizontally, so every row is
-        // letterbox and the background fill above is the whole answer.
-        return .ok;
-    }
-    var r: i32 = 0;
-    while (r < rows) : (r += 1) {
-        const drow = strip + @as(usize, @intCast(r)) * stride;
-        const rc = fillRow(v, ax, v.anchor_y + top + r, drow, cached_sy);
-        if (rc != .ok) {
-            logErr("strip row");
-            return rc;
+        /// Composite one destination row: decide coverage, fault, replicate
+        /// (internal_fill_row). A row above the image, below it, or on an axis with
+        /// no horizontal coverage is letterbox and returns having written nothing --
+        /// the caller has already filled it with the background. A covered row reads
+        /// its source row only when it differs from the one already in the row
+        /// buffer, which at zoom `n` is once per `n` destination rows and never twice
+        /// across a strip boundary, since `cached_sy` carries over.
+        pub fn fillRow(v: *View, ax: *const Axis, plane_y: i32, drow: [*]u8, cached_sy: *i32) Err {
+            const scale: i32 = v.scale;
+            const height: i32 = @intCast(v.src.height);
+            const sy: i32 = if (plane_y >= 0) @divTrunc(plane_y, scale) else -1;
+            // Decision: this destination row shows image only if the plane row lies
+            // inside the image. The horizontal span is NOT re-tested here -- it is
+            // constant across the frame and fillStrip settles it once, which keeps
+            // this decision to two conditions that are each independently reachable
+            // rather than three where one never varies.
+            const covered = (sy >= 0) and (sy < height);
+            if (!covered) {
+                return .ok;
+            }
+            if (sy != cached_sy.*) {
+                const rc = v.src.read.?(v.src.ctx, ax.s0, @intCast(sy), ax.count, 1, v.scratch.row.?, ax.count);
+                if (rc != .ok) {
+                    // Name the row. The caller only learns that the frame was
+                    // abandoned, and on a paged source which source row faulted IS the
+                    // diagnostic.
+                    logErrVal("source read failed at row ", @intCast(sy));
+                    cached_sy.* = -1;
+                    return rc;
+                }
+                cached_sy.* = sy;
+            }
+            expandRow(v, ax, drow);
+            return .ok;
         }
-    }
-    return .ok;
-}
 
-/// One strip, end to end: magnify, re-dither at plane phase, blit
-/// (internal_emit_strip). The three-step pipeline the file docblock
-/// describes, kept together so viewRender is only the strip loop. The dither
-/// phase is the magnified-plane origin of this strip, which is what makes the
-/// grain belong to the image rather than to the panel.
-pub fn emitStrip(v: *View, ax: *const Axis, top: i32, rows: i32, cached_sy: *i32) Err {
-    const fill_err = fillStrip(v, ax, top, rows, cached_sy);
-    if (fill_err != .ok) {
-        logErr("strip fill");
-        return fill_err;
-    }
-    var packed_len: u32 = 0;
-    const dither_err = ra8_gfx_dither_gray8_to_gray4_tone(
-        @as(?*const ToneMap, @ptrCast(@alignCast(v.tone))),
-        v.scratch.strip.?,
-        v.dst.w,
-        rows,
-        v.anchor_x,
-        v.anchor_y + top,
-        v.scratch.packed_buf.?,
-        v.scratch.packed_cap,
-        &packed_len,
-    );
-    if (dither_err != .ok) {
-        logErr("strip dither");
-        return dither_err;
-    }
-    return ra8_gfx_blit_gray4_zoom(
-        v.scratch.packed_buf.?,
-        v.dst.w,
-        rows,
-        blit_origin,
-        blit_origin,
-        v.dst.w,
-        rows,
-        blit_native,
-        v.dst.x,
-        v.dst.y + top,
-    );
-}
-
-/// Whether a view is in a state that can be composited at all
-/// (internal_render_ready). Split out of viewRender so the render body is the
-/// strip loop and nothing else. The strip-height check is not defensive
-/// padding: it is the loop bound, and a zero would make the strip loop fail
-/// to advance (NASA P10 Rule 2).
-pub fn renderReady(v: ?*const View) Err {
-    if (v == null) {
-        logErr("view must not be nullptr");
-        return .null_ptr;
-    }
-    if (v.?.src.read == null) {
-        logErr("view source seam must not be nullptr");
-        return .null_ptr;
-    }
-    if (!v.?.active) {
-        logErr("render on a closed view");
-        return .invalid_state;
-    }
-    if (v.?.strip_rows == 0) {
-        logErr("view has no strip height; it was not opened properly");
-        return .invalid_state;
-    }
-    return .ok;
-}
-
-/// Composite the whole viewport one strip at a time (zoom_view_render).
-pub fn viewRender(v: ?*View) Err {
-    const ready = renderReady(v);
-    if (ready != .ok) {
-        logErr("render preconditions");
-        return ready;
-    }
-    const view = v.?;
-    const ax = zoom.axis(view.anchor_x, view.dst.w, @as(i32, view.scale), @as(i32, @intCast(view.src.width)));
-
-    const rows_max: i32 = view.strip_rows;
-    var cached_sy: i32 = -1;
-    var top: i32 = 0;
-    while (top < view.dst.h) : (top += rows_max) {
-        var rows: i32 = view.dst.h - top;
-        if (rows > rows_max) {
-            rows = rows_max;
+        /// Build one gray8 destination strip: background fill, then per-row
+        /// composite (internal_fill_strip). The background fill is unconditional and
+        /// covers the whole strip in one pass, so a letterbox row needs no second
+        /// visit and the caller never has to pre-clear the viewport. The
+        /// horizontal-coverage test is settled here, once per strip, rather than per
+        /// row: it is constant across the frame, and a zero-width row would violate
+        /// the source seam's `w > 0` contract if it ever reached zoom_read_fn.
+        /// Everything else is fillRow's decision.
+        pub fn fillStrip(v: *View, ax: *const Axis, top: i32, rows: i32, cached_sy: *i32) Err {
+            const stride: usize = @intCast(v.dst.w);
+            const strip = v.scratch.strip.?;
+            @memset(strip[0 .. @as(usize, @intCast(rows)) * stride], zoom.bg_gray);
+            if (ax.count == 0) {
+                // The image misses the viewport horizontally, so every row is
+                // letterbox and the background fill above is the whole answer.
+                return .ok;
+            }
+            var r: i32 = 0;
+            while (r < rows) : (r += 1) {
+                const drow = strip + @as(usize, @intCast(r)) * stride;
+                const rc = fillRow(v, ax, v.anchor_y + top + r, drow, cached_sy);
+                if (rc != .ok) {
+                    logErr("strip row");
+                    return rc;
+                }
+            }
+            return .ok;
         }
-        const emit_err = emitStrip(view, &ax, top, rows, &cached_sy);
-        if (emit_err != .ok) {
-            logErr("strip emit");
-            return emit_err;
+
+        /// One strip, end to end: magnify, re-dither at plane phase, blit
+        /// (internal_emit_strip). The three-step pipeline the file docblock
+        /// describes, kept together so viewRender is only the strip loop. The dither
+        /// phase is the magnified-plane origin of this strip, which is what makes the
+        /// grain belong to the image rather than to the panel.
+        pub fn emitStrip(v: *View, ax: *const Axis, top: i32, rows: i32, cached_sy: *i32) Err {
+            const fill_err = fillStrip(v, ax, top, rows, cached_sy);
+            if (fill_err != .ok) {
+                logErr("strip fill");
+                return fill_err;
+            }
+            var packed_len: u32 = 0;
+            const dither_err = Seams.ditherGray8ToGray4Tone(
+                @as(?*const ToneMap, @ptrCast(@alignCast(v.tone))),
+                v.scratch.strip.?,
+                v.dst.w,
+                rows,
+                v.anchor_x,
+                v.anchor_y + top,
+                v.scratch.packed_buf.?,
+                v.scratch.packed_cap,
+                &packed_len,
+            );
+            if (dither_err != .ok) {
+                logErr("strip dither");
+                return dither_err;
+            }
+            return Seams.blitGray4Zoom(
+                v.scratch.packed_buf.?,
+                v.dst.w,
+                rows,
+                blit_origin,
+                blit_origin,
+                v.dst.w,
+                rows,
+                blit_native,
+                v.dst.x,
+                v.dst.y + top,
+            );
         }
-    }
-    return .ok;
+
+        /// Whether a view is in a state that can be composited at all
+        /// (internal_render_ready). Split out of viewRender so the render body is the
+        /// strip loop and nothing else. The strip-height check is not defensive
+        /// padding: it is the loop bound, and a zero would make the strip loop fail
+        /// to advance (NASA P10 Rule 2).
+        pub fn renderReady(v: ?*const View) Err {
+            if (v == null) {
+                logErr("view must not be nullptr");
+                return .null_ptr;
+            }
+            if (v.?.src.read == null) {
+                logErr("view source seam must not be nullptr");
+                return .null_ptr;
+            }
+            if (!v.?.active) {
+                logErr("render on a closed view");
+                return .invalid_state;
+            }
+            if (v.?.strip_rows == 0) {
+                logErr("view has no strip height; it was not opened properly");
+                return .invalid_state;
+            }
+            return .ok;
+        }
+
+        /// Composite the whole viewport one strip at a time (zoom_view_render).
+        pub fn viewRender(v: ?*View) Err {
+            const ready = renderReady(v);
+            if (ready != .ok) {
+                logErr("render preconditions");
+                return ready;
+            }
+            const view = v.?;
+            const ax = zoom.axis(view.anchor_x, view.dst.w, @as(i32, view.scale), @as(i32, @intCast(view.src.width)));
+
+            const rows_max: i32 = view.strip_rows;
+            var cached_sy: i32 = -1;
+            var top: i32 = 0;
+            while (top < view.dst.h) : (top += rows_max) {
+                var rows: i32 = view.dst.h - top;
+                if (rows > rows_max) {
+                    rows = rows_max;
+                }
+                const emit_err = emitStrip(view, &ax, top, rows, &cached_sy);
+                if (emit_err != .ok) {
+                    logErr("strip emit");
+                    return emit_err;
+                }
+            }
+            return .ok;
+        }
+    };
 }

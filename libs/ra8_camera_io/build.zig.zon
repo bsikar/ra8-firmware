@@ -4,6 +4,8 @@
     .fingerprint = 0x7930905d5f931f5f,
     .minimum_zig_version = "0.17.0",
     .dependencies = .{
+        .ra8_camera = .{ .path = "../ra8_camera" },
+        .ra8_io = .{ .path = "../ra8_io" },
         .ra8_zig_build = .{ .path = "../../tools/zig_build" },
     },
     .paths = .{

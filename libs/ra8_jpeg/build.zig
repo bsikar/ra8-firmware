@@ -46,6 +46,7 @@ pub fn build(b: *std.Build) void {
         .default_target = ra8_build.hostDefaultTargetQuery(b),
     });
     const optimize = b.standardOptimizeOption(.{});
+    const core_mod = b.dependency("ra8_core", .{ .target = target, .optimize = optimize }).module("ra8_core");
 
     var built = std.StringHashMap(*std.Build.Module).init(b.allocator);
     for (internal_modules) |entry| {
@@ -59,6 +60,17 @@ pub fn build(b: *std.Build) void {
         built.put(entry.name, module) catch @panic("OOM");
     }
 
+    const imgdec_mod = b.dependency("ra8_imgdec", .{
+        .target = target,
+        .optimize = optimize,
+    }).module("ra8_imgdec");
+    const jpeg_mod = b.addModule("ra8_jpeg", .{
+        .root_source_file = b.path("src/ra8_jpeg.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    jpeg_mod.addImport("ra8_imgdec", imgdec_mod);
+
     const root_module = b.createModule(.{
         .root_source_file = b.path("src/root.zig"),
         .target = target,
@@ -66,6 +78,7 @@ pub fn build(b: *std.Build) void {
         .pic = true,
     });
     for (internal_modules) |entry| root_module.addImport(entry.name, built.get(entry.name).?);
+    root_module.addImport("ra8_core", core_mod);
 
     const library = b.addLibrary(.{
         .name = "ra8_jpeg",

@@ -10,8 +10,9 @@ const s_tag: [*:0]const u8 = "NSCXSPI";
 const k_ra8_nsc_xspi_instance: u8 = 0;
 const k_ra8_nsc_xspi_max_read: u32 = 4096;
 
-extern fn ra8_xspi_flash_read(instance: u8, flash_off: u32, dst: ?[*]u8, len: u32) callconv(.c) abi.Err;
-extern fn ra8_xspi_get_status(instance: u8, out_mask: ?*u32) callconv(.c) abi.Err;
+const hal_abi = @import("ra8_hal").abi;
+const ra8_xspi_flash_read = hal_abi.ra8_xspi_flash_read;
+const ra8_xspi_get_status = hal_abi.ra8_xspi_get_status;
 
 fn xspiRead(flash_off: u32, ns_dst: ?[*]u8, len: u32) callconv(.c) abi.Err {
     if (abi.checkNullPtr(ns_dst, s_tag, "xspi_read: ns_dst")) |err| return err;

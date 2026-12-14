@@ -9,11 +9,15 @@ const gpt = @import("gpt_types.zig");
 
 const ErrCode = gpt.ErrCode;
 
-pub extern fn fw_timer_ra8_iface() *const gpt.TimerIface;
-pub extern fn fw_pwm_ra8_iface() *const gpt.PwmIface;
-pub extern fn fw_timer_bind(tmr: *gpt.FwTimer, iface: *const gpt.TimerIface, ctx: ?*anyopaque) ErrCode;
-pub extern fn fw_pwm_bind(pwm: *gpt.FwPwm, iface: *const gpt.PwmIface, ctx: ?*anyopaque) ErrCode;
-
-/// `psel` is `ra8_psel_t`, an `enum : uint8_t`; `pin` is `ra8_port_pin_t`.
-pub extern fn ra8_pfs_route_peripheral(pin: u16, psel: u8, owner: [*:0]const u8) ErrCode;
-pub extern fn ra8_pin_validator_release(pin: u16) ErrCode;
+const fw_if_abi = @import("fw_if_api").abi;
+const if_gpt_abi = @import("if_ra8_gpt").abi;
+pub fn fw_timer_ra8_iface() *const gpt.TimerIface { return @ptrCast(@alignCast(if_gpt_abi.fw_timer_ra8_iface())); }
+pub fn fw_pwm_ra8_iface() *const gpt.PwmIface { return @ptrCast(@alignCast(if_gpt_abi.fw_pwm_ra8_iface())); }
+pub fn fw_timer_bind(tmr: *gpt.FwTimer, iface: *const gpt.TimerIface, ctx: ?*anyopaque) ErrCode {
+    return fw_if_abi.fw_timer_bind(tmr, iface, ctx);
+}
+pub fn fw_pwm_bind(pwm: *gpt.FwPwm, iface: *const gpt.PwmIface, ctx: ?*anyopaque) ErrCode {
+    return fw_if_abi.fw_pwm_bind(pwm, iface, ctx);
+}
+pub const ra8_pfs_route_peripheral = @import("ra8_hal").abi.ra8_pfs_route_peripheral;
+pub const ra8_pin_validator_release = @import("ra8_core").pin_validator.release;

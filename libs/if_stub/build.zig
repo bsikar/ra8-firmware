@@ -23,6 +23,7 @@ pub fn build(b: *std.Build) void {
         .default_target = ra8_build.hostDefaultTargetQuery(b),
     });
     const optimize = b.standardOptimizeOption(.{});
+    const fw_if_api_mod = b.dependency("if", .{ .target = target, .optimize = optimize }).module("fw_if_api");
 
     const clock_stub = b.createModule(.{
         .root_source_file = b.path("src/internal/clock_stub.zig"),
@@ -44,6 +45,7 @@ pub fn build(b: *std.Build) void {
     });
 
     const rng_abi = b.createModule(.{
+        .imports = &.{.{ .name = "fw_if_api", .module = fw_if_api_mod }},
         .root_source_file = b.path("src/rng_stub_abi.zig"),
         .target = target,
         .optimize = optimize,
@@ -57,6 +59,7 @@ pub fn build(b: *std.Build) void {
     });
 
     const gpio_abi = b.createModule(.{
+        .imports = &.{.{ .name = "fw_if_api", .module = fw_if_api_mod }},
         .root_source_file = b.path("src/gpio_stub_abi.zig"),
         .target = target,
         .optimize = optimize,
@@ -69,12 +72,14 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     const uart_abi = b.createModule(.{
+        .imports = &.{.{ .name = "fw_if_api", .module = fw_if_api_mod }},
         .root_source_file = b.path("src/uart_stub_abi.zig"),
         .target = target,
         .optimize = optimize,
     });
     uart_abi.addImport("uart_stub", uart_stub);
     const ops_abi = b.createModule(.{
+        .imports = &.{.{ .name = "fw_if_api", .module = fw_if_api_mod }},
         .root_source_file = b.path("src/clock_stub_ops_abi.zig"),
         .target = target,
         .optimize = optimize,

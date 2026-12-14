@@ -157,14 +157,14 @@ test "zeros bomb breaches the default ratio bound" {
 
 test "tight output cap fires the output bound" {
     const data = fx.get(fx.unarch_xz_fx_crc64_4k);
-    const lim = Limits{ .max_output_bytes = 1024, .max_ratio = 1024, .ratio_grace_bytes = 4096, .max_iterations = 1 << 20, .max_depth = 8 };
+    const lim = Limits{ .max_output_bytes = 1024, .max_ratio = 1024, .ratio_grace_bytes = 4096, .max_entries = 1 << 16, .max_iterations = 1 << 20, .max_depth = 8 };
     const err = unwrapMem(data, &lim, &s_arena);
     try std.testing.expectEqual(@as(u16, 0x505), err); // decomp_output_cap
 }
 
 test "tight iteration budget fires the iteration bound" {
     const data = fx.get(fx.unarch_xz_fx_crc64_4k);
-    const lim = Limits{ .max_output_bytes = 1 << 30, .max_ratio = 1024, .ratio_grace_bytes = 4096, .max_iterations = 2, .max_depth = 8 };
+    const lim = Limits{ .max_output_bytes = 1 << 30, .max_ratio = 1024, .ratio_grace_bytes = 4096, .max_entries = 1 << 16, .max_iterations = 2, .max_depth = 8 };
     const err = unwrapMem(data, &lim, &s_arena);
     try std.testing.expectEqual(@as(u16, 0x509), err); // decomp_iterations
 }

@@ -17,15 +17,24 @@ pub fn build(b: *std.Build) void {
         .default_target = ra8_build.hostDefaultTargetQuery(b),
     });
     const optimize = b.standardOptimizeOption(.{});
+    const ra8_core_mod = b.dependency("ra8_core", .{ .target = target, .optimize = optimize }).module("ra8_core");
+
+    const core_mod = b.addModule("core", .{
+        .root_source_file = b.path("src/internal/root.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
 
     _ = b.addModule("ra8_ui", .{
         .root_source_file = b.path("src/ra8_ui_abi.zig"),
+        .imports = &.{ .{ .name = "core", .module = core_mod }, .{ .name = "ra8_core", .module = ra8_core_mod } },
     });
 
     const library_module = b.createModule(.{
         .root_source_file = b.path("src/ra8_ui_abi.zig"),
         .target = target,
         .optimize = optimize,
+        .imports = &.{ .{ .name = "core", .module = core_mod }, .{ .name = "ra8_core", .module = ra8_core_mod } },
     });
 
     const library = b.addLibrary(.{
@@ -40,15 +49,12 @@ pub fn build(b: *std.Build) void {
     library.installHeadersDirectory(b.path("inc"), "", .{});
     b.installArtifact(library);
 
-    const implementation_module = b.createModule(.{
-        .root_source_file = b.path("src/internal/root.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
+    const implementation_module = core_mod;
     const abi_module = b.createModule(.{
         .root_source_file = b.path("src/ra8_ui_abi.zig"),
         .target = target,
         .optimize = optimize,
+        .imports = &.{ .{ .name = "core", .module = core_mod }, .{ .name = "ra8_core", .module = ra8_core_mod } },
     });
 
     const internal_test_module = b.createModule(.{

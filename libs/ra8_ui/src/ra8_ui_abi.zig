@@ -11,7 +11,7 @@
 //! three rejections apart by which argument it nulled.
 
 const std = @import("std");
-const implementation = @import("internal/root.zig");
+const implementation = @import("core");
 
 /// Rectangle in framebuffer pixels (`ra8_ui_rect_t`).
 pub const Rect = implementation.Rect;
@@ -34,7 +34,7 @@ pub const UiError = enum(u16) {
 /// Component tag on the library's log lines, matching the C's `s_tag`.
 const tag: [*:0]const u8 = "ra8_ui";
 
-extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
+const ra8_log_emit_error = @import("ra8_core").log.emitError;
 
 fn rejectNull(message: [*:0]const u8) u16 {
     ra8_log_emit_error(tag, message);

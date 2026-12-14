@@ -54,6 +54,10 @@ pub fn build(b: *std.Build) void {
     const optimize = b.standardOptimizeOption(.{});
 
     var modules = std.StringHashMap(*std.Build.Module).init(b.allocator);
+    const core_dep = b.dependency("ra8_core", .{ .target = target, .optimize = optimize });
+    const hal_dep = b.dependency("ra8_hal", .{ .target = target, .optimize = optimize });
+    const core_mod = core_dep.module("ra8_core");
+    const hal_mod = hal_dep.module("ra8_hal");
 
     const update_dep = b.dependency("ra8_update", .{
         .target = target,
@@ -73,8 +77,20 @@ pub fn build(b: *std.Build) void {
         for (unit.imports) |dependency| {
             module.addImport(dependency, modules.get(dependency).?);
         }
+        if (std.mem.eql(u8, unit.name, "hal")) {
+            module.addImport("ra8_core", core_mod);
+            module.addImport("ra8_hal", hal_mod);
+        }
         modules.put(unit.name, module) catch @panic("OOM");
     }
+    const dfu_facade = b.addModule("ra8_dfu", .{
+        .root_source_file = b.path("src/ra8_dfu.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    dfu_facade.addImport("crc32", modules.get("crc32").?);
+    dfu_facade.addImport("image", modules.get("image").?);
+    dfu_facade.addImport("slot", modules.get("slot").?);
 
     const dfu_pipeline_module = b.createModule(.{
         .root_source_file = b.path("src/internal/dfu_pipeline.zig"),
@@ -116,6 +132,7 @@ pub fn build(b: *std.Build) void {
     inline for (.{ "image", "launch" }) |name| {
         launch_abi_module.addImport(name, modules.get(name).?);
     }
+    launch_abi_module.addImport("ra8_hal", hal_mod);
 
     const mram_port_module = b.createModule(.{
         .root_source_file = b.path("src/mram_port.zig"),
@@ -125,13 +142,14 @@ pub fn build(b: *std.Build) void {
     inline for (.{ "err", "program" }) |name| {
         mram_port_module.addImport(name, modules.get(name).?);
     }
+    mram_port_module.addImport("ra8_hal", hal_mod);
 
     const program_abi_module = b.createModule(.{
         .root_source_file = b.path("src/program_abi.zig"),
         .target = target,
         .optimize = optimize,
     });
-    inline for (.{ "err", "image", "program", "slot" }) |name| {
+    inline for (.{ "crc32", "err", "image", "program", "slot" }) |name| {
         program_abi_module.addImport(name, modules.get(name).?);
     }
     program_abi_module.addImport("mram_port", mram_port_module);
@@ -160,8 +178,6 @@ pub fn build(b: *std.Build) void {
     root_module.addImport("program_abi", program_abi_module);
     root_module.addImport("boot_state_abi", boot_state_abi_module);
 
-    const core_dep = b.dependency("ra8_core", .{ .target = target, .optimize = optimize });
-    const hal_dep = b.dependency("ra8_hal", .{ .target = target, .optimize = optimize });
 
     const library = b.addLibrary(.{
         .name = "ra8_dfu",

@@ -59,7 +59,7 @@ comptime {
 /// image without the HAL (the e-reader NS world, which installs its own hook)
 /// links without it. With neither the HAL nor a hook the kick is skipped and
 /// the WDT fires, which fails safe.
-extern fn ra8_wdt_refresh_deferred() void;
+const ra8_wdt_refresh_deferred = @import("ra8_hal").abi.ra8_wdt_refresh_deferred;
 const weak_refresh = @extern(?*const fn () callconv(.c) void, .{
     .name = "ra8_wdt_refresh_deferred",
     .linkage = .weak,

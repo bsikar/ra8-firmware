@@ -21,6 +21,12 @@ pub fn build(b: *std.Build) void {
         .default_target = ra8_build.hostDefaultTargetQuery(b),
     });
     const optimize = b.standardOptimizeOption(.{});
+    _ = b.addModule("ra8_tz_secure_boot", .{
+        .root_source_file = b.path("src/ra8_tz_secure_boot.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    const hal_mod = b.dependency("ra8_hal", .{ .target = target, .optimize = optimize }).module("ra8_hal");
 
     const regs_module = b.addModule("tz_regs", .{
         .root_source_file = b.path("src/internal/regs.zig"),
@@ -54,6 +60,7 @@ pub fn build(b: *std.Build) void {
     test_options.addOption(bool, "host_capture", true);
 
     const library_module = b.createModule(.{
+        .imports = &.{.{ .name = "ra8_hal", .module = hal_mod }},
         .root_source_file = b.path("src/ra8_tz_secure_boot_abi.zig"),
         .target = target,
         .optimize = optimize,
@@ -73,6 +80,7 @@ pub fn build(b: *std.Build) void {
     b.installArtifact(library);
 
     const implementation_module = b.createModule(.{
+        .imports = &.{.{ .name = "ra8_hal", .module = hal_mod }},
         .root_source_file = b.path("src/internal/root.zig"),
         .target = target,
         .optimize = optimize,
@@ -92,6 +100,7 @@ pub fn build(b: *std.Build) void {
     // The membrane, compiled as its own test roots so both the internal
     // unit suite and the exported C ABI tests exercise the same build_options.
     const abi_module = b.createModule(.{
+        .imports = &.{.{ .name = "ra8_hal", .module = hal_mod }},
         .root_source_file = b.path("src/ra8_tz_secure_boot_abi.zig"),
         .target = target,
         .optimize = optimize,

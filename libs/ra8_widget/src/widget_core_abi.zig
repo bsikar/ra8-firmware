@@ -11,6 +11,8 @@
 //! against rather than reimplements, so the only geometry here is the damage
 //! union and the measure clamp.
 
+const ra8_box = @import("ra8_box_core");
+const ra8_ui = @import("ra8_ui_core");
 const types = @import("widget_abi_types.zig");
 
 /// Rectangle of the published ABI (`ra8_ui_rect_t`).
@@ -81,10 +83,20 @@ pub const BoxTree = extern struct {
     count: u16 = 0,
 };
 
-extern fn ra8_box_tree_init(tree: *BoxTree, storage: [*]Box, cap: u16) callconv(.c) u16;
-extern fn ra8_box_add(tree: *BoxTree, parent: i16, node: *const Box) callconv(.c) i16;
-extern fn ra8_box_layout(tree: *BoxTree, root: i16, frame: *const Rect) callconv(.c) u16;
-extern fn ra8_ui_rect_contains(r: *const Rect, px: i32, py: i32) callconv(.c) bool;
+pub const RealSeams = struct {
+    pub fn boxTreeInit(tree: *BoxTree, storage: [*]Box, cap: u16) u16 {
+        return if (ra8_box.treeInit(@ptrCast(tree), @ptrCast(storage), cap)) err.ok else err.invalid_arg;
+    }
+    pub fn boxAdd(tree: *BoxTree, parent: i16, node: *const Box) i16 {
+        return ra8_box.add(@ptrCast(tree), parent, @as(*const ra8_box.Node, @ptrCast(node)).*);
+    }
+    pub fn boxLayout(tree: *BoxTree, root: i16, frame: *const Rect) u16 {
+        return if (ra8_box.layout(@ptrCast(tree), root, @as(*const ra8_box.Rect, @ptrCast(frame)).*)) err.ok else err.invalid_arg;
+    }
+    pub fn rectContains(r: *const Rect, px: i32, py: i32) bool {
+        return (@as(*const ra8_ui.Rect, @ptrCast(r))).contains(px, py);
+    }
+};
 
 comptime {
     if (@sizeOf(Box) != 48) @compileError("ra8_box_t size");
@@ -172,52 +184,130 @@ pub fn measuredExtent(wg: *Widget, axis: Axis, avail_w: i32, avail_h: i32) i16 {
 /// per visible widget carrying its `fixed` / `flex`. A visible widget pinning
 /// no extent is offered the measure pass, so a content-sized widget does not
 /// collapse.
-fn buildStackTree(
-    widgets: []Widget,
-    frame: *const Rect,
-    axis: Axis,
-    gap: i16,
-    pad: i16,
-    scratch: [*]Box,
-    cap: u16,
-    out_tree: *BoxTree,
-    out_root: *i16,
-) u16 {
-    const vis = visibleCount(widgets);
-    if (@as(u32, cap) < @as(u32, vis) + 1) return err.invalid_arg;
+pub fn For(comptime Seams: type) type {
+    return struct {
 
-    const ierr = ra8_box_tree_init(out_tree, scratch, cap);
-    if (ierr != err.ok) return ierr;
+        fn buildStackTree(
+            widgets: []Widget,
+            frame: *const Rect,
+            axis: Axis,
+            gap: i16,
+            pad: i16,
+            scratch: [*]Box,
+            cap: u16,
+            out_tree: *BoxTree,
+            out_root: *i16,
+        ) u16 {
+            const vis = visibleCount(widgets);
+            if (@as(u32, cap) < @as(u32, vis) + 1) return err.invalid_arg;
 
-    const container: Box = .{
-        .kind = if (axis == .row) box.stack_h else box.stack_v,
-        .pad = pad,
-        .gap = gap,
-        .flex = 1,
-        .tag = box.none,
+            const ierr = Seams.boxTreeInit(out_tree, scratch, cap);
+            if (ierr != err.ok) return ierr;
+
+            const container: Box = .{
+                .kind = if (axis == .row) box.stack_h else box.stack_v,
+                .pad = pad,
+                .gap = gap,
+                .flex = 1,
+                .tag = box.none,
+            };
+            out_root.* = Seams.boxAdd(out_tree, box.none, &container);
+            if (out_root.* == box.none) return err.invalid_arg;
+
+            const inset = 2 * @as(i32, pad);
+            const avail_w = @max(frame.w - inset, 0);
+            const avail_h = @max(frame.h - inset, 0);
+
+            for (widgets) |*wg| {
+                if (!wg.visible) continue;
+                var leaf: Box = .{
+                    .kind = box.leaf,
+                    .fixed = wg.fixed,
+                    .flex = wg.flex,
+                    .tag = @bitCast(wg.action_id),
+                };
+                if (leaf.fixed == 0) leaf.fixed = measuredExtent(wg, axis, avail_w, avail_h);
+                if (Seams.boxAdd(out_tree, out_root.*, &leaf) == box.none) return err.invalid_arg;
+            }
+            return err.ok;
+        }
+
+        /// `ra8_widget_layout_stack`: lay a stack of widgets out inside a frame.
+        pub fn ra8_widget_layout_stack(
+            widgets: ?[*]Widget,
+            count: u16,
+            frame: ?*const Rect,
+            axis: Axis,
+            gap: i16,
+            pad: i16,
+            box_scratch: ?[*]Box,
+            box_cap: u16,
+        ) u16 {
+            const wids = widgets orelse return types.refuseNull(tag, "widgets must not be nullptr");
+            const frm = frame orelse return types.refuseNull(tag, "frame must not be nullptr");
+            const scratch = box_scratch orelse
+                return types.refuseNull(tag, "box_scratch must not be nullptr");
+
+            const slice = wids[0..count];
+            var tree: BoxTree = .{};
+            var root: i16 = box.none;
+            const berr = buildStackTree(slice, frm, axis, gap, pad, scratch, box_cap, &tree, &root);
+            if (berr != err.ok) return berr;
+
+            const lerr = Seams.boxLayout(&tree, root, frm);
+            if (lerr != err.ok) return lerr;
+
+            // Box nodes 1..vis are the visible children, in add order.
+            var box_idx: u16 = 1;
+            for (slice) |*wg| {
+                if (!wg.visible) continue;
+                wg.rect = scratch[box_idx].rect;
+                box_idx += 1;
+            }
+            return err.ok;
+        }
+
+        /// `ra8_widget_dispatch`: route one input event across a widget array.
+        ///
+        /// A touch is offered only to the widget it lands inside, and that widget's
+        /// answer is final. A button press is offered to each visible widget in turn
+        /// until one consumes it.
+        pub fn ra8_widget_dispatch(
+            widgets: ?[*]Widget,
+            count: u16,
+            ev: ?*const Event,
+            out_handled: ?*bool,
+        ) u16 {
+            const event = ev orelse return types.refuseNull(tag, "ev must not be nullptr");
+            const handled = out_handled orelse
+                return types.refuseNull(tag, "out_handled must not be nullptr");
+            if (count > 0 and widgets == null) return err.null_ptr;
+            handled.* = false;
+
+            const wids = widgets orelse return err.ok;
+            for (wids[0..count]) |*wg| {
+                if (!wg.visible) continue;
+                const vt = wg.vt orelse continue;
+                const on_input = vt.on_input orelse continue;
+
+                if (event.kind == .touch) {
+                    if (!Seams.rectContains(&wg.rect, event.x, event.y)) continue;
+                    handled.* = on_input(wg, event);
+                    return err.ok;
+                }
+                if (on_input(wg, event)) {
+                    handled.* = true;
+                    return err.ok;
+                }
+            }
+            return err.ok;
+        }
+
     };
-    out_root.* = ra8_box_add(out_tree, box.none, &container);
-    if (out_root.* == box.none) return err.invalid_arg;
-
-    const inset = 2 * @as(i32, pad);
-    const avail_w = @max(frame.w - inset, 0);
-    const avail_h = @max(frame.h - inset, 0);
-
-    for (widgets) |*wg| {
-        if (!wg.visible) continue;
-        var leaf: Box = .{
-            .kind = box.leaf,
-            .fixed = wg.fixed,
-            .flex = wg.flex,
-            .tag = @bitCast(wg.action_id),
-        };
-        if (leaf.fixed == 0) leaf.fixed = measuredExtent(wg, axis, avail_w, avail_h);
-        if (ra8_box_add(out_tree, out_root.*, &leaf) == box.none) return err.invalid_arg;
-    }
-    return err.ok;
 }
 
-/// `ra8_widget_layout_stack`: lay a stack of widgets out inside a frame.
+const prod = For(RealSeams);
+
 pub export fn ra8_widget_layout_stack(
     widgets: ?[*]Widget,
     count: u16,
@@ -228,68 +318,18 @@ pub export fn ra8_widget_layout_stack(
     box_scratch: ?[*]Box,
     box_cap: u16,
 ) callconv(.c) u16 {
-    const wids = widgets orelse return types.refuseNull(tag, "widgets must not be nullptr");
-    const frm = frame orelse return types.refuseNull(tag, "frame must not be nullptr");
-    const scratch = box_scratch orelse
-        return types.refuseNull(tag, "box_scratch must not be nullptr");
-
-    const slice = wids[0..count];
-    var tree: BoxTree = .{};
-    var root: i16 = box.none;
-    const berr = buildStackTree(slice, frm, axis, gap, pad, scratch, box_cap, &tree, &root);
-    if (berr != err.ok) return berr;
-
-    const lerr = ra8_box_layout(&tree, root, frm);
-    if (lerr != err.ok) return lerr;
-
-    // Box nodes 1..vis are the visible children, in add order.
-    var box_idx: u16 = 1;
-    for (slice) |*wg| {
-        if (!wg.visible) continue;
-        wg.rect = scratch[box_idx].rect;
-        box_idx += 1;
-    }
-    return err.ok;
+    return prod.ra8_widget_layout_stack(widgets, count, frame, axis, gap, pad, box_scratch, box_cap);
 }
 
-/// `ra8_widget_dispatch`: route one input event across a widget array.
-///
-/// A touch is offered only to the widget it lands inside, and that widget's
-/// answer is final. A button press is offered to each visible widget in turn
-/// until one consumes it.
 pub export fn ra8_widget_dispatch(
     widgets: ?[*]Widget,
     count: u16,
     ev: ?*const Event,
     out_handled: ?*bool,
 ) callconv(.c) u16 {
-    const event = ev orelse return types.refuseNull(tag, "ev must not be nullptr");
-    const handled = out_handled orelse
-        return types.refuseNull(tag, "out_handled must not be nullptr");
-    if (count > 0 and widgets == null) return err.null_ptr;
-    handled.* = false;
-
-    const wids = widgets orelse return err.ok;
-    for (wids[0..count]) |*wg| {
-        if (!wg.visible) continue;
-        const vt = wg.vt orelse continue;
-        const on_input = vt.on_input orelse continue;
-
-        if (event.kind == .touch) {
-            if (!ra8_ui_rect_contains(&wg.rect, event.x, event.y)) continue;
-            handled.* = on_input(wg, event);
-            return err.ok;
-        }
-        if (on_input(wg, event)) {
-            handled.* = true;
-            return err.ok;
-        }
-    }
-    return err.ok;
+    return prod.ra8_widget_dispatch(widgets, count, ev, out_handled);
 }
 
-/// `ra8_widget_invalidate`: mark a widget dirty, folding the refresh hint
-/// upward in strength so the strongest request for this frame wins.
 pub export fn ra8_widget_invalidate(w: ?*Widget, refresh: Refresh) callconv(.c) u16 {
     const wg = w orelse return types.refuseNull(tag, "w must not be nullptr");
     if (refresh == .none) return err.invalid_arg;

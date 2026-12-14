@@ -33,10 +33,13 @@ export fn ra8_widget_invalidate(w: *abi.Widget, refresh: u8) callconv(.c) u16 {
     return abi.err.ok;
 }
 
-export fn ra8_ui_rect_contains(r: *const abi.Rect, px: i32, py: i32) callconv(.c) bool {
-    contains_calls += 1;
-    return px >= r.x and px < r.x + r.w and py >= r.y and py < r.y + r.h;
-}
+const TestSeams = struct {
+    pub fn rectContains(r: *const abi.Rect, px: i32, py: i32) bool {
+        contains_calls += 1;
+        return px >= r.x and px < r.x + r.w and py >= r.y and py < r.y + r.h;
+    }
+};
+const impl = abi.For(TestSeams);
 
 const Fill = struct {
     x: i32,
@@ -159,7 +162,7 @@ fn toolbarOn(
 }
 
 fn bind(widget: *abi.Widget, bar: *abi.Toolbar) !void {
-    try std.testing.expectEqual(abi.err.ok, abi.ra8_widget_toolbar_init(widget, bar));
+    try std.testing.expectEqual(abi.err.ok, impl.ra8_widget_toolbar_init(widget, bar));
 }
 
 fn touchAt(x: i32, y: i32) abi.Event {
@@ -170,7 +173,7 @@ test "init refuses a null widget with the C's message" {
     Recorder.reset();
     var bar = toolbarOn(&full_backend, "Search", "12 books", null);
 
-    try std.testing.expectEqual(abi.err.null_ptr, abi.ra8_widget_toolbar_init(null, &bar));
+    try std.testing.expectEqual(abi.err.null_ptr, impl.ra8_widget_toolbar_init(null, &bar));
     try std.testing.expectEqualStrings("w must not be nullptr", std.mem.span(last_message.?));
 }
 
@@ -178,7 +181,7 @@ test "init refuses a null descriptor with the C's message" {
     Recorder.reset();
     var widget = widgetAt(.{ .x = 0, .y = 0, .w = 320, .h = 48 });
 
-    try std.testing.expectEqual(abi.err.null_ptr, abi.ra8_widget_toolbar_init(&widget, null));
+    try std.testing.expectEqual(abi.err.null_ptr, impl.ra8_widget_toolbar_init(&widget, null));
     try std.testing.expectEqualStrings("bar must not be nullptr", std.mem.span(last_message.?));
 }
 
@@ -188,18 +191,18 @@ test "init binds the vtable, the context and visibility" {
     var bar = toolbarOn(&full_backend, "Search", "12 books", null);
 
     try bind(&widget, &bar);
-    try std.testing.expectEqual(abi.ra8_widget_toolbar_vtable(), widget.vt.?);
+    try std.testing.expectEqual(impl.ra8_widget_toolbar_vtable(), widget.vt.?);
     try std.testing.expectEqual(@as(?*anyopaque, @ptrCast(&bar)), widget.ctx);
     try std.testing.expect(widget.visible);
 }
 
 test "the toolbar vtable renders and routes but never measures" {
-    const vtable = abi.ra8_widget_toolbar_vtable();
+    const vtable = impl.ra8_widget_toolbar_vtable();
 
     try std.testing.expectEqual(@as(?*const anyopaque, null), @as(?*const anyopaque, @ptrCast(vtable.measure)));
     try std.testing.expect(vtable.render != null);
     try std.testing.expect(vtable.on_input != null);
-    try std.testing.expectEqual(vtable, abi.ra8_widget_toolbar_vtable());
+    try std.testing.expectEqual(vtable, impl.ra8_widget_toolbar_vtable());
 }
 
 test "the field is inset by pad and reserves the chip on the right" {
@@ -227,7 +230,7 @@ test "a band too narrow for the chip collapses the field instead of going negati
 test "render is a no-op without a descriptor or a backend" {
     Recorder.reset();
     var widget = widgetAt(.{ .x = 0, .y = 0, .w = 320, .h = 48 });
-    widget.vt = abi.ra8_widget_toolbar_vtable();
+    widget.vt = impl.ra8_widget_toolbar_vtable();
 
     widget.vt.?.render.?(&widget);
     try std.testing.expectEqual(@as(usize, 0), Recorder.fills.items.len);
@@ -342,7 +345,7 @@ test "a button event is declined before the hit test runs" {
 test "input without a descriptor is declined" {
     Recorder.reset();
     var widget = widgetAt(.{ .x = 0, .y = 0, .w = 320, .h = 48 });
-    widget.vt = abi.ra8_widget_toolbar_vtable();
+    widget.vt = impl.ra8_widget_toolbar_vtable();
 
     const event = touchAt(40, 24);
     try std.testing.expect(!widget.vt.?.on_input.?(&widget, &event));

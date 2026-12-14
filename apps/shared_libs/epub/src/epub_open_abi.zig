@@ -195,7 +195,7 @@ extern fn epub_miniz_realloc(opaque_: ?*anyopaque, address: ?*anyopaque, items: 
 
 // ---- decompression policy (ra8_core through its C ABI) ---------------------
 const ra8_decomp_read_fn = *const fn (?*anyopaque, u64, ?*anyopaque, usize) callconv(.c) usize;
-extern fn ra8_decomp_zip_entry_preflight(read: ra8_decomp_read_fn, ctx: ?*anyopaque, archive_size: u64) callconv(.c) ra8_err_t;
+const ra8_decomp_zip_entry_preflight = @import("ra8_core").decomp.abi.ra8_decomp_zip_entry_preflight;
 
 // ---- XML shim seams (epub_xml_shim.c, stays C) ------------------------------
 extern fn priv_epub_xml_parse_container(xml: [*]const u8, xml_len: usize, out: *epub_container_result_t, workspace: *epub_xml_workspace_t) callconv(.c) ra8_err_t;

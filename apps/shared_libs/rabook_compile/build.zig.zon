@@ -6,6 +6,11 @@
     .fingerprint = 0x86b1853732c10d54,
     .minimum_zig_version = "0.17.0",
     .dependencies = .{
+        .xml = .{ .path = "../xml" },
+        .webp = .{ .path = "../webp" },
+        .ra8_jpeg = .{ .path = "../../../libs/ra8_jpeg" },
+        .ra8_imgdec = .{ .path = "../../../libs/ra8_imgdec" },
+        .ra8_fs = .{ .path = "../../../libs/ra8_fs" },
         .translate_c = .{
             .url = "git+https://codeberg.org/ziglang/translate-c#875969d3493e245e01bf5d7860f792d8f3eb9ef5",
             .hash = "translate_c-0.0.0-Q_BUWoFOBwAhz77Zd15HCVuhTKzdUKc94kezmCeJ7IC_",

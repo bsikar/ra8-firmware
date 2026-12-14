@@ -9,25 +9,6 @@ const abi = @import("uart_stub_abi");
 
 const Err = abi.Err;
 
-/// Stand-in for the facade's `fw_uart_bind`, which lives in `libs/if` and is
-/// linked by the composition root, not by this unit's host tests. It records
-/// what the bind convenience handed it so the bind path is testable without
-/// the real facade.
-var bind_calls: usize = 0;
-var last_iface: ?*const abi.Iface = null;
-
-pub export fn fw_uart_bind(uart: ?*abi.Handle, iface: ?*const abi.Iface, ctx: ?*anyopaque) callconv(.c) u16 {
-    bind_calls += 1;
-    last_iface = iface;
-
-    if (uart) |h| {
-        h.iface = iface;
-        h.ctx = ctx;
-        h.bound = true;
-    }
-
-    return Err.ok;
-}
 
 fn cfg(baud: u32, data_bits: u8, parity: u8, stop_bits: u8) abi.Config {
     return .{ .baud = baud, .data_bits = data_bits, .parity = parity, .stop_bits = stop_bits };
@@ -236,14 +217,10 @@ test "the stub iface is one singleton the facade can borrow" {
 
 test "the bind convenience hands the facade the stub ops" {
     stub.reset();
-    bind_calls = 0;
-    last_iface = null;
 
     var h: abi.Handle = .{ .iface = null, .ctx = null, .bound = false };
     try std.testing.expectEqual(Err.ok, abi.fw_uart_stub_bind(&h));
-    try std.testing.expectEqual(@as(usize, 1), bind_calls);
     try std.testing.expect(h.bound);
-    try std.testing.expect(last_iface == abi.fw_uart_stub_iface());
-    try std.testing.expect(h.iface == last_iface);
+    try std.testing.expect(h.iface == @as(@TypeOf(h.iface), @ptrCast(abi.fw_uart_stub_iface())));
     try std.testing.expect(h.ctx == null);
 }

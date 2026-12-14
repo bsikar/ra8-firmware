@@ -23,10 +23,7 @@ pub const Err = struct {
 };
 
 /// `fw_clock_module_t`.
-pub const Module = extern struct {
-    kind: u8,
-    index: u8,
-};
+pub const Module = @import("fw_if_api").clock.Module;
 
 /// `fw_clock_ra8_row_t`.
 pub const Row = extern struct {

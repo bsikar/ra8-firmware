@@ -11,6 +11,7 @@
 //! Static storage with no context, because the stub serves one port: the ops
 //! ignore the context the port hands them.
 
+const fw_gpio = @import("fw_if_api").gpio;
 const stub = @import("gpio_stub");
 
 /// `ra8_err.h` codes these ops can return.
@@ -21,7 +22,6 @@ pub const Err = struct {
     pub const not_found: u16 = 0x106;
 };
 
-extern fn fw_gpio_bind(gpio: ?*Handle, iface: ?*const Iface, ctx: ?*anyopaque) callconv(.c) u16;
 
 /// `fw_gpio_pin_cfg_t`: direction and pull for one pin, as the C header
 /// lays them out (two bytes, uint8_t each).
@@ -103,5 +103,5 @@ pub export fn fw_gpio_stub_iface() callconv(.c) *const Iface {
 }
 
 pub export fn fw_gpio_stub_bind(gpio: ?*Handle) callconv(.c) u16 {
-    return fw_gpio_bind(gpio, &iface, null);
+    return fw_gpio.bind(@ptrCast(gpio), @ptrCast(&iface), null);
 }

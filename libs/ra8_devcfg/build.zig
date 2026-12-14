@@ -20,6 +20,8 @@ pub fn build(b: *std.Build) void {
         .default_target = ra8_build.hostDefaultTargetQuery(b),
     });
     const optimize = b.standardOptimizeOption(.{});
+    const core_mod = b.dependency("ra8_core", .{ .target = target, .optimize = optimize }).module("ra8_core");
+    const hal_mod = b.dependency("ra8_hal", .{ .target = target, .optimize = optimize }).module("ra8_hal");
 
     // The C wrote this as `#ifdef RA8_OFF_TARGET`, set only by the host unit
     // build. A freestanding target is silicon by definition, so derive the
@@ -34,6 +36,7 @@ pub fn build(b: *std.Build) void {
     build_options.addOption(bool, "off_target", off_target);
 
     const library_module = b.createModule(.{
+        .imports = &.{ .{ .name = "ra8_core", .module = core_mod }, .{ .name = "ra8_hal", .module = hal_mod } },
         .root_source_file = b.path("src/ra8_devcfg_abi.zig"),
         .target = target,
         .optimize = optimize,
@@ -57,6 +60,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     const abi_module = b.createModule(.{
+        .imports = &.{ .{ .name = "ra8_core", .module = core_mod }, .{ .name = "ra8_hal", .module = hal_mod } },
         .root_source_file = b.path("src/ra8_devcfg_abi.zig"),
         .target = target,
         .optimize = optimize,
@@ -80,6 +84,7 @@ pub fn build(b: *std.Build) void {
     const abi_tests = b.addTest(.{ .root_module = abi_test_module });
 
     const store_module = b.createModule(.{
+        .imports = &.{ .{ .name = "ra8_core", .module = core_mod }, .{ .name = "ra8_hal", .module = hal_mod } },
         .root_source_file = b.path("src/store_extra_mram.zig"),
         .target = target,
         .optimize = optimize,

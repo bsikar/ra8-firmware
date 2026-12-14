@@ -23,14 +23,16 @@ const err_null_ptr: u16 = 0x504;
 const reg_interface: c_ulong = 1;
 const reg_config: c_ulong = 0;
 
-extern fn ra8_dfu_program_prepare(target: u8) u16;
-extern fn ra8_dfu_program_image(target: u8, offset: u32, data: [*]const u8, len: u32) u16;
-extern fn ra8_dfu_program_commit(target: u8, img_len: u32, seq: u32) u16;
-extern fn ra8_dfu_slot_seq(which: u8, out_seq: *u32) u16;
-extern fn ra8_dfu_other_slot(which: u8) u8;
-extern fn ra8_dfu_slot_base(which: u8) usize;
+const dfu_abi = @import("ra8_dfu").abi;
+const hal_abi = @import("ra8_hal").abi;
+const ra8_dfu_program_prepare = dfu_abi.ra8_dfu_program_prepare;
+const ra8_dfu_program_image = dfu_abi.ra8_dfu_program_image;
+const ra8_dfu_program_commit = dfu_abi.ra8_dfu_program_commit;
+const ra8_dfu_slot_seq = dfu_abi.ra8_dfu_slot_seq;
+const ra8_dfu_other_slot = dfu_abi.ra8_dfu_other_slot;
+const ra8_dfu_slot_base = dfu_abi.ra8_dfu_slot_base;
 extern fn ux_dcd_ra8_usb_initialize(speed: u8) u16;
-extern fn ra8_usb_device_attach(speed: u8, attached: bool) u16;
+const ra8_usb_device_attach = hal_abi.ra8_usb_device_attach;
 
 /// The single device instance, shared by the USBX callbacks and the worker.
 var state: device.State = .{};

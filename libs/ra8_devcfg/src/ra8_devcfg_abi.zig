@@ -58,9 +58,10 @@ pub const Store = extern struct {
     write: ?WriteFn = null,
 };
 
-extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
-extern fn ra8_log_emit_warn(tag: [*:0]const u8, message: [*:0]const u8) void;
-extern fn ra8_log_emit_error_val(tag: [*:0]const u8, message: [*:0]const u8, value: u32) void;
+const log = @import("ra8_core").log;
+const ra8_log_emit_error = log.emitError;
+const ra8_log_emit_warn = log.emitWarn;
+const ra8_log_emit_error_val = log.emitErrorVal;
 
 const tag: [*:0]const u8 = "DEVCFG";
 

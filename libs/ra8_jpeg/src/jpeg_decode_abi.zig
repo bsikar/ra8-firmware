@@ -30,7 +30,7 @@ pub const Error = enum(u16) {
 /// Component tag on this unit's log lines, matching the C's `s_tag`.
 const tag: [*:0]const u8 = "JPEG_SW";
 
-extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
+const ra8_log_emit_error = @import("ra8_core").log.emitError;
 
 /// A failed read reports -1, which is outside the 0..255 symbol range and
 /// outside any bit value, so it cannot collide with a real result.

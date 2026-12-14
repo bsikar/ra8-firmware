@@ -93,8 +93,8 @@ pub const Result = extern struct {
 /// Logging tag used by every error path in this library.
 const tag: [*:0]const u8 = "EPD_CAL";
 
-extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
-extern fn ra8_log_emit_warn(tag: [*:0]const u8, message: [*:0]const u8) void;
+const ra8_log_emit_error = @import("ra8_core").log.emitError;
+const ra8_log_emit_warn = @import("ra8_core").log.emitWarn;
 
 /// Bench escape hatch, `-DRA8_BENCH_VCOM_MV=<millivolts>` in the C build and
 /// `-Dbench-vcom-mv=<millivolts>` here.

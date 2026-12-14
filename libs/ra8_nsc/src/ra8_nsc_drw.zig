@@ -29,12 +29,13 @@ const NscDrwState = struct {
 
 var s_drw_state: NscDrwState = .{};
 
-extern fn ra8_drw_init(cfg: *const abi.DrwConfig) callconv(.c) abi.Err;
-extern fn ra8_drw_fill_rect(rect: *const abi.DrwRect) callconv(.c) abi.Err;
-extern fn ra8_drw_wait_idle(poll_budget: u32) callconv(.c) abi.Err;
-extern fn ra8_drw_deinit() callconv(.c) abi.Err;
-extern fn ra8_cache_dcache_clean_invalidate_by_addr(addr: ?*const anyopaque, size: u32) callconv(.c) abi.Err;
-extern fn ra8_cache_dcache_invalidate_by_addr(addr: ?*const anyopaque, size: u32) callconv(.c) abi.Err;
+const hal_abi = @import("ra8_hal").abi;
+fn ra8_drw_init(cfg: *const abi.DrwConfig) abi.Err { return hal_abi.ra8_drw_init(cfg); }
+fn ra8_drw_fill_rect(rect: *const abi.DrwRect) abi.Err { return hal_abi.ra8_drw_fill_rect(rect); }
+const ra8_drw_wait_idle = hal_abi.ra8_drw_wait_idle;
+const ra8_drw_deinit = hal_abi.ra8_drw_deinit;
+const ra8_cache_dcache_clean_invalidate_by_addr = hal_abi.ra8_cache_dcache_clean_invalidate_by_addr;
+const ra8_cache_dcache_invalidate_by_addr = hal_abi.ra8_cache_dcache_invalidate_by_addr;
 
 fn writefmtBpp(fmt: u8) u8 {
     return switch (fmt) {

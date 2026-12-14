@@ -30,7 +30,7 @@ const null_ptr: u16 = @backingInt(BindError.null_ptr);
 /// Component tag on this file's log lines, matching the C `s_lsm6dso_bind_tag`.
 const tag: [*:0]const u8 = "lsm6dso_bind";
 
-extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
+const ra8_log_emit_error = @import("ra8_core").log.emitError;
 
 /// `ra8_i2c_bus_ops_t.write`.
 pub const WriteFn = *const fn (

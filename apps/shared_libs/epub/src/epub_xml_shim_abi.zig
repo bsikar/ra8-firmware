@@ -18,17 +18,19 @@
 
 const builtin = @import("builtin");
 const std = @import("std");
+const ra8_core = @import("ra8_core");
+const xml = @import("xml");
 
 const k_c_max_align: usize = @max(@alignOf(u64), @alignOf(c_longdouble));
 
 // ---- ra8_err_t (libs/ra8_core/inc/ra8_err.h, enum : uint16_t) --------------
-const ra8_err_t = u16;
-pub const k_ra8_ok: ra8_err_t = 0;
-pub const k_ra8_err_no_mem: ra8_err_t = 0x102;
-pub const k_ra8_err_invalid_size: ra8_err_t = 0x105;
-const k_ra8_err_no_data: ra8_err_t = 0x10A;
-pub const k_ra8_err_validation_failed: ra8_err_t = 0x501;
-pub const k_ra8_err_null_ptr: ra8_err_t = 0x504;
+const ra8_err_t = ra8_core.err.ra8_err_t;
+pub const k_ra8_ok = ra8_core.err.k_ra8_ok;
+pub const k_ra8_err_no_mem = ra8_core.err.k_ra8_err_no_mem;
+pub const k_ra8_err_invalid_size = ra8_core.err.k_ra8_err_invalid_size;
+const k_ra8_err_no_data = ra8_core.err.k_ra8_err_no_data;
+pub const k_ra8_err_validation_failed = ra8_core.err.k_ra8_err_validation_failed;
+pub const k_ra8_err_null_ptr = ra8_core.err.k_ra8_err_null_ptr;
 
 // ---- epub.h limits ---------------------------------------------------------
 pub const k_epub_max_chapters = 64;
@@ -44,48 +46,29 @@ const k_epub_toc_none: u8 = 0;
 pub const k_epub_toc_ncx: u8 = 1;
 pub const k_epub_toc_nav: u8 = 2;
 
-// ---- xml.h (apps/shared_libs/xml/inc/xml.h, ra8_xml stays linked) ----------
-pub const xml_span_t = extern struct { offset: u32, length: u32 };
-const xml_frame_t = extern struct { name_offset: u32, name_length: u16, consumer: u16 };
-const k_xml_workspace_frames = 512;
-const xml_workspace_t = extern struct { frames: [k_xml_workspace_frames]xml_frame_t };
-pub const xml_event_t = extern struct {
-    markup: xml_span_t,
-    name: xml_span_t,
-    depth: u16,
-    attribute_count: u16,
-    kind: u8,
-    self_closing: u8,
-};
-const xml_attribute_t = extern struct { name: xml_span_t, value: xml_span_t };
-const xml_attr_cursor_t = extern struct { position: u32, emitted: u16 };
-pub const xml_reader_t = extern struct {
-    source: ?[*]const u8,
-    source_len: usize,
-    position: usize,
-    workspace: ?*xml_workspace_t,
-    stack_size: u16,
-    root_count: u8,
-    root_closed: u8,
-    declaration_seen: u8,
-    doctype_seen: u8,
-    finished: u8,
-};
-pub const k_xml_event_none: u8 = 0;
-pub const k_xml_event_start: u8 = 1;
-const k_xml_event_end: u8 = 2;
-const k_xml_event_text: u8 = 3;
+// ---- xml (via @import("xml")) ---------------------------------------------
+pub const xml_span_t = xml.xml_span_t;
+const xml_workspace_t = xml.xml_workspace_t;
+pub const xml_event_t = xml.xml_event_t;
+const xml_attribute_t = xml.xml_attribute_t;
+const xml_attr_cursor_t = xml.xml_attr_cursor_t;
+pub const xml_reader_t = xml.xml_reader_t;
 
-extern fn xml_validate(source: ?[*]const u8, source_len: usize, workspace: ?*xml_workspace_t) callconv(.c) ra8_err_t;
-extern fn xml_reader_init(reader: ?*xml_reader_t, source: ?[*]const u8, source_len: usize, workspace: ?*xml_workspace_t) callconv(.c) ra8_err_t;
-pub extern fn xml_reader_next(reader: ?*xml_reader_t, out_event: ?*xml_event_t) callconv(.c) ra8_err_t;
-extern fn xml_decode(source: ?[*]const u8, source_len: usize, span: xml_span_t, destination: ?[*]u8, capacity: usize, out_length: ?*usize) callconv(.c) ra8_err_t;
-extern fn xml_decode_prefix(source: ?[*]const u8, source_len: usize, span: xml_span_t, destination: ?[*]u8, capacity: usize, out_length: ?*usize) callconv(.c) ra8_err_t;
-extern fn xml_span_equal(source: ?[*]const u8, source_len: usize, span: xml_span_t, literal: [*:0]const u8) callconv(.c) bool;
-pub extern fn xml_span_local_equal(source: ?[*]const u8, source_len: usize, span: xml_span_t, literal: [*:0]const u8) callconv(.c) bool;
-extern fn xml_decoded_equal(source: ?[*]const u8, source_len: usize, left: xml_span_t, right: xml_span_t) callconv(.c) bool;
-extern fn xml_attr_begin(event: ?*const xml_event_t, cursor: ?*xml_attr_cursor_t) callconv(.c) void;
-extern fn xml_attr_next(source: ?[*]const u8, source_len: usize, event: ?*const xml_event_t, cursor: ?*xml_attr_cursor_t, out_attribute: ?*xml_attribute_t, out_has_value: ?*bool) callconv(.c) ra8_err_t;
+pub const k_xml_event_none = xml.k_xml_event_none;
+pub const k_xml_event_start = xml.k_xml_event_start;
+const k_xml_event_end = xml.k_xml_event_end;
+const k_xml_event_text = xml.k_xml_event_text;
+
+const xml_validate = xml.abi.xml_validate;
+const xml_reader_init = xml.abi.xml_reader_init;
+pub const xml_reader_next = xml.abi.xml_reader_next;
+const xml_decode = xml.abi.xml_decode;
+const xml_decode_prefix = xml.abi.xml_decode_prefix;
+const xml_span_equal = xml.abi.xml_span_equal;
+pub const xml_span_local_equal = xml.abi.xml_span_local_equal;
+const xml_decoded_equal = xml.abi.xml_decoded_equal;
+const xml_attr_begin = xml.abi.xml_attr_begin;
+const xml_attr_next = xml.abi.xml_attr_next;
 
 // ---- the epub book and workspace (epub.h, exact C layout) ------------------
 pub const epub_xml_workspace_t = extern struct {
@@ -180,12 +163,20 @@ pub export fn priv_epub_xml_attr_contains(source: ?[*]const u8, source_len: usiz
     }
     const decoded = std.mem.sliceTo(@as([*:0]const u8, @ptrCast(&value)), 0);
     const wanted = std.mem.span(needle);
-    return std.mem.indexOf(u8, decoded, wanted) != null;
+    if (wanted.len == 0) return true;
+    if (decoded.len < wanted.len) return false;
+    var i: usize = 0;
+    while (i <= decoded.len - wanted.len) : (i += 1) {
+        var j: usize = 0;
+        while (j < wanted.len and decoded[i + j] == wanted[j]) : (j += 1) {}
+        if (j == wanted.len) return true;
+    }
+    return false;
 }
 
 /// The element-name span retained on one live reader frame.
 pub export fn priv_epub_xml_frame_name(reader: ?*const xml_reader_t, frame: u16) callconv(.c) xml_span_t {
-    const value = &reader.?.workspace.?.frames[frame];
+    const value = &reader.?.workspace[0].frames[frame];
     return .{ .offset = value.name_offset, .length = value.name_length };
 }
 
@@ -216,7 +207,7 @@ pub export fn priv_epub_xml_ancestor_frame(depth: u16, levels: u16, out_frame: ?
 pub export fn priv_epub_xml_ancestor_marker(reader: ?*const xml_reader_t, depth: u16, levels: u16) callconv(.c) u16 {
     var frame: u16 = 0;
     return if (priv_epub_xml_ancestor_frame(depth, levels, &frame))
-        reader.?.workspace.?.frames[frame].consumer
+        reader.?.workspace[0].frames[frame].consumer
     else
         0;
 }
@@ -378,7 +369,7 @@ fn internal_mark_metadata(source: [*]const u8, source_len: usize, event: *const 
             marker = k_priv_mark_identifier_match;
         }
     }
-    reader.workspace.?.frames[event.depth].consumer = marker;
+    reader.workspace[0].frames[event.depth].consumer = marker;
 }
 
 /// Fold the shape gate: missing manifest or spine is a validation failure.

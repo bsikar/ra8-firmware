@@ -358,52 +358,30 @@ pub const Deps = struct {
     ) callconv(.c) usize,
 };
 
-extern fn jof_work_bytes(max_width: u16, max_height: u16, tile_w: u16, tile_h: u16) u32;
-extern fn jof_webp_work_bytes(max_width: u16, max_height: u16, max_src_bytes: u32) u32;
-extern fn jof_produce(cfg: *const JofProduceCfg, out_info: *JofInfo) Ra8Err;
-extern fn jof_stored_bound(raw_bytes: u32) u32;
-extern fn jof_parse(pread: ?PreadFn, pread_ctx: ?*anyopaque, total_size: u64, out_info: *JofInfo) Ra8Err;
-extern fn jof_read_tile(
-    pread: ?PreadFn,
-    pread_ctx: ?*anyopaque,
-    info: *const JofInfo,
-    tile_x: u16,
-    tile_y: u16,
-    scratch: ?[*]u8,
-    scratch_cap: u32,
-    out_px: ?[*]u8,
-    out_cap: u32,
-    out_w: *u16,
-    out_h: *u16,
-) Ra8Err;
-extern fn jof_audit(
-    pread: ?PreadFn,
-    pread_ctx: ?*anyopaque,
-    total_size: u64,
-    workspace: *JofAuditWorkspace,
-    out: *JofAuditResult,
-) Ra8Err;
-extern fn book_chunked_open(
-    rd: *BookChunked,
-    file_read: ?VsourceReadFn,
-    file_ctx: ?*anyopaque,
-    file_len: u64,
-    inflate: ?BookInflateFn,
-    table_buf: ?[*]u64,
-    table_cap_entries: u32,
-    staging: ?[*]u8,
-    staging_cap: u32,
-) Ra8Err;
-extern fn book_chunked_validate_strict(
-    rd: *BookChunked,
-    chunk: ?[*]u8,
-    chunk_cap: u32,
-    scratch: ?[*]u8,
-    scratch_cap: u32,
-    out_header: *BookHeader,
-) Ra8Err;
-extern fn ra8_imgdec_sniff(bytes: [*]const u8, byte_count: u32, out: *u32) Ra8Err;
-extern fn ra8_webp_get_info(data: [*]const u8, size: usize, out_w: *u32, out_h: *u32) Ra8Err;
+const jof = @import("jof").c_abi;
+const book = @import("book");
+const ra8_imgdec = @import("ra8_imgdec").c_abi;
+const webp = @import("webp").abi;
+
+fn jof_work_bytes(max_width: u16, max_height: u16, tile_w: u16, tile_h: u16) callconv(.c) u32 { return jof.jof_work_bytes(max_width, max_height, tile_w, tile_h); }
+fn jof_webp_work_bytes(max_width: u16, max_height: u16, max_src_bytes: u32) callconv(.c) u32 { return jof.jof_webp_work_bytes(max_width, max_height, max_src_bytes); }
+fn jof_produce(cfg: *const JofProduceCfg, out_info: *JofInfo) callconv(.c) Ra8Err { return jof.jof_produce(cfg, out_info); }
+fn jof_stored_bound(raw_bytes: u32) callconv(.c) u32 { return jof.jof_stored_bound(raw_bytes); }
+fn jof_parse(pread: ?PreadFn, pread_ctx: ?*anyopaque, total_size: u64, out_info: *JofInfo) callconv(.c) Ra8Err { return jof.jof_parse(@ptrCast(pread), pread_ctx, total_size, out_info); }
+fn jof_read_tile(pread: ?PreadFn, pread_ctx: ?*anyopaque, info: *const JofInfo, tile_x: u16, tile_y: u16, scratch: ?[*]u8, scratch_cap: u32, out_px: ?[*]u8, out_cap: u32, out_w: *u16, out_h: *u16) callconv(.c) Ra8Err {
+    return jof.jof_read_tile(@ptrCast(pread), pread_ctx, info, tile_x, tile_y, scratch, scratch_cap, out_px, out_cap, out_w, out_h);
+}
+fn jof_audit(pread: ?PreadFn, pread_ctx: ?*anyopaque, total_size: u64, workspace: *JofAuditWorkspace, out: *JofAuditResult) callconv(.c) Ra8Err {
+    return jof.jof_audit(@ptrCast(pread), pread_ctx, total_size, workspace, out);
+}
+fn book_chunked_open(rd: *BookChunked, file_read: ?VsourceReadFn, file_ctx: ?*anyopaque, file_len: u64, inflate: ?BookInflateFn, table_buf: ?[*]u64, table_cap_entries: u32, staging: ?[*]u8, staging_cap: u32) callconv(.c) Ra8Err {
+    return book.book_chunked_open(rd, @ptrCast(file_read), file_ctx, file_len, @ptrCast(inflate), table_buf, table_cap_entries, staging, staging_cap);
+}
+fn book_chunked_validate_strict(rd: *BookChunked, chunk: ?[*]u8, chunk_cap: u32, scratch: ?[*]u8, scratch_cap: u32, out_header: *BookHeader) callconv(.c) Ra8Err {
+    return book.book_chunked_validate_strict(rd, chunk, chunk_cap, scratch, scratch_cap, out_header);
+}
+fn ra8_imgdec_sniff(bytes: [*]const u8, byte_count: u32, out: *u32) callconv(.c) Ra8Err { return ra8_imgdec.ra8_imgdec_sniff(bytes, byte_count, out); }
+fn ra8_webp_get_info(data: [*]const u8, size: usize, out_w: *u32, out_h: *u32) callconv(.c) Ra8Err { return webp.ra8_webp_get_info(data, size, out_w, out_h); }
 extern fn tinfl_decompress_mem_to_mem(
     out_buf: ?*anyopaque,
     out_buf_len: usize,

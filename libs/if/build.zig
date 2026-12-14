@@ -49,8 +49,15 @@ pub fn build(b: *std.Build) void {
     });
     const optimize = b.standardOptimizeOption(.{});
 
+    const api_mod = b.addModule("fw_if_api", .{
+        .root_source_file = b.path("src/fw_if_api.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+
     _ = b.addModule("fw_if", .{
         .root_source_file = b.path("src/facade.zig"),
+        .imports = &.{.{ .name = "fw_if_api", .module = api_mod }},
     });
 
     const core_dep = b.dependency("ra8_core", .{
@@ -60,6 +67,7 @@ pub fn build(b: *std.Build) void {
     const core_lib = core_dep.artifact("ra8_core");
 
     const library_module = b.createModule(.{
+        .imports = &.{.{ .name = "fw_if_api", .module = api_mod }},
         .root_source_file = b.path("src/fw_if_fs_abi.zig"),
         .target = target,
         .optimize = optimize,
@@ -92,6 +100,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     const abi_module = b.createModule(.{
+        .imports = &.{.{ .name = "fw_if_api", .module = api_mod }},
         .root_source_file = b.path("src/fw_if_fs_abi.zig"),
         .target = target,
         .optimize = optimize,
@@ -143,6 +152,7 @@ pub fn build(b: *std.Build) void {
     const path_tests = b.addTest(.{ .root_module = path_test_module });
 
     const clock_abi_module = b.createModule(.{
+        .imports = &.{.{ .name = "fw_if_api", .module = api_mod }},
         .root_source_file = b.path("src/fw_if_clock_abi.zig"),
         .target = target,
         .optimize = optimize,
@@ -156,6 +166,7 @@ pub fn build(b: *std.Build) void {
     const clock_tests = b.addTest(.{ .root_module = clock_test_module });
 
     const timer_abi_module = b.createModule(.{
+        .imports = &.{.{ .name = "fw_if_api", .module = api_mod }},
         .root_source_file = b.path("src/fw_if_timer_abi.zig"),
         .target = target,
         .optimize = optimize,
@@ -169,6 +180,7 @@ pub fn build(b: *std.Build) void {
     const timer_tests = b.addTest(.{ .root_module = timer_test_module });
 
     const rng_abi_module = b.createModule(.{
+        .imports = &.{.{ .name = "fw_if_api", .module = api_mod }},
         .root_source_file = b.path("src/fw_if_rng_abi.zig"),
         .target = target,
         .optimize = optimize,
@@ -182,6 +194,7 @@ pub fn build(b: *std.Build) void {
     const rng_tests = b.addTest(.{ .root_module = rng_test_module });
 
     const gpio_abi_module = b.createModule(.{
+        .imports = &.{.{ .name = "fw_if_api", .module = api_mod }},
         .root_source_file = b.path("src/fw_if_gpio_abi.zig"),
         .target = target,
         .optimize = optimize,
@@ -195,6 +208,7 @@ pub fn build(b: *std.Build) void {
     const gpio_tests = b.addTest(.{ .root_module = gpio_test_module });
 
     const uart_abi_module = b.createModule(.{
+        .imports = &.{.{ .name = "fw_if_api", .module = api_mod }},
         .root_source_file = b.path("src/fw_if_uart_abi.zig"),
         .target = target,
         .optimize = optimize,
@@ -208,6 +222,7 @@ pub fn build(b: *std.Build) void {
     const uart_tests = b.addTest(.{ .root_module = uart_test_module });
 
     const spi_abi_module = b.createModule(.{
+        .imports = &.{.{ .name = "fw_if_api", .module = api_mod }},
         .root_source_file = b.path("src/fw_if_spi_abi.zig"),
         .target = target,
         .optimize = optimize,
@@ -221,6 +236,7 @@ pub fn build(b: *std.Build) void {
     const spi_tests = b.addTest(.{ .root_module = spi_test_module });
 
     const i2c_abi_module = b.createModule(.{
+        .imports = &.{.{ .name = "fw_if_api", .module = api_mod }},
         .root_source_file = b.path("src/fw_if_i2c_abi.zig"),
         .target = target,
         .optimize = optimize,
@@ -234,6 +250,7 @@ pub fn build(b: *std.Build) void {
     const i2c_tests = b.addTest(.{ .root_module = i2c_test_module });
 
     const dma_abi_module = b.createModule(.{
+        .imports = &.{.{ .name = "fw_if_api", .module = api_mod }},
         .root_source_file = b.path("src/fw_if_dma_abi.zig"),
         .target = target,
         .optimize = optimize,
@@ -247,6 +264,7 @@ pub fn build(b: *std.Build) void {
     const dma_tests = b.addTest(.{ .root_module = dma_test_module });
 
     const pwm_abi_module = b.createModule(.{
+        .imports = &.{.{ .name = "fw_if_api", .module = api_mod }},
         .root_source_file = b.path("src/fw_if_pwm_abi.zig"),
         .target = target,
         .optimize = optimize,

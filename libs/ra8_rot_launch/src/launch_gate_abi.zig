@@ -22,24 +22,19 @@ const gate = @import("launch_gate");
 
 const off_target = builtin.target.os.tag != .freestanding;
 
-extern fn ra8_dfu_run_target_valid(entry: u32, img_len: u32) bool;
-extern fn ra8_dfu_launch_unverified(src: usize, img_len: u32, entry: u32) void;
-extern fn ra8_rot_trailer_after(image_base: ?*const anyopaque, body_len: u32) ?*const anyopaque;
-extern fn ra8_rot_verify_image(body: ?[*]const u8, body_len: u32, trailer: ?*const anyopaque) u16;
-extern fn ra8_rot_trailer_image_version(trailer: ?*const anyopaque) u32;
-extern fn ra8_rot_antirollback_default_store() *const anyopaque;
-extern fn ra8_rot_antirollback_verify(store: ?*const anyopaque, image_version: u32) u16;
-extern fn ra8_rot_antirollback_verify_no_commit(store: ?*const anyopaque, image_version: u32) u16;
-extern fn ra8_dfu_enc_classify_image(slot_base: ?*const anyopaque, body_len: u32) u8;
-extern fn ra8_dfu_decrypt_copy_and_verify(
-    slot_base: ?*const anyopaque,
-    body_len: u32,
-    run_dst: ?[*]u8,
-    run_dst_cap: u32,
-    key_provider: ?*const anyopaque,
-    out_img_version: ?*u32,
-) u16;
-extern fn ra8_dfu_decrypt_zeroize(buf: ?[*]u8, len: u32) void;
+const dfu_abi = @import("ra8_dfu").abi;
+const rot_abi = @import("ra8_rot").abi;
+const ra8_dfu_run_target_valid = dfu_abi.ra8_dfu_run_target_valid;
+const ra8_dfu_launch_unverified = dfu_abi.ra8_dfu_launch_unverified;
+const ra8_rot_trailer_after = rot_abi.ra8_rot_trailer_after;
+const ra8_rot_verify_image = rot_abi.ra8_rot_verify_image;
+const ra8_rot_trailer_image_version = rot_abi.ra8_rot_trailer_image_version;
+const ra8_rot_antirollback_default_store = rot_abi.ra8_rot_antirollback_default_store;
+const ra8_rot_antirollback_verify = rot_abi.ra8_rot_antirollback_verify;
+const ra8_rot_antirollback_verify_no_commit = rot_abi.ra8_rot_antirollback_verify_no_commit;
+const ra8_dfu_enc_classify_image = rot_abi.ra8_dfu_enc_classify_image;
+const ra8_dfu_decrypt_copy_and_verify = rot_abi.ra8_dfu_decrypt_copy_and_verify;
+const ra8_dfu_decrypt_zeroize = rot_abi.ra8_dfu_decrypt_zeroize;
 
 fn checkAntiRollback(img_ver: u32, is_trial: bool) bool {
     const store = ra8_rot_antirollback_default_store();

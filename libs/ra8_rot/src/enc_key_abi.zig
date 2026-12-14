@@ -37,8 +37,8 @@ const Err = struct {
     pub const null_ptr: u16 = 0x504;
 };
 
-extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
-extern fn ra8_flash_extra_mram_write(mram_addr: u32, src: [*]const u8, len: u32) u16;
+const ra8_log_emit_error = @import("ra8_core").log.emitError;
+const ra8_flash_extra_mram_write = @import("ra8_hal").abi.ra8_flash_extra_mram_write;
 
 /// Mirrors `ra8_dfu_enc_key_provider_t` in `ra8_dfu_enc_key.h`.
 const Provider = extern struct {

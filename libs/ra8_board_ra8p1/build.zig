@@ -25,6 +25,7 @@ pub fn build(b: *std.Build) void {
         .default_target = ra8_build.hostDefaultTargetQuery(b),
     });
     const optimize = b.standardOptimizeOption(.{});
+    const hal_mod = b.dependency("ra8_hal", .{ .target = target, .optimize = optimize }).module("ra8_hal");
     const abi_prefix = b.option(
         []const u8,
         "abi-prefix",
@@ -35,6 +36,7 @@ pub fn build(b: *std.Build) void {
     build_options.addOption([]const u8, "abi_prefix", abi_prefix);
 
     const library_module = b.createModule(.{
+        .imports = &.{ .{ .name = "ra8_hal", .module = hal_mod } },
         .root_source_file = b.path("src/root.zig"),
         .target = target,
         .optimize = optimize,
