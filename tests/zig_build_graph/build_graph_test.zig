@@ -313,8 +313,10 @@ test "a middleware's include path is its own, not the app's" {
     try std.testing.expectEqual(@as(usize, 1), dirs.len);
     try std.testing.expectEqualStrings("libs/if/inc", dirs[0]);
 
-    const esp_dirs = mw.includeDirs(arena.allocator(), mw.find("esp_hosted").?);
-    try std.testing.expectEqualStrings("port/esp-hosted/src", esp_dirs[0]);
+    const esp_mw = mw.find("esp_hosted").?;
+    const esp_dirs = mw.includeDirs(arena.allocator(), esp_mw);
+    const esp_sys_dirs = mw.systemIncludeDirs(arena.allocator(), esp_mw);
+    try std.testing.expectEqualStrings("gen:ra8_zig_c6proto:c6proto_headers", esp_sys_dirs[0]);
     try std.testing.expect(indexOf(esp_dirs, "libs/if/inc") != null);
 
     for ([_][]const u8{

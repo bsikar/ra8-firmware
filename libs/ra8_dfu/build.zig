@@ -178,7 +178,6 @@ pub fn build(b: *std.Build) void {
     root_module.addImport("program_abi", program_abi_module);
     root_module.addImport("boot_state_abi", boot_state_abi_module);
 
-
     const library = b.addLibrary(.{
         .name = "ra8_dfu",
         .linkage = .static,

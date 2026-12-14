@@ -187,7 +187,7 @@ pub const CoreHalBundle = struct {
     ) void {
         exe.root_module.addObject(self.fake_mmap_obj);
         for (self.fixture_objs) |fobj| exe.root_module.addObject(fobj);
-        exe.root_module.linkLibrary(self.lib);
+        if (self.lib) |lib_step| exe.root_module.linkLibrary(lib_step);
         exe.root_module.linkLibrary(self.mocks_lib);
         self.zig_archives.linkAllReflowV2(exe.root_module);
         exe.root_module.linkSystemLibrary("m", .{});
