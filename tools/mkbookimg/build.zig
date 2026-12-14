@@ -1,68 +1,76 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! mkbookimg -- build a FAT32 SD-card image carrying compiled .rabook files,
-//! written through the real ra8_fs so the firmware reads them back
-//! bit-for-bit.
-//!
-//!   zig build --prefix build
-//!   ./build/bin/mkbookimg books.img a.rabook b.rabook ...
-//!
-//! RA8FW-999: built through the Zig graph like every other host tool; the
-//! C-era build linked the ra8_imgdec, ra8_mem and ra8_fs Zig archives and
-//! compiled the ra8_fs fat TUs by path (the library lock is Zig, the fat
-//! implementation stays C).
+//! mkbookimg -- pure-Zig FAT32 SD-card image builder for .rabook files.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
+const Translator = @import("translate_c").Translator;
 
-// First-party sources carry the project warning bar (NASA Power of 10 Rule
-// 10) exactly as they do in the ARM and host-test builds.
-const first_party_flags = [_][]const u8{ "-std=gnu23", "-Wall", "-Wextra", "-Werror" };
-
-// The tool is split across two TUs (file-size gate): the host container plus
-// entry point, and the population pass that streams and verifies each book.
-// Every ra8_fs TU is Zig (RA8FW-1138); the tool links the ra8_fs archive
-// and nothing else.
-
-const tool_sources = [_][]const u8{
-    "src/mkbookimg.c",
-    "src/mkbookimg_books.c",
-};
-
-fn addC(b: *std.Build, mod: *std.Build.Module, root: []const u8, files: []const []const u8, flags: []const []const u8) void {
-    mod.addCSourceFiles(.{ .root = b.path(root), .files = files, .flags = flags });
-}
+const c_header =
+    \\#include <errno.h>
+    \\#include <fcntl.h>
+    \\#include <limits.h>
+    \\#include <stddef.h>
+    \\#include <stdint.h>
+    \\#include <stdio.h>
+    \\#include <string.h>
+    \\#include <sys/stat.h>
+    \\#include <sys/types.h>
+    \\#include <unistd.h>
+    \\#include "ra8_attributes.h"
+    \\#include "ra8_err.h"
+    \\#include "ra8_fs.h"
+    \\#include "ra8_imgdec.h"
+    \\#include "ra8_imgdec_name.h"
+    \\#include "mkbookimg_internal.h"
+    \\#include "mkbookimg_names.h"
+    \\
+;
 
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{ .default_target = ra8_build.hostDefaultTargetQuery(b) });
-    // The tool writes 64 MiB images, so the default build optimizes like the
-    // C-era tool build did; an explicit -Doptimize still wins.
     const optimize = b.standardOptimizeOption(.{ .preferred_optimize_mode = .ReleaseFast });
 
-    // The libraries the C-era recipe linked as Zig archives.
     const core_lib = b.dependency("ra8_core", .{ .target = target, .optimize = optimize }).artifact("ra8_core");
     const imgdec_lib = b.dependency("ra8_imgdec", .{ .target = target, .optimize = optimize }).artifact("ra8_imgdec");
     const mem_lib = b.dependency("ra8_mem", .{ .target = target, .optimize = optimize }).artifact("ra8_mem");
     const fs_lib = b.dependency("ra8_fs", .{ .target = target, .optimize = optimize }).artifact("ra8_fs");
 
-    const mod = b.createModule(.{ .target = target, .optimize = optimize });
-    mod.link_libc = true;
+    const hdr = b.addWriteFiles().add("mkbookimg_c.h", c_header);
+    const t: Translator = .init(b.dependency("translate_c", .{}), .{
+        .c_source_file = hdr,
+        .target = target,
+        .optimize = optimize,
+        .link_libc = true,
+        .default_init = true,
+    });
+    t.defineCMacro("RA8_OFF_TARGET", "1");
+    t.defineCMacro("static_assert", "_Static_assert");
+    t.defineCMacro("alignas", "_Alignas");
+    t.defineCMacro("alignof", "_Alignof");
+    t.defineCMacro("nullptr", "((void*)0)");
+    t.addIncludePath(core_lib.getEmittedIncludeTree());
+    t.addIncludePath(imgdec_lib.getEmittedIncludeTree());
+    t.addIncludePath(mem_lib.getEmittedIncludeTree());
+    t.addIncludePath(fs_lib.getEmittedIncludeTree());
+    t.addIncludePath(b.path("inc"));
+
+    const mod = b.createModule(.{
+        .root_source_file = b.path("src/mkbookimg.zig"),
+        .target = target,
+        .optimize = optimize,
+        .link_libc = true,
+        .sanitize_c = .off,
+    });
+    mod.addImport("c", t.mod);
     mod.linkLibrary(imgdec_lib);
     mod.linkLibrary(mem_lib);
-    // The library lock is Zig (RA8FW-724): the fat TUs below stopped defining
-    // ra8_fs_set_lock / priv_lock_*, so the archive rides beside them.
     mod.linkLibrary(fs_lib);
-    mod.addIncludePath(core_lib.getEmittedIncludeTree());
-    mod.addIncludePath(b.path("inc"));
-    addC(b, mod, ".", &tool_sources, &first_party_flags);
+
     const exe = b.addExecutable(.{ .name = "mkbookimg", .root_module = mod });
     b.installArtifact(exe);
 
-    // ---- the C-era integration suite, driven against the built exe ----
-    // The C-era add_test handed the script "$(cmake)" for its sha256sum call;
-    // the workspace's wrapper maps "-E sha256sum" onto coreutils sha256sum,
-    // which is the only thing the script used cmake for.
     const integration_step = b.step("integration", "Run the mkbookimg integration suite");
     const cmd = b.addSystemCommand(&.{ "bash", "tests/integration.sh" });
     cmd.setCwd(b.path("."));

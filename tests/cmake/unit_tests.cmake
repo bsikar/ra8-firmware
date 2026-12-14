@@ -253,11 +253,7 @@ file(GLOB RA8_TEST_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*/src/t
 # It contributes zero functional test value, so we exclude it from
 # the fast `just quality::local::test` flow (RA8_MCDC=OFF) and only build it when
 # `RA8_MCDC=ON`.
-if(NOT RA8_MCDC)
-  list(REMOVE_ITEM RA8_TEST_SOURCES
-       ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_coverage_compile_all.c
-  )
-endif()
+# Coverage baseline lives in tests/misc/tests/coverage_compile_all_test.zig.
 
 # test_psa_real_kat.c links the REAL crypto backend (TF-PSA-Crypto), not the
 # off-target ra8_core_hal, so it is registered by hand below rather than through the
