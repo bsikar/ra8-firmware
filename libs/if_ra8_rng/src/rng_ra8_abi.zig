@@ -6,24 +6,20 @@
 //! `ra8_rsip_trng_read`).
 
 const adapter = @import("rng_adapter");
+const fw_rng = @import("fw_if_api").rng;
+const hal = @import("ra8_hal").abi;
 
-pub const Iface = extern struct {
-    fill: *const fn (ctx: ?*anyopaque, out: ?[*]u8, len: usize) callconv(.c) u16,
-    ready: *const fn (ctx: ?*anyopaque, out_ready: ?*bool) callconv(.c) u16,
-};
+pub const Iface = fw_rng.Iface;
 
-pub const Rng = opaque {};
+pub const Rng = fw_rng.Rng;
 
-extern fn ra8_rsip_get_backend(op: u8) callconv(.c) u8;
-extern fn ra8_rsip_trng_read(buf: ?[*]u8, len: u32) callconv(.c) u16;
-extern fn fw_rng_bind(rng: ?*Rng, iface: ?*const Iface, ctx: ?*anyopaque) callconv(.c) u16;
 
 const Hal = struct {
     pub fn getBackend(_: Hal, op: u8) u8 {
-        return ra8_rsip_get_backend(op);
+        return hal.ra8_rsip_get_backend(op);
     }
     pub fn trngRead(_: Hal, buf: [*]u8, len: u32) u16 {
-        return ra8_rsip_trng_read(buf, len);
+        return hal.ra8_rsip_trng_read(buf, len);
     }
 };
 
@@ -45,5 +41,5 @@ pub export fn fw_rng_ra8_iface() callconv(.c) *const Iface {
 }
 
 pub export fn fw_rng_ra8_bind(rng: ?*Rng) callconv(.c) u16 {
-    return fw_rng_bind(rng, &iface, null);
+    return fw_rng.bind(rng, &iface, null);
 }

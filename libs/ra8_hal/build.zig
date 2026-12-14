@@ -21,6 +21,8 @@ pub fn build(b: *std.Build) void {
     // bit[28]=1 alias, the C's RA8_PERIPH_NS_ALIAS (RA8FW-833). Units read it
     // as `@import("ra8_hal_options").periph_ns_alias` at comptime, so the
     // default archive is unchanged.
+    _ = b.addModule("ra8_hal", .{ .root_source_file = b.path("src/ra8_hal.zig") });
+
     const ns_alias = b.option(bool, "periph_ns_alias", "Reach peripherals through the IDAU bit[28]=1 Non-secure alias") orelse false;
     // RA8FW-845: the ofs_words unit owns the .option_setting_* placement;
     // the former C emitter ra8_ofs.c is deleted, so there is no flip option.

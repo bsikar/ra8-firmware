@@ -15,13 +15,13 @@
 //! reserved for a binding that cannot gate a kind at all, which is not what a
 //! complete-but-hardwareless profile is.
 
+const fw_clock = @import("fw_if_api").clock;
 const abi = @import("clock_stub_abi");
 
 const Err = abi.Err;
 const Module = abi.Module;
 const Row = abi.Row;
 
-extern fn fw_clock_bind(clk: ?*Handle, iface: ?*const Iface, ctx: ?*anyopaque) callconv(.c) u16;
 
 /// `fw_clock_iface_t`. A binding that cannot gate a module returns
 /// not-supported from `set_gate` rather than leaving the pointer null: a null
@@ -99,5 +99,5 @@ pub export fn fw_clock_stub_iface() callconv(.c) *const Iface {
 }
 
 pub export fn fw_clock_stub_bind(clk: ?*Handle) callconv(.c) u16 {
-    return fw_clock_bind(clk, &iface, null);
+    return fw_clock.bind(@ptrCast(clk), @ptrCast(&iface), null);
 }

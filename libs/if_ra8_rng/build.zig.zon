@@ -4,6 +4,8 @@
     .fingerprint = 0xa8baa12a623a796c,
     .minimum_zig_version = "0.17.0",
     .dependencies = .{
+        .ra8_hal = .{ .path = "../ra8_hal" },
+        .@"if" = .{ .path = "../if" },
         .ra8_zig_build = .{ .path = "../../tools/zig_build" },
     },
     .paths = .{

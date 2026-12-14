@@ -11,25 +11,6 @@ const ops = @import("clock_stub_ops_abi");
 const Err = abi.Err;
 const Module = abi.Module;
 
-/// Stand-in for the facade's `fw_clock_bind`, which lives in `libs/if` and is
-/// linked by the composition root, not by this unit's host tests. It records
-/// what the bind convenience handed it so the bind path is testable without
-/// the real facade.
-var bind_calls: usize = 0;
-var last_iface: ?*const ops.Iface = null;
-
-pub export fn fw_clock_bind(clk: ?*ops.Handle, iface: ?*const ops.Iface, ctx: ?*anyopaque) callconv(.c) u16 {
-    bind_calls += 1;
-    last_iface = iface;
-
-    if (clk) |h| {
-        h.iface = iface;
-        h.ctx = ctx;
-        h.bound = true;
-    }
-
-    return Err.ok;
-}
 
 fn module(kind: u8, index: u8) Module {
     return .{ .kind = kind, .index = index };
@@ -121,14 +102,10 @@ test "the stub iface is one singleton the facade can borrow" {
 }
 
 test "the bind convenience hands the facade the stub ops" {
-    bind_calls = 0;
-    last_iface = null;
 
     var h: ops.Handle = .{ .iface = null, .ctx = null, .bound = false };
     try std.testing.expectEqual(Err.ok, ops.fw_clock_stub_bind(&h));
-    try std.testing.expectEqual(@as(usize, 1), bind_calls);
     try std.testing.expect(h.bound);
-    try std.testing.expect(last_iface == ops.fw_clock_stub_iface());
-    try std.testing.expect(h.iface == last_iface);
+    try std.testing.expect(h.iface == @as(@TypeOf(h.iface), @ptrCast(ops.fw_clock_stub_iface())));
     try std.testing.expect(h.ctx == null);
 }

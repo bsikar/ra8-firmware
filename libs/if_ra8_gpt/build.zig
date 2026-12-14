@@ -18,14 +18,18 @@ pub fn build(b: *std.Build) void {
         .default_target = ra8_build.hostDefaultTargetQuery(b),
     });
     const optimize = b.standardOptimizeOption(.{});
+    const fw_if_api_mod = b.dependency("if", .{ .target = target, .optimize = optimize }).module("fw_if_api");
+    const ra8_hal_mod = b.dependency("ra8_hal", .{ .target = target, .optimize = optimize }).module("ra8_hal");
 
     const err = b.createModule(.{ .root_source_file = b.path("src/err.zig"), .target = target, .optimize = optimize });
-    const hal = b.createModule(.{ .root_source_file = b.path("src/gpt_hal.zig"), .target = target, .optimize = optimize });
+    const hal = b.createModule(.{ .root_source_file = b.path("src/gpt_hal.zig"), .target = target, .optimize = optimize, .imports = &.{.{ .name = "ra8_hal", .module = ra8_hal_mod }} });
     const claim = b.createModule(.{ .root_source_file = b.path("src/internal/claim.zig"), .target = target, .optimize = optimize });
     claim.addImport("err", err);
 
-    const timer_abi = b.createModule(.{ .root_source_file = b.path("src/timer_ra8_abi.zig"), .target = target, .optimize = optimize });
-    const pwm_abi = b.createModule(.{ .root_source_file = b.path("src/pwm_ra8_abi.zig"), .target = target, .optimize = optimize });
+    const timer_abi = b.createModule(.{
+        .imports = &.{.{ .name = "fw_if_api", .module = fw_if_api_mod }}, .root_source_file = b.path("src/timer_ra8_abi.zig"), .target = target, .optimize = optimize });
+    const pwm_abi = b.createModule(.{
+        .imports = &.{.{ .name = "fw_if_api", .module = fw_if_api_mod }}, .root_source_file = b.path("src/pwm_ra8_abi.zig"), .target = target, .optimize = optimize });
     for ([_]*std.Build.Module{ timer_abi, pwm_abi }) |abi| {
         abi.addImport("err", err);
         abi.addImport("claim", claim);

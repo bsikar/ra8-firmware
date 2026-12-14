@@ -14,6 +14,7 @@
 const Err = @import("err").Err;
 const claim = @import("claim");
 const hal = @import("gpt_hal");
+const fw_timer = @import("fw_if_api").timer;
 const capture = @import("timer_capture.zig");
 
 /// `fw_timer_ra8_limits_t`.
@@ -29,37 +30,10 @@ const Mode = struct {
     const one_shot: u8 = 2;
 };
 
-/// `fw_timer_ch_t`.
-pub const Ch = extern struct {
-    index: u8,
-};
-
-/// `fw_timer_caps_t`.
-pub const Caps = extern struct {
-    channel_count: u8,
-    counter_bits: u8,
-    counter_max: u32,
-    has_capture: bool,
-    has_one_shot: bool,
-};
-
-/// `fw_timer_iface_t`.
-pub const Iface = extern struct {
-    get_caps: ?*const fn (?*anyopaque, ?*Caps) callconv(.c) u16,
-    open: ?*const fn (?*anyopaque, Ch, u8, u32) callconv(.c) u16,
-    close: ?*const fn (?*anyopaque, Ch) callconv(.c) u16,
-    start: ?*const fn (?*anyopaque, Ch) callconv(.c) u16,
-    stop: ?*const fn (?*anyopaque, Ch) callconv(.c) u16,
-    read: ?*const fn (?*anyopaque, Ch, ?*u32) callconv(.c) u16,
-    set_period: ?*const fn (?*anyopaque, Ch, u32) callconv(.c) u16,
-    capture_read: ?*const fn (?*anyopaque, Ch, ?*u32) callconv(.c) u16,
-    take_wrap: ?*const fn (?*anyopaque, Ch, ?*bool) callconv(.c) u16,
-};
-
-/// `fw_timer_t`, opaque here: only its address crosses to `fw_timer_bind`.
-pub const Timer = opaque {};
-
-extern fn fw_timer_bind(tmr: ?*Timer, iface: ?*const Iface, ctx: ?*anyopaque) callconv(.c) u16;
+pub const Ch = fw_timer.Ch;
+pub const Caps = fw_timer.Caps;
+pub const Iface = fw_timer.Iface;
+pub const Timer = fw_timer.Timer;
 
 fn isOpen(ch: Ch) bool {
     return claim.ownedBy(ch.index, .timer);
@@ -155,7 +129,7 @@ pub export fn fw_timer_ra8_iface() callconv(.c) *const Iface {
 }
 
 pub export fn fw_timer_ra8_bind(tmr: ?*Timer) callconv(.c) u16 {
-    return fw_timer_bind(tmr, &iface, null);
+    return fw_timer.bind(tmr, &iface, null);
 }
 
 /// Open `ch` free-running with GTCCRA capturing on `source_mask`

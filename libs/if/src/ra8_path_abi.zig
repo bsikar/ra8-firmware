@@ -9,8 +9,9 @@
 //! decision of its own.
 
 const std = @import("std");
-const core = @import("internal/root.zig");
-const policy = @import("internal/path.zig");
+const api = @import("fw_if_api");
+const core = api.err;
+const policy = api.path;
 
 const Err = core.Err;
 

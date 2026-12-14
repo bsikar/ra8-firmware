@@ -14,6 +14,7 @@
 const Err = @import("err").Err;
 const claim = @import("claim");
 const hal = @import("gpt_hal");
+const fw_pwm = @import("fw_if_api").pwm;
 
 /// `fw_pwm_ra8_limits_t`. `period + 1` must fit 32 bits.
 pub const Limits = struct {
@@ -28,34 +29,10 @@ pub const duty_full: u64 = 65536;
 /// `fw_pwm_polarity_t`: only active-low changes the pin setup.
 const active_low: u8 = 2;
 
-/// `fw_pwm_ch_t`.
-pub const Ch = extern struct {
-    index: u8,
-};
-
-/// `fw_pwm_caps_t`.
-pub const Caps = extern struct {
-    channel_count: u8,
-    counter_bits: u8,
-    period_max: u32,
-    has_active_low: bool,
-};
-
-/// `fw_pwm_iface_t`.
-pub const Iface = extern struct {
-    get_caps: ?*const fn (?*anyopaque, ?*Caps) callconv(.c) u16,
-    open: ?*const fn (?*anyopaque, Ch, u32, u8) callconv(.c) u16,
-    close: ?*const fn (?*anyopaque, Ch) callconv(.c) u16,
-    start: ?*const fn (?*anyopaque, Ch) callconv(.c) u16,
-    stop: ?*const fn (?*anyopaque, Ch) callconv(.c) u16,
-    set_period: ?*const fn (?*anyopaque, Ch, u32) callconv(.c) u16,
-    set_duty: ?*const fn (?*anyopaque, Ch, u32) callconv(.c) u16,
-};
-
-/// `fw_pwm_t`, opaque here: only its address crosses to `fw_pwm_bind`.
-pub const Pwm = opaque {};
-
-extern fn fw_pwm_bind(pwm: ?*Pwm, iface: ?*const Iface, ctx: ?*anyopaque) callconv(.c) u16;
+pub const Ch = fw_pwm.Ch;
+pub const Caps = fw_pwm.Caps;
+pub const Iface = fw_pwm.Iface;
+pub const Pwm = fw_pwm.Pwm;
 
 /// One output's state between calls.
 const Out = struct {
@@ -173,5 +150,5 @@ pub export fn fw_pwm_ra8_iface() callconv(.c) *const Iface {
 }
 
 pub export fn fw_pwm_ra8_bind(pwm: ?*Pwm) callconv(.c) u16 {
-    return fw_pwm_bind(pwm, &iface, null);
+    return fw_pwm.bind(pwm, &iface, null);
 }

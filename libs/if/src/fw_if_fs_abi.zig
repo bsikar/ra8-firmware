@@ -14,7 +14,7 @@
 //! they share the error codes.
 
 const std = @import("std");
-pub const core = @import("internal/root.zig");
+pub const core = @import("fw_if_api").err;
 
 /// The untrusted-name policy (`ra8_path.h`), imported so its three exports
 /// land in the same archive the C build already links for `fw_fs_*`.

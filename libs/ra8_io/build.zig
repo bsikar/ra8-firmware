@@ -18,6 +18,10 @@ pub fn build(b: *std.Build) void {
     });
     const optimize = b.standardOptimizeOption(.{});
     // No unwind tables in a freestanding archive, as in ra8_hal's (RA8FW-571).
+    _ = b.addModule("ra8_io", .{
+        .root_source_file = b.path("src/ra8_io.zig"),
+    });
+
     const unwind: ?std.lang.UnwindTables = if (target.result.os.tag == .freestanding) .none else null;
 
     // C tools that reach only one ra8_io unit link a narrow archive instead of

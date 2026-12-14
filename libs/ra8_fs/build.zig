@@ -52,6 +52,10 @@ pub fn build(b: *std.Build) void {
     // No unwind tables in a freestanding archive, as in ra8_hal's (RA8FW-571).
     const unwind: ?std.lang.UnwindTables = if (target.result.os.tag == .freestanding) .none else null;
 
+    _ = b.addModule("ra8_fs", .{
+        .root_source_file = b.path("src/ra8_fs.zig"),
+    });
+
     const core_dep = b.dependency("ra8_core", .{ .target = target, .optimize = optimize });
     const core_lib = core_dep.artifact("ra8_core");
 

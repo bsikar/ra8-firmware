@@ -19,6 +19,8 @@ pub fn build(b: *std.Build) void {
         .default_target = ra8_build.hostDefaultTargetQuery(b),
     });
     const optimize = b.standardOptimizeOption(.{});
+    const fw_if_api_mod = b.dependency("if", .{ .target = target, .optimize = optimize }).module("fw_if_api");
+    const ra8_hal_mod = b.dependency("ra8_hal", .{ .target = target, .optimize = optimize }).module("ra8_hal");
 
     const clock_map = b.createModule(.{
         .root_source_file = b.path("src/internal/clock_map.zig"),
@@ -34,6 +36,7 @@ pub fn build(b: *std.Build) void {
     map_abi.addImport("clock_map", clock_map);
 
     const ops_abi = b.createModule(.{
+        .imports = &.{ .{ .name = "fw_if_api", .module = fw_if_api_mod }, .{ .name = "ra8_hal", .module = ra8_hal_mod } },
         .root_source_file = b.path("src/clock_ops_abi.zig"),
         .target = target,
         .optimize = optimize,
