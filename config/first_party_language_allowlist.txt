@@ -240,7 +240,6 @@ libs/ra8_fs/inc/ra8_fs_seams.h
 libs/ra8_fs/inc/ra8_fs_types.h
 libs/ra8_fs/src/ra8_fs_fat_alloc_internal.h
 libs/ra8_fs/src/ra8_fs_fat_bytes_internal.h
-libs/ra8_fs/src/ra8_fs_fat_check_internal.h
 libs/ra8_fs/src/ra8_fs_fat_exfat_dir_internal.h
 libs/ra8_fs/src/ra8_fs_fat_exfat_stream_internal.h
 libs/ra8_fs/src/ra8_fs_fat_gpt_internal.h
@@ -425,7 +424,6 @@ libs/ra8_imgdec/inc/ra8_imgdec_mux.h
 libs/ra8_imgdec/inc/ra8_imgdec_name.h
 libs/ra8_imgdec/inc/ra8_imgdec_scratch.h
 libs/ra8_io/inc/ra8_io_blockdev.h
-libs/ra8_io/inc/ra8_io_blockdev_backend.h
 libs/ra8_io/inc/ra8_io_blockdev_cache.h
 libs/ra8_io/inc/ra8_io_blockdev_mram.h
 libs/ra8_io/inc/ra8_io_blockdev_ram.h
@@ -433,18 +431,13 @@ libs/ra8_io/inc/ra8_io_blockdev_sdhi.h
 libs/ra8_io/inc/ra8_io_blockdev_sdram.h
 libs/ra8_io/inc/ra8_io_blockdev_sdspi.h
 libs/ra8_io/inc/ra8_io_blockdev_usbmsc.h
-libs/ra8_io/inc/ra8_io_blockdev_vsource.h
 libs/ra8_io/inc/ra8_io_blockdev_xspi.h
 libs/ra8_io/inc/ra8_io_fsfmt.h
 libs/ra8_io/inc/ra8_io_i2c_bus.h
-libs/ra8_io/inc/ra8_io_i2c_bus_i3c_compat.h
-libs/ra8_io/inc/ra8_io_i2c_bus_riic.h
 libs/ra8_io/inc/ra8_io_log.h
 libs/ra8_io/inc/ra8_io_netif.h
-libs/ra8_io/inc/ra8_io_netif_net_pal.h
 libs/ra8_io/inc/ra8_io_spi_bus.h
 libs/ra8_io/inc/ra8_io_spi_bus_sci_spi.h
-libs/ra8_io/inc/ra8_io_spi_bus_spi_b.h
 libs/ra8_io/inc/ra8_io_stream.h
 libs/ra8_io/inc/ra8_io_stream_backend.h
 libs/ra8_io/inc/ra8_io_stream_blockdev.h

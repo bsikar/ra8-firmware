@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const ra8_io = @import("ra8_io");
 
 const k_test_usbmsc_lun: u8 = 3;
 const k_test_usbmsc_lun_reject: u8 = 5;
@@ -129,7 +130,8 @@ test "usbmsc vtable ops reject a NULL buffer through the backend seam" {
     var bd: c.ra8_io_blockdev_t = .{};
     try bind(&bd, &state);
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, bd.iface.*.read.?(bd.ctx, 0, k_test_usbmsc_one_block, null));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, bd.iface.*.write.?(bd.ctx, 0, k_test_usbmsc_one_block, null));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, bd.iface.*.get_caps.?(bd.ctx, null));
+    const iface: *const ra8_io.blockdev.Iface = @ptrCast(@alignCast(bd.iface.?));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, iface.read.?(bd.ctx, 0, k_test_usbmsc_one_block, null));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, iface.write.?(bd.ctx, 0, k_test_usbmsc_one_block, null));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, iface.get_caps.?(bd.ctx, null));
 }

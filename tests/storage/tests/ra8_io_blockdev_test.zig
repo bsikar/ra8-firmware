@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const ra8_io = @import("ra8_io");
 
 const k_bd_fill_ones: u8 = 0xFF;
 const k_bd_fill_payload: u8 = 0xAA;
@@ -50,19 +51,19 @@ fn fkCapsOnes(ctx: ?*const anyopaque, out: [*c]c.ra8_io_blockdev_caps_t) callcon
     return c.k_ra8_ok;
 }
 
-const s_fk_iface_no_erase: c.ra8_io_blockdev_iface_t = .{
-    .read = fkRead,
-    .write = fkWrite,
+const s_fk_iface_no_erase: ra8_io.blockdev.Iface = .{
+    .read = @ptrCast(&fkRead),
+    .write = @ptrCast(&fkWrite),
     .erase = null,
-    .get_caps = fkCapsOnes,
+    .get_caps = @ptrCast(&fkCapsOnes),
     .sync = null,
 };
 
-const s_fk_iface_ones: c.ra8_io_blockdev_iface_t = .{
-    .read = fkRead,
-    .write = fkWrite,
-    .erase = fkErase,
-    .get_caps = fkCapsOnes,
+const s_fk_iface_ones: ra8_io.blockdev.Iface = .{
+    .read = @ptrCast(&fkRead),
+    .write = @ptrCast(&fkWrite),
+    .erase = @ptrCast(&fkErase),
+    .get_caps = @ptrCast(&fkCapsOnes),
     .sync = null,
 };
 
@@ -156,13 +157,13 @@ test "unbound handle" {
 }
 
 test "dispatch optional callbacks" {
-    var bd: c.ra8_io_blockdev_t = .{ .iface = &s_fk_iface_no_erase, .ctx = null };
+    var bd: c.ra8_io_blockdev_t = .{ .iface = @ptrCast(&s_fk_iface_no_erase), .ctx = null };
     try std.testing.expectEqual(c.k_ra8_err_not_supported, c.ra8_io_blockdev_erase(&bd, 0, 1));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_sync(&bd));
 }
 
 test "fs bridge erase-value gate" {
-    var bd: c.ra8_io_blockdev_t = .{ .iface = &s_fk_iface_ones, .ctx = null };
+    var bd: c.ra8_io_blockdev_t = .{ .iface = @ptrCast(&s_fk_iface_ones), .ctx = null };
     var be: c.ra8_fs_backend_t = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_as_fs_backend(&bd, &be));
     try std.testing.expect(be.erase_blocks != null);

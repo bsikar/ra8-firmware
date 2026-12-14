@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const ra8_io = @import("ra8_io");
 
 const k_cov_bd_ram_blocks: u32 = 4;
 const k_cov_bd_stream_bytes: u32 = 600;
@@ -62,11 +63,11 @@ fn internalMockFaultGetCaps(
     return c.k_ra8_ok;
 }
 
-const s_mock_fault_iface: c.ra8_io_blockdev_iface_t = .{
-    .read = internalMockFaultRead,
-    .write = internalMockFaultWrite,
+const s_mock_fault_iface: ra8_io.blockdev.Iface = .{
+    .read = @ptrCast(&internalMockFaultRead),
+    .write = @ptrCast(&internalMockFaultWrite),
     .erase = null,
-    .get_caps = internalMockFaultGetCaps,
+    .get_caps = @ptrCast(&internalMockFaultGetCaps),
     .sync = null,
 };
 
@@ -77,7 +78,7 @@ fn internalFixtureFaultInit(
 ) void {
     st.writes_until_fail = writes_until_fail;
     st.write_count = 0;
-    bd.iface = &s_mock_fault_iface;
+    bd.iface = @ptrCast(&s_mock_fault_iface);
     bd.ctx = st;
 }
 

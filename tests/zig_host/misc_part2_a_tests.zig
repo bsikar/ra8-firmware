@@ -46,7 +46,6 @@ const specs_a = [_]MiscSpec{
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_fake_mmio.h"
         \\#include "ra8_io_spi_bus.h"
-        \\#include "ra8_io_spi_bus_spi_b.h"
         \\#include "ra8_mstp.h"
         \\#include "ra8_port_regs.h"
         \\#include "ra8_spi.h"
@@ -78,7 +77,6 @@ const specs_a = [_]MiscSpec{
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_fake_mmio.h"
         \\#include "ra8_io_spi_bus.h"
-        \\#include "ra8_io_spi_bus_spi_b.h"
         \\#include "ra8_mstp.h"
         \\#include "ra8_port_regs.h"
         \\#include "ra8_spi.h"
@@ -570,6 +568,7 @@ pub fn wireMiscSpecs(
         for (paths.common_include_dirs) |dir| t.addIncludePath(b.path(dir));
         for (paths.esp_hosted_include_subdirs) |sub| t.addIncludePath(ctx.bundle.esp_hosted.path(sub));
         mod.addImport("c", t.mod);
+        mod.addImport("ra8_io", ctx.bundle.zig_archives.ra8_io.root_module);
 
         const c_flags: []const []const u8 = if (spec.is_host)
             &.{ "-std=gnu23", "-DRA8_OFF_TARGET", "-DUNIT_TEST", "-D_GNU_SOURCE", "-Wall", "-Wextra", "-Werror" }

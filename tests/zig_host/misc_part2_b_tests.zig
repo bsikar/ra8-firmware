@@ -260,8 +260,6 @@ const specs_b = [_]part2a.MiscSpec{
         \\#include "ra8_i3c.h"
         \\#include "ra8_i3c_i2c_regs.h"
         \\#include "ra8_io_i2c_bus.h"
-        \\#include "ra8_io_i2c_bus_i3c_compat.h"
-        \\#include "ra8_io_i2c_bus_riic.h"
         \\#include "ra8_mstp.h"
         \\
         ,
@@ -276,7 +274,6 @@ const specs_b = [_]part2a.MiscSpec{
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_io_spi_bus.h"
         \\#include "ra8_io_spi_bus_sci_spi.h"
-        \\#include "ra8_io_spi_bus_spi_b.h"
         \\#include "ra8_mstp.h"
         \\#include "ra8_sci_regs.h"
         \\#include "ra8_sci_spi.h"
@@ -391,7 +388,6 @@ const specs_b = [_]part2a.MiscSpec{
         \\#include "ra8_i3c_i2c.h"
         \\#include "ra8_i3c_i2c_regs.h"
         \\#include "ra8_io_i2c_bus.h"
-        \\#include "ra8_io_i2c_bus_i3c_compat.h"
         \\#include "ra8_mstp.h"
         \\#include "ra8_smbus.h"
         \\
@@ -409,7 +405,6 @@ const specs_b = [_]part2a.MiscSpec{
         \\#include "ra8_i3c_i2c.h"
         \\#include "ra8_i3c_i2c_regs.h"
         \\#include "ra8_io_i2c_bus.h"
-        \\#include "ra8_io_i2c_bus_i3c_compat.h"
         \\#include "ra8_mstp.h"
         \\#include "ra8_smbus.h"
         \\

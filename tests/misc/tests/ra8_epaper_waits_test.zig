@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const ra8_io = @import("ra8_io");
 
 const k_epaper_wait_cmd_second: u32 = 1;
 const k_epaper_wait_data_first: u32 = 2;
@@ -49,7 +50,7 @@ fn prep() !void {
         .lsb_first = false,
     };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_spi_init(0, &spi_cfg));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_spi_bus_bind_spi_b(&s_bus, 0));
+    try std.testing.expectEqual(c.k_ra8_ok, ra8_io.spi_bus_spi_b.ra8_io_spi_bus_bind_spi_b(@ptrCast(&s_bus), 0));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_spi_bus_as_ops(&s_bus, &s_bus_ops));
 }
 

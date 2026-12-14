@@ -44,7 +44,7 @@ fn transfer(ctx: ?*anyopaque, addr: u8, wr: ?[*]const u8, wr_len: u32, rd: ?[*]u
 
 pub const iface = Iface{ .write = &write, .read = &read, .transfer = &transfer };
 
-export fn ra8_io_i2c_bus_bind_i3c_compat(bus: ?*Bus, channel: u8) u16 {
+pub export fn ra8_io_i2c_bus_bind_i3c_compat(bus: ?*Bus, channel: u8) u16 {
     const b = bus orelse {
         ra8_log_emit_error(tag, "bus must not be nullptr");
         return err_null_ptr;

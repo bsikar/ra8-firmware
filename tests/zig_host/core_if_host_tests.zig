@@ -146,7 +146,6 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
         \\#include "ra8_io_blockdev.h"
-        \\#include "ra8_io_blockdev_backend.h"
         \\#include "ra8_io_blockdev_ram.h"
         \\#include "ra8_io_stream.h"
         \\#include "ra8_io_stream_blockdev.h"
@@ -510,6 +509,7 @@ pub fn wireCoreIfHostSuites(b: *std.Build, ctx: special_tests.SpecialContext) us
             .sanitize_c = .off,
         });
         test_mod.addImport("c", c_mod);
+        test_mod.addImport("ra8_io", ctx.bundle.zig_archives.ra8_io.root_module);
 
         if (spec.extra_c_sources.len > 0) {
             for (spec.extra_include_dirs) |dir| {

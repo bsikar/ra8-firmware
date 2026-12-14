@@ -6,6 +6,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const ra8_io = @import("ra8_io");
 
 const k_t_buf_cap: usize = 64;
 const k_t_mask_unset: u32 = 0xDEAD;
@@ -84,7 +85,7 @@ test "ra8_nsc_eth: bound seam forwards through ra8_io_netif" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_net_pal_init(&s_test_mac));
 
     var netif = std.mem.zeroes(c.ra8_io_netif_t);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_netif_bind_net_pal(&netif));
+    try std.testing.expectEqual(c.k_ra8_ok, ra8_io.netif_net_pal.ra8_io_netif_bind_net_pal(@ptrCast(&netif)));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_nsc_eth_bind(&netif));
 
     var frame: [k_t_buf_cap]u8 = @splat(0);

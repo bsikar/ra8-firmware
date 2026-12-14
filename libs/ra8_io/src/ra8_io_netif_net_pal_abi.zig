@@ -38,7 +38,7 @@ fn poll(ctx: ?*anyopaque, out_buf: ?[*]u8, inout_len: ?*u16) callconv(.c) u16 {
 const net_pal_iface = Iface{ .send = send, .poll = poll };
 
 /// `ra8_io_netif_bind_net_pal`: bind the ESWM singleton into a handle.
-export fn ra8_io_netif_bind_net_pal(netif: ?*Bus) u16 {
+pub export fn ra8_io_netif_bind_net_pal(netif: ?*Bus) u16 {
     const n = netif orelse return missing("netif must not be nullptr");
     n.iface = &net_pal_iface;
     n.ctx = null;

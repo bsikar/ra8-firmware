@@ -19,7 +19,6 @@ const fs_header =
     \\#include "ra8_fs_fat_internal.h"
     \\#include "ra8_fs_meta.h"
     \\#include "ra8_fs_check.h"
-    \\#include "ra8_fs_fat_check_internal.h"
     \\
 ;
 

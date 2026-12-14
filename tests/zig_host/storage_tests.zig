@@ -113,7 +113,6 @@ const specs = [_]SuiteSpec{
         \\#include <stddef.h>
         \\#include <stdint.h>
         \\#include "ra8_attributes.h"
-        \\#include "ra8_fs_fat_check_internal.h"
         \\#include "ra8_fs_fat_internal.h"
         \\#include "test_ra8_fs_check_util.h"
         \\
@@ -127,7 +126,6 @@ const specs = [_]SuiteSpec{
         \\#include <stdbool.h>
         \\#include <stddef.h>
         \\#include <stdint.h>
-        \\#include "ra8_fs_fat_check_internal.h"
         \\#include "test_ra8_fs_check_util.h"
         \\
         ,
@@ -508,6 +506,8 @@ pub fn wireSpecList(
             .sanitize_c = .off,
         });
         test_mod.addImport("c", translateHeaders(b, ctx, translate_c_dep, spec, prefix, idx));
+        test_mod.addImport("ra8_fs", ctx.bundle.zig_archives.ra8_fs.root_module);
+        test_mod.addImport("ra8_io", ctx.bundle.zig_archives.ra8_io.root_module);
 
         const exe = b.addTest(.{
             .name = spec.name,

@@ -595,7 +595,6 @@ const specs_part1 = [_]MockTestSpec{
         \\#include "ra8_i3c.h"
         \\#include "ra8_i3c_i2c_regs.h"
         \\#include "ra8_io_i2c_bus.h"
-        \\#include "ra8_io_i2c_bus_i3c_compat.h"
         \\#include "ra8_mstp.h"
         \\
         ,
@@ -762,6 +761,7 @@ pub fn wireMocksSuites(b: *std.Build, ctx: special_tests.SpecialContext) usize {
             .sanitize_c = .off,
         });
         test_mod.addImport("c", c_mod);
+        test_mod.addImport("ra8_io", ctx.bundle.zig_archives.ra8_io.root_module);
 
         if (spec.extra_c_sources.len > 0) {
             for (spec.extra_include_dirs) |dir| {
