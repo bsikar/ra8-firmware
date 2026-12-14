@@ -31,8 +31,6 @@ apps/shared_libs/comic/tests/inc/comic_fixture.h
 apps/shared_libs/comic/tests/inc/rar_fixture_layout.h
 apps/shared_libs/compress/inc/ra8_compress.h
 apps/shared_libs/compress/inc/ra8_vfs_compress.h
-apps/shared_libs/compress/teststub/compress_size_probe.c
-apps/shared_libs/compress/teststub/vfs_compress_test_stubs.c
 apps/shared_libs/epub/inc/epub.h
 apps/shared_libs/epub/inc/epub_entry.h
 apps/shared_libs/epub/inc/epub_fs.h
@@ -43,13 +41,6 @@ apps/shared_libs/epub/src/epub_internal.h
 apps/shared_libs/epub/src/epub_xml_consumer_internal.h
 apps/shared_libs/epub/src/epub_xml_opf_internal.h
 apps/shared_libs/epub/src/epub_xml_shim_internal.h
-apps/shared_libs/epub/teststub/chapter_test_stubs.c
-apps/shared_libs/epub/teststub/entry_test_stubs.c
-apps/shared_libs/epub/teststub/fs_bridge_test_stubs.c
-apps/shared_libs/epub/teststub/img_import_test_stubs.c
-apps/shared_libs/epub/teststub/open_test_stubs.c
-apps/shared_libs/epub/teststub/tiles_test_stubs.c
-apps/shared_libs/epub/teststub/zip_guard_test_stubs.c
 apps/shared_libs/jof/inc/jof.h
 apps/shared_libs/jof/inc/jof_audit.h
 apps/shared_libs/jof/inc/jof_produce.h
@@ -163,10 +154,6 @@ examples/ek_ra8d2/hw_pending/translate_eval_e2e/inc/translate_e2e.h
 examples/ek_ra8d2/hw_pending/usb_role_flip/inc/usb_role_flip.h
 examples/ek_ra8d2/hw_validated/c6/c6_ble_hci/inc/c6_ble_hci.h
 examples/ek_ra8d2/hw_validated/c6/c6_ble_nimble/inc/c6_ble_nimble.h
-examples/ek_ra8d2/hw_validated/c6/c6_camera_livestream/src/c6_cam_camera.c
-examples/ek_ra8d2/hw_validated/c6/c6_camera_livestream/src/main.c
-examples/ek_ra8d2/hw_validated/c6/c6_camera_mjpeg/src/c6_cam_camera.c
-examples/ek_ra8d2/hw_validated/c6/c6_camera_mjpeg/src/main.c
 examples/ek_ra8d2/hw_validated/c6/c6_fw_version/inc/c6_fwver.h
 examples/ek_ra8d2/hw_validated/c6/c6_hosted_init/inc/c6_hosted.h
 examples/ek_ra8d2/hw_validated/c6/c6_spi_probe/inc/c6_probe.h
@@ -180,7 +167,6 @@ examples/ek_ra8d2/hw_validated/hil/camera_capture/inc/cam_image.h
 examples/ek_ra8d2/hw_validated/hil/cpu1_pingpong/inc/shared_pingpong.h
 examples/ek_ra8d2/hw_validated/hil/dfu_bootloader/inc/dfu_decrypt_crypto.h
 examples/ek_ra8d2/hw_validated/hil/dfu_bootloader/inc/tf_psa_crypto_config_dfu.h
-examples/ek_ra8d2/hw_validated/hil/dfu_bootloader/payload/confirm_payload.c
 examples/ek_ra8d2/hw_validated/hil/dfu_copy_to_run/inc/payload_image.h
 examples/ek_ra8d2/hw_validated/hil/dualcore_background_m33/inc/dualcore_background.h
 examples/ek_ra8d2/hw_validated/hil/dualcore_mailbox/inc/dualcore_mailbox.h
@@ -221,7 +207,6 @@ examples/ek_ra8d2/hw_validated/manual/usb_cdc_echo/inc/usb_cdc_echo_ch9.h
 examples/ek_ra8d2/hw_validated/manual/usb_host_file_ops/inc/usb_host_file_ops_steps.h
 examples/ek_ra8d2/hw_validated/manual/usb_msc_mram/inc/usb_msc_mram_steps.h
 examples/ek_ra8d2/hw_validated/manual/usb_msc_mram_hs/inc/usb_msc_mram_hs_steps.h
-examples/ra8p1_foundation/npu_mve_e2e/src/main.c
 libs/if/inc/fw_if_clock.h
 libs/if/inc/fw_if_dma.h
 libs/if/inc/fw_if_fs.h

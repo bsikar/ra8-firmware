@@ -4,7 +4,7 @@
 #
 # build_confirm_payload.sh -- build the confirming copy-to-run sample payload.
 #
-# Links confirm_payload.c at k_ra8_dfu_run_base (0x22020000) against
+# Links confirm_payload.zig at k_ra8_dfu_run_base (0x22020000) against
 # libra8_dfu_boot.a and ra8_hal flash/wdt units so the sample payload
 # performs its self-test and calls ra8_dfu_confirm().
 #
@@ -20,16 +20,25 @@ ELF="${OUT%.bin}.elf"
 
 CC="${ARM_CC:-arm-none-eabi-gcc}"
 OBJCOPY="${ARM_OBJCOPY:-arm-none-eabi-objcopy}"
+ZIG="${ZIG_BIN:-zig}"
 
 mkdir -p "$BLD" "$(dirname "$OUT")"
 
-# Build libra8_dfu_boot.a, libra8_hal.a, and libra8_core_zig.a for cortex_m85 via Zig.
+# Build libra8_dfu_boot.a, libra8_hal.a, and libra8_core.a for cortex_m85 via Zig.
 (cd "$REPO_ROOT/libs/ra8_dfu" && \
-  zig build -Dtarget=thumb-freestanding-eabihf -Dcpu=cortex_m85 -Doptimize=ReleaseSmall -p "$BLD/dfu")
+  "$ZIG" build -Dtarget=thumb-freestanding-eabihf -Dcpu=cortex_m85 -Doptimize=ReleaseSmall -p "$BLD/dfu")
 (cd "$REPO_ROOT/libs/ra8_hal" && \
-  zig build -Dtarget=thumb-freestanding-eabihf -Dcpu=cortex_m85 -Doptimize=ReleaseSmall -p "$BLD/hal")
+  "$ZIG" build -Dtarget=thumb-freestanding-eabihf -Dcpu=cortex_m85 -Doptimize=ReleaseSmall -p "$BLD/hal")
 (cd "$REPO_ROOT/libs/ra8_core" && \
-  zig build -Dtarget=thumb-freestanding-eabihf -Dcpu=cortex_m85 -Doptimize=ReleaseSmall -p "$BLD/core")
+  "$ZIG" build -Dtarget=thumb-freestanding-eabihf -Dcpu=cortex_m85 -Doptimize=ReleaseSmall -p "$BLD/core")
+
+"$ZIG" build-obj \
+  -target thumb-freestanding-eabihf -mcpu cortex_m85 -O ReleaseSmall \
+  -fno-unwind-tables -fno-compiler-rt \
+  -ffunction-sections -fdata-sections \
+  "$APP_DIR/payload/confirm_payload.zig" \
+  --cache-dir "$BLD/zig-cache" \
+  -femit-bin="$BLD/confirm_payload.o"
 
 "$CC" -mcpu=cortex-m85 -mthumb -mfloat-abi=hard -mfpu=fpv5-sp-d16 \
   -std=c2x -Os -ffreestanding -nostdlib -nostartfiles -DRA8_FREESTANDING \
@@ -41,7 +50,7 @@ mkdir -p "$BLD" "$(dirname "$OUT")"
   -I"$REPO_ROOT/libs/ra8_hal/src" \
   -I"$REPO_ROOT/libs/ra8_core/inc" \
   -T "$APP_DIR/payload/confirm_payload.ld" \
-  "$APP_DIR/payload/confirm_payload.c" \
+  "$BLD/confirm_payload.o" \
   "$REPO_ROOT/libs/ra8_hal/src/ra8_flash.c" \
   -Wl,--start-group \
     "$BLD/dfu/lib/libra8_dfu_boot.a" \

@@ -11,7 +11,7 @@
 //! unchanged C headers in inc/. CMake consumes the installed static
 //! libraries through those headers. Template: apps/shared_libs/xml/build.zig
 //! (plain static libraries + host test step). The epub core is Zig and
-//! enters through the archive link; the test step links the teststub C
+//! enters through the archive link; the test step links the teststub Zig
 //! stand-ins for miniz, the decompression policy, the ra8_fs seam and the
 //! epub core entry points.
 
@@ -102,8 +102,8 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     test_module.addImport("epub_abi", test_module_sut);
-    test_module.addCSourceFile(.{ .file = b.path("teststub/zip_guard_test_stubs.c"), .flags = &.{"-std=c23"} });
     const epub_test = b.addTest(.{ .root_module = test_module });
+    linkStub(b, epub_test, "epub_zip_guard_test_stubs", "teststub/zip_guard_test_stubs.zig", target, optimize);
     test_step.dependOn(&b.addRunArtifact(epub_test).step);
 
     const fs_test_module_sut = b.createModule(.{
@@ -118,8 +118,8 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     fs_test_module.addImport("epub_fs_abi", fs_test_module_sut);
-    fs_test_module.addCSourceFile(.{ .file = b.path("teststub/fs_bridge_test_stubs.c"), .flags = &.{"-std=c23"} });
     const fs_test = b.addTest(.{ .root_module = fs_test_module });
+    linkStub(b, fs_test, "epub_fs_bridge_test_stubs", "teststub/fs_bridge_test_stubs.zig", target, optimize);
     test_step.dependOn(&b.addRunArtifact(fs_test).step);
     const open_test_module_sut = b.createModule(.{
         .imports = &.{ .{ .name = "ra8_core", .module = core_mod } },
@@ -133,8 +133,8 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     open_test_module.addImport("epub_open_abi", open_test_module_sut);
-    open_test_module.addCSourceFile(.{ .file = b.path("teststub/open_test_stubs.c"), .flags = &.{"-std=c23"} });
     const open_test = b.addTest(.{ .root_module = open_test_module });
+    linkStub(b, open_test, "epub_open_test_stubs", "teststub/open_test_stubs.zig", target, optimize);
     test_step.dependOn(&b.addRunArtifact(open_test).step);
 
     // The chapter/glyph accessors ship as their own archive (RA8FW-1163) for
@@ -165,8 +165,8 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     chapter_test_module.addImport("epub_chapter_abi", chapter_test_module_sut);
-    chapter_test_module.addCSourceFile(.{ .file = b.path("teststub/chapter_test_stubs.c"), .flags = &.{"-std=c23"} });
     const chapter_test = b.addTest(.{ .root_module = chapter_test_module });
+    linkStub(b, chapter_test, "epub_chapter_test_stubs", "teststub/chapter_test_stubs.zig", target, optimize);
     test_step.dependOn(&b.addRunArtifact(chapter_test).step);
 
     // The bounded-RAM entry accessors ship as their own archive (RA8FW-1165)
@@ -197,8 +197,8 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     entry_test_module.addImport("epub_entry_abi", entry_test_module_sut);
-    entry_test_module.addCSourceFile(.{ .file = b.path("teststub/entry_test_stubs.c"), .flags = &.{"-std=c23"} });
     const entry_test = b.addTest(.{ .root_module = entry_test_module });
+    linkStub(b, entry_test, "epub_entry_test_stubs", "teststub/entry_test_stubs.zig", target, optimize);
     test_step.dependOn(&b.addRunArtifact(entry_test).step);
 
     // The strict container/OPF XML consumers ship as their own archive
@@ -361,8 +361,8 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     img_import_test_module.addImport("epub_img_import_abi", img_import_test_module_sut);
-    img_import_test_module.addCSourceFile(.{ .file = b.path("teststub/img_import_test_stubs.c"), .flags = &.{"-std=c23"} });
     const img_import_test = b.addTest(.{ .root_module = img_import_test_module });
+    linkStub(b, img_import_test, "epub_img_import_test_stubs", "teststub/img_import_test_stubs.zig", target, optimize);
     test_step.dependOn(&b.addRunArtifact(img_import_test).step);
 
     // The tile binder + reflow <img> loader ship as their own archive
@@ -403,8 +403,8 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     img_tiles_test_module.addImport("epub_img_tiles_abi", img_tiles_test_module_sut);
-    img_tiles_test_module.addCSourceFile(.{ .file = b.path("teststub/tiles_test_stubs.c"), .flags = &.{"-std=c23"} });
     const img_tiles_test = b.addTest(.{ .root_module = img_tiles_test_module });
+    linkStub(b, img_tiles_test, "epub_tiles_test_stubs", "teststub/tiles_test_stubs.zig", target, optimize);
     test_step.dependOn(&b.addRunArtifact(img_tiles_test).step);
 }
 
@@ -418,4 +418,25 @@ fn installStaticLib(b: *std.Build, lib: *std.Build.Step.Compile, headers: []cons
         lib.installHeader(b.path(b.fmt("inc/{s}", .{hdr})), hdr);
     }
     b.installArtifact(lib);
+}
+
+fn linkStub(
+    b: *std.Build,
+    test_step_exe: *std.Build.Step.Compile,
+    name: []const u8,
+    path: []const u8,
+    target: std.Build.ResolvedTarget,
+    optimize: std.lang.OptimizeMode,
+) void {
+    const stub_module = b.createModule(.{
+        .root_source_file = b.path(path),
+        .target = target,
+        .optimize = optimize,
+    });
+    const stub = b.addLibrary(.{
+        .name = name,
+        .linkage = .static,
+        .root_module = stub_module,
+    });
+    test_step_exe.root_module.linkLibrary(stub);
 }

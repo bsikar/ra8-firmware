@@ -7,6 +7,7 @@
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
+const Translator = @import("translate_c").Translator;
 
 fn addMinizLibrary(
     b: *std.Build,
@@ -122,8 +123,18 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     vfs_test_module.addImport("vfs_compress", vfs_test_under);
-    vfs_test_module.addCSourceFile(.{ .file = b.path("teststub/vfs_compress_test_stubs.c"), .flags = &.{"-std=c23"} });
     const vfs_test = b.addTest(.{ .root_module = vfs_test_module });
+    const vfs_stub_module = b.createModule(.{
+        .root_source_file = b.path("teststub/vfs_compress_test_stubs.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    const vfs_stub = b.addLibrary(.{
+        .name = "vfs_compress_test_stubs",
+        .linkage = .static,
+        .root_module = vfs_stub_module,
+    });
+    vfs_test.root_module.linkLibrary(vfs_stub);
     const run_vfs_test = b.addRunArtifact(vfs_test);
 
     const compress_test_under = b.createModule(.{
@@ -136,12 +147,27 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    compress_test_module.addImport("compress", compress_test_under);
-    compress_test_module.addCSourceFile(.{
-        .file = b.path("teststub/compress_size_probe.c"),
-        .flags = &.{"-std=c23"},
+    const patch_miniz = b.addSystemCommand(&.{ "sh", "-c", "{ echo '#ifndef RA8_PATCHED_MINIZ_H'; echo '#define RA8_PATCHED_MINIZ_H'; sed 's/#pragma once//g' \"$1\"; echo '#endif'; } > \"$2\"", "--" });
+    patch_miniz.addFileArg(b.path("../third_party/miniz/miniz.h"));
+    const patched_miniz_h = patch_miniz.addOutputFileArg("miniz.h");
+    const miniz_hdr = b.addWriteFiles().add("miniz_probe_c.h",
+        \\#define MINIZ_NO_STDIO 1
+        \\#define MINIZ_NO_TIME 1
+        \\#define MINIZ_NO_ARCHIVE_APIS 1
+        \\#define MINIZ_NO_MALLOC 1
+        \\#include "miniz.h"
+        \\
+    );
+    const miniz_translator: Translator = .init(b.dependency("translate_c", .{}), .{
+        .c_source_file = miniz_hdr,
+        .target = target,
+        .optimize = optimize,
+        .link_libc = target.result.os.tag != .freestanding,
     });
-    compress_test_module.addIncludePath(b.path("../third_party/miniz"));
+    miniz_translator.addIncludePath(patched_miniz_h.dirname());
+
+    compress_test_module.addImport("compress", compress_test_under);
+    compress_test_module.addImport("miniz_c", miniz_translator.mod);
     const compress_test = b.addTest(.{ .root_module = compress_test_module });
     if (target.result.os.tag != .freestanding) {
         compress_test.root_module.linkLibrary(miniz_lib);
