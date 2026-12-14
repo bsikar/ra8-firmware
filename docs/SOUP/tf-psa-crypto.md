@@ -100,7 +100,7 @@ Accepted as-is per IEC 61508-3 Section 7.4.2.12 and DO-178C Section
     veneers. `libs/ra8_secure_app/src/key_vault.c` and `libs/ra8_nsc/` contain zero
     PSA references; keys are imported transiently at the call site.
   - `libs/ra8_psa_crypto/` is **not** a mandatory chokepoint. It is one
-    shim among several callers; `psa_crypto_hil`, `threadx_https_client`
+    shim among several callers; `psa_crypto_hil`, `tls_client`
     and the PSA KAT shims include `psa/crypto.h` directly.
   Making either boundary real is open work, not a shipped mitigation.
 

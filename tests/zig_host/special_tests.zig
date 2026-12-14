@@ -4,7 +4,7 @@
 //! Special host C unit-test targets outside the standard auto-glob:
 //! - freestanding runtime primitives (`test_ra8_freestanding`, `test_ra8_rand_stub`)
 //! - standalone exFAT fixture test (`test_ra8_fs_exfat`)
-//! - real TF-PSA-Crypto backend suites (`test_mbedtls_psa_rng`, `test_psa_real_kat`)
+//! - real TF-PSA-Crypto backend suite (`test_psa_real_kat`)
 //! - RA8P1-gated NPU C suites (`test_ra8_npu`, `test_ra8_npu_loader`)
 //! - LevelX / VFS storage suites (`test_ra8_cache_store`, `test_lx_fs_backend`,
 //!   `test_lx_fs_vfs_e2e`, `test_vfs_port_demo_consumer`, `test_cache_store_demo`)
@@ -69,7 +69,7 @@ pub fn recordTest(b: *std.Build, manifest: *std.ArrayList(u8), suite_name: []con
 pub fn wireCoreCryptoNpuStorage(b: *std.Build, ctx: SpecialContext) usize {
     var count: usize = 0;
 
-    // 3. Real TF-PSA-Crypto KAT suite (test_mbedtls_psa_rng lives in security_tests.zig)
+    // 3. Real TF-PSA-Crypto KAT suite
     const want_kat = matchesAnySuite(ctx, "test_psa_real_kat", &.{ "misc", "security", "crypto" });
     if (want_kat) {
         if (b.lazyDependency("tf_psa_crypto", .{})) |tfpsa| {

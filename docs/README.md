@@ -37,7 +37,8 @@ and third-party reference documentation for `bsikar/ra8-firmware`.
   - [`ACRONYMS.md`](ACRONYMS.md) -- glossary of acronyms
   - [`index.md`](index.md) -- documentation landing summary
 - **Scope and subdirectories**
-  - [`SOUP/`](SOUP/) -- third-party software-of-unknown-provenance records
+  - [`adr/`](adr/) -- Architectural Decision Records (ADRs)
+- [`SOUP/`](SOUP/) -- third-party software-of-unknown-provenance records
   - [`reference/`](reference/) -- committed datasheets and Hardware User's Manual PDFs
   - [`diagrams/`](diagrams/), [`formats/`](formats/), [`pinouts/`](pinouts/), [`sbom/`](sbom/)
 

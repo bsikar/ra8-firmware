@@ -15,5 +15,4 @@ They are filed by hardware sign-off status:
 | [`hil_needs_revalidation/`](hil_needs_revalidation/README.md) | Was validated, then failed a recorded bench run and needs another. |
 
 `just apps::build <appname>` from the repo root builds any of them -- the name works
-whichever subtier the app lives in. Apps needing hardware this project does not
-own are in [`../_unsupported/`](../_unsupported/README.md).
+whichever subtier the app lives in.

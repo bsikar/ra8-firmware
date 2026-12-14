@@ -14,7 +14,6 @@ Directories sort apps by **what it takes to verify them**, not by subject:
 |---|---|
 | [`ek_ra8d2/`](ek_ra8d2/README.md) | Everything that runs on a stock EK-RA8D2, split again by hardware sign-off status. |
 | [`ra8p1_foundation/`](ra8p1_foundation/) | The RA8P1 target: a blink bring-up plus the Ethos-U NPU trio (`npu_smoke`, `npu_vela`, `npu_infer`). |
-| [`_unsupported/`](_unsupported/README.md) | Needs hardware this project does not own. Compiles, never flashed by CI. |
 
 A tier is a `git mv` away: discovery is the filesystem, and an app's build-target
 name does not change when it moves.

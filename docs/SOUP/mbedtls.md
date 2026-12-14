@@ -67,18 +67,16 @@ open is a move within the 4.x line, measured against upstream's tag graph on
 ## Use case in this firmware
 
 - TLS record layer and X.509 handling, consumed via `libs/ra8_tls/` by
-  `examples/ek_ra8d2/hw_pending/tls_client`, and driven raw (no facade) by
-  `examples/_unsupported/threadx_https_client`.
+  `examples/ek_ra8d2/hw_pending/tls_client` (the legacy `_unsupported`
+  `threadx_https_client` demo was pruned under ADR-0025 / `RA8FW-1518`).
 - **Not** consumed by `libs/ra8_ota/`. The OTA module takes a
   dependency-injected crypto interface and never links `ra8_tls` or Mbed TLS;
   `libs/ra8_ota/inc/ra8_ota.h` states this at its seam. The only wiring today
   uses `ra8_rsip` SHA with a TODO for a tf-psa ECDSA backend.
-- **Nothing TLS runs on hardware.** Both consumers cross-compile in CI (the
+- **Nothing TLS runs on hardware.** `tls_client` cross-compiles in CI (the
   `build-cross` gate builds the canonical matrix from
-  `scripts/dev/ra8_apps.py`,
-  and both apps' CMakeLists.txt force `-DRA8_USE_MBEDTLS=ON`), but neither
-  carries a `hil.conf`: `tls_client` is `hw_pending` and
-  `threadx_https_client` is `_unsupported`. The C6 Wi-Fi path is DHCP + ICMP
+  `scripts/dev/ra8_apps.py`, and its CMakeLists.txt forces `-DRA8_USE_MBEDTLS=ON`),
+  but it carries no `hil.conf` (`hw_pending`). The C6 Wi-Fi path is DHCP + ICMP
   only and has no TCP, so it has no transport for TLS either.
 - Crypto primitives live in the sibling `tf-psa-crypto` package
   (separated upstream as of 4.x); see `docs/SOUP/tf-psa-crypto.md`.
@@ -110,8 +108,7 @@ Accepted as-is per IEC 61508-3 Section 7.4.2.12 and DO-178C Section
   implement certificate pinning and never calls
   `mbedtls_ssl_conf_ciphersuites`, so "cipher suites and pinning are
   centrally enforced" would be false today -- it centralises session
-  lifecycle and BIO wiring, not suite or trust policy. Nor is it the only
-  door: `threadx_https_client` calls `mbedtls_ssl_*` directly.
+  lifecycle and BIO wiring, not suite or trust policy.
 - Exposure is bounded by the fact that no TLS code executes on hardware (see
   "Use case" above), not by a mitigation. Before any TLS consumer is
   hardware-validated, suite and trust policy have to be enforced somewhere

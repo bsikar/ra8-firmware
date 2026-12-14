@@ -911,7 +911,6 @@ ra8-firmware/
       hw_validated/            Apps confirmed on hardware, grouped as c6/hil/manual
       hil_needs_revalidation/  Formerly validated apps awaiting a fresh bench stamp
       hw_pending/              Apps written but not yet hardware-validated
-    _unsupported/              Apps needing external hardware (motor, audio CODEC, ...)
     <tier>/.../<app>/          Each selected app dir contains:
       examples/ek_ra8d2/<tier>/.../<app>/src/main.c
                                Application entry

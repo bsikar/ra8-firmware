@@ -427,7 +427,6 @@ fn printCategorySummary(alloc: std.mem.Allocator, apps: []const AppRecord, stdou
         .{ .cmd = "just apps::filter::pending_c6", .desc = "ESP32-C6 bring-up pending queue", .group = "ek_ra8d2/hw_pending/c6" },
         .{ .cmd = "just apps::filter::pending_manual", .desc = "Manual validation pending queue", .group = "ek_ra8d2/hw_pending/manual" },
         .{ .cmd = "just apps::filter::revalidation", .desc = "HIL revalidation queue", .group = "ek_ra8d2/hil_needs_revalidation" },
-        .{ .cmd = "just apps::filter::unsupported", .desc = "Unsupported legacy apps", .group = "_unsupported" },
     };
     for (categories) |cat| {
         const n = counts.get(cat.group) orelse 0;

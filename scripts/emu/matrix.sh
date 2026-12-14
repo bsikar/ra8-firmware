@@ -22,8 +22,6 @@
 #   * ra8_emulator's exit code is factored in: a fault exit can never read OK.
 #   * A run cut short by the outer `timeout` hang guard is TRUNCATED -- a distinct
 #     third state, never folded into OK or FAULT.
-#   * The _unsupported tier is listed as SKIPPED, never built or run, and each
-#     app's own UNSUPPORTED.toml reason is printed.
 #
 # DETERMINISM. This matrix is a RATCHETED GATE, so runs are bounded by
 # `--instructions $max_instructions`, which is purely instruction-counted and
@@ -312,7 +310,6 @@ fi
 log "emulator OK -> $emu"
 
 # -- Discover apps. -----------------------------------------------------------
-skipped_apps=()
 if [ "$#" -gt 0 ]; then
   mapfile -t apps < <(printf '%s\n' "$@")
 else
@@ -332,10 +329,6 @@ else
     fi
     apps+=("$name")
   done
-  mapfile -t skipped_apps < <(
-    find examples/_unsupported -mindepth 2 -path '*/src/main.c' -not -path '*/build/*' \
-      -not -path '*/build-emu/*' 2>/dev/null | sed 's#/src/main.c$##; s#.*/##' | sort -u
-  )
 fi
 
 n_total=0
@@ -346,7 +339,6 @@ n_halt=0
 n_build=0
 n_special=0
 n_unknown=0
-n_skipped=0
 : >"$report"
 
 # -- Per-app matrix. ----------------------------------------------------------
@@ -400,27 +392,12 @@ for app in "${apps[@]}"; do
   esac
 done
 
-# -- The _unsupported tier: listed as SKIPPED, never built or run. ------------
-for app in "${skipped_apps[@]}"; do
-  [ -z "$app" ] && continue
-  n_skipped=$((n_skipped + 1))
-  marker="examples/_unsupported/$app/UNSUPPORTED.toml"
-  reason=""
-  if [ -f "$marker" ]; then
-    reason=$(sed -n 's/^reason[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' "$marker" | head -n 1)
-  fi
-  [ -n "$reason" ] || reason="UNMARKED -- see scripts/checks/check_unsupported_exclusions.py"
-  printf '  %-26s SKIPPED (_unsupported tier -- %s)\n' "$app" "$reason"
-  printf '%-26s SKIPPED\n' "$app" >>"$report"
-done
-
 # -- Honest summary. ----------------------------------------------------------
 runnable=$((n_total - n_special))
 accounted=$((n_ok + n_fault + n_trunc + n_halt + n_unknown + n_build + n_special))
 echo ""
 echo "ra8_emulator matrix coverage:"
 echo "  ek_ra8d2 examples : $n_total   (the tier this gate measures)"
-echo "  + _unsupported    : $n_skipped   (separate tier, never booted -- per-app reason above)"
 echo "  = report rows     : $((n_total + n_skipped))"
 echo ""
 echo "  build failed      : $n_build"

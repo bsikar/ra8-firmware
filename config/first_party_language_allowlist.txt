@@ -138,13 +138,6 @@ arch/armv8m/inc/ra8_scb.h
 arch/armv8m/inc/ra8_systick.h
 arch/core/cortex_m33/caps.h
 arch/core/cortex_m85/caps.h
-examples/_unsupported/audio_loopback/src/main.c
-examples/_unsupported/motor_3phase/src/main.c
-examples/_unsupported/threadx_https_client/src/main.c
-examples/_unsupported/threadx_https_client/src/mbedtls_psa_rng.c
-examples/_unsupported/threadx_nimble_peripheral/src/main.c
-examples/_unsupported/threadx_sdcard_demo/src/main.c
-examples/_unsupported/usb_audio_device/src/main.c
 examples/ek_ra8d2/common/c6_camera_server/inc/c6_camera_server.h
 examples/ek_ra8d2/common/network_provision/inc/ra8_net_provision.h
 examples/ek_ra8d2/hil_needs_revalidation/epub_open/inc/epub_fixture.h
