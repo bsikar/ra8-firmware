@@ -1,21 +1,20 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Host parity tests pinning the pure-Zig `ra8_target_model` package to the
-//! existing C headers (`ra8_board_memmap.h`, `ra8_device.h`,
-//! `ra8_seam_symbols.h`, `ra8_target_model.h`, `ra8_system_regs.h`, and
-//! `ra8_reset_regs.h`) so the two cannot drift while C consumers remain.
+//! Host parity tests pinning the pure-Zig `ra8_target_model` package to
+//! `soc_ra8` and the remaining C headers (`ra8_board_memmap.h`,
+//! `ra8_device.h`, `ra8_seam_symbols.h`, `ra8_target_model.h`) while C
+//! consumers remain.
 
 const std = @import("std");
 const tm = @import("ra8_target_model");
+const soc = @import("soc_ra8");
 
 const ek_ra8d2_memmap_h = @embedFile("ek_ra8d2_memmap_h");
 const ra8p1_memmap_h = @embedFile("ra8p1_memmap_h");
 const ra8_device_h = @embedFile("ra8_device_h");
 const ra8_seam_symbols_h = @embedFile("ra8_seam_symbols_h");
 const ra8_target_model_h = @embedFile("ra8_target_model_h");
-const ra8_system_regs_h = @embedFile("ra8_system_regs_h");
-const ra8_reset_regs_h = @embedFile("ra8_reset_regs_h");
 
 /// Parse a C23 enum assignment `<ident> = 0x<hex>[U|UL]` from a header.
 fn parseHexEnum(source: []const u8, ident: []const u8) !u32 {
@@ -142,24 +141,23 @@ test "ra8_target_model bus and PPB bases match ra8_target_model.h" {
     try std.testing.expectEqual(try parseHexEnum(ra8_target_model_h, "k_ra8_core_scb_ns_base_addr"), tm.bus.core_scb_ns_base);
 }
 
-test "ra8_target_model SYSC base and offsets match C register headers" {
-    const sys_base = try parseHexEnum(ra8_system_regs_h, "k_ra8_system_base_addr");
-    try std.testing.expectEqual(sys_base, tm.sysc.base);
-    try std.testing.expectEqual(try parseHexEnum(ra8_system_regs_h, "k_ra8_sys_off_vscr"), tm.sysc.offset.vscr);
-    try std.testing.expectEqual(try parseHexEnum(ra8_system_regs_h, "k_ra8_sys_off_sckdivcr"), tm.sysc.offset.sckdivcr);
-    try std.testing.expectEqual(try parseHexEnum(ra8_system_regs_h, "k_ra8_sys_off_pllcr"), tm.sysc.offset.pllcr);
-    try std.testing.expectEqual(try parseHexEnum(ra8_system_regs_h, "k_ra8_sys_off_oscsf"), tm.sysc.offset.oscsf);
-    try std.testing.expectEqual(try parseHexEnum(ra8_system_regs_h, "k_ra8_sys_off_pllccr2"), tm.sysc.offset.pllccr2);
-    try std.testing.expectEqual(try parseHexEnum(ra8_system_regs_h, "k_ra8_sys_off_scickdivcr"), tm.sysc.offset.scickdivcr);
-    try std.testing.expectEqual(try parseHexEnum(ra8_system_regs_h, "k_ra8_sys_off_octackcr"), tm.sysc.offset.octackcr);
-    try std.testing.expectEqual(try parseHexEnum(ra8_system_regs_h, "k_ra8_sys_off_moscwtcr"), tm.sysc.offset.moscwtcr);
-    try std.testing.expectEqual(try parseHexEnum(ra8_system_regs_h, "k_ra8_sys_off_pllccr"), tm.sysc.offset.pllccr);
-    try std.testing.expectEqual(try parseHexEnum(ra8_system_regs_h, "k_ra8_sys_off_rstsr1"), tm.sysc.offset.rstsr1);
-    try std.testing.expectEqual(try parseHexEnum(ra8_system_regs_h, "k_ra8_sys_off_prcr"), tm.sysc.offset.prcr);
-    try std.testing.expectEqual(try parseHexEnum(ra8_system_regs_h, "k_ra8_sys_off_lococr"), tm.sysc.offset.lococr);
-    try std.testing.expectEqual(try parseHexEnum(ra8_system_regs_h, "k_ra8_sys_off_rstsr0"), tm.sysc.offset.rstsr0);
-    try std.testing.expectEqual(try parseHexEnum(ra8_reset_regs_h, "k_ra8_reset_off_syrstmsk0"), tm.sysc.offset.syrstmsk0);
-    try std.testing.expectEqual(try parseHexEnum(ra8_system_regs_h, "k_ra8_sys_off_sosccr"), tm.sysc.offset.sosccr);
+test "ra8_target_model SYSC base and offsets match soc_ra8" {
+    try std.testing.expectEqual(soc.system.k_ra8_system_base_addr, tm.sysc.base);
+    try std.testing.expectEqual(soc.system.k_ra8_sys_off_vscr, tm.sysc.offset.vscr);
+    try std.testing.expectEqual(soc.system.k_ra8_sys_off_sckdivcr, tm.sysc.offset.sckdivcr);
+    try std.testing.expectEqual(soc.system.k_ra8_sys_off_pllcr, tm.sysc.offset.pllcr);
+    try std.testing.expectEqual(soc.system.k_ra8_sys_off_oscsf, tm.sysc.offset.oscsf);
+    try std.testing.expectEqual(soc.system.k_ra8_sys_off_pllccr2, tm.sysc.offset.pllccr2);
+    try std.testing.expectEqual(soc.system.k_ra8_sys_off_scickdivcr, tm.sysc.offset.scickdivcr);
+    try std.testing.expectEqual(soc.system.k_ra8_sys_off_octackcr, tm.sysc.offset.octackcr);
+    try std.testing.expectEqual(soc.system.k_ra8_sys_off_moscwtcr, tm.sysc.offset.moscwtcr);
+    try std.testing.expectEqual(soc.system.k_ra8_sys_off_pllccr, tm.sysc.offset.pllccr);
+    try std.testing.expectEqual(soc.system.k_ra8_sys_off_rstsr1, tm.sysc.offset.rstsr1);
+    try std.testing.expectEqual(soc.system.k_ra8_sys_off_prcr, tm.sysc.offset.prcr);
+    try std.testing.expectEqual(soc.system.k_ra8_sys_off_lococr, tm.sysc.offset.lococr);
+    try std.testing.expectEqual(soc.system.k_ra8_sys_off_rstsr0, tm.sysc.offset.rstsr0);
+    try std.testing.expectEqual(soc.reset.k_ra8_reset_off_syrstmsk0, tm.sysc.offset.syrstmsk0);
+    try std.testing.expectEqual(soc.system.k_ra8_sys_off_sosccr, tm.sysc.offset.sosccr);
 }
 
 test "ra8_target_model seam symbols match ra8_seam_symbols.h" {

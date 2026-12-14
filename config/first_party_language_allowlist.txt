@@ -717,7 +717,6 @@ port/usbx/tests/host_stubs/ux_device_class_storage.h
 port/usbx/tests/host_stubs/ux_device_stack.h
 port/usbx/tests/host_stubs/ux_system.h
 port/usbx/tests/host_stubs/ux_utility.h
-soc/ra8/boot/inc/trustzone_init.h
 soc/ra8/inc/ra8_acmphs_regs.h
 soc/ra8/inc/ra8_adc_b_regs.h
 soc/ra8/inc/ra8_agt_regs.h
