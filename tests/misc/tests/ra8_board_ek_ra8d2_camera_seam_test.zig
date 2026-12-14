@@ -6,6 +6,7 @@
 const std = @import("std");
 const c = @import("c");
 const ra8_core = @import("ra8_core");
+const soc = @import("soc_ra8");
 
 const k_seam_pclkb_hz: u32 = 50000000;
 const k_seam_reg_hi: u8 = 0x30;
@@ -21,10 +22,10 @@ var s_seam_trace: [k_seam_trace_cap]u8 = @splat(0);
 var s_seam_trace_len: u8 = 0;
 
 fn seamTraceHook() callconv(.c) void {
-    const reg = c.ra8_i2c_regs(c.k_ra8_board_camera_i2c_channel);
+    const reg = soc.i2c.ra8_i2c_regs(c.k_ra8_board_camera_i2c_channel);
     if (reg == null) return;
     if (s_seam_trace_len >= k_seam_trace_cap) return;
-    const byte = reg.*.ICDRT;
+    const byte = reg.?.ICDRT;
     if (s_seam_trace_len != 0 and s_seam_trace[s_seam_trace_len - 1] == byte) {
         return;
     }
@@ -46,11 +47,11 @@ fn seamBusUp() !void {
         .pclkb_hz = k_seam_pclkb_hz,
     };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i2c_init(c.k_ra8_board_camera_i2c_channel, &cfg));
-    const reg = c.ra8_i2c_regs(c.k_ra8_board_camera_i2c_channel);
-    reg.*.ICSR2 =
-        @as(u8, @intCast(c.k_ra8_i2c_msk_icsr2_tdre)) |
-        @as(u8, @intCast(c.k_ra8_i2c_msk_icsr2_tend)) |
-        @as(u8, @intCast(c.k_ra8_i2c_msk_icsr2_rdrf));
+    const reg = soc.i2c.ra8_i2c_regs(c.k_ra8_board_camera_i2c_channel);
+    reg.?.ICSR2 =
+        @as(u8, @intCast(soc.i2c.k_ra8_i2c_msk_icsr2_tdre)) |
+        @as(u8, @intCast(soc.i2c.k_ra8_i2c_msk_icsr2_tend)) |
+        @as(u8, @intCast(soc.i2c.k_ra8_i2c_msk_icsr2_rdrf));
 }
 
 fn seamBind(dev: *c.ra8_ov5640_t, ctx: *c.ra8_ov5640_i2c_ctx_t) !void {
@@ -96,12 +97,12 @@ test "board.camera: a seam write emits the SCCB byte sequence" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ov5640_write_reg(&dev, k_seam_reg, k_seam_value));
     c.ra8_fake_mmio_set_poll_hook(null);
 
-    const reg = c.ra8_i2c_regs(c.k_ra8_board_camera_i2c_channel);
+    const reg = soc.i2c.ra8_i2c_regs(c.k_ra8_board_camera_i2c_channel);
     try std.testing.expect(s_seam_trace_len >= k_seam_trace_min);
     try std.testing.expectEqual(k_seam_addr_wr, s_seam_trace[1]);
     try std.testing.expectEqual(k_seam_reg_hi, s_seam_trace[2]);
     try std.testing.expectEqual(k_seam_reg_lo, s_seam_trace[3]);
-    try std.testing.expectEqual(k_seam_value, reg.*.ICDRT);
+    try std.testing.expectEqual(k_seam_value, reg.?.ICDRT);
 }
 
 test "board.camera: a seam read repeats the SCCB pointer bytes" {
@@ -112,7 +113,7 @@ test "board.camera: a seam read repeats the SCCB pointer bytes" {
     var ctx = std.mem.zeroes(c.ra8_ov5640_i2c_ctx_t);
     try seamBind(&dev, &ctx);
 
-    const rx = c.ra8_i2c_regs(c.k_ra8_board_camera_i2c_channel);
+    const rx = soc.i2c.ra8_i2c_regs(c.k_ra8_board_camera_i2c_channel).?;
     rx.*.ICDRR = k_seam_rx_byte;
 
     var value: u8 = 0;

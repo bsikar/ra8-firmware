@@ -7,6 +7,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const soc = @import("soc_ra8");
 
 const k_t_bmreq_class_out: u8 = 0x21;
 const k_t_bmreq_class_in: u8 = 0xA1;
@@ -87,7 +88,7 @@ test "ra8_usb_phid_init seeds protocol=report and idle=0" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_phid_get_protocol(&proto));
     try std.testing.expectEqual(c.k_ra8_phid_proto_report, proto);
 
-    const reg = c.ra8_usb_hs();
+    const reg = soc.usb.ra8_usb_hs();
     try std.testing.expectEqual(@as(u16, 0), reg.*.PIPESEL);
 }
 
@@ -222,7 +223,7 @@ test "ra8_usb_phid_send_report prepends report ID when non-zero" {
 test "ra8_usb_phid_send_report propagates report-ID queue timeout" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_phid_init(c.k_ra8_usb_speed_fs));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&c.ra8_usb_fs().*.CFIFOCTR));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&soc.usb.ra8_usb_fs().*.CFIFOCTR));
 
     const payload = [1]u8{k_t_report_b0};
     try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.ra8_usb_phid_send_report(1, &payload, 1));
@@ -318,9 +319,9 @@ test "ra8_usb_phid_handle_setup ACKs GET_REPORT" {
     setup.w_length = 8;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_phid_handle_setup(&setup));
 
-    const reg = c.ra8_usb_fs();
-    try std.testing.expectEqual(@as(u16, @intCast(c.k_ra8_pid_buf)), reg.*.DCPCTR & @as(u16, @intCast(c.k_ra8_pid_mask)));
-    try std.testing.expect((reg.*.DCPCTR & (@as(u16, 1) << @intCast(c.k_ra8_dcpctr_bit_ccpl))) != 0);
+    const reg = soc.usb.ra8_usb_fs();
+    try std.testing.expectEqual(@as(u16, @intCast(soc.usb.k_ra8_pid_buf)), reg.*.DCPCTR & @as(u16, @intCast(soc.usb.k_ra8_pid_mask)));
+    try std.testing.expect((reg.*.DCPCTR & (@as(u16, 1) << @intCast(soc.usb.k_ra8_dcpctr_bit_ccpl))) != 0);
 }
 
 test "ra8_usb_phid_handle_setup stalls EP0 when callback returns error" {

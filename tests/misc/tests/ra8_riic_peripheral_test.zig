@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const soc = @import("soc_ra8");
 
 const k_t_ch: u8 = 0;
 const k_t_ch_bad: u8 = 3;
@@ -26,8 +27,8 @@ var s_cb_ctx: ?*anyopaque = null;
 var s_cb_count: u32 = 0;
 var s_ctx_token: u8 = 0;
 
-fn i2cRegs(ch: u8) *volatile c.r_i2c_regs_t {
-    return @ptrCast(c.ra8_i2c_regs(ch));
+fn i2cRegs(ch: u8) *volatile soc.i2c.r_i2c_regs_t {
+    return @ptrCast(soc.i2c.ra8_i2c_regs(ch).?);
 }
 
 fn prep() void {
@@ -59,25 +60,25 @@ fn resetCb() void {
 
 test "pred poll_done MC/DC" {
     try std.testing.expect(!c.priv_ra8_i2c_internal_peripheral_poll_done(0, 0));
-    try std.testing.expect(c.priv_ra8_i2c_internal_peripheral_poll_done(c.k_ra8_i2c_msk_icsr1_aas0, 0));
-    try std.testing.expect(c.priv_ra8_i2c_internal_peripheral_poll_done(0, c.k_ra8_i2c_msk_icsr2_stop));
+    try std.testing.expect(c.priv_ra8_i2c_internal_peripheral_poll_done(soc.i2c.k_ra8_i2c_msk_icsr1_aas0, 0));
+    try std.testing.expect(c.priv_ra8_i2c_internal_peripheral_poll_done(0, soc.i2c.k_ra8_i2c_msk_icsr2_stop));
 }
 
 test "pred rx_continue MC/DC" {
     try std.testing.expect(c.priv_ra8_i2c_internal_peripheral_rx_continue(0, 0, k_t_cap));
-    try std.testing.expect(!c.priv_ra8_i2c_internal_peripheral_rx_continue(c.k_ra8_i2c_msk_icsr2_stop, 0, k_t_cap));
+    try std.testing.expect(!c.priv_ra8_i2c_internal_peripheral_rx_continue(soc.i2c.k_ra8_i2c_msk_icsr2_stop, 0, k_t_cap));
     try std.testing.expect(!c.priv_ra8_i2c_internal_peripheral_rx_continue(0, k_t_cap, k_t_cap));
 }
 
 test "pred tx_done MC/DC" {
     try std.testing.expect(!c.priv_ra8_i2c_internal_peripheral_tx_done(0));
-    try std.testing.expect(c.priv_ra8_i2c_internal_peripheral_tx_done(c.k_ra8_i2c_msk_icsr2_nackf));
-    try std.testing.expect(c.priv_ra8_i2c_internal_peripheral_tx_done(c.k_ra8_i2c_msk_icsr2_tend));
+    try std.testing.expect(c.priv_ra8_i2c_internal_peripheral_tx_done(soc.i2c.k_ra8_i2c_msk_icsr2_nackf));
+    try std.testing.expect(c.priv_ra8_i2c_internal_peripheral_tx_done(soc.i2c.k_ra8_i2c_msk_icsr2_tend));
 }
 
 test "pred tx_continue MC/DC" {
     try std.testing.expect(c.priv_ra8_i2c_internal_peripheral_tx_continue(0, 0, k_t_tx_len));
-    try std.testing.expect(!c.priv_ra8_i2c_internal_peripheral_tx_continue(c.k_ra8_i2c_msk_icsr2_nackf, 0, k_t_tx_len));
+    try std.testing.expect(!c.priv_ra8_i2c_internal_peripheral_tx_continue(soc.i2c.k_ra8_i2c_msk_icsr2_nackf, 0, k_t_tx_len));
     try std.testing.expect(!c.priv_ra8_i2c_internal_peripheral_tx_continue(0, k_t_tx_len, k_t_tx_len));
 }
 
@@ -87,12 +88,12 @@ test "target_init slot 0" {
     const cfg = makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i2c_peripheral_init(k_t_ch, &cfg));
 
-    const reg_ptr = c.ra8_i2c_regs(k_t_ch);
+    const reg_ptr = soc.i2c.ra8_i2c_regs(k_t_ch);
     try std.testing.expect(reg_ptr != null);
-    const reg: *volatile c.r_i2c_regs_t = @ptrCast(reg_ptr);
+    const reg: *volatile soc.i2c.r_i2c_regs_t = @ptrCast(reg_ptr);
     try std.testing.expectEqual(k_t_sarl_exp, reg.SARL0);
     try std.testing.expectEqual(@as(u8, 0), reg.SARU0);
-    try std.testing.expectEqual(@as(u8, c.k_ra8_i2c_msk_icser_sar0e), reg.ICSER);
+    try std.testing.expectEqual(@as(u8, soc.i2c.k_ra8_i2c_msk_icser_sar0e), reg.ICSER);
 }
 
 test "target_init slot 1 + slot 2" {
@@ -103,13 +104,13 @@ test "target_init slot 1 + slot 2" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i2c_peripheral_init(k_t_ch, &cfg));
     const reg = i2cRegs(k_t_ch);
     try std.testing.expectEqual(k_t_sarl_exp, reg.SARL1);
-    try std.testing.expectEqual(@as(u8, c.k_ra8_i2c_msk_icser_sar1e), reg.ICSER);
+    try std.testing.expectEqual(@as(u8, soc.i2c.k_ra8_i2c_msk_icser_sar1e), reg.ICSER);
 
     prep();
     cfg.slot = c.k_ra8_i2c_peripheral_slot_2;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i2c_peripheral_init(k_t_ch, &cfg));
     try std.testing.expectEqual(k_t_sarl_exp, reg.SARL2);
-    try std.testing.expectEqual(@as(u8, c.k_ra8_i2c_msk_icser_sar2e), reg.ICSER);
+    try std.testing.expectEqual(@as(u8, soc.i2c.k_ra8_i2c_msk_icser_sar2e), reg.ICSER);
 }
 
 test "target_init general-call + clock stretch" {
@@ -122,10 +123,10 @@ test "target_init general-call + clock stretch" {
 
     const reg = i2cRegs(k_t_ch);
     try std.testing.expectEqual(
-        @as(u8, c.k_ra8_i2c_msk_icser_sar0e | c.k_ra8_i2c_msk_icser_gcae),
+        @as(u8, soc.i2c.k_ra8_i2c_msk_icser_sar0e | soc.i2c.k_ra8_i2c_msk_icser_gcae),
         reg.ICSER,
     );
-    try std.testing.expect((reg.ICMR3 & @as(u8, c.k_ra8_i2c_msk_icmr3_wait)) != 0);
+    try std.testing.expect((reg.ICMR3 & @as(u8, soc.i2c.k_ra8_i2c_msk_icmr3_wait)) != 0);
 }
 
 test "target_init rejects bad args" {
@@ -154,7 +155,7 @@ test "target_deinit clears state" {
 
     const reg = i2cRegs(k_t_ch);
     try std.testing.expectEqual(@as(u8, 0), reg.ICSER);
-    try std.testing.expect((reg.ICMR3 & @as(u8, c.k_ra8_i2c_msk_icmr3_wait)) == 0);
+    try std.testing.expect((reg.ICMR3 & @as(u8, soc.i2c.k_ra8_i2c_msk_icmr3_wait)) == 0);
     try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_i2c_peripheral_deinit(k_t_ch));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_i2c_peripheral_deinit(k_t_ch_bad));
 }
@@ -165,7 +166,7 @@ test "target_poll controller-write event" {
     const cfg = makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i2c_peripheral_init(k_t_ch, &cfg));
     const reg = i2cRegs(k_t_ch);
-    reg.ICSR1 = c.k_ra8_i2c_msk_icsr1_aas0;
+    reg.ICSR1 = soc.i2c.k_ra8_i2c_msk_icsr1_aas0;
     reg.ICCR2 = 0;
 
     var ev: c.ra8_i2c_peripheral_event_t = c.k_ra8_i2c_peripheral_event_none;
@@ -179,8 +180,8 @@ test "target_poll controller-read event" {
     const cfg = makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i2c_peripheral_init(k_t_ch, &cfg));
     const reg = i2cRegs(k_t_ch);
-    reg.ICSR1 = c.k_ra8_i2c_msk_icsr1_aas0;
-    reg.ICCR2 = c.k_ra8_i2c_msk_iccr2_trs;
+    reg.ICSR1 = soc.i2c.k_ra8_i2c_msk_icsr1_aas0;
+    reg.ICCR2 = soc.i2c.k_ra8_i2c_msk_iccr2_trs;
 
     var ev: c.ra8_i2c_peripheral_event_t = c.k_ra8_i2c_peripheral_event_none;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i2c_peripheral_poll(k_t_ch, &ev));
@@ -194,7 +195,7 @@ test "target_poll none on stop" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i2c_peripheral_init(k_t_ch, &cfg));
     const reg = i2cRegs(k_t_ch);
     reg.ICSR1 = 0;
-    reg.ICSR2 = c.k_ra8_i2c_msk_icsr2_stop;
+    reg.ICSR2 = soc.i2c.k_ra8_i2c_msk_icsr2_stop;
 
     var ev: c.ra8_i2c_peripheral_event_t = c.k_ra8_i2c_peripheral_event_read;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i2c_peripheral_poll(k_t_ch, &ev));
@@ -230,7 +231,7 @@ test "target_receive fills to capacity" {
     const cfg = makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i2c_peripheral_init(k_t_ch, &cfg));
     const reg = i2cRegs(k_t_ch);
-    reg.ICSR2 = c.k_ra8_i2c_msk_icsr2_rdrf;
+    reg.ICSR2 = soc.i2c.k_ra8_i2c_msk_icsr2_rdrf;
     reg.ICDRR = k_t_byte_a;
 
     var buf: [k_t_buf_len]u8 = @splat(0);
@@ -239,7 +240,7 @@ test "target_receive fills to capacity" {
     try std.testing.expectEqual(k_t_cap, got);
     try std.testing.expectEqual(k_t_byte_a, buf[0]);
     try std.testing.expectEqual(k_t_byte_a, buf[k_t_cap - 1]);
-    try std.testing.expect((reg.ICSR2 & @as(u8, c.k_ra8_i2c_msk_icsr2_stop)) == 0);
+    try std.testing.expect((reg.ICSR2 & @as(u8, soc.i2c.k_ra8_i2c_msk_icsr2_stop)) == 0);
 }
 
 test "target_receive stops on STOP" {
@@ -248,7 +249,7 @@ test "target_receive stops on STOP" {
     const cfg = makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i2c_peripheral_init(k_t_ch, &cfg));
     const reg = i2cRegs(k_t_ch);
-    reg.ICSR2 = @as(u8, c.k_ra8_i2c_msk_icsr2_rdrf) | @as(u8, c.k_ra8_i2c_msk_icsr2_stop);
+    reg.ICSR2 = @as(u8, soc.i2c.k_ra8_i2c_msk_icsr2_rdrf) | @as(u8, soc.i2c.k_ra8_i2c_msk_icsr2_stop);
     reg.ICDRR = k_t_byte_b;
 
     var buf: [k_t_buf_len]u8 = @splat(0);
@@ -284,14 +285,14 @@ test "target_transmit sends all bytes" {
     const cfg = makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i2c_peripheral_init(k_t_ch, &cfg));
     const reg = i2cRegs(k_t_ch);
-    reg.ICSR2 = @as(u8, c.k_ra8_i2c_msk_icsr2_tdre) | @as(u8, c.k_ra8_i2c_msk_icsr2_tend);
+    reg.ICSR2 = @as(u8, soc.i2c.k_ra8_i2c_msk_icsr2_tdre) | @as(u8, soc.i2c.k_ra8_i2c_msk_icsr2_tend);
 
     const data = [k_t_tx_len]u8{ k_t_byte_a, k_t_byte_b, k_t_byte_c };
     var sent: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i2c_peripheral_transmit(k_t_ch, &data, k_t_tx_len, &sent));
     try std.testing.expectEqual(@as(u32, k_t_tx_len), sent);
     try std.testing.expectEqual(k_t_byte_c, reg.ICDRT);
-    try std.testing.expect((reg.ICSR2 & @as(u8, c.k_ra8_i2c_msk_icsr2_nackf)) == 0);
+    try std.testing.expect((reg.ICSR2 & @as(u8, soc.i2c.k_ra8_i2c_msk_icsr2_nackf)) == 0);
 }
 
 test "target_transmit NACK before first byte" {
@@ -300,7 +301,7 @@ test "target_transmit NACK before first byte" {
     const cfg = makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i2c_peripheral_init(k_t_ch, &cfg));
     const reg = i2cRegs(k_t_ch);
-    reg.ICSR2 = @as(u8, c.k_ra8_i2c_msk_icsr2_tdre) | @as(u8, c.k_ra8_i2c_msk_icsr2_nackf);
+    reg.ICSR2 = @as(u8, soc.i2c.k_ra8_i2c_msk_icsr2_tdre) | @as(u8, soc.i2c.k_ra8_i2c_msk_icsr2_nackf);
 
     const data = [k_t_tx_len]u8{ k_t_byte_a, k_t_byte_b, k_t_byte_c };
     var sent: u32 = 0;
@@ -314,7 +315,7 @@ test "target_transmit completion timeout" {
     const cfg = makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i2c_peripheral_init(k_t_ch, &cfg));
     const reg = i2cRegs(k_t_ch);
-    reg.ICSR2 = c.k_ra8_i2c_msk_icsr2_tdre;
+    reg.ICSR2 = soc.i2c.k_ra8_i2c_msk_icsr2_tdre;
 
     const data = [k_t_tx_len]u8{ k_t_byte_a, k_t_byte_b, k_t_byte_c };
     var sent: u32 = 0;
@@ -351,9 +352,9 @@ test "init irq_enable arms ICIER" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i2c_peripheral_init(k_t_ch, &cfg));
 
     const reg = i2cRegs(k_t_ch);
-    const arm: u8 = (@as(u8, 1) << @intCast(c.k_ra8_i2c_icier_rie_pos)) |
-        (@as(u8, 1) << @intCast(c.k_ra8_i2c_icier_tie_pos)) |
-        (@as(u8, 1) << @intCast(c.k_ra8_i2c_icier_spie_pos));
+    const arm: u8 = (@as(u8, 1) << @intCast(soc.i2c.k_ra8_i2c_icier_rie_pos)) |
+        (@as(u8, 1) << @intCast(soc.i2c.k_ra8_i2c_icier_tie_pos)) |
+        (@as(u8, 1) << @intCast(soc.i2c.k_ra8_i2c_icier_spie_pos));
     try std.testing.expectEqual(arm, reg.ICIER & arm);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i2c_peripheral_deinit(k_t_ch));
@@ -386,7 +387,7 @@ test "dispatch fires write" {
     );
 
     const reg = i2cRegs(k_t_ch);
-    reg.ICSR1 = c.k_ra8_i2c_msk_icsr1_aas0;
+    reg.ICSR1 = soc.i2c.k_ra8_i2c_msk_icsr1_aas0;
     reg.ICCR2 = 0;
 
     c.ra8_i2c_peripheral_dispatch(k_t_ch);
@@ -407,8 +408,8 @@ test "dispatch fires read" {
     );
 
     const reg = i2cRegs(k_t_ch);
-    reg.ICSR1 = c.k_ra8_i2c_msk_icsr1_aas0;
-    reg.ICCR2 = c.k_ra8_i2c_msk_iccr2_trs;
+    reg.ICSR1 = soc.i2c.k_ra8_i2c_msk_icsr1_aas0;
+    reg.ICCR2 = soc.i2c.k_ra8_i2c_msk_iccr2_trs;
 
     c.ra8_i2c_peripheral_dispatch(k_t_ch);
     try std.testing.expectEqual(@as(u32, 1), s_cb_count);
@@ -428,7 +429,7 @@ test "dispatch fires stop" {
 
     const reg = i2cRegs(k_t_ch);
     reg.ICSR1 = 0;
-    reg.ICSR2 = c.k_ra8_i2c_msk_icsr2_stop;
+    reg.ICSR2 = soc.i2c.k_ra8_i2c_msk_icsr2_stop;
 
     c.ra8_i2c_peripheral_dispatch(k_t_ch);
     try std.testing.expectEqual(@as(u32, 1), s_cb_count);
@@ -453,7 +454,7 @@ test "dispatch none + guards" {
     try std.testing.expectEqual(@as(u32, 0), s_cb_count);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i2c_peripheral_attach_handler(k_t_ch, null, null));
-    reg.ICSR1 = c.k_ra8_i2c_msk_icsr1_aas0;
+    reg.ICSR1 = soc.i2c.k_ra8_i2c_msk_icsr1_aas0;
     c.ra8_i2c_peripheral_dispatch(k_t_ch);
     try std.testing.expectEqual(@as(u32, 0), s_cb_count);
 

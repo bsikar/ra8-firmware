@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const soc = @import("soc_ra8");
 
 const k_t_ulptcr_all_ones: u8 = 0xFF;
 const k_ra8_ulpt_test_ch_0: u8 = 0;
@@ -16,8 +17,8 @@ const k_ra8_ulpt_test_period: u32 = 0x00ABCDEF;
 var s_ulpt_cb_count: u32 = 0;
 var s_ulpt_cb_last_ch: u8 = 0;
 
-fn ulptRegs(ch: u8) *volatile c.r_ulpt_regs_t {
-    return @ptrCast(c.ra8_ulpt(ch));
+fn ulptRegs(ch: u8) *volatile soc.ulpt.r_ulpt_regs_t {
+    return @ptrCast(soc.ulpt.ra8_ulpt(ch).?);
 }
 
 fn stubUlptCb(ctx: ?*anyopaque, ch: u8) callconv(.c) void {
@@ -36,9 +37,9 @@ fn prepW43() void {
 test "ulpt init clears regs" {
     c.ra8_fake_mmap_reset();
 
-    const reg_ptr = c.ra8_ulpt(k_ra8_ulpt_test_ch_0);
+    const reg_ptr = soc.ulpt.ra8_ulpt(k_ra8_ulpt_test_ch_0);
     try std.testing.expect(reg_ptr != null);
-    const reg: *volatile c.r_ulpt_regs_t = @ptrCast(reg_ptr);
+    const reg: *volatile soc.ulpt.r_ulpt_regs_t = @ptrCast(reg_ptr);
     reg.ULPTCR = k_t_ulptcr_all_ones;
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ulpt_init());
@@ -52,7 +53,7 @@ test "ulpt start channel 0" {
 
     const reg = ulptRegs(k_ra8_ulpt_test_ch_0);
     try std.testing.expectEqual(k_ra8_ulpt_test_period, reg.ULPTCNT);
-    try std.testing.expectEqual(@as(u8, c.k_ra8_ulpt_mask_tstart), reg.ULPTCR);
+    try std.testing.expectEqual(@as(u8, soc.ulpt.k_ra8_ulpt_mask_tstart), reg.ULPTCR);
 }
 
 test "ulpt start channel 1" {
@@ -89,19 +90,19 @@ test "ulpt stop confirms TCSTF low" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ulpt_start(k_ra8_ulpt_test_ch_0, k_ra8_ulpt_test_period));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ulpt_stop(k_ra8_ulpt_test_ch_0));
 
-    const reg_ptr = c.ra8_ulpt(k_ra8_ulpt_test_ch_0);
+    const reg_ptr = soc.ulpt.ra8_ulpt(k_ra8_ulpt_test_ch_0);
     try std.testing.expect(reg_ptr != null);
-    const reg: *volatile c.r_ulpt_regs_t = @ptrCast(reg_ptr);
-    try std.testing.expectEqual(@as(u8, 0), reg.ULPTCR & @as(u8, c.k_ra8_ulpt_mask_tcstf));
+    const reg: *volatile soc.ulpt.r_ulpt_regs_t = @ptrCast(reg_ptr);
+    try std.testing.expectEqual(@as(u8, 0), reg.ULPTCR & @as(u8, soc.ulpt.k_ra8_ulpt_mask_tcstf));
 }
 
 test "ulpt stop TCSTF stuck -> timeout" {
     c.ra8_fake_mmap_reset();
     c.ra8_fake_mmio_reset();
 
-    const reg_ptr = c.ra8_ulpt(k_ra8_ulpt_test_ch_0);
+    const reg_ptr = soc.ulpt.ra8_ulpt(k_ra8_ulpt_test_ch_0);
     try std.testing.expect(reg_ptr != null);
-    const reg: *volatile c.r_ulpt_regs_t = @ptrCast(reg_ptr);
+    const reg: *volatile soc.ulpt.r_ulpt_regs_t = @ptrCast(reg_ptr);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&reg.ULPTCR));
     try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.ra8_ulpt_stop(k_ra8_ulpt_test_ch_0));

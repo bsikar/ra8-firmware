@@ -7,6 +7,7 @@ const std = @import("std");
 const c = @import("c");
 const board = @import("ra8_board_ek_ra8d2");
 const ra8_core = @import("ra8_core");
+const soc = @import("soc_ra8");
 
 const k_test_period: u32 = 999;
 const k_test_ch1_bit: u32 = 0x00000002;
@@ -23,7 +24,7 @@ fn resetState() void {
 
 fn pfsD6() u32 {
     const pin: c.ra8_port_pin_t = @intCast(c.k_ra8_board_arduino_d6);
-    return c.ra8_pfs_pmn(c.RA8_PIN_PORT(pin), c.RA8_PIN_PIN(pin)).*;
+    return soc.pfs.ra8_pfs_pmn(c.RA8_PIN_PORT(pin), c.RA8_PIN_PIN(pin)).?.*;
 }
 
 test "lookups: PWM 1,2,8; timers 0,3,4,5,6,7,9; past the end not found" {
@@ -77,9 +78,9 @@ test "board timer 1 starts GPT3, and only GPT3" {
     const tmr = @as([*c]const c.fw_timer_t, @ptrCast(board.gpt_profile.timer()));
     const t1: c.fw_timer_ch_t = .{ .index = 1 };
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_timer_open(tmr, t1, c.k_fw_timer_mode_free_run, k_test_period));
-    try std.testing.expectEqual(k_test_period, c.ra8_gpt(k_test_ch3).*.GTPR);
+    try std.testing.expectEqual(k_test_period, soc.gpt.ra8_gpt(k_test_ch3).?.GTPR);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_timer_start(tmr, t1));
-    try std.testing.expectEqual(k_test_ch3_bit, c.ra8_gpt(k_test_ch3).*.GTSTR);
+    try std.testing.expectEqual(k_test_ch3_bit, soc.gpt.ra8_gpt(k_test_ch3).?.GTSTR);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_timer_close(tmr, t1));
     try std.testing.expectEqual(
         c.k_ra8_err_not_found,
@@ -100,9 +101,9 @@ test "board PWM 0 routes D6 to GPT1, claims it, releases on close" {
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_pwm_open(pwm, p0, k_test_period, c.k_fw_pwm_pol_active_high));
     try std.testing.expectEqual(k_test_pfs_gpt, pfsD6() & k_test_pfs_mask);
     try std.testing.expect(ra8_core.pin_validator.isClaimed(d6));
-    try std.testing.expectEqual(k_test_period, c.ra8_gpt(k_test_ch1).*.GTPR);
+    try std.testing.expectEqual(k_test_period, soc.gpt.ra8_gpt(k_test_ch1).?.GTPR);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_pwm_start(pwm, p0));
-    try std.testing.expectEqual(k_test_ch1_bit, c.ra8_gpt(k_test_ch1).*.GTSTR);
+    try std.testing.expectEqual(k_test_ch1_bit, soc.gpt.ra8_gpt(k_test_ch1).?.GTSTR);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_pwm_close(pwm, p0));
     try std.testing.expect(!ra8_core.pin_validator.isClaimed(d6));
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_pwm_open(pwm, p0, k_test_period, c.k_fw_pwm_pol_active_high));

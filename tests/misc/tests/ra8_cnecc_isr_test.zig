@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const soc = @import("soc_ra8");
 
 const k_ra8_cnecc_test_inst_first: u8 = 0;
 const k_ra8_cnecc_test_inst_last: u8 = 1;
@@ -57,13 +58,13 @@ test "cnecc clear_status writes clear mask" {
     const cfg = makeDefaultCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_cnecc_init(&cfg));
 
-    const reg = c.ra8_cnecc(k_ra8_cnecc_test_inst_first);
+    const reg = soc.cnecc.ra8_cnecc(k_ra8_cnecc_test_inst_first);
     try std.testing.expect(reg != null);
-    reg.*.EC710CTL = c.k_ra8_cnecc_mask_ecer2f | c.k_ra8_cnecc_mask_ecdedf0;
-    reg.*.EC710EAD0 = k_ra8_cnecc_test_addr_a;
+    reg.?.EC710CTL = soc.cnecc.k_ra8_cnecc_mask_ecer2f | soc.cnecc.k_ra8_cnecc_mask_ecdedf0;
+    reg.?.EC710EAD0 = k_ra8_cnecc_test_addr_a;
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_cnecc_clear_status(k_ra8_cnecc_test_inst_first));
-    try std.testing.expectEqual(c.k_ra8_cnecc_mask_clear_all, reg.*.EC710CTL);
+    try std.testing.expectEqual(soc.cnecc.k_ra8_cnecc_mask_clear_all, reg.?.EC710CTL);
 }
 
 test "cnecc clear_status bad instance" {
@@ -125,11 +126,11 @@ test "cnecc inject_fault writes HUM 42.3.2 sequence" {
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_cnecc_inject_fault(k_ra8_cnecc_test_inst_huge, &req));
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_cnecc_inject_fault(k_ra8_cnecc_test_inst_first, &req));
-    const reg = c.ra8_cnecc(k_ra8_cnecc_test_inst_first);
-    try std.testing.expectEqual(c.k_ra8_cnecc_mask_test_subst, reg.*.EC710TMC);
-    try std.testing.expectEqual(k_ra8_cnecc_test_subst_a, reg.*.EC710TED);
+    const reg = soc.cnecc.ra8_cnecc(k_ra8_cnecc_test_inst_first);
+    try std.testing.expectEqual(soc.cnecc.k_ra8_cnecc_mask_test_subst, reg.?.EC710TMC);
+    try std.testing.expectEqual(k_ra8_cnecc_test_subst_a, reg.?.EC710TED);
 
-    const other = c.ra8_cnecc(k_ra8_cnecc_test_inst_last);
+    const other = soc.cnecc.ra8_cnecc(k_ra8_cnecc_test_inst_last).?;
     try std.testing.expectEqual(@as(u32, 0), other.*.EC710TED);
 
     const req2: c.ra8_cnecc_inject_t = .{
@@ -137,7 +138,7 @@ test "cnecc inject_fault writes HUM 42.3.2 sequence" {
         .one_bit_flip = false,
     };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_cnecc_inject_fault(k_ra8_cnecc_test_inst_last, &req2));
-    try std.testing.expectEqual(c.k_ra8_cnecc_mask_test_subst, other.*.EC710TMC);
+    try std.testing.expectEqual(soc.cnecc.k_ra8_cnecc_mask_test_subst, other.*.EC710TMC);
     try std.testing.expectEqual(k_ra8_cnecc_test_subst_b, other.*.EC710TED);
 }
 
@@ -160,8 +161,8 @@ test "cnecc test_mode_disable + test_mode_active" {
     try std.testing.expect(active);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_cnecc_test_mode_disable(k_ra8_cnecc_test_inst_first));
-    const reg = c.ra8_cnecc(k_ra8_cnecc_test_inst_first);
-    try std.testing.expectEqual(c.k_ra8_cnecc_mask_test_disable, reg.*.EC710TMC);
+    const reg = soc.cnecc.ra8_cnecc(k_ra8_cnecc_test_inst_first);
+    try std.testing.expectEqual(soc.cnecc.k_ra8_cnecc_mask_test_disable, reg.?.EC710TMC);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_cnecc_test_mode_active(k_ra8_cnecc_test_inst_first, &active));
     try std.testing.expect(!active);
 }
@@ -180,14 +181,14 @@ test "cnecc attach_isr routes CAN0/CAN1 MRAM_ERI" {
 
     var s0: u16 = c.k_ra8_isr_slot_none;
     var s1: u16 = c.k_ra8_isr_slot_none;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_isr_lookup_slot(c.k_ra8_elc_event_can0_mram_eri, &s0));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_isr_lookup_slot(c.k_ra8_elc_event_can1_mram_eri, &s1));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_isr_lookup_slot(soc.elc.k_ra8_elc_event_can0_mram_eri, &s0));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_isr_lookup_slot(soc.elc.k_ra8_elc_event_can1_mram_eri, &s1));
     try std.testing.expect(s0 != c.k_ra8_isr_slot_none);
     try std.testing.expect(s1 != c.k_ra8_isr_slot_none);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_cnecc_detach_isr());
     var s0_after: u16 = c.k_ra8_isr_slot_none;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_isr_lookup_slot(c.k_ra8_elc_event_can0_mram_eri, &s0_after));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_isr_lookup_slot(soc.elc.k_ra8_elc_event_can0_mram_eri, &s0_after));
     try std.testing.expectEqual(c.k_ra8_isr_slot_none, s0_after);
 }
 
@@ -198,24 +199,24 @@ test "cnecc isr_handler dispatches faults and clears flags" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_cnecc_attach_handler(stubCneccCb, null));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_cnecc_attach_isr(k_ra8_cnecc_test_prio));
 
-    const reg = c.ra8_cnecc(k_ra8_cnecc_test_inst_last);
-    reg.*.EC710CTL = c.k_ra8_cnecc_mask_ecer2f | c.k_ra8_cnecc_mask_ecdedf0 |
-        c.k_ra8_cnecc_mask_ecovff | c.k_ra8_cnecc_mask_ecervf;
-    reg.*.EC710EAD0 = k_ra8_cnecc_test_addr_b;
+    const reg = soc.cnecc.ra8_cnecc(k_ra8_cnecc_test_inst_last);
+    reg.?.EC710CTL = soc.cnecc.k_ra8_cnecc_mask_ecer2f | soc.cnecc.k_ra8_cnecc_mask_ecdedf0 |
+        soc.cnecc.k_ra8_cnecc_mask_ecovff | soc.cnecc.k_ra8_cnecc_mask_ecervf;
+    reg.?.EC710EAD0 = k_ra8_cnecc_test_addr_b;
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_irq_fire(c.k_ra8_elc_event_can1_mram_eri));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_irq_fire(soc.elc.k_ra8_elc_event_can1_mram_eri));
 
     try std.testing.expectEqual(@as(u32, 1), s_cb_count);
     try std.testing.expectEqual(k_ra8_cnecc_test_inst_last, s_cb_last_instance);
     try std.testing.expect(s_cb_last_is_2bit);
     try std.testing.expectEqual(k_ra8_cnecc_test_addr_b, s_cb_last_addr);
-    try std.testing.expectEqual(c.k_ra8_cnecc_mask_clear_all, reg.*.EC710CTL);
+    try std.testing.expectEqual(soc.cnecc.k_ra8_cnecc_mask_clear_all, reg.?.EC710CTL);
 
-    const reg0 = c.ra8_cnecc(k_ra8_cnecc_test_inst_first);
-    reg0.*.EC710CTL = c.k_ra8_cnecc_mask_ecer1f | c.k_ra8_cnecc_mask_ecsedf0 |
-        c.k_ra8_cnecc_mask_ecervf;
+    const reg0 = soc.cnecc.ra8_cnecc(k_ra8_cnecc_test_inst_first).?;
+    reg0.*.EC710CTL = soc.cnecc.k_ra8_cnecc_mask_ecer1f | soc.cnecc.k_ra8_cnecc_mask_ecsedf0 |
+        soc.cnecc.k_ra8_cnecc_mask_ecervf;
     reg0.*.EC710EAD0 = k_ra8_cnecc_test_addr_a;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_irq_fire(c.k_ra8_elc_event_can0_mram_eri));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_irq_fire(soc.elc.k_ra8_elc_event_can0_mram_eri));
     try std.testing.expectEqual(@as(u32, 2), s_cb_count);
     try std.testing.expectEqual(k_ra8_cnecc_test_inst_first, s_cb_last_instance);
     try std.testing.expect(!s_cb_last_is_2bit);
@@ -235,14 +236,14 @@ test "cnecc enter_standby clears, exit_standby restores" {
     const cfg = makeDefaultCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_cnecc_init(&cfg));
 
-    const reg0 = c.ra8_cnecc(k_ra8_cnecc_test_inst_first);
-    reg0.*.EC710CTL = reg0.*.EC710CTL | c.k_ra8_cnecc_mask_ecer1f;
+    const reg0 = soc.cnecc.ra8_cnecc(k_ra8_cnecc_test_inst_first).?;
+    reg0.*.EC710CTL = reg0.*.EC710CTL | soc.cnecc.k_ra8_cnecc_mask_ecer1f;
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_cnecc_enter_standby());
-    try std.testing.expectEqual(@as(u32, 0), reg0.*.EC710CTL & c.k_ra8_cnecc_mask_ecervf);
+    try std.testing.expectEqual(@as(u32, 0), reg0.*.EC710CTL & soc.cnecc.k_ra8_cnecc_mask_ecervf);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_cnecc_exit_standby());
-    try std.testing.expect((reg0.*.EC710CTL & c.k_ra8_cnecc_mask_ecervf) != 0);
+    try std.testing.expect((reg0.*.EC710CTL & soc.cnecc.k_ra8_cnecc_mask_ecervf) != 0);
 }
 
 test "cnecc exit_standby without init" {
@@ -259,10 +260,10 @@ test "cnecc deinit clears judgment" {
 
     var i: u8 = k_ra8_cnecc_test_inst_first;
     while (i <= k_ra8_cnecc_test_inst_last) : (i += 1) {
-        const reg = c.ra8_cnecc(i);
+        const reg = soc.cnecc.ra8_cnecc(i);
         try std.testing.expect(reg != null);
-        try std.testing.expectEqual(@as(u32, 0), reg.*.EC710CTL & c.k_ra8_cnecc_mask_ecervf);
-        try std.testing.expectEqual(c.k_ra8_cnecc_mask_test_disable, reg.*.EC710TMC);
+        try std.testing.expectEqual(@as(u32, 0), reg.?.EC710CTL & soc.cnecc.k_ra8_cnecc_mask_ecervf);
+        try std.testing.expectEqual(soc.cnecc.k_ra8_cnecc_mask_test_disable, reg.?.EC710TMC);
     }
 }
 
@@ -271,9 +272,9 @@ test "cnecc open arms both instances with defaults" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_cnecc_open());
     var i: u8 = k_ra8_cnecc_test_inst_first;
     while (i <= k_ra8_cnecc_test_inst_last) : (i += 1) {
-        const reg = c.ra8_cnecc(i);
+        const reg = soc.cnecc.ra8_cnecc(i);
         try std.testing.expect(reg != null);
-        try std.testing.expect((reg.*.EC710CTL & c.k_ra8_cnecc_mask_ecervf) != 0);
+        try std.testing.expect((reg.?.EC710CTL & soc.cnecc.k_ra8_cnecc_mask_ecervf) != 0);
     }
 }
 

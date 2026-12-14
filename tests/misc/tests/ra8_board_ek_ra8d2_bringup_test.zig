@@ -10,6 +10,7 @@
 const std = @import("std");
 const c = @import("c");
 const ra8_core = @import("ra8_core");
+const soc = @import("soc_ra8");
 
 const k_bringup_oscsf_all_ready: u8 = 0xFF;
 const k_bringup_console_baud: u32 = 115200;
@@ -22,7 +23,7 @@ fn resetState() void {
 }
 
 fn oscsfPreseed() void {
-    c.ra8_sys_oscsf().* = k_bringup_oscsf_all_ready;
+    soc.system.ra8_sys_oscsf().* = k_bringup_oscsf_all_ready;
 }
 
 test "bringup: null cfg rejected" {
@@ -47,7 +48,7 @@ test "bringup: unknown leds_mask bit rejected" {
 
 test "bringup: clock failure propagated, out untouched" {
     resetState();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(c.ra8_sys_oscsf()));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(soc.system.ra8_sys_oscsf()));
     const cfg = std.mem.zeroes(c.ra8_board_bringup_cfg_t);
     var out: c.ra8_board_bringup_out_t = .{
         .cpuclk0_hz = k_bringup_poison_hz,

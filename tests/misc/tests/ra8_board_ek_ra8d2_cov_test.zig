@@ -7,6 +7,7 @@ const std = @import("std");
 const c = @import("c");
 const board = @import("ra8_board_ek_ra8d2");
 const ra8_core = @import("ra8_core");
+const soc = @import("soc_ra8");
 
 const k_pdm_pfs_routed: u32 = 0x1B010000;
 const k_pdm_rate_hz: u32 = 16000;
@@ -108,18 +109,18 @@ test "pdm_mic_route routes P812/P502 and reports conflicts" {
 
     resetState();
     try std.testing.expectEqual(c.k_ra8_ok, board.pdm.micRoute());
-    try std.testing.expectEqual(k_pdm_pfs_routed, c.ra8_pfs_pmn(c.k_ra8_port_8, c.k_ra8_pin_12).*);
-    try std.testing.expectEqual(k_pdm_pfs_routed, c.ra8_pfs_pmn(c.k_ra8_port_5, c.k_ra8_pin_2).*);
+    try std.testing.expectEqual(k_pdm_pfs_routed, soc.pfs.ra8_pfs_pmn(c.k_ra8_port_8, c.k_ra8_pin_12).?.*);
+    try std.testing.expectEqual(k_pdm_pfs_routed, soc.pfs.ra8_pfs_pmn(c.k_ra8_port_5, c.k_ra8_pin_2).?.*);
 
     resetState();
     try std.testing.expectEqual(c.k_ra8_ok, ra8_core.pin_validator.claim(pdm_pin_clk, "test.pdm.clk"));
     try std.testing.expectEqual(c.k_ra8_err_gpio_conflict, board.pdm.micRoute());
-    try std.testing.expectEqual(@as(u32, 0), c.ra8_pfs_pmn(c.k_ra8_port_5, c.k_ra8_pin_2).*);
+    try std.testing.expectEqual(@as(u32, 0), soc.pfs.ra8_pfs_pmn(c.k_ra8_port_5, c.k_ra8_pin_2).?.*);
 
     resetState();
     try std.testing.expectEqual(c.k_ra8_ok, ra8_core.pin_validator.claim(pdm_pin_dat, "test.pdm.dat"));
     try std.testing.expectEqual(c.k_ra8_err_gpio_conflict, board.pdm.micRoute());
-    try std.testing.expectEqual(k_pdm_pfs_routed, c.ra8_pfs_pmn(c.k_ra8_port_8, c.k_ra8_pin_12).*);
+    try std.testing.expectEqual(k_pdm_pfs_routed, soc.pfs.ra8_pfs_pmn(c.k_ra8_port_8, c.k_ra8_pin_12).?.*);
 }
 
 test "pdm_mic_get_config returns per-microphone edge policy" {
@@ -140,14 +141,14 @@ test "pdm_mic_get_config returns per-microphone edge policy" {
     try std.testing.expectEqual(k_pdm_comp_tap, cfg.pdm.comp_h[k_pdm_comp_last]);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_pdm_init());
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_pdm_configure(cfg.channel, @ptrCast(&cfg.pdm)));
-    try std.testing.expectEqual(k_pdm_mic1_dsr, c.ra8_pdm_ch(c.k_ra8_pdm_ch2).*.PDMDSR);
+    try std.testing.expectEqual(k_pdm_mic1_dsr, soc.pdm.ra8_pdm_ch(c.k_ra8_pdm_ch2).*.PDMDSR);
 
     try std.testing.expectEqual(c.k_ra8_ok, board.pdm.micGetConfig(board.pdm.mic2, &cfg));
     try std.testing.expectEqual(@as(u8, 1), cfg.pdm.edge);
     try std.testing.expectEqual(k_pdm_sinc_dec, cfg.pdm.sinc_dec);
     try std.testing.expectEqual(k_pdm_comp_tap, cfg.pdm.comp_h[k_pdm_comp_last]);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_pdm_configure(cfg.channel, @ptrCast(&cfg.pdm)));
-    try std.testing.expectEqual(k_pdm_mic2_dsr, c.ra8_pdm_ch(c.k_ra8_pdm_ch2).*.PDMDSR);
+    try std.testing.expectEqual(k_pdm_mic2_dsr, soc.pdm.ra8_pdm_ch(c.k_ra8_pdm_ch2).*.PDMDSR);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_pdm_deinit());
 }
 

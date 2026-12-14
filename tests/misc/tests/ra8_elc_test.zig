@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const soc = @import("soc_ra8");
 
 const k_elc_probe_elsr: u16 = 0x123;
 const k_ra8_elc_test_slot_first: u8 = 0;
@@ -20,44 +21,44 @@ fn prep() void {
 }
 
 fn testElcr() *volatile u8 {
-    return @ptrFromInt(c.k_ra8_elc_base_addr + c.k_ra8_elc_off_elcr);
+    return @ptrFromInt(soc.elc.k_ra8_elc_base_addr + soc.elc.k_ra8_elc_off_elcr);
 }
 
 fn testElsr(index: u8) *volatile u16 {
     return @ptrFromInt(
-        c.k_ra8_elc_base_addr + c.k_ra8_elc_off_elsr0 +
-            (@as(usize, index) * @as(usize, c.k_ra8_elc_elsr_stride)),
+        soc.elc.k_ra8_elc_base_addr + soc.elc.k_ra8_elc_off_elsr0 +
+            (@as(usize, index) * @as(usize, soc.elc.k_ra8_elc_elsr_stride)),
     );
 }
 
 fn testElsegr(group: u8) *volatile u8 {
     return @ptrFromInt(
-        c.k_ra8_elc_base_addr + c.k_ra8_elc_off_elsegr0 +
-            (@as(usize, group) * @as(usize, c.k_ra8_elc_elsegr_stride)),
+        soc.elc.k_ra8_elc_base_addr + soc.elc.k_ra8_elc_off_elsegr0 +
+            (@as(usize, group) * @as(usize, soc.elc.k_ra8_elc_elsegr_stride)),
     );
 }
 
 test "elc link first slot" {
     prep();
-    const err = c.ra8_elc_link(k_ra8_elc_test_slot_first, c.k_ra8_elc_event_icu_irq0);
+    const err = c.ra8_elc_link(k_ra8_elc_test_slot_first, soc.elc.k_ra8_elc_event_icu_irq0);
     try std.testing.expectEqual(c.k_ra8_ok, err);
-    try std.testing.expectEqual(@as(u16, c.k_ra8_elc_event_icu_irq0), testElsr(k_ra8_elc_test_slot_first).*);
+    try std.testing.expectEqual(@as(u16, soc.elc.k_ra8_elc_event_icu_irq0), testElsr(k_ra8_elc_test_slot_first).*);
 }
 
 test "elc link mid slot" {
     prep();
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_elc_link(k_ra8_elc_test_slot_mid, c.k_ra8_elc_event_icu_irq1),
+        c.ra8_elc_link(k_ra8_elc_test_slot_mid, soc.elc.k_ra8_elc_event_icu_irq1),
     );
-    try std.testing.expectEqual(@as(u16, c.k_ra8_elc_event_icu_irq1), testElsr(k_ra8_elc_test_slot_mid).*);
+    try std.testing.expectEqual(@as(u16, soc.elc.k_ra8_elc_event_icu_irq1), testElsr(k_ra8_elc_test_slot_mid).*);
 }
 
 test "elc link last valid slot" {
     prep();
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_elc_link(k_ra8_elc_test_slot_last, c.k_ra8_elc_event_icu_irq15),
+        c.ra8_elc_link(k_ra8_elc_test_slot_last, soc.elc.k_ra8_elc_event_icu_irq15),
     );
 }
 
@@ -65,7 +66,7 @@ test "elc link bad slot" {
     prep();
     try std.testing.expectEqual(
         c.k_ra8_err_out_of_range,
-        c.ra8_elc_link(k_ra8_elc_test_slot_bad, c.k_ra8_elc_event_none),
+        c.ra8_elc_link(k_ra8_elc_test_slot_bad, soc.elc.k_ra8_elc_event_none),
     );
 }
 
@@ -73,7 +74,7 @@ test "elc link huge slot" {
     prep();
     try std.testing.expectEqual(
         c.k_ra8_err_out_of_range,
-        c.ra8_elc_link(k_ra8_elc_test_slot_huge, c.k_ra8_elc_event_none),
+        c.ra8_elc_link(k_ra8_elc_test_slot_huge, soc.elc.k_ra8_elc_event_none),
     );
 }
 
@@ -82,7 +83,7 @@ test "ra8_elc_init: ELSR cleared + ELCON set" {
     testElsr(0).* = k_elc_probe_elsr;
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_elc_init());
-    try std.testing.expectEqual(@as(u8, 1 << c.k_ra8_elcr_bit_elcon), testElcr().*);
+    try std.testing.expectEqual(@as(u8, 1 << soc.elc.k_ra8_elcr_bit_elcon), testElcr().*);
     try std.testing.expectEqual(@as(u16, 0), testElsr(0).*);
 
     var enabled: bool = false;
@@ -105,7 +106,7 @@ test "ra8_elc_unlink: slot zeroed" {
     prep();
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_elc_link(k_ra8_elc_test_slot_mid, c.k_ra8_elc_event_icu_irq1),
+        c.ra8_elc_link(k_ra8_elc_test_slot_mid, soc.elc.k_ra8_elc_event_icu_irq1),
     );
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_elc_unlink(k_ra8_elc_test_slot_mid));
     try std.testing.expectEqual(@as(u16, 0), testElsr(k_ra8_elc_test_slot_mid).*);
@@ -116,10 +117,10 @@ test "ra8_elc_unlink: slot zeroed" {
 test "ra8_elc_software_trigger: 3-step sequence latches 0x41" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_elc_software_trigger(0));
-    try std.testing.expectEqual(@as(u8, c.k_ra8_elc_elsegr_step_trigger), testElsegr(0).*);
+    try std.testing.expectEqual(@as(u8, soc.elc.k_ra8_elc_elsegr_step_trigger), testElsegr(0).*);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_elc_software_trigger(3));
-    try std.testing.expectEqual(@as(u8, c.k_ra8_elc_elsegr_step_trigger), testElsegr(3).*);
+    try std.testing.expectEqual(@as(u8, soc.elc.k_ra8_elc_elsegr_step_trigger), testElsegr(3).*);
 
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_elc_software_trigger(k_ra8_elc_test_seg_bad));
 }

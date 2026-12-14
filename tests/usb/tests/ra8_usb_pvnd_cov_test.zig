@@ -6,6 +6,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const soc = @import("soc_ra8");
 
 const k_t_got_unset: u16 = 0xBEEF;
 const k_test_pipe1_brdy_bit: u16 = 0x0002;
@@ -61,9 +62,9 @@ test "ra8_usb_pvnd_recv drains a staged bank and reports the byte count" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_pvnd_init(c.k_ra8_usb_speed_fs));
 
-    const reg = c.ra8_usb_fs();
+    const reg = soc.usb.ra8_usb_fs();
     reg.*.BRDYSTS = k_test_pipe1_brdy_bit;
-    reg.*.CFIFOCTR = @as(u16, @intCast(c.k_ra8_fifoctr_frdy)) | k_test_recv_avail;
+    reg.*.CFIFOCTR = @as(u16, @intCast(soc.usb.k_ra8_fifoctr_frdy)) | k_test_recv_avail;
 
     var buf: [k_test_recv_capacity]u8 = @splat(0);
     var got: u16 = 0;
@@ -93,7 +94,7 @@ test "ra8_usb_pvnd_init maps a device-init failure to hw_init_failed" {
 
     var i: u16 = 0;
     while (i < k_test_mstp_saturate) : (i += 1) {
-        _ = c.ra8_mstp_enable(c.k_ra8_mstp_usbfs);
+        _ = c.ra8_mstp_enable(soc.mstp.k_ra8_mstp_usbfs);
     }
 
     try std.testing.expectEqual(c.k_ra8_err_hw_init_failed, c.ra8_usb_pvnd_init(c.k_ra8_usb_speed_fs));

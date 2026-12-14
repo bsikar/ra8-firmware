@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const soc = @import("soc_ra8");
 
 const k_dtc_regs_bytes: usize = 0x30;
 
@@ -16,10 +17,10 @@ const k_ra8_dtc_test_vector_addr: usize = 0x22000400;
 const k_ra8_dtc_test_vector_addr2: usize = 0x22000800;
 
 comptime {
-    if (@sizeOf(c.r_dtc_regs_t) != k_dtc_regs_bytes) {
+    if (@sizeOf(soc.dtc.r_dtc_regs_t) != k_dtc_regs_bytes) {
         @compileError("r_dtc_regs_t must be 48 bytes (FSP R_DTC_Type)");
     }
-    if (@sizeOf(c.r_dtc_xfer_info_t) != 16) {
+    if (@sizeOf(soc.dtc.r_dtc_xfer_info_t) != 16) {
         @compileError("r_dtc_xfer_info_t must be 16 bytes (HUM 18.2)");
     }
 }
@@ -51,8 +52,8 @@ var s_dtc_src_buf: [4]u32 = @splat(0);
 var s_dtc_dst_buf: [4]u32 = @splat(0);
 var s_dtc_vectors: c.ra8_dtc_vector_table_t = std.mem.zeroes(c.ra8_dtc_vector_table_t);
 
-fn dtcRegs() *volatile c.r_dtc_regs_t {
-    return @ptrCast(c.ra8_dtc());
+fn dtcRegs() *volatile soc.dtc.r_dtc_regs_t {
+    return @ptrCast(soc.dtc.ra8_dtc());
 }
 
 fn baseCfg() c.ra8_dtc_xfer_cfg_t {
@@ -98,7 +99,7 @@ test "dtc enable then disable" {
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dtc_enable());
     const reg = dtcRegs();
-    try std.testing.expectEqual(@as(u8, c.k_ra8_dtcst_dtcst_msk), reg.DTCST);
+    try std.testing.expectEqual(@as(u8, soc.dtc.k_ra8_dtcst_dtcst_msk), reg.DTCST);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dtc_disable());
     try std.testing.expectEqual(@as(u8, 0), reg.DTCST);
@@ -124,7 +125,7 @@ test "dtc reconfigure" {
     const reg = dtcRegs();
     try std.testing.expectEqual(@as(u32, k_ra8_dtc_test_vector_addr2), reg.DTCVBR);
     try std.testing.expectEqual(@as(u8, 0), reg.DTCST);
-    try std.testing.expectEqual(@as(u8, c.k_ra8_dtccr_rrs_enable), reg.DTCCR);
+    try std.testing.expectEqual(@as(u8, soc.dtc.k_ra8_dtccr_rrs_enable), reg.DTCCR);
 }
 
 test "dtc status read + clear" {

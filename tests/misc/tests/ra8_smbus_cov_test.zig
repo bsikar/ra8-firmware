@@ -6,6 +6,7 @@
 const std = @import("std");
 const c = @import("c");
 const ra8_io = @import("ra8_io");
+const soc = @import("soc_ra8");
 
 const k_t_byte_unset: u8 = 0xFF;
 const k_t_block_cap: usize = 256;
@@ -14,8 +15,8 @@ const k_cov_cmd: u8 = 0x10;
 
 var s_bus: c.ra8_io_i2c_bus_t = std.mem.zeroes(c.ra8_io_i2c_bus_t);
 
-fn i3cRegs(ch: u8) *volatile c.r_i3c_i2c_regs_t {
-    return @ptrCast(c.i3c_i2c_regs(ch));
+fn i3cRegs(ch: u8) *volatile soc.i3c_i2c.r_i3c_i2c_regs_t {
+    return @ptrCast(soc.i3c_i2c.i3c_i2c_regs(ch).?);
 }
 
 fn bindBus(out: *c.ra8_i2c_bus_ops_t) !void {
@@ -48,8 +49,8 @@ fn prepPec(pec_enabled: bool) !void {
 
 fn primeIicB() void {
     const reg = i3cRegs(0);
-    reg.NTST = @as(u32, c.k_ra8_i3c_i2c_msk_ntst_tdbef0) | @as(u32, c.k_ra8_i3c_i2c_msk_ntst_rdbff0);
-    reg.BCST = @as(u32, c.k_ra8_i3c_i2c_msk_bcst_bfref);
+    reg.NTST = @as(u32, soc.i3c_i2c.k_ra8_i3c_i2c_msk_ntst_tdbef0) | @as(u32, soc.i3c_i2c.k_ra8_i3c_i2c_msk_ntst_rdbff0);
+    reg.BCST = @as(u32, soc.i3c_i2c.k_ra8_i3c_i2c_msk_bcst_bfref);
 }
 
 fn resetToUninit() void {

@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const soc = @import("soc_ra8");
 
 const k_ra8_cnecc_cov_inst_first: u8 = 0;
 const k_ra8_cnecc_cov_inst_last: u8 = 1;
@@ -53,12 +54,12 @@ test "cnecc open brings up both instances with defaults" {
 
     var i: u8 = k_ra8_cnecc_cov_inst_first;
     while (i <= k_ra8_cnecc_cov_inst_last) : (i += 1) {
-        const reg = c.ra8_cnecc(i);
+        const reg = soc.cnecc.ra8_cnecc(i);
         try std.testing.expect(reg != null);
-        try std.testing.expect((reg.*.EC710CTL & c.k_ra8_cnecc_mask_ecervf) != 0);
-        try std.testing.expect((reg.*.EC710CTL & c.k_ra8_cnecc_mask_ec1edic) != 0);
-        try std.testing.expect((reg.*.EC710CTL & c.k_ra8_cnecc_mask_ec2edic) != 0);
-        try std.testing.expectEqual(@as(u32, 0), reg.*.EC710CTL & c.k_ra8_cnecc_mask_ec1ecp);
+        try std.testing.expect((reg.?.EC710CTL & soc.cnecc.k_ra8_cnecc_mask_ecervf) != 0);
+        try std.testing.expect((reg.?.EC710CTL & soc.cnecc.k_ra8_cnecc_mask_ec1edic) != 0);
+        try std.testing.expect((reg.?.EC710CTL & soc.cnecc.k_ra8_cnecc_mask_ec2edic) != 0);
+        try std.testing.expectEqual(@as(u32, 0), reg.?.EC710CTL & soc.cnecc.k_ra8_cnecc_mask_ec1ecp);
     }
 }
 
@@ -140,18 +141,18 @@ test "cnecc attach_isr rolls back CAN0 when CAN1 registration fails" {
 
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_isr_register(c.k_ra8_elc_event_can1_mram_eri, covDummyIsr, null, k_ra8_cnecc_cov_prio, null),
+        c.ra8_isr_register(soc.elc.k_ra8_elc_event_can1_mram_eri, covDummyIsr, null, k_ra8_cnecc_cov_prio, null),
     );
 
     try std.testing.expectEqual(c.k_ra8_err_exists, c.ra8_cnecc_attach_isr(k_ra8_cnecc_cov_prio));
 
     var slot_can0: u16 = c.k_ra8_isr_slot_none;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_isr_lookup_slot(c.k_ra8_elc_event_can0_mram_eri, &slot_can0));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_isr_lookup_slot(soc.elc.k_ra8_elc_event_can0_mram_eri, &slot_can0));
     try std.testing.expectEqual(c.k_ra8_isr_slot_none, slot_can0);
 
     var slot_can1: u16 = c.k_ra8_isr_slot_none;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_isr_lookup_slot(c.k_ra8_elc_event_can1_mram_eri, &slot_can1));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_isr_lookup_slot(soc.elc.k_ra8_elc_event_can1_mram_eri, &slot_can1));
     try std.testing.expect(slot_can1 != c.k_ra8_isr_slot_none);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_isr_unregister(c.k_ra8_elc_event_can1_mram_eri));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_isr_unregister(soc.elc.k_ra8_elc_event_can1_mram_eri));
 }

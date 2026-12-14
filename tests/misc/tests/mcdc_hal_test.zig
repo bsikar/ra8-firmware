@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const soc = @import("soc_ra8");
 
 const k_gfx_dim: i32 = 64;
 const k_gfx_src_dim: i32 = 8;
@@ -91,9 +92,9 @@ const s_i2c_cfg: c.ra8_i2c_cfg_t = .{
 const s_i2c_payload = [_]u8{0xA5};
 
 fn internalI2cPrimeAll(channel: u8) void {
-    const reg: *volatile c.r_i2c_regs_t = @ptrCast(c.ra8_i2c_regs(channel));
+    const reg: *volatile soc.i2c.r_i2c_regs_t = @ptrCast(soc.i2c.ra8_i2c_regs(channel).?);
     reg.ICSR2 = @intCast(
-        c.k_ra8_i2c_msk_icsr2_tdre | c.k_ra8_i2c_msk_icsr2_tend | c.k_ra8_i2c_msk_icsr2_rdrf,
+        soc.i2c.k_ra8_i2c_msk_icsr2_tdre | soc.i2c.k_ra8_i2c_msk_icsr2_tend | soc.i2c.k_ra8_i2c_msk_icsr2_rdrf,
     );
 }
 
@@ -115,19 +116,19 @@ test "i2c MC/DC: internal_i2c_finish_tx (err!=ok) || send_stop" {
         c.k_ra8_ok,
         c.ra8_i2c_write(k_i2c_ch, k_i2c_periph, &s_i2c_payload, s_i2c_payload.len, true),
     );
-    const reg2: *const volatile c.r_i2c_regs_t = @ptrCast(c.ra8_i2c_regs(k_i2c_ch));
-    try std.testing.expect((reg2.ICCR2 & @as(u8, @intCast(c.k_ra8_i2c_msk_iccr2_sp))) != 0);
+    const reg2: *const volatile soc.i2c.r_i2c_regs_t = @ptrCast(soc.i2c.ra8_i2c_regs(k_i2c_ch).?);
+    try std.testing.expect((reg2.ICCR2 & @as(u8, @intCast(soc.i2c.k_ra8_i2c_msk_iccr2_sp))) != 0);
 
     c.ra8_fake_mmap_reset();
     _ = c.ra8_mstp_init();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i2c_init(k_i2c_ch, &s_i2c_cfg));
-    const reg3: *volatile c.r_i2c_regs_t = @ptrCast(c.ra8_i2c_regs(k_i2c_ch));
-    reg3.ICSR2 = @intCast(c.k_ra8_i2c_msk_icsr2_tdre);
+    const reg3: *volatile soc.i2c.r_i2c_regs_t = @ptrCast(soc.i2c.ra8_i2c_regs(k_i2c_ch).?);
+    reg3.ICSR2 = @intCast(soc.i2c.k_ra8_i2c_msk_icsr2_tdre);
     try std.testing.expectEqual(
         c.k_ra8_err_hw_timeout,
         c.ra8_i2c_write(k_i2c_ch, k_i2c_periph, &s_i2c_payload, s_i2c_payload.len, false),
     );
-    try std.testing.expect((reg3.ICCR2 & @as(u8, @intCast(c.k_ra8_i2c_msk_iccr2_sp))) != 0);
+    try std.testing.expect((reg3.ICCR2 & @as(u8, @intCast(soc.i2c.k_ra8_i2c_msk_iccr2_sp))) != 0);
 }
 
 const k_tgt_ch: u8 = 0;
@@ -159,37 +160,37 @@ test "i2c-target MC/DC: drain (rdrf) && (count<capacity)" {
 
     internalTgtPrep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i2c_peripheral_init(k_tgt_ch, &cfg));
-    const reg1: *volatile c.r_i2c_regs_t = @ptrCast(c.ra8_i2c_regs(k_tgt_ch));
-    reg1.ICSR2 = @intCast(c.k_ra8_i2c_msk_icsr2_rdrf | c.k_ra8_i2c_msk_icsr2_stop);
+    const reg1: *volatile soc.i2c.r_i2c_regs_t = @ptrCast(soc.i2c.ra8_i2c_regs(k_tgt_ch).?);
+    reg1.ICSR2 = @intCast(soc.i2c.k_ra8_i2c_msk_icsr2_rdrf | soc.i2c.k_ra8_i2c_msk_icsr2_stop);
     reg1.ICDRR = k_tgt_byte;
     got = 0;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.priv_ra8_i2c_internal_target_drain_rx(reg1, &buf, k_tgt_cap_big, &got),
+        c.priv_ra8_i2c_internal_target_drain_rx(@ptrCast(reg1), &buf, k_tgt_cap_big, &got),
     );
     try std.testing.expectEqual(@as(u32, 1), got);
     try std.testing.expectEqual(k_tgt_byte, buf[0]);
 
     internalTgtPrep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i2c_peripheral_init(k_tgt_ch, &cfg));
-    const reg2: *volatile c.r_i2c_regs_t = @ptrCast(c.ra8_i2c_regs(k_tgt_ch));
-    reg2.ICSR2 = @intCast(c.k_ra8_i2c_msk_icsr2_stop);
+    const reg2: *volatile soc.i2c.r_i2c_regs_t = @ptrCast(soc.i2c.ra8_i2c_regs(k_tgt_ch).?);
+    reg2.ICSR2 = @intCast(soc.i2c.k_ra8_i2c_msk_icsr2_stop);
     got = 0;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.priv_ra8_i2c_internal_target_drain_rx(reg2, &buf, k_tgt_cap_big, &got),
+        c.priv_ra8_i2c_internal_target_drain_rx(@ptrCast(reg2), &buf, k_tgt_cap_big, &got),
     );
     try std.testing.expectEqual(@as(u32, 0), got);
 
     internalTgtPrep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i2c_peripheral_init(k_tgt_ch, &cfg));
-    const reg3: *volatile c.r_i2c_regs_t = @ptrCast(c.ra8_i2c_regs(k_tgt_ch));
-    reg3.ICSR2 = @intCast(c.k_ra8_i2c_msk_icsr2_rdrf);
+    const reg3: *volatile soc.i2c.r_i2c_regs_t = @ptrCast(soc.i2c.ra8_i2c_regs(k_tgt_ch).?);
+    reg3.ICSR2 = @intCast(soc.i2c.k_ra8_i2c_msk_icsr2_rdrf);
     reg3.ICDRR = k_tgt_byte;
     got = 0;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.priv_ra8_i2c_internal_target_drain_rx(reg3, &buf, k_tgt_cap, &got),
+        c.priv_ra8_i2c_internal_target_drain_rx(@ptrCast(reg3), &buf, k_tgt_cap, &got),
     );
     try std.testing.expectEqual(k_tgt_cap, got);
 }

@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const soc = @import("soc_ra8");
 
 const k_mecc_t_bank: u8 = 1;
 const k_mecc_t_probe: u32 = 0x100;
@@ -26,8 +27,8 @@ test "mem_ecc: 1-bit injection decodes as correctable" {
     const cfg = meccTestCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sram_init(&cfg));
 
-    const regs: *volatile c.r_sram_regs_t = @ptrCast(c.ra8_sram_regs());
-    regs.SRAMESR = @intCast(c.k_ra8_sram_err_bank1_1bit);
+    const regs: *volatile soc.sram.r_sram_regs_t = @ptrCast(soc.sram.ra8_sram_regs());
+    regs.SRAMESR = @intCast(soc.sram.k_ra8_sram_err_bank1_1bit);
 
     var caught: bool = false;
     try std.testing.expectEqual(
@@ -49,8 +50,8 @@ test "mem_ecc: 2-bit injection decodes as uncorrectable" {
     const cfg = meccTestCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sram_init(&cfg));
 
-    const regs: *volatile c.r_sram_regs_t = @ptrCast(c.ra8_sram_regs());
-    regs.SRAMESR = @intCast(c.k_ra8_sram_err_bank1_2bit);
+    const regs: *volatile soc.sram.r_sram_regs_t = @ptrCast(soc.sram.ra8_sram_regs());
+    regs.SRAMESR = @intCast(soc.sram.k_ra8_sram_err_bank1_2bit);
 
     var caught: bool = false;
     try std.testing.expectEqual(

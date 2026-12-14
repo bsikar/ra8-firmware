@@ -11,6 +11,7 @@ const std = @import("std");
 const c = @import("c");
 const board = @import("ra8_board_ek_ra8d2");
 const ra8_core = @import("ra8_core");
+const soc = @import("soc_ra8");
 
 const k_cs_oscsf_all_ready: u8 = 0xFF;
 const k_cs_csr_all_set: u32 = 0xFFFFFFFF;
@@ -26,7 +27,7 @@ fn resetState() void {
 }
 
 fn bringConsoleUp() !void {
-    c.ra8_sys_oscsf().* = k_cs_oscsf_all_ready;
+    soc.system.ra8_sys_oscsf().* = k_cs_oscsf_all_ready;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_cgc_init());
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_uart_console_init(k_cs_console_baud));
 }
@@ -51,7 +52,7 @@ test "board_console_stream: bound sink reaches the console channel" {
     try std.testing.expectEqual(c.k_ra8_ok, board.console_stream.open(@ptrCast(&stream)));
     try std.testing.expect(stream.iface != null);
 
-    const console = c.ra8_sci(c.k_ra8_board_uart_console_sci_channel);
+    const console = soc.sci.ra8_sci(c.k_ra8_board_uart_console_sci_channel).?;
     console.*.CSR = k_cs_csr_all_set;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_stream_puts(&stream, s_cs_payload));
     try std.testing.expectEqual(k_cs_payload_last_byte, console.*.TDR & k_cs_tdr_data_mask);

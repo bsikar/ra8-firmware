@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const soc = @import("soc_ra8");
 
 const k_ssie_mcdc_thresh_in: u8 = 0x10;
 const k_ssie_mcdc_thresh_over: u8 = 0x40;
@@ -15,8 +16,8 @@ const k_ssie_mcdc_dir_bad: c.ra8_ssie_dir_t = 5;
 var s_txbuf: [4]u32 = @splat(0);
 var s_rxbuf: [4]u32 = @splat(0);
 
-fn ssieRegs(ch: u8) *volatile c.r_ssie_regs_t {
-    return @ptrCast(c.ra8_ssie(ch));
+fn ssieRegs(ch: u8) *volatile soc.ssie.r_ssie_regs_t {
+    return @ptrCast(soc.ssie.ra8_ssie(ch).?);
 }
 
 fn prep() void {
@@ -50,7 +51,7 @@ test "ssie MC/DC build_ssiofr lrcont && controller" {
     var cfg = makeControllerI2sCfg();
     cfg.lr_continue = true;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ssie_init(c.k_ra8_ssie_test_ch0, &cfg));
-    try std.testing.expect((ssieRegs(c.k_ra8_ssie_test_ch0).SSIOFR & @as(u32, c.k_ra8_ssie_mask_lrcont)) != 0);
+    try std.testing.expect((ssieRegs(c.k_ra8_ssie_test_ch0).SSIOFR & @as(u32, soc.ssie.k_ra8_ssie_mask_lrcont)) != 0);
 
     prep();
     cfg = makeControllerI2sCfg();
@@ -58,7 +59,7 @@ test "ssie MC/DC build_ssiofr lrcont && controller" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ssie_init(c.k_ra8_ssie_test_ch0, &cfg));
     try std.testing.expectEqual(
         @as(u32, 0),
-        ssieRegs(c.k_ra8_ssie_test_ch0).SSIOFR & @as(u32, c.k_ra8_ssie_mask_lrcont),
+        ssieRegs(c.k_ra8_ssie_test_ch0).SSIOFR & @as(u32, soc.ssie.k_ra8_ssie_mask_lrcont),
     );
 
     prep();
@@ -68,7 +69,7 @@ test "ssie MC/DC build_ssiofr lrcont && controller" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ssie_init(c.k_ra8_ssie_test_ch0, &cfg));
     try std.testing.expectEqual(
         @as(u32, 0),
-        ssieRegs(c.k_ra8_ssie_test_ch0).SSIOFR & @as(u32, c.k_ra8_ssie_mask_lrcont),
+        ssieRegs(c.k_ra8_ssie_test_ch0).SSIOFR & @as(u32, soc.ssie.k_ra8_ssie_mask_lrcont),
     );
 }
 
@@ -77,7 +78,7 @@ test "ssie MC/DC build_ssiofr bckastp && controller && !lrcont" {
     var cfg = makeControllerI2sCfg();
     cfg.bck_idle_stop = true;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ssie_init(c.k_ra8_ssie_test_ch0, &cfg));
-    try std.testing.expect((ssieRegs(c.k_ra8_ssie_test_ch0).SSIOFR & @as(u32, c.k_ra8_ssie_mask_bckastp)) != 0);
+    try std.testing.expect((ssieRegs(c.k_ra8_ssie_test_ch0).SSIOFR & @as(u32, soc.ssie.k_ra8_ssie_mask_bckastp)) != 0);
 
     prep();
     cfg = makeControllerI2sCfg();
@@ -85,7 +86,7 @@ test "ssie MC/DC build_ssiofr bckastp && controller && !lrcont" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ssie_init(c.k_ra8_ssie_test_ch0, &cfg));
     try std.testing.expectEqual(
         @as(u32, 0),
-        ssieRegs(c.k_ra8_ssie_test_ch0).SSIOFR & @as(u32, c.k_ra8_ssie_mask_bckastp),
+        ssieRegs(c.k_ra8_ssie_test_ch0).SSIOFR & @as(u32, soc.ssie.k_ra8_ssie_mask_bckastp),
     );
 
     prep();
@@ -95,7 +96,7 @@ test "ssie MC/DC build_ssiofr bckastp && controller && !lrcont" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ssie_init(c.k_ra8_ssie_test_ch0, &cfg));
     try std.testing.expectEqual(
         @as(u32, 0),
-        ssieRegs(c.k_ra8_ssie_test_ch0).SSIOFR & @as(u32, c.k_ra8_ssie_mask_bckastp),
+        ssieRegs(c.k_ra8_ssie_test_ch0).SSIOFR & @as(u32, soc.ssie.k_ra8_ssie_mask_bckastp),
     );
 
     prep();
@@ -105,7 +106,7 @@ test "ssie MC/DC build_ssiofr bckastp && controller && !lrcont" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ssie_init(c.k_ra8_ssie_test_ch0, &cfg));
     try std.testing.expectEqual(
         @as(u32, 0),
-        ssieRegs(c.k_ra8_ssie_test_ch0).SSIOFR & @as(u32, c.k_ra8_ssie_mask_bckastp),
+        ssieRegs(c.k_ra8_ssie_test_ch0).SSIOFR & @as(u32, soc.ssie.k_ra8_ssie_mask_bckastp),
     );
 }
 
@@ -114,7 +115,7 @@ test "ssie MC/DC build_ssifcr aucke && controller" {
     var cfg = makeControllerI2sCfg();
     cfg.enable_aucke = true;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ssie_init(c.k_ra8_ssie_test_ch0, &cfg));
-    try std.testing.expect((ssieRegs(c.k_ra8_ssie_test_ch0).SSIFCR & @as(u32, c.k_ra8_ssie_mask_aucke)) != 0);
+    try std.testing.expect((ssieRegs(c.k_ra8_ssie_test_ch0).SSIFCR & @as(u32, soc.ssie.k_ra8_ssie_mask_aucke)) != 0);
 
     prep();
     cfg = makeControllerI2sCfg();
@@ -122,7 +123,7 @@ test "ssie MC/DC build_ssifcr aucke && controller" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ssie_init(c.k_ra8_ssie_test_ch0, &cfg));
     try std.testing.expectEqual(
         @as(u32, 0),
-        ssieRegs(c.k_ra8_ssie_test_ch0).SSIFCR & @as(u32, c.k_ra8_ssie_mask_aucke),
+        ssieRegs(c.k_ra8_ssie_test_ch0).SSIFCR & @as(u32, soc.ssie.k_ra8_ssie_mask_aucke),
     );
 
     prep();
@@ -132,7 +133,7 @@ test "ssie MC/DC build_ssifcr aucke && controller" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ssie_init(c.k_ra8_ssie_test_ch0, &cfg));
     try std.testing.expectEqual(
         @as(u32, 0),
-        ssieRegs(c.k_ra8_ssie_test_ch0).SSIFCR & @as(u32, c.k_ra8_ssie_mask_aucke),
+        ssieRegs(c.k_ra8_ssie_test_ch0).SSIFCR & @as(u32, soc.ssie.k_ra8_ssie_mask_aucke),
     );
 }
 

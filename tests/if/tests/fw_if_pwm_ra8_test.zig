@@ -6,6 +6,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const soc = @import("soc_ra8");
 
 const k_test_ch: u32 = 7;
 const k_test_ch_other: u32 = 3;
@@ -66,7 +67,7 @@ test "output 10 not found; a full 32-bit period is out of range" {
 test "open active-high: GTPR, pin A on, stop low, duty zero, stopped" {
     c.ra8_fake_mmap_reset();
     const pwm = try pwmBound();
-    const reg = c.ra8_gpt(@intCast(k_test_ch));
+    const reg = soc.gpt.ra8_gpt(@intCast(k_test_ch)).?;
     try openHigh(&pwm, k_test_ch);
     try std.testing.expectEqual(k_test_period, reg.*.GTPR);
     try std.testing.expectEqual(k_test_gtior_high, reg.*.GTIOR & k_test_gtior_a_mask);
@@ -84,7 +85,7 @@ test "open active-low: inverted pattern, stop level high" {
     );
     try std.testing.expectEqual(
         k_test_gtior_low,
-        c.ra8_gpt(@intCast(k_test_ch_other)).*.GTIOR & k_test_gtior_a_mask,
+        soc.gpt.ra8_gpt(@intCast(k_test_ch_other)).?.GTIOR & k_test_gtior_a_mask,
     );
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_pwm_close(&pwm, outOf(k_test_ch_other)));
 }
@@ -92,7 +93,7 @@ test "open active-low: inverted pattern, stop level high" {
 test "duty while stopped lands in GTCCRA and its buffer; full never matches" {
     c.ra8_fake_mmap_reset();
     const pwm = try pwmBound();
-    const reg = c.ra8_gpt(@intCast(k_test_ch));
+    const reg = soc.gpt.ra8_gpt(@intCast(k_test_ch)).?;
     try openHigh(&pwm, k_test_ch);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_pwm_set_duty(&pwm, outOf(k_test_ch), k_test_half));
     try std.testing.expectEqual(k_test_half_cmp, reg.*.GTCCR[k_test_ccr_a]);
@@ -105,7 +106,7 @@ test "duty while stopped lands in GTCCRA and its buffer; full never matches" {
 test "duty while running goes to the buffer only; start/stop hit ch 7" {
     c.ra8_fake_mmap_reset();
     const pwm = try pwmBound();
-    const reg = c.ra8_gpt(@intCast(k_test_ch));
+    const reg = soc.gpt.ra8_gpt(@intCast(k_test_ch)).?;
     try openHigh(&pwm, k_test_ch);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_pwm_start(&pwm, outOf(k_test_ch)));
     try std.testing.expectEqual(k_test_ch_bit, reg.*.GTSTR);
@@ -120,7 +121,7 @@ test "duty while running goes to the buffer only; start/stop hit ch 7" {
 test "set_period keeps the duty ratio" {
     c.ra8_fake_mmap_reset();
     const pwm = try pwmBound();
-    const reg = c.ra8_gpt(@intCast(k_test_ch));
+    const reg = soc.gpt.ra8_gpt(@intCast(k_test_ch)).?;
     try openHigh(&pwm, k_test_ch);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_pwm_set_duty(&pwm, outOf(k_test_ch), k_test_half));
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_pwm_set_period(&pwm, outOf(k_test_ch), k_test_period_long));

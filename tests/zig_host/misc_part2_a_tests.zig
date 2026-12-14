@@ -47,10 +47,8 @@ const specs_a = [_]MiscSpec{
         \\#include "ra8_fake_mmio.h"
         \\#include "ra8_io_spi_bus.h"
         \\#include "ra8_mstp.h"
-        \\#include "ra8_port_regs.h"
         \\#include "ra8_spi.h"
         \\#include "ra8_spi_bus_ops.h"
-        \\#include "ra8_spi_regs.h"
         \\
         ,
     },
@@ -78,10 +76,8 @@ const specs_a = [_]MiscSpec{
         \\#include "ra8_fake_mmio.h"
         \\#include "ra8_io_spi_bus.h"
         \\#include "ra8_mstp.h"
-        \\#include "ra8_port_regs.h"
         \\#include "ra8_spi.h"
         \\#include "ra8_spi_bus_ops.h"
-        \\#include "ra8_spi_regs.h"
         \\
         ,
     },
@@ -147,12 +143,10 @@ const specs_a = [_]MiscSpec{
         \\#include "ra8_esp_hosted_pins.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_icu.h"
-        \\#include "ra8_icu_regs.h"
         \\#include "ra8_isr.h"
         \\#include "ra8_pin_interface.h"
         \\#include "ra8_port_constants.h"
         \\#include "ra8_reset.h"
-        \\#include "ra8_reset_regs.h"
         \\
         ,
     },
@@ -279,11 +273,9 @@ const specs_a = [_]MiscSpec{
         \\#include <string.h>
         \\#include "ra8_err.h"
         \\#include "ra8_eth.h"
-        \\#include "ra8_ether_regs.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_mstp.h"
         \\#include "ra8_rmac.h"
-        \\#include "ra8_rmac_regs.h"
         \\
         ,
     },
@@ -293,7 +285,6 @@ const specs_a = [_]MiscSpec{
         .headers =
         \\#include "ra8_err.h"
         \\#include "ra8_eth_coma.h"
-        \\#include "ra8_ether_regs.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_fake_mmio.h"
         \\#include "ra8_mstp.h"
@@ -308,11 +299,9 @@ const specs_a = [_]MiscSpec{
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
         \\#include "ra8_eth_gptp.h"
-        \\#include "ra8_ether_regs.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_fake_mmio.h"
         \\#include "ra8_mstp.h"
-        \\#include "ra8_mstp_regs.h"
         \\
         ,
     },
@@ -323,7 +312,6 @@ const specs_a = [_]MiscSpec{
         \\#include "ra8_err.h"
         \\#include "ra8_eth_gwca.h"
         \\#include "ra8_eth_gwca_internal.h"
-        \\#include "ra8_ether_regs.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_fake_mmio.h"
         \\#include "ra8_mstp.h"
@@ -337,7 +325,6 @@ const specs_a = [_]MiscSpec{
         \\#include "ra8_err.h"
         \\#include "ra8_eth_gwca.h"
         \\#include "ra8_eth_gwca_internal.h"
-        \\#include "ra8_ether_regs.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_mstp.h"
         \\
@@ -351,7 +338,6 @@ const specs_a = [_]MiscSpec{
         \\#include "ra8_err.h"
         \\#include "ra8_eth_gwca.h"
         \\#include "ra8_eth_gwca_internal.h"
-        \\#include "ra8_ether_regs.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_mstp.h"
         \\
@@ -363,7 +349,6 @@ const specs_a = [_]MiscSpec{
         .headers =
         \\#include "ra8_err.h"
         \\#include "ra8_eth_mfwd.h"
-        \\#include "ra8_ether_regs.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_mstp.h"
         \\
@@ -375,11 +360,9 @@ const specs_a = [_]MiscSpec{
         .headers =
         \\#include "ra8_err.h"
         \\#include "ra8_etha.h"
-        \\#include "ra8_etha_regs.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_mstp.h"
         \\#include "ra8_rmac.h"
-        \\#include "ra8_rmac_regs.h"
         \\
         ,
     },
@@ -391,7 +374,6 @@ const specs_a = [_]MiscSpec{
         \\#include "eth_frame_fixture.h"
         \\#include "ra8_err.h"
         \\#include "ra8_etha.h"
-        \\#include "ra8_etha_regs.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_mstp.h"
         \\
@@ -415,11 +397,9 @@ const specs_a = [_]MiscSpec{
         .headers =
         \\#include "ra8_err.h"
         \\#include "ra8_etha.h"
-        \\#include "ra8_etha_regs.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_mstp.h"
         \\#include "ra8_rmac.h"
-        \\#include "ra8_rmac_regs.h"
         \\
         ,
     },
@@ -429,12 +409,10 @@ const specs_a = [_]MiscSpec{
         .headers =
         \\#include "ra8_err.h"
         \\#include "ra8_etha.h"
-        \\#include "ra8_etha_regs.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_fake_mmio.h"
         \\#include "ra8_mstp.h"
         \\#include "ra8_rmac.h"
-        \\#include "ra8_rmac_regs.h"
         \\
         ,
     },
@@ -444,7 +422,6 @@ const specs_a = [_]MiscSpec{
         .headers =
         \\#include "ra8_err.h"
         \\#include "ra8_etha.h"
-        \\#include "ra8_etha_regs.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_fake_mmio.h"
         \\#include "ra8_mstp.h"
@@ -518,6 +495,7 @@ pub fn wireMiscSpecs(
     if (!wanted_any) return 0;
 
     const translate_c_dep = b.dependency("translate_c", .{});
+    const soc_ra8_mod = b.dependency("soc_ra8", .{}).module("soc_ra8");
     const wf = b.addWriteFiles();
     const patch_miniz = b.addSystemCommand(&.{ "sh", "-c", "{ echo '#ifndef RA8_PATCHED_MINIZ_H'; echo '#define RA8_PATCHED_MINIZ_H'; sed 's/#pragma once//g' \"$1\"; echo '#endif'; } > \"$2\"", "--" });
     patch_miniz.addFileArg(b.path("../apps/shared_libs/third_party/miniz/miniz.h"));
@@ -567,6 +545,7 @@ pub fn wireMiscSpecs(
         for (paths.esp_hosted_include_subdirs) |sub| t.addIncludePath(ctx.bundle.esp_hosted.path(sub));
         mod.addImport("c", t.mod);
         mod.addImport("ra8_io", ctx.bundle.zig_archives.ra8_io.root_module);
+        mod.addImport("soc_ra8", soc_ra8_mod);
 
         const c_flags: []const []const u8 = if (spec.is_host)
             &.{ "-std=gnu23", "-DRA8_OFF_TARGET", "-DUNIT_TEST", "-D_GNU_SOURCE", "-Wall", "-Wextra", "-Werror" }

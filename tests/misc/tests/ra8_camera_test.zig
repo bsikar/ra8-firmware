@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const soc = @import("soc_ra8");
 
 const k_t_width: u32 = 16;
 const k_t_height: u32 = 16;
@@ -331,9 +332,9 @@ test "camera CEU diagnostic state" {
 
 test "camera CEU VBP overrides CPE" {
     c.ra8_fake_mmap_reset();
-    const events: u32 = c.k_ra8_ceu_evt_vd_error | c.k_ra8_ceu_evt_cpe;
-    c.ra8_ceu_reg32(c.k_ra8_ceu_off_cetcr).* = events;
-    c.ra8_ceu_reg32(c.k_ra8_ceu_off_cdssr).* = 64;
+    const events: u32 = soc.ceu.k_ra8_ceu_evt_vd_error | soc.ceu.k_ra8_ceu_evt_cpe;
+    soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cetcr).* = events;
+    soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cdssr).* = 64;
 
     var state = std.mem.zeroes(c.ra8_camera_source_ceu_state_t);
     state.info.frame_bytes_max = 128;

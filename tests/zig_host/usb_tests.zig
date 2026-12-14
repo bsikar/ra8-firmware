@@ -29,7 +29,6 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_dfu.h"
         \\#include "ra8_dfu_internal.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_flash_regs.h"
         \\#include "ra8_psa_crypto.h"
         \\#include "ra8_rot.h"
         \\
@@ -48,7 +47,6 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_fake_mmio.h"
         \\#include "ra8_mstp.h"
         \\#include "ra8_usb.h"
-        \\#include "ra8_usb_regs.h"
         \\
         ,
     },
@@ -65,7 +63,6 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_usb.h"
         \\#include "ra8_usb_cdc.h"
         \\#include "ra8_usb_cdc_internal.h"
-        \\#include "ra8_usb_regs.h"
         \\
         ,
     },
@@ -81,7 +78,6 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_mstp.h"
         \\#include "ra8_usb.h"
         \\#include "ra8_usb_cdc.h"
-        \\#include "ra8_usb_regs.h"
         \\
         ,
     },
@@ -114,7 +110,6 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_mstp.h"
         \\#include "ra8_usb.h"
         \\#include "ra8_usb_device.h"
-        \\#include "ra8_usb_regs.h"
         \\
         ,
     },
@@ -130,7 +125,6 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_mstp.h"
         \\#include "ra8_usb.h"
         \\#include "ra8_usb_haud.h"
-        \\#include "ra8_usb_regs.h"
         \\
         ,
     },
@@ -146,7 +140,6 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_mstp.h"
         \\#include "ra8_usb.h"
         \\#include "ra8_usb_hhid.h"
-        \\#include "ra8_usb_regs.h"
         \\
         ,
     },
@@ -162,7 +155,6 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_mstp.h"
         \\#include "ra8_usb.h"
         \\#include "ra8_usb_hhub.h"
-        \\#include "ra8_usb_regs.h"
         \\
         ,
     },
@@ -179,7 +171,6 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_mstp.h"
         \\#include "ra8_usb.h"
         \\#include "ra8_usb_hmsc.h"
-        \\#include "ra8_usb_regs.h"
         \\
         ,
     },
@@ -197,7 +188,6 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_mstp.h"
         \\#include "ra8_usb.h"
         \\#include "ra8_usb_hmsc.h"
-        \\#include "ra8_usb_regs.h"
         \\
         ,
     },
@@ -214,7 +204,6 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_fake_mmio.h"
         \\#include "ra8_usb.h"
         \\#include "ra8_usb_internal.h"
-        \\#include "ra8_usb_regs.h"
         \\
         ,
     },
@@ -231,7 +220,6 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_fake_mmio.h"
         \\#include "ra8_usb.h"
         \\#include "ra8_usb_internal.h"
-        \\#include "ra8_usb_regs.h"
         \\
         ,
     },
@@ -246,7 +234,6 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_mstp.h"
         \\#include "ra8_usb.h"
-        \\#include "ra8_usb_regs.h"
         \\
         ,
     },
@@ -279,7 +266,6 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_mstp.h"
         \\#include "ra8_usb.h"
         \\#include "ra8_usb_paud.h"
-        \\#include "ra8_usb_regs.h"
         \\
         ,
     },
@@ -297,7 +283,6 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_mstp.h"
         \\#include "ra8_usb.h"
         \\#include "ra8_usb_phid.h"
-        \\#include "ra8_usb_regs.h"
         \\
         ,
     },
@@ -378,7 +363,6 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_mstp.h"
         \\#include "ra8_usb.h"
         \\#include "ra8_usb_pprn.h"
-        \\#include "ra8_usb_regs.h"
         \\
         ,
     },
@@ -411,7 +395,6 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_mstp.h"
         \\#include "ra8_usb.h"
         \\#include "ra8_usb_pvnd.h"
-        \\#include "ra8_usb_regs.h"
         \\
         ,
     },
@@ -451,7 +434,6 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_fake_mmio.h"
         \\#include "ra8_mstp.h"
         \\#include "ra8_usb.h"
-        \\#include "ra8_usb_regs.h"
         \\
         ,
     },
@@ -506,6 +488,7 @@ pub fn wireUsbSuites(b: *std.Build, ctx: special.SpecialContext) usize {
     if (!wanted_any) return 0;
 
     const translate_c_dep = b.dependency("translate_c", .{});
+    const soc_ra8_mod = b.dependency("soc_ra8", .{}).module("soc_ra8");
     var count: usize = 0;
 
     for (specs, 0..) |spec, idx| {
@@ -521,6 +504,7 @@ pub fn wireUsbSuites(b: *std.Build, ctx: special.SpecialContext) usize {
         if (spec.headers.len > 0) {
             test_mod.addImport("c", translateHeaders(b, ctx, translate_c_dep, spec, idx));
         }
+        test_mod.addImport("soc_ra8", soc_ra8_mod);
         if (spec.extra_c_sources.len > 0) {
             for (spec.extra_include_dirs) |dir| test_mod.addIncludePath(b.path(dir));
             paths.addCommonIncludes(b, test_mod, ctx.bundle.esp_hosted);

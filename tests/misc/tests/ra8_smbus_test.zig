@@ -6,6 +6,7 @@
 const std = @import("std");
 const c = @import("c");
 const ra8_io = @import("ra8_io");
+const soc = @import("soc_ra8");
 
 const k_t_byte_unset: u8 = 0xFF;
 const k_t_marker_seed: i32 = 42;
@@ -23,8 +24,8 @@ var s_alert_addr: u8 = 0;
 var s_alert_stat: u8 = 0;
 var s_alert_ctx: ?*anyopaque = null;
 
-fn i3cRegs(ch: u8) *volatile c.r_i3c_i2c_regs_t {
-    return @ptrCast(c.i3c_i2c_regs(ch));
+fn i3cRegs(ch: u8) *volatile soc.i3c_i2c.r_i3c_i2c_regs_t {
+    return @ptrCast(soc.i3c_i2c.i3c_i2c_regs(ch).?);
 }
 
 fn bindBus(out: *c.ra8_i2c_bus_ops_t) !void {
@@ -49,8 +50,8 @@ fn makeCfg(pec_enabled: bool) !c.ra8_smbus_cfg_t {
 
 fn primeIicB() void {
     const reg = i3cRegs(0);
-    reg.NTST = @as(u32, c.k_ra8_i3c_i2c_msk_ntst_tdbef0) | @as(u32, c.k_ra8_i3c_i2c_msk_ntst_rdbff0);
-    reg.BCST = @as(u32, c.k_ra8_i3c_i2c_msk_bcst_bfref);
+    reg.NTST = @as(u32, soc.i3c_i2c.k_ra8_i3c_i2c_msk_ntst_tdbef0) | @as(u32, soc.i3c_i2c.k_ra8_i3c_i2c_msk_ntst_rdbff0);
+    reg.BCST = @as(u32, soc.i3c_i2c.k_ra8_i3c_i2c_msk_bcst_bfref);
 }
 
 fn prepPec(pec_enabled: bool) !void {

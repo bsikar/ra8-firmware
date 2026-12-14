@@ -7,6 +7,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const soc = @import("soc_ra8");
 
 extern var g_dcp_last_err: u8;
 
@@ -41,28 +42,28 @@ test "ra8_usb_queue_out ZLP leg releases bank via BCLR and reports no_data" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_device_init(c.k_ra8_usb_speed_fs));
 
-    const reg = c.ra8_usb_fs();
+    const reg = soc.usb.ra8_usb_fs();
     var out: [8]u8 = @splat(0);
     var len: u16 = 8;
 
     reg.*.BRDYSTS = k_test_usb_pipe1_bit;
-    reg.*.CFIFOCTR = @intCast(c.k_ra8_fifoctr_frdy);
+    reg.*.CFIFOCTR = @intCast(soc.usb.k_ra8_fifoctr_frdy);
 
     try std.testing.expectEqual(
         c.k_ra8_err_no_data,
         c.ra8_usb_queue_out(c.k_ra8_usb_speed_fs, @intCast(k_test_usb_pipe_ok), &out, &len, true),
     );
     try std.testing.expectEqual(@as(u16, 0), len);
-    try std.testing.expect((reg.*.CFIFOCTR & @as(u16, @intCast(c.k_ra8_fifoctr_bclr))) != 0);
+    try std.testing.expect((reg.*.CFIFOCTR & @as(u16, @intCast(soc.usb.k_ra8_fifoctr_bclr))) != 0);
 }
 
 test "ra8_usb_rearm_out_pipe acks NRDYSTS + forces PID=BUF, rejects bogus speed" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_device_init(c.k_ra8_usb_speed_fs));
 
-    const reg = c.ra8_usb_fs();
+    const reg = soc.usb.ra8_usb_fs();
     reg.*.NRDYSTS = k_t_nrdysts_all;
-    reg.*.PIPECTR[0] = @intCast(c.k_ra8_pid_nak);
+    reg.*.PIPECTR[0] = @intCast(soc.usb.k_ra8_pid_nak);
 
     try std.testing.expectEqual(
         c.k_ra8_ok,
@@ -71,8 +72,8 @@ test "ra8_usb_rearm_out_pipe acks NRDYSTS + forces PID=BUF, rejects bogus speed"
     const nrdysts_expected: u16 = ~k_test_usb_pipe1_bit;
     try std.testing.expectEqual(nrdysts_expected, reg.*.NRDYSTS);
     try std.testing.expectEqual(
-        @as(u16, @intCast(c.k_ra8_pid_buf)),
-        reg.*.PIPECTR[0] & @as(u16, @intCast(c.k_ra8_pid_mask)),
+        @as(u16, @intCast(soc.usb.k_ra8_pid_buf)),
+        reg.*.PIPECTR[0] & @as(u16, @intCast(soc.usb.k_ra8_pid_mask)),
     );
 
     try std.testing.expectEqual(
@@ -103,16 +104,16 @@ test "ra8_usb_park_out_pipe forces PID=NAK, rejects bogus speed" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_device_init(c.k_ra8_usb_speed_fs));
 
-    const reg = c.ra8_usb_fs();
-    reg.*.PIPECTR[0] = @intCast(c.k_ra8_pid_buf);
+    const reg = soc.usb.ra8_usb_fs();
+    reg.*.PIPECTR[0] = @intCast(soc.usb.k_ra8_pid_buf);
 
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.ra8_usb_park_out_pipe(c.k_ra8_usb_speed_fs, @intCast(k_test_usb_pipe_ok)),
     );
     try std.testing.expectEqual(
-        @as(u16, @intCast(c.k_ra8_pid_nak)),
-        reg.*.PIPECTR[0] & @as(u16, @intCast(c.k_ra8_pid_mask)),
+        @as(u16, @intCast(soc.usb.k_ra8_pid_nak)),
+        reg.*.PIPECTR[0] & @as(u16, @intCast(soc.usb.k_ra8_pid_mask)),
     );
 
     try std.testing.expectEqual(
@@ -142,7 +143,7 @@ test "mcdc: ra8_usb_park_out_pipe pipe_num decision" {
 test "ra8_usb_queue_in FRDY timeout leg + satisfy-after retry leg" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_device_init(c.k_ra8_usb_speed_fs));
-    const reg = c.ra8_usb_fs();
+    const reg = soc.usb.ra8_usb_fs();
 
     const payload = [4]u8{ 0x11, 0x22, 0x33, 0x44 };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&reg.*.CFIFOCTR));
@@ -157,13 +158,13 @@ test "ra8_usb_queue_in FRDY timeout leg + satisfy-after retry leg" {
         c.k_ra8_ok,
         c.ra8_usb_queue_in(c.k_ra8_usb_speed_fs, @intCast(k_test_usb_pipe_ok), &payload, 4),
     );
-    try std.testing.expect((reg.*.CFIFOCTR & @as(u16, @intCast(c.k_ra8_fifoctr_bval))) != 0);
+    try std.testing.expect((reg.*.CFIFOCTR & @as(u16, @intCast(soc.usb.k_ra8_fifoctr_bval))) != 0);
 }
 
 test "ra8_usb_dcp_in_data FRDY timeout: chunk-push and ZLP legs" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_device_init(c.k_ra8_usb_speed_fs));
-    const reg = c.ra8_usb_fs();
+    const reg = soc.usb.ra8_usb_fs();
 
     const payload = [4]u8{ 0xA1, 0xA2, 0xA3, 0xA4 };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&reg.*.CFIFOCTR));
@@ -174,7 +175,7 @@ test "ra8_usb_dcp_in_data FRDY timeout: chunk-push and ZLP legs" {
 test "ra8_usb_queue_out FRDY timeout leg after BRDY latch" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_device_init(c.k_ra8_usb_speed_fs));
-    const reg = c.ra8_usb_fs();
+    const reg = soc.usb.ra8_usb_fs();
 
     var out: [8]u8 = @splat(0);
     var len: u16 = 8;

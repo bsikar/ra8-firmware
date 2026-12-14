@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const soc = @import("soc_ra8");
 
 const k_test_cdc_iface_class: u8 = 0x21;
 const k_test_cdc_iface_class_in: u8 = 0xA1;
@@ -55,7 +56,7 @@ test "ra8_usb_cdc_recv forwards to ra8_usb_queue_out (no-data leg)" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_cdc_init(c.k_ra8_usb_speed_fs));
 
-    const reg = c.ra8_usb_fs();
+    const reg = soc.usb.ra8_usb_fs();
     reg.*.BRDYSTS = 0;
 
     var buf: [k_test_cdc_recv_cap]u8 = @splat(0);

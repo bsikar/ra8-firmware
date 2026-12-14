@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const soc = @import("soc_ra8");
 
 const k_t_status_unset: u32 = 0xDEADBEEF;
 const k_test_hhub_max_steps: u8 = 12;
@@ -37,7 +38,7 @@ fn walkToAttach() !void {
     );
     for (0..k_test_hhub_max_steps) |_| {
         if (s_attach_count != 0) break;
-        c.ra8_usb_fs().*.DCPCTR = 0;
+        soc.usb.ra8_usb_fs().*.DCPCTR = 0;
         try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_hhub_step());
     }
     try std.testing.expectEqual(@as(u32, 1), s_attach_count);
@@ -48,10 +49,10 @@ test "ra8_usb_hhub_init FS returns k_ra8_ok and flips DCFM" {
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_hhub_init(c.k_ra8_usb_speed_fs));
 
-    const reg = c.ra8_usb_fs();
-    const dcfm: u16 = @as(u16, 1) << @intCast(c.k_ra8_syscfg_bit_dcfm);
-    const drpd: u16 = @as(u16, 1) << @intCast(c.k_ra8_syscfg_bit_drpd);
-    const dprpu: u16 = @as(u16, 1) << @intCast(c.k_ra8_syscfg_bit_dprpu);
+    const reg = soc.usb.ra8_usb_fs();
+    const dcfm: u16 = @as(u16, 1) << @intCast(soc.usb.k_ra8_syscfg_bit_dcfm);
+    const drpd: u16 = @as(u16, 1) << @intCast(soc.usb.k_ra8_syscfg_bit_drpd);
+    const dprpu: u16 = @as(u16, 1) << @intCast(soc.usb.k_ra8_syscfg_bit_dprpu);
     try std.testing.expect((reg.*.SYSCFG & dcfm) != 0);
     try std.testing.expect((reg.*.SYSCFG & drpd) != 0);
     try std.testing.expectEqual(@as(u16, 0), reg.*.SYSCFG & dprpu);
@@ -122,7 +123,7 @@ test "get_port_count / get_port_status reject NULL" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_hhub_init(c.k_ra8_usb_speed_fs));
     try walkToAttach();
-    c.ra8_usb_fs().*.DCPCTR = 0;
+    soc.usb.ra8_usb_fs().*.DCPCTR = 0;
 
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_usb_hhub_get_port_count(null));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_usb_hhub_get_port_status(1, null));
@@ -132,7 +133,7 @@ test "port-range guards reject port=0 and port>port_count" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_hhub_init(c.k_ra8_usb_speed_fs));
     try walkToAttach();
-    c.ra8_usb_fs().*.DCPCTR = 0;
+    soc.usb.ra8_usb_fs().*.DCPCTR = 0;
 
     var status: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_usb_hhub_get_port_status(0, &status));
@@ -161,46 +162,46 @@ test "ra8_usb_hhub_get_port_status stages bmRequestType=0xA3 + bRequest=0x00" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_hhub_init(c.k_ra8_usb_speed_fs));
     try walkToAttach();
-    c.ra8_usb_fs().*.DCPCTR = 0;
+    soc.usb.ra8_usb_fs().*.DCPCTR = 0;
 
     var status: u32 = k_t_status_unset;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_hhub_get_port_status(2, &status));
     try std.testing.expectEqual(@as(u32, 0), status);
-    try std.testing.expectEqual(@as(u16, 0x00A3), c.ra8_usb_fs().*.USBREQ);
-    try std.testing.expectEqual(@as(u16, 0), c.ra8_usb_fs().*.USBVAL);
-    try std.testing.expectEqual(@as(u16, 2), c.ra8_usb_fs().*.USBINDX);
-    try std.testing.expectEqual(@as(u16, 4), c.ra8_usb_fs().*.USBLENG);
+    try std.testing.expectEqual(@as(u16, 0x00A3), soc.usb.ra8_usb_fs().*.USBREQ);
+    try std.testing.expectEqual(@as(u16, 0), soc.usb.ra8_usb_fs().*.USBVAL);
+    try std.testing.expectEqual(@as(u16, 2), soc.usb.ra8_usb_fs().*.USBINDX);
+    try std.testing.expectEqual(@as(u16, 4), soc.usb.ra8_usb_fs().*.USBLENG);
 }
 
 test "ra8_usb_hhub_set_port_feature stages bmRequestType=0x23 + bRequest=0x03" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_hhub_init(c.k_ra8_usb_speed_fs));
     try walkToAttach();
-    c.ra8_usb_fs().*.DCPCTR = 0;
+    soc.usb.ra8_usb_fs().*.DCPCTR = 0;
 
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.ra8_usb_hhub_set_port_feature(3, c.k_ra8_hhub_feature_port_reset),
     );
-    try std.testing.expectEqual(@as(u16, 0x0323), c.ra8_usb_fs().*.USBREQ);
-    try std.testing.expectEqual(@as(u16, c.k_ra8_hhub_feature_port_reset), c.ra8_usb_fs().*.USBVAL);
-    try std.testing.expectEqual(@as(u16, 3), c.ra8_usb_fs().*.USBINDX);
-    try std.testing.expectEqual(@as(u16, 0), c.ra8_usb_fs().*.USBLENG);
+    try std.testing.expectEqual(@as(u16, 0x0323), soc.usb.ra8_usb_fs().*.USBREQ);
+    try std.testing.expectEqual(@as(u16, c.k_ra8_hhub_feature_port_reset), soc.usb.ra8_usb_fs().*.USBVAL);
+    try std.testing.expectEqual(@as(u16, 3), soc.usb.ra8_usb_fs().*.USBINDX);
+    try std.testing.expectEqual(@as(u16, 0), soc.usb.ra8_usb_fs().*.USBLENG);
 }
 
 test "ra8_usb_hhub_clear_port_feature stages bmRequestType=0x23 + bRequest=0x01" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_hhub_init(c.k_ra8_usb_speed_fs));
     try walkToAttach();
-    c.ra8_usb_fs().*.DCPCTR = 0;
+    soc.usb.ra8_usb_fs().*.DCPCTR = 0;
 
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.ra8_usb_hhub_clear_port_feature(1, c.k_ra8_hhub_feature_c_port_reset),
     );
-    try std.testing.expectEqual(@as(u16, 0x0123), c.ra8_usb_fs().*.USBREQ);
-    try std.testing.expectEqual(@as(u16, c.k_ra8_hhub_feature_c_port_reset), c.ra8_usb_fs().*.USBVAL);
-    try std.testing.expectEqual(@as(u16, 1), c.ra8_usb_fs().*.USBINDX);
+    try std.testing.expectEqual(@as(u16, 0x0123), soc.usb.ra8_usb_fs().*.USBREQ);
+    try std.testing.expectEqual(@as(u16, c.k_ra8_hhub_feature_c_port_reset), soc.usb.ra8_usb_fs().*.USBVAL);
+    try std.testing.expectEqual(@as(u16, 1), soc.usb.ra8_usb_fs().*.USBINDX);
 }
 
 test "hhub MC/DC: init speed / port_ok bounds" {

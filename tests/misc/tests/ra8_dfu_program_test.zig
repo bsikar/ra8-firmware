@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const soc = @import("soc_ra8");
 
 const k_dfu_pattern_stride: u8 = 7;
 const k_dfu_image_bytes: usize = 64;
@@ -21,8 +22,8 @@ fn fillPattern(buf: []u8) void {
 }
 
 fn fakeMarkProgramReady() void {
-    const mrcps: *volatile u8 = @ptrCast(c.ra8_mram_reg8(@intCast(c.k_ra8_mram_off_mrcps)));
-    mrcps.* = @intCast(c.k_ra8_mrcps_mask_abufemp);
+    const mrcps: *volatile u8 = @ptrCast(soc.flash.ra8_mram_reg8(@intCast(soc.flash.k_ra8_mram_off_mrcps)));
+    mrcps.* = @intCast(soc.flash.k_ra8_mrcps_mask_abufemp);
 }
 
 test "ra8_dfu: slot addressing" {

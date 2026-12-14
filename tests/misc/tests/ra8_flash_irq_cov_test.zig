@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const soc = @import("soc_ra8");
 
 const k_flash_core_clock_mhz: u16 = 200;
 const k_flash_periph_clock_mhz: u8 = 100;
@@ -43,7 +44,7 @@ test "flash dispatch: MASTAT.MREAE fires extra_err callback" {
     s_cov_cb_last = 0;
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_flash_callback_set(internalCovCallback, null));
-    c.ra8_mram_reg8(@intCast(c.k_ra8_mram_off_mastat)).* = @intCast(c.k_ra8_mastat_mask_mreae);
+    soc.flash.ra8_mram_reg8(@intCast(soc.flash.k_ra8_mram_off_mastat)).* = @intCast(soc.flash.k_ra8_mastat_mask_mreae);
     const n = c.ra8_flash_dispatch_isr();
     try std.testing.expectEqual(@as(u32, 1), n);
     try std.testing.expectEqual(@as(u32, 1), s_cov_cb_count);
@@ -59,7 +60,7 @@ test "flash dispatch: MASTAT.CMDLK fires extra_cmdlk callback" {
     s_cov_cb_last = 0;
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_flash_callback_set(internalCovCallback, null));
-    c.ra8_mram_reg8(@intCast(c.k_ra8_mram_off_mastat)).* = @intCast(c.k_ra8_mastat_mask_cmdlk);
+    soc.flash.ra8_mram_reg8(@intCast(soc.flash.k_ra8_mram_off_mastat)).* = @intCast(soc.flash.k_ra8_mastat_mask_cmdlk);
     const n = c.ra8_flash_dispatch_isr();
     try std.testing.expectEqual(@as(u32, 1), n);
     try std.testing.expectEqual(@as(u32, 1), s_cov_cb_count);
@@ -87,8 +88,8 @@ test "flash erase: happy path covers loop and success return" {
     const cfg = internalCfgMake();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_flash_init(&cfg));
 
-    c.ra8_mram_reg8(@intCast(c.k_ra8_mram_off_mrcps)).* = @intCast(c.k_ra8_mrcps_mask_abufemp);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_flash_erase(@intCast(c.k_ra8_flash_code_start), 1));
+    soc.flash.ra8_mram_reg8(@intCast(soc.flash.k_ra8_mram_off_mrcps)).* = @intCast(soc.flash.k_ra8_mrcps_mask_abufemp);
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_flash_erase(@intCast(soc.flash.k_ra8_flash_code_start), 1));
 }
 
 test "flash erase: loop propagates erase_block hw error (line 446)" {
@@ -100,10 +101,10 @@ test "flash erase: loop propagates erase_block hw error (line 446)" {
     const cfg = internalCfgMake();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_flash_init(&cfg));
 
-    c.ra8_mram_reg8(@intCast(c.k_ra8_mram_off_mrcps)).* = @intCast(
-        c.k_ra8_mrcps_mask_abufemp | c.k_ra8_mrcps_mask_prgerrc,
+    soc.flash.ra8_mram_reg8(@intCast(soc.flash.k_ra8_mram_off_mrcps)).* = @intCast(
+        soc.flash.k_ra8_mrcps_mask_abufemp | soc.flash.k_ra8_mrcps_mask_prgerrc,
     );
-    try std.testing.expectEqual(c.k_ra8_err_hw_error, c.ra8_flash_erase(@intCast(c.k_ra8_flash_code_start), 1));
+    try std.testing.expectEqual(c.k_ra8_err_hw_error, c.ra8_flash_erase(@intCast(soc.flash.k_ra8_flash_code_start), 1));
 }
 
 test "flash write: happy path covers loop and success return" {
@@ -115,11 +116,11 @@ test "flash write: happy path covers loop and success return" {
     const cfg = internalCfgMake();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_flash_init(&cfg));
 
-    c.ra8_mram_reg8(@intCast(c.k_ra8_mram_off_mrcps)).* = @intCast(c.k_ra8_mrcps_mask_abufemp);
-    const buf: [c.k_ra8_mram_write_size_bytes]u8 = @splat(0);
+    soc.flash.ra8_mram_reg8(@intCast(soc.flash.k_ra8_mram_off_mrcps)).* = @intCast(soc.flash.k_ra8_mrcps_mask_abufemp);
+    const buf: [soc.flash.k_ra8_mram_write_size_bytes]u8 = @splat(0);
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_flash_write(@intCast(c.k_ra8_flash_code_start), &buf, c.k_ra8_mram_write_size_bytes),
+        c.ra8_flash_write(@intCast(soc.flash.k_ra8_flash_code_start), &buf, soc.flash.k_ra8_mram_write_size_bytes),
     );
 }
 
@@ -132,13 +133,13 @@ test "flash write: loop propagates write_block hw error (line 473)" {
     const cfg = internalCfgMake();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_flash_init(&cfg));
 
-    c.ra8_mram_reg8(@intCast(c.k_ra8_mram_off_mrcps)).* = @intCast(
-        c.k_ra8_mrcps_mask_abufemp | c.k_ra8_mrcps_mask_prgerrc,
+    soc.flash.ra8_mram_reg8(@intCast(soc.flash.k_ra8_mram_off_mrcps)).* = @intCast(
+        soc.flash.k_ra8_mrcps_mask_abufemp | soc.flash.k_ra8_mrcps_mask_prgerrc,
     );
-    const buf: [c.k_ra8_mram_write_size_bytes]u8 = @splat(0);
+    const buf: [soc.flash.k_ra8_mram_write_size_bytes]u8 = @splat(0);
     try std.testing.expectEqual(
         c.k_ra8_err_hw_error,
-        c.ra8_flash_write(@intCast(c.k_ra8_flash_code_start), &buf, c.k_ra8_mram_write_size_bytes),
+        c.ra8_flash_write(@intCast(soc.flash.k_ra8_flash_code_start), &buf, soc.flash.k_ra8_mram_write_size_bytes),
     );
 }
 
@@ -151,14 +152,14 @@ test "flash write_block: busy wait timeout propagates" {
     const cfg = internalCfgMake();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_flash_init(&cfg));
 
-    c.ra8_mram_reg8(@intCast(c.k_ra8_mram_off_mrcps)).* = @intCast(c.k_ra8_mrcps_mask_prgbsyc);
-    const buf: [c.k_ra8_mram_write_size_bytes]u8 = @splat(0);
+    soc.flash.ra8_mram_reg8(@intCast(soc.flash.k_ra8_mram_off_mrcps)).* = @intCast(soc.flash.k_ra8_mrcps_mask_prgbsyc);
+    const buf: [soc.flash.k_ra8_mram_write_size_bytes]u8 = @splat(0);
     try std.testing.expectEqual(
         c.k_ra8_err_hw_timeout,
         c.ra8_flash_write_block(
-            @intCast(c.k_ra8_flash_code_start),
+            @intCast(soc.flash.k_ra8_flash_code_start),
             &buf,
-            c.k_ra8_mram_write_size_bytes,
+            soc.flash.k_ra8_mram_write_size_bytes,
             c.k_ra8_flash_world_s,
         ),
     );
@@ -173,14 +174,14 @@ test "flash write_block: commit wait timeout propagates" {
     const cfg = internalCfgMake();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_flash_init(&cfg));
 
-    c.ra8_mram_reg8(@intCast(c.k_ra8_mram_off_mrcps)).* = 0;
-    const buf: [c.k_ra8_mram_write_size_bytes]u8 = @splat(0);
+    soc.flash.ra8_mram_reg8(@intCast(soc.flash.k_ra8_mram_off_mrcps)).* = 0;
+    const buf: [soc.flash.k_ra8_mram_write_size_bytes]u8 = @splat(0);
     try std.testing.expectEqual(
         c.k_ra8_err_hw_timeout,
         c.ra8_flash_write_block(
-            @intCast(c.k_ra8_flash_code_start),
+            @intCast(soc.flash.k_ra8_flash_code_start),
             &buf,
-            c.k_ra8_mram_write_size_bytes,
+            soc.flash.k_ra8_mram_write_size_bytes,
             c.k_ra8_flash_world_s,
         ),
     );
@@ -192,7 +193,7 @@ test "flash blank_check: in_extra RHS evaluated for extra-MRAM addr" {
 
     c.ra8_fake_mmap_reset();
 
-    const p: [*]volatile u8 = @ptrFromInt(@as(usize, c.k_ra8_flash_extra_start));
+    const p: [*]volatile u8 = @ptrFromInt(@as(usize, soc.flash.k_ra8_flash_extra_start));
     for (0..16) |i| {
         p[i] = k_flash_erased_byte;
     }
@@ -200,7 +201,7 @@ test "flash blank_check: in_extra RHS evaluated for extra-MRAM addr" {
     var blank: bool = false;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_flash_blank_check(@intCast(c.k_ra8_flash_extra_start), 16, &blank),
+        c.ra8_flash_blank_check(@intCast(soc.flash.k_ra8_flash_extra_start), 16, &blank),
     );
     try std.testing.expect(blank);
 }

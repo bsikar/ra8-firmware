@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const soc = @import("soc_ra8");
 
 const k_fixture_baud: u32 = 115200;
 const k_fixture_pclka_hz: u32 = 120000000;
@@ -40,7 +41,7 @@ const Ra8p1Mock = struct {
     last_pull: c.ra8_pin_pull_t = 0,
     icu_irq: u8 = 0,
     icu_cfg: c.ra8_icu_irq_cfg_t = std.mem.zeroes(c.ra8_icu_irq_cfg_t),
-    isr_event: c.ra8_elc_event_t = 0,
+    isr_event: soc.elc.ra8_elc_event_t = 0,
     isr_handler: c.ra8_isr_handler_t = null,
     isr_ctx: ?*anyopaque = null,
     isr_priority: u8 = 0,
@@ -114,7 +115,7 @@ export fn __wrap_ra8_icu_configure_irq_pin(irq_num: u8, cfg: [*c]const c.ra8_icu
 }
 
 export fn __wrap_ra8_isr_register(
-    event: c.ra8_elc_event_t,
+    event: soc.elc.ra8_elc_event_t,
     handler: c.ra8_isr_handler_t,
     ctx: ?*anyopaque,
     priority: u8,
@@ -286,7 +287,7 @@ fn wrapCase4() !void {
         c.ra8p1_test_board_sw_attach_irq(c.k_ra8_board_sw1, &switchCallback, ctx),
     );
     try std.testing.expectEqual(c.k_ra8_board_sw1_irq, s_mock.icu_irq);
-    try std.testing.expectEqual(c.k_ra8_elc_event_icu_irq13, s_mock.isr_event);
+    try std.testing.expectEqual(soc.elc.k_ra8_elc_event_icu_irq13, s_mock.isr_event);
 
     s_mock.isr_result = c.k_ra8_ok;
     try std.testing.expectEqual(
@@ -294,10 +295,10 @@ fn wrapCase4() !void {
         c.ra8p1_test_board_sw_attach_irq(c.k_ra8_board_sw2, &switchCallback, ctx),
     );
     try std.testing.expectEqual(c.k_ra8_board_sw2_irq, s_mock.icu_irq);
-    try std.testing.expectEqual(c.k_ra8_icu_irqmd_falling, s_mock.icu_cfg.sense);
-    try std.testing.expectEqual(c.k_ra8_icu_fclksel_pclkb, s_mock.icu_cfg.filter_div);
+    try std.testing.expectEqual(soc.icu.k_ra8_icu_irqmd_falling, s_mock.icu_cfg.sense);
+    try std.testing.expectEqual(soc.icu.k_ra8_icu_fclksel_pclkb, s_mock.icu_cfg.filter_div);
     try std.testing.expect(s_mock.icu_cfg.filter_en);
-    try std.testing.expectEqual(c.k_ra8_elc_event_icu_irq12, s_mock.isr_event);
+    try std.testing.expectEqual(soc.elc.k_ra8_elc_event_icu_irq12, s_mock.isr_event);
     try std.testing.expectEqual(@as(c.ra8_isr_handler_t, &switchCallback), s_mock.isr_handler);
     try std.testing.expectEqual(ctx, s_mock.isr_ctx);
     try std.testing.expectEqual(c.k_ra8_isr_prio_default, s_mock.isr_priority);
@@ -311,7 +312,7 @@ fn wrapCase5() !void {
     try std.testing.expectEqual(
         c.k_ra8_ok,
         __wrap_ra8_isr_register(
-            c.k_ra8_elc_event_icu_irq13,
+            soc.elc.k_ra8_elc_event_icu_irq13,
             &switchCallback,
             ctx,
             c.k_ra8_isr_prio_default,
@@ -325,7 +326,7 @@ fn wrapCase5() !void {
     try std.testing.expectEqual(
         c.k_ra8_err_no_mem,
         __wrap_ra8_isr_register(
-            c.k_ra8_elc_event_icu_irq13,
+            soc.elc.k_ra8_elc_event_icu_irq13,
             &switchCallback,
             ctx,
             c.k_ra8_isr_prio_default,
@@ -338,7 +339,7 @@ fn wrapCase5() !void {
     try std.testing.expectEqual(
         c.k_ra8_ok,
         __wrap_ra8_isr_register(
-            c.k_ra8_elc_event_icu_irq13,
+            soc.elc.k_ra8_elc_event_icu_irq13,
             &switchCallback,
             ctx,
             c.k_ra8_isr_prio_default,

@@ -6,6 +6,7 @@
 const std = @import("std");
 const c = @import("c");
 const ra8_io = @import("ra8_io");
+const soc = @import("soc_ra8");
 
 const k_test_riic_ch: u8 = 0;
 const k_test_riic_ch_oor: u8 = 3;
@@ -32,8 +33,8 @@ fn internalBringUpRiic() !void {
         .pclkb_hz = k_test_pclk_hz,
     };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i2c_init(k_test_riic_ch, &cfg));
-    const reg = c.ra8_i2c_regs(k_test_riic_ch);
-    reg.*.ICSR2 = c.k_ra8_i2c_msk_icsr2_tdre | c.k_ra8_i2c_msk_icsr2_tend | c.k_ra8_i2c_msk_icsr2_rdrf;
+    const reg = soc.i2c.ra8_i2c_regs(k_test_riic_ch).?;
+    reg.*.ICSR2 = soc.i2c.k_ra8_i2c_msk_icsr2_tdre | soc.i2c.k_ra8_i2c_msk_icsr2_tend | soc.i2c.k_ra8_i2c_msk_icsr2_rdrf;
     reg.*.ICDRR = k_test_rx_byte;
 }
 
@@ -44,9 +45,9 @@ fn internalBringUpI3cCompat() !void {
         .pclka_hz = k_test_pclka_hz,
     };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_init(k_test_i3c_ch, &cfg));
-    const reg = c.i3c_i2c_regs(k_test_i3c_ch);
-    reg.*.NTST = c.k_ra8_i3c_i2c_msk_ntst_tdbef0 | c.k_ra8_i3c_i2c_msk_ntst_rdbff0;
-    reg.*.BCST = c.k_ra8_i3c_i2c_msk_bcst_bfref;
+    const reg = soc.i3c_i2c.i3c_i2c_regs(k_test_i3c_ch).?;
+    reg.*.NTST = soc.i3c_i2c.k_ra8_i3c_i2c_msk_ntst_tdbef0 | soc.i3c_i2c.k_ra8_i3c_i2c_msk_ntst_rdbff0;
+    reg.*.BCST = soc.i3c_i2c.k_ra8_i3c_i2c_msk_bcst_bfref;
 }
 
 test "ra8_io_i2c_bus: NULL handle + never-bound handle rejected" {
@@ -109,19 +110,19 @@ test "ra8_io_i2c_bus: RIIC write / read / transfer forward" {
 
     var bus: c.ra8_io_i2c_bus_t = .{};
     try std.testing.expectEqual(c.k_ra8_ok, ra8_io.i2c_bus_riic.ra8_io_i2c_bus_bind_riic(@ptrCast(&bus), k_test_riic_ch));
-    const reg = c.ra8_i2c_regs(k_test_riic_ch);
+    const reg = soc.i2c.ra8_i2c_regs(k_test_riic_ch).?;
 
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.ra8_io_i2c_bus_write(&bus, k_test_periph_7b, &s_payload, s_payload.len, true),
     );
-    try std.testing.expect((reg.*.ICCR2 & c.k_ra8_i2c_msk_iccr2_sp) != 0);
+    try std.testing.expect((reg.*.ICCR2 & soc.i2c.k_ra8_i2c_msk_iccr2_sp) != 0);
 
     reg.*.ICCR2 = 0;
     var rx: u8 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_i2c_bus_read(&bus, k_test_periph_7b, &rx, 1));
     try std.testing.expectEqual(k_test_rx_byte, rx);
-    try std.testing.expect((reg.*.ICCR2 & c.k_ra8_i2c_msk_iccr2_sp) != 0);
+    try std.testing.expect((reg.*.ICCR2 & soc.i2c.k_ra8_i2c_msk_iccr2_sp) != 0);
 
     reg.*.ICDRR = k_test_rx_byte;
     var rd: u8 = 0;
@@ -141,31 +142,31 @@ test "ra8_io_i2c_bus: I3C-compat write / read / transfer forward" {
 
     var bus: c.ra8_io_i2c_bus_t = .{};
     try std.testing.expectEqual(c.k_ra8_ok, ra8_io.i2c_bus_i3c_compat.ra8_io_i2c_bus_bind_i3c_compat(@ptrCast(&bus), k_test_i3c_ch));
-    const reg = c.i3c_i2c_regs(k_test_i3c_ch);
+    const reg = soc.i3c_i2c.i3c_i2c_regs(k_test_i3c_ch).?;
 
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.ra8_io_i2c_bus_write(&bus, k_test_periph_7b, &s_payload, s_payload.len, true),
     );
-    try std.testing.expectEqual(@as(u32, c.k_ra8_i3c_i2c_msk_cndctl_spcnd), reg.*.CNDCTL);
+    try std.testing.expectEqual(@as(u32, soc.i3c_i2c.k_ra8_i3c_i2c_msk_cndctl_spcnd), reg.*.CNDCTL);
 
     reg.*.CNDCTL = 0;
-    reg.*.NTST = c.k_ra8_i3c_i2c_msk_ntst_tdbef0 | c.k_ra8_i3c_i2c_msk_ntst_rdbff0;
-    reg.*.BCST = c.k_ra8_i3c_i2c_msk_bcst_bfref;
+    reg.*.NTST = soc.i3c_i2c.k_ra8_i3c_i2c_msk_ntst_tdbef0 | soc.i3c_i2c.k_ra8_i3c_i2c_msk_ntst_rdbff0;
+    reg.*.BCST = soc.i3c_i2c.k_ra8_i3c_i2c_msk_bcst_bfref;
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.ra8_io_i2c_bus_write(&bus, k_test_periph_7b, &s_payload, s_payload.len, false),
     );
-    try std.testing.expectEqual(@as(u32, 0), reg.*.CNDCTL & c.k_ra8_i3c_i2c_msk_cndctl_spcnd);
+    try std.testing.expectEqual(@as(u32, 0), reg.*.CNDCTL & soc.i3c_i2c.k_ra8_i3c_i2c_msk_cndctl_spcnd);
 
-    reg.*.NTST = c.k_ra8_i3c_i2c_msk_ntst_tdbef0 | c.k_ra8_i3c_i2c_msk_ntst_rdbff0;
-    reg.*.BCST = c.k_ra8_i3c_i2c_msk_bcst_bfref;
+    reg.*.NTST = soc.i3c_i2c.k_ra8_i3c_i2c_msk_ntst_tdbef0 | soc.i3c_i2c.k_ra8_i3c_i2c_msk_ntst_rdbff0;
+    reg.*.BCST = soc.i3c_i2c.k_ra8_i3c_i2c_msk_bcst_bfref;
     var rx: u8 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_i2c_bus_read(&bus, k_test_periph_7b, &rx, 1));
-    try std.testing.expectEqual(@as(u32, c.k_ra8_i3c_i2c_msk_cndctl_spcnd), reg.*.CNDCTL);
+    try std.testing.expectEqual(@as(u32, soc.i3c_i2c.k_ra8_i3c_i2c_msk_cndctl_spcnd), reg.*.CNDCTL);
 
-    reg.*.NTST = c.k_ra8_i3c_i2c_msk_ntst_tdbef0 | c.k_ra8_i3c_i2c_msk_ntst_rdbff0;
-    reg.*.BCST = c.k_ra8_i3c_i2c_msk_bcst_bfref;
+    reg.*.NTST = soc.i3c_i2c.k_ra8_i3c_i2c_msk_ntst_tdbef0 | soc.i3c_i2c.k_ra8_i3c_i2c_msk_ntst_rdbff0;
+    reg.*.BCST = soc.i3c_i2c.k_ra8_i3c_i2c_msk_bcst_bfref;
     const cmd: u8 = k_test_byte_a;
     var rd: u8 = 0;
     try std.testing.expectEqual(

@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const soc = @import("soc_ra8");
 
 const k_eth_fill_undersize: u8 = 0xA5;
 const k_eth_fill_oversize: u8 = 0x5A;
@@ -63,7 +64,7 @@ test "eth deinit" {
 
 test "eth status read + clear" {
     prep();
-    c.ra8_eswm().*.ESWM_STS = k_eswm_sts_probe_wide;
+    soc.ether.ra8_eswm().*.ESWM_STS = k_eswm_sts_probe_wide;
     var mask: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_get_status(&mask));
     try std.testing.expectEqual(@as(u32, 0xDEADBEEF), mask);
@@ -74,13 +75,13 @@ test "eth status read + clear" {
 test "eth attach + dispatch" {
     prep();
     c.ra8_eth_attach_handler(stubEthCb, @ptrFromInt(0xE0));
-    c.ra8_eswm().*.ESWM_STS = k_eswm_sts_probe_a;
+    soc.ether.ra8_eswm().*.ESWM_STS = k_eswm_sts_probe_a;
     c.ra8_eth_dispatch();
     try std.testing.expectEqual(@as(u32, 1), s_eth_cb_count);
     try std.testing.expectEqual(@as(u32, 0xCAFE), s_eth_cb_last_mask);
 
     c.ra8_eth_attach_handler(null, null);
-    c.ra8_eswm().*.ESWM_STS = k_eswm_sts_probe_b;
+    soc.ether.ra8_eswm().*.ESWM_STS = k_eswm_sts_probe_b;
     c.ra8_eth_dispatch();
     try std.testing.expectEqual(@as(u32, 1), s_eth_cb_count);
 }
@@ -227,7 +228,7 @@ test "eth link status via mdio" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_open(&s_test_cfg));
 
-    c.ra8_rmac(c.k_ra8_rmac_port_0).*.MPSM = 0;
+    soc.rmac.ra8_rmac(soc.rmac.k_ra8_rmac_port_0).*.MPSM = 0;
     var out = std.mem.zeroes(c.ra8_eth_link_t);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_link_status(&out));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_eth_link_status(null));
@@ -304,28 +305,28 @@ test "rgmii_select port 1" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_rgmii_select(c.k_ra8_eth_mii_port_1));
     try std.testing.expectEqual(
-        c.k_ra8_eswm_miicr_txcide | @as(u32, c.k_ra8_eswm_miicr_miisel_rgmii),
-        c.ra8_eswm_miicr1().*,
+        soc.ether.k_ra8_eswm_miicr_txcide | @as(u32, soc.ether.k_ra8_eswm_miicr_miisel_rgmii),
+        soc.ether.ra8_eswm_miicr1().*,
     );
     try std.testing.expectEqual(
-        @as(u32, c.k_ra8_eswm_miirr_rgrst1),
-        c.ra8_eswm_miirr().* & @as(u32, c.k_ra8_eswm_miirr_rgrst1),
+        @as(u32, soc.ether.k_ra8_eswm_miirr_rgrst1),
+        soc.ether.ra8_eswm_miirr().* & @as(u32, soc.ether.k_ra8_eswm_miirr_rgrst1),
     );
-    try std.testing.expectEqual(@as(u32, 0), c.ra8_eswm_miicr0().*);
+    try std.testing.expectEqual(@as(u32, 0), soc.ether.ra8_eswm_miicr0().*);
 }
 
 test "rgmii_select port 0" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_rgmii_select(c.k_ra8_eth_mii_port_0));
     try std.testing.expectEqual(
-        c.k_ra8_eswm_miicr_txcide | @as(u32, c.k_ra8_eswm_miicr_miisel_rgmii),
-        c.ra8_eswm_miicr0().*,
+        soc.ether.k_ra8_eswm_miicr_txcide | @as(u32, soc.ether.k_ra8_eswm_miicr_miisel_rgmii),
+        soc.ether.ra8_eswm_miicr0().*,
     );
     try std.testing.expectEqual(
-        @as(u32, c.k_ra8_eswm_miirr_rgrst0),
-        c.ra8_eswm_miirr().* & @as(u32, c.k_ra8_eswm_miirr_rgrst0),
+        @as(u32, soc.ether.k_ra8_eswm_miirr_rgrst0),
+        soc.ether.ra8_eswm_miirr().* & @as(u32, soc.ether.k_ra8_eswm_miirr_rgrst0),
     );
-    try std.testing.expectEqual(@as(u32, 0), c.ra8_eswm_miicr1().*);
+    try std.testing.expectEqual(@as(u32, 0), soc.ether.ra8_eswm_miicr1().*);
 }
 
 test "rgmii_select bad port" {
@@ -334,21 +335,21 @@ test "rgmii_select bad port" {
         c.k_ra8_err_invalid_arg,
         c.ra8_eth_rgmii_select(c.k_ra8_eth_mii_port_count),
     );
-    try std.testing.expectEqual(@as(u32, 0), c.ra8_eswm_miicr0().*);
-    try std.testing.expectEqual(@as(u32, 0), c.ra8_eswm_miicr1().*);
-    try std.testing.expectEqual(@as(u32, 0), c.ra8_eswm_miirr().*);
+    try std.testing.expectEqual(@as(u32, 0), soc.ether.ra8_eswm_miicr0().*);
+    try std.testing.expectEqual(@as(u32, 0), soc.ether.ra8_eswm_miicr1().*);
+    try std.testing.expectEqual(@as(u32, 0), soc.ether.ra8_eswm_miirr().*);
 }
 
 test "rgmii_select warm reset" {
     prep();
-    c.ra8_eswm_miirr().* = c.k_ra8_eswm_miirr_rgrst1;
+    soc.ether.ra8_eswm_miirr().* = soc.ether.k_ra8_eswm_miirr_rgrst1;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_rgmii_select(c.k_ra8_eth_mii_port_1));
     try std.testing.expectEqual(
-        c.k_ra8_eswm_miicr_txcide | @as(u32, c.k_ra8_eswm_miicr_miisel_rgmii),
-        c.ra8_eswm_miicr1().*,
+        soc.ether.k_ra8_eswm_miicr_txcide | @as(u32, soc.ether.k_ra8_eswm_miicr_miisel_rgmii),
+        soc.ether.ra8_eswm_miicr1().*,
     );
     try std.testing.expectEqual(
-        @as(u32, c.k_ra8_eswm_miirr_rgrst1),
-        c.ra8_eswm_miirr().* & @as(u32, c.k_ra8_eswm_miirr_rgrst1),
+        @as(u32, soc.ether.k_ra8_eswm_miirr_rgrst1),
+        soc.ether.ra8_eswm_miirr().* & @as(u32, soc.ether.k_ra8_eswm_miirr_rgrst1),
     );
 }

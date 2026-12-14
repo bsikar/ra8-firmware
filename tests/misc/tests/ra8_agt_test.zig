@@ -6,6 +6,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const soc = @import("soc_ra8");
 
 const k_ra8_agt_test_channel_valid: u8 = 0;
 const k_ra8_agt_test_channel_middle: u8 = 5;
@@ -59,13 +60,13 @@ test "agt cascade propagates AGT0 and AGT1 MSTP failures" {
     c.ra8_fake_mmap_reset();
     c.ra8_fake_mmio_reset();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_init());
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_nth_wait(&c.ra8_mstp().*.MSTPCRD, 0));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_nth_wait(&soc.mstp.ra8_mstp().*.MSTPCRD, 0));
     try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.ra8_agt_start_cascade(&cfg));
 
     c.ra8_fake_mmap_reset();
     c.ra8_fake_mmio_reset();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_init());
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_nth_wait(&c.ra8_mstp().*.MSTPCRD, 1));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_nth_wait(&soc.mstp.ra8_mstp().*.MSTPCRD, 1));
     try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.ra8_agt_start_cascade(&cfg));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_agt_deinit(k_ra8_agt_cascade_lo_channel));
 
@@ -81,13 +82,13 @@ test "agt mstp acquire read-back timeout" {
     c.ra8_fake_mmap_reset();
     c.ra8_fake_mmio_reset();
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&c.ra8_mstp().*.MSTPCRD));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&soc.mstp.ra8_mstp().*.MSTPCRD));
     try std.testing.expectEqual(
         c.k_ra8_err_hw_timeout,
         c.ra8_agt_start_free_run(k_ra8_agt_test_channel_valid, k_ra8_agt_test_reload),
     );
 
-    const reg: *volatile c.r_agt_regs_t = @ptrCast(c.ra8_agt(k_ra8_agt_test_channel_valid));
+    const reg: *volatile soc.agt.r_agt_regs_t = @ptrCast(soc.agt.ra8_agt(k_ra8_agt_test_channel_valid).?);
     try std.testing.expectEqual(@as(u8, 0), reg.AGTCR);
     try std.testing.expectEqual(@as(u16, 0), reg.AGT);
 
@@ -107,7 +108,7 @@ test "agt start_free_run happy" {
         c.ra8_agt_start_free_run(k_ra8_agt_test_channel_valid, k_ra8_agt_test_reload),
     );
 
-    const reg: *volatile c.r_agt_regs_t = @ptrCast(c.ra8_agt(k_ra8_agt_test_channel_valid));
+    const reg: *volatile soc.agt.r_agt_regs_t = @ptrCast(soc.agt.ra8_agt(k_ra8_agt_test_channel_valid).?);
     try std.testing.expectEqual(k_ra8_agt_test_reload, reg.AGT);
     try std.testing.expectEqual(k_ra8_agt_test_tstart_bit, reg.AGTCR);
     try std.testing.expectEqual(@as(u8, 0), reg.AGTMR1);
@@ -120,7 +121,7 @@ test "agt start_free_run middle channel" {
         c.k_ra8_ok,
         c.ra8_agt_start_free_run(k_ra8_agt_test_channel_middle, k_ra8_agt_test_reload),
     );
-    const reg: *volatile c.r_agt_regs_t = @ptrCast(c.ra8_agt(k_ra8_agt_test_channel_middle));
+    const reg: *volatile soc.agt.r_agt_regs_t = @ptrCast(soc.agt.ra8_agt(k_ra8_agt_test_channel_middle).?);
     try std.testing.expectEqual(k_ra8_agt_test_reload, reg.AGT);
 }
 
@@ -153,7 +154,7 @@ test "agt stop happy" {
     );
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_agt_stop(k_ra8_agt_test_channel_valid));
 
-    const reg: *volatile c.r_agt_regs_t = @ptrCast(c.ra8_agt(k_ra8_agt_test_channel_valid));
+    const reg: *volatile soc.agt.r_agt_regs_t = @ptrCast(soc.agt.ra8_agt(k_ra8_agt_test_channel_valid).?);
     try std.testing.expectEqual(@as(u8, 0), reg.AGTCR);
 }
 
@@ -175,7 +176,7 @@ test "agt deinit" {
 test "agt set_reload + status" {
     prepW43();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_agt_set_reload(k_ra8_agt_test_channel_valid, 0xBEEF));
-    try std.testing.expectEqual(@as(u16, 0xBEEF), c.ra8_agt(k_ra8_agt_test_channel_valid).*.AGT);
+    try std.testing.expectEqual(@as(u16, 0xBEEF), soc.agt.ra8_agt(k_ra8_agt_test_channel_valid).?.AGT);
 
     var mask: u8 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_agt_get_status(k_ra8_agt_test_channel_valid, &mask));
@@ -222,7 +223,7 @@ test "agt start_pulse_output compare A" {
         .compare = c.k_ra8_agt_pulse_compare_a,
     };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_agt_start_pulse_output(k_ra8_agt_test_channel_valid, &cfg));
-    const reg: *volatile c.r_agt_regs_t = @ptrCast(c.ra8_agt(k_ra8_agt_test_channel_valid));
+    const reg: *volatile soc.agt.r_agt_regs_t = @ptrCast(soc.agt.ra8_agt(k_ra8_agt_test_channel_valid).?);
     try std.testing.expectEqual(@as(u8, 0x01), reg.AGTMR1);
     try std.testing.expectEqual(@as(u8, 0x05), reg.AGTIOC);
     try std.testing.expectEqual(@as(u8, 0x03), reg.AGTCMSR);
@@ -242,7 +243,7 @@ test "agt start_pulse_output compare B + inverted polarity" {
         .compare = c.k_ra8_agt_pulse_compare_b,
     };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_agt_start_pulse_output(k_ra8_agt_test_channel_last, &cfg));
-    const reg: *volatile c.r_agt_regs_t = @ptrCast(c.ra8_agt(k_ra8_agt_test_channel_last));
+    const reg: *volatile soc.agt.r_agt_regs_t = @ptrCast(soc.agt.ra8_agt(k_ra8_agt_test_channel_last).?);
     try std.testing.expectEqual(@as(u8, 0x04), reg.AGTIOC);
     try std.testing.expectEqual(@as(u8, 0x30), reg.AGTCMSR);
     try std.testing.expectEqual(@as(u16, 0xFFFF), reg.AGTCMA);
@@ -259,7 +260,7 @@ test "agt start_pulse_output no compare" {
         .compare = c.k_ra8_agt_pulse_compare_none,
     };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_agt_start_pulse_output(k_ra8_agt_test_channel_valid, &cfg));
-    const reg: *volatile c.r_agt_regs_t = @ptrCast(c.ra8_agt(k_ra8_agt_test_channel_valid));
+    const reg: *volatile soc.agt.r_agt_regs_t = @ptrCast(soc.agt.ra8_agt(k_ra8_agt_test_channel_valid).?);
     try std.testing.expectEqual(@as(u8, 0x00), reg.AGTCMSR);
     try std.testing.expectEqual(@as(u16, 0xFFFF), reg.AGTCMA);
     try std.testing.expectEqual(@as(u16, 0xFFFF), reg.AGTCMB);
@@ -328,8 +329,8 @@ test "agt start_cascade happy" {
         .ctx = null,
     };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_agt_start_cascade(&cfg));
-    const lo: *volatile c.r_agt_regs_t = @ptrCast(c.ra8_agt(0));
-    const hi: *volatile c.r_agt_regs_t = @ptrCast(c.ra8_agt(1));
+    const lo: *volatile soc.agt.r_agt_regs_t = @ptrCast(soc.agt.ra8_agt(0).?);
+    const hi: *volatile soc.agt.r_agt_regs_t = @ptrCast(soc.agt.ra8_agt(1).?);
     try std.testing.expectEqual(k_ra8_agt_test_cas_lo16, lo.AGT);
     try std.testing.expectEqual(k_ra8_agt_test_cas_hi16, hi.AGT);
     try std.testing.expectEqual(@as(u8, 0x00), lo.AGTMR1);
@@ -349,7 +350,7 @@ test "agt start_cascade div8" {
         .ctx = null,
     };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_agt_start_cascade(&cfg));
-    const lo: *volatile c.r_agt_regs_t = @ptrCast(c.ra8_agt(0));
+    const lo: *volatile soc.agt.r_agt_regs_t = @ptrCast(soc.agt.ra8_agt(0).?);
     try std.testing.expectEqual(@as(u8, 0x10), lo.AGTMR1);
 }
 
@@ -362,7 +363,7 @@ test "agt start_cascade div2" {
         .ctx = null,
     };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_agt_start_cascade(&cfg));
-    const lo: *volatile c.r_agt_regs_t = @ptrCast(c.ra8_agt(0));
+    const lo: *volatile soc.agt.r_agt_regs_t = @ptrCast(soc.agt.ra8_agt(0).?);
     try std.testing.expectEqual(@as(u8, 0x30), lo.AGTMR1);
 }
 

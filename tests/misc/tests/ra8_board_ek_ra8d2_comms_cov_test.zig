@@ -11,6 +11,7 @@
 const std = @import("std");
 const c = @import("c");
 const ra8_core = @import("ra8_core");
+const soc = @import("soc_ra8");
 
 const k_board_poison_len: u8 = 0xAA;
 const k_sys_oscsf_all_ready: u8 = 0xFF;
@@ -22,13 +23,13 @@ fn resetState() void {
 }
 
 fn cgcInitWithOscsfPreseed() void {
-    c.ra8_sys_oscsf().* = k_sys_oscsf_all_ready;
+    soc.system.ra8_sys_oscsf().* = k_sys_oscsf_all_ready;
     _ = c.ra8_cgc_init();
 }
 
 test "mipi_dsi_init: phy ok -> dsi ok -> hs_clock times out (lines 154,155,167)" {
     resetState();
-    c.ra8_mipi_phy_reg32(c.k_ra8_mipi_phy_off_sfr).* = c.k_ra8_mipi_phy_sfr_ready_mask;
+    soc.mipi_phy.ra8_mipi_phy_reg32(soc.mipi_phy.k_ra8_mipi_phy_off_sfr).* = soc.mipi_phy.k_ra8_mipi_phy_sfr_ready_mask;
     const err = c.ra8_board_mipi_dsi_init();
     try std.testing.expect(err != c.k_ra8_ok);
 }
@@ -36,8 +37,8 @@ test "mipi_dsi_init: phy ok -> dsi ok -> hs_clock times out (lines 154,155,167)"
 test "mipi_dsi_init: MSTP timeout propagates" {
     resetState();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_init());
-    c.ra8_mipi_phy_reg32(c.k_ra8_mipi_phy_off_sfr).* = c.k_ra8_mipi_phy_sfr_ready_mask;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&c.ra8_mstp().*.MSTPCRC));
+    soc.mipi_phy.ra8_mipi_phy_reg32(soc.mipi_phy.k_ra8_mipi_phy_off_sfr).* = soc.mipi_phy.k_ra8_mipi_phy_sfr_ready_mask;
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&soc.mstp.ra8_mstp().*.MSTPCRC));
     try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.ra8_board_mipi_dsi_init());
     c.ra8_fake_mmio_reset();
 }
@@ -67,7 +68,7 @@ test "board_clocks_init: null output rejected" {
 
 test "board_clocks_init: CGC failure propagated" {
     resetState();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(c.ra8_sys_oscsf()));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(soc.system.ra8_sys_oscsf()));
     var rates: c.ra8_board_clock_rates_t = .{ .cpuclk0_hz = 1, .pclka_hz = 2 };
     try std.testing.expect(c.ra8_board_clocks_init(&rates) != c.k_ra8_ok);
     try std.testing.expectEqual(@as(u32, 1), rates.cpuclk0_hz);
@@ -76,7 +77,7 @@ test "board_clocks_init: CGC failure propagated" {
 
 test "board_clocks_init: qualified rates published" {
     resetState();
-    c.ra8_sys_oscsf().* = k_sys_oscsf_all_ready;
+    soc.system.ra8_sys_oscsf().* = k_sys_oscsf_all_ready;
     var rates = std.mem.zeroes(c.ra8_board_clock_rates_t);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_clocks_init(&rates));
     try std.testing.expectEqual(@as(u32, c.k_ra8_cpuclk0_hz), rates.cpuclk0_hz);
@@ -105,10 +106,10 @@ test "uart_console_init: MSTP timeout propagates" {
     resetState();
     cgcInitWithOscsfPreseed();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_init());
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&c.ra8_mstp().*.MSTPCRB));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&soc.mstp.ra8_mstp().*.MSTPCRB));
     try std.testing.expectEqual(c.k_ra8_err_hw_init_failed, c.ra8_board_uart_console_init(115200));
     var ref: u8 = k_board_poison_len;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_get_refcount(c.k_ra8_mstp_sci8, &ref));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_get_refcount(soc.mstp.k_ra8_mstp_sci8, &ref));
     try std.testing.expectEqual(@as(u8, 0), ref);
     c.ra8_fake_mmio_reset();
 }
@@ -119,7 +120,7 @@ test "uart_console_read: no byte available returns ok (lines 294-299)" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_uart_console_init(115200));
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_fake_mmio_fail_wait(&c.ra8_sci(c.k_ra8_board_uart_console_sci_channel).*.CSR),
+        c.ra8_fake_mmio_fail_wait(&soc.sci.ra8_sci(c.k_ra8_board_uart_console_sci_channel).?.CSR),
     );
 
     var buf: [4]u8 = @splat(0);
@@ -131,8 +132,8 @@ test "uart_console_read: no byte available returns ok (lines 294-299)" {
 
 test "uart_console_read: byte available copies byte (lines 301-304)" {
     c.ra8_fake_mmio_reset();
-    const sci_reg = c.ra8_sci(c.k_ra8_board_uart_console_sci_channel);
-    sci_reg.*.CSR = @as(u32, 1) << @intCast(c.k_ra8_sci_csr_bit_rdrf);
+    const sci_reg = soc.sci.ra8_sci(c.k_ra8_board_uart_console_sci_channel).?;
+    sci_reg.*.CSR = @as(u32, 1) << @intCast(soc.sci.k_ra8_sci_csr_bit_rdrf);
 
     var buf = [_]u8{ k_sys_oscsf_all_ready, k_sys_oscsf_all_ready };
     var out_len: usize = 0;

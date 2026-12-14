@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const soc = @import("soc_ra8");
 
 const k_doc_probe_docr: u8 = 0xFF;
 const k_doc_probe_dodir: u16 = 0xAAAA;
@@ -12,8 +13,8 @@ const k_doc_probe_dodsr0: u16 = 0x5555;
 const k_ra8_doc_test_a: u16 = 0x1234;
 const k_ra8_doc_test_b: u16 = 0x00FF;
 
-fn docRegs() *volatile c.r_doc_regs_t {
-    return @ptrCast(c.ra8_doc());
+fn docRegs() *volatile soc.doc.r_doc_regs_t {
+    return @ptrCast(soc.doc.ra8_doc());
 }
 
 test "doc init clears regs" {
@@ -37,7 +38,7 @@ test "doc add16 programs the add-mode register trace" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_doc_add16(k_ra8_doc_test_a, k_ra8_doc_test_b, &sum));
 
     const reg = docRegs();
-    try std.testing.expectEqual(@as(u8, c.k_ra8_doc_mode_add), reg.DOCR & @as(u8, c.k_ra8_doc_mask_oms));
+    try std.testing.expectEqual(@as(u8, soc.doc.k_ra8_doc_mode_add), reg.DOCR & @as(u8, soc.doc.k_ra8_doc_mask_oms));
     const dodir: *volatile u16 = @ptrCast(&reg.DODIR);
     try std.testing.expectEqual(k_ra8_doc_test_b, dodir.*);
     const dodsr0: *volatile u16 = @ptrCast(&reg.DODSR0);
@@ -57,7 +58,7 @@ test "doc sub16 programs the subtract-mode register trace" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_doc_sub16(k_ra8_doc_test_a, k_ra8_doc_test_b, &diff));
 
     const reg = docRegs();
-    try std.testing.expectEqual(@as(u8, c.k_ra8_doc_mode_subtract), reg.DOCR & @as(u8, c.k_ra8_doc_mask_oms));
+    try std.testing.expectEqual(@as(u8, soc.doc.k_ra8_doc_mode_subtract), reg.DOCR & @as(u8, soc.doc.k_ra8_doc_mask_oms));
     const dodir: *volatile u16 = @ptrCast(&reg.DODIR);
     try std.testing.expectEqual(k_ra8_doc_test_b, dodir.*);
     const dodsr0: *volatile u16 = @ptrCast(&reg.DODSR0);

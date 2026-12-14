@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const soc = @import("soc_ra8");
 
 const k_ra8_cac_test_upper: u16 = 0xAAAA;
 const k_ra8_cac_test_lower: u16 = 0x5555;
@@ -33,7 +34,7 @@ test "cac init writes limits" {
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_cac_init(k_ra8_cac_test_upper, k_ra8_cac_test_lower));
 
-    const reg = c.ra8_cac();
+    const reg = soc.cac.ra8_cac();
     try std.testing.expectEqual(k_ra8_cac_test_upper, reg.*.CAULVR);
     try std.testing.expectEqual(k_ra8_cac_test_lower, reg.*.CALLVR);
     try std.testing.expectEqual(@as(u8, 0), reg.*.CACR0);
@@ -49,7 +50,7 @@ test "cac measure null out pointer" {
 test "cac init wait seam delayed and exhausted" {
     c.ra8_fake_mmap_reset();
     c.ra8_fake_mmio_reset();
-    const reg = c.ra8_cac();
+    const reg = soc.cac.ra8_cac();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_satisfy_after(&reg.*.CACR0, 2));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_cac_init(1, 0));
 
@@ -64,7 +65,7 @@ test "cac init propagates MSTP timeout" {
     c.ra8_fake_mmap_reset();
     c.ra8_fake_mmio_reset();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_init());
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&c.ra8_mstp().*.MSTPCRC));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&soc.mstp.ra8_mstp().*.MSTPCRC));
     try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.ra8_cac_init(1, 0));
 
     c.ra8_fake_mmio_reset();
@@ -75,7 +76,7 @@ test "cac init propagates MSTP timeout" {
 test "cac measure happy path" {
     c.ra8_fake_mmap_reset();
 
-    const reg = c.ra8_cac();
+    const reg = soc.cac.ra8_cac();
     reg.*.CASTR = @as(u8, 1) << k_ra8_cac_test_mendf_bit;
     reg.*.CACNTBR = k_ra8_cac_test_captured;
 
@@ -96,24 +97,24 @@ test "cac deinit" {
     prepW43();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_cac_init(k_ra8_cac_test_upper, k_ra8_cac_test_lower));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_cac_deinit());
-    try std.testing.expectEqual(@as(u8, 0), c.ra8_cac().*.CACR0);
+    try std.testing.expectEqual(@as(u8, 0), soc.cac.ra8_cac().*.CACR0);
 }
 
 test "cac status read + clear" {
     prepW43();
 
-    c.ra8_cac().*.CASTR = @as(u8, c.k_ra8_cac_status_mendf) | @as(u8, c.k_ra8_cac_status_ferrf);
+    soc.cac.ra8_cac().*.CASTR = @as(u8, c.k_ra8_cac_status_mendf) | @as(u8, c.k_ra8_cac_status_ferrf);
     var mask: u8 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_cac_get_status(&mask));
     try std.testing.expectEqual(@as(u8, c.k_ra8_cac_status_mendf) | @as(u8, c.k_ra8_cac_status_ferrf), mask);
 
-    c.ra8_cac().*.CAICR = 0;
+    soc.cac.ra8_cac().*.CAICR = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_cac_clear_status(@as(u8, c.k_ra8_cac_status_mendf)));
-    try std.testing.expectEqual(@as(u8, c.k_ra8_cac_status_mendf) << k_castr_to_caicr_shift, c.ra8_cac().*.CAICR);
+    try std.testing.expectEqual(@as(u8, c.k_ra8_cac_status_mendf) << k_castr_to_caicr_shift, soc.cac.ra8_cac().*.CAICR);
 
-    c.ra8_cac().*.CAICR = 0;
+    soc.cac.ra8_cac().*.CAICR = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_cac_clear_status(@as(u8, c.k_ra8_cac_status_ferrf)));
-    try std.testing.expectEqual(@as(u8, c.k_ra8_cac_status_ferrf) << k_castr_to_caicr_shift, c.ra8_cac().*.CAICR);
+    try std.testing.expectEqual(@as(u8, c.k_ra8_cac_status_ferrf) << k_castr_to_caicr_shift, soc.cac.ra8_cac().*.CAICR);
 
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_cac_get_status(null));
 }
@@ -122,15 +123,15 @@ test "cac attach + dispatch" {
     prepW43();
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_cac_attach_handler(&stubCacCb, @ptrFromInt(0xC0)));
-    c.ra8_cac().*.CASTR = @as(u8, c.k_ra8_cac_status_mendf);
-    c.ra8_cac().*.CAICR = 0;
+    soc.cac.ra8_cac().*.CASTR = @as(u8, c.k_ra8_cac_status_mendf);
+    soc.cac.ra8_cac().*.CAICR = 0;
     c.ra8_cac_dispatch();
     try std.testing.expectEqual(@as(u32, 1), s_cac_cb_count);
     try std.testing.expectEqual(@as(u8, c.k_ra8_cac_status_mendf), s_cac_cb_last_mask);
-    try std.testing.expectEqual(@as(u8, c.k_ra8_cac_status_mendf) << k_castr_to_caicr_shift, c.ra8_cac().*.CAICR);
+    try std.testing.expectEqual(@as(u8, c.k_ra8_cac_status_mendf) << k_castr_to_caicr_shift, soc.cac.ra8_cac().*.CAICR);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_cac_attach_handler(null, null));
-    c.ra8_cac().*.CASTR = @as(u8, c.k_ra8_cac_status_ovff);
+    soc.cac.ra8_cac().*.CASTR = @as(u8, c.k_ra8_cac_status_ovff);
     c.ra8_cac_dispatch();
     try std.testing.expectEqual(@as(u32, 1), s_cac_cb_count);
 }

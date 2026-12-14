@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const soc = @import("soc_ra8");
 
 const k_t_dfu_stride: u8 = 7;
 const k_t_tamper_body_mask: u8 = 0xA5;
@@ -20,7 +21,7 @@ const k_test_lied_body_len: u32 = 32;
 const k_test_dfu_seq: u32 = 7;
 
 fn fakeMarkProgramReady() void {
-    c.ra8_mram_reg8(@intCast(c.k_ra8_mram_off_mrcps)).* = @intCast(c.k_ra8_mrcps_mask_abufemp);
+    soc.flash.ra8_mram_reg8(@intCast(soc.flash.k_ra8_mram_off_mrcps)).* = @intCast(soc.flash.k_ra8_mrcps_mask_abufemp);
 }
 
 fn fillBodyPattern(buf: []u8) void {

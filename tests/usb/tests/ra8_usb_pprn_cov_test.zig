@@ -6,6 +6,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const soc = @import("soc_ra8");
 
 const k_t_wlen_device_id: u16 = 64;
 const k_test_pprn_brdy_bit: u16 = 0x0008;
@@ -35,7 +36,7 @@ test "ra8_usb_pprn_init maps a controller-init failure to hw_init_failed" {
 
     var i: u16 = 0;
     while (i < k_test_pprn_mstp_saturate) : (i += 1) {
-        _ = c.ra8_mstp_enable(c.k_ra8_mstp_usbfs);
+        _ = c.ra8_mstp_enable(soc.mstp.k_ra8_mstp_usbfs);
     }
 
     try std.testing.expectEqual(c.k_ra8_err_hw_init_failed, c.ra8_usb_pprn_init(c.k_ra8_usb_speed_fs));
@@ -45,9 +46,9 @@ test "ra8_usb_pprn_recv delivers a drained OUT packet and stamps got_len" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_pprn_init(c.k_ra8_usb_speed_fs));
 
-    const reg = c.ra8_usb_fs();
+    const reg = soc.usb.ra8_usb_fs();
     reg.*.BRDYSTS = k_test_pprn_brdy_bit;
-    reg.*.CFIFOCTR = @as(u16, @intCast(c.k_ra8_fifoctr_frdy)) | k_test_pprn_dtln;
+    reg.*.CFIFOCTR = @as(u16, @intCast(soc.usb.k_ra8_fifoctr_frdy)) | k_test_pprn_dtln;
 
     var buf: [k_test_pprn_recv_cap]u8 = @splat(0);
     var got: u16 = 0;
@@ -59,7 +60,7 @@ test "ra8_usb_pprn_recv reports no_data and zeroes got_len on an empty pipe" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_pprn_init(c.k_ra8_usb_speed_fs));
 
-    const reg = c.ra8_usb_fs();
+    const reg = soc.usb.ra8_usb_fs();
     reg.*.BRDYSTS = 0;
 
     var buf: [k_test_pprn_recv_cap]u8 = @splat(0);

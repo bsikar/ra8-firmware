@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const soc = @import("soc_ra8");
 
 const k_t_fb_addr: u32 = c.k_ra8_board_sdram_base;
 const k_t_tex_addr: u32 = c.k_ra8_board_sdram_base + 0x100000;
@@ -16,8 +17,8 @@ const k_t_fill_col: u32 = 0xFF112233;
 const k_t_budget: u32 = 64;
 const k_t_max_test_px: usize = 80;
 
-fn reg32(off: c.ra8_drw_off_t) *volatile u32 {
-    return @ptrCast(c.ra8_drw_reg32(off));
+fn reg32(off: soc.drw.ra8_drw_off_t) *volatile u32 {
+    return @ptrCast(soc.drw.ra8_drw_reg32(off));
 }
 
 fn prepDrw(pitch_px: u16) !void {
@@ -26,7 +27,7 @@ fn prepDrw(pitch_px: u16) !void {
     const cfg: c.ra8_drw_config_t = .{
         .framebuffer_addr = k_t_fb_addr,
         .pitch_px = pitch_px,
-        .format = c.k_ra8_drw_writefmt_rgb565,
+        .format = soc.drw.k_ra8_drw_writefmt_rgb565,
         .enable_caches = false,
         .enable_buffered_writes = false,
     };
@@ -45,21 +46,21 @@ test "drw_mve: TEXMASK [31:11] packing and bounds" {
         .pitch_px = @intCast(k_t_view_w),
         .u_mask = @intCast(k_t_view_w - 1),
         .v_mask = k_t_view_w * (k_t_band_h - 1),
-        .format = c.k_ra8_drw_readfmt_rgb565,
+        .format = soc.drw.k_ra8_drw_readfmt_rgb565,
         .clamp_x = true,
         .clamp_y = true,
     };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_set_texture(&tex));
-    const expected: u32 = (tex.v_mask << c.k_ra8_drw_texmask_vmask_pos) | @as(u32, tex.u_mask);
-    try std.testing.expectEqual(expected, reg32(c.k_ra8_drw_off_texmask).*);
+    const expected: u32 = (tex.v_mask << soc.drw.k_ra8_drw_texmask_vmask_pos) | @as(u32, tex.u_mask);
+    try std.testing.expectEqual(expected, reg32(soc.drw.k_ra8_drw_off_texmask).*);
 
     tex.pitch_px = 0;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_drw_set_texture(&tex));
     tex.pitch_px = @intCast(k_t_view_w);
-    tex.u_mask = @intCast(c.k_ra8_drw_texmask_umask_max + 1);
+    tex.u_mask = @intCast(soc.drw.k_ra8_drw_texmask_umask_max + 1);
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_drw_set_texture(&tex));
     tex.u_mask = @intCast(k_t_view_w - 1);
-    tex.v_mask = c.k_ra8_drw_texmask_vmask_max + 1;
+    tex.v_mask = soc.drw.k_ra8_drw_texmask_vmask_max + 1;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_drw_set_texture(&tex));
 }
 
@@ -89,28 +90,28 @@ test "drw_mve: blit_textured_subrect HUM registers and Copy reset" {
         .pitch_px = 256,
         .u_mask = 255,
         .v_mask = 256 * 127,
-        .format = c.k_ra8_drw_readfmt_rgb565,
+        .format = soc.drw.k_ra8_drw_readfmt_rgb565,
         .clamp_x = true,
         .clamp_y = true,
     };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_set_texture(&tex));
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_drw_blit_textured_subrect(&rect, @intCast(c.k_ra8_drw_texmask_umask_max + 1), 0),
+        c.ra8_drw_blit_textured_subrect(&rect, @intCast(soc.drw.k_ra8_drw_texmask_umask_max + 1), 0),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_drw_blit_textured_subrect(&rect, 0, @intCast(c.k_ra8_drw_max_height_px)),
+        c.ra8_drw_blit_textured_subrect(&rect, 0, @intCast(soc.drw.k_ra8_drw_max_height_px)),
     );
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_blit_textured_subrect(&rect, 12, 45));
-    try std.testing.expectEqual(@as(u32, 12) * c.k_ra8_drw_subpixel_unit, reg32(c.k_ra8_drw_off_lustart).*);
-    try std.testing.expectEqual(@as(u32, c.k_ra8_drw_subpixel_unit), reg32(c.k_ra8_drw_off_luxadd).*);
-    try std.testing.expectEqual(@as(u32, 0), reg32(c.k_ra8_drw_off_luyadd).*);
-    try std.testing.expectEqual(@as(u32, 45) * 256, reg32(c.k_ra8_drw_off_lvstarti).*);
-    try std.testing.expectEqual(@as(u32, 256), reg32(c.k_ra8_drw_off_lvyaddi).*);
-    try std.testing.expectEqual(@as(u32, c.k_ra8_drw_colorize_copy_color1), reg32(c.k_ra8_drw_off_color1).*);
-    try std.testing.expectEqual(@as(u32, c.k_ra8_drw_colorize_copy_color2), reg32(c.k_ra8_drw_off_color2).*);
+    try std.testing.expectEqual(@as(u32, 12) * soc.drw.k_ra8_drw_subpixel_unit, reg32(soc.drw.k_ra8_drw_off_lustart).*);
+    try std.testing.expectEqual(@as(u32, soc.drw.k_ra8_drw_subpixel_unit), reg32(soc.drw.k_ra8_drw_off_luxadd).*);
+    try std.testing.expectEqual(@as(u32, 0), reg32(soc.drw.k_ra8_drw_off_luyadd).*);
+    try std.testing.expectEqual(@as(u32, 45) * 256, reg32(soc.drw.k_ra8_drw_off_lvstarti).*);
+    try std.testing.expectEqual(@as(u32, 256), reg32(soc.drw.k_ra8_drw_off_lvyaddi).*);
+    try std.testing.expectEqual(@as(u32, soc.drw.k_ra8_drw_colorize_copy_color1), reg32(soc.drw.k_ra8_drw_off_color1).*);
+    try std.testing.expectEqual(@as(u32, soc.drw.k_ra8_drw_colorize_copy_color2), reg32(soc.drw.k_ra8_drw_off_color2).*);
 }
 
 test "drw_mve: 1D rgb888/gray8/rgba8888 to rgb565 parity" {
@@ -206,7 +207,7 @@ test "drw_mve: band blit clipping, chunked staging, zero-copy rgb565" {
         byte.* = @truncate((i * 41 + 7) & 0xFF);
     }
 
-    reg32(c.k_ra8_drw_off_origin).* = 0;
+    reg32(soc.drw.k_ra8_drw_off_origin).* = 0;
     var job: c.ra8_drw_mve_band_blit_t = .{
         .src_pixels = &src,
         .src_w = @intCast(k_t_small_w),
@@ -224,16 +225,16 @@ test "drw_mve: band blit clipping, chunked staging, zero-copy rgb565" {
         .poll_budget = k_t_budget,
     };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_mve_blit_band(&job));
-    try std.testing.expectEqual(@as(u32, 0), reg32(c.k_ra8_drw_off_origin).*);
+    try std.testing.expectEqual(@as(u32, 0), reg32(soc.drw.k_ra8_drw_off_origin).*);
 
     job.dst_x = 8;
     job.dst_y = -14;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_mve_blit_band(&job));
-    try std.testing.expectEqual(k_t_tex_addr, reg32(c.k_ra8_drw_off_texorigin).*);
-    try std.testing.expectEqual(k_t_small_w, reg32(c.k_ra8_drw_off_lvyaddi).*);
+    try std.testing.expectEqual(k_t_tex_addr, reg32(soc.drw.k_ra8_drw_off_texorigin).*);
+    try std.testing.expectEqual(k_t_small_w, reg32(soc.drw.k_ra8_drw_off_lvyaddi).*);
     try std.testing.expectEqual(
         @as(u32, 0),
-        reg32(c.k_ra8_drw_off_control2).* & @as(u32, c.k_ra8_drw_control2_textureenable),
+        reg32(soc.drw.k_ra8_drw_off_control2).* & @as(u32, soc.drw.k_ra8_drw_control2_textureenable),
     );
 
     job.src_bpp = @intCast(c.k_ra8_drw_px_bpp_rgb565);
@@ -242,8 +243,8 @@ test "drw_mve: band blit clipping, chunked staging, zero-copy rgb565" {
     job.dst_x = -4;
     job.dst_y = -5;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_mve_blit_band(&job));
-    try std.testing.expectEqual(@as(u32, 4) * c.k_ra8_drw_subpixel_unit, reg32(c.k_ra8_drw_off_lustart).*);
-    try std.testing.expectEqual(@as(u32, 5) * k_t_small_w, reg32(c.k_ra8_drw_off_lvstarti).*);
+    try std.testing.expectEqual(@as(u32, 4) * soc.drw.k_ra8_drw_subpixel_unit, reg32(soc.drw.k_ra8_drw_off_lustart).*);
+    try std.testing.expectEqual(@as(u32, 5) * k_t_small_w, reg32(soc.drw.k_ra8_drw_off_lvstarti).*);
     try std.testing.expectEqual(false, c.ra8_drw_mve_is_hardware_enabled());
 }
 
@@ -267,17 +268,17 @@ test "drw_mve MC/DC: zero-copy vs staged selection" {
         .poll_budget = k_t_budget,
     };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_mve_blit_band(&job));
-    try std.testing.expectEqual(k_t_fb_addr + 0x1000, reg32(c.k_ra8_drw_off_texorigin).*);
+    try std.testing.expectEqual(k_t_fb_addr + 0x1000, reg32(soc.drw.k_ra8_drw_off_texorigin).*);
 
     job.src_bpp = @intCast(c.k_ra8_drw_px_bpp_rgb888);
     job.stage_565 = &stage;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_mve_blit_band(&job));
-    try std.testing.expectEqual(k_t_tex_addr, reg32(c.k_ra8_drw_off_texorigin).*);
+    try std.testing.expectEqual(k_t_tex_addr, reg32(soc.drw.k_ra8_drw_off_texorigin).*);
 
     job.src_bpp = @intCast(c.k_ra8_drw_px_bpp_rgb565);
     job.stage_565 = &stage;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_mve_blit_band(&job));
-    try std.testing.expectEqual(k_t_tex_addr, reg32(c.k_ra8_drw_off_texorigin).*);
+    try std.testing.expectEqual(k_t_tex_addr, reg32(soc.drw.k_ra8_drw_off_texorigin).*);
 
     job.stage_cap_px = 4;
     try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.ra8_drw_mve_blit_band(&job));

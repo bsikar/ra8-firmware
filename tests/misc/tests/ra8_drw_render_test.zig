@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const soc = @import("soc_ra8");
 
 const k_drw_alpha_opaque: u32 = 0xFF000000;
 const k_drw_grey_step: u32 = 0x010101;
@@ -41,8 +42,8 @@ const k_drw_dl_cap: usize = 32;
 const k_drw_dl_tiny_cap: usize = 8;
 const k_drw_dl_fill_cap: usize = 9;
 
-fn reg32(off: c.ra8_drw_off_t) *volatile u32 {
-    return @ptrCast(c.ra8_drw_reg32(off));
+fn reg32(off: soc.drw.ra8_drw_off_t) *volatile u32 {
+    return @ptrCast(soc.drw.ra8_drw_reg32(off));
 }
 
 fn prep() void {
@@ -54,7 +55,7 @@ fn makeCfg() c.ra8_drw_config_t {
     return .{
         .framebuffer_addr = k_ra8_drw_test_fb_addr_lo,
         .pitch_px = k_ra8_drw_test_pitch_px,
-        .format = c.k_ra8_drw_writefmt_argb8888,
+        .format = soc.drw.k_ra8_drw_writefmt_argb8888,
         .enable_caches = true,
         .enable_buffered_writes = true,
     };
@@ -66,7 +67,7 @@ fn makeTex() c.ra8_drw_texture_t {
         .pitch_px = 256,
         .u_mask = 0x00FF,
         .v_mask = 0x00FF,
-        .format = c.k_ra8_drw_readfmt_argb8888,
+        .format = soc.drw.k_ra8_drw_readfmt_argb8888,
         .clamp_x = true,
         .clamp_y = true,
         .filter_x = true,
@@ -76,7 +77,7 @@ fn makeTex() c.ra8_drw_texture_t {
         .enable_color_key = true,
         .color_key_rgb = k_ra8_drw_test_color_key,
         .enable_rle = false,
-        .rle_pixel_width = c.k_ra8_drw_rle_4byte,
+        .rle_pixel_width = soc.drw.k_ra8_drw_rle_4byte,
         .clut_offset = k_ra8_drw_test_clut_off,
     };
 }
@@ -86,45 +87,45 @@ test "drw set_texture ARGB8888 + filter + clamp + colour key" {
     const tex = makeTex();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_set_texture(&tex));
 
-    try std.testing.expectEqual(tex.base_addr, reg32(c.k_ra8_drw_off_texorigin).*);
-    try std.testing.expectEqual(@as(u32, tex.pitch_px), reg32(c.k_ra8_drw_off_texpitch).*);
-    const expected_mask: u32 = ((tex.v_mask & @as(u32, c.k_ra8_drw_texmask_vmask_mask)) << c.k_ra8_drw_texmask_vmask_pos) |
-        (@as(u32, tex.u_mask) & @as(u32, c.k_ra8_drw_texmask_umask_mask));
-    try std.testing.expectEqual(expected_mask, reg32(c.k_ra8_drw_off_texmask).*);
-    try std.testing.expectEqual(@as(u32, tex.clut_offset), reg32(c.k_ra8_drw_off_texcloffset).*);
+    try std.testing.expectEqual(tex.base_addr, reg32(soc.drw.k_ra8_drw_off_texorigin).*);
+    try std.testing.expectEqual(@as(u32, tex.pitch_px), reg32(soc.drw.k_ra8_drw_off_texpitch).*);
+    const expected_mask: u32 = ((tex.v_mask & @as(u32, soc.drw.k_ra8_drw_texmask_vmask_mask)) << soc.drw.k_ra8_drw_texmask_vmask_pos) |
+        (@as(u32, tex.u_mask) & @as(u32, soc.drw.k_ra8_drw_texmask_umask_mask));
+    try std.testing.expectEqual(expected_mask, reg32(soc.drw.k_ra8_drw_off_texmask).*);
+    try std.testing.expectEqual(@as(u32, tex.clut_offset), reg32(soc.drw.k_ra8_drw_off_texcloffset).*);
 
-    const ctl2 = reg32(c.k_ra8_drw_off_control2).*;
-    try std.testing.expect((ctl2 & @as(u32, c.k_ra8_drw_control2_textureenable)) != 0);
-    try std.testing.expect((ctl2 & @as(u32, c.k_ra8_drw_control2_textureclampx)) != 0);
-    try std.testing.expect((ctl2 & @as(u32, c.k_ra8_drw_control2_texturefiltery)) != 0);
-    try std.testing.expect((ctl2 & @as(u32, c.k_ra8_drw_control2_colkeyenable)) != 0);
-    const rfl = (ctl2 >> c.k_ra8_drw_control2_readformatl_pos) & 0x3;
-    const rfh = (ctl2 >> c.k_ra8_drw_control2_readformath_pos) & 0x3;
+    const ctl2 = reg32(soc.drw.k_ra8_drw_off_control2).*;
+    try std.testing.expect((ctl2 & @as(u32, soc.drw.k_ra8_drw_control2_textureenable)) != 0);
+    try std.testing.expect((ctl2 & @as(u32, soc.drw.k_ra8_drw_control2_textureclampx)) != 0);
+    try std.testing.expect((ctl2 & @as(u32, soc.drw.k_ra8_drw_control2_texturefiltery)) != 0);
+    try std.testing.expect((ctl2 & @as(u32, soc.drw.k_ra8_drw_control2_colkeyenable)) != 0);
+    const rfl = (ctl2 >> soc.drw.k_ra8_drw_control2_readformatl_pos) & 0x3;
+    const rfh = (ctl2 >> soc.drw.k_ra8_drw_control2_readformath_pos) & 0x3;
     try std.testing.expectEqual(@as(u32, 2), (rfh << 2) | rfl);
 }
 
 test "drw set_texture CLUT + RLE bits" {
     prep();
     var tex = makeTex();
-    tex.format = c.k_ra8_drw_readfmt_clut8;
+    tex.format = soc.drw.k_ra8_drw_readfmt_clut8;
     tex.enable_clut = true;
     tex.clut_565 = true;
     tex.enable_rle = true;
-    tex.rle_pixel_width = c.k_ra8_drw_rle_2byte;
+    tex.rle_pixel_width = soc.drw.k_ra8_drw_rle_2byte;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_set_texture(&tex));
-    const ctl2 = reg32(c.k_ra8_drw_off_control2).*;
-    try std.testing.expect((ctl2 & @as(u32, c.k_ra8_drw_control2_clutenable)) != 0);
-    try std.testing.expect((ctl2 & @as(u32, c.k_ra8_drw_control2_clutformat_565)) != 0);
-    try std.testing.expect((ctl2 & @as(u32, c.k_ra8_drw_control2_rleenable)) != 0);
-    const rle_field = (ctl2 >> c.k_ra8_drw_control2_rlepixel_pos) & 0x3;
-    try std.testing.expectEqual(@as(u32, c.k_ra8_drw_rle_2byte), rle_field);
+    const ctl2 = reg32(soc.drw.k_ra8_drw_off_control2).*;
+    try std.testing.expect((ctl2 & @as(u32, soc.drw.k_ra8_drw_control2_clutenable)) != 0);
+    try std.testing.expect((ctl2 & @as(u32, soc.drw.k_ra8_drw_control2_clutformat_565)) != 0);
+    try std.testing.expect((ctl2 & @as(u32, soc.drw.k_ra8_drw_control2_rleenable)) != 0);
+    const rle_field = (ctl2 >> soc.drw.k_ra8_drw_control2_rlepixel_pos) & 0x3;
+    try std.testing.expectEqual(@as(u32, soc.drw.k_ra8_drw_rle_2byte), rle_field);
 }
 
 test "drw set_texture rejects null + oversize pitch" {
     prep();
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_drw_set_texture(null));
     var tex = makeTex();
-    tex.pitch_px = @intCast(c.k_ra8_drw_max_texpitch_tx + 1);
+    tex.pitch_px = @intCast(soc.drw.k_ra8_drw_max_texpitch_tx + 1);
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_drw_set_texture(&tex));
 }
 
@@ -135,10 +136,10 @@ test "drw clear_texture clears CONTROL2 bits" {
     tex.enable_clut = true;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_set_texture(&tex));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_clear_texture());
-    const ctl2 = reg32(c.k_ra8_drw_off_control2).*;
-    try std.testing.expect((ctl2 & @as(u32, c.k_ra8_drw_control2_textureenable)) == 0);
-    try std.testing.expect((ctl2 & @as(u32, c.k_ra8_drw_control2_rleenable)) == 0);
-    try std.testing.expect((ctl2 & @as(u32, c.k_ra8_drw_control2_clutenable)) == 0);
+    const ctl2 = reg32(soc.drw.k_ra8_drw_off_control2).*;
+    try std.testing.expect((ctl2 & @as(u32, soc.drw.k_ra8_drw_control2_textureenable)) == 0);
+    try std.testing.expect((ctl2 & @as(u32, soc.drw.k_ra8_drw_control2_rleenable)) == 0);
+    try std.testing.expect((ctl2 & @as(u32, soc.drw.k_ra8_drw_control2_clutenable)) == 0);
 }
 
 test "drw load_clut writes addr + data" {
@@ -148,8 +149,8 @@ test "drw load_clut writes addr + data" {
         entry.* = k_drw_alpha_opaque | (@as(u32, @intCast(i)) * k_drw_grey_step);
     }
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_load_clut(0, &entries, k_ra8_drw_test_clut_count));
-    try std.testing.expectEqual(@as(u32, 0), reg32(c.k_ra8_drw_off_texcladdr).*);
-    try std.testing.expectEqual(entries[k_ra8_drw_test_clut_count - 1], reg32(c.k_ra8_drw_off_texcldata).*);
+    try std.testing.expectEqual(@as(u32, 0), reg32(soc.drw.k_ra8_drw_off_texcladdr).*);
+    try std.testing.expectEqual(entries[k_ra8_drw_test_clut_count - 1], reg32(soc.drw.k_ra8_drw_off_texcldata).*);
 
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_drw_load_clut(0, null, 1));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_drw_load_clut(0, &entries, 0));
@@ -172,29 +173,29 @@ test "drw fill_rect happy" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_fill_rect(&rect));
 
     const expected_size: u32 = (@as(u32, k_ra8_drw_test_rect_h) << 16) | @as(u32, k_ra8_drw_test_rect_w);
-    try std.testing.expectEqual(expected_size, reg32(c.k_ra8_drw_off_size).*);
-    try std.testing.expectEqual(k_ra8_drw_test_rect_color, reg32(c.k_ra8_drw_off_color1).*);
+    try std.testing.expectEqual(expected_size, reg32(soc.drw.k_ra8_drw_off_size).*);
+    try std.testing.expectEqual(k_ra8_drw_test_rect_color, reg32(soc.drw.k_ra8_drw_off_color1).*);
 
     const expected_origin: u32 = k_ra8_drw_test_fb_addr_lo +
         (((@as(u32, @intCast(k_ra8_drw_test_rect_y)) * @as(u32, k_ra8_drw_test_pitch_px)) +
-            @as(u32, @intCast(k_ra8_drw_test_rect_x))) * c.k_ra8_drw_bytes_px_32bpp);
-    try std.testing.expectEqual(expected_origin, reg32(c.k_ra8_drw_off_origin).*);
+            @as(u32, @intCast(k_ra8_drw_test_rect_x))) * soc.drw.k_ra8_drw_bytes_px_32bpp);
+    try std.testing.expectEqual(expected_origin, reg32(soc.drw.k_ra8_drw_off_origin).*);
 
-    try std.testing.expectEqual(@as(u32, 0), reg32(c.k_ra8_drw_off_l1start).*);
-    try std.testing.expectEqual(@as(u32, 0), reg32(c.k_ra8_drw_off_l2start).*);
-    try std.testing.expectEqual(@as(u32, 0), reg32(c.k_ra8_drw_off_l3start).*);
-    try std.testing.expectEqual(@as(u32, 0), reg32(c.k_ra8_drw_off_l4start).*);
+    try std.testing.expectEqual(@as(u32, 0), reg32(soc.drw.k_ra8_drw_off_l1start).*);
+    try std.testing.expectEqual(@as(u32, 0), reg32(soc.drw.k_ra8_drw_off_l2start).*);
+    try std.testing.expectEqual(@as(u32, 0), reg32(soc.drw.k_ra8_drw_off_l3start).*);
+    try std.testing.expectEqual(@as(u32, 0), reg32(soc.drw.k_ra8_drw_off_l4start).*);
 
-    try std.testing.expectEqual(@as(u32, 0), reg32(c.k_ra8_drw_off_l1xadd).*);
-    try std.testing.expectEqual(@as(u32, 0), reg32(c.k_ra8_drw_off_l2xadd).*);
-    try std.testing.expectEqual(@as(u32, 0), reg32(c.k_ra8_drw_off_l3xadd).*);
-    try std.testing.expectEqual(@as(u32, 0), reg32(c.k_ra8_drw_off_l4xadd).*);
-    try std.testing.expectEqual(@as(u32, 0), reg32(c.k_ra8_drw_off_l1yadd).*);
-    try std.testing.expectEqual(@as(u32, 0), reg32(c.k_ra8_drw_off_l2yadd).*);
-    try std.testing.expectEqual(@as(u32, 0), reg32(c.k_ra8_drw_off_l3yadd).*);
-    try std.testing.expectEqual(@as(u32, 0), reg32(c.k_ra8_drw_off_l4yadd).*);
+    try std.testing.expectEqual(@as(u32, 0), reg32(soc.drw.k_ra8_drw_off_l1xadd).*);
+    try std.testing.expectEqual(@as(u32, 0), reg32(soc.drw.k_ra8_drw_off_l2xadd).*);
+    try std.testing.expectEqual(@as(u32, 0), reg32(soc.drw.k_ra8_drw_off_l3xadd).*);
+    try std.testing.expectEqual(@as(u32, 0), reg32(soc.drw.k_ra8_drw_off_l4xadd).*);
+    try std.testing.expectEqual(@as(u32, 0), reg32(soc.drw.k_ra8_drw_off_l1yadd).*);
+    try std.testing.expectEqual(@as(u32, 0), reg32(soc.drw.k_ra8_drw_off_l2yadd).*);
+    try std.testing.expectEqual(@as(u32, 0), reg32(soc.drw.k_ra8_drw_off_l3yadd).*);
+    try std.testing.expectEqual(@as(u32, 0), reg32(soc.drw.k_ra8_drw_off_l4yadd).*);
 
-    try std.testing.expectEqual(@as(u32, 0), reg32(c.k_ra8_drw_off_control).*);
+    try std.testing.expectEqual(@as(u32, 0), reg32(soc.drw.k_ra8_drw_off_control).*);
 }
 
 test "drw fill_rect null" {
@@ -248,9 +249,9 @@ test "drw blit_textured_rect happy + bad args" {
         .color_argb8888 = 0,
     };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_blit_textured_rect(&rect));
-    try std.testing.expectEqual(@as(u32, 0), reg32(c.k_ra8_drw_off_control).*);
-    try std.testing.expectEqual(@as(u32, c.k_ra8_drw_subpixel_unit), reg32(c.k_ra8_drw_off_luxadd).*);
-    try std.testing.expectEqual(@as(u32, tex.pitch_px), reg32(c.k_ra8_drw_off_lvyaddi).*);
+    try std.testing.expectEqual(@as(u32, 0), reg32(soc.drw.k_ra8_drw_off_control).*);
+    try std.testing.expectEqual(@as(u32, soc.drw.k_ra8_drw_subpixel_unit), reg32(soc.drw.k_ra8_drw_off_luxadd).*);
+    try std.testing.expectEqual(@as(u32, tex.pitch_px), reg32(soc.drw.k_ra8_drw_off_lvyaddi).*);
 
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_drw_blit_textured_rect(null));
     var bad = rect;
@@ -272,11 +273,11 @@ test "drw draw_line writes limiters + bands" {
         .color_argb8888 = k_ra8_drw_test_rect_color,
     };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_draw_line(&line));
-    try std.testing.expectEqual(line.color_argb8888, reg32(c.k_ra8_drw_off_color1).*);
-    const expected_band: u32 = @as(u32, line.width_px) * @as(u32, c.k_ra8_drw_subpixel_unit);
-    try std.testing.expectEqual(expected_band, reg32(c.k_ra8_drw_off_l1band).*);
-    try std.testing.expectEqual(expected_band, reg32(c.k_ra8_drw_off_l2band).*);
-    try std.testing.expectEqual(@as(u32, c.k_ra8_drw_control_line_quad), reg32(c.k_ra8_drw_off_control).*);
+    try std.testing.expectEqual(line.color_argb8888, reg32(soc.drw.k_ra8_drw_off_color1).*);
+    const expected_band: u32 = @as(u32, line.width_px) * @as(u32, soc.drw.k_ra8_drw_subpixel_unit);
+    try std.testing.expectEqual(expected_band, reg32(soc.drw.k_ra8_drw_off_l1band).*);
+    try std.testing.expectEqual(expected_band, reg32(soc.drw.k_ra8_drw_off_l2band).*);
+    try std.testing.expectEqual(@as(u32, soc.drw.k_ra8_drw_control_line_quad), reg32(soc.drw.k_ra8_drw_off_control).*);
 
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_drw_draw_line(null));
     var bad = line;
@@ -298,8 +299,8 @@ test "drw draw_triangle writes 3 limiters" {
         .color_argb8888 = k_ra8_drw_test_rect_color,
     };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_draw_triangle(&tri));
-    try std.testing.expectEqual(@as(u32, c.k_ra8_drw_control_triangle), reg32(c.k_ra8_drw_off_control).*);
-    try std.testing.expectEqual(tri.color_argb8888, reg32(c.k_ra8_drw_off_color1).*);
+    try std.testing.expectEqual(@as(u32, soc.drw.k_ra8_drw_control_triangle), reg32(soc.drw.k_ra8_drw_off_control).*);
+    try std.testing.expectEqual(tri.color_argb8888, reg32(soc.drw.k_ra8_drw_off_color1).*);
 
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_drw_draw_triangle(null));
 }
@@ -314,7 +315,7 @@ test "drw run_dlist alignment + happy" {
 
     const dlist: *const u32 = @ptrFromInt(k_ra8_drw_test_dlist_addr);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_run_dlist(dlist));
-    try std.testing.expectEqual(k_ra8_drw_test_dlist_addr, reg32(c.k_ra8_drw_off_dliststart).*);
+    try std.testing.expectEqual(k_ra8_drw_test_dlist_addr, reg32(soc.drw.k_ra8_drw_off_dliststart).*);
 }
 
 fn buildClearFill(buf: [*]u32, cap: u32) !u32 {
@@ -345,7 +346,7 @@ fn assertClearFillWords(buf: []const u32) !void {
     const box_size: u32 = (@as(u32, k_drw_dl_box_wh) << 16) | @as(u32, k_drw_dl_box_wh);
     const box_origin: u32 = k_ra8_drw_test_fb_addr_lo +
         (((@as(u32, @intCast(k_drw_dl_box_xy)) * @as(u32, k_ra8_drw_test_pitch_px)) +
-            @as(u32, @intCast(k_drw_dl_box_xy))) * c.k_ra8_drw_bytes_px_32bpp);
+            @as(u32, @intCast(k_drw_dl_box_xy))) * soc.drw.k_ra8_drw_bytes_px_32bpp);
     const want = [k_drw_dl_words]u32{
         k_drw_dl_tag_color1,
         k_drw_dl_clear_color,
@@ -471,7 +472,7 @@ test "drw MC/DC: dlist_run OR" {
     };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_dlist_run(&v1));
     const expected_dliststart: u32 = @truncate(@intFromPtr(&buf));
-    try std.testing.expectEqual(expected_dliststart, reg32(c.k_ra8_drw_off_dliststart).*);
+    try std.testing.expectEqual(expected_dliststart, reg32(soc.drw.k_ra8_drw_off_dliststart).*);
 
     var v2: c.ra8_drw_dlist_t = .{
         .buf = &buf,
@@ -507,29 +508,29 @@ test "drw perf arm/read/reset" {
     prep();
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_drw_perf_arm(c.k_ra8_drw_perfev_active_cycles, c.k_ra8_drw_perfev_fb_read),
+        c.ra8_drw_perf_arm(soc.drw.k_ra8_drw_perfev_active_cycles, soc.drw.k_ra8_drw_perfev_fb_read),
     );
-    const expected: u32 = (@as(u32, c.k_ra8_drw_perfev_fb_read) << 16) | @as(u32, c.k_ra8_drw_perfev_active_cycles);
-    try std.testing.expectEqual(expected, reg32(c.k_ra8_drw_off_perftrigger).*);
-    try std.testing.expectEqual(@as(u32, 0), reg32(c.k_ra8_drw_off_perfcount1).*);
-    try std.testing.expectEqual(@as(u32, 0), reg32(c.k_ra8_drw_off_perfcount2).*);
+    const expected: u32 = (@as(u32, soc.drw.k_ra8_drw_perfev_fb_read) << 16) | @as(u32, soc.drw.k_ra8_drw_perfev_active_cycles);
+    try std.testing.expectEqual(expected, reg32(soc.drw.k_ra8_drw_off_perftrigger).*);
+    try std.testing.expectEqual(@as(u32, 0), reg32(soc.drw.k_ra8_drw_off_perfcount1).*);
+    try std.testing.expectEqual(@as(u32, 0), reg32(soc.drw.k_ra8_drw_off_perfcount2).*);
 
-    reg32(c.k_ra8_drw_off_perfcount1).* = k_drw_probe_perfcount1;
+    reg32(soc.drw.k_ra8_drw_off_perfcount1).* = k_drw_probe_perfcount1;
     var count: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_perf_read(c.k_ra8_drw_perfctr_1, &count));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_perf_read(soc.drw.k_ra8_drw_perfctr_1, &count));
     try std.testing.expectEqual(@as(u32, 0x12345678), count);
 
-    reg32(c.k_ra8_drw_off_perfcount2).* = k_drw_probe_perfcount2;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_perf_reset(c.k_ra8_drw_perfctr_1));
-    try std.testing.expectEqual(@as(u32, 0), reg32(c.k_ra8_drw_off_perfcount1).*);
-    try std.testing.expectEqual(@as(u32, 0xDEADBEEF), reg32(c.k_ra8_drw_off_perfcount2).*);
+    reg32(soc.drw.k_ra8_drw_off_perfcount2).* = k_drw_probe_perfcount2;
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_perf_reset(soc.drw.k_ra8_drw_perfctr_1));
+    try std.testing.expectEqual(@as(u32, 0), reg32(soc.drw.k_ra8_drw_off_perfcount1).*);
+    try std.testing.expectEqual(@as(u32, 0xDEADBEEF), reg32(soc.drw.k_ra8_drw_off_perfcount2).*);
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_drw_perf_read(c.k_ra8_drw_perfctr_1, null));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_drw_perf_read(@as(c.ra8_drw_perfcounter_id_t, 42), &count));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_drw_perf_reset(@as(c.ra8_drw_perfcounter_id_t, 42)));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_drw_perf_read(soc.drw.k_ra8_drw_perfctr_1, null));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_drw_perf_read(@as(soc.drw.ra8_drw_perfcounter_id_t, 42), &count));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_drw_perf_reset(@as(soc.drw.ra8_drw_perfcounter_id_t, 42)));
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_drw_perf_arm(@as(c.ra8_drw_perftrigger_t, 0xBAD), c.k_ra8_drw_perfev_disabled),
+        c.ra8_drw_perf_arm(@as(soc.drw.ra8_drw_perftrigger_t, 0xBAD), soc.drw.k_ra8_drw_perfev_disabled),
     );
 }
 
@@ -538,19 +539,19 @@ test "drw MC/DC: cache_flush + perf_arm 2-cond decisions" {
     const cfg = makeCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_init(&cfg));
 
-    _ = reg32(c.k_ra8_drw_off_cachectl).*;
+    _ = reg32(soc.drw.k_ra8_drw_off_cachectl).*;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_cache_flush(true, false));
-    const after_v1 = reg32(c.k_ra8_drw_off_cachectl).*;
-    try std.testing.expect((after_v1 & @as(u32, c.k_ra8_drw_cachectl_cflushfx)) != 0);
+    const after_v1 = reg32(soc.drw.k_ra8_drw_off_cachectl).*;
+    try std.testing.expect((after_v1 & @as(u32, soc.drw.k_ra8_drw_cachectl_cflushfx)) != 0);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_cache_flush(false, true));
-    const after_v2 = reg32(c.k_ra8_drw_off_cachectl).*;
-    try std.testing.expect((after_v2 & @as(u32, c.k_ra8_drw_cachectl_cflushtx)) != 0);
+    const after_v2 = reg32(soc.drw.k_ra8_drw_off_cachectl).*;
+    try std.testing.expect((after_v2 & @as(u32, soc.drw.k_ra8_drw_cachectl_cflushtx)) != 0);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_cache_flush(false, false));
 
-    const in_range: c.ra8_drw_perftrigger_t = @intCast(0);
-    const out_range: c.ra8_drw_perftrigger_t = @intCast(0xBAD);
+    const in_range: soc.drw.ra8_drw_perftrigger_t = @intCast(0);
+    const out_range: soc.drw.ra8_drw_perftrigger_t = @intCast(0xBAD);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_perf_arm(in_range, in_range));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_drw_perf_arm(out_range, in_range));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_drw_perf_arm(in_range, out_range));
