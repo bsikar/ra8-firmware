@@ -85,22 +85,4 @@ macro(_ra8_app_vendored_flags)
   endif()
 
 
-  # The vendored xz-embedded decoder (SOUP): one measured -Wno plus
-  # -fno-strict-aliasing, matching tests/cmake/core_hal.cmake. Its
-  # attacker-facing memory-safety net is the ASan/UBSan libFuzzer harness
-  # (fuzz_unarch_xz) plus the bounded first-party wrapper (unarch_xz.c), which
-  # is held to the full warning bar and charges every decode against the
-  # decompression-limits policy. Measured on all four xz TUs under
-  # arm-none-eabi-gcc 13.3.1 at -O0 by removing one flag at a time:
-  # -Wconversion fires (xz_dec_lzma2.c int -> uint16_t), and -Wsign-conversion
-  # never does on its own because gcc's -Wno-conversion already covers it.
-  if(_ra8_xz_vendor)
-    set(_ra8_xz_compile_options
-        -Wno-conversion # xz_dec_lzma2.c narrows an int to uint16_t in upstream SOUP.
-        -fno-strict-aliasing
-    )
-    set_source_files_properties(
-      ${_ra8_xz_vendor} PROPERTIES COMPILE_OPTIONS "${_ra8_xz_compile_options}"
-    )
-  endif()
 endmacro()

@@ -57,5 +57,4 @@ test "universal shared_libs include parity matches cmake/ra8_shared_libs.cmake" 
 test "per-TU ARM SOUP flags isolate vendored parsers from first-party sources" {
     try std.testing.expectEqual(@as(usize, 0), arm.compileOptionsFor("apps/board/stand_alone/ereader/src/main.zig").len);
     try std.testing.expect(arm.compileOptionsFor("apps/shared_libs/third_party/stb/stb_truetype_impl.c").len > 0);
-    try std.testing.expect(arm.compileOptionsFor("apps/shared_libs/third_party/xz_embedded/xz_dec_lzma2.c").len == 2);
 }

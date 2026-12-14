@@ -101,35 +101,6 @@ pub const epub_soup_c_flags = [_][]const u8{
     "-fno-strict-aliasing",
 };
 
-/// Measured SOUP flags for vendored xz-embedded decoder TUs.
-pub const xz_soup_c_flags = [_][]const u8{
-    "-std=gnu23",
-    "-DRA8_OFF_TARGET",
-    "-DUNIT_TEST",
-    "-Wall",
-    "-Wextra",
-    "-Werror",
-    "-Wconversion",
-    "-Wcast-qual",
-    "-Wcast-align",
-    "-Wdouble-promotion",
-    "-Wformat=2",
-    "-Wpointer-arith",
-    "-Wshadow",
-    "-Wundef",
-    "-Wvla",
-    "-Wwrite-strings",
-    "-Wbad-function-cast",
-    "-Wmissing-declarations",
-    "-Wmissing-prototypes",
-    "-Wnested-externs",
-    "-Wold-style-definition",
-    "-Wredundant-decls",
-    "-Wstrict-prototypes",
-    "-Wno-conversion",
-    "-fno-strict-aliasing",
-};
-
 /// Shared test harness / mock / fixture include roots (relative to `tests/`).
 pub const test_shared_include_dirs = [_][]const u8{
     "fixtures/inc",
@@ -205,7 +176,6 @@ pub const common_include_dirs = [_][]const u8{
     "../port/esp-hosted/tests/inc",
     "../apps/shared_libs/third_party/miniz",
     "../apps/shared_libs/third_party/stb",
-    "../apps/shared_libs/third_party/xz_embedded",
     "../libs/ra8_secure_app/inc",
     // Module-private src/ directories for MC/DC internal header access
     "../libs/ra8_core/src",

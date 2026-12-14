@@ -922,19 +922,10 @@ macro(_ra8_app_collect_sources)
   # transitively by comic (the CBT / wrapped-open backends), and only
   # once. The gzip leg reuses the miniz DEFLATE core supplied by the
   # epub block above or the bare-miniz block below.
-  set(_ra8_xz_vendor "")
   if(("unarch" IN_LIST _RA8_APP_LIBS) OR ("comic" IN_LIST _RA8_APP_LIBS))
-    set(_ra8_xz_vendor
-        ${RA8_REPO_ROOT}/apps/shared_libs/third_party/xz_embedded/xz_crc32.c
-        ${RA8_REPO_ROOT}/apps/shared_libs/third_party/xz_embedded/xz_crc64.c
-        ${RA8_REPO_ROOT}/apps/shared_libs/third_party/xz_embedded/xz_dec_lzma2.c
-        ${RA8_REPO_ROOT}/apps/shared_libs/third_party/xz_embedded/xz_dec_stream.c
-    )
-    list(APPEND _ra8_lib_extra ${_ra8_xz_vendor})
     list(
       APPEND
       _ra8_lib_inc
-      ${RA8_REPO_ROOT}/apps/shared_libs/third_party/xz_embedded
       ${RA8_REPO_ROOT}/apps/shared_libs/unarch/inc
       ${RA8_REPO_ROOT}/apps/shared_libs/third_party/miniz
     )

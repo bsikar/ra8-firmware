@@ -64,13 +64,6 @@ const first_party_globs = [_]SourceGlob{
 /// `fake_mmap_obj` so its load-time constructor always links into executables.
 const explicit_first_party_sources = [_][]const u8{};
 
-const xz_third_party_sources = [_][]const u8{
-    "../apps/shared_libs/third_party/xz_embedded/xz_crc32.c",
-    "../apps/shared_libs/third_party/xz_embedded/xz_crc64.c",
-    "../apps/shared_libs/third_party/xz_embedded/xz_dec_lzma2.c",
-    "../apps/shared_libs/third_party/xz_embedded/xz_dec_stream.c",
-};
-
 pub const CoreHalBundle = struct {
     lib: *std.Build.Step.Compile,
     mocks_lib: *std.Build.Step.Compile,
@@ -141,13 +134,6 @@ pub const CoreHalBundle = struct {
         core_mod.addCSourceFile(.{
             .file = b.path("../apps/shared_libs/third_party/stb/stb_truetype_impl.c"),
             .flags = stbtt_flags.items,
-        });
-
-        // Vendored xz-embedded decoder SOUP
-        core_mod.addCSourceFiles(.{
-            .root = b.path("."),
-            .files = &xz_third_party_sources,
-            .flags = &paths.xz_soup_c_flags,
         });
 
 

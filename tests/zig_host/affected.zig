@@ -379,9 +379,6 @@ fn mapThirdPartyPath(path: []const u8, modules: []const []const u8) ?[]const u8 
     if (std.mem.startsWith(u8, path, "apps/shared_libs/third_party/miniz/")) {
         return findOwningModule("apps/shared_libs/epub", modules);
     }
-    if (std.mem.startsWith(u8, path, "apps/shared_libs/third_party/xz_embedded/")) {
-        return findOwningModule("apps/shared_libs/unarch", modules);
-    }
     if (std.mem.startsWith(u8, path, "apps/shared_libs/third_party/stb/")) {
         return findOwningModule("apps/shared_libs/reflow", modules);
     }

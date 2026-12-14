@@ -97,7 +97,6 @@ add_library(
   ${REFLOW_C_SOURCES}
   ${REFLOW_CPP_SOURCES}
   ${EPUB_THIRD_PARTY}
-  ${RA8_XZ_THIRD_PARTY}
   ${RA8_BOARD_EK_RA8D2_SOURCES}
   ${RA8_DFU_SOURCES}
   # esp-hosted RA8 + ThreadX port (piece 1b). Lives under port/esp-hosted
@@ -193,7 +192,6 @@ target_include_directories(
          ${RA8_ESP_HOSTED_HOST_DIR}/common/transport
          ${FW_ROOT}/apps/shared_libs/third_party/miniz
          ${FW_ROOT}/apps/shared_libs/third_party/stb
-         ${FW_ROOT}/apps/shared_libs/third_party/xz_embedded
          ${FW_ROOT}/apps/shared_libs/webp/inc
          ${FW_ROOT}/libs/ra8_secure_app/inc
          # Per-module src/ directories exposed for MC/DC test access to
@@ -281,24 +279,6 @@ if(CMAKE_C_COMPILER_ID STREQUAL "GNU")
 endif()
 set_source_files_properties(${EPUB_THIRD_PARTY} PROPERTIES COMPILE_OPTIONS "${_ra8_wno_7}")
 
-# Vendored xz-embedded decoder (SOUP): silence its warnings and disable strict
-# aliasing like the other vendored decoders. Its allocator and mode selection
-# come from the first-party porting header apps/shared_libs/unarch/inc/xz_config.h
-# (zero-heap pool, XZ_PREALLOC only); the first-party unarch sources (the
-# test-fixture accessor stub is the only C left, RA8FW-1205) are held to the
-# full project warning bar and are NOT listed here.
-# Measured one flag at a time on all four xz TUs under gcc 14.2.0 and clang 18 at
-# -O0: only -Wconversion fires (xz_config.h size_t -> uint32_t in the first-party
-# porting header the decoder includes). -Wno-error masked nothing at all,
-# -Wno-shorten-64-to-32 never fired on either compiler, and -Wno-sign-conversion
-# is subsumed by -Wno-conversion on both; all three are gone.
-set(_ra8_test_xz_compile_options
-    -Wno-conversion # xz_config.h narrows size_t to the decoder's fixed uint32_t ABI.
-    -fno-strict-aliasing
-)
-set_source_files_properties(
-  ${RA8_XZ_THIRD_PARTY} PROPERTIES COMPILE_OPTIONS "${_ra8_test_xz_compile_options}"
-)
 
 
 # Route stb_truetype's per-glyph scratch (vertices, rasteriser edge/point
@@ -323,7 +303,7 @@ set_property(
 # docs/MCDC.md. Per-file COMPILE_OPTIONS overrides the directory
 # add_compile_options() set above when RA8_MCDC=ON.
 if(RA8_MCDC)
-  set(RA8_MCDC_THIRD_PARTY_SOURCES ${EPUB_THIRD_PARTY} ${RA8_XZ_THIRD_PARTY})
+  set(RA8_MCDC_THIRD_PARTY_SOURCES ${EPUB_THIRD_PARTY})
   foreach(_src ${RA8_MCDC_THIRD_PARTY_SOURCES})
     set_property(
       SOURCE ${_src}

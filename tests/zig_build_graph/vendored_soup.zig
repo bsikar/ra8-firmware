@@ -22,18 +22,11 @@ pub const slice = Slice{
     .zig_suite_path = "apps/shared_libs/unarch/tests/unarch_xz_test.zig",
 };
 
-/// Vendored decode-only xz-embedded TUs (`RA8_XZ_THIRD_PARTY`).
-pub const c_sources = [_][]const u8{
-    "apps/shared_libs/third_party/xz_embedded/xz_crc32.c",
-    "apps/shared_libs/third_party/xz_embedded/xz_crc64.c",
-    "apps/shared_libs/third_party/xz_embedded/xz_dec_lzma2.c",
-    "apps/shared_libs/third_party/xz_embedded/xz_dec_stream.c",
-};
+pub const c_sources = [_][]const u8{};
 
 pub const first_party_sources = [_][]const u8{};
 
 pub const include_paths = [_][]const u8{
-    "apps/shared_libs/third_party/xz_embedded",
     "apps/shared_libs/unarch/inc",
     "apps/shared_libs/unarch/tests/inc",
     "libs/ra8_core/inc",
@@ -184,7 +177,6 @@ pub fn addSuite(
     // It drives the owned vendored xz_embedded decoder archive and calls
     // unarch_xz_pool_install/reset (RA8FW-1204) and unarch_io (unarch_io_abi.zig).
     suite.root_module.linkLibrary(unarch_dep.artifact("unarch_xz"));
-    suite.root_module.linkLibrary(unarch_dep.artifact("xz_embedded"));
     suite.root_module.linkLibrary(unarch_dep.artifact("unarch_xz_pool"));
     suite.root_module.linkLibrary(unarch_dep.artifact("unarch_io"));
     suite.root_module.linkLibrary(b.dependency("ra8_imgdec", .{ .target = target, .optimize = optimize }).artifact("ra8_imgdec"));

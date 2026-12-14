@@ -108,7 +108,6 @@ set(RA8_UNIT_TEST_COMMON_INCLUDE_DIRS
     ${RA8_ESP_HOSTED_HOST_DIR}/common/transport
     ${FW_ROOT}/apps/shared_libs/third_party/miniz
     ${FW_ROOT}/apps/shared_libs/third_party/stb
-    ${FW_ROOT}/apps/shared_libs/third_party/xz_embedded
     ${FW_ROOT}/libs/ra8_secure_app/inc
     ${FW_ROOT}/libs/ra8_core/src
     ${FW_ROOT}/libs/ra8_hal/src

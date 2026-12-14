@@ -181,16 +181,6 @@ set(EPUB_CPP_SOURCES "")
 # nothing outside the unarch package test calls.
 file(GLOB_RECURSE UNARCH_SOURCES CONFIGURE_DEPENDS ${FW_ROOT}/apps/shared_libs/unarch/src/*.c)
 # All unarch fixture symbols are embedded via Zig (@embedFile).
-# xz-embedded decode-only SOUP: exactly the TUs the XZ wrapper drives. They
-# include the first-party porting header apps/shared_libs/unarch/inc/xz_config.h
-# (allocator seam + mode selection), so that include dir must stay on the
-# ra8_core_hal PUBLIC list.
-set(RA8_XZ_THIRD_PARTY
-    ${FW_ROOT}/apps/shared_libs/third_party/xz_embedded/xz_crc32.c
-    ${FW_ROOT}/apps/shared_libs/third_party/xz_embedded/xz_crc64.c
-    ${FW_ROOT}/apps/shared_libs/third_party/xz_embedded/xz_dec_lzma2.c
-    ${FW_ROOT}/apps/shared_libs/third_party/xz_embedded/xz_dec_stream.c
-)
 file(GLOB_RECURSE ZOOM_SOURCES CONFIGURE_DEPENDS ${FW_ROOT}/apps/shared_libs/zoom/src/*.c)
 # reflow v1 CMake fallback sources (zig_layout powers ra8_reflow_v2; LiteHTML is retired).
 file(GLOB_RECURSE REFLOW_C_SOURCES CONFIGURE_DEPENDS ${FW_ROOT}/apps/shared_libs/reflow/src/*.c)

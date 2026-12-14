@@ -87,10 +87,6 @@ fn mapThirdPartySharedLib(p: []const u8, modules: *const std.StringHashMap(void)
         if (modules.contains("apps/shared_libs/epub")) try out.put("apps/shared_libs/epub", {});
         return true;
     }
-    if (std.mem.startsWith(u8, p, "apps/shared_libs/third_party/xz_embedded/")) {
-        if (modules.contains("apps/shared_libs/unarch")) try out.put("apps/shared_libs/unarch", {});
-        return true;
-    }
     if (std.mem.startsWith(u8, p, "apps/shared_libs/third_party/stb/")) {
         if (modules.contains("apps/shared_libs/reflow")) try out.put("apps/shared_libs/reflow", {});
         if (modules.contains("apps/shared_libs/rabook_compile")) try out.put("apps/shared_libs/rabook_compile", {});
