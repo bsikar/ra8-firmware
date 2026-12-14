@@ -48,7 +48,7 @@ build app="" build_type="RelWithDebInfo":
         exit 1
     fi
     activate_zig_arm() {
-        if [ -z "${RA8_ZIG:-}" ] || ! command -v "${RA8_ZIG}" >/dev/null 2>&1 || ! command -v arm-none-eabi-gcc >/dev/null 2>&1; then
+        if [ -z "${RA8_ZIG:-}" ] || ! command -v "${RA8_ZIG}" >/dev/null 2>&1; then
             # shellcheck source=scripts/builders/find_tools.sh
             . scripts/builders/find_tools.sh
             ra8_find_tools_activate
