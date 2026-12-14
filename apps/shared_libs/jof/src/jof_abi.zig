@@ -430,7 +430,9 @@ pub export fn priv_jof_png_finish(st: *jof_h.ra8_png_state_t) callconv(.c) jof_h
 /// The ra8_log_error macro's backend entry (ra8_log.h): tag + free-form
 /// message. Declared here because the seam's include closure does not reach
 /// ra8_log.h's macro surface.
-inline fn ra8_log_emit_error(tag: [*c]const u8, message: [*c]const u8) void { ra8_core.log.emitError(@ptrCast(tag), @ptrCast(message)); }
+inline fn ra8_log_emit_error(tag: [*c]const u8, message: [*c]const u8) void {
+    ra8_core.log.emitError(@ptrCast(tag), @ptrCast(message));
+}
 
 /// Paeth predictor (PNG sec 9.4 "Filter type 4: Paeth"). Ports
 /// internal_png_paeth verbatim.
@@ -1975,13 +1977,6 @@ const ra8_imgdec_geom_t = extern struct {
     height_px: u32,
 };
 
-/// JPEG geometry callback type (ra8_jpeg_sw.h): fires once after SOF0, the
-/// consumer hands back the stripe buffer the decoder will fill.
-const ra8_jpeg_sw_geom_fn = ?*const fn (ctx: ?*anyopaque, width: u16, height: u16, channels: u8, stripe_rows: u16, out_stripe: [*c][*c]u8, out_stripe_cap: [*c]u32) callconv(.c) jof_h.ra8_err_t;
-
-/// JPEG stripe sink type (ra8_jpeg_sw.h): same shape as the PNG row hook.
-const ra8_jpeg_sw_rows_fn = ?*const fn (ctx: ?*anyopaque, px: [*c]const u8, width: u16, y0: u16, nrows: u16, channels: u8) callconv(.c) jof_h.ra8_err_t;
-
 /// sizeof(tdefl_compressor), the zero-heap ra8_compress scratch for this target.
 const k_ra8_compress_scratch_bytes: u32 = @sizeOf(jof_h.tdefl_compressor);
 
@@ -1994,26 +1989,13 @@ const k_jof_jpeg_soi_second: u8 = 0xD8;
 /// (ra8_jpeg_sw.h).
 const k_ra8_jpeg_sw_stream_min_window: u32 = 131072;
 
-inline fn ra8_imgdec_sniff(bytes: [*c]const u8, byte_count: u32, out: [*c]ra8_imgdec_format_t) jof_h.ra8_err_t {
-    return ra8_imgdec.c_abi.ra8_imgdec_sniff(bytes, byte_count, @ptrCast(out));
-}
-inline fn ra8_imgdec_dims(bytes: [*c]const u8, byte_count: u32, out: [*c]ra8_imgdec_geom_t) jof_h.ra8_err_t {
-    return ra8_imgdec.c_abi.ra8_imgdec_dims(bytes, byte_count, @ptrCast(out));
-}
-inline fn ra8_jpeg_sw_decode_stripes(pull: jof_h.jof_pull_fn, pull_ctx: ?*anyopaque, window: [*c]u8, window_cap: u32, on_geom: ra8_jpeg_sw_geom_fn, on_rows: ra8_jpeg_sw_rows_fn, cb_ctx: ?*anyopaque) jof_h.ra8_err_t {
-    return ra8_jpeg.abi.swDecodeStripes(pull, pull_ctx, window, window_cap, on_geom, on_rows, cb_ctx);
-}
-inline fn ra8_jpeg_sw_get_dimensions(jpeg_buf: [*c]const u8, jpeg_len: u32, out_w: [*c]u16, out_h: [*c]u16) jof_h.ra8_err_t {
-    return ra8_jpeg.abi.swGetDimensions(jpeg_buf, jpeg_len, out_w, out_h);
-}
-
 /// Container sniff behind the dispatch decision: the shared
 /// ra8_imgdec_sniff over the pulled head, collapsed to format_none on any
 /// error. Ports internal_sniffed.
 fn internal_sniffed(data: [*c]const u8, len: usize) callconv(.c) ra8_imgdec_format_t {
     var fmt: ra8_imgdec_format_t = k_ra8_imgdec_format_none;
     const n: u32 = if (len > @as(usize, 4294967295)) 4294967295 else @intCast(len);
-    const rc = ra8_imgdec_sniff(data, n, &fmt);
+    const rc = ra8_imgdec.c_abi.ra8_imgdec_sniff(data, n, @ptrCast(&fmt));
     if (rc != jof_h.k_ra8_ok) {
         return k_ra8_imgdec_format_none;
     }
@@ -2139,7 +2121,7 @@ fn internal_dispatch(st: *jof_h.jof_prod_state_t, head: [*c]const u8, pfx: *jof_
         if (window == null) {
             return jof_h.k_ra8_err_invalid_size;
         }
-        return ra8_jpeg_sw_decode_stripes(priv_jof_prefix_pull, pfx, @ptrCast(window.?), k_ra8_jpeg_sw_stream_min_window, internal_jpeg_geom, priv_jof_on_rows, st);
+        return ra8_jpeg.abi.swDecodeStripes(&priv_jof_prefix_pull, pfx, @ptrCast(window.?), k_ra8_jpeg_sw_stream_min_window, &internal_jpeg_geom, &priv_jof_on_rows, st);
     }
     const sniffed = internal_sniffed(head, @as(usize, k_jof_sniff_bytes));
     if (sniffed == k_ra8_imgdec_format_png) {
@@ -2160,13 +2142,13 @@ fn internal_probe_sniff(data: [*c]const u8, len: usize, out_w: [*c]u16, out_h: [
     var w: u32 = 0;
     var h: u32 = 0;
     if ((data[0] == k_jof_jpeg_soi_first) and (data[1] == k_jof_jpeg_soi_second)) {
-        return ra8_jpeg_sw_get_dimensions(data, @intCast(len), out_w, out_h);
+        return ra8_jpeg.abi.swGetDimensions(data, @intCast(len), out_w, out_h);
     }
     const sniffed = internal_sniffed(data, len);
     if (sniffed == k_ra8_imgdec_format_png) {
         var geom: ra8_imgdec_geom_t = std.mem.zeroes(ra8_imgdec_geom_t);
         const n: u32 = if (len > @as(usize, 4294967295)) 4294967295 else @intCast(len);
-        const rc = ra8_imgdec_dims(data, n, &geom);
+        const rc = ra8_imgdec.c_abi.ra8_imgdec_dims(data, n, @ptrCast(&geom));
         if (rc != jof_h.k_ra8_ok) {
             return rc;
         }
