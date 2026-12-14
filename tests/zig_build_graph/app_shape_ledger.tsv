@@ -2,12 +2,6 @@
 # app<TAB>name<TAB>listfile<TAB>board<TAB>uses<TAB>flags<TAB>stack_bytes
 # refusal<TAB>listfile<TAB>reason
 app	ra8d2-ereader	apps/board/stand_alone/ereader/CMakeLists.txt	ek_ra8d2	-	aux_srcs,cpu1_image,mram_length,boot_profile	2200
-app	audio_loopback	examples/_unsupported/audio_loopback/CMakeLists.txt	ek_ra8d2	-	-	2200
-app	motor_3phase	examples/_unsupported/motor_3phase/CMakeLists.txt	ek_ra8d2	-	-	2200
-app	threadx_https_client	examples/_unsupported/threadx_https_client/CMakeLists.txt	ek_ra8d2	mbedtls,netxduo,threadx	threadx_heap	4096
-app	threadx_nimble_peripheral	examples/_unsupported/threadx_nimble_peripheral/CMakeLists.txt	ek_ra8d2	nimble,threadx	threadx_heap	2200
-app	threadx_sdcard_demo	examples/_unsupported/threadx_sdcard_demo/CMakeLists.txt	ek_ra8d2	threadx	threadx_heap	2200
-app	usb_audio_device	examples/_unsupported/usb_audio_device/CMakeLists.txt	ek_ra8d2	-	-	2200
 app	compress_demo	examples/ek_ra8d2/hil_needs_revalidation/compress_demo/CMakeLists.txt	ek_ra8d2	-	-	4096
 app	cpu1_pingpong_ipc	examples/ek_ra8d2/hil_needs_revalidation/cpu1_pingpong_ipc/CMakeLists.txt	ek_ra8d2	-	no_nsc,aux_srcs,cpu1_image,ns_inline_image,mram_length	2200
 app	epub_open	examples/ek_ra8d2/hil_needs_revalidation/epub_open/CMakeLists.txt	ek_ra8d2	-	-	16384

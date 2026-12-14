@@ -32,13 +32,14 @@ firmware as Software Of Unknown Provenance (SOUP).
 
 ## Use case in this firmware
 
-<!-- consumer-census: key=threadx total=49 hw_validated=41 c6=8 unsupported=3 -->
+<!-- consumer-census: key=threadx total=46 hw_validated=41 c6=8 -->
 <!-- consumer-census: key=usbx total=26 -->
 
 - Cooperative + preemptive RTOS kernel. This is the kernel substrate for the
-  vendored-middleware world, not a demo-corner component: **49 example
+  vendored-middleware world, not a demo-corner component: **46 example
   applications** declare `USES... threadx`, **41 of them under
-  `examples/ek_ra8d2/hw_validated/`** and 3 under `examples/_unsupported/`.
+  `examples/ek_ra8d2/hw_validated/`** (the 3 `_unsupported` ThreadX demos were
+  pruned under ADR-0025 / `RA8FW-1518`).
   They include all 26 applications that link USBX, all 8 ESP32-C6 applications
   that declare the kernel, and the DFU bootloader family.
   These counts are not transcribed: the census markers above this bullet are
@@ -54,8 +55,7 @@ firmware as Software Of Unknown Provenance (SOUP).
   `threadx_fs_levelx_demo`, `threadx_ipc_demo`, `threadx_levelx_demo`,
   `threadx_mpu_partition_demo`, `threadx_netx_tcp_echo` and
   `threadx_systick_retune` under `hw_validated/hil/`, plus
-  `threadx_usbx_cdc_demo` under `hw_validated/manual/` (three more sit under
-  `examples/_unsupported/`). `threadx_ota_demo` was deleted in `d38587e80` and
+  `threadx_usbx_cdc_demo` under `hw_validated/manual/`. `threadx_ota_demo` was deleted in `d38587e80` and
   no longer exists anywhere in the tree.
 - Provides scheduler, synchronization primitives, and timing for
   NetX Duo and USBX. LevelX is NOT in that set unconditionally:

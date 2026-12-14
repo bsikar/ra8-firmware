@@ -427,7 +427,6 @@ def _print_category_summary(apps: list[AppRecord]) -> None:
             "HIL revalidation queue",
             "ek_ra8d2/hil_needs_revalidation",
         ),
-        ("just apps::filter::unsupported", "Unsupported legacy apps", "_unsupported"),
     )
     for command, description, group in categories:
         print(f"  {command:<35} {description} ({_app_count(groups[group])})")

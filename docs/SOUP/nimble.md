@@ -92,8 +92,8 @@ into NimBLE firmware targets.**
   - `tests/wireless/src/test_app_c6_ble_nimble.c` exercises real `nimble/host`
     GAP advertising, synthetic LE Connection Complete, ATT MTU exchange, and
     disconnect re-advertising over `ra8_c6_model`.
-  - `examples/_unsupported/threadx_nimble_peripheral` retains its compile-only
-    reference build against real `ble_hs_cfg` and `nimble_port_init()`.
+  - Legacy `examples/_unsupported/threadx_nimble_peripheral` was pruned
+    under ADR-0025 (`RA8FW-1518`).
 - Integrity claim category: none (no BLE-driven safety signal in the
   current firmware).
 

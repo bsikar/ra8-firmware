@@ -47,14 +47,14 @@ zig build test -Dsuite=all -j2
 | `special_tests.zig` | Special C targets outside the auto-glob: freestanding core primitives, standalone exFAT fixture test, real TF-PSA-Crypto suites, RA8P1-gated NPU suites, LevelX storage suites, and `test_alphabet_soup`. |
 | `special_wireless_cxx.zig` | Special wireless targets (`ra8_c6link`, NimBLE BLE host, `ra8_wifi` C6 backend, `wifi_hal_join`) and C++17 targets (EPUB/RABOOK XML shims, TFLite-micro op-subset and interpreter suites). |
 
-## Verified Suite Parity (740 Host Tests)
+## Verified Suite Parity (739 Host Tests)
 
 | Suite Selector | Tests | Notes |
 |---|---:|---|
 | `bench` | 1 | `test_ra8_bench_output` |
 | `core` | 22 | Includes standalone `test_ra8_freestanding`, `test_ra8_rand_stub`, `test_ra8_io_stream_posix` |
 | `if` | 6 | `fw_if` clock/timer/PWM ports and RA8 adapters |
-| `security` | 31 | 30 native Zig suites in `tests/security/tests/*_test.zig` (incl. `test_mbedtls_psa_rng`) plus `test_psa_real_kat` |
+| `security` | 30 | 29 native Zig suites in `tests/security/tests/*_test.zig` plus `test_psa_real_kat` |
 | `host` | 2 | `test_ra8_fs_exfat` (decompressed `.gz` fixture) and `test_alphabet_soup` |
 | `hal` | 99 | Peripheral HAL unit and MC/DC suites |
 | `graphics` | 45 | GLCDC, DRW2D, e-paper, camera, display PAL, OV5640 |
@@ -65,7 +65,7 @@ zig build test -Dsuite=all -j2
 | `mocks` | 96 | Host fakes, app host twins, and `test_app_wifi_hal_join` |
 | `misc` | 159 | General subsystem suites, POSIX FS/host tests, RA8P1 `--wrap`, NPU, TFLM C++, crypto KAT |
 | `apps` | 118 | `board_ereader` (11), `app_*` shared libraries (103), `xml_cpp` (3), `test_alphabet_soup` (1) |
-| **`all`** | **740** | Deduplicated total across all domain, app, and special suites |
+| **`all`** | **739** | Deduplicated total across all domain, app, and special suites |
 
 ## Intentional Scope Boundaries
 

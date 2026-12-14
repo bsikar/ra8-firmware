@@ -5,8 +5,7 @@
 //!
 //! Each suite runs as a `b.addTest(...)` artifact linked against `CoreHalBundle`
 //! (`ra8_fake_mmap.o`, `libra8_core_hal.a`, and all migrated Zig archives) with
-//! C headers imported via `translate-c`, except `test_mbedtls_psa_rng` which
-//! compiles the production RNG adapter without `RA8_OFF_TARGET`.
+//! C headers imported via `translate-c`.
 
 const std = @import("std");
 const Translator = @import("translate_c").Translator;
@@ -487,113 +486,25 @@ fn translateHeaders(
     return translator.mod;
 }
 
-fn wireMbedtlsPsaRng(
-    b: *std.Build,
-    ctx: special_tests.SpecialContext,
-    translate_c_dep: *std.Build.Dependency,
-) usize {
-    if (!special_tests.matchesAnySuite(
-        ctx,
-        "test_mbedtls_psa_rng",
-        &.{ "security", "crypto" },
-    )) {
-        return 0;
-    }
-    const tfpsa = b.lazyDependency("tf_psa_crypto", .{}) orelse return 0;
-
-    const wf = b.addWriteFiles();
-    const hdr_file = wf.add("sec_mbedtls_psa_rng_c_api.h",
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include <stdbool.h>
-        \\#include "psa/crypto.h"
-        \\#include "ra8_attributes.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_rsip.h"
-        \\
-    );
-    const translator: Translator = .init(translate_c_dep, .{
-        .c_source_file = hdr_file,
-        .target = ctx.target,
-        .optimize = ctx.c_optimize,
-        .link_libc = false,
-        .default_init = true,
-    });
-    translator.defineCMacro("UNIT_TEST", "1");
-    translator.defineCMacro("MBEDTLS_PSA_CRYPTO_EXTERNAL_RNG", "1");
-    translator.defineCMacro("RA8_LOG_LEVEL", "0");
-    translator.defineCMacro("static_assert", "_Static_assert");
-    translator.defineCMacro("alignas", "_Alignas");
-    translator.addIncludePath(b.path("support/inc"));
-    translator.addIncludePath(b.path("../libs/ra8_core/inc"));
-    translator.addIncludePath(b.path("../soc/ra8/inc"));
-    translator.addIncludePath(b.path("../libs/ra8_hal/inc"));
-    translator.addSystemIncludePath(tfpsa.path("drivers/builtin/include"));
-    translator.addSystemIncludePath(tfpsa.path("include"));
-
-    const test_mod = b.createModule(.{
-        .root_source_file = b.path("security/tests/mbedtls_psa_rng_test.zig"),
-        .target = ctx.target,
-        .optimize = ctx.c_optimize,
-        .link_libc = true,
-        .sanitize_c = .off,
-    });
-    test_mod.addImport("c", translator.mod);
-    test_mod.addIncludePath(b.path("support/inc"));
-    test_mod.addIncludePath(b.path("../libs/ra8_core/inc"));
-    test_mod.addIncludePath(b.path("../soc/ra8/inc"));
-    test_mod.addIncludePath(b.path("../libs/ra8_hal/inc"));
-    test_mod.addSystemIncludePath(tfpsa.path("drivers/builtin/include"));
-    test_mod.addSystemIncludePath(tfpsa.path("include"));
-    test_mod.addCSourceFile(.{
-        .file = b.path("../examples/_unsupported/threadx_https_client/src/mbedtls_psa_rng.c"),
-        .flags = &.{
-            "-std=gnu23",
-            "-DUNIT_TEST",
-            "-DMBEDTLS_PSA_CRYPTO_EXTERNAL_RNG=1",
-            "-DRA8_LOG_LEVEL=0",
-            "-Wall",
-            "-Wextra",
-            "-Werror",
-        },
-    });
-
-    const exe = b.addTest(.{
-        .name = "test_mbedtls_psa_rng",
-        .root_module = test_mod,
-    });
-    ctx.build_step.dependOn(&exe.step);
-    ctx.run_step.dependOn(&b.addRunArtifact(exe).step);
-    special_tests.recordTest(b, ctx.manifest, "security", "test_mbedtls_psa_rng");
-    return 1;
-}
-
 pub fn wireSecuritySuites(b: *std.Build, ctx: special_tests.SpecialContext) usize {
     if (ctx.collect_names != null) {
-        _ = special_tests.matchesAnySuite(ctx, "test_mbedtls_psa_rng", &.{ "security", "crypto" });
         for (standard_specs) |spec| {
             _ = special_tests.matchesAnySuite(ctx, spec.name, &.{"security"});
         }
         return 0;
     }
 
-    var wanted_any = special_tests.matchesAnySuite(
-        ctx,
-        "test_mbedtls_psa_rng",
-        &.{ "security", "crypto" },
-    );
-    if (!wanted_any) {
-        for (standard_specs) |spec| {
-            if (special_tests.matchesAnySuite(ctx, spec.name, &.{"security"})) {
-                wanted_any = true;
-                break;
-            }
+    var wanted_any = false;
+    for (standard_specs) |spec| {
+        if (special_tests.matchesAnySuite(ctx, spec.name, &.{"security"})) {
+            wanted_any = true;
+            break;
         }
     }
     if (!wanted_any) return 0;
 
     const translate_c_dep = b.dependency("translate_c", .{});
-    var count: usize = wireMbedtlsPsaRng(b, ctx, translate_c_dep);
+    var count: usize = 0;
 
     for (standard_specs) |spec| {
         if (!special_tests.matchesAnySuite(ctx, spec.name, &.{"security"})) {

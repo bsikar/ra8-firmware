@@ -20,7 +20,6 @@ default:
     @echo "  just apps::filter::pending_c6      ESP32-C6 bring-up pending queue"
     @echo "  just apps::filter::pending_manual  Manual validation pending queue"
     @echo "  just apps::filter::revalidation    HIL revalidation queue"
-    @echo "  just apps::filter::unsupported     Unsupported legacy apps"
     @echo ""
 
 # Filter HIL automated test applications
@@ -58,7 +57,3 @@ pending_manual:
 # Filter HIL revalidation queue applications
 revalidation:
     /bin/bash -p scripts/dev/ra8_dev.sh apps list ek_ra8d2/hil_needs_revalidation
-
-# Filter unsupported legacy applications
-unsupported:
-    /bin/bash -p scripts/dev/ra8_dev.sh apps list _unsupported

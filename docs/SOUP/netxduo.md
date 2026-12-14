@@ -31,17 +31,17 @@ firmware as Software Of Unknown Provenance (SOUP).
 
 ## Use case in this firmware
 
-<!-- consumer-census: key=netxduo total=7 hw_validated=5 c6=4 unsupported=1 -->
+<!-- consumer-census: key=netxduo total=6 hw_validated=5 c6=4 -->
 
 - Dual IPv4/IPv6 TCP/IP stack. **The TCP/IP core only** -- see "What is not
-  built" below. Seven example applications declare it, **5** of them under
-  `examples/ek_ra8d2/hw_validated/` and **1** under `examples/_unsupported/`.
+  built" below. Six example applications declare it, **5** of them under
+  `examples/ek_ra8d2/hw_validated/` and **1** under `examples/ek_ra8d2/hw_pending/`
+  (legacy `_unsupported/threadx_https_client` was pruned under ADR-0025 / `RA8FW-1518`).
   Two driver bindings carry it:
   - Wired, over the on-chip Ethernet MAC:
     `port/netxduo/src/nx_ether_driver_ra8_eth.c`, used by
-    `examples/ek_ra8d2/hw_validated/hil/threadx_netx_tcp_echo` and by the two
-    TLS apps (`examples/ek_ra8d2/hw_pending/tls_client`,
-    `examples/_unsupported/threadx_https_client`), which get their TLS from
+    `examples/ek_ra8d2/hw_validated/hil/threadx_netx_tcp_echo` and by
+    `examples/ek_ra8d2/hw_pending/tls_client`, which gets its TLS from
     Mbed TLS, not from this component.
   - Wireless, over the ESP32-C6 co-processor:
     `port/netxduo/src/nx_ether_driver_c6.c` (the `netxduo_port_c6` target),

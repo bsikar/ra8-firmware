@@ -274,18 +274,6 @@ pub const apps = [_]CrossApp{
         .threadx_heap = "SDRAM",
     },
     .{
-        // ThreadX + NetX Duo + Mbed TLS HTTPS client demo.
-        .name = "threadx_https_client",
-        .dir = "examples/_unsupported/threadx_https_client",
-        .board = "libs/ra8_board_ek_ra8d2",
-        .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
-        .libraries = &.{},
-        .zig_libraries = &.{},
-        .stack_bytes = 4096,
-        .uses = &.{ "threadx", "netxduo", "mbedtls" },
-        .threadx_heap = "SDRAM",
-    },
-    .{
         // ESP32-C6 esp-hosted RPC round-trip over SPI and ThreadX.
         .name = "c6_fw_version",
         .dir = "examples/ek_ra8d2/hw_validated/c6/c6_fw_version",
@@ -346,17 +334,6 @@ pub const apps = [_]CrossApp{
                 },
             }},
         },
-    },
-    .{
-        // ThreadX + Apache NimBLE Battery Service GATT peripheral demo.
-        .name = "threadx_nimble_peripheral",
-        .dir = "examples/_unsupported/threadx_nimble_peripheral",
-        .board = "libs/ra8_board_ek_ra8d2",
-        .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
-        .libraries = &.{"ra8_board_ek_ra8d2"},
-        .zig_libraries = &.{},
-        .uses = &.{ "threadx", "nimble" },
-        .threadx_heap = "SDRAM",
     },
     .{
         // Apache NimBLE GATT peripheral over ESP32-C6 SPI HCI.

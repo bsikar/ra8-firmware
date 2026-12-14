@@ -40,7 +40,7 @@ Where each column comes from:
 A driver with no sources is a contract declared but not implemented here. One
 with no tests and no apps is exactly the gap this page exists to make visible.
 
-81 drivers: 1 named by a host test, 10 named by an app, 70 by neither, 81 declared but not implemented here.
+81 drivers: 1 named by a host test, 3 named by an app, 77 by neither, 81 declared but not implemented here.
 
 | Driver | Src | Hdr | API | Tests | Apps |
 |---|---:|---:|---:|---:|---:|
@@ -48,13 +48,13 @@ with no tests and no apps is exactly the gap this page exists to make visible.
 | `ra8_adc` | 0 | 1 | 20 | 0 | 0 |
 | `ra8_agt` | 0 | 1 | 11 | 0 | 0 |
 | `ra8_bkup` | 0 | 1 | 23 | 0 | 0 |
-| `ra8_ble` | 0 | 1 | 14 | 0 | 1 |
+| `ra8_ble` | 0 | 1 | 14 | 0 | 0 |
 | `ra8_bscan` | 0 | 1 | 6 | 0 | 0 |
 | `ra8_cac` | 0 | 1 | 9 | 0 | 0 |
 | `ra8_cache` | 0 | 1 | 11 | 0 | 0 |
 | `ra8_canfd` | 0 | 1 | 18 | 0 | 0 |
 | `ra8_ceu` | 0 | 3 | 27 | 0 | 0 |
-| `ra8_cgc` | 0 | 1 | 12 | 0 | 7 |
+| `ra8_cgc` | 0 | 1 | 12 | 0 | 1 |
 | `ra8_cnecc` | 0 | 1 | 25 | 0 | 0 |
 | `ra8_crc` | 0 | 1 | 8 | 1 | 0 |
 | `ra8_dac_b` | 0 | 1 | 12 | 0 | 0 |
@@ -77,14 +77,14 @@ with no tests and no apps is exactly the gap this page exists to make visible.
 | `ra8_fpu_probe` | 0 | 1 | 0 | 0 | 0 |
 | `ra8_fuelgauge` | 0 | 1 | 3 | 0 | 0 |
 | `ra8_glcdc` | 0 | 1 | 21 | 0 | 0 |
-| `ra8_gpt` | 0 | 2 | 30 | 0 | 1 |
+| `ra8_gpt` | 0 | 2 | 30 | 0 | 0 |
 | `ra8_hw_err` | 0 | 1 | 0 | 0 | 0 |
 | `ra8_hw_intrinsics` | 0 | 1 | 0 | 0 | 0 |
 | `ra8_i2c` | 0 | 2 | 16 | 0 | 0 |
 | `ra8_i3c` | 0 | 3 | 50 | 0 | 0 |
 | `ra8_icu` | 0 | 1 | 7 | 0 | 0 |
 | `ra8_ipc` | 0 | 4 | 43 | 0 | 0 |
-| `ra8_isr` | 0 | 1 | 9 | 0 | 6 |
+| `ra8_isr` | 0 | 1 | 9 | 0 | 0 |
 | `ra8_iwdt` | 0 | 1 | 7 | 0 | 0 |
 | `ra8_layer3_switch` | 0 | 1 | 5 | 0 | 0 |
 | `ra8_lpm` | 0 | 3 | 32 | 0 | 0 |
@@ -93,7 +93,7 @@ with no tests and no apps is exactly the gap this page exists to make visible.
 | `ra8_mipi_dsi` | 0 | 3 | 40 | 0 | 0 |
 | `ra8_mipi_phy` | 0 | 4 | 40 | 0 | 0 |
 | `ra8_mpc` | 0 | 1 | 7 | 0 | 0 |
-| `ra8_mstp` | 0 | 1 | 5 | 0 | 1 |
+| `ra8_mstp` | 0 | 1 | 5 | 0 | 0 |
 | `ra8_npu` | 0 | 5 | 26 | 0 | 1 |
 | `ra8_ofs` | 0 | 1 | 0 | 0 | 0 |
 | `ra8_pcntr` | 0 | 1 | 2 | 0 | 0 |
@@ -105,11 +105,11 @@ with no tests and no apps is exactly the gap this page exists to make visible.
 | `ra8_register_protection` | 0 | 1 | 0 | 0 | 0 |
 | `ra8_reset` | 0 | 1 | 9 | 0 | 0 |
 | `ra8_rmac` | 0 | 2 | 36 | 0 | 0 |
-| `ra8_rsip` | 0 | 8 | 71 | 0 | 1 |
+| `ra8_rsip` | 0 | 8 | 71 | 0 | 0 |
 | `ra8_rtc` | 0 | 1 | 13 | 0 | 0 |
 | `ra8_sau` | 0 | 1 | 8 | 0 | 0 |
 | `ra8_sci` | 0 | 3 | 42 | 0 | 0 |
-| `ra8_sdcard` | 0 | 1 | 6 | 0 | 1 |
+| `ra8_sdcard` | 0 | 1 | 6 | 0 | 0 |
 | `ra8_sdhi` | 0 | 1 | 16 | 0 | 0 |
 | `ra8_sdramc` | 0 | 1 | 8 | 0 | 0 |
 | `ra8_smbus` | 0 | 1 | 11 | 0 | 0 |
@@ -120,7 +120,7 @@ with no tests and no apps is exactly the gap this page exists to make visible.
 | `ra8_touch` | 0 | 1 | 7 | 0 | 0 |
 | `ra8_tsn` | 0 | 1 | 9 | 0 | 0 |
 | `ra8_ulpt` | 0 | 1 | 10 | 0 | 0 |
-| `ra8_usb` | 0 | 16 | 149 | 0 | 1 |
+| `ra8_usb` | 0 | 16 | 149 | 0 | 0 |
 | `ra8_vin` | 0 | 3 | 37 | 0 | 0 |
 | `ra8_vreg` | 0 | 1 | 17 | 0 | 0 |
 | `ra8_wdt` | 0 | 1 | 22 | 0 | 1 |

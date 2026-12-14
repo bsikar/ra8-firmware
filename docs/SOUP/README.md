@@ -61,11 +61,9 @@ see [esp-hosted-host.md](esp-hosted-host.md) for how the two halves differ.
   `libs/ra8_tls/` and `libs/ra8_ota/`.
 - **TF-PSA-Crypto** -- PSA Crypto API implementation backing TLS, OTA
   signature checks, and the secure-side key vault.
-- **Apache NimBLE** -- Bluetooth 5.4 host + controller stack staged for
-  future BLE bring-up. One consumer declares it,
-  `examples/_unsupported/threadx_nimble_peripheral` (`USES threadx nimble`),
-  which sits in the `_unsupported` tier and so is outside the supported
-  example set; no supported app links it.
+- **Apache NimBLE** -- Bluetooth 5.4 host + controller stack. Staged for
+  BLE bring-up (`c6_ble_nimble`); legacy `_unsupported` demo
+  `threadx_nimble_peripheral` was pruned under ADR-0025 (`RA8FW-1518`).
 - **litehtml** -- HTML/CSS layout engine for the EPUB reader.
 - **miniz** -- Deflate / inflate / ZIP support behind the EPUB, CBZ, PNG and
   gzip decode paths and the app-owned `compress` VFS composition seam.
