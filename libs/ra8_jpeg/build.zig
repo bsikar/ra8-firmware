@@ -46,6 +46,7 @@ pub fn build(b: *std.Build) void {
         .default_target = ra8_build.hostDefaultTargetQuery(b),
     });
     const optimize = b.standardOptimizeOption(.{});
+    const core_mod = b.dependency("ra8_core", .{ .target = target, .optimize = optimize }).module("ra8_core");
 
     var built = std.StringHashMap(*std.Build.Module).init(b.allocator);
     for (internal_modules) |entry| {
@@ -77,6 +78,7 @@ pub fn build(b: *std.Build) void {
         .pic = true,
     });
     for (internal_modules) |entry| root_module.addImport(entry.name, built.get(entry.name).?);
+    root_module.addImport("ra8_core", core_mod);
 
     const library = b.addLibrary(.{
         .name = "ra8_jpeg",

@@ -106,6 +106,11 @@ pub fn build(b: *std.Build) void {
         .default_target = ra8_build.hostDefaultTargetQuery(b),
     });
     const optimize = b.standardOptimizeOption(.{});
+    _ = b.addModule("ra8_c6link", .{
+        .root_source_file = b.path("src/ra8_c6link.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
     const core_dep = b.dependency("ra8_core", .{ .target = target, .optimize = optimize });
     const core_lib = core_dep.artifact("ra8_core");
     const headers = translateHeaders(b, target, optimize, core_lib.getEmittedIncludeTree());

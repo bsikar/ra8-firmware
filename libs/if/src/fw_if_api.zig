@@ -98,3 +98,9 @@ pub const fs = struct {
         pub extern fn fw_fs_close(file: *File) callconv(.c) Err;
     };
 };
+
+pub const abi = struct {
+    pub extern fn fw_clock_bind(clk: ?*anyopaque, iface: ?*const anyopaque, ctx: ?*anyopaque) callconv(.c) u16;
+    pub extern fn fw_timer_bind(tmr: ?*anyopaque, iface: ?*const anyopaque, ctx: ?*anyopaque) callconv(.c) u16;
+    pub extern fn fw_pwm_bind(pwm: ?*anyopaque, iface: ?*const anyopaque, ctx: ?*anyopaque) callconv(.c) u16;
+};

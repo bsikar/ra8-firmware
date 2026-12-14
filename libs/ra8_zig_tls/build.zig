@@ -14,8 +14,10 @@ pub fn build(b: *std.Build) void {
         .default_target = ra8_build.hostDefaultTargetQuery(b),
     });
     const optimize = b.standardOptimizeOption(.{});
+    const hal_mod = b.dependency("ra8_hal", .{ .target = target, .optimize = optimize }).module("ra8_hal");
 
     const root_mod = b.addModule("ra8_zig_tls", .{
+        .imports = &.{ .{ .name = "ra8_hal", .module = hal_mod } },
         .root_source_file = b.path("src/root.zig"),
         .target = target,
         .optimize = optimize,
@@ -59,7 +61,9 @@ pub fn build(b: *std.Build) void {
         .abi = .eabihf,
         .cpu_model = .{ .explicit = &std.Target.arm.cpu.cortex_m85 },
     });
+    const m85_hal_mod = b.dependency("ra8_hal", .{ .target = m85_target, .optimize = .ReleaseSmall }).module("ra8_hal");
     const m85_root_mod = b.createModule(.{
+        .imports = &.{ .{ .name = "ra8_hal", .module = m85_hal_mod } },
         .root_source_file = b.path("src/root.zig"),
         .target = m85_target,
         .optimize = .ReleaseSmall,

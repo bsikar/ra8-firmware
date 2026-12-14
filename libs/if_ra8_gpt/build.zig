@@ -18,6 +18,11 @@ pub fn build(b: *std.Build) void {
         .default_target = ra8_build.hostDefaultTargetQuery(b),
     });
     const optimize = b.standardOptimizeOption(.{});
+    _ = b.addModule("if_ra8_gpt", .{
+        .root_source_file = b.path("src/if_ra8_gpt.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
     const fw_if_api_mod = b.dependency("if", .{ .target = target, .optimize = optimize }).module("fw_if_api");
     const ra8_hal_mod = b.dependency("ra8_hal", .{ .target = target, .optimize = optimize }).module("ra8_hal");
 

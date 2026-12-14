@@ -26,6 +26,11 @@ pub fn build(b: *std.Build) void {
         .default_target = ra8_build.hostDefaultTargetQuery(b),
     });
     const optimize = b.standardOptimizeOption(.{});
+    _ = b.addModule("ra8_secure_app", .{
+        .root_source_file = b.path("src/ra8_secure_app.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
 
     const off_target = b.option(
         bool,

@@ -140,8 +140,9 @@ extern fn _lx_nor_flash_sector_read(flash: ?*anyopaque, sector: c_ulong, buffer:
 extern fn _lx_nor_flash_sector_write(flash: ?*anyopaque, sector: c_ulong, buffer: ?*anyopaque) c_uint;
 extern fn _lx_nor_flash_sector_release(flash: ?*anyopaque, sector: c_ulong) c_uint;
 
-extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
-extern fn ra8_log_emit_error_val(tag: [*:0]const u8, message: [*:0]const u8, value: u32) void;
+const log = @import("ra8_core").log;
+const ra8_log_emit_error = log.emitError;
+const ra8_log_emit_error_val = log.emitErrorVal;
 
 const tag: [*:0]const u8 = "ra8_cache_store";
 

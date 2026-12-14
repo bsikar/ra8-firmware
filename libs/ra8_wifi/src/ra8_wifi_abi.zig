@@ -39,7 +39,7 @@ pub const Link = implementation.Link;
 /// Component tag on facade log lines, matching the C `RA8_WIFI_TAG`.
 const tag: [*:0]const u8 = "WIFI";
 
-extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
+const ra8_log_emit_error = @import("ra8_core").log.emitError;
 
 /// Log a rejected pointer the way `RA8_CHECK_NULL_PTR` did, then answer
 /// `k_ra8_err_null_ptr`.

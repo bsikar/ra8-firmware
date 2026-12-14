@@ -15,8 +15,9 @@ const s_wdt_cfg = abi.WdtCfg{
     .stop_in_sleep = 1, // k_ra8_wdt_sleep_stop_count
 };
 
-extern fn ra8_wdt_init(cfg: *const abi.WdtCfg) callconv(.c) abi.Err;
-extern fn ra8_wdt_refresh_deferred() callconv(.c) void;
+const hal_abi = @import("ra8_hal").abi;
+fn ra8_wdt_init(cfg: *const abi.WdtCfg) abi.Err { return hal_abi.ra8_wdt_init(cfg); }
+const ra8_wdt_refresh_deferred = hal_abi.ra8_wdt_refresh_deferred;
 
 fn wdtStart() callconv(.c) abi.Err {
     return ra8_wdt_init(&s_wdt_cfg);

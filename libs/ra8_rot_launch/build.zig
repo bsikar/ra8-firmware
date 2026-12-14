@@ -17,6 +17,8 @@ pub fn build(b: *std.Build) void {
         .default_target = ra8_build.hostDefaultTargetQuery(b),
     });
     const optimize = b.standardOptimizeOption(.{});
+    const dfu_mod = b.dependency("ra8_dfu", .{ .target = target, .optimize = optimize }).module("ra8_dfu");
+    const rot_mod = b.dependency("ra8_rot", .{ .target = target, .optimize = optimize }).module("ra8_rot");
 
     const logic = b.createModule(.{
         .root_source_file = b.path("src/internal/launch_gate.zig"),
@@ -30,6 +32,8 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     abi.addImport("launch_gate", logic);
+    abi.addImport("ra8_dfu", dfu_mod);
+    abi.addImport("ra8_rot", rot_mod);
 
     const root_module = b.createModule(.{
         .root_source_file = b.path("src/root.zig"),

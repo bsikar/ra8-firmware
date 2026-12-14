@@ -33,7 +33,7 @@ pub const Error = enum(u16) {
 /// Component tag on the log lines, matching the C unit's `s_tag`.
 const tag: [*:0]const u8 = "JPEG_SW";
 
-extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
+const ra8_log_emit_error = @import("ra8_core").log.emitError;
 
 /// Everything one encode call mutates.
 const Encoder = struct {

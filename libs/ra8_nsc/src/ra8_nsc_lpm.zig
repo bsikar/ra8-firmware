@@ -13,14 +13,16 @@ const k_ra8_lpm_dcssmode_128us: u8 = 1;
 const k_ra8_lpm_ss2lp_default: u8 = 0;
 const k_ra8_lpm_ulpt_default_isr_prio: u8 = 4;
 
-extern fn ra8_lpm_prcr_unlock() callconv(.c) abi.Err;
-extern fn ra8_lpm_prcr_relock() callconv(.c) abi.Err;
-extern fn ra8_lpm_init(cfg: *const abi.LpmConfig) callconv(.c) abi.Err;
-extern fn ra8_lpm_ulpt_wake_prepare(cb: ?*const anyopaque, ctx: ?*anyopaque, isr_prio: u8) callconv(.c) abi.Err;
-extern fn ra8_lpm_ulpt_ms_to_ticks(period_ms: u32, out_ticks: *u32) callconv(.c) abi.Err;
-extern fn ra8_lpm_ulpt_standby_ticks(ticks: u32) callconv(.c) abi.Err;
-extern fn ra8_lpm_ulpt_wake_disarm() callconv(.c) abi.Err;
-extern fn ra8_board_uart_console_flush() callconv(.c) abi.Err;
+const hal_abi = @import("ra8_hal").abi;
+const board_abi = @import("ra8_board_ek_ra8d2").abi;
+const ra8_lpm_prcr_unlock = hal_abi.ra8_lpm_prcr_unlock;
+const ra8_lpm_prcr_relock = hal_abi.ra8_lpm_prcr_relock;
+fn ra8_lpm_init(cfg: *const abi.LpmConfig) abi.Err { return hal_abi.ra8_lpm_init(cfg); }
+const ra8_lpm_ulpt_wake_prepare = hal_abi.ra8_lpm_ulpt_wake_prepare;
+const ra8_lpm_ulpt_ms_to_ticks = hal_abi.ra8_lpm_ulpt_ms_to_ticks;
+const ra8_lpm_ulpt_standby_ticks = hal_abi.ra8_lpm_ulpt_standby_ticks;
+const ra8_lpm_ulpt_wake_disarm = hal_abi.ra8_lpm_ulpt_wake_disarm;
+fn ra8_board_uart_console_flush() abi.Err { return @intCast(board_abi.ra8_board_uart_console_flush()); }
 
 var s_nsc_lpm_ready: bool = false;
 var s_nsc_lpm_wake_count: u32 = 0;

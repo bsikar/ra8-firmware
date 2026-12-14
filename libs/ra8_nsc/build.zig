@@ -33,6 +33,20 @@ pub fn build(b: *std.Build) void {
     const app_uart_log = b.option(bool, "app-uart-log", "Mirror ra8_log onto SCI8 UART console") orelse false;
     const has_ek_ra8d2_panel = b.option(bool, "has-ek-ra8d2-panel", "Enable EK-RA8D2 board panel/touch backend") orelse true;
 
+    const core_mod = b.dependency("ra8_core", .{ .target = target, .optimize = optimize }).module("ra8_core");
+    const hal_mod = b.dependency("ra8_hal", .{ .target = target, .optimize = optimize }).module("ra8_hal");
+    const board_mod = b.dependency("ra8_board_ek_ra8d2", .{ .target = target, .optimize = optimize }).module("ra8_board_ek_ra8d2");
+    const net_pal_mod = b.dependency("ra8_net_pal", .{ .target = target, .optimize = optimize }).module("ra8_net_pal");
+    const secure_app_mod = b.dependency("ra8_secure_app", .{ .target = target, .optimize = optimize }).module("ra8_secure_app");
+    const wdt_sup_mod = b.dependency("ra8_wdt_supervisor", .{ .target = target, .optimize = optimize }).module("ra8_wdt_supervisor");
+    const nsc_imports = &[_]std.Build.Module.Import{
+        .{ .name = "ra8_core", .module = core_mod },
+        .{ .name = "ra8_hal", .module = hal_mod },
+        .{ .name = "ra8_board_ek_ra8d2", .module = board_mod },
+        .{ .name = "ra8_net_pal", .module = net_pal_mod },
+        .{ .name = "ra8_secure_app", .module = secure_app_mod },
+        .{ .name = "ra8_wdt_supervisor", .module = wdt_sup_mod },
+    };
     const nsc_opts = b.addOptions();
     nsc_opts.addOption(bool, "trust_zone", trust_zone);
     nsc_opts.addOption(bool, "app_uart_log", app_uart_log);
@@ -40,6 +54,7 @@ pub fn build(b: *std.Build) void {
     nsc_opts.addOption([]const []const u8, "modules", &all_modules);
 
     const nsc_module = b.createModule(.{
+        .imports = nsc_imports,
         .root_source_file = b.path("src/root.zig"),
         .target = target,
         .optimize = optimize,

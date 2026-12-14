@@ -52,6 +52,14 @@ pub fn build(b: *std.Build) void {
         .default_target = ra8_build.hostDefaultTargetQuery(b),
     });
     const optimize = b.standardOptimizeOption(.{});
+    const core_mod = b.dependency("ra8_core", .{ .target = target, .optimize = optimize }).module("ra8_core");
+    const hal_mod = b.dependency("ra8_hal", .{ .target = target, .optimize = optimize }).module("ra8_hal");
+    const psa_mod = b.dependency("ra8_psa_crypto", .{ .target = target, .optimize = optimize }).module("ra8_psa_crypto");
+    _ = b.addModule("ra8_rot", .{
+        .root_source_file = b.path("src/ra8_rot.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
 
     const root_module = b.createModule(.{
         .root_source_file = b.path("src/root.zig"),
@@ -82,6 +90,9 @@ pub fn build(b: *std.Build) void {
             .optimize = optimize,
         });
         abi.addImport(unit.name, logic);
+        abi.addImport("ra8_core", core_mod);
+        abi.addImport("ra8_hal", hal_mod);
+        abi.addImport("ra8_psa_crypto", psa_mod);
         root_module.addImport(b.fmt("{s}_abi", .{unit.name}), abi);
 
         const unit_test = b.createModule(.{

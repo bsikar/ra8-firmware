@@ -17,9 +17,10 @@ const vocab = @import("internal/vocab.zig");
 const Err = vocab.Err;
 const Session = facade.Slot;
 
-extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
-extern fn ra8_log_emit_warn(tag: [*:0]const u8, message: [*:0]const u8) void;
-extern fn ra8_log_emit_info(tag: [*:0]const u8, message: [*:0]const u8) void;
+const log = @import("ra8_core").log;
+const ra8_log_emit_error = log.emitError;
+const ra8_log_emit_warn = log.emitWarn;
+const ra8_log_emit_info = log.emitInfo;
 
 const tag: [*:0]const u8 = "ra8_tls";
 

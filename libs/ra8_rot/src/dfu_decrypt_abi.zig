@@ -76,14 +76,16 @@ const CryptoVtable = extern struct {
     ) callconv(.c) u16,
 };
 
-extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
-
-extern fn ra8_dfu_enc_key_default_provider() *const anyopaque;
-extern fn ra8_dfu_enc_key_load(provider: ?*const anyopaque, slot_id: u32, out_slot: ?*EncKeySlot) u16;
-extern fn ra8_dfu_enc_key_zeroize(slot: ?*EncKeySlot) void;
-
-extern fn ra8_rot_verify_image(body: ?[*]const u8, body_len: u32, trailer: ?*const anyopaque) u16;
-extern fn ra8_rot_trailer_image_version(trailer: ?*const anyopaque) u32;
+const ra8_log_emit_error = @import("ra8_core").log.emitError;
+const enc_key_abi = @import("enc_key_abi.zig");
+const rot_abi = @import("rot_abi.zig");
+const ra8_dfu_enc_key_default_provider = enc_key_abi.ra8_dfu_enc_key_default_provider;
+fn ra8_dfu_enc_key_load(provider: ?*const anyopaque, slot_id: u32, out_slot: ?*EncKeySlot) u16 {
+    return enc_key_abi.ra8_dfu_enc_key_load(@ptrCast(provider), slot_id, @ptrCast(out_slot));
+}
+fn ra8_dfu_enc_key_zeroize(slot: ?*EncKeySlot) void { enc_key_abi.ra8_dfu_enc_key_zeroize(@ptrCast(slot)); }
+const ra8_rot_verify_image = rot_abi.ra8_rot_verify_image;
+const ra8_rot_trailer_image_version = rot_abi.ra8_rot_trailer_image_version;
 
 /// Registered crypto backend vtable (null selects built-in HostCrypto off-target,
 /// or fails closed with `not_supported` on freestanding targets).

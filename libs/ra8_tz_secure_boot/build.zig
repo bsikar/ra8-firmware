@@ -21,6 +21,11 @@ pub fn build(b: *std.Build) void {
         .default_target = ra8_build.hostDefaultTargetQuery(b),
     });
     const optimize = b.standardOptimizeOption(.{});
+    _ = b.addModule("ra8_tz_secure_boot", .{
+        .root_source_file = b.path("src/ra8_tz_secure_boot.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
     const hal_mod = b.dependency("ra8_hal", .{ .target = target, .optimize = optimize }).module("ra8_hal");
 
     const regs_module = b.addModule("tz_regs", .{

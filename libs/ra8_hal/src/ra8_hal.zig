@@ -151,6 +151,7 @@ pub const abi = struct {
     pub extern fn ra8_gpio_input_init(pin: u16, pull: u8) callconv(.c) Err;
     pub extern fn ra8_gpio_write(pin: u16, level: u8) callconv(.c) Err;
     pub extern fn ra8_gpio_read(pin: u16, out_level: ?*u8) callconv(.c) Err;
+    pub extern fn ra8_gpio_toggle(pin: u16) callconv(.c) Err;
     pub extern fn ra8_gpio_release(pin: u16) callconv(.c) Err;
 
     // DMAC
@@ -265,12 +266,12 @@ pub const abi = struct {
     pub extern fn ra8_wdt_refresh_deferred() callconv(.c) void;
     pub extern fn ra8_rsip_aes128_install_plain(key: ?[*]const u8, out: ?*anyopaque) callconv(.c) Err;
     pub extern fn ra8_rsip_aes256_install_plain(key: ?[*]const u8, out: ?*anyopaque) callconv(.c) Err;
-    pub extern fn ra8_rsip_aes_gcm(handle: ?*anyopaque, encrypt: bool, iv: ?[*]const u8, iv_len: u32, aad: ?[*]const u8, aad_len: u32, input: ?[*]const u8, input_len: u32, output: ?[*]u8, tag: ?[*]u8, tag_len: u32) callconv(.c) Err;
+    pub extern fn ra8_rsip_aes_gcm(key: ?*const anyopaque, dir: u8, iv: ?[*]const u8, aad: ?[*]const u8, aad_len: u32, in: ?[*]const u8, out: ?[*]u8, in_len: u32, tag_buf: ?[*]u8) callconv(.c) Err;
     pub extern fn ra8_rsip_chacha20_install_plain(key: ?[*]const u8, out: ?*anyopaque) callconv(.c) Err;
-    pub extern fn ra8_rsip_chacha20_poly1305(handle: ?*anyopaque, encrypt: bool, nonce: ?[*]const u8, aad: ?[*]const u8, aad_len: u32, input: ?[*]const u8, input_len: u32, output: ?[*]u8, tag: ?[*]u8) callconv(.c) Err;
+    pub extern fn ra8_rsip_chacha20_poly1305(key: ?*const anyopaque, dir: u8, nonce: ?[*]const u8, aad: ?[*]const u8, aad_len: u32, in: ?[*]const u8, out: ?[*]u8, in_len: u32, tag_buf: ?[*]u8) callconv(.c) Err;
     pub extern fn ra8_pwr_init() callconv(.c) Err;
     pub extern fn ra8_isr_init() callconv(.c) Err;
-    pub extern fn ra8_isr_register(irq_num: u8, prio: u8, cb: ?*const anyopaque, ctx: ?*anyopaque) callconv(.c) Err;
+    pub extern fn ra8_isr_register(event: u16, handler: ?*const anyopaque, ctx: ?*anyopaque, priority: u8, out_slot: ?*u16) callconv(.c) Err;
     pub extern fn ra8_dma_init() callconv(.c) Err;
     pub extern fn ra8_cgc_pll2_enable(mul_int: u8, mul_quarters: u8, p_div_code: u8) callconv(.c) Err;
     pub extern fn ra8_cgc_usbfs_clock_enable() callconv(.c) Err;
@@ -318,5 +319,5 @@ pub const abi = struct {
     pub extern fn ra8_mipi_dsi_init(cfg: ?*const anyopaque) callconv(.c) Err;
     pub extern fn ra8_mipi_dsi_hs_clock_start() callconv(.c) Err;
     pub extern fn ra8_ssie_init(channel: u8, cfg: ?*const anyopaque) callconv(.c) Err;
-    pub extern fn ra8_ssie_write_buffer(channel: u8, buf: ?*const anyopaque, len: u32) callconv(.c) Err;
+    pub extern fn ra8_ssie_write_buffer(channel: u8, data: ?*const anyopaque, len: u16, out_written: *u16) callconv(.c) Err;
 };

@@ -15,19 +15,20 @@ const k_ra8_spi_width_32: u8 = 31;
 const k_ra8_nsc_spi_byte_msk: u32 = 0xff;
 const k_ra8_nsc_spi_bw_shift: u5 = 8;
 
-extern fn ra8_sci_init(channel: u8, cfg: *const abi.SciCfg) callconv(.c) abi.Err;
-extern fn ra8_sci_putc_polling(channel: u8, byte: u8) callconv(.c) abi.Err;
-extern fn ra8_sci_getc_polling(channel: u8, out_byte: *u8) callconv(.c) abi.Err;
-extern fn ra8_i3c_init(channel: u8, cfg: *const abi.I3cCfg) callconv(.c) abi.Err;
-extern fn ra8_i3c_write(channel: u8, target_7b: u8, data: [*]const u8, len: u32, repeated_start: bool) callconv(.c) abi.Err;
-extern fn ra8_i3c_read(channel: u8, target_7b: u8, out_buf: [*]u8, len: u32, repeated_start: bool) callconv(.c) abi.Err;
-extern fn ra8_spi_init(channel: u8, cfg: *const abi.SpiCfg) callconv(.c) abi.Err;
-extern fn ra8_spi_xfer8(channel: u8, tx: u8, rx: ?*u8) callconv(.c) abi.Err;
-extern fn ra8_spi_write(channel: u8, tx: ?*const anyopaque, len: u32, bit_width: u8) callconv(.c) abi.Err;
-extern fn ra8_spi_read(channel: u8, rx: ?*anyopaque, len: u32, bit_width: u8) callconv(.c) abi.Err;
-extern fn ra8_spi_write_read(channel: u8, tx: ?*const anyopaque, rx: ?*anyopaque, len: u32, bit_width: u8) callconv(.c) abi.Err;
-extern fn ra8_usb_device_init(speed: u8) callconv(.c) abi.Err;
-extern fn ra8_usb_device_attach(speed: u8, attached: bool) callconv(.c) abi.Err;
+const hal_abi = @import("ra8_hal").abi;
+fn ra8_sci_init(channel: u8, cfg: *const abi.SciCfg) abi.Err { return hal_abi.ra8_sci_init(channel, @ptrCast(cfg)); }
+const ra8_sci_putc_polling = hal_abi.ra8_sci_putc_polling;
+fn ra8_sci_getc_polling(channel: u8, out_byte: *u8) abi.Err { return hal_abi.ra8_sci_getc_polling(channel, out_byte); }
+fn ra8_i3c_init(channel: u8, cfg: *const abi.I3cCfg) abi.Err { return hal_abi.ra8_i3c_init(channel, cfg); }
+const ra8_i3c_write = hal_abi.ra8_i3c_write;
+const ra8_i3c_read = hal_abi.ra8_i3c_read;
+fn ra8_spi_init(channel: u8, cfg: *const abi.SpiCfg) abi.Err { return hal_abi.ra8_spi_init(channel, @ptrCast(cfg)); }
+const ra8_spi_xfer8 = hal_abi.ra8_spi_xfer8;
+const ra8_spi_write = hal_abi.ra8_spi_write;
+const ra8_spi_read = hal_abi.ra8_spi_read;
+const ra8_spi_write_read = hal_abi.ra8_spi_write_read;
+const ra8_usb_device_init = hal_abi.ra8_usb_device_init;
+const ra8_usb_device_attach = hal_abi.ra8_usb_device_attach;
 
 fn sciInit(channel: u8, cfg: ?*const abi.SciCfg) callconv(.c) abi.Err {
     if (abi.checkNullPtr(cfg, s_tag, "sci_init: cfg")) |err| return err;

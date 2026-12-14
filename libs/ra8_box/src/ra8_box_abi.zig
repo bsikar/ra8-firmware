@@ -28,7 +28,7 @@ pub const BoxError = enum(u16) {
 /// Component tag for diagnostic logging, matching the C `s_tag`.
 const tag: [*:0]const u8 = "ra8_box";
 
-extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
+const ra8_log_emit_error = @import("ra8_core").log.emitError;
 
 comptime {
     if (@sizeOf(BoxError) != 2) @compileError("ra8_box error width");

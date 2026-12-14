@@ -8,9 +8,10 @@ const cmse = @import("internal/cmse.zig");
 
 const s_tag: [*:0]const u8 = "NSCCGC";
 
-extern fn ra8_cgc_pll2_enable(mul_int: u8, mul_quarters: u8, p_div_code: u8) callconv(.c) abi.Err;
-extern fn ra8_cgc_usbfs_clock_enable() callconv(.c) abi.Err;
-extern fn ra8_cgc_get_clock_hz(id: u8, hz_out: ?*u32) callconv(.c) abi.Err;
+const hal_abi = @import("ra8_hal").abi;
+const ra8_cgc_pll2_enable = hal_abi.ra8_cgc_pll2_enable;
+const ra8_cgc_usbfs_clock_enable = hal_abi.ra8_cgc_usbfs_clock_enable;
+const ra8_cgc_get_clock_hz = hal_abi.ra8_cgc_get_clock_hz;
 
 fn pll2Enable(mul_int: u8, mul_quarters: u8, p_div_code: u8) callconv(.c) abi.Err {
     return ra8_cgc_pll2_enable(mul_int, mul_quarters, p_div_code);

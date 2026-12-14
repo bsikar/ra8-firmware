@@ -21,9 +21,10 @@ const off_target = builtin.target.os.tag != .freestanding;
 
 const tag: [*:0]const u8 = "ROLLBACK";
 
-extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
-extern fn ra8_flash_arc_read(counter: u8, out_count: ?*u32) u16;
-extern fn ra8_flash_arc_increment(counter: u8) u16;
+const ra8_log_emit_error = @import("ra8_core").log.emitError;
+const hal_abi = @import("ra8_hal").abi;
+const ra8_flash_arc_read = hal_abi.ra8_flash_arc_read;
+const ra8_flash_arc_increment = hal_abi.ra8_flash_arc_increment;
 
 /// Mirrors `ra8_rot_antirollback_store_t`: two function pointers, either of
 /// which a caller may leave null, which is why the membrane checks both.

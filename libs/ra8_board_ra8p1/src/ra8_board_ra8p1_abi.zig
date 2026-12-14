@@ -31,19 +31,16 @@ const ErrCode = vocab.ErrCode;
 const Level = vocab.Level;
 const Pull = vocab.Pull;
 
-extern fn ra8_gpio_output_init(pin: u16, level: u8) callconv(.c) ErrCode;
-extern fn ra8_gpio_input_init(pin: u16, pull: u8) callconv(.c) ErrCode;
-extern fn ra8_gpio_write(pin: u16, level: u8) callconv(.c) ErrCode;
-extern fn ra8_gpio_read(pin: u16, out_level: *u8) callconv(.c) ErrCode;
-extern fn ra8_gpio_toggle(pin: u16) callconv(.c) ErrCode;
-extern fn ra8_icu_configure_irq_pin(irq_num: u8, cfg: *const IcuIrqCfg) callconv(.c) ErrCode;
-extern fn ra8_isr_register(
-    event: u16,
-    handler: ?*const fn (?*anyopaque) callconv(.c) void,
-    ctx: ?*anyopaque,
-    priority: u8,
-    out_slot: ?*u16,
-) callconv(.c) ErrCode;
+const hal_abi = @import("ra8_hal").abi;
+const ra8_gpio_output_init = hal_abi.ra8_gpio_output_init;
+const ra8_gpio_input_init = hal_abi.ra8_gpio_input_init;
+const ra8_gpio_write = hal_abi.ra8_gpio_write;
+fn ra8_gpio_read(pin: u16, out_level: *u8) ErrCode { return hal_abi.ra8_gpio_read(pin, out_level); }
+const ra8_gpio_toggle = hal_abi.ra8_gpio_toggle;
+fn ra8_icu_configure_irq_pin(irq_num: u8, cfg: *const IcuIrqCfg) ErrCode { return hal_abi.ra8_icu_configure_irq_pin(irq_num, cfg); }
+fn ra8_isr_register(event: u16, handler: ?*const fn (?*anyopaque) callconv(.c) void, ctx: ?*anyopaque, priority: u8, out_slot: ?*u16) ErrCode {
+    return hal_abi.ra8_isr_register(event, handler, ctx, priority, out_slot);
+}
 
 /// `ra8_icu_irq_cfg_t` (libs/ra8_hal/inc/ra8_icu.h).
 const IcuIrqCfg = extern struct {

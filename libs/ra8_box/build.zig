@@ -13,6 +13,7 @@ pub fn build(b: *std.Build) void {
         .default_target = ra8_build.hostDefaultTargetQuery(b),
     });
     const optimize = b.standardOptimizeOption(.{});
+    const ra8_core_mod = b.dependency("ra8_core", .{ .target = target, .optimize = optimize }).module("ra8_core");
 
     const core_mod = b.addModule("core", .{
         .root_source_file = b.path("src/internal/root.zig"),
@@ -22,7 +23,7 @@ pub fn build(b: *std.Build) void {
 
     _ = b.addModule("ra8_box", .{
         .root_source_file = b.path("src/ra8_box_abi.zig"),
-        .imports = &.{.{ .name = "core", .module = core_mod }},
+        .imports = &.{ .{ .name = "core", .module = core_mod }, .{ .name = "ra8_core", .module = ra8_core_mod } },
     });
 
     const library = b.addLibrary(.{
@@ -32,7 +33,7 @@ pub fn build(b: *std.Build) void {
             .root_source_file = b.path("src/ra8_box_abi.zig"),
             .target = target,
             .optimize = optimize,
-            .imports = &.{.{ .name = "core", .module = core_mod }},
+            .imports = &.{ .{ .name = "core", .module = core_mod }, .{ .name = "ra8_core", .module = ra8_core_mod } },
         }),
     });
     // The host C/C++ test executables are linked by the system toolchain, not
@@ -51,7 +52,7 @@ pub fn build(b: *std.Build) void {
         .root_source_file = b.path("src/ra8_box_abi.zig"),
         .target = target,
         .optimize = optimize,
-        .imports = &.{.{ .name = "core", .module = core_mod }},
+        .imports = &.{ .{ .name = "core", .module = core_mod }, .{ .name = "ra8_core", .module = ra8_core_mod } },
     });
 
     const internal_test_module = b.createModule(.{

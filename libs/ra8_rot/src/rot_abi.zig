@@ -54,36 +54,16 @@ const off_target = builtin.target.os.tag != .freestanding;
 
 const tag: [*:0]const u8 = "ROT";
 
-extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
-
-extern fn ra8_psa_crypto_init() u16;
-extern fn ra8_psa_key_import(
-    out_handle: *?*anyopaque,
-    attr: *const KeyAttr,
-    data: [*]const u8,
-    data_len: usize,
-) u16;
-extern fn ra8_psa_key_destroy(handle: ?*anyopaque) u16;
-extern fn ra8_psa_hash_compute(
-    alg: u8,
-    input: [*]const u8,
-    input_len: usize,
-    out: [*]u8,
-    out_cap: usize,
-    out_len: *usize,
-) u16;
-extern fn ra8_psa_verify_hash(
-    handle: ?*anyopaque,
-    alg: u8,
-    hash: [*]const u8,
-    hash_len: usize,
-    sig: [*]const u8,
-    sig_len: usize,
-) u16;
-
-/// HUM Ch 52.2.3 "Hash Generator" p 3306 -- the RSIP HASH engine, reached
-/// only through `ra8_rsip_sha256`, which carries its own register citations.
-extern fn ra8_rsip_sha256(msg: [*]const u8, msg_len: u32, digest: [*]u8) u16;
+const ra8_log_emit_error = @import("ra8_core").log.emitError;
+const psa_abi = @import("ra8_psa_crypto").abi;
+const ra8_psa_crypto_init = psa_abi.ra8_psa_crypto_init;
+fn ra8_psa_key_import(out_handle: *?*anyopaque, attr: *const KeyAttr, data: [*]const u8, data_len: usize) u16 {
+    return psa_abi.ra8_psa_key_import(out_handle, attr, data, data_len);
+}
+const ra8_psa_key_destroy = psa_abi.ra8_psa_key_destroy;
+const ra8_psa_hash_compute = psa_abi.ra8_psa_hash_compute;
+const ra8_psa_verify_hash = psa_abi.ra8_psa_verify_hash;
+const ra8_rsip_sha256 = @import("ra8_hal").abi.ra8_rsip_sha256;
 
 /// The provisioned NIST P-256 root public key, `0x04 || X(32) || Y(32)`
 /// (SEC1 v2 Sec 2.3.3), from the signing-key ceremony
