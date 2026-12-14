@@ -118,10 +118,10 @@ function(ra8_add_zig_library)
   add_custom_target(${RA8_ZIG_NAME}_zig_library ALL DEPENDS "${_ra8_library}")
 
   add_library(ra8_zig::${RA8_ZIG_NAME} STATIC IMPORTED GLOBAL)
-  set_target_properties(
-    ra8_zig::${RA8_ZIG_NAME} PROPERTIES IMPORTED_LOCATION "${_ra8_library}"
-                                        INTERFACE_INCLUDE_DIRECTORIES "${RA8_ZIG_ZIG_ROOT}/inc"
-  )
+  set_target_properties(ra8_zig::${RA8_ZIG_NAME} PROPERTIES IMPORTED_LOCATION "${_ra8_library}")
+  if(IS_DIRECTORY "${RA8_ZIG_ZIG_ROOT}/inc")
+    set_target_properties(ra8_zig::${RA8_ZIG_NAME} PROPERTIES INTERFACE_INCLUDE_DIRECTORIES "${RA8_ZIG_ZIG_ROOT}/inc")
+  endif()
   add_dependencies(ra8_zig::${RA8_ZIG_NAME} ${RA8_ZIG_NAME}_zig_library)
 
   # A vendored vendor soup the migrated library still calls (for example
