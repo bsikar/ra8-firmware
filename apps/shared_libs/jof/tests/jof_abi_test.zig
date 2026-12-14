@@ -110,11 +110,8 @@ test "jof_work_bytes matches the C working-set composition" {
     const dfl: u32 = @sizeOf(jof_h.tdefl_compressor);
     const want: u32 = 134144 + 16384 + 16384 + 18688 + 8 + dfl + 128;
     try std.testing.expectEqual(want, jof_work_bytes(64, 64, 64, 64));
-    if (@sizeOf(usize) == 8) {
-        try std.testing.expectEqual(@as(u32, 505088), want);
-    } else if (@sizeOf(usize) == 4) {
-        try std.testing.expectEqual(@as(u32, 505032), want);
-    }
+    // zig_deflate tdefl_compressor uses an opaque fixed-size buffer (229376 B).
+    try std.testing.expectEqual(@as(u32, 415112), want);
     try std.testing.expect(jof_work_bytes(1024, 1024, 128, 128) > 0);
 }
 

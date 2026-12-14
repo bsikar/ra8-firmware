@@ -431,7 +431,7 @@ pub fn wireEpubAndUnarchTests(b: *std.Build, ctx: special.SpecialContext) usize 
     // Strip `#pragma once` from third_party/miniz/miniz.h into an isolated cache dir
     // so Aro translate-c retains every mz_* declaration without editing vendored files.
     const patch_miniz = b.addSystemCommand(&.{ "sh", "-c", "{ echo '#ifndef RA8_PATCHED_MINIZ_H'; echo '#define RA8_PATCHED_MINIZ_H'; sed 's/#pragma once//g' \"$1\"; echo '#endif'; } > \"$2\"", "--" });
-    patch_miniz.addFileArg(b.path("../apps/shared_libs/third_party/miniz/miniz.h"));
+    patch_miniz.addFileArg(b.path("../apps/shared_libs/zig_deflate/inc/miniz.h"));
     const patched_miniz_h = patch_miniz.addOutputFileArg("miniz.h");
     const patched_miniz_dir = patched_miniz_h.dirname();
 

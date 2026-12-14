@@ -58,30 +58,10 @@ macro(_ra8_app_vendored_flags)
   # default config, and a mismatched config between miniz.c and epub corrupts
   # the reader. epub uses only the in-memory reader, so the file path is
   # never needed.
-  if(_epub_vendor)
-    set_property(
-      SOURCE ${_epub_vendor}
-      APPEND
-      PROPERTY COMPILE_OPTIONS ${_ra8_soup_wno_common}
-               "$<$<COMPILE_LANGUAGE:C>:${_ra8_soup_wno_c}>"
-    )
+  if("epub" IN_LIST _RA8_APP_LIBS)
     target_compile_definitions(${_ra8_elf} PRIVATE MINIZ_NO_STDIO MINIZ_NO_TIME MINIZ_NO_MALLOC)
-  endif()
-
-  # miniz-only apps: same narrow vendored-TU warning suppression + config
-  # defines, so miniz.c and every first-party TU that includes miniz.h share one
-  # ABI. NO_ARCHIVE_APIS drops the malloc-using ZIP reader the firmware never
-  # calls, leaving the heap-free tinfl DEFLATE core (driven from a static
-  # decompressor). miniz.c is C, so it takes the C-only names too.
-  if(_ra8_miniz_vendor)
-    set_property(
-      SOURCE ${_ra8_miniz_vendor}
-      APPEND
-      PROPERTY COMPILE_OPTIONS ${_ra8_soup_wno_common} ${_ra8_soup_wno_c}
-    )
-    target_compile_definitions(
-      ${_ra8_elf} PRIVATE MINIZ_NO_STDIO MINIZ_NO_TIME MINIZ_NO_ARCHIVE_APIS MINIZ_NO_MALLOC
-    )
+  elseif("miniz" IN_LIST _RA8_APP_LIBS)
+    target_compile_definitions(${_ra8_elf} PRIVATE MINIZ_NO_STDIO MINIZ_NO_TIME MINIZ_NO_ARCHIVE_APIS MINIZ_NO_MALLOC)
   endif()
 
 

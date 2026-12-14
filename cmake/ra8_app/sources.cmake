@@ -749,13 +749,11 @@ macro(_ra8_app_collect_sources)
 
   # epub parses ZIP through vendored miniz and XML through the first-party
   # bounded xml pull reader. Only miniz is SOUP; no C++ parser is linked.
-  set(_epub_vendor "")
   if("epub" IN_LIST _RA8_APP_LIBS)
-    set(_epub_vendor ${RA8_REPO_ROOT}/apps/shared_libs/third_party/miniz/miniz.c)
-    list(APPEND _ra8_lib_extra ${_epub_vendor})
-    list(APPEND _ra8_lib_inc ${RA8_REPO_ROOT}/apps/shared_libs/third_party/miniz
+    list(APPEND _ra8_lib_inc ${RA8_REPO_ROOT}/apps/shared_libs/zig_deflate/inc
          ${RA8_REPO_ROOT}/apps/shared_libs/epub/src
     )
+    list(APPEND _ra8_lib_zig "zig_deflate_miniz|${RA8_REPO_ROOT}/apps/shared_libs/zig_deflate")
     # Callers before callees (matches zig_link_order.cmake topological DAG).
     list(
       APPEND
@@ -796,17 +794,14 @@ macro(_ra8_app_collect_sources)
   # bounded compressor uses ra8_compress and miniz. Keep that dependency
   # transitive for every compiler consumer instead of requiring each app to
   # know which wire container the compiler can emit.
-  set(_ra8_rabook_vendor "")
   if("rabook_compile" IN_LIST _RA8_APP_LIBS)
     list(APPEND _ra8_lib_inc ${RA8_REPO_ROOT}/apps/shared_libs/compress/inc
-         ${RA8_REPO_ROOT}/apps/shared_libs/third_party/miniz
+         ${RA8_REPO_ROOT}/apps/shared_libs/zig_deflate/inc
     )
-    list(APPEND _ra8_lib_zig "compress|${RA8_REPO_ROOT}/apps/shared_libs/compress")
-
-    if((NOT "epub" IN_LIST _RA8_APP_LIBS) AND (NOT "miniz" IN_LIST _RA8_APP_LIBS))
-      set(_ra8_rabook_vendor ${RA8_REPO_ROOT}/apps/shared_libs/third_party/miniz/miniz.c)
-      list(APPEND _ra8_lib_extra ${_ra8_rabook_vendor})
-    endif()
+    list(APPEND _ra8_lib_zig
+      "compress|${RA8_REPO_ROOT}/apps/shared_libs/compress"
+      "zig_deflate_miniz|${RA8_REPO_ROOT}/apps/shared_libs/zig_deflate"
+    )
   endif()
 
   # jof transcodes JPEG/PNG sources into JOF tile atlases.
@@ -837,7 +832,7 @@ macro(_ra8_app_collect_sources)
     list(
       APPEND
       _ra8_lib_inc
-      ${RA8_REPO_ROOT}/apps/shared_libs/third_party/miniz
+      ${RA8_REPO_ROOT}/apps/shared_libs/zig_deflate/inc
       ${RA8_REPO_ROOT}/apps/shared_libs/compress/inc
       ${RA8_REPO_ROOT}/libs/ra8_jpeg/inc
       ${RA8_REPO_ROOT}/libs/ra8_io/inc
@@ -923,12 +918,8 @@ macro(_ra8_app_collect_sources)
   # once. The gzip leg reuses the miniz DEFLATE core supplied by the
   # epub block above or the bare-miniz block below.
   if(("unarch" IN_LIST _RA8_APP_LIBS) OR ("comic" IN_LIST _RA8_APP_LIBS))
-    list(
-      APPEND
-      _ra8_lib_inc
-      ${RA8_REPO_ROOT}/apps/shared_libs/unarch/inc
-      ${RA8_REPO_ROOT}/apps/shared_libs/third_party/miniz
-    )
+    list(APPEND _ra8_lib_inc ${RA8_REPO_ROOT}/apps/shared_libs/unarch/inc ${RA8_REPO_ROOT}/apps/shared_libs/zig_deflate/inc)
+    list(APPEND _ra8_lib_zig "zig_deflate_miniz|${RA8_REPO_ROOT}/apps/shared_libs/zig_deflate")
     # unarch_xz_pool.c forwards its bump arithmetic to the shared decoder
     # scratch, and comic_tiles.c reads a page's footprint through the shared
     # geometry probe, which sniffs first (RA8FW-308), so those three TUs and the
@@ -963,11 +954,9 @@ macro(_ra8_app_collect_sources)
   # that inflate compressed blobs directly (e.g. book RBKC containers via the
   # heap-free tinfl_decompress) without epub's full ZIP + XML stack. Skipped
   # when epub is present, which already compiles miniz.c above.
-  set(_ra8_miniz_vendor "")
-  if(("miniz" IN_LIST _RA8_APP_LIBS) AND (NOT "epub" IN_LIST _RA8_APP_LIBS))
-    set(_ra8_miniz_vendor ${RA8_REPO_ROOT}/apps/shared_libs/third_party/miniz/miniz.c)
-    list(APPEND _ra8_lib_extra ${_ra8_miniz_vendor})
-    list(APPEND _ra8_lib_inc ${RA8_REPO_ROOT}/apps/shared_libs/third_party/miniz)
+  if("miniz" IN_LIST _RA8_APP_LIBS)
+    list(APPEND _ra8_lib_zig "zig_deflate_miniz|${RA8_REPO_ROOT}/apps/shared_libs/zig_deflate")
+    list(APPEND _ra8_lib_inc ${RA8_REPO_ROOT}/apps/shared_libs/zig_deflate/inc)
   endif()
 
   # ra8_io_blockdev_vsource.c (globbed in by a bare "ra8_io" in LIBS) is the
@@ -1086,13 +1075,7 @@ macro(_ra8_app_collect_sources)
   # to trip it. Build just these third_party TUs with -fno-strict-aliasing --
   # the upstream-sanctioned flag for this code -- so the -Og default is
   # correct on every toolchain. First-party sources stay strict-aliasing clean.
-  set(_ra8_soup_tu
-      ${_epub_vendor}
-      ${_ra8_rabook_vendor}
-      ${_ra8_miniz_vendor}
-      ${_ra8_stb_impl}
-      ${_ra8_stb_img_impl}
-  )
+  set(_ra8_soup_tu ${_ra8_stb_impl} ${_ra8_stb_img_impl})
   if(_ra8_soup_tu)
     set_source_files_properties(${_ra8_soup_tu} PROPERTIES COMPILE_OPTIONS -fno-strict-aliasing)
   endif()

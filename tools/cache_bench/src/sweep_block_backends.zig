@@ -31,51 +31,7 @@ const TDEFL_LZ_HASH_SIZE = 1 << TDEFL_LZ_HASH_BITS;
 const tdefl_put_buf_func_ptr =
     *const fn (buf: ?*const anyopaque, len: c_int, user: ?*anyopaque) callconv(.c) c_int;
 
-const TdeflCompressor = extern struct {
-    m_pPut_buf_func: ?tdefl_put_buf_func_ptr,
-    m_pPut_buf_user: ?*anyopaque,
-    m_flags: c_uint,
-    m_max_probes: [2]c_uint,
-    m_greedy_parsing: c_int,
-    m_adler32: c_uint,
-    m_lookahead_pos: c_uint,
-    m_lookahead_size: c_uint,
-    m_dict_size: c_uint,
-    m_pLZ_code_buf: ?[*]u8,
-    m_pLZ_flags: ?[*]u8,
-    m_pOutput_buf: ?[*]u8,
-    m_pOutput_buf_end: ?[*]u8,
-    m_num_flags_left: c_uint,
-    m_total_lz_bytes: c_uint,
-    m_lz_code_buf_dict_pos: c_uint,
-    m_bits_in: c_uint,
-    m_bit_buffer: c_uint,
-    m_saved_match_dist: c_uint,
-    m_saved_match_len: c_uint,
-    m_saved_lit: c_uint,
-    m_output_flush_ofs: c_uint,
-    m_output_flush_remaining: c_uint,
-    m_finished: c_uint,
-    m_block_index: c_uint,
-    m_wants_to_finish: c_uint,
-    m_prev_return_status: c_int,
-    m_pIn_buf: ?*const anyopaque,
-    m_pOut_buf: ?*anyopaque,
-    m_pIn_buf_size: ?*usize,
-    m_pOut_buf_size: ?*usize,
-    m_flush: c_int,
-    m_pSrc: ?[*]const u8,
-    m_src_buf_left: usize,
-    m_out_buf_ofs: usize,
-    m_dict: [TDEFL_LZ_DICT_SIZE + TDEFL_MAX_MATCH_LEN - 1]u8,
-    m_huff_count: [TDEFL_MAX_HUFF_TABLES][TDEFL_MAX_HUFF_SYMBOLS]u16,
-    m_huff_codes: [TDEFL_MAX_HUFF_TABLES][TDEFL_MAX_HUFF_SYMBOLS]u16,
-    m_huff_code_sizes: [TDEFL_MAX_HUFF_TABLES][TDEFL_MAX_HUFF_SYMBOLS]u8,
-    m_lz_code_buf: [TDEFL_LZ_CODE_BUF_SIZE]u8,
-    m_next: [TDEFL_LZ_DICT_SIZE]u16,
-    m_hash: [TDEFL_LZ_HASH_SIZE]u16,
-    m_output_buf: [TDEFL_OUT_BUF_SIZE]u8,
-};
+const TdeflCompressor = extern struct { m_opaque: [28672]u64 };
 
 const TINFL_FLAG_PARSE_ZLIB_HEADER: u32 = 1;
 const TINFL_FLAG_HAS_MORE_INPUT: u32 = 2;
@@ -89,33 +45,7 @@ const TINFL_MAX_HUFF_SYMBOLS_2 = 19;
 const TINFL_FAST_LOOKUP_BITS = 10;
 const TINFL_FAST_LOOKUP_SIZE = 1 << TINFL_FAST_LOOKUP_BITS;
 
-const tinfl_bit_buf_t = if (@sizeOf(usize) == 8) u64 else u32;
-
-const TinflDecompressor = extern struct {
-    m_state: u32,
-    m_num_bits: u32,
-    m_zhdr0: u32,
-    m_zhdr1: u32,
-    m_z_adler32: u32,
-    m_final: u32,
-    m_type: u32,
-    m_check_adler32: u32,
-    m_dist: u32,
-    m_counter: u32,
-    m_num_extra: u32,
-    m_table_sizes: [TINFL_MAX_HUFF_TABLES]u32,
-    m_bit_buf: tinfl_bit_buf_t,
-    m_dist_from_out_buf_start: usize,
-    m_look_up: [TINFL_MAX_HUFF_TABLES][TINFL_FAST_LOOKUP_SIZE]i16,
-    m_tree_0: [TINFL_MAX_HUFF_SYMBOLS_0 * 2]i16,
-    m_tree_1: [TINFL_MAX_HUFF_SYMBOLS_1 * 2]i16,
-    m_tree_2: [TINFL_MAX_HUFF_SYMBOLS_2 * 2]i16,
-    m_code_size_0: [TINFL_MAX_HUFF_SYMBOLS_0]u8,
-    m_code_size_1: [TINFL_MAX_HUFF_SYMBOLS_1]u8,
-    m_code_size_2: [TINFL_MAX_HUFF_SYMBOLS_2]u8,
-    m_raw_header: [4]u8,
-    m_len_codes: [TINFL_MAX_HUFF_SYMBOLS_0 + TINFL_MAX_HUFF_SYMBOLS_1 + 137]u8,
-};
+const TinflDecompressor = extern struct { m_state: u32, m_reserved: u32, m_opaque: [5119]u64 };
 
 extern fn tdefl_init(
     d: *TdeflCompressor,

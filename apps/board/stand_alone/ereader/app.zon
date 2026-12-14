@@ -58,10 +58,6 @@
         .vendored = .{},
         .vendored_units = .{
             .{
-                .path = "apps/shared_libs/third_party/miniz/miniz.c",
-                .suppressions = .{"-w"},
-            },
-            .{
                 .path = "apps/shared_libs/third_party/stb/stb_image_impl.c",
                 .suppressions = .{"-w"},
             },
@@ -119,7 +115,7 @@
             "apps/shared_libs/epub/inc",
             "apps/shared_libs/epub/src",
             "apps/shared_libs/xml/inc",
-            "apps/shared_libs/third_party/miniz",
+            "apps/shared_libs/zig_deflate/inc",
             "examples/ek_ra8d2/hw_validated/hil/ereader_ui/inc",
             "libs/ra8_fonts",
             "libs/if/inc",
@@ -141,6 +137,7 @@
             .{ .dep = "epub", .artifact = "ra8_epub_xml" },
             .{ .dep = "epub", .artifact = "ra8_epub_toc" },
             .{ .dep = "epub", .artifact = "ra8_epub_miniz" },
+            .{ .dep = "zig_deflate", .artifact = "zig_deflate_miniz" },
             .{ .dep = "epub", .artifact = "ra8_epub" },
             .{ .dep = "xml_reader", .artifact = "xml_reader" },
             .{ .dep = "ra8_imgdec", .artifact = "ra8_imgdec" },

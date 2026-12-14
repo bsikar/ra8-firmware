@@ -133,7 +133,7 @@ def _find_owning_example(path: str, examples_by_dir: dict[str, ExampleSpec]) -> 
 
 def _map_third_party_shared_lib(path: str, modules: set[str]) -> set[str] | None:
     """Map edits under apps/shared_libs/third_party to owning modules."""
-    if path.startswith("apps/shared_libs/third_party/miniz/"):
+    if path.startswith("apps/shared_libs/zig_deflate/"):
         mod = resolve_module_name(modules, "epub")
         return {mod} if mod else set()
     if path.startswith("apps/shared_libs/third_party/xz_embedded/"):

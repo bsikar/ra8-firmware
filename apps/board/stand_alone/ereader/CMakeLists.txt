@@ -392,17 +392,8 @@ ra8_zig_archive_for_cpu(
   apps/shared_libs/epub
 )
 
-ra8_zig_archive_for_cpu(
-  _ra8_ns_epub_miniz
-  LIB
-  ra8_epub_miniz
-  CPU
-  cortex_m85
-  FLOAT
-  hard
-  DIR
-  apps/shared_libs/epub
-)
+ra8_zig_archive_for_cpu(_ra8_ns_epub_miniz LIB ra8_epub_miniz CPU cortex_m85 FLOAT hard DIR apps/shared_libs/epub)
+ra8_zig_archive_for_cpu(_ra8_ns_miniz LIB zig_deflate_miniz CPU cortex_m85 FLOAT hard DIR apps/shared_libs/zig_deflate)
 
 ra8_zig_archive_for_cpu(
   _ra8_ns_epub
@@ -486,7 +477,6 @@ ra8_add_ns_image(
   ${_er_lp_ns_obj}
   ${_er_accel_ns_obj}
   ${_er_pal_shims_obj}
-  ${RA8_REPO_ROOT}/apps/shared_libs/third_party/miniz/miniz.c
   ${RA8_REPO_ROOT}/apps/shared_libs/third_party/stb/stb_image_impl.c
   ${RA8_REPO_ROOT}/apps/shared_libs/third_party/stb/stb_truetype_impl.c
   ${_ra8_baked_font_obj}
@@ -534,7 +524,7 @@ ra8_add_ns_image(
   ${RA8_REPO_ROOT}/apps/shared_libs/epub/inc
   ${RA8_REPO_ROOT}/apps/shared_libs/epub/src
   ${RA8_REPO_ROOT}/apps/shared_libs/xml/inc
-  ${RA8_REPO_ROOT}/apps/shared_libs/third_party/miniz
+  ${RA8_REPO_ROOT}/apps/shared_libs/zig_deflate/inc
   ${RA8_REPO_ROOT}/examples/ek_ra8d2/hw_validated/hil/ereader_ui/inc
   ${RA8_REPO_ROOT}/libs/if/inc
   LINK_LIBS
@@ -552,6 +542,7 @@ ra8_add_ns_image(
   ${_ra8_ns_epub_xml}
   ${_ra8_ns_epub_toc}
   ${_ra8_ns_epub_miniz}
+  ${_ra8_ns_miniz}
   ${_ra8_ns_epub}
   ${_ra8_ns_xml}
   ${_ra8_ns_imgdec}
@@ -565,8 +556,7 @@ ra8_add_ns_image(
 )
 
 set_property(
-  SOURCE ${RA8_REPO_ROOT}/apps/shared_libs/third_party/miniz/miniz.c
-         ${RA8_REPO_ROOT}/apps/shared_libs/third_party/stb/stb_image_impl.c
+  SOURCE ${RA8_REPO_ROOT}/apps/shared_libs/third_party/stb/stb_image_impl.c
   APPEND
   PROPERTY COMPILE_OPTIONS "-w"
 )
@@ -598,6 +588,7 @@ add_custom_target(ra8d2-ereader_ns_zig_epub_entry DEPENDS ${_ra8_ns_epub_entry})
 add_custom_target(ra8d2-ereader_ns_zig_epub_xml DEPENDS ${_ra8_ns_epub_xml})
 add_custom_target(ra8d2-ereader_ns_zig_epub_toc DEPENDS ${_ra8_ns_epub_toc})
 add_custom_target(ra8d2-ereader_ns_zig_epub_miniz DEPENDS ${_ra8_ns_epub_miniz})
+add_custom_target(ra8d2-ereader_ns_zig_miniz DEPENDS ${_ra8_ns_miniz})
 add_custom_target(ra8d2-ereader_ns_zig_epub DEPENDS ${_ra8_ns_epub})
 add_custom_target(ra8d2-ereader_ns_zig_xml DEPENDS ${_ra8_ns_xml})
 add_custom_target(ra8d2-ereader_ns_zig_core DEPENDS ${_ra8_ns_core})
@@ -622,6 +613,7 @@ add_dependencies(
   ra8d2-ereader_ns_zig_epub_xml
   ra8d2-ereader_ns_zig_epub_toc
   ra8d2-ereader_ns_zig_epub_miniz
+  ra8d2-ereader_ns_zig_miniz
   ra8d2-ereader_ns_zig_epub
   ra8d2-ereader_ns_zig_xml
   ra8d2-ereader_ns_zig_core

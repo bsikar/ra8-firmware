@@ -41,43 +41,16 @@ pub const Budget = ra8_core.decomp.Budget;
 // vendored miniz.h enum: TINFL_FLAG_HAS_MORE_INPUT 2,
 // TINFL_FLAG_USING_NON_WRAPPING_OUTPUT_BUF 4, TINFL_STATUS_FAILED.. -4,
 // NEEDS_MORE_INPUT 1, HAS_MORE_OUTPUT 2, DONE 0. MZ_CRC32_INIT is 0.
-const tinfl_bit_buf_t = if (@sizeOf(usize) == 8) u64 else u32;
 const TinflDecompressor = extern struct {
     m_state: u32,
-    m_num_bits: u32,
-    m_zhdr0: u32,
-    m_zhdr1: u32,
-    m_z_adler32: u32,
-    m_final: u32,
-    m_type: u32,
-    m_check_adler32: u32,
-    m_dist: u32,
-    m_counter: u32,
-    m_num_extra: u32,
-    m_table_sizes: [3]u32,
-    m_bit_buf: tinfl_bit_buf_t,
-    m_dist_from_out_buf_start: usize,
-    m_look_up: [3][1024]i16,
-    m_tree_0: [576]i16,
-    m_tree_1: [64]i16,
-    m_tree_2: [38]i16,
-    m_code_size_0: [288]u8,
-    m_code_size_1: [32]u8,
-    m_code_size_2: [19]u8,
-    m_raw_header: [4]u8,
-    m_len_codes: [457]u8,
+    m_reserved: u32,
+    m_opaque: [5119]u64,
 };
 
 pub const k_gz_tinfl_size: usize = @sizeOf(TinflDecompressor);
 
 comptime {
-    if (@sizeOf(usize) == 8) {
-        if (k_gz_tinfl_size != 8376) @compileError("64-bit tinfl_decompressor size mismatch");
-    } else if (@sizeOf(usize) == 4) {
-        if (k_gz_tinfl_size != 8364) @compileError("32-bit tinfl_decompressor size mismatch");
-    } else {
-        @compileError("unsupported pointer width for tinfl_decompressor");
-    }
+    if (k_gz_tinfl_size != 40960) @compileError("tinfl_decompressor size mismatch");
 }
 
 var s_gz_inflator: [k_gz_tinfl_size]u8 align(8) = std.mem.zeroes([k_gz_tinfl_size]u8);

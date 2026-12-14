@@ -290,7 +290,7 @@ pub const FwClockModule = extern struct { kind: u8 = 0, index: u8 = 0 };
 pub const Ra8SciSpiCfg = extern struct { baud_hz: u32 = 0, pclk_hz: u32 = 0, mode: u8 = 0, lsb_first: bool = false };
 pub const Ra8SdmmcSpiTransport = extern struct { set_clock: *const fn (?*anyopaque, u32) callconv(.c) u32, cs: *const fn (?*anyopaque, bool) callconv(.c) u32, xfer: *const fn (?*anyopaque, ?[*]const u8, ?[*]u8, u32) callconv(.c) u32, ctx: ?*anyopaque = null };
 pub const Ra8FsBackend = extern struct { bytes: [20]u8 = @splat(0) };
-pub const TinflDecompressor = extern struct { m_state: u32 = 0, pad: [8360]u8 = @splat(0) };
+pub const TinflDecompressor = extern struct { m_state: u32 = 0, m_reserved: u32 = 0, pad: [5119]u64 = @splat(0) };
 
 pub var g_sh: ShState = .{};
 pub var s_framebuffer: [k_sh_fb_h * k_sh_fb_w]u16 align(64) linksection(".sdram_data") = undefined;

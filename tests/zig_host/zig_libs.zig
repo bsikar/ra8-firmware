@@ -42,6 +42,7 @@ const standard_archive_specs = [_]ArchiveSpec{
     .{ .dep = "rabook_compile", .artifact = "rabook_compile" },
     .{ .dep = "compress", .artifact = "vfs_compress" },
     .{ .dep = "compress", .artifact = "compress" },
+    .{ .dep = "zig_deflate", .artifact = "zig_deflate_miniz" },
     .{ .dep = "ra8_io", .artifact = "ra8_io" },
     .{ .dep = "rabook_import", .artifact = "rabook_import" },
     .{ .dep = "ra8_fs", .artifact = "ra8_fs" },

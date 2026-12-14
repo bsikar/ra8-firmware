@@ -83,7 +83,7 @@ fn findOwningModule(alloc: std.mem.Allocator, p: []const u8, modules: *const std
 }
 
 fn mapThirdPartySharedLib(p: []const u8, modules: *const std.StringHashMap(void), out: *std.StringHashMap(void)) !bool {
-    if (std.mem.startsWith(u8, p, "apps/shared_libs/third_party/miniz/")) {
+    if (std.mem.startsWith(u8, p, "apps/shared_libs/zig_deflate/")) {
         if (modules.contains("apps/shared_libs/epub")) try out.put("apps/shared_libs/epub", {});
         return true;
     }

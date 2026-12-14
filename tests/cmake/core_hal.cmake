@@ -190,7 +190,7 @@ target_include_directories(
          ${RA8_ESP_HOSTED_HOST_DIR}/common/log
          ${RA8_ESP_HOSTED_HOST_DIR}/common/mempool/include
          ${RA8_ESP_HOSTED_HOST_DIR}/common/transport
-         ${FW_ROOT}/apps/shared_libs/third_party/miniz
+         ${FW_ROOT}/apps/shared_libs/zig_deflate/inc
          ${FW_ROOT}/apps/shared_libs/third_party/stb
          ${FW_ROOT}/apps/shared_libs/webp/inc
          ${FW_ROOT}/libs/ra8_secure_app/inc

@@ -550,7 +550,7 @@ pub fn wireMiscSpecs(
     const translate_c_dep = b.dependency("translate_c", .{});
     const wf = b.addWriteFiles();
     const patch_miniz = b.addSystemCommand(&.{ "sh", "-c", "{ echo '#ifndef RA8_PATCHED_MINIZ_H'; echo '#define RA8_PATCHED_MINIZ_H'; sed 's/#pragma once//g' \"$1\"; echo '#endif'; } > \"$2\"", "--" });
-    patch_miniz.addFileArg(b.path("../apps/shared_libs/third_party/miniz/miniz.h"));
+    patch_miniz.addFileArg(b.path("../apps/shared_libs/zig_deflate/inc/miniz.h"));
     const patched_miniz_h = patch_miniz.addOutputFileArg("miniz.h");
     const patched_miniz_dir = patched_miniz_h.dirname();
 

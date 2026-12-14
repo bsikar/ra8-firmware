@@ -285,7 +285,7 @@ target_include_directories(
           ${FW_ROOT}/libs/ra8_board_ek_ra8d2/inc
           ${FW_ROOT}/libs/ra8_lsm6dso/inc
           ${FW_ROOT}/libs/ra8_tz_secure_boot/inc
-          ${FW_ROOT}/apps/shared_libs/third_party/miniz
+          ${FW_ROOT}/apps/shared_libs/zig_deflate/inc
           ${FW_ROOT}/apps/shared_libs/third_party/stb
           ${FW_ROOT}/libs/ra8_secure_app/inc
 )

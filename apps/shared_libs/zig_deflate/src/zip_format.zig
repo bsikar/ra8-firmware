@@ -74,10 +74,11 @@ pub const EntryInfo = struct {
     dos_time: u16,
     dos_date: u16,
     crc32: u32,
-    compressed_size: u32,
-    uncompressed_size: u32,
+    compressed_size: u64,
+    uncompressed_size: u64,
     external_attrs: u32,
-    local_header_offset: u32,
+    local_header_offset: u64,
+    corrupt_zip64: bool = false,
     name: []const u8,
 
     pub fn isDirectory(self: EntryInfo) bool {

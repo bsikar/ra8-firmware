@@ -76,7 +76,7 @@ ra8_add_cpu1_image(
            ${RA8_REPO_ROOT}/libs/ra8_imgdec/inc
            ${RA8_REPO_ROOT}/libs/ra8_fs/inc
            ${RA8_REPO_ROOT}/apps/shared_libs/xml/inc
-           ${RA8_REPO_ROOT}/apps/shared_libs/third_party/miniz
+           ${RA8_REPO_ROOT}/apps/shared_libs/zig_deflate/inc
 )
 
 # Stage a1 -- the M33 runs the REAL text/CSS/SVG EPUB->RABOOK1 compile. It
@@ -173,6 +173,9 @@ if(TARGET compile_on_m33_cpu1.elf)
   )
   add_custom_target(compile_on_m33_cpu1_zig_ra8_hal DEPENDS "${_c1_hal_archive}")
   add_dependencies(compile_on_m33_cpu1.elf compile_on_m33_cpu1_zig_ra8_hal)
+  _ra8_zig_build_archive(zig_deflate_miniz "${RA8_REPO_ROOT}/apps/shared_libs/zig_deflate" thumb-freestanding-eabihf cortex_m33 _c1_miniz_archive)
+  add_custom_target(compile_on_m33_cpu1_zig_miniz DEPENDS "${_c1_miniz_archive}")
+  add_dependencies(compile_on_m33_cpu1.elf compile_on_m33_cpu1_zig_miniz)
   get_filename_component(_c1_epub_dir "${_c1_epub_archive}" DIRECTORY)
   target_link_directories(compile_on_m33_cpu1.elf PRIVATE "${_c1_epub_dir}")
   target_link_libraries(
@@ -186,6 +189,7 @@ if(TARGET compile_on_m33_cpu1.elf)
             -lra8_epub_xml
             -lra8_epub_toc
             -lra8_epub_miniz
+            "${_c1_miniz_archive}" 
             -lra8_epub_img_import
             "${_c1_epub_archive}"
             "${_c1_core_archive}"
@@ -202,12 +206,7 @@ if(TARGET compile_on_m33_cpu1.elf)
              "${_c1_epub_archive}"
              "${_c1_core_archive}"
              "${_c1_hal_archive}"
-  )
-  # Still plain target_sources(): vendored miniz.c only (SOUP, deliberately
-  # outside the first-party bar). Every first-party TU on this image now goes
-  # through the opt-in above, so the escape inventory holds no rows for it.
-  target_sources(
-    compile_on_m33_cpu1.elf PRIVATE ${RA8_REPO_ROOT}/apps/shared_libs/third_party/miniz/miniz.c
+             "${_c1_miniz_archive}"
   )
   # MINIZ_NO_STDIO/NO_TIME on EVERY TU that includes miniz.h (miniz.c + epub)
   # so the header ABI matches and miniz.c's fopen/utime file path (absent on
@@ -220,32 +219,7 @@ if(TARGET compile_on_m33_cpu1.elf)
             MINIZ_NO_MALLOC
             RA8_RABOOK_NO_RASTER
   )
-  # miniz.c needs the same -fno-strict-aliasing the M85 SOUP build uses, or the
-  # M33 blob diverges from the byte-identical M85 path (a prior host divergence
-  # was exactly miniz strict-aliasing UB under -Os).
-  #
-  # It carries NO -Wno flags, deliberately. It used to carry six, under the note
-  # "vendored miniz.c cannot satisfy the first-party -Werror set". There is no
-  # -Werror set reaching miniz.c to satisfy: ra8_add_cpu1_image() applies the
-  # project warning profile PER-SOURCE to the helper's own SOURCES, and this app
-  # bolts its CPU1 translation units on with target_sources(), so every bolted-on
-  # source -- miniz.c included -- compiles at -mcpu=cortex-m33 ... -Os with no
-  # -Wall at all (the gap is the standing TODO(T1-09) in
-  # cmake/ra8_add_app.cmake). src/cpu1_main.zig is NOT in that gap: it is a helper
-  # SOURCES entry, so it does carry the full profile, which compile_commands.json
-  # confirms. Compiling miniz.c with all six removed, under arm-none-eabi-gcc
-  # 13.3.1 at the -Os this image uses, emits nothing. Six flags that mask nothing
-  # are worse than none: they read as evidence that this image is warning-gated
-  # when it is not. When T1-09 lands, re-measure and re-add whatever actually
-  # fires.
-  #
-  # A first-party M33 source added here belongs on
-  # ra8_cpu1_add_first_party_sources(); miniz.c is SOUP and stays off it.
-  set_property(
-    SOURCE ${RA8_REPO_ROOT}/apps/shared_libs/third_party/miniz/miniz.c
-    APPEND
-    PROPERTY COMPILE_OPTIONS -fno-strict-aliasing
-  )
+
   # Force-keep the parser/emitter entry points the linker would otherwise
   # --gc-sections away (cpu1_main.c only calls the emitter PoC), so the .map
   # measures the real text/CSS/SVG back-end cost against the 256 KiB budget.

@@ -10,7 +10,6 @@ const vendored_soup = @import("vendored_soup.zig");
 
 const stbtt_src = "apps/shared_libs/third_party/stb/stb_truetype_impl.c";
 const stbimg_src = "apps/shared_libs/third_party/stb/stb_image_impl.c";
-const miniz_src = "apps/shared_libs/third_party/miniz/miniz.c";
 
 pub const epub_archives = [_][]const u8{
     "ra8_epub_img_tiles",
@@ -70,13 +69,6 @@ pub fn extraSources(b: *std.Build, libs: []const []const u8) []const []const u8 
     } else if (hasLib(libs, "rabook_compile")) {
         appendUnique(b.allocator, &out, stbimg_src);
     }
-    if (hasLib(libs, "epub")) {
-        appendUnique(b.allocator, &out, miniz_src);
-    } else if (hasLib(libs, "rabook_compile") and !hasLib(libs, "miniz")) {
-        appendUnique(b.allocator, &out, miniz_src);
-    } else if (hasLib(libs, "miniz")) {
-        appendUnique(b.allocator, &out, miniz_src);
-    }
     return out.items;
 }
 
@@ -104,7 +96,7 @@ pub fn extraIncludeDirs(b: *std.Build, libs: []const []const u8) []const []const
     if (hasLib(libs, "rabook_compile")) {
         for ([_][]const u8{
             "apps/shared_libs/compress/inc",
-            "apps/shared_libs/third_party/miniz",
+            "apps/shared_libs/zig_deflate/inc",
             "apps/shared_libs/webp/inc",
         }) |dir| appendUnique(b.allocator, &out, dir);
     }
@@ -112,12 +104,12 @@ pub fn extraIncludeDirs(b: *std.Build, libs: []const []const u8) []const []const
         appendUnique(b.allocator, &out, "apps/shared_libs/xml/inc");
     }
     if (hasLib(libs, "epub")) {
-        appendUnique(b.allocator, &out, "apps/shared_libs/third_party/miniz");
+        appendUnique(b.allocator, &out, "apps/shared_libs/zig_deflate/inc");
         appendUnique(b.allocator, &out, "apps/shared_libs/epub/src");
     }
     if (hasLib(libs, "jof")) {
         for ([_][]const u8{
-            "apps/shared_libs/third_party/miniz",
+            "apps/shared_libs/zig_deflate/inc",
             "apps/shared_libs/compress/inc",
             "libs/ra8_jpeg/inc",
             "libs/ra8_io/inc",
@@ -133,12 +125,12 @@ pub fn extraIncludeDirs(b: *std.Build, libs: []const []const u8) []const []const
     if (usesUnarch(libs)) {
         for ([_][]const u8{
             "apps/shared_libs/unarch/inc",
-            "apps/shared_libs/third_party/miniz",
+            "apps/shared_libs/zig_deflate/inc",
             "libs/ra8_imgdec/inc",
         }) |dir| appendUnique(b.allocator, &out, dir);
     }
     if (hasLib(libs, "miniz") and !hasLib(libs, "epub")) {
-        appendUnique(b.allocator, &out, "apps/shared_libs/third_party/miniz");
+        appendUnique(b.allocator, &out, "apps/shared_libs/zig_deflate/inc");
     }
     if (hasLib(libs, "ra8_mem")) {
         appendUnique(b.allocator, &out, "libs/ra8_mem/inc");
@@ -157,7 +149,6 @@ pub fn definesForLibraries(libs: []const []const u8) []const []const u8 {
 pub fn compileOptionsFor(source: []const u8) []const []const u8 {
     if (std.mem.eql(u8, source, stbtt_src)) return &vendored_soup.stbtt_arm_flags;
     if (std.mem.eql(u8, source, stbimg_src)) return &vendored_soup.soup_c_arm_flags;
-    if (std.mem.eql(u8, source, miniz_src)) return &vendored_soup.soup_c_arm_flags;
     return &.{};
 }
 
@@ -262,6 +253,11 @@ pub fn appendLibraryArchives(
     if (hasLib(libraries, "jof") or hasLib(libraries, "rabook_compile")) {
         addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "compress", .artifact = "compress" });
     }
+    if (hasLib(libraries, "epub") or hasLib(libraries, "rabook_compile") or hasLib(libraries, "jof") or
+        usesUnarch(libraries) or hasLib(libraries, "miniz"))
+    {
+        addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "zig_deflate", .artifact = "zig_deflate_miniz" });
+    }
     if (usesWebp(libraries) or hasLib(libraries, "rabook_compile") or usesUnarch(libraries)) {
         addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "ra8_imgdec", .artifact = "ra8_imgdec" });
         addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "ra8_mem", .artifact = "ra8_mem" });
@@ -272,7 +268,6 @@ pub fn appendLibraryArchives(
         }
     }
 }
-
 
 pub fn flagsForRow(
     allocator: std.mem.Allocator,

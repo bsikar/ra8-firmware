@@ -376,7 +376,7 @@ fn computeClosure(
 }
 
 fn mapThirdPartyPath(path: []const u8, modules: []const []const u8) ?[]const u8 {
-    if (std.mem.startsWith(u8, path, "apps/shared_libs/third_party/miniz/")) {
+    if (std.mem.startsWith(u8, path, "apps/shared_libs/zig_deflate/")) {
         return findOwningModule("apps/shared_libs/epub", modules);
     }
     if (std.mem.startsWith(u8, path, "apps/shared_libs/third_party/stb/")) {

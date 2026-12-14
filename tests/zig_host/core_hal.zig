@@ -116,7 +116,6 @@ pub const CoreHalBundle = struct {
         core_mod.addCSourceFiles(.{
             .root = b.path("."),
             .files = &.{
-                "../apps/shared_libs/third_party/miniz/miniz.c",
                 "../apps/shared_libs/third_party/stb/stb_image_impl.c",
             },
             .flags = &paths.epub_soup_c_flags,
@@ -135,7 +134,6 @@ pub const CoreHalBundle = struct {
             .file = b.path("../apps/shared_libs/third_party/stb/stb_truetype_impl.c"),
             .flags = stbtt_flags.items,
         });
-
 
         const lib = b.addLibrary(.{
             .name = "ra8_core_hal",

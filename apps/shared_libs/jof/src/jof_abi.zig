@@ -1508,15 +1508,8 @@ const k_jof_tinfl_size: u64 = @sizeOf(jof_h.struct_tinfl_decompressor_tag);
 const k_jof_tdefl_size: u64 = @sizeOf(jof_h.tdefl_compressor);
 
 comptime {
-    if (@sizeOf(usize) == 8) {
-        if (k_jof_tinfl_size != 8376) @compileError("64-bit tinfl_decompressor size mismatch");
-        if (k_jof_tdefl_size != 319_352) @compileError("64-bit tdefl_compressor size mismatch");
-    } else if (@sizeOf(usize) == 4) {
-        if (k_jof_tinfl_size != 8364) @compileError("32-bit tinfl_decompressor size mismatch");
-        if (k_jof_tdefl_size != 319_296) @compileError("32-bit tdefl_compressor size mismatch");
-    } else {
-        @compileError("unsupported pointer width for miniz structs");
-    }
+    if (k_jof_tinfl_size != 40960) @compileError("tinfl_decompressor size mismatch");
+    if (k_jof_tdefl_size != 229_376) @compileError("tdefl_compressor size mismatch");
 }
 /// libs/ra8_jpeg/inc/ra8_jpeg_sw.h stream constants.
 const k_jof_jpeg_stream_min_window: u64 = 131072;

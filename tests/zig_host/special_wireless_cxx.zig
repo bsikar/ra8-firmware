@@ -102,39 +102,3 @@ pub fn buildNimbleHostLib(
     });
     return b.addLibrary(.{ .name = "nimble_host_test", .linkage = .static, .root_module = mod });
 }
-
-fn buildTflmLib(
-    b: *std.Build,
-    target: std.Build.ResolvedTarget,
-    optimize: std.lang.Optimize,
-    tflm: *std.Build.Dependency,
-    flatb: *std.Build.Dependency,
-    gemmlowp: *std.Build.Dependency,
-    ruy: *std.Build.Dependency,
-) *std.Build.Step.Compile {
-    const mod = b.createModule(.{
-        .target = target,
-        .optimize = optimize,
-        .link_libc = true,
-        .link_libcpp = true,
-        .sanitize_c = .off,
-    });
-    mod.addSystemIncludePath(tflm.path("."));
-    mod.addSystemIncludePath(flatb.path("include"));
-    mod.addSystemIncludePath(gemmlowp.path("."));
-    mod.addSystemIncludePath(ruy.path("."));
-    mod.addCSourceFiles(.{
-        .root = tflm.path("."),
-        .files = &tflm_lean_sources,
-        .flags = &.{
-            "-std=c++17",
-            "-DTF_LITE_STATIC_MEMORY",
-            "-w",
-            "-fno-rtti",
-            "-fno-exceptions",
-            "-fno-threadsafe-statics",
-            "-fno-strict-aliasing",
-        },
-    });
-    return b.addLibrary(.{ .name = "tflm_host", .linkage = .static, .root_module = mod });
-}

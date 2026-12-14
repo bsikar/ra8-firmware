@@ -85,15 +85,29 @@ pub const BitReader = struct {
         return written;
     }
 
+    /// Return whole over-fetched bytes back to `pos.*` without discarding sub-byte bits
+    /// or any extra whole bytes that could not be rewound below zero.
+    pub fn returnWholeBytes(self: *BitReader, pos: *usize) void {
+        const whole_bytes: usize = @intCast(self.count >> 3);
+        const rewind = @min(whole_bytes, pos.*);
+        pos.* -= rewind;
+        const sub_bits: u7 = @intCast(self.count & 7);
+        const keep_bytes = whole_bytes - rewind;
+        const new_count: u7 = @intCast(keep_bytes * 8 + sub_bits);
+        self.count = new_count;
+        if (new_count == 0) {
+            self.buf = 0;
+        } else if (new_count < 64) {
+            const sh: u6 = @intCast(new_count);
+            self.buf &= (@as(u64, 1) << sh) - 1;
+        }
+    }
+
     /// After a DEFLATE stream terminates, align to the next byte boundary and return
     /// any whole over-fetched bytes back to `pos.*` so container trailers can be read.
     pub fn returnUnusedBytes(self: *BitReader, pos: *usize) void {
         self.alignToByte();
-        const whole_bytes: usize = @intCast(self.count >> 3);
-        const rewind = @min(whole_bytes, pos.*);
-        pos.* -= rewind;
-        self.buf = 0;
-        self.count = 0;
+        self.returnWholeBytes(pos);
     }
 };
 

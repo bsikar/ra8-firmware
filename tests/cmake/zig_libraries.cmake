@@ -1138,14 +1138,8 @@ ra8_add_zig_library(
   LIBRARY_NAME
   webp
 )
-ra8_add_zig_library(
-  NAME
-  vfs_compress
-  ZIG_ROOT
-  ${FW_ROOT}/apps/shared_libs/compress
-  LIBRARY_NAME
-  vfs_compress
-)
+ra8_add_zig_library(NAME vfs_compress ZIG_ROOT ${FW_ROOT}/apps/shared_libs/compress LIBRARY_NAME vfs_compress)
+ra8_add_zig_library(NAME zig_deflate_miniz ZIG_ROOT ${FW_ROOT}/apps/shared_libs/zig_deflate LIBRARY_NAME zig_deflate_miniz)
 ra8_add_zig_library(
   NAME
   ra8_net_provision
