@@ -1,5 +1,6 @@
 const std = @import("std");
 const c = @import("c");
+const fm_util = @import("fs_fat_mount_test_util.zig").forC(c);
 
 const k_mp_part_sectors: u32 = 8192;
 const k_mp_base0: u32 = 2048;
@@ -30,19 +31,19 @@ const SubDev = struct {
 fn subRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]u8) callconv(.c) c.ra8_err_t {
     const d: *const SubDev = @ptrCast(@alignCast(ctx orelse return c.k_ra8_err_null_ptr));
     if (lba + count > d.sectors) return c.k_ra8_err_out_of_range;
-    return c.internal_mc_read(@ptrCast(&c.s_disk), lba + d.base, count, buf);
+    return fm_util.internal_mc_read(@ptrCast(&fm_util.s_disk), lba + d.base, count, buf);
 }
 
 fn subWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]const u8) callconv(.c) c.ra8_err_t {
     const d: *const SubDev = @ptrCast(@alignCast(ctx orelse return c.k_ra8_err_null_ptr));
     if (lba + count > d.sectors) return c.k_ra8_err_out_of_range;
-    return c.internal_mc_write(@ptrCast(&c.s_disk), lba + d.base, count, buf);
+    return fm_util.internal_mc_write(@ptrCast(&fm_util.s_disk), lba + d.base, count, buf);
 }
 
 fn subCapacity(ctx: ?*anyopaque, block_count: [*c]u64, block_size: [*c]u32) callconv(.c) c.ra8_err_t {
     const d: *const SubDev = @ptrCast(@alignCast(ctx orelse return c.k_ra8_err_null_ptr));
     block_count.* = d.sectors;
-    block_size.* = c.k_mc_blk;
+    block_size.* = fm_util.k_mc_blk;
     return c.k_ra8_ok;
 }
 
@@ -103,37 +104,37 @@ fn assertFileBytes(h: *c.ra8_fs_mount_t, name: [*:0]const u8, expected: []const 
 
 fn writeMbrEntry(mbr: [*]u8, idx: u8, ptype: u8, lba: u32) void {
     const slot: usize = @as(usize, idx) * k_mp_mbr_stride;
-    mbr[c.k_mbr_off_part_type + slot] = ptype;
-    c.internal_put32(mbr, @intCast(c.k_mbr_off_part_lba + slot), lba);
+    mbr[fm_util.k_mbr_off_part_type + slot] = ptype;
+    fm_util.internal_put32(mbr, @intCast(fm_util.k_mbr_off_part_lba + slot), lba);
 }
 
 fn writeGptBasicEntry(sector: [*]u8, idx: u8, lba: u32) void {
     const slot: usize = @as(usize, idx) * k_mp_gpt_stride;
     @memcpy(sector[slot .. slot + s_mp_basic_guid.len], &s_mp_basic_guid);
-    c.internal_put32(sector, @intCast(slot + k_mp_gpt_ent_lba), lba);
+    fm_util.internal_put32(sector, @intCast(slot + k_mp_gpt_ent_lba), lba);
 }
 
 fn gptPrologue(count: u32) [*]u8 {
-    c.internal_write_protective_mbr(c.s_disk.bytes, k_mp_gpt_hdr_lba);
-    const lba1 = &c.s_disk.bytes[c.k_mc_blk];
-    c.internal_write_gpt_header(lba1, k_mp_gpt_hdr_lba, 0, count, k_mp_gpt_entry_bytes);
-    return @ptrCast(c.s_disk.bytes + (2 * c.k_mc_blk));
+    fm_util.internal_write_protective_mbr(fm_util.s_disk.bytes, k_mp_gpt_hdr_lba);
+    const lba1 = &fm_util.s_disk.bytes[fm_util.k_mc_blk];
+    fm_util.internal_write_gpt_header(lba1, k_mp_gpt_hdr_lba, 0, count, k_mp_gpt_entry_bytes);
+    return @ptrCast(fm_util.s_disk.bytes + (2 * fm_util.k_mc_blk));
 }
 
 test "ra8_fs_mount_partition: MBR selects partition 1 then 0" {
-    c.internal_alloc_disk(k_mp_card_sectors);
-    defer c.internal_free_disk();
+    fm_util.internal_alloc_disk(k_mp_card_sectors);
+    defer fm_util.internal_free_disk();
     try seedPartition(k_mp_base0, "P0.TXT", "partition-zero");
     try seedPartition(k_mp_base1, "P1.TXT", "partition-one");
 
-    const mbr: [*]u8 = c.s_disk.bytes;
-    mbr[c.k_bpb_off_sig0] = c.k_bpb_sig0_val;
-    mbr[c.k_bpb_off_sig1] = c.k_bpb_sig1_val;
+    const mbr: [*]u8 = fm_util.s_disk.bytes;
+    mbr[fm_util.k_bpb_off_sig0] = fm_util.k_bpb_sig0_val;
+    mbr[fm_util.k_bpb_off_sig1] = fm_util.k_bpb_sig1_val;
     writeMbrEntry(mbr, 0, k_mp_mbr_type_fat16, k_mp_base0);
     writeMbrEntry(mbr, 1, k_mp_mbr_type_fat16, k_mp_base1);
 
     var h: ?*c.ra8_fs_mount_t = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount_partition(&c.s_backend, 1, &h));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount_partition(&fm_util.s_backend, 1, &h));
     try std.testing.expectEqual(@as(u64, k_mp_base1), h.?.partition_base_lba);
     var n1: NamesT = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_listdir(h.?, "/", namesCb, &n1));
@@ -144,30 +145,30 @@ test "ra8_fs_mount_partition: MBR selects partition 1 then 0" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h.?));
 
     h = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount_partition(&c.s_backend, 0, &h));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount_partition(&fm_util.s_backend, 0, &h));
     try std.testing.expectEqual(@as(u64, k_mp_base0), h.?.partition_base_lba);
     try assertFileBytes(h.?, "P0.TXT", "partition-zero");
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h.?));
 }
 
 test "ra8_fs_mount_partition: MBR index errors" {
-    c.internal_alloc_disk(k_mp_small_card);
-    defer c.internal_free_disk();
-    const mbr: [*]u8 = c.s_disk.bytes;
-    mbr[c.k_bpb_off_sig0] = c.k_bpb_sig0_val;
-    mbr[c.k_bpb_off_sig1] = c.k_bpb_sig1_val;
+    fm_util.internal_alloc_disk(k_mp_small_card);
+    defer fm_util.internal_free_disk();
+    const mbr: [*]u8 = fm_util.s_disk.bytes;
+    mbr[fm_util.k_bpb_off_sig0] = fm_util.k_bpb_sig0_val;
+    mbr[fm_util.k_bpb_off_sig1] = fm_util.k_bpb_sig1_val;
     writeMbrEntry(mbr, 0, k_mp_mbr_type_fat16, 3);
     writeMbrEntry(mbr, 2, k_mp_mbr_type_fat16, 0);
 
     var h: ?*c.ra8_fs_mount_t = null;
-    try std.testing.expectEqual(c.k_ra8_err_out_of_range, c.ra8_fs_mount_partition(&c.s_backend, 4, &h));
-    try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_fs_mount_partition(&c.s_backend, 1, &h));
-    try std.testing.expectEqual(c.k_ra8_err_validation_failed, c.ra8_fs_mount_partition(&c.s_backend, 2, &h));
+    try std.testing.expectEqual(c.k_ra8_err_out_of_range, c.ra8_fs_mount_partition(&fm_util.s_backend, 4, &h));
+    try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_fs_mount_partition(&fm_util.s_backend, 1, &h));
+    try std.testing.expectEqual(c.k_ra8_err_validation_failed, c.ra8_fs_mount_partition(&fm_util.s_backend, 2, &h));
 }
 
 test "ra8_fs_mount_partition: GPT selects the second Basic Data volume" {
-    c.internal_alloc_disk(k_mp_card_sectors);
-    defer c.internal_free_disk();
+    fm_util.internal_alloc_disk(k_mp_card_sectors);
+    defer fm_util.internal_free_disk();
     try seedPartition(k_mp_base0, "G0.TXT", "gpt-zero");
     try seedPartition(k_mp_base1, "G1.TXT", "gpt-one");
     const entries = gptPrologue(k_mp_gpt_hdr_count);
@@ -175,7 +176,7 @@ test "ra8_fs_mount_partition: GPT selects the second Basic Data volume" {
     writeGptBasicEntry(entries, 1, k_mp_base1);
 
     var h: ?*c.ra8_fs_mount_t = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount_partition(&c.s_backend, 1, &h));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount_partition(&fm_util.s_backend, 1, &h));
     try std.testing.expectEqual(@as(u64, k_mp_base1), h.?.partition_base_lba);
     var n1: NamesT = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_listdir(h.?, "/", namesCb, &n1));
@@ -186,15 +187,15 @@ test "ra8_fs_mount_partition: GPT selects the second Basic Data volume" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h.?));
 
     h = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount_partition(&c.s_backend, 0, &h));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount_partition(&fm_util.s_backend, 0, &h));
     try std.testing.expectEqual(@as(u64, k_mp_base0), h.?.partition_base_lba);
     try assertFileBytes(h.?, "G0.TXT", "gpt-zero");
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h.?));
 }
 
 test "ra8_fs_mount_partition: GPT index errors" {
-    c.internal_alloc_disk(k_mp_small_card);
-    defer c.internal_free_disk();
+    fm_util.internal_alloc_disk(k_mp_small_card);
+    defer fm_util.internal_free_disk();
     const entries = gptPrologue(k_mp_gpt_hdr_count);
     writeGptBasicEntry(entries, 0, 3);
     const e2: usize = 2 * k_mp_gpt_stride;
@@ -203,43 +204,43 @@ test "ra8_fs_mount_partition: GPT index errors" {
     writeGptBasicEntry(entries, 3, 0);
 
     var h: ?*c.ra8_fs_mount_t = null;
-    try std.testing.expectEqual(c.k_ra8_err_out_of_range, c.ra8_fs_mount_partition(&c.s_backend, 4, &h));
-    try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_fs_mount_partition(&c.s_backend, 1, &h));
-    try std.testing.expectEqual(c.k_ra8_err_out_of_range, c.ra8_fs_mount_partition(&c.s_backend, 2, &h));
-    try std.testing.expectEqual(c.k_ra8_err_validation_failed, c.ra8_fs_mount_partition(&c.s_backend, 3, &h));
+    try std.testing.expectEqual(c.k_ra8_err_out_of_range, c.ra8_fs_mount_partition(&fm_util.s_backend, 4, &h));
+    try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_fs_mount_partition(&fm_util.s_backend, 1, &h));
+    try std.testing.expectEqual(c.k_ra8_err_out_of_range, c.ra8_fs_mount_partition(&fm_util.s_backend, 2, &h));
+    try std.testing.expectEqual(c.k_ra8_err_validation_failed, c.ra8_fs_mount_partition(&fm_util.s_backend, 3, &h));
 }
 
 test "ra8_fs_mount_partition: GPT header + entry-read faults" {
-    defer c.internal_free_disk();
+    defer fm_util.internal_free_disk();
     var h: ?*c.ra8_fs_mount_t = null;
 
-    c.internal_alloc_disk(k_mp_small_card);
-    c.internal_write_protective_mbr(c.s_disk.bytes, k_mp_gpt_hdr_lba);
-    try std.testing.expectEqual(c.k_ra8_err_validation_failed, c.ra8_fs_mount_partition(&c.s_backend, 0, &h));
-    c.internal_free_disk();
+    fm_util.internal_alloc_disk(k_mp_small_card);
+    fm_util.internal_write_protective_mbr(fm_util.s_disk.bytes, k_mp_gpt_hdr_lba);
+    try std.testing.expectEqual(c.k_ra8_err_validation_failed, c.ra8_fs_mount_partition(&fm_util.s_backend, 0, &h));
+    fm_util.internal_free_disk();
 
-    c.internal_alloc_disk(3);
-    c.internal_write_protective_mbr(c.s_disk.bytes, k_mp_gpt_hdr_lba);
-    c.internal_write_gpt_header(&c.s_disk.bytes[c.k_mc_blk], k_mp_gpt_hdr_lba, 0, 8, k_mp_gpt_entry_bytes);
-    try std.testing.expectEqual(c.k_ra8_err_out_of_range, c.ra8_fs_mount_partition(&c.s_backend, 4, &h));
+    fm_util.internal_alloc_disk(3);
+    fm_util.internal_write_protective_mbr(fm_util.s_disk.bytes, k_mp_gpt_hdr_lba);
+    fm_util.internal_write_gpt_header(&fm_util.s_disk.bytes[fm_util.k_mc_blk], k_mp_gpt_hdr_lba, 0, 8, k_mp_gpt_entry_bytes);
+    try std.testing.expectEqual(c.k_ra8_err_out_of_range, c.ra8_fs_mount_partition(&fm_util.s_backend, 4, &h));
 }
 
 test "ra8_fs_mount_partition: no partition table returns not_found" {
-    c.internal_alloc_disk(k_mp_small_card);
-    defer c.internal_free_disk();
+    fm_util.internal_alloc_disk(k_mp_small_card);
+    defer fm_util.internal_free_disk();
     var h: ?*c.ra8_fs_mount_t = null;
 
-    try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_fs_mount_partition(&c.s_backend, 0, &h));
-    c.s_disk.bytes[c.k_bpb_off_sig0] = c.k_bpb_sig0_val;
-    try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_fs_mount_partition(&c.s_backend, 0, &h));
+    try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_fs_mount_partition(&fm_util.s_backend, 0, &h));
+    fm_util.s_disk.bytes[fm_util.k_bpb_off_sig0] = fm_util.k_bpb_sig0_val;
+    try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_fs_mount_partition(&fm_util.s_backend, 0, &h));
 }
 
 test "ra8_fs_mount_partition: superfloppy still mounts via the default" {
-    c.internal_build_fat16_volume();
-    defer c.internal_free_disk();
+    fm_util.internal_build_fat16_volume();
+    defer fm_util.internal_free_disk();
     var h: ?*c.ra8_fs_mount_t = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&c.s_backend, &h));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fm_util.s_backend, &h));
     try std.testing.expectEqual(@as(u64, 0), h.?.partition_base_lba);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h.?));
-    try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_fs_mount_partition(&c.s_backend, 0, &h));
+    try std.testing.expectEqual(c.k_ra8_err_not_found, c.ra8_fs_mount_partition(&fm_util.s_backend, 0, &h));
 }

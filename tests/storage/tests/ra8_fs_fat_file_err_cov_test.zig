@@ -1,11 +1,12 @@
 const std = @import("std");
 const c = @import("c");
+const ff_util = @import("fs_fat_file_test_util.zig").forC(c);
 
 test "ra8_fs_fat_file cov: root directory full returns no_mem" {
-    c.internal_build_fat16_volume();
-    defer c.internal_free_volume();
+    ff_util.internal_build_fat16_volume();
+    defer ff_util.internal_free_volume();
     var h: ?*c.ra8_fs_mount_t = null;
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_fs_mount(&c.s_backend, &h));
+    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_fs_mount(&ff_util.s_backend, &h));
     defer _ = c.ra8_fs_unmount(h);
 
     var tmp: ?*c.ra8_fs_file_t = null;
@@ -23,10 +24,10 @@ test "ra8_fs_fat_file cov: root directory full returns no_mem" {
 }
 
 test "ra8_fs_fat_file cov: create new file with full slot table" {
-    c.internal_build_fat16_volume();
-    defer c.internal_free_volume();
+    ff_util.internal_build_fat16_volume();
+    defer ff_util.internal_free_volume();
     var h: ?*c.ra8_fs_mount_t = null;
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_fs_mount(&c.s_backend, &h));
+    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_fs_mount(&ff_util.s_backend, &h));
     defer _ = c.ra8_fs_unmount(h);
 
     var tmp: ?*c.ra8_fs_file_t = null;
@@ -54,10 +55,10 @@ test "ra8_fs_fat_file cov: create new file with full slot table" {
 }
 
 test "ra8_fs_fat_file cov: ra8_fs_open on unmounted handle" {
-    c.internal_build_fat16_volume();
-    defer c.internal_free_volume();
+    ff_util.internal_build_fat16_volume();
+    defer ff_util.internal_free_volume();
     var h: ?*c.ra8_fs_mount_t = null;
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_fs_mount(&c.s_backend, &h));
+    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_fs_mount(&ff_util.s_backend, &h));
     try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_fs_unmount(h));
 
     var f: ?*c.ra8_fs_file_t = null;
@@ -65,10 +66,10 @@ test "ra8_fs_fat_file cov: ra8_fs_open on unmounted handle" {
 }
 
 test "ra8_fs_fat_file cov: ra8_fs_open dispatches to exFAT" {
-    c.internal_build_exfat_volume();
-    defer c.internal_free_volume();
+    ff_util.internal_build_exfat_volume();
+    defer ff_util.internal_free_volume();
     var h: ?*c.ra8_fs_mount_t = null;
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_fs_mount(&c.s_backend, &h));
+    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_fs_mount(&ff_util.s_backend, &h));
     defer _ = c.ra8_fs_unmount(h);
 
     var f: ?*c.ra8_fs_file_t = null;
@@ -76,10 +77,10 @@ test "ra8_fs_fat_file cov: ra8_fs_open dispatches to exFAT" {
 }
 
 test "ra8_fs_fat_file cov: free_chain write error propagates through truncate" {
-    c.internal_build_fat16_volume();
-    defer c.internal_free_volume();
+    ff_util.internal_build_fat16_volume();
+    defer ff_util.internal_free_volume();
     var h: ?*c.ra8_fs_mount_t = null;
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_fs_mount(&c.s_backend, &h));
+    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_fs_mount(&ff_util.s_backend, &h));
 
     var f: ?*c.ra8_fs_file_t = null;
     const one: u8 = 'X';
@@ -88,7 +89,7 @@ test "ra8_fs_fat_file cov: free_chain write error propagates through truncate" {
     try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_fs_close(f));
 
     const saved = h.?.backend;
-    c.internal_swap_to_inject(h, @intCast(c.k_cov_reads_inf), 1);
+    ff_util.internal_swap_to_inject(h, @intCast(ff_util.k_cov_reads_inf), 1);
     var f2: ?*c.ra8_fs_file_t = null;
     try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_hw_error), c.ra8_fs_open(h, "WFAIL.TXT", c.k_ra8_fs_mode_write, &f2));
     h.?.backend = saved;
@@ -96,10 +97,10 @@ test "ra8_fs_fat_file cov: free_chain write error propagates through truncate" {
 }
 
 test "ra8_fs_fat_file cov: directory read error inside priv_truncate_existing" {
-    c.internal_build_fat16_volume();
-    defer c.internal_free_volume();
+    ff_util.internal_build_fat16_volume();
+    defer ff_util.internal_free_volume();
     var h: ?*c.ra8_fs_mount_t = null;
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_fs_mount(&c.s_backend, &h));
+    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_fs_mount(&ff_util.s_backend, &h));
 
     var f: ?*c.ra8_fs_file_t = null;
     const one: u8 = 'Y';
@@ -108,7 +109,7 @@ test "ra8_fs_fat_file cov: directory read error inside priv_truncate_existing" {
     try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_fs_close(f));
 
     const saved = h.?.backend;
-    c.internal_swap_to_inject(h, 2, 0);
+    ff_util.internal_swap_to_inject(h, 2, 0);
     var f2: ?*c.ra8_fs_file_t = null;
     try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_hw_error), c.ra8_fs_open(h, "RFAIL.TXT", c.k_ra8_fs_mode_write, &f2));
     h.?.backend = saved;
@@ -116,13 +117,13 @@ test "ra8_fs_fat_file cov: directory read error inside priv_truncate_existing" {
 }
 
 test "ra8_fs_fat_file cov: read error in priv_write_new_dir_entry" {
-    c.internal_build_fat16_volume();
-    defer c.internal_free_volume();
+    ff_util.internal_build_fat16_volume();
+    defer ff_util.internal_free_volume();
     var h: ?*c.ra8_fs_mount_t = null;
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_fs_mount(&c.s_backend, &h));
+    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_fs_mount(&ff_util.s_backend, &h));
 
     const saved = h.?.backend;
-    c.internal_swap_to_inject(h, 3, 0);
+    ff_util.internal_swap_to_inject(h, 3, 0);
     var f: ?*c.ra8_fs_file_t = null;
     try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_hw_error), c.ra8_fs_open(h, "NDIR.TXT", c.k_ra8_fs_mode_write, &f));
     h.?.backend = saved;
@@ -130,13 +131,13 @@ test "ra8_fs_fat_file cov: read error in priv_write_new_dir_entry" {
 }
 
 test "ra8_fs_fat_file cov: dir_find I/O error propagated at ra8_fs_open line 484" {
-    c.internal_build_fat16_volume();
-    defer c.internal_free_volume();
+    ff_util.internal_build_fat16_volume();
+    defer ff_util.internal_free_volume();
     var h: ?*c.ra8_fs_mount_t = null;
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_fs_mount(&c.s_backend, &h));
+    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_fs_mount(&ff_util.s_backend, &h));
 
     const saved = h.?.backend;
-    c.internal_swap_to_inject(h, 0, 0);
+    ff_util.internal_swap_to_inject(h, 0, 0);
     var f: ?*c.ra8_fs_file_t = null;
     try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_hw_error), c.ra8_fs_open(h, "FIND.TXT", c.k_ra8_fs_mode_read, &f));
     h.?.backend = saved;

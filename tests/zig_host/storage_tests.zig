@@ -55,7 +55,6 @@ const specs = [_]SuiteSpec{
         \\#include <stddef.h>
         \\#include <stdint.h>
         \\#include <stdlib.h>
-        \\#include "fs_fat_dir_test_util.h"
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fs.h"
@@ -70,7 +69,6 @@ const specs = [_]SuiteSpec{
         \\#include <stddef.h>
         \\#include <stdint.h>
         \\#include <stdlib.h>
-        \\#include "fs_fat_dir_test_util.h"
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fs.h"
@@ -100,10 +98,8 @@ const specs = [_]SuiteSpec{
         \\#include <stdint.h>
         \\#include "ra8_attributes.h"
         \\#include "ra8_fs_meta.h"
-        \\#include "test_ra8_fs_format_fixture.h"
         \\
         ,
-        .extra_include_dirs = &.{"storage/inc"},
     },
     .{
         .name = "test_ra8_fs_check",
@@ -113,11 +109,13 @@ const specs = [_]SuiteSpec{
         \\#include <stddef.h>
         \\#include <stdint.h>
         \\#include "ra8_attributes.h"
+        \\#include "ra8_err.h"
+        \\#include "ra8_fs.h"
+        \\#include "ra8_fs_check.h"
         \\#include "ra8_fs_fat_internal.h"
-        \\#include "test_ra8_fs_check_util.h"
+        \\#include "ra8_fs_meta.h"
         \\
         ,
-        .extra_include_dirs = &.{"storage/inc"},
     },
     .{
         .name = "test_ra8_fs_check_bounds",
@@ -126,10 +124,13 @@ const specs = [_]SuiteSpec{
         \\#include <stdbool.h>
         \\#include <stddef.h>
         \\#include <stdint.h>
-        \\#include "test_ra8_fs_check_util.h"
+        \\#include "ra8_attributes.h"
+        \\#include "ra8_err.h"
+        \\#include "ra8_fs.h"
+        \\#include "ra8_fs_check.h"
+        \\#include "ra8_fs_meta.h"
         \\
         ,
-        .extra_include_dirs = &.{"storage/inc"},
     },
     .{
         .name = "test_ra8_fs_check_mcdc",
@@ -139,10 +140,12 @@ const specs = [_]SuiteSpec{
         \\#include <stddef.h>
         \\#include <stdint.h>
         \\#include "ra8_attributes.h"
-        \\#include "test_ra8_fs_check_util.h"
+        \\#include "ra8_err.h"
+        \\#include "ra8_fs.h"
+        \\#include "ra8_fs_check.h"
+        \\#include "ra8_fs_meta.h"
         \\
         ,
-        .extra_include_dirs = &.{"storage/inc"},
     },
     .{
         .name = "test_ra8_fs_exfat_blockdev_cov",
@@ -151,7 +154,6 @@ const specs = [_]SuiteSpec{
         \\#include <stdbool.h>
         \\#include <stddef.h>
         \\#include <stdint.h>
-        \\#include "fs_fat_exfat_mutate_test_util.h"
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fs.h"
@@ -167,7 +169,6 @@ const specs = [_]SuiteSpec{
         \\#include <stdbool.h>
         \\#include <stddef.h>
         \\#include <stdint.h>
-        \\#include "fs_exfat_dir_test_util.h"
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fs.h"
@@ -181,7 +182,6 @@ const specs = [_]SuiteSpec{
         \\#include <stdbool.h>
         \\#include <stddef.h>
         \\#include <stdint.h>
-        \\#include "fs_exfat_dir_test_util.h"
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fs.h"
@@ -195,7 +195,6 @@ const specs = [_]SuiteSpec{
         \\#include <stdbool.h>
         \\#include <stddef.h>
         \\#include <stdint.h>
-        \\#include "fs_exfat_dir_test_util.h"
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fs.h"
@@ -209,7 +208,6 @@ const specs = [_]SuiteSpec{
         \\#include <stdbool.h>
         \\#include <stddef.h>
         \\#include <stdint.h>
-        \\#include "fs_sparse_backend_test_util.h"
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fs.h"
@@ -226,7 +224,6 @@ const specs = [_]SuiteSpec{
         \\#include <stdint.h>
         \\#include <stdio.h>
         \\#include <stdlib.h>
-        \\#include "fs_fat_exfat_mutate_test_util.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fs.h"
         \\
@@ -239,7 +236,6 @@ const specs = [_]SuiteSpec{
         \\#include <stdbool.h>
         \\#include <stddef.h>
         \\#include <stdint.h>
-        \\#include "fs_exfat_stream_test_util.h"
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fs.h"
@@ -253,7 +249,6 @@ const specs = [_]SuiteSpec{
         \\#include <stdbool.h>
         \\#include <stddef.h>
         \\#include <stdint.h>
-        \\#include "fs_exfat_stream_test_util.h"
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fs.h"
@@ -267,7 +262,6 @@ const specs = [_]SuiteSpec{
         \\#include <stdbool.h>
         \\#include <stddef.h>
         \\#include <stdint.h>
-        \\#include "fs_exfat_stream_fault_test_util.h"
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fs.h"
@@ -281,7 +275,6 @@ const specs = [_]SuiteSpec{
         \\#include <stdbool.h>
         \\#include <stddef.h>
         \\#include <stdint.h>
-        \\#include "fs_exfat_stream_test_util.h"
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fs.h"
@@ -296,7 +289,6 @@ const specs = [_]SuiteSpec{
         \\#include <stdbool.h>
         \\#include <stddef.h>
         \\#include <stdint.h>
-        \\#include "fs_exfat_stream_test_util.h"
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fs.h"
@@ -311,7 +303,6 @@ const specs = [_]SuiteSpec{
         \\#include <stdbool.h>
         \\#include <stddef.h>
         \\#include <stdint.h>
-        \\#include "fs_fat_exfat_mutate_test_util.h"
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fs.h"
@@ -338,7 +329,6 @@ const specs = [_]SuiteSpec{
         \\#include <stdbool.h>
         \\#include <stddef.h>
         \\#include <stdint.h>
-        \\#include "fs_fat_dir_test_util.h"
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fs.h"
@@ -352,7 +342,6 @@ const specs = [_]SuiteSpec{
         \\#include <stdbool.h>
         \\#include <stddef.h>
         \\#include <stdint.h>
-        \\#include "fs_fat_dir_test_util.h"
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fs.h"
@@ -366,7 +355,6 @@ const specs = [_]SuiteSpec{
         \\#include <stdbool.h>
         \\#include <stddef.h>
         \\#include <stdint.h>
-        \\#include "fs_fat_exfat_mutate_test_util.h"
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fs.h"
@@ -394,7 +382,6 @@ const specs = [_]SuiteSpec{
         \\#include <stdbool.h>
         \\#include <stddef.h>
         \\#include <stdint.h>
-        \\#include "fs_fat_exfat_write_test_util.h"
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fs.h"
@@ -409,7 +396,6 @@ const specs = [_]SuiteSpec{
         \\#include <stdbool.h>
         \\#include <stddef.h>
         \\#include <stdint.h>
-        \\#include "fs_fat_exfat_write_test_util.h"
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fs.h"
@@ -424,7 +410,6 @@ const specs = [_]SuiteSpec{
         \\#include <stdbool.h>
         \\#include <stddef.h>
         \\#include <stdint.h>
-        \\#include "fs_fat_file_test_util.h"
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fs.h"
@@ -438,7 +423,6 @@ const specs = [_]SuiteSpec{
         \\#include <stdbool.h>
         \\#include <stddef.h>
         \\#include <stdint.h>
-        \\#include "fs_fat_file_test_util.h"
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fs.h"
@@ -470,7 +454,6 @@ fn translateHeaders(
     translator.defineCMacro("alignas", "_Alignas");
     translator.defineCMacro("alignof", "_Alignof");
     translator.defineCMacro("nullptr", "((void*)0)");
-    translator.addIncludePath(b.path("storage/inc"));
     for (spec.extra_include_dirs) |dir| translator.addIncludePath(b.path(dir));
     for (paths.test_shared_include_dirs) |dir| translator.addIncludePath(b.path(dir));
     paths.addTranslatorCommonIncludes(b, &translator);

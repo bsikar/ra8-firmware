@@ -1,5 +1,6 @@
 const std = @import("std");
 const c = @import("c");
+const fmt_fix = @import("test_ra8_fs_format_fixture.zig").forC(c);
 
 const k_stat_payload_bytes: usize = 300;
 const k_stat_seed: u32 = 0x21;
@@ -103,11 +104,11 @@ fn expectInvalid(stamp: *const c.ra8_fs_timestamp_t) !void {
 }
 
 fn findEntry83(name83: []const u8) ?[*]u8 {
-    const disk: [*]u8 = c.s_disk.bytes;
-    for (0..c.s_disk.block_count) |lba| {
-        const sec = disk + (lba * c.k_fmt_block_size);
+    const disk: [*]u8 = fmt_fix.s_disk.bytes;
+    for (0..fmt_fix.s_disk.block_count) |lba| {
+        const sec = disk + (lba * fmt_fix.k_fmt_block_size);
         var off: usize = 0;
-        while (off < c.k_fmt_block_size) : (off += k_stat_entry_bytes) {
+        while (off < fmt_fix.k_fmt_block_size) : (off += k_stat_entry_bytes) {
             if (std.mem.eql(u8, sec[off .. off + k_stat_name_bytes], name83)) {
                 return sec + off;
             }
@@ -145,8 +146,8 @@ fn patchU8(name83: []const u8, off: usize, value: u8) !void {
 }
 
 fn findExfatFile(first_char: u8) ?[*]u8 {
-    const disk: [*]u8 = c.s_disk.bytes;
-    const total: usize = @as(usize, c.s_disk.block_count) * c.k_fmt_block_size;
+    const disk: [*]u8 = fmt_fix.s_disk.bytes;
+    const total: usize = @as(usize, fmt_fix.s_disk.block_count) * fmt_fix.k_fmt_block_size;
     const slot = k_stat_entry_bytes;
     const set = slot * k_stat_exfat_set_entries;
     var off: usize = 0;
@@ -173,12 +174,12 @@ fn patchExfatU8(first_char: u8, off: usize, value: u8) !void {
 }
 
 test "stat on FAT: file vs directory vs missing" {
-    c.internal_alloc_garbage_card(c.k_fmt_blocks_fat16);
-    defer c.internal_free_volume();
+    fmt_fix.internal_alloc_garbage_card(fmt_fix.k_fmt_blocks_fat16);
+    defer fmt_fix.internal_free_volume();
     const opts = c.ra8_fs_format_opts_t{ .type = c.k_ra8_fs_type_fat16, .label = "STAT" };
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&c.s_backend, &opts));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&fmt_fix.s_backend, &opts));
     var h: ?*c.ra8_fs_mount_t = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&c.s_backend, &h));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fmt_fix.s_backend, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);
 
@@ -209,12 +210,12 @@ test "stat on FAT: file vs directory vs missing" {
 }
 
 test "stat on FAT: the attribute byte is the entry's, not a constant" {
-    c.internal_alloc_garbage_card(c.k_fmt_blocks_fat16);
-    defer c.internal_free_volume();
+    fmt_fix.internal_alloc_garbage_card(fmt_fix.k_fmt_blocks_fat16);
+    defer fmt_fix.internal_free_volume();
     const opts = c.ra8_fs_format_opts_t{ .type = c.k_ra8_fs_type_fat16, .label = "ATTR" };
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&c.s_backend, &opts));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&fmt_fix.s_backend, &opts));
     var h: ?*c.ra8_fs_mount_t = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&c.s_backend, &h));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fmt_fix.s_backend, &h));
 
     var payload: [k_stat_payload_bytes]u8 = @splat(0);
     fill(&payload);
@@ -225,7 +226,7 @@ test "stat on FAT: the attribute byte is the entry's, not a constant" {
     const extra: u8 = c.k_ra8_fs_attr_read_only | c.k_ra8_fs_attr_hidden | c.k_ra8_fs_attr_system;
     try std.testing.expect(patchEntryAttr("RO      BIN", extra));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&c.s_backend, &h));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fmt_fix.s_backend, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);
     var st: c.ra8_fs_stat_t = std.mem.zeroes(c.ra8_fs_stat_t);
@@ -236,12 +237,12 @@ test "stat on FAT: the attribute byte is the entry's, not a constant" {
 }
 
 test "stat on FAT: the root, and a path two components deep" {
-    c.internal_alloc_garbage_card(c.k_fmt_blocks_fat16);
-    defer c.internal_free_volume();
+    fmt_fix.internal_alloc_garbage_card(fmt_fix.k_fmt_blocks_fat16);
+    defer fmt_fix.internal_free_volume();
     const opts = c.ra8_fs_format_opts_t{ .type = c.k_ra8_fs_type_fat16, .label = "ROOT" };
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&c.s_backend, &opts));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&fmt_fix.s_backend, &opts));
     var h: ?*c.ra8_fs_mount_t = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&c.s_backend, &h));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fmt_fix.s_backend, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);
 
@@ -272,12 +273,12 @@ test "stat on FAT: the root, and a path two components deep" {
 }
 
 test "stat with every file handle already open" {
-    c.internal_alloc_garbage_card(c.k_fmt_blocks_fat16);
-    defer c.internal_free_volume();
+    fmt_fix.internal_alloc_garbage_card(fmt_fix.k_fmt_blocks_fat16);
+    defer fmt_fix.internal_free_volume();
     const opts = c.ra8_fs_format_opts_t{ .type = c.k_ra8_fs_type_fat16, .label = "SLOTS" };
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&c.s_backend, &opts));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&fmt_fix.s_backend, &opts));
     var h: ?*c.ra8_fs_mount_t = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&c.s_backend, &h));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fmt_fix.s_backend, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);
 
@@ -303,12 +304,12 @@ test "stat with every file handle already open" {
 }
 
 test "stat argument and mount-state guards" {
-    c.internal_alloc_garbage_card(c.k_fmt_blocks_fat16);
-    defer c.internal_free_volume();
+    fmt_fix.internal_alloc_garbage_card(fmt_fix.k_fmt_blocks_fat16);
+    defer fmt_fix.internal_free_volume();
     const opts = c.ra8_fs_format_opts_t{ .type = c.k_ra8_fs_type_fat16, .label = "GUARD" };
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&c.s_backend, &opts));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&fmt_fix.s_backend, &opts));
     var h: ?*c.ra8_fs_mount_t = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&c.s_backend, &h));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fmt_fix.s_backend, &h));
     const mount = h.?;
 
     var st: c.ra8_fs_stat_t = std.mem.zeroes(c.ra8_fs_stat_t);
@@ -321,12 +322,12 @@ test "stat argument and mount-state guards" {
 }
 
 test "stat on exFAT: file, missing, root" {
-    c.internal_alloc_garbage_card(c.k_fmt_blocks_exfat);
-    defer c.internal_free_volume();
+    fmt_fix.internal_alloc_garbage_card(fmt_fix.k_fmt_blocks_exfat);
+    defer fmt_fix.internal_free_volume();
     const opts = c.ra8_fs_format_opts_t{ .type = c.k_ra8_fs_type_exfat, .label = "EXSTAT" };
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&c.s_backend, &opts));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&fmt_fix.s_backend, &opts));
     var h: ?*c.ra8_fs_mount_t = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&c.s_backend, &h));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fmt_fix.s_backend, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);
     try std.testing.expectEqual(c.k_ra8_fs_type_exfat, mount.type);
@@ -363,12 +364,12 @@ test "stat on exFAT: file, missing, root" {
 }
 
 test "stat on FAT: out-of-range packed date/time fields are rejected" {
-    c.internal_alloc_garbage_card(c.k_fmt_blocks_fat16);
-    defer c.internal_free_volume();
+    fmt_fix.internal_alloc_garbage_card(fmt_fix.k_fmt_blocks_fat16);
+    defer fmt_fix.internal_free_volume();
     const opts = c.ra8_fs_format_opts_t{ .type = c.k_ra8_fs_type_fat16, .label = "TIME" };
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&c.s_backend, &opts));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&fmt_fix.s_backend, &opts));
     var h: ?*c.ra8_fs_mount_t = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&c.s_backend, &h));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fmt_fix.s_backend, &h));
 
     var payload: [k_stat_payload_bytes]u8 = @splat(0);
     fill(&payload);
@@ -394,7 +395,7 @@ test "stat on FAT: out-of-range packed date/time fields are rejected" {
     try patchU16("GOOD    BIN", k_stat_off_wrt_time, k_stat_time_legal);
     try patchU16("GOOD    BIN", k_stat_off_acc_date, k_stat_date_legal);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&c.s_backend, &h));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fmt_fix.s_backend, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);
 
@@ -448,12 +449,12 @@ test "stat on FAT: out-of-range packed date/time fields are rejected" {
 }
 
 test "stat on exFAT: UTC-offset decoding and its inclusive span" {
-    c.internal_alloc_garbage_card(c.k_fmt_blocks_exfat);
-    defer c.internal_free_volume();
+    fmt_fix.internal_alloc_garbage_card(fmt_fix.k_fmt_blocks_exfat);
+    defer fmt_fix.internal_free_volume();
     const opts = c.ra8_fs_format_opts_t{ .type = c.k_ra8_fs_type_exfat, .label = "EXUTC" };
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&c.s_backend, &opts));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&fmt_fix.s_backend, &opts));
     var h: ?*c.ra8_fs_mount_t = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&c.s_backend, &h));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fmt_fix.s_backend, &h));
 
     var payload: [k_stat_payload_bytes]u8 = @splat(0);
     fill(&payload);
@@ -472,7 +473,7 @@ test "stat on exFAT: UTC-offset decoding and its inclusive span" {
     try patchExfatU8('B', k_stat_off_ex_mutc, k_stat_utc_span_lo);
     try patchExfatU8('B', k_stat_off_ex_autc, k_stat_utc_span_hi);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&c.s_backend, &h));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fmt_fix.s_backend, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);
 

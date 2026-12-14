@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const c6m = @import("c6_model_api").forC(c);
 
 const internal_arena_bytes: usize = 4096;
 const internal_event_slots: usize = 8;
@@ -39,7 +40,7 @@ fn internalOnRx(context: ?*anyopaque, frame: ?[*]const u8, length: u16) callconv
 
 export fn priv_c6link_test_cfg(config: *c.ra8_c6link_cfg_t) callconv(.c) void {
     config.* = .{};
-    c.ra8_c6_model_bind(&config.transport);
+    c6m.ra8_c6_model_bind(&config.transport);
     config.arena = &s_arena[0];
     config.arena_bytes = @intCast(s_arena.len);
     config.event_cb = &internalOnEvent;
@@ -47,7 +48,7 @@ export fn priv_c6link_test_cfg(config: *c.ra8_c6link_cfg_t) callconv(.c) void {
 }
 
 export fn priv_c6link_test_reset() callconv(.c) void {
-    c.ra8_c6_model_reset();
+    c6m.ra8_c6_model_reset();
     s_event_count = 0;
     s_rx_len = 0;
     s_link = .{};
@@ -64,10 +65,10 @@ export fn priv_c6link_test_bringup() callconv(.c) void {
         c.ra8_c6link_await_ready(&s_link, c.k_ra8_c6link_announce_transfers, &version) == c.k_ra8_ok,
         "ra8_c6link_await_ready",
     );
-    assertCond(c.ra8_c6_model().*.caps_seen, "caps_seen");
-    assertCond(version.chip_id == c.k_c6m_chip_id, "version.chip_id == k_c6m_chip_id");
+    assertCond(c6m.ra8_c6_model().*.caps_seen, "caps_seen");
+    assertCond(version.chip_id == c6m.k_c6m_chip_id, "version.chip_id == k_c6m_chip_id");
     s_event_count = 0;
-    c.ra8_c6_model().*.seen_n = 0;
+    c6m.ra8_c6_model().*.seen_n = 0;
 }
 
 export fn priv_c6link_test_link() callconv(.c) *c.ra8_c6link_t {

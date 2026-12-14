@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const rar5_fix = @import("rar5_enc_fixture.zig").forC(c);
 const cf = @import("comic_fixture.zig");
 
 const av_off_high_pos_av: usize = 7;
@@ -96,23 +97,23 @@ fn av5Simple(out: []u8, htype: u64) usize {
     return p;
 }
 
-var s_farc: [c.k_arc_cap]u8 = @splat(0);
+var s_farc: [rar5_fix.k_arc_cap]u8 = @splat(0);
 var s_farc_len: usize = 0;
 var s_fpages: [16]c.comic_page_t = @splat(.{});
 var s_fnames: [t_name_arena]u8 = @splat(0);
 
 fn farcRead(ctx: ?*anyopaque, off: u64, dst: ?*anyopaque, len: usize) callconv(.c) usize {
     _ = ctx;
-    var s: c.buf_src_t = .{ .data = &s_farc[0], .len = s_farc_len };
-    return c.buf_read(&s, off, dst, len);
+    var s: rar5_fix.buf_src_t = .{ .data = &s_farc[0], .len = s_farc_len };
+    return rar5_fix.buf_read(&s, off, dst, len);
 }
 
 test "comic cbr: RAR5-compressed page == STORE page (parity)" {
     var png: [cf.cf_png_max]u8 = @splat(0);
     const plen = cf.cfMakePng(7, 5, 9, &png);
     try std.testing.expect(plen > 0);
-    var packed_buf: [c.k_pk_cap]u8 = @splat(0);
-    const pklen = c.enc_all_literal(&png[0], plen, &packed_buf[0], packed_buf.len);
+    var packed_buf: [rar5_fix.k_pk_cap]u8 = @splat(0);
+    const pklen = rar5_fix.enc_all_literal(&png[0], plen, &packed_buf[0], packed_buf.len);
 
     const sig = [8]u8{ 0x52, 0x61, 0x72, 0x21, 0x1A, 0x07, 0x01, 0x00 };
     var p: usize = 0;
@@ -222,24 +223,24 @@ fn extractDispatchGuards(
     none.version = c.k_ra8_rar_ver_none;
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_state,
-        c.ra8_rar_extract(&none, store, obuf.ptr, obuf.len, &c.s_state, &got),
+        c.ra8_rar_extract(&none, store, obuf.ptr, obuf.len, &rar5_fix.s_state, &got),
     );
 
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
-        c.ra8_rar_extract(null, store, obuf.ptr, obuf.len, &c.s_state, &got),
+        c.ra8_rar_extract(null, store, obuf.ptr, obuf.len, &rar5_fix.s_state, &got),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
-        c.ra8_rar_extract(rar, null, obuf.ptr, obuf.len, &c.s_state, &got),
+        c.ra8_rar_extract(rar, null, obuf.ptr, obuf.len, &rar5_fix.s_state, &got),
     );
 }
 
 test "rar: extract dispatch (store / compressed / guards)" {
     const bytes = [16]u8{ 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25 };
-    var src: c.buf_src_t = .{ .data = &bytes[0], .len = bytes.len };
+    var src: rar5_fix.buf_src_t = .{ .data = &bytes[0], .len = bytes.len };
     const rar: c.ra8_rar_t = .{
-        .read = c.buf_read,
+        .read = rar5_fix.buf_read,
         .ctx = &src,
         .size = bytes.len,
         .first_off = 0,
@@ -258,7 +259,7 @@ test "rar: extract dispatch (store / compressed / guards)" {
     };
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_rar_extract(&rar, &store, &obuf[0], obuf.len, &c.s_state, &got),
+        c.ra8_rar_extract(&rar, &store, &obuf[0], obuf.len, &rar5_fix.s_state, &got),
     );
     try std.testing.expectEqual(@as(usize, 8), got);
     try std.testing.expectEqualSlices(u8, bytes[0..8], obuf[0..8]);
@@ -267,14 +268,14 @@ test "rar: extract dispatch (store / compressed / guards)" {
     nonfile.is_file = 0;
     try std.testing.expectEqual(
         c.k_ra8_err_not_supported,
-        c.ra8_rar_extract(&rar, &nonfile, &obuf[0], obuf.len, &c.s_state, &got),
+        c.ra8_rar_extract(&rar, &nonfile, &obuf[0], obuf.len, &rar5_fix.s_state, &got),
     );
 
     var dir = store;
     dir.is_dir = 1;
     try std.testing.expectEqual(
         c.k_ra8_err_not_supported,
-        c.ra8_rar_extract(&rar, &dir, &obuf[0], obuf.len, &c.s_state, &got),
+        c.ra8_rar_extract(&rar, &dir, &obuf[0], obuf.len, &rar5_fix.s_state, &got),
     );
 
     var comp = store;
@@ -288,7 +289,7 @@ test "rar: extract dispatch (store / compressed / guards)" {
     r4.version = c.k_ra8_rar_ver_4;
     try std.testing.expectEqual(
         c.k_ra8_err_not_supported,
-        c.ra8_rar_extract(&r4, &comp, &obuf[0], obuf.len, &c.s_state, &got),
+        c.ra8_rar_extract(&r4, &comp, &obuf[0], obuf.len, &rar5_fix.s_state, &got),
     );
 
     try extractDispatchGuards(&rar, &store, &obuf);

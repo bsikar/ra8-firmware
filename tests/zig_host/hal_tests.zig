@@ -215,7 +215,6 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_dma.h"
         \\#include "ra8_dmac.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_fake_dma.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_mstp.h"
         \\
@@ -336,7 +335,6 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_gpio_constants.h"
-        \\#include "ra8_gpio_test_contracts.h"
         \\#include "ra8_icu.h"
         \\#include "ra8_icu_regs.h"
         \\#include "ra8_isr.h"
@@ -358,7 +356,6 @@ const specs = [_]SuiteSpec{
         \\#include <stdint.h>
         \\#include "ra8_dma.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_fake_dma.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_gpt.h"
         \\#include "ra8_gpt_regs.h"
@@ -391,7 +388,6 @@ const specs = [_]SuiteSpec{
         \\#include <stdint.h>
         \\#include "ra8_dma.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_fake_dma.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_fake_mmio.h"
         \\#include "ra8_gpt.h"
@@ -494,10 +490,8 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_i3c_i2c_internal.h"
         \\#include "ra8_i3c_i2c_regs.h"
         \\#include "ra8_mstp.h"
-        \\#include "test_ra8_i3c_i2c_fixture.h"
         \\
         ,
-        .extra_include_dirs = &.{"hal/inc"},
     },
 };
 

@@ -55,7 +55,6 @@ pub fn buildTestMocksLib(
         \\#include "ra8_dmac_regs.h"
         \\#include "ra8_elc_regs.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_fake_dma.h"
         \\#include "ra8_fake_irq.h"
         \\#include "ra8_fake_mmio.h"
         \\#include "ra8_fake_time.h"
@@ -158,6 +157,18 @@ pub fn buildLxNorFakeRamLib(
     return lib;
 }
 
+pub fn c6ModelApiModule(
+    b: *std.Build,
+    target: std.Build.ResolvedTarget,
+    optimize: std.lang.Optimize,
+) *std.Build.Module {
+    return b.createModule(.{
+        .root_source_file = b.path("support/zig/ra8_c6_model_api.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+}
+
 pub fn buildC6ModelLib(
     b: *std.Build,
     target: std.Build.ResolvedTarget,
@@ -168,7 +179,6 @@ pub fn buildC6ModelLib(
         \\#include <stddef.h>
         \\#include <stdint.h>
         \\#include <stdbool.h>
-        \\#include "ra8_c6_model.h"
         \\#include "ra8_c6link.h"
         \\#include "ra8_c6link_internal.h"
         \\#include "ra8_c6link_wifi.h"
@@ -186,6 +196,7 @@ pub fn buildC6ModelLib(
         .sanitize_c = .off,
     });
     mod.addImport("c", translator.mod);
+    mod.addImport("c6_model_api", c6ModelApiModule(b, target, optimize));
     mod.pic = true;
 
     const lib = b.addLibrary(.{
@@ -207,9 +218,7 @@ pub fn buildSupportC6linkModelLib(
         \\#include <stddef.h>
         \\#include <stdint.h>
         \\#include <stdbool.h>
-        \\#include "ra8_c6_model.h"
         \\#include "ra8_c6link.h"
-        \\#include "ra8_c6link_model_test_internal.h"
         \\#include "ra8_c6link_wifi.h"
         \\#include "ra8_err.h"
         \\
@@ -225,6 +234,7 @@ pub fn buildSupportC6linkModelLib(
         .sanitize_c = .off,
     });
     mod.addImport("c", translator.mod);
+    mod.addImport("c6_model_api", c6ModelApiModule(b, target, optimize));
     mod.pic = true;
 
     const lib = b.addLibrary(.{

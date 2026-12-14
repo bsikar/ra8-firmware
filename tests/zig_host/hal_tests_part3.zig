@@ -90,7 +90,6 @@ const specs = [_]SuiteSpec{
         \\#include <stdint.h>
         \\#include "ra8_dma.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_fake_dma.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_fake_mmio.h"
         \\#include "ra8_mstp.h"
@@ -108,7 +107,6 @@ const specs = [_]SuiteSpec{
         \\#include <stdint.h>
         \\#include "ra8_dma.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_fake_dma.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_fake_mmio.h"
         \\#include "ra8_mstp.h"
@@ -206,7 +204,6 @@ const specs = [_]SuiteSpec{
         \\#include <stdint.h>
         \\#include "ra8_dma.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_fake_dma.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_fake_mmio.h"
         \\#include "ra8_mstp.h"
@@ -444,7 +441,6 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_system_regs.h"
         \\#include "ra8_xspi.h"
         \\#include "ra8_xspi_internal.h"
-        \\#include "xspi_test_util.h"
         \\
         ,
     },
@@ -480,7 +476,6 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_system_regs.h"
         \\#include "ra8_xspi.h"
         \\#include "ra8_xspi_internal.h"
-        \\#include "xspi_test_util.h"
         \\
         ,
     },
@@ -501,7 +496,6 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_system_regs.h"
         \\#include "ra8_xspi.h"
         \\#include "ra8_xspi_internal.h"
-        \\#include "xspi_test_util.h"
         \\
         ,
     },

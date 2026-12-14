@@ -1,5 +1,6 @@
 const std = @import("std");
 const c = @import("c");
+const fat_dir = @import("fs_fat_dir_test_util.zig").forC(c);
 
 const k_ts_off_name: usize = 0;
 const k_ts_name_len: usize = 11;
@@ -114,26 +115,26 @@ fn clearFakeClock() void {
 }
 
 fn rootDirByte(h: *const c.ra8_fs_mount_t) usize {
-    return @intCast((h.partition_base_lba + h.first_root_lba) * @as(u64, c.k_geo_blk_sz));
+    return @intCast((h.partition_base_lba + h.first_root_lba) * @as(u64, fat_dir.k_geo_blk_sz));
 }
 
 fn clusterByte(h: *const c.ra8_fs_mount_t, cluster: u32) usize {
     const lba: u64 = h.partition_base_lba + h.first_data_lba +
         (@as(u64, cluster - 2) * @as(u64, h.sectors_per_cluster));
-    return @intCast(lba * @as(u64, c.k_geo_blk_sz));
+    return @intCast(lba * @as(u64, fat_dir.k_geo_blk_sz));
 }
 
 fn readEntryWord(entry_byte: usize, field_off: usize) u16 {
     const at = entry_byte + field_off;
-    const disk: [*]const u8 = c.s_disk.bytes;
+    const disk: [*]const u8 = fat_dir.s_disk.bytes;
     return @as(u16, disk[at]) | (@as(u16, disk[at + 1]) << 8);
 }
 
 fn findEntry(h: *const c.ra8_fs_mount_t, name83: []const u8) !usize {
     const base = rootDirByte(h);
-    const disk: [*]const u8 = c.s_disk.bytes;
+    const disk: [*]const u8 = fat_dir.s_disk.bytes;
     var i: usize = 0;
-    while (i < c.k_geo_blk_sz) : (i += k_ts_entry_bytes) {
+    while (i < fat_dir.k_geo_blk_sz) : (i += k_ts_entry_bytes) {
         if (std.mem.eql(u8, disk[base + i + k_ts_off_name .. base + i + k_ts_off_name + k_ts_name_len], name83)) {
             return base + i;
         }
@@ -165,10 +166,10 @@ test "fs timestamps: set_clock guards" {
 
 test "fs timestamps: no clock -> legal 1980-01-01" {
     clearFakeClock();
-    c.internal_build_fat16_vol();
-    defer c.internal_free_vol();
+    fat_dir.internal_build_fat16_vol();
+    defer fat_dir.internal_free_vol();
     var h: ?*c.ra8_fs_mount_t = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&c.s_backend, &h));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.s_backend, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);
 
@@ -180,7 +181,7 @@ test "fs timestamps: no clock -> legal 1980-01-01" {
     try std.testing.expectEqual(k_ts_epoch_date, readEntryWord(ent, k_ts_off_acc_date));
     try std.testing.expectEqual(k_ts_epoch_time, readEntryWord(ent, k_ts_off_crt_time));
     try std.testing.expectEqual(k_ts_epoch_time, readEntryWord(ent, k_ts_off_wrt_time));
-    try std.testing.expectEqual(@as(u8, 0), c.s_disk.bytes[ent + k_ts_off_crt_tenth]);
+    try std.testing.expectEqual(@as(u8, 0), fat_dir.s_disk.bytes[ent + k_ts_off_crt_tenth]);
     try expectLegalDate(readEntryWord(ent, k_ts_off_crt_date));
     try expectLegalDate(readEntryWord(ent, k_ts_off_wrt_date));
 }
@@ -189,10 +190,10 @@ test "fs timestamps: failing clock -> epoch, write still succeeds" {
     defer clearFakeClock();
     try useInstant1();
     s_now_fails = 1;
-    c.internal_build_fat16_vol();
-    defer c.internal_free_vol();
+    fat_dir.internal_build_fat16_vol();
+    defer fat_dir.internal_free_vol();
     var h: ?*c.ra8_fs_mount_t = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&c.s_backend, &h));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.s_backend, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);
 
@@ -207,10 +208,10 @@ test "fs timestamps: installed clock stamps create" {
     defer clearFakeClock();
     try useInstant1();
     s_now.centisecond = k_ts_t1_centi;
-    c.internal_build_fat16_vol();
-    defer c.internal_free_vol();
+    fat_dir.internal_build_fat16_vol();
+    defer fat_dir.internal_free_vol();
     var h: ?*c.ra8_fs_mount_t = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&c.s_backend, &h));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.s_backend, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);
 
@@ -220,16 +221,16 @@ test "fs timestamps: installed clock stamps create" {
     try std.testing.expectEqual(k_ts_t1_date, readEntryWord(ent, k_ts_off_crt_date));
     try std.testing.expectEqual(k_ts_t1_time, readEntryWord(ent, k_ts_off_crt_time));
     try std.testing.expectEqual(k_ts_t1_date, readEntryWord(ent, k_ts_off_acc_date));
-    try std.testing.expectEqual(k_ts_t1_tenth, c.s_disk.bytes[ent + k_ts_off_crt_tenth]);
+    try std.testing.expectEqual(k_ts_t1_tenth, fat_dir.s_disk.bytes[ent + k_ts_off_crt_tenth]);
     try expectLegalDate(readEntryWord(ent, k_ts_off_crt_date));
 }
 
 test "fs timestamps: out-of-range clock readings clamp" {
     defer clearFakeClock();
-    c.internal_build_fat16_vol();
-    defer c.internal_free_vol();
+    fat_dir.internal_build_fat16_vol();
+    defer fat_dir.internal_free_vol();
     var h: ?*c.ra8_fs_mount_t = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&c.s_backend, &h));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.s_backend, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);
 
@@ -258,16 +259,16 @@ test "fs timestamps: out-of-range clock readings clamp" {
     try std.testing.expectEqual(k_ts_hour_max, hour);
     try std.testing.expectEqual(k_ts_min_max, min);
     try std.testing.expectEqual(k_ts_sec2_max, sec2);
-    try std.testing.expectEqual(k_ts_tenth_max, c.s_disk.bytes[high + k_ts_off_crt_tenth]);
+    try std.testing.expectEqual(k_ts_tenth_max, fat_dir.s_disk.bytes[high + k_ts_off_crt_tenth]);
     try expectLegalDate(date);
 }
 
 test "fs timestamps: write moves mtime, not ctime" {
     defer clearFakeClock();
-    c.internal_build_fat16_vol();
-    defer c.internal_free_vol();
+    fat_dir.internal_build_fat16_vol();
+    defer fat_dir.internal_free_vol();
     var h: ?*c.ra8_fs_mount_t = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&c.s_backend, &h));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.s_backend, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);
 
@@ -291,10 +292,10 @@ test "fs timestamps: write moves mtime, not ctime" {
 
 test "fs timestamps: close stamps the final mtime" {
     defer clearFakeClock();
-    c.internal_build_fat16_vol();
-    defer c.internal_free_vol();
+    fat_dir.internal_build_fat16_vol();
+    defer fat_dir.internal_free_vol();
     var h: ?*c.ra8_fs_mount_t = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&c.s_backend, &h));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.s_backend, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);
 
@@ -320,10 +321,10 @@ test "fs timestamps: close stamps the final mtime" {
 
 test "fs timestamps: close refuses to touch a stale handle" {
     defer clearFakeClock();
-    c.internal_build_fat16_vol();
-    defer c.internal_free_vol();
+    fat_dir.internal_build_fat16_vol();
+    defer fat_dir.internal_free_vol();
     var h: ?*c.ra8_fs_mount_t = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&c.s_backend, &h));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.s_backend, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);
     try useInstant1();
@@ -349,10 +350,10 @@ test "fs timestamps: close refuses to touch a stale handle" {
 
 test "fs timestamps: truncate moves mtime" {
     defer clearFakeClock();
-    c.internal_build_fat16_vol();
-    defer c.internal_free_vol();
+    fat_dir.internal_build_fat16_vol();
+    defer fat_dir.internal_free_vol();
     var h: ?*c.ra8_fs_mount_t = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&c.s_backend, &h));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.s_backend, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);
 
@@ -372,10 +373,10 @@ test "fs timestamps: truncate moves mtime" {
 
 test "fs timestamps: rename moves atime only" {
     defer clearFakeClock();
-    c.internal_build_fat16_vol();
-    defer c.internal_free_vol();
+    fat_dir.internal_build_fat16_vol();
+    defer fat_dir.internal_free_vol();
     var h: ?*c.ra8_fs_mount_t = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&c.s_backend, &h));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.s_backend, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);
 
@@ -394,10 +395,10 @@ test "fs timestamps: rename moves atime only" {
 
 test "fs timestamps: mkdir stamps the dot entries" {
     defer clearFakeClock();
-    c.internal_build_fat16_vol();
-    defer c.internal_free_vol();
+    fat_dir.internal_build_fat16_vol();
+    defer fat_dir.internal_free_vol();
     var h: ?*c.ra8_fs_mount_t = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&c.s_backend, &h));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fat_dir.s_backend, &h));
     const mount = h.?;
     defer _ = c.ra8_fs_unmount(mount);
 
@@ -414,7 +415,7 @@ test "fs timestamps: mkdir stamps the dot entries" {
     const dots = clusterByte(mount, clus);
     for (0..k_ts_dot_slots) |i| {
         const slot = dots + (i * k_ts_entry_bytes);
-        try std.testing.expectEqual(@as(u8, '.'), c.s_disk.bytes[slot]);
+        try std.testing.expectEqual(@as(u8, '.'), fat_dir.s_disk.bytes[slot]);
         try std.testing.expectEqual(k_ts_t1_date, readEntryWord(slot, k_ts_off_crt_date));
         try std.testing.expectEqual(k_ts_t1_date, readEntryWord(slot, k_ts_off_wrt_date));
         try expectLegalDate(readEntryWord(slot, k_ts_off_wrt_date));

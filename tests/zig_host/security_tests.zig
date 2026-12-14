@@ -201,7 +201,6 @@ const standard_specs = [_]SecurityTestSpec{
         \\#include <stdbool.h>
         \\#include "ra8_attributes.h"
         \\#include "ra8_keyboard.h"
-        \\#include "ra8_keyboard_test_contracts.h"
         \\
         ,
     },

@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const internal = @import("internal_types");
 
 comptime {
     _ = @import("cache_bench_host.zig");
@@ -36,7 +37,7 @@ fn internalPow2Ceil(v: u32) u32 {
     return p;
 }
 
-fn internalHash(k: c.cb_key_t) u32 {
+fn internalHash(k: internal.cb_key_t) u32 {
     var h: u64 = (@as(u64, k.object_id) << 32) | @as(u64, k.page);
     h ^= h >> k_hash_shift;
     h *%= k_hash_mix_mul;
@@ -44,11 +45,11 @@ fn internalHash(k: c.cb_key_t) u32 {
     return @truncate(h);
 }
 
-fn internalKeyEq(a: c.cb_key_t, b: c.cb_key_t) bool {
+fn internalKeyEq(a: internal.cb_key_t, b: internal.cb_key_t) bool {
     return a.object_id == b.object_id and a.page == b.page;
 }
 
-fn internalIndexFind(idx: *const CbIndex, frames: [*]const c.cb_frame_t, key: c.cb_key_t) i32 {
+fn internalIndexFind(idx: *const CbIndex, frames: [*]const internal.cb_frame_t, key: internal.cb_key_t) i32 {
     const b = internalHash(key) & idx.mask;
     var j = idx.bucket[b];
     while (j != -1) : (j = idx.next[@intCast(j)]) {
@@ -59,7 +60,7 @@ fn internalIndexFind(idx: *const CbIndex, frames: [*]const c.cb_frame_t, key: c.
     return -1;
 }
 
-fn internalIndexRemove(idx: *CbIndex, frames: [*]const c.cb_frame_t, frame: u32) void {
+fn internalIndexRemove(idx: *CbIndex, frames: [*]const internal.cb_frame_t, frame: u32) void {
     const ob = internalHash(frames[frame].key) & idx.mask;
     var prev: i32 = -1;
     var j = idx.bucket[ob];
@@ -77,18 +78,18 @@ fn internalIndexRemove(idx: *CbIndex, frames: [*]const c.cb_frame_t, frame: u32)
     }
 }
 
-fn internalIndexPush(idx: *CbIndex, frame: u32, key: c.cb_key_t) void {
+fn internalIndexPush(idx: *CbIndex, frame: u32, key: internal.cb_key_t) void {
     const b = internalHash(key) & idx.mask;
     idx.next[frame] = idx.bucket[b];
     idx.bucket[b] = @intCast(frame);
 }
 
 fn internalReplayTakeFrame(
-    pol: *const c.cache_policy_t,
-    cache: *c.cb_cache_t,
+    pol: *const internal.cache_policy_t,
+    cache: *internal.cb_cache_t,
     idx: *CbIndex,
     filled: *u32,
-    out: *c.cb_result_t,
+    out: *internal.cb_result_t,
 ) u32 {
     if (filled.* < cache.capacity) {
         const frame = filled.*;
@@ -115,7 +116,7 @@ fn internalAlignSize(value: usize) usize {
 }
 
 fn internalWorkspaceRequire(
-    workspace: *c.cb_workspace_t,
+    workspace: *internal.cb_workspace_t,
     used: *usize,
     bytes: usize,
 ) ?[*]u8 {
@@ -131,7 +132,7 @@ fn internalWorkspaceRequire(
     return region;
 }
 
-fn internalReplayWorkspaceBytes(pol: ?*const c.cache_policy_t, capacity: u32) usize {
+fn internalReplayWorkspaceBytes(pol: ?*const internal.cache_policy_t, capacity: u32) usize {
     if (pol == null or capacity == 0) {
         return 0;
     }
@@ -141,10 +142,10 @@ fn internalReplayWorkspaceBytes(pol: ?*const c.cache_policy_t, capacity: u32) us
         return 0;
     }
     const hsize: usize = internalPow2Ceil(capacity * k_index_bucket_factor);
-    if (cap_sz > (std.math.maxInt(usize) / @sizeOf(c.cb_frame_t))) {
+    if (cap_sz > (std.math.maxInt(usize) / @sizeOf(internal.cb_frame_t))) {
         return 0;
     }
-    const frames_bytes = internalAlignSize(cap_sz * @sizeOf(c.cb_frame_t));
+    const frames_bytes = internalAlignSize(cap_sz * @sizeOf(internal.cb_frame_t));
     if (hsize > (std.math.maxInt(usize) / @sizeOf(i32))) {
         return 0;
     }
@@ -177,7 +178,7 @@ fn internalReplayWorkspaceBytes(pol: ?*const c.cache_policy_t, capacity: u32) us
 }
 
 export fn cb_replay_workspace_required(
-    pol: [*c]const c.cache_policy_t,
+    pol: [*c]const internal.cache_policy_t,
     capacity: u32,
 ) callconv(.c) usize {
     return internalReplayWorkspaceBytes(if (pol != null) @ptrCast(pol) else null, capacity);
@@ -185,11 +186,11 @@ export fn cb_replay_workspace_required(
 
 fn internalReplayOpen(
     idx: *CbIndex,
-    frames: *?[*]c.cb_frame_t,
+    frames: *?[*]internal.cb_frame_t,
     policy_data: *?*anyopaque,
-    pol: *const c.cache_policy_t,
+    pol: *const internal.cache_policy_t,
     capacity: u32,
-    workspace: *c.cb_workspace_t,
+    workspace: *internal.cb_workspace_t,
 ) bool {
     const required = internalReplayWorkspaceBytes(pol, capacity);
     workspace.required = required;
@@ -202,20 +203,20 @@ fn internalReplayOpen(
     }
     const hsize = internalPow2Ceil(capacity * k_index_bucket_factor);
     var used: usize = 0;
-    const frames_mem = internalWorkspaceRequire(workspace, &used, @as(usize, capacity) * @sizeOf(c.cb_frame_t)) orelse return false;
+    const frames_mem = internalWorkspaceRequire(workspace, &used, @as(usize, capacity) * @sizeOf(internal.cb_frame_t)) orelse return false;
     const bucket_mem = internalWorkspaceRequire(workspace, &used, @as(usize, hsize) * @sizeOf(i32)) orelse return false;
     const next_mem = internalWorkspaceRequire(workspace, &used, @as(usize, capacity) * @sizeOf(i32)) orelse return false;
     const pol_bytes = pol.state_base_bytes + (@as(usize, capacity) * pol.state_frame_bytes);
     const pol_mem = internalWorkspaceRequire(workspace, &used, pol_bytes) orelse return false;
 
-    const frame_ptr: [*]c.cb_frame_t = @ptrCast(@alignCast(frames_mem));
+    const frame_ptr: [*]internal.cb_frame_t = @ptrCast(@alignCast(frames_mem));
     frames.* = frame_ptr;
     idx.bucket = @ptrCast(@alignCast(bucket_mem));
     idx.next = @ptrCast(@alignCast(next_mem));
     idx.mask = hsize - 1;
     policy_data.* = @ptrCast(pol_mem);
 
-    @memset(frames_mem[0 .. @as(usize, capacity) * @sizeOf(c.cb_frame_t)], 0);
+    @memset(frames_mem[0 .. @as(usize, capacity) * @sizeOf(internal.cb_frame_t)], 0);
     @memset(pol_mem[0..pol_bytes], 0);
     @memset(idx.bucket[0..hsize], -1);
     if (used > workspace.high_water) {
@@ -229,21 +230,21 @@ fn internalReplayClose(idx: *CbIndex) void {
 }
 
 fn internalReplayStream(
-    pol: *const c.cache_policy_t,
-    trace: *const c.cb_trace_t,
-    cache: *c.cb_cache_t,
+    pol: *const internal.cache_policy_t,
+    trace: *const internal.cb_trace_t,
+    cache: *internal.cb_cache_t,
     idx: *CbIndex,
-    out: *c.cb_result_t,
+    out: *internal.cb_result_t,
 ) c_int {
-    var cursor: c.cb_trace_cursor_t = std.mem.zeroes(c.cb_trace_cursor_t);
-    if (c.cb_trace_cursor_open(trace, &cursor) != c.k_cb_io_ok) {
+    var cursor: internal.cb_trace_cursor_t = std.mem.zeroes(internal.cb_trace_cursor_t);
+    if (internal.cb_trace_cursor_open(trace, &cursor) != internal.k_cb_io_ok) {
         return 1;
     }
     var filled: u32 = 0;
     var done = false;
     while (!done) {
-        var key: c.cb_key_t = std.mem.zeroes(c.cb_key_t);
-        if (c.cb_trace_cursor_next(&cursor, &key, &done) != c.k_cb_io_ok) {
+        var key: internal.cb_key_t = std.mem.zeroes(internal.cb_key_t);
+        if (internal.cb_trace_cursor_next(&cursor, &key, &done) != internal.k_cb_io_ok) {
             return 1;
         }
         if (done) {
@@ -266,32 +267,32 @@ fn internalReplayStream(
             on_ins(cache, frame);
         }
     }
-    return if (c.cb_trace_cursor_finish(&cursor) == c.k_cb_io_ok) 0 else 1;
+    return if (internal.cb_trace_cursor_finish(&cursor) == internal.k_cb_io_ok) 0 else 1;
 }
 
 export fn cb_replay(
-    pol: [*c]const c.cache_policy_t,
-    trace: [*c]const c.cb_trace_t,
+    pol: [*c]const internal.cache_policy_t,
+    trace: [*c]const internal.cb_trace_t,
     capacity: u32,
-    workspace: [*c]c.cb_workspace_t,
-    out: [*c]c.cb_result_t,
+    workspace: [*c]internal.cb_workspace_t,
+    out: [*c]internal.cb_result_t,
 ) callconv(.c) c_int {
     if (out != null) {
-        out.* = std.mem.zeroes(c.cb_result_t);
+        out.* = std.mem.zeroes(internal.cb_result_t);
     }
     if (pol == null or trace == null or capacity == 0 or workspace == null or out == null) {
         return 1;
     }
-    const pol_ptr: *const c.cache_policy_t = @ptrCast(pol);
-    const trace_ptr: *const c.cb_trace_t = @ptrCast(trace);
-    const ws_ptr: *c.cb_workspace_t = @ptrCast(workspace);
-    const out_ptr: *c.cb_result_t = @ptrCast(out);
+    const pol_ptr: *const internal.cache_policy_t = @ptrCast(pol);
+    const trace_ptr: *const internal.cb_trace_t = @ptrCast(trace);
+    const ws_ptr: *internal.cb_workspace_t = @ptrCast(workspace);
+    const out_ptr: *internal.cb_result_t = @ptrCast(out);
 
-    var frames: ?[*]c.cb_frame_t = null;
+    var frames: ?[*]internal.cb_frame_t = null;
     var idx: CbIndex = .{};
     var policy_data: ?*anyopaque = null;
     const ready = internalReplayOpen(&idx, &frames, &policy_data, pol_ptr, capacity, ws_ptr);
-    var cache: c.cb_cache_t = .{
+    var cache: internal.cb_cache_t = .{
         .frames = if (frames) |f| f else null,
         .capacity = capacity,
         .policy_data = null,

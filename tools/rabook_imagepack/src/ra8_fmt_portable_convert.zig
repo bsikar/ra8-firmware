@@ -8,6 +8,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const internal = @import("internal_types");
 const host_fd = @import("ra8_fmt_host_fd.zig");
 const report_mod = @import("ra8_fmt_portable_report.zig");
 
@@ -125,7 +126,7 @@ fn runConvert(
     workspace: *const c.ra8_fmt_jof_convert_workspace_t,
     report: *const c.ra8_fmt_sink_t,
 ) c.ra8_err_t {
-    var host_transaction: c.ra8_fmt_host_transaction_t = std.mem.zeroes(c.ra8_fmt_host_transaction_t);
+    var host_transaction: internal.ra8_fmt_host_transaction_t = std.mem.zeroes(internal.ra8_fmt_host_transaction_t);
     var transaction: c.ra8_fmt_transaction_t = std.mem.zeroes(c.ra8_fmt_transaction_t);
     const rc = host_fd.priv_fmt_host_transaction_begin(output, &host_transaction, &transaction);
     if (rc != c.k_ra8_ok) {
@@ -177,7 +178,7 @@ pub export fn priv_fmt_try_portable_convert(
     }
 
     handled_ptr.* = true;
-    var error_state: c.ra8_fmt_host_fd_sink_t = .{ .fd = c.STDERR_FILENO };
+    var error_state: internal.ra8_fmt_host_fd_sink_t = .{ .fd = c.STDERR_FILENO };
     const errors = host_fd.priv_fmt_host_fd_sink(&error_state);
     const input = args.input orelse {
         _ = report_mod.writeText(&errors, "ra8_fmt: JOF convert needs --in and --out\n");
@@ -188,7 +189,7 @@ pub export fn priv_fmt_try_portable_convert(
         return k_convert_cli_usage;
     };
 
-    var source: c.ra8_fmt_host_source_t = std.mem.zeroes(c.ra8_fmt_host_source_t);
+    var source: internal.ra8_fmt_host_source_t = std.mem.zeroes(internal.ra8_fmt_host_source_t);
     source.fd = -1;
     var rc = host_fd.priv_fmt_host_source_open(input, k_convert_cli_input, &source);
     if (rc != c.k_ra8_ok) {
@@ -202,7 +203,7 @@ pub export fn priv_fmt_try_portable_convert(
     rc = sizeInput(&source.source, arena_ptr, arena_cap, &errors, &requirements, &workspace, &sized);
     const carved = (rc == c.k_ra8_ok);
 
-    var output_state: c.ra8_fmt_host_fd_sink_t = .{ .fd = c.STDOUT_FILENO };
+    var output_state: internal.ra8_fmt_host_fd_sink_t = .{ .fd = c.STDOUT_FILENO };
     const report = host_fd.priv_fmt_host_fd_sink(&output_state);
     if (rc == c.k_ra8_ok) {
         rc = runConvert(&source.source, output, &requirements, &workspace, &report);

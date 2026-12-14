@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const fake_dma = @import("fake_dma.zig").forC(c);
 
 const k_dma_ch_unset: u8 = 0xFF;
 const k_dma_ch_out_of_range: u8 = 200;
@@ -159,7 +160,7 @@ test "ra8_fake_dma_memcpy: byte transfer" {
     };
     var ch: u8 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dma_request(&req, &ch));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_dma_memcpy(ch));
+    try std.testing.expectEqual(c.k_ra8_ok, fake_dma.ra8_fake_dma_memcpy(ch));
 
     try std.testing.expectEqual(@as(u8, 0x10), dst[0]);
     try std.testing.expectEqual(@as(u8, 0x60), dst[5]);
@@ -180,7 +181,7 @@ test "ra8_fake_dma_memcpy: word transfer" {
     };
     var ch: u8 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dma_request(&req, &ch));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_dma_memcpy(ch));
+    try std.testing.expectEqual(c.k_ra8_ok, fake_dma.ra8_fake_dma_memcpy(ch));
 
     try std.testing.expectEqual(@as(u32, 0xDEADBEEF), dst[0]);
     try std.testing.expectEqual(@as(u32, 0xCAFEBABE), dst[1]);
@@ -202,7 +203,7 @@ test "ra8_fake_dma_complete: callback invoked with ctx" {
     };
     var ch: u8 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dma_request(&req, &ch));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_dma_complete(ch));
+    try std.testing.expectEqual(c.k_ra8_ok, fake_dma.ra8_fake_dma_complete(ch));
     try std.testing.expectEqual(@as(i32, 1), s_complete_count);
     try std.testing.expectEqual(@as(i32, 0xABCD), s_complete_last_ctx);
 }

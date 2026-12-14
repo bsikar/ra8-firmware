@@ -264,7 +264,6 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_jpeg_sw.h"
-        \\#include "ra8_jpeg_sw_decode_cov_fixture.h"
         \\
         ,
     },
@@ -403,7 +402,6 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_mstp.h"
         \\#include "ra8_vin.h"
         \\#include "ra8_vin_regs.h"
-        \\#include "vin_test_util.h"
         \\
         ,
     },
@@ -420,7 +418,6 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_mstp.h"
         \\#include "ra8_vin.h"
         \\#include "ra8_vin_regs.h"
-        \\#include "vin_test_util.h"
         \\
         ,
     },
@@ -437,7 +434,6 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_mstp.h"
         \\#include "ra8_vin.h"
         \\#include "ra8_vin_regs.h"
-        \\#include "vin_test_util.h"
         \\
         ,
     },

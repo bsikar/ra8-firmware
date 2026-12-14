@@ -1,0 +1,173 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Brighton Sikarskie
+
+//! Shared fixture for `test_ra8_fs_fat_file_{open,err}_cov`.
+
+const std = @import("std");
+
+pub fn forC(comptime C: type) type {
+    return struct {
+        pub const k_bpb_off_bytes_per_sec: u16 = 11;
+        pub const k_bpb_off_sec_per_clus: u16 = 13;
+        pub const k_bpb_off_rsvd_sec_cnt: u16 = 14;
+        pub const k_bpb_off_num_fats: u16 = 16;
+        pub const k_bpb_off_root_ent_cnt: u16 = 17;
+        pub const k_bpb_off_tot_sec16: u16 = 19;
+        pub const k_bpb_off_fat_sz16: u16 = 22;
+        pub const k_bpb_off_sig0: u16 = 510;
+        pub const k_bpb_off_sig1: u16 = 511;
+
+        pub const k_bpb_sig0_val: u8 = 0x55;
+        pub const k_bpb_sig1_val: u8 = 0xAA;
+        pub const k_byte_mask: u8 = 0xFF;
+
+        pub const k_cov_block_size: u32 = 512;
+        pub const k_cov_blocks_fat16: u32 = 8 * 1024;
+        pub const k_cov_blocks_exfat: u32 = 131072;
+        pub const k_cov_reads_inf: u32 = 0xFFFFFFFF;
+
+        pub const mem_disk_t = extern struct {
+            bytes: [*c]u8 = null,
+            block_count: u32 = 0,
+            byte_count: u32 = 0,
+        };
+
+        pub var s_disk: mem_disk_t = .{};
+
+        pub fn internal_mem_read(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) C.ra8_err_t {
+            const d: *const mem_disk_t = @ptrCast(@alignCast(ctx orelse return C.k_ra8_err_invalid_arg));
+            if (lba + count > d.block_count) return C.k_ra8_err_out_of_range;
+            const n: usize = @as(usize, count) * k_cov_block_size;
+            const off: usize = @as(usize, @intCast(lba)) * k_cov_block_size;
+            @memcpy((buf orelse return C.k_ra8_err_null_ptr)[0..n], d.bytes[off..][0..n]);
+            return C.k_ra8_ok;
+        }
+
+        pub fn internal_mem_write(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) C.ra8_err_t {
+            const d: *mem_disk_t = @ptrCast(@alignCast(ctx orelse return C.k_ra8_err_invalid_arg));
+            if (lba + count > d.block_count) return C.k_ra8_err_out_of_range;
+            const n: usize = @as(usize, count) * k_cov_block_size;
+            const off: usize = @as(usize, @intCast(lba)) * k_cov_block_size;
+            @memcpy(d.bytes[off..][0..n], (buf orelse return C.k_ra8_err_null_ptr)[0..n]);
+            return C.k_ra8_ok;
+        }
+
+        pub fn internal_mem_capacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) C.ra8_err_t {
+            const d: *const mem_disk_t = @ptrCast(@alignCast(ctx orelse return C.k_ra8_err_invalid_arg));
+            block_count.?.* = d.block_count;
+            block_size.?.* = k_cov_block_size;
+            return C.k_ra8_ok;
+        }
+
+        pub const s_backend: C.ra8_fs_backend_t = .{
+            .read_block = @ptrCast(&internal_mem_read),
+            .write_block = @ptrCast(&internal_mem_write),
+            .get_capacity = @ptrCast(&internal_mem_capacity),
+            .ctx = &s_disk,
+        };
+
+        pub const inject_disk_t = extern struct {
+            bytes: [*c]u8 = null,
+            block_count: u32 = 0,
+            byte_count: u32 = 0,
+            reads_left: u32 = 0,
+            writes_fail: u8 = 0,
+        };
+
+        pub var s_inject: inject_disk_t = .{};
+
+        pub fn internal_inj_read(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) C.ra8_err_t {
+            const d: *inject_disk_t = @ptrCast(@alignCast(ctx orelse return C.k_ra8_err_invalid_arg));
+            if (d.reads_left == 0) return C.k_ra8_err_hw_error;
+            if (d.reads_left != k_cov_reads_inf) d.reads_left -= 1;
+            if (lba + count > d.block_count) return C.k_ra8_err_out_of_range;
+            const n: usize = @as(usize, count) * k_cov_block_size;
+            const off: usize = @as(usize, @intCast(lba)) * k_cov_block_size;
+            @memcpy((buf orelse return C.k_ra8_err_null_ptr)[0..n], d.bytes[off..][0..n]);
+            return C.k_ra8_ok;
+        }
+
+        pub fn internal_inj_write(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) C.ra8_err_t {
+            const d: *inject_disk_t = @ptrCast(@alignCast(ctx orelse return C.k_ra8_err_invalid_arg));
+            if (d.writes_fail != 0) return C.k_ra8_err_hw_error;
+            if (lba + count > d.block_count) return C.k_ra8_err_out_of_range;
+            const n: usize = @as(usize, count) * k_cov_block_size;
+            const off: usize = @as(usize, @intCast(lba)) * k_cov_block_size;
+            @memcpy(d.bytes[off..][0..n], (buf orelse return C.k_ra8_err_null_ptr)[0..n]);
+            return C.k_ra8_ok;
+        }
+
+        pub fn internal_inj_capacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) callconv(.c) C.ra8_err_t {
+            const d: *const inject_disk_t = @ptrCast(@alignCast(ctx orelse return C.k_ra8_err_invalid_arg));
+            block_count.?.* = d.block_count;
+            block_size.?.* = k_cov_block_size;
+            return C.k_ra8_ok;
+        }
+
+        pub fn internal_put16(p: [*]u8, off: u32, v: u16) void {
+            p[off] = @intCast(v & k_byte_mask);
+            p[off + 1] = @intCast((v >> 8) & k_byte_mask);
+        }
+
+        pub fn internal_build_fat16_volume() void {
+            if (s_disk.bytes != null) {
+                std.c.free(s_disk.bytes);
+                s_disk.bytes = null;
+            }
+            s_disk.byte_count = k_cov_blocks_fat16 * k_cov_block_size;
+            s_disk.bytes = @ptrCast(std.c.calloc(1, s_disk.byte_count) orelse @panic("calloc failed"));
+            s_disk.block_count = k_cov_blocks_fat16;
+            const bpb: [*]u8 = @ptrCast(s_disk.bytes);
+            internal_put16(bpb, k_bpb_off_bytes_per_sec, @intCast(k_cov_block_size));
+            bpb[k_bpb_off_sec_per_clus] = 1;
+            internal_put16(bpb, k_bpb_off_rsvd_sec_cnt, 1);
+            bpb[k_bpb_off_num_fats] = 2;
+            internal_put16(bpb, k_bpb_off_root_ent_cnt, 16);
+            internal_put16(bpb, k_bpb_off_tot_sec16, @intCast(k_cov_blocks_fat16));
+            internal_put16(bpb, k_bpb_off_fat_sz16, 32);
+            bpb[k_bpb_off_sig0] = k_bpb_sig0_val;
+            bpb[k_bpb_off_sig1] = k_bpb_sig1_val;
+        }
+
+        pub fn internal_build_exfat_volume() void {
+            if (s_disk.bytes != null) {
+                std.c.free(s_disk.bytes);
+                s_disk.bytes = null;
+            }
+            s_disk.byte_count = k_cov_blocks_exfat * k_cov_block_size;
+            s_disk.bytes = @ptrCast(std.c.calloc(1, s_disk.byte_count) orelse @panic("calloc failed"));
+            s_disk.block_count = k_cov_blocks_exfat;
+            var opts: C.ra8_fs_format_opts_t = .{};
+            opts.type = C.k_ra8_fs_type_exfat;
+            if (C.ra8_fs_format(&s_backend, &opts) != C.k_ra8_ok) @panic("format failed");
+        }
+
+        pub fn internal_free_volume() void {
+            if (s_disk.bytes != null) {
+                std.c.free(s_disk.bytes);
+                s_disk.bytes = null;
+            }
+        }
+
+        pub fn internal_count_cb(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv(.c) void {
+            _ = name;
+            _ = attr;
+            _ = size;
+            const p: *u32 = @ptrCast(@alignCast(ctx orelse return));
+            p.* += 1;
+        }
+
+        pub fn internal_swap_to_inject(h_in: ?*C.ra8_fs_mount_t, reads_left: u32, writes_fail: u8) void {
+            const h = h_in.?;
+            s_inject.bytes = s_disk.bytes;
+            s_inject.block_count = s_disk.block_count;
+            s_inject.byte_count = s_disk.byte_count;
+            s_inject.reads_left = reads_left;
+            s_inject.writes_fail = writes_fail;
+            h.backend.read_block = @ptrCast(&internal_inj_read);
+            h.backend.write_block = @ptrCast(&internal_inj_write);
+            h.backend.get_capacity = @ptrCast(&internal_inj_capacity);
+            h.backend.ctx = &s_inject;
+        }
+    };
+}

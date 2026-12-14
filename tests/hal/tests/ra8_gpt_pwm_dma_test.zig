@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const fake_dma = @import("fake_dma.zig").forC(c);
 
 const k_dma_ch_unset: u8 = 0xFF;
 const k_fail_second_mstp_wait: u32 = 1;
@@ -96,10 +97,10 @@ test "ra8_gpt_write_dma: periods stream into GTPR" {
         ),
     );
     try std.testing.expect(dch < 8);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_dma_memcpy(dch));
+    try std.testing.expectEqual(c.k_ra8_ok, fake_dma.ra8_fake_dma_memcpy(dch));
     const reg = c.ra8_gpt(k_channel_valid);
     try std.testing.expectEqual(@as(u32, 0x33333333), reg.*.GTPR);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_dma_complete(dch));
+    try std.testing.expectEqual(c.k_ra8_ok, fake_dma.ra8_fake_dma_complete(dch));
     try std.testing.expectEqual(@as(i32, 1), s_gpt_dma_done);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dma_release(dch));
 }
@@ -127,10 +128,10 @@ test "ra8_gpt_read_dma: GTCNT streams into out_counts" {
             &dch,
         ),
     );
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_dma_memcpy(dch));
+    try std.testing.expectEqual(c.k_ra8_ok, fake_dma.ra8_fake_dma_memcpy(dch));
     try std.testing.expectEqual(k_probe_gtcnt, out[0]);
     try std.testing.expectEqual(k_probe_gtcnt, out[1]);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_dma_complete(dch));
+    try std.testing.expectEqual(c.k_ra8_ok, fake_dma.ra8_fake_dma_complete(dch));
     try std.testing.expectEqual(@as(i32, 1), s_gpt_dma_done);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dma_release(dch));
 }

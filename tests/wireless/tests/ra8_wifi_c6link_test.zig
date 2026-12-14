@@ -6,6 +6,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const c6m = @import("c6_model_api").forC(c);
 
 const k_arena: usize = 4096;
 const k_ip: u32 = 0xC0A80164; // 192.168.1.100
@@ -45,13 +46,13 @@ fn tBcfg() c.ra8_wifi_c6link_cfg_t {
     bcfg.arena = &s_arena;
     bcfg.arena_bytes = @intCast(s_arena.len);
     bcfg.rx_cb = null;
-    c.ra8_c6_model_bind(&bcfg.transport);
+    c6m.ra8_c6_model_bind(&bcfg.transport);
     return bcfg;
 }
 
 fn tUp() c.ra8_err_t {
-    c.ra8_c6_model_reset();
-    c.ra8_c6_model().*.silent_boot = true;
+    c6m.ra8_c6_model_reset();
+    c6m.ra8_c6_model().*.silent_boot = true;
     s_ip_calls = 0;
     s_ip_ret = errCode(c.k_ra8_ok);
     s_lease = std.mem.zeroes(c.ra8_wifi_lease_t);
@@ -93,10 +94,10 @@ test "wifi-c6 setup validation" {
 }
 
 test "wifi-c6 init open failure" {
-    c.ra8_c6_model_reset();
+    c6m.ra8_c6_model_reset();
     s_link = std.mem.zeroes(c.ra8_c6link_t);
     const bcfg = tBcfg();
-    c.ra8_c6_model().*.handshake = false;
+    c6m.ra8_c6_model().*.handshake = false;
 
     var cfg = std.mem.zeroes(c.ra8_wifi_cfg_t);
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_wifi_c6link_setup(&s_c6, &bcfg, &cfg));
@@ -142,11 +143,11 @@ test "wifi-c6 backend guards" {
 
     try std.testing.expectEqual(errCode(c.k_ra8_err_invalid_state), b.open.?(&s_c6));
 
-    const before = c.ra8_c6_model().*.delays;
+    const before = c6m.ra8_c6_model().*.delays;
     b.idle.?(null, 1);
     var no_transport = std.mem.zeroes(c.ra8_wifi_c6link_t);
     b.idle.?(&no_transport, 1);
-    try std.testing.expectEqual(before, c.ra8_c6_model().*.delays);
+    try std.testing.expectEqual(before, c6m.ra8_c6_model().*.delays);
 
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_wifi_deinit(&s_wifi));
 }
@@ -163,10 +164,10 @@ test "wifi-c6 backend operations" {
     try std.testing.expectEqual(errCode(c.k_ra8_ok), tUp());
     try std.testing.expectEqual(errCode(c.k_ra8_ok), b.join.?(&s_c6, "ra8-bench", "hunter2hunter2"));
 
-    const before = c.ra8_c6_model().*.delays;
+    const before = c6m.ra8_c6_model().*.delays;
     b.idle.?(&s_c6, @intCast(c.k_ra8_wifi_poll_gap_ms));
-    try std.testing.expectEqual(before + 1, c.ra8_c6_model().*.delays);
-    try std.testing.expectEqual(@as(u32, @intCast(c.k_ra8_wifi_poll_gap_ms)), c.ra8_c6_model().*.last_delay_ms);
+    try std.testing.expectEqual(before + 1, c6m.ra8_c6_model().*.delays);
+    try std.testing.expectEqual(@as(u32, @intCast(c.k_ra8_wifi_poll_gap_ms)), c6m.ra8_c6_model().*.last_delay_ms);
 
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_wifi_deinit(&s_wifi));
 }
@@ -177,10 +178,10 @@ test "wifi-c6 quiet line" {
     try std.testing.expectEqual(errCode(c.k_ra8_ok), tUp());
     var link: c.ra8_wifi_link_t = @intCast(c.k_ra8_wifi_link_up);
 
-    c.ra8_c6_model().*.handshake = false;
+    c6m.ra8_c6_model().*.handshake = false;
     try std.testing.expectEqual(errCode(c.k_ra8_err_hw_timeout), b.service.?(&s_c6, &link));
 
-    c.ra8_c6_model().*.handshake = true;
+    c6m.ra8_c6_model().*.handshake = true;
     try std.testing.expectEqual(errCode(c.k_ra8_ok), b.service.?(&s_c6, &link));
     try std.testing.expectEqual(@as(c.ra8_wifi_link_t, @intCast(c.k_ra8_wifi_link_down)), link);
 
@@ -192,21 +193,21 @@ test "wifi-c6 service transitions" {
 
     var link: c.ra8_wifi_link_t = @intCast(c.k_ra8_wifi_link_up);
 
-    c.ra8_c6_model_emit_boot();
+    c6m.ra8_c6_model_emit_boot();
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_wifi_poll(&s_wifi, &link));
     try std.testing.expectEqual(@as(c.ra8_wifi_link_t, @intCast(c.k_ra8_wifi_link_down)), link);
 
-    c.ra8_c6_model_emit_connected();
+    c6m.ra8_c6_model_emit_connected();
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_wifi_poll(&s_wifi, &link));
     try std.testing.expectEqual(@as(c.ra8_wifi_link_t, @intCast(c.k_ra8_wifi_link_up)), link);
 
-    c.ra8_c6_model_emit_disconnected();
+    c6m.ra8_c6_model_emit_disconnected();
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_wifi_poll(&s_wifi, &link));
     try std.testing.expectEqual(@as(c.ra8_wifi_link_t, @intCast(c.k_ra8_wifi_link_down)), link);
 
-    c.ra8_c6_model().*.fail_transfer = true;
+    c6m.ra8_c6_model().*.fail_transfer = true;
     try std.testing.expectEqual(errCode(c.k_ra8_err_spi_error), c.ra8_wifi_poll(&s_wifi, &link));
-    c.ra8_c6_model().*.fail_transfer = false;
+    c6m.ra8_c6_model().*.fail_transfer = false;
 
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_wifi_deinit(&s_wifi));
 }
@@ -214,7 +215,7 @@ test "wifi-c6 service transitions" {
 test "wifi-c6 journey to IP" {
     try std.testing.expectEqual(errCode(c.k_ra8_ok), tUp());
 
-    c.ra8_c6_model_emit_connected();
+    c6m.ra8_c6_model_emit_connected();
     var link: c.ra8_wifi_link_t = @intCast(c.k_ra8_wifi_link_down);
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_wifi_poll(&s_wifi, &link));
     try std.testing.expectEqual(@as(c.ra8_wifi_link_t, @intCast(c.k_ra8_wifi_link_up)), link);
@@ -247,12 +248,12 @@ test "wifi-c6 operation failures" {
     const b = &c.k_ra8_wifi_backend_c6link;
 
     try std.testing.expectEqual(errCode(c.k_ra8_ok), tUp());
-    c.ra8_c6_model().*.fail_req = @intCast(c.RPC_ID__Req_WifiStart);
+    c6m.ra8_c6_model().*.fail_req = @intCast(c.RPC_ID__Req_WifiStart);
     try std.testing.expectEqual(errCode(c.k_ra8_err_protocol_error), b.radio_up.?(&s_c6));
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_wifi_deinit(&s_wifi));
 
     try std.testing.expectEqual(errCode(c.k_ra8_ok), tUp());
-    c.ra8_c6_model().*.fail_req = @intCast(c.RPC_ID__Req_GetMACAddress);
+    c6m.ra8_c6_model().*.fail_req = @intCast(c.RPC_ID__Req_GetMACAddress);
     var mac = std.mem.zeroes(c.ra8_wifi_mac_t);
     try std.testing.expectEqual(errCode(c.k_ra8_err_protocol_error), b.get_mac.?(&s_c6, &mac));
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_wifi_deinit(&s_wifi));
@@ -262,23 +263,23 @@ test "wifi-c6 operation failures" {
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_wifi_deinit(&s_wifi));
 
     try std.testing.expectEqual(errCode(c.k_ra8_ok), tUp());
-    c.ra8_c6_model().*.fail_req = @intCast(c.RPC_ID__Req_WifiConnect);
+    c6m.ra8_c6_model().*.fail_req = @intCast(c.RPC_ID__Req_WifiConnect);
     try std.testing.expectEqual(errCode(c.k_ra8_err_protocol_error), b.join.?(&s_c6, "ra8-bench", "pw"));
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_wifi_deinit(&s_wifi));
 
     try std.testing.expectEqual(errCode(c.k_ra8_ok), tUp());
-    c.ra8_c6_model().*.fail_req = @intCast(c.RPC_ID__Req_WifiStaGetApInfo);
+    c6m.ra8_c6_model().*.fail_req = @intCast(c.RPC_ID__Req_WifiStaGetApInfo);
     var ap = std.mem.zeroes(c.ra8_wifi_ap_t);
     try std.testing.expectEqual(errCode(c.k_ra8_err_protocol_error), b.get_ap.?(&s_c6, &ap));
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_wifi_deinit(&s_wifi));
 
     try std.testing.expectEqual(errCode(c.k_ra8_ok), tUp());
-    c.ra8_c6_model().*.fail_transfer = true;
+    c6m.ra8_c6_model().*.fail_transfer = true;
     var link: c.ra8_wifi_link_t = @intCast(c.k_ra8_wifi_link_up);
     try std.testing.expectEqual(errCode(c.k_ra8_err_spi_error), b.service.?(&s_c6, &link));
-    c.ra8_c6_model().*.fail_transfer = false;
+    c6m.ra8_c6_model().*.fail_transfer = false;
 
-    c.ra8_c6_model_emit_connected();
+    c6m.ra8_c6_model_emit_connected();
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_wifi_poll(&s_wifi, &link));
     s_ip_ret = errCode(c.k_ra8_err_timeout);
     var lease = std.mem.zeroes(c.ra8_wifi_lease_t);
@@ -294,13 +295,13 @@ test "wifi-c6 scan" {
     try std.testing.expectEqual(errCode(c.k_ra8_ok), tUp());
     @memset(std.mem.sliceAsBytes(&aps), 0xA5);
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_wifi_scan(&s_wifi, &aps, 4, &found));
-    try std.testing.expectEqual(@as(u16, @intCast(c.k_c6m_scan_count)), found);
+    try std.testing.expectEqual(@as(u16, @intCast(c6m.k_c6m_scan_count)), found);
     try std.testing.expectEqualStrings("benc", std.mem.sliceTo(&aps[0].ssid, 0));
-    try std.testing.expectEqual(@as(u8, @intCast(c.k_c6m_channel)), aps[0].channel);
-    try std.testing.expectEqual(-@as(i32, @intCast(c.k_c6m_rssi_mag)), aps[0].rssi);
+    try std.testing.expectEqual(@as(u8, @intCast(c6m.k_c6m_channel)), aps[0].channel);
+    try std.testing.expectEqual(-@as(i32, @intCast(c6m.k_c6m_rssi_mag)), aps[0].rssi);
     try std.testing.expectEqualStrings("ra8b", std.mem.sliceTo(&aps[1].ssid, 0));
-    try std.testing.expectEqual(@as(u8, @intCast(c.k_c6m_scan_alt_ch)), aps[1].channel);
-    try std.testing.expectEqual(-@as(i32, @intCast(c.k_c6m_scan_alt_rssi)), aps[1].rssi);
+    try std.testing.expectEqual(@as(u8, @intCast(c6m.k_c6m_scan_alt_ch)), aps[1].channel);
+    try std.testing.expectEqual(-@as(i32, @intCast(c6m.k_c6m_scan_alt_rssi)), aps[1].rssi);
     try std.testing.expectEqual(@as(u8, 0), aps[2].ssid[0]);
     try std.testing.expectEqual(@as(u8, 0), aps[3].ssid[0]);
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_wifi_deinit(&s_wifi));
@@ -314,7 +315,7 @@ test "wifi-c6 scan" {
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_wifi_deinit(&s_wifi));
 
     try std.testing.expectEqual(errCode(c.k_ra8_ok), tUp());
-    c.ra8_c6_model().*.scan_empty = true;
+    c6m.ra8_c6_model().*.scan_empty = true;
     @memset(std.mem.sliceAsBytes(&aps), 0x3C);
     found = 7;
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_wifi_scan(&s_wifi, &aps, 4, &found));
@@ -323,7 +324,7 @@ test "wifi-c6 scan" {
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_wifi_deinit(&s_wifi));
 
     try std.testing.expectEqual(errCode(c.k_ra8_ok), tUp());
-    c.ra8_c6_model().*.fail_req = @intCast(c.RPC_ID__Req_WifiScanGetApRecords);
+    c6m.ra8_c6_model().*.fail_req = @intCast(c.RPC_ID__Req_WifiScanGetApRecords);
     @memset(std.mem.sliceAsBytes(&aps), 0x7E);
     found = 11;
     try std.testing.expectEqual(errCode(c.k_ra8_err_protocol_error), c.ra8_wifi_scan(&s_wifi, &aps, 4, &found));
@@ -332,7 +333,7 @@ test "wifi-c6 scan" {
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_wifi_deinit(&s_wifi));
 
     try std.testing.expectEqual(errCode(c.k_ra8_ok), tUp());
-    c.ra8_c6_model().*.silent_scan = true;
+    c6m.ra8_c6_model().*.silent_scan = true;
     @memset(std.mem.sliceAsBytes(&aps), 0x7E);
     found = 11;
     try std.testing.expectEqual(errCode(c.k_ra8_err_timeout), c.ra8_wifi_scan(&s_wifi, &aps, 4, &found));

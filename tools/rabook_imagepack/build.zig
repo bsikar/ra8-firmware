@@ -60,7 +60,6 @@ fn addEngineTranslatorIncludes(
     with_stb_image: bool,
     with_rabook: bool,
 ) void {
-    t.addIncludePath(b.path("inc"));
     t.addIncludePath(deps.io_include_dir);
     if (with_stb_image) {
         t.addIncludePath(deps.reflow_include_dir);
@@ -91,7 +90,7 @@ fn linkEngineDeps(
     with_stb_image: bool,
     with_rabook: bool,
 ) void {
-    mod.addIncludePath(b.path("inc"));
+    _ = b;
     mod.addIncludePath(deps.io_include_dir);
     if (with_stb_image) {
         mod.addIncludePath(deps.reflow_include_dir);
@@ -163,9 +162,6 @@ pub fn build(b: *std.Build) void {
         \\#include <unistd.h>
         \\#include "ra8_arena.h"
         \\#include "ra8_attributes.h"
-        \\#include "ra8_fmt_host_fd_internal.h"
-        \\#include "ra8_fmt_host_spool_internal.h"
-        \\#include "ra8_fmt_portable_main_internal.h"
         \\#include "ra8_fmt_stream.h"
         \\#include "ra8_log.h"
         \\
@@ -189,6 +185,13 @@ pub fn build(b: *std.Build) void {
     // check_production_surface.sh, so disable C-UBSan on `mod` alone (avoiding
     // libubsan_rt's malloc/free/munmap in debug builds) while test_exes keep
     // default C sanitization.
+    const internal_types_mod = b.createModule(.{
+        .root_source_file = b.path("src/internal_types.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    internal_types_mod.addImport("c", t_tool.mod);
+
     const mod = b.createModule(.{
         .root_source_file = b.path("src/main.zig"),
         .target = target,
@@ -197,6 +200,7 @@ pub fn build(b: *std.Build) void {
     });
     mod.link_libc = true;
     mod.addImport("c", t_tool.mod);
+    mod.addImport("internal_types", internal_types_mod);
     linkEngineDeps(b, mod, deps, true, false, false, false);
     const exe = b.addExecutable(.{ .name = "rabook_imagepack", .root_module = mod });
     b.installArtifact(exe);
@@ -209,6 +213,7 @@ pub fn build(b: *std.Build) void {
     });
     host_fd_mod.link_libc = true;
     host_fd_mod.addImport("c", t_tool.mod);
+    host_fd_mod.addImport("internal_types", internal_types_mod);
     const host_fd_obj = b.addObject(.{ .name = "ra8_fmt_host_fd", .root_module = host_fd_mod });
 
     // ---- unit targets (the C-era add_test set) ----
@@ -268,7 +273,7 @@ pub fn build(b: *std.Build) void {
             \\#include <sys/stat.h>
             \\#include <unistd.h>
             \\#include "ra8_attributes.h"
-            \\#include "ra8_fmt_host_fd_internal.h"
+            \\#include "ra8_fmt_stream.h"
             \\
             ,
             .with_host_fd = true,
@@ -284,7 +289,6 @@ pub fn build(b: *std.Build) void {
             \\#include <stdint.h>
             \\#include <string.h>
             \\#include "ra8_attributes.h"
-            \\#include "ra8_fmt_host_fd_internal.h"
             \\#include "ra8_fmt_stream.h"
             \\
             ,
@@ -406,6 +410,15 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
         });
         tmod.addImport("c", t.mod);
+        if (zunit.with_host_fd) {
+            const test_internal_mod = b.createModule(.{
+                .root_source_file = b.path("src/internal_types.zig"),
+                .target = target,
+                .optimize = optimize,
+            });
+            test_internal_mod.addImport("c", t.mod);
+            tmod.addImport("internal_types", test_internal_mod);
+        }
         linkEngineDeps(b, tmod, deps, zunit.webp, false, false, zunit.rabook);
         if (zunit.with_support_inc) tmod.addIncludePath(b.path(support_inc));
         if (zunit.with_host_fd) tmod.addObject(host_fd_obj);

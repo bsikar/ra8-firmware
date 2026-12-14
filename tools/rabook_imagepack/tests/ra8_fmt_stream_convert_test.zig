@@ -7,6 +7,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const internal = @import("internal_types");
 
 const k_test_work_cap: u32 = 2097152;
 const k_test_artifact_cap: usize = 4096;
@@ -146,13 +147,13 @@ fn runConvert(
 }
 
 test "JOF stream convert golden bytes, short workspace, and fault preservation" {
-    var source: c.ra8_fmt_host_source_t = std.mem.zeroes(c.ra8_fmt_host_source_t);
+    var source: internal.ra8_fmt_host_source_t = std.mem.zeroes(internal.ra8_fmt_host_source_t);
     source.fd = -1;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.priv_fmt_host_source_open(test_png_path, 4096, &source),
+        internal.priv_fmt_host_source_open(test_png_path, 4096, &source),
     );
-    defer c.priv_fmt_host_source_close(&source);
+    defer internal.priv_fmt_host_source_close(&source);
 
     var requirements: c.ra8_fmt_jof_convert_requirements_t =
         std.mem.zeroes(c.ra8_fmt_jof_convert_requirements_t);

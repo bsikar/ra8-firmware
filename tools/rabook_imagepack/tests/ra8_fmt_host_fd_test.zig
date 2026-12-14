@@ -7,6 +7,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const internal = @import("internal_types");
 
 const k_test_mode: c.mode_t = 0o600;
 const s_source_bytes = "JOF1!".*;
@@ -20,14 +21,14 @@ fn createFixture(path: [*:0]const u8, bytes: []const u8) bool {
 }
 
 fn checkSourceReads(input: [*:0]const u8, link: [*:0]const u8) !void {
-    var source: c.ra8_fmt_host_source_t = std.mem.zeroes(c.ra8_fmt_host_source_t);
+    var source: internal.ra8_fmt_host_source_t = std.mem.zeroes(internal.ra8_fmt_host_source_t);
     source.fd = -1;
     var readback: [s_source_bytes.len]u8 = @splat(0);
     var got: usize = 0;
 
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.priv_fmt_host_source_open(input, s_source_bytes.len, &source),
+        internal.priv_fmt_host_source_open(input, s_source_bytes.len, &source),
     );
     try std.testing.expectEqual(
         c.k_ra8_ok,
@@ -35,22 +36,22 @@ fn checkSourceReads(input: [*:0]const u8, link: [*:0]const u8) !void {
     );
     try std.testing.expectEqual(readback.len, got);
     try std.testing.expectEqualStrings(&s_source_bytes, &readback);
-    c.priv_fmt_host_source_close(&source);
+    internal.priv_fmt_host_source_close(&source);
 
     try std.testing.expectEqual(@as(c_int, 0), c.symlink(input, link));
     try std.testing.expectEqual(
         c.k_ra8_err_access_denied,
-        c.priv_fmt_host_source_open(link, s_source_bytes.len, &source),
+        internal.priv_fmt_host_source_open(link, s_source_bytes.len, &source),
     );
 }
 
 fn checkCommitReplaces(output: [*:0]const u8) !void {
-    var state: c.ra8_fmt_host_transaction_t = std.mem.zeroes(c.ra8_fmt_host_transaction_t);
+    var state: internal.ra8_fmt_host_transaction_t = std.mem.zeroes(internal.ra8_fmt_host_transaction_t);
     var transaction: c.ra8_fmt_transaction_t = std.mem.zeroes(c.ra8_fmt_transaction_t);
     try std.testing.expect(createFixture(output, &s_source_bytes));
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.priv_fmt_host_transaction_begin(output, &state, &transaction),
+        internal.priv_fmt_host_transaction_begin(output, &state, &transaction),
     );
     try std.testing.expectEqual(
         c.k_ra8_ok,
@@ -58,13 +59,13 @@ fn checkCommitReplaces(output: [*:0]const u8) !void {
     );
     try std.testing.expectEqual(c.k_ra8_ok, transaction.ops.*.commit.?(transaction.ctx));
 
-    var source: c.ra8_fmt_host_source_t = std.mem.zeroes(c.ra8_fmt_host_source_t);
+    var source: internal.ra8_fmt_host_source_t = std.mem.zeroes(internal.ra8_fmt_host_source_t);
     source.fd = -1;
     var readback: [s_output_bytes.len]u8 = @splat(0);
     var got: usize = 0;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.priv_fmt_host_source_open(output, s_output_bytes.len, &source),
+        internal.priv_fmt_host_source_open(output, s_output_bytes.len, &source),
     );
     try std.testing.expectEqual(
         c.k_ra8_ok,
@@ -72,15 +73,15 @@ fn checkCommitReplaces(output: [*:0]const u8) !void {
     );
     try std.testing.expectEqual(readback.len, got);
     try std.testing.expectEqualStrings(&s_output_bytes, &readback);
-    c.priv_fmt_host_source_close(&source);
+    internal.priv_fmt_host_source_close(&source);
 }
 
 fn checkAbortPublishesNothing(aborted: [*:0]const u8) !void {
-    var state: c.ra8_fmt_host_transaction_t = std.mem.zeroes(c.ra8_fmt_host_transaction_t);
+    var state: internal.ra8_fmt_host_transaction_t = std.mem.zeroes(internal.ra8_fmt_host_transaction_t);
     var transaction: c.ra8_fmt_transaction_t = std.mem.zeroes(c.ra8_fmt_transaction_t);
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.priv_fmt_host_transaction_begin(aborted, &state, &transaction),
+        internal.priv_fmt_host_transaction_begin(aborted, &state, &transaction),
     );
     try std.testing.expectEqual(
         c.k_ra8_ok,
