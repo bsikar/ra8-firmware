@@ -37,13 +37,13 @@ const bad_name_hash: u8 = @intCast(c.k_ra8_fs_check_fault_bad_name_hash);
 const Ctx = struct {
     rep: c.ra8_fs_check_report_t,
     bmp: [16]u8,
-    ctx: c.ra8_fs_check_ctx_t,
+    ctx: check.CheckCtx,
 };
 
 fn freshCtx(t: *Ctx, total: u32, bitmap_bits: u32) void {
     t.rep = std.mem.zeroes(c.ra8_fs_check_report_t);
     t.bmp = @splat(0);
-    t.ctx = std.mem.zeroes(c.ra8_fs_check_ctx_t);
+    t.ctx = std.mem.zeroes(check.CheckCtx);
     t.ctx.rep = &t.rep;
     t.ctx.bitmap = &t.bmp;
     t.ctx.bitmap_bits = bitmap_bits;
@@ -226,14 +226,14 @@ test "a cycle that survives the hop bound is caught by the final visit" {
 test "push queues directories and caps the stack once" {
     var t: Ctx = undefined;
     freshCtx(&t, 4, 0);
-    var st = std.mem.zeroes(c.fat_dir_stack_t);
+    var st = std.mem.zeroes(check.FatDirStack);
     check.internal_fat_push(&t.ctx, &st, 9);
     check.internal_fat_push(&t.ctx, &st, 10);
     try std.testing.expectEqual(@as(u32, 2), st.top);
     try std.testing.expectEqual(@as(u8, 0), st.items[0].is_root);
     try std.testing.expectEqual(@as(u32, 9), st.items[0].cluster);
     try std.testing.expectEqual(@as(u32, 10), st.items[1].cluster);
-    st.top = @intCast(c.k_ra8_fs_check_max_dirs);
+    st.top = @intCast(check.check_max_dirs);
     check.internal_fat_push(&t.ctx, &st, 11);
     try std.testing.expectEqual(@as(u8, 1), st.truncated);
     try std.testing.expectEqual(scan_truncated, @as(u8, @intCast(t.rep.first_fault.kind)));
@@ -254,7 +254,7 @@ test "the entry processor stops on the end-of-directory marker" {
     freshCtx(&t, 8, 8);
     t.ctx.m = mkMount(c.k_ra8_fs_type_fat32);
     var ent = std.mem.zeroes([32]u8);
-    var stack = std.mem.zeroes(c.fat_dir_stack_t);
+    var stack = std.mem.zeroes(check.FatDirStack);
     var eod: u8 = 0;
     try std.testing.expectEqual(fe_ok, check.internal_fat_entry(&t.ctx, &stack, &ent, 100, 32, &eod));
     try std.testing.expectEqual(@as(u8, 1), eod);
@@ -266,7 +266,7 @@ test "a deleted slot and an LFN entry pass through untouched" {
     var t: Ctx = undefined;
     freshCtx(&t, 8, 8);
     t.ctx.m = mkMount(c.k_ra8_fs_type_fat32);
-    var stack = std.mem.zeroes(c.fat_dir_stack_t);
+    var stack = std.mem.zeroes(check.FatDirStack);
     var eod: u8 = 0;
     var deleted = std.mem.zeroes([32]u8);
     deleted[0] = 0xE5;
@@ -284,7 +284,7 @@ test "a dot entry and a volume label own no chain" {
     var t: Ctx = undefined;
     freshCtx(&t, 8, 8);
     t.ctx.m = mkMount(c.k_ra8_fs_type_fat32);
-    var stack = std.mem.zeroes(c.fat_dir_stack_t);
+    var stack = std.mem.zeroes(check.FatDirStack);
     var eod: u8 = 0;
     var dot = std.mem.zeroes([32]u8);
     dot[0] = '.';
@@ -302,7 +302,7 @@ test "a file entry whose first cluster is out of range faults" {
     var t: Ctx = undefined;
     freshCtx(&t, 8, 8);
     t.ctx.m = mkMount(c.k_ra8_fs_type_fat32);
-    var stack = std.mem.zeroes(c.fat_dir_stack_t);
+    var stack = std.mem.zeroes(check.FatDirStack);
     var eod: u8 = 0;
     var ent = std.mem.zeroes([32]u8);
     mkEntry(&ent, 'F', 0x20, 11, 10);
@@ -321,7 +321,7 @@ test "a file entry marks its chain and counts the visit" {
     t.ctx.m = mkMount(c.k_ra8_fs_type_fat32);
     fake.fat[2] = 3;
     fake.fat[3] = 0x0FFF_FFFF;
-    var stack = std.mem.zeroes(c.fat_dir_stack_t);
+    var stack = std.mem.zeroes(check.FatDirStack);
     var eod: u8 = 0;
     var ent = std.mem.zeroes([32]u8);
     mkEntry(&ent, 'F', 0x20, 2, 10);
@@ -335,7 +335,7 @@ test "a directory entry is queued on the worklist" {
     var t: Ctx = undefined;
     freshCtx(&t, 8, 8);
     t.ctx.m = mkMount(c.k_ra8_fs_type_fat32);
-    var stack = std.mem.zeroes(c.fat_dir_stack_t);
+    var stack = std.mem.zeroes(check.FatDirStack);
     var eod: u8 = 0;
     var ent = std.mem.zeroes([32]u8);
     mkEntry(&ent, 'D', @intCast(c.k_ra8_fs_attr_directory), 5, 0);
@@ -349,7 +349,7 @@ test "a zero-cluster file counts a visit with nothing to mark" {
     var t: Ctx = undefined;
     freshCtx(&t, 8, 8);
     t.ctx.m = mkMount(c.k_ra8_fs_type_fat32);
-    var stack = std.mem.zeroes(c.fat_dir_stack_t);
+    var stack = std.mem.zeroes(check.FatDirStack);
     var eod: u8 = 0;
     var ent = std.mem.zeroes([32]u8);
     mkEntry(&ent, 'F', 0x20, 0, 0);
@@ -365,7 +365,7 @@ test "the sector walk stops at the first end-of-directory marker" {
     t.ctx.m = mkMount(c.k_ra8_fs_type_fat32);
     fake.fat[2] = 0x0FFF_FFFF;
     var buf = std.mem.zeroes([512]u8);
-    var stack = std.mem.zeroes(c.fat_dir_stack_t);
+    var stack = std.mem.zeroes(check.FatDirStack);
     mkEntry(buf[0..32], 'F', 0x20, 2, 1);
     buf[32] = 0xE5;
     buf[64] = 0xE5;
@@ -385,7 +385,7 @@ test "a full sector without an end marker walks every entry" {
         fake.fat[2 + i] = 0x0FFF_FFFF;
     }
     var buf = std.mem.zeroes([512]u8);
-    var stack = std.mem.zeroes(c.fat_dir_stack_t);
+    var stack = std.mem.zeroes(check.FatDirStack);
     i = 0;
     while (i < 16) : (i += 1) {
         mkEntry(buf[@as(usize, i) * 32 ..][0..32], 'F', 0x20, 2 + i, 1);
@@ -408,7 +408,7 @@ test "the fixed-root walk serves the root region and marks one file" {
     mkEntry(&ent, 'F', 0x20, 2, 1);
     @memcpy(fake.sector[0..32], &ent);
     fake.fat[2] = 0x0000_FFF8;
-    var stack = std.mem.zeroes(c.fat_dir_stack_t);
+    var stack = std.mem.zeroes(check.FatDirStack);
     try std.testing.expectEqual(fe_ok, check.internal_fat_scan_fixed_root(&t.ctx, &stack));
     try std.testing.expectEqual(@as(u32, 1), t.rep.files_visited);
     try std.testing.expectEqual(@as(u8, 0b0000_0001), t.bmp[0]);
@@ -454,7 +454,7 @@ test "a mutual cross-link between directory chains stops the walk" {
     fake.sector[0..512].* = @splat(0xE5);
     fake.fat[5] = 6;
     fake.fat[6] = 5;
-    var stack = std.mem.zeroes(c.fat_dir_stack_t);
+    var stack = std.mem.zeroes(check.FatDirStack);
     try std.testing.expectEqual(fe_ok, check.internal_fat_scan_cluster_dir(&t.ctx, &stack, 5));
     try std.testing.expectEqual(@as(u32, 1), t.rep.faults_total);
     try std.testing.expectEqual(crosslink, @as(u8, @intCast(t.rep.first_fault.kind)));
@@ -768,7 +768,7 @@ test "the exFAT push queues directories and caps the stack once" {
     try std.testing.expectEqual(@as(u32, 2), st.top);
     try std.testing.expectEqual(@as(u32, 9), st.items[0].cluster);
     try std.testing.expectEqual(@as(u32, 10), st.items[1].cluster);
-    st.top = @intCast(c.k_ra8_fs_check_max_dirs);
+    st.top = @intCast(check.check_max_dirs);
     d.cluster = 11;
     check.internal_exchk_push(&t.ctx, &st, &d);
     try std.testing.expectEqual(@as(u8, 1), st.truncated);

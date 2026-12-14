@@ -105,7 +105,7 @@ fn readTail(ctx: *Ctx, cur: *Cursor) u16 {
     return copySlice(ctx, @truncate(cur.cur / block_bytes), 0, cur.remain, cur.out);
 }
 
-export fn ra8_io_blockdev_vsource_init(ctx: ?*Ctx, bd: ?*const Device) u16 {
+pub export fn ra8_io_blockdev_vsource_init(ctx: ?*Ctx, bd: ?*const Device) u16 {
     if (ctx == null) return nullPtr("ctx must not be nullptr");
     if (bd == null) return nullPtr("bd must not be nullptr");
     ctx.?.bd = bd;
@@ -113,7 +113,7 @@ export fn ra8_io_blockdev_vsource_init(ctx: ?*Ctx, bd: ?*const Device) u16 {
     return ok;
 }
 
-export fn ra8_io_blockdev_vsource_read(ctx_v: ?*anyopaque, offset: u64, buf: ?[*]u8, len: u32) u16 {
+pub export fn ra8_io_blockdev_vsource_read(ctx_v: ?*anyopaque, offset: u64, buf: ?[*]u8, len: u32) u16 {
     if (ctx_v == null) return nullPtr("ctx must not be nullptr");
     if (len == 0) return ok;
     const dst = buf orelse return nullPtr("buf must not be nullptr");

@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const ra8_io = @import("ra8_io");
 
 const k_test_spi_b_ch: u8 = 0;
 const k_test_spi_b_ch_oor: u8 = 2;
@@ -79,15 +80,15 @@ test "ra8_io_spi_bus: binder NULL / channel-range rejection" {
     internalPrep();
 
     var bus: c.ra8_io_spi_bus_t = .{};
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_io_spi_bus_bind_spi_b(null, k_test_spi_b_ch));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, ra8_io.spi_bus_spi_b.ra8_io_spi_bus_bind_spi_b(null, k_test_spi_b_ch));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_io_spi_bus_bind_sci_spi(null, k_test_sci_ch));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_io_spi_bus_bind_spi_b(&bus, k_test_spi_b_ch_oor));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, ra8_io.spi_bus_spi_b.ra8_io_spi_bus_bind_spi_b(@ptrCast(&bus), k_test_spi_b_ch_oor));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_io_spi_bus_bind_sci_spi(&bus, k_test_sci_ch_oor));
 
     var rx: u8 = 0;
     try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_io_spi_bus_xfer8(&bus, k_test_tx_byte, &rx));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_spi_bus_bind_spi_b(&bus, k_test_spi_b_ch));
+    try std.testing.expectEqual(c.k_ra8_ok, ra8_io.spi_bus_spi_b.ra8_io_spi_bus_bind_spi_b(@ptrCast(&bus), k_test_spi_b_ch));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_spi_bus_bind_sci_spi(&bus, k_test_sci_ch));
 }
 
@@ -96,7 +97,7 @@ test "ra8_io_spi_bus: SPI_B xfer8 / write_read / set_clock forward" {
     try internalBringUpSpiB();
 
     var bus: c.ra8_io_spi_bus_t = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_spi_bus_bind_spi_b(&bus, k_test_spi_b_ch));
+    try std.testing.expectEqual(c.k_ra8_ok, ra8_io.spi_bus_spi_b.ra8_io_spi_bus_bind_spi_b(@ptrCast(&bus), k_test_spi_b_ch));
 
     var rx: u8 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_spi_bus_xfer8(&bus, k_test_tx_byte, &rx));
@@ -187,7 +188,7 @@ test "ra8_io_spi_bus_as_ops: seam trampoline forwards + guards" {
     try internalBringUpSpiB();
 
     var bus: c.ra8_io_spi_bus_t = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_spi_bus_bind_spi_b(&bus, k_test_spi_b_ch));
+    try std.testing.expectEqual(c.k_ra8_ok, ra8_io.spi_bus_spi_b.ra8_io_spi_bus_bind_spi_b(@ptrCast(&bus), k_test_spi_b_ch));
 
     var ops: c.ra8_spi_bus_ops_t = .{};
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_io_spi_bus_as_ops(&bus, null));

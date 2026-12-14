@@ -55,7 +55,6 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_fake_mmio.h"
         \\#include "ra8_fake_xspi_flash.h"
         \\#include "ra8_io_netif.h"
-        \\#include "ra8_io_netif_net_pal.h"
         \\#include "ra8_mstp.h"
         \\#include "ra8_net_pal.h"
         \\#include "ra8_nsc.h"
@@ -612,6 +611,7 @@ pub fn wireWirelessNetSuites(b: *std.Build, ctx: special.SpecialContext) usize {
             .sanitize_c = .off,
         });
         test_mod.addImport("c", c_mod);
+        test_mod.addImport("ra8_io", ctx.bundle.zig_archives.ra8_io.root_module);
 
         for (spec.extra_include_dirs) |dir| test_mod.addIncludePath(b.path(dir));
         paths.addCommonIncludes(b, test_mod, ctx.bundle.esp_hosted);

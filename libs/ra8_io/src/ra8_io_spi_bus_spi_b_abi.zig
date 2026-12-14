@@ -61,7 +61,7 @@ fn setClock(ctx: ?*anyopaque, baud_hz: u32, pclk_hz: u32) callconv(.c) u16 {
 
 pub const iface = Iface{ .xfer8 = &xfer8, .write_read = &writeRead, .set_clock = &setClock };
 
-export fn ra8_io_spi_bus_bind_spi_b(bus: ?*Bus, channel: u8) u16 {
+pub export fn ra8_io_spi_bus_bind_spi_b(bus: ?*Bus, channel: u8) u16 {
     const b = bus orelse {
         ra8_log_emit_error(tag, "bus must not be nullptr");
         return err_null_ptr;

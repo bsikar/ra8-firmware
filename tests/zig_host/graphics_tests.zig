@@ -72,7 +72,6 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_fake_mmio.h"
         \\#include "ra8_io_spi_bus.h"
-        \\#include "ra8_io_spi_bus_spi_b.h"
         \\#include "ra8_mstp.h"
         \\#include "ra8_panel_timing.h"
         \\#include "ra8_pin_validator.h"
@@ -372,7 +371,6 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_i3c_i2c.h"
         \\#include "ra8_i3c_i2c_regs.h"
         \\#include "ra8_io_i2c_bus.h"
-        \\#include "ra8_io_i2c_bus_i3c_compat.h"
         \\#include "ra8_mstp.h"
         \\#include "ra8_touch.h"
         \\#include "ra8_touch_gt911_regs.h"
@@ -530,6 +528,7 @@ pub fn wireGraphicsSuites(b: *std.Build, ctx: special.SpecialContext) usize {
             .sanitize_c = .off,
         });
         test_mod.addImport("c", translateHeaders(b, ctx, translate_c_dep, spec, idx));
+        test_mod.addImport("ra8_io", ctx.bundle.zig_archives.ra8_io.root_module);
 
         const exe = b.addTest(.{
             .name = spec.name,

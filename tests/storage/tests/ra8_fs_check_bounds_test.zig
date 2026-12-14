@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const fs = @import("ra8_fs");
 
 fn chkFat32FaultMount() !?*c.ra8_fs_mount_t {
     c.internal_alloc_garbage_card(@intCast(c.k_fmt_blocks_fat32));
@@ -21,25 +22,25 @@ fn chkFat32FaultMount() !?*c.ra8_fs_mount_t {
 
 test "ra8_fs_check bounds FAT and exFAT directory worklists" {
     var report = std.mem.zeroes(c.ra8_fs_check_report_t);
-    var ctx = std.mem.zeroes(c.ra8_fs_check_ctx_t);
-    ctx.rep = &report;
+    var ctx = std.mem.zeroes(fs.check.CheckCtx);
+    ctx.rep = @ptrCast(&report);
 
-    c.ra8_fs_check_test_fat_push_overflow(&ctx, @intCast(c.k_chk_overflow_clus), false);
+    fs.check.ra8_fs_check_test_fat_push_overflow(&ctx, @intCast(c.k_chk_overflow_clus), false);
     try std.testing.expectEqual(@as(u32, 1), report.faults_total);
     try std.testing.expectEqual(c.k_ra8_fs_check_fault_scan_truncated, report.first_fault.kind);
     try std.testing.expectEqual(@as(u32, c.k_chk_overflow_clus), report.first_fault.cluster);
 
     report = std.mem.zeroes(c.ra8_fs_check_report_t);
-    c.ra8_fs_check_test_fat_push_overflow(&ctx, @intCast(c.k_chk_overflow_clus), true);
+    fs.check.ra8_fs_check_test_fat_push_overflow(&ctx, @intCast(c.k_chk_overflow_clus), true);
     try std.testing.expectEqual(@as(u32, 0), report.faults_total);
 
-    c.ra8_fs_check_test_exfat_push_overflow(&ctx, @intCast(c.k_chk_overflow_clus), false);
+    fs.check.ra8_fs_check_test_exfat_push_overflow(&ctx, @intCast(c.k_chk_overflow_clus), false);
     try std.testing.expectEqual(@as(u32, 1), report.faults_total);
     try std.testing.expectEqual(c.k_ra8_fs_check_fault_scan_truncated, report.first_fault.kind);
     try std.testing.expectEqual(@as(u32, c.k_chk_overflow_clus), report.first_fault.cluster);
 
     report = std.mem.zeroes(c.ra8_fs_check_report_t);
-    c.ra8_fs_check_test_exfat_push_overflow(&ctx, @intCast(c.k_chk_overflow_clus), true);
+    fs.check.ra8_fs_check_test_exfat_push_overflow(&ctx, @intCast(c.k_chk_overflow_clus), true);
     try std.testing.expectEqual(@as(u32, 0), report.faults_total);
 }
 
@@ -101,12 +102,12 @@ test "ra8_fs_check FAT16 directory validates its exact-bound successor" {
     var visited: [1]u8 = @splat(0);
     var r = std.mem.zeroes(c.ra8_fs_check_report_t);
     r.clusters_total = bclus;
-    var ctx = std.mem.zeroes(c.ra8_fs_check_ctx_t);
-    ctx.m = h;
-    ctx.rep = &r;
+    var ctx = std.mem.zeroes(fs.check.CheckCtx);
+    ctx.m = @ptrCast(h);
+    ctx.rep = @ptrCast(&r);
     ctx.bitmap = &visited;
     ctx.bitmap_bits = bclus;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_check_test_fat_scan_cluster_dir(&ctx, first));
+    try std.testing.expectEqual(c.k_ra8_ok, fs.check.ra8_fs_check_test_fat_scan_cluster_dir(&ctx, first));
     try std.testing.expectEqual(@as(u32, 0), r.faults_total);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
@@ -115,12 +116,12 @@ test "ra8_fs_check FAT16 directory validates its exact-bound successor" {
     visited = @splat(0);
     r = std.mem.zeroes(c.ra8_fs_check_report_t);
     r.clusters_total = bclus;
-    ctx = std.mem.zeroes(c.ra8_fs_check_ctx_t);
-    ctx.m = h;
-    ctx.rep = &r;
+    ctx = std.mem.zeroes(fs.check.CheckCtx);
+    ctx.m = @ptrCast(h);
+    ctx.rep = @ptrCast(&r);
     ctx.bitmap = &visited;
     ctx.bitmap_bits = bclus;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_check_test_fat_scan_cluster_dir(&ctx, first));
+    try std.testing.expectEqual(c.k_ra8_ok, fs.check.ra8_fs_check_test_fat_scan_cluster_dir(&ctx, first));
     try std.testing.expectEqual(c.k_ra8_fs_check_fault_crosslink, r.first_fault.kind);
     try std.testing.expectEqual(first, r.first_fault.cluster);
 }
@@ -145,12 +146,12 @@ test "ra8_fs_check exFAT fragmented chain validates exact-bound tails" {
     var visited: [1]u8 = @splat(0);
     var r = std.mem.zeroes(c.ra8_fs_check_report_t);
     r.clusters_total = bclus;
-    var ctx = std.mem.zeroes(c.ra8_fs_check_ctx_t);
-    ctx.m = h;
-    ctx.rep = &r;
+    var ctx = std.mem.zeroes(fs.check.CheckCtx);
+    ctx.m = @ptrCast(h);
+    ctx.rep = @ptrCast(&r);
     ctx.bitmap = &visited;
     ctx.bitmap_bits = bclus;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_check_test_exfat_mark_fatchain(&ctx, first));
+    try std.testing.expectEqual(c.k_ra8_ok, fs.check.ra8_fs_check_test_exfat_mark_fatchain(&ctx, first));
     try std.testing.expectEqual(@as(u32, 0), r.faults_total);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
@@ -159,12 +160,12 @@ test "ra8_fs_check exFAT fragmented chain validates exact-bound tails" {
     visited = @splat(0);
     r = std.mem.zeroes(c.ra8_fs_check_report_t);
     r.clusters_total = bclus;
-    ctx = std.mem.zeroes(c.ra8_fs_check_ctx_t);
-    ctx.m = h;
-    ctx.rep = &r;
+    ctx = std.mem.zeroes(fs.check.CheckCtx);
+    ctx.m = @ptrCast(h);
+    ctx.rep = @ptrCast(&r);
     ctx.bitmap = &visited;
     ctx.bitmap_bits = bclus;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_check_test_exfat_mark_fatchain(&ctx, first));
+    try std.testing.expectEqual(c.k_ra8_ok, fs.check.ra8_fs_check_test_exfat_mark_fatchain(&ctx, first));
     try std.testing.expectEqual(c.k_ra8_fs_check_fault_crosslink, r.first_fault.kind);
     try std.testing.expectEqual(first, r.first_fault.cluster);
 
@@ -174,12 +175,12 @@ test "ra8_fs_check exFAT fragmented chain validates exact-bound tails" {
     visited = @splat(0);
     r = std.mem.zeroes(c.ra8_fs_check_report_t);
     r.clusters_total = bclus;
-    ctx = std.mem.zeroes(c.ra8_fs_check_ctx_t);
-    ctx.m = h;
-    ctx.rep = &r;
+    ctx = std.mem.zeroes(fs.check.CheckCtx);
+    ctx.m = @ptrCast(h);
+    ctx.rep = @ptrCast(&r);
     ctx.bitmap = &visited;
     ctx.bitmap_bits = bclus;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_check_test_exfat_mark_fatchain(&ctx, first));
+    try std.testing.expectEqual(c.k_ra8_ok, fs.check.ra8_fs_check_test_exfat_mark_fatchain(&ctx, first));
     try std.testing.expectEqual(c.k_ra8_fs_check_fault_bad_chain, r.first_fault.kind);
     try std.testing.expectEqual(tail, r.first_fault.cluster);
 }
@@ -196,12 +197,12 @@ test "ra8_fs_check exFAT chained-file walk propagates a FAT read failure" {
     var visited: [1]u8 = @splat(0);
     var report = std.mem.zeroes(c.ra8_fs_check_report_t);
     report.clusters_total = @intCast(c.k_chk_bound_clusters);
-    var ctx = std.mem.zeroes(c.ra8_fs_check_ctx_t);
-    ctx.m = h;
-    ctx.rep = &report;
+    var ctx = std.mem.zeroes(fs.check.CheckCtx);
+    ctx.m = @ptrCast(h);
+    ctx.rep = @ptrCast(&report);
     ctx.bitmap = &visited;
     ctx.bitmap_bits = @intCast(c.k_chk_bound_clusters);
-    try std.testing.expectEqual(c.k_ra8_err_hw_error, c.ra8_fs_check_test_exfat_mark_fatchain(&ctx, @intCast(c.k_chk_first_clus)));
+    try std.testing.expectEqual(c.k_ra8_err_hw_error, fs.check.ra8_fs_check_test_exfat_mark_fatchain(&ctx, @intCast(c.k_chk_first_clus)));
     c.internal_fault_reset();
 }
 
@@ -214,36 +215,36 @@ test "ra8_fs_check exFAT contiguous run rejects an exact-bound overrun" {
     var visited: [1]u8 = @splat(0);
     var r = std.mem.zeroes(c.ra8_fs_check_report_t);
     r.clusters_total = bclus;
-    var ctx = std.mem.zeroes(c.ra8_fs_check_ctx_t);
-    ctx.m = h;
-    ctx.rep = &r;
+    var ctx = std.mem.zeroes(fs.check.CheckCtx);
+    ctx.m = @ptrCast(h);
+    ctx.rep = @ptrCast(&r);
     ctx.bitmap = &visited;
     ctx.bitmap_bits = bclus;
 
-    c.ra8_fs_check_test_exfat_mark_run(&ctx, first, bclus);
+    fs.check.ra8_fs_check_test_exfat_mark_run(&ctx, first, bclus);
     try std.testing.expectEqual(@as(u32, 0), r.faults_total);
 
     visited = @splat(0);
     r = std.mem.zeroes(c.ra8_fs_check_report_t);
     r.clusters_total = bclus;
-    ctx = std.mem.zeroes(c.ra8_fs_check_ctx_t);
-    ctx.m = h;
-    ctx.rep = &r;
+    ctx = std.mem.zeroes(fs.check.CheckCtx);
+    ctx.m = @ptrCast(h);
+    ctx.rep = @ptrCast(&r);
     ctx.bitmap = &visited;
     ctx.bitmap_bits = bclus;
-    c.ra8_fs_check_test_exfat_mark_run(&ctx, first, bclus + 1);
+    fs.check.ra8_fs_check_test_exfat_mark_run(&ctx, first, bclus + 1);
     try std.testing.expectEqual(c.k_ra8_fs_check_fault_bad_dir_entry, r.first_fault.kind);
     try std.testing.expectEqual(first + bclus, r.first_fault.cluster);
 
     visited = @splat(0);
     r = std.mem.zeroes(c.ra8_fs_check_report_t);
     r.clusters_total = bclus;
-    ctx = std.mem.zeroes(c.ra8_fs_check_ctx_t);
-    ctx.m = h;
-    ctx.rep = &r;
+    ctx = std.mem.zeroes(fs.check.CheckCtx);
+    ctx.m = @ptrCast(h);
+    ctx.rep = @ptrCast(&r);
     ctx.bitmap = &visited;
     ctx.bitmap_bits = bclus;
-    c.ra8_fs_check_test_exfat_mark_run(&ctx, first, std.math.maxInt(u64));
+    fs.check.ra8_fs_check_test_exfat_mark_run(&ctx, first, std.math.maxInt(u64));
     try std.testing.expectEqual(c.k_ra8_fs_check_fault_bad_dir_entry, r.first_fault.kind);
     try std.testing.expectEqual(first + bclus, r.first_fault.cluster);
 }
@@ -268,12 +269,12 @@ test "ra8_fs_check exFAT directory allocation validates its exact-bound tail" {
     var visited: [1]u8 = @splat(0);
     var r = std.mem.zeroes(c.ra8_fs_check_report_t);
     r.clusters_total = bclus;
-    var ctx = std.mem.zeroes(c.ra8_fs_check_ctx_t);
-    ctx.m = h;
-    ctx.rep = &r;
+    var ctx = std.mem.zeroes(fs.check.CheckCtx);
+    ctx.m = @ptrCast(h);
+    ctx.rep = @ptrCast(&r);
     ctx.bitmap = &visited;
     ctx.bitmap_bits = bclus;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_check_test_exfat_mark_dir_alloc(&ctx, first));
+    try std.testing.expectEqual(c.k_ra8_ok, fs.check.ra8_fs_check_test_exfat_mark_dir_alloc(&ctx, first));
     try std.testing.expectEqual(@as(u32, 0), r.faults_total);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
@@ -282,12 +283,12 @@ test "ra8_fs_check exFAT directory allocation validates its exact-bound tail" {
     visited = @splat(0);
     r = std.mem.zeroes(c.ra8_fs_check_report_t);
     r.clusters_total = bclus;
-    ctx = std.mem.zeroes(c.ra8_fs_check_ctx_t);
-    ctx.m = h;
-    ctx.rep = &r;
+    ctx = std.mem.zeroes(fs.check.CheckCtx);
+    ctx.m = @ptrCast(h);
+    ctx.rep = @ptrCast(&r);
     ctx.bitmap = &visited;
     ctx.bitmap_bits = bclus;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_check_test_exfat_mark_dir_alloc(&ctx, first));
+    try std.testing.expectEqual(c.k_ra8_ok, fs.check.ra8_fs_check_test_exfat_mark_dir_alloc(&ctx, first));
     try std.testing.expectEqual(c.k_ra8_fs_check_fault_crosslink, r.first_fault.kind);
     try std.testing.expectEqual(first, r.first_fault.cluster);
 }

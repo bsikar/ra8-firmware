@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const ra8_io = @import("ra8_io");
 
 const k_mount_total: u32 = 12;
 const k_mount_tail: u32 = 1;
@@ -85,18 +86,18 @@ fn mountGetCaps(ctx: ?*const anyopaque, out: [*c]c.ra8_io_blockdev_caps_t) callc
     return c.k_ra8_ok;
 }
 
-const k_mount_iface: c.ra8_io_blockdev_iface_t = .{
-    .read = mountRead,
-    .write = mountWrite,
-    .erase = mountErase,
-    .get_caps = mountGetCaps,
+const k_mount_iface: ra8_io.blockdev.Iface = .{
+    .read = @ptrCast(&mountRead),
+    .write = @ptrCast(&mountWrite),
+    .erase = @ptrCast(&mountErase),
+    .get_caps = @ptrCast(&mountGetCaps),
     .sync = null,
 };
 
 fn mountBind(bd: *c.ra8_io_blockdev_t, st: *MountFake, blocks: u32) void {
     @memset(&st.store, k_mount_erase_byte);
     st.block_count = blocks;
-    bd.iface = &k_mount_iface;
+    bd.iface = @ptrCast(&k_mount_iface);
     bd.ctx = st;
 }
 

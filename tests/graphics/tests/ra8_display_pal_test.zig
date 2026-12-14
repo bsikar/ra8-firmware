@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const ra8_io = @import("ra8_io");
 
 const k_fb_alignment_bytes: usize = 64;
 const k_pal_width_over_max: u16 = 4097;
@@ -52,7 +53,7 @@ fn harnessResetWorld() !void {
         .lsb_first = false,
     };
     try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_spi_init(0, &spi_cfg));
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_io_spi_bus_bind_spi_b(&s_eink_bus, 0));
+    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), ra8_io.spi_bus_spi_b.ra8_io_spi_bus_bind_spi_b(@ptrCast(&s_eink_bus), 0));
     try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_io_spi_bus_as_ops(&s_eink_bus, &s_eink_panel_cfg.bus));
     try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_io_spi_bus_as_ops(&s_eink_bus, &s_eink_panel_cfg_bad.bus));
 }
