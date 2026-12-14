@@ -17,7 +17,6 @@ Differentiates between:
 from __future__ import annotations
 
 import argparse
-import functools
 import json
 import os
 import pathlib
@@ -242,25 +241,7 @@ _FIRST_PARTY_ZIG_PACKAGE_ROOTS = (
     "port",
     "coprocessor",
 )
-_ZIG_ADD_LIBRARY_RE = re.compile(
-    r'addLibrary\(\.\{[^}]*?\.name\s*=\s*"([a-z0-9_]+)"',
-    re.S,
-)
 
-
-@functools.lru_cache(maxsize=256)
-def _declared_zig_names_for_recipe(
-    recipe_path: str,
-    mtime_ns: int,
-    size: int,
-) -> frozenset[str]:
-    """Extract static library names declared by a first-party build.zig recipe."""
-    del mtime_ns, size
-    try:
-        text = pathlib.Path(recipe_path).read_text(encoding="utf-8", errors="ignore")
-    except OSError:
-        return frozenset()
-    return frozenset(_ZIG_ADD_LIBRARY_RE.findall(text))
 
 
 def _first_party_zig_archive_declared(repo_root: pathlib.Path, library: str) -> bool:
@@ -279,7 +260,7 @@ def _first_party_zig_archive_declared(repo_root: pathlib.Path, library: str) -> 
                 st = recipe.stat()
             except OSError:
                 continue
-            if library in _declared_zig_names_for_recipe(str(recipe), st.st_mtime_ns, st.st_size):
+            if library in static_checks.declared_zig_names_for_recipe(str(recipe), st.st_mtime_ns, st.st_size):
                 return True
     return False
 

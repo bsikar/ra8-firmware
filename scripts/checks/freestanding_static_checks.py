@@ -10,6 +10,7 @@ check_freestanding_runtime, which owns the ELF, map and baseline work.
 
 from __future__ import annotations
 
+import functools
 import pathlib
 import re
 from typing import Any
@@ -109,3 +110,36 @@ def check_all_source_asserts(repo_root: pathlib.Path) -> list[str]:
             violations.extend(check_source_asserts(content, rel_path))
 
     return violations
+
+_ZIG_ADD_LIBRARY_RE = re.compile(
+    r'addLibrary\(\.\{[^}]*?\.name\s*=\s*([^\n,}]+)',
+    re.S,
+)
+_ZIG_SPEC_NAME_RE = re.compile(r'\.\{\s*\.name\s*=\s*"([a-z0-9_]+)"')
+_ZIG_HELPER_ARG_RE = re.compile(r'\(\s*b,\s*"([a-z0-9_]+)"')
+
+
+@functools.lru_cache(maxsize=256)
+def declared_zig_names_for_recipe(
+    recipe_path: str,
+    mtime_ns: int,
+    size: int,
+) -> frozenset[str]:
+    """Extract static library names declared by a first-party build.zig recipe."""
+    del mtime_ns, size
+    try:
+        text = pathlib.Path(recipe_path).read_text(encoding="utf-8", errors="ignore")
+    except OSError:
+        return frozenset()
+    names: set[str] = set()
+    has_indirection = False
+    for expr in _ZIG_ADD_LIBRARY_RE.findall(text):
+        lits = re.findall(r'"([a-z0-9_]+)"', expr)
+        if lits:
+            names.update(lits)
+        elif "b.fmt(" not in expr:
+            has_indirection = True
+    if has_indirection:
+        names.update(_ZIG_SPEC_NAME_RE.findall(text))
+        names.update(_ZIG_HELPER_ARG_RE.findall(text))
+    return frozenset(names)
