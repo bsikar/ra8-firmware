@@ -6,7 +6,11 @@
 
 const std = @import("std");
 const app_table = @import("app_table.zig");
+const arm_flags = @import("arm_flags.zig");
+const cross_build = @import("cross_build.zig");
 const cross_sources = @import("cross_sources.zig");
+const device = @import("device.zig");
+const zigcc_toolchain = @import("zigcc_toolchain.zig");
 const CrossApp = app_table.CrossApp;
 
 /// The app's Zig main as one relocatable M85 object. Unwind tables off, as
@@ -100,4 +104,81 @@ pub fn zigNscObject(
         .root_module = module,
     });
     return object.getEmittedBin();
+}
+
+const StandaloneTarget = struct {
+    cpu_model: *const std.Target.Cpu.Model,
+    rt_cpu: zigcc_toolchain.Cpu,
+    select_flags: []const []const u8,
+};
+
+fn standaloneTargetFor(b: *std.Build, board: []const u8) StandaloneTarget {
+    const force_m33 = if (b.graph.environ_map.get("RA8_ZIG_EIL_M33")) |v| std.mem.eql(u8, v, "1") else false;
+    if (std.mem.endsWith(u8, board, "fpb_ra4t1") or
+        (force_m33 and std.mem.endsWith(u8, board, "fpb_ra8e1")))
+    {
+        return .{
+            .cpu_model = &std.Target.arm.cpu.cortex_m33,
+            .rt_cpu = .cortex_m33,
+            .select_flags = &arm_flags.m33_cpu_select_flags,
+        };
+    }
+    return .{
+        .cpu_model = &std.Target.arm.cpu.cortex_m85,
+        .rt_cpu = .cortex_m85,
+        .select_flags = &arm_flags.cpu_select_flags,
+    };
+}
+
+/// Build and link a pure-Zig standalone board app (`startup.zig`,
+/// `<board>.zig`, and `main.zig`) into `.elf`/`.hex`/`.bin`/`.map`.
+pub fn addStandaloneBoardZigApp(
+    b: *std.Build,
+    arm_step: *std.Build.Step,
+    tools: cross_build.Tools,
+    app: CrossApp,
+) void {
+    const spec = standaloneTargetFor(b, app.board);
+    const arm_target = b.resolveTargetQuery(arm_flags.hardFloatQuery(spec.cpu_model, null));
+    const board_name = std.fs.path.basename(app.board);
+    const zig_sources = [_][]const u8{
+        b.fmt("{s}/src/boot/startup.zig", .{app.board}),
+        b.fmt("{s}/src/{s}.zig", .{ app.board, board_name }),
+        b.fmt("{s}/{s}", .{ app.dir, app.zig_main orelse "src/main.zig" }),
+    };
+
+    const link = zigcc_toolchain.startLink(b, tools.zigcc, tools.gcc);
+    zigcc_toolchain.addLinkArgs(link, tools.zigcc, spec.select_flags);
+    zigcc_toolchain.addLinkArgs(link, tools.zigcc, device.linkFlags(app.board));
+    zigcc_toolchain.addLinkArgs(link, tools.zigcc, &arm_flags.link_flags);
+    link.addPrefixedFileArg("-T", b.path(app.linker_script));
+    const map = link.addPrefixedOutputFileArg(zigcc_toolchain.mapPrefix(tools.zigcc), b.fmt("{s}.map", .{app.name}));
+    link.addArg("-o");
+    const raw_elf = link.addOutputFileArg(b.fmt("{s}_raw.elf", .{app.name}));
+    for (zig_sources) |src_path| {
+        const module = b.createModule(.{
+            .root_source_file = b.path(src_path),
+            .target = arm_target,
+            .optimize = .ReleaseSmall,
+            .unwind_tables = .none,
+        });
+        const obj = b.addObject(.{
+            .name = b.fmt("{s}_{s}", .{ app.name, std.fs.path.stem(src_path) }),
+            .root_module = module,
+        });
+        link.addFileArg(obj.getEmittedBin());
+    }
+    if (tools.zigcc != null) {
+        zigcc_toolchain.addRuntimeLib(link, tools.zigcc, spec.rt_cpu);
+    } else {
+        link.addArg("-lgcc");
+    }
+    const elf = zigcc_toolchain.finalizeElf(b, tools.zigcc, raw_elf, b.fmt("{s}.elf", .{app.name}));
+    const hex = zigcc_toolchain.objcopyTo(b, tools.zigcc, tools.objcopy, "ihex", &.{}, elf, b.fmt("{s}.hex", .{app.name}));
+    const bin = zigcc_toolchain.objcopyTo(b, tools.zigcc, tools.objcopy, "binary", &.{}, elf, b.fmt("{s}.bin", .{app.name}));
+
+    arm_step.dependOn(&b.addInstallFileWithDir(elf, .{ .custom = "arm" }, b.fmt("{s}.elf", .{app.name})).step);
+    arm_step.dependOn(&b.addInstallFileWithDir(hex, .{ .custom = "arm" }, b.fmt("{s}.hex", .{app.name})).step);
+    arm_step.dependOn(&b.addInstallFileWithDir(bin, .{ .custom = "arm" }, b.fmt("{s}.bin", .{app.name})).step);
+    arm_step.dependOn(&b.addInstallFileWithDir(map, .{ .custom = "arm" }, b.fmt("{s}.map", .{app.name})).step);
 }

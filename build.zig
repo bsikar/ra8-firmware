@@ -468,7 +468,6 @@ pub fn build(b: *std.Build) void {
     const host_tests_step = b.step("host-tests", host_tests.step_description);
     host_tests.add(b, host_tests_step, shard_filter, changed_filter);
 
-
     const rust_lib_dir = b.option([]const u8, "rust-lib-dir", "Directory containing prebuilt Rust static archives for rust-arm (defaults to invoking cargo)");
     const rust_arm_step = b.step("rust-arm", rust_apps.step_description);
     rust_apps.addRustCrossBuild(b, rust_arm_step, arm, rust_lib_dir, app_filter, toolchain, zigcc_opt);
@@ -823,6 +822,7 @@ fn compileDbEntries(b: *std.Build) []const compile_db.Entry {
     if (findArmTools(b)) |tools| {
         const ns_memory_map_defines = ns_linker_script.memoryMapDefines(b);
         for (cross_sources.allCrossApps(b)) |app| {
+            if (app.local.standalone_board_zig) continue;
             const app_globals = build_type.globalsForTarget(b.allocator, arm, app.min_build_type, cross_image.base());
             const global_defines = arm_flags.globalDefines(app_globals.production_build);
             const middlewares = middleware.resolve(b.allocator, app.uses);

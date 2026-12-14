@@ -393,6 +393,10 @@ pub fn addCrossAppWithExtra(
     extra_archive: ?std.Build.LazyPath,
     include_c_main: bool,
 ) void {
+    if (app.local.standalone_board_zig) {
+        cross_image_zig.addStandaloneBoardZigApp(b, arm_step, tools, app);
+        return;
+    }
     const app_globals = build_type.globalsForTarget(b.allocator, globals, app.min_build_type, base());
     const global_defines = arm_flags.globalDefines(app_globals.production_build);
 
@@ -883,6 +887,19 @@ pub fn addCrossAppWithExtra(
     // predecessor was an app object this never came up. A rescan only
     // resolves what is still undefined, so links that already closed pull
     // the same members as before.
+    if (cross_sources.declaresLibrary(app, "ra8_io") or
+        cross_sources.declaresLibrary(app, "ra8_io_bus") or
+        cross_sources.declaresLibrary(app, "ra8_camera"))
+    {
+        zigcc_toolchain.addLinkArgs(link, tools.zigcc, &.{
+            "-Wl,-u,ra8_io_i2c_bus_as_ops",
+            "-Wl,-u,ra8_io_i2c_bus_bind_i3c_compat",
+            "-Wl,-u,ra8_io_i2c_bus_bind_riic",
+        });
+    }
+    if (cross_sources.declaresLibrary(app, "ra8_io")) {
+        zigcc_toolchain.addLinkArgs(link, tools.zigcc, &.{"-Wl,-u,ra8_io_stream_uart_init"});
+    }
     zigcc_toolchain.addLinkArgs(link, tools.zigcc, &.{"-Wl,--start-group"});
     if (extra_archive) |archive| link.addFileArg(archive);
     for (middleware_archives.items) |archive| link.addFileArg(archive);

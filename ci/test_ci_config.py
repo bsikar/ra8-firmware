@@ -132,6 +132,7 @@ class RealRepoConfigTests(unittest.TestCase):
             "ulpt_demo",
             "lpm_deep_sleep_demo",
             "ra8_box_pair_rs",
+            "ra8_box_pair_zig",
             "rtt_log_demo",
             "threadx_netx_tcp_echo",
             "epub_parse",
@@ -163,7 +164,7 @@ class RealRepoConfigTests(unittest.TestCase):
             "examples/ek_ra8d2/hw_validated/hil/ereader_rabook" in ek_ids,
             "ereader_rabook should be enabled in EK-RA8D2 HIL config",
         )
-        _expect_eq(len(ek_cases), 146)
+        _expect_eq(len(ek_cases), 147)
 
         ereader_ui = next(c for c in ek_cases if c["id"].endswith("/ereader_ui"))
         _expect_eq(ereader_ui["seconds"], 4)

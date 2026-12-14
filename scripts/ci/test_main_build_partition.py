@@ -63,6 +63,10 @@ class MainBuildPartitionTests(unittest.TestCase):
             "ek_ra8d2::hw_validated::hil::ra8_box_pair_rs" not in remainder,
             "ra8_box_pair_rs must not be in remainder",
         )
+        _expect(
+            "ek_ra8d2::hw_validated::hil::ra8_box_pair_zig" in ek_extra,
+            "ra8_box_pair_zig must be in ek_ra8d2_extra",
+        )
 
     def test_cli_summary_and_nul_streams(self) -> None:
         """Verify --summary JSON output and --set NUL stream parity via CLI main()."""
