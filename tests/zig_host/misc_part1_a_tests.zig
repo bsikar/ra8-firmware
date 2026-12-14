@@ -168,7 +168,6 @@ const specs_a = [_]MiscSpec{
         .name = "test_ra8_agt",
         .root_source = "misc/tests/ra8_agt_test.zig",
         .headers =
-        \\#include "ra8_agt.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_fake_mmio.h"
@@ -222,7 +221,6 @@ const specs_a = [_]MiscSpec{
         .name = "test_ra8_bkup",
         .root_source = "misc/tests/ra8_bkup_test.zig",
         .headers =
-        \\#include "ra8_bkup.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
         \\
@@ -232,7 +230,6 @@ const specs_a = [_]MiscSpec{
         .name = "test_ra8_bkup_tamper",
         .root_source = "misc/tests/ra8_bkup_tamper_test.zig",
         .headers =
-        \\#include "ra8_bkup.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
         \\
@@ -246,7 +243,6 @@ const specs_a = [_]MiscSpec{
         \\#include <stdint.h>
         \\#include <string.h>
         \\#include "ra8_ble.h"
-        \\#include "ra8_ble_internal.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
         \\

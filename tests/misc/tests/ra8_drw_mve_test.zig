@@ -6,6 +6,7 @@
 const std = @import("std");
 const c = @import("c");
 const soc = @import("soc_ra8");
+const hal = @import("ra8_hal");
 
 const k_t_fb_addr: u32 = c.k_ra8_board_sdram_base;
 const k_t_tex_addr: u32 = c.k_ra8_board_sdram_base + 0x100000;
@@ -122,23 +123,23 @@ test "drw_mve: 1D rgb888/gray8/rgba8888 to rgb565 parity" {
     for (&src, 0..) |*byte, i| {
         byte.* = @truncate((i * 37 + 13) & 0xFF);
     }
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_drw_mve_rgb888_to_rgb565(null, &dst, 4));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_drw_mve_rgb888_to_rgb565(&src, null, 4));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_drw_mve_gray8_to_rgb565(null, &dst, 4));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_drw_mve_gray8_to_rgb565(&src, null, 4));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_drw_mve_rgba8888_to_rgb565(null, &dst, 4));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_drw_mve_rgba8888_to_rgb565(&src, null, 4));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.drw.ra8_drw_mve_rgb888_to_rgb565(null, &dst, 4));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.drw.ra8_drw_mve_rgb888_to_rgb565(&src, null, 4));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.drw.ra8_drw_mve_gray8_to_rgb565(null, &dst, 4));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.drw.ra8_drw_mve_gray8_to_rgb565(&src, null, 4));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.drw.ra8_drw_mve_rgba8888_to_rgb565(null, &dst, 4));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.drw.ra8_drw_mve_rgba8888_to_rgb565(&src, null, 4));
 
     for (k_lens) |n| {
-        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_mve_rgb888_to_rgb565(&src, &dst, n));
+        try std.testing.expectEqual(c.k_ra8_ok, hal.drw.ra8_drw_mve_rgb888_to_rgb565(&src, &dst, n));
         for (0..n) |i| {
             try std.testing.expectEqual(refRgb565(src[i * 3], src[(i * 3) + 1], src[(i * 3) + 2]), dst[i]);
         }
-        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_mve_gray8_to_rgb565(&src, &dst, n));
+        try std.testing.expectEqual(c.k_ra8_ok, hal.drw.ra8_drw_mve_gray8_to_rgb565(&src, &dst, n));
         for (0..n) |i| {
             try std.testing.expectEqual(refRgb565(src[i], src[i], src[i]), dst[i]);
         }
-        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_mve_rgba8888_to_rgb565(&src, &dst, n));
+        try std.testing.expectEqual(c.k_ra8_ok, hal.drw.ra8_drw_mve_rgba8888_to_rgb565(&src, &dst, n));
         for (0..n) |i| {
             try std.testing.expectEqual(refRgb565(src[i * 4], src[(i * 4) + 1], src[(i * 4) + 2]), dst[i]);
         }
@@ -153,7 +154,7 @@ test "drw_mve: 2D strided sub-rect convert across bpp 1..4" {
     }
     const bpps = [_]u8{ 1, 2, 3, 4 };
     for (bpps) |bpp| {
-        const conv: c.ra8_drw_mve_rect_conv_t = .{
+        const conv: hal.drw.RectConv = .{
             .src = &src,
             .dst = &dst,
             .src_stride_px = 24,
@@ -164,7 +165,7 @@ test "drw_mve: 2D strided sub-rect convert across bpp 1..4" {
             .height_px = 7,
             .src_bpp = bpp,
         };
-        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_mve_convert_rect_to_rgb565(&conv));
+        try std.testing.expectEqual(c.k_ra8_ok, hal.drw.ra8_drw_mve_convert_rect_to_rgb565(&conv));
         for (0..conv.height_px) |r| {
             for (0..conv.width_px) |col| {
                 const soff = (((3 + r) * 24) + (5 + col)) * @as(usize, bpp);
@@ -180,7 +181,7 @@ test "drw_mve: 2D strided sub-rect convert across bpp 1..4" {
             }
         }
     }
-    var bad: c.ra8_drw_mve_rect_conv_t = .{
+    var bad: hal.drw.RectConv = .{
         .src = &src,
         .dst = &dst,
         .src_stride_px = 10,
@@ -191,10 +192,10 @@ test "drw_mve: 2D strided sub-rect convert across bpp 1..4" {
         .height_px = 2,
         .src_bpp = 3,
     };
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_drw_mve_convert_rect_to_rgb565(&bad));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.drw.ra8_drw_mve_convert_rect_to_rgb565(&bad));
     bad.width_px = 4;
     bad.src_bpp = 5;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_drw_mve_convert_rect_to_rgb565(&bad));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.drw.ra8_drw_mve_convert_rect_to_rgb565(&bad));
 }
 
 test "drw_mve: band blit clipping, chunked staging, zero-copy rgb565" {
@@ -208,11 +209,11 @@ test "drw_mve: band blit clipping, chunked staging, zero-copy rgb565" {
     }
 
     reg32(soc.drw.k_ra8_drw_off_origin).* = 0;
-    var job: c.ra8_drw_mve_band_blit_t = .{
+    var job: hal.drw.BandBlit = .{
         .src_pixels = &src,
         .src_w = @intCast(k_t_small_w),
         .src_h = @intCast(k_t_small_h),
-        .src_bpp = @intCast(c.k_ra8_drw_px_bpp_rgb888),
+        .src_bpp = @intCast(hal.drw.px_bpp_rgb888),
         .dst_x = 0,
         .dst_y = -40,
         .view_w = 64,
@@ -224,12 +225,12 @@ test "drw_mve: band blit clipping, chunked staging, zero-copy rgb565" {
         .fb_pitch_px = 64,
         .poll_budget = k_t_budget,
     };
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_mve_blit_band(&job));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.drw.ra8_drw_mve_blit_band(&job));
     try std.testing.expectEqual(@as(u32, 0), reg32(soc.drw.k_ra8_drw_off_origin).*);
 
     job.dst_x = 8;
     job.dst_y = -14;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_mve_blit_band(&job));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.drw.ra8_drw_mve_blit_band(&job));
     try std.testing.expectEqual(k_t_tex_addr, reg32(soc.drw.k_ra8_drw_off_texorigin).*);
     try std.testing.expectEqual(k_t_small_w, reg32(soc.drw.k_ra8_drw_off_lvyaddi).*);
     try std.testing.expectEqual(
@@ -237,26 +238,26 @@ test "drw_mve: band blit clipping, chunked staging, zero-copy rgb565" {
         reg32(soc.drw.k_ra8_drw_off_control2).* & @as(u32, soc.drw.k_ra8_drw_control2_textureenable),
     );
 
-    job.src_bpp = @intCast(c.k_ra8_drw_px_bpp_rgb565);
+    job.src_bpp = @intCast(hal.drw.px_bpp_rgb565);
     job.stage_565 = null;
     job.src_tex_addr = k_t_tex_addr;
     job.dst_x = -4;
     job.dst_y = -5;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_mve_blit_band(&job));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.drw.ra8_drw_mve_blit_band(&job));
     try std.testing.expectEqual(@as(u32, 4) * soc.drw.k_ra8_drw_subpixel_unit, reg32(soc.drw.k_ra8_drw_off_lustart).*);
     try std.testing.expectEqual(@as(u32, 5) * k_t_small_w, reg32(soc.drw.k_ra8_drw_off_lvstarti).*);
-    try std.testing.expectEqual(false, c.ra8_drw_mve_is_hardware_enabled());
+    try std.testing.expectEqual(false, hal.drw.ra8_drw_mve_is_hardware_enabled());
 }
 
 test "drw_mve MC/DC: zero-copy vs staged selection" {
     try prepDrw(32);
     var src: [16 * 4 * 3]u8 = @splat(0);
     var stage: [16 * 4]u16 = @splat(0);
-    var job: c.ra8_drw_mve_band_blit_t = .{
+    var job: hal.drw.BandBlit = .{
         .src_pixels = &src,
         .src_w = 16,
         .src_h = 4,
-        .src_bpp = @intCast(c.k_ra8_drw_px_bpp_rgb565),
+        .src_bpp = @intCast(hal.drw.px_bpp_rgb565),
         .dst_x = 0,
         .dst_y = 0,
         .view_w = 32,
@@ -267,21 +268,21 @@ test "drw_mve MC/DC: zero-copy vs staged selection" {
         .src_tex_addr = k_t_fb_addr + 0x1000,
         .poll_budget = k_t_budget,
     };
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_mve_blit_band(&job));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.drw.ra8_drw_mve_blit_band(&job));
     try std.testing.expectEqual(k_t_fb_addr + 0x1000, reg32(soc.drw.k_ra8_drw_off_texorigin).*);
 
-    job.src_bpp = @intCast(c.k_ra8_drw_px_bpp_rgb888);
+    job.src_bpp = @intCast(hal.drw.px_bpp_rgb888);
     job.stage_565 = &stage;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_mve_blit_band(&job));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.drw.ra8_drw_mve_blit_band(&job));
     try std.testing.expectEqual(k_t_tex_addr, reg32(soc.drw.k_ra8_drw_off_texorigin).*);
 
-    job.src_bpp = @intCast(c.k_ra8_drw_px_bpp_rgb565);
+    job.src_bpp = @intCast(hal.drw.px_bpp_rgb565);
     job.stage_565 = &stage;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_mve_blit_band(&job));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.drw.ra8_drw_mve_blit_band(&job));
     try std.testing.expectEqual(k_t_tex_addr, reg32(soc.drw.k_ra8_drw_off_texorigin).*);
 
     job.stage_cap_px = 4;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.ra8_drw_mve_blit_band(&job));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_size, hal.drw.ra8_drw_mve_blit_band(&job));
     job.src_bpp = 5;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_drw_mve_blit_band(&job));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.drw.ra8_drw_mve_blit_band(&job));
 }

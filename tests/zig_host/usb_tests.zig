@@ -62,7 +62,6 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_mstp.h"
         \\#include "ra8_usb.h"
         \\#include "ra8_usb_cdc.h"
-        \\#include "ra8_usb_cdc_internal.h"
         \\
         ,
     },
@@ -184,7 +183,6 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_hal_internal.h"
         \\#include "ra8_mstp.h"
         \\#include "ra8_usb.h"
         \\#include "ra8_usb_hmsc.h"
@@ -203,7 +201,6 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_fake_mmio.h"
         \\#include "ra8_usb.h"
-        \\#include "ra8_usb_internal.h"
         \\
         ,
     },
@@ -219,7 +216,6 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_fake_mmio.h"
         \\#include "ra8_usb.h"
-        \\#include "ra8_usb_internal.h"
         \\
         ,
     },
@@ -299,7 +295,6 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_mstp.h"
         \\#include "ra8_usb.h"
         \\#include "ra8_usb_pmsc.h"
-        \\#include "ra8_usb_pmsc_internal.h"
         \\
         ,
     },
@@ -331,7 +326,6 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_mstp.h"
         \\#include "ra8_usb.h"
         \\#include "ra8_usb_pmsc.h"
-        \\#include "ra8_usb_pmsc_internal.h"
         \\
         ,
     },

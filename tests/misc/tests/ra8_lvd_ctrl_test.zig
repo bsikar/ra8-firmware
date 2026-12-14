@@ -6,6 +6,7 @@
 const std = @import("std");
 const c = @import("c");
 const soc = @import("soc_ra8");
+const hal = @import("ra8_hal");
 
 const k_ra8_lvd_test_bogus_ch: u8 = 99;
 const k_ra8_lvd_test_ctx_val: usize = 0xC0FFEE;
@@ -382,19 +383,19 @@ test "lvd MC/DC: set_hysteresis_mode RI gate (2-cond)" {
 }
 
 test "lvd MC/DC: reject_hvd_after AND" {
-    try std.testing.expect(!c.priv_ra8_lvd_internal_reject_hvd_after(
+    try std.testing.expect(!hal.lvd.priv_ra8_lvd_internal_reject_hvd_after(
         c.k_ra8_lvd_hysteresis_hvd,
         c.k_ra8_lvd_negate_after_assert,
         c.k_ra8_lvd_hysteresis_lvd,
         c.k_ra8_lvd_negate_after_assert,
     ));
-    try std.testing.expect(c.priv_ra8_lvd_internal_reject_hvd_after(
+    try std.testing.expect(hal.lvd.priv_ra8_lvd_internal_reject_hvd_after(
         c.k_ra8_lvd_hysteresis_hvd,
         c.k_ra8_lvd_negate_after_assert,
         c.k_ra8_lvd_hysteresis_hvd,
         c.k_ra8_lvd_negate_after_assert,
     ));
-    try std.testing.expect(!c.priv_ra8_lvd_internal_reject_hvd_after(
+    try std.testing.expect(!hal.lvd.priv_ra8_lvd_internal_reject_hvd_after(
         c.k_ra8_lvd_hysteresis_hvd,
         c.k_ra8_lvd_negate_after_assert,
         c.k_ra8_lvd_hysteresis_hvd,
@@ -403,17 +404,17 @@ test "lvd MC/DC: reject_hvd_after AND" {
 }
 
 test "lvd MC/DC: set_ri_bit OR" {
-    try std.testing.expect(!c.priv_ra8_lvd_internal_set_ri_bit(
+    try std.testing.expect(!hal.lvd.priv_ra8_lvd_internal_set_ri_bit(
         c.k_ra8_lvd_response_reset,
         c.k_ra8_lvd_response_reset_on_rise,
         c.k_ra8_lvd_response_interrupt,
     ));
-    try std.testing.expect(c.priv_ra8_lvd_internal_set_ri_bit(
+    try std.testing.expect(hal.lvd.priv_ra8_lvd_internal_set_ri_bit(
         c.k_ra8_lvd_response_reset,
         c.k_ra8_lvd_response_reset_on_rise,
         c.k_ra8_lvd_response_reset,
     ));
-    try std.testing.expect(c.priv_ra8_lvd_internal_set_ri_bit(
+    try std.testing.expect(hal.lvd.priv_ra8_lvd_internal_set_ri_bit(
         c.k_ra8_lvd_response_reset,
         c.k_ra8_lvd_response_reset_on_rise,
         c.k_ra8_lvd_response_reset_on_rise,

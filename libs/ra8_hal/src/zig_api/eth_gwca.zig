@@ -1,0 +1,58 @@
+//! SPDX-License-Identifier: MIT
+//! Copyright (c) 2026 Brighton Sikarskie
+//!
+//! Zig API bindings for `ra8_hal` Ethernet GWCA controller & descriptors.
+
+const q = @import("../internal/eth_gwca_queue.zig");
+const r = @import("../internal/eth_gwca_recv.zig");
+
+pub const Desc = q.Desc;
+pub const ExtDesc = q.ExtDesc;
+pub const QueueCfg = q.QueueCfg;
+pub const DefaultState = r.DefaultState;
+pub const EventFn = *const fn (ctx: ?*anyopaque, status_mask: u32) callconv(.c) void;
+
+pub const step_ok_1: u32 = 1;
+pub const step_ok_2: u32 = 2;
+pub const step_ok_3: u32 = 3;
+pub const step_ok_4: u32 = 4;
+pub const step_ok_5: u32 = 5;
+pub const step_ok_6: u32 = 6;
+pub const step_fail_1: u32 = 0x11;
+pub const step_fail_2: u32 = 0x12;
+pub const step_fail_3: u32 = 0x13;
+pub const step_fail_4: u32 = 0x14;
+pub const step_fail_5: u32 = 0x15;
+pub const step_fail_6: u32 = 0x16;
+
+pub extern var g_ra8_eth_gwca_open_step: u32;
+pub extern var g_ra8_eth_gwca_pre_step: u32;
+pub extern var g_ra8_eth_gwca_bring_up_step: u32;
+
+pub extern fn priv_ra8_eth_gwca_set_linkfix_entry(entry: ?*volatile anyopaque, chain_head: ?*const anyopaque) callconv(.c) void;
+pub extern fn priv_ra8_eth_gwca_decode_ptr(desc: ?*const volatile anyopaque) callconv(.c) ?[*]u8;
+
+pub extern fn ra8_eth_gwca_init() callconv(.c) u16;
+pub extern fn ra8_eth_gwca_deinit() callconv(.c) u16;
+pub extern fn ra8_eth_gwca_get_status(out_mask: ?*u32) callconv(.c) u16;
+pub extern fn ra8_eth_gwca_clear_status(mask: u32) callconv(.c) u16;
+pub extern fn ra8_eth_gwca_attach_handler(f: ?EventFn, ctx: ?*anyopaque) callconv(.c) u16;
+pub extern fn ra8_eth_gwca_dispatch() callconv(.c) void;
+pub extern fn ra8_eth_gwca_enter_stop() callconv(.c) u16;
+pub extern fn ra8_eth_gwca_exit_stop() callconv(.c) u16;
+pub extern fn ra8_eth_gwca_set_operation_mode(mode: u32) callconv(.c) u16;
+pub extern fn ra8_eth_gwca_axi_init() callconv(.c) u16;
+pub extern fn ra8_eth_gwca_install_linkfix(table: ?*volatile anyopaque, entry_count: u32) callconv(.c) u16;
+pub extern fn ra8_eth_gwca_bring_up(table: ?*volatile anyopaque, entry_count: u32) callconv(.c) u16;
+pub extern fn ra8_eth_gwca_configure_queue(table: ?*volatile anyopaque, queue: u32, cfg: ?*const QueueCfg) callconv(.c) u16;
+pub extern fn ra8_eth_gwca_reload_queue(queue_index: u32) callconv(.c) u16;
+pub extern fn ra8_eth_gwca_init_ring(chain: ?*volatile anyopaque, ring_depth: u32, slot_bytes: u32) callconv(.c) u16;
+pub extern fn ra8_eth_gwca_set_descriptor_buffer(desc: ?*volatile anyopaque, buffer: ?*anyopaque) callconv(.c) u16;
+pub extern fn ra8_eth_gwca_attach_buffers(chain: ?*volatile anyopaque, ring_depth: u32, slot_bytes: u32, pool: ?[*]u8) callconv(.c) u16;
+pub extern fn ra8_eth_gwca_kick_tx(queue: u32) callconv(.c) u16;
+pub extern fn ra8_eth_gwca_find_slot(chain: ?*const volatile anyopaque, ring_depth: u32, match_dt: u8, start_idx: u32, out_index: ?*u32) callconv(.c) u16;
+pub extern fn ra8_eth_gwca_tx_frame(chain: ?*volatile anyopaque, ring_depth: u32, tail_idx: ?*u32, frame: ?[*]const u8, frame_len: u32, slot_bytes: u32) callconv(.c) u16;
+pub extern fn ra8_eth_gwca_rx_frame(chain: ?*volatile anyopaque, ring_depth: u32, head_idx: ?*u32, out_frame: ?[*]u8, out_capacity: u32, slot_bytes: u32, out_len: ?*u32) callconv(.c) u16;
+pub extern fn ra8_eth_gwca_default_open(state: ?*DefaultState) callconv(.c) u16;
+pub extern fn ra8_eth_gwca_default_send(state: ?*DefaultState, frame: ?[*]const u8, len: u32) callconv(.c) u16;
+pub extern fn ra8_eth_gwca_default_recv(state: ?*DefaultState, out_frame: ?[*]u8, out_capacity: u32, out_len: ?*u32) callconv(.c) u16;

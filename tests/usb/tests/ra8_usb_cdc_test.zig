@@ -6,6 +6,7 @@
 const std = @import("std");
 const c = @import("c");
 const soc = @import("soc_ra8");
+const hal = @import("ra8_hal");
 
 const k_t_bmreq_class_out: u8 = 0x21;
 const k_t_bmreq_class_in: u8 = 0xA1;
@@ -189,15 +190,15 @@ test "cdc MC/DC: line-coding null and short payload gate" {
     };
     var coding: c.ra8_usb_cdc_line_coding_t = .{};
 
-    c.ra8_usb_cdc_test_apply_line_coding(null, k_test_cdc_coding_len);
+    hal.usb.ra8_usb_cdc_test_apply_line_coding(null, k_test_cdc_coding_len);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_cdc_get_line_coding(&coding));
     try std.testing.expectEqual(@as(u32, 9600), coding.dte_rate);
 
-    c.ra8_usb_cdc_test_apply_line_coding(&coding_payload, k_test_cdc_coding_len - 1);
+    hal.usb.ra8_usb_cdc_test_apply_line_coding(&coding_payload, k_test_cdc_coding_len - 1);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_cdc_get_line_coding(&coding));
     try std.testing.expectEqual(@as(u32, 9600), coding.dte_rate);
 
-    c.ra8_usb_cdc_test_apply_line_coding(&coding_payload, k_test_cdc_coding_len);
+    hal.usb.ra8_usb_cdc_test_apply_line_coding(&coding_payload, k_test_cdc_coding_len);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_cdc_get_line_coding(&coding));
     try std.testing.expectEqual(k_test_cdc_expected_baud, coding.dte_rate);
     try std.testing.expectEqual(k_test_cdc_char_format, coding.char_format);

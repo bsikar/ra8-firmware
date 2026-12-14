@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const hal = @import("ra8_hal");
 
 const k_test_panel_w: u16 = 800;
 const k_test_panel_h: u16 = 600;
@@ -32,7 +33,7 @@ fn pureBusXfer8(ctx: ?*anyopaque, tx: u8, rx: [*c]u8) callconv(.c) c.ra8_err_t {
     return c.k_ra8_ok;
 }
 
-fn makeCfg() c.ra8_epaper_cfg_t {
+fn makeCfg() hal.epaper.Cfg {
     return .{
         .bus = .{ .xfer8 = pureBusXfer8, .ctx = null },
         .waveform = .{ .init = 0, .du = 1, .gc16 = 2, .a2 = 4 },
@@ -53,20 +54,20 @@ test "epaper: GET_DEV_INFO decode layout + guards" {
     words[k_test_lut_word1] = k_test_lut_w1;
     words[4] = k_test_ctrl_word;
 
-    var info = std.mem.zeroes(c.ra8_epaper_dev_info_t);
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_epaper_decode_dev_info(null, k_test_devinfo_words, &info));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_epaper_decode_dev_info(&words, k_test_devinfo_words, null));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_epaper_decode_dev_info(&words, k_test_devinfo_words - 1, &info));
+    var info = std.mem.zeroes(hal.epaper.DevInfo);
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.epaper.ra8_epaper_decode_dev_info(null, k_test_devinfo_words, &info));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.epaper.ra8_epaper_decode_dev_info(&words, k_test_devinfo_words, null));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.epaper.ra8_epaper_decode_dev_info(&words, k_test_devinfo_words - 1, &info));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_epaper_decode_dev_info(&words, k_test_devinfo_words, &info));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.epaper.ra8_epaper_decode_dev_info(&words, k_test_devinfo_words, &info));
     try std.testing.expectEqual(k_test_panel_w, info.panel_width);
     try std.testing.expectEqual(k_test_panel_h, info.panel_height);
     try std.testing.expectEqual(k_test_buf_base, info.image_buf_base);
     try std.testing.expectEqualStrings("M641", std.mem.sliceTo(&info.lut_version, 0));
     try std.testing.expectEqualStrings("", std.mem.sliceTo(&info.fw_version, 0));
 
-    var wf = std.mem.zeroes(c.ra8_epaper_waveform_cfg_t);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_epaper_waveform_cfg_for_lut(&info.lut_version, &wf));
+    var wf = std.mem.zeroes(hal.epaper.Waveform);
+    try std.testing.expectEqual(c.k_ra8_ok, hal.epaper.ra8_epaper_waveform_cfg_for_lut(@ptrCast(&info.lut_version), &wf));
     try std.testing.expectEqual(k_test_a2_m641, wf.a2);
 }
 
@@ -75,50 +76,50 @@ test "epaper MC/DC: waveform validation 3-cond + 4-cond, image_bytes 2-cond" {
 
     // Decision A
     cfg.waveform = .{ .init = 0, .du = 1, .gc16 = 2, .a2 = 4 };
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_epaper_validate_cfg(&cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.epaper.ra8_epaper_validate_cfg(&cfg));
     cfg.waveform = .{ .init = 0, .du = 0, .gc16 = 2, .a2 = 4 };
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_epaper_validate_cfg(&cfg));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.epaper.ra8_epaper_validate_cfg(&cfg));
     cfg.waveform = .{ .init = 0, .du = 1, .gc16 = 0, .a2 = 4 };
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_epaper_validate_cfg(&cfg));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.epaper.ra8_epaper_validate_cfg(&cfg));
     cfg.waveform = .{ .init = 0, .du = 1, .gc16 = 2, .a2 = 0 };
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_epaper_validate_cfg(&cfg));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.epaper.ra8_epaper_validate_cfg(&cfg));
 
     // Decision B
-    const over: u8 = @as(u8, c.k_ra8_epaper_wf_mode_max) + 1;
+    const over: u8 = @as(u8, hal.epaper.wf_mode_max) + 1;
     cfg.waveform = .{ .init = 0, .du = 1, .gc16 = 2, .a2 = 4 };
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_epaper_validate_cfg(&cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.epaper.ra8_epaper_validate_cfg(&cfg));
     cfg.waveform = .{ .init = over, .du = 1, .gc16 = 2, .a2 = 4 };
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_epaper_validate_cfg(&cfg));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.epaper.ra8_epaper_validate_cfg(&cfg));
     cfg.waveform = .{ .init = 0, .du = over, .gc16 = 2, .a2 = 4 };
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_epaper_validate_cfg(&cfg));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.epaper.ra8_epaper_validate_cfg(&cfg));
     cfg.waveform = .{ .init = 0, .du = 1, .gc16 = over, .a2 = 4 };
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_epaper_validate_cfg(&cfg));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.epaper.ra8_epaper_validate_cfg(&cfg));
     cfg.waveform = .{ .init = 0, .du = 1, .gc16 = 2, .a2 = over };
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_epaper_validate_cfg(&cfg));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.epaper.ra8_epaper_validate_cfg(&cfg));
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_epaper_validate_cfg(null));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.epaper.ra8_epaper_validate_cfg(null));
 
     // Decision C
     var bytes: usize = 0;
-    const ok: c.ra8_epaper_area_t = .{ .x = 0, .y = 0, .width = 8, .height = 8 };
-    const no_w: c.ra8_epaper_area_t = .{ .x = 0, .y = 0, .width = 0, .height = 8 };
-    const no_h: c.ra8_epaper_area_t = .{ .x = 0, .y = 0, .width = 8, .height = 0 };
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_epaper_image_bytes(&ok, c.k_ra8_epaper_pf_8bpp, &bytes));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.ra8_epaper_image_bytes(&no_w, c.k_ra8_epaper_pf_8bpp, &bytes));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.ra8_epaper_image_bytes(&no_h, c.k_ra8_epaper_pf_8bpp, &bytes));
+    const ok: hal.epaper.Area = .{ .x = 0, .y = 0, .width = 8, .height = 8 };
+    const no_w: hal.epaper.Area = .{ .x = 0, .y = 0, .width = 0, .height = 8 };
+    const no_h: hal.epaper.Area = .{ .x = 0, .y = 0, .width = 8, .height = 0 };
+    try std.testing.expectEqual(c.k_ra8_ok, hal.epaper.ra8_epaper_image_bytes(&ok, hal.epaper.pf_8bpp, &bytes));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_size, hal.epaper.ra8_epaper_image_bytes(&no_w, hal.epaper.pf_8bpp, &bytes));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_size, hal.epaper.ra8_epaper_image_bytes(&no_h, hal.epaper.pf_8bpp, &bytes));
 }
 
 test "epaper MC/DC: align_area clamp 2-condition" {
-    var v1: c.ra8_epaper_area_t = .{ .x = 0, .y = 0, .width = 32, .height = 1 };
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_epaper_align_area(&v1, c.k_ra8_epaper_pf_1bpp, k_test_panel_64));
+    var v1: hal.epaper.Area = .{ .x = 0, .y = 0, .width = 32, .height = 1 };
+    try std.testing.expectEqual(c.k_ra8_ok, hal.epaper.ra8_epaper_align_area(&v1, hal.epaper.pf_1bpp, k_test_panel_64));
     try std.testing.expectEqual(@as(u16, 0), v1.x);
     try std.testing.expectEqual(@as(u16, 32), v1.width);
 
-    var v2: c.ra8_epaper_area_t = .{ .x = 32, .y = 0, .width = 0, .height = 1 };
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_epaper_align_area(&v2, c.k_ra8_epaper_pf_1bpp, k_test_panel_32));
+    var v2: hal.epaper.Area = .{ .x = 32, .y = 0, .width = 0, .height = 1 };
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.epaper.ra8_epaper_align_area(&v2, hal.epaper.pf_1bpp, k_test_panel_32));
 
-    var v3: c.ra8_epaper_area_t = .{ .x = 0, .y = 0, .width = k_test_offgrid_w, .height = 1 };
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_epaper_align_area(&v3, c.k_ra8_epaper_pf_1bpp, k_test_panel_40));
+    var v3: hal.epaper.Area = .{ .x = 0, .y = 0, .width = k_test_offgrid_w, .height = 1 };
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.epaper.ra8_epaper_align_area(&v3, hal.epaper.pf_1bpp, k_test_panel_40));
 }
 
 test "epaper MC/DC: init geometry cross-check 2-condition" {
@@ -126,19 +127,19 @@ test "epaper MC/DC: init geometry cross-check 2-condition" {
     cfg.panel_width = k_test_panel_w;
     cfg.panel_height = k_test_panel_h;
 
-    var info = std.mem.zeroes(c.ra8_epaper_dev_info_t);
+    var info = std.mem.zeroes(hal.epaper.DevInfo);
     info.panel_width = k_test_panel_w;
     info.panel_height = k_test_panel_h;
-    try std.testing.expect(c.ra8_epaper_geometry_agrees(&info, &cfg));
+    try std.testing.expect(hal.epaper.ra8_epaper_geometry_agrees(&info, &cfg));
 
     info.panel_width = k_test_panel_w + 1;
     info.panel_height = k_test_panel_h;
-    try std.testing.expect(!c.ra8_epaper_geometry_agrees(&info, &cfg));
+    try std.testing.expect(!hal.epaper.ra8_epaper_geometry_agrees(&info, &cfg));
 
     info.panel_width = k_test_panel_w;
     info.panel_height = k_test_panel_h + 1;
-    try std.testing.expect(!c.ra8_epaper_geometry_agrees(&info, &cfg));
+    try std.testing.expect(!hal.epaper.ra8_epaper_geometry_agrees(&info, &cfg));
 
-    try std.testing.expect(!c.ra8_epaper_geometry_agrees(null, &cfg));
-    try std.testing.expect(!c.ra8_epaper_geometry_agrees(&info, null));
+    try std.testing.expect(!hal.epaper.ra8_epaper_geometry_agrees(null, &cfg));
+    try std.testing.expect(!hal.epaper.ra8_epaper_geometry_agrees(&info, null));
 }

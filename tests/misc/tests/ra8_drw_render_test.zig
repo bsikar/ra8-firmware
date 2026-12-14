@@ -6,6 +6,7 @@
 const std = @import("std");
 const c = @import("c");
 const soc = @import("soc_ra8");
+const hal = @import("ra8_hal");
 
 const k_drw_alpha_opaque: u32 = 0xFF000000;
 const k_drw_grey_step: u32 = 0x010101;
@@ -319,8 +320,8 @@ test "drw run_dlist alignment + happy" {
 }
 
 fn buildClearFill(buf: [*]u32, cap: u32) !u32 {
-    var dl = std.mem.zeroes(c.ra8_drw_dlist_t);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_dlist_begin(&dl, buf, cap));
+    var dl = std.mem.zeroes(hal.drw.Dlist);
+    try std.testing.expectEqual(c.k_ra8_ok, hal.drw.ra8_drw_dlist_begin(&dl, buf, cap));
     const clear: c.ra8_drw_rect_t = .{
         .x = 0,
         .y = 0,
@@ -335,9 +336,9 @@ fn buildClearFill(buf: [*]u32, cap: u32) !u32 {
         .height_px = k_drw_dl_box_wh,
         .color_argb8888 = k_ra8_drw_test_rect_color,
     };
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_dlist_add_fill(&dl, &clear));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_dlist_add_fill(&dl, &box));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_dlist_end(&dl));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.drw.ra8_drw_dlist_add_fill(&dl, &clear));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.drw.ra8_drw_dlist_add_fill(&dl, &box));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.drw.ra8_drw_dlist_end(&dl));
     return dl.count;
 }
 
@@ -387,20 +388,20 @@ test "drw dlist begin/add rejects" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_init(&cfg));
 
     var buf: [k_drw_dl_cap]u32 = @splat(0);
-    var dl = std.mem.zeroes(c.ra8_drw_dlist_t);
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_drw_dlist_begin(null, &buf, k_drw_dl_cap));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_drw_dlist_begin(&dl, null, k_drw_dl_cap));
-    const dlist_begin_unaligned: *const fn ([*c]c.ra8_drw_dlist_t, [*c]align(1) u32, u32) callconv(.c) c.ra8_err_t =
-        @ptrCast(&c.ra8_drw_dlist_begin);
+    var dl = std.mem.zeroes(hal.drw.Dlist);
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.drw.ra8_drw_dlist_begin(null, &buf, k_drw_dl_cap));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.drw.ra8_drw_dlist_begin(&dl, null, k_drw_dl_cap));
+    const dlist_begin_unaligned: *const fn ([*c]hal.drw.Dlist, [*c]align(1) u32, u32) callconv(.c) c.ra8_err_t =
+        @ptrCast(&hal.drw.ra8_drw_dlist_begin);
     const unaligned: [*c]align(1) u32 = @ptrFromInt(k_ra8_drw_test_dlist_addr | 0x1);
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
         dlist_begin_unaligned(&dl, unaligned, k_drw_dl_cap),
     );
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_drw_dlist_begin(&dl, &buf, 0));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.drw.ra8_drw_dlist_begin(&dl, &buf, 0));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_dlist_begin(&dl, &buf, k_drw_dl_cap));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_drw_dlist_add_fill(&dl, null));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.drw.ra8_drw_dlist_begin(&dl, &buf, k_drw_dl_cap));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.drw.ra8_drw_dlist_add_fill(&dl, null));
     const zero: c.ra8_drw_rect_t = .{
         .x = 0,
         .y = 0,
@@ -408,7 +409,7 @@ test "drw dlist begin/add rejects" {
         .height_px = k_drw_dl_box_wh,
         .color_argb8888 = 0,
     };
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_drw_dlist_add_fill(&dl, &zero));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.drw.ra8_drw_dlist_add_fill(&dl, &zero));
     const big: c.ra8_drw_rect_t = .{
         .x = 0,
         .y = 0,
@@ -416,7 +417,7 @@ test "drw dlist begin/add rejects" {
         .height_px = k_drw_dl_box_wh,
         .color_argb8888 = 0,
     };
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_drw_dlist_add_fill(&dl, &big));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.drw.ra8_drw_dlist_add_fill(&dl, &big));
     const offs: c.ra8_drw_rect_t = .{
         .x = -1,
         .y = 0,
@@ -424,7 +425,7 @@ test "drw dlist begin/add rejects" {
         .height_px = k_drw_dl_box_wh,
         .color_argb8888 = 0,
     };
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_drw_dlist_add_fill(&dl, &offs));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.drw.ra8_drw_dlist_add_fill(&dl, &offs));
 }
 
 test "drw dlist overflow" {
@@ -433,8 +434,8 @@ test "drw dlist overflow" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_init(&cfg));
 
     var tiny: [k_drw_dl_tiny_cap]u32 = @splat(0);
-    var dl = std.mem.zeroes(c.ra8_drw_dlist_t);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_dlist_begin(&dl, &tiny, k_drw_dl_tiny_cap));
+    var dl = std.mem.zeroes(hal.drw.Dlist);
+    try std.testing.expectEqual(c.k_ra8_ok, hal.drw.ra8_drw_dlist_begin(&dl, &tiny, k_drw_dl_tiny_cap));
     const box: c.ra8_drw_rect_t = .{
         .x = k_drw_dl_box_xy,
         .y = k_drw_dl_box_xy,
@@ -442,16 +443,16 @@ test "drw dlist overflow" {
         .height_px = k_drw_dl_box_wh,
         .color_argb8888 = k_ra8_drw_test_rect_color,
     };
-    try std.testing.expectEqual(c.k_ra8_err_no_mem, c.ra8_drw_dlist_add_fill(&dl, &box));
+    try std.testing.expectEqual(c.k_ra8_err_no_mem, hal.drw.ra8_drw_dlist_add_fill(&dl, &box));
     try std.testing.expect(dl.overflow);
     try std.testing.expectEqual(@as(u32, 0), dl.count);
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_drw_dlist_end(&dl));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.drw.ra8_drw_dlist_end(&dl));
 
     var exact: [k_drw_dl_fill_cap]u32 = @splat(0);
-    var dl2 = std.mem.zeroes(c.ra8_drw_dlist_t);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_dlist_begin(&dl2, &exact, k_drw_dl_fill_cap));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_dlist_add_fill(&dl2, &box));
-    try std.testing.expectEqual(c.k_ra8_err_no_mem, c.ra8_drw_dlist_end(&dl2));
+    var dl2 = std.mem.zeroes(hal.drw.Dlist);
+    try std.testing.expectEqual(c.k_ra8_ok, hal.drw.ra8_drw_dlist_begin(&dl2, &exact, k_drw_dl_fill_cap));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.drw.ra8_drw_dlist_add_fill(&dl2, &box));
+    try std.testing.expectEqual(c.k_ra8_err_no_mem, hal.drw.ra8_drw_dlist_end(&dl2));
     try std.testing.expect(dl2.overflow);
 }
 
@@ -463,45 +464,45 @@ test "drw MC/DC: dlist_run OR" {
     var buf: [k_drw_dl_cap]u32 = @splat(0);
     buf[0] = k_drw_dl_term;
 
-    var v1: c.ra8_drw_dlist_t = .{
+    var v1: hal.drw.Dlist = .{
         .buf = &buf,
         .cap_words = k_drw_dl_cap,
         .count = 1,
         .overflow = false,
         .terminated = true,
     };
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_drw_dlist_run(&v1));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.drw.ra8_drw_dlist_run(&v1));
     const expected_dliststart: u32 = @truncate(@intFromPtr(&buf));
     try std.testing.expectEqual(expected_dliststart, reg32(soc.drw.k_ra8_drw_off_dliststart).*);
 
-    var v2: c.ra8_drw_dlist_t = .{
+    var v2: hal.drw.Dlist = .{
         .buf = &buf,
         .cap_words = k_drw_dl_cap,
         .count = 1,
         .overflow = true,
         .terminated = true,
     };
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_drw_dlist_run(&v2));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.drw.ra8_drw_dlist_run(&v2));
 
-    var v3: c.ra8_drw_dlist_t = .{
+    var v3: hal.drw.Dlist = .{
         .buf = &buf,
         .cap_words = k_drw_dl_cap,
         .count = 1,
         .overflow = false,
         .terminated = false,
     };
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_drw_dlist_run(&v3));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.drw.ra8_drw_dlist_run(&v3));
 
-    var v4: c.ra8_drw_dlist_t = .{
+    var v4: hal.drw.Dlist = .{
         .buf = &buf,
         .cap_words = k_drw_dl_cap,
         .count = 0,
         .overflow = false,
         .terminated = true,
     };
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_drw_dlist_run(&v4));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.drw.ra8_drw_dlist_run(&v4));
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_drw_dlist_run(null));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.drw.ra8_drw_dlist_run(null));
 }
 
 test "drw perf arm/read/reset" {
@@ -558,15 +559,15 @@ test "drw MC/DC: cache_flush + perf_arm 2-cond decisions" {
 }
 
 test "drw MC/DC: rect_below_min OR" {
-    try std.testing.expect(!c.priv_ra8_drw_internal_rect_below_min(1, 10, 10));
-    try std.testing.expect(c.priv_ra8_drw_internal_rect_below_min(1, 0, 10));
-    try std.testing.expect(c.priv_ra8_drw_internal_rect_below_min(1, 10, 0));
+    try std.testing.expect(!hal.drw.priv_ra8_drw_internal_rect_below_min(1, 10, 10));
+    try std.testing.expect(hal.drw.priv_ra8_drw_internal_rect_below_min(1, 0, 10));
+    try std.testing.expect(hal.drw.priv_ra8_drw_internal_rect_below_min(1, 10, 0));
 }
 
 test "drw MC/DC: rect_above_max OR" {
-    try std.testing.expect(!c.priv_ra8_drw_internal_rect_above_max(1024, 1024, 10, 10));
-    try std.testing.expect(c.priv_ra8_drw_internal_rect_above_max(1024, 1024, 2000, 10));
-    try std.testing.expect(c.priv_ra8_drw_internal_rect_above_max(1024, 1024, 10, 2000));
+    try std.testing.expect(!hal.drw.priv_ra8_drw_internal_rect_above_max(1024, 1024, 10, 10));
+    try std.testing.expect(hal.drw.priv_ra8_drw_internal_rect_above_max(1024, 1024, 2000, 10));
+    try std.testing.expect(hal.drw.priv_ra8_drw_internal_rect_above_max(1024, 1024, 10, 2000));
 }
 
 test "drw MC/DC: rect_off_surface OR" {
@@ -586,7 +587,7 @@ test "drw MC/DC: rect_off_surface OR" {
     var neg_y = on;
     neg_y.y = -1;
 
-    try std.testing.expect(!c.priv_ra8_drw_internal_rect_off_surface(&on));
-    try std.testing.expect(c.priv_ra8_drw_internal_rect_off_surface(&neg_x));
-    try std.testing.expect(c.priv_ra8_drw_internal_rect_off_surface(&neg_y));
+    try std.testing.expect(!hal.drw.priv_ra8_drw_internal_rect_off_surface(&on));
+    try std.testing.expect(hal.drw.priv_ra8_drw_internal_rect_off_surface(&neg_x));
+    try std.testing.expect(hal.drw.priv_ra8_drw_internal_rect_off_surface(&neg_y));
 }

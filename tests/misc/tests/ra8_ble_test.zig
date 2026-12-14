@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const hal = @import("ra8_hal");
 
 const k_test_byte_pkt_cmd: u8 = 0x01;
 const k_test_byte_pkt_acl: u8 = 0x02;
@@ -58,8 +59,8 @@ fn prepOpen() !void {
     _ = c.ra8_ble_unbind_transport();
     const cfg: c.ra8_ble_config_t = .{ .use_external_osc = 0, .deep_sleep_enable = 0 };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ble_open(&cfg));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ble_test_bind_loopback());
-    c.ra8_ble_test_reset_capture();
+    try std.testing.expectEqual(c.k_ra8_ok, hal.ble.ra8_ble_test_bind_loopback());
+    hal.ble.ra8_ble_test_reset_capture();
 }
 
 const BleTestExt = struct {
@@ -99,7 +100,7 @@ test "ble unbound refuses implicit loopback" {
     _ = c.ra8_ble_unbind_transport();
     const cfg: c.ra8_ble_config_t = .{ .use_external_osc = 0, .deep_sleep_enable = 0 };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ble_open(&cfg));
-    c.ra8_ble_test_reset_capture();
+    hal.ble.ra8_ble_test_reset_capture();
 
     const param = [_]u8{0x01};
     const acl_body = [_]u8{ 0xAA, 0xBB };
@@ -124,7 +125,7 @@ test "ble unbound refuses implicit loopback" {
     );
 
     var cap_len: u16 = 99;
-    _ = c.ra8_ble_test_tx_capture(&cap_len);
+    _ = hal.ble.ra8_ble_test_tx_capture(&cap_len);
     try std.testing.expectEqual(@as(u16, 0), cap_len);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ble_close());
 }
@@ -191,7 +192,7 @@ test "ble hci_send_command framing" {
         c.ra8_ble_hci_send_command(k_test_op_le_set_adv_enable, &params, params.len),
     );
     var cap_len: u16 = 0;
-    const cap = c.ra8_ble_test_tx_capture(&cap_len);
+    const cap = hal.ble.ra8_ble_test_tx_capture(&cap_len);
     try std.testing.expectEqual(@as(u16, 7), cap_len);
     try std.testing.expectEqual(k_test_byte_pkt_cmd, cap[0]);
     try std.testing.expectEqual(@as(u8, 0x0A), cap[1]);
@@ -219,7 +220,7 @@ test "ble hci_send_acl_data framing" {
         c.ra8_ble_hci_send_acl_data(k_test_acl_handle, &payload, payload.len),
     );
     var cap_len: u16 = 0;
-    const cap = c.ra8_ble_test_tx_capture(&cap_len);
+    const cap = hal.ble.ra8_ble_test_tx_capture(&cap_len);
     try std.testing.expectEqual(@as(u16, 9), cap_len);
     try std.testing.expectEqual(k_test_byte_pkt_acl, cap[0]);
     try std.testing.expectEqual(@as(u8, 0x42), cap[1]);
@@ -240,7 +241,7 @@ test "ble event dispatch synthesises LE_Connection_Complete" {
         k_test_byte_evt_subev_cc,
         0x77,
     };
-    c.ra8_ble_test_inject_rx(&inj, inj.len);
+    hal.ble.ra8_ble_test_inject_rx(&inj, inj.len);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ble_dispatch());
     try std.testing.expectEqual(@as(i32, 1), s_evt_count);
     try std.testing.expectEqual(k_test_byte_evt_le_meta, s_evt_last_code);
@@ -254,7 +255,7 @@ test "ble acl dispatch" {
     s_acl_count = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ble_attach_acl_handler(stubAclCb, null));
     const inj = [_]u8{ k_test_byte_pkt_acl, 0x42, 0x00, 0x02, 0x00, 0xA5, 0x5A };
-    c.ra8_ble_test_inject_rx(&inj, inj.len);
+    hal.ble.ra8_ble_test_inject_rx(&inj, inj.len);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ble_dispatch());
     try std.testing.expectEqual(@as(i32, 1), s_acl_count);
     try std.testing.expectEqual(@as(u16, 0x0042), s_acl_last_handle);
@@ -274,7 +275,7 @@ test "ble set_random_address" {
     };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ble_set_random_address(&addr));
     var cap_len: u16 = 0;
-    const cap = c.ra8_ble_test_tx_capture(&cap_len);
+    const cap = hal.ble.ra8_ble_test_tx_capture(&cap_len);
     try std.testing.expectEqual(@as(u16, 10), cap_len);
     try std.testing.expectEqual(@as(u8, 0x05), cap[1]);
     try std.testing.expectEqual(@as(u8, 0x20), cap[2]);
@@ -289,7 +290,7 @@ test "ble set_advertising_data" {
     const data = [_]u8{ 0x02, 0x01, 0x06, 0x00, 0x00 };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ble_set_advertising_data(&data, data.len));
     var cap_len: u16 = 0;
-    const cap = c.ra8_ble_test_tx_capture(&cap_len);
+    const cap = hal.ble.ra8_ble_test_tx_capture(&cap_len);
     try std.testing.expectEqual(@as(u16, 36), cap_len);
     try std.testing.expectEqual(@as(u8, 0x08), cap[1]);
     try std.testing.expectEqual(@as(u8, 0x20), cap[2]);
@@ -308,7 +309,7 @@ test "ble set_advertising_enable" {
     try prepOpen();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ble_set_advertising_enable(1));
     var cap_len: u16 = 0;
-    const cap = c.ra8_ble_test_tx_capture(&cap_len);
+    const cap = hal.ble.ra8_ble_test_tx_capture(&cap_len);
     try std.testing.expectEqual(@as(u16, 5), cap_len);
     try std.testing.expectEqual(@as(u8, 0x0A), cap[1]);
     try std.testing.expectEqual(@as(u8, 0x20), cap[2]);
@@ -320,7 +321,7 @@ test "ble scan_start emits two HCI commands" {
     try prepOpen();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ble_scan_start(1, k_test_scan_interval, k_test_scan_window));
     var cap_len: u16 = 0;
-    const cap = c.ra8_ble_test_tx_capture(&cap_len);
+    const cap = hal.ble.ra8_ble_test_tx_capture(&cap_len);
     try std.testing.expectEqual(@as(u16, 17), cap_len);
     try std.testing.expectEqual(@as(u8, 0x0B), cap[1]);
     try std.testing.expectEqual(@as(u8, 0x20), cap[2]);
@@ -387,9 +388,9 @@ test "ble MC/DC: send_acl_data + inject_rx arg pairs" {
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_ble_hci_send_acl_data(k_test_acl_handle, null, 4));
 
     const inj = [_]u8{ 0xAA, 0xBB };
-    c.ra8_ble_test_inject_rx(&inj, inj.len);
-    c.ra8_ble_test_inject_rx(null, 4);
-    c.ra8_ble_test_inject_rx(&inj, 0);
+    hal.ble.ra8_ble_test_inject_rx(&inj, inj.len);
+    hal.ble.ra8_ble_test_inject_rx(null, 4);
+    hal.ble.ra8_ble_test_inject_rx(&inj, 0);
 }
 
 test "ble external transport bind, rx_push and unbind" {
@@ -427,7 +428,7 @@ test "ble external transport bind, rx_push and unbind" {
     try std.testing.expectEqual(k_test_byte_pkt_acl, ext.last_tx[0]);
 
     var loop_tx_len: u16 = 99;
-    _ = c.ra8_ble_test_tx_capture(&loop_tx_len);
+    _ = hal.ble.ra8_ble_test_tx_capture(&loop_tx_len);
     try std.testing.expectEqual(@as(u16, 0), loop_tx_len);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ble_dispatch());
@@ -463,15 +464,15 @@ test "ble external transport bind, rx_push and unbind" {
         c.k_ra8_err_not_initialized,
         c.ra8_ble_rx_push(&closed_evt, closed_evt.len),
     );
-    _ = c.ra8_ble_test_tx_capture(&loop_tx_len);
+    _ = hal.ble.ra8_ble_test_tx_capture(&loop_tx_len);
     try std.testing.expectEqual(@as(u16, 0), loop_tx_len);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ble_test_bind_loopback());
+    try std.testing.expectEqual(c.k_ra8_ok, hal.ble.ra8_ble_test_bind_loopback());
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.ra8_ble_hci_send_command(k_test_op_le_set_adv_enable, &param, 1),
     );
-    _ = c.ra8_ble_test_tx_capture(&loop_tx_len);
+    _ = hal.ble.ra8_ble_test_tx_capture(&loop_tx_len);
     try std.testing.expectEqual(@as(u16, 5), loop_tx_len);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ble_close());
 }

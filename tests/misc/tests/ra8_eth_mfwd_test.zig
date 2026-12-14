@@ -6,6 +6,7 @@
 const std = @import("std");
 const c = @import("c");
 const soc = @import("soc_ra8");
+const hal = @import("ra8_hal");
 
 const k_mfwd_probe_sts_a: u32 = 0xABCD;
 const k_mfwd_probe_sts_b: u32 = 0xDEAD;
@@ -29,54 +30,54 @@ fn prep() void {
 
 test "mfwd init" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_mfwd_init());
+    try std.testing.expectEqual(c.k_ra8_ok, hal.eth.mfwd.ra8_eth_mfwd_init());
 }
 
 test "mfwd deinit" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_mfwd_init());
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_mfwd_deinit());
+    try std.testing.expectEqual(c.k_ra8_ok, hal.eth.mfwd.ra8_eth_mfwd_init());
+    try std.testing.expectEqual(c.k_ra8_ok, hal.eth.mfwd.ra8_eth_mfwd_deinit());
 }
 
 test "mfwd status read + clear" {
     prep();
     soc.ether.ra8_mfwd().*.MFWD_STS = k_mfwd_probe_sts_wide;
     var mask: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_mfwd_get_status(&mask));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.eth.mfwd.ra8_eth_mfwd_get_status(&mask));
     try std.testing.expectEqual(@as(u32, 0xFEEDFACE), mask);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_mfwd_clear_status(0x0F0F0F0F));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_eth_mfwd_get_status(null));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.eth.mfwd.ra8_eth_mfwd_clear_status(0x0F0F0F0F));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, hal.eth.mfwd.ra8_eth_mfwd_get_status(null));
 }
 
 test "mfwd attach + dispatch" {
     prep();
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_eth_mfwd_attach_handler(stubMfwdCb, @ptrFromInt(0xA0)),
+        hal.eth.mfwd.ra8_eth_mfwd_attach_handler(stubMfwdCb, @ptrFromInt(0xA0)),
     );
     soc.ether.ra8_mfwd().*.MFWD_STS = k_mfwd_probe_sts_a;
-    c.ra8_eth_mfwd_dispatch();
+    hal.eth.mfwd.ra8_eth_mfwd_dispatch();
     try std.testing.expectEqual(@as(u32, 1), s_mfwd_cb_count);
     try std.testing.expectEqual(@as(u32, 0xABCD), s_mfwd_cb_last_mask);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_mfwd_attach_handler(null, null));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.eth.mfwd.ra8_eth_mfwd_attach_handler(null, null));
     soc.ether.ra8_mfwd().*.MFWD_STS = k_mfwd_probe_sts_b;
-    c.ra8_eth_mfwd_dispatch();
+    hal.eth.mfwd.ra8_eth_mfwd_dispatch();
     try std.testing.expectEqual(@as(u32, 1), s_mfwd_cb_count);
 }
 
 test "mfwd power transition" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_mfwd_init());
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_mfwd_enter_stop());
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_mfwd_exit_stop());
+    try std.testing.expectEqual(c.k_ra8_ok, hal.eth.mfwd.ra8_eth_mfwd_init());
+    try std.testing.expectEqual(c.k_ra8_ok, hal.eth.mfwd.ra8_eth_mfwd_enter_stop());
+    try std.testing.expectEqual(c.k_ra8_ok, hal.eth.mfwd.ra8_eth_mfwd_exit_stop());
 }
 
 test "mfwd route_queue MC/DC bounds" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_mfwd_init());
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_mfwd_route_queue(0, 0));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_eth_mfwd_route_queue(2, 0));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_eth_mfwd_route_queue(0, 32));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_mfwd_route_queue(1, 31));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.eth.mfwd.ra8_eth_mfwd_init());
+    try std.testing.expectEqual(c.k_ra8_ok, hal.eth.mfwd.ra8_eth_mfwd_route_queue(0, 0));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.eth.mfwd.ra8_eth_mfwd_route_queue(2, 0));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, hal.eth.mfwd.ra8_eth_mfwd_route_queue(0, 32));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.eth.mfwd.ra8_eth_mfwd_route_queue(1, 31));
 }

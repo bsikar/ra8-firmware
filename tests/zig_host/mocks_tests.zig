@@ -60,7 +60,6 @@ const specs_part1 = [_]MockTestSpec{
         \\#include <stddef.h>
         \\#include <stdint.h>
         \\#include <stdbool.h>
-        \\#include "ra8_agt.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
         \\
@@ -126,7 +125,6 @@ const specs_part1 = [_]MockTestSpec{
         \\#include <stddef.h>
         \\#include <stdint.h>
         \\#include <stdbool.h>
-        \\#include "ra8_cache.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
         \\
@@ -310,7 +308,7 @@ const specs_part1 = [_]MockTestSpec{
         \\#include <stddef.h>
         \\#include <stdint.h>
         \\#include <stdbool.h>
-        \\#include "ra8_doc.h"
+        \\#include "ra8_doc_regs.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
         \\
@@ -381,7 +379,6 @@ const specs_part1 = [_]MockTestSpec{
         \\#include <stddef.h>
         \\#include <stdint.h>
         \\#include <stdbool.h>
-        \\#include "ra8_elc.h"
         \\#include "ra8_elc_regs.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
@@ -409,7 +406,6 @@ const specs_part1 = [_]MockTestSpec{
         \\#include "ra8_cgc.h"
         \\#include "ra8_err.h"
         \\#include "ra8_eth.h"
-        \\#include "ra8_eth_coma.h"
         \\#include "ra8_ether_regs.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_fake_mmio.h"
@@ -426,7 +422,7 @@ const specs_part1 = [_]MockTestSpec{
         \\#include <stdint.h>
         \\#include <stdbool.h>
         \\#include "ra8_err.h"
-        \\#include "ra8_etha.h"
+        \\#include "ra8_etha_regs.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_mstp.h"
         \\

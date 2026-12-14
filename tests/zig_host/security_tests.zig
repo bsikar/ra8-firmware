@@ -54,7 +54,6 @@ const standard_specs = [_]SecurityTestSpec{
         \\#include <stddef.h>
         \\#include <stdint.h>
         \\#include <stdbool.h>
-        \\#include "ra8_dlm.h"
         \\#include "ra8_dlm_regs.h"
         \\#include "ra8_err.h"
         \\

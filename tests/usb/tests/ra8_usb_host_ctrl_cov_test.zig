@@ -7,6 +7,7 @@
 const std = @import("std");
 const c = @import("c");
 const soc = @import("soc_ra8");
+const hal = @import("ra8_hal");
 
 const k_t_out_b4: u8 = 5;
 const k_t_out_b6: u8 = 7;
@@ -21,8 +22,8 @@ const k_thc_speed_bogus: u16 = 9;
 const k_thc_sack_bit: u16 = @as(u16, 1) << @intCast(soc.usb.k_ra8_int1_bit_sack);
 const k_thc_sign_bit: u16 = @as(u16, 1) << @intCast(soc.usb.k_ra8_int1_bit_sign);
 const k_thc_sureq_bit: u16 = @as(u16, 1) << @intCast(soc.usb.k_ra8_dcpctr_bit_sureq);
-const k_thc_dcp_bit: u16 = c.k_ra8_usb_dcp_pipe0_bit;
-const k_thc_dir_in: u8 = c.k_ra8_usb_setup_dir_in;
+const k_thc_dcp_bit: u16 = hal.usb.dcp_pipe0_bit;
+const k_thc_dir_in: u8 = hal.usb.setup_dir_in;
 const k_thc_dir_out: u8 = 0;
 const k_thc_mps_dcp: u16 = 64;
 const k_thc_mps_multi: u16 = 4;

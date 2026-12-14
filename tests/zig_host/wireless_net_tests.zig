@@ -322,7 +322,6 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_rmac_phy.h"
-        \\#include "ra8_rmac_phy_internal.h"
         \\
         ,
     },
@@ -435,7 +434,6 @@ const specs = [_]SuiteSpec{
         \\#include <stdint.h>
         \\#include "ra8_err.h"
         \\#include "ra8_ble.h"
-        \\#include "ra8_ble_internal.h"
         \\#include "ble_hci_c6link.h"
         \\#include "ra8_c6link.h"
         \\#include "ra8_fake_mmap.h"
@@ -481,7 +479,6 @@ const specs = [_]SuiteSpec{
         \\#include <stdint.h>
         \\#include "ra8_err.h"
         \\#include "ra8_ble.h"
-        \\#include "ra8_ble_internal.h"
         \\#include "ble_hci_c6link.h"
         \\#include "ble_hci_ra8_ble.h"
         \\#include "nimble/nimble_npl.h"

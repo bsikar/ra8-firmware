@@ -41,7 +41,6 @@ const specs_a = [_]MiscSpec{
         .root_source = "misc/tests/ra8_epaper_test.zig",
         .headers =
         \\#include <stdint.h>
-        \\#include "ra8_epaper.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_fake_mmio.h"
@@ -59,7 +58,6 @@ const specs_a = [_]MiscSpec{
         \\#include <stddef.h>
         \\#include <stdint.h>
         \\#include <string.h>
-        \\#include "ra8_epaper.h"
         \\#include "ra8_err.h"
         \\#include "ra8_spi_bus_ops.h"
         \\
@@ -70,7 +68,6 @@ const specs_a = [_]MiscSpec{
         .root_source = "misc/tests/ra8_epaper_waits_test.zig",
         .headers =
         \\#include <stdint.h>
-        \\#include "ra8_epaper.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_fake_mmio.h"
@@ -284,7 +281,6 @@ const specs_a = [_]MiscSpec{
         .root_source = "misc/tests/ra8_eth_coma_test.zig",
         .headers =
         \\#include "ra8_err.h"
-        \\#include "ra8_eth_coma.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_fake_mmio.h"
         \\#include "ra8_mstp.h"
@@ -298,7 +294,6 @@ const specs_a = [_]MiscSpec{
         \\#include <stdint.h>
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_eth_gptp.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_fake_mmio.h"
         \\#include "ra8_mstp.h"
@@ -310,8 +305,6 @@ const specs_a = [_]MiscSpec{
         .root_source = "misc/tests/ra8_eth_gwca_test.zig",
         .headers =
         \\#include "ra8_err.h"
-        \\#include "ra8_eth_gwca.h"
-        \\#include "ra8_eth_gwca_internal.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_fake_mmio.h"
         \\#include "ra8_mstp.h"
@@ -323,8 +316,6 @@ const specs_a = [_]MiscSpec{
         .root_source = "misc/tests/ra8_eth_gwca_default_cov_test.zig",
         .headers =
         \\#include "ra8_err.h"
-        \\#include "ra8_eth_gwca.h"
-        \\#include "ra8_eth_gwca_internal.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_mstp.h"
         \\
@@ -336,8 +327,6 @@ const specs_a = [_]MiscSpec{
         .headers =
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_eth_gwca.h"
-        \\#include "ra8_eth_gwca_internal.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_mstp.h"
         \\
@@ -348,7 +337,6 @@ const specs_a = [_]MiscSpec{
         .root_source = "misc/tests/ra8_eth_mfwd_test.zig",
         .headers =
         \\#include "ra8_err.h"
-        \\#include "ra8_eth_mfwd.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_mstp.h"
         \\
@@ -359,7 +347,6 @@ const specs_a = [_]MiscSpec{
         .root_source = "misc/tests/ra8_etha_test.zig",
         .headers =
         \\#include "ra8_err.h"
-        \\#include "ra8_etha.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_mstp.h"
         \\#include "ra8_rmac.h"
@@ -373,7 +360,6 @@ const specs_a = [_]MiscSpec{
         \\#include <string.h>
         \\#include "eth_frame_fixture.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_etha.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_mstp.h"
         \\
@@ -385,7 +371,7 @@ const specs_a = [_]MiscSpec{
         .headers =
         \\#include <stdint.h>
         \\#include "ra8_err.h"
-        \\#include "ra8_etha.h"
+        \\#include "ra8_etha_regs.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_mstp.h"
         \\
@@ -396,7 +382,6 @@ const specs_a = [_]MiscSpec{
         .root_source = "misc/tests/ra8_etha_rmac_edge_cases_test.zig",
         .headers =
         \\#include "ra8_err.h"
-        \\#include "ra8_etha.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_mstp.h"
         \\#include "ra8_rmac.h"
@@ -408,7 +393,6 @@ const specs_a = [_]MiscSpec{
         .root_source = "misc/tests/ra8_etha_stats_cov_test.zig",
         .headers =
         \\#include "ra8_err.h"
-        \\#include "ra8_etha.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_fake_mmio.h"
         \\#include "ra8_mstp.h"
@@ -421,7 +405,6 @@ const specs_a = [_]MiscSpec{
         .root_source = "misc/tests/ra8_etha_tas_test.zig",
         .headers =
         \\#include "ra8_err.h"
-        \\#include "ra8_etha.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_fake_mmio.h"
         \\#include "ra8_mstp.h"

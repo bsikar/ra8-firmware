@@ -7,6 +7,7 @@ const std = @import("std");
 const c = @import("c");
 const ra8_core = @import("ra8_core");
 const ra8_io = @import("ra8_io");
+const hal = @import("ra8_hal");
 
 const k_fb_alignment_bytes: usize = 64;
 const k_pal_width_over_max: u16 = 4097;
@@ -22,7 +23,7 @@ const k_eink_vcom_loopback: u16 = 0xFFFF;
 var s_test_fb: [k_test_fb_pixels]u16 align(k_fb_alignment_bytes) = @splat(0);
 var s_eink_bus: c.ra8_io_spi_bus_t = .{};
 
-var s_eink_panel_cfg = c.ra8_epaper_cfg_t{
+var s_eink_panel_cfg = hal.epaper.Cfg{
     .bus = .{},
     .waveform = .{ .init = 0, .du = 1, .gc16 = 2, .a2 = 4 },
     .reset_pin = 0,
@@ -31,7 +32,7 @@ var s_eink_panel_cfg = c.ra8_epaper_cfg_t{
     .panel_height = k_test_fb_height,
 };
 
-var s_eink_panel_cfg_bad = c.ra8_epaper_cfg_t{
+var s_eink_panel_cfg_bad = hal.epaper.Cfg{
     .bus = .{},
     .waveform = .{ .init = 0, .du = 1, .gc16 = 2, .a2 = 4 },
     .reset_pin = 0,
@@ -55,8 +56,8 @@ fn harnessResetWorld() !void {
     };
     try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_spi_init(0, &spi_cfg));
     try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), ra8_io.spi_bus_spi_b.ra8_io_spi_bus_bind_spi_b(@ptrCast(&s_eink_bus), 0));
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_io_spi_bus_as_ops(&s_eink_bus, &s_eink_panel_cfg.bus));
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_io_spi_bus_as_ops(&s_eink_bus, &s_eink_panel_cfg_bad.bus));
+    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_io_spi_bus_as_ops(&s_eink_bus, @ptrCast(&s_eink_panel_cfg.bus)));
+    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_io_spi_bus_as_ops(&s_eink_bus, @ptrCast(&s_eink_panel_cfg_bad.bus)));
 }
 
 fn makeLcdCfg() c.display_cfg_t {
@@ -351,7 +352,7 @@ test "e-ink: get_fb + clear + flush succeed" {
     try std.testing.expectEqual(@as(u16, 0x8410), s_test_fb[k_test_fb_pixels - 1]);
 
     try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_validation_failed), c.display_flush(d, c.display_full_rect(d), c.k_display_refresh_quality));
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_epaper_set_vcom(k_eink_vcom_loopback));
+    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), hal.epaper.ra8_epaper_set_vcom(k_eink_vcom_loopback));
 
     try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.display_flush(d, c.display_full_rect(d), c.k_display_refresh_quality));
     const part = c.display_rect_t{ .x = 0, .y = 0, .w = 8, .h = 8 };
@@ -375,7 +376,7 @@ test "e-ink: refresh policy sequence drives the fake backend" {
     var d: ?*c.display_handle_t = null;
     const cfg = makeEinkCfg();
     try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.display_init(&cfg, &d));
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_epaper_set_vcom(k_eink_vcom_loopback));
+    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), hal.epaper.ra8_epaper_set_vcom(k_eink_vcom_loopback));
 
     var p: c.display_policy_t = .{};
     try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.display_policy_init(&p, c.k_display_policy_fast_clean, 4));
