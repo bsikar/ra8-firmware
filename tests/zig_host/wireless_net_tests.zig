@@ -167,7 +167,6 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_gpt.h"
         \\#include "ra8_mstp.h"
         \\#include "ra8_nsc_io.h"
-        \\#include "ra8_pin_validator.h"
         \\
         ,
     },

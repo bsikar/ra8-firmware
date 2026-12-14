@@ -85,6 +85,17 @@ pub fn build(b: *std.Build) void {
     build_options.addOption([]const u8, "abi_prefix", abi_prefix);
 
     const test_step = b.step("test", "Run Zig ra8_core tests");
+    const zig_api_mod = b.createModule(.{
+        .root_source_file = b.path("src/zig_api.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    const freestanding_api_mod = b.addModule("ra8_freestanding", .{
+        .root_source_file = b.path("src/freestanding_api.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    freestanding_api_mod.addOptions("build_options", build_options);
 
     // ---- the freestanding archive -------------------------------------
     var freestanding_modules = std.StringHashMap(*std.Build.Module).init(b.allocator);
@@ -382,6 +393,7 @@ pub fn build(b: *std.Build) void {
     exported_core.addImport("err", exported_err);
     exported_core.addImport("decomp", exported_decomp);
     exported_core.addImport("secure", exported_secure);
+    exported_core.addImport("zig_api", zig_api_mod);
 
     // The startup zero-fill for `.sdram_data`. One internal unit: the
     // half-open span rule and the byte fill, plus the target/host split over
@@ -399,6 +411,9 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     boot_region_abi.addImport("boot_region", boot_region);
+
+    zig_api_mod.addImport("fault_crashlog", fault_crashlog);
+    zig_api_mod.addImport("fault_record", fault_record);
 
     const crashlog_abi = b.createModule(.{
         .root_source_file = b.path("src/crashlog_abi.zig"),

@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const ra8_core = @import("ra8_core");
 
 const k_bt_oscsf_all_ready: u8 = 0xFF;
 const k_bt_points_over_cap: u8 = @as(u8, c.k_ra8_touch_max_points) + 1;
@@ -14,7 +15,7 @@ fn resetState() void {
     _ = c.ra8_touch_close();
     c.ra8_fake_mmap_reset();
     c.ra8_fake_mmio_reset();
-    c.ra8_pin_validator_reset();
+    ra8_core.pin_validator.reset();
 }
 
 fn publishClocks() !void {

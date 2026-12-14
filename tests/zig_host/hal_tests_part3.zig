@@ -64,7 +64,7 @@ const specs = [_]SuiteSpec{
         \\#include <stdint.h>
         \\#include "ra8_attributes.h"
         \\#include "ra8_error_handler.h"
-        \\#include "ra8_sbrk_trap.h"
+        \\#include <stdbool.h>
         \\
         ,
     },

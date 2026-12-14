@@ -426,7 +426,6 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_mstp.h"
-        \\#include "ra8_pin_validator.h"
         \\#include "ra8_usb.h"
         \\#include "ra8_usb_host.h"
         \\#include "ra8_usb_pal.h"

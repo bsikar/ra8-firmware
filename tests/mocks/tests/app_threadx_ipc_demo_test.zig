@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const ra8_core = @import("ra8_core");
 
 const k_ipc_ch_unset: u8 = 0xFF;
 const k_test_ipc_pair_zero: u8 = 0;
@@ -14,7 +15,7 @@ const k_test_ipc_bad_pair: u8 = 99;
 
 fn resetWorld() void {
     c.ra8_fake_mmap_reset();
-    c.ra8_pin_validator_reset();
+    ra8_core.pin_validator.reset();
 }
 
 // MC/DC: Compound decision `send_resolve != ok || recv_resolve != ok` (both ok vector).

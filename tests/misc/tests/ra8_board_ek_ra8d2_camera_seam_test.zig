@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const ra8_core = @import("ra8_core");
 
 const k_seam_pclkb_hz: u32 = 50000000;
 const k_seam_reg_hi: u8 = 0x30;
@@ -34,7 +35,7 @@ fn seamTraceHook() callconv(.c) void {
 fn seamPrep() void {
     c.ra8_fake_mmap_reset();
     c.ra8_fake_mmio_reset();
-    c.ra8_pin_validator_reset();
+    ra8_core.pin_validator.reset();
     _ = c.ra8_mstp_init();
     s_seam_trace_len = 0;
 }

@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const ra8_core = @import("ra8_core");
 
 const k_test_i3c_app_bus_hz: u32 = 100_000;
 const k_test_i3c_app_pclka_hz: u32 = 125_000_000;
@@ -18,7 +19,7 @@ const k_test_i3c_app_pin_sda: c.ra8_port_pin_t = (@as(u16, c.k_ra8_port_4) << 8)
 
 fn resetWorld() void {
     c.ra8_fake_mmap_reset();
-    c.ra8_pin_validator_reset();
+    ra8_core.pin_validator.reset();
 }
 
 fn makeCfg() c.ra8_i3c_cfg_t {

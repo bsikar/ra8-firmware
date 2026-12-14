@@ -20,3 +20,10 @@ pub const abi = struct {
     pub extern fn ra8_board_clocks_init(out_rates: ?*anyopaque) callconv(.c) u32;
     pub extern fn ra8_board_led_init(led: u8) callconv(.c) u32;
 };
+
+const zig_api = @import("zig_api.zig");
+pub const backdrop = zig_api.backdrop;
+pub const pdm = zig_api.pdm;
+pub const console_stream = zig_api.console_stream;
+pub const gpt_profile = zig_api.gpt_profile;
+pub const internal = zig_api.internal;

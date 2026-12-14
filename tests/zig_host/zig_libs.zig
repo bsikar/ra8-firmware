@@ -125,6 +125,9 @@ pub const ZigArchives = struct {
     ra8_nimble_c6link: *std.Build.Step.Compile,
     c6link_soup: *std.Build.Step.Compile,
     ra8_reflow_v2: *std.Build.Step.Compile,
+    ra8_core_mod: *std.Build.Module,
+    ra8_freestanding_prefixed_mod: *std.Build.Module,
+    ra8_board_ek_ra8d2_mod: *std.Build.Module,
 
     /// Build the full set of migrated Zig archives and the `ra8_c6link` protobuf soup.
     pub fn init(
@@ -201,6 +204,9 @@ pub const ZigArchives = struct {
             .ra8_nimble_c6link = deps.get("ra8_nimble_c6link").?.artifact("ra8_nimble_c6link"),
             .c6link_soup = c6link_soup,
             .ra8_reflow_v2 = deps.get("reflow").?.artifact("ra8_reflow_v2"),
+            .ra8_core_mod = deps.get("ra8_core").?.module("ra8_core"),
+            .ra8_freestanding_prefixed_mod = core_prefixed_dep.module("ra8_freestanding"),
+            .ra8_board_ek_ra8d2_mod = deps.get("ra8_board_ek_ra8d2").?.module("ra8_board_ek_ra8d2"),
         };
     }
 

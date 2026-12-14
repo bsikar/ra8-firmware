@@ -6,6 +6,7 @@
 const std = @import("std");
 const c = @import("c");
 const np = @import("network_provision");
+const ra8_core = @import("ra8_core");
 const console = @import("console_abi.zig");
 
 var s_cpuclk_hz: u32 = 0;
@@ -136,7 +137,7 @@ fn associate(mac: *c.ra8_c6link_mac_t, credentials: *const np.Credentials) bool 
     var station: c.ra8_c6link_sta_cfg_t = std.mem.zeroes(c.ra8_c6link_sta_cfg_t);
     err = c.ra8_c6link_sta_cfg_set(&station, &credentials.ssid, &credentials.psk);
     if (err != c.k_ra8_ok) {
-        c.ra8_secure_memzero(&station, @sizeOf(@TypeOf(station)));
+        ra8_core.secure.memzero(&station, @sizeOf(@TypeOf(station)));
         reportFault("sta_cfg_set", err);
         return false;
     }
@@ -144,7 +145,7 @@ fn associate(mac: *c.ra8_c6link_mac_t, credentials: *const np.Credentials) bool 
     @atomicStore(u8, &s_disconnected, 0, .monotonic);
     @atomicStore(u16, &s_disconnect_reason, 0, .monotonic);
     err = c.ra8_c6link_wifi_join(&s_link, &station);
-    c.ra8_secure_memzero(&station, @sizeOf(@TypeOf(station)));
+    ra8_core.secure.memzero(&station, @sizeOf(@TypeOf(station)));
     if (err != c.k_ra8_ok) {
         reportFault("wifi_join", err);
         return false;

@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const ra8_core = @import("ra8_core");
 
 const k_test_hmsc_psel_usbhs: c.ra8_psel_t = 0x14;
 const k_test_hmsc_target_lun: u8 = 0;
@@ -24,7 +25,7 @@ fn testHmscOnAttach(ctx: ?*anyopaque, device: [*c]const c.ra8_usb_hmsc_device_t)
 
 fn resetWorld() void {
     c.ra8_fake_mmap_reset();
-    c.ra8_pin_validator_reset();
+    ra8_core.pin_validator.reset();
     _ = c.ra8_usb_hmsc_close();
     s_test_hmsc_attach_ctx = 0;
     s_test_hmsc_attach_device = .{};

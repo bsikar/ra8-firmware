@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const ra8_core = @import("ra8_core");
 
 const k_test_u15_riic_channel: u8 = 1;
 const k_test_u15_sw4_probe_byte: u8 = 0x5A;
@@ -12,7 +13,7 @@ const k_test_u15_iodir_all_outputs: u8 = 0xFF;
 
 fn resetState() void {
     c.ra8_fake_mmap_reset();
-    c.ra8_pin_validator_reset();
+    ra8_core.pin_validator.reset();
 }
 
 test "apply_sw4 writes the caller's byte to the U15 OUTPUT register" {

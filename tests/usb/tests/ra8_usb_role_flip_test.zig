@@ -7,6 +7,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const ra8_core = @import("ra8_core");
 
 var s_mock_dcd_init_ret: c.ra8_err_t = c.k_ra8_ok;
 var s_mock_dcd_deinit_ret: c.ra8_err_t = c.k_ra8_ok;
@@ -30,7 +31,7 @@ fn prep() void {
     _ = c.ra8_usb_host_deinit(c.k_ra8_usb_speed_fs);
     _ = c.ra8_usb_host_deinit(c.k_ra8_usb_speed_hs);
     c.ra8_fake_mmap_reset();
-    c.ra8_pin_validator_reset();
+    ra8_core.pin_validator.reset();
     _ = c.ra8_mstp_init();
     s_mock_dcd_init_ret = c.k_ra8_ok;
     s_mock_dcd_deinit_ret = c.k_ra8_ok;

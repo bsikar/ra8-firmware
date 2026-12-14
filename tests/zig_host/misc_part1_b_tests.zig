@@ -129,7 +129,6 @@ const specs_b = [_]part1a.MiscSpec{
         \\#include "ra8_i2c_regs.h"
         \\#include "ra8_mstp.h"
         \\#include "ra8_pfs_regs.h"
-        \\#include "ra8_pin_validator.h"
         \\#include "ra8_port_constants.h"
         \\#include "ra8_port_regs.h"
         \\#include "ra8_time.h"
@@ -232,8 +231,6 @@ const specs_b = [_]part1a.MiscSpec{
         \\#include <setjmp.h>
         \\#include <stdint.h>
         \\#include "ra8_attributes.h"
-        \\#include "ra8_crashlog.h"
-        \\#include "ra8_crashlog_internal.h"
         \\#include "ra8_exception.h"
         \\#include "ra8_fake_mmap.h"
         \\

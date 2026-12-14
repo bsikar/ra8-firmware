@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const ra8_core = @import("ra8_core");
 const ra8_io = @import("ra8_io");
 
 const k_fb_alignment_bytes: usize = 64;
@@ -42,7 +43,7 @@ var s_eink_panel_cfg_bad = c.ra8_epaper_cfg_t{
 fn harnessResetWorld() !void {
     c.ra8_fake_mmap_reset();
     c.ra8_fake_mmio_reset();
-    c.ra8_pin_validator_reset();
+    ra8_core.pin_validator.reset();
     _ = c.ra8_mstp_init();
     s_test_fb = @splat(0);
     c.ra8_spi(0).*.SPSR = c.k_ra8_spsr_mask_sptef | c.k_ra8_spsr_mask_sprf;
@@ -277,7 +278,7 @@ test "display_init rejects a second init without deinit" {
     try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_busy), c.display_init(&cfg, &d2));
     try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.display_deinit(d1));
 
-    c.ra8_pin_validator_reset();
+    ra8_core.pin_validator.reset();
     try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.display_init(&cfg, &d2));
     try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.display_deinit(d2));
 }

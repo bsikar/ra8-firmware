@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const ra8_core = @import("ra8_core");
 
 const k_test_hkbd_baud: u32 = 115200;
 const k_test_hkbd_pclk_hz: u32 = 125_000_000;
@@ -28,7 +29,7 @@ fn testHkbdOnAttach(ctx: ?*anyopaque, device: [*c]const c.ra8_usb_hhid_device_t)
 
 fn resetWorld() void {
     c.ra8_fake_mmap_reset();
-    c.ra8_pin_validator_reset();
+    ra8_core.pin_validator.reset();
     _ = c.ra8_usb_hhid_close();
     s_test_hkbd_attach_ctx = 0;
     s_test_hkbd_attach_device = .{};
