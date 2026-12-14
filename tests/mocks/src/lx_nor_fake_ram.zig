@@ -8,7 +8,7 @@ const c = @import("c");
 const total_blocks: c.ULONG = 64;
 const words_per_block: c.ULONG = 1024;
 const total_words: usize = 64 * 1024;
-const erased_word: c.ULONG = 0xFFFFFFFF;
+const erased_word: c.ULONG = ~@as(c.ULONG, 0);
 
 var s_fake_backing: [total_words]c.ULONG = @splat(0);
 var s_fake_sector_buf: [c.LX_NOR_SECTOR_SIZE]c.ULONG = @splat(0);

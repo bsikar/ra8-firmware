@@ -236,7 +236,7 @@ pub const apps = [_]CrossApp{
         .uses = &.{ "rtos_tx_compat", "levelx" },
         .threadx_heap = "SDRAM",
         .local = .{
-            .extra_sources = &.{"port/levelx/src/lx_fs_backend.zig"},
+            .extra_sources = &.{"libs/ra8_zig_levelx/src/lx_fs_backend.zig"},
         },
     },
     .{

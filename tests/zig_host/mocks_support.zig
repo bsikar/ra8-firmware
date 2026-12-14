@@ -129,7 +129,7 @@ pub fn buildLxNorFakeRamLib(
     target: std.Build.ResolvedTarget,
     optimize: std.lang.Optimize,
     esp_hosted: *std.Build.Dependency,
-    levelx: *std.Build.Dependency,
+    ra8_zig_levelx: *std.Build.Dependency,
 ) *std.Build.Step.Compile {
     const translator = makeTranslator(b, target, optimize, "lx_nor_fake_ram_c",
         \\#include "lx_api.h"
@@ -137,7 +137,7 @@ pub fn buildLxNorFakeRamLib(
         \\
     , esp_hosted);
     translator.defineCMacro("LX_STANDALONE_ENABLE", "1");
-    translator.addIncludePath(levelx.path("common/inc"));
+    translator.addIncludePath(ra8_zig_levelx.namedWriteFiles("lx_headers").getDirectory());
 
     const mod = b.createModule(.{
         .root_source_file = b.path("mocks/src/lx_nor_fake_ram.zig"),

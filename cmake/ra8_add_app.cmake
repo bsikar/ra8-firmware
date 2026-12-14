@@ -456,7 +456,6 @@ macro(ra8_add_app)
   set(_ra8_port_lib_usbx usbx_port_ra8_usb)
   set(_ra8_port_lib_netxduo netxduo_port_ra8_eth)
   set(_ra8_port_lib_mbedtls mbedtls_port_ra8_config)
-  set(_ra8_port_lib_levelx levelx_port_ra8_xspi)
   set(_ra8_port_lib_nimble nimble_port_threadx)
   set(_ra8_port_lib_esp_hosted esp_hosted_port_ra8_spi)
 

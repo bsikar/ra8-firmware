@@ -634,6 +634,13 @@ pub fn addCrossAppWithExtra(
             });
             archives.append(b.allocator, dependency.artifact(library).getEmittedBin()) catch @panic("OOM");
         }
+        for (mw.zig_archives) |entry| {
+            const dependency = b.dependency(entry.dep, .{
+                .target = arm_target,
+                .optimize = app_globals.configuration.zig_optimize,
+            });
+            middleware_archives.append(b.allocator, dependency.artifact(entry.artifact).getEmittedBin()) catch @panic("OOM");
+        }
     }
     const middleware_defines = middleware.appDefines(b.allocator, middlewares);
     const middleware_include_dirs = middleware.appIncludeDirs(b.allocator, middlewares);

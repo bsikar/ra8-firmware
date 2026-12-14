@@ -32,6 +32,7 @@
         .ra8_net_pal = .{ .path = "libs/ra8_net_pal" },
         .ra8_secure_app = .{ .path = "libs/ra8_secure_app" },
         .ra8_hal = .{ .path = "libs/ra8_hal" },
+        .ra8_zig_levelx = .{ .path = "libs/ra8_zig_levelx" },
         .ra8_zig_npu = .{ .path = "libs/ra8_zig_npu" },
         .ra8_zig_imgdec = .{ .path = "libs/ra8_zig_imgdec" },
         .ra8_zig_ttf = .{ .path = "libs/ra8_zig_ttf" },
@@ -160,11 +161,6 @@
         .usbx = .{
             .url = "https://github.com/eclipse-threadx/usbx/archive/6dc0cf233d5b7ee6e1a7434581964975f8d8d37b.tar.gz",
             .hash = "N-V-__8AAOXoRQGfmvONnuF6PJBJcnL5BhJXM69TKQ9f_w3A",
-            .lazy = true,
-        },
-        .levelx = .{
-            .url = "https://github.com/eclipse-threadx/levelx/archive/a46b74fb8aa133796ccbc13e7902cb8bb818e12f.tar.gz",
-            .hash = "N-V-__8AAGSoDQDB0db5wTeihbe1fdhAZxfHTxNomUA-QNfC",
             .lazy = true,
         },
     },

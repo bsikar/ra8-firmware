@@ -25,7 +25,7 @@
         .ra8_camera = .{ .path = "../libs/ra8_camera" },
         .ra8_camera_io = .{ .path = "../libs/ra8_camera_io" },
         .ra8_core = .{ .path = "../libs/ra8_core" },
-        .ra8_levelx_port = .{ .path = "../port/levelx" },
+        .ra8_zig_levelx = .{ .path = "../libs/ra8_zig_levelx" },
         .ra8_devcfg = .{ .path = "../libs/ra8_devcfg" },
         .ra8_dfu = .{ .path = "../libs/ra8_dfu" },
         .ra8_display_pal = .{ .path = "../libs/ra8_display_pal" },
@@ -95,11 +95,6 @@
         .protobuf_c = .{
             .url = "https://github.com/bsikar/protobuf-c/archive/838ea1bda90098366e3dc413af000930936822d3.tar.gz",
             .hash = "N-V-__8AAD2FCgB9sNw2LD-T5l6Byr2jcJgH_fWbbT0DBR0C",
-        },
-        .levelx = .{
-            .url = "https://github.com/eclipse-threadx/levelx/archive/a46b74fb8aa133796ccbc13e7902cb8bb818e12f.tar.gz",
-            .hash = "N-V-__8AAGSoDQDB0db5wTeihbe1fdhAZxfHTxNomUA-QNfC",
-            .lazy = true,
         },
         .tf_psa_crypto = .{
             .url = "https://github.com/bsikar/TF-PSA-Crypto/archive/fe051ec96e072ae8499eba8741950ff209b32e49.tar.gz",

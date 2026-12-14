@@ -12,6 +12,7 @@ const std = @import("std");
 const src_tree = @import("src_tree.zig");
 
 pub const prefix = "pkg:";
+pub const gen_prefix = "gen:";
 
 pub const Split = struct {
     name: []const u8,
@@ -73,6 +74,14 @@ fn rtosIncDir(b: *std.Build) std.Build.LazyPath {
 
 pub fn lazy(b: *std.Build, path: []const u8) std.Build.LazyPath {
     if (std.mem.eql(u8, path, "libs/ra8_zig_rtos/inc")) return rtosIncDir(b);
+    if (std.mem.startsWith(u8, path, gen_prefix)) {
+        const rest = path[gen_prefix.len..];
+        const colon = std.mem.indexOfScalar(u8, rest, ':') orelse std.debug.panic("ra8: invalid gen path '{s}'", .{path});
+        const dep_name = rest[0..colon];
+        const wf_name = rest[colon + 1 ..];
+        const dep = b.lazyDependency(dep_name, .{}) orelse return b.path("build.zig.zon");
+        return dep.namedWriteFiles(wf_name).getDirectory();
+    }
     const pkg = split(path) orelse return b.path(path);
     const dep = b.lazyDependency(pkg.name, .{}) orelse return b.path("build.zig.zon");
     return dep.path(pkg.rel);

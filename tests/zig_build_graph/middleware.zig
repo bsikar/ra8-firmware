@@ -28,6 +28,7 @@ const zigcc_toolchain = @import("zigcc_toolchain.zig");
 const arm_flags = @import("arm_flags.zig");
 const pkg_path = @import("pkg_path.zig");
 const soup = @import("middleware_soup.zig");
+const app_local = @import("app_local.zig");
 pub const header_patch = @import("header_patch.zig");
 
 /// One vendored middleware, as `cmake/<name>.cmake` defines it.
@@ -146,6 +147,9 @@ pub const Middleware = struct {
     /// (matching `RA8_<NAME>_PORT_ZIG_LIBS` in CMake).
     zig_libraries: []const []const u8 = &.{},
 
+    /// First-party Zig library packages supplying an archive by explicit dep/artifact name.
+    zig_archives: []const app_local.ZigArchive = &.{},
+
     /// Vendored headers recompiled with some lines rewritten (RA8FW-484).
     /// Each lands in a generated directory that goes FIRST on the
     /// middleware's own `-I` path, so it shadows the vendored copy on the
@@ -260,7 +264,7 @@ pub const usbx = Middleware{
     .app_include_dirs = &.{"port/usbx/inc"},
 };
 
-/// Eclipse LevelX NOR wear-levelling in standalone (no-ThreadX) mode.
+/// First-party Zig NOR wear-levelling (`ra8_zig_levelx`) in standalone mode.
 pub const levelx_standalone = Middleware{
     .name = "levelx_standalone",
     .soup_c_dirs = &.{},
@@ -269,18 +273,15 @@ pub const levelx_standalone = Middleware{
     .project_sources = &.{},
     .private_include_dirs = &.{},
     .public_include_dirs = &.{},
-    .soup_c_globs = &.{.{
-        .dir = "pkg:levelx/common/src",
-        .prefixes = &.{"lx_nor_"},
-        .excluded_prefixes = &.{"lx_nor_flash_simulator.c"},
-    }},
-    .public_system_include_dirs = &.{"pkg:levelx/common/inc"},
+    .soup_c_globs = &.{},
+    .public_system_include_dirs = &.{"gen:ra8_zig_levelx:lx_headers"},
     .public_defines = &.{"-DLX_STANDALONE_ENABLE"},
     .link_options = &.{},
     .link_objects = true,
+    .zig_archives = &.{.{ .dep = "ra8_zig_levelx", .artifact = "ra8_zig_levelx_lx" }},
 };
 
-/// Eclipse LevelX NOR wear-levelling over ThreadX and the ra8_xspi bridge.
+/// First-party Zig NOR wear-levelling (`ra8_zig_levelx`) over ThreadX and `ra8_xspi`.
 pub const levelx = Middleware{
     .name = "levelx",
     .soup_c_dirs = &.{},
@@ -294,21 +295,17 @@ pub const levelx = Middleware{
         "soc/ra8/inc",
         "libs/ra8_hal/inc",
         "libs/ra8_board_ek_ra8d2/inc",
-        "port/levelx/inc",
     },
     .public_include_dirs = &.{},
-    .soup_c_globs = &.{.{
-        .dir = "pkg:levelx/common/src",
-        .prefixes = &.{"lx_nor_"},
-        .excluded_prefixes = &.{"lx_nor_flash_simulator.c"},
-    }},
-    .public_system_include_dirs = &.{"pkg:levelx/common/inc"},
+    .soup_c_globs = &.{},
+    .public_system_include_dirs = &.{"gen:ra8_zig_levelx:lx_headers"},
     .public_defines = &.{},
     .link_options = &.{},
     .requires = &.{"rtos_tx_compat"},
     .link_objects = true,
+    .zig_archives = &.{.{ .dep = "ra8_zig_levelx", .artifact = "ra8_zig_levelx_lx" }},
     .zig_sources = &.{.{
-        .path = "port/levelx/src/lx_nor_driver_ra8_xspi.zig",
+        .path = "libs/ra8_zig_levelx/src/lx_nor_driver_ra8_xspi.zig",
         .cpu = &std.Target.arm.cpu.cortex_m85,
         .c_headers = &.{
             "lx_nor_driver_ra8_xspi.h",
@@ -322,7 +319,7 @@ pub const levelx = Middleware{
             "ra8_xspi.h",
         },
     }},
-    .app_include_dirs = &.{"port/levelx/inc"},
+    .app_include_dirs = &.{"gen:ra8_zig_levelx:lx_headers"},
 };
 
 /// Eclipse NetX Duo core TCP/IP stack over ThreadX and the ra8_eth driver.
