@@ -1,0 +1,17 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Brighton Sikarskie
+//
+// The RA8P1 CPU1 (Cortex-M33) image window (RA8FW-496):
+//   CPU1 code  0x020C0000  256 KiB
+//   CPU1 data  0x22190000   64 KiB
+// Per RA8P1 HUM R01UH1064EJ0130 Sec 2.1.1 / Sec 2.16.1.1 Table 2.34, CPU1 (M33)
+// also includes 64 KiB CTCM + 64 KiB STCM and 16 KiB C-Cache + 16 KiB S-Cache.
+// tests/zig_build_graph/ra8p1_cpu1_ld_test.zig holds every entry below equal to
+// the EK-RA8D2 module's.
+.{
+    .RA8_CPU1_IMAGE_ORIGIN = "0x020C0000",
+    .RA8_CPU1_IMAGE_LENGTH = "256K",
+    .RA8_CPU1_SRAM_ORIGIN = "0x22190000",
+    .RA8_CPU1_SRAM_LENGTH = "64K",
+    .RA8_CPU1_STACK_TOP_EXPR = "0x22190000 + 64K",
+}

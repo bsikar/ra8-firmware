@@ -14,7 +14,7 @@ firmware as Software Of Unknown Provenance (SOUP).
 - **Upstream URL**: https://github.com/eclipse-threadx/levelx
 - **Local path**: none. Pinned in `build.zig.zon` as the upstream tarball
   (url + Zig content hash) and fetched into the Zig package cache by
-  `cmake/zig_package.cmake`.
+  `tests/zig_build_graph/middleware_soup.zig`.
 
 ## Provenance
 
@@ -33,21 +33,21 @@ firmware as Software Of Unknown Provenance (SOUP).
 
 - NOR-flash wear-levelling layer over the on-board Octo-SPI flash. It is
   built in two mutually exclusive modes and both are consumed:
-  - **ThreadX-coupled** (`cmake/levelx.cmake`). `threadx_levelx_demo` drives
+  - **ThreadX-coupled** (`tests/zig_build_graph/middleware_soup.zig`). `threadx_levelx_demo` drives
     the LevelX NOR API directly with no filesystem above it, while
     `threadx_fs_demo` and `threadx_fs_levelx_demo` mount a first-party
     `ra8_fs` FAT volume on LevelX through the block-device backend
     (`port/levelx/src/lx_fs_backend.c`). All three live under
     `examples/ek_ra8d2/hw_validated/hil/`. (Before `ra8_fs` the two storage demos
     mounted the vendored FileX here instead; FileX is retired.)
-  - **Standalone** (`cmake/levelx_standalone.cmake`, built with
+  - **Standalone** (`tests/zig_build_graph/middleware_soup.zig`, built with
     `LX_STANDALONE_ENABLE`): no ThreadX in the graph at all. The
     first-party `libs/ra8_cache_store/` is built on this mode, and
     `examples/ek_ra8d2/hw_validated/hil/ra8_cache_store_demo` exercises
     it against a RAM-backed NOR driver.
 - The board-facing driver shim is `port/levelx/src/lx_nor_driver_ra8_xspi.c`.
   Host unit tests compile the vendored NOR sources directly
-  (`tests/cmake/tests_storage.cmake`), so the component is exercised off-target
+  (`tests/tests/zig_build_graph/middleware_soup.zig`), so the component is exercised off-target
   as well.
 - Integrity claim category: data-handling (logical-to-physical sector
   mapping, wear-level metadata).

@@ -9,19 +9,18 @@ pub const threshold_lines: usize = 1000;
 const head_scan_lines: usize = 30;
 
 pub fn isCheckedPath(rel_path: []const u8) bool {
-    const exts = [_][]const u8{ ".c", ".h", ".cpp", ".hpp", ".cc", ".S", ".s", ".zig", ".py", ".sh", ".cmake" };
+    const exts = [_][]const u8{ ".c", ".h", ".cpp", ".hpp", ".cc", ".S", ".s", ".zig", ".py", ".sh" };
     for (exts) |ext| {
         if (std.mem.endsWith(u8, rel_path, ext)) return true;
     }
-    return std.mem.eql(u8, std.fs.path.basename(rel_path), "CMakeLists.txt");
+    return false;
 }
 
 const Grandfathered = struct { path: []const u8, max_lines: usize };
 const legacy_ratchet = [_]Grandfathered{
     .{ .path = "apps/shared_libs/jof/src/jof_abi.zig", .max_lines = 2269 },
-    .{ .path = "cmake/ra8_app/sources.cmake", .max_lines = 1410 },
+    .{ .path = "apps/shared_libs/xml/src/xml_abi.zig", .max_lines = 1403 },
     .{ .path = "libs/ra8_c6link/src/ra8_c6link_internal.h", .max_lines = 1340 },
-    .{ .path = "tests/cmake/zig_libraries.cmake", .max_lines = 1460 },
     .{ .path = "apps/board/stand_alone/ereader/src/ns_main.c", .max_lines = 1195 },
     .{ .path = "tests/misc/src/test_ra8_lsm6dso.c", .max_lines = 1176 },
     .{ .path = "examples/ek_ra8d2/hw_validated/hil/dfu_bootloader/src/main.c", .max_lines = 1147 },

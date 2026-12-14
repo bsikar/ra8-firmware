@@ -14,7 +14,7 @@ default:
 # Local pre-commit verification natively (macOS/Linux)
 local:
     "{{ just_executable() }}" zig::test
-    bash tests/run_tests.sh
+    "${RA8_ZIG:-zig}" build host-tests
 
 # RA8FW-618 slice 2: enforce the portable rows in libs/README.md
 portability:
@@ -42,18 +42,6 @@ atlas-parity:
 # queued as follow-up slices.
 regen-drift:
     bash scripts/checks/check_regen_drift.sh
-
-# RA8FW-1456: per-app ELF structural parity check (Zig vs CMake)
-elf-parity cmake_dir zig_dir="zig-out/arm":
-    python3 scripts/checks/check_elf_parity.py --cmake-dir "{{ cmake_dir }}" --zig-dir "{{ zig_dir }}"
-
-# RA8FW-1456: self-test the ELF structural parity checker
-elf-parity-selftest:
-    python3 scripts/checks/check_elf_parity.py --selftest
-
-# RA8FW-1503: reject new CMake files and non-shrinking CMake edits outside deletions
-cmake-freeze base="origin/dev" head="HEAD":
-    python3 scripts/checks/check_cmake_freeze.py --base "{{ base }}" --head "{{ head }}"
 
 # RA8FW-1561: enforce the shrinking first-party non-Zig language allowlist
 language-ledger:

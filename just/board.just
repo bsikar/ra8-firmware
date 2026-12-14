@@ -22,7 +22,7 @@ list:
     set -euo pipefail
     echo "BOARD APPS DISCOVERED:"
     for dir in apps/board/stand_alone/*; do
-        if [ -d "$dir" ] && [ -f "$dir/CMakeLists.txt" ]; then
+        if [ -d "$dir" ] && [ -f "$dir/app.zon" ]; then
             app_name=$(basename "$dir")
             [ "$app_name" = "ereader" ] && app_name="ra8d2-ereader"
             echo "  - $app_name"
@@ -41,7 +41,7 @@ search keyword="":
     echo "SEARCH RESULTS IN BOARD APPS:"
     found=0
     for dir in apps/board/stand_alone/*; do
-        if [ -d "$dir" ] && [ -f "$dir/CMakeLists.txt" ]; then
+        if [ -d "$dir" ] && [ -f "$dir/app.zon" ]; then
             app_name=$(basename "$dir")
             [ "$app_name" = "ereader" ] && app_name="ra8d2-ereader"
             if echo "$app_name" | grep -qi "{{ keyword }}"; then
@@ -60,7 +60,7 @@ build app="all":
     set -euo pipefail
     if [ "{{ app }}" = "all" ]; then
         for dir in apps/board/stand_alone/*; do
-            if [ -d "$dir" ] && [ -f "$dir/CMakeLists.txt" ]; then
+            if [ -d "$dir" ] && [ -f "$dir/app.zon" ]; then
                 app_name=$(basename "$dir")
                 # Special mapping for ereader
                 [ "$app_name" = "ereader" ] && app_name="ra8d2-ereader"

@@ -15,8 +15,8 @@ Provenance (SOUP).
 - **Upstream URL**: https://github.com/tensorflow/tflite-micro
 - **Local path**: none. Pinned in `build.zig.zon` as the upstream tarball
   (url + Zig content hash), fetched into the Zig package cache by
-  `cmake/zig_package.cmake`; the lean subset is the source list in
-  `cmake/tflite_micro_sources.cmake`.
+  `tests/zig_build_graph/middleware_soup.zig`; the lean subset is the source list in
+  `tests/zig_build_graph/middleware_soup.zig`.
   - Vendored as a **lean subset** (see below), preserving the upstream
     repository-root include layout so `#include "tensorflow/lite/micro/..."`
     resolves unchanged.
@@ -24,7 +24,7 @@ Provenance (SOUP).
 ### Vendored subset (what is IN)
 
 Currently this is the set of `.cc` files the build compiles from the
-pinned tarball (`cmake/tflite_micro_sources.cmake`), not a copied tree.
+pinned tarball (`tests/zig_build_graph/middleware_soup.zig`), not a copied tree.
 
 - **Core runtime**: `tensorflow/lite/micro/` (MicroInterpreter, MicroAllocator,
   the arena allocators, the greedy/linear memory planners, the op resolver,
@@ -43,7 +43,7 @@ pinned tarball (`cmake/tflite_micro_sources.cmake`), not a copied tree.
   `*_common.cc`, `kernel_util.cc`, and `micro_tensor_utils.cc`.
 
   That is **nine** registrable builtins, not eight. This list and the header
-  comment in `cmake/tflite_micro.cmake` both used to name AVERAGE_POOL_2D
+  comment in `tests/zig_build_graph/middleware_soup.zig` both used to name AVERAGE_POOL_2D
   alone, but the vendored `kernels/pooling.cc` defines
   `Register_MAX_POOL_2D()` next to `Register_AVERAGE_POOL_2D()` and the build
   globs whole files, so MAX_POOL_2D has been linkable since the subset was
@@ -61,7 +61,7 @@ pinned tarball (`cmake/tflite_micro_sources.cmake`), not a copied tree.
 - **Ethos-U custom operator**: the portable stub
   `tensorflow/lite/micro/kernels/ethosu.cc` (`Register_ETHOSU()` returns
   `nullptr`) is present in the vendored tree but **excluded from the build** by
-  `cmake/tflite_micro.cmake`. In its place the build compiles the first-party
+  `tests/zig_build_graph/middleware_soup.zig`. In its place the build compiles the first-party
   kernel `libs/ra8_hal/src/ra8_ethosu_kernel.cc`, whose `tflite::Register_ETHOSU()`
   dispatches the Ethos-U55 command stream to the NPU through the first-party
   `ra8_ethosu_shim` / `ra8_npu` driver (see "Phase 2" below -- landed).
@@ -131,7 +131,7 @@ Accepted as-is per IEC 61508-3 Section 7.4.2.12 and DO-178C Section 12.1.4:
   caller-owned arena with no heap after init (NASA Rule 3 friendly).
 - Compiled behind the SOUP boundary (`-w -fno-strict-aliasing`, C++17,
   `-fno-rtti -fno-exceptions -fno-threadsafe-statics -fno-use-cxa-atexit`) via
-  `cmake/tflite_micro.cmake`, isolated as an OBJECT library so it never drags
+  `tests/zig_build_graph/middleware_soup.zig`, isolated as an OBJECT library so it never drags
   its include tree into first-party code.
 - Exempt from the first-party C23 / Doxygen / MC/DC gates as SOUP pinned in
   `build.zig.zon`; this document is the case-by-case justification for that
@@ -140,7 +140,7 @@ Accepted as-is per IEC 61508-3 Section 7.4.2.12 and DO-178C Section 12.1.4:
 ## Phase 2: Ethos-U operator -> ra8_npu adapter (adapter landed)
 
 Phase 1 vendored the portable `ethosu.cc` stub. Phase 2 replaces it, in-build,
-with a first-party kernel: `cmake/tflite_micro.cmake` drops the vendored stub
+with a first-party kernel: `tests/zig_build_graph/middleware_soup.zig` drops the vendored stub
 from the object library (a SOUP *file-selection* change -- see "Deviations")
 and compiles `libs/ra8_hal/src/ra8_ethosu_kernel.cc` in its place. That kernel's
 `tflite::Register_ETHOSU()` returns a real registration whose `invoke` translates
@@ -198,10 +198,10 @@ pinned commit). The changes from upstream are both *file-selection* choices,
 not source edits:
 
 1. the lean subset (which.cc files are compiled), listed in
-   `cmake/tflite_micro_sources.cmake` and documented above; and
+   `tests/zig_build_graph/middleware_soup.zig` and documented above; and
 2. the Ethos-U operator: the vendored portable stub
    `tensorflow/lite/micro/kernels/ethosu.cc` is left byte-for-byte unmodified but
-   **excluded from the build** by `cmake/tflite_micro.cmake`, which compiles the
+   **excluded from the build** by `tests/zig_build_graph/middleware_soup.zig`, which compiles the
    first-party `libs/ra8_hal/src/ra8_ethosu_kernel.cc` in its place (Phase 2,
    above). This mirrors upstream's own build-time choice between
    `kernels/ethosu.cc` (stub) and `kernels/ethos_u/ethosu.cc` (real), so no

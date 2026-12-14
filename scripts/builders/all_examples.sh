@@ -230,8 +230,7 @@ mkdir -p "$STATUS_DIR"
 # SINGLE-THREADED.
 # The across-app pool is the only parallelism -- we deliberately do NOT also
 # pass a per-app --parallel, which would oversubscribe (jobs x jobs). The pool
-# width is the canonical bounded value (RA8_MAX_JOBS / CMAKE_BUILD_PARALLEL_LEVEL
-# / nproc); MAX_JOBS is still honoured as this script's own explicit override.
+# width is the canonical bounded value (RA8_MAX_JOBS / nproc); MAX_JOBS is still honoured as this script's own explicit override.
 MAX_JOBS="${MAX_JOBS:-$(ra8_max_jobs)}"
 # Guard against a non-numeric / zero override.
 case "$MAX_JOBS" in
@@ -272,10 +271,8 @@ export -f build_one_app
 BUILD_TYPE="${BUILD_TYPE:-RelWithDebInfo}"
 export LOG_DIR STATUS_DIR REPO_ROOT BUILD_TYPE
 
-# Pre-warm in-tree library zig-pkg directories FIRST (against normal
-# ZIG_GLOBAL_CACHE_DIR, untouched by `zig fetch`), and THEN pre-warm CMake's
-# root build.zig.zon tarballs into the isolated CMake Zig cache so `zig build`
-# on `.lazy = true` GitHub archives never hits Zig 0.17 p/<hash>.tar.gz mismatches.
+# Pre-warm in-tree library zig-pkg directories and root build.zig.zon
+# tarballs serially against ZIG_GLOBAL_CACHE_DIR before launching workers.
 # RA8_PREWARM=1 enables serial pre-warming for large --selected/--selected0
 # batches so concurrent workers never race on Zig package fetches.
 if ((!selected_mode)) || [ "${RA8_PREWARM:-0}" = "1" ]; then
@@ -299,7 +296,7 @@ if ((!selected_mode)) || [ "${RA8_PREWARM:-0}" = "1" ]; then
     fi
   }
 
-  echo "==> Pre-warming library zig-pkg trees and isolated CMake Zig cache (serial, pre-pool)"
+  echo "==> Pre-warming library zig-pkg trees and root Zig cache (serial, pre-pool)"
   prewarm_dir="$LOG_DIR/.prewarm"
   rm -rf "$prewarm_dir"
   mkdir -p "$prewarm_dir"
@@ -338,85 +335,6 @@ if ((!selected_mode)) || [ "${RA8_PREWARM:-0}" = "1" ]; then
       fi
     fi
   done
-
-  pkg_root="$REPO_ROOT/zig-pkg"
-  cmake_zig_cache="$pkg_root/.cmake-zig-cache"
-  mkdir -p "$cmake_zig_cache"
-  cmake_fetch_attempts="${RA8_CMAKE_FETCH_ATTEMPTS:-4}"
-  cmake_fetch_timeout_s="${RA8_CMAKE_FETCH_TIMEOUT_S:-120}"
-  while IFS=$'\t' read -r pkg_name pkg_url pkg_hash; do
-    pkg_dir="$pkg_root/$pkg_hash"
-    if [ ! -d "$pkg_dir" ] && [ ! -e "$cmake_zig_cache/p/$pkg_hash" ] && [ ! -f "$cmake_zig_cache/p/$pkg_hash.tar.gz" ]; then
-      fetched=0
-      fetch_log="$LOG_DIR/prewarm-cmake-${pkg_name}.log"
-      for ((attempt = 1; attempt <= cmake_fetch_attempts; attempt++)); do
-        echo "    fetching $pkg_name ($pkg_hash) into isolated CMake cache (attempt $attempt/$cmake_fetch_attempts)"
-        if command -v curl >/dev/null 2>&1 && [[ "$pkg_url" == *.tar.gz || "$pkg_url" == *.tgz ]]; then
-          tmp_stage="$prewarm_dir/cmake-${pkg_name}-attempt-${attempt}"
-          rm -rf "${tmp_stage:?}"
-          mkdir -p "$tmp_stage/unpack"
-          rc=0
-          if curl -fsSL --connect-timeout 20 --max-time "$cmake_fetch_timeout_s" -o "$tmp_stage/pkg.tar.gz" "$pkg_url" >"$fetch_log" 2>&1 \
-            && tar -xzf "$tmp_stage/pkg.tar.gz" -C "$tmp_stage/unpack" >>"$fetch_log" 2>&1; then
-            mapfile -t top_entries < <(find "$tmp_stage/unpack" -mindepth 1 -maxdepth 1)
-            if [ "${#top_entries[@]}" -eq 1 ] && [ -d "${top_entries[0]}" ]; then
-              src_dir="${top_entries[0]}"
-            else
-              src_dir="$tmp_stage/unpack"
-            fi
-            got_hash="$(ZIG_GLOBAL_CACHE_DIR="$cmake_zig_cache" "$zig_bin" fetch "$src_dir" 2>>"$fetch_log")" || rc=$?
-            if [ "$rc" -eq 0 ] && [ "$got_hash" = "$pkg_hash" ]; then
-              if [ ! -d "$pkg_dir" ]; then
-                mv "$src_dir" "$pkg_dir"
-              fi
-              rm -rf "${tmp_stage:?}"
-              fetched=1
-              break
-            fi
-            if [ "$rc" -eq 0 ]; then
-              echo "error: unpacked $pkg_name hashes to '$got_hash', expected '$pkg_hash'" >>"$fetch_log"
-              rc=1
-            fi
-          else
-            rc=$?
-          fi
-          rm -rf "${tmp_stage:?}"
-          echo "    fetch $pkg_name attempt $attempt/$cmake_fetch_attempts failed (rc=$rc)" >&2
-          tail -n 10 "$fetch_log" >&2 || true
-          if [ "$attempt" -lt "$cmake_fetch_attempts" ]; then
-            sleep $((attempt * 5))
-          fi
-        elif run_with_timeout "$cmake_fetch_timeout_s" env "ZIG_GLOBAL_CACHE_DIR=$cmake_zig_cache" "$zig_bin" fetch "$pkg_url" >"$fetch_log" 2>&1; then
-          fetched=1
-          break
-        else
-          rc=$?
-          echo "    fetch $pkg_name attempt $attempt/$cmake_fetch_attempts failed (rc=$rc)" >&2
-          tail -n 10 "$fetch_log" >&2 || true
-          if [ "$attempt" -lt "$cmake_fetch_attempts" ]; then
-            sleep $((attempt * 5))
-          fi
-        fi
-      done
-      if [ "$fetched" -ne 1 ]; then
-        echo "error: failed to pre-warm CMake zig package $pkg_name ($pkg_url) after $cmake_fetch_attempts attempts (log: $fetch_log)" >&2
-        tail -n 40 "$fetch_log" >&2 || true
-        exit 1
-      fi
-    fi
-  done < <(python3 - "$REPO_ROOT/build.zig.zon" <<'PY_ZON'
-import re, sys
-from pathlib import Path
-
-text = Path(sys.argv[1]).read_text(encoding="utf-8")
-for m in re.finditer(r"\.([A-Za-z0-9_]+)\s*=\s*\.\{([^}]*)\}", text, re.S):
-    name, body = m.group(1), m.group(2)
-    u = re.search(r'\.url\s*=\s*"([^"]+)"', body)
-    h = re.search(r'\.hash\s*=\s*"([^"]+)"', body)
-    if u and h and u.group(1).startswith("https://"):
-        print(f"{name}\t{u.group(1)}\t{h.group(1)}")
-PY_ZON
-)
 fi
 
 # Warm zig-out/analysis/compile_commands.json BEFORE the pool starts so shared
@@ -430,6 +348,7 @@ if ! command -v "$zig_bin" >/dev/null 2>&1; then
 fi
 
 echo "==> Warming zig build compile-db (serial, pre-pool)"
+
 if ! "$zig_bin" build compile-db >"$LOG_DIR/compile_commands.log" 2>&1; then
   echo "error: failed to generate zig-out/analysis/compile_commands.json (log: $LOG_DIR/compile_commands.log)" >&2
   tail -n 40 "$LOG_DIR/compile_commands.log" >&2 || true

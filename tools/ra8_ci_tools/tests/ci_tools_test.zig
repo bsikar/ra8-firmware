@@ -56,11 +56,20 @@ test "ci_config computes collision-free artifact_key and validates paths" {
     try std.testing.expectError(error.InvalidCaseId, ci_tools.ci_config.validateCanonicalCaseId("../escape/a"));
 }
 
-test "dep_graph strips cmake comments cleanly" {
+test "dep_graph parses app.zon fields and lists cleanly" {
     const alloc = std.testing.allocator;
-    const clean = try ci_tools.dep_graph.stripCmakeComments(alloc, "set(A \"#keep\") # drop\nset(B 1)\n");
-    defer alloc.free(clean);
-    try std.testing.expect(std.mem.indexOf(u8, clean, "#keep") != null);
-    try std.testing.expect(std.mem.indexOf(u8, clean, "drop") == null);
-    try std.testing.expect(std.mem.indexOf(u8, clean, "set(B 1)") != null);
+    const sample =
+        \\.{
+        \\    .name = "demo_app",
+        \\    .board = "fpb_ra8e1",
+        \\    .libs = .{ "ra8_box", "ra8_io" },
+        \\}
+    ;
+    try std.testing.expectEqualStrings("demo_app", ci_tools.dep_graph.parseZonStringField(sample, "name").?);
+    try std.testing.expectEqualStrings("fpb_ra8e1", ci_tools.dep_graph.parseZonStringField(sample, "board").?);
+    const libs = try ci_tools.dep_graph.parseZonStringList(alloc, sample, "libs");
+    defer alloc.free(libs);
+    try std.testing.expectEqual(@as(usize, 2), libs.len);
+    try std.testing.expectEqualStrings("ra8_box", libs[0]);
+    try std.testing.expectEqualStrings("ra8_io", libs[1]);
 }

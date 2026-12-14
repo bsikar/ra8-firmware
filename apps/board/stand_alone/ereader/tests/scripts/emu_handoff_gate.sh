@@ -14,9 +14,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../../../.." && pwd)"
 APP_DIR="${ROOT}/apps/board/stand_alone/ereader"
-BUILD_DIR="${1:-${APP_DIR}/build_emu_handoff}"
 EMU="${RA8_EMULATOR:-${ROOT}/tools/ra8_emulator/zig-out/bin/ra8_emulator}"
-TOOLCHAIN="${ROOT}/cmake/toolchain-ra8d2.cmake"
 
 if [[ ! -x "${EMU}" ]] && command -v ra8_emulator >/dev/null 2>&1; then
   EMU="$(command -v ra8_emulator)"
@@ -27,16 +25,11 @@ if [[ ! -x "${EMU}" ]]; then
   exit 1
 fi
 
-cmake -S "${APP_DIR}" -B "${BUILD_DIR}" -G Ninja \
-  -DCMAKE_BUILD_TYPE=Debug \
-  -DCMAKE_TOOLCHAIN_FILE="${TOOLCHAIN}" \
-  -DRA8_EREADER_LP_EMU_SOAK=ON >/dev/null
-cmake --build "${BUILD_DIR}" --parallel "${CMAKE_BUILD_PARALLEL_LEVEL:-2}" \
-  --target ra8d2-ereader.elf ra8d2-ereader_ns.elf ra8d2-ereader_cpu1.elf
+(cd "${ROOT}" && "${RA8_ZIG:-zig}" build arm -Dapp=ra8d2-ereader) >/dev/null
 
-S_ELF="${BUILD_DIR}/ra8d2-ereader.elf"
-NS_ELF="${BUILD_DIR}/ra8d2-ereader_ns.elf"
-C1_ELF="${BUILD_DIR}/ra8d2-ereader_cpu1.elf"
+S_ELF="${ROOT}/zig-out/arm/ra8d2-ereader.elf"
+NS_ELF="${ROOT}/zig-out/arm/ra8d2-ereader_ns.elf"
+C1_ELF="${ROOT}/zig-out/arm/ra8d2-ereader_cpu1.elf"
 python3 "${ROOT}/scripts/checks/check_sg_offsets.py" "${S_ELF}"
 
 OUT="$("${EMU}" "${S_ELF}" --ns "${NS_ELF}" --cpu1 "${C1_ELF}" --ms "${ER_EMU_MS:-2500}" --console </dev/null 2>&1 || true)"

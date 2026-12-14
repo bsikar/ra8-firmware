@@ -18,7 +18,7 @@ firmware as Software Of Unknown Provenance (SOUP).
 - **Upstream URL**: https://github.com/apache/mynewt-nimble
 - **Local path**: none. Pinned in `build.zig.zon` as the upstream
   `nimble_1_10_0_tag` tarball (url + Zig content hash) and fetched into the
-  Zig package cache by `cmake/zig_package.cmake`.
+  Zig package cache by `tests/zig_build_graph/middleware_soup.zig`.
 
 ## Provenance
 
@@ -42,7 +42,7 @@ firmware as Software Of Unknown Provenance (SOUP).
   targets and their linker scripts), `ext/` (4), `qualification/` (1),
   and `.asf.yaml`, `.mailmap`, `.rat-excludes`, `Doxyfile`,
   `repository.yml`. None of those paths lie under any include directory
-  `cmake/nimble.cmake` publishes, none is named by any file outside the
+  `tests/zig_build_graph/middleware_soup.zig` publishes, none is named by any file outside the
   vendored tree, and none is reached by the `nimble/host` + `porting/` +
   `nimble/transport` surface will compile. Verified three ways
   before deleting: no reference to any pruned path anywhere in the repo,
@@ -54,7 +54,7 @@ firmware as Software Of Unknown Provenance (SOUP).
   for the component's version identity. The prune shrinks the OSV, SBOM
   and exemption surface by roughly a quarter: the compiled surface from the
   upstream dependency tarball is the host, GATT services, store/config,
-  transport, and porting-layer subset in `cmake/nimble.cmake`. A future
+  transport, and porting-layer subset in `tests/zig_build_graph/middleware_soup.zig`. A future
   re-vendor must keep excluding `apps/` and the pruned directories above.
 - **Previous pin**: `8b6f3e819118a1839e5f238bfe1797d64878dc3d`, a
   default-branch snapshot 42 commits past `nimble_1_9_0_tag`, recovered
@@ -72,7 +72,7 @@ into NimBLE firmware targets.**
   runs the BLE controller over `ra8_c6link` (`ESP_HCI_IF`); NimBLE runs the host
   and GATT services on the RA8D2 MCU, reached over `ra8_ble` through
   `port/nimble/`.
-- **Actually compiled**: `cmake/nimble.cmake` compiles upstream
+- **Actually compiled**: `tests/zig_build_graph/middleware_soup.zig` compiles upstream
   `nimble/host/src/*.c` (excluding `ble_gatts_lcl.c`),
   `nimble/host/util/src/addr.c`, `nimble/host/services/{bas,dis,gap,gatt}`,
   `nimble/host/store/config`, `nimble/transport/src/{monitor,transport}.c`, and
@@ -187,7 +187,7 @@ advisories, the code each one lives in, and their status here:
 | CVE-2026-45811 | `nimble/transport/socket/src/ble_hci_socket.c`, `ble_hci_sock_rx_msg` -- unchecked HCI event copy in the POSIX **socket** transport | No: our transport is `port/nimble/src/ble_hci_ra8_ble.c`, and `nimble/transport/socket/` is never built (`MYNEWT_VAL_BLE_TRANSPORT_LL__socket=0`) | Fixed in the pin |
 | CVE-2026-45815 | `nimble/host/src/ble_gattc.c`, `ble_gattc_read_mult_cb_var` -- reachable assertion parsing an ATT Read Multiple Variable Response | **Yes** -- compiled in `nimble/host/src`; fixed in 1.10.0 | Fixed in the pin |
 | CVE-2026-45816 | `nimble/host/src/ble_sm.c`, `ble_sm_ltk_req_rx` -- NULL dereference on an LE Long Term Key Request naming an unknown connection handle | Compiled in `nimble/host/src` with SMP disabled (`MYNEWT_VAL_BLE_SM_LEGACY=0`, `MYNEWT_VAL_BLE_SM_SC=0`); also fixed in 1.10.0 | Fixed in the pin |
-| CVE-2026-46452 | `nimble/host/mesh/src/proxy_msg.c`, `bt_mesh_proxy_msg_recv` -- unbounded SAR reassembly append | No: BLE Mesh is excluded (`MYNEWT_VAL_BLE_MESH=0`, mesh sources omitted from `cmake/nimble.cmake`) | Fixed in the pin |
+| CVE-2026-46452 | `nimble/host/mesh/src/proxy_msg.c`, `bt_mesh_proxy_msg_recv` -- unbounded SAR reassembly append | No: BLE Mesh is excluded (`MYNEWT_VAL_BLE_MESH=0`, mesh sources omitted from `tests/zig_build_graph/middleware_soup.zig`) | Fixed in the pin |
 
 The four upstream fixes are commits `dcc4e4f0`, `fae6a487`, `9448c5f4`
 and `593f9522` respectively; all are ancestors of `nimble_1_10_0_tag`,

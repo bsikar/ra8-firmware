@@ -36,7 +36,7 @@ Every first-party C-family build unit under `apps/`, `examples/`, `libs/`,
   `inc/` rather than placing source files directly at the test root.
 
 Do not add root-path fallbacks or compatibility aliases when moving a file;
-update every CMake target and path consumer in the same change. Vendored and
+update every Zig build target and path consumer in the same change. Vendored and
 generated sources are exempt. `scripts/checks/check_source_layout.py` enforces
 the rule over the complete first-party tree in the `pre-commit-checks` gate.
 
@@ -396,7 +396,7 @@ another. They linked and ran only because both types happen to be 32 bits wide
 and returned in the same register.
 
 The single declaration is what makes the compiler able to check this at all,
-and `-ffreestanding` on the firmware lane (`cmake/ra8_add_app.cmake`) is what
+and `-ffreestanding` on the firmware lane (`tests/zig_build_graph/arm_flags.zig`) is what
 makes `void` legal. **The flag and the signature travel together** -- remove the
 flag and every firmware `main.c` stops compiling.
 
@@ -584,7 +584,7 @@ requirements**. There will never be public releases or versioned APIs.
 ## Character encoding
 
 All source files **must be pure 7-bit ASCII** (Unicode 0x00..0x7F).
-Applies to every `.c`, `.h`, `.cpp`, `.hpp`, `.cmake`, `.md`, `.yml`,
+Applies to every `.c`, `.h`, `.cpp`, `.hpp`, `.zig`, `.zon`, `.md`, `.yml`,
 `.sh`, `.py` file -- including comments, documentation, and string
 literals.
 

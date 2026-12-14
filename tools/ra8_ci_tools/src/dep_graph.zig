@@ -1,8 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Port of scripts/ci/dep_graph.py: build the reverse-dependency graph of
-//! modules (`libs/*`, `apps/shared_libs/*`), host tests, and EIL examples.
+//! Pure-Zig repository build and dependency graph parser for CI target
+//! selection (app.zon, build.zig.zon, build.zig, and tests/).
 
 const std = @import("std");
 const fs_util = @import("fs_util.zig");
@@ -18,13 +18,6 @@ const universal_app_modules = [_][]const u8{
     "libs/if",
     "libs/if_ra8_cgc",
     "libs/if_ra8_gpt",
-};
-
-const ra8_add_app_keywords = [_][]const u8{
-    "AUX_SRCS",     "BOARD",           "BOOT_PROFILE",    "CPU1_IMAGE", "DESCRIPTION",
-    "EXTRA_SRCS",   "LIBS",            "MRAM_LENGTH",     "NAME",       "NO_NSC",
-    "NSC_SRCS",     "NS_INLINE_IMAGE", "OFF_TARGET_LIBS", "SRAM_TEXT",  "STACK_BYTES",
-    "THREADX_HEAP", "USES",
 };
 
 pub const ExampleSpec = struct {
@@ -57,9 +50,7 @@ pub const RepoGraph = struct {
 
 fn addToSetMap(alloc: std.mem.Allocator, map: *std.StringHashMap(std.StringHashMap(void)), key: []const u8, val: []const u8) !void {
     const gop = try map.getOrPut(key);
-    if (!gop.found_existing) {
-        gop.value_ptr.* = std.StringHashMap(void).init(alloc);
-    }
+    if (!gop.found_existing) gop.value_ptr.* = std.StringHashMap(void).init(alloc);
     try gop.value_ptr.put(val, {});
 }
 
@@ -71,82 +62,61 @@ fn resolveModuleName(alloc: std.mem.Allocator, modules: *const std.StringHashMap
     return null;
 }
 
-fn isKeyword(tok: []const u8) bool {
-    for (ra8_add_app_keywords) |kw| {
-        if (std.mem.eql(u8, tok, kw)) return true;
+pub fn parseZonStringField(text: []const u8, field: []const u8) ?[]const u8 {
+    var lines = std.mem.splitScalar(u8, text, '\n');
+    while (lines.next()) |raw| {
+        const line = std.mem.trim(u8, raw, " \t\r");
+        if (!std.mem.startsWith(u8, line, ".")) continue;
+        const eq = std.mem.indexOfScalar(u8, line, '=') orelse continue;
+        const key = std.mem.trim(u8, line[1..eq], " \t");
+        if (!std.mem.eql(u8, key, field)) continue;
+        const val = std.mem.trim(u8, line[eq + 1 ..], " \t,");
+        if (val.len >= 2 and val[0] == '"' and val[val.len - 1] == '"') return val[1 .. val.len - 1];
     }
-    return false;
+    return null;
 }
 
-pub fn stripCmakeComments(alloc: std.mem.Allocator, text: []const u8) ![]u8 {
-    var out: std.ArrayList(u8) = .empty;
-    var in_quotes = false;
-    var i: usize = 0;
-    while (i < text.len) : (i += 1) {
-        const ch = text[i];
-        if (ch == '"' and (i == 0 or text[i - 1] != '\\')) {
-            in_quotes = !in_quotes;
-            try out.append(alloc, ch);
-        } else if (ch == '#' and !in_quotes) {
-            while (i < text.len and text[i] != '\n') : (i += 1) {}
-            if (i < text.len) try out.append(alloc, '\n');
-        } else {
-            try out.append(alloc, ch);
-        }
-    }
-    return out.toOwnedSlice(alloc);
-}
-
-fn extractCalls(alloc: std.mem.Allocator, clean: []const u8, func_name: []const u8) ![][][]const u8 {
-    var calls: std.ArrayList([][]const u8) = .empty;
+pub fn parseZonStringList(alloc: std.mem.Allocator, text: []const u8, field: []const u8) ![][]const u8 {
+    var out: std.ArrayList([]const u8) = .empty;
     var pos: usize = 0;
-    while (std.mem.indexOfPos(u8, clean, pos, func_name)) |idx| {
-        if (idx > 0 and (std.ascii.isAlphanumeric(clean[idx - 1]) or clean[idx - 1] == '_')) {
-            pos = idx + func_name.len;
+    while (std.mem.indexOfPos(u8, text, pos, ".")) |dot| {
+        const after_dot = text[dot + 1 ..];
+        if (!std.mem.startsWith(u8, after_dot, field)) {
+            pos = dot + 1;
             continue;
         }
-        var cur = idx + func_name.len;
-        while (cur < clean.len and std.ascii.isWhitespace(clean[cur])) : (cur += 1) {}
-        if (cur >= clean.len or clean[cur] != '(') {
-            pos = cur;
+        var cur = std.mem.trimStart(u8, after_dot[field.len..], " \t");
+        if (!std.mem.startsWith(u8, cur, "=")) {
+            pos = dot + 1;
             continue;
         }
-        cur += 1;
-        const start = cur;
+        cur = std.mem.trimStart(u8, cur[1..], " \t");
+        if (!std.mem.startsWith(u8, cur, ".{")) {
+            pos = dot + 1;
+            continue;
+        }
+        const open_brace = std.mem.indexOfScalarPos(u8, text, dot, '{') orelse break;
+        var i = open_brace + 1;
         var depth: usize = 1;
         var in_quotes = false;
-        while (cur < clean.len and depth > 0) : (cur += 1) {
-            const ch = clean[cur];
-            if (ch == '"' and clean[cur - 1] != '\\') {
-                in_quotes = !in_quotes;
-            } else if (!in_quotes) {
-                if (ch == '(') depth += 1 else if (ch == ')') depth -= 1;
-            }
-        }
-        if (depth == 0) {
-            const body = clean[start .. cur - 1];
-            var toks: std.ArrayList([]const u8) = .empty;
-            var bi: usize = 0;
-            while (bi < body.len) {
-                while (bi < body.len and std.ascii.isWhitespace(body[bi])) : (bi += 1) {}
-                if (bi >= body.len) break;
-                if (body[bi] == '"') {
-                    bi += 1;
-                    const ts = bi;
-                    while (bi < body.len and body[bi] != '"') : (bi += 1) {}
-                    try toks.append(alloc, body[ts..bi]);
-                    if (bi < body.len) bi += 1;
+        var q_start: usize = 0;
+        while (i < text.len and depth > 0) : (i += 1) {
+            const ch = text[i];
+            if (ch == '"' and (i == 0 or text[i - 1] != '\\')) {
+                if (!in_quotes) {
+                    in_quotes = true;
+                    q_start = i + 1;
                 } else {
-                    const ts = bi;
-                    while (bi < body.len and !std.ascii.isWhitespace(body[bi])) : (bi += 1) {}
-                    try toks.append(alloc, body[ts..bi]);
+                    in_quotes = false;
+                    if (depth == 1) try out.append(alloc, text[q_start..i]);
                 }
+            } else if (!in_quotes) {
+                if (ch == '{') depth += 1 else if (ch == '}') depth -= 1;
             }
-            try calls.append(alloc, toks.items);
         }
-        pos = cur;
+        break;
     }
-    return calls.items;
+    return try out.toOwnedSlice(alloc);
 }
 
 fn parseIncludes(alloc: std.mem.Allocator, io: std.Io, path: []const u8) ![][]const u8 {
@@ -162,8 +132,7 @@ fn parseIncludes(alloc: std.mem.Allocator, io: std.Io, path: []const u8) ![][]co
         if (rest.len < 3) continue;
         const close_ch: u8 = if (rest[0] == '<') '>' else if (rest[0] == '"') '"' else continue;
         const end = std.mem.indexOfScalarPos(u8, rest, 1, close_ch) orelse continue;
-        const inc = rest[1..end];
-        try out.append(alloc, try alloc.dupe(u8, std.fs.path.basename(inc)));
+        try out.append(alloc, try alloc.dupe(u8, std.fs.path.basename(rest[1..end])));
     }
     return out.items;
 }
@@ -181,14 +150,7 @@ fn ensureCtest(alloc: std.mem.Allocator, reg: *RepoGraph, target: []const u8, ct
     try gop.value_ptr.ctest_names.put(ctest, {});
 }
 
-fn registerSource(
-    alloc: std.mem.Allocator,
-    io: std.Io,
-    reg: *RepoGraph,
-    aux_hdrs: *const std.StringHashMap(std.ArrayList([]const u8)),
-    target: []const u8,
-    rel_src: []const u8,
-) !void {
+fn registerSource(alloc: std.mem.Allocator, io: std.Io, reg: *RepoGraph, aux_hdrs: *const std.StringHashMap(std.ArrayList([]const u8)), target: []const u8, rel_src: []const u8) !void {
     const gop = try reg.test_targets.getOrPut(target);
     if (!gop.found_existing) {
         gop.value_ptr.* = .{
@@ -217,30 +179,14 @@ fn registerSource(
                 try addToSetMap(alloc, &reg.module_to_tests, m.*, target);
             }
         }
-        if (aux_hdrs.get(hdr)) |alist| {
-            for (alist.items) |ah| {
-                try pending.appendSlice(alloc, try parseIncludes(alloc, io, ah));
+        if (aux_hdrs.get(hdr)) |hpaths| {
+            for (hpaths.items) |hp| {
+                for (try parseIncludes(alloc, io, hp)) |nh| {
+                    if (!seen_hdrs.contains(nh)) try pending.append(alloc, nh);
+                }
             }
         }
     }
-}
-
-fn normalizeCmakePath(alloc: std.mem.Allocator, repo_root: []const u8, raw: []const u8) !?[]const u8 {
-    var cleaned = std.mem.trim(u8, raw, " \t\r\n\"");
-    if (std.mem.indexOf(u8, cleaned, "${FW_ROOT}/")) |idx| {
-        cleaned = cleaned[idx + "${FW_ROOT}/".len ..];
-    } else if (std.mem.indexOf(u8, cleaned, "${CMAKE_CURRENT_SOURCE_DIR}/")) |idx| {
-        const sfx = cleaned[idx + "${CMAKE_CURRENT_SOURCE_DIR}/".len ..];
-        if (std.mem.startsWith(u8, sfx, "../")) {
-            cleaned = sfx[3..];
-        } else {
-            return try std.fmt.allocPrint(alloc, "tests/{s}", .{sfx});
-        }
-    } else return null;
-    const joined = try std.fs.path.join(alloc, &.{ repo_root, cleaned });
-    const norm = try fs_util.normalizeSlashes(alloc, joined);
-    _ = norm;
-    return try alloc.dupe(u8, std.mem.trimStart(u8, cleaned, "./"));
 }
 
 pub fn buildRepoGraph(alloc: std.mem.Allocator, io: std.Io, repo_root: []const u8) !RepoGraph {
@@ -268,173 +214,123 @@ pub fn buildRepoGraph(alloc: std.mem.Allocator, io: std.Io, repo_root: []const u
             if (std.mem.eql(u8, entry.name, "third_party") or std.mem.eql(u8, entry.name, "README.md")) continue;
             const rel = try std.fmt.allocPrint(alloc, "{s}/{s}", .{ parent, entry.name });
             try graph.modules.put(rel, {});
-            var own = std.StringHashMap(void).init(alloc);
+
+            const mod_dir = try std.fs.path.join(alloc, &.{ repo_root, rel });
+            var hdrs = std.StringHashMap(void).init(alloc);
             for ([_][]const u8{ "inc", "src" }) |sub| {
-                const sub_dir = try std.fs.path.join(alloc, &.{ repo_root, rel, sub });
-                var files: std.ArrayList([]const u8) = .empty;
-                try fs_util.collectFilesRecursive(alloc, io, sub_dir, &.{"build"}, &files);
-                for (files.items) |p| {
-                    if (!std.mem.endsWith(u8, p, ".h")) continue;
-                    const hn = try alloc.dupe(u8, std.fs.path.basename(p));
-                    try own.put(hn, {});
-                    try addToSetMap(alloc, &graph.header_to_modules, hn, rel);
+                const sub_dir = try std.fs.path.join(alloc, &.{ mod_dir, sub });
+                var sub_files: std.ArrayList([]const u8) = .empty;
+                try fs_util.collectFilesRecursive(alloc, io, sub_dir, &.{"build"}, &sub_files);
+                for (sub_files.items) |f| {
+                    if (!std.mem.endsWith(u8, f, ".h")) continue;
+                    const bn = try alloc.dupe(u8, std.fs.path.basename(f));
+                    try hdrs.put(bn, {});
+                    try addToSetMap(alloc, &graph.header_to_modules, bn, rel);
                 }
             }
-            try own_headers.put(rel, own);
+            try own_headers.put(rel, hdrs);
+
+            const bzig = try std.fs.path.join(alloc, &.{ mod_dir, "build.zig" });
+            if (fs_util.fileExists(io, bzig)) {
+                const mod_name = std.fs.path.basename(rel);
+                const ctgt = try std.fmt.allocPrint(alloc, "{s}_zig_library", .{mod_name});
+                const cname = try std.fmt.allocPrint(alloc, "{s}_zig_tests", .{mod_name});
+                try ensureCtest(alloc, &graph, ctgt, cname);
+                try graph.test_targets.getPtr(ctgt).?.modules.put(rel, {});
+                try addToSetMap(alloc, &graph.module_to_tests, rel, ctgt);
+            }
         }
     }
 
-    // Build module reverse dependencies via build.zig.zon paths, CMake libs/<name>, and #include headers.
     var mod_it = graph.modules.keyIterator();
     while (mod_it.next()) |mp| {
         const mod = mp.*;
-        try graph.module_rdeps.put(mod, std.StringHashMap(void).init(alloc));
-    }
-    mod_it = graph.modules.keyIterator();
-    while (mod_it.next()) |mp| {
-        const mod = mp.*;
         const mod_dir = try std.fs.path.join(alloc, &.{ repo_root, mod });
-        const own = own_headers.get(mod).?;
         var deps = std.StringHashMap(void).init(alloc);
-
         const zon_p = try std.fs.path.join(alloc, &.{ mod_dir, "build.zig.zon" });
-        if (fs_util.readFileAlloc(alloc, io, zon_p, 256 * 1024)) |ztxt| {
+        if (fs_util.readFileAlloc(alloc, io, zon_p, 512 * 1024)) |ztxt| {
             var pos: usize = 0;
-            while (std.mem.indexOfPos(u8, ztxt, pos, ".path")) |idx| {
-                pos = idx + 5;
-                var cur = pos;
-                while (cur < ztxt.len and (ztxt[cur] == ' ' or ztxt[cur] == '=' or ztxt[cur] == '\t')) : (cur += 1) {}
-                if (cur < ztxt.len and ztxt[cur] == '"') {
-                    cur += 1;
-                    const end = std.mem.indexOfScalarPos(u8, ztxt, cur, '"') orelse continue;
-                    const rel_dep = ztxt[cur..end];
-                    // Normalize relative `../../libs/foo` or `../foo` against mod
-                    var resolved = try std.fs.path.resolve(alloc, &.{ repo_root, mod, rel_dep });
-                    if (std.mem.startsWith(u8, resolved, repo_root)) {
-                        resolved = @constCast(std.mem.trimStart(u8, resolved[repo_root.len..], "/"));
-                    }
-                    if (graph.modules.contains(resolved) and !std.mem.eql(u8, resolved, mod)) {
-                        try deps.put(resolved, {});
-                    }
+            while (std.mem.indexOfPos(u8, ztxt, pos, ".path")) |hit| {
+                const eq = std.mem.indexOfScalarPos(u8, ztxt, hit + 5, '=') orelse break;
+                const q1 = std.mem.indexOfScalarPos(u8, ztxt, eq + 1, '"') orelse break;
+                const q2 = std.mem.indexOfScalarPos(u8, ztxt, q1 + 1, '"') orelse break;
+                const dep_name = std.fs.path.basename(ztxt[q1 + 1 .. q2]);
+                if (try resolveModuleName(alloc, &graph.modules, dep_name)) |dm| {
+                    if (!std.mem.eql(u8, dm, mod)) try deps.put(dm, {});
                 }
-            }
-        } else |_| {}
-
-        const cmake_p = try std.fs.path.join(alloc, &.{ mod_dir, "CMakeLists.txt" });
-        if (fs_util.readFileAlloc(alloc, io, cmake_p, 512 * 1024)) |ctxt| {
-            const clean = try stripCmakeComments(alloc, ctxt);
-            var pos: usize = 0;
-            while (std.mem.indexOfPos(u8, clean, pos, "libs/")) |idx| {
-                var end = idx + 5;
-                while (end < clean.len and (std.ascii.isAlphanumeric(clean[end]) or clean[end] == '_')) : (end += 1) {}
-                const lib_name = clean[idx + 5 .. end];
-                if (try resolveModuleName(alloc, &graph.modules, lib_name)) |target_m| {
-                    if (!std.mem.eql(u8, target_m, mod)) try deps.put(target_m, {});
-                }
-                pos = end;
+                pos = q2 + 1;
             }
         } else |_| {}
 
         var src_files: std.ArrayList([]const u8) = .empty;
-        try fs_util.collectFilesRecursive(alloc, io, mod_dir, &.{ "tests", "build" }, &src_files);
+        try fs_util.collectFilesRecursive(alloc, io, mod_dir, &.{ "build", "tests" }, &src_files);
         for (src_files.items) |sf| {
-            if (!std.mem.endsWith(u8, sf, ".h") and !std.mem.endsWith(u8, sf, ".c") and
-                !std.mem.endsWith(u8, sf, ".cpp") and !std.mem.endsWith(u8, sf, ".cc")) continue;
+            if (!(std.mem.endsWith(u8, sf, ".c") or std.mem.endsWith(u8, sf, ".h") or std.mem.endsWith(u8, sf, ".cpp") or std.mem.endsWith(u8, sf, ".cc"))) continue;
             for (try parseIncludes(alloc, io, sf)) |hn| {
-                if (own.contains(hn)) continue;
-                if (graph.header_to_modules.get(hn)) |tmods| {
-                    var tm_it = tmods.keyIterator();
-                    while (tm_it.next()) |tm| {
-                        if (!std.mem.eql(u8, tm.*, mod)) try deps.put(tm.*, {});
+                if (own_headers.get(mod)) |oh| {
+                    if (oh.contains(hn)) continue;
+                }
+                if (graph.header_to_modules.get(hn)) |hm| {
+                    var hit = hm.keyIterator();
+                    while (hit.next()) |dm| {
+                        if (!std.mem.eql(u8, dm.*, mod)) try deps.put(dm.*, {});
                     }
                 }
             }
         }
-
         var dep_it = deps.keyIterator();
         while (dep_it.next()) |dp| try addToSetMap(alloc, &graph.module_rdeps, dp.*, mod);
     }
 
-    // Collect examples
     const ex_root = try std.fs.path.join(alloc, &.{ repo_root, "examples" });
     var ex_files: std.ArrayList([]const u8) = .empty;
     try fs_util.collectFilesRecursive(alloc, io, ex_root, &.{"build"}, &ex_files);
     for (ex_files.items) |f| {
-        if (!std.mem.eql(u8, std.fs.path.basename(f), "CMakeLists.txt")) continue;
+        if (!std.mem.eql(u8, std.fs.path.basename(f), "app.zon")) continue;
         const app_dir = std.fs.path.dirname(f) orelse continue;
         const rel_dir = std.mem.trimStart(u8, app_dir[repo_root.len..], "/");
         if (std.mem.indexOf(u8, rel_dir, "/_unsupported/") != null or std.mem.startsWith(u8, rel_dir, "examples/_unsupported/")) continue;
         const txt = fs_util.readFileAlloc(alloc, io, f, 512 * 1024) catch continue;
-        const clean = try stripCmakeComments(alloc, txt);
-        const calls = try extractCalls(alloc, clean, "ra8_add_app");
 
-        var ex_name: []const u8 = std.fs.path.basename(app_dir);
-        var board: []const u8 = "ek-ra8d2";
+        const ex_name = parseZonStringField(txt, "name") orelse std.fs.path.basename(app_dir);
+        const raw_board = parseZonStringField(txt, "board") orelse "ek_ra8d2";
+        const board = try std.mem.replaceOwned(u8, alloc, raw_board, "_", "-");
         var ex_libs = std.StringHashMap(void).init(alloc);
         var extra_srcs = std.StringHashMap(void).init(alloc);
 
-        if (calls.len > 0) {
-            var cur: []const u8 = "";
-            var got_name = false;
-            for (calls[0]) |tok| {
-                if (isKeyword(tok)) {
-                    cur = tok;
-                } else if (std.mem.eql(u8, cur, "NAME") and !got_name) {
-                    ex_name = tok;
-                    got_name = true;
-                } else if (std.mem.eql(u8, cur, "BOARD")) {
-                    board = try std.mem.replaceOwned(u8, alloc, tok, "_", "-");
-                } else if (std.mem.eql(u8, cur, "LIBS") or std.mem.eql(u8, cur, "OFF_TARGET_LIBS")) {
-                    if (try resolveModuleName(alloc, &graph.modules, tok)) |rm| try ex_libs.put(rm, {});
-                } else if (std.mem.eql(u8, cur, "EXTRA_SRCS")) {
-                    const no_d = try std.mem.replaceOwned(u8, alloc, tok, "${_d}/", "");
-                    const cleaned_extra = std.mem.trimStart(u8, no_d, "./");
-                    if (cleaned_extra.len > 0 and cleaned_extra[0] != '/') {
-                        try extra_srcs.put(cleaned_extra, {});
-                    }
+        for ([_][]const u8{ "libs", "off_target_libs", "zig_libraries" }) |list_key| {
+            for (try parseZonStringList(alloc, txt, list_key)) |tok| {
+                if (try resolveModuleName(alloc, &graph.modules, tok)) |rm| try ex_libs.put(rm, {});
+            }
+        }
+        for (try parseZonStringList(alloc, txt, "extra_srcs")) |tok| {
+            const cleaned_extra = std.mem.trimStart(u8, tok, "./");
+            if (cleaned_extra.len > 0 and cleaned_extra[0] != '/') try extra_srcs.put(cleaned_extra, {});
+        }
+        for (universal_app_modules) |u| {
+            if (graph.modules.contains(u)) try ex_libs.put(u, {});
+        }
+        const b_us = try std.mem.replaceOwned(u8, alloc, board, "-", "_");
+        const bmod = try std.fmt.allocPrint(alloc, "libs/ra8_board_{s}", .{b_us});
+        if (graph.modules.contains(bmod)) try ex_libs.put(bmod, {});
+
+        const exp_rules = [_]struct { triggers: []const []const u8, extras: []const []const u8 }{
+            .{ .triggers = &.{"apps/shared_libs/comic"}, .extras = &.{"unarch"} },
+            .{ .triggers = &.{"apps/shared_libs/epub"}, .extras = &.{"xml"} },
+            .{ .triggers = &.{ "apps/shared_libs/reflow", "apps/shared_libs/rabook_compile" }, .extras = &.{ "ra8_jpeg", "ra8_gfx", "ra8_imgdec", "ra8_mem" } },
+            .{ .triggers = &.{ "libs/ra8_camera", "libs/ra8_io_bus" }, .extras = &.{ "ra8_io", "ra8_jpeg" } },
+        };
+        for (exp_rules) |rule| {
+            var hit = false;
+            for (rule.triggers) |tr| {
+                if (ex_libs.contains(tr)) {
+                    hit = true;
+                    break;
                 }
             }
-            for (universal_app_modules) |u| {
-                if (graph.modules.contains(u)) try ex_libs.put(u, {});
-            }
-            const b_us = try std.mem.replaceOwned(u8, alloc, board, "-", "_");
-            const bmod = try std.fmt.allocPrint(alloc, "libs/ra8_board_{s}", .{b_us});
-            if (graph.modules.contains(bmod)) try ex_libs.put(bmod, {});
-            // Expand transitive app libs
-            const exp_rules = [_]struct { triggers: []const []const u8, extras: []const []const u8 }{
-                .{ .triggers = &.{"apps/shared_libs/comic"}, .extras = &.{"unarch"} },
-                .{ .triggers = &.{"apps/shared_libs/epub"}, .extras = &.{"xml"} },
-                .{ .triggers = &.{ "apps/shared_libs/reflow", "apps/shared_libs/rabook_compile" }, .extras = &.{ "ra8_jpeg", "ra8_gfx", "ra8_imgdec", "ra8_mem" } },
-                .{ .triggers = &.{ "libs/ra8_camera", "libs/ra8_io_bus" }, .extras = &.{ "ra8_io", "ra8_jpeg" } },
-            };
-            for (exp_rules) |rule| {
-                var hit = false;
-                for (rule.triggers) |tr| {
-                    if (ex_libs.contains(tr)) {
-                        hit = true;
-                        break;
-                    }
-                }
-                if (hit) {
-                    for (rule.extras) |ex| {
-                        if (try resolveModuleName(alloc, &graph.modules, ex)) |rm| try ex_libs.put(rm, {});
-                    }
-                }
-            }
-        } else {
-            const rel_ex = std.mem.trimStart(u8, rel_dir["examples/".len..], "/");
-            const first_seg = std.mem.sliceTo(rel_ex, '/');
-            board = try std.mem.replaceOwned(u8, alloc, first_seg, "_", "-");
-            const src_dir = try std.fs.path.join(alloc, &.{ app_dir, "src" });
-            var cfiles: std.ArrayList([]const u8) = .empty;
-            try fs_util.collectFilesRecursive(alloc, io, src_dir, &.{"build"}, &cfiles);
-            for (cfiles.items) |cf| {
-                if (!std.mem.endsWith(u8, cf, ".c")) continue;
-                for (try parseIncludes(alloc, io, cf)) |hn| {
-                    if (graph.header_to_modules.get(hn)) |hm| {
-                        var hit = hm.keyIterator();
-                        while (hit.next()) |m| try ex_libs.put(m.*, {});
-                    }
+            if (hit) {
+                for (rule.extras) |ex| {
+                    if (try resolveModuleName(alloc, &graph.modules, ex)) |rm| try ex_libs.put(rm, {});
                 }
             }
         }
@@ -442,15 +338,14 @@ pub fn buildRepoGraph(alloc: std.mem.Allocator, io: std.Io, repo_root: []const u
         const spec = ExampleSpec{
             .name = try alloc.dupe(u8, ex_name),
             .board = board,
-            .rel_dir = try alloc.dupe(u8, rel_dir),
+            .rel_dir = rel_dir,
             .libs = ex_libs,
             .extra_srcs = extra_srcs,
         };
-        try graph.examples_by_dir.put(spec.rel_dir, spec);
+        try graph.examples_by_dir.put(rel_dir, spec);
         try graph.examples_by_name.put(spec.name, spec);
     }
 
-    // Index auxiliary headers under examples/ and apps/board/
     var aux_hdrs = std.StringHashMap(std.ArrayList([]const u8)).init(alloc);
     for ([_][]const u8{ "examples", "apps/board" }) |p| {
         const dir_p = try std.fs.path.join(alloc, &.{ repo_root, p });
@@ -465,74 +360,6 @@ pub fn buildRepoGraph(alloc: std.mem.Allocator, io: std.Io, repo_root: []const u
         }
     }
 
-    // Parse tests/cmake/*.cmake
-    var removed_srcs = std.StringHashMap(void).init(alloc);
-    const cmake_dir = try std.fs.path.join(alloc, &.{ repo_root, "tests/cmake" });
-    var cmake_files: std.ArrayList([]const u8) = .empty;
-    try fs_util.collectFilesRecursive(alloc, io, cmake_dir, &.{"build"}, &cmake_files);
-    for (cmake_files.items) |cf| {
-        if (!std.mem.endsWith(u8, cf, ".cmake")) continue;
-        const ctxt = fs_util.readFileAlloc(alloc, io, cf, 1024 * 1024) catch continue;
-        const clean = try stripCmakeComments(alloc, ctxt);
-        for (try extractCalls(alloc, clean, "ra8_add_zig_library")) |toks| {
-            var zn: []const u8 = "";
-            var zr: []const u8 = "";
-            var cur: []const u8 = "";
-            for (toks) |tok| {
-                if (std.mem.eql(u8, tok, "NAME") or std.mem.eql(u8, tok, "ZIG_ROOT") or std.mem.eql(u8, tok, "LIBRARY_NAME") or std.mem.eql(u8, tok, "DEPENDS")) {
-                    cur = tok;
-                } else if (std.mem.eql(u8, cur, "NAME") and zn.len == 0) {
-                    zn = tok;
-                    cur = "";
-                } else if (std.mem.eql(u8, cur, "ZIG_ROOT") and zr.len == 0) {
-                    zr = (try normalizeCmakePath(alloc, repo_root, tok)) orelse "";
-                    cur = "";
-                }
-            }
-            if (zn.len > 0 and zr.len > 0) {
-                const ctgt = try std.fmt.allocPrint(alloc, "{s}_zig_library", .{zn});
-                const cname = try std.fmt.allocPrint(alloc, "{s}_zig_tests", .{zn});
-                try ensureCtest(alloc, &graph, ctgt, cname);
-                if (graph.modules.contains(zr)) {
-                    try graph.test_targets.getPtr(ctgt).?.modules.put(zr, {});
-                    try addToSetMap(alloc, &graph.module_to_tests, zr, ctgt);
-                }
-            }
-        }
-        if (std.mem.eql(u8, std.fs.path.basename(cf), "unit_tests.cmake")) {
-            for (try extractCalls(alloc, clean, "list")) |toks| {
-                if (toks.len >= 3 and std.mem.eql(u8, toks[0], "REMOVE_ITEM") and std.mem.eql(u8, toks[1], "RA8_TEST_SOURCES")) {
-                    for (toks[2..]) |item| {
-                        if (try normalizeCmakePath(alloc, repo_root, item)) |n| try removed_srcs.put(n, {});
-                    }
-                }
-            }
-        }
-        for (try extractCalls(alloc, clean, "ra8_add_test")) |toks| {
-            if (toks.len >= 2) {
-                try ensureCtest(alloc, &graph, toks[0], toks[0]);
-                if (try normalizeCmakePath(alloc, repo_root, toks[1])) |n| try registerSource(alloc, io, &graph, &aux_hdrs, toks[0], n);
-            }
-        }
-        for (try extractCalls(alloc, clean, "add_executable")) |toks| {
-            if (toks.len >= 2 and !std.mem.startsWith(u8, toks[0], "${") and !std.mem.eql(u8, toks[0], "test_reflow_v2")) {
-                try ensureCtest(alloc, &graph, toks[0], toks[0]);
-                for (toks[1..]) |st| {
-                    if (try normalizeCmakePath(alloc, repo_root, st)) |n| try registerSource(alloc, io, &graph, &aux_hdrs, toks[0], n);
-                }
-            }
-        }
-        for (try extractCalls(alloc, clean, "target_sources")) |toks| {
-            if (toks.len >= 3 and !std.mem.startsWith(u8, toks[0], "${") and !std.mem.eql(u8, toks[0], "test_reflow_v2")) {
-                for (toks[1..]) |st| {
-                    if (std.mem.eql(u8, st, "PRIVATE") or std.mem.eql(u8, st, "PUBLIC") or std.mem.eql(u8, st, "INTERFACE")) continue;
-                    if (try normalizeCmakePath(alloc, repo_root, st)) |n| try registerSource(alloc, io, &graph, &aux_hdrs, toks[0], n);
-                }
-            }
-        }
-    }
-
-    // Auto-glob tests/*/src/test_*.c, apps/board/stand_alone/*/tests/src/test_*.c, apps/shared_libs/*/tests/src/test_*.c
     for ([_][]const u8{ "tests", "apps/board/stand_alone", "apps/shared_libs" }) |aroot| {
         const tdir = try std.fs.path.join(alloc, &.{ repo_root, aroot });
         var tfiles: std.ArrayList([]const u8) = .empty;
@@ -543,14 +370,12 @@ pub fn buildRepoGraph(alloc: std.mem.Allocator, io: std.Io, repo_root: []const u
             const rel = std.mem.trimStart(u8, tf[repo_root.len..], "/");
             if (!std.mem.eql(u8, aroot, "tests") and std.mem.indexOf(u8, rel, "/tests/src/") == null) continue;
             if (std.mem.eql(u8, aroot, "tests") and std.mem.indexOf(u8, rel, "/src/") == null) continue;
-            if (removed_srcs.contains(rel)) continue;
             const stem = bn[0 .. bn.len - 2];
             try ensureCtest(alloc, &graph, stem, stem);
             try registerSource(alloc, io, &graph, &aux_hdrs, stem, rel);
         }
     }
 
-    // Special suites
     if (fs_util.fileExists(io, try std.fs.path.join(alloc, &.{ repo_root, "tests/host/src/exfat_fs_test.c" }))) {
         try ensureCtest(alloc, &graph, "test_ra8_fs_exfat", "test_ra8_fs_exfat");
         try registerSource(alloc, io, &graph, &aux_hdrs, "test_ra8_fs_exfat", "tests/host/src/exfat_fs_test.c");

@@ -28,7 +28,7 @@ The build selects exactly one device through `libs/ra8_core/inc/ra8_device.h`:
 | Define | Set by | Meaning |
 |--------|--------|---------|
 | `RA8_DEVICE_RA8D2` | Default when no device flag is supplied | RA8D2 and the current default build. |
-| `RA8_DEVICE_RA8P1` | `cmake/toolchain-ra8p1.cmake` | RA8P1, including the NPU. Same `-mfpu` as the RA8D2 (FPU correction below). |
+| `RA8_DEVICE_RA8P1` | `tests/zig_build_graph/device.zig` (`libs/ra8_board_ra8p1`) | RA8P1, including the NPU. Same `-mfpu` as the RA8D2 (FPU correction below). |
 
 Feature code uses the derived `RA8_HAS_NPU` and `RA8_HAS_NPUCLK` capability
 macros instead of testing the device name directly. `ra8_emulator` mirrors the
@@ -106,8 +106,8 @@ It is not boilerplate per document either: both datasheets separately describe
 the secondary M33 as "single-precision" only, so the per-core wording is
 deliberate, it just does not differ between the two parts.
 
-**What changed in the tree.** The RA8P1 now inherits `-mfpu=fpv5-sp-d16` from
-`toolchain-ra8d2.cmake` like everything else, which is the correctness-safe
+**What changed in the tree.** The RA8P1 now uses the same single-precision FPU
+profile (`tests/zig_build_graph/device.zig` / `arm_flags.zig`) like everything else, which is the correctness-safe
 option on a part whose vendor header declares no DP FPU: `.f64` opcodes are
 UNDEFINED on a single-precision FPU, i.e. a HardFault on first silicon. The DP
 build survives as an explicit evaluation switch,
@@ -315,7 +315,7 @@ exceeds capacity, so the distinction cannot quietly erode.
 - `libs/ra8_board_ra8p1/ld/linker_script.ld` uses the canonical single-precision
   FPU core profile (`fpv5-sp-d16`; DP-FPU is bench-gated via `-DRA8P1_DP_FPU=ON`)
   and documents the 64 KiB TCM floor vs 128 KiB ECC capacity.
-- `libs/ra8_board_ra8p1/ld/linker_script_cpu1.ld` and `ld/cpu1_memory_map.cmake`
+- `libs/ra8_board_ra8p1/ld/linker_script_cpu1.ld` and `ld/cpu1_memory_map.zon`
   partition CPU1 at `0x020C0000` (256 KiB MRAM) and `0x22190000` (64 KiB SRAM
   inside Region 4), noting CPU1's 64 KiB CTCM/STCM and 16 KiB bus C/S-Cache
   stay disabled out of reset.

@@ -41,7 +41,7 @@ apps/board/stand_alone/<product>/ a proving product, structured as its own repo
   apps/board/stand_alone/<product>/src/main.c application entry
   apps/board/stand_alone/<product>/src/*.c    app-private implementations
   app-local headers belong in a root-level directory named inc
-  CMakeLists.txt                   thin declaration that calls ra8_add_app()
+  app.zon                          declarative firmware manifest
   linker_script.ld                 optional app-local memory-map override
   README.md, configs, assets       non-source artifacts stay at the unit root
 
@@ -68,20 +68,21 @@ the default.
 
 ### The build
 
-The top-level `CMakeLists.txt` discovers every selected app through
-`scripts/dev/ra8_apps.py`; each app has a main source under its `src`
-directory and a root CMake declaration. All the logic is in one shared recipe,
-`cmake/ra8_add_app.cmake`, so the per-app file only names the app:
+The root Zig build graph (`build.zig` + `tests/zig_build_graph/`) discovers every app
+through its `app.zon` manifest (and `scripts/dev/ra8_apps.py`). All cross-build
+wiring lives in `tests/zig_build_graph/`, so the per-app manifest only declares metadata and dependencies:
 
-```cmake
-ra8_add_app(
-    NAME blink
-    STACK_BYTES 2200
-    DESCRIPTION "Bare-metal blink firmware for RA8D2"
-)
+```zon
+.{
+    .name = "blink",
+    .stack_bytes = 2200,
+    .description = "Bare-metal blink firmware for RA8D2",
+}
 ```
 
-`ra8_add_app()` links the selected app's sources, the boot files, and the linker script
+First-party Zig packages live strictly in-tree under `libs/` and `apps/shared_libs/`
+in `bsikar/ra8-firmware` and are wired via `build.zig.zon` and direct `@import`s.
+`cross_image.zig` links the selected app's sources, the boot files, and the linker script
 (the app-local copy if present, else the board's) and the `ra8_*` libraries,
 `ra8_secure_app` among them. Its remaining options -- which board, which extra
 libraries, whether the app skips the NSC layer -- are documented in that

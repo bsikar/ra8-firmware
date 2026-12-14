@@ -42,22 +42,17 @@ pub const RepoGraph = struct {
 const full_exact_paths = [_][]const u8{
     ".zig-host-target.json",
     ".zig-test-contract.json",
-    "CMakeLists.txt",
-    "CMakePresets.json",
     "build.zig",
     "build.zig.zon",
     "justfile",
     "tests/build.zig",
     "tests/build.zig.zon",
-    "tests/CMakeLists.txt",
 };
 
 const full_prefixes = [_][]const u8{
     "arch/",
-    "cmake/",
     "port/",
     "soc/",
-    "tests/cmake/",
     "tests/fixtures/",
     "tests/mocks/",
     "tests/support/",

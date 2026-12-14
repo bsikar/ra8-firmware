@@ -20,7 +20,7 @@ const std = @import("std");
 const src_tree = @import("src_tree.zig");
 
 const app_table = @import("app_table.zig");
-const cmake_vars = @import("cmake_vars.zig");
+const memory_map_vars = @import("memory_map_vars.zig");
 
 const CrossApp = app_table.CrossApp;
 
@@ -119,15 +119,15 @@ fn threadxHeap(b: *std.Build, region: []const u8) []const u8 {
 ///
 /// Template and addresses are both READ, never transcribed: cpu1_image.ld.in
 /// is where the linker-script checkers see g_ra8_ls_cpu1_mram_start and
-/// g_ra8_ls_cpu1_stack_top declared, and cpu1_memory_map.cmake is the one
+/// g_ra8_ls_cpu1_stack_top declared, and cpu1_memory_map.zon is the one
 /// definition of the window since RA8FW-309. Copying either into Zig would create
 /// the second copy that RA8FW-309 existed to delete.
 fn cpu1Image(b: *std.Build, board: []const u8) []const u8 {
     const template_path = b.fmt("{s}/ld/cpu1_image.ld.in", .{board});
-    const map_path = b.fmt("{s}/ld/cpu1_memory_map.cmake", .{board});
+    const map_path = b.fmt("{s}/ld/cpu1_memory_map.zon", .{board});
 
     const template = read(b, template_path);
-    const vars = cmake_vars.parse(b.allocator, read(b, map_path));
+    const vars = memory_map_vars.parse(b.allocator, read(b, map_path));
 
     const origin = vars.get("RA8_CPU1_IMAGE_ORIGIN", map_path);
     const stack_top = vars.get("RA8_CPU1_STACK_TOP_EXPR", map_path);
@@ -159,8 +159,8 @@ fn cpu1Image(b: *std.Build, board: []const u8) []const u8 {
 /// tried and both mislaying the image on cpu1_pingpong_ipc: an appended
 /// SECTIONS block gets no usable counter from the board map.
 fn nsInlineImage(b: *std.Build, board: []const u8) []const u8 {
-    const map_path = b.fmt("{s}/ld/ns_inline_memory_map.cmake", .{board});
-    const vars = cmake_vars.parse(b.allocator, read(b, map_path));
+    const map_path = b.fmt("{s}/ld/ns_inline_memory_map.zon", .{board});
+    const vars = memory_map_vars.parse(b.allocator, read(b, map_path));
 
     const mram_origin = vars.get("RA8_NS_INLINE_MRAM_ORIGIN", map_path);
     const mram_length = vars.get("RA8_NS_INLINE_MRAM_LENGTH", map_path);

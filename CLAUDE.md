@@ -26,7 +26,7 @@ maintained once instead of copied into two files.
 | **Board** | EK-RA8D2 with 7.0-inch 1024x600 parallel TFT, OV5640 5 MP camera |
 | **External Memory** | 64 MB Octo-SPI flash, 64 MB SDRAM |
 | **Debugger** | On-board SEGGER J-Link OB (SWD/JTAG) |
-| **Toolchain** | Zig 0.17.0 (`zig cc` + `ld.lld`) + legacy CMake |
+| **Toolchain** | Zig 0.17.0 (`zig cc` + `ld.lld` + `elf_tool`) |
 | **RTOS** | Optional Eclipse ThreadX 6.5.0; applications may instead use a bare-metal main loop. |
 
 ## Development Approach
@@ -35,9 +35,9 @@ maintained once instead of copied into two files.
   both bare-metal applications and applications that link the first-party
   ThreadX port.
 - **No Renesas FSP code in this tree.** FSP headers and app notes may be used as **reference material** when writing the HAL, but every source file in `libs/` is hand-written under the rules below.
-- **No vendor-generated build graphs or project files.** Just and CMake remain
+- **No vendor-generated build graphs or project files.** `just` and `build.zig` remain
   the command-line source of truth. Checked-in VS Code settings/tasks and CLion
-  CMake integration may wrap those canonical commands, but e2 studio, IAR, and
+  configurations may wrap those canonical commands, but e2 studio, IAR, and
   Keil project files are NOT checked in.
 - **Reference material lives in `docs/reference/`**: the RA8D2 datasheet, Hardware User's Manual, technical brief, and high-temperature-operation app note are committed so they are always at hand.
 
@@ -157,7 +157,7 @@ a former host-app `webp_stub.c` each defined the real symbol
 wrapped, tested and fuzzed in this same repository. Both tools offered WebP
 conversion that could never work. The stubs existed because the libwebp build
 recipe was not reachable from a standalone host tool; the fix was to make it
-reachable (`cmake/ra8_webp_vendor.cmake`), not to fake the symbol.
+reachable (`tests/zig_build_graph/vendored_soup.zig`), not to fake the symbol.
 
 ### The only exception: hardware that does not physically exist yet
 
@@ -273,7 +273,7 @@ typedef struct {
 
 ## Character Encoding Policy
 
-**MANDATORY:** ALL source files in this project must use **pure 7-bit ASCII only** (Unicode code points U+0000-U+007F). This applies to every `.c`, `.h`, `.cpp`, `.hpp`, `.cmake`, `.md`, `.yml`, `.sh`, `.py` file -- including comments, documentation, and string literals.
+**MANDATORY:** ALL source files in this project must use **pure 7-bit ASCII only** (Unicode code points U+0000-U+007F). This applies to every `.c`, `.h`, `.cpp`, `.hpp`, `.zig`, `.zon`, `.md`, `.yml`, `.sh`, `.py` file -- including comments, documentation, and string literals.
 
 **Rationale:** Multi-byte UTF-8 characters break downstream toolchains (static analyzers, MISRA checkers, code coverage tools, Windows IDEs, and the embedded debugger console).
 
@@ -901,11 +901,9 @@ Mock injection (DIP) is preferred, but some validation paths can only be reached
 
 ```
 ra8-firmware/
-  CMakeLists.txt               Top-level CMake -- consumes the selected app
-                               inventory from scripts/dev/ra8_apps.py
+  build.zig                    Root Zig build graph (ARM firmware, host tests, checks, tools)
+  build.zig.zon                In-tree Zig module graph and pinned SOUP dependencies
   justfile                     Top-level shorthand: `just apps::build <app>` / `just build_all`
-  cmake/
-    toolchain-ra8d2.cmake      arm-none-eabi cross-compile settings
   examples/
     ek_ra8d2/                  Stock EK-RA8D2 evaluation kit (no extra HW)
       hw_validated/            Apps confirmed on hardware, grouped as c6/hil/manual
@@ -914,7 +912,7 @@ ra8-firmware/
     <tier>/.../<app>/          Each selected app dir contains:
       examples/ek_ra8d2/<tier>/.../<app>/src/main.c
                                Application entry
-      CMakeLists.txt           Per-app cmake target
+      app.zon                  Per-app firmware manifest
       examples/ek_ra8d2/<tier>/.../<app>/inc/
                                Optional app-local interfaces
       hil.conf                 Optional HIL/EIL contract
@@ -976,8 +974,7 @@ ra8-firmware/
 For RA8D2, create a new directory
 `examples/ek_ra8d2/<tier>/.../<newapp>/` containing:
 1. `examples/ek_ra8d2/<tier>/.../<newapp>/src/main.c` -- the application entry.
-2. `CMakeLists.txt` using `ra8_add_app(NAME ...)` (copy a current sibling and
-   update its declared name and dependencies).
+2. `app.zon` declaring `.name`, `.stack_bytes`, `.description`, and any `.libs`/`.uses`.
 3. A `README.md` describing purpose, execution, and validation status; add
    `hil.conf` only when the app participates in HIL/EIL.
 
@@ -989,7 +986,7 @@ Keep every app-local source under
 `examples/<platform>/<tier>/.../<app>/src/` and every app-local header under
 `examples/<platform>/<tier>/.../<app>/inc/`.
 
-The next `just build_all` from the repo root re-discovers it -- no changes needed to the top-level `CMakeLists.txt` or top-level `justfile`.
+The next `just build_all` from the repo root re-discovers it -- no changes needed to the root `build.zig` or top-level `justfile`.
 
 ---
 

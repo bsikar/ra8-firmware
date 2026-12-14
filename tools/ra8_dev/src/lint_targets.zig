@@ -10,7 +10,7 @@ const fs_util = @import("fs_util.zig");
 
 pub const tracked_floor: usize = 1000;
 
-pub const languages = [_][]const u8{ "c", "python", "shell", "cmake", "yaml", "just", "ld", "zig", "go" };
+pub const languages = [_][]const u8{ "c", "python", "shell", "yaml", "just", "ld", "zig", "go" };
 
 const excluded_prefixes = [_][]const u8{
     "libs/third_party/",
@@ -82,7 +82,6 @@ pub fn isExcluded(rel: []const u8, lang: ?[]const u8) bool {
 
 pub fn languageOf(alloc: std.mem.Allocator, io: std.Io, repo_root: []const u8, rel: []const u8) ?[]const u8 {
     const base = std.fs.path.basename(rel);
-    if (std.mem.eql(u8, base, "CMakeLists.txt")) return "cmake";
     if (std.mem.eql(u8, base, "justfile") or std.mem.eql(u8, base, "Justfile")) return "just";
 
     const suffix_map = [_]struct { sfx: []const u8, lang: []const u8 }{
@@ -97,7 +96,6 @@ pub fn languageOf(alloc: std.mem.Allocator, io: std.Io, repo_root: []const u8, r
         .{ .sfx = ".py", .lang = "python" },
         .{ .sfx = ".sh", .lang = "shell" },
         .{ .sfx = ".bash", .lang = "shell" },
-        .{ .sfx = ".cmake", .lang = "cmake" },
         .{ .sfx = ".yml", .lang = "yaml" },
         .{ .sfx = ".yaml", .lang = "yaml" },
         .{ .sfx = ".go", .lang = "go" },

@@ -15,7 +15,7 @@ firmware as Software Of Unknown Provenance (SOUP).
 - **Upstream URL**: https://github.com/eclipse-threadx/netxduo
 - **Local path**: none. Pinned in `build.zig.zon` as the upstream tarball
   (url + Zig content hash) and fetched into the Zig package cache by
-  `cmake/zig_package.cmake`.
+  `tests/zig_build_graph/middleware_soup.zig`.
 
 ## Provenance
 
@@ -51,16 +51,14 @@ firmware as Software Of Unknown Provenance (SOUP).
     `examples/ek_ra8d2/hw_validated/c6/`: `c6_wifi_join` and `wifi_hal_join`,
     which additionally compile the vendored DHCP client
     (`addons/dhcp/nxd_dhcp_client.c`) to take an address on the bench network,
-    plus `c6_camera_livestream` and `c6_camera_mjpeg`. Those two declare their
-    middleware through the shared
-    `examples/ek_ra8d2/common/c6_camera_server/c6_camera_server.cmake`
-    wrapper rather than in their own `CMakeLists.txt`, which is why an earlier
-    read of this record missed them.
+    plus `c6_camera_livestream` and `c6_camera_mjpeg`, which declare `netxduo`
+    in `.uses` in their `app.zon` manifests alongside the shared
+    `examples/ek_ra8d2/common/c6_camera_server/` package.
 - Integrity claim category: data-handling (frame parsing).
 
 ### What is not built
 
-- **NetX Secure is compiled by nothing.** `cmake/netxduo.cmake` adds
+- **NetX Secure is compiled by nothing.** `tests/zig_build_graph/middleware_soup.zig` adds
   `nx_secure/inc` to the include path and nothing else. All 314
   `nx_secure/` files are outside the build graph. TLS in this firmware is Mbed
   TLS behind `libs/ra8_tls/`; no NetX TLS record layer exists in any image, so

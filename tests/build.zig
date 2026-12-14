@@ -310,7 +310,7 @@ pub fn build(b: *std.Build) void {
 
     const mocks_support_step = b.step(
         "mocks-support",
-        "Build and install Zig mock/support archives and fake_mmap objects for CMake",
+        "Build and install Zig mock/support archives and fake_mmap objects",
     );
     const install_mocks = b.addInstallArtifact(bundle.mocks_lib, .{});
     const install_fw_os = b.addInstallArtifact(bundle.support_fw_os, .{});

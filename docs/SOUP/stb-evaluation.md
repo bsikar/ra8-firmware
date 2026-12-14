@@ -24,8 +24,8 @@ As part of the SOUP reduction review, `apps/shared_libs/third_party/stb/` was ev
   - `apps/shared_libs/rabook_compile/src/ra8_rabook_pipeline.c` (`internal_transcode_image` calls `stbi_load_from_memory` directly when `RA8_RABOOK_NO_RASTER` is not defined).
   - `apps/shared_libs/comic/src/comic_tiles.c` (`ra8_imgdec_mux` + `ra8_img_imgdec_bind`).
 - **Firmware apps, host tools, and host parity**:
-  - `apps/board/stand_alone/ereader/CMakeLists.txt` (compiles `stb_image_impl.c`).
-  - `examples/ek_ra8d2/` raster and e-reader examples (`ereader_image`, `ereader_jpeg`, `ereader_imgfmt`, `ereader_cover`, `ereader_shelf`, `import_reader`, `reflow_content`) via `cmake/ra8_app/sources.cmake` (`LIBS reflow` / `rabook_compile`). `compile_on_m33` compiles with `-DRA8_RABOOK_NO_RASTER` and links no `stb_image`.
+  - `apps/board/stand_alone/ereader/app.zon` (uses `stb_image_impl.c`).
+  - `examples/ek_ra8d2/` raster and e-reader examples (`ereader_image`, `ereader_jpeg`, `ereader_imgfmt`, `ereader_cover`, `ereader_shelf`, `import_reader`, `reflow_content`) via `tests/zig_build_graph/middleware_soup.zig` (`LIBS reflow` / `rabook_compile`). `compile_on_m33` compiles with `-DRA8_RABOOK_NO_RASTER` and links no `stb_image`.
   - `tools/rabook_imagepack/build.zig` (links `reflow` `stb_image` artifact via `ra8_fmt` / `rabook_compile`).
   - `tools/rabook_viewer/build.zig` (links `reflow` `stb_image` artifact).
   - `tools/epub_compile/src/{gray4_kernel.py,rabook_blob.py}` (mirrors `stbi__compute_y` `(77*R + 150*G + 29*B) >> 8` and `stbi__convert_16_to_8` for host-device byte-parity).
@@ -39,14 +39,14 @@ As part of the SOUP reduction review, `apps/shared_libs/third_party/stb/` was ev
   - `apps/shared_libs/epub/src/epub_chapter_abi.zig` (`internal_font_init` and `internal_render_into`).
   - `libs/ra8_imgdec/src/{ra8_stbtt_alloc.zig,ra8_stbtt_guard.zig}` (96 KiB `.sdram_data` scratch arena hooks and `ra8_stbtt_sfnt_dir_in_bounds` validator).
 - **Firmware apps and host tools**:
-  - `apps/board/stand_alone/ereader/CMakeLists.txt` (compiles `stb_truetype_impl.c` with `ra8_stbtt_alloc`).
-  - `examples/ek_ra8d2/` e-reader/reflow/epub examples via `cmake/ra8_app/{sources,vendored}.cmake`.
+  - `apps/board/stand_alone/ereader/app.zon` (uses `stb_truetype_impl.c` with `ra8_stbtt_alloc`).
+  - `examples/ek_ra8d2/` e-reader/reflow/epub examples via `tests/zig_build_graph/{cross_sources,vendored_soup}.zig`.
   - `apps/shared_libs/rabook_import/build.zig` and `tools/rabook_viewer/build.zig` (link `reflow` `stb_truetype` / `stb_truetype_arena` artifacts).
 - **Tests and fuzzers**:
   - `apps/shared_libs/epub/tests/src/test_epub_chapter_cov.c`, `apps/shared_libs/reflow/tests/{reflow_shaping_test,reflow_render_face_test}.zig`, `tests/graphics/src/test_ra8_stbtt_guard.c`, `tools/rabook_viewer/tests/src/test_viewer_portable_arena.c`, `tests/fuzz/src/fuzz_ra8_stbtt.c`.
-- **Shared Zig/CMake build definitions**:
+- **Shared Zig build definitions**:
   - `apps/shared_libs/reflow/build.zig` exports `stb_truetype`, `stb_truetype_arena`, `stb_image`, and `stb_include`.
-  - `tests/cmake/{core_hal,library_sources,unit_tests,tests_storage,tests_crypto,tests_xml}.cmake`, `tests/zig_host/{core_hal,paths}.zig`, `tests/fuzz/CMakeLists.txt`, and `tests/fixtures/epub/run_probe.sh`.
+  - `tests/zig_host/{core_hal,paths,fuzz_tests}.zig`, and `tests/fixtures/epub/run_probe.sh`.
 
 ## Evaluation 1: `stb_image` vs `libs/ra8_imgdec` (and First-Party Decoders)
 
@@ -78,6 +78,6 @@ As part of the SOUP reduction review, `apps/shared_libs/third_party/stb/` was ev
 
 ## Bounded Changes Executed
 
-- Guard `#include "stb_image.h"` inside `#ifndef RA8_RABOOK_NO_RASTER` in `apps/shared_libs/rabook_compile/src/ra8_rabook_pipeline.c`, and remove the unneeded `apps/shared_libs/third_party/stb` include directory from `examples/ek_ra8d2/hw_pending/compile_on_m33/CMakeLists.txt`.
+- Guard `#include "stb_image.h"` inside `#ifndef RA8_RABOOK_NO_RASTER` in `apps/shared_libs/rabook_compile/src/ra8_rabook_pipeline.c`, and remove the unneeded `apps/shared_libs/third_party/stb` include directory from `examples/ek_ra8d2/hw_pending/compile_on_m33/app.zon`.
 - Sync `docs/SOUP/stb.md` and `docs/SOUP/README.md` with the current Zig/C consumer paths and 2026-12-12 review record.
 - No files in `apps/shared_libs/third_party/stb/` were removed or altered, so `THIRD_PARTY_LICENSES.md`, `scripts/gen/sbom_registry.py`, and `docs/sbom/ra8-firmware.cdx.json` remain unchanged and verified via `scripts/gen/gen_sbom.py --check`.

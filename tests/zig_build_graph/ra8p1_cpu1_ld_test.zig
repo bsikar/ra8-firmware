@@ -50,8 +50,8 @@ test "the RA8P1 CPU1 windows sit in Figure 6's MRAM user area and the shared ban
 
 const ra8p1_fragment = "libs/ra8_board_ra8p1/ld/cpu1_image.ld.in";
 const ek_ra8d2_fragment = "libs/ra8_board_ek_ra8d2/ld/cpu1_image.ld.in";
-const ra8p1_map = "libs/ra8_board_ra8p1/ld/cpu1_memory_map.cmake";
-const ek_ra8d2_map = "libs/ra8_board_ek_ra8d2/ld/cpu1_memory_map.cmake";
+const ra8p1_map = "libs/ra8_board_ra8p1/ld/cpu1_memory_map.zon";
+const ek_ra8d2_map = "libs/ra8_board_ek_ra8d2/ld/cpu1_memory_map.zon";
 
 fn fromMarker(text: []const u8, marker: []const u8) ![]const u8 {
     const start = std.mem.indexOf(u8, text, marker) orelse return error.NoMarker;
@@ -64,7 +64,7 @@ fn setLines(allocator: std.mem.Allocator, text: []const u8) ![]u8 {
     errdefer out.deinit(allocator);
     var lines = std.mem.splitScalar(u8, text, '\n');
     while (lines.next()) |line| {
-        if (!std.mem.startsWith(u8, line, "set(")) continue;
+        if (!std.mem.startsWith(u8, std.mem.trimStart(u8, line, " \t"), ".RA8_")) continue;
         try out.appendSlice(allocator, line);
         try out.append(allocator, '\n');
     }
@@ -90,6 +90,6 @@ test "the RA8P1 CPU1 window module sets what the EK-RA8D2 one sets" {
     const ek_sets = try setLines(allocator, ek);
     defer allocator.free(ek_sets);
     try std.testing.expectEqualStrings(ek_sets, ra8p1_sets);
-    try std.testing.expect(std.mem.indexOf(u8, ra8p1_sets, "set(RA8_CPU1_IMAGE_ORIGIN 0x020C0000)") != null);
-    try std.testing.expect(std.mem.indexOf(u8, ra8p1_sets, "set(RA8_CPU1_SRAM_ORIGIN 0x22190000)") != null);
+    try std.testing.expect(std.mem.indexOf(u8, ra8p1_sets, ".RA8_CPU1_IMAGE_ORIGIN = \"0x020C0000\",") != null);
+    try std.testing.expect(std.mem.indexOf(u8, ra8p1_sets, ".RA8_CPU1_SRAM_ORIGIN = \"0x22190000\",") != null);
 }

@@ -64,9 +64,7 @@ first time.
 ## Coupling maps
 
 Who actually includes whom, derived from the `#include` edges between `libs/`
-and `port/` -- not from the CMake graph, which cannot answer it (every
-`libs/*/CMakeLists.txt` is a no-op and consumers glob the sources into one
-object library). The number on each arrow is how many files carry that edge.
+and `port/` -- not from static source inspection across `build.zig.zon` and header includes. The number on each arrow is how many files carry that edge.
 
 - [I/O fabric](../docs/diagrams/io_fabric.svg) -- `ra8_io` and the adapters above it, down to `ra8_fs` and the SD driver.
 - [Book pipeline](../docs/diagrams/book_pipeline.svg) -- EPUB and comics into a paged container; the densest cluster in the tree.

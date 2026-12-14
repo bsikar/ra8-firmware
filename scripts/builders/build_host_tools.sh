@@ -10,10 +10,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
 tool_dirs() {
-  # RA8FW-999: a tool is discovered through its build graph. Migrated tools
-  # carry build.zig; not-yet-migrated ones still carry CMakeLists.txt until
-  # their turn in the migration.
-  find "$REPO_ROOT/tools" -mindepth 2 -maxdepth 2 \( -name build.zig -o -name CMakeLists.txt \) -type f -print0 |
+  # Every host tool is discovered through its build.zig under tools/<name>/.
+  find "$REPO_ROOT/tools" -mindepth 2 -maxdepth 2 -name build.zig -type f -print0 |
     sort -z |
     while IFS= read -r -d '' build_file; do dirname "$build_file"; done | sort -u
 }
@@ -34,15 +32,14 @@ list_tools() {
 
 build_one() {
   local dir="$1" name="${1##*/}"
-  if [ "$name" = ra8_emulator ] && [ ! -f "$dir/build.zig" ] && [ ! -f "$dir/CMakeLists.txt" ]; then
+  if [ "$name" = ra8_emulator ] && [ ! -f "$dir/build.zig" ]; then
     echo "tools/ra8_emulator is a submodule (bsikar/ra8-emulator) and is not checked out." >&2
     echo "Run 'git submodule update --init --recursive tools/ra8_emulator' and retry." >&2
     return 1
   fi
   echo "==> Building tools/$name"
   if [ -f "$dir/build.zig" ]; then
-    # Built through the Zig graph (RA8FW-999). The tool installs its binary
-    # under build/bin/ beside the CMake-era build/ layout it replaced.
+    # Built through the Zig graph, installing its binary under build/bin/.
     if ! (cd "$dir" && zig build --prefix build); then
       echo "tools/$name failed to build." >&2
       echo "Run 'just setup' and ensure the pinned Zig toolchain is on PATH (see docs/TOOLCHAIN.md)." >&2

@@ -1,0 +1,11 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Brighton Sikarskie
+//
+// CPU1 (Cortex-M33) image window memory map for EK-RA8D2.
+.{
+    .RA8_CPU1_IMAGE_ORIGIN = "0x020C0000",
+    .RA8_CPU1_IMAGE_LENGTH = "256K",
+    .RA8_CPU1_SRAM_ORIGIN = "0x22190000",
+    .RA8_CPU1_SRAM_LENGTH = "64K",
+    .RA8_CPU1_STACK_TOP_EXPR = "0x22190000 + 64K",
+}

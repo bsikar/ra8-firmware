@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Port of scripts/dev/ra8_apps.py: firmware application discovery, selection,
-//! build-variant resolution, and matrix emission (CMake, app.zon, Rust).
+//! build-variant resolution, and matrix emission (app.zon, Rust).
 
 const std = @import("std");
 const fs_util = @import("fs_util.zig");
@@ -27,7 +27,6 @@ pub const BuildConfig = struct {
     id: []const u8,
     app: AppRecord,
     variant: []const u8,
-    cmake_args: []const []const u8,
     build_suffix: []const u8,
 };
 
@@ -52,13 +51,6 @@ fn parseQuotedField(text: []const u8, needle: []const u8) ?[]const u8 {
 }
 
 pub fn parseDesc(alloc: std.mem.Allocator, io: std.Io, app_dir: []const u8) ![]const u8 {
-    const cmake_path = try std.fs.path.join(alloc, &.{ app_dir, "CMakeLists.txt" });
-    if (fs_util.readFileAlloc(alloc, io, cmake_path, 512 * 1024)) |cmake_text| {
-        if (parseQuotedField(cmake_text, "DESCRIPTION")) |d| {
-            return alloc.dupe(u8, trimAscii(d));
-        }
-    } else |_| {}
-
     const zon_path = try std.fs.path.join(alloc, &.{ app_dir, "app.zon" });
     if (fs_util.readFileAlloc(alloc, io, zon_path, 256 * 1024)) |zon_text| {
         if (parseQuotedField(zon_text, ".description")) |d| {
@@ -171,30 +163,12 @@ fn appendExampleApps(
             try dirs.append(alloc, d);
         }
     }
-    var cmake_dirs: std.ArrayList([]const u8) = .empty;
-    try iterManifestDirs(alloc, io, examples_dir, "CMakeLists.txt", &.{"build"}, &cmake_dirs);
-    for (cmake_dirs.items) |d| {
-        if (!seen.contains(d)) {
-            try seen.put(d, {});
-            try dirs.append(alloc, d);
-        }
-    }
 
     for (dirs.items) |app_dir| {
         if (!try hasMainEntry(alloc, io, app_dir)) continue;
         const group = try relativeGroup(alloc, app_dir, examples_dir);
         if (group.len == 0 or std.mem.startsWith(u8, group, "shared")) continue;
-        const zon_path = try std.fs.path.join(alloc, &.{ app_dir, "app.zon" });
-        const toolchain = if (include_zig_arm and fs_util.fileExists(io, zon_path))
-            "zig-arm"
-        else if (std.mem.eql(u8, group, "fpb_ra8e1") or std.mem.startsWith(u8, group, "fpb_ra8e1/"))
-            "cmake/toolchain-ra8e1.cmake"
-        else if (std.mem.eql(u8, group, "fpb_ra4t1") or std.mem.startsWith(u8, group, "fpb_ra4t1/"))
-            "cmake/toolchain-ra4t1.cmake"
-        else if (std.mem.indexOf(u8, group, "ra8p1") != null)
-            "cmake/toolchain-ra8p1.cmake"
-        else
-            "cmake/toolchain-ra8d2.cmake";
+        const toolchain = "zig-arm";
 
         try records.append(alloc, .{
             .name = std.fs.path.basename(app_dir),
@@ -250,25 +224,13 @@ fn appendBoardApps(
             try dirs.append(alloc, d);
         }
     }
-    var cmake_dirs: std.ArrayList([]const u8) = .empty;
-    try iterManifestDirs(alloc, io, board_dir, "CMakeLists.txt", &.{"build"}, &cmake_dirs);
-    for (cmake_dirs.items) |d| {
-        if (!seen.contains(d)) {
-            try seen.put(d, {});
-            try dirs.append(alloc, d);
-        }
-    }
     for (dirs.items) |app_dir| {
         if (!try hasMainEntry(alloc, io, app_dir)) continue;
         const leaf = std.fs.path.basename(app_dir);
         const name = if (std.mem.eql(u8, leaf, "ereader")) "ra8d2-ereader" else leaf;
         const parsed = try parseDesc(alloc, io, app_dir);
         const desc = if (parsed.len > 0) parsed else "E-reader product firmware";
-        const zon_path = try std.fs.path.join(alloc, &.{ app_dir, "app.zon" });
-        const toolchain = if (include_zig_arm and fs_util.fileExists(io, zon_path))
-            "zig-arm"
-        else
-            "cmake/toolchain-ra8d2.cmake";
+        const toolchain = "zig-arm";
         try records.append(alloc, .{
             .name = name,
             .group = "board/stand_alone",
@@ -292,8 +254,8 @@ fn sortAppRecords(items: []AppRecord) void {
 
 pub fn getApps(alloc: std.mem.Allocator, io: std.Io, repo_root: []const u8) ![]AppRecord {
     var records: std.ArrayList(AppRecord) = .empty;
-    try appendExampleApps(alloc, io, repo_root, false, &records);
-    try appendBoardApps(alloc, io, repo_root, false, &records);
+    try appendExampleApps(alloc, io, repo_root, true, &records);
+    try appendBoardApps(alloc, io, repo_root, true, &records);
     sortAppRecords(records.items);
     return records.items;
 }
@@ -319,7 +281,6 @@ pub fn buildConfigs(alloc: std.mem.Allocator, app: AppRecord) ![]BuildConfig {
         .id = base_id,
         .app = app,
         .variant = default_build_variant,
-        .cmake_args = &.{},
         .build_suffix = "build",
     });
     if (std.mem.eql(u8, app.rel_dir, ereader_rel_dir)) {
@@ -327,7 +288,6 @@ pub fn buildConfigs(alloc: std.mem.Allocator, app: AppRecord) ![]BuildConfig {
             .id = try std.fmt.allocPrint(alloc, "{s}@{s}", .{ base_id, ereader_ns_xip_variant }),
             .app = app,
             .variant = ereader_ns_xip_variant,
-            .cmake_args = &.{"-DRA8_EREADER_NS_XIP=ON"},
             .build_suffix = "build-ns-xip",
         });
     }
@@ -336,7 +296,6 @@ pub fn buildConfigs(alloc: std.mem.Allocator, app: AppRecord) ![]BuildConfig {
             .id = try std.fmt.allocPrint(alloc, "{s}@{s}", .{ base_id, app_settings_variant }),
             .app = app,
             .variant = app_settings_variant,
-            .cmake_args = &.{"-DRA8_APP_SETTINGS=ON"},
             .build_suffix = "build-app-settings",
         });
     }
@@ -488,7 +447,7 @@ pub fn run(
         }
     }
     if (args.len == 0) {
-        try stdout.writeAll("usage: ra8_dev apps <list|dir|toolchain|name|id|build-dir|cmake-args|matrix|--selftest>\n");
+        try stdout.writeAll("usage: ra8_dev apps <list|dir|toolchain|name|id|build-dir|matrix|--selftest>\n");
         try stdout.flush();
         return 0;
     }
@@ -590,11 +549,6 @@ pub fn run(
         try stdout.print("{s}\n", .{cfg.id});
     } else if (std.mem.eql(u8, cmd, "build-dir")) {
         try stdout.print("{s}/{s}\n", .{ cfg.app.rel_dir, cfg.build_suffix });
-    } else if (std.mem.eql(u8, cmd, "cmake-args")) {
-        for (cfg.cmake_args) |arg| {
-            try stdout.writeAll(arg);
-            try stdout.writeByte(0);
-        }
     } else {
         try stderr.print("Error: unknown apps subcommand '{s}'\n", .{cmd});
         try stderr.flush();
@@ -610,7 +564,7 @@ pub fn runSelftest(alloc: std.mem.Allocator, io: std.Io, stdout: *std.Io.Writer,
     defer _ = std.Io.Dir.cwd().deleteTree(io, tmp_base) catch {};
 
     const c_app = try std.fs.path.join(alloc, &.{ tmp_base, "examples/tier/alpha" });
-    try fs_util.writeFile(io, try std.fs.path.join(alloc, &.{ c_app, "CMakeLists.txt" }), "set(RA8_APP_NAME alpha)\nset(DESCRIPTION \"Alpha app\")\n");
+    try fs_util.writeFile(io, try std.fs.path.join(alloc, &.{ c_app, "app.zon" }), ".{\n  .name = \"alpha\",\n  .description = \"Alpha app\",\n}\n");
     try fs_util.writeFile(io, try std.fs.path.join(alloc, &.{ c_app, "src/main.c" }), "void main(void) {}\n");
 
     const z_app = try std.fs.path.join(alloc, &.{ tmp_base, "examples/tier/gamma_zig" });
@@ -622,15 +576,15 @@ pub fn runSelftest(alloc: std.mem.Allocator, io: std.Io, stdout: *std.Io.Writer,
     try fs_util.writeFile(io, try std.fs.path.join(alloc, &.{ r_app, "src/lib.rs" }), "#![no_std]\n");
 
     const ghost = try std.fs.path.join(alloc, &.{ tmp_base, "examples/tier/alpha/build/ghost" });
-    try fs_util.writeFile(io, try std.fs.path.join(alloc, &.{ ghost, "CMakeLists.txt" }), "set(DESCRIPTION \"Ghost\")\n");
+    try fs_util.writeFile(io, try std.fs.path.join(alloc, &.{ ghost, "app.zon" }), ".{ .name = \"ghost\", .description = \"Ghost\" }\n");
     try fs_util.writeFile(io, try std.fs.path.join(alloc, &.{ ghost, "src/main.c" }), "void main(void) {}\n");
 
     const bd = try std.fs.path.join(alloc, &.{ tmp_base, "apps/board/stand_alone/ereader" });
-    try fs_util.writeFile(io, try std.fs.path.join(alloc, &.{ bd, "CMakeLists.txt" }), "set(DESCRIPTION \"Reader\")\n");
+    try fs_util.writeFile(io, try std.fs.path.join(alloc, &.{ bd, "app.zon" }), ".{ .name = \"ra8d2-ereader\", .description = \"Reader\" }\n");
     try fs_util.writeFile(io, try std.fs.path.join(alloc, &.{ bd, "src/main.c" }), "void main(void) {}\n");
 
     const ui = try std.fs.path.join(alloc, &.{ tmp_base, "examples/ek_ra8d2/hw_validated/hil/ereader_ui" });
-    try fs_util.writeFile(io, try std.fs.path.join(alloc, &.{ ui, "CMakeLists.txt" }), "set(DESCRIPTION \"UI\")\n");
+    try fs_util.writeFile(io, try std.fs.path.join(alloc, &.{ ui, "app.zon" }), ".{ .name = \"ereader_ui\", .description = \"UI\" }\n");
     try fs_util.writeFile(io, try std.fs.path.join(alloc, &.{ ui, "src/main.c" }), "void main(void) {}\n");
 
     const all_apps = try getAllApps(alloc, io, tmp_base);

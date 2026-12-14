@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Host consistency tests pinning `libs/ra8_board_ra8p1` linker scripts, CPU1
-//! CMake map, `inc/ra8_board_memmap.h`, and shared `soc/ra8/boot/system_init.zig`
+//! memory map, `inc/ra8_board_memmap.h`, and shared `soc/ra8/boot/system_init.zig`
 //! to the reconciled RA8P1 cache and TCM geometry.
 
 const std = @import("std");
@@ -41,10 +41,10 @@ test "RA8P1 linker script keeps 64K TCM floor and single-precision FPU header" {
     try std.testing.expect(std.mem.indexOf(u8, ld, "SDRAM (rwx) : ORIGIN = 0x68000000, LENGTH = 64M") != null);
 }
 
-test "RA8P1 CPU1 linker script and CMake map record M33 TCM and bus caches" {
+test "RA8P1 CPU1 linker script and memory map record M33 TCM and bus caches" {
     const cpu1_ld = try readLocal("ld/linker_script_cpu1.ld");
     defer std.testing.allocator.free(cpu1_ld);
-    const cpu1_cmake = try readLocal("ld/cpu1_memory_map.cmake");
+    const cpu1_cmake = try readLocal("ld/cpu1_memory_map.zon");
     defer std.testing.allocator.free(cpu1_cmake);
 
     try std.testing.expect(std.mem.indexOf(u8, cpu1_ld, "MRAM_CPU1 (rx)  : ORIGIN = 0x020C0000, LENGTH = 256K") != null);
@@ -52,10 +52,10 @@ test "RA8P1 CPU1 linker script and CMake map record M33 TCM and bus caches" {
     try std.testing.expect(std.mem.indexOf(u8, cpu1_ld, "64 KiB CTCM + 64 KiB STCM") != null);
     try std.testing.expect(std.mem.indexOf(u8, cpu1_ld, "16 KiB C-Cache + 16 KiB S-Cache") != null);
 
-    try std.testing.expect(std.mem.indexOf(u8, cpu1_cmake, "set(RA8_CPU1_IMAGE_ORIGIN 0x020C0000)") != null);
-    try std.testing.expect(std.mem.indexOf(u8, cpu1_cmake, "set(RA8_CPU1_IMAGE_LENGTH 256K)") != null);
-    try std.testing.expect(std.mem.indexOf(u8, cpu1_cmake, "set(RA8_CPU1_SRAM_ORIGIN 0x22190000)") != null);
-    try std.testing.expect(std.mem.indexOf(u8, cpu1_cmake, "set(RA8_CPU1_SRAM_LENGTH 64K)") != null);
+    try std.testing.expect(std.mem.indexOf(u8, cpu1_cmake, ".RA8_CPU1_IMAGE_ORIGIN = \"0x020C0000\",") != null);
+    try std.testing.expect(std.mem.indexOf(u8, cpu1_cmake, ".RA8_CPU1_IMAGE_LENGTH = \"256K\",") != null);
+    try std.testing.expect(std.mem.indexOf(u8, cpu1_cmake, ".RA8_CPU1_SRAM_ORIGIN = \"0x22190000\",") != null);
+    try std.testing.expect(std.mem.indexOf(u8, cpu1_cmake, ".RA8_CPU1_SRAM_LENGTH = \"64K\",") != null);
     try std.testing.expect(std.mem.indexOf(u8, cpu1_cmake, "64 KiB CTCM + 64 KiB STCM") != null);
 }
 

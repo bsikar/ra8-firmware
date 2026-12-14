@@ -2,7 +2,7 @@
 
 ## Scope
 
-This contract governs every first-party Zig library's public C ABI. The public
+This contract governs every first-party Zig library's public C ABI in the pure-Zig build (`build.zig` + `build.zig.zon`, with all first-party modules kept strictly in-tree). Pure-Zig consumers within `bsikar/ra8-firmware` compose modules via direct `@import`; this C ABI contract applies where C callers or legacy headers remain. The public
 C header remains the consumer-facing declaration, and the Zig ABI adapter
 implements that declaration. Native Zig types are not public ABI types.
 

@@ -62,53 +62,29 @@ fn formatLibSrc(alloc: std.mem.Allocator, name: []const u8, desc: []const u8) ![
     , .{ name, desc, name, name });
 }
 
-fn formatSharedCmake(alloc: std.mem.Allocator, name: []const u8) ![]u8 {
+fn formatSharedBuildZig(alloc: std.mem.Allocator, name: []const u8) ![]u8 {
     return std.fmt.allocPrint(alloc,
-        \\# SPDX-License-Identifier: MIT
-        \\# Copyright (c) 2026 Brighton Sikarskie
-        \\cmake_minimum_required(VERSION 3.20)
-        \\project({s} C)
+        \\//! SPDX-License-Identifier: MIT
+        \\const std = @import("std");
+        \\pub fn build(b: *std.Build) void {{
+        \\    const target = b.standardTargetOptions(.{{}});
+        \\    const optimize = b.standardOptimizeOption(.{{}});
+        \\    _ = b.addModule("{s}", .{{ .root_source_file = b.path("src/{s}.zig"), .target = target, .optimize = optimize }});
+        \\}}
         \\
-        \\set(CMAKE_C_STANDARD 23)
-        \\set(CMAKE_C_STANDARD_REQUIRED ON)
-        \\
-        \\add_library({s} STATIC src/{s}.c)
-        \\target_include_directories({s} PUBLIC inc PRIVATE src)
-        \\target_compile_options({s} PRIVATE -Wall -Wextra -Werror)
-        \\
-    , .{ name, name, name, name, name });
+    , .{ name, name });
 }
 
-fn formatHostCmake(alloc: std.mem.Allocator, name: []const u8) ![]u8 {
+fn formatHostBuildZig(alloc: std.mem.Allocator, name: []const u8) ![]u8 {
     return std.fmt.allocPrint(alloc,
-        \\# SPDX-License-Identifier: MIT
-        \\# Copyright (c) 2026 Brighton Sikarskie
-        \\cmake_minimum_required(VERSION 3.20)
-        \\project({s} C)
+        \\//! SPDX-License-Identifier: MIT
+        \\const std = @import("std");
+        \\pub fn build(b: *std.Build) void {{
+        \\    const exe = b.addExecutable(.{{ .name = "{s}", .root_module = b.createModule(.{{ .root_source_file = b.path("src/main.zig"), .target = b.graph.host, .optimize = b.standardOptimizeOption(.{{}}) }}) }});
+        \\    b.installArtifact(exe);
+        \\}}
         \\
-        \\set(CMAKE_C_STANDARD 23)
-        \\set(CMAKE_C_STANDARD_REQUIRED ON)
-        \\
-        \\add_executable(
-        \\  {s}
-        \\  src/main.c
-        \\  src/{s}.c
-        \\)
-        \\
-        \\target_include_directories(
-        \\  {s} PRIVATE inc
-        \\)
-        \\target_compile_options({s} PRIVATE -Wall -Wextra -Werror)
-        \\
-        \\# Unit Tests
-        \\enable_testing()
-        \\add_executable(test_{s} tests/src/test_{s}.c src/{s}.c)
-        \\target_include_directories(test_{s} PRIVATE inc)
-        \\target_compile_definitions(test_{s} PRIVATE RA8_OFF_TARGET TEST_MODE)
-        \\target_compile_options(test_{s} PRIVATE -Wall -Wextra -Werror)
-        \\add_test(NAME test_{s} COMMAND test_{s})
-        \\
-    , .{ name, name, name, name, name, name, name, name, name, name, name, name, name });
+    , .{name});
 }
 
 fn formatHostMain(alloc: std.mem.Allocator, name: []const u8, desc: []const u8) ![]u8 {
@@ -160,31 +136,16 @@ fn formatHostTest(alloc: std.mem.Allocator, name: []const u8) ![]u8 {
     , .{ name, name, name, name, name });
 }
 
-fn formatFwCmake(alloc: std.mem.Allocator, name: []const u8, desc: []const u8) ![]u8 {
+fn formatFwAppZon(alloc: std.mem.Allocator, name: []const u8, desc: []const u8) ![]u8 {
     return std.fmt.allocPrint(alloc,
-        \\# SPDX-License-Identifier: MIT
-        \\# Copyright (c) 2026 Brighton Sikarskie
-        \\cmake_minimum_required(VERSION 3.20)
+        \\.{{
+        \\    .name = "{s}",
+        \\    .stack_bytes = 2200,
+        \\    .description = "{s}",
+        \\    // .libs = .{{"my_lib"}},
+        \\}}
         \\
-        \\get_directory_property(_ra8_has_parent PARENT_DIRECTORY)
-        \\if(NOT _ra8_has_parent)
-        \\  project({s} LANGUAGES C ASM)
-        \\endif()
-        \\
-        \\set(_d "${{CMAKE_CURRENT_SOURCE_DIR}}")
-        \\while(NOT EXISTS "${{_d}}/cmake/ra8_add_app.cmake" AND NOT "${{_d}}" STREQUAL "/")
-        \\  get_filename_component(_d "${{_d}}" DIRECTORY)
-        \\endwhile()
-        \\include("${{_d}}/cmake/ra8_add_app.cmake")
-        \\
-        \\ra8_add_app(
-        \\  NAME {s}
-        \\  STACK_BYTES 2200
-        \\  DESCRIPTION "{s}"
-        \\  # LIBS my_lib
-        \\)
-        \\
-    , .{ name, name, desc });
+    , .{ name, desc });
 }
 
 fn formatFwMain(alloc: std.mem.Allocator, name: []const u8, desc: []const u8) ![]u8 {
@@ -275,18 +236,18 @@ pub fn scaffoldProject(
         const desc = try std.fmt.allocPrint(alloc, "Library: {s}", .{name});
         try createFile(alloc, io, repo_root, try std.fs.path.join(alloc, &.{ lib_dir, "inc", try std.fmt.allocPrint(alloc, "{s}.h", .{name}) }), try formatHeader(alloc, name, desc), stdout);
         try createFile(alloc, io, repo_root, try std.fs.path.join(alloc, &.{ lib_dir, "src", try std.fmt.allocPrint(alloc, "{s}.c", .{name}) }), try formatLibSrc(alloc, name, desc), stdout);
-        try stdout.print("\nLibrary {s} scaffolded! You can now depend on it using LIBS {s} in an app's CMakeLists.txt.\n", .{ name, name });
+        try stdout.print("\nLibrary {s} scaffolded! You can now depend on it via .libs in an app's app.zon.\n", .{name});
     } else if (std.mem.eql(u8, project_type, "shared_lib")) {
         const dir = try std.fs.path.join(alloc, &.{ target_root, "apps/shared_libs", name });
         const desc = try std.fmt.allocPrint(alloc, "Shared Library: {s}", .{name});
-        try createFile(alloc, io, repo_root, try std.fs.path.join(alloc, &.{ dir, "CMakeLists.txt" }), try formatSharedCmake(alloc, name), stdout);
+        try createFile(alloc, io, repo_root, try std.fs.path.join(alloc, &.{ dir, "build.zig" }), try formatSharedBuildZig(alloc, name), stdout);
         try createFile(alloc, io, repo_root, try std.fs.path.join(alloc, &.{ dir, "src", try std.fmt.allocPrint(alloc, "{s}.c", .{name}) }), try formatLibSrc(alloc, name, desc), stdout);
         try createFile(alloc, io, repo_root, try std.fs.path.join(alloc, &.{ dir, "inc", try std.fmt.allocPrint(alloc, "{s}.h", .{name}) }), try formatHeader(alloc, name, desc), stdout);
         try stdout.print("\nProject {s} scaffolded at {s}!\n", .{ name, dir });
     } else if (std.mem.eql(u8, project_type, "host")) {
         const dir = try std.fs.path.join(alloc, &.{ target_root, "apps/host", name });
         const desc = try std.fmt.allocPrint(alloc, "macOS Host App: {s}", .{name});
-        try createFile(alloc, io, repo_root, try std.fs.path.join(alloc, &.{ dir, "CMakeLists.txt" }), try formatHostCmake(alloc, name), stdout);
+        try createFile(alloc, io, repo_root, try std.fs.path.join(alloc, &.{ dir, "build.zig" }), try formatHostBuildZig(alloc, name), stdout);
         try createFile(alloc, io, repo_root, try std.fs.path.join(alloc, &.{ dir, "src/main.c" }), try formatHostMain(alloc, name, desc), stdout);
         try createFile(alloc, io, repo_root, try std.fs.path.join(alloc, &.{ dir, "src", try std.fmt.allocPrint(alloc, "{s}.c", .{name}) }), try formatLibSrc(alloc, name, desc), stdout);
         try createFile(alloc, io, repo_root, try std.fs.path.join(alloc, &.{ dir, "tests/src", try std.fmt.allocPrint(alloc, "test_{s}.c", .{name}) }), try formatHostTest(alloc, name), stdout);
@@ -302,7 +263,7 @@ pub fn scaffoldProject(
             try std.fmt.allocPrint(alloc, "Example: {s}", .{name})
         else
             try std.fmt.allocPrint(alloc, "Standalone App: {s}", .{name});
-        try createFile(alloc, io, repo_root, try std.fs.path.join(alloc, &.{ dir, "CMakeLists.txt" }), try formatFwCmake(alloc, name, desc), stdout);
+        try createFile(alloc, io, repo_root, try std.fs.path.join(alloc, &.{ dir, "app.zon" }), try formatFwAppZon(alloc, name, desc), stdout);
         try createFile(alloc, io, repo_root, try std.fs.path.join(alloc, &.{ dir, "src/main.c" }), try formatFwMain(alloc, name, desc), stdout);
         try createFile(alloc, io, repo_root, try std.fs.path.join(alloc, &.{ dir, "src", try std.fmt.allocPrint(alloc, "{s}.c", .{name}) }), try formatLibSrc(alloc, name, desc), stdout);
         try createFile(alloc, io, repo_root, try std.fs.path.join(alloc, &.{ dir, "inc", try std.fmt.allocPrint(alloc, "{s}.h", .{name}) }), try formatHeader(alloc, name, desc), stdout);

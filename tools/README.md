@@ -18,8 +18,7 @@ its own `src/` and, when needed, `inc/`. `build.zig` files, READMEs, and
 integration-test drivers remain at the tool root because they describe or drive
 the whole unit.
 
-`just tools::build` discovers every `tools/*/build.zig` (falling back to
-`CMakeLists.txt` via `scripts/builders/host_cmake.sh` if present); the same
+`just tools::build` discovers every `tools/*/build.zig`; the same
 discovery drives `just tools::list` and `just tools::clean`. Compiled Zig tools
 install under `<tool>/build/bin/`. A missing Zig or host toolchain dependency is
 a hard failure with setup guidance, never a silently skipped tool.

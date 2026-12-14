@@ -52,7 +52,7 @@ Accepted as-is per IEC 61508-3 Section 7.4.2.12 and DO-178C Section 12.1.4:
 - Header-only, `#ifdef`-guarded ISA selection: on Cortex-M85 none of the NEON /
   SSE / AVX / MSA paths compile in, so only the portable scalar path is used.
 - Compiled behind the SOUP boundary as part of the `tflite_micro` object library
-  (`cmake/tflite_micro.cmake`).
+  (`tests/zig_build_graph/middleware_soup.zig`).
 - Exempt from the first-party gates as SOUP pinned in `build.zig.zon`.
 
 ## Deviations / patches

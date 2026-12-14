@@ -1,4 +1,3 @@
-# CMake build artifacts.
 #
 # EVERY PATTERN HERE IS ANCHORED ON PURPOSE. A bare `build/` has no
 # leading slash, so git matches it at EVERY depth -- a first-party directory
@@ -31,7 +30,6 @@
 /macos-host.log
 /build-*/
 /build_*/
-/cmake-build-*/
 /docs/build/
 /examples/**/build/
 /examples/**/build-*/
@@ -39,12 +37,9 @@
 /local-poc/**/build-*/
 /port/**/build/
 /tools/**/build/
-CMakeFiles/
 .zig-cache/
 zig-pkg/
 zig-out/
-CMakeCache.txt
-cmake_install.cmake
 compile_commands.json
 
 # Real-world EPUB test fixtures (copyrighted books used for local pipeline

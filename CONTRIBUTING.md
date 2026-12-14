@@ -72,8 +72,8 @@ You need two toolchains:
 * **Zig (`0.17.0`)** (`zig cc` + `ld.lld` + `elf_tool`) for cross-compiled
   ARM firmware builds and host Zig targets (shipped in `.devcontainer/`).
 
-Zig, the host C/C++ compilers, and legacy CMake tooling are driven by the
-recipes in `just/` and `scripts/`.
+Zig and the host C/C++ compilers are driven by the recipes in `just/` and
+`scripts/`.
 
 ## 4. Daily workflow
 
@@ -118,8 +118,7 @@ The short version:
    needs-hardware-nobody-has.
 2. Give it an
    `examples/ek_ra8d2/<tier>/.../<newapp>/src/main.c` and a root
-   `CMakeLists.txt` that calls
-   `ra8_add_app()`. That is usually the whole app: the board layer under
+   `app.zon` firmware manifest. That is usually the whole app: the board layer under
    `libs/ra8_board_<board>/` supplies the vector table, `SystemInit`,
    the exception handlers and the linker script.
 3. Only if the app must diverge from the board defaults, drop a
@@ -129,7 +128,7 @@ The short version:
    directory, exercising any new logic (see `test_app_blink_hal.c` for the
    minimal shape).
 5. Run `just apps::build <newapp>` from the repository root. Discovery is
-   automatic; no edit to the root `CMakeLists.txt` is required.
+   automatic; no edit to the root `build.zig` is required.
 
 ## 6. Adding a test
 

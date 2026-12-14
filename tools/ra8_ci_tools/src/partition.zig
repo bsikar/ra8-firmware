@@ -49,7 +49,7 @@ fn isExampleManifestMatch(
     app_dir: []const u8,
     include_extra: bool,
 ) !bool {
-    if (std.mem.eql(u8, base, "app.zon") or std.mem.eql(u8, base, "CMakeLists.txt")) {
+    if (std.mem.eql(u8, base, "app.zon")) {
         return try hasMainEntry(alloc, io, app_dir);
     }
     if (!include_extra) return false;
@@ -91,8 +91,7 @@ fn findApps(alloc: std.mem.Allocator, io: std.Io, repo_root: []const u8, include
     var bd_files: std.ArrayList([]const u8) = .empty;
     try fs_util.collectFilesRecursive(alloc, io, bd_root, &.{"build"}, &bd_files);
     for (bd_files.items) |f| {
-        const base = std.fs.path.basename(f);
-        if (!std.mem.eql(u8, base, "app.zon") and !std.mem.eql(u8, base, "CMakeLists.txt")) continue;
+        if (!std.mem.eql(u8, std.fs.path.basename(f), "app.zon")) continue;
         const app_dir = std.fs.path.dirname(f) orelse continue;
         if (!try hasMainEntry(alloc, io, app_dir)) continue;
         const rel_dir = std.mem.trimStart(u8, app_dir[repo_root.len..], "/");

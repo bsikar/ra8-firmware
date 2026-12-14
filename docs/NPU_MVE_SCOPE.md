@@ -28,7 +28,7 @@ learning workloads, and records the current silicon-validation boundary.
 3. **Device separation is enforced at compile time and in emulation.**
    - `libs/ra8_core/inc/ra8_device.h` gates all NPU code behind `RA8_HAS_NPU`
      and `RA8_HAS_NPUCLK`, which are enabled only when building with
-     `-DRA8_DEVICE_RA8P1` (`cmake/toolchain-ra8p1.cmake` or an `ra8p1` board
+     `-DRA8_DEVICE_RA8P1` (`tests/zig_build_graph/device.zig` or an `ra8p1` board
      entry in `tests/zig_build_graph/app_table.zig`).
    - `tools/ra8_emulator` mirrors this separation: the default RA8D2 profile
      leaves the `0x40140000` NPU window unmapped, while `--part ra8p1` (alias

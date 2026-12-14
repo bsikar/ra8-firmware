@@ -160,7 +160,7 @@ fn walkSortedSourceFiles(alloc: std.mem.Allocator, io: std.Io, base_path: []cons
 fn appDirectoryName(alloc: std.mem.Allocator, io: std.Io, root: []const u8, app_root: []const u8, rel_under_app_root: []const u8) !?[]const u8 {
     var cur = std.fs.path.dirname(rel_under_app_root) orelse return null;
     while (cur.len > 0) {
-        const probe = try std.fmt.allocPrint(alloc, "{s}/{s}/{s}/CMakeLists.txt", .{ std.mem.trimEnd(u8, root, "/"), app_root, cur });
+        const probe = try std.fmt.allocPrint(alloc, "{s}/{s}/{s}/app.zon", .{ std.mem.trimEnd(u8, root, "/"), app_root, cur });
         const ok = fs_util.fileExists(io, probe);
         alloc.free(probe);
         if (ok) return std.fs.path.basename(cur);
@@ -465,7 +465,7 @@ pub fn runSelftestOnRoot(alloc: std.mem.Allocator, io: std.Io, tmp_root: []const
     try fs_util.writeFile(io, try fs_util.joinRel(alloc, inc, "ra8_foo_regs.h"), "#pragma once\n");
     try fs_util.writeFile(io, try fs_util.joinRel(alloc, inc, "ra8_foo_internal.h"), "#pragma once\n");
     try fs_util.writeFile(io, try fs_util.joinRel(alloc, tmp_root, "tests/src/test_something_else.c"), "void t(void) { ra8_foo_init(); }\n");
-    try fs_util.writeFile(io, try fs_util.joinRel(alloc, tmp_root, "examples/tier/blinky/CMakeLists.txt"), "add_executable(blinky src/main.c)\n");
+    try fs_util.writeFile(io, try fs_util.joinRel(alloc, tmp_root, "examples/tier/blinky/app.zon"), ".{ .name = \"blinky\" }\n");
     try fs_util.writeFile(io, try fs_util.joinRel(alloc, tmp_root, "examples/tier/blinky/src/main.c"), "int main(void) { ra8_foo_read(1); }\n");
 
     const drivers = try collect(alloc, io, tmp_root);

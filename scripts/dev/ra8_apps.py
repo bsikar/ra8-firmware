@@ -35,7 +35,6 @@ class BuildConfig(TypedDict):
     id: str
     app: AppRecord
     variant: str
-    cmake_args: tuple[str, ...]
     build_suffix: str
 
 
@@ -43,13 +42,8 @@ DEFAULT_BUILD_VARIANT = "default"
 EREADER_NS_XIP_VARIANT = "ns-xip"
 APP_SETTINGS_VARIANT = "app-settings"
 
-# Apps that declare a plain option() of their own, which no default configure
-# ever turns ON. A `USES <m>` middleware switch is different: ra8_add_app()
-# defaults RA8_USE_<M> to ON in the per-app standalone build every cross-build
-# uses, so that code is always compiled. An option() in the app's own
-# CMakeLists is not, and stays OFF unless a configuration names it -- so the
-# variant rows below are the only thing that compiles the code behind these
-# options.
+# Apps whose default build does not exercise optional configuration flags;
+# the variant rows below ensure the cross-build matrix covers those paths.
 EREADER_REL_DIR = "apps/board/stand_alone/ereader"
 EREADER_UI_REL_DIR = "examples/ek_ra8d2/hw_validated/hil/ereader_ui"
 
@@ -61,7 +55,7 @@ def _parse_zon_field(zon_text: str, field: str) -> str:
 
 
 def _parse_desc(dirpath: str | Path) -> str:
-    """Extract description text from app.zon, CMakeLists.txt, Cargo.toml, or main.c."""
+    """Extract description text from app.zon, Cargo.toml, or main.c/main.zig."""
     app_dir = Path(dirpath)
     zon_path = app_dir / "app.zon"
     if zon_path.is_file():
@@ -70,13 +64,6 @@ def _parse_desc(dirpath: str | Path) -> str:
         )
         if desc:
             return desc
-
-    cmake_path = app_dir / "CMakeLists.txt"
-    if cmake_path.is_file():
-        content = cmake_path.read_text(encoding="utf-8", errors="ignore")
-        match = re.search(r'DESCRIPTION\s+"([^"]+)"', content, re.MULTILINE)
-        if match:
-            return match.group(1).strip()
 
     cargo_path = app_dir / "Cargo.toml"
     if cargo_path.is_file():
@@ -114,23 +101,6 @@ def _iter_manifest_dirs(
             yield Path(dirpath)
 
 
-def _iter_cmake_dirs(root: Path) -> Iterator[Path]:
-    """Yield every directory under ``root`` that holds a ``CMakeLists.txt``.
-
-    Build output is pruned from the descent. A ``build`` directory holds only
-    CMake's own generated listfiles -- never a discoverable application -- and
-    scripts/builders/all_examples.sh runs a pool of concurrent per-app builds
-    that create and delete directories underneath exactly those trees while
-    discovery is walking them. A plain ``rglob`` therefore raced: ``os.scandir``
-    raised ``FileNotFoundError`` on a directory that had just vanished and
-    aborted discovery for the whole tree, failing one arbitrary app per
-    cross-build run. Pruning removes the race without changing the result set.
-
-    Directory names are sorted so the walk order is stable across runs.
-    """
-    return _iter_manifest_dirs(root, "CMakeLists.txt", ("build",))
-
-
 def _build_example_record(app_dir: Path, examples_dir: Path, toolchain: str) -> AppRecord | None:
     """Construct one example ``AppRecord`` if ``app_dir`` belongs to an app tier."""
     group = _relative_group(app_dir, examples_dir)
@@ -147,16 +117,14 @@ def _build_example_record(app_dir: Path, examples_dir: Path, toolchain: str) -> 
 
 
 def _get_example_apps() -> list[AppRecord]:
-    """Discover firmware examples with real CMake and main source files."""
+    """Discover firmware examples with ``app.zon`` and main source files."""
     apps: list[AppRecord] = []
     examples_dir = REPO_ROOT / "examples"
     if not examples_dir.is_dir():
         return apps
     seen_dirs: set[Path] = set()
     manifest_dirs = list(_iter_manifest_dirs(examples_dir, "app.zon", ("build",)))
-    for app_dir in manifest_dirs + [
-        d for d in _iter_cmake_dirs(examples_dir) if d not in manifest_dirs
-    ]:
+    for app_dir in manifest_dirs:
         if app_dir in seen_dirs:
             continue
         seen_dirs.add(app_dir)
@@ -165,14 +133,8 @@ def _get_example_apps() -> list[AppRecord]:
         group = _relative_group(app_dir, examples_dir)
         if (app_dir / "app.zon").is_file():
             toolchain = "zig-arm"
-        elif group == "fpb_ra8e1" or group.startswith("fpb_ra8e1/"):
-            toolchain = "cmake/toolchain-ra8e1.cmake"
-        elif group == "fpb_ra4t1" or group.startswith("fpb_ra4t1/"):
-            toolchain = "cmake/toolchain-ra4t1.cmake"
-        elif "ra8p1" in group:
-            toolchain = "cmake/toolchain-ra8p1.cmake"
         else:
-            toolchain = "cmake/toolchain-ra8d2.cmake"
+            toolchain = "zig-arm"
         record = _build_example_record(app_dir, examples_dir, toolchain)
         if record is not None:
             apps.append(record)
@@ -189,7 +151,7 @@ def _get_zig_standalone_example_apps() -> list[AppRecord]:
     for app_dir in _iter_manifest_dirs(
         examples_dir, "build.zig", ("build", ".zig-cache", "zig-out")
     ):
-        if (app_dir / "app.zon").is_file() or (app_dir / "CMakeLists.txt").is_file():
+        if (app_dir / "app.zon").is_file():
             continue
         if not (app_dir / "src" / "firmware.zig").is_file():
             continue
@@ -207,14 +169,14 @@ def _get_board_apps() -> list[AppRecord]:
         return apps
     bd_manifests = list(_iter_manifest_dirs(board_dir, "app.zon", ("build",)))
     seen_bd: set[Path] = set()
-    for app_dir in bd_manifests + [d for d in _iter_cmake_dirs(board_dir) if d not in bd_manifests]:
+    for app_dir in bd_manifests:
         if app_dir in seen_bd:
             continue
         seen_bd.add(app_dir)
         if not ((app_dir / "src" / "main.c").is_file() or (app_dir / "src" / "main.zig").is_file()):
             continue
         name = "ra8d2-ereader" if app_dir.name == "ereader" else app_dir.name
-        toolchain = "zig-arm" if (app_dir / "app.zon").is_file() else "cmake/toolchain-ra8d2.cmake"
+        toolchain = "zig-arm"
         apps.append(
             {
                 "name": name,
@@ -229,14 +191,14 @@ def _get_board_apps() -> list[AppRecord]:
 
 
 def get_apps() -> list[AppRecord]:
-    """Discover all CMake firmware applications in examples/ and apps/board/."""
+    """Discover all ``app.zon`` firmware applications in examples/ and apps/board/."""
     apps = _get_example_apps() + _get_board_apps()
     apps.sort(key=lambda app: (app["group"], app["name"]))
     return apps
 
 
 def _get_all_apps() -> list[AppRecord]:
-    """Discover CMake and Zig firmware applications in examples/ and apps/board/."""
+    """Discover Zig firmware applications in examples/ and apps/board/."""
     apps = get_apps() + _get_zig_standalone_example_apps()
     apps.sort(key=lambda app: (app["group"], app["name"]))
     return apps
@@ -259,7 +221,6 @@ def build_configs(app: AppRecord) -> list[BuildConfig]:
             "id": app_id(app),
             "app": app,
             "variant": DEFAULT_BUILD_VARIANT,
-            "cmake_args": (),
             "build_suffix": "build",
         }
     ]
@@ -270,7 +231,6 @@ def build_configs(app: AppRecord) -> list[BuildConfig]:
                 "id": f"{app_id(app)}@{EREADER_NS_XIP_VARIANT}",
                 "app": app,
                 "variant": EREADER_NS_XIP_VARIANT,
-                "cmake_args": ("-DRA8_EREADER_NS_XIP=ON",),
                 "build_suffix": "build-ns-xip",
             }
         )
@@ -284,7 +244,6 @@ def build_configs(app: AppRecord) -> list[BuildConfig]:
                 "id": f"{app_id(app)}@{APP_SETTINGS_VARIANT}",
                 "app": app,
                 "variant": APP_SETTINGS_VARIANT,
-                "cmake_args": ("-DRA8_APP_SETTINGS=ON",),
                 "build_suffix": "build-app-settings",
             }
         )
@@ -457,7 +416,7 @@ def cmd_dir(args: argparse.Namespace) -> int:
 
 
 def cmd_toolchain(args: argparse.Namespace) -> int:
-    """Print the CMake toolchain file for one application."""
+    """Print the build toolchain identifier for one application."""
     config = find_build_config(args.app)
     if not config:
         print(f"Error: app '{args.app}' not found", file=sys.stderr)
@@ -496,16 +455,6 @@ def cmd_build_dir(args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_cmake_args(args: argparse.Namespace) -> int:
-    """Write one configuration's additional CMake arguments as NUL records."""
-    config = find_build_config(args.app)
-    if not config:
-        print(f"Error: app configuration '{args.app}' not found", file=sys.stderr)
-        return 1
-    for argument in config["cmake_args"]:
-        sys.stdout.buffer.write(argument.encode("ascii") + b"\0")
-    return 0
-
 
 def cmd_matrix(args: argparse.Namespace) -> int:
     """Print every canonical cross-build configuration."""
@@ -519,8 +468,9 @@ def _selftest_write_app(root: Path, relative: str, *, main: bool = True) -> None
     """Create one minimal discoverable application fixture."""
     app_dir = root / relative
     app_dir.mkdir(parents=True, exist_ok=True)
-    (app_dir / "CMakeLists.txt").write_text(
-        'set(RA8_APP_NAME fixture)\nset(DESCRIPTION "Fixture app")\n',
+    app_name = "ra8d2-ereader" if app_dir.name == "ereader" else app_dir.name
+    (app_dir / "app.zon").write_text(
+        f'.{{ .name = "{app_name}", .description = "Fixture app" }}\n',
         encoding="ascii",
     )
     if main:
@@ -613,10 +563,10 @@ def _selftest_pruned_walk(root: Path, failures: list[str]) -> None:
         dirnames = ["build", "stable"]
         yield str(root), dirnames, []
         pruned = "build" not in dirnames
-        yield str(root / "stable"), [], ["CMakeLists.txt"]
+        yield str(root / "stable"), [], ["app.zon"]
 
     with patch.object(os, "walk", scripted_walk):
-        found = list(_iter_cmake_dirs(root))
+        found = list(_iter_manifest_dirs(root, "app.zon", ("build",)))
     if not pruned:
         failures.append("build output was not pruned before descent")
     if found != [root / "stable"]:
@@ -659,7 +609,6 @@ def main() -> int:
         ("name", cmd_name),
         ("id", cmd_id),
         ("build-dir", cmd_build_dir),
-        ("cmake-args", cmd_cmake_args),
     ):
         command_parser = subparsers.add_parser(command)
         command_parser.add_argument("app")

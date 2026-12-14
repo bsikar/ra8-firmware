@@ -29,7 +29,7 @@ is wiring up the report and the gate.
 
 ## How the build emits the data
 
-`cmake/ra8_warnings.cmake :: ra8_target_enable_project_warnings()`
+`tests/zig_build_graph/arm_flags.zig`
 attaches two flags to every project-owned C target:
 
 ```
@@ -37,14 +37,8 @@ attaches two flags to every project-owned C target:
 -fstack-usage      -- emit `<file>.su` next to each `.o`
 ```
 
-`N` defaults to **2048 bytes** and may be overridden per app:
-
-```cmake
-ra8_target_enable_project_warnings(${RA8_APP_NAME}.elf STACK_USAGE_BYTES 2200)
-```
-
-Both flags are gated on `COMPILE_LANG_AND_ID:C,GNU` so the host
-unit-test build (which may use clang) is unaffected.
+`N` defaults to **2048 bytes** (or the app's `.stack_bytes` / `-Wstack-usage=`
+override in `app.zon` and `tests/zig_build_graph/`).
 
 ## How to read a `.su` file
 
@@ -182,5 +176,5 @@ A deviation must include:
   function? batch the work?).
 
 A deviation does **not** suppress the `-Wstack-usage=N` warning --
-the per-app `STACK_USAGE_BYTES` budget must also be raised, and the
-raise must be justified in the per-app `CMakeLists.txt`.
+the per-app `.stack_bytes` / warning threshold budget must also be raised,
+and the raise must be documented in the per-app `app.zon`.

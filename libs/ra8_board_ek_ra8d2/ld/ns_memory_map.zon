@@ -1,0 +1,14 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Brighton Sikarskie
+//
+// Non-secure image memory map for EK-RA8D2 TrustZone builds.
+.{
+    .RA8_NS_MRAM_ORIGIN = "0x02080000",
+    .RA8_NS_MRAM_LENGTH = "256K",
+    .RA8_NS_OSPI_ORIGIN = "0x90000000",
+    .RA8_NS_OSPI_LENGTH = "256K",
+    .RA8_NS_SRAM_ORIGIN = "0x32100000",
+    .RA8_NS_SRAM_LENGTH = "512K",
+    .RA8_NS_SDRAM_ORIGIN = "0x68000000",
+    .RA8_NS_SDRAM_LENGTH = "64M",
+}

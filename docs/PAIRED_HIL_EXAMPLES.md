@@ -25,7 +25,7 @@ The layout of every paired example is dictated by discovery conventions:
 2. Every immediate subdirectory
    of `examples/ek_ra8d2/hw_validated/hil/` carries its own `hil.conf`.
 3. `scripts/dev/ra8_apps.py` indexes firmware apps by each directory holding a
-   `CMakeLists.txt`, and source layout checks require `.c` and `.h` files inside
+   `app.zon`, and source layout checks require `.c` and `.h` files inside
    `examples/` to reside under `src/` or `inc/`.
 
 Because nesting language subdirectories under `hw_validated/hil/` would either
@@ -35,7 +35,7 @@ two peer directories at depth 1 inside the validation tier:
 ```text
 examples/ek_ra8d2/<tier>/
   <pair>_c/
-    CMakeLists.txt
+    app.zon
     README.md
     hil.conf
     src/
@@ -94,35 +94,21 @@ Firmware images built through the root `build.zig` graph are declared as
 Useful root Zig build commands (`just/zig.just`):
 
 - `just zig::arm` -- cross-build every registered ARM image (ELF, HEX, BIN in
-  `zig-out/`). Zig archives match CMake optimization via `RA8_ZIG_OPTIMIZE`
-  (`Debug` for debug builds, `ReleaseSmall` otherwise per
-  `cmake/ra8_app/zig_libs.cmake`).
+  `zig-out/arm/`).
 - `just zig::shapes` -- verify `tests/zig_build_graph/app_shape_ledger.tsv`
-  matches all `ra8_add_app()` declarations in the tree (regenerate with
-  `zig build shapes`).
-- `just zig::abi` and `just zig::test` -- run host ABI checks and C/Zig unit
-  suites governed by `config/zig_abi_policy.json`.
+  matches all `app.zon` declarations in the tree (`zig build shapes`).
+- `just zig::test` -- run host build-graph and C/Zig unit suites.
 
-### CMake and `just`
+### Zig and `just`
 
-C clients provide a `CMakeLists.txt` that includes `cmake/ra8_add_app.cmake`,
-lists dependencies via `ra8_add_app(NAME ... STACK_BYTES ... LIBS ...)`, and
-uses `void main(void)` with `#include "ra8_boot_entry.h"`. CMake links any
-named `LIBS` entry that contains a `build.zig` as a Zig static archive through
-`cmake/ra8_app/zig_libs.cmake`. Header-only extra include directories (such as
-the pair's shared vector headers) are attached with
-`target_include_directories` on the app's `.elf` target.
+C clients provide an `app.zon` manifest declaring `.name`, `.stack_bytes`,
+`.libs`, and `.local`, and link Zig library archives from `build.zig.zon`.
+Header-only extra include directories (such as the pair's shared vector
+headers) are listed under `.local.include_dirs`.
 
-- Single app build: `just apps::build <app>` (emits ELF, HEX, and BIN inside
-  `<app_dir>/build/` and runs `scripts/checks/check_freestanding_runtime.py`).
-- Standalone CMake configure/build:
-
-```sh
-cmake -S <app_dir> -B <app_dir>/build \
-  -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-ra8d2.cmake \
-  -DCMAKE_BUILD_TYPE=RelWithDebInfo
-cmake --build <app_dir>/build
-```
+- Single app build: `just apps::build <app>` or `zig build arm -Dapp=<app>`
+  (emits ELF, HEX, BIN, and MAP under `zig-out/arm/` and checks
+  freestanding runtime compliance via `scripts/checks/check_freestanding_runtime.py`).
 
 ---
 
@@ -136,7 +122,7 @@ cmake --build <app_dir>/build
   `scripts/dev/openocd_flash.sh`).
 - Build, flash, and stream SCI8 UART (`115200` baud):
   `just apps::hardware::monitor app=<app>`.
-- Flash a prebuilt image directly (from either CMake or `zig-out/`):
+- Flash a prebuilt image directly from `zig-out/`:
   `scripts/dev/flash.sh <path-to-hex>`.
 
 ### Automated HIL Execution

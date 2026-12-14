@@ -52,7 +52,7 @@ protocol version 2.12.11, which is what makes them wire-compatible.
 - The ESP32-C6 is a **wireless co-processor** reached over a SPI transport,
   running the esp-hosted-mcu peripheral-side firmware with the RA8D2 as host.
   **Wi-Fi is what works today** and is bench-proven (station join + DHCP on
-  `hw_validated/c6/`). Bluetooth is planned, not delivered: `cmake/esp_hosted.cmake`
+  `hw_validated/c6/`). Bluetooth is planned, not delivered: `tests/zig_build_graph/middleware_soup.zig`
   excludes the host `drivers/bt/` bridge, `coprocessor/esp32c6/sdkconfig.defaults`
   says nothing about the BT stack so what the C6 image contains is
   undetermined, and the RA8-side BLE work is still open.

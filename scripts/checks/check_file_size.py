@@ -132,7 +132,7 @@ _SELFTEST_CASES = (
     ("under.c", "x\n" * THRESHOLD_LINES, 0, "a C file exactly at the cap is clean"),
     ("over.py", "x\n" * _OVER, 1, "a Python file over the cap fires"),
     ("over.sh", "x\n" * _OVER, 1, "a shell file over the cap fires"),
-    ("over.cmake", "x\n" * _OVER, 1, "a CMake file over the cap fires"),
+    ("over.zig", "x\n" * _OVER, 1, "a Zig file over the cap fires"),
     ("over.md", "x\n" * _OVER, 0, "Markdown is prose and out of scope"),
     ("over.json", "x\n" * _OVER, 0, "a data file is out of scope"),
     (

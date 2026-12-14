@@ -3,7 +3,7 @@
 This project ships [libFuzzer](https://llvm.org/docs/LibFuzzer.html)
 (coverage-guided in-process fuzzer; FOSS, ships with `clang`) harnesses
 for the parsers most exposed to untrusted input. The harnesses live in
-`tests/fuzz/` and are opt-in via the CMake option `RA8_FUZZ=ON`. The
+`tests/fuzz/` and are wired in `tests/zig_host/fuzz_tests.zig` (`zig build test -Dsuite=fuzz` inside `tests/`). The
 default host test build (and the `ctest` gate) is not
 affected.
 
@@ -19,8 +19,7 @@ the comic-archive unwrappers, and the shared decompression-limits seam
 every decoder passes through.
 
 Add a new harness by dropping `tests/fuzz/src/fuzz_ra8_<x>.c` next to the
-existing files and listing it in `tests/fuzz/CMakeLists.txt`
-(`RA8_FUZZ_TARGETS`). That registry is the single source of truth:
+existing files and listing it in `tests/zig_host/fuzz_tests.zig` (`fuzz_specs`). That registry is the single source of truth:
 `scripts/checks/run_fuzz.sh --list` parses it, cross-checks it against
 the `tests/fuzz/src/fuzz_ra8_*.c` sources (drift in either direction is a
 hard error), and both the local smoke run and the nightly CI sweep consume it
@@ -64,13 +63,13 @@ macOS arm64 refuses MAP_FIXED below 4 GiB, so all host tests --
 including these fuzz harnesses -- run inside the project's Linux
 devcontainer (`.devcontainer/`). Inside Linux or the devcontainer, use
 `just tests::local::run all` for host tests and `scripts/checks/run_fuzz.sh`
-for the fuzz smoke run. The fuzz CMake file drops
+for the fuzz smoke run. The fuzz harness drops
 AddressSanitizer when configured on macOS so the build still succeeds
 for development, but a real fuzz session belongs in the container.
 
 ## Build details
 
-`tests/fuzz/CMakeLists.txt` builds each harness as
+`tests/zig_host/fuzz_tests.zig` builds each harness as
 
     add_executable(fuzz_<x> fuzz_<x>.c $<TARGET_OBJECTS:ra8_core_hal>)
 
@@ -86,7 +85,7 @@ Extending coverage feedback into the parsers themselves would take a
 second OBJECT library recompiled with
 `-fsanitize=fuzzer-no-link,address,undefined`. The single-library shape
 is a deliberate trade: the harness-only feedback already finds bugs, and
-the cmake graph stays simple.
+the Zig build graph stays simple.
 
 ## Seed corpora
 

@@ -35,19 +35,13 @@ APP="ereader_m33"
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 app_dir="$(cd "${script_dir}/../.." && pwd)"
 root="$(git -C "${app_dir}" rev-parse --show-toplevel)"
-build_dir="${app_dir}/build"
 emu_dir="${root}/tools/ra8_emulator"
-toolchain="${root}/cmake/toolchain-ra8d2.cmake"
 want="${APP}: rgb565 256x64 sdram crc=${GOLDEN_CRC} PASS"
 
 echo "ereader_m33 gate: cross-building ${APP} (Debug) ..."
-cmake -S "${app_dir}" -B "${build_dir}" \
-  -DCMAKE_TOOLCHAIN_FILE="${toolchain}" \
-  -DCMAKE_BUILD_TYPE=Debug \
-  -DCMAKE_EXPORT_COMPILE_COMMANDS=ON >/dev/null
-cmake --build "${build_dir}" -j >/dev/null
-elf="${build_dir}/${APP}.elf"
-cpu1_elf="${build_dir}/${APP}_cpu1.elf"
+(cd "${root}" && "${RA8_ZIG:-zig}" build arm -Dapp="${APP}") >/dev/null
+elf="${root}/zig-out/arm/${APP}.elf"
+cpu1_elf="${root}/zig-out/arm/${APP}_cpu1.elf"
 if [ ! -f "${elf}" ] || [ ! -f "${cpu1_elf}" ]; then
   echo "ereader_m33 gate: FAIL -- ${elf} or ${cpu1_elf} not built" >&2
   exit 1

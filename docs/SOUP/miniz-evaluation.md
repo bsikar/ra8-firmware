@@ -18,7 +18,7 @@ As part of the SOUP reduction pass (`RA8FW-1434`), `apps/shared_libs/third_party
    - `apps/shared_libs/epub/` (`epub_open_abi.zig`, `epub_entry_abi.zig`, `epub_chapter_abi.zig`, `epub_fs_abi.zig`, `epub_miniz_alloc.h` 160 KiB heap-free arena `epub_miniz_workspace_t`): uses `mz_zip_reader_init_mem`, `mz_zip_reader_init_cfile` / `m_pRead`, `mz_zip_reader_locate_file`, `mz_zip_reader_file_stat`, `mz_zip_reader_extract_to_mem`, and streaming entry cursor `mz_zip_reader_extract_iter_new` / `next` / `free`.
    - `apps/shared_libs/comic/src/comic_cbz.c`: CBZ archive parsing via `mz_zip_reader_*` over `epub_miniz_arena`.
    - `apps/shared_libs/mdl/`: host download/archive utilities (`mz_zip_writer` + `tdefl`).
-   - `apps/board/stand_alone/ereader/CMakeLists.txt` (`ra8d2-ereader_ns`, `STACK_BYTES = 2200`): compiles `miniz.c` into the NS reader image.
+   - `apps/board/stand_alone/ereader/app.zon` (`ra8d2-ereader_ns`, `STACK_BYTES = 2200`): compiles `miniz.c` into the NS reader image.
 2. **Streaming PNG IDAT ring-buffer consumer (`tinfl`):**
    - `apps/shared_libs/jof/src/jof_abi.zig` (`k_jof_png_ring = 32 KiB`, `tinfl_decompressor` = `8,376` B on 64-bit / `8,364` B on 32-bit ARM): streams PNG scanlines through a 32 KiB wrapping ring buffer.
 3. **Stream-only DEFLATE + CRC32 consumers (`tinfl` / `tdefl` / `mz_crc32`):**

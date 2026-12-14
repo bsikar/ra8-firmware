@@ -6,9 +6,9 @@
 # scripts/builders/find_tools.sh -- locate tools the scripts/emu gates need
 # when they are not on the system PATH.
 #
-# The CI runner and the devcontainer provision zig and cmake/just/ninja on the
-# system PATH (docs/TOOLCHAIN.md). On a developer box, zig distributions unpack
-# wherever they were downloaded, and cmake/just/ninja binaries land in
+# The CI runner and the devcontainer provision zig and just/ninja on the system
+# PATH (docs/TOOLCHAIN.md). On a developer box, zig distributions unpack
+# wherever they were downloaded, and just/ninja binaries land in
 # ~/.local/bin (the standard user-install prefix, which non-login shells do not
 # source from .profile). This fragment discovers those installs and exports
 # them into PATH, so a local run of smoke.sh / eil_all.sh / matrix.sh needs no
@@ -93,13 +93,9 @@ ra8_find_zig_activate() { # -> 0
   return 0
 }
 
-# Export the pinned Arm GNU toolchain into the environment when it is not on
-# PATH: prepend its bin dir so the bare arm-none-eabi-* calls in the gates
-# resolve, and export RA8_ARM_TOOLCHAIN_BIN so cmake/toolchain-ra8d2.cmake's
-# HINTS agree with what was found instead of falling back to whatever stray
-# arm-gcc a later PATH search would surface. The version assertion in the
-# toolchain file stays the authority on WHICH release this is; discovery only
-# decides WHERE it is.
+# Export an optional legacy Arm GNU toolchain into the environment when not on
+# PATH (`-Dtoolchain=gcc` comparison runs): prepend its bin dir and export
+# RA8_ARM_TOOLCHAIN_BIN for cross_build.zig.
 ra8_find_arm_toolchain_activate() { # -> 0
   command -v arm-none-eabi-gcc >/dev/null 2>&1 && return 0
   local _dir
@@ -121,23 +117,12 @@ ra8_find_arm_toolchain_activate() { # -> 0
 }
 
 # Locate every tool the emu gates call by bare name and export it into PATH.
-# Also cover the user-install prefix and the no-make/ninja generator case:
-#
-# - ~/.local/bin: the cmake.org tarballs, just's installer and pipx all land
-#   there, and run_just.sh already honours it as just's last resort; a
-#   non-login shell just does not have it on PATH yet.
-# - CMAKE_GENERATOR=Ninja when GNU make is absent but ninja is present:
-#   cmake's default generator is Unix Makefiles, so the cross app builds would
-#   fail to configure on such a box for no reason worth a system package.
-#   Never set when make exists or the caller pinned a generator.
+# Covers ~/.local/bin where just's installer and pipx land; a non-login shell
+# may not have it on PATH yet.
 ra8_find_tools_activate() { # -> 0, or non-zero naming the missing tool
   local _user_local="${HOME:-}/.local/bin"
   if [ -d "$_user_local" ] && ! ra8_path_has "$_user_local"; then
     export PATH="$_user_local:$PATH"
-  fi
-  if ! command -v make >/dev/null 2>&1 && command -v ninja >/dev/null 2>&1 &&
-     [ -z "${CMAKE_GENERATOR:-}" ]; then
-    export CMAKE_GENERATOR=Ninja
   fi
   ra8_find_zig_activate || return 1
   ra8_find_arm_toolchain_activate >/dev/null 2>&1 || true

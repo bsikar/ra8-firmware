@@ -54,10 +54,10 @@ _MIN_TRAILING_RECORDS = 2
 
 
 def _find_repo_root() -> Path:
-    """Walk parents until the repository CMakeLists.txt marker is found."""
+    """Walk parents until the repository build.zig marker is found."""
     cur = Path(__file__).resolve()
     for parent in cur.parents:
-        if (parent / "CMakeLists.txt").is_file() and (parent / "libs" / "ra8_rot").is_dir():
+        if (parent / "build.zig").is_file() and (parent / "libs" / "ra8_rot").is_dir():
             return parent
     msg = "cannot locate repository root"
     raise RuntimeError(msg)

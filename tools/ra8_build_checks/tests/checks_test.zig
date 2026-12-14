@@ -28,19 +28,6 @@ test "freestanding catches assert.h, runtime assert(), end=, and .heap" {
     try std.testing.expect(c.freestanding.checkLinkerScript("ok.ld", "/* end = .; */\nSECTIONS { .text : { } }"));
 }
 
-test "cmake_paths extracts unresolved literal RA8_REPO_ROOT refs and ignores comments/vars" {
-    const fixture =
-        "# ${RA8_REPO_ROOT}/commented/out.c\n" ++
-        "target_sources(t PRIVATE ${RA8_REPO_ROOT}/libs/real.c ${RA8_REPO_ROOT}/${VAR}/x.c)\n";
-    const refs = try c.cmake_paths.extractRepoRootRefs(std.testing.allocator, fixture);
-    defer {
-        for (refs) |r| std.testing.allocator.free(r);
-        std.testing.allocator.free(refs);
-    }
-    try std.testing.expectEqual(@as(usize, 1), refs.len);
-    try std.testing.expectEqualStrings("libs/real.c", refs[0]);
-}
-
 test "tool_versions exact and major matchers" {
     try std.testing.expect(c.tool_versions.matchesVersion("shellcheck 0.11.0", "0.11.0", .exact));
     try std.testing.expect(!c.tool_versions.matchesVersion("shellcheck 0.9.0", "0.11.0", .exact));

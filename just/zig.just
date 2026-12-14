@@ -1,28 +1,21 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Brighton Sikarskie
 #
-# Command surface for the root Zig build graph (RA8FW-339), the prerequisite for
-# retiring CMake (RA8FW-332). Every recipe here dispatches to a step `build.zig`
-# already owns: no compiler flags, include paths or warning suppressions live
-# in this file, because a command layer that starts assembling compiler
-# arguments has re-created the problem this migration is trying to retire.
-#
-# CMake stays authoritative. The CMake-backed recipes (`just tests::build`,
-# `just apps::build`, `just apps::compile_commands`) are untouched, so both
-# surfaces can be run on the same machine and compared.
+# Command surface for the root Zig build graph. Every recipe here dispatches
+# to a step `build.zig` owns: no compiler flags, include paths or warning
+# suppressions live in this file.
 
 set working-directory := ".."
 
-# Zig toolchain. `zig` on PATH by default, the same resolution
-# tests/cmake/zig_library.cmake and cmake/ra8_app/zig_libs.cmake perform with
-# find_program(); RA8_ZIG names a pinned or out-of-PATH install instead.
+# Zig toolchain. `zig` on PATH by default; RA8_ZIG names a pinned or
+# out-of-PATH install instead.
 
 export RA8_ZIG := env('RA8_ZIG', 'zig')
 
 # Show the Zig build-graph help menu
 default:
     @echo ""
-    @echo "ZIG - Root Zig build graph (the migrated slice of the CMake build)"
+    @echo "ZIG - Root Zig build graph"
     @echo ""
     @echo "COMMANDS:"
     @echo "  just zig::build             Build the migrated Zig archives"
@@ -52,12 +45,9 @@ default:
     @echo "  just zig::dfu-tool             Verify native Zig DFU sign/encrypt/stage tool"
     @echo "  just zig::clean             Remove this graph's build outputs"
     @echo ""
-    @echo "The CMake path is unchanged: just tests::build, just apps::build,"
-    @echo "just apps::compile_commands. Both surfaces build the same sources."
     @echo ""
 
-# Fail closed when no Zig toolchain is reachable. CMake hard-errors in the same
-# situation (`migrated Zig library requires zig on PATH`), so a recipe that
+# Fail closed when no Zig toolchain is reachable, so a recipe that
 
 # skipped instead would report a pass for a build that never happened.
 _zig:
@@ -117,7 +107,7 @@ gen-tool: _zig
 gen-check: _zig
     "${RA8_ZIG}" build gen-check
 
-# Print the slice manifest the CMake-side parity check reads
+# Print the build-graph slice manifest
 parity: _zig
     "${RA8_ZIG}" build parity
 
@@ -166,6 +156,6 @@ app-sizes: _zig
 dfu-tool: _zig
     "${RA8_ZIG}" build dfu-tool
 
-# Remove this graph's own build outputs; no CMake tree is touched
+# Remove this graph's own build outputs
 clean:
     rm -rf zig-out .zig-cache

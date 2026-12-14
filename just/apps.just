@@ -54,23 +54,28 @@ build app="" build_type="RelWithDebInfo":
             ra8_find_tools_activate
         fi
     }
+    atomic_copy_artifact() {
+        local src="$1" dst_dir="$2" fname="$3"
+        local tmp="$dst_dir/.${fname}.$$.tmp"
+        cp -f "$src" "$tmp" && mv -f "$tmp" "$dst_dir/$fname"
+    }
     copy_zig_arm_artifacts() {
         local src_dir="$1" dst_dir="$2" name="$3"
         mkdir -p "$dst_dir"
         for ext in elf hex bin map; do
             if [ -f "$src_dir/${name}.${ext}" ]; then
-                cp -f "$src_dir/${name}.${ext}" "$dst_dir/${name}.${ext}"
+                atomic_copy_artifact "$src_dir/${name}.${ext}" "$dst_dir" "${name}.${ext}"
             fi
             if [ -f "$src_dir/${name}_ns.${ext}" ]; then
-                cp -f "$src_dir/${name}_ns.${ext}" "$dst_dir/${name}_ns.${ext}"
+                atomic_copy_artifact "$src_dir/${name}_ns.${ext}" "$dst_dir" "${name}_ns.${ext}"
             fi
             if [ -f "$src_dir/${name}_cpu1.${ext}" ]; then
-                cp -f "$src_dir/${name}_cpu1.${ext}" "$dst_dir/${name}_cpu1.${ext}"
+                atomic_copy_artifact "$src_dir/${name}_cpu1.${ext}" "$dst_dir" "${name}_cpu1.${ext}"
             fi
         done
         for extra in "${name}_secure.hex" "${name}_cmse_import.o"; do
             if [ -f "$src_dir/$extra" ]; then
-                cp -f "$src_dir/$extra" "$dst_dir/$extra"
+                atomic_copy_artifact "$src_dir/$extra" "$dst_dir" "$extra"
             fi
         done
     }
@@ -117,6 +122,7 @@ build app="" build_type="RelWithDebInfo":
     zig_prefix="${build_dir}/.zig-out"
     "${RA8_ZIG:-zig}" build arm -Dapp="$app_name" -Dbuild-type="{{ build_type }}" --prefix "$zig_prefix"
     copy_zig_arm_artifacts "$zig_prefix/arm" "$build_dir" "$app_name"
+    copy_zig_arm_artifacts "$zig_prefix/arm" "zig-out/arm" "$app_name"
     for elf in "$build_dir"/*.elf; do
         [ -f "$elf" ] || continue
         map="${elf%.elf}.map"
