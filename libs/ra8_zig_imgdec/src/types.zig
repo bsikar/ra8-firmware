@@ -9,6 +9,7 @@
 pub const Format = enum(u8) {
     jpeg,
     png,
+    gif,
     bmp,
 
     /// Matching `ra8_imgdec_format_t` bitmask value.
@@ -16,6 +17,7 @@ pub const Format = enum(u8) {
         return switch (self) {
             .jpeg => FormatMask.jpeg,
             .png => FormatMask.png,
+            .gif => FormatMask.gif,
             .bmp => FormatMask.bmp,
         };
     }
@@ -25,6 +27,7 @@ pub const Format = enum(u8) {
         return switch (bit) {
             FormatMask.jpeg => .jpeg,
             FormatMask.png => .png,
+            FormatMask.gif => .gif,
             FormatMask.bmp => .bmp,
             else => null,
         };
@@ -36,8 +39,9 @@ pub const FormatMask = struct {
     pub const none: u32 = 0;
     pub const jpeg: u32 = 1 << 0;
     pub const png: u32 = 1 << 1;
+    pub const gif: u32 = 1 << 3;
     pub const bmp: u32 = 1 << 4;
-    pub const supported: u32 = jpeg | png | bmp;
+    pub const supported: u32 = jpeg | png | gif | bmp;
 };
 
 /// Destination pixel layout produced by the decoder.

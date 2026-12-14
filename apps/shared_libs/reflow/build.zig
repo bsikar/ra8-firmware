@@ -78,83 +78,53 @@ pub fn build(b: *std.Build) void {
     v2_module.addOptions("reflow_build_options", v2_options);
     v2_module.addImport("zig_layout", zig_layout_mod);
 
-    // Owned vendored stb implementations (`stb_truetype` for host/libc tests,
-    // `stb_truetype_arena` with `ra8_stbtt_malloc` hooks, and `stb_image` over
-    // `ra8_imgdec`'s arena hooks).
-    const stb_tt_mod = b.createModule(.{
-        .target = target,
-        .optimize = optimize,
-        .pic = true,
-        .sanitize_c = .off,
-    });
-    if (target.result.os.tag != .freestanding) stb_tt_mod.link_libc = true;
-    stb_tt_mod.addIncludePath(b.path("../third_party/stb"));
-    stb_tt_mod.addCSourceFile(.{
-        .file = b.path("../third_party/stb/stb_truetype_impl.c"),
-        .flags = &.{ "-std=gnu23", "-Wall", "-Wextra", "-Werror", "-Wno-unused-parameter", "-fno-strict-aliasing" },
-    });
-    const stb_tt_lib = b.addLibrary(.{
-        .name = "stb_truetype",
-        .linkage = .static,
-        .root_module = stb_tt_mod,
-    });
-    stb_tt_lib.installHeader(b.path("../third_party/stb/stb_truetype.h"), "stb_truetype.h");
+    // First-party Zig stb compatibility archives backed by ra8_zig_ttf & ra8_zig_imgdec.
+    const zig_imgdec_dep = b.dependency("ra8_zig_imgdec", .{ .target = target, .optimize = optimize });
+    const zig_ttf_dep = b.dependency("ra8_zig_ttf", .{ .target = target, .optimize = optimize });
 
-    const stb_tt_arena_src = b.addWriteFiles().add("stb_truetype_arena.c",
-        \\#include "ra8_stbtt_alloc.h"
-        \\#define STBTT_malloc(x, u) ra8_stbtt_malloc(x)
-        \\#define STBTT_free(x, u) ra8_stbtt_free(x)
-        \\#include "stb_truetype_impl.c"
-        \\
-    );
-    const stb_tt_arena_mod = b.createModule(.{
+    const stb_tt_opts = b.addOptions();
+    stb_tt_opts.addOption(bool, "use_arena", false);
+    const stb_tt_compat_mod = b.createModule(.{
+        .root_source_file = zig_ttf_dep.path("src/stb_truetype_compat.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,
-        .sanitize_c = .off,
     });
-    if (target.result.os.tag != .freestanding) stb_tt_arena_mod.link_libc = true;
-    stb_tt_arena_mod.addIncludePath(b.path("../third_party/stb"));
-    stb_tt_arena_mod.addIncludePath(b.path("inc"));
-    stb_tt_arena_mod.addIncludePath(core_lib.getEmittedIncludeTree());
-    stb_tt_arena_mod.addIncludePath(mem_lib.getEmittedIncludeTree());
-    stb_tt_arena_mod.addIncludePath(imgdec_lib.getEmittedIncludeTree());
-    stb_tt_arena_mod.addCSourceFile(.{
-        .file = stb_tt_arena_src,
-        .flags = &.{ "-std=gnu23", "-Wall", "-Wextra", "-Werror", "-Wno-unused-parameter", "-fno-strict-aliasing" },
+    stb_tt_compat_mod.addImport("ra8_zig_ttf", zig_ttf_dep.module("ra8_zig_ttf"));
+    stb_tt_compat_mod.addOptions("stb_compat_options", stb_tt_opts);
+    if (target.result.os.tag != .freestanding) stb_tt_compat_mod.link_libc = true;
+    const stb_tt_lib = b.addLibrary(.{ .name = "stb_truetype", .linkage = .static, .root_module = stb_tt_compat_mod });
+    stb_tt_lib.bundle_compiler_rt = target.result.os.tag != .freestanding;
+    stb_tt_lib.installHeader(zig_ttf_dep.path("inc/stb_truetype.h"), "stb_truetype.h");
+
+    const stb_tt_arena_opts = b.addOptions();
+    stb_tt_arena_opts.addOption(bool, "use_arena", true);
+    const stb_tt_arena_mod = b.createModule(.{
+        .root_source_file = zig_ttf_dep.path("src/stb_truetype_compat.zig"),
+        .target = target,
+        .optimize = optimize,
+        .pic = true,
     });
-    const stb_tt_arena_lib = b.addLibrary(.{
-        .name = "stb_truetype_arena",
-        .linkage = .static,
-        .root_module = stb_tt_arena_mod,
-    });
-    stb_tt_arena_lib.installHeader(b.path("../third_party/stb/stb_truetype.h"), "stb_truetype.h");
+    stb_tt_arena_mod.addImport("ra8_zig_ttf", zig_ttf_dep.module("ra8_zig_ttf"));
+    stb_tt_arena_mod.addOptions("stb_compat_options", stb_tt_arena_opts);
+    const stb_tt_arena_lib = b.addLibrary(.{ .name = "stb_truetype_arena", .linkage = .static, .root_module = stb_tt_arena_mod });
+    stb_tt_arena_lib.bundle_compiler_rt = target.result.os.tag != .freestanding;
+    stb_tt_arena_lib.installHeader(zig_ttf_dep.path("inc/stb_truetype.h"), "stb_truetype.h");
 
     const stb_img_mod = b.createModule(.{
+        .root_source_file = zig_imgdec_dep.path("src/stb_image_compat.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,
-        .sanitize_c = .off,
     });
-    if (target.result.os.tag != .freestanding) stb_img_mod.link_libc = true;
-    stb_img_mod.addIncludePath(b.path("../third_party/stb"));
-    stb_img_mod.addIncludePath(b.path("inc"));
-    stb_img_mod.addIncludePath(core_lib.getEmittedIncludeTree());
-    stb_img_mod.addIncludePath(mem_lib.getEmittedIncludeTree());
-    stb_img_mod.addIncludePath(imgdec_lib.getEmittedIncludeTree());
-    stb_img_mod.addCSourceFile(.{
-        .file = b.path("../third_party/stb/stb_image_impl.c"),
-        .flags = &.{ "-std=gnu23", "-Wall", "-Wextra", "-Werror", "-Wno-unused-parameter", "-fno-strict-aliasing" },
-    });
-    const stb_img_lib = b.addLibrary(.{
-        .name = "stb_image",
-        .linkage = .static,
-        .root_module = stb_img_mod,
-    });
-    stb_img_lib.installHeader(b.path("../third_party/stb/stb_image.h"), "stb_image.h");
+    stb_img_mod.addImport("ra8_zig_imgdec", zig_imgdec_dep.module("ra8_zig_imgdec"));
+    const stb_img_lib = b.addLibrary(.{ .name = "stb_image", .linkage = .static, .root_module = stb_img_mod });
+    stb_img_lib.bundle_compiler_rt = target.result.os.tag != .freestanding;
+    stb_img_lib.installHeader(zig_imgdec_dep.path("inc/stb_image.h"), "stb_image.h");
+
     const stb_include = b.addNamedWriteFiles("stb_include");
-    _ = stb_include.addCopyFile(b.path("../third_party/stb/stb_image.h"), "stb_image.h");
-    _ = stb_include.addCopyFile(b.path("../third_party/stb/stb_truetype.h"), "stb_truetype.h");
+    _ = stb_include.addCopyFile(zig_imgdec_dep.path("inc/stb_image.h"), "stb_image.h");
+    _ = stb_include.addCopyFile(zig_ttf_dep.path("inc/stb_truetype.h"), "stb_truetype.h");
     if (target.result.os.tag != .freestanding) {
         b.installArtifact(stb_tt_lib);
         b.installArtifact(stb_tt_arena_lib);

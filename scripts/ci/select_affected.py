@@ -139,7 +139,7 @@ def _map_third_party_shared_lib(path: str, modules: set[str]) -> set[str] | None
     if path.startswith("apps/shared_libs/third_party/xz_embedded/"):
         mod = resolve_module_name(modules, "unarch")
         return {mod} if mod else set()
-    if path.startswith("apps/shared_libs/third_party/stb/"):
+    if path.startswith(("libs/ra8_zig_imgdec/", "libs/ra8_zig_ttf/")):
         return {m for n in ("reflow", "rabook_compile") if (m := resolve_module_name(modules, n))}
     return None
 

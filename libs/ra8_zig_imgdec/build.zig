@@ -38,6 +38,30 @@ pub fn build(b: *std.Build) void {
     library.installHeadersDirectory(b.path("inc"), "", .{});
     b.installArtifact(library);
 
+    const stb_specs = [_]struct { name: []const u8, mod: []const u8, src: []const u8 }{
+        .{ .name = "ra8_zig_imgdec_stb", .mod = "stb_image_compat", .src = "src/stb_image_compat.zig" },
+        .{ .name = "ra8_zig_imgdec_stb_residual", .mod = "stb_image_residual_compat", .src = "src/stb_image_residual_compat.zig" },
+    };
+    for (stb_specs) |spec| {
+        const stb_mod = b.addModule(spec.mod, .{
+            .root_source_file = b.path(spec.src),
+            .target = target,
+            .optimize = optimize,
+            .pic = true,
+        });
+        stb_mod.addImport("ra8_zig_imgdec", imgdec_mod);
+        const stb_lib = b.addLibrary(.{
+            .name = spec.name,
+            .linkage = .static,
+            .root_module = stb_mod,
+        });
+        stb_lib.bundle_compiler_rt = stb_lib.root_module.resolved_target.?.result.os.tag != .freestanding;
+        stb_lib.link_function_sections = true;
+        stb_lib.link_data_sections = true;
+        stb_lib.installHeader(b.path("inc/stb_image.h"), "stb_image.h");
+        b.installArtifact(stb_lib);
+    }
+
     // Freestanding Cortex-M85 compile verification step
     const arm_target = b.resolveTargetQuery(.{
         .cpu_arch = .thumb,
@@ -64,6 +88,19 @@ pub fn build(b: *std.Build) void {
     arm_lib.bundle_compiler_rt = false;
     const freestanding_step = b.step("freestanding-check", "Verify Cortex-M85 thumb-freestanding-eabihf compilation");
     freestanding_step.dependOn(&arm_lib.step);
+    const arm_stb = b.createModule(.{
+        .root_source_file = b.path("src/stb_image_compat.zig"),
+        .target = arm_target,
+        .optimize = .ReleaseSmall,
+    });
+    arm_stb.addImport("ra8_zig_imgdec", arm_imgdec);
+    const arm_stb_lib = b.addLibrary(.{
+        .name = "ra8_zig_imgdec_stb_m85",
+        .linkage = .static,
+        .root_module = arm_stb,
+    });
+    arm_stb_lib.bundle_compiler_rt = false;
+    freestanding_step.dependOn(&arm_stb_lib.step);
 
     const test_step = b.step("test", "Run ra8_zig_imgdec unit, corruption, and fuzz tests");
 
@@ -75,6 +112,7 @@ pub fn build(b: *std.Build) void {
         "tests/jpeg_test.zig",
         "tests/fuzz_test.zig",
         "tests/abi_test.zig",
+        "tests/gif_test.zig",
     };
 
     for (test_roots) |root_path| {

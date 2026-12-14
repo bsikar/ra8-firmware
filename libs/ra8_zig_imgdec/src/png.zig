@@ -21,23 +21,19 @@ const ScratchArena = scratch_mod.ScratchArena;
 
 pub const signature = [8]u8{ 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A };
 
-const crc32_table: [256]u32 = blk: {
-    @setEvalBranchQuota(5000);
-    var table: [256]u32 = undefined;
-    for (0..256) |i| {
-        var c: u32 = @intCast(i);
-        for (0..8) |_| {
-            c = if ((c & 1) != 0) (0xEDB88320 ^ (c >> 1)) else (c >> 1);
-        }
-        table[i] = c;
-    }
-    break :blk table;
+const crc32_nibble = [16]u32{
+    0x00000000, 0x1DB71064, 0x3B6E20C8, 0x26D930AC,
+    0x76DC4190, 0x6B6B51F4, 0x4DB26158, 0x5005713C,
+    0xEDB88320, 0xF00F9344, 0xD6D6A3E8, 0xCB61B38C,
+    0x9B64C2B0, 0x86D3D2D4, 0xA00AE278, 0xBDBDF21C,
 };
 
 pub fn crc32(bytes: []const u8) u32 {
     var c: u32 = 0xFFFF_FFFF;
     for (bytes) |b| {
-        c = crc32_table[(c ^ b) & 0xFF] ^ (c >> 8);
+        c ^= b;
+        c = (c >> 4) ^ crc32_nibble[c & 0x0F];
+        c = (c >> 4) ^ crc32_nibble[c & 0x0F];
     }
     return c ^ 0xFFFF_FFFF;
 }
@@ -142,7 +138,7 @@ pub fn probe(data: []const u8) DecodeError!ImageInfo {
 }
 
 const PaletteState = struct {
-    entries: [256][4]u8 = @splat(.{ 0, 0, 0, 255 }),
+    entries: [256][4]u8 = @splat(@splat(0)),
     count: usize = 0,
     has_plte: bool = false,
     has_trns: bool = false,

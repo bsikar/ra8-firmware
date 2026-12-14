@@ -94,7 +94,7 @@ pub fn build(b: *std.Build) void {
         "check-core-hal",
         "Build libra8_core_hal.a, ra8_fake_mmap.o, and all migrated Zig archives",
     );
-    check_core_step.dependOn(&bundle.lib.step);
+    if (bundle.lib) |lib| check_core_step.dependOn(&lib.step);
     check_core_step.dependOn(&bundle.fake_mmap_obj.step);
     for (bundle.zig_archives.standard) |lib| {
         check_core_step.dependOn(&lib.step);

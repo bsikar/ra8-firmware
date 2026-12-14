@@ -633,7 +633,7 @@ pub fn wireMiscSpecs(
             link_cmd.addArtifactArg(test_obj);
             link_cmd.addArtifactArg(ctx.bundle.fake_mmap_obj);
             if (ctx.target.result.os.tag == .linux) link_cmd.addArg("-Wl,--start-group");
-            link_cmd.addArtifactArg(ctx.bundle.lib);
+            if (ctx.bundle.lib) |lib| link_cmd.addArtifactArg(lib);
             link_cmd.addArtifactArg(if (spec.is_posix_raw) ctx.bundle.zig_archives.ra8_posix_test else ctx.bundle.zig_archives.ra8_posix);
             link_cmd.addArtifactArg(ctx.bundle.mocks_lib);
             if (spec.needs_ra8p1_prefixed) link_cmd.addArtifactArg(ctx.bundle.zig_archives.board_ra8p1_prefixed);

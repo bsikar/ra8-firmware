@@ -12,6 +12,7 @@ pub const scratch_mod = @import("scratch.zig");
 pub const pixel = @import("pixel.zig");
 pub const inflate = @import("inflate.zig");
 pub const bmp = @import("bmp.zig");
+pub const gif = @import("gif.zig");
 pub const png = @import("png.zig");
 pub const jpeg = @import("jpeg.zig");
 pub const jpeg_huff = @import("jpeg_huff.zig");
@@ -37,19 +38,46 @@ pub fn sniff(data: []const u8) ?Format {
     if (data.len >= 3 and data[0] == 0xFF and data[1] == 0xD8 and data[2] == 0xFF) {
         return .jpeg;
     }
+    if (data.len >= 6 and (std.mem.eql(u8, data[0..6], "GIF87a") or std.mem.eql(u8, data[0..6], "GIF89a"))) {
+        return .gif;
+    }
     if (data.len >= 2 and data[0] == 'B' and data[1] == 'M') {
         return .bmp;
     }
     return null;
 }
 
-/// Probe image dimensions and metadata without decoding pixels.
-pub fn probe(data: []const u8) DecodeError!ImageInfo {
+/// Probe image dimensions for the selected format subset.
+pub fn probeSelected(data: []const u8, comptime include_jpeg: bool) DecodeError!ImageInfo {
     const fmt = sniff(data) orelse return error.UnsupportedFormat;
     return switch (fmt) {
         .bmp => bmp.probe(data),
+        .gif => gif.probe(data),
         .png => png.probe(data),
-        .jpeg => jpeg.probe(data),
+        .jpeg => if (include_jpeg) jpeg.probe(data) else error.UnsupportedFormat,
+    };
+}
+
+/// Probe image dimensions and metadata without decoding pixels.
+pub fn probe(data: []const u8) DecodeError!ImageInfo {
+    return probeSelected(data, true);
+}
+
+/// Stream-decode an image row-by-row through `sink` for the selected format subset.
+pub fn decodeRowsSelected(
+    data: []const u8,
+    scratch: *ScratchArena,
+    opts: DecodeOptions,
+    sink: RowSink,
+    comptime include_jpeg: bool,
+) DecodeError!ImageInfo {
+    if (data.len == 0) return error.TruncatedData;
+    const fmt = opts.format orelse (sniff(data) orelse return error.UnsupportedFormat);
+    return switch (fmt) {
+        .bmp => bmp.decodeRows(data, scratch, opts, sink),
+        .gif => gif.decodeRows(data, scratch, opts, sink),
+        .png => png.decodeRows(data, scratch, opts, sink),
+        .jpeg => if (include_jpeg) jpeg.decodeRows(data, scratch, opts, sink) else error.UnsupportedFormat,
     };
 }
 
@@ -60,13 +88,7 @@ pub fn decodeRows(
     opts: DecodeOptions,
     sink: RowSink,
 ) DecodeError!ImageInfo {
-    if (data.len == 0) return error.TruncatedData;
-    const fmt = opts.format orelse (sniff(data) orelse return error.UnsupportedFormat);
-    return switch (fmt) {
-        .bmp => bmp.decodeRows(data, scratch, opts, sink),
-        .png => png.decodeRows(data, scratch, opts, sink),
-        .jpeg => jpeg.decodeRows(data, scratch, opts, sink),
-    };
+    return decodeRowsSelected(data, scratch, opts, sink, true);
 }
 
 const BufferSinkCtx = struct {
@@ -98,6 +120,7 @@ pub fn decode(
     // Probe geometry upfront so destination size/stride are validated before touching `dst`.
     const probed = switch (fmt) {
         .bmp => try bmp.probe(data),
+        .gif => try gif.probe(data),
         .png => try png.probe(data),
         .jpeg => try jpeg.probe(data),
     };

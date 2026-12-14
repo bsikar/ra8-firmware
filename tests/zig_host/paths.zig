@@ -175,7 +175,8 @@ pub const common_include_dirs = [_][]const u8{
     "../port/esp-hosted/src",
     "../port/esp-hosted/tests/inc",
     "../apps/shared_libs/zig_deflate/inc",
-    "../apps/shared_libs/third_party/stb",
+    "../libs/ra8_zig_imgdec/inc",
+    "../libs/ra8_zig_ttf/inc",
     "../libs/ra8_secure_app/inc",
     // Module-private src/ directories for MC/DC internal header access
     "../libs/ra8_core/src",

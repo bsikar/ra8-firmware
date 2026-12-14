@@ -35,6 +35,8 @@
         .ra8_gfx = .{ .path = "../libs/ra8_gfx" },
         .ra8_hal = .{ .path = "../libs/ra8_hal" },
         .ra8_zig_npu = .{ .path = "../libs/ra8_zig_npu" },
+        .ra8_zig_imgdec = .{ .path = "../libs/ra8_zig_imgdec" },
+        .ra8_zig_ttf = .{ .path = "../libs/ra8_zig_ttf" },
         .zig_deflate = .{ .path = "../apps/shared_libs/zig_deflate" },
         .ra8_imgdec = .{ .path = "../libs/ra8_imgdec" },
         .ra8_io = .{ .path = "../libs/ra8_io" },

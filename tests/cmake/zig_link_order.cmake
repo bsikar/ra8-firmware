@@ -5,14 +5,11 @@
 
 set(_ra8_epub_archives
     ra8_zig::ra8_epub
-    ra8_zig::ra8_epub_fs
-    ra8_zig::ra8_epub_open
-    ra8_zig::ra8_epub_chapter
-    ra8_zig::ra8_epub_toc
+    ra8_zig::ra8_epub_fs ra8_zig::ra8_epub_open
+    ra8_zig::ra8_epub_chapter ra8_zig::ra8_epub_toc
     ra8_zig::ra8_epub_entry
     ra8_zig::ra8_epub_xml
-    ra8_zig::ra8_epub_miniz
-    ra8_zig::zig_deflate_miniz
+    ra8_zig::ra8_epub_miniz ra8_zig::zig_deflate_miniz ra8_zig::ra8_zig_imgdec_stb ra8_zig::ra8_zig_ttf_stb_arena
     ra8_zig::ra8_epub_img_import
     ra8_zig::ra8_epub_img_tiles
 )

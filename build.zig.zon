@@ -33,6 +33,8 @@
         .ra8_secure_app = .{ .path = "libs/ra8_secure_app" },
         .ra8_hal = .{ .path = "libs/ra8_hal" },
         .ra8_zig_npu = .{ .path = "libs/ra8_zig_npu" },
+        .ra8_zig_imgdec = .{ .path = "libs/ra8_zig_imgdec" },
+        .ra8_zig_ttf = .{ .path = "libs/ra8_zig_ttf" },
         .zig_deflate = .{ .path = "apps/shared_libs/zig_deflate" },
         .ra8_io = .{ .path = "libs/ra8_io" },
         .ra8_fs = .{ .path = "libs/ra8_fs", .lazy = true },

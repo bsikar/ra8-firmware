@@ -48,7 +48,6 @@ const fast_size: usize = 1 << fast_bits;
 const fast_mask: u32 = fast_size - 1;
 const max_bits: usize = 15;
 const window_size: usize = 32768;
-const window_mask: usize = window_size - 1;
 
 const codelen_order = [19]u8{
     16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15,
@@ -178,7 +177,8 @@ pub const Inflater = struct {
     bit_buf: u64 = 0,
     bit_count: u6 = 0,
 
-    window: [window_size]u8 = undefined,
+    window: []u8 = &.{},
+    win_mask: usize = 0,
     win_pos: usize = 0,
     total_out: u64 = 0,
 
@@ -197,6 +197,16 @@ pub const Inflater = struct {
     dist: HuffTable = .{},
     codelen: HuffTable = .{},
 
+    fn allocWindow(self: *Inflater, scratch: *ScratchArena, max_win: usize) DecodeError!void {
+        const cap_limit = @min(@max(max_win, 256), window_size);
+        const avail = scratch.remaining();
+        var win_cap: usize = cap_limit;
+        while (win_cap > avail and win_cap > 256) : (win_cap >>= 1) {}
+        if (win_cap > avail) return error.OutOfScratch;
+        self.window = try scratch.alloc(u8, win_cap);
+        self.win_mask = win_cap - 1;
+    }
+
     /// Allocate and initialize an `Inflater` inside `scratch` for a zlib stream.
     pub fn initZlib(
         scratch: *ScratchArena,
@@ -209,7 +219,8 @@ pub const Inflater = struct {
             .is_zlib = true,
             .verify_adler32 = verify_adler32,
         };
-        try self.readZlibHeader();
+        const hdr_win = try self.readZlibHeader();
+        try self.allocWindow(scratch, hdr_win);
         return self;
     }
 
@@ -221,10 +232,11 @@ pub const Inflater = struct {
             .is_zlib = false,
             .verify_adler32 = false,
         };
+        try self.allocWindow(scratch, window_size);
         return self;
     }
 
-    fn readZlibHeader(self: *Inflater) DecodeError!void {
+    fn readZlibHeader(self: *Inflater) DecodeError!usize {
         const cmf = try self.readRawByte();
         const flg = try self.readRawByte();
         const cm = cmf & 0x0F;
@@ -234,6 +246,7 @@ pub const Inflater = struct {
         if (check % 31 != 0) return error.CorruptData;
         // Preset dictionary (FDICT) is forbidden in PNG and unsupported here.
         if ((flg & 0x20) != 0) return error.UnsupportedFormat;
+        return @as(usize, 1) << (@as(u5, @intCast(cinfo)) + 8);
     }
 
     fn nextByteFromSource(self: *Inflater) DecodeError!?u8 {
@@ -392,7 +405,7 @@ pub const Inflater = struct {
         out[out_pos.*] = b;
         out_pos.* += 1;
         self.window[self.win_pos] = b;
-        self.win_pos = (self.win_pos + 1) & window_mask;
+        self.win_pos = (self.win_pos + 1) & self.win_mask;
         self.total_out += 1;
     }
 
@@ -485,6 +498,7 @@ pub const Inflater = struct {
                             const dextra = try self.readBits(dist_extra[dsym]);
                             const distance: u16 = dist_base[dsym] + @as(u16, @intCast(dextra));
                             if (@as(u64, distance) > self.total_out) return error.CorruptData;
+                            if (distance > self.window.len) return error.OutOfScratch;
 
                             self.match_rem = length;
                             self.match_dist = distance;
@@ -497,7 +511,7 @@ pub const Inflater = struct {
                 },
                 .copy_match => {
                     while (self.match_rem > 0 and written < out.len) {
-                        const src_idx = (self.win_pos +% window_size -% self.match_dist) & window_mask;
+                        const src_idx = (self.win_pos +% self.window.len -% self.match_dist) & self.win_mask;
                         const b = self.window[src_idx];
                         self.emitByte(out, &written, b);
                         self.match_rem -= 1;

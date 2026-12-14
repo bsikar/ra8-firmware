@@ -8,9 +8,6 @@ const std = @import("std");
 const migrated_libs = @import("migrated_libs.zig");
 const vendored_soup = @import("vendored_soup.zig");
 
-const stbtt_src = "apps/shared_libs/third_party/stb/stb_truetype_impl.c";
-const stbimg_src = "apps/shared_libs/third_party/stb/stb_image_impl.c";
-
 pub const epub_archives = [_][]const u8{
     "ra8_epub_img_tiles",
     "ra8_epub_img_import",
@@ -61,15 +58,8 @@ pub fn needsMathLib(libs: []const []const u8) bool {
 
 /// Vendored third-party C translation units pulled in by `LIBS`, in
 /// `cmake/ra8_app/sources.cmake` order.
-pub fn extraSources(b: *std.Build, libs: []const []const u8) []const []const u8 {
-    var out: std.ArrayList([]const u8) = .empty;
-    if (hasLib(libs, "reflow")) {
-        appendUnique(b.allocator, &out, stbtt_src);
-        appendUnique(b.allocator, &out, stbimg_src);
-    } else if (hasLib(libs, "rabook_compile")) {
-        appendUnique(b.allocator, &out, stbimg_src);
-    }
-    return out.items;
+pub fn extraSources(_: *std.Build, _: []const []const u8) []const []const u8 {
+    return &.{};
 }
 
 /// Transitive include directories pulled in alongside `extraSources`.
@@ -77,7 +67,8 @@ pub fn extraIncludeDirs(b: *std.Build, libs: []const []const u8) []const []const
     var out: std.ArrayList([]const u8) = .empty;
     if (hasLib(libs, "reflow")) {
         for ([_][]const u8{
-            "apps/shared_libs/third_party/stb",
+            "libs/ra8_zig_imgdec/inc",
+            "libs/ra8_zig_ttf/inc",
             "apps/shared_libs/reflow/src",
             "libs/ra8_imgdec/inc",
             "libs/ra8_jpeg/inc",
@@ -85,7 +76,7 @@ pub fn extraIncludeDirs(b: *std.Build, libs: []const []const u8) []const []const
         }) |dir| appendUnique(b.allocator, &out, dir);
     } else if (hasLib(libs, "rabook_compile")) {
         for ([_][]const u8{
-            "apps/shared_libs/third_party/stb",
+            "libs/ra8_zig_imgdec/inc",
             "apps/shared_libs/reflow/inc",
             "apps/shared_libs/reflow/src",
             "libs/ra8_imgdec/inc",
@@ -146,9 +137,7 @@ pub fn definesForLibraries(libs: []const []const u8) []const []const u8 {
 }
 
 /// Per-TU ARM SOUP flags for vendored C files, empty for first-party TUs.
-pub fn compileOptionsFor(source: []const u8) []const []const u8 {
-    if (std.mem.eql(u8, source, stbtt_src)) return &vendored_soup.stbtt_arm_flags;
-    if (std.mem.eql(u8, source, stbimg_src)) return &vendored_soup.soup_c_arm_flags;
+pub fn compileOptionsFor(_: []const u8) []const []const u8 {
     return &.{};
 }
 
@@ -252,6 +241,12 @@ pub fn appendLibraryArchives(
     }
     if (hasLib(libraries, "jof") or hasLib(libraries, "rabook_compile")) {
         addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "compress", .artifact = "compress" });
+    }
+    if (hasLib(libraries, "reflow") or hasLib(libraries, "rabook_compile")) {
+        addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "ra8_zig_imgdec", .artifact = "ra8_zig_imgdec_stb" });
+    }
+    if (hasLib(libraries, "reflow") or hasLib(libraries, "epub")) {
+        addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "ra8_zig_ttf", .artifact = "ra8_zig_ttf_stb_arena" });
     }
     if (hasLib(libraries, "epub") or hasLib(libraries, "rabook_compile") or hasLib(libraries, "jof") or
         usesUnarch(libraries) or hasLib(libraries, "miniz"))

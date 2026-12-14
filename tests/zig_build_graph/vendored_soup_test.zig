@@ -30,11 +30,7 @@ test "vendored stb, miniz, and xz flag sets match cmake/ra8_app/sources.cmake an
     for (soup.soup_wno_c) |flag| {
         try std.testing.expect(std.mem.indexOf(u8, cmake_sources, flag) != null);
     }
-    for (soup.stbtt_arm_flags) |flag| {
-        if (std.mem.startsWith(u8, flag, "-DSTBTT_")) {
-            try std.testing.expect(std.mem.indexOf(u8, cmake_vendored, flag) != null);
-        }
-    }
+
     try std.testing.expect(std.mem.indexOf(u8, cmake_vendored, "MINIZ_NO_ARCHIVE_APIS") != null);
     try std.testing.expect(std.mem.indexOf(u8, cmake_vendored, "MINIZ_NO_MALLOC") != null);
     try std.testing.expect(hasStr(arm.definesForLibraries(&.{"epub"}), "-DMINIZ_NO_STDIO"));
@@ -56,5 +52,5 @@ test "universal shared_libs include parity matches cmake/ra8_shared_libs.cmake" 
 
 test "per-TU ARM SOUP flags isolate vendored parsers from first-party sources" {
     try std.testing.expectEqual(@as(usize, 0), arm.compileOptionsFor("apps/board/stand_alone/ereader/src/main.zig").len);
-    try std.testing.expect(arm.compileOptionsFor("apps/shared_libs/third_party/stb/stb_truetype_impl.c").len > 0);
+    try std.testing.expectEqual(@as(usize, 0), arm.compileOptionsFor("apps/shared_libs/reflow/src/reflow_render.zig").len);
 }

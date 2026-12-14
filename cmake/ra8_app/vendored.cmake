@@ -20,33 +20,8 @@ macro(_ra8_app_vendored_flags)
   # The vendored header trips only the style classes suppressed by the SOUP
   # -Wno set above (bad-function-cast, cast-qual, double-promotion,
   # unused-parameter); -Werror stays in force for the memory-safety classes.
-  if(_ra8_stb_impl)
-    set_property(
-      SOURCE ${_ra8_stb_impl}
-      APPEND
-      PROPERTY COMPILE_OPTIONS
-               ${_ra8_soup_wno_common}
-               ${_ra8_soup_wno_c}
-               -include
-               "${RA8_REPO_ROOT}/apps/shared_libs/reflow/inc/ra8_stbtt_alloc.h"
-               "-DSTBTT_malloc(x,u)=ra8_stbtt_malloc(x)"
-               "-DSTBTT_free(x,u)=ra8_stbtt_free(x)"
-    )
-    # stb_truetype pulls in sqrt/floor/ceil from the math library.
+  if("reflow" IN_LIST _RA8_APP_LIBS)
     target_link_libraries(${_ra8_elf} PRIVATE m)
-  endif()
-
-  # Same treatment for the stb_image single-TU build: a vendored TU that trips
-  # the SOUP style classes (cast-align, cast-qual, double-promotion,
-  # duplicated-branches, missing-declarations/-prototypes) only. -Werror stays
-  # in force for the memory-safety classes on this attacker-facing decoder.
-  # The STBI_* allocator macros are defined inside stb_image_impl.c itself.
-  if(_ra8_stb_img_impl)
-    set_property(
-      SOURCE ${_ra8_stb_img_impl}
-      APPEND
-      PROPERTY COMPILE_OPTIONS ${_ra8_soup_wno_common} ${_ra8_soup_wno_c}
-    )
   endif()
 
   # Vendored miniz.c trips SOUP style classes; suppress those with the narrow

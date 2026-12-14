@@ -81,6 +81,8 @@ const standard_archive_specs = [_]ArchiveSpec{
     .{ .dep = "reflow", .artifact = "ra8_reflow_parse" },
     .{ .dep = "webp", .artifact = "webp" },
     .{ .dep = "ra8_imgdec", .artifact = "ra8_imgdec" },
+    .{ .dep = "ra8_zig_imgdec", .artifact = "ra8_zig_imgdec_stb" },
+    .{ .dep = "ra8_zig_ttf", .artifact = "ra8_zig_ttf_stb_arena" },
     .{ .dep = "ra8_psa_crypto", .artifact = "ra8_psa_crypto" },
     .{ .dep = "ra8_tls", .artifact = "ra8_tls" },
     .{ .dep = "ra8_secure_app", .artifact = "ra8_secure_app" },

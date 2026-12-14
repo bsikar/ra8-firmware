@@ -191,7 +191,7 @@ target_include_directories(
          ${RA8_ESP_HOSTED_HOST_DIR}/common/mempool/include
          ${RA8_ESP_HOSTED_HOST_DIR}/common/transport
          ${FW_ROOT}/apps/shared_libs/zig_deflate/inc
-         ${FW_ROOT}/apps/shared_libs/third_party/stb
+         ${FW_ROOT}/libs/ra8_zig_imgdec/inc ${FW_ROOT}/libs/ra8_zig_ttf/inc
          ${FW_ROOT}/apps/shared_libs/webp/inc
          ${FW_ROOT}/libs/ra8_secure_app/inc
          # Per-module src/ directories exposed for MC/DC test access to
@@ -277,25 +277,9 @@ set(_ra8_wno_7
 if(CMAKE_C_COMPILER_ID STREQUAL "GNU")
   list(APPEND _ra8_wno_7 -Wno-duplicated-branches) # stb_image has identical exit arms.
 endif()
-set_source_files_properties(${EPUB_THIRD_PARTY} PROPERTIES COMPILE_OPTIONS "${_ra8_wno_7}")
-
-
-
-# Route stb_truetype's per-glyph scratch (vertices, rasteriser edge/point
-# lists) through the no-heap arena in libs/ra8_imgdec/src/ra8_stbtt_alloc.zig (RA8FW-1239, a member of the ra8_imgdec archive)
-# instead of libc malloc, so the host test build exercises the exact
-# heap-free path the firmware uses. The -include makes the allocator
-# declarations visible inside the vendored single-TU implementation
-# without modifying SOUP. (Appends to the -w set above.)
-set_property(
-  SOURCE ${FW_ROOT}/apps/shared_libs/third_party/stb/stb_truetype_impl.c
-  APPEND
-  PROPERTY COMPILE_OPTIONS
-           -include
-           "${FW_ROOT}/apps/shared_libs/reflow/inc/ra8_stbtt_alloc.h"
-           "-DSTBTT_malloc(x,u)=ra8_stbtt_malloc(x)"
-           "-DSTBTT_free(x,u)=ra8_stbtt_free(x)"
-)
+if(EPUB_THIRD_PARTY)
+  set_source_files_properties(${EPUB_THIRD_PARTY} PROPERTIES COMPILE_OPTIONS "${_ra8_wno_7}")
+endif()
 
 # Strip MC/DC / coverage instrumentation from vendored third_party
 # sources. Under DO-178C these are SOUP (Software Of Unknown

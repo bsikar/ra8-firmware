@@ -65,7 +65,7 @@ const first_party_globs = [_]SourceGlob{
 const explicit_first_party_sources = [_][]const u8{};
 
 pub const CoreHalBundle = struct {
-    lib: *std.Build.Step.Compile,
+    lib: ?*std.Build.Step.Compile,
     mocks_lib: *std.Build.Step.Compile,
     fake_mmap_obj: *std.Build.Step.Compile,
     fixture_objs: [4]*std.Build.Step.Compile,
@@ -97,49 +97,30 @@ pub const CoreHalBundle = struct {
         paths.addCommonIncludes(b, core_mod, esp_hosted);
 
         // First-party C library sources
+        var has_c_sources = explicit_first_party_sources.len > 0;
         for (first_party_globs) |spec| {
             const files = fs_glob.globBySuffix(b, spec.root, ".c", spec.recursive, spec.exclude);
             if (files.len == 0) continue;
+            has_c_sources = true;
             core_mod.addCSourceFiles(.{
                 .root = b.path(spec.root),
                 .files = files,
                 .flags = &paths.core_hal_c_flags,
             });
         }
-        core_mod.addCSourceFiles(.{
-            .root = b.path("."),
-            .files = &explicit_first_party_sources,
-            .flags = &paths.core_hal_c_flags,
-        });
+        if (explicit_first_party_sources.len > 0) {
+            core_mod.addCSourceFiles(.{
+                .root = b.path("."),
+                .files = &explicit_first_party_sources,
+                .flags = &paths.core_hal_c_flags,
+            });
+        }
 
-        // Vendored EPUB / STB SOUP sources
-        core_mod.addCSourceFiles(.{
-            .root = b.path("."),
-            .files = &.{
-                "../apps/shared_libs/third_party/stb/stb_image_impl.c",
-            },
-            .flags = &paths.epub_soup_c_flags,
-        });
-
-        // Route stb_truetype allocations through the zero-heap arena.
-        var stbtt_flags: std.ArrayList([]const u8) = .empty;
-        stbtt_flags.appendSlice(b.allocator, &paths.epub_soup_c_flags) catch @panic("OOM");
-        stbtt_flags.appendSlice(b.allocator, &.{
-            "-include",
-            "../apps/shared_libs/reflow/inc/ra8_stbtt_alloc.h",
-            "-DSTBTT_malloc(x,u)=ra8_stbtt_malloc(x)",
-            "-DSTBTT_free(x,u)=ra8_stbtt_free(x)",
-        }) catch @panic("OOM");
-        core_mod.addCSourceFile(.{
-            .file = b.path("../apps/shared_libs/third_party/stb/stb_truetype_impl.c"),
-            .flags = stbtt_flags.items,
-        });
-
-        const lib = b.addLibrary(.{
+        const lib: ?*std.Build.Step.Compile = if (has_c_sources) b.addLibrary(.{
             .name = "ra8_core_hal",
             .linkage = .static,
             .root_module = core_mod,
-        });
+        }) else null;
 
         const mocks_lib = mocks_support.buildTestMocksLib(b, target, zig_optimize, esp_hosted);
         const fake_mmap_obj = mocks_support.buildFakeMmapObj(b, target, zig_optimize, esp_hosted, false);
@@ -191,7 +172,7 @@ pub const CoreHalBundle = struct {
     ) void {
         exe.root_module.addObject(self.fake_mmap_obj);
         for (self.fixture_objs) |fobj| exe.root_module.addObject(fobj);
-        exe.root_module.linkLibrary(self.lib);
+        if (self.lib) |lib_step| exe.root_module.linkLibrary(lib_step);
         exe.root_module.linkLibrary(self.mocks_lib);
         self.zig_archives.linkAll(exe.root_module);
         if (exe.root_module.root_source_file != null) {

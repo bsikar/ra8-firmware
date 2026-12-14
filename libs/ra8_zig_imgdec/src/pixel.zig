@@ -9,13 +9,13 @@ const PixelFormat = types.PixelFormat;
 
 /// Compute 8-bit luminance from RGB using stb_image's integer formula:
 /// `((77 * R) + (150 * G) + (29 * B)) >> 8`.
-pub inline fn rgbToGray8(r: u8, g: u8, b: u8) u8 {
+pub fn rgbToGray8(r: u8, g: u8, b: u8) u8 {
     const acc: u32 = @as(u32, r) * 77 + @as(u32, g) * 150 + @as(u32, b) * 29;
     return @truncate(acc >> 8);
 }
 
 /// Pack 8-bit RGB into little-endian RGB565 (`RRRRRGGG_GGGBBBBB`).
-pub inline fn rgbToRgb565(r: u8, g: u8, b: u8) u16 {
+pub fn rgbToRgb565(r: u8, g: u8, b: u8) u16 {
     const r5: u16 = @as(u16, r >> 3) << 11;
     const g6: u16 = @as(u16, g >> 2) << 5;
     const b5: u16 = @as(u16, b >> 3);
@@ -23,7 +23,7 @@ pub inline fn rgbToRgb565(r: u8, g: u8, b: u8) u16 {
 }
 
 /// Write one RGBA pixel into `dst[idx * bpp ..]` in the requested `fmt`.
-pub inline fn writeRgbaPixel(dst: []u8, idx: usize, fmt: PixelFormat, r: u8, g: u8, b: u8, a: u8) void {
+pub fn writeRgbaPixel(dst: []u8, idx: usize, fmt: PixelFormat, r: u8, g: u8, b: u8, a: u8) void {
     switch (fmt) {
         .gray8 => {
             dst[idx] = rgbToGray8(r, g, b);
@@ -51,7 +51,7 @@ pub inline fn writeRgbaPixel(dst: []u8, idx: usize, fmt: PixelFormat, r: u8, g: 
 }
 
 /// Write one grayscale pixel (with alpha) into `dst[idx * bpp ..]`.
-pub inline fn writeGrayPixel(dst: []u8, idx: usize, fmt: PixelFormat, y: u8, a: u8) void {
+pub fn writeGrayPixel(dst: []u8, idx: usize, fmt: PixelFormat, y: u8, a: u8) void {
     switch (fmt) {
         .gray8 => {
             dst[idx] = y;
@@ -86,7 +86,7 @@ pub inline fn clampU8(v: i32) u8 {
 }
 
 /// ITU-T T.81 / JFIF YCbCr -> RGB integer conversion (16-bit fixed point).
-pub inline fn ycbcrToRgb(y: u8, cb: u8, cr: u8) [3]u8 {
+pub fn ycbcrToRgb(y: u8, cb: u8, cr: u8) [3]u8 {
     const yy: i32 = @as(i32, y) << 16;
     const cbi: i32 = @as(i32, cb) - 128;
     const cri: i32 = @as(i32, cr) - 128;

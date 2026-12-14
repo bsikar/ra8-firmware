@@ -206,7 +206,7 @@ fn wireWrappedStandalone(
     if (opts.target.result.os.tag == .linux) {
         link_cmd.addArg("-Wl,--start-group");
     }
-    link_cmd.addArtifactArg(bundle.lib);
+    if (bundle.lib) |lib| link_cmd.addArtifactArg(lib);
     if (entry.needs_ra8_posix_test) {
         link_cmd.addArtifactArg(bundle.zig_archives.ra8_posix_test);
     } else if (entry.needs_ra8_posix) {

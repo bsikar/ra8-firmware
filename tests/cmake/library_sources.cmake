@@ -194,10 +194,7 @@ list(
 file(GLOB_RECURSE REFLOW_CPP_SOURCES CONFIGURE_DEPENDS
      ${FW_ROOT}/apps/shared_libs/reflow/src/*.cpp
 )
-set(EPUB_THIRD_PARTY
-    ${FW_ROOT}/apps/shared_libs/third_party/stb/stb_truetype_impl.c
-    ${FW_ROOT}/apps/shared_libs/third_party/stb/stb_image_impl.c
-)
+set(EPUB_THIRD_PARTY "")
 # libwebp decode-only SOUP + the first-party facade that fronts it. Only
 # the decoder subset is vendored under
 # apps/shared_libs/third_party/libwebp,

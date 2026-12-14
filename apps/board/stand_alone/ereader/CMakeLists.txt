@@ -393,6 +393,8 @@ ra8_zig_archive_for_cpu(
 )
 
 ra8_zig_archive_for_cpu(_ra8_ns_epub_miniz LIB ra8_epub_miniz CPU cortex_m85 FLOAT hard DIR apps/shared_libs/epub)
+ra8_zig_archive_for_cpu(_ra8_ns_stb_img LIB ra8_zig_imgdec_stb_residual CPU cortex_m85 FLOAT hard DIR libs/ra8_zig_imgdec)
+ra8_zig_archive_for_cpu(_ra8_ns_stb_tt LIB ra8_zig_ttf_stb_arena CPU cortex_m85 FLOAT hard DIR libs/ra8_zig_ttf)
 ra8_zig_archive_for_cpu(_ra8_ns_miniz LIB zig_deflate_miniz CPU cortex_m85 FLOAT hard DIR apps/shared_libs/zig_deflate)
 
 ra8_zig_archive_for_cpu(
@@ -477,8 +479,6 @@ ra8_add_ns_image(
   ${_er_lp_ns_obj}
   ${_er_accel_ns_obj}
   ${_er_pal_shims_obj}
-  ${RA8_REPO_ROOT}/apps/shared_libs/third_party/stb/stb_image_impl.c
-  ${RA8_REPO_ROOT}/apps/shared_libs/third_party/stb/stb_truetype_impl.c
   ${_ra8_baked_font_obj}
   DEFINES
   RA8_TRUSTZONE_ENABLE
@@ -509,7 +509,8 @@ ra8_add_ns_image(
   ${RA8_REPO_ROOT}/libs/ra8_imgdec/inc
   ${RA8_REPO_ROOT}/libs/ra8_jpeg/inc
   ${RA8_REPO_ROOT}/apps/shared_libs/webp/inc
-  ${RA8_REPO_ROOT}/apps/shared_libs/third_party/stb
+  ${RA8_REPO_ROOT}/libs/ra8_zig_imgdec/inc
+  ${RA8_REPO_ROOT}/libs/ra8_zig_ttf/inc
   ${RA8_REPO_ROOT}/soc/ra8/inc
   ${RA8_REPO_ROOT}/libs/ra8_hal/inc
   ${RA8_REPO_ROOT}/libs/ra8_nsc/inc
@@ -534,6 +535,8 @@ ra8_add_ns_image(
   ${_ra8_ns_gfx}
   ${_ra8_ns_zoom}
   ${_ra8_ns_reflow}
+  ${_ra8_ns_stb_img}
+  ${_ra8_ns_stb_tt}
   ${_ra8_ns_ui}
   ${_ra8_ns_epub_fs}
   ${_ra8_ns_epub_open}
@@ -555,23 +558,6 @@ ra8_add_ns_image(
   gcc
 )
 
-set_property(
-  SOURCE ${RA8_REPO_ROOT}/apps/shared_libs/third_party/stb/stb_image_impl.c
-  APPEND
-  PROPERTY COMPILE_OPTIONS "-w"
-)
-
-set_property(
-  SOURCE ${RA8_REPO_ROOT}/apps/shared_libs/third_party/stb/stb_truetype_impl.c
-  APPEND
-  PROPERTY COMPILE_OPTIONS
-           "-w"
-           "-include"
-           "${RA8_REPO_ROOT}/apps/shared_libs/reflow/inc/ra8_stbtt_alloc.h"
-           "-DSTBTT_malloc(x,u)=ra8_stbtt_malloc(x)"
-           "-DSTBTT_free(x,u)=ra8_stbtt_free(x)"
-)
-
 add_custom_target(ra8d2-ereader_ns_zig_ereader DEPENDS ${_ra8_ns_ereader})
 add_custom_target(ra8d2-ereader_ns_zig_wdt_supervisor DEPENDS ${_ra8_ns_wdt_sup})
 add_custom_target(ra8d2-ereader_ns_zig_display_pal DEPENDS ${_ra8_ns_display_pal})
@@ -589,6 +575,8 @@ add_custom_target(ra8d2-ereader_ns_zig_epub_xml DEPENDS ${_ra8_ns_epub_xml})
 add_custom_target(ra8d2-ereader_ns_zig_epub_toc DEPENDS ${_ra8_ns_epub_toc})
 add_custom_target(ra8d2-ereader_ns_zig_epub_miniz DEPENDS ${_ra8_ns_epub_miniz})
 add_custom_target(ra8d2-ereader_ns_zig_miniz DEPENDS ${_ra8_ns_miniz})
+add_custom_target(ra8d2-ereader_ns_zig_stb_img DEPENDS ${_ra8_ns_stb_img})
+add_custom_target(ra8d2-ereader_ns_zig_stb_tt DEPENDS ${_ra8_ns_stb_tt})
 add_custom_target(ra8d2-ereader_ns_zig_epub DEPENDS ${_ra8_ns_epub})
 add_custom_target(ra8d2-ereader_ns_zig_xml DEPENDS ${_ra8_ns_xml})
 add_custom_target(ra8d2-ereader_ns_zig_core DEPENDS ${_ra8_ns_core})
@@ -614,6 +602,8 @@ add_dependencies(
   ra8d2-ereader_ns_zig_epub_toc
   ra8d2-ereader_ns_zig_epub_miniz
   ra8d2-ereader_ns_zig_miniz
+  ra8d2-ereader_ns_zig_stb_img
+  ra8d2-ereader_ns_zig_stb_tt
   ra8d2-ereader_ns_zig_epub
   ra8d2-ereader_ns_zig_xml
   ra8d2-ereader_ns_zig_core
