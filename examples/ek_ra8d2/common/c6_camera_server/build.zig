@@ -80,7 +80,9 @@ fn translateHeaders(
     }
     translator.addIncludePath(rtos_wf.getDirectory());
     translator.addIncludePath(b.path("../../../../port/netxduo/inc"));
-    translator.addIncludePath(b.path("../../../../port/esp-hosted/inc"));
+    const c6proto = b.dependency("ra8_zig_c6proto", .{});
+    translator.addIncludePath(c6proto.namedWriteFiles("c6proto_headers").getDirectory());
+    translator.addIncludePath(c6proto.namedWriteFiles("c6proto_idf_headers").getDirectory());
     translator.addSystemIncludePath(netxduo.path("common/inc"));
     translator.addSystemIncludePath(netxduo.path("crypto_libraries/inc"));
     translator.addSystemIncludePath(netxduo.path("nx_secure/inc"));

@@ -1,0 +1,82 @@
+#ifndef PROTOBUF_C_H
+#define PROTOBUF_C_H
+
+#if defined(RA8_FREESTANDING) || defined(__ARM_EABI__)
+# include "ra8_check.h"
+# ifndef assert
+#  define assert(expr) RA8_ASSERT(expr, "protobuf-c assertion")
+# endif
+#else
+# include <assert.h>
+#endif
+#include <limits.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#ifndef PROTOBUF_C__FORCE_ENUM_TO_BE_INT_SIZE
+# define PROTOBUF_C__FORCE_ENUM_TO_BE_INT_SIZE(enum_name)   , _##enum_name##_IS_INT_SIZE = INT_MAX
+#endif
+
+#define PROTOBUF_C__MESSAGE_DESCRIPTOR_MAGIC 0x28aaeef9
+
+typedef int protobuf_c_boolean;
+
+typedef struct ProtobufCAllocator ProtobufCAllocator;
+typedef struct ProtobufCBinaryData ProtobufCBinaryData;
+typedef struct ProtobufCMessage ProtobufCMessage;
+typedef struct ProtobufCMessageDescriptor ProtobufCMessageDescriptor;
+typedef struct ProtobufCMessageUnknownField ProtobufCMessageUnknownField;
+
+struct ProtobufCAllocator {
+	void *(*alloc)(void *allocator_data, size_t size);
+	void (*free)(void *allocator_data, void *pointer);
+	void *allocator_data;
+};
+
+struct ProtobufCBinaryData {
+	size_t len;
+	uint8_t *data;
+};
+
+struct ProtobufCMessageUnknownField {
+	uint32_t tag;
+	int wire_type;
+	size_t len;
+	uint8_t *data;
+};
+
+struct ProtobufCMessage {
+	const ProtobufCMessageDescriptor *descriptor;
+	unsigned n_unknown_fields;
+	ProtobufCMessageUnknownField *unknown_fields;
+};
+
+struct ProtobufCMessageDescriptor {
+	uint32_t magic;
+	const char *name;
+	const char *short_name;
+	const char *c_name;
+	const char *package_name;
+	size_t sizeof_message;
+	unsigned n_fields;
+	const void *fields;
+	const unsigned *fields_sorted_by_name;
+	unsigned n_field_ranges;
+	const void *field_ranges;
+	void (*message_init)(ProtobufCMessage *);
+	void *reserved1;
+	void *reserved2;
+	void *reserved3;
+};
+
+void protobuf_c_message_init(const ProtobufCMessageDescriptor *descriptor, void *message);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

@@ -523,7 +523,7 @@ pub fn wireUsbSuites(b: *std.Build, ctx: special.SpecialContext) usize {
         }
         if (spec.extra_c_sources.len > 0) {
             for (spec.extra_include_dirs) |dir| test_mod.addIncludePath(b.path(dir));
-            paths.addCommonIncludes(b, test_mod, ctx.bundle.esp_hosted);
+            paths.addCommonIncludes(b, test_mod, ctx.bundle.c6proto);
             for (spec.extra_c_sources) |src| {
                 if (std.mem.endsWith(u8, src, ".zig")) {
                     const zmod = b.createModule(.{

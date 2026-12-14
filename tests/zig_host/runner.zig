@@ -120,7 +120,7 @@ fn wireStandalone(
     });
     if (entry.unit_inc_dir) |inc| mod.addIncludePath(b.path(inc));
     for (entry.extra_include_dirs) |inc| mod.addIncludePath(b.path(inc));
-    paths.addCommonIncludes(b, mod, bundle.esp_hosted);
+    paths.addCommonIncludes(b, mod, bundle.c6proto);
 
     const flags = buildTestFlags(b, opts.repo_root, null, entry.extra_defines);
     mod.addCSourceFile(.{ .file = b.path(entry.source_path), .flags = flags });
@@ -170,7 +170,7 @@ fn wireWrappedStandalone(
     });
     if (entry.unit_inc_dir) |inc| obj_mod.addIncludePath(b.path(inc));
     for (entry.extra_include_dirs) |inc| obj_mod.addIncludePath(b.path(inc));
-    paths.addCommonIncludes(b, obj_mod, bundle.esp_hosted);
+    paths.addCommonIncludes(b, obj_mod, bundle.c6proto);
 
     const flags = buildTestFlags(b, opts.repo_root, null, entry.extra_defines);
     obj_mod.addCSourceFile(.{ .file = b.path(entry.source_path), .flags = flags });
@@ -275,7 +275,7 @@ fn wireConsolidatedModule(
             }
         }
     }
-    paths.addCommonIncludes(b, mod, bundle.esp_hosted);
+    paths.addCommonIncludes(b, mod, bundle.c6proto);
 
     const base_flags = buildTestFlags(b, opts.repo_root, null, &.{});
     mod.addCSourceFile(.{ .file = main_file, .flags = base_flags });

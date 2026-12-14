@@ -230,11 +230,11 @@ const common_suites = [_]SuiteSpec{
 fn addCommonTranslatorIncludes(
     b: *std.Build,
     translator: Translator,
-    esp_hosted: *std.Build.Dependency,
+    c6proto: *std.Build.Dependency,
 ) void {
     for (paths.test_shared_include_dirs) |dir| translator.addIncludePath(b.path(dir));
     for (paths.common_include_dirs) |dir| translator.addIncludePath(b.path(dir));
-    for (paths.esp_hosted_include_subdirs) |sub| translator.addIncludePath(esp_hosted.path(sub));
+    paths.addC6ProtoIncludes(&translator, c6proto);
 }
 
 pub fn wireEreaderTests(b: *std.Build, ctx: special.SpecialContext) usize {
@@ -265,7 +265,7 @@ pub fn wireEreaderTests(b: *std.Build, ctx: special.SpecialContext) usize {
         translator.defineCMacro("alignof", "_Alignof");
         translator.defineCMacro("nullptr", "((void*)0)");
         for (spec.extra_include_dirs) |inc| translator.addIncludePath(b.path(inc));
-        addCommonTranslatorIncludes(b, translator, ctx.bundle.esp_hosted);
+        addCommonTranslatorIncludes(b, translator, ctx.bundle.c6proto);
 
         const mod = b.createModule(.{
             .root_source_file = b.path(spec.root_source_file),
@@ -276,7 +276,7 @@ pub fn wireEreaderTests(b: *std.Build, ctx: special.SpecialContext) usize {
         });
         mod.addImport("c", translator.mod);
         for (spec.extra_include_dirs) |inc| mod.addIncludePath(b.path(inc));
-        paths.addCommonIncludes(b, mod, ctx.bundle.esp_hosted);
+        paths.addCommonIncludes(b, mod, ctx.bundle.c6proto);
         for (spec.extra_sources) |src| {
             if (std.mem.endsWith(u8, src, ".zig")) {
                 const zmod = b.createModule(.{

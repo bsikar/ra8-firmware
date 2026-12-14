@@ -18,7 +18,6 @@ const cpu1_tx = graph.cross_image;
 const cmake_netxduo = @embedFile("cmake_netxduo");
 const cmake_usbx = @embedFile("cmake_usbx");
 const cmake_nimble = @embedFile("cmake_nimble");
-const cmake_esp_hosted = @embedFile("cmake_esp_hosted");
 const cmake_ra8_warnings = @embedFile("cmake_ra8_warnings");
 const cmake_ccache = @embedFile("cmake_ccache");
 const cmake_tc_ra8d2 = @embedFile("cmake_toolchain_ra8d2");
@@ -98,15 +97,13 @@ test "RA8FW-1475: mbedtls resolves to ra8_zig_tls archives and headers" {
     try std.testing.expectEqualStrings("ra8_zig_tls_mbedtls", mw.mbedtls.zig_archives[1].artifact);
 }
 
-test "RA8FW-1477: esp_hosted + protobuf-c match cmake/esp_hosted.cmake" {
-    try std.testing.expect(std.mem.indexOf(u8, cmake_esp_hosted, "esp_hosted_rpc.pb-c.c") != null);
-    try std.testing.expect(std.mem.indexOf(u8, cmake_esp_hosted, "calloc=hosted_calloc") != null);
-    try std.testing.expectEqual(@as(usize, 8), mw.esp_hosted.soup_c_sources.len);
+test "RA8FW-1477: esp_hosted resolves to ra8_zig_c6proto archives and headers" {
+    try std.testing.expectEqual(@as(usize, 0), mw.esp_hosted.soup_c_sources.len);
     try std.testing.expectEqual(@as(usize, 0), mw.esp_hosted.app_sources.len);
-    try std.testing.expectEqual(@as(usize, 13), mw.esp_hosted.zig_sources.len);
-    try std.testing.expect(containsStr(mw.esp_hosted.private_defines, "-Dcalloc=hosted_calloc"));
+    try std.testing.expectEqualStrings("ra8_zig_c6proto_compat", mw.esp_hosted.zig_archives[0].artifact);
+    try std.testing.expectEqualStrings("ra8_esp_hosted_port", mw.esp_hosted.zig_archives[1].artifact);
+    try std.testing.expect(containsStr(mw.esp_hosted.public_system_include_dirs, "gen:ra8_zig_c6proto:c6proto_headers"));
     try std.testing.expect(containsStr(mw.esp_hosted.zig_libraries, "ra8_io"));
-    try std.testing.expectEqual(@as(usize, 0), mw.esp_hosted.soup_compile_options.len);
 }
 
 test "RA8FW-1479: ra8_warnings, ccache, and all four toolchain files match Zig flag sets" {

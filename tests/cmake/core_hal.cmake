@@ -17,8 +17,6 @@
 # this repo. Resolved once here; unit_tests.cmake and tests_c6link.cmake,
 # included after this file, reuse both variables.
 include(${FW_ROOT}/cmake/zig_package.cmake)
-ra8_zig_package_dir(esp_hosted RA8_ESP_HOSTED_HOST_DIR)
-ra8_zig_package_dir(protobuf_c RA8_PROTOBUF_C_DIR)
 
 
 if(NOT ZIG_EXECUTABLE)
@@ -99,10 +97,8 @@ add_library(
   ${EPUB_THIRD_PARTY}
   ${RA8_BOARD_EK_RA8D2_SOURCES}
   ${RA8_DFU_SOURCES}
-  # esp-hosted RA8 + ThreadX port (piece 1b). Lives under port/esp-hosted
   # (not libs/), so the libs/ globs above do not catch it -- list it by
   # hand. Every TU here is host-testable: the ThreadX calls go through the
-  # recording shim in port/esp-hosted/tests/inc under
   # RA8_OFF_TARGET, and the SPI and GPIO slices take their bus and pin
   # interfaces through injectable seams.
   ${CMAKE_CURRENT_BINARY_DIR}/zig_mocks_support/lib/ra8_fake_mmap.o
@@ -178,18 +174,6 @@ target_include_directories(
          ${FW_ROOT}/libs/ra8_lsm6dso/inc
          ${FW_ROOT}/libs/ra8_ov5640/inc
          ${FW_ROOT}/libs/ra8_tz_secure_boot/inc
-         ${FW_ROOT}/port/esp-hosted/inc
-         ${FW_ROOT}/port/esp-hosted/inc/idf_compat
-         ${FW_ROOT}/port/esp-hosted/src
-         ${FW_ROOT}/port/esp-hosted/tests/inc
-         ${RA8_ESP_HOSTED_HOST_DIR}/host
-         ${RA8_ESP_HOSTED_HOST_DIR}/host/api/include
-         ${RA8_ESP_HOSTED_HOST_DIR}/host/drivers/transport
-         ${RA8_ESP_HOSTED_HOST_DIR}/host/drivers/transport/spi
-         ${RA8_ESP_HOSTED_HOST_DIR}/common
-         ${RA8_ESP_HOSTED_HOST_DIR}/common/log
-         ${RA8_ESP_HOSTED_HOST_DIR}/common/mempool/include
-         ${RA8_ESP_HOSTED_HOST_DIR}/common/transport
          ${FW_ROOT}/apps/shared_libs/zig_deflate/inc
          ${FW_ROOT}/libs/ra8_zig_imgdec/inc ${FW_ROOT}/libs/ra8_zig_ttf/inc
          ${FW_ROOT}/apps/shared_libs/webp/inc

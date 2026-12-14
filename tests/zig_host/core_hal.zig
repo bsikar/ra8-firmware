@@ -74,8 +74,7 @@ pub const CoreHalBundle = struct {
     c6_model: *std.Build.Step.Compile,
     support_c6link_model: *std.Build.Step.Compile,
     zig_archives: zig_libs.ZigArchives,
-    esp_hosted: *std.Build.Dependency,
-    protobuf_c: *std.Build.Dependency,
+    c6proto: *std.Build.Dependency,
 
     /// Build `libra8_core_hal.a`, `ra8_fake_mmap.o`, and all migrated Zig archives once.
     pub fn init(
@@ -84,9 +83,8 @@ pub const CoreHalBundle = struct {
         c_optimize: std.lang.Optimize,
         zig_optimize: std.lang.Optimize,
     ) CoreHalBundle {
-        const esp_hosted = b.dependency("esp_hosted", .{});
-        const protobuf_c = b.dependency("protobuf_c", .{});
-        const archives = zig_libs.ZigArchives.init(b, target, zig_optimize, esp_hosted, protobuf_c);
+        const c6proto = b.dependency("ra8_zig_c6proto", .{ .target = target, .optimize = zig_optimize });
+        const archives = zig_libs.ZigArchives.init(b, target, zig_optimize, c6proto);
 
         const core_mod = b.createModule(.{
             .target = target,
@@ -94,7 +92,7 @@ pub const CoreHalBundle = struct {
             .link_libc = true,
             .sanitize_c = .off,
         });
-        paths.addCommonIncludes(b, core_mod, esp_hosted);
+        paths.addCommonIncludes(b, core_mod, c6proto);
 
         // First-party C library sources
         var has_c_sources = explicit_first_party_sources.len > 0;
@@ -122,12 +120,12 @@ pub const CoreHalBundle = struct {
             .root_module = core_mod,
         }) else null;
 
-        const mocks_lib = mocks_support.buildTestMocksLib(b, target, zig_optimize, esp_hosted);
-        const fake_mmap_obj = mocks_support.buildFakeMmapObj(b, target, zig_optimize, esp_hosted, false);
-        const support_fw_os = mocks_support.buildSupportFwOsLib(b, target, zig_optimize, esp_hosted);
-        const support_fw_if_fs = mocks_support.buildSupportFwIfFsLib(b, target, zig_optimize, esp_hosted);
-        const c6_model = mocks_support.buildC6ModelLib(b, target, zig_optimize, esp_hosted, protobuf_c);
-        const support_c6link_model = mocks_support.buildSupportC6linkModelLib(b, target, zig_optimize, esp_hosted, protobuf_c);
+        const mocks_lib = mocks_support.buildTestMocksLib(b, target, zig_optimize, c6proto);
+        const fake_mmap_obj = mocks_support.buildFakeMmapObj(b, target, zig_optimize, c6proto, false);
+        const support_fw_os = mocks_support.buildSupportFwOsLib(b, target, zig_optimize, c6proto);
+        const support_fw_if_fs = mocks_support.buildSupportFwIfFsLib(b, target, zig_optimize, c6proto);
+        const c6_model = mocks_support.buildC6ModelLib(b, target, zig_optimize, c6proto);
+        const support_c6link_model = mocks_support.buildSupportC6linkModelLib(b, target, zig_optimize, c6proto);
 
         const fixture_specs = [_]struct { name: []const u8, path: []const u8 }{
             .{ .name = "ahem_fixture", .path = "fixtures/ahem_fixture.zig" },
@@ -158,8 +156,7 @@ pub const CoreHalBundle = struct {
             .c6_model = c6_model,
             .support_c6link_model = support_c6link_model,
             .zig_archives = archives,
-            .esp_hosted = esp_hosted,
-            .protobuf_c = protobuf_c,
+            .c6proto = c6proto,
         };
     }
 

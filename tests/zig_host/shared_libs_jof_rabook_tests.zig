@@ -469,11 +469,11 @@ const common_suites = [_]SuiteSpec{
 fn addCommonTranslatorIncludes(
     b: *std.Build,
     translator: Translator,
-    esp_hosted: *std.Build.Dependency,
+    c6proto: *std.Build.Dependency,
 ) void {
     for (paths.test_shared_include_dirs) |dir| translator.addIncludePath(b.path(dir));
     for (paths.common_include_dirs) |dir| translator.addIncludePath(b.path(dir));
-    for (paths.esp_hosted_include_subdirs) |sub| translator.addIncludePath(esp_hosted.path(sub));
+    paths.addC6ProtoIncludes(&translator, c6proto);
 }
 
 pub fn wireJofAndRabookTests(b: *std.Build, ctx: special.SpecialContext) usize {
@@ -504,7 +504,7 @@ pub fn wireJofAndRabookTests(b: *std.Build, ctx: special.SpecialContext) usize {
     fix_t.defineCMacro("alignof", "_Alignof");
     fix_t.defineCMacro("nullptr", "((void*)0)");
     fix_t.addIncludePath(b.path("../apps/shared_libs/rabook_compile/tests/inc"));
-    addCommonTranslatorIncludes(b, fix_t, ctx.bundle.esp_hosted);
+    addCommonTranslatorIncludes(b, fix_t, ctx.bundle.c6proto);
     const fix_mod = b.createModule(.{
         .root_source_file = b.path("../apps/shared_libs/rabook_compile/tests/rabook_compile_test_fixture.zig"),
         .target = ctx.target,
@@ -546,7 +546,7 @@ pub fn wireJofAndRabookTests(b: *std.Build, ctx: special.SpecialContext) usize {
             translator.defineCMacro("MINIZ_NO_TIME", "1");
         }
         for (spec.extra_include_dirs) |inc| translator.addIncludePath(b.path(inc));
-        addCommonTranslatorIncludes(b, translator, ctx.bundle.esp_hosted);
+        addCommonTranslatorIncludes(b, translator, ctx.bundle.c6proto);
 
         const mod = b.createModule(.{
             .root_source_file = b.path(spec.root_source_file),
@@ -557,7 +557,7 @@ pub fn wireJofAndRabookTests(b: *std.Build, ctx: special.SpecialContext) usize {
         });
         mod.addImport("c", translator.mod);
         for (spec.extra_include_dirs) |inc| mod.addIncludePath(b.path(inc));
-        paths.addCommonIncludes(b, mod, ctx.bundle.esp_hosted);
+        paths.addCommonIncludes(b, mod, ctx.bundle.c6proto);
         if (spec.needs_rabook_fixture) mod.addObject(fix_obj);
 
         const exe = b.addTest(.{ .name = spec.name, .root_module = mod });

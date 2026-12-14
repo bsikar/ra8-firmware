@@ -318,7 +318,7 @@ pub fn build(b: *std.Build) void {
     const install_c6_model = b.addInstallArtifact(bundle.c6_model, .{});
     const install_c6link_model = b.addInstallArtifact(bundle.support_c6link_model, .{});
     const install_mmap_obj = b.addInstallFile(bundle.fake_mmap_obj.getEmittedBin(), "lib/ra8_fake_mmap.o");
-    const fake_mmap_asan_obj = mocks_support.buildFakeMmapObj(b, target, zig_optimize, bundle.esp_hosted, true);
+    const fake_mmap_asan_obj = mocks_support.buildFakeMmapObj(b, target, zig_optimize, bundle.c6proto, true);
     const install_mmap_asan_obj = b.addInstallFile(fake_mmap_asan_obj.getEmittedBin(), "lib/ra8_fake_mmap_asan.o");
     mocks_support_step.dependOn(&install_mocks.step);
     mocks_support_step.dependOn(&install_fw_os.step);
@@ -328,7 +328,7 @@ pub fn build(b: *std.Build) void {
     mocks_support_step.dependOn(&install_mmap_obj.step);
     mocks_support_step.dependOn(&install_mmap_asan_obj.step);
     if (b.lazyDependency("ra8_zig_levelx", .{})) |ra8_zig_levelx| {
-        const lx_fake = mocks_support.buildLxNorFakeRamLib(b, target, zig_optimize, bundle.esp_hosted, ra8_zig_levelx);
+        const lx_fake = mocks_support.buildLxNorFakeRamLib(b, target, zig_optimize, bundle.c6proto, ra8_zig_levelx);
         const install_lx_fake = b.addInstallArtifact(lx_fake, .{});
         mocks_support_step.dependOn(&install_lx_fake.step);
     }

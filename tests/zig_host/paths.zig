@@ -170,10 +170,6 @@ pub const common_include_dirs = [_][]const u8{
     "../libs/ra8_board_ek_ra8d2/inc",
     "../libs/ra8_ov5640/inc",
     "../libs/ra8_tz_secure_boot/inc",
-    "../port/esp-hosted/inc",
-    "../port/esp-hosted/inc/idf_compat",
-    "../port/esp-hosted/src",
-    "../port/esp-hosted/tests/inc",
     "../apps/shared_libs/zig_deflate/inc",
     "../libs/ra8_zig_imgdec/inc",
     "../libs/ra8_zig_ttf/inc",
@@ -215,25 +211,19 @@ pub const common_include_dirs = [_][]const u8{
     "../apps/shared_libs/reflow/src",
 };
 
-/// Subdirectories inside the `esp_hosted` package needed on the include path.
-pub const esp_hosted_include_subdirs = [_][]const u8{
-    "host",
-    "host/api/include",
-    "host/drivers/transport",
-    "host/drivers/transport/spi",
-    "common",
-    "common/log",
-    "common/mempool/include",
-    "common/transport",
-    "common/proto",
-};
+/// Attach generated `ra8_zig_c6proto` compatibility headers (`esp_hosted_*`,
+/// `protobuf-c`, `ra8_esp_hosted_*`, `idf_compat/`) to a module or Translator.
+pub fn addC6ProtoIncludes(obj: anytype, c6proto: *std.Build.Dependency) void {
+    obj.addIncludePath(c6proto.namedWriteFiles("c6proto_headers").getDirectory());
+    obj.addIncludePath(c6proto.namedWriteFiles("c6proto_idf_headers").getDirectory());
+}
 
-/// Attach all common include directories (first-party + test support + esp-hosted)
+/// Attach all common include directories (first-party + test support + c6proto)
 /// to a module.
 pub fn addCommonIncludes(
     b: *std.Build,
     mod: *std.Build.Module,
-    esp_hosted: *std.Build.Dependency,
+    c6proto: *std.Build.Dependency,
 ) void {
     for (test_shared_include_dirs) |dir| {
         mod.addIncludePath(b.path(dir));
@@ -241,9 +231,7 @@ pub fn addCommonIncludes(
     for (common_include_dirs) |dir| {
         mod.addIncludePath(b.path(dir));
     }
-    for (esp_hosted_include_subdirs) |sub| {
-        mod.addIncludePath(esp_hosted.path(sub));
-    }
+    addC6ProtoIncludes(mod, c6proto);
 }
 
 /// Apply the Linux non-PIE image base pin above the host fake-MMIO peripheral

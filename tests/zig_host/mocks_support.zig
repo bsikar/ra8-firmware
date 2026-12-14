@@ -17,7 +17,7 @@ fn makeTranslator(
     optimize: std.lang.Optimize,
     name: []const u8,
     header_source: []const u8,
-    esp_hosted: *std.Build.Dependency,
+    c6proto: *std.Build.Dependency,
 ) Translator {
     const wf = b.addWriteFiles();
     const hdr = wf.add(b.fmt("zig_{s}_c_api.h", .{name}), header_source);
@@ -36,7 +36,7 @@ fn makeTranslator(
     translator.defineCMacro("nullptr", "((void*)0)");
     for (paths.test_shared_include_dirs) |dir| translator.addIncludePath(b.path(dir));
     for (paths.common_include_dirs) |dir| translator.addIncludePath(b.path(dir));
-    for (paths.esp_hosted_include_subdirs) |sub| translator.addIncludePath(esp_hosted.path(sub));
+    paths.addC6ProtoIncludes(&translator, c6proto);
     return translator;
 }
 
@@ -44,7 +44,7 @@ pub fn buildTestMocksLib(
     b: *std.Build,
     target: std.Build.ResolvedTarget,
     optimize: std.lang.Optimize,
-    esp_hosted: *std.Build.Dependency,
+    c6proto: *std.Build.Dependency,
 ) *std.Build.Step.Compile {
     const translator = makeTranslator(b, target, optimize, "ra8_test_mocks_c",
         \\#include <stddef.h>
@@ -68,7 +68,7 @@ pub fn buildTestMocksLib(
         \\#include "ra8_ospi_regs.h"
         \\#include "ra8_xspi_internal.h"
         \\
-    , esp_hosted);
+    , c6proto);
 
     const mod = b.createModule(.{
         .root_source_file = b.path("mocks/src/root.zig"),
@@ -93,7 +93,7 @@ pub fn buildFakeMmapObj(
     b: *std.Build,
     target: std.Build.ResolvedTarget,
     optimize: std.lang.Optimize,
-    esp_hosted: *std.Build.Dependency,
+    c6proto: *std.Build.Dependency,
     under_asan: bool,
 ) *std.Build.Step.Compile {
     const obj_name = if (under_asan) "ra8_fake_mmap_asan" else "ra8_fake_mmap";
@@ -106,7 +106,7 @@ pub fn buildFakeMmapObj(
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_target_model.h"
         \\
-    , esp_hosted);
+    , c6proto);
 
     const mod = b.createModule(.{
         .root_source_file = b.path("mocks/src/ra8_fake_mmap.zig"),
@@ -128,14 +128,14 @@ pub fn buildLxNorFakeRamLib(
     b: *std.Build,
     target: std.Build.ResolvedTarget,
     optimize: std.lang.Optimize,
-    esp_hosted: *std.Build.Dependency,
+    c6proto: *std.Build.Dependency,
     ra8_zig_levelx: *std.Build.Dependency,
 ) *std.Build.Step.Compile {
     const translator = makeTranslator(b, target, optimize, "lx_nor_fake_ram_c",
         \\#include "lx_api.h"
         \\#include "lx_nor_fake_ram.h"
         \\
-    , esp_hosted);
+    , c6proto);
     translator.defineCMacro("LX_STANDALONE_ENABLE", "1");
     translator.addIncludePath(ra8_zig_levelx.namedWriteFiles("lx_headers").getDirectory());
 
@@ -162,8 +162,7 @@ pub fn buildC6ModelLib(
     b: *std.Build,
     target: std.Build.ResolvedTarget,
     optimize: std.lang.Optimize,
-    esp_hosted: *std.Build.Dependency,
-    protobuf_c: *std.Build.Dependency,
+    c6proto: *std.Build.Dependency,
 ) *std.Build.Step.Compile {
     const translator = makeTranslator(b, target, optimize, "ra8_c6_model_c",
         \\#include <stddef.h>
@@ -175,10 +174,9 @@ pub fn buildC6ModelLib(
         \\#include "ra8_c6link_wifi.h"
         \\#include "ra8_err.h"
         \\
-    , esp_hosted);
+    , c6proto);
     translator.addIncludePath(b.path("../libs/ra8_c6link/inc"));
     translator.addIncludePath(b.path("../libs/ra8_c6link/src"));
-    translator.addIncludePath(protobuf_c.path("."));
 
     const mod = b.createModule(.{
         .root_source_file = b.path("mocks/src/ra8_c6_model.zig"),
@@ -203,8 +201,7 @@ pub fn buildSupportC6linkModelLib(
     b: *std.Build,
     target: std.Build.ResolvedTarget,
     optimize: std.lang.Optimize,
-    esp_hosted: *std.Build.Dependency,
-    protobuf_c: *std.Build.Dependency,
+    c6proto: *std.Build.Dependency,
 ) *std.Build.Step.Compile {
     const translator = makeTranslator(b, target, optimize, "ra8_support_c6link_model_c",
         \\#include <stddef.h>
@@ -216,10 +213,9 @@ pub fn buildSupportC6linkModelLib(
         \\#include "ra8_c6link_wifi.h"
         \\#include "ra8_err.h"
         \\
-    , esp_hosted);
+    , c6proto);
     translator.addIncludePath(b.path("../libs/ra8_c6link/inc"));
     translator.addIncludePath(b.path("../libs/ra8_c6link/src"));
-    translator.addIncludePath(protobuf_c.path("."));
 
     const mod = b.createModule(.{
         .root_source_file = b.path("support/zig/ra8_c6link_model_test.zig"),
@@ -244,7 +240,7 @@ pub fn buildSupportFwOsLib(
     b: *std.Build,
     target: std.Build.ResolvedTarget,
     optimize: std.lang.Optimize,
-    esp_hosted: *std.Build.Dependency,
+    c6proto: *std.Build.Dependency,
 ) *std.Build.Step.Compile {
     const translator = makeTranslator(b, target, optimize, "ra8_support_fw_os_c",
         \\#include <stddef.h>
@@ -254,7 +250,7 @@ pub fn buildSupportFwOsLib(
         \\#include "fw_os_host_test.h"
         \\#include "ra8_err.h"
         \\
-    , esp_hosted);
+    , c6proto);
 
     const mod = b.createModule(.{
         .root_source_file = b.path("support/zig/fw_os_host_test.zig"),
@@ -279,7 +275,7 @@ pub fn buildSupportFwIfFsLib(
     b: *std.Build,
     target: std.Build.ResolvedTarget,
     optimize: std.lang.Optimize,
-    esp_hosted: *std.Build.Dependency,
+    c6proto: *std.Build.Dependency,
 ) *std.Build.Step.Compile {
     const translator = makeTranslator(b, target, optimize, "ra8_support_fw_if_fs_c",
         \\#include <stddef.h>
@@ -292,7 +288,7 @@ pub fn buildSupportFwIfFsLib(
         \\#include "fw_if_fs_ra8_vfs.h"
         \\#include "ra8_err.h"
         \\
-    , esp_hosted);
+    , c6proto);
 
     const mod = b.createModule(.{
         .root_source_file = b.path("support/zig/fw_if_fs_root.zig"),

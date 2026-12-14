@@ -279,7 +279,7 @@ fn makeLxTranslator(
     t.defineCMacro("nullptr", "((void*)0)");
     for (paths.test_shared_include_dirs) |dir| t.addIncludePath(b.path(dir));
     for (paths.common_include_dirs) |dir| t.addIncludePath(b.path(dir));
-    for (paths.esp_hosted_include_subdirs) |sub| t.addIncludePath(ctx.bundle.esp_hosted.path(sub));
+    paths.addC6ProtoIncludes(&t, ctx.bundle.c6proto);
     if (lx_headers) |inc| {
         t.addIncludePath(inc);
     }
@@ -322,7 +322,7 @@ fn wireStorageSpecialSuites(b: *std.Build, ctx: SpecialContext) usize {
             .sanitize_c = .off,
         });
         mod.addImport("c", c_mod);
-        paths.addCommonIncludes(b, mod, ctx.bundle.esp_hosted);
+        paths.addCommonIncludes(b, mod, ctx.bundle.c6proto);
         const exe = b.addTest(.{ .name = "test_vfs_port_demo_consumer", .root_module = mod, .use_llvm = true, .use_lld = true });
         ctx.bundle.attach(exe, ctx.target);
         ctx.build_step.dependOn(&exe.step);
@@ -336,7 +336,7 @@ fn wireStorageSpecialSuites(b: *std.Build, ctx: SpecialContext) usize {
     const lx_headers = ra8_zig_levelx.namedWriteFiles("lx_headers").getDirectory();
     const lx_lib = ra8_zig_levelx.artifact("ra8_zig_levelx_lx");
     const lx_fs_be_lib = ra8_zig_levelx.artifact("ra8_lx_fs_backend");
-    const lx_fake_ram = mocks_support.buildLxNorFakeRamLib(b, ctx.target, ctx.c_optimize, ctx.bundle.esp_hosted, ra8_zig_levelx);
+    const lx_fake_ram = mocks_support.buildLxNorFakeRamLib(b, ctx.target, ctx.c_optimize, ctx.bundle.c6proto, ra8_zig_levelx);
 
     if (want_cs) {
         const cs_incs = &[_][]const u8{ "../libs/ra8_cache_store/inc", "../libs/ra8_cache_store/src" };
@@ -364,7 +364,7 @@ fn wireStorageSpecialSuites(b: *std.Build, ctx: SpecialContext) usize {
             .sanitize_c = .off,
         });
         mod.addImport("c", c_mod);
-        paths.addCommonIncludes(b, mod, ctx.bundle.esp_hosted);
+        paths.addCommonIncludes(b, mod, ctx.bundle.c6proto);
         mod.addIncludePath(b.path("../libs/ra8_cache_store/inc"));
         mod.addIncludePath(b.path("../libs/ra8_cache_store/src"));
         mod.addIncludePath(lx_headers);
@@ -401,7 +401,7 @@ fn wireStorageSpecialSuites(b: *std.Build, ctx: SpecialContext) usize {
             .sanitize_c = .off,
         });
         mod.addImport("c", c_mod);
-        paths.addCommonIncludes(b, mod, ctx.bundle.esp_hosted);
+        paths.addCommonIncludes(b, mod, ctx.bundle.c6proto);
         mod.addIncludePath(lx_headers);
         const exe = b.addTest(.{ .name = "test_lx_fs_backend", .root_module = mod, .use_llvm = true, .use_lld = true });
         exe.root_module.linkLibrary(lx_fs_be_lib);
@@ -438,7 +438,7 @@ fn wireStorageSpecialSuites(b: *std.Build, ctx: SpecialContext) usize {
             .sanitize_c = .off,
         });
         mod.addImport("c", c_mod);
-        paths.addCommonIncludes(b, mod, ctx.bundle.esp_hosted);
+        paths.addCommonIncludes(b, mod, ctx.bundle.c6proto);
         mod.addIncludePath(lx_headers);
         const exe = b.addTest(.{ .name = "test_lx_fs_vfs_e2e", .root_module = mod, .use_llvm = true, .use_lld = true });
         exe.root_module.linkLibrary(lx_fs_be_lib);
@@ -477,7 +477,7 @@ fn wireStorageSpecialSuites(b: *std.Build, ctx: SpecialContext) usize {
             .sanitize_c = .off,
         });
         mod.addImport("c", c_mod);
-        paths.addCommonIncludes(b, mod, ctx.bundle.esp_hosted);
+        paths.addCommonIncludes(b, mod, ctx.bundle.c6proto);
         mod.addIncludePath(b.path(b.fmt("{s}/inc", .{demo_dir})));
         mod.addIncludePath(b.path("../libs/ra8_cache_store/inc"));
         mod.addIncludePath(b.path("../libs/ra8_cache_store/src"));

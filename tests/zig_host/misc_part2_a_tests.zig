@@ -537,7 +537,7 @@ pub fn wireMiscSpecs(
         });
         for (paths.test_shared_include_dirs) |dir| mod.addIncludePath(b.path(dir));
         for (spec.extra_include_dirs) |dir| mod.addIncludePath(b.path(dir));
-        paths.addCommonIncludes(b, mod, ctx.bundle.esp_hosted);
+        paths.addCommonIncludes(b, mod, ctx.bundle.c6proto);
 
         const full_headers = b.fmt(
             \\#include <stdbool.h>
@@ -564,7 +564,7 @@ pub fn wireMiscSpecs(
         for (paths.test_shared_include_dirs) |dir| t.addIncludePath(b.path(dir));
         for (spec.extra_include_dirs) |dir| t.addIncludePath(b.path(dir));
         for (paths.common_include_dirs) |dir| t.addIncludePath(b.path(dir));
-        for (paths.esp_hosted_include_subdirs) |sub| t.addIncludePath(ctx.bundle.esp_hosted.path(sub));
+        paths.addC6ProtoIncludes(t, ctx.bundle.c6proto);
         mod.addImport("c", t.mod);
         mod.addImport("ra8_io", ctx.bundle.zig_archives.ra8_io.root_module);
 

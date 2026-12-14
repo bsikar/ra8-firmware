@@ -1,0 +1,530 @@
+#ifndef PROTOBUF_C_esp_5fhosted_5frpc_2eproto__INCLUDED
+#define PROTOBUF_C_esp_5fhosted_5frpc_2eproto__INCLUDED
+
+#include <protobuf-c/protobuf-c.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef enum _RpcType {
+	RPC_TYPE__MsgType_Invalid = 0,
+	RPC_TYPE__Req = 1,
+	RPC_TYPE__Resp = 2,
+	RPC_TYPE__Event = 3,
+	RPC_TYPE__MsgType_Max = 4
+	PROTOBUF_C__FORCE_ENUM_TO_BE_INT_SIZE(RPC_TYPE)
+} RpcType;
+
+typedef enum _RpcId {
+	RPC_ID__MsgId_Invalid = 0,
+	RPC_ID__Req_Base = 256,
+	RPC_ID__Req_GetMACAddress = 257,
+	RPC_ID__Req_SetMacAddress = 258,
+	RPC_ID__Req_GetWifiMode = 259,
+	RPC_ID__Req_SetWifiMode = 260,
+	RPC_ID__Req_WifiInit = 278,
+	RPC_ID__Req_WifiDeinit = 279,
+	RPC_ID__Req_WifiStart = 280,
+	RPC_ID__Req_WifiStop = 281,
+	RPC_ID__Req_WifiConnect = 282,
+	RPC_ID__Req_WifiDisconnect = 283,
+	RPC_ID__Req_WifiSetConfig = 284,
+	RPC_ID__Req_WifiGetConfig = 285,
+	RPC_ID__Req_WifiScanStart = 286,
+	RPC_ID__Req_WifiScanStop = 287,
+	RPC_ID__Req_WifiScanGetApNum = 288,
+	RPC_ID__Req_WifiScanGetApRecords = 289,
+	RPC_ID__Req_WifiStaGetApInfo = 294,
+	RPC_ID__Req_GetCoprocessorFwVersion = 350,
+	RPC_ID__Req_FeatureControl = 387,
+	RPC_ID__Req_Max = 397,
+	RPC_ID__Resp_Base = 512,
+	RPC_ID__Resp_GetMACAddress = 513,
+	RPC_ID__Resp_SetMacAddress = 514,
+	RPC_ID__Resp_GetWifiMode = 515,
+	RPC_ID__Resp_SetWifiMode = 516,
+	RPC_ID__Resp_WifiInit = 534,
+	RPC_ID__Resp_WifiDeinit = 535,
+	RPC_ID__Resp_WifiStart = 536,
+	RPC_ID__Resp_WifiStop = 537,
+	RPC_ID__Resp_WifiConnect = 538,
+	RPC_ID__Resp_WifiDisconnect = 539,
+	RPC_ID__Resp_WifiSetConfig = 540,
+	RPC_ID__Resp_WifiGetConfig = 541,
+	RPC_ID__Resp_WifiScanStart = 542,
+	RPC_ID__Resp_WifiScanStop = 543,
+	RPC_ID__Resp_WifiScanGetApNum = 544,
+	RPC_ID__Resp_WifiScanGetApRecords = 545,
+	RPC_ID__Resp_WifiStaGetApInfo = 550,
+	RPC_ID__Resp_GetCoprocessorFwVersion = 606,
+	RPC_ID__Resp_FeatureControl = 643,
+	RPC_ID__Resp_Max = 653,
+	RPC_ID__Event_Base = 768,
+	RPC_ID__Event_ESPInit = 769,
+	RPC_ID__Event_Heartbeat = 770,
+	RPC_ID__Event_AP_StaConnected = 771,
+	RPC_ID__Event_AP_StaDisconnected = 772,
+	RPC_ID__Event_WifiEventNoArgs = 773,
+	RPC_ID__Event_StaScanDone = 774,
+	RPC_ID__Event_StaConnected = 775,
+	RPC_ID__Event_StaDisconnected = 776,
+	RPC_ID__Event_StaItwtSuspend = 780,
+	RPC_ID__Event_Max = 790
+	PROTOBUF_C__FORCE_ENUM_TO_BE_INT_SIZE(RPC_ID)
+} RpcId;
+
+typedef enum _RpcFeature {
+	RPC_FEATURE__Feature_None = 0,
+	RPC_FEATURE__Feature_Bluetooth = 1,
+	RPC_FEATURE__Feature_Openthread_Rcp = 2
+	PROTOBUF_C__FORCE_ENUM_TO_BE_INT_SIZE(RPC_FEATURE)
+} RpcFeature;
+
+typedef enum _RpcFeatureCommand {
+	RPC_FEATURE_COMMAND__Feature_Command_None = 0,
+	RPC_FEATURE_COMMAND__Feature_Command_BT_Init = 1,
+	RPC_FEATURE_COMMAND__Feature_Command_BT_Deinit = 2,
+	RPC_FEATURE_COMMAND__Feature_Command_BT_Enable = 3,
+	RPC_FEATURE_COMMAND__Feature_Command_BT_Disable = 4,
+	RPC_FEATURE_COMMAND__Feature_Command_Init = 5,
+	RPC_FEATURE_COMMAND__Feature_Command_Deinit = 6,
+	RPC_FEATURE_COMMAND__Feature_Command_Enable = 7,
+	RPC_FEATURE_COMMAND__Feature_Command_Disable = 8
+	PROTOBUF_C__FORCE_ENUM_TO_BE_INT_SIZE(RPC_FEATURE_COMMAND)
+} RpcFeatureCommand;
+
+typedef enum _RpcFeatureOption {
+	RPC_FEATURE_OPTION__Feature_Option_None = 0
+	PROTOBUF_C__FORCE_ENUM_TO_BE_INT_SIZE(RPC_FEATURE_OPTION)
+} RpcFeatureOption;
+
+typedef enum {
+	WIFI_CONFIG__U__NOT_SET = 0,
+	WIFI_CONFIG__U_AP = 1,
+	WIFI_CONFIG__U_STA = 2
+	PROTOBUF_C__FORCE_ENUM_TO_BE_INT_SIZE(WIFI_CONFIG__U__CASE)
+} WifiConfig__UCase;
+
+typedef enum {
+	RPC__PAYLOAD__NOT_SET = 0,
+	RPC__PAYLOAD_REQ_GET_MAC_ADDRESS = 257,
+	RPC__PAYLOAD_REQ_SET_MAC_ADDRESS = 258,
+	RPC__PAYLOAD_REQ_GET_WIFI_MODE = 259,
+	RPC__PAYLOAD_REQ_SET_WIFI_MODE = 260,
+	RPC__PAYLOAD_REQ_WIFI_INIT = 278,
+	RPC__PAYLOAD_REQ_WIFI_DEINIT = 279,
+	RPC__PAYLOAD_REQ_WIFI_START = 280,
+	RPC__PAYLOAD_REQ_WIFI_STOP = 281,
+	RPC__PAYLOAD_REQ_WIFI_CONNECT = 282,
+	RPC__PAYLOAD_REQ_WIFI_DISCONNECT = 283,
+	RPC__PAYLOAD_REQ_WIFI_SET_CONFIG = 284,
+	RPC__PAYLOAD_REQ_WIFI_GET_CONFIG = 285,
+	RPC__PAYLOAD_REQ_WIFI_SCAN_START = 286,
+	RPC__PAYLOAD_REQ_WIFI_SCAN_STOP = 287,
+	RPC__PAYLOAD_REQ_WIFI_SCAN_GET_AP_NUM = 288,
+	RPC__PAYLOAD_REQ_WIFI_SCAN_GET_AP_RECORDS = 289,
+	RPC__PAYLOAD_REQ_WIFI_STA_GET_AP_INFO = 294,
+	RPC__PAYLOAD_REQ_GET_COPROCESSOR_FWVERSION = 350,
+	RPC__PAYLOAD_REQ_FEATURE_CONTROL = 387,
+	RPC__PAYLOAD_RESP_GET_MAC_ADDRESS = 513,
+	RPC__PAYLOAD_RESP_SET_MAC_ADDRESS = 514,
+	RPC__PAYLOAD_RESP_GET_WIFI_MODE = 515,
+	RPC__PAYLOAD_RESP_SET_WIFI_MODE = 516,
+	RPC__PAYLOAD_RESP_WIFI_INIT = 534,
+	RPC__PAYLOAD_RESP_WIFI_DEINIT = 535,
+	RPC__PAYLOAD_RESP_WIFI_START = 536,
+	RPC__PAYLOAD_RESP_WIFI_STOP = 537,
+	RPC__PAYLOAD_RESP_WIFI_CONNECT = 538,
+	RPC__PAYLOAD_RESP_WIFI_DISCONNECT = 539,
+	RPC__PAYLOAD_RESP_WIFI_SET_CONFIG = 540,
+	RPC__PAYLOAD_RESP_WIFI_GET_CONFIG = 541,
+	RPC__PAYLOAD_RESP_WIFI_SCAN_START = 542,
+	RPC__PAYLOAD_RESP_WIFI_SCAN_STOP = 543,
+	RPC__PAYLOAD_RESP_WIFI_SCAN_GET_AP_NUM = 544,
+	RPC__PAYLOAD_RESP_WIFI_SCAN_GET_AP_RECORDS = 545,
+	RPC__PAYLOAD_RESP_WIFI_STA_GET_AP_INFO = 550,
+	RPC__PAYLOAD_RESP_GET_COPROCESSOR_FWVERSION = 606,
+	RPC__PAYLOAD_RESP_FEATURE_CONTROL = 643,
+	RPC__PAYLOAD_EVENT_ESP_INIT = 769,
+	RPC__PAYLOAD_EVENT_HEARTBEAT = 770,
+	RPC__PAYLOAD_EVENT_WIFI_EVENT_NO_ARGS = 773,
+	RPC__PAYLOAD_EVENT_STA_SCAN_DONE = 774,
+	RPC__PAYLOAD_EVENT_STA_CONNECTED = 775,
+	RPC__PAYLOAD_EVENT_STA_DISCONNECTED = 776,
+	RPC__PAYLOAD_EVENT_STA_ITWT_SUSPEND = 780
+	PROTOBUF_C__FORCE_ENUM_TO_BE_INT_SIZE(RPC__PAYLOAD__CASE)
+} Rpc__PayloadCase;
+
+typedef struct WifiCountry {
+	ProtobufCMessage base;
+	ProtobufCBinaryData cc;
+	uint32_t schan;
+	uint32_t nchan;
+	int32_t max_tx_power;
+	int32_t policy;
+} WifiCountry;
+
+typedef struct WifiHeApInfo {
+	ProtobufCMessage base;
+	uint32_t bitmask;
+	uint32_t bssid_index;
+} WifiHeApInfo;
+
+typedef struct WifiActiveScanTime {
+	ProtobufCMessage base;
+	uint32_t min;
+	uint32_t max;
+} WifiActiveScanTime;
+
+typedef struct WifiScanTime {
+	ProtobufCMessage base;
+	WifiActiveScanTime *active;
+	uint32_t passive;
+} WifiScanTime;
+
+typedef struct WifiScanChannelBitmap {
+	ProtobufCMessage base;
+	uint32_t ghz_2_channels;
+	uint32_t ghz_5_channels;
+} WifiScanChannelBitmap;
+
+typedef struct WifiScanThreshold {
+	ProtobufCMessage base;
+	int32_t rssi;
+	int32_t authmode;
+	uint32_t rssi_5g_adjustment;
+} WifiScanThreshold;
+
+typedef struct WifiPmfConfig {
+	ProtobufCMessage base;
+	protobuf_c_boolean capable;
+	protobuf_c_boolean required;
+} WifiPmfConfig;
+
+typedef struct WifiBssMaxIdleConfig {
+	ProtobufCMessage base;
+	uint32_t period;
+	protobuf_c_boolean protected_keep_alive;
+} WifiBssMaxIdleConfig;
+
+typedef struct WifiInitConfig {
+	ProtobufCMessage base;
+	int32_t static_rx_buf_num;
+	int32_t dynamic_rx_buf_num;
+	int32_t tx_buf_type;
+	int32_t static_tx_buf_num;
+	int32_t dynamic_tx_buf_num;
+	int32_t cache_tx_buf_num;
+	int32_t csi_enable;
+	int32_t ampdu_rx_enable;
+	int32_t ampdu_tx_enable;
+	int32_t amsdu_tx_enable;
+	int32_t nvs_enable;
+	int32_t nano_enable;
+	int32_t rx_ba_win;
+	int32_t wifi_task_core_id;
+	int32_t beacon_max_len;
+	int32_t mgmt_sbuf_num;
+	uint64_t feature_caps;
+	protobuf_c_boolean sta_disconnected_pm;
+	int32_t espnow_max_encrypt_num;
+	int32_t magic;
+	int32_t rx_mgmt_buf_type;
+	int32_t rx_mgmt_buf_num;
+	int32_t tx_hetb_queue_num;
+	int32_t dump_hesigb_enable;
+} WifiInitConfig;
+
+typedef struct WifiScanConfig {
+	ProtobufCMessage base;
+	ProtobufCBinaryData ssid;
+	ProtobufCBinaryData bssid;
+	uint32_t channel;
+	protobuf_c_boolean show_hidden;
+	int32_t scan_type;
+	WifiScanTime *scan_time;
+	uint32_t home_chan_dwell_time;
+	WifiScanChannelBitmap *channel_bitmap;
+} WifiScanConfig;
+
+typedef struct WifiApRecord {
+	ProtobufCMessage base;
+	ProtobufCBinaryData bssid;
+	ProtobufCBinaryData ssid;
+	uint32_t primary;
+	int32_t second;
+	int32_t rssi;
+	int32_t authmode;
+	int32_t pairwise_cipher;
+	int32_t group_cipher;
+	int32_t ant;
+	uint32_t bitmask;
+	WifiCountry *country;
+	WifiHeApInfo *he_ap;
+	uint32_t bandwidth;
+	uint32_t vht_ch_freq1;
+	uint32_t vht_ch_freq2;
+} WifiApRecord;
+
+typedef struct WifiApConfig {
+	ProtobufCMessage base;
+	ProtobufCBinaryData ssid;
+	ProtobufCBinaryData password;
+	uint32_t ssid_len;
+	uint32_t channel;
+	int32_t authmode;
+	uint32_t ssid_hidden;
+	uint32_t max_connection;
+	uint32_t beacon_interval;
+	int32_t pairwise_cipher;
+	protobuf_c_boolean ftm_responder;
+	WifiPmfConfig *pmf_cfg;
+	int32_t sae_pwe_h2e;
+	uint32_t csa_count;
+	uint32_t dtim_period;
+	uint32_t transition_disable;
+	uint32_t sae_ext;
+	WifiBssMaxIdleConfig *bss_max_idle_cfg;
+	uint32_t gtk_rekey_interval;
+} WifiApConfig;
+
+typedef struct WifiStaConfig {
+	ProtobufCMessage base;
+	ProtobufCBinaryData ssid;
+	ProtobufCBinaryData password;
+	int32_t scan_method;
+	protobuf_c_boolean bssid_set;
+	ProtobufCBinaryData bssid;
+	uint32_t channel;
+	uint32_t listen_interval;
+	int32_t sort_method;
+	WifiScanThreshold *threshold;
+	WifiPmfConfig *pmf_cfg;
+	uint32_t bitmask;
+	int32_t sae_pwe_h2e;
+	uint32_t failure_retry_cnt;
+	uint32_t he_bitmask;
+	ProtobufCBinaryData sae_h2e_identifier;
+	uint32_t sae_pk_mode;
+} WifiStaConfig;
+
+typedef struct WifiConfig {
+	ProtobufCMessage base;
+	WifiConfig__UCase u_case;
+	union {
+		WifiApConfig *ap;
+		WifiStaConfig *sta;
+	};
+} WifiConfig;
+
+typedef struct WifiEventStaScanDone {
+	ProtobufCMessage base;
+	uint32_t status;
+	uint32_t number;
+	uint32_t scan_id;
+} WifiEventStaScanDone;
+
+typedef struct WifiEventStaConnected {
+	ProtobufCMessage base;
+	ProtobufCBinaryData ssid;
+	uint32_t ssid_len;
+	ProtobufCBinaryData bssid;
+	uint32_t channel;
+	int32_t authmode;
+	int32_t aid;
+} WifiEventStaConnected;
+
+typedef struct WifiEventStaDisconnected {
+	ProtobufCMessage base;
+	ProtobufCBinaryData ssid;
+	uint32_t ssid_len;
+	ProtobufCBinaryData bssid;
+	uint32_t reason;
+	int32_t rssi;
+} WifiEventStaDisconnected;
+
+typedef struct RpcReqGetMacAddress { ProtobufCMessage base; int32_t mode; } RpcReqGetMacAddress;
+typedef struct RpcRespGetMacAddress { ProtobufCMessage base; ProtobufCBinaryData mac; int32_t resp; } RpcRespGetMacAddress;
+typedef struct RpcReqGetMode { ProtobufCMessage base; } RpcReqGetMode;
+typedef struct RpcRespGetMode { ProtobufCMessage base; int32_t mode; int32_t resp; } RpcRespGetMode;
+typedef struct RpcReqSetMode { ProtobufCMessage base; int32_t mode; } RpcReqSetMode;
+typedef struct RpcRespSetMode { ProtobufCMessage base; int32_t resp; } RpcRespSetMode;
+typedef struct RpcReqWifiInit { ProtobufCMessage base; WifiInitConfig *cfg; } RpcReqWifiInit;
+typedef struct RpcRespWifiInit { ProtobufCMessage base; int32_t resp; } RpcRespWifiInit;
+typedef struct RpcReqWifiDeinit { ProtobufCMessage base; } RpcReqWifiDeinit;
+typedef struct RpcRespWifiDeinit { ProtobufCMessage base; int32_t resp; } RpcRespWifiDeinit;
+typedef struct RpcReqWifiStart { ProtobufCMessage base; } RpcReqWifiStart;
+typedef struct RpcRespWifiStart { ProtobufCMessage base; int32_t resp; } RpcRespWifiStart;
+typedef struct RpcReqWifiStop { ProtobufCMessage base; } RpcReqWifiStop;
+typedef struct RpcRespWifiStop { ProtobufCMessage base; int32_t resp; } RpcRespWifiStop;
+typedef struct RpcReqWifiConnect { ProtobufCMessage base; } RpcReqWifiConnect;
+typedef struct RpcRespWifiConnect { ProtobufCMessage base; int32_t resp; } RpcRespWifiConnect;
+typedef struct RpcReqWifiDisconnect { ProtobufCMessage base; } RpcReqWifiDisconnect;
+typedef struct RpcRespWifiDisconnect { ProtobufCMessage base; int32_t resp; } RpcRespWifiDisconnect;
+typedef struct RpcReqWifiSetConfig { ProtobufCMessage base; int32_t iface; WifiConfig *cfg; } RpcReqWifiSetConfig;
+typedef struct RpcRespWifiSetConfig { ProtobufCMessage base; int32_t resp; } RpcRespWifiSetConfig;
+typedef struct RpcReqWifiGetConfig { ProtobufCMessage base; int32_t iface; } RpcReqWifiGetConfig;
+typedef struct RpcRespWifiGetConfig { ProtobufCMessage base; int32_t resp; int32_t iface; WifiConfig *cfg; } RpcRespWifiGetConfig;
+typedef struct RpcReqWifiScanStart { ProtobufCMessage base; WifiScanConfig *config; protobuf_c_boolean block; int32_t config_set; } RpcReqWifiScanStart;
+typedef struct RpcRespWifiScanStart { ProtobufCMessage base; int32_t resp; } RpcRespWifiScanStart;
+typedef struct RpcReqWifiScanStop { ProtobufCMessage base; } RpcReqWifiScanStop;
+typedef struct RpcRespWifiScanStop { ProtobufCMessage base; int32_t resp; } RpcRespWifiScanStop;
+typedef struct RpcReqWifiScanGetApNum { ProtobufCMessage base; } RpcReqWifiScanGetApNum;
+typedef struct RpcRespWifiScanGetApNum { ProtobufCMessage base; int32_t resp; int32_t number; } RpcRespWifiScanGetApNum;
+typedef struct RpcReqWifiScanGetApRecords { ProtobufCMessage base; int32_t number; } RpcReqWifiScanGetApRecords;
+typedef struct RpcRespWifiScanGetApRecords { ProtobufCMessage base; int32_t resp; int32_t number; size_t n_ap_records; WifiApRecord **ap_records; } RpcRespWifiScanGetApRecords;
+typedef struct RpcReqWifiStaGetApInfo { ProtobufCMessage base; } RpcReqWifiStaGetApInfo;
+typedef struct RpcRespWifiStaGetApInfo { ProtobufCMessage base; int32_t resp; WifiApRecord *ap_record; } RpcRespWifiStaGetApInfo;
+typedef struct RpcReqGetCoprocessorFwVersion { ProtobufCMessage base; } RpcReqGetCoprocessorFwVersion;
+typedef struct RpcRespGetCoprocessorFwVersion {
+	ProtobufCMessage base;
+	int32_t resp;
+	uint32_t major1;
+	uint32_t minor1;
+	uint32_t patch1;
+	int32_t revision;
+	int32_t prerelease;
+	int32_t build;
+	uint32_t chip_id;
+	ProtobufCBinaryData idf_target;
+} RpcRespGetCoprocessorFwVersion;
+typedef struct RpcReqFeatureControl {
+	ProtobufCMessage base;
+	RpcFeature feature;
+	RpcFeatureCommand command;
+	RpcFeatureOption option;
+} RpcReqFeatureControl;
+typedef struct RpcRespFeatureControl {
+	ProtobufCMessage base;
+	int32_t resp;
+	RpcFeature feature;
+	RpcFeatureCommand command;
+	RpcFeatureOption option;
+} RpcRespFeatureControl;
+typedef struct RpcEventESPInit { ProtobufCMessage base; ProtobufCBinaryData init_data; uint32_t cp_reset_reason; } RpcEventESPInit;
+typedef struct RpcEventHeartbeat { ProtobufCMessage base; int32_t hb_num; } RpcEventHeartbeat;
+typedef struct RpcEventWifiEventNoArgs { ProtobufCMessage base; int32_t resp; int32_t event_id; } RpcEventWifiEventNoArgs;
+typedef struct RpcEventStaScanDone { ProtobufCMessage base; int32_t resp; WifiEventStaScanDone *scan_done; } RpcEventStaScanDone;
+typedef struct RpcEventStaConnected { ProtobufCMessage base; int32_t resp; WifiEventStaConnected *sta_connected; } RpcEventStaConnected;
+typedef struct RpcEventStaDisconnected { ProtobufCMessage base; int32_t resp; WifiEventStaDisconnected *sta_disconnected; } RpcEventStaDisconnected;
+typedef struct RpcEventStaItwtSuspend {
+	ProtobufCMessage base;
+	int32_t resp;
+	int32_t status;
+	uint32_t flow_id_bitmap;
+	size_t n_actual_suspend_time_ms;
+	uint32_t *actual_suspend_time_ms;
+} RpcEventStaItwtSuspend;
+
+typedef struct Rpc {
+	ProtobufCMessage base;
+	RpcType msg_type;
+	RpcId msg_id;
+	uint32_t uid;
+	Rpc__PayloadCase payload_case;
+	union {
+		RpcReqGetMacAddress *req_get_mac_address;
+		RpcReqGetMode *req_get_wifi_mode;
+		RpcReqSetMode *req_set_wifi_mode;
+		RpcReqWifiInit *req_wifi_init;
+		RpcReqWifiDeinit *req_wifi_deinit;
+		RpcReqWifiStart *req_wifi_start;
+		RpcReqWifiStop *req_wifi_stop;
+		RpcReqWifiConnect *req_wifi_connect;
+		RpcReqWifiDisconnect *req_wifi_disconnect;
+		RpcReqWifiSetConfig *req_wifi_set_config;
+		RpcReqWifiGetConfig *req_wifi_get_config;
+		RpcReqWifiScanStart *req_wifi_scan_start;
+		RpcReqWifiScanStop *req_wifi_scan_stop;
+		RpcReqWifiScanGetApNum *req_wifi_scan_get_ap_num;
+		RpcReqWifiScanGetApRecords *req_wifi_scan_get_ap_records;
+		RpcReqWifiStaGetApInfo *req_wifi_sta_get_ap_info;
+		RpcReqGetCoprocessorFwVersion *req_get_coprocessor_fwversion;
+		RpcReqFeatureControl *req_feature_control;
+		RpcRespGetMacAddress *resp_get_mac_address;
+		RpcRespGetMode *resp_get_wifi_mode;
+		RpcRespSetMode *resp_set_wifi_mode;
+		RpcRespWifiInit *resp_wifi_init;
+		RpcRespWifiDeinit *resp_wifi_deinit;
+		RpcRespWifiStart *resp_wifi_start;
+		RpcRespWifiStop *resp_wifi_stop;
+		RpcRespWifiConnect *resp_wifi_connect;
+		RpcRespWifiDisconnect *resp_wifi_disconnect;
+		RpcRespWifiSetConfig *resp_wifi_set_config;
+		RpcRespWifiGetConfig *resp_wifi_get_config;
+		RpcRespWifiScanStart *resp_wifi_scan_start;
+		RpcRespWifiScanStop *resp_wifi_scan_stop;
+		RpcRespWifiScanGetApNum *resp_wifi_scan_get_ap_num;
+		RpcRespWifiScanGetApRecords *resp_wifi_scan_get_ap_records;
+		RpcRespWifiStaGetApInfo *resp_wifi_sta_get_ap_info;
+		RpcRespGetCoprocessorFwVersion *resp_get_coprocessor_fwversion;
+		RpcRespFeatureControl *resp_feature_control;
+		RpcEventESPInit *event_esp_init;
+		RpcEventHeartbeat *event_heartbeat;
+		RpcEventWifiEventNoArgs *event_wifi_event_no_args;
+		RpcEventStaScanDone *event_sta_scan_done;
+		RpcEventStaConnected *event_sta_connected;
+		RpcEventStaDisconnected *event_sta_disconnected;
+		RpcEventStaItwtSuspend *event_sta_itwt_suspend;
+	};
+} Rpc;
+
+void rpc__init(Rpc *message);
+size_t rpc__get_packed_size(const Rpc *message);
+size_t rpc__pack(const Rpc *message, uint8_t *out);
+Rpc *rpc__unpack(ProtobufCAllocator *allocator, size_t len, const uint8_t *data);
+void rpc__free_unpacked(Rpc *message, ProtobufCAllocator *allocator);
+
+void rpc__req__get_mac_address__init(RpcReqGetMacAddress *message);
+RpcReqGetMode *rpc__req__get_mode__unpack(ProtobufCAllocator *allocator, size_t len, const uint8_t *data);
+void rpc__req__get_mode__free_unpacked(RpcReqGetMode *message, ProtobufCAllocator *allocator);
+void rpc__req__set_mode__init(RpcReqSetMode *message);
+void rpc__req__wifi_init__init(RpcReqWifiInit *message);
+void rpc__req__wifi_deinit__init(RpcReqWifiDeinit *message);
+void rpc__req__wifi_start__init(RpcReqWifiStart *message);
+void rpc__req__wifi_stop__init(RpcReqWifiStop *message);
+void rpc__req__wifi_connect__init(RpcReqWifiConnect *message);
+void rpc__req__wifi_disconnect__init(RpcReqWifiDisconnect *message);
+void rpc__req__wifi_set_config__init(RpcReqWifiSetConfig *message);
+void rpc__req__wifi_scan_start__init(RpcReqWifiScanStart *message);
+void rpc__req__wifi_scan_get_ap_num__init(RpcReqWifiScanGetApNum *message);
+void rpc__req__wifi_scan_get_ap_records__init(RpcReqWifiScanGetApRecords *message);
+void rpc__req__wifi_sta_get_ap_info__init(RpcReqWifiStaGetApInfo *message);
+void rpc__req__get_coprocessor_fw_version__init(RpcReqGetCoprocessorFwVersion *message);
+void rpc__req__feature_control__init(RpcReqFeatureControl *message);
+
+void rpc__resp__get_mac_address__init(RpcRespGetMacAddress *message);
+void rpc__resp__wifi_start__init(RpcRespWifiStart *message);
+void rpc__resp__wifi_scan_start__init(RpcRespWifiScanStart *message);
+void rpc__resp__wifi_scan_get_ap_num__init(RpcRespWifiScanGetApNum *message);
+void rpc__resp__wifi_scan_get_ap_records__init(RpcRespWifiScanGetApRecords *message);
+void rpc__resp__wifi_sta_get_ap_info__init(RpcRespWifiStaGetApInfo *message);
+void rpc__resp__get_coprocessor_fw_version__init(RpcRespGetCoprocessorFwVersion *message);
+void rpc__resp__feature_control__init(RpcRespFeatureControl *message);
+
+void rpc__event__espinit__init(RpcEventESPInit *message);
+void rpc__event__wifi_event_no_args__init(RpcEventWifiEventNoArgs *message);
+void rpc__event__sta_scan_done__init(RpcEventStaScanDone *message);
+void rpc__event__sta_connected__init(RpcEventStaConnected *message);
+void rpc__event__sta_disconnected__init(RpcEventStaDisconnected *message);
+RpcEventStaItwtSuspend *rpc__event__sta_itwt_suspend__unpack(ProtobufCAllocator *allocator, size_t len, const uint8_t *data);
+void rpc__event__sta_itwt_suspend__free_unpacked(RpcEventStaItwtSuspend *message, ProtobufCAllocator *allocator);
+
+void wifi_init_config__init(WifiInitConfig *message);
+void wifi_scan_config__init(WifiScanConfig *message);
+void wifi_ap_record__init(WifiApRecord *message);
+void wifi_sta_config__init(WifiStaConfig *message);
+void wifi_ap_config__init(WifiApConfig *message);
+void wifi_config__init(WifiConfig *message);
+void wifi_event_sta_scan_done__init(WifiEventStaScanDone *message);
+void wifi_event_sta_connected__init(WifiEventStaConnected *message);
+void wifi_event_sta_disconnected__init(WifiEventStaDisconnected *message);
+void wifi_scan_threshold__init(WifiScanThreshold *message);
+void wifi_pmf_config__init(WifiPmfConfig *message);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

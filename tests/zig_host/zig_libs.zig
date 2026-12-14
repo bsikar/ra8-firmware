@@ -31,7 +31,7 @@ const standard_archive_specs = [_]ArchiveSpec{
     .{ .dep = "ra8_mpu", .artifact = "ra8_mpu" },
     .{ .dep = "ra8_c6link", .artifact = "ra8_c6link" },
     .{ .dep = "ra8_nimble_c6link", .artifact = "ra8_nimble_c6link" },
-    .{ .dep = "port_esp_hosted", .artifact = "ra8_esp_hosted_host" },
+    .{ .dep = "ra8_zig_c6proto", .artifact = "ra8_esp_hosted_host" },
     .{ .dep = "ra8_net_pal", .artifact = "ra8_net_pal" },
     .{ .dep = "ra8_nsc", .artifact = "ra8_nsc" },
     .{ .dep = "ra8_net_provision", .artifact = "ra8_net_provision" },
@@ -137,8 +137,7 @@ pub const ZigArchives = struct {
         b: *std.Build,
         target: std.Build.ResolvedTarget,
         optimize: std.lang.Optimize,
-        esp_hosted: *std.Build.Dependency,
-        protobuf_c: *std.Build.Dependency,
+        c6proto: *std.Build.Dependency,
     ) ZigArchives {
         var deps = std.StringHashMap(*std.Build.Dependency).init(b.allocator);
         var list: std.ArrayList(*std.Build.Step.Compile) = .empty;
@@ -163,7 +162,7 @@ pub const ZigArchives = struct {
         }
 
         // Vendored protobuf codec + runtime required by ra8_c6link's RPC ABI.
-        const c6link_soup = buildC6linkSoup(b, target, esp_hosted, protobuf_c);
+        const c6link_soup = c6proto.artifact("ra8_zig_c6proto_compat");
         list.append(b.allocator, c6link_soup) catch @panic("OOM");
 
         const core_prefixed_dep = b.dependency("ra8_core", .{
@@ -232,42 +231,3 @@ pub const ZigArchives = struct {
         }
     }
 };
-
-fn buildC6linkSoup(
-    b: *std.Build,
-    target: std.Build.ResolvedTarget,
-    esp_hosted: *std.Build.Dependency,
-    protobuf_c: *std.Build.Dependency,
-) *std.Build.Step.Compile {
-    const soup_mod = b.createModule(.{
-        .target = target,
-        .optimize = .debug,
-        .link_libc = true,
-        .sanitize_c = .off,
-    });
-    soup_mod.addIncludePath(esp_hosted.path("common"));
-    soup_mod.addIncludePath(esp_hosted.path("common/transport"));
-    soup_mod.addIncludePath(esp_hosted.path("common/proto"));
-    soup_mod.addIncludePath(protobuf_c.path("."));
-    soup_mod.addIncludePath(b.path("../libs/ra8_core/inc"));
-    const flags = &[_][]const u8{
-        "-std=gnu23",
-        "-DRA8_OFF_TARGET",
-        "-DUNIT_TEST",
-        "-fno-strict-aliasing",
-        "-w",
-    };
-    soup_mod.addCSourceFile(.{
-        .file = esp_hosted.path("common/proto/esp_hosted_rpc.pb-c.c"),
-        .flags = flags,
-    });
-    soup_mod.addCSourceFile(.{
-        .file = protobuf_c.path("protobuf-c/protobuf-c.c"),
-        .flags = flags,
-    });
-    return b.addLibrary(.{
-        .name = "ra8_c6link_soup",
-        .linkage = .static,
-        .root_module = soup_mod,
-    });
-}

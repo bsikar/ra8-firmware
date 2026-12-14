@@ -758,7 +758,7 @@ pub fn wireMocksSuites(b: *std.Build, ctx: special_tests.SpecialContext) usize {
             for (spec.extra_include_dirs) |dir| {
                 test_mod.addIncludePath(b.path(dir));
             }
-            paths.addCommonIncludes(b, test_mod, ctx.bundle.esp_hosted);
+            paths.addCommonIncludes(b, test_mod, ctx.bundle.c6proto);
             for (spec.extra_c_sources) |src| {
                 if (std.mem.endsWith(u8, src, ".zig")) {
                     const zmod = b.createModule(.{

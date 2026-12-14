@@ -94,18 +94,6 @@ set(RA8_UNIT_TEST_COMMON_INCLUDE_DIRS
     ${FW_ROOT}/libs/ra8_lsm6dso/inc
     ${FW_ROOT}/libs/ra8_ov5640/inc
     ${FW_ROOT}/libs/ra8_tz_secure_boot/inc
-    ${FW_ROOT}/port/esp-hosted/inc
-    ${FW_ROOT}/port/esp-hosted/inc/idf_compat
-    ${FW_ROOT}/port/esp-hosted/src
-    ${FW_ROOT}/port/esp-hosted/tests/inc
-    ${RA8_ESP_HOSTED_HOST_DIR}/host
-    ${RA8_ESP_HOSTED_HOST_DIR}/host/api/include
-    ${RA8_ESP_HOSTED_HOST_DIR}/host/drivers/transport
-    ${RA8_ESP_HOSTED_HOST_DIR}/host/drivers/transport/spi
-    ${RA8_ESP_HOSTED_HOST_DIR}/common
-    ${RA8_ESP_HOSTED_HOST_DIR}/common/log
-    ${RA8_ESP_HOSTED_HOST_DIR}/common/mempool/include
-    ${RA8_ESP_HOSTED_HOST_DIR}/common/transport
     ${FW_ROOT}/apps/shared_libs/zig_deflate/inc
     ${FW_ROOT}/libs/ra8_zig_imgdec/inc ${FW_ROOT}/libs/ra8_zig_ttf/inc
     ${FW_ROOT}/libs/ra8_secure_app/inc

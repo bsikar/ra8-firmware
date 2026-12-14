@@ -17,9 +17,7 @@
 # same directory scope, so every variable and target defined here is visible
 # to the driver and to the fragments included after it.
 
-# RA8_ESP_HOSTED_HOST_DIR / RA8_PROTOBUF_C_DIR: pinned packages, resolved in
 # core_hal.cmake.
-set(RA8_C6LINK_VENDOR_DIR ${RA8_ESP_HOSTED_HOST_DIR})
 
 # The vendored subset ra8_c6link reaches, the generated codec and the runtime
 # that walks its descriptors, is no longer compiled per target: the zig
@@ -31,16 +29,11 @@ set(RA8_C6LINK_INCLUDE_DIRS
     ${FW_ROOT}/libs/ra8_c6link/inc
     ${FW_ROOT}/libs/ra8_c6link/src
     ${FW_ROOT}/libs/ra8_core/inc
-    ${FW_ROOT}/port/esp-hosted/inc
     # tests/ itself, for unity_minimal.h -- the mock asserts inside the
     # transport rows, so it needs the harness the tests use.
     ${RA8_TEST_SHARED_INCLUDE_DIRS}
     ${CMAKE_CURRENT_SOURCE_DIR}/mocks/inc
     ${CMAKE_CURRENT_SOURCE_DIR}/support/inc
-    ${RA8_C6LINK_VENDOR_DIR}/common
-    ${RA8_C6LINK_VENDOR_DIR}/common/transport
-    ${RA8_C6LINK_VENDOR_DIR}/common/proto
-    ${RA8_PROTOBUF_C_DIR}
 )
 
 file(GLOB RA8_C6LINK_SOURCES CONFIGURE_DEPENDS ${FW_ROOT}/libs/ra8_c6link/src/*.c)

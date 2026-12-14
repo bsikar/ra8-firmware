@@ -245,10 +245,7 @@ fn translateHeaders(
     if (spec.is_c6link) {
         translator.addIncludePath(b.path("../libs/ra8_c6link/inc"));
         translator.addIncludePath(b.path("../libs/ra8_c6link/src"));
-        translator.addIncludePath(ctx.bundle.protobuf_c.path("."));
-        for (paths.esp_hosted_include_subdirs) |sub| {
-            translator.addIncludePath(ctx.bundle.esp_hosted.path(sub));
-        }
+        paths.addC6ProtoIncludes(&translator, ctx.bundle.c6proto);
     }
     return translator.mod;
 }

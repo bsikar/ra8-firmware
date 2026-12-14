@@ -1073,14 +1073,6 @@ ra8_add_zig_library(
   # and the protobuf-c runtime (RA8FW-1268: previously only the hand-registered
   # c6link/wifi suites compiled them, and the other ~1,400 consumers failed to
   # link).
-  SOUP_SOURCES
-  ${RA8_ESP_HOSTED_HOST_DIR}/common/proto/esp_hosted_rpc.pb-c.c
-  ${RA8_PROTOBUF_C_DIR}/protobuf-c/protobuf-c.c
-  SOUP_INCLUDE_DIRS
-  ${RA8_ESP_HOSTED_HOST_DIR}/common
-  ${RA8_ESP_HOSTED_HOST_DIR}/common/transport
-  ${RA8_ESP_HOSTED_HOST_DIR}/common/proto
-  ${RA8_PROTOBUF_C_DIR}
 )
 
 # Partly migrated (RA8FW-497): ported ra8_hal units, beside its remaining C.
@@ -1088,12 +1080,9 @@ ra8_add_zig_library(
   NAME
   ra8_esp_hosted_host
   ZIG_ROOT
-  ${FW_ROOT}/port/esp-hosted
+  ${FW_ROOT}/libs/ra8_zig_c6proto
   LIBRARY_NAME
   ra8_esp_hosted_host
-  ZIG_OPTIONS
-  "-Desp-hosted-root=${RA8_ESP_HOSTED_HOST_DIR}"
-  "-Dprotobuf-c-root=${RA8_PROTOBUF_C_DIR}"
 )
 
 ra8_add_zig_library(
