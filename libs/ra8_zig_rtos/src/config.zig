@@ -5,6 +5,34 @@
 //! freestanding static Zig RTOS kernel (`RA8FW-1619` / `RA8FW-1620`).
 
 const std = @import("std");
+const builtin = @import("builtin");
+
+/// True when compiling for freestanding Armv8-M Thumb (Cortex-M85 / Cortex-M33).
+pub const is_armv8m_target: bool =
+    (builtin.cpu.arch == .thumb or builtin.cpu.arch == .thumbeb) and
+    builtin.os.tag == .freestanding;
+
+/// Save `PRIMASK` and disable interrupts; returns previous `PRIMASK`.
+pub fn enterCritical() u32 {
+    if (comptime is_armv8m_target) {
+        const saved = asm volatile ("mrs %[r], primask"
+            : [r] "=r" (-> u32),
+        );
+        asm volatile ("cpsid i" ::: .{ .memory = true });
+        return saved;
+    }
+    return 0;
+}
+
+/// Restore `PRIMASK` returned by `enterCritical()`.
+pub fn exitCritical(saved_primask: u32) void {
+    if (comptime is_armv8m_target) {
+        asm volatile ("msr primask, %[s]"
+            :
+            : [s] "r" (saved_primask),
+            : .{ .memory = true });
+    }
+}
 
 /// Sentinel thread identifier representing "no thread".
 pub const ThreadId = u8;

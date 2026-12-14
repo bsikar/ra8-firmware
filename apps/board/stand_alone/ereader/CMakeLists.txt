@@ -89,13 +89,6 @@ add_custom_command(
 # Configures the Non-Secure ThreadX OS and the e-reader UI. ra8_add_ns_image()
 # owns the CMSE implib handshake at both ends, the NS warning profile, the
 # build ordering, and the merged-hex staple.
-include(${RA8_REPO_ROOT}/cmake/threadx_ns.cmake)
-if(NOT _ra8_has_parent
-   AND CMAKE_BUILD_TYPE STREQUAL "Debug"
-   AND TARGET threadx_ns
-)
-  target_compile_options(threadx_ns PRIVATE -Os)
-endif()
 
 # Bake the Latin-1 subset font into .rodata so the Reading body reflows real text
 # with or without a microSD card present.
@@ -570,7 +563,6 @@ ra8_add_ns_image(
   ${_ra8_ns_hal}
   m
   gcc
-  threadx_ns
 )
 
 set_property(

@@ -7,11 +7,11 @@
 //! Each one is a WEAK extern, which is how an image that does not link the
 //! subsystem still links: an unresolved weak reference reads as null and the
 //! call is skipped, and an image that does link it gets the strong definition.
-//! `_tx_timer_interrupt` and `g_ra8_threadx_systick_ready` live in
-//! libthreadx.a, `ux_dcd_ra8_usb_irq_reenable` in port/usbx.
+//! `ra8_rtos_timer_tick` and `g_ra8_rtos_systick_ready` live in
+//! the RTOS adapter, `ux_dcd_ra8_usb_irq_reenable` in USB HAL.
 //!
 //! The readiness flag is not optional caution. Between `ra8_time_init`, which
-//! arms SysTick at 1 kHz, and `tx_kernel_enter`, which runs ThreadX init, the
+//! arms SysTick at 1 kHz, and kernel start, which runs RTOS init, the
 //! kernel's timer state is uninitialised, and a tick dispatched into it there
 //! HardFaults with UFSR.INVPC set. That is the bench symptom that bricked
 //! `threadx_netx_tcp_echo` boot whenever `ra8_board_ethernet_init` ran long
@@ -30,10 +30,10 @@ pub const Hook = *const fn () callconv(.c) void;
 /// Dispatch one tick's worth of subsystem work. Written as nested ifs rather
 /// than one compound condition so the project's MC/DC gate does not demand an
 /// extra vector for an ISR-only path.
-pub fn dispatch(ready: ?*const volatile u32, threadx_tick: ?Hook, usb_reenable: ?Hook) void {
+pub fn dispatch(ready: ?*const volatile u32, rtos_tick: ?Hook, usb_reenable: ?Hook) void {
     if (ready) |flag| {
         if (flag.* != 0) {
-            if (threadx_tick) |hook| {
+            if (rtos_tick) |hook| {
                 hook();
             }
         }
@@ -44,12 +44,12 @@ pub fn dispatch(ready: ?*const volatile u32, threadx_tick: ?Hook, usb_reenable: 
 }
 
 const linked_ready: ?*const volatile u32 = if (cpu.on_target)
-    @extern(?*const volatile u32, .{ .name = "g_ra8_threadx_systick_ready", .linkage = .weak })
+    @extern(?*const volatile u32, .{ .name = "g_ra8_rtos_systick_ready", .linkage = .weak })
 else
     null;
 
-const linked_threadx_tick: ?Hook = if (cpu.on_target)
-    @extern(?Hook, .{ .name = "_tx_timer_interrupt", .linkage = .weak })
+const linked_rtos_tick: ?Hook = if (cpu.on_target)
+    @extern(?Hook, .{ .name = "ra8_rtos_timer_tick", .linkage = .weak })
 else
     null;
 
@@ -60,5 +60,5 @@ else
 
 /// Dispatch to whichever of the three the image actually linked.
 pub fn dispatchLinked() void {
-    dispatch(linked_ready, linked_threadx_tick, linked_usb_reenable);
+    dispatch(linked_ready, linked_rtos_tick, linked_usb_reenable);
 }

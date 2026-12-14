@@ -42,7 +42,7 @@ ra8_add_app(
   THREADX_HEAP SDRAM
   STACK_BYTES 8192
   DESCRIPTION "Bring the ESP32-C6 Wi-Fi station up through the ra8_c6link facade"
-  USES threadx esp_hosted
+  USES rtos_tx_compat esp_hosted
   LIBS ra8_board_ek_ra8d2 ra8_c6link
 )
 

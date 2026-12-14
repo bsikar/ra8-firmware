@@ -51,25 +51,6 @@ pub const Component = struct {
 
 pub const registry = [_]Component{
     .{
-        .key = "threadx",
-        .name = "Eclipse ThreadX",
-        .version = "6.5.0",
-        .ctype = "library",
-        .url = "https://github.com/eclipse-threadx/threadx",
-        .path = "build.zig.zon",
-        .provenance = "dependency-pinned-lockfile",
-        .description = "Preemptive RTOS kernel under the vendored middleware and the NS image.",
-        .group = "eclipse-threadx",
-        .purl = "pkg:github/eclipse-threadx/threadx@6.5.0",
-        .spdx = "MIT",
-        .upstream_commit = "3726d7906b4808bfec7855fc088e073199df9120",
-        .upstream_ref = "v6.5.0.202601_rel",
-        .dep_pin_spec = "N-V-__8AACeHVAWQnalf6pLkI_X_OgjmjhX_AXiqy625pqeO",
-        .extra_notes = &.{
-            "NOT vendored: pinned in build.zig.zon as the upstream v6.5.0.202601_rel tarball (url + Zig content hash), fetched into the Zig package cache by the Zig build graph (pkg:threadx paths) and by cmake/zig_package.cmake. Every file the build used is byte-identical in it.",
-        },
-    },
-    .{
         .key = "netxduo",
         .name = "Eclipse NetX Duo",
         .version = "6.5.0",

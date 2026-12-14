@@ -39,7 +39,7 @@ ra8_add_app(
   STACK_BYTES 2200
   DESCRIPTION "ThreadX + ra8_fs file-ops demo on OSPI flash (LevelX) for RA8D2"
   LIBS ra8_fs
-  USES threadx levelx
+  USES rtos_tx_compat levelx
 )
 
 get_property(_ra8_lvfs GLOBAL PROPERTY RA8_LEVELX_FS_PORT_SOURCES)

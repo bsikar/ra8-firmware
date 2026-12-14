@@ -22,6 +22,6 @@ ra8_add_app(
   THREADX_HEAP SDRAM
   STACK_BYTES 4000
   DESCRIPTION "USB runtime role flip: swap HS and FS roles at runtime via DCD/HCD/PAL deinit"
-  USES threadx usbx
+  USES rtos_tx_compat usbx
   LIBS ra8_board_ek_ra8d2 ra8_usb_pal
 )

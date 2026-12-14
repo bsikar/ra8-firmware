@@ -29,7 +29,6 @@ const k_display_backlight_default_dim_ms: u32 = 20000;
 const k_display_backlight_default_off_ms: u32 = 30000;
 const k_display_backlight_default_active_pct: u8 = 100;
 const k_display_backlight_default_dimmed_pct: u8 = 30;
-const k_tx_ticks_per_second: u64 = 1000;
 const k_ns_ui_frame_ticks: u32 = 16;
 
 pub const k_er_dir_prev: i8 = -1;
@@ -183,7 +182,7 @@ extern const ra8_gfx_font_8x16: t.ra8_gfx_font_t;
 extern const g_ra8_font_literata_latin1: u8;
 extern const g_ra8_font_literata_latin1_len: c_uint;
 
-extern fn _tx_time_get() callconv(.c) u32;
+extern fn fw_os_uptime_ms() callconv(.c) u32;
 extern fn ra8_nsc_log_emit(tag: [*:0]const u8, msg: [*:0]const u8) callconv(.c) t.ra8_err_t;
 extern fn ra8_nsc_sdramc_init() callconv(.c) t.ra8_err_t;
 extern fn ra8_nsc_backlight_get_caps(out_caps: *anyopaque) callconv(.c) t.ra8_err_t;
@@ -329,8 +328,7 @@ fn erPageturnStep(
 }
 
 pub fn nsNowMs() u32 {
-    if (k_tx_ticks_per_second == 1000) return _tx_time_get();
-    return @truncate((@as(u64, _tx_time_get()) * 1000) / k_tx_ticks_per_second);
+    return fw_os_uptime_ms();
 }
 
 pub fn nsLogEmit(tag: [*:0]const u8, msg: [*:0]const u8) void {

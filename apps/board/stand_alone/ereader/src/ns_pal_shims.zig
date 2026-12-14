@@ -6,8 +6,8 @@
 const t = @import("er_types");
 const guard = @import("er_nsc_guard");
 
-extern fn _tx_thread_sleep(ticks: u32) callconv(.c) u32;
-extern fn _tx_time_get() callconv(.c) u32;
+extern fn fw_os_thread_sleep_ms(ms: u32) callconv(.c) void;
+extern fn fw_os_uptime_ms() callconv(.c) u32;
 
 extern fn ra8_nsc_lcd_panel_reset_init(high: bool) callconv(.c) t.ra8_err_t;
 extern fn ra8_nsc_lcd_panel_reset_write(high: bool) callconv(.c) t.ra8_err_t;
@@ -21,11 +21,11 @@ extern fn ra8_nsc_glcdc_deinit() callconv(.c) t.ra8_err_t;
 extern fn ra8_nsc_dcache_clean_by_addr(addr: *const anyopaque, size: u32) callconv(.c) t.ra8_err_t;
 
 pub export fn ra8_delay_ms(ms: u32) callconv(.c) void {
-    _ = _tx_thread_sleep(if (ms == 0) 1 else ms);
+    fw_os_thread_sleep_ms(if (ms == 0) 1 else ms);
 }
 
 pub export fn ra8_time_ms() callconv(.c) u32 {
-    return _tx_time_get();
+    return fw_os_uptime_ms();
 }
 
 pub export fn ra8_board_lcd_panel_power_on() callconv(.c) t.ra8_err_t {

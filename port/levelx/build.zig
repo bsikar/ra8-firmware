@@ -56,11 +56,12 @@ fn addTranslator(
         translator.addSystemIncludePath(lx_dep.path("common/inc"));
     }
     if (!standalone) {
-        translator.addIncludePath(b.path("../threadx/inc"));
-        if (threadx_root) |tx_dir| {
-            translator.addSystemIncludePath(.{ .cwd_relative = b.pathJoin(&.{ tx_dir, "common/inc" }) });
-            translator.addSystemIncludePath(.{ .cwd_relative = b.pathJoin(&.{ tx_dir, "ports/cortex_m85/gnu/inc" }) });
+        const rtos_wf = b.addWriteFiles();
+        for ([_][]const u8{ "tx_api.h", "tx_port.h", "tx_thread.h", "tx_timer.h", "tx_trace.h", "tx_user.h" }) |h| {
+            _ = rtos_wf.addCopyFile(b.path(b.fmt("../../libs/ra8_zig_rtos/inc/{s}.in", .{h})), h);
         }
+        translator.addIncludePath(rtos_wf.getDirectory());
+        _ = threadx_root;
     }
     if (gcc_inc) |dir| translator.addSystemIncludePath(.{ .cwd_relative = dir });
     if (libc_inc) |dir| translator.addSystemIncludePath(.{ .cwd_relative = dir });

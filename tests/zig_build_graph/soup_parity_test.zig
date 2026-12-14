@@ -15,8 +15,6 @@ const cross_build = graph.cross_build;
 const app_local = graph.app_local;
 const cpu1_tx = graph.cross_image;
 
-const cmake_threadx = @embedFile("cmake_threadx");
-const cmake_threadx_ns = @embedFile("cmake_threadx_ns");
 const cmake_netxduo = @embedFile("cmake_netxduo");
 const cmake_usbx = @embedFile("cmake_usbx");
 const cmake_levelx = @embedFile("cmake_levelx");
@@ -48,16 +46,13 @@ fn containsZigSrc(haystack: anytype, needle: []const u8) bool {
     return false;
 }
 
-test "RA8FW-1470: threadx and threadx_ns match cmake/threadx*.cmake project sources and includes" {
+test "RA8FW-1621: rtos_tx_compat replaces retired threadx and threadx_ns with first-party Zig RTOS" {
     _ = cpu1_tx;
-    try std.testing.expect(std.mem.indexOf(u8, cmake_threadx, "fw_os_threadx.c") != null);
-    try std.testing.expect(std.mem.indexOf(u8, cmake_threadx_ns, "fw_os_threadx.c") != null);
-    try std.testing.expect(containsZigSrc(mw.threadx.zig_sources, "port/threadx/src/fw_os_threadx.zig"));
-    try std.testing.expect(containsZigSrc(mw.threadx_ns.zig_sources, "port/threadx/src/fw_os_threadx.zig"));
-    try std.testing.expect(containsStr(mw.threadx.public_include_dirs, "libs/if/inc"));
-    try std.testing.expect(containsStr(mw.threadx_ns.public_include_dirs, "libs/if/inc"));
-    try std.testing.expect(containsStr(mw.threadx.public_defines, "-DTX_INCLUDE_USER_DEFINE_FILE"));
-    try std.testing.expect(containsStr(mw.threadx_ns.public_defines, "-DRA8_THREADX_NON_SECURE"));
+    try std.testing.expect(containsZigSrc(mw.rtos_tx_compat.zig_sources, "libs/ra8_zig_rtos/src/tx_compat.zig"));
+    try std.testing.expect(containsStr(mw.rtos_tx_compat.public_include_dirs, "libs/if/inc"));
+    try std.testing.expect(containsStr(mw.rtos_tx_compat.public_system_include_dirs, "libs/ra8_zig_rtos/inc"));
+    try std.testing.expect(containsStr(mw.rtos_tx_compat.public_defines, "-DTX_INCLUDE_USER_DEFINE_FILE"));
+    try std.testing.expectEqual(@as(usize, 0), mw.rtos_tx_compat.soup_c_dirs.len);
 }
 
 test "RA8FW-1471: netxduo matches cmake/netxduo.cmake core-only compile and nx_secure inc posture" {
@@ -83,7 +78,7 @@ test "RA8FW-1472: usbx matches cmake/usbx.cmake defines, device classes, and hos
 test "RA8FW-1473: levelx and levelx_standalone match cmake/levelx*.cmake" {
     try std.testing.expect(std.mem.indexOf(u8, cmake_levelx, "lx_nor_flash_simulator") != null);
     try std.testing.expect(std.mem.indexOf(u8, cmake_levelx_standalone, "LX_STANDALONE_ENABLE") != null);
-    try std.testing.expect(containsStr(mw.levelx.requires, "threadx"));
+    try std.testing.expect(containsStr(mw.levelx.requires, "rtos_tx_compat"));
     try std.testing.expectEqual(@as(usize, 0), mw.levelx_standalone.requires.len);
     try std.testing.expect(containsStr(mw.levelx_standalone.public_defines, "-DLX_STANDALONE_ENABLE"));
     try std.testing.expectEqual(@as(usize, 0), mw.levelx.public_defines.len);

@@ -33,9 +33,6 @@ function(ra8_build_usbx_port_zig)
   endif()
 
   ra8_zig_package_dir(usbx _ux_usbx_dir)
-  if(NOT DEFINED RA8_THREADX_ROOT)
-    ra8_zig_package_dir(threadx RA8_THREADX_ROOT)
-  endif()
 
   _ra8_zig_target_for_toolchain(_ux_zig_target _ux_zig_cpu)
   execute_process(
@@ -60,7 +57,6 @@ function(ra8_build_usbx_port_zig)
       -Dcpu=${_ux_zig_cpu}
       -Doptimize=${RA8_ZIG_OPTIMIZE}
       -Dusbx-root=${_ux_usbx_dir}
-      -Dthreadx-root=${RA8_THREADX_ROOT}
       -Dgcc-inc=${_ux_gcc_inc}
       -Dlibc-inc=${_ux_libc_inc}
   )
@@ -77,9 +73,6 @@ function(ra8_build_usbx_port_zig)
   endif()
   if(ARG_POLLED_ONLY)
     list(APPEND _zig_opts -Dpolled-only=true)
-  endif()
-  if(ARG_THREADX_NON_SECURE)
-    list(APPEND _zig_opts -Dthreadx-non-secure=true)
   endif()
   if(ARG_PERIPH_NS_ALIAS)
     list(APPEND _zig_opts -Dperiph-ns-alias=true)

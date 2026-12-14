@@ -81,7 +81,7 @@ fn initParseFramework(device: [*c]c.UX_SLAVE_DEVICE) void {
     if (c._ux_system_slave.*.ux_system_slave_device_framework != null) {
         _ = c._ux_utility_descriptor_parse(
             c._ux_system_slave.*.ux_system_slave_device_framework,
-            @ptrCast(@constCast(&c._ux_system_device_descriptor_structure)),
+            @ptrCast(c._ux_system_device_descriptor_structure),
             c.UX_DEVICE_DESCRIPTOR_ENTRIES,
             @ptrCast(&device.*.ux_slave_device_descriptor),
         );

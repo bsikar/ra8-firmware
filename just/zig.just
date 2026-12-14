@@ -38,14 +38,10 @@ default:
     @echo "  just zig::gen-tool          Build zig-out/bin/ra8_gen"
     @echo "  just zig::gen-check         Run native Zig generator checks""
     @echo "  just zig::parity            Print the slice manifest"
-    @echo "  just zig::threadx-m33       Build the ThreadX kernel for CPU1 (Cortex-M33)"
-    @echo "  just zig::threadx-m33-modules  Build the ThreadX Module Manager for CPU1"
-    @echo "  just zig::txm-m33              Build the ThreadX module library for CPU1 modules"
-    @echo "  just zig::txm-hello-m33        Build the hello-world ThreadX module for CPU1"
-    @echo "  just zig::txm-tour-m33         Build the syscall-tour ThreadX module for CPU1"
+    @echo "  just zig::txm-hello-m33        Build the hello-world ZMOD module for CPU1"
+    @echo "  just zig::txm-tour-m33         Build the syscall-tour ZMOD module for CPU1"
     @echo "  just zig::txm-translate-m33    Build the translation module's shell for CPU1"
     @echo "  just zig::txm-touch-led-m33    Build the touch-to-LED demo module for CPU1"
-    @echo "  just zig::threadx-m85-modules  Build the ThreadX Module Manager for the M85"
     @echo "  just zig::netxduo-host        Compile the ThreadX Linux port and NetX, run the ra8_ipif harness"
     @echo "  just zig::tools               Build and test every host app and developer tool"
     @echo "  just zig::host-tests          Run the full host C/C++/fuzz test suite via tests/build.zig"
@@ -125,18 +121,6 @@ gen-check: _zig
 parity: _zig
     "${RA8_ZIG}" build parity
 
-# Build the ThreadX kernel for CPU1 (Cortex-M33) as libthreadx_m33.a
-threadx-m33: _zig
-    "${RA8_ZIG}" build threadx-m33
-
-# Build the ThreadX Module Manager for CPU1 (Cortex-M33) as libthreadx_m33_modules.a
-threadx-m33-modules: _zig
-    "${RA8_ZIG}" build threadx-m33-modules
-
-# The library a CPU1 ThreadX module links (RA8FW-413).
-txm-m33: _zig
-    "${RA8_ZIG}" build txm-m33
-
 txm-hello-m33: _zig
     "${RA8_ZIG}" build txm-hello-m33
 
@@ -152,11 +136,7 @@ txm-translate-m33: _zig
 txm-touch-led-m33: _zig
     "${RA8_ZIG}" build txm-touch-led-m33
 
-# The ThreadX Module Manager for the M85 (RA8FW-426).
-threadx-m85-modules: _zig
-    "${RA8_ZIG}" build threadx-m85-modules
-
-# The ra8_ipif host harness over the vendored ThreadX Linux port and NetX Duo
+# The ra8_ipif host harness over the first-party Zig RTOS POSIX compat layer and NetX Duo
 # (RA8FW-1065).
 netxduo-host: _zig
     "${RA8_ZIG}" build netxduo-host

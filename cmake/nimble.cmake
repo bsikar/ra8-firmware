@@ -136,7 +136,6 @@ target_include_directories(
                              ${_RA8_NIMBLE_VENDOR_DIR}/nimble/host/store/config/src
 )
 
-target_link_libraries(nimble_objs PUBLIC threadx)
 
 if(CMAKE_C_COMPILER_ID STREQUAL "GNU" AND CMAKE_SYSTEM_NAME STREQUAL "Generic")
   target_compile_options(
@@ -156,7 +155,6 @@ target_sources(nimble INTERFACE $<TARGET_OBJECTS:nimble_objs>)
 # NimBLE's NPL header pulls ThreadX primitives in via our
 # port/nimble/inc/nimble_npl_threadx.h shim. Inherit the ThreadX include
 # dirs from the `threadx` target rather than hard-coding them.
-target_link_libraries(nimble INTERFACE threadx)
 
 # Pull in our ra8_ble <-> NimBLE transport adapter and the ThreadX-
 # backed NPL shim. Defines the `nimble_port_threadx` library that

@@ -34,6 +34,6 @@ ra8_add_app(
   THREADX_HEAP SDRAM
   STACK_BYTES 4000
   DESCRIPTION "USB MSC device serving the live full-capacity Pmod2 SD card read/write"
-  USES threadx usbx
+  USES rtos_tx_compat usbx
   LIBS ra8_sdmmc_spi ra8_fs ra8_board_ek_ra8d2
 )

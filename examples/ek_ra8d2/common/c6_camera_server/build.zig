@@ -61,7 +61,6 @@ fn translateHeaders(
     translator.defineCMacro("RA8_FREESTANDING", "1");
     translator.defineCMacro("TX_INCLUDE_USER_DEFINE_FILE", "1");
 
-    const threadx = b.dependency("threadx", .{});
     const netxduo = b.dependency("netxduo", .{});
 
     translator.addIncludePath(b.path("inc"));
@@ -76,11 +75,13 @@ fn translateHeaders(
     translator.addIncludePath(b.path("../../../../libs/ra8_wifi/inc"));
     translator.addIncludePath(b.path("../../../../libs/ra8_audio/inc"));
     translator.addIncludePath(b.path("../../../../soc/ra8/inc"));
-    translator.addIncludePath(b.path("../../../../port/threadx/inc"));
+    const rtos_wf = b.addWriteFiles();
+    for ([_][]const u8{ "tx_api.h", "tx_port.h", "tx_thread.h", "tx_timer.h", "tx_trace.h", "tx_user.h" }) |h| {
+        _ = rtos_wf.addCopyFile(b.path(b.fmt("../../../../libs/ra8_zig_rtos/inc/{s}.in", .{h})), h);
+    }
+    translator.addIncludePath(rtos_wf.getDirectory());
     translator.addIncludePath(b.path("../../../../port/netxduo/inc"));
     translator.addIncludePath(b.path("../../../../port/esp-hosted/inc"));
-    translator.addSystemIncludePath(threadx.path("common/inc"));
-    translator.addSystemIncludePath(threadx.path("ports/cortex_m85/gnu/inc"));
     translator.addSystemIncludePath(netxduo.path("common/inc"));
     translator.addSystemIncludePath(netxduo.path("crypto_libraries/inc"));
     translator.addSystemIncludePath(netxduo.path("nx_secure/inc"));

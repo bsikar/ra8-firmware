@@ -50,6 +50,10 @@ pub fn Mutex(comptime cfg: KernelConfig) type {
         pub fn lockCount(self: *const Self) u32 {
             return self.kernel.mutexes[self.id].lock_count;
         }
+
+        pub fn deinit(self: *Self) RtosError!void {
+            return self.kernel.deinitMutex(self.id);
+        }
     };
 }
 
@@ -77,7 +81,16 @@ pub fn Semaphore(comptime cfg: KernelConfig) type {
             return self.count_val;
         }
 
+        pub fn deinit(self: *Self) RtosError!void {
+            const irq = cfg_mod.enterCritical();
+            defer cfg_mod.exitCritical(irq);
+            if (self.wait_head != invalid_tid) return RtosError.WouldBlock;
+            self.count_val = 0;
+        }
+
         pub fn tryAcquire(self: *Self) RtosError!void {
+            const irq = cfg_mod.enterCritical();
+            defer cfg_mod.exitCritical(irq);
             if (self.count_val > 0) {
                 self.count_val -= 1;
                 return;
@@ -86,14 +99,32 @@ pub fn Semaphore(comptime cfg: KernelConfig) type {
         }
 
         pub fn acquire(self: *Self, timeout_ticks: u32) RtosError!void {
+            const irq = cfg_mod.enterCritical();
             if (self.count_val > 0) {
                 self.count_val -= 1;
+                cfg_mod.exitCritical(irq);
                 return;
             }
-            try self.kernel.blockCurrentOn(.blocked_semaphore, &self.wait_head, timeout_ticks);
+            const tid = self.kernel.currentThread() orelse {
+                cfg_mod.exitCritical(irq);
+                return RtosError.NotStarted;
+            };
+            self.kernel.blockCurrentOn(.blocked_semaphore, &self.wait_head, timeout_ticks) catch |err| {
+                cfg_mod.exitCritical(irq);
+                return err;
+            };
+            cfg_mod.exitCritical(irq);
+
+            if (self.kernel.pend_switch_hook != null) {
+                const wr = self.kernel.tcbs[tid].wait_result;
+                if (wr == .timed_out) return RtosError.TimedOut;
+                if (wr == .aborted) return RtosError.WaitAborted;
+            }
         }
 
         pub fn release(self: *Self) RtosError!void {
+            const irq = cfg_mod.enterCritical();
+            defer cfg_mod.exitCritical(irq);
             if (self.wait_head != invalid_tid) {
                 _ = self.kernel.wakeOneFrom(&self.wait_head, .ok);
                 return;
@@ -159,27 +190,48 @@ pub fn EventFlags(comptime cfg: KernelConfig) type {
             timeout_ticks: u32,
         ) RtosError!u32 {
             if (mask == 0) return RtosError.InvalidArg;
+            const irq = cfg_mod.enterCritical();
             if (matches(self.flags, mask, mode)) {
                 const matched = self.flags & mask;
                 if (auto_clear) {
                     self.flags &= ~matched;
                 }
+                cfg_mod.exitCritical(irq);
                 return matched;
             }
-            if (timeout_ticks == cfg_mod.no_wait) return RtosError.WouldBlock;
+            if (timeout_ticks == cfg_mod.no_wait) {
+                cfg_mod.exitCritical(irq);
+                return RtosError.WouldBlock;
+            }
 
-            const tid = self.kernel.currentThread() orelse return RtosError.NotStarted;
+            const tid = self.kernel.currentThread() orelse {
+                cfg_mod.exitCritical(irq);
+                return RtosError.NotStarted;
+            };
             const tcb = &self.kernel.tcbs[tid];
             tcb.wait_event_mask = mask;
             tcb.wait_event_all = (mode == .all);
             tcb.wait_event_clear = auto_clear;
             tcb.wait_event_matched = 0;
 
-            try self.kernel.blockCurrentOn(.blocked_event_flags, &self.wait_head, timeout_ticks);
+            self.kernel.blockCurrentOn(.blocked_event_flags, &self.wait_head, timeout_ticks) catch |err| {
+                cfg_mod.exitCritical(irq);
+                return err;
+            };
+            cfg_mod.exitCritical(irq);
+
+            if (self.kernel.pend_switch_hook != null) {
+                const wr = tcb.wait_result;
+                if (wr == .timed_out) return RtosError.TimedOut;
+                if (wr == .aborted) return RtosError.WaitAborted;
+                return tcb.wait_event_matched;
+            }
             return 0;
         }
 
         pub fn set(self: *Self, mask: u32) u32 {
+            const irq = cfg_mod.enterCritical();
+            defer cfg_mod.exitCritical(irq);
             self.flags |= mask;
             var woken: u32 = 0;
 
@@ -252,7 +304,20 @@ pub fn BoundedQueue(comptime cfg: KernelConfig, comptime T: type, comptime capac
             return self.buf[self.head];
         }
 
+        pub fn deinit(self: *Self) RtosError!void {
+            const irq = cfg_mod.enterCritical();
+            defer cfg_mod.exitCritical(irq);
+            if (self.send_wait_head != invalid_tid or self.recv_wait_head != invalid_tid) {
+                return RtosError.WouldBlock;
+            }
+            self.head = 0;
+            self.tail = 0;
+            self.count_val = 0;
+        }
+
         pub fn trySend(self: *Self, item: T) RtosError!void {
+            const irq = cfg_mod.enterCritical();
+            defer cfg_mod.exitCritical(irq);
             if (self.count_val >= capacity) return RtosError.QueueFull;
             self.pushRing(item);
             if (self.recv_wait_head != invalid_tid) {
@@ -267,14 +332,39 @@ pub fn BoundedQueue(comptime cfg: KernelConfig, comptime T: type, comptime capac
         }
 
         pub fn send(self: *Self, item: T, timeout_ticks: u32) RtosError!void {
-            if (self.count_val < capacity) {
-                return self.trySend(item);
+            while (true) {
+                const irq = cfg_mod.enterCritical();
+                if (self.count_val < capacity) {
+                    self.pushRing(item);
+                    if (self.recv_wait_head != invalid_tid) {
+                        _ = self.kernel.wakeOneFrom(&self.recv_wait_head, .ok);
+                    }
+                    cfg_mod.exitCritical(irq);
+                    return;
+                }
+                if (timeout_ticks == cfg_mod.no_wait) {
+                    cfg_mod.exitCritical(irq);
+                    return RtosError.QueueFull;
+                }
+                const tid = self.kernel.currentThread() orelse {
+                    cfg_mod.exitCritical(irq);
+                    return RtosError.NotStarted;
+                };
+                self.kernel.blockCurrentOn(.blocked_queue_send, &self.send_wait_head, timeout_ticks) catch |err| {
+                    cfg_mod.exitCritical(irq);
+                    return err;
+                };
+                cfg_mod.exitCritical(irq);
+                if (self.kernel.pend_switch_hook == null) return;
+                const wr = self.kernel.tcbs[tid].wait_result;
+                if (wr == .timed_out) return RtosError.TimedOut;
+                if (wr == .aborted) return RtosError.WaitAborted;
             }
-            if (timeout_ticks == cfg_mod.no_wait) return RtosError.QueueFull;
-            try self.kernel.blockCurrentOn(.blocked_queue_send, &self.send_wait_head, timeout_ticks);
         }
 
         pub fn tryRecv(self: *Self) RtosError!T {
+            const irq = cfg_mod.enterCritical();
+            defer cfg_mod.exitCritical(irq);
             if (self.count_val == 0) return RtosError.QueueEmpty;
             const item = self.popRing();
             if (self.send_wait_head != invalid_tid) {
@@ -284,12 +374,34 @@ pub fn BoundedQueue(comptime cfg: KernelConfig, comptime T: type, comptime capac
         }
 
         pub fn recv(self: *Self, timeout_ticks: u32) RtosError!?T {
-            if (self.count_val > 0) {
-                return try self.tryRecv();
+            while (true) {
+                const irq = cfg_mod.enterCritical();
+                if (self.count_val > 0) {
+                    const item = self.popRing();
+                    if (self.send_wait_head != invalid_tid) {
+                        _ = self.kernel.wakeOneFrom(&self.send_wait_head, .ok);
+                    }
+                    cfg_mod.exitCritical(irq);
+                    return item;
+                }
+                if (timeout_ticks == cfg_mod.no_wait) {
+                    cfg_mod.exitCritical(irq);
+                    return RtosError.QueueEmpty;
+                }
+                const tid = self.kernel.currentThread() orelse {
+                    cfg_mod.exitCritical(irq);
+                    return RtosError.NotStarted;
+                };
+                self.kernel.blockCurrentOn(.blocked_queue_recv, &self.recv_wait_head, timeout_ticks) catch |err| {
+                    cfg_mod.exitCritical(irq);
+                    return err;
+                };
+                cfg_mod.exitCritical(irq);
+                if (self.kernel.pend_switch_hook == null) return null;
+                const wr = self.kernel.tcbs[tid].wait_result;
+                if (wr == .timed_out) return RtosError.TimedOut;
+                if (wr == .aborted) return RtosError.WaitAborted;
             }
-            if (timeout_ticks == cfg_mod.no_wait) return RtosError.QueueEmpty;
-            try self.kernel.blockCurrentOn(.blocked_queue_recv, &self.recv_wait_head, timeout_ticks);
-            return null;
         }
 
         fn pushRing(self: *Self, item: T) void {

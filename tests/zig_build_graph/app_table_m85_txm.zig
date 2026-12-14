@@ -21,10 +21,10 @@ pub const apps = [_]CrossApp{
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{},
         .zig_libraries = &.{},
-        .uses = &.{"threadx"},
-        .threadx_heap = "SDRAM",
+        .uses = &.{},
         .zig_main = "src/main.zig",
         .txm_module = "txm_hello_m33",
+        .zig_main_imports = &.{.{ .name = "ra8_zig_rtos", .path = "libs/ra8_zig_rtos/src/root.zig" }},
     },
     .{
         // The negative case on CPU0: the M85's Module Manager starts
@@ -36,10 +36,10 @@ pub const apps = [_]CrossApp{
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{},
         .zig_libraries = &.{},
-        .uses = &.{"threadx"},
-        .threadx_heap = "SDRAM",
+        .uses = &.{},
         .zig_main = "src/main.zig",
         .txm_module = "txm_fault_m33",
+        .zig_main_imports = &.{.{ .name = "ra8_zig_rtos", .path = "libs/ra8_zig_rtos/src/root.zig" }},
     },
     .{
         // Helium state across a kernel/module switch on CPU0 (RA8FW-821,
@@ -52,10 +52,10 @@ pub const apps = [_]CrossApp{
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{},
         .zig_libraries = &.{},
-        .uses = &.{"threadx"},
-        .threadx_heap = "SDRAM",
+        .uses = &.{},
         .zig_main = "src/main.zig",
         .txm_module = "txm_helium_m85",
+        .zig_main_imports = &.{.{ .name = "ra8_zig_rtos", .path = "libs/ra8_zig_rtos/src/root.zig" }},
     },
     .{
         // The SD hello-world PoC (RA8FW-829 and RA8FW-830, under
@@ -69,8 +69,7 @@ pub const apps = [_]CrossApp{
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{"ra8_fs"},
         .zig_libraries = &.{},
-        .uses = &.{"threadx"},
-        .threadx_heap = "SDRAM",
+        .uses = &.{},
         .zig_main = "src/main.zig",
         .zig_main_imports = &.{
             .{ .name = "appimg_verify", .dep = "ra8_app", .module = "appimg_verify" },
@@ -81,8 +80,8 @@ pub const apps = [_]CrossApp{
             // The pinned key lives in its own Secure-flash section
             // (RA8FW-291): admission reads it secure-side.
             .{ .name = "ra8_nsc_appimg_pubkey", .dep = "ra8_nsc", .module = "ra8_nsc_appimg_pubkey" },
+            .{ .name = "ra8_zig_rtos", .path = "libs/ra8_zig_rtos/src/root.zig" },
         },
-        .txm_manager = true,
         .ra8app_modules = &.{ "txm_hello_m33", "txm_fault_m33" },
         .stack_bytes = 8192,
     },
@@ -93,15 +92,14 @@ pub const apps = [_]CrossApp{
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{"ra8_fs"},
         .zig_libraries = &.{},
-        .uses = &.{"threadx"},
-        .threadx_heap = "SDRAM",
+        .uses = &.{},
         .zig_main = "src/main.zig",
         .zig_main_imports = &.{
             // Both the gate and the API: one root, so appimg.zig stays in
             // a single module graph.
             .{ .name = "app_resident", .dep = "ra8_app", .module = "app_resident" },
+            .{ .name = "ra8_zig_rtos", .path = "libs/ra8_zig_rtos/src/root.zig" },
         },
-        .txm_manager = true,
         .stack_bytes = 8192,
     },
     .{
@@ -119,16 +117,17 @@ pub const apps = [_]CrossApp{
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{},
         .zig_libraries = &.{},
-        .uses = &.{"threadx"},
-        .threadx_heap = "SDRAM",
+        .uses = &.{},
         .zig_main = "src/main.zig",
         .txm_module = "txm_dual_client_m33",
+        .zig_main_imports = &.{.{ .name = "ra8_zig_rtos", .path = "libs/ra8_zig_rtos/src/root.zig" }},
         .cpu1 = .{
             .entry_source = "src/cpu1_main.zig",
             .shared_sources = &.{},
             .linker_script = "linker_script_cpu1.ld",
             .entry_language = .zig,
-            .uses = &.{"threadx_m33_modules"},
+            .uses = &.{},
+            .rtos = true,
             .txm_module = "txm_dual_server_m33",
             .rpc = true,
         },
@@ -146,13 +145,13 @@ pub const apps = [_]CrossApp{
         .linker_script = "libs/ra8_board_ra8p1/ld/linker_script.ld",
         .libraries = &.{},
         .zig_libraries = &.{},
-        .uses = &.{"threadx"},
-        .threadx_heap = "SDRAM",
+        .uses = &.{},
         .zig_main = "src/main.zig",
         .zig_main_imports = &.{
             // Both the gate and the API: one root, so appimg.zig stays in
             // a single module graph.
             .{ .name = "app_resident", .dep = "ra8_app", .module = "app_resident" },
+            .{ .name = "ra8_zig_rtos", .path = "libs/ra8_zig_rtos/src/root.zig" },
         },
         .ra8app_module = "txm_translate_m33",
         .stack_bytes = 8192,
@@ -167,11 +166,11 @@ pub const apps = [_]CrossApp{
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{ "ra8_board_ek_ra8d2", "ra8_io_bus" },
         .zig_libraries = &.{},
-        .uses = &.{"threadx"},
-        .threadx_heap = "SDRAM",
+        .uses = &.{},
         .zig_main = "src/main.zig",
         .zig_main_imports = &.{
             .{ .name = "app_resident", .dep = "ra8_app", .module = "app_resident" },
+            .{ .name = "ra8_zig_rtos", .path = "libs/ra8_zig_rtos/src/root.zig" },
         },
         .ra8app_module = "txm_touch_led_m33",
         .stack_bytes = 8192,

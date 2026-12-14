@@ -1,0 +1,478 @@
+/**
+ * @file tx_api.h
+ * @brief First-party ThreadX C-ABI compatibility header backed by `ra8_zig_rtos`.
+ *
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Brighton Sikarskie
+ */
+#ifndef TX_API_H
+#define TX_API_H
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#include "tx_port.h"
+
+#define TX_NO_WAIT                      ((ULONG)  0UL)
+#define TX_WAIT_FOREVER                 ((ULONG)  0xFFFFFFFFUL)
+#define TX_AND                          ((UINT)   2U)
+#define TX_AND_CLEAR                    ((UINT)   3U)
+#define TX_OR                           ((UINT)   0U)
+#define TX_OR_CLEAR                     ((UINT)   1U)
+#define TX_1_ULONG                      ((UINT)   1U)
+#define TX_2_ULONG                      ((UINT)   2U)
+#define TX_4_ULONG                      ((UINT)   4U)
+#define TX_8_ULONG                      ((UINT)   8U)
+#define TX_16_ULONG                     ((UINT)   16U)
+#define TX_AUTO_START                   ((UINT)   1U)
+#define TX_DONT_START                   ((UINT)   0U)
+#define TX_AUTO_ACTIVATE                ((UINT)   1U)
+#define TX_NO_ACTIVATE                  ((UINT)   0U)
+#define TX_TRUE                         ((UINT)   1U)
+#define TX_FALSE                        ((UINT)   0U)
+#define TX_NULL                         ((VOID *) 0)
+#define TX_INHERIT                      ((UINT)   1U)
+#define TX_NO_INHERIT                   ((UINT)   0U)
+#define TX_INT_DISABLE                  ((UINT)   1U)
+#define TX_INT_ENABLE                   ((UINT)   0U)
+
+#define TX_READY                        ((UINT) 0U)
+#define TX_COMPLETED                    ((UINT) 1U)
+#define TX_TERMINATED                   ((UINT) 2U)
+#define TX_SUSPENDED                    ((UINT) 3U)
+#define TX_SLEEP                        ((UINT) 4U)
+#define TX_QUEUE_SUSP                   ((UINT) 5U)
+#define TX_SEMAPHORE_SUSP               ((UINT) 6U)
+#define TX_EVENT_FLAG                   ((UINT) 7U)
+#define TX_BLOCK_MEMORY                 ((UINT) 8U)
+#define TX_BYTE_MEMORY                  ((UINT) 9U)
+#define TX_IO_DRIVER                    ((UINT) 10U)
+#define TX_FILE                         ((UINT) 11U)
+#define TX_TCP_IP                       ((UINT) 12U)
+#define TX_MUTEX_SUSP                   ((UINT) 13U)
+#define TX_PRIORITY_CHANGE              ((UINT) 14U)
+
+#define TX_SUCCESS                      ((UINT) 0x00U)
+#define TX_DELETED                      ((UINT) 0x01U)
+#define TX_POOL_ERROR                   ((UINT) 0x02U)
+#define TX_PTR_ERROR                    ((UINT) 0x03U)
+#define TX_WAIT_ERROR                   ((UINT) 0x04U)
+#define TX_SIZE_ERROR                   ((UINT) 0x05U)
+#define TX_GROUP_ERROR                  ((UINT) 0x06U)
+#define TX_NO_EVENTS                    ((UINT) 0x07U)
+#define TX_OPTION_ERROR                 ((UINT) 0x08U)
+#define TX_QUEUE_ERROR                  ((UINT) 0x09U)
+#define TX_QUEUE_EMPTY                  ((UINT) 0x0AU)
+#define TX_QUEUE_FULL                   ((UINT) 0x0BU)
+#define TX_SEMAPHORE_ERROR              ((UINT) 0x0CU)
+#define TX_NO_INSTANCE                  ((UINT) 0x0DU)
+#define TX_THREAD_ERROR                 ((UINT) 0x0EU)
+#define TX_PRIORITY_ERROR               ((UINT) 0x0FU)
+#define TX_NO_MEMORY                    ((UINT) 0x10U)
+#define TX_START_ERROR                  ((UINT) 0x10U)
+#define TX_DELETE_ERROR                 ((UINT) 0x11U)
+#define TX_RESUME_ERROR                 ((UINT) 0x12U)
+#define TX_CALLER_ERROR                 ((UINT) 0x13U)
+#define TX_SUSPEND_ERROR                ((UINT) 0x14U)
+#define TX_TIMER_ERROR                  ((UINT) 0x15U)
+#define TX_TICK_ERROR                   ((UINT) 0x16U)
+#define TX_ACTIVATE_ERROR               ((UINT) 0x17U)
+#define TX_THRESH_ERROR                 ((UINT) 0x18U)
+#define TX_SUSPEND_LIFTED               ((UINT) 0x19U)
+#define TX_WAIT_ABORTED                 ((UINT) 0x1AU)
+#define TX_WAIT_ABORT_ERROR             ((UINT) 0x1BU)
+#define TX_MUTEX_ERROR                  ((UINT) 0x1CU)
+#define TX_NOT_AVAILABLE                ((UINT) 0x1DU)
+#define TX_NOT_OWNED                    ((UINT) 0x1EU)
+#define TX_INHERIT_ERROR                ((UINT) 0x1FU)
+#define TX_NOT_DONE                     ((UINT) 0x20U)
+
+#define TX_TIMER_ID                     ((ULONG) 0x4154494DUL)
+#define TX_THREAD_ID                    ((ULONG) 0x54485244UL)
+#define TX_SEMAPHORE_ID                 ((ULONG) 0x53454D41UL)
+#define TX_MUTEX_ID                     ((ULONG) 0x4D555445UL)
+#define TX_EVENT_FLAGS_ID               ((ULONG) 0x44564E54UL)
+#define TX_QUEUE_ID                     ((ULONG) 0x51554555UL)
+#define TX_BYTE_POOL_ID                 ((ULONG) 0x42595445UL)
+#define TX_BLOCK_POOL_ID                ((ULONG) 0x424C4F43UL)
+
+#define TX_LOOP_FOREVER                 ((UINT) 1U)
+#define TX_EVENT_FLAGS_GROUP_NOT_USED(a) ((void)(a))
+#define TX_QUEUE_NOT_USED(a)            ((void)(a))
+#define TX_SEMAPHORE_NOT_USED(a)        ((void)(a))
+#define TX_THREAD_NOT_USED(a)           ((void)(a))
+
+struct TX_MUTEX_STRUCT;
+struct TX_THREAD_STRUCT;
+
+typedef struct TX_TIMER_INTERNAL_STRUCT {
+    ULONG                            tx_timer_internal_remaining_ticks;
+    ULONG                            tx_timer_internal_re_initialize_ticks;
+    VOID                             (*tx_timer_internal_timeout_function)(ULONG id);
+    ULONG                            tx_timer_internal_timeout_param;
+    struct TX_TIMER_INTERNAL_STRUCT  *tx_timer_internal_active_next;
+    struct TX_TIMER_INTERNAL_STRUCT  *tx_timer_internal_active_previous;
+} TX_TIMER_INTERNAL;
+
+typedef struct TX_TIMER_STRUCT {
+    ULONG                            tx_timer_id;
+    CHAR                             *tx_timer_name;
+    TX_TIMER_INTERNAL                tx_timer_internal;
+    struct TX_TIMER_STRUCT           *tx_timer_created_next;
+    struct TX_TIMER_STRUCT           *tx_timer_created_previous;
+    ULONG                            ra8_slot;
+    ULONG                            ra8_magic;
+} TX_TIMER;
+
+typedef struct TX_THREAD_STRUCT {
+    ULONG                            tx_thread_id;
+    ULONG                            tx_thread_run_count;
+    VOID                             *tx_thread_stack_ptr;
+    VOID                             *tx_thread_stack_start;
+    VOID                             *tx_thread_stack_end;
+    ULONG                            tx_thread_stack_size;
+    ULONG                            tx_thread_time_slice;
+    ULONG                            tx_thread_new_time_slice;
+    struct TX_THREAD_STRUCT          *tx_thread_ready_next;
+    struct TX_THREAD_STRUCT          *tx_thread_ready_previous;
+    CHAR                             *tx_thread_name;
+    UINT                             tx_thread_priority;
+    UINT                             tx_thread_state;
+    UINT                             tx_thread_delayed_suspend;
+    UINT                             tx_thread_suspending;
+    UINT                             tx_thread_preempt_threshold;
+    VOID                             (*tx_thread_entry)(ULONG id);
+    ULONG                            tx_thread_entry_parameter;
+    TX_TIMER_INTERNAL                tx_thread_timer;
+    VOID                             (*tx_thread_suspend_cleanup)(struct TX_THREAD_STRUCT *thread_ptr, ULONG suspension_sequence);
+    VOID                             *tx_thread_suspend_control_block;
+    struct TX_THREAD_STRUCT          *tx_thread_suspended_next;
+    struct TX_THREAD_STRUCT          *tx_thread_suspended_previous;
+    ULONG                            tx_thread_suspend_info;
+    VOID                             *tx_thread_additional_suspend_info;
+    UINT                             tx_thread_suspend_option;
+    UINT                             tx_thread_suspend_status;
+    struct TX_THREAD_STRUCT          *tx_thread_created_next;
+    struct TX_THREAD_STRUCT          *tx_thread_created_previous;
+    VOID                             *tx_thread_filex_ptr;
+    UINT                             tx_thread_user_priority;
+    UINT                             tx_thread_user_preempt_threshold;
+    UINT                             tx_thread_inherit_priority;
+    UINT                             tx_thread_owned_mutex_count;
+    struct TX_MUTEX_STRUCT           *tx_thread_owned_mutex_list;
+    ULONG                            ra8_tid;
+    ULONG                            ra8_magic;
+    ULONG                            ra8_suspend_seq;
+    ULONG                            ra8_reserved;
+} TX_THREAD;
+
+typedef struct TX_SEMAPHORE_STRUCT {
+    ULONG                            tx_semaphore_id;
+    CHAR                             *tx_semaphore_name;
+    ULONG                            tx_semaphore_count;
+    struct TX_THREAD_STRUCT          *tx_semaphore_suspension_list;
+    UINT                             tx_semaphore_suspended_count;
+    ULONG                            ra8_slot;
+    ULONG                            ra8_magic;
+} TX_SEMAPHORE;
+
+typedef struct TX_MUTEX_STRUCT {
+    ULONG                            tx_mutex_id;
+    CHAR                             *tx_mutex_name;
+    UINT                             tx_mutex_ownership_count;
+    TX_THREAD                        *tx_mutex_owner;
+    UINT                             tx_mutex_inherit;
+    UINT                             tx_mutex_original_priority;
+    struct TX_THREAD_STRUCT          *tx_mutex_suspension_list;
+    UINT                             tx_mutex_suspended_count;
+    struct TX_MUTEX_STRUCT           *tx_mutex_created_next;
+    struct TX_MUTEX_STRUCT           *tx_mutex_created_previous;
+    struct TX_MUTEX_STRUCT           *tx_mutex_owned_next;
+    struct TX_MUTEX_STRUCT           *tx_mutex_owned_previous;
+    ULONG                            ra8_slot;
+} TX_MUTEX;
+
+typedef struct TX_EVENT_FLAGS_GROUP_STRUCT {
+    ULONG                            tx_event_flags_group_id;
+    CHAR                             *tx_event_flags_group_name;
+    ULONG                            tx_event_flags_group_current;
+    UINT                             tx_event_flags_group_reset_search;
+    struct TX_THREAD_STRUCT          *tx_event_flags_group_suspension_list;
+    UINT                             tx_event_flags_group_suspended_count;
+    struct TX_EVENT_FLAGS_GROUP_STRUCT *tx_event_flags_group_created_next;
+    struct TX_EVENT_FLAGS_GROUP_STRUCT *tx_event_flags_group_created_previous;
+    ULONG                            ra8_slot;
+} TX_EVENT_FLAGS_GROUP;
+
+typedef struct TX_QUEUE_STRUCT {
+    ULONG                            tx_queue_id;
+    CHAR                             *tx_queue_name;
+    UINT                             tx_queue_message_size;
+    UINT                             tx_queue_capacity;
+    UINT                             tx_queue_enqueued;
+    UINT                             tx_queue_available_storage;
+    ULONG                            *tx_queue_start;
+    ULONG                            *tx_queue_end;
+    ULONG                            *tx_queue_read;
+    ULONG                            *tx_queue_write;
+    struct TX_THREAD_STRUCT          *tx_queue_suspension_list;
+    UINT                             tx_queue_suspended_count;
+    ULONG                            ra8_slot;
+    ULONG                            ra8_magic;
+} TX_QUEUE;
+
+typedef struct TX_BYTE_POOL_STRUCT {
+    ULONG                            tx_byte_pool_id;
+    CHAR                             *tx_byte_pool_name;
+    ULONG                            tx_byte_pool_available;
+    UINT                             tx_byte_pool_fragments;
+    UCHAR                            *tx_byte_pool_list;
+    UCHAR                            *tx_byte_pool_search;
+    UCHAR                            *tx_byte_pool_start;
+    ULONG                            tx_byte_pool_size;
+    struct TX_THREAD_STRUCT          *tx_byte_pool_owner;
+    struct TX_THREAD_STRUCT          *tx_byte_pool_suspension_list;
+    UINT                             tx_byte_pool_suspended_count;
+    struct TX_BYTE_POOL_STRUCT       *tx_byte_pool_created_next;
+    ULONG                            ra8_magic;
+} TX_BYTE_POOL;
+
+typedef struct TX_BLOCK_POOL_STRUCT {
+    ULONG                            tx_block_pool_id;
+    CHAR                             *tx_block_pool_name;
+    UINT                             tx_block_pool_available;
+    UINT                             tx_block_pool_total;
+    UCHAR                            *tx_block_pool_available_list;
+    UCHAR                            *tx_block_pool_start;
+    ULONG                            tx_block_pool_size;
+    UINT                             tx_block_pool_block_size;
+    struct TX_THREAD_STRUCT          *tx_block_pool_suspension_list;
+    UINT                             tx_block_pool_suspended_count;
+    struct TX_BLOCK_POOL_STRUCT      *tx_block_pool_created_next;
+    ULONG                            ra8_magic;
+} TX_BLOCK_POOL;
+
+#if defined(__SIZEOF_POINTER__) && (__SIZEOF_POINTER__ == 4)
+_Static_assert(sizeof(TX_THREAD) == 176, "TX_THREAD ABI size");
+_Static_assert(sizeof(TX_MUTEX) == 52, "TX_MUTEX ABI size");
+_Static_assert(sizeof(TX_SEMAPHORE) == 28, "TX_SEMAPHORE ABI size");
+_Static_assert(sizeof(TX_EVENT_FLAGS_GROUP) == 36, "TX_EVENT_FLAGS_GROUP ABI size");
+_Static_assert(sizeof(TX_QUEUE) == 56, "TX_QUEUE ABI size");
+_Static_assert(sizeof(TX_TIMER) == 48, "TX_TIMER ABI size");
+_Static_assert(sizeof(TX_BYTE_POOL) == 52, "TX_BYTE_POOL ABI size");
+_Static_assert(sizeof(TX_BLOCK_POOL) == 48, "TX_BLOCK_POOL ABI size");
+#endif
+
+VOID tx_application_define(VOID *first_unused_memory);
+VOID _tx_initialize_kernel_enter(VOID);
+UINT _tx_thread_interrupt_control(UINT new_posture);
+VOID _tx_timer_interrupt(VOID);
+ULONG _tx_time_get(VOID);
+VOID _tx_time_set(ULONG new_time);
+
+UINT _tx_thread_create(TX_THREAD *thread_ptr, CHAR *name_ptr, VOID (*entry_function)(ULONG), ULONG entry_input,
+                       VOID *stack_start, ULONG stack_size, UINT priority, UINT preempt_threshold,
+                       ULONG time_slice, UINT auto_start);
+UINT _txe_thread_create(TX_THREAD *thread_ptr, CHAR *name_ptr, VOID (*entry_function)(ULONG), ULONG entry_input,
+                        VOID *stack_start, ULONG stack_size, UINT priority, UINT preempt_threshold,
+                        ULONG time_slice, UINT auto_start, UINT thread_control_block_size);
+UINT _tx_thread_delete(TX_THREAD *thread_ptr);
+UINT _txe_thread_delete(TX_THREAD *thread_ptr);
+TX_THREAD *_tx_thread_identify(VOID);
+UINT _tx_thread_info_get(TX_THREAD *thread_ptr, CHAR **name, UINT *state, ULONG *run_count,
+                         UINT *priority, UINT *preemption_threshold, ULONG *time_slice,
+                         TX_THREAD **next_thread, TX_THREAD **next_suspended_thread);
+UINT _txe_thread_info_get(TX_THREAD *thread_ptr, CHAR **name, UINT *state, ULONG *run_count,
+                          UINT *priority, UINT *preemption_threshold, ULONG *time_slice,
+                          TX_THREAD **next_thread, TX_THREAD **next_suspended_thread);
+UINT _tx_thread_priority_change(TX_THREAD *thread_ptr, UINT new_priority, UINT *old_priority);
+UINT _txe_thread_priority_change(TX_THREAD *thread_ptr, UINT new_priority, UINT *old_priority);
+UINT _tx_thread_preemption_change(TX_THREAD *thread_ptr, UINT new_threshold, UINT *old_threshold);
+UINT _txe_thread_preemption_change(TX_THREAD *thread_ptr, UINT new_threshold, UINT *old_threshold);
+VOID _tx_thread_relinquish(VOID);
+UINT _tx_thread_reset(TX_THREAD *thread_ptr);
+UINT _txe_thread_reset(TX_THREAD *thread_ptr);
+UINT _tx_thread_resume(TX_THREAD *thread_ptr);
+UINT _txe_thread_resume(TX_THREAD *thread_ptr);
+UINT _tx_thread_sleep(ULONG timer_ticks);
+UINT _tx_thread_suspend(TX_THREAD *thread_ptr);
+UINT _txe_thread_suspend(TX_THREAD *thread_ptr);
+UINT _tx_thread_terminate(TX_THREAD *thread_ptr);
+UINT _txe_thread_terminate(TX_THREAD *thread_ptr);
+UINT _tx_thread_time_slice_change(TX_THREAD *thread_ptr, ULONG new_time_slice, ULONG *old_time_slice);
+UINT _tx_thread_wait_abort(TX_THREAD *thread_ptr);
+UINT _txe_thread_wait_abort(TX_THREAD *thread_ptr);
+
+UINT _tx_mutex_create(TX_MUTEX *mutex_ptr, CHAR *name_ptr, UINT inherit);
+UINT _txe_mutex_create(TX_MUTEX *mutex_ptr, CHAR *name_ptr, UINT inherit, UINT mutex_control_block_size);
+UINT _tx_mutex_delete(TX_MUTEX *mutex_ptr);
+UINT _txe_mutex_delete(TX_MUTEX *mutex_ptr);
+UINT _tx_mutex_get(TX_MUTEX *mutex_ptr, ULONG wait_option);
+UINT _txe_mutex_get(TX_MUTEX *mutex_ptr, ULONG wait_option);
+UINT _tx_mutex_put(TX_MUTEX *mutex_ptr);
+UINT _txe_mutex_put(TX_MUTEX *mutex_ptr);
+UINT _tx_mutex_info_get(TX_MUTEX *mutex_ptr, CHAR **name, ULONG *count, TX_THREAD **owner,
+                        TX_THREAD **first_suspended, ULONG *suspended_count, TX_MUTEX **next_mutex);
+UINT _tx_mutex_prioritize(TX_MUTEX *mutex_ptr);
+
+UINT _tx_semaphore_create(TX_SEMAPHORE *semaphore_ptr, CHAR *name_ptr, ULONG initial_count);
+UINT _txe_semaphore_create(TX_SEMAPHORE *semaphore_ptr, CHAR *name_ptr, ULONG initial_count, UINT semaphore_control_block_size);
+UINT _tx_semaphore_delete(TX_SEMAPHORE *semaphore_ptr);
+UINT _txe_semaphore_delete(TX_SEMAPHORE *semaphore_ptr);
+UINT _tx_semaphore_get(TX_SEMAPHORE *semaphore_ptr, ULONG wait_option);
+UINT _txe_semaphore_get(TX_SEMAPHORE *semaphore_ptr, ULONG wait_option);
+UINT _tx_semaphore_put(TX_SEMAPHORE *semaphore_ptr);
+UINT _txe_semaphore_put(TX_SEMAPHORE *semaphore_ptr);
+UINT _tx_semaphore_ceiling_put(TX_SEMAPHORE *semaphore_ptr, ULONG ceiling);
+UINT _tx_semaphore_info_get(TX_SEMAPHORE *semaphore_ptr, CHAR **name, ULONG *current_value,
+                            TX_THREAD **first_suspended, ULONG *suspended_count, TX_SEMAPHORE **next_semaphore);
+UINT _txe_semaphore_info_get(TX_SEMAPHORE *semaphore_ptr, CHAR **name, ULONG *current_value,
+                             TX_THREAD **first_suspended, ULONG *suspended_count, TX_SEMAPHORE **next_semaphore);
+UINT _tx_semaphore_prioritize(TX_SEMAPHORE *semaphore_ptr);
+
+UINT _tx_event_flags_create(TX_EVENT_FLAGS_GROUP *group_ptr, CHAR *name_ptr);
+UINT _txe_event_flags_create(TX_EVENT_FLAGS_GROUP *group_ptr, CHAR *name_ptr, UINT event_control_block_size);
+UINT _tx_event_flags_delete(TX_EVENT_FLAGS_GROUP *group_ptr);
+UINT _txe_event_flags_delete(TX_EVENT_FLAGS_GROUP *group_ptr);
+UINT _tx_event_flags_get(TX_EVENT_FLAGS_GROUP *group_ptr, ULONG requested_flags, UINT get_option,
+                         ULONG *actual_flags_ptr, ULONG wait_option);
+UINT _txe_event_flags_get(TX_EVENT_FLAGS_GROUP *group_ptr, ULONG requested_flags, UINT get_option,
+                          ULONG *actual_flags_ptr, ULONG wait_option);
+UINT _tx_event_flags_set(TX_EVENT_FLAGS_GROUP *group_ptr, ULONG flags_to_set, UINT set_option);
+UINT _txe_event_flags_set(TX_EVENT_FLAGS_GROUP *group_ptr, ULONG flags_to_set, UINT set_option);
+UINT _tx_event_flags_info_get(TX_EVENT_FLAGS_GROUP *group_ptr, CHAR **name, ULONG *current_flags,
+                              TX_THREAD **first_suspended, ULONG *suspended_count, TX_EVENT_FLAGS_GROUP **next_group);
+
+UINT _tx_queue_create(TX_QUEUE *queue_ptr, CHAR *name_ptr, UINT message_size, VOID *queue_start, ULONG queue_size);
+UINT _txe_queue_create(TX_QUEUE *queue_ptr, CHAR *name_ptr, UINT message_size, VOID *queue_start, ULONG queue_size, UINT queue_control_block_size);
+UINT _tx_queue_delete(TX_QUEUE *queue_ptr);
+UINT _txe_queue_delete(TX_QUEUE *queue_ptr);
+UINT _tx_queue_send(TX_QUEUE *queue_ptr, VOID *source_ptr, ULONG wait_option);
+UINT _txe_queue_send(TX_QUEUE *queue_ptr, VOID *source_ptr, ULONG wait_option);
+UINT _tx_queue_front_send(TX_QUEUE *queue_ptr, VOID *source_ptr, ULONG wait_option);
+UINT _txe_queue_front_send(TX_QUEUE *queue_ptr, VOID *source_ptr, ULONG wait_option);
+UINT _tx_queue_receive(TX_QUEUE *queue_ptr, VOID *destination_ptr, ULONG wait_option);
+UINT _txe_queue_receive(TX_QUEUE *queue_ptr, VOID *destination_ptr, ULONG wait_option);
+UINT _tx_queue_flush(TX_QUEUE *queue_ptr);
+UINT _txe_queue_flush(TX_QUEUE *queue_ptr);
+UINT _tx_queue_info_get(TX_QUEUE *queue_ptr, CHAR **name, ULONG *enqueued, ULONG *available_storage,
+                        TX_THREAD **first_suspended, ULONG *suspended_count, TX_QUEUE **next_queue);
+UINT _txe_queue_info_get(TX_QUEUE *queue_ptr, CHAR **name, ULONG *enqueued, ULONG *available_storage,
+                         TX_THREAD **first_suspended, ULONG *suspended_count, TX_QUEUE **next_queue);
+UINT _tx_queue_prioritize(TX_QUEUE *queue_ptr);
+
+UINT _tx_timer_create(TX_TIMER *timer_ptr, CHAR *name_ptr, VOID (*expiration_function)(ULONG), ULONG expiration_input,
+                      ULONG initial_ticks, ULONG reschedule_ticks, UINT auto_activate);
+UINT _txe_timer_create(TX_TIMER *timer_ptr, CHAR *name_ptr, VOID (*expiration_function)(ULONG), ULONG expiration_input,
+                       ULONG initial_ticks, ULONG reschedule_ticks, UINT auto_activate, UINT timer_control_block_size);
+UINT _tx_timer_delete(TX_TIMER *timer_ptr);
+UINT _txe_timer_delete(TX_TIMER *timer_ptr);
+UINT _tx_timer_activate(TX_TIMER *timer_ptr);
+UINT _txe_timer_activate(TX_TIMER *timer_ptr);
+UINT _tx_timer_deactivate(TX_TIMER *timer_ptr);
+UINT _txe_timer_deactivate(TX_TIMER *timer_ptr);
+UINT _tx_timer_change(TX_TIMER *timer_ptr, ULONG initial_ticks, ULONG reschedule_ticks);
+UINT _txe_timer_change(TX_TIMER *timer_ptr, ULONG initial_ticks, ULONG reschedule_ticks);
+UINT _tx_timer_info_get(TX_TIMER *timer_ptr, CHAR **name, UINT *active, ULONG *remaining_ticks,
+                        ULONG *reschedule_ticks, TX_TIMER **next_timer);
+UINT _txe_timer_info_get(TX_TIMER *timer_ptr, CHAR **name, UINT *active, ULONG *remaining_ticks,
+                         ULONG *reschedule_ticks, TX_TIMER **next_timer);
+
+UINT _tx_byte_pool_create(TX_BYTE_POOL *pool_ptr, CHAR *name_ptr, VOID *pool_start, ULONG pool_size);
+UINT _txe_byte_pool_create(TX_BYTE_POOL *pool_ptr, CHAR *name_ptr, VOID *pool_start, ULONG pool_size, UINT pool_control_block_size);
+UINT _tx_byte_pool_delete(TX_BYTE_POOL *pool_ptr);
+UINT _txe_byte_pool_delete(TX_BYTE_POOL *pool_ptr);
+UINT _tx_byte_allocate(TX_BYTE_POOL *pool_ptr, VOID **memory_ptr, ULONG memory_size, ULONG wait_option);
+UINT _txe_byte_allocate(TX_BYTE_POOL *pool_ptr, VOID **memory_ptr, ULONG memory_size, ULONG wait_option);
+UINT _tx_byte_release(VOID *memory_ptr);
+UINT _txe_byte_release(VOID *memory_ptr);
+UINT _tx_byte_pool_info_get(TX_BYTE_POOL *pool_ptr, CHAR **name, ULONG *available_bytes, ULONG *fragments,
+                            TX_THREAD **first_suspended, ULONG *suspended_count, TX_BYTE_POOL **next_pool);
+UINT _tx_byte_pool_prioritize(TX_BYTE_POOL *pool_ptr);
+
+UINT _tx_block_pool_create(TX_BLOCK_POOL *pool_ptr, CHAR *name_ptr, ULONG block_size, VOID *pool_start, ULONG pool_size);
+UINT _txe_block_pool_create(TX_BLOCK_POOL *pool_ptr, CHAR *name_ptr, ULONG block_size, VOID *pool_start, ULONG pool_size, UINT pool_control_block_size);
+UINT _tx_block_pool_delete(TX_BLOCK_POOL *pool_ptr);
+UINT _txe_block_pool_delete(TX_BLOCK_POOL *pool_ptr);
+UINT _tx_block_allocate(TX_BLOCK_POOL *pool_ptr, VOID **block_ptr, ULONG wait_option);
+UINT _txe_block_allocate(TX_BLOCK_POOL *pool_ptr, VOID **block_ptr, ULONG wait_option);
+UINT _tx_block_release(VOID *block_ptr);
+UINT _txe_block_release(VOID *block_ptr);
+UINT _tx_block_pool_info_get(TX_BLOCK_POOL *pool_ptr, CHAR **name, ULONG *available_blocks, ULONG *total_blocks,
+                             TX_THREAD **first_suspended, ULONG *suspended_count, TX_BLOCK_POOL **next_pool);
+
+#define tx_kernel_enter             _tx_initialize_kernel_enter
+#define tx_interrupt_control        _tx_thread_interrupt_control
+#define tx_time_get                 _tx_time_get
+#define tx_time_set                 _tx_time_set
+
+#define tx_thread_create            _tx_thread_create
+#define tx_thread_delete            _tx_thread_delete
+#define tx_thread_identify          _tx_thread_identify
+#define tx_thread_info_get          _tx_thread_info_get
+#define tx_thread_priority_change   _tx_thread_priority_change
+#define tx_thread_preemption_change _tx_thread_preemption_change
+#define tx_thread_relinquish        _tx_thread_relinquish
+#define tx_thread_reset             _tx_thread_reset
+#define tx_thread_resume            _tx_thread_resume
+#define tx_thread_sleep             _tx_thread_sleep
+#define tx_thread_suspend           _tx_thread_suspend
+#define tx_thread_terminate         _tx_thread_terminate
+#define tx_thread_time_slice_change _tx_thread_time_slice_change
+#define tx_thread_wait_abort        _tx_thread_wait_abort
+
+#define tx_mutex_create             _tx_mutex_create
+#define tx_mutex_delete             _tx_mutex_delete
+#define tx_mutex_get                _tx_mutex_get
+#define tx_mutex_put                _tx_mutex_put
+#define tx_mutex_info_get           _tx_mutex_info_get
+#define tx_mutex_prioritize         _tx_mutex_prioritize
+
+#define tx_semaphore_create         _tx_semaphore_create
+#define tx_semaphore_delete         _tx_semaphore_delete
+#define tx_semaphore_get            _tx_semaphore_get
+#define tx_semaphore_put            _tx_semaphore_put
+#define tx_semaphore_ceiling_put    _tx_semaphore_ceiling_put
+#define tx_semaphore_info_get       _tx_semaphore_info_get
+#define tx_semaphore_prioritize     _tx_semaphore_prioritize
+
+#define tx_event_flags_create       _tx_event_flags_create
+#define tx_event_flags_delete       _tx_event_flags_delete
+#define tx_event_flags_get          _tx_event_flags_get
+#define tx_event_flags_set          _tx_event_flags_set
+#define tx_event_flags_info_get     _tx_event_flags_info_get
+
+#define tx_queue_create             _tx_queue_create
+#define tx_queue_delete             _tx_queue_delete
+#define tx_queue_send               _tx_queue_send
+#define tx_queue_front_send         _tx_queue_front_send
+#define tx_queue_receive            _tx_queue_receive
+#define tx_queue_flush              _tx_queue_flush
+#define tx_queue_info_get           _tx_queue_info_get
+#define tx_queue_prioritize         _tx_queue_prioritize
+
+#define tx_timer_create             _tx_timer_create
+#define tx_timer_delete             _tx_timer_delete
+#define tx_timer_activate           _tx_timer_activate
+#define tx_timer_deactivate         _tx_timer_deactivate
+#define tx_timer_change             _tx_timer_change
+#define tx_timer_info_get           _tx_timer_info_get
+
+#define tx_byte_pool_create         _tx_byte_pool_create
+#define tx_byte_pool_delete         _tx_byte_pool_delete
+#define tx_byte_allocate            _tx_byte_allocate
+#define tx_byte_release             _tx_byte_release
+#define tx_byte_pool_info_get       _tx_byte_pool_info_get
+#define tx_byte_pool_prioritize     _tx_byte_pool_prioritize
+
+#define tx_block_pool_create        _tx_block_pool_create
+#define tx_block_pool_delete        _tx_block_pool_delete
+#define tx_block_allocate           _tx_block_allocate
+#define tx_block_release            _tx_block_release
+#define tx_block_pool_info_get      _tx_block_pool_info_get
+
+#ifdef __cplusplus
+}
+#endif
+#endif /* TX_API_H */

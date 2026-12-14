@@ -34,5 +34,5 @@ ra8_add_app(
   THREADX_HEAP SDRAM
   STACK_BYTES 2200
   DESCRIPTION "ThreadX + NetX Duo TCP echo demo for RA8D2"
-  USES threadx netxduo
+  USES rtos_tx_compat netxduo
 )

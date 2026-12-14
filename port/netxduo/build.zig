@@ -24,7 +24,6 @@ fn addCrossObject(
     optimize: std.lang.OptimizeMode,
     unit: ArmUnit,
     netxduo_root: []const u8,
-    threadx_root: []const u8,
     gcc_inc: ?[]const u8,
     libc_inc: ?[]const u8,
 ) void {
@@ -43,7 +42,11 @@ fn addCrossObject(
     translator.defineCMacro("TX_INCLUDE_USER_DEFINE_FILE", "1");
 
     translator.addIncludePath(b.path("inc"));
-    translator.addIncludePath(b.path("../threadx/inc"));
+    const rtos_wf = b.addWriteFiles();
+    for ([_][]const u8{ "tx_api.h", "tx_port.h", "tx_thread.h", "tx_timer.h", "tx_trace.h", "tx_user.h" }) |h| {
+        _ = rtos_wf.addCopyFile(b.path(b.fmt("../../libs/ra8_zig_rtos/inc/{s}.in", .{h})), h);
+    }
+    translator.addIncludePath(rtos_wf.getDirectory());
     translator.addIncludePath(b.path("../../libs/ra8_core/inc"));
     for (unit.extra_inc) |dir| translator.addIncludePath(b.path(dir));
     translator.addSystemIncludePath(.{ .cwd_relative = b.pathJoin(&.{ netxduo_root, "common/inc" }) });
@@ -51,8 +54,6 @@ fn addCrossObject(
     translator.addSystemIncludePath(.{ .cwd_relative = b.pathJoin(&.{ netxduo_root, "nx_secure/inc" }) });
     translator.addSystemIncludePath(.{ .cwd_relative = b.pathJoin(&.{ netxduo_root, "ports/cortex_m85/gnu/inc" }) });
     translator.addSystemIncludePath(.{ .cwd_relative = b.pathJoin(&.{ netxduo_root, "addons/dhcp" }) });
-    translator.addSystemIncludePath(.{ .cwd_relative = b.pathJoin(&.{ threadx_root, "common/inc" }) });
-    translator.addSystemIncludePath(.{ .cwd_relative = b.pathJoin(&.{ threadx_root, "ports/cortex_m85/gnu/inc" }) });
     if (gcc_inc) |dir| translator.addSystemIncludePath(.{ .cwd_relative = dir });
     if (libc_inc) |dir| translator.addSystemIncludePath(.{ .cwd_relative = dir });
 
@@ -110,11 +111,11 @@ pub fn build(b: *std.Build) void {
     });
     const optimize = b.standardOptimizeOption(.{});
     const netxduo_root = b.option([]const u8, "netxduo-root", "Path to vendored NetX Duo package");
-    const threadx_root = b.option([]const u8, "threadx-root", "Path to vendored ThreadX package");
+    _ = b.option([]const u8, "threadx-root", "Unused legacy option");
     const gcc_inc = b.option([]const u8, "gcc-inc", "Compiler builtin include dir for translate-c");
     const libc_inc = b.option([]const u8, "libc-inc", "Target newlib include dir for translate-c");
 
-    if (netxduo_root != null and threadx_root != null) {
+    if (netxduo_root != null and target.result.os.tag == .freestanding) {
         const units = [_]ArmUnit{
             .{
                 .name = "nx_ether_driver_ra8_eth",
@@ -164,7 +165,7 @@ pub fn build(b: *std.Build) void {
             },
         };
         for (units) |unit| {
-            addCrossObject(b, target, optimize, unit, netxduo_root.?, threadx_root.?, gcc_inc, libc_inc);
+            addCrossObject(b, target, optimize, unit, netxduo_root.?, gcc_inc, libc_inc);
         }
     }
 

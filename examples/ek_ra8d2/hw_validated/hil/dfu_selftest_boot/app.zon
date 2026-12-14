@@ -3,7 +3,7 @@
     .stack_bytes = 4000,
     .zig_main = "src/main.zig",
     .description = "USB self-loop A: HS host DFU-programs the inactive MRAM slot, verifies",
-    .uses = .{ "threadx", "usbx" },
+    .uses = .{ "rtos_tx_compat", "usbx" },
     .libs = .{
         "ra8_dfu_device",
         "ra8_dfu",

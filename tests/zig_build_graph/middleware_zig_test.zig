@@ -4,8 +4,6 @@
 const std = @import("std");
 const graph = @import("build_graph");
 const middleware = graph.middleware;
-const m85_modules = graph.m85_threadx_modules;
-const cpu1_modules = graph.cpu1_threadx_modules;
 
 test "a define with a value splits at the first equals sign" {
     const d = middleware.splitDefine("-DTX_TIMER_TICKS_PER_SECOND=1000").?;
@@ -39,14 +37,14 @@ test "a Zig source's object is named after its file, like the C ones" {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();
     const source: middleware.ZigSource = .{
-        .path = "port/threadx/src/cortex_m85_modules/external_memory_enable.zig",
+        .path = "libs/ra8_zig_rtos/src/tx_compat.zig",
         .cpu = &std.Target.arm.cpu.cortex_m85,
     };
     const name = try std.fmt.allocPrint(arena.allocator(), "{s}.o", .{std.fs.path.stem(source.path)});
-    try std.testing.expectEqualStrings("external_memory_enable.o", name);
+    try std.testing.expectEqualStrings("tx_compat.o", name);
 }
 
-test "only the M85 Module Manager carries a Zig source (RA8FW-527)" {
-    try std.testing.expectEqual(middleware.threadx.zig_sources.len + 1, m85_modules.threadx_m85_modules.zig_sources.len);
-    try std.testing.expectEqual(@as(usize, 0), cpu1_modules.threadx_m33_modules.zig_sources.len);
+test "rtos_tx_compat carries tx_compat.zig as a first-party Zig source" {
+    try std.testing.expectEqual(@as(usize, 1), middleware.rtos_tx_compat.zig_sources.len);
+    try std.testing.expectEqualStrings("libs/ra8_zig_rtos/src/tx_compat.zig", middleware.rtos_tx_compat.zig_sources[0].path);
 }

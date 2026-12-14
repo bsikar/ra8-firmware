@@ -31,7 +31,9 @@ pub fn zigMain(
     });
     // Generated Zig and library package modules sit outside the app's src/,
     // so they arrive by name.
+    var has_rtos = false;
     for (app.zig_main_imports) |import| {
+        if (std.mem.eql(u8, import.name, "ra8_zig_rtos")) has_rtos = true;
         const imp_mod = if (import.dep) |dep_name|
             b.dependency(dep_name, .{}).module(import.module.?)
         else
@@ -42,6 +44,14 @@ pub fn zigMain(
                 .unwind_tables = .none,
             });
         module.addImport(import.name, imp_mod);
+    }
+    if (!has_rtos) {
+        module.addImport("ra8_zig_rtos", b.createModule(.{
+            .root_source_file = b.path("libs/ra8_zig_rtos/src/root.zig"),
+            .target = target,
+            .optimize = optimize,
+            .unwind_tables = .none,
+        }));
     }
     if (std.mem.endsWith(u8, root, "font_fixture.zig")) {
         module.addAnonymousImport("ahem_ttf", .{ .root_source_file = b.path("tests/fixtures/ahem.ttf") });

@@ -92,11 +92,11 @@ test "a zero-cycle wait ends at its first comparison" {
 
 // ---- the subsystem callouts --------------------------------------------
 
-var threadx_ticks: u32 = 0;
+var rtos_ticks: u32 = 0;
 var usb_reenables: u32 = 0;
 
-fn countThreadx() callconv(.c) void {
-    threadx_ticks += 1;
+fn countRtosTick() callconv(.c) void {
+    rtos_ticks += 1;
 }
 
 fn countUsb() callconv(.c) void {
@@ -104,30 +104,30 @@ fn countUsb() callconv(.c) void {
 }
 
 fn resetCounts() void {
-    threadx_ticks = 0;
+    rtos_ticks = 0;
     usb_reenables = 0;
 }
 
 test "an unlinked kernel is not ticked" {
     resetCounts();
     hooks.dispatch(null, null, &countUsb);
-    try std.testing.expectEqual(@as(u32, 0), threadx_ticks);
+    try std.testing.expectEqual(@as(u32, 0), rtos_ticks);
     try std.testing.expectEqual(@as(u32, 1), usb_reenables);
 }
 
 test "a linked kernel that has not finished init is not ticked" {
     resetCounts();
     const not_ready: u32 = 0;
-    hooks.dispatch(&not_ready, &countThreadx, &countUsb);
-    try std.testing.expectEqual(@as(u32, 0), threadx_ticks);
+    hooks.dispatch(&not_ready, &countRtosTick, &countUsb);
+    try std.testing.expectEqual(@as(u32, 0), rtos_ticks);
     try std.testing.expectEqual(@as(u32, 1), usb_reenables);
 }
 
 test "a ready kernel takes the tick" {
     resetCounts();
     const ready: u32 = 1;
-    hooks.dispatch(&ready, &countThreadx, &countUsb);
-    try std.testing.expectEqual(@as(u32, 1), threadx_ticks);
+    hooks.dispatch(&ready, &countRtosTick, &countUsb);
+    try std.testing.expectEqual(@as(u32, 1), rtos_ticks);
     try std.testing.expectEqual(@as(u32, 1), usb_reenables);
 }
 
@@ -135,6 +135,6 @@ test "a ready flag with no kernel timer linked is skipped" {
     resetCounts();
     const ready: u32 = 1;
     hooks.dispatch(&ready, null, null);
-    try std.testing.expectEqual(@as(u32, 0), threadx_ticks);
+    try std.testing.expectEqual(@as(u32, 0), rtos_ticks);
     try std.testing.expectEqual(@as(u32, 0), usb_reenables);
 }

@@ -31,8 +31,6 @@ include("${_d}/cmake/ra8_add_app.cmake")
 
 ra8_add_app(
   NAME threadx_systick_retune
-  THREADX_HEAP SDRAM
   STACK_BYTES 2200
   DESCRIPTION "Eclipse ThreadX SysTick retune-to-live-CPUCLK0 demo"
-  USES threadx
 )

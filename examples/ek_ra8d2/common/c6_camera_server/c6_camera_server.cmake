@@ -28,7 +28,7 @@ function(c6_camera_server_add_app)
     NAME ${APP_NAME}
     STACK_BYTES 12288
     DESCRIPTION "${APP_DESCRIPTION}"
-    USES threadx netxduo esp_hosted
+    USES rtos_tx_compat netxduo esp_hosted
     LIBS ra8_board_ek_ra8d2
          ra8_c6link
          ra8_audio

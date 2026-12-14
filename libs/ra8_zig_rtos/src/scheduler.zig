@@ -74,6 +74,7 @@ pub fn Kernel(comptime cfg: KernelConfig) type {
 
         tcbs: [cfg.max_threads]TcbType = @splat(.{}),
         mutexes: [cfg.max_mutexes]MutexSlot = @splat(.{}),
+        idle_stack: [384]u8 align(8) = undefined,
 
         timer_wheel: TimerWheelType = TimerWheelType.init(),
 
@@ -94,20 +95,52 @@ pub fn Kernel(comptime cfg: KernelConfig) type {
         /// pend `PendSV` instead of calling `commitSwitch()` inline.
         pend_switch_hook: ?PendSwitchHook = null,
 
-        /// Initialize a fresh kernel with a built-in idle thread at `prio_idle`.
-        pub fn init() Self {
-            var self = Self{};
-            for (&self.tcbs, 0..) |*tcb, i| {
-                tcb.id = @intCast(i);
+        /// Initialize a `Kernel` in place without materializing a large `.rodata` template.
+        pub fn initInPlace(self: *Self) void {
+            const bytes = std.mem.asBytes(self);
+            @memset(bytes, 0);
+            self.current_tid = invalid_tid;
+            self.idle_tid = 0;
+            for (&self.ready_head, &self.ready_tail) |*h, *t| {
+                h.* = invalid_tid;
+                t.* = invalid_tid;
             }
-            // Reserve slot 0 as the built-in idle thread at lowest priority (31).
+            for (&self.sleep_buckets) |*b| b.* = invalid_tid;
+            for (&self.tcbs, 0..) |*tcb, i| {
+                tcb.* = .{ .id = @intCast(i) };
+            }
+            for (&self.mutexes) |*m| m.* = .{};
+            self.timer_wheel = TimerWheelType.init();
+            self.initIdleTcb();
+            self.enqueueReadyTail(0);
+        }
+
+        fn idleThreadEntry(_: usize) void {
+            while (true) {
+                if (comptime cfg_mod.is_armv8m_target) {
+                    asm volatile ("wfi");
+                }
+            }
+        }
+
+        fn initIdleTcb(self: *Self) void {
             const idle = &self.tcbs[0];
             idle.state = .ready;
             idle.base_priority = cfg_mod.prio_idle;
             idle.effective_priority = cfg_mod.prio_idle;
+            idle.entry = &idleThreadEntry;
+            idle.stack_base = @intFromPtr(&self.idle_stack);
+            idle.stack_size = self.idle_stack.len;
+            if (tcb_mod.initStackFrame(&self.idle_stack, @intFromPtr(&idleThreadEntry), 0, @intFromPtr(&idleThreadEntry), false)) |st| {
+                idle.arch = .{ .sp = st.sp, .stack_limit = st.stack_limit };
+            } else |_| {}
             idle.setName("idle");
-            self.idle_tid = 0;
-            self.enqueueReadyTail(0);
+        }
+
+        /// Initialize a fresh kernel with a built-in idle thread at `prio_idle`.
+        pub fn init() Self {
+            var self: Self = undefined;
+            self.initInPlace();
             return self;
         }
 
@@ -140,14 +173,15 @@ pub fn Kernel(comptime cfg: KernelConfig) type {
             var stack_size: u32 = 0;
 
             if (desc.stack) |stack| {
-                const entry_addr: usize = if (desc.entry) |fn_ptr| @intFromPtr(fn_ptr) else 0;
+                const entry_addr: usize = if (desc.entry) |fn_ptr| @intFromPtr(fn_ptr) else desc.entry_addr;
                 const exit_addr: usize = @intFromPtr(&defaultExitTrampoline);
-                const initialized = try tcb_mod.initStackFrame(
+                const initialized = try tcb_mod.initStackFrameWithPic(
                     stack,
                     entry_addr,
                     desc.arg,
                     exit_addr,
                     desc.use_fp,
+                    desc.pic_base,
                 );
                 arch_ctx.sp = initialized.sp;
                 arch_ctx.stack_limit = initialized.stack_limit;
@@ -192,6 +226,16 @@ pub fn Kernel(comptime cfg: KernelConfig) type {
         /// Start scheduling and dispatch the highest-priority ready thread.
         pub fn start(self: *Self) RtosError!ThreadId {
             if (self.started) return RtosError.AlreadyStarted;
+            const idle = &self.tcbs[0];
+            if (idle.stack_base != @intFromPtr(&self.idle_stack) or idle.arch.sp == 0) {
+                // Rebind idle stack in case Kernel.init() returned Self by value.
+                idle.stack_base = @intFromPtr(&self.idle_stack);
+                idle.stack_size = self.idle_stack.len;
+                if (tcb_mod.initStackFrame(&self.idle_stack, @intFromPtr(&idleThreadEntry), 0, @intFromPtr(&idleThreadEntry), false)) |st| {
+                    idle.arch.sp = st.sp;
+                    idle.arch.stack_limit = st.stack_limit;
+                } else |_| {}
+            }
             self.started = true;
             _ = self.commitSwitch();
             return self.current_tid;
@@ -247,8 +291,20 @@ pub fn Kernel(comptime cfg: KernelConfig) type {
             }
         }
 
+        /// Return total SysTick ticks elapsed since kernel init.
+        pub fn tickCount(self: *const Self) u64 {
+            return self.ticks;
+        }
+
+        /// Return elapsed uptime in milliseconds (wrapping 32-bit, matching `fw_os`).
+        pub fn uptimeMs(self: *const Self) u32 {
+            return cfg_mod.ticksToMs(@truncate(self.ticks), cfg.tick_hz);
+        }
+
         /// Voluntarily yield the CPU to the next ready thread of equal or higher priority.
         pub fn yield(self: *Self) RtosError!void {
+            const irq = cfg_mod.enterCritical();
+            defer cfg_mod.exitCritical(irq);
             if (!self.started or self.current_tid == invalid_tid) return RtosError.NotStarted;
             self.rotate_current = true;
             self.switch_pending = true;
@@ -258,11 +314,13 @@ pub fn Kernel(comptime cfg: KernelConfig) type {
         /// Put the current thread to sleep for `ticks` ticks.
         /// `sleep(0)` is equivalent to `yield()`.
         pub fn sleep(self: *Self, sleep_ticks: u32) RtosError!void {
-            if (!self.started or self.current_tid == invalid_tid) return RtosError.NotStarted;
-            if (self.current_tid == self.idle_tid) return RtosError.InvalidState;
             if (sleep_ticks == 0) {
                 return self.yield();
             }
+            const irq = cfg_mod.enterCritical();
+            defer cfg_mod.exitCritical(irq);
+            if (!self.started or self.current_tid == invalid_tid) return RtosError.NotStarted;
+            if (self.current_tid == self.idle_tid) return RtosError.InvalidState;
             const tid = self.current_tid;
             self.tcbs[tid].state = .sleeping;
             self.tcbs[tid].wait_result = .none;
@@ -273,6 +331,8 @@ pub fn Kernel(comptime cfg: KernelConfig) type {
 
         /// Suspend a ready or running thread until `resumeThread` is called.
         pub fn suspendThread(self: *Self, tid: ThreadId) RtosError!void {
+            const irq = cfg_mod.enterCritical();
+            defer cfg_mod.exitCritical(irq);
             if (tid >= cfg.max_threads or tid == self.idle_tid) return RtosError.InvalidArg;
             const tcb = &self.tcbs[tid];
             switch (tcb.state) {
@@ -292,6 +352,8 @@ pub fn Kernel(comptime cfg: KernelConfig) type {
 
         /// Resume a suspended thread.
         pub fn resumeThread(self: *Self, tid: ThreadId) RtosError!void {
+            const irq = cfg_mod.enterCritical();
+            defer cfg_mod.exitCritical(irq);
             if (tid >= cfg.max_threads or tid == self.idle_tid) return RtosError.InvalidArg;
             const tcb = &self.tcbs[tid];
             if (tcb.state != .suspended) return RtosError.InvalidState;
@@ -304,6 +366,8 @@ pub fn Kernel(comptime cfg: KernelConfig) type {
 
         /// Terminate a thread (releases held mutexes and unlinks from queues).
         pub fn terminateThread(self: *Self, tid: ThreadId) RtosError!void {
+            const irq = cfg_mod.enterCritical();
+            defer cfg_mod.exitCritical(irq);
             if (tid >= cfg.max_threads or tid == self.idle_tid) return RtosError.InvalidArg;
             const tcb = &self.tcbs[tid];
             if (tcb.state == .unused or tcb.state == .terminated) return RtosError.InvalidState;
@@ -328,6 +392,8 @@ pub fn Kernel(comptime cfg: KernelConfig) type {
         /// Change a thread's base priority (effective priority stays at least as
         /// urgent as any inherited priority from held mutexes).
         pub fn setPriority(self: *Self, tid: ThreadId, new_base: Priority) RtosError!void {
+            const irq = cfg_mod.enterCritical();
+            defer cfg_mod.exitCritical(irq);
             if (tid >= cfg.max_threads or tid == self.idle_tid) return RtosError.InvalidArg;
             const tcb = &self.tcbs[tid];
             if (tcb.state == .unused or tcb.state == .terminated) return RtosError.InvalidState;
@@ -511,37 +577,81 @@ pub fn Kernel(comptime cfg: KernelConfig) type {
             return RtosError.OutOfSlots;
         }
 
-        pub fn lockMutex(self: *Self, mid: MutexId, timeout_ticks: u32) RtosError!void {
+        pub fn deinitMutex(self: *Self, mid: MutexId) RtosError!void {
+            const irq = cfg_mod.enterCritical();
+            defer cfg_mod.exitCritical(irq);
             if (mid >= cfg.max_mutexes or !self.mutexes[mid].allocated) {
                 return RtosError.InvalidArg;
             }
-            if (!self.started or self.current_tid == invalid_tid) return RtosError.NotStarted;
-            if (self.in_isr_depth > 0) return RtosError.InvalidState;
+            const slot = &self.mutexes[mid];
+            if (slot.owner != invalid_tid or slot.wait_head != invalid_tid) {
+                return RtosError.WouldBlock;
+            }
+            slot.* = .{};
+        }
+
+        pub fn lockMutex(self: *Self, mid: MutexId, timeout_ticks: u32) RtosError!void {
+            const irq = cfg_mod.enterCritical();
+            if (mid >= cfg.max_mutexes or !self.mutexes[mid].allocated) {
+                cfg_mod.exitCritical(irq);
+                return RtosError.InvalidArg;
+            }
+            if (!self.started or self.current_tid == invalid_tid) {
+                cfg_mod.exitCritical(irq);
+                return RtosError.NotStarted;
+            }
+            if (self.in_isr_depth > 0) {
+                cfg_mod.exitCritical(irq);
+                return RtosError.InvalidState;
+            }
 
             const tid = self.current_tid;
             const slot = &self.mutexes[mid];
 
             if (slot.owner == invalid_tid) {
-                try self.tcbs[tid].addHeldMutex(mid);
+                self.tcbs[tid].addHeldMutex(mid) catch |err| {
+                    cfg_mod.exitCritical(irq);
+                    return err;
+                };
                 slot.owner = tid;
                 slot.lock_count = 1;
+                cfg_mod.exitCritical(irq);
                 return;
             }
 
             if (slot.owner == tid) {
-                if (!slot.recursive) return RtosError.Deadlock;
+                if (!slot.recursive) {
+                    cfg_mod.exitCritical(irq);
+                    return RtosError.Deadlock;
+                }
                 slot.lock_count += 1;
+                cfg_mod.exitCritical(irq);
                 return;
             }
 
-            if (timeout_ticks == cfg_mod.no_wait) return RtosError.WouldBlock;
+            if (timeout_ticks == cfg_mod.no_wait) {
+                cfg_mod.exitCritical(irq);
+                return RtosError.WouldBlock;
+            }
 
             self.tcbs[tid].blocked_on_mutex = mid;
             self.inheritPriorityChain(mid, self.tcbs[tid].effective_priority);
-            try self.blockCurrentOn(.blocked_mutex, &slot.wait_head, timeout_ticks);
+            self.blockCurrentOn(.blocked_mutex, &slot.wait_head, timeout_ticks) catch |err| {
+                cfg_mod.exitCritical(irq);
+                return err;
+            };
+            cfg_mod.exitCritical(irq);
+
+            if (self.pend_switch_hook != null) {
+                const wr = self.tcbs[tid].wait_result;
+                if (wr == .timed_out) return RtosError.TimedOut;
+                if (wr == .aborted) return RtosError.WaitAborted;
+            }
         }
 
         pub fn unlockMutex(self: *Self, mid: MutexId) RtosError!void {
+            const irq = cfg_mod.enterCritical();
+            defer cfg_mod.exitCritical(irq);
             if (mid >= cfg.max_mutexes or !self.mutexes[mid].allocated) {
                 return RtosError.InvalidArg;
             }

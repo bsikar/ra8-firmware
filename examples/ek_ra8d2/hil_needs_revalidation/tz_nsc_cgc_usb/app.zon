@@ -56,7 +56,7 @@
             "pkg:usbx/common/usbx_device_classes/inc",
             "pkg:usbx/ports/cortex_m33/gnu/inc",
         },
-        .uses = "threadx_ns",
+        .uses = "rtos_tx_compat",
         .stack_bytes = 2200,
         .link_flags = .{"-nostartfiles"},
     },

@@ -408,11 +408,19 @@ fn zigAppObject(b: *std.Build, ctx: Context, rel_path: []const u8) std.Build.Laz
         .unwind_tables = .none,
     });
     app_zig_source.addAppSiblingImports(b, module, rel_path, target, ctx.zig_optimize);
+    module.addImport("ra8_zig_rtos", b.createModule(.{
+        .root_source_file = pkg_path.lazy(b, "libs/ra8_zig_rtos/src/root.zig"),
+        .target = target,
+        .optimize = ctx.zig_optimize,
+        .unwind_tables = .none,
+    }));
     const stem = std.fs.path.stem(std.fs.path.basename(rel_path));
     const object = b.addObject(.{
         .name = b.fmt("{s}_{s}", .{ ctx.image.name, stem }),
         .root_module = module,
     });
+    object.link_function_sections = true;
+    object.link_data_sections = true;
     return object.getEmittedBin();
 }
 

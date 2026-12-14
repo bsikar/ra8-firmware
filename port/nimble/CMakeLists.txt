@@ -15,7 +15,6 @@ target_include_directories(nimble_port_threadx INTERFACE ${CMAKE_CURRENT_SOURCE_
 find_program(RA8_NIMBLE_ZIG_EXECUTABLE zig)
 if(RA8_NIMBLE_ZIG_EXECUTABLE AND CMAKE_SYSTEM_NAME STREQUAL "Generic")
   get_filename_component(_ra8_nimble_repo_root "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE)
-  ra8_zig_package_dir(threadx _ra8_nimble_threadx_dir)
   ra8_zig_package_dir(nimble _ra8_nimble_vendor_dir)
 
   execute_process(
@@ -54,7 +53,7 @@ if(RA8_NIMBLE_ZIG_EXECUTABLE AND CMAKE_SYSTEM_NAME STREQUAL "Generic")
       "${CMAKE_CURRENT_SOURCE_DIR}/build.zig" --prefix "${_ra8_nimble_zig_prefix}" --cache-dir
       "${_ra8_nimble_zig_prefix}/.zig-cache" -Dtarget=thumb-freestanding-eabihf
       -Dcpu=cortex_m85+fp_armv8d16sp -Doptimize=${_ra8_nimble_zig_opt} -Dwith-port-archive=true
-      -Dnimble-root=${_ra8_nimble_vendor_dir} -Dthreadx-root=${_ra8_nimble_threadx_dir}
+      -Dnimble-root=${_ra8_nimble_vendor_dir}
       -Dra8-root=${_ra8_nimble_repo_root} -Dgcc-include=${_ra8_nimble_gcc_inc}
       -Dlibc-include=${_ra8_nimble_libc_inc}
     DEPENDS ${_ra8_nimble_zig_srcs}
@@ -73,13 +72,10 @@ if(RA8_NIMBLE_ZIG_EXECUTABLE AND CMAKE_SYSTEM_NAME STREQUAL "Generic")
     INTERFACE -Wl,--whole-archive
               $<TARGET_FILE:ra8_nimble_port_zig>
               -Wl,--no-whole-archive
-              $<TARGET_FILE:threadx>
               nimble
-              threadx
   )
   add_dependencies(nimble_port_threadx ra8_nimble_port_zig)
 else()
-  target_link_libraries(nimble_port_threadx INTERFACE nimble threadx)
 endif()
 
 set_property(GLOBAL PROPERTY RA8_NIMBLE_PORT_SOURCES "")

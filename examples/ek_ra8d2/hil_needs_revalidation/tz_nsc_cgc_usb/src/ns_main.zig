@@ -15,6 +15,7 @@ extern fn ra8_nsc_cgc_pll2_enable(mul_int: u8, mul_quarters: u8, p_div_code: u8)
 extern fn ra8_nsc_cgc_usbfs_clock_enable() callconv(.c) u16;
 extern fn ra8_nsc_cgc_get_clock_hz(id: u8, hz_out: *volatile u32) callconv(.c) u16;
 extern fn _tx_initialize_kernel_enter() callconv(.c) void;
+extern fn SVC_Handler() callconv(.c) void;
 extern fn PendSV_Handler() callconv(.c) void;
 extern fn _tx_timer_interrupt() callconv(.c) void;
 
@@ -122,7 +123,7 @@ export const g_ra8_ns_vector_table: [16]?*const anyopaque align(8) linksection("
     null,
     null,
     null,
-    @ptrCast(&ns_nmi_halt),
+    @ptrCast(&SVC_Handler),
     @ptrCast(&ns_nmi_halt),
     null,
     @ptrCast(&PendSV_Handler),

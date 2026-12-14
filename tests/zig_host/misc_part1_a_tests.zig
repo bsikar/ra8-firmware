@@ -120,17 +120,6 @@ const specs_a = [_]MiscSpec{
         .extra_include_dirs = &.{"../libs/if/inc"},
     },
     .{
-        .name = "test_fw_os_threadx",
-        .root_source = "misc/tests/fw_os_threadx_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stdint.h>
-        \\#include "fw_os_threadx.h"
-        \\#include "ra8_err.h"
-        \\
-        ,
-    },
-    .{
         .name = "test_lx_nor_driver_ra8_xspi",
         .root_source = "misc/tests/lx_nor_driver_ra8_xspi_test.zig",
         .needs_c = false,

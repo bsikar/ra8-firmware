@@ -23,15 +23,10 @@ const app_zig_source = @import("app_zig_source.zig");
 const cross_image_zig = @import("cross_image_zig.zig");
 const build_type = @import("build_type.zig");
 const cpu1_image = @import("cpu1_image.zig");
-const cpu1_threadx = @import("cpu1_threadx.zig");
-const cpu1_threadx_modules = @import("cpu1_threadx_modules.zig");
-const cpu1_txm_lib = @import("cpu1_txm_lib.zig");
 const cpu1_txm_hello = @import("cpu1_txm_hello.zig");
 const txm_ra8app = @import("txm_ra8app.zig");
 const txm_module_target = @import("txm_module_target.zig");
 const txm_module_check = @import("txm_module_check.zig");
-const m85_threadx_modules = @import("m85_threadx_modules.zig");
-const m85_txm_manager = @import("m85_txm_manager.zig");
 const core_archive = @import("core_archive.zig");
 const board_archive = @import("board_archive.zig");
 const interface_archive = @import("interface_archive.zig");
@@ -165,36 +160,6 @@ pub fn addCrossBuildWithOptionsAndToolchain(
     };
     const budget_checker = mramBudgetChecker(b);
     for (selected) |app| addCrossApp(b, arm_step, tools, budget_checker, app, globals);
-}
-
-/// The `threadx-m33` step: the CPU1 ThreadX kernel archive (RA8FW-396), built
-/// from the same middleware toolchain the M85 kernel gets, retargeted to CPU1.
-pub fn addThreadxM33(b: *std.Build, step: *std.Build.Step, globals: build_type.Globals) void {
-    const tools = findArmTools(b) orelse {
-        const notice = b.addSystemCommand(&.{ "echo", "threadx-m33: skipped -- no arm-none-eabi toolchain on PATH" });
-        step.dependOn(&notice.step);
-        return;
-    };
-    cpu1_threadx.add(b, step, cross_build.middlewareToolchain(tools, globals, arm_flags.globalDefines(globals.production_build)));
-}
-
-pub fn addThreadxM33Modules(b: *std.Build, step: *std.Build.Step, globals: build_type.Globals) void {
-    const tools = findArmTools(b) orelse {
-        const notice = b.addSystemCommand(&.{ "echo", "threadx-m33-modules: skipped -- no arm-none-eabi toolchain on PATH" });
-        step.dependOn(&notice.step);
-        return;
-    };
-    cpu1_threadx_modules.add(b, step, cross_build.middlewareToolchain(tools, globals, arm_flags.globalDefines(globals.production_build)));
-}
-
-/// The `txm-m33` step: the library a CPU1 module links (RA8FW-413).
-pub fn addTxmM33(b: *std.Build, step: *std.Build.Step, globals: build_type.Globals) void {
-    const tools = findArmTools(b) orelse {
-        const notice = b.addSystemCommand(&.{ "echo", "txm-m33: skipped -- no arm-none-eabi toolchain on PATH" });
-        step.dependOn(&notice.step);
-        return;
-    };
-    cpu1_txm_lib.add(b, step, cross_build.middlewareToolchain(tools, globals, arm_flags.globalDefines(globals.production_build)));
 }
 
 /// The packed module a CPU1 image names, else nothing (RA8FW-431, RA8FW-458).
@@ -357,16 +322,6 @@ pub fn addTxmModuleCheck(
     const tools: ArmTools = .{ .gcc = gnu.gcc, .objcopy = gnu.objcopy, .size = "", .ar = gnu.ar };
     const m85 = cross_build.middlewareToolchain(tools, globals, arm_flags.globalDefines(globals.production_build));
     txm_module_check.add(b, step, gnu, m85);
-}
-
-/// The `threadx-m85-modules` step: the M85 Module Manager archive (RA8FW-426).
-pub fn addThreadxM85Modules(b: *std.Build, step: *std.Build.Step, globals: build_type.Globals) void {
-    const tools = findArmTools(b) orelse {
-        const notice = b.addSystemCommand(&.{ "echo", "threadx-m85-modules: skipped -- no arm-none-eabi toolchain on PATH" });
-        step.dependOn(&notice.step);
-        return;
-    };
-    m85_threadx_modules.add(b, step, cross_build.middlewareToolchain(tools, globals, arm_flags.globalDefines(globals.production_build)));
 }
 
 fn addCrossApp(
@@ -650,11 +605,7 @@ pub fn addCrossAppWithExtra(
     // diagnostic about it.
     // An M85 Module Manager app links threadx_m85_modules where threadx
     // would go (RA8FW-796); every other app resolves unchanged.
-    const middlewares = m85_txm_manager.kernelFor(
-        b.allocator,
-        middleware.resolve(b.allocator, app.uses),
-        app.txm_module != null or app.txm_manager or app.ra8app_module != null or app.ra8app_modules.len != 0,
-    );
+    const middlewares = middleware.resolve(b.allocator, app.uses);
     // Most hand the app an archive. USBX hands it its objects, every one of
     // which joins the link (middleware.Middleware.link_objects).
     var middleware_archives: std.ArrayList(std.Build.LazyPath) = .empty;
@@ -813,11 +764,7 @@ pub fn addCrossAppWithExtra(
         .global_compile_flags = app_globals.c_flags,
         .global_link_flags = app_globals.link_flags,
         .zig_optimize = app_globals.configuration.zig_optimize,
-        .middleware_archives = cpu1_threadx.archives(
-            b,
-            image.uses,
-            cross_build.middlewareToolchain(tools, app_globals, global_defines),
-        ),
+        .middleware_archives = &.{},
         .extra_objects = txmModuleObjects(b, image.txm_module, tools, app_globals),
         .zig_archives = cpu1ZigArchives(b, image, app_globals),
         .zigcc = tools.zigcc,

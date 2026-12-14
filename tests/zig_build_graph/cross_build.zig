@@ -376,8 +376,6 @@ pub fn addSoupParityTests(
     });
     soup_parity_module.addImport("build_graph", build_graph_mod);
     const cmake_parity_files = [_]struct { name: []const u8, path: []const u8 }{
-        .{ .name = "cmake_threadx", .path = "cmake/threadx.cmake" },
-        .{ .name = "cmake_threadx_ns", .path = "cmake/threadx_ns.cmake" },
         .{ .name = "cmake_netxduo", .path = "cmake/netxduo.cmake" },
         .{ .name = "cmake_usbx", .path = "cmake/usbx.cmake" },
         .{ .name = "cmake_levelx", .path = "cmake/levelx.cmake" },

@@ -34,6 +34,6 @@ ra8_add_app(
   THREADX_HEAP SDRAM
   STACK_BYTES 4000
   DESCRIPTION "USB self-loop: HS host reads the microSD card exposed read-only as an FS device MSC"
-  USES threadx usbx
+  USES rtos_tx_compat usbx
   LIBS ra8_sdmmc_spi ra8_fs ra8_board_ek_ra8d2
 )

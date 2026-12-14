@@ -205,7 +205,6 @@ target_compile_definitions(
 # clean with no suppression. If a future vendor bump reintroduces one, fix it
 # in the port header; do not re-add a -Wno-.
 
-target_link_libraries(esp_hosted_objs PUBLIC threadx)
 
 add_library(esp_hosted INTERFACE)
 
@@ -216,7 +215,6 @@ target_include_directories(
 
 target_sources(esp_hosted INTERFACE $<TARGET_OBJECTS:esp_hosted_objs>)
 
-target_link_libraries(esp_hosted INTERFACE threadx)
 
 # Pull in the first-party port: the ten port headers, the ESP-IDF
 # compatibility headers, and the implementations behind the vtable.

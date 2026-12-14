@@ -41,6 +41,6 @@ ra8_add_app(
   THREADX_HEAP SDRAM
   STACK_BYTES 8192
   DESCRIPTION "Complete an esp-hosted RPC round-trip against the ESP32-C6 and check the answer"
-  USES threadx esp_hosted
+  USES rtos_tx_compat esp_hosted
   LIBS ra8_board_ek_ra8d2
 )

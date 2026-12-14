@@ -21,7 +21,7 @@ ra8_add_app(
   THREADX_HEAP SDRAM
   STACK_BYTES 8192
   DESCRIPTION "Exercise BLE HCI over ESP32-C6 SPI via ra8_ble and ble_hci_c6link"
-  USES threadx esp_hosted
+  USES rtos_tx_compat esp_hosted
   LIBS ra8_board_ek_ra8d2 ra8_c6link ra8_nimble_c6link
 )
 

@@ -36,16 +36,12 @@
 //!   test-c                Run the unmodified C suites against the Zig archives
 //!   test-zig              Run the Zig-native suites of the migrated libraries
 //!   test-soup             Compile vendored third-party C (xz-embedded) and run its C suite
-//!   netxduo-host          Compile vendored ThreadX Linux port and NetX Duo and run ra8_ipif
+//!   netxduo-host          Compile first-party POSIX ThreadX compat + NetX Duo and run ra8_ipif
 //!   arm                   Cross-build every app in tests/zig_build_graph/app_table.zig
-//!   threadx-m33           Build the ThreadX kernel for CPU1 (Cortex-M33) as libthreadx_m33.a
-//!   threadx-m33-modules   Build the ThreadX Module Manager for CPU1 as libthreadx_m33_modules.a
-//!   txm-m33               Build the ThreadX module library for CPU1 as libtxm_m33.a
 //!   txm-hello-m33         Build the hello-world ThreadX module for CPU1 as arm/txm_hello_m33.elf
 //!   txm-tour-m33          Build the syscall-tour module for CPU1 as arm/txm_tour_m33.elf
 //!   txm-translate-m33     Build the translation module shell for CPU1 as arm/txm_translate_m33.elf
 //!   txm-touch-led-m33     Build the touch-to-LED demo module for CPU1 as arm/txm_touch_led_m33.elf
-//!   threadx-m85-modules   Build the ThreadX Module Manager for the M85 as libthreadx_m85_modules.a
 //!   txm-module-check      Build the Zig-to-C module probes for both cores and check relocations
 //!   compile-db            Emit compile_commands.json covering the TUs this graph compiles
 //!   analysis              Prove every distinct command in the analysis database compiles a TU
@@ -64,16 +60,10 @@ pub const abi_contract = @import("tests/zig_build_graph/abi_contract.zig");
 pub const compile_db = @import("tests/zig_build_graph/compile_db.zig");
 pub const app_local = @import("tests/zig_build_graph/app_local.zig");
 pub const cpu1_image = @import("tests/zig_build_graph/cpu1_image.zig");
-pub const cpu1_threadx = @import("tests/zig_build_graph/cpu1_threadx.zig");
-pub const cpu1_threadx_modules = @import("tests/zig_build_graph/cpu1_threadx_modules.zig");
-pub const cpu1_txm_lib = @import("tests/zig_build_graph/cpu1_txm_lib.zig");
 pub const cpu1_txm_hello = @import("tests/zig_build_graph/cpu1_txm_hello.zig");
 pub const txm_module_object = @import("tests/zig_build_graph/txm_module_object.zig");
 pub const txm_module_target = @import("tests/zig_build_graph/txm_module_target.zig");
 pub const txm_module_check = @import("tests/zig_build_graph/txm_module_check.zig");
-pub const m85_threadx_modules = @import("tests/zig_build_graph/m85_threadx_modules.zig");
-pub const m85_txm_manager = @import("tests/zig_build_graph/m85_txm_manager.zig");
-pub const m85_shared_grant = @import("port/threadx/src/cortex_m85_modules/shared_grant.zig");
 pub const cross_sources = @import("tests/zig_build_graph/cross_sources.zig");
 pub const middleware = @import("tests/zig_build_graph/middleware.zig");
 pub const pkg_path = @import("tests/zig_build_graph/pkg_path.zig");
@@ -465,7 +455,7 @@ pub fn build(b: *std.Build) void {
     vendored_soup.addSuite(b, soup_step, target, optimize);
     test_step.dependOn(soup_step);
 
-    const netxduo_host_step = b.step("netxduo-host", "Compile the vendored ThreadX Linux port and NetX Duo and run the ra8_ipif host harness");
+    const netxduo_host_step = b.step("netxduo-host", "Compile first-party POSIX ThreadX compat and NetX Duo and run the ra8_ipif host harness");
     netxduo_host.add(b, netxduo_host_step, target, optimize);
     test_step.dependOn(netxduo_host_step);
 
@@ -479,15 +469,6 @@ pub fn build(b: *std.Build) void {
     const host_tests_step = b.step("host-tests", host_tests.step_description);
     host_tests.add(b, host_tests_step, shard_filter, changed_filter);
 
-    const threadx_m33_step = b.step("threadx-m33", cpu1_threadx.step_description);
-    cross_image.addThreadxM33(b, threadx_m33_step, arm);
-
-    const threadx_m33_modules_step = b.step("threadx-m33-modules", cpu1_threadx_modules.step_description);
-    cross_image.addThreadxM33Modules(b, threadx_m33_modules_step, arm);
-
-    const txm_m33_step = b.step("txm-m33", cpu1_txm_lib.step_description);
-    cross_image.addTxmM33(b, txm_m33_step, arm);
-
     const txm_hello_m33_step = b.step("txm-hello-m33", cpu1_txm_hello.step_description);
     cross_image.addTxmHelloM33(b, txm_hello_m33_step, test_step, arm);
     const txm_tour_m33_step = b.step("txm-tour-m33", "Build the syscall-tour module for CPU1 (Cortex-M33) as arm/txm_tour_m33.elf");
@@ -498,9 +479,6 @@ pub fn build(b: *std.Build) void {
 
     const txm_touch_led_m33_step = b.step("txm-touch-led-m33", "Build the touch-to-LED demo module for CPU1 (Cortex-M33) as arm/txm_touch_led_m33.elf");
     cross_image.addTxmTouchLedM33(b, txm_touch_led_m33_step, arm);
-
-    const threadx_m85_modules_step = b.step("threadx-m85-modules", m85_threadx_modules.step_description);
-    cross_image.addThreadxM85Modules(b, threadx_m85_modules_step, arm);
 
     // Not PATH: the cortex-m85 half needs Arm GNU 13.3, and an older
     // arm-none-eabi-gcc found first would reject the core.
@@ -827,6 +805,7 @@ fn compileDbEntries(b: *std.Build) []const compile_db.Entry {
         const ns_memory_map_defines = ns_linker_script.memoryMapDefines(b);
         for (cross_sources.allCrossApps(b)) |app| {
             if (app.local.standalone_board_zig) continue;
+            if (std.mem.startsWith(u8, app.dir, "examples/_unsupported/")) continue;
             const app_globals = build_type.globalsForTarget(b.allocator, arm, app.min_build_type, cross_image.base());
             const global_defines = arm_flags.globalDefines(app_globals.production_build);
             const middlewares = middleware.resolve(b.allocator, app.uses);
@@ -875,6 +854,7 @@ fn compileDbEntries(b: *std.Build) []const compile_db.Entry {
             app_sources.appendSlice(b.allocator, middleware.appSources(b.allocator, middlewares)) catch @panic("OOM");
             app_local.appendExtraSources(b.allocator, app.local, &app_sources);
             for (app_sources.items) |source| {
+                if (std.mem.endsWith(u8, source, ".zig")) continue;
                 const base_flags = if (cross_sources.isOffTargetSource(app, source)) off_target_flags.items else app_flags.items;
                 candidates.append(b.allocator, .{
                     .file = source,

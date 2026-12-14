@@ -41,6 +41,6 @@ ra8_add_app(
   THREADX_HEAP SDRAM
   STACK_BYTES 4096
   DESCRIPTION "Bring the esp-hosted RA8 port up against the ESP32-C6 over SPI"
-  USES threadx esp_hosted
+  USES rtos_tx_compat esp_hosted
   LIBS ra8_board_ek_ra8d2
 )

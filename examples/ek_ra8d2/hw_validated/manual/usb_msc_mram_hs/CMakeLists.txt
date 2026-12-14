@@ -34,5 +34,5 @@ ra8_add_app(
   THREADX_HEAP SDRAM
   STACK_BYTES 2200
   DESCRIPTION "USB-HS device MSC: onboard MRAM as a read-only drive"
-  USES threadx usbx
+  USES rtos_tx_compat usbx
 )

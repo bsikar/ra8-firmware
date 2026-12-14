@@ -35,7 +35,7 @@ ra8_add_app(
   THREADX_HEAP SDRAM
   STACK_BYTES 4096
   DESCRIPTION "TLS client over ra8_tls + ra8_net_pal (NetX Duo transport) for RA8D2"
-  USES threadx netxduo mbedtls
+  USES rtos_tx_compat netxduo mbedtls
   LIBS ra8_tls
 )
 target_compile_definitions(tls_client.elf PRIVATE MBEDTLS_PLATFORM_MEMORY)

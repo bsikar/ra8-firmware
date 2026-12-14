@@ -116,7 +116,11 @@ pub fn add(
                 const name = b.fmt("txm_probe_{s}_{s}{s}", .{ probe.name, core.suffix(), suffix });
                 const root = module_object.rootModule(b, core, probe.source);
                 const entry = module_object.object(b, ctx, name, root);
-                const elf = module_object.link(b, ctx, name, entry, probe.leave_out, null);
+                const elf = module_object.linkProbe(b, ctx, name, entry, probe.leave_out);
+                if (probe.clean) {
+                    const zmod = module_object.packZmod(b, elf, b.fmt("{s}.zmod", .{name}), null, false);
+                    step.dependOn(&b.addInstallFileWithDir(zmod, .{ .custom = "arm" }, b.fmt("{s}.zmod", .{name})).step);
+                }
                 const install = b.addInstallFileWithDir(
                     elf,
                     .{ .custom = "arm" },

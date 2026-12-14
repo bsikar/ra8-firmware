@@ -18,6 +18,7 @@
 //! data, so the module is built through C and its start-up rebases them
 //! (RA8FW-539).
 
+const rtos = @import("ra8_zig_rtos");
 const rpc = @import("ra8_rpc");
 const rpc_tx = @import("ra8_rpc_tx");
 const service = @import("service.zig");
@@ -26,30 +27,6 @@ const module = rpc_tx.module;
 const ModuleQueue = rpc_tx.TxQueue(module.api);
 const Client = rpc.Client(service.in_flight, service.max_body);
 const Stage = service.Stage;
-
-/// Set by the module's thread shell entry before this thread runs.
-extern var _txm_module_kernel_call_dispatcher: module.Dispatcher;
-extern fn _tx_thread_sleep(timer_ticks: u32) u32;
-extern fn _txm_module_object_allocate(object: *?*anyopaque, bytes: u32) u32;
-extern fn _txe_queue_create(
-    queue: *anyopaque,
-    name: [*:0]const u8,
-    message_words: u32,
-    storage: *anyopaque,
-    storage_bytes: u32,
-    control_block_bytes: u32,
-) u32;
-
-/// sizeof(TX_QUEUE) with the Module Manager configuration and the M33 or
-/// M85 flags (measured, 0x44); this keeps the module free of a C import.
-const queue_block_bytes = 68;
-const tx_success = 0;
-
-const Storage = [service.queue_depth * service.message_words]u32;
-
-/// Everything below must not move once bound, so it lives here.
-var up_storage: Storage = undefined;
-var down_storage: Storage = undefined;
 var up_ref: module.QueueRef = undefined;
 var down_ref: module.QueueRef = undefined;
 var up: ModuleQueue = undefined;
@@ -62,35 +39,26 @@ var rx: [Client.Env.max_frame]u8 = undefined;
 var tx: [Client.Env.max_frame]u8 = undefined;
 
 fn report(request: u32, param_1: u32, param_2: u32) void {
-    _ = _txm_module_kernel_call_dispatcher(service.Report.base + request, param_1, param_2, 0);
+    _ = rtos.zmod.client.appRequest(service.Report.base + request, param_1, param_2, 0);
 }
 
 fn fail(stage: u32, detail: u32) noreturn {
     report(service.Report.failed, stage, detail);
-    while (true) _ = _tx_thread_sleep(100);
+    while (true) rtos.zmod.client.sleep(100);
 }
 
 fn errorCode(err: anyerror) u32 {
     return @intFromError(err);
 }
 
-/// A ThreadX queue of this module's own, in its own memory.
-fn createQueue(name: [*:0]const u8, storage: *Storage) *anyopaque {
-    var object: ?*anyopaque = null;
-    const allocated = _txm_module_object_allocate(&object, queue_block_bytes);
-    if (allocated != tx_success) fail(Stage.allocate, allocated);
-    const words = service.message_words;
-    const bytes = @sizeOf(Storage);
-    const created = _txe_queue_create(object.?, name, words, storage, bytes, queue_block_bytes);
-    if (created != tx_success) fail(Stage.create, created);
-    return object.?;
+fn createQueue() *anyopaque {
+    return module.zmodCreateQueue(service.message_bytes) orelse fail(Stage.create, 1);
 }
 
-/// Create the queues, hand them over, and bind the client to them.
 fn connect() void {
-    const dispatcher = _txm_module_kernel_call_dispatcher;
-    up_ref = .{ .dispatcher = dispatcher, .queue = createQueue("rpc up", &up_storage) };
-    down_ref = .{ .dispatcher = dispatcher, .queue = createQueue("rpc down", &down_storage) };
+    const dispatcher = module.zmodDispatcher(service.message_bytes);
+    up_ref = .{ .dispatcher = dispatcher, .queue = createQueue() };
+    down_ref = .{ .dispatcher = dispatcher, .queue = createQueue() };
     report(service.Report.attach, @intFromPtr(up_ref.queue), @intFromPtr(down_ref.queue));
 
     up = ModuleQueue.init(up_ref.handle(), service.message_bytes) catch fail(Stage.bind, 0);
@@ -106,7 +74,7 @@ fn next() Client.Incoming {
     while (ticks < service.patience_ticks) : (ticks += 1) {
         const got = client.poll(&tx) catch |err| fail(Stage.poll, errorCode(err));
         if (got) |incoming| return incoming;
-        _ = _tx_thread_sleep(1);
+        rtos.zmod.client.sleep(1);
     }
     fail(Stage.timeout, 0);
 }
@@ -148,7 +116,7 @@ fn fault() void {
             fail(Stage.poll, errorCode(err));
         };
         if (got != null) fail(Stage.reply, shared.pass_calls);
-        _ = _tx_thread_sleep(1);
+        rtos.zmod.client.sleep(1);
     }
     fail(Stage.timeout, shared.pass_calls);
 }
@@ -162,8 +130,8 @@ export fn demo_module_start(id: u32) callconv(.c) noreturn {
         const sum = add(step);
         if (sum != service.sumFor(step)) fail(Stage.wrong, step);
         report(service.Report.value, sum, step);
-        _ = _tx_thread_sleep(1);
+        rtos.zmod.client.sleep(1);
     }
     fault();
-    while (true) _ = _tx_thread_sleep(100);
+    while (true) _ = rtos.zmod.client.sleep(100);
 }
