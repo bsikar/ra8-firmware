@@ -1,7 +1,7 @@
 #
 # ra8-firmware development container.
 #
-# Ships an Ubuntu 26.04 base with the ARM GNU Toolchain, cmake,
+# Ships an Ubuntu 26.04 base with the pinned Zig toolchain, gcc-14, cmake,
 # clang-format, and the J-Link toolchain
 # prerequisites. Everything needed to build, test, and flash the
 # firmware. SEGGER J-Link package is NOT baked in because it
@@ -18,12 +18,9 @@
 # it tracks the major-version package name (gcc-14) rather than an exact string,
 # and check_tool_versions.py reads that major from here.
 #
-# Cross-compiler: this image fetches Arm GNU Toolchain 15.2.rel1 to
-# /opt/arm-gnu-toolchain-15.2 by URL + sha256 (below) -- the SAME release + path
-# the self-hosted runner's `build-cross` job uses, so the gate suite and CI build
-# byte-reproducible codegen and cmake/toolchain-ra8d2.cmake's HINTS find it. It
-# bundles libstdc++ (the apt gcc-arm-none-eabi did not, so the C++ apps could not
-# build here) and its own newlib, so neither apt package is installed anymore.
+# Cross-compiler: ARM firmware cross-builds use the pinned Zig toolchain
+# (zig cc + ld.lld + elf_tool) installed below; no external Arm GNU Toolchain
+# tarball is installed.
 FROM ubuntu:26.04@sha256:d66b366dac61b575bee2aef07e9c26e8070096fbe84a3d4d3eb0da069b5d76db
 
 ARG DEBIAN_FRONTEND=noninteractive
@@ -43,15 +40,6 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 # dropping to the _apt user fails setgroups(65534). Configure apt to keep sandbox
 # execution under root.
 RUN echo 'APT::Sandbox::User "root";' > /etc/apt/apt.conf.d/01sandbox
-
-# Arm GNU Toolchain 15.2.rel1 -- pinned by URL + sha256 so the devcontainer's
-# cross-compiler is byte-identical to the runner's /opt/arm-gnu-toolchain-15.2.
-# Linux and Darwin publish different archives for each architecture;
-# bump the release and per-platform sha256 pins together.
-ARG ARM_GCC_RELEASE=15.2.rel1
-ARG ARM_GCC_SHA256_X86_64=597893282ac8c6ab1a4073977f2362990184599643b4c5ee34870a8215783a16
-ARG ARM_GCC_SHA256_AARCH64=d061559d814b205ed30c5b7c577c03317ec447ca51cd5a159d26b12a5bbeb20c
-ARG ARM_GCC_SHA256_DARWIN_ARM64=1938a84b7105c192e3fb4fa5e893ba25f425f7ddab40515ae608cd40f68669a8
 
 # THE INVARIANT: this list is a SUPERSET of every tool the gates declare
 # with require_cmd / require_python_mod. Nothing asserts it automatically any
@@ -103,28 +91,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # UTF-8 locale so oh-my-zsh / powerlevel10k render glyphs and box-drawing.
 ENV LANG=en_US.UTF-8 \
     LC_ALL=en_US.UTF-8
-
-# Arm GNU Toolchain 15.2.rel1 -> /opt/arm-gnu-toolchain-15.2 (the runner's path,
-# found by cmake/toolchain-ra8d2.cmake's HINTS). Multi-arch: this image is built
-# amd64 (x86 runner / the gate suite) or arm64 (Apple-Silicon the gate suite); pick + verify
-# the matching tarball by sha256 so a corrupted or swapped download fails loudly.
-RUN set -eux; \
-    case "$(uname -m)" in \
-      x86_64)  tarch=x86_64;  sha="${ARM_GCC_SHA256_X86_64}" ;; \
-      aarch64) tarch=aarch64; sha="${ARM_GCC_SHA256_AARCH64}" ;; \
-      *) echo "unsupported host arch $(uname -m) for arm-gnu-toolchain" >&2; exit 1 ;; \
-    esac; \
-    url="https://developer.arm.com/-/media/Files/downloads/gnu/${ARM_GCC_RELEASE}/binrel/arm-gnu-toolchain-${ARM_GCC_RELEASE}-${tarch}-arm-none-eabi.tar.xz"; \
-    cache_url="http://10.250.9.1:8080/arm-gnu-toolchain-${ARM_GCC_RELEASE}-${tarch}-arm-none-eabi.tar.xz"; \
-    curl -fsSL --connect-timeout 2 "$cache_url" -o /tmp/armgcc.tar.xz || \
-      curl -fsSL --retry 5 --retry-delay 2 "$url" -o /tmp/armgcc.tar.xz; \
-    echo "${sha}  /tmp/armgcc.tar.xz" | sha256sum -c -; \
-    mkdir -p /opt/arm-gnu-toolchain-15.2; \
-    tar xf /tmp/armgcc.tar.xz -C /opt/arm-gnu-toolchain-15.2 --strip-components=1; \
-    rm /tmp/armgcc.tar.xz; \
-    ln -s /opt/arm-gnu-toolchain-15.2 /opt/arm-gnu-toolchain-13.3; \
-    /opt/arm-gnu-toolchain-15.2/bin/arm-none-eabi-gcc -dumpfullversion
-ENV PATH="/opt/arm-gnu-toolchain-15.2/bin:${PATH}"
 
 # git-lfs -- the repo LFS-tracks apps/board/stand_alone/ereader/content/library/*.epub. the gate suite snapshots the
 # tree with `git archive HEAD`, which spawns the git-lfs filter for those
@@ -211,7 +177,7 @@ ENV PYTHONDONTWRITEBYTECODE="1" \
 # produced under a different path.
 #
 # Deliberately a late layer: appending it here leaves the expensive apt and
-# arm-gnu-toolchain layers above cached on rebuild.
+# apt layers above cached on rebuild.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ccache \
     && rm -rf /var/lib/apt/lists/* \
@@ -410,7 +376,7 @@ WORKDIR /workspace
 # with fallback glyphs.
 # ---------------------------------------------------------------------------
 # Pinned to immutable refs so a rebuild is reproducible and cannot drift when
-# these upstreams move (same discipline as the ARM_GCC_SHA256 / *_VERSION pins
+# these upstreams move (same discipline as the *_VERSION pins
 # above). oh-my-zsh publishes no release tags, so it is pinned by commit; the
 # rest use release tags. Bump deliberately, never implicitly. A plain
 # `git clone` at a pinned ref also avoids piping a live installer script into a

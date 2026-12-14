@@ -38,7 +38,7 @@ default:
     @echo "  just zig               Root Zig build graph (parity slice of CMake)"
     @echo ""
     @echo "REPOSITORY META COMMANDS:"
-    @echo "  just setup             Prepare venv/hooks and pinned compiler image"
+    @echo "  just setup             Prepare repository-local Python venv and git hooks"
     @echo "  just setup_python      Install only the uv-locked Python environment"
     @echo "  just build_all         Build absolutely everything in the repository"
     @echo "  just checks            Pre-commit verification: format, unit tests"

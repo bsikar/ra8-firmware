@@ -311,8 +311,31 @@ pub fn pack(
 }
 
 fn assemble(b: *std.Build, gcc: []const u8, flags: []const []const u8, source: []const u8, object: []const u8) std.Build.LazyPath {
-    const run = b.addSystemCommand(&.{gcc});
-    run.addArgs(flags);
+    const run = if (gcc.len > 0)
+        b.addSystemCommand(&.{gcc})
+    else blk: {
+        const r = b.addSystemCommand(&.{
+            b.graph.zig_exe,
+            "cc",
+            "--target=thumb-freestanding-eabihf",
+            zigcc_toolchain.cpuTargetArg(.cortex_m33),
+        });
+        break :blk r;
+    };
+    if (gcc.len > 0) {
+        run.addArgs(flags);
+    } else {
+        for (flags) |flag| {
+            if (std.mem.startsWith(u8, flag, "-mcpu=") or
+                std.mem.eql(u8, flag, "-mthumb") or
+                std.mem.eql(u8, flag, "-mfloat-abi=hard") or
+                std.mem.eql(u8, flag, "-mfpu=fpv5-sp-d16"))
+            {
+                continue;
+            }
+            run.addArg(flag);
+        }
+    }
     run.addArg("-c");
     run.addFileArg(pkg_path.lazy(b, source));
     run.addArg("-o");

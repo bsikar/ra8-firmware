@@ -195,7 +195,14 @@ pub fn build(b: *std.Build) void {
     const use_ccache = b.option(bool, "ccache", "Use ccache as compiler launcher for cross builds when available (default: true)") orelse true;
     const mcdc_build = b.option(bool, "mcdc", "MC/DC instrumentation active; disables ccache launcher per cmake/ccache.cmake") orelse false;
     const production_build = (b.option(bool, "production", "Alias for -Dproduction-build (-DRA8_PRODUCTION_BUILD)") orelse false) or (b.option(bool, "production-build", "Arm ship-only guards (-DRA8_PRODUCTION_BUILD) and require RelWithDebInfo or Release") orelse false);
-    const toolchain = b.option(cross_image.zigcc_toolchain.Toolchain, "toolchain", "ARM C/C++/linker toolchain: gcc (default) or zigcc") orelse .gcc;
+    const toolchain = b.option(
+        cross_image.zigcc_toolchain.Toolchain,
+        "toolchain",
+        "ARM C/C++/linker toolchain: gcc (when arm-none-eabi-gcc is on PATH) or zigcc",
+    ) orelse if (cross_build.findProgram(b, "arm-none-eabi-gcc") != null)
+        cross_image.zigcc_toolchain.Toolchain.gcc
+    else
+        cross_image.zigcc_toolchain.Toolchain.zigcc;
     const zigcc_opt = b.option(cross_image.zigcc_toolchain.OptOverride, "zigcc-opt", "Optimization override for zigcc toolchain: default (Release=-Os, Debug/RelWithDebInfo=-Oz), og, os, oz") orelse .default;
     if (build_type.validateProductionBuild(production_build, selected)) |reason| std.debug.panic("{s}", .{reason});
     arm = build_type.globalsWithProduction(b.allocator, selected, cross_image.base(), production_build);

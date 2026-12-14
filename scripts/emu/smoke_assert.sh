@@ -15,9 +15,22 @@
 # step failed and the firmware gave up. Resolve their address ranges from the
 # ELF (nm -S yields each symbol's size) so the check is accurate per app rather
 # than a hard-coded address window (which only happened to fit the single-file
-# display demos). Pure bash + arm-none-eabi-nm; no gawk-only strtonum.
+# display demos). Pure bash + nm (arm-none-eabi-nm / llvm-nm / nm); no gawk-only strtonum.
+_smoke_find_nm() {
+  local cand
+  for cand in "${RA8_NM:-}" arm-none-eabi-nm llvm-nm nm; do
+    [ -n "$cand" ] || continue
+    if command -v "$cand" >/dev/null 2>&1; then
+      command -v "$cand"
+      return 0
+    fi
+  done
+  return 1
+}
+
 pc_in_halt_loop() { # elf pcval -> 0 (true) if PC is inside a halt/fault symbol
-  local elf="$1" pcval="$2" addr size _type name lo hi
+  local elf="$1" pcval="$2" nm_bin addr size _type name lo hi
+  nm_bin="$(_smoke_find_nm)" || return 1
   while read -r addr size _type name; do
     [ -z "$name" ] && continue # 3-field (sizeless) line: skip
     case "$name" in
@@ -31,7 +44,7 @@ pc_in_halt_loop() { # elf pcval -> 0 (true) if PC is inside a halt/fault symbol
     if [ "$pcval" -ge "$lo" ] && [ "$pcval" -lt "$hi" ]; then
       return 0
     fi
-  done < <(arm-none-eabi-nm -nS "$elf" 2>/dev/null)
+  done < <("$nm_bin" -nS "$elf" 2>/dev/null)
   return 1
 }
 

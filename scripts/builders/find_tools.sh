@@ -6,16 +6,14 @@
 # scripts/builders/find_tools.sh -- locate tools the scripts/emu gates need
 # when they are not on the system PATH.
 #
-# The CI runner and the devcontainer provision every tool these gates call by
-# bare name on the system PATH: zig, cmake/just/ninja, and the pinned Arm GNU
-# 13.3 toolchain (docs/TOOLCHAIN.md). A developer box does not have to: the Arm
-# toolchain installs user-space (the tarball extracts under ~/opt as
-# arm-gnu-toolchain-<rel>-x86_64-arm-none-eabi), zig distributions unpack
-# wherever they were downloaded, and the cmake/just/ninja binaries land in
+# The CI runner and the devcontainer provision zig and cmake/just/ninja on the
+# system PATH (docs/TOOLCHAIN.md). On a developer box, zig distributions unpack
+# wherever they were downloaded, and cmake/just/ninja binaries land in
 # ~/.local/bin (the standard user-install prefix, which non-login shells do not
 # source from .profile). This fragment discovers those installs and exports
 # them into PATH, so a local run of smoke.sh / eil_all.sh / matrix.sh needs no
-# hand-built PATH -- and no sudo. Explicit overrides (RA8_ZIG,
+# hand-built PATH -- and no sudo. An optional legacy Arm GNU Toolchain under
+# /opt or ~/opt is also added to PATH if present. Explicit overrides (RA8_ZIG,
 # RA8_ARM_TOOLCHAIN_BIN) keep their documented precedence.
 #
 # SOURCED, NEVER EXECUTED. Each entry point sources this file and calls
@@ -142,6 +140,6 @@ ra8_find_tools_activate() { # -> 0, or non-zero naming the missing tool
     export CMAKE_GENERATOR=Ninja
   fi
   ra8_find_zig_activate || return 1
-  ra8_find_arm_toolchain_activate || return 1
+  ra8_find_arm_toolchain_activate >/dev/null 2>&1 || true
   return 0
 }

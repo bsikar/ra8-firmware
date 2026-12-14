@@ -370,7 +370,10 @@ def main() -> int:
     if args.elf is None:
         ap.error("the following arguments are required: elf")
 
-    nm = shutil.which(args.nm) or args.nm
+    nm = shutil.which(args.nm)
+    if nm is None and args.nm == "arm-none-eabi-nm":
+        nm = shutil.which("llvm-nm") or shutil.which("nm")
+    nm = nm or args.nm
     try:
         syms = read_symbols(args.elf, nm)
     except (OSError, subprocess.CalledProcessError) as exc:

@@ -106,13 +106,15 @@ class ParityConfig:
     ignored_symbol_prefixes: tuple[str, ...] = _DEFAULT_IGNORED_SYMBOL_PREFIXES
 
 
-def _find_tool(name: str) -> str:
-    """Locate a required GNU binutils binary on PATH."""
-    found = shutil.which(name)
-    if not found:
-        msg = f"required toolchain binary not found on PATH: {name}"
-        raise RuntimeError(msg)
-    return found
+def _find_tool(*names: str) -> str:
+    """Locate the first available binutils binary on PATH."""
+    for name in names:
+        found = shutil.which(name)
+        if found:
+            return found
+    joined = ", ".join(names)
+    msg = f"required toolchain binary not found on PATH: {joined}"
+    raise RuntimeError(msg)
 
 
 def _run_tool(cmd: list[str]) -> str:
@@ -183,8 +185,8 @@ def load_snapshot(
     nm_bin: str | None = None,
 ) -> ElfSnapshot:
     """Inspect a linked ELF via `readelf` and `nm`."""
-    readelf = readelf_bin or _find_tool("arm-none-eabi-readelf")
-    nm = nm_bin or _find_tool("arm-none-eabi-nm")
+    readelf = readelf_bin or _find_tool("arm-none-eabi-readelf", "llvm-readelf", "readelf")
+    nm = nm_bin or _find_tool("arm-none-eabi-nm", "llvm-nm", "nm")
     sections = parse_readelf_sections(_run_tool([readelf, "-SW", str(elf_path)]))
     globals_map, addr_map = parse_nm_symbols(_run_tool([nm, "-n", "--defined-only", str(elf_path)]))
     vector_words: list[int] = []
@@ -491,8 +493,8 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 2
 
-    readelf_bin = _find_tool("arm-none-eabi-readelf")
-    nm_bin = _find_tool("arm-none-eabi-nm")
+    readelf_bin = _find_tool("arm-none-eabi-readelf", "llvm-readelf", "readelf")
+    nm_bin = _find_tool("arm-none-eabi-nm", "llvm-nm", "nm")
     failures = 0
     for name, cm_elf, zg_elf in pairs:
         errs = compare_snapshots(

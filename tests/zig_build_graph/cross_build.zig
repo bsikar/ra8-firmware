@@ -71,12 +71,13 @@ pub fn findToolsWithOptionsAndToolchain(
 ) ?Tools {
     if (toolchain == .gcc) return findToolsWithOptions(b, use_ccache, mcdc);
     // -Dtoolchain=zigcc compiles via `zig cc`/`c++`, archives via `zig ar`,
-    // links via `zig ld.lld`, and converts/reports via `elf_tool`; only
-    // `arm-none-eabi-gcc` is still queried (for `-print-sysroot` headers and
-    // TXM `-msingle-pic-base` objects).
-    const gcc = findProgram(b, "arm-none-eabi-gcc") orelse return null;
+    // links via `zig ld.lld`, and converts/reports via `elf_tool`. If
+    // `arm-none-eabi-gcc` happens to be present on PATH it is queried only
+    // for optional legacy sysroot/libm paths; freestanding builds require no
+    // Arm GNU Toolchain.
+    const gcc = findProgram(b, "arm-none-eabi-gcc");
     return .{
-        .gcc = gcc,
+        .gcc = gcc orelse "",
         .gxx = "",
         .objcopy = "",
         .size = "",
@@ -361,7 +362,6 @@ pub fn nsContext(
         .zigcc = tools.zigcc,
     };
 }
-
 
 /// Wire the SOUP & toolchain CMake-parity unit suite into `zig_test_step`
 /// without pushing root build.zig past the repository's 1000-line ceiling.
