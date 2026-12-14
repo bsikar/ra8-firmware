@@ -84,16 +84,6 @@ macro(_ra8_app_vendored_flags)
     )
   endif()
 
-  # The vendored libwebp decoder (SOUP): a 60+ TU codec (VP8/VP8L + the
-  # per-arch SIMD stubs) whose per-TU narrow -Wno tuning is not tractable, so
-  # it takes a blanket -w + -fno-strict-aliasing (it type-puns through byte
-  # buffers), matching tests/CMakeLists.txt. Its attacker-facing memory-safety
-  # net is the ASan/UBSan libFuzzer harness (fuzz_ra8_webp), not -Werror.
-  # -DRA8_WEBP_USE_ARENA activates the utils.c RA8 LOCAL PATCH that routes the
-  # allocator through the heap-free ra8_webp bump arena (see docs/SOUP/libwebp.md).
-  if(_ra8_webp_vendor)
-    ra8_webp_apply_soup_flags(${_ra8_webp_vendor})
-  endif()
 
   # The vendored xz-embedded decoder (SOUP): one measured -Wno plus
   # -fno-strict-aliasing, matching tests/cmake/core_hal.cmake. Its

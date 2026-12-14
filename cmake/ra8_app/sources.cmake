@@ -887,16 +887,11 @@ macro(_ra8_app_collect_sources)
   # transitively by jof, rabook_compile, or reflow (inline
   # small-image WebP), and only once so those paths never double-add the
   # libwebp sources.
-  set(_ra8_webp_vendor "")
   if(("webp" IN_LIST _RA8_APP_LIBS)
      OR ("jof" IN_LIST _RA8_APP_LIBS)
      OR ("rabook_compile" IN_LIST _RA8_APP_LIBS)
      OR ("reflow" IN_LIST _RA8_APP_LIBS)
   )
-    include(${RA8_REPO_ROOT}/cmake/ra8_webp_vendor.cmake)
-    ra8_webp_vendor_sources(_ra8_webp_vendor ${RA8_REPO_ROOT})
-    list(APPEND _ra8_lib_extra ${_ra8_webp_vendor})
-    list(APPEND _ra8_lib_inc ${RA8_REPO_ROOT}/apps/shared_libs/third_party/libwebp)
     # The facade is the Zig webp archive (RA8FW-1209); its imgdec adapter
     # binds the facade as an imgdec backend (RA8FW-308) and reads the
     # container's declared geometry through the shared probe, which sniffs

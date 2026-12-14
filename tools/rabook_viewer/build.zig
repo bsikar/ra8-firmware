@@ -60,7 +60,6 @@ fn linkZigLibs(
     const stb_tt_arena_lib = reflow_dep.artifact("stb_truetype_arena");
     const webp_dep = b.dependency("webp", .{ .target = target, .optimize = optimize });
     const webp_lib = webp_dep.artifact("webp");
-    const webp_vendor_lib = webp_dep.artifact("webp_vendor");
     const imgdec_lib = b.dependency("ra8_imgdec", .{ .target = target, .optimize = optimize }).artifact("ra8_imgdec");
     const gfx_lib = b.dependency("ra8_gfx", .{ .target = target, .optimize = optimize }).artifact("ra8_gfx");
     const mem_lib = b.dependency("ra8_mem", .{ .target = target, .optimize = optimize }).artifact("ra8_mem");
@@ -110,7 +109,6 @@ fn linkZigLibs(
     mod.linkLibrary(longstrip_lib);
     mod.linkLibrary(jof_lib);
     mod.linkLibrary(webp_lib);
-    mod.linkLibrary(webp_vendor_lib);
     mod.linkLibrary(stb_img_lib);
     mod.linkLibrary(stb_tt_arena_lib);
     mod.linkLibrary(imgdec_lib);

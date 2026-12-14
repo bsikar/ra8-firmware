@@ -11,7 +11,6 @@ const vendored_soup = @import("vendored_soup.zig");
 const stbtt_src = "apps/shared_libs/third_party/stb/stb_truetype_impl.c";
 const stbimg_src = "apps/shared_libs/third_party/stb/stb_image_impl.c";
 const miniz_src = "apps/shared_libs/third_party/miniz/miniz.c";
-const webp_prefix = "apps/shared_libs/third_party/libwebp/src/";
 const xz_prefix = "apps/shared_libs/third_party/xz_embedded/";
 
 pub const epub_archives = [_][]const u8{
@@ -49,7 +48,7 @@ fn appendUnique(allocator: std.mem.Allocator, list: *std.ArrayList([]const u8), 
     list.append(allocator, item) catch @panic("OOM");
 }
 
-pub fn usesWebpVendor(libs: []const []const u8) bool {
+pub fn usesWebp(libs: []const []const u8) bool {
     return hasLib(libs, "webp") or hasLib(libs, "jof") or
         hasLib(libs, "rabook_compile") or hasLib(libs, "reflow");
 }
@@ -78,11 +77,6 @@ pub fn extraSources(b: *std.Build, libs: []const []const u8) []const []const u8 
         appendUnique(b.allocator, &out, miniz_src);
     } else if (hasLib(libs, "miniz")) {
         appendUnique(b.allocator, &out, miniz_src);
-    }
-    if (usesWebpVendor(libs)) {
-        for (vendored_soup.webp_vendor_sources) |rel| {
-            appendUnique(b.allocator, &out, b.fmt("{s}{s}", .{ webp_prefix, rel }));
-        }
     }
     if (usesXzVendor(libs)) {
         for (vendored_soup.c_sources) |src| {
@@ -136,9 +130,8 @@ pub fn extraIncludeDirs(b: *std.Build, libs: []const []const u8) []const []const
             "apps/shared_libs/webp/inc",
         }) |dir| appendUnique(b.allocator, &out, dir);
     }
-    if (usesWebpVendor(libs)) {
+    if (usesWebp(libs)) {
         for ([_][]const u8{
-            "apps/shared_libs/third_party/libwebp",
             "libs/ra8_imgdec/inc",
             "libs/ra8_mem/inc",
         }) |dir| appendUnique(b.allocator, &out, dir);
@@ -172,7 +165,6 @@ pub fn compileOptionsFor(source: []const u8) []const []const u8 {
     if (std.mem.eql(u8, source, stbtt_src)) return &vendored_soup.stbtt_arm_flags;
     if (std.mem.eql(u8, source, stbimg_src)) return &vendored_soup.soup_c_arm_flags;
     if (std.mem.eql(u8, source, miniz_src)) return &vendored_soup.soup_c_arm_flags;
-    if (std.mem.startsWith(u8, source, webp_prefix)) return &vendored_soup.webp_arm_gnu_flags;
     if (std.mem.startsWith(u8, source, xz_prefix)) return &vendored_soup.xz_arm_flags;
     return &.{};
 }
@@ -278,7 +270,7 @@ pub fn appendLibraryArchives(
     if (hasLib(libraries, "jof") or hasLib(libraries, "rabook_compile")) {
         addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "compress", .artifact = "compress" });
     }
-    if (usesWebpVendor(libraries) or hasLib(libraries, "rabook_compile") or usesXzVendor(libraries)) {
+    if (usesWebp(libraries) or hasLib(libraries, "rabook_compile") or usesXzVendor(libraries)) {
         addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "ra8_imgdec", .artifact = "ra8_imgdec" });
         addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "ra8_mem", .artifact = "ra8_mem" });
     }

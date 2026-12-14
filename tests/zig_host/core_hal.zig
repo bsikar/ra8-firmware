@@ -150,21 +150,6 @@ pub const CoreHalBundle = struct {
             .flags = &paths.xz_soup_c_flags,
         });
 
-        // Vendored libwebp decode-only SOUP
-        const webp_files = fs_glob.globBySuffix(
-            b,
-            "../apps/shared_libs/third_party/libwebp/src",
-            ".c",
-            true,
-            &.{},
-        );
-        if (webp_files.len > 0) {
-            core_mod.addCSourceFiles(.{
-                .root = b.path("../apps/shared_libs/third_party/libwebp/src"),
-                .files = webp_files,
-                .flags = &paths.webp_soup_c_flags,
-            });
-        }
 
         const lib = b.addLibrary(.{
             .name = "ra8_core_hal",

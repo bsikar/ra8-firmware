@@ -1,15 +1,13 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Zero-heap WebP (VP8 / VP8L) decode facade over the vendored libwebp,
-//! ported from src/ra8_webp.c (RA8FW-1209, slice 1). This module is the only
-//! first-party Zig that names libwebp's decode entry points; every consumer
-//! reaches WebP through the ra8_err_t facade here, never through libwebp
-//! directly. C source status: ra8_webp.c and ra8_webp_arena.c stay on dev
-//! until the package flip slice (CMake still globs them for consumers).
+//! Zero-heap WebP (VP8 / VP8L) decode facade over the first-party Zig WebP
+//! decoder (`apps/shared_libs/zig_webp`, RA8FW-1591). Every C/Zig consumer
+//! reaches WebP through the `ra8_err_t` C ABI here with caller-owned scratch.
 
 const std = @import("std");
 const ra8_core = @import("ra8_core");
+const zig_webp = @import("zig_webp");
 pub const arena = @import("ra8_webp_arena_abi.zig");
 pub const fixture = @import("webp_fixture.zig");
 const imgdec = @import("ra8_webp_imgdec_abi.zig");
@@ -28,8 +26,6 @@ pub const bytes_per_px: u32 = 4;
 
 const webp_tag: [*:0]const u8 = "WEBP";
 
-extern fn WebPGetInfo(data: [*]const u8, data_size: usize, width: ?*c_int, height: ?*c_int) c_int;
-extern fn WebPDecodeRGBAInto(data: [*]const u8, data_size: usize, output_buffer: [*]u8, output_buffer_size: usize, output_stride: c_int) ?[*]u8;
 fn logError(message: [*:0]const u8) void {
     ra8_core.log.emitError(webp_tag, message);
 }
@@ -45,21 +41,16 @@ pub export fn ra8_webp_get_info(data: ?[*]const u8, size: usize, out_w: ?*u32, o
         return err_invalid_arg;
     }
 
-    // WebPGetInfo returns 0 for any invalid container or a zero/oversized
-    // dimension, so on success both are already in [1, WEBP_MAX_DIMENSION];
-    // no separate non-positive check is needed (it would be dead code).
-    var w: c_int = 0;
-    var h: c_int = 0;
-    if (WebPGetInfo(data.?, size, &w, &h) == 0) {
-        return err_validation_failed;
-    }
-    if (@as(u32, @intCast(w)) > max_dim or @as(u32, @intCast(h)) > max_dim) {
-        logError("WebP dimension exceeds cap");
-        return err_not_supported;
-    }
+    const info = zig_webp.probeWithLimit(data.?[0..size], max_dim) catch |err| switch (err) {
+        error.DimensionTooLarge => {
+            logError("WebP dimension exceeds cap");
+            return err_not_supported;
+        },
+        else => return err_validation_failed,
+    };
 
-    out_w.?.* = @intCast(w);
-    out_h.?.* = @intCast(h);
+    out_w.?.* = info.width;
+    out_h.?.* = info.height;
     return ok;
 }
 
@@ -101,15 +92,37 @@ pub export fn ra8_webp_decode_rgba(
     const validated = checkOutput(data.?, size, out_stride, out_capacity, &w, &h);
     if (validated != ok) return validated;
 
-    arena.ra8_webp_arena_bind(arena_ptr);
-    const result = WebPDecodeRGBAInto(data.?, size, out_rgba.?, out_capacity, @intCast(out_stride));
-    arena.ra8_webp_arena_unbind();
-    if (result == null) {
-        return err_validation_failed;
-    }
+    const slot = arena_ptr.?;
+    arena.ra8_webp_arena_bind(slot);
+    defer arena.ra8_webp_arena_unbind();
 
-    if (out_w) |p| p.* = w;
-    if (out_h) |p| p.* = h;
+    const base = slot.base orelse return err_validation_failed;
+    if (slot.cap == 0) return err_validation_failed;
+
+    var scratch = zig_webp.ScratchArena.init(base[0..slot.cap]);
+    const info = zig_webp.decodeRgba(
+        data.?[0..size],
+        &scratch,
+        out_rgba.?[0..out_capacity],
+        out_stride,
+        .{ .max_dim = max_dim },
+    ) catch |err| {
+        slot.offset = scratch.offset;
+        slot.live = 0;
+        if (scratch.high_water > slot.high_water) slot.high_water = scratch.high_water;
+        return switch (err) {
+            error.DimensionTooLarge, error.UnsupportedAnimation => err_not_supported,
+            error.OutputBufferTooSmall, error.InvalidStride => err_range_check_failed,
+            else => err_validation_failed,
+        };
+    };
+
+    slot.offset = scratch.offset;
+    slot.live = 0;
+    if (scratch.high_water > slot.high_water) slot.high_water = scratch.high_water;
+
+    if (out_w) |p| p.* = info.width;
+    if (out_h) |p| p.* = info.height;
     return ok;
 }
 

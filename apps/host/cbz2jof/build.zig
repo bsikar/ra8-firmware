@@ -54,7 +54,6 @@ fn configureWorkerDeps(
     mod.link_libc = true;
     mod.addImport("worker_c", worker_c);
     mod.linkLibrary(webp_dep.artifact("webp"));
-    mod.linkLibrary(webp_dep.artifact("webp_vendor"));
     mod.linkLibrary(imgdec_lib);
     mod.linkLibrary(jof_lib);
     mod.linkLibrary(jpeg_lib);

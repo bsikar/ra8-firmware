@@ -220,8 +220,6 @@ set(EPUB_THIRD_PARTY
 # itself is the Zig webp archive now (RA8FW-1209): it compiles no C, and it
 # is registered in tests/cmake/zig_libraries.cmake and linked in
 # tests/cmake/zig_link_order.cmake instead of being globbed here.
-include(${FW_ROOT}/cmake/ra8_webp_vendor.cmake)
-ra8_webp_vendor_sources(RA8_WEBP_THIRD_PARTY ${FW_ROOT})
 # ra8_secure_app has no C sources left: the key vault, the entropy read, the
 # OTA bank commit, the AES-CMAC and the sealed-key import are Zig
 # now, linked via tests/cmake/zig_libraries.cmake. inc/ and the three

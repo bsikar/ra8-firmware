@@ -36,7 +36,6 @@ fn addC(b: *std.Build, mod: *std.Build.Module, root: []const u8, files: []const 
 const Deps = struct {
     fmt_lib: *std.Build.Step.Compile,
     webp_lib: *std.Build.Step.Compile,
-    webp_vendor_lib: *std.Build.Step.Compile,
     imgdec_lib: *std.Build.Step.Compile,
     mem_lib: *std.Build.Step.Compile,
     jpeg_lib: *std.Build.Step.Compile,
@@ -105,7 +104,6 @@ fn linkEngineDeps(
     mod.linkLibrary(deps.fmt_lib);
     if (with_webp) {
         mod.linkLibrary(deps.webp_lib);
-        mod.linkLibrary(deps.webp_vendor_lib);
     } else {
         mod.addIncludePath(deps.webp_lib.getEmittedIncludeTree());
     }
@@ -134,7 +132,6 @@ pub fn build(b: *std.Build) void {
     const deps = Deps{
         .fmt_lib = b.dependency("ra8_fmt", .{ .target = target, .optimize = optimize }).artifact("ra8_fmt"),
         .webp_lib = webp_dep.artifact("webp"),
-        .webp_vendor_lib = webp_dep.artifact("webp_vendor"),
         .imgdec_lib = b.dependency("ra8_imgdec", .{ .target = target, .optimize = optimize }).artifact("ra8_imgdec"),
         .mem_lib = b.dependency("ra8_mem", .{ .target = target, .optimize = optimize }).artifact("ra8_mem"),
         .jpeg_lib = b.dependency("ra8_jpeg", .{ .target = target, .optimize = optimize }).artifact("ra8_jpeg"),

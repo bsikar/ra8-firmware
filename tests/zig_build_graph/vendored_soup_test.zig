@@ -10,8 +10,6 @@ const soup = graph.vendored_soup;
 const arm = graph.vendored_arm;
 const cross_sources = graph.cross_sources;
 
-const cmake_webp = @embedFile("cmake_webp_vendor");
-const zig_webp_build = @embedFile("zig_webp_build");
 const cmake_sources = @embedFile("cmake_app_sources");
 const cmake_vendored = @embedFile("cmake_app_vendored");
 const cmake_shared_libs = @embedFile("cmake_shared_libs");
@@ -23,17 +21,6 @@ fn hasStr(list: []const []const u8, needle: []const u8) bool {
         if (std.mem.eql(u8, item, needle)) return true;
     }
     return false;
-}
-
-test "vendored libwebp TU list and SOUP flags match cmake/ra8_webp_vendor.cmake and webp/build.zig" {
-    try std.testing.expectEqual(@as(usize, 63), soup.webp_vendor_sources.len);
-    try std.testing.expect(std.mem.indexOf(u8, cmake_webp, "${_root}/src/*.c") != null);
-    for (soup.webp_vendor_sources) |rel| {
-        try std.testing.expect(std.mem.indexOf(u8, zig_webp_build, rel) != null);
-    }
-    for (soup.webp_arm_gnu_flags) |flag| {
-        try std.testing.expect(std.mem.indexOf(u8, cmake_webp, flag) != null);
-    }
 }
 
 test "vendored stb, miniz, and xz flag sets match cmake/ra8_app/sources.cmake and vendored.cmake" {
@@ -70,6 +57,5 @@ test "universal shared_libs include parity matches cmake/ra8_shared_libs.cmake" 
 test "per-TU ARM SOUP flags isolate vendored parsers from first-party sources" {
     try std.testing.expectEqual(@as(usize, 0), arm.compileOptionsFor("apps/board/stand_alone/ereader/src/main.zig").len);
     try std.testing.expect(arm.compileOptionsFor("apps/shared_libs/third_party/stb/stb_truetype_impl.c").len > 0);
-    try std.testing.expect(arm.compileOptionsFor("apps/shared_libs/third_party/libwebp/src/utils/utils.c").len > 0);
     try std.testing.expect(arm.compileOptionsFor("apps/shared_libs/third_party/xz_embedded/xz_dec_lzma2.c").len == 2);
 }

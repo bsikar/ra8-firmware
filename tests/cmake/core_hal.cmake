@@ -98,7 +98,6 @@ add_library(
   ${REFLOW_CPP_SOURCES}
   ${EPUB_THIRD_PARTY}
   ${RA8_XZ_THIRD_PARTY}
-  ${RA8_WEBP_THIRD_PARTY}
   ${RA8_BOARD_EK_RA8D2_SOURCES}
   ${RA8_DFU_SOURCES}
   # esp-hosted RA8 + ThreadX port (piece 1b). Lives under port/esp-hosted
@@ -195,8 +194,6 @@ target_include_directories(
          ${FW_ROOT}/apps/shared_libs/third_party/miniz
          ${FW_ROOT}/apps/shared_libs/third_party/stb
          ${FW_ROOT}/apps/shared_libs/third_party/xz_embedded
-         # libwebp is included as "src/webp/...", so its ROOT is the include dir.
-         ${FW_ROOT}/apps/shared_libs/third_party/libwebp
          ${FW_ROOT}/apps/shared_libs/webp/inc
          ${FW_ROOT}/libs/ra8_secure_app/inc
          # Per-module src/ directories exposed for MC/DC test access to
@@ -303,14 +300,6 @@ set_source_files_properties(
   ${RA8_XZ_THIRD_PARTY} PROPERTIES COMPILE_OPTIONS "${_ra8_test_xz_compile_options}"
 )
 
-# Vendored libwebp decoder (SOUP): warning silence, -fno-strict-aliasing (it
-# type-puns through byte buffers) and -DRA8_WEBP_USE_ARENA, which is what routes
-# WebPSafe{Malloc,Calloc,Free} through the heap-free ra8_webp bump arena. The
-# flag set is defined once in cmake/ra8_webp_vendor.cmake so this build, the
-# firmware apps and the host tools cannot disagree about it -- the first-party
-# ra8_webp facade/arena sources stay on the full project warning bar and are not
-# passed here.
-ra8_webp_apply_soup_flags(${RA8_WEBP_THIRD_PARTY})
 
 # Route stb_truetype's per-glyph scratch (vertices, rasteriser edge/point
 # lists) through the no-heap arena in libs/ra8_imgdec/src/ra8_stbtt_alloc.zig (RA8FW-1239, a member of the ra8_imgdec archive)
@@ -334,9 +323,7 @@ set_property(
 # docs/MCDC.md. Per-file COMPILE_OPTIONS overrides the directory
 # add_compile_options() set above when RA8_MCDC=ON.
 if(RA8_MCDC)
-  set(RA8_MCDC_THIRD_PARTY_SOURCES ${EPUB_THIRD_PARTY} ${RA8_XZ_THIRD_PARTY}
-                                   ${RA8_WEBP_THIRD_PARTY}
-  )
+  set(RA8_MCDC_THIRD_PARTY_SOURCES ${EPUB_THIRD_PARTY} ${RA8_XZ_THIRD_PARTY})
   foreach(_src ${RA8_MCDC_THIRD_PARTY_SOURCES})
     set_property(
       SOURCE ${_src}
