@@ -138,7 +138,7 @@ gate checks ISA/semantics portability, not libc availability. Semantic Zig cross
 | `ra8_sdfont` | portable | ra8_core only |
 | `ra8_sdmmc_spi` | portable | ra8_core, ra8_fs; the SPI bus arrives as an injected handle |
 | `ra8_secure_app` | portable | ra8_core only |
-| `ra8_tls` | portable | ra8_core only |
+| `ra8_tls` | portable | no library imports; pure-Zig TLS 1.3 core + `ra8_tls_*` C ABI |
 | `ra8_touch_cal` | portable | ra8_core only |
 | `ra8_translate` | portable | ra8_core, ra8_widget, ra8_gfx |
 | `ra8_ui` | portable | ra8_core only |

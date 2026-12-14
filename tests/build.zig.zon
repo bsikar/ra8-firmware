@@ -25,7 +25,6 @@
         .ra8_camera_io = .{ .path = "../libs/ra8_camera_io" },
         .ra8_core = .{ .path = "../libs/ra8_core" },
         .ra8_zig_levelx = .{ .path = "../libs/ra8_zig_levelx" },
-        .ra8_zig_tls = .{ .path = "../libs/ra8_zig_tls" },
         .ra8_zig_c6proto = .{ .path = "../libs/ra8_zig_c6proto" },
         .ra8_zig_ble = .{ .path = "../libs/ra8_zig_ble" },
         .ra8_devcfg = .{ .path = "../libs/ra8_devcfg" },

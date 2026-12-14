@@ -28,7 +28,7 @@ MIT-licensed Zig implementations under `libs/` and `apps/shared_libs/`:
 | NetX Duo | `libs/ra8_zig_tcpip` | [netxduo.md](netxduo.md) |
 | USBX | `libs/ra8_zig_usb` | [usbx.md](usbx.md) |
 | LevelX | `libs/ra8_zig_levelx` | [levelx.md](levelx.md) |
-| Mbed TLS & TF-PSA-Crypto | `libs/ra8_zig_tls` | [mbedtls.md](mbedtls.md), [tf-psa-crypto.md](tf-psa-crypto.md) |
+| Mbed TLS & TF-PSA-Crypto | `libs/ra8_tls` | [mbedtls.md](mbedtls.md), [tf-psa-crypto.md](tf-psa-crypto.md) |
 | Apache NimBLE | `libs/ra8_zig_ble` | [nimble.md](nimble.md) |
 | esp-hosted host & protobuf-c | `libs/ra8_zig_c6proto` | [esp-hosted-host.md](esp-hosted-host.md) |
 | TFLite-micro, FlatBuffers, gemmlowp, ruy | `libs/ra8_zig_npu` | [tflite-micro.md](tflite-micro.md), [flatbuffers.md](flatbuffers.md), [gemmlowp.md](gemmlowp.md), [ruy.md](ruy.md) |

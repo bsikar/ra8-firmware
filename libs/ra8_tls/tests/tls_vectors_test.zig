@@ -5,7 +5,7 @@
 //! RFC 8446 §5 Record Layer AEAD encryption/decryption test vectors.
 
 const std = @import("std");
-const tls = @import("ra8_zig_tls");
+const tls = @import("ra8_tls");
 const crypto = tls.crypto;
 const ks = tls.key_schedule;
 const rec = tls.record;

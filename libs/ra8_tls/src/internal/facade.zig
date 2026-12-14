@@ -17,11 +17,11 @@ const Limits = vocab.Limits;
 
 /// The C chose its stack with `#ifdef RA8_OFF_TARGET`; this is the same
 /// switch. Only the taken arm is analysed, so a host build never reaches the
-/// translate-c module of the vendored Mbed TLS headers.
+/// pure-Zig TLS 1.3 stack.
 const backend = if (build_config.off_target)
     @import("backend_fake.zig")
 else
-    @import("backend_mbedtls.zig");
+    @import("backend_tls13.zig");
 
 /// The caller-facing records and status codes, re-exported so the membrane
 /// above and the host suite need only this file.
@@ -30,8 +30,12 @@ pub const Status = vocab.Err;
 
 /// One pool slot, backing exactly one `ra8_tls_session_t`.
 pub const Slot = struct {
-    cfg: cfg.Session,
-    state: backend.SlotState,
+    cfg: cfg.Session = .{},
+    state: backend.SlotState = .{},
+
+    pub fn initBlank() Slot {
+        return .{};
+    }
 };
 
 const Sessions = pool.Pool(Slot, Limits.max_sessions);

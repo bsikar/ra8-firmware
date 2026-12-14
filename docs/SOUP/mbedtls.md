@@ -1,4 +1,4 @@
-> **Status: RETIRED (RA8FW-1639)** -- Upstream SOUP removed from `build.zig.zon` / `apps/shared_libs/third_party/` and replaced by first-party `libs/ra8_zig_tls`.
+> **Status: RETIRED (RA8FW-1639)** -- Upstream SOUP removed from `build.zig.zon` / `apps/shared_libs/third_party/` and replaced by first-party `libs/ra8_tls`.
 
 # SOUP Justification: Mbed TLS
 

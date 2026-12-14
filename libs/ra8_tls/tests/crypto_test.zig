@@ -4,7 +4,7 @@
 //! RFC test vectors & RSIP hardware hook / fallback tests for `crypto` and `rsip_backend`.
 
 const std = @import("std");
-const tls = @import("ra8_zig_tls");
+const tls = @import("ra8_tls");
 const crypto = tls.crypto;
 const rsip = tls.rsip_backend;
 

@@ -2,11 +2,11 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! C-ABI compatibility exports for PSA Crypto 1.x, Mbed TLS AES-CTR / zeroize /
-//! buffer-alloc, and `p256-m` ECDH backed by `ra8_zig_tls.crypto`.
+//! buffer-alloc, and `p256-m` ECDH backed by `ra8_tls.crypto`.
 
 const std = @import("std");
 const builtin = @import("builtin");
-const zcrypto = @import("ra8_zig_tls").crypto;
+const zcrypto = @import("ra8_tls").crypto;
 const aes_compact = @import("aes_compact.zig");
 const sha256_compact = @import("sha256_compact.zig");
 const p256_compact = @import("p256_compact.zig");

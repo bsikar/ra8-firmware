@@ -8,13 +8,17 @@
 
 const std = @import("std");
 
+fn blankSlot(comptime Slot: type) Slot {
+    return if (@hasDecl(Slot, "initBlank")) Slot.initBlank() else std.mem.zeroes(Slot);
+}
+
 pub fn Pool(comptime Slot: type, comptime capacity: usize) type {
     return struct {
         const Self = @This();
 
         pub const slot_count = capacity;
 
-        slots: [capacity]Slot = std.mem.zeroes([capacity]Slot),
+        slots: [capacity]Slot = @splat(blankSlot(Slot)),
         used: [capacity]bool = @splat(false),
 
         /// Index of `slot` in this pool, or null when the pointer is forged,
@@ -51,7 +55,7 @@ pub fn Pool(comptime Slot: type, comptime capacity: usize) type {
         pub fn release(self: *Self, slot: ?*Slot) void {
             const index = self.indexOf(slot) orelse return;
             self.used[index] = false;
-            self.slots[index] = std.mem.zeroes(Slot);
+            self.slots[index] = blankSlot(Slot);
         }
 
         /// Return every slot to "never issued", running `on_release` over the
@@ -64,7 +68,7 @@ pub fn Pool(comptime Slot: type, comptime capacity: usize) type {
             for (&self.used, 0..) |*flag, index| {
                 if (flag.*) on_release(context, &self.slots[index]);
                 flag.* = false;
-                self.slots[index] = std.mem.zeroes(Slot);
+                self.slots[index] = blankSlot(Slot);
             }
         }
     };

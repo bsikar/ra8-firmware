@@ -71,8 +71,8 @@ pub fn wireCoreCryptoNpuStorage(b: *std.Build, ctx: SpecialContext) usize {
     // 3. Real TF-PSA-Crypto KAT suite
     const want_kat = matchesAnySuite(ctx, "test_psa_real_kat", &.{ "misc", "security", "crypto" });
     if (want_kat) {
-        if (b.lazyDependency("ra8_zig_tls", .{ .target = ctx.target, .optimize = ctx.c_optimize })) |ra8_zig_tls| {
-            const tls_headers = ra8_zig_tls.namedWriteFiles("tls_headers").getDirectory();
+        if (b.lazyDependency("ra8_tls", .{ .target = ctx.target, .optimize = ctx.c_optimize })) |ra8_tls| {
+            const tls_headers = ra8_tls.namedWriteFiles("tls_headers").getDirectory();
             const translate_c_dep = b.dependency("translate_c", .{});
             const wf_kat = b.addWriteFiles();
             const kat_hdr = wf_kat.add("psa_real_kat_c.h",
@@ -112,7 +112,7 @@ pub fn wireCoreCryptoNpuStorage(b: *std.Build, ctx: SpecialContext) usize {
             for (paths.test_shared_include_dirs) |dir| mod.addIncludePath(b.path(dir));
             mod.addIncludePath(b.path("../libs/ra8_core/inc"));
             const exe = b.addTest(.{ .name = "test_psa_real_kat", .root_module = mod, .use_llvm = true, .use_lld = true });
-            exe.root_module.linkLibrary(ra8_zig_tls.artifact("ra8_zig_tls_compat"));
+            exe.root_module.linkLibrary(ra8_tls.artifact("ra8_tls_compat"));
             ctx.build_step.dependOn(&exe.step);
             ctx.run_step.dependOn(&b.addRunArtifact(exe).step);
             recordTest(b, ctx.manifest, "crypto", "test_psa_real_kat");
