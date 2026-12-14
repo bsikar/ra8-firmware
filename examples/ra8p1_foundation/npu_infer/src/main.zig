@@ -3,11 +3,6 @@
 //!
 //! RA8P1 Ethos-U55 inference runtime smoke: quantize + IRQ + TFLite-micro.
 
-const abort_trap = @import("abort_trap.zig");
-comptime {
-    _ = abort_trap;
-}
-
 const k_ra8_ok: u16 = 0;
 const k_ra8_isr_prio_default: u8 = 8;
 const k_ra8_npu_event_irq: u16 = 0x067;
@@ -60,7 +55,7 @@ extern fn ra8_board_uart_console_flush() callconv(.c) u16;
 extern fn ra8_isr_init() callconv(.c) u16;
 extern fn ra8_isr_register(event: u16, handler: Ra8IsrHandler, ctx: ?*anyopaque, priority: u8, out_slot: ?*u16) callconv(.c) u16;
 extern fn ra8_isr_globals_enable() callconv(.c) void;
-extern fn ra8_ethosu_kernel_available() callconv(.c) c_int;
+extern fn ra8_zig_npu_ethosu_available(has_hardware_npu: bool) callconv(.c) i32;
 extern fn ra8_npu_init() callconv(.c) u16;
 extern fn ra8_npu_read_id(out_id: *u32) callconv(.c) u16;
 extern fn ra8_npu_submit(job: *const Ra8NpuJob) callconv(.c) u16;
@@ -183,7 +178,7 @@ fn emit(id: u32, tflm_ok: bool, run_ok: bool, check: u32, pass: bool) void {
 
 fn execute(out_id: *u32, out_tflm: *bool, out_check: *u32) bool {
     out_id.* = 0;
-    out_tflm.* = (ra8_ethosu_kernel_available() == 1);
+    out_tflm.* = (ra8_zig_npu_ethosu_available(true) == 1);
     out_check.* = 0;
     if (ra8_npu_init() != k_ra8_ok) return false;
     _ = ra8_npu_read_id(out_id);

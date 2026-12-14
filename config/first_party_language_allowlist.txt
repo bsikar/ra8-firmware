@@ -280,7 +280,6 @@ libs/ra8_hal/inc/ra8_etha_ops.h
 libs/ra8_hal/inc/ra8_etha_shaper.h
 libs/ra8_hal/inc/ra8_etha_types.h
 libs/ra8_hal/inc/ra8_ether_phy.h
-libs/ra8_hal/inc/ra8_ethosu_kernel.h
 libs/ra8_hal/inc/ra8_ethosu_shim.h
 libs/ra8_hal/inc/ra8_flash.h
 libs/ra8_hal/inc/ra8_flash_core.h
@@ -390,7 +389,6 @@ libs/ra8_hal/src/ra8_ble_internal.h
 libs/ra8_hal/src/ra8_dmac_internal.h
 libs/ra8_hal/src/ra8_drw_internal.h
 libs/ra8_hal/src/ra8_eth_gwca_internal.h
-libs/ra8_hal/src/ra8_ethosu_kernel.cc
 libs/ra8_hal/src/ra8_flash_internal.h
 libs/ra8_hal/src/ra8_hal_internal.h
 libs/ra8_hal/src/ra8_i2c_internal.h
@@ -639,8 +637,6 @@ tests/fuzz/inc/fuzz_entry.h
 tests/hal/inc/test_ra8_i3c_i2c_fixture.h
 tests/misc/inc/fw_if_fs_posix_root_test.h
 tests/misc/inc/fw_if_fs_posix_test_cases.h
-tests/misc/tests/tflm_test_shim.cpp
-tests/misc/tests/tflm_test_shim.h
 tests/mocks/inc/lx_nor_fake_ram.h
 tests/mocks/inc/ra8_c6_model.h
 tests/mocks/inc/ra8_fake_dma.h

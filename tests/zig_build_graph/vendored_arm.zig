@@ -59,7 +59,7 @@ pub fn usesXzVendor(libs: []const []const u8) bool {
 }
 
 pub fn needsMathLib(libs: []const []const u8) bool {
-    return hasLib(libs, "reflow");
+    return hasLib(libs, "reflow") or hasLib(libs, "ra8_zig_npu");
 }
 
 /// Vendored third-party C translation units pulled in by `LIBS`, in

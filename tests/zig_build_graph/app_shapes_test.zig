@@ -452,7 +452,6 @@ test "the uncovered table is keyed by shape, not by name" {
     try std.testing.expectEqual(@as(usize, 0), app_shapes.uncovered.len);
     try std.testing.expect(uncoveredFor(.{
         .board = "ra8p1",
-        .uses = &.{"tflite_micro"},
     }) == null);
     try std.testing.expect(uncoveredFor(.{
         .uses = &.{ "nimble", "threadx" },

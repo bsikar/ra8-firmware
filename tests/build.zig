@@ -64,7 +64,7 @@ pub fn build(b: *std.Build) void {
     const suite = b.option(
         []const u8,
         "suite",
-        "Test suite selector: all, bench, core, fuzz, if, security, host, hal, graphics, misc, mocks, net, storage, usb, wireless, apps, app_<name>, board_<name>, special, crypto, npu, storage_special, c6link, wifi, xml_cpp, tflm",
+        "Test suite selector: all, bench, core, fuzz, if, security, host, hal, graphics, misc, mocks, net, storage, usb, wireless, apps, app_<name>, board_<name>, special, crypto, npu, storage_special, c6link, wifi, xml_cpp",
     ) orelse "all";
     const filter = b.option(
         []const u8,

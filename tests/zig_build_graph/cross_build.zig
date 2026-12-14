@@ -383,8 +383,6 @@ pub fn addSoupParityTests(
         .{ .name = "cmake_nimble", .path = "cmake/nimble.cmake" },
         .{ .name = "cmake_mbedtls", .path = "cmake/mbedtls.cmake" },
         .{ .name = "cmake_tf_psa_crypto", .path = "cmake/tf_psa_crypto.cmake" },
-        .{ .name = "cmake_tflite_micro", .path = "cmake/tflite_micro.cmake" },
-        .{ .name = "cmake_tflite_micro_sources", .path = "cmake/tflite_micro_sources.cmake" },
         .{ .name = "cmake_esp_hosted", .path = "cmake/esp_hosted.cmake" },
         .{ .name = "cmake_ra8_warnings", .path = "cmake/ra8_warnings.cmake" },
         .{ .name = "cmake_ccache", .path = "cmake/ccache.cmake" },

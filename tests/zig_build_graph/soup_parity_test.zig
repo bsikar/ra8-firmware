@@ -22,8 +22,6 @@ const cmake_levelx_standalone = @embedFile("cmake_levelx_standalone");
 const cmake_nimble = @embedFile("cmake_nimble");
 const cmake_mbedtls = @embedFile("cmake_mbedtls");
 const cmake_tf_psa_crypto = @embedFile("cmake_tf_psa_crypto");
-const cmake_tflite_micro = @embedFile("cmake_tflite_micro");
-const cmake_tflite_micro_sources = @embedFile("cmake_tflite_micro_sources");
 const cmake_esp_hosted = @embedFile("cmake_esp_hosted");
 const cmake_ra8_warnings = @embedFile("cmake_ra8_warnings");
 const cmake_ccache = @embedFile("cmake_ccache");
@@ -112,16 +110,6 @@ test "RA8FW-1475: mbedtls and tf_psa_crypto helper match cmake/mbedtls.cmake and
     try std.testing.expectEqual(@as(usize, 7), with_p256.source_dirs.len);
     try std.testing.expect(containsStr(with_p256.source_dirs, "pkg:tf_psa_crypto/drivers/p256-m"));
     try std.testing.expect(containsStr(with_p256.system_include_dirs, "inc_dfu"));
-}
-
-test "RA8FW-1476: tflite_micro preserves lean 58-unit subset + ra8_ethosu_kernel.cc parity" {
-    try std.testing.expect(std.mem.indexOf(u8, cmake_tflite_micro_sources, "kernels/ethosu.cc") != null);
-    try std.testing.expect(std.mem.indexOf(u8, cmake_tflite_micro, "TF_LITE_STATIC_MEMORY") != null);
-    try std.testing.expectEqual(@as(usize, 58), mw.tflite_micro.soup_cxx_sources.len);
-    try std.testing.expect(!containsStr(mw.tflite_micro.soup_cxx_sources, "pkg:tflite_micro/tensorflow/lite/micro/kernels/ethosu.cc"));
-    try std.testing.expect(containsStr(mw.tflite_micro.project_sources, "libs/ra8_hal/src/ra8_ethosu_kernel.cc"));
-    try std.testing.expect(containsStr(mw.tflite_micro.public_defines, "-DTF_LITE_STATIC_MEMORY"));
-    try std.testing.expectEqual(@as(usize, 5), mw.tflite_micro.soup_compile_options.len);
 }
 
 test "RA8FW-1477: esp_hosted + protobuf-c match cmake/esp_hosted.cmake" {

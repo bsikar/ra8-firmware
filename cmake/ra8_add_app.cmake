@@ -335,11 +335,7 @@ macro(ra8_add_app)
     ${_ra8_lib_extra_off_target}
   )
 
-  if("tflite_micro" IN_LIST _RA8_APP_USES)
-    set_target_properties(${_ra8_elf} PROPERTIES LINKER_LANGUAGE CXX)
-  else()
-    set_target_properties(${_ra8_elf} PROPERTIES LINKER_LANGUAGE C)
-  endif()
+  set_target_properties(${_ra8_elf} PROPERTIES LINKER_LANGUAGE C)
 
   # Libraries whose implementation now lives in Zig contribute no C objects to
   # the command above. Cross-build and link their archives before anything

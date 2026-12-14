@@ -351,9 +351,8 @@ pub const netxduo = Middleware{
 pub const mbedtls = soup.mbedtls;
 pub const esp_hosted = soup.esp_hosted;
 pub const nimble = soup.nimble;
-pub const tflite_micro = soup.tflite_micro;
 
-const known = [_]Middleware{ rtos_tx_compat, usbx, levelx_standalone, levelx, netxduo, mbedtls, esp_hosted, nimble, tflite_micro };
+const known = [_]Middleware{ rtos_tx_compat, usbx, levelx_standalone, levelx, netxduo, mbedtls, esp_hosted, nimble };
 
 /// The middleware record for one `USES` entry, or null when the graph does not
 /// know it yet. An app naming an unknown middleware is a build error rather

@@ -340,15 +340,15 @@ pub const apps = [_]CrossApp{
         .zig_main = "src/main.zig",
     },
     .{
-        // RA8P1 Ethos-U55 inference runtime linking TFLite Micro (C++17).
+        // RA8P1 Ethos-U55 inference runtime linking ra8_zig_npu.
         .name = "npu_infer",
         .dir = "examples/ra8p1_foundation/npu_infer",
         .board = "libs/ra8_board_ra8p1",
         .linker_script = "libs/ra8_board_ra8p1/ld/linker_script.ld",
-        .libraries = &.{},
+        .libraries = &.{"ra8_zig_npu"},
         .zig_libraries = &.{},
         .stack_bytes = 3072,
-        .uses = &.{"tflite_micro"},
+        .uses = &.{},
         .zig_main = "src/main.zig",
     },
     .{
