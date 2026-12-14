@@ -543,198 +543,10 @@ fn applyUaDefaults(st: *ComputedStyle, node: *const xhtml.Node, defaults: RootDe
 
 const eqlCI = css.eqlCI;
 
-const EntryU8 = struct {
-    k: []const u8,
-    v: u8,
-};
-
-noinline fn lookupU8(entries: []const EntryU8, raw: []const u8) ?u8 {
-    for (entries) |e| {
-        if (eqlCI(e.k, raw)) return e.v;
-    }
-    return null;
-}
-
-const font_size_kw_table = [_]EntryU8{
-    .{ .k = "xx-small", .v = 60 },
-    .{ .k = "x-small", .v = 75 },
-    .{ .k = "small", .v = 89 },
-    .{ .k = "medium", .v = 100 },
-    .{ .k = "large", .v = 120 },
-    .{ .k = "x-large", .v = 150 },
-    .{ .k = "xx-large", .v = 200 },
-};
-
-const Prop = enum(u8) {
-    background,
-    background_color,
-    border,
-    border_bottom,
-    border_collapse,
-    border_color,
-    border_left,
-    border_right,
-    border_spacing,
-    border_style,
-    border_top,
-    border_width,
-    box_sizing,
-    break_after,
-    break_before,
-    break_inside,
-    color,
-    direction,
-    display,
-    font_family,
-    font_style,
-    font_weight,
-    height,
-    line_height,
-    list_style,
-    list_style_type,
-    margin,
-    margin_bottom,
-    margin_left,
-    margin_right,
-    margin_top,
-    max_height,
-    max_width,
-    min_height,
-    min_width,
-    orphans,
-    padding,
-    padding_bottom,
-    padding_left,
-    padding_right,
-    padding_top,
-    page_break_after,
-    page_break_before,
-    page_break_inside,
-    text_align,
-    text_decoration,
-    text_decoration_line,
-    text_indent,
-    vertical_align,
-    white_space,
-    widows,
-    width,
-};
-
-const prop_table = [_]EntryU8{
-    .{ .k = "background", .v = @intFromEnum(Prop.background) },
-    .{ .k = "background-color", .v = @intFromEnum(Prop.background_color) },
-    .{ .k = "border", .v = @intFromEnum(Prop.border) },
-    .{ .k = "border-bottom", .v = @intFromEnum(Prop.border_bottom) },
-    .{ .k = "border-collapse", .v = @intFromEnum(Prop.border_collapse) },
-    .{ .k = "border-color", .v = @intFromEnum(Prop.border_color) },
-    .{ .k = "border-left", .v = @intFromEnum(Prop.border_left) },
-    .{ .k = "border-right", .v = @intFromEnum(Prop.border_right) },
-    .{ .k = "border-spacing", .v = @intFromEnum(Prop.border_spacing) },
-    .{ .k = "border-style", .v = @intFromEnum(Prop.border_style) },
-    .{ .k = "border-top", .v = @intFromEnum(Prop.border_top) },
-    .{ .k = "border-width", .v = @intFromEnum(Prop.border_width) },
-    .{ .k = "box-sizing", .v = @intFromEnum(Prop.box_sizing) },
-    .{ .k = "break-after", .v = @intFromEnum(Prop.break_after) },
-    .{ .k = "break-before", .v = @intFromEnum(Prop.break_before) },
-    .{ .k = "break-inside", .v = @intFromEnum(Prop.break_inside) },
-    .{ .k = "color", .v = @intFromEnum(Prop.color) },
-    .{ .k = "direction", .v = @intFromEnum(Prop.direction) },
-    .{ .k = "display", .v = @intFromEnum(Prop.display) },
-    .{ .k = "font-family", .v = @intFromEnum(Prop.font_family) },
-    .{ .k = "font-style", .v = @intFromEnum(Prop.font_style) },
-    .{ .k = "font-weight", .v = @intFromEnum(Prop.font_weight) },
-    .{ .k = "height", .v = @intFromEnum(Prop.height) },
-    .{ .k = "line-height", .v = @intFromEnum(Prop.line_height) },
-    .{ .k = "list-style", .v = @intFromEnum(Prop.list_style) },
-    .{ .k = "list-style-type", .v = @intFromEnum(Prop.list_style_type) },
-    .{ .k = "margin", .v = @intFromEnum(Prop.margin) },
-    .{ .k = "margin-bottom", .v = @intFromEnum(Prop.margin_bottom) },
-    .{ .k = "margin-left", .v = @intFromEnum(Prop.margin_left) },
-    .{ .k = "margin-right", .v = @intFromEnum(Prop.margin_right) },
-    .{ .k = "margin-top", .v = @intFromEnum(Prop.margin_top) },
-    .{ .k = "max-height", .v = @intFromEnum(Prop.max_height) },
-    .{ .k = "max-width", .v = @intFromEnum(Prop.max_width) },
-    .{ .k = "min-height", .v = @intFromEnum(Prop.min_height) },
-    .{ .k = "min-width", .v = @intFromEnum(Prop.min_width) },
-    .{ .k = "orphans", .v = @intFromEnum(Prop.orphans) },
-    .{ .k = "padding", .v = @intFromEnum(Prop.padding) },
-    .{ .k = "padding-bottom", .v = @intFromEnum(Prop.padding_bottom) },
-    .{ .k = "padding-left", .v = @intFromEnum(Prop.padding_left) },
-    .{ .k = "padding-right", .v = @intFromEnum(Prop.padding_right) },
-    .{ .k = "padding-top", .v = @intFromEnum(Prop.padding_top) },
-    .{ .k = "page-break-after", .v = @intFromEnum(Prop.page_break_after) },
-    .{ .k = "page-break-before", .v = @intFromEnum(Prop.page_break_before) },
-    .{ .k = "page-break-inside", .v = @intFromEnum(Prop.page_break_inside) },
-    .{ .k = "text-align", .v = @intFromEnum(Prop.text_align) },
-    .{ .k = "text-decoration", .v = @intFromEnum(Prop.text_decoration) },
-    .{ .k = "text-decoration-line", .v = @intFromEnum(Prop.text_decoration_line) },
-    .{ .k = "text-indent", .v = @intFromEnum(Prop.text_indent) },
-    .{ .k = "vertical-align", .v = @intFromEnum(Prop.vertical_align) },
-    .{ .k = "white-space", .v = @intFromEnum(Prop.white_space) },
-    .{ .k = "widows", .v = @intFromEnum(Prop.widows) },
-    .{ .k = "width", .v = @intFromEnum(Prop.width) },
-};
-
-const display_table = [_]EntryU8{
-    .{ .k = "block", .v = @intFromEnum(Display.block) },
-    .{ .k = "inline", .v = @intFromEnum(Display.inline_flow) },
-    .{ .k = "inline-block", .v = @intFromEnum(Display.inline_block) },
-    .{ .k = "list-item", .v = @intFromEnum(Display.list_item) },
-    .{ .k = "none", .v = @intFromEnum(Display.none) },
-    .{ .k = "table", .v = @intFromEnum(Display.table) },
-    .{ .k = "table-caption", .v = @intFromEnum(Display.table_caption) },
-    .{ .k = "table-cell", .v = @intFromEnum(Display.table_cell) },
-    .{ .k = "table-footer-group", .v = @intFromEnum(Display.table_footer_group) },
-    .{ .k = "table-header-group", .v = @intFromEnum(Display.table_header_group) },
-    .{ .k = "table-row", .v = @intFromEnum(Display.table_row) },
-    .{ .k = "table-row-group", .v = @intFromEnum(Display.table_row_group) },
-};
-
-const text_align_table = [_]EntryU8{
-    .{ .k = "center", .v = @intFromEnum(TextAlign.center) },
-    .{ .k = "end", .v = @intFromEnum(TextAlign.end) },
-    .{ .k = "justify", .v = @intFromEnum(TextAlign.justify) },
-    .{ .k = "left", .v = @intFromEnum(TextAlign.left) },
-    .{ .k = "right", .v = @intFromEnum(TextAlign.right) },
-    .{ .k = "start", .v = @intFromEnum(TextAlign.start) },
-};
-
-const white_space_table = [_]EntryU8{
-    .{ .k = "normal", .v = @intFromEnum(WhiteSpace.normal) },
-    .{ .k = "nowrap", .v = @intFromEnum(WhiteSpace.nowrap) },
-    .{ .k = "pre", .v = @intFromEnum(WhiteSpace.pre) },
-    .{ .k = "pre-line", .v = @intFromEnum(WhiteSpace.pre_wrap) },
-    .{ .k = "pre-wrap", .v = @intFromEnum(WhiteSpace.pre_wrap) },
-};
-
-const border_style_table = [_]EntryU8{
-    .{ .k = "dashed", .v = @intFromEnum(BorderStyle.dashed) },
-    .{ .k = "dotted", .v = @intFromEnum(BorderStyle.dotted) },
-    .{ .k = "double", .v = @intFromEnum(BorderStyle.solid) },
-    .{ .k = "groove", .v = @intFromEnum(BorderStyle.solid) },
-    .{ .k = "hidden", .v = @intFromEnum(BorderStyle.none) },
-    .{ .k = "inset", .v = @intFromEnum(BorderStyle.solid) },
-    .{ .k = "none", .v = @intFromEnum(BorderStyle.none) },
-    .{ .k = "outset", .v = @intFromEnum(BorderStyle.solid) },
-    .{ .k = "ridge", .v = @intFromEnum(BorderStyle.solid) },
-    .{ .k = "solid", .v = @intFromEnum(BorderStyle.solid) },
-};
-
-const vertical_align_table = [_]EntryU8{
-    .{ .k = "baseline", .v = @intFromEnum(VerticalAlign.baseline) },
-    .{ .k = "bottom", .v = @intFromEnum(VerticalAlign.bottom) },
-    .{ .k = "middle", .v = @intFromEnum(VerticalAlign.middle) },
-    .{ .k = "top", .v = @intFromEnum(VerticalAlign.top) },
-};
-
-const break_value_table = [_]EntryU8{
-    .{ .k = "always", .v = @intFromEnum(BreakValue.always) },
-    .{ .k = "avoid", .v = @intFromEnum(BreakValue.avoid) },
-    .{ .k = "avoid-page", .v = @intFromEnum(BreakValue.avoid) },
-    .{ .k = "left", .v = @intFromEnum(BreakValue.always) },
-    .{ .k = "page", .v = @intFromEnum(BreakValue.always) },
-    .{ .k = "right", .v = @intFromEnum(BreakValue.always) },
-};
+const stbl = @import("style_tables.zig");
+const EntryU8 = stbl.EntryU8;
+const Prop = stbl.Prop;
+const lookupU8 = stbl.lookupU8;
 
 fn setLengthIfValid(dst: *css.Length, val: []const u8) void {
     const l = css.parseLength(val);
@@ -760,7 +572,7 @@ fn applyFontSize(st: *ComputedStyle, val: []const u8, parent_px: u16, root_px: u
         st.font_size_px = clampFontPx(@divTrunc(@as(i32, parent_px) * 120, 100));
         return;
     }
-    if (lookupU8(&font_size_kw_table, s)) |pct| {
+    if (lookupU8(&stbl.font_size_kw_table, s)) |pct| {
         st.font_size_px = clampFontPx(@divTrunc(@as(i32, root_px) * @as(i32, pct) + 50, 100));
         return;
     }
@@ -772,11 +584,11 @@ fn applyFontSize(st: *ComputedStyle, val: []const u8, parent_px: u16, root_px: u
 }
 
 noinline fn applyDeclaration(st: *ComputedStyle, decl: css.Declaration, parent: *const ComputedStyle, root_px: u16) void {
-    const prop: Prop = @enumFromInt(lookupU8(&prop_table, decl.name) orelse return);
+    const prop: Prop = @enumFromInt(lookupU8(&stbl.prop_table, decl.name) orelse return);
     const val = decl.value;
 
     switch (prop) {
-        .display => if (lookupU8(&display_table, val)) |d| {
+        .display => if (lookupU8(&stbl.display_table, val)) |d| {
             st.display = @enumFromInt(d);
         },
         .color => {
@@ -864,7 +676,7 @@ noinline fn applyDeclaration(st: *ComputedStyle, decl: css.Declaration, parent: 
                 st.text_decoration = .none;
             }
         },
-        .white_space => if (lookupU8(&white_space_table, val)) |ws| {
+        .white_space => if (lookupU8(&stbl.white_space_table, val)) |ws| {
             st.white_space = @enumFromInt(ws);
         },
         .direction => {
@@ -927,7 +739,7 @@ noinline fn applyDeclaration(st: *ComputedStyle, decl: css.Declaration, parent: 
                 }
             }
         },
-        .vertical_align => if (lookupU8(&vertical_align_table, val)) |va| {
+        .vertical_align => if (lookupU8(&stbl.vertical_align_table, val)) |va| {
             st.vertical_align = @enumFromInt(va);
         },
         .border_collapse => {
@@ -992,15 +804,15 @@ fn applyBorderShorthand(st: *ComputedStyle, val: []const u8, side: BorderSide) v
 }
 
 fn parseBorderStyle(val: []const u8) ?BorderStyle {
-    return if (lookupU8(&border_style_table, val)) |v| @enumFromInt(v) else null;
+    return if (lookupU8(&stbl.border_style_table, val)) |v| @enumFromInt(v) else null;
 }
 
 fn parseTextAlign(val: []const u8) ?TextAlign {
-    return if (lookupU8(&text_align_table, val)) |v| @enumFromInt(v) else null;
+    return if (lookupU8(&stbl.text_align_table, val)) |v| @enumFromInt(v) else null;
 }
 
 fn parseBreakValue(val: []const u8) BreakValue {
-    return if (lookupU8(&break_value_table, val)) |v| @enumFromInt(v) else .auto;
+    return if (lookupU8(&stbl.break_value_table, val)) |v| @enumFromInt(v) else .auto;
 }
 
 fn parseAttrDimension(raw: []const u8) css.Length {
