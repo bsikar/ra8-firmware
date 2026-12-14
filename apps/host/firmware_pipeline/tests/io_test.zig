@@ -4,7 +4,7 @@
 //! Zig port of `apps/host/firmware_pipeline/tests/src/test_io.c`.
 
 const std = @import("std");
-const c = @import("c");
+const io = @import("io");
 
 const FailureStage = enum {
     none,
@@ -35,7 +35,7 @@ const FakeIo = struct {
     storage: [fake_image_size]u8 = @splat(0),
 };
 
-fn fakeOpen(context: ?*anyopaque, path: [*c]const u8) callconv(.c) ?*anyopaque {
+fn fakeOpen(context: ?*anyopaque, path: ?[*:0]const u8) callconv(.c) ?*anyopaque {
     const fake: *FakeIo = @ptrCast(@alignCast(context.?));
     fake.open_count += 1;
     return if (fake.stage == .open or path == null) null else fake;
@@ -44,8 +44,8 @@ fn fakeOpen(context: ?*anyopaque, path: [*c]const u8) callconv(.c) ?*anyopaque {
 fn fakeSeek(context: ?*anyopaque, _: ?*anyopaque, _: c_long, origin: c_int) callconv(.c) c_int {
     const fake: *FakeIo = @ptrCast(@alignCast(context.?));
     fake.seek_count += 1;
-    if ((fake.stage == .seek_end and origin == c.SEEK_END) or
-        (fake.stage == .seek_start and origin == c.SEEK_SET))
+    if ((fake.stage == .seek_end and origin == 2) or
+        (fake.stage == .seek_start and origin == 0))
     {
         return -1;
     }
@@ -86,7 +86,7 @@ fn fakeRelease(context: ?*anyopaque, bytes: ?*anyopaque) callconv(.c) void {
     fake.release_count += 1;
 }
 
-fn makeOps(fake: *FakeIo) c.firmware_pipeline_io_ops_t {
+fn makeOps(fake: *FakeIo) io.firmware_pipeline_io_ops_t {
     return .{
         .context = fake,
         .open = fakeOpen,
@@ -99,12 +99,12 @@ fn makeOps(fake: *FakeIo) c.firmware_pipeline_io_ops_t {
     };
 }
 
-fn expectInvalidOps(ops: *const c.firmware_pipeline_io_ops_t, fake: *FakeIo) !void {
-    var image: c.firmware_pipeline_image_t = .{};
+fn expectInvalidOps(ops: *const io.firmware_pipeline_io_ops_t, fake: *FakeIo) !void {
+    var image: io.firmware_pipeline_image_t = .{};
     const saved = image;
     try std.testing.expectEqual(
-        c.k_firmware_pipeline_io_failed,
-        c.priv_firmware_pipeline_read_image(ops, "image.bin", &image),
+        io.k_firmware_pipeline_io_failed,
+        io.priv_firmware_pipeline_read_image(ops, "image.bin", &image),
     );
     try std.testing.expectEqualSlices(u8, std.mem.asBytes(&saved), std.mem.asBytes(&image));
     try std.testing.expectEqual(@as(u32, 0), fake.open_count);
@@ -135,11 +135,11 @@ test "invalid io providers and inputs are rejected before acquisition" {
     try expectInvalidOps(&ops, &fake);
 
     ops = makeOps(&fake);
-    var image: c.firmware_pipeline_image_t = .{};
-    try std.testing.expectEqual(c.k_firmware_pipeline_io_failed, c.priv_firmware_pipeline_read_image(null, "image.bin", &image));
-    try std.testing.expectEqual(c.k_firmware_pipeline_io_failed, c.priv_firmware_pipeline_read_image(&ops, null, &image));
-    try std.testing.expectEqual(c.k_firmware_pipeline_io_failed, c.priv_firmware_pipeline_read_image(&ops, "", &image));
-    try std.testing.expectEqual(c.k_firmware_pipeline_io_failed, c.priv_firmware_pipeline_read_image(&ops, "image.bin", null));
+    var image: io.firmware_pipeline_image_t = .{};
+    try std.testing.expectEqual(io.k_firmware_pipeline_io_failed, io.priv_firmware_pipeline_read_image(null, "image.bin", &image));
+    try std.testing.expectEqual(io.k_firmware_pipeline_io_failed, io.priv_firmware_pipeline_read_image(&ops, null, &image));
+    try std.testing.expectEqual(io.k_firmware_pipeline_io_failed, io.priv_firmware_pipeline_read_image(&ops, "", &image));
+    try std.testing.expectEqual(io.k_firmware_pipeline_io_failed, io.priv_firmware_pipeline_read_image(&ops, "image.bin", null));
     try std.testing.expectEqual(@as(u32, 0), fake.open_count);
     try std.testing.expectEqual(@as(?[*]const u8, null), @as(?[*]const u8, image.bytes));
     try std.testing.expectEqual(@as(usize, 0), image.size);
@@ -148,8 +148,8 @@ test "invalid io providers and inputs are rejected before acquisition" {
 test "empty input success and close failure paths" {
     var fake_ok: FakeIo = .{ .stage = .empty_success };
     const ops_ok = makeOps(&fake_ok);
-    var image_ok: c.firmware_pipeline_image_t = .{};
-    try std.testing.expectEqual(c.k_firmware_pipeline_io_ok, c.priv_firmware_pipeline_read_image(&ops_ok, "empty.bin", &image_ok));
+    var image_ok: io.firmware_pipeline_image_t = .{};
+    try std.testing.expectEqual(io.k_firmware_pipeline_io_ok, io.priv_firmware_pipeline_read_image(&ops_ok, "empty.bin", &image_ok));
     try std.testing.expectEqual(@as(?[*]const u8, null), @as(?[*]const u8, image_ok.bytes));
     try std.testing.expectEqual(@as(usize, 0), image_ok.size);
     try std.testing.expectEqual(@as(u32, 1), fake_ok.close_count);
@@ -159,8 +159,8 @@ test "empty input success and close failure paths" {
 
     var fake_fail: FakeIo = .{ .stage = .empty_close_failure };
     const ops_fail = makeOps(&fake_fail);
-    var image_fail: c.firmware_pipeline_image_t = .{};
-    try std.testing.expectEqual(c.k_firmware_pipeline_io_failed, c.priv_firmware_pipeline_read_image(&ops_fail, "empty.bin", &image_fail));
+    var image_fail: io.firmware_pipeline_image_t = .{};
+    try std.testing.expectEqual(io.k_firmware_pipeline_io_failed, io.priv_firmware_pipeline_read_image(&ops_fail, "empty.bin", &image_fail));
     try std.testing.expectEqual(@as(?[*]const u8, null), @as(?[*]const u8, image_fail.bytes));
     try std.testing.expectEqual(@as(usize, 0), image_fail.size);
     try std.testing.expectEqual(@as(u32, 1), fake_fail.close_count);
@@ -172,9 +172,9 @@ test "empty input success and close failure paths" {
 fn runFailure(stage: FailureStage, expected_close: u32, expected_release: u32) !void {
     var fake: FakeIo = .{ .stage = stage };
     const ops = makeOps(&fake);
-    var image: c.firmware_pipeline_image_t = .{};
+    var image: io.firmware_pipeline_image_t = .{};
     const saved = image;
-    try std.testing.expectEqual(c.k_firmware_pipeline_io_failed, c.priv_firmware_pipeline_read_image(&ops, "image.bin", &image));
+    try std.testing.expectEqual(io.k_firmware_pipeline_io_failed, io.priv_firmware_pipeline_read_image(&ops, "image.bin", &image));
     try std.testing.expectEqualSlices(u8, std.mem.asBytes(&saved), std.mem.asBytes(&image));
     try std.testing.expectEqual(expected_close, fake.close_count);
     try std.testing.expectEqual(expected_release, fake.release_count);
@@ -192,13 +192,13 @@ test "all acquisition failures and full success lifecycle release exact resource
 
     var fake: FakeIo = .{};
     const ops = makeOps(&fake);
-    var image: c.firmware_pipeline_image_t = .{};
-    try std.testing.expectEqual(c.k_firmware_pipeline_io_ok, c.priv_firmware_pipeline_read_image(&ops, "image.bin", &image));
+    var image: io.firmware_pipeline_image_t = .{};
+    try std.testing.expectEqual(io.k_firmware_pipeline_io_ok, io.priv_firmware_pipeline_read_image(&ops, "image.bin", &image));
     try std.testing.expectEqual(@as(?[*]const u8, &fake.storage), @as(?[*]const u8, image.bytes));
     try std.testing.expectEqual(@as(usize, fake.storage.len), image.size);
     try std.testing.expectEqual(@as(u32, 1), fake.close_count);
     try std.testing.expectEqual(@as(u32, 0), fake.release_count);
-    c.priv_firmware_pipeline_release_image(&ops, &image);
+    io.priv_firmware_pipeline_release_image(&ops, &image);
     try std.testing.expectEqual(@as(?[*]const u8, null), @as(?[*]const u8, image.bytes));
     try std.testing.expectEqual(@as(usize, 0), image.size);
     try std.testing.expectEqual(@as(u32, 1), fake.release_count);

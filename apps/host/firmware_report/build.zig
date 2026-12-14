@@ -5,18 +5,12 @@
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
-const Translator = @import("translate_c").Translator;
 
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{
         .default_target = ra8_build.hostDefaultTargetQuery(b),
     });
     const optimize = b.standardOptimizeOption(.{});
-
-    const core_include_dir = b.dependency("ra8_core", .{
-        .target = target,
-        .optimize = optimize,
-    }).artifact("ra8_core_zig").getEmittedIncludeTree();
 
     const c_mod = b.createModule(.{
         .root_source_file = b.path("src/firmware_report_cli.zig"),
@@ -75,34 +69,13 @@ pub fn build(b: *std.Build) void {
     const test_step = b.step("test", "Run firmware_report Zig and CLI contract tests");
 
     {
-        const cli_hdr = b.addWriteFiles().add("fr_cli_test_c.h",
-            \\#include <stdbool.h>
-            \\#include <stddef.h>
-            \\#include "firmware_report_cli_internal.h"
-            \\
-        );
-        const cli_t: Translator = .init(b.dependency("translate_c", .{}), .{
-            .c_source_file = cli_hdr,
-            .target = target,
-            .optimize = optimize,
-            .link_libc = false,
-            .default_init = true,
-        });
-        cli_t.defineCMacro("static_assert", "_Static_assert");
-        cli_t.defineCMacro("alignas", "_Alignas");
-        cli_t.defineCMacro("alignof", "_Alignof");
-        cli_t.defineCMacro("nullptr", "((void*)0)");
-        cli_t.addIncludePath(b.path("src"));
-        cli_t.addIncludePath(core_include_dir);
-
         const cli_test_mod = b.createModule(.{
             .root_source_file = b.path("tests/cli_test.zig"),
             .target = target,
             .optimize = optimize,
             .link_libc = true,
         });
-        cli_test_mod.addImport("c", cli_t.mod);
-        cli_test_mod.linkLibrary(c_lib);
+        cli_test_mod.addImport("cli", c_mod);
         const cli_test_exe = b.addTest(.{
             .name = "test_firmware_report_cli",
             .root_module = cli_test_mod,
@@ -113,34 +86,13 @@ pub fn build(b: *std.Build) void {
     }
 
     {
-        const abi_hdr = b.addWriteFiles().add("fr_abi_test_c.h",
-            \\#include <stdbool.h>
-            \\#include <stddef.h>
-            \\#include <stdint.h>
-            \\#include "firmware_report.h"
-            \\
-        );
-        const abi_t: Translator = .init(b.dependency("translate_c", .{}), .{
-            .c_source_file = abi_hdr,
-            .target = target,
-            .optimize = optimize,
-            .link_libc = false,
-            .default_init = true,
-        });
-        abi_t.defineCMacro("static_assert", "_Static_assert");
-        abi_t.defineCMacro("alignas", "_Alignas");
-        abi_t.defineCMacro("alignof", "_Alignof");
-        abi_t.defineCMacro("nullptr", "((void*)0)");
-        abi_t.addIncludePath(b.path("inc"));
-
         const abi_test_mod = b.createModule(.{
             .root_source_file = b.path("tests/abi_test.zig"),
             .target = target,
             .optimize = optimize,
             .link_libc = true,
         });
-        abi_test_mod.addImport("c", abi_t.mod);
-        abi_test_mod.addObjectFile(provider_lib.getEmittedBin());
+        abi_test_mod.addImport("abi", abi_mod);
         const abi_test_exe = b.addTest(.{
             .name = "test_firmware_report_abi",
             .root_module = abi_test_mod,

@@ -5,30 +5,6 @@
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
-const Translator = @import("translate_c").Translator;
-
-fn translateHeaders(
-    b: *std.Build,
-    target: std.Build.ResolvedTarget,
-    optimize: std.lang.OptimizeMode,
-    core_include_dir: std.Build.LazyPath,
-    name: []const u8,
-    includes: []const u8,
-) *std.Build.Module {
-    const header = b.addWriteFiles().add(name, includes);
-    const translator: Translator = .init(b.dependency("translate_c", .{}), .{
-        .c_source_file = header,
-        .target = target,
-        .optimize = optimize,
-        .link_libc = true,
-    });
-    translator.defineCMacro("static_assert", "_Static_assert");
-    translator.defineCMacro("alignof", "_Alignof");
-    translator.addIncludePath(b.path("inc"));
-    translator.addIncludePath(b.path("src"));
-    translator.addIncludePath(core_include_dir);
-    return translator.mod;
-}
 
 fn addCliContractChecks(
     b: *std.Build,
@@ -71,17 +47,18 @@ pub fn build(b: *std.Build) void {
     });
     const optimize = b.standardOptimizeOption(.{});
 
-    const core_include_dir = b.dependency("ra8_core", .{
+    const abi_types_mod = b.createModule(.{
+        .root_source_file = b.path("zig/src/abi_types.zig"),
         .target = target,
         .optimize = optimize,
-    }).artifact("ra8_core_zig").getEmittedIncludeTree();
-
-    const io_internal_h = translateHeaders(b, target, optimize, core_include_dir, "firmware_pipeline_io_c.h",
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "firmware_pipeline_io_internal.h"
-        \\
-    );
+        .pic = true,
+    });
+    const io_types_mod = b.createModule(.{
+        .root_source_file = b.path("src/io_types.zig"),
+        .target = target,
+        .optimize = optimize,
+        .pic = true,
+    });
 
     const c_mod = b.createModule(.{
         .root_source_file = b.path("src/c_support_root.zig"),
@@ -90,7 +67,6 @@ pub fn build(b: *std.Build) void {
         .pic = true,
     });
     c_mod.link_libc = true;
-    c_mod.addImport("io_c", io_internal_h);
     const c_lib = b.addLibrary(.{
         .name = "firmware_pipeline_c",
         .linkage = .static,
@@ -105,10 +81,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .pic = true,
     });
-    adapter_mod.addImport("firmware_pipeline_h", translateHeaders(b, target, optimize, core_include_dir, "firmware_pipeline_c.h",
-        \\#include "firmware_pipeline.h"
-        \\
-    ));
+    adapter_mod.addImport("abi_types", abi_types_mod);
     const zig_lib = b.addLibrary(.{
         .name = "firmware_pipeline_zig",
         .linkage = .static,
@@ -123,11 +96,8 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
         .link_libc = true,
     });
-    zig_main_mod.addImport("firmware_pipeline_main_h", translateHeaders(b, target, optimize, core_include_dir, "firmware_pipeline_main_c.h",
-        \\#include "firmware_pipeline.h"
-        \\#include "firmware_pipeline_io_internal.h"
-        \\
-    ));
+    zig_main_mod.addImport("abi_types", abi_types_mod);
+    zig_main_mod.addImport("io_types", io_types_mod);
     zig_main_mod.addObjectFile(zig_lib.getEmittedBin());
     zig_main_mod.linkLibrary(c_lib);
     const zig_main_exe = b.addExecutable(.{
@@ -154,33 +124,18 @@ pub fn build(b: *std.Build) void {
     const test_step = b.step("test", "Run firmware_pipeline Zig and CLI contract tests");
 
     {
-        const cli_hdr = b.addWriteFiles().add("fp_cli_test_c.h",
-            \\#include <stdbool.h>
-            \\#include "firmware_pipeline_cli_internal.h"
-            \\
-        );
-        const cli_t: Translator = .init(b.dependency("translate_c", .{}), .{
-            .c_source_file = cli_hdr,
+        const cli_src_mod = b.createModule(.{
+            .root_source_file = b.path("src/firmware_pipeline_cli.zig"),
             .target = target,
             .optimize = optimize,
-            .link_libc = false,
-            .default_init = true,
         });
-        cli_t.defineCMacro("static_assert", "_Static_assert");
-        cli_t.defineCMacro("alignas", "_Alignas");
-        cli_t.defineCMacro("alignof", "_Alignof");
-        cli_t.defineCMacro("nullptr", "((void*)0)");
-        cli_t.addIncludePath(b.path("src"));
-        cli_t.addIncludePath(core_include_dir);
-
         const cli_mod = b.createModule(.{
             .root_source_file = b.path("tests/cli_test.zig"),
             .target = target,
             .optimize = optimize,
             .link_libc = true,
         });
-        cli_mod.addImport("c", cli_t.mod);
-        cli_mod.linkLibrary(c_lib);
+        cli_mod.addImport("cli", cli_src_mod);
         const cli_exe = b.addTest(.{
             .name = "test_firmware_pipeline_cli",
             .root_module = cli_mod,
@@ -191,36 +146,19 @@ pub fn build(b: *std.Build) void {
     }
 
     {
-        const io_hdr = b.addWriteFiles().add("fp_io_test_c.h",
-            \\#include <stdbool.h>
-            \\#include <stddef.h>
-            \\#include <stdint.h>
-            \\#include <stdio.h>
-            \\#include "firmware_pipeline_io_internal.h"
-            \\
-        );
-        const io_t: Translator = .init(b.dependency("translate_c", .{}), .{
-            .c_source_file = io_hdr,
+        const io_src_mod = b.createModule(.{
+            .root_source_file = b.path("src/firmware_pipeline_io.zig"),
             .target = target,
             .optimize = optimize,
             .link_libc = true,
-            .default_init = true,
         });
-        io_t.defineCMacro("static_assert", "_Static_assert");
-        io_t.defineCMacro("alignas", "_Alignas");
-        io_t.defineCMacro("alignof", "_Alignof");
-        io_t.defineCMacro("nullptr", "((void*)0)");
-        io_t.addIncludePath(b.path("src"));
-        io_t.addIncludePath(core_include_dir);
-
         const io_mod = b.createModule(.{
             .root_source_file = b.path("tests/io_test.zig"),
             .target = target,
             .optimize = optimize,
             .link_libc = true,
         });
-        io_mod.addImport("c", io_t.mod);
-        io_mod.linkLibrary(c_lib);
+        io_mod.addImport("io", io_src_mod);
         const io_exe = b.addTest(.{
             .name = "test_firmware_pipeline_io",
             .root_module = io_mod,
@@ -231,34 +169,13 @@ pub fn build(b: *std.Build) void {
     }
 
     {
-        const abi_hdr = b.addWriteFiles().add("fp_abi_test_c.h",
-            \\#include <stdbool.h>
-            \\#include <stddef.h>
-            \\#include <stdint.h>
-            \\#include "firmware_pipeline.h"
-            \\
-        );
-        const abi_t: Translator = .init(b.dependency("translate_c", .{}), .{
-            .c_source_file = abi_hdr,
-            .target = target,
-            .optimize = optimize,
-            .link_libc = false,
-            .default_init = true,
-        });
-        abi_t.defineCMacro("static_assert", "_Static_assert");
-        abi_t.defineCMacro("alignas", "_Alignas");
-        abi_t.defineCMacro("alignof", "_Alignof");
-        abi_t.defineCMacro("nullptr", "((void*)0)");
-        abi_t.addIncludePath(b.path("inc"));
-
         const abi_mod = b.createModule(.{
             .root_source_file = b.path("tests/abi_test.zig"),
             .target = target,
             .optimize = optimize,
             .link_libc = true,
         });
-        abi_mod.addImport("c", abi_t.mod);
-        abi_mod.addObjectFile(zig_lib.getEmittedBin());
+        abi_mod.addImport("adapter", adapter_mod);
         const abi_exe = b.addTest(.{
             .name = "test_firmware_pipeline_abi",
             .root_module = abi_mod,

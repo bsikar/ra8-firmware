@@ -4,7 +4,13 @@
 //! Bounded image acquisition and hosted provider implementation in pure Zig.
 
 const std = @import("std");
-const c = @import("io_c");
+pub const types = @import("io_types.zig");
+
+pub const firmware_pipeline_io_status_t = types.firmware_pipeline_io_status_t;
+pub const k_firmware_pipeline_io_ok = types.k_firmware_pipeline_io_ok;
+pub const k_firmware_pipeline_io_failed = types.k_firmware_pipeline_io_failed;
+pub const firmware_pipeline_image_t = types.firmware_pipeline_image_t;
+pub const firmware_pipeline_io_ops_t = types.firmware_pipeline_io_ops_t;
 
 const max_image_bytes: usize = 16 * 1024 * 1024;
 const posix_seek_set: c_int = 0;
@@ -64,7 +70,7 @@ fn hostRelease(_: ?*anyopaque, bytes: ?*anyopaque) callconv(.c) void {
     free(bytes);
 }
 
-const g_host_ops: c.firmware_pipeline_io_ops_t = .{
+const g_host_ops: firmware_pipeline_io_ops_t = .{
     .context = null,
     .open = hostOpen,
     .seek = hostSeek,
@@ -75,60 +81,60 @@ const g_host_ops: c.firmware_pipeline_io_ops_t = .{
     .release = hostRelease,
 };
 
-pub export fn priv_firmware_pipeline_host_io() callconv(.c) *const c.firmware_pipeline_io_ops_t {
+pub export fn priv_firmware_pipeline_host_io() callconv(.c) *const firmware_pipeline_io_ops_t {
     return &g_host_ops;
 }
 
-fn validOps(ops: ?*const c.firmware_pipeline_io_ops_t) bool {
+fn validOps(ops: ?*const firmware_pipeline_io_ops_t) bool {
     const o = ops orelse return false;
     return o.open != null and o.seek != null and o.tell != null and
         o.allocate != null and o.read != null and o.close != null and o.release != null;
 }
 
 pub export fn priv_firmware_pipeline_read_image(
-    ops: ?*const c.firmware_pipeline_io_ops_t,
+    ops: ?*const firmware_pipeline_io_ops_t,
     path: ?[*:0]const u8,
-    out_image: ?*c.firmware_pipeline_image_t,
-) callconv(.c) c.firmware_pipeline_io_status_t {
+    out_image: ?*firmware_pipeline_image_t,
+) callconv(.c) firmware_pipeline_io_status_t {
     if (!validOps(ops) or path == null or path.?[0] == 0 or out_image == null) {
-        return c.k_firmware_pipeline_io_failed;
+        return k_firmware_pipeline_io_failed;
     }
     const o = ops.?;
-    const file = o.open.?(o.context, path) orelse return c.k_firmware_pipeline_io_failed;
+    const file = o.open.?(o.context, path) orelse return k_firmware_pipeline_io_failed;
 
     if (o.seek.?(o.context, file, 0, posix_seek_end) != 0) {
         _ = o.close.?(o.context, file);
-        return c.k_firmware_pipeline_io_failed;
+        return k_firmware_pipeline_io_failed;
     }
     const measured = o.tell.?(o.context, file);
     if (measured < 0 or @as(usize, @intCast(measured)) > max_image_bytes or
         o.seek.?(o.context, file, 0, posix_seek_set) != 0)
     {
         _ = o.close.?(o.context, file);
-        return c.k_firmware_pipeline_io_failed;
+        return k_firmware_pipeline_io_failed;
     }
     const size: usize = @intCast(measured);
     const bytes: ?*anyopaque = if (size == 0) null else o.allocate.?(o.context, size);
     if (size != 0 and bytes == null) {
         _ = o.close.?(o.context, file);
-        return c.k_firmware_pipeline_io_failed;
+        return k_firmware_pipeline_io_failed;
     }
     if (size != 0 and o.read.?(o.context, bytes, size, file) != size) {
         o.release.?(o.context, bytes);
         _ = o.close.?(o.context, file);
-        return c.k_firmware_pipeline_io_failed;
+        return k_firmware_pipeline_io_failed;
     }
     if (o.close.?(o.context, file) != 0) {
         if (bytes != null) o.release.?(o.context, bytes);
-        return c.k_firmware_pipeline_io_failed;
+        return k_firmware_pipeline_io_failed;
     }
     out_image.?.* = .{ .bytes = @ptrCast(bytes), .size = size };
-    return c.k_firmware_pipeline_io_ok;
+    return k_firmware_pipeline_io_ok;
 }
 
 pub export fn priv_firmware_pipeline_release_image(
-    ops: ?*const c.firmware_pipeline_io_ops_t,
-    image: ?*c.firmware_pipeline_image_t,
+    ops: ?*const firmware_pipeline_io_ops_t,
+    image: ?*firmware_pipeline_image_t,
 ) callconv(.c) void {
     const o = ops orelse return;
     const img = image orelse return;

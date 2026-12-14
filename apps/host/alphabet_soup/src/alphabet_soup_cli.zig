@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const soup = @import("alphabet_soup.zig");
 
 const file_work_cap: usize = 64;
 const read_chunk_bytes: u32 = 1024;
@@ -60,7 +61,7 @@ pub export fn priv_alphabet_soup_read_all(
     const out_size = out_size_opt orelse return c.k_ra8_err_null_ptr;
 
     var total: u32 = 0;
-    const max_steps: u32 = (c.k_soup_max_file_capacity / read_chunk_bytes) + 2;
+    const max_steps: u32 = (soup.k_soup_max_file_capacity / read_chunk_bytes) + 2;
     var step: u32 = 0;
     while (step < max_steps) : (step += 1) {
         const remaining = capacity - total;

@@ -4,7 +4,8 @@
 //! Zig port of `apps/host/firmware_pipeline/tests/src/test_abi.c`.
 
 const std = @import("std");
-const c = @import("c");
+const adapter = @import("adapter");
+const c = adapter.c;
 
 test "firmware_pipeline_analyze ABI contract and unchanged outputs on error" {
     const input = [_]u8{ 0, 0xff, 7 };
@@ -17,7 +18,7 @@ test "firmware_pipeline_analyze ABI contract and unchanged outputs on error" {
 
     try std.testing.expectEqual(
         c.k_firmware_pipeline_ok,
-        c.firmware_pipeline_analyze(&config, &input, input.len, &result),
+        adapter.firmware_pipeline_analyze(&config, &input, input.len, &result),
     );
     try std.testing.expectEqual(@as(u64, 3), result.byte_count);
     try std.testing.expectEqual(@as(u64, 1), result.zero_count);
@@ -29,7 +30,7 @@ test "firmware_pipeline_analyze ABI contract and unchanged outputs on error" {
     config.abi_version = 0;
     try std.testing.expectEqual(
         c.k_firmware_pipeline_invalid_argument,
-        c.firmware_pipeline_analyze(&config, &input, input.len, &result),
+        adapter.firmware_pipeline_analyze(&config, &input, input.len, &result),
     );
     try std.testing.expectEqualSlices(u8, std.mem.asBytes(&saved), std.mem.asBytes(&result));
     config.abi_version = c.k_firmware_pipeline_abi_version;
@@ -37,37 +38,37 @@ test "firmware_pipeline_analyze ABI contract and unchanged outputs on error" {
     config.reserved0 = 1;
     try std.testing.expectEqual(
         c.k_firmware_pipeline_invalid_argument,
-        c.firmware_pipeline_analyze(&config, &input, input.len, &result),
+        adapter.firmware_pipeline_analyze(&config, &input, input.len, &result),
     );
     try std.testing.expectEqualSlices(u8, std.mem.asBytes(&saved), std.mem.asBytes(&result));
     config.reserved0 = 0;
 
     try std.testing.expectEqual(
         c.k_firmware_pipeline_invalid_argument,
-        c.firmware_pipeline_analyze(null, &input, input.len, &result),
+        adapter.firmware_pipeline_analyze(null, &input, input.len, &result),
     );
     try std.testing.expectEqualSlices(u8, std.mem.asBytes(&saved), std.mem.asBytes(&result));
 
     try std.testing.expectEqual(
         c.k_firmware_pipeline_invalid_argument,
-        c.firmware_pipeline_analyze(&config, null, input.len, &result),
+        adapter.firmware_pipeline_analyze(&config, null, input.len, &result),
     );
     try std.testing.expectEqualSlices(u8, std.mem.asBytes(&saved), std.mem.asBytes(&result));
 
     try std.testing.expectEqual(
         c.k_firmware_pipeline_invalid_argument,
-        c.firmware_pipeline_analyze(&config, &input, input.len, null),
+        adapter.firmware_pipeline_analyze(&config, &input, input.len, null),
     );
 
     try std.testing.expectEqual(
         c.k_firmware_pipeline_invalid_size,
-        c.firmware_pipeline_analyze(&config, &input, (16 * 1024 * 1024) + 1, &result),
+        adapter.firmware_pipeline_analyze(&config, &input, (16 * 1024 * 1024) + 1, &result),
     );
     try std.testing.expectEqualSlices(u8, std.mem.asBytes(&saved), std.mem.asBytes(&result));
 
     try std.testing.expectEqual(
         c.k_firmware_pipeline_empty_image,
-        c.firmware_pipeline_analyze(&config, &input, 0, &result),
+        adapter.firmware_pipeline_analyze(&config, &input, 0, &result),
     );
     try std.testing.expectEqualSlices(u8, std.mem.asBytes(&saved), std.mem.asBytes(&result));
 }

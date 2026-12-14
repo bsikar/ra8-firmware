@@ -2,17 +2,8 @@
 # Do not hand-add entries. This allowlist may only shrink as first-party
 # C/C++/Obj-C/Rust/Go files are ported to Zig or removed (RA8FW-1432, RA8FW-1561).
 apps/board/stand_alone/ereader/inc/er_lowpower.h
-apps/board/stand_alone/ereader/inc/er_ns_nsc_guard.h
 apps/board/stand_alone/ereader/inc/er_panel.h
 apps/board/stand_alone/ereader/inc/er_render_accel.h
-apps/board/stand_alone/ereader/src/main.c
-apps/host/alphabet_soup/inc/alphabet_soup.h
-apps/host/alphabet_soup/src/alphabet_soup_cli_internal.h
-apps/host/firmware_pipeline/inc/firmware_pipeline.h
-apps/host/firmware_pipeline/src/firmware_pipeline_cli_internal.h
-apps/host/firmware_pipeline/src/firmware_pipeline_io_internal.h
-apps/host/firmware_report/inc/firmware_report.h
-apps/host/firmware_report/src/firmware_report_cli_internal.h
 apps/shared_libs/book/inc/book.h
 apps/shared_libs/book/inc/book_chunked.h
 apps/shared_libs/book/inc/book_library.h

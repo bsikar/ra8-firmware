@@ -6,6 +6,27 @@
 const std = @import("std");
 const c = @import("c");
 
+pub const k_soup_max_grid_rows: u32 = 128;
+pub const k_soup_max_grid_cols: u32 = 128;
+pub const k_soup_max_word_chars: u32 = 128;
+pub const k_soup_max_file_capacity: u32 = 65536;
+pub const k_soup_max_parse_steps: u32 = 65536;
+pub const k_soup_max_line_steps: u32 = 1024;
+pub const k_soup_max_dim_digits: u32 = 8;
+pub const k_soup_direction_count: u32 = 8;
+
+pub const soup_grid_t = extern struct {
+    row_count: u32 = 0,
+    col_count: u32 = 0,
+    cells: [k_soup_max_grid_rows][k_soup_max_grid_cols]u8 = @splat(@splat(0)),
+};
+
+pub const soup_context_t = extern struct {
+    grid: soup_grid_t = .{},
+    word_buffer: [k_soup_max_word_chars]u8 = @splat(0),
+    search_key_buffer: [k_soup_max_word_chars]u8 = @splat(0),
+};
+
 const SoupDir = struct {
     delta_row: i32,
     delta_col: i32,
@@ -25,13 +46,13 @@ const search_directions = [8]SoupDir{
 const decimal_base: u32 = 10;
 const decimal_overflow_cap: u32 = 429496729;
 
-pub export fn soup_init(ctx: ?*c.soup_context_t) callconv(.c) c.ra8_err_t {
+pub export fn soup_init(ctx: ?*soup_context_t) callconv(.c) c.ra8_err_t {
     const out = ctx orelse return c.k_ra8_err_null_ptr;
-    out.* = std.mem.zeroes(c.soup_context_t);
+    out.* = std.mem.zeroes(soup_context_t);
     return c.k_ra8_ok;
 }
 
-fn matchRay(grid: *const c.soup_grid_t, key: [*:0]const u8, span: i32, r: i32, c_idx: i32, dir: SoupDir) bool {
+fn matchRay(grid: *const soup_grid_t, key: [*:0]const u8, span: i32, r: i32, c_idx: i32, dir: SoupDir) bool {
     const end_row = r + dir.delta_row * span;
     const end_col = c_idx + dir.delta_col * span;
     const rows: i32 = @intCast(grid.row_count);
@@ -47,7 +68,7 @@ fn matchRay(grid: *const c.soup_grid_t, key: [*:0]const u8, span: i32, r: i32, c
 }
 
 fn checkCell(
-    grid: *const c.soup_grid_t,
+    grid: *const soup_grid_t,
     key: [*:0]const u8,
     span: i32,
     r: i32,
@@ -66,7 +87,7 @@ fn checkCell(
 }
 
 pub export fn soup_find_word(
-    grid_opt: ?*const c.soup_grid_t,
+    grid_opt: ?*const soup_grid_t,
     key_opt: ?[*:0]const u8,
     key_len: u32,
     out_start_row: ?*u32,
@@ -80,9 +101,9 @@ pub export fn soup_find_word(
     const sc = out_start_col orelse return false;
     const er = out_end_row orelse return false;
     const ec = out_end_col orelse return false;
-    if (key_len == 0 or key_len > c.k_soup_max_word_chars or
-        grid.row_count == 0 or grid.row_count > c.k_soup_max_grid_rows or
-        grid.col_count == 0 or grid.col_count > c.k_soup_max_grid_cols)
+    if (key_len == 0 or key_len > k_soup_max_word_chars or
+        grid.row_count == 0 or grid.row_count > k_soup_max_grid_rows or
+        grid.col_count == 0 or grid.col_count > k_soup_max_grid_cols)
     {
         return false;
     }
@@ -110,7 +131,7 @@ fn parseU32(text: []const u8, pos: *usize) union(enum) { ok: u32, err: c.ra8_err
     var val: u32 = 0;
     var found = false;
     var i: u32 = 0;
-    while (i < c.k_soup_max_dim_digits) : (i += 1) {
+    while (i < k_soup_max_dim_digits) : (i += 1) {
         if (pos.* >= text.len) break;
         const ch = text[pos.*];
         if (ch < '0' or ch > '9') break;
@@ -126,7 +147,7 @@ fn parseU32(text: []const u8, pos: *usize) union(enum) { ok: u32, err: c.ra8_err
 
 fn skipEol(text: []const u8, pos: *usize) void {
     var step: u32 = 0;
-    while (step < c.k_soup_max_line_steps and pos.* < text.len) : (step += 1) {
+    while (step < k_soup_max_line_steps and pos.* < text.len) : (step += 1) {
         if (text[pos.*] != '\r' and text[pos.*] != '\n') break;
         pos.* += 1;
     }
@@ -146,7 +167,7 @@ fn parseDimensions(text: []const u8, pos: *usize, out_rows: *u32, out_cols: *u32
         .err => |e| return e,
     };
     skipEol(text, pos);
-    if (rows == 0 or rows > c.k_soup_max_grid_rows or cols == 0 or cols > c.k_soup_max_grid_cols) {
+    if (rows == 0 or rows > k_soup_max_grid_rows or cols == 0 or cols > k_soup_max_grid_cols) {
         return c.k_ra8_err_range_check_failed;
     }
     out_rows.* = rows;
@@ -154,10 +175,10 @@ fn parseDimensions(text: []const u8, pos: *usize, out_rows: *u32, out_cols: *u32
     return c.k_ra8_ok;
 }
 
-fn parseSingleRow(text: []const u8, pos: *usize, row_cells: *[c.k_soup_max_grid_cols]u8, expected_cols: u32) c.ra8_err_t {
+fn parseSingleRow(text: []const u8, pos: *usize, row_cells: *[k_soup_max_grid_cols]u8, expected_cols: u32) c.ra8_err_t {
     var col: u32 = 0;
     var step: u32 = 0;
-    while (step < c.k_soup_max_line_steps and pos.* < text.len) : (step += 1) {
+    while (step < k_soup_max_line_steps and pos.* < text.len) : (step += 1) {
         const ch = text[pos.*];
         if (ch == 0 or ch == '\n' or ch == '\r') break;
         if (ch != ' ' and ch != '\t') {
@@ -189,7 +210,7 @@ fn parseWordEntry(text: []const u8, pos: *usize, word: []u8, search_key: []u8) u
     var word_len: u32 = 0;
     var search_len: u32 = 0;
     var step: u32 = 0;
-    while (step < c.k_soup_max_line_steps and pos.* < text.len) : (step += 1) {
+    while (step < k_soup_max_line_steps and pos.* < text.len) : (step += 1) {
         const ch = text[pos.*];
         if (ch == 0 or ch == '\r' or ch == '\n') break;
         if (word_len + 1 < word.len) {
@@ -209,7 +230,7 @@ fn parseWordEntry(text: []const u8, pos: *usize, word: []u8, search_key: []u8) u
 }
 
 pub export fn soup_solve(
-    ctx_opt: ?*c.soup_context_t,
+    ctx_opt: ?*soup_context_t,
     text_opt: ?[*]const u8,
     text_len: u32,
     stream_opt: ?*c.ra8_io_stream_t,
@@ -217,7 +238,7 @@ pub export fn soup_solve(
     const ctx = ctx_opt orelse return c.k_ra8_err_null_ptr;
     const text_ptr = text_opt orelse return c.k_ra8_err_null_ptr;
     const out_stream = stream_opt orelse return c.k_ra8_err_null_ptr;
-    if (text_len == 0 or text_len > c.k_soup_max_file_capacity) return c.k_ra8_err_invalid_size;
+    if (text_len == 0 or text_len > k_soup_max_file_capacity) return c.k_ra8_err_invalid_size;
 
     const init_rc = soup_init(ctx);
     if (init_rc != c.k_ra8_ok) return init_rc;
@@ -234,7 +255,7 @@ pub export fn soup_solve(
     }
 
     var step: u32 = 0;
-    while (step < c.k_soup_max_parse_steps and pos < text.len) : (step += 1) {
+    while (step < k_soup_max_parse_steps and pos < text.len) : (step += 1) {
         if (text[pos] == 0) break;
         @memset(&ctx.word_buffer, 0);
         @memset(&ctx.search_key_buffer, 0);

@@ -31,8 +31,6 @@ const Deps = struct {
 
 fn configureCommonModule(b: *std.Build, mod: *std.Build.Module, deps: Deps) void {
     mod.link_libc = true;
-    mod.addIncludePath(b.path("inc"));
-    mod.addIncludePath(b.path("src"));
     mod.addIncludePath(b.path("../../../port/posix/inc"));
     mod.addIncludePath(b.path("../../../port/posix/src"));
     mod.linkLibrary(deps.posix_lib);
@@ -83,8 +81,6 @@ pub fn build(b: *std.Build) void {
         \\#include <stdint.h>
         \\#include <stdlib.h>
         \\#include <unistd.h>
-        \\#include "alphabet_soup.h"
-        \\#include "alphabet_soup_cli_internal.h"
         \\#include "fw_if_fs.h"
         \\#include "fw_if_fs_posix.h"
         \\#include "fw_if_fs_types.h"
@@ -106,8 +102,6 @@ pub fn build(b: *std.Build) void {
     soup_translator.defineCMacro("static_assert", "_Static_assert");
     soup_translator.defineCMacro("alignas", "_Alignas");
     soup_translator.defineCMacro("nullptr", "((void*)0)");
-    soup_translator.addIncludePath(b.path("inc"));
-    soup_translator.addIncludePath(b.path("src"));
     soup_translator.addIncludePath(b.path("../../../port/posix/inc"));
     soup_translator.addIncludePath(b.path("../../../port/posix/src"));
     soup_translator.addIncludePath(deps.if_lib.getEmittedIncludeTree());
@@ -122,20 +116,14 @@ pub fn build(b: *std.Build) void {
     });
     soup_lib_mod.addImport("c", soup_translator.mod);
     configureCommonModule(b, soup_lib_mod, deps);
-    const soup_lib = b.addLibrary(.{
-        .name = "alphabet_soup_zig",
-        .linkage = .static,
-        .root_module = soup_lib_mod,
-    });
-
     const app_mod = b.createModule(.{
         .root_source_file = b.path("src/main.zig"),
         .target = target,
         .optimize = optimize,
     });
     app_mod.addImport("c", soup_translator.mod);
+    app_mod.addImport("soup", soup_lib_mod);
     configureCommonModule(b, app_mod, deps);
-    app_mod.linkLibrary(soup_lib);
     const exe = b.addExecutable(.{
         .name = "alphabet_soup",
         .root_module = app_mod,
@@ -158,8 +146,8 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     test_mod.addImport("c", soup_translator.mod);
+    test_mod.addImport("soup", soup_lib_mod);
     configureCommonModule(b, test_mod, deps);
-    test_mod.linkLibrary(soup_lib);
     const unit_tests = b.addTest(.{
         .name = "test_alphabet_soup",
         .root_module = test_mod,
