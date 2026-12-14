@@ -21,18 +21,12 @@ const Translator = @import("translate_c").Translator;
 /// are fetched; Zig fetches them and re-runs the configure.
 const Headers = struct {
     public: *std.Build.Module,
-    capture: *std.Build.Module,
     rpc: ?*std.Build.Module,
 };
 
 const public_header =
     \\#include <stdbool.h>
     \\#include "ra8_c6link.h"
-    \\
-;
-const capture_header =
-    \\#include <stdbool.h>
-    \\#include "ra8_c6link_capture.h"
     \\
 ;
 const rpc_header =
@@ -75,8 +69,7 @@ fn translateHeaders(
 ) Headers {
     const public = translate(b, target, optimize, core_include_dir, "c6link_c.h", public_header);
     public.defineCMacro("alignas", "_Alignas");
-    const capture = translate(b, target, optimize, core_include_dir, "c6link_capture_c.h", capture_header);
-    return .{ .public = public.mod, .capture = capture.mod, .rpc = translateRpc(b, target, optimize, core_include_dir) };
+    return .{ .public = public.mod, .rpc = translateRpc(b, target, optimize, core_include_dir) };
 }
 
 /// The private header and the vendored esp-hosted and protobuf-c headers it
@@ -341,7 +334,6 @@ fn addVendorHeaders(module: *std.Build.Module, headers: Headers) void {
 /// The public and capture views the ABI files read `ra8_c6link_t` from.
 fn addHeaders(module: *std.Build.Module, headers: Headers) void {
     module.addImport("c6link_h", headers.public);
-    module.addImport("c6link_capture_h", headers.capture);
 }
 
 /// The poll pump and the frame dispatcher: the loop on a scripted port, and

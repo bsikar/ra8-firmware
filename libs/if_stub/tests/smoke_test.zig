@@ -7,12 +7,13 @@
 
 const std = @import("std");
 const c = @import("c");
+const clock_stub_abi = @import("clock_stub_abi");
 
 comptime {
     // clock_stub_smoke
     if (c.K_FW_CLOCK_MODULE_KIND_COUNT != 20) @compileError("clock module-kind count drifted");
-    if (@sizeOf(c.fw_clock_stub_row_t) != 8) @compileError("clock stub row size drifted");
-    if (@offsetOf(c.fw_clock_stub_row_t, "rate_hz") != 0) @compileError("clock stub row offset drifted");
+    if (@sizeOf(clock_stub_abi.Row) != 8) @compileError("clock stub row size drifted");
+    if (@offsetOf(clock_stub_abi.Row, "rate_hz") != 0) @compileError("clock stub row offset drifted");
 
     // gpio_stub_smoke
     if (c.K_FW_GPIO_DIRECTION_COUNT != 3) @compileError("gpio direction enum drifted");
@@ -56,7 +57,7 @@ comptime {
 }
 
 test "if_stub header contract layouts" {
-    try std.testing.expectEqual(@as(usize, 8), @sizeOf(c.fw_clock_stub_row_t));
+    try std.testing.expectEqual(@as(usize, 8), @sizeOf(clock_stub_abi.Row));
     try std.testing.expectEqual(@as(usize, 2), @sizeOf(c.fw_gpio_pin_cfg_t));
     try std.testing.expectEqual(@as(usize, 8), @sizeOf(c.fw_uart_config_t));
 }

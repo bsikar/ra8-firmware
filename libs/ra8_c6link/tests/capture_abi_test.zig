@@ -62,7 +62,7 @@ fn innerRows(inner: *Inner) c.ra8_c6link_transport_t {
 test "bound rows forward and report edges, tx and rx with trailing zeros dropped" {
     var inner: Inner = .{};
     var text: Text = .{};
-    var cap: c.ra8_c6link_capture_t = undefined;
+    var cap: capture.ra8_c6link_capture_t = undefined;
     var bound: c.ra8_c6link_transport_t = undefined;
     const rows = innerRows(&inner);
     try std.testing.expectEqual(@as(c.ra8_err_t, 0), capture.ra8_c6link_capture_bind(&cap, &rows, sink, &text, &bound));
@@ -90,7 +90,7 @@ test "bound rows forward and report edges, tx and rx with trailing zeros dropped
 test "an all-zero frame has no hex, a failed transfer logs tx only, and long frames are chunked" {
     var inner: Inner = .{ .verdict = 0x402 };
     var text: Text = .{};
-    var cap: c.ra8_c6link_capture_t = undefined;
+    var cap: capture.ra8_c6link_capture_t = undefined;
     var bound: c.ra8_c6link_transport_t = undefined;
     const rows = innerRows(&inner);
     try std.testing.expectEqual(@as(c.ra8_err_t, 0), capture.ra8_c6link_capture_bind(&cap, &rows, sink, &text, &bound));
@@ -113,7 +113,7 @@ test "an all-zero frame has no hex, a failed transfer logs tx only, and long fra
 test "bind refuses null pointers, a missing row and a missing sink" {
     var inner: Inner = .{};
     var text: Text = .{};
-    var cap: c.ra8_c6link_capture_t = undefined;
+    var cap: capture.ra8_c6link_capture_t = undefined;
     var bound: c.ra8_c6link_transport_t = undefined;
     var rows = innerRows(&inner);
     try std.testing.expectEqual(@as(c.ra8_err_t, 0x504), capture.ra8_c6link_capture_bind(null, &rows, sink, &text, &bound));
