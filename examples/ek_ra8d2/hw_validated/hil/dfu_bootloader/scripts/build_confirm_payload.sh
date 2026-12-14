@@ -5,8 +5,8 @@
 # build_confirm_payload.sh -- build the confirming copy-to-run sample payload.
 #
 # Links confirm_payload.zig at k_ra8_dfu_run_base (0x22020000) against
-# libra8_dfu_boot.a and ra8_hal flash/wdt units so the sample payload
-# performs its self-test and calls ra8_dfu_confirm().
+# libra8_dfu_boot.a, libra8_hal.a, libra8_core.a, and libra8_arch.a so the
+# sample payload performs its self-test and calls ra8_dfu_confirm().
 #
 # Usage: examples/ek_ra8d2/hw_validated/hil/dfu_bootloader/scripts/build_confirm_payload.sh [build_dir] [out.bin]
 set -euo pipefail
@@ -24,13 +24,15 @@ ZIG="${ZIG_BIN:-zig}"
 
 mkdir -p "$BLD" "$(dirname "$OUT")"
 
-# Build libra8_dfu_boot.a, libra8_hal.a, and libra8_core.a for cortex_m85 via Zig.
+# Build libra8_dfu_boot.a, libra8_hal.a, libra8_core.a, and libra8_arch.a for cortex_m85 via Zig.
 (cd "$REPO_ROOT/libs/ra8_dfu" && \
   "$ZIG" build -Dtarget=thumb-freestanding-eabihf -Dcpu=cortex_m85 -Doptimize=ReleaseSmall -p "$BLD/dfu")
 (cd "$REPO_ROOT/libs/ra8_hal" && \
   "$ZIG" build -Dtarget=thumb-freestanding-eabihf -Dcpu=cortex_m85 -Doptimize=ReleaseSmall -p "$BLD/hal")
 (cd "$REPO_ROOT/libs/ra8_core" && \
   "$ZIG" build -Dtarget=thumb-freestanding-eabihf -Dcpu=cortex_m85 -Doptimize=ReleaseSmall -p "$BLD/core")
+(cd "$REPO_ROOT/arch/armv8m" && \
+  "$ZIG" build -Dtarget=thumb-freestanding-eabihf -Dcpu=cortex_m85 -Doptimize=ReleaseSmall -p "$BLD/arch")
 
 "$ZIG" build-obj \
   -target thumb-freestanding-eabihf -mcpu cortex_m85 -O ReleaseSmall \
@@ -45,17 +47,13 @@ mkdir -p "$BLD" "$(dirname "$OUT")"
   -fno-unwind-tables -fno-asynchronous-unwind-tables \
   -ffunction-sections -fdata-sections -Wl,--gc-sections \
   -Wall -Wextra -Werror \
-  -I"$REPO_ROOT/libs/ra8_dfu/inc" \
-  -I"$REPO_ROOT/libs/ra8_hal/inc" \
-  -I"$REPO_ROOT/libs/ra8_hal/src" \
-  -I"$REPO_ROOT/libs/ra8_core/inc" \
   -T "$APP_DIR/payload/confirm_payload.ld" \
   "$BLD/confirm_payload.o" \
-  "$REPO_ROOT/libs/ra8_hal/src/ra8_flash.c" \
   -Wl,--start-group \
     "$BLD/dfu/lib/libra8_dfu_boot.a" \
     "$BLD/hal/lib/libra8_hal.a" \
     "$BLD/core/lib/libra8_core.a" \
+    "$BLD/arch/lib/libra8_arch.a" \
     -lgcc \
   -Wl,--end-group \
   -o "$ELF"

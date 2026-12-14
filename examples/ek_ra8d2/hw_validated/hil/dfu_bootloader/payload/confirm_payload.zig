@@ -104,7 +104,7 @@ pub export fn payload_reset() callconv(.c) noreturn {
 }
 
 /// 2-entry vector table placed at `k_ra8_dfu_run_base`.
-export const s_vectors: [2]usize linksection(".vectors") = .{
-    @intFromPtr(&g_ra8_ls_stack_top),
-    @intFromPtr(&payload_reset),
+export const s_vectors: [2]*const anyopaque linksection(".vectors") = .{
+    @ptrCast(&g_ra8_ls_stack_top),
+    @ptrCast(&payload_reset),
 };

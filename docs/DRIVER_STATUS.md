@@ -40,7 +40,7 @@ Where each column comes from:
 A driver with no sources is a contract declared but not implemented here. One
 with no tests and no apps is exactly the gap this page exists to make visible.
 
-81 drivers: 1 named by a host test, 3 named by an app, 77 by neither, 81 declared but not implemented here.
+81 drivers: 1 named by a host test, 0 named by an app, 80 by neither, 81 declared but not implemented here.
 
 | Driver | Src | Hdr | API | Tests | Apps |
 |---|---:|---:|---:|---:|---:|
@@ -54,7 +54,7 @@ with no tests and no apps is exactly the gap this page exists to make visible.
 | `ra8_cache` | 0 | 1 | 11 | 0 | 0 |
 | `ra8_canfd` | 0 | 1 | 18 | 0 | 0 |
 | `ra8_ceu` | 0 | 3 | 27 | 0 | 0 |
-| `ra8_cgc` | 0 | 1 | 12 | 0 | 1 |
+| `ra8_cgc` | 0 | 1 | 12 | 0 | 0 |
 | `ra8_cnecc` | 0 | 1 | 25 | 0 | 0 |
 | `ra8_crc` | 0 | 1 | 8 | 1 | 0 |
 | `ra8_dac_b` | 0 | 1 | 12 | 0 | 0 |
@@ -94,7 +94,7 @@ with no tests and no apps is exactly the gap this page exists to make visible.
 | `ra8_mipi_phy` | 0 | 4 | 40 | 0 | 0 |
 | `ra8_mpc` | 0 | 1 | 7 | 0 | 0 |
 | `ra8_mstp` | 0 | 1 | 5 | 0 | 0 |
-| `ra8_npu` | 0 | 5 | 26 | 0 | 1 |
+| `ra8_npu` | 0 | 5 | 26 | 0 | 0 |
 | `ra8_ofs` | 0 | 1 | 0 | 0 | 0 |
 | `ra8_pcntr` | 0 | 1 | 2 | 0 | 0 |
 | `ra8_pdg` | 0 | 1 | 23 | 0 | 0 |
@@ -123,5 +123,5 @@ with no tests and no apps is exactly the gap this page exists to make visible.
 | `ra8_usb` | 0 | 16 | 149 | 0 | 0 |
 | `ra8_vin` | 0 | 3 | 37 | 0 | 0 |
 | `ra8_vreg` | 0 | 1 | 17 | 0 | 0 |
-| `ra8_wdt` | 0 | 1 | 22 | 0 | 1 |
+| `ra8_wdt` | 0 | 1 | 22 | 0 | 0 |
 | `ra8_xspi` | 0 | 1 | 22 | 0 | 0 |

@@ -139,8 +139,7 @@ noinline fn mveVqrshlS32(src: [*]const i32, dst: [*]i32, shift: i32) void {
         : [src] "{r0}" (src),
           [dst] "{r1}" (dst),
           [shift] "{r2}" (shift),
-        : .{ .d0 = true, .d1 = true, .memory = true }
-    );
+        : .{ .d0 = true, .d1 = true, .memory = true });
 }
 
 noinline fn mveVmladavaS8(acc_in: i32, a: [*]const i8, b: [*]const i8) i32 {
@@ -152,8 +151,7 @@ noinline fn mveVmladavaS8(acc_in: i32, a: [*]const i8, b: [*]const i8) i32 {
         : [acc] "{r0}" (acc_in),
           [a] "{r1}" (a),
           [b] "{r2}" (b),
-        : .{ .d0 = true, .d1 = true, .d2 = true, .d3 = true, .memory = true }
-    );
+        : .{ .d0 = true, .d1 = true, .d2 = true, .d3 = true, .memory = true });
 }
 
 fn panicHalt() noreturn {
