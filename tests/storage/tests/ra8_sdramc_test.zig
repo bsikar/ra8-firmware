@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const ra8_core = @import("ra8_core");
 
 const k_test_sdccr_enabled: u8 = 0x11;
 const k_test_sdamod_be: u8 = 0x01;
@@ -16,7 +17,7 @@ const k_test_sdtr: u32 = 0x00053703;
 
 fn resetWorld() void {
     c.ra8_fake_mmap_reset();
-    c.ra8_pin_validator_reset();
+    ra8_core.pin_validator.reset();
 }
 
 test "ra8_sdramc_init programs the IS42S32160F register image" {

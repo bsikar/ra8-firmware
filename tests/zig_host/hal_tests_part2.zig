@@ -428,7 +428,6 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_mstp_regs.h"
         \\#include "ra8_pdm.h"
         \\#include "ra8_pdm_regs.h"
-        \\#include "ra8_pin_validator.h"
         \\
         ,
     },

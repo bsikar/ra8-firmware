@@ -29,7 +29,7 @@ const standard_specs = [_]SecurityTestSpec{
         \\#include <stddef.h>
         \\#include <stdint.h>
         \\#include <stdbool.h>
-        \\#include "ra8_secure.h"
+        \\#include <stdbool.h>
         \\
         ,
     },
@@ -42,7 +42,6 @@ const standard_specs = [_]SecurityTestSpec{
         \\#include <stdint.h>
         \\#include <stdbool.h>
         \\#include "ra8_err.h"
-        \\#include "ra8_pin_validator.h"
         \\#include "ra8_port_constants.h"
         \\
         ,

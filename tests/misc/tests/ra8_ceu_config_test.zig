@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const ra8_core = @import("ra8_core");
 
 const k_ceu_probe_cdssr_small: u32 = 0x200;
 const k_ceu_probe_cdssr_wide: u32 = 0xCAFE0000;
@@ -47,7 +48,7 @@ fn prep() void {
 fn internalBoardCamPrep() void {
     c.ra8_fake_mmap_reset();
     c.ra8_fake_mmio_reset();
-    c.ra8_pin_validator_reset();
+    ra8_core.pin_validator.reset();
     _ = c.ra8_mstp_init();
 }
 
@@ -344,12 +345,12 @@ test "board camera: XCLK divisor bounds and routing" {
 
     const xclk: c.ra8_port_pin_t = c.k_ra8_board_cam_xclk;
     const freq: u32 = pclkd_hz / k_board_cam_xclk_div;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_pin_validator_claim(xclk, "test.camera.xclk"));
+    try std.testing.expectEqual(c.k_ra8_ok, ra8_core.pin_validator.claim(xclk, "test.camera.xclk"));
     try std.testing.expectEqual(c.k_ra8_err_gpio_conflict, c.ra8_board_camera_xclk_start(freq));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_pin_validator_release(xclk));
+    try std.testing.expectEqual(c.k_ra8_ok, ra8_core.pin_validator.release(xclk));
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_camera_xclk_start(freq));
-    try std.testing.expect(c.ra8_pin_validator_is_claimed(xclk));
+    try std.testing.expect(ra8_core.pin_validator.isClaimed(xclk));
     const period: u32 = pclkd_hz / freq;
     const gpt = c.ra8_gpt(k_board_cam_gpt_channel);
     try std.testing.expect(gpt != null);
@@ -371,11 +372,11 @@ test "board camera: SW4-6 override selects the parallel path" {
 test "board camera: parallel pins route to the CEU" {
     internalBoardCamPrep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_camera_route_parallel_pins());
-    try std.testing.expect(c.ra8_pin_validator_is_claimed(c.k_ra8_board_cam_d0));
-    try std.testing.expect(c.ra8_pin_validator_is_claimed(c.k_ra8_board_cam_d7));
-    try std.testing.expect(c.ra8_pin_validator_is_claimed(c.k_ra8_board_cam_vsync));
-    try std.testing.expect(c.ra8_pin_validator_is_claimed(c.k_ra8_board_cam_hsync));
-    try std.testing.expect(c.ra8_pin_validator_is_claimed(c.k_ra8_board_cam_pclk));
+    try std.testing.expect(ra8_core.pin_validator.isClaimed(c.k_ra8_board_cam_d0));
+    try std.testing.expect(ra8_core.pin_validator.isClaimed(c.k_ra8_board_cam_d7));
+    try std.testing.expect(ra8_core.pin_validator.isClaimed(c.k_ra8_board_cam_vsync));
+    try std.testing.expect(ra8_core.pin_validator.isClaimed(c.k_ra8_board_cam_hsync));
+    try std.testing.expect(ra8_core.pin_validator.isClaimed(c.k_ra8_board_cam_pclk));
 
     const d0: c.ra8_port_pin_t = c.k_ra8_board_cam_d0;
     const expected_pfs: u32 = c.k_ra8_pfs_mask_pmr | (@as(u32, c.k_ra8_psel_ceu) << c.k_ra8_pfs_bit_psel0);
@@ -388,7 +389,7 @@ test "board camera: reset pulses CAM_RST and releases it" {
     internalBoardCamPrep();
     const rst: c.ra8_port_pin_t = c.k_ra8_board_cam_rst;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_camera_reset());
-    try std.testing.expect(c.ra8_pin_validator_is_claimed(rst));
+    try std.testing.expect(ra8_core.pin_validator.isClaimed(rst));
     const port = c.ra8_port(c.RA8_PIN_PORT(rst));
     try std.testing.expect(port != null);
     try std.testing.expectEqual(@as(u32, 1) << @intCast(c.RA8_PIN_PIN(rst)), port.*.PCNTR3);

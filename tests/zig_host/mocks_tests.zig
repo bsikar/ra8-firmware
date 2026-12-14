@@ -79,7 +79,6 @@ const specs_part1 = [_]MockTestSpec{
         \\#include "ra8_board_ek_ra8d2.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_pin_validator.h"
         \\#include "ra8_time.h"
         \\
         ,
@@ -175,7 +174,6 @@ const specs_part1 = [_]MockTestSpec{
         \\#include "ra8_cgc.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_pin_validator.h"
         \\#include "ra8_system_regs.h"
         \\#include "ra8_time.h"
         \\
@@ -261,7 +259,6 @@ const specs_part1 = [_]MockTestSpec{
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_mstp.h"
         \\#include "ra8_panel_timing.h"
-        \\#include "ra8_pin_validator.h"
         \\
         ,
     },
@@ -449,7 +446,6 @@ const specs_part1 = [_]MockTestSpec{
         \\#include "ra8_board_ek_ra8d2.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_pin_validator.h"
         \\
         ,
     },
@@ -521,7 +517,6 @@ const specs_part1 = [_]MockTestSpec{
         \\#include "ra8_i2c.h"
         \\#include "ra8_i3c.h"
         \\#include "ra8_mstp.h"
-        \\#include "ra8_pin_validator.h"
         \\
         ,
     },
@@ -536,7 +531,6 @@ const specs_part1 = [_]MockTestSpec{
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_i2c.h"
         \\#include "ra8_mstp.h"
-        \\#include "ra8_pin_validator.h"
         \\
         ,
     },
@@ -565,7 +559,6 @@ const specs_part1 = [_]MockTestSpec{
         \\#include "ra8_gpio_constants.h"
         \\#include "ra8_i3c.h"
         \\#include "ra8_mstp.h"
-        \\#include "ra8_pin_validator.h"
         \\#include "ra8_port_utils.h"
         \\
         ,
@@ -623,7 +616,6 @@ const specs_part1 = [_]MockTestSpec{
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_icu.h"
-        \\#include "ra8_pin_validator.h"
         \\
         ,
     },
@@ -641,7 +633,6 @@ const specs_part1 = [_]MockTestSpec{
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_glcdc.h"
         \\#include "ra8_glcdc_regs.h"
-        \\#include "ra8_pin_validator.h"
         \\#include "ra8_system_regs.h"
         \\#include "ra8_time.h"
         \\

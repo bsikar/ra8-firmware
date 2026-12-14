@@ -342,7 +342,6 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_isr.h"
         \\#include "ra8_pfs_regs.h"
         \\#include "ra8_pin_interface.h"
-        \\#include "ra8_pin_validator.h"
         \\#include "ra8_port_constants.h"
         \\#include "ra8_port_regs.h"
         \\#include "ra8_port_utils.h"

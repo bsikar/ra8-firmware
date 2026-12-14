@@ -6,6 +6,7 @@
 const std = @import("std");
 const c = @import("c");
 const wav = @import("wav");
+const board_zig = @import("ra8_board_ek_ra8d2");
 
 var s_audio_source: c.ra8_audio_source_t = undefined;
 var s_audio_state: c.ra8_audio_source_pdm_state_t = undefined;
@@ -31,16 +32,17 @@ fn onAudioFrame(ctx: ?*anyopaque, frame_opt: ?*const c.ra8_audio_frame_t) callco
 }
 
 pub export fn c6_cam_audio_start() callconv(.c) c.ra8_err_t {
-    var err = c.ra8_board_pdm_mic_route();
+    var err = board_zig.pdm.micRoute();
     if (err != c.k_ra8_ok) return err;
 
-    var board = std.mem.zeroes(c.ra8_board_pdm_mic_config_t);
-    err = c.ra8_board_pdm_mic_get_config(c.k_ra8_board_pdm_mic1, &board);
+    var board = std.mem.zeroes(board_zig.pdm.MicConfig);
+    err = board_zig.pdm.micGetConfig(board_zig.pdm.mic1, &board);
     if (err != c.k_ra8_ok) return err;
     if (board.sample_rate_hz != wav.rate_hz) return c.k_ra8_err_invalid_state;
 
+    const pdm_cfg: *const c.ra8_pdm_channel_cfg_t = @ptrCast(&board.pdm);
     const cfg: c.ra8_audio_source_pdm_cfg_t = .{
-        .pdm = board.pdm,
+        .pdm = pdm_cfg.*,
         .sample_rate_hz = board.sample_rate_hz,
         .samples_per_frame = wav.frame_samples,
         .settle_ms = wav.settle_ms,

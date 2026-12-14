@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const ra8_core = @import("ra8_core");
 
 const k_combo_test_bus_hz: u32 = 100_000;
 const k_combo_test_pclka_hz: u32 = 125_000_000;
@@ -16,7 +17,7 @@ const k_combo_test_probe: u8 = 0x43;
 
 fn resetWorld() void {
     c.ra8_fake_mmap_reset();
-    c.ra8_pin_validator_reset();
+    ra8_core.pin_validator.reset();
     _ = c.ra8_mstp_init();
 }
 

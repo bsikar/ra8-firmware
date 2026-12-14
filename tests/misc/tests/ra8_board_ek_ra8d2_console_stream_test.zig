@@ -9,6 +9,8 @@
 
 const std = @import("std");
 const c = @import("c");
+const board = @import("ra8_board_ek_ra8d2");
+const ra8_core = @import("ra8_core");
 
 const k_cs_oscsf_all_ready: u8 = 0xFF;
 const k_cs_csr_all_set: u32 = 0xFFFFFFFF;
@@ -20,7 +22,7 @@ const k_cs_payload_last_byte: u32 = 'k';
 fn resetState() void {
     c.ra8_fake_mmap_reset();
     c.ra8_fake_mmio_reset();
-    c.ra8_pin_validator_reset();
+    ra8_core.pin_validator.reset();
 }
 
 fn bringConsoleUp() !void {
@@ -31,13 +33,13 @@ fn bringConsoleUp() !void {
 
 test "board_console_stream: null handle rejected" {
     resetState();
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_board_console_stream(null));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, board.console_stream.open(null));
 }
 
 test "board_console_stream: refuses to bind a console that is down" {
     resetState();
     var stream = std.mem.zeroes(c.ra8_io_stream_t);
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_board_console_stream(&stream));
+    try std.testing.expectEqual(c.k_ra8_err_not_initialized, board.console_stream.open(@ptrCast(&stream)));
     try std.testing.expect(stream.iface == null);
 }
 
@@ -46,7 +48,7 @@ test "board_console_stream: bound sink reaches the console channel" {
     try bringConsoleUp();
 
     var stream = std.mem.zeroes(c.ra8_io_stream_t);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_console_stream(&stream));
+    try std.testing.expectEqual(c.k_ra8_ok, board.console_stream.open(@ptrCast(&stream)));
     try std.testing.expect(stream.iface != null);
 
     const console = c.ra8_sci(c.k_ra8_board_uart_console_sci_channel);

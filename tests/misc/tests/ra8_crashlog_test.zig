@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const ra8_core = @import("ra8_core");
 
 const k_crashlog_cfsr_usage_fault: u32 = 0x02000000;
 const k_crashlog_crc_flip_mask: u32 = 0xFFFFFFFF;
@@ -12,7 +13,7 @@ const k_crashlog_magic_wrong: u32 = 0xDEADBEEF;
 
 const TrapPayload = extern struct {
     peek_ok: u8 = 0,
-    rec: c.ra8_crashlog_record_t = std.mem.zeroes(c.ra8_crashlog_record_t),
+    rec: ra8_core.crashlog.Record = std.mem.zeroes(ra8_core.crashlog.Record),
 };
 
 var s_trap_pipe_write_fd: c_int = -1;
@@ -23,7 +24,7 @@ export fn ra8_fatal_error(tag: [*c]const u8, message: [*c]const u8, err: u32) ca
     _ = err;
     if (s_trap_pipe_write_fd >= 0) {
         var payload: TrapPayload = .{};
-        if (c.ra8_crashlog_peek(&payload.rec)) {
+        if (ra8_core.crashlog.peek(&payload.rec)) {
             payload.peek_ok = 1;
         }
         const bytes = std.mem.asBytes(&payload);
@@ -38,9 +39,9 @@ export fn ra8_fatal_error(tag: [*c]const u8, message: [*c]const u8, err: u32) ca
     std.c._exit(0);
 }
 
-fn internalMakeSynth(exc: u32, pc: u32) c.ra8_exception_last_t {
-    var s = std.mem.zeroes(c.ra8_exception_last_t);
-    s.magic = c.k_ra8_exc_magic_valid;
+fn internalMakeSynth(exc: u32, pc: u32) ra8_core.crashlog.ExceptionLast {
+    var s = std.mem.zeroes(ra8_core.crashlog.ExceptionLast);
+    s.magic = ra8_core.crashlog.exc_magic_valid;
     s.exc_number = exc;
     s.frame.pc = pc;
     s.frame.lr = pc - 4;
@@ -50,111 +51,111 @@ fn internalMakeSynth(exc: u32, pc: u32) c.ra8_exception_last_t {
 }
 
 test "ra8_crashlog reads empty after wipe" {
-    c.ra8_crashlog_test_wipe();
+    ra8_core.crashlog.testWipe();
 
-    var rec = std.mem.zeroes(c.ra8_crashlog_record_t);
-    try std.testing.expect(!c.ra8_crashlog_peek(&rec));
-    try std.testing.expect(!c.ra8_crashlog_safe_mode_requested());
+    var rec = std.mem.zeroes(ra8_core.crashlog.Record);
+    try std.testing.expect(!ra8_core.crashlog.peek(&rec));
+    try std.testing.expect(!ra8_core.crashlog.safeModeRequested());
 }
 
 test "ra8_crashlog records and reads back a fault" {
-    c.ra8_crashlog_test_wipe();
+    ra8_core.crashlog.testWipe();
 
     const synth = internalMakeSynth(6, 0x0200ABCD);
-    c.ra8_crashlog_record_fault(&synth);
+    ra8_core.crashlog.recordFault(&synth);
 
-    var rec = std.mem.zeroes(c.ra8_crashlog_record_t);
-    try std.testing.expect(c.ra8_crashlog_peek(&rec));
+    var rec = std.mem.zeroes(ra8_core.crashlog.Record);
+    try std.testing.expect(ra8_core.crashlog.peek(&rec));
     try std.testing.expectEqual(@as(u32, 6), rec.fault.exc_number);
     try std.testing.expectEqual(@as(u32, 0x0200ABCD), rec.fault.frame.pc);
-    try std.testing.expectEqual(c.k_ra8_exc_magic_valid, rec.fault.magic);
+    try std.testing.expectEqual(ra8_core.crashlog.exc_magic_valid, rec.fault.magic);
     try std.testing.expectEqual(@as(u32, 1), rec.boot_loops);
-    try std.testing.expectEqual(c.k_ra8_crashlog_magic_valid, rec.magic);
+    try std.testing.expectEqual(ra8_core.crashlog.magic_valid, rec.magic);
 }
 
 test "ra8_crashlog tolerates NULL arguments" {
-    c.ra8_crashlog_test_wipe();
+    ra8_core.crashlog.testWipe();
 
-    c.ra8_crashlog_record_fault(null);
-    var rec = std.mem.zeroes(c.ra8_crashlog_record_t);
-    try std.testing.expect(!c.ra8_crashlog_peek(&rec));
-    try std.testing.expect(!c.ra8_crashlog_peek(null));
+    ra8_core.crashlog.recordFault(null);
+    var rec = std.mem.zeroes(ra8_core.crashlog.Record);
+    try std.testing.expect(!ra8_core.crashlog.peek(&rec));
+    try std.testing.expect(!ra8_core.crashlog.peek(null));
 }
 
 test "ra8_crashlog boot_loops climbs across records" {
-    c.ra8_crashlog_test_wipe();
+    ra8_core.crashlog.testWipe();
 
     const synth = internalMakeSynth(3, 0x02000100);
-    c.ra8_crashlog_record_fault(&synth);
-    c.ra8_crashlog_record_fault(&synth);
-    c.ra8_crashlog_record_fault(&synth);
+    ra8_core.crashlog.recordFault(&synth);
+    ra8_core.crashlog.recordFault(&synth);
+    ra8_core.crashlog.recordFault(&synth);
 
-    var rec = std.mem.zeroes(c.ra8_crashlog_record_t);
-    try std.testing.expect(c.ra8_crashlog_peek(&rec));
+    var rec = std.mem.zeroes(ra8_core.crashlog.Record);
+    try std.testing.expect(ra8_core.crashlog.peek(&rec));
     try std.testing.expectEqual(@as(u32, 3), rec.boot_loops);
 }
 
 test "ra8_crashlog boot_loops saturates at the ceiling" {
-    c.ra8_crashlog_test_wipe();
+    ra8_core.crashlog.testWipe();
 
     const synth = internalMakeSynth(5, 0x02000200);
     const k_overshoot: u32 = 300;
     for (0..k_overshoot) |_| {
-        c.ra8_crashlog_record_fault(&synth);
+        ra8_core.crashlog.recordFault(&synth);
     }
 
-    var rec = std.mem.zeroes(c.ra8_crashlog_record_t);
-    try std.testing.expect(c.ra8_crashlog_peek(&rec));
+    var rec = std.mem.zeroes(ra8_core.crashlog.Record);
+    try std.testing.expect(ra8_core.crashlog.peek(&rec));
     try std.testing.expectEqual(@as(u32, 255), rec.boot_loops);
 }
 
 test "ra8_crashlog claim clears record and resets the guard" {
-    c.ra8_crashlog_test_wipe();
+    ra8_core.crashlog.testWipe();
 
     const synth = internalMakeSynth(4, 0x02000300);
-    c.ra8_crashlog_record_fault(&synth);
-    c.ra8_crashlog_record_fault(&synth);
+    ra8_core.crashlog.recordFault(&synth);
+    ra8_core.crashlog.recordFault(&synth);
 
-    c.ra8_crashlog_claim();
-    var rec = std.mem.zeroes(c.ra8_crashlog_record_t);
-    try std.testing.expect(!c.ra8_crashlog_peek(&rec));
+    ra8_core.crashlog.claim();
+    var rec = std.mem.zeroes(ra8_core.crashlog.Record);
+    try std.testing.expect(!ra8_core.crashlog.peek(&rec));
 
-    c.ra8_crashlog_record_fault(&synth);
-    try std.testing.expect(c.ra8_crashlog_peek(&rec));
+    ra8_core.crashlog.recordFault(&synth);
+    try std.testing.expect(ra8_core.crashlog.peek(&rec));
     try std.testing.expectEqual(@as(u32, 1), rec.boot_loops);
 }
 
 test "ra8_crashlog safe mode latches above the threshold" {
-    c.ra8_crashlog_test_wipe();
+    ra8_core.crashlog.testWipe();
 
     const synth = internalMakeSynth(3, 0x02000400);
-    for (0..c.k_ra8_crashlog_loop_threshold) |_| {
-        c.ra8_crashlog_record_fault(&synth);
+    for (0..ra8_core.crashlog.loop_threshold) |_| {
+        ra8_core.crashlog.recordFault(&synth);
     }
-    try std.testing.expect(!c.ra8_crashlog_safe_mode_requested());
+    try std.testing.expect(!ra8_core.crashlog.safeModeRequested());
 
-    c.ra8_crashlog_record_fault(&synth);
-    try std.testing.expect(c.ra8_crashlog_safe_mode_requested());
+    ra8_core.crashlog.recordFault(&synth);
+    try std.testing.expect(ra8_core.crashlog.safeModeRequested());
 }
 
 test "ra8_crashlog_is_valid MC/DC (magic && crc)" {
-    c.ra8_crashlog_test_wipe();
+    ra8_core.crashlog.testWipe();
 
     const synth = internalMakeSynth(6, 0x02000500);
-    c.ra8_crashlog_record_fault(&synth);
+    ra8_core.crashlog.recordFault(&synth);
 
-    const raw = c.ra8_crashlog_test_record();
-    var rec = std.mem.zeroes(c.ra8_crashlog_record_t);
+    const raw = ra8_core.crashlog.testRecord();
+    var rec = std.mem.zeroes(ra8_core.crashlog.Record);
 
-    try std.testing.expect(c.ra8_crashlog_peek(&rec));
+    try std.testing.expect(ra8_core.crashlog.peek(&rec));
 
     const good_magic = raw.*.magic;
     raw.*.magic = k_crashlog_magic_wrong;
-    try std.testing.expect(!c.ra8_crashlog_peek(&rec));
+    try std.testing.expect(!ra8_core.crashlog.peek(&rec));
 
     raw.*.magic = good_magic;
     raw.*.crc = raw.*.crc ^ k_crashlog_crc_flip_mask;
-    try std.testing.expect(!c.ra8_crashlog_peek(&rec));
+    try std.testing.expect(!ra8_core.crashlog.peek(&rec));
 }
 
 test "ra8_exception_report persists through the installed hook" {
@@ -169,8 +170,8 @@ test "ra8_exception_report persists through the installed hook" {
         s_trap_pipe_write_fd = fds[1];
 
         c.ra8_fake_mmap_reset();
-        c.ra8_crashlog_test_wipe();
-        c.ra8_crashlog_install();
+        ra8_core.crashlog.testWipe();
+        ra8_core.crashlog.install();
 
         const frame: c.ra8_exception_frame_t = .{
             .pc = 0x0200BEEF,

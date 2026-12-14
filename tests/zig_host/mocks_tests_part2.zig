@@ -280,7 +280,6 @@ pub const specs = [_]mocks_tests.MockTestSpec{
         \\#include <stdbool.h>
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_pin_validator.h"
         \\#include "ra8_sdramc.h"
         \\
         ,
@@ -325,7 +324,6 @@ pub const specs = [_]mocks_tests.MockTestSpec{
         \\#include "ra8_board_ek_ra8d2.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_pin_validator.h"
         \\#include "ra8_port_constants.h"
         \\
         ,
@@ -342,7 +340,6 @@ pub const specs = [_]mocks_tests.MockTestSpec{
         \\#include "ra8_cgc.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_pin_validator.h"
         \\#include "ra8_system_regs.h"
         \\
         ,
@@ -358,7 +355,6 @@ pub const specs = [_]mocks_tests.MockTestSpec{
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_fs.h"
-        \\#include "ra8_pin_validator.h"
         \\#include "ra8_system_regs.h"
         \\#include "ra8_time.h"
         \\
@@ -375,7 +371,6 @@ pub const specs = [_]mocks_tests.MockTestSpec{
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_fs.h"
-        \\#include "ra8_pin_validator.h"
         \\#include "ra8_sci.h"
         \\#include "ra8_system_regs.h"
         \\#include "ra8_time.h"
@@ -393,7 +388,6 @@ pub const specs = [_]mocks_tests.MockTestSpec{
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_ipc.h"
         \\#include "ra8_ipc_regs.h"
-        \\#include "ra8_pin_validator.h"
         \\
         ,
     },
@@ -409,7 +403,6 @@ pub const specs = [_]mocks_tests.MockTestSpec{
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_fake_mmio.h"
-        \\#include "ra8_pin_validator.h"
         \\#include "ra8_sci_regs.h"
         \\#include "ra8_system_regs.h"
         \\#include "ra8_time.h"
@@ -429,7 +422,6 @@ pub const specs = [_]mocks_tests.MockTestSpec{
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_mpu.h"
         \\#include "ra8_mpu_regs.h"
-        \\#include "ra8_pin_validator.h"
         \\#include "ra8_target_model.h"
         \\
         ,
@@ -446,7 +438,6 @@ pub const specs = [_]mocks_tests.MockTestSpec{
         \\#include "ra8_err.h"
         \\#include "ra8_eth.h"
         \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_pin_validator.h"
         \\#include "ra8_system_regs.h"
         \\
         ,
@@ -460,7 +451,6 @@ pub const specs = [_]mocks_tests.MockTestSpec{
         \\#include <stdbool.h>
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_pin_validator.h"
         \\#include "ra8_usb_pal.h"
         \\
         ,
@@ -519,7 +509,6 @@ pub const specs = [_]mocks_tests.MockTestSpec{
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_gpio_constants.h"
         \\#include "ra8_nsc_cgc.h"
-        \\#include "ra8_pin_validator.h"
         \\#include "ra8_port_constants.h"
         \\#include "ra8_port_utils.h"
         \\#include "ra8_usb_pal.h"
@@ -537,7 +526,6 @@ pub const specs = [_]mocks_tests.MockTestSpec{
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_gpio_constants.h"
-        \\#include "ra8_pin_validator.h"
         \\#include "ra8_port_constants.h"
         \\#include "ra8_port_utils.h"
         \\#include "ra8_usb_pal.h"
@@ -555,7 +543,6 @@ pub const specs = [_]mocks_tests.MockTestSpec{
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_gpio_constants.h"
-        \\#include "ra8_pin_validator.h"
         \\#include "ra8_port_constants.h"
         \\#include "ra8_port_utils.h"
         \\#include "ra8_sci.h"
@@ -589,7 +576,6 @@ pub const specs = [_]mocks_tests.MockTestSpec{
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_gpio_constants.h"
         \\#include "ra8_mstp.h"
-        \\#include "ra8_pin_validator.h"
         \\#include "ra8_port_constants.h"
         \\#include "ra8_port_utils.h"
         \\#include "ra8_usb.h"
@@ -609,7 +595,6 @@ pub const specs = [_]mocks_tests.MockTestSpec{
         \\#include <stdbool.h>
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_pin_validator.h"
         \\#include "ra8_usb_pal.h"
         \\
         ,
@@ -623,7 +608,6 @@ pub const specs = [_]mocks_tests.MockTestSpec{
         \\#include <stdbool.h>
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_pin_validator.h"
         \\#include "ra8_port_constants.h"
         \\#include "ra8_port_utils.h"
         \\#include "ra8_sci.h"
@@ -640,7 +624,6 @@ pub const specs = [_]mocks_tests.MockTestSpec{
         \\#include <stdbool.h>
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_pin_validator.h"
         \\#include "ra8_port_constants.h"
         \\#include "ra8_port_utils.h"
         \\#include "ra8_usb_hmsc.h"
@@ -658,7 +641,6 @@ pub const specs = [_]mocks_tests.MockTestSpec{
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_gpio_constants.h"
-        \\#include "ra8_pin_validator.h"
         \\#include "ra8_port_constants.h"
         \\#include "ra8_port_utils.h"
         \\#include "ra8_usb_pal.h"

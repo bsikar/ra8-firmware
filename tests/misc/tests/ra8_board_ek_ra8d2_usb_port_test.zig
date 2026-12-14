@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const ra8_core = @import("ra8_core");
 
 const k_test_usbport_bad_port: c.ra8_board_usb_port_t = 7;
 const k_test_usbport_bad_role: c.ra8_board_usb_role_t = 9;
@@ -12,7 +13,7 @@ const k_test_usbport_psel_off: u5 = 24;
 
 fn resetState() void {
     c.ra8_fake_mmap_reset();
-    c.ra8_pin_validator_reset();
+    ra8_core.pin_validator.reset();
 }
 
 fn pselOf(pin: c.ra8_port_pin_t) u32 {

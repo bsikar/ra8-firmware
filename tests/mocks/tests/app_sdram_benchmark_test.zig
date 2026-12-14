@@ -5,13 +5,14 @@
 
 const std = @import("std");
 const c = @import("c");
+const ra8_core = @import("ra8_core");
 
 const k_ms_per_second: u32 = 1000;
 const k_test_sdram_app_block_bytes: u32 = 65536;
 
 fn resetWorld() void {
     c.ra8_fake_mmap_reset();
-    c.ra8_pin_validator_reset();
+    ra8_core.pin_validator.reset();
 }
 
 fn appMbps(bytes: u32, ms: u32) u32 {

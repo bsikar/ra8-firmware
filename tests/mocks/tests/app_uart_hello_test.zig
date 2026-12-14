@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const ra8_core = @import("ra8_core");
 
 const k_test_uart_baud: u32 = 115200;
 const k_test_uart_pclk_hz: u32 = 125_000_000;
@@ -19,7 +20,7 @@ const k_test_uart_pin_rxd: c.ra8_port_pin_t = (@as(u16, c.k_ra8_port_13) << 8) |
 
 fn resetWorld() void {
     c.ra8_fake_mmap_reset();
-    c.ra8_pin_validator_reset();
+    ra8_core.pin_validator.reset();
     c.ra8_sci(k_test_uart_sci_channel).*.CSR = @as(u32, 1) << @intCast(c.k_ra8_sci_csr_bit_tdre);
 }
 

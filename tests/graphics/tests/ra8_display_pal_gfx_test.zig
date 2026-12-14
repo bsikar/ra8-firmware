@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const ra8_core = @import("ra8_core");
 
 const k_pg_fb_align: usize = 64;
 const k_pg_lcd_w: u16 = 64;
@@ -33,7 +34,7 @@ fn resetHostWorld() !void {
     _ = c.ra8_gfx_deinit();
     c.ra8_fake_mmap_reset();
     c.ra8_fake_mmio_reset();
-    c.ra8_pin_validator_reset();
+    ra8_core.pin_validator.reset();
     try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_mstp_init());
 }
 

@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const ra8_core = @import("ra8_core");
 
 const k_gpio_poison_irqcr: u8 = 0xFF;
 
@@ -23,7 +24,7 @@ var s_last_irq_ctx: ?*anyopaque = null;
 
 fn resetState() void {
     c.ra8_fake_mmap_reset();
-    c.ra8_pin_validator_reset();
+    ra8_core.pin_validator.reset();
 }
 
 fn stubIrqHandler(ctx: ?*anyopaque) callconv(.c) void {
@@ -56,7 +57,7 @@ test "gpio output_init low" {
     const pfs = c.ra8_pfs_pmn(c.k_ra8_port_0, c.k_ra8_pin_0);
     try std.testing.expect(pfs != null);
     try std.testing.expectEqual(@as(u32, c.k_ra8_pfs_mask_pdr), pfs.*);
-    try std.testing.expect(c.ra8_pin_validator_is_claimed(k_ra8_gpio_test_pin_valid_low));
+    try std.testing.expect(ra8_core.pin_validator.isClaimed(k_ra8_gpio_test_pin_valid_low));
 }
 
 test "gpio output_init high" {
@@ -226,10 +227,10 @@ test "gpio read invalid pin" {
 test "gpio release pin" {
     resetState();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gpio_output_init(k_ra8_gpio_test_pin_alt, c.k_ra8_level_low));
-    try std.testing.expect(c.ra8_pin_validator_is_claimed(k_ra8_gpio_test_pin_alt));
+    try std.testing.expect(ra8_core.pin_validator.isClaimed(k_ra8_gpio_test_pin_alt));
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gpio_release(k_ra8_gpio_test_pin_alt));
-    try std.testing.expect(!c.ra8_pin_validator_is_claimed(k_ra8_gpio_test_pin_alt));
+    try std.testing.expect(!ra8_core.pin_validator.isClaimed(k_ra8_gpio_test_pin_alt));
 }
 
 test "pfs route peripheral happy" {
@@ -318,7 +319,7 @@ test "gpio attach_irq happy" {
     var irqcr: u8 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_icu_read_irqcr(k_ra8_gpio_test_irq_num, &irqcr));
     try std.testing.expect(irqcr != 0);
-    try std.testing.expect(c.ra8_pin_validator_is_claimed(k_ra8_gpio_test_pin_alt));
+    try std.testing.expect(ra8_core.pin_validator.isClaimed(k_ra8_gpio_test_pin_alt));
 }
 
 test "gpio attach_irq null cfg" {
@@ -365,7 +366,7 @@ test "gpio detach_irq happy" {
     );
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gpio_detach_irq(k_ra8_gpio_test_pin_alt, k_ra8_gpio_test_irq_num));
-    try std.testing.expect(!c.ra8_pin_validator_is_claimed(k_ra8_gpio_test_pin_alt));
+    try std.testing.expect(!ra8_core.pin_validator.isClaimed(k_ra8_gpio_test_pin_alt));
 
     var irqcr: u8 = k_gpio_poison_irqcr;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_icu_read_irqcr(k_ra8_gpio_test_irq_num, &irqcr));

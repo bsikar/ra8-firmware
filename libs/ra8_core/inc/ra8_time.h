@@ -149,19 +149,6 @@ uint32_t ra8_now_ms(void);
  */
 void ra8_sleep_ms(uint32_t ms);
 
-/* =============================================================================
- * Concrete DI interface instance (defined in ra8_time_interface_systick.c)
- * =============================================================================
- */
-
-#include "ra8_time_interface.h"
-
-/**
- * @brief Production `ra8_time_interface_t` that forwards to the
- *        SysTick-backed `ra8_time_ms` / `ra8_delay_ms` helpers.
- */
-extern const ra8_time_interface_t g_ra8_time_interface_systick;
-
 #ifdef __cplusplus
 }
 #endif

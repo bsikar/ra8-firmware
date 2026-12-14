@@ -32,7 +32,6 @@ const c_header_source =
     \\#include "ra8_net_provision.h"
     \\#include "ra8_register_guard.h"
     \\#include "ra8_sdramc.h"
-    \\#include "ra8_secure.h"
     \\#include "ra8_time.h"
     \\#include "ra8_wifi.h"
     \\#include "c6_camera_server.h"
@@ -122,6 +121,14 @@ pub fn build(b: *std.Build) void {
 
     if (target.result.os.tag == .freestanding) {
         const c_mod = translateHeaders(b, target, optimize);
+        const core_dep = b.dependency("ra8_core", .{
+            .target = target,
+            .optimize = optimize,
+        });
+        const board_dep = b.dependency("ra8_board_ek_ra8d2", .{
+            .target = target,
+            .optimize = optimize,
+        });
         const lib_mod = b.addModule("c6_camera_server", .{
             .root_source_file = b.path("src/root.zig"),
             .target = target,
@@ -133,6 +140,8 @@ pub fn build(b: *std.Build) void {
         lib_mod.addImport("console", console_mod);
         lib_mod.addImport("wav", wav_mod);
         lib_mod.addImport("http", http_mod);
+        lib_mod.addImport("ra8_core", core_dep.module("ra8_core"));
+        lib_mod.addImport("ra8_board_ek_ra8d2", board_dep.module("ra8_board_ek_ra8d2"));
 
         const library = b.addLibrary(.{
             .name = "ra8_c6_camera_server",

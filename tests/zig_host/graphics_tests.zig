@@ -74,7 +74,6 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_io_spi_bus.h"
         \\#include "ra8_mstp.h"
         \\#include "ra8_panel_timing.h"
-        \\#include "ra8_pin_validator.h"
         \\#include "ra8_spi.h"
         \\#include "ra8_spi_bus_ops.h"
         \\#include "ra8_spi_regs.h"
@@ -99,7 +98,6 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_gfx.h"
         \\#include "ra8_mstp.h"
         \\#include "ra8_panel_timing.h"
-        \\#include "ra8_pin_validator.h"
         \\
         ,
     },

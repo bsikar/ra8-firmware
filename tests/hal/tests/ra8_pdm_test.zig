@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const ra8_core = @import("ra8_core");
 
 const k_t_sinc_dec: u16 = 0x7C;
 const k_t_sinc_range: u16 = 0x05;
@@ -73,7 +74,7 @@ fn frameCallback(ctx: ?*anyopaque, frame: [*c]const c.ra8_audio_frame_t) callcon
 fn prep() void {
     c.ra8_fake_mmio_reset();
     c.ra8_fake_mmap_reset();
-    c.ra8_pin_validator_reset();
+    ra8_core.pin_validator.reset();
     _ = c.ra8_mstp_init();
     _ = c.ra8_isr_init();
     s_stream_calls = 0;

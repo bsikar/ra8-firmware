@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const ra8_core = @import("ra8_core");
 
 const k_sys_oscsf_all_ready: u8 = 0xFF;
 const k_test_canfd_channel: u8 = 0;
@@ -16,7 +17,7 @@ const k_test_canfd_bad_channel: u8 = 99;
 
 fn resetWorld() void {
     c.ra8_fake_mmap_reset();
-    c.ra8_pin_validator_reset();
+    ra8_core.pin_validator.reset();
     _ = c.ra8_canfd_deinit(k_test_canfd_channel);
     c.ra8_sys_oscsf().* = k_sys_oscsf_all_ready;
     _ = c.ra8_cgc_init();

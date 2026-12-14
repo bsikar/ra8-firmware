@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const ra8_core = @import("ra8_core");
 
 const k_test_tzso_ep_bulk_out: u8 = 0x02;
 const k_test_tzso_ep_bulk_in: u8 = 0x81;
@@ -20,7 +21,7 @@ const k_test_tzso_pin_dm: c.ra8_port_pin_t = (@as(u16, c.k_ra8_port_8) << 8) | @
 
 fn resetWorld() void {
     c.ra8_fake_mmap_reset();
-    c.ra8_pin_validator_reset();
+    ra8_core.pin_validator.reset();
     _ = c.ra8_usb_pal_deinit();
 }
 

@@ -275,7 +275,6 @@ const specs_a = [_]MiscSpec{
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_fake_mmio.h"
         \\#include "ra8_mstp.h"
-        \\#include "ra8_pin_validator.h"
         \\#include "ra8_port_constants.h"
         \\#include "ra8_port_regs.h"
         \\
@@ -290,7 +289,6 @@ const specs_a = [_]MiscSpec{
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_fake_mmio.h"
-        \\#include "ra8_pin_validator.h"
         \\#include "ra8_port_constants.h"
         \\#include "ra8_system_regs.h"
         \\#include "ra8_time.h"
@@ -324,7 +322,6 @@ const specs_a = [_]MiscSpec{
         \\#include "ra8_i2c_regs.h"
         \\#include "ra8_mstp.h"
         \\#include "ra8_ov5640.h"
-        \\#include "ra8_pin_validator.h"
         \\
         ,
     },
@@ -352,7 +349,6 @@ const specs_a = [_]MiscSpec{
         \\#include "ra8_mipi_phy_regs.h"
         \\#include "ra8_mstp.h"
         \\#include "ra8_mstp_regs.h"
-        \\#include "ra8_pin_validator.h"
         \\#include "ra8_port_constants.h"
         \\#include "ra8_sci_regs.h"
         \\#include "ra8_system_regs.h"
@@ -367,13 +363,11 @@ const specs_a = [_]MiscSpec{
         \\#include <stdint.h>
         \\#include "ra8_attributes.h"
         \\#include "ra8_board_ek_ra8d2.h"
-        \\#include "ra8_board_ek_ra8d2_console_stream.h"
         \\#include "ra8_cgc.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_fake_mmio.h"
         \\#include "ra8_io_stream.h"
-        \\#include "ra8_pin_validator.h"
         \\#include "ra8_sci_regs.h"
         \\#include "ra8_system_regs.h"
         \\
@@ -390,7 +384,6 @@ const specs_a = [_]MiscSpec{
         \\#include "ra8_pdm.h"
         \\#include "ra8_pdm_regs.h"
         \\#include "ra8_pfs_regs.h"
-        \\#include "ra8_pin_validator.h"
         \\#include "ra8_port_constants.h"
         \\
         ,
@@ -412,14 +405,12 @@ const specs_a = [_]MiscSpec{
         .headers =
         \\#include <stdint.h>
         \\#include "ra8_board_ek_ra8d2.h"
-        \\#include "ra8_board_ek_ra8d2_internal.h"
         \\#include "ra8_err.h"
         \\#include "ra8_etha_regs.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_fake_mmio.h"
         \\#include "ra8_mstp.h"
         \\#include "ra8_mstp_regs.h"
-        \\#include "ra8_pin_validator.h"
         \\#include "ra8_port_constants.h"
         \\
         ,
@@ -433,14 +424,12 @@ const specs_a = [_]MiscSpec{
         \\#include "fw_if_pwm.h"
         \\#include "fw_if_timer.h"
         \\#include "ra8_board_ek_ra8d2_connectors.h"
-        \\#include "ra8_board_ek_ra8d2_gpt_profile.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_gpio_constants.h"
         \\#include "ra8_gpt.h"
         \\#include "ra8_gpt_regs.h"
         \\#include "ra8_pfs_regs.h"
-        \\#include "ra8_pin_validator.h"
         \\
         ,
     },
@@ -453,7 +442,6 @@ const specs_a = [_]MiscSpec{
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_i2c_regs.h"
-        \\#include "ra8_pin_validator.h"
         \\
         ,
     },
@@ -481,7 +469,6 @@ const specs_a = [_]MiscSpec{
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_fake_mmio.h"
         \\#include "ra8_mstp_regs.h"
-        \\#include "ra8_pin_validator.h"
         \\#include "ra8_system_regs.h"
         \\#include "ra8_touch.h"
         \\
@@ -497,7 +484,6 @@ const specs_a = [_]MiscSpec{
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_gpio_constants.h"
         \\#include "ra8_pfs_regs.h"
-        \\#include "ra8_pin_validator.h"
         \\#include "ra8_port_constants.h"
         \\#include "ra8_port_utils.h"
         \\

@@ -8,6 +8,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const ra8_core = @import("ra8_core");
 
 const k_gpio_test_level_rows: usize = 8;
 const k_gpio_test_bad_port: u8 = 15;
@@ -137,7 +138,7 @@ fn internalBoundVtable() !c.hosted_osi_funcs_t {
 
 fn internalResetState() void {
     c.ra8_fake_mmap_reset();
-    c.ra8_pin_validator_reset();
+    ra8_core.pin_validator.reset();
     _ = c.ra8_icu_init();
     _ = c.ra8_isr_init();
     c.ra8_reset_test_only_reset_state();
@@ -353,7 +354,7 @@ test "esp_hosted gpio: a pin with an ICU channel takes the hardware path" {
         f._h_config_gpio_as_interrupt.?(prt, num, c.H_DR_INTR_EDGE, internalCountHandler, &s_levels[0]),
     );
     try std.testing.expectEqual(@as(u8, 0), c.priv_ra8_esp_hosted_gpio_edge_count());
-    try std.testing.expect(c.ra8_pin_validator_is_claimed(pin));
+    try std.testing.expect(ra8_core.pin_validator.isClaimed(pin));
 
     try std.testing.expectEqual(
         c.RET_FAIL,
@@ -362,7 +363,7 @@ test "esp_hosted gpio: a pin with an ICU channel takes the hardware path" {
     try std.testing.expectEqual(c.RET_FAIL, f._h_teardown_gpio_interrupt.?(spare_prt, spare_num));
 
     try std.testing.expectEqual(c.RET_OK, f._h_teardown_gpio_interrupt.?(prt, num));
-    try std.testing.expect(!c.ra8_pin_validator_is_claimed(pin));
+    try std.testing.expect(!ra8_core.pin_validator.isClaimed(pin));
     try std.testing.expectEqual(c.RET_FAIL, f._h_teardown_gpio_interrupt.?(prt, num));
 }
 

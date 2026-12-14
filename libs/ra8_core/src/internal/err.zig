@@ -77,3 +77,23 @@ pub inline fn isError(err: ra8_err_t) bool {
 pub fn toStr(err: ra8_err_t) [:0]const u8 {
     return err_names.lookup(@as(c_int, err));
 }
+
+// Short aliases matching zig_api.err
+pub const ok = k_ra8_ok;
+pub const fail = k_ra8_fail;
+pub const no_mem = k_ra8_err_no_mem;
+pub const invalid_arg = k_ra8_err_invalid_arg;
+pub const invalid_state = k_ra8_err_invalid_state;
+pub const invalid_size = k_ra8_err_invalid_size;
+pub const not_found = k_ra8_err_not_found;
+pub const not_supported = k_ra8_err_not_supported;
+pub const timeout = k_ra8_err_timeout;
+pub const busy = k_ra8_err_busy;
+pub const not_initialized = k_ra8_err_not_initialized;
+pub const hw_init_failed = k_ra8_err_hw_init_failed;
+pub const hw_timeout = k_ra8_err_hw_timeout;
+pub const gpio_conflict = k_ra8_err_gpio_conflict;
+pub const crc_mismatch = k_ra8_err_crc_mismatch;
+pub const nack = k_ra8_err_nack;
+pub const validation_failed = k_ra8_err_validation_failed;
+pub const null_ptr = k_ra8_err_null_ptr;

@@ -39,7 +39,6 @@ const specs = [_]SuiteSpec{
         \\#include <stdbool.h>
         \\#include <stddef.h>
         \\#include <stdint.h>
-        \\#include "ra8_boot_region.h"
         \\#include "ra8_err.h"
         \\
         ,
@@ -64,7 +63,6 @@ const specs = [_]SuiteSpec{
         \\#include <stdint.h>
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_error_interface.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_log.h"
         \\
@@ -76,10 +74,6 @@ const specs = [_]SuiteSpec{
         .root_source = "core/tests/ra8_freestanding_test.zig",
         .headers =
         \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include <string.h>
-        \\#include "ra8_freestanding.h"
         \\
         ,
         .extra_defines = &.{.{ .name = "RA8_TEST_FREESTANDING", .value = "1" }},
@@ -94,7 +88,6 @@ const specs = [_]SuiteSpec{
         \\#include <stdint.h>
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_infrastructure.h"
         \\
         ,
     },
@@ -218,9 +211,6 @@ const specs = [_]SuiteSpec{
         .root_source = "core/tests/ra8_rand_stub_test.zig",
         .headers =
         \\#include <stdbool.h>
-        \\#include <stdint.h>
-        \\#include <stdlib.h>
-        \\#include "ra8_freestanding.h"
         \\
         ,
         .extra_defines = &.{.{ .name = "RA8_TEST_FREESTANDING", .value = "1" }},
@@ -284,7 +274,6 @@ const specs = [_]SuiteSpec{
         \\#include <stdbool.h>
         \\#include <stdint.h>
         \\#include "ra8_time.h"
-        \\#include "ra8_time_interface.h"
         \\
         ,
     },
@@ -535,7 +524,10 @@ pub fn wireCoreIfHostSuites(b: *std.Build, ctx: special_tests.SpecialContext) us
         }
         switch (spec.link_mode) {
             .core_hal => ctx.bundle.attach(exe, ctx.target),
-            .freestanding_prefixed => exe.root_module.linkLibrary(ctx.bundle.zig_archives.core_freestanding_prefixed),
+            .freestanding_prefixed => {
+                exe.root_module.linkLibrary(ctx.bundle.zig_archives.core_freestanding_prefixed);
+                exe.root_module.addImport("ra8_freestanding", ctx.bundle.zig_archives.ra8_freestanding_prefixed_mod);
+            },
             .ra8_fs_only => exe.root_module.linkLibrary(ctx.bundle.zig_archives.ra8_fs),
         }
         ctx.build_step.dependOn(&exe.step);
