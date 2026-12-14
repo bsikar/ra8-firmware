@@ -206,6 +206,7 @@ pub fn build(b: *std.Build) void {
         _ = shared_libs_jof_rabook_tests.wireJofAndRabookTests(b, collect_ctx);
         _ = shared_libs_epub_unarch_tests.wireEpubAndUnarchTests(b, collect_ctx);
         _ = ereader_tests.wireEreaderTests(b, collect_ctx);
+        _ = fuzz_bench.wireBenchTests(b, collect_ctx);
         _ = fuzz_bench.wireFuzz(b, collect_ctx, fuzz_step, false);
 
         var filtered_names: std.ArrayList([]const u8) = .empty;
@@ -332,6 +333,7 @@ pub fn build(b: *std.Build) void {
         mocks_support_step.dependOn(&install_lx_fake.step);
     }
     _ = ereader_tests.wireEreaderTests(b, special_ctx);
+    _ = fuzz_bench.wireBenchTests(b, special_ctx);
     _ = fuzz_bench.wireFuzz(b, special_ctx, fuzz_step, true);
     fuzz_bench.wireBench(b, special_ctx, bench_step);
 

@@ -27,7 +27,7 @@ message(STATUS "RA8_BENCH=ON: building host-side performance benchmarks")
 # release-style code generation rather than the -O0 -g host test build.
 # We deliberately do NOT add coverage/MC-DC instrumentation to bench
 # binaries; mixing the two produces meaningless numbers.
-set(RA8_BENCH_TARGETS bench_ra8_crc bench_ra8_jpeg_sw bench_ra8_gfx_text)
+set(RA8_BENCH_TARGETS)
 
 foreach(_t ${RA8_BENCH_TARGETS})
   add_executable(${_t} ${CMAKE_CURRENT_SOURCE_DIR}/src/${_t}.c $<TARGET_OBJECTS:ra8_core_hal>)
@@ -80,18 +80,7 @@ target_include_directories(bench_ra8_jpeg_sw PRIVATE ${FW_ROOT}/libs/ra8_jpeg/in
 # -Wall -Wextra -Werror, adds tests/bench/inc via the unit-dir rule in
 # ra8_add_test(), and registers the ctest entry), and build it here only when
 # the glob did not -- a REMOVE_ITEM, or a future reshuffle of the include order.
-if(NOT TARGET test_ra8_bench_output)
-  add_executable(test_ra8_bench_output ${CMAKE_CURRENT_SOURCE_DIR}/src/test_ra8_bench_output.c)
-  target_compile_options(test_ra8_bench_output PRIVATE -Wall -Wextra -Werror)
-  target_include_directories(
-    test_ra8_bench_output PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/inc ${FW_ROOT}/libs/ra8_core/inc
-  )
-  add_test(NAME test_ra8_bench_output COMMAND test_ra8_bench_output)
-endif()
-
-# The golden rides in the aggregate either way, so `ra8_bench_all` builds
-# everything this directory is responsible for.
-list(APPEND RA8_BENCH_TARGETS test_ra8_bench_output)
+# Bench executables and tests are built via tests/build.zig (Zig).
 
 # Convenience aggregate target -- `cmake --build . --target ra8_bench_all`.
 add_custom_target(

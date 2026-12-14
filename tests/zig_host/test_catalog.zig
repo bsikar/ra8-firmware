@@ -42,7 +42,6 @@ pub const TestEntry = struct {
 
 /// Standard domain directories under `tests/<domain>/src/test_*.c`.
 pub const domain_suites = [_][]const u8{
-    "bench",
     "graphics",
     "hal",
     "if",
@@ -56,7 +55,6 @@ pub const domain_suites = [_][]const u8{
 /// Tests excluded from the standard auto-glob (handled by `special_tests.zig`
 /// or coverage-only / ABI fixture targets).
 const excluded_tests = [_][]const u8{
-    "test_coverage_compile_all",
     "test_psa_real_kat",
     "test_ra8_cache_store",
     "test_lx_fs_backend",
@@ -304,8 +302,6 @@ fn applyTestOverrides(b: *std.Build, target: std.Build.ResolvedTarget, e: *TestE
         e.extra_include_dirs = &.{"../examples/ek_ra8d2/hw_pending/ereader_zoom/inc"};
     } else if (std.mem.eql(u8, n, "test_app_blink_m33_hal")) {
         e.extra_include_dirs = &.{"../examples/ek_ra8d2/hw_pending/blink_m33_hal/inc"};
-    } else if (std.mem.eql(u8, n, "test_ra8_net_provision")) {
-        e.extra_include_dirs = &.{"../examples/ek_ra8d2/common/network_provision/inc"};
     }
     _ = b;
 }

@@ -42,6 +42,19 @@ const specs = [_]SuiteSpec{
     },
     .{
         .suite = "net",
+        .name = "test_ra8_net_provision",
+        .root_source = "net/tests/ra8_net_provision_test.zig",
+        .headers =
+        \\#include <stddef.h>
+        \\#include <stdint.h>
+        \\#include "ra8_err.h"
+        \\#include "ra8_net_provision.h"
+        \\
+        ,
+        .extra_include_dirs = &.{"../examples/ek_ra8d2/common/network_provision/inc"},
+    },
+    .{
+        .suite = "net",
         .name = "test_ra8_nsc",
         .root_source = "net/tests/ra8_nsc_test.zig",
         .headers =

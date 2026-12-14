@@ -656,17 +656,11 @@ soc/ra8/inc/ra8_vin_regs.h
 soc/ra8/inc/ra8_vreg_regs.h
 soc/ra8/inc/ra8_wdt_regs.h
 tests/bench/inc/ra8_bench.h
-tests/bench/src/bench_ra8_crc.c
-tests/bench/src/bench_ra8_gfx_text.c
-tests/bench/src/bench_ra8_jpeg_sw.c
-tests/bench/src/test_ra8_bench_output.c
 tests/fixtures/inc/eth_frame_fixture.h
 tests/fuzz/inc/fuzz_entry.h
-tests/fuzz/src/fuzz_smoke_driver.c
 tests/hal/inc/test_ra8_i3c_i2c_fixture.h
 tests/misc/inc/fw_if_fs_posix_root_test.h
 tests/misc/inc/fw_if_fs_posix_test_cases.h
-tests/misc/src/test_coverage_compile_all.c
 tests/misc/tests/tflm_test_shim.cpp
 tests/misc/tests/tflm_test_shim.h
 tests/mocks/inc/lx_nor_fake_ram.h
@@ -678,7 +672,6 @@ tests/mocks/inc/ra8_fake_mmio.h
 tests/mocks/inc/ra8_fake_time.h
 tests/mocks/inc/ra8_fake_world.h
 tests/mocks/inc/ra8_fake_xspi_flash.h
-tests/net/src/test_ra8_net_provision.c
 tests/storage/inc/test_ra8_fs_check_util.h
 tests/storage/inc/test_ra8_fs_format_fixture.h
 tests/support/inc/flash_test_util.h

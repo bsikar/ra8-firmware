@@ -1,21 +1,83 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! LibFuzzer step forwarding and host performance benchmarks (`tests/bench/`)
-//! wired into `tests/build.zig` (RA8FW-1486).
-//!
-//! All 21 libFuzzer smoke/regression harnesses were migrated from C to Zig
-//! (`fuzz_tests.zig` and `shared_libs_*_tests.zig` under `-Dsuite=fuzz`).
+//! LibFuzzer step forwarding and pure-Zig host performance benchmarks +
+//! benchmark output test (`tests/bench/`) wired into `tests/build.zig`.
 
 const std = @import("std");
+const Translator = @import("translate_c").Translator;
 const paths = @import("paths.zig");
 const special = @import("special_tests.zig");
 
-pub const bench_targets = [_]struct { name: []const u8, src: []const u8 }{
-    .{ .name = "bench_ra8_crc", .src = "bench/src/bench_ra8_crc.c" },
-    .{ .name = "bench_ra8_jpeg_sw", .src = "bench/src/bench_ra8_jpeg_sw.c" },
-    .{ .name = "bench_ra8_gfx_text", .src = "bench/src/bench_ra8_gfx_text.c" },
+pub const bench_targets = [_]struct {
+    name: []const u8,
+    src: []const u8,
+    headers: []const u8,
+}{
+    .{
+        .name = "bench_ra8_crc",
+        .src = "bench/src/bench_ra8_crc.zig",
+        .headers =
+        \\#include <stdint.h>
+        \\#include <unistd.h>
+        \\#include "ra8_bench.h"
+        \\#include "ra8_crc.h"
+        \\#include "ra8_err.h"
+        \\
+        ,
+    },
+    .{
+        .name = "bench_ra8_jpeg_sw",
+        .src = "bench/src/bench_ra8_jpeg_sw.zig",
+        .headers =
+        \\#include <stdint.h>
+        \\#include <unistd.h>
+        \\#include "ra8_bench.h"
+        \\#include "ra8_err.h"
+        \\#include "ra8_jpeg_sw.h"
+        \\
+        ,
+    },
+    .{
+        .name = "bench_ra8_gfx_text",
+        .src = "bench/src/bench_ra8_gfx_text.zig",
+        .headers =
+        \\#include <stdint.h>
+        \\#include <unistd.h>
+        \\#include "ra8_bench.h"
+        \\#include "ra8_err.h"
+        \\#include "ra8_gfx.h"
+        \\
+        ,
+    },
 };
+
+fn addBenchTranslator(
+    b: *std.Build,
+    ctx: special.SpecialContext,
+    name: []const u8,
+    headers: []const u8,
+) *std.Build.Module {
+    const wf = b.addWriteFiles();
+    const hdr_file = wf.add(b.fmt("{s}_c_api.h", .{name}), headers);
+    const translator: Translator = .init(b.dependency("translate_c", .{}), .{
+        .c_source_file = hdr_file,
+        .target = ctx.target,
+        .optimize = ctx.c_optimize,
+        .link_libc = false,
+        .default_init = true,
+    });
+    translator.defineCMacro("RA8_OFF_TARGET", "1");
+    translator.defineCMacro("UNIT_TEST", "1");
+    translator.defineCMacro("static_assert", "_Static_assert");
+    translator.defineCMacro("alignas", "_Alignas");
+    translator.defineCMacro("alignof", "_Alignof");
+    translator.defineCMacro("nullptr", "((void*)0)");
+    translator.addIncludePath(b.path("bench/inc"));
+    for (paths.test_shared_include_dirs) |dir| translator.addIncludePath(b.path(dir));
+    for (paths.common_include_dirs) |dir| translator.addIncludePath(b.path(dir));
+    return translator.mod;
+}
 
 pub fn wireFuzz(
     b: *std.Build,
@@ -31,37 +93,59 @@ pub fn wireFuzz(
     return 0;
 }
 
+pub fn wireBenchTests(b: *std.Build, ctx: special.SpecialContext) usize {
+    var count: usize = 0;
+    if (special.matchesAnySuite(ctx, "test_ra8_bench_output", &.{"bench"})) {
+        const c_mod = addBenchTranslator(
+            b,
+            ctx,
+            "test_ra8_bench_output",
+            \\#include <stddef.h>
+            \\#include <stdint.h>
+            \\#include "ra8_attributes.h"
+            \\#include "ra8_bench.h"
+            \\
+            ,
+        );
+        const mod = b.createModule(.{
+            .root_source_file = b.path("bench/tests/ra8_bench_output_test.zig"),
+            .target = ctx.target,
+            .optimize = ctx.c_optimize,
+            .link_libc = true,
+            .sanitize_c = .off,
+        });
+        mod.addImport("c", c_mod);
+        const exe = b.addTest(.{ .name = "test_ra8_bench_output", .root_module = mod, .use_llvm = true, .use_lld = true });
+        ctx.bundle.attach(exe, ctx.target);
+        ctx.build_step.dependOn(&exe.step);
+        ctx.run_step.dependOn(&b.addRunArtifact(exe).step);
+        special.recordTest(b, ctx.manifest, "bench", "test_ra8_bench_output");
+        count += 1;
+    }
+    return count;
+}
+
 pub fn wireBench(
     b: *std.Build,
     ctx: special.SpecialContext,
     bench_step: *std.Build.Step,
 ) void {
-    const bench_flags = &[_][]const u8{
-        "-std=gnu23",
-        "-DRA8_OFF_TARGET",
-        "-DNDEBUG",
-        "-O2",
-        "-Wall",
-        "-Wextra",
-    };
-
     const want_bench_build = std.mem.eql(u8, ctx.suite, "bench");
     for (bench_targets) |bt| {
+        const c_mod = addBenchTranslator(b, ctx, bt.name, bt.headers);
         const mod = b.createModule(.{
+            .root_source_file = b.path(bt.src),
             .target = ctx.target,
             .optimize = .ReleaseFast,
             .link_libc = true,
             .sanitize_c = .off,
         });
-        paths.addCommonIncludes(b, mod, ctx.bundle.esp_hosted);
-        mod.addIncludePath(b.path("bench/inc"));
-        mod.addCSourceFile(.{
-            .file = b.path(bt.src),
-            .flags = bench_flags,
-        });
+        mod.addImport("c", c_mod);
         const exe = b.addExecutable(.{
             .name = bt.name,
             .root_module = mod,
+            .use_llvm = true,
+            .use_lld = true,
         });
         ctx.bundle.attach(exe, ctx.target);
         const run = b.addRunArtifact(exe);
