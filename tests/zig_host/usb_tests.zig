@@ -491,7 +491,7 @@ fn translateHeaders(
     translator.defineCMacro("nullptr", "((void*)0)");
     for (spec.extra_include_dirs) |dir| translator.addIncludePath(b.path(dir));
     for (paths.test_shared_include_dirs) |dir| translator.addIncludePath(b.path(dir));
-    for (paths.common_include_dirs) |dir| translator.addIncludePath(b.path(dir));
+    paths.addTranslatorCommonIncludes(b, &translator);
     return translator.mod;
 }
 

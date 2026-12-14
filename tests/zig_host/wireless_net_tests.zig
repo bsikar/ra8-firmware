@@ -562,7 +562,7 @@ fn translateHeaders(
     translator.defineCMacro("nullptr", "((void*)0)");
     for (spec.extra_include_dirs) |dir| translator.addIncludePath(b.path(dir));
     for (paths.test_shared_include_dirs) |dir| translator.addIncludePath(b.path(dir));
-    for (paths.common_include_dirs) |dir| translator.addIncludePath(b.path(dir));
+    paths.addTranslatorCommonIncludes(b, &translator);
     if (spec.needs_c6link) {
         paths.addC6ProtoIncludes(&translator, ctx.bundle.c6proto);
         translator.addIncludePath(b.path("../libs/ra8_c6link/inc"));

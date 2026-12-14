@@ -226,6 +226,17 @@ pub fn addBleIncludes(obj: anytype, ble: *std.Build.Dependency) void {
 
 /// Attach all common include directories (first-party + test support + c6proto)
 /// to a module.
+/// Attach `common_include_dirs` plus generated compat headers (`miniz.h`,
+/// `stb_image.h`, `stb_truetype.h`) to a module or `translate-c` Translator.
+pub fn addTranslatorCommonIncludes(b: *std.Build, obj: anytype) void {
+    for (common_include_dirs) |dir| {
+        obj.addIncludePath(b.path(dir));
+    }
+    obj.addIncludePath(b.dependency("zig_deflate", .{}).namedWriteFiles("miniz_headers").getDirectory());
+    obj.addIncludePath(b.dependency("ra8_zig_imgdec", .{}).namedWriteFiles("stb_image_headers").getDirectory());
+    obj.addIncludePath(b.dependency("ra8_zig_ttf", .{}).namedWriteFiles("stb_truetype_headers").getDirectory());
+}
+
 pub fn addCommonIncludes(
     b: *std.Build,
     mod: *std.Build.Module,
@@ -234,9 +245,7 @@ pub fn addCommonIncludes(
     for (test_shared_include_dirs) |dir| {
         mod.addIncludePath(b.path(dir));
     }
-    for (common_include_dirs) |dir| {
-        mod.addIncludePath(b.path(dir));
-    }
+    addTranslatorCommonIncludes(b, mod);
     addC6ProtoIncludes(mod, c6proto);
 }
 

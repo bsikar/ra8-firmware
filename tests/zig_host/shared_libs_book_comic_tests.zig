@@ -591,7 +591,7 @@ fn addCommonTranslatorIncludes(
     c6proto: *std.Build.Dependency,
 ) void {
     for (paths.test_shared_include_dirs) |dir| translator.addIncludePath(b.path(dir));
-    for (paths.common_include_dirs) |dir| translator.addIncludePath(b.path(dir));
+    paths.addTranslatorCommonIncludes(b, &translator);
     paths.addC6ProtoIncludes(&translator, c6proto);
 }
 

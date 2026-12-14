@@ -602,7 +602,7 @@ pub fn wireMiscSpecs(
             if (spec.needs_miniz_patch) t.addIncludePath(patched_miniz_dir);
             for (paths.test_shared_include_dirs) |dir| t.addIncludePath(b.path(dir));
             for (spec.extra_include_dirs) |dir| t.addIncludePath(b.path(dir));
-            for (paths.common_include_dirs) |dir| t.addIncludePath(b.path(dir));
+            paths.addTranslatorCommonIncludes(b, &t);
             paths.addC6ProtoIncludes(&t, ctx.bundle.c6proto);
             mod.addImport("c", t.mod);
         }

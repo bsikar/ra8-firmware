@@ -239,9 +239,7 @@ fn translateHeaders(
     for (paths.test_shared_include_dirs) |dir| {
         translator.addIncludePath(b.path(dir));
     }
-    for (paths.common_include_dirs) |dir| {
-        translator.addIncludePath(b.path(dir));
-    }
+    paths.addTranslatorCommonIncludes(b, &translator);
     if (spec.is_c6link) {
         translator.addIncludePath(b.path("../libs/ra8_c6link/inc"));
         translator.addIncludePath(b.path("../libs/ra8_c6link/src"));

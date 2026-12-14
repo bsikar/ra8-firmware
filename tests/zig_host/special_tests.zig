@@ -278,7 +278,7 @@ fn makeLxTranslator(
     t.defineCMacro("alignof", "_Alignof");
     t.defineCMacro("nullptr", "((void*)0)");
     for (paths.test_shared_include_dirs) |dir| t.addIncludePath(b.path(dir));
-    for (paths.common_include_dirs) |dir| t.addIncludePath(b.path(dir));
+    paths.addTranslatorCommonIncludes(b, &t);
     paths.addC6ProtoIncludes(&t, ctx.bundle.c6proto);
     if (lx_headers) |inc| {
         t.addIncludePath(inc);
