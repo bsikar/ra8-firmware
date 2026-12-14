@@ -1,22 +1,10 @@
 # Application Third-Party Libraries
 
-This directory contains vendored dependencies used by application/content
-features and their companion host tools. They are not platform middleware;
-first-party facades and ownership seams remain adjacent under
+All third-party libraries previously vendored in this directory (`litehtml`,
+`libwebp`, `miniz`, `stb`, `xz_embedded`) have been retired in favor of
+first-party MIT-licensed Zig implementations under `libs/` and
 `apps/shared_libs/`.
 
-| Library | Application ownership |
-|---|---|
-| `libwebp` | Reader image decode, through `apps/shared_libs/webp/` |
-| `miniz` | Book/archive compression and decompression |
-| `stb` | Reader raster image and font parsing |
-| `xz_embedded` | Reader archive decompression |
-
-Vendor bytes are governed by `.gitattributes`, the registry in
-`scripts/gen/sbom_registry.py`, the upstream manifests under
-`docs/sbom/upstream/`, and the component qualifications under `docs/SOUP/`.
-
-Ownership follows the product domain, not every executable that happens to
-compile a dependency. Miniz and the media codecs remain app-owned when a host
-content compiler or viewer reuses them, because those tools support the same
-reader/content vertical rather than establishing a platform-wide contract.
+Vendor governance, open-asset tracking, and archived qualification notes remain
+in `tools/ra8_gen/src/sbom_registry.zig`, `docs/sbom/upstream/`, and
+`docs/SOUP/`.

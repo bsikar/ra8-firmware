@@ -67,8 +67,8 @@ pub fn extraIncludeDirs(b: *std.Build, libs: []const []const u8) []const []const
     var out: std.ArrayList([]const u8) = .empty;
     if (hasLib(libs, "reflow")) {
         for ([_][]const u8{
-            "libs/ra8_zig_imgdec/inc",
-            "libs/ra8_zig_ttf/inc",
+            "gen:ra8_zig_imgdec:stb_image_headers",
+            "gen:ra8_zig_ttf:stb_truetype_headers",
             "apps/shared_libs/reflow/src",
             "libs/ra8_imgdec/inc",
             "libs/ra8_jpeg/inc",
@@ -76,7 +76,7 @@ pub fn extraIncludeDirs(b: *std.Build, libs: []const []const u8) []const []const
         }) |dir| appendUnique(b.allocator, &out, dir);
     } else if (hasLib(libs, "rabook_compile")) {
         for ([_][]const u8{
-            "libs/ra8_zig_imgdec/inc",
+            "gen:ra8_zig_imgdec:stb_image_headers",
             "apps/shared_libs/reflow/inc",
             "apps/shared_libs/reflow/src",
             "libs/ra8_imgdec/inc",
@@ -87,7 +87,7 @@ pub fn extraIncludeDirs(b: *std.Build, libs: []const []const u8) []const []const
     if (hasLib(libs, "rabook_compile")) {
         for ([_][]const u8{
             "apps/shared_libs/compress/inc",
-            "apps/shared_libs/zig_deflate/inc",
+            "gen:zig_deflate:miniz_headers",
             "apps/shared_libs/webp/inc",
         }) |dir| appendUnique(b.allocator, &out, dir);
     }
@@ -95,12 +95,12 @@ pub fn extraIncludeDirs(b: *std.Build, libs: []const []const u8) []const []const
         appendUnique(b.allocator, &out, "apps/shared_libs/xml/inc");
     }
     if (hasLib(libs, "epub")) {
-        appendUnique(b.allocator, &out, "apps/shared_libs/zig_deflate/inc");
+        appendUnique(b.allocator, &out, "gen:zig_deflate:miniz_headers");
         appendUnique(b.allocator, &out, "apps/shared_libs/epub/src");
     }
     if (hasLib(libs, "jof")) {
         for ([_][]const u8{
-            "apps/shared_libs/zig_deflate/inc",
+            "gen:zig_deflate:miniz_headers",
             "apps/shared_libs/compress/inc",
             "libs/ra8_jpeg/inc",
             "libs/ra8_io/inc",
@@ -116,12 +116,12 @@ pub fn extraIncludeDirs(b: *std.Build, libs: []const []const u8) []const []const
     if (usesUnarch(libs)) {
         for ([_][]const u8{
             "apps/shared_libs/unarch/inc",
-            "apps/shared_libs/zig_deflate/inc",
+            "gen:zig_deflate:miniz_headers",
             "libs/ra8_imgdec/inc",
         }) |dir| appendUnique(b.allocator, &out, dir);
     }
     if (hasLib(libs, "miniz") and !hasLib(libs, "epub")) {
-        appendUnique(b.allocator, &out, "apps/shared_libs/zig_deflate/inc");
+        appendUnique(b.allocator, &out, "gen:zig_deflate:miniz_headers");
     }
     if (hasLib(libs, "ra8_mem")) {
         appendUnique(b.allocator, &out, "libs/ra8_mem/inc");

@@ -1,3 +1,5 @@
+> **Status: RETIRED (RA8FW-1639)** -- Upstream SOUP removed from `build.zig.zon` / `apps/shared_libs/third_party/` and replaced by first-party `zig_deflate`.
+
 # SOUP Evaluation: `miniz` vs Zig 0.17.0 `std.compress.flate` and `std.zip`
 
 - **Date**: 2026-12-12

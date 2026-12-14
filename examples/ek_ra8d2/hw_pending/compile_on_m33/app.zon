@@ -25,7 +25,7 @@
             "libs/ra8_imgdec/inc",
             "libs/ra8_fs/inc",
             "apps/shared_libs/xml/inc",
-            "apps/shared_libs/zig_deflate/inc",
+            "gen:zig_deflate:miniz_headers",
         },
         .extra_defines = .{
             "-DRA8_LOG_LEVEL=0",

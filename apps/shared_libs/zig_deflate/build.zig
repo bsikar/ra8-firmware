@@ -14,6 +14,10 @@ pub fn build(b: *std.Build) void {
     });
     const optimize = b.standardOptimizeOption(.{});
 
+    const miniz_hdr_wf = b.addNamedWriteFiles("miniz_headers");
+    const miniz_h = miniz_hdr_wf.addCopyFile(b.path("inc/miniz.h.in"), "miniz.h");
+    _ = miniz_h;
+
     const zig_deflate_mod = b.addModule("zig_deflate", .{
         .root_source_file = b.path("src/root.zig"),
         .target = target,
@@ -55,7 +59,7 @@ pub fn build(b: *std.Build) void {
         clib.bundle_compiler_rt = clib.root_module.resolved_target.?.result.os.tag != .freestanding;
         clib.link_function_sections = true;
         clib.link_data_sections = true;
-        clib.installHeadersDirectory(b.path("inc"), "", .{});
+        clib.installHeadersDirectory(miniz_hdr_wf.getDirectory(), "", .{});
         b.installArtifact(clib);
     }
 

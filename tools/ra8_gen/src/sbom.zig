@@ -15,7 +15,7 @@ const project_name = "ra8-firmware";
 const digest_alg = "SHA-256";
 const git_mode_symlink = "120000";
 const component_file_floor: usize = 1;
-const total_file_floor: usize = 100;
+const total_file_floor: usize = 3;
 
 pub const GitEntry = struct {
     mode: []const u8,

@@ -1,33 +1,6 @@
 schema_version = 1
 
 [[component]]
-key = "stb"
-delivery = "vendored"
-series = "docs/sbom/patches/stb/series"
-
-[[component.patches]]
-file = "0001-harden-font-parser-bounds.patch"
-classification = "functional"
-
-[[component]]
-key = "libwebp"
-delivery = "vendored"
-series = "docs/sbom/patches/libwebp/series"
-
-[[component.patches]]
-file = "0001-use-ra8-arena-allocator.patch"
-classification = "functional"
-
-[[component]]
-key = "miniz"
-delivery = "vendored"
-series = "docs/sbom/patches/miniz/series"
-
-[[component.patches]]
-file = "0001-use-ra8-assertion-policy.patch"
-classification = "functional"
-
-[[component]]
 key = "esp-hosted-mcu"
 delivery = "fetched"
 series = "coprocessor/esp32c6/patches/series"

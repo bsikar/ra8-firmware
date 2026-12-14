@@ -22,6 +22,9 @@ pub fn build(b: *std.Build) void {
     });
     const optimize = b.standardOptimizeOption(.{});
 
+    const stb_hdr_wf = b.addNamedWriteFiles("stb_truetype_headers");
+    _ = stb_hdr_wf.addCopyFile(b.path("inc/stb_truetype.h.in"), "stb_truetype.h");
+
     const ttf_mod = b.addModule("ra8_zig_ttf", .{
         .root_source_file = b.path("src/root.zig"),
     });
@@ -66,7 +69,7 @@ pub fn build(b: *std.Build) void {
         clib.bundle_compiler_rt = clib.root_module.resolved_target.?.result.os.tag != .freestanding;
         clib.link_function_sections = true;
         clib.link_data_sections = true;
-        clib.installHeadersDirectory(b.path("inc"), "", .{});
+        clib.installHeadersDirectory(stb_hdr_wf.getDirectory(), "", .{});
         if (cspec.arena or target.result.os.tag != .freestanding) {
             b.installArtifact(clib);
         }
