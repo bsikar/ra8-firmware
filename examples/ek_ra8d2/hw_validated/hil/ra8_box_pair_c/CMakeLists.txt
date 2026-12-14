@@ -2,8 +2,8 @@
 # Copyright (c) 2026 Brighton Sikarskie
 #
 # Per-app CMake stub for `ra8_box_pair_c`. All build logic lives in the
-# shared cmake/ra8_add_app.cmake recipe; this file only names the app,
-# its deps, and the shared pair vector runner/headers.
+# shared cmake/ra8_add_app.cmake recipe; this file only names the app and
+# its deps.
 #
 # Standalone:  cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=<repo>/cmake/toolchain-ra8d2.cmake
 # Embedded:    pulled in by the top-level CMakeLists via add_subdirectory().
@@ -26,12 +26,6 @@ include("${_d}/cmake/ra8_add_app.cmake")
 ra8_add_app(
   NAME ra8_box_pair_c
   STACK_BYTES 4096
-  DESCRIPTION "Paired C client of the ra8_box Zig C ABI against shared behavior vectors"
+  DESCRIPTION "Paired client of the ra8_box Zig C ABI against shared behavior vectors"
   LIBS ra8_box ra8_board_ek_ra8d2
-  EXTRA_SRCS "${_d}/tests/zig_abi_pairs/ra8_box_pair/src/ra8_box_pair_runner.c"
-)
-
-target_include_directories(
-  ra8_box_pair_c.elf PRIVATE "${_d}/libs/ra8_ui/inc"
-                             "${_d}/tests/zig_abi_pairs/ra8_box_pair/inc"
 )

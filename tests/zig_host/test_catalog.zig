@@ -76,8 +76,6 @@ const excluded_tests = [_][]const u8{
     "test_app_c6_ble_nimble",
     "test_ra8_wifi_c6link",
     "test_app_wifi_hal_join",
-    "test_c_consumer",
-    "test_abi_fixture",
 };
 
 /// Tests that must compile and run as standalone executables rather than inside

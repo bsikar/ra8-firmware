@@ -7,7 +7,7 @@ Freestanding pure Zig firmware client of the `ra8_box` Zig C ABI
 ## Behavior Contract
 
 Executes every shared error (`13`) and layout (`5`) vector from
-`tests/zig_abi_pairs/ra8_box_pair/vectors.json` directly against `libra8_box.a`
+`vectors.json` directly against `libra8_box.a`
 (`ra8_box_tree_init`, `ra8_box_add`, `ra8_box_layout`).
 
 - On full pass: sets `g_ra8_box_pair_zig_pass = 1`, prints

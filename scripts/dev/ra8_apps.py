@@ -179,20 +179,6 @@ def _get_example_apps() -> list[AppRecord]:
     return apps
 
 
-def _get_rust_example_apps() -> list[AppRecord]:
-    """Discover bare-metal Rust firmware examples built through Zig ``rust-arm``."""
-    apps: list[AppRecord] = []
-    examples_dir = REPO_ROOT / "examples"
-    if not examples_dir.is_dir():
-        return apps
-    for app_dir in _iter_manifest_dirs(examples_dir, "Cargo.toml", ("build", "target")):
-        if not (app_dir / "src" / "lib.rs").is_file():
-            continue
-        record = _build_example_record(app_dir, examples_dir, "zig-rust")
-        if record is not None:
-            apps.append(record)
-    return apps
-
 
 def _get_zig_standalone_example_apps() -> list[AppRecord]:
     """Discover standalone Zig HIL examples carrying ``build.zig`` + ``src/firmware.zig``."""
@@ -250,8 +236,8 @@ def get_apps() -> list[AppRecord]:
 
 
 def _get_all_apps() -> list[AppRecord]:
-    """Discover CMake and Zig/Rust firmware applications in examples/ and apps/board/."""
-    apps = get_apps() + _get_rust_example_apps() + _get_zig_standalone_example_apps()
+    """Discover CMake and Zig firmware applications in examples/ and apps/board/."""
+    apps = get_apps() + _get_zig_standalone_example_apps()
     apps.sort(key=lambda app: (app["group"], app["name"]))
     return apps
 
@@ -544,17 +530,14 @@ def _selftest_write_app(root: Path, relative: str, *, main: bool = True) -> None
         (src / "main.c").write_text("int main(void) { return 0; }\n", encoding="ascii")
 
 
-def _selftest_write_rust_app(root: Path, relative: str) -> None:
-    """Create one minimal discoverable Zig/Rust application fixture."""
+def _selftest_write_standalone_zig_app(root: Path, relative: str) -> None:
+    """Create one minimal discoverable standalone Zig application fixture."""
     app_dir = root / relative
     app_dir.mkdir(parents=True, exist_ok=True)
-    (app_dir / "Cargo.toml").write_text(
-        '[package]\nname = "fixture_rs"\ndescription = "Fixture Rust app"\n',
-        encoding="ascii",
-    )
+    (app_dir / "build.zig").write_text("// fixture\n", encoding="ascii")
     src = app_dir / "src"
     src.mkdir()
-    (src / "lib.rs").write_text("#![no_std]\n", encoding="ascii")
+    (src / "firmware.zig").write_text("pub export fn run() void {}\n", encoding="ascii")
 
 
 def _selftest_write_zig_app(root: Path, relative: str) -> None:
@@ -573,7 +556,7 @@ def _selftest_write_zig_app(root: Path, relative: str) -> None:
 def _selftest_discovery(root: Path, failures: list[str]) -> None:
     """Check complete discovery, build variants, and ignored partial trees."""
     _selftest_write_app(root, "examples/tier/alpha")
-    _selftest_write_rust_app(root, "examples/tier/beta_rs")
+    _selftest_write_standalone_zig_app(root, "examples/tier/beta_zig")
     _selftest_write_zig_app(root, "examples/tier/gamma_zig")
     _selftest_write_app(root, "examples/tier/partial", main=False)
     _selftest_write_app(root, "examples/tier/alpha/build/ghost")
@@ -591,9 +574,9 @@ def _selftest_discovery(root: Path, failures: list[str]) -> None:
     zig_cfg = find_build_config("tier::gamma_zig")
     if zig_cfg is None or zig_cfg["app"]["toolchain"] != "zig-arm":
         failures.append("app.zon app did not resolve with zig-arm toolchain")
-    rust_cfg = find_build_config("ek_ra8d2/tier/beta_rs".replace("ek_ra8d2/", ""))
-    if rust_cfg is None or rust_cfg["app"]["toolchain"] != "zig-rust":
-        failures.append("Zig/Rust app did not resolve via find_build_config")
+    standalone_cfg = find_build_config("tier/beta_zig")
+    if standalone_cfg is None or standalone_cfg["app"]["toolchain"] != "zig-standalone":
+        failures.append("Standalone Zig app did not resolve via find_build_config")
     configs = [config["id"] for config in get_build_configs()]
     expected_configs = [
         "board::stand_alone::ra8d2-ereader",

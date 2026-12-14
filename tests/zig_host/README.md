@@ -75,5 +75,4 @@ The following CMake targets are intentionally outside `tests/build.zig`:
 - `test_reflow_v2`: opt-in LiteHTML v2 C++ engine test (`REFLOW_USE_LITEHTML=ON`; default builds v1 reflow).
 - `test_ra8_shard_tests`: Python test script (`tests/test_shard_tests.py`).
 - `test_alphabet_soup_cli_*`: shell/CLI exit-code wrapper checks over the `alphabet_soup` executable.
-- Cross-language ABI fixtures (`tests/zig_abi_fixture`, `tests/rust_abi_fixture`, `tests/abi_chain_fixture`): owned by the root `zig build abi` step and CMake ABI contract fragments.
 - Per-library native Zig unit tests (`*_zig_tests`): owned by each library's `build.zig` and the root `zig build test-zig` step.

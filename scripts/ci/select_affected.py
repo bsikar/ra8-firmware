@@ -79,16 +79,6 @@ SKIP_EXACT_PATHS: frozenset[str] = frozenset(
 )
 SKIP_PREFIXES: tuple[str, ...] = ("docs/",)
 FIXTURE_TEST_PREFIXES: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("tests/zig_abi_fixture/", ("ra8_abi_fixture_c_consumer", "ra8_abi_fixture_rust_consumer")),
-    (
-        "tests/rust_abi_fixture/",
-        (
-            "ra8_rust_abi_fixture_library",
-            "ra8_rust_abi_fixture_c_consumer",
-            "ra8_rust_abi_fixture_zig_consumer",
-        ),
-    ),
-    ("tests/abi_chain_fixture/", ("ra8_abi_chain_library", "ra8_abi_chain_c_consumer")),
     ("apps/host/alphabet_soup/", ("test_alphabet_soup",)),
 )
 

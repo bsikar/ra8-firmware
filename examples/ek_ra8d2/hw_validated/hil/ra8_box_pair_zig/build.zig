@@ -60,11 +60,7 @@ pub fn build(b: *std.Build) void {
     });
     test_mod.addImport("ra8_box_pair_zig", host_lib_mod);
     test_mod.addAnonymousImport("vectors_json", .{
-        .root_source_file = b.path("../../../../../tests/zig_abi_pairs/ra8_box_pair/vectors.json"),
-    });
-    test_mod.addCSourceFiles(.{
-        .files = &.{"../../../../../tests/zig_abi_pairs/ra8_box_pair/src/host_log_stub.c"},
-        .flags = &.{"-std=c23"},
+        .root_source_file = b.path("vectors.json"),
     });
     test_mod.addIncludePath(core_lib.getEmittedIncludeTree());
     test_mod.linkLibrary(box_lib);

@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Pure Zig freestanding client of the `ra8_box` Zig C ABI (`libs/ra8_box/inc/ra8_box.h`),
-//! exercising the shared behavior vectors in `tests/zig_abi_pairs/ra8_box_pair/vectors.json`.
+//! exercising the shared behavior vectors in `vectors.json`.
 
 const builtin = @import("builtin");
 

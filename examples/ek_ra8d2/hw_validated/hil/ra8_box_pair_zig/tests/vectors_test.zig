@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Host parity and execution tests proving `ra8_box_pair_zig` matches
-//! `tests/zig_abi_pairs/ra8_box_pair/vectors.json` field-for-field and executes
+//! `vectors.json` field-for-field and executes
 //! every vector cleanly against `libra8_box.a`.
 
 const std = @import("std");
@@ -12,6 +12,11 @@ const firmware = pair.firmware;
 const ffi = pair.ffi;
 
 const canonical_json = @embedFile("vectors_json");
+
+export fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) callconv(.c) void {
+    _ = tag;
+    _ = message;
+}
 
 const JsonConstants = struct {
     k_ra8_box_none: i32,
