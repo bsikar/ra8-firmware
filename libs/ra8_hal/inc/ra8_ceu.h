@@ -119,6 +119,169 @@ extern "C" {
 #include "ra8_ceu_types.h"
 #include "ra8_err.h"
 
+
+#if __has_include("ra8_camera.h")
+#include "ra8_camera.h"
+/** @brief Backend configuration, including native CEU register descriptor. */
+typedef struct {
+  ra8_ceu_config_t         ceu;              /**< HAL descriptor programmed at bind. */
+  ra8_camera_source_info_t output;           /**< Frame metadata exposed to callers. */
+  uint32_t                 poll_interval_ms; /**< Delay between completion polls.    */
+  uint32_t                 poll_attempts;    /**< Maximum completion polls.          */
+} ra8_camera_source_ceu_cfg_t;
+
+/**
+ * @brief Caller-owned CEU source state.
+ *
+ * @details Treat fields as private after init. `last_events` retains the most
+ *          recent CEU event snapshot even when the backend clears the hardware
+ *          latch, allowing diagnostics without bypassing the camera source.
+ */
+typedef struct {
+  ra8_camera_source_info_t info;             /**< Validated output metadata.       */
+  ra8_ceu_capture_format_t capture_format;   /**< Fixed-frame or data-enable mode. */
+  uint32_t                 poll_interval_ms; /**< Completion polling interval.     */
+  uint32_t                 poll_attempts;    /**< Maximum completion polls.        */
+  uint32_t                 last_events;      /**< Latest raw CEU event snapshot.   */
+  bool                     initialized;      /**< Backend binding completed.       */
+} ra8_camera_source_ceu_state_t;
+
+/**
+ * @brief Initialize the CEU and bind it as a generic camera source.
+ *
+ * @details Validates fixed-frame versus data-enable metadata, initializes the
+ *          CEU HAL, then binds the facade handle to caller-owned backend state.
+ * @param[out] source Generic source handle to bind.
+ * @param[out] state Caller-owned backend state.
+ * @param[in] cfg CEU and output metadata configuration.
+ * @return ra8_err_t Error code.
+ * @retval k_ra8_ok CEU initialized and source bound.
+ * @retval k_ra8_err_null_ptr An argument was `nullptr`.
+ * @retval k_ra8_err_invalid_arg Metadata or poll bounds are invalid.
+ * @retval other Forwarded from `ra8_ceu_init`.
+ * @pre @p source and @p state remain alive for every later source operation.
+ * @pre @p cfg describes storage bounds matching its CEU capture format.
+ * @post On success @p source dispatches through the CEU backend.
+ * @post On success @p state owns all mutable backend state; no heap is used.
+ * @note Not thread-safe with respect to the same source, state, or CEU.
+ * @since 0.1.0
+ */
+[[nodiscard]] ra8_err_t ra8_camera_source_ceu_init(ra8_camera_source_t*               source,
+                                                   ra8_camera_source_ceu_state_t*     state,
+                                                   const ra8_camera_source_ceu_cfg_t* cfg);
+
+/**
+ * @brief Read the most recent CEU event snapshot retained by the backend.
+ *
+ * @details Returns caller-owned diagnostic state only; it does not touch CEU
+ *          registers or clear hardware event latches.
+ * @param[in] state Initialized caller-owned backend state.
+ * @param[out] out_events Receives raw `ra8_ceu_event_t` bits.
+ * @return Error code.
+ * @retval k_ra8_ok A snapshot was returned.
+ * @retval k_ra8_err_null_ptr An argument was `nullptr`.
+ * @retval k_ra8_err_not_initialized The backend is not bound.
+ * @pre No capture is concurrently mutating @p state.
+ * @pre @p out_events points to writable storage.
+ * @post Hardware registers are not accessed or modified.
+ * @post On success @p out_events equals the last observed raw CEU event bits.
+ * @note Thread-safe only while the caller prevents concurrent capture updates.
+ * @since 0.1.0
+ */
+[[nodiscard]] ra8_err_t
+ra8_camera_source_ceu_get_last_events(const ra8_camera_source_ceu_state_t* state,
+                                      uint32_t*                            out_events);
+
+/**
+ * @brief Poll bounded CEU status until completion, a fatal fault, or expiry.
+ *
+ * @details Accumulates diagnostics in @p state while waiting. Sync-timing
+ *          events can precede a valid capture-end and therefore do not
+ *          terminate the poll; illegal writes, CRAM overflow, invalid vertical
+ *          blanking and firewall faults terminate immediately. A data-enable
+ *          transfer whose CDSSR is zero reports the configured capacity so a
+ *          format-aware caller can locate its own end marker within it.
+ * @param[in,out] state Initialized caller-owned CEU backend state.
+ * @param[out] out_bytes Captured byte count on completion.
+ * @return ra8_err_t Error code.
+ * @retval k_ra8_ok A complete frame was observed.
+ * @retval k_ra8_err_hw_error A fatal CEU event was observed.
+ * @retval k_ra8_err_hw_timeout The bounded poll expired.
+ * @retval k_ra8_err_not_initialized @p state was `nullptr`.
+ * @retval other Propagated CEU status or software-reset error.
+ * @pre A capture is armed and @p state is initialized.
+ * @pre @p out_bytes points to writable storage.
+ * @post @p state retains every observed raw event bit.
+ * @post On error or timeout an in-flight capture is software-reset.
+ * @note Blocking and not thread-safe with respect to the CEU.
+ * @since 0.1.0
+ */
+[[nodiscard]] ra8_err_t priv_cam_ceu_wait_for_frame(ra8_camera_source_ceu_state_t* state,
+                                                    uint32_t*                      out_bytes);
+
+/**
+ * @brief Capture one CEU frame into caller-owned storage.
+ *
+ * @details The source vtable's capture row, reachable without the facade's own
+ *          handle and buffer guards: performs cache maintenance, arms the CEU,
+ *          waits, and publishes a frame view of the bytes the peripheral wrote.
+ * @param[in,out] state Bound CEU backend state.
+ * @param[in] buffer Caller-owned aligned capture storage.
+ * @param[out] out_frame Completed immutable frame view.
+ * @return ra8_err_t Error code.
+ * @retval k_ra8_ok One complete frame was captured.
+ * @retval k_ra8_err_not_initialized @p state is absent or not initialized.
+ * @retval k_ra8_err_invalid_size Capture storage or byte count is invalid.
+ * @retval k_ra8_err_invalid_arg Capture storage is not eight-byte aligned.
+ * @retval k_ra8_err_null_ptr @p buffer, @p out_frame or the storage was null.
+ * @retval other Propagated cache or CEU error.
+ * @pre No other operation uses the CEU or the supplied buffer.
+ * @post On success @p out_frame views coherent bytes in @p buffer.
+ * @post On failure no frame view is published.
+ * @note Not thread-safe with respect to the CEU, @p state, or @p buffer.
+ * @since 0.1.0
+ */
+[[nodiscard]] ra8_err_t priv_cam_ceu_capture(ra8_camera_source_ceu_state_t* state,
+                                             const ra8_camera_buffer_t*     buffer,
+                                             ra8_camera_frame_t*            out_frame);
+#if __has_include("ra8_ov5640.h")
+#include "ra8_ov5640.h"
+/**
+ * @brief Probe the sensor, program one output mode, and bind the CEU capture source.
+ *
+ * @details Runs probe -> configure -> CEU bind in that order and stops at the
+ *          first failure: a probe or configure fault leaves the CEU
+ *          unclaimed. The probe verifies the OV5640 chip ID, so callers no
+ *          longer re-check it.
+ * @param[out] source Generic source handle to bind.
+ * @param[out] state Caller-owned CEU backend state.
+ * @param[in,out] sensor Sensor instance already bound to its transport
+ *                       (`ra8_ov5640_bind_i2c` or `ra8_ov5640_init`).
+ * @param[in] mode Validated sensor output mode to program.
+ * @param[in] cfg CEU and output metadata configuration paired with @p mode.
+ * @return ra8_err_t Error code.
+ * @retval k_ra8_ok Sensor configured and CEU source bound.
+ * @retval k_ra8_err_null_ptr An argument was `nullptr`.
+ * @retval other Forwarded from `ra8_ov5640_probe`, `ra8_ov5640_configure`, or
+ *               `ra8_camera_source_ceu_init`.
+ * @pre @p source and @p state remain alive for every later source operation.
+ * @pre @p sensor answers SCCB through its bound transport.
+ * @post On success @p source dispatches through the CEU backend.
+ * @post The board-side parallel-pin routing (e.g.
+ *       ::ra8_board_camera_route_parallel_pins) runs after this call and
+ *       before the first capture.
+ * @note Not thread-safe with respect to the same source, state, or sensor.
+ * @note An application calling this must link `ra8_ov5640`.
+ * @since 0.1.0
+ */
+[[nodiscard]] ra8_err_t ra8_camera_ov5640_open(ra8_camera_source_t*               source,
+                                               ra8_camera_source_ceu_state_t*     state,
+                                               ra8_ov5640_t*                      sensor,
+                                               ra8_ov5640_mode_t                  mode,
+                                               const ra8_camera_source_ceu_cfg_t* cfg);
+#endif /* __has_include("ra8_ov5640.h") */
+#endif /* __has_include("ra8_camera.h") */
+
 #ifdef __cplusplus
 }
 #endif

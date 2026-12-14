@@ -23,14 +23,18 @@ pub fn build(b: *std.Build) void {
     });
     const optimize = b.standardOptimizeOption(.{});
     const core_mod = b.dependency("ra8_core", .{ .target = target, .optimize = optimize }).module("ra8_core");
-    const io_mod = b.dependency("ra8_io", .{ .target = target, .optimize = optimize }).module("ra8_io");
+    const fw_if_mod = b.dependency("if", .{
+        .target = target,
+        .optimize = optimize,
+    }).module("fw_if");
 
     const library_module = b.createModule(.{
-        .imports = &.{ .{ .name = "ra8_core", .module = core_mod }, .{ .name = "ra8_io", .module = io_mod } },
+        .imports = &.{.{ .name = "ra8_core", .module = core_mod }},
         .root_source_file = b.path("src/ra8_ftl_abi.zig"),
         .target = target,
         .optimize = optimize,
     });
+    library_module.addImport("fw_if", fw_if_mod);
 
     const library = b.addLibrary(.{
         .name = "ra8_ftl",
@@ -49,11 +53,12 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     const abi_module = b.createModule(.{
-        .imports = &.{ .{ .name = "ra8_core", .module = core_mod }, .{ .name = "ra8_io", .module = io_mod } },
+        .imports = &.{.{ .name = "ra8_core", .module = core_mod }},
         .root_source_file = b.path("src/ra8_ftl_abi.zig"),
         .target = target,
         .optimize = optimize,
     });
+    abi_module.addImport("fw_if", fw_if_mod);
     const mount_module = b.createModule(.{
         .root_source_file = b.path("src/internal/mount.zig"),
         .target = target,

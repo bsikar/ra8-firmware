@@ -109,7 +109,6 @@ libs/if_ra8_gpt/inc/fw_if_timer_ra8.h
 libs/if_ra8_vfs/inc/fw_if_fs_ra8_vfs.h
 libs/ra8_app/inc/ra8_app.h
 libs/ra8_audio/inc/ra8_audio.h
-libs/ra8_audio/inc/ra8_audio_source_pdm.h
 libs/ra8_board_ek_ra8d2/inc/ra8_board_ek_ra8d2.h
 libs/ra8_board_ek_ra8d2/inc/ra8_board_ek_ra8d2_bringup.h
 libs/ra8_board_ek_ra8d2/inc/ra8_board_ek_ra8d2_camera_mode.h
@@ -135,8 +134,6 @@ libs/ra8_cache_store/src/ra8_cache_store_internal.h
 libs/ra8_camera/inc/ra8_camera.h
 libs/ra8_camera/inc/ra8_camera_codec_jpeg_sw.h
 libs/ra8_camera/inc/ra8_camera_codec_passthrough.h
-libs/ra8_camera/inc/ra8_camera_ov5640.h
-libs/ra8_camera/inc/ra8_camera_source_ceu.h
 libs/ra8_core/inc/ra8_attributes.h
 libs/ra8_core/inc/ra8_bit_constants.h
 libs/ra8_core/inc/ra8_check.h

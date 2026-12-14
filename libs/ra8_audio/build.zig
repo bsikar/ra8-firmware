@@ -21,10 +21,13 @@ pub fn build(b: *std.Build) void {
     });
     const optimize = b.standardOptimizeOption(.{});
     const core_mod = b.dependency("ra8_core", .{ .target = target, .optimize = optimize }).module("ra8_core");
-    const hal_mod = b.dependency("ra8_hal", .{ .target = target, .optimize = optimize }).module("ra8_hal");
+
+    _ = b.addModule("audio_abi_types", .{
+        .root_source_file = b.path("src/abi_types.zig"),
+    });
 
     const library_module = b.createModule(.{
-        .imports = &.{ .{ .name = "ra8_core", .module = core_mod }, .{ .name = "ra8_hal", .module = hal_mod } },
+        .imports = &.{.{ .name = "ra8_core", .module = core_mod }},
         .root_source_file = b.path("src/root.zig"),
         .target = target,
         .optimize = optimize,
@@ -54,12 +57,6 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    const pdm_module = b.createModule(.{
-        .imports = &.{ .{ .name = "ra8_core", .module = core_mod }, .{ .name = "ra8_hal", .module = hal_mod } },
-        .root_source_file = b.path("src/source_pdm.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
 
     const internal_test_module = b.createModule(.{
         .root_source_file = b.path("tests/internal_test.zig"),
@@ -77,19 +74,9 @@ pub fn build(b: *std.Build) void {
     abi_test_module.addImport("audio", audio_module);
     const abi_tests = b.addTest(.{ .root_module = abi_test_module });
 
-    const pdm_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/pdm_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    pdm_test_module.addImport("pdm", pdm_module);
-    const pdm_tests = b.addTest(.{ .root_module = pdm_test_module });
-
     const run_internal_tests = b.addRunArtifact(internal_tests);
     const run_abi_tests = b.addRunArtifact(abi_tests);
-    const run_pdm_tests = b.addRunArtifact(pdm_tests);
     const test_step = b.step("test", "Run Zig ra8_audio tests");
     test_step.dependOn(&run_internal_tests.step);
     test_step.dependOn(&run_abi_tests.step);
-    test_step.dependOn(&run_pdm_tests.step);
 }

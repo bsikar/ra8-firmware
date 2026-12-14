@@ -13,7 +13,6 @@
 comptime {
     _ = @import("ra8_camera_abi.zig");
     _ = @import("source_memory.zig");
-    _ = @import("source_ceu.zig");
     _ = @import("codec_passthrough.zig");
     _ = @import("codec_jpeg_sw.zig");
 }

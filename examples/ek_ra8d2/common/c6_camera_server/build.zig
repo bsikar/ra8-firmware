@@ -18,7 +18,7 @@ const c_header_source =
     \\#include "nx_ether_driver_c6.h"
     \\#include "ra8_attributes.h"
     \\#include "ra8_audio.h"
-    \\#include "ra8_audio_source_pdm.h"
+    \\#include "ra8_pdm.h"
     \\#include "ra8_board_ek_ra8d2.h"
     \\#include "ra8_c6link.h"
     \\#include "ra8_c6link_wifi.h"

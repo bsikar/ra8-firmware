@@ -48,7 +48,6 @@ pub fn build(b: *std.Build) void {
     const fs_dep = b.dependency("ra8_fs", .{ .target = target, .optimize = optimize });
     const fs_lib = fs_dep.artifact("ra8_fs");
     const fs_mod = fs_dep.module("ra8_fs");
-    const hal_lib = b.dependency("ra8_hal", .{ .target = target, .optimize = optimize }).artifact("ra8_hal");
     const imgdec_lib = b.dependency("ra8_imgdec", .{
         .target = target,
         .optimize = optimize,

@@ -5,7 +5,7 @@
     .minimum_zig_version = "0.17.0",
     .dependencies = .{
         .ra8_camera = .{ .path = "../ra8_camera" },
-        .ra8_io = .{ .path = "../ra8_io" },
+        .@"if" = .{ .path = "../if" },
         .ra8_zig_build = .{ .path = "../../tools/zig_build" },
     },
     .paths = .{

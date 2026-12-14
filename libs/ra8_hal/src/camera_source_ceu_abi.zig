@@ -11,12 +11,12 @@
 //! the archive.
 
 const std = @import("std");
-const abi = @import("abi_types.zig");
-const ceu = @import("ceu_abi.zig");
+const abi = @import("camera_abi_types");
+const ceu = @import("camera_ceu_abi.zig");
 
 pub const core = abi.core;
 pub const err = abi.err;
-pub const policy = @import("internal/source_ceu.zig");
+pub const policy = @import("internal/camera_source_ceu.zig");
 
 /// Re-exported so one test binary sees the same types the archive compiled.
 pub const Buffer = core.Buffer;

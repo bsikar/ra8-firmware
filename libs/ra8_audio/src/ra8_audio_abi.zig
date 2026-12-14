@@ -8,48 +8,20 @@
 //! pure policy in `internal/root.zig` into `ra8_err_t` values.
 
 const std = @import("std");
-pub const core = @import("internal/root.zig");
+pub const types = @import("abi_types.zig");
+pub const core = types.core;
 
-pub const Frame = core.Frame;
-pub const Info = core.Info;
-pub const Buffer = core.Buffer;
-
-/// `ra8_err_t` values this library can produce or forward.
-pub const err = struct {
-    pub const ok: u16 = 0;
-    pub const invalid_arg: u16 = 0x103;
-    pub const invalid_state: u16 = 0x104;
-    pub const invalid_size: u16 = 0x105;
-    pub const not_supported: u16 = 0x107;
-    pub const exists: u16 = 0x10C;
-    pub const not_initialized: u16 = 0x10F;
-    pub const hw_timeout: u16 = 0x203;
-    pub const null_ptr: u16 = 0x504;
-};
-
-/// `ra8_audio_frame_callback_t`.
-pub const FrameCallback = *const fn (?*anyopaque, ?*const Frame) callconv(.c) void;
-
-pub const GetInfoFn = *const fn (?*anyopaque, ?*Info) callconv(.c) u16;
-pub const CaptureFn = *const fn (?*anyopaque, ?*const Buffer, ?*Frame) callconv(.c) u16;
-pub const StreamStartFn = *const fn (?*anyopaque, ?*const Buffer, ?FrameCallback, ?*anyopaque) callconv(.c) u16;
-pub const StopFn = *const fn (?*anyopaque) callconv(.c) u16;
-
-/// `struct ra8_audio_source_iface`: the private backend vtable. Every row is
-/// optional because the facade's contract is written in terms of absent rows
-/// (no `stream_start` is `not_supported`, no `capture` is `not_initialized`).
-pub const SourceIface = extern struct {
-    get_info: ?GetInfoFn = null,
-    capture: ?CaptureFn = null,
-    stream_start: ?StreamStartFn = null,
-    stop: ?StopFn = null,
-};
-
-/// `ra8_audio_source_t`: caller-owned handle binding a backend to its state.
-pub const Source = extern struct {
-    iface: ?*const SourceIface = null,
-    ctx: ?*anyopaque = null,
-};
+pub const Frame = types.Frame;
+pub const Info = types.Info;
+pub const Buffer = types.Buffer;
+pub const err = types.err;
+pub const FrameCallback = types.FrameCallback;
+pub const GetInfoFn = types.GetInfoFn;
+pub const CaptureFn = types.CaptureFn;
+pub const StreamStartFn = types.StreamStartFn;
+pub const StopFn = types.StopFn;
+pub const SourceIface = types.SourceIface;
+pub const Source = types.Source;
 
 const ptr_bytes = @sizeOf(usize);
 

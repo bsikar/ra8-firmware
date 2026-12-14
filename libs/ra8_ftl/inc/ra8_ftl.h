@@ -96,7 +96,7 @@ extern "C" {
 #include <stdint.h>
 
 #include "ra8_err.h"
-#include "ra8_io_blockdev.h"
+#include "fw_if_fs_types.h"
 
 /* =============================================================================
  * Constants

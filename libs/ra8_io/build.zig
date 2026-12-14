@@ -17,6 +17,10 @@ pub fn build(b: *std.Build) void {
         .default_target = ra8_build.hostDefaultTargetQuery(b),
     });
     const optimize = b.standardOptimizeOption(.{});
+    const fw_if_mod = b.dependency("if", .{
+        .target = target,
+        .optimize = optimize,
+    }).module("fw_if");
     // No unwind tables in a freestanding archive, as in ra8_hal's (RA8FW-571).
     _ = b.addModule("ra8_io", .{
         .root_source_file = b.path("src/ra8_io.zig"),
@@ -42,6 +46,7 @@ pub fn build(b: *std.Build) void {
         .pic = true,
         .unwind_tables = unwind,
     });
+    root.addImport("fw_if", fw_if_mod);
     const library = b.addLibrary(.{ .name = "ra8_io", .linkage = .static, .root_module = root });
     // One section per function and datum, as if/gfx/hal do, so an image that
     // needs one ra8_io unit (esp-hosted's SPI binder) can --gc-sections the

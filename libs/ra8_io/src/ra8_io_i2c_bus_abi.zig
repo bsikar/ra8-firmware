@@ -19,17 +19,7 @@ pub const ok: u16 = 0;
 pub const err_not_initialized: u16 = 0x10F;
 pub const err_null_ptr: u16 = 0x504;
 
-/// ra8_i2c_bus_ops_t (ra8_hal/inc/ra8_i2c_bus_ops.h): the Ring-3 seam.
-pub const Ops = extern struct {
-    write: ?*const fn (ctx: ?*anyopaque, addr: u8, data: ?[*]const u8, len: u32, send_stop: bool) callconv(.c) u16,
-    read: ?*const fn (ctx: ?*anyopaque, addr: u8, data: ?[*]u8, len: u32) callconv(.c) u16,
-    transfer: ?*const fn (ctx: ?*anyopaque, addr: u8, wr: ?[*]const u8, wr_len: u32, rd: ?[*]u8, rd_len: u32) callconv(.c) u16,
-    ctx: ?*anyopaque,
-};
-
-comptime {
-    if (@sizeOf(Ops) != 4 * @sizeOf(usize)) @compileError("Ops must be four pointers");
-}
+pub const Ops = @import("fw_if").i2c_bus_ops.BusOps;
 
 extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
 

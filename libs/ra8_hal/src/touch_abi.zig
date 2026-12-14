@@ -11,13 +11,8 @@ const t = @import("internal/touch.zig");
 const tag = "TOUCH";
 const ok = common.k_ra8_ok;
 
-const WriteFn = *const fn (?*anyopaque, u8, [*]const u8, u32, bool) callconv(.c) u16;
-const ReadFn = *const fn (?*anyopaque, u8, [*]u8, u32) callconv(.c) u16;
-const TransferFn = *const fn (?*anyopaque, u8, [*]const u8, u32, [*]u8, u32) callconv(.c) u16;
 const EventFn = *const fn (?*anyopaque) callconv(.c) void;
-
-/// ra8_i2c_bus_ops_t: write, read, transfer, ctx.
-const BusOps = extern struct { write: ?WriteFn, read: ?ReadFn, transfer: ?TransferFn, ctx: ?*anyopaque };
+const BusOps = @import("fw_if").i2c_bus_ops.BusOps;
 
 /// ra8_touch_cfg_t.
 const Cfg = extern struct { bus: BusOps, target_7b: u8, irq_pin: u8, max_points: u8 };

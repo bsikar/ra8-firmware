@@ -8,7 +8,7 @@
 //! interposition the C coverage suite used to do around a white-box copy.
 
 const std = @import("std");
-const source = @import("source_ceu");
+const source = @import("camera_source_ceu");
 
 const policy = source.policy;
 const err = source.err;

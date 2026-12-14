@@ -7,8 +7,14 @@
 //! backend installs so the interrupt assembly path runs host-side.
 
 const std = @import("std");
-const pdm = @import("pdm");
+const pdm = @import("audio_source_pdm");
 const abi = pdm.abi;
+
+extern fn ra8_audio_source_get_info(source: ?*abi.Source, out_info: ?*abi.Info) callconv(.c) u16;
+extern fn ra8_audio_source_capture(source: ?*abi.Source, buffer: ?*const abi.Buffer, out_frame: ?*abi.Frame) callconv(.c) u16;
+extern fn ra8_audio_source_stream_start(source: ?*abi.Source, buffer: ?*const abi.Buffer, callback: ?abi.FrameCallback, ctx: ?*anyopaque) callconv(.c) u16;
+extern fn ra8_audio_source_stop(source: ?*abi.Source) callconv(.c) u16;
+extern fn ra8_audio_frame_validate(frame: ?*const abi.Frame) callconv(.c) u16;
 
 const err_invalid_arg: u16 = 0x103;
 const err_hw_init_failed: u16 = 0x201;
@@ -236,7 +242,7 @@ test "pdm_init brings the channel up in order and settles it" {
 
     // The advertised contract is mono PCM-S32LE at four bytes per sample.
     var info: abi.Info = .{};
-    try std.testing.expectEqual(abi.err.ok, abi.ra8_audio_source_get_info(&source, &info));
+    try std.testing.expectEqual(abi.err.ok, ra8_audio_source_get_info(&source, &info));
     try std.testing.expectEqual(@as(u32, 32), info.frame_bytes);
     try std.testing.expectEqual(@as(u32, 8), info.samples_per_frame);
     try std.testing.expectEqual(@as(u32, 16000), info.sample_rate_hz);
@@ -338,16 +344,16 @@ test "an uninitialized state answers not_initialized on every row" {
     state.initialized = false;
 
     var info: abi.Info = .{};
-    try std.testing.expectEqual(abi.err.not_initialized, abi.ra8_audio_source_get_info(&source, &info));
+    try std.testing.expectEqual(abi.err.not_initialized, ra8_audio_source_get_info(&source, &info));
     var storage: [8]i32 = @splat(0);
     const buffer = abi.Buffer{ .data = @ptrCast(&storage), .capacity = 32 };
     var frame: abi.Frame = .{};
-    try std.testing.expectEqual(abi.err.not_initialized, abi.ra8_audio_source_capture(&source, &buffer, &frame));
+    try std.testing.expectEqual(abi.err.not_initialized, ra8_audio_source_capture(&source, &buffer, &frame));
     try std.testing.expectEqual(
         abi.err.not_initialized,
-        abi.ra8_audio_source_stream_start(&source, &buffer, frameSink, null),
+        ra8_audio_source_stream_start(&source, &buffer, frameSink, null),
     );
-    try std.testing.expectEqual(abi.err.not_initialized, abi.ra8_audio_source_stop(&source));
+    try std.testing.expectEqual(abi.err.not_initialized, ra8_audio_source_stop(&source));
 }
 
 test "polled capture fills the caller buffer and timestamps the frame" {
@@ -360,7 +366,7 @@ test "polled capture fills the caller buffer and timestamps the frame" {
     var storage: [8]i32 = @splat(0);
     const buffer = abi.Buffer{ .data = @ptrCast(&storage), .capacity = 32 };
     var frame: abi.Frame = .{};
-    try std.testing.expectEqual(abi.err.ok, abi.ra8_audio_source_capture(&source, &buffer, &frame));
+    try std.testing.expectEqual(abi.err.ok, ra8_audio_source_capture(&source, &buffer, &frame));
     try std.testing.expectEqual(@intFromPtr(&storage), @intFromPtr(frame.data.?));
     try std.testing.expectEqual(@as(u32, 777), frame.timestamp_ms);
     try std.testing.expectEqual(@as(u32, 32), frame.bytes);
@@ -378,7 +384,7 @@ test "capture collects a frame across several partial FIFO reads" {
     var storage: [8]i32 = @splat(0);
     const buffer = abi.Buffer{ .data = @ptrCast(&storage), .capacity = 32 };
     var frame: abi.Frame = .{};
-    try std.testing.expectEqual(abi.err.ok, abi.ra8_audio_source_capture(&source, &buffer, &frame));
+    try std.testing.expectEqual(abi.err.ok, ra8_audio_source_capture(&source, &buffer, &frame));
     try std.testing.expectEqual(@as(u32, 3), hal.read_calls);
     try std.testing.expectEqual(@as(i32, 107), storage[7]);
 }
@@ -394,7 +400,7 @@ test "capture times out when the attempt budget is spent" {
     const buffer = abi.Buffer{ .data = @ptrCast(&storage), .capacity = 32 };
     var frame: abi.Frame = .{};
     // Four attempts, one sample each, eight samples wanted.
-    try std.testing.expectEqual(err_hw_timeout, abi.ra8_audio_source_capture(&source, &buffer, &frame));
+    try std.testing.expectEqual(err_hw_timeout, ra8_audio_source_capture(&source, &buffer, &frame));
     try std.testing.expectEqual(@as(u32, 4), hal.read_calls);
 }
 
@@ -408,7 +414,7 @@ test "capture forwards a FIFO read error" {
     var storage: [8]i32 = @splat(0);
     const buffer = abi.Buffer{ .data = @ptrCast(&storage), .capacity = 32 };
     var frame: abi.Frame = .{};
-    try std.testing.expectEqual(err_nack, abi.ra8_audio_source_capture(&source, &buffer, &frame));
+    try std.testing.expectEqual(err_nack, ra8_audio_source_capture(&source, &buffer, &frame));
 }
 
 test "capture checks the buffer size before its alignment" {
@@ -420,10 +426,10 @@ test "capture checks the buffer size before its alignment" {
     var storage: [64]u8 align(4) = @splat(0);
     var frame: abi.Frame = .{};
     const small = abi.Buffer{ .data = @ptrCast(&storage), .capacity = 28 };
-    try std.testing.expectEqual(abi.err.invalid_size, abi.ra8_audio_source_capture(&source, &small, &frame));
+    try std.testing.expectEqual(abi.err.invalid_size, ra8_audio_source_capture(&source, &small, &frame));
 
     const misaligned = abi.Buffer{ .data = @ptrCast(storage[1..].ptr), .capacity = 32 };
-    try std.testing.expectEqual(abi.err.invalid_arg, abi.ra8_audio_source_capture(&source, &misaligned, &frame));
+    try std.testing.expectEqual(abi.err.invalid_arg, ra8_audio_source_capture(&source, &misaligned, &frame));
     try std.testing.expectEqual(@as(u32, 0), hal.read_calls);
 }
 
@@ -437,14 +443,14 @@ test "stream_start refuses a misaligned assembly buffer and a second stream" {
     const misaligned = abi.Buffer{ .data = @ptrCast(storage[2..].ptr), .capacity = 32 };
     try std.testing.expectEqual(
         abi.err.invalid_arg,
-        abi.ra8_audio_source_stream_start(&source, &misaligned, frameSink, null),
+        ra8_audio_source_stream_start(&source, &misaligned, frameSink, null),
     );
     try std.testing.expect(!state.streaming);
 
     const good = abi.Buffer{ .data = @ptrCast(&storage), .capacity = 32 };
-    try std.testing.expectEqual(abi.err.ok, abi.ra8_audio_source_stream_start(&source, &good, frameSink, null));
+    try std.testing.expectEqual(abi.err.ok, ra8_audio_source_stream_start(&source, &good, frameSink, null));
     try std.testing.expect(state.streaming);
-    try std.testing.expectEqual(abi.err.exists, abi.ra8_audio_source_stream_start(&source, &good, frameSink, null));
+    try std.testing.expectEqual(abi.err.exists, ra8_audio_source_stream_start(&source, &good, frameSink, null));
     try std.testing.expectEqual(@as(u32, 1), hal.stream_calls);
 }
 
@@ -459,7 +465,7 @@ test "a failing stream enable clears every retained stream pointer" {
     const good = abi.Buffer{ .data = @ptrCast(&storage), .capacity = 32 };
     try std.testing.expectEqual(
         err_invalid_arg,
-        abi.ra8_audio_source_stream_start(&source, &good, frameSink, null),
+        ra8_audio_source_stream_start(&source, &good, frameSink, null),
     );
     try std.testing.expect(!state.streaming);
     try std.testing.expect(state.stream_data == null);
@@ -480,7 +486,7 @@ test "the installed FIFO handler assembles and publishes whole frames" {
     var token: u32 = 3;
     try std.testing.expectEqual(
         abi.err.ok,
-        abi.ra8_audio_source_stream_start(&source, &good, frameSink, @ptrCast(&token)),
+        ra8_audio_source_stream_start(&source, &good, frameSink, @ptrCast(&token)),
     );
     try std.testing.expectEqual(@as(u8, 2), hal.seen_channel);
     try std.testing.expectEqual(@as(u8, 7), hal.seen_priority);
@@ -509,7 +515,7 @@ test "the installed FIFO handler assembles and publishes whole frames" {
     try std.testing.expectEqual(@as(i32, 9), assembly[0]);
     try std.testing.expectEqual(@as(i32, 16), assembly[7]);
     // The first frame's timestamp was taken when its first sample landed.
-    try std.testing.expectEqual(@as(u16, 0), abi.ra8_audio_frame_validate(&seen_last));
+    try std.testing.expectEqual(@as(u16, 0), ra8_audio_frame_validate(&seen_last));
 }
 
 test "the handler ignores spans once the stream is no longer active" {
@@ -521,7 +527,7 @@ test "the handler ignores spans once the stream is no longer active" {
 
     var assembly: [8]i32 = @splat(0);
     const good = abi.Buffer{ .data = @ptrCast(&assembly), .capacity = 32 };
-    try std.testing.expectEqual(abi.err.ok, abi.ra8_audio_source_stream_start(&source, &good, frameSink, null));
+    try std.testing.expectEqual(abi.err.ok, ra8_audio_source_stream_start(&source, &good, frameSink, null));
     const handler = hal.installed.?;
     const ctx = hal.installed_ctx.?;
 
@@ -543,18 +549,18 @@ test "stop stops before deinitializing and only then marks the source down" {
     try openSource(&source, &state);
 
     hal.stop_status = err_invalid_arg;
-    try std.testing.expectEqual(err_invalid_arg, abi.ra8_audio_source_stop(&source));
+    try std.testing.expectEqual(err_invalid_arg, ra8_audio_source_stop(&source));
     try std.testing.expectEqual(@as(u32, 0), hal.deinit_calls);
     try std.testing.expect(state.initialized);
     try std.testing.expect(source.iface != null);
 
     hal.stop_status = 0;
     hal.deinit_status = err_invalid_arg;
-    try std.testing.expectEqual(err_invalid_arg, abi.ra8_audio_source_stop(&source));
+    try std.testing.expectEqual(err_invalid_arg, ra8_audio_source_stop(&source));
     try std.testing.expect(state.initialized);
 
     hal.deinit_status = 0;
-    try std.testing.expectEqual(abi.err.ok, abi.ra8_audio_source_stop(&source));
+    try std.testing.expectEqual(abi.err.ok, ra8_audio_source_stop(&source));
     try std.testing.expect(!state.initialized);
     try std.testing.expect(source.iface == null);
 }

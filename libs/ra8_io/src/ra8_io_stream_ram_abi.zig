@@ -23,14 +23,11 @@ pub const State = extern struct {
     len: u32,
 };
 
-pub const WriteFn = *const fn (ctx: ?*anyopaque, buf: ?[*]const u8, len: u32, out_written: ?*u32) callconv(.c) u16;
-pub const FlushFn = *const fn (ctx: ?*anyopaque) callconv(.c) u16;
+const stream_if = @import("fw_if").stream;
 
-/// ::ra8_io_stream_iface_t.
-pub const Iface = extern struct {
-    write: ?WriteFn,
-    flush: ?FlushFn,
-};
+pub const WriteFn = stream_if.WriteFn;
+pub const FlushFn = stream_if.FlushFn;
+pub const Iface = stream_if.Iface;
 
 extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
 extern fn ra8_io_stream_bind(stream: *Stream, iface: *const Iface, context: ?*anyopaque) u16;

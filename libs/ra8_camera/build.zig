@@ -23,7 +23,6 @@ pub fn build(b: *std.Build) void {
     });
     const optimize = b.standardOptimizeOption(.{});
     const core_mod = b.dependency("ra8_core", .{ .target = target, .optimize = optimize }).module("ra8_core");
-    const hal_mod = b.dependency("ra8_hal", .{ .target = target, .optimize = optimize }).module("ra8_hal");
     const jpeg_mod = b.dependency("ra8_jpeg", .{ .target = target, .optimize = optimize }).module("ra8_jpeg");
     const ov5640_mod = b.dependency("ra8_ov5640", .{ .target = target, .optimize = optimize }).module("ra8_ov5640");
     const cam_facade_mod = b.addModule("ra8_camera", .{
@@ -33,11 +32,14 @@ pub fn build(b: *std.Build) void {
     });
     const cam_imports = &[_]std.Build.Module.Import{
         .{ .name = "ra8_core", .module = core_mod },
-        .{ .name = "ra8_hal", .module = hal_mod },
         .{ .name = "ra8_jpeg", .module = jpeg_mod },
         .{ .name = "ra8_ov5640", .module = ov5640_mod },
         .{ .name = "ra8_camera", .module = cam_facade_mod },
     };
+
+    _ = b.addModule("camera_abi_types", .{
+        .root_source_file = b.path("src/abi_types.zig"),
+    });
 
     // Keep the public C entry points and each backend in separate archive
     // members. This lets the system linker pull only the adapter(s) an
@@ -62,8 +64,6 @@ pub fn build(b: *std.Build) void {
     const archive_roots = [_][]const u8{
         "src/ra8_camera_abi.zig",
         "src/source_memory.zig",
-        "src/source_ceu.zig",
-        "src/ov5640_open.zig",
         "src/codec_passthrough.zig",
         "src/codec_jpeg_sw.zig",
     };
@@ -98,41 +98,10 @@ pub fn build(b: *std.Build) void {
     // membrane is compiled once per test binary.
     const backends_module = b.createModule(.{
         .imports = cam_imports,
-            .root_source_file = b.path("src/backends.zig"),
+        .root_source_file = b.path("src/backends.zig"),
         .target = target,
         .optimize = optimize,
     });
-
-    // The CEU backend gets its own test module: its binary exports the C
-    // symbols of the modelled peripheral, which must not be linked into the
-    // other test binaries.
-    const source_ceu_module = b.createModule(.{
-        .imports = cam_imports,
-            .root_source_file = b.path("src/source_ceu.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    const source_ceu_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/source_ceu_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    source_ceu_test_module.addImport("source_ceu", source_ceu_module);
-    const source_ceu_tests = b.addTest(.{ .root_module = source_ceu_test_module });
-
-    const ov5640_open_module = b.createModule(.{
-        .imports = cam_imports,
-            .root_source_file = b.path("src/ov5640_open.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    const ov5640_open_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/ov5640_open_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    ov5640_open_test_module.addImport("ov5640_open", ov5640_open_module);
-    const ov5640_open_tests = b.addTest(.{ .root_module = ov5640_open_test_module });
 
     const internal_test_module = b.createModule(.{
         .root_source_file = b.path("tests/internal_test.zig"),
@@ -158,8 +127,6 @@ pub fn build(b: *std.Build) void {
     backends_test_module.addImport("camera", backends_module);
     const backends_tests = b.addTest(.{ .root_module = backends_test_module });
 
-    const run_source_ceu_tests = b.addRunArtifact(source_ceu_tests);
-    const run_ov5640_open_tests = b.addRunArtifact(ov5640_open_tests);
     const run_internal_tests = b.addRunArtifact(internal_tests);
     const run_abi_tests = b.addRunArtifact(abi_tests);
     const run_backends_tests = b.addRunArtifact(backends_tests);
@@ -167,6 +134,4 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&run_internal_tests.step);
     test_step.dependOn(&run_abi_tests.step);
     test_step.dependOn(&run_backends_tests.step);
-    test_step.dependOn(&run_source_ceu_tests.step);
-    test_step.dependOn(&run_ov5640_open_tests.step);
 }

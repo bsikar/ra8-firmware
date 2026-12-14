@@ -64,6 +64,7 @@ extern "C" {
 
 #include <stdint.h>
 
+#include "fw_if_fs_types.h"
 #include "ra8_err.h"
 #include "ra8_fs.h"
 
@@ -83,98 +84,6 @@ extern "C" {
  *
  * @since 0.1.0
  */
-typedef enum : uint16_t {
-  k_ra8_io_block_size_bytes = 512, /**< Bytes per logical block (the only size). */
-} ra8_io_block_size_t;
-
-/**
- * @enum ra8_io_erase_value_t
- * @brief Byte value a block reads back as after a successful erase.
- *
- * @details
- * RAM-backed media return zero after erase; NOR flash and MRAM return all-ones.
- * The bridge to `ra8_fs_backend_t` consults this so it only advertises a
- * zero-guaranteeing erase to the formatter (`ra8_fs` requires erased ranges to
- * read back as `0x00`).
- *
- * @since 0.1.0
- */
-typedef enum : uint8_t {
-  k_ra8_io_erase_value_zero = 0x00, /**< Block reads back as 0x00 after erase. */
-  k_ra8_io_erase_value_ones = 0xFF, /**< Block reads back as 0xFF after erase. */
-} ra8_io_erase_value_t;
-
-/* =============================================================================
- * Capabilities
- * =============================================================================
- */
-
-/**
- * @struct ra8_io_blockdev_caps_t
- * @brief Static properties a backend reports about its medium.
- *
- * @details
- * Queried with ::ra8_io_blockdev_get_caps after a backend is bound. The cache
- * and filesystem use `erase_unit_blocks`, `program_size_bytes`, and
- * `must_erase_before_write` to coalesce writes into erase-aligned units on
- * flash media and to choose read-modify-write where the program granularity is
- * coarser than one logical block.
- *
- * @invariant `logical_block_bytes == k_ra8_io_block_size_bytes`.
- * @invariant `erase_unit_blocks >= 1`.
- * @invariant `erase_value` is one of ::ra8_io_erase_value_t.
- *
- * @since 0.1.0
- */
-typedef struct {
-  uint32_t block_count;             /**< Total addressable logical blocks.         */
-  uint32_t erase_unit_blocks;       /**< Erase granularity, in logical blocks.     */
-  uint32_t program_size_bytes;      /**< Minimum program granularity in bytes.     */
-  uint16_t logical_block_bytes;     /**< Logical block size (always 512).          */
-  uint8_t  erase_value;             /**< Post-erase byte (::ra8_io_erase_value_t). */
-  bool     must_erase_before_write; /**< true => program needs a prior erase.      */
-  bool     read_only;               /**< true => writes/erases are rejected.       */
-} ra8_io_blockdev_caps_t;
-
-/* =============================================================================
- * Interface + handle
- * =============================================================================
- */
-
-/**
- * @struct ra8_io_blockdev_iface
- * @brief Opaque to applications -- backends implement this internally and
- *        export a binding helper through their own header.
- *
- * @details
- * The concrete vtable layout lives in `ra8_io_blockdev_backend.h`. Application
- * consumers never construct one; they call a backend's `_init()` helper, which
- * binds the backend's const vtable into a caller-owned ::ra8_io_blockdev_t.
- * Separate backend and adapter libraries include the implementer-facing header
- * rather than reaching into `libs/ra8_io/src/`.
- *
- * @since 0.1.0
- */
-typedef struct ra8_io_blockdev_iface ra8_io_blockdev_iface_t;
-
-/**
- * @struct ra8_io_blockdev_t
- * @brief Caller-allocated block-device handle binding a backend to its context.
- *
- * @details
- * Zero-initialise (`= {}`) and pass to a backend `_init()` helper, which fills
- * the vtable and context. Treat the fields as private; reach the device only
- * through the `ra8_io_blockdev_*` functions below. The handle and the backend's
- * context must out-live every call made through them.
- *
- * @invariant `iface` is non-NULL once a backend has been bound.
- *
- * @since 0.1.0
- */
-typedef struct {
-  const ra8_io_blockdev_iface_t* iface; /**< Bound backend vtable (private).    */
-  void*                          ctx;   /**< Backend-private context (private). */
-} ra8_io_blockdev_t;
 
 /* =============================================================================
  * Public API

@@ -35,8 +35,7 @@ fn nullPtr(message: [*:0]const u8) u16 {
 /// The bound vtable of a handle, or the error a NULL or unbound handle gets.
 fn boundIface(s: ?*Stream) error{ Null, Unbound }!*const Iface {
     const stream = s orelse return error.Null;
-    const raw = stream.iface orelse return error.Unbound;
-    return @ptrCast(@alignCast(raw));
+    return stream.iface orelse return error.Unbound;
 }
 
 fn validate(s: ?*Stream) u16 {

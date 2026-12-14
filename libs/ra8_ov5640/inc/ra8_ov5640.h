@@ -21,10 +21,25 @@
 #include <stdint.h>
 
 #include "ra8_err.h"
-#include "ra8_i2c_bus_ops.h"
 
 #ifdef __cplusplus
 extern "C" {
+#endif
+
+#ifndef RA8_I2C_BUS_OPS_T_DEFINED
+#define RA8_I2C_BUS_OPS_T_DEFINED
+/** @brief Caller-filled I2C controller-transfer seam (see `ra8_i2c_bus_ops.h`). */
+typedef struct {
+  ra8_err_t (*write)(void* ctx, uint8_t addr, const uint8_t* data, uint32_t len, bool send_stop);
+  ra8_err_t (*read)(void* ctx, uint8_t addr, uint8_t* data, uint32_t len);
+  ra8_err_t (*transfer)(void*          ctx,
+                        uint8_t        addr,
+                        const uint8_t* wr,
+                        uint32_t       wr_len,
+                        uint8_t*       rd,
+                        uint32_t       rd_len);
+  void* ctx;
+} ra8_i2c_bus_ops_t;
 #endif
 
 /** @brief OV5640 identity and SCCB address constants. */

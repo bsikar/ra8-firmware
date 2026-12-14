@@ -10,8 +10,20 @@
 //! it did for the C implementation.
 
 const std = @import("std");
-pub const abi = @import("ra8_audio_abi.zig");
-pub const core = abi.core;
+pub const abi = @import("audio_abi_types");
+pub const pdm_core = @import("internal/audio_source_pdm.zig");
+pub const core = struct {
+    pub const format_pcm_s32le = abi.core.format_pcm_s32le;
+    pub const capacityFits = abi.core.capacityFits;
+    pub const pdmBufferAligned = pdm_core.pdmBufferAligned;
+    pub const validatePdmCfg = pdm_core.validatePdmCfg;
+    pub const pdmFrameBytes = pdm_core.pdmFrameBytes;
+    pub const chunkLen = pdm_core.chunkLen;
+    pub const ReadOutcome = pdm_core.ReadOutcome;
+    pub const FillStatus = pdm_core.FillStatus;
+    pub const PdmCfgFault = pdm_core.PdmCfgFault;
+    pub const fillSamples = pdm_core.fillSamples;
+};
 
 /// `ra8_pdm_channel_cfg_t`: filter/mode registers for one channel.
 pub const PdmChannelCfg = extern struct {

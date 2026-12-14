@@ -17,6 +17,20 @@ pub fn build(b: *std.Build) void {
         .default_target = ra8_build.hostDefaultTargetQuery(b),
     });
     const optimize = b.standardOptimizeOption(.{});
+    const fw_if_mod = b.dependency("if", .{
+        .target = target,
+        .optimize = optimize,
+    }).module("fw_if");
+    const ra8_audio_dep = b.dependency("ra8_audio", .{
+        .target = target,
+        .optimize = optimize,
+    });
+    const audio_abi_types_mod = ra8_audio_dep.module("audio_abi_types");
+    const ra8_audio_lib = ra8_audio_dep.artifact("ra8_audio");
+    const camera_abi_types_mod = b.dependency("ra8_camera", .{
+        .target = target,
+        .optimize = optimize,
+    }).module("camera_abi_types");
     // A TrustZone Non-secure image reaches peripherals through the IDAU
     // bit[28]=1 alias, the C's RA8_PERIPH_NS_ALIAS (RA8FW-833). Units read it
     // as `@import("ra8_hal_options").periph_ns_alias` at comptime, so the
@@ -75,12 +89,15 @@ pub fn build(b: *std.Build) void {
         }),
     });
     library.root_module.addImport("ra8_hal_options", options_module);
+    library.root_module.addImport("fw_if", fw_if_mod);
+    library.root_module.addImport("audio_abi_types", audio_abi_types_mod);
+    library.root_module.addImport("camera_abi_types", camera_abi_types_mod);
     library.bundle_compiler_rt = false;
     // One archive member per ported unit (RA8FW-542): the linker pulls only
     // the members an image references. Zig merges an object's string
     // literals into one .rodata.str1.1 that --gc-sections cannot split, so a
     // single shared object would carry every unit's log strings.
-    const abi_units = [_][]const u8{ "ofs_words", "eth", "canfd", "layer3_switch", "icu", "iwdt", "npu_quant", "glcdc_gamma", "elc", "epaper_devinfo", "eth_coma", "bscan", "eth_mfwd", "fuelgauge", "sram_security", "bkup_security", "lpm_graphics", "lpm_ulpt", "i3c_i2c_peripheral", "ether_phy", "mpc", "doc", "cac", "epaper_geom", "pwr", "sau", "ethosu_shim", "crc", "mipi_phy_ops", "spi_b_dma", "tsn", "acmphs", "sci_spi", "canfd_timing", "dotf_power", "usb_pvnd", "canfd_afl", "cgc_eswclk", "dac_b", "usb_pprn", "canfd_frame", "dtc", "eth_gptp", "etha_tas", "etha_stats", "sci_dma_isr", "ceu_init_regs", "usb_pmsc_scsi", "pdm", "spi_b_target", "ulpt", "poeg", "bkup_tamper", "bkup", "glcdc_layer", "ssie_stream", "ipc_sem_ring", "sdramc", "adc_selfdiag", "cache", "usb_paud", "eth_link", "smbus", "usb_cdc", "lvd_events", "mipi_csi_irq", "mipi_dsi_cmd", "mipi_csi_status", "mipi_csi_config", "mipi_csi_info", "mipi_csi_lifecycle", "mipi_dsi_lanes", "mipi_dsi_lifecycle", "mipi_dsi_status", "mipi_dsi_video", "mipi_dsi_dispatch", "fpu_probe", "mipi_dsi_command", "i3c_i2c_control", "i2c_status", "i2c_clock", "mstp_ids", "mstp", "isr_globals", "i2c_config", "exit_stop", "forwarders", "dma", "usb_phid", "lvd_runtime", "rmac_phy", "rmac_mgmt", "dmac", "eth_gwca_queue", "reset", "sci_lin", "usb_host_bulk", "flash_irq", "usb_pmsc", "ble", "gpio_pins", "isr", "rmac_phy_drv", "gpio", "dual_core", "i2c_target", "usb_hhub", "usb_composite", "vreg", "rsip_devsec", "rsip_protected", "touch", "sdcard", "lpm", "cnecc", "lvd", "sram", "pdg", "agt", "gpt", "flash_arc", "flash_ctl", "flash_cfgset", "etha_cfg", "etha_irq", "etha_cbs", "etha_life", "i3c_ctl", "i3c_life", "i3c_ccc", "i3c_xfer", "i3c_compat", "i3c_ibi", "dotf_status", "dotf_handler", "dotf_state", "dotf_life", "dotf_region", "dotf_ctrl", "dotf_key", "eth_gwca_events", "eth_gwca_mode", "eth_gwca_bringup", "eth_gwca_life", "rtc_events", "rtc_stop", "rtc_calendar", "rtc_init", "eth_gwca_rx", "eth_gwca_recv", "eth_gwca_send", "eth_gwca_open", "canfd_events", "canfd_ctrl", "canfd_filter", "canfd_mode", "canfd_init", "xspi_events", "xspi_xip", "xspi_reset", "xspi_init", "xspi_cmd", "xspi_read", "xspi_program", "i2c_xfer", "wdt_ofs", "wdt_timing", "wdt_subs", "wdt_ctrl", "spi_b_clock", "spi_b_events", "spi_b_setup", "spi_b_xfer", "sci_cfg", "sci_ctl", "drw", "drw_draw", "drw_mve", "drw_mve_blit", "cgc", "adc", "dlm", "npu", "npu_loader", "sdhi", "flash", "eth_core", "rmac", "glcdc", "mipi_phy", "mipi_phy_timing", "epaper", "sci", "i3c_i2c", "ssie", "ipc", "ceu", "vin", "rsip", "rsip_cipher", "rsip_asym", "rsip_ecc", "rsip_rsa", "rsip_key_injection", "cgc_usb", "usb_core", "usb_phy", "usb_device", "usb_xfer", "usb_irq", "usb_host_ctrl", "usb_hhid", "usb_hcdc", "usb_hcdc_ecm", "usb_hmsc", "usb_hmsc_enum", "usb_haud" };
+    const abi_units = [_][]const u8{ "ofs_words", "eth", "canfd", "layer3_switch", "icu", "iwdt", "npu_quant", "glcdc_gamma", "elc", "epaper_devinfo", "eth_coma", "bscan", "eth_mfwd", "fuelgauge", "sram_security", "bkup_security", "lpm_graphics", "lpm_ulpt", "i3c_i2c_peripheral", "ether_phy", "mpc", "doc", "cac", "epaper_geom", "pwr", "sau", "ethosu_shim", "crc", "mipi_phy_ops", "spi_b_dma", "tsn", "acmphs", "sci_spi", "canfd_timing", "dotf_power", "usb_pvnd", "canfd_afl", "cgc_eswclk", "dac_b", "usb_pprn", "canfd_frame", "dtc", "eth_gptp", "etha_tas", "etha_stats", "sci_dma_isr", "ceu_init_regs", "usb_pmsc_scsi", "pdm", "spi_b_target", "ulpt", "poeg", "bkup_tamper", "bkup", "glcdc_layer", "ssie_stream", "ipc_sem_ring", "sdramc", "adc_selfdiag", "cache", "usb_paud", "eth_link", "smbus", "usb_cdc", "lvd_events", "mipi_csi_irq", "mipi_dsi_cmd", "mipi_csi_status", "mipi_csi_config", "mipi_csi_info", "mipi_csi_lifecycle", "mipi_dsi_lanes", "mipi_dsi_lifecycle", "mipi_dsi_status", "mipi_dsi_video", "mipi_dsi_dispatch", "fpu_probe", "mipi_dsi_command", "i3c_i2c_control", "i2c_status", "i2c_clock", "mstp_ids", "mstp", "isr_globals", "i2c_config", "exit_stop", "forwarders", "dma", "usb_phid", "lvd_runtime", "rmac_phy", "rmac_mgmt", "dmac", "eth_gwca_queue", "reset", "sci_lin", "usb_host_bulk", "flash_irq", "usb_pmsc", "ble", "gpio_pins", "isr", "rmac_phy_drv", "gpio", "dual_core", "i2c_target", "usb_hhub", "usb_composite", "vreg", "rsip_devsec", "rsip_protected", "touch", "sdcard", "lpm", "cnecc", "lvd", "sram", "pdg", "agt", "gpt", "flash_arc", "flash_ctl", "flash_cfgset", "etha_cfg", "etha_irq", "etha_cbs", "etha_life", "i3c_ctl", "i3c_life", "i3c_ccc", "i3c_xfer", "i3c_compat", "i3c_ibi", "dotf_status", "dotf_handler", "dotf_state", "dotf_life", "dotf_region", "dotf_ctrl", "dotf_key", "eth_gwca_events", "eth_gwca_mode", "eth_gwca_bringup", "eth_gwca_life", "rtc_events", "rtc_stop", "rtc_calendar", "rtc_init", "eth_gwca_rx", "eth_gwca_recv", "eth_gwca_send", "eth_gwca_open", "canfd_events", "canfd_ctrl", "canfd_filter", "canfd_mode", "canfd_init", "xspi_events", "xspi_xip", "xspi_reset", "xspi_init", "xspi_cmd", "xspi_read", "xspi_program", "i2c_xfer", "wdt_ofs", "wdt_timing", "wdt_subs", "wdt_ctrl", "spi_b_clock", "spi_b_events", "spi_b_setup", "spi_b_xfer", "sci_cfg", "sci_ctl", "drw", "drw_draw", "drw_mve", "drw_mve_blit", "cgc", "adc", "dlm", "npu", "npu_loader", "sdhi", "flash", "eth_core", "rmac", "glcdc", "mipi_phy", "mipi_phy_timing", "epaper", "sci", "i3c_i2c", "ssie", "ipc", "ceu", "vin", "rsip", "rsip_cipher", "rsip_asym", "rsip_ecc", "rsip_rsa", "rsip_key_injection", "cgc_usb", "usb_core", "usb_phy", "usb_device", "usb_xfer", "usb_irq", "usb_host_ctrl", "usb_hhid", "usb_hcdc", "usb_hcdc_ecm", "usb_hmsc", "usb_hmsc_enum", "usb_haud", "audio_source_pdm", "camera_source_ceu", "camera_ov5640_open" };
     for (abi_units) |unit| {
         const object = b.addObject(.{
             .name = b.fmt("ra8_hal_{s}", .{unit}),
@@ -93,6 +110,9 @@ pub fn build(b: *std.Build) void {
             }),
         });
         object.root_module.addImport("ra8_hal_options", options_module);
+        object.root_module.addImport("fw_if", fw_if_mod);
+        object.root_module.addImport("audio_abi_types", audio_abi_types_mod);
+        object.root_module.addImport("camera_abi_types", camera_abi_types_mod);
         object.bundle_compiler_rt = false;
         object.link_function_sections = true;
         object.link_data_sections = true;
@@ -325,6 +345,10 @@ pub fn build(b: *std.Build) void {
         .{ .name = "rsip_ecc", .source = "src/internal/rsip_ecc.zig", .root = "tests/rsip_ecc_test.zig" },
         .{ .name = "rsip_rsa", .source = "src/internal/rsip_rsa.zig", .root = "tests/rsip_rsa_test.zig" },
         .{ .name = "rsip_key_injection", .source = "src/internal/rsip_key_injection.zig", .root = "tests/rsip_key_injection_test.zig" },
+        .{ .name = "audio_source_pdm", .source = "src/audio_source_pdm_abi.zig", .root = "tests/audio_source_pdm_test.zig" },
+        .{ .name = "audio_source_pdm_policy", .source = "src/internal/audio_source_pdm.zig", .root = "tests/audio_source_pdm_policy_test.zig" },
+        .{ .name = "camera_source_ceu", .source = "src/camera_source_ceu_abi.zig", .root = "tests/camera_source_ceu_test.zig" },
+        .{ .name = "camera_ov5640_open", .source = "src/camera_ov5640_open_abi.zig", .root = "tests/camera_ov5640_open_test.zig" },
     };
     for (units) |unit| {
         const test_module = b.createModule(.{
@@ -341,8 +365,14 @@ pub fn build(b: *std.Build) void {
         // this module; giving every test module and unit the same import keeps
         // the loop shape-agnostic.
         unit_module.addImport("ra8_hal_options", options_module);
+        unit_module.addImport("fw_if", fw_if_mod);
+        unit_module.addImport("audio_abi_types", audio_abi_types_mod);
+        unit_module.addImport("camera_abi_types", camera_abi_types_mod);
         test_module.addImport(unit.name, unit_module);
         test_module.addImport("ra8_hal_options", options_module);
+        if (std.mem.eql(u8, unit.name, "audio_source_pdm")) {
+            test_module.linkLibrary(ra8_audio_lib);
+        }
         const tests = b.addTest(.{ .root_module = test_module });
         test_step.dependOn(&b.addRunArtifact(tests).step);
     }

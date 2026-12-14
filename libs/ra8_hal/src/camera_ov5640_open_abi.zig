@@ -8,7 +8,7 @@
 //! mismatched hand-written descriptor can no longer reach a silent frame
 //! timeout.
 
-const abi = @import("abi_types.zig");
+const abi = @import("camera_abi_types");
 
 pub const err = abi.err;
 

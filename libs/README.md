@@ -148,12 +148,12 @@ gate checks ISA/semantics portability, not libc availability. Semantic Zig cross
 | `ra8_wifi` | portable | ra8_core, ra8_c6link |
 | `ra8_xml` | portable | bounded XML writer and pull XML reader |
 | `if_ra8_vfs` | port-through-interface | composes portable ra8_fs; inherits ra8_io's block backends |
-| `ra8_audio` | port-through-interface | capture core is seam-injected; the in-tree PDM source adapter imports ra8_pdm from ra8_hal |
-| `ra8_camera` | port-through-interface | capture core is seam-injected; the in-tree CEU source adapter imports ra8_ceu from ra8_hal |
-| `ra8_camera_io` | port-through-interface | ra8_camera and ra8_io's stream seam |
-| `ra8_ftl` | port-through-interface | ra8_io's blockdev seam only |
-| `ra8_lsm6dso` | port-through-interface | only the house ra8_i2c_bus_ops_t seam, whose header lives in ra8_hal today |
-| `ra8_ov5640` | port-through-interface | only the house ra8_i2c_bus_ops_t seam, whose header lives in ra8_hal today |
+| `ra8_audio` | portable | ra8_core only; the RA8 PDM source adapter lives in ra8_hal |
+| `ra8_camera` | portable | ra8_core only; the RA8 CEU source adapter and OV5640-CEU open helper live in ra8_hal |
+| `ra8_camera_io` | portable | ra8_core, ra8_camera, and `if`'s stream seam |
+| `ra8_ftl` | portable | ra8_core and `if`'s blockdev seam |
+| `ra8_lsm6dso` | portable | ra8_core and `if`'s I2C bus_ops seam |
+| `ra8_ov5640` | portable | ra8_core and `if`'s I2C bus_ops seam |
 | `if_ra8_cgc` | RA8-only | the per-chip clock interface implementation; imports ra8_hal |
 | `if_ra8_dma` | RA8-only | the per-chip DMA interface implementation; imports ra8_hal |
 | `if_ra8_gpio` | RA8-only | the per-chip GPIO interface implementation; imports ra8_hal |
