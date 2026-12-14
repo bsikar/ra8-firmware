@@ -36,7 +36,8 @@ test "zmod packImage and loadModuleInPlace executes entry_addr and handles modul
     mgr.fault_callback = &onFault;
     g_fault_count = 0;
 
-    const code = [_]u8{ 0x00, 0xBF } ** 16; // Thumb NOPs
+    const nop_words: [16]u16 = @splat(0xBF00);
+    const code: [32]u8 = @bitCast(nop_words); // Thumb NOPs
     const data = [_]u8{ 0x08, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x80 };
     const relocs = [_]rtos.zmod.RelocEntry{
         .{ .offset_in_data = 0 },
@@ -128,4 +129,39 @@ test "fw_os_rtos mappings and runtime lifecycle satisfy fw_os contract" {
     try std.testing.expectEqual(rtos.fw_os_rtos.k_ra8_err_would_block, TestFwOs.semTake(&sem, 0));
     try std.testing.expectEqual(rtos.fw_os_rtos.k_ra8_ok, TestFwOs.semGive(&sem));
     try std.testing.expectEqual(rtos.fw_os_rtos.k_ra8_ok, TestFwOs.semDeinit(&sem));
+}
+
+test "zmod IpcQueuePool and PIC r9 initial register binding" {
+    var pool = rtos.zmod.IpcQueuePool(4, 16, 2).init();
+    const q = pool.create(8);
+    try std.testing.expect(q >= 0);
+    const qid: u32 = @intCast(q);
+
+    var info = rtos.zmod.QueueInfo{};
+    try std.testing.expectEqual(rtos.zmod.QueueStatus.ok, pool.infoGet(qid, &info));
+    try std.testing.expectEqual(@as(u32, 0), info.enqueued);
+    try std.testing.expectEqual(@as(u32, 2), info.available);
+
+    var msg_a = [_]u8{ 1, 2, 3, 4, 5, 6, 7, 8 };
+    var msg_b = [_]u8{ 9, 8, 7, 6, 5, 4, 3, 2 };
+    var rx: [8]u8 = @splat(0);
+
+    try std.testing.expectEqual(rtos.zmod.QueueStatus.empty, pool.receive(qid, &rx, rx.len));
+    try std.testing.expectEqual(rtos.zmod.QueueStatus.ok, pool.send(qid, &msg_a, msg_a.len));
+    try std.testing.expectEqual(rtos.zmod.QueueStatus.ok, pool.send(qid, &msg_b, msg_b.len));
+    try std.testing.expectEqual(rtos.zmod.QueueStatus.full, pool.send(qid, &msg_a, msg_a.len));
+
+    try std.testing.expectEqual(rtos.zmod.QueueStatus.ok, pool.infoGet(qid, &info));
+    try std.testing.expectEqual(@as(u32, 2), info.enqueued);
+    try std.testing.expectEqual(@as(u32, 0), info.available);
+
+    try std.testing.expectEqual(rtos.zmod.QueueStatus.ok, pool.receive(qid, &rx, rx.len));
+    try std.testing.expectEqualSlices(u8, &msg_a, &rx);
+    try std.testing.expectEqual(rtos.zmod.QueueStatus.ok, pool.receive(qid, &rx, rx.len));
+    try std.testing.expectEqualSlices(u8, &msg_b, &rx);
+
+    var stack_buf: [512]u8 align(8) = undefined;
+    const init_res = try rtos.tcb.initStackFrameWithPic(&stack_buf, 0x0800_1001, 1, 0x0800_0200, false, 0x2204_0000);
+    const sw: *const rtos.tcb.SoftwareFrame = @ptrFromInt(init_res.sp);
+    try std.testing.expectEqual(@as(u32, 0x2204_0000), sw.r9);
 }

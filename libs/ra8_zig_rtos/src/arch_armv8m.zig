@@ -109,6 +109,8 @@ pub fn exitCritical(saved_primask: u32) void {
 
 /// Program SysTick reload from live `cpuclk_hz` and `tick_hz`, enable lazy FPU
 /// stacking (`FPCCR.ASPEN | LSPEN`), and set `SHPR2`/`SHPR3` priorities.
+const initLowLevelCore = initLowLevel;
+
 pub fn initLowLevel(cpuclk_hz: u32, tick_hz: u32) cfg_mod.RtosError!void {
     const reload = try timer_mod.systickReloadFor(cpuclk_hz, tick_hz);
     if (comptime is_armv8m_target) {
@@ -192,6 +194,11 @@ pub fn Armv8mPort(comptime cfg: cfg_mod.KernelConfig) type {
         pub var board_mpu_map: mpu.BoardMpuMap = .{};
         pub var svc_callback: ?*const fn (svc_num: u8, frame: *tcb_mod.HardwareFrame) void = null;
 
+        /// Program SysTick reload and Armv8-M exception priorities for this port.
+        pub fn initLowLevel(cpuclk_hz: u32, tick_hz: u32) cfg_mod.RtosError!void {
+            return initLowLevelCore(cpuclk_hz, tick_hz);
+        }
+
         /// Attach `kernel` as the active hardware scheduler target.
         pub fn bind(kernel: *KernelType) void {
             active_kernel = kernel;
@@ -201,15 +208,23 @@ pub fn Armv8mPort(comptime cfg: cfg_mod.KernelConfig) type {
         /// Called from `PendSV_Handler` on MSP: saves outgoing PSP, selects next
         /// thread, switches PMSAv8 MPU map, and returns incoming `ArchContext`.
         pub var fault_handler: ?*const fn (frame: *tcb_mod.HardwareFrame, cfsr: u32, mmfar: u32, bfar: u32, shcsr: u32) bool = null;
+        pub var switch_notify_hook: ?*const fn (new_tid: cfg_mod.ThreadId) void = null;
 
-        pub fn pendsvSelect(outgoing_psp: usize) callconv(.c) *const tcb_mod.ArchContext {
+        pub fn pendsvSelect(outgoing_psp: usize, entry_lr: u32) callconv(.c) *const tcb_mod.ArchContext {
             const k = active_kernel orelse unreachable;
-            if (outgoing_psp != 0 and k.current_tid != cfg_mod.invalid_tid and k.tcbs[k.current_tid].state == .running) {
+            if (outgoing_psp != 0 and k.current_tid != cfg_mod.invalid_tid and k.tcbs[k.current_tid].state != .unused) {
                 k.tcbs[k.current_tid].arch.sp = outgoing_psp;
             }
             _ = k.commitSwitch();
+            if (switch_notify_hook) |hook| hook(k.current_tid);
             const next_ctx = &k.tcbs[k.current_tid].arch;
-            switchMpuForContext(next_ctx, &board_mpu_map);
+            if (comptime is_armv8m_target) {
+                if ((entry_lr & 1) == 0 and next_ctx.sp != 0) {
+                    // Non-Secure PendSV cannot EXC_RETURN with S=1 or ES=1; clear bits 6 & 0.
+                    @as(*volatile u32, @ptrFromInt(next_ctx.sp + 32)).* &= ~@as(u32, 0x41);
+                }
+            }
+            if (comptime cfg.max_grants_per_module > 0) switchMpuForContext(next_ctx, &board_mpu_map);
             return next_ctx;
         }
 
@@ -236,8 +251,17 @@ pub fn Armv8mPort(comptime cfg: cfg_mod.KernelConfig) type {
             }
         }
 
-        /// Called from `SysTick_Handler`: advances the tick wheel and pends `PendSV`.
+        /// Called from `SysTick_Handler`: advances `ra8_time` (if linked),
+        /// runs any USB IRQ re-enable hook (if linked), and ticks the RTOS kernel.
         pub fn systickHandler() callconv(.c) void {
+            if (comptime is_armv8m_target) {
+                if (@extern(?*const fn () callconv(.c) void, .{ .name = "ra8_time_on_tick", .linkage = .weak })) |tick_fn| {
+                    tick_fn();
+                }
+                if (@extern(?*const fn () callconv(.c) void, .{ .name = "ux_dcd_ra8_usb_irq_reenable", .linkage = .weak })) |usb_fn| {
+                    usb_fn();
+                }
+            }
             if (active_kernel) |k| {
                 if (k.started) k.tick();
             }
@@ -310,7 +334,8 @@ pub fn Armv8mPort(comptime cfg: cfg_mod.KernelConfig) type {
                     \\dsb sy
                     \\isb
                     \\cpsie i
-                    \\ldr r1, =0xE000ED04
+                    \\movw r1, #0xED04
+                    \\movt r1, #0xE000
                     \\mov r0, #0x10000000
                     \\str r0, [r1]
                     \\dsb sy
@@ -343,6 +368,7 @@ pub fn Armv8mPort(comptime cfg: cfg_mod.KernelConfig) type {
                         fp_save ++
                         "stmdb r0!, {r4-r11, lr}\n" ++
                         "1:\n" ++
+                        "mov r1, lr\n" ++
                         "bl ra8_rtos_pendsv_select\n" ++
                         "ldr r1, [r0, #0]\n" ++
                         "ldr r2, [r0, #4]\n" ++
@@ -380,13 +406,21 @@ pub fn Armv8mPort(comptime cfg: cfg_mod.KernelConfig) type {
             }
         }
 
-        /// Export strong Armv8-M vector symbols into the linking firmware image.
-        pub fn exportHandlers() void {
+        /// Export PendSV and SVC handlers without claiming `SysTick_Handler`
+        /// (used when the application or `ra8_core` owns `SysTick_Handler`).
+        pub fn exportContextHandlers() void {
             if (comptime is_armv8m_target) {
                 @export(&pendsvSelect, .{ .name = "ra8_rtos_pendsv_select" });
                 @export(&svcDispatch, .{ .name = "ra8_rtos_svc_dispatch" });
                 @export(&pendsvHandler, .{ .name = "PendSV_Handler" });
                 @export(&svcHandler, .{ .name = "SVC_Handler" });
+            }
+        }
+
+        /// Export strong Armv8-M vector symbols into the linking firmware image.
+        pub fn exportHandlers() void {
+            exportContextHandlers();
+            if (comptime is_armv8m_target) {
                 @export(&systickHandler, .{ .name = "SysTick_Handler" });
             }
         }

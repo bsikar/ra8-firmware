@@ -138,7 +138,6 @@ option(RA8_USE_THREADX "Enable the vendored ThreadX RTOS" OFF)
 # Pull in the optional integration early so per-app subdirectories
 # can reference the `threadx` interface target directly. The file is a
 # no-op when its option is OFF.
-include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/threadx.cmake OPTIONAL)
 
 #############################################################################
 # Auto-discover apps up to 4 levels deep:

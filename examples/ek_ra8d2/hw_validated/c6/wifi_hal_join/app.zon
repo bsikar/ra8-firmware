@@ -4,7 +4,7 @@
     .stack_bytes = 8192,
     .description = "Join the bench Wi-Fi and get an IP by DHCP, through the ra8_wifi facade",
     .uses = .{
-        "threadx",
+        "rtos_tx_compat",
         "netxduo",
         "esp_hosted",
     },

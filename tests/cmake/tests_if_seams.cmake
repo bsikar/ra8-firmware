@@ -61,11 +61,4 @@ ra8_test_add_include_dirs(
   ${FW_ROOT}/libs/ra8_board_ek_ra8d2/inc ${FW_ROOT}/tests/mocks/inc
 )
 
-# The ThreadX binding of the same seam cannot run on a host -- it needs a
-# scheduler -- but its three mapping functions are pure and live in the port
-# header on purpose, so the host build proves them without ThreadX. Only the
-# port include directory is added: these vectors must not reach a tx_* header.
-ra8_test_add_include_dirs(
-  test_fw_os_threadx ${FW_ROOT}/libs/if/inc ${FW_ROOT}/port/threadx/inc
-)
 

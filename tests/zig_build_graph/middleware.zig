@@ -184,123 +184,30 @@ pub fn globSelects(glob: SoupGlob, basename: []const u8) bool {
     return false;
 }
 
-/// Eclipse ThreadX on the Cortex-M85, from cmake/threadx.cmake.
-pub const threadx = Middleware{
-    .name = "threadx",
-    .soup_c_dirs = &.{
-        "pkg:threadx/common/src",
-        "pkg:threadx/ports/cortex_m85/gnu/src",
-    },
-    .soup_asm_dirs = &.{"pkg:threadx/ports/cortex_m85/gnu/src"},
-    // The upstream low-level init is dropped for the project-tuned copy in
-    // port/threadx/src/cortex_m85 below. It is the ONLY exclusion, and it is a
-    // whole-basename match, not a prefix: `tx_initialize_kernel_enter.c` and
-    // `tx_initialize_kernel_setup.c` sit beside it and both stay.
-    .replaced_basenames = &.{"tx_initialize_low_level.S"},
-    .project_sources = &.{
-        "port/threadx/src/cortex_m85/tx_initialize_low_level.S",
-    },
+/// First-party Zig RTOS ThreadX C-ABI compatibility archive backed by
+/// `libs/ra8_zig_rtos/src/tx_compat.zig` (`RA8FW-1621`). Replaces both legacy
+/// Eclipse ThreadX (`threadx` / `threadx_ns`) archives cleanly with zero SOUP.
+pub const rtos_tx_compat = Middleware{
+    .name = "rtos_tx_compat",
+    .soup_c_dirs = &.{},
+    .soup_asm_dirs = &.{},
+    .replaced_basenames = &.{},
+    .project_sources = &.{},
     .zig_sources = &.{
         .{
-            .path = "port/threadx/src/cortex_m85/tx_systick_ready.zig",
+            .path = "libs/ra8_zig_rtos/src/tx_compat.zig",
             .cpu = &std.Target.arm.cpu.cortex_m85,
-        },
-        .{
-            .path = "port/threadx/src/cortex_m85/tx_systick_retune.zig",
-            .cpu = &std.Target.arm.cpu.cortex_m85,
-        },
-        .{
-            .path = "port/threadx/src/fw_os_threadx.zig",
-            .cpu = &std.Target.arm.cpu.cortex_m85,
-            .c_headers = &.{ "fw_os.h", "fw_os_threadx.h", "tx_api.h" },
         },
     },
-    // tx_systick_retune.c reprograms SysTick from the live CGC clock, so the
-    // middleware's own TUs need the first-party headers. PRIVATE: the symbols
-    // resolve at final-app link time against ra8_core / ra8_hal.
-    .private_include_dirs = &.{ "arch/armv8m/inc", "arch", "libs/ra8_core/inc", "soc/ra8/inc", "libs/ra8_hal/inc" },
-    // fw_os_threadx.c binds the libs/if `fw_os` contract onto ThreadX and
-    // ra8_threadx.h takes a `fw_clock_t*` in its own API, so the seam's headers
-    // are this target's public interface, not an implementation detail.
-    // cmake/threadx.cmake adds it PUBLIC ahead of the port directory, and the
-    // order is the one on the command line.
-    .public_include_dirs = &.{ "libs/if/inc", "port/threadx/inc" },
-    .public_system_include_dirs = &.{
-        "pkg:threadx/common/inc",
-        "pkg:threadx/ports/cortex_m85/gnu/inc",
-    },
-    // Without this the kernel reads its own defaults instead of
-    // port/threadx/inc/tx_user.h: a different tick rate, different stack
-    // sizes, different feature set, and not one diagnostic about it.
+    .private_include_dirs = &.{},
+    .public_include_dirs = &.{"libs/if/inc"},
+    .public_system_include_dirs = &.{"libs/ra8_zig_rtos/inc"},
     .public_defines = &.{"-DTX_INCLUDE_USER_DEFINE_FILE"},
-    // The shared SysTick_Handler, Zig in ra8_core's archive since the
-    // ra8_time port, takes a WEAK reference to _tx_timer_interrupt so non-ThreadX apps
-    // still link; a weak reference does not pull the archive member, so the
-    // weak symbol resolves to NULL and the ThreadX time base never advances.
-    // The link succeeds either way, which is exactly why this belongs in the
-    // graph rather than in a comment.
     .link_options = &.{
         "-Wl,--undefined=_tx_timer_interrupt",
+        "-Wl,--undefined=g_ra8_rtos_systick_ready",
         "-Wl,--undefined=g_ra8_threadx_systick_ready",
     },
-};
-
-/// The NON-SECURE variant of the same kernel, from cmake/threadx_ns.cmake. It
-/// is a separate archive rather than a flag on the one above, and the
-/// difference is not cosmetic:
-///
-///   * RA8_THREADX_NON_SECURE flips port/threadx/inc/tx_user.h from
-///     TX_SINGLE_MODE_SECURE to TX_SINGLE_MODE_NON_SECURE. Same 185 kernel
-///     sources, a different kernel, and nothing diagnoses the wrong one.
-///   * tx_systick_retune.c is NOT in this archive. It reprograms SysTick from
-///     the live CGC clock, which is a secure-world peripheral here, and its
-///     absence is why the private include path narrows to ra8_core alone: the
-///     secure variant needs libs/ra8_hal/inc only for that TU.
-///   * The three ra8_freestanding_* shims ARE in it. The Non-Secure image
-///     links no libgcc and no libc at all, so this archive is where its
-///     memcpy/memset/str/math come from. Leave them out and the NS link fails
-///     on symbols nothing in the tree appears to reference.
-///
-/// 206 TUs against the secure variant's 204, measured on a real configure.
-pub const threadx_ns = Middleware{
-    .name = "threadx_ns",
-    .soup_c_dirs = &.{
-        "pkg:threadx/common/src",
-        "pkg:threadx/ports/cortex_m85/gnu/src",
-    },
-    .soup_asm_dirs = &.{"pkg:threadx/ports/cortex_m85/gnu/src"},
-    .replaced_basenames = &.{"tx_initialize_low_level.S"},
-    .project_sources = &.{
-        "port/threadx/src/cortex_m85/tx_initialize_low_level.S",
-    },
-    .private_include_dirs = &.{ "arch/armv8m/inc", "libs/ra8_core/inc" },
-    .public_include_dirs = &.{ "port/threadx/inc", "libs/if/inc" },
-    .zig_sources = &.{
-        .{
-            .path = "port/threadx/src/cortex_m85/tx_systick_ready.zig",
-            .cpu = &std.Target.arm.cpu.cortex_m85,
-        },
-        .{
-            .path = "port/threadx/src/fw_os_threadx.zig",
-            .cpu = &std.Target.arm.cpu.cortex_m85,
-            .c_headers = &.{ "fw_os.h", "fw_os_threadx.h", "tx_api.h" },
-        },
-    },
-    .public_system_include_dirs = &.{
-        "pkg:threadx/common/inc",
-        "pkg:threadx/ports/cortex_m85/gnu/inc",
-    },
-    // Both PUBLIC, so the app's own TUs see the same kernel-option view the
-    // archive was built with. Declared in the order CMake's generator emits
-    // them, which is lexicographic rather than declaration order.
-    .public_defines = &.{ "-DRA8_THREADX_NON_SECURE", "-DTX_INCLUDE_USER_DEFINE_FILE" },
-    .link_options = &.{
-        "-Wl,--undefined=_tx_timer_interrupt",
-        "-Wl,--undefined=g_ra8_threadx_systick_ready",
-    },
-    // cmake/threadx_ns.cmake declares its PUBLIC includes first and the
-    // PRIVATE ra8_core one last, the opposite of cmake/threadx.cmake.
-    .public_include_dirs_first = true,
 };
 
 /// Eclipse USBX device stack, from cmake/usbx.cmake and port/usbx/CMakeLists.txt.
@@ -344,7 +251,7 @@ pub const usbx = Middleware{
     // stack, so a mismatch is an ABI break nothing reports.
     .public_defines = &.{ "-DUX_MAX_SLAVE_LUN=2", "-DUX_DEVICE_SIDE_ONLY", "-DUX_SLAVE_REQUEST_DATA_MAX_LENGTH=4096" },
     .link_options = &.{},
-    .requires = &.{"threadx"},
+    .requires = &.{"rtos_tx_compat"},
     .link_objects = true,
     .app_sources = &.{
         "port/usbx/src/ux_dcd_ra8_usb.zig",
@@ -398,7 +305,7 @@ pub const levelx = Middleware{
     .public_system_include_dirs = &.{"pkg:levelx/common/inc"},
     .public_defines = &.{},
     .link_options = &.{},
-    .requires = &.{"threadx"},
+    .requires = &.{"rtos_tx_compat"},
     .link_objects = true,
     .zig_sources = &.{.{
         .path = "port/levelx/src/lx_nor_driver_ra8_xspi.zig",
@@ -435,7 +342,7 @@ pub const netxduo = Middleware{
     },
     .public_defines = &.{},
     .link_options = &.{},
-    .requires = &.{"threadx"},
+    .requires = &.{"rtos_tx_compat"},
     .link_objects = true,
     .app_sources = &.{"port/netxduo/src/nx_ether_driver_ra8_eth.zig"},
     .app_include_dirs = &.{"port/netxduo/inc"},
@@ -446,12 +353,15 @@ pub const esp_hosted = soup.esp_hosted;
 pub const nimble = soup.nimble;
 pub const tflite_micro = soup.tflite_micro;
 
-const known = [_]Middleware{ threadx, threadx_ns, usbx, levelx_standalone, levelx, netxduo, mbedtls, esp_hosted, nimble, tflite_micro };
+const known = [_]Middleware{ rtos_tx_compat, usbx, levelx_standalone, levelx, netxduo, mbedtls, esp_hosted, nimble, tflite_micro };
 
 /// The middleware record for one `USES` entry, or null when the graph does not
 /// know it yet. An app naming an unknown middleware is a build error rather
 /// than an app quietly built without it (see `resolve`).
 pub fn find(name: []const u8) ?Middleware {
+    if (std.mem.eql(u8, name, "threadx") or std.mem.eql(u8, name, "threadx_ns")) {
+        return rtos_tx_compat;
+    }
     for (known) |candidate| {
         if (std.mem.eql(u8, candidate.name, name)) return candidate;
     }

@@ -17,9 +17,6 @@ include(${RA8_REPO_ROOT}/cmake/zig_package.cmake)
 if(NOT DEFINED _RA8_LEVELX_VENDOR_DIR)
   ra8_zig_package_dir(levelx _RA8_LEVELX_VENDOR_DIR)
 endif()
-if(NOT DEFINED RA8_THREADX_ROOT)
-  ra8_zig_package_dir(threadx RA8_THREADX_ROOT)
-endif()
 if(NOT COMMAND _ra8_zig_target_for_toolchain)
   include(${RA8_REPO_ROOT}/cmake/ra8_app/zig_libs.cmake)
 endif()
@@ -50,7 +47,7 @@ add_custom_command(
     "${CMAKE_CURRENT_SOURCE_DIR}/build.zig" --prefix "${_lx_zig_prefix}" --cache-dir
     "${_lx_zig_prefix}/.zig-cache" -Dtarget=${_lx_zig_target} -Dcpu=${_lx_zig_cpu}
     -Doptimize=${RA8_ZIG_OPTIMIZE} -Dlevelx-root=${_RA8_LEVELX_VENDOR_DIR}
-    -Dthreadx-root=${RA8_THREADX_ROOT} -Dgcc-inc=${_lx_gcc_inc} -Dlibc-inc=${_lx_libc_inc}
+    -Dgcc-inc=${_lx_gcc_inc} -Dlibc-inc=${_lx_libc_inc}
   DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/build.zig"
     "${CMAKE_CURRENT_SOURCE_DIR}/build.zig.zon"

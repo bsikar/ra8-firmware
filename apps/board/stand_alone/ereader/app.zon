@@ -126,7 +126,7 @@
             "libs/if/inc",
         },
         .system_include_dirs = .{},
-        .uses = "threadx_ns",
+        .uses = "",
         .stack_bytes = 2200,
         .zig_archives = .{
             .{ .dep = "ra8_wdt_supervisor", .artifact = "ra8_wdt_supervisor" },

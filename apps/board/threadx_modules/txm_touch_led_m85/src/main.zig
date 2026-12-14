@@ -10,6 +10,7 @@
 
 const std = @import("std");
 const backend = @import("backend.zig");
+const rtos = @import("ra8_zig_rtos");
 const module = @import("module.zig");
 const verify = @import("verify.zig");
 
@@ -32,7 +33,6 @@ const touch_irq_unset: u8 = 32;
 pub const blob_max = 64 * 1024;
 
 var image: [blob_max]u8 align(8) = undefined;
-var thread: [256]u8 align(8) = undefined;
 var stack: [stack_bytes]u8 align(8) = undefined;
 var loaded: anyerror!App = error.unread;
 
@@ -65,20 +65,7 @@ extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.
 extern fn ra8_board_touch_open(cfg: *const BoardTouchCfg) callconv(.c) u16;
 extern fn ra8_io_i2c_bus_bind_i3c_compat(bus: *anyopaque, channel: u8) callconv(.c) u16;
 extern fn ra8_io_i2c_bus_as_ops(bus: *anyopaque, out: *anyopaque) callconv(.c) u16;
-extern fn _tx_initialize_kernel_enter() void;
-extern fn _tx_thread_create(
-    thread_ptr: *anyopaque,
-    name: [*:0]const u8,
-    entry: *const fn (u32) callconv(.c) void,
-    input: u32,
-    stack_start: *anyopaque,
-    stack_size: u32,
-    prio: u32,
-    preempt_threshold: u32,
-    time_slice: u32,
-    start: u32,
-) callconv(.c) u32;
-extern fn _tx_thread_sleep(ticks: u32) callconv(.c) u32;
+extern fn ra8_cgc_get_clock_hz(id: u8, out_hz: *u32) callconv(.c) u16;
 
 fn fail(err: anyerror) void {
     var line: [64]u8 = undefined;
@@ -117,7 +104,6 @@ fn run() anyerror!void {
         if (etext.len > 0) backend.say(etext);
         return error.touch_open;
     }
-    try module.init();
     backend.setManifest(app.app_id, app.capabilities);
     backend.say(ready_line);
     const code = try module.runTouchLed("txm_touch_led_m33", app.payload);
@@ -130,22 +116,15 @@ fn run() anyerror!void {
     backend.say(pass_line);
 }
 
-fn manager(input: u32) callconv(.c) void {
-    _ = input;
+fn manager(_: usize) void {
     if (loaded) |_| {
         run() catch |err| fail(err);
     } else |err| fail(err);
-    while (true) _ = _tx_thread_sleep(module.idle_sleep_ticks);
+    while (true) module.kernel.sleep(module.idle_sleep_ticks) catch {};
 }
 
 fn park() noreturn {
     while (true) asm volatile ("wfi");
-}
-
-export fn tx_application_define(first_unused: ?*anyopaque) callconv(.c) void {
-    _ = first_unused;
-    const created = _tx_thread_create(&thread, "touch led host", &manager, 0, &stack, stack_bytes, priority, priority, no_time_slice, auto_start);
-    if (created != tx_success) backend.say("txm_touch_led_m85: FAIL thread\r\n");
 }
 
 export fn main() callconv(.c) c_int {
@@ -156,9 +135,21 @@ export fn main() callconv(.c) c_int {
     };
     var out: BringupOut = .{};
     if (ra8_board_bringup(&cfg, &out) != 0) park();
+    var cpu_hz: u32 = 1_000_000_000;
+    if (ra8_cgc_get_clock_hz(0, &cpu_hz) != 0 or cpu_hz == 0) cpu_hz = 1_000_000_000;
     loaded = admit();
-    _tx_initialize_kernel_enter();
-    backend.say("txm_touch_led_m85: FAIL kernel\r\n");
-    park();
-    return 0;
+    module.init() catch park();
+    _ = module.kernel.createThread(.{
+        .name = "host",
+        .entry = &manager,
+        .priority = rtos.config.prio_high,
+        .stack = &stack,
+        .auto_start = true,
+    }) catch {
+        backend.say("txm_touch_led_m85: FAIL thread\r\n");
+        park();
+    };
+    module.Port.initLowLevel(cpu_hz, module.cfg.tick_hz) catch park();
+    _ = module.kernel.start() catch park();
+    module.Port.startFirstThread();
 }

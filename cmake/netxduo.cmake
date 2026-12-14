@@ -106,7 +106,6 @@ target_include_directories(
                              ${_RA8_NETXDUO_SECURE_INC} ${_RA8_NETXDUO_PORT_INC}
 )
 
-target_link_libraries(netxduo_objs PRIVATE threadx)
 
 # No warning suppression here, deliberately. This object library carried
 # -Wno-redundant-decls, -Wno-discarded-qualifiers, -Wno-cast-align and
@@ -126,7 +125,6 @@ target_include_directories(
   netxduo SYSTEM INTERFACE ${_RA8_NETXDUO_COMMON_INC} ${_RA8_NETXDUO_CRYPTO_INC}
                            ${_RA8_NETXDUO_SECURE_INC} ${_RA8_NETXDUO_PORT_INC}
 )
-target_link_libraries(netxduo INTERFACE threadx)
 
 # Now pull in our ra8_eth <-> NetX Duo Ethernet-driver shim.
 add_subdirectory(${_RA8_NETXDUO_REPO_ROOT}/port/netxduo ${CMAKE_BINARY_DIR}/port_netxduo)

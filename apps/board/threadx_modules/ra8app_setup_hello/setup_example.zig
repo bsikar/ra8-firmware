@@ -5,10 +5,9 @@
 //! gate path in one file, so a new module author can read the steps in order
 //! before wiring their own module into the build graph.
 //!
-//! 1. A module binary carries a preamble the packer reads: the shell entry
-//!    (word 6, Thumb bit set, distance from the word itself) and the start
-//!    stack (word 10); the code size (word 14) must be the whole file, and
-//!    the data size (word 15) is RAM the manager allocates at load.
+//! 1. A module binary carries a 48-byte ZMOD header the packer reads: magic
+//!    `ZMOD`, code/data/bss sizes, `entry_offset`, `stack_size`, and relocation
+//!    count.
 //! 2. The caller supplies the identity the binary cannot say about itself:
 //!    `app_id`, `display_name` and the capability set. Capabilities are the
 //!    permissions the host grants or withholds at load.
@@ -51,13 +50,15 @@ pub const identity: module_pack.Identity = .{
 
 pub fn module() [image_len]u8 {
     var bytes: [image_len]u8 = @splat(0x5A);
-    const words = [_]u32{
-        preamble.id, 6, 1,     32,    0x12345678, 0x02000007, 0x211,     0x175,
-        0,           1, 0x400, 0x16D, 1,          0x400,      image_len, 0x9C,
-    };
-    for (words, 0..) |value, index| {
-        std.mem.writeInt(u32, bytes[index * 4 ..][0..4], value, .little);
-    }
+    const code_size: u32 = @intCast(image_len - preamble.Header.bytes);
+    @memset(bytes[0..preamble.Header.bytes], 0);
+    std.mem.writeInt(u32, bytes[preamble.Header.off_magic..][0..4], preamble.id, .little);
+    std.mem.writeInt(u32, bytes[preamble.Header.off_code_size..][0..4], code_size, .little);
+    std.mem.writeInt(u32, bytes[preamble.Header.off_data_size..][0..4], 0, .little);
+    std.mem.writeInt(u32, bytes[preamble.Header.off_bss_size..][0..4], 0x9C, .little);
+    std.mem.writeInt(u32, bytes[preamble.Header.off_entry_offset..][0..4], 0x228, .little);
+    std.mem.writeInt(u32, bytes[preamble.Header.off_stack_size..][0..4], 0x400, .little);
+    std.mem.writeInt(u32, bytes[preamble.Header.off_reloc_count..][0..4], 0, .little);
     return bytes;
 }
 

@@ -64,7 +64,6 @@ add_custom_command(
 # ---- Non-Secure Target ----------------------------------------------------
 # ra8_add_ns_image() owns the CMSE implib handshake at both ends, the NS
 # warning profile, the build ordering, and the merged-hex staple.
-include(${RA8_REPO_ROOT}/cmake/threadx_ns.cmake)
 
 ra8_add_ns_image(
   SECURE_TARGET
@@ -90,6 +89,4 @@ ra8_add_ns_image(
   ${RA8_REPO_ROOT}/soc/ra8/inc ${RA8_REPO_ROOT}/libs/ra8_hal/inc
   ${RA8_REPO_ROOT}/libs/ra8_nsc/inc
   ${RA8_REPO_ROOT}/libs/ra8_board_ek_ra8d2/inc
-  LINK_LIBS
-  threadx_ns
 )

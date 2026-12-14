@@ -162,27 +162,7 @@ fn has(items: []const []const u8, needle: []const u8) bool {
     return false;
 }
 
-const middleware_app = cpu1.App{ .name = "threadx_cpu1", .dir = "examples/ek_ra8d2/threadx_cpu1", .board = "libs/ra8_board_ek_ra8d2" };
-const middleware_image = cpu1.Cpu1Image{
-    .entry_source = "src/cpu1_main.c",
-    .shared_sources = &.{},
-    .linker_script = "linker_script_cpu1.ld",
-    .uses = &.{"threadx_m33"},
-};
-
-test "a CPU1 image that uses threadx_m33 gets its defines and include paths" {
-    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
-    defer arena.deinit();
-    const a = arena.allocator();
-    const flags = cpu1.unitFlags(a, middleware_image, &.{"-mcpu=cortex-m85"});
-    try std.testing.expectEqualStrings("-DTX_INCLUDE_USER_DEFINE_FILE", flags[flags.len - 1]);
-    try std.testing.expect(has(flags, "-mcpu=cortex-m33"));
-    const dirs = cpu1.unitIncludeDirs(a, middleware_app, middleware_image);
-    try std.testing.expectEqualStrings("port/threadx/inc", dirs[dirs.len - 1]);
-    const system = cpu1.systemIncludeDirs(a, middleware_image);
-    try std.testing.expect(has(system, "ports/cortex_m33/gnu/inc"));
-    try std.testing.expect(!has(system, "cortex_m85"));
-}
+const middleware_app = cpu1.App{ .name = "threadx_cpu1", .dir = "examples/ek_ra8d2/hw_pending/threadx_cpu1", .board = "libs/ra8_board_ek_ra8d2" };
 
 test "a CPU1 image with no middleware keeps exactly its old flags and path" {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
@@ -229,14 +209,14 @@ test "threadx_cpu1, the bare CPU1 examples and the Module Manager apps are the Z
         .{ .app = "blink_m33", .kernel = null },
         .{ .app = "dualcore_mailbox", .kernel = null },
         .{ .app = "dualcore_background_m33", .kernel = null },
-        .{ .app = "threadx_cpu1", .kernel = "threadx_m33" },
-        .{ .app = "txm_manager_cpu1", .kernel = "threadx_m33_modules" },
-        .{ .app = "txm_fault_cpu1", .kernel = "threadx_m33_modules" },
-        .{ .app = "txm_table_cpu1", .kernel = "threadx_m33_modules" },
+        .{ .app = "threadx_cpu1", .kernel = null },
+        .{ .app = "txm_manager_cpu1", .kernel = null },
+        .{ .app = "txm_fault_cpu1", .kernel = null },
+        .{ .app = "txm_table_cpu1", .kernel = null },
         .{ .app = "cpu1_pingpong_ra8p1", .kernel = null },
-        .{ .app = "txm_rpc_cpu1", .kernel = "threadx_m33_modules" },
-        .{ .app = "txm_reload_cpu1", .kernel = "threadx_m33_modules" },
-        .{ .app = "txm_dual_mailbox", .kernel = "threadx_m33_modules" },
+        .{ .app = "txm_rpc_cpu1", .kernel = null },
+        .{ .app = "txm_reload_cpu1", .kernel = null },
+        .{ .app = "txm_dual_mailbox", .kernel = null },
         .{ .app = "cpu1_routed_irq", .kernel = null },
         .{ .app = "rpc_ring_dualcore", .kernel = null },
         .{ .app = "ereader_m33", .kernel = null },

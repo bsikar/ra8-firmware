@@ -170,7 +170,6 @@ if(EXISTS "${_RA8_TFPSA_CRYPTO_CONFIG}")
   )
 endif()
 
-target_link_libraries(mbedtls_objs PRIVATE threadx)
 
 # Vendor sources predate -Wpedantic / -Werror cleanliness; let them
 # build at -w like the other vendored trees.
@@ -191,7 +190,6 @@ if(EXISTS "${_RA8_TFPSA_CRYPTO_CONFIG}")
     mbedtls INTERFACE TF_PSA_CRYPTO_CONFIG_FILE="${_RA8_TFPSA_CRYPTO_CONFIG}"
   )
 endif()
-target_link_libraries(mbedtls INTERFACE threadx)
 
 message(STATUS "Mbed TLS enabled:    ${_RA8_MBEDTLS_VENDOR_DIR}")
 message(STATUS "TF-PSA-Crypto:       ${_RA8_TFPSA_DIR}")

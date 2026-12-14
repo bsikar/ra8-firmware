@@ -36,6 +36,13 @@
         .ra8_fs = .{ .path = "libs/ra8_fs", .lazy = true },
         .ra8_rpc = .{ .path = "libs/ra8_rpc" },
         .ra8_rpc_tx = .{ .path = "libs/ra8_rpc_tx" },
+        .ra8_zig_rtos = .{ .path = "libs/ra8_zig_rtos" },
+        .ra8_zig_usb = .{ .path = "libs/ra8_zig_usb", .lazy = true },
+        .ra8_zig_tcpip = .{ .path = "libs/ra8_zig_tcpip", .lazy = true },
+        .ra8_zig_ble = .{ .path = "libs/ra8_zig_ble", .lazy = true },
+        .ra8_zig_levelx = .{ .path = "libs/ra8_zig_levelx", .lazy = true },
+        .ra8_zig_c6proto = .{ .path = "libs/ra8_zig_c6proto", .lazy = true },
+        .ra8_zig_tls = .{ .path = "libs/ra8_zig_tls", .lazy = true },
         .ra8_target_model = .{ .path = "libs/ra8_target_model" },
         .ra8_app = .{ .path = "libs/ra8_app" },
         .ra8_nsc = .{ .path = "libs/ra8_nsc" },
@@ -147,11 +154,6 @@
             .lazy = true,
         },
         // Eclipse ThreadX kernel (threadx / threadx_ns middleware).
-        .threadx = .{
-            .url = "https://github.com/eclipse-threadx/threadx/archive/3726d7906b4808bfec7855fc088e073199df9120.tar.gz",
-            .hash = "N-V-__8AACeHVAWQnalf6pLkI_X_OgjmjhX_AXiqy625pqeO",
-            .lazy = true,
-        },
         // Mbed TLS and TF-PSA-Crypto, from bsikar forks that only add the
         // generated headers upstream builds at configure time. The Zig build
         // graph reads them through pkg:mbedtls/ and pkg:tf_psa_crypto/ paths,

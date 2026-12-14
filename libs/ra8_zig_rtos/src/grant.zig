@@ -65,6 +65,7 @@ pub const SyscallKind = enum(u8) {
     exit = 11,
     app_request = 12,
     queue_info = 13,
+    queue_create = 14,
 };
 
 /// Required capability bit for each syscall category.
@@ -73,7 +74,7 @@ pub fn requiredCapability(kind: SyscallKind) Capabilities {
         .yield, .sleep, .ticks, .exit => .{ .sys_thread = true },
         .app_request => .{},
         .mutex_lock, .mutex_unlock, .sem_acquire, .sem_release => .{ .sys_sync = true },
-        .queue_send, .queue_recv, .queue_info => .{ .sys_queue = true },
+        .queue_send, .queue_recv, .queue_info, .queue_create => .{ .sys_queue = true },
         .timer_start => .{ .sys_timer = true },
         .nsc_gateway => .{ .tz_nsc_call = true },
     };

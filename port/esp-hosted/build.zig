@@ -161,7 +161,6 @@ const Roots = struct {
     ra8_root: ?[]const u8,
     esp_hosted: std.Build.LazyPath,
     protobuf_c: std.Build.LazyPath,
-    threadx: ?std.Build.LazyPath,
     gcc_inc: ?[]const u8,
     libc_inc: ?[]const u8,
 
@@ -182,7 +181,6 @@ fn resolveRoots(b: *std.Build, is_freestanding: bool) ?Roots {
     const ra8_root = b.option([]const u8, "ra8-root", "Repository root override");
     const esp_opt = b.option([]const u8, "esp-hosted-root", "Vendored esp-hosted root override");
     const pb_opt = b.option([]const u8, "protobuf-c-root", "Vendored protobuf-c root override");
-    const tx_opt = b.option([]const u8, "threadx-root", "Vendored threadx root override");
     const gcc_opt = b.option([]const u8, "gcc-include", "GCC freestanding include dir override");
     const libc_opt = b.option([]const u8, "libc-include", "Newlib include dir override");
 
@@ -196,19 +194,12 @@ fn resolveRoots(b: *std.Build, is_freestanding: bool) ?Roots {
     else
         (b.lazyDependency("protobuf_c", .{}) orelse return null).path(".");
 
-    var tx_path: ?std.Build.LazyPath = null;
-    if (is_freestanding) {
-        tx_path = if (tx_opt) |p|
-            .{ .cwd_relative = p }
-        else
-            (b.lazyDependency("threadx", .{}) orelse return null).path(".");
-    }
+    _ = b.option([]const u8, "threadx-root", "Unused legacy option");
 
     return .{
         .ra8_root = ra8_root,
         .esp_hosted = esp_path,
         .protobuf_c = pb_path,
-        .threadx = tx_path,
         .gcc_inc = if (is_freestanding) (gcc_opt orelse probeGccArg(b, "-print-file-name=include")) else gcc_opt,
         .libc_inc = if (is_freestanding) blk: {
             if (libc_opt) |p| break :blk p;
@@ -282,10 +273,12 @@ fn translateUnitHeaders(
     };
     for (repo_incs) |rel| tr.addIncludePath(roots.repoPath(b, rel));
 
-    if (roots.threadx) |tx| {
-        tr.addIncludePath(roots.repoPath(b, "port/threadx/inc"));
-        tr.addSystemIncludePath(tx.path(b, "common/inc"));
-        tr.addSystemIncludePath(tx.path(b, "ports/cortex_m85/gnu/inc"));
+    if (is_freestanding) {
+        const rtos_wf = b.addWriteFiles();
+        for ([_][]const u8{ "tx_api.h", "tx_port.h", "tx_thread.h", "tx_timer.h", "tx_trace.h", "tx_user.h" }) |h| {
+            _ = rtos_wf.addCopyFile(roots.repoPath(b, b.fmt("libs/ra8_zig_rtos/inc/{s}.in", .{h})), h);
+        }
+        tr.addIncludePath(rtos_wf.getDirectory());
     }
 
     for (esp_hosted_subdirs) |sub| tr.addSystemIncludePath(roots.esp_hosted.path(b, sub));

@@ -20,17 +20,37 @@ pub fn build(b: *std.Build) void {
 
     const rtos_mod = b.addModule("ra8_zig_rtos", .{
         .root_source_file = b.path("src/root.zig"),
+    });
+
+    const lib_mod = b.createModule(.{
+        .root_source_file = b.path("src/root.zig"),
         .target = target,
         .optimize = optimize,
     });
-
     const lib = b.addLibrary(.{
         .name = "ra8_zig_rtos",
         .linkage = .static,
-        .root_module = rtos_mod,
+        .root_module = lib_mod,
     });
     lib.bundle_compiler_rt = false;
     b.installArtifact(lib);
+
+    const zmod_pack_mod = b.createModule(.{
+        .root_source_file = b.path("src/zmod_pack.zig"),
+        .target = b.graph.host,
+        .optimize = .ReleaseFast,
+    });
+    const host_rtos_mod = b.createModule(.{
+        .root_source_file = b.path("src/root.zig"),
+        .target = b.graph.host,
+        .optimize = .ReleaseFast,
+    });
+    zmod_pack_mod.addImport("ra8_zig_rtos", host_rtos_mod);
+    const zmod_pack = b.addExecutable(.{
+        .name = "zmod_pack",
+        .root_module = zmod_pack_mod,
+    });
+    b.installArtifact(zmod_pack);
 
     // -----------------------------------------------------------------------
     // Host unit tests (`zig build test`)
@@ -55,6 +75,18 @@ pub fn build(b: *std.Build) void {
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
     }
+
+    const tx_compat_mod = b.addModule("tx_compat", .{
+        .root_source_file = b.path("src/tx_compat.zig"),
+    });
+    const tx_test_mod = b.createModule(.{
+        .root_source_file = b.path("tests/tx_compat_test.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    tx_test_mod.addImport("tx_compat", tx_compat_mod);
+    const tx_unit_tests = b.addTest(.{ .root_module = tx_test_mod });
+    test_step.dependOn(&b.addRunArtifact(tx_unit_tests).step);
 
     // -----------------------------------------------------------------------
     // ARMv8-M cross-compile check (`zig build arm-check`)
@@ -82,6 +114,24 @@ pub fn build(b: *std.Build) void {
 
     addArmCheckObject(b, arm_check_step, "ra8_zig_rtos_m85", m85_target);
     addArmCheckObject(b, arm_check_step, "ra8_zig_rtos_m33", m33_target);
+    addTxCompatArmCheck(b, arm_check_step, "tx_compat_m85", m85_target);
+    addTxCompatArmCheck(b, arm_check_step, "tx_compat_m33", m33_target);
+}
+
+fn addTxCompatArmCheck(
+    b: *std.Build,
+    arm_check_step: *std.Build.Step,
+    name: []const u8,
+    arm_target: std.Build.ResolvedTarget,
+) void {
+    const obj_mod = b.createModule(.{
+        .root_source_file = b.path("src/tx_compat.zig"),
+        .target = arm_target,
+        .optimize = .ReleaseSmall,
+    });
+    const obj = b.addObject(.{ .name = name, .root_module = obj_mod });
+    const install_obj = b.addInstallFile(obj.getEmittedBin(), b.fmt("arm-check/{s}.o", .{name}));
+    arm_check_step.dependOn(&install_obj.step);
 }
 
 fn addArmCheckObject(

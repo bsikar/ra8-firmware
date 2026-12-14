@@ -43,7 +43,6 @@ pub const mbedtls = Middleware{
         "-DTF_PSA_CRYPTO_CONFIG_FILE=<tf_psa_crypto_config.h>",
     },
     .link_options = &.{},
-    .requires = &.{"threadx"},
     .link_objects = true,
 };
 
@@ -111,7 +110,7 @@ pub const esp_hosted = Middleware{
         "-Dcalloc=hosted_calloc",
     },
     .link_options = &.{},
-    .requires = &.{"threadx"},
+    .requires = &.{"rtos_tx_compat"},
     .link_objects = true,
     .zig_sources = &.{
         .{
@@ -288,7 +287,7 @@ pub const nimble = Middleware{
     .soup_compile_options = &.{ "-fshort-enums", "-ffreestanding", "-DNDEBUG", "-UDEBUG" },
     .soup_force_includes = &.{"port/nimble/inc/nimble_port_alloc.h"},
     .link_options = &.{},
-    .requires = &.{"threadx"},
+    .requires = &.{"rtos_tx_compat"},
     .zig_sources = &.{
         .{
             .path = "port/nimble/src/nimble_port_alloc.zig",

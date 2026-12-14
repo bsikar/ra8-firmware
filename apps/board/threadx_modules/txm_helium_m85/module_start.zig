@@ -17,6 +17,7 @@
 //! registers between loading and checking them.
 
 const std = @import("std");
+const rtos = @import("ra8_zig_rtos");
 
 /// S0's value; S{n} holds lane_base + n. The kernel thread uses another.
 pub const lane_base: u32 = 0x4D50_0000;
@@ -27,8 +28,6 @@ pub const lanes = 32;
 
 /// TX_WAIT_FOREVER.
 const forever: u32 = 0xFFFF_FFFF;
-
-extern fn _tx_thread_sleep(timer_ticks: u32) u32;
 
 /// `r1 = lane_base`.
 const set_base = std.fmt.comptimePrint(
@@ -65,5 +64,5 @@ export fn demo_module_start(id: u32) callconv(.c) noreturn {
     // holds no FP value of its own, so S0-S31 being taken over is nothing
     // the compiler has to preserve (and naming all 32 is past Zig's limit).
     asm volatile (spin ::: .{ .r1 = true, .r2 = true, .r3 = true, .r12 = true, .memory = true });
-    while (true) _ = _tx_thread_sleep(forever);
+    while (true) rtos.zmod.client.sleep(forever);
 }

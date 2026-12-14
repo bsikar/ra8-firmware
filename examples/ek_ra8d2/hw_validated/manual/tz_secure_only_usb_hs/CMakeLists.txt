@@ -38,5 +38,5 @@ ra8_add_app(
   NAME tz_secure_only_usb_hs BOOT_PROFILE secure_only
   STACK_BYTES 2200
   DESCRIPTION "Secure-world-only USB CDC ACM echo experiment for RA8D2"
-  USES threadx usbx THREADX_HEAP SDRAM
+  USES rtos_tx_compat usbx THREADX_HEAP SDRAM
 )

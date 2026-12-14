@@ -34,6 +34,6 @@ ra8_add_app(
   THREADX_HEAP SDRAM
   STACK_BYTES 4000
   DESCRIPTION "USB self-loop: HS host WRITE(10)s + reads back a RAM-backed FS device"
-  USES threadx usbx
+  USES rtos_tx_compat usbx
   LIBS ra8_board_ek_ra8d2
 )

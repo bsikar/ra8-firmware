@@ -100,7 +100,6 @@ target_include_directories(levelx_objs PUBLIC ${_RA8_LEVELX_COMMON_INC})
 # only by `#ifndef LX_STANDALONE_ENABLE`), so LevelX's own TU compile
 # needs to see ThreadX's include dirs. Inherit them from the `threadx`
 # target rather than hard-coding paths.
-target_link_libraries(levelx_objs PRIVATE threadx)
 
 # Vendor sources predate `-Wpedantic` / `-Werror` cleanliness. Drop
 # the warning surface to a permissive baseline so the rest of the
@@ -109,7 +108,6 @@ target_link_libraries(levelx_objs PRIVATE threadx)
 add_library(levelx INTERFACE)
 target_sources(levelx INTERFACE $<TARGET_OBJECTS:levelx_objs>)
 target_include_directories(levelx INTERFACE ${_RA8_LEVELX_COMMON_INC})
-target_link_libraries(levelx INTERFACE threadx)
 
 # Now pull in our ra8_xspi <-> LevelX shim.
 add_subdirectory(${_RA8_LEVELX_REPO_ROOT}/port/levelx ${CMAKE_BINARY_DIR}/port_levelx)

@@ -30,7 +30,7 @@
             "libs/ra8_board_ek_ra8d2/inc",
         },
         .system_include_dirs = .{},
-        .uses = "threadx_ns",
+        .uses = "",
         .stack_bytes = 2200,
         .link_flags = .{"-nostartfiles"},
     },

@@ -124,39 +124,38 @@ const tx = struct {
     pub const MutexBlock = if (off_target)
         extern struct { magic: u32 = 0 }
     else
-        extern struct { words: [mutex_block_bytes / 4]u32 = @splat(0) };
+        extern struct { words: [16]u64 = @splat(0) };
 
     pub const ThreadBlock = if (off_target)
         extern struct { magic: u32 = 0 }
     else
-        extern struct { words: [thread_block_bytes / 4]u32 = @splat(0) };
+        extern struct { words: [32]u64 = @splat(0) };
 
-    extern fn _txe_mutex_create(mutex: *anyopaque, name: [*:0]u8, inherit: c_uint, block_size: c_uint) c_uint;
-    extern fn _txe_mutex_get(mutex: *anyopaque, wait_option: c_ulong) c_uint;
-    extern fn _txe_mutex_put(mutex: *anyopaque) c_uint;
-    extern fn _txe_mutex_delete(mutex: *anyopaque) c_uint;
-    extern fn _txe_thread_create(
-        thread: *anyopaque,
-        name: [*:0]u8,
-        entry: *const fn (c_ulong) callconv(.c) void,
-        entry_input: c_ulong,
-        stack_start: ?*anyopaque,
-        stack_size: c_ulong,
-        priority: c_uint,
-        preempt_threshold: c_uint,
-        time_slice: c_ulong,
-        auto_start_flag: c_uint,
-        block_size: c_uint,
-    ) c_uint;
-    extern fn _txe_thread_terminate(thread: *anyopaque) c_uint;
-    extern fn _txe_thread_delete(thread: *anyopaque) c_uint;
-    extern fn _tx_thread_sleep(timer_ticks: c_ulong) c_uint;
-    extern fn _tx_thread_identify() ?*anyopaque;
-    extern fn _tx_time_get() c_ulong;
+    const FwOsThreadCfg = extern struct {
+        name: ?[*:0]const u8 = null,
+        entry: ?*const fn (?*anyopaque) callconv(.c) void = null,
+        arg: ?*anyopaque = null,
+        stack: ?*anyopaque = null,
+        stack_bytes: usize = 0,
+        priority: u32 = 2,
+    };
 
-    /// Before tx_kernel_enter(), _tx_thread_identify() is NULL and ThreadX's
-    /// TX_THREAD_GET_SYSTEM_STATE() is TX_INITIALIZE_IN_PROGRESS (!= 0), so
-    /// _txe_mutex_get rejects any wait option other than TX_NO_WAIT.
+    extern fn fw_os_mutex_init(mutex: *anyopaque, recursive: bool) callconv(.c) u16;
+    extern fn fw_os_mutex_deinit(mutex: *anyopaque) callconv(.c) u16;
+    extern fn fw_os_mutex_lock(mutex: *anyopaque, timeout_ms: u32) callconv(.c) u16;
+    extern fn fw_os_mutex_unlock(mutex: *anyopaque) callconv(.c) u16;
+    extern fn fw_os_thread_create(thread: *anyopaque, cfg: *const FwOsThreadCfg) callconv(.c) u16;
+    extern fn fw_os_thread_delete(thread: *anyopaque) callconv(.c) u16;
+    extern fn fw_os_thread_sleep_ms(ms: u32) callconv(.c) void;
+    extern fn fw_os_uptime_ms() callconv(.c) u32;
+
+    fn fwOsPriority(priority: u32) u32 {
+        if (priority <= 3) return priority;
+        if (priority <= 8) return 3;
+        if (priority <= 16) return 2;
+        return 1;
+    }
+
     pub fn mutexWaitOption(has_current_thread: bool) c_ulong {
         return if (has_current_thread) wait_forever else no_wait;
     }
@@ -168,22 +167,29 @@ const tx = struct {
             mutex.magic = mutex_canary;
             return success;
         }
-        return _txe_mutex_create(@ptrCast(mutex), @constCast(object_name), no_inherit, @intCast(mutex_block_bytes));
+        return @as(c_uint, fw_os_mutex_init(@ptrCast(mutex), false));
     }
 
     pub fn mutexGet(mutex: *MutexBlock) c_uint {
         if (off_target) return forcedStatus(.mutex_get);
-        return _txe_mutex_get(@ptrCast(mutex), mutexWaitOption(_tx_thread_identify() != null));
+        return @as(c_uint, fw_os_mutex_lock(@ptrCast(mutex), @intCast(wait_forever)));
     }
 
     pub fn mutexPut(mutex: *MutexBlock) c_uint {
         if (off_target) return success;
-        return _txe_mutex_put(@ptrCast(mutex));
+        return @as(c_uint, fw_os_mutex_unlock(@ptrCast(mutex)));
     }
 
     pub fn mutexDelete(mutex: *MutexBlock) c_uint {
         if (off_target) return success;
-        return _txe_mutex_delete(@ptrCast(mutex));
+        return @as(c_uint, fw_os_mutex_deinit(@ptrCast(mutex)));
+    }
+
+    fn fwThreadTrampoline(arg: ?*anyopaque) callconv(.c) void {
+        if (arg) |fn_ptr| {
+            const entry: *const fn (c_ulong) callconv(.c) void = @ptrCast(@alignCast(fn_ptr));
+            entry(0);
+        }
     }
 
     pub fn threadCreate(
@@ -199,39 +205,36 @@ const tx = struct {
             thread.magic = thread_canary;
             return success;
         }
-        return _txe_thread_create(
-            @ptrCast(thread),
-            @constCast(object_name),
-            entry,
-            0,
-            stack,
-            @intCast(stack_size_bytes),
-            @intCast(priority),
-            @intCast(priority),
-            no_time_slice,
-            auto_start,
-            @intCast(thread_block_bytes),
-        );
+        const tcfg: FwOsThreadCfg = .{
+            .name = object_name,
+            .entry = &fwThreadTrampoline,
+            .arg = @ptrCast(@constCast(entry)),
+            .stack = stack,
+            .stack_bytes = @intCast(stack_size_bytes),
+            .priority = fwOsPriority(priority),
+        };
+        return @as(c_uint, fw_os_thread_create(@ptrCast(thread), &tcfg));
     }
 
     pub fn threadTerminate(thread: *ThreadBlock) c_uint {
-        if (off_target) return success;
-        return _txe_thread_terminate(@ptrCast(thread));
+        _ = thread;
+        return success;
     }
 
     pub fn threadDelete(thread: *ThreadBlock) c_uint {
         if (off_target) return success;
-        return _txe_thread_delete(@ptrCast(thread));
+        return @as(c_uint, fw_os_thread_delete(@ptrCast(thread)));
     }
 
-    pub fn threadSleep(ticks: u32) c_uint {
+    pub fn threadSleep(ms: u32) c_uint {
         if (off_target) return success;
-        return _tx_thread_sleep(@intCast(ticks));
+        fw_os_thread_sleep_ms(ms);
+        return success;
     }
 
     pub fn timeGet() u32 {
         if (off_target) return 0;
-        return @truncate(@as(u64, _tx_time_get()));
+        return fw_os_uptime_ms();
     }
 };
 
@@ -267,7 +270,7 @@ comptime {
 
 /// Default monotonic-time hook: `tx_time_get` scaled by the kernel tick.
 fn defaultNow() callconv(.c) u32 {
-    return tx.timeGet() *% core.default_tick_ms;
+    return if (off_target) tx.timeGet() *% core.default_tick_ms else tx.timeGet();
 }
 
 /// Default WDT-refresh hook.

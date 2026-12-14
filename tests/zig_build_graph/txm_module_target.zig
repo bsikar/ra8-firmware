@@ -86,3 +86,11 @@ const m33_cpu_flag_count = 4;
 /// What every generated C unit is compiled with after the CPU selection and
 /// before the module flags: optimised for size, no hosted library assumed.
 pub const c_flags = [_][]const u8{ "-Os", "-ffreestanding", "-fno-builtin" };
+
+/// Position independent code, data through r9, no PLT, for relocatable ZMOD modules.
+pub const pic_flags = [_][]const u8{
+    "-fpic",
+    "-fno-plt",
+    "-mno-pic-data-is-text-relative",
+    "-msingle-pic-base",
+};

@@ -1,23 +1,16 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! The ThreadX queue services as code inside a module reaches them: not by
-//! calling the kernel, but through the module's kernel-call dispatcher.
-//!
-//! This does in Zig what the module library's own wrappers do
-//! (`txm_queue_send.c`, `txm_queue_receive.c`, `txm_queue_info_get.c`): one
-//! call to the dispatcher with the service's request number and its
-//! arguments as words. The numbers are ThreadX's, from `txm_module.h`.
-//!
-//! The C wrappers find the dispatcher in a global of the module,
-//! `_txm_module_kernel_call_dispatcher`. This file reads no global. The
-//! dispatcher arrives with the queue, in a `QueueRef` the caller owns, and
-//! the handle a `TxQueue` is bound to on this side is a pointer to that.
+//! The RTOS queue services as code inside a module reaches them: through a
+//! caller-supplied `Dispatcher` (for host unit tests) or via `zmodDispatcher`
+//! forwarding over `ra8_zig_rtos` `SVC #2` (`queue_create`, `queue_send`,
+//! `queue_recv`, `queue_info`).
 
+const builtin = @import("builtin");
 const tx = @import("api.zig");
 
-/// The module's kernel-call dispatcher: a request number and three words in,
-/// one word out. `ALIGN_TYPE` is `ULONG` on this port.
+const is_armv8m_target = builtin.target.cpu.arch == .thumb and builtin.target.os.tag == .freestanding;
+
 pub const Dispatcher = *const fn (
     request: tx.Ulong,
     param_1: tx.Ulong,
@@ -25,15 +18,12 @@ pub const Dispatcher = *const fn (
     param_3: tx.Ulong,
 ) callconv(.c) tx.Ulong;
 
-/// The request numbers of the three services.
 pub const Request = struct {
     pub const queue_info_get: tx.Ulong = 38;
     pub const queue_receive: tx.Ulong = 42;
     pub const queue_send: tx.Ulong = 43;
 };
 
-/// Where `info_get` puts each of the five outputs that do not fit in the
-/// dispatcher's three parameters.
 pub const Extra = struct {
     pub const enqueued = 0;
     pub const available_storage = 1;
@@ -43,14 +33,10 @@ pub const Extra = struct {
     pub const words = 5;
 };
 
-/// One queue as module code refers to it: the dispatcher to go through, and
-/// the `TX_QUEUE *` to name when it gets there. Caller-owned; a `TxQueue` on
-/// the module side is bound to a pointer to one of these.
 pub const QueueRef = struct {
     dispatcher: Dispatcher,
     queue: *anyopaque,
 
-    /// The handle to bind a `TxQueue` to. This `QueueRef` must not move.
     pub fn handle(self: *QueueRef) tx.Handle {
         return self;
     }
@@ -58,12 +44,78 @@ pub const QueueRef = struct {
 
 pub const api: tx.Api = .{ .send = send, .receive = receive, .info_get = infoGet };
 
+fn zmodSvc(kind: u32, arg0: u32, arg1: u32, arg2: u32) i32 {
+    if (comptime is_armv8m_target) {
+        return asm volatile ("svc #2"
+            : [ret] "={r0}" (-> i32),
+            : [k] "{r0}" (kind),
+              [a0] "{r1}" (arg0),
+              [a1] "{r2}" (arg1),
+              [a2] "{r3}" (arg2),
+            : .{ .memory = true, .r12 = true, .lr = true });
+    }
+    return -1;
+}
+
+/// Allocate a kernel-managed ZMOD IPC queue via `SVC #2` (`SyscallKind.queue_create = 14`),
+/// returning a non-null `Handle` (`qid + 1`) or `null` on failure.
+pub fn zmodCreateQueue(msg_bytes: u32) ?*anyopaque {
+    const qid = zmodSvc(14, msg_bytes, 0, 0);
+    if (qid < 0) return null;
+    return @ptrFromInt(@as(usize, @intCast(qid + 1)));
+}
+
+const ZmodQueueInfo = extern struct {
+    enqueued: u32 = 0,
+    available: u32 = 0,
+};
+
+fn mapSvcStatus(rc: i32) tx.Ulong {
+    if (rc == 0) return tx.Status.success;
+    if (rc == @as(i32, @intCast(tx.Status.queue_empty))) return tx.Status.queue_empty;
+    if (rc == @as(i32, @intCast(tx.Status.queue_full))) return tx.Status.queue_full;
+    return 0xFF;
+}
+
+/// Returns a `Dispatcher` backed by `ra8_zig_rtos` `SVC #2` syscalls for
+/// queues with fixed `msg_bytes` messages.
+pub fn zmodDispatcher(comptime msg_bytes: u32) Dispatcher {
+    const S = struct {
+        fn dispatch(request: tx.Ulong, p1: tx.Ulong, p2: tx.Ulong, p3: tx.Ulong) callconv(.c) tx.Ulong {
+            const qid: u32 = if (p1 > 0) @intCast(p1 - 1) else return 0xFF;
+            switch (request) {
+                Request.queue_send => {
+                    return mapSvcStatus(zmodSvc(6, qid, @intCast(p2), msg_bytes));
+                },
+                Request.queue_receive => {
+                    return mapSvcStatus(zmodSvc(7, qid, @intCast(p2), msg_bytes));
+                },
+                Request.queue_info_get => {
+                    const extra: *[Extra.words]tx.Ulong = @ptrFromInt(@as(usize, @intCast(p3)));
+                    var info = ZmodQueueInfo{};
+                    const rc = zmodSvc(13, qid, @intFromPtr(&info), 0);
+                    if (rc != 0) return 0xFF;
+                    if (extra[Extra.enqueued] != 0) {
+                        const out: *tx.Ulong = @ptrFromInt(@as(usize, @intCast(extra[Extra.enqueued])));
+                        out.* = info.enqueued;
+                    }
+                    if (extra[Extra.available_storage] != 0) {
+                        const out: *tx.Ulong = @ptrFromInt(@as(usize, @intCast(extra[Extra.available_storage])));
+                        out.* = info.available;
+                    }
+                    return tx.Status.success;
+                },
+                else => return 0xFF,
+            }
+        }
+    };
+    return &S.dispatch;
+}
+
 fn from(handle: tx.Handle) *const QueueRef {
     return @ptrCast(@alignCast(handle));
 }
 
-/// A pointer of any kind as the word the dispatcher carries it in. Null is
-/// zero.
 fn word(pointer: anytype) tx.Ulong {
     return @intCast(@intFromPtr(pointer));
 }
@@ -75,8 +127,7 @@ fn send(handle: tx.Handle, source: *anyopaque, wait: tx.Ulong) callconv(.c) tx.U
 
 fn receive(handle: tx.Handle, destination: *anyopaque, wait: tx.Ulong) callconv(.c) tx.Uint {
     const ref = from(handle);
-    const request = Request.queue_receive;
-    return @truncate(ref.dispatcher(request, word(ref.queue), word(destination), wait));
+    return @truncate(ref.dispatcher(Request.queue_receive, word(ref.queue), word(destination), wait));
 }
 
 fn infoGet(
@@ -95,6 +146,5 @@ fn infoGet(
     extra[Extra.first_suspended] = word(first_suspended);
     extra[Extra.suspended_count] = word(suspended_count);
     extra[Extra.next_queue] = word(next_queue);
-    const request = Request.queue_info_get;
-    return @truncate(ref.dispatcher(request, word(ref.queue), word(name), word(&extra)));
+    return @truncate(ref.dispatcher(Request.queue_info_get, word(ref.queue), word(name), word(&extra)));
 }

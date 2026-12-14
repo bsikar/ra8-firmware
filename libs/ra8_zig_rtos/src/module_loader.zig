@@ -327,6 +327,7 @@ pub fn ModuleManager(comptime cfg: cfg_mod.KernelConfig) type {
                 .module_id = mid,
                 .mpu_table_ptr = @intFromPtr(&self.modules[slot_idx].grants.encoded_mpu),
                 .mpu_region_count = self.modules[slot_idx].grants.encoded_count,
+                .pic_base = data_base,
                 .use_fp = (hdr.flags & flag_use_fp) != 0,
                 .auto_start = auto_start,
             }) catch {
@@ -337,7 +338,6 @@ pub fn ModuleManager(comptime cfg: cfg_mod.KernelConfig) type {
             self.modules[slot_idx].entry_thread = tid;
             return mid;
         }
-
 
         /// Load a relocatable `ZMOD` image executing code in-place from `image_base_addr`
         /// (typically MRAM/flash) while placing `.data`, `.bss`, and stack in `ram_arena`
@@ -475,6 +475,7 @@ pub fn ModuleManager(comptime cfg: cfg_mod.KernelConfig) type {
                 .module_id = mid,
                 .mpu_table_ptr = @intFromPtr(&self.modules[slot_idx].grants.encoded_mpu),
                 .mpu_region_count = self.modules[slot_idx].grants.encoded_count,
+                .pic_base = data_base,
                 .use_fp = (hdr.flags & flag_use_fp) != 0,
                 .auto_start = auto_start,
             }) catch {
@@ -543,6 +544,14 @@ pub fn ModuleManager(comptime cfg: cfg_mod.KernelConfig) type {
             return idx;
         }
 
+        /// Return the contiguous RAM window (data + bss + stack) owned by `mid`,
+        /// or `null` if not active. Used by `app_request` handlers to validate user pointers.
+        pub fn moduleRamSpan(self: *const Self, mid: ModuleId) ?struct { start: u32, end: u32 } {
+            if (mid >= cfg.max_modules or !self.modules[mid].active) return null;
+            const mod = &self.modules[mid];
+            return .{ .start = mod.data_base, .end = mod.stack_base + mod.stack_size };
+        }
+
         /// Unload a module, terminating its entry thread and clearing its MPU grants.
         pub fn unloadModule(self: *Self, mid: ModuleId) LoaderError!void {
             if (mid >= cfg.max_modules or !self.modules[mid].active) {
@@ -579,14 +588,15 @@ pub fn ModuleManager(comptime cfg: cfg_mod.KernelConfig) type {
                 }
                 const mod = &self.modules[tcb.module_id];
                 const check_ptr: u32 = switch (kind) {
-                    .queue_send, .queue_recv => arg1,
+                    .queue_send, .queue_recv, .queue_info => arg1,
                     else => 0,
                 };
                 const check_len: u32 = switch (kind) {
                     .queue_send, .queue_recv => arg2,
+                    .queue_info => 8,
                     else => 0,
                 };
-                const need_write: bool = (kind == .queue_recv);
+                const need_write: bool = (kind == .queue_recv or kind == .queue_info);
 
                 mod.grants.authorizeSyscall(kind, check_ptr, check_len, need_write) catch {
                     self.denied_syscall_count += 1;

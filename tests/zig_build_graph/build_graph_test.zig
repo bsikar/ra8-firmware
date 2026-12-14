@@ -241,54 +241,35 @@ test "a shared SoC or board Zig boot unit replaces the C copy but never an app c
     try std.testing.expectEqualStrings("soc/ra8/boot/nmi_exception.c", c_unit.c);
 }
 
-test "the replaced vendored unit is matched whole, not by prefix" {
-    // cmake/threadx.cmake drops exactly one upstream unit, because the project
-    // ships its own copy of it. Three files in that directory share the
-    // `tx_initialize_` prefix, and a prefix match would silently delete the
-    // kernel's entry and setup units along with it.
-    try std.testing.expect(mw.isReplaced(mw.threadx, "tx_initialize_low_level.S"));
-    try std.testing.expect(!mw.isReplaced(mw.threadx, "tx_initialize_kernel_enter.c"));
-    try std.testing.expect(!mw.isReplaced(mw.threadx, "tx_initialize_kernel_setup.c"));
-    // And the project copy that replaces it is compiled in its place, so the
-    // symbol is defined exactly once.
-    try std.testing.expect(indexOf(
-        mw.threadx.project_sources,
-        "port/threadx/src/cortex_m85/tx_initialize_low_level.S",
-    ) != null);
+test "isReplaced matches whole basename, not by prefix" {
+    var sample = mw.rtos_tx_compat;
+    sample.replaced_basenames = &.{"tx_initialize_low_level.S"};
+    try std.testing.expect(mw.isReplaced(sample, "tx_initialize_low_level.S"));
+    try std.testing.expect(!mw.isReplaced(sample, "tx_initialize_kernel_enter.c"));
+    try std.testing.expect(!mw.isReplaced(sample, "tx_initialize_kernel_setup.c"));
 }
 
 test "a middleware exports defines, include dirs and link options onto its app" {
-    // An arena: these builders hand back the ArrayList's own slice, whose
-    // capacity need not equal its length, so the set is freed in one go
-    // rather than slice by slice.
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();
     const allocator = arena.allocator();
 
-    const uses = mw.resolve(allocator, middleware_app.uses);
+    const uses = mw.resolve(allocator, &.{"rtos_tx_compat"});
     const none = mw.resolve(allocator, bare_app.uses);
 
-    // Each export is a separate mechanism, and three of the four fail
-    // SILENTLY when they are missing: the kernel reads its own defaults
-    // instead of port/threadx/inc/tx_user.h, the vendor headers land on the
-    // app's -Werror include path, and the link succeeds with a time base that
-    // never advances (the USB-FS no-timer-tick bug).
     const defines = mw.appDefines(allocator, uses);
     try std.testing.expect(indexOf(defines, "-DTX_INCLUDE_USER_DEFINE_FILE") != null);
 
     const include_dirs = mw.appIncludeDirs(allocator, uses);
-    try std.testing.expect(indexOf(include_dirs, "port/threadx/inc") != null);
+    try std.testing.expect(indexOf(include_dirs, "libs/if/inc") != null);
 
     const system_dirs = mw.appSystemIncludeDirs(allocator, uses);
-    try std.testing.expect(indexOf(system_dirs, "pkg:threadx/common/inc") != null);
-    // The vendor headers are -isystem, never -I: on the ordinary include path
-    // their own diagnostics would fail the app's compile, not the vendor's.
-    try std.testing.expect(indexOf(include_dirs, "pkg:threadx/common/inc") == null);
+    try std.testing.expect(indexOf(system_dirs, "libs/ra8_zig_rtos/inc") != null);
+    try std.testing.expect(indexOf(include_dirs, "libs/ra8_zig_rtos/inc") == null);
 
     const link_options = mw.appLinkOptions(allocator, uses);
     try std.testing.expect(indexOf(link_options, "-Wl,--undefined=_tx_timer_interrupt") != null);
 
-    // The other arm: an app that names no middleware gets none of it.
     try std.testing.expectEqual(@as(usize, 0), mw.appDefines(allocator, none).len);
     try std.testing.expectEqual(@as(usize, 0), mw.appIncludeDirs(allocator, none).len);
     try std.testing.expectEqual(@as(usize, 0), mw.appSystemIncludeDirs(allocator, none).len);
@@ -304,27 +285,20 @@ test "a middleware TU takes its own bar, and assembly is not the C bar" {
         .asm_flags = &.{ "-mcpu=cortex-m85", "-g3" },
     };
 
-    const c_flags = mw.unitFlags(toolchain, mw.threadx, .{
-        .path = "pkg:threadx/common/src/tx_block_allocate.c",
+    const c_flags = mw.unitFlags(toolchain, mw.rtos_tx_compat, .{
+        .path = "libs/ra8_zig_rtos/src/tx_compat.zig",
         .language = .c,
     });
-    const asm_flags = mw.unitFlags(toolchain, mw.threadx, .{
-        .path = "pkg:threadx/ports/cortex_m85/gnu/src/tx_thread_schedule.S",
+    const asm_flags = mw.unitFlags(toolchain, mw.rtos_tx_compat, .{
+        .path = "libs/ra8_zig_rtos/src/boot.S",
         .language = .assembly,
     });
 
-    // CMAKE_ASM_FLAGS is not CMAKE_C_FLAGS: the assembler is handed the CPU
-    // selection and the debug level, and nothing else. Handing it the C set
-    // is not a stricter build, it is a failed one.
     try std.testing.expect(indexOf(c_flags, "-std=gnu2x") != null);
     try std.testing.expect(indexOf(asm_flags, "-std=gnu2x") == null);
     try std.testing.expect(indexOf(asm_flags, "-fdata-sections") == null);
     try std.testing.expect(indexOf(asm_flags, "-mcpu=cortex-m85") != null);
 
-    // Neither set carries a warning flag. The vendored sources have their
-    // COMPILE_OPTIONS wiped, and the first-party SysTick glue compiled into
-    // the same target never had the project profile either, so an app TU and
-    // a middleware TU are held to genuinely different bars.
     for ([_][]const []const u8{ c_flags, asm_flags }) |set| {
         try std.testing.expect(indexOf(set, "-Werror") == null);
         try std.testing.expect(indexOf(set, "-Wall") == null);
@@ -335,19 +309,14 @@ test "a middleware TU takes its own bar, and assembly is not the C bar" {
 test "a middleware's include path is its own, not the app's" {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();
-    const dirs = mw.includeDirs(arena.allocator(), mw.threadx);
+    const dirs = mw.includeDirs(arena.allocator(), mw.rtos_tx_compat);
+    try std.testing.expectEqual(@as(usize, 1), dirs.len);
+    try std.testing.expectEqualStrings("libs/if/inc", dirs[0]);
 
-    // Private first (tx_systick_retune.c reprograms SysTick from the live CGC
-    // clock, so it needs the arch and first-party headers), then the public one.
-    try std.testing.expectEqualStrings("arch/armv8m/inc", dirs[0]);
-    try std.testing.expectEqualStrings("arch", dirs[1]);
-    try std.testing.expectEqualStrings("libs/ra8_core/inc", dirs[2]);
-    try std.testing.expectEqualStrings("soc/ra8/inc", dirs[3]);
-    try std.testing.expectEqualStrings("libs/ra8_hal/inc", dirs[4]);
-    try std.testing.expectEqualStrings("port/threadx/inc", dirs[dirs.len - 1]);
+    const esp_dirs = mw.includeDirs(arena.allocator(), mw.find("esp_hosted").?);
+    try std.testing.expectEqualStrings("port/esp-hosted/src", esp_dirs[0]);
+    try std.testing.expect(indexOf(esp_dirs, "libs/if/inc") != null);
 
-    // No app directory, no board, no PAL: the middleware is built once and is
-    // independent of which app links it.
     for ([_][]const u8{
         "libs/ra8_board_ek_ra8d2/inc",
         "libs/ra8_net_pal/inc",
@@ -660,78 +629,18 @@ test "the NS image's defines are sorted and deduplicated, not declaration order"
     const flags = ns.defines(
         arena.allocator(),
         ns_image_of,
-        mw.threadx_ns,
+        mw.rtos_tx_compat,
         &.{"-DRA8_FREESTANDING"},
     );
-    // The target declares RA8_TRUSTZONE_ENABLE first, yet CMake's generator
-    // keeps definitions in a set and emits them lexicographically. A graph
-    // that wrote declaration order would write database rows no consumer
-    // could diff against a real configure.
     const expected = [_][]const u8{
         "-DRA8_FREESTANDING",
         "-DRA8_PERIPH_NS_ALIAS",
-        "-DRA8_THREADX_NON_SECURE",
         "-DRA8_TRUSTZONE_ENABLE",
         "-DRA8_USB_POLLED_ONLY",
         "-DTX_INCLUDE_USER_DEFINE_FILE",
     };
     try std.testing.expectEqual(expected.len, flags.len);
     for (expected, flags) |want, got| try std.testing.expectEqualStrings(want, got);
-}
-
-test "threadx_ns is a different archive from threadx, not the same one with a flag" {
-    // The define that flips tx_user.h from TX_SINGLE_MODE_SECURE to
-    // TX_SINGLE_MODE_NON_SECURE. Same kernel sources, different kernel.
-    var secure_has_ns_define = false;
-    for (mw.threadx.public_defines) |define| {
-        if (std.mem.eql(u8, define, "-DRA8_THREADX_NON_SECURE")) secure_has_ns_define = true;
-    }
-    try std.testing.expect(!secure_has_ns_define);
-    try std.testing.expectEqualStrings("-DRA8_THREADX_NON_SECURE", mw.threadx_ns.public_defines[0]);
-
-    // The NS archive drops the SysTick retune, because it reprograms a
-    // secure-world peripheral.
-    var secure_has_retune = false;
-    for (mw.threadx.zig_sources) |source| {
-        if (std.mem.endsWith(u8, source.path, "tx_systick_retune.zig")) secure_has_retune = true;
-    }
-    try std.testing.expect(secure_has_retune);
-
-    // The NS image still links no libc and no libgcc at all, so it still needs
-    // the freestanding primitives. It no longer COMPILES them: until the
-    // freestanding-primitives port they were three ra8_core C files in this
-    // archive, and that port deleted
-    // them. cmake/threadx_ns.cmake stopped naming them in the same change and
-    // links ra8_core's archive onto the kernel as INTERFACE instead, so the
-    // image picks them up behind the kernel on its own link line.
-    for (mw.threadx_ns.project_sources) |source| {
-        try std.testing.expect(!std.mem.endsWith(u8, source, "tx_systick_retune.c"));
-        try std.testing.expect(std.mem.indexOf(u8, source, "ra8_freestanding_") == null);
-        try std.testing.expect(!std.mem.endsWith(u8, source, ".c") or
-            std.mem.indexOf(u8, source, "libs/ra8_core/src/") == null);
-    }
-    for (mw.threadx_ns.zig_sources) |source| {
-        try std.testing.expect(!std.mem.endsWith(u8, source.path, "tx_systick_retune.zig"));
-    }
-
-    // Dropping that TU is why the private include path narrows: ra8_hal was
-    // only ever there for it.
-    try std.testing.expectEqual(@as(usize, 2), mw.threadx_ns.private_include_dirs.len);
-    try std.testing.expectEqualStrings("arch/armv8m/inc", mw.threadx_ns.private_include_dirs[0]);
-    try std.testing.expectEqualStrings("libs/ra8_core/inc", mw.threadx_ns.private_include_dirs[1]);
-
-    // And the -I order is each listfile's own call order, not a convention:
-    // threadx_ns declares PUBLIC first, threadx declares PRIVATE first.
-    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
-    defer arena.deinit();
-    const ns_dirs = mw.includeDirs(arena.allocator(), mw.threadx_ns);
-    try std.testing.expectEqualStrings("port/threadx/inc", ns_dirs[0]);
-    try std.testing.expectEqualStrings("libs/if/inc", ns_dirs[1]);
-    try std.testing.expectEqualStrings("arch/armv8m/inc", ns_dirs[2]);
-    try std.testing.expectEqualStrings("libs/ra8_core/inc", ns_dirs[3]);
-    const secure_dirs = mw.includeDirs(arena.allocator(), mw.threadx);
-    try std.testing.expectEqualStrings("arch/armv8m/inc", secure_dirs[0]);
-    try std.testing.expectEqualStrings("port/threadx/inc", secure_dirs[secure_dirs.len - 1]);
 }
 
 test "the NS image's own sources are exactly the AUX_SRCS the secure image excludes" {
@@ -744,7 +653,7 @@ test "the NS image's own sources are exactly the AUX_SRCS the secure image exclu
     // The NS link has no -lgcc, so its libc comes from the archive: assert the
     // image really does name the NS middleware variant rather than the secure
     // one, which does not carry the shims.
-    try std.testing.expectEqualStrings("threadx_ns", ns_image_of.uses);
+    try std.testing.expectEqualStrings("", ns_image_of.uses);
     // No LINKER override and no XIP: this image's script is CONFIGURED from
     // libs/ra8_board_ek_ra8d2/ld/ns_image.ld.in for the SRAM-run layout, so
     // there is no path in the source tree to name. Both substituted values
@@ -927,14 +836,8 @@ test {
     _ = @import("command_surface_test.zig");
     _ = @import("zig_archive_test.zig");
     _ = @import("app_shapes_test.zig");
-    _ = @import("cpu1_threadx_test.zig");
-    _ = @import("cpu1_threadx_modules_test.zig");
-    _ = @import("cpu1_txm_lib_test.zig");
     _ = @import("cpu1_txm_hello_test.zig");
     _ = @import("netxduo_host_test.zig");
-    _ = @import("m85_threadx_modules_test.zig");
-    _ = @import("m85_txm_manager_test.zig");
-    _ = @import("m85_shared_grant_test.zig");
     _ = @import("header_patch_test.zig");
     _ = @import("middleware_zig_test.zig");
     _ = @import("ra8p1_cpu1_ld_test.zig");

@@ -15,9 +15,6 @@ endif()
 
 include(${RA8_REPO_ROOT}/cmake/zig_package.cmake)
 ra8_zig_package_dir(netxduo _ra8_netxduo_dir)
-if(NOT DEFINED RA8_THREADX_ROOT)
-  ra8_zig_package_dir(threadx RA8_THREADX_ROOT)
-endif()
 if(NOT COMMAND _ra8_zig_target_for_toolchain)
   include(${RA8_REPO_ROOT}/cmake/ra8_app/zig_libs.cmake)
 endif()
@@ -50,7 +47,7 @@ add_custom_command(
     "${CMAKE_CURRENT_SOURCE_DIR}/build.zig" --prefix "${_nx_zig_prefix}" --cache-dir
     "${_nx_zig_prefix}/.zig-cache" -Dtarget=${_nx_zig_target} -Dcpu=${_nx_zig_cpu}
     -Doptimize=${RA8_ZIG_OPTIMIZE} -Dnetxduo-root=${_ra8_netxduo_dir}
-    -Dthreadx-root=${RA8_THREADX_ROOT} -Dgcc-inc=${_nx_gcc_inc} -Dlibc-inc=${_nx_libc_inc}
+    -Dgcc-inc=${_nx_gcc_inc} -Dlibc-inc=${_nx_libc_inc}
   DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/build.zig"
     "${CMAKE_CURRENT_SOURCE_DIR}/build.zig.zon"

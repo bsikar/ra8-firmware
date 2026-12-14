@@ -227,9 +227,11 @@ pub fn FwOsRuntime(comptime cfg: cfg_mod.KernelConfig) type {
         }
 
         pub fn mutexLock(mutex_opt: ?*MutexStorage, timeout_ms: u32) u16 {
+            const k = bound_kernel orelse return k_ra8_err_not_initialized;
             const mutex_ptr = mutex_opt orelse return k_ra8_err_invalid_arg;
             const self: *InternalMutex = @ptrCast(@alignCast(mutex_ptr));
             if (self.magic != k_mutex_magic) return k_ra8_err_invalid_state;
+            if (!k.started or k.currentThread() == null) return k_ra8_ok;
             const waited = timeout_ms != 0;
             const ticks = ticksForMs(timeout_ms, cfg.tick_hz);
             self.mtx.lock(ticks) catch |err| return errForRtos(err, waited);
@@ -237,9 +239,11 @@ pub fn FwOsRuntime(comptime cfg: cfg_mod.KernelConfig) type {
         }
 
         pub fn mutexUnlock(mutex_opt: ?*MutexStorage) u16 {
+            const k = bound_kernel orelse return k_ra8_err_not_initialized;
             const mutex_ptr = mutex_opt orelse return k_ra8_err_invalid_arg;
             const self: *InternalMutex = @ptrCast(@alignCast(mutex_ptr));
             if (self.magic != k_mutex_magic) return k_ra8_err_invalid_state;
+            if (!k.started or k.currentThread() == null) return k_ra8_ok;
             self.mtx.unlock() catch |err| return errForRtos(err, false);
             return k_ra8_ok;
         }

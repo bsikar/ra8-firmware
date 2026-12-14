@@ -32,7 +32,6 @@ const std = @import("std");
 const arm_flags = @import("arm_flags.zig");
 const src_tree = @import("src_tree.zig");
 const zigcc_toolchain = @import("zigcc_toolchain.zig");
-const cpu1_threadx = @import("cpu1_threadx.zig");
 const middleware = @import("middleware.zig");
 const app_local = @import("app_local.zig");
 const pkg_path = @import("pkg_path.zig");
@@ -87,6 +86,8 @@ pub const Cpu1Image = struct {
     /// Manager to load in place. The app's own CPU1 linker script places it
     /// (RA8FW-431). Null for every image without a Module Manager.
     txm_module: ?[]const u8 = null,
+    /// True when CPU1 uses first-party `ra8_zig_rtos` + `cpu1_boot`.
+    rtos: bool = false,
     /// Whether the Zig entry imports `ra8_rpc` and `ra8_rpc_tx`, for an
     /// image that serves calls from its module (RA8FW-544).
     rpc: bool = false,
@@ -190,7 +191,7 @@ pub fn unitFlags(allocator: std.mem.Allocator, image: Cpu1Image, global_flags: [
     var out: std.ArrayList([]const u8) = .empty;
     out.appendSlice(allocator, compileFlags(allocator, global_flags)) catch @panic("OOM");
     out.appendSlice(allocator, image.extra_defines) catch @panic("OOM");
-    out.appendSlice(allocator, middleware.appDefines(allocator, cpu1_threadx.resolve(allocator, image.uses))) catch @panic("OOM");
+    _ = image.uses;
     return out.toOwnedSlice(allocator) catch @panic("OOM");
 }
 
@@ -198,13 +199,14 @@ pub fn unitFlags(allocator: std.mem.Allocator, image: Cpu1Image, global_flags: [
 pub fn unitIncludeDirs(allocator: std.mem.Allocator, app: App, image: Cpu1Image) []const []const u8 {
     var out: std.ArrayList([]const u8) = .empty;
     out.appendSlice(allocator, includeDirs(allocator, app, image)) catch @panic("OOM");
-    out.appendSlice(allocator, middleware.appIncludeDirs(allocator, cpu1_threadx.resolve(allocator, image.uses))) catch @panic("OOM");
     return out.toOwnedSlice(allocator) catch @panic("OOM");
 }
 
 /// The middleware's `-isystem` directories, after every `-I`.
 pub fn systemIncludeDirs(allocator: std.mem.Allocator, image: Cpu1Image) []const []const u8 {
-    return middleware.appSystemIncludeDirs(allocator, cpu1_threadx.resolve(allocator, image.uses));
+    _ = allocator;
+    _ = image;
+    return &.{};
 }
 
 pub fn includeDirs(allocator: std.mem.Allocator, app: App, image: Cpu1Image) []const []const u8 {
@@ -364,7 +366,6 @@ pub fn add(b: *std.Build, step: *std.Build.Step, options: Options) std.Build.Laz
     for (objects.items) |object| link.addFileArg(object);
     for (options.extra_objects) |object| link.addFileArg(object);
     for (options.middleware_archives) |archive| link.addFileArg(archive);
-    zigcc_toolchain.addLinkArgs(link, options.zigcc, middleware.appLinkOptions(b.allocator, cpu1_threadx.resolve(b.allocator, options.image.uses)));
     zigcc_toolchain.addLinkArgs(link, options.zigcc, &.{"-Wl,--start-group"});
     for (options.zig_archives) |archive| link.addFileArg(archive);
     link.addFileArg(options.core_archive orelse @panic("ra8: the CPU1 link needs ra8_core's archive built for cortex_m33"));
@@ -402,11 +403,9 @@ pub fn add(b: *std.Build, step: *std.Build.Step, options: Options) std.Build.Laz
 /// The `.zig` entry as one relocatable object for the M33.
 fn zigEntry(b: *std.Build, options: Options, name: []const u8) std.Build.LazyPath {
     const root = zigModule(b, options, join(b.allocator, options.app.dir, options.image.entry_source));
-    if (cpu1_threadx.wantsGlue(options.image.uses)) {
-        const glue = zigModule(b, options, cpu1_threadx.zig_glue);
-        const handlers = cpu1_threadx.handlersFor(options.image.uses);
-        glue.addImport(cpu1_threadx.handlers_import, zigModule(b, options, handlers));
-        root.addImport(cpu1_threadx.zig_glue_import, glue);
+    if (options.image.rtos) {
+        root.addImport("cpu1_boot", zigModule(b, options, "libs/ra8_zig_rtos/src/cpu1_boot.zig"));
+        root.addImport("ra8_zig_rtos", zigModule(b, options, "libs/ra8_zig_rtos/src/root.zig"));
     }
     if (options.image.rpc) {
         root.addImport("ra8_rpc", b.dependency("ra8_rpc", .{}).module("ra8_rpc"));

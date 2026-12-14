@@ -71,7 +71,6 @@ Mbed TLS and TF-PSA-Crypto carry no separate `NOTICE` beyond their `LICENSE`.
 
 | Component | Version | License (SPDX) | In-tree path | Upstream |
 |-----------|---------|----------------|--------------|----------|
-| Eclipse ThreadX | 6.5.0 | MIT | `build.zig.zon` package `threadx` (3726d79) | <https://github.com/eclipse-threadx/threadx> |
 | Eclipse NetX Duo | 6.5.0 | MIT | `build.zig.zon` (pinned tarball) | <https://github.com/eclipse-threadx/netxduo> |
 | Eclipse USBX | 6.5.0 | MIT | `build.zig.zon` package `usbx` (6dc0cf2) | <https://github.com/eclipse-threadx/usbx> |
 | Eclipse LevelX | 6.5.0 | MIT | `build.zig.zon` (pinned tarball) | <https://github.com/eclipse-threadx/levelx> |
@@ -125,7 +124,6 @@ permitted to differ.
 
 | Component | Upstream revision | Verified | Deviations |
 |-----------|-------------------|----------|------------|
-| ThreadX | tag `v6.5.0.202601_rel` `3726d7906b4808bfec7855fc088e073199df9120` | 4757/4758 | 1 patched (`.gitattributes`) |
 | USBX | tag `v6.5.0.202601_rel` `6dc0cf233d5b7ee6e1a7434581964975f8d8d37b` | 1035/1036 | 1 patched (`.gitattributes`) |
 | Mbed TLS | `development` `d12fbb991c0822f347bbc569badef904629ce605` | 252/256 | 1 patched, 3 generated |
 | TF-PSA-Crypto | `development` `bbf1eaf5f4a72bcc3e0cfe854e0313c93b75cd77` | 217/222 | 5 generated |
@@ -185,7 +183,7 @@ remains is enumerated above and justified per component.
 Each component's full license text ships beside its source (path column
 below); this section reproduces the copyright line and points to that text.
 
-- **ThreadX, NetX Duo, USBX, LevelX** -- MIT.
+- **NetX Duo, USBX, LevelX** -- MIT. (Eclipse ThreadX was retired in `RA8FW-1621` in favor of first-party `libs/ra8_zig_rtos`.)
   "Copyright (c) 2024 - present Microsoft Corporation." Text:
   `LICENSE.txt` in each pinned upstream tarball (`build.zig.zon`). Origin: Eclipse Foundation
   (Eclipse ThreadX).

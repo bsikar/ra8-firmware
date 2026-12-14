@@ -94,7 +94,6 @@ set(RA8_UNIT_TEST_COMMON_INCLUDE_DIRS
     ${FW_ROOT}/libs/ra8_lsm6dso/inc
     ${FW_ROOT}/libs/ra8_ov5640/inc
     ${FW_ROOT}/libs/ra8_tz_secure_boot/inc
-    ${FW_ROOT}/port/threadx/inc
     ${FW_ROOT}/port/esp-hosted/inc
     ${FW_ROOT}/port/esp-hosted/inc/idf_compat
     ${FW_ROOT}/port/esp-hosted/src

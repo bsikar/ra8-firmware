@@ -452,23 +452,6 @@ pub const specs = [_]mocks_tests.MockTestSpec{
         ,
     },
     .{
-        .name = "test_app_threadx_systick_retune",
-        .root_source = "mocks/tests/app_threadx_systick_retune_test.zig",
-        .headers =
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include <stdbool.h>
-        \\#include "fw_if_clock.h"
-        \\#include "fw_if_clock_ra8.h"
-        \\#include "ra8_cgc.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_system_regs.h"
-        \\#include "ra8_threadx.h"
-        \\
-        ,
-    },
-    .{
         .name = "test_app_threadx_usbx_cdc_demo",
         .root_source = "mocks/tests/app_threadx_usbx_cdc_demo_test.zig",
         .headers =

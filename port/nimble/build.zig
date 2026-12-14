@@ -168,8 +168,7 @@ fn installTargetPortArchive(
 
     const nimble_root = b.option([]const u8, "nimble-root", "Path to Apache NimBLE source root") orelse
         @panic("-Dnimble-root is required when -Dwith-port-archive=true");
-    const threadx_root = b.option([]const u8, "threadx-root", "Path to ThreadX source root") orelse
-        @panic("-Dthreadx-root is required when -Dwith-port-archive=true");
+    _ = b.option([]const u8, "threadx-root", "Unused legacy option");
     const ra8_root = b.option([]const u8, "ra8-root", "Path to ra8-firmware repository root") orelse
         "../..";
     const gcc_include = b.option([]const u8, "gcc-include", "GCC freestanding include dir") orelse "";
@@ -198,7 +197,11 @@ fn installTargetPortArchive(
     translator.addIncludePath(.{ .cwd_relative = b.pathJoin(&.{ ra8_root, "libs/ra8_core/inc" }) });
     translator.addIncludePath(.{ .cwd_relative = b.pathJoin(&.{ ra8_root, "libs/ra8_hal/inc" }) });
     translator.addIncludePath(.{ .cwd_relative = b.pathJoin(&.{ ra8_root, "libs/if/inc" }) });
-    translator.addIncludePath(.{ .cwd_relative = b.pathJoin(&.{ ra8_root, "port/threadx/inc" }) });
+    const rtos_wf = b.addWriteFiles();
+    for ([_][]const u8{ "tx_api.h", "tx_port.h", "tx_thread.h", "tx_timer.h", "tx_trace.h", "tx_user.h" }) |h| {
+        _ = rtos_wf.addCopyFile(.{ .cwd_relative = b.pathJoin(&.{ ra8_root, "libs/ra8_zig_rtos/inc", b.fmt("{s}.in", .{h}) }) }, h);
+    }
+    translator.addIncludePath(rtos_wf.getDirectory());
     translator.addSystemIncludePath(b.path("inc"));
     const nimble_inc_subdirs = [_][]const u8{
         "nimble/include",
@@ -214,13 +217,6 @@ fn installTargetPortArchive(
     };
     for (nimble_inc_subdirs) |sub| {
         translator.addSystemIncludePath(.{ .cwd_relative = b.pathJoin(&.{ nimble_root, sub }) });
-    }
-    const tx_inc_subdirs = [_][]const u8{
-        "common/inc",
-        "ports/cortex_m85/gnu/inc",
-    };
-    for (tx_inc_subdirs) |sub| {
-        translator.addSystemIncludePath(.{ .cwd_relative = b.pathJoin(&.{ threadx_root, sub }) });
     }
     if (gcc_include.len != 0) translator.addSystemIncludePath(.{ .cwd_relative = gcc_include });
     if (libc_include.len != 0) translator.addSystemIncludePath(.{ .cwd_relative = libc_include });

@@ -36,5 +36,5 @@ ra8_add_app(
   DESCRIPTION
     "USB self-loop: HS host DFU-downloads firmware to an FS DFU device, uploads + verifies"
   LIBS ra8_board_ek_ra8d2
-  USES threadx usbx
+  USES rtos_tx_compat usbx
 )

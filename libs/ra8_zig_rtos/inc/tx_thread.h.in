@@ -1,0 +1,22 @@
+/**
+ * @file tx_thread.h
+ * @brief Internal ThreadX kernel hooks for NetXDuo suspension compatibility.
+ *
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Brighton Sikarskie
+ */
+#ifndef TX_THREAD_H
+#define TX_THREAD_H
+
+#include "tx_api.h"
+
+extern TX_THREAD *_tx_thread_current_ptr;
+extern volatile UINT _tx_thread_preempt_disable;
+extern TX_THREAD _tx_timer_thread;
+
+VOID _tx_thread_system_suspend(TX_THREAD *thread_ptr);
+VOID _tx_thread_system_resume(TX_THREAD *thread_ptr);
+VOID _tx_thread_system_preempt_check(VOID);
+VOID _tx_thread_timeout(ULONG timeout_input);
+
+#endif /* TX_THREAD_H */

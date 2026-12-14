@@ -34,6 +34,6 @@ ra8_add_app(
   THREADX_HEAP SDRAM
   STACK_BYTES 2200
   DESCRIPTION "ThreadX + LevelX OSPI wear-levelling demo for RA8D2"
-  USES threadx levelx
+  USES rtos_tx_compat levelx
   NO_NSC
 )

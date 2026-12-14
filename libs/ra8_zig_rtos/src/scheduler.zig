@@ -74,6 +74,7 @@ pub fn Kernel(comptime cfg: KernelConfig) type {
 
         tcbs: [cfg.max_threads]TcbType = @splat(.{}),
         mutexes: [cfg.max_mutexes]MutexSlot = @splat(.{}),
+        idle_stack: [384]u8 align(8) = undefined,
 
         timer_wheel: TimerWheelType = TimerWheelType.init(),
 
@@ -94,20 +95,52 @@ pub fn Kernel(comptime cfg: KernelConfig) type {
         /// pend `PendSV` instead of calling `commitSwitch()` inline.
         pend_switch_hook: ?PendSwitchHook = null,
 
-        /// Initialize a fresh kernel with a built-in idle thread at `prio_idle`.
-        pub fn init() Self {
-            var self = Self{};
-            for (&self.tcbs, 0..) |*tcb, i| {
-                tcb.id = @intCast(i);
+        /// Initialize a `Kernel` in place without materializing a large `.rodata` template.
+        pub fn initInPlace(self: *Self) void {
+            const bytes = std.mem.asBytes(self);
+            @memset(bytes, 0);
+            self.current_tid = invalid_tid;
+            self.idle_tid = 0;
+            for (&self.ready_head, &self.ready_tail) |*h, *t| {
+                h.* = invalid_tid;
+                t.* = invalid_tid;
             }
-            // Reserve slot 0 as the built-in idle thread at lowest priority (31).
+            for (&self.sleep_buckets) |*b| b.* = invalid_tid;
+            for (&self.tcbs, 0..) |*tcb, i| {
+                tcb.* = .{ .id = @intCast(i) };
+            }
+            for (&self.mutexes) |*m| m.* = .{};
+            self.timer_wheel = TimerWheelType.init();
+            self.initIdleTcb();
+            self.enqueueReadyTail(0);
+        }
+
+        fn idleThreadEntry(_: usize) void {
+            while (true) {
+                if (comptime cfg_mod.is_armv8m_target) {
+                    asm volatile ("wfi");
+                }
+            }
+        }
+
+        fn initIdleTcb(self: *Self) void {
             const idle = &self.tcbs[0];
             idle.state = .ready;
             idle.base_priority = cfg_mod.prio_idle;
             idle.effective_priority = cfg_mod.prio_idle;
+            idle.entry = &idleThreadEntry;
+            idle.stack_base = @intFromPtr(&self.idle_stack);
+            idle.stack_size = self.idle_stack.len;
+            if (tcb_mod.initStackFrame(&self.idle_stack, @intFromPtr(&idleThreadEntry), 0, @intFromPtr(&idleThreadEntry), false)) |st| {
+                idle.arch = .{ .sp = st.sp, .stack_limit = st.stack_limit };
+            } else |_| {}
             idle.setName("idle");
-            self.idle_tid = 0;
-            self.enqueueReadyTail(0);
+        }
+
+        /// Initialize a fresh kernel with a built-in idle thread at `prio_idle`.
+        pub fn init() Self {
+            var self: Self = undefined;
+            self.initInPlace();
             return self;
         }
 
@@ -142,12 +175,13 @@ pub fn Kernel(comptime cfg: KernelConfig) type {
             if (desc.stack) |stack| {
                 const entry_addr: usize = if (desc.entry) |fn_ptr| @intFromPtr(fn_ptr) else desc.entry_addr;
                 const exit_addr: usize = @intFromPtr(&defaultExitTrampoline);
-                const initialized = try tcb_mod.initStackFrame(
+                const initialized = try tcb_mod.initStackFrameWithPic(
                     stack,
                     entry_addr,
                     desc.arg,
                     exit_addr,
                     desc.use_fp,
+                    desc.pic_base,
                 );
                 arch_ctx.sp = initialized.sp;
                 arch_ctx.stack_limit = initialized.stack_limit;
@@ -192,6 +226,16 @@ pub fn Kernel(comptime cfg: KernelConfig) type {
         /// Start scheduling and dispatch the highest-priority ready thread.
         pub fn start(self: *Self) RtosError!ThreadId {
             if (self.started) return RtosError.AlreadyStarted;
+            const idle = &self.tcbs[0];
+            if (idle.stack_base != @intFromPtr(&self.idle_stack) or idle.arch.sp == 0) {
+                // Rebind idle stack in case Kernel.init() returned Self by value.
+                idle.stack_base = @intFromPtr(&self.idle_stack);
+                idle.stack_size = self.idle_stack.len;
+                if (tcb_mod.initStackFrame(&self.idle_stack, @intFromPtr(&idleThreadEntry), 0, @intFromPtr(&idleThreadEntry), false)) |st| {
+                    idle.arch.sp = st.sp;
+                    idle.arch.stack_limit = st.stack_limit;
+                } else |_| {}
+            }
             self.started = true;
             _ = self.commitSwitch();
             return self.current_tid;

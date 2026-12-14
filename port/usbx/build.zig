@@ -19,7 +19,6 @@ const ArmUnit = struct {
 
 const CrossOpts = struct {
     usbx_root: []const u8,
-    threadx_root: []const u8,
     gcc_inc: ?[]const u8,
     libc_inc: ?[]const u8,
     ux_max_slave_lun: u32,
@@ -60,7 +59,11 @@ fn addCrossObject(
     if (opts.trustzone_enable) translator.defineCMacro("RA8_TRUSTZONE_ENABLE", "1");
 
     translator.addIncludePath(b.path("inc"));
-    translator.addIncludePath(b.path("../threadx/inc"));
+    const rtos_wf = b.addWriteFiles();
+    for ([_][]const u8{ "tx_api.h", "tx_port.h", "tx_thread.h", "tx_timer.h", "tx_trace.h", "tx_user.h" }) |h| {
+        _ = rtos_wf.addCopyFile(b.path(b.fmt("../../libs/ra8_zig_rtos/inc/{s}.in", .{h})), h);
+    }
+    translator.addIncludePath(rtos_wf.getDirectory());
     translator.addIncludePath(b.path("../../libs/ra8_core/inc"));
     translator.addIncludePath(b.path("../../libs/ra8_hal/inc"));
     translator.addIncludePath(b.path("../../libs/ra8_usb_pal/inc"));
@@ -68,8 +71,6 @@ fn addCrossObject(
     translator.addSystemIncludePath(.{ .cwd_relative = b.pathJoin(&.{ opts.usbx_root, "common/core/inc" }) });
     translator.addSystemIncludePath(.{ .cwd_relative = b.pathJoin(&.{ opts.usbx_root, "common/usbx_device_classes/inc" }) });
     translator.addSystemIncludePath(.{ .cwd_relative = b.pathJoin(&.{ opts.usbx_root, "ports/cortex_m33/gnu/inc" }) });
-    translator.addSystemIncludePath(.{ .cwd_relative = b.pathJoin(&.{ opts.threadx_root, "common/inc" }) });
-    translator.addSystemIncludePath(.{ .cwd_relative = b.pathJoin(&.{ opts.threadx_root, "ports/cortex_m85/gnu/inc" }) });
     if (opts.gcc_inc) |dir| translator.addSystemIncludePath(.{ .cwd_relative = dir });
     if (opts.libc_inc) |dir| translator.addSystemIncludePath(.{ .cwd_relative = dir });
 
@@ -141,7 +142,7 @@ pub fn build(b: *std.Build) void {
     });
     const optimize = b.standardOptimizeOption(.{});
     const usbx_root = b.option([]const u8, "usbx-root", "Path to vendored USBX package");
-    const threadx_root = b.option([]const u8, "threadx-root", "Path to vendored ThreadX package");
+    _ = b.option([]const u8, "threadx-root", "Unused legacy option");
     const gcc_inc = b.option([]const u8, "gcc-inc", "GCC compiler fixed include directory");
     const libc_inc = b.option([]const u8, "libc-inc", "Cross sysroot libc include directory");
     const ux_max_slave_lun = b.option(u32, "ux-max-slave-lun", "UX_MAX_SLAVE_LUN value") orelse 2;
@@ -152,10 +153,9 @@ pub fn build(b: *std.Build) void {
     const trustzone_enable = b.option(bool, "trustzone-enable", "Define RA8_TRUSTZONE_ENABLE") orelse false;
     const dcd_only = b.option(bool, "dcd-only", "Build only the ux_dcd_ra8_usb object") orelse false;
 
-    if (usbx_root != null and threadx_root != null) {
+    if (usbx_root != null and target.result.os.tag == .freestanding) {
         const opts = CrossOpts{
             .usbx_root = usbx_root.?,
-            .threadx_root = threadx_root.?,
             .gcc_inc = gcc_inc,
             .libc_inc = libc_inc,
             .ux_max_slave_lun = ux_max_slave_lun,

@@ -4,7 +4,7 @@
     .stack_bytes = 8192,
     .description = "Join the bench Wi-Fi over the ESP32-C6 and get an IP by DHCP",
     .uses = .{
-        "threadx",
+        "rtos_tx_compat",
         "netxduo",
         "esp_hosted",
     },

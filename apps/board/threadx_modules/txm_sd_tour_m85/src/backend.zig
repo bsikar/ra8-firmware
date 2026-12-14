@@ -32,9 +32,6 @@ const Word = abi.Word;
 /// -- with the build's own defines and `tx_user.h`. Both sit before the
 /// port extension, so no build define moves them. The ranges pair with the
 /// manager-side constants sd_hello reads off a run (RA8FW-825).
-const data_start_offset = 0x2C;
-const data_end_offset = 0x30;
-
 /// The screen fixture: a 64x64 ARGB8888 region, the module's own.
 const screen_width = 64;
 const screen_height = 64;
@@ -48,7 +45,8 @@ var loaded = false;
 var app_id_buf: [32]u8 = @splat(0);
 var app_id_len: usize = 0;
 var capabilities: u32 = 0;
-var instance: ?*anyopaque = null;
+var span_start: u32 = 0;
+var span_end: u32 = 0;
 
 /// The exit request recorded, and the code it carried.
 var exited = false;
@@ -61,8 +59,16 @@ var ctx_token: u8 = 0;
 
 extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) c_int;
 extern fn ra8_board_uart_console_flush() c_int;
-extern fn _tx_thread_sleep(ticks: u32) callconv(.c) u32;
-extern fn _tx_time_get() callconv(.c) u32;
+fn noopSleep(_: u32) void {}
+fn zeroTicks() u32 {
+    return 0;
+}
+var sleep_fn: *const fn (u32) void = &noopSleep;
+var ticks_fn: *const fn () u32 = &zeroTicks;
+pub fn setOsOps(s: *const fn (u32) void, tf: *const fn () u32) void {
+    sleep_fn = s;
+    ticks_fn = tf;
+}
 
 extern fn ra8_fs_open(handle: ?*anyopaque, path: [*:0]const u8, mode: c_uint, out_file: *?*anyopaque) u16;
 extern fn ra8_fs_read(file: ?*anyopaque, buf: [*]u8, max_len: u32, got_len: *u32) u16;
@@ -91,8 +97,9 @@ pub fn setManifest(id: []const u8, caps: u32) void {
 
 /// Names the module the manager just loaded, so the dispatch knows whose
 /// data range to hand the kernel.
-pub fn registered(at: *anyopaque) void {
-    instance = at;
+pub fn registered(start: u32, end: u32) void {
+    span_start = start;
+    span_end = end;
     loaded = true;
     exited = false;
     exit_code = 0;
@@ -100,12 +107,13 @@ pub fn registered(at: *anyopaque) void {
 
 pub fn deregistered() void {
     loaded = false;
-    instance = null;
+    span_start = 0;
+    span_end = 0;
 }
 
 /// Sets the tick `ticks` counts from; the manager half calls it at start.
 pub fn markStart() void {
-    start_tick = _tx_time_get();
+    start_tick = ticks_fn();
 }
 
 /// Waits for the module's exit request and reports its code. Null when the
@@ -114,7 +122,7 @@ pub fn waitExit(tick_limit: u32) ?u32 {
     var waited: u32 = 0;
     while (waited < tick_limit) : (waited += 1) {
         if (@atomicLoad(bool, &exited, .seq_cst)) return exit_code;
-        _ = _tx_thread_sleep(1);
+        sleep_fn(1);
     }
     return null;
 }
@@ -131,13 +139,13 @@ fn backendExit(ctx: *anyopaque, caller: *const kernel.Caller, code: u32) void {
 fn backendTicks(ctx: *anyopaque, caller: *const kernel.Caller) u32 {
     _ = ctx;
     _ = caller;
-    return _tx_time_get() -% start_tick;
+    return ticks_fn() -% start_tick;
 }
 
 fn backendSleep(ctx: *anyopaque, caller: *const kernel.Caller, ms: u32) void {
     _ = ctx;
     _ = caller;
-    _ = _tx_thread_sleep(ms);
+    sleep_fn(if (ms == 0) 1 else ms);
 }
 
 fn backendScreen(ctx: *anyopaque, caller: *const kernel.Caller) abi.ScreenInfo {
@@ -293,36 +301,27 @@ const backend_impl = kernel.Backend{
 /// The module's data range, straight off the manager's module instance:
 /// `[txm_module_instance_data_start, txm_module_instance_data_end + 1)`,
 /// which is what the module's data covers (memory.zig pairs the two).
-fn ownedRanges(at: *anyopaque) memory.Owned {
+fn ownedRanges() memory.Owned {
     return .{ .data = .{
-        .start = readWord(at, data_start_offset),
-        .end = readWord(at, data_end_offset) + 1,
+        .start = span_start,
+        .end = span_end,
     } };
 }
 
-fn readWord(base: *anyopaque, offset: usize) u32 {
-    const bytes: [*]u8 = @ptrCast(base);
-    const word: *align(1) u32 = @ptrCast(bytes + offset);
-    return word.*;
-}
-
-/// Serves one request for the one loaded module. With no module loaded
-/// there is no caller, and no request is one this image serves.
 fn serve(request: u32, p1: Word, p2: Word, p3: Word) u32 {
-    if (!loaded) return @backingInt(Status.unknown_request);
-    const at = instance orelse return @backingInt(Status.unknown_request);
+    if (!loaded or span_end <= span_start) return @backingInt(Status.unknown_request);
     const caller = kernel.Caller{
         .app_id = app_id_buf[0..app_id_len],
         .capabilities = capabilities,
-        .owned = ownedRanges(at),
+        .owned = ownedRanges(),
     };
     return kernel.dispatch(backend_impl, &caller, request, p1, p2, p3);
 }
 
-export fn _txm_module_manager_application_request(request: u32, p1: u32, p2: u32, p3: u32) callconv(.c) u32 {
+pub fn onAppRequest(_: u8, request: u32, p1: u32, p2: u32, p3: u32) i32 {
     const served = serve(request, p1, p2, p3);
     var line: [64]u8 = undefined;
-    const text = std.fmt.bufPrint(&line, "txm_sd_tour_m85: request {d} -> {d}\r\n", .{ request, served }) catch return served;
+    const text = std.fmt.bufPrint(&line, "txm_sd_tour_m85: request {d} -> {d}\r\n", .{ request, served }) catch return @bitCast(served);
     say(text);
-    return served;
+    return @bitCast(served);
 }

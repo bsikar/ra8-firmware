@@ -30,7 +30,7 @@ ra8_add_app(
   NAME dfu_selftest_fs_host
   STACK_BYTES 4000
   DESCRIPTION "USB self-loop B: FS host DFU-programs the inactive MRAM slot, verifies"
-  USES threadx usbx
+  USES rtos_tx_compat usbx
   LIBS ra8_dfu_device ra8_dfu
        ra8_board_ek_ra8d2
        THREADX_HEAP

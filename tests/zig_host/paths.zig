@@ -242,7 +242,6 @@ pub const common_include_dirs = [_][]const u8{
     "../libs/ra8_lsm6dso/inc",
     "../libs/ra8_ov5640/inc",
     "../libs/ra8_tz_secure_boot/inc",
-    "../port/threadx/inc",
     "../port/esp-hosted/inc",
     "../port/esp-hosted/inc/idf_compat",
     "../port/esp-hosted/src",

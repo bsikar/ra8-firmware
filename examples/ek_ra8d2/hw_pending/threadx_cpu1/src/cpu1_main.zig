@@ -1,57 +1,57 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! threadx_cpu1, CPU1 half (RA8FW-404). The `threadx_cpu1` glue owns the
-//! vector table and reset path and enters the kernel; this file is what the
-//! kernel calls back: `tx_application_define` retunes SysTick for CPU1's clock
-//! and creates one thread that stamps the shared block and copies the kernel
-//! tick count into it once per tick.
+//! threadx_cpu1, CPU1 half (`RA8FW-404` / `RA8FW-1621`).
 
-const glue = @import("threadx_cpu1");
+const cpu1_boot = @import("cpu1_boot");
+const rtos = @import("ra8_zig_rtos");
 const shared = @import("shared.zig");
 
-/// CPU1's clock (the RA8D2's M33 maximum). A slower real clock only makes the
-/// ticks slower, never wrong in count.
 pub const cpu1_hz: u32 = 250_000_000;
-/// sizeof(TX_THREAD) is 176 on this port (measured with the M33 flags); this
-/// leaves headroom without a C import.
-pub const thread_bytes = 256;
 pub const stack_bytes = 1024;
-pub const priority: u32 = 1;
+pub const priority: rtos.Priority = 1;
 
-const no_time_slice: u32 = 0;
-const auto_start: u32 = 1;
+const rtos_cfg = rtos.KernelConfig{
+    .max_threads = 4,
+    .max_timers = 4,
+    .timer_wheel_slots = 8,
+    .max_mutexes = 2,
+    .max_mpu_regions = 4,
+    .max_grants_per_module = 0,
+    .max_modules = 1,
+    .tick_hz = cpu1_boot.ticks_per_second,
+};
 
-var thread: [thread_bytes]u8 align(8) = undefined;
+const Kernel = rtos.Kernel(rtos_cfg);
+const Port = rtos.Armv8mPort(rtos_cfg);
+
+comptime {
+    _ = cpu1_boot;
+    Port.exportHandlers();
+}
+
+var kernel: Kernel = undefined;
 var stack: [stack_bytes]u8 align(8) = undefined;
 
-extern fn _tx_thread_create(
-    thread_ptr: *anyopaque,
-    name: [*:0]const u8,
-    entry: *const fn (u32) callconv(.c) void,
-    input: u32,
-    stack_start: *anyopaque,
-    stack_size: u32,
-    prio: u32,
-    preempt_threshold: u32,
-    time_slice: u32,
-    start: u32,
-) callconv(.c) u32;
-extern fn _tx_thread_sleep(ticks: u32) callconv(.c) u32;
-extern fn _tx_time_get() callconv(.c) u32;
-
-fn ticker(input: u32) callconv(.c) void {
-    _ = input;
+fn ticker(_: usize) void {
     const block = shared.block();
     block.signature = shared.signature;
     while (true) {
-        block.ticks = _tx_time_get();
-        _ = _tx_thread_sleep(1);
+        block.ticks = @truncate(kernel.ticks);
+        kernel.sleep(1) catch {};
     }
 }
 
-export fn tx_application_define(first_unused: ?*anyopaque) callconv(.c) void {
-    _ = first_unused;
-    glue.startTicks(cpu1_hz);
-    _ = _tx_thread_create(&thread, "ticker", &ticker, 0, &stack, stack_bytes, priority, priority, no_time_slice, auto_start);
+export fn ra8_cpu1_main() callconv(.c) void {
+    kernel = Kernel.init();
+    Port.bind(&kernel);
+    Port.initLowLevel(cpu1_hz, rtos_cfg.tick_hz) catch while (true) asm volatile ("wfi");
+    _ = kernel.createThread(.{
+        .name = "ticker",
+        .entry = &ticker,
+        .priority = priority,
+        .stack = &stack,
+    }) catch while (true) asm volatile ("wfi");
+    _ = kernel.start() catch while (true) asm volatile ("wfi");
+    Port.startFirstThread();
 }

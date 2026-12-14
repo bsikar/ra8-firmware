@@ -32,7 +32,7 @@ ra8_add_app(
   STACK_BYTES 32768
   DESCRIPTION
     "Immutable USB-DFU MRAM bootloader: A/B slot boot + jump, or DFU the inactive slot over USB-FS"
-  USES threadx usbx
+  USES rtos_tx_compat usbx
   LIBS ra8_dfu_device
        ra8_dfu
        ra8_psa_crypto

@@ -24,6 +24,7 @@ pub const fw_os_rtos = @import("fw_os_rtos.zig");
 pub const KernelConfig = config.KernelConfig;
 pub const RtosError = config.RtosError;
 pub const ThreadId = config.ThreadId;
+pub const ModuleId = config.ModuleId;
 pub const Priority = config.Priority;
 pub const Kernel = scheduler.Kernel;
 pub const TimerWheel = timer.TimerWheel;

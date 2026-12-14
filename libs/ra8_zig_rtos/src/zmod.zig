@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! `ZMOD` relocatable module runtime helpers, `SVC` syscall stubs, `ZMOD`
-//! packer, and `Armv8mPort` <-> `ModuleManager` wiring (`RA8FW-1621`).
+//! packer, `IpcQueuePool`, and `Armv8mPort` <-> `ModuleManager` wiring (`RA8FW-1621`).
 
 const std = @import("std");
 const cfg_mod = @import("config.zig");
@@ -22,6 +22,103 @@ pub const AppRequestFrame = extern struct {
     arg1: u32 = 0,
     arg2: u32 = 0,
 };
+
+/// Queue occupancy snapshot returned via `SyscallKind.queue_info`.
+pub const QueueInfo = extern struct {
+    enqueued: u32 = 0,
+    available: u32 = 0,
+};
+
+pub const QueueStatus = struct {
+    pub const ok: i32 = 0;
+    pub const empty: i32 = 0x0A;
+    pub const full: i32 = 0x0B;
+    pub const err: i32 = -1;
+};
+
+/// Kernel-managed bounded IPC message queue pool shared between privileged
+/// kernel services and unprivileged `ZMOD` modules over `SVC #2`.
+pub fn IpcQueuePool(comptime max_queues: usize, comptime max_msg_bytes: usize, comptime depth: usize) type {
+    const Slot = struct {
+        active: bool = false,
+        msg_bytes: u32 = 0,
+        head: usize = 0,
+        tail: usize = 0,
+        count: usize = 0,
+        buf: [depth][max_msg_bytes]u8 = @splat(@splat(0)),
+    };
+
+    return struct {
+        const Self = @This();
+
+        slots: [max_queues]Slot = @splat(.{}),
+
+        pub fn init() Self {
+            return .{};
+        }
+
+        pub fn reset(self: *Self) void {
+            const irq = cfg_mod.enterCritical();
+            defer cfg_mod.exitCritical(irq);
+            self.slots = @splat(.{});
+        }
+
+        pub fn create(self: *Self, msg_bytes: u32) i32 {
+            if (msg_bytes == 0 or msg_bytes > max_msg_bytes) return QueueStatus.err;
+            const irq = cfg_mod.enterCritical();
+            defer cfg_mod.exitCritical(irq);
+            for (&self.slots, 0..) |*s, idx| {
+                if (!s.active) {
+                    s.* = .{
+                        .active = true,
+                        .msg_bytes = msg_bytes,
+                    };
+                    return @intCast(idx);
+                }
+            }
+            return QueueStatus.err;
+        }
+
+        pub fn send(self: *Self, qid: u32, src: [*]const u8, len: u32) i32 {
+            if (qid >= max_queues) return QueueStatus.err;
+            const irq = cfg_mod.enterCritical();
+            defer cfg_mod.exitCritical(irq);
+            const s = &self.slots[qid];
+            if (!s.active or len < s.msg_bytes or len > max_msg_bytes) return QueueStatus.err;
+            if (s.count >= depth) return QueueStatus.full;
+            @memcpy(s.buf[s.tail][0..s.msg_bytes], src[0..s.msg_bytes]);
+            s.tail = (s.tail + 1) % depth;
+            s.count += 1;
+            return QueueStatus.ok;
+        }
+
+        pub fn receive(self: *Self, qid: u32, dst: [*]u8, len: u32) i32 {
+            if (qid >= max_queues) return QueueStatus.err;
+            const irq = cfg_mod.enterCritical();
+            defer cfg_mod.exitCritical(irq);
+            const s = &self.slots[qid];
+            if (!s.active or len < s.msg_bytes or len > max_msg_bytes) return QueueStatus.err;
+            if (s.count == 0) return QueueStatus.empty;
+            @memcpy(dst[0..s.msg_bytes], s.buf[s.head][0..s.msg_bytes]);
+            s.head = (s.head + 1) % depth;
+            s.count -= 1;
+            return QueueStatus.ok;
+        }
+
+        pub fn infoGet(self: *const Self, qid: u32, out: *QueueInfo) i32 {
+            if (qid >= max_queues) return QueueStatus.err;
+            const irq = cfg_mod.enterCritical();
+            defer cfg_mod.exitCritical(irq);
+            const s = &self.slots[qid];
+            if (!s.active) return QueueStatus.err;
+            out.* = .{
+                .enqueued = @intCast(s.count),
+                .available = @intCast(depth - s.count),
+            };
+            return QueueStatus.ok;
+        }
+    };
+}
 
 /// Pack a `ZMOD` relocatable image into `out_buf` and return the populated slice.
 pub fn packImage(
@@ -79,6 +176,43 @@ pub fn packImage(
     return out_buf[0..total_len];
 }
 
+pub const QueueDispatchVtable = struct {
+    ctx: *anyopaque,
+    create: *const fn (ctx: *anyopaque, msg_bytes: u32) i32,
+    send: *const fn (ctx: *anyopaque, qid: u32, src: [*]const u8, len: u32) i32,
+    receive: *const fn (ctx: *anyopaque, qid: u32, dst: [*]u8, len: u32) i32,
+    info_get: *const fn (ctx: *anyopaque, qid: u32, out: *QueueInfo) i32,
+};
+
+pub fn queueVtable(pool: anytype) QueueDispatchVtable {
+    const P = @TypeOf(pool.*);
+    const Adapt = struct {
+        fn createFn(ctx: *anyopaque, msg_bytes: u32) i32 {
+            const p: *P = @ptrCast(@alignCast(ctx));
+            return p.create(msg_bytes);
+        }
+        fn sendFn(ctx: *anyopaque, qid: u32, src: [*]const u8, len: u32) i32 {
+            const p: *P = @ptrCast(@alignCast(ctx));
+            return p.send(qid, src, len);
+        }
+        fn receiveFn(ctx: *anyopaque, qid: u32, dst: [*]u8, len: u32) i32 {
+            const p: *P = @ptrCast(@alignCast(ctx));
+            return p.receive(qid, dst, len);
+        }
+        fn infoFn(ctx: *anyopaque, qid: u32, out: *QueueInfo) i32 {
+            const p: *P = @ptrCast(@alignCast(ctx));
+            return p.infoGet(qid, out);
+        }
+    };
+    return .{
+        .ctx = pool,
+        .create = &Adapt.createFn,
+        .send = &Adapt.sendFn,
+        .receive = &Adapt.receiveFn,
+        .info_get = &Adapt.infoFn,
+    };
+}
+
 /// Bind a `ModuleManager(cfg)` to `Armv8mPort(cfg)` so `SVC_Handler` and
 /// `MemManage_Handler` / `BusFault_Handler` dispatch directly into the module
 /// manager with zero boilerplate in firmware images.
@@ -88,12 +222,17 @@ pub fn ModulePortBinding(comptime cfg: cfg_mod.KernelConfig) type {
 
     return struct {
         pub var active_mgr: ?*Mgr = null;
+        pub var active_queues: ?QueueDispatchVtable = null;
 
         pub fn bind(mgr: *Mgr) void {
             active_mgr = mgr;
             Port.bind(mgr.kernel);
             Port.svc_callback = &onSvc;
             Port.fault_handler = &onFault;
+        }
+
+        pub fn bindQueues(pool: anytype) void {
+            active_queues = queueVtable(pool);
         }
 
         fn onSvc(svc_num: u8, frame: *tcb_mod.HardwareFrame) void {
@@ -137,7 +276,46 @@ pub fn ModulePortBinding(comptime cfg: cfg_mod.KernelConfig) type {
                         return;
                     }
                     const res = mgr.dispatchSyscall(tid, kind, frame.r1, frame.r2, frame.r3);
-                    frame.r0 = if (kind == .ticks and res.status == 0) res.value else @bitCast(res.status);
+                    if (res.status < 0) {
+                        frame.r0 = @bitCast(res.status);
+                        return;
+                    }
+                    switch (kind) {
+                        .queue_create => {
+                            const qt = active_queues orelse {
+                                frame.r0 = @bitCast(@as(i32, -6));
+                                return;
+                            };
+                            frame.r0 = @bitCast(qt.create(qt.ctx, frame.r1));
+                        },
+                        .queue_send => {
+                            const qt = active_queues orelse {
+                                frame.r0 = @bitCast(@as(i32, -6));
+                                return;
+                            };
+                            const src: [*]const u8 = @ptrFromInt(frame.r2);
+                            frame.r0 = @bitCast(qt.send(qt.ctx, frame.r1, src, frame.r3));
+                        },
+                        .queue_recv => {
+                            const qt = active_queues orelse {
+                                frame.r0 = @bitCast(@as(i32, -6));
+                                return;
+                            };
+                            const dst: [*]u8 = @ptrFromInt(frame.r2);
+                            frame.r0 = @bitCast(qt.receive(qt.ctx, frame.r1, dst, frame.r3));
+                        },
+                        .queue_info => {
+                            const qt = active_queues orelse {
+                                frame.r0 = @bitCast(@as(i32, -6));
+                                return;
+                            };
+                            const out: *QueueInfo = @ptrFromInt(frame.r2);
+                            frame.r0 = @bitCast(qt.info_get(qt.ctx, frame.r1, out));
+                        },
+                        else => {
+                            frame.r0 = if (kind == .ticks and res.status == 0) res.value else @bitCast(res.status);
+                        },
+                    }
                 },
                 else => {},
             }
@@ -174,11 +352,11 @@ pub const client = struct {
         if (comptime cfg_mod.is_armv8m_target) {
             return asm volatile ("svc #2"
                 : [ret] "={r0}" (-> i32),
-                : [k] "{r0}" (@as(u32, @intFromEnum(kind))),
+                : [k] "{r0}" (@as(u32, @backingInt(kind))),
                   [a0] "{r1}" (arg0),
                   [a1] "{r2}" (arg1),
                   [a2] "{r3}" (arg2),
-                : .{ .memory = true, .r12 = true, .lr = true, .cpsr = true });
+                : .{ .memory = true, .r12 = true, .lr = true });
         }
         return 0;
     }
@@ -210,5 +388,21 @@ pub const client = struct {
             .arg2 = arg2,
         };
         return syscall(.app_request, @intFromPtr(&frame), @sizeOf(AppRequestFrame), 0);
+    }
+
+    pub fn queueCreate(msg_bytes: u32) i32 {
+        return syscall(.queue_create, msg_bytes, 0, 0);
+    }
+
+    pub fn queueSend(qid: u32, data: []const u8) i32 {
+        return syscall(.queue_send, qid, @intFromPtr(data.ptr), @intCast(data.len));
+    }
+
+    pub fn queueReceive(qid: u32, buf: []u8) i32 {
+        return syscall(.queue_recv, qid, @intFromPtr(buf.ptr), @intCast(buf.len));
+    }
+
+    pub fn queueInfo(qid: u32, info: *QueueInfo) i32 {
+        return syscall(.queue_info, qid, @intFromPtr(info), 0);
     }
 };

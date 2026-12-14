@@ -1,6 +1,4 @@
 .{
     .name = "threadx_systick_retune",
     .description = "Eclipse ThreadX SysTick retune-to-live-CPUCLK0 demo",
-    .uses = .{"threadx"},
-    .threadx_heap = "SDRAM",
 }

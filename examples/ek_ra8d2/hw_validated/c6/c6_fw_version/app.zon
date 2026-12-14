@@ -2,7 +2,7 @@
     .name = "c6_fw_version",
     .stack_bytes = 8192,
     .description = "Complete an esp-hosted RPC round-trip against the ESP32-C6 and check the answer",
-    .uses = .{ "threadx", "esp_hosted" },
+    .uses = .{ "rtos_tx_compat", "esp_hosted" },
     .libs = .{"ra8_board_ek_ra8d2"},
     .threadx_heap = "SDRAM",
 }

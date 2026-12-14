@@ -164,7 +164,6 @@ target_include_directories(
 
 # tx_api.h is referenced from ux_port.h, so USBX's TUs need ThreadX
 # include dirs; inherit them transitively from the threadx target.
-target_link_libraries(usbx_objs PRIVATE threadx)
 
 # No warning suppression here, deliberately. This object library DOES carry the
 # full project profile (-Wall -Wextra -Werror plus -Wredundant-decls,
@@ -184,7 +183,6 @@ target_sources(usbx INTERFACE $<TARGET_OBJECTS:usbx_objs>)
 target_include_directories(
   usbx SYSTEM INTERFACE ${_RA8_USBX_COMMON_INC} ${_RA8_USBX_DEV_CLS_INC} ${_RA8_USBX_PORT_INC}
 )
-target_link_libraries(usbx INTERFACE threadx)
 
 # Maximum logical units the device Mass-Storage class supports. The
 # cortex_m33 port (ux_port.h) defaults this to 1; raise it so a single

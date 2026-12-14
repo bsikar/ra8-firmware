@@ -17,9 +17,6 @@ const Word = abi.Word;
 
 /// offsetof(TXM_MODULE_INSTANCE, txm_module_instance_data_start) / `_data_end`
 /// on the cortex_m33 module port headers used by the M85 manager.
-const data_start_offset = 0x2C;
-const data_end_offset = 0x30;
-
 const screen_width: u16 = 64;
 const screen_height: u16 = 64;
 var shadow: [@as(usize, screen_width) * screen_height * 4]u8 = undefined;
@@ -28,7 +25,8 @@ var loaded = false;
 var app_id_buf: [32]u8 = @splat(0);
 var app_id_len: usize = 0;
 var capabilities: u32 = 0;
-var instance: ?*anyopaque = null;
+var span_start: u32 = 0;
+var span_end: u32 = 0;
 
 var exited = false;
 var exit_code: u32 = 0;
@@ -50,8 +48,16 @@ extern fn ra8_board_uart_console_flush() c_int;
 extern fn ra8_board_led_on(led: u8) callconv(.c) u16;
 extern fn ra8_board_led_off(led: u8) callconv(.c) u16;
 extern fn ra8_touch_read(out_points: [*]TouchPoint, max_count: u8, got_count: *u8) callconv(.c) u16;
-extern fn _tx_thread_sleep(ticks: u32) callconv(.c) u32;
-extern fn _tx_time_get() callconv(.c) u32;
+fn noopSleep(_: u32) void {}
+fn zeroTicks() u32 {
+    return 0;
+}
+var sleep_fn: *const fn (u32) void = &noopSleep;
+var ticks_fn: *const fn () u32 = &zeroTicks;
+pub fn setOsOps(s: *const fn (u32) void, tf: *const fn () u32) void {
+    sleep_fn = s;
+    ticks_fn = tf;
+}
 
 pub fn say(line: []const u8) void {
     _ = ra8_board_uart_console_write(line.ptr, line.len);
@@ -65,8 +71,9 @@ pub fn setManifest(id: []const u8, caps: u32) void {
     capabilities = caps;
 }
 
-pub fn registered(at: *anyopaque) void {
-    instance = at;
+pub fn registered(start: u32, end: u32) void {
+    span_start = start;
+    span_end = end;
     loaded = true;
     exited = false;
     exit_code = 0;
@@ -74,17 +81,18 @@ pub fn registered(at: *anyopaque) void {
 
 pub fn deregistered() void {
     loaded = false;
-    instance = null;
+    span_start = 0;
+    span_end = 0;
 }
 
 pub fn markStart() void {
-    start_tick = _tx_time_get();
+    start_tick = ticks_fn();
 }
 
 pub fn waitExit() u32 {
     while (true) {
         if (@atomicLoad(bool, &exited, .seq_cst)) return exit_code;
-        _ = _tx_thread_sleep(1);
+        sleep_fn(1);
     }
 }
 
@@ -94,11 +102,11 @@ fn backendExit(_: *anyopaque, _: *const kernel.Caller, code: u32) void {
 }
 
 fn backendTicks(_: *anyopaque, _: *const kernel.Caller) u32 {
-    return _tx_time_get() -% start_tick;
+    return ticks_fn() -% start_tick;
 }
 
 fn backendSleep(_: *anyopaque, _: *const kernel.Caller, ms: u32) void {
-    _ = _tx_thread_sleep(ms);
+    sleep_fn(if (ms == 0) 1 else ms);
 }
 
 fn backendScreen(_: *anyopaque, _: *const kernel.Caller) abi.ScreenInfo {
@@ -188,37 +196,30 @@ const backend_impl = kernel.Backend{
     .led = &backendLed,
 };
 
-fn ownedRanges(at: *anyopaque) memory.Owned {
+fn ownedRanges() memory.Owned {
     return .{ .data = .{
-        .start = readWord(at, data_start_offset),
-        .end = readWord(at, data_end_offset) + 1,
+        .start = span_start,
+        .end = span_end,
     } };
 }
 
-fn readWord(base: *anyopaque, offset: usize) u32 {
-    const bytes: [*]u8 = @ptrCast(base);
-    const word: *align(1) u32 = @ptrCast(bytes + offset);
-    return word.*;
-}
-
 fn serve(request: u32, p1: Word, p2: Word, p3: Word) u32 {
-    if (!loaded) return @backingInt(Status.unknown_request);
-    const at = instance orelse return @backingInt(Status.unknown_request);
+    if (!loaded or span_end <= span_start) return @backingInt(Status.unknown_request);
     const caller = kernel.Caller{
         .app_id = app_id_buf[0..app_id_len],
         .capabilities = capabilities,
-        .owned = ownedRanges(at),
+        .owned = ownedRanges(),
     };
     return kernel.dispatch(backend_impl, &caller, request, p1, p2, p3);
 }
 
-export fn _txm_module_manager_application_request(request: u32, p1: u32, p2: u32, p3: u32) callconv(.c) u32 {
+pub fn onAppRequest(_: u8, request: u32, p1: u32, p2: u32, p3: u32) i32 {
     const served = serve(request, p1, p2, p3);
     const is_empty_poll = (request == @backingInt(abi.Request.touch_event)) and (served == @backingInt(Status.no_event));
     if (!is_empty_poll) {
         var line: [64]u8 = undefined;
-        const text = std.fmt.bufPrint(&line, "txm_touch_led_m85: request {d} -> {d}\r\n", .{ request, served }) catch return served;
+        const text = std.fmt.bufPrint(&line, "txm_touch_led_m85: request {d} -> {d}\r\n", .{ request, served }) catch return @bitCast(served);
         say(text);
     }
-    return served;
+    return @bitCast(served);
 }

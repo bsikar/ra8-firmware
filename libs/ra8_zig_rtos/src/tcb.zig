@@ -139,6 +139,17 @@ pub fn initStackFrame(
     exit_trampoline_addr: usize,
     use_fp: bool,
 ) RtosError!StackInitResult {
+    return initStackFrameWithPic(stack, entry_addr, arg, exit_trampoline_addr, use_fp, 0);
+}
+
+pub fn initStackFrameWithPic(
+    stack: []u8,
+    entry_addr: usize,
+    arg: usize,
+    exit_trampoline_addr: usize,
+    use_fp: bool,
+    pic_base: usize,
+) RtosError!StackInitResult {
     if (stack.len < min_stack_bytes) return RtosError.InvalidStack;
 
     const base_addr = @intFromPtr(stack.ptr);
@@ -161,7 +172,8 @@ pub fn initStackFrame(
     const pc32: u32 = @truncate(entry_addr & ~@as(usize, 1));
     const lr32: u32 = @truncate(exit_trampoline_addr | 1);
     const r0_32: u32 = @truncate(arg);
-    const exc_ret: u32 = if (use_fp) ExcReturn.thread_psp_fp else ExcReturn.thread_psp_basic;
+    _ = use_fp;
+    const exc_ret: u32 = ExcReturn.thread_psp_basic;
 
     const frame = InitialFrame{
         .sw = .{
@@ -170,7 +182,7 @@ pub fn initStackFrame(
             .r6 = 0x0606_0606,
             .r7 = 0x0707_0707,
             .r8 = 0x0808_0808,
-            .r9 = 0x0909_0909,
+            .r9 = if (pic_base != 0) @truncate(pic_base) else 0x0909_0909,
             .r10 = 0x1010_1010,
             .r11 = 0x1111_1111,
             .exc_return = exc_ret,
@@ -238,6 +250,7 @@ pub const ThreadDesc = struct {
     module_id: ModuleId = cfg_mod.kernel_module_id,
     mpu_table_ptr: usize = 0,
     mpu_region_count: u32 = 0,
+    pic_base: usize = 0,
     use_fp: bool = false,
     auto_start: bool = true,
 };

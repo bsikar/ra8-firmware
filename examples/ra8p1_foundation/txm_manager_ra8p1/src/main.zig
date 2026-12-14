@@ -15,6 +15,7 @@
 
 const std = @import("std");
 const backend = @import("backend.zig");
+const rtos = @import("ra8_zig_rtos");
 const module = @import("module.zig");
 const verify = @import("verify.zig");
 
@@ -34,7 +35,6 @@ const auto_start: u32 = 1;
 pub const blob_max = 64 * 1024;
 
 var image: [blob_max]u8 align(8) = undefined;
-var thread: [256]u8 align(8) = undefined;
 var stack: [stack_bytes]u8 align(8) = undefined;
 var loaded: anyerror!App = error.unread;
 
@@ -50,20 +50,7 @@ extern const g_ra8_ls_txm_module_end: u8;
 
 extern fn ra8_cgc_init() c_int;
 extern fn ra8_board_uart_console_init(baud: u32) c_int;
-extern fn _tx_initialize_kernel_enter() void;
-extern fn _tx_thread_create(
-    thread_ptr: *anyopaque,
-    name: [*:0]const u8,
-    entry: *const fn (u32) callconv(.c) void,
-    input: u32,
-    stack_start: *anyopaque,
-    stack_size: u32,
-    prio: u32,
-    preempt_threshold: u32,
-    time_slice: u32,
-    start: u32,
-) callconv(.c) u32;
-extern fn _tx_thread_sleep(ticks: u32) callconv(.c) u32;
+extern fn ra8_cgc_get_clock_hz(id: u8, out_hz: *u32) callconv(.c) u16;
 
 fn fail(err: anyerror) void {
     var line: [64]u8 = undefined;
@@ -94,7 +81,6 @@ fn admit() anyerror!App {
 
 fn run() anyerror!void {
     const app = try loaded;
-    try module.init();
     backend.setManifest(app.app_id, app.capabilities);
     const code = try module.translate("txm_translate_m33", app.payload);
     if (code != 0) {
@@ -106,31 +92,35 @@ fn run() anyerror!void {
     backend.say(pass_line);
 }
 
-fn manager(input: u32) callconv(.c) void {
-    _ = input;
+fn manager(_: usize) void {
     if (loaded) |_| {
         run() catch |err| fail(err);
     } else |err| fail(err);
-    while (true) _ = _tx_thread_sleep(module.tick_limit);
+    while (true) module.kernel.sleep(module.tick_limit) catch {};
 }
 
 fn park() noreturn {
     while (true) asm volatile ("wfi");
 }
 
-export fn tx_application_define(first_unused: ?*anyopaque) callconv(.c) void {
-    _ = first_unused;
-    const created = _tx_thread_create(&thread, "translate host", &manager, 0, &stack, stack_bytes, priority, priority, no_time_slice, auto_start);
-    if (created != tx_success) backend.say("txm_manager_ra8p1: FAIL thread\r\n");
-}
-
 export fn main() callconv(.c) c_int {
-    // CGC first: tx_initialize_low_level.S programs SysTick off the core clock.
     if (ra8_cgc_init() != 0) park();
     _ = ra8_board_uart_console_init(baud);
+    var cpu_hz: u32 = 1_000_000_000;
+    if (ra8_cgc_get_clock_hz(0, &cpu_hz) != 0 or cpu_hz == 0) cpu_hz = 1_000_000_000;
     loaded = admit();
-    _tx_initialize_kernel_enter();
-    backend.say("txm_manager_ra8p1: FAIL kernel\r\n");
-    park();
-    return 0;
+    module.init() catch park();
+    _ = module.kernel.createThread(.{
+        .name = "host",
+        .entry = &manager,
+        .priority = rtos.config.prio_high,
+        .stack = &stack,
+        .auto_start = true,
+    }) catch {
+        backend.say("txm_manager_ra8p1: FAIL thread\r\n");
+        park();
+    };
+    module.Port.initLowLevel(cpu_hz, module.cfg.tick_hz) catch park();
+    _ = module.kernel.start() catch park();
+    module.Port.startFirstThread();
 }

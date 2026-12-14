@@ -47,7 +47,7 @@ add_custom_command(
     build -Dwith-port-archive=true -Dtarget=thumb-freestanding-eabihf -Dcpu=cortex_m85+fp_armv8d16sp
     -Doptimize=ReleaseSmall "-Dra8-root=${_RA8_ESP_HOSTED_PORT_REPO_ROOT}"
     "-Desp-hosted-root=${_RA8_ESP_HOSTED_VENDOR_DIR}" "-Dprotobuf-c-root=${_RA8_PROTOBUF_C_DIR}"
-    "-Dthreadx-root=${RA8_THREADX_ROOT}" --prefix "${_ra8_esph_prefix}" --cache-dir
+    --prefix "${_ra8_esph_prefix}" --cache-dir
     "${_ra8_esph_local_cache}"
   DEPENDS ${_ra8_esph_zig_sources}
   WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
@@ -69,7 +69,6 @@ target_include_directories(
             ${_RA8_ESP_HOSTED_PORT_REPO_ROOT}/libs/ra8_c6link/inc
 )
 
-target_link_libraries(esp_hosted_port_ra8_spi INTERFACE esp_hosted threadx)
 
 set_property(GLOBAL PROPERTY RA8_ESP_HOSTED_PORT_SOURCES "")
 set_property(GLOBAL PROPERTY RA8_ESP_HOSTED_PORT_ARCHIVE ra8_esp_hosted_port_zig)

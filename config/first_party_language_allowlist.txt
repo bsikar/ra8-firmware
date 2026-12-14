@@ -732,9 +732,6 @@ port/posix/src/fw_if_fs_posix_contracts_internal.h
 port/posix/src/fw_if_fs_posix_internal.h
 port/posix/src/fw_if_fs_posix_stream_contracts_internal.h
 port/posix/src/ra8_io_stream_posix_internal.h
-port/threadx/inc/fw_os_threadx.h
-port/threadx/inc/ra8_threadx.h
-port/threadx/inc/tx_user.h
 port/usbx/inc/ux_dcd_ra8_usb.h
 port/usbx/inc/ux_dcd_ra8_usb_internal.h
 port/usbx/inc/ux_device_port.h

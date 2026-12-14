@@ -24,6 +24,7 @@
 
 const std = @import("std");
 const compile_db = @import("compile_db.zig");
+const pkg_path = @import("pkg_path.zig");
 
 /// The install directory and file name of the database, named here because
 /// they are a CONTRACT with a consumer outside this build graph:
@@ -88,16 +89,23 @@ pub fn isRunnableDriver(driver: []const u8) bool {
     return std.fs.path.isAbsolute(driver);
 }
 
-/// The database's own argument vector with its output redirected, and nothing
-/// else touched. The object path is the ONE field no analysis consumer parses
-/// with, and writing objects for a verification run is not this step's job.
-fn verificationArgv(b: *std.Build, entry: compile_db.Entry) []const []const u8 {
-    const argv = compile_db.arguments(b, entry);
-    std.debug.assert(argv.len >= 2);
-    std.debug.assert(std.mem.eql(u8, argv[argv.len - 2], "-o"));
-    const copy = b.allocator.dupe([]const u8, argv) catch @panic("OOM");
-    copy[copy.len - 1] = "/dev/null";
-    return copy;
+/// Build a compile-verification Run matching `compile_db.arguments` but
+/// resolving include directories lazily so generated headers (like
+/// `libs/ra8_zig_rtos/inc`) are materialized before gcc runs.
+fn addVerificationRun(b: *std.Build, entry: compile_db.Entry) *std.Build.Step.Run {
+    const run = b.addSystemCommand(&.{entry.driver});
+    run.addArgs(entry.flags);
+    for (entry.include_dirs) |include_dir| {
+        run.addPrefixedDirectoryArg("-I", pkg_path.lazy(b, include_dir));
+    }
+    for (entry.system_include_dirs) |include_dir| {
+        run.addArg("-isystem");
+        run.addDirectoryArg(pkg_path.lazy(b, include_dir));
+    }
+    run.addArg("-c");
+    run.addFileArg(pkg_path.lazy(b, entry.file));
+    run.addArgs(&.{ "-o", "/dev/null" });
+    return run;
 }
 
 /// Run one compile per distinct command and require exit 0, then report how
@@ -118,7 +126,7 @@ pub fn add(b: *std.Build, step: *std.Build.Step, entries: []const compile_db.Ent
             unrunnable.append(b.allocator, entry.driver) catch @panic("OOM");
             continue;
         }
-        const run = b.addSystemCommand(verificationArgv(b, entry));
+        const run = addVerificationRun(b, entry);
         run.expectExitCode(0);
         if (previous) |earlier| run.step.dependOn(earlier);
         previous = &run.step;
