@@ -109,7 +109,6 @@
             "libs/ra8_hal/inc",
             "libs/ra8_nsc/inc",
             "libs/ra8_board_ek_ra8d2/inc",
-            "libs/ra8_wdt_supervisor/inc",
             "libs/ra8_display_pal/inc",
             "libs/ra8_gfx/inc",
             "libs/ra8_io/inc",

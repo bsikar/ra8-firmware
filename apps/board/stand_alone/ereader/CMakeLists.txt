@@ -524,7 +524,6 @@ ra8_add_ns_image(
   ${RA8_REPO_ROOT}/libs/ra8_hal/inc
   ${RA8_REPO_ROOT}/libs/ra8_nsc/inc
   ${RA8_REPO_ROOT}/libs/ra8_board_ek_ra8d2/inc
-  ${RA8_REPO_ROOT}/libs/ra8_wdt_supervisor/inc
   ${RA8_REPO_ROOT}/libs/ra8_display_pal/inc
   ${RA8_REPO_ROOT}/libs/ra8_gfx/inc
   ${RA8_REPO_ROOT}/libs/ra8_io/inc
