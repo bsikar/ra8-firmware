@@ -88,7 +88,7 @@ To run across both confirmed and trial boots without reverting:
 1. **Link at `k_ra8_dfu_run_base` (`0x22020000`):** Every slot is copied to SRAM
    before execution (see "One image, either slot" below). Any MRAM-writing code
    (including `ra8_dfu_confirm()`) must execute from SRAM. See
-   `payload/confirm_payload.c`, `payload/confirm_payload.ld`, and
+   `payload/confirm_payload.zig`, `payload/confirm_payload.ld`, and
    `scripts/build_confirm_payload.sh` for a freestanding minimal reference image
    that links `libra8_dfu_boot.a`, `libra8_hal.a`, `libra8_core.a`, and
    `ra8_flash.c`.
@@ -119,7 +119,7 @@ and drops to DFU if `ra8_dfu_run_target_valid` rejects the header.
 - `scripts/stage_slot_image.py` stages a plain or `rot_sign.py`-signed binary
   into a slot Intel HEX file at Slot A (`0x02020000`) or Slot B (`0x0208F000`).
 - `scripts/build_confirm_payload.sh` compiles the reference self-testing and
-  confirming payload (`payload/confirm_payload.c`).
+  confirming payload (`payload/confirm_payload.zig`).
 - `scripts/trial_boot_emu_test.py` stages Slot A (`seq=1`) + an unconfirmed
   hanging Slot B (`seq=2`) + initial `boot_state` (`0x020FE000`) and drives
   `ra8_emulator` (`--mode watchdog-reset`, `--mode revert`, `--mode selftest`)

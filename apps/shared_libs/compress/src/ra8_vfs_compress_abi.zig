@@ -10,7 +10,7 @@
 //! (ra8_io_vfs_open + ra8_fs_write / ra8_fs_read + ra8_fs_close), which stay
 //! C ABI: `extern` decls resolve to whatever library the image links (the
 //! ra8_io fabric). Every buffer is caller-provided, so the allocator is never
-//! touched. The test step links teststub/vfs_compress_test_stubs.c, stand-ins
+//! touched. The test step links teststub/vfs_compress_test_stubs.zig, stand-ins
 //! for the VFS seam (a RAM-backed file) and a reversible codec stub; the real
 //! codec has its own package tests (RA8FW-1155).
 
