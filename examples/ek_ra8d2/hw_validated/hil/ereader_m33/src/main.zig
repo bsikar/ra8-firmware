@@ -83,6 +83,32 @@ extern fn ra8_lpm_prcr_unlock() c_int;
 extern fn ra8_lpm_init(cfg: *const Ra8LpmConfig) c_int;
 extern fn ra8_lpm_prcr_relock() c_int;
 extern fn ra8_lpm_set_clock_stop(clock: u8, stop: bool) c_int;
+const Ra8BoardBringupCfg = extern struct {
+    console_baud: u32 = 0,
+    leds_mask: u32 = 0,
+    enable_irq_globals: bool = false,
+};
+
+const Ra8BoardBringupOut = extern struct {
+    leds_initialized: u32 = 0,
+    console_ready: bool = false,
+};
+
+extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u16;
+extern fn ra8_board_uart_console_write(buf: [*]const u8, len: usize) callconv(.c) u16;
+extern fn ra8_board_uart_console_flush() callconv(.c) u16;
+
+fn vcomInit() void {
+    const cfg = Ra8BoardBringupCfg{ .console_baud = 115200 };
+    var out = Ra8BoardBringupOut{};
+    _ = ra8_board_bringup(&cfg, &out);
+}
+
+fn vcomEmit(msg: []const u8) void {
+    _ = ra8_board_uart_console_write(msg.ptr, msg.len);
+    _ = ra8_board_uart_console_flush();
+}
+
 
 var s_m33_woke: bool = false;
 
@@ -175,6 +201,8 @@ fn emitVerdict(crc: u32, pass: bool) void {
     bannerAppendHex(&buf, &off, crc);
     bannerAppend(&buf, &off, if (pass) " PASS" else " FAIL");
     ra8_log_emit_info("M85", @ptrCast(&buf));
+    vcomEmit(buf[0..off]);
+    vcomEmit("\r\n");
 }
 
 fn ipcWakeHandler(ctx: ?*anyopaque, channel: u8, event_id: u8) callconv(.c) void {
@@ -266,6 +294,8 @@ fn runModeSwitch(mb: *volatile Erm33Mailbox) void {
     bannerAppendHex(&buf, &off, mb.fb_crc);
     bannerAppend(&buf, &off, if (verdict) " PARKED" else " FAIL");
     ra8_log_emit_info("M85", @ptrCast(&buf));
+    vcomEmit(buf[0..off]);
+    vcomEmit("\r\n");
 }
 
 fn parkLowPower() noreturn {
@@ -280,6 +310,7 @@ fn parkForever() noreturn {
 
 pub export fn main() callconv(.c) void {
     ra8_log_init();
+    vcomInit();
     ra8_log_emit_info("M85", "==== RA8D2 ereader_m33 demo (RA8FW-250 M85-park / M33-hold) ====");
     ra8_log_emit_info("M85", "Cortex-M85 primary core online");
     ra8_log_emit_info("M85", "M33 renders a held page into external SDRAM (0x68000000)");
@@ -310,6 +341,7 @@ pub export fn main() callconv(.c) void {
     ra8_log_emit_info("M85", "M85 idle; waiting for the M33 to render the held page ...");
     if (!waitForDone(mb)) {
         ra8_log_emit_info("M85", "M33 done flag not seen -- timed out");
+        vcomEmit("ereader_m33: FAIL timeout\r\n");
         parkForever();
     }
     asm volatile ("dmb" ::: .{ .memory = true });

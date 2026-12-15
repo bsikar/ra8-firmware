@@ -115,7 +115,7 @@ gen_cmd() {
       "$RA8_GEN_BIN" rabook-parity \
         tests/fixtures/rabook_parity \
         "$bin_dir" \
-        examples/ek_ra8d2/hw_pending/compile_on_m33/inc/parity_fixture.h
+        examples/ek_ra8d2/hw_validated/hil/compile_on_m33/inc/parity_fixture.h
       "$RA8_GEN_BIN" rabook-parity --realbook \
         tests/fixtures/rabook_realbook \
         "$bin_dir"
@@ -124,7 +124,7 @@ gen_cmd() {
       "$RA8_GEN_BIN" rabook-parity --color \
         "$fixture_dir/rabook_color_parity_fixture.h"
       format_c_headers rabook_parity \
-        examples/ek_ra8d2/hw_pending/compile_on_m33/inc/parity_fixture.h \
+        examples/ek_ra8d2/hw_validated/hil/compile_on_m33/inc/parity_fixture.h \
         "$fixture_dir/rabook_downscale_parity_fixture.h" \
         "$fixture_dir/rabook_color_parity_fixture.h"
       ;;
