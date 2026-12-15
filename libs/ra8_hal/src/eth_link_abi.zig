@@ -5,16 +5,12 @@
 //! and g_eth_mac_speed_resynced; the five debug globals live here.
 
 const common = @import("abi_common.zig");
+const eth = @import("internal/eth.zig");
 const el = @import("internal/eth_link.zig");
 
 const tag = "ETH";
 
-/// Leading part of ra8_eth_state_t: opened, then ra8_eth_cfg_t (channel
-/// at offset 8). The stats tail is never touched from Zig.
-const EthCfgHead = extern struct { mac_address: [6]u8, channel: u8 };
-const EthStateHead = extern struct { opened: u8, cfg: EthCfgHead };
-
-extern var s_eth_state: EthStateHead;
+extern var s_eth_state: eth.State;
 extern var g_eth_mac_speed_resynced: bool;
 
 extern fn ra8_rmac_mdio_c22_read(port: u8, phy_addr: u8, reg: u8, out: *u16) u16;

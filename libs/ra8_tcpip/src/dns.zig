@@ -319,7 +319,7 @@ pub const DnsResolver = struct {
     }
 
     pub fn lookupCache(self: *const DnsResolver, hostname: []const u8, now_ms: u64) ?types.Ipv4Addr {
-        for (self.cache) |entry| {
+        for (&self.cache) |*entry| {
             if (!entry.valid) continue;
             if (now_ms >= entry.expires_at_ms) continue;
             if (asciiEqlIgnoreCase(entry.name[0..entry.name_len], hostname)) {

@@ -224,7 +224,7 @@ pub const TcpManager = struct {
     /// Open a passive listening socket on `port`.
     pub fn listen(self: *TcpManager, port: u16) types.Error!SocketHandle {
         if (port == 0) return error.InvalidAddress;
-        for (self.tcbs) |tcb| {
+        for (&self.tcbs) |*tcb| {
             if (tcb.in_use and tcb.state == .listen and tcb.local_port == port) {
                 return error.PortInUse;
             }
@@ -927,7 +927,7 @@ pub const TcpManager = struct {
             const candidate = self.next_ephemeral;
             self.next_ephemeral = if (candidate == ephemeral_end) ephemeral_start else candidate + 1;
             var used = false;
-            for (self.tcbs) |tcb| {
+            for (&self.tcbs) |*tcb| {
                 if (tcb.in_use and tcb.local_port == candidate) {
                     used = true;
                     break;
