@@ -1,0 +1,41 @@
+//! SPDX-License-Identifier: MIT
+//! Copyright (c) 2026 Brighton Sikarskie
+//!
+//! Zig API bindings for `ra8_hal` USB internal host-test helpers and states.
+
+const hmsc_mod = @import("../internal/usb_hmsc.zig");
+const pmsc_mod = @import("../internal/usb_pmsc.zig");
+const scsi_mod = @import("../internal/usb_pmsc_scsi.zig");
+
+pub const HmscDevice = hmsc_mod.HmscDevice;
+pub const HmscState = hmsc_mod.HmscState;
+pub const PmscStorage = scsi_mod.Storage;
+pub const PmscState = scsi_mod.State;
+
+pub const pmsc_state_idle: u8 = pmsc_mod.state_idle;
+pub const pmsc_state_cbw_rx: u8 = pmsc_mod.state_cbw_rx;
+pub const pmsc_state_cdb_decode: u8 = pmsc_mod.state_cdb_decode;
+pub const pmsc_state_data_tx: u8 = pmsc_mod.state_data_tx;
+pub const pmsc_state_data_rx: u8 = pmsc_mod.state_data_rx;
+pub const pmsc_state_csw_tx: u8 = pmsc_mod.state_csw_tx;
+pub const pmsc_cbw_len: u16 = @intCast(pmsc_mod.cbw_len);
+pub const pmsc_csw_len: u16 = @intCast(pmsc_mod.csw_len);
+pub const pmsc_cdb_max_len: u16 = pmsc_mod.cdb_max_len;
+
+pub const dcp_pipe0_bit: u16 = 0x0001;
+pub const setup_dir_in: u8 = 0x0080;
+pub const devsel_shift: u16 = 12;
+pub const devsel_field_mask: u16 = 0x000F;
+pub const pipemaxp_mxps: u16 = 0x07FF;
+
+pub extern var g_usb_hmsc_state: HmscState;
+pub extern var g_usb_pmsc_state: PmscState;
+
+pub extern fn ra8_usb_cdc_test_apply_line_coding(data: ?[*]const u8, len: u16) callconv(.c) void;
+pub extern fn priv_zero_bytes(dst: [*]u8, len: u32) callconv(.c) void;
+pub extern fn priv_handle_inquiry(buf: [*]u8, capacity: u32, out_len: *u32) callconv(.c) u16;
+pub extern fn priv_handle_read_capacity(buf: [*]u8, capacity: u32, out_len: *u32) callconv(.c) u16;
+pub extern fn priv_handle_request_sense(buf: [*]u8, capacity: u32, out_len: *u32) callconv(.c) u16;
+pub extern fn priv_handle_mode_sense(buf: [*]u8, capacity: u32, out_len: *u32) callconv(.c) u16;
+pub extern fn priv_handle_read10(buf: [*]u8, capacity: u32, out_len: *u32) callconv(.c) u16;
+pub extern fn priv_handle_write10(buf: ?[*]const u8, out_len: *u32) callconv(.c) u16;

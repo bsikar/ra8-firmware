@@ -105,6 +105,10 @@ pub const pfs = struct {
 };
 
 pub const eth = struct {
+    pub const coma = zig_api.eth.coma;
+    pub const gptp = zig_api.eth.gptp;
+    pub const mfwd = zig_api.eth.mfwd;
+    pub const priv_ra8_rmac_phy_internal_speed_ok = zig_api.eth.priv_ra8_rmac_phy_internal_speed_ok;
     const impl = @import("internal/eth.zig");
     const rmac_impl = @import("internal/rmac.zig");
     const etha_impl = @import("internal/etha_life.zig");
@@ -321,3 +325,20 @@ pub const abi = struct {
     pub extern fn ra8_ssie_init(channel: u8, cfg: ?*const anyopaque) callconv(.c) Err;
     pub extern fn ra8_ssie_write_buffer(channel: u8, data: ?*const anyopaque, len: u16, out_written: *u16) callconv(.c) Err;
 };
+
+const zig_api = @import("zig_api.zig");
+pub const bkup = zig_api.bkup;
+pub const ble = zig_api.ble;
+pub const bscan = zig_api.bscan;
+pub const cac = zig_api.cac;
+pub const cnecc = zig_api.cnecc;
+pub const dotf = zig_api.dotf;
+pub const drw = zig_api.drw;
+pub const dtc = zig_api.dtc;
+pub const epaper = zig_api.epaper;
+pub const eth_gwca = zig_api.eth_gwca;
+pub const etha = zig_api.etha;
+pub const flash = zig_api.flash;
+pub const lvd = zig_api.lvd;
+pub const sys = zig_api.sys;
+pub const usb = zig_api.usb;

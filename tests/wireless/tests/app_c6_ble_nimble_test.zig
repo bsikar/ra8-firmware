@@ -8,6 +8,7 @@ const std = @import("std");
 const c = @import("c");
 const c6m = @import("c6_model_api").forC(c);
 const ble_nimble = @import("c6_ble_nimble_core");
+const hal = @import("ra8_hal");
 
 comptime {
     _ = @import("nimble_npl_host.zig");
@@ -327,7 +328,7 @@ test "c6_ble_nimble guards and unbound post-reset contract" {
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_ble_open(&bcfg));
     try std.testing.expectEqual(errCode(c.k_ra8_err_not_initialized), c.ra8_ble_dispatch());
     var cap_len: u16 = 99;
-    _ = c.ra8_ble_test_tx_capture(&cap_len);
+    _ = hal.ble.ra8_ble_test_tx_capture(&cap_len);
     try std.testing.expectEqual(@as(u16, 0), cap_len);
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_ble_close());
 }

@@ -7,6 +7,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const hal = @import("ra8_hal");
 
 const k_t_cbw_sig_b0: u8 = 0x55;
 const k_t_cbw_sig_b1: u8 = 0x53;
@@ -518,10 +519,10 @@ test "step from DATA_TX advances to CSW_TX" {
         c.k_ra8_ok,
         c.ra8_usb_pmsc_dispatch_command(&data, k_test_pmsc_buf_capacity, &data_len, &status),
     );
-    try std.testing.expectEqual(c.k_ra8_pmsc_state_data_tx, c.g_usb_pmsc_state.bot_state);
+    try std.testing.expectEqual(hal.usb.pmsc_state_data_tx, hal.usb.g_usb_pmsc_state.bot_state);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_pmsc_step());
-    try std.testing.expectEqual(c.k_ra8_pmsc_state_csw_tx, c.g_usb_pmsc_state.bot_state);
+    try std.testing.expectEqual(hal.usb.pmsc_state_csw_tx, hal.usb.g_usb_pmsc_state.bot_state);
 }
 
 test "step from CSW_TX rewinds to IDLE" {
@@ -535,10 +536,10 @@ test "step from CSW_TX rewinds to IDLE" {
     bad_cbw[2] = k_t_bad_sig_b2;
     bad_cbw[3] = k_t_bad_sig_b3;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_usb_pmsc_feed_cbw(&bad_cbw));
-    try std.testing.expectEqual(c.k_ra8_pmsc_state_csw_tx, c.g_usb_pmsc_state.bot_state);
+    try std.testing.expectEqual(hal.usb.pmsc_state_csw_tx, hal.usb.g_usb_pmsc_state.bot_state);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_pmsc_step());
-    try std.testing.expectEqual(c.k_ra8_pmsc_state_idle, c.g_usb_pmsc_state.bot_state);
+    try std.testing.expectEqual(hal.usb.pmsc_state_idle, hal.usb.g_usb_pmsc_state.bot_state);
 }
 
 test "init maps a device_init failure to hw_init_failed" {

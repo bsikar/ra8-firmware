@@ -6,13 +6,14 @@
 const std = @import("std");
 const c = @import("c");
 const soc = @import("soc_ra8");
+const hal = @import("ra8_hal");
 
 fn internalPrep() void {
     c.ra8_fake_mmap_reset();
     _ = c.ra8_mstp_init();
 }
 
-fn internalDefaultEthaCfg(mode: soc.etha.ra8_etha_opc_t) c.ra8_etha_config_t {
+fn internalDefaultEthaCfg(mode: soc.etha.ra8_etha_opc_t) hal.etha.Config {
     return .{
         .initial_mode = mode,
         .eaeie0_mask = 0,
@@ -37,11 +38,11 @@ fn internalDefaultRmacCfg() c.ra8_rmac_config_t {
 test "etha tx ring depth clamped to EATDQDC 11-bit ceiling" {
     internalPrep();
     const cfg = internalDefaultEthaCfg(soc.etha.k_ra8_etha_opc_config);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_etha_init(soc.etha.k_ra8_etha_port_0, &cfg));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_etha_descriptor_ring_init(soc.etha.k_ra8_etha_port_0, 4096, 256, 1518));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_init(soc.etha.k_ra8_etha_port_0, &cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_descriptor_ring_init(soc.etha.k_ra8_etha_port_0, 4096, 256, 1518));
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_etha_descriptor_ring_init(soc.etha.k_ra8_etha_port_0, 4097, 256, 1518),
+        hal.etha.ra8_etha_descriptor_ring_init(soc.etha.k_ra8_etha_port_0, 4097, 256, 1518),
     );
     for (0..@as(usize, soc.etha.k_ra8_etha_tc_count)) |tc| {
         try std.testing.expectEqual(@as(u32, 2047), soc.etha.ra8_etha(soc.etha.k_ra8_etha_port_0).*.EATDQDC[tc]);
@@ -51,15 +52,15 @@ test "etha tx ring depth clamped to EATDQDC 11-bit ceiling" {
 test "etha rx_drop counter saturates rather than wraps" {
     internalPrep();
     const cfg = internalDefaultEthaCfg(soc.etha.k_ra8_etha_opc_operation);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_etha_init(soc.etha.k_ra8_etha_port_0, &cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_init(soc.etha.k_ra8_etha_port_0, &cfg));
     const u32_max = std.math.maxInt(u32);
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_etha_account_traffic(soc.etha.k_ra8_etha_port_0, 0, 0, 0, 0, u32_max - 5),
+        hal.etha.ra8_etha_account_traffic(soc.etha.k_ra8_etha_port_0, 0, 0, 0, 0, u32_max - 5),
     );
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_etha_account_traffic(soc.etha.k_ra8_etha_port_0, 0, 0, 0, 0, 100));
-    var st = std.mem.zeroes(c.ra8_etha_port_stats_t);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_etha_get_stats(soc.etha.k_ra8_etha_port_0, &st));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_account_traffic(soc.etha.k_ra8_etha_port_0, 0, 0, 0, 0, 100));
+    var st = std.mem.zeroes(hal.etha.PortStats);
+    try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_get_stats(soc.etha.k_ra8_etha_port_0, &st));
     try std.testing.expectEqual(u32_max, st.rx_drop);
 }
 
@@ -104,41 +105,41 @@ test "rmac pause-frame packing across 802.3x and PFC modes" {
 test "etha jumbo-frame size programming + ceiling rejection" {
     internalPrep();
     const cfg = internalDefaultEthaCfg(soc.etha.k_ra8_etha_opc_config);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_etha_init(soc.etha.k_ra8_etha_port_0, &cfg));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_etha_set_max_frame_size(soc.etha.k_ra8_etha_port_0, soc.etha.k_ra8_etha_tc_0, 1518));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_etha_set_max_frame_size(soc.etha.k_ra8_etha_port_0, soc.etha.k_ra8_etha_tc_4, 9018));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_etha_set_max_frame_size(soc.etha.k_ra8_etha_port_0, soc.etha.k_ra8_etha_tc_7, 16383));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_init(soc.etha.k_ra8_etha_port_0, &cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_set_max_frame_size(soc.etha.k_ra8_etha_port_0, soc.etha.k_ra8_etha_tc_0, 1518));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_set_max_frame_size(soc.etha.k_ra8_etha_port_0, soc.etha.k_ra8_etha_tc_4, 9018));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_set_max_frame_size(soc.etha.k_ra8_etha_port_0, soc.etha.k_ra8_etha_tc_7, 16383));
     try std.testing.expectEqual(@as(u32, 1518), soc.etha.ra8_etha(soc.etha.k_ra8_etha_port_0).*.EATMFSC[0]);
     try std.testing.expectEqual(@as(u32, 9018), soc.etha.ra8_etha(soc.etha.k_ra8_etha_port_0).*.EATMFSC[4]);
     try std.testing.expectEqual(@as(u32, 16383), soc.etha.ra8_etha(soc.etha.k_ra8_etha_port_0).*.EATMFSC[7]);
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_etha_set_max_frame_size(soc.etha.k_ra8_etha_port_0, @intCast(soc.etha.k_ra8_etha_tc_count), 1500),
+        hal.etha.ra8_etha_set_max_frame_size(soc.etha.k_ra8_etha_port_0, @intCast(soc.etha.k_ra8_etha_tc_count), 1500),
     );
 }
 
 test "etha enable/disable IRQ across all three blocks is non-destructive" {
     internalPrep();
     const cfg = internalDefaultEthaCfg(soc.etha.k_ra8_etha_opc_operation);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_etha_init(soc.etha.k_ra8_etha_port_0, &cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, hal.etha.ra8_etha_init(soc.etha.k_ra8_etha_port_0, &cfg));
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_etha_enable_irq(soc.etha.k_ra8_etha_port_0, soc.etha.k_ra8_etha_irq_class_0, 0xAAAAAAAA),
+        hal.etha.ra8_etha_enable_irq(soc.etha.k_ra8_etha_port_0, soc.etha.k_ra8_etha_irq_class_0, 0xAAAAAAAA),
     );
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_etha_enable_irq(soc.etha.k_ra8_etha_port_0, soc.etha.k_ra8_etha_irq_class_1, 0x55555555),
+        hal.etha.ra8_etha_enable_irq(soc.etha.k_ra8_etha_port_0, soc.etha.k_ra8_etha_irq_class_1, 0x55555555),
     );
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_etha_enable_irq(soc.etha.k_ra8_etha_port_0, soc.etha.k_ra8_etha_irq_class_2, 0xF0F0F0F0),
+        hal.etha.ra8_etha_enable_irq(soc.etha.k_ra8_etha_port_0, soc.etha.k_ra8_etha_irq_class_2, 0xF0F0F0F0),
     );
     try std.testing.expectEqual(@as(u32, 0xAAAAAAAA), soc.etha.ra8_etha(soc.etha.k_ra8_etha_port_0).*.EAEIE0);
     try std.testing.expectEqual(@as(u32, 0x55555555), soc.etha.ra8_etha(soc.etha.k_ra8_etha_port_0).*.EAEIE1);
     try std.testing.expectEqual(@as(u32, 0xF0F0F0F0), soc.etha.ra8_etha(soc.etha.k_ra8_etha_port_0).*.EAEIE2);
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_etha_disable_irq(soc.etha.k_ra8_etha_port_0, soc.etha.k_ra8_etha_irq_class_1, 0x00000001),
+        hal.etha.ra8_etha_disable_irq(soc.etha.k_ra8_etha_port_0, soc.etha.k_ra8_etha_irq_class_1, 0x00000001),
     );
     try std.testing.expectEqual(@as(u32, 0xAAAAAAAA), soc.etha.ra8_etha(soc.etha.k_ra8_etha_port_0).*.EAEIE0);
     try std.testing.expectEqual(@as(u32, 0x55555554), soc.etha.ra8_etha(soc.etha.k_ra8_etha_port_0).*.EAEIE1);

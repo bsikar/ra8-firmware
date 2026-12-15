@@ -10,6 +10,7 @@
 const std = @import("std");
 const c = @import("c");
 const soc = @import("soc_ra8");
+const hal = @import("ra8_hal");
 
 const k_t_payload_b2: u16 = 0x30;
 const k_t_payload_b3: u16 = 0x40;
@@ -66,7 +67,7 @@ test "ra8_usb_host_set_target rejects bad speed / addr, applies DEVSEL" {
     const reg = soc.usb.ra8_usb_fs();
     try std.testing.expectEqual(
         k_thb_dev_addr,
-        (reg.*.DCPMAXP >> @intCast(c.k_ra8_usb_devsel_shift)) & @as(u16, @intCast(c.k_ra8_usb_devsel_field_mask)),
+        (reg.*.DCPMAXP >> @intCast(hal.usb.devsel_shift)) & @as(u16, @intCast(hal.usb.devsel_field_mask)),
     );
 }
 
@@ -107,7 +108,7 @@ test "ra8_usb_host_pipe_setup configures a bulk pipe and clears status" {
     try std.testing.expectEqual(@as(u16, 0), reg.*.PIPESEL);
     try std.testing.expectEqual(k_thb_ep, reg.*.PIPECFG & @as(u16, @intCast(soc.usb.k_ra8_pipecfg_epnum_mask)));
     try std.testing.expect((reg.*.PIPECFG & @as(u16, @intCast(soc.usb.k_ra8_pipecfg_type_mask))) == @as(u16, @intCast(soc.usb.k_ra8_pipecfg_type_bulk)));
-    try std.testing.expectEqual(k_thb_mps, reg.*.PIPEMAXP & @as(u16, @intCast(c.k_ra8_usb_pipemaxp_mxps)));
+    try std.testing.expectEqual(k_thb_mps, reg.*.PIPEMAXP & @as(u16, @intCast(hal.usb.pipemaxp_mxps)));
     const pbit = pipeBit(@intCast(k_thb_pipe));
     try std.testing.expectEqual(@as(u16, 0), reg.*.BRDYSTS & pbit);
     try std.testing.expectEqual(@as(u16, 0), reg.*.BEMPSTS & pbit);

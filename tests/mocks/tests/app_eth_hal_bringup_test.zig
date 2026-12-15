@@ -6,6 +6,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const hal = @import("ra8_hal");
 
 fn resetWorld() void {
     c.ra8_fake_mmap_reset();
@@ -19,7 +20,7 @@ test "eth_hal_bringup: eswclk + coma + rgmii golden" {
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_cgc_eswclk_init());
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_enable(c.k_ra8_mstp_eswm));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_coma_bringup());
+    try std.testing.expectEqual(c.k_ra8_ok, hal.eth.coma.ra8_eth_coma_bringup());
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_eth_rgmii_select(c.k_ra8_eth_mii_port_1));
 
     try std.testing.expectEqual(
@@ -48,7 +49,7 @@ test "eth_hal_bringup: COMA CABPIRM.BPR timeout aborts the flow" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_cgc_eswclk_init());
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_enable(c.k_ra8_mstp_eswm));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(c.ra8_coma_cabpirm()));
-    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.ra8_eth_coma_bringup());
+    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, hal.eth.coma.ra8_eth_coma_bringup());
     try std.testing.expectEqual(@as(u32, 0), c.ra8_eswm_miicr1().*);
 
     c.ra8_fake_mmio_reset();

@@ -18,7 +18,6 @@ const specs_b = [_]part2a.MiscSpec{
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_fake_mmio.h"
         \\#include "ra8_flash.h"
-        \\#include "ra8_flash_internal.h"
         \\
         ,
     },
@@ -45,7 +44,6 @@ const specs_b = [_]part2a.MiscSpec{
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_flash.h"
-        \\#include "ra8_flash_internal.h"
         \\
         ,
     },
@@ -59,7 +57,6 @@ const specs_b = [_]part2a.MiscSpec{
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_fake_mmio.h"
         \\#include "ra8_flash.h"
-        \\#include "ra8_flash_internal.h"
         \\
         ,
     },
@@ -85,7 +82,6 @@ const specs_b = [_]part2a.MiscSpec{
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_fake_mmio.h"
         \\#include "ra8_flash.h"
-        \\#include "ra8_flash_internal.h"
         \\
         ,
     },
@@ -277,7 +273,6 @@ const specs_b = [_]part2a.MiscSpec{
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_lvd.h"
-        \\#include "ra8_lvd_internal.h"
         \\
         ,
     },
@@ -289,7 +284,6 @@ const specs_b = [_]part2a.MiscSpec{
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_lvd.h"
-        \\#include "ra8_lvd_internal.h"
         \\
         ,
     },

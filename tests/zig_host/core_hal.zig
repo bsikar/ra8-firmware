@@ -174,6 +174,7 @@ pub const CoreHalBundle = struct {
         if (exe.root_module.root_source_file != null) {
             exe.root_module.addImport("ra8_core", self.zig_archives.ra8_core_mod);
             exe.root_module.addImport("ra8_board_ek_ra8d2", self.zig_archives.ra8_board_ek_ra8d2_mod);
+            exe.root_module.addImport("ra8_hal", self.zig_archives.ra8_hal_mod);
         }
         exe.root_module.linkSystemLibrary("m", .{});
         paths.applyHostImagePin(exe, target);

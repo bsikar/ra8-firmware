@@ -13,7 +13,6 @@ const specs_b = [_]part1a.MiscSpec{
         .root_source = "misc/tests/ra8_bscan_test.zig",
         .headers =
         \\#include <stdint.h>
-        \\#include "ra8_bscan.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
         \\
@@ -23,7 +22,6 @@ const specs_b = [_]part1a.MiscSpec{
         .name = "test_ra8_cac",
         .root_source = "misc/tests/ra8_cac_test.zig",
         .headers =
-        \\#include "ra8_cac.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_fake_mmio.h"
@@ -36,7 +34,6 @@ const specs_b = [_]part1a.MiscSpec{
         .root_source = "misc/tests/ra8_cache_test.zig",
         .headers =
         \\#include <stdint.h>
-        \\#include "ra8_cache.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
         \\
@@ -162,7 +159,6 @@ const specs_b = [_]part1a.MiscSpec{
         .name = "test_ra8_cnecc",
         .root_source = "misc/tests/ra8_cnecc_test.zig",
         .headers =
-        \\#include "ra8_cnecc.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fake_irq.h"
         \\#include "ra8_fake_mmap.h"
@@ -177,7 +173,6 @@ const specs_b = [_]part1a.MiscSpec{
         .root_source = "misc/tests/ra8_cnecc_cov_test.zig",
         .headers =
         \\#include "ra8_board_memmap.h"
-        \\#include "ra8_cnecc.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fake_irq.h"
         \\#include "ra8_fake_mmap.h"
@@ -190,7 +185,6 @@ const specs_b = [_]part1a.MiscSpec{
         .name = "test_ra8_cnecc_isr",
         .root_source = "misc/tests/ra8_cnecc_isr_test.zig",
         .headers =
-        \\#include "ra8_cnecc.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fake_irq.h"
         \\#include "ra8_fake_mmap.h"
@@ -310,7 +304,6 @@ const specs_b = [_]part1a.MiscSpec{
         .name = "test_ra8_doc",
         .root_source = "misc/tests/ra8_doc_test.zig",
         .headers =
-        \\#include "ra8_doc.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
         \\
@@ -320,7 +313,6 @@ const specs_b = [_]part1a.MiscSpec{
         .name = "test_ra8_doc_window",
         .root_source = "misc/tests/ra8_doc_window_test.zig",
         .headers =
-        \\#include "ra8_doc.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
         \\
@@ -330,7 +322,6 @@ const specs_b = [_]part1a.MiscSpec{
         .name = "test_ra8_dotf",
         .root_source = "misc/tests/ra8_dotf_test.zig",
         .headers =
-        \\#include "ra8_dotf.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_mstp.h"
@@ -341,7 +332,6 @@ const specs_b = [_]part1a.MiscSpec{
         .name = "test_ra8_dotf_ctrl",
         .root_source = "misc/tests/ra8_dotf_ctrl_test.zig",
         .headers =
-        \\#include "ra8_dotf.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_fake_mmio.h"
@@ -355,7 +345,6 @@ const specs_b = [_]part1a.MiscSpec{
         .headers =
         \\#include "ra8_board_memmap.h"
         \\#include "ra8_drw.h"
-        \\#include "ra8_drw_internal.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_mstp.h"
@@ -372,7 +361,6 @@ const specs_b = [_]part1a.MiscSpec{
         \\#include "ra8_attributes.h"
         \\#include "ra8_board_memmap.h"
         \\#include "ra8_drw.h"
-        \\#include "ra8_drw_mve.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_mstp.h"
@@ -386,8 +374,6 @@ const specs_b = [_]part1a.MiscSpec{
         \\#include "ra8_attributes.h"
         \\#include "ra8_board_memmap.h"
         \\#include "ra8_drw.h"
-        \\#include "ra8_drw_dlist.h"
-        \\#include "ra8_drw_internal.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_mstp.h"
@@ -398,7 +384,6 @@ const specs_b = [_]part1a.MiscSpec{
         .name = "test_ra8_dtc",
         .root_source = "misc/tests/ra8_dtc_test.zig",
         .headers =
-        \\#include "ra8_dtc.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_isr.h"
@@ -422,7 +407,6 @@ const specs_b = [_]part1a.MiscSpec{
         .name = "test_ra8_elc",
         .root_source = "misc/tests/ra8_elc_test.zig",
         .headers =
-        \\#include "ra8_elc.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_mstp.h"

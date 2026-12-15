@@ -7,6 +7,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const hal = @import("ra8_hal");
 
 const k_t_reg_lp_ability: u8 = 5;
 const k_t_reg_gbit_status: u8 = 10;
@@ -227,7 +228,7 @@ test "rmac_phy link_status MC/DC: link_up && auto_neg_done" {
 // - V2: err=ok, mask&val!=0 -> true
 // - V3: err=fail, mask&val!=0 -> false
 test "rmac_phy MC/DC: speed_ok AND" {
-    try std.testing.expect(!c.priv_ra8_rmac_phy_internal_speed_ok(c.k_ra8_ok, 0x0000, 0x0800));
-    try std.testing.expect(c.priv_ra8_rmac_phy_internal_speed_ok(c.k_ra8_ok, 0x0800, 0x0800));
-    try std.testing.expect(!c.priv_ra8_rmac_phy_internal_speed_ok(c.k_ra8_err_invalid_arg, 0x0800, 0x0800));
+    try std.testing.expect(!hal.eth.priv_ra8_rmac_phy_internal_speed_ok(c.k_ra8_ok, 0x0000, 0x0800));
+    try std.testing.expect(hal.eth.priv_ra8_rmac_phy_internal_speed_ok(c.k_ra8_ok, 0x0800, 0x0800));
+    try std.testing.expect(!hal.eth.priv_ra8_rmac_phy_internal_speed_ok(c.k_ra8_err_invalid_arg, 0x0800, 0x0800));
 }

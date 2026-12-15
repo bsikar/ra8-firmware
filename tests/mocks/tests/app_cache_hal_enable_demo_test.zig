@@ -6,6 +6,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const hal = @import("ra8_hal");
 
 const k_a_ccr: usize = 0xE000ED14;
 const k_a_ctr: usize = 0xE000ED7C;
@@ -40,8 +41,8 @@ test "cache_hal_enable_demo: boot HAL sequence enables I+D cache" {
     reg(k_a_iciallu).* = k_a_sentinel;
     reg(k_a_dcisw).* = k_a_sentinel;
 
-    c.ra8_cache_icache_enable();
-    c.ra8_cache_dcache_enable();
+    hal.sys.cache.ra8_cache_icache_enable();
+    hal.sys.cache.ra8_cache_dcache_enable();
 
     const both = k_a_ccr_ic | k_a_ccr_dc;
     try std.testing.expectEqual(both, reg(k_a_ccr).* & both);
@@ -61,7 +62,7 @@ test "cache_hal_enable_demo: cacheable-SRAM round-trip matches" {
 
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_cache_dcache_clean_invalidate_by_addr(&buf, @intCast(buf.len)),
+        hal.sys.cache.ra8_cache_dcache_clean_invalidate_by_addr(&buf, @intCast(buf.len)),
     );
     try std.testing.expect(reg(k_a_dccimvac).* != k_a_sentinel);
 

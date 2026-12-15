@@ -261,7 +261,6 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_hal_internal.h"
         \\#include "ra8_io_blockdev.h"
         \\#include "ra8_io_blockdev_usbmsc.h"
         \\#include "ra8_mstp.h"

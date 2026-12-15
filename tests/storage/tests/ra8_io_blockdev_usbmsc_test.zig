@@ -6,6 +6,7 @@
 const std = @import("std");
 const c = @import("c");
 const ra8_io = @import("ra8_io");
+const hal = @import("ra8_hal");
 
 const k_test_usbmsc_lun: u8 = 3;
 const k_test_usbmsc_lun_reject: u8 = 5;
@@ -55,7 +56,7 @@ test "usbmsc read bounds the run and forwards the bound LUN" {
     try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_io_blockdev_read(&bd, 0, k_test_usbmsc_one_block, &buf));
 
     state.lun = k_test_usbmsc_lun_poked;
-    c.g_usb_hmsc_state.attached = true;
+    hal.usb.g_usb_hmsc_state.attached = true;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_io_blockdev_read(&bd, 0, k_test_usbmsc_one_block, &buf));
 }
 
@@ -72,7 +73,7 @@ test "usbmsc write bounds the run and forwards the bound LUN" {
     try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_io_blockdev_write(&bd, 0, k_test_usbmsc_one_block, &buf));
 
     state.lun = k_test_usbmsc_lun_poked;
-    c.g_usb_hmsc_state.attached = true;
+    hal.usb.g_usb_hmsc_state.attached = true;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_io_blockdev_write(&bd, 0, k_test_usbmsc_one_block, &buf));
 }
 
@@ -89,7 +90,7 @@ test "usbmsc get_caps propagates the class-layer refusal" {
     try std.testing.expectEqual(@as(u32, 0), caps.block_count);
 
     state.lun = k_test_usbmsc_lun_poked;
-    c.g_usb_hmsc_state.attached = true;
+    hal.usb.g_usb_hmsc_state.attached = true;
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_io_blockdev_get_caps(&bd, &caps));
     try std.testing.expectEqual(@as(u32, 0), caps.block_count);
 }

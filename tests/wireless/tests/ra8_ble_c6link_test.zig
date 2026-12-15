@@ -6,6 +6,7 @@
 const std = @import("std");
 const c = @import("c");
 const c6m = @import("c6_model_api").forC(c);
+const hal = @import("ra8_hal");
 
 const k_scan_interval: u16 = 0x0040;
 const k_scan_window: u16 = 0x0020;
@@ -48,7 +49,7 @@ fn prepStack() !void {
 
     const cfg = c.ra8_ble_config_t{ .use_external_osc = 0, .deep_sleep_enable = 0 };
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_ble_open(&cfg));
-    c.ra8_ble_test_reset_capture();
+    hal.ble.ra8_ble_test_reset_capture();
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ble_hci_c6link_init(c6m.priv_c6link_test_link()));
     try std.testing.expect(c.ble_hci_c6link_is_bound());
 
@@ -190,7 +191,7 @@ test "ble_hci_c6link inbound dispatch and transport faults" {
     try std.testing.expectEqual(errCode(c.k_ra8_err_not_initialized), c.ra8_ble_set_advertising_enable(1));
     try std.testing.expectEqual(errCode(c.k_ra8_err_not_initialized), c.ra8_ble_dispatch());
     var loop_len: u16 = 0;
-    _ = c.ra8_ble_test_tx_capture(&loop_len);
+    _ = hal.ble.ra8_ble_test_tx_capture(&loop_len);
     try std.testing.expectEqual(@as(u16, 0), loop_len);
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_ble_close());
 }

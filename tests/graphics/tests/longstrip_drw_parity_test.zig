@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const hal = @import("ra8_hal");
 
 const k_p_fb_addr: usize = c.k_ra8_board_sdram_base;
 const k_p_tex_addr: u32 = @intCast(c.k_ra8_board_sdram_base + 0x100000);
@@ -113,7 +114,7 @@ fn internalHwBlitAdapter(
     view_h: u16,
 ) callconv(.c) c.ra8_err_t {
     const ctx: *ParityCtx = @ptrCast(@alignCast(raw_ctx.?));
-    const job = c.ra8_drw_mve_band_blit_t{
+    const job = hal.drw.BandBlit{
         .src_pixels = pixels,
         .src_w = src_w,
         .src_h = src_h,
@@ -129,7 +130,7 @@ fn internalHwBlitAdapter(
         .fb_pitch_px = ctx.pitch,
         .poll_budget = k_p_budget,
     };
-    const rc = c.ra8_drw_mve_blit_band(&job);
+    const rc = hal.drw.ra8_drw_mve_blit_band(&job);
     if (rc != c.k_ra8_ok) return rc;
 
     var clip: c.longstrip_clip_rect_t = .{};

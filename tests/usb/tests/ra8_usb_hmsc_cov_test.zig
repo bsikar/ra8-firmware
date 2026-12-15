@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const hal = @import("ra8_hal");
 
 const k_test_lun_ok: u8 = 0;
 const k_test_lun_bad: u8 = 5;
@@ -18,7 +19,7 @@ fn prep() void {
 }
 
 fn markAttached() void {
-    c.g_usb_hmsc_state.attached = true;
+    hal.usb.g_usb_hmsc_state.attached = true;
 }
 
 test "inquiry (attached) builds CDB + pushes CBW, bulk-OUT wait times out" {
