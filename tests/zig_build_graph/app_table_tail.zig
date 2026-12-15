@@ -64,7 +64,7 @@ pub const apps = [_]CrossApp{
                 "libs/ra8_psa_crypto/inc",
                 "libs/ra8_dfu/inc",
             },
-            .zig_archives = &.{.{ .dep = "ra8_zig_tls", .artifact = "ra8_zig_tls_compat" }},
+            .zig_archives = &.{.{ .dep = "ra8_tls", .artifact = "ra8_tls_compat" }},
         },
     },
     .{

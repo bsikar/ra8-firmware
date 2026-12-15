@@ -15,6 +15,6 @@
         .defines = .{
             "-DRA8_ENABLE_ROOT_OF_TRUST",
         },
-        .zig_archives = .{.{ .dep = "ra8_zig_tls", .artifact = "ra8_zig_tls_compat" }},
+        .zig_archives = .{.{ .dep = "ra8_tls", .artifact = "ra8_tls_compat" }},
     },
 }

@@ -18,8 +18,8 @@ pub const mbedtls = Middleware{
     .replaced_basenames = &.{},
     .project_sources = &.{},
     .private_include_dirs = &.{},
-    .public_include_dirs = &.{"gen:ra8_zig_tls:tls_headers"},
-    .public_system_include_dirs = &.{"gen:ra8_zig_tls:tls_headers"},
+    .public_include_dirs = &.{"gen:ra8_tls:tls_headers"},
+    .public_system_include_dirs = &.{"gen:ra8_tls:tls_headers"},
     .public_defines = &.{
         "-DMBEDTLS_CONFIG_FILE=<mbedtls_config.h>",
         "-DTF_PSA_CRYPTO_CONFIG_FILE=<tf_psa_crypto_config.h>",
@@ -27,8 +27,8 @@ pub const mbedtls = Middleware{
     .link_options = &.{},
     .link_objects = true,
     .zig_archives = &.{
-        .{ .dep = "ra8_zig_tls", .artifact = "ra8_zig_tls_compat" },
-        .{ .dep = "ra8_zig_tls", .artifact = "ra8_zig_tls_mbedtls" },
+        .{ .dep = "ra8_tls", .artifact = "ra8_tls_compat" },
+        .{ .dep = "ra8_tls", .artifact = "ra8_tls_mbedtls" },
     },
 };
 

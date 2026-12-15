@@ -94,38 +94,6 @@ pub const RsipHooks = struct {
     ) callconv(.c) u16 = null,
 };
 
-/// Binds directly to `libs/ra8_hal` extern RSIP C ABI symbols when linked on silicon.
-/// Lazily resolved so standalone host tests have zero unresolved extern symbols.
-pub fn ra8HalHooks() RsipHooks {
-    const Hal = struct {
-        const hal_abi = @import("ra8_hal").abi;
-        fn ra8_rsip_get_backend(op: u8) callconv(.c) u8 { return hal_abi.ra8_rsip_get_backend(op); }
-        fn ra8_rsip_trng_read(buf: ?[*]u8, len: u32) callconv(.c) u16 { return hal_abi.ra8_rsip_trng_read(buf, len); }
-        fn ra8_rsip_sha256(msg: ?[*]const u8, msg_len: u32, digest: ?[*]u8) callconv(.c) u16 {
-            return hal_abi.ra8_rsip_sha256(msg.?, msg_len, digest.?);
-        }
-        fn ra8_rsip_aes128_install_plain(key: ?[*]const u8, out: ?*RsipHandle) callconv(.c) u16 { return hal_abi.ra8_rsip_aes128_install_plain(key, out); }
-        fn ra8_rsip_aes256_install_plain(key: ?[*]const u8, out: ?*RsipHandle) callconv(.c) u16 { return hal_abi.ra8_rsip_aes256_install_plain(key, out); }
-        fn ra8_rsip_aes_gcm(key: ?*const RsipHandle, dir: u8, iv: ?[*]const u8, aad: ?[*]const u8, aad_len: u32, in: ?[*]const u8, out: ?[*]u8, in_len: u32, tag_buf: ?[*]u8) callconv(.c) u16 {
-            return hal_abi.ra8_rsip_aes_gcm(key, dir, iv, aad, aad_len, in, out, in_len, tag_buf);
-        }
-        fn ra8_rsip_chacha20_install_plain(key: ?[*]const u8, out: ?*RsipHandle) callconv(.c) u16 { return hal_abi.ra8_rsip_chacha20_install_plain(key, out); }
-        fn ra8_rsip_chacha20_poly1305(key: ?*const RsipHandle, dir: u8, nonce: ?[*]const u8, aad: ?[*]const u8, aad_len: u32, in: ?[*]const u8, out: ?[*]u8, in_len: u32, tag_buf: ?[*]u8) callconv(.c) u16 {
-            return hal_abi.ra8_rsip_chacha20_poly1305(key, dir, nonce, aad, aad_len, in, out, in_len, tag_buf);
-        }
-    };
-    return .{
-        .get_backend = &Hal.ra8_rsip_get_backend,
-        .trng_read = &Hal.ra8_rsip_trng_read,
-        .sha256 = &Hal.ra8_rsip_sha256,
-        .aes128_install_plain = &Hal.ra8_rsip_aes128_install_plain,
-        .aes256_install_plain = &Hal.ra8_rsip_aes256_install_plain,
-        .aes_gcm = &Hal.ra8_rsip_aes_gcm,
-        .chacha20_install_plain = &Hal.ra8_rsip_chacha20_install_plain,
-        .chacha20_poly1305 = &Hal.ra8_rsip_chacha20_poly1305,
-    };
-}
-
 pub const Telemetry = struct {
     hw_trng_calls: u32 = 0,
     hw_sha256_calls: u32 = 0,

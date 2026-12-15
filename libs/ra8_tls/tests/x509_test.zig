@@ -5,7 +5,7 @@
 //! failure-mode verification tests (zero heap allocation).
 
 const std = @import("std");
-const tls = @import("ra8_zig_tls");
+const tls = @import("ra8_tls");
 const asn1 = tls.asn1;
 const crypto = tls.crypto;
 const x509 = tls.x509;

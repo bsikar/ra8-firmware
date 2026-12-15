@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig PSA Crypto 1.x ABI declarations implemented by `ra8_zig_tls_compat`.
+//! Pure-Zig PSA Crypto 1.x ABI declarations implemented by `ra8_tls_compat`.
 
 pub const PsaKeyPolicy = extern struct {
     usage: u32 = 0,

@@ -5,7 +5,7 @@
 //! KeyUpdate, RSIP hybrid provider, C transport adapter, and fault-injection tests.
 
 const std = @import("std");
-const tls = @import("ra8_zig_tls");
+const tls = @import("ra8_tls");
 const asn1 = tls.asn1;
 const cli = tls.client;
 const crypto = tls.crypto;

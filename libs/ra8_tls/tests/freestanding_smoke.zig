@@ -5,9 +5,9 @@
 //! of every major subsystem (RSIP hybrid crypto, KeyVault, X.509 verifier,
 //! TLS 1.3 Client) under `thumb-freestanding-eabihf` with zero heap/OS usage.
 
-const tls = @import("ra8_zig_tls");
+const tls = @import("ra8_tls");
 
-export fn ra8_zig_tls_freestanding_probe(
+export fn ra8_tls_freestanding_probe(
     tr: *tls.client.Ra8TlsCTransport,
     store: *const tls.x509_verify.TrustStore,
     now_unix: i64,

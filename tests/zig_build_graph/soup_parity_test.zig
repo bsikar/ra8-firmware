@@ -82,11 +82,11 @@ test "RA8FW-1474: nimble resolves to ra8_zig_ble_compat archive and headers" {
     try std.testing.expectEqual(@as(usize, 2), mw.nimble.zig_sources.len);
 }
 
-test "RA8FW-1475: mbedtls resolves to ra8_zig_tls archives and headers" {
+test "RA8FW-1475: mbedtls resolves to ra8_tls archives and headers" {
     try std.testing.expect(containsStr(mw.mbedtls.public_defines, "-DMBEDTLS_CONFIG_FILE=<mbedtls_config.h>"));
     try std.testing.expect(containsStr(mw.mbedtls.public_defines, "-DTF_PSA_CRYPTO_CONFIG_FILE=<tf_psa_crypto_config.h>"));
-    try std.testing.expectEqualStrings("ra8_zig_tls_compat", mw.mbedtls.zig_archives[0].artifact);
-    try std.testing.expectEqualStrings("ra8_zig_tls_mbedtls", mw.mbedtls.zig_archives[1].artifact);
+    try std.testing.expectEqualStrings("ra8_tls_compat", mw.mbedtls.zig_archives[0].artifact);
+    try std.testing.expectEqualStrings("ra8_tls_mbedtls", mw.mbedtls.zig_archives[1].artifact);
 }
 
 test "RA8FW-1477: esp_hosted resolves to ra8_zig_c6proto archives and headers" {

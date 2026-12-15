@@ -2,10 +2,10 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! C-ABI compatibility exports for Mbed TLS 4.x SSL/X.509 backed by
-//! `ra8_zig_tls.client` and `ra8_zig_tls.x509_verify`.
+//! `ra8_tls.client` and `ra8_tls.x509_verify`.
 
 const std = @import("std");
-const ztls = @import("ra8_zig_tls");
+const ztls = @import("ra8_tls");
 const zcrypto = ztls.crypto;
 const zclient = ztls.client;
 const zx509 = ztls.x509;

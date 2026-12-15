@@ -19,7 +19,7 @@
             "libs/ra8_tz_secure_boot/inc",
         },
         .ns_memory_map = true,
-        .zig_archives = .{.{ .dep = "ra8_zig_tls", .artifact = "ra8_zig_tls_compat" }},
+        .zig_archives = .{.{ .dep = "ra8_tls", .artifact = "ra8_tls_compat" }},
     },
     .ns = .{
         .name = "secure_boot_ns_hil_ns",
