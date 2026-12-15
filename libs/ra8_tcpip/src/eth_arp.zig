@@ -194,7 +194,7 @@ pub const ArpTable = struct {
     /// Look up a resolved, non-expired MAC address for `ip`.
     pub fn lookup(self: *const ArpTable, ip: types.Ipv4Addr, now_ms: u64) ?types.MacAddr {
         if (ip.isBroadcast()) return types.MacAddr.broadcast;
-        for (self.entries) |entry| {
+        for (&self.entries) |*entry| {
             if (!entry.valid or !entry.resolved) continue;
             if (!entry.ip.eql(ip)) continue;
             if (now_ms >= entry.updated_ms and (now_ms - entry.updated_ms) > self.ttl_ms) {
@@ -278,7 +278,7 @@ pub const ArpTable = struct {
 
     pub fn countResolved(self: *const ArpTable, now_ms: u64) usize {
         var total: usize = 0;
-        for (self.entries) |entry| {
+        for (&self.entries) |*entry| {
             if (!entry.valid or !entry.resolved) continue;
             if (now_ms >= entry.updated_ms and (now_ms - entry.updated_ms) <= self.ttl_ms) {
                 total += 1;

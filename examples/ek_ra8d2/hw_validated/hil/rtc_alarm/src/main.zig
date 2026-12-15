@@ -4,7 +4,8 @@
 //! RTC alarm / periodic demo for EK-RA8D2 (rtc_alarm).
 //! [Ring 6 / APP] {World: S}
 
-const k_ra8_ok: u32 = 0;
+const k_ra8_ok: u16 = 0;
+const k_ra8_rtc_clk_loco: u8 = 1;
 const k_rtc_demo_baud: u32 = 115200;
 const k_rtc_demo_poll_ms: u32 = 100;
 const k_rtc_demo_advance_secs: u32 = 10;
@@ -24,13 +25,14 @@ extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringu
 extern fn ra8_board_uart_console_write(buf: [*]const u8, len: usize) callconv(.c) u32;
 extern fn ra8_isr_globals_enable() callconv(.c) void;
 extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
-extern fn ra8_rtc_init() callconv(.c) u32;
-extern fn ra8_rtc_set(dt: *const Ra8RtcDatetime) callconv(.c) u32;
-extern fn ra8_rtc_get(out_dt: *Ra8RtcDatetime) callconv(.c) u32;
-extern fn ra8_rtc_set_alarm(dt: *const Ra8RtcDatetime) callconv(.c) u32;
-extern fn ra8_rtc_set_irq_enable(mask: u8) callconv(.c) u32;
-extern fn ra8_rtc_get_status(out_mask: *u8) callconv(.c) u32;
-extern fn ra8_rtc_clear_status(mask: u8) callconv(.c) u32;
+extern fn ra8_rtc_clock_init(src: u8) callconv(.c) u16;
+extern fn ra8_rtc_init() callconv(.c) u16;
+extern fn ra8_rtc_set(dt: *const Ra8RtcDatetime) callconv(.c) u16;
+extern fn ra8_rtc_get(out_dt: *Ra8RtcDatetime) callconv(.c) u16;
+extern fn ra8_rtc_set_alarm(dt: *const Ra8RtcDatetime) callconv(.c) u16;
+extern fn ra8_rtc_set_irq_enable(mask: u8) callconv(.c) u16;
+extern fn ra8_rtc_get_status(out_mask: *u8) callconv(.c) u16;
+extern fn ra8_rtc_clear_status(mask: u8) callconv(.c) u16;
 
 const s_rtc_demo_boot_msg = "rtc: boot\r\n";
 const s_rtc_demo_log_msg = "rtc: alarm fired\r\n";
@@ -42,13 +44,14 @@ fn panicHalt() noreturn {
 fn setupOrHalt() void {
     const cfg: Ra8BoardBringupCfg = .{ .console_baud = k_rtc_demo_baud };
     var out: Ra8BoardBringupOut = .{};
-    if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) panicHalt();
+    if (ra8_board_bringup(&cfg, &out) != 0) panicHalt();
+    if (ra8_rtc_clock_init(k_ra8_rtc_clk_loco) != k_ra8_ok) panicHalt();
     if (ra8_rtc_init() != k_ra8_ok) panicHalt();
     const seed: Ra8RtcDatetime = .{ .year = 2026, .month = 1, .day = 1, .weekday = 0, .hour = 0, .minute = 0, .second = 0 };
     if (ra8_rtc_set(&seed) != k_ra8_ok) panicHalt();
 }
 
-fn armAlarm(now: *const Ra8RtcDatetime) u32 {
+fn armAlarm(now: *const Ra8RtcDatetime) u16 {
     var a = now.*;
     const s = @as(u16, a.second) + k_rtc_demo_alarm_offset_s;
     a.second = @intCast(s % k_rtc_demo_secs_per_min);

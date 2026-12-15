@@ -67,6 +67,7 @@ pub const IpSlot = struct {
     mutex_created: bool = false,
     mutex_name: [12]u8 = "nx_ip_mtx\x00\x00\x00".*,
     thread_name: [12]u8 = "nx_ip_thr\x00\x00\x00".*,
+    tx_buf: [types.ethernet_frame_max]u8 = @splat(0),
 
     pub fn lock(self: *IpSlot) void {
         if (self.mutex_created) _ = _tx_mutex_get(&self.mutex, nt.NX_WAIT_FOREVER);
@@ -133,11 +134,9 @@ pub fn flushTx(slot: *IpSlot) void {
     const driver = slot.driver orelse return;
     const ip = slot.ip_ptr orelse return;
     const pool = ip.nx_ip_default_packet_pool orelse return;
-    var tx_buf: [types.ethernet_frame_max]u8 = undefined;
-
     for (0..16) |_| {
         slot.lock();
-        const maybe_n = slot.stack.popTxFrame(&tx_buf);
+        const maybe_n = slot.stack.popTxFrame(&slot.tx_buf);
         slot.unlock();
         const n = maybe_n orelse break;
         if (n < types.ethernet_header_len) continue;
@@ -145,17 +144,17 @@ pub fn flushTx(slot: *IpSlot) void {
         var pkt_opt: ?*nt.NxPacket = null;
         if (pool_compat.nx_packet_allocate(pool, &pkt_opt, 0, nt.NX_NO_WAIT) != nt.NX_SUCCESS) break;
         const pkt = pkt_opt orelse break;
-        const payload = tx_buf[types.ethernet_header_len..n];
+        const payload = slot.tx_buf[types.ethernet_header_len..n];
         if (pool_compat.nx_packet_data_append(pkt, payload.ptr, @intCast(payload.len), pool, nt.NX_NO_WAIT) != nt.NX_SUCCESS) {
             _ = pool_compat.nx_packet_release(pkt);
             continue;
         }
-        const et: u16 = (@as(u16, tx_buf[12]) << 8) | @as(u16, tx_buf[13]);
-        const msw: c_ulong = (@as(c_ulong, tx_buf[0]) << 8) | @as(c_ulong, tx_buf[1]);
-        const lsw: c_ulong = (@as(c_ulong, tx_buf[2]) << 24) |
-            (@as(c_ulong, tx_buf[3]) << 16) |
-            (@as(c_ulong, tx_buf[4]) << 8) |
-            @as(c_ulong, tx_buf[5]);
+        const et: u16 = (@as(u16, slot.tx_buf[12]) << 8) | @as(u16, slot.tx_buf[13]);
+        const msw: c_ulong = (@as(c_ulong, slot.tx_buf[0]) << 8) | @as(c_ulong, slot.tx_buf[1]);
+        const lsw: c_ulong = (@as(c_ulong, slot.tx_buf[2]) << 24) |
+            (@as(c_ulong, slot.tx_buf[3]) << 16) |
+            (@as(c_ulong, slot.tx_buf[4]) << 8) |
+            @as(c_ulong, slot.tx_buf[5]);
         var req = nt.NxIpDriver{
             .nx_ip_driver_command = if (et == 0x0806) nt.NX_LINK_ARP_SEND else nt.NX_LINK_PACKET_SEND,
             .nx_ip_driver_ptr = ip,
@@ -230,20 +229,21 @@ pub export fn _nx_ip_create(
     const ip_u32: u32 = @truncate(ip_address);
     const mask_u32: u32 = @truncate(network_mask);
 
-    slot.* = .{
-        .in_use = true,
-        .ip_ptr = ip,
-        .driver = driver,
-        .stack = stack_mod.Stack.init(.{
-            .mac = mac,
-            .ip = types.Ipv4Addr.fromU32(ip_u32),
-            .subnet_mask = types.Ipv4Addr.fromU32(mask_u32),
-            .gateway = types.Ipv4Addr.unspecified,
-        }),
-        .resolved = (ip_u32 != 0),
-        .running = true,
-        .worker_done = false,
-    };
+    @memset(std.mem.asBytes(slot), 0);
+    slot.mutex_name = "nx_ip_mtx\x00\x00\x00".*;
+    slot.thread_name = "nx_ip_thr\x00\x00\x00".*;
+    slot.in_use = true;
+    slot.ip_ptr = ip;
+    slot.driver = driver;
+    slot.stack.initInPlace(.{
+        .mac = mac,
+        .ip = types.Ipv4Addr.fromU32(ip_u32),
+        .subnet_mask = types.Ipv4Addr.fromU32(mask_u32),
+        .gateway = types.Ipv4Addr.unspecified,
+    });
+    slot.resolved = (ip_u32 != 0);
+    slot.running = true;
+    slot.worker_done = false;
 
     if (_tx_mutex_create(&slot.mutex, &slot.mutex_name, 1) == 0) {
         slot.mutex_created = true;

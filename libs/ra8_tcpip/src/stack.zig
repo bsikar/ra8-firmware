@@ -60,6 +60,8 @@ pub const Stack = struct {
     tcp_mgr: tcp.TcpManager,
     ip_id: u16 = 1,
     stats: Stats = .{},
+    scratch_app: [types.ethernet_mtu - types.ipv4_header_min_len]u8 = @splat(0),
+    scratch_l4: [types.ethernet_mtu - types.ipv4_header_min_len]u8 = @splat(0),
 
     pub fn init(config: types.NetConfig) Stack {
         const seed: u32 = (@as(u32, config.mac.bytes[2]) << 24) |
@@ -72,6 +74,33 @@ pub const Stack = struct {
             .dns_resolver = dns.DnsResolver.init(@truncate(seed ^ 0x1357)),
             .tcp_mgr = tcp.TcpManager.init(seed ^ 0x2468_ace1),
         };
+    }
+
+    /// Initialize an existing `Stack` in place without staging a ~160 KB
+    /// temporary on the caller's stack (keeps Cortex-M85 PSPLIM happy).
+    pub fn initInPlace(self: *Stack, config: types.NetConfig) void {
+        const seed: u32 = (@as(u32, config.mac.bytes[2]) << 24) |
+            (@as(u32, config.mac.bytes[3]) << 16) |
+            (@as(u32, config.mac.bytes[4]) << 8) |
+            @as(u32, config.mac.bytes[5]);
+        @memset(std.mem.asBytes(self), 0);
+        self.config = config;
+        for (&self.pool.slots) |*s| s.generation = 1;
+        self.arp.ttl_ms = eth_arp.ArpTable.default_ttl_ms;
+        for (&self.udp_sockets.sockets) |*s| s.generation = 1;
+        self.udp_sockets.next_ephemeral = udp.SocketTable.ephemeral_start;
+        self.dhcp_client = dhcp.DhcpClient.init(config.mac, seed ^ 0x5241_3801);
+        const dns_seed: u16 = @truncate(seed ^ 0x1357);
+        self.dns_resolver.next_id = if (dns_seed == 0) 0x1000 else dns_seed;
+        for (&self.tcp_mgr.tcbs) |*t| {
+            t.generation = 1;
+            t.peer_mss = types.default_tcp_mss;
+            t.rto_ms = tcp.TcpManager.initial_rto_ms;
+        }
+        const tcp_seed = seed ^ 0x2468_ace1;
+        self.tcp_mgr.next_iss = if (tcp_seed == 0) 0x1000_0001 else tcp_seed;
+        self.tcp_mgr.next_ephemeral = tcp.TcpManager.ephemeral_start;
+        self.ip_id = 1;
     }
 
     /// Release all queued TX and ARP-pending packet pool handles.
@@ -135,8 +164,8 @@ pub const Stack = struct {
         self.expireArpPending(now_ms);
 
         // DHCP client state machine & lease application.
-        var dhcp_buf: [576]u8 = undefined;
-        if (self.dhcp_client.poll(&dhcp_buf, now_ms) catch null) |action| {
+        const dhcp_buf = self.scratch_app[0..576];
+        if (self.dhcp_client.poll(dhcp_buf, now_ms) catch null) |action| {
             self.sendUdpRaw(
                 if (action.use_zero_src_ip) types.Ipv4Addr.unspecified else self.config.ip,
                 action.dst_ip,
@@ -157,10 +186,10 @@ pub const Stack = struct {
 
         // DNS stub resolver queries & retries.
         if (!self.config.dns_server.isUnspecified() and !self.config.ip.isUnspecified()) {
-            var dns_buf: [512]u8 = undefined;
+            const dns_buf = self.scratch_app[0..512];
             var dns_emits: usize = 0;
             while (dns_emits < 4) : (dns_emits += 1) {
-                const tx = (self.dns_resolver.poll(&dns_buf, now_ms) catch null) orelse break;
+                const tx = (self.dns_resolver.poll(dns_buf, now_ms) catch null) orelse break;
                 self.sendUdpRaw(
                     self.config.ip,
                     self.config.dns_server,
@@ -175,11 +204,10 @@ pub const Stack = struct {
         // TCP timers & outbound segments.
         self.tcp_mgr.tick(now_ms);
         if (!self.config.ip.isUnspecified()) {
-            var tcp_buf: [types.ethernet_mtu - types.ipv4_header_min_len]u8 = undefined;
             var tcp_emits: usize = 0;
             while (tcp_emits < 16) : (tcp_emits += 1) {
-                const meta = (self.tcp_mgr.pollTx(self.config.ip, &tcp_buf, now_ms) catch null) orelse break;
-                self.sendIpv4(self.config.ip, meta.dst_ip, .tcp, tcp_buf[0..meta.len], now_ms) catch break;
+                const meta = (self.tcp_mgr.pollTx(self.config.ip, &self.scratch_app, now_ms) catch null) orelse break;
+                self.sendIpv4(self.config.ip, meta.dst_ip, .tcp, self.scratch_app[0..meta.len], now_ms) catch break;
             }
         }
     }
@@ -216,10 +244,9 @@ pub const Stack = struct {
         now_ms: u64,
     ) types.Error!void {
         if (self.config.ip.isUnspecified()) return error.InvalidState;
-        var icmp_buf: [types.ethernet_mtu - types.ipv4_header_min_len]u8 = undefined;
-        const n = try icmp.encodeEcho(&icmp_buf, .echo_request, identifier, sequence, payload);
+        const n = try icmp.encodeEcho(&self.scratch_app, .echo_request, identifier, sequence, payload);
         self.ping.recordSent(dst, identifier, sequence, now_ms);
-        try self.sendIpv4(self.config.ip, dst, .icmp, icmp_buf[0..n], now_ms);
+        try self.sendIpv4(self.config.ip, dst, .icmp, self.scratch_app[0..n], now_ms);
     }
 
     /// Bind a UDP socket (pass `0` for ephemeral port).
@@ -254,8 +281,8 @@ pub const Stack = struct {
     }
 
     pub fn releaseDhcp(self: *Stack, now_ms: u64) types.Error!void {
-        var dhcp_buf: [576]u8 = undefined;
-        if (try self.dhcp_client.release(&dhcp_buf)) |action| {
+        const dhcp_buf = self.scratch_app[0..576];
+        if (try self.dhcp_client.release(dhcp_buf)) |action| {
             try self.sendUdpRaw(
                 self.config.ip,
                 action.dst_ip,
@@ -402,9 +429,8 @@ pub const Stack = struct {
             .echo_request => {
                 self.stats.icmp_echo_rx += 1;
                 if (self.config.ip.isUnspecified()) return;
-                var reply_buf: [types.ethernet_mtu - types.ipv4_header_min_len]u8 = undefined;
-                const n = icmp.encodeEcho(&reply_buf, .echo_reply, msg.identifier, msg.sequence, msg.payload) catch return;
-                self.sendIpv4(self.config.ip, src_ip, .icmp, reply_buf[0..n], now_ms) catch {};
+                const n = icmp.encodeEcho(&self.scratch_app, .echo_reply, msg.identifier, msg.sequence, msg.payload) catch return;
+                self.sendIpv4(self.config.ip, src_ip, .icmp, self.scratch_app[0..n], now_ms) catch {};
             },
             .echo_reply => {
                 self.stats.icmp_reply_rx += 1;
@@ -486,9 +512,8 @@ pub const Stack = struct {
         payload: []const u8,
         now_ms: u64,
     ) types.Error!void {
-        var udp_buf: [types.ethernet_mtu - types.ipv4_header_min_len]u8 = undefined;
-        const n = try udp.encode(&udp_buf, src_ip, dst_ip, src_port, dst_port, payload);
-        try self.sendIpv4(src_ip, dst_ip, .udp, udp_buf[0..n], now_ms);
+        const n = try udp.encode(&self.scratch_l4, src_ip, dst_ip, src_port, dst_port, payload);
+        try self.sendIpv4(src_ip, dst_ip, .udp, self.scratch_l4[0..n], now_ms);
     }
 
     fn sendIpv4(
