@@ -50,6 +50,22 @@ extern "C" {
 [[nodiscard]] ra8_err_t ra8_cgc_init(void);
 
 /**
+ * @brief Program RA8P1 NPUCLK divider in SCKDIVCR2[11:8] to /2 (500 MHz).
+ *
+ * @details
+ * Unlocks PRCR group 0 (CGC), sets SCKDIVCR2.NPUCLK[11:8] = 0x1 (/2 from
+ * 1 GHz PLL1P, matching the RA8P1 500 MHz Ethos-U55 ceiling in R01DS0439EJ0130)
+ * while preserving CPUCLK0, CPUCLK1, and MRICLK, and re-locks PRCR.
+ *
+ * @pre  ::ra8_cgc_init has configured PLL1 and SCKDIVCR2.
+ * @post SCKDIVCR2.NPUCLK[11:8] == 0x1; PRCR is re-locked.
+ * @return k_ra8_ok on success.
+ * @note RA8P1 only (reserved 0 on RA8D2). Not thread-safe.
+ * @since 0.1.0
+ */
+[[nodiscard]] ra8_err_t ra8_cgc_npuclk_init(void);
+
+/**
  * @brief Switch the system clock source to HOCO (20 MHz).
  *
  * @details

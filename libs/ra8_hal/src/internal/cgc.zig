@@ -78,6 +78,10 @@ pub const pllccr_quickstart: u32 = 0xFA02;
 pub const pllccr2_quickstart: u16 = 0x0451;
 pub const sckdivcr_quickstart: u32 = 0x3223_3432;
 pub const sckdivcr2_quickstart: u16 = 0x2020;
+pub const sckdivcr2_npuclk_shift: u4 = 8;
+pub const sckdivcr2_npuclk_mask: u16 = 0x0F00;
+/// RA8P1 NPUCLK divider code /2 (500 MHz from 1 GHz PLL1P, R01DS0439EJ0130).
+pub const sckdivcr2_npuclk_div2: u16 = 0x1 << sckdivcr2_npuclk_shift;
 
 pub const scickdivcr_div4: u8 = 0x03;
 pub const scickcr_sel_pll1r: u8 = 0x08;
@@ -256,6 +260,17 @@ pub fn init(regs: anytype, ops: anytype, state: *State) u16 {
 
     publishClocks(state);
     ops.info("system clock = PLL1, CPUCLK0 = 1 GHz");
+    return ok;
+}
+
+/// Configure RA8P1 SCKDIVCR2.NPUCLK[11:8] to /2 (500 MHz from 1 GHz PLL1P),
+/// preserving CPUCLK0, CPUCLK1, and MRICLK dividers.
+pub fn initNpuclk(regs: anytype, ops: anytype) u16 {
+    ops.info("cgc_npuclk_init -> SCKDIVCR2.NPUCLK = /2 (500 MHz)");
+    regs.writeSys16(off_prcr, prcr.unlock_cgc);
+    defer regs.writeSys16(off_prcr, prcr.lock_all);
+    const cur = regs.readSys16(off_sckdivcr2);
+    regs.writeSys16(off_sckdivcr2, (cur & ~sckdivcr2_npuclk_mask) | sckdivcr2_npuclk_div2);
     return ok;
 }
 

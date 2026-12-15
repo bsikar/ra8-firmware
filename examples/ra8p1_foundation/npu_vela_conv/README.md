@@ -15,7 +15,7 @@ generated files under `tools/vela/generated/`:
 The flow is the firmware's own loader and driver end to end: `ra8_npu_load()`
 resolves the container into a 1 KiB arena (scratch, input and output regions),
 the golden input is copied into the input region (BASEP3), then
-`ra8_npu_submit()`, `ra8_npu_run()` and `ra8_npu_wait()`. The console prints
+`ra8_cgc_npuclk_init()` (`/2` = 500 MHz `SCKDIVCR2.NPUCLK`), `ra8_isr_register(ELC_EVENT_NPU_IRQ, ra8_npu_irq_handler, ...)`, `ra8_npu_submit()`, `ra8_npu_irq_arm()`, `ra8_npu_run()`, and `ra8_npu_wait_irq()`. The console prints
 `npu_vela_conv: PASS` only when all 256 output bytes (BASEP4) equal the golden.
 
 Verified under `ra8_emulator --part ra8p1` via `scripts/emu/smoke.sh --target ra8p1` and `just apps::emulator::smoke_ra8p1`.

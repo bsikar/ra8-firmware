@@ -21,6 +21,9 @@ const Regs = struct {
     pub fn writeSys8(self: *Regs, off: usize, val: u8) void {
         self.sys[off] = val;
     }
+    pub fn readSys16(self: *Regs, off: usize) u16 {
+        return std.mem.readInt(u16, self.sys[off..][0..2], .little);
+    }
     pub fn writeSys16(self: *Regs, off: usize, val: u16) void {
         std.mem.writeInt(u16, self.sys[off..][0..2], val, .little);
         if (off == c.off_prcr and self.np < self.prcr.len) {
@@ -140,4 +143,15 @@ test "useHoco, switchPll1Target, and stop detection guards" {
     try std.testing.expectEqual(c.ok, c.disableStopDetection(&ops, &state));
     c.fakeTriggerStopDetection(&state);
     try std.testing.expectEqual(@as(u32, 1), count);
+}
+
+test "cgc initNpuclk sets SCKDIVCR2.NPUCLK to /2 under PRCR" {
+    var regs: Regs = .{};
+    var ops: Ops = .{};
+    regs.writeSys16(c.off_sckdivcr2, c.sckdivcr2_quickstart);
+    try std.testing.expectEqual(c.ok, c.initNpuclk(&regs, &ops));
+    try std.testing.expectEqual(@as(u16, 0x2120), regs.readSys16(c.off_sckdivcr2));
+    try std.testing.expectEqual(@as(usize, 2), regs.np);
+    try std.testing.expectEqual(@as(u16, 0xA501), regs.prcr[0]);
+    try std.testing.expectEqual(@as(u16, 0xA500), regs.prcr[1]);
 }

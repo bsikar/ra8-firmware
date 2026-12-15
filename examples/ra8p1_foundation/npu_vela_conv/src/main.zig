@@ -38,7 +38,16 @@ pub const Arena = extern struct {
 };
 
 const ok: c_int = 0;
+const k_ra8_npu_event_irq: u16 = 0x067;
+const k_ra8_isr_prio_default: u8 = 8;
+const k_sckdivcr2_addr: usize = 0x4001_E024;
+const IsrHandler = *const fn (?*anyopaque) callconv(.c) void;
+
 extern fn ra8_cgc_init() c_int;
+extern fn ra8_cgc_npuclk_init() c_int;
+extern fn ra8_isr_init() u16;
+extern fn ra8_isr_register(event: u16, handler: IsrHandler, ctx: ?*anyopaque, priority: u8, out_slot: ?*u16) u16;
+extern fn ra8_isr_globals_enable() void;
 extern fn ra8_board_uart_console_init(baud: u32) c_int;
 extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) c_int;
 extern fn ra8_board_uart_console_flush() c_int;
@@ -46,8 +55,10 @@ extern fn ra8_npu_init() c_int;
 extern fn ra8_npu_arena_bytes(blob: *const anyopaque, blob_bytes: u32, out: *u32) c_int;
 extern fn ra8_npu_load(blob: *const anyopaque, blob_bytes: u32, arena: *const Arena, job: *Job) c_int;
 extern fn ra8_npu_submit(job: *const Job) c_int;
+extern fn ra8_npu_irq_arm() c_int;
+extern fn ra8_npu_irq_handler(ctx: ?*anyopaque) callconv(.c) void;
 extern fn ra8_npu_run() c_int;
-extern fn ra8_npu_wait() c_int;
+extern fn ra8_npu_wait_irq() c_int;
 
 const blob: [model.bytes.len]u8 align(16) = model.bytes;
 var arena_buf: [arena_bytes]u8 align(16) = undefined;
@@ -79,8 +90,9 @@ fn load(job: *Job) bool {
 
 fn execute(job: *const Job) bool {
     if (ra8_npu_submit(job) != ok) return false;
+    if (ra8_npu_irq_arm() != ok) return false;
     if (ra8_npu_run() != ok) return false;
-    return ra8_npu_wait() == ok;
+    return ra8_npu_wait_irq() == ok;
 }
 
 /// True when every output byte equals the TFLM golden.
@@ -93,7 +105,13 @@ pub fn matches(output: []const u8) bool {
 }
 
 fn runModel() bool {
+    if (ra8_cgc_npuclk_init() != ok) return false;
+    const sckdivcr2 = @as(*const volatile u16, @ptrFromInt(k_sckdivcr2_addr)).*;
+    if (((sckdivcr2 >> 8) & 0xF) != 0x1) return false;
+    if (ra8_isr_init() != 0) return false;
     if (ra8_npu_init() != ok) return false;
+    if (ra8_isr_register(k_ra8_npu_event_irq, ra8_npu_irq_handler, null, k_ra8_isr_prio_default, null) != 0) return false;
+    ra8_isr_globals_enable();
     var job = Job{};
     if (!load(&job)) return false;
     if (!execute(&job)) return false;
