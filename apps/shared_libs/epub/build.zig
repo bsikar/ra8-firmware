@@ -34,7 +34,7 @@ pub fn build(b: *std.Build) void {
         .root_source_file = b.path("src/epub_api.zig"),
         .target = target,
         .optimize = optimize,
-        .imports = &.{ .{ .name = "ra8_core", .module = core_mod }, .{ .name = "xml", .module = xml_mod } },
+        .imports = &.{ .{ .name = "ra8_core", .module = core_mod }, .{ .name = "xml", .module = xml_mod }, .{ .name = "ra8_mem", .module = mem_mod }, .{ .name = "jof", .module = jof_mod }, .{ .name = "ra8_fs", .module = fs_mod } },
     });
 
     const library_module = b.createModule(.{
@@ -69,7 +69,7 @@ pub fn build(b: *std.Build) void {
         .linkage = .static,
         .root_module = fs_module,
     });
-    installStaticLib(b, fs_library, &.{"epub_fs.h"});
+    installStaticLib(b, fs_library, &.{});
 
     // The epub open/close core ships as its own archive for the same pull
     // granularity as the fs bridge: its externs (miniz, the miniz arena, the
@@ -184,7 +184,7 @@ pub fn build(b: *std.Build) void {
         .linkage = .static,
         .root_module = entry_module,
     });
-    installStaticLib(b, entry_library, &.{"epub_entry.h"});
+    installStaticLib(b, entry_library, &.{});
 
     const entry_test_module_sut = b.createModule(.{
         .root_source_file = b.path("src/epub_entry_abi.zig"),
@@ -386,7 +386,7 @@ pub fn build(b: *std.Build) void {
         .linkage = .static,
         .root_module = img_tiles_module,
     });
-    installStaticLib(b, img_tiles_library, &.{"epub_img_tiles.h"});
+    installStaticLib(b, img_tiles_library, &.{});
 
     const img_tiles_test_module_sut = b.createModule(.{
         .imports = &.{.{ .name = "ra8_core", .module = core_mod }},

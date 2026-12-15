@@ -1,5 +1,6 @@
 const std = @import("std");
 const c = @import("c");
+const rabook_compile = @import("rabook_compile");
 const testing = std.testing;
 
 const k_mz_true: c_int = 1;
@@ -83,7 +84,7 @@ const PipeStorage = struct {
     imgpool: [k_imgpool_cap]u8 = @splat(0),
     out: [k_out_cap]u8 = @splat(0),
     xhtml: [k_xhtml_cap]u8 = @splat(0),
-    xml_workspace: c.ra8_rabook_xml_workspace_t = std.mem.zeroes(c.ra8_rabook_xml_workspace_t),
+    xml_workspace: rabook_compile.t.XmlShimWorkspace = std.mem.zeroes(rabook_compile.t.XmlShimWorkspace),
     image_raw: [k_imgraw_cap]u8 = @splat(0),
     img_scratch: [k_arena_cap]u8 = @splat(0),
     gray: [k_graypix_cap]u8 = @splat(0),
@@ -360,7 +361,7 @@ fn internalTeardown(mount: *c.ra8_fs_mount_t) !void {
 
 fn internalMakeViews(
     bufs: *c.ra8_rabook_buffers_t,
-    scr: *c.ra8_rabook_pipeline_scratch_t,
+    scr: *rabook_compile.t.PipelineScratch,
     arena: *c.ra8_img_arena_t,
 ) void {
     bufs.* = .{
@@ -382,17 +383,17 @@ fn internalMakeViews(
         .out_cap = k_out_cap,
     };
     arena.* = .{ .base = &s_pipe.img_scratch, .cap = s_pipe.img_scratch.len };
-    scr.* = std.mem.zeroes(c.ra8_rabook_pipeline_scratch_t);
+    scr.* = std.mem.zeroes(rabook_compile.t.PipelineScratch);
     scr.xhtml = &s_pipe.xhtml;
     scr.xhtml_cap = s_pipe.xhtml.len;
     scr.image_raw = &s_pipe.image_raw;
     scr.image_cap = s_pipe.image_raw.len;
-    scr.img_arena = arena;
+    scr.img_arena = @ptrCast(arena);
     scr.gray = &s_pipe.gray;
     scr.gray_cap = k_graypix_cap;
     scr.css = @ptrCast(&s_pipe.css);
     scr.css_cap = s_pipe.css.len;
-    scr.xml_workspace = &s_pipe.xml_workspace;
+    scr.xml_workspace = @ptrCast(&s_pipe.xml_workspace);
 }
 
 fn internalOpenSEpub(book: *c.epub_book_t) !void {
@@ -418,12 +419,12 @@ test "ra8_rabook_pipeline: BMP images transcoded to gray4" {
     try internalOpenSEpub(&book);
 
     var bufs: c.ra8_rabook_buffers_t = undefined;
-    var scr: c.ra8_rabook_pipeline_scratch_t = undefined;
+    var scr: rabook_compile.t.PipelineScratch = undefined;
     var arena: c.ra8_img_arena_t = undefined;
     internalMakeViews(&bufs, &scr, &arena);
     scr.max_image_edge = k_pl_clamp_edge;
 
-    try testing.expectEqual(c.k_ra8_ok, c.rabook_compile_from_epub(&book, &bufs, &scr, mount, "OUT.RAB"));
+    try testing.expectEqual(c.k_ra8_ok, rabook_compile.abi.rabook_compile_from_epub(&book, &bufs, &scr, mount, "OUT.RAB"));
     try testing.expectEqual(c.k_ra8_ok, c.epub_close(&book));
 
     _ = try readOutRab(mount);
@@ -442,11 +443,11 @@ test "ra8_rabook_pipeline: default preserves source resolution" {
     try internalOpenSEpub(&book);
 
     var bufs: c.ra8_rabook_buffers_t = undefined;
-    var scr: c.ra8_rabook_pipeline_scratch_t = undefined;
+    var scr: rabook_compile.t.PipelineScratch = undefined;
     var arena: c.ra8_img_arena_t = undefined;
     internalMakeViews(&bufs, &scr, &arena);
 
-    try testing.expectEqual(c.k_ra8_ok, c.rabook_compile_from_epub(&book, &bufs, &scr, mount, "OUT.RAB"));
+    try testing.expectEqual(c.k_ra8_ok, rabook_compile.abi.rabook_compile_from_epub(&book, &bufs, &scr, mount, "OUT.RAB"));
     try testing.expectEqual(c.k_ra8_ok, c.epub_close(&book));
 
     _ = try readOutRab(mount);
@@ -473,13 +474,13 @@ test "ra8_rabook_pipeline: gray scratch too small skips downscale image" {
     try internalOpenSEpub(&book);
 
     var bufs: c.ra8_rabook_buffers_t = undefined;
-    var scr: c.ra8_rabook_pipeline_scratch_t = undefined;
+    var scr: rabook_compile.t.PipelineScratch = undefined;
     var arena: c.ra8_img_arena_t = undefined;
     internalMakeViews(&bufs, &scr, &arena);
     scr.max_image_edge = k_pl_clamp_edge;
     scr.gray_cap = 4;
 
-    try testing.expectEqual(c.k_ra8_ok, c.rabook_compile_from_epub(&book, &bufs, &scr, mount, "OUT.RAB"));
+    try testing.expectEqual(c.k_ra8_ok, rabook_compile.abi.rabook_compile_from_epub(&book, &bufs, &scr, mount, "OUT.RAB"));
     try testing.expectEqual(c.k_ra8_ok, c.epub_close(&book));
 
     _ = try readOutRab(mount);
@@ -498,12 +499,12 @@ test "ra8_rabook_pipeline: tall cover downscales height only" {
     try internalOpenSEpub(&book);
 
     var bufs: c.ra8_rabook_buffers_t = undefined;
-    var scr: c.ra8_rabook_pipeline_scratch_t = undefined;
+    var scr: rabook_compile.t.PipelineScratch = undefined;
     var arena: c.ra8_img_arena_t = undefined;
     internalMakeViews(&bufs, &scr, &arena);
     scr.max_image_edge = k_pl_clamp_edge;
 
-    try testing.expectEqual(c.k_ra8_ok, c.rabook_compile_from_epub(&book, &bufs, &scr, mount, "OUT.RAB"));
+    try testing.expectEqual(c.k_ra8_ok, rabook_compile.abi.rabook_compile_from_epub(&book, &bufs, &scr, mount, "OUT.RAB"));
     try testing.expectEqual(c.k_ra8_ok, c.epub_close(&book));
 
     _ = try readOutRab(mount);
@@ -524,12 +525,12 @@ test "ra8_rabook_pipeline: gray8 profile stores 8-bpp rasters" {
     try internalOpenSEpub(&book);
 
     var bufs: c.ra8_rabook_buffers_t = undefined;
-    var scr: c.ra8_rabook_pipeline_scratch_t = undefined;
+    var scr: rabook_compile.t.PipelineScratch = undefined;
     var arena: c.ra8_img_arena_t = undefined;
     internalMakeViews(&bufs, &scr, &arena);
     scr.pixel_format = @intCast(c.k_book_pixfmt_gray8);
 
-    try testing.expectEqual(c.k_ra8_ok, c.rabook_compile_from_epub(&book, &bufs, &scr, mount, "OUT.RAB"));
+    try testing.expectEqual(c.k_ra8_ok, rabook_compile.abi.rabook_compile_from_epub(&book, &bufs, &scr, mount, "OUT.RAB"));
     try testing.expectEqual(c.k_ra8_ok, c.epub_close(&book));
 
     _ = try readOutRab(mount);
@@ -553,11 +554,11 @@ test "ra8_rabook_pipeline: TOC titles attach to chapters" {
     try internalOpenSEpub(&book);
 
     var bufs: c.ra8_rabook_buffers_t = undefined;
-    var scr: c.ra8_rabook_pipeline_scratch_t = undefined;
+    var scr: rabook_compile.t.PipelineScratch = undefined;
     var arena: c.ra8_img_arena_t = undefined;
     internalMakeViews(&bufs, &scr, &arena);
 
-    try testing.expectEqual(c.k_ra8_ok, c.rabook_compile_from_epub(&book, &bufs, &scr, mount, "OUT.RAB"));
+    try testing.expectEqual(c.k_ra8_ok, rabook_compile.abi.rabook_compile_from_epub(&book, &bufs, &scr, mount, "OUT.RAB"));
     try testing.expectEqual(c.k_ra8_ok, c.epub_close(&book));
 
     _ = try readOutRab(mount);
@@ -578,11 +579,11 @@ test "ra8_rabook_pipeline: absent CSS item skipped" {
     try internalOpenSEpub(&book);
 
     var bufs: c.ra8_rabook_buffers_t = undefined;
-    var scr: c.ra8_rabook_pipeline_scratch_t = undefined;
+    var scr: rabook_compile.t.PipelineScratch = undefined;
     var arena: c.ra8_img_arena_t = undefined;
     internalMakeViews(&bufs, &scr, &arena);
 
-    try testing.expectEqual(c.k_ra8_ok, c.rabook_compile_from_epub(&book, &bufs, &scr, mount, "OUT.RAB"));
+    try testing.expectEqual(c.k_ra8_ok, rabook_compile.abi.rabook_compile_from_epub(&book, &bufs, &scr, mount, "OUT.RAB"));
     try testing.expectEqual(c.k_ra8_ok, c.epub_close(&book));
 
     _ = try readOutRab(mount);
@@ -601,12 +602,12 @@ test "ra8_rabook_pipeline: CSS load error propagates" {
     try internalOpenSEpub(&book);
 
     var bufs: c.ra8_rabook_buffers_t = undefined;
-    var scr: c.ra8_rabook_pipeline_scratch_t = undefined;
+    var scr: rabook_compile.t.PipelineScratch = undefined;
     var arena: c.ra8_img_arena_t = undefined;
     internalMakeViews(&bufs, &scr, &arena);
     scr.css_cap = 4;
 
-    try testing.expectEqual(c.k_ra8_err_no_mem, c.rabook_compile_from_epub(&book, &bufs, &scr, mount, "OUT.RAB"));
+    try testing.expectEqual(c.k_ra8_err_no_mem, rabook_compile.abi.rabook_compile_from_epub(&book, &bufs, &scr, mount, "OUT.RAB"));
     try testing.expectEqual(c.k_ra8_ok, c.epub_close(&book));
 
     try internalTeardown(mount);
@@ -620,11 +621,11 @@ test "ra8_rabook_pipeline: absent image item skipped" {
     try internalOpenSEpub(&book);
 
     var bufs: c.ra8_rabook_buffers_t = undefined;
-    var scr: c.ra8_rabook_pipeline_scratch_t = undefined;
+    var scr: rabook_compile.t.PipelineScratch = undefined;
     var arena: c.ra8_img_arena_t = undefined;
     internalMakeViews(&bufs, &scr, &arena);
 
-    try testing.expectEqual(c.k_ra8_ok, c.rabook_compile_from_epub(&book, &bufs, &scr, mount, "OUT.RAB"));
+    try testing.expectEqual(c.k_ra8_ok, rabook_compile.abi.rabook_compile_from_epub(&book, &bufs, &scr, mount, "OUT.RAB"));
     try testing.expectEqual(c.k_ra8_ok, c.epub_close(&book));
 
     _ = try readOutRab(mount);
@@ -643,12 +644,12 @@ test "ra8_rabook_pipeline: chapter overflow propagates" {
     try internalOpenSEpub(&book);
 
     var bufs: c.ra8_rabook_buffers_t = undefined;
-    var scr: c.ra8_rabook_pipeline_scratch_t = undefined;
+    var scr: rabook_compile.t.PipelineScratch = undefined;
     var arena: c.ra8_img_arena_t = undefined;
     internalMakeViews(&bufs, &scr, &arena);
     scr.xhtml_cap = 4;
 
-    try testing.expectEqual(c.k_ra8_err_no_mem, c.rabook_compile_from_epub(&book, &bufs, &scr, mount, "OUT.RAB"));
+    try testing.expectEqual(c.k_ra8_err_no_mem, rabook_compile.abi.rabook_compile_from_epub(&book, &bufs, &scr, mount, "OUT.RAB"));
     try testing.expectEqual(c.k_ra8_ok, c.epub_close(&book));
 
     try internalTeardown(mount);
@@ -662,11 +663,11 @@ test "ra8_rabook_pipeline: malformed chapter propagates" {
     try internalOpenSEpub(&book);
 
     var bufs: c.ra8_rabook_buffers_t = undefined;
-    var scr: c.ra8_rabook_pipeline_scratch_t = undefined;
+    var scr: rabook_compile.t.PipelineScratch = undefined;
     var arena: c.ra8_img_arena_t = undefined;
     internalMakeViews(&bufs, &scr, &arena);
 
-    try testing.expectEqual(c.k_ra8_err_validation_failed, c.rabook_compile_from_epub(&book, &bufs, &scr, mount, "OUT.RAB"));
+    try testing.expectEqual(c.k_ra8_err_validation_failed, rabook_compile.abi.rabook_compile_from_epub(&book, &bufs, &scr, mount, "OUT.RAB"));
     try testing.expectEqual(c.k_ra8_ok, c.epub_close(&book));
 
     try internalTeardown(mount);
@@ -679,19 +680,19 @@ test "ra8_rabook_pipeline: compile-to-buffer + null guards" {
     try internalOpenSEpub(&book);
 
     var bufs: c.ra8_rabook_buffers_t = undefined;
-    var scr: c.ra8_rabook_pipeline_scratch_t = undefined;
+    var scr: rabook_compile.t.PipelineScratch = undefined;
     var arena: c.ra8_img_arena_t = undefined;
     internalMakeViews(&bufs, &scr, &arena);
 
     var blob: ?*const anyopaque = null;
     var len: u32 = 0;
-    try testing.expectEqual(c.k_ra8_ok, c.rabook_compile_from_epub_to_buffer(&book, &bufs, &scr, &blob, &len));
+    try testing.expectEqual(c.k_ra8_ok, rabook_compile.abi.rabook_compile_from_epub_to_buffer(&book, &bufs, &scr, &blob, &len));
     try testing.expect(blob != null and len > 0);
     try testing.expectEqual(c.k_ra8_ok, c.book_validate(blob, @intCast(len)));
 
-    try testing.expectEqual(c.k_ra8_err_null_ptr, c.rabook_compile_from_epub_to_buffer(null, &bufs, &scr, &blob, &len));
-    try testing.expectEqual(c.k_ra8_err_null_ptr, c.rabook_compile_from_epub_to_buffer(&book, &bufs, &scr, null, &len));
-    try testing.expectEqual(c.k_ra8_err_null_ptr, c.rabook_compile_from_epub_to_buffer(&book, &bufs, &scr, &blob, null));
+    try testing.expectEqual(c.k_ra8_err_null_ptr, rabook_compile.abi.rabook_compile_from_epub_to_buffer(null, &bufs, &scr, &blob, &len));
+    try testing.expectEqual(c.k_ra8_err_null_ptr, rabook_compile.abi.rabook_compile_from_epub_to_buffer(&book, &bufs, &scr, null, &len));
+    try testing.expectEqual(c.k_ra8_err_null_ptr, rabook_compile.abi.rabook_compile_from_epub_to_buffer(&book, &bufs, &scr, &blob, null));
     try testing.expectEqual(c.k_ra8_ok, c.epub_close(&book));
 }
 
@@ -703,13 +704,13 @@ test "ra8_rabook_pipeline: filesystem entry null guards" {
     try internalOpenSEpub(&book);
 
     var bufs: c.ra8_rabook_buffers_t = undefined;
-    var scr: c.ra8_rabook_pipeline_scratch_t = undefined;
+    var scr: rabook_compile.t.PipelineScratch = undefined;
     var arena: c.ra8_img_arena_t = undefined;
     internalMakeViews(&bufs, &scr, &arena);
 
-    try testing.expectEqual(c.k_ra8_err_null_ptr, c.rabook_compile_from_epub(null, &bufs, &scr, mount, "OUT.RAB"));
-    try testing.expectEqual(c.k_ra8_err_null_ptr, c.rabook_compile_from_epub(&book, &bufs, &scr, null, "OUT.RAB"));
-    try testing.expectEqual(c.k_ra8_err_null_ptr, c.rabook_compile_from_epub(&book, &bufs, &scr, mount, null));
+    try testing.expectEqual(c.k_ra8_err_null_ptr, rabook_compile.abi.rabook_compile_from_epub(null, &bufs, &scr, mount, "OUT.RAB"));
+    try testing.expectEqual(c.k_ra8_err_null_ptr, rabook_compile.abi.rabook_compile_from_epub(&book, &bufs, &scr, null, "OUT.RAB"));
+    try testing.expectEqual(c.k_ra8_err_null_ptr, rabook_compile.abi.rabook_compile_from_epub(&book, &bufs, &scr, mount, null));
     try testing.expectEqual(c.k_ra8_ok, c.epub_close(&book));
 
     try internalTeardown(mount);
@@ -722,14 +723,14 @@ test "ra8_rabook_pipeline: compile_init rejects bad arenas" {
     try internalOpenSEpub(&book);
 
     var bufs: c.ra8_rabook_buffers_t = undefined;
-    var scr: c.ra8_rabook_pipeline_scratch_t = undefined;
+    var scr: rabook_compile.t.PipelineScratch = undefined;
     var arena: c.ra8_img_arena_t = undefined;
     internalMakeViews(&bufs, &scr, &arena);
     bufs.out = null;
 
     var blob: ?*const anyopaque = null;
     var len: u32 = 0;
-    try testing.expectEqual(c.k_ra8_err_null_ptr, c.rabook_compile_from_epub_to_buffer(&book, &bufs, &scr, &blob, &len));
+    try testing.expectEqual(c.k_ra8_err_null_ptr, rabook_compile.abi.rabook_compile_from_epub_to_buffer(&book, &bufs, &scr, &blob, &len));
     try testing.expectEqual(c.k_ra8_ok, c.epub_close(&book));
 }
 
@@ -738,11 +739,11 @@ test "ra8_rabook_pipeline: closed book fails at chapter count" {
     var book: c.epub_book_t = std.mem.zeroes(c.epub_book_t);
 
     var bufs: c.ra8_rabook_buffers_t = undefined;
-    var scr: c.ra8_rabook_pipeline_scratch_t = undefined;
+    var scr: rabook_compile.t.PipelineScratch = undefined;
     var arena: c.ra8_img_arena_t = undefined;
     internalMakeViews(&bufs, &scr, &arena);
 
     var blob: ?*const anyopaque = null;
     var len: u32 = 0;
-    try testing.expectEqual(c.k_ra8_err_not_initialized, c.rabook_compile_from_epub_to_buffer(&book, &bufs, &scr, &blob, &len));
+    try testing.expectEqual(c.k_ra8_err_not_initialized, rabook_compile.abi.rabook_compile_from_epub_to_buffer(&book, &bufs, &scr, &blob, &len));
 }

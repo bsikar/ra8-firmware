@@ -167,7 +167,6 @@ const common_suites = [_]SuiteSpec{
         \\#include "epub.h"
         \\#include "ra8_attributes.h"
         \\#include "miniz.h"
-        \\#include "epub_internal.h"
         \\#include "ra8_err.h"
         \\#include "reflow.h"
         \\
@@ -186,7 +185,6 @@ const common_suites = [_]SuiteSpec{
         \\#include "epub.h"
         \\#include "ra8_attributes.h"
         \\#include "miniz.h"
-        \\#include "epub_internal.h"
         \\#include "ra8_err.h"
         \\#include "reflow.h"
         \\
@@ -205,7 +203,6 @@ const common_suites = [_]SuiteSpec{
         \\#include "epub.h"
         \\#include "ra8_attributes.h"
         \\#include "miniz.h"
-        \\#include "epub_internal.h"
         \\#include "ra8_err.h"
         \\#include "stb_truetype.h"
         \\
@@ -222,7 +219,6 @@ const common_suites = [_]SuiteSpec{
         \\#include <stddef.h>
         \\#include <stdint.h>
         \\#include "epub.h"
-        \\#include "epub_entry.h"
         \\#include "miniz.h"
         \\#include "ra8_err.h"
         \\
@@ -238,8 +234,6 @@ const common_suites = [_]SuiteSpec{
         \\#include <stddef.h>
         \\#include <stdint.h>
         \\#include "epub.h"
-        \\#include "epub_fs.h"
-        \\#include "epub_fs_internal.h"
         \\#include "miniz.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fs.h"
@@ -273,7 +267,6 @@ const common_suites = [_]SuiteSpec{
         \\#include <stddef.h>
         \\#include <stdint.h>
         \\#include "epub.h"
-        \\#include "epub_img_tiles.h"
         \\#include "jof.h"
         \\#include "jof_produce.h"
         \\#include "miniz.h"
@@ -308,7 +301,6 @@ const common_suites = [_]SuiteSpec{
         \\#include "epub.h"
         \\#include "ra8_attributes.h"
         \\#include "miniz.h"
-        \\#include "epub_internal.h"
         \\#include "ra8_err.h"
         \\
         ,
@@ -371,7 +363,6 @@ const common_suites = [_]SuiteSpec{
         \\#include <stdbool.h>
         \\#include <stddef.h>
         \\#include <stdint.h>
-        \\#include "epub_img_tiles.h"
         \\#include "jof.h"
         \\#include "ra8_err.h"
         \\#include "ra8_tile_cache.h"
@@ -471,6 +462,7 @@ pub fn wireEpubAndUnarchTests(b: *std.Build, ctx: special.SpecialContext) usize 
             .sanitize_c = .off,
         });
         mod.addImport("c", translator.mod);
+        mod.addImport("epub", ctx.bundle.zig_archives.epub_mod);
         for (spec.extra_include_dirs) |inc| mod.addIncludePath(b.path(inc));
         paths.addCommonIncludes(b, mod, ctx.bundle.c6proto);
 

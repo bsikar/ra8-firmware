@@ -6,6 +6,7 @@
 const std = @import("std");
 const testing = std.testing;
 const c = @import("c");
+const epub = @import("epub");
 
 const k_test_epub_dummy_byte: u8 = 0x42;
 const k_test_epub_size_zero: usize = 0;
@@ -54,20 +55,20 @@ test "epub_open MC/DC: (mem->data==NULL || mem->size==0)" {
 
 test "epub_open MC/DC: private defensive OR guards" {
     var directory: [16]u8 = @splat(0);
-    c.priv_epub_dirname("OPS/book.opf", &directory, directory.len);
+    epub.priv_epub_dirname("OPS/book.opf", &directory, directory.len);
     try testing.expectEqualStrings("OPS/", std.mem.sliceTo(&directory, 0));
-    c.priv_epub_dirname("OPS/book.opf", null, directory.len);
+    epub.priv_epub_dirname("OPS/book.opf", null, directory.len);
     directory[0] = 'x';
-    c.priv_epub_dirname("OPS/book.opf", &directory, 0);
+    epub.priv_epub_dirname("OPS/book.opf", &directory, 0);
     try testing.expectEqual(@as(u8, 'x'), directory[0]);
 
     directory[0] = 'y';
-    c.priv_epub_dirname(null, &directory, directory.len);
+    epub.priv_epub_dirname(null, &directory, directory.len);
     try testing.expectEqual(@as(u8, 0), directory[0]);
 
     var narrow: [4]u8 = @splat(0);
     narrow[0] = 'z';
-    c.priv_epub_dirname("OPS/book.opf", &narrow, narrow.len);
+    epub.priv_epub_dirname("OPS/book.opf", &narrow, narrow.len);
     try testing.expectEqualStrings("OPS", std.mem.sliceTo(&narrow, 0));
 
     s_blob[0] = k_test_epub_dummy_byte;
@@ -77,19 +78,19 @@ test "epub_open MC/DC: private defensive OR guards" {
         .ctx = &s_blob,
         .size = 1,
     };
-    try testing.expectEqual(@as(usize, 1), c.priv_epub_stream_read(&media, 0, &output, 1));
+    try testing.expectEqual(@as(usize, 1), epub.priv_epub_stream_read(&media, 0, &output, 1));
     try testing.expectEqual(s_blob[0], output);
 
     const reads_before = s_stream_reads;
-    try testing.expectEqual(@as(usize, 0), c.priv_epub_stream_read(&media, 1, &output, 1));
+    try testing.expectEqual(@as(usize, 0), epub.priv_epub_stream_read(&media, 1, &output, 1));
     try testing.expectEqual(reads_before, s_stream_reads);
 
-    try testing.expectEqual(@as(usize, 0), c.priv_epub_stream_read(null, 0, &output, 1));
+    try testing.expectEqual(@as(usize, 0), epub.priv_epub_stream_read(null, 0, &output, 1));
     media.read = null;
-    try testing.expectEqual(@as(usize, 0), c.priv_epub_stream_read(&media, 0, &output, 1));
+    try testing.expectEqual(@as(usize, 0), epub.priv_epub_stream_read(&media, 0, &output, 1));
 
     var zip: c.mz_zip_archive = std.mem.zeroes(c.mz_zip_archive);
     var book: c.epub_book_t = std.mem.zeroes(c.epub_book_t);
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.priv_epub_finish_open(null, &book));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.priv_epub_finish_open(&zip, null));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), epub.priv_epub_finish_open(null, &book));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), epub.priv_epub_finish_open(&zip, null));
 }

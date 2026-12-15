@@ -6,6 +6,7 @@
 const std = @import("std");
 const testing = std.testing;
 const c = @import("c");
+const epub = @import("epub");
 
 const k_tp_tile: u16 = 4;
 const k_tp_w: u16 = 12;
@@ -83,7 +84,7 @@ fn tpBuildAtlas() !void {
     try tpPutBytes("JOFE");
 }
 
-fn tpInitBinder(binder: *c.epub_tile_binder_t) !void {
+fn tpInitBinder(binder: *epub.EpubTileBinder) !void {
     const storage: c.ra8_tile_cache_cfg_t = .{
         .cell_mem = &s_cell_mem,
         .cell_bytes = k_tp_tile_bytes,
@@ -96,55 +97,55 @@ fn tpInitBinder(binder: *c.epub_tile_binder_t) !void {
         .decode = null,
         .decode_ctx = null,
     };
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.epub_tile_binder_init(binder, &storage, null, 0));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), epub.epub_tile_binder_init(binder, &storage, null, 0));
     try testing.expectEqual(
         @as(c.ra8_err_t, c.k_ra8_ok),
-        c.epub_tile_binder_add_ext(binder, c.jof_memstore_pread, &s_store, s_store.len, k_tp_image_id),
+        epub.epub_tile_binder_add_ext(binder, c.jof_memstore_pread, &s_store, s_store.len, k_tp_image_id),
     );
 }
 
-fn tpFetchOk(b: *c.epub_tile_binder_t, tx: u16, ty: u16) !void {
+fn tpFetchOk(b: *epub.EpubTileBinder, tx: u16, ty: u16) !void {
     var t: c.ra8_tile_t = std.mem.zeroes(c.ra8_tile_t);
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.epub_tile_binder_get(b, k_tp_image_id, tx, ty, &t));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.epub_tile_binder_put(b, t.pixels));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), epub.epub_tile_binder_get(b, k_tp_image_id, tx, ty, &t));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), epub.epub_tile_binder_put(b, t.pixels));
 }
 
 test "epub tile prefetch: pan warms the lead column, resident" {
     try tpBuildAtlas();
-    var binder: c.epub_tile_binder_t = std.mem.zeroes(c.epub_tile_binder_t);
+    var binder: epub.EpubTileBinder = std.mem.zeroes(epub.EpubTileBinder);
     try tpInitBinder(&binder);
 
     const view: c.ra8_tile_rect_t = .{ .tx0 = 0, .ty0 = 0, .tx1 = 0, .ty1 = 1 };
     var warmed: u16 = 0;
     try testing.expectEqual(
         @as(c.ra8_err_t, c.k_ra8_ok),
-        c.epub_tile_binder_prefetch_pan(&binder, k_tp_image_id, &view, c.k_ra8_tile_pan_right, k_tp_cells, &warmed),
+        epub.epub_tile_binder_prefetch_pan(&binder, k_tp_image_id, &view, c.k_ra8_tile_pan_right, k_tp_cells, &warmed),
     );
     try testing.expectEqual(@as(u16, 2), warmed);
 
     var miss_before: u32 = 0;
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_tile_cache_stats(&binder.cache, null, &miss_before, null));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_tile_cache_stats(@ptrCast(&binder.cache), null, &miss_before, null));
     try tpFetchOk(&binder, 1, 0);
     try tpFetchOk(&binder, 1, 1);
     var miss_after: u32 = 0;
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_tile_cache_stats(&binder.cache, null, &miss_after, null));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_tile_cache_stats(@ptrCast(&binder.cache), null, &miss_after, null));
     try testing.expectEqual(miss_before, miss_after);
 
     try testing.expectEqual(
         @as(c.ra8_err_t, c.k_ra8_err_not_found),
-        c.epub_tile_binder_prefetch_pan(&binder, 999, &view, c.k_ra8_tile_pan_right, 4, &warmed),
+        epub.epub_tile_binder_prefetch_pan(&binder, 999, &view, c.k_ra8_tile_pan_right, 4, &warmed),
     );
     try testing.expectEqual(
         @as(c.ra8_err_t, c.k_ra8_err_null_ptr),
-        c.epub_tile_binder_prefetch_pan(null, k_tp_image_id, &view, c.k_ra8_tile_pan_right, 4, &warmed),
+        epub.epub_tile_binder_prefetch_pan(null, k_tp_image_id, &view, c.k_ra8_tile_pan_right, 4, &warmed),
     );
     try testing.expectEqual(
         @as(c.ra8_err_t, c.k_ra8_err_null_ptr),
-        c.epub_tile_binder_prefetch_pan(&binder, k_tp_image_id, null, c.k_ra8_tile_pan_right, 4, &warmed),
+        epub.epub_tile_binder_prefetch_pan(&binder, k_tp_image_id, null, c.k_ra8_tile_pan_right, 4, &warmed),
     );
     const bad: c.ra8_tile_rect_t = .{ .tx0 = 2, .ty0 = 0, .tx1 = 1, .ty1 = 0 };
     try testing.expectEqual(
         @as(c.ra8_err_t, c.k_ra8_err_invalid_arg),
-        c.epub_tile_binder_prefetch_pan(&binder, k_tp_image_id, &bad, c.k_ra8_tile_pan_right, 4, &warmed),
+        epub.epub_tile_binder_prefetch_pan(&binder, k_tp_image_id, &bad, c.k_ra8_tile_pan_right, 4, &warmed),
     );
 }

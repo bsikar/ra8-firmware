@@ -6,6 +6,7 @@
 const std = @import("std");
 const testing = std.testing;
 const c = @import("c");
+const epub = @import("epub");
 
 const k_epub_reread_poison: usize = 123;
 const k_epub_pattern_modulus: usize = 251;
@@ -146,9 +147,9 @@ fn directRead(
 }
 
 fn streamAndVerifyBig(book: *c.epub_book_t) !u64 {
-    var rd: c.epub_entry_reader_t = std.mem.zeroes(c.epub_entry_reader_t);
+    var rd: epub.EpubEntryReader = std.mem.zeroes(epub.EpubEntryReader);
     var size: u64 = 0;
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.epub_entry_open(book, "big.dat", &rd, &size));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), epub.epub_entry_open(book, "big.dat", &rd, &size));
     try testing.expectEqual(@as(u64, k_big_bytes), size);
 
     var chunk: [k_chunk]u8 = @splat(0);
@@ -156,7 +157,7 @@ fn streamAndVerifyBig(book: *c.epub_book_t) !u64 {
     var reads: u32 = 0;
     while (true) {
         var got: usize = 0;
-        try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.epub_entry_read(&rd, &chunk, chunk.len, &got));
+        try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), epub.epub_entry_read(&rd, &chunk, chunk.len, &got));
         if (got == 0) break;
         try testing.expect(off + got <= k_big_bytes);
         try testing.expectEqualSlices(u8, s_big[@intCast(off)..][0..got], chunk[0..got]);
@@ -166,11 +167,11 @@ fn streamAndVerifyBig(book: *c.epub_book_t) !u64 {
     }
     try testing.expectEqual(@as(u64, k_big_bytes), off);
     var again: usize = k_epub_reread_poison;
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.epub_entry_read(&rd, &chunk, chunk.len, &again));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), epub.epub_entry_read(&rd, &chunk, chunk.len, &again));
     try testing.expectEqual(@as(usize, 0), again);
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.epub_entry_close(&rd));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), epub.epub_entry_close(&rd));
     try testing.expect(rd.iter == null);
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.epub_entry_close(&rd));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), epub.epub_entry_close(&rd));
     return off;
 }
 
@@ -227,26 +228,26 @@ test "epub entry: positioned read of a stored entry" {
     var win: [k_raw_bytes]u8 = @splat(0);
     var got: usize = 0;
 
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.epub_entry_pread(&book, "page.raw", 0, &win, win.len, &got));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), epub.epub_entry_pread(&book, "page.raw", 0, &win, win.len, &got));
     try testing.expectEqual(k_raw_bytes, got);
     try testing.expectEqualSlices(u8, &s_raw, &win);
 
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.epub_entry_pread(&book, "page.raw", k_win_off, &win, k_win_len, &got));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), epub.epub_entry_pread(&book, "page.raw", k_win_off, &win, k_win_len, &got));
     try testing.expectEqual(k_win_len, got);
     try testing.expectEqualSlices(u8, s_raw[k_win_off..][0..k_win_len], win[0..k_win_len]);
 
     const tail_off: u64 = k_raw_bytes - k_tail_back;
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.epub_entry_pread(&book, "page.raw", tail_off, &win, k_tail_extra, &got));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), epub.epub_entry_pread(&book, "page.raw", tail_off, &win, k_tail_extra, &got));
     try testing.expectEqual(k_tail_back, got);
     try testing.expectEqualSlices(u8, s_raw[@intCast(tail_off)..][0..k_tail_back], win[0..k_tail_back]);
 
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.epub_entry_pread(&book, "page.raw", k_raw_bytes, &win, k_tail_extra, &got));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), epub.epub_entry_pread(&book, "page.raw", k_raw_bytes, &win, k_tail_extra, &got));
     try testing.expectEqual(@as(usize, 0), got);
 
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_not_supported), c.epub_entry_pread(&book, "big.dat", 0, &win, win.len, &got));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_not_supported), epub.epub_entry_pread(&book, "big.dat", 0, &win, win.len, &got));
     try testing.expectEqual(@as(usize, 0), got);
 
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_not_found), c.epub_entry_pread(&book, "nope.bin", 0, &win, win.len, &got));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_not_found), epub.epub_entry_pread(&book, "nope.bin", 0, &win, win.len, &got));
 
     try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.epub_close(&book));
 }
@@ -257,35 +258,35 @@ test "epub entry: argument + state guards" {
     const mem: c.epub_mem_media_t = .{ .data = &s_archive, .size = s_archive_size };
     try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.epub_open(&mem, "entry.epub", &book));
 
-    var rd: c.epub_entry_reader_t = std.mem.zeroes(c.epub_entry_reader_t);
+    var rd: epub.EpubEntryReader = std.mem.zeroes(epub.EpubEntryReader);
     var sz: u64 = 0;
     var buf: [8]u8 = @splat(0);
     var got: usize = 0;
 
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.epub_entry_open(null, "x", &rd, &sz));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.epub_entry_open(&book, null, &rd, &sz));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.epub_entry_open(&book, "x", null, &sz));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_not_found), c.epub_entry_open(&book, "nope.bin", &rd, &sz));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), epub.epub_entry_open(null, "x", &rd, &sz));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), epub.epub_entry_open(&book, null, &rd, &sz));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), epub.epub_entry_open(&book, "x", null, &sz));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_not_found), epub.epub_entry_open(&book, "nope.bin", &rd, &sz));
 
-    var closed: c.epub_entry_reader_t = std.mem.zeroes(c.epub_entry_reader_t);
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.epub_entry_read(null, &buf, buf.len, &got));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.epub_entry_read(&closed, null, buf.len, &got));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.epub_entry_read(&closed, &buf, buf.len, null));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_not_initialized), c.epub_entry_read(&closed, &buf, buf.len, &got));
+    var closed: epub.EpubEntryReader = std.mem.zeroes(epub.EpubEntryReader);
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), epub.epub_entry_read(null, &buf, buf.len, &got));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), epub.epub_entry_read(&closed, null, buf.len, &got));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), epub.epub_entry_read(&closed, &buf, buf.len, null));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_not_initialized), epub.epub_entry_read(&closed, &buf, buf.len, &got));
 
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.epub_entry_open(&book, "big.dat", &rd, &sz));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_invalid_size), c.epub_entry_read(&rd, &buf, 0, &got));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.epub_entry_close(&rd));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), epub.epub_entry_open(&book, "big.dat", &rd, &sz));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_invalid_size), epub.epub_entry_read(&rd, &buf, 0, &got));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), epub.epub_entry_close(&rd));
 
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.epub_entry_close(null));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.epub_entry_pread(null, "x", 0, &buf, buf.len, &got));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.epub_entry_pread(&book, null, 0, &buf, buf.len, &got));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.epub_entry_pread(&book, "x", 0, null, buf.len, &got));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.epub_entry_pread(&book, "x", 0, &buf, buf.len, null));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), epub.epub_entry_close(null));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), epub.epub_entry_pread(null, "x", 0, &buf, buf.len, &got));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), epub.epub_entry_pread(&book, null, 0, &buf, buf.len, &got));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), epub.epub_entry_pread(&book, "x", 0, null, buf.len, &got));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), epub.epub_entry_pread(&book, "x", 0, &buf, buf.len, null));
 
     try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.epub_close(&book));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_not_initialized), c.epub_entry_open(&book, "big.dat", &rd, &sz));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_not_initialized), c.epub_entry_pread(&book, "page.raw", 0, &buf, buf.len, &got));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_not_initialized), epub.epub_entry_open(&book, "big.dat", &rd, &sz));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_not_initialized), epub.epub_entry_pread(&book, "page.raw", 0, &buf, buf.len, &got));
 }
 
 fn localHeaderOfs(name: [:0]const u8) !usize {
@@ -321,25 +322,25 @@ test "epub entry: corrupt local-header signature is refused" {
 
     var win: [k_win_len]u8 = @splat(0);
     var got: usize = k_epub_reread_poison;
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_validation_failed), c.epub_entry_pread(&book, "page.raw", 0, &win, win.len, &got));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_validation_failed), epub.epub_entry_pread(&book, "page.raw", 0, &win, win.len, &got));
     try testing.expectEqual(@as(usize, 0), got);
     try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.epub_close(&book));
 
     s_archive[lho + k_lfh_sig_byte] ^= k_corrupt_mask;
     var good: c.epub_book_t = std.mem.zeroes(c.epub_book_t);
     try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.epub_open(&mem, "entry.epub", &good));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.epub_entry_pread(&good, "page.raw", 0, &win, win.len, &got));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), epub.epub_entry_pread(&good, "page.raw", 0, &win, win.len, &got));
     try testing.expectEqual(k_win_len, got);
     try testing.expectEqualSlices(u8, s_raw[0..k_win_len], &win);
     try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.epub_close(&good));
 }
 
-fn drainEntry(rd: *c.epub_entry_reader_t, chunk: []u8) !u64 {
+fn drainEntry(rd: *epub.EpubEntryReader, chunk: []u8) !u64 {
     var off: u64 = 0;
     var reads: u32 = 0;
     while (true) {
         var got: usize = 0;
-        try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.epub_entry_read(rd, chunk.ptr, chunk.len, &got));
+        try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), epub.epub_entry_read(rd, chunk.ptr, chunk.len, &got));
         if (got == 0) break;
         off += got;
         reads += 1;
@@ -357,25 +358,25 @@ test "epub entry: close reports a CRC mismatch on a fully-read entry" {
     const mem: c.epub_mem_media_t = .{ .data = &s_archive, .size = s_archive_size };
     try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.epub_open(&mem, "entry.epub", &book));
 
-    var rd: c.epub_entry_reader_t = std.mem.zeroes(c.epub_entry_reader_t);
+    var rd: epub.EpubEntryReader = std.mem.zeroes(epub.EpubEntryReader);
     var size: u64 = 0;
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.epub_entry_open(&book, "page.raw", &rd, &size));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), epub.epub_entry_open(&book, "page.raw", &rd, &size));
     try testing.expectEqual(@as(u64, k_raw_bytes), size);
 
     var chunk: [k_chunk]u8 = @splat(0);
     const off = try drainEntry(&rd, &chunk);
     try testing.expectEqual(@as(u64, k_raw_bytes), off);
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_validation_failed), c.epub_entry_close(&rd));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_validation_failed), epub.epub_entry_close(&rd));
     try testing.expect(rd.iter == null);
     try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.epub_close(&book));
 
     s_archive[data_ofs + k_corrupt_data_ofs] ^= k_corrupt_mask;
     var good: c.epub_book_t = std.mem.zeroes(c.epub_book_t);
     try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.epub_open(&mem, "entry.epub", &good));
-    var good_rd: c.epub_entry_reader_t = std.mem.zeroes(c.epub_entry_reader_t);
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.epub_entry_open(&good, "page.raw", &good_rd, &size));
+    var good_rd: epub.EpubEntryReader = std.mem.zeroes(epub.EpubEntryReader);
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), epub.epub_entry_open(&good, "page.raw", &good_rd, &size));
     const good_off = try drainEntry(&good_rd, &chunk);
     try testing.expectEqual(@as(u64, k_raw_bytes), good_off);
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.epub_entry_close(&good_rd));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), epub.epub_entry_close(&good_rd));
     try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.epub_close(&good));
 }

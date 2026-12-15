@@ -3,6 +3,7 @@
 //!
 //! Typed Zig module facade for `apps/shared_libs/epub` (no `export fn`).
 
+const std = @import("std");
 const ra8_core = @import("ra8_core");
 const xml = @import("xml");
 
@@ -94,7 +95,7 @@ pub const EpubBook = extern struct {
 };
 
 pub extern fn epub_open_streamed(media: ?*const EpubStreamMedia, out_book: ?*EpubBook) callconv(.c) ra8_err_t;
-pub extern fn epub_open_streamed_fs(mount: ?*anyopaque, path: [*:0]const u8, io: ?*anyopaque, out_book: ?*EpubBook) callconv(.c) ra8_err_t;
+pub extern fn epub_open_streamed_fs(mount: ?*anyopaque, path: [*c]const u8, io: ?*anyopaque, out_book: ?*anyopaque) callconv(.c) ra8_err_t;
 pub extern fn epub_close(book: ?*EpubBook) callconv(.c) ra8_err_t;
 pub extern fn epub_manifest_count(book: ?*const EpubBook) callconv(.c) u16;
 pub extern fn epub_manifest_item(book: ?*const EpubBook, index: u16) callconv(.c) ?*const EpubManifestItem;
@@ -110,3 +111,103 @@ pub const abi = struct {
     pub extern fn epub_open_streamed(media: ?*const anyopaque, path: ?[*:0]const u8, out_book: ?*anyopaque) callconv(.c) u16;
     pub extern fn epub_close(book: ?*anyopaque) callconv(.c) u16;
 };
+
+const ra8_mem = @import("ra8_mem");
+const jof = @import("jof");
+
+// ---- epub_entry.h ----------------------------------------------------------
+pub const k_epub_entry_reader_reserved_bytes: usize = 7;
+
+pub const EpubEntryReader = extern struct {
+    iter: ?*anyopaque = null,
+    book: ?*EpubBook = null,
+    total: u64 = 0,
+    consumed: u64 = 0,
+    done: u8 = 0,
+    reserved: [k_epub_entry_reader_reserved_bytes]u8 = @splat(0),
+};
+
+pub extern fn epub_entry_open(book: ?*anyopaque, path: [*c]const u8, out_reader: ?*EpubEntryReader, out_size: [*c]u64) callconv(.c) ra8_err_t;
+pub extern fn epub_entry_read(reader: ?*EpubEntryReader, buf: [*c]u8, cap: usize, got: [*c]usize) callconv(.c) ra8_err_t;
+pub extern fn epub_entry_close(reader: ?*EpubEntryReader) callconv(.c) ra8_err_t;
+pub extern fn epub_entry_pread(book: ?*anyopaque, path: [*c]const u8, offset: u64, buf: [*c]u8, len: usize, got: [*c]usize) callconv(.c) ra8_err_t;
+
+// ---- epub_fs.h & epub_fs_internal.h ----------------------------------------
+pub const EpubStreamFsCtx = extern struct {
+    file: ?*anyopaque = null,
+};
+
+pub extern fn epub_close_streamed_fs(io: ?*EpubStreamFsCtx, book: ?*anyopaque) callconv(.c) ra8_err_t;
+pub extern fn priv_epub_fs_stream_read(ctx: ?*anyopaque, offset: u64, buf: ?*anyopaque, len: u32, out_read: [*c]u32) callconv(.c) ra8_err_t;
+
+// ---- epub_img_tiles.h ------------------------------------------------------
+pub const k_epub_tile_max_sources: u8 = 8;
+
+pub const JofSinkFn = ?*const fn (?*anyopaque, [*c]const u8, usize) callconv(.c) ra8_err_t;
+pub const JofPreadFn = ?*const fn (?*anyopaque, u64, [*c]u8, usize, [*c]usize) callconv(.c) ra8_err_t;
+
+pub const EpubTileSource = extern struct {
+    book: ?*anyopaque = null,
+    path: [k_epub_max_path_len]u8 = @splat(0),
+    pread: JofPreadFn = null,
+    pread_ctx: ?*anyopaque = null,
+    total_size: u64 = 0,
+    image_id: u32 = 0,
+    info: jof.Info = std.mem.zeroes(jof.Info),
+};
+
+pub const EpubTileBinder = extern struct {
+    cache: ra8_mem.Tiles = undefined,
+    sources: [k_epub_tile_max_sources]EpubTileSource = undefined,
+    source_count: u8 = 0,
+    scratch: [*c]u8 = null,
+    scratch_cap: u32 = 0,
+};
+
+pub const EpubImgLoader = extern struct {
+    book: ?*anyopaque = null,
+    scratch: [*c]u8 = null,
+    scratch_cap: usize = 0,
+};
+
+pub const EpubAtlasStore = extern struct {
+    sink: JofSinkFn = null,
+    sink_ctx: ?*anyopaque = null,
+    pread: JofPreadFn = null,
+    pread_ctx: ?*anyopaque = null,
+};
+
+pub const EpubAtlasImportCfg = extern struct {
+    tile_w: u16 = 0,
+    tile_h: u16 = 0,
+    codec: u8 = 0,
+    max_width: u16 = 0,
+    max_height: u16 = 0,
+    work: [*c]u8 = null,
+    work_cap: usize = 0,
+    webp_work: [*c]u8 = null,
+    webp_work_cap: usize = 0,
+    store: EpubAtlasStore = .{},
+};
+
+pub extern fn epub_tile_binder_init(binder: ?*EpubTileBinder, storage: ?*const anyopaque, scratch: [*c]u8, scratch_cap: u32) callconv(.c) ra8_err_t;
+pub extern fn epub_tile_binder_add(binder: ?*EpubTileBinder, book: ?*anyopaque, path: [*c]const u8, image_id: u32) callconv(.c) ra8_err_t;
+pub extern fn epub_tile_binder_add_ext(binder: ?*EpubTileBinder, pread: JofPreadFn, pread_ctx: ?*anyopaque, total_size: u64, image_id: u32) callconv(.c) ra8_err_t;
+pub extern fn epub_tile_binder_import(binder: ?*EpubTileBinder, book: ?*anyopaque, href: [*c]const u8, image_id: u32, cfg: ?*const EpubAtlasImportCfg) callconv(.c) ra8_err_t;
+pub extern fn epub_tile_binder_info(binder: ?*const EpubTileBinder, image_id: u32, out_info: ?*anyopaque) callconv(.c) ra8_err_t;
+pub extern fn epub_tile_binder_get(binder: ?*EpubTileBinder, image_id: u32, tile_x: u16, tile_y: u16, out_tile: ?*anyopaque) callconv(.c) ra8_err_t;
+pub extern fn epub_tile_binder_put(binder: ?*EpubTileBinder, pixels: [*c]const u8) callconv(.c) ra8_err_t;
+pub extern fn epub_tile_binder_prefetch_pan(binder: ?*EpubTileBinder, image_id: u32, view: ?*const anyopaque, dir: u8, max_tiles: u16, out_warmed: [*c]u16) callconv(.c) ra8_err_t;
+pub extern fn epub_reflow_img_load(ctx: ?*anyopaque, href: [*c]const u8, href_len: u32, out_bytes: [*c][*c]const u8, out_len: [*c]usize) callconv(.c) ra8_err_t;
+
+// ---- epub_internal.h -------------------------------------------------------
+pub extern fn priv_epub_mem_read(ctx: ?*anyopaque, offset: u64, buf: ?*anyopaque, len: usize) callconv(.c) usize;
+pub extern fn priv_epub_dirname(path: [*c]const u8, dst: [*c]u8, cap: usize) callconv(.c) void;
+pub extern fn priv_epub_stream_read(opaque_ctx: ?*anyopaque, file_ofs: u64, buf: ?*anyopaque, n: usize) callconv(.c) usize;
+pub extern fn priv_epub_finish_open(zip: ?*anyopaque, out_book: ?*anyopaque) callconv(.c) ra8_err_t;
+pub extern fn priv_epub_set_miniz_alloc(zip: ?*anyopaque, book: ?*anyopaque) callconv(.c) ra8_err_t;
+pub extern fn priv_epub_join_path(dir: [*c]const u8, name: [*c]const u8, dst: [*c]u8, cap: usize) callconv(.c) void;
+pub extern fn priv_epub_glyph_dim_invalid(w: c_int, h: c_int) callconv(.c) bool;
+pub extern fn priv_epub_book_not_ready(in_use: u8, zip_archive_active: u8) callconv(.c) bool;
+pub extern fn priv_epub_zip_guard_archive(zip: ?*anyopaque) callconv(.c) ra8_err_t;
+pub extern fn priv_epub_zip_guard_entry(st: ?*const anyopaque) callconv(.c) ra8_err_t;

@@ -143,7 +143,6 @@ pub const common_include_dirs = [_][]const u8{
     "../libs/ra8_box/inc",
     "../apps/shared_libs/book/inc",
     "../apps/shared_libs/rabook_compile/inc",
-    "../apps/shared_libs/rabook_import/inc",
     "../libs/ra8_widget/inc",
     "../libs/ra8_translate/inc",
     "../libs/ra8_app/inc",

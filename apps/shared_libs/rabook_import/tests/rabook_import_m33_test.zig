@@ -6,6 +6,8 @@
 const std = @import("std");
 const testing = std.testing;
 const c = @import("c");
+const rabook_compile = @import("rabook_compile");
+const rabook_import = @import("rabook_import");
 
 const k_t_tamper_mask: u8 = 0xFF;
 
@@ -198,7 +200,7 @@ const IncoreViewsStorage = struct {
     imgpool: [k_ic_imgpool_cap]u8 = undefined,
     out: [k_ic_out_cap]u8 = undefined,
     xhtml: [k_ic_xhtml_cap]u8 = undefined,
-    xml_workspace: c.ra8_rabook_xml_workspace_t = undefined,
+    xml_workspace: rabook_compile.t.XmlShimWorkspace = undefined,
     image_raw: [k_ic_imgraw_cap]u8 = undefined,
     img_scratch: [k_ic_arena_cap]u8 = undefined,
     gray: [k_ic_gray_cap]u8 = undefined,
@@ -215,22 +217,22 @@ const IncoreCookieStorage = struct {
     cache_buckets: [k_ic_cache_buckets]i32 = undefined,
 };
 
-var s_ic_bufs: c.ra8_rabook_buffers_t = std.mem.zeroes(c.ra8_rabook_buffers_t);
-var s_ic_scr: c.ra8_rabook_pipeline_scratch_t = std.mem.zeroes(c.ra8_rabook_pipeline_scratch_t);
+var s_ic_bufs: rabook_compile.t.Buffers = std.mem.zeroes(rabook_compile.t.Buffers);
+var s_ic_scr: rabook_compile.t.PipelineScratch = std.mem.zeroes(rabook_compile.t.PipelineScratch);
 var s_ic_views: IncoreViewsStorage = undefined;
 var s_ic_cookie: IncoreCookieStorage = undefined;
 
 fn internalMakeIncoreViews() void {
-    s_ic_bufs = std.mem.zeroes(c.ra8_rabook_buffers_t);
-    s_ic_bufs.chapters = &s_ic_views.chapters;
+    s_ic_bufs = std.mem.zeroes(rabook_compile.t.Buffers);
+    s_ic_bufs.chapters = @ptrCast(&s_ic_views.chapters);
     s_ic_bufs.chapter_cap = k_ic_chapter_cap;
-    s_ic_bufs.nodes = &s_ic_views.nodes;
+    s_ic_bufs.nodes = @ptrCast(&s_ic_views.nodes);
     s_ic_bufs.node_cap = k_ic_node_cap;
-    s_ic_bufs.attrs = &s_ic_views.attrs;
+    s_ic_bufs.attrs = @ptrCast(&s_ic_views.attrs);
     s_ic_bufs.attr_cap = k_ic_attr_cap;
-    s_ic_bufs.stylesheets = &s_ic_views.styles;
+    s_ic_bufs.stylesheets = @ptrCast(&s_ic_views.styles);
     s_ic_bufs.stylesheet_cap = k_ic_style_cap;
-    s_ic_bufs.images = &s_ic_views.images;
+    s_ic_bufs.images = @ptrCast(&s_ic_views.images);
     s_ic_bufs.image_cap = k_ic_image_cap;
     s_ic_bufs.string_pool = &s_ic_views.strpool;
     s_ic_bufs.string_cap = k_ic_string_cap;
@@ -243,34 +245,34 @@ fn internalMakeIncoreViews() void {
     s_ic_views.arena.base = &s_ic_views.img_scratch;
     s_ic_views.arena.cap = s_ic_views.img_scratch.len;
 
-    s_ic_scr = std.mem.zeroes(c.ra8_rabook_pipeline_scratch_t);
+    s_ic_scr = std.mem.zeroes(rabook_compile.t.PipelineScratch);
     s_ic_scr.xhtml = &s_ic_views.xhtml;
     s_ic_scr.xhtml_cap = s_ic_views.xhtml.len;
     s_ic_scr.image_raw = &s_ic_views.image_raw;
     s_ic_scr.image_cap = s_ic_views.image_raw.len;
-    s_ic_scr.img_arena = &s_ic_views.arena;
+    s_ic_scr.img_arena = @ptrCast(&s_ic_views.arena);
     s_ic_scr.gray = &s_ic_views.gray;
     s_ic_scr.gray_cap = k_ic_gray_cap;
     s_ic_scr.css = &s_ic_views.css;
     s_ic_scr.css_cap = s_ic_views.css.len;
-    s_ic_scr.xml_workspace = &s_ic_views.xml_workspace;
+    s_ic_scr.xml_workspace = @ptrCast(&s_ic_views.xml_workspace);
 }
 
-fn internalMakeIncoreCtx(ctx: *c.rabook_import_compiler_ctx_t) void {
+fn internalMakeIncoreCtx(ctx: *rabook_import.t.RabookImportCompilerCtx) void {
     s_ic_cookie.book = std.mem.zeroes(c.epub_book_t);
     internalMakeIncoreViews();
-    ctx.* = std.mem.zeroes(c.rabook_import_compiler_ctx_t);
-    ctx.epub = &s_ic_cookie.book;
-    ctx.cache = &s_ic_cookie.cache;
+    ctx.* = std.mem.zeroes(rabook_import.t.RabookImportCompilerCtx);
+    ctx.epub = @ptrCast(&s_ic_cookie.book);
+    ctx.cache = @ptrCast(&s_ic_cookie.cache);
     ctx.cache_frames = &s_ic_cookie.cache_frames;
     ctx.cache_frame_bytes = k_ic_cache_frame_bytes;
     ctx.cache_frame_count = k_ic_cache_frames;
-    ctx.cache_meta = &s_ic_cookie.cache_meta;
-    ctx.cache_keys = &s_ic_cookie.cache_keys;
+    ctx.cache_meta = @ptrCast(&s_ic_cookie.cache_meta);
+    ctx.cache_keys = @ptrCast(&s_ic_cookie.cache_keys);
     ctx.cache_buckets = &s_ic_cookie.cache_buckets;
     ctx.cache_bucket_count = k_ic_cache_buckets;
-    ctx.bufs = &s_ic_bufs;
-    ctx.scr = &s_ic_scr;
+    ctx.bufs = @ptrCast(&s_ic_bufs);
+    ctx.scr = @ptrCast(&s_ic_scr);
 }
 
 fn internalAssertOutputIsGolden(mount: *c.ra8_fs_mount_t, path: [*:0]const u8) !void {
@@ -284,8 +286,8 @@ fn internalAssertOutputIsGolden(mount: *c.ra8_fs_mount_t, path: [*:0]const u8) !
     try testing.expectEqual(c.k_ra8_ok, c.book_validate(&s_readback, got));
 }
 
-fn internalMakeCookie(ctx: *c.rabook_import_compiler_m33_ctx_t, dispatch: c.ra8_dual_core_compile_dispatch_fn) void {
-    ctx.* = std.mem.zeroes(c.rabook_import_compiler_m33_ctx_t);
+fn internalMakeCookie(ctx: *rabook_import.t.RabookImportCompilerM33Ctx, dispatch: rabook_import.t.Ra8DualCoreCompileDispatchFn) void {
+    ctx.* = std.mem.zeroes(rabook_import.t.RabookImportCompilerM33Ctx);
     ctx.epub_load_buf = &s_epub_load;
     ctx.epub_load_cap = k_epub_load_cap;
     ctx.blob_buf = &s_blob;
@@ -298,9 +300,9 @@ test "rabook_import_m33: golden dispatch -> validated .rabook written" {
     c.ra8_log_set_byte_sink(internalLogSink, null);
     const mount = try internalFreshVolumeWithEpub("SRC.EPB");
 
-    var ctx = std.mem.zeroes(c.rabook_import_compiler_m33_ctx_t);
+    var ctx = std.mem.zeroes(rabook_import.t.RabookImportCompilerM33Ctx);
     internalMakeCookie(&ctx, internalMockDispatchGolden);
-    try testing.expectEqual(c.k_ra8_ok, c.rabook_import_compile_adapter_m33(&ctx, mount, "SRC.EPB", "OUT.RAB"));
+    try testing.expectEqual(c.k_ra8_ok, rabook_import.rabook_import_compile_adapter_m33(&ctx, mount, "SRC.EPB", "OUT.RAB"));
 
     var file: ?*c.ra8_fs_file_t = null;
     try testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(mount, "OUT.RAB", c.k_ra8_fs_mode_read, &file));
@@ -319,9 +321,9 @@ test "rabook_import_m33: corrupt blob -> rejected, no output" {
     c.ra8_log_set_byte_sink(internalLogSink, null);
     const mount = try internalFreshVolumeWithEpub("SRC.EPB");
 
-    var ctx = std.mem.zeroes(c.rabook_import_compiler_m33_ctx_t);
+    var ctx = std.mem.zeroes(rabook_import.t.RabookImportCompilerM33Ctx);
     internalMakeCookie(&ctx, internalMockDispatchCorrupt);
-    try testing.expect(c.rabook_import_compile_adapter_m33(&ctx, mount, "SRC.EPB", "OUT.RAB") != c.k_ra8_ok);
+    try testing.expect(rabook_import.rabook_import_compile_adapter_m33(&ctx, mount, "SRC.EPB", "OUT.RAB") != c.k_ra8_ok);
 
     var file: ?*c.ra8_fs_file_t = null;
     try testing.expect(c.ra8_fs_open(mount, "OUT.RAB", c.k_ra8_fs_mode_read, &file) != c.k_ra8_ok);
@@ -333,9 +335,9 @@ test "rabook_import_m33: dispatch error -> propagated, no output" {
     c.ra8_log_set_byte_sink(internalLogSink, null);
     const mount = try internalFreshVolumeWithEpub("SRC.EPB");
 
-    var ctx = std.mem.zeroes(c.rabook_import_compiler_m33_ctx_t);
+    var ctx = std.mem.zeroes(rabook_import.t.RabookImportCompilerM33Ctx);
     internalMakeCookie(&ctx, internalMockDispatchError);
-    try testing.expectEqual(c.k_ra8_err_hw_error, c.rabook_import_compile_adapter_m33(&ctx, mount, "SRC.EPB", "OUT.RAB"));
+    try testing.expectEqual(c.k_ra8_err_hw_error, rabook_import.rabook_import_compile_adapter_m33(&ctx, mount, "SRC.EPB", "OUT.RAB"));
 
     var file: ?*c.ra8_fs_file_t = null;
     try testing.expect(c.ra8_fs_open(mount, "OUT.RAB", c.k_ra8_fs_mode_read, &file) != c.k_ra8_ok);
@@ -347,12 +349,12 @@ test "rabook_import_m33: null guards" {
     c.ra8_log_set_byte_sink(internalLogSink, null);
     const mount = try internalFreshVolumeWithEpub("SRC.EPB");
 
-    try testing.expectEqual(c.k_ra8_err_null_ptr, c.rabook_import_compile_adapter_m33(null, mount, "SRC.EPB", "OUT.RAB"));
+    try testing.expectEqual(c.k_ra8_err_null_ptr, rabook_import.rabook_import_compile_adapter_m33(null, mount, "SRC.EPB", "OUT.RAB"));
 
-    var ctx = std.mem.zeroes(c.rabook_import_compiler_m33_ctx_t);
+    var ctx = std.mem.zeroes(rabook_import.t.RabookImportCompilerM33Ctx);
     internalMakeCookie(&ctx, internalMockDispatchGolden);
     ctx.dispatch = null;
-    try testing.expectEqual(c.k_ra8_err_null_ptr, c.rabook_import_compile_adapter_m33(&ctx, mount, "SRC.EPB", "OUT.RAB"));
+    try testing.expectEqual(c.k_ra8_err_null_ptr, rabook_import.rabook_import_compile_adapter_m33(&ctx, mount, "SRC.EPB", "OUT.RAB"));
 
     try internalTeardown(mount);
 }
@@ -361,9 +363,9 @@ test "rabook_import_m33: missing source -> read error, no output" {
     c.ra8_log_set_byte_sink(internalLogSink, null);
     const mount = try internalFreshVolumeWithEpub("SRC.EPB");
 
-    var ctx = std.mem.zeroes(c.rabook_import_compiler_m33_ctx_t);
+    var ctx = std.mem.zeroes(rabook_import.t.RabookImportCompilerM33Ctx);
     internalMakeCookie(&ctx, internalMockDispatchGolden);
-    try testing.expect(c.rabook_import_compile_adapter_m33(&ctx, mount, "NOPE.EPB", "OUT.RAB") != c.k_ra8_ok);
+    try testing.expect(rabook_import.rabook_import_compile_adapter_m33(&ctx, mount, "NOPE.EPB", "OUT.RAB") != c.k_ra8_ok);
 
     var file: ?*c.ra8_fs_file_t = null;
     try testing.expect(c.ra8_fs_open(mount, "OUT.RAB", c.k_ra8_fs_mode_read, &file) != c.k_ra8_ok);
@@ -375,14 +377,14 @@ test "rabook_import_m33: hw_error offload -> in-core fallback -> golden" {
     c.ra8_log_set_byte_sink(internalLogSink, null);
     const mount = try internalFreshVolumeSeeded("SRC.EPB", c.s_parity_epub, c.k_parity_epub_len);
 
-    var incore = std.mem.zeroes(c.rabook_import_compiler_ctx_t);
+    var incore = std.mem.zeroes(rabook_import.t.RabookImportCompilerCtx);
     internalMakeIncoreCtx(&incore);
 
-    var ctx = std.mem.zeroes(c.rabook_import_compiler_m33_ctx_t);
+    var ctx = std.mem.zeroes(rabook_import.t.RabookImportCompilerM33Ctx);
     internalMakeCookie(&ctx, internalMockDispatchError);
     ctx.fallback = &incore;
 
-    try testing.expectEqual(c.k_ra8_ok, c.rabook_import_compile_adapter_m33(&ctx, mount, "SRC.EPB", "OUT.RAB"));
+    try testing.expectEqual(c.k_ra8_ok, rabook_import.rabook_import_compile_adapter_m33(&ctx, mount, "SRC.EPB", "OUT.RAB"));
     try internalAssertOutputIsGolden(mount, "OUT.RAB");
 
     try internalTeardown(mount);
@@ -392,14 +394,14 @@ test "rabook_import_m33: no_mem offload -> in-core fallback -> golden" {
     c.ra8_log_set_byte_sink(internalLogSink, null);
     const mount = try internalFreshVolumeSeeded("SRC.EPB", c.s_parity_epub, c.k_parity_epub_len);
 
-    var incore = std.mem.zeroes(c.rabook_import_compiler_ctx_t);
+    var incore = std.mem.zeroes(rabook_import.t.RabookImportCompilerCtx);
     internalMakeIncoreCtx(&incore);
 
-    var ctx = std.mem.zeroes(c.rabook_import_compiler_m33_ctx_t);
+    var ctx = std.mem.zeroes(rabook_import.t.RabookImportCompilerM33Ctx);
     internalMakeCookie(&ctx, internalMockDispatchOom);
     ctx.fallback = &incore;
 
-    try testing.expectEqual(c.k_ra8_ok, c.rabook_import_compile_adapter_m33(&ctx, mount, "SRC.EPB", "OUT.RAB"));
+    try testing.expectEqual(c.k_ra8_ok, rabook_import.rabook_import_compile_adapter_m33(&ctx, mount, "SRC.EPB", "OUT.RAB"));
     try internalAssertOutputIsGolden(mount, "OUT.RAB");
 
     try internalTeardown(mount);
@@ -409,15 +411,15 @@ test "rabook_import_m33: oversize source -> overflow -> streamed fallback" {
     c.ra8_log_set_byte_sink(internalLogSink, null);
     const mount = try internalFreshVolumeSeeded("SRC.EPB", c.s_parity_epub, c.k_parity_epub_len);
 
-    var incore = std.mem.zeroes(c.rabook_import_compiler_ctx_t);
+    var incore = std.mem.zeroes(rabook_import.t.RabookImportCompilerCtx);
     internalMakeIncoreCtx(&incore);
 
-    var ctx = std.mem.zeroes(c.rabook_import_compiler_m33_ctx_t);
+    var ctx = std.mem.zeroes(rabook_import.t.RabookImportCompilerM33Ctx);
     internalMakeCookie(&ctx, internalMockDispatchCorrupt);
     ctx.epub_load_cap = c.k_parity_epub_len - 1;
     ctx.fallback = &incore;
 
-    try testing.expectEqual(c.k_ra8_ok, c.rabook_import_compile_adapter_m33(&ctx, mount, "SRC.EPB", "OUT.RAB"));
+    try testing.expectEqual(c.k_ra8_ok, rabook_import.rabook_import_compile_adapter_m33(&ctx, mount, "SRC.EPB", "OUT.RAB"));
     try internalAssertOutputIsGolden(mount, "OUT.RAB");
 
     try internalTeardown(mount);
@@ -427,15 +429,15 @@ test "rabook_import_m33: clean offload -> M33 result used, no fallback" {
     c.ra8_log_set_byte_sink(internalLogSink, null);
     const mount = try internalFreshVolumeWithEpub("SRC.EPB");
 
-    var poison = std.mem.zeroes(c.rabook_import_compiler_ctx_t);
+    var poison = std.mem.zeroes(rabook_import.t.RabookImportCompilerCtx);
     internalMakeIncoreCtx(&poison);
     poison.epub = null;
 
-    var ctx = std.mem.zeroes(c.rabook_import_compiler_m33_ctx_t);
+    var ctx = std.mem.zeroes(rabook_import.t.RabookImportCompilerM33Ctx);
     internalMakeCookie(&ctx, internalMockDispatchGolden);
     ctx.fallback = &poison;
 
-    try testing.expectEqual(c.k_ra8_ok, c.rabook_import_compile_adapter_m33(&ctx, mount, "SRC.EPB", "OUT.RAB"));
+    try testing.expectEqual(c.k_ra8_ok, rabook_import.rabook_import_compile_adapter_m33(&ctx, mount, "SRC.EPB", "OUT.RAB"));
     try internalAssertOutputIsGolden(mount, "OUT.RAB");
 
     try internalTeardown(mount);
@@ -445,14 +447,14 @@ test "rabook_import_m33: non-offload error -> propagated, no fallback" {
     c.ra8_log_set_byte_sink(internalLogSink, null);
     const mount = try internalFreshVolumeWithEpub("SRC.EPB");
 
-    var incore = std.mem.zeroes(c.rabook_import_compiler_ctx_t);
+    var incore = std.mem.zeroes(rabook_import.t.RabookImportCompilerCtx);
     internalMakeIncoreCtx(&incore);
 
-    var ctx = std.mem.zeroes(c.rabook_import_compiler_m33_ctx_t);
+    var ctx = std.mem.zeroes(rabook_import.t.RabookImportCompilerM33Ctx);
     internalMakeCookie(&ctx, internalMockDispatchOther);
     ctx.fallback = &incore;
 
-    try testing.expectEqual(c.k_ra8_err_invalid_arg, c.rabook_import_compile_adapter_m33(&ctx, mount, "SRC.EPB", "OUT.RAB"));
+    try testing.expectEqual(c.k_ra8_err_invalid_arg, rabook_import.rabook_import_compile_adapter_m33(&ctx, mount, "SRC.EPB", "OUT.RAB"));
 
     var file: ?*c.ra8_fs_file_t = null;
     try testing.expect(c.ra8_fs_open(mount, "OUT.RAB", c.k_ra8_fs_mode_read, &file) != c.k_ra8_ok);

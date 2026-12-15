@@ -48,10 +48,7 @@ pub fn build(b: *std.Build) void {
     const fs_dep = b.dependency("ra8_fs", .{ .target = target, .optimize = optimize });
     const fs_lib = fs_dep.artifact("ra8_fs");
     const fs_mod = fs_dep.module("ra8_fs");
-    const hal_lib = b.dependency("ra8_hal", .{
-        .target = target,
-        .optimize = optimize,
-    }).artifact("ra8_hal");
+    const hal_lib = b.dependency("ra8_hal", .{ .target = target, .optimize = optimize }).artifact("ra8_hal");
     const imgdec_lib = b.dependency("ra8_imgdec", .{
         .target = target,
         .optimize = optimize,
@@ -81,11 +78,6 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     }).artifact("xml_reader");
-
-    const rabook_compile_inc = if (is_freestanding)
-        rabook_compile_dep.path("inc")
-    else
-        rabook_compile_dep.artifact("rabook_compile").getEmittedIncludeTree();
 
     const types_mod = b.createModule(.{
         .root_source_file = b.path("src/rabook_import_types.zig"),
@@ -125,6 +117,13 @@ pub fn build(b: *std.Build) void {
         library_module.addObject(obj);
     }
 
+    const api_mod = b.addModule("rabook_import", .{
+        .root_source_file = b.path("src/rabook_import_api.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{.{ .name = "rabook_import_types", .module = types_mod }},
+    });
+
     const library = b.addLibrary(.{
         .name = "rabook_import",
         .linkage = .static,
@@ -132,48 +131,10 @@ pub fn build(b: *std.Build) void {
     });
     library.link_function_sections = true;
     library.link_data_sections = true;
-    library.installHeadersDirectory(b.path("inc"), "", .{});
     b.installArtifact(library);
 
-    const smoke_files = b.addWriteFiles();
-    const smoke_c = smoke_files.add("rabook_import_header_smoke.c",
-        \\#include "rabook_import.h"
-        \\#include "rabook_import_compiler.h"
-        \\
-        \\int ra8_rabook_import_header_smoke_symbol(void) {
-        \\    return (int)(sizeof(rabook_import_cfg_t) + sizeof(rabook_import_compiler_ctx_t));
-        \\}
-        \\
-    );
-    const smoke_mod = b.createModule(.{
-        .target = target,
-        .optimize = optimize,
-    });
-    if (!is_freestanding) smoke_mod.link_libc = true;
-    smoke_mod.addIncludePath(library.getEmittedIncludeTree());
-    smoke_mod.addIncludePath(core_lib.getEmittedIncludeTree());
-    smoke_mod.addIncludePath(fs_lib.getEmittedIncludeTree());
-    smoke_mod.addIncludePath(hal_lib.getEmittedIncludeTree());
-    smoke_mod.addIncludePath(imgdec_lib.getEmittedIncludeTree());
-    smoke_mod.addIncludePath(mem_lib.getEmittedIncludeTree());
-    smoke_mod.addIncludePath(book_lib.getEmittedIncludeTree());
-    smoke_mod.addIncludePath(epub_lib.getEmittedIncludeTree());
-    smoke_mod.addIncludePath(epub_miniz_lib.getEmittedIncludeTree());
-    smoke_mod.addIncludePath(rabook_compile_inc);
-    smoke_mod.addIncludePath(reflow_lib.getEmittedIncludeTree());
-    smoke_mod.addIncludePath(xml_lib.getEmittedIncludeTree());
-    smoke_mod.addCSourceFile(.{
-        .file = smoke_c,
-        .flags = &base_c_flags,
-    });
-    const smoke_obj = b.addObject(.{
-        .name = "rabook_import_header_smoke",
-        .root_module = smoke_mod,
-    });
-
-    const test_step = b.step("test", "Build rabook_import library, verify headers, and run Zig + host tests");
+    const test_step = b.step("test", "Build rabook_import library and run Zig + host tests");
     test_step.dependOn(&library.step);
-    test_step.dependOn(&smoke_obj.step);
 
     if (!is_freestanding) {
         const zig_test_mod = b.createModule(.{
@@ -231,7 +192,6 @@ pub fn build(b: *std.Build) void {
                 \\#include <stddef.h>
                 \\#include <stdint.h>
                 \\#include "ra8_err.h"
-                \\#include "rabook_import_internal.h"
                 \\
                 ,
                 .needs_compiler_stack = false,
@@ -247,7 +207,6 @@ pub fn build(b: *std.Build) void {
                 \\#include "ra8_err.h"
                 \\#include "ra8_fs.h"
                 \\#include "ra8_log.h"
-                \\#include "rabook_import.h"
                 \\
                 ,
                 .needs_compiler_stack = false,
@@ -266,9 +225,7 @@ pub fn build(b: *std.Build) void {
                 \\#include "ra8_fs.h"
                 \\#include "ra8_img_arena.h"
                 \\#include "ra8_log.h"
-                \\#include "ra8_rabook_pipeline.h"
                 \\#include "ra8_vmem.h"
-                \\#include "rabook_import_compiler.h"
                 \\extern const uint8_t  s_parity_epub[];
                 \\extern const uint32_t k_parity_epub_len;
                 \\extern const uint8_t  s_parity_golden[];
@@ -293,9 +250,7 @@ pub fn build(b: *std.Build) void {
                 \\#include "ra8_fs.h"
                 \\#include "ra8_img_arena.h"
                 \\#include "ra8_log.h"
-                \\#include "ra8_rabook_pipeline.h"
                 \\#include "ra8_vmem.h"
-                \\#include "rabook_import_compiler.h"
                 \\extern const uint8_t  s_parity_epub[];
                 \\extern const uint32_t k_parity_epub_len;
                 \\extern const uint8_t  s_parity_golden[];
@@ -325,8 +280,6 @@ pub fn build(b: *std.Build) void {
             t.defineCMacro("alignas", "_Alignas");
             t.defineCMacro("alignof", "_Alignof");
             t.defineCMacro("nullptr", "((void*)0)");
-            t.addIncludePath(b.path("src"));
-            t.addIncludePath(library.getEmittedIncludeTree());
             t.addIncludePath(core_lib.getEmittedIncludeTree());
             t.addIncludePath(fs_lib.getEmittedIncludeTree());
             t.addIncludePath(b.path("../../../tests/support/inc"));
@@ -352,6 +305,9 @@ pub fn build(b: *std.Build) void {
                 .sanitize_c = .off,
             });
             mod.addImport("c", t.mod);
+            mod.addImport("ra8_core", core_mod);
+            mod.addImport("rabook_import", api_mod);
+            mod.addImport("rabook_compile", rabook_compile_dep.module("rabook_compile"));
             const exe = b.addTest(.{
                 .name = tc.name,
                 .root_module = mod,

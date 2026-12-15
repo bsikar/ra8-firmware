@@ -6,6 +6,9 @@
 const std = @import("std");
 const c = @import("c");
 
+extern fn priv_epub_zip_guard_archive(zip: ?*anyopaque) callconv(.c) c.ra8_err_t;
+extern fn priv_epub_zip_guard_entry(st: ?*const anyopaque) callconv(.c) c.ra8_err_t;
+
 const k_td_off_high_pos_av: usize = 7;
 const k_td_len_high_pos_av: usize = 6;
 
@@ -159,25 +162,25 @@ fn internalBuildRar4(nfiles: u32, name: []const u8, unp_override: u32) void {
 }
 
 test "retrofit: epub ZIP guard units" {
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.priv_epub_zip_guard_archive(null));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.priv_epub_zip_guard_entry(null));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, priv_epub_zip_guard_archive(null));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, priv_epub_zip_guard_entry(null));
 
     var st = std.mem.zeroes(c.mz_zip_archive_file_stat);
     st.m_comp_size = k_stat_comp_size;
     st.m_uncomp_size = k_stat_uncomp_size;
-    try std.testing.expectEqual(c.k_ra8_ok, c.priv_epub_zip_guard_entry(&st));
+    try std.testing.expectEqual(c.k_ra8_ok, priv_epub_zip_guard_entry(&st));
 
     st.m_uncomp_size = k_td_lying_size;
-    try std.testing.expectEqual(c.k_ra8_err_decomp_output_cap, c.priv_epub_zip_guard_entry(&st));
+    try std.testing.expectEqual(c.k_ra8_err_decomp_output_cap, priv_epub_zip_guard_entry(&st));
 
     st.m_comp_size = 16;
     st.m_uncomp_size = k_td_ratio_size;
-    try std.testing.expectEqual(c.k_ra8_err_decomp_ratio, c.priv_epub_zip_guard_entry(&st));
+    try std.testing.expectEqual(c.k_ra8_err_decomp_ratio, priv_epub_zip_guard_entry(&st));
 
     try internalBuildZip(4, 'e', null);
     var zip = std.mem.zeroes(c.mz_zip_archive);
     try std.testing.expectEqual(c.MZ_TRUE, c.mz_zip_reader_init_mem(&zip, &s_arc, s_arc_len, 0));
-    try std.testing.expectEqual(c.k_ra8_ok, c.priv_epub_zip_guard_archive(&zip));
+    try std.testing.expectEqual(c.k_ra8_ok, priv_epub_zip_guard_archive(&zip));
     _ = c.mz_zip_reader_end(&zip);
 }
 

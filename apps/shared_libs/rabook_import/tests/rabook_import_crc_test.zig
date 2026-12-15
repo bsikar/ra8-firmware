@@ -5,7 +5,8 @@
 
 const std = @import("std");
 const testing = std.testing;
-const c = @import("c");
+const ra8_core = @import("ra8_core");
+const rabook_import = @import("rabook_import");
 
 const CrcReader = struct {
     data: [*]const u8,
@@ -16,26 +17,26 @@ const CrcReader = struct {
     report_excess: bool = false,
 };
 
-fn internalCrcRead(ctx: ?*anyopaque, buf: [*c]u8, requested: u32, out_read: [*c]u32) callconv(.c) c.ra8_err_t {
+fn internalCrcRead(ctx: ?*anyopaque, buf: ?[*]u8, requested: u32, out_read: ?*u32) callconv(.c) ra8_core.err.ra8_err_t {
     const rd: *CrcReader = @ptrCast(@alignCast(ctx.?));
     rd.calls += 1;
     if (rd.fail_call != 0 and rd.calls == rd.fail_call) {
-        return c.k_ra8_err_hw_timeout;
+        return ra8_core.err.k_ra8_err_hw_timeout;
     }
     if (rd.report_excess) {
-        out_read.* = requested + 1;
-        return c.k_ra8_ok;
+        out_read.?.* = requested + 1;
+        return ra8_core.err.k_ra8_ok;
     }
     var available: u32 = rd.len - rd.off;
     if (available > requested) {
         available = requested;
     }
     if (available != 0) {
-        @memcpy(buf[0..available], rd.data[rd.off..][0..available]);
+        @memcpy(buf.?[0..available], rd.data[rd.off..][0..available]);
         rd.off += available;
     }
-    out_read.* = available;
-    return c.k_ra8_ok;
+    out_read.?.* = available;
+    return ra8_core.err.k_ra8_ok;
 }
 
 test "rabook import CRC exact bounded success" {
@@ -46,8 +47,8 @@ test "rabook import CRC exact bounded success" {
     var crc: u32 = 0;
 
     try testing.expectEqual(
-        c.k_ra8_ok,
-        c.rabook_import_crc_stream_test(internalCrcRead, &rd, data.len, &buf, buf.len, 2, &size, &crc),
+        ra8_core.err.k_ra8_ok,
+        rabook_import.rabook_import_crc_stream_test(internalCrcRead, &rd, data.len, &buf, buf.len, 2, &size, &crc),
     );
     try testing.expectEqual(@as(u32, data.len), size);
     try testing.expectEqual(@as(u32, 0xED82CD11), crc);
@@ -57,8 +58,8 @@ test "rabook import CRC exact bounded success" {
     size = std.math.maxInt(u32);
     crc = std.math.maxInt(u32);
     try testing.expectEqual(
-        c.k_ra8_ok,
-        c.rabook_import_crc_stream_test(internalCrcRead, &empty, 0, &buf, buf.len, 1, &size, &crc),
+        ra8_core.err.k_ra8_ok,
+        rabook_import.rabook_import_crc_stream_test(internalCrcRead, &empty, 0, &buf, buf.len, 1, &size, &crc),
     );
     try testing.expectEqual(@as(u32, 0), size);
     try testing.expectEqual(@as(u32, 0), crc);
@@ -73,28 +74,28 @@ test "rabook import CRC preflight rejection" {
     var crc: u32 = 0x55667788;
 
     try testing.expectEqual(
-        c.k_ra8_err_null_ptr,
-        c.rabook_import_crc_stream_test(null, &rd, data.len, &buf, buf.len, std.math.maxInt(u32), &size, &crc),
+        ra8_core.err.k_ra8_err_null_ptr,
+        rabook_import.rabook_import_crc_stream_test(null, &rd, data.len, &buf, buf.len, std.math.maxInt(u32), &size, &crc),
     );
     try testing.expectEqual(@as(u32, 0), rd.calls);
 
     try testing.expectEqual(
-        c.k_ra8_err_invalid_size,
-        c.rabook_import_crc_stream_test(internalCrcRead, &rd, data.len, &buf, buf.len, 2, &size, &crc),
+        ra8_core.err.k_ra8_err_invalid_size,
+        rabook_import.rabook_import_crc_stream_test(internalCrcRead, &rd, data.len, &buf, buf.len, 2, &size, &crc),
     );
     try testing.expectEqual(@as(u32, 0), rd.calls);
     try testing.expectEqual(@as(u32, 0x11223344), size);
     try testing.expectEqual(@as(u32, 0x55667788), crc);
 
     try testing.expectEqual(
-        c.k_ra8_err_invalid_size,
-        c.rabook_import_crc_stream_test(internalCrcRead, &rd, data.len, &buf, 0, std.math.maxInt(u32), &size, &crc),
+        ra8_core.err.k_ra8_err_invalid_size,
+        rabook_import.rabook_import_crc_stream_test(internalCrcRead, &rd, data.len, &buf, 0, std.math.maxInt(u32), &size, &crc),
     );
     try testing.expectEqual(@as(u32, 0), rd.calls);
 
     try testing.expectEqual(
-        c.k_ra8_err_invalid_size,
-        c.rabook_import_crc_stream_test(
+        ra8_core.err.k_ra8_err_invalid_size,
+        rabook_import.rabook_import_crc_stream_test(
             internalCrcRead,
             &rd,
             @as(u64, std.math.maxInt(u32)) + 1,
@@ -116,16 +117,16 @@ test "rabook import CRC progress faults preserve outputs" {
 
     var rd = CrcReader{ .data = &data, .len = 0 };
     try testing.expectEqual(
-        c.k_ra8_err_invalid_size,
-        c.rabook_import_crc_stream_test(internalCrcRead, &rd, 1, &buf, buf.len, 1, &size, &crc),
+        ra8_core.err.k_ra8_err_invalid_size,
+        rabook_import.rabook_import_crc_stream_test(internalCrcRead, &rd, 1, &buf, buf.len, 1, &size, &crc),
     );
     try testing.expectEqual(@as(u32, 0x11223344), size);
     try testing.expectEqual(@as(u32, 0x55667788), crc);
 
     rd = .{ .data = &data, .len = 2 };
     try testing.expectEqual(
-        c.k_ra8_err_invalid_size,
-        c.rabook_import_crc_stream_test(internalCrcRead, &rd, 3, &buf, buf.len, 1, &size, &crc),
+        ra8_core.err.k_ra8_err_invalid_size,
+        rabook_import.rabook_import_crc_stream_test(internalCrcRead, &rd, 3, &buf, buf.len, 1, &size, &crc),
     );
     try testing.expectEqual(@as(u32, 0x11223344), size);
     try testing.expectEqual(@as(u32, 0x55667788), crc);
@@ -139,20 +140,20 @@ test "rabook import CRC read faults preserve outputs" {
 
     var rd = CrcReader{ .data = &data, .len = data.len, .report_excess = true };
     try testing.expectEqual(
-        c.k_ra8_err_invalid_size,
-        c.rabook_import_crc_stream_test(internalCrcRead, &rd, 3, &buf, buf.len, 1, &size, &crc),
+        ra8_core.err.k_ra8_err_invalid_size,
+        rabook_import.rabook_import_crc_stream_test(internalCrcRead, &rd, 3, &buf, buf.len, 1, &size, &crc),
     );
 
     rd = .{ .data = &data, .len = data.len };
     try testing.expectEqual(
-        c.k_ra8_err_invalid_size,
-        c.rabook_import_crc_stream_test(internalCrcRead, &rd, 3, &buf, buf.len, 1, &size, &crc),
+        ra8_core.err.k_ra8_err_invalid_size,
+        rabook_import.rabook_import_crc_stream_test(internalCrcRead, &rd, 3, &buf, buf.len, 1, &size, &crc),
     );
 
     rd = .{ .data = &data, .len = data.len, .fail_call = 1 };
     try testing.expectEqual(
-        c.k_ra8_err_hw_timeout,
-        c.rabook_import_crc_stream_test(internalCrcRead, &rd, 3, &buf, buf.len, 1, &size, &crc),
+        ra8_core.err.k_ra8_err_hw_timeout,
+        rabook_import.rabook_import_crc_stream_test(internalCrcRead, &rd, 3, &buf, buf.len, 1, &size, &crc),
     );
     try testing.expectEqual(@as(u32, 0x11223344), size);
     try testing.expectEqual(@as(u32, 0x55667788), crc);
