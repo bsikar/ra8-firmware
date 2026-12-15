@@ -5,7 +5,7 @@ Copyright (c) 2026 Brighton Sikarskie
 
 # secure_app_vault_demo
 
-First consumer of `libs/ra8_secure_app` outside the security tests.
+First consumer of `libs/fw_secure_app` outside the security tests.
 
 The ereader app compiles the Ring 5 secure sources, but no application in the
 tree ever includes `key_vault.h` or `ota_commit.h`. This app calls both.
@@ -26,9 +26,9 @@ tree ever includes `key_vault.h` or `ota_commit.h`. This app calls both.
 
 ## Fail-closed vault
 
-`libs/ra8_secure_app` only carries the vault body in an off-target or
+`libs/fw_secure_app` only carries the vault body in an off-target or
 `RA8_INSECURE_STUB_CRYPTO` image. A normal target build is fail-closed:
-`ra8_key_vault_init` and every other vault entry answer
+`fw_key_vault_init` and every other vault entry answer
 `k_ra8_err_not_supported`, a bad slot or a 24-byte KAK reads
 `not_supported` rather than `invalid_arg`, and null pointers are still
 screened first as `k_ra8_err_null_ptr`.
@@ -47,7 +47,7 @@ answer, so it is honest on both build flavours rather than asserting a
 behaviour only the off-target build has.
 
 That cuts both ways, and the table above says so: on silicon
-`ra8_ota_commit_swap_bank` returns `k_ra8_err_not_supported` and the leg
+`fw_ota_commit_swap_bank` returns `k_ra8_err_not_supported` and the leg
 returns `k_ra8_ok` there, *before* the bank-config write. So the masking row,
 and the pending / second-arm rows with it, are proved by the off-target build
 only. A bench run of this app confirms the refusals, not the shadow
@@ -73,6 +73,6 @@ secure_app_vault_demo: ALL PASS
 
 ## Related
 
-- `libs/ra8_secure_app/inc/key_vault.h`
-- `libs/ra8_secure_app/inc/ota_commit.h`
+- `libs/fw_secure_app/inc/key_vault.h`
+- `libs/fw_secure_app/inc/ota_commit.h`
 - `tests/security/src/test_secure_app_key_import.c`

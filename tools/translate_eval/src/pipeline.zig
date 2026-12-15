@@ -82,7 +82,7 @@ fn evalPageDet(
 
     const max_comps: u16 = 32;
     var work_bytes: usize = 0;
-    const w_rc = c.ra8_translate_det_work_bytes(page.det_map_width, max_comps, &work_bytes);
+    const w_rc = c.fw_translate_det_work_bytes(page.det_map_width, max_comps, &work_bytes);
     if (w_rc != c.ra8_ok) return error.TranslateDetWorkFailed;
 
     const work_buf = try allocator.alloc(u8, work_bytes);
@@ -110,7 +110,7 @@ fn evalPageDet(
     var summary = c.DetSummary{};
 
     const rc = switch (mode) {
-        .float_ref => c.ra8_translate_det_post_f32(
+        .float_ref => c.fw_translate_det_post_f32(
             maps.f32_map.ptr,
             maps.f32_map.len,
             null,
@@ -124,7 +124,7 @@ fn evalPageDet(
             max_comps,
             &summary,
         ),
-        .host_i8 => c.ra8_translate_det_post_i8(
+        .host_i8 => c.fw_translate_det_post_i8(
             maps.i8_map.ptr,
             maps.i8_map.len,
             maps.text_scale,
@@ -167,12 +167,12 @@ fn evalBubbleOcrAndNmt(
     mode: Mode,
     summary: *LangSummary,
 ) !void {
-    // 1. OCR stage via `ra8_translate_ctc_*`.
+    // 1. OCR stage via `fw_translate_ctc_*`.
     var ocr_case = try fixtures.buildOcrCase(allocator, lang, bubble);
     defer ocr_case.deinit(allocator);
 
     var hdr = c.CtcCharsetHeader{};
-    if (c.ra8_translate_ctc_charset_open(ocr_case.tchr_buf.ptr, ocr_case.tchr_buf.len, &hdr) != c.ra8_ok) {
+    if (c.fw_translate_ctc_charset_open(ocr_case.tchr_buf.ptr, ocr_case.tchr_buf.len, &hdr) != c.ra8_ok) {
         return error.TranslateCtcOpenFailed;
     }
     const expected_ocr = ocrModelForLang(lang);
@@ -188,7 +188,7 @@ fn evalBubbleOcrAndNmt(
     var ocr_res = c.CtcResult{};
 
     const ctc_rc = switch (mode) {
-        .float_ref => c.ra8_translate_ctc_decode_f32(
+        .float_ref => c.fw_translate_ctc_decode_f32(
             ocr_case.tchr_buf.ptr,
             ocr_case.tchr_buf.len,
             ocr_case.logits_f32.ptr,
@@ -198,7 +198,7 @@ fn evalBubbleOcrAndNmt(
             ocr_utf8.len,
             &ocr_res,
         ),
-        .host_i8 => c.ra8_translate_ctc_decode_i8(
+        .host_i8 => c.fw_translate_ctc_decode_i8(
             ocr_case.tchr_buf.ptr,
             ocr_case.tchr_buf.len,
             ocr_case.logits_i8.ptr,
@@ -219,25 +219,25 @@ fn evalBubbleOcrAndNmt(
     summary.ocr_edits += edits.edits;
     summary.ocr_ref_cps += edits.ref_len;
 
-    // 2. NMT stage via `ra8_translate_tok_*` + `ra8_translate_marian_*`.
+    // 2. NMT stage via `fw_translate_tok_*` + `fw_translate_marian_*`.
     var nmt_case = try fixtures.buildNmtCase(allocator, lang, bubble);
     defer nmt_case.deinit(allocator);
 
     var tok_hdr = c.VocabHeader{};
-    if (c.ra8_translate_tok_open(nmt_case.tvoc_buf.ptr, nmt_case.tvoc_buf.len, &tok_hdr) != c.ra8_ok) {
+    if (c.fw_translate_tok_open(nmt_case.tvoc_buf.ptr, nmt_case.tvoc_buf.len, &tok_hdr) != c.ra8_ok) {
         return error.TranslateTokOpenFailed;
     }
 
     // Verify source text tokenization round-trip through the real Unigram encoder.
     var tok_work_bytes: usize = 0;
-    if (c.ra8_translate_tok_work_bytes(ocr_hyp.len, c.tok_unigram, &tok_work_bytes) != c.ra8_ok) {
+    if (c.fw_translate_tok_work_bytes(ocr_hyp.len, c.tok_unigram, &tok_work_bytes) != c.ra8_ok) {
         return error.TranslateTokWorkFailed;
     }
     const tok_work = try allocator.alloc(u8, @max(tok_work_bytes, 64));
     defer allocator.free(tok_work);
     var enc_ids: [32]u32 = undefined;
     var enc_count: usize = 0;
-    if (c.ra8_translate_tok_encode(
+    if (c.fw_translate_tok_encode(
         nmt_case.tvoc_buf.ptr,
         nmt_case.tvoc_buf.len,
         ocr_hyp.ptr,
@@ -258,7 +258,7 @@ fn evalBubbleOcrAndNmt(
 
     switch (mode) {
         .float_ref => {
-            if (c.ra8_translate_tok_decode(
+            if (c.fw_translate_tok_decode(
                 nmt_case.tvoc_buf.ptr,
                 nmt_case.tvoc_buf.len,
                 nmt_case.float_pred_ids.ptr,
@@ -272,7 +272,7 @@ fn evalBubbleOcrAndNmt(
         },
         .host_i8 => {
             var m_hdr = c.MarianHeader{};
-            if (c.ra8_translate_marian_open(
+            if (c.fw_translate_marian_open(
                 nmt_case.tmnt_buf.ptr,
                 nmt_case.tmnt_buf.len,
                 c.marian_open_verify_payload,
@@ -283,7 +283,7 @@ fn evalBubbleOcrAndNmt(
             var m_work_bytes: usize = 0;
             const max_src: u16 = @intCast(@min(model_src_ids.len, fixtures.tmnt_max_seq));
             const max_tgt: u16 = @intCast(fixtures.tmnt_max_seq);
-            if (c.ra8_translate_marian_work_bytes(
+            if (c.fw_translate_marian_work_bytes(
                 nmt_case.tmnt_buf.ptr,
                 nmt_case.tmnt_buf.len,
                 max_src,
@@ -297,7 +297,7 @@ fn evalBubbleOcrAndNmt(
 
             var out_ids: [fixtures.tmnt_max_seq]u32 = undefined;
             var stats = c.MarianStats{};
-            if (c.ra8_translate_marian_greedy_decode(
+            if (c.fw_translate_marian_greedy_decode(
                 nmt_case.tmnt_buf.ptr,
                 nmt_case.tmnt_buf.len,
                 model_src_ids.ptr,
@@ -313,7 +313,7 @@ fn evalBubbleOcrAndNmt(
             }
             summary.weight_bytes_read += stats.weight_bytes_read;
 
-            if (c.ra8_translate_tok_decode(
+            if (c.fw_translate_tok_decode(
                 nmt_case.tvoc_buf.ptr,
                 nmt_case.tvoc_buf.len,
                 &out_ids,

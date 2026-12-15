@@ -2,12 +2,12 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! txm_rpc_m33's start thread (RA8FW-544): a ThreadX module that calls a
-//! service in the resident image through `ra8_rpc` and checks every answer.
+//! service in the resident image through `fw_rpc` and checks every answer.
 //!
 //! It creates two ThreadX queues in its own memory, one each way, and hands
 //! them to the resident image as an application request. Over them it runs
-//! an `ra8_rpc` client on a `QueueTransport`, each queue bound through
-//! `ra8_rpc_tx`'s module Api, which reaches the kernel through the module's
+//! an `fw_rpc` client on a `QueueTransport`, each queue bound through
+//! `fw_rpc_tx`'s module Api, which reaches the kernel through the module's
 //! dispatcher. It greets the server, then calls `add` once a tick and
 //! reports each sum.
 //!
@@ -16,9 +16,9 @@
 //! data, so the module is built through C and its start-up rebases them
 //! (RA8FW-539); `zig build txm-module-check` holds them to the records.
 
-const rtos = @import("ra8_zig_rtos");
-const rpc = @import("ra8_rpc");
-const rpc_tx = @import("ra8_rpc_tx");
+const rtos = @import("fw_rtos");
+const rpc = @import("fw_rpc");
+const rpc_tx = @import("fw_rpc_tx");
 const service = @import("service.zig");
 const module = rpc_tx.module;
 const ModuleQueue = rpc_tx.TxQueue(module.api);

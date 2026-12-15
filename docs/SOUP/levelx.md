@@ -1,4 +1,4 @@
-> **Status: RETIRED (RA8FW-1639)** -- Upstream SOUP removed from `build.zig.zon` / `apps/shared_libs/third_party/` and replaced by first-party `libs/ra8_zig_levelx`.
+> **Status: RETIRED (RA8FW-1639)** -- Upstream SOUP removed from `build.zig.zon` / `apps/shared_libs/third_party/` and replaced by first-party `libs/ra8_levelx`.
 
 # SOUP Justification: Eclipse LevelX
 
@@ -36,13 +36,13 @@ firmware as Software Of Unknown Provenance (SOUP).
   - **ThreadX-coupled** (`tests/zig_build_graph/middleware_soup.zig`). `threadx_levelx_demo` drives
     the LevelX NOR API directly with no filesystem above it, while
     `threadx_fs_demo` and `threadx_fs_levelx_demo` mount a first-party
-    `ra8_fs` FAT volume on LevelX through the block-device backend
+    `fw_fs` FAT volume on LevelX through the block-device backend
     (`port/levelx/src/lx_fs_backend.c`). All three live under
-    `examples/ek_ra8d2/hw_validated/hil/`. (Before `ra8_fs` the two storage demos
+    `examples/ek_ra8d2/hw_validated/hil/`. (Before `fw_fs` the two storage demos
     mounted the vendored FileX here instead; FileX is retired.)
   - **Standalone** (`tests/zig_build_graph/middleware_soup.zig`, built with
     `LX_STANDALONE_ENABLE`): no ThreadX in the graph at all. The
-    first-party `libs/ra8_cache_store/` is built on this mode, and
+    first-party `libs/fw_cache_store/` is built on this mode, and
     `examples/ek_ra8d2/hw_validated/hil/ra8_cache_store_demo` exercises
     it against a RAM-backed NOR driver.
 - The board-facing driver shim is `port/levelx/src/lx_nor_driver_ra8_xspi.c`.
@@ -67,15 +67,15 @@ Accepted as-is per IEC 61508-3 Section 7.4.2.12 and DO-178C Section
 ## Risk mitigation
 
 - The underlying flash driver shim is `port/levelx/src/lx_nor_driver_ra8_xspi.c`
-  (with `port/levelx/src/lx_fs_backend.c` bridging `ra8_fs` above it where a
+  (with `port/levelx/src/lx_fs_backend.c` bridging `fw_fs` above it where a
   filesystem is used), so LevelX sees a single block-device interface and the
   whole hardware-facing surface is first-party code held to the full project
-  bar. It is **not** in `libs/ra8_fs/`, which contains no LevelX code.
-- No longer demo-only: `libs/ra8_cache_store/` is a production-intent
+  bar. It is **not** in `libs/fw_fs/`, which contains no LevelX code.
+- No longer demo-only: `libs/fw_cache_store/` is a production-intent
   first-party library sitting on the standalone build. The demos remain the
   hardware-verification vehicle -- `threadx_levelx_demo` (`[lx] sector rw
   verified readback=1`) and the FAT-on-LevelX demo (now `threadx_fs_levelx_demo`,
-  since ported from FileX to `ra8_fs`) were both verified
+  since ported from FileX to `fw_fs`) were both verified
   live on 2026-06-10 per their `hil.conf` records -- and no safety-critical
   data is committed to NOR flash.
 
@@ -92,7 +92,7 @@ of the tree the build compiles.
 
 - Reviewed: 2026-05-02
 - Use case + risk mitigation re-verified against the tree and corrected:
-  2026-08-04. The driver shim was recorded in `libs/ra8_fs/`, which
-  holds no LevelX code, and the standalone / `ra8_cache_store` path was
+  2026-08-04. The driver shim was recorded in `libs/fw_fs/`, which
+  holds no LevelX code, and the standalone / `fw_cache_store` path was
   missing entirely.
 - Expected re-review by: 2027-05-02

@@ -1,6 +1,6 @@
 # fs_format_mount
 
-Formats, mounts and exercises a real microSD card in every filesystem `ra8_fs`
+Formats, mounts and exercises a real microSD card in every filesystem `fw_fs`
 can write -- FAT12, FAT16, FAT32 and exFAT -- one after another. It assumes no
 pre-existing layout: for each type it runs `ra8_fs_format()`, mounts and asserts
 the detected type matches, then creates, writes, reads back and byte-compares a

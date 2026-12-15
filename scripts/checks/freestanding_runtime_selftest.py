@@ -193,8 +193,8 @@ def _selftest_live_archive_fail_closed(
 
     migrated_live = dict(
         clean_analysis,
-        live_archive_members={"libra8_power_profile.a": ["ra8_power_profile.a.o"]},
-        project_zig_archives=["libra8_power_profile.a"],
+        live_archive_members={"libfw_power_profile.a": ["fw_power_profile.a.o"]},
+        project_zig_archives=["libfw_power_profile.a"],
     )
     if core.evaluate_against_baseline("new_app", migrated_live, mock_baseline):
         failures.append("approved migrated Zig archive unexpectedly flagged")
@@ -237,26 +237,26 @@ def _selftest_migrated_zig_archive_provenance() -> list[str]:
     failures: list[str] = []
     with tempfile.TemporaryDirectory() as tmp:
         root = pathlib.Path(tmp)
-        library = root / "libs" / "ra8_power_profile"
+        library = root / "libs" / "fw_power_profile"
         library.mkdir(parents=True)
         recipe = library / "build.zig"
         recipe.write_text("// first-party recipe\n", encoding="ascii")
         build = root / "examples" / "demo" / "build"
         archive = (
-            build / "zig" / "ra8_power_profile" / "cortex_m85" / "lib" / "libra8_power_profile.a"
+            build / "zig" / "fw_power_profile" / "cortex_m85" / "lib" / "libfw_power_profile.a"
         )
         archive.parent.mkdir(parents=True)
         archive.write_bytes(b"archive")
         member = (
-            "zig/ra8_power_profile/cortex_m85/lib/libra8_power_profile.a(ra8_power_profile.a.o)"
+            "zig/fw_power_profile/cortex_m85/lib/libfw_power_profile.a(fw_power_profile.a.o)"
         )
         map_content = f"Memory Map\n .text.zig 0x02000000 0x10 {member}\n"
-        expected = {"libra8_power_profile.a"}
+        expected = {"libfw_power_profile.a"}
         parsed = core.parse_map_file(map_content, map_dir=build, repo_root=root)
         if parsed["project_zig_archives"] != expected:
             failures.append("live first-party Zig archive provenance not recognized")
 
-        outside = root / "outside" / "libra8_power_profile.a"
+        outside = root / "outside" / "libfw_power_profile.a"
         outside.parent.mkdir(parents=True)
         outside.write_bytes(b"archive")
         mixed = map_content + f" .text.other 0x02000010 0x10 {outside}(other.o)\n"
@@ -266,11 +266,11 @@ def _selftest_migrated_zig_archive_provenance() -> list[str]:
         # A dual-core app links a SECOND archive of the same library, built for
         # the other core. The per-cpu path segment is what keeps the two
         # apart, so recognition must not be pinned to the app's own core.
-        per_core = build / "zig" / "ra8_power_profile" / "cortex_m33" / "lib"
+        per_core = build / "zig" / "fw_power_profile" / "cortex_m33" / "lib"
         per_core.mkdir(parents=True)
-        (per_core / "libra8_power_profile.a").write_bytes(b"archive")
+        (per_core / "libfw_power_profile.a").write_bytes(b"archive")
         m33_member = (
-            "zig/ra8_power_profile/cortex_m33/lib/libra8_power_profile.a(ra8_power_profile.a.o)"
+            "zig/fw_power_profile/cortex_m33/lib/libfw_power_profile.a(fw_power_profile.a.o)"
         )
         m33_map = f"Memory Map\n .text.zig 0x02000000 0x10 {m33_member}\n"
         if core.parse_map_file(m33_map, map_dir=build, repo_root=root)["project_zig_archives"] != (
@@ -281,11 +281,11 @@ def _selftest_migrated_zig_archive_provenance() -> list[str]:
         # Hard-float FPU feature suffixes (+fp_armv8d16sp / +fp_armv8d16) live
         # in the CPU directory segment and must stay recognized as migrated.
         for fpu_cpu in ("cortex_m85+fp_armv8d16sp", "cortex_m33+fp_armv8d16sp"):
-            fpu_dir = build / "zig" / "ra8_power_profile" / fpu_cpu / "lib"
+            fpu_dir = build / "zig" / "fw_power_profile" / fpu_cpu / "lib"
             fpu_dir.mkdir(parents=True)
-            (fpu_dir / "libra8_power_profile.a").write_bytes(b"archive")
+            (fpu_dir / "libfw_power_profile.a").write_bytes(b"archive")
             fpu_member = (
-                f"zig/ra8_power_profile/{fpu_cpu}/lib/libra8_power_profile.a(ra8_power_profile.a.o)"
+                f"zig/fw_power_profile/{fpu_cpu}/lib/libfw_power_profile.a(fw_power_profile.a.o)"
             )
             fpu_map = f"Memory Map\n .text.zig 0x02000000 0x10 {fpu_member}\n"
             if (
@@ -315,11 +315,11 @@ def _selftest_shared_libs_zig_archive_provenance(
     shared_recipe.write_text("// first-party shared_libs recipe\n", encoding="ascii")
     shared_arch = build / "zig" / "longstrip" / "cortex_m85+fp_armv8d16sp" / "lib"
     shared_arch.mkdir(parents=True)
-    (shared_arch / "liblongstrip.a").write_bytes(b"archive")
-    shared_member = "zig/longstrip/cortex_m85+fp_armv8d16sp/lib/liblongstrip.a(longstrip_zcu.o)"
+    (shared_arch / "libfw_longstrip.a").write_bytes(b"archive")
+    shared_member = "zig/longstrip/cortex_m85+fp_armv8d16sp/lib/libfw_longstrip.a(longstrip_zcu.o)"
     shared_map = f"Memory Map\n .text.zig 0x02000000 0x10 {shared_member}\n"
     parsed = core.parse_map_file(shared_map, map_dir=build, repo_root=root)
-    if parsed["project_zig_archives"] != {"liblongstrip.a"}:
+    if parsed["project_zig_archives"] != {"libfw_longstrip.a"}:
         failures.append("apps/shared_libs Zig archive provenance not recognized")
     shared_recipe.unlink()
     if core.parse_map_file(shared_map, map_dir=build, repo_root=root)["project_zig_archives"]:
@@ -355,44 +355,44 @@ def _selftest_shared_libs_zig_archive_provenance(
         failures.append("undeclared archive name under zig/ gained project approval")
 
     # Multi-archive packages whose Zig output prefix holds sibling library names
-    # (e.g. zig/ra8_epub/<cpu>/lib/libra8_epub_open.a) must pass when the recipe
+    # (e.g. zig/fw_epub/<cpu>/lib/libfw_epub_open.a) must pass when the recipe
     # declares both archives, while undeclared archive names under the same
     # prefix still fail closed.
     epub_dir = root / "apps" / "shared_libs" / "epub"
     epub_dir.mkdir(parents=True)
     (epub_dir / "build.zig").write_text(
-        'const a = b.addLibrary(.{\n    .name = "ra8_epub",\n});\n'
-        'const o = b.addLibrary(.{\n    .name = "ra8_epub_open",\n});\n',
+        'const a = b.addLibrary(.{\n    .name = "fw_epub",\n});\n'
+        'const o = b.addLibrary(.{\n    .name = "fw_epub_open",\n});\n',
         encoding="ascii",
     )
-    epub_out = build / "zig" / "ra8_epub" / "cortex_m33" / "lib"
+    epub_out = build / "zig" / "fw_epub" / "cortex_m33" / "lib"
     epub_out.mkdir(parents=True)
-    (epub_out / "libra8_epub_open.a").write_bytes(b"archive")
+    (epub_out / "libfw_epub_open.a").write_bytes(b"archive")
     (epub_out / "libforged.a").write_bytes(b"archive")
-    epub_member = "zig/ra8_epub/cortex_m33/lib/libra8_epub_open.a(ra8_epub_open_zcu.o)"
+    epub_member = "zig/fw_epub/cortex_m33/lib/libfw_epub_open.a(fw_epub_open_zcu.o)"
     if core.parse_map_file(
         f"Memory Map\n .text.zig 0x02000000 0x10 {epub_member}\n",
         map_dir=build,
         repo_root=root,
-    )["project_zig_archives"] != {"libra8_epub_open.a"}:
+    )["project_zig_archives"] != {"libfw_epub_open.a"}:
         failures.append("split-archive package member under zig/<pkg>/... not recognized")
     # Table-driven multi-archive specs (e.g. compat_specs -> .name = spec.name)
-    deflate_dir = root / "apps" / "shared_libs" / "zig_deflate"
+    deflate_dir = root / "apps" / "shared_libs" / "fw_deflate"
     deflate_dir.mkdir(parents=True)
     (deflate_dir / "build.zig").write_text(
-        'const specs = [_]struct{ name: []const u8 }{ .{ .name = "zig_deflate_miniz" } };\n'
+        'const specs = [_]struct{ name: []const u8 }{ .{ .name = "fw_deflate_miniz" } };\n'
         'for (specs) |spec| { _ = b.addLibrary(.{ .name = spec.name, .linkage = .static, .root_module = m }); }\n',
         encoding="ascii",
     )
-    (epub_out / "libzig_deflate_miniz.a").write_bytes(b"archive")
-    deflate_member = "zig/ra8_epub/cortex_m33/lib/libzig_deflate_miniz.a(miniz_zcu.o)"
+    (epub_out / "libfw_deflate_miniz.a").write_bytes(b"archive")
+    deflate_member = "zig/fw_epub/cortex_m33/lib/libfw_deflate_miniz.a(miniz_zcu.o)"
     if core.parse_map_file(
         f"Memory Map\n .text.zig 0x02000000 0x10 {deflate_member}\n",
         map_dir=build,
         repo_root=root,
-    )["project_zig_archives"] != {"libzig_deflate_miniz.a"}:
+    )["project_zig_archives"] != {"libfw_deflate_miniz.a"}:
         failures.append("table-driven Zig spec archive name not recognized")
-    forged_member = "zig/ra8_epub/cortex_m33/lib/libforged.a(forged_zcu.o)"
+    forged_member = "zig/fw_epub/cortex_m33/lib/libforged.a(forged_zcu.o)"
     if core.parse_map_file(
         f"Memory Map\n .text.zig 0x02000000 0x10 {forged_member}\n",
         map_dir=build,
@@ -421,15 +421,15 @@ def _selftest_wrapped_zig_map_sections(
         "Memory Map\n"
         " .text..Lfreestanding_abi.memset\n"
         "                0x321021dc       0x10 "
-        "zig/ra8_power_profile/cortex_m85+fp_armv8d16sp/lib/"
-        "libra8_power_profile.a(ra8_power_profile_zcu.o)\n"
+        "zig/fw_power_profile/cortex_m85+fp_armv8d16sp/lib/"
+        "libfw_power_profile.a(fw_power_profile_zcu.o)\n"
         "                0x321021dc                memset\n"
     )
     wrapped_parsed = core.parse_map_file(wrapped_map, map_dir=build, repo_root=root)
     if wrapped_parsed["project_zig_archives"] != expected:
         failures.append("wrapped two-line Zig archive section missed for provenance")
-    if "ra8_power_profile_zcu.o" not in wrapped_parsed["live_archive_members"].get(
-        "libra8_power_profile.a", set()
+    if "fw_power_profile_zcu.o" not in wrapped_parsed["live_archive_members"].get(
+        "libfw_power_profile.a", set()
     ):
         failures.append("wrapped two-line archive member missed in live_archive_members")
 

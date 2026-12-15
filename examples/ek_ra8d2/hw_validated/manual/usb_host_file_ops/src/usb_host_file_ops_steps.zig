@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Console helpers + ra8_fs file-op suite for the USB host file-ops app.
+//! Console helpers + fw_fs file-op suite for the USB host file-ops app.
 
 pub const k_ra8_ok: u16 = 0;
 pub const k_ra8_err_invalid_size: u16 = 261;

@@ -43,7 +43,7 @@ extern "C" {
 #include <stdint.h>
 
 #include "ra8_err.h"
-#include "ra8_fs.h"
+#include "fw_fs.h"
 #include "ra8_fs_meta.h"
 
 /**
@@ -257,7 +257,7 @@ typedef struct ra8_io_fsfmt {
 [[nodiscard]] ra8_err_t ra8_io_fsfmt_register(const ra8_io_fsfmt_t* fmt);
 
 /**
- * @brief Return the built-in descriptor serving one native ra8_fs type.
+ * @brief Return the built-in descriptor serving one native fw_fs type.
  *
  * @details FAT12/16/32 share the FAT descriptor; exFAT has its own descriptor.
  *          This lookup does not depend on registry initialization and is used

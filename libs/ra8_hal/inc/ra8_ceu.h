@@ -120,15 +120,15 @@ extern "C" {
 #include "ra8_err.h"
 
 
-#if __has_include("ra8_camera.h")
-#include "ra8_camera.h"
+#if __has_include("fw_camera.h")
+#include "fw_camera.h"
 /** @brief Backend configuration, including native CEU register descriptor. */
 typedef struct {
   ra8_ceu_config_t         ceu;              /**< HAL descriptor programmed at bind. */
-  ra8_camera_source_info_t output;           /**< Frame metadata exposed to callers. */
+  fw_camera_source_info_t output;           /**< Frame metadata exposed to callers. */
   uint32_t                 poll_interval_ms; /**< Delay between completion polls.    */
   uint32_t                 poll_attempts;    /**< Maximum completion polls.          */
-} ra8_camera_source_ceu_cfg_t;
+} fw_camera_source_ceu_cfg_t;
 
 /**
  * @brief Caller-owned CEU source state.
@@ -138,13 +138,13 @@ typedef struct {
  *          latch, allowing diagnostics without bypassing the camera source.
  */
 typedef struct {
-  ra8_camera_source_info_t info;             /**< Validated output metadata.       */
+  fw_camera_source_info_t info;             /**< Validated output metadata.       */
   ra8_ceu_capture_format_t capture_format;   /**< Fixed-frame or data-enable mode. */
   uint32_t                 poll_interval_ms; /**< Completion polling interval.     */
   uint32_t                 poll_attempts;    /**< Maximum completion polls.        */
   uint32_t                 last_events;      /**< Latest raw CEU event snapshot.   */
   bool                     initialized;      /**< Backend binding completed.       */
-} ra8_camera_source_ceu_state_t;
+} fw_camera_source_ceu_state_t;
 
 /**
  * @brief Initialize the CEU and bind it as a generic camera source.
@@ -166,9 +166,9 @@ typedef struct {
  * @note Not thread-safe with respect to the same source, state, or CEU.
  * @since 0.1.0
  */
-[[nodiscard]] ra8_err_t ra8_camera_source_ceu_init(ra8_camera_source_t*               source,
-                                                   ra8_camera_source_ceu_state_t*     state,
-                                                   const ra8_camera_source_ceu_cfg_t* cfg);
+[[nodiscard]] ra8_err_t fw_camera_source_ceu_init(fw_camera_source_t*               source,
+                                                   fw_camera_source_ceu_state_t*     state,
+                                                   const fw_camera_source_ceu_cfg_t* cfg);
 
 /**
  * @brief Read the most recent CEU event snapshot retained by the backend.
@@ -189,7 +189,7 @@ typedef struct {
  * @since 0.1.0
  */
 [[nodiscard]] ra8_err_t
-ra8_camera_source_ceu_get_last_events(const ra8_camera_source_ceu_state_t* state,
+fw_camera_source_ceu_get_last_events(const fw_camera_source_ceu_state_t* state,
                                       uint32_t*                            out_events);
 
 /**
@@ -216,7 +216,7 @@ ra8_camera_source_ceu_get_last_events(const ra8_camera_source_ceu_state_t* state
  * @note Blocking and not thread-safe with respect to the CEU.
  * @since 0.1.0
  */
-[[nodiscard]] ra8_err_t priv_cam_ceu_wait_for_frame(ra8_camera_source_ceu_state_t* state,
+[[nodiscard]] ra8_err_t priv_cam_ceu_wait_for_frame(fw_camera_source_ceu_state_t* state,
                                                     uint32_t*                      out_bytes);
 
 /**
@@ -241,11 +241,11 @@ ra8_camera_source_ceu_get_last_events(const ra8_camera_source_ceu_state_t* state
  * @note Not thread-safe with respect to the CEU, @p state, or @p buffer.
  * @since 0.1.0
  */
-[[nodiscard]] ra8_err_t priv_cam_ceu_capture(ra8_camera_source_ceu_state_t* state,
-                                             const ra8_camera_buffer_t*     buffer,
-                                             ra8_camera_frame_t*            out_frame);
-#if __has_include("ra8_ov5640.h")
-#include "ra8_ov5640.h"
+[[nodiscard]] ra8_err_t priv_cam_ceu_capture(fw_camera_source_ceu_state_t* state,
+                                             const fw_camera_buffer_t*     buffer,
+                                             fw_camera_frame_t*            out_frame);
+#if __has_include("fw_ov5640.h")
+#include "fw_ov5640.h"
 /**
  * @brief Probe the sensor, program one output mode, and bind the CEU capture source.
  *
@@ -256,14 +256,14 @@ ra8_camera_source_ceu_get_last_events(const ra8_camera_source_ceu_state_t* state
  * @param[out] source Generic source handle to bind.
  * @param[out] state Caller-owned CEU backend state.
  * @param[in,out] sensor Sensor instance already bound to its transport
- *                       (`ra8_ov5640_bind_i2c` or `ra8_ov5640_init`).
+ *                       (`fw_ov5640_bind_i2c` or `fw_ov5640_init`).
  * @param[in] mode Validated sensor output mode to program.
  * @param[in] cfg CEU and output metadata configuration paired with @p mode.
  * @return ra8_err_t Error code.
  * @retval k_ra8_ok Sensor configured and CEU source bound.
  * @retval k_ra8_err_null_ptr An argument was `nullptr`.
- * @retval other Forwarded from `ra8_ov5640_probe`, `ra8_ov5640_configure`, or
- *               `ra8_camera_source_ceu_init`.
+ * @retval other Forwarded from `fw_ov5640_probe`, `fw_ov5640_configure`, or
+ *               `fw_camera_source_ceu_init`.
  * @pre @p source and @p state remain alive for every later source operation.
  * @pre @p sensor answers SCCB through its bound transport.
  * @post On success @p source dispatches through the CEU backend.
@@ -271,16 +271,16 @@ ra8_camera_source_ceu_get_last_events(const ra8_camera_source_ceu_state_t* state
  *       ::ra8_board_camera_route_parallel_pins) runs after this call and
  *       before the first capture.
  * @note Not thread-safe with respect to the same source, state, or sensor.
- * @note An application calling this must link `ra8_ov5640`.
+ * @note An application calling this must link `fw_ov5640`.
  * @since 0.1.0
  */
-[[nodiscard]] ra8_err_t ra8_camera_ov5640_open(ra8_camera_source_t*               source,
-                                               ra8_camera_source_ceu_state_t*     state,
-                                               ra8_ov5640_t*                      sensor,
-                                               ra8_ov5640_mode_t                  mode,
-                                               const ra8_camera_source_ceu_cfg_t* cfg);
-#endif /* __has_include("ra8_ov5640.h") */
-#endif /* __has_include("ra8_camera.h") */
+[[nodiscard]] ra8_err_t fw_camera_ov5640_open(fw_camera_source_t*               source,
+                                               fw_camera_source_ceu_state_t*     state,
+                                               fw_ov5640_t*                      sensor,
+                                               fw_ov5640_mode_t                  mode,
+                                               const fw_camera_source_ceu_cfg_t* cfg);
+#endif /* __has_include("fw_ov5640.h") */
+#endif /* __has_include("fw_camera.h") */
 
 #ifdef __cplusplus
 }

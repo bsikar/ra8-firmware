@@ -24,7 +24,7 @@ pub const apps = [_]CrossApp{
         .uses = &.{},
         .zig_main = "src/main.zig",
         .txm_module = "txm_hello_m33",
-        .zig_main_imports = &.{.{ .name = "ra8_zig_rtos", .path = "libs/ra8_zig_rtos/src/root.zig" }},
+        .zig_main_imports = &.{.{ .name = "fw_rtos", .path = "libs/fw_rtos/src/root.zig" }},
     },
     .{
         // The negative case on CPU0: the M85's Module Manager starts
@@ -39,7 +39,7 @@ pub const apps = [_]CrossApp{
         .uses = &.{},
         .zig_main = "src/main.zig",
         .txm_module = "txm_fault_m33",
-        .zig_main_imports = &.{.{ .name = "ra8_zig_rtos", .path = "libs/ra8_zig_rtos/src/root.zig" }},
+        .zig_main_imports = &.{.{ .name = "fw_rtos", .path = "libs/fw_rtos/src/root.zig" }},
     },
     .{
         // Helium state across a kernel/module switch on CPU0 (RA8FW-821,
@@ -55,32 +55,32 @@ pub const apps = [_]CrossApp{
         .uses = &.{},
         .zig_main = "src/main.zig",
         .txm_module = "txm_helium_m85",
-        .zig_main_imports = &.{.{ .name = "ra8_zig_rtos", .path = "libs/ra8_zig_rtos/src/root.zig" }},
+        .zig_main_imports = &.{.{ .name = "fw_rtos", .path = "libs/fw_rtos/src/root.zig" }},
     },
     .{
         // The SD hello-world PoC (RA8FW-829 and RA8FW-830, under
         // RA8FW-290): the M85 reads txm_hello_m33.ra8app and
         // txm_fault_m33.ra8app (RA8FW-837) off the micro-SD card through
-        // ra8_fs, verifies their signatures and memory-loads them through
+        // fw_fs, verifies their signatures and memory-loads them through
         // the Module Manager, so no module is packed in.
         .name = "txm_sd_hello_m85",
         .dir = "apps/board/threadx_modules/txm_sd_hello_m85",
         .board = "libs/ra8_board_ek_ra8d2",
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
-        .libraries = &.{"ra8_fs"},
+        .libraries = &.{"fw_fs"},
         .zig_libraries = &.{},
         .uses = &.{},
         .zig_main = "src/main.zig",
         .zig_main_imports = &.{
-            .{ .name = "appimg_verify", .dep = "ra8_app", .module = "appimg_verify" },
+            .{ .name = "appimg_verify", .dep = "fw_app", .module = "appimg_verify" },
             // The production Ed25519 backend (RA8FW-291): admission runs the
             // same export silicon will, so the example carries no crypto of
             // its own.
-            .{ .name = "ed25519_backend", .dep = "ra8_app", .module = "ed25519_backend" },
+            .{ .name = "ed25519_backend", .dep = "fw_app", .module = "ed25519_backend" },
             // The pinned key lives in its own Secure-flash section
             // (RA8FW-291): admission reads it secure-side.
             .{ .name = "ra8_nsc_appimg_pubkey", .dep = "ra8_nsc", .module = "ra8_nsc_appimg_pubkey" },
-            .{ .name = "ra8_zig_rtos", .path = "libs/ra8_zig_rtos/src/root.zig" },
+            .{ .name = "fw_rtos", .path = "libs/fw_rtos/src/root.zig" },
         },
         .ra8app_modules = &.{ "txm_hello_m33", "txm_fault_m33" },
         .stack_bytes = 8192,
@@ -90,15 +90,15 @@ pub const apps = [_]CrossApp{
         .dir = "apps/board/threadx_modules/txm_sd_tour_m85",
         .board = "libs/ra8_board_ek_ra8d2",
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
-        .libraries = &.{"ra8_fs"},
+        .libraries = &.{"fw_fs"},
         .zig_libraries = &.{},
         .uses = &.{},
         .zig_main = "src/main.zig",
         .zig_main_imports = &.{
             // Both the gate and the API: one root, so appimg.zig stays in
             // a single module graph.
-            .{ .name = "app_resident", .dep = "ra8_app", .module = "app_resident" },
-            .{ .name = "ra8_zig_rtos", .path = "libs/ra8_zig_rtos/src/root.zig" },
+            .{ .name = "app_resident", .dep = "fw_app", .module = "app_resident" },
+            .{ .name = "fw_rtos", .path = "libs/fw_rtos/src/root.zig" },
         },
         .stack_bytes = 8192,
     },
@@ -107,9 +107,9 @@ pub const apps = [_]CrossApp{
         // RA8EMU-159): the M85's Module Manager runs txm_dual_client_m33 from
         // its own `.txm_module`, CPU1's runs txm_dual_server_m33 from
         // MRAM_CPU1, and the M85 module's calls cross the shared mailbox
-        // block to the CPU1 module's ra8_rpc server and back (RA8FW-844,
+        // block to the CPU1 module's fw_rpc server and back (RA8FW-844,
         // RA8FW-849). Once the CPU1 module faults, CPU1's resident refuses
-        // calls itself through ra8_rpc (RA8FW-842).
+        // calls itself through fw_rpc (RA8FW-842).
         .name = "txm_dual_mailbox",
         .dir = "apps/board/threadx_modules/txm_dual_mailbox",
         .cpu1_image = true,
@@ -120,7 +120,7 @@ pub const apps = [_]CrossApp{
         .uses = &.{},
         .zig_main = "src/main.zig",
         .txm_module = "txm_dual_client_m33",
-        .zig_main_imports = &.{.{ .name = "ra8_zig_rtos", .path = "libs/ra8_zig_rtos/src/root.zig" }},
+        .zig_main_imports = &.{.{ .name = "fw_rtos", .path = "libs/fw_rtos/src/root.zig" }},
         .cpu1 = .{
             .entry_source = "src/cpu1_main.zig",
             .shared_sources = &.{},
@@ -150,8 +150,8 @@ pub const apps = [_]CrossApp{
         .zig_main_imports = &.{
             // Both the gate and the API: one root, so appimg.zig stays in
             // a single module graph.
-            .{ .name = "app_resident", .dep = "ra8_app", .module = "app_resident" },
-            .{ .name = "ra8_zig_rtos", .path = "libs/ra8_zig_rtos/src/root.zig" },
+            .{ .name = "app_resident", .dep = "fw_app", .module = "app_resident" },
+            .{ .name = "fw_rtos", .path = "libs/fw_rtos/src/root.zig" },
         },
         .ra8app_module = "txm_translate_m33",
         .stack_bytes = 8192,
@@ -169,8 +169,8 @@ pub const apps = [_]CrossApp{
         .uses = &.{},
         .zig_main = "src/main.zig",
         .zig_main_imports = &.{
-            .{ .name = "app_resident", .dep = "ra8_app", .module = "app_resident" },
-            .{ .name = "ra8_zig_rtos", .path = "libs/ra8_zig_rtos/src/root.zig" },
+            .{ .name = "app_resident", .dep = "fw_app", .module = "app_resident" },
+            .{ .name = "fw_rtos", .path = "libs/fw_rtos/src/root.zig" },
         },
         .ra8app_module = "txm_touch_led_m33",
         .stack_bytes = 8192,

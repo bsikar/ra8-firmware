@@ -225,7 +225,7 @@ const specs_part1 = [_]MockTestSpec{
         \\#include <stdint.h>
         \\#include <stdbool.h>
         \\#include "ra8_err.h"
-        \\#include "ra8_psa_crypto.h"
+        \\#include "fw_psa_crypto.h"
         \\
         ,
     },

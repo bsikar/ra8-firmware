@@ -66,8 +66,8 @@ def _init_fixture_repo(root: Path) -> str:
     _git(root, "init", "-b", "dev")
     _git(root, "config", "user.name", "RA8 Test")
     _git(root, "config", "user.email", "test@example.com")
-    _write(root / "libs/ra8_core/src/core.c", "void core_fn(void) {}\n")
-    _write(root / "libs/ra8_core/inc/core.h", "#pragma once\n")
+    _write(root / "libs/fw_core/src/core.c", "void core_fn(void) {}\n")
+    _write(root / "libs/fw_core/inc/core.h", "#pragma once\n")
     _write(root / "libs/ra8_zig/src/main.zig", "pub fn ok() void {}\n")
     _write(root / "apps/shared_libs/third_party/miniz/miniz.c", "int mz(void) { return 0; }\n")
     _git(root, "add", ".")
@@ -117,7 +117,7 @@ class LanguageLedgerTests(unittest.TestCase):
 
     def test_shrinking_allowlist_passes(self) -> None:
         """Removing a first-party C file and shrinking the allowlist passes."""
-        (self.root / "libs/ra8_core/src/core.c").unlink()
+        (self.root / "libs/fw_core/src/core.c").unlink()
         rc, out, err = _run_cli(["--repo-root", str(self.root), "--update"])
         _expect_eq(rc, _EXIT_OK, err)
         _expect_in("1 entries; +0, -1", out)
@@ -148,27 +148,27 @@ class LanguageLedgerTests(unittest.TestCase):
 
     def test_adding_allowlist_entry_fails_shrinks_only(self) -> None:
         """Adding a new C file and updating the allowlist fails shrinks-only vs base."""
-        _write(self.root / "libs/ra8_core/src/extra.c", "void extra(void) {}\n")
+        _write(self.root / "libs/fw_core/src/extra.c", "void extra(void) {}\n")
         rc, _, err = _run_cli(["--repo-root", str(self.root), "--update"])
         _expect_eq(rc, _EXIT_OK, err)
 
         rc, _, err = _run_cli(["--repo-root", str(self.root), "--base", self.seeded_sha])
         _expect_eq(rc, _EXIT_FAIL)
         _expect_in("shrinks-only rule violated", err)
-        _expect_in("libs/ra8_core/src/extra.c", err)
+        _expect_in("libs/fw_core/src/extra.c", err)
 
     def test_stale_allowlist_entry_fails(self) -> None:
         """Deleting a C file while leaving it in the allowlist fails cleanly."""
-        (self.root / "libs/ra8_core/src/core.c").unlink()
+        (self.root / "libs/fw_core/src/core.c").unlink()
         rc, _, err = _run_cli(["--repo-root", str(self.root), "--base", self.seeded_sha])
         _expect_eq(rc, _EXIT_FAIL)
         _expect_in("stale entry/entries", err)
-        _expect_in("libs/ra8_core/src/core.c", err)
+        _expect_in("libs/fw_core/src/core.c", err)
         _expect_in("--update", err)
 
     def test_exclusions_and_zig_files_allowed(self) -> None:
         """Zig files, third-party, vendor, external, and build outputs are allowed."""
-        _write(self.root / "libs/ra8_core/src/new_impl.zig", "pub fn f() void {}\n")
+        _write(self.root / "libs/fw_core/src/new_impl.zig", "pub fn f() void {}\n")
         _write(self.root / "libs/third_party/foo/foo.c", "int f(void) { return 0; }\n")
         _write(self.root / "apps/shared_libs/third_party/bar/bar.cpp", "int b() { return 0; }\n")
         _write(self.root / "tools/some_tool/vendor/v.c", "int v(void) { return 0; }\n")
@@ -192,7 +192,7 @@ class LanguageLedgerTests(unittest.TestCase):
         """Duplicate, unsorted, or invalid allowlist entries and bad base refs fail fatal (2)."""
         allow_path = self.root / ledger.DEFAULT_ALLOWLIST_REL
         allow_path.write_text(
-            "libs/ra8_core/src/core.c\nlibs/ra8_core/inc/core.h\n",
+            "libs/fw_core/src/core.c\nlibs/fw_core/inc/core.h\n",
             encoding="utf-8",
         )
         rc, _, err = _run_cli(["--repo-root", str(self.root), "--no-base"])
@@ -200,7 +200,7 @@ class LanguageLedgerTests(unittest.TestCase):
         _expect_in("not sorted", err)
 
         allow_path.write_text(
-            "libs/ra8_core/inc/core.h\nlibs/ra8_core/inc/core.h\n",
+            "libs/fw_core/inc/core.h\nlibs/fw_core/inc/core.h\n",
             encoding="utf-8",
         )
         rc, _, err = _run_cli(["--repo-root", str(self.root), "--no-base"])
@@ -216,19 +216,19 @@ class LanguageLedgerTests(unittest.TestCase):
     def test_one_to_one_header_rename_passes_vs_base(self) -> None:
         """A 1-to-1 same-suffix git rename (even with edits) passes --base."""
         _write(
-            self.root / "libs/ra8_core/inc/core.h",
-            "#pragma once\nvoid ra8_core_init(void);\nvoid ra8_core_deinit(void);\nint ra8_core_ping(int x);\n",
+            self.root / "libs/fw_core/inc/core.h",
+            "#pragma once\nvoid fw_core_init(void);\nvoid fw_core_deinit(void);\nint fw_core_ping(int x);\n",
         )
-        _git(self.root, "add", "libs/ra8_core/inc/core.h")
+        _git(self.root, "add", "libs/fw_core/inc/core.h")
         _git(self.root, "commit", "-m", "expand core.h before rename")
         sha_before = _git(self.root, "rev-parse", "HEAD")
 
         (self.root / "libs/fw_core/inc").mkdir(parents=True, exist_ok=True)
-        _git(self.root, "mv", "libs/ra8_core/inc/core.h", "libs/fw_core/inc/fw_core.h")
+        _git(self.root, "mv", "libs/fw_core/inc/core.h", "libs/fw_core/inc/fw_core.h")
         # Modify one line (>50% similarity) as in RA8FW-301 symbol renames.
         _write(
             self.root / "libs/fw_core/inc/fw_core.h",
-            "#pragma once\nvoid fw_core_init(void);\nvoid ra8_core_deinit(void);\nint ra8_core_ping(int x);\n",
+            "#pragma once\nvoid fw_core_init(void);\nvoid fw_core_deinit(void);\nint fw_core_ping(int x);\n",
         )
         _git(self.root, "add", "libs/fw_core/inc/fw_core.h")
         rc, _, err = _run_cli(["--repo-root", str(self.root), "--update"])
@@ -242,15 +242,15 @@ class LanguageLedgerTests(unittest.TestCase):
         """Copies/splits (1->2), cross-extension renames (.h->.c), and net-new files fail."""
         # 1->2 copy/split alongside a rename: copy fails shrinks-only on the extra entry.
         _write(
-            self.root / "libs/ra8_core/inc/core.h",
+            self.root / "libs/fw_core/inc/core.h",
             "#pragma once\nvoid a(void);\nvoid b(void);\nvoid c(void);\n",
         )
-        _git(self.root, "add", "libs/ra8_core/inc/core.h")
+        _git(self.root, "add", "libs/fw_core/inc/core.h")
         _git(self.root, "commit", "-m", "seed header")
         sha_before = _git(self.root, "rev-parse", "HEAD")
 
         (self.root / "libs/fw_core/inc").mkdir(parents=True, exist_ok=True)
-        _git(self.root, "mv", "libs/ra8_core/inc/core.h", "libs/fw_core/inc/fw_core.h")
+        _git(self.root, "mv", "libs/fw_core/inc/core.h", "libs/fw_core/inc/fw_core.h")
         _write(
             self.root / "libs/fw_core/inc/fw_core_copy.h",
             "#pragma once\nvoid a(void);\nvoid b(void);\nvoid c(void);\n",
@@ -265,23 +265,23 @@ class LanguageLedgerTests(unittest.TestCase):
         # Cross-extension rename (.h -> .c) must fail shrinks-only.
         _git(self.root, "reset", "--hard", sha_before)
         _git(self.root, "clean", "-fd")
-        _git(self.root, "mv", "libs/ra8_core/inc/core.h", "libs/ra8_core/inc/core.c")
+        _git(self.root, "mv", "libs/fw_core/inc/core.h", "libs/fw_core/inc/core.c")
         rc, _, err = _run_cli(["--repo-root", str(self.root), "--update"])
         _expect_eq(rc, _EXIT_OK, err)
         rc, _, err = _run_cli(["--repo-root", str(self.root), "--base", sha_before])
         _expect_eq(rc, _EXIT_FAIL)
-        _expect_in("libs/ra8_core/inc/core.c", err)
+        _expect_in("libs/fw_core/inc/core.c", err)
 
         # Net-new non-Zig file without removal fails.
         _git(self.root, "reset", "--hard", sha_before)
         _git(self.root, "clean", "-fd")
-        _write(self.root / "libs/ra8_core/inc/brand_new.h", "#pragma once\n")
-        _git(self.root, "add", "libs/ra8_core/inc/brand_new.h")
+        _write(self.root / "libs/fw_core/inc/brand_new.h", "#pragma once\n")
+        _git(self.root, "add", "libs/fw_core/inc/brand_new.h")
         rc, _, err = _run_cli(["--repo-root", str(self.root), "--update"])
         _expect_eq(rc, _EXIT_OK, err)
         rc, _, err = _run_cli(["--repo-root", str(self.root), "--base", sha_before])
         _expect_eq(rc, _EXIT_FAIL)
-        _expect_in("libs/ra8_core/inc/brand_new.h", err)
+        _expect_in("libs/fw_core/inc/brand_new.h", err)
 
 
 if __name__ == "__main__":

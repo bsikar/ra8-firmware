@@ -105,53 +105,53 @@ gate checks ISA/semantics portability, not libc availability. Semantic Zig cross
 
 | Library | Class | Decided by |
 |---|---|---|
-| `if` | portable | ra8_core only; this directory is the seam itself |
-| `ra8_app` | portable | ra8_core, ra8_widget |
-| `ra8_batt` | portable | ra8_core only |
-| `ra8_box` | portable | ra8_core, ra8_ui |
-| `ra8_c6link` | portable | ra8_core only; transport arrives as injected vtables |
-| `ra8_cache_store` | portable | ra8_core only; software cache, not the chip cache controller |
-| `ra8_core` | portable | no library imports |
+| `if` | portable | fw_core only; this directory is the seam itself |
+| `fw_app` | portable | fw_core, fw_widget |
+| `fw_batt` | portable | fw_core only |
+| `fw_box` | portable | fw_core, fw_ui |
+| `fw_c6link` | portable | fw_core only; transport arrives as injected vtables |
+| `fw_cache_store` | portable | fw_core only; software cache, not the chip cache controller |
+| `fw_core` | portable | no library imports |
 | `ra8_devcfg` | RA8-only | binds ra8_hal extra-MRAM write directly |
-| `ra8_epd_cal` | portable | ra8_core only |
-| `ra8_fmt` | portable | ra8_core, ra8_imgdec; decoder backends supplied via C ABI seams |
-| `ra8_fonts` | portable | no library imports; font blob plus a generated header |
-| `ra8_fs` | portable | ra8_core only |
-| `ra8_gfx` | portable | ra8_core only |
-| `ra8_imgdec` | portable | no library imports (includes pure-Zig BMP/PNG/JPEG codec + C ABI fabric) |
-| `ra8_jpeg` | portable | ra8_core, ra8_imgdec |
-| `ra8_keyboard` | portable | ra8_core, ra8_ui |
-| `ra8_mem` | portable | ra8_core only |
-| `ra8_modem_at` | portable | ra8_core only; UART arrives as injected vtables |
+| `fw_epd_cal` | portable | fw_core only |
+| `fw_fmt` | portable | fw_core, fw_imgdec; decoder backends supplied via C ABI seams |
+| `fw_fonts` | portable | no library imports; font blob plus a generated header |
+| `fw_fs` | portable | fw_core only |
+| `fw_gfx` | portable | fw_core only |
+| `fw_imgdec` | portable | no library imports (includes pure-Zig BMP/PNG/JPEG codec + C ABI fabric) |
+| `fw_jpeg` | portable | fw_core, fw_imgdec |
+| `fw_keyboard` | portable | fw_core, fw_ui |
+| `fw_mem` | portable | fw_core only |
+| `fw_modem_at` | portable | fw_core only; UART arrives as injected vtables |
 | `ra8_net_pal` | RA8-only | Ethernet PAL wrapper directly bound to ra8_hal.eth |
-| `ra8_net_policy` | portable | ra8_core only |
-| `ra8_num` | portable | no library imports |
-| `ra8_ota` | portable | ra8_core, ra8_update |
-| `ra8_power_profile` | portable | ra8_core only |
-| `ra8_psa_crypto` | portable | ra8_core only |
+| `fw_net_policy` | portable | fw_core only |
+| `fw_num` | portable | no library imports |
+| `fw_ota` | portable | fw_core, fw_update |
+| `fw_power_profile` | portable | fw_core only |
+| `fw_psa_crypto` | portable | fw_core only |
 | `ra8_rot` | RA8-only | binds ra8_hal ARC/extra-MRAM/RSIP primitives directly |
 | `ra8_rot_launch` | RA8-only | root launch gate binds ra8_dfu directly |
-| `ra8_rpc` | portable | no import edges; transport arrives as injected vtables |
-| `ra8_rpc_tx` | portable | no import edges; transport arrives as injected vtables |
+| `fw_rpc` | portable | no import edges; transport arrives as injected vtables |
+| `fw_rpc_tx` | portable | no import edges; transport arrives as injected vtables |
 | `ra8_sdfont` | RA8-only | card/SPI bring-up binds ra8_hal SCI Simple-SPI and PFS routing |
 | `ra8_sdmmc_spi` | RA8-only | built-in SCI Simple-SPI factory binds ra8_hal PFS and SCI-SPI |
-| `ra8_secure_app` | portable | ra8_core only |
-| `ra8_tls` | portable | no library imports; pure-Zig TLS 1.3 core + `ra8_tls_*` C ABI |
-| `ra8_touch_cal` | portable | ra8_core only |
-| `ra8_translate` | portable | ra8_core, ra8_widget, ra8_gfx |
-| `ra8_ui` | portable | ra8_core only |
-| `ra8_update` | portable | ra8_core only |
-| `ra8_wdt_supervisor` | portable | OS-agnostic `fw_os` supervisor policy; WDT kick arrives via `Cfg.refresh` / `set_refresh_hook` |
-| `ra8_widget` | portable | ra8_core, ra8_ui, ra8_box |
-| `ra8_wifi` | portable | ra8_core, ra8_c6link |
-| `ra8_xml` | portable | bounded XML writer and pull XML reader |
-| `if_ra8_vfs` | port-through-interface | composes portable ra8_fs; inherits ra8_io's block backends |
-| `ra8_audio` | portable | ra8_core only; the RA8 PDM source adapter lives in ra8_hal |
-| `ra8_camera` | portable | ra8_core only; the RA8 CEU source adapter and OV5640-CEU open helper live in ra8_hal |
-| `ra8_camera_io` | portable | ra8_core, ra8_camera, and `if`'s stream seam |
-| `ra8_ftl` | portable | ra8_core and `if`'s blockdev seam |
-| `ra8_lsm6dso` | portable | ra8_core and `if`'s I2C bus_ops seam |
-| `ra8_ov5640` | portable | ra8_core and `if`'s I2C bus_ops seam |
+| `fw_secure_app` | portable | fw_core only |
+| `fw_tls` | portable | no library imports; pure-Zig TLS 1.3 core + `ra8_tls_*` C ABI |
+| `fw_touch_cal` | portable | fw_core only |
+| `fw_translate` | portable | fw_core, fw_widget, fw_gfx |
+| `fw_ui` | portable | fw_core only |
+| `fw_update` | portable | fw_core only |
+| `fw_wdt_supervisor` | portable | OS-agnostic `fw_os` supervisor policy; WDT kick arrives via `Cfg.refresh` / `set_refresh_hook` |
+| `fw_widget` | portable | fw_core, fw_ui, fw_box |
+| `fw_wifi` | portable | fw_core, fw_c6link |
+| `fw_xml` | portable | bounded XML writer and pull XML reader |
+| `if_ra8_vfs` | port-through-interface | composes portable fw_fs; inherits ra8_io's block backends |
+| `fw_audio` | portable | fw_core only; the RA8 PDM source adapter lives in ra8_hal |
+| `fw_camera` | portable | fw_core only; the RA8 CEU source adapter and OV5640-CEU open helper live in ra8_hal |
+| `fw_camera_io` | portable | fw_core, fw_camera, and `if`'s stream seam |
+| `fw_ftl` | portable | fw_core and `if`'s blockdev seam |
+| `fw_lsm6dso` | portable | fw_core and `if`'s I2C bus_ops seam |
+| `fw_ov5640` | portable | fw_core and `if`'s I2C bus_ops seam |
 | `if_ra8_cgc` | RA8-only | the per-chip clock interface implementation; imports ra8_hal |
 | `if_ra8_dma` | RA8-only | the per-chip DMA interface implementation; imports ra8_hal |
 | `if_ra8_gpio` | RA8-only | the per-chip GPIO interface implementation; imports ra8_hal |
@@ -172,6 +172,32 @@ gate checks ISA/semantics portability, not libc availability. Semantic Zig cross
 | `ra8_nsc` | RA8-only | the NSC veneer layer over ra8_hal and the board |
 | `ra8_tz_secure_boot` | RA8-only | TrustZone secure boot over ra8_hal |
 | `ra8_usb_pal` | RA8-only | ra8_usb driver from ra8_hal |
+| `ra8_board_fpb_ra4t1` | RA8-only | board support pins and clock config (RA4T1) |
+| `ra8_board_fpb_ra8e1` | RA8-only | board support pins and clock config (RA8E1) |
+| `ra8_target_model` | RA8-only | RA8 memory-map and chip register model |
+| `ra8_ble_host` | RA8-only | BLE host stack over ra8_hal/inc |
+| `ra8_c6proto` | RA8-only | ESP-Hosted RA8 SPI/GPIO/board pins over fw_c6link wire headers |
+| `ra8_levelx` | RA8-only | LevelX NOR driver over ra8_board_* XSPI |
+| `fw_npu` | portable | pure-Zig Ethos-U55 command stream & Vela parser |
+| `fw_rtos` | portable | freestanding RTOS kernel; ARMv8-M SCS/MPU MMIO allowed |
+| `ra8_tcpip` | RA8-only | NetX Duo driver over ra8_io / ra8_hal Ethernet |
+| `fw_ttf` | portable | pure-Zig TrueType font parser & rasterizer |
+| `ra8_usb_core` | RA8-only | USBX DCD/HCD over ra8_hal USB driver |
+| `apps/shared_libs/fw_book` | portable | fw_core, fw_mem only |
+| `apps/shared_libs/fw_comic` | portable | fw_core, fw_mem, fw_imgdec, unarch, jof |
+| `apps/shared_libs/fw_compress` | portable | zig_deflate only |
+| `apps/shared_libs/fw_epub` | portable | fw_core, fw_fs, fw_mem, jof, fw_xml |
+| `apps/shared_libs/fw_jof` | portable | fw_core, fw_imgdec, fw_jpeg, compress |
+| `apps/shared_libs/fw_longstrip` | portable | fw_core, fw_mem, jof |
+| `apps/shared_libs/fw_rabook_compile` | portable | fw_core, fw_fs, fw_imgdec, fw_jpeg, webp, fw_xml |
+| `apps/shared_libs/fw_rabook_import` | portable | fw_core, fw_fs, fw_imgdec, fw_jpeg, fw_mem, book, compress, epub, rabook_compile, reflow, webp, fw_xml |
+| `apps/shared_libs/fw_reflow` | portable | zig_layout only |
+| `apps/shared_libs/fw_unarch` | portable | fw_core, fw_imgdec, compress, zig_xz |
+| `apps/shared_libs/fw_webp` | portable | fw_core, fw_imgdec, fw_mem |
+| `apps/shared_libs/fw_deflate` | portable | freestanding DEFLATE/miniz core |
+| `apps/shared_libs/fw_layout` | portable | freestanding text layout engine |
+| `apps/shared_libs/fw_xz` | portable | freestanding XZ/LZMA2 decoder |
+| `apps/shared_libs/fw_zoom` | portable | fw_core, fw_mem, fw_gfx, book |
 
 Findings the port work should act on:
 
@@ -186,6 +212,21 @@ Findings the port work should act on:
 - `ra8_rot`, `ra8_rot_launch`, `ra8_rpc` and `ra8_rpc_tx` carry no import
   edges at all; their transport and boot glue arrives as linked symbols, so
   the compile gate, not the import scan, is what proves them.
+| `apps/shared_libs/fw_book` | portable | shared portable application library (`apps/shared_libs/fw_book` -> `apps/shared_libs/fw_book`) |
+| `apps/shared_libs/fw_comic` | portable | shared portable application library (`apps/shared_libs/fw_comic` -> `apps/shared_libs/fw_comic`) |
+| `apps/shared_libs/fw_compress` | portable | shared portable application library (`apps/shared_libs/fw_compress` -> `apps/shared_libs/fw_compress`) |
+| `apps/shared_libs/fw_epub` | portable | shared portable application library (`apps/shared_libs/fw_epub` -> `apps/shared_libs/fw_epub`) |
+| `apps/shared_libs/fw_jof` | portable | shared portable application library (`apps/shared_libs/fw_jof` -> `apps/shared_libs/fw_jof`) |
+| `apps/shared_libs/fw_longstrip` | portable | shared portable application library (`apps/shared_libs/fw_longstrip` -> `apps/shared_libs/fw_longstrip`) |
+| `apps/shared_libs/fw_rabook_compile` | portable | shared portable application library (`apps/shared_libs/fw_rabook_compile` -> `apps/shared_libs/fw_rabook_compile`) |
+| `apps/shared_libs/fw_rabook_import` | portable | shared portable application library (`apps/shared_libs/fw_rabook_import` -> `apps/shared_libs/fw_rabook_import`) |
+| `apps/shared_libs/fw_reflow` | portable | shared portable application library (`apps/shared_libs/fw_reflow` -> `apps/shared_libs/fw_reflow`) |
+| `apps/shared_libs/fw_unarch` | portable | shared portable application library (`apps/shared_libs/fw_unarch` -> `apps/shared_libs/fw_unarch`) |
+| `apps/shared_libs/fw_webp` | portable | shared portable application library (`apps/shared_libs/fw_webp` -> `apps/shared_libs/fw_webp`) |
+| `apps/shared_libs/fw_deflate` | portable | shared portable application library (`apps/shared_libs/fw_deflate` -> `apps/shared_libs/fw_deflate`) |
+| `apps/shared_libs/fw_layout` | portable | shared portable application library (`apps/shared_libs/fw_layout` -> `apps/shared_libs/fw_layout`) |
+| `apps/shared_libs/fw_xz` | portable | shared portable application library (`apps/shared_libs/fw_xz` -> `apps/shared_libs/fw_xz`) |
+| `apps/shared_libs/fw_zoom` | portable | shared portable application library (`apps/shared_libs/fw_zoom` -> `apps/shared_libs/fw_zoom`) |
 
 ## Adding one
 

@@ -26,7 +26,7 @@ const specs = [_]SuiteSpec{
         \\#include <stdlib.h>
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_fs.h"
+        \\#include "fw_fs.h"
         \\
         ,
     },
@@ -41,7 +41,7 @@ const specs = [_]SuiteSpec{
         \\#include <stdlib.h>
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_fs.h"
+        \\#include "fw_fs.h"
         \\#include "ra8_fs_check.h"
         \\#include "ra8_fs_meta.h"
         \\
@@ -57,7 +57,7 @@ const specs = [_]SuiteSpec{
         \\#include <stdlib.h>
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_fs.h"
+        \\#include "fw_fs.h"
         \\
         ,
     },
@@ -71,7 +71,7 @@ const specs = [_]SuiteSpec{
         \\#include <stdlib.h>
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_fs.h"
+        \\#include "fw_fs.h"
         \\
         ,
     },
@@ -84,7 +84,7 @@ const specs = [_]SuiteSpec{
         \\#include <stdint.h>
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_fs.h"
+        \\#include "fw_fs.h"
         \\#include "ra8_fs_fat_internal.h"
         \\
         ,
@@ -110,7 +110,7 @@ const specs = [_]SuiteSpec{
         \\#include <stdint.h>
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_fs.h"
+        \\#include "fw_fs.h"
         \\#include "ra8_fs_check.h"
         \\#include "ra8_fs_fat_internal.h"
         \\#include "ra8_fs_meta.h"
@@ -126,7 +126,7 @@ const specs = [_]SuiteSpec{
         \\#include <stdint.h>
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_fs.h"
+        \\#include "fw_fs.h"
         \\#include "ra8_fs_check.h"
         \\#include "ra8_fs_meta.h"
         \\
@@ -141,7 +141,7 @@ const specs = [_]SuiteSpec{
         \\#include <stdint.h>
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_fs.h"
+        \\#include "fw_fs.h"
         \\#include "ra8_fs_check.h"
         \\#include "ra8_fs_meta.h"
         \\
@@ -156,7 +156,7 @@ const specs = [_]SuiteSpec{
         \\#include <stdint.h>
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_fs.h"
+        \\#include "fw_fs.h"
         \\#include "ra8_fs_fat_internal.h"
         \\#include "ra8_fs_meta.h"
         \\
@@ -171,7 +171,7 @@ const specs = [_]SuiteSpec{
         \\#include <stdint.h>
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_fs.h"
+        \\#include "fw_fs.h"
         \\
         ,
     },
@@ -184,7 +184,7 @@ const specs = [_]SuiteSpec{
         \\#include <stdint.h>
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_fs.h"
+        \\#include "fw_fs.h"
         \\
         ,
     },
@@ -197,7 +197,7 @@ const specs = [_]SuiteSpec{
         \\#include <stdint.h>
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_fs.h"
+        \\#include "fw_fs.h"
         \\
         ,
     },
@@ -210,7 +210,7 @@ const specs = [_]SuiteSpec{
         \\#include <stdint.h>
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_fs.h"
+        \\#include "fw_fs.h"
         \\#include "ra8_fs_meta.h"
         \\
         ,
@@ -225,7 +225,7 @@ const specs = [_]SuiteSpec{
         \\#include <stdio.h>
         \\#include <stdlib.h>
         \\#include "ra8_err.h"
-        \\#include "ra8_fs.h"
+        \\#include "fw_fs.h"
         \\
         ,
     },
@@ -238,7 +238,7 @@ const specs = [_]SuiteSpec{
         \\#include <stdint.h>
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_fs.h"
+        \\#include "fw_fs.h"
         \\
         ,
     },
@@ -251,7 +251,7 @@ const specs = [_]SuiteSpec{
         \\#include <stdint.h>
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_fs.h"
+        \\#include "fw_fs.h"
         \\
         ,
     },
@@ -264,7 +264,7 @@ const specs = [_]SuiteSpec{
         \\#include <stdint.h>
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_fs.h"
+        \\#include "fw_fs.h"
         \\
         ,
     },
@@ -277,7 +277,7 @@ const specs = [_]SuiteSpec{
         \\#include <stdint.h>
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_fs.h"
+        \\#include "fw_fs.h"
         \\#include "ra8_fs_meta.h"
         \\
         ,
@@ -291,7 +291,7 @@ const specs = [_]SuiteSpec{
         \\#include <stdint.h>
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_fs.h"
+        \\#include "fw_fs.h"
         \\#include "ra8_fs_meta.h"
         \\
         ,
@@ -305,7 +305,7 @@ const specs = [_]SuiteSpec{
         \\#include <stdint.h>
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_fs.h"
+        \\#include "fw_fs.h"
         \\
         ,
     },
@@ -318,7 +318,7 @@ const specs = [_]SuiteSpec{
         \\#include <stdint.h>
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_fs.h"
+        \\#include "fw_fs.h"
         \\
         ,
     },
@@ -331,7 +331,7 @@ const specs = [_]SuiteSpec{
         \\#include <stdint.h>
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_fs.h"
+        \\#include "fw_fs.h"
         \\
         ,
     },
@@ -344,7 +344,7 @@ const specs = [_]SuiteSpec{
         \\#include <stdint.h>
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_fs.h"
+        \\#include "fw_fs.h"
         \\
         ,
     },
@@ -357,7 +357,7 @@ const specs = [_]SuiteSpec{
         \\#include <stdint.h>
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_fs.h"
+        \\#include "fw_fs.h"
         \\
         ,
     },
@@ -370,7 +370,7 @@ const specs = [_]SuiteSpec{
         \\#include <stdint.h>
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_fs.h"
+        \\#include "fw_fs.h"
         \\#include "ra8_fs_fat_internal.h"
         \\
         ,
@@ -384,7 +384,7 @@ const specs = [_]SuiteSpec{
         \\#include <stdint.h>
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_fs.h"
+        \\#include "fw_fs.h"
         \\#include "ra8_fs_fat_internal.h"
         \\
         ,
@@ -398,7 +398,7 @@ const specs = [_]SuiteSpec{
         \\#include <stdint.h>
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_fs.h"
+        \\#include "fw_fs.h"
         \\#include "ra8_fs_fat_internal.h"
         \\
         ,
@@ -412,7 +412,7 @@ const specs = [_]SuiteSpec{
         \\#include <stdint.h>
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_fs.h"
+        \\#include "fw_fs.h"
         \\
         ,
     },
@@ -425,7 +425,7 @@ const specs = [_]SuiteSpec{
         \\#include <stdint.h>
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_fs.h"
+        \\#include "fw_fs.h"
         \\
         ,
     },
@@ -489,7 +489,7 @@ pub fn wireSpecList(
             .sanitize_c = .off,
         });
         test_mod.addImport("c", translateHeaders(b, ctx, translate_c_dep, spec, prefix, idx));
-        test_mod.addImport("ra8_fs", ctx.bundle.zig_archives.ra8_fs.root_module);
+        test_mod.addImport("fw_fs", ctx.bundle.zig_archives.fw_fs.root_module);
         test_mod.addImport("ra8_io", ctx.bundle.zig_archives.ra8_io.root_module);
 
         const exe = b.addTest(.{

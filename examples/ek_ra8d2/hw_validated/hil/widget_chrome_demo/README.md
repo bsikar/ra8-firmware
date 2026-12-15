@@ -1,18 +1,18 @@
 # widget_chrome_demo
 
-The concrete ereader **chrome widgets** -- extracted into the `ra8_widget`
+The concrete ereader **chrome widgets** -- extracted into the `fw_widget`
 library from the widget/compositor work -- composited on the live GLCDC panel. Where
-`widget_compose_demo` proves the `ra8_widget_panel` compositor primitive with
+`widget_compose_demo` proves the `fw_widget_panel` compositor primitive with
 anonymous tiles, this app shows the reusable leaves the ereader chrome is now
 built from: a status bar with a live clock, a toolbar carrying a search field
 and a count chip, a two-column book grid, an overall progress bar, and a nav
 strip, stacked as bands in one column panel.
 
-Each leaf paints through the injected `ra8_widget_paint_t` backend -- bound here
-to `ra8_gfx`, and to a recording mock in the host unit tests -- so a widget runs
+Each leaf paints through the injected `fw_widget_paint_t` backend -- bound here
+to `fw_gfx`, and to a recording mock in the host unit tests -- so a widget runs
 byte-for-byte the same logic on the host and on the M85.
 
-A single `ra8_widget_panel_compose()` lays the bands out, computes the minimal
+A single `fw_widget_panel_compose()` lays the bands out, computes the minimal
 damage rectangle and refresh hint, and renders only the dirty children. The
 deterministic self-check pins both ends of that: a full compose dirties every
 band and flushes the whole frame with the `quality` hint, while advancing the

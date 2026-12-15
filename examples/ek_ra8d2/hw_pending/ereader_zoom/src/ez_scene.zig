@@ -269,10 +269,10 @@ pub const EzSelftest = extern struct {
     warmed: u16 = 0,
 };
 
-extern fn ra8_gfx_rect(x: i32, y: i32, w: i32, h: i32, color: u32, filled: bool) c_int;
-extern fn ra8_ui_rect_contains(r: *const Ra8UiRect, px: i32, py: i32) bool;
-extern fn ra8_tile_cache_init(tc: *Ra8TileCache, cfg: *const Ra8TileCacheCfg) c_int;
-extern fn ra8_tile_cache_stats(tc: *const Ra8TileCache, hits: *u32, misses: *u32, evictions: *u32) c_int;
+extern fn fw_gfx_rect(x: i32, y: i32, w: i32, h: i32, color: u32, filled: bool) c_int;
+extern fn fw_ui_rect_contains(r: *const Ra8UiRect, px: i32, py: i32) bool;
+extern fn fw_tile_cache_init(tc: *Ra8TileCache, cfg: *const Ra8TileCacheCfg) c_int;
+extern fn fw_tile_cache_stats(tc: *const Ra8TileCache, hits: *u32, misses: *u32, evictions: *u32) c_int;
 
 extern fn zoom_tile_src_init(ts: *ZoomTileSrc, cache: *Ra8TileCache, image_id: u32, w: u32, h: u32, tw: u16, th: u16) c_int;
 extern fn zoom_tile_src_bind(ts: *ZoomTileSrc, out: *ZoomSource) c_int;
@@ -407,7 +407,7 @@ fn ezBindPage(s: *EzScene, cfg: *const EzSceneCfg) c_int {
         .decode = &ez_tile_decode,
         .decode_ctx = null,
     };
-    var rc = ra8_tile_cache_init(&s.cache, &cache_cfg);
+    var rc = fw_tile_cache_init(&s.cache, &cache_cfg);
     if (rc != k_ra8_ok) return rc;
     rc = zoom_tile_src_init(&s.tiles, &s.cache, k_ez_image_id, k_ez_page_w, k_ez_page_h, k_ez_tile_edge, k_ez_tile_edge);
     if (rc != k_ra8_ok) return rc;
@@ -436,9 +436,9 @@ pub export fn ez_scene_init(s_opt: ?*EzScene, cfg_opt: ?*const EzSceneCfg) callc
 pub export fn ez_zone_hit(s_opt: ?*const EzScene, x: i32, y: i32) callconv(.c) u8 {
     const s = s_opt orelse return k_ez_zone_none;
     if (y < k_ez_status_h) return k_ez_zone_toggle;
-    if (!ra8_ui_rect_contains(&s.content, x, y)) return k_ez_zone_none;
+    if (!fw_ui_rect_contains(&s.content, x, y)) return k_ez_zone_none;
     const lens = ezLensRect(s.content);
-    if (s.lens_on and ra8_ui_rect_contains(&lens, x, y)) return k_ez_zone_lens;
+    if (s.lens_on and fw_ui_rect_contains(&lens, x, y)) return k_ez_zone_lens;
     if (x < s.content.x + k_ez_edge_band) return k_ez_zone_pan_left;
     if (x >= (s.content.x + s.content.w) - k_ez_edge_band) return k_ez_zone_pan_right;
     if (y < s.content.y + k_ez_edge_band) return k_ez_zone_pan_up;
@@ -483,14 +483,14 @@ pub export fn ez_scene_tap(s_opt: ?*EzScene, x: i32, y: i32, now_ms: u32) callco
 }
 
 fn ezDrawStatus(s: *const EzScene) c_int {
-    const rc0 = ra8_gfx_rect(0, 0, s.fb_w, k_ez_status_h, k_ez_col_bar, true);
+    const rc0 = fw_gfx_rect(0, 0, s.fb_w, k_ez_status_h, k_ez_col_bar, true);
     if (rc0 != k_ra8_ok) return rc0;
     const top = @divTrunc(k_ez_status_h - k_ez_ind_block, 2);
     const pitch = k_ez_ind_block + k_ez_ind_gap;
     var i: i32 = 0;
     while (i < k_ez_page_scale_max) : (i += 1) {
         const colour = if (i < @as(i32, s.page.scale)) k_ez_col_ind else k_ez_col_dim;
-        const rc = ra8_gfx_rect(top + (i * pitch), top, k_ez_ind_block, k_ez_ind_block, colour, true);
+        const rc = fw_gfx_rect(top + (i * pitch), top, k_ez_ind_block, k_ez_ind_block, colour, true);
         if (rc != k_ra8_ok) return rc;
     }
     return k_ra8_ok;
@@ -499,7 +499,7 @@ fn ezDrawStatus(s: *const EzScene) c_int {
 fn ezDrawLensChrome(lens: Ra8UiRect) c_int {
     var i: i32 = 0;
     while (i < k_ez_lens_border) : (i += 1) {
-        const rc = ra8_gfx_rect(lens.x + i, lens.y + i, lens.w - (2 * i), lens.h - (2 * i), k_ez_col_lens, false);
+        const rc = fw_gfx_rect(lens.x + i, lens.y + i, lens.w - (2 * i), lens.h - (2 * i), k_ez_col_lens, false);
         if (rc != k_ra8_ok) return rc;
     }
     return k_ra8_ok;
@@ -609,7 +609,7 @@ pub export fn ez_scene_selftest(s_opt: ?*EzScene, out_opt: ?*EzSelftest) callcon
     const out = out_opt orelse return k_ra8_err_null_ptr;
     const rc = ezSelftestStages(s, out);
     if (rc != k_ra8_ok) return rc;
-    return ra8_tile_cache_stats(&s.cache, &out.hits, &out.misses, &out.evictions);
+    return fw_tile_cache_stats(&s.cache, &out.hits, &out.misses, &out.evictions);
 }
 
 pub const ez_scene_t = EzScene;

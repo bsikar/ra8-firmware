@@ -7,8 +7,8 @@ pack it into a signed `.ra8app`, then boot a manager or loader app that
 admits and loads it.
 
 - Build: `zig build arm -Dbuild-type=Release` runs the cross image steps in
-  `build.zig`. Each module app is packed by ra8_app's `ra8app_pack` with the
-  test-only key (`libs/ra8_app/tools/test_key.zig`), which installs
+  `build.zig`. Each module app is packed by fw_app's `ra8app_pack` with the
+  test-only key (`libs/fw_app/tools/test_key.zig`), which installs
   `zig-out/arm/<module>.ra8app` beside the module's ELF.
 - What a `.ra8app` is: the module binary plus a preamble (the shell entry
   and start stack the packer reads from the image, the code size covering
@@ -45,7 +45,7 @@ Module apps:
 - `txm_table_m33/`: source under `tests/zig_build_graph/txm_module_probes/`,
   the module that keeps a function-pointer table in its data.
 - `txm_rpc_m33/`: entry under `txm_rpc_cpu1/src/module_start.zig`, the
-  module that calls a resident-image service through ra8_rpc.
+  module that calls a resident-image service through fw_rpc.
 - `txm_tour_m33/`: the syscall-tour module.
 - `txm_helium_m85/`: the M85 module with MVE that checks Q0-Q7 and VPR
   across preemption.
@@ -71,7 +71,7 @@ Manager and loader apps:
 - `txm_sd_hello_m85/`: SD load and run of `txm_hello_m33` and
   `txm_fault_m33` from a micro-SD card.
 - `txm_sd_tour_m85/`: SD load and run of `txm_tour_m33`, admitted through
-  ra8_app's gate.
+  fw_app's gate.
 - `txm_touch_led_m85/`: EK-RA8D2 manager that admits `txm_touch_led_m33` under
   `display | led`, feeds GT911 touch events, and lights LED1 on touch.
 

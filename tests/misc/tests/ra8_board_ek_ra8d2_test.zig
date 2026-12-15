@@ -5,7 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
-const ra8_core = @import("ra8_core");
+const fw_core = @import("fw_core");
 const soc = @import("soc_ra8");
 
 const k_board_poison_len: usize = 0xAA;
@@ -13,7 +13,7 @@ const k_board_poison_len: usize = 0xAA;
 fn resetBoardHalState() void {
     c.ra8_fake_mmap_reset();
     c.ra8_fake_mmio_reset();
-    ra8_core.pin_validator.reset();
+    fw_core.pin_validator.reset();
 }
 
 fn dummySwIrqCb(ctx: ?*anyopaque) callconv(.c) void {

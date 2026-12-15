@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Integration test: ra8_psa_crypto_random round-trip from rng_demo.
+//! Integration test: fw_psa_crypto_random round-trip from rng_demo.
 //! Mirrors examples/ek_ra8d2/hil_needs_revalidation/rng_demo/src/main.c.
 
 const std = @import("std");
@@ -21,15 +21,15 @@ fn bannerNibble(nibble: u8) u8 {
 }
 
 fn resetWorld() void {
-    _ = c.ra8_psa_crypto_deinit();
+    _ = c.fw_psa_crypto_deinit();
 }
 
 test "rng_demo: init + random(32) ok" {
     _ = k_t_rng_nibble_shift;
     resetWorld();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_psa_crypto_init());
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_psa_crypto_init());
     var buf: [k_t_rng_bytes_per_line]u8 = @splat(0);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_psa_crypto_random(&buf[0], buf.len));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_psa_crypto_random(&buf[0], buf.len));
     var accum: u8 = 0;
     for (buf) |b| {
         accum |= b;
@@ -42,24 +42,24 @@ test "rng_demo: random before init rejected" {
     var buf: [k_t_rng_bytes_per_line]u8 = @splat(0);
     try std.testing.expectEqual(
         c.k_ra8_err_not_initialized,
-        c.ra8_psa_crypto_random(&buf[0], buf.len),
+        c.fw_psa_crypto_random(&buf[0], buf.len),
     );
 }
 
 test "rng_demo: NULL out rejected" {
     resetWorld();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_psa_crypto_init());
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_psa_crypto_init());
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_psa_crypto_random(null, k_t_rng_bytes_per_line),
+        c.fw_psa_crypto_random(null, k_t_rng_bytes_per_line),
     );
 }
 
 test "rng_demo: zero len rejected" {
     resetWorld();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_psa_crypto_init());
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_psa_crypto_init());
     var buf: [1]u8 = @splat(0);
-    try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.ra8_psa_crypto_random(&buf[0], 0));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.fw_psa_crypto_random(&buf[0], 0));
 }
 
 test "rng_demo: nibble_to_hex digit + alpha branches" {

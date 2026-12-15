@@ -14,7 +14,7 @@
 //! withholds either bit refuses the image at admission.
 
 const std = @import("std");
-const api = @import("ra8_app_api");
+const api = @import("fw_app_api");
 const Api = api.Api;
 const abi = api.abi;
 

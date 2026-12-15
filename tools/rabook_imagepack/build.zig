@@ -8,8 +8,8 @@
 //!   ./build/bin/rabook_imagepack convert --format jof --in page.jpg --out page.jof
 //!
 //! RA8FW-999: built through the Zig graph like every other host tool; the
-//! C-era CMake build linked the same Zig archives (ra8_imgdec, ra8_mem,
-//! ra8_jpeg, ra8_core) instead of compiling those libraries by path, carried
+//! C-era CMake build linked the same Zig archives (fw_imgdec, fw_mem,
+//! fw_jpeg, fw_core) instead of compiling those libraries by path, carried
 //! six unit targets plus the four integration scripts through CTest.
 
 const std = @import("std");
@@ -66,7 +66,7 @@ fn addEngineTranslatorIncludes(
     if (with_rabook) {
         t.addIncludePath(deps.rabook_compile_fixture_lib.getEmittedIncludeTree());
         t.addIncludePath(deps.rabook_compile_lib.getEmittedIncludeTree());
-        t.addIncludePath(b.path("../../apps/shared_libs/jof/seam_shim"));
+        t.addIncludePath(b.path("../../apps/shared_libs/fw_jof/seam_shim"));
     }
     t.addIncludePath(deps.fmt_lib.getEmittedIncludeTree());
     t.addIncludePath(deps.webp_lib.getEmittedIncludeTree());
@@ -122,28 +122,28 @@ pub fn build(b: *std.Build) void {
     // like the C-era tool build did; an explicit -Doptimize still wins.
     const optimize = b.standardOptimizeOption(.{ .preferred_optimize_mode = .ReleaseFast });
 
-    const webp_dep = b.dependency("webp", .{ .target = target, .optimize = optimize });
-    const jof_dep = b.dependency("jof", .{ .target = target, .optimize = optimize });
-    const compress_dep = b.dependency("compress", .{ .target = target, .optimize = optimize });
-    const reflow_dep = b.dependency("reflow", .{ .target = target, .optimize = optimize });
-    const rabook_dep = b.dependency("rabook_compile", .{ .target = target, .optimize = optimize });
+    const webp_dep = b.dependency("fw_webp", .{ .target = target, .optimize = optimize });
+    const jof_dep = b.dependency("fw_jof", .{ .target = target, .optimize = optimize });
+    const compress_dep = b.dependency("fw_compress", .{ .target = target, .optimize = optimize });
+    const reflow_dep = b.dependency("fw_reflow", .{ .target = target, .optimize = optimize });
+    const rabook_dep = b.dependency("fw_rabook_compile", .{ .target = target, .optimize = optimize });
     const deps = Deps{
-        .fmt_lib = b.dependency("ra8_fmt", .{ .target = target, .optimize = optimize }).artifact("ra8_fmt"),
-        .webp_lib = webp_dep.artifact("webp"),
-        .imgdec_lib = b.dependency("ra8_imgdec", .{ .target = target, .optimize = optimize }).artifact("ra8_imgdec"),
-        .mem_lib = b.dependency("ra8_mem", .{ .target = target, .optimize = optimize }).artifact("ra8_mem"),
-        .jpeg_lib = b.dependency("ra8_jpeg", .{ .target = target, .optimize = optimize }).artifact("ra8_jpeg"),
-        .core_lib = b.dependency("ra8_core", .{ .target = target, .optimize = optimize }).artifact("ra8_core_zig"),
+        .fmt_lib = b.dependency("fw_fmt", .{ .target = target, .optimize = optimize }).artifact("fw_fmt"),
+        .webp_lib = webp_dep.artifact("fw_webp"),
+        .imgdec_lib = b.dependency("fw_imgdec", .{ .target = target, .optimize = optimize }).artifact("fw_imgdec"),
+        .mem_lib = b.dependency("fw_mem", .{ .target = target, .optimize = optimize }).artifact("fw_mem"),
+        .jpeg_lib = b.dependency("fw_jpeg", .{ .target = target, .optimize = optimize }).artifact("fw_jpeg"),
+        .core_lib = b.dependency("fw_core", .{ .target = target, .optimize = optimize }).artifact("fw_core_zig"),
         .arch_lib = b.dependency("ra8_arch", .{ .target = target, .optimize = optimize }).artifact("ra8_arch"),
-        .jof_lib = jof_dep.artifact("jof"),
-        .compress_lib = compress_dep.artifact("compress"),
+        .jof_lib = jof_dep.artifact("fw_jof"),
+        .compress_lib = compress_dep.artifact("fw_compress"),
         .miniz_lib = compress_dep.artifact("miniz"),
         .miniz_host_lib = compress_dep.artifact("miniz_host"),
-        .book_lib = b.dependency("book", .{ .target = target, .optimize = optimize }).artifact("ra8_book"),
+        .book_lib = b.dependency("fw_book", .{ .target = target, .optimize = optimize }).artifact("fw_book"),
         .io_include_dir = b.dependency("ra8_io", .{ .target = target, .optimize = optimize }).artifact("ra8_io").getEmittedIncludeTree(),
-        .reflow_include_dir = reflow_dep.artifact("ra8_reflow_parse").getEmittedIncludeTree(),
+        .reflow_include_dir = reflow_dep.artifact("fw_reflow_parse").getEmittedIncludeTree(),
         .stb_image_lib = reflow_dep.artifact("stb_image"),
-        .rabook_compile_lib = rabook_dep.artifact("rabook_compile"),
+        .rabook_compile_lib = rabook_dep.artifact("fw_rabook_compile"),
         .rabook_compile_fixture_lib = rabook_dep.artifact("rabook_compile_fixture"),
     };
 
@@ -159,9 +159,9 @@ pub fn build(b: *std.Build) void {
         \\#include <sys/stat.h>
         \\#include <sys/types.h>
         \\#include <unistd.h>
-        \\#include "ra8_arena.h"
+        \\#include "fw_arena.h"
         \\#include "ra8_attributes.h"
-        \\#include "ra8_fmt_stream.h"
+        \\#include "fw_fmt_stream.h"
         \\#include "ra8_log.h"
         \\
     );
@@ -254,7 +254,7 @@ pub fn build(b: *std.Build) void {
             \\#include <stdint.h>
             \\#include <string.h>
             \\#include "ra8_attributes.h"
-            \\#include "ra8_fmt_stream.h"
+            \\#include "fw_fmt_stream.h"
             \\
             ,
             .webp = true,
@@ -272,7 +272,7 @@ pub fn build(b: *std.Build) void {
             \\#include <sys/stat.h>
             \\#include <unistd.h>
             \\#include "ra8_attributes.h"
-            \\#include "ra8_fmt_stream.h"
+            \\#include "fw_fmt_stream.h"
             \\
             ,
             .with_host_fd = true,
@@ -288,7 +288,7 @@ pub fn build(b: *std.Build) void {
             \\#include <stdint.h>
             \\#include <string.h>
             \\#include "ra8_attributes.h"
-            \\#include "ra8_fmt_stream.h"
+            \\#include "fw_fmt_stream.h"
             \\
             ,
             .with_host_fd = true,
@@ -306,7 +306,7 @@ pub fn build(b: *std.Build) void {
             \\#include <string.h>
             \\#include <unistd.h>
             \\#include "ra8_attributes.h"
-            \\#include "ra8_fmt_stream.h"
+            \\#include "fw_fmt_stream.h"
             \\#include "ra8_log.h"
             \\
             ,
@@ -325,11 +325,11 @@ pub fn build(b: *std.Build) void {
             \\#include <string.h>
             \\#include <unistd.h>
             \\#include "ra8_attributes.h"
-            \\#include "ra8_compress.h"
+            \\#include "fw_compress.h"
             \\#include "ra8_err.h"
-            \\#include "ra8_fmt_stream.h"
+            \\#include "fw_fmt_stream.h"
             \\#include "ra8_log.h"
-            \\#include "ra8_rabook_container.h"
+            \\#include "fw_rabook_container.h"
             \\#include "rabook_compile.h"
             \\#include "rabook_compile_test_fixture.h"
             \\

@@ -410,7 +410,7 @@ fn record(out: *PairResult, id: []const u8, ok: bool) void {
     }
 }
 
-/// Evaluate all shared `ra8_box` error and layout vectors through the Zig C ABI.
+/// Evaluate all shared `fw_box` error and layout vectors through the Zig C ABI.
 pub fn runAll() PairResult {
     var result = PairResult{};
     for (err_vectors) |vec| {

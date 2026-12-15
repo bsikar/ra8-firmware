@@ -86,9 +86,9 @@ fn tscProbe(data: []const u8) !ProbeResult {
     );
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_gfx_init(&s_fb, @intCast(k_tsc_fb_w), @intCast(k_tsc_fb_h), c.k_ra8_gfx_format_rgb565),
+        c.fw_gfx_init(&s_fb, @intCast(k_tsc_fb_w), @intCast(k_tsc_fb_h), c.k_ra8_gfx_format_rgb565),
     );
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gfx_clear(k_tsc_probe_bg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_gfx_clear(k_tsc_probe_bg));
     var arena: c.ra8_img_arena_t = .{
         .base = &s_decode_arena,
         .cap = s_decode_arena.len,

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Unit tests for the `ra8_tls` TLS-over-network glue: cipher/verify
+//! Unit tests for the `fw_tls` TLS-over-network glue: cipher/verify
 //! introspection, MSS clamp, and end-to-end handshake + record exchange over
 //! `ra8_net_pal` frames.
 
@@ -76,9 +76,9 @@ fn npBioRecv(
     return errCode(c.k_ra8_ok);
 }
 
-fn makeNpCfg() c.ra8_tls_session_cfg_t {
+fn makeNpCfg() c.fw_tls_session_cfg_t {
     s_np_bio = .{ .mtu = @intCast(c.k_ra8_tls_mtu_min) };
-    var cfg = std.mem.zeroes(c.ra8_tls_session_cfg_t);
+    var cfg = std.mem.zeroes(c.fw_tls_session_cfg_t);
     cfg.transport.send = npBioSend;
     cfg.transport.recv = npBioRecv;
     cfg.transport.ctx = &s_np_bio;
@@ -89,106 +89,106 @@ fn makeNpCfg() c.ra8_tls_session_cfg_t {
 
 test "mss_clamp: 128-byte MTU yields MSS 88" {
     var mss: u16 = k_u16_unset;
-    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_tls_mss_clamp(@intCast(c.k_ra8_tls_mtu_min), &mss));
+    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_tls_mss_clamp(@intCast(c.k_ra8_tls_mtu_min), &mss));
     try std.testing.expectEqual(@as(u16, 88), mss);
 
     try std.testing.expectEqual(
         errCode(c.k_ra8_err_invalid_arg),
-        c.ra8_tls_mss_clamp(@intCast(c.k_ra8_tls_mtu_min), null),
+        c.fw_tls_mss_clamp(@intCast(c.k_ra8_tls_mtu_min), null),
     );
 
     mss = 0;
-    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_tls_mss_clamp(1500, &mss));
+    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_tls_mss_clamp(1500, &mss));
     try std.testing.expectEqual(@as(u16, 1460), mss);
 }
 
-// MC/DC: `(mtu <= overhead) || ((mtu - overhead) < mss_min)` in `ra8_tls_mss_clamp`.
+// MC/DC: `(mtu <= overhead) || ((mtu - overhead) < mss_min)` in `fw_tls_mss_clamp`.
 test "mss_clamp MC/DC: (mtu<=overhead) || ((mtu-overhead)<mss_min)" {
     var mss: u16 = k_u16_unset;
-    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_tls_mss_clamp(128, &mss));
+    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_tls_mss_clamp(128, &mss));
     try std.testing.expectEqual(@as(u16, 88), mss);
 
     mss = k_u16_unset;
-    try std.testing.expectEqual(errCode(c.k_ra8_err_invalid_arg), c.ra8_tls_mss_clamp(40, &mss));
+    try std.testing.expectEqual(errCode(c.k_ra8_err_invalid_arg), c.fw_tls_mss_clamp(40, &mss));
     try std.testing.expectEqual(@as(u16, 0), mss);
 
     mss = k_u16_unset;
-    try std.testing.expectEqual(errCode(c.k_ra8_err_invalid_arg), c.ra8_tls_mss_clamp(100, &mss));
+    try std.testing.expectEqual(errCode(c.k_ra8_err_invalid_arg), c.fw_tls_mss_clamp(100, &mss));
     try std.testing.expectEqual(@as(u16, 0), mss);
 }
 
 test "get_cipher_suite/get_verify_result report the fake sentinels" {
-    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_tls_global_init());
-    var s: c.ra8_tls_session_t = null;
+    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_tls_global_init());
+    var s: c.fw_tls_session_t = null;
     const cfg = makeNpCfg();
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_net_pal_init(&s_np_bio_mac));
-    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_tls_session_open(&s, &cfg));
-    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_tls_handshake(s));
+    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_tls_session_open(&s, &cfg));
+    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_tls_handshake(s));
 
     var id: u16 = k_u16_unset;
     var name: [c.k_ra8_tls_cipher_name_cap]u8 = @splat(0);
-    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_tls_get_cipher_suite(s, &id, &name, name.len));
+    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_tls_get_cipher_suite(s, &id, &name, name.len));
     try std.testing.expectEqual(@as(u16, 0), id);
     try std.testing.expectEqualStrings("off-target-loopback", std.mem.sliceTo(&name, 0));
 
     var flags: u32 = k_flags_unset;
-    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_tls_get_verify_result(s, &flags));
+    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_tls_get_verify_result(s, &flags));
     try std.testing.expectEqual(@as(u32, 0), flags);
 
-    try std.testing.expectEqual(errCode(c.k_ra8_err_invalid_arg), c.ra8_tls_get_verify_result(s, null));
+    try std.testing.expectEqual(errCode(c.k_ra8_err_invalid_arg), c.fw_tls_get_verify_result(s, null));
 
-    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_tls_session_close(s));
+    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_tls_session_close(s));
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_net_pal_deinit());
-    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_tls_global_deinit());
+    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_tls_global_deinit());
 }
 
-// MC/DC: `(out_id == NULL) || (out_name == NULL) || (name_cap == 0)` in `ra8_tls_get_cipher_suite`.
+// MC/DC: `(out_id == NULL) || (out_name == NULL) || (name_cap == 0)` in `fw_tls_get_cipher_suite`.
 test "get_cipher_suite MC/DC: (out_id||out_name||cap) NULL/zero guard" {
-    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_tls_global_init());
-    var s: c.ra8_tls_session_t = null;
+    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_tls_global_init());
+    var s: c.fw_tls_session_t = null;
     const cfg = makeNpCfg();
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_net_pal_init(&s_np_bio_mac));
-    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_tls_session_open(&s, &cfg));
+    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_tls_session_open(&s, &cfg));
 
     var id: u16 = k_conn_id_a;
     var name: [c.k_ra8_tls_cipher_name_cap]u8 = @splat(0);
-    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_tls_get_cipher_suite(s, &id, &name, name.len));
+    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_tls_get_cipher_suite(s, &id, &name, name.len));
     try std.testing.expectEqual(
         errCode(c.k_ra8_err_invalid_arg),
-        c.ra8_tls_get_cipher_suite(s, null, &name, name.len),
+        c.fw_tls_get_cipher_suite(s, null, &name, name.len),
     );
     try std.testing.expectEqual(
         errCode(c.k_ra8_err_invalid_arg),
-        c.ra8_tls_get_cipher_suite(s, &id, null, name.len),
+        c.fw_tls_get_cipher_suite(s, &id, null, name.len),
     );
-    try std.testing.expectEqual(errCode(c.k_ra8_err_invalid_arg), c.ra8_tls_get_cipher_suite(s, &id, &name, 0));
+    try std.testing.expectEqual(errCode(c.k_ra8_err_invalid_arg), c.fw_tls_get_cipher_suite(s, &id, &name, 0));
 
-    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_tls_session_close(s));
+    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_tls_session_close(s));
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_net_pal_deinit());
-    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_tls_global_deinit());
+    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_tls_global_deinit());
 }
 
 // MC/DC: `(i < last) && (src[i] != '\0')` bounded name copy truncate vs terminate.
 test "get_cipher_suite MC/DC: bounded name copy truncate vs terminate" {
-    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_tls_global_init());
-    var s: c.ra8_tls_session_t = null;
+    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_tls_global_init());
+    var s: c.fw_tls_session_t = null;
     const cfg = makeNpCfg();
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_net_pal_init(&s_np_bio_mac));
-    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_tls_session_open(&s, &cfg));
-    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_tls_handshake(s));
+    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_tls_session_open(&s, &cfg));
+    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_tls_handshake(s));
 
     var id: u16 = 0;
     var short: [4]u8 = @splat(0x7F);
-    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_tls_get_cipher_suite(s, &id, &short, short.len));
+    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_tls_get_cipher_suite(s, &id, &short, short.len));
     try std.testing.expectEqualStrings("off", std.mem.sliceTo(&short, 0));
 
     var full: [c.k_ra8_tls_cipher_name_cap]u8 = @splat(0);
-    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_tls_get_cipher_suite(s, &id, &full, full.len));
+    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_tls_get_cipher_suite(s, &id, &full, full.len));
     try std.testing.expectEqualStrings("off-target-loopback", std.mem.sliceTo(&full, 0));
 
-    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_tls_session_close(s));
+    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_tls_session_close(s));
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_net_pal_deinit());
-    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_tls_global_deinit());
+    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_tls_global_deinit());
 }
 
 test "cipher/verify accessors reject uninit + bogus handle" {
@@ -198,56 +198,56 @@ test "cipher/verify accessors reject uninit + bogus handle" {
 
     try std.testing.expectEqual(
         errCode(c.k_ra8_err_not_initialized),
-        c.ra8_tls_get_cipher_suite(null, &id, &name, name.len),
+        c.fw_tls_get_cipher_suite(null, &id, &name, name.len),
     );
-    try std.testing.expectEqual(errCode(c.k_ra8_err_not_initialized), c.ra8_tls_get_verify_result(null, &flags));
+    try std.testing.expectEqual(errCode(c.k_ra8_err_not_initialized), c.fw_tls_get_verify_result(null, &flags));
 
-    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_tls_global_init());
+    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_tls_global_init());
     var bogus_storage: [16]u8 = @splat(0);
-    const bogus: c.ra8_tls_session_t = @ptrCast(&bogus_storage);
+    const bogus: c.fw_tls_session_t = @ptrCast(&bogus_storage);
     try std.testing.expectEqual(
         errCode(c.k_ra8_err_invalid_arg),
-        c.ra8_tls_get_cipher_suite(bogus, &id, &name, name.len),
+        c.fw_tls_get_cipher_suite(bogus, &id, &name, name.len),
     );
-    try std.testing.expectEqual(errCode(c.k_ra8_err_invalid_arg), c.ra8_tls_get_verify_result(bogus, &flags));
-    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_tls_global_deinit());
+    try std.testing.expectEqual(errCode(c.k_ra8_err_invalid_arg), c.fw_tls_get_verify_result(bogus, &flags));
+    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_tls_global_deinit());
 }
 
 test "tls handshake + one record over the ra8_net_pal frame ring" {
-    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_tls_global_init());
+    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_tls_global_init());
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_net_pal_init(&s_np_bio_mac));
 
     var link: c.ra8_net_pal_link_state_t = @intCast(c.k_ra8_net_pal_link_up);
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_net_pal_link_status(&link));
     try std.testing.expectEqual(@as(c.ra8_net_pal_link_state_t, @intCast(c.k_ra8_net_pal_link_down)), link);
 
-    var s: c.ra8_tls_session_t = null;
+    var s: c.fw_tls_session_t = null;
     const cfg = makeNpCfg();
-    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_tls_session_open(&s, &cfg));
+    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_tls_session_open(&s, &cfg));
     try std.testing.expect(s != null);
 
-    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_tls_handshake(s));
+    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_tls_handshake(s));
 
     const record = [5]u8{ 'G', 'E', 'T', ' ', '/' };
     var sent: usize = 0;
-    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_tls_send(s, &record, record.len, &sent));
+    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_tls_send(s, &record, record.len, &sent));
     try std.testing.expectEqual(record.len, sent);
 
     var got: [16]u8 = @splat(0);
     var received: usize = 0;
-    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_tls_recv(s, &got, got.len, &received));
+    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_tls_recv(s, &got, got.len, &received));
     try std.testing.expectEqual(record.len, received);
     try std.testing.expectEqualSlices(u8, &record, got[0..record.len]);
 
     var id: u16 = k_u16_unset;
     var name: [c.k_ra8_tls_cipher_name_cap]u8 = @splat(0);
     var flags: u32 = k_u16_unset;
-    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_tls_get_cipher_suite(s, &id, &name, name.len));
-    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_tls_get_verify_result(s, &flags));
+    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_tls_get_cipher_suite(s, &id, &name, name.len));
+    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_tls_get_verify_result(s, &flags));
     try std.testing.expectEqualStrings("off-target-loopback", std.mem.sliceTo(&name, 0));
     try std.testing.expectEqual(@as(u32, 0), flags);
 
-    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_tls_session_close(s));
+    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_tls_session_close(s));
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_net_pal_deinit());
-    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_tls_global_deinit());
+    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_tls_global_deinit());
 }

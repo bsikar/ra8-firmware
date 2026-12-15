@@ -1,11 +1,11 @@
-# `tools/translate_models` -- Offline NPU Model Pipeline for `ra8_translate`
+# `tools/translate_models` -- Offline NPU Model Pipeline for `fw_translate`
 
 Host build tool that fetches pinned Apache-2.0 OCR ONNX checkpoints and SIL OFL
 fonts, converts fixed-shape NHWC Keras models completely offline (no `onnx2tf`
 network calls), quantizes to full-integer INT8 TFLite, compiles with pinned
 Arm Ethos-U Vela (`5.1.0`), distills `.npub` containers via
 [`tools/vela/src/vela_gen.py`](../vela/src/vela_gen.py), emits compact `.tchr`
-CTC character tables for [`libs/ra8_translate`](../../libs/ra8_translate/),
+CTC character tables for [`libs/fw_translate`](../../libs/fw_translate/),
 and generates deterministic Zig/binary golden test fixtures.
 
 Never ships on the MCU. Committed outputs stay compact (`.tchr`, manifest JSON,
@@ -28,7 +28,7 @@ into git-ignored `build/translate_models/`.
 ## Commands
 
 Run offline verification of committed `.tchr` tables, manifests, unit tests, and
-real-model `libs/ra8_translate` Zig C ABI golden parity:
+real-model `libs/fw_translate` Zig C ABI golden parity:
 
 ```bash
 python3 -m unittest discover -s tools/translate_models/tests -v
@@ -50,10 +50,10 @@ python3 tools/translate_models/src/build_translate_models.py --build det ko zh j
 - **SRAM budget & CPU fallback ops:** all four compiled models fit inside the
   `1664 KiB` Ethos-U55 SRAM budget with **0 CPU-fallback operators** (`[]`,
   100.0% NPU offload inside the compiled `.npub` graphs). Image preprocessing
-  (`ra8_translate_ocr_preprocess_i8`), DB post-processing/furigana suppression
-  (`ra8_translate_det_post_i8`), and CTC greedy decoding
-  (`ra8_translate_ctc_decode_i8`) are handled explicitly in Zig/C by
-  `libs/ra8_translate`.
+  (`fw_translate_ocr_preprocess_i8`), DB post-processing/furigana suppression
+  (`fw_translate_det_post_i8`), and CTC greedy decoding
+  (`fw_translate_ctc_decode_i8`) are handled explicitly in Zig/C by
+  `libs/fw_translate`.
 - **Vocabulary pruning:**
   - `ko`: KS X 1001 Hangul syllables (`2,446` total classes incl. blank/ASCII/punct/space) -> `generated/ko_charset.tchr`.
   - `zh`: GB2312 + Big5 Level-1 Hanzi (`5,100` total classes) -> `generated/zh_charset.tchr`.

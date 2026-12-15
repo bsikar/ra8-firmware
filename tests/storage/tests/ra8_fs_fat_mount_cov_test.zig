@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Coverage booster for libs/ra8_fs/src/ra8_fs_fat_mount.c / fat_mount_abi.
+//! Coverage booster for libs/fw_fs/src/ra8_fs_fat_mount.c / fat_mount_abi.
 
 const std = @import("std");
 const c = @import("c");

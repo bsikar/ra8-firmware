@@ -30,9 +30,9 @@
  *       millisecond tick counter (`ra8_time_ms` / `ra8_delay_ms`) and the
  *       ThreadX kernel-tick retune are the consumers that layer that policy on
  *       top of these accesses.
- * @note Lives in `ra8_core` (a core SCB/timebase block), not `ra8_hal`, so the
+ * @note Lives in `fw_core` (a core SCB/timebase block), not `ra8_hal`, so the
  *       Ring-1 `ra8_time` timebase can consume it without an upward
- *       `ra8_core` -> `ra8_hal` layering dependency. Higher-ring code (the
+ *       `fw_core` -> `ra8_hal` layering dependency. Higher-ring code (the
  *       ThreadX port, apps) includes it by filename just the same.
  *
  * @copyright Copyright (c) 2026 Brighton Sikarskie

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig-native host unit tests ported from `apps/shared_libs/reflow/tests/src/`.
+//! Zig-native host unit tests ported from `apps/shared_libs/fw_reflow/tests/src/`.
 //! Matches the `-Dsuite=apps`, `-Dsuite=app_reflow`, `-Dsuite=fuzz`, and `-Dfilter=...` contract.
 
 const std = @import("std");
@@ -22,7 +22,7 @@ const SuiteSpec = struct {
 const common_suites = [_]SuiteSpec{
     .{
         .name = "fuzz_reflow_xml",
-        .root_source_file = "../apps/shared_libs/reflow/tests/fuzz_reflow_xml_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/fuzz_reflow_xml_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -32,12 +32,12 @@ const common_suites = [_]SuiteSpec{
         \\#include "ra8_err.h"
         \\
         ,
-        .extra_include_dirs = &.{"../apps/shared_libs/epub/src"},
+        .extra_include_dirs = &.{"../apps/shared_libs/fw_epub/src"},
         .is_fuzz = true,
     },
     .{
         .name = "test_css",
-        .root_source_file = "../apps/shared_libs/reflow/tests/reflow_css_c_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_css_c_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -50,13 +50,13 @@ const common_suites = [_]SuiteSpec{
     },
     .{
         .name = "test_mcdc_reflow",
-        .root_source_file = "../apps/shared_libs/reflow/tests/mcdc_reflow_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/mcdc_reflow_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
         \\#include <stdint.h>
         \\#include "ra8_err.h"
-        \\#include "ra8_gfx.h"
+        \\#include "fw_gfx.h"
         \\#include "reflow_css_internal.h"
         \\#include "reflow_svg.h"
         \\
@@ -64,13 +64,13 @@ const common_suites = [_]SuiteSpec{
     },
     .{
         .name = "test_mcdc_reflow_svg",
-        .root_source_file = "../apps/shared_libs/reflow/tests/mcdc_reflow_svg_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/mcdc_reflow_svg_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
         \\#include <stdint.h>
         \\#include "ra8_err.h"
-        \\#include "ra8_gfx.h"
+        \\#include "fw_gfx.h"
         \\#include "reflow_svg.h"
         \\#include "reflow_svg_internal.h"
         \\
@@ -78,13 +78,13 @@ const common_suites = [_]SuiteSpec{
     },
     .{
         .name = "test_ra8_fs_font_reflow",
-        .root_source_file = "../apps/shared_libs/reflow/tests/ra8_fs_font_reflow_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/ra8_fs_font_reflow_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
         \\#include <stdint.h>
-        \\#include "ra8_fs.h"
-        \\#include "ra8_gfx.h"
+        \\#include "fw_fs.h"
+        \\#include "fw_gfx.h"
         \\#include "ra8_test_file.h"
         \\#include "ra8_test_file_posix.h"
         \\#include "reflow.h"
@@ -93,13 +93,13 @@ const common_suites = [_]SuiteSpec{
     },
     .{
         .name = "test_ra8_sdmmc_card_reflow",
-        .root_source_file = "../apps/shared_libs/reflow/tests/ra8_sdmmc_card_reflow_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/ra8_sdmmc_card_reflow_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
         \\#include <stdint.h>
-        \\#include "ra8_fs.h"
-        \\#include "ra8_gfx.h"
+        \\#include "fw_fs.h"
+        \\#include "fw_gfx.h"
         \\#include "ra8_sdmmc_spi.h"
         \\#include "ra8_test_file.h"
         \\#include "ra8_test_file_posix.h"
@@ -109,25 +109,25 @@ const common_suites = [_]SuiteSpec{
     },
     .{
         .name = "test_ra8_widget_reflow_view",
-        .root_source_file = "../apps/shared_libs/reflow/tests/ra8_widget_reflow_view_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/fw_widget_reflow_view_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
         \\#include <stdint.h>
-        \\#include "ra8_widget.h"
-        \\#include "ra8_widget_reflow_view.h"
+        \\#include "fw_widget.h"
+        \\#include "fw_widget_reflow_view.h"
         \\
         ,
     },
     .{
         .name = "test_reflow",
-        .root_source_file = "../apps/shared_libs/reflow/tests/reflow_c_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_c_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
         \\#include <stdint.h>
         \\#include "ra8_err.h"
-        \\#include "ra8_gfx.h"
+        \\#include "fw_gfx.h"
         \\#include "ra8_test_file.h"
         \\#include "ra8_test_file_posix.h"
         \\#include "reflow.h"
@@ -136,7 +136,7 @@ const common_suites = [_]SuiteSpec{
     },
     .{
         .name = "test_reflow_align",
-        .root_source_file = "../apps/shared_libs/reflow/tests/reflow_align_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_align_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -150,7 +150,7 @@ const common_suites = [_]SuiteSpec{
     },
     .{
         .name = "test_reflow_api_mcdc",
-        .root_source_file = "../apps/shared_libs/reflow/tests/reflow_api_mcdc_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_api_mcdc_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -164,7 +164,7 @@ const common_suites = [_]SuiteSpec{
     },
     .{
         .name = "test_reflow_cache",
-        .root_source_file = "../apps/shared_libs/reflow/tests/reflow_cache_c_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_cache_c_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -177,7 +177,7 @@ const common_suites = [_]SuiteSpec{
     },
     .{
         .name = "test_reflow_corpus",
-        .root_source_file = "../apps/shared_libs/reflow/tests/reflow_corpus_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_corpus_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -193,7 +193,7 @@ const common_suites = [_]SuiteSpec{
     },
     .{
         .name = "test_reflow_css_parse_mcdc",
-        .root_source_file = "../apps/shared_libs/reflow/tests/reflow_css_parse_mcdc_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_css_parse_mcdc_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -206,7 +206,7 @@ const common_suites = [_]SuiteSpec{
     },
     .{
         .name = "test_reflow_css_select_mcdc",
-        .root_source_file = "../apps/shared_libs/reflow/tests/reflow_css_select_mcdc_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_css_select_mcdc_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -219,7 +219,7 @@ const common_suites = [_]SuiteSpec{
     },
     .{
         .name = "test_reflow_entities",
-        .root_source_file = "../apps/shared_libs/reflow/tests/reflow_entities_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_entities_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -231,7 +231,7 @@ const common_suites = [_]SuiteSpec{
     },
     .{
         .name = "test_reflow_face_fallback",
-        .root_source_file = "../apps/shared_libs/reflow/tests/reflow_face_fallback_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_face_fallback_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -242,21 +242,21 @@ const common_suites = [_]SuiteSpec{
     },
     .{
         .name = "test_reflow_image",
-        .root_source_file = "../apps/shared_libs/reflow/tests/reflow_image_c_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_image_c_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
         \\#include <stdint.h>
         \\#include "ra8_err.h"
-        \\#include "ra8_gfx.h"
-        \\#include "ra8_jpeg_sw.h"
+        \\#include "fw_gfx.h"
+        \\#include "fw_jpeg_sw.h"
         \\#include "reflow_image.h"
         \\
         ,
     },
     .{
         .name = "test_reflow_layout",
-        .root_source_file = "../apps/shared_libs/reflow/tests/reflow_layout_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_layout_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -269,7 +269,7 @@ const common_suites = [_]SuiteSpec{
     },
     .{
         .name = "test_reflow_layout_content_mcdc",
-        .root_source_file = "../apps/shared_libs/reflow/tests/reflow_layout_content_mcdc_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_layout_content_mcdc_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -284,7 +284,7 @@ const common_suites = [_]SuiteSpec{
     },
     .{
         .name = "test_reflow_layout_cov",
-        .root_source_file = "../apps/shared_libs/reflow/tests/reflow_layout_cov_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_layout_cov_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -298,7 +298,7 @@ const common_suites = [_]SuiteSpec{
     },
     .{
         .name = "test_reflow_layout_flow_mcdc",
-        .root_source_file = "../apps/shared_libs/reflow/tests/reflow_layout_flow_mcdc_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_layout_flow_mcdc_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -313,7 +313,7 @@ const common_suites = [_]SuiteSpec{
     },
     .{
         .name = "test_reflow_link",
-        .root_source_file = "../apps/shared_libs/reflow/tests/reflow_link_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_link_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -325,7 +325,7 @@ const common_suites = [_]SuiteSpec{
     },
     .{
         .name = "test_reflow_numeric_sanitize",
-        .root_source_file = "../apps/shared_libs/reflow/tests/reflow_numeric_sanitize_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_numeric_sanitize_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -337,7 +337,7 @@ const common_suites = [_]SuiteSpec{
     },
     .{
         .name = "test_reflow_parse",
-        .root_source_file = "../apps/shared_libs/reflow/tests/reflow_parse_c_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_parse_c_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -349,40 +349,40 @@ const common_suites = [_]SuiteSpec{
     },
     .{
         .name = "test_reflow_render",
-        .root_source_file = "../apps/shared_libs/reflow/tests/reflow_render_c_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_render_c_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
         \\#include <stdint.h>
         \\#include "ra8_err.h"
-        \\#include "ra8_gfx.h"
-        \\#include "ra8_glyph_atlas.h"
+        \\#include "fw_gfx.h"
+        \\#include "fw_glyph_atlas.h"
         \\#include "reflow.h"
         \\
         ,
     },
     .{
         .name = "test_reflow_render_cov",
-        .root_source_file = "../apps/shared_libs/reflow/tests/reflow_render_cov_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_render_cov_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
         \\#include <stdint.h>
         \\#include "ra8_err.h"
-        \\#include "ra8_gfx.h"
+        \\#include "fw_gfx.h"
         \\#include "reflow.h"
         \\
         ,
     },
     .{
         .name = "test_reflow_shaping",
-        .root_source_file = "../apps/shared_libs/reflow/tests/reflow_shaping_c_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_shaping_c_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
         \\#include <stdint.h>
         \\#include "ra8_err.h"
-        \\#include "ra8_gfx.h"
+        \\#include "fw_gfx.h"
         \\#include "reflow.h"
         \\#include "reflow_cache.h"
         \\
@@ -390,7 +390,7 @@ const common_suites = [_]SuiteSpec{
     },
     .{
         .name = "test_reflow_svg_paint_mcdc",
-        .root_source_file = "../apps/shared_libs/reflow/tests/reflow_svg_paint_mcdc_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_svg_paint_mcdc_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -399,11 +399,11 @@ const common_suites = [_]SuiteSpec{
         \\#include "reflow_svg_test_util.h"
         \\
         ,
-        .extra_include_dirs = &.{"../apps/shared_libs/reflow/tests/inc"},
+        .extra_include_dirs = &.{"../apps/shared_libs/fw_reflow/tests/inc"},
     },
     .{
         .name = "test_reflow_svg_scan_mcdc",
-        .root_source_file = "../apps/shared_libs/reflow/tests/reflow_svg_scan_mcdc_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_svg_scan_mcdc_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -412,11 +412,11 @@ const common_suites = [_]SuiteSpec{
         \\#include "reflow_svg_test_util.h"
         \\
         ,
-        .extra_include_dirs = &.{"../apps/shared_libs/reflow/tests/inc"},
+        .extra_include_dirs = &.{"../apps/shared_libs/fw_reflow/tests/inc"},
     },
     .{
         .name = "test_reflow_svg_shape_mcdc",
-        .root_source_file = "../apps/shared_libs/reflow/tests/reflow_svg_shape_mcdc_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_svg_shape_mcdc_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -425,11 +425,11 @@ const common_suites = [_]SuiteSpec{
         \\#include "reflow_svg_test_util.h"
         \\
         ,
-        .extra_include_dirs = &.{"../apps/shared_libs/reflow/tests/inc"},
+        .extra_include_dirs = &.{"../apps/shared_libs/fw_reflow/tests/inc"},
     },
     .{
         .name = "test_reflow_table",
-        .root_source_file = "../apps/shared_libs/reflow/tests/reflow_table_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_table_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -443,7 +443,7 @@ const common_suites = [_]SuiteSpec{
     },
     .{
         .name = "test_reflow_tofu",
-        .root_source_file = "../apps/shared_libs/reflow/tests/reflow_tofu_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_tofu_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -454,7 +454,7 @@ const common_suites = [_]SuiteSpec{
     },
     .{
         .name = "test_reflow_tokenize",
-        .root_source_file = "../apps/shared_libs/reflow/tests/reflow_tokenize_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_tokenize_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -466,7 +466,7 @@ const common_suites = [_]SuiteSpec{
     },
     .{
         .name = "test_reflow_tokenize_link_mcdc",
-        .root_source_file = "../apps/shared_libs/reflow/tests/reflow_tokenize_link_mcdc_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_tokenize_link_mcdc_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -477,11 +477,11 @@ const common_suites = [_]SuiteSpec{
         \\#include "reflow_tokenize_test_util.h"
         \\
         ,
-        .extra_include_dirs = &.{"../apps/shared_libs/reflow/tests/inc"},
+        .extra_include_dirs = &.{"../apps/shared_libs/fw_reflow/tests/inc"},
     },
     .{
         .name = "test_reflow_tokenize_scan_mcdc",
-        .root_source_file = "../apps/shared_libs/reflow/tests/reflow_tokenize_scan_mcdc_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_tokenize_scan_mcdc_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -490,11 +490,11 @@ const common_suites = [_]SuiteSpec{
         \\#include "reflow_tokenize_test_util.h"
         \\
         ,
-        .extra_include_dirs = &.{"../apps/shared_libs/reflow/tests/inc"},
+        .extra_include_dirs = &.{"../apps/shared_libs/fw_reflow/tests/inc"},
     },
     .{
         .name = "test_reflow_tokenize_tag_mcdc",
-        .root_source_file = "../apps/shared_libs/reflow/tests/reflow_tokenize_tag_mcdc_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_tokenize_tag_mcdc_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -503,11 +503,11 @@ const common_suites = [_]SuiteSpec{
         \\#include "reflow_tokenize_test_util.h"
         \\
         ,
-        .extra_include_dirs = &.{"../apps/shared_libs/reflow/tests/inc"},
+        .extra_include_dirs = &.{"../apps/shared_libs/fw_reflow/tests/inc"},
     },
     .{
         .name = "test_reflow_utf8_layout",
-        .root_source_file = "../apps/shared_libs/reflow/tests/reflow_utf8_layout_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_utf8_layout_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -517,17 +517,17 @@ const common_suites = [_]SuiteSpec{
         \\#include "reflow_tokenize_internal.h"
         \\
         ,
-        .extra_include_dirs = &.{"../apps/shared_libs/reflow/tests/inc"},
+        .extra_include_dirs = &.{"../apps/shared_libs/fw_reflow/tests/inc"},
     },
     .{
         .name = "test_reflow_v2",
-        .root_source_file = "../apps/shared_libs/reflow/tests/reflow_v2_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_v2_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
         \\#include <stdint.h>
         \\#include "ra8_err.h"
-        \\#include "ra8_gfx.h"
+        \\#include "fw_gfx.h"
         \\#include "ra8_test_file.h"
         \\#include "ra8_test_file_posix.h"
         \\#include "reflow.h"
@@ -537,13 +537,13 @@ const common_suites = [_]SuiteSpec{
     },
     .{
         .name = "test_svg",
-        .root_source_file = "../apps/shared_libs/reflow/tests/reflow_svg_c_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_reflow/tests/reflow_svg_c_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
         \\#include <stdint.h>
         \\#include "ra8_err.h"
-        \\#include "ra8_gfx.h"
+        \\#include "fw_gfx.h"
         \\#include "reflow_svg.h"
         \\
         ,

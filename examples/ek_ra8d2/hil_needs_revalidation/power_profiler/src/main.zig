@@ -79,10 +79,10 @@ extern fn ra8_lpm_init(cfg: *const Ra8LpmConfig) callconv(.c) u32;
 extern fn ra8_lpm_enter_sleep(mode: u8) callconv(.c) u32;
 extern fn ra8_lpm_ulpt_wake_prepare(cb: ?*const anyopaque, ctx: ?*anyopaque, prio: u8) callconv(.c) u32;
 extern fn ra8_lpm_ulpt_standby_ms(ms: u32) callconv(.c) u32;
-extern fn ra8_power_profile_init(cfg: *const Ra8PowerProfileConfig) callconv(.c) u32;
-extern fn ra8_power_profile_mark_enter(region_id: u8) callconv(.c) u32;
-extern fn ra8_power_profile_mark_exit(region_id: u8) callconv(.c) u32;
-extern fn ra8_power_profile_get_stats(out: *Ra8PowerProfileStats) callconv(.c) u32;
+extern fn fw_power_profile_init(cfg: *const Ra8PowerProfileConfig) callconv(.c) u32;
+extern fn fw_power_profile_mark_enter(region_id: u8) callconv(.c) u32;
+extern fn fw_power_profile_mark_exit(region_id: u8) callconv(.c) u32;
+extern fn fw_power_profile_get_stats(out: *Ra8PowerProfileStats) callconv(.c) u32;
 
 const k_pp_demo_pass_msg = "pp: profile OK\r\n";
 
@@ -121,29 +121,29 @@ fn setupOrHalt() void {
         .user_ctx_gpio = null,
         .user_ctx_time = null,
     };
-    if (ra8_power_profile_init(&pp_cfg) != k_ra8_ok) panicHalt();
+    if (fw_power_profile_init(&pp_cfg) != k_ra8_ok) panicHalt();
     if (ra8_board_led_init(k_ra8_board_led1) != k_ra8_ok) panicHalt();
     if (ra8_board_led_init(k_ra8_board_led2) != k_ra8_ok) panicHalt();
 }
 
 fn cycleModes() bool {
-    if (ra8_power_profile_mark_enter(k_region_active) != k_ra8_ok) return false;
+    if (fw_power_profile_mark_enter(k_region_active) != k_ra8_ok) return false;
     var i: u32 = 0;
     while (i < k_pp_demo_busy_iters) : (i += 1) {
         asm volatile ("" ::: .{ .memory = true });
     }
-    if (ra8_power_profile_mark_exit(k_region_active) != k_ra8_ok) return false;
+    if (fw_power_profile_mark_exit(k_region_active) != k_ra8_ok) return false;
 
-    if (ra8_power_profile_mark_enter(k_region_sleep) != k_ra8_ok) return false;
+    if (fw_power_profile_mark_enter(k_region_sleep) != k_ra8_ok) return false;
     if (ra8_lpm_prcr_unlock() != k_ra8_ok) return false;
     const sleep_err = ra8_lpm_enter_sleep(k_ra8_sleep_mode_sleep);
     if (ra8_lpm_prcr_relock() != k_ra8_ok) return false;
     if (sleep_err != k_ra8_ok) return false;
-    if (ra8_power_profile_mark_exit(k_region_sleep) != k_ra8_ok) return false;
+    if (fw_power_profile_mark_exit(k_region_sleep) != k_ra8_ok) return false;
 
-    if (ra8_power_profile_mark_enter(k_region_software_standby) != k_ra8_ok) return false;
+    if (fw_power_profile_mark_enter(k_region_software_standby) != k_ra8_ok) return false;
     const standby_err = ra8_lpm_ulpt_standby_ms(k_pp_demo_standby_ms);
-    const st_exit_err = ra8_power_profile_mark_exit(k_region_software_standby);
+    const st_exit_err = fw_power_profile_mark_exit(k_region_software_standby);
     if (standby_err != k_ra8_ok or st_exit_err != k_ra8_ok) return false;
 
     return true;
@@ -202,7 +202,7 @@ pub export fn main() callconv(.c) void {
             _ = ra8_board_uart_console_write(fail_banner.ptr, fail_banner.len);
         }
         var stats = std.mem.zeroes(Ra8PowerProfileStats);
-        if (ra8_power_profile_get_stats(&stats) != k_ra8_ok) {
+        if (fw_power_profile_get_stats(&stats) != k_ra8_ok) {
             profile_ok = false;
             _ = ra8_board_led_on(k_ra8_board_led2);
             const stats_fail = "pp: FAIL get_stats\r\n";

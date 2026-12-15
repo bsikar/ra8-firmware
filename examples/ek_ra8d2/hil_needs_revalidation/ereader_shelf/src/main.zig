@@ -66,7 +66,7 @@ const Ra8GfxSurface = extern struct {
     stride_bytes: u32 = 0,
     fmt: u8 = 0,
 };
-extern fn ra8_gfx_init_surface(s: *const Ra8GfxSurface) callconv(.c) u32;
+extern fn fw_gfx_init_surface(s: *const Ra8GfxSurface) callconv(.c) u32;
 fn display_bind_gfx(fb: *const sh.DisplayFb) u32 {
     const px = fb.pixels orelse return sh.k_ra8_err_null_ptr;
     const gfx_fmt: u8 = switch (fb.pixfmt) {
@@ -82,7 +82,7 @@ fn display_bind_gfx(fb: *const sh.DisplayFb) u32 {
         .stride_bytes = fb.stride_bytes,
         .fmt = gfx_fmt,
     };
-    return ra8_gfx_init_surface(&surface);
+    return fw_gfx_init_surface(&surface);
 }
 extern fn display_flush(handle: *anyopaque, rect: sh.DisplayRect, mode: u8) callconv(.c) u32;
 extern fn ra8_wdt_init(cfg: *const sh.Ra8WdtCfg) callconv(.c) u32;
@@ -183,10 +183,10 @@ fn shCenterX(s: [*:0]const u8) i32 {
 }
 
 fn shLoadingOverlay(name: [*:0]const u8) void {
-    _ = sh.ra8_gfx_clear(sh.k_sh_col_bg);
+    _ = sh.fw_gfx_clear(sh.k_sh_col_bg);
     const my: i32 = @divTrunc(@as(i32, @intCast(sh.k_sh_fb_h)), 2) - @as(i32, @intCast(sh.k_sh_glyph_h));
-    _ = sh.ra8_gfx_text_out(shCenterX("Loading from SD card..."), my, "Loading from SD card...", &sh.ra8_gfx_font_8x16, sh.k_sh_col_card, sh.k_sh_col_bg);
-    _ = sh.ra8_gfx_text_out(shCenterX(name), my + @as(i32, @intCast(sh.k_sh_line_h)), name, &sh.ra8_gfx_font_8x16, sh.k_sh_col_sub, sh.k_sh_col_bg);
+    _ = sh.fw_gfx_text_out(shCenterX("Loading from SD card..."), my, "Loading from SD card...", &sh.fw_gfx_font_8x16, sh.k_sh_col_card, sh.k_sh_col_bg);
+    _ = sh.fw_gfx_text_out(shCenterX(name), my + @as(i32, @intCast(sh.k_sh_line_h)), name, &sh.fw_gfx_font_8x16, sh.k_sh_col_sub, sh.k_sh_col_bg);
     const full: sh.DisplayRect = .{ .x = 0, .y = 0, .w = @intCast(sh.k_sh_fb_w), .h = @intCast(sh.k_sh_fb_h) };
     if (s_display) |d| {
         _ = display_flush(d, full, sh.k_display_refresh_quality);

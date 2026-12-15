@@ -41,14 +41,14 @@ var s_atlas: [k_t_atlas_cap]u8 = @splat(0);
 var s_cells: [k_t_wt_cells * k_t_wt_band_bytes]u8 = @splat(0);
 var s_keys: [k_t_wt_cells]c.ra8_tile_key_t = @splat(.{});
 var s_dims: [k_t_wt_cells]c.ra8_tile_dims_t = @splat(.{});
-var s_meta: [k_t_wt_cells]c.ra8_keycache_cell_t = @splat(.{});
+var s_meta: [k_t_wt_cells]c.fw_keycache_cell_t = @splat(.{});
 var s_buckets: [k_t_wt_buckets]i32 = @splat(0);
 var s_view_fb: [@as(usize, k_t_wt_view_h) * @as(usize, k_t_wt_view_w) * 3]u8 = @splat(0);
 var s_canvas_covered: [k_t_wt_height]bool = @splat(false);
 
 var s_store: c.jof_memstore_t = .{};
 var s_dctx: c.longstrip_decode_ctx_t = .{};
-var s_cache: c.ra8_tile_cache_t = .{};
+var s_cache: c.fw_tile_cache_t = .{};
 
 const BlitCtx = struct {
     scroll_y: i32 = 0,
@@ -207,7 +207,7 @@ fn tWtOpen(wt: *c.longstrip_t) !void {
     };
     try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.jof_parse(c.jof_memstore_pread, &s_store, total, &s_dctx.info));
 
-    const ccfg = c.ra8_tile_cache_cfg_t{
+    const ccfg = c.fw_tile_cache_cfg_t{
         .cell_mem = &s_cells,
         .cell_bytes = k_t_wt_band_bytes,
         .cell_count = k_t_wt_cells,
@@ -219,7 +219,7 @@ fn tWtOpen(wt: *c.longstrip_t) !void {
         .decode = c.longstrip_tile_decode,
         .decode_ctx = &s_dctx,
     };
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_tile_cache_init(&s_cache, &ccfg));
+    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.fw_tile_cache_init(&s_cache, &ccfg));
 
     const wcfg = c.longstrip_cfg_t{
         .pread = c.jof_memstore_pread,
@@ -413,17 +413,17 @@ test "prefetch_bounded" {
 
     var hits0: u32 = 0;
     var miss0: u32 = 0;
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_tile_cache_stats(&s_cache, &hits0, &miss0, null));
+    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.fw_tile_cache_stats(&s_cache, &hits0, &miss0, null));
 
     try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.longstrip_prefetch(&wt, 0));
     var miss1: u32 = 0;
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_tile_cache_stats(&s_cache, null, &miss1, null));
+    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.fw_tile_cache_stats(&s_cache, null, &miss1, null));
     try std.testing.expectEqual(miss0, miss1);
 
     try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.longstrip_fling(&wt, 5));
     try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.longstrip_prefetch(&wt, 2));
     var miss2: u32 = 0;
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_tile_cache_stats(&s_cache, null, &miss2, null));
+    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.fw_tile_cache_stats(&s_cache, null, &miss2, null));
     try std.testing.expect(miss2 > miss1);
 
     s_blit.scroll_y = wt.scroll_y;
@@ -452,17 +452,17 @@ test "bounded_resident_memory" {
         try std.testing.expectEqual(@as(u32, 0), st.skipped);
     }
     var ev: u32 = 0;
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_tile_cache_stats(&s_cache, null, null, &ev));
+    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.fw_tile_cache_stats(&s_cache, null, null, &ev));
     try std.testing.expect(ev >= (k_t_wt_bands - k_t_wt_cells));
 
     var miss_before: u32 = 0;
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_tile_cache_stats(&s_cache, null, &miss_before, null));
+    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.fw_tile_cache_stats(&s_cache, null, &miss_before, null));
     _ = c.longstrip_scroll_by(&wt, -k_scroll_beyond_ends);
     s_blit.scroll_y = wt.scroll_y;
     var st: c.longstrip_render_stats_t = .{};
     try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.longstrip_render(&wt, &st));
     var miss_after: u32 = 0;
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_tile_cache_stats(&s_cache, null, &miss_after, null));
+    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.fw_tile_cache_stats(&s_cache, null, &miss_after, null));
     try std.testing.expect(miss_after > miss_before);
 }
 

@@ -23,7 +23,7 @@
 //!
 //! The one flag is silent when missed:
 //!
-//!   -DRA8_DEVICE_RA8P1  libs/ra8_core/inc/ra8_device.h reads it to switch
+//!   -DRA8_DEVICE_RA8P1  libs/fw_core/inc/ra8_device.h reads it to switch
 //!                       register bases, memory-map sizes and feature flags.
 //!                       Without it the header defaults to the RA8D2 and the
 //!                       firmware is compiled against another chip's memory

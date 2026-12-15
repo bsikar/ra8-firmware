@@ -25,7 +25,7 @@ const MountFake = struct {
 const MountStorage = struct {
     ckbuf: [k_mount_tail * k_mount_block]u8 = @splat(0),
     map: [k_mount_logical]u16 = @splat(0),
-    pb: [k_mount_phys]c.ra8_ftl_pblock_t = undefined,
+    pb: [k_mount_phys]c.fw_ftl_pblock_t = undefined,
     scratch: [k_mount_block]u8 = @splat(0),
 };
 
@@ -101,7 +101,7 @@ fn mountBind(bd: *c.ra8_io_blockdev_t, st: *MountFake, blocks: u32) void {
     bd.ctx = st;
 }
 
-fn mountCfg(cfg: *c.ra8_ftl_cfg_t, raw: *const c.ra8_io_blockdev_t, sto: *MountStorage) void {
+fn mountCfg(cfg: *c.fw_ftl_cfg_t, raw: *const c.ra8_io_blockdev_t, sto: *MountStorage) void {
     cfg.raw = raw;
     cfg.map = &sto.map;
     cfg.pblocks = &sto.pb;
@@ -147,24 +147,24 @@ test "ftl mount cold-start derives its own span" {
 
     s_sto = .{};
     @memset(std.mem.asBytes(&s_sto.pb), 0);
-    var cfg: c.ra8_ftl_cfg_t = .{};
+    var cfg: c.fw_ftl_cfg_t = .{};
     mountCfg(&cfg, &fake, &s_sto);
 
-    var ftl: c.ra8_ftl_t = .{};
-    var state: c.ra8_ftl_mount_state_t = c.k_ra8_ftl_mount_resumed;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ftl_mount(&ftl, &cfg, &state));
+    var ftl: c.fw_ftl_t = .{};
+    var state: c.fw_ftl_mount_state_t = c.k_ra8_ftl_mount_resumed;
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_ftl_mount(&ftl, &cfg, &state));
     try std.testing.expectEqual(c.k_ra8_ftl_mount_cold, state);
 
     var bd: c.ra8_io_blockdev_t = .{};
     var caps: c.ra8_io_blockdev_caps_t = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ftl_as_blockdev(&ftl, &bd));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_ftl_as_blockdev(&ftl, &bd));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_blockdev_get_caps(&bd, &caps));
     try std.testing.expectEqual(k_mount_logical, caps.block_count);
 
     try mountFill(&bd);
     for (0..k_mount_logical) |lbn_usize| {
         var phys: u16 = 0;
-        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ftl_phys_of(&ftl, @intCast(lbn_usize), &phys));
+        try std.testing.expectEqual(c.k_ra8_ok, c.fw_ftl_phys_of(&ftl, @intCast(lbn_usize), &phys));
         try std.testing.expect(phys < k_mount_phys);
     }
 
@@ -182,29 +182,29 @@ test "ftl mount/unmount power-cycle round trip" {
 
     s_sto = .{};
     @memset(std.mem.asBytes(&s_sto.pb), 0);
-    var cfg: c.ra8_ftl_cfg_t = .{};
+    var cfg: c.fw_ftl_cfg_t = .{};
     mountCfg(&cfg, &fake, &s_sto);
 
-    var ftl: c.ra8_ftl_t = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ftl_mount(&ftl, &cfg, null));
+    var ftl: c.fw_ftl_t = .{};
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_ftl_mount(&ftl, &cfg, null));
     var bd: c.ra8_io_blockdev_t = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ftl_as_blockdev(&ftl, &bd));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_ftl_as_blockdev(&ftl, &bd));
     try mountFill(&bd);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ftl_unmount(&ftl));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_ftl_unmount(&ftl));
 
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_ftl_as_blockdev(&ftl, &bd));
+    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.fw_ftl_as_blockdev(&ftl, &bd));
 
     ftl = .{};
     s_sto = .{};
     @memset(std.mem.asBytes(&s_sto.pb), 0);
-    var state: c.ra8_ftl_mount_state_t = c.k_ra8_ftl_mount_cold;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ftl_mount(&ftl, &cfg, &state));
+    var state: c.fw_ftl_mount_state_t = c.k_ra8_ftl_mount_cold;
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_ftl_mount(&ftl, &cfg, &state));
     try std.testing.expectEqual(c.k_ra8_ftl_mount_resumed, state);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ftl_as_blockdev(&ftl, &bd));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_ftl_as_blockdev(&ftl, &bd));
     try mountExpectFill(&bd);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ftl_sync(&ftl));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ftl_sync(&ftl));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_ftl_sync(&ftl));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_ftl_sync(&ftl));
     try mountExpectFill(&bd);
 }
 
@@ -216,20 +216,20 @@ test "ftl mount refuses a tail it cannot load" {
 
     s_sto = .{};
     @memset(std.mem.asBytes(&s_sto.pb), 0);
-    var cfg: c.ra8_ftl_cfg_t = .{};
+    var cfg: c.fw_ftl_cfg_t = .{};
     mountCfg(&cfg, &fake, &s_sto);
 
-    var ftl: c.ra8_ftl_t = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ftl_mount(&ftl, &cfg, null));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ftl_sync(&ftl));
+    var ftl: c.fw_ftl_t = .{};
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_ftl_mount(&ftl, &cfg, null));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_ftl_sync(&ftl));
 
     const tail_base: usize = @as(usize, k_mount_phys) * k_mount_block;
     fake_st.store[tail_base + 1] ^= 0xA5;
 
-    var again: c.ra8_ftl_t = .{};
+    var again: c.fw_ftl_t = .{};
     var bd: c.ra8_io_blockdev_t = .{};
-    try std.testing.expect(c.ra8_ftl_mount(&again, &cfg, null) != c.k_ra8_ok);
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_ftl_as_blockdev(&again, &bd));
+    try std.testing.expect(c.fw_ftl_mount(&again, &cfg, null) != c.k_ra8_ok);
+    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.fw_ftl_as_blockdev(&again, &bd));
 }
 
 test "ftl mount configuration guards" {
@@ -240,41 +240,41 @@ test "ftl mount configuration guards" {
 
     s_sto = .{};
     @memset(std.mem.asBytes(&s_sto.pb), 0);
-    var cfg: c.ra8_ftl_cfg_t = .{};
+    var cfg: c.fw_ftl_cfg_t = .{};
     mountCfg(&cfg, &fake, &s_sto);
 
-    var ftl: c.ra8_ftl_t = .{};
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_ftl_mount(null, &cfg, null));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_ftl_mount(&ftl, null, null));
+    var ftl: c.fw_ftl_t = .{};
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_ftl_mount(null, &cfg, null));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_ftl_mount(&ftl, null, null));
 
     var bad = cfg;
     bad.raw = null;
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_ftl_mount(&ftl, &bad, null));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_ftl_mount(&ftl, &bad, null));
 
     bad = cfg;
     bad.checkpoint = null;
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_ftl_mount(&ftl, &bad, null));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_ftl_mount(&ftl, &bad, null));
 
     bad = cfg;
     bad.logical_blocks = 0;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.ra8_ftl_mount(&ftl, &bad, null));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.fw_ftl_mount(&ftl, &bad, null));
 
     bad = cfg;
     bad.reserved_tail_blocks = 0;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.ra8_ftl_mount(&ftl, &bad, null));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.fw_ftl_mount(&ftl, &bad, null));
 
     bad = cfg;
     bad.checkpoint_bytes = k_mount_block - 1;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.ra8_ftl_mount(&ftl, &bad, null));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.fw_ftl_mount(&ftl, &bad, null));
 
     bad = cfg;
     bad.logical_blocks = k_mount_phys;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_ftl_mount(&ftl, &bad, null));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.fw_ftl_mount(&ftl, &bad, null));
 
     bad = cfg;
     bad.reserved_tail_blocks = k_mount_total;
     bad.checkpoint_bytes = k_mount_total * k_mount_block;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_ftl_mount(&ftl, &bad, null));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.fw_ftl_mount(&ftl, &bad, null));
 }
 
 test "ftl sync refuses an unmounted handle" {
@@ -286,16 +286,16 @@ test "ftl sync refuses an unmounted handle" {
     s_sto = .{};
     @memset(std.mem.asBytes(&s_sto.pb), 0);
 
-    var init_only: c.ra8_ftl_t = .{};
+    var init_only: c.fw_ftl_t = .{};
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_ftl_init(&init_only, &fake, &s_sto.map, k_mount_logical, &s_sto.pb, k_mount_phys, &s_sto.scratch),
+        c.fw_ftl_init(&init_only, &fake, &s_sto.map, k_mount_logical, &s_sto.pb, k_mount_phys, &s_sto.scratch),
     );
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_ftl_sync(&init_only));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_ftl_unmount(&init_only));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.fw_ftl_sync(&init_only));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.fw_ftl_unmount(&init_only));
 
-    var unbound: c.ra8_ftl_t = .{};
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_ftl_sync(&unbound));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_ftl_sync(null));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_ftl_unmount(null));
+    var unbound: c.fw_ftl_t = .{};
+    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.fw_ftl_sync(&unbound));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_ftl_sync(null));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_ftl_unmount(null));
 }

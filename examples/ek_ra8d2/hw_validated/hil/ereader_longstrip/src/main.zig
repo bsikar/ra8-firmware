@@ -286,7 +286,7 @@ comptime {
 }
 
 extern const k_display_backend_lcd_ra8_glcdc: anyopaque;
-extern const ra8_gfx_font_8x16: anyopaque;
+extern const fw_gfx_font_8x16: anyopaque;
 
 extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u32;
 extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u32;
@@ -302,12 +302,12 @@ extern fn display_init(cfg: *const DisplayCfg, out_handle: *?*anyopaque) u32;
 extern fn display_get_framebuffer(d: *const anyopaque, out: *DisplayFb) u32;
 extern fn display_flush(d: *const anyopaque, rect: DisplayRect, hint: u8) u32;
 extern fn display_full_rect(d: *const anyopaque) DisplayRect;
-extern fn ra8_gfx_init_surface(s: *const GfxSurface) u32;
-extern fn ra8_gfx_reset_clip() u32;
-extern fn ra8_gfx_text_out(x: i32, y: i32, str: [*:0]const u8, font: *const anyopaque, fg: u32, bg: u32) u32;
-extern fn ra8_gfx_text_size(str: [*:0]const u8, font: *const anyopaque, out_w: *u32, out_h: *u32) u32;
+extern fn fw_gfx_init_surface(s: *const GfxSurface) u32;
+extern fn fw_gfx_reset_clip() u32;
+extern fn fw_gfx_text_out(x: i32, y: i32, str: [*:0]const u8, font: *const anyopaque, fg: u32, bg: u32) u32;
+extern fn fw_gfx_text_size(str: [*:0]const u8, font: *const anyopaque, out_w: *u32, out_h: *u32) u32;
 extern fn jof_memstore_pread(ctx: ?*anyopaque, offset: u64, buf: [*]u8, len: usize, got: *usize) u32;
-extern fn ra8_tile_cache_init(tc: *TileCache, cfg: *const TileCacheCfg) u32;
+extern fn fw_tile_cache_init(tc: *TileCache, cfg: *const TileCacheCfg) u32;
 extern fn longstrip_open(wt: *Longstrip, cfg: *const LongstripCfg) u32;
 extern fn longstrip_scroll_by(wt: *Longstrip, delta: i32) u32;
 extern fn longstrip_render(wt: *Longstrip, stats: *LongstripRenderStats) u32;
@@ -432,7 +432,7 @@ fn displayBindGfx(fb: *const DisplayFb) u32 {
         .stride_bytes = fb.stride_bytes,
         .fmt = gfx_fmt,
     };
-    return ra8_gfx_init_surface(&surf);
+    return fw_gfx_init_surface(&surf);
 }
 
 fn putU16(p: [*]u8, v: u16) void {
@@ -574,7 +574,7 @@ fn openStrip(total: u32) void {
         .decode = bandDecode,
         .decode_ctx = &s_paint,
     };
-    if (ra8_tile_cache_init(&s_cache, &ccfg) != k_ra8_ok) panicHalt();
+    if (fw_tile_cache_init(&s_cache, &ccfg) != k_ra8_ok) panicHalt();
 
     const lcfg: LongstripCfg = .{
         .pread = jof_memstore_pread,
@@ -591,10 +591,10 @@ fn openStrip(total: u32) void {
 }
 
 fn drawText(x: i32, y: i32, str: [*:0]const u8, color: u32) i32 {
-    _ = ra8_gfx_text_out(x, y, str, &ra8_gfx_font_8x16, color, k_ls_col_status_bg);
+    _ = fw_gfx_text_out(x, y, str, &fw_gfx_font_8x16, color, k_ls_col_status_bg);
     var w: u32 = 0;
     var h: u32 = 0;
-    if (ra8_gfx_text_size(str, &ra8_gfx_font_8x16, &w, &h) != k_ra8_ok) return x;
+    if (fw_gfx_text_size(str, &fw_gfx_font_8x16, &w, &h) != k_ra8_ok) return x;
     return x + @as(i32, @intCast(w));
 }
 
@@ -638,7 +638,7 @@ fn drawRail() void {
 }
 
 fn redraw() void {
-    _ = ra8_gfx_reset_clip();
+    _ = fw_gfx_reset_clip();
     _ = longstrip_target_fill(drw_target.target(), 0, 0, k_ls_view_w, k_ls_view_h, k_ls_col_bg);
     var st: LongstripRenderStats = .{};
     _ = longstrip_render(&s_strip, &st);

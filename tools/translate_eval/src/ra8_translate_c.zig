@@ -1,12 +1,12 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C23 ABI extern bindings matching `libs/ra8_translate/inc/*.h`.
+//! C23 ABI extern bindings matching `libs/fw_translate/inc/*.h`.
 
 /// `ra8_err_t` value indicating success (`k_ra8_ok`).
 pub const ra8_ok: u16 = 0;
 
-/// Detector constants from `ra8_translate_detector.h`.
+/// Detector constants from `fw_translate_detector.h`.
 pub const det_order_manga_rtl: u8 = 0;
 pub const det_order_webtoon_ttb: u8 = 1;
 pub const det_flag_drop_furigana: u8 = 1 << 0;
@@ -16,7 +16,7 @@ pub const det_def_gap_pct: u16 = 150;
 pub const det_def_furi_pct: u16 = 55;
 pub const det_def_fgap_pct: u16 = 120;
 
-/// OCR / CTC constants matching `ra8_translate_ctc.h` and `ra8_translate.h`.
+/// OCR / CTC constants matching `fw_translate_ctc.h` and `fw_translate.h`.
 pub const ocr_korean: u8 = 1;
 pub const ocr_japanese: u8 = 2;
 pub const ocr_chinese: u8 = 3;
@@ -29,7 +29,7 @@ pub const ctc_score_probs: u8 = 1;
 pub const ctc_flag_none: u8 = 0;
 pub const ctc_default_low_conf_bps: u16 = 7500;
 
-/// SentencePiece `TVOC` constants matching `ra8_translate.h`.
+/// SentencePiece `TVOC` constants matching `fw_translate.h`.
 pub const tok_unigram: u8 = 0;
 pub const tok_piece_normal: u8 = 0;
 pub const tok_piece_unknown: u8 = 1;
@@ -41,7 +41,7 @@ pub const tok_enc_none: u8 = 0x00;
 pub const tok_enc_add_eos: u8 = 0x02;
 pub const tok_id_none: u32 = 0xFFFF_FFFF;
 
-/// Marian `TMNT` constants matching `ra8_translate_marian.h`.
+/// Marian `TMNT` constants matching `fw_translate_marian.h`.
 pub const marian_magic: u32 = 0x544E_4D54;
 pub const marian_version: u16 = 1;
 pub const marian_header_bytes: usize = 84;
@@ -198,13 +198,13 @@ pub const MarianStats = extern struct {
     reserved: [2]u8 = .{ 0, 0 },
 };
 
-pub extern fn ra8_translate_det_work_bytes(
+pub extern fn fw_translate_det_work_bytes(
     map_width: u16,
     max_components: u16,
     out_work_bytes: *usize,
 ) callconv(.c) u16;
 
-pub extern fn ra8_translate_det_post_i8(
+pub extern fn fw_translate_det_post_i8(
     text_map: [*]const i8,
     text_elem_count: usize,
     text_scale: f32,
@@ -223,7 +223,7 @@ pub extern fn ra8_translate_det_post_i8(
     out_summary: *DetSummary,
 ) callconv(.c) u16;
 
-pub extern fn ra8_translate_det_post_f32(
+pub extern fn fw_translate_det_post_f32(
     text_map: [*]const f32,
     text_elem_count: usize,
     bubble_map: ?[*]const f32,
@@ -238,13 +238,13 @@ pub extern fn ra8_translate_det_post_f32(
     out_summary: *DetSummary,
 ) callconv(.c) u16;
 
-pub extern fn ra8_translate_ctc_charset_open(
+pub extern fn fw_translate_ctc_charset_open(
     tchr_buf: [*]const u8,
     tchr_len: usize,
     out_header: *CtcCharsetHeader,
 ) callconv(.c) u16;
 
-pub extern fn ra8_translate_ctc_decode_i8(
+pub extern fn fw_translate_ctc_decode_i8(
     tchr_buf: [*]const u8,
     tchr_len: usize,
     logits_i8: [*]const i8,
@@ -257,7 +257,7 @@ pub extern fn ra8_translate_ctc_decode_i8(
     out_result: *CtcResult,
 ) callconv(.c) u16;
 
-pub extern fn ra8_translate_ctc_decode_f32(
+pub extern fn fw_translate_ctc_decode_f32(
     tchr_buf: [*]const u8,
     tchr_len: usize,
     logits_f32: [*]const f32,
@@ -268,19 +268,19 @@ pub extern fn ra8_translate_ctc_decode_f32(
     out_result: *CtcResult,
 ) callconv(.c) u16;
 
-pub extern fn ra8_translate_tok_open(
+pub extern fn fw_translate_tok_open(
     tvoc_buf: [*]const u8,
     tvoc_len: usize,
     out_header: *VocabHeader,
 ) callconv(.c) u16;
 
-pub extern fn ra8_translate_tok_work_bytes(
+pub extern fn fw_translate_tok_work_bytes(
     text_len: usize,
     model_type: u8,
     out_work_bytes: *usize,
 ) callconv(.c) u16;
 
-pub extern fn ra8_translate_tok_encode(
+pub extern fn fw_translate_tok_encode(
     tvoc_buf: [*]const u8,
     tvoc_len: usize,
     text_utf8: ?[*]const u8,
@@ -293,7 +293,7 @@ pub extern fn ra8_translate_tok_encode(
     out_id_count: *usize,
 ) callconv(.c) u16;
 
-pub extern fn ra8_translate_tok_decode(
+pub extern fn fw_translate_tok_decode(
     tvoc_buf: [*]const u8,
     tvoc_len: usize,
     ids: ?[*]const u32,
@@ -303,14 +303,14 @@ pub extern fn ra8_translate_tok_decode(
     out_len: *usize,
 ) callconv(.c) u16;
 
-pub extern fn ra8_translate_marian_open(
+pub extern fn fw_translate_marian_open(
     tmnt_buf: [*]const u8,
     tmnt_len: usize,
     open_flags: u8,
     out_header: *MarianHeader,
 ) callconv(.c) u16;
 
-pub extern fn ra8_translate_marian_work_bytes(
+pub extern fn fw_translate_marian_work_bytes(
     tmnt_buf: [*]const u8,
     tmnt_len: usize,
     max_src_len: u16,
@@ -318,7 +318,7 @@ pub extern fn ra8_translate_marian_work_bytes(
     out_work_bytes: *usize,
 ) callconv(.c) u16;
 
-pub extern fn ra8_translate_marian_greedy_decode(
+pub extern fn fw_translate_marian_greedy_decode(
     tmnt_buf: [*]const u8,
     tmnt_len: usize,
     src_ids: [*]const u32,

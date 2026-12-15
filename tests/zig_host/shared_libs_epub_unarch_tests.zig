@@ -26,7 +26,7 @@ const common_suites = [_]SuiteSpec{
     .{
         .name = "fuzz_unarch_gzip",
         .suite_name = "app_unarch",
-        .root_source_file = "../apps/shared_libs/unarch/tests/fuzz_unarch_gzip_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_unarch/tests/fuzz_unarch_gzip_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -41,7 +41,7 @@ const common_suites = [_]SuiteSpec{
     .{
         .name = "fuzz_unarch_tar",
         .suite_name = "app_unarch",
-        .root_source_file = "../apps/shared_libs/unarch/tests/fuzz_unarch_tar_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_unarch/tests/fuzz_unarch_tar_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -56,7 +56,7 @@ const common_suites = [_]SuiteSpec{
     .{
         .name = "fuzz_unarch_xz",
         .suite_name = "app_unarch",
-        .root_source_file = "../apps/shared_libs/unarch/tests/fuzz_unarch_xz_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_unarch/tests/fuzz_unarch_xz_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -71,7 +71,7 @@ const common_suites = [_]SuiteSpec{
     .{
         .name = "test_unarch_gzip",
         .suite_name = "app_unarch",
-        .root_source_file = "../apps/shared_libs/unarch/tests/unarch_gzip_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_unarch/tests/unarch_gzip_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -88,7 +88,7 @@ const common_suites = [_]SuiteSpec{
     .{
         .name = "test_unarch_tar",
         .suite_name = "app_unarch",
-        .root_source_file = "../apps/shared_libs/unarch/tests/unarch_tar_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_unarch/tests/unarch_tar_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -103,19 +103,19 @@ const common_suites = [_]SuiteSpec{
         \\#include "unarch_tar_internal.h"
         \\
         ,
-        .extra_include_dirs = &.{"../apps/shared_libs/unarch/tests/inc"},
+        .extra_include_dirs = &.{"../apps/shared_libs/fw_unarch/tests/inc"},
     },
     .{
         .name = "test_unarch_xz",
         .suite_name = "app_unarch",
-        .root_source_file = "../apps/shared_libs/unarch/tests/unarch_xz_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_unarch/tests/unarch_xz_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
         \\#include <stdint.h>
         \\#include "ra8_decomp_limits.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_imgdec_scratch.h"
+        \\#include "fw_imgdec_scratch.h"
         \\#include "unarch_io.h"
         \\#include "unarch_xz.h"
         \\extern const uint8_t  k_fx_xz_crc64_4k[];
@@ -139,13 +139,13 @@ const common_suites = [_]SuiteSpec{
         \\#include "unarch_xz_pool.h"
         \\
         ,
-        .extra_include_dirs = &.{"../apps/shared_libs/unarch/tests/inc"},
+        .extra_include_dirs = &.{"../apps/shared_libs/fw_unarch/tests/inc"},
     },
     // ---- epub ----
     .{
         .name = "fuzz_epub",
         .suite_name = "app_epub",
-        .root_source_file = "../apps/shared_libs/epub/tests/fuzz_epub_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_epub/tests/fuzz_epub_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -159,7 +159,7 @@ const common_suites = [_]SuiteSpec{
     .{
         .name = "test_epub",
         .suite_name = "app_epub",
-        .root_source_file = "../apps/shared_libs/epub/tests/epub_c_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_epub/tests/epub_c_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -171,13 +171,13 @@ const common_suites = [_]SuiteSpec{
         \\#include "reflow.h"
         \\
         ,
-        .extra_include_dirs = &.{"../apps/shared_libs/epub/src"},
+        .extra_include_dirs = &.{"../apps/shared_libs/fw_epub/src"},
         .needs_miniz_patch = true,
     },
     .{
         .name = "test_epub_chapter",
         .suite_name = "app_epub",
-        .root_source_file = "../apps/shared_libs/epub/tests/epub_chapter_c_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_epub/tests/epub_chapter_c_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -189,13 +189,13 @@ const common_suites = [_]SuiteSpec{
         \\#include "reflow.h"
         \\
         ,
-        .extra_include_dirs = &.{"../apps/shared_libs/epub/src"},
+        .extra_include_dirs = &.{"../apps/shared_libs/fw_epub/src"},
         .needs_miniz_patch = true,
     },
     .{
         .name = "test_epub_chapter_cov",
         .suite_name = "app_epub",
-        .root_source_file = "../apps/shared_libs/epub/tests/epub_chapter_cov_c_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_epub/tests/epub_chapter_cov_c_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -207,13 +207,13 @@ const common_suites = [_]SuiteSpec{
         \\#include "stb_truetype.h"
         \\
         ,
-        .extra_include_dirs = &.{"../apps/shared_libs/epub/src"},
+        .extra_include_dirs = &.{"../apps/shared_libs/fw_epub/src"},
         .needs_miniz_patch = true,
     },
     .{
         .name = "test_epub_entry",
         .suite_name = "app_epub",
-        .root_source_file = "../apps/shared_libs/epub/tests/epub_entry_c_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_epub/tests/epub_entry_c_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -228,7 +228,7 @@ const common_suites = [_]SuiteSpec{
     .{
         .name = "test_epub_fs",
         .suite_name = "app_epub",
-        .root_source_file = "../apps/shared_libs/epub/tests/epub_fs_c_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_epub/tests/epub_fs_c_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -236,16 +236,16 @@ const common_suites = [_]SuiteSpec{
         \\#include "epub.h"
         \\#include "miniz.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_fs.h"
+        \\#include "fw_fs.h"
         \\
         ,
-        .extra_include_dirs = &.{"../apps/shared_libs/epub/src"},
+        .extra_include_dirs = &.{"../apps/shared_libs/fw_epub/src"},
         .needs_miniz_patch = true,
     },
     .{
         .name = "test_epub_guards",
         .suite_name = "app_epub",
-        .root_source_file = "../apps/shared_libs/epub/tests/epub_guards_c_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_epub/tests/epub_guards_c_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -261,7 +261,7 @@ const common_suites = [_]SuiteSpec{
     .{
         .name = "test_epub_img_tiles",
         .suite_name = "app_epub",
-        .root_source_file = "../apps/shared_libs/epub/tests/epub_img_tiles_c_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_epub/tests/epub_img_tiles_c_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -271,7 +271,7 @@ const common_suites = [_]SuiteSpec{
         \\#include "jof_produce.h"
         \\#include "miniz.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_tile_cache.h"
+        \\#include "fw_tile_cache.h"
         \\#include "reflow_types.h"
         \\
         ,
@@ -280,7 +280,7 @@ const common_suites = [_]SuiteSpec{
     .{
         .name = "test_epub_miniz_alloc",
         .suite_name = "app_epub",
-        .root_source_file = "../apps/shared_libs/epub/tests/epub_miniz_alloc_c_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_epub/tests/epub_miniz_alloc_c_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -288,12 +288,12 @@ const common_suites = [_]SuiteSpec{
         \\#include "epub_miniz_alloc.h"
         \\
         ,
-        .extra_include_dirs = &.{"../apps/shared_libs/epub/src"},
+        .extra_include_dirs = &.{"../apps/shared_libs/fw_epub/src"},
     },
     .{
         .name = "test_epub_open",
         .suite_name = "app_epub",
-        .root_source_file = "../apps/shared_libs/epub/tests/epub_open_c_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_epub/tests/epub_open_c_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -304,13 +304,13 @@ const common_suites = [_]SuiteSpec{
         \\#include "ra8_err.h"
         \\
         ,
-        .extra_include_dirs = &.{"../apps/shared_libs/epub/src"},
+        .extra_include_dirs = &.{"../apps/shared_libs/fw_epub/src"},
         .needs_miniz_patch = true,
     },
     .{
         .name = "test_epub_open_cov",
         .suite_name = "app_epub",
-        .root_source_file = "../apps/shared_libs/epub/tests/epub_open_cov_c_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_epub/tests/epub_open_cov_c_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -325,7 +325,7 @@ const common_suites = [_]SuiteSpec{
     .{
         .name = "test_epub_open_extract_cov",
         .suite_name = "app_epub",
-        .root_source_file = "../apps/shared_libs/epub/tests/epub_open_extract_cov_c_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_epub/tests/epub_open_extract_cov_c_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -340,7 +340,7 @@ const common_suites = [_]SuiteSpec{
     .{
         .name = "test_epub_streaming",
         .suite_name = "app_epub",
-        .root_source_file = "../apps/shared_libs/epub/tests/epub_streaming_c_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_epub/tests/epub_streaming_c_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -348,8 +348,8 @@ const common_suites = [_]SuiteSpec{
         \\#include "epub.h"
         \\#include "miniz.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_vmem.h"
-        \\#include "ra8_vmem_stream.h"
+        \\#include "fw_vmem.h"
+        \\#include "fw_vmem_stream.h"
         \\#include "ra8_vsource.h"
         \\
         ,
@@ -358,21 +358,21 @@ const common_suites = [_]SuiteSpec{
     .{
         .name = "test_epub_tile_prefetch",
         .suite_name = "app_epub",
-        .root_source_file = "../apps/shared_libs/epub/tests/epub_tile_prefetch_c_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_epub/tests/epub_tile_prefetch_c_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
         \\#include <stdint.h>
         \\#include "jof.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_tile_cache.h"
+        \\#include "fw_tile_cache.h"
         \\
         ,
     },
     .{
         .name = "test_epub_xml_shim",
         .suite_name = "app_epub",
-        .root_source_file = "../apps/shared_libs/epub/tests/epub_xml_shim_c_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_epub/tests/epub_xml_shim_c_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -382,13 +382,13 @@ const common_suites = [_]SuiteSpec{
         \\#include "ra8_err.h"
         \\
         ,
-        .extra_include_dirs = &.{"../apps/shared_libs/epub/src"},
+        .extra_include_dirs = &.{"../apps/shared_libs/fw_epub/src"},
         .also_xml_cpp = true,
     },
     .{
         .name = "test_epub_xml_shim_cov2",
         .suite_name = "app_epub",
-        .root_source_file = "../apps/shared_libs/epub/tests/epub_xml_shim_cov2_c_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_epub/tests/epub_xml_shim_cov2_c_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -398,7 +398,7 @@ const common_suites = [_]SuiteSpec{
         \\#include "ra8_err.h"
         \\
         ,
-        .extra_include_dirs = &.{"../apps/shared_libs/epub/src"},
+        .extra_include_dirs = &.{"../apps/shared_libs/fw_epub/src"},
         .also_xml_cpp = true,
     },
 };
@@ -422,7 +422,7 @@ pub fn wireEpubAndUnarchTests(b: *std.Build, ctx: special.SpecialContext) usize 
     // Strip `#pragma once` from third_party/miniz/miniz.h into an isolated cache dir
     // so Aro translate-c retains every mz_* declaration without editing vendored files.
     const patch_miniz = b.addSystemCommand(&.{ "sh", "-c", "{ echo '#ifndef RA8_PATCHED_MINIZ_H'; echo '#define RA8_PATCHED_MINIZ_H'; sed 's/#pragma once//g' \"$1\"; echo '#endif'; } > \"$2\"", "--" });
-    patch_miniz.addFileArg(b.dependency("zig_deflate", .{}).namedWriteFiles("miniz_headers").getDirectory().path(b, "miniz.h"));
+    patch_miniz.addFileArg(b.dependency("fw_deflate", .{}).namedWriteFiles("miniz_headers").getDirectory().path(b, "miniz.h"));
     const patched_miniz_h = patch_miniz.addOutputFileArg("miniz.h");
     const patched_miniz_dir = patched_miniz_h.dirname();
 
@@ -462,7 +462,7 @@ pub fn wireEpubAndUnarchTests(b: *std.Build, ctx: special.SpecialContext) usize 
             .sanitize_c = .off,
         });
         mod.addImport("c", translator.mod);
-        mod.addImport("epub", ctx.bundle.zig_archives.epub_mod);
+        mod.addImport("fw_epub", ctx.bundle.zig_archives.epub_mod);
         for (spec.extra_include_dirs) |inc| mod.addIncludePath(b.path(inc));
         paths.addCommonIncludes(b, mod, ctx.bundle.c6proto);
 
@@ -501,7 +501,7 @@ pub fn wireEpubAndUnarchTests(b: *std.Build, ctx: special.SpecialContext) usize 
     probe_t.defineCMacro("nullptr", "((void*)0)");
     addCommonTranslatorIncludes(b, probe_t, ctx.bundle.c6proto);
     const probe_mod = b.createModule(.{
-        .root_source_file = b.path("../apps/shared_libs/epub/tests/epub_probe.zig"),
+        .root_source_file = b.path("../apps/shared_libs/fw_epub/tests/epub_probe.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
         .link_libc = true,

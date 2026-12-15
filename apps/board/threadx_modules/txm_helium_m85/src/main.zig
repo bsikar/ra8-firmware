@@ -2,10 +2,10 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! txm_helium_m85: MVE/Helium Q0-Q7 & VPR.P0 context preservation across
-//! `ra8_zig_rtos` kernel <-> ZMOD module switches (`RA8FW-1621`).
+//! `fw_rtos` kernel <-> ZMOD module switches (`RA8FW-1621`).
 
 const std = @import("std");
-const rtos = @import("ra8_zig_rtos");
+const rtos = @import("fw_rtos");
 
 pub const panic = std.debug.no_panic;
 

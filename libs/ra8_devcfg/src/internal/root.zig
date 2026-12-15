@@ -62,8 +62,8 @@ pub const flag_provisioned: u32 = 0x00000001;
 pub const flag_vcom_valid: u32 = 0x00000002;
 pub const flag_touch_valid: u32 = 0x00000004;
 
-/// IEEE 802.3 CRC-32 parameters, shared with `ra8_epd_cal` and
-/// `ra8_touch_cal` so every calibration record in the tree checks the same way.
+/// IEEE 802.3 CRC-32 parameters, shared with `fw_epd_cal` and
+/// `fw_touch_cal` so every calibration record in the tree checks the same way.
 const crc_init: u32 = 0xFFFFFFFF;
 const crc_poly: u32 = 0xEDB88320;
 
@@ -339,4 +339,3 @@ pub fn signToken(
     @memcpy(&out_token.signature, &sig.toBytes());
     return true;
 }
-

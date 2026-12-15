@@ -7,8 +7,8 @@
         .ra8_zig_build = .{ .path = "../../../tools/zig_build" },
         .ra8_if = .{ .path = "../../../libs/if" },
         .ra8_io = .{ .path = "../../../libs/ra8_io" },
-        .ra8_mem = .{ .path = "../../../libs/ra8_mem" },
-        .ra8_core = .{ .path = "../../../libs/ra8_core" },
+        .fw_mem = .{ .path = "../../../libs/fw_mem" },
+        .fw_core = .{ .path = "../../../libs/fw_core" },
         .ra8_arch = .{ .path = "../../../arch/armv8m" },
         .ra8_posix = .{ .path = "../../../port/posix" },
         .translate_c = .{

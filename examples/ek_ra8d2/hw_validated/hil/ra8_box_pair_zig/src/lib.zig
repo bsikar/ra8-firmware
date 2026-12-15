@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure Zig freestanding client of the `ra8_box` Zig C ABI (`libs/ra8_box/inc/ra8_box.h`),
+//! Pure Zig freestanding client of the `fw_box` Zig C ABI (`libs/fw_box/inc/fw_box.h`),
 //! exercising the shared behavior vectors in `vectors.json`.
 
 const builtin = @import("builtin");

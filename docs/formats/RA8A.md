@@ -1,8 +1,8 @@
 # RA8A -- The `.ra8app` Signed Module Container
 
 **Magic:** `RA8A` (`0x52413841`) &nbsp;|&nbsp;
-**Library:** `libs/ra8_app` &nbsp;|&nbsp;
-**Producer:** `ra8app_pack` (`libs/ra8_app/tools/ra8app_pack.zig`) &nbsp;|&nbsp;
+**Library:** `libs/fw_app` &nbsp;|&nbsp;
+**Producer:** `ra8app_pack` (`libs/fw_app/tools/ra8app_pack.zig`) &nbsp;|&nbsp;
 **Size:** 160-byte header (v1) or 168-byte header (v2), then the module image
 
 ---
@@ -180,7 +180,7 @@ copy of the signed message.
 
 `com.example.notes`, display name `Notes`, capabilities `display | storage`,
 packed by `ra8app_pack` with the public test seed (`0x24` x 32, see
-`libs/ra8_app/tools/test_key.zig`) from a 64-byte module whose preamble puts
+`libs/fw_app/tools/test_key.zig`) from a 64-byte module whose preamble puts
 the entry at `0x30` and asks for a 1 KiB stack:
 
 ```

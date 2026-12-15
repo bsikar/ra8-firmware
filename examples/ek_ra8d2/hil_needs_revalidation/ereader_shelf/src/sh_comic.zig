@@ -206,7 +206,7 @@ fn shComicCenterX(s: [*:0]const u8) i32 {
 }
 
 pub fn shComicRender() void {
-    _ = sh.ra8_gfx_clear(k_shc_live_bg);
+    _ = sh.fw_gfx_clear(k_shc_live_bg);
     var right: [sh.k_sh_linebuf]u8 = @splat(0);
     var rp = util.shFmtUint(&right, 0, sh.g_sh.comic_page + 1);
     right[rp] = '/';
@@ -226,7 +226,7 @@ pub fn shComicRender() void {
     const box_h: i32 = @intCast(sh.k_sh_fb_h - sh.k_sh_bar_h);
     if (shComicBlitPage(sh.g_sh.comic_page, 0, box_y, @intCast(sh.k_sh_fb_w), box_h, null, null) != sh.k_ra8_ok) {
         const msg = "Unable to render this page";
-        _ = sh.ra8_gfx_text_out(shComicCenterX(msg), box_y + @divTrunc(box_h, 2), msg, &sh.ra8_gfx_font_8x16, sh.k_sh_col_sub, k_shc_live_bg);
+        _ = sh.fw_gfx_text_out(shComicCenterX(msg), box_y + @divTrunc(box_h, 2), msg, &sh.fw_gfx_font_8x16, sh.k_sh_col_sub, k_shc_live_bg);
     }
 }
 
@@ -279,8 +279,8 @@ fn shComicProbeBlob(blob: []const u8) sh.ShComicProbe {
     s_from_sd = false;
     if (!shComicBind(shComicBlobRead, &s_blob, blob.len)) return r;
     r.pages = sh.g_sh.comic_count;
-    _ = sh.ra8_gfx_init(&s_probe_rgb, @intCast(k_shc_probe_w), @intCast(k_shc_probe_h), sh.k_ra8_gfx_format_rgb565);
-    _ = sh.ra8_gfx_clear(k_shc_probe_bg);
+    _ = sh.fw_gfx_init(&s_probe_rgb, @intCast(k_shc_probe_w), @intCast(k_shc_probe_h), sh.k_ra8_gfx_format_rgb565);
+    _ = sh.fw_gfx_clear(k_shc_probe_bg);
     var dw: i32 = 0;
     var dh: i32 = 0;
     if (shComicBlitPage(0, 0, 0, @intCast(k_shc_probe_w), @intCast(k_shc_probe_h), &dw, &dh) == sh.k_ra8_ok) {
@@ -308,7 +308,7 @@ pub fn shComicSelfcheck(cbz: *sh.ShComicProbe, cbr: *sh.ShComicProbe, rtl_ok: *b
     sh.g_sh.comic_rtl = saved;
     rtl_ok.* = (ltr_right == 1) and (ltr_left == -1) and (rtl_right == -1) and (rtl_left == 1);
 
-    _ = sh.ra8_gfx_init(sh.shFbPixels(), @intCast(sh.k_sh_fb_w), @intCast(sh.k_sh_fb_h), sh.k_ra8_gfx_format_rgb565);
+    _ = sh.fw_gfx_init(sh.shFbPixels(), @intCast(sh.k_sh_fb_w), @intCast(sh.k_sh_fb_h), sh.k_ra8_gfx_format_rgb565);
 }
 
 pub fn shComicAppendBanner(b: []u8, pos: *usize, cbz: *const sh.ShComicProbe, cbr: *const sh.ShComicProbe, rtl_ok: bool) void {

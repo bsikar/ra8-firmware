@@ -46,10 +46,10 @@ const s_msg_fail = "aes: round-trip FAIL\r\n";
 extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u16;
 extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u16;
 extern fn ra8_board_led_toggle(led: u8) callconv(.c) u16;
-extern fn ra8_psa_crypto_init() callconv(.c) u16;
-extern fn ra8_psa_key_import(out_handle: *?*anyopaque, attr: *const Ra8PsaKeyAttr, raw: [*]const u8, raw_len: usize) callconv(.c) u16;
-extern fn ra8_psa_key_destroy(handle: ?*anyopaque) callconv(.c) u16;
-extern fn ra8_psa_aead_encrypt(
+extern fn fw_psa_crypto_init() callconv(.c) u16;
+extern fn fw_psa_key_import(out_handle: *?*anyopaque, attr: *const Ra8PsaKeyAttr, raw: [*]const u8, raw_len: usize) callconv(.c) u16;
+extern fn fw_psa_key_destroy(handle: ?*anyopaque) callconv(.c) u16;
+extern fn fw_psa_aead_encrypt(
     handle: ?*anyopaque,
     alg: u8,
     nonce: [*]const u8,
@@ -62,7 +62,7 @@ extern fn ra8_psa_aead_encrypt(
     out_cap: usize,
     out_len: *usize,
 ) callconv(.c) u16;
-extern fn ra8_psa_aead_decrypt(
+extern fn fw_psa_aead_decrypt(
     handle: ?*anyopaque,
     alg: u8,
     nonce: [*]const u8,
@@ -91,7 +91,7 @@ fn setupOrHalt() void {
     };
     var bringup_out: Ra8BoardBringupOut = .{};
     if (ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) panicHalt();
-    if (ra8_psa_crypto_init() != k_ra8_ok) panicHalt();
+    if (fw_psa_crypto_init() != k_ra8_ok) panicHalt();
 }
 
 fn oneRoundTrip() u16 {
@@ -101,13 +101,13 @@ fn oneRoundTrip() u16 {
         .usage = k_aes_demo_usage_aead,
     };
     var key: ?*anyopaque = null;
-    var err = ra8_psa_key_import(&key, &attr, &s_key, s_key.len);
+    var err = fw_psa_key_import(&key, &attr, &s_key, s_key.len);
     if (err != k_ra8_ok) return err;
-    defer _ = ra8_psa_key_destroy(key);
+    defer _ = fw_psa_key_destroy(key);
 
     var ct: [k_aes_demo_plain_bytes + k_ra8_psa_gcm_tag_len]u8 = @splat(0);
     var ct_len: usize = 0;
-    err = ra8_psa_aead_encrypt(
+    err = fw_psa_aead_encrypt(
         key,
         k_ra8_psa_alg_aes_gcm,
         &s_nonce,
@@ -124,7 +124,7 @@ fn oneRoundTrip() u16 {
 
     var recovered: [k_aes_demo_plain_bytes]u8 = @splat(0);
     var rec_len: usize = 0;
-    err = ra8_psa_aead_decrypt(
+    err = fw_psa_aead_decrypt(
         key,
         k_ra8_psa_alg_aes_gcm,
         &s_nonce,

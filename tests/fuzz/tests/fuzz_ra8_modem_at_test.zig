@@ -44,7 +44,7 @@ fn fuzzOne(data: []const u8) void {
     s_rx_pos = 0;
     s_now_ms = 0;
 
-    var cfg: c.ra8_modem_at_cfg_t = .{
+    var cfg: c.fw_modem_at_cfg_t = .{
         .io = .{
             .tx_byte = fuzzTx,
             .rx_byte = fuzzRx,
@@ -55,8 +55,8 @@ fn fuzzOne(data: []const u8) void {
         .line_buf_len = @intCast(s_line_buf.len),
         .default_timeout_ms = default_timeout_ms,
     };
-    if (c.ra8_modem_at_init(&cfg) != c.k_ra8_ok) return;
-    _ = c.ra8_modem_at_send_cmd("AT", "OK", default_timeout_ms);
+    if (c.fw_modem_at_init(&cfg) != c.k_ra8_ok) return;
+    _ = c.fw_modem_at_send_cmd("AT", "OK", default_timeout_ms);
 }
 
 const seed_ok = "OK\r\n";

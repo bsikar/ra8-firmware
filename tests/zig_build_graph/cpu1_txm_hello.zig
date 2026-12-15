@@ -149,7 +149,7 @@ pub fn image(
         .link_with_lld = link_zigcc != null,
     };
     const root = module_object.rootModule(b, ctx.core, module.entry_source);
-    if (module.api) root.addImport("ra8_app_api", b.dependency("ra8_app", .{}).module("app_api"));
+    if (module.api) root.addImport("fw_app_api", b.dependency("fw_app", .{}).module("app_api"));
     const entry = module_object.object(b, ctx, module.name, root);
     const elf = module_object.link(b, ctx, module.name, entry, null, module.stack_size);
     const bin = module_object.packZmod(b, elf, b.fmt("{s}.bin", .{module.name}), module.stack_size, module.use_fp);

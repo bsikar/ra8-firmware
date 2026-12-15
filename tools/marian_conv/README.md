@@ -2,7 +2,7 @@
 
 Converts pinned **Mozilla Bergamot (Firefox Translations)** `intgemm8` Marian models, SentencePiece
 `.spm` vocabularies, and `lex.50.50.*.s2t.bin` lexical shortlists into deterministic, CRC-32-checked
-firmware containers (`TMNT`, `TVOC`, `TSLT`) consumed by `libs/ra8_translate`.
+firmware containers (`TMNT`, `TVOC`, `TSLT`) consumed by `libs/fw_translate`.
 
 Container wire specifications live in [`docs/formats/TMNT.md`](../../docs/formats/TMNT.md).
 

@@ -5,7 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
-const ra8_core = @import("ra8_core");
+const fw_core = @import("fw_core");
 
 const k_test_ucdc_ep_bulk_out: u8 = 0x01;
 const k_test_ucdc_ep_bulk_in: u8 = 0x81;
@@ -23,7 +23,7 @@ fn internalTestUcdcEventCb(ctx: ?*anyopaque, speed: c.ra8_usb_speed_t, event_mas
 
 fn internalResetWorld() void {
     c.ra8_fake_mmap_reset();
-    ra8_core.pin_validator.reset();
+    fw_core.pin_validator.reset();
     _ = c.ra8_usb_pal_deinit();
     s_ucdc_event_mask = 0;
     s_ucdc_event_speed = c.k_ra8_usb_speed_fs;

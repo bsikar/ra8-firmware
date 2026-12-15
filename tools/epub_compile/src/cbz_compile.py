@@ -23,7 +23,7 @@ Behavior:
   the zoom loupe). ``--max-edge`` remains the opt-in clamp.
 * The first page doubles as the shelf cover (``cover_image_index``).
 * ``--rtl`` stamps the right-to-left reading-order flag
-  (``k_book_flag_rtl`` in apps/shared_libs/book/inc/book.h) into the header;
+  (``k_book_flag_rtl`` in apps/shared_libs/fw_book/inc/book.h) into the header;
   mirrored page-turn zones on device are the reader-zoom work.
 * The flat blob is wrapped in the chunked RBKC container, same as EPUB books,
   so full-resolution volumes ride the demand-paged open.
@@ -74,7 +74,7 @@ from rabook_format import (
 IMAGE_EXTS = frozenset({".png", ".jpg", ".jpeg", ".webp", ".bmp"})
 
 # --- wire-layout mirrors used only by the selftest parser ---------------------
-# (kept in lockstep with apps/shared_libs/book/inc/book.h and BlobBuilder.serialize)
+# (kept in lockstep with apps/shared_libs/fw_book/inc/book.h and BlobBuilder.serialize)
 HEADER_FMT = "<8s23I"
 HEADER_BYTES = 100
 CHAPTER_FMT = "<3I"
@@ -334,7 +334,7 @@ def main() -> int:
     Two flags have consequences past this process. `--rtl` sets a header bit
     the device reads as manga page order, and it is the ONLY difference in the
     output -- the page rasters are byte-identical either way, which the selftest
-    asserts. `--chunk-bytes` must equal the reader's `ra8_vmem` frame size; a
+    asserts. `--chunk-bytes` must equal the reader's `fw_vmem` frame size; a
     mismatch produces a container the firmware cannot demand-page.
 
     Returns:
@@ -358,7 +358,7 @@ def main() -> int:
         type=int,
         default=CONTAINER_CHUNK_BYTES,
         help="inflated bytes per independently-compressed container chunk "
-        "(must equal the reader's ra8_vmem frame size)",
+        "(must equal the reader's fw_vmem frame size)",
     )
     ap.add_argument("--stats", action="store_true", help="print size/structure stats")
     ap.add_argument(

@@ -18,7 +18,7 @@ const off_target = builtin.target.os.tag != .freestanding;
 
 const tag: [*:0]const u8 = "DFU_DEC";
 
-/// `ra8_err_t` codes (`libs/ra8_core/inc/ra8_err.h`).
+/// `ra8_err_t` codes (`libs/fw_core/inc/ra8_err.h`).
 const Err = struct {
     pub const ok: u16 = 0;
     pub const invalid_arg: u16 = 0x103;
@@ -76,13 +76,15 @@ const CryptoVtable = extern struct {
     ) callconv(.c) u16,
 };
 
-const ra8_log_emit_error = @import("ra8_core").log.emitError;
+const ra8_log_emit_error = @import("fw_core").log.emitError;
 const rot_facade = @import("ra8_rot").abi;
 const ra8_dfu_enc_key_default_provider = rot_facade.ra8_dfu_enc_key_default_provider;
 fn ra8_dfu_enc_key_load(provider: ?*const anyopaque, slot_id: u32, out_slot: ?*EncKeySlot) u16 {
     return rot_facade.ra8_dfu_enc_key_load(provider, slot_id, out_slot);
 }
-fn ra8_dfu_enc_key_zeroize(slot: ?*EncKeySlot) void { rot_facade.ra8_dfu_enc_key_zeroize(slot); }
+fn ra8_dfu_enc_key_zeroize(slot: ?*EncKeySlot) void {
+    rot_facade.ra8_dfu_enc_key_zeroize(slot);
+}
 const ra8_rot_verify_image = rot_facade.ra8_rot_verify_image;
 const ra8_rot_trailer_image_version = rot_facade.ra8_rot_trailer_image_version;
 

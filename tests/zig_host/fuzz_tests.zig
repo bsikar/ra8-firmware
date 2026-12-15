@@ -31,7 +31,7 @@ const fuzz_specs = [_]FuzzTestSpec{
         \\#include <stdint.h>
         \\#include <stdbool.h>
         \\#include "ra8_err.h"
-        \\#include "ra8_jpeg_sw.h"
+        \\#include "fw_jpeg_sw.h"
         \\
         ,
     },
@@ -44,7 +44,7 @@ const fuzz_specs = [_]FuzzTestSpec{
         \\#include <stdint.h>
         \\#include <stdbool.h>
         \\#include "ra8_err.h"
-        \\#include "ra8_jpeg_sw.h"
+        \\#include "fw_jpeg_sw.h"
         \\
         ,
     },
@@ -57,7 +57,7 @@ const fuzz_specs = [_]FuzzTestSpec{
         \\#include <stdint.h>
         \\#include <stdbool.h>
         \\#include "ra8_err.h"
-        \\#include "ra8_modem_at.h"
+        \\#include "fw_modem_at.h"
         \\
         ,
     },
@@ -85,7 +85,7 @@ const fuzz_specs = [_]FuzzTestSpec{
         \\#include <stdint.h>
         \\#include <stdbool.h>
         \\#include "ra8_err.h"
-        \\#include "ra8_tls.h"
+        \\#include "fw_tls.h"
         \\
         ,
     },
@@ -125,7 +125,7 @@ const fuzz_specs = [_]FuzzTestSpec{
         \\#include <stdint.h>
         \\#include <stdbool.h>
         \\#include "ra8_err.h"
-        \\#include "ra8_fs.h"
+        \\#include "fw_fs.h"
         \\
         ,
     },
@@ -165,8 +165,8 @@ const fuzz_specs = [_]FuzzTestSpec{
         \\#include <stdint.h>
         \\#include <stdbool.h>
         \\#include "ra8_err.h"
-        \\#include "ra8_rar.h"
-        \\#include "ra8_rar5.h"
+        \\#include "fw_rar.h"
+        \\#include "fw_rar5.h"
         \\
         ,
     },
@@ -179,7 +179,7 @@ const fuzz_specs = [_]FuzzTestSpec{
         \\#include <stdint.h>
         \\#include <stdbool.h>
         \\#include "ra8_err.h"
-        \\#include "ra8_webp.h"
+        \\#include "fw_webp.h"
         \\#include "ra8_webp_arena.h"
         \\
         ,
@@ -206,8 +206,8 @@ const fuzz_specs = [_]FuzzTestSpec{
         \\#include <stddef.h>
         \\#include <stdint.h>
         \\#include <stdbool.h>
-        \\#include "ra8_c6link.h"
-        \\#include "ra8_c6link_internal.h"
+        \\#include "fw_c6link.h"
+        \\#include "fw_c6link_internal.h"
         \\#include "ra8_err.h"
         \\
         ,
@@ -240,8 +240,8 @@ fn translateHeaders(
     }
     paths.addTranslatorCommonIncludes(b, &translator);
     if (spec.is_c6link) {
-        translator.addIncludePath(b.path("../libs/ra8_c6link/inc"));
-        translator.addIncludePath(b.path("../libs/ra8_c6link/src"));
+        translator.addIncludePath(b.path("../libs/fw_c6link/inc"));
+        translator.addIncludePath(b.path("../libs/fw_c6link/src"));
         paths.addC6ProtoIncludes(&translator, ctx.bundle.c6proto);
     }
     return translator.mod;

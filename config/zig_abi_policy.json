@@ -9,7 +9,7 @@
     "ReleaseSafe",
     "ReleaseSmall"
   ],
-  "mode_test_library": "ra8_box",
+  "mode_test_library": "fw_box",
   "source_inventory": [
     {
       "path": "apps/host/firmware_pipeline/zig/src/adapter.zig",
@@ -19,62 +19,62 @@
       ]
     },
     {
-      "path": "libs/ra8_app/src/ra8_app_abi.zig",
+      "path": "libs/fw_app/src/fw_app_abi.zig",
       "kind": "app-adapter",
       "symbols": [
-        "ra8_app_registry_init",
-        "ra8_app_find",
-        "ra8_app_register",
-        "ra8_app_launch",
-        "ra8_app_active",
-        "ra8_app_route_input",
-        "ra8_app_tick",
-        "ra8_app_render",
-        "ra8_app_count",
-        "ra8_app_at",
-        "ra8_app_nav_init",
-        "ra8_app_nav_go",
-        "ra8_app_nav_go_index",
-        "ra8_app_nav_back",
-        "ra8_app_nav_depth",
-        "ra8_app_state",
-        "ra8_app_uninstall"
+        "fw_app_registry_init",
+        "fw_app_find",
+        "fw_app_register",
+        "fw_app_launch",
+        "fw_app_active",
+        "fw_app_route_input",
+        "fw_app_tick",
+        "fw_app_render",
+        "fw_app_count",
+        "fw_app_at",
+        "fw_app_nav_init",
+        "fw_app_nav_go",
+        "fw_app_nav_go_index",
+        "fw_app_nav_back",
+        "fw_app_nav_depth",
+        "fw_app_state",
+        "fw_app_uninstall"
       ]
     },
     {
-      "path": "libs/ra8_app/tests/abi_test.zig",
+      "path": "libs/fw_app/tests/abi_test.zig",
       "kind": "test-helper",
       "symbols": [
         "ra8_log_emit_error"
       ]
     },
     {
-      "path": "libs/ra8_audio/src/ra8_audio_abi.zig",
+      "path": "libs/fw_audio/src/fw_audio_abi.zig",
       "kind": "library-adapter",
       "symbols": [
-        "ra8_audio_frame_validate",
-        "ra8_audio_source_get_info",
-        "ra8_audio_source_capture",
-        "ra8_audio_source_stream_start",
-        "ra8_audio_source_stop"
+        "fw_audio_frame_validate",
+        "fw_audio_source_get_info",
+        "fw_audio_source_capture",
+        "fw_audio_source_stream_start",
+        "fw_audio_source_stop"
       ]
     },
     {
-      "path": "libs/ra8_audio/src/source_memory.zig",
+      "path": "libs/fw_audio/src/source_memory.zig",
       "kind": "library-support",
       "symbols": [
-        "ra8_audio_source_memory_init"
+        "fw_audio_source_memory_init"
       ]
     },
     {
-      "path": "libs/ra8_audio/src/source_pdm.zig",
+      "path": "libs/fw_audio/src/source_pdm.zig",
       "kind": "library-support",
       "symbols": [
-        "ra8_audio_source_pdm_init"
+        "fw_audio_source_pdm_init"
       ]
     },
     {
-      "path": "libs/ra8_audio/tests/pdm_test.zig",
+      "path": "libs/fw_audio/tests/pdm_test.zig",
       "kind": "test-helper",
       "symbols": [
         "ra8_pdm_init",
@@ -90,39 +90,39 @@
       ]
     },
     {
-      "path": "libs/ra8_batt/src/ra8_batt_abi.zig",
+      "path": "libs/fw_batt/src/fw_batt_abi.zig",
       "kind": "library-adapter",
       "symbols": [
-        "ra8_batt_monitor_init",
-        "ra8_batt_update",
-        "ra8_batt_nag_str"
+        "fw_batt_monitor_init",
+        "fw_batt_update",
+        "fw_batt_nag_str"
       ]
     },
     {
-      "path": "libs/ra8_batt/tests/abi_test.zig",
+      "path": "libs/fw_batt/tests/abi_test.zig",
       "kind": "test-helper",
       "symbols": [
         "ra8_log_emit_error"
       ]
     },
     {
-      "path": "libs/ra8_box/src/ra8_box_abi.zig",
+      "path": "libs/fw_box/src/fw_box_abi.zig",
       "kind": "library-adapter",
       "symbols": [
-        "ra8_box_tree_init",
-        "ra8_box_add",
-        "ra8_box_layout"
+        "fw_box_tree_init",
+        "fw_box_add",
+        "fw_box_layout"
       ]
     },
     {
-      "path": "libs/ra8_box/tests/abi_test.zig",
+      "path": "libs/fw_box/tests/abi_test.zig",
       "kind": "test-helper",
       "symbols": [
         "ra8_log_emit_error"
       ]
     },
     {
-      "path": "libs/ra8_cache_store/src/mount.zig",
+      "path": "libs/fw_cache_store/src/mount.zig",
       "kind": "library-support",
       "symbols": [
         "priv_cache_store_crc32",
@@ -133,24 +133,24 @@
         "priv_cache_store_index_add",
         "priv_cache_store_super_write",
         "priv_cache_store_dir_save",
-        "ra8_cache_store_init"
+        "fw_cache_store_init"
       ]
     },
     {
-      "path": "libs/ra8_cache_store/src/ra8_cache_store_abi.zig",
+      "path": "libs/fw_cache_store/src/fw_cache_store_abi.zig",
       "kind": "library-adapter",
       "symbols": [
-        "ra8_cache_store_put",
-        "ra8_cache_store_get",
-        "ra8_cache_store_read",
-        "ra8_cache_store_evict",
-        "ra8_cache_store_pin",
-        "ra8_cache_store_sync",
-        "ra8_cache_store_close"
+        "fw_cache_store_put",
+        "fw_cache_store_get",
+        "fw_cache_store_read",
+        "fw_cache_store_evict",
+        "fw_cache_store_pin",
+        "fw_cache_store_sync",
+        "fw_cache_store_close"
       ]
     },
     {
-      "path": "libs/ra8_cache_store/tests/abi_test.zig",
+      "path": "libs/fw_cache_store/tests/abi_test.zig",
       "kind": "test-helper",
       "symbols": [
         "priv_cache_store_crc32",
@@ -167,7 +167,7 @@
       ]
     },
     {
-      "path": "libs/ra8_cache_store/tests/mount_test.zig",
+      "path": "libs/fw_cache_store/tests/mount_test.zig",
       "kind": "test-helper",
       "symbols": [
         "_lx_nor_flash_initialize",
@@ -219,19 +219,19 @@
       ]
     },
     {
-      "path": "libs/ra8_epd_cal/src/ra8_epd_cal_abi.zig",
+      "path": "libs/fw_epd_cal/src/fw_epd_cal_abi.zig",
       "kind": "library-adapter",
       "symbols": [
-        "ra8_epd_cal_vcom_in_range",
-        "ra8_epd_cal_serialize",
-        "ra8_epd_cal_deserialize",
-        "ra8_epd_cal_resolve",
-        "ra8_epd_cal_apply",
-        "ra8_epd_cal_provision"
+        "fw_epd_cal_vcom_in_range",
+        "fw_epd_cal_serialize",
+        "fw_epd_cal_deserialize",
+        "fw_epd_cal_resolve",
+        "fw_epd_cal_apply",
+        "fw_epd_cal_provision"
       ]
     },
     {
-      "path": "libs/ra8_epd_cal/tests/abi_test.zig",
+      "path": "libs/fw_epd_cal/tests/abi_test.zig",
       "kind": "test-helper",
       "symbols": [
         "ra8_log_emit_error",
@@ -261,18 +261,18 @@
       ]
     },
     {
-      "path": "libs/ra8_power_profile/src/ra8_power_profile_abi.zig",
+      "path": "libs/fw_power_profile/src/fw_power_profile_abi.zig",
       "kind": "library-adapter",
       "symbols": [
-        "ra8_power_profile_init",
-        "ra8_power_profile_mark_enter",
-        "ra8_power_profile_mark_exit",
-        "ra8_power_profile_get_stats",
-        "ra8_power_profile_reset_stats"
+        "fw_power_profile_init",
+        "fw_power_profile_mark_enter",
+        "fw_power_profile_mark_exit",
+        "fw_power_profile_get_stats",
+        "fw_power_profile_reset_stats"
       ]
     },
     {
-      "path": "libs/ra8_modem_at/src/ra8_modem_at_test_helpers.zig",
+      "path": "libs/fw_modem_at/src/fw_modem_at_test_helpers.zig",
       "kind": "library-support",
       "symbols": [
         "priv_modem_str_len",
@@ -286,134 +286,134 @@
       ]
     },
     {
-      "path": "libs/ra8_modem_at/tests/abi_test.zig",
+      "path": "libs/fw_modem_at/tests/abi_test.zig",
       "kind": "test-helper",
       "symbols": [
         "ra8_log_emit_error"
       ]
     },
     {
-      "path": "libs/ra8_ov5640/tests/abi_test.zig",
+      "path": "libs/fw_ov5640/tests/abi_test.zig",
       "kind": "test-helper",
       "symbols": [
         "ra8_log_emit_error"
       ]
     },
     {
-      "path": "libs/ra8_power_profile/tests/abi_test.zig",
+      "path": "libs/fw_power_profile/tests/abi_test.zig",
       "kind": "test-helper",
       "symbols": [
         "ra8_log_emit_error"
       ]
     },
     {
-      "path": "libs/ra8_touch_cal/src/ra8_touch_cal_abi.zig",
+      "path": "libs/fw_touch_cal/src/fw_touch_cal_abi.zig",
       "kind": "library-adapter",
       "symbols": [
-        "ra8_touch_cal_compute",
-        "ra8_touch_cal_run",
-        "ra8_touch_cal_apply",
-        "ra8_touch_cal_save",
-        "ra8_touch_cal_load"
+        "fw_touch_cal_compute",
+        "fw_touch_cal_run",
+        "fw_touch_cal_apply",
+        "fw_touch_cal_save",
+        "fw_touch_cal_load"
       ]
     },
     {
-      "path": "libs/ra8_translate/src/ra8_translate_abi.zig",
+      "path": "libs/fw_translate/src/fw_translate_abi.zig",
       "kind": "library-adapter",
       "symbols": [
-        "ra8_translate_sidecar_open",
-        "ra8_translate_sidecar_key_matches",
-        "ra8_translate_sidecar_page_at",
-        "ra8_translate_sidecar_bubble_at",
-        "ra8_translate_sidecar_source_text",
-        "ra8_translate_sidecar_english_text",
-        "ra8_translate_sidecar_line_breaks",
-        "ra8_translate_sidecar_required_bytes",
-        "ra8_translate_sidecar_write",
-        "ra8_translate_lang_from_hint",
-        "ra8_translate_lang_select",
-        "ra8_translate_glossary_init",
-        "ra8_translate_glossary_upsert",
-        "ra8_translate_glossary_lookup",
-        "ra8_translate_glossary_mask",
-        "ra8_translate_glossary_restore",
-        "ra8_translate_ocr_normalize_i8",
-        "ra8_translate_ocr_preprocess_i8",
-        "ra8_translate_tok_open",
-        "ra8_translate_tok_piece_info",
-        "ra8_translate_tok_work_bytes",
-        "ra8_translate_tok_encode",
-        "ra8_translate_tok_decode",
-        "ra8_translate_overlay_safe_rect",
-        "ra8_translate_overlay_fit_text",
-        "ra8_translate_overlay_render_bubble",
-        "ra8_translate_overlay_render_page"
+        "fw_translate_sidecar_open",
+        "fw_translate_sidecar_key_matches",
+        "fw_translate_sidecar_page_at",
+        "fw_translate_sidecar_bubble_at",
+        "fw_translate_sidecar_source_text",
+        "fw_translate_sidecar_english_text",
+        "fw_translate_sidecar_line_breaks",
+        "fw_translate_sidecar_required_bytes",
+        "fw_translate_sidecar_write",
+        "fw_translate_lang_from_hint",
+        "fw_translate_lang_select",
+        "fw_translate_glossary_init",
+        "fw_translate_glossary_upsert",
+        "fw_translate_glossary_lookup",
+        "fw_translate_glossary_mask",
+        "fw_translate_glossary_restore",
+        "fw_translate_ocr_normalize_i8",
+        "fw_translate_ocr_preprocess_i8",
+        "fw_translate_tok_open",
+        "fw_translate_tok_piece_info",
+        "fw_translate_tok_work_bytes",
+        "fw_translate_tok_encode",
+        "fw_translate_tok_decode",
+        "fw_translate_overlay_safe_rect",
+        "fw_translate_overlay_fit_text",
+        "fw_translate_overlay_render_bubble",
+        "fw_translate_overlay_render_page"
       ]
     },
     {
-      "path": "libs/ra8_translate/src/ctc_decode_abi.zig",
+      "path": "libs/fw_translate/src/ctc_decode_abi.zig",
       "kind": "library-adapter",
       "symbols": [
-        "ra8_translate_ctc_charset_open",
-        "ra8_translate_ctc_charset_glyph",
-        "ra8_translate_ctc_decode_i8",
-        "ra8_translate_ctc_decode_f32"
+        "fw_translate_ctc_charset_open",
+        "fw_translate_ctc_charset_glyph",
+        "fw_translate_ctc_decode_i8",
+        "fw_translate_ctc_decode_f32"
       ]
     },
     {
-      "path": "libs/ra8_translate/src/detector_post_abi.zig",
+      "path": "libs/fw_translate/src/detector_post_abi.zig",
       "kind": "library-adapter",
       "symbols": [
-        "ra8_translate_det_work_bytes",
-        "ra8_translate_det_post_i8",
-        "ra8_translate_det_post_f32"
+        "fw_translate_det_work_bytes",
+        "fw_translate_det_post_i8",
+        "fw_translate_det_post_f32"
       ]
     },
     {
-      "path": "libs/ra8_translate/src/chapter_job_abi.zig",
+      "path": "libs/fw_translate/src/chapter_job_abi.zig",
       "kind": "library-adapter",
       "symbols": [
-        "ra8_translate_job_work_bytes",
-        "ra8_translate_job_init",
-        "ra8_translate_job_enqueue",
-        "ra8_translate_job_cancel",
-        "ra8_translate_job_restore_checkpoint",
-        "ra8_translate_job_step",
-        "ra8_translate_job_status",
-        "ra8_translate_job_query_chapter"
+        "fw_translate_job_work_bytes",
+        "fw_translate_job_init",
+        "fw_translate_job_enqueue",
+        "fw_translate_job_cancel",
+        "fw_translate_job_restore_checkpoint",
+        "fw_translate_job_step",
+        "fw_translate_job_status",
+        "fw_translate_job_query_chapter"
       ]
     },
     {
-      "path": "libs/ra8_translate/src/marian_abi.zig",
+      "path": "libs/fw_translate/src/marian_abi.zig",
       "kind": "library-adapter",
       "symbols": [
-        "ra8_translate_marian_open",
-        "ra8_translate_marian_work_bytes",
-        "ra8_translate_marian_step_logits",
-        "ra8_translate_marian_greedy_decode",
-        "ra8_translate_marian_batch_work_bytes",
-        "ra8_translate_marian_batch_decode"
+        "fw_translate_marian_open",
+        "fw_translate_marian_work_bytes",
+        "fw_translate_marian_step_logits",
+        "fw_translate_marian_greedy_decode",
+        "fw_translate_marian_batch_work_bytes",
+        "fw_translate_marian_batch_decode"
       ]
     },
     {
-      "path": "libs/ra8_ui/src/ra8_ui_abi.zig",
+      "path": "libs/fw_ui/src/fw_ui_abi.zig",
       "kind": "library-adapter",
       "symbols": [
-        "ra8_ui_rect_contains",
-        "ra8_ui_hit_test",
-        "ra8_ui_nav_init",
-        "ra8_ui_nav_push",
-        "ra8_ui_nav_pop",
-        "ra8_ui_nav_replace",
-        "ra8_ui_nav_top",
-        "ra8_ui_pager_init",
-        "ra8_ui_pager_next",
-        "ra8_ui_pager_prev",
-        "ra8_ui_pager_goto"
+        "fw_ui_rect_contains",
+        "fw_ui_hit_test",
+        "fw_ui_nav_init",
+        "fw_ui_nav_push",
+        "fw_ui_nav_pop",
+        "fw_ui_nav_replace",
+        "fw_ui_nav_top",
+        "fw_ui_pager_init",
+        "fw_ui_pager_next",
+        "fw_ui_pager_prev",
+        "fw_ui_pager_goto"
       ]
     },
     {
-      "path": "libs/ra8_ui/tests/abi_test.zig",
+      "path": "libs/fw_ui/tests/abi_test.zig",
       "kind": "test-helper",
       "symbols": [
         "ra8_log_emit_error"
@@ -433,22 +433,22 @@
       ]
     },
     {
-      "path": "libs/ra8_wdt_supervisor/src/ra8_wdt_supervisor_abi.zig",
+      "path": "libs/fw_wdt_supervisor/src/fw_wdt_supervisor_abi.zig",
       "kind": "library-adapter",
       "symbols": [
-        "ra8_wdt_supervisor_init",
-        "ra8_wdt_supervisor_deinit",
-        "ra8_wdt_supervisor_register_thread",
-        "ra8_wdt_supervisor_checkin",
-        "ra8_wdt_supervisor_start",
-        "ra8_wdt_supervisor_tick",
-        "ra8_wdt_supervisor_set_now_hook",
-        "ra8_wdt_supervisor_set_refresh_hook",
-        "ra8_wdt_supervisor_thread_count"
+        "fw_wdt_supervisor_init",
+        "fw_wdt_supervisor_deinit",
+        "fw_wdt_supervisor_register_thread",
+        "fw_wdt_supervisor_checkin",
+        "fw_wdt_supervisor_start",
+        "fw_wdt_supervisor_tick",
+        "fw_wdt_supervisor_set_now_hook",
+        "fw_wdt_supervisor_set_refresh_hook",
+        "fw_wdt_supervisor_thread_count"
       ]
     },
     {
-      "path": "libs/ra8_wdt_supervisor/tests/abi_test.zig",
+      "path": "libs/fw_wdt_supervisor/tests/abi_test.zig",
       "kind": "test-helper",
       "symbols": [
         "ra8_wdt_refresh_deferred"
@@ -480,21 +480,21 @@
         "ra8_io_vfs_stat",
         "ra8_io_vfs_unlink"
       ],
-      "reason": "the ABI suite owns the whole dependency surface the adapter calls into: the fw_if_fs bind/close pair, the ra8_fs stream entry points and the ra8_io_vfs namespace, so the Zig test binary links without the C libraries under test"
+      "reason": "the ABI suite owns the whole dependency surface the adapter calls into: the fw_if_fs bind/close pair, the fw_fs stream entry points and the ra8_io_vfs namespace, so the Zig test binary links without the C libraries under test"
     },
     {
-      "path": "libs/ra8_camera/tests/backends_test.zig",
+      "path": "libs/fw_camera/tests/backends_test.zig",
       "kind": "test-helper",
-      "build_root": "libs/ra8_camera",
+      "build_root": "libs/fw_camera",
       "symbols": [
-        "ra8_jpeg_sw_encode"
+        "fw_jpeg_sw_encode"
       ],
-      "reason": "the backends suite drives the software-JPEG codec through its real vtable row, so it exports a recording fake ra8_jpeg_sw_encode in place of libs/ra8_jpeg, the same substitution tests/misc/src/test_ra8_camera.c makes at link time"
+      "reason": "the backends suite drives the software-JPEG codec through its real vtable row, so it exports a recording fake fw_jpeg_sw_encode in place of libs/fw_jpeg, the same substitution tests/misc/src/test_ra8_camera.c makes at link time"
     },
     {
-      "path": "libs/ra8_ftl/tests/abi_test.zig",
+      "path": "libs/fw_ftl/tests/abi_test.zig",
       "kind": "test-helper",
-      "build_root": "libs/ra8_ftl",
+      "build_root": "libs/fw_ftl",
       "symbols": [
         "ra8_io_blockdev_erase",
         "ra8_io_blockdev_get_caps",
@@ -532,23 +532,23 @@
       "reason": "the ABI suite links the adapter without ra8_core_hal, so it exports the two house log sinks the dispatcher reports argument-guard and backend faults through"
     },
     {
-      "path": "libs/ra8_ota/tests/orchestration_test.zig",
+      "path": "libs/fw_ota/tests/orchestration_test.zig",
       "kind": "test-helper",
-      "build_root": "libs/ra8_ota",
+      "build_root": "libs/fw_ota",
       "symbols": [
-        "ra8_ct_equal",
-        "ra8_ota_system_reset_hook"
+        "fw_ct_equal",
+        "fw_ota_system_reset_hook"
       ],
       "reason": "the orchestration suite links the adapter without ra8_core_hal, so it exports the constant-time compare the state machine calls plus a strong reset hook that proves the weak default in reset_hook.zig is overridable"
     }
   ],
   "libraries": [
     {
-      "name": "ra8_app",
-      "build_root": "libs/ra8_app",
-      "public_header": "libs/ra8_app/inc/ra8_app.h",
-      "adapter": "libs/ra8_app/src/ra8_app_abi.zig",
-      "library_name": "ra8_app",
+      "name": "fw_app",
+      "build_root": "libs/fw_app",
+      "public_header": "libs/fw_app/inc/fw_app.h",
+      "adapter": "libs/fw_app/src/fw_app_abi.zig",
+      "library_name": "fw_app",
       "symbol_prefix": "ra8_app_",
       "compatibility_sha256": "08c2cdb014c2fd0fbe8d3f82e463759428b15c0adb020b22bc53175c0f6f5e70",
       "layout_assertions": [
@@ -567,104 +567,104 @@
         ]
       },
       "c_include_dirs": [
-        "libs/ra8_app/inc",
-        "libs/ra8_core/inc",
-        "libs/ra8_widget/inc",
-        "libs/ra8_box/inc",
-        "libs/ra8_ui/inc"
+        "libs/fw_app/inc",
+        "libs/fw_core/inc",
+        "libs/fw_widget/inc",
+        "libs/fw_box/inc",
+        "libs/fw_ui/inc"
       ],
       "contract_tests": [
         {
           "language": "zig",
-          "path": "libs/ra8_app/tests/abi_test.zig",
-          "registration": "libs/ra8_app/.zig-test-contract.json"
+          "path": "libs/fw_app/tests/abi_test.zig",
+          "registration": "libs/fw_app/.zig-test-contract.json"
         }
       ],
       "exports": [
         {
-          "name": "ra8_app_registry_init",
+          "name": "fw_app_registry_init",
           "calling_context": "task-only-non-reentrant",
           "ownership": "initializes caller-owned registry and pointer storage"
         },
         {
-          "name": "ra8_app_register",
+          "name": "fw_app_register",
           "calling_context": "task-only-non-reentrant",
           "ownership": "borrows registry and app instance; stores caller-owned pointer"
         },
         {
-          "name": "ra8_app_find",
+          "name": "fw_app_find",
           "calling_context": "task-only-non-reentrant",
           "ownership": "borrows registry and writes result to caller-owned index"
         },
         {
-          "name": "ra8_app_launch",
+          "name": "fw_app_launch",
           "calling_context": "task-only-non-reentrant",
           "ownership": "borrows registry and invokes caller-owned app callbacks"
         },
         {
-          "name": "ra8_app_active",
+          "name": "fw_app_active",
           "calling_context": "task-only-non-reentrant",
           "ownership": "borrows registry and writes caller-owned app pointer output"
         },
         {
-          "name": "ra8_app_route_input",
+          "name": "fw_app_route_input",
           "calling_context": "task-only-non-reentrant",
           "ownership": "borrows event and forwards it to caller-owned callback",
           "allow_c_bool": true
         },
         {
-          "name": "ra8_app_tick",
+          "name": "fw_app_tick",
           "calling_context": "task-only-non-reentrant",
           "ownership": "borrows registry and invokes the active app callback"
         },
         {
-          "name": "ra8_app_render",
+          "name": "fw_app_render",
           "calling_context": "task-only-non-reentrant",
           "ownership": "borrows registry and invokes the active app callback"
         },
         {
-          "name": "ra8_app_count",
+          "name": "fw_app_count",
           "calling_context": "task-only-non-reentrant",
           "ownership": "borrows registry and writes count to caller-owned output"
         },
         {
-          "name": "ra8_app_at",
+          "name": "fw_app_at",
           "calling_context": "task-only-non-reentrant",
           "ownership": "borrows registry and writes app pointer to caller-owned output"
         },
         {
-          "name": "ra8_app_nav_init",
+          "name": "fw_app_nav_init",
           "calling_context": "task-only-non-reentrant",
           "ownership": "initializes caller-owned navigation and stack storage"
         },
         {
-          "name": "ra8_app_nav_go",
+          "name": "fw_app_nav_go",
           "calling_context": "task-only-non-reentrant",
           "ownership": "borrows navigation and updates caller-owned stack"
         },
         {
-          "name": "ra8_app_nav_go_index",
+          "name": "fw_app_nav_go_index",
           "calling_context": "task-only-non-reentrant",
           "ownership": "borrows navigation and updates caller-owned stack"
         },
         {
-          "name": "ra8_app_nav_back",
+          "name": "fw_app_nav_back",
           "calling_context": "task-only-non-reentrant",
           "ownership": "borrows navigation and writes caller-owned result",
           "allow_c_bool": true
         },
         {
-          "name": "ra8_app_nav_depth",
+          "name": "fw_app_nav_depth",
           "calling_context": "task-only-non-reentrant",
           "ownership": "borrows navigation and writes depth to caller-owned output"
         },
         {
-          "name": "ra8_app_state",
+          "name": "fw_app_state",
           "calling_context": "task-only-non-reentrant",
           "ownership": "borrows registry and writes derived state to caller-owned output"
         },
         {
-          "name": "ra8_app_uninstall",
+          "name": "fw_app_uninstall",
           "calling_context": "task-only-non-reentrant",
           "ownership": "borrows registry and caller-owned app during teardown"
         }
@@ -712,11 +712,11 @@
       ]
     },
     {
-      "name": "ra8_wdt_supervisor",
-      "build_root": "libs/ra8_wdt_supervisor",
-      "public_header": "libs/ra8_wdt_supervisor/inc/ra8_wdt_supervisor.h",
-      "adapter": "libs/ra8_wdt_supervisor/src/ra8_wdt_supervisor_abi.zig",
-      "library_name": "ra8_wdt_supervisor",
+      "name": "fw_wdt_supervisor",
+      "build_root": "libs/fw_wdt_supervisor",
+      "public_header": "libs/fw_wdt_supervisor/inc/fw_wdt_supervisor.h",
+      "adapter": "libs/fw_wdt_supervisor/src/fw_wdt_supervisor_abi.zig",
+      "library_name": "fw_wdt_supervisor",
       "symbol_prefix": "ra8_wdt_supervisor_",
       "compatibility_sha256": "29b87967823494db14d792d0e2ef32ed6220bf4ebee46752ee6e54a80a98897b",
       "layout_assertions": [
@@ -735,60 +735,60 @@
         ]
       },
       "c_include_dirs": [
-        "libs/ra8_wdt_supervisor/inc",
-        "libs/ra8_core/inc"
+        "libs/fw_wdt_supervisor/inc",
+        "libs/fw_core/inc"
       ],
       "contract_tests": [
         {
           "language": "zig",
-          "path": "libs/ra8_wdt_supervisor/tests/abi_test.zig",
-          "registration": "libs/ra8_wdt_supervisor/.zig-test-contract.json"
+          "path": "libs/fw_wdt_supervisor/tests/abi_test.zig",
+          "registration": "libs/fw_wdt_supervisor/.zig-test-contract.json"
         }
       ],
       "exports": [
         {
-          "name": "ra8_wdt_supervisor_init",
+          "name": "fw_wdt_supervisor_init",
           "calling_context": "boot-only",
           "ownership": "borrows caller config and stack until deinit"
         },
         {
-          "name": "ra8_wdt_supervisor_deinit",
+          "name": "fw_wdt_supervisor_deinit",
           "calling_context": "task-only-non-reentrant",
           "ownership": "releases supervisor resources; caller retains stack"
         },
         {
-          "name": "ra8_wdt_supervisor_register_thread",
+          "name": "fw_wdt_supervisor_register_thread",
           "calling_context": "boot-only",
           "ownership": "copies bounded thread name and returns caller-owned handle"
         },
         {
-          "name": "ra8_wdt_supervisor_checkin",
+          "name": "fw_wdt_supervisor_checkin",
           "calling_context": "task-safe-reentrant",
           "ownership": "borrows registry handle value; owns no caller resource"
         },
         {
-          "name": "ra8_wdt_supervisor_start",
+          "name": "fw_wdt_supervisor_start",
           "calling_context": "boot-only",
           "ownership": "borrows configured stack for the supervisor thread"
         },
         {
-          "name": "ra8_wdt_supervisor_tick",
+          "name": "fw_wdt_supervisor_tick",
           "calling_context": "task-only-non-reentrant",
           "ownership": "writes refresh result to optional caller-owned output",
           "allow_c_bool": true
         },
         {
-          "name": "ra8_wdt_supervisor_set_now_hook",
+          "name": "fw_wdt_supervisor_set_now_hook",
           "calling_context": "boot-only",
           "ownership": "borrows callback pointer until replaced or deinitialized"
         },
         {
-          "name": "ra8_wdt_supervisor_set_refresh_hook",
+          "name": "fw_wdt_supervisor_set_refresh_hook",
           "calling_context": "boot-only",
           "ownership": "borrows callback pointer until replaced or deinitialized"
         },
         {
-          "name": "ra8_wdt_supervisor_thread_count",
+          "name": "fw_wdt_supervisor_thread_count",
           "calling_context": "task-safe-reentrant",
           "ownership": "reads registry and returns current registered thread count"
         }
@@ -822,7 +822,7 @@
       },
       "c_include_dirs": [
         "libs/ra8_mpu/inc",
-        "libs/ra8_core/inc"
+        "libs/fw_core/inc"
       ],
       "contract_tests": [
         {
@@ -891,7 +891,7 @@
       },
       "c_include_dirs": [
         "libs/ra8_net_pal/inc",
-        "libs/ra8_core/inc"
+        "libs/fw_core/inc"
       ],
       "contract_tests": [
         {
@@ -944,11 +944,11 @@
       ]
     },
     {
-      "name": "ra8_lsm6dso",
-      "build_root": "libs/ra8_lsm6dso",
-      "public_header": "libs/ra8_lsm6dso/inc/ra8_lsm6dso.h",
-      "adapter": "libs/ra8_lsm6dso/src/ra8_lsm6dso_abi.zig",
-      "library_name": "ra8_lsm6dso",
+      "name": "fw_lsm6dso",
+      "build_root": "libs/fw_lsm6dso",
+      "public_header": "libs/fw_lsm6dso/inc/fw_lsm6dso.h",
+      "adapter": "libs/fw_lsm6dso/src/fw_lsm6dso_abi.zig",
+      "library_name": "fw_lsm6dso",
       "symbol_prefix": "ra8_lsm6dso_",
       "compatibility_sha256": "c6a32f247302692bbbb6b6d79060b58f7e6879ecef06bf7f5c2083e37e311e6f",
       "layout_assertions": [
@@ -968,66 +968,66 @@
         ]
       },
       "c_include_dirs": [
-        "libs/ra8_lsm6dso/inc",
-        "libs/ra8_core/inc"
+        "libs/fw_lsm6dso/inc",
+        "libs/fw_core/inc"
       ],
       "contract_tests": [
         {
           "language": "zig",
-          "path": "libs/ra8_lsm6dso/tests/abi_test.zig",
-          "registration": "libs/ra8_lsm6dso/.zig-test-contract.json"
+          "path": "libs/fw_lsm6dso/tests/abi_test.zig",
+          "registration": "libs/fw_lsm6dso/.zig-test-contract.json"
         }
       ],
       "c_retained_exports": [
         {
-          "name": "ra8_lsm6dso_bind_i2c",
-          "source": "libs/ra8_lsm6dso/src/ra8_lsm6dso_bind.c",
-          "reason": "house-I2C-seam binder added after this port branch was cut; it consumes the ported C ABI (it calls ra8_lsm6dso_init) rather than implementing it, so it stays a C translation unit beside the Zig archive until it is ported in its own slice"
+          "name": "fw_lsm6dso_bind_i2c",
+          "source": "libs/fw_lsm6dso/src/fw_lsm6dso_bind.c",
+          "reason": "house-I2C-seam binder added after this port branch was cut; it consumes the ported C ABI (it calls fw_lsm6dso_init) rather than implementing it, so it stays a C translation unit beside the Zig archive until it is ported in its own slice"
         }
       ],
       "exports": [
         {
-          "name": "ra8_lsm6dso_init",
+          "name": "fw_lsm6dso_init",
           "calling_context": "task-only-non-reentrant",
           "ownership": "initializes caller-owned device and borrows bus callbacks and context"
         },
         {
-          "name": "ra8_lsm6dso_who_am_i",
+          "name": "fw_lsm6dso_who_am_i",
           "calling_context": "task-only-non-reentrant",
           "ownership": "borrows initialized device and writes ID to caller-owned output"
         },
         {
-          "name": "ra8_lsm6dso_set_accel_range",
+          "name": "fw_lsm6dso_set_accel_range",
           "calling_context": "task-only-non-reentrant",
           "ownership": "borrows device and updates its accelerometer range state"
         },
         {
-          "name": "ra8_lsm6dso_set_gyro_range",
+          "name": "fw_lsm6dso_set_gyro_range",
           "calling_context": "task-only-non-reentrant",
           "ownership": "borrows device and updates its gyroscope range state"
         },
         {
-          "name": "ra8_lsm6dso_set_odr",
+          "name": "fw_lsm6dso_set_odr",
           "calling_context": "task-only-non-reentrant",
           "ownership": "borrows device and updates its output data rate state"
         },
         {
-          "name": "ra8_lsm6dso_read_accel",
+          "name": "fw_lsm6dso_read_accel",
           "calling_context": "task-only-non-reentrant",
           "ownership": "borrows device and writes sample to caller-owned output"
         },
         {
-          "name": "ra8_lsm6dso_read_gyro",
+          "name": "fw_lsm6dso_read_gyro",
           "calling_context": "task-only-non-reentrant",
           "ownership": "borrows device and writes sample to caller-owned output"
         },
         {
-          "name": "ra8_lsm6dso_read_temp",
+          "name": "fw_lsm6dso_read_temp",
           "calling_context": "task-only-non-reentrant",
           "ownership": "borrows device and writes centi-degrees to caller-owned output"
         },
         {
-          "name": "ra8_lsm6dso_read_xl_gyro_fifo",
+          "name": "fw_lsm6dso_read_xl_gyro_fifo",
           "calling_context": "task-only-non-reentrant",
           "ownership": "borrows device and output buffer and writes record count to caller-owned output"
         }
@@ -1061,7 +1061,7 @@
       "c_include_dirs": [
         "libs/ra8_usb_pal/inc",
         "libs/ra8_usb_pal/src",
-        "libs/ra8_core/inc",
+        "libs/fw_core/inc",
         "libs/ra8_hal/inc"
       ],
       "contract_tests": [
@@ -1223,11 +1223,11 @@
       ]
     },
     {
-      "name": "ra8_keyboard",
-      "build_root": "libs/ra8_keyboard",
-      "public_header": "libs/ra8_keyboard/inc/ra8_keyboard.h",
-      "adapter": "libs/ra8_keyboard/src/ra8_keyboard_abi.zig",
-      "library_name": "ra8_keyboard",
+      "name": "fw_keyboard",
+      "build_root": "libs/fw_keyboard",
+      "public_header": "libs/fw_keyboard/inc/fw_keyboard.h",
+      "adapter": "libs/fw_keyboard/src/fw_keyboard_abi.zig",
+      "library_name": "fw_keyboard",
       "symbol_prefix": "ra8_kbd_",
       "compatibility_sha256": "16c3e8ebadd6f7c31e8af1192339b9834d627aa28e0c97d2b87c0b8f3758d053",
       "layout_assertions": [
@@ -1246,9 +1246,9 @@
         ]
       },
       "c_include_dirs": [
-        "libs/ra8_keyboard/inc",
-        "libs/ra8_ui/inc",
-        "libs/ra8_core/inc"
+        "libs/fw_keyboard/inc",
+        "libs/fw_ui/inc",
+        "libs/fw_core/inc"
       ],
       "contract_tests": [
         {
@@ -1258,8 +1258,8 @@
         },
         {
           "language": "zig",
-          "path": "libs/ra8_keyboard/tests/abi_test.zig",
-          "registration": "libs/ra8_keyboard/.zig-test-contract.json"
+          "path": "libs/fw_keyboard/tests/abi_test.zig",
+          "registration": "libs/fw_keyboard/.zig-test-contract.json"
         }
       ],
       "exports": [
@@ -1291,11 +1291,11 @@
       ]
     },
     {
-      "name": "ra8_audio",
-      "build_root": "libs/ra8_audio",
+      "name": "fw_audio",
+      "build_root": "libs/fw_audio",
       "public_headers": [
         {
-          "path": "libs/ra8_audio/inc/ra8_audio.h",
+          "path": "libs/fw_audio/inc/fw_audio.h",
           "compatibility_sha256": "ec63356b4592f7649c72a98b8b8623516042282937fe5d567c7cf38baa2d6ff6",
           "layout_assertions": [
             "@offsetOf(Buffer, \"capacity\") == ptr_bytes",
@@ -1311,7 +1311,7 @@
           ]
         },
         {
-          "path": "libs/ra8_audio/inc/ra8_audio_source_memory.h",
+          "path": "libs/fw_audio/inc/fw_audio_source_memory.h",
           "compatibility_sha256": "af0bd53d3fbecd43e5f6c45fbf825bf59cd8db0444ac8dce12eb1e0ccb07f2a5",
           "layout_assertions": [
             "@sizeOf(MemoryState) == @sizeOf(abi.Frame)",
@@ -1319,7 +1319,7 @@
           ]
         },
         {
-          "path": "libs/ra8_audio/inc/ra8_audio_source_pdm.h",
+          "path": "libs/fw_audio/inc/fw_audio_source_pdm.h",
           "compatibility_sha256": "2074ba0d0c3885f1082a4310841cce40f3f619d5c6990bebfa03b352a6331fe4",
           "layout_assertions": [
             "@sizeOf(PdmChannelCfg) == 82",
@@ -1338,11 +1338,11 @@
         }
       ],
       "adapters": [
-        "libs/ra8_audio/src/ra8_audio_abi.zig",
-        "libs/ra8_audio/src/source_memory.zig",
-        "libs/ra8_audio/src/source_pdm.zig"
+        "libs/fw_audio/src/fw_audio_abi.zig",
+        "libs/fw_audio/src/source_memory.zig",
+        "libs/fw_audio/src/source_pdm.zig"
       ],
-      "library_name": "ra8_audio",
+      "library_name": "fw_audio",
       "symbol_prefix": "ra8_audio_",
       "target_class": "host-ra8",
       "targets": {
@@ -1354,9 +1354,9 @@
       },
       "run_host_tests_in_all_modes": false,
       "c_include_dirs": [
-        "libs/ra8_audio/inc",
+        "libs/fw_audio/inc",
         "libs/ra8_hal/inc",
-        "libs/ra8_core/inc"
+        "libs/fw_core/inc"
       ],
       "contract_tests": [
         {
@@ -1366,73 +1366,73 @@
         },
         {
           "language": "zig",
-          "path": "libs/ra8_audio/tests/abi_test.zig",
-          "symbol_evidence": "libs/ra8_audio/src/ra8_audio_abi.zig",
-          "registration": "libs/ra8_audio/.zig-test-contract.json"
+          "path": "libs/fw_audio/tests/abi_test.zig",
+          "symbol_evidence": "libs/fw_audio/src/fw_audio_abi.zig",
+          "registration": "libs/fw_audio/.zig-test-contract.json"
         },
         {
           "language": "zig",
-          "path": "libs/ra8_audio/tests/pdm_test.zig",
-          "symbol_evidence": "libs/ra8_audio/src/source_pdm.zig",
-          "registration": "libs/ra8_audio/.zig-test-contract.json"
+          "path": "libs/fw_audio/tests/pdm_test.zig",
+          "symbol_evidence": "libs/fw_audio/src/source_pdm.zig",
+          "registration": "libs/fw_audio/.zig-test-contract.json"
         }
       ],
       "exports": [
         {
-          "name": "ra8_audio_frame_validate",
+          "name": "fw_audio_frame_validate",
           "calling_context": "task-safe-reentrant",
           "ownership": "reads a borrowed frame for this call and retains no pointer"
         },
         {
-          "name": "ra8_audio_source_get_info",
+          "name": "fw_audio_source_get_info",
           "calling_context": "task-only-non-reentrant",
           "ownership": "borrows the bound source and writes caller-owned output"
         },
         {
-          "name": "ra8_audio_source_capture",
+          "name": "fw_audio_source_capture",
           "calling_context": "task-only-non-reentrant",
           "ownership": "borrows source and buffer; publishes a caller-owned frame view"
         },
         {
-          "name": "ra8_audio_source_stream_start",
+          "name": "fw_audio_source_stream_start",
           "calling_context": "task-only-non-reentrant",
           "ownership": "retains callback context and buffer until the source is stopped"
         },
         {
-          "name": "ra8_audio_source_stop",
+          "name": "fw_audio_source_stop",
           "calling_context": "task-only-non-reentrant",
           "ownership": "stops backend activity and clears the source only on success"
         },
         {
-          "name": "ra8_audio_source_memory_init",
+          "name": "fw_audio_source_memory_init",
           "calling_context": "task-only-non-reentrant",
           "ownership": "copies frame metadata into caller state and borrows its payload until stop"
         },
         {
-          "name": "ra8_audio_source_pdm_init",
+          "name": "fw_audio_source_pdm_init",
           "calling_context": "task-only-non-reentrant",
           "ownership": "initializes caller-owned state and retains it until the source is stopped"
         }
       ]
     },
     {
-      "name": "ra8_modem_at",
-      "build_root": "libs/ra8_modem_at",
-      "public_header": "libs/ra8_modem_at/inc/ra8_modem_at.h",
-      "adapter": "libs/ra8_modem_at/src/ra8_modem_at_abi.zig",
+      "name": "fw_modem_at",
+      "build_root": "libs/fw_modem_at",
+      "public_header": "libs/fw_modem_at/inc/fw_modem_at.h",
+      "adapter": "libs/fw_modem_at/src/fw_modem_at_abi.zig",
       "additional_adapters": [
         {
-          "path": "libs/ra8_modem_at/src/ra8_modem_at_test_helpers.zig",
+          "path": "libs/fw_modem_at/src/fw_modem_at_test_helpers.zig",
           "role": "test-only",
           "symbol_prefix": "priv_modem_"
         },
         {
-          "path": "libs/ra8_modem_at/tests/abi_test.zig",
+          "path": "libs/fw_modem_at/tests/abi_test.zig",
           "role": "test-only",
           "symbol_prefix": "ra8_log_emit_error"
         }
       ],
-      "library_name": "ra8_modem_at",
+      "library_name": "fw_modem_at",
       "symbol_prefix": "ra8_modem_at_",
       "compatibility_sha256": "410569f1aba72eb7e9272aa682cf7adaa801875f161a94474d76c64c506222bf",
       "layout_assertions": [
@@ -1457,50 +1457,50 @@
       },
       "run_host_tests_in_all_modes": false,
       "c_include_dirs": [
-        "libs/ra8_modem_at/inc",
-        "libs/ra8_core/inc"
+        "libs/fw_modem_at/inc",
+        "libs/fw_core/inc"
       ],
       "contract_tests": [
         {
           "language": "zig",
-          "path": "libs/ra8_modem_at/tests/abi_test.zig",
-          "registration": "libs/ra8_modem_at/.zig-test-contract.json"
+          "path": "libs/fw_modem_at/tests/abi_test.zig",
+          "registration": "libs/fw_modem_at/.zig-test-contract.json"
         }
       ],
       "exports": [
         {
-          "name": "ra8_modem_at_init",
+          "name": "fw_modem_at_init",
           "calling_context": "task-only-non-reentrant",
           "ownership": "copies caller configuration while borrowing its line buffer and transport callbacks"
         },
         {
-          "name": "ra8_modem_at_send_cmd",
+          "name": "fw_modem_at_send_cmd",
           "calling_context": "task-only-non-reentrant",
           "ownership": "borrows command and expected-response strings for the blocking transaction"
         },
         {
-          "name": "ra8_modem_at_send_cmd_capture",
+          "name": "fw_modem_at_send_cmd_capture",
           "calling_context": "task-only-non-reentrant",
           "ownership": "borrows the command and writes the caller-owned capture buffer synchronously"
         },
         {
-          "name": "ra8_modem_at_register_unsolicited_handler",
+          "name": "fw_modem_at_register_unsolicited_handler",
           "calling_context": "task-only-non-reentrant",
           "ownership": "stores the caller's callback and context for synchronous dispatch during modem service"
         },
         {
-          "name": "ra8_modem_at_poll",
+          "name": "fw_modem_at_poll",
           "calling_context": "task-only-non-reentrant",
           "ownership": "drains the injected RX path and dispatches registered callbacks without retaining caller resources"
         }
       ]
     },
     {
-      "name": "ra8_wifi",
-      "build_root": "libs/ra8_wifi",
-      "public_header": "libs/ra8_wifi/inc/ra8_wifi.h",
-      "adapter": "libs/ra8_wifi/src/ra8_wifi_abi.zig",
-      "library_name": "ra8_wifi",
+      "name": "fw_wifi",
+      "build_root": "libs/fw_wifi",
+      "public_header": "libs/fw_wifi/inc/fw_wifi.h",
+      "adapter": "libs/fw_wifi/src/fw_wifi_abi.zig",
+      "library_name": "fw_wifi",
       "symbol_prefix": "ra8_wifi_",
       "compatibility_sha256": "297d6657d1bf4c8b328742b9ace51ed8dff67655b5cf1ae3af7517cecbc4af39",
       "layout_assertions": [
@@ -1521,8 +1521,8 @@
       },
       "run_host_tests_in_all_modes": false,
       "c_include_dirs": [
-        "libs/ra8_wifi/inc",
-        "libs/ra8_core/inc"
+        "libs/fw_wifi/inc",
+        "libs/fw_core/inc"
       ],
       "contract_tests": [
         {
@@ -1532,75 +1532,75 @@
         },
         {
           "language": "zig",
-          "path": "libs/ra8_wifi/tests/abi_test.zig",
-          "registration": "libs/ra8_wifi/.zig-test-contract.json"
+          "path": "libs/fw_wifi/tests/abi_test.zig",
+          "registration": "libs/fw_wifi/.zig-test-contract.json"
         }
       ],
       "exports": [
         {
-          "name": "ra8_wifi_init",
+          "name": "fw_wifi_init",
           "calling_context": "task-only-non-reentrant",
           "ownership": "borrows config, backend and contexts while initializing the caller-owned handle"
         },
         {
-          "name": "ra8_wifi_deinit",
+          "name": "fw_wifi_deinit",
           "calling_context": "task-only-non-reentrant",
           "ownership": "closes the backend and resets the caller-owned handle without freeing it"
         },
         {
-          "name": "ra8_wifi_connect",
+          "name": "fw_wifi_connect",
           "calling_context": "task-only-non-reentrant",
           "ownership": "borrows SSID and PSK strings during join and association polling"
         },
         {
-          "name": "ra8_wifi_disconnect",
+          "name": "fw_wifi_disconnect",
           "calling_context": "task-only-non-reentrant",
           "ownership": "calls backend leave and shutdown, then clears caller-owned state"
         },
         {
-          "name": "ra8_wifi_wait_ip",
+          "name": "fw_wifi_wait_ip",
           "calling_context": "task-only-non-reentrant",
           "ownership": "writes the caller-owned lease output when the provider succeeds"
         },
         {
-          "name": "ra8_wifi_get_ip",
+          "name": "fw_wifi_get_ip",
           "calling_context": "task-only-non-reentrant",
           "ownership": "copies the current lease into caller-owned output storage"
         },
         {
-          "name": "ra8_wifi_status",
+          "name": "fw_wifi_status",
           "calling_context": "task-only-non-reentrant",
           "ownership": "copies current state into caller-owned snapshot storage"
         },
         {
-          "name": "ra8_wifi_poll",
+          "name": "fw_wifi_poll",
           "calling_context": "task-only-non-reentrant",
           "ownership": "writes one link-state byte into caller-owned output storage"
         },
         {
-          "name": "ra8_wifi_get_mac",
+          "name": "fw_wifi_get_mac",
           "calling_context": "task-only-non-reentrant",
           "ownership": "copies cached or freshly read station address into caller-owned output"
         },
         {
-          "name": "ra8_wifi_get_ap",
+          "name": "fw_wifi_get_ap",
           "calling_context": "task-only-non-reentrant",
           "ownership": "copies current access-point data into caller-owned output storage"
         },
         {
-          "name": "ra8_wifi_scan",
+          "name": "fw_wifi_scan",
           "calling_context": "task-only-non-reentrant",
           "ownership": "writes up to max decoded scan records and count into caller-owned output storage"
         },
         {
-          "name": "ra8_wifi_c6link_setup",
+          "name": "fw_wifi_c6link_setup",
           "calling_context": "task-only-non-reentrant",
           "ownership": "borrows the board's config while writing the caller-owned handle and the wifi config it points at the vtable"
         }
       ],
       "public_headers": [
         {
-          "path": "libs/ra8_wifi/inc/ra8_wifi_c6link.h",
+          "path": "libs/fw_wifi/inc/fw_wifi_c6link.h",
           "compatibility_sha256": "328e39b93cad345f5e7c852b326f451c29759a02c424906ca3ae48d26ba0e6b1",
           "layout_assertions": [
             "@sizeOf(Transport) == ptr * 4",
@@ -1612,33 +1612,33 @@
       ],
       "adapters": [
         {
-          "path": "libs/ra8_wifi/src/ra8_wifi_c6link_abi.zig",
+          "path": "libs/fw_wifi/src/fw_wifi_c6link_abi.zig",
           "symbol_prefixes": [
-            "ra8_wifi_c6link_",
+            "fw_wifi_c6link_",
             "k_ra8_wifi_backend_"
           ]
         }
       ],
       "layout_sources": [
-        "libs/ra8_wifi/src/internal/root.zig",
-        "libs/ra8_wifi/src/internal/c6link.zig"
+        "libs/fw_wifi/src/internal/root.zig",
+        "libs/fw_wifi/src/internal/c6link.zig"
       ],
       "data_exports": [
         {
           "name": "k_ra8_wifi_backend_c6link",
-          "header": "libs/ra8_wifi/inc/ra8_wifi_c6link.h",
-          "adapter": "libs/ra8_wifi/src/ra8_wifi_c6link_abi.zig",
+          "header": "libs/fw_wifi/inc/fw_wifi_c6link.h",
+          "adapter": "libs/fw_wifi/src/fw_wifi_c6link_abi.zig",
           "calling_context": "task-safe-reentrant",
-          "ownership": "read-only vtable in the archive's rodata; a board stores its address in ra8_wifi_cfg_t and never writes it"
+          "ownership": "read-only vtable in the archive's rodata; a board stores its address in fw_wifi_cfg_t and never writes it"
         }
       ]
     },
     {
-      "name": "ra8_ov5640",
-      "build_root": "libs/ra8_ov5640",
-      "public_header": "libs/ra8_ov5640/inc/ra8_ov5640.h",
-      "adapter": "libs/ra8_ov5640/src/ra8_ov5640_abi.zig",
-      "library_name": "ra8_ov5640",
+      "name": "fw_ov5640",
+      "build_root": "libs/fw_ov5640",
+      "public_header": "libs/fw_ov5640/inc/fw_ov5640.h",
+      "adapter": "libs/fw_ov5640/src/fw_ov5640_abi.zig",
+      "library_name": "fw_ov5640",
       "symbol_prefix": "ra8_ov5640_",
       "compatibility_sha256": "32580bc4d36f34443dc7fe2f4bdf33077ef3be9d5c126c9912b435f774c6c807",
       "layout_assertions": [
@@ -1665,63 +1665,63 @@
       },
       "run_host_tests_in_all_modes": false,
       "c_include_dirs": [
-        "libs/ra8_ov5640/inc",
-        "libs/ra8_core/inc"
+        "libs/fw_ov5640/inc",
+        "libs/fw_core/inc"
       ],
       "contract_tests": [
         {
           "language": "zig",
-          "path": "libs/ra8_ov5640/tests/abi_test.zig",
-          "registration": "libs/ra8_ov5640/.zig-test-contract.json"
+          "path": "libs/fw_ov5640/tests/abi_test.zig",
+          "registration": "libs/fw_ov5640/.zig-test-contract.json"
         }
       ],
       "exports": [
         {
-          "name": "ra8_ov5640_init",
+          "name": "fw_ov5640_init",
           "calling_context": "task-only-non-reentrant",
           "ownership": "initializes caller-owned device state and borrows callback/context pointers"
         },
         {
-          "name": "ra8_ov5640_probe",
+          "name": "fw_ov5640_probe",
           "calling_context": "task-only-non-reentrant",
           "ownership": "borrows initialized device and publishes the detected sensor ID to caller storage"
         },
         {
-          "name": "ra8_ov5640_configure",
+          "name": "fw_ov5640_configure",
           "calling_context": "task-only-non-reentrant",
           "ownership": "borrows initialized device and programs its sensor through injected callbacks"
         },
         {
-          "name": "ra8_ov5640_set_jpeg_quantization_scale",
+          "name": "fw_ov5640_set_jpeg_quantization_scale",
           "calling_context": "task-only-non-reentrant",
           "ownership": "borrows initialized device and updates its JPEG encoder configuration"
         },
         {
-          "name": "ra8_ov5640_jpeg_status_get",
+          "name": "fw_ov5640_jpeg_status_get",
           "calling_context": "task-only-non-reentrant",
           "ownership": "borrows initialized device and writes a caller-owned status snapshot"
         },
         {
-          "name": "ra8_ov5640_stream_set",
+          "name": "fw_ov5640_stream_set",
           "calling_context": "task-only-non-reentrant",
           "ownership": "borrows initialized device and changes sensor streaming state"
         },
         {
-          "name": "ra8_ov5640_read_reg",
+          "name": "fw_ov5640_read_reg",
           "calling_context": "task-only-non-reentrant",
           "ownership": "borrows initialized device and writes one caller-owned register byte"
         },
         {
-          "name": "ra8_ov5640_write_reg",
+          "name": "fw_ov5640_write_reg",
           "calling_context": "task-only-non-reentrant",
           "ownership": "borrows initialized device and performs one register write"
         }
       ],
       "c_retained_exports": [
         {
-          "name": "ra8_ov5640_bind_i2c",
-          "source": "libs/ra8_ov5640/src/ra8_ov5640_bind.c",
-          "reason": "house-I2C-seam binder added after this port branch was cut; it consumes the ported C ABI (it calls ra8_ov5640_init) rather than implementing it, so it stays a C translation unit beside the Zig archive until it is ported in its own slice"
+          "name": "fw_ov5640_bind_i2c",
+          "source": "libs/fw_ov5640/src/fw_ov5640_bind.c",
+          "reason": "house-I2C-seam binder added after this port branch was cut; it consumes the ported C ABI (it calls fw_ov5640_init) rather than implementing it, so it stays a C translation unit beside the Zig archive until it is ported in its own slice"
         }
       ]
     },
@@ -1759,9 +1759,9 @@
       "c_include_dirs": [
         "libs/if_ra8_vfs/inc",
         "libs/if/inc",
-        "libs/ra8_fs/inc",
+        "libs/fw_fs/inc",
         "libs/ra8_io/inc",
-        "libs/ra8_core/inc"
+        "libs/fw_core/inc"
       ],
       "contract_tests": [
         {
@@ -1784,11 +1784,11 @@
       ]
     },
     {
-      "name": "ra8_camera",
-      "build_root": "libs/ra8_camera",
+      "name": "fw_camera",
+      "build_root": "libs/fw_camera",
       "public_headers": [
         {
-          "path": "libs/ra8_camera/inc/ra8_camera.h",
+          "path": "libs/fw_camera/inc/fw_camera.h",
           "compatibility_sha256": "e22faa792f569915bdf77fe51cdfdecd09e64462ca0942b6c0d109dbed7cb79d",
           "layout_assertions": [
             "@sizeOf(Buffer) == ptr_bytes * 2",
@@ -1806,7 +1806,7 @@
           ]
         },
         {
-          "path": "libs/ra8_camera/inc/ra8_camera_source_memory.h",
+          "path": "libs/fw_camera/inc/fw_camera_source_memory.h",
           "compatibility_sha256": "9eb2fdf3806958c561e9beeaac8b84515e46cebd3831c62d97c53dd23ef16b1e",
           "layout_assertions": [
             "@sizeOf(State) == @sizeOf(core.Frame)",
@@ -1814,14 +1814,14 @@
           ]
         },
         {
-          "path": "libs/ra8_camera/inc/ra8_camera_codec_passthrough.h",
+          "path": "libs/fw_camera/inc/fw_camera_codec_passthrough.h",
           "compatibility_sha256": "6a6d779b1fcbc2df0154bd11cfed2720861521a53bbf3de2c14cfc177c042eeb",
           "layout_assertions": [
             "@sizeOf(Codec) == ptr_bytes * 2"
           ]
         },
         {
-          "path": "libs/ra8_camera/inc/ra8_camera_codec_jpeg_sw.h",
+          "path": "libs/fw_camera/inc/fw_camera_codec_jpeg_sw.h",
           "compatibility_sha256": "ceecac3637bc5625522b8a6d6737a67c00f682ad088fd2f044ba831f98cfd20e",
           "layout_assertions": [
             "@offsetOf(Cfg, \"rgb_workspace_capacity\") == ptr_bytes",
@@ -1832,12 +1832,12 @@
           ]
         },
         {
-          "path": "libs/ra8_camera/inc/ra8_camera_source_ceu.h",
+          "path": "libs/fw_camera/inc/fw_camera_source_ceu.h",
           "compatibility_sha256": "e261f6140b24c32171085a34731baa7a8bcc7503051157e6880eec7f53993560",
           "layout_assertions": []
         },
         {
-          "path": "libs/ra8_camera/src/ra8_camera_source_ceu_private.h",
+          "path": "libs/fw_camera/src/fw_camera_source_ceu_private.h",
           "compatibility_sha256": "9b7265458575878000eb5fa2fc014d9a1d4d183b3675bbb77549d06f0d05ef17",
           "layout_assertions": [
             "@sizeOf(Cfg) == 84",
@@ -1853,15 +1853,15 @@
         }
       ],
       "adapters": [
-        "libs/ra8_camera/src/ra8_camera_abi.zig",
-        "libs/ra8_camera/src/source_memory.zig",
-        "libs/ra8_camera/src/codec_passthrough.zig",
-        "libs/ra8_camera/src/codec_jpeg_sw.zig",
-        "libs/ra8_camera/src/source_ceu.zig",
-        "libs/ra8_camera/src/ceu_abi.zig",
-        "libs/ra8_camera/src/internal/source_ceu.zig"
+        "libs/fw_camera/src/fw_camera_abi.zig",
+        "libs/fw_camera/src/source_memory.zig",
+        "libs/fw_camera/src/codec_passthrough.zig",
+        "libs/fw_camera/src/codec_jpeg_sw.zig",
+        "libs/fw_camera/src/source_ceu.zig",
+        "libs/fw_camera/src/ceu_abi.zig",
+        "libs/fw_camera/src/internal/source_ceu.zig"
       ],
-      "library_name": "ra8_camera",
+      "library_name": "fw_camera",
       "symbol_prefix": "ra8_camera_",
       "target_class": "host-ra8",
       "targets": {
@@ -1873,9 +1873,9 @@
       },
       "run_host_tests_in_all_modes": false,
       "c_include_dirs": [
-        "libs/ra8_camera/inc",
+        "libs/fw_camera/inc",
         "libs/ra8_hal/inc",
-        "libs/ra8_core/inc"
+        "libs/fw_core/inc"
       ],
       "contract_tests": [
         {
@@ -1890,58 +1890,58 @@
         },
         {
           "language": "zig",
-          "path": "libs/ra8_camera/tests/abi_test.zig",
-          "registration": "libs/ra8_camera/.zig-test-contract.json"
+          "path": "libs/fw_camera/tests/abi_test.zig",
+          "registration": "libs/fw_camera/.zig-test-contract.json"
         }
       ],
       "exports": [
         {
-          "name": "ra8_camera_frame_validate",
+          "name": "fw_camera_frame_validate",
           "calling_context": "task-safe-reentrant",
           "ownership": "reads a borrowed frame and retains no caller pointer"
         },
         {
-          "name": "ra8_camera_source_get_info",
+          "name": "fw_camera_source_get_info",
           "calling_context": "task-only-non-reentrant",
           "ownership": "borrows the source and writes caller-owned output"
         },
         {
-          "name": "ra8_camera_source_capture",
+          "name": "fw_camera_source_capture",
           "calling_context": "task-only-non-reentrant",
           "ownership": "borrows the source and capture buffer and publishes caller-owned frame metadata"
         },
         {
-          "name": "ra8_camera_source_stop",
+          "name": "fw_camera_source_stop",
           "calling_context": "task-only-non-reentrant",
           "ownership": "releases the backend through its optional stop row and unbinds the caller-owned handle"
         },
         {
-          "name": "ra8_camera_codec_encode",
+          "name": "fw_camera_codec_encode",
           "calling_context": "task-only-non-reentrant",
           "ownership": "borrows the codec, input frame, and output buffer and publishes caller-owned frame metadata"
         },
         {
-          "name": "ra8_camera_source_memory_init",
+          "name": "fw_camera_source_memory_init",
           "calling_context": "task-only-non-reentrant",
           "ownership": "initializes caller-owned state and borrows immutable frame bytes for the source lifetime"
         },
         {
-          "name": "ra8_camera_codec_passthrough_init",
+          "name": "fw_camera_codec_passthrough_init",
           "calling_context": "task-only-non-reentrant",
           "ownership": "binds a stateless codec and retains no caller resource"
         },
         {
-          "name": "ra8_camera_codec_jpeg_sw_init",
+          "name": "fw_camera_codec_jpeg_sw_init",
           "calling_context": "task-only-non-reentrant",
           "ownership": "initializes caller-owned state and borrows workspace until codec use ends"
         },
         {
-          "name": "ra8_camera_source_ceu_init",
+          "name": "fw_camera_source_ceu_init",
           "calling_context": "task-only-non-reentrant",
           "ownership": "initializes caller-owned state and binds it into the caller's source handle for the capture lifetime"
         },
         {
-          "name": "ra8_camera_source_ceu_get_last_events",
+          "name": "fw_camera_source_ceu_get_last_events",
           "calling_context": "task-safe-reentrant",
           "ownership": "copies no data; reports the state's own latched event word"
         },
@@ -2022,7 +2022,7 @@
       "run_host_tests_in_all_modes": false,
       "c_include_dirs": [
         "libs/if/inc",
-        "libs/ra8_core/inc"
+        "libs/fw_core/inc"
       ],
       "contract_tests": [
         {
@@ -2196,11 +2196,11 @@
       ]
     },
     {
-      "name": "ra8_ftl",
-      "build_root": "libs/ra8_ftl",
+      "name": "fw_ftl",
+      "build_root": "libs/fw_ftl",
       "public_headers": [
         {
-          "path": "libs/ra8_ftl/inc/ra8_ftl.h",
+          "path": "libs/fw_ftl/inc/fw_ftl.h",
           "compatibility_sha256": "30f51b495119fcf4937786e34e8e42b940d485e9c7c9168be609930173dc096d",
           "layout_assertions": [
             "@offsetOf(Blockdev, \"ctx\") == ptr",
@@ -2221,9 +2221,9 @@
         }
       ],
       "adapters": [
-        "libs/ra8_ftl/src/ra8_ftl_abi.zig"
+        "libs/fw_ftl/src/fw_ftl_abi.zig"
       ],
-      "library_name": "ra8_ftl",
+      "library_name": "fw_ftl",
       "symbol_prefix": "ra8_ftl_",
       "target_class": "host-ra8",
       "targets": {
@@ -2235,22 +2235,22 @@
       },
       "run_host_tests_in_all_modes": false,
       "c_include_dirs": [
-        "libs/ra8_ftl/inc",
+        "libs/fw_ftl/inc",
         "libs/ra8_io/inc",
-        "libs/ra8_core/inc",
-        "libs/ra8_fs/inc"
+        "libs/fw_core/inc",
+        "libs/fw_fs/inc"
       ],
       "contract_tests": [
         {
           "language": "zig",
-          "path": "libs/ra8_ftl/tests/abi_test.zig",
-          "registration": "libs/ra8_ftl/.zig-test-contract.json"
+          "path": "libs/fw_ftl/tests/abi_test.zig",
+          "registration": "libs/fw_ftl/.zig-test-contract.json"
         },
         {
           "language": "zig",
-          "path": "libs/ra8_ftl/tests/internal_test.zig",
-          "registration": "libs/ra8_ftl/.zig-test-contract.json",
-          "symbol_evidence": "libs/ra8_ftl/src/ra8_ftl_abi.zig"
+          "path": "libs/fw_ftl/tests/internal_test.zig",
+          "registration": "libs/fw_ftl/.zig-test-contract.json",
+          "symbol_evidence": "libs/fw_ftl/src/fw_ftl_abi.zig"
         },
         {
           "language": "c",
@@ -2259,67 +2259,67 @@
         },
         {
           "language": "zig",
-          "path": "libs/ra8_ftl/tests/mount_test.zig",
-          "symbol_evidence": "libs/ra8_ftl/src/ra8_ftl_abi.zig",
-          "registration": "libs/ra8_ftl/.zig-test-contract.json"
+          "path": "libs/fw_ftl/tests/mount_test.zig",
+          "symbol_evidence": "libs/fw_ftl/src/fw_ftl_abi.zig",
+          "registration": "libs/fw_ftl/.zig-test-contract.json"
         }
       ],
       "exports": [
         {
-          "name": "ra8_ftl_init",
+          "name": "fw_ftl_init",
           "calling_context": "task-only-non-reentrant",
           "ownership": "initializes caller-owned handle and tables while borrowing the raw device and scratch storage"
         },
         {
-          "name": "ra8_ftl_as_blockdev",
+          "name": "fw_ftl_as_blockdev",
           "calling_context": "task-only-non-reentrant",
           "ownership": "binds caller-owned output to the borrowed FTL handle, which must outlive it"
         },
         {
-          "name": "ra8_ftl_wear_stats",
+          "name": "fw_ftl_wear_stats",
           "calling_context": "task-only-non-reentrant",
           "ownership": "reads the borrowed FTL metadata and writes caller-owned counters"
         },
         {
-          "name": "ra8_ftl_phys_of",
+          "name": "fw_ftl_phys_of",
           "calling_context": "task-only-non-reentrant",
           "ownership": "reads the borrowed FTL map and writes the caller-owned physical index"
         },
         {
-          "name": "ra8_ftl_checkpoint_size",
+          "name": "fw_ftl_checkpoint_size",
           "calling_context": "task-only-non-reentrant",
           "ownership": "borrows the initialized FTL handle and writes the required byte count to caller-owned size_out"
         },
         {
-          "name": "ra8_ftl_checkpoint_save",
+          "name": "fw_ftl_checkpoint_save",
           "calling_context": "task-only-non-reentrant",
           "ownership": "borrows the initialized FTL handle and writes the checkpoint to caller-owned buf"
         },
         {
-          "name": "ra8_ftl_checkpoint_load",
+          "name": "fw_ftl_checkpoint_load",
           "calling_context": "task-only-non-reentrant",
           "ownership": "borrows the checkpoint buffer and mutates caller-owned FTL mapping tables only on success"
         },
         {
-          "name": "ra8_ftl_mount",
+          "name": "fw_ftl_mount",
           "calling_context": "task-only-non-reentrant",
           "ownership": "reads the caller's cfg, binds the caller-owned tables and staging buffer to the handle, and owns the reserved tail's first read"
         },
         {
-          "name": "ra8_ftl_sync",
+          "name": "fw_ftl_sync",
           "calling_context": "task-only-non-reentrant",
           "ownership": "writes the caller-owned staging buffer, then erases and programs the reserved tail on the underlying device"
         },
         {
-          "name": "ra8_ftl_unmount",
+          "name": "fw_ftl_unmount",
           "calling_context": "task-only-non-reentrant",
           "ownership": "syncs the reserved tail, then zeroes the caller-allocated handle; owns no storage of its own"
         }
       ],
       "layout_sources": [
-        "libs/ra8_ftl/src/internal/root.zig",
-        "libs/ra8_ftl/src/internal/mount.zig",
-        "libs/ra8_ftl/src/ra8_ftl_abi.zig"
+        "libs/fw_ftl/src/internal/root.zig",
+        "libs/fw_ftl/src/internal/mount.zig",
+        "libs/fw_ftl/src/fw_ftl_abi.zig"
       ]
     },
     {
@@ -2371,8 +2371,8 @@
       "c_include_dirs": [
         "libs/ra8_sdmmc_spi/inc",
         "libs/ra8_sdmmc_spi/src",
-        "libs/ra8_core/inc",
-        "libs/ra8_fs/inc"
+        "libs/fw_core/inc",
+        "libs/fw_fs/inc"
       ],
       "contract_tests": [
         {
@@ -2526,7 +2526,7 @@
         {
           "name": "ra8_sdmmc_spi_bind_fs_backend",
           "calling_context": "task-only-non-reentrant",
-          "ownership": "fills a caller-owned ra8_fs backend descriptor with static shims and retains no caller memory"
+          "ownership": "fills a caller-owned fw_fs backend descriptor with static shims and retains no caller memory"
         }
       ]
     },
@@ -2614,7 +2614,7 @@
       "run_host_tests_in_all_modes": false,
       "c_include_dirs": [
         "libs/ra8_display_pal/inc",
-        "libs/ra8_core/inc",
+        "libs/fw_core/inc",
         "libs/if/inc"
       ],
       "contract_tests": [
@@ -2789,11 +2789,11 @@
       ]
     },
     {
-      "name": "ra8_ota",
-      "build_root": "libs/ra8_ota",
+      "name": "fw_ota",
+      "build_root": "libs/fw_ota",
       "public_headers": [
         {
-          "path": "libs/ra8_ota/inc/ra8_ota.h",
+          "path": "libs/fw_ota/inc/fw_ota.h",
           "compatibility_sha256": "1df569c4b98686f6d2fe8aa017c7d6583c01499dc15ce780bf7eaff1d1e56174",
           "layout_assertions": [
             "@offsetOf(Cfg, \"manifest_url\") == 0",
@@ -2803,7 +2803,7 @@
           ]
         },
         {
-          "path": "libs/ra8_ota/src/ra8_ota_internal.h",
+          "path": "libs/fw_ota/src/fw_ota_internal.h",
           "compatibility_sha256": "fb8d65221e4779eee1fe9d95650c21fc7bcd770a21eec82b4c417c2aa99411b9",
           "layout_assertions": [
             "@sizeOf(NetIface) == ptr_bytes * 4",
@@ -2818,29 +2818,29 @@
       ],
       "adapters": [
         {
-          "path": "libs/ra8_ota/src/ra8_ota_parse_abi.zig",
+          "path": "libs/fw_ota/src/fw_ota_parse_abi.zig",
           "symbol_prefixes": [
             "priv_ota_"
           ]
         },
         {
-          "path": "libs/ra8_ota/src/ra8_ota_abi.zig",
+          "path": "libs/fw_ota/src/fw_ota_abi.zig",
           "symbol_prefixes": [
             "ra8_ota_",
             "priv_ota_"
           ]
         },
         {
-          "path": "libs/ra8_ota/src/reset_hook.zig",
+          "path": "libs/fw_ota/src/reset_hook.zig",
           "symbol_prefixes": [
             "ra8_ota_"
           ]
         }
       ],
       "layout_sources": [
-        "libs/ra8_ota/src/internal/root.zig"
+        "libs/fw_ota/src/internal/root.zig"
       ],
-      "library_name": "ra8_ota",
+      "library_name": "fw_ota",
       "symbol_prefix": "ra8_ota_",
       "target_class": "host-ra8",
       "targets": {
@@ -2852,28 +2852,28 @@
       },
       "run_host_tests_in_all_modes": false,
       "c_include_dirs": [
-        "libs/ra8_ota/inc",
-        "libs/ra8_ota/src",
-        "libs/ra8_core/inc"
+        "libs/fw_ota/inc",
+        "libs/fw_ota/src",
+        "libs/fw_core/inc"
       ],
       "contract_tests": [
         {
           "language": "zig",
-          "path": "libs/ra8_ota/tests/abi_test.zig",
-          "symbol_evidence": "libs/ra8_ota/src/ra8_ota_abi.zig",
-          "registration": "libs/ra8_ota/.zig-test-contract.json"
+          "path": "libs/fw_ota/tests/abi_test.zig",
+          "symbol_evidence": "libs/fw_ota/src/fw_ota_abi.zig",
+          "registration": "libs/fw_ota/.zig-test-contract.json"
         },
         {
           "language": "zig",
-          "path": "libs/ra8_ota/tests/orchestration_test.zig",
-          "symbol_evidence": "libs/ra8_ota/src/ra8_ota_abi.zig",
-          "registration": "libs/ra8_ota/.zig-test-contract.json"
+          "path": "libs/fw_ota/tests/orchestration_test.zig",
+          "symbol_evidence": "libs/fw_ota/src/fw_ota_abi.zig",
+          "registration": "libs/fw_ota/.zig-test-contract.json"
         },
         {
           "language": "zig",
-          "path": "libs/ra8_ota/tests/internal_test.zig",
-          "symbol_evidence": "libs/ra8_ota/src/ra8_ota_abi.zig",
-          "registration": "libs/ra8_ota/.zig-test-contract.json"
+          "path": "libs/fw_ota/tests/internal_test.zig",
+          "symbol_evidence": "libs/fw_ota/src/fw_ota_abi.zig",
+          "registration": "libs/fw_ota/.zig-test-contract.json"
         }
       ],
       "exports": [
@@ -2908,52 +2908,52 @@
           "ownership": "updates module state and synchronously borrows the configured progress callback"
         },
         {
-          "name": "ra8_ota_init",
+          "name": "fw_ota_init",
           "calling_context": "task-only-non-reentrant",
           "ownership": "borrows configuration during init and retains its copied callback state"
         },
         {
-          "name": "ra8_ota_deinit",
+          "name": "fw_ota_deinit",
           "calling_context": "task-only-non-reentrant",
           "ownership": "resets module state and retains no caller resource"
         },
         {
-          "name": "ra8_ota_get_state",
+          "name": "fw_ota_get_state",
           "calling_context": "task-safe-reentrant",
           "ownership": "returns a state snapshot and retains no caller resource"
         },
         {
-          "name": "ra8_ota_check_for_update",
+          "name": "fw_ota_check_for_update",
           "calling_context": "task-only-non-reentrant",
           "ownership": "writes a decoded manifest to caller-owned output storage"
         },
         {
-          "name": "ra8_ota_download_to_inactive_bank",
+          "name": "fw_ota_download_to_inactive_bank",
           "calling_context": "task-only-non-reentrant",
           "ownership": "borrows the manifest and streams image bytes into the inactive bank"
         },
         {
-          "name": "ra8_ota_verify_signature",
+          "name": "fw_ota_verify_signature",
           "calling_context": "task-only-non-reentrant",
           "ownership": "borrows the manifest and verifies its signed metadata and image digest"
         },
         {
-          "name": "ra8_ota_commit_and_reboot",
+          "name": "fw_ota_commit_and_reboot",
           "calling_context": "task-only-non-reentrant",
           "ownership": "commits verified slot metadata and invokes the reset hook"
         },
         {
-          "name": "ra8_ota_run_step",
+          "name": "fw_ota_run_step",
           "calling_context": "task-only-non-reentrant",
           "ownership": "advances one bounded state-machine step and retains module state"
         },
         {
-          "name": "ra8_ota_run_full_update",
+          "name": "fw_ota_run_full_update",
           "calling_context": "task-only-non-reentrant",
           "ownership": "runs the full update sequence using the initialized module state"
         },
         {
-          "name": "ra8_ota_system_reset_hook",
+          "name": "fw_ota_system_reset_hook",
           "calling_context": "task-only-non-reentrant",
           "ownership": "provides a weak default reset hook that a firmware image may override"
         }
@@ -2961,40 +2961,40 @@
       "data_exports": [
         {
           "name": "g_ra8_ota_cfg",
-          "header": "libs/ra8_ota/src/ra8_ota_internal.h",
-          "adapter": "libs/ra8_ota/src/ra8_ota_abi.zig",
+          "header": "libs/fw_ota/src/fw_ota_internal.h",
+          "adapter": "libs/fw_ota/src/fw_ota_abi.zig",
           "calling_context": "task-only-non-reentrant",
           "ownership": "owns the copied module configuration while the OTA state machine is initialized"
         },
         {
           "name": "g_ra8_ota_state",
-          "header": "libs/ra8_ota/src/ra8_ota_internal.h",
-          "adapter": "libs/ra8_ota/src/ra8_ota_abi.zig",
+          "header": "libs/fw_ota/src/fw_ota_internal.h",
+          "adapter": "libs/fw_ota/src/fw_ota_abi.zig",
           "calling_context": "task-only-non-reentrant",
           "ownership": "owns the current cooperative OTA state shared with the verification pass"
         },
         {
           "name": "g_ra8_ota_initialized",
-          "header": "libs/ra8_ota/src/ra8_ota_internal.h",
-          "adapter": "libs/ra8_ota/src/ra8_ota_abi.zig",
+          "header": "libs/fw_ota/src/fw_ota_internal.h",
+          "adapter": "libs/fw_ota/src/fw_ota_abi.zig",
           "calling_context": "task-only-non-reentrant",
           "ownership": "owns the module initialization flag shared with the verification pass"
         },
         {
           "name": "g_ra8_ota_buf",
-          "header": "libs/ra8_ota/src/ra8_ota_internal.h",
-          "adapter": "libs/ra8_ota/src/ra8_ota_abi.zig",
+          "header": "libs/fw_ota/src/fw_ota_internal.h",
+          "adapter": "libs/fw_ota/src/fw_ota_abi.zig",
           "calling_context": "task-only-non-reentrant",
           "ownership": "owns the bounded shared scratch buffer used for streamed OTA verification"
         }
       ]
     },
     {
-      "name": "ra8_gfx",
-      "build_root": "libs/ra8_gfx",
+      "name": "fw_gfx",
+      "build_root": "libs/fw_gfx",
       "public_headers": [
         {
-          "path": "libs/ra8_gfx/inc/ra8_gfx.h",
+          "path": "libs/fw_gfx/inc/fw_gfx.h",
           "compatibility_sha256": "7b395f54b45ccfa7954eeda52e5182e4ef5fa09594d371cb6d9270861aaaa70a",
           "layout_assertions": [
             "pub const rgb565: u8 = 2",
@@ -3004,7 +3004,7 @@
           ]
         },
         {
-          "path": "libs/ra8_gfx/src/ra8_gfx_internal.h",
+          "path": "libs/fw_gfx/src/fw_gfx_internal.h",
           "compatibility_sha256": "08d1dca917123d44120b214b06efc283c66985daf0c3b8b640f304731d3da6a2",
           "layout_assertions": [
             "@offsetOf(State, \"fb\") == 0",
@@ -3018,7 +3018,7 @@
           "symbol_prefix": "priv_gfx_"
         },
         {
-          "path": "libs/ra8_gfx/inc/ra8_gfx_tone.h",
+          "path": "libs/fw_gfx/inc/fw_gfx_tone.h",
           "compatibility_sha256": "12ae3784f58eee4d512cb79016ac9774c80a8076ee0309baa6e1496f0ee6ea47",
           "layout_assertions": [
             "pub const knots: u16 = 16",
@@ -3032,7 +3032,7 @@
           ]
         },
         {
-          "path": "libs/ra8_gfx/inc/ra8_gfx_dither.h",
+          "path": "libs/fw_gfx/inc/fw_gfx_dither.h",
           "compatibility_sha256": "7e060c0e4cc1fcb385ce88b292b9119ccd0bd33180bdb13055fda6741de4f006",
           "layout_assertions": [
             "pub const levels: u8 = 16",
@@ -3050,7 +3050,7 @@
           ]
         },
         {
-          "path": "libs/ra8_gfx/inc/ra8_gfx_accel.h",
+          "path": "libs/fw_gfx/inc/fw_gfx_accel.h",
           "compatibility_sha256": "01b4ea64996af884ef9c99a8be3005ebf2a9255a2dce7124ec3ada5c0b1d10ff",
           "layout_assertions": [
             "@sizeOf(Accel) == @sizeOf(usize) * 4"
@@ -3059,7 +3059,7 @@
       ],
       "adapters": [
         {
-          "path": "libs/ra8_gfx/src/ra8_gfx_abi.zig",
+          "path": "libs/fw_gfx/src/fw_gfx_abi.zig",
           "symbol_prefixes": [
             "ra8_gfx_",
             "priv_gfx_",
@@ -3068,13 +3068,13 @@
         }
       ],
       "layout_sources": [
-        "libs/ra8_gfx/src/internal/root.zig",
-        "libs/ra8_gfx/src/internal/bind.zig",
-        "libs/ra8_gfx/src/internal/tone.zig",
-        "libs/ra8_gfx/src/internal/dither.zig",
-        "libs/ra8_gfx/src/internal/dither_mask.zig"
+        "libs/fw_gfx/src/internal/root.zig",
+        "libs/fw_gfx/src/internal/bind.zig",
+        "libs/fw_gfx/src/internal/tone.zig",
+        "libs/fw_gfx/src/internal/dither.zig",
+        "libs/fw_gfx/src/internal/dither_mask.zig"
       ],
-      "library_name": "ra8_gfx",
+      "library_name": "fw_gfx",
       "symbol_prefix": "ra8_gfx_",
       "target_class": "host-ra8",
       "targets": {
@@ -3085,34 +3085,34 @@
         ]
       },
       "c_include_dirs": [
-        "libs/ra8_gfx/inc",
-        "libs/ra8_gfx/src",
-        "libs/ra8_core/inc"
+        "libs/fw_gfx/inc",
+        "libs/fw_gfx/src",
+        "libs/fw_core/inc"
       ],
       "contract_tests": [
         {
           "language": "c",
           "path": "tests/graphics/src/test_ra8_gfx_tone.c",
-          "symbol_evidence": "libs/ra8_gfx/src/ra8_gfx_abi.zig",
+          "symbol_evidence": "libs/fw_gfx/src/fw_gfx_abi.zig",
           "registration": "tests/cmake/unit_tests.cmake"
         },
         {
           "language": "c",
           "path": "tests/graphics/src/test_ra8_gfx_dither.c",
-          "symbol_evidence": "libs/ra8_gfx/src/ra8_gfx_abi.zig",
+          "symbol_evidence": "libs/fw_gfx/src/fw_gfx_abi.zig",
           "registration": "tests/cmake/unit_tests.cmake"
         },
         {
           "language": "zig",
-          "path": "libs/ra8_gfx/tests/abi_test.zig",
-          "symbol_evidence": "libs/ra8_gfx/src/ra8_gfx_abi.zig",
-          "registration": "libs/ra8_gfx/.zig-test-contract.json"
+          "path": "libs/fw_gfx/tests/abi_test.zig",
+          "symbol_evidence": "libs/fw_gfx/src/fw_gfx_abi.zig",
+          "registration": "libs/fw_gfx/.zig-test-contract.json"
         },
         {
           "language": "zig",
-          "path": "libs/ra8_gfx/tests/internal_test.zig",
-          "symbol_evidence": "libs/ra8_gfx/src/ra8_gfx_abi.zig",
-          "registration": "libs/ra8_gfx/.zig-test-contract.json"
+          "path": "libs/fw_gfx/tests/internal_test.zig",
+          "symbol_evidence": "libs/fw_gfx/src/fw_gfx_abi.zig",
+          "registration": "libs/fw_gfx/.zig-test-contract.json"
         }
       ],
       "exports": [
@@ -3137,163 +3137,163 @@
           "ownership": "writes one pixel into the bound framebuffer and retains no caller resource"
         },
         {
-          "name": "ra8_gfx_clear",
+          "name": "fw_gfx_clear",
           "calling_context": "task-only-non-reentrant",
           "ownership": "fills the clipped region of the bound framebuffer and retains no caller resource"
         },
         {
-          "name": "ra8_gfx_set_clip",
+          "name": "fw_gfx_set_clip",
           "calling_context": "task-only-non-reentrant",
           "ownership": "updates the module clip rectangle and retains no caller resource"
         },
         {
-          "name": "ra8_gfx_reset_clip",
+          "name": "fw_gfx_reset_clip",
           "calling_context": "task-only-non-reentrant",
           "ownership": "restores the full-surface clip and retains no caller resource"
         },
         {
-          "name": "ra8_gfx_pixel",
+          "name": "fw_gfx_pixel",
           "calling_context": "task-only-non-reentrant",
           "ownership": "writes one bounds-checked pixel into the bound framebuffer"
         },
         {
-          "name": "ra8_gfx_blit_gray8",
+          "name": "fw_gfx_blit_gray8",
           "calling_context": "task-only-non-reentrant",
           "ownership": "borrows the gray source for the duration of the call and writes the bound framebuffer"
         },
         {
-          "name": "ra8_gfx_blit_gray4_zoom",
+          "name": "fw_gfx_blit_gray4_zoom",
           "calling_context": "task-only-non-reentrant",
           "ownership": "borrows the packed gray4 source for the duration of the call and writes the clipped, magnified destination"
         },
         {
-          "name": "ra8_gfx_line",
+          "name": "fw_gfx_line",
           "calling_context": "task-only-non-reentrant",
           "ownership": "walks a bounded Bresenham line into the bound framebuffer"
         },
         {
-          "name": "ra8_gfx_rect",
+          "name": "fw_gfx_rect",
           "calling_context": "task-only-non-reentrant",
           "ownership": "fills or outlines a rectangle in the bound framebuffer"
         },
         {
-          "name": "ra8_gfx_circle",
+          "name": "fw_gfx_circle",
           "calling_context": "task-only-non-reentrant",
           "ownership": "walks a bounded midpoint circle into the bound framebuffer"
         },
         {
-          "name": "ra8_gfx_blit",
+          "name": "fw_gfx_blit",
           "calling_context": "task-only-non-reentrant",
           "ownership": "borrows the typed source surface for the call and writes the bound framebuffer"
         },
         {
-          "name": "ra8_gfx_text_out",
+          "name": "fw_gfx_text_out",
           "calling_context": "task-only-non-reentrant",
           "ownership": "renders a caller-owned string through a caller-owned font into the bound framebuffer"
         },
         {
-          "name": "ra8_gfx_text_size",
+          "name": "fw_gfx_text_size",
           "calling_context": "task-only-non-reentrant",
           "ownership": "measures a caller-owned string and writes the two caller-owned extent words"
         },
         {
-          "name": "ra8_gfx_text_out_face",
+          "name": "fw_gfx_text_out_face",
           "calling_context": "task-only-non-reentrant",
           "ownership": "renders a caller-owned UTF-8 string with the selected built-in face into the bound framebuffer"
         },
         {
-          "name": "ra8_gfx_text_size_face",
+          "name": "fw_gfx_text_size_face",
           "calling_context": "task-safe-reentrant",
           "ownership": "measures a caller-owned UTF-8 string with the selected built-in face and writes caller-owned extent words"
         },
         {
-          "name": "ra8_gfx_text_out_style",
+          "name": "fw_gfx_text_out_style",
           "calling_context": "task-only-non-reentrant",
           "ownership": "renders a caller-owned UTF-8 string with the selected built-in face and weight into the bound framebuffer"
         },
         {
-          "name": "ra8_gfx_text_size_style",
+          "name": "fw_gfx_text_size_style",
           "calling_context": "task-safe-reentrant",
           "ownership": "measures a caller-owned UTF-8 string with the selected built-in face and weight and writes caller-owned extent words"
         },
         {
-          "name": "ra8_gfx_tone_lut_validate",
+          "name": "fw_gfx_tone_lut_validate",
           "calling_context": "task-safe-reentrant",
           "ownership": "reads the caller's curve and retains no reference to it"
         },
         {
-          "name": "ra8_gfx_tone_prepare",
+          "name": "fw_gfx_tone_prepare",
           "calling_context": "task-safe-reentrant",
           "ownership": "writes the caller's map from the caller's curve and retains neither"
         },
         {
-          "name": "ra8_gfx_tone_quantise",
+          "name": "fw_gfx_tone_quantise",
           "calling_context": "task-safe-reentrant",
           "ownership": "reads one entry of the caller's prepared map and retains no reference to it"
         },
         {
-          "name": "ra8_gfx_dither_gray4_level",
+          "name": "fw_gfx_dither_gray4_level",
           "calling_context": "task-safe-reentrant",
           "ownership": "copies no data; returns the 4-bit level for one gray8 sample at a panel coordinate"
         },
         {
-          "name": "ra8_gfx_dither_gray4_level_tone",
+          "name": "fw_gfx_dither_gray4_level_tone",
           "calling_context": "task-safe-reentrant",
           "ownership": "borrows the caller's prepared tone map for the call; copies no data"
         },
         {
-          "name": "ra8_gfx_dither_gray8_to_gray4",
+          "name": "fw_gfx_dither_gray8_to_gray4",
           "calling_context": "task-safe-reentrant",
           "ownership": "reads the caller's gray8 tile and writes the caller's packed buffer; retains neither"
         },
         {
-          "name": "ra8_gfx_dither_gray8_to_gray4_tone",
+          "name": "fw_gfx_dither_gray8_to_gray4_tone",
           "calling_context": "task-safe-reentrant",
           "ownership": "as the flat form, plus a borrowed tone map for the call; retains nothing"
         },
         {
-          "name": "ra8_gfx_blit_gray8_dither",
+          "name": "fw_gfx_blit_gray8_dither",
           "calling_context": "task-safe-reentrant",
           "ownership": "reads the caller's gray8 tile and plots through the bound surface; retains nothing"
         },
         {
-          "name": "ra8_gfx_blit_gray8_dither_tone",
+          "name": "fw_gfx_blit_gray8_dither_tone",
           "calling_context": "task-safe-reentrant",
           "ownership": "as the flat form, plus a borrowed tone map for the call; retains nothing"
         },
         {
-          "name": "ra8_gfx_init",
+          "name": "fw_gfx_init",
           "calling_context": "task-only-non-reentrant",
           "ownership": "installs the caller's framebuffer pointer in the module binding and retains it until teardown; the buffer stays the caller's to free"
         },
         {
-          "name": "ra8_gfx_init_surface",
+          "name": "fw_gfx_init_surface",
           "calling_context": "task-only-non-reentrant",
           "ownership": "copies the caller's surface descriptor into the module binding, pitch included; the pixel buffer stays the caller's"
         },
         {
-          "name": "ra8_gfx_deinit",
+          "name": "fw_gfx_deinit",
           "calling_context": "task-only-non-reentrant",
           "ownership": "drops the binding and releases nothing; the framebuffer was never owned here"
         },
         {
-          "name": "ra8_gfx_set_accel",
+          "name": "fw_gfx_set_accel",
           "calling_context": "task-only-non-reentrant",
-          "ownership": "copies the caller's optional hardware-acceleration callback table into module state; caller retains ctx ownership until detached or ra8_gfx_deinit"
+          "ownership": "copies the caller's optional hardware-acceleration callback table into module state; caller retains ctx ownership until detached or fw_gfx_deinit"
         }
       ],
       "data_exports": [
         {
           "name": "g_gfx_text_state",
-          "header": "libs/ra8_gfx/src/ra8_gfx_internal.h",
-          "adapter": "libs/ra8_gfx/src/ra8_gfx_abi.zig",
+          "header": "libs/fw_gfx/src/fw_gfx_internal.h",
+          "adapter": "libs/fw_gfx/src/fw_gfx_abi.zig",
           "calling_context": "task-only-non-reentrant",
-          "ownership": "owns the single module-wide framebuffer binding every ra8_gfx translation unit reads"
+          "ownership": "owns the single module-wide framebuffer binding every fw_gfx translation unit reads"
         },
         {
           "name": "k_ra8_gfx_tone_lut_nominal",
-          "header": "libs/ra8_gfx/inc/ra8_gfx_tone.h",
-          "adapter": "libs/ra8_gfx/src/ra8_gfx_abi.zig",
+          "header": "libs/fw_gfx/inc/fw_gfx_tone.h",
+          "adapter": "libs/fw_gfx/src/fw_gfx_abi.zig",
           "calling_context": "task-safe-reentrant",
           "ownership": "read-only committed curve in the archive's rodata; callers copy from it and never write it"
         }
@@ -3301,9 +3301,9 @@
       "c_retained_exports": []
     },
     {
-      "name": "ra8_update",
-      "build_root": "libs/ra8_update",
-      "public_header": "libs/ra8_update/inc/ra8_update.h",
+      "name": "fw_update",
+      "build_root": "libs/fw_update",
+      "public_header": "libs/fw_update/inc/fw_update.h",
       "compatibility_sha256": "507e19eca99ae479c267d594d9ba29f35d9fb94898e51b02277b510610b1f2a9",
       "layout_assertions": [
         "@sizeOf(PipelineDecl) == 8",
@@ -3317,7 +3317,7 @@
       ],
       "public_headers": [
         {
-          "path": "libs/ra8_update/inc/ra8_bundle.h",
+          "path": "libs/fw_update/inc/fw_bundle.h",
           "compatibility_sha256": "6a4fedaebbfe994f5e6345eb87a14d8783f675381e8add0e2b886f262b67d24d",
           "symbol_prefix": "ra8_bundle_",
           "layout_assertions": [
@@ -3326,7 +3326,7 @@
           ]
         },
         {
-          "path": "libs/ra8_update/inc/ra8_reconcile.h",
+          "path": "libs/fw_update/inc/fw_reconcile.h",
           "compatibility_sha256": "c69ac82c280333b9ee6a9ce4fb54c2cbe55f42f33234ba84110e1f21678bc7f6",
           "symbol_prefix": "ra8_reconcile_",
           "layout_assertions": [
@@ -3345,40 +3345,40 @@
       ],
       "additional_headers": [
         {
-          "path": "libs/ra8_update/inc/ra8_bundle.h",
+          "path": "libs/fw_update/inc/fw_bundle.h",
           "role": "internal",
           "symbol_prefix": "ra8_update_",
-          "reason": "ra8_bundle.h declares ra8_update_verify_bundle alongside ra8_bundle_* APIs so callers verify signed N-image bundles from one header"
+          "reason": "fw_bundle.h declares fw_update_verify_bundle alongside ra8_bundle_* APIs so callers verify signed N-image bundles from one header"
         }
       ],
       "adapters": [
         {
-          "path": "libs/ra8_update/src/update_abi.zig",
+          "path": "libs/fw_update/src/update_abi.zig",
           "symbol_prefixes": [
             "ra8_update_"
           ]
         },
         {
-          "path": "libs/ra8_update/src/bundle_abi.zig",
+          "path": "libs/fw_update/src/bundle_abi.zig",
           "symbol_prefixes": [
             "ra8_bundle_",
             "ra8_update_"
           ]
         },
         {
-          "path": "libs/ra8_update/src/reconcile_abi.zig",
+          "path": "libs/fw_update/src/reconcile_abi.zig",
           "symbol_prefixes": [
             "ra8_reconcile_"
           ]
         }
       ],
       "layout_sources": [
-        "libs/ra8_update/src/internal/pipeline.zig",
-        "libs/ra8_update/src/internal/session.zig",
-        "libs/ra8_update/src/internal/bundle.zig",
-        "libs/ra8_update/src/internal/reconcile.zig"
+        "libs/fw_update/src/internal/pipeline.zig",
+        "libs/fw_update/src/internal/session.zig",
+        "libs/fw_update/src/internal/bundle.zig",
+        "libs/fw_update/src/internal/reconcile.zig"
       ],
-      "library_name": "ra8_update",
+      "library_name": "fw_update",
       "symbol_prefix": "ra8_update_",
       "target_class": "host-ra8",
       "targets": {
@@ -3390,129 +3390,129 @@
       },
       "run_host_tests_in_all_modes": false,
       "c_include_dirs": [
-        "libs/ra8_update/inc",
-        "libs/ra8_core/inc"
+        "libs/fw_update/inc",
+        "libs/fw_core/inc"
       ],
       "contract_tests": [
         {
           "language": "c",
-          "path": "libs/ra8_update/tests/src/test_update_abi.c",
-          "symbol_evidence": "libs/ra8_update/src/update_abi.zig",
+          "path": "libs/fw_update/tests/src/test_update_abi.c",
+          "symbol_evidence": "libs/fw_update/src/update_abi.zig",
           "registration": "build.zig"
         },
         {
           "language": "zig",
-          "path": "libs/ra8_update/tests/pipeline_test.zig",
-          "symbol_evidence": "libs/ra8_update/src/update_abi.zig",
-          "registration": "libs/ra8_update/.zig-test-contract.json"
+          "path": "libs/fw_update/tests/pipeline_test.zig",
+          "symbol_evidence": "libs/fw_update/src/update_abi.zig",
+          "registration": "libs/fw_update/.zig-test-contract.json"
         },
         {
           "language": "zig",
-          "path": "libs/ra8_update/tests/bundle_test.zig",
-          "symbol_evidence": "libs/ra8_update/src/update_abi.zig",
-          "registration": "libs/ra8_update/.zig-test-contract.json"
+          "path": "libs/fw_update/tests/bundle_test.zig",
+          "symbol_evidence": "libs/fw_update/src/update_abi.zig",
+          "registration": "libs/fw_update/.zig-test-contract.json"
         },
         {
           "language": "zig",
-          "path": "libs/ra8_update/tests/reconcile_test.zig",
-          "symbol_evidence": "libs/ra8_update/src/reconcile_abi.zig",
-          "registration": "libs/ra8_update/.zig-test-contract.json"
+          "path": "libs/fw_update/tests/reconcile_test.zig",
+          "symbol_evidence": "libs/fw_update/src/reconcile_abi.zig",
+          "registration": "libs/fw_update/.zig-test-contract.json"
         }
       ],
       "exports": [
         {
-          "name": "ra8_update_decl_canonical",
+          "name": "fw_update_decl_canonical",
           "calling_context": "task-safe-reentrant",
           "ownership": "writes the canonical policy descriptor into caller-owned storage without retaining pointers"
         },
         {
-          "name": "ra8_update_stage_is_terminal",
+          "name": "fw_update_stage_is_terminal",
           "calling_context": "task-safe-reentrant",
           "ownership": "pure value classification on a numeric stage code; touches no pointers",
           "allow_c_bool": true
         },
         {
-          "name": "ra8_update_init",
+          "name": "fw_update_init",
           "calling_context": "task-only-non-reentrant",
           "ownership": "initializes caller-owned session storage from borrowed configuration and injected hook seams"
         },
         {
-          "name": "ra8_update_stage_begin",
+          "name": "fw_update_stage_begin",
           "calling_context": "task-only-non-reentrant",
           "ownership": "begins staging in caller-owned session storage and calls borrowed storage prepare hook"
         },
         {
-          "name": "ra8_update_stage_write",
+          "name": "fw_update_stage_write",
           "calling_context": "task-only-non-reentrant",
           "ownership": "borrows input chunk bytes for the write call and retains no caller buffer pointers"
         },
         {
-          "name": "ra8_update_stage_finish",
+          "name": "fw_update_stage_finish",
           "calling_context": "task-only-non-reentrant",
           "ownership": "transitions caller-owned session state from staging to staged without allocation"
         },
         {
-          "name": "ra8_update_verify",
+          "name": "fw_update_verify",
           "calling_context": "task-only-non-reentrant",
           "ownership": "borrows request and scratch buffer for streaming verification without retaining pointers"
         },
         {
-          "name": "ra8_update_commit",
+          "name": "fw_update_commit",
           "calling_context": "task-only-non-reentrant",
           "ownership": "activates verified payload through the borrowed commit seam on caller-owned session state"
         },
         {
-          "name": "ra8_update_confirm",
+          "name": "fw_update_confirm",
           "calling_context": "task-only-non-reentrant",
           "ownership": "confirms active trial update and commits anti-rollback floor on caller-owned session state"
         },
         {
-          "name": "ra8_update_rollback",
+          "name": "fw_update_rollback",
           "calling_context": "task-only-non-reentrant",
           "ownership": "aborts or rolls back caller-owned session state via the borrowed rollback hook"
         },
         {
-          "name": "ra8_bundle_parse_header",
+          "name": "fw_bundle_parse_header",
           "calling_context": "task-safe-reentrant",
           "ownership": "borrows serialized header bytes and writes decoded header into caller-owned storage"
         },
         {
-          "name": "ra8_bundle_parse_and_validate",
+          "name": "fw_bundle_parse_and_validate",
           "calling_context": "task-safe-reentrant",
           "ownership": "borrows container span and writes validated header and descriptor array into caller storage"
         },
         {
-          "name": "ra8_bundle_find_target",
+          "name": "fw_bundle_find_target",
           "calling_context": "task-safe-reentrant",
           "ownership": "borrows validated descriptor table and copies matching target descriptor into caller storage"
         },
         {
-          "name": "ra8_bundle_verify_mem",
+          "name": "fw_bundle_verify_mem",
           "calling_context": "task-only-non-reentrant",
           "ownership": "borrows container, crypto seam, and scratch buffer for in-memory bundle verification"
         },
         {
-          "name": "ra8_update_verify_bundle",
+          "name": "fw_update_verify_bundle",
           "calling_context": "task-only-non-reentrant",
           "ownership": "borrows scratch buffer and outputs verified bundle metadata from staged session storage"
         },
         {
-          "name": "ra8_reconcile_nv_init",
+          "name": "fw_reconcile_nv_init",
           "calling_context": "task-safe-reentrant",
           "ownership": "borrows descriptor table and initializes CRC-32-protected NV state inside caller storage"
         },
         {
-          "name": "ra8_reconcile_nv_validate",
+          "name": "fw_reconcile_nv_validate",
           "calling_context": "task-safe-reentrant",
           "ownership": "borrows persisted NV state struct and checks CRC-32 and invariants without mutation"
         },
         {
-          "name": "ra8_reconcile_compute_backoff_ms",
+          "name": "fw_reconcile_compute_backoff_ms",
           "calling_context": "task-safe-reentrant",
           "ownership": "borrows retry policy and writes bounded millisecond delay to caller out-pointer"
         },
         {
-          "name": "ra8_reconcile_boot",
+          "name": "fw_reconcile_boot",
           "calling_context": "task-only-non-reentrant",
           "ownership": "borrows bundle metadata, policy, and hook seams to reconcile companion versions and write caller report"
         }
@@ -3521,9 +3521,9 @@
       "c_retained_exports": []
     },
     {
-      "name": "ra8_translate",
-      "build_root": "libs/ra8_translate",
-      "public_header": "libs/ra8_translate/inc/ra8_translate.h",
+      "name": "fw_translate",
+      "build_root": "libs/fw_translate",
+      "public_header": "libs/fw_translate/inc/fw_translate.h",
       "compatibility_sha256": "613401e1aeee3d2d772792f249378252a4dc44c828a7cf1adaf4bceeca0b5e00",
       "layout_assertions": [
         "@sizeOf(SidecarKey) == 52",
@@ -3557,12 +3557,12 @@
         "@sizeOf(OverlayFit) == 12",
         "@alignOf(OverlayFit) == 2"
       ],
-      "adapter": "libs/ra8_translate/src/ra8_translate_abi.zig",
+      "adapter": "libs/fw_translate/src/fw_translate_abi.zig",
       "public_headers": [
         {
-          "path": "libs/ra8_translate/inc/ra8_translate_ctc.h",
+          "path": "libs/fw_translate/inc/fw_translate_ctc.h",
           "compatibility_sha256": "1b2c5a2d89be5d365a6a7ea7d1f212952b460c8219c0ab96805a7272280d66d4",
-          "symbol_prefix": "ra8_translate_ctc_",
+          "symbol_prefix": "fw_translate_ctc_",
           "layout_assertions": [
             "@sizeOf(CharsetHeader) == 32",
             "@alignOf(CharsetHeader) == 4",
@@ -3573,9 +3573,9 @@
           ]
         },
         {
-          "path": "libs/ra8_translate/inc/ra8_translate_detector.h",
+          "path": "libs/fw_translate/inc/fw_translate_detector.h",
           "compatibility_sha256": "09de79f90913a447fc566dbcab32378a98bfad15e90dfb1d532655e32eb80c99",
-          "symbol_prefix": "ra8_translate_det_",
+          "symbol_prefix": "fw_translate_det_",
           "layout_assertions": [
             "@sizeOf(DetLine) == 16",
             "@alignOf(DetLine) == 2",
@@ -3588,9 +3588,9 @@
           ]
         },
         {
-          "path": "libs/ra8_translate/inc/ra8_translate_job.h",
+          "path": "libs/fw_translate/inc/fw_translate_job.h",
           "compatibility_sha256": "c4945c1a0a1cf19c3883161eac772090fe6788ec0f7adbe1684ee6727342d911",
-          "symbol_prefix": "ra8_translate_job_",
+          "symbol_prefix": "fw_translate_job_",
           "layout_assertions": [
             "@sizeOf(JobChapter) == 68",
             "@alignOf(JobChapter) == 4",
@@ -3608,9 +3608,9 @@
           ]
         },
         {
-          "path": "libs/ra8_translate/inc/ra8_translate_marian.h",
+          "path": "libs/fw_translate/inc/fw_translate_marian.h",
           "compatibility_sha256": "9ed949ca97b892ba09545a973ff1e9301a5d399b92bbddebdbc3282db693d160",
-          "symbol_prefix": "ra8_translate_marian_",
+          "symbol_prefix": "fw_translate_marian_",
           "layout_assertions": [
             "@sizeOf(MarianHeader) == 64",
             "@alignOf(MarianHeader) == 4",
@@ -3627,43 +3627,43 @@
       ],
       "adapters": [
         {
-          "path": "libs/ra8_translate/src/ctc_decode_abi.zig",
+          "path": "libs/fw_translate/src/ctc_decode_abi.zig",
           "symbol_prefixes": [
-            "ra8_translate_ctc_"
+            "fw_translate_ctc_"
           ]
         },
         {
-          "path": "libs/ra8_translate/src/detector_post_abi.zig",
+          "path": "libs/fw_translate/src/detector_post_abi.zig",
           "symbol_prefixes": [
-            "ra8_translate_det_"
+            "fw_translate_det_"
           ]
         },
         {
-          "path": "libs/ra8_translate/src/chapter_job_abi.zig",
+          "path": "libs/fw_translate/src/chapter_job_abi.zig",
           "symbol_prefixes": [
-            "ra8_translate_job_"
+            "fw_translate_job_"
           ]
         },
         {
-          "path": "libs/ra8_translate/src/marian_abi.zig",
+          "path": "libs/fw_translate/src/marian_abi.zig",
           "symbol_prefixes": [
-            "ra8_translate_marian_"
+            "fw_translate_marian_"
           ]
         }
       ],
       "layout_sources": [
-        "libs/ra8_translate/src/internal/sidecar.zig",
-        "libs/ra8_translate/src/internal/lang.zig",
-        "libs/ra8_translate/src/internal/ocr_preprocess.zig",
-        "libs/ra8_translate/src/internal/overlay.zig",
-        "libs/ra8_translate/src/internal/ctc_decode.zig",
-        "libs/ra8_translate/src/internal/detector_post.zig",
-        "libs/ra8_translate/src/internal/chapter_checkpoint.zig",
-        "libs/ra8_translate/src/internal/chapter_job.zig",
-        "libs/ra8_translate/src/internal/marian_container.zig",
-        "libs/ra8_translate/src/internal/marian_batch_plan.zig"
+        "libs/fw_translate/src/internal/sidecar.zig",
+        "libs/fw_translate/src/internal/lang.zig",
+        "libs/fw_translate/src/internal/ocr_preprocess.zig",
+        "libs/fw_translate/src/internal/overlay.zig",
+        "libs/fw_translate/src/internal/ctc_decode.zig",
+        "libs/fw_translate/src/internal/detector_post.zig",
+        "libs/fw_translate/src/internal/chapter_checkpoint.zig",
+        "libs/fw_translate/src/internal/chapter_job.zig",
+        "libs/fw_translate/src/internal/marian_container.zig",
+        "libs/fw_translate/src/internal/marian_batch_plan.zig"
       ],
-      "library_name": "ra8_translate",
+      "library_name": "fw_translate",
       "symbol_prefix": "ra8_translate_",
       "target_class": "host-ra8",
       "targets": {
@@ -3675,310 +3675,310 @@
       },
       "run_host_tests_in_all_modes": false,
       "c_include_dirs": [
-        "libs/ra8_translate/inc",
-        "libs/ra8_core/inc",
-        "libs/ra8_widget/inc",
-        "libs/ra8_box/inc",
-        "libs/ra8_ui/inc"
+        "libs/fw_translate/inc",
+        "libs/fw_core/inc",
+        "libs/fw_widget/inc",
+        "libs/fw_box/inc",
+        "libs/fw_ui/inc"
       ],
       "contract_tests": [
         {
           "language": "zig",
-          "path": "libs/ra8_translate/tests/abi_test.zig",
-          "symbol_evidence": "libs/ra8_translate/src/ra8_translate_abi.zig",
-          "registration": "libs/ra8_translate/.zig-test-contract.json"
+          "path": "libs/fw_translate/tests/abi_test.zig",
+          "symbol_evidence": "libs/fw_translate/src/fw_translate_abi.zig",
+          "registration": "libs/fw_translate/.zig-test-contract.json"
         },
         {
           "language": "zig",
-          "path": "libs/ra8_translate/tests/ctc_decode_test.zig",
-          "symbol_evidence": "libs/ra8_translate/src/ctc_decode_abi.zig",
-          "registration": "libs/ra8_translate/.zig-test-contract.json"
+          "path": "libs/fw_translate/tests/ctc_decode_test.zig",
+          "symbol_evidence": "libs/fw_translate/src/ctc_decode_abi.zig",
+          "registration": "libs/fw_translate/.zig-test-contract.json"
         },
         {
           "language": "zig",
-          "path": "libs/ra8_translate/tests/detector_post_test.zig",
-          "symbol_evidence": "libs/ra8_translate/src/detector_post_abi.zig",
-          "registration": "libs/ra8_translate/.zig-test-contract.json"
+          "path": "libs/fw_translate/tests/detector_post_test.zig",
+          "symbol_evidence": "libs/fw_translate/src/detector_post_abi.zig",
+          "registration": "libs/fw_translate/.zig-test-contract.json"
         },
         {
           "language": "zig",
-          "path": "libs/ra8_translate/tests/chapter_job_test.zig",
-          "symbol_evidence": "libs/ra8_translate/src/chapter_job_abi.zig",
-          "registration": "libs/ra8_translate/.zig-test-contract.json"
+          "path": "libs/fw_translate/tests/chapter_job_test.zig",
+          "symbol_evidence": "libs/fw_translate/src/chapter_job_abi.zig",
+          "registration": "libs/fw_translate/.zig-test-contract.json"
         },
         {
           "language": "zig",
-          "path": "libs/ra8_translate/tests/marian_test.zig",
-          "symbol_evidence": "libs/ra8_translate/src/marian_abi.zig",
-          "registration": "libs/ra8_translate/.zig-test-contract.json"
+          "path": "libs/fw_translate/tests/marian_test.zig",
+          "symbol_evidence": "libs/fw_translate/src/marian_abi.zig",
+          "registration": "libs/fw_translate/.zig-test-contract.json"
         },
         {
           "language": "zig",
-          "path": "libs/ra8_translate/tests/marian_batch_test.zig",
-          "symbol_evidence": "libs/ra8_translate/src/marian_abi.zig",
-          "registration": "libs/ra8_translate/.zig-test-contract.json"
+          "path": "libs/fw_translate/tests/marian_batch_test.zig",
+          "symbol_evidence": "libs/fw_translate/src/marian_abi.zig",
+          "registration": "libs/fw_translate/.zig-test-contract.json"
         },
         {
           "language": "zig",
-          "path": "libs/ra8_translate/tests/marian_abi_test.zig",
-          "symbol_evidence": "libs/ra8_translate/src/marian_abi.zig",
-          "registration": "libs/ra8_translate/.zig-test-contract.json"
+          "path": "libs/fw_translate/tests/marian_abi_test.zig",
+          "symbol_evidence": "libs/fw_translate/src/marian_abi.zig",
+          "registration": "libs/fw_translate/.zig-test-contract.json"
         }
       ],
       "exports": [
         {
-          "name": "ra8_translate_sidecar_open",
+          "name": "fw_translate_sidecar_open",
           "calling_context": "task-safe-reentrant",
           "ownership": "borrows immutable sidecar bytes for validation and writes caller header on success"
         },
         {
-          "name": "ra8_translate_sidecar_key_matches",
+          "name": "fw_translate_sidecar_key_matches",
           "calling_context": "task-safe-reentrant",
           "ownership": "borrows header and expected key and writes boolean match flag into caller storage",
           "allow_c_bool": true
         },
         {
-          "name": "ra8_translate_sidecar_page_at",
+          "name": "fw_translate_sidecar_page_at",
           "calling_context": "task-safe-reentrant",
           "ownership": "borrows sidecar bytes and writes decoded page descriptor into caller storage"
         },
         {
-          "name": "ra8_translate_sidecar_bubble_at",
+          "name": "fw_translate_sidecar_bubble_at",
           "calling_context": "task-safe-reentrant",
           "ownership": "borrows sidecar bytes and writes decoded bubble descriptor into caller storage"
         },
         {
-          "name": "ra8_translate_sidecar_source_text",
+          "name": "fw_translate_sidecar_source_text",
           "calling_context": "task-safe-reentrant",
           "ownership": "borrows sidecar bytes and outputs pointer and byte length into caller text pool slice"
         },
         {
-          "name": "ra8_translate_sidecar_english_text",
+          "name": "fw_translate_sidecar_english_text",
           "calling_context": "task-safe-reentrant",
           "ownership": "borrows sidecar bytes and outputs pointer and byte length into caller text pool slice"
         },
         {
-          "name": "ra8_translate_sidecar_line_breaks",
+          "name": "fw_translate_sidecar_line_breaks",
           "calling_context": "task-safe-reentrant",
           "ownership": "borrows sidecar bytes and copies cumulative u16 line breaks into caller array"
         },
         {
-          "name": "ra8_translate_sidecar_required_bytes",
+          "name": "fw_translate_sidecar_required_bytes",
           "calling_context": "task-safe-reentrant",
           "ownership": "computes total byte extent from scalar counts without retaining caller pointers"
         },
         {
-          "name": "ra8_translate_sidecar_write",
+          "name": "fw_translate_sidecar_write",
           "calling_context": "task-safe-reentrant",
           "ownership": "borrows flat key/page/bubble/break/text inputs and serializes CRC-stamped bytes into caller buffer"
         },
         {
-          "name": "ra8_translate_lang_from_hint",
+          "name": "fw_translate_lang_from_hint",
           "calling_context": "task-safe-reentrant",
           "ownership": "borrows metadata hint bytes for parsing and writes resolved language enum to caller storage"
         },
         {
-          "name": "ra8_translate_lang_select",
+          "name": "fw_translate_lang_select",
           "calling_context": "task-safe-reentrant",
           "ownership": "borrows UTF-8 OCR text sample and writes selection, model profile, and counts to caller storage"
         },
         {
-          "name": "ra8_translate_glossary_init",
+          "name": "fw_translate_glossary_init",
           "calling_context": "task-safe-reentrant",
           "ownership": "writes an empty CRC-stamped TGL1 glossary container into caller buffer"
         },
         {
-          "name": "ra8_translate_glossary_upsert",
+          "name": "fw_translate_glossary_upsert",
           "calling_context": "task-safe-reentrant",
           "ownership": "borrows serialized glossary and UTF-8 term pair and emits updated TGL1 into caller buffer"
         },
         {
-          "name": "ra8_translate_glossary_lookup",
+          "name": "fw_translate_glossary_lookup",
           "calling_context": "task-safe-reentrant",
           "ownership": "borrows serialized glossary and outputs borrowed English pointer and byte length"
         },
         {
-          "name": "ra8_translate_glossary_mask",
+          "name": "fw_translate_glossary_mask",
           "calling_context": "task-safe-reentrant",
           "ownership": "borrows glossary and UTF-8 source and emits masked UTF-8 and serialized plan into caller buffers"
         },
         {
-          "name": "ra8_translate_glossary_restore",
+          "name": "fw_translate_glossary_restore",
           "calling_context": "task-safe-reentrant",
           "ownership": "borrows glossary, serialized plan, and English UTF-8 and writes restored UTF-8 to caller buffer"
         },
         {
-          "name": "ra8_translate_ocr_has_helium",
+          "name": "fw_translate_ocr_has_helium",
           "calling_context": "task-safe-reentrant",
           "ownership": "writes compile-time Helium MVE capability boolean to caller out-pointer"
         },
         {
-          "name": "ra8_translate_ocr_required_bytes",
+          "name": "fw_translate_ocr_required_bytes",
           "calling_context": "task-safe-reentrant",
           "ownership": "computes packed OCR tensor byte requirement into caller out-pointer without mutation"
         },
         {
-          "name": "ra8_translate_ocr_resize_u8",
+          "name": "fw_translate_ocr_resize_u8",
           "calling_context": "task-safe-reentrant",
           "ownership": "borrows immutable image buffer and parameters and writes cropped rotated resized 8-bit pixels to caller buffer"
         },
         {
-          "name": "ra8_translate_ocr_normalize_i8",
+          "name": "fw_translate_ocr_normalize_i8",
           "calling_context": "task-safe-reentrant",
           "ownership": "borrows immutable 8-bit pixels and quant params and writes int8 activations to caller buffer"
         },
         {
-          "name": "ra8_translate_ocr_preprocess_i8",
+          "name": "fw_translate_ocr_preprocess_i8",
           "calling_context": "task-safe-reentrant",
           "ownership": "borrows immutable source image and params and streams cropped resized quantized int8 activations to caller buffer"
         },
         {
-          "name": "ra8_translate_tok_open",
+          "name": "fw_translate_tok_open",
           "calling_context": "task-safe-reentrant",
           "ownership": "borrows immutable TVOC bytes for validation and writes caller vocabulary header on success"
         },
         {
-          "name": "ra8_translate_tok_piece_info",
+          "name": "fw_translate_tok_piece_info",
           "calling_context": "task-safe-reentrant",
           "ownership": "borrows validated TVOC bytes and outputs borrowed piece slice base, length, kind, and score"
         },
         {
-          "name": "ra8_translate_tok_work_bytes",
+          "name": "fw_translate_tok_work_bytes",
           "calling_context": "task-safe-reentrant",
           "ownership": "computes scratch workspace byte count from scalar length and model family without retaining pointers"
         },
         {
-          "name": "ra8_translate_tok_encode",
+          "name": "fw_translate_tok_encode",
           "calling_context": "task-safe-reentrant",
           "ownership": "borrows TVOC and UTF-8 text, uses caller scratch buffer, and writes token IDs into caller array"
         },
         {
-          "name": "ra8_translate_tok_decode",
+          "name": "fw_translate_tok_decode",
           "calling_context": "task-safe-reentrant",
           "ownership": "borrows TVOC and token ID array and writes decoded UTF-8 bytes into caller buffer"
         },
         {
-          "name": "ra8_translate_overlay_safe_rect",
+          "name": "fw_translate_overlay_safe_rect",
           "calling_context": "task-safe-reentrant",
           "ownership": "borrows bubble spec and overlay style and writes inscribed safe rect to caller storage"
         },
         {
-          "name": "ra8_translate_overlay_fit_text",
+          "name": "fw_translate_overlay_fit_text",
           "calling_context": "task-safe-reentrant",
           "ownership": "queries borrowed Paint measurement callbacks over UTF-8 text and writes breaks and fit metadata to caller buffers"
         },
         {
-          "name": "ra8_translate_overlay_render_bubble",
+          "name": "fw_translate_overlay_render_bubble",
           "calling_context": "task-safe-reentrant",
           "ownership": "borrows Paint callbacks, bubble spec, UTF-8 text, and breaks, paints bubble mask and text, and writes damage rect"
         },
         {
-          "name": "ra8_translate_overlay_render_page",
+          "name": "fw_translate_overlay_render_page",
           "calling_context": "task-safe-reentrant",
           "ownership": "borrows Paint callbacks and immutable TRN1 bytes, paints page bubbles in reading order, and emits minimal damage rects"
         },
         {
-          "name": "ra8_translate_ctc_charset_open",
+          "name": "fw_translate_ctc_charset_open",
           "calling_context": "task-safe-reentrant",
           "ownership": "borrows serialized TCHR character table bytes for CRC and schema validation and writes caller header on success"
         },
         {
-          "name": "ra8_translate_ctc_charset_glyph",
+          "name": "fw_translate_ctc_charset_glyph",
           "calling_context": "task-safe-reentrant",
           "ownership": "borrows validated TCHR container and writes borrowed UTF-8 glyph slice pointer and length"
         },
         {
-          "name": "ra8_translate_ctc_decode_i8",
+          "name": "fw_translate_ctc_decode_i8",
           "calling_context": "task-safe-reentrant",
           "ownership": "borrows TCHR table and quantized int8 activations and transactionally writes decoded UTF-8 and confidence metrics"
         },
         {
-          "name": "ra8_translate_ctc_decode_f32",
+          "name": "fw_translate_ctc_decode_f32",
           "calling_context": "task-safe-reentrant",
           "ownership": "borrows TCHR table and float logits or probabilities and transactionally writes decoded UTF-8 and confidence metrics"
         },
         {
-          "name": "ra8_translate_det_work_bytes",
+          "name": "fw_translate_det_work_bytes",
           "calling_context": "task-safe-reentrant",
           "ownership": "computes aligned scratch workspace byte requirement for detector post-processing without retaining pointers"
         },
         {
-          "name": "ra8_translate_det_post_i8",
+          "name": "fw_translate_det_post_i8",
           "calling_context": "task-safe-reentrant",
           "ownership": "borrows int8 activation maps and cfg, uses caller scratch buffer, and transactionally emits ordered lines and bubbles"
         },
         {
-          "name": "ra8_translate_det_post_f32",
+          "name": "fw_translate_det_post_f32",
           "calling_context": "task-safe-reentrant",
           "ownership": "borrows float activation maps and cfg, uses caller scratch buffer, and transactionally emits ordered lines and bubbles"
         },
         {
-          "name": "ra8_translate_job_work_bytes",
+          "name": "fw_translate_job_work_bytes",
           "calling_context": "task-safe-reentrant",
           "ownership": "writes required workspace byte capacity including alignment margin to caller out-pointer without retaining pointers"
         },
         {
-          "name": "ra8_translate_job_init",
+          "name": "fw_translate_job_init",
           "calling_context": "task-safe-reentrant",
           "ownership": "borrows scheduling policy and initializes caller-owned workspace buffer cleanly with zero heap allocation"
         },
         {
-          "name": "ra8_translate_job_enqueue",
+          "name": "fw_translate_job_enqueue",
           "calling_context": "task-only-non-reentrant",
           "ownership": "borrows chapter descriptor and queues or coalesces unread-first entry inside caller workspace"
         },
         {
-          "name": "ra8_translate_job_cancel",
+          "name": "fw_translate_job_cancel",
           "calling_context": "task-only-non-reentrant",
           "ownership": "removes matching queued or active chapter from caller workspace and invokes optional checkpoint clear hook"
         },
         {
-          "name": "ra8_translate_job_restore_checkpoint",
+          "name": "fw_translate_job_restore_checkpoint",
           "calling_context": "task-only-non-reentrant",
           "ownership": "borrows immutable TRJC bytes, validates CRC-32 and invariants, and restores active chapter in caller workspace"
         },
         {
-          "name": "ra8_translate_job_step",
+          "name": "fw_translate_job_step",
           "calling_context": "task-only-non-reentrant",
           "ownership": "borrows env snapshot and hook callbacks, advances at most one scheduling or per-page pipeline step, and writes caller status"
         },
         {
-          "name": "ra8_translate_job_status",
+          "name": "fw_translate_job_status",
           "calling_context": "task-safe-reentrant",
           "ownership": "reads immutable caller workspace and copies scheduler progress snapshot into caller status struct"
         },
         {
-          "name": "ra8_translate_job_query_chapter",
+          "name": "fw_translate_job_query_chapter",
           "calling_context": "task-safe-reentrant",
           "ownership": "reads immutable caller workspace and writes chapter queued/translating/paused state to caller out-pointer"
         },
         {
-          "name": "ra8_translate_marian_open",
+          "name": "fw_translate_marian_open",
           "calling_context": "task-safe-reentrant",
           "ownership": "borrows immutable TMNT container bytes for CRC-32 and tensor validation and writes header on success"
         },
         {
-          "name": "ra8_translate_marian_work_bytes",
+          "name": "fw_translate_marian_work_bytes",
           "calling_context": "task-safe-reentrant",
           "ownership": "borrows validated TMNT bytes and writes required aligned scratch byte size into caller out-pointer"
         },
         {
-          "name": "ra8_translate_marian_step_logits",
+          "name": "fw_translate_marian_step_logits",
           "calling_context": "task-safe-reentrant",
           "ownership": "borrows TMNT weights, source/prefix IDs, and caller work buffer to write step vocabulary logits transactionally"
         },
         {
-          "name": "ra8_translate_marian_greedy_decode",
+          "name": "fw_translate_marian_greedy_decode",
           "calling_context": "task-safe-reentrant",
           "ownership": "borrows TMNT weights, source IDs, and caller work buffer to emit greedy target IDs and execution stats transactionally"
         },
         {
-          "name": "ra8_translate_marian_batch_work_bytes",
+          "name": "fw_translate_marian_batch_work_bytes",
           "calling_context": "task-safe-reentrant",
           "ownership": "borrows validated TMNT bytes and batch config to write required aligned scratch bytes into caller out-pointer"
         },
         {
-          "name": "ra8_translate_marian_batch_decode",
+          "name": "fw_translate_marian_batch_decode",
           "calling_context": "task-safe-reentrant",
           "ownership": "borrows TMNT weights, source pool, and queue descriptors to run shared-weight batched decode and write targets and step byte counts transactionally"
         }

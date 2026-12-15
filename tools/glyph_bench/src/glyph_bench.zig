@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig host driver for the glyph-cache budget sweep (`ra8_glyph_atlas`).
+//! Pure-Zig host driver for the glyph-cache budget sweep (`fw_glyph_atlas`).
 
 const std = @import("std");
 const c = @import("c");
@@ -42,7 +42,7 @@ const GbWorkspace = struct {
     cells: [k_gb_max_budget * k_gb_cell_bytes]u8 = @splat(0),
     keys: [k_gb_max_budget]c.ra8_glyph_key_t = undefined,
     dims: [k_gb_max_budget]c.ra8_glyph_dims_t = undefined,
-    meta: [k_gb_max_budget]c.ra8_keycache_cell_t = undefined,
+    meta: [k_gb_max_budget]c.fw_keycache_cell_t = undefined,
     buckets: [k_gb_buckets]i32 = @splat(0),
 };
 
@@ -119,21 +119,21 @@ fn gbRender(
     return c.k_ra8_ok;
 }
 
-fn submitAccess(atlas: *c.ra8_glyph_atlas_t, rng: *u64) c.ra8_err_t {
+fn submitAccess(atlas: *c.fw_glyph_atlas_t, rng: *u64) c.ra8_err_t {
     const heading = gbBelow(rng, k_gb_pct_base) < k_gb_heading_pct;
     var key = c.ra8_glyph_key_t{
         .glyph_id = gbPickCodepoint(rng),
         .size_px = @intCast(if (heading) k_gb_heading_px else k_gb_body_px),
     };
     var glyph: c.ra8_glyph_t = std.mem.zeroes(c.ra8_glyph_t);
-    var err = c.ra8_glyph_atlas_get(atlas, &key, &glyph);
+    var err = c.fw_glyph_atlas_get(atlas, &key, &glyph);
     if (err == c.k_ra8_ok) {
-        err = c.ra8_glyph_atlas_put(atlas, glyph.bitmap);
+        err = c.fw_glyph_atlas_put(atlas, glyph.bitmap);
     }
     return err;
 }
 
-fn replayPageGlyphs(atlas: *c.ra8_glyph_atlas_t, page_rng: *u64) c.ra8_err_t {
+fn replayPageGlyphs(atlas: *c.fw_glyph_atlas_t, page_rng: *u64) c.ra8_err_t {
     for (0..k_gb_page_glyphs) |_| {
         const err = submitAccess(atlas, page_rng);
         if (err != c.k_ra8_ok) return err;
@@ -141,7 +141,7 @@ fn replayPageGlyphs(atlas: *c.ra8_glyph_atlas_t, page_rng: *u64) c.ra8_err_t {
     return c.k_ra8_ok;
 }
 
-fn replayWorkload(atlas: *c.ra8_glyph_atlas_t) c.ra8_err_t {
+fn replayWorkload(atlas: *c.fw_glyph_atlas_t) c.ra8_err_t {
     var session_rng: u64 = k_gb_seed;
     for (0..k_gb_pages) |_| {
         const page_start = session_rng;
@@ -159,7 +159,7 @@ fn replayWorkload(atlas: *c.ra8_glyph_atlas_t) c.ra8_err_t {
 
 fn runBudget(budget: u32, out_hits: *u32, out_rasters: *u32) c.ra8_err_t {
     @memset(std.mem.asBytes(&s_gb_workspace), 0);
-    const cfg = c.ra8_glyph_atlas_cfg_t{
+    const cfg = c.fw_glyph_atlas_cfg_t{
         .cell_mem = &s_gb_workspace.cells,
         .cell_bytes = k_gb_cell_bytes,
         .cell_count = budget,
@@ -171,10 +171,10 @@ fn runBudget(budget: u32, out_hits: *u32, out_rasters: *u32) c.ra8_err_t {
         .render = gbRender,
         .render_ctx = null,
     };
-    var atlas: c.ra8_glyph_atlas_t = std.mem.zeroes(c.ra8_glyph_atlas_t);
-    var err = c.ra8_glyph_atlas_init(&atlas, &cfg);
+    var atlas: c.fw_glyph_atlas_t = std.mem.zeroes(c.fw_glyph_atlas_t);
+    var err = c.fw_glyph_atlas_init(&atlas, &cfg);
     if (err == c.k_ra8_ok) err = replayWorkload(&atlas);
-    if (err == c.k_ra8_ok) err = c.ra8_glyph_atlas_stats(&atlas, out_hits, out_rasters, null);
+    if (err == c.k_ra8_ok) err = c.fw_glyph_atlas_stats(&atlas, out_hits, out_rasters, null);
     return err;
 }
 

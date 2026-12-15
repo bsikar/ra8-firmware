@@ -136,12 +136,12 @@ extern fn ra8_rsip_sha256(msg: [*]const u8, msg_len: u32, digest: [*]u8) callcon
 extern fn ra8_rsip_sha256_init(ctx: *RsipSha256Ctx) callconv(.c) u16;
 extern fn ra8_rsip_sha256_update(ctx: *RsipSha256Ctx, data: [*]const u8, len: u32) callconv(.c) u16;
 extern fn ra8_rsip_sha256_final(ctx: *RsipSha256Ctx, digest_out: [*]u8) callconv(.c) u16;
-extern fn ra8_ota_init(cfg: *const OtaCfg) callconv(.c) u16;
-extern fn ra8_ota_deinit() callconv(.c) u16;
-extern fn ra8_ota_download_to_inactive_bank(manifest: *const OtaManifest) callconv(.c) u16;
-extern fn ra8_ota_verify_signature(manifest: *const OtaManifest) callconv(.c) u16;
-extern fn ra8_ota_commit_and_reboot() callconv(.c) u16;
-extern fn ra8_ota_get_state() callconv(.c) u8;
+extern fn fw_ota_init(cfg: *const OtaCfg) callconv(.c) u16;
+extern fn fw_ota_deinit() callconv(.c) u16;
+extern fn fw_ota_download_to_inactive_bank(manifest: *const OtaManifest) callconv(.c) u16;
+extern fn fw_ota_verify_signature(manifest: *const OtaManifest) callconv(.c) u16;
+extern fn fw_ota_commit_and_reboot() callconv(.c) u16;
+extern fn fw_ota_get_state() callconv(.c) u8;
 
 var s_net_source: AppNetSource = .{};
 var s_sha_ctx: RsipSha256Ctx = .{};
@@ -323,17 +323,17 @@ fn appRunAttempt(source: [*]const u8, m: *const OtaManifest, out_bank: *u8) AppO
 
     var cfg = OtaCfg{};
     appMakeCfg(&cfg);
-    _ = ra8_ota_deinit();
-    if (ra8_ota_init(&cfg) != k_ra8_ok) return .indeterminate;
+    _ = fw_ota_deinit();
+    if (fw_ota_init(&cfg) != k_ra8_ok) return .indeterminate;
 
-    var result = ra8_ota_download_to_inactive_bank(m);
-    if (result == k_ra8_ok) result = ra8_ota_verify_signature(m);
-    if (result == k_ra8_ok) result = ra8_ota_commit_and_reboot();
-    const state = ra8_ota_get_state();
+    var result = fw_ota_download_to_inactive_bank(m);
+    if (result == k_ra8_ok) result = fw_ota_verify_signature(m);
+    if (result == k_ra8_ok) result = fw_ota_commit_and_reboot();
+    const state = fw_ota_get_state();
 
     var valid = false;
     _ = appReadBootsel(out_bank, &valid);
-    _ = ra8_ota_deinit();
+    _ = fw_ota_deinit();
     return appAbClassify(result, state);
 }
 

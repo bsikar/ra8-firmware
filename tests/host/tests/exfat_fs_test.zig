@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Standalone host test for ra8_fs exFAT read, the leading-slash open
+//! Standalone host test for fw_fs exFAT read, the leading-slash open
 //! regression, and the exFAT write path (create / multi-cluster write +
 //! read-back / rename / unlink).
 //! Ported from `tests/host/src/exfat_fs_test.c`.

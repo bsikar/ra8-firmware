@@ -105,8 +105,8 @@ extern fn ra8_board_pdm_mic_get_config(mic: u8, out_cfg: *BoardPdmMicConfig) cal
 extern fn ra8_board_uart_console_init(baud: u32) callconv(.c) u16;
 extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u16;
 extern fn ra8_board_led_init(led: u8) callconv(.c) u16;
-extern fn ra8_audio_source_pdm_init(src: *AudioSource, state: *AudioSourcePdmState, cfg: *const AudioSourcePdmCfg) callconv(.c) u16;
-extern fn ra8_audio_source_capture(src: *AudioSource, buf: *const AudioBuffer, out_frame: *AudioFrame) callconv(.c) u16;
+extern fn fw_audio_source_pdm_init(src: *AudioSource, state: *AudioSourcePdmState, cfg: *const AudioSourcePdmCfg) callconv(.c) u16;
+extern fn fw_audio_source_capture(src: *AudioSource, buf: *const AudioBuffer, out_frame: *AudioFrame) callconv(.c) u16;
 
 export var g_pdm_mic_result: PdmMicResult = .{};
 var s_pdm_demo_buf: [k_pdm_demo_window]i32 = undefined;
@@ -242,7 +242,7 @@ fn publishMetrics(m: *const PdmMetrics, vary: i32, active: bool) void {
 fn runWindow(vary: i32, out_m: *PdmMetrics) bool {
     const buffer = AudioBuffer{ .data = @ptrCast(&s_pdm_demo_buf), .capacity = @sizeOf(@TypeOf(s_pdm_demo_buf)) };
     var frame = AudioFrame{};
-    if (ra8_audio_source_capture(&s_pdm_demo_source, &buffer, &frame) != k_ra8_ok) {
+    if (fw_audio_source_capture(&s_pdm_demo_source, &buffer, &frame) != k_ra8_ok) {
         tx(k_banner_nodat);
         return false;
     }
@@ -278,7 +278,7 @@ export fn main() callconv(.c) void {
         .channel = board_cfg.channel,
         .valid_bits = board_cfg.valid_bits,
     };
-    if (ra8_audio_source_pdm_init(&s_pdm_demo_source, &s_pdm_demo_source_state, &source_cfg) != k_ra8_ok) {
+    if (fw_audio_source_pdm_init(&s_pdm_demo_source, &s_pdm_demo_source_state, &source_cfg) != k_ra8_ok) {
         tx(k_banner_fail);
         panicHalt();
     }

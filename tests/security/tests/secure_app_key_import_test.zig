@@ -33,8 +33,8 @@ fn provision() !void {
     for (0..k_test_kimp_kak_bytes) |i| {
         kak[i] = k_t_kak_base +% @as(u8, @truncate(i));
     }
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_key_vault_init());
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_key_vault_set_mac_key(&kak, k_test_kimp_kak_bytes));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_key_vault_init());
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_key_vault_set_mac_key(&kak, k_test_kimp_kak_bytes));
     try std.testing.expectEqual(c.k_ra8_ok, c.priv_ra8_key_import_reset());
 }
 
@@ -95,7 +95,7 @@ test "key_import: seal rejects a tampered blob (CMAC authenticates)" {
 }
 
 test "key_import: no vault KAK -> build/seal fail (not_found)" {
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_key_vault_init());
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_key_vault_init());
     try std.testing.expectEqual(c.k_ra8_ok, c.priv_ra8_key_import_reset());
 
     const key = fillPattern(k_t_fill_arm_a);

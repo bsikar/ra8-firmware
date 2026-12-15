@@ -1,11 +1,11 @@
 # `ra8_box_pair_c`
 
-Firmware client of the `ra8_box` Zig C ABI (`libs/ra8_box/inc/ra8_box.h`),
+Firmware client of the `fw_box` Zig C ABI (`libs/fw_box/inc/fw_box.h`),
 alongside `examples/ek_ra8d2/hw_validated/hil/ra8_box_pair_zig/`.
 
 ## Behavior Contract
 
-Executes all 18 error and layout vectors against `libra8_box.a` via its C ABI.
+Executes all 18 error and layout vectors against `libfw_box.a` via its C ABI.
 
 - On full pass: prints `RA8_BOX_PAIR_C PASS <passed>/<total>` on SCI8 (`115200`
   8N1) once per second while toggling LED1.

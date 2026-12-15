@@ -37,8 +37,8 @@ extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringu
 extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
 extern fn ra8_isr_globals_enable() callconv(.c) void;
 extern fn ra8_sdramc_init() callconv(.c) u32;
-extern fn ra8_gfx_init(fb: *anyopaque, w: u16, h: u16, fmt: u8) callconv(.c) u32;
-extern fn ra8_gfx_clear(color: u32) callconv(.c) u32;
+extern fn fw_gfx_init(fb: *anyopaque, w: u16, h: u16, fmt: u8) callconv(.c) u32;
+extern fn fw_gfx_clear(color: u32) callconv(.c) u32;
 extern fn reflow_init(vw: u16, vh: u16, font_data: [*]const u8, font_len: usize, font_px: u16, body_col: u32, link_col: u32, engine: *ReflowEngine) callconv(.c) u32;
 extern fn reflow_layout_chapter(engine: *ReflowEngine, xhtml: [*]const u8, len: usize, out_pages: *u32) callconv(.c) u32;
 extern fn reflow_set_font_size(engine: *ReflowEngine, new_px: u16) callconv(.c) u32;
@@ -118,7 +118,7 @@ fn rcRenderAll(out_hash: *u32) u32 {
     const fb: [*]const u8 = @ptrCast(&s_framebuffer);
     var p: u32 = 0;
     while (p < pages) : (p += 1) {
-        _ = ra8_gfx_clear(k_rc_bg);
+        _ = fw_gfx_clear(k_rc_bg);
         _ = reflow_render_page(&s_engine, p, &s_framebuffer);
         for (0..nbytes) |i| {
             hsh = (hsh ^ fb[i]) *% k_rc_fnv_prime;
@@ -140,7 +140,7 @@ pub export fn main() callconv(.c) void {
     ra8_isr_globals_enable();
     rcPrint(s_msg_boot);
 
-    if (ra8_gfx_init(&s_framebuffer, k_rc_fb_w, k_rc_fb_h, k_ra8_gfx_format_rgb565) != k_ra8_ok) {
+    if (fw_gfx_init(&s_framebuffer, k_rc_fb_w, k_rc_fb_h, k_ra8_gfx_format_rgb565) != k_ra8_ok) {
         rcPanicHalt(s_msg_fail);
     }
     if (reflow_init(k_rc_fb_w, k_rc_fb_h, @ptrCast(&s_ahem_ttf), s_ahem_ttf_len, k_rc_font_px, k_rc_ink, k_rc_link_col, &s_engine) != k_ra8_ok) {

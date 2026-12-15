@@ -4,7 +4,7 @@ The role-flipped twin of `usb_selftest_hs_host`: same self-loop cable, same
 single image running both sides of the link, host and device swapped. USBHS (J7)
 is the Mass-Storage device exposing the 1 MiB MRAM window at `0x02000000` as a
 read-only synthesized FAT16 volume; USBFS (J11) is the first-party polled host
-MSC stack (`ra8_usb_hmsc` + `ra8_fs`), which mounts it and memcmp's every raw
+MSC stack (`ra8_usb_hmsc` + `fw_fs`), which mounts it and memcmp's every raw
 multi-block `READ(10)` burst against the same MRAM bytes read directly.
 
 The FS host is the speed ceiling, so the HS device **falls back to full speed**

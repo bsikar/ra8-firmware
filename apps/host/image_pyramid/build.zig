@@ -15,12 +15,12 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
 
-    const jpeg = b.dependency("ra8_jpeg", .{ .target = target, .optimize = optimize });
-    app_module.addImport("ra8_jpeg", jpeg.module("ra8_jpeg"));
-    app_module.linkLibrary(jpeg.artifact("ra8_jpeg"));
+    const jpeg = b.dependency("fw_jpeg", .{ .target = target, .optimize = optimize });
+    app_module.addImport("fw_jpeg", jpeg.module("fw_jpeg"));
+    app_module.linkLibrary(jpeg.artifact("fw_jpeg"));
 
-    const core = b.dependency("ra8_core", .{ .target = target, .optimize = optimize });
-    app_module.linkLibrary(core.artifact("ra8_core_zig"));
+    const core = b.dependency("fw_core", .{ .target = target, .optimize = optimize });
+    app_module.linkLibrary(core.artifact("fw_core_zig"));
 
     const arch = b.dependency("ra8_arch", .{ .target = target, .optimize = optimize });
     app_module.linkLibrary(arch.artifact("ra8_arch"));

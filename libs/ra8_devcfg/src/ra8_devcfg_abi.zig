@@ -59,7 +59,7 @@ pub const Store = extern struct {
     write: ?WriteFn = null,
 };
 
-const log = @import("ra8_core").log;
+const log = @import("fw_core").log;
 const ra8_log_emit_error = log.emitError;
 const ra8_log_emit_warn = log.emitWarn;
 const ra8_log_emit_error_val = log.emitErrorVal;

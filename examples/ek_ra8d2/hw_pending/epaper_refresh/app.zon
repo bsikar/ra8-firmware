@@ -4,7 +4,7 @@
     .description = "IT8951 e-paper full + partial refresh via the display PAL",
     .libs = .{
         "ra8_display_pal",
-        "ra8_epd_cal",
+        "fw_epd_cal",
         "ra8_io_bus",
     },
 }

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Non-Secure main entry point: launches `ra8_zig_rtos` and demo worker threads.
+//! Non-Secure main entry point: launches `fw_rtos` and demo worker threads.
 
-const rtos = @import("ra8_zig_rtos");
+const rtos = @import("fw_rtos");
 
 const k_ra8_ok: u16 = 0;
 const k_ns_scb_vtor_addr: usize = 0xE000ED08;

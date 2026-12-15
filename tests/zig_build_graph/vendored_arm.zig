@@ -9,16 +9,16 @@ const migrated_libs = @import("migrated_libs.zig");
 const vendored_soup = @import("vendored_soup.zig");
 
 pub const epub_archives = [_][]const u8{
-    "ra8_epub_img_tiles",
-    "ra8_epub_img_import",
-    "ra8_epub_entry",
-    "ra8_epub_chapter",
-    "ra8_epub_toc",
-    "ra8_epub_xml",
-    "ra8_epub_miniz",
-    "ra8_epub_open",
-    "ra8_epub_fs",
-    "ra8_epub",
+    "fw_epub_img_tiles",
+    "fw_epub_img_import",
+    "fw_epub_entry",
+    "fw_epub_chapter",
+    "fw_epub_toc",
+    "fw_epub_xml",
+    "fw_epub_miniz",
+    "fw_epub_open",
+    "fw_epub_fs",
+    "fw_epub",
 };
 
 pub const unarch_archives = [_][]const u8{
@@ -44,16 +44,16 @@ fn appendUnique(allocator: std.mem.Allocator, list: *std.ArrayList([]const u8), 
 }
 
 pub fn usesWebp(libs: []const []const u8) bool {
-    return hasLib(libs, "webp") or hasLib(libs, "jof") or
-        hasLib(libs, "rabook_compile") or hasLib(libs, "reflow");
+    return hasLib(libs, "fw_webp") or hasLib(libs, "fw_jof") or
+        hasLib(libs, "fw_rabook_compile") or hasLib(libs, "fw_reflow");
 }
 
 pub fn usesUnarch(libs: []const []const u8) bool {
-    return hasLib(libs, "unarch") or hasLib(libs, "comic");
+    return hasLib(libs, "fw_unarch") or hasLib(libs, "fw_comic");
 }
 
 pub fn needsMathLib(libs: []const []const u8) bool {
-    return hasLib(libs, "reflow") or hasLib(libs, "ra8_zig_npu");
+    return hasLib(libs, "fw_reflow") or hasLib(libs, "fw_npu");
 }
 
 /// Vendored third-party C translation units pulled in by `LIBS`, in
@@ -65,73 +65,73 @@ pub fn extraSources(_: *std.Build, _: []const []const u8) []const []const u8 {
 /// Transitive include directories pulled in alongside `extraSources`.
 pub fn extraIncludeDirs(b: *std.Build, libs: []const []const u8) []const []const u8 {
     var out: std.ArrayList([]const u8) = .empty;
-    if (hasLib(libs, "reflow")) {
+    if (hasLib(libs, "fw_reflow")) {
         for ([_][]const u8{
-            "gen:ra8_imgdec:stb_image_headers",
-            "gen:ra8_zig_ttf:stb_truetype_headers",
-            "apps/shared_libs/reflow/src",
-            "libs/ra8_imgdec/inc",
-            "libs/ra8_jpeg/inc",
-            "apps/shared_libs/webp/inc",
+            "gen:fw_imgdec:stb_image_headers",
+            "gen:fw_ttf:stb_truetype_headers",
+            "apps/shared_libs/fw_reflow/src",
+            "libs/fw_imgdec/inc",
+            "libs/fw_jpeg/inc",
+            "apps/shared_libs/fw_webp/inc",
         }) |dir| appendUnique(b.allocator, &out, dir);
-    } else if (hasLib(libs, "rabook_compile")) {
+    } else if (hasLib(libs, "fw_rabook_compile")) {
         for ([_][]const u8{
-            "gen:ra8_imgdec:stb_image_headers",
-            "apps/shared_libs/reflow/inc",
-            "apps/shared_libs/reflow/src",
-            "libs/ra8_imgdec/inc",
-            "libs/ra8_jpeg/inc",
-            "apps/shared_libs/webp/inc",
-        }) |dir| appendUnique(b.allocator, &out, dir);
-    }
-    if (hasLib(libs, "rabook_compile")) {
-        for ([_][]const u8{
-            "apps/shared_libs/compress/inc",
-            "gen:zig_deflate:miniz_headers",
-            "apps/shared_libs/webp/inc",
+            "gen:fw_imgdec:stb_image_headers",
+            "apps/shared_libs/fw_reflow/inc",
+            "apps/shared_libs/fw_reflow/src",
+            "libs/fw_imgdec/inc",
+            "libs/fw_jpeg/inc",
+            "apps/shared_libs/fw_webp/inc",
         }) |dir| appendUnique(b.allocator, &out, dir);
     }
-    if (hasLib(libs, "epub") or hasLib(libs, "rabook_compile")) {
-        appendUnique(b.allocator, &out, "libs/ra8_xml/inc");
-    }
-    if (hasLib(libs, "epub")) {
-        appendUnique(b.allocator, &out, "gen:zig_deflate:miniz_headers");
-        appendUnique(b.allocator, &out, "apps/shared_libs/epub/src");
-    }
-    if (hasLib(libs, "jof")) {
+    if (hasLib(libs, "fw_rabook_compile")) {
         for ([_][]const u8{
-            "gen:zig_deflate:miniz_headers",
-            "apps/shared_libs/compress/inc",
-            "libs/ra8_jpeg/inc",
+            "apps/shared_libs/fw_compress/inc",
+            "gen:fw_deflate:miniz_headers",
+            "apps/shared_libs/fw_webp/inc",
+        }) |dir| appendUnique(b.allocator, &out, dir);
+    }
+    if (hasLib(libs, "fw_epub") or hasLib(libs, "fw_rabook_compile")) {
+        appendUnique(b.allocator, &out, "libs/fw_xml/inc");
+    }
+    if (hasLib(libs, "fw_epub")) {
+        appendUnique(b.allocator, &out, "gen:fw_deflate:miniz_headers");
+        appendUnique(b.allocator, &out, "apps/shared_libs/fw_epub/src");
+    }
+    if (hasLib(libs, "fw_jof")) {
+        for ([_][]const u8{
+            "gen:fw_deflate:miniz_headers",
+            "apps/shared_libs/fw_compress/inc",
+            "libs/fw_jpeg/inc",
             "libs/ra8_io/inc",
-            "apps/shared_libs/webp/inc",
+            "apps/shared_libs/fw_webp/inc",
         }) |dir| appendUnique(b.allocator, &out, dir);
     }
     if (usesWebp(libs)) {
         for ([_][]const u8{
-            "libs/ra8_imgdec/inc",
-            "libs/ra8_mem/inc",
+            "libs/fw_imgdec/inc",
+            "libs/fw_mem/inc",
         }) |dir| appendUnique(b.allocator, &out, dir);
     }
     if (usesUnarch(libs)) {
         for ([_][]const u8{
-            "apps/shared_libs/unarch/inc",
-            "gen:zig_deflate:miniz_headers",
-            "libs/ra8_imgdec/inc",
+            "apps/shared_libs/fw_unarch/inc",
+            "gen:fw_deflate:miniz_headers",
+            "libs/fw_imgdec/inc",
         }) |dir| appendUnique(b.allocator, &out, dir);
     }
-    if (hasLib(libs, "miniz") and !hasLib(libs, "epub")) {
-        appendUnique(b.allocator, &out, "gen:zig_deflate:miniz_headers");
+    if (hasLib(libs, "miniz") and !hasLib(libs, "fw_epub")) {
+        appendUnique(b.allocator, &out, "gen:fw_deflate:miniz_headers");
     }
-    if (hasLib(libs, "ra8_mem")) {
-        appendUnique(b.allocator, &out, "libs/ra8_mem/inc");
+    if (hasLib(libs, "fw_mem")) {
+        appendUnique(b.allocator, &out, "libs/fw_mem/inc");
     }
     return out.items;
 }
 
 /// Target-scope MINIZ_* ABI defines matching `cmake/ra8_app/vendored.cmake`.
 pub fn definesForLibraries(libs: []const []const u8) []const []const u8 {
-    if (hasLib(libs, "epub")) return &vendored_soup.miniz_common_defines;
+    if (hasLib(libs, "fw_epub")) return &vendored_soup.miniz_common_defines;
     if (hasLib(libs, "miniz")) return &vendored_soup.miniz_bare_defines;
     return &.{};
 }
@@ -179,7 +179,7 @@ pub fn appendLibraryArchives(
     skip_a: []const u8,
     skip_b: []const u8,
 ) void {
-    if (hasLib(libraries, "compress") and hasLib(libraries, "ra8_io")) {
+    if (hasLib(libraries, "fw_compress") and hasLib(libraries, "ra8_io")) {
         addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "ra8_io", .artifact = "vfs_compress" });
     }
     for (zig_libraries) |named| {
@@ -193,36 +193,36 @@ pub fn appendLibraryArchives(
             if (std.mem.eql(u8, named, library)) already = true;
         }
         if (already) continue;
-        if (std.mem.eql(u8, library, "unarch")) {
+        if (std.mem.eql(u8, library, "fw_unarch")) {
             for (unarch_archives) |art| {
-                addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "unarch", .artifact = art });
+                addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "fw_unarch", .artifact = art });
             }
             continue;
         }
-        if (std.mem.eql(u8, library, "reflow")) {
-            addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "reflow", .artifact = "ra8_reflow_parse" });
+        if (std.mem.eql(u8, library, "fw_reflow")) {
+            addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "fw_reflow", .artifact = "fw_reflow_parse" });
             continue;
         }
-        if (std.mem.eql(u8, library, "epub")) {
+        if (std.mem.eql(u8, library, "fw_epub")) {
             for (epub_archives) |art| {
-                addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "epub", .artifact = art });
+                addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "fw_epub", .artifact = art });
             }
             continue;
         }
-        if (std.mem.eql(u8, library, "book")) {
-            addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "book", .artifact = "ra8_book" });
+        if (std.mem.eql(u8, library, "fw_book")) {
+            addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "fw_book", .artifact = "fw_book" });
             continue;
         }
-        if (std.mem.eql(u8, library, "xml")) {
-            addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "ra8_xml", .artifact = "ra8_xml" });
+        if (std.mem.eql(u8, library, "fw_xml")) {
+            addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "fw_xml", .artifact = "fw_xml" });
             continue;
         }
         if (std.mem.eql(u8, library, "ra8_nimble_c6link")) {
-            addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "ra8_zig_ble", .artifact = "ra8_nimble_c6link" });
+            addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "ra8_ble_host", .artifact = "ra8_nimble_c6link" });
             continue;
         }
         if (!migrated_libs.contributesArchive(b, library)) continue;
-        const dep = if (std.mem.eql(u8, library, "ra8_epd_cal")) b.dependency(library, .{
+        const dep = if (std.mem.eql(u8, library, "fw_epd_cal")) b.dependency(library, .{
             .target = arm_target,
             .optimize = optimize,
             .@"production-build" = production_build,
@@ -236,34 +236,34 @@ pub fn appendLibraryArchives(
             archives.append(b.allocator, dep.artifact(library).getEmittedBin()) catch @panic("OOM");
         }
     }
-    if (hasLib(libraries, "reflow") or hasLib(libraries, "jof") or hasLib(libraries, "rabook_compile")) {
-        addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "webp", .artifact = "webp" });
-        addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "ra8_jpeg", .artifact = "ra8_jpeg" });
+    if (hasLib(libraries, "fw_reflow") or hasLib(libraries, "fw_jof") or hasLib(libraries, "fw_rabook_compile")) {
+        addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "fw_webp", .artifact = "fw_webp" });
+        addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "fw_jpeg", .artifact = "fw_jpeg" });
     }
-    if (hasLib(libraries, "epub") or hasLib(libraries, "rabook_compile")) {
-        addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "ra8_xml", .artifact = "ra8_xml" });
+    if (hasLib(libraries, "fw_epub") or hasLib(libraries, "fw_rabook_compile")) {
+        addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "fw_xml", .artifact = "fw_xml" });
     }
-    if (hasLib(libraries, "jof") or hasLib(libraries, "rabook_compile")) {
-        addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "compress", .artifact = "compress" });
+    if (hasLib(libraries, "fw_jof") or hasLib(libraries, "fw_rabook_compile")) {
+        addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "fw_compress", .artifact = "fw_compress" });
     }
-    if (hasLib(libraries, "reflow") or hasLib(libraries, "rabook_compile")) {
-        addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "ra8_imgdec", .artifact = "ra8_zig_imgdec_stb" });
+    if (hasLib(libraries, "fw_reflow") or hasLib(libraries, "fw_rabook_compile")) {
+        addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "fw_imgdec", .artifact = "fw_imgdec_stb" });
     }
-    if (hasLib(libraries, "reflow") or hasLib(libraries, "epub")) {
-        addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "ra8_zig_ttf", .artifact = "ra8_zig_ttf_stb_arena" });
+    if (hasLib(libraries, "fw_reflow") or hasLib(libraries, "fw_epub")) {
+        addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "fw_ttf", .artifact = "fw_ttf_stb_arena" });
     }
-    if (hasLib(libraries, "epub") or hasLib(libraries, "rabook_compile") or hasLib(libraries, "jof") or
+    if (hasLib(libraries, "fw_epub") or hasLib(libraries, "fw_rabook_compile") or hasLib(libraries, "fw_jof") or
         usesUnarch(libraries) or hasLib(libraries, "miniz"))
     {
-        addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "zig_deflate", .artifact = "zig_deflate_miniz" });
+        addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "fw_deflate", .artifact = "fw_deflate_miniz" });
     }
-    if (usesWebp(libraries) or hasLib(libraries, "rabook_compile") or usesUnarch(libraries)) {
-        addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "ra8_imgdec", .artifact = "ra8_imgdec" });
-        addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "ra8_mem", .artifact = "ra8_mem" });
+    if (usesWebp(libraries) or hasLib(libraries, "fw_rabook_compile") or usesUnarch(libraries)) {
+        addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "fw_imgdec", .artifact = "fw_imgdec" });
+        addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "fw_mem", .artifact = "fw_mem" });
     }
-    if (hasLib(libraries, "comic")) {
+    if (hasLib(libraries, "fw_comic")) {
         for (unarch_archives) |art| {
-            addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "unarch", .artifact = art });
+            addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "fw_unarch", .artifact = art });
         }
     }
 }

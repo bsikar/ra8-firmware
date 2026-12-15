@@ -138,7 +138,7 @@ pub fn shImageDecodeGray8(
 pub fn shImageBlitGray8(src: ?[*]const u8, w: i32, h: i32, dst_x: i32, dst_y: i32) void {
     const s = src orelse return;
     if (w <= 0 or h <= 0) return;
-    _ = sh.ra8_gfx_blit_gray8(s, w, h, dst_x, dst_y);
+    _ = sh.fw_gfx_blit_gray8(s, w, h, dst_x, dst_y);
 }
 
 pub fn shImageBlitCover(
@@ -174,7 +174,7 @@ pub fn shImageBlitCover(
             const sx: usize = @intCast(@divTrunc(dx * @as(i32, @intCast(img.width)), fw));
             s_sh_cover_row[@intCast(dx)] = s_sh_gray8_row[sx];
         }
-        _ = sh.ra8_gfx_blit_gray8(&s_sh_cover_row, rw, 1, ox, oy + dy);
+        _ = sh.fw_gfx_blit_gray8(&s_sh_cover_row, rw, 1, ox, oy + dy);
     }
     if (out_w) |ow| ow.* = fw;
     if (out_h) |oh| oh.* = fh;
@@ -197,9 +197,9 @@ pub fn shImageLoupe(src: *const sh.BookSrc, img_idx: u32, src_cx: i32, src_cy: i
     if (!shLoupeStage(src, &img, sx, sy, w, h)) {
         return sh.k_ra8_err_invalid_arg;
     }
-    _ = sh.ra8_gfx_set_clip(dst_x, dst_y, @intCast(sh.k_sh_loupe_w), @intCast(sh.k_sh_loupe_h));
-    _ = sh.ra8_gfx_blit_gray4_zoom(&s_sh_loupe, w, h, 0, 0, w, h, @intCast(sh.k_sh_loupe_zoom), dst_x, dst_y);
-    _ = sh.ra8_gfx_reset_clip();
+    _ = sh.fw_gfx_set_clip(dst_x, dst_y, @intCast(sh.k_sh_loupe_w), @intCast(sh.k_sh_loupe_h));
+    _ = sh.fw_gfx_blit_gray4_zoom(&s_sh_loupe, w, h, 0, 0, w, h, @intCast(sh.k_sh_loupe_zoom), dst_x, dst_y);
+    _ = sh.fw_gfx_reset_clip();
     shLoupeChrome(dst_x, dst_y);
     return sh.k_ra8_ok;
 }

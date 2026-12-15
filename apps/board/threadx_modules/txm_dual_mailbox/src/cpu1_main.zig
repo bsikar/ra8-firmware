@@ -1,13 +1,13 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! txm_dual_mailbox, CPU1 half (`ra8_zig_rtos`, `RA8FW-1621`).
+//! txm_dual_mailbox, CPU1 half (`fw_rtos`, `RA8FW-1621`).
 
 const std = @import("std");
 const _boot = @import("cpu1_boot");
-const rtos = @import("ra8_zig_rtos");
-const rpc = @import("ra8_rpc");
-const rpc_tx = @import("ra8_rpc_tx");
+const rtos = @import("fw_rtos");
+const rpc = @import("fw_rpc");
+const rpc_tx = @import("fw_rpc_tx");
 const shared = @import("shared.zig");
 const service = @import("service.zig");
 const pump = @import("pump.zig");

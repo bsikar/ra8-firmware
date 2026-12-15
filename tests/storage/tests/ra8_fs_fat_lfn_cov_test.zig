@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Coverage booster for libs/ra8_fs/src/ra8_fs_fat_lfn.c / ra8_fs_lfn_find_abi.zig.
+//! Coverage booster for libs/fw_fs/src/ra8_fs_fat_lfn.c / ra8_fs_lfn_find_abi.zig.
 
 const std = @import("std");
 const c = @import("c");
@@ -245,7 +245,7 @@ fn createFilesIn(h: *c.ra8_fs_mount_t, dir_path: []const u8, count: u32) !void {
     }
 }
 
-test "ra8_fs LFN cov: checksum mismatch" {
+test "fw_fs LFN cov: checksum mismatch" {
     defer freeVol();
     try buildVolLfnBadCsum();
     var h: ?*c.ra8_fs_mount_t = null;
@@ -255,7 +255,7 @@ test "ra8_fs LFN cov: checksum mismatch" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
 
-test "ra8_fs LFN cov: leading-slash strip" {
+test "fw_fs LFN cov: leading-slash strip" {
     defer freeVol();
     try buildVolLfnGood();
     var h: ?*c.ra8_fs_mount_t = null;
@@ -269,7 +269,7 @@ test "ra8_fs LFN cov: leading-slash strip" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
 
-test "ra8_fs LFN cov: scan_continue + eod" {
+test "fw_fs LFN cov: scan_continue + eod" {
     defer freeVol();
     try buildVolAllDeleted();
     var h: ?*c.ra8_fs_mount_t = null;
@@ -279,7 +279,7 @@ test "ra8_fs LFN cov: scan_continue + eod" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
 
-test "ra8_fs LFN cov: priv_read_sector fail in find_long" {
+test "fw_fs LFN cov: priv_read_sector fail in find_long" {
     defer freeVol();
     try buildFat16Vol();
     var h: ?*c.ra8_fs_mount_t = null;
@@ -293,7 +293,7 @@ test "ra8_fs LFN cov: priv_read_sector fail in find_long" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
 
-test "ra8_fs LFN cov: walk_next fail in find_long" {
+test "fw_fs LFN cov: walk_next fail in find_long" {
     defer freeVol();
     try buildFat16Vol();
     var h: ?*c.ra8_fs_mount_t = null;
@@ -312,7 +312,7 @@ test "ra8_fs LFN cov: walk_next fail in find_long" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
 
-test "ra8_fs LFN cov: priv_read_sector fail in find_free_run" {
+test "fw_fs LFN cov: priv_read_sector fail in find_free_run" {
     defer freeVol();
     try buildFat16Vol();
     var h: ?*c.ra8_fs_mount_t = null;
@@ -327,7 +327,7 @@ test "ra8_fs LFN cov: priv_read_sector fail in find_free_run" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
 
-test "ra8_fs LFN cov: walk_next fail in find_free_run" {
+test "fw_fs LFN cov: walk_next fail in find_free_run" {
     defer freeVol();
     try buildFat16Vol();
     var h: ?*c.ra8_fs_mount_t = null;
@@ -347,7 +347,7 @@ test "ra8_fs LFN cov: walk_next fail in find_free_run" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
 
-test "ra8_fs LFN cov: root dir full -> no_mem" {
+test "fw_fs LFN cov: root dir full -> no_mem" {
     defer freeVol();
     try buildFat16Vol();
     var h: ?*c.ra8_fs_mount_t = null;
@@ -360,7 +360,7 @@ test "ra8_fs LFN cov: root dir full -> no_mem" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
 
-test "ra8_fs LFN cov: priv_fat_get fail in free_chain" {
+test "fw_fs LFN cov: priv_fat_get fail in free_chain" {
     defer freeVol();
     try buildFat16Vol();
     var h: ?*c.ra8_fs_mount_t = null;
@@ -373,7 +373,7 @@ test "ra8_fs LFN cov: priv_fat_get fail in free_chain" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
 
-test "ra8_fs LFN cov: priv_fat_set fail in free_chain" {
+test "fw_fs LFN cov: priv_fat_set fail in free_chain" {
     defer freeVol();
     try buildFat16Vol();
     var h: ?*c.ra8_fs_mount_t = null;
@@ -386,7 +386,7 @@ test "ra8_fs LFN cov: priv_fat_set fail in free_chain" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
 
-test "ra8_fs LFN cov: cyclic FAT guard -> protocol_error" {
+test "fw_fs LFN cov: cyclic FAT guard -> protocol_error" {
     defer freeVol();
     try buildFat16Vol();
     var h: ?*c.ra8_fs_mount_t = null;

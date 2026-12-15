@@ -85,11 +85,11 @@ extern fn ra8_pfs_route_peripheral(pin: u16, psel: u8, owner: [*:0]const u8) cal
 extern fn ra8_sci_init(channel: u8, cfg: *const SciCfg) callconv(.c) u16;
 extern fn ra8_sci_putc_polling(channel: u8, byte: u8) callconv(.c) u16;
 extern fn ra8_sci_getc_polling(channel: u8, out_byte: *u8) callconv(.c) u16;
-extern fn ra8_modem_at_init(cfg: *const ModemAtCfg) callconv(.c) u16;
-extern fn ra8_modem_at_send_cmd(cmd: [*:0]const u8, expected: ?[*:0]const u8, timeout_ms: u16) callconv(.c) u16;
-extern fn ra8_modem_at_send_cmd_capture(cmd: [*:0]const u8, out_buf: [*]u8, buf_len: usize, timeout_ms: u16) callconv(.c) u16;
-extern fn ra8_modem_at_register_unsolicited_handler(prefix: [*:0]const u8, cb: ModemAtUrcFn, ctx: ?*anyopaque) callconv(.c) u16;
-extern fn ra8_modem_at_poll() callconv(.c) u16;
+extern fn fw_modem_at_init(cfg: *const ModemAtCfg) callconv(.c) u16;
+extern fn fw_modem_at_send_cmd(cmd: [*:0]const u8, expected: ?[*:0]const u8, timeout_ms: u16) callconv(.c) u16;
+extern fn fw_modem_at_send_cmd_capture(cmd: [*:0]const u8, out_buf: [*]u8, buf_len: usize, timeout_ms: u16) callconv(.c) u16;
+extern fn fw_modem_at_register_unsolicited_handler(prefix: [*:0]const u8, cb: ModemAtUrcFn, ctx: ?*anyopaque) callconv(.c) u16;
+extern fn fw_modem_at_poll() callconv(.c) u16;
 extern fn ra8_isr_globals_enable() callconv(.c) void;
 extern fn ra8_now_ms() callconv(.c) u32;
 extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
@@ -269,17 +269,17 @@ fn modemBind(line_buf: [*]u8, line_buf_len: u16) u16 {
         .line_buf_len = line_buf_len,
         .default_timeout_ms = k_modem_cmd_timeout_ms,
     };
-    const ierr = ra8_modem_at_init(&cfg);
+    const ierr = fw_modem_at_init(&cfg);
     if (ierr != k_ra8_ok) return ierr;
-    return ra8_modem_at_register_unsolicited_handler("+CREG:", modemOnCregUrc, null);
+    return fw_modem_at_register_unsolicited_handler("+CREG:", modemOnCregUrc, null);
 }
 
 fn modemCmdOk(cmd: [*:0]const u8) u16 {
-    return ra8_modem_at_send_cmd(cmd, null, k_modem_cmd_timeout_ms);
+    return fw_modem_at_send_cmd(cmd, null, k_modem_cmd_timeout_ms);
 }
 
 fn modemQuery(cmd: [*:0]const u8, buf: [*]u8, cap: usize) u16 {
-    return ra8_modem_at_send_cmd_capture(cmd, buf, cap, k_modem_cmd_timeout_ms);
+    return fw_modem_at_send_cmd_capture(cmd, buf, cap, k_modem_cmd_timeout_ms);
 }
 
 fn modemFail(step: []const u8) noreturn {
@@ -314,7 +314,7 @@ fn modemPhaseSignal(out_rssi: *u32) bool {
 
 fn modemPhaseRegistration() bool {
     if (modemCmdOk("AT+CREG=1") != k_ra8_ok) modemFail("creg");
-    _ = ra8_modem_at_poll();
+    _ = fw_modem_at_poll();
     if (modemCmdOk("AT+CREG?") != k_ra8_ok) modemFail("creg");
     modemEmitKv(" reg=", s_creg_stat);
     return s_creg_seen and modemCregRegistered(s_creg_stat);

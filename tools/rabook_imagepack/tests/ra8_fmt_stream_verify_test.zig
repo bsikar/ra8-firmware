@@ -121,7 +121,7 @@ fn internalSourceValidate(ctx: ?*anyopaque, expected_size: u64) callconv(.c) c.r
     return c.k_ra8_ok;
 }
 
-fn makeSource(model: *TestSource) c.ra8_fmt_source_t {
+fn makeSource(model: *TestSource) c.fw_fmt_source_t {
     return .{
         .read_at = internalSourceRead,
         .validate = internalSourceValidate,
@@ -172,7 +172,7 @@ fn internalSpoolRead(
     return c.k_ra8_ok;
 }
 
-fn makeSpool(model: *TestSpool) c.ra8_fmt_spool_t {
+fn makeSpool(model: *TestSpool) c.fw_fmt_spool_t {
     return .{
         .read_at = internalSpoolRead,
         .append = internalSpoolAppend,
@@ -208,7 +208,7 @@ fn internalDumpAbort(ctx: ?*anyopaque) callconv(.c) void {
     dump.aborted = true;
 }
 
-const s_dump_ops: c.ra8_fmt_transaction_ops_t = .{
+const s_dump_ops: c.fw_fmt_transaction_ops_t = .{
     .append = internalDumpAppend,
     .commit = internalDumpCommit,
     .abort = internalDumpAbort,
@@ -225,8 +225,8 @@ fn internalReport(ctx: ?*anyopaque, bytes: [*c]const u8, len: usize) callconv(.c
 
 fn makeWorkspace(
     arena: *[k_test_work_cap]u8,
-    need: *const c.ra8_fmt_jof_verify_requirements_t,
-) c.ra8_fmt_jof_verify_workspace_t {
+    need: *const c.fw_fmt_jof_verify_requirements_t,
+) c.fw_fmt_jof_verify_workspace_t {
     return .{
         .work = arena,
         .work_cap = k_test_work_cap,
@@ -244,7 +244,7 @@ fn makeWorkspace(
 fn invokeVerify(
     ref_source: *TestSource,
     got_source: *TestSource,
-    need: *const c.ra8_fmt_jof_verify_requirements_t,
+    need: *const c.fw_fmt_jof_verify_requirements_t,
     arena: *[k_test_work_cap]u8,
     ref_spool: *TestSpool,
     got_spool: *TestSpool,
@@ -256,15 +256,15 @@ fn invokeVerify(
     var ref_spool_view = makeSpool(ref_spool);
     var got_spool_view = makeSpool(got_spool);
     var workspace = makeWorkspace(arena, need);
-    const report_view: c.ra8_fmt_sink_t = .{
+    const report_view: c.fw_fmt_sink_t = .{
         .write = internalReport,
         .ctx = report,
     };
-    var transaction: c.ra8_fmt_transaction_t = .{
+    var transaction: c.fw_fmt_transaction_t = .{
         .ops = &s_dump_ops,
         .ctx = dump,
     };
-    return c.ra8_fmt_jof_verify_stream(
+    return c.fw_fmt_jof_verify_stream(
         &ref_view,
         &got_view,
         need,
@@ -279,7 +279,7 @@ fn invokeVerify(
 
 fn checkGoldenInstance(
     len: usize,
-    need: *const c.ra8_fmt_jof_verify_requirements_t,
+    need: *const c.fw_fmt_jof_verify_requirements_t,
     arena: *[k_test_work_cap]u8,
     expected: []const u8,
 ) !void {
@@ -308,9 +308,9 @@ test "JOF stream verify golden, source faults, spool faults, dump failure, and a
 
     var req_model: TestSource = .{ .bytes = s_image_a[0..len], .extent = len };
     const req_source = makeSource(&req_model);
-    var need: c.ra8_fmt_jof_verify_requirements_t =
-        std.mem.zeroes(c.ra8_fmt_jof_verify_requirements_t);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fmt_jof_verify_requirements(&req_source, &need));
+    var need: c.fw_fmt_jof_verify_requirements_t =
+        std.mem.zeroes(c.fw_fmt_jof_verify_requirements_t);
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_fmt_jof_verify_requirements(&req_source, &need));
     try std.testing.expect(need.width == 24 and need.height == 32 and need.bpp == 1);
 
     // Golden round-trip across two independent workspaces.
@@ -418,14 +418,14 @@ test "JOF stream verify golden, source faults, spool faults, dump failure, and a
         var ref_spool = makeSpool(&ref_model);
         var got_spool = makeSpool(&got_model);
         var report_model: TestReport = .{};
-        const report: c.ra8_fmt_sink_t = .{
+        const report: c.fw_fmt_sink_t = .{
             .write = internalReport,
             .ctx = &report_model,
         };
         var work = makeWorkspace(&s_work_a, &need);
         try std.testing.expectEqual(
             c.k_ra8_err_null_ptr,
-            c.ra8_fmt_jof_verify_stream(
+            c.fw_fmt_jof_verify_stream(
                 &source,
                 &source,
                 &need,

@@ -62,8 +62,8 @@ fn inputOpen(path: [*:0]const u8, out_fd: *c_int, identity: *InputIdentity) bool
 fn noteContainer(fd: c_int, path: [*:0]const u8) void {
     var head: [c.k_ra8_imgdec_sniff_bytes]u8 = undefined;
     if (!host.preadExact(fd, 0, &head, head.len)) return;
-    var named: c.ra8_imgdec_name_t = std.mem.zeroes(c.ra8_imgdec_name_t);
-    if (c.ra8_imgdec_identify(&head, head.len, &named) != c.k_ra8_ok) return;
+    var named: c.fw_imgdec_name_t = std.mem.zeroes(c.fw_imgdec_name_t);
+    if (c.fw_imgdec_identify(&head, head.len, &named) != c.k_ra8_ok) return;
     host.diag("mkbookimg: note: ");
     host.diag(std.mem.span(path));
     host.diag(" holds a ");

@@ -7,8 +7,8 @@ const std = @import("std");
 const c = @import("c");
 const soc = @import("soc_ra8");
 const dfu_boot = @import("ra8_dfu_boot");
-const ra8_bundle = @import("ra8_bundle");
-const ra8_upd_pl = @import("ra8_update_pipeline");
+const fw_bundle = @import("fw_bundle");
+const ra8_upd_pl = @import("fw_update_pipeline");
 
 const k_dfu_pattern_stride: u8 = 7;
 const k_dfu_image_bytes: usize = 64;
@@ -206,7 +206,7 @@ fn testDfuEcdsa(
     const bctx: *const TestDfuBundleCtx = @ptrCast(@alignCast(ctx.?));
     _ = digest32;
     _ = sig;
-    if (pubkey != 0xA8D2 or sig_len != ra8_bundle.sig_slot_bytes or bctx.reject_sig) {
+    if (pubkey != 0xA8D2 or sig_len != fw_bundle.sig_slot_bytes or bctx.reject_sig) {
         return c.k_ra8_err_validation_failed;
     }
     return c.k_ra8_ok;
@@ -231,27 +231,27 @@ test "ra8_dfu: RA8U bundle verify, unwrap, and deferred floor" {
     var payload: [k_test_img_len]u8 = undefined;
     fillPattern(&payload);
 
-    const pay_off: u32 = ra8_bundle.header_bytes + ra8_bundle.desc_bytes + ra8_bundle.sig_slot_bytes;
+    const pay_off: u32 = fw_bundle.header_bytes + fw_bundle.desc_bytes + fw_bundle.sig_slot_bytes;
     const total: u32 = pay_off + k_test_img_len;
     var container: [pay_off + k_test_img_len]u8 = @splat(0);
 
     var bctx: TestDfuBundleCtx = .{ .floor = 1 };
-    const hdr: ra8_bundle.Header = .{
-        .magic = ra8_bundle.magic,
-        .format_version = ra8_bundle.format_version,
-        .header_bytes = ra8_bundle.header_bytes,
+    const hdr: fw_bundle.Header = .{
+        .magic = fw_bundle.magic,
+        .format_version = fw_bundle.format_version,
+        .header_bytes = fw_bundle.header_bytes,
         .bundle_version = 5,
         .image_count = 1,
         .flags = 0,
         .total_bytes = total,
         .payloads_offset = pay_off,
-        .sig_len = ra8_bundle.sig_slot_bytes,
+        .sig_len = fw_bundle.sig_slot_bytes,
         .reserved = 0,
     };
-    var desc: ra8_bundle.ImageDesc = .{
+    var desc: fw_bundle.ImageDesc = .{
         .sha256 = @splat(0),
-        .target = @backingInt(ra8_bundle.Target.ra8_app),
-        .format = @backingInt(ra8_bundle.PayloadFmt.rot1_img),
+        .target = @backingInt(fw_bundle.Target.fw_app),
+        .format = @backingInt(fw_bundle.PayloadFmt.rot1_img),
         .flags = 0,
         .image_version = 5,
         .compat_proto_ver = 1,
@@ -264,13 +264,13 @@ test "ra8_dfu: RA8U bundle verify, unwrap, and deferred floor" {
     _ = testDfuShaUpdate(&bctx, &payload, k_test_img_len);
     _ = testDfuShaFinal(&bctx, &desc.sha256);
 
-    @memcpy(container[0..@sizeOf(ra8_bundle.Header)], std.mem.asBytes(&hdr));
+    @memcpy(container[0..@sizeOf(fw_bundle.Header)], std.mem.asBytes(&hdr));
     @memcpy(
-        container[ra8_bundle.header_bytes..][0..@sizeOf(ra8_bundle.ImageDesc)],
+        container[fw_bundle.header_bytes..][0..@sizeOf(fw_bundle.ImageDesc)],
         std.mem.asBytes(&desc),
     );
     @memset(
-        container[ra8_bundle.header_bytes + ra8_bundle.desc_bytes ..][0..ra8_bundle.sig_slot_bytes],
+        container[fw_bundle.header_bytes + fw_bundle.desc_bytes ..][0..fw_bundle.sig_slot_bytes],
         0x5A,
     );
     @memcpy(container[pay_off..][0..k_test_img_len], &payload);

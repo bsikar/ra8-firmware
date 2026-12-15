@@ -24,7 +24,7 @@ const builtin = @import("builtin");
 const is_thumb = builtin.cpu.arch == .thumb or builtin.cpu.arch == .thumbeb;
 
 /// The `ra8_appimg_msg_t` wire layout, mirrored from
-/// `libs/ra8_app/src/internal/ed25519_backend.zig`. The veneer reads the
+/// `libs/fw_app/src/internal/ed25519_backend.zig`. The veneer reads the
 /// struct in Non-Secure memory, so its layout must match the backend's
 /// exactly; the comptime asserts pin it.
 pub const WireMsg = extern struct {
@@ -42,7 +42,7 @@ comptime {
 }
 
 /// The backend the veneer forwards to, as the C ABI links it out of
-/// libra8_app.a. Same contract as `ra8_appimg_verify_fn`: only
+/// libfw_app.a. Same contract as `ra8_appimg_verify_fn`: only
 /// k_ra8_ok admits.
 pub extern fn ra8_appimg_ed25519_verify(
     ctx: ?*anyopaque,

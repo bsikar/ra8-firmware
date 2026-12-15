@@ -20,9 +20,9 @@
  *     touches any trace register (a clear TRCENA powers the ITM block down, so
  *     reading its registers first would bus-fault).
  *
- * This module lives in ra8_core -- the foundation layer -- rather than ra8_hal
+ * This module lives in fw_core -- the foundation layer -- rather than ra8_hal
  * because two of its three consumers (the exception decoder and the log
- * transport) are themselves ra8_core translation units, and ra8_core may depend
+ * transport) are themselves fw_core translation units, and fw_core may depend
  * on nothing above itself (`scripts/checks/check_core_layering.py`). The SCB is
  * a Cortex-M85 core block, not an RA8D2 peripheral, so it is at home at the
  * foundation next to the exception and log code that already read it.

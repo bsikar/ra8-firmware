@@ -16,14 +16,14 @@ const k_mg_cover_reread: u32 = 6;
 
 var s_raw: [harness.k_mg_payload]u8 = @splat(0);
 
-fn crosscheckRaw(st: *c.ra8_vmem_stream_t, page: u32, band: u32) !void {
+fn crosscheckRaw(st: *c.fw_vmem_stream_t, page: u32, band: u32) !void {
     const abs: u64 = (@as(u64, page) * @as(u64, harness.k_mg_atlas_size)) +
         @as(u64, c.k_jof_hdr_bytes) +
         (@as(u64, band) * @as(u64, harness.k_mg_payload));
     var got: u32 = 0;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_vmem_stream_read_checked(st, abs, &s_raw, harness.k_mg_payload, &got),
+        c.fw_vmem_stream_read_checked(st, abs, &s_raw, harness.k_mg_payload, &got),
     );
     try std.testing.expectEqual(harness.k_mg_payload, got);
     var i: u32 = 0;
@@ -33,8 +33,8 @@ fn crosscheckRaw(st: *c.ra8_vmem_stream_t, page: u32, band: u32) !void {
 }
 
 fn skimForwardPages(
-    st: *c.ra8_vmem_stream_t,
-    tc: *c.ra8_tile_cache_t,
+    st: *c.fw_vmem_stream_t,
+    tc: *c.fw_tile_cache_t,
     hw: *harness.HighWater,
     info: *c.jof_info_t,
 ) !u32 {
@@ -53,8 +53,8 @@ fn skimForwardPages(
 
 fn seekAcrossVolume(
     atlas_count: u32,
-    st: *c.ra8_vmem_stream_t,
-    tc: *c.ra8_tile_cache_t,
+    st: *c.fw_vmem_stream_t,
+    tc: *c.fw_tile_cache_t,
     hw: *harness.HighWater,
     info: *c.jof_info_t,
 ) !u32 {
@@ -72,8 +72,8 @@ fn seekAcrossVolume(
 
 fn runMangaPattern(
     atlas_count: u32,
-    st: *c.ra8_vmem_stream_t,
-    tc: *c.ra8_tile_cache_t,
+    st: *c.fw_vmem_stream_t,
+    tc: *c.fw_tile_cache_t,
     hw: *harness.HighWater,
 ) !u32 {
     var info: c.jof_info_t = .{};
@@ -115,9 +115,9 @@ fn runMangaPattern(
 fn gateSize(atlas_count: u32, target: u64) !void {
     var vs: c.ra8_vsource_t = .{};
     var objs: [1]c.ra8_vsource_obj_t = @splat(std.mem.zeroes(c.ra8_vsource_obj_t));
-    var vm: c.ra8_vmem_t = std.mem.zeroes(c.ra8_vmem_t);
-    var st: c.ra8_vmem_stream_t = std.mem.zeroes(c.ra8_vmem_stream_t);
-    var tc: c.ra8_tile_cache_t = std.mem.zeroes(c.ra8_tile_cache_t);
+    var vm: c.fw_vmem_t = std.mem.zeroes(c.fw_vmem_t);
+    var st: c.fw_vmem_stream_t = std.mem.zeroes(c.fw_vmem_stream_t);
+    var tc: c.fw_tile_cache_t = std.mem.zeroes(c.fw_tile_cache_t);
     var dc: harness.DecodeCtx = .{};
     var info: c.jof_info_t = .{};
     const vol = try harness.setup(atlas_count, 0, &vs, &objs, &vm, &st, &tc, &dc, &info);
@@ -143,12 +143,12 @@ fn gateSize(atlas_count: u32, target: u64) !void {
     var pc_hits: u32 = 0;
     var pc_miss: u32 = 0;
     var pc_evic: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_vmem_stats(&vm, &pc_hits, &pc_miss, &pc_evic));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_vmem_stats(&vm, &pc_hits, &pc_miss, &pc_evic));
     try std.testing.expectEqual(pc_miss - harness.k_mg_frames, pc_evic);
     var tc_hits: u32 = 0;
     var tc_miss: u32 = 0;
     var tc_evic: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_tile_cache_stats(&tc, &tc_hits, &tc_miss, &tc_evic));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_tile_cache_stats(&tc, &tc_hits, &tc_miss, &tc_evic));
     try std.testing.expectEqual(tc_miss - harness.k_mg_cells, tc_evic);
 
     // (3) The working set genuinely dwarfs the decoded budget (>= 100x).

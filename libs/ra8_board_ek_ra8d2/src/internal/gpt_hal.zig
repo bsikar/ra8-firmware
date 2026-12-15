@@ -11,8 +11,12 @@ const ErrCode = gpt.ErrCode;
 
 const fw_if_abi = @import("fw_if_api").abi;
 const if_gpt_abi = @import("if_ra8_gpt").abi;
-pub fn fw_timer_ra8_iface() *const gpt.TimerIface { return @ptrCast(@alignCast(if_gpt_abi.fw_timer_ra8_iface())); }
-pub fn fw_pwm_ra8_iface() *const gpt.PwmIface { return @ptrCast(@alignCast(if_gpt_abi.fw_pwm_ra8_iface())); }
+pub fn fw_timer_ra8_iface() *const gpt.TimerIface {
+    return @ptrCast(@alignCast(if_gpt_abi.fw_timer_ra8_iface()));
+}
+pub fn fw_pwm_ra8_iface() *const gpt.PwmIface {
+    return @ptrCast(@alignCast(if_gpt_abi.fw_pwm_ra8_iface()));
+}
 pub fn fw_timer_bind(tmr: *gpt.FwTimer, iface: *const gpt.TimerIface, ctx: ?*anyopaque) ErrCode {
     return fw_if_abi.fw_timer_bind(tmr, iface, ctx);
 }
@@ -20,4 +24,4 @@ pub fn fw_pwm_bind(pwm: *gpt.FwPwm, iface: *const gpt.PwmIface, ctx: ?*anyopaque
     return fw_if_abi.fw_pwm_bind(pwm, iface, ctx);
 }
 pub const ra8_pfs_route_peripheral = @import("ra8_hal").abi.ra8_pfs_route_peripheral;
-pub const ra8_pin_validator_release = @import("ra8_core").pin_validator.release;
+pub const ra8_pin_validator_release = @import("fw_core").pin_validator.release;

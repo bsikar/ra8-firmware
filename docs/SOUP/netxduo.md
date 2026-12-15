@@ -1,4 +1,4 @@
-> **Status: RETIRED (RA8FW-1639)** -- Upstream SOUP removed from `build.zig.zon` / `apps/shared_libs/third_party/` and replaced by first-party `libs/ra8_zig_tcpip`.
+> **Status: RETIRED (RA8FW-1639)** -- Upstream SOUP removed from `build.zig.zon` / `apps/shared_libs/third_party/` and replaced by first-party `libs/ra8_tcpip`.
 
 # SOUP Justification: Eclipse NetX Duo
 
@@ -61,7 +61,7 @@ firmware as Software Of Unknown Provenance (SOUP).
 - **NetX Secure is compiled by nothing.** `tests/zig_build_graph/middleware_soup.zig` adds
   `nx_secure/inc` to the include path and nothing else. All 314
   `nx_secure/` files are outside the build graph. TLS in this firmware is Mbed
-  TLS behind `libs/ra8_tls/`; no NetX TLS record layer exists in any image, so
+  TLS behind `libs/fw_tls/`; no NetX TLS record layer exists in any image, so
   this qualification makes no TLS claim.
 - **NetX Crypto is compiled by nothing either.** All 56
   `crypto_libraries/src` TUs used to be globbed into every NetX image, with no
@@ -73,7 +73,7 @@ firmware as Software Of Unknown Provenance (SOUP).
   `common/inc/nx_api.h` needs the `NX_CRYPTO_METHOD` struct definition; the
   core reads its fields and never calls a crypto function.
 - The OTA download path this document used to cite is gone: `threadx_ota_demo`
-  was deleted in `d38587e80`, and `libs/ra8_ota` has never referenced NetX --
+  was deleted in `d38587e80`, and `libs/fw_ota` has never referenced NetX --
   it takes a dependency-injected interface.
 
 ## Qualification basis
@@ -101,7 +101,7 @@ Accepted as-is per IEC 61508-3 Section 7.4.2.12 and DO-178C Section
 - The SOUP boundary is a single driver shim per link, and both shims are
   first-party: `port/netxduo/src/nx_ether_driver_ra8_eth.c` calls the
   `ra8_eth_*` HAL directly, and `nx_ether_driver_c6.c` bridges onto
-  `libs/ra8_c6link/`. (Neither goes through `libs/ra8_net_pal/`, whose
+  `libs/fw_c6link/`. (Neither goes through `libs/ra8_net_pal/`, whose
   consumers are `ra8_nsc_eth` and the host tests.)
 - No safety-critical control loop runs over the network, and nothing in the
   product image depends on the link: the consumers are bench and bring-up

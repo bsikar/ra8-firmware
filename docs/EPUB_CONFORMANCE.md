@@ -8,14 +8,14 @@
 
 The reader is a grayscale e-ink reading device (Kindle / Kobo class). It is **not**
 a web browser: there is no runtime DOM, no JavaScript, no media. Rendering is a
-zero-allocation, bounded, MC/DC-testable text-flow engine (`apps/shared_libs/reflow`) fed
-by a zero-heap EPUB container parser (`apps/shared_libs/epub`).
+zero-allocation, bounded, MC/DC-testable text-flow engine (`apps/shared_libs/fw_reflow`) fed
+by a zero-heap EPUB container parser (`apps/shared_libs/fw_epub`).
 
 ---
 
 ## 1. Container / package surface (accepted)
 
-Parsed by `apps/shared_libs/epub` (miniz for ZIP and the caller-owned bounded pure-C
+Parsed by `apps/shared_libs/fw_epub` (miniz for ZIP and the caller-owned bounded pure-C
 reader for XML), zero-heap:
 
 | Surface | Support |
@@ -38,7 +38,7 @@ opened" page; it never aborts the book.
 ## 2. XHTML element subset (rendered)
 
 The `reflow` v1 tokenizer recognizes the tags below
-(`apps/shared_libs/reflow/src/reflow_tokenize_lex.c`). This list is the **ratified element
+(`apps/shared_libs/fw_reflow/src/reflow_tokenize_lex.c`). This list is the **ratified element
 contract**:
 
 - **Block:** `<p>`, `<h1>`..`<h6>`, `<blockquote>`, `<ul>`, `<ol>`, `<li>`, `<hr>`.
@@ -70,10 +70,10 @@ surface is exactly:
    **because the chrome markup is authored in-tree**, so only the properties
    actually used are implemented.
 
-**`zig_layout` replaces `litehtml` (`RA8FW-1623` / `RA8FW-1624`).**
+**`fw_layout` replaces `litehtml` (`RA8FW-1623` / `RA8FW-1624`).**
 The vendored `litehtml` C++ engine and `reflow_v2.cpp` adapter are retired.
-The v2 reflow engine (`ra8_reflow_v2`) is backed by the first-party,
-freestanding, zero-heap `apps/shared_libs/zig_layout` engine (full CSS cascade,
+The v2 reflow engine (`fw_reflow_v2`) is backed by the first-party,
+freestanding, zero-heap `apps/shared_libs/fw_layout` engine (full CSS cascade,
 box model, tables, bidi, CJK line breaking, and deterministic display list).
 
 ---
@@ -112,10 +112,10 @@ Each unsupported feature has one defined behavior. None is undefined.
 
 | Contract clause | Source of truth |
 |-----------------|-----------------|
-| Container / package | `apps/shared_libs/epub/` |
-| Element subset + flow-through | `apps/shared_libs/reflow/src/reflow_tokenize_lex.c` (tag table) |
-| Block/heading/inline layout | `apps/shared_libs/reflow/src/reflow_layout.c` |
-| v2 CSS/box layout | `apps/shared_libs/zig_layout/` (`ra8_reflow_v2`) |
+| Container / package | `apps/shared_libs/fw_epub/` |
+| Element subset + flow-through | `apps/shared_libs/fw_reflow/src/reflow_tokenize_lex.c` (tag table) |
+| Block/heading/inline layout | `apps/shared_libs/fw_reflow/src/reflow_layout.c` |
+| v2 CSS/box layout | `apps/shared_libs/fw_layout/` (`fw_reflow_v2`) |
 
 Changes to the accepted element set or a degradation behavior must update this
 document in the same change.

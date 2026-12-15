@@ -8,7 +8,7 @@
 
 const stream = @import("stream.zig");
 const clock = @import("clock_types.zig");
-const ra8_core = @import("ra8_core");
+const fw_core = @import("fw_core");
 const hal_abi = @import("ra8_hal").abi;
 const fw_if_abi = @import("fw_if_api").abi;
 const if_cgc_abi = @import("if_ra8_cgc").abi;
@@ -68,11 +68,15 @@ pub const GlcdcCfg = extern struct {
 };
 
 pub const ra8_mstp_init = hal_abi.ra8_mstp_init;
-pub const ra8_time_init = ra8_core.time.init;
+pub const ra8_time_init = fw_core.time.init;
 pub const ra8_cgc_init = hal_abi.ra8_cgc_init;
-pub fn ra8_cgc_get_clock_hz(id: u32, out_hz: *u32) ErrCode { return hal_abi.ra8_cgc_get_clock_hz(@intCast(id), out_hz); }
+pub fn ra8_cgc_get_clock_hz(id: u32, out_hz: *u32) ErrCode {
+    return hal_abi.ra8_cgc_get_clock_hz(@intCast(id), out_hz);
+}
 pub const ra8_isr_globals_enable = hal_abi.ra8_isr_globals_enable;
-pub fn ra8_glcdc_init(cfg: *const GlcdcCfg) ErrCode { return hal_abi.ra8_glcdc_init(cfg); }
+pub fn ra8_glcdc_init(cfg: *const GlcdcCfg) ErrCode {
+    return hal_abi.ra8_glcdc_init(cfg);
+}
 pub const ra8_glcdc_set_background_color = hal_abi.ra8_glcdc_set_background_color;
 pub const ra8_glcdc_start = hal_abi.ra8_glcdc_start;
 
@@ -84,13 +88,23 @@ pub extern fn ra8_board_clocks_init(out_rates: *ClockRates) ErrCode;
 pub extern fn ra8_board_uart_console_init(baud: u32) ErrCode;
 pub extern fn ra8_board_led_init(led: u8) ErrCode;
 
-pub fn ra8_pfs_route_peripheral(pin: u16, psel: u32, owner: [*:0]const u8) ErrCode { return hal_abi.ra8_pfs_route_peripheral(pin, @intCast(psel), owner); }
+pub fn ra8_pfs_route_peripheral(pin: u16, psel: u32, owner: [*:0]const u8) ErrCode {
+    return hal_abi.ra8_pfs_route_peripheral(pin, @intCast(psel), owner);
+}
 pub const ra8_pfs_set_drive_strength = hal_abi.ra8_pfs_set_drive_strength;
-pub fn ra8_gpio_output_init(pin: u16, init_level: u32) ErrCode { return hal_abi.ra8_gpio_output_init(pin, @intCast(init_level)); }
-pub fn ra8_gpio_write(pin: u16, level: u32) ErrCode { return hal_abi.ra8_gpio_write(pin, @intCast(level)); }
-pub fn ra8_sci_init(channel: u8, cfg: *const SciCfg) ErrCode { return hal_abi.ra8_sci_init(channel, @ptrCast(cfg)); }
+pub fn ra8_gpio_output_init(pin: u16, init_level: u32) ErrCode {
+    return hal_abi.ra8_gpio_output_init(pin, @intCast(init_level));
+}
+pub fn ra8_gpio_write(pin: u16, level: u32) ErrCode {
+    return hal_abi.ra8_gpio_write(pin, @intCast(level));
+}
+pub fn ra8_sci_init(channel: u8, cfg: *const SciCfg) ErrCode {
+    return hal_abi.ra8_sci_init(channel, @ptrCast(cfg));
+}
 pub const ra8_sci_write_polling = hal_abi.ra8_sci_write_polling;
-pub fn ra8_sci_getc_polling(channel: u8, out_byte: *u8) ErrCode { return hal_abi.ra8_sci_getc_polling(channel, out_byte); }
+pub fn ra8_sci_getc_polling(channel: u8, out_byte: *u8) ErrCode {
+    return hal_abi.ra8_sci_getc_polling(channel, out_byte);
+}
 pub const ra8_sci_flush = hal_abi.ra8_sci_flush;
 
 /// `ra8_etha_config_t`. `initial_mode` is `enum : uint8_t` in the header.
@@ -118,12 +132,18 @@ pub const RmacConfig = extern struct {
 
 pub const ra8_mstp_enable = hal_abi.ra8_mstp_enable;
 pub const ra8_cgc_eswclk_init = hal_abi.ra8_cgc_eswclk_init;
-pub fn ra8_cgc_eswclk_hz(out_hz: *u32) ErrCode { return hal_abi.ra8_cgc_eswclk_hz(out_hz); }
+pub fn ra8_cgc_eswclk_hz(out_hz: *u32) ErrCode {
+    return hal_abi.ra8_cgc_eswclk_hz(out_hz);
+}
 pub const ra8_eth_coma_bringup = hal_abi.ra8_eth_coma_bringup;
 pub const ra8_eth_rgmii_select = hal_abi.ra8_eth_rgmii_select;
-pub fn ra8_etha_init(port: u8, cfg: *const EthaConfig) ErrCode { return hal_abi.ra8_etha_init(port, @ptrCast(cfg)); }
+pub fn ra8_etha_init(port: u8, cfg: *const EthaConfig) ErrCode {
+    return hal_abi.ra8_etha_init(port, @ptrCast(cfg));
+}
 pub const ra8_etha_set_mode = hal_abi.ra8_etha_set_mode;
-pub fn ra8_rmac_init(port: u8, cfg: *const RmacConfig) ErrCode { return hal_abi.ra8_rmac_init(port, @ptrCast(cfg)); }
+pub fn ra8_rmac_init(port: u8, cfg: *const RmacConfig) ErrCode {
+    return hal_abi.ra8_rmac_init(port, @ptrCast(cfg));
+}
 pub const ra8_rmac_mdio_c22_read = hal_abi.ra8_rmac_mdio_c22_read;
 pub const ra8_rmac_mdio_c22_write = hal_abi.ra8_rmac_mdio_c22_write;
 
@@ -178,9 +198,13 @@ pub const GptPwmPinCfg = extern struct {
     disable_on_fault: u8,
 };
 
-pub fn ra8_gpt_init(channel: u8, cfg: *const GptCfg) ErrCode { return hal_abi.ra8_gpt_init(channel, @ptrCast(cfg)); }
-pub fn ra8_gpt_pwm_pin_configure(channel: u8, pin: u8, cfg: *const GptPwmPinCfg) ErrCode { return hal_abi.ra8_gpt_pwm_pin_configure(channel, pin, @ptrCast(cfg)); }
-pub const ra8_delay_ms = ra8_core.time.delayMs;
+pub fn ra8_gpt_init(channel: u8, cfg: *const GptCfg) ErrCode {
+    return hal_abi.ra8_gpt_init(channel, @ptrCast(cfg));
+}
+pub fn ra8_gpt_pwm_pin_configure(channel: u8, pin: u8, cfg: *const GptPwmPinCfg) ErrCode {
+    return hal_abi.ra8_gpt_pwm_pin_configure(channel, pin, @ptrCast(cfg));
+}
+pub const ra8_delay_ms = fw_core.time.delayMs;
 
 /// `ra8_i2c_bus_ops_t`, the Ring-3 facade the sensor driver is handed.
 pub const I2cBusOps = extern struct {
@@ -213,7 +237,7 @@ pub const IoI2cBus = extern struct {
 /// The two `ra8_io` entry points the camera adapter needs, both weak.
 ///
 /// The C build dropped `..._camera.c` from the board glob unless the app
-/// named `ra8_io`, `ra8_io_bus` or `ra8_camera` in LIBS, because the bus
+/// named `ra8_io`, `ra8_io_bus` or `fw_camera` in LIBS, because the bus
 /// backend lives there. A Zig static archive is a single compilation unit, so
 /// that per-file gate has nowhere left to attach: the camera code is in the
 /// archive whether the app asked for it or not. Declaring both sinks weak
@@ -250,8 +274,12 @@ pub const TouchCfg = extern struct {
     max_points: u8,
 };
 
-pub fn ra8_i3c_init(channel: u8, cfg: *const I3cCfg) ErrCode { return hal_abi.ra8_i3c_init(channel, cfg); }
-pub fn ra8_touch_open(cfg: *const TouchCfg) ErrCode { return hal_abi.ra8_touch_open(cfg); }
+pub fn ra8_i3c_init(channel: u8, cfg: *const I3cCfg) ErrCode {
+    return hal_abi.ra8_i3c_init(channel, cfg);
+}
+pub fn ra8_touch_open(cfg: *const TouchCfg) ErrCode {
+    return hal_abi.ra8_touch_open(cfg);
+}
 
 /// The third `ra8_io` sink, weak for the same reason as the two above: the C
 /// build dropped `..._touch.c` from the board glob unless the app named
@@ -324,15 +352,21 @@ pub const I2cCfg = extern struct {
     pclkb_hz: u32,
 };
 
-pub fn ra8_ssie_init(channel: u8, cfg: *const SsieCfg) ErrCode { return hal_abi.ra8_ssie_init(channel, cfg); }
+pub fn ra8_ssie_init(channel: u8, cfg: *const SsieCfg) ErrCode {
+    return hal_abi.ra8_ssie_init(channel, cfg);
+}
 pub fn ra8_ssie_write_buffer(channel: u8, data: [*]const u32, len: u16, out_written: *u16) ErrCode {
     return hal_abi.ra8_ssie_write_buffer(channel, data, len, out_written);
 }
-pub fn ra8_i2c_init(channel: u8, cfg: *const I2cCfg) ErrCode { return hal_abi.ra8_i2c_init(channel, @ptrCast(cfg)); }
+pub fn ra8_i2c_init(channel: u8, cfg: *const I2cCfg) ErrCode {
+    return hal_abi.ra8_i2c_init(channel, @ptrCast(cfg));
+}
 pub fn ra8_i2c_write(channel: u8, addr_7b: u8, data: [*]const u8, len: usize, send_stop: bool) ErrCode {
     return hal_abi.ra8_i2c_write(channel, addr_7b, data, @intCast(len), send_stop);
 }
-pub fn ra8_gpio_input_init(pin: u16, pull: u32) ErrCode { return hal_abi.ra8_gpio_input_init(pin, @intCast(pull)); }
+pub fn ra8_gpio_input_init(pin: u16, pull: u32) ErrCode {
+    return hal_abi.ra8_gpio_input_init(pin, @intCast(pull));
+}
 pub fn ra8_gpio_read(pin: u16, out_level: *u32) ErrCode {
     var lvl: u8 = 0;
     const rc = hal_abi.ra8_gpio_read(pin, &lvl);
@@ -342,8 +376,12 @@ pub fn ra8_gpio_read(pin: u16, out_level: *u32) ErrCode {
 pub const ra8_gpio_release = hal_abi.ra8_gpio_release;
 pub const ra8_mpc_set_open_drain = hal_abi.ra8_mpc_set_open_drain;
 pub const ra8_cgc_usbhs_pll_enable = hal_abi.ra8_cgc_usbhs_pll_enable;
-pub fn ra8_usb_device_init(speed: u32) ErrCode { return hal_abi.ra8_usb_device_init(@intCast(speed)); }
-pub fn ra8_usb_host_init(speed: u32) ErrCode { return hal_abi.ra8_usb_host_init(@intCast(speed)); }
+pub fn ra8_usb_device_init(speed: u32) ErrCode {
+    return hal_abi.ra8_usb_device_init(@intCast(speed));
+}
+pub fn ra8_usb_host_init(speed: u32) ErrCode {
+    return hal_abi.ra8_usb_host_init(@intCast(speed));
+}
 
 /// `ra8_board_info_t` from the board's connectors header: three borrowed
 /// string pointers, never owned by the caller.
@@ -363,7 +401,9 @@ pub const IcuIrqCfg = extern struct {
 pub const IsrHandler = *const fn (?*anyopaque) callconv(.c) void;
 
 pub const ra8_gpio_toggle = hal_abi.ra8_gpio_toggle;
-pub fn ra8_icu_configure_irq_pin(irq_num: u8, cfg: *const IcuIrqCfg) ErrCode { return hal_abi.ra8_icu_configure_irq_pin(irq_num, cfg); }
+pub fn ra8_icu_configure_irq_pin(irq_num: u8, cfg: *const IcuIrqCfg) ErrCode {
+    return hal_abi.ra8_icu_configure_irq_pin(irq_num, cfg);
+}
 pub fn ra8_isr_register(event: u16, handler: IsrHandler, ctx: ?*anyopaque, priority: u8, out_slot: ?*u16) ErrCode {
     return hal_abi.ra8_isr_register(event, handler, ctx, priority, out_slot);
 }

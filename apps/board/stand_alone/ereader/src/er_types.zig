@@ -117,18 +117,18 @@ pub const er_panel_state_t = extern struct {
     initialized: bool = false,
 };
 
-pub const ra8_gfx_format_t = enum(u8) {
+pub const fw_gfx_format_t = enum(u8) {
     rgb565 = 2,
     rgb888 = 3,
     argb8888 = 4,
 };
 
-pub const ra8_gfx_font_t = opaque {};
+pub const fw_gfx_font_t = opaque {};
 
-pub const ra8_gfx_accel_t = extern struct {
+pub const fw_gfx_accel_t = extern struct {
     fill_rect: ?*const fn (?*anyopaque, i32, i32, u16, u16, u32) callconv(.c) ra8_err_t = null,
     blit_gray8: ?*const fn (?*anyopaque, ?[*]const u8, u16, u16, i32, i32, i32, i32, i32, i32) callconv(.c) ra8_err_t = null,
-    blit: ?*const fn (?*anyopaque, ?*const anyopaque, u16, u16, ra8_gfx_format_t, i32, i32, i32, i32, i32, i32) callconv(.c) ra8_err_t = null,
+    blit: ?*const fn (?*anyopaque, ?*const anyopaque, u16, u16, fw_gfx_format_t, i32, i32, i32, i32, i32, i32) callconv(.c) ra8_err_t = null,
     ctx: ?*anyopaque = null,
 };
 
@@ -314,9 +314,9 @@ pub const k_display_event_chapter: display_turn_event_t = .chapter;
 pub const k_er_refresh_fast: er_refresh_mode_t = .fast;
 pub const k_er_refresh_full: er_refresh_mode_t = .full;
 pub const k_er_refresh_fast_clean: er_refresh_mode_t = .fast_clean;
-pub const k_ra8_gfx_format_rgb565: ra8_gfx_format_t = .rgb565;
-pub const k_ra8_gfx_format_rgb888: ra8_gfx_format_t = .rgb888;
-pub const k_ra8_gfx_format_argb8888: ra8_gfx_format_t = .argb8888;
+pub const k_ra8_gfx_format_rgb565: fw_gfx_format_t = .rgb565;
+pub const k_ra8_gfx_format_rgb888: fw_gfx_format_t = .rgb888;
+pub const k_ra8_gfx_format_argb8888: fw_gfx_format_t = .argb8888;
 pub const k_er_lp_status_booting: er_lp_mbox_status_t = .booting;
 pub const k_er_lp_status_holding: er_lp_mbox_status_t = .holding;
 pub const k_er_lp_status_turning: er_lp_mbox_status_t = .turning;

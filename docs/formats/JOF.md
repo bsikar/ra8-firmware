@@ -1,7 +1,7 @@
 # JOF -- The Jump-Offset Band-Tile Atlas
 
 **Magic:** `JOF1` (header), `JOFE` (footer) &nbsp;|&nbsp;
-**Library:** `apps/shared_libs/jof` &nbsp;|&nbsp;
+**Library:** `apps/shared_libs/fw_jof` &nbsp;|&nbsp;
 **Extension:** `.jof` &nbsp;|&nbsp;
 **Covers:** full-resolution pages, longstrip scroll, codec policy
 
@@ -51,7 +51,7 @@ manga page possible at all.
 One format serves three consumers, which is the other half of the point:
 
 - **Full-resolution in-EPUB manga pages**: a 2-D tile grid paged through
-  `ra8_tile_cache` by the `epub_img_tiles` binder.
+  `fw_tile_cache` by the `epub_img_tiles` binder.
 - **Longstrip band-scroll**: a *band-tile* is just a tile as wide as the
   whole image (`tile_w == width`), so there is one tile column and the tile
   index **is** the band index -- O(1) seek to any scroll position.
@@ -146,7 +146,7 @@ manga page that has already been JPEG-compressed once should not acquire fresh
 ringing artifacts just because the device wanted smaller tiles.
 
 DEFLATE is lossless, it is already in the tree (miniz, reached through
-`ra8_compress()` / `ra8_decompress()`), it inflates a 64 KiB tile in
+`fw_compress()` / `ra8_decompress()`), it inflates a 64 KiB tile in
 bounded RAM with **zero heap**, and it compresses the flat colour regions and
 sharp line art that dominate manga extremely well. Codec 0 (raw) remains for
 atlases small enough that decode time matters more than size.
@@ -547,7 +547,7 @@ digraph residency {
   ram [shape=record, fillcolor="#dff0e4", color="#5f9e72",
        label="{SRAM working set|{<s>scratch\n(stored tile)|<o>out_px\n(decoded tile)|<i>info\n24 B}}"];
   cache [shape=box, style="rounded,filled", fillcolor="#e8eef7", color="#5a7ca6",
-         label="ra8_tile_cache\n(N decoded tiles,\ncaller-sized)"];
+         label="fw_tile_cache\n(N decoded tiles,\ncaller-sized)"];
 
   store -> ram [label="pread: 8 B index entry,\nthen length B tile"];
   ram -> cache [label="decoded tile"];
@@ -815,7 +815,7 @@ product requirement the format exists to serve.
 
 #### Import on the device
 
-`epub_tile_binder_import()` (`apps/shared_libs/epub`) is the device-side driver,
+`epub_tile_binder_import()` (`apps/shared_libs/fw_epub`) is the device-side driver,
 and it is a thin one -- there is no separate device transcoder:
 
 1. **Classify.** A 4-byte positioned read sniffs the entry. If it already
@@ -1077,7 +1077,7 @@ different attacks:
    (`tw * th * bpp`) *before* it inflates, and `out_cap` must already cover it.
    A bomb cannot write past the output buffer because the buffer was sized from
    validated geometry, not from anything the compressed stream claims.
-2. **`ra8_decomp_limits_t`**, the shared cap in `ra8_core`: a hard **64 MiB**
+2. **`ra8_decomp_limits_t`**, the shared cap in `fw_core`: a hard **64 MiB**
    output ceiling and a **1024:1** expansion-ratio ceiling, enforced inside
    `ra8_decompress()`. This is the backstop that protects every DEFLATE
    consumer in the tree, so a bug in any single caller's size arithmetic still

@@ -1,6 +1,6 @@
 # ereader_chrome
 
-Builds a representative e-reader chrome screen as an `ra8_box` tree -- a status
+Builds a representative e-reader chrome screen as an `fw_box` tree -- a status
 bar over a two-column grid of book cells -- lays it out into a fixed frame,
 renders the boxes and labels into an RGB565 framebuffer in internal SRAM with
 the bundled bitmap font, and hashes the framebuffer. It closes the

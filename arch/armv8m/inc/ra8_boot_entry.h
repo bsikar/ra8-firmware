@@ -107,7 +107,7 @@ void Default_Handler(void);
  * That coupling is why the declaration sits behind `__STDC_HOSTED__ == 0`,
  * which `-ffreestanding` sets and a hosted build does not. The guard is not
  * defensive dressing: this header is reachable from host builds (the unit
- * tests compile `ra8_core` natively), and an unguarded `void main(void);`
+ * tests compile `fw_core` natively), and an unguarded `void main(void);`
  * makes every hosted translation unit that includes it fail with
  * `conflicting types for 'main'` against its own ISO `int main`. The
  * declaration therefore exists exactly where its contract does.

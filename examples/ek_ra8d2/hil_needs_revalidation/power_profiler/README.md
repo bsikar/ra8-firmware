@@ -1,6 +1,6 @@
 # power_profiler
 
-Smoke test for `ra8_power_profile`, the enter/exit dwell-time accumulator. It
+Smoke test for `fw_power_profile`, the enter/exit dwell-time accumulator. It
 walks the four interesting RA8D2 power states in a loop -- a busy spin under
 ACTIVE, then SLEEP, DEEP_SLEEP and SOFTWARE_STANDBY, each woken by SysTick --
 and reports the accumulated dwell of each region. LED1 toggles per cycle and

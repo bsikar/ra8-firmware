@@ -256,7 +256,7 @@ test "raw open reaches the native format and caps follow it" {
     var m = vfs.FsMount{ .backend = @splat(0), .type = vfs.fs_type_exfat };
     try std.testing.expectEqual(ns.ok, vfs.ra8_io_vfs_mount("fl", &m));
     var raw: ?*anyopaque = null;
-    // The stubbed ra8_fs refuses the open; the error comes back unchanged.
+    // The stubbed fw_fs refuses the open; the error comes back unchanged.
     try std.testing.expectEqual(ns.err_not_supported, vfs.ra8_io_vfs_open("fl:/a", vfs.mode_read, &raw));
     try std.testing.expectEqual(ns.ok, vfs.ra8_io_vfs_mount_auto("sd", &backend));
     try std.testing.expectEqual(ns.err_not_supported, vfs.ra8_io_vfs_open("sd:/a", vfs.mode_read, &raw));

@@ -1,12 +1,12 @@
 # widget_app
 
-Headless gate proving the `ra8_widget` compositor and the `ra8_app`
+Headless gate proving the `fw_widget` compositor and the `fw_app`
 framework work end to end on the M85.
 
-Two apps register into an `ra8_app` registry. Each is a widget tree -- a
+Two apps register into an `fw_app` registry. Each is a widget tree -- a
 fixed-height status bar over a flex content widget -- laid out by
-`ra8_widget_layout_stack` (delegating to `ra8_box`) and drawn by each widget's
-`render` callback through `ra8_gfx` into a small off-screen RGB565 framebuffer.
+`fw_widget_layout_stack` (delegating to `fw_box`) and drawn by each widget's
+`render` callback through `fw_gfx` into a small off-screen RGB565 framebuffer.
 Launching the second app fires the focus lifecycle (`on_leave` then `on_enter`)
 before compositing it. The banner hashes both composites, so the gate asserts
 that both apps registered, that the two composites are distinct, that the

@@ -48,13 +48,13 @@ pub fn imageLoader(
 }
 
 pub fn textLeft(x: i32, y: i32, str: [*:0]const u8, color: u32) void {
-    _ = abi.ra8_gfx_text_out(x, y, str, &abi.ra8_gfx_font_8x16, color, abi.k_er_paper);
+    _ = abi.fw_gfx_text_out(x, y, str, &abi.fw_gfx_font_8x16, color, abi.k_er_paper);
 }
 
 pub fn textRight(right: i32, y: i32, str: [*:0]const u8, color: u32) void {
     var w: u32 = 0;
     var h: u32 = 0;
-    if (abi.ra8_gfx_text_size(str, &abi.ra8_gfx_font_8x16, &w, &h) != abi.k_ra8_ok) return;
+    if (abi.fw_gfx_text_size(str, &abi.fw_gfx_font_8x16, &w, &h) != abi.k_ra8_ok) return;
     textLeft(right - @as(i32, @intCast(w)), y, str, color);
 }
 
@@ -93,16 +93,16 @@ fn makeContainer(kind: u8, fixed: i16, pad: i16, gap: i16, cols: u8) abi.Ra8Box 
 
 fn buildToolbar(tree: *abi.Ra8BoxTree, parent: i16) void {
     const tb_t = makeContainer(abi.k_ra8_box_stack_h, @intCast(abi.k_er_toolbar_h), @intCast(abi.k_er_pad_ui), @intCast(abi.k_er_pad_ui), 1);
-    const tb = abi.ra8_box_add(tree, parent, &tb_t);
+    const tb = abi.fw_box_add(tree, parent, &tb_t);
 
     var srch_t = makeLeaf(0, 1, abi.k_ra8_box_no_colour, abi.k_er_ink);
     srch_t.tag = @intCast(abi.k_er_act_search);
-    const srch: usize = @intCast(abi.ra8_box_add(tree, tb, &srch_t));
+    const srch: usize = @intCast(abi.fw_box_add(tree, tb, &srch_t));
     s_label[srch] = state.k_er_search_hint;
     s_label_col[srch] = abi.k_er_ink_muted;
 
     const cnt_t = makeLeaf(abi.k_er_count_w, 0, abi.k_ra8_box_no_colour, abi.k_er_ink);
-    const cnt: usize = @intCast(abi.ra8_box_add(tree, tb, &cnt_t));
+    const cnt: usize = @intCast(abi.fw_box_add(tree, tb, &cnt_t));
     s_label[cnt] = state.k_er_count_text;
     s_label_col[cnt] = abi.k_er_ink_muted;
 }
@@ -110,29 +110,29 @@ fn buildToolbar(tree: *abi.Ra8BoxTree, parent: i16) void {
 fn addBookTile(tree: *abi.Ra8BoxTree, grid: i16, book: *const state.ErBook) void {
     var tile_t = makeContainer(abi.k_ra8_box_stack_v, 0, 0, abi.k_er_tile_gap, 1);
     tile_t.tag = @intCast(abi.k_er_act_open_book);
-    const tile = abi.ra8_box_add(tree, grid, &tile_t);
+    const tile = abi.fw_box_add(tree, grid, &tile_t);
 
     const cover_t = makeLeaf(0, 1, abi.k_er_fill, abi.k_er_ink);
-    _ = abi.ra8_box_add(tree, tile, &cover_t);
+    _ = abi.fw_box_add(tree, tile, &cover_t);
 
     const lbl_t = makeLeaf(abi.k_er_card_label_h, 0, abi.k_ra8_box_no_colour, abi.k_ra8_box_no_colour);
-    const title: usize = @intCast(abi.ra8_box_add(tree, tile, &lbl_t));
+    const title: usize = @intCast(abi.fw_box_add(tree, tile, &lbl_t));
     s_label[title] = book.title;
-    const auth: usize = @intCast(abi.ra8_box_add(tree, tile, &lbl_t));
+    const auth: usize = @intCast(abi.fw_box_add(tree, tile, &lbl_t));
     s_label[auth] = book.author;
     s_label_col[auth] = abi.k_er_ink_muted;
 
     const bar_t = makeLeaf(abi.k_er_card_bar_h, 0, abi.k_er_rule_soft, abi.k_ra8_box_no_colour);
-    const bar: usize = @intCast(abi.ra8_box_add(tree, tile, &bar_t));
+    const bar: usize = @intCast(abi.fw_box_add(tree, tile, &bar_t));
     s_progress[bar] = @intCast(book.pct);
 }
 
 fn buildNav(tree: *abi.Ra8BoxTree, parent: i16) void {
     const nav_t = makeContainer(abi.k_ra8_box_stack_h, @intCast(abi.k_er_nav_h), 0, 0, 1);
-    const nav = abi.ra8_box_add(tree, parent, &nav_t);
+    const nav = abi.fw_box_add(tree, parent, &nav_t);
     for (state.k_er_nav_items, 0..) |item_lbl, i| {
         const item_t = makeLeaf(0, 1, abi.k_ra8_box_no_colour, abi.k_ra8_box_no_colour);
-        const item: usize = @intCast(abi.ra8_box_add(tree, nav, &item_t));
+        const item: usize = @intCast(abi.fw_box_add(tree, nav, &item_t));
         s_label[item] = item_lbl;
         s_label_col[item] = if (i == 0) abi.k_er_ink else abi.k_er_ink_muted;
     }
@@ -164,27 +164,27 @@ fn bookMatches(book: *const state.ErBook) bool {
 
 fn buildLibrary(tree: *abi.Ra8BoxTree, frame: *const abi.Ra8UiRect) void {
     resetSideTables();
-    _ = abi.ra8_box_tree_init(tree, &s_nodes, @intCast(abi.k_er_max_nodes));
+    _ = abi.fw_box_tree_init(tree, &s_nodes, @intCast(abi.k_er_max_nodes));
 
     const root_t = makeContainer(abi.k_ra8_box_stack_v, 0, 0, 0, 1);
-    const root = abi.ra8_box_add(tree, abi.k_ra8_box_none, &root_t);
+    const root = abi.fw_box_add(tree, abi.k_ra8_box_none, &root_t);
 
     const sb_t = makeLeaf(@intCast(abi.k_er_statusbar_h), 0, abi.k_ra8_box_no_colour, abi.k_ra8_box_no_colour);
-    const sb = abi.ra8_box_add(tree, root, &sb_t);
+    const sb = abi.fw_box_add(tree, root, &sb_t);
     s_label[@intCast(sb)] = state.k_er_lib_heading;
     s_lib_body_first = @intCast(sb + 1);
 
     buildToolbar(tree, root);
 
     const grid_t = makeContainer(abi.k_ra8_box_grid, 0, @intCast(abi.k_er_pad_ui), abi.k_er_grid_gap, abi.k_er_grid_cols);
-    const grid = abi.ra8_box_add(tree, root, &grid_t);
+    const grid = abi.fw_box_add(tree, root, &grid_t);
     for (&state.k_er_books) |*book| {
         if (!bookMatches(book)) continue;
         addBookTile(tree, grid, book);
     }
 
     buildNav(tree, root);
-    _ = abi.ra8_box_layout(tree, root, frame);
+    _ = abi.fw_box_layout(tree, root, frame);
 }
 
 fn renderBoxnodes(from: u16, to: u16) void {
@@ -192,14 +192,14 @@ fn renderBoxnodes(from: u16, to: u16) void {
         const n = &s_nodes[i];
         const r = n.rect;
         if (n.fill != abi.k_ra8_box_no_colour) {
-            _ = abi.ra8_gfx_rect(r.x, r.y, r.w, r.h, n.fill, true);
+            _ = abi.fw_gfx_rect(r.x, r.y, r.w, r.h, n.fill, true);
         }
         if (n.border_w > 0 and n.border != abi.k_ra8_box_no_colour) {
-            _ = abi.ra8_gfx_rect(r.x, r.y, r.w, r.h, n.border, false);
+            _ = abi.fw_gfx_rect(r.x, r.y, r.w, r.h, n.border, false);
         }
         if (s_progress[i] >= 0) {
             const fillw = @divTrunc(r.w * @as(i32, s_progress[i]), abi.k_er_pct_full);
-            _ = abi.ra8_gfx_rect(r.x, r.y, fillw, r.h, abi.k_er_fill_deep, true);
+            _ = abi.fw_gfx_rect(r.x, r.y, fillw, r.h, abi.k_er_fill_deep, true);
         }
         if (s_label[i]) |lbl| {
             textLeft(r.x + abi.k_er_text_pad, r.y + abi.k_er_text_pad, lbl, s_label_col[i]);
@@ -226,21 +226,21 @@ fn collectTargets(tree: *const abi.Ra8BoxTree) void {
 fn libSbRender(w: *abi.Ra8Widget) callconv(.c) void {
     _ = w;
     renderBoxnodes(0, s_lib_body_first);
-    _ = abi.ra8_gfx_rect(0, abi.k_er_statusbar_h - abi.k_er_hair, state.s_fb.width_px, abi.k_er_hair, abi.k_er_rule, true);
+    _ = abi.fw_gfx_rect(0, abi.k_er_statusbar_h - abi.k_er_hair, state.s_fb.width_px, abi.k_er_hair, abi.k_er_rule, true);
     textRight(@as(i32, state.s_fb.width_px) - abi.k_er_pad_ui, abi.k_er_text_inset_y, state.k_er_status_right, abi.k_er_ink_muted);
 }
 
 fn libBodyRender(w: *abi.Ra8Widget) callconv(.c) void {
     _ = w;
     renderBoxnodes(s_lib_body_first, s_lib_node_count);
-    _ = abi.ra8_gfx_rect(0, @as(i32, state.s_fb.height_px) - abi.k_er_nav_h, state.s_fb.width_px, abi.k_er_hair, abi.k_er_rule, true);
+    _ = abi.fw_gfx_rect(0, @as(i32, state.s_fb.height_px) - abi.k_er_nav_h, state.s_fb.width_px, abi.k_er_hair, abi.k_er_rule, true);
 }
 
 const k_er_lib_sb_vt: abi.Ra8WidgetVtable = .{ .render = libSbRender };
 const k_er_lib_body_vt: abi.Ra8WidgetVtable = .{ .render = libBodyRender };
 
 pub fn renderLibrary() void {
-    _ = abi.ra8_gfx_clear(abi.k_er_paper);
+    _ = abi.fw_gfx_clear(abi.k_er_paper);
     var tree: abi.Ra8BoxTree = .{};
     const frame: abi.Ra8UiRect = .{ .x = 0, .y = 0, .w = state.s_fb.width_px, .h = state.s_fb.height_px };
     buildLibrary(&tree, &frame);
@@ -255,10 +255,10 @@ pub fn renderLibrary() void {
     bands[1].flex = 1;
     bands[1].visible = true;
     var band_scratch: [3]abi.Ra8Box = @splat(.{});
-    _ = abi.ra8_widget_layout_stack(&bands, 2, &frame, abi.k_ra8_widget_axis_col, 0, 0, &band_scratch, 3);
-    _ = abi.ra8_widget_invalidate(&bands[0], abi.k_ra8_widget_refresh_quality);
-    _ = abi.ra8_widget_invalidate(&bands[1], abi.k_ra8_widget_refresh_quality);
-    _ = abi.ra8_widget_render_dirty(&bands, 2);
+    _ = abi.fw_widget_layout_stack(&bands, 2, &frame, abi.k_ra8_widget_axis_col, 0, 0, &band_scratch, 3);
+    _ = abi.fw_widget_invalidate(&bands[0], abi.k_ra8_widget_refresh_quality);
+    _ = abi.fw_widget_invalidate(&bands[1], abi.k_ra8_widget_refresh_quality);
+    _ = abi.fw_widget_render_dirty(&bands, 2);
 }
 
 fn bindGlyphAtlas() void {
@@ -354,7 +354,7 @@ fn readSbRender(w: *abi.Ra8Widget) callconv(.c) void {
     const title_x = abi.k_er_pad_ui + (state.k_er_wordmark_advance_chars * abi.k_er_glyph_w);
     textLeft(title_x, abi.k_er_text_inset_y, state.k_er_book_title, abi.k_er_ink_muted);
     textRight(width - abi.k_er_pad_ui, abi.k_er_text_inset_y, state.k_er_status_right, abi.k_er_ink_muted);
-    _ = abi.ra8_gfx_rect(0, abi.k_er_statusbar_h - abi.k_er_hair, width, abi.k_er_hair, abi.k_er_rule, true);
+    _ = abi.fw_gfx_rect(0, abi.k_er_statusbar_h - abi.k_er_hair, width, abi.k_er_hair, abi.k_er_rule, true);
 }
 
 fn readBodyRender(w: *abi.Ra8Widget) callconv(.c) void {
@@ -367,18 +367,18 @@ fn readFooterRender(w: *abi.Ra8Widget) callconv(.c) void {
     const width: i32 = state.s_fb.width_px;
     const height: i32 = state.s_fb.height_px;
     const band_top = height - abi.k_er_footer_h;
-    _ = abi.ra8_gfx_rect(0, band_top, width, abi.k_er_hair, abi.k_er_rule, true);
+    _ = abi.fw_gfx_rect(0, band_top, width, abi.k_er_hair, abi.k_er_rule, true);
     const text_y = band_top + abi.k_er_progress_gap;
     textLeft(abi.k_er_pad_ui, text_y, state.k_er_book_title, abi.k_er_ink_muted);
     textRight(width - abi.k_er_pad_ui, text_y, state.k_er_page_label, abi.k_er_ink_muted);
     const track_x = abi.k_er_pad_ui;
     const track_w = width - (2 * abi.k_er_pad_ui);
     const track_y = height - abi.k_er_progress_gap - abi.k_er_progress_h;
-    _ = abi.ra8_gfx_rect(track_x, track_y, track_w, abi.k_er_progress_h, abi.k_er_rule_soft, true);
+    _ = abi.fw_gfx_rect(track_x, track_y, track_w, abi.k_er_progress_h, abi.k_er_rule_soft, true);
     const pg_cur: i32 = if (s_read_reflowed) @intCast(state.s_reading_page + 1) else abi.k_er_page_current;
     const pg_tot: i32 = if (s_read_reflowed) @intCast(state.s_reading_pages) else abi.k_er_page_total;
     const fill_w = @divTrunc(track_w * pg_cur, pg_tot);
-    _ = abi.ra8_gfx_rect(track_x, track_y, fill_w, abi.k_er_progress_h, abi.k_er_fill_deep, true);
+    _ = abi.fw_gfx_rect(track_x, track_y, fill_w, abi.k_er_progress_h, abi.k_er_fill_deep, true);
 }
 
 const k_er_read_sb_vt: abi.Ra8WidgetVtable = .{ .render = readSbRender };
@@ -386,7 +386,7 @@ const k_er_read_body_vt: abi.Ra8WidgetVtable = .{ .render = readBodyRender };
 const k_er_read_footer_vt: abi.Ra8WidgetVtable = .{ .render = readFooterRender };
 
 pub fn renderReading() void {
-    _ = abi.ra8_gfx_clear(abi.k_er_paper);
+    _ = abi.fw_gfx_clear(abi.k_er_paper);
     const frame: abi.Ra8UiRect = .{ .x = 0, .y = 0, .w = state.s_fb.width_px, .h = state.s_fb.height_px };
     var bands: [3]abi.Ra8Widget = @splat(.{});
     bands[0].vt = &k_er_read_sb_vt;
@@ -399,11 +399,11 @@ pub fn renderReading() void {
     bands[2].fixed = @intCast(abi.k_er_footer_h);
     bands[2].visible = true;
     var band_scratch: [4]abi.Ra8Box = @splat(.{});
-    _ = abi.ra8_widget_layout_stack(&bands, 3, &frame, abi.k_ra8_widget_axis_col, 0, 0, &band_scratch, 4);
+    _ = abi.fw_widget_layout_stack(&bands, 3, &frame, abi.k_ra8_widget_axis_col, 0, 0, &band_scratch, 4);
     for (0..3) |i| {
-        _ = abi.ra8_widget_invalidate(&bands[i], abi.k_ra8_widget_refresh_quality);
+        _ = abi.fw_widget_invalidate(&bands[i], abi.k_ra8_widget_refresh_quality);
     }
-    _ = abi.ra8_widget_render_dirty(&bands, 3);
+    _ = abi.fw_widget_render_dirty(&bands, 3);
 }
 
 pub fn pushLoc() void {

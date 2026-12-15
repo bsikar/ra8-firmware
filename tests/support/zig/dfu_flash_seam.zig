@@ -11,7 +11,7 @@
 //! Every entry returns `k_ra8_err_not_supported`, so a suite that does reach
 //! one fails on the result instead of passing on a write that never happened.
 
-/// `k_ra8_err_not_supported` (libs/ra8_core/inc/ra8_err.h).
+/// `k_ra8_err_not_supported` (libs/fw_core/inc/ra8_err.h).
 const not_supported: u16 = 0x107;
 
 export fn ra8_flash_open(cfg: ?*const anyopaque) u16 {

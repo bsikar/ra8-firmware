@@ -18,7 +18,7 @@ pub fn build(b: *std.Build) void {
         .default_target = ra8_build.hostDefaultTargetQuery(b),
     });
     const optimize = b.standardOptimizeOption(.{});
-    const core_mod = b.dependency("ra8_core", .{ .target = target, .optimize = optimize }).module("ra8_core");
+    const core_mod = b.dependency("fw_core", .{ .target = target, .optimize = optimize }).module("fw_core");
     const hal_mod = b.dependency("ra8_hal", .{ .target = target, .optimize = optimize }).module("ra8_hal");
     _ = b.addModule("ra8_sdmmc_spi", .{
         .root_source_file = b.path("src/ra8_sdmmc_spi.zig"),
@@ -27,7 +27,7 @@ pub fn build(b: *std.Build) void {
     });
 
     const library_module = b.createModule(.{
-        .imports = &.{ .{ .name = "ra8_core", .module = core_mod }, .{ .name = "ra8_hal", .module = hal_mod } },
+        .imports = &.{ .{ .name = "fw_core", .module = core_mod }, .{ .name = "ra8_hal", .module = hal_mod } },
         .root_source_file = b.path("src/ra8_sdmmc_spi_abi.zig"),
         .target = target,
         .optimize = optimize,
@@ -48,7 +48,7 @@ pub fn build(b: *std.Build) void {
     b.installArtifact(library);
 
     const abi_module = b.createModule(.{
-        .imports = &.{ .{ .name = "ra8_core", .module = core_mod }, .{ .name = "ra8_hal", .module = hal_mod } },
+        .imports = &.{ .{ .name = "fw_core", .module = core_mod }, .{ .name = "ra8_hal", .module = hal_mod } },
         .root_source_file = b.path("src/ra8_sdmmc_spi_abi.zig"),
         .target = target,
         .optimize = optimize,

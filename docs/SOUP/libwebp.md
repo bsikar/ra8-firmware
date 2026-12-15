@@ -1,4 +1,4 @@
-> **Status: RETIRED (RA8FW-1639)** -- Upstream SOUP removed from `build.zig.zon` / `apps/shared_libs/third_party/` and replaced by first-party `apps/shared_libs/zig_webp`.
+> **Status: RETIRED (RA8FW-1639)** -- Upstream SOUP removed from `build.zig.zon` / `apps/shared_libs/third_party/` and replaced by first-party `apps/shared_libs/fw_webp`.
 
 # SOUP Justification: libwebp (WebP decoder)
 
@@ -38,8 +38,8 @@ into this firmware as Software Of Unknown Provenance (SOUP).
 
 - **WebP decode** (VP8 lossy + VP8L lossless) for longstrip / manga / EPUB
   raster content, which is increasingly shipped as WebP that `stb_image`
-  cannot decode. Reached through the first-party `ra8_webp` facade
-  (`apps/shared_libs/webp/`) -- `ra8_webp_get_info()` / `ra8_webp_decode_rgba()` --
+  cannot decode. Reached through the first-party `fw_webp` facade
+  (`apps/shared_libs/fw_webp/`) -- `fw_webp_get_info()` / `fw_webp_decode_rgba()` --
   never through libwebp's API directly.
 - Integrity claim category: data-handling. The decoder consumes fully
   attacker-controlled initial-access content (a WebP inside a downloaded
@@ -47,13 +47,13 @@ into this firmware as Software Of Unknown Provenance (SOUP).
 - **Scope note -- where the decoder is wired, and where it is not.** The
   decoder is vendored, built, standalone-tested and fuzzed.
   Render-time decodes reach it through the band-tile producer:
-  `apps/shared_libs/jof/src/jof_produce_webp.c` normalises a decoded WebP into the
+  `apps/shared_libs/fw_jof/src/jof_produce_webp.c` normalises a decoded WebP into the
   band-tile format, so comic and EPUB **tiles** take WebP. That is the half of
   the longstrip work that landed before it closed on 2026-07-20. The other half did not: the
   `reflow` **inline small-image** path
-  (`apps/shared_libs/reflow/src/reflow_image.c`) is still `stb_image`-only and
+  (`apps/shared_libs/fw_reflow/src/reflow_image.c`) is still `stb_image`-only and
   fails a WebP closed. That residual arm is still open, and the seam comments in
-  `ra8_webp_abi.zig` / `ra8_webp.h` mark it with a `TODO`.
+  `fw_webp_abi.zig` / `fw_webp.h` mark it with a `TODO`.
 
 ## Qualification basis
 
@@ -77,7 +77,7 @@ Accepted as-is per IEC 61508-3 Section 7.4.2.12 and DO-178C Section 12.1.4:
 
 - The decoder runs only on locally staged content (book payloads); there is
   no network-driven decode path.
-- The `ra8_webp` facade bounds the declared dimensions
+- The `fw_webp` facade bounds the declared dimensions
   (`k_ra8_webp_max_dim = 8192` per axis) and the output buffer size before
   committing to a decode, so a malicious header cannot demand a
   multi-gigapixel buffer or overflow the RGBA output sizing.
@@ -98,7 +98,7 @@ has no heap (`_sbrk` traps after init, NASA Power-of-10 Rule 3). libwebp
 funnels every allocation through `WebPSafeMalloc` / `WebPSafeCalloc` /
 `WebPSafeFree` in this file. The vendored copy is patched **in place**, gated
 by the build define `-DRA8_WEBP_USE_ARENA`, so those three functions call the
-first-party `ra8_webp_arena_*` bump allocator (`apps/shared_libs/webp/`) instead of
+first-party `ra8_webp_arena_*` bump allocator (`apps/shared_libs/fw_webp/`) instead of
 libc `malloc` / `calloc` / `free`. Every changed line is delimited by an
 `RA8 LOCAL PATCH` comment that back-references this document; the patch is
 the single numbered
@@ -110,7 +110,7 @@ restructure the parser), and without the define the unmodified libc path is
 used (for host tooling with no arena bound). This mirrors how `stb_image` is fronted by
 `ra8_img_arena` (`apps/shared_libs/third_party/stb/stb_image_impl.c`); a **separate**
 sibling arena is used rather than reusing `ra8_img_arena` to keep the WebP
-decoder decoupled from `apps/shared_libs/reflow` (still true), and because
+decoder decoupled from `apps/shared_libs/fw_reflow` (still true), and because
 the WebP path additionally needs a zeroing `ra8_webp_arena_calloc`. The arena is a
 reference-counted bump allocator that fully drains after each decode; on
 exhaustion the hook returns `NULL` and libwebp propagates a clean decode
@@ -119,7 +119,7 @@ failure. On-target proof: `examples/.../webp_decode_demo` links **no** libc
 
 **Build flags (not source edits).** The vendored decoder is compiled with a
 blanket `-w -fno-strict-aliasing` (plus `-DRA8_WEBP_USE_ARENA`), applied by
-`ra8_webp_apply_soup_flags()` in `tests/zig_build_graph/middleware_soup.zig` -- the one
+`fw_webp_apply_soup_flags()` in `tests/zig_build_graph/middleware_soup.zig` -- the one
 module that owns the vendored-source recipe, called from
 `tests/zig_build_graph/middleware_soup.zig` for firmware apps and from
 `tests/zig_build_graph/middleware_soup.zig` for the host tests. (It lived inline in

@@ -891,19 +891,19 @@
       "--dep",
       "audio_abi_types",
       "-Mroot=src/audio_source_pdm_abi.zig",
-      "-Maudio_abi_types=../ra8_audio/src/abi_types.zig"
+      "-Maudio_abi_types=../fw_audio/src/abi_types.zig"
     ],
     "src/camera_source_ceu_abi.zig": [
       "--dep",
       "camera_abi_types",
       "-Mroot=src/camera_source_ceu_abi.zig",
-      "-Mcamera_abi_types=../ra8_camera/src/abi_types.zig"
+      "-Mcamera_abi_types=../fw_camera/src/abi_types.zig"
     ],
     "src/camera_ov5640_open_abi.zig": [
       "--dep",
       "camera_abi_types",
       "-Mroot=src/camera_ov5640_open_abi.zig",
-      "-Mcamera_abi_types=../ra8_camera/src/abi_types.zig"
+      "-Mcamera_abi_types=../fw_camera/src/abi_types.zig"
     ]
   },
   "minimum_tests": 1150

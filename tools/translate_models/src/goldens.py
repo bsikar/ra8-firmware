@@ -76,7 +76,7 @@ def preprocess_crop_rgb_to_u8_and_i8(
     spec: PreprocessSpec,
     quant: tuple[float, int] | QuantParams,
 ) -> tuple[bytes, bytes]:
-    """Run bit-identical Python Q16 crop+rotate+resize+quantize matching `ra8_translate`.
+    """Run bit-identical Python Q16 crop+rotate+resize+quantize matching `fw_translate`.
 
     Args:
         src_rgb: Packed `src_w * src_h * 3` RGB888 source pixels.
@@ -162,7 +162,7 @@ def preprocess_crop_rgb_to_u8_and_i8(
 
 
 def decode_ctc_greedy(scores: ScoreMatrix, tokens: list[str] | tuple[str, ...]) -> str:
-    """Greedy CTC collapse matching `ra8_translate_ctc_decode` (blank=0)."""
+    """Greedy CTC collapse matching `fw_translate_ctc_decode` (blank=0)."""
     out: list[str] = []
     prev = 0
     for step in range(scores.shape[0]):

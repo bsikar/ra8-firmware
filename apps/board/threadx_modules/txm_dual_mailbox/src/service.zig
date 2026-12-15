@@ -24,7 +24,7 @@ pub const Poke = struct { address: u32 };
 
 /// The word the server module tries to leave at `Poke.address`: "FAUL".
 pub const poke_value: u32 = 0x4641_554C;
-/// The `ra8_rpc` code CPU1's resident image refuses calls with once its
+/// The `fw_rpc` code CPU1's resident image refuses calls with once its
 /// module is gone: the first code the library leaves to applications.
 pub const module_gone: u16 = 0x0100;
 pub const Sum = struct { value: u32 };

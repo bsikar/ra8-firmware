@@ -1,9 +1,9 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! ZMOD relocatable module builder for `ra8_zig_rtos` (`RA8FW-1621`).
+//! ZMOD relocatable module builder for `fw_rtos` (`RA8FW-1621`).
 //! Compiles a Zig module root through Zig's C backend + ARM GCC (`-fpic`
-//! with `r9` GOT base), links once against `libs/ra8_zig_rtos/ld/zmod_module.ld`
+//! with `r9` GOT base), links once against `libs/fw_rtos/ld/zmod_module.ld`
 //! with `--emit-relocs`, and packs it into a `.zmod` binary using `zmod_pack`.
 
 const std = @import("std");
@@ -16,7 +16,7 @@ const table = @import("../../tools/check_txm_module_relocs/src/table.zig");
 const tool_dir = "tools/check_txm_module_relocs/src/";
 
 pub const entry_symbol = "demo_module_start";
-pub const linker_script = "libs/ra8_zig_rtos/ld/zmod_module.ld";
+pub const linker_script = "libs/fw_rtos/ld/zmod_module.ld";
 
 pub const link_flags = [_][]const u8{
     "-nostdlib",
@@ -77,10 +77,10 @@ fn cModule(b: *std.Build, core: Core, source: []const u8) *std.Build.Module {
 
 pub fn rootModule(b: *std.Build, core: Core, source: []const u8) *std.Build.Module {
     const root = cModule(b, core, source);
-    root.addImport("ra8_rpc", b.dependency("ra8_rpc", .{}).module("ra8_rpc"));
-    root.addImport("ra8_rpc_tx", b.dependency("ra8_rpc_tx", .{}).module("ra8_rpc_tx"));
-    root.addImport("ra8_zig_rtos", b.createModule(.{
-        .root_source_file = b.path("libs/ra8_zig_rtos/src/root.zig"),
+    root.addImport("fw_rpc", b.dependency("fw_rpc", .{}).module("fw_rpc"));
+    root.addImport("fw_rpc_tx", b.dependency("fw_rpc_tx", .{}).module("fw_rpc_tx"));
+    root.addImport("fw_rtos", b.createModule(.{
+        .root_source_file = b.path("libs/fw_rtos/src/root.zig"),
         .target = b.resolveTargetQuery(core.zigQuery()),
         .optimize = .ReleaseSmall,
         .unwind_tables = .none,
@@ -124,16 +124,16 @@ pub fn checker(b: *std.Build) *std.Build.Step.Compile {
 
 pub fn zmodPacker(b: *std.Build) *std.Build.Step.Compile {
     const rtos_mod = b.createModule(.{
-        .root_source_file = b.path("libs/ra8_zig_rtos/src/root.zig"),
+        .root_source_file = b.path("libs/fw_rtos/src/root.zig"),
         .target = b.graph.host,
         .optimize = .ReleaseFast,
     });
     const mod = b.createModule(.{
-        .root_source_file = b.path("libs/ra8_zig_rtos/src/zmod_pack.zig"),
+        .root_source_file = b.path("libs/fw_rtos/src/zmod_pack.zig"),
         .target = b.graph.host,
         .optimize = .ReleaseFast,
     });
-    mod.addImport("ra8_zig_rtos", rtos_mod);
+    mod.addImport("fw_rtos", rtos_mod);
     return b.addExecutable(.{
         .name = "zmod_pack",
         .root_module = mod,

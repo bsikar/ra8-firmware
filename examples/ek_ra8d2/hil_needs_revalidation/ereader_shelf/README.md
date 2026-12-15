@@ -14,14 +14,14 @@ comic archive (`.cbz` / `.cbr` / `.cbt`) opened by `comic`.
 cover API, so every screen is identical across all three sources; EPUB chapters
 arrive as XHTML and are stripped to the same plain text the reader word-wraps.
 
-Since `ra8_fs` gained VFAT long-name write the shelf keeps each source's
+Since `fw_fs` gained VFAT long-name write the shelf keeps each source's
 own name verbatim, and the classifier still accepts the legacy 8.3
 truncations so cards written by the old tools keep resolving.
 
 ## Everything is demand-paged, deliberately
 
 `.rabook` books are always demand-paged: the chunked RBKC reader
-backs an `ra8_vmem` page cache and single chunks inflate into cache frames as
+backs an `fw_vmem` page cache and single chunks inflate into cache frames as
 they are touched. There is intentionally no resident-versus-paged size
 threshold -- a small book never evicts anything from the SDRAM frame pool, so it
 behaves exactly like the old resident fast path, while a book larger than the

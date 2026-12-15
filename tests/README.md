@@ -34,8 +34,8 @@ cell of each row below and fails if it drifts from the tree in either direction
 | Subdirectory | What it holds |
 |---|---|
 | `bench/` | Host microbenchmarks under `src/`, not correctness tests: one `bench_ra8_*.c` per subject over the hand-written `bench/inc/ra8_bench.h` harness, each printing a CSV `name,iterations,ns_per_op,MB_per_s` row. |
-| `core/` | Core library unit tests: `ra8_core`, memory arenas, ring buffers, math, timestamping, error reporting, and task scheduler tests. |
-| `fixtures/` | Committed input data, grouped by kind: `webp/` decode bitstreams (also the fuzz seed corpus), `epub/` a real-EPUB probe harness, `ra8_fs/` a gzipped exFAT image, and the unzipped EPUB source trees the rabook parity tests read. |
+| `core/` | Core library unit tests: `fw_core`, memory arenas, ring buffers, math, timestamping, error reporting, and task scheduler tests. |
+| `fixtures/` | Committed input data, grouped by kind: `webp/` decode bitstreams (also the fuzz seed corpus), `epub/` a real-EPUB probe harness, `fw_fs/` a gzipped exFAT image, and the unzipped EPUB source trees the rabook parity tests read. |
 | `fuzz/` | libFuzzer harnesses under `src/`, one `fuzz_ra8_*.c` per target (contract in `fuzz/inc/fuzz_entry.h`). Built only under `RA8_FUZZ`; the registry is `RA8_FUZZ_TARGETS`, and `scripts/checks/run_fuzz.sh` drives a run. |
 | `golden/` | Pinned reference renders. Currently gzipped PPM framebuffers of the `ereader_ui` example, produced deterministically by `tools/ra8_emulator` and compared by `scripts/gen/ereader_golden.py` (invoked via `scripts/emu/smoke.sh ereader_ui`). |
 | `graphics/` | Graphics subsystem and display pipeline unit tests: GLCDC display controller, DRW2D vector accelerator, E-Ink refresh, and pixel format transforms. |
@@ -46,7 +46,7 @@ cell of each row below and fails if it drifts from the tree in either direction
 | `mocks/` | The hardware fakes linked in place of real peripherals under `RA8_OFF_TARGET`: a programmable MMIO fault seam, fake mmap'd register RAM, and fake DMA, IRQ, time, world, XSPI flash and LevelX NOR backends. |
 | `net/` | Network stack and protocol tests: Ethernet MAC, lwIP/NetX integrations, socket layers, and transport protocols. |
 | `security/` | Cryptography and security tests: RSIP engine, TRNG entropy, TrustZone NSC veneers, and memory protection. |
-| `storage/` | File system and storage driver tests: `ra8_fs` FAT12/16/32/exFAT, SDHI controller, LevelX NOR, and XSPI flash memory. |
+| `storage/` | File system and storage driver tests: `fw_fs` FAT12/16/32/exFAT, SDHI controller, LevelX NOR, and XSPI flash memory. |
 | `support/` | Shared test utilities: reusable implementations in `src/` and their authored contracts/fixtures in `inc/`. These are linked explicitly where needed and are not discovered as standalone tests. |
 | `usb/` | USB controller and class tests: USBFS/USBHS controllers, device mode, host stack, CDC-ACM, MSC, and HID classes. |
 | `wireless/` | Wireless and coprocessor interface tests: ESP32-C6 link protocol, Wi-Fi command framing, and BLE transport. |

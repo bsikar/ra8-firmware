@@ -11,7 +11,7 @@
 //! and completes a post-reset bidirectional exchange.
 
 const std = @import("std");
-const rpc = @import("ra8_rpc");
+const rpc = @import("fw_rpc");
 const ipc = rpc.ipc;
 const shared = @import("shared.zig");
 

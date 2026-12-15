@@ -2,13 +2,13 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! txm_dual_client_m33's start thread (RA8FW-842): txm_dual_mailbox's M85
-//! module, the `ra8_rpc` client. It began as txm_rpc_m33's (RA8FW-544).
+//! module, the `fw_rpc` client. It began as txm_rpc_m33's (RA8FW-544).
 //!
 //! It creates two ThreadX queues in its own memory, one each way, and hands
 //! them to the resident image as an application request; the resident image
 //! carries their messages across the mailbox block to CPU1's server module.
-//! Over them it runs an `ra8_rpc` client on a `QueueTransport`, each queue
-//! bound through `ra8_rpc_tx`'s module Api. It greets the server, calls `add`
+//! Over them it runs an `fw_rpc` client on a `QueueTransport`, each queue
+//! bound through `fw_rpc_tx`'s module Api. It greets the server, calls `add`
 //! `shared.pass_calls` times, a tick apart, and reports each sum. Then it
 //! calls `fault`, which kills CPU1's module, and waits for CPU1's resident
 //! image to refuse that call in its place; it reports that as `gone`.
@@ -18,9 +18,9 @@
 //! data, so the module is built through C and its start-up rebases them
 //! (RA8FW-539).
 
-const rtos = @import("ra8_zig_rtos");
-const rpc = @import("ra8_rpc");
-const rpc_tx = @import("ra8_rpc_tx");
+const rtos = @import("fw_rtos");
+const rpc = @import("fw_rpc");
+const rpc_tx = @import("fw_rpc_tx");
 const service = @import("service.zig");
 const shared = @import("shared.zig");
 const module = rpc_tx.module;

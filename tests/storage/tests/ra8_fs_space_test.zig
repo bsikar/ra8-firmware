@@ -124,19 +124,19 @@ fn spaceCycle(blocks: u32, fs_type: c.ra8_fs_type_t, label: [*:0]const u8) !void
     try std.testing.expectEqual(@as(u64, try indepFree(mount)), after.free_clusters);
 }
 
-test "ra8_fs free_space: FAT16 vs an independent FAT scan" {
+test "fw_fs free_space: FAT16 vs an independent FAT scan" {
     try spaceCycle(fmt_fix.k_fmt_blocks_fat16, c.k_ra8_fs_type_fat16, "SPACE16");
 }
 
-test "ra8_fs free_space: FAT32 (FSInfo cache) vs an independent FAT scan" {
+test "fw_fs free_space: FAT32 (FSInfo cache) vs an independent FAT scan" {
     try spaceCycle(fmt_fix.k_fmt_blocks_fat32, c.k_ra8_fs_type_fat32, "SPACE32");
 }
 
-test "ra8_fs free_space: exFAT vs an independent bitmap popcount" {
+test "fw_fs free_space: exFAT vs an independent bitmap popcount" {
     try spaceCycle(fmt_fix.k_fmt_blocks_exfat, c.k_ra8_fs_type_exfat, "SPACEXF");
 }
 
-test "ra8_fs free_space MC/DC: (handle||out) NULL pair + invalid_state" {
+test "fw_fs free_space MC/DC: (handle||out) NULL pair + invalid_state" {
     fmt_fix.internal_alloc_garbage_card(fmt_fix.k_fmt_blocks_fat16);
     defer fmt_fix.internal_free_volume();
 

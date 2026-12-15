@@ -9,7 +9,7 @@
 //! on cooperative reset hold while CPU0 reformats both rings, calls
 //! `RingTransport.reset()` only after `epoch == 2`, and completes Round 2.
 
-const rpc = @import("ra8_rpc");
+const rpc = @import("fw_rpc");
 const ipc = rpc.ipc;
 const shared = @import("shared.zig");
 

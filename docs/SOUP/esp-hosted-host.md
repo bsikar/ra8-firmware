@@ -1,4 +1,4 @@
-> **Status: RETIRED (RA8FW-1639)** -- Upstream SOUP removed from `build.zig.zon` / `apps/shared_libs/third_party/` and replaced by first-party `libs/ra8_zig_c6proto`.
+> **Status: RETIRED (RA8FW-1639)** -- Upstream SOUP removed from `build.zig.zon` / `apps/shared_libs/third_party/` and replaced by first-party `libs/ra8_c6proto`.
 
 # SOUP Justification: Espressif esp-hosted-mcu (host driver)
 
@@ -149,7 +149,7 @@ layer, the RPC wire codec and the shared utilities:
   `esp_hosted_rpc.pb-c.{h,c}` contains zero `wifi_config_t` / `esp_netif`
   references, `WifiStaConfig` is a message with named fields, and padding or
   field order on this side never reaches the co-processor. The landed
-  replacement is the first-party `libs/ra8_c6link/`, which speaks the same
+  replacement is the first-party `libs/fw_c6link/`, which speaks the same
   wire through the generated codec compiled above and takes the C6's Wi-Fi
   station up on silicon (`c6_wifi_link`).
 - `common/mempool/mempool*.c` is excluded structurally: `mempool_ll.h`
@@ -274,14 +274,14 @@ DO-178C Section 12.1.4 (previously developed software):
 ## Risk mitigation (compensating controls)
 
 - **One integration boundary, with two bring-up exceptions stated honestly.**
-  Production-shaped access goes through the first-party `libs/ra8_c6link/`,
+  Production-shaped access goes through the first-party `libs/fw_c6link/`,
   which owns the vendored RPC codec and frame header behind its own API --
   that is the path `c6_wifi_join`, `c6_wifi_link` and `wifi_hal_join` take.
   The two bring-up applications predate it and do reach vendored headers
   directly: `c6_hosted_init` and `c6_fw_version` include
   `esp_hosted_header.h`, and `c6_fw_version` additionally includes
   `esp_hosted_rpc.pb-c.h` and `protobuf-c/protobuf-c.h` to assemble a version
-  query. Moving those two onto `ra8_c6link` is the change that would make the
+  query. Moving those two onto `fw_c6link` is the change that would make the
   boundary absolute.
 - **The port is first-party and fully governed.** Every line of
   `port/esp-hosted/` is held to the full project bar (C23, Doxygen, MC/DC,

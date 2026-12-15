@@ -28,25 +28,25 @@ test "selectCrossApps returns all apps when unfiltered and narrows to one when f
     try std.testing.expect(cross_image.selectCrossApps(allocator, "no_such_app") == null);
 }
 
-test "levelx_standalone exports LX_STANDALONE_ENABLE and ra8_zig_levelx_lx without ThreadX" {
+test "levelx_standalone exports LX_STANDALONE_ENABLE and ra8_levelx_lx without ThreadX" {
     const record = mw.find("levelx_standalone") orelse return error.TestUnexpectedResult;
     try std.testing.expect(record.link_objects);
     try std.testing.expectEqual(@as(usize, 0), record.requires.len);
     try std.testing.expectEqual(@as(usize, 1), record.public_defines.len);
     try std.testing.expectEqualStrings("-DLX_STANDALONE_ENABLE", record.public_defines[0]);
-    try std.testing.expectEqualStrings("ra8_zig_levelx_lx", record.zig_archives[0].artifact);
+    try std.testing.expectEqualStrings("ra8_levelx_lx", record.zig_archives[0].artifact);
 }
 
 test "levelx and netxduo require threadx and export their port shims onto the app" {
     const lx = mw.find("levelx") orelse return error.TestUnexpectedResult;
     try std.testing.expect(lx.link_objects);
     try std.testing.expectEqualStrings("rtos_tx_compat", lx.requires[0]);
-    try std.testing.expectEqualStrings("libs/ra8_zig_levelx/src/lx_nor_driver_ra8_xspi.zig", lx.zig_sources[0].path);
-    try std.testing.expectEqualStrings("gen:ra8_zig_levelx:lx_headers", lx.app_include_dirs[0]);
+    try std.testing.expectEqualStrings("libs/ra8_levelx/src/lx_nor_driver_ra8_xspi.zig", lx.zig_sources[0].path);
+    try std.testing.expectEqualStrings("gen:ra8_levelx:lx_headers", lx.app_include_dirs[0]);
 
     const nx = mw.find("netxduo") orelse return error.TestUnexpectedResult;
     try std.testing.expect(nx.link_objects);
     try std.testing.expectEqualStrings("rtos_tx_compat", nx.requires[0]);
-    try std.testing.expectEqualStrings("libs/ra8_zig_tcpip/src/nx_ether_driver_ra8_eth.zig", nx.app_sources[0]);
-    try std.testing.expectEqualStrings("gen:ra8_zig_tcpip:tcpip_headers", nx.app_include_dirs[0]);
+    try std.testing.expectEqualStrings("libs/ra8_tcpip/src/nx_ether_driver_ra8_eth.zig", nx.app_sources[0]);
+    try std.testing.expectEqualStrings("gen:ra8_tcpip:tcpip_headers", nx.app_include_dirs[0]);
 }

@@ -7,7 +7,7 @@
 
 const std = @import("std");
 
-/// ra8_err_t values used here (libs/ra8_core/inc/ra8_err.h).
+/// ra8_err_t values used here (libs/fw_core/inc/ra8_err.h).
 pub const Code = struct {
     pub const ok: u16 = 0;
     pub const invalid_arg: u16 = 0x103;

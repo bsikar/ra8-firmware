@@ -2,13 +2,13 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! The signature half of txm_sd_hello_m85 (RA8FW-830): admit an .ra8app
-//! through ra8_app's admission gate (appimg_verify.verify: container, grant,
+//! through fw_app's admission gate (appimg_verify.verify: container, grant,
 //! then signature) with the production Ed25519 backend (RA8FW-291): the same
 //! `ra8_appimg_ed25519_verify` export silicon will run, built into this
 //! example instead of an inline copy of the crypto. The pinned key is the one
 //! the `.ra8_nsc_appimg_pubkey` Secure-flash section carries
 //! (ra8_nsc_appimg_pubkey, RA8FW-291), whose shipped default derives from
-//! libs/ra8_app/tools/test_key.zig's seed, so only images
+//! libs/fw_app/tools/test_key.zig's seed, so only images
 //! `zig build txm-hello-m33` signs pass.
 const std = @import("std");
 

@@ -25,14 +25,16 @@ const pal = @import("ra8_display_pal_abi.zig");
 /// Log tag on this backend's lines, matching the C's `s_tag`.
 const tag: [*:0]const u8 = "ra8_display_pal_lcd";
 
-const ra8_core = @import("ra8_core");
+const fw_core = @import("fw_core");
 const hal_abi = @import("ra8_hal").abi;
 const board_abi = @import("ra8_board_ek_ra8d2").abi;
-const ra8_log_emit_error = ra8_core.log.emitError;
+const ra8_log_emit_error = fw_core.log.emitError;
 const ra8_board_lcd_panel_power_on = board_abi.ra8_board_lcd_panel_power_on;
 const ra8_board_glcdc_init = board_abi.ra8_board_glcdc_init;
-const ra8_delay_ms = ra8_core.time.delayMs;
-fn ra8_glcdc_init(cfg: *const GlcdcConfig) u16 { return hal_abi.ra8_glcdc_init(cfg); }
+const ra8_delay_ms = fw_core.time.delayMs;
+fn ra8_glcdc_init(cfg: *const GlcdcConfig) u16 {
+    return hal_abi.ra8_glcdc_init(cfg);
+}
 const ra8_glcdc_set_background_color = hal_abi.ra8_glcdc_set_background_color;
 const ra8_glcdc_start = hal_abi.ra8_glcdc_start;
 const ra8_glcdc_layer1_show = hal_abi.ra8_glcdc_layer1_show;

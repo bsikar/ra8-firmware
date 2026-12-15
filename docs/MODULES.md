@@ -15,15 +15,15 @@ strictly in-tree inside `bsikar/ra8-firmware`, wired by path dependencies in
 `build.zig.zon` and consumed via direct Zig `@import`s (with thin C ABI exports
 retained only where C callers remain; see [`docs/ZIG_ABI.md`](ZIG_ABI.md)).
 
-## ra8_core
+## fw_core
 
 Foundational primitives that every other library depends on: error
 codes (`ra8_err_t`), structured logging (`ra8_log_*`), runtime asserts,
 the bit-position constants used throughout the HAL, and the stack
-canary supervisor. Nothing in `ra8_core` touches a hardware register --
+canary supervisor. Nothing in `fw_core` touches a hardware register --
 it is the project's freestanding-C runtime.
 
-* Headers: `libs/ra8_core/inc/ra8_*.h`
+* Headers: `libs/fw_core/inc/ra8_*.h`
 * Main entry points: `ra8_infrastructure_init()`, `ra8_log_init()`,
   `ra8_stack_canary_check()`.
 
@@ -97,7 +97,7 @@ hand-rolled adapter can bind without changing the header.
 * Main entry points: `ra8_usb_pal_init()` / `_attach()`, then the
   per-endpoint `_ep_*` calls.
 
-## ra8_tls
+## fw_tls
 
 Thin facade over the vendored Mbed TLS + TF-PSA-Crypto stack. Hands out
 TLS sessions from a fixed-size static pool (NASA Power-of-10 Rule 3) and
@@ -105,44 +105,44 @@ translates Mbed TLS error codes into `ra8_err_t`. Higher-level apps
 (HTTPS client, MQTT/TLS, OTA fetch) call into this facade instead of
 pulling Mbed TLS directly.
 
-* Header: `libs/ra8_tls/inc/ra8_tls.h`
-* Main entry points: `ra8_tls_global_init()`, then the per-session
+* Header: `libs/fw_tls/inc/fw_tls.h`
+* Main entry points: `fw_tls_global_init()`, then the per-session
   open / handshake / send / recv calls.
 
-## ra8_psa_crypto
+## fw_psa_crypto
 
 Application-level facade over `tf-psa-crypto`. Wraps PSA Crypto API
 key-import / sign / verify / AEAD encrypt+decrypt / random calls and
 returns `ra8_err_t`. Pairs with the secure-side key vault exposed
 through `ra8_nsc_key_vault`.
 
-* Header: `libs/ra8_psa_crypto/inc/ra8_psa_crypto.h`
-* Main entry points: `ra8_psa_crypto_init()`, `ra8_psa_key_import()`,
-  and the `ra8_psa_aead_*` pair.
+* Header: `libs/fw_psa_crypto/inc/fw_psa_crypto.h`
+* Main entry points: `fw_psa_crypto_init()`, `fw_psa_key_import()`,
+  and the `fw_psa_aead_*` pair.
 
-## ra8_ota
+## fw_ota
 
 Over-the-air firmware update orchestrator: manifest fetch,
 slot management against the dual-bank Octo-SPI flash layout, signed
-image verification (delegated to `ra8_psa_crypto`), and the secure-
+image verification (delegated to `fw_psa_crypto`), and the secure-
 side commit veneer in `ra8_nsc_ota`.
 
-* Header: `libs/ra8_ota/inc/ra8_ota.h`
-* Main entry points: `ra8_ota_init()`,
-  `ra8_ota_check_for_update()`.
+* Header: `libs/fw_ota/inc/fw_ota.h`
+* Main entry points: `fw_ota_init()`,
+  `fw_ota_check_for_update()`.
 
-## ra8_modem_at
+## fw_modem_at
 
 Cellular modem AT command/response driver layered on caller-supplied byte-I/O
 and monotonic-time callbacks. The production modem demo binds those callbacks
 to RA8 SCI transport; tests use in-memory fakes. The module owns the line
 buffer, response parser, and URC dispatcher.
 
-* Header: `libs/ra8_modem_at/inc/ra8_modem_at.h`
-* Main entry points: `ra8_modem_at_init()`, `ra8_modem_at_send_cmd()`,
-  `ra8_modem_at_poll()`.
+* Header: `libs/fw_modem_at/inc/fw_modem_at.h`
+* Main entry points: `fw_modem_at_init()`, `fw_modem_at_send_cmd()`,
+  `fw_modem_at_poll()`.
 
-## ra8_c6link
+## fw_c6link
 
 The single integration boundary between this firmware and the ESP32-C6
 companion radio. Owns the esp-hosted payload header and its checksum,
@@ -158,14 +158,14 @@ so the codec is handed a bump allocator over a caller-supplied array
 that is emptied after every message -- which keeps the whole control
 plane inside NASA Power of 10 Rule 3.
 
-* Headers: `libs/ra8_c6link/inc/ra8_c6link.h`,
-  `libs/ra8_c6link/inc/ra8_c6link_wifi.h`,
-  `libs/ra8_c6link/inc/ra8_c6link_transport.h`
-* Main entry points: `ra8_c6link_open()` and `ra8_c6link_poll()` for the
-  link itself, `ra8_c6link_eth_send()` for the data plane, and the
-  `ra8_c6link_wifi_*` calls for station control.
+* Headers: `libs/fw_c6link/inc/fw_c6link.h`,
+  `libs/fw_c6link/inc/fw_c6link_wifi.h`,
+  `libs/fw_c6link/inc/fw_c6link_transport.h`
+* Main entry points: `fw_c6link_open()` and `fw_c6link_poll()` for the
+  link itself, `fw_c6link_eth_send()` for the data plane, and the
+  `fw_c6link_wifi_*` calls for station control.
 
-## ra8_fs
+## fw_fs
 
 First-party FAT12/FAT16/FAT32 + exFAT filesystem (read + write) backed
 by a swappable block-device interface. The platform's only filesystem
@@ -173,7 +173,7 @@ since the vendored FileX was retired. Current consumers include the
 ereader storage paths, filesystem format/mount app, page cache, and RA8 I/O
 demos; the ThreadX LevelX demo uses LevelX directly.
 
-* Header: `libs/ra8_fs/inc/ra8_fs.h`
+* Header: `libs/fw_fs/inc/fw_fs.h`
 * Main entry points: `ra8_fs_mount()`, `ra8_fs_open()`,
   `ra8_fs_read()`, `ra8_fs_write()`.
 
@@ -183,59 +183,59 @@ EPUB (.epub) reader and chapter iterator. Walks the ZIP container
 through miniz, parses the OPF manifest + NCX spine, and hands
 chapter XHTML to `reflow` for layout.
 
-* Header: `apps/shared_libs/epub/inc/epub.h`
+* Header: `apps/shared_libs/fw_epub/inc/epub.h`
 * Main entry points: `epub_open()`, `epub_get_chapter_count()`,
   `epub_load_chapter()`.
 
 ## reflow
 
 HTML reflow + paginate engine for the ereader: it pages chapter content
-into the viewport so the GLCDC layer can blit one page at a time. Both v1 (`ra8_reflow_parse`) and v2 (`ra8_reflow_v2`, backed by the
-freestanding Zig `apps/shared_libs/zig_layout` engine) are first-party,
+into the viewport so the GLCDC layer can blit one page at a time. Both v1 (`fw_reflow_parse`) and v2 (`fw_reflow_v2`, backed by the
+freestanding Zig `apps/shared_libs/fw_layout` engine) are first-party,
 zero-heap-allocation Zig implementations, and `docs/EPUB_CONFORMANCE.md`
 documents the rendered contract.
 
-* Header: `apps/shared_libs/reflow/inc/reflow.h`
+* Header: `apps/shared_libs/fw_reflow/inc/reflow.h`
 * Main entry points: `reflow_init()`,
   `reflow_layout_chapter()`.
 
-## ra8_gfx
+## fw_gfx
 
 Software 2D graphics primitives for the parallel TFT: framebuffer
 clear, pixel/line/rect/circle, bitmap blits, and bundled bitmap
 fonts. Sits on top of the GLCDC driver in `ra8_hal`.
 
-* Headers: `libs/ra8_gfx/inc/ra8_gfx{,_font,_text}.h`
-* Main entry points: `ra8_gfx_clear()`, `ra8_gfx_line()`,
-  `ra8_gfx_text_out()`.
+* Headers: `libs/fw_gfx/inc/fw_gfx{,_font,_text}.h`
+* Main entry points: `fw_gfx_clear()`, `fw_gfx_line()`,
+  `fw_gfx_text_out()`.
 
-## ra8_touch_cal
+## fw_touch_cal
 
 Resistive/capacitive touch-screen calibration utility. Runs the
 classic 3- or 5-point capture sequence, computes the affine
 transform, and applies it to live raw samples.
 
-* Header: `libs/ra8_touch_cal/inc/ra8_touch_cal.h`
-* Main entry points: `ra8_touch_cal_run()`, `ra8_touch_cal_apply()`.
+* Header: `libs/fw_touch_cal/inc/fw_touch_cal.h`
+* Main entry points: `fw_touch_cal_run()`, `fw_touch_cal_apply()`.
 
-## ra8_power_profile
+## fw_power_profile
 
 Power-profiling helper that inserts named region markers into the
 firmware so power-rail captures (Joulescope or J-Link energy probe)
 can be correlated to firmware activity. Trivially small, but used
 across most of the example apps.
 
-* Header: `libs/ra8_power_profile/inc/ra8_power_profile.h`
-* Main entry points: `ra8_power_profile_init()`,
-  `ra8_power_profile_mark_enter()`, `ra8_power_profile_mark_exit()`.
+* Header: `libs/fw_power_profile/inc/fw_power_profile.h`
+* Main entry points: `fw_power_profile_init()`,
+  `fw_power_profile_mark_enter()`, `fw_power_profile_mark_exit()`.
 
-## ra8_wdt_supervisor
+## fw_wdt_supervisor
 
 ThreadX-aware watchdog supervisor. Provides a per-thread check-in
 registry so a hung thread starves the watchdog refresh and triggers
 a reset, instead of one healthy thread keeping the watchdog happy
 indefinitely. Falls back to a plain refresh path in non-RTOS apps.
 
-* Header: `libs/ra8_wdt_supervisor/inc/ra8_wdt_supervisor.h`
-* Main entry points: `ra8_wdt_supervisor_init()`,
-  `ra8_wdt_supervisor_register_thread()`, `ra8_wdt_supervisor_checkin()`.
+* Header: `libs/fw_wdt_supervisor/inc/fw_wdt_supervisor.h`
+* Main entry points: `fw_wdt_supervisor_init()`,
+  `fw_wdt_supervisor_register_thread()`, `fw_wdt_supervisor_checkin()`.

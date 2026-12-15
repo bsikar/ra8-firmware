@@ -106,7 +106,7 @@ def encode_tchr(
 
     Args:
         tokens: Ordered class glyph strings (blank entry must be "").
-        ocr_model: Script ID matching `ra8_translate_ocr_model_t` (1=ko, 2=ja, 3=zh).
+        ocr_model: Script ID matching `fw_translate_ocr_model_t` (1=ko, 2=ja, 3=zh).
         blank_index: Class index representing the CTC blank symbol.
         unk_index: Unknown glyph class index or `TCHR_INDEX_NONE`.
 
@@ -156,7 +156,7 @@ def decode_tchr(data: bytes) -> TchrTable:
     """Validate and decode a serialized `TCHR` binary container.
 
     Args:
-        data: Serialized bytes matching `ra8_translate_ctc.h` `TCHR` format.
+        data: Serialized bytes matching `fw_translate_ctc.h` `TCHR` format.
 
     Returns:
         Decoded `TchrTable` after validating magic, bounds, offsets, UTF-8, and CRC-32.

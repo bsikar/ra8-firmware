@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! The signature half of txm_manager_ra8p1 (RA8FW-680): admit the `.ra8app`
-//! through ra8_app's admission gate (appimg_verify.verify: container, grant,
+//! through fw_app's admission gate (appimg_verify.verify: container, grant,
 //! then signature) with a software Ed25519 backend and the pinned test
 //! public key, then read its manifest so the resident image knows whose
 //! calls it is serving. The blob is packed by the same `txm_ra8app.add`

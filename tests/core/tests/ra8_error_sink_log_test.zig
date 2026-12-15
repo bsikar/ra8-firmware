@@ -5,7 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
-const ra8_core = @import("ra8_core");
+const fw_core = @import("fw_core");
 
 const k_error_sink_cap: usize = 128;
 
@@ -44,8 +44,8 @@ fn internalBindCapture() void {
 }
 
 test "g_ra8_error_sink_log is bound and stateless" {
-    try std.testing.expect(ra8_core.error_interface.g_ra8_error_sink_log.report != null);
-    try std.testing.expect(ra8_core.error_interface.g_ra8_error_sink_log.ctx == null);
+    try std.testing.expect(fw_core.error_interface.g_ra8_error_sink_log.report != null);
+    try std.testing.expect(fw_core.error_interface.g_ra8_error_sink_log.ctx == null);
 }
 
 test "sink renders a report as an ERROR line" {
@@ -53,8 +53,8 @@ test "sink renders a report as an ERROR line" {
     defer c.ra8_log_set_byte_sink(null, null);
     internalCaptureReset();
 
-    ra8_core.error_interface.g_ra8_error_sink_log.report.?(
-        ra8_core.error_interface.g_ra8_error_sink_log.ctx,
+    fw_core.error_interface.g_ra8_error_sink_log.report.?(
+        fw_core.error_interface.g_ra8_error_sink_log.ctx,
         "UNIT",
         "degraded sensor",
         c.k_ra8_err_timeout,
@@ -67,7 +67,7 @@ test "sink substitutes a NULL tag and message" {
     defer c.ra8_log_set_byte_sink(null, null);
     internalCaptureReset();
 
-    ra8_core.error_interface.g_ra8_error_sink_log.report.?(null, null, null, c.k_ra8_err_null_ptr);
+    fw_core.error_interface.g_ra8_error_sink_log.report.?(null, null, null, c.k_ra8_err_null_ptr);
     try internalExpectCapture("[ERR_SINK] ERROR: (no message)=1284\r\n");
 }
 
@@ -76,7 +76,7 @@ test "sink substitutes only the NULL argument" {
     defer c.ra8_log_set_byte_sink(null, null);
     internalCaptureReset();
 
-    ra8_core.error_interface.g_ra8_error_sink_log.report.?(null, "RETRY", null, c.k_ra8_err_timeout);
+    fw_core.error_interface.g_ra8_error_sink_log.report.?(null, "RETRY", null, c.k_ra8_err_timeout);
     try internalExpectCapture("[RETRY] ERROR: (no message)=264\r\n");
 }
 
@@ -85,7 +85,7 @@ test "sink drops a report when no backend sink is installed" {
     c.ra8_log_set_byte_sink(null, null);
     internalCaptureReset();
 
-    ra8_core.error_interface.g_ra8_error_sink_log.report.?(null, "UNIT", "crc mismatch", c.k_ra8_err_crc_mismatch);
+    fw_core.error_interface.g_ra8_error_sink_log.report.?(null, "UNIT", "crc mismatch", c.k_ra8_err_crc_mismatch);
 
     try std.testing.expectEqual(@as(u32, 0), s_capture.len);
     try std.testing.expectEqual(@as(u32, 0), s_capture.dropped);

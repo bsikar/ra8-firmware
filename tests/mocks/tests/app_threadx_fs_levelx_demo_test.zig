@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Integration test: ra8_fs-on-LevelX FAT format + read/write flow.
+//! Integration test: fw_fs-on-LevelX FAT format + read/write flow.
 
 const std = @import("std");
 const c = @import("c");
-const ra8_core = @import("ra8_core");
+const fw_core = @import("fw_core");
 
 const k_sys_oscsf_all_ready: u8 = 0xFF;
 const k_test_fslx_block_count: u64 = 256;
@@ -52,7 +52,7 @@ fn makeMockBackend() c.ra8_fs_backend_t {
 
 fn resetWorld() void {
     c.ra8_fake_mmap_reset();
-    ra8_core.pin_validator.reset();
+    fw_core.pin_validator.reset();
     c.ra8_sys_oscsf().* = k_sys_oscsf_all_ready;
 }
 

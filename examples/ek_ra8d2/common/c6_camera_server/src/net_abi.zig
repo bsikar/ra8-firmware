@@ -44,8 +44,8 @@ const k_c6_cam_ipif_cfg: c.ra8_ipif_cfg_t = blk: {
 };
 
 pub export fn c6_cam_net_up(
-    link_opt: ?*c.ra8_c6link_t,
-    mac_opt: ?*const c.ra8_c6link_mac_t,
+    link_opt: ?*c.fw_c6link_t,
+    mac_opt: ?*const c.fw_c6link_mac_t,
     out_opt: ?*c.c6_cam_lease_t,
 ) callconv(.c) c.ra8_err_t {
     const link = link_opt orelse return c.k_ra8_err_null_ptr;
@@ -61,10 +61,10 @@ pub export fn c6_cam_net_up(
         .link = link,
     };
 
-    var station = std.mem.zeroes(c.ra8_wifi_mac_t);
+    var station = std.mem.zeroes(c.fw_wifi_mac_t);
     @memcpy(&station.octet, &mac.octet);
 
-    var lease = std.mem.zeroes(c.ra8_wifi_lease_t);
+    var lease = std.mem.zeroes(c.fw_wifi_lease_t);
     const err = c.ra8_ipif_wifi_bind(&s_bind, &station, &lease);
     if (err != c.k_ra8_ok) return err;
 

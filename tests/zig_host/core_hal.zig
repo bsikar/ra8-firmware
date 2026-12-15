@@ -27,18 +27,18 @@ const SourceGlob = struct {
 const first_party_globs = [_]SourceGlob{
     .{ .root = "../libs/ra8_hal/src" },
     .{ .root = "../libs/ra8_io/src" },
-    .{ .root = "../apps/shared_libs/compress/src" },
-    .{ .root = "../libs/ra8_mem/src" },
-    .{ .root = "../apps/shared_libs/book/src" },
-    .{ .root = "../apps/shared_libs/epub/src" },
+    .{ .root = "../apps/shared_libs/fw_compress/src" },
+    .{ .root = "../libs/fw_mem/src" },
+    .{ .root = "../apps/shared_libs/fw_book/src" },
+    .{ .root = "../apps/shared_libs/fw_epub/src" },
     .{
-        .root = "../apps/shared_libs/unarch/src",
+        .root = "../apps/shared_libs/fw_unarch/src",
     },
-    .{ .root = "../apps/shared_libs/zoom/src" },
+    .{ .root = "../apps/shared_libs/fw_zoom/src" },
     .{
-        .root = "../apps/shared_libs/reflow/src",
+        .root = "../apps/shared_libs/fw_reflow/src",
         .exclude = &.{
-            "reflow_parse.c",
+            "fw_reflow.c",
             "reflow_tokenize.c",
             "reflow_css.c",
             "reflow_layout.c",
@@ -82,7 +82,7 @@ pub const CoreHalBundle = struct {
         c_optimize: std.lang.Optimize,
         zig_optimize: std.lang.Optimize,
     ) CoreHalBundle {
-        const c6proto = b.dependency("ra8_zig_c6proto", .{ .target = target, .optimize = zig_optimize });
+        const c6proto = b.dependency("ra8_c6proto", .{ .target = target, .optimize = zig_optimize });
         const archives = zig_libs.ZigArchives.init(b, target, zig_optimize, c6proto);
 
         const core_mod = b.createModule(.{
@@ -128,8 +128,8 @@ pub const CoreHalBundle = struct {
 
         const fixture_specs = [_]struct { name: []const u8, path: []const u8 }{
             .{ .name = "ahem_fixture", .path = "fixtures/ahem_fixture.zig" },
-            .{ .name = "unarch_xz_fixture", .path = "../apps/shared_libs/unarch/tests/unarch_xz_fixture.zig" },
-            .{ .name = "rabook_parity_fixtures", .path = "../apps/shared_libs/rabook_compile/tests/rabook_parity_fixtures.zig" },
+            .{ .name = "unarch_xz_fixture", .path = "../apps/shared_libs/fw_unarch/tests/unarch_xz_fixture.zig" },
+            .{ .name = "rabook_parity_fixtures", .path = "../apps/shared_libs/fw_rabook_compile/tests/rabook_parity_fixtures.zig" },
             .{ .name = "mg_page_fixture", .path = "../examples/ek_ra8d2/hw_pending/ereader_manga/fixtures/mg_page_fixture.zig" },
         };
         var fixture_objs: [4]*std.Build.Step.Compile = undefined;
@@ -172,7 +172,7 @@ pub const CoreHalBundle = struct {
         exe.root_module.linkLibrary(self.mocks_lib);
         self.zig_archives.linkAll(exe.root_module);
         if (exe.root_module.root_source_file != null) {
-            exe.root_module.addImport("ra8_core", self.zig_archives.ra8_core_mod);
+            exe.root_module.addImport("fw_core", self.zig_archives.fw_core_mod);
             exe.root_module.addImport("ra8_board_ek_ra8d2", self.zig_archives.ra8_board_ek_ra8d2_mod);
             exe.root_module.addImport("ra8_hal", self.zig_archives.ra8_hal_mod);
         }

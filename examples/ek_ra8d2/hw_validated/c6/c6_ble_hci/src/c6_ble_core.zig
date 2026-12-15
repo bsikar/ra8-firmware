@@ -94,9 +94,9 @@ const C6BleEvtWait = struct {
     ret_params: [k_c6_ble_evt_cap_bytes]u8 = @splat(0),
 };
 
-extern fn ra8_c6link_open(link: *anyopaque, cfg: *const Ra8C6linkCfg) callconv(.c) u16;
-extern fn ra8_c6link_await_ready(link: *anyopaque, max_transfers: u16, out_fw: *Ra8C6linkFwVersion) callconv(.c) u16;
-extern fn ra8_c6link_close(link: *anyopaque) callconv(.c) u16;
+extern fn fw_c6link_open(link: *anyopaque, cfg: *const Ra8C6linkCfg) callconv(.c) u16;
+extern fn fw_c6link_await_ready(link: *anyopaque, max_transfers: u16, out_fw: *Ra8C6linkFwVersion) callconv(.c) u16;
+extern fn fw_c6link_close(link: *anyopaque) callconv(.c) u16;
 extern fn ra8_ble_open(cfg: *const Ra8BleConfig) callconv(.c) u16;
 extern fn ra8_ble_close() callconv(.c) u16;
 extern fn ra8_ble_attach_event_handler(cb: ?*const fn (?*anyopaque, u8, ?[*]const u8, u8) callconv(.c) void, ctx: ?*anyopaque) callconv(.c) u16;
@@ -165,11 +165,11 @@ fn setupLinkAndBle(cfg: *const C6BleRunCfg, wait: *C6BleEvtWait, out: *C6BleResu
         .arena = cfg.arena,
         .arena_bytes = cfg.arena_bytes,
     };
-    out.open_err = ra8_c6link_open(link, &lcfg);
+    out.open_err = fw_c6link_open(link, &lcfg);
     if (out.open_err != k_ra8_ok) return false;
     out.link_opened = true;
 
-    out.ready_err = ra8_c6link_await_ready(link, k_ra8_c6link_announce_transfers, &out.fw);
+    out.ready_err = fw_c6link_await_ready(link, k_ra8_c6link_announce_transfers, &out.fw);
     if (out.ready_err != k_ra8_ok) return false;
     out.ready_ok = true;
 
@@ -231,7 +231,7 @@ pub export fn c6_ble_hci_run(cfg_opt: ?*const C6BleRunCfg, out_opt: ?*C6BleResul
             _ = ra8_ble_attach_event_handler(null, null);
             _ = ra8_ble_close();
         }
-        if (out.link_opened) _ = ra8_c6link_close(cfg.link.?);
+        if (out.link_opened) _ = fw_c6link_close(cfg.link.?);
     }
 
     if (!setupLinkAndBle(cfg, &wait, out)) return false;

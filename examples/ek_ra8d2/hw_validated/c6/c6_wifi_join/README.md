@@ -3,12 +3,12 @@
 The first application
 on this board that takes a real network all the way up over the ESP32-C6. It
 associates the co-processor's Wi-Fi station with a bench access point through
-`libs/ra8_c6link`, runs a NetX Duo DHCP client over the C6 link driver to obtain
+`libs/fw_c6link`, runs a NetX Duo DHCP client over the C6 link driver to obtain
 a lease, and pings the leased gateway to show the path carries traffic.
 
 `c6_wifi_link` stops at "the radio is up and has an address", which is exactly
 the state an IP driver starts from. This app is that IP driver.
-`wifi_hal_join` does the same job through the `ra8_wifi` facade.
+`wifi_hal_join` does the same job through the `fw_wifi` facade.
 
 ## The C6 is only a layer-2 bridge
 

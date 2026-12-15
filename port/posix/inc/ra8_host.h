@@ -21,7 +21,7 @@
  * and nothing else, leaves the other request fields alone.
  *
  * This is the default door, not the only one. ::fw_fs_posix_init,
- * ::ra8_io_stream_posix_init and ::ra8_arena_init all stay public and callable
+ * ::ra8_io_stream_posix_init and ::fw_arena_init all stay public and callable
  * for a tool that needs two arenas, a non-standard descriptor pair, or a root
  * bound on some schedule of its own.
  *
@@ -63,7 +63,7 @@ extern "C" {
 
 #include "fw_if_fs.h"
 #include "fw_if_fs_posix.h"
-#include "ra8_arena.h"
+#include "fw_arena.h"
 #include "ra8_err.h"
 #include "ra8_io_stream.h"
 #include "ra8_io_stream_posix.h"
@@ -115,7 +115,7 @@ typedef struct {
   /** @brief Bound standard-error stream, or NULL. */
   ra8_io_stream_t* diagnostic;
   /** @brief Scratch arena; left unbound when no scratch was offered. */
-  ra8_arena_t arena;
+  fw_arena_t arena;
   /** @brief Storage behind @ref fs (private). */
   fw_fs_t fs_storage;
   /** @brief Adapter state retained by @ref fs (private). */

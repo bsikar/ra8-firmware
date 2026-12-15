@@ -83,7 +83,7 @@ pub fn encodeText(
 ) ![]u32 {
     var work_bytes: usize = 0;
     try checkErr(
-        c.ra8_translate_tok_work_bytes(text.len, vocab_hdr.model_type, &work_bytes),
+        c.fw_translate_tok_work_bytes(text.len, vocab_hdr.model_type, &work_bytes),
         error.TokWorkBytesFailed,
     );
     const work = try allocator.alloc(u8, @max(work_bytes, 64));
@@ -95,7 +95,7 @@ pub fn encodeText(
 
     var id_count: usize = 0;
     try checkErr(
-        c.ra8_translate_tok_encode(
+        c.fw_translate_tok_encode(
             tvoc.ptr,
             tvoc.len,
             if (text.len > 0) text.ptr else null,
@@ -119,7 +119,7 @@ pub fn decodeTokens(allocator: std.mem.Allocator, tvoc: []const u8, ids: []const
 
     var out_len: usize = 0;
     try checkErr(
-        c.ra8_translate_tok_decode(
+        c.fw_translate_tok_decode(
             tvoc.ptr,
             tvoc.len,
             if (ids.len > 0) ids.ptr else null,
@@ -188,7 +188,7 @@ fn collectSteps(
     for (greedy_ids, 0..) |chosen_id, step_idx| {
         const plen = step_idx + 1;
         try checkErr(
-            c.ra8_translate_marian_step_logits(
+            c.fw_translate_marian_step_logits(
                 tmnt.ptr,
                 tmnt.len,
                 src_ids.ptr,
@@ -240,7 +240,7 @@ fn runSentence(
     var work_bytes: usize = 0;
     const max_src_u16: u16 = @intCast(src_ids.len);
     try checkErr(
-        c.ra8_translate_marian_work_bytes(tmnt.ptr, tmnt.len, max_src_u16, max_tgt_len, &work_bytes),
+        c.fw_translate_marian_work_bytes(tmnt.ptr, tmnt.len, max_src_u16, max_tgt_len, &work_bytes),
         error.MarianWorkBytesFailed,
     );
     const work = try allocator.alloc(u8, work_bytes);
@@ -250,7 +250,7 @@ fn runSentence(
     defer allocator.free(out_buf);
     var stats = c.MarianStats{};
     try checkErr(
-        c.ra8_translate_marian_greedy_decode(
+        c.fw_translate_marian_greedy_decode(
             tmnt.ptr,
             tmnt.len,
             src_ids.ptr,
@@ -335,7 +335,7 @@ fn runBatchPass(
     };
     var work_bytes: usize = 0;
     try checkErr(
-        c.ra8_translate_marian_batch_work_bytes(tmnt.ptr, tmnt.len, &cfg, &work_bytes),
+        c.fw_translate_marian_batch_work_bytes(tmnt.ptr, tmnt.len, &cfg, &work_bytes),
         error.MarianBatchWorkBytesFailed,
     );
     const work = try allocator.alloc(u8, work_bytes);
@@ -347,7 +347,7 @@ fn runBatchPass(
 
     var b_stats = c.MarianBatchStats{};
     try checkErr(
-        c.ra8_translate_marian_batch_decode(
+        c.fw_translate_marian_batch_decode(
             tmnt.ptr,
             tmnt.len,
             &cfg,
@@ -393,12 +393,12 @@ pub fn evaluateSentences(
     run_batch: bool,
 ) !RunReport {
     var v_hdr = c.VocabHeader{};
-    try checkErr(c.ra8_translate_tok_open(tvoc.ptr, tvoc.len, &v_hdr), error.VocabOpenFailed);
+    try checkErr(c.fw_translate_tok_open(tvoc.ptr, tvoc.len, &v_hdr), error.VocabOpenFailed);
 
     var m_hdr = c.MarianHeader{};
     const open_flags: u8 = if (verify_payload) c.marian_open_verify_payload else c.marian_open_meta_only;
     try checkErr(
-        c.ra8_translate_marian_open(tmnt.ptr, tmnt.len, open_flags, &m_hdr),
+        c.fw_translate_marian_open(tmnt.ptr, tmnt.len, open_flags, &m_hdr),
         error.MarianOpenFailed,
     );
 
@@ -448,7 +448,7 @@ pub fn evaluateTokenizerOnly(
     sentences: []const []const u8,
 ) !RunReport {
     var v_hdr = c.VocabHeader{};
-    try checkErr(c.ra8_translate_tok_open(tvoc.ptr, tvoc.len, &v_hdr), error.VocabOpenFailed);
+    try checkErr(c.fw_translate_tok_open(tvoc.ptr, tvoc.len, &v_hdr), error.VocabOpenFailed);
 
     const cases = try allocator.alloc(SentenceTrace, sentences.len);
     errdefer allocator.free(cases);

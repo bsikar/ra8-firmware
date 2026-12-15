@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Brighton Sikarskie
-"""Generate apps/shared_libs/book/inc/book_library.h from compiled .rabook blobs.
+"""Generate apps/shared_libs/fw_book/inc/book_library.h from compiled .rabook blobs.
 
 Scans a directory of .rabook files, reads each one's title/author/language and
 its on-disk and inflated sizes, and emits a C header exposing a static table
@@ -51,7 +51,7 @@ def ascii_only(text: str) -> str:
 def unwrap_container(data: bytes) -> bytes:
     """Inflate a chunked RBKC .rabook container back to its flat blob.
 
-    Keep in sync with book_container_t in apps/shared_libs/book/inc/book.h:
+    Keep in sync with book_container_t in apps/shared_libs/fw_book/inc/book.h:
     "RBKC" + <I chunk_bytes + <Q total + <I count + <I reserved(0), a
     (count + 1)-entry <Q offset table, then count concatenated zlib streams.
     """

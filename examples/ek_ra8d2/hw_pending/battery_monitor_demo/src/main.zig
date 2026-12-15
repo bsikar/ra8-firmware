@@ -90,8 +90,8 @@ extern fn ra8_io_i2c_bus_bind_i3c_compat(bus: *I2cBus, channel: u8) u16;
 extern fn ra8_io_i2c_bus_as_ops(bus: *const I2cBus, out: *I2cBusOps) u16;
 extern fn ra8_fuelgauge_open(fg: *Fuelgauge, cfg: *const FuelgaugeCfg) u16;
 extern fn ra8_fuelgauge_read(fg: *Fuelgauge, out: *FuelgaugeState) u16;
-extern fn ra8_batt_monitor_init(mon: *BattMonitor) u16;
-extern fn ra8_batt_update(mon: *BattMonitor, soc_pct: u8, charging: bool, out_nag: *u8) u16;
+extern fn fw_batt_monitor_init(mon: *BattMonitor) u16;
+extern fn fw_batt_update(mon: *BattMonitor, soc_pct: u8, charging: bool, out_nag: *u8) u16;
 
 var s_bus: I2cBus = .{};
 var s_fg: Fuelgauge = .{};
@@ -202,7 +202,7 @@ pub export fn main() void {
     }
 
     var nag_mon = BattMonitor{};
-    if (ra8_batt_monitor_init(&nag_mon) != k_ra8_ok) {
+    if (fw_batt_monitor_init(&nag_mon) != k_ra8_ok) {
         panicHalt("battery-monitor: FAIL init\r\n");
     }
 
@@ -220,7 +220,7 @@ pub export fn main() void {
         printSlice(" PASS\r\n");
 
         var nag: u8 = k_ra8_batt_nag_none;
-        if (ra8_batt_update(&nag_mon, soc, chg != 0, &nag) == k_ra8_ok) {
+        if (fw_batt_update(&nag_mon, soc, chg != 0, &nag) == k_ra8_ok) {
             @as(*volatile u32, &g_bat_nag).* = nag;
             printNag(nag, soc);
         }

@@ -41,7 +41,7 @@
  *
  * The driver also exposes a small ::ra8_fs_backend_t adapter
  * (``ra8_sdmmc_spi_bind_fs_backend``) that plugs the SD card straight
- * into the ``ra8_fs`` FAT filesystem layer without any extra glue in
+ * into the ``fw_fs`` FAT filesystem layer without any extra glue in
  * the application.
  *
  * @copyright Copyright (c) 2026 Brighton Sikarskie
@@ -57,7 +57,7 @@ extern "C" {
 #include <stdint.h>
 
 #include "ra8_err.h"
-#include "ra8_fs.h"
+#include "fw_fs.h"
 #include "ra8_port_constants.h"
 
 /* =============================================================================
@@ -556,7 +556,7 @@ ra8_sdmmc_spi_write_blocks(uint32_t lba, const uint8_t* buf, uint32_t count);
 [[nodiscard]] ra8_err_t ra8_sdmmc_spi_get_card_type(ra8_sdmmc_spi_card_type_t* out_type);
 
 /* =============================================================================
- * ra8_fs backend adapter
+ * fw_fs backend adapter
  * =============================================================================
  */
 
@@ -565,7 +565,7 @@ ra8_sdmmc_spi_write_blocks(uint32_t lba, const uint8_t* buf, uint32_t count);
  *
  * @details
  * Once ::ra8_sdmmc_spi_init has returned ``k_ra8_ok``, the caller can
- * invoke this helper to bind the SD card into the ``ra8_fs`` FAT layer:
+ * invoke this helper to bind the SD card into the ``fw_fs`` FAT layer:
  *
  * @code
  * ra8_fs_backend_t backend;

@@ -1,11 +1,11 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! txm_table_cpu1, CPU1 half (`ra8_zig_rtos`, `RA8FW-1621`).
+//! txm_table_cpu1, CPU1 half (`fw_rtos`, `RA8FW-1621`).
 
 const std = @import("std");
 const _boot = @import("cpu1_boot");
-const rtos = @import("ra8_zig_rtos");
+const rtos = @import("fw_rtos");
 const shared = @import("shared.zig");
 
 comptime {

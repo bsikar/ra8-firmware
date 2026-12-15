@@ -22,7 +22,7 @@ fn fuzzOne(data: []const u8) void {
 
     var w: u32 = 0;
     var h: u32 = 0;
-    if (c.ra8_webp_get_info(data.ptr, data.len, &w, &h) != c.k_ra8_ok) return;
+    if (c.fw_webp_get_info(data.ptr, data.len, &w, &h) != c.k_ra8_ok) return;
     if (w > max_dim or h > max_dim) return;
 
     var arena: c.ra8_webp_arena_t = .{
@@ -32,7 +32,7 @@ fn fuzzOne(data: []const u8) void {
         .live = 0,
     };
     const stride: usize = @as(usize, w) * bpp;
-    _ = c.ra8_webp_decode_rgba(data.ptr, data.len, &arena, &s_out, stride, s_out.len, &w, &h);
+    _ = c.fw_webp_decode_rgba(data.ptr, data.len, &arena, &s_out, stride, s_out.len, &w, &h);
 }
 
 const seed_riff_vp8 = [_]u8{

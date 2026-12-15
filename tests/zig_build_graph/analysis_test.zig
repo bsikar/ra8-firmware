@@ -20,19 +20,19 @@ const compile_db = graph.compile_db;
 
 test "a command class ignores the file and the object, and nothing else" {
     const base = compile_db.Entry{
-        .file = "libs/ra8_core/src/ra8_scb.c",
+        .file = "libs/fw_core/src/ra8_scb.c",
         .driver = "/opt/arm/bin/arm-none-eabi-gcc",
         .flags = &.{ "-mcpu=cortex-m85", "-std=gnu2x" },
-        .include_dirs = &.{"libs/ra8_core/inc"},
+        .include_dirs = &.{"libs/fw_core/inc"},
         .object = "arm/blink_hal/ra8_scb.c.o",
     };
     var other_file = base;
-    other_file.file = "libs/ra8_core/src/ra8_mstp.c";
+    other_file.file = "libs/fw_core/src/ra8_mstp.c";
     other_file.object = "arm/blink_hal/ra8_mstp.c.o";
     var other_flags = base;
     other_flags.flags = &.{ "-mcpu=cortex-m33", "-std=gnu2x" };
     var other_includes = base;
-    other_includes.include_dirs = &.{ "libs/ra8_core/inc", "libs/ra8_hal/inc" };
+    other_includes.include_dirs = &.{ "libs/fw_core/inc", "libs/ra8_hal/inc" };
 
     const allocator = std.testing.allocator;
     var arena = std.heap.ArenaAllocator.init(allocator);

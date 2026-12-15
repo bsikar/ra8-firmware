@@ -5,8 +5,8 @@
     .minimum_zig_version = "0.17.0",
     .dependencies = .{
         .ra8_zig_build = .{ .path = "../../../../../tools/zig_build" },
-        .ra8_box = .{ .path = "../../../../../libs/ra8_box" },
-        .ra8_core = .{ .path = "../../../../../libs/ra8_core" },
+        .fw_box = .{ .path = "../../../../../libs/fw_box" },
+        .fw_core = .{ .path = "../../../../../libs/fw_core" },
     },
     .paths = .{
         "build.zig",

@@ -25,7 +25,7 @@ const k_er_footer_inset: i32 = 36;
 const k_er_min_dim_px: i32 = 120;
 const k_er_footer_gap: i32 = 8;
 
-extern const ra8_gfx_font_8x16: t.ra8_gfx_font_t;
+extern const fw_gfx_font_8x16: t.fw_gfx_font_t;
 
 extern fn display_init(cfg: *const t.display_cfg_t, out_handle: *?*t.display_handle_t) callconv(.c) t.ra8_err_t;
 extern fn display_pal_bind_glcdc(out: *?*t.display_handle_t, fb: *const t.display_fb_cfg_t, timing: *const t.ra8_glcdc_timing_t) callconv(.c) t.ra8_err_t;
@@ -42,18 +42,18 @@ const GfxSurface = extern struct {
     w: u16,
     h: u16,
     stride_bytes: u32,
-    fmt: t.ra8_gfx_format_t,
+    fmt: t.fw_gfx_format_t,
 };
 
-extern fn ra8_gfx_init_surface(s: *const GfxSurface) callconv(.c) t.ra8_err_t;
-extern fn ra8_gfx_deinit() callconv(.c) t.ra8_err_t;
-extern fn ra8_gfx_clear(color: u32) callconv(.c) t.ra8_err_t;
-extern fn ra8_gfx_rect(x: i32, y: i32, w: i32, h: i32, color: u32, filled: bool) callconv(.c) t.ra8_err_t;
-extern fn ra8_gfx_line(x0: i32, y0: i32, x1: i32, y1: i32, color: u32) callconv(.c) t.ra8_err_t;
-extern fn ra8_gfx_text_out(x: i32, y: i32, str: [*:0]const u8, font: *const t.ra8_gfx_font_t, fg_color: u32, bg_color: u32) callconv(.c) t.ra8_err_t;
+extern fn fw_gfx_init_surface(s: *const GfxSurface) callconv(.c) t.ra8_err_t;
+extern fn fw_gfx_deinit() callconv(.c) t.ra8_err_t;
+extern fn fw_gfx_clear(color: u32) callconv(.c) t.ra8_err_t;
+extern fn fw_gfx_rect(x: i32, y: i32, w: i32, h: i32, color: u32, filled: bool) callconv(.c) t.ra8_err_t;
+extern fn fw_gfx_line(x0: i32, y0: i32, x1: i32, y1: i32, color: u32) callconv(.c) t.ra8_err_t;
+extern fn fw_gfx_text_out(x: i32, y: i32, str: [*:0]const u8, font: *const t.fw_gfx_font_t, fg_color: u32, bg_color: u32) callconv(.c) t.ra8_err_t;
 
 fn displayBindGfx(fb: *const t.display_fb_t) t.ra8_err_t {
-    const gfx_fmt: t.ra8_gfx_format_t = switch (fb.pixfmt) {
+    const gfx_fmt: t.fw_gfx_format_t = switch (fb.pixfmt) {
         .rgb565 => .rgb565,
         .rgb888 => .rgb888,
         .grey4, .grey1 => return t.k_ra8_err_not_supported,
@@ -65,7 +65,7 @@ fn displayBindGfx(fb: *const t.display_fb_t) t.ra8_err_t {
         .stride_bytes = fb.stride_bytes,
         .fmt = gfx_fmt,
     };
-    return ra8_gfx_init_surface(&surface);
+    return fw_gfx_init_surface(&surface);
 }
 
 fn displayFullRect(d: ?*const t.display_handle_t) t.display_rect_t {
@@ -114,7 +114,7 @@ fn finishPanelInit(state: *t.er_panel_state_t, initial_mode: t.er_refresh_mode_t
     const effective_clean = effectiveCleanEvery(clean_every);
     err = display_policy_init(&state.policy, kind, effective_clean);
     if (err != t.k_ra8_ok) {
-        _ = ra8_gfx_deinit();
+        _ = fw_gfx_deinit();
         _ = display_deinit(state.display);
         state.display = null;
         return err;
@@ -168,7 +168,7 @@ pub export fn er_panel_init_glcdc(
 pub export fn er_panel_deinit(state_opt: ?*t.er_panel_state_t) callconv(.c) t.ra8_err_t {
     const state = state_opt orelse return t.k_ra8_err_null_ptr;
     if (!state.initialized) return t.k_ra8_err_not_initialized;
-    _ = ra8_gfx_deinit();
+    _ = fw_gfx_deinit();
     const err = display_deinit(state.display);
     state.* = .{};
     return err;
@@ -236,17 +236,17 @@ pub export fn er_panel_render_frame(
     const w: i32 = state.fb.width_px;
     const h: i32 = state.fb.height_px;
 
-    err = ra8_gfx_clear(k_er_color_paper);
+    err = fw_gfx_clear(k_er_color_paper);
     if (err != t.k_ra8_ok) return err;
-    err = ra8_gfx_rect(0, 0, w, k_er_header_h, k_er_color_header, true);
+    err = fw_gfx_rect(0, 0, w, k_er_header_h, k_er_color_header, true);
     if (err != t.k_ra8_ok) return err;
-    err = ra8_gfx_text_out(k_er_margin_x, k_er_title_y, title, &ra8_gfx_font_8x16, k_er_color_paper, k_er_color_header);
+    err = fw_gfx_text_out(k_er_margin_x, k_er_title_y, title, &fw_gfx_font_8x16, k_er_color_paper, k_er_color_header);
     if (err != t.k_ra8_ok) return err;
 
     const badge_x = w - k_er_margin_x - k_er_badge_w;
-    err = ra8_gfx_rect(badge_x, k_er_badge_y, k_er_badge_w, k_er_badge_h, k_er_color_badge, true);
+    err = fw_gfx_rect(badge_x, k_er_badge_y, k_er_badge_w, k_er_badge_h, k_er_color_badge, true);
     if (err != t.k_ra8_ok) return err;
-    err = ra8_gfx_text_out(badge_x + k_er_badge_pad_x, k_er_title_y, er_panel_refresh_mode_label(state.mode), &ra8_gfx_font_8x16, k_er_color_ink, k_er_color_badge);
+    err = fw_gfx_text_out(badge_x + k_er_badge_pad_x, k_er_title_y, er_panel_refresh_mode_label(state.mode), &fw_gfx_font_8x16, k_er_color_ink, k_er_color_badge);
     if (err != t.k_ra8_ok) return err;
 
     const hint_label: [*:0]const u8 = switch (dec.hint) {
@@ -254,19 +254,19 @@ pub export fn er_panel_render_frame(
         .quality => "HINT: FULL QUALITY",
         .fast => "HINT: FAST PARTIAL",
     };
-    err = ra8_gfx_text_out(k_er_margin_x, k_er_body_y, body, &ra8_gfx_font_8x16, k_er_color_ink, k_er_color_paper);
+    err = fw_gfx_text_out(k_er_margin_x, k_er_body_y, body, &fw_gfx_font_8x16, k_er_color_ink, k_er_color_paper);
     if (err != t.k_ra8_ok) return err;
-    err = ra8_gfx_text_out(k_er_margin_x, k_er_body_y + k_er_line_step_y, hint_label, &ra8_gfx_font_8x16, k_er_color_muted, k_er_color_paper);
+    err = fw_gfx_text_out(k_er_margin_x, k_er_body_y + k_er_line_step_y, hint_label, &fw_gfx_font_8x16, k_er_color_muted, k_er_color_paper);
     if (err != t.k_ra8_ok) return err;
 
     const rule_y = h - k_er_footer_inset;
-    err = ra8_gfx_line(k_er_margin_x, rule_y, w - k_er_margin_x, rule_y, k_er_color_rule);
+    err = fw_gfx_line(k_er_margin_x, rule_y, w - k_er_margin_x, rule_y, k_er_color_rule);
     if (err != t.k_ra8_ok) return err;
-    err = ra8_gfx_text_out(
+    err = fw_gfx_text_out(
         k_er_margin_x,
         rule_y + k_er_footer_gap,
         "SW1: page turn   SW2: switch FULL/FAST mode",
-        &ra8_gfx_font_8x16,
+        &fw_gfx_font_8x16,
         k_er_color_muted,
         k_er_color_paper,
     );

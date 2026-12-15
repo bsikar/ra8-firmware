@@ -86,7 +86,7 @@ fn internalWire(reader: *c.ra8_viewer_reader_t, band_bytes: usize) c.ra8_err_t {
     const jof = &reader.jof;
     jof.dctx.scratch = jof.scratch;
     jof.dctx.scratch_cap = @intCast(jof.scratch_cap);
-    const cache_config: c.ra8_tile_cache_cfg_t = .{
+    const cache_config: c.fw_tile_cache_cfg_t = .{
         .cell_mem = jof.cells,
         .cell_bytes = @intCast(band_bytes),
         .cell_count = c.k_viewer_jof_cells,
@@ -98,7 +98,7 @@ fn internalWire(reader: *c.ra8_viewer_reader_t, band_bytes: usize) c.ra8_err_t {
         .decode = c.longstrip_tile_decode,
         .decode_ctx = &jof.dctx,
     };
-    const err = c.ra8_tile_cache_init(&jof.cache, &cache_config);
+    const err = c.fw_tile_cache_init(&jof.cache, &cache_config);
     if (err != c.k_ra8_ok) return err;
 
     jof.viewport_h = c.k_ra8_viewer_fb_height;

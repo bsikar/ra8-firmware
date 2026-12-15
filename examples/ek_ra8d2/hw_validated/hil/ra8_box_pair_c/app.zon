@@ -1,6 +1,6 @@
 .{
     .name = "ra8_box_pair_c",
     .stack_bytes = 4096,
-    .description = "Paired client of the ra8_box Zig C ABI against shared behavior vectors",
-    .libs = .{ "ra8_box", "ra8_board_ek_ra8d2" },
+    .description = "Paired client of the fw_box Zig C ABI against shared behavior vectors",
+    .libs = .{ "fw_box", "ra8_board_ek_ra8d2" },
 }

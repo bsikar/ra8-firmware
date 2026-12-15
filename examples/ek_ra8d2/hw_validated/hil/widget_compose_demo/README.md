@@ -1,7 +1,7 @@
 # widget_compose_demo
 
-A nested `ra8_widget` tree composited on the live GLCDC panel. Where
-`widget_app_demo` shows the full `ra8_widget` + `ra8_app` launcher, this app
+A nested `fw_widget` tree composited on the live GLCDC panel. Where
+`widget_app_demo` shows the full `fw_widget` + `fw_app` launcher, this app
 isolates the structural piece the widget work added: **a container that is itself a
 widget**, which is what turns a flat widget array into a tree.
 
@@ -14,8 +14,8 @@ root (column panel)
 |- footer   (leaf, fixed)   a hint line
 ```
 
-`body` is the primitive in action: a `ra8_widget_panel` nested inside the root
-`ra8_widget_panel`. One `ra8_widget_panel_compose()` lays the children out,
+`body` is the primitive in action: a `fw_widget_panel` nested inside the root
+`fw_widget_panel`. One `fw_widget_panel_compose()` lays the children out,
 computes the minimal damage rectangle and refresh hint, and renders only the
 dirty children; a dirty nested panel repaints its whole subtree.
 

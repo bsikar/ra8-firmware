@@ -12,7 +12,7 @@
 //! over the facade comes with the first C consumer of the set.
 //!
 //! The smoke translation unit is also part of the default step, so a cross
-//! compile proves the header itself the way ra8_fmt's does.
+//! compile proves the header itself the way fw_fmt's does.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
@@ -238,10 +238,10 @@ pub fn build(b: *std.Build) void {
     seams_stub_test.addImport("stream_stub", stream_stub);
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = seams_stub_test })).step);
     const if_lib = if_dep.artifact("if");
-    const core_lib = b.dependency("ra8_core", .{
+    const core_lib = b.dependency("fw_core", .{
         .target = target,
         .optimize = optimize,
-    }).artifact("ra8_core");
+    }).artifact("fw_core");
     const if_include_dir = if_lib.getEmittedIncludeTree();
     const core_include_dir = core_lib.getEmittedIncludeTree();
 

@@ -31,10 +31,14 @@ comptime {
     ));
 }
 
-const log = @import("ra8_core").log;
+const log = @import("fw_core").log;
 const hal_abi = @import("ra8_hal").abi;
-fn ra8_log_emit_error(t: [*:0]const u8, m: [*:0]const u8) void { log.emitError(t, m); }
-fn ra8_log_emit_error_val(t: [*:0]const u8, m: [*:0]const u8, v: u32) void { log.emitErrorVal(t, m, v); }
+fn ra8_log_emit_error(t: [*:0]const u8, m: [*:0]const u8) void {
+    log.emitError(t, m);
+}
+fn ra8_log_emit_error_val(t: [*:0]const u8, m: [*:0]const u8, v: u32) void {
+    log.emitErrorVal(t, m, v);
+}
 
 const tag: [*:0]const u8 = "SDSPI";
 
@@ -407,11 +411,13 @@ pub const SciPins = core.SciPins;
 pub const SciSpiCfg = core.SciSpiCfg;
 pub const FsBackend = core.FsBackend;
 
-fn ra8_sci_spi_init(channel: u8, cfg: ?*const core.SciSpiCfg) u16 { return hal_abi.ra8_sci_spi_init(channel, @ptrCast(cfg)); }
+fn ra8_sci_spi_init(channel: u8, cfg: ?*const core.SciSpiCfg) u16 {
+    return hal_abi.ra8_sci_spi_init(channel, @ptrCast(cfg));
+}
 const ra8_sci_spi_set_clock = hal_abi.ra8_sci_spi_set_clock;
 const ra8_sci_spi_xfer = hal_abi.ra8_sci_spi_xfer;
 
-/// `ra8_pin_interface_t` (libs/ra8_core/inc/ra8_pin_interface.h), whole
+/// `ra8_pin_interface_t` (libs/fw_core/inc/ra8_pin_interface.h), whole
 /// vtable in declaration order so the layout matches what the C side hands
 /// back through the pointer.
 const PinInterface = extern struct {
@@ -424,7 +430,9 @@ const PinInterface = extern struct {
     ctx: ?*anyopaque,
 };
 
-fn ra8_pin_interface_default() *const PinInterface { return @ptrCast(hal_abi.ra8_pin_interface_default()); }
+fn ra8_pin_interface_default() *const PinInterface {
+    return @ptrCast(hal_abi.ra8_pin_interface_default());
+}
 const ra8_pfs_route_peripheral = hal_abi.ra8_pfs_route_peripheral;
 
 // ---------------------------------------------------------------------------
@@ -909,7 +917,7 @@ pub export fn ra8_sdmmc_spi_get_card_type(out_type: ?*u8) callconv(.c) u16 {
 }
 
 // ---------------------------------------------------------------------------
-// ra8_fs backend adapter
+// fw_fs backend adapter
 // ---------------------------------------------------------------------------
 
 fn fsReadBlock(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) u16 {

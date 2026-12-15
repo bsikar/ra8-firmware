@@ -20,7 +20,7 @@ fn internalJdExpect(d: []const u8, want: c.ra8_err_t) !void {
     var h: u16 = 0;
     try std.testing.expectEqual(
         want,
-        c.ra8_jpeg_sw_decode(d.ptr, @intCast(d.len), &s_out, fixture.k_cov_out_big, &w, &h),
+        c.fw_jpeg_sw_decode(d.ptr, @intCast(d.len), &s_out, fixture.k_cov_out_big, &w, &h),
     );
 }
 
@@ -40,7 +40,7 @@ fn internalAssertChromaFailure(sos: []const u8) !void {
     try internalCovAppend(&s_buf, &n, &fixture.s_eoi);
     try std.testing.expectEqual(
         c.k_ra8_err_protocol_error,
-        c.ra8_jpeg_sw_decode(&s_buf, n, &s_out, fixture.k_cov_out_big, &w, &h),
+        c.fw_jpeg_sw_decode(&s_buf, n, &s_out, fixture.k_cov_out_big, &w, &h),
     );
 }
 
@@ -49,15 +49,15 @@ test "jpeg_dec_cov: len<4 / non-FF marker / skip-segment truncation" {
     const too_short = [_]u8{ 0xFF, 0xD8, 0xFF };
     var w: u16 = 0;
     var h: u16 = 0;
-    var e = c.ra8_jpeg_sw_decode(&too_short, too_short.len, &s_out, fixture.k_cov_out_big, &w, &h);
+    var e = c.fw_jpeg_sw_decode(&too_short, too_short.len, &s_out, fixture.k_cov_out_big, &w, &h);
     try std.testing.expectEqual(c.k_ra8_err_invalid_size, e);
 
     const non_marker = [_]u8{ 0xFF, 0xD8, 0x00, 0x00, 0x00, 0x00 };
-    e = c.ra8_jpeg_sw_decode(&non_marker, non_marker.len, &s_out, fixture.k_cov_out_big, &w, &h);
+    e = c.fw_jpeg_sw_decode(&non_marker, non_marker.len, &s_out, fixture.k_cov_out_big, &w, &h);
     try std.testing.expectEqual(c.k_ra8_err_protocol_error, e);
 
     const skip_trunc = [_]u8{ 0xFF, 0xD8, 0xFF, 0xE1 };
-    e = c.ra8_jpeg_sw_decode(&skip_trunc, skip_trunc.len, &s_out, fixture.k_cov_out_big, &w, &h);
+    e = c.fw_jpeg_sw_decode(&skip_trunc, skip_trunc.len, &s_out, fixture.k_cov_out_big, &w, &h);
     try std.testing.expectEqual(c.k_ra8_err_protocol_error, e);
 }
 
@@ -69,13 +69,13 @@ test "jpeg_dec_cov: dec_parse_dqt header + table-body guards" {
     const dqt_hdr = [_]u8{ 0xFF, 0xD8, 0xFF, 0xDB };
     try std.testing.expectEqual(
         c.k_ra8_err_protocol_error,
-        c.ra8_jpeg_sw_decode(&dqt_hdr, dqt_hdr.len, &s_out, fixture.k_cov_out_big, &w, &h),
+        c.fw_jpeg_sw_decode(&dqt_hdr, dqt_hdr.len, &s_out, fixture.k_cov_out_big, &w, &h),
     );
 
     const dqt_body = [_]u8{ 0xFF, 0xD8, 0xFF, 0xDB, 0x00, 0x03, 0x00 };
     try std.testing.expectEqual(
         c.k_ra8_err_protocol_error,
-        c.ra8_jpeg_sw_decode(&dqt_body, dqt_body.len, &s_out, fixture.k_cov_out_big, &w, &h),
+        c.fw_jpeg_sw_decode(&dqt_body, dqt_body.len, &s_out, fixture.k_cov_out_big, &w, &h),
     );
 }
 
@@ -87,13 +87,13 @@ test "jpeg_dec_cov: dec_parse_dht header/BITS/total/VALS guards" {
     const dht_hdr = [_]u8{ 0xFF, 0xD8, 0xFF, 0xC4 };
     try std.testing.expectEqual(
         c.k_ra8_err_protocol_error,
-        c.ra8_jpeg_sw_decode(&dht_hdr, dht_hdr.len, &s_out, fixture.k_cov_out_big, &w, &h),
+        c.fw_jpeg_sw_decode(&dht_hdr, dht_hdr.len, &s_out, fixture.k_cov_out_big, &w, &h),
     );
 
     const dht_bits = [_]u8{ 0xFF, 0xD8, 0xFF, 0xC4, 0x00, 0x03, 0x00 };
     try std.testing.expectEqual(
         c.k_ra8_err_protocol_error,
-        c.ra8_jpeg_sw_decode(&dht_bits, dht_bits.len, &s_out, fixture.k_cov_out_big, &w, &h),
+        c.fw_jpeg_sw_decode(&dht_bits, dht_bits.len, &s_out, fixture.k_cov_out_big, &w, &h),
     );
 
     const dht_total = [_]u8{
@@ -102,7 +102,7 @@ test "jpeg_dec_cov: dec_parse_dht header/BITS/total/VALS guards" {
     };
     try std.testing.expectEqual(
         c.k_ra8_err_protocol_error,
-        c.ra8_jpeg_sw_decode(&dht_total, dht_total.len, &s_out, fixture.k_cov_out_big, &w, &h),
+        c.fw_jpeg_sw_decode(&dht_total, dht_total.len, &s_out, fixture.k_cov_out_big, &w, &h),
     );
 
     const dht_vals = [_]u8{
@@ -111,7 +111,7 @@ test "jpeg_dec_cov: dec_parse_dht header/BITS/total/VALS guards" {
     };
     try std.testing.expectEqual(
         c.k_ra8_err_protocol_error,
-        c.ra8_jpeg_sw_decode(&dht_vals, dht_vals.len, &s_out, fixture.k_cov_out_big, &w, &h),
+        c.fw_jpeg_sw_decode(&dht_vals, dht_vals.len, &s_out, fixture.k_cov_out_big, &w, &h),
     );
 }
 
@@ -149,7 +149,7 @@ test "jpeg_dec_cov: dec_parse_sos header/len/ns guards" {
     try internalCovAppend(&s_buf, &n, &sos_marker);
     try std.testing.expectEqual(
         c.k_ra8_err_protocol_error,
-        c.ra8_jpeg_sw_decode(&s_buf, n, &s_out, fixture.k_cov_out_big, &w, &h),
+        c.fw_jpeg_sw_decode(&s_buf, n, &s_out, fixture.k_cov_out_big, &w, &h),
     );
 
     n = 0;
@@ -159,7 +159,7 @@ test "jpeg_dec_cov: dec_parse_sos header/len/ns guards" {
     try internalCovAppend(&s_buf, &n, &sos_short);
     try std.testing.expectEqual(
         c.k_ra8_err_protocol_error,
-        c.ra8_jpeg_sw_decode(&s_buf, n, &s_out, fixture.k_cov_out_big, &w, &h),
+        c.fw_jpeg_sw_decode(&s_buf, n, &s_out, fixture.k_cov_out_big, &w, &h),
     );
 
     n = 0;
@@ -169,7 +169,7 @@ test "jpeg_dec_cov: dec_parse_sos header/len/ns guards" {
     try internalCovAppend(&s_buf, &n, &sos_ns2);
     try std.testing.expectEqual(
         c.k_ra8_err_not_supported,
-        c.ra8_jpeg_sw_decode(&s_buf, n, &s_out, fixture.k_cov_out_big, &w, &h),
+        c.fw_jpeg_sw_decode(&s_buf, n, &s_out, fixture.k_cov_out_big, &w, &h),
     );
 }
 
@@ -190,7 +190,7 @@ test "jpeg_dec_cov: dec_decode_scan output-size guard" {
 
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_size,
-        c.ra8_jpeg_sw_decode(&s_buf, n, &s_tiny, fixture.k_cov_out_small, &w, &h),
+        c.fw_jpeg_sw_decode(&s_buf, n, &s_tiny, fixture.k_cov_out_small, &w, &h),
     );
 }
 
@@ -210,7 +210,7 @@ test "jpeg_dec_cov: dec_block DC failure -> y-block + scan propagation" {
 
     try std.testing.expectEqual(
         c.k_ra8_err_protocol_error,
-        c.ra8_jpeg_sw_decode(&s_buf, n, &s_out, fixture.k_cov_out_big, &w, &h),
+        c.fw_jpeg_sw_decode(&s_buf, n, &s_out, fixture.k_cov_out_big, &w, &h),
     );
 }
 
@@ -231,7 +231,7 @@ test "jpeg_dec_cov: dec_block DC magnitude underflow (r<0 && t!=0)" {
 
     try std.testing.expectEqual(
         c.k_ra8_err_protocol_error,
-        c.ra8_jpeg_sw_decode(&s_buf, n, &s_out, fixture.k_cov_out_big, &w, &h),
+        c.fw_jpeg_sw_decode(&s_buf, n, &s_out, fixture.k_cov_out_big, &w, &h),
     );
 }
 
@@ -252,7 +252,7 @@ test "jpeg_dec_cov: dec_block AC Huffman failure (rs<0)" {
 
     try std.testing.expectEqual(
         c.k_ra8_err_protocol_error,
-        c.ra8_jpeg_sw_decode(&s_buf, n, &s_out, fixture.k_cov_out_big, &w, &h),
+        c.fw_jpeg_sw_decode(&s_buf, n, &s_out, fixture.k_cov_out_big, &w, &h),
     );
 }
 
@@ -274,7 +274,7 @@ test "jpeg_dec_cov: dec_block AC magnitude underflow (v<0)" {
 
     try std.testing.expectEqual(
         c.k_ra8_err_protocol_error,
-        c.ra8_jpeg_sw_decode(&s_buf, n, &s_out, fixture.k_cov_out_big, &w, &h),
+        c.fw_jpeg_sw_decode(&s_buf, n, &s_out, fixture.k_cov_out_big, &w, &h),
     );
 }
 
@@ -296,7 +296,7 @@ test "jpeg_dec_cov: dec_block ZRL run + AC index overrun (k>=64)" {
 
     try std.testing.expectEqual(
         c.k_ra8_err_protocol_error,
-        c.ra8_jpeg_sw_decode(&s_buf, n, &s_out, fixture.k_cov_out_big, &w, &h),
+        c.fw_jpeg_sw_decode(&s_buf, n, &s_out, fixture.k_cov_out_big, &w, &h),
     );
 }
 
@@ -322,7 +322,7 @@ test "jpeg_dec_cov: 5x5 grayscale decode -- edge crop + gray emit" {
     try internalCovAppend(&s_buf, &n, &entropy);
     try internalCovAppend(&s_buf, &n, &fixture.s_eoi);
 
-    const e = c.ra8_jpeg_sw_decode(&s_buf, n, &s_out, fixture.k_cov_out_big, &w, &h);
+    const e = c.fw_jpeg_sw_decode(&s_buf, n, &s_out, fixture.k_cov_out_big, &w, &h);
     try std.testing.expectEqual(c.k_ra8_ok, e);
     try std.testing.expectEqual(@as(u16, 5), w);
     try std.testing.expectEqual(@as(u16, 5), h);

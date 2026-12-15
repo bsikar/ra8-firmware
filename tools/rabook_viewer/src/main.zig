@@ -76,7 +76,7 @@ fn internalReportContainer(
     reader: ?*c.ra8_viewer_reader_t,
     page: u32,
 ) void {
-    var name: c.ra8_imgdec_name_t = std.mem.zeroes(c.ra8_imgdec_name_t);
+    var name: c.fw_imgdec_name_t = std.mem.zeroes(c.fw_imgdec_name_t);
     if (c.ra8_viewer_page_container(reader, page, &name) == c.k_ra8_ok) {
         _ = c.priv_viewer_output_container(diagnostic, page, name.ext, name.mime);
     }
@@ -189,7 +189,7 @@ fn internalExecute(
     requirements: *const c.ra8_viewer_reader_requirements_t,
     options: *const ViewerOptions,
     page: u32,
-    composition: *c.ra8_arena_t,
+    composition: *c.fw_arena_t,
     diagnostic: ?*c.ra8_io_stream_t,
 ) c_int {
     if (requirements.required_bytes > s_viewer_composition.len) {
@@ -198,7 +198,7 @@ fn internalExecute(
     var reader_span: ?*anyopaque = null;
     var scratch: ?*anyopaque = null;
     var scratch_bytes: u32 = 0;
-    if (c.ra8_arena_carve(
+    if (c.fw_arena_carve(
         composition,
         @intCast(requirements.required_bytes),
         @alignOf(c.max_align_t),
@@ -209,7 +209,7 @@ fn internalExecute(
     if (reader_span != @as(?*anyopaque, &s_viewer_composition)) {
         return 1;
     }
-    if (c.ra8_arena_carve_remaining(
+    if (c.fw_arena_carve_remaining(
         composition,
         @alignOf(c.max_align_t),
         &scratch,

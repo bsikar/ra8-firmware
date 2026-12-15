@@ -140,7 +140,7 @@ If a function legitimately needs more than its module's budget
 (e.g. a one-shot init routine that builds a large config struct on
 the stack rather than holding it in `.bss`), the deviation MUST be
 recorded inline using the `RA8_STACK_BUDGET(N)` annotation macro from
-`libs/ra8_core/inc/ra8_stack_budget.h`. Place the marker as the first
+`libs/fw_core/inc/ra8_stack_budget.h`. Place the marker as the first
 statement inside the function body so the preceding Doxygen block
 remains adjacent to the function signature for `doxy_audit.py`:
 
@@ -152,7 +152,7 @@ remains adjacent to the function signature for `doxy_audit.py`:
  *          ~5 ms at boot. Reviewed against the 8 KB main stack
  *          reservation in linker_script.ld.
  */
-ra8_err_t ra8_ota_validate_header(const ra8_ota_blob_t *blob)
+ra8_err_t fw_ota_validate_header(const fw_ota_blob_t *blob)
 {
     RA8_STACK_BUDGET(1536); /* deviation: see commit <sha> + ticket */
     /* ... */

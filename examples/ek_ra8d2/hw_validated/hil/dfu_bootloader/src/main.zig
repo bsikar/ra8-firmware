@@ -133,7 +133,7 @@ const ra8_dfu_boot_state_t = extern struct {
     crc32: u32 = 0,
 };
 const ra8_rot_trailer_t = extern struct { magic: u32 = 0, version: u32 = 0, img_version: u32 = 0, body_len: u32 = 0, sig_len: u32 = 0, digest: [32]u8 = @splat(0), sig: [64]u8 = @splat(0) };
-const ra8_psa_key_attr_t = extern struct { type: u16, alg: u16, usage: u32 };
+const fw_psa_key_attr_t = extern struct { type: u16, alg: u16, usage: u32 };
 const ra8_rsip_sha256_ctx_t = extern struct { opaque_bytes: [112]u8 align(4) = @splat(0) };
 const ra8_dfu_bundle_crypto_t = extern struct {
     sha256_init: *const fn (?*anyopaque) callconv(.c) ra8_err_t,
@@ -219,10 +219,10 @@ extern fn ra8_flash_init(cfg: *const ra8_flash_cfg_t) ra8_err_t;
 extern fn ra8_isr_globals_enable() void;
 extern fn ra8_wdt_init(cfg: *const ra8_wdt_cfg_t) ra8_err_t;
 extern fn mbedtls_memory_buffer_alloc_init(buf: [*]u8, len: usize) void;
-extern fn ra8_psa_crypto_init() ra8_err_t;
-extern fn ra8_psa_key_import(out_key: *?*anyopaque, attr: *const ra8_psa_key_attr_t, data: [*]const u8, len: usize) ra8_err_t;
-extern fn ra8_psa_verify_hash(key: ?*anyopaque, alg: u16, hash: [*]const u8, hash_len: usize, sig: [*]const u8, sig_len: usize) ra8_err_t;
-extern fn ra8_psa_key_destroy(key: ?*anyopaque) ra8_err_t;
+extern fn fw_psa_crypto_init() ra8_err_t;
+extern fn fw_psa_key_import(out_key: *?*anyopaque, attr: *const fw_psa_key_attr_t, data: [*]const u8, len: usize) ra8_err_t;
+extern fn fw_psa_verify_hash(key: ?*anyopaque, alg: u16, hash: [*]const u8, hash_len: usize, sig: [*]const u8, sig_len: usize) ra8_err_t;
+extern fn fw_psa_key_destroy(key: ?*anyopaque) ra8_err_t;
 extern fn ra8_rsip_sha256_init(ctx: *ra8_rsip_sha256_ctx_t) ra8_err_t;
 extern fn ra8_rsip_sha256_update(ctx: *ra8_rsip_sha256_ctx_t, data: [*]const u8, len: u32) ra8_err_t;
 extern fn ra8_rsip_sha256_final(ctx: *ra8_rsip_sha256_ctx_t, out32: [*]u8) ra8_err_t;
@@ -447,7 +447,7 @@ fn blc_setup_or_halt() void {
     const flash_cfg = ra8_flash_cfg_t{ .mrcfreq_mhz = k_blc_mrcfreq_mhz, .mrefreq_mhz = k_blc_mrefreq_mhz, .prefetch_en = true, .ecc_encoder_enable = true, .ecc_decoder_enable = true };
     if (ra8_flash_init(&flash_cfg) != k_ra8_ok) blc_panic_halt();
     mbedtls_memory_buffer_alloc_init(&s_blc_psa_heap, s_blc_psa_heap.len);
-    if (ra8_psa_crypto_init() != k_ra8_ok) blc_panic_halt();
+    if (fw_psa_crypto_init() != k_ra8_ok) blc_panic_halt();
     if (decrypt.blc_decrypt_crypto_attach() != k_ra8_ok) blc_panic_halt();
     blc_route_usb_or_halt();
 }
@@ -471,12 +471,12 @@ fn blc_bundle_ecdsa_verify(ctx: ?*anyopaque, pubkey_handle: u32, digest32: [*]co
     var pub_len: u32 = 0;
     var e = ra8_rot_root_public_key(&pub_bytes, &pub_len);
     if (e != k_ra8_ok) return e;
-    const attr = ra8_psa_key_attr_t{ .type = k_ra8_psa_key_type_ecc_p256_pub, .alg = k_ra8_psa_alg_ecdsa_sha_256, .usage = k_ra8_psa_usage_verify };
+    const attr = fw_psa_key_attr_t{ .type = k_ra8_psa_key_type_ecc_p256_pub, .alg = k_ra8_psa_alg_ecdsa_sha_256, .usage = k_ra8_psa_usage_verify };
     var key: ?*anyopaque = null;
-    e = ra8_psa_key_import(&key, &attr, pub_bytes, pub_len);
+    e = fw_psa_key_import(&key, &attr, pub_bytes, pub_len);
     if (e != k_ra8_ok) return e;
-    e = ra8_psa_verify_hash(key, k_ra8_psa_alg_ecdsa_sha_256, digest32, 32, sig, sig_len);
-    _ = ra8_psa_key_destroy(key);
+    e = fw_psa_verify_hash(key, k_ra8_psa_alg_ecdsa_sha_256, digest32, 32, sig, sig_len);
+    _ = fw_psa_key_destroy(key);
     return e;
 }
 fn blc_bundle_read_floor(ctx: ?*anyopaque, out_floor: *u32) callconv(.c) ra8_err_t {

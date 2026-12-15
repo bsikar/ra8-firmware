@@ -40,17 +40,17 @@ const partial_c_libs = [_][]const u8{
 const extra_archive_providers = [_]ExtraArchiveEntry{
     .{ .pkg = "libs/ra8_dfu", .provider = "libs/ra8_rot" },
     .{ .pkg = "libs/ra8_dfu", .provider = "libs/ra8_rot_launch" },
-    .{ .pkg = "apps/shared_libs/reflow", .provider = "libs/ra8_imgdec" },
+    .{ .pkg = "apps/shared_libs/fw_reflow", .provider = "libs/fw_imgdec" },
 };
 
 /// Abstract port/boot headers whose definitions live in RTOS ports, HAL, or
 /// per-application startup code rather than inside the owning library archive.
 const external_exceptions = [_]ExternalAllowEntry{
     .{ .pkg = "libs/if", .header = "fw_os.h", .symbol = null },
-    .{ .pkg = "libs/ra8_core", .header = "ra8_boot_entry.h", .symbol = "SystemInit" },
-    .{ .pkg = "libs/ra8_core", .header = "ra8_boot_entry.h", .symbol = "Default_Handler" },
-    .{ .pkg = "libs/ra8_core", .header = "ra8_boot_entry.h", .symbol = "main" },
-    .{ .pkg = "libs/ra8_core", .header = "ra8_pin_interface.h", .symbol = "ra8_pin_interface_default" },
+    .{ .pkg = "libs/fw_core", .header = "ra8_boot_entry.h", .symbol = "SystemInit" },
+    .{ .pkg = "libs/fw_core", .header = "ra8_boot_entry.h", .symbol = "Default_Handler" },
+    .{ .pkg = "libs/fw_core", .header = "ra8_boot_entry.h", .symbol = "main" },
+    .{ .pkg = "libs/fw_core", .header = "ra8_pin_interface.h", .symbol = "ra8_pin_interface_default" },
 };
 
 const PackageWork = struct {
@@ -104,7 +104,7 @@ fn runNegativeMode(
 
     const fixture_header = try cwd.readFileAlloc(
         io,
-        "libs/ra8_box/inc/ra8_box.h",
+        "libs/fw_box/inc/fw_box.h",
         arena,
         .limited(4 * 1024 * 1024),
     );
@@ -120,7 +120,7 @@ fn runNegativeMode(
         );
     }
 
-    const removed_symbol = "ra8_box_removed_export";
+    const removed_symbol = "fw_box_removed_export";
     const negative_header = try std.fmt.allocPrint(
         arena,
         "{s}\nvoid {s}(void);\n",

@@ -64,7 +64,7 @@ fn rtosIncDir(b: *std.Build) std.Build.LazyPath {
     if (cached_rtos_inc_builder == b) return cached_rtos_inc_dir;
     const wf = b.addWriteFiles();
     for (rtos_inc_templates) |name| {
-        const src_rel = b.fmt("libs/ra8_zig_rtos/inc/{s}.in", .{name});
+        const src_rel = b.fmt("libs/fw_rtos/inc/{s}.in", .{name});
         _ = wf.addCopyFile(b.path(src_rel), name);
     }
     cached_rtos_inc_builder = b;
@@ -73,7 +73,7 @@ fn rtosIncDir(b: *std.Build) std.Build.LazyPath {
 }
 
 pub fn lazy(b: *std.Build, path: []const u8) std.Build.LazyPath {
-    if (std.mem.eql(u8, path, "libs/ra8_zig_rtos/inc")) return rtosIncDir(b);
+    if (std.mem.eql(u8, path, "libs/fw_rtos/inc")) return rtosIncDir(b);
     if (std.mem.startsWith(u8, path, gen_prefix)) {
         const rest = path[gen_prefix.len..];
         const colon = std.mem.indexOfScalar(u8, rest, ':') orelse std.debug.panic("ra8: invalid gen path '{s}'", .{path});

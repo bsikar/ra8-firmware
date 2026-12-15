@@ -1,4 +1,4 @@
-//! Portable DRW + Helium MVE acceleration adapter for `ra8_gfx`.
+//! Portable DRW + Helium MVE acceleration adapter for `fw_gfx`.
 //!
 //! Copyright (c) 2026 Brighton Sikarskie
 //! SPDX-License-Identifier: MIT
@@ -20,7 +20,7 @@ const ClipRect = struct {
 
 extern fn ra8_drw_mve_is_hardware_enabled() callconv(.c) bool;
 extern fn ra8_drw_mve_convert_rect_to_rgb565(conv: *const t.ra8_drw_mve_rect_conv_t) callconv(.c) t.ra8_err_t;
-extern fn ra8_gfx_set_accel(accel: ?*const t.ra8_gfx_accel_t) callconv(.c) t.ra8_err_t;
+extern fn fw_gfx_set_accel(accel: ?*const t.fw_gfx_accel_t) callconv(.c) t.ra8_err_t;
 
 fn validateCfg(cfg_opt: ?*const t.er_render_accel_cfg_t) t.ra8_err_t {
     const cfg = cfg_opt orelse return t.k_ra8_err_null_ptr;
@@ -170,7 +170,7 @@ fn accelBlit(
     src: ?*const anyopaque,
     src_w: u16,
     src_h: u16,
-    src_format: t.ra8_gfx_format_t,
+    src_format: t.fw_gfx_format_t,
     dst_x: i32,
     dst_y: i32,
     clip_x0: i32,
@@ -221,13 +221,13 @@ pub export fn er_render_accel_init(
 
     state.initialized = true;
     state.stats.drw_active = true;
-    const hook = t.ra8_gfx_accel_t{
+    const hook = t.fw_gfx_accel_t{
         .fill_rect = accelFillRect,
         .blit_gray8 = accelBlitGray8,
         .blit = accelBlit,
         .ctx = state,
     };
-    err = ra8_gfx_set_accel(&hook);
+    err = fw_gfx_set_accel(&hook);
     if (err != t.k_ra8_ok) {
         _ = ops.deinit.?();
         state.initialized = false;
@@ -240,7 +240,7 @@ pub export fn er_render_accel_init(
 pub export fn er_render_accel_deinit(state_opt: ?*t.er_render_accel_t) callconv(.c) t.ra8_err_t {
     const state = state_opt orelse return t.k_ra8_err_null_ptr;
     if (!state.initialized) return t.k_ra8_err_not_initialized;
-    _ = ra8_gfx_set_accel(null);
+    _ = fw_gfx_set_accel(null);
     const err = state.cfg.ops.?.deinit.?();
     state.initialized = false;
     state.stats.drw_active = false;

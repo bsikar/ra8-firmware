@@ -1,4 +1,4 @@
-> **Status: RETIRED (RA8FW-1639)** -- Upstream SOUP removed from `build.zig.zon` / `apps/shared_libs/third_party/` and replaced by first-party `zig_deflate`.
+> **Status: RETIRED (RA8FW-1639)** -- Upstream SOUP removed from `build.zig.zon` / `apps/shared_libs/third_party/` and replaced by first-party `fw_deflate`.
 
 # SOUP Justification: miniz
 
@@ -37,14 +37,14 @@ Software Of Unknown Provenance (SOUP).
 Deflate / inflate / ZIP container support. Five first-party libraries decode
 through it, not one:
 
-- `apps/shared_libs/epub/` -- the EPUB unpacker (EPUB files are ZIP archives), via the
+- `apps/shared_libs/fw_epub/` -- the EPUB unpacker (EPUB files are ZIP archives), via the
   `mz_zip` reader.
-- `apps/shared_libs/comic/src/comic_cbz.c` -- CBZ comic archives, via the same
+- `apps/shared_libs/fw_comic/src/comic_cbz.c` -- CBZ comic archives, via the same
   `mz_zip` reader.
-- `apps/shared_libs/jof/src/jof_png.c` -- PNG image data, via `tinfl`.
-- `apps/shared_libs/unarch/src/unarch_gzip.c` -- gzip streams, via `tinfl` plus
+- `apps/shared_libs/fw_jof/src/jof_png.c` -- PNG image data, via `tinfl`.
+- `apps/shared_libs/fw_unarch/src/unarch_gzip.c` -- gzip streams, via `tinfl` plus
   `mz_crc32`.
-- `apps/shared_libs/compress/src/ra8_compress.c` and
+- `apps/shared_libs/fw_compress/src/fw_compress.c` and
   `ra8_vfs_compress.c` -- the
   compress-on-write / decompress-on-read fabric seam that RBKC chunks ride.
 
@@ -79,18 +79,18 @@ Accepted as-is per IEC 61508-3 Section 7.4.2.12 and DO-178C Section
   network-fed consumer, the mdl downloader core `apps/shared_libs/mdl`,
   is built today only into a host tool and is not part of the firmware image.
 - Decompression limits are charged across the whole surface rather than in the
-  EPUB wrapper alone: `apps/shared_libs/epub/src/epub_zip_guard.c` is the
+  EPUB wrapper alone: `apps/shared_libs/fw_epub/src/epub_zip_guard.c` is the
   decompression-limits retrofit for every miniz ZIP consumer, and it plus
   `comic_cbz.c` and `unarch_gzip.c` charge the unified policy in
-  `libs/ra8_core/inc/ra8_decomp_limits.h` -- per-unit output cap,
+  `libs/fw_core/inc/ra8_decomp_limits.h` -- per-unit output cap,
   compression-ratio bound (decompression bombs), and a decode-loop iteration
   budget.
 - Allocation is bounded and heap-free: miniz allocates from the 160 KiB static
-  pool declared in `apps/shared_libs/epub/inc/epub_miniz_alloc.h`
+  pool declared in `apps/shared_libs/fw_epub/inc/epub_miniz_alloc.h`
   (`k_epub_miniz_pool_bytes`), because this firmware traps `_sbrk` (NASA
   P10 Rule 3).
-- Fuzzed: `apps/shared_libs/epub/tests/src/fuzz_epub.c` and
-  `apps/shared_libs/unarch/tests/src/fuzz_unarch_gzip.c` drive hostile archives
+- Fuzzed: `apps/shared_libs/fw_epub/tests/src/fuzz_epub.c` and
+  `apps/shared_libs/fw_unarch/tests/src/fuzz_unarch_gzip.c` drive hostile archives
   through the first-party wrappers under ASan/UBSan.
 
 ## Deviations / patches

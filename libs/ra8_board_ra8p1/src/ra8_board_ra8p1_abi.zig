@@ -11,7 +11,7 @@
 //! surface (`ra8_board_*` -> `<prefix>board_*`, `k_ra8_board_*` ->
 //! `k_<prefix>board_*`) the way the C build's per-symbol `-D` renames used to,
 //! so the default EK-RA8D2 objects stay linked without duplicate definitions.
-//! The same mechanism `ra8_core` uses for its freestanding archive.
+//! The same mechanism `fw_core` uses for its freestanding archive.
 //!
 //! Ring 5 / BSP, World S. This layer never touches an MCU register itself;
 //! `ra8_gpio_*`, `ra8_pfs_route_peripheral`, `ra8_icu_configure_irq_pin` and
@@ -35,9 +35,13 @@ const hal_abi = @import("ra8_hal").abi;
 const ra8_gpio_output_init = hal_abi.ra8_gpio_output_init;
 const ra8_gpio_input_init = hal_abi.ra8_gpio_input_init;
 const ra8_gpio_write = hal_abi.ra8_gpio_write;
-fn ra8_gpio_read(pin: u16, out_level: *u8) ErrCode { return hal_abi.ra8_gpio_read(pin, out_level); }
+fn ra8_gpio_read(pin: u16, out_level: *u8) ErrCode {
+    return hal_abi.ra8_gpio_read(pin, out_level);
+}
 const ra8_gpio_toggle = hal_abi.ra8_gpio_toggle;
-fn ra8_icu_configure_irq_pin(irq_num: u8, cfg: *const IcuIrqCfg) ErrCode { return hal_abi.ra8_icu_configure_irq_pin(irq_num, cfg); }
+fn ra8_icu_configure_irq_pin(irq_num: u8, cfg: *const IcuIrqCfg) ErrCode {
+    return hal_abi.ra8_icu_configure_irq_pin(irq_num, cfg);
+}
 fn ra8_isr_register(event: u16, handler: ?*const fn (?*anyopaque) callconv(.c) void, ctx: ?*anyopaque, priority: u8, out_slot: ?*u16) ErrCode {
     return hal_abi.ra8_isr_register(event, handler, ctx, priority, out_slot);
 }

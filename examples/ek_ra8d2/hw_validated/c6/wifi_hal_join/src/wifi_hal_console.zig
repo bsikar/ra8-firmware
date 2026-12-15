@@ -90,7 +90,7 @@ pub export fn wifi_hal_put_mac(mac_opt: ?*const Ra8WifiMac) callconv(.c) void {
 }
 
 pub export fn wifi_hal_print_banner(cpuclk_hz: u32, pclka_hz: u32) callconv(.c) void {
-    wifi_hal_puts("wifi_hal: EK-RA8D2 <-> ESP32-C6 Wi-Fi join + DHCP via ra8_wifi\r\n");
+    wifi_hal_puts("wifi_hal: EK-RA8D2 <-> ESP32-C6 Wi-Fi join + DHCP via fw_wifi\r\n");
     wifi_hal_puts("wifi_hal: cpuclk0_hz=");
     wifi_hal_put_u32(cpuclk_hz);
     wifi_hal_puts(" pclka_hz=");

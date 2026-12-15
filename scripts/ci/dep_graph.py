@@ -9,11 +9,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 UNIVERSAL_APP_MODULES: tuple[str, ...] = (
-    "libs/ra8_core",
+    "libs/fw_core",
     "libs/ra8_hal",
     "libs/ra8_usb_pal",
     "libs/ra8_net_pal",
-    "libs/ra8_secure_app",
+    "libs/fw_secure_app",
     "libs/ra8_nsc",
     "libs/if",
     "libs/if_ra8_cgc",
@@ -202,10 +202,10 @@ def _collect_module_deps(
 def _expand_transitive_app_libs(libs: set[str], modules: set[str]) -> None:
     """Add transitive library dependencies required by shared Zig/C libraries."""
     expansions: tuple[tuple[tuple[str, ...], tuple[str, ...]], ...] = (
-        (("apps/shared_libs/comic",), ("unarch",)),
-        (("apps/shared_libs/epub",), ("xml",)),
-        (("apps/shared_libs/reflow", "apps/shared_libs/rabook_compile"), ("ra8_jpeg", "ra8_gfx", "ra8_imgdec", "ra8_mem")),
-        (("libs/ra8_camera", "libs/ra8_io_bus"), ("ra8_io", "ra8_jpeg")),
+        (("apps/shared_libs/fw_comic",), ("unarch",)),
+        (("apps/shared_libs/fw_epub",), ("xml",)),
+        (("apps/shared_libs/fw_reflow", "apps/shared_libs/fw_rabook_compile"), ("fw_jpeg", "fw_gfx", "fw_imgdec", "fw_mem")),
+        (("libs/fw_camera", "libs/ra8_io_bus"), ("ra8_io", "fw_jpeg")),
     )
     for triggers, extras in expansions:
         if any(t in libs for t in triggers):

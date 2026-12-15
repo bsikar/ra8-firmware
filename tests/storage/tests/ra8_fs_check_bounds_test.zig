@@ -5,7 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
-const fs = @import("ra8_fs");
+const fs = @import("fw_fs");
 const fmt_fix = @import("test_ra8_fs_format_fixture.zig").forC(c);
 const chk_util = @import("test_ra8_fs_check_util.zig").forC(c);
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Brighton Sikarskie
-"""Reproducible offline NPU model pipeline for `ra8_translate`.
+"""Reproducible offline NPU model pipeline for `fw_translate`.
 
 Downloads (or verifies) pinned Apache-2.0 ONNX detector/OCR models and SIL OFL
 fonts, converts fixed-shape NHWC Keras models without onnx2tf network calls,

@@ -54,10 +54,10 @@ test "extractHeaderDeclarations handles C23 headers and skips inline/typedef/sta
 test "parseNmDefinedSymbols filters undefined entries and collects defined exports" {
     const nm_out =
         \\libexample.a(example.o):
-        \\0000000000000010 T ra8_box_init
+        \\0000000000000010 T fw_box_init
         \\                 U ra8_log_emit_error
-        \\0000000000000080 W ra8_box_weak_hook
-        \\0000000000000100 D ra8_box_table
+        \\0000000000000080 W fw_box_weak_hook
+        \\0000000000000100 D fw_box_table
         \\0000000000000120 t local_helper
         \\
     ;
@@ -65,9 +65,9 @@ test "parseNmDefinedSymbols filters undefined entries and collects defined expor
     defer arena.deinit();
 
     const syms = try checker.parseNmDefinedSymbols(arena.allocator(), nm_out, false);
-    try std.testing.expect(syms.contains("ra8_box_init"));
-    try std.testing.expect(syms.contains("ra8_box_weak_hook"));
-    try std.testing.expect(syms.contains("ra8_box_table"));
+    try std.testing.expect(syms.contains("fw_box_init"));
+    try std.testing.expect(syms.contains("fw_box_weak_hook"));
+    try std.testing.expect(syms.contains("fw_box_table"));
     try std.testing.expect(!syms.contains("ra8_log_emit_error"));
     try std.testing.expect(!syms.contains("local_helper"));
 }

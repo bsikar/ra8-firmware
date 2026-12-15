@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Integration test: modem_at_demo decision logic + real ra8_modem_at run.
+//! Integration test: modem_at_demo decision logic + real fw_modem_at run.
 //! Mirrors examples/ek_ra8d2/hw_pending/modem_at_demo/src/main.c.
 
 const std = @import("std");
@@ -317,7 +317,7 @@ test "modem_at_demo: end-to-end PASS" {
     s_e2e_creg_stat = 0;
     s_e2e_creg_seen = false;
 
-    var cfg = std.mem.zeroes(c.ra8_modem_at_cfg_t);
+    var cfg = std.mem.zeroes(c.fw_modem_at_cfg_t);
     cfg.io.tx_byte = tTx;
     cfg.io.rx_byte = tRx;
     cfg.io.now_ms = tNow;
@@ -325,27 +325,27 @@ test "modem_at_demo: end-to-end PASS" {
     cfg.line_buf = &s_e2e_line[0];
     cfg.line_buf_len = s_e2e_line.len;
     cfg.default_timeout_ms = 2000;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_modem_at_init(&cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_modem_at_init(&cfg));
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_modem_at_register_unsolicited_handler("+CREG:", tOnCreg, null),
+        c.fw_modem_at_register_unsolicited_handler("+CREG:", tOnCreg, null),
     );
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_modem_at_send_cmd("AT", null, 0));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_modem_at_send_cmd("ATE0", null, 0));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_modem_at_send_cmd("AT+CMEE=1", null, 0));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_modem_at_send_cmd("AT", null, 0));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_modem_at_send_cmd("ATE0", null, 0));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_modem_at_send_cmd("AT+CMEE=1", null, 0));
 
     var cap: [k_modem_capture_cap]u8 = @splat(0);
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_modem_at_send_cmd_capture("AT+CPIN?", &cap[0], cap.len, 0),
+        c.fw_modem_at_send_cmd_capture("AT+CPIN?", &cap[0], cap.len, 0),
     );
     const sim_ready = modemLineContains(&cap[0], "READY");
     try std.testing.expect(sim_ready);
 
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_modem_at_send_cmd_capture("AT+CSQ", &cap[0], cap.len, 0),
+        c.fw_modem_at_send_cmd_capture("AT+CSQ", &cap[0], cap.len, 0),
     );
     var rssi: u32 = k_t_csq_unknown;
     try std.testing.expect(modemParseFirstUint(&cap[0], &rssi));
@@ -353,24 +353,24 @@ test "modem_at_demo: end-to-end PASS" {
     const signal_ok = modemSignalValid(rssi);
     try std.testing.expect(signal_ok);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_modem_at_send_cmd("AT+CREG=1", null, 0));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_modem_at_poll());
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_modem_at_send_cmd("AT+CREG=1", null, 0));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_modem_at_poll());
     try std.testing.expect(s_e2e_creg_seen);
     try std.testing.expectEqual(@as(u8, @intCast(k_t_creg_home)), s_e2e_creg_stat);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_modem_at_send_cmd("AT+CREG?", null, 0));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_modem_at_send_cmd("AT+CREG?", null, 0));
     const registered = s_e2e_creg_seen and modemCregRegistered(s_e2e_creg_stat);
     try std.testing.expect(registered);
 
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_modem_at_send_cmd_capture("AT+CGATT?", &cap[0], cap.len, 0),
+        c.fw_modem_at_send_cmd_capture("AT+CGATT?", &cap[0], cap.len, 0),
     );
     var flag: u32 = k_t_cgatt_detached;
     try std.testing.expect(modemParseFirstUint(&cap[0], &flag));
     const attached = flag == k_t_cgatt_attached;
     try std.testing.expect(attached);
 
-    const cme_err = c.ra8_modem_at_send_cmd("AT+NOSUCHCMD", null, 0);
+    const cme_err = c.fw_modem_at_send_cmd("AT+NOSUCHCMD", null, 0);
     try std.testing.expectEqual(c.k_ra8_err_hw_error, cme_err);
     const cme_ok = modemStepPassed(true, cme_err);
     try std.testing.expect(cme_ok);
@@ -381,7 +381,7 @@ test "modem_at_demo: end-to-end PASS" {
 test "modem_at_demo: no-modem timeout" {
     s_fake_ms = 0;
 
-    var cfg = std.mem.zeroes(c.ra8_modem_at_cfg_t);
+    var cfg = std.mem.zeroes(c.fw_modem_at_cfg_t);
     cfg.io.tx_byte = tTxSilent;
     cfg.io.rx_byte = tRxEmpty;
     cfg.io.now_ms = tNowAdvancing;
@@ -389,8 +389,8 @@ test "modem_at_demo: no-modem timeout" {
     cfg.line_buf = &s_e2e_line[0];
     cfg.line_buf_len = s_e2e_line.len;
     cfg.default_timeout_ms = 1;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_modem_at_init(&cfg));
-    const err = c.ra8_modem_at_send_cmd("AT", null, 1);
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_modem_at_init(&cfg));
+    const err = c.fw_modem_at_send_cmd("AT", null, 1);
     try std.testing.expectEqual(c.k_ra8_err_hw_timeout, err);
     try std.testing.expect(!modemStepPassed(false, err));
 }

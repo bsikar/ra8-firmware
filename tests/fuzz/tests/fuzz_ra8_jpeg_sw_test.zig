@@ -20,12 +20,12 @@ fn fuzzOne(data: []const u8) void {
 
     var w: u16 = 0;
     var h: u16 = 0;
-    _ = c.ra8_jpeg_sw_get_dimensions(data.ptr, @intCast(data.len), &w, &h);
+    _ = c.fw_jpeg_sw_get_dimensions(data.ptr, @intCast(data.len), &w, &h);
     if (w == 0 or h == 0 or (@as(u32, w) * @as(u32, h)) > max_pixels) return;
 
     var out_w: u16 = 0;
     var out_h: u16 = 0;
-    _ = c.ra8_jpeg_sw_decode(data.ptr, @intCast(data.len), &s_out_buf, s_out_buf.len, &out_w, &out_h);
+    _ = c.fw_jpeg_sw_decode(data.ptr, @intCast(data.len), &s_out_buf, s_out_buf.len, &out_w, &out_h);
 }
 
 const seed_empty = [_]u8{};

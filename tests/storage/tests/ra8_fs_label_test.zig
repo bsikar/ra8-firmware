@@ -117,7 +117,7 @@ fn fat32FullRoot() !*c.ra8_fs_mount_t {
     return h.?;
 }
 
-test "ra8_fs label: FAT16 format/set/rewrite/clear round-trip" {
+test "fw_fs label: FAT16 format/set/rewrite/clear round-trip" {
     defer fmt_fix.internal_free_volume();
     const h = try fmtMount(fmt_fix.k_fmt_blocks_fat16, c.k_ra8_fs_type_fat16, "SCRATCH");
     try expectLabel(h, "SCRATCH");
@@ -149,14 +149,14 @@ test "ra8_fs label: FAT16 format/set/rewrite/clear round-trip" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
 
-test "ra8_fs label: unlabelled FAT16 reports empty" {
+test "fw_fs label: unlabelled FAT16 reports empty" {
     defer fmt_fix.internal_free_volume();
     const h = try fmtMount(fmt_fix.k_fmt_blocks_fat16, c.k_ra8_fs_type_fat16, null);
     try expectLabel(h, "");
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
 
-test "ra8_fs label: FAT32 set/get/clear round-trip" {
+test "fw_fs label: FAT32 set/get/clear round-trip" {
     defer fmt_fix.internal_free_volume();
     const h = try fmtMount(fmt_fix.k_fmt_blocks_fat32, c.k_ra8_fs_type_fat32, "BIG32");
     try expectLabel(h, "BIG32");
@@ -169,7 +169,7 @@ test "ra8_fs label: FAT32 set/get/clear round-trip" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
 
-test "ra8_fs label: exFAT set/get/clear + create-when-absent" {
+test "fw_fs label: exFAT set/get/clear + create-when-absent" {
     defer fmt_fix.internal_free_volume();
     const h = try fmtMount(fmt_fix.k_fmt_blocks_exfat, c.k_ra8_fs_type_exfat, "RTRIP");
     try expectLabel(h, "RTRIP");
@@ -188,7 +188,7 @@ test "ra8_fs label: exFAT set/get/clear + create-when-absent" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
 
-test "ra8_fs get_label MC/DC: (handle||out) NULL pair + out_len + state" {
+test "fw_fs get_label MC/DC: (handle||out) NULL pair + out_len + state" {
     defer fmt_fix.internal_free_volume();
     const h = try fmtMount(fmt_fix.k_fmt_blocks_fat16, c.k_ra8_fs_type_fat16, "G");
     var out: [c.k_ra8_fs_label_cap]u8 = @splat(0);
@@ -200,7 +200,7 @@ test "ra8_fs get_label MC/DC: (handle||out) NULL pair + out_len + state" {
     try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_fs_get_label(h, &out, out.len));
 }
 
-test "ra8_fs set_label MC/DC: (label && overlong) guard + handle/state" {
+test "fw_fs set_label MC/DC: (label && overlong) guard + handle/state" {
     defer fmt_fix.internal_free_volume();
     const h = try fmtMount(fmt_fix.k_fmt_blocks_fat16, c.k_ra8_fs_type_fat16, "S");
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_fs_set_label(null, "X"));
@@ -211,7 +211,7 @@ test "ra8_fs set_label MC/DC: (label && overlong) guard + handle/state" {
     try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_fs_set_label(h, "Y"));
 }
 
-test "ra8_fs label MC/DC: find_free_root (perm||used) slot test" {
+test "fw_fs label MC/DC: find_free_root (perm||used) slot test" {
     defer fmt_fix.internal_free_volume();
     const body = [2]u8{ 'q', 'q' };
 
@@ -236,7 +236,7 @@ test "ra8_fs label MC/DC: find_free_root (perm||used) slot test" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
 
-test "ra8_fs label MC/DC: set_label_fat clearing + lookup-result guards" {
+test "fw_fs label MC/DC: set_label_fat clearing + lookup-result guards" {
     defer fmt_fix.internal_free_volume();
     const h = try fmtMount(fmt_fix.k_fmt_blocks_fat16, c.k_ra8_fs_type_fat16, null);
 
@@ -253,7 +253,7 @@ test "ra8_fs label MC/DC: set_label_fat clearing + lookup-result guards" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
 
-test "ra8_fs label MC/DC: exfat_get_label (!present || not-0x83)" {
+test "fw_fs label MC/DC: exfat_get_label (!present || not-0x83)" {
     defer fmt_fix.internal_free_volume();
     const h = try fmtMount(fmt_fix.k_fmt_blocks_exfat, c.k_ra8_fs_type_exfat, "PRESENT");
     const lbl = clusOff(h, h.root_cluster) + k_lb_xf_lbl_off;
@@ -267,7 +267,7 @@ test "ra8_fs label MC/DC: exfat_get_label (!present || not-0x83)" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
 
-test "ra8_fs label: FAT32 root-walk read failure surfaces from find_vol_id" {
+test "fw_fs label: FAT32 root-walk read failure surfaces from find_vol_id" {
     defer fmt_fix.internal_free_volume();
     defer fmt_fix.internal_fault_reset();
     const h = try fat32FullRoot();
@@ -281,7 +281,7 @@ test "ra8_fs label: FAT32 root-walk read failure surfaces from find_vol_id" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
 
-test "ra8_fs label: FAT32 root-walk read failure surfaces from find_free_root" {
+test "fw_fs label: FAT32 root-walk read failure surfaces from find_free_root" {
     defer fmt_fix.internal_free_volume();
     defer fmt_fix.internal_fault_reset();
     const h = try fat32FullRoot();
@@ -302,7 +302,7 @@ test "ra8_fs label: FAT32 root-walk read failure surfaces from find_free_root" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
 
-test "ra8_fs label: full FAT16 root reports no_mem" {
+test "fw_fs label: full FAT16 root reports no_mem" {
     defer fmt_fix.internal_free_volume();
     const h = try fmtMount(fmt_fix.k_fmt_blocks_fat16, c.k_ra8_fs_type_fat16, null);
     const base: usize = @intCast((h.partition_base_lba + h.first_root_lba) * fmt_fix.k_fmt_block_size);

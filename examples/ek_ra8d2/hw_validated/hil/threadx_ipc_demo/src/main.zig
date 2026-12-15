@@ -1,6 +1,6 @@
 //! First-party Zig RTOS producer/consumer queue IPC demo over SCI8 for EK-RA8D2.
 
-const rtos = @import("ra8_zig_rtos");
+const rtos = @import("fw_rtos");
 
 const k_ra8_ok: u16 = 0;
 const k_ipc_demo_baud: u32 = 115200;

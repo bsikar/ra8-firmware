@@ -50,7 +50,7 @@ fn hasContent(pixels: [*]const u16, pixel_count: usize) bool {
 }
 
 fn namePage(reader: ?*c.ra8_viewer_reader_t) bool {
-    var name: c.ra8_imgdec_name_t = std.mem.zeroes(c.ra8_imgdec_name_t);
+    var name: c.fw_imgdec_name_t = std.mem.zeroes(c.fw_imgdec_name_t);
     if (c.ra8_viewer_page_container(reader, 0, &name) != c.k_ra8_ok or
         name.format != c.k_ra8_imgdec_format_png or
         name.ext == null or
@@ -60,14 +60,14 @@ fn namePage(reader: ?*c.ra8_viewer_reader_t) bool {
     {
         return false;
     }
-    var past: c.ra8_imgdec_name_t = std.mem.zeroes(c.ra8_imgdec_name_t);
+    var past: c.fw_imgdec_name_t = std.mem.zeroes(c.fw_imgdec_name_t);
     if (c.ra8_viewer_page_container(reader, k_test_page_count, &past) != c.k_ra8_err_out_of_range or
         past.ext != null or
         past.format != c.k_ra8_imgdec_format_none)
     {
         return false;
     }
-    var none: c.ra8_imgdec_name_t = std.mem.zeroes(c.ra8_imgdec_name_t);
+    var none: c.fw_imgdec_name_t = std.mem.zeroes(c.fw_imgdec_name_t);
     return c.ra8_viewer_page_container(null, 0, &none) == c.k_ra8_err_null_ptr and
         none.ext == null;
 }
@@ -132,7 +132,7 @@ fn renderComic(path: [*:0]const u8, requirements: *const c.ra8_viewer_reader_req
         height == k_test_page_height and
         hasContent(pixels, @as(usize, width) * @as(usize, height));
     c.ra8_viewer_close(reader);
-    var closed: c.ra8_imgdec_name_t = std.mem.zeroes(c.ra8_imgdec_name_t);
+    var closed: c.fw_imgdec_name_t = std.mem.zeroes(c.fw_imgdec_name_t);
     return rendered and
         c.ra8_viewer_page_count(reader) == 0 and
         c.ra8_viewer_page_container(reader, 0, &closed) == c.k_ra8_err_invalid_state and

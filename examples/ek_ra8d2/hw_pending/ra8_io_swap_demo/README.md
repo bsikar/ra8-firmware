@@ -13,7 +13,7 @@ VFS round-trip, and stdio retargeted to two different sinks. Where each sibling
    The engine names no peripheral, so two capability-different media are proven
    interchangeable behind the one vtable; adding a third is one more table row and
    the engine body never changes.
-2. **VFS open / read / write / close.** Each backend is bridged to `ra8_fs`,
+2. **VFS open / read / write / close.** Each backend is bridged to `fw_fs`,
    formatted and mounted as FAT12, and registered in the VFS under a short name.
    The round-trip opens for write, writes, closes, re-opens for read, reads,
    closes and byte-compares -- the streaming file API, not a whole-file shortcut.

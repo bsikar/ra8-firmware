@@ -6,7 +6,7 @@
 const std = @import("std");
 const c = @import("c");
 const board = @import("ra8_board_ek_ra8d2");
-const ra8_core = @import("ra8_core");
+const fw_core = @import("fw_core");
 const soc = @import("soc_ra8");
 
 const k_test_period: u32 = 999;
@@ -19,7 +19,7 @@ const k_test_pfs_gpt: u32 = 0x03010000;
 
 fn resetState() void {
     c.ra8_fake_mmap_reset();
-    ra8_core.pin_validator.reset();
+    fw_core.pin_validator.reset();
 }
 
 fn pfsD6() u32 {
@@ -100,12 +100,12 @@ test "board PWM 0 routes D6 to GPT1, claims it, releases on close" {
     const d6: c.ra8_port_pin_t = @intCast(c.k_ra8_board_arduino_d6);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_pwm_open(pwm, p0, k_test_period, c.k_fw_pwm_pol_active_high));
     try std.testing.expectEqual(k_test_pfs_gpt, pfsD6() & k_test_pfs_mask);
-    try std.testing.expect(ra8_core.pin_validator.isClaimed(d6));
+    try std.testing.expect(fw_core.pin_validator.isClaimed(d6));
     try std.testing.expectEqual(k_test_period, soc.gpt.ra8_gpt(k_test_ch1).?.GTPR);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_pwm_start(pwm, p0));
     try std.testing.expectEqual(k_test_ch1_bit, soc.gpt.ra8_gpt(k_test_ch1).?.GTSTR);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_pwm_close(pwm, p0));
-    try std.testing.expect(!ra8_core.pin_validator.isClaimed(d6));
+    try std.testing.expect(!fw_core.pin_validator.isClaimed(d6));
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_pwm_open(pwm, p0, k_test_period, c.k_fw_pwm_pol_active_high));
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_pwm_close(pwm, p0));
 }
@@ -115,10 +115,10 @@ test "a D6 held by another driver fails the open and leaves GPT1 free" {
     const pwm = @as([*c]const c.fw_pwm_t, @ptrCast(board.gpt_profile.pwm()));
     const p0: c.fw_pwm_ch_t = .{ .index = board.gpt_profile.pwm_arduino_d6 };
     const d6: c.ra8_port_pin_t = @intCast(c.k_ra8_board_arduino_d6);
-    try std.testing.expectEqual(c.k_ra8_ok, ra8_core.pin_validator.claim(d6, "test.other"));
+    try std.testing.expectEqual(c.k_ra8_ok, fw_core.pin_validator.claim(d6, "test.other"));
     try std.testing.expectEqual(c.k_ra8_err_gpio_conflict, c.fw_pwm_open(pwm, p0, k_test_period, c.k_fw_pwm_pol_active_high));
     try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.fw_pwm_close(pwm, p0));
-    try std.testing.expectEqual(c.k_ra8_ok, ra8_core.pin_validator.release(d6));
+    try std.testing.expectEqual(c.k_ra8_ok, fw_core.pin_validator.release(d6));
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_pwm_open(pwm, p0, k_test_period, c.k_fw_pwm_pol_active_high));
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_pwm_close(pwm, p0));
 }

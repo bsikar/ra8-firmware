@@ -28,7 +28,7 @@ const specs = [_]SuiteSpec{
         \\#include "longstrip.h"
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_tile_cache.h"
+        \\#include "fw_tile_cache.h"
         \\
         ,
     },
@@ -49,7 +49,7 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_mstp.h"
-        \\#include "ra8_tile_cache.h"
+        \\#include "fw_tile_cache.h"
         \\
         ,
     },
@@ -93,7 +93,7 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_fake_mmio.h"
-        \\#include "ra8_gfx.h"
+        \\#include "fw_gfx.h"
         \\#include "ra8_mstp.h"
         \\#include "ra8_panel_timing.h"
         \\
@@ -108,8 +108,8 @@ const specs = [_]SuiteSpec{
         \\#include <stdint.h>
         \\#include <string.h>
         \\#include "ra8_err.h"
-        \\#include "ra8_gfx.h"
-        \\#include "ra8_gfx_dither.h"
+        \\#include "fw_gfx.h"
+        \\#include "fw_gfx_dither.h"
         \\
         ,
     },
@@ -122,9 +122,9 @@ const specs = [_]SuiteSpec{
         \\#include <stdint.h>
         \\#include <string.h>
         \\#include "ra8_err.h"
-        \\#include "ra8_gfx.h"
-        \\#include "ra8_gfx_dither.h"
-        \\#include "ra8_gfx_tone.h"
+        \\#include "fw_gfx.h"
+        \\#include "fw_gfx_dither.h"
+        \\#include "fw_gfx_tone.h"
         \\
         ,
     },
@@ -138,7 +138,7 @@ const specs = [_]SuiteSpec{
         \\#include <string.h>
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_glyph_atlas.h"
+        \\#include "fw_glyph_atlas.h"
         \\#include "ra8_log.h"
         \\
         ,
@@ -152,7 +152,7 @@ const specs = [_]SuiteSpec{
         \\#include <stdint.h>
         \\#include <string.h>
         \\#include "ra8_img_arena.h"
-        \\#include "ra8_imgdec_scratch.h"
+        \\#include "fw_imgdec_scratch.h"
         \\
         ,
     },
@@ -180,8 +180,8 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_err.h"
         \\#include "ra8_img_arena.h"
         \\#include "ra8_img_imgdec.h"
-        \\#include "ra8_imgdec.h"
-        \\#include "ra8_imgdec_backend.h"
+        \\#include "fw_imgdec.h"
+        \\#include "fw_imgdec_backend.h"
         \\#include "reflow_image.h"
         \\
         ,
@@ -196,10 +196,10 @@ const specs = [_]SuiteSpec{
         \\#include <string.h>
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_imgdec.h"
-        \\#include "ra8_imgdec_backend.h"
-        \\#include "ra8_jpeg_imgdec.h"
-        \\#include "ra8_jpeg_sw.h"
+        \\#include "fw_imgdec.h"
+        \\#include "fw_imgdec_backend.h"
+        \\#include "fw_jpeg_imgdec.h"
+        \\#include "fw_jpeg_sw.h"
         \\
         ,
     },
@@ -214,7 +214,7 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_jpeg_sw.h"
+        \\#include "fw_jpeg_sw.h"
         \\
         ,
     },
@@ -229,7 +229,7 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_jpeg_sw.h"
+        \\#include "fw_jpeg_sw.h"
         \\
         ,
     },
@@ -244,11 +244,11 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_jpeg_sw.h"
-        \\#include "ra8_jpeg_sw_internal.h"
+        \\#include "fw_jpeg_sw.h"
+        \\#include "fw_jpeg_sw_internal.h"
         \\
         ,
-        .extra_include_dirs = &.{"../libs/ra8_jpeg/src"},
+        .extra_include_dirs = &.{"../libs/fw_jpeg/src"},
     },
     .{
         .name = "test_ra8_jpeg_sw_decode_cov",
@@ -261,7 +261,7 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_jpeg_sw.h"
+        \\#include "fw_jpeg_sw.h"
         \\
         ,
     },
@@ -275,7 +275,7 @@ const specs = [_]SuiteSpec{
         \\#include <string.h>
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_jpeg_sw.h"
+        \\#include "fw_jpeg_sw.h"
         \\
         ,
     },
@@ -289,7 +289,7 @@ const specs = [_]SuiteSpec{
         \\#include <string.h>
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_jpeg_sw.h"
+        \\#include "fw_jpeg_sw.h"
         \\
         ,
     },
@@ -303,7 +303,7 @@ const specs = [_]SuiteSpec{
         \\#include <string.h>
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_jpeg_sw.h"
+        \\#include "fw_jpeg_sw.h"
         \\
         ,
     },
@@ -316,7 +316,7 @@ const specs = [_]SuiteSpec{
         \\#include <stdint.h>
         \\#include <string.h>
         \\#include "ra8_err.h"
-        \\#include "ra8_jpeg_sw.h"
+        \\#include "fw_jpeg_sw.h"
         \\
         ,
     },
@@ -347,7 +347,7 @@ const specs = [_]SuiteSpec{
         \\#include <string.h>
         \\#include "ra8_err.h"
         \\#include "ra8_log.h"
-        \\#include "ra8_tile_cache.h"
+        \\#include "fw_tile_cache.h"
         \\
         ,
     },
@@ -442,7 +442,7 @@ const specs = [_]SuiteSpec{
         \\#include <stdint.h>
         \\#include <string.h>
         \\#include "ra8_err.h"
-        \\#include "ra8_webp.h"
+        \\#include "fw_webp.h"
         \\#include "ra8_webp_arena.h"
         \\
         ,
@@ -456,10 +456,10 @@ const specs = [_]SuiteSpec{
         \\#include <stdint.h>
         \\#include <string.h>
         \\#include "ra8_err.h"
-        \\#include "ra8_imgdec.h"
-        \\#include "ra8_webp.h"
+        \\#include "fw_imgdec.h"
+        \\#include "fw_webp.h"
         \\#include "ra8_webp_arena.h"
-        \\#include "ra8_webp_imgdec.h"
+        \\#include "fw_webp_imgdec.h"
         \\
         ,
     },

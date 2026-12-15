@@ -54,17 +54,17 @@ const s_books = [_]abi.WidgetBook{
 const s_nav_items = [_][*:0]const u8{ "Library", "Store", "Settings" };
 
 fn paintFill(_: ?*anyopaque, x: i32, y: i32, w: i32, h: i32, color: u32) callconv(.c) void {
-    _ = abi.ra8_gfx_rect(x, y, w, h, color, true);
+    _ = abi.fw_gfx_rect(x, y, w, h, color, true);
 }
 
 fn paintText(_: ?*anyopaque, x: i32, y: i32, str: [*:0]const u8, fg: u32, bg: u32) callconv(.c) void {
-    _ = abi.ra8_gfx_text_out(x, y, str, &abi.ra8_gfx_font_8x16, fg, bg);
+    _ = abi.fw_gfx_text_out(x, y, str, &abi.fw_gfx_font_8x16, fg, bg);
 }
 
 fn paintSize(_: ?*anyopaque, str: [*:0]const u8, out_w: *i32, out_h: *i32) callconv(.c) void {
     var w: u32 = 0;
     var h: u32 = 0;
-    _ = abi.ra8_gfx_text_size(str, &abi.ra8_gfx_font_8x16, &w, &h);
+    _ = abi.fw_gfx_text_size(str, &abi.fw_gfx_font_8x16, &w, &h);
     out_w.* = @intCast(w);
     out_h.* = @intCast(h);
 }
@@ -216,21 +216,21 @@ fn leafInit(w: *abi.Widget, vt: *const abi.WidgetVtable, ctx: ?*anyopaque, fixed
 }
 
 fn buildTree() bool {
-    leafInit(&s_root_kids[k_w_status], abi.ra8_widget_status_bar_vtable(), &s_status, k_status_h, 0);
-    leafInit(&s_root_kids[k_w_toolbar], abi.ra8_widget_toolbar_vtable(), &s_toolbar, k_toolbar_h, 0);
-    leafInit(&s_root_kids[k_w_grid], abi.ra8_widget_book_grid_vtable(), &s_grid, 0, 1);
-    leafInit(&s_root_kids[k_w_prog], abi.ra8_widget_progress_bar_vtable(), &s_prog, k_prog_h, 0);
-    leafInit(&s_root_kids[k_w_nav], abi.ra8_widget_nav_bar_vtable(), &s_nav, k_nav_h, 0);
-    return abi.ra8_widget_panel_init(&s_root, &s_root_panel) == abi.k_ra8_ok;
+    leafInit(&s_root_kids[k_w_status], abi.fw_widget_status_bar_vtable(), &s_status, k_status_h, 0);
+    leafInit(&s_root_kids[k_w_toolbar], abi.fw_widget_toolbar_vtable(), &s_toolbar, k_toolbar_h, 0);
+    leafInit(&s_root_kids[k_w_grid], abi.fw_widget_book_grid_vtable(), &s_grid, 0, 1);
+    leafInit(&s_root_kids[k_w_prog], abi.fw_widget_progress_bar_vtable(), &s_prog, k_prog_h, 0);
+    leafInit(&s_root_kids[k_w_nav], abi.fw_widget_nav_bar_vtable(), &s_nav, k_nav_h, 0);
+    return abi.fw_widget_panel_init(&s_root, &s_root_panel) == abi.k_ra8_ok;
 }
 
 fn compose(dmg: *abi.Rect, hint: *u8, dirty: *u16) u32 {
     const frame: abi.Rect = .{ .x = 0, .y = 0, .w = k_fb_w, .h = k_fb_h };
-    return abi.ra8_widget_panel_compose(&s_root, &frame, dmg, hint, dirty);
+    return abi.fw_widget_panel_compose(&s_root, &frame, dmg, hint, dirty);
 }
 
 fn invalidateAll(refresh: u8) void {
-    for (&s_root_kids) |*k| _ = abi.ra8_widget_invalidate(k, refresh);
+    for (&s_root_kids) |*k| _ = abi.fw_widget_invalidate(k, refresh);
 }
 
 const k_display_cfg: abi.DisplayCfg = .{
@@ -271,7 +271,7 @@ fn selfcheck(crc0: *u32, d0: *u16, crc1: *u32, d1: *u16) bool {
 
     s_clock_val += 1;
     clockFmt();
-    _ = abi.ra8_widget_invalidate(&s_root_kids[k_w_status], abi.k_ra8_widget_refresh_fast);
+    _ = abi.fw_widget_invalidate(&s_root_kids[k_w_status], abi.k_ra8_widget_refresh_fast);
     dmg = .{};
     hint = abi.k_ra8_widget_refresh_none;
     nd = 0;
@@ -308,7 +308,7 @@ export fn main() callconv(.c) void {
     printHex(crc1);
     print(" flush=512x44 hint=fast PASS\r\n");
 
-    _ = abi.ra8_gfx_clear(k_col_clear);
+    _ = abi.fw_gfx_clear(k_col_clear);
     invalidateAll(abi.k_ra8_widget_refresh_quality);
     var dmg: abi.Rect = .{};
     var hint: u8 = abi.k_ra8_widget_refresh_none;
@@ -318,7 +318,7 @@ export fn main() callconv(.c) void {
     while (true) {
         s_clock_val += 1;
         clockFmt();
-        _ = abi.ra8_widget_invalidate(&s_root_kids[k_w_status], abi.k_ra8_widget_refresh_fast);
+        _ = abi.fw_widget_invalidate(&s_root_kids[k_w_status], abi.k_ra8_widget_refresh_fast);
         var d2: abi.Rect = .{};
         var h2: u8 = abi.k_ra8_widget_refresh_none;
         var n2: u16 = 0;

@@ -142,7 +142,7 @@ test "lx_fs_backend: range guards + injected write fault" {
     try std.testing.expect(be.write_block.?(be.ctx, k_lxfsbe_probe_sector, 1, &buf) != c.k_ra8_ok);
 }
 
-test "lx_fs_backend: full ra8_fs FAT roundtrip over LevelX" {
+test "lx_fs_backend: full fw_fs FAT roundtrip over LevelX" {
     try resetLevelx();
     var be = std.mem.zeroes(c.ra8_fs_backend_t);
     try std.testing.expectEqual(c.k_ra8_ok, c.lx_fs_backend_bind(&s_nor_flash, &be));
@@ -155,7 +155,7 @@ test "lx_fs_backend: full ra8_fs FAT roundtrip over LevelX" {
     var mnt: [*c]c.ra8_fs_mount_t = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&be, &mnt));
 
-    const payload = "ra8_fs FAT on LevelX (host twin of the HIL demos)";
+    const payload = "fw_fs FAT on LevelX (host twin of the HIL demos)";
     const len: u32 = payload.len;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write_file(mnt, "/readme.txt", payload.ptr, len));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write_file(mnt, "/scratch.txt", payload.ptr, len));

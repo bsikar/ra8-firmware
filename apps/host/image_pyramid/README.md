@@ -6,8 +6,8 @@ filtering. The app encodes the compacted pixels at JPEG quality 25, then decodes
 that file before making the next level. This is a software version of physically
 shredding a photograph and pushing the retained strips together.
 
-The host app uses the repository's `ra8_jpeg_sw_decode()` and
-`ra8_jpeg_sw_encode()` implementations. It does not use PPM, a platform image
+The host app uses the repository's `fw_jpeg_sw_decode()` and
+`fw_jpeg_sw_encode()` implementations. It does not use PPM, a platform image
 codec, or a third-party JPEG API.
 
 ## Run it

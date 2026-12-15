@@ -27,7 +27,7 @@ fn fzRead(ctx: ?*anyopaque, off: u64, dst: ?*anyopaque, len: usize) callconv(.c)
 }
 
 var s_in_buf: [max_input]u8 = undefined;
-var s_state: c.ra8_rar5_state_t = .{};
+var s_state: c.fw_rar5_state_t = .{};
 var s_out: [1 << 16]u8 = undefined;
 var s_name: [name_cap]u8 = undefined;
 
@@ -36,18 +36,18 @@ fn fuzzOne(data: []const u8) void {
     if (data.len == 0 or data.len > max_input) return;
 
     var src: FzSrc = .{ .data = data };
-    var rar: c.ra8_rar_t = .{};
-    if (c.ra8_rar_open(&rar, fzRead, &src, @intCast(data.len)) != c.k_ra8_ok) return;
+    var rar: c.fw_rar_t = .{};
+    if (c.fw_rar_open(&rar, fzRead, &src, @intCast(data.len)) != c.k_ra8_ok) return;
 
     var off: u64 = rar.first_off;
     var n: u32 = 0;
     while (n < max_blocks) : (n += 1) {
         if (off >= rar.size) break;
-        var ent: c.ra8_rar_entry_t = .{};
-        if (c.ra8_rar_next(&rar, off, &s_name, @intCast(s_name.len), &ent) != c.k_ra8_ok) break;
+        var ent: c.fw_rar_entry_t = .{};
+        if (c.fw_rar_next(&rar, off, &s_name, @intCast(s_name.len), &ent) != c.k_ra8_ok) break;
         if (ent.is_file != 0 and ent.is_dir == 0 and ent.unp_size <= s_out.len) {
             var got: usize = 0;
-            _ = c.ra8_rar_extract(&rar, &ent, &s_out, s_out.len, &s_state, &got);
+            _ = c.fw_rar_extract(&rar, &ent, &s_out, s_out.len, &s_state, &got);
         }
         if (ent.next_off <= off) break;
         off = ent.next_off;

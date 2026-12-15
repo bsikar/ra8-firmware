@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Integration test: ra8_power_profile init + cycle through 4 modes.
+//! Integration test: fw_power_profile init + cycle through 4 modes.
 //! Mirrors examples/ek_ra8d2/hil_needs_revalidation/power_profiler/src/main.c.
 
 const std = @import("std");
@@ -39,8 +39,8 @@ fn makeLpmCfg() c.ra8_lpm_config_t {
     return cfg;
 }
 
-fn makePpCfg() c.ra8_power_profile_config_t {
-    var cfg = std.mem.zeroes(c.ra8_power_profile_config_t);
+fn makePpCfg() c.fw_power_profile_config_t {
+    var cfg = std.mem.zeroes(c.fw_power_profile_config_t);
     cfg.pulse = null;
     cfg.now_us = testPpNowUs;
     cfg.user_ctx_gpio = null;
@@ -56,12 +56,12 @@ test "power_profiler: lpm + profiler init ok" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_lpm_prcr_relock());
     try assertPrc1Locked();
     const pp_cfg = makePpCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_power_profile_init(&pp_cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_power_profile_init(&pp_cfg));
 }
 
 test "power_profiler: NULL pp cfg rejected" {
     resetWorld();
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_power_profile_init(null));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_power_profile_init(null));
 }
 
 test "power_profiler: cycle 4 modes accumulates time" {
@@ -72,16 +72,16 @@ test "power_profiler: cycle 4 modes accumulates time" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_lpm_prcr_relock());
     try assertPrc1Locked();
     const pp_cfg = makePpCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_power_profile_init(&pp_cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_power_profile_init(&pp_cfg));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_power_profile_mark_enter(c.k_ra8_power_profile_region_active));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_power_profile_mark_exit(c.k_ra8_power_profile_region_active));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_power_profile_mark_enter(c.k_ra8_power_profile_region_sleep));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_power_profile_mark_enter(c.k_ra8_power_profile_region_active));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_power_profile_mark_exit(c.k_ra8_power_profile_region_active));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_power_profile_mark_enter(c.k_ra8_power_profile_region_sleep));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_lpm_prcr_unlock());
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_lpm_enter_sleep(c.k_ra8_sleep_mode_sleep));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_lpm_prcr_relock());
     try assertPrc1Locked();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_power_profile_mark_exit(c.k_ra8_power_profile_region_sleep));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_power_profile_mark_exit(c.k_ra8_power_profile_region_sleep));
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_mstp_init());
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_isr_init());
@@ -91,17 +91,17 @@ test "power_profiler: cycle 4 modes accumulates time" {
     );
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_power_profile_mark_enter(c.k_ra8_power_profile_region_software_standby),
+        c.fw_power_profile_mark_enter(c.k_ra8_power_profile_region_software_standby),
     );
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_lpm_ulpt_standby_ms(k_profiler_standby_ms));
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_power_profile_mark_exit(c.k_ra8_power_profile_region_software_standby),
+        c.fw_power_profile_mark_exit(c.k_ra8_power_profile_region_software_standby),
     );
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_lpm_ulpt_wake_disarm());
 
-    var stats = std.mem.zeroes(c.ra8_power_profile_stats_t);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_power_profile_get_stats(&stats));
+    var stats = std.mem.zeroes(c.fw_power_profile_stats_t);
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_power_profile_get_stats(&stats));
     const active_idx: usize = @intCast(c.k_ra8_power_profile_region_active);
     const standby_idx: usize = @intCast(c.k_ra8_power_profile_region_software_standby);
     try std.testing.expect(stats.regions[active_idx].entries == 1);

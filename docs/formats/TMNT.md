@@ -4,7 +4,7 @@
 **Version:** `1` &nbsp;|&nbsp;
 **Endianness:** Little-endian &nbsp;|&nbsp;
 **Producer:** `tools/marian_conv` &nbsp;|&nbsp;
-**Consumer:** `libs/ra8_translate` (`marian_container.zig`, `vocab.zig`, `marian.zig`, `marian_batch.zig`)
+**Consumer:** `libs/fw_translate` (`marian_container.zig`, `vocab.zig`, `marian.zig`, `marian_batch.zig`)
 
 `TMNT`, `TVOC`, and `TSLT` are the three read-only binary containers that move Mozilla Bergamot
 (Firefox Translations) neural machine translation models, SentencePiece vocabularies, and lexical
@@ -33,7 +33,7 @@ containers:
   `scale = 1.0 / quantMult`, `float32` vectors and optional sinusoidal position matrix) plus an
   optional embedded copy of `TSLT` at the tail of the payload.
 
-On target (`libs/ra8_translate`), `ra8_translate_tok_open()` and `ra8_translate_marian_open()`
+On target (`libs/fw_translate`), `fw_translate_tok_open()` and `fw_translate_marian_open()`
 borrow caller-provided flash/XIP pointers directly with zero heap allocation. No descriptor table
 resorting, quantization scaling discovery, or protobuf decoding runs on target.
 
@@ -56,7 +56,7 @@ digraph tmnt_pipeline {
 
   tvoc [label="TVOC\n56B hdr + pieces + sorted + UTF-8 pool", fillcolor="#f4f8ee", color="#5b7a3d"];
   tmnt [label="TMNT (+ optional TSLT)\n84B hdr + descs + weights + TSLT", fillcolor="#f4f8ee", color="#5b7a3d"];
-  rt [label="libs/ra8_translate\ntok_* + marian_* (zero alloc)", fillcolor="#f7efe8", color="#8c5a2b"];
+  rt [label="libs/fw_translate\ntok_* + marian_* (zero alloc)", fillcolor="#f7efe8", color="#8c5a2b"];
 
   conv -> tvoc;
   conv -> tmnt;
@@ -80,7 +80,7 @@ in Python and `std.hash.Crc32` in Zig):
      tensor payloads, alignment padding inside the payload region, and the optional embedded `TSLT`).
   2. With `payload_crc32` already stamped at `0x10` and `meta_crc32` (`0x0C`) zeroed, `meta_crc32`
      is computed over `[0 .. 84 + tensor_count * 24)`.
-  This lets fast startup paths call `ra8_translate_marian_open(..., k_ra8_translate_marian_open_meta_only)`
+  This lets fast startup paths call `fw_translate_marian_open(..., k_ra8_translate_marian_open_meta_only)`
   in microseconds on XIP flash, or enable `k_ra8_translate_marian_open_verify_payload` to audit the
   full weight + shortlist image.
 
@@ -195,7 +195,7 @@ All 2D weight matrices are stored **already transposed in `[out, in]` row-major 
 Each 12-byte piece record at `piece_table_off + id * 12` holds `<text_off:u32, text_len:u16, kind:u8, reserved:u8, score:f32>`.
 `TVOC` `kind` values map from SentencePiece `ModelProto::SentencePiece::Type` as:
 `0=normal (SPM 1)`, `1=unknown (SPM 2)`, `2=control (SPM 3)`, `3=user_defined (SPM 4)`, `4=byte (SPM 6)`, `5=unused (SPM 5)`.
-The sorted index table at `sorted_index_off` holds `vocab_size` `u32` token IDs sorted strictly in ascending `(utf8_bytes, token_id)` order so `libs/ra8_translate` binary-searches UTF-8 spans in `O(log V)` without extra RAM.
+The sorted index table at `sorted_index_off` holds `vocab_size` `u32` token IDs sorted strictly in ascending `(utf8_bytes, token_id)` order so `libs/fw_translate` binary-searches UTF-8 spans in `O(log V)` without extra RAM.
 
 ---
 

@@ -10,7 +10,7 @@
 
 const std = @import("std");
 const backend = @import("backend.zig");
-const rtos = @import("ra8_zig_rtos");
+const rtos = @import("fw_rtos");
 const module = @import("module.zig");
 const verify = @import("verify.zig");
 

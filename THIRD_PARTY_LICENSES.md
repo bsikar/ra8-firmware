@@ -17,7 +17,7 @@ retired in favor of first-party MIT-licensed Zig libraries under `libs/` and
 
 ## Scope
 
-- **Covered here:** Bundled open font assets under `libs/ra8_fonts/`,
+- **Covered here:** Bundled open font assets under `libs/fw_fonts/`,
   co-processor firmware (`esp-hosted-mcu`), and pinned host build tools
   (`ethos-u-vela`, `uv`). Zero external C/C++ packages remain in
   `build.zig.zon` or `apps/shared_libs/third_party/`.
@@ -38,8 +38,8 @@ The active tree is permissive-only (**MIT**, **Apache-2.0**, **OFL-1.1**,
 
 | Component | Version | License (SPDX) | In-tree / Pin | Upstream |
 |---|---|---|---|---|
-| Literata (**bundled font**) | 3.103 | OFL-1.1 | `libs/ra8_fonts/Literata-Regular.ttf` | <https://github.com/googlefonts/literata> |
-| DejaVu Sans (**bundled font**) | 2.37 | Bitstream-Vera | `libs/ra8_fonts/RA8UISans/*.ttf` | <https://github.com/dejavu-fonts/dejavu-fonts> |
+| Literata (**bundled font**) | 3.103 | OFL-1.1 | `libs/fw_fonts/Literata-Regular.ttf` | <https://github.com/googlefonts/literata> |
+| DejaVu Sans (**bundled font**) | 2.37 | Bitstream-Vera | `libs/fw_fonts/RA8UISans/*.ttf` | <https://github.com/dejavu-fonts/dejavu-fonts> |
 | esp-hosted-mcu (`scope: excluded`) | 2.12.11 (`949bb30`) | Apache-2.0 | `coprocessor/esp32c6/pins.env` | <https://github.com/espressif/esp-hosted-mcu> |
 | Arm Ethos-U Vela (`scope: excluded`) | 5.1.0 | Apache-2.0 | `pyproject.toml` / `uv.lock` | <https://gitlab.arm.com/artificial-intelligence/ethos-u/ethos-u-vela> |
 
@@ -48,9 +48,9 @@ The active tree is permissive-only (**MIT**, **Apache-2.0**, **OFL-1.1**,
 ## Attribution
 
 - **Literata** -- SIL OFL 1.1. "Copyright 2017 The Literata Project Authors."
-  Text: [`libs/ra8_fonts/Literata-OFL.txt`](libs/ra8_fonts/Literata-OFL.txt).
+  Text: [`libs/fw_fonts/Literata-OFL.txt`](libs/fw_fonts/Literata-OFL.txt).
 - **DejaVu Sans (`RA8UISans`)** -- Bitstream Vera. "Copyright (c) 2003 by Bitstream, Inc."
-  Text: [`libs/ra8_fonts/DejaVu-LICENSE.txt`](libs/ra8_fonts/DejaVu-LICENSE.txt).
+  Text: [`libs/fw_fonts/DejaVu-LICENSE.txt`](libs/fw_fonts/DejaVu-LICENSE.txt).
 - **Espressif `esp-hosted-mcu`** -- Apache-2.0. Companion ESP32-C6 co-processor firmware
   (not linked into the RA8 image). Recipe in `coprocessor/esp32c6/`; qualification in
   [`docs/SOUP/esp-hosted.md`](docs/SOUP/esp-hosted.md).

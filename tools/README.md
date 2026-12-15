@@ -59,7 +59,7 @@ real content.
 
 ## Build the data the firmware reads
 
-The image builders write FAT, FAT32 and exFAT volumes **through `ra8_fs`**, so
+The image builders write FAT, FAT32 and exFAT volumes **through `fw_fs`**, so
 the on-card layout is what the firmware reads back rather than whatever a host
 utility happened to produce. That is the whole point of building them here: the
 exFAT one exists so a real OS can mount the result and judge the on-disk names,

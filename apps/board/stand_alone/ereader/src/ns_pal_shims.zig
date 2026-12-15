@@ -102,13 +102,13 @@ pub export fn ra8_board_sdhi_pins_init() callconv(.c) t.ra8_err_t {
     return t.k_ra8_ok;
 }
 
-pub export fn ra8_webp_imgdec_bind(out: ?*anyopaque, scratch: ?*anyopaque) callconv(.c) t.ra8_err_t {
+pub export fn fw_webp_imgdec_bind(out: ?*anyopaque, scratch: ?*anyopaque) callconv(.c) t.ra8_err_t {
     _ = out;
     _ = scratch;
     return t.k_ra8_err_not_supported;
 }
 
-pub export fn ra8_jpeg_imgdec_bind(out: ?*anyopaque) callconv(.c) t.ra8_err_t {
+pub export fn fw_jpeg_imgdec_bind(out: ?*anyopaque) callconv(.c) t.ra8_err_t {
     _ = out;
     return t.k_ra8_err_not_supported;
 }

@@ -105,7 +105,7 @@ test "the second image's include path is the narrow one, not the app's" {
         "libs/ra8_net_pal/inc",
         "libs/ra8_usb_pal/inc",
         "libs/ra8_nsc/inc",
-        "libs/ra8_secure_app/inc",
+        "libs/fw_secure_app/inc",
     }) |absent| {
         try std.testing.expect(indexOf(dirs, absent) == null);
     }
@@ -303,7 +303,7 @@ test "the RA8P1 ping-pong pair links CPU1 from the RA8P1 board layer (RA8FW-496)
     try std.testing.expect(found);
 }
 
-test "only dual-core IPC apps link M33 Zig libraries beyond ra8_core" {
+test "only dual-core IPC apps link M33 Zig libraries beyond fw_core" {
     var found_pingpong = false;
     var found_ipc = false;
     var found_ereader = false;
@@ -320,7 +320,7 @@ test "only dual-core IPC apps link M33 Zig libraries beyond ra8_core" {
         } else if (std.mem.eql(u8, app.name, "ereader_m33")) {
             found_ereader = true;
             try std.testing.expectEqual(@as(usize, 2), image.zig_libraries.len);
-            try std.testing.expectEqualStrings("ra8_gfx", image.zig_libraries[0]);
+            try std.testing.expectEqualStrings("fw_gfx", image.zig_libraries[0]);
             try std.testing.expectEqualStrings("ra8_hal", image.zig_libraries[1]);
         } else {
             try std.testing.expectEqual(@as(usize, 0), image.zig_libraries.len);
@@ -331,7 +331,7 @@ test "only dual-core IPC apps link M33 Zig libraries beyond ra8_core" {
     try std.testing.expect(found_ereader);
 }
 
-test "pure-Zig dual-core CPU1 image imports ra8_rpc without TXM C-ABI flags" {
+test "pure-Zig dual-core CPU1 image imports fw_rpc without TXM C-ABI flags" {
     var found = false;
     for (graph.cross_apps) |app| {
         if (!std.mem.eql(u8, app.name, "rpc_ring_dualcore")) continue;
@@ -341,10 +341,10 @@ test "pure-Zig dual-core CPU1 image imports ra8_rpc without TXM C-ABI flags" {
         try std.testing.expectEqual(.zig, image.entry_language);
         try std.testing.expect(!image.rpc);
         try std.testing.expectEqual(@as(usize, 1), image.zig_imports.len);
-        try std.testing.expectEqualStrings("ra8_rpc", image.zig_imports[0].name);
+        try std.testing.expectEqualStrings("fw_rpc", image.zig_imports[0].name);
         try std.testing.expect(image.zig_imports[0].path == null);
-        try std.testing.expectEqualStrings("ra8_rpc", image.zig_imports[0].dep.?);
-        try std.testing.expectEqualStrings("ra8_rpc", image.zig_imports[0].module.?);
+        try std.testing.expectEqualStrings("fw_rpc", image.zig_imports[0].dep.?);
+        try std.testing.expectEqualStrings("fw_rpc", image.zig_imports[0].module.?);
     }
     try std.testing.expect(found);
 }

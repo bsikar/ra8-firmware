@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! exfat_mkimage -- build an exFAT volume image through the real ra8_fs.
+//! exfat_mkimage -- build an exFAT volume image through the real fw_fs.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
@@ -19,7 +19,7 @@ const c_header =
     \\#include <unistd.h>
     \\#include "ra8_attributes.h"
     \\#include "ra8_err.h"
-    \\#include "ra8_fs.h"
+    \\#include "fw_fs.h"
     \\
 ;
 
@@ -27,8 +27,8 @@ pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{ .default_target = ra8_build.hostDefaultTargetQuery(b) });
     const optimize = b.standardOptimizeOption(.{});
 
-    const core_lib = b.dependency("ra8_core", .{ .target = target, .optimize = optimize }).artifact("ra8_core");
-    const fs_lib = b.dependency("ra8_fs", .{ .target = target, .optimize = optimize }).artifact("ra8_fs");
+    const core_lib = b.dependency("fw_core", .{ .target = target, .optimize = optimize }).artifact("fw_core");
+    const fs_lib = b.dependency("fw_fs", .{ .target = target, .optimize = optimize }).artifact("fw_fs");
 
     const hdr = b.addWriteFiles().add("exfat_mkimage_c.h", c_header);
     const t: Translator = .init(b.dependency("translate_c", .{}), .{

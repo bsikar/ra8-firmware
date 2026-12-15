@@ -3,8 +3,8 @@
     .stack_bytes = 3072,
     .description = "keyboard firmware for RA8D2",
     .libs = .{
-        "ra8_keyboard",
-        "ra8_ui",
+        "fw_keyboard",
+        "fw_ui",
         "ra8_board_ek_ra8d2",
     },
 }

@@ -14,8 +14,8 @@ const k_t_demo_logical: u32 = 128;
 const k_t_demo_survivors: u32 = 4;
 
 var s_flash: c.LX_NOR_FLASH = std.mem.zeroes(c.LX_NOR_FLASH);
-var s_index: [k_t_demo_index_cap]c.ra8_cache_store_entry_t =
-    @splat(std.mem.zeroes(c.ra8_cache_store_entry_t));
+var s_index: [k_t_demo_index_cap]c.fw_cache_store_entry_t =
+    @splat(std.mem.zeroes(c.fw_cache_store_entry_t));
 var s_staging: [k_t_demo_staging_bytes]u8 = @splat(0);
 var s_scratch: [k_t_demo_scratch_bytes]u8 = @splat(0);
 

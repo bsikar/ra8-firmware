@@ -24,7 +24,7 @@ fn shTocLabel(ci: u32, dst: []u8) void {
 }
 
 pub fn shTocRender() void {
-    _ = sh.ra8_gfx_clear(sh.k_sh_col_card);
+    _ = sh.fw_gfx_clear(sh.k_sh_col_card);
     var right: [sh.k_sh_linebuf]u8 = @splat(0);
     var rp = util.shFmtUint(&right, 0, sh.g_sh.chapter_count);
     const suf = " ch.";
@@ -44,19 +44,19 @@ pub fn shTocRender() void {
         if (ci >= sh.g_sh.chapter_count) break;
         const ry: i32 = @as(i32, @intCast(sh.k_sh_bar_h)) + (r * @as(i32, @intCast(sh.k_sh_toc_row_h)));
         const bg: u32 = if ((ci & 1) != 0) sh.k_sh_col_rowhi else sh.k_sh_col_card;
-        _ = sh.ra8_gfx_rect(0, ry, @intCast(sh.k_sh_fb_w), @intCast(sh.k_sh_toc_row_h), bg, true);
-        _ = sh.ra8_gfx_rect(0, ry + @as(i32, @intCast(sh.k_sh_toc_row_h)) - k_sh_toc_rule_h, @intCast(sh.k_sh_fb_w), k_sh_toc_rule_h, sh.k_sh_col_edge, true);
+        _ = sh.fw_gfx_rect(0, ry, @intCast(sh.k_sh_fb_w), @intCast(sh.k_sh_toc_row_h), bg, true);
+        _ = sh.fw_gfx_rect(0, ry + @as(i32, @intCast(sh.k_sh_toc_row_h)) - k_sh_toc_rule_h, @intCast(sh.k_sh_fb_w), k_sh_toc_rule_h, sh.k_sh_col_edge, true);
 
         var num: [16]u8 = @splat(0);
         const np = util.shFmtUint(&num, 0, ci + 1);
         num[np] = '.';
         num[np + 1] = 0;
         const ty = ry + @divTrunc(@as(i32, @intCast(sh.k_sh_toc_row_h - sh.k_sh_glyph_h)), 2);
-        _ = sh.ra8_gfx_text_out(k_sh_toc_text_pad, ty, @ptrCast(&num), &sh.ra8_gfx_font_8x16, sh.k_sh_col_sub, bg);
+        _ = sh.fw_gfx_text_out(k_sh_toc_text_pad, ty, @ptrCast(&num), &sh.fw_gfx_font_8x16, sh.k_sh_col_sub, bg);
 
         var label: [sh.k_sh_linebuf]u8 = @splat(0);
         shTocLabel(ci, &label);
-        _ = sh.ra8_gfx_text_out(k_sh_toc_text_pad + k_sh_toc_num_w, ty, @ptrCast(&label), &sh.ra8_gfx_font_8x16, sh.k_sh_col_ink, bg);
+        _ = sh.fw_gfx_text_out(k_sh_toc_text_pad + k_sh_toc_num_w, ty, @ptrCast(&label), &sh.fw_gfx_font_8x16, sh.k_sh_col_ink, bg);
     }
 }
 

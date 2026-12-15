@@ -5,7 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
-const ra8_core = @import("ra8_core");
+const fw_core = @import("fw_core");
 
 const k_test_sdsr_srfst: u8 = 0x10;
 const k_test_sdsr_inist: u8 = 0x08;
@@ -92,7 +92,7 @@ test "sdramc exit_self_refresh: SDSELF cleared, then SDRFEN re-enabled" {
 
 test "ra8_sdramc_init: SDSR stuck busy -> bounded-poll timeout" {
     resetWorld();
-    ra8_core.pin_validator.reset();
+    fw_core.pin_validator.reset();
     const reg = c.ra8_sdramc();
     reg.*.SDSR = k_test_sdsr_inist;
     try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.ra8_sdramc_init());
@@ -100,7 +100,7 @@ test "ra8_sdramc_init: SDSR stuck busy -> bounded-poll timeout" {
 
 test "ra8_sdramc_init: pre-claimed bus pin -> routing conflict" {
     resetWorld();
-    ra8_core.pin_validator.reset();
+    fw_core.pin_validator.reset();
     const a0 = c.RA8_PIN(c.k_ra8_port_10, c.k_ra8_pin_3);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_pfs_route_peripheral(a0, c.k_ra8_psel_bus, "test_conflict"));
     try std.testing.expectEqual(c.k_ra8_err_gpio_conflict, c.ra8_sdramc_init());

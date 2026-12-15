@@ -81,11 +81,11 @@ pub const specs = [_]mocks_tests.MockTestSpec{
         \\#include <stddef.h>
         \\#include <stdint.h>
         \\#include <stdbool.h>
-        \\#include "ra8_arena.h"
+        \\#include "fw_arena.h"
         \\#include "ra8_err.h"
         \\#include "ra8_slab.h"
-        \\#include "ra8_tile_cache.h"
-        \\#include "ra8_vmem_stream.h"
+        \\#include "fw_tile_cache.h"
+        \\#include "fw_vmem_stream.h"
         \\#include "ra8_vsource.h"
         \\
         ,
@@ -98,7 +98,7 @@ pub const specs = [_]mocks_tests.MockTestSpec{
         \\#include <stdint.h>
         \\#include <stdbool.h>
         \\#include "ra8_err.h"
-        \\#include "ra8_modem_at.h"
+        \\#include "fw_modem_at.h"
         \\
         ,
     },
@@ -138,7 +138,7 @@ pub const specs = [_]mocks_tests.MockTestSpec{
         \\#include <stdint.h>
         \\#include <stdbool.h>
         \\#include "ra8_err.h"
-        \\#include "ra8_ota.h"
+        \\#include "fw_ota.h"
         \\#include "ra8_rsip.h"
         \\
         ,
@@ -183,7 +183,7 @@ pub const specs = [_]mocks_tests.MockTestSpec{
         \\#include "ra8_lpm.h"
         \\#include "ra8_lpm_regs.h"
         \\#include "ra8_mstp.h"
-        \\#include "ra8_power_profile.h"
+        \\#include "fw_power_profile.h"
         \\
         ,
     },
@@ -198,7 +198,7 @@ pub const specs = [_]mocks_tests.MockTestSpec{
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmio.h"
         \\#include "ra8_fake_xspi_flash.h"
-        \\#include "ra8_fs.h"
+        \\#include "fw_fs.h"
         \\#include "ra8_io_blockdev.h"
         \\#include "ra8_io_blockdev_ram.h"
         \\#include "ra8_io_blockdev_xspi.h"
@@ -227,7 +227,7 @@ pub const specs = [_]mocks_tests.MockTestSpec{
         \\#include <stdint.h>
         \\#include <stdbool.h>
         \\#include "ra8_err.h"
-        \\#include "ra8_psa_crypto.h"
+        \\#include "fw_psa_crypto.h"
         \\
         ,
     },
@@ -353,7 +353,7 @@ pub const specs = [_]mocks_tests.MockTestSpec{
         \\#include "ra8_cgc.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_fs.h"
+        \\#include "fw_fs.h"
         \\#include "ra8_system_regs.h"
         \\#include "ra8_time.h"
         \\
@@ -369,7 +369,7 @@ pub const specs = [_]mocks_tests.MockTestSpec{
         \\#include "ra8_cgc.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_fs.h"
+        \\#include "fw_fs.h"
         \\#include "ra8_sci.h"
         \\#include "ra8_system_regs.h"
         \\#include "ra8_time.h"
@@ -476,7 +476,7 @@ pub const specs = [_]mocks_tests.MockTestSpec{
         \\#include <stdint.h>
         \\#include <stdbool.h>
         \\#include "ra8_err.h"
-        \\#include "ra8_touch_cal.h"
+        \\#include "fw_touch_cal.h"
         \\
         ,
     },
@@ -688,8 +688,8 @@ pub const specs = [_]mocks_tests.MockTestSpec{
         \\#include <stdint.h>
         \\#include <stdbool.h>
         \\#include "ra8_err.h"
-        \\#include "ra8_wifi.h"
-        \\#include "ra8_wifi_backend.h"
+        \\#include "fw_wifi.h"
+        \\#include "fw_wifi_backend.h"
         \\
         ,
         .zig_imports = &.{.{
@@ -705,13 +705,13 @@ pub const specs = [_]mocks_tests.MockTestSpec{
         \\#include <stddef.h>
         \\#include <stdint.h>
         \\#include <stdbool.h>
-        \\#include "ra8_app.h"
-        \\#include "ra8_box.h"
+        \\#include "fw_app.h"
+        \\#include "fw_box.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_gfx.h"
-        \\#include "ra8_gfx_font.h"
-        \\#include "ra8_ui.h"
-        \\#include "ra8_widget.h"
+        \\#include "fw_gfx.h"
+        \\#include "fw_gfx_font.h"
+        \\#include "fw_ui.h"
+        \\#include "fw_widget.h"
         \\
         ,
     },

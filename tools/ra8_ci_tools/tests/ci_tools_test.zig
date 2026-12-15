@@ -62,7 +62,7 @@ test "dep_graph parses app.zon fields and lists cleanly" {
         \\.{
         \\    .name = "demo_app",
         \\    .board = "fpb_ra8e1",
-        \\    .libs = .{ "ra8_box", "ra8_io" },
+        \\    .libs = .{ "fw_box", "ra8_io" },
         \\}
     ;
     try std.testing.expectEqualStrings("demo_app", ci_tools.dep_graph.parseZonStringField(sample, "name").?);
@@ -70,6 +70,6 @@ test "dep_graph parses app.zon fields and lists cleanly" {
     const libs = try ci_tools.dep_graph.parseZonStringList(alloc, sample, "libs");
     defer alloc.free(libs);
     try std.testing.expectEqual(@as(usize, 2), libs.len);
-    try std.testing.expectEqualStrings("ra8_box", libs[0]);
+    try std.testing.expectEqualStrings("fw_box", libs[0]);
     try std.testing.expectEqualStrings("ra8_io", libs[1]);
 }

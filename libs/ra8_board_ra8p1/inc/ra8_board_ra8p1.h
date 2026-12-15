@@ -31,7 +31,7 @@
  * not committed to ``docs/reference/`` and the project's own RA8P1 PCB
  * (``ra8p1_kicad/``) does not exist. The RA8P1 is pin-compatible with the RA8D2
  * in the same 289-pin BGA and register/pin-function-identical (see
- * ``libs/ra8_core/inc/ra8_device.h`` and the RA8P1 HUM R01UH1064EJ), so the
+ * ``libs/fw_core/inc/ra8_device.h`` and the RA8P1 HUM R01UH1064EJ), so the
  * LED / switch / console pins below are PROVISIONALLY mirrored from the
  * EK-RA8D2 layout: every pin is a valid GPIO / SCI alternate on the RA8P1
  * (chip HUM R01UH1064EJ Ch 20 "I/O Ports"). Each assignment carries a

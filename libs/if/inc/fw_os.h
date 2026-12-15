@@ -20,8 +20,8 @@
  * shaped the design:
  *
  *   - The coupling is almost entirely in `examples/`. Of the first-party files
- *     that call `tx_*`, only five sit in `libs/`: `ra8_wdt_supervisor`,
- *     `ra8_modem_at`, `ra8_time`, and the `ra8_fs` seam header. The seam's job
+ *     that call `tx_*`, only five sit in `libs/`: `fw_wdt_supervisor`,
+ *     `fw_modem_at`, `ra8_time`, and the `fw_fs` seam header. The seam's job
  *     is therefore to free those five and give the examples one thing to call,
  *     not to wrap ThreadX completely.
  *   - The surface is small. Threads, mutexes, semaphores and a clock read cover

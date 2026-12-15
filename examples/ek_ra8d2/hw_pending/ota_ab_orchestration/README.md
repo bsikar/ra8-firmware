@@ -1,13 +1,13 @@
 # ota_ab_orchestration
 
-Exercises the `libs/ra8_ota` A/B slot state machine end to end over rewritable
+Exercises the `libs/fw_ota` A/B slot state machine end to end over rewritable
 upper Code-MRAM (`0x02080000` inactive bank, `0x02082000` boot-select record),
 and shows **both** terminal outcomes -- a successful commit and a safe rollback
 -- in a single boot. This is the OTA *orchestration* layer, distinct from the
 `dfu_bootloader` apps that own the USB-DFU transport and the reset-time boot
 decision.
 
-`ra8_ota` is Dependency-Inversion pure: it drives injected `net` / `crypto` /
+`fw_ota` is Dependency-Inversion pure: it drives injected `net` / `crypto` /
 `flash` interfaces, so this app supplies concrete backends and runs the flow
 twice.
 

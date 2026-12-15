@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Brighton Sikarskie
-"""The .rabook on-disk constants, kept in lockstep with apps/shared_libs/book/inc/book.h.
+"""The .rabook on-disk constants, kept in lockstep with apps/shared_libs/fw_book/inc/book.h.
 
 Everything here is a contract with the FIRMWARE, not with this tool: a value
 changed on one side and not the other produces a blob the device parses into
@@ -14,7 +14,7 @@ SPDX-License-Identifier: MIT
 import struct
 import zlib
 
-# --- on-disk constants, kept in lockstep with apps/shared_libs/book/inc/book.h ------
+# --- on-disk constants, kept in lockstep with apps/shared_libs/fw_book/inc/book.h ------
 MAGIC = b"RABOOK1\x00"
 FORMAT_VERSION = 1
 NIL = 0xFFFFFFFF
@@ -33,14 +33,14 @@ PIXFMT_GRAY8 = 1
 # bit outside its known mask, so only emit bits defined there.
 FLAG_RTL = 0x00000001
 # .rabook chunked container ("RBKC"; keep in sync with book_container_t in
-# apps/shared_libs/book/inc/book.h):
+# apps/shared_libs/fw_book/inc/book.h):
 #   "RBKC" + <I chunk_bytes + <Q inflated_total + <I chunk_count + <I reserved(0)
 #   + <Q offset[chunk_count + 1] (payload-relative stream offsets)
 #   + chunk_count concatenated zlib streams, one per chunk_bytes slice of the
 #     flat blob (last slice short).
 # Every chunk inflates independently, so the device can either inflate all of
 # them into SDRAM (resident open) or inflate single chunks on demand into
-# ra8_vmem cache frames (multi-GB books). chunk_bytes must equal the reader's
+# fw_vmem cache frames (multi-GB books). chunk_bytes must equal the reader's
 # cache frame size; 64 KiB is the current firmware default.
 CONTAINER_MAGIC = b"RBKC"
 CONTAINER_CHUNK_BYTES = 65536

@@ -1,10 +1,10 @@
-# libs/if -- `fw_fs` vs `ra8_io_vfs` vs `ra8_fs`
+# libs/if -- `fw_fs` vs `ra8_io_vfs` vs `fw_fs`
 
 Three things in this tree will open a file for you. They are not alternatives
 that happen to look alike; they sit in a stack, and the reason to pick one over
 another is which of the three you are willing to depend on.
 
-`ra8_fs` is the **filesystem itself**: it formats a volume, walks directories
+`fw_fs` is the **filesystem itself**: it formats a volume, walks directories
 and reads and writes blocks (`ra8_fs_format`, `ra8_fs_open`). It knows FAT and
 exFAT. `ra8_io_vfs` is the **mount table** over it: a composition root mounts a
 device under a name, and from then on the prefix of a path selects the medium,
@@ -17,7 +17,7 @@ without the application changing.
 **Which do I use?** Application and library code that just needs a file should
 take `fw_fs`, because that is what a test can substitute. Code composing a
 board at startup mounts devices with `ra8_io_vfs`. Only the filesystem layer
-itself and the things bringing a volume into existence should name `ra8_fs`.
+itself and the things bringing a volume into existence should name `fw_fs`.
 
 `libs/if_ra8_vfs` is the one binding between the top and the bottom of that
 stack: `fw_fs_ra8_vfs_init()` fills a `fw_fs_t` whose calls land on
@@ -37,13 +37,13 @@ transaction), and until it resolves,
 **new consumers of staged publication should take `fw_fs_transaction_*`**: it
 is the richer of the two contracts and the one with a substitutable backend.
 
-One thing that looks like a fourth filesystem and is not: `ra8_ftl` is a
+One thing that looks like a fourth filesystem and is not: `fw_ftl` is a
 flash translation layer beneath a volume, not a way to open a file.
 
 <!-- disambig
 this: libs/if
 that: libs/ra8_io
-that: libs/ra8_fs
+that: libs/fw_fs
 that: libs/if_ra8_vfs
 symbol: fw_fs_transaction_begin
 symbol: fw_fs_transaction_commit
@@ -55,14 +55,14 @@ symbol: ra8_io_vfs_file_open
 symbol: ra8_io_vfs_rename
 symbol: ra8_fs_format
 symbol: ra8_fs_open
-users: ra8_fs = 40
+users: fw_fs = 40
 users: ra8_io = 31
 users: fw_if_fs = 1
 users: if_ra8_vfs = 1
 files: libs/if/src/*.c = 3
 files: libs/if/inc/*.h = 4
 files: libs/if_ra8_vfs/src/*.c = 1
-files: libs/ra8_fs/src/*.c = 32
+files: libs/fw_fs/src/*.c = 32
 files: libs/ra8_io/src/*.c = 25
 -->
 
@@ -76,8 +76,8 @@ The surface is derived from what this tree actually calls, not from what an
 RTOS offers. Two facts from the measurement below shaped it.
 
 The coupling is almost entirely in `examples/`. Of the 76 first-party files
-that call `tx_*`, only five sit in `libs/`: `ra8_wdt_supervisor` (header and
-source), `ra8_modem_at`, `ra8_core/src/ra8_time.c`, and the `ra8_fs` seam
+that call `tx_*`, only five sit in `libs/`: `fw_wdt_supervisor` (header and
+source), `fw_modem_at`, `fw_core/src/ra8_time.c`, and the `fw_fs` seam
 header. So the seam's job is to free those five and give the examples one thing
 to call, not to wrap ThreadX completely.
 
@@ -132,13 +132,13 @@ that grows means a new direct reach-in landed.
 
 Each row counts files with a real call, not files that mention the name: the
 patterns are anchored past a leading comment marker, so the doxygen `@retval`
-prose in `ra8_wdt_supervisor.h`, the `tx_acquire`/`tx_release` example in
+prose in `fw_wdt_supervisor.h`, the `tx_acquire`/`tx_release` example in
 `ra8_fs_seams.h` and the `tx_kernel_enter()` note in `ra8_time.c` are not
 counted as callers. The filter is a line filter, so it drops a comment line
 and not a comment block's continuation text that starts with a word, which
 means these counts are an upper bound rather than an exact one.
 
-Under `libs/`, exactly one file still calls ThreadX: `ra8_wdt_supervisor.c`,
+Under `libs/`, exactly one file still calls ThreadX: `fw_wdt_supervisor.c`,
 for `tx_mutex_*`, `tx_thread_*` and `tx_time_get`. The rest of the count is
 examples, apps and tests, which is where the migration ends rather than
 starts.

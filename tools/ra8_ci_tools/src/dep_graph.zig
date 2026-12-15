@@ -9,11 +9,11 @@ const fs_util = @import("fs_util.zig");
 const partition = @import("partition.zig");
 
 const universal_app_modules = [_][]const u8{
-    "libs/ra8_core",
+    "libs/fw_core",
     "libs/ra8_hal",
     "libs/ra8_usb_pal",
     "libs/ra8_net_pal",
-    "libs/ra8_secure_app",
+    "libs/fw_secure_app",
     "libs/ra8_nsc",
     "libs/if",
     "libs/if_ra8_cgc",
@@ -315,10 +315,10 @@ pub fn buildRepoGraph(alloc: std.mem.Allocator, io: std.Io, repo_root: []const u
         if (graph.modules.contains(bmod)) try ex_libs.put(bmod, {});
 
         const exp_rules = [_]struct { triggers: []const []const u8, extras: []const []const u8 }{
-            .{ .triggers = &.{"apps/shared_libs/comic"}, .extras = &.{"unarch"} },
-            .{ .triggers = &.{"apps/shared_libs/epub"}, .extras = &.{"xml"} },
-            .{ .triggers = &.{ "apps/shared_libs/reflow", "apps/shared_libs/rabook_compile" }, .extras = &.{ "ra8_jpeg", "ra8_gfx", "ra8_imgdec", "ra8_mem" } },
-            .{ .triggers = &.{ "libs/ra8_camera", "libs/ra8_io_bus" }, .extras = &.{ "ra8_io", "ra8_jpeg" } },
+            .{ .triggers = &.{"apps/shared_libs/fw_comic"}, .extras = &.{"unarch"} },
+            .{ .triggers = &.{"apps/shared_libs/fw_epub"}, .extras = &.{"xml"} },
+            .{ .triggers = &.{ "apps/shared_libs/fw_reflow", "apps/shared_libs/fw_rabook_compile" }, .extras = &.{ "fw_jpeg", "fw_gfx", "fw_imgdec", "fw_mem" } },
+            .{ .triggers = &.{ "libs/fw_camera", "libs/ra8_io_bus" }, .extras = &.{ "ra8_io", "fw_jpeg" } },
         };
         for (exp_rules) |rule| {
             var hit = false;

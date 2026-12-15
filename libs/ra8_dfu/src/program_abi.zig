@@ -3,7 +3,7 @@
 //!
 //! The C ABI for the DFU slot programmer, delegating MRAM I/O to `mram_port`
 //! and staging / `"RA8U"` verification / commit through `dfu_pipeline`
-//! (`libs/ra8_update`).
+//! (`libs/fw_update`).
 
 const std = @import("std");
 const dfu_pipeline = @import("dfu_pipeline");

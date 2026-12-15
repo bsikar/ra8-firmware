@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! tools/cache_bench -- host build of the eviction benchmark and the
-//! block/frame-size sweep. The sweep drives the REAL ra8_vmem/ra8_vsource
+//! block/frame-size sweep. The sweep drives the REAL fw_vmem/ra8_vsource
 //! page cache and the REAL book_chunked RBKC reader.
 //!
 //!   zig build --prefix build
@@ -35,11 +35,11 @@ pub fn build(b: *std.Build) void {
     // tool build did (-O2); an explicit -Doptimize still wins.
     const optimize = b.standardOptimizeOption(.{ .preferred_optimize_mode = .ReleaseFast });
 
-    const core_include_dir = b.dependency("ra8_core", .{ .target = target, .optimize = optimize }).artifact("ra8_core").getEmittedIncludeTree();
-    const mem_dep = b.dependency("ra8_mem", .{ .target = target, .optimize = optimize });
-    const mem_lib = mem_dep.artifact("ra8_mem");
-    const book_lib = b.dependency("ra8_book", .{ .target = target, .optimize = optimize }).artifact("ra8_book");
-    const miniz_lib = b.dependency("compress", .{ .target = target, .optimize = optimize }).artifact("miniz");
+    const core_include_dir = b.dependency("fw_core", .{ .target = target, .optimize = optimize }).artifact("fw_core").getEmittedIncludeTree();
+    const mem_dep = b.dependency("fw_mem", .{ .target = target, .optimize = optimize });
+    const mem_lib = mem_dep.artifact("fw_mem");
+    const book_lib = b.dependency("fw_book", .{ .target = target, .optimize = optimize }).artifact("fw_book");
+    const miniz_lib = b.dependency("fw_compress", .{ .target = target, .optimize = optimize }).artifact("miniz");
 
     const cb_hdr = b.addWriteFiles().add("cache_bench_c.h",
         \\#include <errno.h>
@@ -60,7 +60,7 @@ pub fn build(b: *std.Build) void {
         \\#include "miniz.h"
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_vmem.h"
+        \\#include "fw_vmem.h"
         \\#include "ra8_vsource.h"
         \\
     );

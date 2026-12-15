@@ -42,7 +42,7 @@ const s_backend_upcase_fail: c.ra8_fs_backend_t = .{
     .ctx = &fmt_fix.s_disk,
 };
 
-test "ra8_fs format: exFAT format + mount + empty root" {
+test "fw_fs format: exFAT format + mount + empty root" {
     defer fmt_fix.internal_free_volume();
     fmt_fix.internal_alloc_garbage_card(fmt_fix.k_fmt_blocks_exfat);
     var opts: c.ra8_fs_format_opts_t = std.mem.zeroes(c.ra8_fs_format_opts_t);
@@ -61,7 +61,7 @@ test "ra8_fs format: exFAT format + mount + empty root" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
 
-test "ra8_fs format: exFAT SectorsPerClusterShift tiers" {
+test "fw_fs format: exFAT SectorsPerClusterShift tiers" {
     const blocks = [_]u32{ fmt_fix.k_exfat_blk_64m, fmt_fix.k_exfat_blk_1g, fmt_fix.k_exfat_blk_64g, fmt_fix.k_exfat_blk_512g };
     const want = [_]u8{ fmt_fix.k_exfat_spc_64m, fmt_fix.k_exfat_spc_1g, fmt_fix.k_exfat_spc_64g, fmt_fix.k_exfat_spc_512g };
     var opts: c.ra8_fs_format_opts_t = std.mem.zeroes(c.ra8_fs_format_opts_t);
@@ -75,7 +75,7 @@ test "ra8_fs format: exFAT SectorsPerClusterShift tiers" {
     }
 }
 
-test "ra8_fs format: exFAT MBR partition table + VBR at LBA 2048" {
+test "fw_fs format: exFAT MBR partition table + VBR at LBA 2048" {
     defer fmt_fix.internal_free_volume();
     fmt_fix.internal_alloc_garbage_card(k_exfat_small_blk);
     var opts: c.ra8_fs_format_opts_t = std.mem.zeroes(c.ra8_fs_format_opts_t);
@@ -100,7 +100,7 @@ test "ra8_fs format: exFAT MBR partition table + VBR at LBA 2048" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
 
-test "ra8_fs format: exFAT rejects a card below part+min sectors" {
+test "fw_fs format: exFAT rejects a card below part+min sectors" {
     defer fmt_fix.internal_free_volume();
     fmt_fix.internal_alloc_garbage_card(k_exfat_toosmall_blk);
     var opts: c.ra8_fs_format_opts_t = std.mem.zeroes(c.ra8_fs_format_opts_t);
@@ -109,7 +109,7 @@ test "ra8_fs format: exFAT rejects a card below part+min sectors" {
     try std.testing.expectEqual(c.k_ra8_err_not_supported, c.ra8_fs_format(&fmt_fix.s_backend, &opts));
 }
 
-test "ra8_fs format: exFAT partitioned create/read/unlink round-trip" {
+test "fw_fs format: exFAT partitioned create/read/unlink round-trip" {
     defer fmt_fix.internal_free_volume();
     fmt_fix.internal_alloc_garbage_card(k_exfat_small_blk);
     var opts: c.ra8_fs_format_opts_t = std.mem.zeroes(c.ra8_fs_format_opts_t);
@@ -143,7 +143,7 @@ test "ra8_fs format: exFAT partitioned create/read/unlink round-trip" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
 
-test "ra8_fs format: exFAT up-case write failure aborts format" {
+test "fw_fs format: exFAT up-case write failure aborts format" {
     defer fmt_fix.internal_free_volume();
     fmt_fix.internal_alloc_garbage_card(k_exfat_small_blk);
     var opts: c.ra8_fs_format_opts_t = std.mem.zeroes(c.ra8_fs_format_opts_t);

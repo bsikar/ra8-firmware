@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C23 ABI extern bindings for `ra8_translate` tokenizer and Marian NMT APIs.
+//! C23 ABI extern bindings for `fw_translate` tokenizer and Marian NMT APIs.
 
 const std = @import("std");
 
@@ -107,19 +107,19 @@ comptime {
     std.debug.assert(@sizeOf(MarianBatchStats) == 24);
 }
 
-pub extern fn ra8_translate_tok_open(
+pub extern fn fw_translate_tok_open(
     tvoc_buf: [*]const u8,
     tvoc_len: usize,
     out_header: *VocabHeader,
 ) callconv(.c) u16;
 
-pub extern fn ra8_translate_tok_work_bytes(
+pub extern fn fw_translate_tok_work_bytes(
     text_len: usize,
     model_type: u8,
     out_work_bytes: *usize,
 ) callconv(.c) u16;
 
-pub extern fn ra8_translate_tok_encode(
+pub extern fn fw_translate_tok_encode(
     tvoc_buf: [*]const u8,
     tvoc_len: usize,
     text_utf8: ?[*]const u8,
@@ -132,7 +132,7 @@ pub extern fn ra8_translate_tok_encode(
     out_id_count: *usize,
 ) callconv(.c) u16;
 
-pub extern fn ra8_translate_tok_decode(
+pub extern fn fw_translate_tok_decode(
     tvoc_buf: [*]const u8,
     tvoc_len: usize,
     ids: ?[*]const u32,
@@ -142,14 +142,14 @@ pub extern fn ra8_translate_tok_decode(
     out_len: *usize,
 ) callconv(.c) u16;
 
-pub extern fn ra8_translate_marian_open(
+pub extern fn fw_translate_marian_open(
     tmnt_buf: [*]const u8,
     tmnt_len: usize,
     open_flags: u8,
     out_header: *MarianHeader,
 ) callconv(.c) u16;
 
-pub extern fn ra8_translate_marian_work_bytes(
+pub extern fn fw_translate_marian_work_bytes(
     tmnt_buf: [*]const u8,
     tmnt_len: usize,
     max_src_len: u16,
@@ -157,7 +157,7 @@ pub extern fn ra8_translate_marian_work_bytes(
     out_work_bytes: *usize,
 ) callconv(.c) u16;
 
-pub extern fn ra8_translate_marian_step_logits(
+pub extern fn fw_translate_marian_step_logits(
     tmnt_buf: [*]const u8,
     tmnt_len: usize,
     src_ids: [*]const u32,
@@ -170,7 +170,7 @@ pub extern fn ra8_translate_marian_step_logits(
     logits_cap: usize,
 ) callconv(.c) u16;
 
-pub extern fn ra8_translate_marian_greedy_decode(
+pub extern fn fw_translate_marian_greedy_decode(
     tmnt_buf: [*]const u8,
     tmnt_len: usize,
     src_ids: [*]const u32,
@@ -183,14 +183,14 @@ pub extern fn ra8_translate_marian_greedy_decode(
     out_stats: *MarianStats,
 ) callconv(.c) u16;
 
-pub extern fn ra8_translate_marian_batch_work_bytes(
+pub extern fn fw_translate_marian_batch_work_bytes(
     tmnt_buf: [*]const u8,
     tmnt_len: usize,
     cfg: *const MarianBatchCfg,
     out_work_bytes: *usize,
 ) callconv(.c) u16;
 
-pub extern fn ra8_translate_marian_batch_decode(
+pub extern fn fw_translate_marian_batch_decode(
     tmnt_buf: [*]const u8,
     tmnt_len: usize,
     cfg: *const MarianBatchCfg,

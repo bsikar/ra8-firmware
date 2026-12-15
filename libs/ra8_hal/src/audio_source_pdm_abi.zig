@@ -45,7 +45,7 @@ pub const PdmChannelCfg = extern struct {
     lpf_h1: [20]u16 = @splat(0),
 };
 
-/// `ra8_audio_source_pdm_cfg_t`.
+/// `fw_audio_source_pdm_cfg_t`.
 pub const PdmCfg = extern struct {
     pdm: PdmChannelCfg = .{},
     sample_rate_hz: u32 = 0,
@@ -58,7 +58,7 @@ pub const PdmCfg = extern struct {
     irq_priority: u8 = 0,
 };
 
-/// `ra8_audio_source_pdm_state_t`: caller-owned mutable backend state.
+/// `fw_audio_source_pdm_state_t`: caller-owned mutable backend state.
 pub const PdmState = extern struct {
     info: abi.Info = .{},
     poll_attempts: u32 = 0,
@@ -340,7 +340,7 @@ fn prepareHardware(cfg: *const PdmCfg) u16 {
     return status;
 }
 
-pub export fn ra8_audio_source_pdm_init(
+pub export fn fw_audio_source_pdm_init(
     source: ?*abi.Source,
     state: ?*PdmState,
     cfg: ?*const PdmCfg,

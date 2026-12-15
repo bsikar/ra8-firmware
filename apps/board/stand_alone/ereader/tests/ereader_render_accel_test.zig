@@ -124,39 +124,39 @@ fn renderScene() !void {
             @as(u32, @intCast(255 - (i * 11)));
     }
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gfx_clear(k_t_col_paper));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gfx_rect(0, 0, k_t_fb_w, 8, k_t_col_bar, true));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gfx_rect(2, 10, 12, 6, k_t_col_outline, false));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gfx_line(4, 42, 60, 42, k_t_col_rule));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gfx_line(60, 10, 60, 38, k_t_col_accent));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gfx_line(2, 12, 10, 20, k_t_col_outline));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_gfx_clear(k_t_col_paper));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_gfx_rect(0, 0, k_t_fb_w, 8, k_t_col_bar, true));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_gfx_rect(2, 10, 12, 6, k_t_col_outline, false));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_gfx_line(4, 42, 60, 42, k_t_col_rule));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_gfx_line(60, 10, 60, 38, k_t_col_accent));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_gfx_line(2, 12, 10, 20, k_t_col_outline));
 
     // Unclipped + partially clipped blits covering all 4 clip edges.
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_gfx_blit(&s_rgb888, k_t_img_w, k_t_img_h, c.k_ra8_gfx_format_rgb888, 6, 12),
+        c.fw_gfx_blit(&s_rgb888, k_t_img_w, k_t_img_h, c.k_ra8_gfx_format_rgb888, 6, 12),
     );
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_gfx_blit_gray8(&s_gray8, k_t_img_w, k_t_img_h, -4, 24),
+        c.fw_gfx_blit_gray8(&s_gray8, k_t_img_w, k_t_img_h, -4, 24),
     );
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_gfx_blit(&s_rgb565, k_t_img_w, k_t_img_h, c.k_ra8_gfx_format_rgb565, 50, 30),
+        c.fw_gfx_blit(&s_rgb565, k_t_img_w, k_t_img_h, c.k_ra8_gfx_format_rgb565, 50, 30),
     );
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_gfx_blit(&s_argb8888, 4, 4, c.k_ra8_gfx_format_argb8888, 30, 18),
+        c.fw_gfx_blit(&s_argb8888, 4, 4, c.k_ra8_gfx_format_argb8888, 30, 18),
     );
 
     // Clipped sub-rect clear + completely off-screen blit (no-op).
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gfx_set_clip(20, 20, 16, 12));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gfx_rect(14, 14, 30, 24, k_t_col_accent, true));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_gfx_set_clip(20, 20, 16, 12));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_gfx_rect(14, 14, 30, 24, k_t_col_accent, true));
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_gfx_blit_gray8(&s_gray8, k_t_img_w, k_t_img_h, 50, 50),
+        c.fw_gfx_blit_gray8(&s_gray8, k_t_img_w, k_t_img_h, 50, 50),
     );
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gfx_reset_clip());
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_gfx_reset_clip());
 }
 
 test "er_render_accel: pixel-exact parity vs software reference" {
@@ -165,15 +165,15 @@ test "er_render_accel: pixel-exact parity vs software reference" {
     // 1. Render pure software reference.
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_gfx_init(&s_fb_ref, k_t_fb_w, k_t_fb_h, c.k_ra8_gfx_format_rgb565),
+        c.fw_gfx_init(&s_fb_ref, k_t_fb_w, k_t_fb_h, c.k_ra8_gfx_format_rgb565),
     );
     try renderScene();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gfx_deinit());
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_gfx_deinit());
 
     // 2. Render identical scene with DRW + MVE accelerator active.
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_gfx_init(&s_fb_hw, k_t_fb_w, k_t_fb_h, c.k_ra8_gfx_format_rgb565),
+        c.fw_gfx_init(&s_fb_hw, k_t_fb_w, k_t_fb_h, c.k_ra8_gfx_format_rgb565),
     );
     var accel: er.er_render_accel_t = .{};
     const cfg: er.er_render_accel_cfg_t = .{
@@ -209,9 +209,9 @@ test "er_render_accel: pixel-exact parity vs software reference" {
 
     // After deinit, further draws stay purely software (fake DRW not called).
     const fills_before = s_fake_drw.fill_calls;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gfx_clear(0));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_gfx_clear(0));
     try std.testing.expectEqual(fills_before, s_fake_drw.fill_calls);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gfx_deinit());
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_gfx_deinit());
 }
 
 test "er_render_accel: DRW error falls back transparently" {
@@ -219,14 +219,14 @@ test "er_render_accel: DRW error falls back transparently" {
 
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_gfx_init(&s_fb_ref, k_t_fb_w, k_t_fb_h, c.k_ra8_gfx_format_rgb565),
+        c.fw_gfx_init(&s_fb_ref, k_t_fb_w, k_t_fb_h, c.k_ra8_gfx_format_rgb565),
     );
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gfx_clear(k_t_col_bar));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gfx_deinit());
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_gfx_clear(k_t_col_bar));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_gfx_deinit());
 
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_gfx_init(&s_fb_hw, k_t_fb_w, k_t_fb_h, c.k_ra8_gfx_format_rgb565),
+        c.fw_gfx_init(&s_fb_hw, k_t_fb_w, k_t_fb_h, c.k_ra8_gfx_format_rgb565),
     );
     var accel: er.er_render_accel_t = .{};
     const cfg: er.er_render_accel_cfg_t = .{
@@ -239,7 +239,7 @@ test "er_render_accel: DRW error falls back transparently" {
     try std.testing.expectEqual(c.k_ra8_ok, accel_mod.er_render_accel_init(&accel, &cfg));
     s_fake_drw.fill_err = c.k_ra8_err_hw_timeout;
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gfx_clear(k_t_col_bar));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_gfx_clear(k_t_col_bar));
     try std.testing.expectEqualSlices(u16, &s_fb_ref, &s_fb_hw);
 
     var stats: er.er_render_accel_stats_t = .{};
@@ -248,7 +248,7 @@ test "er_render_accel: DRW error falls back transparently" {
     try std.testing.expectEqual(@as(u32, 1), stats.sw_fallbacks);
 
     try std.testing.expectEqual(c.k_ra8_ok, accel_mod.er_render_accel_deinit(&accel));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gfx_deinit());
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_gfx_deinit());
 }
 
 test "er_render_accel: validation and fail-closed guards" {
@@ -305,7 +305,7 @@ test "er_render_accel: validation and fail-closed guards" {
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, accel_mod.er_render_accel_init(&accel, &cfg));
     cfg.fb_pixels = &s_fb_hw;
 
-    // Init when ra8_gfx is not initialized rolls back DRW cleanly.
+    // Init when fw_gfx is not initialized rolls back DRW cleanly.
     try std.testing.expectEqual(c.k_ra8_err_not_initialized, accel_mod.er_render_accel_init(&accel, &cfg));
     try std.testing.expectEqual(@as(u32, 1), s_fake_drw.deinit_calls);
     try std.testing.expect(!accel.initialized);
@@ -313,7 +313,7 @@ test "er_render_accel: validation and fail-closed guards" {
     // Backend init failure leaves accelerator inactive.
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_gfx_init(&s_fb_hw, k_t_fb_w, k_t_fb_h, c.k_ra8_gfx_format_rgb565),
+        c.fw_gfx_init(&s_fb_hw, k_t_fb_w, k_t_fb_h, c.k_ra8_gfx_format_rgb565),
     );
     s_fake_drw.init_err = c.k_ra8_err_hw_init_failed;
     try std.testing.expectEqual(c.k_ra8_err_hw_init_failed, accel_mod.er_render_accel_init(&accel, &cfg));
@@ -324,5 +324,5 @@ test "er_render_accel: validation and fail-closed guards" {
     try std.testing.expectEqual(c.k_ra8_ok, accel_mod.er_render_accel_init(&accel, &cfg));
     try std.testing.expectEqual(c.k_ra8_err_busy, accel_mod.er_render_accel_init(&accel, &cfg));
     try std.testing.expectEqual(c.k_ra8_ok, accel_mod.er_render_accel_deinit(&accel));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gfx_deinit());
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_gfx_deinit());
 }

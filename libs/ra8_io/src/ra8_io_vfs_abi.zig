@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! C ABI of the mount table and open-stream half of inc/ra8_io_vfs.h
-//! (RA8FW-736): named mounts (native ra8_fs or a probed format), the
+//! (RA8FW-736): named mounts (native fw_fs or a probed format), the
 //! generic open-file facade, capability and free-space queries, and the
 //! name/path resolvers the namespace unit reaches as externs. Replaces
 //! ra8_io_vfs.c, which is deleted. Formats come from the registry in
@@ -121,24 +121,52 @@ var dbg_after_name0: u8 = 0;
 export fn ra8_io_vfs_debug_dump(out: [*]u8) u16 {
     var n: usize = 0;
     const t: usize = @intFromPtr(&table);
-    for (0..8) |i| { out[n] = @truncate(t >> @intCast(8 * i)); n += 1; }
-    for (0..8) |i| { out[n] = @truncate(dbg_last_slot >> @intCast(8 * i)); n += 1; }
-    out[n] = @truncate(dbg_store_calls); n += 1;
-    out[n] = @truncate(dbg_stores_from_mount); n += 1;
-    out[n] = @truncate(dbg_stores_from_auto); n += 1;
-    out[n] = dbg_after_in_use; n += 1;
-    out[n] = dbg_after_name0; n += 1;
-    out[n] = dbg_stage; n += 1;
-    for (0..4) |i| { out[n] = @truncate(@as(u32, @bitCast(dbg_mount_rc)) >> @intCast(8 * i)); n += 1; }
-    for (0..8) |i| { out[n] = @truncate(dbg_found_fmt >> @intCast(8 * i)); n += 1; }
+    for (0..8) |i| {
+        out[n] = @truncate(t >> @intCast(8 * i));
+        n += 1;
+    }
+    for (0..8) |i| {
+        out[n] = @truncate(dbg_last_slot >> @intCast(8 * i));
+        n += 1;
+    }
+    out[n] = @truncate(dbg_store_calls);
+    n += 1;
+    out[n] = @truncate(dbg_stores_from_mount);
+    n += 1;
+    out[n] = @truncate(dbg_stores_from_auto);
+    n += 1;
+    out[n] = dbg_after_in_use;
+    n += 1;
+    out[n] = dbg_after_name0;
+    n += 1;
+    out[n] = dbg_stage;
+    n += 1;
+    for (0..4) |i| {
+        out[n] = @truncate(@as(u32, @bitCast(dbg_mount_rc)) >> @intCast(8 * i));
+        n += 1;
+    }
+    for (0..8) |i| {
+        out[n] = @truncate(dbg_found_fmt >> @intCast(8 * i));
+        n += 1;
+    }
     const da: usize = @intFromPtr(&dbg_last_slot);
-    for (0..8) |i| { out[n] = @truncate(da >> @intCast(8 * i)); n += 1; }
+    for (0..8) |i| {
+        out[n] = @truncate(da >> @intCast(8 * i));
+        n += 1;
+    }
     for (&table) |*slot| {
-        out[n] = @intFromBool(slot.in_use); n += 1;
-        out[n] = @intFromBool(slot.owned); n += 1;
-        out[n] = @intFromBool(slot.native); n += 1;
-        out[n] = if (slot.format != null) 1 else 0; n += 1;
-        for (slot.name) |c| { out[n] = c; n += 1; }
+        out[n] = @intFromBool(slot.in_use);
+        n += 1;
+        out[n] = @intFromBool(slot.owned);
+        n += 1;
+        out[n] = @intFromBool(slot.native);
+        n += 1;
+        out[n] = if (slot.format != null) 1 else 0;
+        n += 1;
+        for (slot.name) |c| {
+            out[n] = c;
+            n += 1;
+        }
     }
     return @intCast(n);
 }

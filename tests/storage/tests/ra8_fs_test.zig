@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Host-side unit tests for the FAT12/16/32 adapter `libs/ra8_fs`.
+//! Host-side unit tests for the FAT12/16/32 adapter `libs/fw_fs`.
 
 const std = @import("std");
 const c = @import("c");

@@ -104,7 +104,7 @@ const BookNode = extern struct {
     next_sibling: u32,
 };
 
-extern const ra8_gfx_font_8x16: u8;
+extern const fw_gfx_font_8x16: u8;
 extern const g_ra8_ls_cpu1_stack_top: u8;
 extern var g_ra8_ls_cpu1_data_start: u32;
 extern const g_ra8_ls_cpu1_data_end: u32;
@@ -112,9 +112,9 @@ extern const g_ra8_ls_cpu1_data_load: u32;
 extern var g_ra8_ls_cpu1_bss_start: u32;
 extern const g_ra8_ls_cpu1_bss_end: u32;
 
-extern fn ra8_gfx_init(fb: *anyopaque, width: u16, height: u16, format: u8) c_int;
-extern fn ra8_gfx_clear(color: u32) c_int;
-extern fn ra8_gfx_text_out(x: i32, y: i32, str: [*:0]const u8, font: *const anyopaque, fg: u32, bg: u32) c_int;
+extern fn fw_gfx_init(fb: *anyopaque, width: u16, height: u16, format: u8) c_int;
+extern fn fw_gfx_clear(color: u32) c_int;
+extern fn fw_gfx_text_out(x: i32, y: i32, str: [*:0]const u8, font: *const anyopaque, fg: u32, bg: u32) c_int;
 extern fn ra8_ipc_send_event(channel: u8, event_id: u8) c_int;
 
 var s_framebuffer: [k_erm33_fb_bytes]u8 align(8) linksection(".sdram_bss") = undefined;
@@ -157,8 +157,8 @@ fn collectChapterText(base: [*]const u8, root: u32, node_count: u32, out: *[k_er
 }
 
 fn renderPage(text: *const [k_erm33_page_chars]u8, len: usize) bool {
-    if (ra8_gfx_init(&s_framebuffer, k_erm33_fb_width, k_erm33_fb_height, k_erm33_fb_format_rgb565) != k_ra8_ok) return false;
-    if (ra8_gfx_clear(k_erm33_paper) != k_ra8_ok) return false;
+    if (fw_gfx_init(&s_framebuffer, k_erm33_fb_width, k_erm33_fb_height, k_erm33_fb_format_rgb565) != k_ra8_ok) return false;
+    if (fw_gfx_clear(k_erm33_paper) != k_ra8_ok) return false;
     for (0..k_erm33_fb_rows) |row| {
         var line: [k_erm33_fb_cols + 1]u8 = @splat(0);
         var cols: usize = 0;
@@ -171,7 +171,7 @@ fn renderPage(text: *const [k_erm33_page_chars]u8, len: usize) bool {
         line[cols] = 0;
         if (cols == 0) continue;
         const y: i32 = @intCast(row * k_erm33_glyph_h);
-        if (ra8_gfx_text_out(0, y, @ptrCast(&line), &ra8_gfx_font_8x16, k_erm33_ink, k_erm33_paper) != k_ra8_ok) return false;
+        if (fw_gfx_text_out(0, y, @ptrCast(&line), &fw_gfx_font_8x16, k_erm33_ink, k_erm33_paper) != k_ra8_ok) return false;
     }
     return true;
 }

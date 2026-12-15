@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Sparse (windowed) fake block device for huge-media `ra8_fs` tests.
+//! Sparse (windowed) fake block device for huge-media `fw_fs` tests.
 
 pub fn forC(comptime C: type) type {
     return struct {

@@ -106,7 +106,7 @@ fn listdirCb(name: [*c]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv
     }
 }
 
-test "ra8_fs MC/DC: mount (backend||out) NULL pair" {
+test "fw_fs MC/DC: mount (backend||out) NULL pair" {
     _ = try buildFat16Volume();
     defer freeVolume();
     var h: ?*c.ra8_fs_mount_t = null;
@@ -116,7 +116,7 @@ test "ra8_fs MC/DC: mount (backend||out) NULL pair" {
     try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.ra8_fs_mount(&s_backend, null));
 }
 
-test "ra8_fs MC/DC: mount backend fn-ptr triple" {
+test "fw_fs MC/DC: mount backend fn-ptr triple" {
     _ = try buildFat16Volume();
     defer freeVolume();
     var h: ?*c.ra8_fs_mount_t = null;
@@ -134,7 +134,7 @@ test "ra8_fs MC/DC: mount backend fn-ptr triple" {
     try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_invalid_arg), c.ra8_fs_mount(&bad4, &h));
 }
 
-test "ra8_fs MC/DC: bpb signature (lo||hi) bad" {
+test "fw_fs MC/DC: bpb signature (lo||hi) bad" {
     defer freeVolume();
     var h: ?*c.ra8_fs_mount_t = null;
     _ = try buildFat16Volume();
@@ -152,7 +152,7 @@ test "ra8_fs MC/DC: bpb signature (lo||hi) bad" {
     try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_validation_failed), c.ra8_fs_mount(&s_backend, &h));
 }
 
-test "ra8_fs MC/DC: bpb geometry triple" {
+test "fw_fs MC/DC: bpb geometry triple" {
     defer freeVolume();
     var h: ?*c.ra8_fs_mount_t = null;
     _ = try buildFat16Volume();
@@ -172,7 +172,7 @@ test "ra8_fs MC/DC: bpb geometry triple" {
     try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_validation_failed), c.ra8_fs_mount(&s_backend, &h));
 }
 
-test "ra8_fs MC/DC: open arg triple NULL" {
+test "fw_fs MC/DC: open arg triple NULL" {
     _ = try buildFat16Volume();
     defer freeVolume();
     var h: ?*c.ra8_fs_mount_t = null;
@@ -186,7 +186,7 @@ test "ra8_fs MC/DC: open arg triple NULL" {
     try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.ra8_fs_open(h, "C.TXT", c.k_ra8_fs_mode_write, null));
 }
 
-test "ra8_fs MC/DC: read arg triple NULL" {
+test "fw_fs MC/DC: read arg triple NULL" {
     _ = try buildFat16Volume();
     defer freeVolume();
     var h: ?*c.ra8_fs_mount_t = null;
@@ -207,7 +207,7 @@ test "ra8_fs MC/DC: read arg triple NULL" {
     try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_fs_close(f));
 }
 
-test "ra8_fs MC/DC: read (offset>=size || max_len==0)" {
+test "fw_fs MC/DC: read (offset>=size || max_len==0)" {
     _ = try buildFat16Volume();
     defer freeVolume();
     var h: ?*c.ra8_fs_mount_t = null;
@@ -233,7 +233,7 @@ test "ra8_fs MC/DC: read (offset>=size || max_len==0)" {
     try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_fs_close(f));
 }
 
-test "ra8_fs MC/DC: write (file||buf) NULL pair" {
+test "fw_fs MC/DC: write (file||buf) NULL pair" {
     _ = try buildFat16Volume();
     defer freeVolume();
     var h: ?*c.ra8_fs_mount_t = null;
@@ -248,7 +248,7 @@ test "ra8_fs MC/DC: write (file||buf) NULL pair" {
     try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_fs_close(f));
 }
 
-test "ra8_fs MC/DC: write (!in_use || mode==read)" {
+test "fw_fs MC/DC: write (!in_use || mode==read)" {
     _ = try buildFat16Volume();
     defer freeVolume();
     var h: ?*c.ra8_fs_mount_t = null;
@@ -267,7 +267,7 @@ test "ra8_fs MC/DC: write (!in_use || mode==read)" {
     try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_fs_close(f));
 }
 
-test "ra8_fs MC/DC: tell (file||out) NULL pair" {
+test "fw_fs MC/DC: tell (file||out) NULL pair" {
     _ = try buildFat16Volume();
     defer freeVolume();
     var h: ?*c.ra8_fs_mount_t = null;
@@ -282,7 +282,7 @@ test "ra8_fs MC/DC: tell (file||out) NULL pair" {
     try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_fs_close(f));
 }
 
-test "ra8_fs MC/DC: size (file||out) NULL pair" {
+test "fw_fs MC/DC: size (file||out) NULL pair" {
     _ = try buildFat16Volume();
     defer freeVolume();
     var h: ?*c.ra8_fs_mount_t = null;
@@ -297,7 +297,7 @@ test "ra8_fs MC/DC: size (file||out) NULL pair" {
     try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_fs_close(f));
 }
 
-test "ra8_fs MC/DC: listdir arg triple NULL" {
+test "fw_fs MC/DC: listdir arg triple NULL" {
     _ = try buildFat16Volume();
     defer freeVolume();
     var h: ?*c.ra8_fs_mount_t = null;
@@ -310,7 +310,7 @@ test "ra8_fs MC/DC: listdir arg triple NULL" {
     try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.ra8_fs_listdir(h, null, listdirCb, &count));
 }
 
-test "ra8_fs MC/DC: listdir nested path resolution" {
+test "fw_fs MC/DC: listdir nested path resolution" {
     _ = try buildFat16Volume();
     defer freeVolume();
     var h: ?*c.ra8_fs_mount_t = null;
@@ -323,7 +323,7 @@ test "ra8_fs MC/DC: listdir nested path resolution" {
     try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_fs_listdir(h, "/SUB", listdirCb, &count));
 }
 
-test "ra8_fs MC/DC: unlink (handle||path) NULL pair" {
+test "fw_fs MC/DC: unlink (handle||path) NULL pair" {
     _ = try buildFat16Volume();
     defer freeVolume();
     var h: ?*c.ra8_fs_mount_t = null;
@@ -337,7 +337,7 @@ test "ra8_fs MC/DC: unlink (handle||path) NULL pair" {
     try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.ra8_fs_unlink(h, null));
 }
 
-test "ra8_fs MC/DC: priv_to_upper (c>='a' && c<='z')" {
+test "fw_fs MC/DC: priv_to_upper (c>='a' && c<='z')" {
     _ = try buildFat16Volume();
     defer freeVolume();
     var h: ?*c.ra8_fs_mount_t = null;
@@ -356,7 +356,7 @@ test "ra8_fs MC/DC: priv_to_upper (c>='a' && c<='z')" {
     try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_fs_close(f));
 }
 
-test "ra8_fs MC/DC: pack_base (*p!=0 && *p!='.')" {
+test "fw_fs MC/DC: pack_base (*p!=0 && *p!='.')" {
     _ = try buildFat16Volume();
     defer freeVolume();
     var h: ?*c.ra8_fs_mount_t = null;
@@ -370,7 +370,7 @@ test "ra8_fs MC/DC: pack_base (*p!=0 && *p!='.')" {
     try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_invalid_arg), c.ra8_fs_open(h, "", c.k_ra8_fs_mode_write, &f));
 }
 
-test "ra8_fs MC/DC: priv_path_to_83 NULL pair (deactivated C2)" {
+test "fw_fs MC/DC: priv_path_to_83 NULL pair (deactivated C2)" {
     _ = try buildFat16Volume();
     defer freeVolume();
     var h: ?*c.ra8_fs_mount_t = null;
@@ -381,7 +381,7 @@ test "ra8_fs MC/DC: priv_path_to_83 NULL pair (deactivated C2)" {
     try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_fs_close(f));
 }
 
-test "ra8_fs MC/DC: dir_find_free (perm||used) markers" {
+test "fw_fs MC/DC: dir_find_free (perm||used) markers" {
     _ = try buildFat16Volume();
     defer freeVolume();
     var h: ?*c.ra8_fs_mount_t = null;
@@ -397,7 +397,7 @@ test "ra8_fs MC/DC: dir_find_free (perm||used) markers" {
     try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_fs_close(f));
 }
 
-test "ra8_fs MC/DC: free_chain (cur>=first && cur-first<count)" {
+test "fw_fs MC/DC: free_chain (cur>=first && cur-first<count)" {
     _ = try buildFat16Volume();
     defer freeVolume();
     var h: ?*c.ra8_fs_mount_t = null;
@@ -421,7 +421,7 @@ test "ra8_fs MC/DC: free_chain (cur>=first && cur-first<count)" {
     try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_fs_unlink(h, "EMPTY.BIN"));
 }
 
-test "ra8_fs MC/DC: 83_to_str kanji-escape triple" {
+test "fw_fs MC/DC: 83_to_str kanji-escape triple" {
     _ = try buildFat16Volume();
     defer freeVolume();
     var h: ?*c.ra8_fs_mount_t = null;

@@ -17,8 +17,8 @@ explicit package boundaries across 97 first-party libraries (80 under `libs/`,
   `ra8_dfu`, `ra8_dfu_device`, `ra8_io`) depend directly on Renesas RA8 MMIO,
   TrustZone/CMSE, or physical board pinouts.
 - **74 chip-agnostic portable libraries** (including `libs/if` and
-  `libs/if_stub`, 6 `port-through-interface` libraries `ra8_audio`,
-  `ra8_camera`, `ra8_camera_io`, `ra8_ftl`, `ra8_lsm6dso`, `ra8_ov5640` pending
+  `libs/if_stub`, 6 `port-through-interface` libraries `fw_audio`,
+  `fw_camera`, `fw_camera_io`, `fw_ftl`, `fw_lsm6dso`, `fw_ov5640` pending
   the `libs/if` seam move, and the pure-Zig SOUP replacements) have no inherent
   silicon coupling, yet many carry misleading `ra8_` or redundant `ra8_zig_`
   prefixes alongside unprefixed `apps/shared_libs/` packages.
@@ -64,7 +64,7 @@ Archived `ADR-0018` (`RA8FW-618` slice 4) evaluated three options:
 - Refusing compatibility aliases keeps one canonical symbol and import name
   per library and avoids dual maintenance during `RA8FW-301`.
 - Consumers in sibling tools such as `bsikar/ra8-emulator` (which pins
-  `ra8_widget` via commit hash) only update when intentionally bumping their
+  `fw_widget` via commit hash) only update when intentionally bumping their
   pinned revision after `RA8FW-301` lands.
 
 ## References

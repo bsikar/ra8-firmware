@@ -429,7 +429,7 @@ pub fn erasedToZero(block: []const u8) bool {
     return true;
 }
 
-/// The `ra8_fs` backend interface is 64-bit addressed and this medium is
+/// The `fw_fs` backend interface is 64-bit addressed and this medium is
 /// not: SD block numbers are `uint32_t`, so anything past that reach is
 /// refused instead of truncated.
 pub fn fsLbaFits(lba: u64) bool {

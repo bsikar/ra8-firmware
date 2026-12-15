@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Freestanding core E2E runner for `ra8_translate` chapter jobs and `TPAK` packs.
+//! Freestanding core E2E runner for `fw_translate` chapter jobs and `TPAK` packs.
 
 const std = @import("std");
 const t = @import("translate_e2e_types.zig");
@@ -12,10 +12,10 @@ const k_core_max_text_bytes: usize = 512;
 const k_core_max_steps: u32 = 32;
 
 const GfxFont = opaque {};
-extern const ra8_gfx_font_8x16: GfxFont;
-extern fn ra8_gfx_text_size(str: [*:0]const u8, font: *const GfxFont, out_w: *u32, out_h: *u32) callconv(.c) t.ra8_err_t;
-extern fn ra8_translate_det_work_bytes(map_width: u16, max_components: u16, out_work_bytes: *usize) callconv(.c) t.ra8_err_t;
-extern fn ra8_translate_det_post_i8(
+extern const fw_gfx_font_8x16: GfxFont;
+extern fn fw_gfx_text_size(str: [*:0]const u8, font: *const GfxFont, out_w: *u32, out_h: *u32) callconv(.c) t.ra8_err_t;
+extern fn fw_translate_det_work_bytes(map_width: u16, max_components: u16, out_work_bytes: *usize) callconv(.c) t.ra8_err_t;
+extern fn fw_translate_det_post_i8(
     text_map: [*]const i8,
     text_elem_count: usize,
     text_scale: f32,
@@ -24,31 +24,31 @@ extern fn ra8_translate_det_post_i8(
     bubble_elem_count: usize,
     bubble_scale: f32,
     bubble_zp: i8,
-    cfg: *const t.ra8_translate_det_cfg_t,
+    cfg: *const t.fw_translate_det_cfg_t,
     work_buf: [*]u8,
     work_cap: usize,
-    out_lines: [*]t.ra8_translate_det_line_t,
+    out_lines: [*]t.fw_translate_det_line_t,
     line_cap: usize,
-    out_bubbles: [*]t.ra8_translate_det_bubble_t,
+    out_bubbles: [*]t.fw_translate_det_bubble_t,
     bubble_cap: usize,
-    out_summary: *t.ra8_translate_det_summary_t,
+    out_summary: *t.fw_translate_det_summary_t,
 ) callconv(.c) t.ra8_err_t;
-extern fn ra8_translate_ctc_charset_open(tchr_buf: [*]const u8, tchr_len: usize, out_header: *t.ra8_translate_ctc_charset_header_t) callconv(.c) t.ra8_err_t;
-extern fn ra8_translate_ctc_decode_i8(
+extern fn fw_translate_ctc_charset_open(tchr_buf: [*]const u8, tchr_len: usize, out_header: *t.fw_translate_ctc_charset_header_t) callconv(.c) t.ra8_err_t;
+extern fn fw_translate_ctc_decode_i8(
     tchr_buf: [*]const u8,
     tchr_len: usize,
     logits_i8: [*]const i8,
     logit_elem_count: usize,
     quant_scale: f32,
     zero_point: i8,
-    cfg: *const t.ra8_translate_ctc_decode_cfg_t,
+    cfg: *const t.fw_translate_ctc_decode_cfg_t,
     out_utf8: [*]u8,
     out_cap: usize,
-    out_result: *t.ra8_translate_ctc_result_t,
+    out_result: *t.fw_translate_ctc_result_t,
 ) callconv(.c) t.ra8_err_t;
-extern fn ra8_translate_tok_open(tvoc_buf: [*]const u8, tvoc_len: usize, out_header: *t.ra8_translate_vocab_header_t) callconv(.c) t.ra8_err_t;
-extern fn ra8_translate_tok_work_bytes(text_len: usize, model_type: u8, out_work_bytes: *usize) callconv(.c) t.ra8_err_t;
-extern fn ra8_translate_tok_encode(
+extern fn fw_translate_tok_open(tvoc_buf: [*]const u8, tvoc_len: usize, out_header: *t.fw_translate_vocab_header_t) callconv(.c) t.ra8_err_t;
+extern fn fw_translate_tok_work_bytes(text_len: usize, model_type: u8, out_work_bytes: *usize) callconv(.c) t.ra8_err_t;
+extern fn fw_translate_tok_encode(
     tvoc_buf: [*]const u8,
     tvoc_len: usize,
     text_utf8: [*]const u8,
@@ -60,7 +60,7 @@ extern fn ra8_translate_tok_encode(
     id_cap: usize,
     out_id_count: *usize,
 ) callconv(.c) t.ra8_err_t;
-extern fn ra8_translate_tok_decode(
+extern fn fw_translate_tok_decode(
     tvoc_buf: [*]const u8,
     tvoc_len: usize,
     ids: [*]const u32,
@@ -69,9 +69,9 @@ extern fn ra8_translate_tok_decode(
     out_cap: usize,
     out_len: *usize,
 ) callconv(.c) t.ra8_err_t;
-extern fn ra8_translate_marian_open(tmnt_buf: [*]const u8, tmnt_len: usize, open_flags: u8, out_header: *t.ra8_translate_marian_header_t) callconv(.c) t.ra8_err_t;
-extern fn ra8_translate_marian_work_bytes(tmnt_buf: [*]const u8, tmnt_len: usize, max_src_len: u16, max_tgt_len: u16, out_work_bytes: *usize) callconv(.c) t.ra8_err_t;
-extern fn ra8_translate_marian_greedy_decode(
+extern fn fw_translate_marian_open(tmnt_buf: [*]const u8, tmnt_len: usize, open_flags: u8, out_header: *t.fw_translate_marian_header_t) callconv(.c) t.ra8_err_t;
+extern fn fw_translate_marian_work_bytes(tmnt_buf: [*]const u8, tmnt_len: usize, max_src_len: u16, max_tgt_len: u16, out_work_bytes: *usize) callconv(.c) t.ra8_err_t;
+extern fn fw_translate_marian_greedy_decode(
     tmnt_buf: [*]const u8,
     tmnt_len: usize,
     src_ids: [*]const u32,
@@ -81,15 +81,15 @@ extern fn ra8_translate_marian_greedy_decode(
     work_cap: usize,
     out_tgt_ids: [*]u32,
     tgt_cap: usize,
-    out_stats: *t.ra8_translate_marian_stats_t,
+    out_stats: *t.fw_translate_marian_stats_t,
 ) callconv(.c) t.ra8_err_t;
-extern fn ra8_translate_sidecar_open(bytes: [*]const u8, len: usize, out_header: *t.ra8_translate_sidecar_header_t) callconv(.c) t.ra8_err_t;
-extern fn ra8_translate_sidecar_english_text(bytes: [*]const u8, len: usize, bubble_index: u32, out_ptr: *?[*]const u8, out_len: *u32) callconv(.c) t.ra8_err_t;
-extern fn ra8_translate_job_work_bytes(out_bytes: *usize) callconv(.c) t.ra8_err_t;
-extern fn ra8_translate_job_init(work_buf: [*]u8, work_cap: usize, policy: *const t.ra8_translate_job_policy_t) callconv(.c) t.ra8_err_t;
-extern fn ra8_translate_job_enqueue(work_buf: [*]u8, work_cap: usize, chapter: *const t.ra8_translate_job_chapter_t) callconv(.c) t.ra8_err_t;
-extern fn ra8_translate_job_restore_checkpoint(work_buf: [*]u8, work_cap: usize, ckpt_bytes: [*]const u8, ckpt_len: usize) callconv(.c) t.ra8_err_t;
-extern fn ra8_translate_job_step(work_buf: [*]u8, work_cap: usize, env: *const t.ra8_translate_job_env_t, hooks: *const t.ra8_translate_job_hooks_t, out_status: *t.ra8_translate_job_status_t) callconv(.c) t.ra8_err_t;
+extern fn fw_translate_sidecar_open(bytes: [*]const u8, len: usize, out_header: *t.fw_translate_sidecar_header_t) callconv(.c) t.ra8_err_t;
+extern fn fw_translate_sidecar_english_text(bytes: [*]const u8, len: usize, bubble_index: u32, out_ptr: *?[*]const u8, out_len: *u32) callconv(.c) t.ra8_err_t;
+extern fn fw_translate_job_work_bytes(out_bytes: *usize) callconv(.c) t.ra8_err_t;
+extern fn fw_translate_job_init(work_buf: [*]u8, work_cap: usize, policy: *const t.fw_translate_job_policy_t) callconv(.c) t.ra8_err_t;
+extern fn fw_translate_job_enqueue(work_buf: [*]u8, work_cap: usize, chapter: *const t.fw_translate_job_chapter_t) callconv(.c) t.ra8_err_t;
+extern fn fw_translate_job_restore_checkpoint(work_buf: [*]u8, work_cap: usize, ckpt_bytes: [*]const u8, ckpt_len: usize) callconv(.c) t.ra8_err_t;
+extern fn fw_translate_job_step(work_buf: [*]u8, work_cap: usize, env: *const t.fw_translate_job_env_t, hooks: *const t.fw_translate_job_hooks_t, out_status: *t.fw_translate_job_status_t) callconv(.c) t.ra8_err_t;
 extern fn translate_e2e_populate_chapter_fixtures(arena: ?*t.translate_e2e_arena_t) callconv(.c) t.ra8_err_t;
 extern fn translate_e2e_crc32(bytes: ?[*]const u8, len: usize) callconv(.c) u32;
 extern fn translate_e2e_crc32_zero_win(bytes: ?[*]const u8, len: usize, zero_start: usize, zero_len: usize) callconv(.c) u32;
@@ -157,7 +157,7 @@ fn coreGfxTextSize(_: ?*anyopaque, str_opt: ?[*:0]const u8, out_w_opt: ?*i32, ou
     const out_h = out_h_opt orelse return;
     var w: u32 = 0;
     var h: u32 = 0;
-    if (ra8_gfx_text_size(str, &ra8_gfx_font_8x16, &w, &h) == t.k_ra8_ok) {
+    if (fw_gfx_text_size(str, &fw_gfx_font_8x16, &w, &h) == t.k_ra8_ok) {
         out_w.* = if (w > std.math.maxInt(i32)) std.math.maxInt(i32) else @intCast(w);
         out_h.* = if (h > std.math.maxInt(i32)) std.math.maxInt(i32) else @intCast(h);
     }
@@ -166,7 +166,7 @@ fn coreGfxTextSize(_: ?*anyopaque, str_opt: ?[*:0]const u8, out_w_opt: ?*i32, ou
 fn coreFillNoop(_: ?*anyopaque, _: i32, _: i32, _: i32, _: i32, _: u32) callconv(.c) void {}
 fn coreDrawNoop(_: ?*anyopaque, _: i32, _: i32, _: ?[*:0]const u8, _: u32, _: u32) callconv(.c) void {}
 
-const k_core_paint = t.ra8_widget_paint_t{
+const k_core_paint = t.fw_widget_paint_t{
     .fill_rect = coreFillNoop,
     .draw_text = coreDrawNoop,
     .text_size = coreGfxTextSize,
@@ -183,14 +183,14 @@ fn coreRunDetI8(
     order: u8,
     work: [*]u8,
     work_cap: usize,
-    out_bubbles: *[t.k_te2e_max_det_comps]t.ra8_translate_det_bubble_t,
-    out_sum: *t.ra8_translate_det_summary_t,
+    out_bubbles: *[t.k_te2e_max_det_comps]t.fw_translate_det_bubble_t,
+    out_sum: *t.fw_translate_det_summary_t,
 ) t.ra8_err_t {
     var need: usize = 0;
-    const err = ra8_translate_det_work_bytes(mw, @intCast(t.k_te2e_max_det_comps), &need);
+    const err = fw_translate_det_work_bytes(mw, @intCast(t.k_te2e_max_det_comps), &need);
     if (err != t.k_ra8_ok) return err;
     if (need > work_cap) return t.k_ra8_err_invalid_size;
-    const cfg = t.ra8_translate_det_cfg_t{
+    const cfg = t.fw_translate_det_cfg_t{
         .map_width = mw,
         .map_height = mh,
         .page_width = pw,
@@ -205,8 +205,8 @@ fn coreRunDetI8(
         .flags = t.k_ra8_translate_det_flag_drop_furigana,
         .max_components = @intCast(t.k_te2e_max_det_comps),
     };
-    var lines: [t.k_te2e_max_det_comps]t.ra8_translate_det_line_t = undefined;
-    return ra8_translate_det_post_i8(
+    var lines: [t.k_te2e_max_det_comps]t.fw_translate_det_line_t = undefined;
+    return fw_translate_det_post_i8(
         map,
         @as(usize, mw) * @as(usize, mh),
         scale,
@@ -237,18 +237,18 @@ fn coreRunOcrI8(
     ocr_model: u8,
     out_utf8: [*]u8,
     out_cap: usize,
-    out_res: *t.ra8_translate_ctc_result_t,
+    out_res: *t.fw_translate_ctc_result_t,
 ) t.ra8_err_t {
-    var hdr = t.ra8_translate_ctc_charset_header_t{};
-    const err = ra8_translate_ctc_charset_open(tchr, tchr_len, &hdr);
+    var hdr = t.fw_translate_ctc_charset_header_t{};
+    const err = fw_translate_ctc_charset_open(tchr, tchr_len, &hdr);
     if (err != t.k_ra8_ok) return err;
-    const cfg = t.ra8_translate_ctc_decode_cfg_t{
+    const cfg = t.fw_translate_ctc_decode_cfg_t{
         .time_steps = time_steps,
         .score_mode = t.k_ra8_translate_ctc_score_logits,
         .low_confidence_thresh_bps = t.k_ra8_translate_ctc_default_low_conf_bps,
         .expected_ocr_model = ocr_model,
     };
-    return ra8_translate_ctc_decode_i8(tchr, tchr_len, logits, logits_len, scale, zp, &cfg, out_utf8, out_cap, out_res);
+    return fw_translate_ctc_decode_i8(tchr, tchr_len, logits, logits_len, scale, zp, &cfg, out_utf8, out_cap, out_res);
 }
 
 fn coreRunBubbleNmt(
@@ -265,47 +265,47 @@ fn coreRunBubbleNmt(
     out_len: *usize,
     out_weight_bytes: *u64,
 ) t.ra8_err_t {
-    var tok_hdr = t.ra8_translate_vocab_header_t{};
-    var err = ra8_translate_tok_open(tvoc, tvoc_len, &tok_hdr);
+    var tok_hdr = t.fw_translate_vocab_header_t{};
+    var err = fw_translate_tok_open(tvoc, tvoc_len, &tok_hdr);
     if (err != t.k_ra8_ok) return err;
     var tok_need: usize = 0;
-    err = ra8_translate_tok_work_bytes(src_len, t.k_ra8_translate_tok_unigram, &tok_need);
+    err = fw_translate_tok_work_bytes(src_len, t.k_ra8_translate_tok_unigram, &tok_need);
     if (err != t.k_ra8_ok) return err;
     const use_tok = @max(tok_need, 64);
     if (use_tok > work_cap) return t.k_ra8_err_invalid_size;
 
     var enc_ids: [k_core_max_enc_ids]u32 = @splat(0);
     var enc_n: usize = 0;
-    err = ra8_translate_tok_encode(tvoc, tvoc_len, src_utf8, src_len, t.k_ra8_translate_tok_enc_add_eos, work, use_tok, &enc_ids, k_core_max_enc_ids, &enc_n);
+    err = fw_translate_tok_encode(tvoc, tvoc_len, src_utf8, src_len, t.k_ra8_translate_tok_enc_add_eos, work, use_tok, &enc_ids, k_core_max_enc_ids, &enc_n);
     if (err != t.k_ra8_ok or enc_n == 0) return if (err != t.k_ra8_ok) err else t.k_ra8_err_invalid_arg;
 
-    var m_hdr = t.ra8_translate_marian_header_t{};
-    err = ra8_translate_marian_open(tmnt, tmnt_len, t.k_ra8_translate_marian_open_verify_payload, &m_hdr);
+    var m_hdr = t.fw_translate_marian_header_t{};
+    err = fw_translate_marian_open(tmnt, tmnt_len, t.k_ra8_translate_marian_open_verify_payload, &m_hdr);
     if (err != t.k_ra8_ok) return err;
 
     const max_seq: u16 = @min(m_hdr.max_seq_len, @as(u16, k_core_max_marian_seq));
     const max_src: u16 = if (enc_n <= max_seq) @intCast(enc_n) else max_seq;
     var m_need: usize = 0;
-    err = ra8_translate_marian_work_bytes(tmnt, tmnt_len, max_src, max_seq, &m_need);
+    err = fw_translate_marian_work_bytes(tmnt, tmnt_len, max_src, max_seq, &m_need);
     if (err != t.k_ra8_ok or m_need > work_cap) return if (err != t.k_ra8_ok) err else t.k_ra8_err_invalid_size;
 
     var out_ids: [k_core_max_marian_seq]u32 = @splat(0);
-    var m_stats = t.ra8_translate_marian_stats_t{};
-    err = ra8_translate_marian_greedy_decode(tmnt, tmnt_len, &enc_ids, max_src, max_seq, work, m_need, &out_ids, k_core_max_marian_seq, &m_stats);
+    var m_stats = t.fw_translate_marian_stats_t{};
+    err = fw_translate_marian_greedy_decode(tmnt, tmnt_len, &enc_ids, max_src, max_seq, work, m_need, &out_ids, k_core_max_marian_seq, &m_stats);
     if (err != t.k_ra8_ok) return err;
 
     out_weight_bytes.* += m_stats.weight_bytes_read;
-    return ra8_translate_tok_decode(tvoc, tvoc_len, &out_ids, m_stats.generated_tokens, out_eng, out_cap, out_len);
+    return fw_translate_tok_decode(tvoc, tvoc_len, &out_ids, m_stats.generated_tokens, out_eng, out_cap, out_len);
 }
 
 fn coreHookOcrPage(
     user: ?*anyopaque,
-    _: ?*const t.ra8_translate_job_chapter_t,
+    _: ?*const t.fw_translate_job_chapter_t,
     page_index: u16,
     max_bubbles: u16,
     out_page_w_opt: ?*u16,
     out_page_h_opt: ?*u16,
-    out_bubbles_opt: ?[*]t.ra8_translate_job_ocr_bubble_t,
+    out_bubbles_opt: ?[*]t.fw_translate_job_ocr_bubble_t,
     out_bubble_count_opt: ?*u16,
     out_text_buf_opt: ?[*]u8,
     text_cap: usize,
@@ -321,8 +321,8 @@ fn coreHookOcrPage(
     const out_text_len = out_text_len_opt orelse return t.k_ra8_err_null_ptr;
 
     const pg = &arena.pages[page_index];
-    var det_b: [t.k_te2e_max_det_comps]t.ra8_translate_det_bubble_t = undefined;
-    var det_sum = t.ra8_translate_det_summary_t{};
+    var det_b: [t.k_te2e_max_det_comps]t.fw_translate_det_bubble_t = undefined;
+    var det_sum = t.fw_translate_det_summary_t{};
     var err = coreRunDetI8(&pg.det_map, pg.map_w, pg.map_h, pg.page_w, pg.page_h, pg.det_scale, pg.det_zp, t.k_ra8_translate_det_order_manga_rtl, &arena.model_work, arena.model_work.len, &det_b, &det_sum);
     if (err != t.k_ra8_ok) return err;
 
@@ -333,7 +333,7 @@ fn coreHookOcrPage(
     var cursor: usize = 0;
     for (0..det_sum.bubble_count) |bi| {
         const bp = &arena.bubbles[pg.first_bubble + bi];
-        var ctc_res = t.ra8_translate_ctc_result_t{};
+        var ctc_res = t.fw_translate_ctc_result_t{};
         err = coreRunOcrI8(&bp.tchr_buf, bp.tchr_len, &bp.logits_i8, bp.logits_len, bp.time_steps, bp.ocr_scale, bp.ocr_zp, t.k_ra8_translate_ocr_japanese, out_text_buf + cursor, text_cap - cursor, &ctc_res);
         if (err != t.k_ra8_ok) return err;
         out_bubbles[bi] = .{
@@ -386,11 +386,11 @@ fn coreHookTranslateBatch(
     _: u8,
     src_buf_opt: ?[*]const u8,
     src_bytes: usize,
-    src_spans_opt: ?[*]const t.ra8_translate_job_span_t,
+    src_spans_opt: ?[*]const t.fw_translate_job_span_t,
     item_count: u16,
     out_eng_buf_opt: ?[*]u8,
     out_eng_cap: usize,
-    out_eng_spans_opt: ?[*]t.ra8_translate_job_span_t,
+    out_eng_spans_opt: ?[*]t.fw_translate_job_span_t,
 ) callconv(.c) t.ra8_err_t {
     const arena: *t.translate_e2e_arena_t = @ptrCast(@alignCast(user orelse return t.k_ra8_err_null_ptr));
     const src_buf = src_buf_opt orelse return t.k_ra8_err_null_ptr;
@@ -435,7 +435,7 @@ fn coreHookSaveCkpt(user: ?*anyopaque, ckpt_opt: ?[*]const u8, ckpt_len: usize) 
 
 fn coreHookCommitClean(
     user: ?*anyopaque,
-    _: ?*const t.ra8_translate_job_chapter_t,
+    _: ?*const t.fw_translate_job_chapter_t,
     trn1_opt: ?[*]const u8,
     trn1_len: usize,
     tgl1_opt: ?[*]const u8,
@@ -456,7 +456,7 @@ fn coreHookCommitClean(
 
 fn coreHookCommitResume(
     user: ?*anyopaque,
-    _: ?*const t.ra8_translate_job_chapter_t,
+    _: ?*const t.fw_translate_job_chapter_t,
     trn1_opt: ?[*]const u8,
     trn1_len: usize,
     _: ?[*]const u8,
@@ -470,8 +470,8 @@ fn coreHookCommitResume(
     return t.k_ra8_ok;
 }
 
-fn coreMakeChapter(title: u32, order: u32, unread: u8, pages: u16) t.ra8_translate_job_chapter_t {
-    var ch = t.ra8_translate_job_chapter_t{
+fn coreMakeChapter(title: u32, order: u32, unread: u8, pages: u16) t.fw_translate_job_chapter_t {
+    var ch = t.fw_translate_job_chapter_t{
         .sidecar_key = .{
             .detector_model_version = 1,
             .ocr_model_version = 2,
@@ -490,7 +490,7 @@ fn coreMakeChapter(title: u32, order: u32, unread: u8, pages: u16) t.ra8_transla
     return ch;
 }
 
-fn coreDefaultPolicy() t.ra8_translate_job_policy_t {
+fn coreDefaultPolicy() t.fw_translate_job_policy_t {
     return .{
         .battery_min_pct = t.k_ra8_translate_job_default_batt_pct,
         .battery_hysteresis_pct = 5,
@@ -511,33 +511,33 @@ fn coreDefaultPolicy() t.ra8_translate_job_policy_t {
     };
 }
 
-fn coreVerifyPolicy(arena: *t.translate_e2e_arena_t, hooks: *const t.ra8_translate_job_hooks_t) bool {
+fn coreVerifyPolicy(arena: *t.translate_e2e_arena_t, hooks: *const t.fw_translate_job_hooks_t) bool {
     const pol = coreDefaultPolicy();
-    if (ra8_translate_job_init(&arena.job_work, arena.job_work.len, &pol) != t.k_ra8_ok) return false;
+    if (fw_translate_job_init(&arena.job_work, arena.job_work.len, &pol) != t.k_ra8_ok) return false;
     const c2 = coreMakeChapter(77, 2, 0, 2);
     const c3 = coreMakeChapter(77, 3, 1, 2);
     const c1 = coreMakeChapter(77, 1, 1, 2);
-    if (ra8_translate_job_enqueue(&arena.job_work, arena.job_work.len, &c2) != t.k_ra8_ok or
-        ra8_translate_job_enqueue(&arena.job_work, arena.job_work.len, &c3) != t.k_ra8_ok or
-        ra8_translate_job_enqueue(&arena.job_work, arena.job_work.len, &c1) != t.k_ra8_ok)
+    if (fw_translate_job_enqueue(&arena.job_work, arena.job_work.len, &c2) != t.k_ra8_ok or
+        fw_translate_job_enqueue(&arena.job_work, arena.job_work.len, &c3) != t.k_ra8_ok or
+        fw_translate_job_enqueue(&arena.job_work, arena.job_work.len, &c1) != t.k_ra8_ok)
     {
         return false;
     }
-    var st = t.ra8_translate_job_status_t{};
-    const low_batt = t.ra8_translate_job_env_t{ .battery_pct = 20 };
-    if (ra8_translate_job_step(&arena.job_work, arena.job_work.len, &low_batt, hooks, &st) != t.k_ra8_ok or
+    var st = t.fw_translate_job_status_t{};
+    const low_batt = t.fw_translate_job_env_t{ .battery_pct = 20 };
+    if (fw_translate_job_step(&arena.job_work, arena.job_work.len, &low_batt, hooks, &st) != t.k_ra8_ok or
         st.state != t.k_ra8_translate_job_state_paused_battery)
     {
         return false;
     }
-    const busy_rdr = t.ra8_translate_job_env_t{ .battery_pct = 20, .charging = 1, .reader_active = 1 };
-    if (ra8_translate_job_step(&arena.job_work, arena.job_work.len, &busy_rdr, hooks, &st) != t.k_ra8_ok or
+    const busy_rdr = t.fw_translate_job_env_t{ .battery_pct = 20, .charging = 1, .reader_active = 1 };
+    if (fw_translate_job_step(&arena.job_work, arena.job_work.len, &busy_rdr, hooks, &st) != t.k_ra8_ok or
         st.state != t.k_ra8_translate_job_state_yielded)
     {
         return false;
     }
-    const chg_ok = t.ra8_translate_job_env_t{ .battery_pct = 20, .charging = 1 };
-    if (ra8_translate_job_step(&arena.job_work, arena.job_work.len, &chg_ok, hooks, &st) != t.k_ra8_ok or
+    const chg_ok = t.fw_translate_job_env_t{ .battery_pct = 20, .charging = 1 };
+    if (fw_translate_job_step(&arena.job_work, arena.job_work.len, &chg_ok, hooks, &st) != t.k_ra8_ok or
         st.active_chapter_order != 1)
     {
         return false;
@@ -551,8 +551,8 @@ fn coreVerifyTrn1(trn1: [*]const u8, len: usize, out_bubbles: *u32) t.ra8_err_t 
         "Run now!",
         "Tanaka-san!",
     };
-    var hdr = t.ra8_translate_sidecar_header_t{};
-    var err = ra8_translate_sidecar_open(trn1, len, &hdr);
+    var hdr = t.fw_translate_sidecar_header_t{};
+    var err = fw_translate_sidecar_open(trn1, len, &hdr);
     if (err != t.k_ra8_ok) return err;
     if (hdr.page_count != t.k_te2e_fixture_pages or
         hdr.bubble_count != t.k_te2e_fixture_bubbles or
@@ -563,7 +563,7 @@ fn coreVerifyTrn1(trn1: [*]const u8, len: usize, out_bubbles: *u32) t.ra8_err_t 
     for (0..t.k_te2e_fixture_bubbles) |i| {
         var eng_ptr: ?[*]const u8 = null;
         var eng_len: u32 = 0;
-        err = ra8_translate_sidecar_english_text(trn1, len, @intCast(i), &eng_ptr, &eng_len);
+        err = fw_translate_sidecar_english_text(trn1, len, @intCast(i), &eng_ptr, &eng_len);
         if (err != t.k_ra8_ok) return err;
         const p = eng_ptr orelse return t.k_ra8_err_validation_failed;
         if (eng_len != k_expected[i].len or !std.mem.eql(u8, p[0..eng_len], k_expected[i])) {
@@ -576,13 +576,13 @@ fn coreVerifyTrn1(trn1: [*]const u8, len: usize, out_bubbles: *u32) t.ra8_err_t 
 
 fn coreRunStepLoop(
     arena: *t.translate_e2e_arena_t,
-    hooks: *const t.ra8_translate_job_hooks_t,
+    hooks: *const t.fw_translate_job_hooks_t,
     stop_mid_chapter: bool,
-    out_status: *t.ra8_translate_job_status_t,
+    out_status: *t.fw_translate_job_status_t,
 ) t.ra8_err_t {
-    const env = t.ra8_translate_job_env_t{ .battery_pct = 85 };
+    const env = t.fw_translate_job_env_t{ .battery_pct = 85 };
     for (0..k_core_max_steps) |_| {
-        const err = ra8_translate_job_step(&arena.job_work, arena.job_work.len, &env, hooks, out_status);
+        const err = fw_translate_job_step(&arena.job_work, arena.job_work.len, &env, hooks, out_status);
         if (err != t.k_ra8_ok) return err;
         if (stop_mid_chapter and out_status.stage == t.k_ra8_translate_job_stage_translate_fit) return t.k_ra8_ok;
         if (out_status.state == t.k_ra8_translate_job_state_completed) return t.k_ra8_ok;
@@ -606,14 +606,14 @@ pub export fn translate_e2e_run_chapter_suite(
     arena.trn1_resume_len = 0;
 
     var job_need: usize = 0;
-    var err = ra8_translate_job_work_bytes(&job_need);
+    var err = fw_translate_job_work_bytes(&job_need);
     if (err != t.k_ra8_ok or job_need > arena.job_work.len) {
         return if (err != t.k_ra8_ok) err else t.k_ra8_err_invalid_size;
     }
     err = translate_e2e_populate_chapter_fixtures(arena);
     if (err != t.k_ra8_ok) return err;
 
-    var hooks = t.ra8_translate_job_hooks_t{
+    var hooks = t.fw_translate_job_hooks_t{
         .user = arena,
         .paint = &k_core_paint,
         .ocr_page = coreHookOcrPage,
@@ -627,12 +627,12 @@ pub export fn translate_e2e_run_chapter_suite(
 
     const pol = coreDefaultPolicy();
     const ch = coreMakeChapter(42, 1, 1, @intCast(t.k_te2e_fixture_pages));
-    if (ra8_translate_job_init(&arena.job_work, arena.job_work.len, &pol) != t.k_ra8_ok or
-        ra8_translate_job_enqueue(&arena.job_work, arena.job_work.len, &ch) != t.k_ra8_ok)
+    if (fw_translate_job_init(&arena.job_work, arena.job_work.len, &pol) != t.k_ra8_ok or
+        fw_translate_job_enqueue(&arena.job_work, arena.job_work.len, &ch) != t.k_ra8_ok)
     {
         return t.k_ra8_err_invalid_state;
     }
-    var st = t.ra8_translate_job_status_t{};
+    var st = t.fw_translate_job_status_t{};
     arena.furigana_dropped_total = 0;
     err = coreRunStepLoop(arena, &hooks, false, &st);
     if (err != t.k_ra8_ok or st.state != t.k_ra8_translate_job_state_completed) {
@@ -642,8 +642,8 @@ pub export fn translate_e2e_run_chapter_suite(
     out_report.weight_bytes_read = arena.weight_bytes_read;
 
     arena.ckpt_snap_len = 0;
-    if (ra8_translate_job_init(&arena.job_work, arena.job_work.len, &pol) != t.k_ra8_ok or
-        ra8_translate_job_enqueue(&arena.job_work, arena.job_work.len, &ch) != t.k_ra8_ok)
+    if (fw_translate_job_init(&arena.job_work, arena.job_work.len, &pol) != t.k_ra8_ok or
+        fw_translate_job_enqueue(&arena.job_work, arena.job_work.len, &ch) != t.k_ra8_ok)
     {
         return t.k_ra8_err_invalid_state;
     }
@@ -653,8 +653,8 @@ pub export fn translate_e2e_run_chapter_suite(
         return if (err != t.k_ra8_ok) err else t.k_ra8_err_invalid_state;
     }
     @memset(&arena.job_work, 0);
-    if (ra8_translate_job_init(&arena.job_work, arena.job_work.len, &pol) != t.k_ra8_ok or
-        ra8_translate_job_restore_checkpoint(&arena.job_work, arena.job_work.len, &arena.ckpt_snap, arena.ckpt_snap_len) != t.k_ra8_ok)
+    if (fw_translate_job_init(&arena.job_work, arena.job_work.len, &pol) != t.k_ra8_ok or
+        fw_translate_job_restore_checkpoint(&arena.job_work, arena.job_work.len, &arena.ckpt_snap, arena.ckpt_snap_len) != t.k_ra8_ok)
     {
         return t.k_ra8_err_validation_failed;
     }
@@ -755,8 +755,8 @@ fn coreEmitTpakPage(
     const det_sc = coreReadF32(pe, 56);
     const first_b = coreReadU32(pe, 60);
 
-    var det_b: [t.k_te2e_max_det_comps]t.ra8_translate_det_bubble_t = undefined;
-    var det_sum = t.ra8_translate_det_summary_t{};
+    var det_b: [t.k_te2e_max_det_comps]t.fw_translate_det_bubble_t = undefined;
+    var det_sum = t.fw_translate_det_summary_t{};
     const det_ptr: [*]const i8 = @ptrCast(tpak_buf + det_off);
     var err = coreRunDetI8(det_ptr, mw, mh, pw, ph, det_sc, det_zp, order, work, work_cap, &det_b, &det_sum);
     if (err != t.k_ra8_ok) return err;
@@ -781,7 +781,7 @@ fn coreEmitTpakPage(
         const be = tpak_buf + bubbles_off + ((@as(usize, first_b) + j) * t.k_te2e_tpak_bubble_bytes);
         var ocr_txt: [k_core_max_text_bytes]u8 = undefined;
         var eng_txt: [k_core_max_text_bytes]u8 = undefined;
-        var ctc_res = t.ra8_translate_ctc_result_t{};
+        var ctc_res = t.fw_translate_ctc_result_t{};
         const log_ptr: [*]const i8 = @ptrCast(tpak_buf + coreReadU32(be, 8));
         err = coreRunOcrI8(tpak_buf + coreReadU32(be, 0), coreReadU32(be, 4), log_ptr, coreReadU32(be, 12), coreReadU32(be, 16), coreReadF32(be, 20), @bitCast(be[40]), be[41], &ocr_txt, ocr_txt.len, &ctc_res);
         if (err != t.k_ra8_ok) return err;

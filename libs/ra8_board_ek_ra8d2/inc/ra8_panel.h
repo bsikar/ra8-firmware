@@ -157,7 +157,7 @@ typedef enum : uint16_t {
  * @code
  * RA8_BOARD_PANEL_FRAMEBUFFER(s_framebuffer);
  * // ... later, at init:
- * (void)ra8_gfx_init(s_framebuffer, k_panel_width_px, k_panel_height_px);
+ * (void)fw_gfx_init(s_framebuffer, k_panel_width_px, k_panel_height_px);
  * @endcode
  *
  * @see k_ra8_board_fb_align_bytes  The alignment this applies.

@@ -10,12 +10,12 @@
 //! off the manager's module instance, and serves every request through
 //! `app_api.kernel.dispatch` with this app's backend: a 64x64 ARGB8888
 //! region backed by a shadow buffer, files in a small RAM store where the
-//! card examples use the FAT volume (ra8_fs), the tick clock, the sleep,
+//! card examples use the FAT volume (fw_fs), the tick clock, the sleep,
 //! and an empty touch queue. Every dispatch logs one line, the shell's
 //! evidence.
 
 const std = @import("std");
-/// The resident image's whole ra8_app surface, bound once (the two
+/// The resident image's whole fw_app surface, bound once (the two
 /// internal roots import each other's files).
 const app_api = @import("app_resident").api;
 
@@ -232,7 +232,7 @@ fn backendOpen(ctx: *anyopaque, caller: *const kernel.Caller, path: []const u8, 
         if (file.entry != null) continue;
         const at = entryOf(path) orelse return .no_resource;
         // The kernel checked the flags; write is create-or-truncate
-        // (libs/ra8_fs/inc/ra8_fs_types.h's mode_write), read never
+        // (libs/fw_fs/inc/ra8_fs_types.h's mode_write), read never
         // truncates.
         if (flags & abi.OpenFlag.write != 0) store[at].len = 0;
         file.* = .{ .entry = at, .cursor = 0 };

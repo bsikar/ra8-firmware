@@ -20,9 +20,9 @@ const c_header =
     \\#include <unistd.h>
     \\#include "ra8_attributes.h"
     \\#include "ra8_err.h"
-    \\#include "ra8_fs.h"
-    \\#include "ra8_imgdec.h"
-    \\#include "ra8_imgdec_name.h"
+    \\#include "fw_fs.h"
+    \\#include "fw_imgdec.h"
+    \\#include "fw_imgdec_name.h"
     \\#include "mkbookimg_internal.h"
     \\#include "mkbookimg_names.h"
     \\
@@ -32,10 +32,10 @@ pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{ .default_target = ra8_build.hostDefaultTargetQuery(b) });
     const optimize = b.standardOptimizeOption(.{ .preferred_optimize_mode = .ReleaseFast });
 
-    const core_lib = b.dependency("ra8_core", .{ .target = target, .optimize = optimize }).artifact("ra8_core");
-    const imgdec_lib = b.dependency("ra8_imgdec", .{ .target = target, .optimize = optimize }).artifact("ra8_imgdec");
-    const mem_lib = b.dependency("ra8_mem", .{ .target = target, .optimize = optimize }).artifact("ra8_mem");
-    const fs_lib = b.dependency("ra8_fs", .{ .target = target, .optimize = optimize }).artifact("ra8_fs");
+    const core_lib = b.dependency("fw_core", .{ .target = target, .optimize = optimize }).artifact("fw_core");
+    const imgdec_lib = b.dependency("fw_imgdec", .{ .target = target, .optimize = optimize }).artifact("fw_imgdec");
+    const mem_lib = b.dependency("fw_mem", .{ .target = target, .optimize = optimize }).artifact("fw_mem");
+    const fs_lib = b.dependency("fw_fs", .{ .target = target, .optimize = optimize }).artifact("fw_fs");
 
     const hdr = b.addWriteFiles().add("mkbookimg_c.h", c_header);
     const t: Translator = .init(b.dependency("translate_c", .{}), .{

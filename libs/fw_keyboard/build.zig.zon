@@ -1,0 +1,18 @@
+.{
+    .name = .fw_keyboard,
+    .version = "0.1.0",
+    .fingerprint = 0x8ccea22dd20e81e6,
+    .minimum_zig_version = "0.17.0",
+    .dependencies = .{
+        .ra8_zig_build = .{ .path = "../../tools/zig_build" },
+        .fw_core = .{ .path = "../fw_core" },
+        .fw_ui = .{ .path = "../fw_ui" },
+    },
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "inc",
+        "src",
+        "tests",
+    },
+}

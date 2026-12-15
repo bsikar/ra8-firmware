@@ -18,7 +18,7 @@ pub const on_target: bool =
 
 /// True when loads and stores reach real addresses. That is silicon, and also
 /// the host archive the C suites link: there `tests/mocks/src/ra8_fake_mmap.c`
-/// backs these same addresses, as it does for ra8_core's SysTick window, so
+/// backs these same addresses, as it does for fw_core's SysTick window, so
 /// the suites can stage and inspect them. The Zig unit tests have no such map,
 /// so their build records into `boot.host` instead (`-Dhost-capture`).
 pub const live_registers: bool = on_target or !build_options.host_capture;

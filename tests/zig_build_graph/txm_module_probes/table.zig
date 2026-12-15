@@ -5,8 +5,8 @@
 //! app_request calls (`RA8FW-534`, `RA8FW-539`, `RA8FW-1621`).
 
 const std = @import("std");
-const rtos = @import("ra8_zig_rtos");
-const rpc_tx = @import("ra8_rpc_tx");
+const rtos = @import("fw_rtos");
+const rpc_tx = @import("fw_rpc_tx");
 const module = rpc_tx.module;
 const ModuleQueue = rpc_tx.TxQueue(module.api);
 

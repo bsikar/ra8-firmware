@@ -45,7 +45,7 @@ const GfxSurface = extern struct {
     fmt: u8 = 0,
 };
 
-extern fn ra8_gfx_init_surface(s: *const GfxSurface) callconv(.c) u16;
+extern fn fw_gfx_init_surface(s: *const GfxSurface) callconv(.c) u16;
 
 fn display_bind_gfx(fb: *const DisplayFb) u16 {
     if (fb.pixels == null) return 1284;
@@ -62,9 +62,9 @@ fn display_bind_gfx(fb: *const DisplayFb) u16 {
         .stride_bytes = fb.stride_bytes,
         .fmt = gfx_fmt,
     };
-    return ra8_gfx_init_surface(&surface);
+    return fw_gfx_init_surface(&surface);
 }
-extern fn ra8_gfx_clear(color: u32) callconv(.c) u16;
+extern fn fw_gfx_clear(color: u32) callconv(.c) u16;
 extern fn reflow_init(viewport_w: u16, viewport_h: u16, font_data: [*]const u8, font_len: usize, font_px: u16, body_color: u32, link_color: u32, out_engine: *abi.Reflow) callconv(.c) u16;
 extern fn reflow_set_image_loader(engine: *abi.Reflow, loader: ImageLoaderFn, ctx: ?*anyopaque, arena: *ImgArena) callconv(.c) u16;
 extern fn reflow_layout_chapter(engine: *abi.Reflow, xhtml_buf: [*]const u8, xhtml_len: usize, out_total_pages: *u32) callconv(.c) u16;
@@ -141,7 +141,7 @@ fn bringupDisplay() void {
     _ = display_init(&display_cfg, &s_display);
     _ = display_get_framebuffer(s_display, &s_fb);
     _ = display_bind_gfx(&s_fb);
-    _ = ra8_gfx_clear(k_webp_paper_argb);
+    _ = fw_gfx_clear(k_webp_paper_argb);
 }
 
 fn renderDemo() void {

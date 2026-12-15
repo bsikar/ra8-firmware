@@ -542,7 +542,7 @@ def render_ja_vert_ccw90_rgb(
     *,
     stretch: bool = False,
 ) -> object:
-    """Render vertical column rotated 90 deg CCW matching `ra8_translate_ocr_rot_ccw_90`."""
+    """Render vertical column rotated 90 deg CCW matching `fw_translate_ocr_rot_ccw_90`."""
     fsize, width = geom
     bg, fg = colors
     np, _onx, (pil_image, pil_draw, _pf), _torch, _nn, _f = _adapt_deps()

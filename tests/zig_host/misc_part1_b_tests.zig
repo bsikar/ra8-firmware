@@ -56,15 +56,15 @@ const specs_b = [_]part1a.MiscSpec{
         \\#include <stdint.h>
         \\#include <string.h>
         \\#include "ra8_attributes.h"
-        \\#include "ra8_camera.h"
-        \\#include "ra8_camera_codec_jpeg_sw.h"
-        \\#include "ra8_camera_codec_passthrough.h"
+        \\#include "fw_camera.h"
+        \\#include "fw_camera_codec_jpeg_sw.h"
+        \\#include "fw_camera_codec_passthrough.h"
         \\#include "ra8_ceu.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "ra8_io_stream.h"
         \\#include "ra8_io_stream_ram.h"
-        \\#include "ra8_jpeg_sw.h"
+        \\#include "fw_jpeg_sw.h"
         \\
         ,
     },
@@ -74,7 +74,7 @@ const specs_b = [_]part1a.MiscSpec{
         .headers =
         \\#include <stdint.h>
         \\#include "ra8_attributes.h"
-        \\#include "ra8_camera.h"
+        \\#include "fw_camera.h"
         \\#include "ra8_ceu.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
@@ -122,7 +122,7 @@ const specs_b = [_]part1a.MiscSpec{
         .headers =
         \\#include <stdint.h>
         \\#include "ra8_attributes.h"
-        \\#include "ra8_camera.h"
+        \\#include "fw_camera.h"
         \\#include "ra8_ceu.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"

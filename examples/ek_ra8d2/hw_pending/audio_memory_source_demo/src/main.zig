@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! ra8_audio demo: in-memory PCM source facade self-check.
+//! fw_audio demo: in-memory PCM source facade self-check.
 
 const std = @import("std");
 
@@ -88,25 +88,25 @@ extern fn ra8_board_console_stream(out: *IoStream) u32;
 extern fn ra8_io_log_attach(s: *IoStream) u16;
 extern fn ra8_io_stream_puts(s: *IoStream, str: [*:0]const u8) u16;
 extern fn ra8_sci_flush(channel: u8) u16;
-extern fn ra8_audio_frame_validate(frame: ?*const AudioFrame) u16;
-extern fn ra8_audio_source_memory_init(
+extern fn fw_audio_frame_validate(frame: ?*const AudioFrame) u16;
+extern fn fw_audio_source_memory_init(
     source: *AudioSource,
     state: *AudioSourceMemoryState,
     frame: *const AudioFrame,
 ) u16;
-extern fn ra8_audio_source_get_info(source: *AudioSource, out_info: *AudioSourceInfo) u16;
-extern fn ra8_audio_source_capture(
+extern fn fw_audio_source_get_info(source: *AudioSource, out_info: *AudioSourceInfo) u16;
+extern fn fw_audio_source_capture(
     source: *AudioSource,
     buffer: *const AudioBuffer,
     out_frame: *AudioFrame,
 ) u16;
-extern fn ra8_audio_source_stream_start(
+extern fn fw_audio_source_stream_start(
     source: *AudioSource,
     buffer: *const AudioBuffer,
     callback: FrameCb,
     ctx: ?*anyopaque,
 ) u16;
-extern fn ra8_audio_source_stop(source: *AudioSource) u16;
+extern fn fw_audio_source_stop(source: *AudioSource) u16;
 
 var s_source_pcm: [k_pcm_words]i16 = @splat(0);
 var s_capture: [k_frame_bytes]u8 = @splat(0);
@@ -150,15 +150,15 @@ fn streamCb(ctx: ?*anyopaque, frame: *const AudioFrame) callconv(.c) void {
 }
 
 fn legValidate(frame: *const AudioFrame) u16 {
-    if (ra8_audio_frame_validate(frame) != k_ra8_ok) return k_ra8_err_invalid_state;
+    if (fw_audio_frame_validate(frame) != k_ra8_ok) return k_ra8_err_invalid_state;
 
     var short_bytes = frame.*;
     short_bytes.bytes -= k_short_by;
-    if (ra8_audio_frame_validate(&short_bytes) != k_ra8_err_invalid_size) return k_ra8_err_invalid_state;
+    if (fw_audio_frame_validate(&short_bytes) != k_ra8_err_invalid_size) return k_ra8_err_invalid_state;
 
     var wide_bits = frame.*;
     wide_bits.valid_bits = k_bad_bits;
-    if (ra8_audio_frame_validate(&wide_bits) != k_ra8_err_invalid_arg) return k_ra8_err_invalid_state;
+    if (fw_audio_frame_validate(&wide_bits) != k_ra8_err_invalid_arg) return k_ra8_err_invalid_state;
     return k_ra8_ok;
 }
 
@@ -168,11 +168,11 @@ fn legBind(
     frame: *const AudioFrame,
     out_info: *AudioSourceInfo,
 ) u16 {
-    const init_err = ra8_audio_source_memory_init(source, state, frame);
+    const init_err = fw_audio_source_memory_init(source, state, frame);
     if (init_err != k_ra8_ok) return init_err;
     if (source.ctx != @as(?*anyopaque, state)) return k_ra8_err_invalid_state;
 
-    const info_err = ra8_audio_source_get_info(source, out_info);
+    const info_err = fw_audio_source_get_info(source, out_info);
     if (info_err != k_ra8_ok) return info_err;
     if (out_info.frame_bytes != frame.bytes or
         out_info.samples_per_frame != frame.sample_count or
@@ -193,7 +193,7 @@ fn captureMatchesSource() bool {
 
 fn legCapture(source: *AudioSource, buffer: *const AudioBuffer, frame: *const AudioFrame) u16 {
     var got = std.mem.zeroes(AudioFrame);
-    var err = ra8_audio_source_capture(source, buffer, &got);
+    var err = fw_audio_source_capture(source, buffer, &got);
     if (err != k_ra8_ok) return err;
     if (got.data != @as(?*const anyopaque, buffer.data)) return k_ra8_err_invalid_state;
     if (got.bytes != frame.bytes or
@@ -209,7 +209,7 @@ fn legCapture(source: *AudioSource, buffer: *const AudioBuffer, frame: *const Au
 
     @memset(&s_capture, k_wipe_byte);
     var again = std.mem.zeroes(AudioFrame);
-    err = ra8_audio_source_capture(source, buffer, &again);
+    err = fw_audio_source_capture(source, buffer, &again);
     if (err != k_ra8_ok) return err;
     if (!captureMatchesSource()) return k_ra8_err_invalid_state;
     return k_ra8_ok;
@@ -222,7 +222,7 @@ fn legShortBuffer(source: *AudioSource) u16 {
         .capacity = k_frame_bytes - k_short_by,
     };
     var got = std.mem.zeroes(AudioFrame);
-    if (ra8_audio_source_capture(source, &small, &got) != k_ra8_err_invalid_size) {
+    if (fw_audio_source_capture(source, &small, &got) != k_ra8_err_invalid_size) {
         return k_ra8_err_invalid_state;
     }
     for (s_capture) |b| {
@@ -232,17 +232,17 @@ fn legShortBuffer(source: *AudioSource) u16 {
 }
 
 fn legNoStream(source: *AudioSource, buffer: *const AudioBuffer) u16 {
-    const err = ra8_audio_source_stream_start(source, buffer, streamCb, null);
+    const err = fw_audio_source_stream_start(source, buffer, streamCb, null);
     if (err != k_ra8_err_not_supported) return k_ra8_err_invalid_state;
     return if (s_callback_fired) k_ra8_err_invalid_state else k_ra8_ok;
 }
 
 fn legStop(source: *AudioSource) u16 {
-    const err = ra8_audio_source_stop(source);
+    const err = fw_audio_source_stop(source);
     if (err != k_ra8_ok) return err;
     if (source.ctx != null or source.iface != null) return k_ra8_err_invalid_state;
     var info = AudioSourceInfo{};
-    if (ra8_audio_source_get_info(source, &info) != k_ra8_err_not_initialized) {
+    if (fw_audio_source_get_info(source, &info) != k_ra8_err_not_initialized) {
         return k_ra8_err_invalid_state;
     }
     return k_ra8_ok;

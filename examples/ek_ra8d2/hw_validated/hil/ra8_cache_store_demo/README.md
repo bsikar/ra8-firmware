@@ -1,6 +1,6 @@
 # ra8_cache_store_demo
 
-Runs the whole `ra8_cache_store` lifecycle end to end on the target -- the
+Runs the whole `fw_cache_store` lifecycle end to end on the target -- the
 persistent key-to-blob cache that backs compiled `.rabook` containers,
 which had no direct example before this one.
 
@@ -17,7 +17,7 @@ survived the checkpoint.
 ## Why a RAM-backed NOR driver
 
 The store's physical-flash bind is an injected callback
-(`ra8_cache_store_nor_init_fn`). Production binds the Octo-SPI driver; this demo
+(`fw_cache_store_nor_init_fn`). Production binds the Octo-SPI driver; this demo
 binds a RAM driver, so the entire persistent-cache path runs in SRAM with no
 MMIO. That buys two things: it needs no external hardware, and because the path
 touches no peripheral register there is nothing for an emulator to model

@@ -1,4 +1,4 @@
-> **Status: RETIRED (RA8FW-1639)** -- Upstream SOUP removed from `build.zig.zon` / `apps/shared_libs/third_party/` and replaced by first-party `libs/ra8_zig_ble`.
+> **Status: RETIRED (RA8FW-1639)** -- Upstream SOUP removed from `build.zig.zon` / `apps/shared_libs/third_party/` and replaced by first-party `libs/ra8_ble_host`.
 
 # SOUP Justification: Apache NimBLE
 
@@ -69,7 +69,7 @@ firmware as Software Of Unknown Provenance (SOUP).
 into NimBLE firmware targets.**
 
 - **Intended & actual role**: Bluetooth 5.4 host stack. The ESP32-C6 companion
-  runs the BLE controller over `ra8_c6link` (`ESP_HCI_IF`); NimBLE runs the host
+  runs the BLE controller over `fw_c6link` (`ESP_HCI_IF`); NimBLE runs the host
   and GATT services on the RA8D2 MCU, reached over `ra8_ble` through
   `port/nimble/`.
 - **Actually compiled**: `tests/zig_build_graph/middleware_soup.zig` compiles upstream
@@ -90,7 +90,7 @@ into NimBLE firmware targets.**
 - **Firmware & host test coverage**:
   - `examples/ek_ra8d2/hw_validated/c6/c6_ble_nimble` builds a connectable
     peripheral (GAP, GATT, BAS `0x180F` / `0x2A19`) over `ble_hci_c6link` and
-    `ra8_c6link`.
+    `fw_c6link`.
   - `tests/wireless/src/test_app_c6_ble_nimble.c` exercises real `nimble/host`
     GAP advertising, synthetic LE Connection Complete, ATT MTU exchange, and
     disconnect re-advertising over `ra8_c6_model`.

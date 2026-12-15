@@ -325,7 +325,7 @@ extern const uint32_t g_ra8_board_glcdc_rgb565_pin_count;
 /** @brief Board-style aliases for the J1 LCD GPIO control pins.
  *
  *  The underlying ``ra8_port_pin_t`` enum members live in
- *  ``libs/ra8_core/inc/ra8_port_constants.h`` (the same place LED1/2/3
+ *  ``libs/fw_core/inc/ra8_port_constants.h`` (the same place LED1/2/3
  *  are declared) so casting them to ``ra8_port_pin_t`` is type-safe
  *  for the analyzer.  Source: EK-RA8D2 v1 UM Table 33 p 42.
  */

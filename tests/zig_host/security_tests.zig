@@ -117,7 +117,7 @@ const standard_specs = [_]SecurityTestSpec{
         \\#include <stdbool.h>
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_keycache.h"
+        \\#include "fw_keycache.h"
         \\#include "ra8_log.h"
         \\
         ,
@@ -198,7 +198,7 @@ const standard_specs = [_]SecurityTestSpec{
         \\#include <stdint.h>
         \\#include <stdbool.h>
         \\#include "ra8_attributes.h"
-        \\#include "ra8_keyboard.h"
+        \\#include "fw_keyboard.h"
         \\
         ,
     },
@@ -210,7 +210,7 @@ const standard_specs = [_]SecurityTestSpec{
         \\#include <stddef.h>
         \\#include <stdint.h>
         \\#include <stdbool.h>
-        \\#include "ra8_psa_crypto.h"
+        \\#include "fw_psa_crypto.h"
         \\
         ,
     },
@@ -223,7 +223,7 @@ const standard_specs = [_]SecurityTestSpec{
         \\#include <stdint.h>
         \\#include <stdbool.h>
         \\#include "ra8_err.h"
-        \\#include "ra8_psa_crypto.h"
+        \\#include "fw_psa_crypto.h"
         \\
         ,
     },
@@ -236,7 +236,7 @@ const standard_specs = [_]SecurityTestSpec{
         \\#include <stdint.h>
         \\#include <stdbool.h>
         \\#include "ra8_err.h"
-        \\#include "ra8_psa_crypto.h"
+        \\#include "fw_psa_crypto.h"
         \\
         ,
     },
@@ -249,7 +249,7 @@ const standard_specs = [_]SecurityTestSpec{
         \\#include <stdint.h>
         \\#include <stdbool.h>
         \\#include "ra8_err.h"
-        \\#include "ra8_psa_crypto.h"
+        \\#include "fw_psa_crypto.h"
         \\
         ,
     },
@@ -262,7 +262,7 @@ const standard_specs = [_]SecurityTestSpec{
         \\#include <stdint.h>
         \\#include <stdbool.h>
         \\#include "ra8_err.h"
-        \\#include "ra8_psa_crypto.h"
+        \\#include "fw_psa_crypto.h"
         \\#include "ra8_rot.h"
         \\
         ,
@@ -291,7 +291,7 @@ const standard_specs = [_]SecurityTestSpec{
         \\#include "ra8_dfu_decrypt.h"
         \\#include "ra8_dfu_enc_key.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_psa_crypto.h"
+        \\#include "fw_psa_crypto.h"
         \\#include "ra8_rot.h"
         \\
         ,

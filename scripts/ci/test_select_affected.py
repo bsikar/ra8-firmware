@@ -258,7 +258,7 @@ class RealRepoGraphTests(unittest.TestCase):
         plan = select_affected.plan_affected(
             self.graph,
             [
-                "libs/ra8_widget/src/widget.zig",
+                "libs/fw_widget/src/widget.zig",
                 "config/first_party_language_allowlist.txt",
             ],
         )
@@ -273,27 +273,27 @@ class RealRepoGraphTests(unittest.TestCase):
         _expect(not plan["run_host_tests"], "docs-only must skip host tests")
 
     def test_real_ra8_widget(self) -> None:
-        """Editing libs/ra8_widget scopes host tests and ek-ra8d2 EIL apps."""
-        plan = select_affected.plan_affected(self.graph, ["libs/ra8_widget/src/widget.zig"])
+        """Editing libs/fw_widget scopes host tests and ek-ra8d2 EIL apps."""
+        plan = select_affected.plan_affected(self.graph, ["libs/fw_widget/src/widget.zig"])
         _expect_eq(plan["mode"], "scoped")
-        _expect(bool(plan["run_host_tests"]), "ra8_widget must run host tests")
+        _expect(bool(plan["run_host_tests"]), "fw_widget must run host tests")
         raw_targets = plan["host_targets"]
         _expect(isinstance(raw_targets, list), "host_targets must be a list")
         if not isinstance(raw_targets, list):
             return
         targets = set(raw_targets)
         for expected in (
-            "ra8_widget_zig_library",
-            "ra8_app_zig_library",
-            "ra8_translate_zig_library",
+            "fw_widget_zig_library",
+            "fw_app_zig_library",
+            "fw_translate_zig_library",
         ):
             _expect(expected in targets, f"missing expected target {expected}")
         regex = str(plan["ctest_regex"])
         re.compile(regex)
         for test_name in (
-            "ra8_widget_zig_tests",
-            "ra8_app_zig_tests",
-            "ra8_translate_zig_tests",
+            "fw_widget_zig_tests",
+            "fw_app_zig_tests",
+            "fw_translate_zig_tests",
         ):
             _expect(re.search(regex, test_name) is not None, f"missing {test_name}")
         _expect_eq(

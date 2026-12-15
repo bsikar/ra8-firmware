@@ -4,7 +4,7 @@
     .description = "ra8_io capstone: RAM + xSPI block devs swapped behind one vtable",
     .libs = .{
         "ra8_io",
-        "ra8_fs",
+        "fw_fs",
         "ra8_sdmmc_spi",
         "ra8_usb_pal",
     },

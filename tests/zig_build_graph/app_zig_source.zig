@@ -35,7 +35,7 @@ fn headersFor(path: []const u8) []const []const u8 {
             "nx_ip.h",
             "nx_rarp.h",
             "ra8_attributes.h",
-            "ra8_c6link.h",
+            "fw_c6link.h",
             "ra8_esp_hosted_port.h",
             "tx_api.h",
         };
@@ -120,7 +120,7 @@ pub fn build(
                     translator.defineCMacro("alignas", "_Alignas");
                     translator.defineCMacro("alignof", "_Alignof");
                     translator.defineCMacro("nullptr", "((void*)0)");
-                    if (std.mem.startsWith(u8, source, "libs/ra8_zig_usb/")) {
+                    if (std.mem.startsWith(u8, source, "libs/ra8_usb_core/")) {
                         translator.defineCMacro("UX_SOURCE_CODE", "1");
                         translator.defineCMacro("UX_DEVICE_SIDE_ONLY", "1");
                     }

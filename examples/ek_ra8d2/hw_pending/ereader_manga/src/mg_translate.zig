@@ -195,20 +195,20 @@ pub const MgTranslateCtx = extern struct {
     last_damage_count: usize = 0,
 };
 
-extern const ra8_gfx_font_8x16: u8;
+extern const fw_gfx_font_8x16: u8;
 
-extern fn ra8_gfx_rect(x: i32, y: i32, w: i32, h: i32, color: u32, filled: bool) c_int;
-extern fn ra8_gfx_text_out(x: i32, y: i32, str: [*:0]const u8, font: *const anyopaque, fg: u32, bg: u32) c_int;
-extern fn ra8_gfx_text_size(str: [*:0]const u8, font: *const anyopaque, out_w: *u32, out_h: *u32) c_int;
-extern fn ra8_gfx_set_clip(x: i32, y: i32, w: i32, h: i32) c_int;
-extern fn ra8_gfx_reset_clip() c_int;
+extern fn fw_gfx_rect(x: i32, y: i32, w: i32, h: i32, color: u32, filled: bool) c_int;
+extern fn fw_gfx_text_out(x: i32, y: i32, str: [*:0]const u8, font: *const anyopaque, fg: u32, bg: u32) c_int;
+extern fn fw_gfx_text_size(str: [*:0]const u8, font: *const anyopaque, out_w: *u32, out_h: *u32) c_int;
+extern fn fw_gfx_set_clip(x: i32, y: i32, w: i32, h: i32) c_int;
+extern fn fw_gfx_reset_clip() c_int;
 
-extern fn ra8_translate_sidecar_open(bytes: [*]const u8, len: usize, out_header: *Ra8TranslateSidecarHeader) c_int;
-extern fn ra8_translate_sidecar_key_matches(header: *const Ra8TranslateSidecarHeader, expected: *const Ra8TranslateSidecarKey, out_matches: *bool) c_int;
-extern fn ra8_translate_sidecar_page_at(bytes: [*]const u8, len: usize, page_index: u16, out_page: *Ra8TranslateSidecarPage) c_int;
-extern fn ra8_translate_sidecar_bubble_at(bytes: [*]const u8, len: usize, bubble_index: u32, out_bubble: *Ra8TranslateSidecarBubble) c_int;
-extern fn ra8_translate_sidecar_source_text(bytes: [*]const u8, len: usize, bubble_index: u32, out_ptr: *?[*]const u8, out_len: *u32) c_int;
-extern fn ra8_translate_overlay_render_page(
+extern fn fw_translate_sidecar_open(bytes: [*]const u8, len: usize, out_header: *Ra8TranslateSidecarHeader) c_int;
+extern fn fw_translate_sidecar_key_matches(header: *const Ra8TranslateSidecarHeader, expected: *const Ra8TranslateSidecarKey, out_matches: *bool) c_int;
+extern fn fw_translate_sidecar_page_at(bytes: [*]const u8, len: usize, page_index: u16, out_page: *Ra8TranslateSidecarPage) c_int;
+extern fn fw_translate_sidecar_bubble_at(bytes: [*]const u8, len: usize, bubble_index: u32, out_bubble: *Ra8TranslateSidecarBubble) c_int;
+extern fn fw_translate_sidecar_source_text(bytes: [*]const u8, len: usize, bubble_index: u32, out_ptr: *?[*]const u8, out_len: *u32) c_int;
+extern fn fw_translate_overlay_render_page(
     paint: *const Ra8WidgetPaint,
     trn1_buf: ?[*]const u8,
     trn1_len: usize,
@@ -218,7 +218,7 @@ extern fn ra8_translate_overlay_render_page(
     damage_cap: usize,
     out_damage_count: *usize,
 ) c_int;
-extern fn ra8_translate_job_query_chapter(
+extern fn fw_translate_job_query_chapter(
     work_buf: [*]const u8,
     work_cap: usize,
     title_id: u32,
@@ -308,9 +308,9 @@ fn mgTrnEvalChapter(ch: *const MgTrnChapter) u8 {
     const buf = ch.sidecar_buf orelse return k_mg_trn_sidecar_none;
     if (ch.sidecar_len == 0) return k_mg_trn_sidecar_none;
     var hdr = Ra8TranslateSidecarHeader{};
-    if (ra8_translate_sidecar_open(buf, ch.sidecar_len, &hdr) != k_ra8_ok) return k_mg_trn_sidecar_corrupt;
+    if (fw_translate_sidecar_open(buf, ch.sidecar_len, &hdr) != k_ra8_ok) return k_mg_trn_sidecar_corrupt;
     var matches = false;
-    if (ra8_translate_sidecar_key_matches(&hdr, &ch.expected_key, &matches) != k_ra8_ok or !matches) {
+    if (fw_translate_sidecar_key_matches(&hdr, &ch.expected_key, &matches) != k_ra8_ok or !matches) {
         return k_mg_trn_sidecar_stale;
     }
     if (ch.page_index >= hdr.page_count) return k_mg_trn_sidecar_stale;
@@ -430,7 +430,7 @@ pub export fn mg_translate_query_chapter_marker(ctx_opt: ?*const MgTranslateCtx,
     if (ctx.job_work) |jw| {
         if (ctx.job_work_bytes > 0) {
             var st: u8 = k_mg_trn_job_none;
-            if (ra8_translate_job_query_chapter(jw, ctx.job_work_bytes, ctx.title_id, ch.chapter_order, &st) == k_ra8_ok) {
+            if (fw_translate_job_query_chapter(jw, ctx.job_work_bytes, ctx.title_id, ch.chapter_order, &st) == k_ra8_ok) {
                 return st;
             }
         }
@@ -555,7 +555,7 @@ fn mgTrnStorePopup(ctx: *MgTranslateCtx, bubble_idx: u32, b: *const Ra8Translate
     const buf = ch.sidecar_buf orelse return;
     var ptr: ?[*]const u8 = null;
     var len: u32 = 0;
-    _ = ra8_translate_sidecar_source_text(buf, ch.sidecar_len, bubble_idx, &ptr, &len);
+    _ = fw_translate_sidecar_source_text(buf, ch.sidecar_len, bubble_idx, &ptr, &len);
     const copy_len = @min(@as(usize, len), k_mg_trn_src_cap - 1);
     ctx.popup = .{
         .open = true,
@@ -573,13 +573,13 @@ fn mgTrnStorePopup(ctx: *MgTranslateCtx, bubble_idx: u32, b: *const Ra8Translate
 fn mgTrnFindBubbleAt(ch: *const MgTrnChapter, px: i32, py: i32, out_idx: *u32, out_b: *Ra8TranslateSidecarBubble) bool {
     const buf = ch.sidecar_buf orelse return false;
     var page = Ra8TranslateSidecarPage{};
-    if (ra8_translate_sidecar_page_at(buf, ch.sidecar_len, ch.page_index, &page) != k_ra8_ok) return false;
+    if (fw_translate_sidecar_page_at(buf, ch.sidecar_len, ch.page_index, &page) != k_ra8_ok) return false;
     var found = false;
     var best_ord: u32 = 0;
     for (0..page.bubble_count) |i| {
         const gidx = page.first_bubble + @as(u32, @intCast(i));
         var b = Ra8TranslateSidecarBubble{};
-        if (ra8_translate_sidecar_bubble_at(buf, ch.sidecar_len, gidx, &b) != k_ra8_ok) continue;
+        if (fw_translate_sidecar_bubble_at(buf, ch.sidecar_len, gidx, &b) != k_ra8_ok) continue;
         const hx = px >= b.x and px < @as(i32, b.x) + @as(i32, b.w);
         const hy = py >= b.y and py < @as(i32, b.y) + @as(i32, b.h);
         if (hx and hy and (!found or b.reading_order >= best_ord)) {
@@ -640,7 +640,7 @@ fn mgTrnPaintFillRect(user: ?*anyopaque, x: i32, y: i32, w: i32, h: i32, color: 
     }
     if (rx + rw > v.fb_w) rw = v.fb_w - rx;
     if (ry + rh > v.fb_h) rh = v.fb_h - ry;
-    if (rw > 0 and rh > 0) _ = ra8_gfx_rect(rx, ry, rw, rh, color, true);
+    if (rw > 0 and rh > 0) _ = fw_gfx_rect(rx, ry, rw, rh, color, true);
 }
 
 fn mgTrnPaintDrawText(user: ?*anyopaque, x: i32, y: i32, str: [*:0]const u8, fg: u32, bg: u32) callconv(.c) void {
@@ -649,14 +649,14 @@ fn mgTrnPaintDrawText(user: ?*anyopaque, x: i32, y: i32, str: [*:0]const u8, fg:
     const dx = v.ox + mgTrnFloorDiv(x - v.view_x, s);
     const dy = v.content_y0 + v.oy + mgTrnFloorDiv(y - v.view_y, s);
     if (dx >= v.fb_w or dy >= v.fb_h or dy + 16 <= v.content_y0) return;
-    _ = ra8_gfx_text_out(dx, dy, str, &ra8_gfx_font_8x16, fg, bg);
+    _ = fw_gfx_text_out(dx, dy, str, &fw_gfx_font_8x16, fg, bg);
 }
 
 fn mgTrnPaintTextSize(user: ?*anyopaque, str: [*:0]const u8, out_w: *i32, out_h: *i32) callconv(.c) void {
     _ = user;
     var w: u32 = 0;
     var h: u32 = 0;
-    if (ra8_gfx_text_size(str, &ra8_gfx_font_8x16, &w, &h) == k_ra8_ok) {
+    if (fw_gfx_text_size(str, &fw_gfx_font_8x16, &w, &h) == k_ra8_ok) {
         out_w.* = if (w > std.math.maxInt(i32)) std.math.maxInt(i32) else @intCast(w);
         out_h.* = if (h > std.math.maxInt(i32)) std.math.maxInt(i32) else @intCast(h);
     } else {
@@ -677,23 +677,23 @@ pub export fn mg_translate_render_overlays(ctx_opt: ?*MgTranslateCtx, view_opt: 
         .draw_text = mgTrnPaintDrawText,
         .text_size = mgTrnPaintTextSize,
     };
-    _ = ra8_gfx_set_clip(0, view.content_y0, view.fb_w, view.fb_h - view.content_y0);
-    const rc = ra8_translate_overlay_render_page(&paint, ch.sidecar_buf, ch.sidecar_len, ch.page_index, &ctx.overlay_style, &ctx.last_damage, k_mg_trn_damage_cap, &ctx.last_damage_count);
-    _ = ra8_gfx_reset_clip();
+    _ = fw_gfx_set_clip(0, view.content_y0, view.fb_w, view.fb_h - view.content_y0);
+    const rc = fw_translate_overlay_render_page(&paint, ch.sidecar_buf, ch.sidecar_len, ch.page_index, &ctx.overlay_style, &ctx.last_damage, k_mg_trn_damage_cap, &ctx.last_damage_count);
+    _ = fw_gfx_reset_clip();
     return rc;
 }
 
 fn mgTrnDrawPill(x: i32, y: i32, w: i32, h: i32, text: [*:0]const u8, fg: u32, bg: u32) c_int {
-    _ = ra8_gfx_rect(x, y, w, h, bg, true);
-    _ = ra8_gfx_rect(x, y, w, h, k_mg_trn_col_border, false);
+    _ = fw_gfx_rect(x, y, w, h, bg, true);
+    _ = fw_gfx_rect(x, y, w, h, k_mg_trn_col_border, false);
     var tw: u32 = 0;
     var th: u32 = 0;
-    _ = ra8_gfx_text_size(text, &ra8_gfx_font_8x16, &tw, &th);
+    _ = fw_gfx_text_size(text, &fw_gfx_font_8x16, &tw, &th);
     const tx = x + @divTrunc(w - @as(i32, @intCast(tw)), 2);
     const ty = y + @divTrunc(h - @as(i32, @intCast(th)), 2);
-    _ = ra8_gfx_set_clip(x + 2, y + 2, w - 4, h - 4);
-    const rc = ra8_gfx_text_out(tx, ty, text, &ra8_gfx_font_8x16, fg, bg);
-    _ = ra8_gfx_reset_clip();
+    _ = fw_gfx_set_clip(x + 2, y + 2, w - 4, h - 4);
+    const rc = fw_gfx_text_out(tx, ty, text, &fw_gfx_font_8x16, fg, bg);
+    _ = fw_gfx_reset_clip();
     return rc;
 }
 
@@ -704,16 +704,16 @@ fn mgTrnRenderPopup(ctx: *const MgTranslateCtx, fb_w: i32, fb_h: i32) c_int {
     const ph = k_mg_trn_popup_h;
     const py = fb_h - ph - k_mg_trn_popup_bottom;
     if (pw <= k_mg_trn_popup_pad * 2 or py <= 0) return k_ra8_ok;
-    _ = ra8_gfx_rect(px, py, pw, ph, k_mg_trn_col_popup_bg, true);
-    _ = ra8_gfx_rect(px, py, pw, ph, k_mg_trn_col_border, false);
+    _ = fw_gfx_rect(px, py, pw, ph, k_mg_trn_col_popup_bg, true);
+    _ = fw_gfx_rect(px, py, pw, ph, k_mg_trn_col_border, false);
     var hdr: [k_mg_trn_label_cap]u8 = @splat(0);
     var body: [k_mg_trn_preview_cap]u8 = @splat(0);
     _ = mg_translate_format_popup_header(&ctx.popup, &hdr, hdr.len);
     _ = mg_translate_format_popup_body(&ctx.popup, &body, body.len);
-    _ = ra8_gfx_set_clip(px + k_mg_trn_popup_pad, py + 2, pw - k_mg_trn_popup_pad * 2, ph - 4);
-    _ = ra8_gfx_text_out(px + k_mg_trn_popup_pad, py + k_mg_trn_popup_pad, @ptrCast(&hdr), &ra8_gfx_font_8x16, k_mg_trn_col_popup_fg, k_mg_trn_col_popup_bg);
-    _ = ra8_gfx_text_out(px + k_mg_trn_popup_pad, py + k_mg_trn_popup_pad + k_mg_trn_popup_line_gap, @ptrCast(&body), &ra8_gfx_font_8x16, k_mg_trn_col_popup_sub, k_mg_trn_col_popup_bg);
-    _ = ra8_gfx_reset_clip();
+    _ = fw_gfx_set_clip(px + k_mg_trn_popup_pad, py + 2, pw - k_mg_trn_popup_pad * 2, ph - 4);
+    _ = fw_gfx_text_out(px + k_mg_trn_popup_pad, py + k_mg_trn_popup_pad, @ptrCast(&hdr), &fw_gfx_font_8x16, k_mg_trn_col_popup_fg, k_mg_trn_col_popup_bg);
+    _ = fw_gfx_text_out(px + k_mg_trn_popup_pad, py + k_mg_trn_popup_pad + k_mg_trn_popup_line_gap, @ptrCast(&body), &fw_gfx_font_8x16, k_mg_trn_col_popup_sub, k_mg_trn_col_popup_bg);
+    _ = fw_gfx_reset_clip();
     return k_ra8_ok;
 }
 

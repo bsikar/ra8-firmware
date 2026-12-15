@@ -1,4 +1,4 @@
-//! ThreadX + ra8_fs-on-LevelX-on-OSPI wear-levelled FAT demo for EK-RA8D2.
+//! ThreadX + fw_fs-on-LevelX-on-OSPI wear-levelled FAT demo for EK-RA8D2.
 
 const k_ra8_ok: u16 = 0;
 const k_ra8_fs_mode_read: u8 = 0;
@@ -71,7 +71,7 @@ var s_demo_thread: TxThread = .{};
 var s_demo_stack: [k_demo_thread_stack]u8 align(8) = undefined;
 var s_lx_flash_name = "ra8_xspi_nor".*;
 var s_thread_name = "fslx_demo".*;
-var s_mutex_name = "ra8_fs".*;
+var s_mutex_name = "fw_fs".*;
 
 fn panicHalt() noreturn {
     _ = ra8_board_uart_console_flush();
@@ -175,7 +175,7 @@ export fn main() callconv(.c) void {
     var out = BringupOut{};
     if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) panicHalt();
     ra8_isr_globals_enable();
-    demoPrint("[fslx] booting ThreadX + ra8_fs-on-LevelX...\r\n");
+    demoPrint("[fslx] booting ThreadX + fw_fs-on-LevelX...\r\n");
     _tx_initialize_kernel_enter();
     panicHalt();
 }

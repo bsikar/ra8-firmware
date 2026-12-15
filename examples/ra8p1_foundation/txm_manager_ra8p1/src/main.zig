@@ -8,14 +8,14 @@
 //! SRAM (MRAM stays read-only storage), admits it against the pinned key
 //! (verify.zig, with RA8FW-831's tamper refusal), memory-loads it through
 //! the Module Manager (the RA8FW-830 pattern), serves the shell's display
-//! and storage calls through the resident-image half of ra8_app_api_t
+//! and storage calls through the resident-image half of fw_app_api_t
 //! (backend.zig, a RAM file store where the card examples use the FAT
 //! volume), and reads the exit code the shell asks for: zero is the pass.
 //! Zig throughout, so no CMakeLists.
 
 const std = @import("std");
 const backend = @import("backend.zig");
-const rtos = @import("ra8_zig_rtos");
+const rtos = @import("fw_rtos");
 const module = @import("module.zig");
 const verify = @import("verify.zig");
 

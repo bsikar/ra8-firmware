@@ -3,7 +3,7 @@
 The third e-reader reading mode, beside reflowable EPUB text and paged
 CBZ/manga: a chapter is one **continuous vertical strip** -- tall image slices
 stacked seamlessly and read by scrolling, with no page boundaries. This app makes
-the `apps/shared_libs/longstrip` scroll engine viewable by binding its band-composite
+the `apps/shared_libs/fw_longstrip` scroll engine viewable by binding its band-composite
 blit sink to the live 1024x600 GLCDC panel framebuffer, so an emulator window or
 a captured frame shows the actual reader screen.
 
@@ -15,7 +15,7 @@ a captured frame shows the actual reader screen.
   hue with a top-to-bottom gradient and a white seam stripe at every band edge,
   so scrolling is obviously visible. Boot is instant and no multi-megabyte pixel
   buffer is ever needed.
-- **Bounded-memory streaming.** The `ra8_tile_cache` has fewer cells than the
+- **Bounded-memory streaming.** The `fw_tile_cache` has fewer cells than the
   strip has bands, so the resident decoded-pixel set stays constant regardless of
   scroll distance; the LRU evicts and re-decodes as the viewport moves.
 - **Tap-zone navigation and chrome.** Bottom third pages down, top third pages

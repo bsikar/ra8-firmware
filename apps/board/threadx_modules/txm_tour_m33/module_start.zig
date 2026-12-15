@@ -2,9 +2,9 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! txm_tour_m33's start thread (RA8FW-1023, under RA8FW-289): the tour of
-//! `ra8_app_api_t`, the call table a loaded module uses. It drives every
+//! `fw_app_api_t`, the call table a loaded module uses. It drives every
 //! request the table defines through the module's typed shims
-//! (`libs/ra8_app/src/internal/api/module.zig`): the API generation, the
+//! (`libs/fw_app/src/internal/api/module.zig`): the API generation, the
 //! tick clock, a sleep, the screen region, a rect and an image drawn into
 //! it, a file written under the module's own directory and read back, the
 //! empty touch queue, then `exit(0)`. A step whose answer does not match
@@ -19,7 +19,7 @@
 //! the resident image admits it before the tour starts.
 
 const std = @import("std");
-const api = @import("ra8_app_api");
+const api = @import("fw_app_api");
 const Api = api.Api;
 const abi = api.abi;
 

@@ -6,7 +6,7 @@
 //! ra8_hal is mid-port: most of src/ is still C, globbed into the universal
 //! set every app compiles. This archive carries the units that moved to Zig
 //! and is linked beside those C objects as a universal archive, the same way
-//! ra8_secure_app's is, so a unit joins the link by moving here and deleting
+//! fw_secure_app's is, so a unit joins the link by moving here and deleting
 //! its .c with no other build edit. The headers in inc/ are unchanged.
 
 const std = @import("std");
@@ -21,13 +21,13 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     }).module("fw_if");
-    const ra8_audio_dep = b.dependency("ra8_audio", .{
+    const fw_audio_dep = b.dependency("fw_audio", .{
         .target = target,
         .optimize = optimize,
     });
-    const audio_abi_types_mod = ra8_audio_dep.module("audio_abi_types");
-    const ra8_audio_lib = ra8_audio_dep.artifact("ra8_audio");
-    const camera_abi_types_mod = b.dependency("ra8_camera", .{
+    const audio_abi_types_mod = fw_audio_dep.module("audio_abi_types");
+    const fw_audio_lib = fw_audio_dep.artifact("fw_audio");
+    const camera_abi_types_mod = b.dependency("fw_camera", .{
         .target = target,
         .optimize = optimize,
     }).module("camera_abi_types");
@@ -75,7 +75,7 @@ pub fn build(b: *std.Build) void {
     const dlm_opt_in = b.option(bool, "dlm_lockdown_opt_in", "Enable DLM debug-port lockdown opt-in") orelse false;
     options.addOption(bool, "dlm_lockdown_opt_in", dlm_opt_in);
     const options_module = options.createModule();
-    // No unwind tables in a freestanding archive, as in ra8_core's: an
+    // No unwind tables in a freestanding archive, as in fw_core's: an
     // .ARM.exidx entry names __aeabi_unwind_cpp_pr0, which a -nostdlib CPU1
     // link (no -lgcc) cannot resolve (RA8FW-571).
     const unwind: ?std.lang.UnwindTables = if (target.result.os.tag == .freestanding) .none else null;
@@ -374,7 +374,7 @@ pub fn build(b: *std.Build) void {
         test_module.addImport(unit.name, unit_module);
         test_module.addImport("ra8_hal_options", options_module);
         if (std.mem.eql(u8, unit.name, "audio_source_pdm")) {
-            test_module.linkLibrary(ra8_audio_lib);
+            test_module.linkLibrary(fw_audio_lib);
         }
         const tests = b.addTest(.{ .root_module = test_module });
         test_step.dependOn(&b.addRunArtifact(tests).step);

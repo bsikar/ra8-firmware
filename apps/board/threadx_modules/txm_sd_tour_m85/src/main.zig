@@ -5,16 +5,16 @@
 //! syscall-tour module `txm_tour_m33.ra8app` off the micro-SD card
 //! (card.zig), admits it against the pinned key and reads its manifest
 //! (verify.zig), and runs it through the ThreadX Module Manager (module.zig)
-//! with the resident-image half of `ra8_app_api_t` (backend.zig): the
+//! with the resident-image half of `fw_app_api_t` (backend.zig): the
 //! image's `_txm_module_manager_application_request` serves every call the
 //! module makes through the checked dispatch, one logged line each, the
 //! module exits with the pass, and the unload gives the module pool back
-//! whole. Zig throughout; ra8_fs is the existing C library.
+//! whole. Zig throughout; fw_fs is the existing C library.
 
 const std = @import("std");
 const backend = @import("backend.zig");
 const card = @import("card.zig");
-const rtos = @import("ra8_zig_rtos");
+const rtos = @import("fw_rtos");
 const module = @import("module.zig");
 const verify = @import("verify.zig");
 

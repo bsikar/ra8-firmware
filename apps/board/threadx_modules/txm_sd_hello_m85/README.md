@@ -2,10 +2,10 @@
 
 The SD hello-world module proof of concept. CPU0:
 
-1. brings up the micro-SD card on SDHI1, mounts its FAT volume with ra8_fs
+1. brings up the micro-SD card on SDHI1, mounts its FAT volume with fw_fs
    and reads `txm_hello_m33.ra8app` (`src/card.zig`);
 2. admits it through `ra8_appimg_verify` with a software Ed25519 backend and
-   the pinned test public key from `libs/ra8_app/tools/test_key.zig`'s seed
+   the pinned test public key from `libs/fw_app/tools/test_key.zig`'s seed
    (`src/verify.zig`), checks the gate refuses an unsigned (all-zero
    signature) copy, then flips the file's last payload byte in
    RAM, checks the gate refuses that tampered copy, and restores it;

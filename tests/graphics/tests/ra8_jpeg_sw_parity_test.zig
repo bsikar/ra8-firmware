@@ -93,7 +93,7 @@ fn internalPtEncode(g: PtGolden) !u32 {
     var len: u32 = 0;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_jpeg_sw_encode(&s_pt_rgb, g.w, g.h, g.quality, &s_pt_jpeg, s_pt_jpeg.len, &len),
+        c.fw_jpeg_sw_encode(&s_pt_rgb, g.w, g.h, g.quality, &s_pt_jpeg, s_pt_jpeg.len, &len),
     );
     return len;
 }
@@ -168,14 +168,14 @@ test "jpeg_sw parity: decoder RGB output matches goldens" {
         const len = try internalPtEncode(g);
         var dw: u16 = 0;
         var dh: u16 = 0;
-        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_jpeg_sw_get_dimensions(&s_pt_jpeg, len, &dw, &dh));
+        try std.testing.expectEqual(c.k_ra8_ok, c.fw_jpeg_sw_get_dimensions(&s_pt_jpeg, len, &dw, &dh));
         try std.testing.expectEqual(g.w, dw);
         try std.testing.expectEqual(g.h, dh);
 
         @memset(&s_pt_dec, 0);
         try std.testing.expectEqual(
             c.k_ra8_ok,
-            c.ra8_jpeg_sw_decode(&s_pt_jpeg, len, &s_pt_dec, s_pt_dec.len, &dw, &dh),
+            c.fw_jpeg_sw_decode(&s_pt_jpeg, len, &s_pt_dec, s_pt_dec.len, &dw, &dh),
         );
         const nbytes: usize = @as(usize, dw) * dh * 3;
         try std.testing.expectEqual(g.dec_fnv, internalPtFnv1a32(k_pt_fnv_offset, s_pt_dec[0..nbytes]));
@@ -190,7 +190,7 @@ test "jpeg_sw parity: streaming decode matches whole-buffer goldens" {
         var sk: PtSink = .{};
         try std.testing.expectEqual(
             c.k_ra8_ok,
-            c.ra8_jpeg_sw_decode_stripes(
+            c.fw_jpeg_sw_decode_stripes(
                 internalPtPull,
                 &pc,
                 &s_pt_window,

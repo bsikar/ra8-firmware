@@ -21,14 +21,14 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     }).module("fw_if");
-    const ra8_fs_mod = b.dependency("ra8_fs", .{
+    const ra8_fs_mod = b.dependency("fw_fs", .{
         .target = target,
         .optimize = optimize,
-    }).module("ra8_fs");
-    const compress_mod = b.dependency("compress", .{
+    }).module("fw_fs");
+    const compress_mod = b.dependency("fw_compress", .{
         .target = target,
         .optimize = optimize,
-    }).module("compress");
+    }).module("fw_compress");
     // No unwind tables in a freestanding archive, as in ra8_hal's (RA8FW-571).
     const ra8_io_mod = b.addModule("ra8_io", .{
         .root_source_file = b.path("src/ra8_io.zig"),
@@ -67,9 +67,9 @@ pub fn build(b: *std.Build) void {
 
     const vfs_module = b.createModule(.{
         .imports = &.{
-            .{ .name = "ra8_fs", .module = ra8_fs_mod },
+            .{ .name = "fw_fs", .module = ra8_fs_mod },
             .{ .name = "ra8_io", .module = ra8_io_mod },
-            .{ .name = "compress", .module = compress_mod },
+            .{ .name = "fw_compress", .module = compress_mod },
         },
         .root_source_file = b.path("src/ra8_vfs_compress_abi.zig"),
         .target = target,
@@ -131,9 +131,9 @@ pub fn build(b: *std.Build) void {
 
     const vfs_test_under = b.createModule(.{
         .imports = &.{
-            .{ .name = "ra8_fs", .module = ra8_fs_mod },
+            .{ .name = "fw_fs", .module = ra8_fs_mod },
             .{ .name = "ra8_io", .module = ra8_io_mod },
-            .{ .name = "compress", .module = compress_mod },
+            .{ .name = "fw_compress", .module = compress_mod },
         },
         .root_source_file = b.path("src/ra8_vfs_compress_abi.zig"),
         .target = target,

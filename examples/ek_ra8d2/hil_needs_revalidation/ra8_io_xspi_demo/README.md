@@ -11,7 +11,7 @@ backend. That exercises the block-device capability flags
 (`must_erase_before_write`, whole-sector RMW) that the RAM and SD backends never
 trigger, which is the reason this app exists.
 
-Above the block device everything is the fabric as usual: bridge to `ra8_fs`,
+Above the block device everything is the fabric as usual: bridge to `fw_fs`,
 format and mount FAT12, register in the VFS, `mkdir`, write a payload, read it
 back through the VFS path and byte-compare. The controller comes up in 1S-1S-1S
 link mode via `ra8_xspi_init`. The window and payload are kept deliberately

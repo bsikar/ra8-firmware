@@ -3,7 +3,7 @@
 Native USB **host-mode** file-operations exerciser. Plug a thumb drive into
 either jack -- the firmware alternates between the USB-HS port (J7) and the
 USB-FS port every retry cycle until a drive answers -- and it mounts the volume
-through `ra8_fs`, with block I/O bridged onto the `ra8_usb_hmsc` SCSI
+through `fw_fs`, with block I/O bridged onto the `ra8_usb_hmsc` SCSI
 READ(10)/WRITE(10) calls. It then runs every core file operation against the
 real medium with a printed verdict per step: write a file, read it back and
 compare byte for byte, list it, rename it, prove the old name is gone and the
@@ -14,7 +14,7 @@ The suite is self-cleaning -- the drive's directory is bit-identical before and
 after. Existing data is never touched, but it does write to a real removable
 medium, so do not use a drive whose contents you cannot afford to risk.
 
-What that exercises, on real hardware rather than a fixture, is `ra8_fs`
+What that exercises, on real hardware rather than a fixture, is `fw_fs`
 partition discovery down to a GPT layout (protective MBR type 0xEE -> `EFI PART`
 header -> Basic Data entry preferred over the EFI System Partition), the exFAT
 write path (directory entry-set creation plus allocation bitmap), listdir, the

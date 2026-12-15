@@ -2,7 +2,7 @@
 
 Bring-up demo for the ST LSM6DSO 6-DoF IMU (MikroE 6DOF IMU 12 Click, Digikey
 1471-MIKROE-4073-ND). The app brings up IIC_B channel 0 at 100 kHz on the
-MikroBUS SDA/SCL pair, binds the `ra8_lsm6dso` driver, reads `WHO_AM_I`
+MikroBUS SDA/SCL pair, binds the `fw_lsm6dso` driver, reads `WHO_AM_I`
 (expecting `0x6C`), then configures the part to +-2 g, +-250 dps and 104 Hz ODR
 and loops printing raw accel, gyro and temperature counts. Temperature is
 reported in centi-degrees Celsius.

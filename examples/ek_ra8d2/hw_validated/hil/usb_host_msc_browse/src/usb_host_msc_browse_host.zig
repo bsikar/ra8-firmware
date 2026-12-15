@@ -1,4 +1,4 @@
-//! Console formatters + host-side ra8_fs browse/verify ladder.
+//! Console formatters + host-side fw_fs browse/verify ladder.
 
 const std = @import("std");
 const abi = @import("usb_abi.zig");

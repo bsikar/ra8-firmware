@@ -3,7 +3,7 @@
 //!
 //! The format registry (RA8FW-738): built-in registration, the type map,
 //! probe order, the register-time contract checks, and the built-in
-//! directory wrappers over a stubbed ra8_fs.
+//! directory wrappers over a stubbed fw_fs.
 
 const std = @import("std");
 const io = @import("ra8_io");

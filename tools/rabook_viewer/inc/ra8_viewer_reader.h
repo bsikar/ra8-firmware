@@ -6,7 +6,7 @@
  * POSIX composition edge. A format-aware requirements query calculates the
  * exact bytes and alignment needed by one JOF, bare CBZ/CBR/CBT, EPUB, or
  * RABOOK document; bind partitions caller-owned storage; open attaches either an
- * injected ::ra8_fmt_source_t positioned-read callback or a host file path. No
+ * injected ::fw_fmt_source_t positioned-read callback or a host file path. No
  * core reader function owns dynamic memory or exposes a hosted stream type.
  * Comic decoding uses explicit bounded slices for its page index, name arena,
  * resident encoded page, and stb decode arena. Gzip/XZ-wrapped comics remain
@@ -23,8 +23,8 @@
 #include <stdint.h>
 
 #include "ra8_err.h"
-#include "ra8_fmt_io.h"
-#include "ra8_imgdec_name.h"
+#include "fw_fmt_io.h"
+#include "fw_imgdec_name.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -133,7 +133,7 @@ typedef struct {
  */
 [[nodiscard]] ra8_err_t
 ra8_viewer_reader_requirements_source(ra8_viewer_format_t               format,
-                                      const ra8_fmt_source_t*           source,
+                                      const fw_fmt_source_t*           source,
                                       ra8_viewer_reader_requirements_t* out);
 
 /**
@@ -188,7 +188,7 @@ ra8_viewer_reader_requirements_source(ra8_viewer_format_t               format,
  */
 [[nodiscard]] ra8_err_t ra8_viewer_open_source(ra8_viewer_reader_t*    reader,
                                                ra8_viewer_format_t     format,
-                                               const ra8_fmt_source_t* source);
+                                               const fw_fmt_source_t* source);
 
 /**
  * @brief Open the document class used to size and bind @p reader.
@@ -245,7 +245,7 @@ ra8_viewer_reader_requirements_source(ra8_viewer_format_t               format,
  * this call the only thing it could say about a page it failed to decode was
  * the status code: a GIF the bound decoder cannot open and a truncated archive
  * member both surfaced as ::k_ra8_err_not_supported. This reads the page's
- * leading bytes and answers from ::ra8_imgdec_identify, the one naming table
+ * leading bytes and answers from ::fw_imgdec_identify, the one naming table
  * this tree publishes, so a caller can report *what* it was handed.
  *
  * Naming is not a decode claim. A page this call names may still be one the
@@ -265,11 +265,11 @@ ra8_viewer_reader_requirements_source(ra8_viewer_format_t               format,
  * @post On any non-ok return `*out` is zeroed.
  * @post The resident encoded-page slice may be overwritten with @p page.
  * @note Not thread-safe; it reuses the reader's one resident page slice.
- * @see ra8_imgdec_identify()
+ * @see fw_imgdec_identify()
  * @since 0.1.0
  */
 [[nodiscard]] ra8_err_t
-ra8_viewer_page_container(ra8_viewer_reader_t* reader, uint32_t page, ra8_imgdec_name_t* out);
+ra8_viewer_page_container(ra8_viewer_reader_t* reader, uint32_t page, fw_imgdec_name_t* out);
 
 /** @brief Number of scroll tiles in @p reader, or zero for NULL/closed. */
 [[nodiscard]] uint32_t ra8_viewer_tile_count(const ra8_viewer_reader_t* reader);

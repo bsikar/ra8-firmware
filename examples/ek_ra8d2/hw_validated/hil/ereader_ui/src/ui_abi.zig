@@ -671,7 +671,7 @@ comptime {
 }
 
 pub extern const k_display_backend_lcd_ra8_glcdc: anyopaque;
-pub extern const ra8_gfx_font_8x16: anyopaque;
+pub extern const fw_gfx_font_8x16: anyopaque;
 pub extern const g_ra8_font_literata_latin1: [1]u8;
 pub extern const g_ra8_font_literata_latin1_len: c_uint;
 
@@ -696,43 +696,43 @@ pub extern fn display_policy_init(p: *DisplayPolicy, kind: u8, clean_every: u16)
 pub extern fn display_policy_decide(p: *DisplayPolicy, event: u8, out: *DisplayPolicyDecision) u32;
 pub extern fn display_policy_full_rect(w: u16, h: u16, out: *DisplayRect) u32;
 
-pub extern fn ra8_gfx_init_surface(s: *const GfxSurface) u32;
-pub extern fn ra8_gfx_clear(color: u32) u32;
-pub extern fn ra8_gfx_set_clip(x: i32, y: i32, w: i32, h: i32) u32;
-pub extern fn ra8_gfx_reset_clip() u32;
-pub extern fn ra8_gfx_line(x0: i32, y0: i32, x1: i32, y1: i32, color: u32) u32;
-pub extern fn ra8_gfx_rect(x: i32, y: i32, w: i32, h: i32, color: u32, filled: bool) u32;
-pub extern fn ra8_gfx_circle(cx: i32, cy: i32, r: i32, color: u32, filled: bool) u32;
-pub extern fn ra8_gfx_text_out(x: i32, y: i32, str: [*:0]const u8, font: *const anyopaque, fg: u32, bg: u32) u32;
-pub extern fn ra8_gfx_text_size(str: [*:0]const u8, font: *const anyopaque, out_w: *u32, out_h: *u32) u32;
+pub extern fn fw_gfx_init_surface(s: *const GfxSurface) u32;
+pub extern fn fw_gfx_clear(color: u32) u32;
+pub extern fn fw_gfx_set_clip(x: i32, y: i32, w: i32, h: i32) u32;
+pub extern fn fw_gfx_reset_clip() u32;
+pub extern fn fw_gfx_line(x0: i32, y0: i32, x1: i32, y1: i32, color: u32) u32;
+pub extern fn fw_gfx_rect(x: i32, y: i32, w: i32, h: i32, color: u32, filled: bool) u32;
+pub extern fn fw_gfx_circle(cx: i32, cy: i32, r: i32, color: u32, filled: bool) u32;
+pub extern fn fw_gfx_text_out(x: i32, y: i32, str: [*:0]const u8, font: *const anyopaque, fg: u32, bg: u32) u32;
+pub extern fn fw_gfx_text_size(str: [*:0]const u8, font: *const anyopaque, out_w: *u32, out_h: *u32) u32;
 
-pub extern fn ra8_ui_rect_contains(r: *const Ra8UiRect, px: i32, py: i32) bool;
-pub extern fn ra8_ui_hit_test(targets: [*]const Ra8UiTarget, count: u16, px: i32, py: i32, out_action: *u16, out_hit: *bool) u32;
-pub extern fn ra8_ui_nav_init(nav: *Ra8UiNav, root_screen: u16) u32;
-pub extern fn ra8_ui_nav_push(nav: *Ra8UiNav, screen: u16) u32;
-pub extern fn ra8_ui_nav_pop(nav: *Ra8UiNav, out_screen: *u16) u32;
-pub extern fn ra8_ui_nav_top(nav: *const Ra8UiNav, out_screen: *u16) u32;
+pub extern fn fw_ui_rect_contains(r: *const Ra8UiRect, px: i32, py: i32) bool;
+pub extern fn fw_ui_hit_test(targets: [*]const Ra8UiTarget, count: u16, px: i32, py: i32, out_action: *u16, out_hit: *bool) u32;
+pub extern fn fw_ui_nav_init(nav: *Ra8UiNav, root_screen: u16) u32;
+pub extern fn fw_ui_nav_push(nav: *Ra8UiNav, screen: u16) u32;
+pub extern fn fw_ui_nav_pop(nav: *Ra8UiNav, out_screen: *u16) u32;
+pub extern fn fw_ui_nav_top(nav: *const Ra8UiNav, out_screen: *u16) u32;
 
-pub extern fn ra8_box_tree_init(tree: *Ra8BoxTree, storage: [*]Ra8Box, cap: u16) u32;
-pub extern fn ra8_box_add(tree: *Ra8BoxTree, parent: i16, node: *const Ra8Box) i16;
-pub extern fn ra8_box_layout(tree: *Ra8BoxTree, root: i16, frame: *const Ra8UiRect) u32;
+pub extern fn fw_box_tree_init(tree: *Ra8BoxTree, storage: [*]Ra8Box, cap: u16) u32;
+pub extern fn fw_box_add(tree: *Ra8BoxTree, parent: i16, node: *const Ra8Box) i16;
+pub extern fn fw_box_layout(tree: *Ra8BoxTree, root: i16, frame: *const Ra8UiRect) u32;
 
-pub extern fn ra8_widget_layout_stack(widgets: [*]Ra8Widget, count: u16, frame: *const Ra8UiRect, axis: u8, gap: i16, pad: i16, box_scratch: [*]Ra8Box, box_cap: u16) u32;
-pub extern fn ra8_widget_invalidate(w: *Ra8Widget, refresh: u8) u32;
-pub extern fn ra8_widget_render_dirty(widgets: [*]Ra8Widget, count: u16) u32;
+pub extern fn fw_widget_layout_stack(widgets: [*]Ra8Widget, count: u16, frame: *const Ra8UiRect, axis: u8, gap: i16, pad: i16, box_scratch: [*]Ra8Box, box_cap: u16) u32;
+pub extern fn fw_widget_invalidate(w: *Ra8Widget, refresh: u8) u32;
+pub extern fn fw_widget_render_dirty(widgets: [*]Ra8Widget, count: u16) u32;
 
-pub extern fn ra8_app_registry_init(reg: *Ra8AppRegistry, storage: [*]?*Ra8App, cap: u16) u32;
-pub extern fn ra8_app_register(reg: *Ra8AppRegistry, app: *Ra8App) u32;
-pub extern fn ra8_app_launch(reg: *Ra8AppRegistry, id: u16) u32;
-pub extern fn ra8_app_render(reg: *Ra8AppRegistry) u32;
+pub extern fn fw_app_registry_init(reg: *Ra8AppRegistry, storage: [*]?*Ra8App, cap: u16) u32;
+pub extern fn fw_app_register(reg: *Ra8AppRegistry, app: *Ra8App) u32;
+pub extern fn fw_app_launch(reg: *Ra8AppRegistry, id: u16) u32;
+pub extern fn fw_app_render(reg: *Ra8AppRegistry) u32;
 
 pub extern fn ra8_kbd_layout_init(kb: *Ra8KbdLayout, frame: *const Ra8UiRect) u32;
 pub extern fn ra8_kbd_key_glyph(kb: *const Ra8KbdLayout, key_idx: u8) u8;
 pub extern fn ra8_kbd_text_init(t: *Ra8KbdText) u32;
 pub extern fn ra8_kbd_apply(t: *Ra8KbdText, kb: *Ra8KbdLayout, key_idx: u8) u32;
 
-pub extern fn ra8_batt_monitor_init(mon: *Ra8BattMonitor) u32;
-pub extern fn ra8_batt_update(mon: *Ra8BattMonitor, soc_pct: u8, charging: bool, out_nag: *u8) u32;
+pub extern fn fw_batt_monitor_init(mon: *Ra8BattMonitor) u32;
+pub extern fn fw_batt_update(mon: *Ra8BattMonitor, soc_pct: u8, charging: bool, out_nag: *u8) u32;
 pub extern fn ra8_io_i2c_bus_bind_i3c_compat(bus: *Ra8IoI2cBus, channel: u8) u32;
 pub extern fn ra8_io_i2c_bus_as_ops(bus: *const Ra8IoI2cBus, out: *Ra8I2cBusOps) u32;
 pub extern fn ra8_fuelgauge_open(fg: *Ra8Fuelgauge, cfg: *const Ra8FuelgaugeCfg) u32;

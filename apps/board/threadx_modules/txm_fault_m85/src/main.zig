@@ -4,7 +4,7 @@
 //! txm_fault_m85: CPU0 ZMOD fault-isolation verification (`RA8FW-1621`).
 
 const std = @import("std");
-const rtos = @import("ra8_zig_rtos");
+const rtos = @import("fw_rtos");
 
 pub const panic = std.debug.no_panic;
 

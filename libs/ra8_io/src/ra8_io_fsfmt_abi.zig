@@ -3,8 +3,8 @@
 //!
 //! C ABI of inc/ra8_io_fsfmt.h (RA8FW-738): the format registry, its
 //! register-time contract checks, and the built-in FAT and exFAT formats,
-//! whose operations are thin wrappers over the ra8_fs facade. Replaces
-//! ra8_io_fsfmt.c, which is deleted. ra8_fs is reached as externs with
+//! whose operations are thin wrappers over the fw_fs facade. Replaces
+//! ra8_io_fsfmt.c, which is deleted. fw_fs is reached as externs with
 //! opaque handles, so ra8_io still does not import it.
 
 const ns = @import("ra8_io_vfs_namespace_abi.zig");
@@ -89,7 +89,7 @@ fn logged(rc: u16, message: [*:0]const u8) u16 {
     return rc;
 }
 
-// The built-in operations: each forwards to the ra8_fs facade.
+// The built-in operations: each forwards to the fw_fs facade.
 fn nativeMount(backend: *const anyopaque, out: *H) callconv(.c) u16 {
     var mount: H = null;
     const e = ra8_fs_mount(backend, &mount);

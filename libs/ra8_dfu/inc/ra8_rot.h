@@ -33,7 +33,7 @@
  *  1. confirms the trailer magic + version (missing / malformed trailer
  *     -> deny);
  *  2. re-computes SHA-256 over the body (via ``ra8_rsip_sha256`` software
- *     backend on target, and ``ra8_psa`` software hash in ``RA8_OFF_TARGET``);
+ *     backend on target, and ``fw_psa`` software hash in ``RA8_OFF_TARGET``);
  *  3. confirms the freshly-computed digest equals the trailer digest
  *     (tampered body -> deny); and
  *  4. verifies the ECDSA-P256 signature over the freshly-computed digest
@@ -56,7 +56,7 @@
  *  - **Opted in:** the app names ``ra8_rot`` in ``LIBS``, defines
  *    ``target_compile_definitions(<app> PRIVATE RA8_ENABLE_ROOT_OF_TRUST)`` so
  *    its C callers compile their gate arms, and MUST then also (a) link
- *    ``ra8_psa_crypto`` + the RSIP HAL, and (b) sign its DFU / Non-Secure
+ *    ``fw_psa_crypto`` + the RSIP HAL, and (b) sign its DFU / Non-Secure
  *    images with an ::ra8_rot_trailer_t -- otherwise every launch
  *    **default-denies**.
  *
@@ -178,10 +178,10 @@ static_assert(sizeof(ra8_rot_trailer_t) == (4U * sizeof(uint32_t)) + sizeof(uint
  * @details
  * The shared root-of-trust gate for both the copy-to-run and BLXNS
  * boundaries. Re-computes SHA-256 over ``[body, body + body_len)``
- * (``ra8_rsip_sha256`` on target, ``ra8_psa_hash_compute`` under
+ * (``ra8_rsip_sha256`` on target, ``fw_psa_hash_compute`` under
  * ``RA8_OFF_TARGET``), cross-checks it against ``trailer->digest``, then
  * verifies ``trailer->sig`` over the *freshly-computed* digest against the
- * provisioned root public key via ``ra8_psa_verify_hash`` (algorithm
+ * provisioned root public key via ``fw_psa_verify_hash`` (algorithm
  * ``k_ra8_psa_alg_ecdsa_sha_256``). The signature is the authority; the
  * trailer digest is only a fast pre-check.
  *
@@ -219,7 +219,7 @@ static_assert(sizeof(ra8_rot_trailer_t) == (4U * sizeof(uint32_t)) + sizeof(uint
  *       hw_validated/hil/secure_boot_hil.
  *
  * @see ra8_rot_trailer_after
- * @see ra8_psa_verify_hash
+ * @see fw_psa_verify_hash
  * @since 0.1.0
  */
 [[nodiscard]] ra8_err_t

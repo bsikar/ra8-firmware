@@ -148,8 +148,8 @@ comptime {
 
 extern var ble_hs_cfg: [if (is_64) 88 else 44]u8 align(@alignOf(usize));
 
-extern fn ra8_c6link_open(link: *anyopaque, cfg: *const Ra8C6linkCfg) callconv(.c) u16;
-extern fn ra8_c6link_await_ready(link: *anyopaque, max_transfers: u16, out_fw: *Ra8C6linkFwVersion) callconv(.c) u16;
+extern fn fw_c6link_open(link: *anyopaque, cfg: *const Ra8C6linkCfg) callconv(.c) u16;
+extern fn fw_c6link_await_ready(link: *anyopaque, max_transfers: u16, out_fw: *Ra8C6linkFwVersion) callconv(.c) u16;
 extern fn ra8_ble_open(cfg: *const Ra8BleConfig) callconv(.c) u16;
 extern fn ra8_ble_close() callconv(.c) u16;
 extern fn ble_hci_c6link_init(link: *anyopaque) callconv(.c) u16;
@@ -344,11 +344,11 @@ pub export fn c6_ble_nimble_bind_link(cfg_opt: ?*const C6BleNimbleLinkCfg) callc
     const arena = cfg.arena orelse return false;
 
     const lcfg = Ra8C6linkCfg{ .transport = cfg.transport, .arena = arena, .arena_bytes = cfg.arena_bytes };
-    s_state.open_err = ra8_c6link_open(link, &lcfg);
+    s_state.open_err = fw_c6link_open(link, &lcfg);
     if (s_state.open_err != k_ra8_ok) return false;
     s_state.link_opened = true;
 
-    s_state.ready_err = ra8_c6link_await_ready(link, k_ra8_c6link_announce_transfers, &s_state.fw);
+    s_state.ready_err = fw_c6link_await_ready(link, k_ra8_c6link_announce_transfers, &s_state.fw);
     if (s_state.ready_err != k_ra8_ok) return false;
     s_state.ready_ok = true;
 

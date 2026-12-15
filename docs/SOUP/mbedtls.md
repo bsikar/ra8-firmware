@@ -1,4 +1,4 @@
-> **Status: RETIRED (RA8FW-1639)** -- Upstream SOUP removed from `build.zig.zon` / `apps/shared_libs/third_party/` and replaced by first-party `libs/ra8_tls`.
+> **Status: RETIRED (RA8FW-1639)** -- Upstream SOUP removed from `build.zig.zon` / `apps/shared_libs/third_party/` and replaced by first-party `libs/fw_tls`.
 
 # SOUP Justification: Mbed TLS
 
@@ -68,12 +68,12 @@ open is a move within the 4.x line, measured against upstream's tag graph on
 
 ## Use case in this firmware
 
-- TLS record layer and X.509 handling, consumed via `libs/ra8_tls/` by
+- TLS record layer and X.509 handling, consumed via `libs/fw_tls/` by
   `examples/ek_ra8d2/hw_pending/tls_client` (the legacy `_unsupported`
   `threadx_https_client` demo was pruned under ADR-0025 / `RA8FW-1518`).
-- **Not** consumed by `libs/ra8_ota/`. The OTA module takes a
-  dependency-injected crypto interface and never links `ra8_tls` or Mbed TLS;
-  `libs/ra8_ota/inc/ra8_ota.h` states this at its seam. The only wiring today
+- **Not** consumed by `libs/fw_ota/`. The OTA module takes a
+  dependency-injected crypto interface and never links `fw_tls` or Mbed TLS;
+  `libs/fw_ota/inc/fw_ota.h` states this at its seam. The only wiring today
   uses `ra8_rsip` SHA with a TODO for a tf-psa ECDSA backend.
 - **Nothing TLS runs on hardware.** `tls_client` cross-compiles in CI (the
   `build-cross` gate builds the canonical matrix from
@@ -105,7 +105,7 @@ Accepted as-is per IEC 61508-3 Section 7.4.2.12 and DO-178C Section
 
 ## Risk mitigation
 
-- `libs/ra8_tls/` is the intended policy chokepoint and `tls_client` uses
+- `libs/fw_tls/` is the intended policy chokepoint and `tls_client` uses
   it. Note the limits of that claim as it stands: the facade does not
   implement certificate pinning and never calls
   `mbedtls_ssl_conf_ciphersuites`, so "cipher suites and pinning are

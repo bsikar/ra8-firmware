@@ -1,10 +1,10 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! txm_manager_m85: CPU0 ZMOD Module Manager (`ra8_zig_rtos`, `RA8FW-1621`).
+//! txm_manager_m85: CPU0 ZMOD Module Manager (`fw_rtos`, `RA8FW-1621`).
 
 const std = @import("std");
-const rtos = @import("ra8_zig_rtos");
+const rtos = @import("fw_rtos");
 
 pub const panic = std.debug.no_panic;
 

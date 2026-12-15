@@ -3,7 +3,7 @@
 //!
 //! ZMOD Module Manager half of txm_manager_ra8p1 (`RA8FW-1621`).
 
-const rtos = @import("ra8_zig_rtos");
+const rtos = @import("fw_rtos");
 const backend = @import("backend.zig");
 
 pub const tick_limit: u32 = 1000;

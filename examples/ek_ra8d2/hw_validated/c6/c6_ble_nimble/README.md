@@ -1,11 +1,11 @@
 # c6_ble_nimble
 
 Apache NimBLE 1.10.0 GATT peripheral running on EK-RA8D2 + ThreadX over the
-ESP32-C6 BLE controller (`ble_hci_c6link` -> `ra8_c6link` -> `ESP_HCI_IF`).
+ESP32-C6 BLE controller (`ble_hci_c6link` -> `fw_c6link` -> `ESP_HCI_IF`).
 
 ## Behaviour
 
-1. Initializes `ra8_esp_hosted_port_init()`, opens `ra8_c6link`, waits for the
+1. Initializes `ra8_esp_hosted_port_init()`, opens `fw_c6link`, waits for the
    ESP32-C6 ready event, opens `ra8_ble`, and binds `ble_hci_c6link_init()` +
    `ble_hci_ra8_ble_init()`.
 2. Calls `nimble_port_init()`, registers GAP (`0x1800`), GATT (`0x1801`), and

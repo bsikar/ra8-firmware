@@ -68,8 +68,8 @@ const common_suites = [_]SuiteSpec{
         \\#include <stdint.h>
         \\#include "ra8_drw.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_gfx.h"
-        \\#include "ra8_gfx_accel.h"
+        \\#include "fw_gfx.h"
+        \\#include "fw_gfx_accel.h"
         \\
         ,
         .needs_er_types = true,
@@ -84,10 +84,10 @@ const common_suites = [_]SuiteSpec{
         \\#include <stdbool.h>
         \\#include <stddef.h>
         \\#include <stdint.h>
-        \\#include "ra8_box.h"
+        \\#include "fw_box.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_gfx.h"
-        \\#include "ra8_ui.h"
+        \\#include "fw_gfx.h"
+        \\#include "fw_ui.h"
         \\
         ,
     },
@@ -99,7 +99,7 @@ const common_suites = [_]SuiteSpec{
         \\#include <stddef.h>
         \\#include <stdint.h>
         \\#include "ra8_err.h"
-        \\#include "ra8_fs.h"
+        \\#include "fw_fs.h"
         \\#include "ra8_log.h"
         \\
         ,
@@ -116,7 +116,7 @@ const common_suites = [_]SuiteSpec{
         \\#include <stdint.h>
         \\#include "comic.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_gfx.h"
+        \\#include "fw_gfx.h"
         \\#include "reflow_image.h"
         \\
         ,
@@ -131,9 +131,9 @@ const common_suites = [_]SuiteSpec{
         \\#include <stdbool.h>
         \\#include <stdint.h>
         \\#include "ra8_err.h"
-        \\#include "ra8_gfx.h"
-        \\#include "ra8_tile_cache.h"
-        \\#include "ra8_ui.h"
+        \\#include "fw_gfx.h"
+        \\#include "fw_tile_cache.h"
+        \\#include "fw_ui.h"
         \\#include "zoom.h"
         \\
         ,
@@ -150,10 +150,10 @@ const common_suites = [_]SuiteSpec{
         \\#include <stdint.h>
         \\#include "jof.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_keycache.h"
-        \\#include "ra8_tile_cache.h"
-        \\#include "ra8_vmem.h"
-        \\#include "ra8_vmem_stream.h"
+        \\#include "fw_keycache.h"
+        \\#include "fw_tile_cache.h"
+        \\#include "fw_vmem.h"
+        \\#include "fw_vmem_stream.h"
         \\#include "ra8_vsource.h"
         \\
         ,
@@ -167,10 +167,10 @@ const common_suites = [_]SuiteSpec{
         \\#include <stdint.h>
         \\#include "jof.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_keycache.h"
-        \\#include "ra8_tile_cache.h"
-        \\#include "ra8_vmem.h"
-        \\#include "ra8_vmem_stream.h"
+        \\#include "fw_keycache.h"
+        \\#include "fw_tile_cache.h"
+        \\#include "fw_vmem.h"
+        \\#include "fw_vmem_stream.h"
         \\#include "ra8_vsource.h"
         \\
         ,
@@ -187,9 +187,9 @@ const common_suites = [_]SuiteSpec{
         \\extern const uint8_t k_mg_png[];
         \\extern const uint32_t k_mg_png_len;
         \\#include "ra8_err.h"
-        \\#include "ra8_gfx.h"
+        \\#include "fw_gfx.h"
         \\#include "ra8_log.h"
-        \\#include "ra8_tile_cache.h"
+        \\#include "fw_tile_cache.h"
         \\
         ,
         .zig_imports = &.{
@@ -211,11 +211,11 @@ const common_suites = [_]SuiteSpec{
         \\extern const uint8_t k_mg_png[];
         \\extern const uint32_t k_mg_png_len;
         \\#include "ra8_err.h"
-        \\#include "ra8_gfx.h"
+        \\#include "fw_gfx.h"
         \\#include "ra8_log.h"
-        \\#include "ra8_tile_cache.h"
-        \\#include "ra8_translate.h"
-        \\#include "ra8_translate_job.h"
+        \\#include "fw_tile_cache.h"
+        \\#include "fw_translate.h"
+        \\#include "fw_translate_job.h"
         \\
         ,
         .zig_imports = &.{

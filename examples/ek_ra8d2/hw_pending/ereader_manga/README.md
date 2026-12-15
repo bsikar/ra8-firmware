@@ -3,7 +3,7 @@
 A viewable reader for a page far larger than the 1024x600 panel. The baked page
 is transcoded through `jof_produce` into a band-tile atlas in an SDRAM
 memstore -- one bounded band at a time, so the decoded page is never resident
-whole -- and served through a deliberately **small** `ra8_tile_cache`. The cache
+whole -- and served through a deliberately **small** `fw_tile_cache`. The cache
 holds fewer cells than a viewport spans, which forces LRU eviction and
 decode-on-miss every frame; that pressure is the point of the app, not a
 limitation of it. The viewport is the GLCDC panel itself, rendered by the shared

@@ -265,10 +265,10 @@ export fn ra8_net_pal_send_frame(_: ?[*]const u8, _: u16) u16 {
 export fn ra8_net_pal_recv_frame(_: ?[*]u8, _: ?*u16) u16 {
     return 0;
 }
-export fn ra8_c6link_eth_send(_: ?*anyopaque, _: ?[*]const u8, _: u16) u16 {
+export fn fw_c6link_eth_send(_: ?*anyopaque, _: ?[*]const u8, _: u16) u16 {
     return 0;
 }
-export fn ra8_c6link_poll(_: ?*anyopaque, _: u16, _: ?*anyopaque) u16 {
+export fn fw_c6link_poll(_: ?*anyopaque, _: u16, _: ?*anyopaque) u16 {
     return 0;
 }
 

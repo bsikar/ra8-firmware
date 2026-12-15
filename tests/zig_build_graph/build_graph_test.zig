@@ -153,8 +153,8 @@ test "compile database escapes the bytes JSON cannot carry raw" {
 test "compile database leaves an ordinary path untouched" {
     var out: std.ArrayList(u8) = .empty;
     defer out.deinit(std.testing.allocator);
-    db.appendJsonString(std.testing.allocator, &out, "libs/ra8_core/src/ra8_scb.c");
-    try std.testing.expectEqualStrings("\"libs/ra8_core/src/ra8_scb.c\"", out.items);
+    db.appendJsonString(std.testing.allocator, &out, "libs/fw_core/src/ra8_scb.c");
+    try std.testing.expectEqualStrings("\"libs/fw_core/src/ra8_scb.c\"", out.items);
 }
 
 test "AUX_SRCS keeps the second image's entry point out of this image" {
@@ -264,8 +264,8 @@ test "a middleware exports defines, include dirs and link options onto its app" 
     try std.testing.expect(indexOf(include_dirs, "libs/if/inc") != null);
 
     const system_dirs = mw.appSystemIncludeDirs(allocator, uses);
-    try std.testing.expect(indexOf(system_dirs, "libs/ra8_zig_rtos/inc") != null);
-    try std.testing.expect(indexOf(include_dirs, "libs/ra8_zig_rtos/inc") == null);
+    try std.testing.expect(indexOf(system_dirs, "libs/fw_rtos/inc") != null);
+    try std.testing.expect(indexOf(include_dirs, "libs/fw_rtos/inc") == null);
 
     const link_options = mw.appLinkOptions(allocator, uses);
     try std.testing.expect(indexOf(link_options, "-Wl,--undefined=_tx_timer_interrupt") != null);
@@ -286,11 +286,11 @@ test "a middleware TU takes its own bar, and assembly is not the C bar" {
     };
 
     const c_flags = mw.unitFlags(toolchain, mw.rtos_tx_compat, .{
-        .path = "libs/ra8_zig_rtos/src/tx_compat.zig",
+        .path = "libs/fw_rtos/src/tx_compat.zig",
         .language = .c,
     });
     const asm_flags = mw.unitFlags(toolchain, mw.rtos_tx_compat, .{
-        .path = "libs/ra8_zig_rtos/src/boot.S",
+        .path = "libs/fw_rtos/src/boot.S",
         .language = .assembly,
     });
 
@@ -316,14 +316,14 @@ test "a middleware's include path is its own, not the app's" {
     const esp_mw = mw.find("esp_hosted").?;
     const esp_dirs = mw.includeDirs(arena.allocator(), esp_mw);
     const esp_sys_dirs = mw.systemIncludeDirs(arena.allocator(), esp_mw);
-    try std.testing.expectEqualStrings("gen:ra8_zig_c6proto:c6proto_headers", esp_sys_dirs[0]);
+    try std.testing.expectEqualStrings("gen:ra8_c6proto:c6proto_headers", esp_sys_dirs[0]);
     try std.testing.expect(indexOf(esp_dirs, "libs/if/inc") != null);
 
     for ([_][]const u8{
         "libs/ra8_board_ek_ra8d2/inc",
         "libs/ra8_net_pal/inc",
         "libs/ra8_usb_pal/inc",
-        "libs/ra8_secure_app/inc",
+        "libs/fw_secure_app/inc",
     }) |absent| {
         try std.testing.expect(indexOf(dirs, absent) == null);
     }
@@ -393,10 +393,10 @@ test "the console-stream gate opens only for the app that names ra8_io" {
 test "a gated library unit is dropped unless its companion library is named" {
     const vsource = "libs/ra8_io/src/ra8_io_blockdev_vsource.c";
 
-    // ra8_io globs it in; ra8_mem is what keeps it. ra8_io_swap_demo names
+    // ra8_io globs it in; fw_mem is what keeps it. ra8_io_swap_demo names
     // the first and not the second, which is the arm CMake was measured on.
     try std.testing.expect(sources.declaresLibrary(deep_stack_app, "ra8_io"));
-    try std.testing.expect(!sources.declaresLibrary(deep_stack_app, "ra8_mem"));
+    try std.testing.expect(!sources.declaresLibrary(deep_stack_app, "fw_mem"));
     try std.testing.expect(sources.isGatedOutLibrarySource(deep_stack_app, vsource));
 
     // Every other unit out of the same directory stays.
@@ -407,7 +407,7 @@ test "a gated library unit is dropped unless its companion library is named" {
     // And the gate is keyed on the whole path, not on a name fragment: an
     // app-local file that merely ends the same way is untouched.
     try std.testing.expect(
-        !sources.isGatedOutLibrarySource(deep_stack_app, "libs/ra8_mem/src/ra8_io_blockdev_vsource.c"),
+        !sources.isGatedOutLibrarySource(deep_stack_app, "libs/fw_mem/src/ra8_io_blockdev_vsource.c"),
     );
 }
 
@@ -432,9 +432,9 @@ test "EXTRA_SRCS helpers are compiled in, in the order the app names them" {
     try std.testing.expectEqual(@as(usize, 0), extra_srcs_app.extra_srcs.len);
 
     // ra8_dfu stays outside LIBS (linked via ra8_link_zig_library_for_cpu),
-    // while ra8_psa_crypto, ra8_rot_launch, and ra8_rot moved into LIBS.
+    // while fw_psa_crypto, ra8_rot_launch, and ra8_rot moved into LIBS.
     try std.testing.expect(!sources.declaresLibrary(extra_srcs_app, "ra8_dfu"));
-    try std.testing.expect(sources.declaresLibrary(extra_srcs_app, "ra8_psa_crypto"));
+    try std.testing.expect(sources.declaresLibrary(extra_srcs_app, "fw_psa_crypto"));
 
     // No other app in the table names any, so the keyword was dead code in the
     // graph until this app arrived.
@@ -503,7 +503,7 @@ test "NSC_SRCS compiles the named veneer subset and drops the rest" {
 
     // And it is scoped to that one directory: a same-named file elsewhere is
     // not swept up by an app that narrowed the NSC set.
-    try std.testing.expect(!sources.isGatedOutNscSource(trust_zone_app, "libs/ra8_core/src/ra8_nsc_comms.c"));
+    try std.testing.expect(!sources.isGatedOutNscSource(trust_zone_app, "libs/fw_core/src/ra8_nsc_comms.c"));
 }
 
 test "TrustZone is the two flags, on the app that declares it and no other" {
@@ -561,19 +561,19 @@ test "the secure half names the CMSE import library, and only it does" {
 /// second, separate executable rather than an embedded blob.
 const ns_image_of = trust_zone_app.ns.?;
 
-test "the NS image retires vendored globs onto ra8_zig_usb while vendoredSelects filters both arms" {
+test "the NS image retires vendored globs onto ra8_usb_core while vendoredSelects filters both arms" {
     const core: ns.VendoredSet = .{ .dir = "pkg:example/core", .excluded_prefixes = &.{ "ux_dcd_sim_slave_", "ux_hcd_sim_host_" } };
     try std.testing.expect(!ns.vendoredSelects(core, "ux_dcd_sim_slave_initialize.c"));
     try std.testing.expect(!ns.vendoredSelects(core, "ux_hcd_sim_host_entry.c"));
     try std.testing.expect(ns.vendoredSelects(core, "ux_device_stack_initialize.c"));
     try std.testing.expect(!ns.vendoredSelects(core, "ux_device_stack_initialize.h"));
 
-    const bridge_glob: ns.VendoredSet = .{ .dir = "libs/ra8_zig_usb/src", .prefix = "ux_dcd_ra8_usb" };
+    const bridge_glob: ns.VendoredSet = .{ .dir = "libs/ra8_usb_core/src", .prefix = "ux_dcd_ra8_usb" };
     try std.testing.expect(ns.vendoredSelects(bridge_glob, "ux_dcd_ra8_usb_ep.c"));
     try std.testing.expect(!ns.vendoredSelects(bridge_glob, "ux_dcd_ra8_usb.zig"));
     try std.testing.expectEqual(@as(usize, 0), ns_image_of.vendored.len);
     try std.testing.expectEqual(@as(usize, 1), ns_image_of.zig_sources.len);
-    try std.testing.expectEqualStrings("libs/ra8_zig_usb/src/ux_dcd_ra8_usb.zig", ns_image_of.zig_sources[0]);
+    try std.testing.expectEqualStrings("libs/ra8_usb_core/src/ux_dcd_ra8_usb.zig", ns_image_of.zig_sources[0]);
 }
 
 test "the NS suppressions ride last after the warning profile when present" {
@@ -636,7 +636,7 @@ test "the NS image's own sources are exactly the AUX_SRCS the secure image exclu
     // The compose facade is Zig, so the NS image must name its archive; and
     // the MSTP gate is Zig in ra8_hal's archive, so it names ra8_hal's too.
     try std.testing.expectEqual(@as(usize, 3), ns_image_of.zig_archives.len);
-    try std.testing.expectEqualStrings("ra8_zig_usb_compat", ns_image_of.zig_archives[0].artifact);
+    try std.testing.expectEqualStrings("ra8_usb_core_compat", ns_image_of.zig_archives[0].artifact);
     try std.testing.expectEqualStrings("ra8_usb_pal", ns_image_of.zig_archives[1].artifact);
     try std.testing.expectEqualStrings("ra8_hal", ns_image_of.zig_archives[2].artifact);
     try std.testing.expect(ns_image_of.zig_archives[2].periph_ns_alias);
@@ -651,16 +651,16 @@ test "OFF_TARGET_LIBS carries the define on its own units and on nothing else" {
     // anyway both halves compile and the difference is silent. See
     // cross_sources.off_target_define for the measurement of both.
     try std.testing.expectEqual(@as(usize, 1), off_target_app.off_target_libs.len);
-    try std.testing.expectEqualStrings("ra8_psa_crypto", off_target_app.off_target_libs[0]);
+    try std.testing.expectEqualStrings("fw_psa_crypto", off_target_app.off_target_libs[0]);
     try std.testing.expectEqualStrings("-DRA8_OFF_TARGET", sources.off_target_define);
 
     try std.testing.expect(sources.isOffTargetSource(
         off_target_app,
-        "libs/ra8_psa_crypto/src/ra8_psa_crypto.c",
+        "libs/fw_psa_crypto/src/fw_psa_crypto.c",
     ));
     try std.testing.expect(sources.isOffTargetSource(
         off_target_app,
-        "libs/ra8_psa_crypto/src/ra8_psa_crypto_fake.c",
+        "libs/fw_psa_crypto/src/fw_psa_crypto_fake.c",
     ));
     // Its own main.c, a universal unit and a unit of the board it names in
     // LIBS all stay at the ordinary bar.
@@ -670,7 +670,7 @@ test "OFF_TARGET_LIBS carries the define on its own units and on nothing else" {
     ));
     try std.testing.expect(!sources.isOffTargetSource(
         off_target_app,
-        "libs/ra8_core/src/ra8_scb.c",
+        "libs/fw_core/src/ra8_scb.c",
     ));
     try std.testing.expect(!sources.isOffTargetSource(
         off_target_app,
@@ -683,7 +683,7 @@ test "OFF_TARGET_LIBS carries the define on its own units and on nothing else" {
         if (std.mem.eql(u8, app.name, off_target_app.name)) continue;
         try std.testing.expect(!sources.isOffTargetSource(
             app,
-            "libs/ra8_psa_crypto/src/ra8_psa_crypto.c",
+            "libs/fw_psa_crypto/src/fw_psa_crypto.c",
         ));
     }
 }
@@ -745,7 +745,7 @@ test "the NSC set is one decision with three arms, and every app takes one" {
         no_nsc_app,
         "examples/ek_ra8d2/hil_needs_revalidation/cpu1_pingpong_ipc/src/main.zig",
     ));
-    try std.testing.expect(sources.nscIsCompiled(no_nsc_app, "libs/ra8_core/src/ra8_scb.c"));
+    try std.testing.expect(sources.nscIsCompiled(no_nsc_app, "libs/fw_core/src/ra8_scb.c"));
     // Both cpu1_pingpong_ipc and threadx_levelx_demo take the NO_NSC arm, so
     // the predicate is exercised across distinct app shapes rather than as a constant.
     var excluding: usize = 0;

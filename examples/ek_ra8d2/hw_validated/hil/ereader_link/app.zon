@@ -3,8 +3,8 @@
     .stack_bytes = 16384,
     .description = "Headless <a href> hit-test + resolve + anchor nav -> banner over UART (hyperlink HIL)",
     .libs = .{
-        "ra8_gfx",
-        "reflow",
+        "fw_gfx",
+        "fw_reflow",
         "ra8_board_ek_ra8d2",
     },
     .local = .{ .zig_objects = .{"src/font_fixture.zig"} },

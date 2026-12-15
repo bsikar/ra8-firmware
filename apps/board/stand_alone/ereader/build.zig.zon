@@ -7,11 +7,11 @@
     .minimum_zig_version = "0.17.0",
     .dependencies = .{
         .ra8_zig_build = .{ .path = "../../../../tools/zig_build" },
-        .ra8_core = .{ .path = "../../../../libs/ra8_core" },
+        .fw_core = .{ .path = "../../../../libs/fw_core" },
         .ra8_display_pal = .{ .path = "../../../../libs/ra8_display_pal" },
-        .ra8_gfx = .{ .path = "../../../../libs/ra8_gfx" },
+        .fw_gfx = .{ .path = "../../../../libs/fw_gfx" },
         .ra8_hal = .{ .path = "../../../../libs/ra8_hal" },
-        .zig_layout = .{ .path = "../../../../apps/shared_libs/zig_layout" },
+        .fw_layout = .{ .path = "../../../../apps/shared_libs/fw_layout" },
     },
     .paths = .{
         "build.zig",

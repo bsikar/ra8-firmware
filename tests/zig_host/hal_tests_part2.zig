@@ -416,7 +416,7 @@ const specs = [_]SuiteSpec{
         \\#include <stdint.h>
         \\#include <string.h>
         \\#include "ra8_attributes.h"
-        \\#include "ra8_audio.h"
+        \\#include "fw_audio.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fake_irq.h"
         \\#include "ra8_fake_mmap.h"

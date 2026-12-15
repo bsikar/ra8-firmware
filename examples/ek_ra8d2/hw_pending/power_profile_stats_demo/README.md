@@ -5,9 +5,9 @@ Copyright (c) 2026 Brighton Sikarskie
 
 # power_profile_stats_demo
 
-First consumer of `libs/ra8_power_profile` outside the unit tests.
+First consumer of `libs/fw_power_profile` outside the unit tests.
 
-`ra8_power_profile` accounts for time spent in each power region behind two
+`fw_power_profile` accounts for time spent in each power region behind two
 caller-supplied hooks: a GPIO edge emitter and a microsecond time base. Both
 are injected, so the whole library runs with no clock peripheral and no scope
 on a pin. This app supplies a synthetic clock it advances by hand and an edge
@@ -62,6 +62,6 @@ power_profile_stats_demo: ALL PASS
 
 ## Related
 
-- `libs/ra8_power_profile/inc/ra8_power_profile.h`
+- `libs/fw_power_profile/inc/fw_power_profile.h`
 - `tests/misc/src/test_ra8_power_profile.c`
 - `examples/ek_ra8d2/hil_needs_revalidation/power_profiler/`

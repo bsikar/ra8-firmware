@@ -10,7 +10,7 @@ const s_tag: [*:0]const u8 = "NSCKV";
 const k_ra8_key_vault_chal_bytes: u32 = 32;
 const k_ra8_key_vault_digest_bytes: u32 = 32;
 
-extern fn ra8_key_vault_sha256_xor_challenge(
+extern fn fw_key_vault_sha256_xor_challenge(
     slot: u16,
     challenge: ?[*]const u8,
     out: ?[*]u8,
@@ -21,7 +21,7 @@ fn challenge(slot: u16, ns_chal: ?[*]const u8, ns_digest: ?[*]u8) callconv(.c) a
     if (abi.checkNullPtr(ns_digest, s_tag, "challenge: ns_digest")) |err| return err;
     if (!cmse.nsRangeR(ns_chal, k_ra8_key_vault_chal_bytes)) return abi.k_ra8_err_invalid_arg;
     if (!cmse.nsRangeRW(ns_digest, k_ra8_key_vault_digest_bytes)) return abi.k_ra8_err_invalid_arg;
-    return ra8_key_vault_sha256_xor_challenge(slot, ns_chal, ns_digest);
+    return fw_key_vault_sha256_xor_challenge(slot, ns_chal, ns_digest);
 }
 
 comptime {

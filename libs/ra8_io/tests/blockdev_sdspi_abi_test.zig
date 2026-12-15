@@ -253,7 +253,7 @@ test "caps pass a capacity failure through and reject a null out" {
     try std.testing.expectEqual(@as(u32, 1), cap_calls);
 }
 
-// The format registry forwards to ra8_fs; these stubs stand in for it.
+// The format registry forwards to fw_fs; these stubs stand in for it.
 comptime {
     _ = @import("fs_stubs.zig");
     _ = @import("fs_stubs.zig").Exports;

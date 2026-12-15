@@ -1,6 +1,6 @@
 # secure_app_vault_kat
 
-Drives the whole `ra8_secure_app` public API (`key_vault.h` + `ota_commit.h`)
+Drives the whole `fw_secure_app` public API (`key_vault.h` + `ota_commit.h`)
 once from a real firmware composition root and self-checks every return against
 what that function's own header promises. Closes the consumer gap:
 before this app, nothing under `apps/` or `examples/` included either header,
@@ -36,8 +36,8 @@ The NULL-pointer steps (4, 7, 8, 11) expect `k_ra8_err_null_ptr` in **both**
 images: the fail-closed guard must not swallow argument validation.
 
 Steps 17-27, `ota_commit.h`, identical in both images. The option-region writes
-are bench-gated, so on silicon `ra8_ota_commit_swap_bank` and
-`ra8_ota_commit_set_bank_config` are fail-closed (T5-10) while reset, read-back
+are bench-gated, so on silicon `fw_ota_commit_swap_bank` and
+`fw_ota_commit_set_bank_config` are fail-closed (T5-10) while reset, read-back
 and argument validation are live. The read-backs after each refused write are
 the point: an out-of-enum bank must be rejected before the fail-closed return,
 no swap may look armed afterwards, and the bank-config shadow must still read

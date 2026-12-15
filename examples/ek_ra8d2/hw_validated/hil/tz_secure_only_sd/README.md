@@ -1,7 +1,7 @@
 # tz_secure_only_sd
 
 SPI-mode SD round trip: bring the card up, mount its FAT volume through
-`ra8_fs`, write a pseudo-random payload, read it back, compare byte for byte.
+`fw_fs`, write a pseudo-random payload, read it back, compare byte for byte.
 
 Needs a Digilent PMOD MicroSD (part 410-380) in Pmod2 (J25) with a FAT16 or
 FAT32 formatted card already in it. The demo never formats, and the HIL bench

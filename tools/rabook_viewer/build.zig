@@ -10,7 +10,7 @@
 //! C-era build linked the firmware's reader libraries as one ra8_reader
 //! archive (comic, longstrip, the JOF read path, the SVG reflow read path,
 //! epub's miniz allocator, the compression seam) and
-//! took ra8_imgdec, ra8_gfx, ra8_mem, ra8_core and ra8_io as Zig archives.
+//! took fw_imgdec, fw_gfx, fw_mem, fw_core and ra8_io as Zig archives.
 //! carries; the reader's image path calls it from reflow_image.c.
 //!
 //! The legacy Cocoa window backend (ra8_viewer_view.m) is retired (RA8FW-1584);
@@ -43,50 +43,50 @@ fn linkZigLibs(
     target: std.Build.ResolvedTarget,
     optimize: std.builtin.OptimizeMode,
 ) void {
-    const book_lib = b.dependency("book", .{ .target = target, .optimize = optimize }).artifact("ra8_book");
-    const comic_lib = b.dependency("comic", .{ .target = target, .optimize = optimize }).artifact("comic");
-    const epub_dep = b.dependency("epub", .{ .target = target, .optimize = optimize });
-    const epub_open_lib = epub_dep.artifact("ra8_epub_open");
-    const epub_chapter_lib = epub_dep.artifact("ra8_epub_chapter");
-    const epub_toc_lib = epub_dep.artifact("ra8_epub_toc");
-    const epub_xml_lib = epub_dep.artifact("ra8_epub_xml");
-    const xml_lib = b.dependency("ra8_xml", .{ .target = target, .optimize = optimize }).artifact("ra8_xml");
-    const epub_lib = epub_dep.artifact("ra8_epub");
-    const epub_miniz_lib = epub_dep.artifact("ra8_epub_miniz");
-    const reflow_dep = b.dependency("reflow", .{ .target = target, .optimize = optimize });
-    const reflow_lib = reflow_dep.artifact("ra8_reflow_parse");
+    const book_lib = b.dependency("fw_book", .{ .target = target, .optimize = optimize }).artifact("fw_book");
+    const comic_lib = b.dependency("fw_comic", .{ .target = target, .optimize = optimize }).artifact("fw_comic");
+    const epub_dep = b.dependency("fw_epub", .{ .target = target, .optimize = optimize });
+    const epub_open_lib = epub_dep.artifact("fw_epub_open");
+    const epub_chapter_lib = epub_dep.artifact("fw_epub_chapter");
+    const epub_toc_lib = epub_dep.artifact("fw_epub_toc");
+    const epub_xml_lib = epub_dep.artifact("fw_epub_xml");
+    const xml_lib = b.dependency("fw_xml", .{ .target = target, .optimize = optimize }).artifact("fw_xml");
+    const epub_lib = epub_dep.artifact("fw_epub");
+    const epub_miniz_lib = epub_dep.artifact("fw_epub_miniz");
+    const reflow_dep = b.dependency("fw_reflow", .{ .target = target, .optimize = optimize });
+    const reflow_lib = reflow_dep.artifact("fw_reflow_parse");
     const stb_img_lib = reflow_dep.artifact("stb_image");
     const stb_tt_arena_lib = reflow_dep.artifact("stb_truetype_arena");
-    const webp_dep = b.dependency("webp", .{ .target = target, .optimize = optimize });
-    const webp_lib = webp_dep.artifact("webp");
-    const imgdec_lib = b.dependency("ra8_imgdec", .{ .target = target, .optimize = optimize }).artifact("ra8_imgdec");
-    const gfx_lib = b.dependency("ra8_gfx", .{ .target = target, .optimize = optimize }).artifact("ra8_gfx");
-    const mem_lib = b.dependency("ra8_mem", .{ .target = target, .optimize = optimize }).artifact("ra8_mem");
-    const core_lib = b.dependency("ra8_core", .{ .target = target, .optimize = optimize }).artifact("ra8_core_zig");
+    const webp_dep = b.dependency("fw_webp", .{ .target = target, .optimize = optimize });
+    const webp_lib = webp_dep.artifact("fw_webp");
+    const imgdec_lib = b.dependency("fw_imgdec", .{ .target = target, .optimize = optimize }).artifact("fw_imgdec");
+    const gfx_lib = b.dependency("fw_gfx", .{ .target = target, .optimize = optimize }).artifact("fw_gfx");
+    const mem_lib = b.dependency("fw_mem", .{ .target = target, .optimize = optimize }).artifact("fw_mem");
+    const core_lib = b.dependency("fw_core", .{ .target = target, .optimize = optimize }).artifact("fw_core_zig");
     const arch_lib = b.dependency("ra8_arch", .{ .target = target, .optimize = optimize }).artifact("ra8_arch");
-    const fmt_lib = b.dependency("ra8_fmt", .{ .target = target, .optimize = optimize }).artifact("ra8_fmt");
+    const fmt_lib = b.dependency("fw_fmt", .{ .target = target, .optimize = optimize }).artifact("fw_fmt");
     const posix_lib = b.dependency("ra8_posix", .{ .target = target, .optimize = optimize }).artifact("ra8_posix");
     const if_lib = b.dependency("ra8_if", .{ .target = target, .optimize = optimize }).artifact("if");
     // The viewer needs only the stream units: its read path drives the ra8_io
     // stream ABI, and the one KEEP/DROP member that wanted more (epub_fs.c) is
     // DROP. The narrow root is the same units=stream archive glyph_bench uses.
     const io_lib = b.dependency("ra8_io", .{ .target = target, .optimize = optimize, .units = "stream" }).artifact("ra8_io");
-    const compress_dep = b.dependency("compress", .{ .target = target, .optimize = optimize });
-    const compress_lib = compress_dep.artifact("compress");
+    const compress_dep = b.dependency("fw_compress", .{ .target = target, .optimize = optimize });
+    const compress_lib = compress_dep.artifact("fw_compress");
     const miniz_archive_lib = compress_dep.artifact("miniz_archive");
-    const jof_lib = b.dependency("jof", .{ .target = target, .optimize = optimize }).artifact("jof");
+    const jof_lib = b.dependency("fw_jof", .{ .target = target, .optimize = optimize }).artifact("fw_jof");
     // jof's decode path runs the JPEG backend through the C ABI, so the
-    // ra8_jpeg archive rides the link beside imgdec exactly as the C-era
+    // fw_jpeg archive rides the link beside imgdec exactly as the C-era
     // imgdec target carried it.
-    const jpeg_lib = b.dependency("ra8_jpeg", .{ .target = target, .optimize = optimize }).artifact("ra8_jpeg");
-    const longstrip_lib = b.dependency("longstrip", .{ .target = target, .optimize = optimize }).artifact("longstrip");
+    const jpeg_lib = b.dependency("fw_jpeg", .{ .target = target, .optimize = optimize }).artifact("fw_jpeg");
+    const longstrip_lib = b.dependency("fw_longstrip", .{ .target = target, .optimize = optimize }).artifact("fw_longstrip");
     // unarch's tar members are the Zig archives now (RA8FW-1204): the
     // .cbt / .tar.gz walker and its io seam, no compiled C.
-    // RA8FW-1167 moved epub's miniz arena allocator into the ra8_epub_miniz
+    // RA8FW-1167 moved epub's miniz arena allocator into the fw_epub_miniz
     // archive, so the allocator stops being a compiled C TU here and rides the
     // archive beside the miniz DEFLATE core the epub block still compiles.
-    const fonts_lib = b.dependency("ra8_fonts", .{ .target = target, .optimize = optimize }).artifact("ra8_fonts");
-    const unarch_dep = b.dependency("unarch", .{ .target = target, .optimize = optimize });
+    const fonts_lib = b.dependency("fw_fonts", .{ .target = target, .optimize = optimize }).artifact("fw_fonts");
+    const unarch_dep = b.dependency("fw_unarch", .{ .target = target, .optimize = optimize });
     const unarch_io_lib = unarch_dep.artifact("unarch_io");
     const unarch_tar_lib = unarch_dep.artifact("unarch_tar");
 
@@ -131,44 +131,44 @@ fn addViewerTranslatorIncludes(
     target: std.Build.ResolvedTarget,
     optimize: std.builtin.OptimizeMode,
 ) void {
-    const book_lib = b.dependency("book", .{ .target = target, .optimize = optimize }).artifact("ra8_book");
-    const comic_lib = b.dependency("comic", .{ .target = target, .optimize = optimize }).artifact("comic");
-    const epub_dep = b.dependency("epub", .{ .target = target, .optimize = optimize });
-    const reflow_dep = b.dependency("reflow", .{ .target = target, .optimize = optimize });
-    const webp_dep = b.dependency("webp", .{ .target = target, .optimize = optimize });
-    const imgdec_lib = b.dependency("ra8_imgdec", .{ .target = target, .optimize = optimize }).artifact("ra8_imgdec");
-    const gfx_lib = b.dependency("ra8_gfx", .{ .target = target, .optimize = optimize }).artifact("ra8_gfx");
-    const mem_lib = b.dependency("ra8_mem", .{ .target = target, .optimize = optimize }).artifact("ra8_mem");
-    const core_lib = b.dependency("ra8_core", .{ .target = target, .optimize = optimize }).artifact("ra8_core_zig");
-    const fmt_lib = b.dependency("ra8_fmt", .{ .target = target, .optimize = optimize }).artifact("ra8_fmt");
+    const book_lib = b.dependency("fw_book", .{ .target = target, .optimize = optimize }).artifact("fw_book");
+    const comic_lib = b.dependency("fw_comic", .{ .target = target, .optimize = optimize }).artifact("fw_comic");
+    const epub_dep = b.dependency("fw_epub", .{ .target = target, .optimize = optimize });
+    const reflow_dep = b.dependency("fw_reflow", .{ .target = target, .optimize = optimize });
+    const webp_dep = b.dependency("fw_webp", .{ .target = target, .optimize = optimize });
+    const imgdec_lib = b.dependency("fw_imgdec", .{ .target = target, .optimize = optimize }).artifact("fw_imgdec");
+    const gfx_lib = b.dependency("fw_gfx", .{ .target = target, .optimize = optimize }).artifact("fw_gfx");
+    const mem_lib = b.dependency("fw_mem", .{ .target = target, .optimize = optimize }).artifact("fw_mem");
+    const core_lib = b.dependency("fw_core", .{ .target = target, .optimize = optimize }).artifact("fw_core_zig");
+    const fmt_lib = b.dependency("fw_fmt", .{ .target = target, .optimize = optimize }).artifact("fw_fmt");
     const if_lib = b.dependency("ra8_if", .{ .target = target, .optimize = optimize }).artifact("if");
     const io_lib = b.dependency("ra8_io", .{ .target = target, .optimize = optimize, .units = "stream" }).artifact("ra8_io");
-    const compress_dep = b.dependency("compress", .{ .target = target, .optimize = optimize });
-    const jof_lib = b.dependency("jof", .{ .target = target, .optimize = optimize }).artifact("jof");
-    const jpeg_lib = b.dependency("ra8_jpeg", .{ .target = target, .optimize = optimize }).artifact("ra8_jpeg");
-    const longstrip_lib = b.dependency("longstrip", .{ .target = target, .optimize = optimize }).artifact("longstrip");
-    const unarch_dep = b.dependency("unarch", .{ .target = target, .optimize = optimize });
+    const compress_dep = b.dependency("fw_compress", .{ .target = target, .optimize = optimize });
+    const jof_lib = b.dependency("fw_jof", .{ .target = target, .optimize = optimize }).artifact("fw_jof");
+    const jpeg_lib = b.dependency("fw_jpeg", .{ .target = target, .optimize = optimize }).artifact("fw_jpeg");
+    const longstrip_lib = b.dependency("fw_longstrip", .{ .target = target, .optimize = optimize }).artifact("fw_longstrip");
+    const unarch_dep = b.dependency("fw_unarch", .{ .target = target, .optimize = optimize });
 
     t.addIncludePath(b.path("inc"));
-    t.addIncludePath(b.path("../../apps/shared_libs/jof/seam_shim"));
+    t.addIncludePath(b.path("../../apps/shared_libs/fw_jof/seam_shim"));
     t.addIncludePath(fmt_lib.getEmittedIncludeTree());
     t.addIncludePath(unarch_dep.artifact("unarch_gzip").getEmittedIncludeTree());
     t.addIncludePath(unarch_dep.artifact("unarch_xz").getEmittedIncludeTree());
     t.addIncludePath(book_lib.getEmittedIncludeTree());
     t.addIncludePath(comic_lib.getEmittedIncludeTree());
-    t.addIncludePath(epub_dep.artifact("ra8_epub").getEmittedIncludeTree());
-    t.addIncludePath(epub_dep.artifact("ra8_epub_miniz").getEmittedIncludeTree());
+    t.addIncludePath(epub_dep.artifact("fw_epub").getEmittedIncludeTree());
+    t.addIncludePath(epub_dep.artifact("fw_epub_miniz").getEmittedIncludeTree());
     t.addIncludePath(unarch_dep.artifact("unarch_io").getEmittedIncludeTree());
     t.addIncludePath(unarch_dep.artifact("unarch_tar").getEmittedIncludeTree());
-    t.addIncludePath(b.path("../../libs/ra8_xml/inc"));
-    t.addIncludePath(reflow_dep.artifact("ra8_reflow_parse").getEmittedIncludeTree());
+    t.addIncludePath(b.path("../../libs/fw_xml/inc"));
+    t.addIncludePath(reflow_dep.artifact("fw_reflow_parse").getEmittedIncludeTree());
     t.addIncludePath(longstrip_lib.getEmittedIncludeTree());
     t.addIncludePath(jof_lib.getEmittedIncludeTree());
-    t.addIncludePath(webp_dep.artifact("webp").getEmittedIncludeTree());
+    t.addIncludePath(webp_dep.artifact("fw_webp").getEmittedIncludeTree());
     t.addIncludePath(imgdec_lib.getEmittedIncludeTree());
     t.addIncludePath(gfx_lib.getEmittedIncludeTree());
     t.addIncludePath(jpeg_lib.getEmittedIncludeTree());
-    t.addIncludePath(compress_dep.artifact("compress").getEmittedIncludeTree());
+    t.addIncludePath(compress_dep.artifact("fw_compress").getEmittedIncludeTree());
     t.addIncludePath(compress_dep.artifact("miniz_archive").getEmittedIncludeTree());
     t.addIncludePath(if_lib.getEmittedIncludeTree());
     t.addIncludePath(io_lib.getEmittedIncludeTree());
@@ -252,12 +252,12 @@ pub fn build(b: *std.Build) void {
         \\#include "ra8_attributes.h"
         \\#include "ra8_decomp_limits.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_fmt_io.h"
-        \\#include "ra8_gfx.h"
+        \\#include "fw_fmt_io.h"
+        \\#include "fw_gfx.h"
         \\#include "ra8_img_arena.h"
-        \\#include "ra8_imgdec_name.h"
+        \\#include "fw_imgdec_name.h"
         \\#include "ra8_io_stream.h"
-        \\#include "ra8_tile_cache.h"
+        \\#include "fw_tile_cache.h"
         \\#include "ra8_viewer_output_internal.h"
         \\#include "ra8_viewer_reader.h"
         \\#include "ra8_viewer_reader_internal.h"
@@ -273,7 +273,7 @@ pub fn build(b: *std.Build) void {
         \\#include <sys/stat.h>
         \\#include <time.h>
         \\#include <unistd.h>
-        \\#include "ra8_arena.h"
+        \\#include "fw_arena.h"
         \\#include "ra8_host.h"
         \\#include "ra8_log.h"
         \\
@@ -377,7 +377,7 @@ pub fn build(b: *std.Build) void {
             \\#include <string.h>
             \\#include "ra8_attributes.h"
             \\#include "ra8_err.h"
-            \\#include "ra8_imgdec_name.h"
+            \\#include "fw_imgdec_name.h"
             \\#include "ra8_viewer_reader.h"
             \\
             ,
@@ -426,7 +426,7 @@ pub fn build(b: *std.Build) void {
             \\#include "miniz.h"
             \\#include "ra8_attributes.h"
             \\#include "ra8_err.h"
-            \\#include "ra8_gfx.h"
+            \\#include "fw_gfx.h"
             \\#include "ra8_viewer_reader.h"
             \\#include "reflow.h"
             \\
@@ -449,8 +449,8 @@ pub fn build(b: *std.Build) void {
             \\#include "miniz.h"
             \\#include "ra8_attributes.h"
             \\#include "ra8_err.h"
-            \\#include "ra8_fmt_io.h"
-            \\#include "ra8_imgdec_name.h"
+            \\#include "fw_fmt_io.h"
+            \\#include "fw_imgdec_name.h"
             \\#include "ra8_io_stream.h"
             \\#include "ra8_io_stream_ram.h"
             \\#include "ra8_stbtt_alloc.h"
@@ -576,7 +576,7 @@ pub fn build(b: *std.Build) void {
         cmd.setCwd(b.path("."));
         cmd.addArg(".");
         cmd.addArtifactArg(exe);
-        cmd.addArtifactArg(b.dependency("ra8_fonts", .{ .target = target, .optimize = optimize }).artifact("ra8_fonts"));
+        cmd.addArtifactArg(b.dependency("fw_fonts", .{ .target = target, .optimize = optimize }).artifact("fw_fonts"));
         cmd.addArtifactArg(test_exes[4]);
         integration_step.dependOn(&cmd.step);
     }

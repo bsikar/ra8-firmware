@@ -88,11 +88,11 @@ const k_msg_failr = " FAIL\r\n";
 extern fn ra8_board_bringup(cfg: ?*const Ra8BoardBringupCfg, out: ?*Ra8BoardBringupOut) callconv(.c) u16;
 extern fn ra8_board_uart_console_write(data: ?[*]const u8, len: usize) callconv(.c) u16;
 extern fn ra8_isr_globals_enable() callconv(.c) void;
-extern fn ra8_ui_hit_test(targets: ?[*]const Ra8UiTarget, count: u16, px: i32, py: i32, out_action: ?*u16, out_hit: ?*bool) callconv(.c) u16;
-extern fn ra8_ui_nav_init(nav: ?*Ra8UiNav, root_screen: u16) callconv(.c) u16;
-extern fn ra8_ui_nav_push(nav: ?*Ra8UiNav, screen: u16) callconv(.c) u16;
-extern fn ra8_ui_nav_pop(nav: ?*Ra8UiNav, out_top: ?*u16) callconv(.c) u16;
-extern fn ra8_ui_nav_top(nav: ?*const Ra8UiNav, out_top: ?*u16) callconv(.c) u16;
+extern fn fw_ui_hit_test(targets: ?[*]const Ra8UiTarget, count: u16, px: i32, py: i32, out_action: ?*u16, out_hit: ?*bool) callconv(.c) u16;
+extern fn fw_ui_nav_init(nav: ?*Ra8UiNav, root_screen: u16) callconv(.c) u16;
+extern fn fw_ui_nav_push(nav: ?*Ra8UiNav, screen: u16) callconv(.c) u16;
+extern fn fw_ui_nav_pop(nav: ?*Ra8UiNav, out_top: ?*u16) callconv(.c) u16;
+extern fn fw_ui_nav_top(nav: ?*const Ra8UiNav, out_top: ?*u16) callconv(.c) u16;
 
 fn iuPrint(msg: []const u8) void {
     _ = ra8_board_uart_console_write(msg.ptr, msg.len);
@@ -128,7 +128,7 @@ fn iuPrintUint(val_in: u32) void {
 fn iuTap(px: i32, py: i32, want_hit: bool, want_act: u16, hits: *u32) bool {
     var action: u16 = 0;
     var hit = false;
-    if (ra8_ui_hit_test(&k_iu_targets, k_iu_targets.len, px, py, &action, &hit) != k_ra8_ok) return false;
+    if (fw_ui_hit_test(&k_iu_targets, k_iu_targets.len, px, py, &action, &hit) != k_ra8_ok) return false;
     if (hit) hits.* +%= 1;
     if (hit != want_hit) return false;
     return if (want_hit) action == want_act else true;
@@ -137,14 +137,14 @@ fn iuTap(px: i32, py: i32, want_hit: bool, want_act: u16, hits: *u32) bool {
 fn iuNavCheck() bool {
     var nav = Ra8UiNav{};
     var top: u16 = 0;
-    if (ra8_ui_nav_init(&nav, k_iu_screen_library) != k_ra8_ok) return false;
-    if (ra8_ui_nav_top(&nav, &top) != k_ra8_ok or top != k_iu_screen_library) return false;
-    if (ra8_ui_nav_push(&nav, k_iu_screen_reading) != k_ra8_ok) return false;
-    if (ra8_ui_nav_top(&nav, &top) != k_ra8_ok or top != k_iu_screen_reading) return false;
+    if (fw_ui_nav_init(&nav, k_iu_screen_library) != k_ra8_ok) return false;
+    if (fw_ui_nav_top(&nav, &top) != k_ra8_ok or top != k_iu_screen_library) return false;
+    if (fw_ui_nav_push(&nav, k_iu_screen_reading) != k_ra8_ok) return false;
+    if (fw_ui_nav_top(&nav, &top) != k_ra8_ok or top != k_iu_screen_reading) return false;
     var new_top: u16 = 0;
-    if (ra8_ui_nav_pop(&nav, &new_top) != k_ra8_ok or new_top != k_iu_screen_library) return false;
-    if (ra8_ui_nav_pop(&nav, &new_top) == k_ra8_ok) return false;
-    return ra8_ui_nav_top(&nav, &top) == k_ra8_ok and top == k_iu_screen_library;
+    if (fw_ui_nav_pop(&nav, &new_top) != k_ra8_ok or new_top != k_iu_screen_library) return false;
+    if (fw_ui_nav_pop(&nav, &new_top) == k_ra8_ok) return false;
+    return fw_ui_nav_top(&nav, &top) == k_ra8_ok and top == k_iu_screen_library;
 }
 
 fn setupOrHalt() void {

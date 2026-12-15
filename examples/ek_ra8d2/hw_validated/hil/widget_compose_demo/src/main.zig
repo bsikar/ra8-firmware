@@ -1,4 +1,4 @@
-//! Nested ra8_widget tree composited on the live GLCDC panel.
+//! Nested fw_widget tree composited on the live GLCDC panel.
 
 const std = @import("std");
 const abi = @import("widget_abi.zig");
@@ -150,26 +150,26 @@ fn statusRender(w_opt: ?*abi.Widget) callconv(.c) void {
     st.renders += 1;
     var fbuf: [24]u8 = undefined;
     const fstr = fmtFrame(&fbuf, st.frame);
-    _ = abi.ra8_gfx_rect(w.rect.x, w.rect.y, w.rect.w, w.rect.h, k_col_status_bg, true);
+    _ = abi.fw_gfx_rect(w.rect.x, w.rect.y, w.rect.w, w.rect.h, k_col_status_bg, true);
     const tx = w.rect.x + k_pad;
-    _ = abi.ra8_gfx_text_out(tx, w.rect.y + k_pad, "widget-compose-demo  status bar", &abi.ra8_gfx_font_8x16, k_col_text, k_col_status_bg);
-    _ = abi.ra8_gfx_text_out(tx, w.rect.y + k_pad + k_line_h, fstr, &abi.ra8_gfx_font_8x16, k_col_dim, k_col_status_bg);
+    _ = abi.fw_gfx_text_out(tx, w.rect.y + k_pad, "widget-compose-demo  status bar", &abi.fw_gfx_font_8x16, k_col_text, k_col_status_bg);
+    _ = abi.fw_gfx_text_out(tx, w.rect.y + k_pad + k_line_h, fstr, &abi.fw_gfx_font_8x16, k_col_dim, k_col_status_bg);
 }
 
 fn tileRender(w_opt: ?*abi.Widget) callconv(.c) void {
     const w = w_opt orelse return;
     const t: *WcTileCtx = @ptrCast(@alignCast(w.ctx orelse return));
     t.renders += 1;
-    _ = abi.ra8_gfx_rect(w.rect.x, w.rect.y, w.rect.w, w.rect.h, t.bg, true);
+    _ = abi.fw_gfx_rect(w.rect.x, w.rect.y, w.rect.w, w.rect.h, t.bg, true);
     const tx = w.rect.x + k_pad;
-    _ = abi.ra8_gfx_text_out(tx, w.rect.y + k_pad, t.label, &abi.ra8_gfx_font_8x16, k_col_text, t.bg);
-    _ = abi.ra8_gfx_text_out(tx, w.rect.y + k_pad + 2 * k_line_h, "nested in the body panel", &abi.ra8_gfx_font_8x16, k_col_dim, t.bg);
+    _ = abi.fw_gfx_text_out(tx, w.rect.y + k_pad, t.label, &abi.fw_gfx_font_8x16, k_col_text, t.bg);
+    _ = abi.fw_gfx_text_out(tx, w.rect.y + k_pad + 2 * k_line_h, "nested in the body panel", &abi.fw_gfx_font_8x16, k_col_dim, t.bg);
 }
 
 fn footerRender(w_opt: ?*abi.Widget) callconv(.c) void {
     const w = w_opt orelse return;
-    _ = abi.ra8_gfx_rect(w.rect.x, w.rect.y, w.rect.w, w.rect.h, k_col_footer_bg, true);
-    _ = abi.ra8_gfx_text_out(w.rect.x + k_pad, w.rect.y + @divTrunc(@as(i32, k_footer_h), 4), "ra8_widget_panel: nested tree, damage-tracked flush", &abi.ra8_gfx_font_8x16, k_col_dim, k_col_footer_bg);
+    _ = abi.fw_gfx_rect(w.rect.x, w.rect.y, w.rect.w, w.rect.h, k_col_footer_bg, true);
+    _ = abi.fw_gfx_text_out(w.rect.x + k_pad, w.rect.y + @divTrunc(@as(i32, k_footer_h), 4), "fw_widget_panel: nested tree, damage-tracked flush", &abi.fw_gfx_font_8x16, k_col_dim, k_col_footer_bg);
 }
 
 const k_status_vt: abi.WidgetVtable = .{ .render = statusRender };
@@ -185,18 +185,18 @@ fn buildTree() bool {
     leafInit(&s_body_kids[k_w_right], &k_tile_vt, &s_right, 0, 1);
     leafInit(&s_root_kids[k_w_status], &k_status_vt, &s_status, k_status_h, 0);
     leafInit(&s_root_kids[k_w_footer], &k_footer_vt, null, k_footer_h, 0);
-    if (abi.ra8_widget_panel_init(&s_root_kids[k_w_body], &s_body_panel) != abi.k_ra8_ok) return false;
+    if (abi.fw_widget_panel_init(&s_root_kids[k_w_body], &s_body_panel) != abi.k_ra8_ok) return false;
     s_root_kids[k_w_body].flex = 1;
-    return abi.ra8_widget_panel_init(&s_root, &s_root_panel) == abi.k_ra8_ok;
+    return abi.fw_widget_panel_init(&s_root, &s_root_panel) == abi.k_ra8_ok;
 }
 
 fn compose(dmg: *abi.Rect, hint: *u8, dirty: *u16) u32 {
     const frame: abi.Rect = .{ .x = 0, .y = 0, .w = k_fb_w, .h = k_fb_h };
-    return abi.ra8_widget_panel_compose(&s_root, &frame, dmg, hint, dirty);
+    return abi.fw_widget_panel_compose(&s_root, &frame, dmg, hint, dirty);
 }
 
 fn invalidateAll(refresh: u8) void {
-    for (&s_root_kids) |*k| _ = abi.ra8_widget_invalidate(k, refresh);
+    for (&s_root_kids) |*k| _ = abi.fw_widget_invalidate(k, refresh);
 }
 
 const k_display_cfg: abi.DisplayCfg = .{
@@ -241,7 +241,7 @@ fn selfcheck(crc0: *u32, d0: *u16, crc1: *u32, d1: *u16) bool {
     s_left.renders = 0;
     s_right.renders = 0;
     s_status.frame += 1;
-    _ = abi.ra8_widget_invalidate(&s_root_kids[k_w_status], abi.k_ra8_widget_refresh_fast);
+    _ = abi.fw_widget_invalidate(&s_root_kids[k_w_status], abi.k_ra8_widget_refresh_fast);
     dmg = .{};
     hint = abi.k_ra8_widget_refresh_none;
     nd = 0;
@@ -279,7 +279,7 @@ export fn main() callconv(.c) void {
     printHex(crc1);
     print(" flush=512x44 hint=fast PASS\r\n");
 
-    _ = abi.ra8_gfx_clear(k_col_clear);
+    _ = abi.fw_gfx_clear(k_col_clear);
     invalidateAll(abi.k_ra8_widget_refresh_quality);
     var dmg: abi.Rect = .{};
     var hint: u8 = abi.k_ra8_widget_refresh_none;
@@ -288,7 +288,7 @@ export fn main() callconv(.c) void {
 
     while (true) {
         s_status.frame += 1;
-        _ = abi.ra8_widget_invalidate(&s_root_kids[k_w_status], abi.k_ra8_widget_refresh_fast);
+        _ = abi.fw_widget_invalidate(&s_root_kids[k_w_status], abi.k_ra8_widget_refresh_fast);
         var d2: abi.Rect = .{};
         var h2: u8 = abi.k_ra8_widget_refresh_none;
         var n2: u16 = 0;

@@ -16,7 +16,7 @@
 
 #include <stdint.h>
 
-#include "ra8_c6link.h"
+#include "fw_c6link.h"
 #include "ra8_err.h"
 
 /**
@@ -108,7 +108,7 @@ c6_cam_audio_snapshot_wav(const uint8_t** out_wav, uint32_t* out_bytes, uint32_t
  * writing one: the packet pool, IP instance, protocol enables and DHCP client
  * all live in the facade, and this application keeps only its four buffers, the
  * sizing enum that names them, and the TCP enable the HTTP server needs. The
- * lease is copied field for field out of ::ra8_wifi_lease_t.
+ * lease is copied field for field out of ::fw_wifi_lease_t.
  * @param[in]  link Open, associated C6 link the NetX driver bridges onto.
  * @param[in]  mac  Station address to stamp on the interface.
  * @param[out] out  Lease to fill; zeroed first, and left zeroed on failure.
@@ -126,7 +126,7 @@ c6_cam_audio_snapshot_wav(const uint8_t** out_wav, uint32_t* out_bytes, uint32_t
  * @since 0.1.0
  */
 [[nodiscard]] ra8_err_t
-c6_cam_net_up(ra8_c6link_t* link, const ra8_c6link_mac_t* mac, c6_cam_lease_t* out);
+c6_cam_net_up(fw_c6link_t* link, const fw_c6link_mac_t* mac, c6_cam_lease_t* out);
 
 /** @brief Serve the browser UI and fresh JPEG frames forever. */
 [[noreturn]] void c6_cam_http_serve(void);

@@ -1,7 +1,7 @@
 # `tools/translate_eval`
 
 License-clean multilingual (`ja`, `zh`, `ko` -> `en`) evaluation set and host
-benchmarking harness for `libs/ra8_translate`.
+benchmarking harness for `libs/fw_translate`.
 
 ## Evaluation Set Provenance & Licensing
 
@@ -14,16 +14,16 @@ academic-only manga dataset images or annotations are included.
 
 1. **Detection (`Det P`, `Det R`, `Det F1`)**:
    Greedy 1-to-1 bounding-box matching at `IoU >= 0.50`, executing
-   `ra8_translate_det_post_f32` (`float`) vs `ra8_translate_det_post_i8`
+   `fw_translate_det_post_f32` (`float`) vs `fw_translate_det_post_i8`
    (`host_i8`, including furigana suppression).
 2. **OCR (`OCR CER`)**:
    Codepoint-level Levenshtein Character Error Rate (`edits / ref_codepoints`)
-   over UTF-8 scalar values, executing `ra8_translate_ctc_decode_f32` vs
-   `ra8_translate_ctc_decode_i8` on `TCHR` charsets.
+   over UTF-8 scalar values, executing `fw_translate_ctc_decode_f32` vs
+   `fw_translate_ctc_decode_i8` on `TCHR` charsets.
 3. **Translation (`NMT chrF`)**:
    Character n-gram F-score (`chrF6`, `n = 1..6`, `beta = 2.0`, reported in
    percent `0..100`) comparing pre-quant float32 scoring (`float`) vs quantized
-   `TMNT` `ra8_translate_marian_greedy_decode` + `ra8_translate_tok_decode`
+   `TMNT` `fw_translate_marian_greedy_decode` + `fw_translate_tok_decode`
    (`host_i8`) and reporting total weight bytes read.
 
 ## Running From One Command

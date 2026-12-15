@@ -4,6 +4,6 @@
     .description = "On-silicon NIST/RFC KAT for the tf-psa-crypto software backend",
     .libs = .{"ra8_board_ek_ra8d2"},
     .local = .{
-        .zig_archives = .{.{ .dep = "ra8_tls", .artifact = "ra8_tls_compat" }},
+        .zig_archives = .{.{ .dep = "fw_tls", .artifact = "fw_tls_compat" }},
     },
 }

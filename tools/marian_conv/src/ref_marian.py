@@ -321,7 +321,7 @@ class TmntSlotView:
 
 
 class TmntRunner:
-    """Host quantized int8 executor mirroring `libs/ra8_translate/src/internal/marian.zig`."""
+    """Host quantized int8 executor mirroring `libs/fw_translate/src/internal/marian.zig`."""
 
     def __init__(self, raw: bytes) -> None:
         """Parse, verify CRC-32, and bind all tensors from a `TMNT` buffer."""

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Bring the ESP32-C6 Wi-Fi station up through the ra8_c6link facade.
+//! Bring the ESP32-C6 Wi-Fi station up through the fw_c6link facade.
 
 const std = @import("std");
 const con = @import("c6_wifi_console.zig");
@@ -127,15 +127,15 @@ extern fn ra8_err_to_str(err: u16) callconv(.c) [*:0]const u8;
 extern fn ra8_esp_hosted_port_init(cfg: *const Ra8EspHostedPortCfg) callconv(.c) u16;
 extern fn ra8_esp_hosted_mem_dump(label: [*:0]const u8) callconv(.c) void;
 extern fn ra8_esp_hosted_c6link_bind(out: *Ra8C6linkTransport) callconv(.c) u16;
-extern fn ra8_c6link_open(link: *Ra8C6link, cfg: *const Ra8C6linkCfg) callconv(.c) u16;
-extern fn ra8_c6link_await_ready(link: *Ra8C6link, max_xfers: u16, out: *Ra8C6linkFwVersion) callconv(.c) u16;
-extern fn ra8_c6link_poll(link: *Ra8C6link, max_xfers: u16, stats: ?*con.Ra8C6linkStats) callconv(.c) u16;
-extern fn ra8_c6link_last_fault(link: *const Ra8C6link, out: *Ra8C6linkFault) callconv(.c) u16;
-extern fn ra8_c6link_wifi_start(link: *Ra8C6link) callconv(.c) u16;
-extern fn ra8_c6link_wifi_stop(link: *Ra8C6link) callconv(.c) u16;
-extern fn ra8_c6link_wifi_mac(link: *Ra8C6link, out: *con.Ra8C6linkMac) callconv(.c) u16;
-extern fn ra8_c6link_wifi_scan(link: *Ra8C6link, out: [*]Ra8C6linkApInfo, max: u16, count: *u16) callconv(.c) u16;
-extern fn ra8_c6link_capture_bind(
+extern fn fw_c6link_open(link: *Ra8C6link, cfg: *const Ra8C6linkCfg) callconv(.c) u16;
+extern fn fw_c6link_await_ready(link: *Ra8C6link, max_xfers: u16, out: *Ra8C6linkFwVersion) callconv(.c) u16;
+extern fn fw_c6link_poll(link: *Ra8C6link, max_xfers: u16, stats: ?*con.Ra8C6linkStats) callconv(.c) u16;
+extern fn fw_c6link_last_fault(link: *const Ra8C6link, out: *Ra8C6linkFault) callconv(.c) u16;
+extern fn fw_c6link_wifi_start(link: *Ra8C6link) callconv(.c) u16;
+extern fn fw_c6link_wifi_stop(link: *Ra8C6link) callconv(.c) u16;
+extern fn fw_c6link_wifi_mac(link: *Ra8C6link, out: *con.Ra8C6linkMac) callconv(.c) u16;
+extern fn fw_c6link_wifi_scan(link: *Ra8C6link, out: [*]Ra8C6linkApInfo, max: u16, count: *u16) callconv(.c) u16;
+extern fn fw_c6link_capture_bind(
     cap: *Ra8C6linkCapture,
     inner: *const Ra8C6linkTransport,
     sink: *const fn (?*anyopaque, [*]const u8, u16) callconv(.c) void,
@@ -204,7 +204,7 @@ fn c6WifiOnEvent(ctx: ?*anyopaque, ev: *const Ra8C6linkEvent) callconv(.c) void 
 
 fn c6WifiReportFault(what: [*:0]const u8, err: u16) void {
     var fault = Ra8C6linkFault{};
-    _ = ra8_c6link_last_fault(&s_c6_wifi_link, &fault);
+    _ = fw_c6link_last_fault(&s_c6_wifi_link, &fault);
     con.c6_wifi_puts("c6_wifi: ");
     con.c6_wifi_puts(what);
     con.c6_wifi_puts(" failed err=");
@@ -248,7 +248,7 @@ fn c6WifiPhaseIdentity(fw_in: *const Ra8C6linkFwVersion) bool {
 
 fn c6WifiPhaseScan() bool {
     var found: u16 = 0;
-    const scanned = ra8_c6link_wifi_scan(&s_c6_wifi_link, &s_c6_wifi_aps, k_c6_wifi_scan_max, &found);
+    const scanned = fw_c6link_wifi_scan(&s_c6_wifi_link, &s_c6_wifi_aps, k_c6_wifi_scan_max, &found);
     if (scanned != k_ra8_ok) {
         c6WifiReportFault("wifi_scan", scanned);
         return false;
@@ -272,7 +272,7 @@ fn c6WifiPhaseScan() bool {
 }
 
 fn c6WifiPhaseStation() bool {
-    const started = ra8_c6link_wifi_start(&s_c6_wifi_link);
+    const started = fw_c6link_wifi_start(&s_c6_wifi_link);
     if (started != k_ra8_ok) {
         c6WifiReportFault("wifi_start", started);
         return false;
@@ -280,14 +280,14 @@ fn c6WifiPhaseStation() bool {
     con.c6_wifi_puts("c6_wifi: station started (WifiInit + SetWifiMode + WifiStart accepted)\r\n");
 
     var drain = con.Ra8C6linkStats{};
-    _ = ra8_c6link_poll(&s_c6_wifi_link, k_c6_wifi_drain_polls, &drain);
+    _ = fw_c6link_poll(&s_c6_wifi_link, k_c6_wifi_drain_polls, &drain);
     con.c6_wifi_print_stats("drain", &drain);
 
     var mac = con.Ra8C6linkMac{};
-    const readen = ra8_c6link_wifi_mac(&s_c6_wifi_link, &mac);
+    const readen = fw_c6link_wifi_mac(&s_c6_wifi_link, &mac);
     if (readen != k_ra8_ok) {
         c6WifiReportFault("wifi_mac", readen);
-        _ = ra8_c6link_wifi_stop(&s_c6_wifi_link);
+        _ = fw_c6link_wifi_stop(&s_c6_wifi_link);
         return false;
     }
     con.c6_wifi_puts("c6_wifi: station mac=");
@@ -295,7 +295,7 @@ fn c6WifiPhaseStation() bool {
     con.c6_wifi_puts("\r\n");
 
     const scanned = c6WifiPhaseScan();
-    const stopped = ra8_c6link_wifi_stop(&s_c6_wifi_link);
+    const stopped = fw_c6link_wifi_stop(&s_c6_wifi_link);
     if (stopped != k_ra8_ok) {
         c6WifiReportFault("wifi_stop", stopped);
         return false;
@@ -318,14 +318,14 @@ fn c6WifiOpenLink() u16 {
     if (seam != k_ra8_ok) return seam;
     if (k_enable_capture) {
         const port = cfg.transport;
-        const bound = ra8_c6link_capture_bind(&s_c6_wifi_capture, &port, c6WifiCaptureSink, null, &cfg.transport);
+        const bound = fw_c6link_capture_bind(&s_c6_wifi_capture, &port, c6WifiCaptureSink, null, &cfg.transport);
         if (bound != k_ra8_ok) return bound;
     }
     cfg.arena = &s_c6_wifi_arena;
     cfg.arena_bytes = s_c6_wifi_arena.len;
     cfg.event_cb = c6WifiOnEvent;
     cfg.cb_ctx = null;
-    return ra8_c6link_open(&s_c6_wifi_link, &cfg);
+    return fw_c6link_open(&s_c6_wifi_link, &cfg);
 }
 
 fn c6WifiHeartbeat(passed: bool) noreturn {
@@ -348,7 +348,7 @@ fn c6WifiPhaseReady(out: *Ra8C6linkFwVersion) bool {
         con.c6_wifi_puts("c6_wifi: FAIL could not open the link\r\n");
         return false;
     }
-    const ready = ra8_c6link_await_ready(&s_c6_wifi_link, k_ra8_c6link_announce_transfers, out);
+    const ready = fw_c6link_await_ready(&s_c6_wifi_link, k_ra8_c6link_announce_transfers, out);
     con.c6_wifi_puts("c6_wifi: await_ready=");
     con.c6_wifi_puts(ra8_err_to_str(ready));
     con.c6_wifi_puts("\r\n");
@@ -380,9 +380,9 @@ fn c6WifiWorkerEntry(thread_input: u32) callconv(.c) void {
     con.c6_wifi_put_u32(s_c6_wifi_events);
     con.c6_wifi_puts("\r\n");
     if (station) {
-        con.c6_wifi_puts("c6_wifi: PASS ra8_c6link drove the coprocessor station up and read its address\r\n");
+        con.c6_wifi_puts("c6_wifi: PASS fw_c6link drove the coprocessor station up and read its address\r\n");
     } else {
-        con.c6_wifi_puts("c6_wifi: FAIL station bring-up through ra8_c6link did not complete\r\n");
+        con.c6_wifi_puts("c6_wifi: FAIL station bring-up through fw_c6link did not complete\r\n");
     }
     ra8_esp_hosted_mem_dump("c6_wifi_link");
     c6WifiHeartbeat(station);

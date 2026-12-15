@@ -6,7 +6,7 @@
 const std = @import("std");
 const c = @import("c");
 const np = @import("network_provision");
-const ra8_core = @import("ra8_core");
+const fw_core = @import("fw_core");
 const console = @import("console_abi.zig");
 
 var s_cpuclk_hz: u32 = 0;
@@ -16,7 +16,7 @@ var s_worker: c.TX_THREAD = std.mem.zeroes(c.TX_THREAD);
 var s_worker_name = "c6_cam_stream".*;
 var s_worker_stack: [c.k_c6_cam_worker_stack]u8 align(8) = @splat(0);
 var s_arena: [c.k_c6_cam_arena_bytes]u8 = @splat(0);
-var s_link: c.ra8_c6link_t = std.mem.zeroes(c.ra8_c6link_t);
+var s_link: c.fw_c6link_t = std.mem.zeroes(c.fw_c6link_t);
 var s_events: u32 = 0;
 var s_connected: u8 = 0;
 var s_disconnected: u8 = 0;
@@ -58,7 +58,7 @@ fn setupOrHalt() void {
     console.puts("c6_cam: entering C6 handshake\r\n");
 }
 
-fn onEvent(ctx: ?*anyopaque, event_opt: ?*const c.ra8_c6link_event_t) callconv(.c) void {
+fn onEvent(ctx: ?*anyopaque, event_opt: ?*const c.fw_c6link_event_t) callconv(.c) void {
     _ = ctx;
     const event = event_opt orelse return;
     @atomicStore(u32, &s_events, @atomicLoad(u32, &s_events, .monotonic) + 1, .monotonic);
@@ -79,7 +79,7 @@ fn reportFault(stage: [*:0]const u8, err: c.ra8_err_t) void {
 }
 
 fn openLink() c.ra8_err_t {
-    var cfg: c.ra8_c6link_cfg_t = std.mem.zeroes(c.ra8_c6link_cfg_t);
+    var cfg: c.fw_c6link_cfg_t = std.mem.zeroes(c.fw_c6link_cfg_t);
     const err = c.ra8_esp_hosted_c6link_bind(&cfg.transport);
     if (err != c.k_ra8_ok) return err;
     cfg.arena = &s_arena;
@@ -87,12 +87,12 @@ fn openLink() c.ra8_err_t {
     cfg.event_cb = onEvent;
     cfg.rx_cb = c.nx_ether_driver_c6_rx;
     cfg.cb_ctx = null;
-    return c.ra8_c6link_open(&s_link, &cfg);
+    return c.fw_c6link_open(&s_link, &cfg);
 }
 
 fn waitConnected() bool {
     for (0..c.k_c6_cam_assoc_polls) |_| {
-        _ = c.ra8_c6link_poll(&s_link, c.k_ra8_c6link_announce_transfers, null);
+        _ = c.fw_c6link_poll(&s_link, c.k_ra8_c6link_announce_transfers, null);
         if (@atomicLoad(u8, &s_connected, .monotonic) != 0) return true;
         if (@atomicLoad(u8, &s_disconnected, .monotonic) != 0) return false;
         _ = c.tx_thread_sleep(c.k_c6_cam_assoc_gap_ms);
@@ -107,8 +107,8 @@ fn prepareLink() bool {
     console.puts("\r\n");
     if (err_open != c.k_ra8_ok) return false;
 
-    var version = std.mem.zeroes(c.ra8_c6link_fw_version_t);
-    const err_ready = c.ra8_c6link_await_ready(&s_link, c.k_ra8_c6link_announce_transfers, &version);
+    var version = std.mem.zeroes(c.fw_c6link_fw_version_t);
+    const err_ready = c.fw_c6link_await_ready(&s_link, c.k_ra8_c6link_announce_transfers, &version);
     if (err_ready != c.k_ra8_ok) {
         reportFault("await_ready", err_ready);
         return false;
@@ -123,29 +123,29 @@ fn prepareLink() bool {
     return true;
 }
 
-fn associate(mac: *c.ra8_c6link_mac_t, credentials: *const np.Credentials) bool {
-    var err = c.ra8_c6link_wifi_start(&s_link);
+fn associate(mac: *c.fw_c6link_mac_t, credentials: *const np.Credentials) bool {
+    var err = c.fw_c6link_wifi_start(&s_link);
     if (err != c.k_ra8_ok) {
         reportFault("wifi_start", err);
         return false;
     }
-    err = c.ra8_c6link_wifi_mac(&s_link, mac);
+    err = c.fw_c6link_wifi_mac(&s_link, mac);
     if (err != c.k_ra8_ok) {
         reportFault("wifi_mac", err);
         return false;
     }
-    var station: c.ra8_c6link_sta_cfg_t = std.mem.zeroes(c.ra8_c6link_sta_cfg_t);
-    err = c.ra8_c6link_sta_cfg_set(&station, &credentials.ssid, &credentials.psk);
+    var station: c.fw_c6link_sta_cfg_t = std.mem.zeroes(c.fw_c6link_sta_cfg_t);
+    err = c.fw_c6link_sta_cfg_set(&station, &credentials.ssid, &credentials.psk);
     if (err != c.k_ra8_ok) {
-        ra8_core.secure.memzero(&station, @sizeOf(@TypeOf(station)));
+        fw_core.secure.memzero(&station, @sizeOf(@TypeOf(station)));
         reportFault("sta_cfg_set", err);
         return false;
     }
     @atomicStore(u8, &s_connected, 0, .monotonic);
     @atomicStore(u8, &s_disconnected, 0, .monotonic);
     @atomicStore(u16, &s_disconnect_reason, 0, .monotonic);
-    err = c.ra8_c6link_wifi_join(&s_link, &station);
-    ra8_core.secure.memzero(&station, @sizeOf(@TypeOf(station)));
+    err = c.fw_c6link_wifi_join(&s_link, &station);
+    fw_core.secure.memzero(&station, @sizeOf(@TypeOf(station)));
     if (err != c.k_ra8_ok) {
         reportFault("wifi_join", err);
         return false;
@@ -165,7 +165,7 @@ fn associate(mac: *c.ra8_c6link_mac_t, credentials: *const np.Credentials) bool 
 }
 
 fn join(lease: *c.c6_cam_lease_t, credentials: *const np.Credentials) bool {
-    var mac = std.mem.zeroes(c.ra8_c6link_mac_t);
+    var mac = std.mem.zeroes(c.fw_c6link_mac_t);
     if (!associate(&mac, credentials)) return false;
     const err = c.c6_cam_net_up(&s_link, &mac, lease);
     if (err != c.k_ra8_ok or !lease.bound) {

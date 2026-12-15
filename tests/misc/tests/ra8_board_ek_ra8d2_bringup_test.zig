@@ -9,7 +9,7 @@
 
 const std = @import("std");
 const c = @import("c");
-const ra8_core = @import("ra8_core");
+const fw_core = @import("fw_core");
 const soc = @import("soc_ra8");
 
 const k_bringup_oscsf_all_ready: u8 = 0xFF;
@@ -19,7 +19,7 @@ const k_bringup_poison_hz: u32 = 0xDEAD;
 fn resetState() void {
     c.ra8_fake_mmap_reset();
     c.ra8_fake_mmio_reset();
-    ra8_core.pin_validator.reset();
+    fw_core.pin_validator.reset();
 }
 
 fn oscsfPreseed() void {
@@ -79,7 +79,7 @@ test "bringup: LED pin conflict propagated" {
     oscsfPreseed();
     var led1_pin: c.ra8_port_pin_t = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_led_pin(c.k_ra8_board_led1, &led1_pin));
-    try std.testing.expectEqual(c.k_ra8_ok, ra8_core.pin_validator.claim(led1_pin, "test.led1.conflict"));
+    try std.testing.expectEqual(c.k_ra8_ok, fw_core.pin_validator.claim(led1_pin, "test.led1.conflict"));
     var cfg = std.mem.zeroes(c.ra8_board_bringup_cfg_t);
     cfg.leds_mask = c.k_ra8_board_bringup_led1;
     var out = std.mem.zeroes(c.ra8_board_bringup_out_t);
@@ -106,6 +106,6 @@ test "bringup: full prologue, console + LEDs + interrupts" {
     while (led < c.k_ra8_board_led_count) : (led += 1) {
         var pin: c.ra8_port_pin_t = 0;
         try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_led_pin(led, &pin));
-        try std.testing.expect(ra8_core.pin_validator.claim(pin, "test.led.after") != c.k_ra8_ok);
+        try std.testing.expect(fw_core.pin_validator.claim(pin, "test.led.after") != c.k_ra8_ok);
     }
 }

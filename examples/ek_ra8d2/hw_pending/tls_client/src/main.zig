@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! TLS client over `ra8_tls` + `ra8_net_pal` (NetX Duo transport).
+//! TLS client over `fw_tls` + `ra8_net_pal` (NetX Duo transport).
 
 const std = @import("std");
 
@@ -86,22 +86,22 @@ const ra8_rsip_config_t = extern struct {
     run_bist: bool = false,
 };
 
-const ra8_tls_transport_t = extern struct {
+const fw_tls_transport_t = extern struct {
     send: ?*const fn (?*anyopaque, ?[*]const u8, usize, ?*usize) callconv(.c) ra8_err_t = null,
     recv: ?*const fn (?*anyopaque, ?[*]u8, usize, ?*usize) callconv(.c) ra8_err_t = null,
     ctx: ?*anyopaque = null,
 };
 
-const ra8_tls_session_cfg_t = extern struct {
-    transport: ra8_tls_transport_t = .{},
+const fw_tls_session_cfg_t = extern struct {
+    transport: fw_tls_transport_t = .{},
     server_name: ?[*:0]const u8 = null,
     verify_mode: u8 = 0,
     ca_pem: ?[*:0]const u8 = null,
     ca_pem_len: usize = 0,
 };
 
-const ra8_tls_session_handle = opaque {};
-const ra8_tls_session_t = ?*ra8_tls_session_handle;
+const fw_tls_session_handle = opaque {};
+const fw_tls_session_t = ?*fw_tls_session_handle;
 
 extern fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) callconv(.c) ra8_err_t;
 extern fn ra8_board_ethernet_init() callconv(.c) ra8_err_t;
@@ -176,23 +176,23 @@ extern fn _nxe_packet_data_retrieve(pkt: *NX_PACKET, buf: *anyopaque, copied: *u
 extern fn _nxe_tcp_socket_send(sock: *NX_TCP_SOCKET, pkt: *?*NX_PACKET, wait_opt: u32) callconv(.c) u32;
 extern fn _nxe_tcp_socket_receive(sock: *NX_TCP_SOCKET, pkt: *?*NX_PACKET, wait_opt: u32) callconv(.c) u32;
 
-extern fn ra8_tls_mss_clamp(mtu: u16, out_mss: *u16) callconv(.c) ra8_err_t;
-extern fn ra8_tls_global_init() callconv(.c) ra8_err_t;
-extern fn ra8_tls_global_deinit() callconv(.c) ra8_err_t;
-extern fn ra8_tls_session_open(out_session: *ra8_tls_session_t, cfg: *const ra8_tls_session_cfg_t) callconv(.c) ra8_err_t;
-extern fn ra8_tls_session_close(session: ra8_tls_session_t) callconv(.c) ra8_err_t;
-extern fn ra8_tls_handshake(session: ra8_tls_session_t) callconv(.c) ra8_err_t;
-extern fn ra8_tls_send(session: ra8_tls_session_t, buf: [*]const u8, len: usize, out_sent: *usize) callconv(.c) ra8_err_t;
-extern fn ra8_tls_recv(session: ra8_tls_session_t, buf: [*]u8, len: usize, out_received: *usize) callconv(.c) ra8_err_t;
-extern fn ra8_tls_get_cipher_suite(session: ra8_tls_session_t, out_id: *u16, out_name: [*]u8, name_cap: usize) callconv(.c) ra8_err_t;
-extern fn ra8_tls_get_verify_result(session: ra8_tls_session_t, out_flags: *u32) callconv(.c) ra8_err_t;
+extern fn fw_tls_mss_clamp(mtu: u16, out_mss: *u16) callconv(.c) ra8_err_t;
+extern fn fw_tls_global_init() callconv(.c) ra8_err_t;
+extern fn fw_tls_global_deinit() callconv(.c) ra8_err_t;
+extern fn fw_tls_session_open(out_session: *fw_tls_session_t, cfg: *const fw_tls_session_cfg_t) callconv(.c) ra8_err_t;
+extern fn fw_tls_session_close(session: fw_tls_session_t) callconv(.c) ra8_err_t;
+extern fn fw_tls_handshake(session: fw_tls_session_t) callconv(.c) ra8_err_t;
+extern fn fw_tls_send(session: fw_tls_session_t, buf: [*]const u8, len: usize, out_sent: *usize) callconv(.c) ra8_err_t;
+extern fn fw_tls_recv(session: fw_tls_session_t, buf: [*]u8, len: usize, out_received: *usize) callconv(.c) ra8_err_t;
+extern fn fw_tls_get_cipher_suite(session: fw_tls_session_t, out_id: *u16, out_name: [*]u8, name_cap: usize) callconv(.c) ra8_err_t;
+extern fn fw_tls_get_verify_result(session: fw_tls_session_t, out_flags: *u32) callconv(.c) ra8_err_t;
 
 const k_demo_mac = [6]u8{ 0x02, 0x00, 0x00, 0x00, 0x00, 0x03 };
 const k_demo_ip = [4]u8{ 192, 168, 1, 42 };
 const k_demo_mask = [4]u8{ 255, 255, 255, 0 };
 const k_demo_gw = [4]u8{ 192, 168, 1, 1 };
 const k_demo_server_name = "endpoint.test";
-const k_demo_record = "PING over ra8_tls\n";
+const k_demo_record = "PING over fw_tls\n";
 
 var s_packet_pool: NX_PACKET_POOL = .{};
 var s_ip: NX_IP = .{};
@@ -348,37 +348,37 @@ fn demoTcpConnect() u32 {
     return _nxe_tcp_client_socket_connect(&s_tls_socket, demoPackIp(&k_demo_gw), k_demo_tls_port, k_demo_connect_ticks);
 }
 
-fn demoHandshake(session: ra8_tls_session_t) ra8_err_t {
+fn demoHandshake(session: fw_tls_session_t) ra8_err_t {
     for (0..k_demo_handshake_max) |_| {
-        const err = ra8_tls_handshake(session);
+        const err = fw_tls_handshake(session);
         if (err != k_ra8_err_would_block) return err;
     }
     return k_ra8_err_timeout;
 }
 
-fn demoExchange(session: ra8_tls_session_t, got: []u8) ra8_err_t {
+fn demoExchange(session: fw_tls_session_t, got: []u8) ra8_err_t {
     var sent: usize = 0;
     var err: ra8_err_t = k_ra8_err_would_block;
     var i: u32 = 0;
     while (i < k_demo_io_max and err == k_ra8_err_would_block) : (i += 1) {
-        err = ra8_tls_send(session, k_demo_record.ptr, k_demo_record.len, &sent);
+        err = fw_tls_send(session, k_demo_record.ptr, k_demo_record.len, &sent);
     }
     if (err != k_ra8_ok) return err;
     var got_n: usize = 0;
     err = k_ra8_err_would_block;
     i = 0;
     while (i < k_demo_io_max and err == k_ra8_err_would_block) : (i += 1) {
-        err = ra8_tls_recv(session, got.ptr, got.len, &got_n);
+        err = fw_tls_recv(session, got.ptr, got.len, &got_n);
     }
     return err;
 }
 
-fn demoReport(session: ra8_tls_session_t) void {
+fn demoReport(session: fw_tls_session_t) void {
     var id: u16 = 0;
     var name: [k_ra8_tls_cipher_name_cap]u8 = @splat(0);
     var flags: u32 = k_demo_verify_unset;
-    _ = ra8_tls_get_cipher_suite(session, &id, &name, name.len);
-    _ = ra8_tls_get_verify_result(session, &flags);
+    _ = fw_tls_get_cipher_suite(session, &id, &name, name.len);
+    _ = fw_tls_get_verify_result(session, &flags);
     demoPrint("[tls] cipher=");
     demoPrintCStr(&name);
     demoPrint(if (flags == 0) " verify=OK\r\n" else " verify=UNVERIFIED\r\n");
@@ -386,21 +386,21 @@ fn demoReport(session: ra8_tls_session_t) void {
 
 fn demoRunTls() ra8_err_t {
     var mss: u16 = 0;
-    if (ra8_tls_mss_clamp(k_demo_mtu, &mss) != k_ra8_ok) return k_ra8_err_invalid_arg;
+    if (fw_tls_mss_clamp(k_demo_mtu, &mss) != k_ra8_ok) return k_ra8_err_invalid_arg;
     demoPrint("[tls] MSS clamp applied\r\n");
 
-    var err = ra8_tls_global_init();
+    var err = fw_tls_global_init();
     if (err != k_ra8_ok) return err;
 
-    const cfg = ra8_tls_session_cfg_t{
+    const cfg = fw_tls_session_cfg_t{
         .transport = .{ .send = tlsTransportSend, .recv = tlsTransportRecv, .ctx = &s_tls_socket },
         .server_name = k_demo_server_name.ptr,
         .verify_mode = k_ra8_tls_verify_optional,
     };
-    var session: ra8_tls_session_t = null;
-    err = ra8_tls_session_open(&session, &cfg);
+    var session: fw_tls_session_t = null;
+    err = fw_tls_session_open(&session, &cfg);
     if (err != k_ra8_ok) {
-        _ = ra8_tls_global_deinit();
+        _ = fw_tls_global_deinit();
         return err;
     }
     err = demoHandshake(session);
@@ -409,8 +409,8 @@ fn demoRunTls() ra8_err_t {
         err = demoExchange(session, &got);
         demoReport(session);
     }
-    _ = ra8_tls_session_close(session);
-    _ = ra8_tls_global_deinit();
+    _ = fw_tls_session_close(session);
+    _ = fw_tls_global_deinit();
     return err;
 }
 
@@ -443,6 +443,6 @@ pub export fn tx_application_define(_: ?*anyopaque) callconv(.c) void {
 pub export fn main() callconv(.c) void {
     demoSetupOrHalt();
     ra8_isr_globals_enable();
-    demoPrint("[tls] booting ThreadX + NetX Duo + ra8_tls...\r\n");
+    demoPrint("[tls] booting ThreadX + NetX Duo + fw_tls...\r\n");
     _tx_initialize_kernel_enter();
 }

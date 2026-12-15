@@ -21,7 +21,7 @@ const off_target = builtin.target.os.tag != .freestanding;
 
 const tag: [*:0]const u8 = "ROLLBACK";
 
-const ra8_log_emit_error = @import("ra8_core").log.emitError;
+const ra8_log_emit_error = @import("fw_core").log.emitError;
 const hal_abi = @import("ra8_hal").abi;
 const ra8_flash_arc_read = hal_abi.ra8_flash_arc_read;
 const ra8_flash_arc_increment = hal_abi.ra8_flash_arc_increment;

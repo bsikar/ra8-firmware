@@ -6,7 +6,7 @@
 const builtin = @import("builtin");
 const std = @import("std");
 const c = @import("c");
-const ra8_core = @import("ra8_core");
+const fw_core = @import("fw_core");
 
 const TrapMode = enum(u8) {
     pipe_and_exit = 0,
@@ -75,7 +75,7 @@ test "sbrk trap: enters the fatal sink with the heap-free policy tag" {
         _ = std.c.close(fds[0]);
         s_pipe_wr = fds[1];
         s_trap_mode = .pipe_and_exit;
-        _ = ra8_core.sbrk.trap(k_sbrk_incr);
+        _ = fw_core.sbrk.trap(k_sbrk_incr);
         std.c._exit(k_child_returned);
     }
 
@@ -120,7 +120,7 @@ test "sbrk trap: forked child halts and never returns from _sbrk" {
             _ = std.c.prctl(k_pr_set_dumpable, @as(c_ulong, 0));
         }
         s_trap_mode = .die;
-        _ = ra8_core.sbrk.trap(k_sbrk_incr);
+        _ = fw_core.sbrk.trap(k_sbrk_incr);
         std.c._exit(k_child_returned);
     }
 

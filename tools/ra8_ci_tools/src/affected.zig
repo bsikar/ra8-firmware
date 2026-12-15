@@ -83,13 +83,13 @@ fn findOwningModule(alloc: std.mem.Allocator, p: []const u8, modules: *const std
 }
 
 fn mapThirdPartySharedLib(p: []const u8, modules: *const std.StringHashMap(void), out: *std.StringHashMap(void)) !bool {
-    if (std.mem.startsWith(u8, p, "apps/shared_libs/zig_deflate/")) {
-        if (modules.contains("apps/shared_libs/epub")) try out.put("apps/shared_libs/epub", {});
+    if (std.mem.startsWith(u8, p, "apps/shared_libs/fw_deflate/")) {
+        if (modules.contains("apps/shared_libs/fw_epub")) try out.put("apps/shared_libs/fw_epub", {});
         return true;
     }
-    if (std.mem.startsWith(u8, p, "libs/ra8_imgdec/") or std.mem.startsWith(u8, p, "libs/ra8_zig_ttf/")) {
-        if (modules.contains("apps/shared_libs/reflow")) try out.put("apps/shared_libs/reflow", {});
-        if (modules.contains("apps/shared_libs/rabook_compile")) try out.put("apps/shared_libs/rabook_compile", {});
+    if (std.mem.startsWith(u8, p, "libs/fw_imgdec/") or std.mem.startsWith(u8, p, "libs/fw_ttf/")) {
+        if (modules.contains("apps/shared_libs/fw_reflow")) try out.put("apps/shared_libs/fw_reflow", {});
+        if (modules.contains("apps/shared_libs/fw_rabook_compile")) try out.put("apps/shared_libs/fw_rabook_compile", {});
         return true;
     }
     return false;
@@ -478,9 +478,9 @@ pub fn runSelftest(alloc: std.mem.Allocator, io: std.Io, repo_root: []const u8, 
         try stderr.flush();
         return 1;
     }
-    const box_plan = try planAffected(alloc, &graph, &.{"libs/ra8_box/src/ra8_box.c"});
+    const box_plan = try planAffected(alloc, &graph, &.{"libs/fw_box/src/fw_box.c"});
     if (!std.mem.eql(u8, box_plan.mode, "scoped") or !box_plan.run_host_tests or box_plan.host_targets.len == 0) {
-        try stderr.writeAll("FAIL affected selftest: libs/ra8_box did not produce scoped host plan\n");
+        try stderr.writeAll("FAIL affected selftest: libs/fw_box did not produce scoped host plan\n");
         try stderr.flush();
         return 1;
     }

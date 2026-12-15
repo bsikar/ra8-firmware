@@ -51,7 +51,7 @@ fn nagHit(x: i32, y: i32) bool {
 
 fn handleReadingTap(x: i32, y: i32) bool {
     const back: abi.Ra8UiRect = .{ .x = 0, .y = 0, .w = abi.k_er_back_w, .h = abi.k_er_statusbar_h };
-    if (abi.ra8_ui_rect_contains(&back, x, y)) {
+    if (abi.fw_ui_rect_contains(&back, x, y)) {
         if (state.s_loc_back_count > 0) {
             state.s_loc_back_count -= 1;
             const loc = state.s_loc_back[state.s_loc_back_count];
@@ -60,7 +60,7 @@ fn handleReadingTap(x: i32, y: i32) bool {
             return true;
         }
         var prev: u16 = 0;
-        return abi.ra8_ui_nav_pop(&state.s_nav, &prev) == abi.k_ra8_ok;
+        return abi.fw_ui_nav_pop(&state.s_nav, &prev) == abi.k_ra8_ok;
     }
     if (screens.readingLinkTap(x, y)) return true;
     if (fig_zoom.readingFigureTap(x, y)) return true;
@@ -70,13 +70,13 @@ fn handleReadingTap(x: i32, y: i32) bool {
 fn handleKeyboardTap(x: i32, y: i32) bool {
     var action: u16 = abi.k_er_act_none;
     var hit = false;
-    _ = abi.ra8_ui_hit_test(&state.s_targets, state.s_target_count, x, y, &action, &hit);
+    _ = abi.fw_ui_hit_test(&state.s_targets, state.s_target_count, x, y, &action, &hit);
     if (!hit or action < abi.k_er_act_key_base) return false;
     const idx: u8 = @intCast(action - abi.k_er_act_key_base);
     _ = abi.ra8_kbd_apply(&state.s_query, &state.s_kb, idx);
     if (state.s_query.committed) {
         var prev: u16 = abi.k_er_screen_library;
-        return abi.ra8_ui_nav_pop(&state.s_nav, &prev) == abi.k_ra8_ok;
+        return abi.fw_ui_nav_pop(&state.s_nav, &prev) == abi.k_ra8_ok;
     }
     return true;
 }
@@ -90,23 +90,23 @@ fn handleTap(x: i32, y: i32) bool {
         return true;
     }
     var top: u16 = abi.k_er_screen_library;
-    _ = abi.ra8_ui_nav_top(&state.s_nav, &top);
+    _ = abi.fw_ui_nav_top(&state.s_nav, &top);
     if (top == abi.k_er_screen_reading) return handleReadingTap(x, y);
     if (top == abi.k_er_screen_keyboard) return handleKeyboardTap(x, y);
 
     var action: u16 = abi.k_er_act_none;
     var hit = false;
-    _ = abi.ra8_ui_hit_test(&state.s_targets, state.s_target_count, x, y, &action, &hit);
+    _ = abi.fw_ui_hit_test(&state.s_targets, state.s_target_count, x, y, &action, &hit);
     if (hit and action == abi.k_er_act_open_book) {
         state.s_reading_page = 0;
         state.s_chapter_idx = 0;
         state.s_loc_back_count = 0;
         state.s_pending_event = abi.k_display_event_open;
-        return abi.ra8_ui_nav_push(&state.s_nav, abi.k_er_screen_reading) == abi.k_ra8_ok;
+        return abi.fw_ui_nav_push(&state.s_nav, abi.k_er_screen_reading) == abi.k_ra8_ok;
     }
     if (hit and action == abi.k_er_act_search) {
         _ = abi.ra8_kbd_text_init(&state.s_query);
-        return abi.ra8_ui_nav_push(&state.s_nav, abi.k_er_screen_keyboard) == abi.k_ra8_ok;
+        return abi.fw_ui_nav_push(&state.s_nav, abi.k_er_screen_keyboard) == abi.k_ra8_ok;
     }
     return false;
 }
@@ -154,7 +154,7 @@ pub fn pollButtons() void {
     s_was_sw1 = sw1;
     s_was_sw2 = sw2;
     var top: u16 = abi.k_er_screen_library;
-    _ = abi.ra8_ui_nav_top(&state.s_nav, &top);
+    _ = abi.fw_ui_nav_top(&state.s_nav, &top);
     if (top != abi.k_er_screen_reading or fig_zoom.active() or !(fresh1 or fresh2)) return;
     if (screens.applyPageturn(pageturn.buttonsToDir(fresh1, fresh2))) {
         chrome.renderCurrent();
@@ -193,7 +193,7 @@ pub fn pollBattery() void {
     if (!readBattery(&soc, &chg)) return;
     state.s_batt_soc = soc;
     var nag: u8 = abi.k_ra8_batt_nag_none;
-    if (abi.ra8_batt_update(&state.s_batt_mon, soc, chg, &nag) != abi.k_ra8_ok) return;
+    if (abi.fw_batt_update(&state.s_batt_mon, soc, chg, &nag) != abi.k_ra8_ok) return;
     const prev = state.s_batt_nag;
     const recover = abi.k_ra8_batt_low_pct + abi.k_ra8_batt_rearm_margin;
     if (nag != abi.k_ra8_batt_nag_none) {

@@ -61,11 +61,11 @@
       "--dep", "image", "--dep", "slot", "-Mprogram=src/internal/program.zig",
       "-Mslot=src/internal/slot.zig",
       "--dep", "upd_err", "--dep", "pipeline", "--dep", "upd_session",
-      "-Mbundle=../ra8_update/src/internal/bundle.zig",
+      "-Mbundle=../fw_update/src/internal/bundle.zig",
       "--dep", "upd_err", "--dep", "pipeline",
-      "-Mupd_session=../ra8_update/src/internal/session.zig",
-      "--dep", "upd_err", "-Mpipeline=../ra8_update/src/internal/pipeline.zig",
-      "-Mupd_err=../ra8_update/src/internal/err.zig"
+      "-Mupd_session=../fw_update/src/internal/session.zig",
+      "--dep", "upd_err", "-Mpipeline=../fw_update/src/internal/pipeline.zig",
+      "-Mupd_err=../fw_update/src/internal/err.zig"
     ],
     "src/mram_port.zig": [
       "--dep", "err", "--dep", "program",
@@ -92,10 +92,10 @@
       "--dep", "err", "--dep", "program", "-Mmram_port=src/mram_port.zig",
       "--dep", "image", "--dep", "slot", "-Mprogram=src/internal/program.zig",
       "-Mslot=src/internal/slot.zig", "-Mimage=src/internal/image.zig", "-Merr=src/internal/err.zig",
-      "--dep", "upd_err", "--dep", "pipeline", "--dep", "upd_session", "-Mbundle=../ra8_update/src/internal/bundle.zig",
-      "--dep", "upd_err", "--dep", "pipeline", "-Mupd_session=../ra8_update/src/internal/session.zig",
-      "--dep", "upd_err", "-Mpipeline=../ra8_update/src/internal/pipeline.zig",
-      "-Mupd_err=../ra8_update/src/internal/err.zig"
+      "--dep", "upd_err", "--dep", "pipeline", "--dep", "upd_session", "-Mbundle=../fw_update/src/internal/bundle.zig",
+      "--dep", "upd_err", "--dep", "pipeline", "-Mupd_session=../fw_update/src/internal/session.zig",
+      "--dep", "upd_err", "-Mpipeline=../fw_update/src/internal/pipeline.zig",
+      "-Mupd_err=../fw_update/src/internal/err.zig"
     ],
     "src/boot_state_abi.zig": [
       "--dep", "boot_state", "--dep", "dfu_pipeline", "--dep", "err", "--dep", "slot", "--dep", "mram_port",
@@ -106,10 +106,10 @@
       "--dep", "image", "--dep", "slot", "-Mprogram=src/internal/program.zig", "-Merr=src/internal/err.zig",
       "--dep", "crc32", "--dep", "image", "--dep", "slot", "-Mboot_state=src/internal/boot_state.zig",
       "-Mslot=src/internal/slot.zig", "-Mimage=src/internal/image.zig", "-Mcrc32=src/internal/crc32.zig",
-      "--dep", "upd_err", "--dep", "pipeline", "--dep", "upd_session", "-Mbundle=../ra8_update/src/internal/bundle.zig",
-      "--dep", "upd_err", "--dep", "pipeline", "-Mupd_session=../ra8_update/src/internal/session.zig",
-      "--dep", "upd_err", "-Mpipeline=../ra8_update/src/internal/pipeline.zig",
-      "-Mupd_err=../ra8_update/src/internal/err.zig"
+      "--dep", "upd_err", "--dep", "pipeline", "--dep", "upd_session", "-Mbundle=../fw_update/src/internal/bundle.zig",
+      "--dep", "upd_err", "--dep", "pipeline", "-Mupd_session=../fw_update/src/internal/session.zig",
+      "--dep", "upd_err", "-Mpipeline=../fw_update/src/internal/pipeline.zig",
+      "-Mupd_err=../fw_update/src/internal/err.zig"
     ],
     "src/dfu_host_abi.zig": [
       "--dep", "err", "--dep", "hal", "--dep", "proto", "--dep", "session",
@@ -140,10 +140,10 @@
       "--dep", "image", "-Mlaunch=src/internal/launch.zig",
       "--dep", "crc32", "--dep", "image", "--dep", "slot", "-Mdfu_boot_abi=src/dfu_boot_abi.zig",
       "-Mslot=src/internal/slot.zig", "-Mimage=src/internal/image.zig", "-Mcrc32=src/internal/crc32.zig", "-Merr=src/internal/err.zig",
-      "--dep", "upd_err", "--dep", "pipeline", "--dep", "upd_session", "-Mbundle=../ra8_update/src/internal/bundle.zig",
-      "--dep", "upd_err", "--dep", "pipeline", "-Mupd_session=../ra8_update/src/internal/session.zig",
-      "--dep", "upd_err", "-Mpipeline=../ra8_update/src/internal/pipeline.zig",
-      "-Mupd_err=../ra8_update/src/internal/err.zig"
+      "--dep", "upd_err", "--dep", "pipeline", "--dep", "upd_session", "-Mbundle=../fw_update/src/internal/bundle.zig",
+      "--dep", "upd_err", "--dep", "pipeline", "-Mupd_session=../fw_update/src/internal/session.zig",
+      "--dep", "upd_err", "-Mpipeline=../fw_update/src/internal/pipeline.zig",
+      "-Mupd_err=../fw_update/src/internal/err.zig"
     ],
     "src/root.zig": [
       "--dep", "dfu_host_abi", "--dep", "dfu_boot_abi", "--dep", "launch_abi", "--dep", "program_abi", "--dep", "boot_state_abi",
@@ -171,10 +171,10 @@
       "--dep", "err", "--dep", "hal", "--dep", "proto", "--dep", "tune", "-Mcontrol=src/internal/control.zig",
       "-Mtune=src/internal/tune.zig", "-Mproto=src/internal/proto.zig",
       "--dep", "err", "-Mhal=src/internal/hal.zig", "-Merr=src/internal/err.zig",
-      "--dep", "upd_err", "--dep", "pipeline", "--dep", "upd_session", "-Mbundle=../ra8_update/src/internal/bundle.zig",
-      "--dep", "upd_err", "--dep", "pipeline", "-Mupd_session=../ra8_update/src/internal/session.zig",
-      "--dep", "upd_err", "-Mpipeline=../ra8_update/src/internal/pipeline.zig",
-      "-Mupd_err=../ra8_update/src/internal/err.zig"
+      "--dep", "upd_err", "--dep", "pipeline", "--dep", "upd_session", "-Mbundle=../fw_update/src/internal/bundle.zig",
+      "--dep", "upd_err", "--dep", "pipeline", "-Mupd_session=../fw_update/src/internal/session.zig",
+      "--dep", "upd_err", "-Mpipeline=../fw_update/src/internal/pipeline.zig",
+      "-Mupd_err=../fw_update/src/internal/err.zig"
     ]
   },
   "minimum_tests": 44

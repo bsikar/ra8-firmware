@@ -12,10 +12,10 @@ const c_header =
     \\#include <stdint.h>
     \\#include "ra8_attributes.h"
     \\#include "ra8_err.h"
-    \\#include "ra8_glyph_atlas.h"
+    \\#include "fw_glyph_atlas.h"
     \\#include "ra8_host.h"
     \\#include "ra8_io_stream.h"
-    \\#include "ra8_keycache.h"
+    \\#include "fw_keycache.h"
     \\#include "ra8_log.h"
     \\
 ;
@@ -27,16 +27,16 @@ pub fn build(b: *std.Build) void {
     const posix_dep = b.dependency("ra8_posix", .{ .target = target, .optimize = optimize });
     const if_dep = b.dependency("ra8_if", .{ .target = target, .optimize = optimize });
     const io_dep = b.dependency("ra8_io", .{ .target = target, .optimize = optimize, .units = "stream" });
-    const mem_dep = b.dependency("ra8_mem", .{ .target = target, .optimize = optimize });
-    const core_dep = b.dependency("ra8_core", .{ .target = target, .optimize = optimize });
+    const mem_dep = b.dependency("fw_mem", .{ .target = target, .optimize = optimize });
+    const core_dep = b.dependency("fw_core", .{ .target = target, .optimize = optimize });
     const arch_dep = b.dependency("ra8_arch", .{ .target = target, .optimize = optimize });
 
     const posix_lib = posix_dep.artifact("ra8_posix");
     const if_lib = if_dep.artifact("if");
     const io_lib = io_dep.artifact("ra8_io");
-    const mem_lib = mem_dep.artifact("ra8_mem");
-    const core_c_lib = core_dep.artifact("ra8_core");
-    const core_lib = core_dep.artifact("ra8_core_zig");
+    const mem_lib = mem_dep.artifact("fw_mem");
+    const core_c_lib = core_dep.artifact("fw_core");
+    const core_lib = core_dep.artifact("fw_core_zig");
     const arch_lib = arch_dep.artifact("ra8_arch");
 
     const hdr = b.addWriteFiles().add("glyph_bench_c.h", c_header);

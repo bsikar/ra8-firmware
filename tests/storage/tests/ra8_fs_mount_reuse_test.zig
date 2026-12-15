@@ -16,7 +16,7 @@ fn formatAndMount(fs_type: c.ra8_fs_type_t, label: [*:0]const u8) !*c.ra8_fs_mou
     return h.?;
 }
 
-test "ra8_fs mount reuse: FAT16 slot reused for exFAT keeps no stale field" {
+test "fw_fs mount reuse: FAT16 slot reused for exFAT keeps no stale field" {
     fmt_fix.internal_alloc_garbage_card(@intCast(k_reuse_blocks));
     defer fmt_fix.internal_free_volume();
 
@@ -37,7 +37,7 @@ test "ra8_fs mount reuse: FAT16 slot reused for exFAT keeps no stale field" {
     try std.testing.expect(exf.partition_base_lba != 0);
 }
 
-test "ra8_fs mount reuse: exFAT slot reused for FAT16 keeps no stale field" {
+test "fw_fs mount reuse: exFAT slot reused for FAT16 keeps no stale field" {
     fmt_fix.internal_alloc_garbage_card(@intCast(k_reuse_blocks));
     defer fmt_fix.internal_free_volume();
 

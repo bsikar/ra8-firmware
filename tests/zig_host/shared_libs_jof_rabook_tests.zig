@@ -26,7 +26,7 @@ const common_suites = [_]SuiteSpec{
     .{
         .name = "fuzz_jof",
         .suite_name = "app_jof",
-        .root_source_file = "../apps/shared_libs/jof/tests/fuzz_jof_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_jof/tests/fuzz_jof_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -41,7 +41,7 @@ const common_suites = [_]SuiteSpec{
     .{
         .name = "fuzz_jof_produce",
         .suite_name = "app_jof",
-        .root_source_file = "../apps/shared_libs/jof/tests/fuzz_jof_produce_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_jof/tests/fuzz_jof_produce_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -57,23 +57,23 @@ const common_suites = [_]SuiteSpec{
     .{
         .name = "test_jof",
         .suite_name = "app_jof",
-        .root_source_file = "../apps/shared_libs/jof/tests/jof_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_jof/tests/jof_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
         \\#include <stdint.h>
         \\#include "jof.h"
-        \\#include "ra8_compress.h"
+        \\#include "fw_compress.h"
         \\#include "ra8_err.h"
         \\
         ,
-        .extra_include_dirs = &.{"../apps/shared_libs/jof/seam_shim"},
+        .extra_include_dirs = &.{"../apps/shared_libs/fw_jof/seam_shim"},
         .miniz_macros = true,
     },
     .{
         .name = "test_jof_audit",
         .suite_name = "app_jof",
-        .root_source_file = "../apps/shared_libs/jof/tests/jof_audit_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_jof/tests/jof_audit_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -86,7 +86,7 @@ const common_suites = [_]SuiteSpec{
     .{
         .name = "test_jof_edges",
         .suite_name = "app_jof",
-        .root_source_file = "../apps/shared_libs/jof/tests/jof_edges_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_jof/tests/jof_edges_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -101,7 +101,7 @@ const common_suites = [_]SuiteSpec{
     .{
         .name = "test_jof_png_hostile",
         .suite_name = "app_jof",
-        .root_source_file = "../apps/shared_libs/jof/tests/jof_png_hostile_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_jof/tests/jof_png_hostile_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -113,13 +113,13 @@ const common_suites = [_]SuiteSpec{
         \\#include "ra8_err.h"
         \\
         ,
-        .extra_include_dirs = &.{ "../apps/shared_libs/jof/tests/inc", "../apps/shared_libs/jof/seam_shim" },
+        .extra_include_dirs = &.{ "../apps/shared_libs/fw_jof/tests/inc", "../apps/shared_libs/fw_jof/seam_shim" },
         .miniz_macros = true,
     },
     .{
         .name = "test_jof_probe_dims",
         .suite_name = "app_jof",
-        .root_source_file = "../apps/shared_libs/jof/tests/jof_probe_dims_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_jof/tests/jof_probe_dims_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -134,7 +134,7 @@ const common_suites = [_]SuiteSpec{
     .{
         .name = "test_jof_produce",
         .suite_name = "app_jof",
-        .root_source_file = "../apps/shared_libs/jof/tests/jof_produce_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_jof/tests/jof_produce_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -143,7 +143,7 @@ const common_suites = [_]SuiteSpec{
         \\#include "jof_produce.h"
         \\#include "ra8_err.h"
         \\#include "ra8_img_arena.h"
-        \\#include "ra8_jpeg_sw.h"
+        \\#include "fw_jpeg_sw.h"
         \\#include "stb_image.h"
         \\
         ,
@@ -152,7 +152,7 @@ const common_suites = [_]SuiteSpec{
     .{
         .name = "test_jof_produce_guards",
         .suite_name = "app_jof",
-        .root_source_file = "../apps/shared_libs/jof/tests/jof_produce_guards_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_jof/tests/jof_produce_guards_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -163,13 +163,13 @@ const common_suites = [_]SuiteSpec{
         \\#include "ra8_err.h"
         \\
         ,
-        .extra_include_dirs = &.{"../apps/shared_libs/jof/seam_shim"},
+        .extra_include_dirs = &.{"../apps/shared_libs/fw_jof/seam_shim"},
         .miniz_macros = true,
     },
     .{
         .name = "test_jof_produce_reject",
         .suite_name = "app_jof",
-        .root_source_file = "../apps/shared_libs/jof/tests/jof_produce_reject_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_jof/tests/jof_produce_reject_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -184,7 +184,7 @@ const common_suites = [_]SuiteSpec{
     .{
         .name = "test_jof_produce_webp",
         .suite_name = "app_jof",
-        .root_source_file = "../apps/shared_libs/jof/tests/jof_produce_webp_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_jof/tests/jof_produce_webp_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -200,7 +200,7 @@ const common_suites = [_]SuiteSpec{
     .{
         .name = "test_ra8_rabook_color_parity",
         .suite_name = "app_rabook_compile",
-        .root_source_file = "../apps/shared_libs/rabook_compile/tests/ra8_rabook_color_parity_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_rabook_compile/tests/fw_rabook_color_parity_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -212,12 +212,12 @@ const common_suites = [_]SuiteSpec{
         \\#include "stb_image.h"
         \\
         ,
-        .extra_include_dirs = &.{"../apps/shared_libs/rabook_compile/tests/inc"},
+        .extra_include_dirs = &.{"../apps/shared_libs/fw_rabook_compile/tests/inc"},
     },
     .{
         .name = "test_ra8_rabook_downscale_parity",
         .suite_name = "app_rabook_compile",
-        .root_source_file = "../apps/shared_libs/rabook_compile/tests/ra8_rabook_downscale_parity_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_rabook_compile/tests/fw_rabook_downscale_parity_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -227,12 +227,12 @@ const common_suites = [_]SuiteSpec{
         \\#include "rabook_downscale_parity_fixture.h"
         \\
         ,
-        .extra_include_dirs = &.{"../apps/shared_libs/rabook_compile/tests/inc"},
+        .extra_include_dirs = &.{"../apps/shared_libs/fw_rabook_compile/tests/inc"},
     },
     .{
         .name = "test_rabook_compile",
         .suite_name = "app_rabook_compile",
-        .root_source_file = "../apps/shared_libs/rabook_compile/tests/rabook_compile_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_rabook_compile/tests/rabook_compile_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -240,18 +240,18 @@ const common_suites = [_]SuiteSpec{
         \\#include "book.h"
         \\#include "ra8_err.h"
         \\#include "ra8_log.h"
-        \\#include "ra8_rabook_xml_shim.h"
+        \\#include "fw_rabook_xml_shim.h"
         \\#include "rabook_compile.h"
         \\#include "rabook_compile_test_fixture.h"
         \\
         ,
-        .extra_include_dirs = &.{"../apps/shared_libs/rabook_compile/tests/inc"},
+        .extra_include_dirs = &.{"../apps/shared_libs/fw_rabook_compile/tests/inc"},
         .needs_rabook_fixture = true,
     },
     .{
         .name = "test_rabook_compile_cov",
         .suite_name = "app_rabook_compile",
-        .root_source_file = "../apps/shared_libs/rabook_compile/tests/rabook_compile_cov_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_rabook_compile/tests/rabook_compile_cov_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -266,7 +266,7 @@ const common_suites = [_]SuiteSpec{
     .{
         .name = "test_rabook_compile_stream",
         .suite_name = "app_rabook_compile",
-        .root_source_file = "../apps/shared_libs/rabook_compile/tests/rabook_compile_stream_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_rabook_compile/tests/rabook_compile_stream_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -278,30 +278,30 @@ const common_suites = [_]SuiteSpec{
         \\#include "rabook_compile_test_fixture.h"
         \\
         ,
-        .extra_include_dirs = &.{"../apps/shared_libs/rabook_compile/tests/inc"},
+        .extra_include_dirs = &.{"../apps/shared_libs/fw_rabook_compile/tests/inc"},
         .needs_rabook_fixture = true,
     },
     .{
         .name = "test_rabook_container",
         .suite_name = "app_rabook_compile",
-        .root_source_file = "../apps/shared_libs/rabook_compile/tests/rabook_container_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_rabook_compile/tests/rabook_container_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
         \\#include <stdint.h>
         \\#include "book.h"
-        \\#include "ra8_compress.h"
+        \\#include "fw_compress.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_rabook_container.h"
+        \\#include "fw_rabook_container.h"
         \\
         ,
-        .extra_include_dirs = &.{"../apps/shared_libs/jof/seam_shim"},
+        .extra_include_dirs = &.{"../apps/shared_libs/fw_jof/seam_shim"},
         .miniz_macros = true,
     },
     .{
         .name = "test_rabook_gray4",
         .suite_name = "app_rabook_compile",
-        .root_source_file = "../apps/shared_libs/rabook_compile/tests/rabook_gray4_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_rabook_compile/tests/rabook_gray4_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -314,7 +314,7 @@ const common_suites = [_]SuiteSpec{
     .{
         .name = "test_rabook_pipeline",
         .suite_name = "app_rabook_compile",
-        .root_source_file = "../apps/shared_libs/rabook_compile/tests/rabook_pipeline_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_rabook_compile/tests/rabook_pipeline_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -322,7 +322,7 @@ const common_suites = [_]SuiteSpec{
         \\#include "book.h"
         \\#include "epub.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_fs.h"
+        \\#include "fw_fs.h"
         \\#include "ra8_log.h"
         \\#include "ra8_img_arena.h"
         \\#include "rabook_compile.h"
@@ -338,12 +338,12 @@ const common_suites = [_]SuiteSpec{
         \\extern const uint32_t k_realbook_golden_noimg_len;
         \\
         ,
-        .extra_include_dirs = &.{"../apps/shared_libs/rabook_compile/tests/inc"},
+        .extra_include_dirs = &.{"../apps/shared_libs/fw_rabook_compile/tests/inc"},
     },
     .{
         .name = "test_rabook_pipeline_err",
         .suite_name = "app_rabook_compile",
-        .root_source_file = "../apps/shared_libs/rabook_compile/tests/rabook_pipeline_err_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_rabook_compile/tests/rabook_pipeline_err_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -351,7 +351,7 @@ const common_suites = [_]SuiteSpec{
         \\#include "book.h"
         \\#include "epub.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_fs.h"
+        \\#include "fw_fs.h"
         \\#include "ra8_img_arena.h"
         \\#include "ra8_log.h"
         \\#include "rabook_compile.h"
@@ -362,15 +362,15 @@ const common_suites = [_]SuiteSpec{
     .{
         .name = "test_rabook_raster",
         .suite_name = "app_rabook_compile",
-        .root_source_file = "../apps/shared_libs/rabook_compile/tests/rabook_raster_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_rabook_compile/tests/rabook_raster_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
         \\#include <stdint.h>
         \\#include "book.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_jpeg_sw.h"
-        \\#include "ra8_rabook_raster.h"
+        \\#include "fw_jpeg_sw.h"
+        \\#include "fw_rabook_raster.h"
         \\#include "ra8_webp_arena.h"
         \\#include "reflow_image.h"
         \\
@@ -380,7 +380,7 @@ const common_suites = [_]SuiteSpec{
     .{
         .name = "test_rabook_import_crc",
         .suite_name = "app_rabook_import",
-        .root_source_file = "../apps/shared_libs/rabook_import/tests/rabook_import_crc_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_rabook_import/tests/rabook_import_crc_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -388,18 +388,18 @@ const common_suites = [_]SuiteSpec{
         \\#include "ra8_err.h"
         \\
         ,
-        .extra_include_dirs = &.{"../apps/shared_libs/rabook_import/src"},
+        .extra_include_dirs = &.{"../apps/shared_libs/fw_rabook_import/src"},
     },
     .{
         .name = "test_rabook_import",
         .suite_name = "app_rabook_import",
-        .root_source_file = "../apps/shared_libs/rabook_import/tests/rabook_import_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_rabook_import/tests/rabook_import_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
         \\#include <stdint.h>
         \\#include "ra8_err.h"
-        \\#include "ra8_fs.h"
+        \\#include "fw_fs.h"
         \\#include "ra8_log.h"
         \\
         ,
@@ -407,7 +407,7 @@ const common_suites = [_]SuiteSpec{
     .{
         .name = "test_rabook_import_streamed",
         .suite_name = "app_rabook_import",
-        .root_source_file = "../apps/shared_libs/rabook_import/tests/rabook_import_streamed_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_rabook_import/tests/rabook_import_streamed_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -415,10 +415,10 @@ const common_suites = [_]SuiteSpec{
         \\#include "book.h"
         \\#include "epub.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_fs.h"
+        \\#include "fw_fs.h"
         \\#include "ra8_img_arena.h"
         \\#include "ra8_log.h"
-        \\#include "ra8_vmem.h"
+        \\#include "fw_vmem.h"
         \\extern const uint8_t  s_parity_epub[];
         \\extern const uint32_t k_parity_epub_len;
         \\extern const uint8_t  s_parity_golden[];
@@ -427,12 +427,12 @@ const common_suites = [_]SuiteSpec{
         \\extern const uint32_t k_parity_golden_noimg_len;
         \\
         ,
-        .extra_include_dirs = &.{"../apps/shared_libs/rabook_compile/tests/inc"},
+        .extra_include_dirs = &.{"../apps/shared_libs/fw_rabook_compile/tests/inc"},
     },
     .{
         .name = "test_rabook_import_m33",
         .suite_name = "app_rabook_import",
-        .root_source_file = "../apps/shared_libs/rabook_import/tests/rabook_import_m33_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_rabook_import/tests/rabook_import_m33_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -440,10 +440,10 @@ const common_suites = [_]SuiteSpec{
         \\#include "book.h"
         \\#include "epub.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_fs.h"
+        \\#include "fw_fs.h"
         \\#include "ra8_img_arena.h"
         \\#include "ra8_log.h"
-        \\#include "ra8_vmem.h"
+        \\#include "fw_vmem.h"
         \\extern const uint8_t  s_parity_epub[];
         \\extern const uint32_t k_parity_epub_len;
         \\extern const uint8_t  s_parity_golden[];
@@ -452,7 +452,7 @@ const common_suites = [_]SuiteSpec{
         \\extern const uint32_t k_parity_golden_noimg_len;
         \\
         ,
-        .extra_include_dirs = &.{"../apps/shared_libs/rabook_compile/tests/inc"},
+        .extra_include_dirs = &.{"../apps/shared_libs/fw_rabook_compile/tests/inc"},
     },
 };
 
@@ -493,10 +493,10 @@ pub fn wireJofAndRabookTests(b: *std.Build, ctx: special.SpecialContext) usize {
     fix_t.defineCMacro("alignas", "_Alignas");
     fix_t.defineCMacro("alignof", "_Alignof");
     fix_t.defineCMacro("nullptr", "((void*)0)");
-    fix_t.addIncludePath(b.path("../apps/shared_libs/rabook_compile/tests/inc"));
+    fix_t.addIncludePath(b.path("../apps/shared_libs/fw_rabook_compile/tests/inc"));
     addCommonTranslatorIncludes(b, fix_t, ctx.bundle.c6proto);
     const fix_mod = b.createModule(.{
-        .root_source_file = b.path("../apps/shared_libs/rabook_compile/tests/rabook_compile_test_fixture.zig"),
+        .root_source_file = b.path("../apps/shared_libs/fw_rabook_compile/tests/rabook_compile_test_fixture.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
         .link_libc = true,
@@ -546,9 +546,9 @@ pub fn wireJofAndRabookTests(b: *std.Build, ctx: special.SpecialContext) usize {
             .sanitize_c = .off,
         });
         mod.addImport("c", translator.mod);
-        mod.addImport("ra8_core", ctx.bundle.zig_archives.ra8_core_mod);
-        mod.addImport("rabook_compile", ctx.bundle.zig_archives.rabook_compile_mod);
-        mod.addImport("rabook_import", ctx.bundle.zig_archives.rabook_import_mod);
+        mod.addImport("fw_core", ctx.bundle.zig_archives.fw_core_mod);
+        mod.addImport("fw_rabook_compile", ctx.bundle.zig_archives.rabook_compile_mod);
+        mod.addImport("fw_rabook_import", ctx.bundle.zig_archives.rabook_import_mod);
         for (spec.extra_include_dirs) |inc| mod.addIncludePath(b.path(inc));
         paths.addCommonIncludes(b, mod, ctx.bundle.c6proto);
         if (spec.needs_rabook_fixture) mod.addObject(fix_obj);

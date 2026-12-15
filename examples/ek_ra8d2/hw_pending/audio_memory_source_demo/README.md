@@ -1,22 +1,22 @@
 # audio_memory_source_demo
 
-First app that links `ra8_audio`'s in-memory replay backend.
+First app that links `fw_audio`'s in-memory replay backend.
 
-`ra8_audio` already had a firmware consumer, but only ever through the PDM
+`fw_audio` already had a firmware consumer, but only ever through the PDM
 backend: `pdm_mic_demo` and the C6 camera server's audio half both call
-`ra8_audio_source_pdm_init` and then stream or capture. Nothing bound the
+`fw_audio_source_pdm_init` and then stream or capture. Nothing bound the
 second backend, so the seam the facade exists for -- an app swapping its
 capture source without touching its own logic -- was never exercised outside
-the host tests, and `ra8_audio_source_get_info` (the call that lets an app size
+the host tests, and `fw_audio_source_get_info` (the call that lets an app size
 its storage from the source instead of hard-coding the geometry) had no caller
 at all. This app is that consumer.
 
 ## What it proves
 
 1. A caller-owned interleaved s16le frame is validated, bound through
-   `ra8_audio_source_memory_init`, and the handle comes back pointing at the
+   `fw_audio_source_memory_init`, and the handle comes back pointing at the
    app's own state.
-2. `ra8_audio_source_get_info` reports the source's fixed contract, and the app
+2. `fw_audio_source_get_info` reports the source's fixed contract, and the app
    sizes its capture buffer from that answer rather than from the constant it
    used to build the frame.
 3. A capture lands in the app's buffer byte for byte, and the returned view
@@ -27,10 +27,10 @@ at all. This app is that consumer.
 5. The undersized-buffer refusal is real, not advisory: a buffer one byte short
    is rejected with `k_ra8_err_invalid_size` and the buffer is left untouched.
 6. The memory backend publishes no streaming operation, so
-   `ra8_audio_source_stream_start` refuses with `k_ra8_err_not_supported` and
+   `fw_audio_source_stream_start` refuses with `k_ra8_err_not_supported` and
    the callback never fires. The facade's null-operation branch is unreached by
    any other app, because PDM implements every operation.
-7. `ra8_audio_source_stop` unbinds the handle, and a `get_info` afterwards
+7. `fw_audio_source_stop` unbinds the handle, and a `get_info` afterwards
    fails `k_ra8_err_not_initialized` rather than reading freed state.
 
 Each leg prints its own failure line, so a run says which one broke rather than

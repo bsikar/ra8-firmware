@@ -101,18 +101,18 @@ const k_msg_pre = "ereader-hil: chrome boxes=";
 const k_msg_crc = " crc=";
 const k_msg_eol = "\r\n";
 
-extern const ra8_gfx_font_8x16: Ra8GfxFont;
+extern const fw_gfx_font_8x16: Ra8GfxFont;
 
 extern fn ra8_board_bringup(cfg: ?*const Ra8BoardBringupCfg, out: ?*Ra8BoardBringupOut) callconv(.c) u16;
 extern fn ra8_board_uart_console_write(data: ?[*]const u8, len: usize) callconv(.c) u16;
 extern fn ra8_isr_globals_enable() callconv(.c) void;
-extern fn ra8_gfx_init(fb: ?*anyopaque, w: u16, h: u16, fmt: u8) callconv(.c) u16;
-extern fn ra8_gfx_clear(color: u32) callconv(.c) u16;
-extern fn ra8_gfx_line(x0: i32, y0: i32, x1: i32, y1: i32, color: u32) callconv(.c) u16;
-extern fn ra8_gfx_text_out(x: i32, y: i32, text: ?[*:0]const u8, font: ?*const Ra8GfxFont, fg: u32, bg: u32) callconv(.c) u16;
-extern fn ra8_box_tree_init(tree: ?*Ra8BoxTree, storage: ?[*]Ra8Box, cap: u16) callconv(.c) u16;
-extern fn ra8_box_add(tree: ?*Ra8BoxTree, parent: i16, node: ?*const Ra8Box) callconv(.c) i16;
-extern fn ra8_box_layout(tree: ?*Ra8BoxTree, root: i16, frame: ?*const Ra8UiRect) callconv(.c) u16;
+extern fn fw_gfx_init(fb: ?*anyopaque, w: u16, h: u16, fmt: u8) callconv(.c) u16;
+extern fn fw_gfx_clear(color: u32) callconv(.c) u16;
+extern fn fw_gfx_line(x0: i32, y0: i32, x1: i32, y1: i32, color: u32) callconv(.c) u16;
+extern fn fw_gfx_text_out(x: i32, y: i32, text: ?[*:0]const u8, font: ?*const Ra8GfxFont, fg: u32, bg: u32) callconv(.c) u16;
+extern fn fw_box_tree_init(tree: ?*Ra8BoxTree, storage: ?[*]Ra8Box, cap: u16) callconv(.c) u16;
+extern fn fw_box_add(tree: ?*Ra8BoxTree, parent: i16, node: ?*const Ra8Box) callconv(.c) i16;
+extern fn fw_box_layout(tree: ?*Ra8BoxTree, root: i16, frame: ?*const Ra8UiRect) callconv(.c) u16;
 
 fn chPrint(msg: []const u8) void {
     _ = ra8_board_uart_console_write(msg.ptr, msg.len);
@@ -156,7 +156,7 @@ fn chPrintUint(val_in: u32) void {
 
 fn buildChrome(tree: *Ra8BoxTree) i16 {
     s_label = @splat(null);
-    _ = ra8_box_tree_init(tree, &s_box_nodes, k_ch_max_nodes);
+    _ = fw_box_tree_init(tree, &s_box_nodes, k_ch_max_nodes);
     const root_n = Ra8Box{
         .kind = k_ra8_box_stack_v,
         .pad = k_ch_root_pad,
@@ -164,14 +164,14 @@ fn buildChrome(tree: *Ra8BoxTree) i16 {
         .flex = 1,
         .fill = k_ch_col_page,
     };
-    const root = ra8_box_add(tree, k_ra8_box_none, &root_n);
+    const root = fw_box_add(tree, k_ra8_box_none, &root_n);
 
     const bar_n = Ra8Box{
         .kind = k_ra8_box_leaf,
         .fixed = k_ch_status_h,
         .fill = k_ch_col_bar,
     };
-    const bar = ra8_box_add(tree, root, &bar_n);
+    const bar = fw_box_add(tree, root, &bar_n);
     s_label[@intCast(bar)] = "Library";
 
     const grid_n = Ra8Box{
@@ -181,7 +181,7 @@ fn buildChrome(tree: *Ra8BoxTree) i16 {
         .pad = k_ch_grid_pad,
         .gap = k_ch_grid_gap,
     };
-    const grid = ra8_box_add(tree, root, &grid_n);
+    const grid = fw_box_add(tree, root, &grid_n);
 
     for (0..k_ch_cell_count) |i| {
         const cell_n = Ra8Box{
@@ -193,7 +193,7 @@ fn buildChrome(tree: *Ra8BoxTree) i16 {
             .border_w = k_ch_border_w,
             .tag = @intCast(i),
         };
-        const cell = ra8_box_add(tree, grid, &cell_n);
+        const cell = fw_box_add(tree, grid, &cell_n);
         s_label[@intCast(cell)] = k_ch_titles[i];
     }
     return root;
@@ -202,21 +202,21 @@ fn buildChrome(tree: *Ra8BoxTree) i16 {
 fn chFill(r: *const Ra8UiRect, color: u32) void {
     var row: i32 = 0;
     while (row < r.h) : (row += 1) {
-        _ = ra8_gfx_line(r.x, r.y + row, r.x + r.w - 1, r.y + row, color);
+        _ = fw_gfx_line(r.x, r.y + row, r.x + r.w - 1, r.y + row, color);
     }
 }
 
 fn chBorder(r: *const Ra8UiRect, color: u32) void {
     const x1 = r.x + r.w - 1;
     const y1 = r.y + r.h - 1;
-    _ = ra8_gfx_line(r.x, r.y, x1, r.y, color);
-    _ = ra8_gfx_line(r.x, y1, x1, y1, color);
-    _ = ra8_gfx_line(r.x, r.y, r.x, y1, color);
-    _ = ra8_gfx_line(x1, r.y, x1, y1, color);
+    _ = fw_gfx_line(r.x, r.y, x1, r.y, color);
+    _ = fw_gfx_line(r.x, y1, x1, y1, color);
+    _ = fw_gfx_line(r.x, r.y, r.x, y1, color);
+    _ = fw_gfx_line(x1, r.y, x1, y1, color);
 }
 
 fn chRender(tree: *const Ra8BoxTree) void {
-    _ = ra8_gfx_clear(k_ch_col_page);
+    _ = fw_gfx_clear(k_ch_col_page);
     for (0..tree.count) |i| {
         const b = &tree.nodes.?[i];
         if (b.fill != k_ra8_box_no_colour) chFill(&b.rect, b.fill);
@@ -224,7 +224,7 @@ fn chRender(tree: *const Ra8BoxTree) void {
         if (s_label[i]) |lbl| {
             const fg = if (b.fill == k_ch_col_bar) k_ch_col_bar_tx else k_ch_col_ink;
             const bg = if (b.fill != k_ra8_box_no_colour) b.fill else k_ch_col_page;
-            _ = ra8_gfx_text_out(b.rect.x + k_ch_cell_pad, b.rect.y + k_ch_cell_pad, lbl, &ra8_gfx_font_8x16, fg, bg);
+            _ = fw_gfx_text_out(b.rect.x + k_ch_cell_pad, b.rect.y + k_ch_cell_pad, lbl, &fw_gfx_font_8x16, fg, bg);
         }
     }
 }
@@ -250,13 +250,13 @@ pub export fn main() callconv(.c) void {
     ra8_isr_globals_enable();
     chPrint(k_msg_boot);
 
-    if (ra8_gfx_init(&s_framebuffer, @intCast(k_ch_fb_w), @intCast(k_ch_fb_h), k_ra8_gfx_format_rgb565) != k_ra8_ok) {
+    if (fw_gfx_init(&s_framebuffer, @intCast(k_ch_fb_w), @intCast(k_ch_fb_h), k_ra8_gfx_format_rgb565) != k_ra8_ok) {
         chPanicHalt();
     }
     var tree = Ra8BoxTree{};
     const root = buildChrome(&tree);
     const frame = Ra8UiRect{ .x = 0, .y = 0, .w = @intCast(k_ch_fb_w), .h = @intCast(k_ch_fb_h) };
-    _ = ra8_box_layout(&tree, root, &frame);
+    _ = fw_box_layout(&tree, root, &frame);
     chRender(&tree);
 
     chPrint(k_msg_pre);

@@ -1,4 +1,4 @@
-//! Concrete ra8_widget leaf widgets composited on the GLCDC panel.
+//! Concrete fw_widget leaf widgets composited on the GLCDC panel.
 
 const std = @import("std");
 const abi = @import("widget_abi.zig");
@@ -46,17 +46,17 @@ const k_fnv_prime: u32 = 16777619;
 var s_framebuffer: [@as(usize, k_fb_w) * k_fb_h]u16 align(64) = @splat(0);
 
 fn paintFill(_: ?*anyopaque, x: i32, y: i32, w: i32, h: i32, color: u32) callconv(.c) void {
-    _ = abi.ra8_gfx_rect(x, y, w, h, color, true);
+    _ = abi.fw_gfx_rect(x, y, w, h, color, true);
 }
 
 fn paintText(_: ?*anyopaque, x: i32, y: i32, str: [*:0]const u8, fg: u32, bg: u32) callconv(.c) void {
-    _ = abi.ra8_gfx_text_out(x, y, str, &abi.ra8_gfx_font_8x16, fg, bg);
+    _ = abi.fw_gfx_text_out(x, y, str, &abi.fw_gfx_font_8x16, fg, bg);
 }
 
 fn paintSize(_: ?*anyopaque, str: [*:0]const u8, out_w: *i32, out_h: *i32) callconv(.c) void {
     var pw: u32 = 0;
     var ph: u32 = 0;
-    _ = abi.ra8_gfx_text_size(str, &abi.ra8_gfx_font_8x16, &pw, &ph);
+    _ = abi.fw_gfx_text_size(str, &abi.fw_gfx_font_8x16, &pw, &ph);
     out_w.* = @intCast(pw);
     out_h.* = @intCast(ph);
 }
@@ -68,7 +68,7 @@ const k_paint: abi.WidgetPaint = .{
 };
 
 fn onButtonPress(_: ?*abi.Widget) callconv(.c) void {
-    _ = abi.ra8_widget_invalidate(&s_root_kids[k_w_body], abi.k_ra8_widget_refresh_fast);
+    _ = abi.fw_widget_invalidate(&s_root_kids[k_w_body], abi.k_ra8_widget_refresh_fast);
 }
 
 var s_title: abi.WidgetLabel = .{
@@ -82,7 +82,7 @@ var s_title: abi.WidgetLabel = .{
 
 var s_footer: abi.WidgetLabel = .{
     .paint = &k_paint,
-    .text = "label + button leaves on ra8_widget_panel",
+    .text = "label + button leaves on fw_widget_panel",
     .fg = k_col_dim,
     .bg = k_col_footer_bg,
     .pad = k_pad,
@@ -169,28 +169,28 @@ fn fbHash() u32 {
 }
 
 fn buildTree() bool {
-    if (abi.ra8_widget_label_init(&s_root_kids[k_w_title], &s_title) != abi.k_ra8_ok) return false;
+    if (abi.fw_widget_label_init(&s_root_kids[k_w_title], &s_title) != abi.k_ra8_ok) return false;
     s_root_kids[k_w_title].fixed = k_title_h;
-    if (abi.ra8_widget_label_init(&s_root_kids[k_w_footer], &s_footer) != abi.k_ra8_ok) return false;
+    if (abi.fw_widget_label_init(&s_root_kids[k_w_footer], &s_footer) != abi.k_ra8_ok) return false;
     s_root_kids[k_w_footer].fixed = k_footer_h;
-    if (abi.ra8_widget_button_init(&s_body_kids[k_w_btn_a], &s_btn_a) != abi.k_ra8_ok) return false;
+    if (abi.fw_widget_button_init(&s_body_kids[k_w_btn_a], &s_btn_a) != abi.k_ra8_ok) return false;
     s_body_kids[k_w_btn_a].flex = 1;
     s_body_kids[k_w_btn_a].action_id = k_act_a;
-    if (abi.ra8_widget_button_init(&s_body_kids[k_w_btn_b], &s_btn_b) != abi.k_ra8_ok) return false;
+    if (abi.fw_widget_button_init(&s_body_kids[k_w_btn_b], &s_btn_b) != abi.k_ra8_ok) return false;
     s_body_kids[k_w_btn_b].flex = 1;
     s_body_kids[k_w_btn_b].action_id = k_act_b;
-    if (abi.ra8_widget_panel_init(&s_root_kids[k_w_body], &s_body_panel) != abi.k_ra8_ok) return false;
+    if (abi.fw_widget_panel_init(&s_root_kids[k_w_body], &s_body_panel) != abi.k_ra8_ok) return false;
     s_root_kids[k_w_body].flex = 1;
-    return abi.ra8_widget_panel_init(&s_root, &s_root_panel) == abi.k_ra8_ok;
+    return abi.fw_widget_panel_init(&s_root, &s_root_panel) == abi.k_ra8_ok;
 }
 
 fn invalidateAll(refresh: u8) void {
-    for (&s_root_kids) |*k| _ = abi.ra8_widget_invalidate(k, refresh);
+    for (&s_root_kids) |*k| _ = abi.fw_widget_invalidate(k, refresh);
 }
 
 fn compose(dmg: *abi.Rect, hint: *u8, dirty: *u16) u32 {
     const frame: abi.Rect = .{ .x = 0, .y = 0, .w = k_fb_w, .h = k_fb_h };
-    return abi.ra8_widget_panel_compose(&s_root, &frame, dmg, hint, dirty);
+    return abi.fw_widget_panel_compose(&s_root, &frame, dmg, hint, dirty);
 }
 
 fn routeTouch(x: i32, y: i32) bool {
@@ -227,7 +227,7 @@ fn flushRect(dmg: *const abi.Rect, hint: u8) void {
 }
 
 fn selfcheck(crc0: *u32, crc1: *u32) bool {
-    _ = abi.ra8_gfx_clear(k_col_clear);
+    _ = abi.fw_gfx_clear(k_col_clear);
     invalidateAll(abi.k_ra8_widget_refresh_quality);
     var dmg: abi.Rect = .{};
     var hint: u8 = abi.k_ra8_widget_refresh_none;
@@ -268,7 +268,7 @@ export fn main() callconv(.c) void {
     printHex(crc1);
     print(" flush=512x440 hint=fast PASS\r\n");
 
-    _ = abi.ra8_gfx_clear(k_col_clear);
+    _ = abi.fw_gfx_clear(k_col_clear);
     invalidateAll(abi.k_ra8_widget_refresh_quality);
     var dmg: abi.Rect = .{};
     var hint: u8 = abi.k_ra8_widget_refresh_none;

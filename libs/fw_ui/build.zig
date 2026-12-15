@@ -1,0 +1,81 @@
+//! SPDX-License-Identifier: MIT
+//! Copyright (c) 2026 Brighton Sikarskie
+//!
+//! Build graph for the Zig implementation of `fw_ui`. CMake consumes the
+//! installed static library through the unchanged `inc/fw_ui.h` C ABI; the
+//! `test` step covers the interaction core and the ABI membrane.
+//!
+//! There is no build option here, deliberately: the C translation unit this
+//! replaces took no `-D` of its own, so adding one would widen the library's
+//! contract rather than port it.
+
+const std = @import("std");
+const ra8_build = @import("ra8_zig_build");
+
+pub fn build(b: *std.Build) void {
+    const target = b.standardTargetOptions(.{
+        .default_target = ra8_build.hostDefaultTargetQuery(b),
+    });
+    const optimize = b.standardOptimizeOption(.{});
+    const fw_core_mod = b.dependency("fw_core", .{ .target = target, .optimize = optimize }).module("fw_core");
+
+    const core_mod = b.addModule("core", .{
+        .root_source_file = b.path("src/internal/root.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+
+    _ = b.addModule("fw_ui", .{
+        .root_source_file = b.path("src/fw_ui_abi.zig"),
+        .imports = &.{ .{ .name = "core", .module = core_mod }, .{ .name = "fw_core", .module = fw_core_mod } },
+    });
+
+    const library_module = b.createModule(.{
+        .root_source_file = b.path("src/fw_ui_abi.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{ .{ .name = "core", .module = core_mod }, .{ .name = "fw_core", .module = fw_core_mod } },
+    });
+
+    const library = b.addLibrary(.{
+        .name = "fw_ui",
+        .linkage = .static,
+        .root_module = library_module,
+    });
+    // A cortex-m image links with -lgcc -lm; compiler_rt's libm there is
+    // soft-float and would shadow newlib's hard-float one (RA8FW-943).
+    library.bundle_compiler_rt = library.root_module.resolved_target.?.result.os.tag != .freestanding;
+    library.root_module.pic = true;
+    library.installHeadersDirectory(b.path("inc"), "", .{});
+    b.installArtifact(library);
+
+    const implementation_module = core_mod;
+    const abi_module = b.createModule(.{
+        .root_source_file = b.path("src/fw_ui_abi.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{ .{ .name = "core", .module = core_mod }, .{ .name = "fw_core", .module = fw_core_mod } },
+    });
+
+    const internal_test_module = b.createModule(.{
+        .root_source_file = b.path("tests/internal_test.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    internal_test_module.addImport("implementation", implementation_module);
+    const internal_tests = b.addTest(.{ .root_module = internal_test_module });
+
+    const abi_test_module = b.createModule(.{
+        .root_source_file = b.path("tests/abi_test.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    abi_test_module.addImport("abi", abi_module);
+    const abi_tests = b.addTest(.{ .root_module = abi_test_module });
+
+    const run_internal_tests = b.addRunArtifact(internal_tests);
+    const run_abi_tests = b.addRunArtifact(abi_tests);
+    const test_step = b.step("test", "Run Zig fw_ui tests");
+    test_step.dependOn(&run_internal_tests.step);
+    test_step.dependOn(&run_abi_tests.step);
+}

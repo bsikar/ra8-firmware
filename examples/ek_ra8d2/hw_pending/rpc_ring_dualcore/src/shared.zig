@@ -5,7 +5,7 @@
 //! contract agreed between the Cortex-M85 and Cortex-M33 cores.
 
 const std = @import("std");
-const rpc = @import("ra8_rpc");
+const rpc = @import("fw_rpc");
 const ipc = rpc.ipc;
 const Layout = rpc.ring.Layout;
 

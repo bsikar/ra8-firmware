@@ -1,8 +1,8 @@
-# The module call table (`ra8_app_api_t`)
+# The module call table (`fw_app_api_t`)
 
 The calls a loaded ThreadX module makes into the resident image: drawing in
 its screen region, reading its input, using files under its own directory, and
-its lifecycle. The code is `libs/ra8_app/src/internal/api/`; the container a
+its lifecycle. The code is `libs/fw_app/src/internal/api/`; the container a
 module arrives in is [`.ra8app`](formats/RA8A.md).
 
 ## How a call travels
@@ -134,6 +134,6 @@ against it.
 ## Status
 
 The table, the dispatch and the shims are host-tested
-(`libs/ra8_app/tests/app_api_test.zig`, `app_api_refusal_test.zig`). No
+(`libs/fw_app/tests/app_api_test.zig`, `app_api_refusal_test.zig`). No
 resident image registers `_txm_module_manager_application_request` yet; the
 syscall tour app exercises the table.

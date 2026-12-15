@@ -1,6 +1,6 @@
 //! Fault-isolation ZMOD negative test module (`RA8FW-1621`).
 
-const rtos = @import("ra8_zig_rtos");
+const rtos = @import("fw_rtos");
 
 pub const outside_address: usize = 0x2210_0040;
 pub const poke_value: u32 = 0x4641_554C;

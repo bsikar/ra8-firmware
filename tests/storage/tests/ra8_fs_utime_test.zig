@@ -114,7 +114,7 @@ fn fmtMountFile(blocks: u32, fs_type: c.ra8_fs_type_t, name: [*:0]const u8) ![*c
     return h;
 }
 
-test "ra8_fs utime: FAT16 create/modify/access on-disk decode" {
+test "fw_fs utime: FAT16 create/modify/access on-disk decode" {
     defer fmt_fix.internal_free_volume();
     const h = try fmtMountFile(fmt_fix.k_fmt_blocks_fat16, c.k_ra8_fs_type_fat16, "LOG.BIN");
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_utime(h, "LOG.BIN", &s_create, &s_modify, &s_access));
@@ -137,7 +137,7 @@ test "ra8_fs utime: FAT16 create/modify/access on-disk decode" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
 
-test "ra8_fs utime: exFAT create/modify/access + checksum integrity" {
+test "fw_fs utime: exFAT create/modify/access + checksum integrity" {
     defer fmt_fix.internal_free_volume();
     const h = try fmtMountFile(fmt_fix.k_fmt_blocks_exfat, c.k_ra8_fs_type_exfat, "REC.BIN");
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_utime(h, "REC.BIN", &s_create, &s_modify, &s_access));
@@ -164,7 +164,7 @@ test "ra8_fs utime: exFAT create/modify/access + checksum integrity" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h2));
 }
 
-test "ra8_fs utime: out-of-range reading is clamped, never rejected" {
+test "fw_fs utime: out-of-range reading is clamped, never rejected" {
     defer fmt_fix.internal_free_volume();
     const h = try fmtMountFile(fmt_fix.k_fmt_blocks_fat16, c.k_ra8_fs_type_fat16, "C.BIN");
     const bad: c.ra8_fs_datetime_t = .{ .year = 1900, .month = 13, .day = 40, .hour = 30 };
@@ -179,7 +179,7 @@ test "ra8_fs utime: out-of-range reading is clamped, never rejected" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
 
-test "ra8_fs utime MC/DC: (handle||path) NULL pair + root/missing/state" {
+test "fw_fs utime MC/DC: (handle||path) NULL pair + root/missing/state" {
     defer fmt_fix.internal_free_volume();
     const h = try fmtMountFile(fmt_fix.k_fmt_blocks_fat16, c.k_ra8_fs_type_fat16, "E.BIN");
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_utime(h, "E.BIN", &s_create, null, null));

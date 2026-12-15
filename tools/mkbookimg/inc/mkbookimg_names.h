@@ -4,7 +4,7 @@
  *
  * @details
  * mkbookimg packs each input book onto the FAT card under a HUMAN-READABLE
- * name: the source file's own basename, stored verbatim now that `ra8_fs`
+ * name: the source file's own basename, stored verbatim now that `fw_fs`
  * writes VFAT long names. Before that landed the tool emitted `BOOK01`,
  * `BOOK02`, ... under a forced 8.3 extension and threw the real name away
  * (#633 removed that workaround).
@@ -26,7 +26,7 @@
 /**
  * @enum mkbookimg_name_limit_t
  * @brief Bound on a derived on-card file name.
- * @details The buffer must hold the widest VFAT long name `ra8_fs` will file
+ * @details The buffer must hold the widest VFAT long name `fw_fs` will file
  *          (247 characters) plus a NUL, so 256 clears it with headroom while
  *          keeping the derivation on a fixed, statically-bounded buffer.
  * @since 0.1.0

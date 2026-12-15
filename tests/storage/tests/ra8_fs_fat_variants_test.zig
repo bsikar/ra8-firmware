@@ -191,7 +191,7 @@ fn fillShortEntry(ent: []u8, raw11: []const u8, attr: u8, size: u32) void {
     put32(ent, k_dir_off_file_size, size);
 }
 
-test "ra8_fs FAT12: long chain hits 12-bit get/set and straddle" {
+test "fw_fs FAT12: long chain hits 12-bit get/set and straddle" {
     defer freeVolume();
     try buildFat12Volume();
     var h: ?*c.ra8_fs_mount_t = null;
@@ -222,7 +222,7 @@ test "ra8_fs FAT12: long chain hits 12-bit get/set and straddle" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
 
-test "ra8_fs FAT32: write/read preserves high reserved FAT nibble" {
+test "fw_fs FAT32: write/read preserves high reserved FAT nibble" {
     defer freeVolume();
     try buildFat32Volume();
     writeFat32EntryRaw(3, k_fat32_reserved_bits_set);
@@ -253,7 +253,7 @@ test "ra8_fs FAT32: write/read preserves high reserved FAT nibble" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
 
-test "ra8_fs FAT16: short-name packing boundaries" {
+test "fw_fs FAT16: short-name packing boundaries" {
     defer freeVolume();
     try buildFat16Volume();
     var h: ?*c.ra8_fs_mount_t = null;
@@ -271,7 +271,7 @@ test "ra8_fs FAT16: short-name packing boundaries" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
 
-test "ra8_fs FAT32: root walker skips deleted/LFN and follows chain" {
+test "fw_fs FAT32: root walker skips deleted/LFN and follows chain" {
     defer freeVolume();
     try buildFat32Volume();
     writeFat32EntryRaw(2, 4);

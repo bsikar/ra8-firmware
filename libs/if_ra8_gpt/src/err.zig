@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! The `ra8_err_t` codes the two GPT adapters return. Values match
-//! `libs/ra8_core/inc/ra8_err.h`, which pins `ra8_err_t` to `uint16_t`, so
+//! `libs/fw_core/inc/ra8_err.h`, which pins `ra8_err_t` to `uint16_t`, so
 //! every op and extern here returns `u16`; a wider return would hand C
 //! callers stale upper bits.
 

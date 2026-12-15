@@ -59,7 +59,7 @@ const full_prefixes = [_][]const u8{
     "tests/zig_build_graph/",
     "tests/zig_host/",
     "tools/zig_build/",
-    "libs/ra8_core/",
+    "libs/fw_core/",
     "libs/ra8_hal/",
     "libs/if/",
 };
@@ -371,11 +371,11 @@ fn computeClosure(
 }
 
 fn mapThirdPartyPath(path: []const u8, modules: []const []const u8) ?[]const u8 {
-    if (std.mem.startsWith(u8, path, "apps/shared_libs/zig_deflate/")) {
-        return findOwningModule("apps/shared_libs/epub", modules);
+    if (std.mem.startsWith(u8, path, "apps/shared_libs/fw_deflate/")) {
+        return findOwningModule("apps/shared_libs/fw_epub", modules);
     }
-    if (std.mem.startsWith(u8, path, "libs/ra8_imgdec/") or std.mem.startsWith(u8, path, "libs/ra8_zig_ttf/")) {
-        return findOwningModule("apps/shared_libs/reflow", modules);
+    if (std.mem.startsWith(u8, path, "libs/fw_imgdec/") or std.mem.startsWith(u8, path, "libs/fw_ttf/")) {
+        return findOwningModule("apps/shared_libs/fw_reflow", modules);
     }
     return null;
 }

@@ -6,7 +6,7 @@ runs over a RAM disk and `ra8_io_sd_demo` runs over SD-over-SPI, now running ove
 a micro-SD card reached through the dedicated SDHI host controller, by swapping
 only the block-device backend.
 
-Everything above the block device is the identical fabric -- bridge to `ra8_fs`,
+Everything above the block device is the identical fabric -- bridge to `fw_fs`,
 mount the volume (formatting FAT16 only when blank), register in the VFS under
 `"sd"`, list root entries on `sd:/`, ensure `sd:/LOGS`, then run a write /
 read / byte-compare round-trip through the streaming file API. `ra8_io_sd_demo`

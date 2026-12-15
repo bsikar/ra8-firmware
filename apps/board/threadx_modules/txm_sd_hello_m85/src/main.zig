@@ -12,12 +12,12 @@
 //! (RA8FW-837): the signed `txm_fault_m33.ra8app` off the same card stores
 //! outside its MPU regions, the manager's fault callback sees it killed, and
 //! the manager ticks on. The verdicts go to the SCI8 VCOM console. Zig
-//! throughout; ra8_fs is the existing C library.
+//! throughout; fw_fs is the existing C library.
 
 const std = @import("std");
 const card = @import("card.zig");
 const verify = @import("verify.zig");
-const rtos = @import("ra8_zig_rtos");
+const rtos = @import("fw_rtos");
 const module = @import("module.zig");
 
 pub const panic = std.debug.no_panic;

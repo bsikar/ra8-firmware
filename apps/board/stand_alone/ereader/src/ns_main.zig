@@ -1,4 +1,4 @@
-//! Non-Secure main entry point: launches `ra8_zig_rtos`, watchdog supervisor, and reader workers.
+//! Non-Secure main entry point: launches `fw_rtos`, watchdog supervisor, and reader workers.
 //!
 //! Copyright (c) 2026 Brighton Sikarskie
 //! SPDX-License-Identifier: MIT
@@ -6,7 +6,7 @@
 const lp_opts = @import("lp_options");
 const t = @import("er_types");
 const reader = @import("ns_reader");
-const rtos = @import("ra8_zig_rtos");
+const rtos = @import("fw_rtos");
 
 extern var g_ra8_ls_ns_bss_start: u32;
 extern const g_ra8_ls_ns_bss_end: u32;
@@ -28,11 +28,11 @@ const WdtSupCfg = extern struct {
     refresh: ?*const fn () callconv(.c) void = null,
 };
 
-extern fn ra8_wdt_supervisor_init(cfg: *const WdtSupCfg) callconv(.c) t.ra8_err_t;
-extern fn ra8_wdt_supervisor_set_refresh_hook(cb: *const fn () callconv(.c) void) callconv(.c) t.ra8_err_t;
-extern fn ra8_wdt_supervisor_register_thread(name: [*:0]const u8, deadline_ms: u32, out_handle: *u8) callconv(.c) t.ra8_err_t;
-extern fn ra8_wdt_supervisor_start() callconv(.c) t.ra8_err_t;
-extern fn ra8_wdt_supervisor_checkin(handle: u8) callconv(.c) t.ra8_err_t;
+extern fn fw_wdt_supervisor_init(cfg: *const WdtSupCfg) callconv(.c) t.ra8_err_t;
+extern fn fw_wdt_supervisor_set_refresh_hook(cb: *const fn () callconv(.c) void) callconv(.c) t.ra8_err_t;
+extern fn fw_wdt_supervisor_register_thread(name: [*:0]const u8, deadline_ms: u32, out_handle: *u8) callconv(.c) t.ra8_err_t;
+extern fn fw_wdt_supervisor_start() callconv(.c) t.ra8_err_t;
+extern fn fw_wdt_supervisor_checkin(handle: u8) callconv(.c) t.ra8_err_t;
 extern fn er_lowpower_ns_setup(fb_base: u32) callconv(.c) void;
 
 const k_ns_scb_vtor_addr: usize = 0xE000_ED08;
@@ -120,7 +120,7 @@ fn uiThreadEntry(_: usize) void {
         reader.nsPollTouch(now_ms, &ui_activity);
         reader.nsHandleLpStep(sw1_edge, sw1_down, sw2_down, &prev_sw1, &prev_sw2, ui_activity);
 
-        _ = ra8_wdt_supervisor_checkin(s_ui_wdt_handle);
+        _ = fw_wdt_supervisor_checkin(s_ui_wdt_handle);
         if ((frame % k_ns_ui_heartbeat_frames) == 0) {
             reader.nsLogEmit("UI", "UI loop: frame heartbeat");
         }
@@ -137,7 +137,7 @@ fn sysThreadEntry(_: usize) void {
     while (true) {
         tick +%= 1;
         @as(*volatile u32, @volatileCast(&g_ns_sys_ticks)).* = tick;
-        _ = ra8_wdt_supervisor_checkin(s_sys_wdt_handle);
+        _ = fw_wdt_supervisor_checkin(s_sys_wdt_handle);
         if ((tick % k_ns_sys_heartbeat_iters) == 0) {
             reader.nsLogEmit("SYS", "System heartbeat: supervisor loop");
         }
@@ -159,11 +159,11 @@ fn wdtSetup() void {
         .refresh_period_ms = k_ns_wdt_refresh_ms,
         .refresh = nsWdtRefresh,
     };
-    if (ra8_wdt_supervisor_init(&sup_cfg) != t.k_ra8_ok) panicHalt();
-    if (ra8_wdt_supervisor_set_refresh_hook(nsWdtRefresh) != t.k_ra8_ok) panicHalt();
-    if (ra8_wdt_supervisor_register_thread("ui", k_ns_wdt_ui_deadline_ms, &s_ui_wdt_handle) != t.k_ra8_ok) panicHalt();
-    if (ra8_wdt_supervisor_register_thread("sys", k_ns_wdt_sys_deadline_ms, &s_sys_wdt_handle) != t.k_ra8_ok) panicHalt();
-    if (ra8_wdt_supervisor_start() != t.k_ra8_ok) panicHalt();
+    if (fw_wdt_supervisor_init(&sup_cfg) != t.k_ra8_ok) panicHalt();
+    if (fw_wdt_supervisor_set_refresh_hook(nsWdtRefresh) != t.k_ra8_ok) panicHalt();
+    if (fw_wdt_supervisor_register_thread("ui", k_ns_wdt_ui_deadline_ms, &s_ui_wdt_handle) != t.k_ra8_ok) panicHalt();
+    if (fw_wdt_supervisor_register_thread("sys", k_ns_wdt_sys_deadline_ms, &s_sys_wdt_handle) != t.k_ra8_ok) panicHalt();
+    if (fw_wdt_supervisor_start() != t.k_ra8_ok) panicHalt();
 }
 
 pub export fn ns_reset_handler() callconv(.c) noreturn {

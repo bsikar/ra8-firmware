@@ -11,12 +11,12 @@ const k_block_bytes: usize = 16;
 
 // MC/DC:
 // Decision: `if ((scratch == nullptr) || (ptr == nullptr) || (scratch->live == 0U))`
-// (3 conditions, OR; libs/ra8_imgdec/src/ra8_imgdec_scratch.c@ra8_imgdec_scratch_free).
+// (3 conditions, OR; libs/fw_imgdec/src/fw_imgdec_scratch.c@fw_imgdec_scratch_free).
 //  - V1: scratch bound, ptr real, live=1 -> F,F,F -> false (releases; live -> 0).
 //  - V2: scratch bound, ptr NULL,  live=0 -> F,T   -> true  (early return).
 //  - V3: scratch NULL,  ptr real          -> T     -> true  (early return).
 //  - V4: scratch bound, ptr real, live=0  -> F,F,T -> true  (early return).
-test "ra8_imgdec_scratch_free MC/DC via the stb_image arena hooks" {
+test "fw_imgdec_scratch_free MC/DC via the stb_image arena hooks" {
     var buf: [k_arena_bytes]u8 = @splat(0);
     var arena = c.ra8_img_arena_t{
         .base = &buf,

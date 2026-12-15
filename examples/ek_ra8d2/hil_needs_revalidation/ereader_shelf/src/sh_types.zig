@@ -337,15 +337,15 @@ pub fn cBytesCopy(dst: [*]u8, src: [*]const u8, n: usize) void {
     for (0..n) |i| dst[i] = src[i];
 }
 
-pub extern const ra8_gfx_font_8x16: Ra8GfxFont;
-pub extern fn ra8_gfx_init(framebuffer: ?*anyopaque, width: u16, height: u16, pixfmt: u8) callconv(.c) u32;
-pub extern fn ra8_gfx_clear(color: u32) callconv(.c) u32;
-pub extern fn ra8_gfx_rect(x: i32, y: i32, w: i32, h: i32, color: u32, filled: bool) callconv(.c) u32;
-pub extern fn ra8_gfx_text_out(x: i32, y: i32, text: [*:0]const u8, font: *const Ra8GfxFont, fg: u32, bg: u32) callconv(.c) u32;
-pub extern fn ra8_gfx_blit_gray8(src: [*]const u8, w: i32, h: i32, dst_x: i32, dst_y: i32) callconv(.c) u32;
-pub extern fn ra8_gfx_blit_gray4_zoom(src: [*]const u8, src_w: i32, src_h: i32, sx: i32, sy: i32, w: i32, h: i32, zoom: i32, dst_x: i32, dst_y: i32) callconv(.c) u32;
-pub extern fn ra8_gfx_set_clip(x: i32, y: i32, w: i32, h: i32) callconv(.c) u32;
-pub extern fn ra8_gfx_reset_clip() callconv(.c) u32;
+pub extern const fw_gfx_font_8x16: Ra8GfxFont;
+pub extern fn fw_gfx_init(framebuffer: ?*anyopaque, width: u16, height: u16, pixfmt: u8) callconv(.c) u32;
+pub extern fn fw_gfx_clear(color: u32) callconv(.c) u32;
+pub extern fn fw_gfx_rect(x: i32, y: i32, w: i32, h: i32, color: u32, filled: bool) callconv(.c) u32;
+pub extern fn fw_gfx_text_out(x: i32, y: i32, text: [*:0]const u8, font: *const Ra8GfxFont, fg: u32, bg: u32) callconv(.c) u32;
+pub extern fn fw_gfx_blit_gray8(src: [*]const u8, w: i32, h: i32, dst_x: i32, dst_y: i32) callconv(.c) u32;
+pub extern fn fw_gfx_blit_gray4_zoom(src: [*]const u8, src_w: i32, src_h: i32, sx: i32, sy: i32, w: i32, h: i32, zoom: i32, dst_x: i32, dst_y: i32) callconv(.c) u32;
+pub extern fn fw_gfx_set_clip(x: i32, y: i32, w: i32, h: i32) callconv(.c) u32;
+pub extern fn fw_gfx_reset_clip() callconv(.c) u32;
 pub extern fn ra8_time_ms() callconv(.c) u32;
 pub extern fn ra8_delay_ms(ms: u32) callconv(.c) u32;
 pub extern fn ra8_img_decode_blit(arena: *Ra8ImgArena, bytes: [*]const u8, len: usize, dst_x: i32, dst_y: i32, box_w: i32, box_h: i32, out_w: ?*i32, out_h: ?*i32) callconv(.c) u32;

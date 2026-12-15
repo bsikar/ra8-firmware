@@ -86,7 +86,7 @@ pub const Middleware = struct {
 
     /// True when this middleware's listfile declares its PUBLIC include
     /// directory BEFORE its PRIVATE ones, so `-Iport/threadx/inc` lands ahead
-    /// of `-Ilibs/ra8_core/inc` on the middleware's own compile line.
+    /// of `-Ilibs/fw_core/inc` on the middleware's own compile line.
     ///
     /// There is no universal rule here: CMake keeps a target's
     /// INCLUDE_DIRECTORIES in the order of the `target_include_directories`
@@ -189,7 +189,7 @@ pub fn globSelects(glob: SoupGlob, basename: []const u8) bool {
 }
 
 /// First-party Zig RTOS ThreadX C-ABI compatibility archive backed by
-/// `libs/ra8_zig_rtos/src/tx_compat.zig` (`RA8FW-1621`). Replaces both legacy
+/// `libs/fw_rtos/src/tx_compat.zig` (`RA8FW-1621`). Replaces both legacy
 /// Eclipse ThreadX (`threadx` / `threadx_ns`) archives cleanly with zero SOUP.
 pub const rtos_tx_compat = Middleware{
     .name = "rtos_tx_compat",
@@ -199,13 +199,13 @@ pub const rtos_tx_compat = Middleware{
     .project_sources = &.{},
     .zig_sources = &.{
         .{
-            .path = "libs/ra8_zig_rtos/src/tx_compat.zig",
+            .path = "libs/fw_rtos/src/tx_compat.zig",
             .cpu = &std.Target.arm.cpu.cortex_m85,
         },
     },
     .private_include_dirs = &.{},
     .public_include_dirs = &.{"libs/if/inc"},
-    .public_system_include_dirs = &.{"libs/ra8_zig_rtos/inc"},
+    .public_system_include_dirs = &.{"libs/fw_rtos/inc"},
     .public_defines = &.{"-DTX_INCLUDE_USER_DEFINE_FILE"},
     .link_options = &.{
         "-Wl,--undefined=_tx_timer_interrupt",
@@ -214,7 +214,7 @@ pub const rtos_tx_compat = Middleware{
     },
 };
 
-/// First-party Zig USB 2.0 device stack + USBX C-ABI compat (`libs/ra8_zig_usb`).
+/// First-party Zig USB 2.0 device stack + USBX C-ABI compat (`libs/ra8_usb_core`).
 pub const usbx = Middleware{
     .name = "usbx",
     .soup_c_dirs = &.{},
@@ -223,19 +223,19 @@ pub const usbx = Middleware{
     .project_sources = &.{},
     .private_include_dirs = &.{},
     .public_include_dirs = &.{},
-    .public_system_include_dirs = &.{"gen:ra8_zig_usb:usb_headers"},
+    .public_system_include_dirs = &.{"gen:ra8_usb_core:usb_headers"},
     .public_defines = &.{ "-DUX_MAX_SLAVE_LUN=2", "-DUX_DEVICE_SIDE_ONLY", "-DUX_SLAVE_REQUEST_DATA_MAX_LENGTH=4096" },
     .link_options = &.{},
     .requires = &.{"rtos_tx_compat"},
-    .zig_archives = &.{.{ .dep = "ra8_zig_usb", .artifact = "ra8_zig_usb_compat" }},
+    .zig_archives = &.{.{ .dep = "ra8_usb_core", .artifact = "ra8_usb_core_compat" }},
     .app_sources = &.{
-        "libs/ra8_zig_usb/src/ux_dcd_ra8_usb.zig",
-        "libs/ra8_zig_usb/src/ux_device_class_storage_inquiry.zig",
+        "libs/ra8_usb_core/src/ux_dcd_ra8_usb.zig",
+        "libs/ra8_usb_core/src/ux_device_class_storage_inquiry.zig",
     },
-    .app_include_dirs = &.{"gen:ra8_zig_usb:usb_headers"},
+    .app_include_dirs = &.{"gen:ra8_usb_core:usb_headers"},
 };
 
-/// First-party Zig NOR wear-levelling (`ra8_zig_levelx`) in standalone mode.
+/// First-party Zig NOR wear-levelling (`ra8_levelx`) in standalone mode.
 pub const levelx_standalone = Middleware{
     .name = "levelx_standalone",
     .soup_c_dirs = &.{},
@@ -245,14 +245,14 @@ pub const levelx_standalone = Middleware{
     .private_include_dirs = &.{},
     .public_include_dirs = &.{},
     .soup_c_globs = &.{},
-    .public_system_include_dirs = &.{"gen:ra8_zig_levelx:lx_headers"},
+    .public_system_include_dirs = &.{"gen:ra8_levelx:lx_headers"},
     .public_defines = &.{"-DLX_STANDALONE_ENABLE"},
     .link_options = &.{},
     .link_objects = true,
-    .zig_archives = &.{.{ .dep = "ra8_zig_levelx", .artifact = "ra8_zig_levelx_lx" }},
+    .zig_archives = &.{.{ .dep = "ra8_levelx", .artifact = "ra8_levelx_lx" }},
 };
 
-/// First-party Zig NOR wear-levelling (`ra8_zig_levelx`) over ThreadX and `ra8_xspi`.
+/// First-party Zig NOR wear-levelling (`ra8_levelx`) over ThreadX and `ra8_xspi`.
 pub const levelx = Middleware{
     .name = "levelx",
     .soup_c_dirs = &.{},
@@ -262,21 +262,21 @@ pub const levelx = Middleware{
     .private_include_dirs = &.{
         "arch/armv8m/inc",
         "arch",
-        "libs/ra8_core/inc",
+        "libs/fw_core/inc",
         "soc/ra8/inc",
         "libs/ra8_hal/inc",
         "libs/ra8_board_ek_ra8d2/inc",
     },
     .public_include_dirs = &.{},
     .soup_c_globs = &.{},
-    .public_system_include_dirs = &.{"gen:ra8_zig_levelx:lx_headers"},
+    .public_system_include_dirs = &.{"gen:ra8_levelx:lx_headers"},
     .public_defines = &.{},
     .link_options = &.{},
     .requires = &.{"rtos_tx_compat"},
     .link_objects = true,
-    .zig_archives = &.{.{ .dep = "ra8_zig_levelx", .artifact = "ra8_zig_levelx_lx" }},
+    .zig_archives = &.{.{ .dep = "ra8_levelx", .artifact = "ra8_levelx_lx" }},
     .zig_sources = &.{.{
-        .path = "libs/ra8_zig_levelx/src/lx_nor_driver_ra8_xspi.zig",
+        .path = "libs/ra8_levelx/src/lx_nor_driver_ra8_xspi.zig",
         .cpu = &std.Target.arm.cpu.cortex_m85,
         .c_headers = &.{
             "lx_nor_driver_ra8_xspi.h",
@@ -290,10 +290,10 @@ pub const levelx = Middleware{
             "ra8_xspi.h",
         },
     }},
-    .app_include_dirs = &.{"gen:ra8_zig_levelx:lx_headers"},
+    .app_include_dirs = &.{"gen:ra8_levelx:lx_headers"},
 };
 
-/// First-party Zig TCP/IP stack + NetX Duo C-ABI compat (`libs/ra8_zig_tcpip`).
+/// First-party Zig TCP/IP stack + NetX Duo C-ABI compat (`libs/ra8_tcpip`).
 pub const netxduo = Middleware{
     .name = "netxduo",
     .soup_c_dirs = &.{},
@@ -302,14 +302,14 @@ pub const netxduo = Middleware{
     .project_sources = &.{},
     .private_include_dirs = &.{},
     .public_include_dirs = &.{},
-    .public_system_include_dirs = &.{"gen:ra8_zig_tcpip:tcpip_headers"},
+    .public_system_include_dirs = &.{"gen:ra8_tcpip:tcpip_headers"},
     .public_defines = &.{},
     .link_options = &.{},
     .requires = &.{"rtos_tx_compat"},
     .link_objects = true,
-    .zig_archives = &.{.{ .dep = "ra8_zig_tcpip", .artifact = "ra8_zig_tcpip_compat" }},
-    .app_sources = &.{"libs/ra8_zig_tcpip/src/nx_ether_driver_ra8_eth.zig"},
-    .app_include_dirs = &.{"gen:ra8_zig_tcpip:tcpip_headers"},
+    .zig_archives = &.{.{ .dep = "ra8_tcpip", .artifact = "ra8_tcpip_compat" }},
+    .app_sources = &.{"libs/ra8_tcpip/src/nx_ether_driver_ra8_eth.zig"},
+    .app_include_dirs = &.{"gen:ra8_tcpip:tcpip_headers"},
 };
 
 pub const mbedtls = soup.mbedtls;

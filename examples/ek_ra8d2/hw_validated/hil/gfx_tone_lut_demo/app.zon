@@ -2,5 +2,5 @@
     .name = "gfx_tone_lut_demo",
     .stack_bytes = 4096,
     .description = "Demonstrate per-panel gray-level tone LUT calibration",
-    .libs = .{ "ra8_gfx", "ra8_display_pal" },
+    .libs = .{ "fw_gfx", "ra8_display_pal" },
 }

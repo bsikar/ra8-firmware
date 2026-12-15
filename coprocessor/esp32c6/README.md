@@ -9,7 +9,7 @@ build and the BLE HCI seam is on loopback.
 The C6 image is the stock pinned Espressif esp-hosted-mcu `network_adapter`,
 with no patches and no first-party components. The RA8-side host driver lives
 in the pinned `esp_hosted` package (`build.zig.zon`), `port/esp-hosted/` and
-`libs/ra8_c6link/`.
+`libs/fw_c6link/`.
 
 - SOUP qualification: [`../../docs/SOUP/esp-hosted.md`](../../docs/SOUP/esp-hosted.md)
 

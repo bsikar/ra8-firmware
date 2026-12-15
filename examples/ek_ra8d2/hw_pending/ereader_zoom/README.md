@@ -3,10 +3,10 @@
 The other half of a decision already made. `.rabook` import deliberately does
 **not** downscale images: the pixels are kept so the reader can
 magnify into them. This app makes that magnifier viewable, and is the demo for
-`apps/shared_libs/zoom`.
+`apps/shared_libs/fw_zoom`.
 
 It brings up the 1024x600 GLCDC panel, binds a 4096x3072 gray8 page -- an order
-of magnitude past what this part can hold -- through an `ra8_tile_cache`, and
+of magnitude past what this part can hold -- through an `fw_tile_cache`, and
 drives it with two viewports over the same engine: a full-content zoom viewport,
 and a 320x320 loupe composited over it at a higher magnification.
 
@@ -25,7 +25,7 @@ is generated, not stored.
   gone; at 1:1 they read as texture; at 4x they resolve into structure. That is
   what "no downscale" buys.
 * Generating the page means the app carries no multi-megabyte fixture *and*
-  exercises the identical `ra8_tile_cache` decode-on-miss, eviction and residency
+  exercises the identical `fw_tile_cache` decode-on-miss, eviction and residency
   behaviour a real JOF atlas would, because the container lives behind the same
   seam.
 

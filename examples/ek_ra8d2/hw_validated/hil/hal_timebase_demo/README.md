@@ -9,7 +9,7 @@ confirmation.
 and the DWT cycle counter (`DEMCR.TRCENA` / `DWT_CTRL.CYCCNTENA` / `DWT_CYCCNT`)
 through its own private address-cast accessors, and the ThreadX port
 re-programmed the same SysTick independently. The primitive collects those exact
-accesses behind one driver. It lives in **`ra8_core`, not `ra8_hal`**, so the
+accesses behind one driver. It lives in **`fw_core`, not `ra8_hal`**, so the
 Ring-1 `ra8_time` consumer can include it without an upward layering dependency.
 These are Arm v8-M architectural registers, so they carry Arm-architecture
 references rather than Hardware User's Manual citations.

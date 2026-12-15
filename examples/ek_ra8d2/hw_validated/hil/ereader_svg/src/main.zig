@@ -35,8 +35,8 @@ const BringupOut = extern struct {
 extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u32;
 extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u32;
 extern fn ra8_isr_globals_enable() void;
-extern fn ra8_gfx_init(fb: *anyopaque, width: u16, height: u16, format: u8) u32;
-extern fn ra8_gfx_clear(color: u32) u32;
+extern fn fw_gfx_init(fb: *anyopaque, width: u16, height: u16, format: u8) u32;
+extern fn fw_gfx_clear(color: u32) u32;
 extern fn ra8_svg_size(svg: [*]const u8, len: usize, out_w: *i32, out_h: *i32) u32;
 extern fn ra8_svg_render(svg: [*]const u8, len: usize, x: i32, y: i32, w: i32, h: i32) u32;
 
@@ -101,10 +101,10 @@ export fn main() callconv(.c) void {
     ra8_isr_globals_enable();
     print("ereader-svg-hil: boot\r\n");
 
-    if (ra8_gfx_init(&s_framebuffer, k_es_fb_w, k_es_fb_h, k_ra8_gfx_format_rgb565) != k_ra8_ok) {
+    if (fw_gfx_init(&s_framebuffer, k_es_fb_w, k_es_fb_h, k_ra8_gfx_format_rgb565) != k_ra8_ok) {
         panicHalt("ereader-svg-hil: FAIL init\r\n");
     }
-    _ = ra8_gfx_clear(k_es_col_bg);
+    _ = fw_gfx_clear(k_es_col_bg);
 
     var svg_w: i32 = 0;
     var svg_h: i32 = 0;

@@ -1,4 +1,4 @@
-//! On-target WebP decode smoke test (ra8_webp over vendored libwebp).
+//! On-target WebP decode smoke test (fw_webp over vendored libwebp).
 
 const k_baud: u32 = 115200;
 const k_dim: u32 = 8;
@@ -17,7 +17,7 @@ const ra8_webp_arena_t = extern struct { base: [*]u8, cap: usize, offset: usize 
 
 extern fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) callconv(.c) ra8_err_t;
 extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) ra8_err_t;
-extern fn ra8_webp_decode_rgba(data: [*]const u8, size: usize, arena: *ra8_webp_arena_t, out_rgba: [*]u8, out_stride: usize, out_capacity: usize, out_w: *u32, out_h: *u32) callconv(.c) ra8_err_t;
+extern fn fw_webp_decode_rgba(data: [*]const u8, size: usize, arena: *ra8_webp_arena_t, out_rgba: [*]u8, out_stride: usize, out_capacity: usize, out_w: *u32, out_h: *u32) callconv(.c) ra8_err_t;
 
 const k_webp_lossless = [_]u8{
     0x52, 0x49, 0x46, 0x46, 0x2C, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50, 0x56,
@@ -37,7 +37,7 @@ fn decodeOk() bool {
     var arena = ra8_webp_arena_t{ .base = &s_scratch, .cap = s_scratch.len };
     var w: u32 = 0;
     var h: u32 = 0;
-    const e = ra8_webp_decode_rgba(&k_webp_lossless, k_webp_lossless.len, &arena, &s_fb, k_stride, s_fb.len, &w, &h);
+    const e = fw_webp_decode_rgba(&k_webp_lossless, k_webp_lossless.len, &arena, &s_fb, k_stride, s_fb.len, &w, &h);
     if (e != k_ra8_ok or w != k_dim or h != k_dim) return false;
     const off = k_stride + k_bpp;
     return s_fb[off + 0] == k_probe_r and s_fb[off + 1] == k_probe_r and s_fb[off + 2] == k_probe_r and s_fb[off + 3] == k_probe_a;

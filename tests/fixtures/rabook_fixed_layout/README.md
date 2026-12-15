@@ -56,7 +56,7 @@ they are visible:
    `sh_image.c` 4bpp row-streaming decode, resolved by `<img src>` to an image
    index.
 
-Memory fit is a non-issue: the RBKC container plus `ra8_vmem` demand paging
+Memory fit is a non-issue: the RBKC container plus `fw_vmem` demand paging
 already carry books far larger than RAM, and `sh_image.c` decodes a full-page
 raster one source row at a time from the page cache, so a single page image
 never needs to be fully resident.

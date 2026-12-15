@@ -69,7 +69,7 @@ fn reachableHere(ch: u8) bool {
 }
 
 test "keyboard letters layer: 31 keys, lowercase + shift + 123" {
-    const frame: c.ra8_ui_rect_t = .{ .x = k_fx, .y = k_fy, .w = k_fw, .h = k_fh };
+    const frame: c.fw_ui_rect_t = .{ .x = k_fx, .y = k_fy, .w = k_fw, .h = k_fh };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_kbd_layout_init(&s_kb, &frame));
     try std.testing.expectEqual(k_expect_letters, s_kb.count);
     try std.testing.expect(!s_kb.shift);
@@ -87,7 +87,7 @@ test "keyboard letters layer: 31 keys, lowercase + shift + 123" {
 }
 
 test "keyboard typing: case + layer toggle + digit + commit" {
-    const frame: c.ra8_ui_rect_t = .{ .x = k_fx, .y = k_fy, .w = k_fw, .h = k_fh };
+    const frame: c.fw_ui_rect_t = .{ .x = k_fx, .y = k_fy, .w = k_fw, .h = k_fh };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_kbd_layout_init(&s_kb, &frame));
     var t: c.ra8_kbd_text_t = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_kbd_text_init(&t));
@@ -121,7 +121,7 @@ test "keyboard typing: case + layer toggle + digit + commit" {
 }
 
 test "keyboard covers every printable ASCII symbol + digit" {
-    const frame: c.ra8_ui_rect_t = .{ .x = k_fx, .y = k_fy, .w = k_fw, .h = k_fh };
+    const frame: c.fw_ui_rect_t = .{ .x = k_fx, .y = k_fy, .w = k_fw, .h = k_fh };
     const k_all = "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~0123456789";
     var tmp: c.ra8_kbd_text_t = .{};
 
@@ -148,7 +148,7 @@ test "keyboard covers every printable ASCII symbol + digit" {
 }
 
 test "keyboard glyph/case + edge no-ops" {
-    const frame: c.ra8_ui_rect_t = .{ .x = k_fx, .y = k_fy, .w = k_fw, .h = k_fh };
+    const frame: c.fw_ui_rect_t = .{ .x = k_fx, .y = k_fy, .w = k_fw, .h = k_fh };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_kbd_layout_init(&s_kb, &frame));
     const q = keyOf('q');
     try std.testing.expectEqual(@as(u8, 'q'), @as(u8, @bitCast(c.ra8_kbd_key_glyph(&s_kb, q))));
@@ -174,16 +174,16 @@ test "keyboard glyph/case + edge no-ops" {
 }
 
 test "layout frame-reject MC/DC: w<=0 || h<=0" {
-    const v1_ok: c.ra8_ui_rect_t = .{ .x = k_fx, .y = k_fy, .w = k_fw, .h = k_fh };
-    const v2_w0: c.ra8_ui_rect_t = .{ .x = k_fx, .y = k_fy, .w = 0, .h = k_fh };
-    const v3_h0: c.ra8_ui_rect_t = .{ .x = k_fx, .y = k_fy, .w = k_fw, .h = 0 };
+    const v1_ok: c.fw_ui_rect_t = .{ .x = k_fx, .y = k_fy, .w = k_fw, .h = k_fh };
+    const v2_w0: c.fw_ui_rect_t = .{ .x = k_fx, .y = k_fy, .w = 0, .h = k_fh };
+    const v3_h0: c.fw_ui_rect_t = .{ .x = k_fx, .y = k_fy, .w = k_fw, .h = 0 };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_kbd_layout_init(&s_kb, &v1_ok));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_kbd_layout_init(&s_kb, &v2_w0));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_kbd_layout_init(&s_kb, &v3_h0));
 }
 
 test "key-glyph guard MC/DC: kb==nullptr || key_idx>=count" {
-    const frame: c.ra8_ui_rect_t = .{ .x = k_fx, .y = k_fy, .w = k_fw, .h = k_fh };
+    const frame: c.fw_ui_rect_t = .{ .x = k_fx, .y = k_fy, .w = k_fw, .h = k_fh };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_kbd_layout_init(&s_kb, &frame));
     const q = keyOf('q');
     try std.testing.expect(c.ra8_kbd_key_glyph(&s_kb, q) != 0);
@@ -192,7 +192,7 @@ test "key-glyph guard MC/DC: kb==nullptr || key_idx>=count" {
 }
 
 test "keyboard null guards" {
-    const frame: c.ra8_ui_rect_t = .{ .x = 0, .y = 0, .w = 10, .h = 10 };
+    const frame: c.fw_ui_rect_t = .{ .x = 0, .y = 0, .w = 10, .h = 10 };
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_kbd_layout_init(null, &frame));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_kbd_layout_init(&s_kb, null));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_kbd_text_init(null));

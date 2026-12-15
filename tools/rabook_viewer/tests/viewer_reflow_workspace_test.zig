@@ -413,9 +413,9 @@ fn refRenderChapter(xhtml: []const u8, out: *RefCrcs) !void {
         try std.testing.expect(out.page_count < k_test_max_pages);
         try std.testing.expectEqual(
             c.k_ra8_ok,
-            c.ra8_gfx_init(&s_ref_fb, c.k_ra8_viewer_fb_width, c.k_ra8_viewer_fb_height, c.k_ra8_gfx_format_rgb565),
+            c.fw_gfx_init(&s_ref_fb, c.k_ra8_viewer_fb_width, c.k_ra8_viewer_fb_height, c.k_ra8_gfx_format_rgb565),
         );
-        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gfx_clear(k_test_bg_rgb888));
+        try std.testing.expectEqual(c.k_ra8_ok, c.fw_gfx_clear(k_test_bg_rgb888));
         try std.testing.expectEqual(c.k_ra8_ok, c.reflow_render_page(&s_ref_engine, @intCast(lp), &s_ref_fb));
         try std.testing.expect(hasContent(&s_ref_fb, k_test_fb_pixels));
         out.crc32[out.page_count] = crcPixels(&s_ref_fb, k_test_fb_pixels);
@@ -536,7 +536,7 @@ fn checkOpenGuards(reader: ?*c.ra8_viewer_reader_t, pages: u32) !void {
     var height: u32 = 0;
     var pixels: [*c]u16 = null;
     var short_report: c.ra8_viewer_workspace_report_t = std.mem.zeroes(c.ra8_viewer_workspace_report_t);
-    var cname: c.ra8_imgdec_name_t = std.mem.zeroes(c.ra8_imgdec_name_t);
+    var cname: c.fw_imgdec_name_t = std.mem.zeroes(c.fw_imgdec_name_t);
     try std.testing.expectEqual(c.k_ra8_err_out_of_range, c.ra8_viewer_render_page(reader, pages));
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_size,

@@ -34,7 +34,7 @@ fn displayBindGfx(fb: *const abi.DisplayFb) u32 {
         .stride_bytes = fb.stride_bytes,
         .fmt = gfx_fmt,
     };
-    return abi.ra8_gfx_init_surface(&surf);
+    return abi.fw_gfx_init_surface(&surf);
 }
 
 fn bringupClocks() void {
@@ -98,13 +98,13 @@ export fn main() callconv(.c) void {
     bringupPanel();
     bringupGfx();
     bringupTouch();
-    _ = abi.ra8_batt_monitor_init(&state.s_batt_mon);
+    _ = abi.fw_batt_monitor_init(&state.s_batt_mon);
     _ = abi.ra8_board_sw_init(abi.k_ra8_board_sw1);
     _ = abi.ra8_board_sw_init(abi.k_ra8_board_sw2);
     tryLoadFont();
 
     _ = abi.display_policy_init(&chrome.s_policy, abi.k_display_policy_fast_clean, abi.k_er_clean_every);
-    _ = abi.ra8_ui_nav_init(&state.s_nav, abi.k_er_screen_library);
+    _ = abi.fw_ui_nav_init(&state.s_nav, abi.k_er_screen_library);
     chrome.appsInit();
     chrome.renderCurrent();
     chrome.flushEvent(abi.k_display_event_open);

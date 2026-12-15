@@ -302,7 +302,7 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
         \\#include "ra8_log.h"
-        \\#include "ra8_vmem.h"
+        \\#include "fw_vmem.h"
         \\
         ,
     },
@@ -330,7 +330,7 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
         \\#include "ra8_log.h"
-        \\#include "ra8_vmem.h"
+        \\#include "fw_vmem.h"
         \\#include "ra8_vsource.h"
         \\
         ,
@@ -411,7 +411,7 @@ const specs = [_]SuiteSpec{
         \\#include <stdlib.h>
         \\#include <string.h>
         \\#include <unistd.h>
-        \\#include "ra8_fs.h"
+        \\#include "fw_fs.h"
         \\#include "ra8_test_file.h"
         \\#include "ra8_test_file_posix.h"
         \\#include "ra8_test_output.h"
@@ -493,7 +493,7 @@ pub fn wireCoreIfHostSuites(b: *std.Build, ctx: special_tests.SpecialContext) us
         test_mod.addImport("c", c_mod);
         test_mod.addImport("ra8_io", ctx.bundle.zig_archives.ra8_io.root_module);
         test_mod.addImport("soc_ra8", soc_ra8_mod);
-        test_mod.addImport("ra8_mem", b.dependency("ra8_mem", .{}).module("ra8_mem"));
+        test_mod.addImport("fw_mem", b.dependency("fw_mem", .{}).module("fw_mem"));
         test_mod.addImport("ra8_board_ra8p1", ctx.bundle.zig_archives.board_ra8p1_prefixed.root_module);
         const hal_ext_mod = b.createModule(.{
             .root_source_file = b.path("support/zig/ra8_hal_ext.zig"),
@@ -530,7 +530,7 @@ pub fn wireCoreIfHostSuites(b: *std.Build, ctx: special_tests.SpecialContext) us
                 exe.root_module.linkLibrary(ctx.bundle.zig_archives.core_freestanding_prefixed);
                 exe.root_module.addImport("ra8_freestanding", ctx.bundle.zig_archives.ra8_freestanding_prefixed_mod);
             },
-            .ra8_fs_only => exe.root_module.linkLibrary(ctx.bundle.zig_archives.ra8_fs),
+            .ra8_fs_only => exe.root_module.linkLibrary(ctx.bundle.zig_archives.fw_fs),
         }
         ctx.build_step.dependOn(&exe.step);
         ctx.run_step.dependOn(&b.addRunArtifact(exe).step);

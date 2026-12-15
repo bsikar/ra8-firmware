@@ -2,7 +2,7 @@
 
 Viewable page-turn comic reader. It brings up external SDRAM and the 1024x600
 GLCDC panel through `ra8_display_pal`, puts the RGB565 framebuffer in SDRAM, and
-draws into it with `ra8_gfx`. A baked multi-page CBZ is opened once with
+draws into it with `fw_gfx`. A baked multi-page CBZ is opened once with
 `comic_open` and each page is decoded on demand and aspect-fit into the
 content region between a top status bar and a bottom progress bar.
 

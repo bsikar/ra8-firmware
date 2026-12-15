@@ -110,8 +110,8 @@ gen_cmd() {
     driver_status) "$RA8_GEN_BIN" driver-status ;;
     sbom_check) "$RA8_GEN_BIN" sbom --check ;;
     rabook_parity)
-      fixture_dir="apps/shared_libs/rabook_compile/tests/inc"
-      bin_dir="apps/shared_libs/rabook_compile/tests/fixtures"
+      fixture_dir="apps/shared_libs/fw_rabook_compile/tests/inc"
+      bin_dir="apps/shared_libs/fw_rabook_compile/tests/fixtures"
       "$RA8_GEN_BIN" rabook-parity \
         tests/fixtures/rabook_parity \
         "$bin_dir" \

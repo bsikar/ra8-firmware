@@ -14,7 +14,7 @@ run in CI, so the answers are re-derived rather than remembered.
 The capacity sweep re-models the candidate policies over synthetic and captured
 reader traces; a page there is an abstract key, so it can never say anything
 about bytes. The block-size sweep is that other axis, and it is what makes the
-number evidence rather than opinion: it drives the **real** `ra8_vmem` and
+number evidence rather than opinion: it drives the **real** `fw_vmem` and
 `ra8_vsource` stack with `frame_bytes` set to each swept size, not a model of
 them.
 
@@ -34,7 +34,7 @@ them.
 - No trace, payload, container or chunk table is materialized. The only large
   allocation is the resident cache itself; during container setup the
   compressor's state overlays that same region and it is zeroed before
-  `ra8_vmem` binds it as measured storage, so the harness never quietly spends
+  `fw_vmem` binds it as measured storage, so the harness never quietly spends
   memory the measurement is supposed to be about.
 
 ## Backends: the hardware seam
@@ -51,7 +51,7 @@ decompress-cost-per-miss against chunk size -- the number that actually picks
 the chunk size -- and not raw byte moves.
 
 SD-over-SPI numbers are a bench follow-up; the seam exists so a backend issuing
-real card reads, or one binding the landed `ra8_cache_store` to OSPI / NAND,
+real card reads, or one binding the landed `fw_cache_store` to OSPI / NAND,
 plugs in without touching the sweep core.
 
 ## Reading the result

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Wi-Fi join + DHCP demo over ESP32-C6 SPI using the ra8_wifi facade.
+//! Wi-Fi join + DHCP demo over ESP32-C6 SPI using the fw_wifi facade.
 
 const console = @import("wifi_hal_console.zig");
 const core = @import("wifi_hal_core.zig");
@@ -87,7 +87,7 @@ extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
 extern fn ra8_err_to_str(err: u16) callconv(.c) [*:0]const u8;
 extern fn ra8_esp_hosted_port_init(cfg: *const Ra8EspHostedPortCfg) callconv(.c) u16;
 extern fn ra8_esp_hosted_c6link_bind(out: *Ra8C6linkTransport) callconv(.c) u16;
-extern fn ra8_wifi_c6link_setup(self: *anyopaque, cfg: *const Ra8WifiC6linkCfg, out_wcfg: *core.Ra8WifiCfg) callconv(.c) u16;
+extern fn fw_wifi_c6link_setup(self: *anyopaque, cfg: *const Ra8WifiC6linkCfg, out_wcfg: *core.Ra8WifiCfg) callconv(.c) u16;
 extern fn ra8_net_provision_receive(uart: *const Ra8NetProvisionUart, timeout_ms: u32, out: *Ra8NetCredentials) callconv(.c) u16;
 extern fn ra8_net_provision_clear(creds: *Ra8NetCredentials) callconv(.c) void;
 extern fn nx_ether_driver_c6_rx() callconv(.c) void;
@@ -148,7 +148,7 @@ fn makeCfg(out: *core.Ra8WifiCfg) u16 {
     };
     const bound = ra8_esp_hosted_c6link_bind(&bcfg.transport);
     if (bound != k_ra8_ok) return bound;
-    const wired = ra8_wifi_c6link_setup(&s_c6, &bcfg, out);
+    const wired = fw_wifi_c6link_setup(&s_c6, &bcfg, out);
     if (wired != k_ra8_ok) return wired;
     out.ip_bind = ip.wifi_hal_ip_bind;
     out.ip_ctx = &s_link;

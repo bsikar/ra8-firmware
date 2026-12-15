@@ -111,7 +111,7 @@ typedef struct {
  *
  * @details
  * Decouples Ring 3 (`ra8_hal`) from higher-layer companion-link transport
- * drivers (such as Ring 4 `ra8_c6link`). `send` transmits one complete H4
+ * drivers (such as Ring 4 `fw_c6link`). `send` transmits one complete H4
  * packet (`[type][body...]`). Optional `poll` services inbound frames from
  * the controller before ::ra8_ble_dispatch drains queued packets.
  */

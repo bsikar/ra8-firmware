@@ -7,7 +7,7 @@
  * the maintainability line cap:
  *
  *  - `src/mkbookimg.c`       -- the host container: descriptor-level diagnostics,
- *    exact positioned host I/O, the descriptor-backed `ra8_fs` block device,
+ *    exact positioned host I/O, the descriptor-backed `fw_fs` block device,
  *    the atomic sibling-temporary publication, and the `main` entry point.
  *  - `src/mkbookimg_books.c` -- the population pass: opening and identifying each
  *    immutable host input, streaming it into the mounted volume, and proving
@@ -16,7 +16,7 @@
  * This header carries the fixed image geometry (::mkbookimg_limit_t), the
  * descriptor-backed device state (::mkbookimg_disk_t), the open-flag fallbacks
  * both units need, and the `RA8_PRIV` declarations of every helper shared
- * across them. Nothing here is a reusable surface: the tool links `ra8_fs` and
+ * across them. Nothing here is a reusable surface: the tool links `fw_fs` and
  * publishes no library of its own.
  *
  * [Ring 7 / Tooling] {World: NS}
@@ -32,7 +32,7 @@
 #include <stdint.h>
 
 #include "ra8_attributes.h"
-#include "ra8_fs.h"
+#include "fw_fs.h"
 
 #ifndef O_CLOEXEC
 /** @brief No-op close-on-exec fallback for hosts lacking the flag. */
@@ -63,7 +63,7 @@ typedef enum : uint32_t {
   k_output_create_mode   = 0666U,       /**< Hosted output creation mode.  */
 } mkbookimg_limit_t;
 
-/** @brief Host descriptor-backed block device bound into `ra8_fs`. */
+/** @brief Host descriptor-backed block device bound into `fw_fs`. */
 typedef struct {
   uint64_t block_count; /**< Addressable sectors.               */
   uint32_t block_size;  /**< Bytes in one sector.               */
@@ -131,7 +131,7 @@ RA8_PRIV bool priv_mkbookimg_pread_exact(int fd, uint64_t offset, uint8_t* bytes
  * @pre @p book_count is in 1..::k_max_books, already validated by the caller.
  * @post On true the image volume is unmounted and internally consistent.
  * @post No mount handle remains claimed on any return path.
- * @note Not thread-safe through global `ra8_fs` slots.
+ * @note Not thread-safe through global `fw_fs` slots.
  * @since 0.1.0
  */
 RA8_PRIV bool priv_mkbookimg_build_image(const ra8_fs_backend_t* backend,

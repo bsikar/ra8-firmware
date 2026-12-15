@@ -152,7 +152,7 @@ fn memRead(
     return c.k_ra8_ok;
 }
 
-fn bindMemSource(state: *TestMemSource, data: []const u8) c.ra8_fmt_source_t {
+fn bindMemSource(state: *TestMemSource, data: []const u8) c.fw_fmt_source_t {
     state.* = .{
         .data = data,
         .max_step = k_pt_short_step,
@@ -476,7 +476,7 @@ fn verifyFormat(
     try expectEq(c.k_ra8_ok, c.ra8_viewer_render_page(reader, 0));
 
     if (expect_bmp_container) {
-        var name: c.ra8_imgdec_name_t = std.mem.zeroes(c.ra8_imgdec_name_t);
+        var name: c.fw_imgdec_name_t = std.mem.zeroes(c.fw_imgdec_name_t);
         try expectEq(c.k_ra8_ok, c.ra8_viewer_page_container(reader, 0, &name));
         try expectEq(c.k_ra8_imgdec_format_bmp, name.format);
         try expectStr("bmp", std.mem.span(name.ext));
@@ -533,7 +533,7 @@ fn verifyGuards(jof_len: usize) !void {
         .calls = 0,
         .fail_on_call = 1,
     };
-    const fault_src: c.ra8_fmt_source_t = .{
+    const fault_src: c.fw_fmt_source_t = .{
         .read_at = memRead,
         .validate = null,
         .ctx = &fault_state,

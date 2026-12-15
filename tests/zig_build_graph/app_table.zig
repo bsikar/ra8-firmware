@@ -350,7 +350,7 @@ pub const cross_apps = [_]CrossApp{
         // No linker_script.ld of its own, so the board's canonical single-core
         // map, the same fallback blink_hal takes.
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
-        .libraries = &.{ "ra8_io", "ra8_fs", "ra8_sdmmc_spi", "ra8_usb_pal" },
+        .libraries = &.{ "ra8_io", "fw_fs", "ra8_sdmmc_spi", "ra8_usb_pal" },
         .zig_libraries = &.{},
         .zig_main = "src/main.zig",
         .stack_bytes = 4096,
@@ -380,7 +380,7 @@ pub const cross_apps = [_]CrossApp{
         .min_build_type = .relwithdebinfo,
         .board = "libs/ra8_board_ek_ra8d2",
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
-        .libraries = &.{ "ra8_board_ek_ra8d2", "ra8_psa_crypto", "ra8_rot_launch", "ra8_rot" },
+        .libraries = &.{ "ra8_board_ek_ra8d2", "fw_psa_crypto", "ra8_rot_launch", "ra8_rot" },
         // ra8_dfu is linked via ra8_link_zig_library_for_cpu() rather than LIBS
         // in CMakeLists.txt, so zig_libraries pulls it explicitly.
         .zig_libraries = &.{"ra8_dfu"},
@@ -394,10 +394,10 @@ pub const cross_apps = [_]CrossApp{
         .local = .{
             .defines = &.{"-DRA8_ENABLE_ROOT_OF_TRUST"},
             .include_dirs = &.{
-                "libs/ra8_psa_crypto/inc",
+                "libs/fw_psa_crypto/inc",
                 "libs/ra8_dfu/inc",
             },
-            .zig_archives = &.{.{ .dep = "ra8_tls", .artifact = "ra8_tls_compat" }},
+            .zig_archives = &.{.{ .dep = "fw_tls", .artifact = "fw_tls_compat" }},
         },
     },
     .{
@@ -450,9 +450,9 @@ pub const cross_apps = [_]CrossApp{
             .name = "tz_nsc_cgc_usb_ns",
             .app_sources = &.{ "src/ns_main.zig", "src/ns_usb.zig", "src/ns_usb_host.zig" },
             .vendored = &.{},
-            .zig_sources = &.{"libs/ra8_zig_usb/src/ux_dcd_ra8_usb.zig"},
+            .zig_sources = &.{"libs/ra8_usb_core/src/ux_dcd_ra8_usb.zig"},
             // Named one by one, in the app's order. The timebase is absent
-            // here because it is Zig in ra8_core's archive, and the
+            // here because it is Zig in fw_core's archive, and the
             // NS half overrides its weak ra8_time_ms / ra8_delay_ms with the
             // ThreadX-backed pair in ns_usb.c rather than reprogramming the
             // SysTick ThreadX owns.
@@ -473,21 +473,21 @@ pub const cross_apps = [_]CrossApp{
             // C carries RA8_PERIPH_NS_ALIAS, so its HAL view must sit at the
             // IDAU bit[28]=1 alias, and usb_pal stays the default archive.
             .zig_archives = &.{
-                .{ .dep = "ra8_zig_usb", .artifact = "ra8_zig_usb_compat" },
+                .{ .dep = "ra8_usb_core", .artifact = "ra8_usb_core_compat" },
                 .{ .dep = "ra8_usb_pal", .artifact = "ra8_usb_pal" },
                 .{ .dep = "ra8_hal", .artifact = "ra8_hal", .periph_ns_alias = true },
             },
             .app_include_dirs = &.{ "inc", "src" },
             .include_dirs = &.{
                 "arch/armv8m/inc",
-                "libs/ra8_core/inc",
+                "libs/fw_core/inc",
                 "soc/ra8/inc",
                 "libs/ra8_hal/inc",
                 "libs/ra8_nsc/inc",
                 "libs/ra8_usb_pal/inc",
                 "libs/ra8_board_ek_ra8d2/inc",
             },
-            .system_include_dirs = &.{"gen:ra8_zig_usb:usb_headers"},
+            .system_include_dirs = &.{"gen:ra8_usb_core:usb_headers"},
             .uses = "",
             .stack_bytes = 2200,
             // No LINKER: the script is configured from the board's
@@ -543,7 +543,7 @@ pub const cross_apps = [_]CrossApp{
         // silently, which was measured and not assumed: without the define
         // both of the library's units stop compiling (its on-target arm
         // includes psa/crypto.h, which this app's include path does not
-        // carry), and without `libs/ra8_psa_crypto/inc` the app's own main.c
+        // carry), and without `libs/fw_psa_crypto/inc` the app's own main.c
         // stops compiling. See off_target_define for the configuration where
         // the same mistake IS silent. The include directory is the half worth
         // spelling out either way: it goes on the path of EVERY unit in the
@@ -562,7 +562,7 @@ pub const cross_apps = [_]CrossApp{
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{"ra8_board_ek_ra8d2"},
         .zig_libraries = &.{},
-        .off_target_libs = &.{"ra8_psa_crypto"},
+        .off_target_libs = &.{"fw_psa_crypto"},
         .zig_main = "src/main.zig",
     },
     .{
@@ -634,7 +634,7 @@ pub const cross_apps = [_]CrossApp{
     },
     .{
         // The eleventh app, and the first one in this table whose `LIBS`
-        // names a MIGRATED Zig library (ra8_power_profile). That makes it the
+        // names a MIGRATED Zig library (fw_power_profile). That makes it the
         // arm of cmake/ra8_app/zig_libs.cmake -- the last piece of
         // ra8_add_app() no entry here took -- and it was not a free choice
         // before now: the unwind-table failure held every such app out of the table, because the
@@ -671,8 +671,8 @@ pub const cross_apps = [_]CrossApp{
         .dir = "examples/ek_ra8d2/hil_needs_revalidation/power_profiler",
         .board = "libs/ra8_board_ek_ra8d2",
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
-        .libraries = &.{ "ra8_power_profile", "ra8_board_ek_ra8d2" },
-        .zig_libraries = &.{"ra8_power_profile"},
+        .libraries = &.{ "fw_power_profile", "ra8_board_ek_ra8d2" },
+        .zig_libraries = &.{"fw_power_profile"},
         .zig_main = "src/main.zig",
     },
     .{
@@ -681,7 +681,7 @@ pub const cross_apps = [_]CrossApp{
         // generated heap fragment. usbx is a middleware.zig record measured
         // from this app's own cross configure. Two rules come with it that
         // ThreadX never needed: its 247 vendored TUs reach the link as
-        // objects, not an archive, and its 10 libs/ra8_zig_usb/src TUs are the APP's
+        // objects, not an archive, and its 10 libs/ra8_usb_core/src TUs are the APP's
         // units, held to the app's -Werror bar.
         //
         // main.c calls ra8_usb_device_compose, Zig in ra8_usb_pal's archive
@@ -775,8 +775,8 @@ pub const cross_apps = [_]CrossApp{
             .linker_script = "linker_script_cpu1.ld",
             .entry_language = .zig,
             .zig_imports = &.{
-                .{ .name = "cpu1_boot", .path = "libs/ra8_zig_rtos/src/cpu1_boot.zig" },
-                .{ .name = "ra8_zig_rtos", .path = "libs/ra8_zig_rtos/src/root.zig" },
+                .{ .name = "cpu1_boot", .path = "libs/fw_rtos/src/cpu1_boot.zig" },
+                .{ .name = "fw_rtos", .path = "libs/fw_rtos/src/root.zig" },
             },
         },
     },
@@ -884,7 +884,7 @@ pub const cross_apps = [_]CrossApp{
         },
     },
     .{
-        // A module that calls a resident-image service through ra8_rpc over
+        // A module that calls a resident-image service through fw_rpc over
         // ThreadX queues, the resident side serving it (RA8FW-544). Appended
         // last so the positional picks stay put.
         .name = "txm_rpc_cpu1",

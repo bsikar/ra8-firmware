@@ -39,7 +39,7 @@ fn buildTestSignedTrailer(
     var dlen: usize = 0;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_psa_hash_compute(
+        c.fw_psa_hash_compute(
             c.k_ra8_psa_alg_sha_256,
             body.ptr,
             body.len,
@@ -53,15 +53,15 @@ fn buildTestSignedTrailer(
     var rootlen: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_rot_root_public_key(&rootkey, &rootlen));
 
-    const sattr: c.ra8_psa_key_attr_t = .{
+    const sattr: c.fw_psa_key_attr_t = .{
         .type = c.k_ra8_psa_key_type_ecc_p256_priv,
         .alg = c.k_ra8_psa_alg_ecdsa_sha_256,
         .usage = c.k_ra8_psa_usage_sign,
     };
-    var signer: c.ra8_psa_key_t = null;
+    var signer: c.fw_psa_key_t = null;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_psa_key_import(&signer, &sattr, rootkey, @intCast(rootlen)),
+        c.fw_psa_key_import(&signer, &sattr, rootkey, @intCast(rootlen)),
     );
 
     var combined: [@sizeOf(u32) + c.k_ra8_rot_digest_bytes]u8 = @splat(0);
@@ -75,7 +75,7 @@ fn buildTestSignedTrailer(
     var bound_len: usize = 0;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_psa_hash_compute(
+        c.fw_psa_hash_compute(
             c.k_ra8_psa_alg_sha_256,
             &combined,
             combined.len,
@@ -89,7 +89,7 @@ fn buildTestSignedTrailer(
     var siglen: usize = 0;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_psa_sign_hash(
+        c.fw_psa_sign_hash(
             signer,
             c.k_ra8_psa_alg_ecdsa_sha_256,
             &signed_material,
@@ -99,7 +99,7 @@ fn buildTestSignedTrailer(
             &siglen,
         ),
     );
-    _ = c.ra8_psa_key_destroy(signer);
+    _ = c.fw_psa_key_destroy(signer);
 
     out_trailer.* = .{
         .magic = @intCast(c.k_ra8_rot_trailer_magic),
@@ -113,7 +113,7 @@ fn buildTestSignedTrailer(
 }
 
 test "dfu_signed: valid signed image accepted" {
-    _ = c.ra8_psa_crypto_init();
+    _ = c.fw_psa_crypto_init();
 
     var body: [k_test_signed_body_len]u8 = @splat(0);
     fillBodyPattern(&body);
@@ -155,7 +155,7 @@ test "dfu_signed: valid signed image accepted" {
 }
 
 test "dfu_signed: tampered body rejected" {
-    _ = c.ra8_psa_crypto_init();
+    _ = c.fw_psa_crypto_init();
 
     var body: [k_test_signed_body_len]u8 = @splat(0);
     fillBodyPattern(&body);
@@ -178,7 +178,7 @@ test "dfu_signed: tampered body rejected" {
 }
 
 test "dfu_signed: corrupted signature rejected" {
-    _ = c.ra8_psa_crypto_init();
+    _ = c.fw_psa_crypto_init();
 
     var body: [k_test_signed_body_len]u8 = @splat(0);
     fillBodyPattern(&body);
@@ -192,7 +192,7 @@ test "dfu_signed: corrupted signature rejected" {
 }
 
 test "dfu_signed: bad magic and version rejected" {
-    _ = c.ra8_psa_crypto_init();
+    _ = c.fw_psa_crypto_init();
 
     var body: [k_test_signed_body_len]u8 = @splat(0);
     fillBodyPattern(&body);
@@ -215,7 +215,7 @@ test "dfu_signed: bad magic and version rejected" {
 }
 
 test "dfu_signed: mismatched lengths rejected" {
-    _ = c.ra8_psa_crypto_init();
+    _ = c.fw_psa_crypto_init();
 
     var body: [k_test_signed_body_len]u8 = @splat(0);
     fillBodyPattern(&body);
@@ -247,7 +247,7 @@ test "dfu_signed: mismatched lengths rejected" {
 }
 
 test "dfu_signed: NULL guards fail closed" {
-    _ = c.ra8_psa_crypto_init();
+    _ = c.fw_psa_crypto_init();
 
     var body: [k_test_signed_body_len]u8 = @splat(0);
     fillBodyPattern(&body);

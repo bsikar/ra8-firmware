@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Bounded console formatters for the ra8_c6link bring-up application.
+//! Bounded console formatters for the fw_c6link bring-up application.
 
 pub const Ra8C6linkMac = extern struct {
     octet: [6]u8 = @splat(0),
@@ -105,7 +105,7 @@ pub export fn c6_wifi_put_mac(mac: ?*const Ra8C6linkMac) callconv(.c) void {
 }
 
 pub export fn c6_wifi_print_banner(cpuclk_hz: u32, pclka_hz: u32) callconv(.c) void {
-    c6_wifi_puts("c6_wifi: EK-RA8D2 <-> ESP32-C6 station bring-up through ra8_c6link\r\n");
+    c6_wifi_puts("c6_wifi: EK-RA8D2 <-> ESP32-C6 station bring-up through fw_c6link\r\n");
     c6_wifi_puts("c6_wifi: cpuclk0_hz=");
     c6_wifi_put_u32(cpuclk_hz);
     c6_wifi_puts(" pclka_hz=");

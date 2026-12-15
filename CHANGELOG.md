@@ -118,8 +118,8 @@ three weeks.
   (with ThreadX `sys_arch` port and `ra8_etha` netif glue), NimBLE host
   + Mesh + SMP/bonding + GATT client + patch loader stub, mbedTLS / TF-PSA
   -Crypto 4.x, FAT-FS adapter, LiteHTML for the e-reader.
-- **Higher-level libraries**: `ra8_modem_at`, `ra8_power_profile`,
-  `ra8_psa_crypto`, `ra8_wdt_supervisor`, `ra8_dotf`, `epub`, `reflow` v2
+- **Higher-level libraries**: `fw_modem_at`, `fw_power_profile`,
+  `fw_psa_crypto`, `fw_wdt_supervisor`, `ra8_dotf`, `epub`, `reflow` v2
   (LiteHTML port + paginate-by-viewport-height), `ra8_ble_host`, OTA
   orchestration (Phase 5) with secure-side commit veneers, and the
   IT8951 e-paper driver with sleep/wake.
@@ -160,7 +160,7 @@ three weeks.
 - **NimBLE direct APIs** wired behind `RA8_TARGET_BUILD` in `ra8_ble_host`.
 - **`ra8_dotf`** refactored to extract `internal_*` helpers so `ra8_dotf_open`
   meets the NASA Rule 4 size threshold.
-- **`ra8_wdt_supervisor`** shim canary swapped from magic numbers to a
+- **`fw_wdt_supervisor`** shim canary swapped from magic numbers to a
   typed enum and wired into the host build.
 - **`epub`** rewritten to remove `malloc`/`free` (NASA Rule 3).
 - **HUM citations normalized** across HAL drivers; `cite_check --strict`
@@ -192,7 +192,7 @@ three weeks.
 - **IRQ flow + Secure-PFS unlock** fixed so `blink_hal` LED actually
   toggles on hardware; `uart_hello` brought to "hello, ra8d2!" on the wire
   after multi-step SCI_B / TCLK debugging captured in the commit history.
-- **Linker heap removed**: `_sbrk` trap added in `ra8_core` and the 4 KB
+- **Linker heap removed**: `_sbrk` trap added in `fw_core` and the 4 KB
   heap region deleted from the linker script.
 - **`ra8_sdramc`** SDC citation pages reverted to the chapter start
   (Ch 15 p 583).
@@ -206,7 +206,7 @@ three weeks.
   `ra8_flash` (blank-check partial/boundary, page-cross writes, config_set
   rollback), and `ra8_rsip` (key-import collisions, AES non-block-multiple,
   AES-GCM null matrix, TRNG silent-failure guard).
-- **`secure_app`** `key_import` enums reordered correctly and `ra8_psa_crypto`
+- **`secure_app`** `key_import` enums reordered correctly and `fw_psa_crypto`
   wired in.
 - **USBHS test** assertion relaxed after USBHS init was promoted into
   `ra8_board_ek_ra8d2`.
@@ -241,8 +241,8 @@ three weeks.
   - Wave B: drop 10 `NOLINT` directives via real refactors.
   - Wave C: re-enable 4 disabled clang-tidy checks; tighten rationale on
     the rest.
-  - Per-driver clang-tidy clears for `ra8_modem_at` (with helper extraction),
-    `ra8_psa_crypto`, `ra8_wdt_supervisor` (with cppcheck suppression), and
+  - Per-driver clang-tidy clears for `fw_modem_at` (with helper extraction),
+    `fw_psa_crypto`, `fw_wdt_supervisor` (with cppcheck suppression), and
     `ra8_board_ek_ra8d2` audio init.
 - **Project-wide `clang-format` baseline** applied; `@since` consistency and
   C23 init style fixes.

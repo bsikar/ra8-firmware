@@ -1,10 +1,10 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! txm_dual_mailbox, M85 half (`ra8_zig_rtos`, `RA8FW-1621`).
+//! txm_dual_mailbox, M85 half (`fw_rtos`, `RA8FW-1621`).
 
 const std = @import("std");
-const rtos = @import("ra8_zig_rtos");
+const rtos = @import("fw_rtos");
 const shared = @import("shared.zig");
 const service = @import("service.zig");
 const pump = @import("pump.zig");

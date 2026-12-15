@@ -3,14 +3,14 @@
 # Copyright (c) 2026 Brighton Sikarskie
 """Compile an EPUB into a flat, execute-in-place .rabook blob.
 
-The on-device reader (apps/shared_libs/book) never unzips or parses XHTML at runtime.
+The on-device reader (apps/shared_libs/fw_book) never unzips or parses XHTML at runtime.
 This host tool does it once: it unzips the EPUB, parses every spine document
 into a faithful DOM (every tag, attribute and text run preserved), keeps each
 stylesheet verbatim, transcodes raster images to the panel-native 4bpp
 grayscale at source resolution (downscale is an opt-in --max-edge knob)
 and preserves SVG as
 vector source, then serializes everything into the binary layout described by
-apps/shared_libs/book/inc/book.h.
+apps/shared_libs/fw_book/inc/book.h.
 
 Fidelity is the rule: nothing in the markup is dropped to match what the
 renderer understands today. The only content that changes form is raster
@@ -76,7 +76,7 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         type=int,
         default=CONTAINER_CHUNK_BYTES,
         help="inflated bytes per independently-compressed container chunk "
-        "(must equal the reader's ra8_vmem frame size)",
+        "(must equal the reader's fw_vmem frame size)",
     )
     ap.add_argument(
         "--selftest",
@@ -130,7 +130,7 @@ def main() -> int:
     Two modes: `--selftest` runs the fixed-layout self-check and
     ignores the positional arguments entirely, otherwise both input and output
     are required. The output written is the RBKC-wrapped container, not the raw
-    blob -- `--chunk-bytes` must equal the reader's `ra8_vmem` frame size or the
+    blob -- `--chunk-bytes` must equal the reader's `fw_vmem` frame size or the
     device cannot page the book.
 
     Errors are not caught here. A malformed EPUB surfaces as a traceback rather

@@ -47,10 +47,10 @@ pub fn appsInit() void {
         .name = "Search",
         .removable = false,
     };
-    _ = abi.ra8_app_registry_init(&s_app_reg, &s_app_slots, s_app_slots.len);
-    _ = abi.ra8_app_register(&s_app_reg, &s_app_library);
-    _ = abi.ra8_app_register(&s_app_reg, &s_app_reader);
-    _ = abi.ra8_app_register(&s_app_reg, &s_app_keyboard);
+    _ = abi.fw_app_registry_init(&s_app_reg, &s_app_slots, s_app_slots.len);
+    _ = abi.fw_app_register(&s_app_reg, &s_app_library);
+    _ = abi.fw_app_register(&s_app_reg, &s_app_reader);
+    _ = abi.fw_app_register(&s_app_reg, &s_app_keyboard);
 }
 
 pub fn renderCurrent() void {
@@ -58,13 +58,13 @@ pub fn renderCurrent() void {
         fig_zoom.render();
     } else {
         var top: u16 = abi.k_er_screen_library;
-        _ = abi.ra8_ui_nav_top(&state.s_nav, &top);
-        _ = abi.ra8_app_launch(&s_app_reg, top);
-        _ = abi.ra8_app_render(&s_app_reg);
+        _ = abi.fw_ui_nav_top(&state.s_nav, &top);
+        _ = abi.fw_app_launch(&s_app_reg, top);
+        _ = abi.fw_app_render(&s_app_reg);
     }
     if (state.s_batt_nag != abi.k_ra8_batt_nag_none) {
         var nag: abi.Ra8Widget = .{ .vt = &k_er_nag_vt, .visible = true, .dirty = true };
-        _ = abi.ra8_widget_render_dirty(@ptrCast(&nag), 1);
+        _ = abi.fw_widget_render_dirty(@ptrCast(&nag), 1);
     }
 }
 
@@ -73,7 +73,7 @@ pub fn renderNagRegion() void {
     const ny = abi.k_er_nag_top;
     const nw: i32 = @as(i32, state.s_fb.width_px) - (2 * abi.k_er_nag_margin);
     const nh = abi.k_er_nag_h;
-    if (abi.ra8_gfx_set_clip(nx, ny, nw, nh) != abi.k_ra8_ok) {
+    if (abi.fw_gfx_set_clip(nx, ny, nw, nh) != abi.k_ra8_ok) {
         renderCurrent();
         return;
     }
@@ -81,15 +81,15 @@ pub fn renderNagRegion() void {
         fig_zoom.render();
     } else {
         var top: u16 = abi.k_er_screen_library;
-        _ = abi.ra8_ui_nav_top(&state.s_nav, &top);
-        _ = abi.ra8_app_launch(&s_app_reg, top);
-        _ = abi.ra8_app_render(&s_app_reg);
+        _ = abi.fw_ui_nav_top(&state.s_nav, &top);
+        _ = abi.fw_app_launch(&s_app_reg, top);
+        _ = abi.fw_app_render(&s_app_reg);
     }
     if (state.s_batt_nag != abi.k_ra8_batt_nag_none) {
         var nag: abi.Ra8Widget = .{ .vt = &k_er_nag_vt, .visible = true, .dirty = true };
-        _ = abi.ra8_widget_render_dirty(@ptrCast(&nag), 1);
+        _ = abi.fw_widget_render_dirty(@ptrCast(&nag), 1);
     }
-    _ = abi.ra8_gfx_reset_clip();
+    _ = abi.fw_gfx_reset_clip();
 }
 
 pub fn flushRect(x: i32, y: i32, w: i32, h: i32, hint: u8) void {

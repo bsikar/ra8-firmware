@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Implementation of the modelled ESP32-C6 co-processor behind `ra8_c6link`.
+//! Implementation of the modelled ESP32-C6 co-processor behind `fw_c6link`.
 
 const std = @import("std");
 const c = @import("c");
@@ -640,7 +640,7 @@ fn internalDelay(ctx: ?*anyopaque, ms: u16) callconv(.c) void {
     s_c6.last_delay_ms = ms;
 }
 
-export fn ra8_c6_model_bind(out: ?*c.ra8_c6link_transport_t) callconv(.c) void {
+export fn ra8_c6_model_bind(out: ?*c.fw_c6link_transport_t) callconv(.c) void {
     const t = out orelse return;
     t.transfer = &internalTransfer;
     t.handshake_active = &internalHandshake;

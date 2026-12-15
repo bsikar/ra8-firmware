@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! End-to-end Zig ABI verification of real `.tchr`, Q16 preprocessing, DB
-//! detector post-processing, and CTC int8 decode goldens against `ra8_translate`.
+//! detector post-processing, and CTC int8 decode goldens against `fw_translate`.
 
 const std = @import("std");
 const goldens = @import("goldens");
@@ -137,7 +137,7 @@ const CtcResult = extern struct {
     reserved: [3]u8 = .{ 0, 0, 0 },
 };
 
-extern fn ra8_translate_ocr_preprocess_i8(
+extern fn fw_translate_ocr_preprocess_i8(
     src_opt: ?[*]const u8,
     src_len: usize,
     src_spec_opt: ?*const ImageSpec,
@@ -149,13 +149,13 @@ extern fn ra8_translate_ocr_preprocess_i8(
     out_written_opt: ?*usize,
 ) callconv(.c) u16;
 
-extern fn ra8_translate_det_work_bytes(
+extern fn fw_translate_det_work_bytes(
     map_width: u16,
     max_components: u16,
     out_work_bytes: *usize,
 ) callconv(.c) u16;
 
-extern fn ra8_translate_det_post_i8(
+extern fn fw_translate_det_post_i8(
     text_map: [*]const i8,
     text_elem_count: usize,
     text_scale: f32,
@@ -174,13 +174,13 @@ extern fn ra8_translate_det_post_i8(
     out_summary: *DetSummary,
 ) callconv(.c) u16;
 
-extern fn ra8_translate_ctc_charset_open(
+extern fn fw_translate_ctc_charset_open(
     tchr_buf: [*]const u8,
     tchr_len: usize,
     out_header: *CtcCharsetHeader,
 ) callconv(.c) u16;
 
-extern fn ra8_translate_ctc_decode_i8(
+extern fn fw_translate_ctc_decode_i8(
     tchr_buf: [*]const u8,
     tchr_len: usize,
     logits_i8: [*]const i8,
@@ -223,7 +223,7 @@ test "detector preprocessing CRC and post-processing extract lines from real int
     var written: usize = 0;
     try std.testing.expectEqual(
         ra8_ok,
-        ra8_translate_ocr_preprocess_i8(
+        fw_translate_ocr_preprocess_i8(
             dg.src_rgb.ptr,
             dg.src_rgb.len,
             &spec,
@@ -243,7 +243,7 @@ test "detector preprocessing CRC and post-processing extract lines from real int
 
     const max_comps: u16 = 32;
     var work_bytes: usize = 0;
-    try std.testing.expectEqual(ra8_ok, ra8_translate_det_work_bytes(256, max_comps, &work_bytes));
+    try std.testing.expectEqual(ra8_ok, fw_translate_det_work_bytes(256, max_comps, &work_bytes));
     const work_buf = try std.testing.allocator.alloc(u8, work_bytes);
     defer std.testing.allocator.free(work_buf);
     @memset(work_buf, 0);
@@ -263,7 +263,7 @@ test "detector preprocessing CRC and post-processing extract lines from real int
     const out_i8: []const i8 = @ptrCast(dg.out_i8);
     try std.testing.expectEqual(
         ra8_ok,
-        ra8_translate_det_post_i8(
+        fw_translate_det_post_i8(
             out_i8.ptr,
             out_i8.len,
             dg.out_scale,
@@ -316,7 +316,7 @@ test "recognizer preprocessing CRC and CTC int8 decoding match golden UTF-8 outp
         var written: usize = 0;
         try std.testing.expectEqual(
             ra8_ok,
-            ra8_translate_ocr_preprocess_i8(
+            fw_translate_ocr_preprocess_i8(
                 rg.src_rgb.ptr,
                 rg.src_rgb.len,
                 &spec,
@@ -333,7 +333,7 @@ test "recognizer preprocessing CRC and CTC int8 decoding match golden UTF-8 outp
         try std.testing.expectEqual(rg.in_i8_crc32, crc);
 
         var hdr: CtcCharsetHeader = .{};
-        try std.testing.expectEqual(ra8_ok, ra8_translate_ctc_charset_open(rg.tchr.ptr, rg.tchr.len, &hdr));
+        try std.testing.expectEqual(ra8_ok, fw_translate_ctc_charset_open(rg.tchr.ptr, rg.tchr.len, &hdr));
         try std.testing.expectEqual(rg.ocr_model, hdr.ocr_model);
         try std.testing.expectEqual(rg.out_classes, hdr.class_count);
 
@@ -348,7 +348,7 @@ test "recognizer preprocessing CRC and CTC int8 decoding match golden UTF-8 outp
         var res: CtcResult = .{};
         try std.testing.expectEqual(
             ra8_ok,
-            ra8_translate_ctc_decode_i8(
+            fw_translate_ctc_decode_i8(
                 rg.tchr.ptr,
                 rg.tchr.len,
                 logits.ptr,

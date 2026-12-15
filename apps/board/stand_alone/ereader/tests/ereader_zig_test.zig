@@ -5,7 +5,7 @@
 
 const std = @import("std");
 const t = @import("er_types");
-const zl = @import("zig_layout");
+const zl = @import("fw_layout");
 
 extern fn er_lowpower_init(ctx: ?*t.er_lp_ctx_t, cfg: ?*const t.er_lp_config_t) callconv(.c) t.ra8_err_t;
 extern fn er_lowpower_set_enabled(ctx: ?*t.er_lp_ctx_t, enabled: bool) callconv(.c) t.ra8_err_t;
@@ -43,7 +43,7 @@ extern fn er_render_accel_init(state: ?*t.er_render_accel_t, cfg: ?*const t.er_r
 extern fn er_render_accel_deinit(state: ?*t.er_render_accel_t) callconv(.c) t.ra8_err_t;
 
 // Minimal host test stubs required to link `er_panel.o` and `er_render_accel.o` inside the standalone test binary.
-pub export const ra8_gfx_font_8x16: u32 = 0;
+pub export const fw_gfx_font_8x16: u32 = 0;
 export fn display_init(_: *const t.display_cfg_t, _: *?*t.display_handle_t) callconv(.c) t.ra8_err_t {
     return t.k_ra8_err_not_supported;
 }
@@ -68,22 +68,22 @@ export fn display_policy_init(_: *t.display_policy_t, _: t.display_policy_kind_t
 export fn display_policy_decide(_: *t.display_policy_t, _: t.display_turn_event_t, _: *t.display_policy_decision_t) callconv(.c) t.ra8_err_t {
     return t.k_ra8_err_not_supported;
 }
-export fn ra8_gfx_init_surface(_: *const anyopaque) callconv(.c) t.ra8_err_t {
+export fn fw_gfx_init_surface(_: *const anyopaque) callconv(.c) t.ra8_err_t {
     return t.k_ra8_err_not_supported;
 }
-export fn ra8_gfx_deinit() callconv(.c) t.ra8_err_t {
+export fn fw_gfx_deinit() callconv(.c) t.ra8_err_t {
     return t.k_ra8_ok;
 }
-export fn ra8_gfx_clear(_: u32) callconv(.c) t.ra8_err_t {
+export fn fw_gfx_clear(_: u32) callconv(.c) t.ra8_err_t {
     return t.k_ra8_err_not_supported;
 }
-export fn ra8_gfx_rect(_: i32, _: i32, _: i32, _: i32, _: u32, _: bool) callconv(.c) t.ra8_err_t {
+export fn fw_gfx_rect(_: i32, _: i32, _: i32, _: i32, _: u32, _: bool) callconv(.c) t.ra8_err_t {
     return t.k_ra8_err_not_supported;
 }
-export fn ra8_gfx_line(_: i32, _: i32, _: i32, _: i32, _: u32) callconv(.c) t.ra8_err_t {
+export fn fw_gfx_line(_: i32, _: i32, _: i32, _: i32, _: u32) callconv(.c) t.ra8_err_t {
     return t.k_ra8_err_not_supported;
 }
-export fn ra8_gfx_text_out(_: i32, _: i32, _: [*:0]const u8, _: *const anyopaque, _: u32, _: u32) callconv(.c) t.ra8_err_t {
+export fn fw_gfx_text_out(_: i32, _: i32, _: [*:0]const u8, _: *const anyopaque, _: u32, _: u32) callconv(.c) t.ra8_err_t {
     return t.k_ra8_err_not_supported;
 }
 export fn ra8_drw_mve_is_hardware_enabled() callconv(.c) bool {
@@ -92,7 +92,7 @@ export fn ra8_drw_mve_is_hardware_enabled() callconv(.c) bool {
 export fn ra8_drw_mve_convert_rect_to_rgb565(_: *const t.ra8_drw_mve_rect_conv_t) callconv(.c) t.ra8_err_t {
     return t.k_ra8_err_not_supported;
 }
-export fn ra8_gfx_set_accel(_: ?*const t.ra8_gfx_accel_t) callconv(.c) t.ra8_err_t {
+export fn fw_gfx_set_accel(_: ?*const t.fw_gfx_accel_t) callconv(.c) t.ra8_err_t {
     return t.k_ra8_ok;
 }
 
@@ -246,7 +246,7 @@ test "er_render_accel validation guards" {
     try std.testing.expectEqual(t.k_ra8_err_not_initialized, er_render_accel_deinit(&accel));
 }
 
-test "ereader chapter zig_layout deterministic golden digest and pagination" {
+test "ereader chapter fw_layout deterministic golden digest and pagination" {
     var arena_buf: [256 * 1024]u8 align(16) = undefined;
     const ch0 =
         "<html><head><style>" ++

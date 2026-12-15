@@ -3,7 +3,7 @@
 //!
 //! Portable LBA block-device seam (`ra8_io_blockdev_t`, `ra8_io_blockdev_iface`,
 //! `ra8_io_blockdev_caps_t`). Centralized here in `libs/if` so portable
-//! layers such as `ra8_ftl` depend only on `libs/if`.
+//! layers such as `fw_ftl` depend only on `libs/if`.
 
 const std = @import("std");
 

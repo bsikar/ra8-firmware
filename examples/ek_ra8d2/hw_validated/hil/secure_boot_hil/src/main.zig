@@ -43,7 +43,7 @@ extern fn ra8_board_led_init(led: u8) callconv(.c) u16;
 extern fn ra8_board_led_toggle(led: u8) callconv(.c) u16;
 extern fn ra8_flash_init(cfg: *const FlashCfg) callconv(.c) u16;
 extern fn mbedtls_memory_buffer_alloc_init(buf: [*]u8, len: usize) callconv(.c) void;
-extern fn ra8_psa_crypto_init() callconv(.c) u16;
+extern fn fw_psa_crypto_init() callconv(.c) u16;
 extern fn ra8_isr_globals_enable() callconv(.c) void;
 extern fn ra8_dfu_launch(src: usize, img_len: u32, entry: u32) callconv(.c) void;
 
@@ -86,7 +86,7 @@ fn setupOrHalt() void {
     if (ra8_flash_init(&flash_cfg) != k_ra8_ok) panicHalt();
     writeMsg(k_msg_start);
     mbedtls_memory_buffer_alloc_init(&s_sb_heap, s_sb_heap.len);
-    if (ra8_psa_crypto_init() != k_ra8_ok) {
+    if (fw_psa_crypto_init() != k_ra8_ok) {
         writeMsg(k_msg_psa_fail);
         panicHalt();
     }
