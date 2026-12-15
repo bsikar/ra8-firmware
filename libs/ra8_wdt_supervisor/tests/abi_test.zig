@@ -9,9 +9,8 @@
 //! in-module handle, so these cases also assert that the seam the C suites
 //! link against is actually exported by this archive.
 //!
-//! The image exports its own `ra8_wdt_refresh_deferred`, which is the same
-//! link-time substitution the real build performs against the HAL, so the
-//! default refresh hook is exercised rather than stubbed out of the picture.
+//! Tests inject `cfg.refresh` directly (with an optional null-callback
+//! case) so no HAL symbol link-time dependency is required.
 
 const std = @import("std");
 const abi = @import("abi");
@@ -31,7 +30,7 @@ var deferred_kicks: u32 = 0;
 var hook_kicks: u32 = 0;
 var fake_clock: u32 = 0;
 
-export fn ra8_wdt_refresh_deferred() void {
+fn defaultCountingRefresh() callconv(.c) void {
     deferred_kicks += 1;
 }
 
@@ -62,6 +61,7 @@ fn cfg() abi.Cfg {
         .stack_size_bytes = stack_area.len,
         .priority = 4,
         .refresh_period_ms = 50,
+        .refresh = defaultCountingRefresh,
     };
 }
 
@@ -277,13 +277,24 @@ test "an empty registry never refreshes" {
     try std.testing.expectEqual(@as(u32, 0), deferred_kicks);
 }
 
-test "the default refresh hook calls ra8_wdt_refresh_deferred" {
+test "cfg.refresh is invoked on tick and null skips safely" {
     try freshInit();
     _ = try registerOne("worker", 100);
     var refreshed = false;
     try std.testing.expectEqual(ok, abi.ra8_wdt_supervisor_tick(&refreshed));
     try std.testing.expect(refreshed);
     try std.testing.expectEqual(@as(u32, 1), deferred_kicks);
+
+    _ = abi.ra8_wdt_supervisor_deinit();
+    deferred_kicks = 0;
+    var null_cfg = cfg();
+    null_cfg.refresh = null;
+    try std.testing.expectEqual(ok, abi.ra8_wdt_supervisor_init(&null_cfg));
+    _ = try registerOne("worker", 100);
+    refreshed = false;
+    try std.testing.expectEqual(ok, abi.ra8_wdt_supervisor_tick(&refreshed));
+    try std.testing.expect(refreshed);
+    try std.testing.expectEqual(@as(u32, 0), deferred_kicks);
 }
 
 test "an overdue thread stops the kick" {

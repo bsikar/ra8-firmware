@@ -11,4 +11,8 @@ comptime {
     _ = @import("rng_stub_abi");
     _ = @import("gpio_stub_abi");
     _ = @import("uart_stub_abi");
+    _ = @import("i2c_bus_ops_stub");
+    _ = @import("spi_bus_ops_stub");
+    _ = @import("blockdev_stub");
+    _ = @import("stream_stub");
 }

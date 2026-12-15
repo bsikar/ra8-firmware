@@ -18,15 +18,7 @@ pub const ok: u16 = 0;
 pub const err_not_initialized: u16 = 0x10F;
 pub const err_null_ptr: u16 = 0x504;
 
-/// ra8_spi_bus_ops_t (ra8_hal/inc/ra8_spi_bus_ops.h): the Ring-3 seam.
-pub const Ops = extern struct {
-    xfer8: ?*const fn (ctx: ?*anyopaque, tx: u8, rx: ?*u8) callconv(.c) u16,
-    ctx: ?*anyopaque,
-};
-
-comptime {
-    if (@sizeOf(Ops) != 2 * @sizeOf(usize)) @compileError("Ops must be two pointers");
-}
+pub const Ops = @import("fw_if").spi_bus_ops.BusOps;
 
 extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
 

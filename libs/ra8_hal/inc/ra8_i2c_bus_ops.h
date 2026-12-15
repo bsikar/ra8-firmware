@@ -75,6 +75,8 @@ extern "C" {
  *
  * @since 0.1.0
  */
+#ifndef RA8_I2C_BUS_OPS_T_DEFINED
+#define RA8_I2C_BUS_OPS_T_DEFINED
 typedef struct {
   /**
    * @brief Controller write of `len` bytes to 7-bit address `addr`.
@@ -137,6 +139,7 @@ typedef struct {
 
   void* ctx; /**< Opaque cookie handed to every callback (binder-owned). */
 } ra8_i2c_bus_ops_t;
+#endif
 
 #ifdef __cplusplus
 }

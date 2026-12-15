@@ -24,6 +24,7 @@
 extern "C" {
 #endif
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -250,6 +251,44 @@ typedef struct {
  * @return ::k_ra8_ok only when the artifact is safe to publish.
  */
 typedef ra8_err_t (*fw_fs_validate_fn_t)(void* ctx, fw_fs_file_t* staged);
+
+/** @brief Logical block size of the block-device seam. */
+typedef enum : uint16_t {
+  k_ra8_io_block_size_bytes = 512,
+} ra8_io_block_size_t;
+
+/** @brief Byte value a block reads back as after a successful erase. */
+typedef enum : uint8_t {
+  k_ra8_io_erase_value_zero = 0x00,
+  k_ra8_io_erase_value_ones = 0xFF,
+} ra8_io_erase_value_t;
+
+/** @brief Static properties a block-device backend reports about its medium. */
+typedef struct {
+  uint32_t block_count;
+  uint32_t erase_unit_blocks;
+  uint32_t program_size_bytes;
+  uint16_t logical_block_bytes;
+  uint8_t  erase_value;
+  bool     must_erase_before_write;
+  bool     read_only;
+} ra8_io_blockdev_caps_t;
+
+typedef struct ra8_io_blockdev_iface ra8_io_blockdev_iface_t;
+
+/** @brief Caller-allocated block-device seam handle. */
+typedef struct {
+  const ra8_io_blockdev_iface_t* iface;
+  void*                          ctx;
+} ra8_io_blockdev_t;
+
+typedef struct ra8_io_stream_iface ra8_io_stream_iface_t;
+
+/** @brief Caller-allocated byte-stream sink seam handle. */
+typedef struct {
+  const ra8_io_stream_iface_t* iface;
+  void*                        ctx;
+} ra8_io_stream_t;
 
 #ifdef __cplusplus
 }

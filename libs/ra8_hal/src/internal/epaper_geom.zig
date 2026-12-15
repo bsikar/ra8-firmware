@@ -29,8 +29,7 @@ pub const Area = extern struct { x: u16, y: u16, width: u16, height: u16 };
 /// `ra8_epaper_waveform_cfg_t`.
 pub const Waveform = extern struct { init: u8, du: u8, gc16: u8, a2: u8 };
 
-/// `ra8_spi_bus_ops_t`: xfer8 then ctx.
-pub const BusOps = extern struct { xfer8: ?*const anyopaque, ctx: ?*anyopaque };
+pub const BusOps = @import("fw_if").spi_bus_ops.BusOps;
 
 /// `ra8_epaper_cfg_t`.
 pub const Cfg = extern struct {

@@ -11,12 +11,12 @@
 //! the archive.
 
 const std = @import("std");
-const abi = @import("abi_types.zig");
-const ceu = @import("ceu_abi.zig");
+const abi = @import("camera_abi_types");
+const ceu = @import("camera_ceu_abi.zig");
 
 pub const core = abi.core;
 pub const err = abi.err;
-pub const policy = @import("internal/source_ceu.zig");
+pub const policy = @import("internal/camera_source_ceu.zig");
 
 /// Re-exported so one test binary sees the same types the archive compiled.
 pub const Buffer = core.Buffer;
@@ -63,10 +63,9 @@ comptime {
     std.debug.assert(@sizeOf(State) == 36);
 }
 
-const hal_abi = @import("ra8_hal").abi;
-const ra8_cache_dcache_clean_invalidate_by_addr = hal_abi.ra8_cache_dcache_clean_invalidate_by_addr;
-const ra8_cache_dcache_invalidate_by_addr = hal_abi.ra8_cache_dcache_invalidate_by_addr;
-const ra8_delay_ms = @import("ra8_core").time.delayMs;
+extern fn ra8_cache_dcache_clean_invalidate_by_addr(addr: ?*const anyopaque, size: u32) callconv(.c) u16;
+extern fn ra8_cache_dcache_invalidate_by_addr(addr: ?*const anyopaque, size: u32) callconv(.c) u16;
+extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
 
 /// `ra8_err_t` values only the CEU path produces.
 const hw = struct {

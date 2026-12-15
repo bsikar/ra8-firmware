@@ -21,6 +21,10 @@ const clock_ops = @import("clock_stub_ops_abi");
 const rng_abi = @import("rng_stub_abi");
 const gpio_abi = @import("gpio_stub_abi");
 const uart_abi = @import("uart_stub_abi");
+const i2c_ops_stub = @import("i2c_bus_ops_stub");
+const spi_ops_stub = @import("spi_bus_ops_stub");
+const blockdev_stub = @import("blockdev_stub");
+const stream_stub = @import("stream_stub");
 
 const fw_if = @import("fw_if");
 
@@ -85,6 +89,26 @@ fn run() void {
     var count: usize = 0;
     if (fw_if.uart.fw_uart_read(uart, 1, &echo, echo.len, &count) != 0) fail(16);
     if (count != 0) fail(17);
+
+    // BusOps / Blockdev / Stream seams: bind stub vtables and dispatch through fw_if.
+    const i2c_ops = i2c_ops_stub.ops();
+    var i2c_rx: [2]u8 = undefined;
+    if (i2c_ops.read.?(i2c_ops.ctx, 0x3C, &i2c_rx, i2c_rx.len) != 0) fail(18);
+
+    const spi_ops = spi_ops_stub.ops();
+    var spi_rx: u8 = 0;
+    if (spi_ops.xfer8.?(spi_ops.ctx, 0x5A, &spi_rx) != 0) fail(19);
+    if (spi_rx != (0x5A ^ 0xFF)) fail(20);
+
+    const bd_dev = blockdev_stub.device();
+    var bd_caps: fw_if.blockdev.Caps = .{};
+    if (fw_if.blockdev.getCaps(&bd_dev, &bd_caps) != 0) fail(21);
+    if (bd_caps.block_count == 0) fail(22);
+
+    const st_dev = stream_stub.stream();
+    var st_written: u32 = 0;
+    if (fw_if.stream.dispatchWrite(&st_dev, marker, marker.len, &st_written) != 0) fail(23);
+    if (st_written != marker.len) fail(24);
 }
 
 export fn _start() callconv(.c) noreturn {

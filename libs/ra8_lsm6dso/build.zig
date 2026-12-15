@@ -19,6 +19,10 @@ pub fn build(b: *std.Build) void {
     });
     const optimize = b.standardOptimizeOption(.{});
     const core_mod = b.dependency("ra8_core", .{ .target = target, .optimize = optimize }).module("ra8_core");
+    const fw_if_mod = b.dependency("if", .{
+        .target = target,
+        .optimize = optimize,
+    }).module("fw_if");
 
     const library_module = b.createModule(.{
         .imports = &.{.{ .name = "ra8_core", .module = core_mod }},
@@ -26,6 +30,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
+    library_module.addImport("fw_if", fw_if_mod);
 
     const library = b.addLibrary(.{
         .name = "ra8_lsm6dso",
@@ -72,6 +77,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
+    bind_module.addImport("fw_if", fw_if_mod);
     const bind_test_module = b.createModule(.{
         .root_source_file = b.path("tests/bind_test.zig"),
         .target = target,

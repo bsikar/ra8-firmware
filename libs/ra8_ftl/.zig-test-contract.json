@@ -14,6 +14,10 @@
   ],
   "standalone_source_args": {
     "src/ra8_ftl_abi.zig": [
+      "--dep",
+      "fw_if",
+      "-Mroot=src/ra8_ftl_abi.zig",
+      "-Mfw_if=../if/src/facade.zig",
       "-fno-emit-bin"
     ]
   },

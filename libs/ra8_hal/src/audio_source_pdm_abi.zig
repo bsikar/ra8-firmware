@@ -10,8 +10,20 @@
 //! it did for the C implementation.
 
 const std = @import("std");
-pub const abi = @import("ra8_audio_abi.zig");
-pub const core = abi.core;
+pub const abi = @import("audio_abi_types");
+pub const pdm_core = @import("internal/audio_source_pdm.zig");
+pub const core = struct {
+    pub const format_pcm_s32le = abi.core.format_pcm_s32le;
+    pub const capacityFits = abi.core.capacityFits;
+    pub const pdmBufferAligned = pdm_core.pdmBufferAligned;
+    pub const validatePdmCfg = pdm_core.validatePdmCfg;
+    pub const pdmFrameBytes = pdm_core.pdmFrameBytes;
+    pub const chunkLen = pdm_core.chunkLen;
+    pub const ReadOutcome = pdm_core.ReadOutcome;
+    pub const FillStatus = pdm_core.FillStatus;
+    pub const PdmCfgFault = pdm_core.PdmCfgFault;
+    pub const fillSamples = pdm_core.fillSamples;
+};
 
 /// `ra8_pdm_channel_cfg_t`: filter/mode registers for one channel.
 pub const PdmChannelCfg = extern struct {
@@ -106,18 +118,21 @@ comptime {
 /// `ra8_pdm_data_callback_t`.
 pub const PdmDataCallback = *const fn (?*anyopaque, ?[*]const i32, u32) callconv(.c) void;
 
-const ra8_hal = @import("ra8_hal").abi;
-const ra8_core = @import("ra8_core");
-const ra8_pdm_init = ra8_hal.ra8_pdm_init;
-const ra8_pdm_deinit = ra8_hal.ra8_pdm_deinit;
-inline fn ra8_pdm_configure(ch: u8, cfg: *const PdmChannelCfg) u16 { return ra8_hal.ra8_pdm_configure(ch, @ptrCast(cfg)); }
-const ra8_pdm_start = ra8_hal.ra8_pdm_start;
-const ra8_pdm_read_enable = ra8_hal.ra8_pdm_read_enable;
-const ra8_pdm_read = ra8_hal.ra8_pdm_read;
-const ra8_pdm_stream_enable = ra8_hal.ra8_pdm_stream_enable;
-const ra8_pdm_stop = ra8_hal.ra8_pdm_stop;
-const ra8_time_ms = ra8_core.time.ms;
-const ra8_delay_ms = ra8_core.time.delayMs;
+extern fn ra8_pdm_init() u16;
+extern fn ra8_pdm_deinit() u16;
+extern fn ra8_pdm_configure(ch: u8, cfg: *const PdmChannelCfg) u16;
+extern fn ra8_pdm_start(ch: u8) u16;
+extern fn ra8_pdm_read_enable(ch: u8) u16;
+extern fn ra8_pdm_read(ch: u8, out: [*]i32, max: u32, out_count: *u32) u16;
+extern fn ra8_pdm_stream_enable(
+    ch: u8,
+    callback: ?PdmDataCallback,
+    ctx: ?*anyopaque,
+    priority: u8,
+) u16;
+extern fn ra8_pdm_stop(ch: u8) u16;
+extern fn ra8_time_ms() u32;
+extern fn ra8_delay_ms(ms: u32) void;
 
 /// One PDM channel viewed as a bounded sample reader for `core.fillSamples`.
 const FifoReader = struct {

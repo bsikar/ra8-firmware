@@ -25,6 +25,7 @@ const WdtSupCfg = extern struct {
     stack_size_bytes: u32,
     priority: u32,
     refresh_period_ms: u32,
+    refresh: ?*const fn () callconv(.c) void = null,
 };
 
 extern fn ra8_wdt_supervisor_init(cfg: *const WdtSupCfg) callconv(.c) t.ra8_err_t;
@@ -156,6 +157,7 @@ fn wdtSetup() void {
         .stack_size_bytes = @as(u32, k_ns_wdt_sup_stack_size),
         .priority = k_ns_wdt_sup_priority,
         .refresh_period_ms = k_ns_wdt_refresh_ms,
+        .refresh = nsWdtRefresh,
     };
     if (ra8_wdt_supervisor_init(&sup_cfg) != t.k_ra8_ok) panicHalt();
     if (ra8_wdt_supervisor_set_refresh_hook(nsWdtRefresh) != t.k_ra8_ok) panicHalt();

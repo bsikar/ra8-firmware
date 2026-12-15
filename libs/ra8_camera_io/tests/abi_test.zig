@@ -43,13 +43,13 @@ export fn ra8_camera_codec_encode(
     return 0;
 }
 
-export fn ra8_io_stream_write(
-    stream: ?*anyopaque,
+fn sinkWrite(
+    ctx: ?*anyopaque,
     buf: ?[*]const u8,
     len: u32,
     out_written: ?*u32,
 ) callconv(.c) u16 {
-    _ = stream;
+    _ = ctx;
     seam.saw_write = true;
     seam.saw_ptr = buf;
     seam.saw_len = len;
@@ -57,8 +57,10 @@ export fn ra8_io_stream_write(
     return seam.write_err;
 }
 
+const sink_iface: bridge.StreamIface = .{ .write = &sinkWrite, .flush = null };
 var sink_handle: u32 = 0;
-const sink: *anyopaque = @ptrCast(&sink_handle);
+const sink_stream: bridge.Stream = .{ .iface = &sink_iface, .ctx = &sink_handle };
+const sink: *const bridge.Stream = &sink_stream;
 
 fn call(out_written: ?*u32) u16 {
     return bridge.ra8_camera_codec_encode_to_stream(null, null, null, sink, out_written);

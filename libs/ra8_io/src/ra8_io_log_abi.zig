@@ -12,11 +12,7 @@ pub const ok: u16 = 0;
 pub const err_not_initialized: u16 = 0x10F;
 pub const err_null_ptr: u16 = 0x504;
 
-/// ::ra8_io_stream_t: the bound vtable and its context, both private.
-pub const Stream = extern struct {
-    iface: ?*const anyopaque,
-    ctx: ?*anyopaque,
-};
+pub const Stream = @import("fw_if").stream.Stream;
 
 /// ::ra8_log_byte_sink_fn_t.
 pub const ByteSink = *const fn (ctx: ?*anyopaque, byte: u8) callconv(.c) void;

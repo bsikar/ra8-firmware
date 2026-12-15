@@ -2,38 +2,27 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! C ABI membrane for `inc/ra8_camera_stream.h`. Holds the library's only
-//! exported symbol and its only two link-time seams, so `internal/root.zig`
-//! stays pure.
-//!
-//! The library still names no codec and no sink: `ra8_camera_codec_encode`
-//! comes from the `ra8_camera` archive and `ra8_io_stream_write` from the
-//! `ra8_io` objects inside `ra8_core_hal`, exactly as they did for the C.
+//! exported symbol and forwards stream writes through the portable
+//! `fw_if.stream` vtable seam (`ra8_io_stream_t`).
 
 const core = @import("internal/root.zig");
+const stream_if = @import("fw_if").stream;
 
 pub const Buffer = core.Buffer;
 pub const Frame = core.Frame;
+pub const Stream = stream_if.Stream;
+pub const StreamIface = stream_if.Iface;
 
 /// `ra8_camera_codec_encode`, from the `ra8_camera` archive.
 const ra8_camera_codec_encode = @import("ra8_camera").abi.ra8_camera_codec_encode;
-const ra8_io_stream_write = @import("ra8_io").abi.ra8_io_stream_write;
 
 /// `ra8_camera_codec_encode_to_stream`: encode one frame, then write the
 /// whole result to the sink in a single bounded operation.
-///
-/// Guard order is the contract. The null-sink check runs BEFORE the counter
-/// is zeroed, so a null sink leaves the caller's counter untouched. `codec`,
-/// `input` and `output_buffer` are deliberately not checked here: the camera
-/// facade validates them and its codes are forwarded verbatim.
-///
-/// A zero-byte encoded frame is forwarded as a zero-length request carrying
-/// whatever pointer the codec published, null included. The bridge
-/// substitutes nothing and lets the sink judge it.
 pub export fn ra8_camera_codec_encode_to_stream(
     codec: ?*anyopaque,
     input: ?*const Frame,
     output_buffer: ?*const Buffer,
-    stream: ?*anyopaque,
+    stream: ?*const Stream,
     out_written: ?*u32,
 ) callconv(.c) u16 {
     if (stream == null) return core.err.null_ptr;
@@ -44,7 +33,7 @@ pub export fn ra8_camera_codec_encode_to_stream(
     if (codec_err != core.err.ok) return codec_err;
 
     var written: u32 = 0;
-    const stream_err = ra8_io_stream_write(stream, encoded.data, encoded.bytes, &written);
+    const stream_err = stream_if.dispatchWrite(stream, encoded.data, encoded.bytes, &written);
     if (out_written) |slot| slot.* = written;
     return core.writeOutcome(stream_err, written, encoded.bytes);
 }

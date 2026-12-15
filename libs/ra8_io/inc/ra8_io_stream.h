@@ -44,6 +44,7 @@ extern "C" {
 
 #include <stdint.h>
 
+#include "fw_if_fs_types.h"
 #include "ra8_err.h"
 
 /**
@@ -59,26 +60,6 @@ extern "C" {
  *
  * @since 0.1.0
  */
-typedef struct ra8_io_stream_iface ra8_io_stream_iface_t;
-
-/**
- * @struct ra8_io_stream_t
- * @brief Caller-allocated byte-stream handle binding a sink to its context.
- *
- * @details
- * Zero-initialise (`= {}`) and pass to a sink `_init()` helper, which fills the
- * vtable and context. Treat the fields as private; reach the sink only through
- * the `ra8_io_stream_*` functions. The handle and the sink's context must
- * out-live every call made through them.
- *
- * @invariant `iface` is non-NULL once a sink has been bound.
- *
- * @since 0.1.0
- */
-typedef struct {
-  const ra8_io_stream_iface_t* iface; /**< Bound sink vtable (private).    */
-  void*                        ctx;   /**< Sink-private context (private). */
-} ra8_io_stream_t;
 
 /**
  * @brief Write `len` bytes to the bound sink.

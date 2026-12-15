@@ -19,19 +19,23 @@ pub fn build(b: *std.Build) void {
     });
     const optimize = b.standardOptimizeOption(.{});
     const cam_mod = b.dependency("ra8_camera", .{ .target = target, .optimize = optimize }).module("ra8_camera");
-    const io_mod = b.dependency("ra8_io", .{ .target = target, .optimize = optimize }).module("ra8_io");
+    const fw_if_mod = b.dependency("if", .{
+        .target = target,
+        .optimize = optimize,
+    }).module("fw_if");
 
     _ = b.addModule("ra8_camera_io", .{
         .root_source_file = b.path("src/abi.zig"),
     });
 
     const library_module = b.createModule(.{
-        .imports = &.{ .{ .name = "ra8_camera", .module = cam_mod }, .{ .name = "ra8_io", .module = io_mod } },
+        .imports = &.{.{ .name = "ra8_camera", .module = cam_mod }},
         .root_source_file = b.path("src/ra8_camera_stream_abi.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,
     });
+    library_module.addImport("fw_if", fw_if_mod);
     const library = b.addLibrary(.{
         .name = "ra8_camera_io",
         .linkage = .static,
@@ -59,11 +63,12 @@ pub fn build(b: *std.Build) void {
     // The ABI test root defines both seams itself, so the membrane's exported
     // entry point is driven end to end rather than mocked.
     const bridge_module = b.createModule(.{
-        .imports = &.{ .{ .name = "ra8_camera", .module = cam_mod }, .{ .name = "ra8_io", .module = io_mod } },
+        .imports = &.{.{ .name = "ra8_camera", .module = cam_mod }},
         .root_source_file = b.path("src/ra8_camera_stream_abi.zig"),
         .target = target,
         .optimize = optimize,
     });
+    bridge_module.addImport("fw_if", fw_if_mod);
     const abi_test_module = b.createModule(.{
         .root_source_file = b.path("tests/abi_test.zig"),
         .target = target,

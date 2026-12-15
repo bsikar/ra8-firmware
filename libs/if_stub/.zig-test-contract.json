@@ -3,7 +3,8 @@
     "tests/clock_stub_test.zig",
     "tests/rng_stub_test.zig",
     "tests/gpio_stub_test.zig",
-    "tests/uart_stub_test.zig"
+    "tests/uart_stub_test.zig",
+    "tests/seams_stub_test.zig"
   ],
   "covered_sources": [
     "src/internal/clock_stub.zig",
@@ -20,7 +21,12 @@
     "tests/clock_stub_test.zig",
     "tests/rng_stub_test.zig",
     "tests/gpio_stub_test.zig",
-    "tests/uart_stub_test.zig"
+    "tests/uart_stub_test.zig",
+    "src/i2c_bus_ops_stub.zig",
+    "src/spi_bus_ops_stub.zig",
+    "src/blockdev_stub.zig",
+    "src/stream_stub.zig",
+    "tests/seams_stub_test.zig"
   ],
   "standalone_source_args": {
     "src/clock_stub_abi.zig": [
@@ -69,6 +75,14 @@
       "uart_stub_abi",
       "--dep",
       "fw_if",
+      "--dep",
+      "i2c_bus_ops_stub",
+      "--dep",
+      "spi_bus_ops_stub",
+      "--dep",
+      "blockdev_stub",
+      "--dep",
+      "stream_stub",
       "-Mroot=src/proof_image.zig",
       "--dep",
       "clock_stub",
@@ -89,7 +103,19 @@
       "-Mclock_stub=src/internal/clock_stub.zig",
       "-Mrng_stub=src/internal/rng_stub.zig",
       "-Mgpio_stub=src/internal/gpio_stub.zig",
-      "-Muart_stub=src/internal/uart_stub.zig"
+      "-Muart_stub=src/internal/uart_stub.zig",
+      "--dep",
+      "fw_if",
+      "-Mi2c_bus_ops_stub=src/i2c_bus_ops_stub.zig",
+      "--dep",
+      "fw_if",
+      "-Mspi_bus_ops_stub=src/spi_bus_ops_stub.zig",
+      "--dep",
+      "fw_if",
+      "-Mblockdev_stub=src/blockdev_stub.zig",
+      "--dep",
+      "fw_if",
+      "-Mstream_stub=src/stream_stub.zig"
     ],
     "src/root.zig": [
       "--dep",
@@ -102,6 +128,14 @@
       "gpio_stub_abi",
       "--dep",
       "uart_stub_abi",
+      "--dep",
+      "i2c_bus_ops_stub",
+      "--dep",
+      "spi_bus_ops_stub",
+      "--dep",
+      "blockdev_stub",
+      "--dep",
+      "stream_stub",
       "-Mroot=src/root.zig",
       "--dep",
       "clock_stub",
@@ -121,7 +155,44 @@
       "-Mclock_stub=src/internal/clock_stub.zig",
       "-Mrng_stub=src/internal/rng_stub.zig",
       "-Mgpio_stub=src/internal/gpio_stub.zig",
-      "-Muart_stub=src/internal/uart_stub.zig"
+      "-Muart_stub=src/internal/uart_stub.zig",
+      "-Mfw_if=../if/src/facade.zig",
+      "--dep",
+      "fw_if",
+      "-Mi2c_bus_ops_stub=src/i2c_bus_ops_stub.zig",
+      "--dep",
+      "fw_if",
+      "-Mspi_bus_ops_stub=src/spi_bus_ops_stub.zig",
+      "--dep",
+      "fw_if",
+      "-Mblockdev_stub=src/blockdev_stub.zig",
+      "--dep",
+      "fw_if",
+      "-Mstream_stub=src/stream_stub.zig"
+    ],
+    "src/i2c_bus_ops_stub.zig": [
+      "--dep",
+      "fw_if",
+      "-Mroot=src/i2c_bus_ops_stub.zig",
+      "-Mfw_if=../if/src/facade.zig"
+    ],
+    "src/spi_bus_ops_stub.zig": [
+      "--dep",
+      "fw_if",
+      "-Mroot=src/spi_bus_ops_stub.zig",
+      "-Mfw_if=../if/src/facade.zig"
+    ],
+    "src/blockdev_stub.zig": [
+      "--dep",
+      "fw_if",
+      "-Mroot=src/blockdev_stub.zig",
+      "-Mfw_if=../if/src/facade.zig"
+    ],
+    "src/stream_stub.zig": [
+      "--dep",
+      "fw_if",
+      "-Mroot=src/stream_stub.zig",
+      "-Mfw_if=../if/src/facade.zig"
     ]
   },
   "minimum_tests": 44

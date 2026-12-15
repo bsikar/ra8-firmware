@@ -22,12 +22,9 @@ const seam = struct {
 
 var s_panel: epaper.Panel = .{};
 
-const XferFn = *const fn (?*anyopaque, u8, ?*u8) callconv(.c) u16;
-
 const Hw = struct {
     pub fn xfer8(_: Hw, bus: geom.BusOps, tx: u8, rx: ?*u8) u16 {
-        const f: XferFn = @ptrCast(@alignCast(bus.xfer8.?));
-        return f(bus.ctx, tx, rx);
+        return bus.xfer8.?(bus.ctx, tx, rx);
     }
     pub fn gpioWrite(_: Hw, pin: u16, level: u8) void {
         _ = ra8_gpio_write(pin, level);

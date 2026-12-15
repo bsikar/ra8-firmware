@@ -18,31 +18,11 @@ pub const erase_value_zero: u8 = 0x00;
 /// One logical block per erase unit.
 pub const erase_unit_blocks: u32 = 1;
 
-/// Mirror of ra8_io_blockdev_caps_t.
-pub const Caps = extern struct {
-    block_count: u32,
-    erase_unit_blocks: u32,
-    program_size_bytes: u32,
-    logical_block_bytes: u16,
-    erase_value: u8,
-    must_erase_before_write: bool,
-    read_only: bool,
-};
+const bd_if = @import("fw_if").blockdev;
 
-/// Mirror of struct ra8_io_blockdev_iface (ra8_io_blockdev_backend.h).
-pub const Iface = extern struct {
-    read: ?*const fn (?*anyopaque, u32, u32, ?[*]u8) callconv(.c) u16,
-    write: ?*const fn (?*anyopaque, u32, u32, ?[*]const u8) callconv(.c) u16,
-    erase: ?*const fn (?*anyopaque, u32, u32) callconv(.c) u16,
-    get_caps: ?*const fn (?*const anyopaque, ?*Caps) callconv(.c) u16,
-    sync: ?*const fn (?*anyopaque) callconv(.c) u16,
-};
-
-/// Mirror of ra8_io_blockdev_t.
-pub const Device = extern struct {
-    iface: ?*const Iface,
-    ctx: ?*anyopaque,
-};
+pub const Caps = bd_if.Caps;
+pub const Iface = bd_if.Iface;
+pub const Device = bd_if.Device;
 
 comptime {
     if (@sizeOf(Caps) != 20) @compileError("ra8_io_blockdev_caps_t is 20 bytes");

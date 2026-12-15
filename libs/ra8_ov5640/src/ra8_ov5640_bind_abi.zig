@@ -31,35 +31,12 @@ const tag: [*:0]const u8 = "ov5640_bind";
 
 const ra8_log_emit_error = @import("ra8_core").log.emitError;
 
-/// `ra8_i2c_bus_ops_t.write`.
-pub const WriteFn = *const fn (
-    ctx: ?*anyopaque,
-    addr: u8,
-    data: ?[*]const u8,
-    len: u32,
-    send_stop: bool,
-) callconv(.c) u16;
+const i2c_ops = @import("fw_if").i2c_bus_ops;
 
-/// `ra8_i2c_bus_ops_t.read`.
-pub const ReadFn = *const fn (ctx: ?*anyopaque, addr: u8, data: ?[*]u8, len: u32) callconv(.c) u16;
-
-/// `ra8_i2c_bus_ops_t.transfer`.
-pub const TransferFn = *const fn (
-    ctx: ?*anyopaque,
-    addr: u8,
-    wr: ?[*]const u8,
-    wr_len: u32,
-    rd: ?[*]u8,
-    rd_len: u32,
-) callconv(.c) u16;
-
-/// `ra8_i2c_bus_ops_t`: the house I2C seam, in header order.
-pub const BusOps = extern struct {
-    write: ?WriteFn = null,
-    read: ?ReadFn = null,
-    transfer: ?TransferFn = null,
-    ctx: ?*anyopaque = null,
-};
+pub const WriteFn = i2c_ops.WriteFn;
+pub const ReadFn = i2c_ops.ReadFn;
+pub const TransferFn = i2c_ops.TransferFn;
+pub const BusOps = i2c_ops.BusOps;
 
 /// `ra8_ov5640_i2c_ctx_t`: caller-owned binding state, holding the seam by
 /// value. It is what the sensor's `ctx` cookie points at once bound, so it

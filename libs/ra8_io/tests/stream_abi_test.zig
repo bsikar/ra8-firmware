@@ -83,7 +83,7 @@ test "bind rejects null arguments and a vtable without write" {
 
 test "bind stores the vtable and context" {
     const s = try bound(&full);
-    try std.testing.expect(s.iface == @as(?*const anyopaque, &full));
+    try std.testing.expect(s.iface == @as(?*const io.stream_ram.Iface, &full));
     try std.testing.expect(s.ctx == @as(?*anyopaque, &sink_ctx));
 }
 

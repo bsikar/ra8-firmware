@@ -17,7 +17,6 @@ pub const mount_core = @import("internal/mount.zig");
 const Err = core.Err;
 
 const ra8_log_emit_error = @import("ra8_core").log.emitError;
-const ra8_io = @import("ra8_io");
 
 const tag: [*:0]const u8 = "ra8_ftl";
 
@@ -25,20 +24,11 @@ const tag: [*:0]const u8 = "ra8_ftl";
 // The underlying device (ra8_io_blockdev.h / ra8_io_blockdev_backend.h).
 // ---------------------------------------------------------------------------
 
-/// struct ra8_io_blockdev_iface.
-pub const BlockdevIface = extern struct {
-    read: ?*const fn (?*anyopaque, u32, u32, ?[*]u8) callconv(.c) Err = null,
-    write: ?*const fn (?*anyopaque, u32, u32, ?[*]const u8) callconv(.c) Err = null,
-    erase: ?*const fn (?*anyopaque, u32, u32) callconv(.c) Err = null,
-    get_caps: ?*const fn (?*const anyopaque, ?*core.Caps) callconv(.c) Err = null,
-    sync: ?*const fn (?*anyopaque) callconv(.c) Err = null,
-};
+const bd_if = @import("fw_if").blockdev;
 
-/// ra8_io_blockdev_t.
-pub const Blockdev = extern struct {
-    iface: ?*const BlockdevIface = null,
-    ctx: ?*anyopaque = null,
-};
+pub const Caps = bd_if.Caps;
+pub const BlockdevIface = bd_if.Iface;
+pub const Blockdev = bd_if.Device;
 
 /// ra8_ftl_t -- the caller-allocated handle. All eleven fields, in the order
 /// `inc/ra8_ftl.h` declares them.
@@ -92,11 +82,24 @@ comptime {
     std.debug.assert(@offsetOf(Cfg, "reserved_tail_blocks") == ptr * 5 + 8);
 }
 
-inline fn ra8_io_blockdev_read(bd: *const Blockdev, lba: u32, count: u32, buf: [*]u8) Err { return ra8_io.abi.ra8_io_blockdev_read(@ptrCast(bd), lba, count, buf); }
-inline fn ra8_io_blockdev_write(bd: *const Blockdev, lba: u32, count: u32, buf: [*]const u8) Err { return ra8_io.abi.ra8_io_blockdev_write(@ptrCast(bd), lba, count, buf); }
-inline fn ra8_io_blockdev_erase(bd: *const Blockdev, lba: u32, count: u32) Err { return ra8_io.abi.ra8_io_blockdev_erase(@ptrCast(bd), lba, count); }
-inline fn ra8_io_blockdev_sync(bd: *const Blockdev) Err { return ra8_io.abi.ra8_io_blockdev_sync(@ptrCast(bd)); }
-inline fn ra8_io_blockdev_get_caps(bd: *const Blockdev, out: *core.Caps) Err { return ra8_io.abi.ra8_io_blockdev_get_caps(@ptrCast(bd), @ptrCast(out)); }
+fn bdRead(bd: *const Blockdev, lba: u32, count: u32, buf: [*]u8) Err {
+    return bd_if.read(bd, lba, count, buf);
+}
+fn bdWrite(bd: *const Blockdev, lba: u32, count: u32, buf: [*]const u8) Err {
+    return bd_if.write(bd, lba, count, buf);
+}
+fn bdErase(bd: *const Blockdev, lba: u32, count: u32) Err {
+    return bd_if.erase(bd, lba, count);
+}
+fn bdSync(bd: *const Blockdev) Err {
+    return bd_if.sync(bd);
+}
+fn bdGetCaps(bd: *const Blockdev, out: *core.Caps) Err {
+    comptime {
+        std.debug.assert(@sizeOf(core.Caps) == @sizeOf(bd_if.Caps));
+    }
+    return bd_if.getCaps(bd, @ptrCast(out));
+}
 
 // ---------------------------------------------------------------------------
 // Physical-block allocation (wear-levelling + reclamation).
@@ -121,7 +124,7 @@ fn reclaimStale(ftl: *Ftl) Err {
         if (pb.state != core.pstate_stale) {
             continue;
         }
-        const e = ra8_io_blockdev_erase(raw, @intCast(i), core.one_block);
+        const e = bdErase(raw, @intCast(i), core.one_block);
         if (e != core.ok) {
             return e;
         }
@@ -148,7 +151,7 @@ fn allocBlank(ftl: *Ftl, out: *u32) Err {
         ra8_log_emit_error(tag, "raw must not be nullptr");
         return core.err_null_ptr;
     };
-    const e = ra8_io_blockdev_erase(raw, chosen, core.one_block);
+    const e = bdErase(raw, chosen, core.one_block);
     if (e != core.ok) {
         return e;
     }
@@ -168,7 +171,7 @@ fn readOne(ftl: *const Ftl, lbn: u32, dst: [*]u8) Err {
         ra8_log_emit_error(tag, "raw must not be nullptr");
         return core.err_null_ptr;
     };
-    return ra8_io_blockdev_read(raw, phys, core.one_block, dst);
+    return bdRead(raw, phys, core.one_block, dst);
 }
 
 /// internal_write_one: copy-on-write relocation.
@@ -182,7 +185,7 @@ fn writeOne(ftl: *Ftl, lbn: u32, src: [*]const u8) Err {
         ra8_log_emit_error(tag, "raw must not be nullptr");
         return core.err_null_ptr;
     };
-    const prog = ra8_io_blockdev_write(raw, phys, core.one_block, src);
+    const prog = bdWrite(raw, phys, core.one_block, src);
     if (prog != core.ok) {
         return prog;
     }
@@ -259,7 +262,7 @@ fn devErase(ctx: ?*anyopaque, lba: u32, count: u32) callconv(.c) Err {
     return core.ok;
 }
 
-fn devGetCaps(ctx: ?*const anyopaque, out: ?*core.Caps) callconv(.c) Err {
+fn devGetCaps(ctx: ?*const anyopaque, out: ?*Caps) callconv(.c) Err {
     const raw_ctx = ctx orelse {
         ra8_log_emit_error(tag, "ctx must not be nullptr");
         return core.err_null_ptr;
@@ -269,7 +272,16 @@ fn devGetCaps(ctx: ?*const anyopaque, out: ?*core.Caps) callconv(.c) Err {
         return core.err_null_ptr;
     };
     const ftl: *const Ftl = @ptrCast(@alignCast(raw_ctx));
-    output.* = core.presentedCaps(ftl.logical_blocks, ftl.erase_value);
+    const c = core.presentedCaps(ftl.logical_blocks, ftl.erase_value);
+    output.* = .{
+        .block_count = c.block_count,
+        .erase_unit_blocks = c.erase_unit_blocks,
+        .program_size_bytes = c.program_size_bytes,
+        .logical_block_bytes = c.logical_block_bytes,
+        .erase_value = c.erase_value,
+        .must_erase_before_write = c.must_erase_before_write,
+        .read_only = c.read_only,
+    };
     return core.ok;
 }
 
@@ -283,7 +295,7 @@ fn devSync(ctx: ?*anyopaque) callconv(.c) Err {
         ra8_log_emit_error(tag, "raw must not be nullptr");
         return core.err_null_ptr;
     };
-    return ra8_io_blockdev_sync(raw);
+    return bdSync(raw);
 }
 
 /// The presented FTL vtable -- a clean free-overwrite block device.
@@ -336,7 +348,7 @@ pub export fn ra8_ftl_init(
     }
 
     var caps: core.Caps = .{};
-    const cq = ra8_io_blockdev_get_caps(device, &caps);
+    const cq = bdGetCaps(device, &caps);
     if (cq != core.ok) {
         return cq;
     }
@@ -616,7 +628,7 @@ fn mountedTail(ftl: *const Ftl, erase_out: *u8) core.Outcome(u32) {
         return .{ .fault = shape };
     }
     var caps: core.Caps = .{};
-    const cq = ra8_io_blockdev_get_caps(ftl.raw.?, &caps);
+    const cq = bdGetCaps(ftl.raw.?, &caps);
     if (cq != core.ok) {
         return .{ .fault = cq };
     }
@@ -634,7 +646,7 @@ fn mountedTail(ftl: *const Ftl, erase_out: *u8) core.Outcome(u32) {
 /// a full medium as an empty one is worse than refusing to mount it.
 fn resolveTail(ftl: *Ftl, tail_bytes: u32, erase: u8, state_out: *mount_core.mount.State) Err {
     const staging = ftl.checkpoint.?;
-    const rd = ra8_io_blockdev_read(ftl.raw.?, ftl.reserved_lba, ftl.reserved_blocks, staging);
+    const rd = bdRead(ftl.raw.?, ftl.reserved_lba, ftl.reserved_blocks, staging);
     if (rd != core.ok) {
         return rd;
     }
@@ -677,7 +689,7 @@ pub export fn ra8_ftl_mount(
         return valid;
     }
     var caps: core.Caps = .{};
-    const cq = ra8_io_blockdev_get_caps(config.raw.?, &caps);
+    const cq = bdGetCaps(config.raw.?, &caps);
     if (cq != core.ok) {
         return cq;
     }
@@ -741,11 +753,11 @@ pub export fn ra8_ftl_sync(ftl: ?*Ftl) callconv(.c) Err {
     if (saved != core.ok) {
         return saved;
     }
-    const erased = ra8_io_blockdev_erase(handle.raw.?, handle.reserved_lba, handle.reserved_blocks);
+    const erased = bdErase(handle.raw.?, handle.reserved_lba, handle.reserved_blocks);
     if (erased != core.ok) {
         return erased;
     }
-    const written = ra8_io_blockdev_write(
+    const written = bdWrite(
         handle.raw.?,
         handle.reserved_lba,
         handle.reserved_blocks,
@@ -754,7 +766,7 @@ pub export fn ra8_ftl_sync(ftl: ?*Ftl) callconv(.c) Err {
     if (written != core.ok) {
         return written;
     }
-    return ra8_io_blockdev_sync(handle.raw.?);
+    return bdSync(handle.raw.?);
 }
 
 pub export fn ra8_ftl_unmount(ftl: ?*Ftl) callconv(.c) Err {

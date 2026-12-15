@@ -8,5 +8,4 @@
 comptime {
     _ = @import("ra8_audio_abi.zig");
     _ = @import("source_memory.zig");
-    _ = @import("source_pdm.zig");
 }

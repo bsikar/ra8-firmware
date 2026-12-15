@@ -15,3 +15,7 @@ pub const clock = @import("fw_if_clock_abi.zig");
 pub const rng = @import("fw_if_rng_abi.zig");
 pub const gpio = @import("fw_if_gpio_abi.zig");
 pub const uart = @import("fw_if_uart_abi.zig");
+pub const i2c_bus_ops = @import("i2c_bus_ops.zig");
+pub const spi_bus_ops = @import("spi_bus_ops.zig");
+pub const blockdev = @import("blockdev.zig");
+pub const stream = @import("stream.zig");

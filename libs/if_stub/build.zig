@@ -25,6 +25,40 @@ pub fn build(b: *std.Build) void {
     const optimize = b.standardOptimizeOption(.{});
     const fw_if_api_mod = b.dependency("if", .{ .target = target, .optimize = optimize }).module("fw_if_api");
 
+    const if_dep = b.dependency("if", .{
+        .target = target,
+        .optimize = optimize,
+    });
+    const fw_if_mod = if_dep.module("fw_if");
+
+    const i2c_ops_stub = b.createModule(.{
+        .root_source_file = b.path("src/i2c_bus_ops_stub.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    i2c_ops_stub.addImport("fw_if", fw_if_mod);
+
+    const spi_ops_stub = b.createModule(.{
+        .root_source_file = b.path("src/spi_bus_ops_stub.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    spi_ops_stub.addImport("fw_if", fw_if_mod);
+
+    const blockdev_stub = b.createModule(.{
+        .root_source_file = b.path("src/blockdev_stub.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    blockdev_stub.addImport("fw_if", fw_if_mod);
+
+    const stream_stub = b.createModule(.{
+        .root_source_file = b.path("src/stream_stub.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    stream_stub.addImport("fw_if", fw_if_mod);
+
     const clock_stub = b.createModule(.{
         .root_source_file = b.path("src/internal/clock_stub.zig"),
         .target = target,
@@ -96,6 +130,10 @@ pub fn build(b: *std.Build) void {
     root_module.addImport("rng_stub_abi", rng_abi);
     root_module.addImport("gpio_stub_abi", gpio_abi);
     root_module.addImport("uart_stub_abi", uart_abi);
+    root_module.addImport("i2c_bus_ops_stub", i2c_ops_stub);
+    root_module.addImport("spi_bus_ops_stub", spi_ops_stub);
+    root_module.addImport("blockdev_stub", blockdev_stub);
+    root_module.addImport("stream_stub", stream_stub);
 
     // Slice-5 proof image (RA8FW-976): the complete set bound through the
     // real `libs/if` facade in one freestanding image. It builds only for
@@ -114,14 +152,11 @@ pub fn build(b: *std.Build) void {
         proof_module.addImport("rng_stub_abi", rng_abi);
         proof_module.addImport("gpio_stub_abi", gpio_abi);
         proof_module.addImport("uart_stub_abi", uart_abi);
-
-        // The facade as one module composes the peripheral facades so the image
-        // carries one copy of the shared core and every facade export resolves.
-        const if_dep_proof = b.dependency("if", .{
-            .target = target,
-            .optimize = optimize,
-        });
-        proof_module.addImport("fw_if", if_dep_proof.module("fw_if"));
+        proof_module.addImport("i2c_bus_ops_stub", i2c_ops_stub);
+        proof_module.addImport("spi_bus_ops_stub", spi_ops_stub);
+        proof_module.addImport("blockdev_stub", blockdev_stub);
+        proof_module.addImport("stream_stub", stream_stub);
+        proof_module.addImport("fw_if", fw_if_mod);
 
         const proof = b.addExecutable(.{
             .name = "if_stub_proof",
@@ -190,10 +225,18 @@ pub fn build(b: *std.Build) void {
     uart_test.addImport("uart_stub", uart_stub);
     uart_test.addImport("uart_stub_abi", uart_abi);
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = uart_test })).step);
-    const if_dep = b.dependency("if", .{
+
+    const seams_stub_test = b.createModule(.{
+        .root_source_file = b.path("tests/seams_stub_test.zig"),
         .target = target,
         .optimize = optimize,
     });
+    seams_stub_test.addImport("fw_if", fw_if_mod);
+    seams_stub_test.addImport("i2c_bus_ops_stub", i2c_ops_stub);
+    seams_stub_test.addImport("spi_bus_ops_stub", spi_ops_stub);
+    seams_stub_test.addImport("blockdev_stub", blockdev_stub);
+    seams_stub_test.addImport("stream_stub", stream_stub);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = seams_stub_test })).step);
     const if_lib = if_dep.artifact("if");
     const core_lib = b.dependency("ra8_core", .{
         .target = target,

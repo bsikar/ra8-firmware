@@ -9,17 +9,7 @@ const sm = @import("internal/smbus.zig");
 
 const tag = "SMBUS";
 
-const WriteFn = *const fn (?*anyopaque, u8, [*]const u8, u32, bool) callconv(.c) u16;
-const ReadFn = *const fn (?*anyopaque, u8, [*]u8, u32) callconv(.c) u16;
-const TransferFn = *const fn (?*anyopaque, u8, [*]const u8, u32, [*]u8, u32) callconv(.c) u16;
-
-/// ra8_i2c_bus_ops_t: write, read, transfer, ctx.
-const BusOps = extern struct {
-    write: ?WriteFn,
-    read: ?ReadFn,
-    transfer: ?TransferFn,
-    ctx: ?*anyopaque,
-};
+const BusOps = @import("fw_if").i2c_bus_ops.BusOps;
 
 /// ra8_smbus_cfg_t.
 const Cfg = extern struct { bus: BusOps, pec_enabled: bool };

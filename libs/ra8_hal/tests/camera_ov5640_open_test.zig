@@ -8,7 +8,7 @@
 //! at the first failure with the CEU unclaimed.
 
 const std = @import("std");
-const open_mod = @import("ov5640_open");
+const open_mod = @import("camera_ov5640_open");
 
 const Source = open_mod.Source;
 const err = open_mod.err;

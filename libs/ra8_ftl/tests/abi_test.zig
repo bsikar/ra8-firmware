@@ -35,7 +35,7 @@ const Fake = struct {
     const total_blocks: u32 = 6;
 
     medium: [total_blocks * block]u8 = undefined,
-    caps: core.Caps = .{
+    caps: abi.Caps = .{
         .block_count = total_blocks,
         .erase_unit_blocks = 1,
         .program_size_bytes = block,
@@ -93,7 +93,7 @@ const Fake = struct {
         return core.ok;
     }
 
-    fn devGetCaps(ctx: ?*const anyopaque, out: ?*core.Caps) callconv(.c) core.Err {
+    fn devGetCaps(ctx: ?*const anyopaque, out: ?*abi.Caps) callconv(.c) core.Err {
         const self: *const Fake = @ptrCast(@alignCast(ctx.?));
         const output = out orelse return core.err_null_ptr;
         if (self.caps_status != core.ok) return self.caps_status;
@@ -140,25 +140,6 @@ const Rig = struct {
         return abi.ra8_ftl_as_blockdev(&self.ftl, &self.bd);
     }
 };
-
-// The archive's own front door into the underlying device. The production
-// build links ra8_io's C implementation; here the test supplies the same
-// five symbols so the membrane is exercised end to end.
-export fn ra8_io_blockdev_read(bd: *const abi.Blockdev, lba: u32, count: u32, buf: [*]u8) core.Err {
-    return bd.iface.?.read.?(bd.ctx, lba, count, buf);
-}
-export fn ra8_io_blockdev_write(bd: *const abi.Blockdev, lba: u32, count: u32, buf: [*]const u8) core.Err {
-    return bd.iface.?.write.?(bd.ctx, lba, count, buf);
-}
-export fn ra8_io_blockdev_erase(bd: *const abi.Blockdev, lba: u32, count: u32) core.Err {
-    return bd.iface.?.erase.?(bd.ctx, lba, count);
-}
-export fn ra8_io_blockdev_sync(bd: *const abi.Blockdev) core.Err {
-    return bd.iface.?.sync.?(bd.ctx);
-}
-export fn ra8_io_blockdev_get_caps(bd: *const abi.Blockdev, out: *core.Caps) core.Err {
-    return bd.iface.?.get_caps.?(bd.ctx, out);
-}
 
 test "layout: the handle matches the C ABI" {
     // inc/ra8_ftl.h declares eleven fields: five pointers (raw, map, pblocks,
@@ -270,7 +251,7 @@ test "presented caps: the FTL hides erase-before-write" {
     var rig: Rig = .{};
     try expectEqual(core.ok, rig.init());
     try expectEqual(core.ok, rig.bind());
-    var caps: core.Caps = .{};
+    var caps: abi.Caps = .{};
     try expectEqual(core.ok, rig.bd.iface.?.get_caps.?(rig.bd.ctx, &caps));
     try expectEqual(@as(u32, 4), caps.block_count);
     try expect(!caps.must_erase_before_write);
@@ -279,7 +260,7 @@ test "presented caps: the FTL hides erase-before-write" {
 }
 
 test "vtable: a NULL ctx answers null_ptr on every entry point" {
-    var caps: core.Caps = .{};
+    var caps: abi.Caps = .{};
     var buf: [block]u8 = undefined;
     resetLog();
     try expectEqual(core.err_null_ptr, abi.ftl_iface.read.?(null, 0, 1, &buf));

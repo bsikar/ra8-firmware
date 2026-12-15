@@ -48,7 +48,6 @@ pub fn build(b: *std.Build) void {
     const fs_dep = b.dependency("ra8_fs", .{ .target = target, .optimize = optimize });
     const fs_lib = fs_dep.artifact("ra8_fs");
     const fs_mod = fs_dep.module("ra8_fs");
-    const hal_lib = b.dependency("ra8_hal", .{ .target = target, .optimize = optimize }).artifact("ra8_hal");
     const imgdec_lib = b.dependency("ra8_imgdec", .{
         .target = target,
         .optimize = optimize,
@@ -285,7 +284,6 @@ pub fn build(b: *std.Build) void {
             t.addIncludePath(b.path("../../../tests/support/inc"));
             if (tc.needs_miniz) t.addIncludePath(miniz_host_lib.getEmittedIncludeTree());
             if (tc.needs_compiler_stack) {
-                t.addIncludePath(hal_lib.getEmittedIncludeTree());
                 t.addIncludePath(imgdec_lib.getEmittedIncludeTree());
                 t.addIncludePath(mem_lib.getEmittedIncludeTree());
                 t.addIncludePath(book_lib.getEmittedIncludeTree());

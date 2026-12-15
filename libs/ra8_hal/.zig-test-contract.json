@@ -219,7 +219,11 @@
     "tests/usb_device_test.zig",
     "tests/usb_irq_test.zig",
     "tests/usb_phy_test.zig",
-    "tests/usb_xfer_test.zig"
+    "tests/usb_xfer_test.zig",
+    "tests/audio_source_pdm_test.zig",
+    "tests/audio_source_pdm_policy_test.zig",
+    "tests/camera_source_ceu_test.zig",
+    "tests/camera_ov5640_open_test.zig"
   ],
   "covered_sources": [
     "src/abi_common.zig",
@@ -792,7 +796,17 @@
     "tests/usb_device_test.zig",
     "tests/usb_irq_test.zig",
     "tests/usb_phy_test.zig",
-    "tests/usb_xfer_test.zig"
+    "tests/usb_xfer_test.zig",
+    "src/internal/audio_source_pdm.zig",
+    "src/audio_source_pdm_abi.zig",
+    "src/camera_ceu_abi.zig",
+    "src/internal/camera_source_ceu.zig",
+    "src/camera_source_ceu_abi.zig",
+    "src/camera_ov5640_open_abi.zig",
+    "tests/audio_source_pdm_test.zig",
+    "tests/audio_source_pdm_policy_test.zig",
+    "tests/camera_source_ceu_test.zig",
+    "tests/camera_ov5640_open_test.zig"
   ],
   "standalone_source_args": {
     "src/mstp_abi.zig": [
@@ -872,6 +886,24 @@
       "ra8_hal_options",
       "-Mroot=src/usb_device_abi.zig",
       "-Mra8_hal_options=src/standalone_ra8_hal_options.zig"
+    ],
+    "src/audio_source_pdm_abi.zig": [
+      "--dep",
+      "audio_abi_types",
+      "-Mroot=src/audio_source_pdm_abi.zig",
+      "-Maudio_abi_types=../ra8_audio/src/abi_types.zig"
+    ],
+    "src/camera_source_ceu_abi.zig": [
+      "--dep",
+      "camera_abi_types",
+      "-Mroot=src/camera_source_ceu_abi.zig",
+      "-Mcamera_abi_types=../ra8_camera/src/abi_types.zig"
+    ],
+    "src/camera_ov5640_open_abi.zig": [
+      "--dep",
+      "camera_abi_types",
+      "-Mroot=src/camera_ov5640_open_abi.zig",
+      "-Mcamera_abi_types=../ra8_camera/src/abi_types.zig"
     ]
   },
   "minimum_tests": 1150

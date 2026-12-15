@@ -24,31 +24,11 @@ pub const max_transfer_blocks: u32 = 65535;
 /// ra8_usb_hmsc.h: k_ra8_hmsc_max_lun.
 pub const max_lun: u8 = 4;
 
-/// ra8_io_blockdev_caps_t (ra8_io_blockdev.h).
-pub const Caps = extern struct {
-    block_count: u32,
-    erase_unit_blocks: u32,
-    program_size_bytes: u32,
-    logical_block_bytes: u16,
-    erase_value: u8,
-    must_erase_before_write: bool,
-    read_only: bool,
-};
+const bd_if = @import("fw_if").blockdev;
 
-/// struct ra8_io_blockdev_iface (ra8_io_blockdev_backend.h).
-pub const Iface = extern struct {
-    read: ?*const fn (ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) callconv(.c) u16,
-    write: ?*const fn (ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) callconv(.c) u16,
-    erase: ?*const fn (ctx: ?*anyopaque, lba: u32, count: u32) callconv(.c) u16,
-    get_caps: ?*const fn (ctx: ?*const anyopaque, out: ?*Caps) callconv(.c) u16,
-    sync: ?*const fn (ctx: ?*anyopaque) callconv(.c) u16,
-};
-
-/// ra8_io_blockdev_t (ra8_io_blockdev.h): the handle a backend binds.
-pub const Bd = extern struct {
-    iface: ?*const Iface,
-    ctx: ?*anyopaque,
-};
+pub const Caps = bd_if.Caps;
+pub const Iface = bd_if.Iface;
+pub const Bd = bd_if.Device;
 
 /// ra8_io_blockdev_usbmsc_state_t (ra8_io_blockdev_usbmsc.h).
 pub const State = extern struct {
