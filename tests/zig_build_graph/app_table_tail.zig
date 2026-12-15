@@ -187,7 +187,7 @@ pub const apps = [_]CrossApp{
     .{
         // Dual-core M85 + M33 e-reader with a 768K M85 MRAM window and CPU1 fw_gfx.
         .name = "ereader_m33",
-        .dir = "examples/ek_ra8d2/hw_pending/ereader_m33",
+        .dir = "examples/ek_ra8d2/hw_validated/hil/ereader_m33",
         .cpu1_image = true,
         .mram_length = "768K",
         .board = "libs/ra8_board_ek_ra8d2",

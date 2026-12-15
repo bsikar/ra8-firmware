@@ -17,9 +17,9 @@
 # script asserts it equals the golden below and that no core faulted.
 #
 # Usage:
-#   examples/ek_ra8d2/hw_pending/ereader_m33/tests/scripts/emu_render_gate.sh
+#   examples/ek_ra8d2/hw_validated/hil/ereader_m33/tests/scripts/emu_render_gate.sh
 #   ERM33_GOLDEN_CRC=C0BA74D3 \
-#     examples/ek_ra8d2/hw_pending/ereader_m33/tests/scripts/emu_render_gate.sh
+#     examples/ek_ra8d2/hw_validated/hil/ereader_m33/tests/scripts/emu_render_gate.sh
 #
 # Exit status: 0 = PASS (banner + golden CRC seen, no fault), 1 = FAIL.
 #

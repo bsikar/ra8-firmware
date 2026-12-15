@@ -84,9 +84,9 @@ arch/armv8m/inc/ra8_scb.h
 arch/armv8m/inc/ra8_systick.h
 examples/ek_ra8d2/common/c6_camera_server/inc/c6_camera_server.h
 examples/ek_ra8d2/common/network_provision/inc/ra8_net_provision.h
-examples/ek_ra8d2/hw_pending/compile_on_m33/inc/parity_fixture.h
 examples/ek_ra8d2/hw_pending/ereader_comic/inc/comic_large_fixture.h
 examples/ek_ra8d2/hw_pending/ereader_comic/inc/comic_pages_fixture.h
+examples/ek_ra8d2/hw_validated/hil/compile_on_m33/inc/parity_fixture.h
 examples/ek_ra8d2/hw_validated/hil/dfu_bootloader/inc/tf_psa_crypto_config_dfu.h
 examples/ek_ra8d2/hw_validated/hil/ereader_ui/inc/er_pageturn.h
 examples/ek_ra8d2/hw_validated/hil/secure_boot_hil/inc/tf_psa_crypto_config_sb.h

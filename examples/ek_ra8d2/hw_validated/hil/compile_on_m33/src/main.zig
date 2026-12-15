@@ -93,6 +93,32 @@ extern fn ra8_isr_register(event: u16, handler: *const fn (?*anyopaque) callconv
 extern fn ra8_isr_globals_enable() void;
 extern fn ra8_ipc_dispatch(channel: u8) void;
 extern fn book_validate(base: *const anyopaque, size: usize) c_int;
+const Ra8BoardBringupCfg = extern struct {
+    console_baud: u32 = 0,
+    leds_mask: u32 = 0,
+    enable_irq_globals: bool = false,
+};
+
+const Ra8BoardBringupOut = extern struct {
+    leds_initialized: u32 = 0,
+    console_ready: bool = false,
+};
+
+extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u16;
+extern fn ra8_board_uart_console_write(buf: [*]const u8, len: usize) callconv(.c) u16;
+extern fn ra8_board_uart_console_flush() callconv(.c) u16;
+
+fn vcomInit() void {
+    const cfg = Ra8BoardBringupCfg{ .console_baud = 115200 };
+    var out = Ra8BoardBringupOut{};
+    _ = ra8_board_bringup(&cfg, &out);
+}
+
+fn vcomEmit(msg: []const u8) void {
+    _ = ra8_board_uart_console_write(msg.ptr, msg.len);
+    _ = ra8_board_uart_console_flush();
+}
+
 
 var s_m33_woke: bool = false;
 
@@ -180,6 +206,7 @@ fn parkForever() noreturn {
 
 pub export fn main() callconv(.c) void {
     ra8_log_init();
+    vcomInit();
     ra8_log_emit_info("M85", "==== RA8D2 compile_on_m33 demo (#149b emitter offload) ====");
     ra8_log_emit_info("M85", "Cortex-M85 primary core online");
     ra8_log_emit_info("M85", "shared mailbox + output blob in SRAM at 0x22100000");
@@ -211,6 +238,7 @@ pub export fn main() callconv(.c) void {
     ra8_log_emit_info("M85", "M85 yielding -- M33 is compiling the book ...");
     if (!waitForDone(mb)) {
         ra8_log_emit_info("M85", "M33 done flag not seen -- timed out");
+        vcomEmit("compile_on_m33: FAIL timeout\r\n");
         parkForever();
     }
     asm volatile ("dmb" ::: .{ .memory = true });
@@ -218,9 +246,11 @@ pub export fn main() callconv(.c) void {
     if (verifyBlob(mb)) {
         ra8_log_emit_info_val("M85", "book_validate OK; chapters in blob", mb.chapter_count);
         ra8_log_emit_info("M85", "compile_on_m33 PASS");
+        vcomEmit("compile_on_m33: PASS\r\n");
         parkForever();
     }
     ra8_log_emit_info_val("M85", "compile_on_m33 FAIL -- status", mb.status);
+    vcomEmit("compile_on_m33: FAIL\r\n");
     asm volatile ("bkpt #0");
     parkForever();
 }
