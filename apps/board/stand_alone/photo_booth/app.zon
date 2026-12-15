@@ -1,0 +1,14 @@
+.{
+    .name = "photo_booth",
+    .description = "Unvalidated EK-RA8D2 photo booth app (live video, photo capture, and real-time effects via OV5640/CEU)",
+    .stack_bytes = 8192,
+    .libs = .{
+        "fw_camera",
+        "fw_ov5640",
+        "fw_camera_io",
+        "ra8_display_pal",
+        "fw_gfx",
+        "ra8_io",
+        "ra8_board_ek_ra8d2",
+    },
+}
