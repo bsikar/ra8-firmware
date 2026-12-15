@@ -112,9 +112,11 @@ typedef enum : uint8_t {
  *       `OPTION_SETTING_ADDR` in `scripts/checks/check_linker_scripts.py`
  *       normalises every word to the secure alias because it governs
  *       *programming*; `OFS3` therefore reads `0x02C9F4C4` there and
- *       `0x12C9_F4C4` here. Both are correct for their direction. See RA8FW-275,
- *       which tracks whether the programming side should move to the
- *       non-secure alias the HUM prints.
+ *       `0x12C9_F4C4` here. Both are correct for their direction. Per RA8FW-275,
+ *       the programming/linker side intentionally keeps the canonical `0x02..`
+ *       secure alias (matching `check_linker_scripts.py`, `ra8-emulator`, and
+ *       J-Link); read-only EK-RA8D2 silicon read-back confirmed bit-28 `0x02..`
+ *       and `0x12..` aliases address identical physical cells.
  *
  * @warning `OFS0`, `OFS3_SEC` and `OFS3_SEL` are all in the **Secure region**
  *          (Figure 7.1 p 279), so a non-secure load from them does not return
