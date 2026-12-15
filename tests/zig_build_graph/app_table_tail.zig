@@ -154,6 +154,7 @@ pub const apps = [_]CrossApp{
         .mram_length = "512K",
         .boot_profile = "ns_usb_handoff",
         .trust_zone = true,
+        .nsc_srcs = &.{ "ra8_nsc_log.zig", "ra8_nsc_periph_init.zig" },
         .cmse_implib = "tz_threadx_demo_cmse_import.o",
         .local = .{
             .defines = &.{"-DRA8_APP_UART_LOG"},

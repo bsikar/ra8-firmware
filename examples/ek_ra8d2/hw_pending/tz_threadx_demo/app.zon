@@ -3,6 +3,7 @@
     .description = "TrustZone ThreadX Demo (Secure side)",
     .libs = .{ "ra8_mpu", "ra8_tz_secure_boot" },
     .mram_length = "512K",
+    .nsc_srcs = .{ "ra8_nsc_log.zig", "ra8_nsc_periph_init.zig" },
     .boot_profile = "ns_usb_handoff",
     .aux_srcs = .{"src/ns_main.zig"},
     .trust_zone = true,

@@ -679,7 +679,7 @@ pub fn addCrossAppWithExtra(
     for (cross_sources.crossBootZigUnits(b, app)) |unit| {
         objects.append(b.allocator, cross_image_zig.zigBootObject(b, app, unit, arm_target, app_globals.configuration.zig_optimize)) catch @panic("OOM");
     }
-    if (cross_sources.nscOptionsForApp(b.allocator, app)) |nsc_opts| {
+    if (cross_sources.nscOptionsForAppWithFullSurface(b.allocator, app, app_globals.full_nsc_surface)) |nsc_opts| {
         objects.append(b.allocator, cross_image_zig.zigNscObject(b, app, nsc_opts, arm_target, app_globals.configuration.zig_optimize)) catch @panic("OOM");
     }
     var zig_app_defs: std.ArrayList([]const u8) = .empty;

@@ -859,3 +859,23 @@ test "a Zig boot unit learns TrustZone and the cache/MPU gates from its app" {
 
     try std.testing.expectEqual(6, @typeInfo(sources.BootOptions).@"struct".field_names.len);
 }
+
+test "RA8FW-340: nscOptionsForAppWithFullSurface gates veneers unless full surface is requested" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const allocator = arena.allocator();
+
+    // trust_zone_app (ra8d2-ereader or tz app with nsc_srcs) uses minimal subset by default.
+    const minimal = sources.nscOptionsForAppWithFullSurface(allocator, trust_zone_app, false).?;
+    try std.testing.expect(!minimal.full_nsc_surface);
+    try std.testing.expectEqual(trust_zone_app.nsc_srcs.len, minimal.modules.len);
+
+    // Explicitly requesting -Dfull-nsc-surface=true expands to all modules and full veneer surface.
+    const full = sources.nscOptionsForAppWithFullSurface(allocator, trust_zone_app, true).?;
+    try std.testing.expect(full.full_nsc_surface);
+    try std.testing.expect(full.modules.len > minimal.modules.len);
+
+    // no_nsc disables NSC options even if full_nsc_surface is requested.
+    try std.testing.expect(sources.nscOptionsForAppWithFullSurface(allocator, no_nsc_app, false) == null);
+    try std.testing.expect(sources.nscOptionsForAppWithFullSurface(allocator, no_nsc_app, true) == null);
+}

@@ -206,6 +206,7 @@ pub const Globals = struct {
     link_flags: []const []const u8,
     /// Whether `-Dproduction-build` is armed (`-DRA8_PRODUCTION_BUILD`).
     production_build: bool = false,
+    full_nsc_surface: bool = false,
 };
 
 pub fn globals(allocator: std.mem.Allocator, build_type: BuildType, base: Base) Globals {
@@ -240,7 +241,9 @@ pub fn globalsForTarget(
 ) Globals {
     const effective = resolveForTarget(current.configuration.build_type, min_build_type);
     if (effective == current.configuration.build_type) return current;
-    return globalsWithProduction(allocator, effective, base, current.production_build);
+    var promoted = globalsWithProduction(allocator, effective, base, current.production_build);
+    promoted.full_nsc_surface = current.full_nsc_surface;
+    return promoted;
 }
 
 fn join(allocator: std.mem.Allocator, sets: []const []const []const u8) []const []const u8 {

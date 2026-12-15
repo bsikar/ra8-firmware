@@ -3,6 +3,7 @@
 //!
 //! NSC veneers for timer, analog, CRC, display, audio, and Ethernet I/O drivers.
 
+const nsc_options = @import("nsc_options");
 const abi = @import("internal/abi.zig");
 const cmse = @import("internal/cmse.zig");
 
@@ -133,16 +134,6 @@ fn ethInit() callconv(.c) abi.Err {
 }
 
 comptime {
-    cmse.exportVeneer("ra8_nsc_gpt_init", &gptInit, .u16_err);
-    cmse.exportVeneer("ra8_nsc_gpt_read", &gptRead, .u16_err);
-    cmse.exportVeneer("ra8_nsc_adc_init", &adcInit, .u16_err);
-    cmse.exportVeneer("ra8_nsc_adc_read_channel", &adcReadChannel, .u16_err);
-    cmse.exportVeneer("ra8_nsc_dac_b_init", &dacBInit, .u16_err);
-    cmse.exportVeneer("ra8_nsc_dac_b_write", &dacBWrite, .u16_err);
-    cmse.exportVeneer("ra8_nsc_acmphs_init", &acmphsInit, .u16_err);
-    cmse.exportVeneer("ra8_nsc_acmphs_read_output", &acmphsReadOutput, .u16_err);
-    cmse.exportVeneer("ra8_nsc_crc_init", &crcInit, .u16_err);
-    cmse.exportVeneer("ra8_nsc_crc_compute", &crcCompute, .u16_err);
     cmse.exportVeneer("ra8_nsc_glcdc_init", &glcdcInit, .u16_err);
     cmse.exportVeneer("ra8_nsc_glcdc_set_background_color", &glcdcSetBackgroundColor, .u16_err);
     cmse.exportVeneer("ra8_nsc_glcdc_start", &glcdcStart, .u16_err);
@@ -150,6 +141,18 @@ comptime {
     cmse.exportVeneer("ra8_nsc_glcdc_deinit", &glcdcDeinit, .u16_err);
     cmse.exportVeneer("ra8_nsc_sdramc_init", &sdramcInit, .u16_err);
     cmse.exportVeneer("ra8_nsc_dcache_clean_by_addr", &dcacheCleanByAddr, .u16_err);
-    cmse.exportVeneer("ra8_nsc_pdm_init", &pdmInit, .u16_err);
-    cmse.exportVeneer("ra8_nsc_eth_init", &ethInit, .u16_err);
+    if (nsc_options.full_nsc_surface) {
+        cmse.exportVeneer("ra8_nsc_gpt_init", &gptInit, .u16_err);
+        cmse.exportVeneer("ra8_nsc_gpt_read", &gptRead, .u16_err);
+        cmse.exportVeneer("ra8_nsc_adc_init", &adcInit, .u16_err);
+        cmse.exportVeneer("ra8_nsc_adc_read_channel", &adcReadChannel, .u16_err);
+        cmse.exportVeneer("ra8_nsc_dac_b_init", &dacBInit, .u16_err);
+        cmse.exportVeneer("ra8_nsc_dac_b_write", &dacBWrite, .u16_err);
+        cmse.exportVeneer("ra8_nsc_acmphs_init", &acmphsInit, .u16_err);
+        cmse.exportVeneer("ra8_nsc_acmphs_read_output", &acmphsReadOutput, .u16_err);
+        cmse.exportVeneer("ra8_nsc_crc_init", &crcInit, .u16_err);
+        cmse.exportVeneer("ra8_nsc_crc_compute", &crcCompute, .u16_err);
+        cmse.exportVeneer("ra8_nsc_pdm_init", &pdmInit, .u16_err);
+        cmse.exportVeneer("ra8_nsc_eth_init", &ethInit, .u16_err);
+    }
 }

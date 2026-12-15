@@ -90,8 +90,10 @@ fn getWakeCount(out_count: ?*u32) callconv(.c) abi.Err {
 }
 
 comptime {
-    cmse.exportVeneer("ra8_nsc_lpm_idle_prepare", &idlePrepare, .u16_err);
     cmse.exportVeneer("ra8_nsc_lpm_standby_ms", &standbyMs, .u16_err);
-    cmse.exportVeneer("ra8_nsc_lpm_idle_disarm", &idleDisarm, .u16_err);
-    cmse.exportVeneer("ra8_nsc_lpm_get_wake_count", &getWakeCount, .u16_err);
+    if (nsc_options.full_nsc_surface) {
+        cmse.exportVeneer("ra8_nsc_lpm_idle_prepare", &idlePrepare, .u16_err);
+        cmse.exportVeneer("ra8_nsc_lpm_idle_disarm", &idleDisarm, .u16_err);
+        cmse.exportVeneer("ra8_nsc_lpm_get_wake_count", &getWakeCount, .u16_err);
+    }
 }
