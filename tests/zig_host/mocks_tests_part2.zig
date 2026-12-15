@@ -240,7 +240,6 @@ pub const specs = [_]mocks_tests.MockTestSpec{
         \\#include <stdbool.h>
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_rtc.h"
         \\#include "ra8_rtc_regs.h"
         \\
         ,
@@ -615,7 +614,7 @@ pub const specs = [_]mocks_tests.MockTestSpec{
         \\#include "ra8_port_constants.h"
         \\#include "ra8_port_utils.h"
         \\#include "ra8_sci.h"
-        \\#include "ra8_usb_hhid.h"
+        \\#include "ra8_usb.h"
         \\
         ,
     },

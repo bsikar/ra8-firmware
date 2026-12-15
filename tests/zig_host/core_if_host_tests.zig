@@ -315,7 +315,7 @@ const specs = [_]SuiteSpec{
         \\#include <stdint.h>
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_vreg.h"
+        \\#include "ra8_vreg_regs.h"
         \\
         ,
     },
@@ -495,6 +495,12 @@ pub fn wireCoreIfHostSuites(b: *std.Build, ctx: special_tests.SpecialContext) us
         test_mod.addImport("soc_ra8", soc_ra8_mod);
         test_mod.addImport("ra8_mem", b.dependency("ra8_mem", .{}).module("ra8_mem"));
         test_mod.addImport("ra8_board_ra8p1", ctx.bundle.zig_archives.board_ra8p1_prefixed.root_module);
+        const hal_ext_mod = b.createModule(.{
+            .root_source_file = b.path("support/zig/ra8_hal_ext.zig"),
+            .target = ctx.target,
+            .optimize = ctx.c_optimize,
+        });
+        test_mod.addImport("ra8_hal_ext", hal_ext_mod);
 
         if (spec.extra_c_sources.len > 0) {
             for (spec.extra_include_dirs) |dir| {

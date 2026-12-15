@@ -758,6 +758,12 @@ pub fn wireMocksSuites(b: *std.Build, ctx: special_tests.SpecialContext) usize {
         });
         test_mod.addImport("c", c_mod);
         test_mod.addImport("ra8_io", ctx.bundle.zig_archives.ra8_io.root_module);
+        const hal_ext_mod = b.createModule(.{
+            .root_source_file = b.path("support/zig/ra8_hal_ext.zig"),
+            .target = ctx.target,
+            .optimize = ctx.c_optimize,
+        });
+        test_mod.addImport("ra8_hal_ext", hal_ext_mod);
 
         for (spec.zig_imports) |zi| {
             const zmod = b.createModule(.{

@@ -40,7 +40,7 @@ Where each column comes from:
 A driver with no sources is a contract declared but not implemented here. One
 with no tests and no apps is exactly the gap this page exists to make visible.
 
-65 drivers: 0 named by a host test, 0 named by an app, 65 by neither, 65 declared but not implemented here.
+61 drivers: 0 named by a host test, 0 named by an app, 61 by neither, 61 declared but not implemented here.
 
 | Driver | Src | Hdr | API | Tests | Apps |
 |---|---:|---:|---:|---:|---:|
@@ -76,7 +76,6 @@ with no tests and no apps is exactly the gap this page exists to make visible.
 | `ra8_mipi_csi` | 0 | 4 | 46 | 0 | 0 |
 | `ra8_mipi_dsi` | 0 | 3 | 40 | 0 | 0 |
 | `ra8_mipi_phy` | 0 | 4 | 40 | 0 | 0 |
-| `ra8_mpc` | 0 | 1 | 7 | 0 | 0 |
 | `ra8_mstp` | 0 | 1 | 5 | 0 | 0 |
 | `ra8_npu` | 0 | 5 | 26 | 0 | 0 |
 | `ra8_ofs` | 0 | 1 | 0 | 0 | 0 |
@@ -89,8 +88,7 @@ with no tests and no apps is exactly the gap this page exists to make visible.
 | `ra8_register_protection` | 0 | 1 | 0 | 0 | 0 |
 | `ra8_reset` | 0 | 1 | 9 | 0 | 0 |
 | `ra8_rmac` | 0 | 2 | 36 | 0 | 0 |
-| `ra8_rsip` | 0 | 8 | 71 | 0 | 0 |
-| `ra8_rtc` | 0 | 1 | 13 | 0 | 0 |
+| `ra8_rsip` | 0 | 6 | 61 | 0 | 0 |
 | `ra8_sau` | 0 | 1 | 8 | 0 | 0 |
 | `ra8_sci` | 0 | 3 | 42 | 0 | 0 |
 | `ra8_sdcard` | 0 | 1 | 6 | 0 | 0 |
@@ -104,8 +102,6 @@ with no tests and no apps is exactly the gap this page exists to make visible.
 | `ra8_touch` | 0 | 1 | 7 | 0 | 0 |
 | `ra8_tsn` | 0 | 1 | 9 | 0 | 0 |
 | `ra8_ulpt` | 0 | 1 | 10 | 0 | 0 |
-| `ra8_usb` | 0 | 16 | 149 | 0 | 0 |
-| `ra8_vin` | 0 | 3 | 37 | 0 | 0 |
-| `ra8_vreg` | 0 | 1 | 17 | 0 | 0 |
+| `ra8_usb` | 0 | 8 | 80 | 0 | 0 |
 | `ra8_wdt` | 0 | 1 | 22 | 0 | 0 |
 | `ra8_xspi` | 0 | 1 | 22 | 0 | 0 |

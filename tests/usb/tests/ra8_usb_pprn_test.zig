@@ -7,6 +7,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const usb_ext = @import("ra8_hal_ext").usb_ext(c);
 
 const k_t_bmreq_class_out: u8 = 0x21;
 const k_t_bmreq_class_in: u8 = 0xA1;
@@ -39,7 +40,7 @@ fn testSetupCb(ctx: ?*anyopaque, setup: [*c]const c.ra8_usb_setup_t) callconv(.c
 fn prep() void {
     c.ra8_fake_mmap_reset();
     _ = c.ra8_mstp_init();
-    _ = c.ra8_usb_pprn_close();
+    _ = usb_ext.ra8_usb_pprn_close();
     s_setup_cb_calls = 0;
     s_setup_cb_last_breq = 0;
     s_setup_cb_return_code = c.k_ra8_ok;
@@ -47,24 +48,24 @@ fn prep() void {
 
 test "ra8_usb_pprn_init seeds default port-status (online | not-error)" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_pprn_init(c.k_ra8_usb_speed_fs));
+    try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_pprn_init(c.k_ra8_usb_speed_fs));
 
     var status: u8 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_pprn_get_port_status(&status));
-    try std.testing.expect((status & (@as(u8, 1) << @intCast(c.k_ra8_pprn_status_bit_select))) != 0);
-    try std.testing.expect((status & (@as(u8, 1) << @intCast(c.k_ra8_pprn_status_bit_not_error))) != 0);
-    try std.testing.expect((status & (@as(u8, 1) << @intCast(c.k_ra8_pprn_status_bit_paper_empty))) == 0);
+    try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_pprn_get_port_status(&status));
+    try std.testing.expect((status & (@as(u8, 1) << @intCast(usb_ext.k_ra8_pprn_status_bit_select))) != 0);
+    try std.testing.expect((status & (@as(u8, 1) << @intCast(usb_ext.k_ra8_pprn_status_bit_not_error))) != 0);
+    try std.testing.expect((status & (@as(u8, 1) << @intCast(usb_ext.k_ra8_pprn_status_bit_paper_empty))) == 0);
 }
 
 test "ra8_usb_pprn_init rejects bogus speed" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_usb_pprn_init(9));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, usb_ext.ra8_usb_pprn_init(9));
 }
 
 test "Printer class request codes match USB Printer 1.1 spec" {
-    try std.testing.expectEqual(@as(c_int, 0x00), c.k_ra8_pprn_req_get_device_id);
-    try std.testing.expectEqual(@as(c_int, 0x01), c.k_ra8_pprn_req_get_port_status);
-    try std.testing.expectEqual(@as(c_int, 0x02), c.k_ra8_pprn_req_soft_reset);
+    try std.testing.expectEqual(@as(c_int, 0x00), usb_ext.k_ra8_pprn_req_get_device_id);
+    try std.testing.expectEqual(@as(c_int, 0x01), usb_ext.k_ra8_pprn_req_get_port_status);
+    try std.testing.expectEqual(@as(c_int, 0x02), usb_ext.k_ra8_pprn_req_soft_reset);
 }
 
 test "PPRN API rejects calls before init" {
@@ -75,41 +76,41 @@ test "PPRN API rejects calls before init" {
     var status: u8 = 0;
     var setup = std.mem.zeroes(c.ra8_usb_setup_t);
 
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_usb_pprn_close());
+    try std.testing.expectEqual(c.k_ra8_err_invalid_state, usb_ext.ra8_usb_pprn_close());
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_state,
-        c.ra8_usb_pprn_set_descriptors(
+        usb_ext.ra8_usb_pprn_set_descriptors(
             &s_sample_desc,
             @intCast(s_sample_desc.len),
             &s_sample_dev_id,
             @intCast(s_sample_dev_id.len),
         ),
     );
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_usb_pprn_recv(&buf, 8, &got));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_usb_pprn_send(&buf, 4));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_usb_pprn_set_port_status(0));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_usb_pprn_get_port_status(&status));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_usb_pprn_attach_setup_handler(testSetupCb, null));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_usb_pprn_handle_setup(&setup));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_state, usb_ext.ra8_usb_pprn_recv(&buf, 8, &got));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_state, usb_ext.ra8_usb_pprn_send(&buf, 4));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_state, usb_ext.ra8_usb_pprn_set_port_status(0));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_state, usb_ext.ra8_usb_pprn_get_port_status(&status));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_state, usb_ext.ra8_usb_pprn_attach_setup_handler(testSetupCb, null));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_state, usb_ext.ra8_usb_pprn_handle_setup(&setup));
 }
 
 test "ra8_usb_pprn_set_descriptors validates pairing" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_pprn_init(c.k_ra8_usb_speed_fs));
+    try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_pprn_init(c.k_ra8_usb_speed_fs));
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_usb_pprn_set_descriptors(null, 1, null, 0));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_usb_pprn_set_descriptors(&s_sample_desc, 0, null, 0));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, usb_ext.ra8_usb_pprn_set_descriptors(null, 1, null, 0));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, usb_ext.ra8_usb_pprn_set_descriptors(&s_sample_desc, 0, null, 0));
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_usb_pprn_set_descriptors(&s_sample_desc, @intCast(s_sample_desc.len), &s_sample_dev_id, 0),
+        usb_ext.ra8_usb_pprn_set_descriptors(&s_sample_desc, @intCast(s_sample_desc.len), &s_sample_dev_id, 0),
     );
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_usb_pprn_set_descriptors(&s_sample_desc, @intCast(s_sample_desc.len), null, 0),
+        usb_ext.ra8_usb_pprn_set_descriptors(&s_sample_desc, @intCast(s_sample_desc.len), null, 0),
     );
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_usb_pprn_set_descriptors(
+        usb_ext.ra8_usb_pprn_set_descriptors(
             &s_sample_desc,
             @intCast(s_sample_desc.len),
             &s_sample_dev_id,
@@ -120,67 +121,67 @@ test "ra8_usb_pprn_set_descriptors validates pairing" {
 
 test "ra8_usb_pprn_send / recv validate args" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_pprn_init(c.k_ra8_usb_speed_fs));
+    try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_pprn_init(c.k_ra8_usb_speed_fs));
 
     var buf: [16]u8 = @splat(0);
     var got: u16 = 0;
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_usb_pprn_recv(null, 8, &got));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_usb_pprn_recv(&buf, 8, null));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_usb_pprn_recv(&buf, 0, &got));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, usb_ext.ra8_usb_pprn_recv(null, 8, &got));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, usb_ext.ra8_usb_pprn_recv(&buf, 8, null));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, usb_ext.ra8_usb_pprn_recv(&buf, 0, &got));
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_usb_pprn_send(null, 4));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_usb_pprn_send(&buf, 0));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, usb_ext.ra8_usb_pprn_send(null, 4));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, usb_ext.ra8_usb_pprn_send(&buf, 0));
 
     var big: [k_t_oversize_buf]u8 = @splat(0);
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_usb_pprn_send(&big, @intCast(big.len)));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, usb_ext.ra8_usb_pprn_send(&big, @intCast(big.len)));
 }
 
 test "ra8_usb_pprn_set_port_status round-trips through get_port_status" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_pprn_init(c.k_ra8_usb_speed_fs));
+    try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_pprn_init(c.k_ra8_usb_speed_fs));
 
-    const paper_empty: u8 = (@as(u8, 1) << @intCast(c.k_ra8_pprn_status_bit_paper_empty)) |
-        (@as(u8, 1) << @intCast(c.k_ra8_pprn_status_bit_select));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_pprn_set_port_status(paper_empty));
+    const paper_empty: u8 = (@as(u8, 1) << @intCast(usb_ext.k_ra8_pprn_status_bit_paper_empty)) |
+        (@as(u8, 1) << @intCast(usb_ext.k_ra8_pprn_status_bit_select));
+    try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_pprn_set_port_status(paper_empty));
 
     var out: u8 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_pprn_get_port_status(&out));
+    try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_pprn_get_port_status(&out));
     try std.testing.expectEqual(paper_empty, out);
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_usb_pprn_get_port_status(null));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, usb_ext.ra8_usb_pprn_get_port_status(null));
 }
 
 test "ra8_usb_pprn_handle_setup dispatches GET_DEVICE_ID / SOFT_RESET to callback" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_pprn_init(c.k_ra8_usb_speed_fs));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_pprn_attach_setup_handler(testSetupCb, null));
+    try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_pprn_init(c.k_ra8_usb_speed_fs));
+    try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_pprn_attach_setup_handler(testSetupCb, null));
 
     var setup = std.mem.zeroes(c.ra8_usb_setup_t);
     setup.bm_request_type = k_t_bmreq_class_in;
-    setup.b_request = @intCast(c.k_ra8_pprn_req_get_device_id);
+    setup.b_request = @intCast(usb_ext.k_ra8_pprn_req_get_device_id);
     setup.w_value = 0;
     setup.w_index = 0;
     setup.w_length = k_t_wlen_device_id;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_pprn_handle_setup(&setup));
+    try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_pprn_handle_setup(&setup));
     try std.testing.expectEqual(@as(i32, 1), s_setup_cb_calls);
-    try std.testing.expectEqual(@as(u8, @intCast(c.k_ra8_pprn_req_get_device_id)), s_setup_cb_last_breq);
+    try std.testing.expectEqual(@as(u8, @intCast(usb_ext.k_ra8_pprn_req_get_device_id)), s_setup_cb_last_breq);
 
-    setup.b_request = @intCast(c.k_ra8_pprn_req_get_port_status);
+    setup.b_request = @intCast(usb_ext.k_ra8_pprn_req_get_port_status);
     setup.w_length = 1;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_pprn_handle_setup(&setup));
+    try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_pprn_handle_setup(&setup));
     try std.testing.expectEqual(@as(i32, 2), s_setup_cb_calls);
 
     setup.bm_request_type = k_t_bmreq_class_out;
-    setup.b_request = @intCast(c.k_ra8_pprn_req_soft_reset);
+    setup.b_request = @intCast(usb_ext.k_ra8_pprn_req_soft_reset);
     setup.w_length = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_pprn_handle_setup(&setup));
+    try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_pprn_handle_setup(&setup));
     try std.testing.expectEqual(@as(i32, 3), s_setup_cb_calls);
 }
 
 test "ra8_usb_pprn_handle_setup rejects non-class / unknown / NULL" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_pprn_init(c.k_ra8_usb_speed_fs));
+    try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_pprn_init(c.k_ra8_usb_speed_fs));
 
     var setup = std.mem.zeroes(c.ra8_usb_setup_t);
     setup.bm_request_type = k_t_bmreq_std_in;
@@ -188,52 +189,52 @@ test "ra8_usb_pprn_handle_setup rejects non-class / unknown / NULL" {
     setup.w_value = 0;
     setup.w_index = 0;
     setup.w_length = 0;
-    try std.testing.expectEqual(c.k_ra8_err_not_supported, c.ra8_usb_pprn_handle_setup(&setup));
+    try std.testing.expectEqual(c.k_ra8_err_not_supported, usb_ext.ra8_usb_pprn_handle_setup(&setup));
 
     setup.bm_request_type = k_t_bmreq_class_in;
     setup.b_request = k_t_breq_unknown;
-    try std.testing.expectEqual(c.k_ra8_err_not_supported, c.ra8_usb_pprn_handle_setup(&setup));
+    try std.testing.expectEqual(c.k_ra8_err_not_supported, usb_ext.ra8_usb_pprn_handle_setup(&setup));
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_usb_pprn_handle_setup(null));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, usb_ext.ra8_usb_pprn_handle_setup(null));
 }
 
 test "pprn MC/DC: init / send envelope / handle_setup decisions" {
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_pprn_init(c.k_ra8_usb_speed_fs));
+    try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_pprn_init(c.k_ra8_usb_speed_fs));
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_pprn_init(c.k_ra8_usb_speed_hs));
+    try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_pprn_init(c.k_ra8_usb_speed_hs));
     prep();
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_usb_pprn_init(9));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, usb_ext.ra8_usb_pprn_init(9));
 
     prep();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_pprn_init(c.k_ra8_usb_speed_fs));
+    try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_pprn_init(c.k_ra8_usb_speed_fs));
 
     var buf: [16]u8 = @splat(0);
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_usb_pprn_send(null, 0));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_usb_pprn_send(null, 4));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_pprn_send(&buf, 4));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_usb_pprn_send(&buf, 1024));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, usb_ext.ra8_usb_pprn_send(null, 0));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, usb_ext.ra8_usb_pprn_send(null, 4));
+    try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_pprn_send(&buf, 4));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, usb_ext.ra8_usb_pprn_send(&buf, 1024));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_pprn_attach_setup_handler(testSetupCb, null));
+    try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_pprn_attach_setup_handler(testSetupCb, null));
     var setup = std.mem.zeroes(c.ra8_usb_setup_t);
     setup.bm_request_type = k_t_bmreq_class_in;
-    setup.b_request = @intCast(c.k_ra8_pprn_req_get_device_id);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_pprn_handle_setup(&setup));
+    setup.b_request = @intCast(usb_ext.k_ra8_pprn_req_get_device_id);
+    try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_pprn_handle_setup(&setup));
     setup.bm_request_type = k_t_bmreq_class_out;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_pprn_handle_setup(&setup));
+    try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_pprn_handle_setup(&setup));
     setup.bm_request_type = k_t_bmreq_std_in;
-    try std.testing.expectEqual(c.k_ra8_err_not_supported, c.ra8_usb_pprn_handle_setup(&setup));
+    try std.testing.expectEqual(c.k_ra8_err_not_supported, usb_ext.ra8_usb_pprn_handle_setup(&setup));
 
     setup.bm_request_type = k_t_bmreq_class_in;
     const requests = [_]u8{
-        @intCast(c.k_ra8_pprn_req_get_device_id),
-        @intCast(c.k_ra8_pprn_req_get_port_status),
-        @intCast(c.k_ra8_pprn_req_soft_reset),
+        @intCast(usb_ext.k_ra8_pprn_req_get_device_id),
+        @intCast(usb_ext.k_ra8_pprn_req_get_port_status),
+        @intCast(usb_ext.k_ra8_pprn_req_soft_reset),
     };
     for (requests) |req| {
         setup.b_request = req;
-        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_pprn_handle_setup(&setup));
+        try std.testing.expectEqual(c.k_ra8_ok, usb_ext.ra8_usb_pprn_handle_setup(&setup));
     }
     setup.b_request = k_t_breq_unknown;
-    try std.testing.expectEqual(c.k_ra8_err_not_supported, c.ra8_usb_pprn_handle_setup(&setup));
+    try std.testing.expectEqual(c.k_ra8_err_not_supported, usb_ext.ra8_usb_pprn_handle_setup(&setup));
 }

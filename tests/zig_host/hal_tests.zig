@@ -553,6 +553,12 @@ pub fn wireSpecList(
             .sanitize_c = .off,
         });
         test_mod.addImport("c", translateHeaders(b, ctx, translate_c_dep, spec, prefix, idx));
+        const hal_ext_mod = b.createModule(.{
+            .root_source_file = b.path("support/zig/ra8_hal_ext.zig"),
+            .target = ctx.target,
+            .optimize = ctx.c_optimize,
+        });
+        test_mod.addImport("ra8_hal_ext", hal_ext_mod);
 
         const exe = b.addTest(.{
             .name = spec.name,
