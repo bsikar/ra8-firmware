@@ -171,10 +171,6 @@ libs/ra8_camera/inc/ra8_camera_codec_jpeg_sw.h
 libs/ra8_camera/inc/ra8_camera_codec_passthrough.h
 libs/ra8_camera/inc/ra8_camera_ov5640.h
 libs/ra8_camera/inc/ra8_camera_source_ceu.h
-libs/ra8_camera/inc/ra8_camera_source_memory.h
-libs/ra8_camera/src/ra8_camera_internal.h
-libs/ra8_camera/src/ra8_camera_source_ceu_private.h
-libs/ra8_camera_io/inc/ra8_camera_stream.h
 libs/ra8_core/inc/ra8_attributes.h
 libs/ra8_core/inc/ra8_bit_constants.h
 libs/ra8_core/inc/ra8_check.h
@@ -391,7 +387,6 @@ libs/ra8_hal/src/ra8_usb_pmsc_internal.h
 libs/ra8_hal/src/ra8_xspi_internal.h
 libs/ra8_imgdec/inc/ra8_imgdec.h
 libs/ra8_imgdec/inc/ra8_imgdec_backend.h
-libs/ra8_imgdec/inc/ra8_imgdec_mux.h
 libs/ra8_imgdec/inc/ra8_imgdec_name.h
 libs/ra8_imgdec/inc/ra8_imgdec_scratch.h
 libs/ra8_io/inc/ra8_io_blockdev.h

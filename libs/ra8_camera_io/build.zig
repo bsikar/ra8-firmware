@@ -21,6 +21,10 @@ pub fn build(b: *std.Build) void {
     const cam_mod = b.dependency("ra8_camera", .{ .target = target, .optimize = optimize }).module("ra8_camera");
     const io_mod = b.dependency("ra8_io", .{ .target = target, .optimize = optimize }).module("ra8_io");
 
+    _ = b.addModule("ra8_camera_io", .{
+        .root_source_file = b.path("src/abi.zig"),
+    });
+
     const library_module = b.createModule(.{
         .imports = &.{ .{ .name = "ra8_camera", .module = cam_mod }, .{ .name = "ra8_io", .module = io_mod } },
         .root_source_file = b.path("src/ra8_camera_stream_abi.zig"),
@@ -37,7 +41,6 @@ pub fn build(b: *std.Build) void {
     // soft-float and would shadow newlib's hard-float one (RA8FW-943).
     library.bundle_compiler_rt = library.root_module.resolved_target.?.result.os.tag != .freestanding;
     library.root_module.pic = true;
-    library.installHeadersDirectory(b.path("inc"), "", .{});
     b.installArtifact(library);
 
     const implementation_module = b.createModule(.{

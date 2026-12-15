@@ -6,6 +6,14 @@
 
 const imgdec = @import("ra8_imgdec");
 
+pub const Error = enum(u16) {
+    ok = 0,
+    invalid_size = 0x105,
+    not_supported = 0x107,
+    protocol_error = 0x406,
+    null_ptr = 0x504,
+};
+
 pub const PullFn = *const fn (ctx: ?*anyopaque, dst: ?[*]u8, len: u32) callconv(.c) i32;
 pub const GeomFn = *const fn (ctx: ?*anyopaque, w: u16, h: u16) callconv(.c) u16;
 pub const RowsFn = *const fn (ctx: ?*anyopaque, y: u16, h: u16, rgb: ?[*]const u8, stride: u32) callconv(.c) u16;

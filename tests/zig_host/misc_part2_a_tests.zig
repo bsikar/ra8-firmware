@@ -546,6 +546,7 @@ pub fn wireMiscSpecs(
         mod.addImport("c", t.mod);
         mod.addImport("ra8_io", ctx.bundle.zig_archives.ra8_io.root_module);
         mod.addImport("soc_ra8", soc_ra8_mod);
+        mod.addImport("ra8_imgdec", b.dependency("ra8_imgdec", .{}).module("ra8_imgdec"));
 
         const c_flags: []const []const u8 = if (spec.is_host)
             &.{ "-std=gnu23", "-DRA8_OFF_TARGET", "-DUNIT_TEST", "-D_GNU_SOURCE", "-Wall", "-Wextra", "-Werror" }

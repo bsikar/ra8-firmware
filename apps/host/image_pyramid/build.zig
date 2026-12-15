@@ -3,30 +3,6 @@
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
-const Translator = @import("translate_c").Translator;
-
-/// Both halves of the codec are Zig, and so is ra8_core's error handler,
-/// so nothing here is compiled from C: the codec arrives as the `ra8_jpeg`
-/// and `ra8_core` archives linked in build(). Only the public
-/// ra8_jpeg_sw.h is translated, for src/codec.zig.
-fn addCodec(
-    module: *std.Build.Module,
-    b: *std.Build,
-    jpeg_include_dir: std.Build.LazyPath,
-    core_include_dir: std.Build.LazyPath,
-) void {
-    const header = b.addWriteFiles().add("ra8_jpeg_sw_c.h", "#include <stdbool.h>\n#include \"ra8_jpeg_sw.h\"\n");
-    const translator: Translator = .init(b.dependency("translate_c", .{}), .{
-        .c_source_file = header,
-        .target = module.resolved_target.?,
-        .optimize = module.optimize.?,
-        .link_libc = true,
-    });
-    translator.addIncludePath(jpeg_include_dir);
-    translator.addIncludePath(core_include_dir);
-    module.addImport("ra8_jpeg_sw_h", translator.mod);
-    module.link_libc = true;
-}
 
 pub fn build(b: *std.Build) void {
     // Default target comes from the shared host probe so a native arm64 macOS
@@ -40,17 +16,15 @@ pub fn build(b: *std.Build) void {
     });
 
     const jpeg = b.dependency("ra8_jpeg", .{ .target = target, .optimize = optimize });
-    const jpeg_lib = jpeg.artifact("ra8_jpeg");
-    app_module.linkLibrary(jpeg_lib);
+    app_module.addImport("ra8_jpeg", jpeg.module("ra8_jpeg"));
+    app_module.linkLibrary(jpeg.artifact("ra8_jpeg"));
 
     const core = b.dependency("ra8_core", .{ .target = target, .optimize = optimize });
-    const core_lib = core.artifact("ra8_core_zig");
-    app_module.linkLibrary(core_lib);
+    app_module.linkLibrary(core.artifact("ra8_core_zig"));
 
     const arch = b.dependency("ra8_arch", .{ .target = target, .optimize = optimize });
     app_module.linkLibrary(arch.artifact("ra8_arch"));
-
-    addCodec(app_module, b, jpeg_lib.getEmittedIncludeTree(), core_lib.getEmittedIncludeTree());
+    app_module.link_libc = true;
 
     const executable = b.addExecutable(.{ .name = "image_pyramid", .root_module = app_module });
     b.installArtifact(executable);

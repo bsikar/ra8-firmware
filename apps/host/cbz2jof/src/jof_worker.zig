@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("worker_c");
+const imgdec = @import("ra8_imgdec");
 
 pub const max_input_bytes: usize = 256 * 1024 * 1024;
 pub const worker_tile_h: u16 = 256;
@@ -54,9 +55,9 @@ fn sinkFn(ctx_opaque: ?*anyopaque, buf: [*c]const u8, len: usize) callconv(.c) c
 
 fn isWebp(src: []const u8) bool {
     const capped: u32 = @intCast(@min(src.len, std.math.maxInt(u32)));
-    var fmt: c.ra8_imgdec_format_t = c.k_ra8_imgdec_format_none;
-    if (c.ra8_imgdec_sniff(src.ptr, capped, &fmt) != c.k_ra8_ok) return false;
-    return fmt == c.k_ra8_imgdec_format_webp;
+    var fmt: u32 = imgdec.Format.none;
+    if (imgdec.c_abi.ra8_imgdec_sniff(src.ptr, capped, &fmt) != c.k_ra8_ok) return false;
+    return fmt == imgdec.Format.webp;
 }
 
 fn mapProducerErr(err_code: c.ra8_err_t) Result {
