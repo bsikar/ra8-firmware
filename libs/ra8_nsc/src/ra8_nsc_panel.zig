@@ -137,11 +137,15 @@ fn touchRead(out_points: ?[*]abi.TouchPoint, max_count: u8, out_got_count: ?*u8)
 comptime {
     cmse.exportVeneer("ra8_nsc_backlight_init", &backlightInit, .u16_err);
     cmse.exportVeneer("ra8_nsc_backlight_set", &backlightSet, .u16_err);
-    cmse.exportVeneer("ra8_nsc_backlight_set_brightness", &backlightSetBrightness, .u16_err);
+    if (nsc_options.full_nsc_surface) {
+        cmse.exportVeneer("ra8_nsc_backlight_set_brightness", &backlightSetBrightness, .u16_err);
+    }
     cmse.exportVeneer("ra8_nsc_backlight_get_caps", &backlightGetCaps, .u16_err);
     cmse.exportVeneer("ra8_nsc_sw_init", &swInit, .u16_err);
     cmse.exportVeneer("ra8_nsc_sw_read", &swRead, .u16_err);
-    cmse.exportVeneer("ra8_nsc_lcd_panel_power_on", &lcdPanelPowerOn, .u16_err);
+    if (nsc_options.full_nsc_surface) {
+        cmse.exportVeneer("ra8_nsc_lcd_panel_power_on", &lcdPanelPowerOn, .u16_err);
+    }
     cmse.exportVeneer("ra8_nsc_lcd_panel_reset_init", &lcdPanelResetInit, .u16_err);
     cmse.exportVeneer("ra8_nsc_lcd_panel_reset_write", &lcdPanelResetWrite, .u16_err);
     cmse.exportVeneer("ra8_nsc_board_glcdc_init", &boardGlcdcInit, .u16_err);

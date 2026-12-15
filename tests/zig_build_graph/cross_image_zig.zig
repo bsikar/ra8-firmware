@@ -107,6 +107,7 @@ pub fn zigNscObject(
     options.addOption(bool, "trust_zone", nsc_opts.trust_zone);
     options.addOption(bool, "app_uart_log", nsc_opts.app_uart_log);
     options.addOption(bool, "has_ek_ra8d2_panel", nsc_opts.has_ek_ra8d2_panel);
+    options.addOption(bool, "full_nsc_surface", nsc_opts.full_nsc_surface);
     options.addOption([]const []const u8, "modules", nsc_opts.modules);
     module.addOptions("nsc_options", options);
     const dep_args = .{ .target = target, .optimize = optimize };

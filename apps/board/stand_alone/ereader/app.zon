@@ -7,6 +7,16 @@
         "ra8_io_bus",
     },
     .mram_length = "512K",
+    .nsc_srcs = .{
+        "ra8_nsc_drw.zig",
+        "ra8_nsc_dualcore.zig",
+        "ra8_nsc_io.zig",
+        "ra8_nsc_log.zig",
+        "ra8_nsc_lpm.zig",
+        "ra8_nsc_panel.zig",
+        "ra8_nsc_periph_init.zig",
+        "ra8_nsc_wdt.zig",
+    },
     .boot_profile = "ns_usb_handoff",
     .aux_srcs = .{
         "src/ns_main.zig",

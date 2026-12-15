@@ -8,6 +8,7 @@
         "ra8_rot",
     },
     .mram_length = "512K",
+    .no_nsc = true,
     .aux_srcs = .{"src/ns_main.zig"},
     .trust_zone = true,
     .cgc_before_tz = true,

@@ -339,6 +339,7 @@ pub const NscOptions = struct {
     trust_zone: bool,
     app_uart_log: bool,
     has_ek_ra8d2_panel: bool,
+    full_nsc_surface: bool = false,
     modules: []const []const u8,
 };
 
@@ -369,6 +370,14 @@ fn nscModuleName(src_name: []const u8) []const u8 {
 /// Options passed to `libs/ra8_nsc/src/root.zig` when compiling the app's
 /// Zig NSC object (`null` when `NO_NSC` disables the NSC veneers).
 pub fn nscOptionsForApp(allocator: std.mem.Allocator, app: CrossApp) ?NscOptions {
+    return nscOptionsForAppWithFullSurface(allocator, app, false);
+}
+
+pub fn nscOptionsForAppWithFullSurface(
+    allocator: std.mem.Allocator,
+    app: CrossApp,
+    full_nsc_surface: bool,
+) ?NscOptions {
     if (app.no_nsc) return null;
     var app_uart_log = false;
     for (app.local.defines) |def| {
@@ -377,7 +386,8 @@ pub fn nscOptionsForApp(allocator: std.mem.Allocator, app: CrossApp) ?NscOptions
             break;
         }
     }
-    const modules: []const []const u8 = if (app.nsc_srcs.len == 0)
+    const use_all_modules = full_nsc_surface or app.nsc_srcs.len == 0;
+    const modules: []const []const u8 = if (use_all_modules)
         &all_nsc_modules
     else blk: {
         const list = allocator.alloc([]const u8, app.nsc_srcs.len) catch @panic("OOM");
@@ -388,6 +398,7 @@ pub fn nscOptionsForApp(allocator: std.mem.Allocator, app: CrossApp) ?NscOptions
         .trust_zone = app.trust_zone,
         .app_uart_log = app_uart_log,
         .has_ek_ra8d2_panel = std.mem.eql(u8, app.board, "libs/ra8_board_ek_ra8d2"),
+        .full_nsc_surface = full_nsc_surface,
         .modules = modules,
     };
 }

@@ -32,6 +32,7 @@ pub fn build(b: *std.Build) void {
     const trust_zone = b.option(bool, "trust-zone", "Emit ARMv8.1-M CMSE SG veneers") orelse false;
     const app_uart_log = b.option(bool, "app-uart-log", "Mirror ra8_log onto SCI8 UART console") orelse false;
     const has_ek_ra8d2_panel = b.option(bool, "has-ek-ra8d2-panel", "Enable EK-RA8D2 board panel/touch backend") orelse true;
+    const full_nsc_surface = b.option(bool, "full-nsc-surface", "Export all RA8 platform NSC veneers instead of minimal per-consumer veneers") orelse true;
 
     const core_mod = b.dependency("fw_core", .{ .target = target, .optimize = optimize }).module("fw_core");
     const hal_mod = b.dependency("ra8_hal", .{ .target = target, .optimize = optimize }).module("ra8_hal");
@@ -51,6 +52,7 @@ pub fn build(b: *std.Build) void {
     nsc_opts.addOption(bool, "trust_zone", trust_zone);
     nsc_opts.addOption(bool, "app_uart_log", app_uart_log);
     nsc_opts.addOption(bool, "has_ek_ra8d2_panel", has_ek_ra8d2_panel);
+    nsc_opts.addOption(bool, "full_nsc_surface", full_nsc_surface);
     nsc_opts.addOption([]const []const u8, "modules", &all_modules);
 
     const nsc_module = b.createModule(.{
@@ -143,6 +145,7 @@ pub fn build(b: *std.Build) void {
     cmse_opts.addOption(bool, "trust_zone", false);
     cmse_opts.addOption(bool, "app_uart_log", false);
     cmse_opts.addOption(bool, "has_ek_ra8d2_panel", true);
+    cmse_opts.addOption(bool, "full_nsc_surface", true);
     cmse_opts.addOption([]const []const u8, "modules", &all_modules);
 
     const cmse_subject = b.createModule(.{
