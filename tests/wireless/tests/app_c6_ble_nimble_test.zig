@@ -6,6 +6,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const c6m = @import("c6_model_api").forC(c);
 
 comptime {
     _ = @import("nimble_npl_host.zig");
@@ -64,7 +65,7 @@ fn emitCcWithPayload(opcode: u16, extra: []const u8) void {
     if (extra.len > 0) {
         @memcpy(evt[7 .. 7 + extra.len], extra);
     }
-    c.ra8_c6_model_emit_hci(&evt, 7 + @as(u16, extra_len));
+    c6m.ra8_c6_model_emit_hci(&evt, 7 + @as(u16, extra_len));
 }
 
 fn handleHciCmd(opcode: u16, hci_tx: [*]const u8) void {
@@ -117,7 +118,7 @@ fn modelTransfer(
     rx: [*c]u8,
     len: u16,
 ) callconv(.c) c.ra8_err_t {
-    const model = &c.ra8_c6_model()[0];
+    const model = &c6m.ra8_c6_model()[0];
     model.hci_tx_len = 0;
     model.hci_tx_pkt_type = 0;
 
@@ -177,8 +178,8 @@ test "c6_ble_nimble full GAP/GATT lifecycle over ra8_c6_model" {
     s_evt_n = 0;
 
     var transport = std.mem.zeroes(c.ra8_c6link_transport_t);
-    c.ra8_c6_model_reset();
-    c.ra8_c6_model_bind(&transport);
+    c6m.ra8_c6_model_reset();
+    c6m.ra8_c6_model_bind(&transport);
     s_rsp = .{ .base_transfer = transport.transfer };
     transport.transfer = modelTransfer;
 
@@ -243,7 +244,7 @@ test "c6_ble_nimble full GAP/GATT lifecycle over ra8_c6_model" {
         0x00,
         0x00,
     };
-    c.ra8_c6_model_emit_hci(&conn_evt, conn_evt.len);
+    c6m.ra8_c6_model_emit_hci(&conn_evt, conn_evt.len);
     try drainHostEvents();
 
     c.c6_ble_nimble_get_state(&st);
@@ -268,7 +269,7 @@ test "c6_ble_nimble full GAP/GATT lifecycle over ra8_c6_model" {
         0xF7,
         0x00,
     };
-    c.ra8_c6_model_emit_hci(&acl_att_mtu, acl_att_mtu.len);
+    c6m.ra8_c6_model_emit_hci(&acl_att_mtu, acl_att_mtu.len);
     try drainHostEvents();
     try std.testing.expect(s_rsp.acl_tx_seen);
     try std.testing.expectEqual(@as(u8, 0x03), s_rsp.acl_tx_att_op);
@@ -283,7 +284,7 @@ test "c6_ble_nimble full GAP/GATT lifecycle over ra8_c6_model" {
         @truncate(k_conn_handle >> 8),
         0x13,
     };
-    c.ra8_c6_model_emit_hci(&disconn_evt, disconn_evt.len);
+    c6m.ra8_c6_model_emit_hci(&disconn_evt, disconn_evt.len);
     try drainHostEvents();
 
     c.c6_ble_nimble_get_state(&st);
@@ -307,9 +308,9 @@ test "c6_ble_nimble guards and unbound post-reset contract" {
     try std.testing.expect(!c.c6_ble_nimble_stack_init(null));
 
     var transport = std.mem.zeroes(c.ra8_c6link_transport_t);
-    c.ra8_c6_model_reset();
-    c.ra8_c6_model_bind(&transport);
-    c.ra8_c6_model().*.handshake = false;
+    c6m.ra8_c6_model_reset();
+    c6m.ra8_c6_model_bind(&transport);
+    c6m.ra8_c6_model().*.handshake = false;
 
     var link = std.mem.zeroes(c.ra8_c6link_t);
     const lcfg = c.c6_ble_nimble_link_cfg_t{

@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const fake_dma = @import("fake_dma.zig").forC(c);
 
 const k_t_channel_bad: u8 = 9;
 const k_t_rx_unset: u8 = 0xFF;
@@ -265,9 +266,9 @@ test "ra8_spi_write_dma: buffer streams into SPDR" {
     s_spi_dma_done = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_spi_write_dma(0, &src, src.len, stubSpiDmaDone, null, &dch));
     try std.testing.expect(dch < 8);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_dma_memcpy(dch));
+    try std.testing.expectEqual(c.k_ra8_ok, fake_dma.ra8_fake_dma_memcpy(dch));
     try std.testing.expectEqual(@as(u32, 0x99), c.ra8_spi(0).*.SPDR & 0xFF);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_dma_complete(dch));
+    try std.testing.expectEqual(c.k_ra8_ok, fake_dma.ra8_fake_dma_complete(dch));
     try std.testing.expectEqual(@as(i32, 1), s_spi_dma_done);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dma_release(dch));
 }
@@ -282,10 +283,10 @@ test "ra8_spi_read_dma: SPDR streams into buffer" {
     var dch: u8 = k_t_rx_unset;
     s_spi_dma_done = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_spi_read_dma(0, &out, out.len, stubSpiDmaDone, null, &dch));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_dma_memcpy(dch));
+    try std.testing.expectEqual(c.k_ra8_ok, fake_dma.ra8_fake_dma_memcpy(dch));
     try std.testing.expectEqual(@as(u8, 0x66), out[0]);
     try std.testing.expectEqual(@as(u8, 0x66), out[1]);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_dma_complete(dch));
+    try std.testing.expectEqual(c.k_ra8_ok, fake_dma.ra8_fake_dma_complete(dch));
     try std.testing.expectEqual(@as(i32, 1), s_spi_dma_done);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dma_release(dch));
 }

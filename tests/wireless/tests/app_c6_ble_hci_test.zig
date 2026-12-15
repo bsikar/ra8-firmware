@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const c6m = @import("c6_model_api").forC(c);
 
 const k_test_arena_bytes: usize = 4096;
 const k_test_poll_budget: u16 = 16;
@@ -54,7 +55,7 @@ fn emitCmdComplete(opcode: u16) void {
     if (is_read_bd_addr) {
         @memcpy(evt[7..13], &k_expected_bd_addr);
     }
-    c.ra8_c6_model_emit_hci(&evt, 3 + @as(u16, param_len));
+    c6m.ra8_c6_model_emit_hci(&evt, 3 + @as(u16, param_len));
 }
 
 fn interceptTransfer(
@@ -63,7 +64,7 @@ fn interceptTransfer(
     rx: [*c]u8,
     len: u16,
 ) callconv(.c) c.ra8_err_t {
-    const model = &c.ra8_c6_model()[0];
+    const model = &c6m.ra8_c6_model()[0];
     model.hci_tx_len = 0;
 
     const err = s_script.base_transfer.?(ctx, tx, rx, len);
@@ -96,8 +97,8 @@ fn waitCb(ctx: ?*anyopaque, ms: u32) callconv(.c) void {
 
 fn makeCfg(link: *c.ra8_c6link_t) c.c6_ble_run_cfg_t {
     var transport = std.mem.zeroes(c.ra8_c6link_transport_t);
-    c.ra8_c6_model_reset();
-    c.ra8_c6_model_bind(&transport);
+    c6m.ra8_c6_model_reset();
+    c6m.ra8_c6_model_bind(&transport);
 
     s_script = .{
         .base_transfer = transport.transfer,
@@ -137,7 +138,7 @@ test "c6_ble_hci happy path sends HCI sequence and enables adv" {
     try std.testing.expectEqual(errCode(c.k_ra8_ok), res.cmd_err);
     try std.testing.expectEqual(@as(u8, 0x00), res.hci_status);
     try std.testing.expectEqual(@as(u32, 5), res.events_seen);
-    try std.testing.expectEqual(@as(u32, @intCast(c.k_c6m_fw_major)), res.fw.major);
+    try std.testing.expectEqual(@as(u32, @intCast(c6m.k_c6m_fw_major)), res.fw.major);
     try std.testing.expectEqualSlices(u8, &k_expected_bd_addr, &res.bd_addr);
     try std.testing.expectEqual(@as(u8, 6), s_script.seen_n);
     try std.testing.expectEqual(@as(u16, @intCast(c.k_c6_ble_op_reset)), s_script.seen_opcodes[0]);
@@ -200,7 +201,7 @@ test "c6_ble_hci rejects null arguments and mute link" {
     try std.testing.expect(!c.c6_ble_hci_run(&bad_cfg, &res));
 
     const mute_cfg = makeCfg(&link);
-    c.ra8_c6_model().*.mute = true;
+    c6m.ra8_c6_model().*.mute = true;
     try std.testing.expect(!c.c6_ble_hci_run(&mute_cfg, &res));
     try std.testing.expect(res.link_opened);
     try std.testing.expect(!res.ready_ok);

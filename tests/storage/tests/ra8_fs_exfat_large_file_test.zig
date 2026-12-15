@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const sp_util = @import("fs_sparse_backend_test_util.zig").forC(c);
 
 const k_lf_disk_blocks: u64 = 12582912;
 const k_lf_boundary: u64 = 0x100000000;
@@ -32,7 +33,7 @@ const k_lf_first_cluster: u32 = 2;
 const k_lf_byte_mask: u32 = 0xFF;
 const k_lf_probe_fill: u8 = 0xEE;
 
-var s_sp = std.mem.zeroes(c.sparse_disk_t);
+var s_sp = std.mem.zeroes(sp_util.sparse_disk_t);
 var s_stage: u8 = 0;
 
 fn lfPattern(buf: []u8, seed: u8) void {
@@ -58,15 +59,15 @@ fn lfRootLba(m: *const c.ra8_fs_mount_t) u64 {
 
 fn lfMakeFullyValid(m: *const c.ra8_fs_mount_t) void {
     const lba = lfRootLba(m);
-    var sec: [c.k_sp_sector_max]u8 = @splat(0);
-    c.internal_sp_peek(&s_sp, lba, &sec);
+    var sec: [sp_util.k_sp_sector_max]u8 = @splat(0);
+    sp_util.internal_sp_peek(&s_sp, lba, &sec);
     const set = sec[k_lf_file_index * k_lf_entry_bytes ..];
     const strm = set[k_lf_entry_bytes..];
     @memcpy(strm[k_lf_strm_valid_off..][0..8], strm[k_lf_strm_dlen_off..][0..8]);
     const cs = lfSetChecksum(set[0 .. k_lf_set_entries * k_lf_entry_bytes]);
     set[k_lf_csum_off] = @intCast(cs & k_lf_byte_mask);
     set[k_lf_csum_off + 1] = @intCast(cs >> 8);
-    c.internal_sp_poke(&s_sp, lba, &sec);
+    sp_util.internal_sp_poke(&s_sp, lba, &sec);
 }
 
 var s_prefix: [k_lf_prefix_len]u8 = undefined;
@@ -113,8 +114,8 @@ fn lfReadBackPastLine(m: ?*c.ra8_fs_mount_t) !void {
 }
 
 fn runStage1() !void {
-    c.internal_sp_init(&s_sp, k_lf_disk_blocks, k_lf_bps);
-    const be = c.internal_sp_backend(&s_sp);
+    sp_util.internal_sp_init(&s_sp, k_lf_disk_blocks, k_lf_bps);
+    const be = sp_util.internal_sp_backend(&s_sp);
     var opts = std.mem.zeroes(c.ra8_fs_format_opts_t);
     opts.type = c.k_ra8_fs_type_exfat;
     opts.label = "BIGVOL";
@@ -156,7 +157,7 @@ fn runStage1() !void {
 
 fn runStage2() !void {
     if (s_stage < 1) try runStage1();
-    const be = c.internal_sp_backend(&s_sp);
+    const be = sp_util.internal_sp_backend(&s_sp);
     var m: ?*c.ra8_fs_mount_t = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&be, &m));
     lfMakeFullyValid(m.?);
@@ -183,7 +184,7 @@ test "exfat >4GiB: appended and boundary-spanning bytes round-trip" {
 
 test "exfat >4GiB: truncate down through the line keeps the prefix" {
     if (s_stage < 2) try runStage2();
-    const be = c.internal_sp_backend(&s_sp);
+    const be = sp_util.internal_sp_backend(&s_sp);
     var m: ?*c.ra8_fs_mount_t = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&be, &m));
 
@@ -206,6 +207,6 @@ test "exfat >4GiB: truncate down through the line keeps the prefix" {
     try std.testing.expectEqualSlices(u8, &s_prefix, &s_prefix_back);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(f));
 
-    try std.testing.expect(s_sp.stored < @as(u32, c.k_sp_slots));
+    try std.testing.expect(s_sp.stored < @as(u32, sp_util.k_sp_slots));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(m));
 }

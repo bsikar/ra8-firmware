@@ -8,6 +8,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const internal = @import("internal_types");
 const host_fd = @import("ra8_fmt_host_fd.zig");
 const host_spool = @import("ra8_fmt_host_spool.zig");
 const report_mod = @import("ra8_fmt_portable_report.zig");
@@ -51,7 +52,7 @@ fn parseArgs(argc: c_int, argv: ?[*]?[*:0]u8, args: *VerifyCliArgs) bool {
 }
 
 fn carveWorkspace(
-    root: *c.ra8_fmt_cli_workspace_t,
+    root: *internal.ra8_fmt_cli_workspace_t,
     need: *const c.ra8_fmt_jof_verify_requirements_t,
     out: *c.ra8_fmt_jof_verify_workspace_t,
 ) c.ra8_err_t {
@@ -144,10 +145,10 @@ const s_failed_transaction_ops: c.ra8_fmt_transaction_ops_t = .{
 };
 
 fn cleanupAll(
-    ref_src: *c.ra8_fmt_host_source_t,
-    got_src: *c.ra8_fmt_host_source_t,
-    ref_spool: ?*c.ra8_fmt_host_spool_t,
-    got_spool: ?*c.ra8_fmt_host_spool_t,
+    ref_src: *internal.ra8_fmt_host_source_t,
+    got_src: *internal.ra8_fmt_host_source_t,
+    ref_spool: ?*internal.ra8_fmt_host_spool_t,
+    got_spool: ?*internal.ra8_fmt_host_spool_t,
 ) void {
     host_spool.priv_fmt_host_spool_close(ref_spool);
     host_spool.priv_fmt_host_spool_close(got_spool);
@@ -157,16 +158,16 @@ fn cleanupAll(
 
 fn executeVerify(
     args: *const VerifyCliArgs,
-    ref_source: *c.ra8_fmt_host_source_t,
-    got_source: *c.ra8_fmt_host_source_t,
+    ref_source: *internal.ra8_fmt_host_source_t,
+    got_source: *internal.ra8_fmt_host_source_t,
     need: *const c.ra8_fmt_jof_verify_requirements_t,
     work: *c.ra8_fmt_jof_verify_workspace_t,
     errors: *const c.ra8_fmt_sink_t,
     report: *const c.ra8_fmt_sink_t,
 ) c_int {
-    var ref_host_spool: c.ra8_fmt_host_spool_t = std.mem.zeroes(c.ra8_fmt_host_spool_t);
+    var ref_host_spool: internal.ra8_fmt_host_spool_t = std.mem.zeroes(internal.ra8_fmt_host_spool_t);
     ref_host_spool.fd = -1;
-    var got_host_spool: c.ra8_fmt_host_spool_t = std.mem.zeroes(c.ra8_fmt_host_spool_t);
+    var got_host_spool: internal.ra8_fmt_host_spool_t = std.mem.zeroes(internal.ra8_fmt_host_spool_t);
     got_host_spool.fd = -1;
     var ref_spool: c.ra8_fmt_spool_t = std.mem.zeroes(c.ra8_fmt_spool_t);
     var got_spool: c.ra8_fmt_spool_t = std.mem.zeroes(c.ra8_fmt_spool_t);
@@ -181,7 +182,7 @@ fn executeVerify(
         return k_verify_cli_fail;
     }
 
-    var host_dump: c.ra8_fmt_host_transaction_t = std.mem.zeroes(c.ra8_fmt_host_transaction_t);
+    var host_dump: internal.ra8_fmt_host_transaction_t = std.mem.zeroes(internal.ra8_fmt_host_transaction_t);
     host_dump.parent_fd = -1;
     host_dump.stage_fd = -1;
     var dump: c.ra8_fmt_transaction_t = std.mem.zeroes(c.ra8_fmt_transaction_t);
@@ -218,9 +219,9 @@ fn executeVerify(
 
 fn openAndSize(
     args: *const VerifyCliArgs,
-    workspace: *c.ra8_fmt_cli_workspace_t,
-    ref_source: *c.ra8_fmt_host_source_t,
-    got_source: *c.ra8_fmt_host_source_t,
+    workspace: *internal.ra8_fmt_cli_workspace_t,
+    ref_source: *internal.ra8_fmt_host_source_t,
+    got_source: *internal.ra8_fmt_host_source_t,
     need: *c.ra8_fmt_jof_verify_requirements_t,
     work: *c.ra8_fmt_jof_verify_workspace_t,
     errors: *const c.ra8_fmt_sink_t,
@@ -260,7 +261,7 @@ fn openAndSize(
 pub export fn priv_fmt_try_portable_verify(
     argc: c_int,
     argv: ?[*]?[*:0]u8,
-    workspace: ?*c.ra8_fmt_cli_workspace_t,
+    workspace: ?*internal.ra8_fmt_cli_workspace_t,
     handled: ?*bool,
 ) callconv(.c) c_int {
     const handled_ptr = handled orelse return k_verify_cli_fail;
@@ -281,14 +282,14 @@ pub export fn priv_fmt_try_portable_verify(
     }
 
     handled_ptr.* = true;
-    var error_state: c.ra8_fmt_host_fd_sink_t = .{ .fd = c.STDERR_FILENO };
-    var report_state: c.ra8_fmt_host_fd_sink_t = .{ .fd = c.STDOUT_FILENO };
+    var error_state: internal.ra8_fmt_host_fd_sink_t = .{ .fd = c.STDERR_FILENO };
+    var report_state: internal.ra8_fmt_host_fd_sink_t = .{ .fd = c.STDOUT_FILENO };
     const errors = host_fd.priv_fmt_host_fd_sink(&error_state);
     const report = host_fd.priv_fmt_host_fd_sink(&report_state);
 
-    var ref_source: c.ra8_fmt_host_source_t = std.mem.zeroes(c.ra8_fmt_host_source_t);
+    var ref_source: internal.ra8_fmt_host_source_t = std.mem.zeroes(internal.ra8_fmt_host_source_t);
     ref_source.fd = -1;
-    var got_source: c.ra8_fmt_host_source_t = std.mem.zeroes(c.ra8_fmt_host_source_t);
+    var got_source: internal.ra8_fmt_host_source_t = std.mem.zeroes(internal.ra8_fmt_host_source_t);
     got_source.fd = -1;
     var need: c.ra8_fmt_jof_verify_requirements_t = std.mem.zeroes(c.ra8_fmt_jof_verify_requirements_t);
     var work: c.ra8_fmt_jof_verify_workspace_t = std.mem.zeroes(c.ra8_fmt_jof_verify_workspace_t);

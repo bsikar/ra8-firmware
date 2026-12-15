@@ -7,6 +7,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const internal = @import("internal_types");
 
 const TestSource = struct {
     bytes: []const u8,
@@ -28,15 +29,15 @@ fn testSourceRead(
     destination: [*c]u8,
     capacity: usize,
     out_read: [*c]usize,
-) callconv(.c) c.cb_io_status_t {
+) callconv(.c) internal.cb_io_status_t {
     const source: *TestSource = @ptrCast(@alignCast(ctx.?));
     source.calls += 1;
     if (source.fail_call != 0 and source.calls == source.fail_call) {
-        return c.k_cb_io_fault;
+        return internal.k_cb_io_fault;
     }
     if (offset >= source.bytes.len) {
         out_read.* = 0;
-        return c.k_cb_io_ok;
+        return internal.k_cb_io_ok;
     }
     const off: usize = @intCast(offset);
     var span: usize = source.bytes.len - off;
@@ -44,7 +45,7 @@ fn testSourceRead(
     if (source.max_read != 0 and span > source.max_read) span = source.max_read;
     @memcpy(destination[0..span], source.bytes[off .. off + span]);
     out_read.* = span;
-    return c.k_cb_io_ok;
+    return internal.k_cb_io_ok;
 }
 
 fn testSinkWrite(
@@ -52,23 +53,23 @@ fn testSinkWrite(
     data: [*c]const u8,
     length: usize,
     out_written: [*c]usize,
-) callconv(.c) c.cb_io_status_t {
+) callconv(.c) internal.cb_io_status_t {
     const sink: *TestSink = @ptrCast(@alignCast(ctx.?));
     if (sink.fail_after != 0 and sink.length >= sink.fail_after) {
-        return c.k_cb_io_fault;
+        return internal.k_cb_io_fault;
     }
     var span: usize = length;
     if (sink.max_write != 0 and span > sink.max_write) span = sink.max_write;
     if (span > (sink.bytes.len - sink.length)) {
-        return c.k_cb_io_capacity;
+        return internal.k_cb_io_capacity;
     }
     @memcpy(sink.bytes[sink.length .. sink.length + span], data[0..span]);
     sink.length += span;
     out_written.* = span;
-    return c.k_cb_io_ok;
+    return internal.k_cb_io_ok;
 }
 
-fn sameResult(left: *const c.cb_result_t, right: *const c.cb_result_t) bool {
+fn sameResult(left: *const internal.cb_result_t, right: *const internal.cb_result_t) bool {
     return left.accesses == right.accesses and
         left.hits == right.hits and
         left.evictions == right.evictions and
@@ -88,20 +89,20 @@ fn testFdBytes(path: [*:0]const u8, expected: []const u8) bool {
 
 test "sink contract verifies short writes and mid-publication faults" {
     var short_binding: TestSink = .{ .max_write = 1 };
-    var short_sink: c.cb_sink_t = .{
+    var short_sink: internal.cb_sink_t = .{
         .write = testSinkWrite,
         .ctx = &short_binding,
     };
-    try std.testing.expectEqual(c.k_cb_io_ok, c.cb_sink_write_all(&short_sink, "abcdef", 6));
+    try std.testing.expectEqual(internal.k_cb_io_ok, internal.cb_sink_write_all(&short_sink, "abcdef", 6));
     try std.testing.expectEqual(@as(usize, 6), short_binding.length);
     try std.testing.expectEqualStrings("abcdef", short_binding.bytes[0..6]);
 
     var fault_binding: TestSink = .{ .max_write = 2, .fail_after = 3 };
-    var fault_sink: c.cb_sink_t = .{
+    var fault_sink: internal.cb_sink_t = .{
         .write = testSinkWrite,
         .ctx = &fault_binding,
     };
-    try std.testing.expectEqual(c.k_cb_io_fault, c.cb_sink_write_all(&fault_sink, "abcdef", 6));
+    try std.testing.expectEqual(internal.k_cb_io_fault, internal.cb_sink_write_all(&fault_sink, "abcdef", 6));
 }
 
 test "trace bind, workspace isolation, stale reuse, mutation, and source faults" {
@@ -110,58 +111,58 @@ test "trace bind, workspace isolation, stale reuse, mutation, and source faults"
         .bytes = &bytes,
         .max_read = 1,
     };
-    const source: c.cb_source_t = .{
+    const source: internal.cb_source_t = .{
         .read = testSourceRead,
         .ctx = &source_binding,
         .size = bytes.len,
     };
-    var trace: c.cb_trace_t = std.mem.zeroes(c.cb_trace_t);
-    try std.testing.expectEqual(c.k_cb_io_ok, c.cb_trace_bind(&source, "tiny", 4, &trace));
+    var trace: internal.cb_trace_t = std.mem.zeroes(internal.cb_trace_t);
+    try std.testing.expectEqual(internal.k_cb_io_ok, internal.cb_trace_bind(&source, "tiny", 4, &trace));
     try std.testing.expectEqual(@as(u64, 3), trace.n);
 
-    const policy = c.g_cb_policies[0];
-    const required = c.cb_replay_workspace_required(policy, 4);
+    const policy = internal.g_cb_policies[0];
+    const required = internal.cb_replay_workspace_required(policy, 4);
     try std.testing.expect(required > 0 and required < 4096);
 
     var first: [4096]u8 align(@alignOf(c.max_align_t)) = @splat(0);
     var second: [4096]u8 align(@alignOf(c.max_align_t)) = @splat(0);
 
-    var too_small: c.cb_workspace_t = std.mem.zeroes(c.cb_workspace_t);
+    var too_small: internal.cb_workspace_t = std.mem.zeroes(internal.cb_workspace_t);
     too_small.data = &first;
     too_small.capacity = required - 1;
-    var result: c.cb_result_t = std.mem.zeroes(c.cb_result_t);
+    var result: internal.cb_result_t = std.mem.zeroes(internal.cb_result_t);
     result.accesses = 99;
-    try std.testing.expect(c.cb_replay(policy, &trace, 4, &too_small, &result) != 0);
+    try std.testing.expect(internal.cb_replay(policy, &trace, 4, &too_small, &result) != 0);
     try std.testing.expectEqual(required, too_small.required);
     try std.testing.expectEqual(@as(u64, 0), result.accesses);
 
-    var one: c.cb_workspace_t = std.mem.zeroes(c.cb_workspace_t);
+    var one: internal.cb_workspace_t = std.mem.zeroes(internal.cb_workspace_t);
     one.data = &first;
     one.capacity = required;
-    var two: c.cb_workspace_t = std.mem.zeroes(c.cb_workspace_t);
+    var two: internal.cb_workspace_t = std.mem.zeroes(internal.cb_workspace_t);
     two.data = &second;
     two.capacity = required;
 
-    var a: c.cb_result_t = std.mem.zeroes(c.cb_result_t);
-    var b: c.cb_result_t = std.mem.zeroes(c.cb_result_t);
-    try std.testing.expectEqual(@as(c_int, 0), c.cb_replay(policy, &trace, 4, &one, &a));
-    try std.testing.expectEqual(@as(c_int, 0), c.cb_replay(policy, &trace, 4, &two, &b));
+    var a: internal.cb_result_t = std.mem.zeroes(internal.cb_result_t);
+    var b: internal.cb_result_t = std.mem.zeroes(internal.cb_result_t);
+    try std.testing.expectEqual(@as(c_int, 0), internal.cb_replay(policy, &trace, 4, &one, &a));
+    try std.testing.expectEqual(@as(c_int, 0), internal.cb_replay(policy, &trace, 4, &two, &b));
     try std.testing.expect(sameResult(&a, &b));
     try std.testing.expectEqual(@as(u64, 3), a.accesses);
 
     // A workspace holding stale bytes must be fully re-initialised on reuse.
     one.data[0] ^= 0x5A;
-    var reused: c.cb_result_t = std.mem.zeroes(c.cb_result_t);
-    try std.testing.expectEqual(@as(c_int, 0), c.cb_replay(policy, &trace, 4, &one, &reused));
+    var reused: internal.cb_result_t = std.mem.zeroes(internal.cb_result_t);
+    try std.testing.expectEqual(@as(c_int, 0), internal.cb_replay(policy, &trace, 4, &one, &reused));
     try std.testing.expect(sameResult(&a, &reused));
 
     bytes[0] = '9';
-    try std.testing.expect(c.cb_replay(policy, &trace, 4, &one, &a) != 0);
+    try std.testing.expect(internal.cb_replay(policy, &trace, 4, &one, &a) != 0);
 
     bytes[0] = '1';
     source_binding.calls = 0;
     source_binding.fail_call = 1;
-    try std.testing.expect(c.cb_replay(policy, &trace, 4, &one, &a) != 0);
+    try std.testing.expect(internal.cb_replay(policy, &trace, 4, &one, &a) != 0);
 }
 
 test "output preservation aborts cleanly and commits atomically" {
@@ -180,17 +181,17 @@ test "output preservation aborts cleanly and commits atomically" {
         try f.writeStreamingAll(std.testing.io, "old");
     }
 
-    var binding: c.cb_host_output_t = std.mem.zeroes(c.cb_host_output_t);
-    var sink: c.cb_sink_t = std.mem.zeroes(c.cb_sink_t);
+    var binding: internal.cb_host_output_t = std.mem.zeroes(internal.cb_host_output_t);
+    var sink: internal.cb_sink_t = std.mem.zeroes(internal.cb_sink_t);
 
-    try std.testing.expectEqual(c.k_cb_io_ok, c.cb_host_output_open(path.ptr, &binding, &sink));
-    try std.testing.expectEqual(c.k_cb_io_ok, c.cb_sink_write_all(&sink, "new", 3));
-    c.cb_host_output_abort(&binding);
+    try std.testing.expectEqual(internal.k_cb_io_ok, internal.cb_host_output_open(path.ptr, &binding, &sink));
+    try std.testing.expectEqual(internal.k_cb_io_ok, internal.cb_sink_write_all(&sink, "new", 3));
+    internal.cb_host_output_abort(&binding);
     try std.testing.expect(testFdBytes(path.ptr, "old"));
 
-    try std.testing.expectEqual(c.k_cb_io_ok, c.cb_host_output_open(path.ptr, &binding, &sink));
-    try std.testing.expectEqual(c.k_cb_io_ok, c.cb_sink_write_all(&sink, "new", 3));
-    try std.testing.expectEqual(c.k_cb_io_ok, c.cb_host_output_commit(&binding));
+    try std.testing.expectEqual(internal.k_cb_io_ok, internal.cb_host_output_open(path.ptr, &binding, &sink));
+    try std.testing.expectEqual(internal.k_cb_io_ok, internal.cb_sink_write_all(&sink, "new", 3));
+    try std.testing.expectEqual(internal.k_cb_io_ok, internal.cb_host_output_commit(&binding));
     try std.testing.expect(testFdBytes(path.ptr, "new"));
     try std.testing.expectEqual(@as(c_int, 0), c.unlink(path.ptr));
 }

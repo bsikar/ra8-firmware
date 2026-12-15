@@ -8,6 +8,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const internal = @import("internal_types");
 const host_fd = @import("ra8_fmt_host_fd.zig");
 const report_mod = @import("ra8_fmt_portable_report.zig");
 
@@ -94,7 +95,7 @@ fn reportWorkspaceError(
 }
 
 fn carveJof(
-    workspace: *c.ra8_fmt_cli_workspace_t,
+    workspace: *internal.ra8_fmt_cli_workspace_t,
     out_records: *?*anyopaque,
     out_tile: *?*anyopaque,
     out_scratch: *?*anyopaque,
@@ -106,17 +107,17 @@ fn carveJof(
     }
     const slots = [_]c.ra8_arena_slot_t{
         .{
-            .bytes = @intCast(@sizeOf(c.jof_audit_record_t) * c.k_ra8_fmt_cli_record_cap),
+            .bytes = @intCast(@sizeOf(c.jof_audit_record_t) * internal.k_ra8_fmt_cli_record_cap),
             .@"align" = @alignOf(c.jof_audit_record_t),
             .out_ptr = @ptrCast(out_records),
         },
         .{
-            .bytes = c.k_ra8_fmt_cli_tile_cap,
+            .bytes = internal.k_ra8_fmt_cli_tile_cap,
             .@"align" = 1,
             .out_ptr = @ptrCast(out_tile),
         },
         .{
-            .bytes = c.k_ra8_fmt_cli_scratch_cap,
+            .bytes = internal.k_ra8_fmt_cli_scratch_cap,
             .@"align" = 1,
             .out_ptr = @ptrCast(out_scratch),
         },
@@ -125,7 +126,7 @@ fn carveJof(
 }
 
 fn carveRabook(
-    workspace: *c.ra8_fmt_cli_workspace_t,
+    workspace: *internal.ra8_fmt_cli_workspace_t,
     out_table: *?*anyopaque,
     out_compressed: *?*anyopaque,
     out_chunk: *?*anyopaque,
@@ -138,22 +139,22 @@ fn carveRabook(
     }
     const slots = [_]c.ra8_arena_slot_t{
         .{
-            .bytes = @intCast(c.k_ra8_fmt_cli_rbkc_table_cap * @sizeOf(u64)),
+            .bytes = @intCast(internal.k_ra8_fmt_cli_rbkc_table_cap * @sizeOf(u64)),
             .@"align" = @alignOf(u64),
             .out_ptr = @ptrCast(out_table),
         },
         .{
-            .bytes = c.k_ra8_fmt_cli_rbkc_compressed_cap,
+            .bytes = internal.k_ra8_fmt_cli_rbkc_compressed_cap,
             .@"align" = 1,
             .out_ptr = @ptrCast(out_compressed),
         },
         .{
-            .bytes = c.k_ra8_fmt_cli_rbkc_chunk_cap,
+            .bytes = internal.k_ra8_fmt_cli_rbkc_chunk_cap,
             .@"align" = 1,
             .out_ptr = @ptrCast(out_chunk),
         },
         .{
-            .bytes = c.k_ra8_fmt_cli_rbkc_scratch_cap,
+            .bytes = internal.k_ra8_fmt_cli_rbkc_scratch_cap,
             .@"align" = 1,
             .out_ptr = @ptrCast(out_scratch),
         },
@@ -164,7 +165,7 @@ fn carveRabook(
 fn runJof(
     source: *const c.ra8_fmt_source_t,
     verbose: bool,
-    workspace: *c.ra8_fmt_cli_workspace_t,
+    workspace: *internal.ra8_fmt_cli_workspace_t,
     output: *const c.ra8_fmt_sink_t,
     errors: *const c.ra8_fmt_sink_t,
 ) c_int {
@@ -174,9 +175,9 @@ fn runJof(
         report_mod.writeErrorStatus(errors, "JOF parse FAILED (rc=", rc);
         return k_cli_exit_fail;
     }
-    if (need.record_count > c.k_ra8_fmt_cli_record_cap or
-        need.tile_bytes > c.k_ra8_fmt_cli_tile_cap or
-        need.scratch_bytes > c.k_ra8_fmt_cli_scratch_cap)
+    if (need.record_count > internal.k_ra8_fmt_cli_record_cap or
+        need.tile_bytes > internal.k_ra8_fmt_cli_tile_cap or
+        need.scratch_bytes > internal.k_ra8_fmt_cli_scratch_cap)
     {
         reportWorkspaceError(errors, &need);
         return k_cli_exit_fail;
@@ -191,11 +192,11 @@ fn runJof(
     }
     const inspect_workspace: c.ra8_fmt_jof_inspect_workspace_t = .{
         .records = @ptrCast(@alignCast(records)),
-        .record_cap = c.k_ra8_fmt_cli_record_cap,
+        .record_cap = internal.k_ra8_fmt_cli_record_cap,
         .tile = @ptrCast(@alignCast(tile)),
-        .tile_cap = c.k_ra8_fmt_cli_tile_cap,
+        .tile_cap = internal.k_ra8_fmt_cli_tile_cap,
         .scratch = @ptrCast(@alignCast(scratch)),
-        .scratch_cap = c.k_ra8_fmt_cli_scratch_cap,
+        .scratch_cap = internal.k_ra8_fmt_cli_scratch_cap,
     };
     rc = c.ra8_fmt_jof_inspect_stream(source, verbose, &inspect_workspace, output);
     return if (rc == c.k_ra8_ok) k_cli_exit_ok else k_cli_exit_fail;
@@ -204,7 +205,7 @@ fn runJof(
 fn runRabook(
     source: *const c.ra8_fmt_source_t,
     verbose: bool,
-    workspace: *c.ra8_fmt_cli_workspace_t,
+    workspace: *internal.ra8_fmt_cli_workspace_t,
     output: *const c.ra8_fmt_sink_t,
     errors: *const c.ra8_fmt_sink_t,
 ) c_int {
@@ -219,13 +220,13 @@ fn runRabook(
     }
     var inspect_workspace: c.ra8_fmt_rabook_inspect_workspace_t = .{
         .table = @ptrCast(@alignCast(table)),
-        .table_cap = c.k_ra8_fmt_cli_rbkc_table_cap,
+        .table_cap = internal.k_ra8_fmt_cli_rbkc_table_cap,
         .compressed = @ptrCast(@alignCast(compressed)),
-        .compressed_cap = c.k_ra8_fmt_cli_rbkc_compressed_cap,
+        .compressed_cap = internal.k_ra8_fmt_cli_rbkc_compressed_cap,
         .chunk = @ptrCast(@alignCast(chunk)),
-        .chunk_cap = c.k_ra8_fmt_cli_rbkc_chunk_cap,
+        .chunk_cap = internal.k_ra8_fmt_cli_rbkc_chunk_cap,
         .scratch = @ptrCast(@alignCast(scratch)),
-        .scratch_cap = c.k_ra8_fmt_cli_rbkc_scratch_cap,
+        .scratch_cap = internal.k_ra8_fmt_cli_rbkc_scratch_cap,
     };
     const rc = c.ra8_fmt_rabook_inspect_stream(source, verbose, &inspect_workspace, output);
     return if (rc == c.k_ra8_ok) k_cli_exit_ok else k_cli_exit_fail;
@@ -235,11 +236,11 @@ fn openAndInspect(
     input: [*:0]const u8,
     explicit_name: ?[]const u8,
     verbose: bool,
-    workspace: *c.ra8_fmt_cli_workspace_t,
+    workspace: *internal.ra8_fmt_cli_workspace_t,
     handled: *bool,
     errors: *const c.ra8_fmt_sink_t,
 ) c_int {
-    var host_source: c.ra8_fmt_host_source_t = std.mem.zeroes(c.ra8_fmt_host_source_t);
+    var host_source: internal.ra8_fmt_host_source_t = std.mem.zeroes(internal.ra8_fmt_host_source_t);
     host_source.fd = -1;
     var rc = host_fd.priv_fmt_host_source_open(input, k_cli_input_cap, &host_source);
     var format: CliFormat = .none;
@@ -256,7 +257,7 @@ fn openAndInspect(
         handled.* = false;
         return k_cli_exit_ok;
     }
-    var output_state: c.ra8_fmt_host_fd_sink_t = .{ .fd = c.STDOUT_FILENO };
+    var output_state: internal.ra8_fmt_host_fd_sink_t = .{ .fd = c.STDOUT_FILENO };
     const output = host_fd.priv_fmt_host_fd_sink(&output_state);
     const status = switch (format) {
         .jof => runJof(&host_source.source, verbose, workspace, &output, errors),
@@ -271,7 +272,7 @@ fn openAndInspect(
 pub export fn priv_fmt_try_portable_inspect(
     argc: c_int,
     argv: ?[*]?[*:0]u8,
-    workspace: ?*c.ra8_fmt_cli_workspace_t,
+    workspace: ?*internal.ra8_fmt_cli_workspace_t,
     handled: ?*bool,
 ) callconv(.c) c_int {
     const handled_ptr = handled orelse return k_cli_exit_fail;
@@ -285,7 +286,7 @@ pub export fn priv_fmt_try_portable_inspect(
     var input: ?[*:0]const u8 = null;
     var format: ?[]const u8 = null;
     var verbose = false;
-    var error_state: c.ra8_fmt_host_fd_sink_t = .{ .fd = c.STDERR_FILENO };
+    var error_state: internal.ra8_fmt_host_fd_sink_t = .{ .fd = c.STDERR_FILENO };
     const errors = host_fd.priv_fmt_host_fd_sink(&error_state);
     if (!parseArgs(argc, argv, &input, &format, &verbose)) {
         handled_ptr.* = true;

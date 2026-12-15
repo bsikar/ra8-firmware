@@ -4,20 +4,21 @@
 //! Reference eviction policies and policy registry for cache_bench.
 
 const c = @import("c");
+const internal = @import("internal_types");
 
 // ------------------------------------------------------------------ FIFO --
 
-fn internalFifoInit(cache: [*c]c.cb_cache_t) callconv(.c) c_int {
+fn internalFifoInit(cache: [*c]internal.cb_cache_t) callconv(.c) c_int {
     const hand: ?*u32 = @ptrCast(@alignCast(cache.*.policy_workspace));
     cache.*.policy_data = hand;
     return if (hand == null) 1 else 0;
 }
 
-fn internalFifoDeinit(cache: [*c]c.cb_cache_t) callconv(.c) void {
+fn internalFifoDeinit(cache: [*c]internal.cb_cache_t) callconv(.c) void {
     cache.*.policy_data = null;
 }
 
-fn internalFifoVictim(cache: [*c]c.cb_cache_t, scanned: [*c]u32) callconv(.c) u32 {
+fn internalFifoVictim(cache: [*c]internal.cb_cache_t, scanned: [*c]u32) callconv(.c) u32 {
     const hand: *u32 = @ptrCast(@alignCast(cache.*.policy_data.?));
     const f = hand.*;
     hand.* = (hand.* + 1) % cache.*.capacity;
@@ -25,7 +26,7 @@ fn internalFifoVictim(cache: [*c]c.cb_cache_t, scanned: [*c]u32) callconv(.c) u3
     return f;
 }
 
-const s_cb_policy_fifo: c.cache_policy_t = .{
+const s_cb_policy_fifo: internal.cache_policy_t = .{
     .name = "FIFO",
     .meta_bytes = 0,
     .state_base_bytes = @sizeOf(u32),
@@ -44,7 +45,7 @@ const k_rand_shift_a: u6 = 13;
 const k_rand_shift_b: u6 = 7;
 const k_rand_shift_c: u6 = 17;
 
-fn internalRandInit(cache: [*c]c.cb_cache_t) callconv(.c) c_int {
+fn internalRandInit(cache: [*c]internal.cb_cache_t) callconv(.c) c_int {
     const s: ?*u64 = @ptrCast(@alignCast(cache.*.policy_workspace));
     if (s) |ptr| {
         ptr.* = k_rand_seed;
@@ -53,11 +54,11 @@ fn internalRandInit(cache: [*c]c.cb_cache_t) callconv(.c) c_int {
     return if (s == null) 1 else 0;
 }
 
-fn internalRandDeinit(cache: [*c]c.cb_cache_t) callconv(.c) void {
+fn internalRandDeinit(cache: [*c]internal.cb_cache_t) callconv(.c) void {
     cache.*.policy_data = null;
 }
 
-fn internalRandVictim(cache: [*c]c.cb_cache_t, scanned: [*c]u32) callconv(.c) u32 {
+fn internalRandVictim(cache: [*c]internal.cb_cache_t, scanned: [*c]u32) callconv(.c) u32 {
     const s: *u64 = @ptrCast(@alignCast(cache.*.policy_data.?));
     var x = s.*;
     x ^= x << k_rand_shift_a;
@@ -68,7 +69,7 @@ fn internalRandVictim(cache: [*c]c.cb_cache_t, scanned: [*c]u32) callconv(.c) u3
     return @intCast(x % @as(u64, cache.*.capacity));
 }
 
-const s_cb_policy_random: c.cache_policy_t = .{
+const s_cb_policy_random: internal.cache_policy_t = .{
     .name = "Random",
     .meta_bytes = 0,
     .state_base_bytes = @sizeOf(u64),
@@ -89,7 +90,7 @@ const CbLru = extern struct {
     tail: i32,
 };
 
-fn internalLruInit(cache: [*c]c.cb_cache_t) callconv(.c) c_int {
+fn internalLruInit(cache: [*c]internal.cb_cache_t) callconv(.c) c_int {
     const cap: usize = cache.*.capacity;
     const required = @sizeOf(CbLru) + (cap * 2 * @sizeOf(i32));
     if (cache.*.policy_workspace == null or cache.*.policy_workspace_bytes < required) {
@@ -106,7 +107,7 @@ fn internalLruInit(cache: [*c]c.cb_cache_t) callconv(.c) c_int {
     return 0;
 }
 
-fn internalLruDeinit(cache: [*c]c.cb_cache_t) callconv(.c) void {
+fn internalLruDeinit(cache: [*c]internal.cb_cache_t) callconv(.c) void {
     cache.*.policy_data = null;
 }
 
@@ -136,7 +137,7 @@ fn internalLruToHead(l: *CbLru, f: i32) void {
     l.head = f;
 }
 
-fn internalLruTouch(cache: [*c]c.cb_cache_t, frame: u32) callconv(.c) void {
+fn internalLruTouch(cache: [*c]internal.cb_cache_t, frame: u32) callconv(.c) void {
     const l: *CbLru = @ptrCast(@alignCast(cache.*.policy_data.?));
     const f: i32 = @intCast(frame);
     if (l.head == f) {
@@ -146,12 +147,12 @@ fn internalLruTouch(cache: [*c]c.cb_cache_t, frame: u32) callconv(.c) void {
     internalLruToHead(l, f);
 }
 
-fn internalLruInsert(cache: [*c]c.cb_cache_t, frame: u32) callconv(.c) void {
+fn internalLruInsert(cache: [*c]internal.cb_cache_t, frame: u32) callconv(.c) void {
     const l: *CbLru = @ptrCast(@alignCast(cache.*.policy_data.?));
     internalLruToHead(l, @intCast(frame));
 }
 
-fn internalLruVictim(cache: [*c]c.cb_cache_t, scanned: [*c]u32) callconv(.c) u32 {
+fn internalLruVictim(cache: [*c]internal.cb_cache_t, scanned: [*c]u32) callconv(.c) u32 {
     const l: *CbLru = @ptrCast(@alignCast(cache.*.policy_data.?));
     const f = l.tail;
     internalLruUnlink(l, f);
@@ -159,7 +160,7 @@ fn internalLruVictim(cache: [*c]c.cb_cache_t, scanned: [*c]u32) callconv(.c) u32
     return @intCast(f);
 }
 
-const s_cb_policy_lru: c.cache_policy_t = .{
+const s_cb_policy_lru: internal.cache_policy_t = .{
     .name = "LRU",
     .meta_bytes = 2 * @sizeOf(i32),
     .state_base_bytes = @sizeOf(CbLru),
@@ -173,21 +174,21 @@ const s_cb_policy_lru: c.cache_policy_t = .{
 
 // ----------------------------------------------------------------- CLOCK --
 
-fn internalClockInit(cache: [*c]c.cb_cache_t) callconv(.c) c_int {
+fn internalClockInit(cache: [*c]internal.cb_cache_t) callconv(.c) c_int {
     const hand: ?*u32 = @ptrCast(@alignCast(cache.*.policy_workspace));
     cache.*.policy_data = hand;
     return if (hand == null) 1 else 0;
 }
 
-fn internalClockDeinit(cache: [*c]c.cb_cache_t) callconv(.c) void {
+fn internalClockDeinit(cache: [*c]internal.cb_cache_t) callconv(.c) void {
     cache.*.policy_data = null;
 }
 
-fn internalClockSet(cache: [*c]c.cb_cache_t, frame: u32) callconv(.c) void {
+fn internalClockSet(cache: [*c]internal.cb_cache_t, frame: u32) callconv(.c) void {
     cache.*.frames[frame].meta[0] = 1;
 }
 
-fn internalClockVictim(cache: [*c]c.cb_cache_t, scanned: [*c]u32) callconv(.c) u32 {
+fn internalClockVictim(cache: [*c]internal.cb_cache_t, scanned: [*c]u32) callconv(.c) u32 {
     const hand: *u32 = @ptrCast(@alignCast(cache.*.policy_data.?));
     var seen: u32 = 0;
     while (true) {
@@ -203,7 +204,7 @@ fn internalClockVictim(cache: [*c]c.cb_cache_t, scanned: [*c]u32) callconv(.c) u
     }
 }
 
-const s_cb_policy_clock: c.cache_policy_t = .{
+const s_cb_policy_clock: internal.cache_policy_t = .{
     .name = "CLOCK",
     .meta_bytes = 1,
     .state_base_bytes = @sizeOf(u32),
@@ -217,13 +218,13 @@ const s_cb_policy_clock: c.cache_policy_t = .{
 
 // -------------------------------------------------------------- registry --
 
-export const g_cb_policies = [_][*c]const c.cache_policy_t{
+export const g_cb_policies = [_][*c]const internal.cache_policy_t{
     &s_cb_policy_fifo,
     &s_cb_policy_random,
     &s_cb_policy_lru,
     &s_cb_policy_clock,
-    &c.g_cb_policy_slru,
-    &c.g_cb_policy_srrip,
+    &internal.g_cb_policy_slru,
+    &internal.g_cb_policy_srrip,
 };
 
 export const g_cb_policy_count: u32 = g_cb_policies.len;

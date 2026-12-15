@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const fmt_fix = @import("test_ra8_fs_format_fixture.zig").forC(c);
 
 const k_ut_entry_size: u32 = 32;
 const k_ut_dir_attr: u32 = 11;
@@ -50,24 +51,24 @@ fn fatTime(h: u32, mi: u32, s: u32) u16 {
 }
 
 fn imgRd16(off: u32) u16 {
-    return @as(u16, c.s_disk.bytes[off]) |
-        (@as(u16, c.s_disk.bytes[off + 1]) << @intCast(k_ut_shl_b1));
+    return @as(u16, fmt_fix.s_disk.bytes[off]) |
+        (@as(u16, fmt_fix.s_disk.bytes[off + 1]) << @intCast(k_ut_shl_b1));
 }
 
 fn imgRd32(off: u32) u32 {
-    return @as(u32, c.s_disk.bytes[off]) |
-        (@as(u32, c.s_disk.bytes[off + 1]) << k_ut_shl_b1) |
-        (@as(u32, c.s_disk.bytes[off + 2]) << k_ut_shl_b2) |
-        (@as(u32, c.s_disk.bytes[off + 3]) << k_ut_shl_b3);
+    return @as(u32, fmt_fix.s_disk.bytes[off]) |
+        (@as(u32, fmt_fix.s_disk.bytes[off + 1]) << k_ut_shl_b1) |
+        (@as(u32, fmt_fix.s_disk.bytes[off + 2]) << k_ut_shl_b2) |
+        (@as(u32, fmt_fix.s_disk.bytes[off + 3]) << k_ut_shl_b3);
 }
 
 fn fatFileOff(h: [*c]const c.ra8_fs_mount_t) !u32 {
-    const base_u64 = (h.*.partition_base_lba + h.*.first_root_lba) * c.k_fmt_block_size;
+    const base_u64 = (h.*.partition_base_lba + h.*.first_root_lba) * fmt_fix.k_fmt_block_size;
     const base_off: u32 = @intCast(base_u64);
     for (0..h.*.root_entries) |e| {
         const off: u32 = base_off + @as(u32, @intCast(e)) * k_ut_entry_size;
-        const name0 = c.s_disk.bytes[off];
-        const attr = c.s_disk.bytes[off + k_ut_dir_attr];
+        const name0 = fmt_fix.s_disk.bytes[off];
+        const attr = fmt_fix.s_disk.bytes[off + k_ut_dir_attr];
         if (name0 == k_ut_dir_free) break;
         if (name0 == k_ut_dir_del or name0 == k_ut_dir_dot) continue;
         if (attr == k_ut_attr_lfn) continue;
@@ -79,12 +80,12 @@ fn fatFileOff(h: [*c]const c.ra8_fs_mount_t) !u32 {
 
 fn exfatFileOff(h: [*c]const c.ra8_fs_mount_t) !u32 {
     const root_u64 = (h.*.partition_base_lba + h.*.first_data_lba +
-        (@as(u64, h.*.root_cluster - k_ut_first_clus) * h.*.sectors_per_cluster)) * c.k_fmt_block_size;
+        (@as(u64, h.*.root_cluster - k_ut_first_clus) * h.*.sectors_per_cluster)) * fmt_fix.k_fmt_block_size;
     const root: u32 = @intCast(root_u64);
-    const per: u32 = (h.*.sectors_per_cluster * c.k_fmt_block_size) / k_ut_entry_size;
+    const per: u32 = (h.*.sectors_per_cluster * fmt_fix.k_fmt_block_size) / k_ut_entry_size;
     for (0..per) |e| {
         const off: u32 = root + @as(u32, @intCast(e)) * k_ut_entry_size;
-        if (c.s_disk.bytes[off] == k_ut_xf_file) {
+        if (fmt_fix.s_disk.bytes[off] == k_ut_xf_file) {
             return off;
         }
     }
@@ -95,27 +96,27 @@ fn exfatImgSetcsum(off: u32, count: u32) u16 {
     var cs: u32 = 0;
     for (0..(count * k_ut_entry_size)) |i| {
         if (i == k_ut_xf_csum or i == k_ut_xf_csum + 1) continue;
-        cs = ((if ((cs & 1) != 0) k_ut_csum_wrap else 0) + (cs >> 1) + c.s_disk.bytes[off + @as(u32, @intCast(i))]) & 0xFFFF;
+        cs = ((if ((cs & 1) != 0) k_ut_csum_wrap else 0) + (cs >> 1) + fmt_fix.s_disk.bytes[off + @as(u32, @intCast(i))]) & 0xFFFF;
     }
     return @intCast(cs);
 }
 
 fn fmtMountFile(blocks: u32, fs_type: c.ra8_fs_type_t, name: [*:0]const u8) ![*c]c.ra8_fs_mount_t {
-    c.internal_alloc_garbage_card(blocks);
+    fmt_fix.internal_alloc_garbage_card(blocks);
     var opts: c.ra8_fs_format_opts_t = .{};
     opts.type = fs_type;
     opts.label = "UTIME";
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&c.s_backend, &opts));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&fmt_fix.s_backend, &opts));
     var h: [*c]c.ra8_fs_mount_t = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&c.s_backend, &h));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fmt_fix.s_backend, &h));
     const body = [_]u8{ 'd', 'a', 't', 'a' };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write_file(h, name, &body, body.len));
     return h;
 }
 
 test "ra8_fs utime: FAT16 create/modify/access on-disk decode" {
-    defer c.internal_free_volume();
-    const h = try fmtMountFile(c.k_fmt_blocks_fat16, c.k_ra8_fs_type_fat16, "LOG.BIN");
+    defer fmt_fix.internal_free_volume();
+    const h = try fmtMountFile(fmt_fix.k_fmt_blocks_fat16, c.k_ra8_fs_type_fat16, "LOG.BIN");
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_utime(h, "LOG.BIN", &s_create, &s_modify, &s_access));
 
     var off = try fatFileOff(h);
@@ -137,12 +138,12 @@ test "ra8_fs utime: FAT16 create/modify/access on-disk decode" {
 }
 
 test "ra8_fs utime: exFAT create/modify/access + checksum integrity" {
-    defer c.internal_free_volume();
-    const h = try fmtMountFile(c.k_fmt_blocks_exfat, c.k_ra8_fs_type_exfat, "REC.BIN");
+    defer fmt_fix.internal_free_volume();
+    const h = try fmtMountFile(fmt_fix.k_fmt_blocks_exfat, c.k_ra8_fs_type_exfat, "REC.BIN");
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_utime(h, "REC.BIN", &s_create, &s_modify, &s_access));
 
     const off = try exfatFileOff(h);
-    const count: u32 = 1 + @as(u32, c.s_disk.bytes[off + k_ut_xf_secnt]);
+    const count: u32 = 1 + @as(u32, fmt_fix.s_disk.bytes[off + k_ut_xf_secnt]);
     const cdate: u32 = fatDate(2020, 1, 2);
     const ctime: u32 = fatTime(3, 4, 6);
     try std.testing.expectEqual((cdate << k_ut_xf_dshf) | ctime, imgRd32(off + k_ut_xf_ctime));
@@ -157,15 +158,15 @@ test "ra8_fs utime: exFAT create/modify/access + checksum integrity" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 
     var h2: [*c]c.ra8_fs_mount_t = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&c.s_backend, &h2));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&fmt_fix.s_backend, &h2));
     var st: c.ra8_fs_stat_t = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_stat(h2, "REC.BIN", &st));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h2));
 }
 
 test "ra8_fs utime: out-of-range reading is clamped, never rejected" {
-    defer c.internal_free_volume();
-    const h = try fmtMountFile(c.k_fmt_blocks_fat16, c.k_ra8_fs_type_fat16, "C.BIN");
+    defer fmt_fix.internal_free_volume();
+    const h = try fmtMountFile(fmt_fix.k_fmt_blocks_fat16, c.k_ra8_fs_type_fat16, "C.BIN");
     const bad: c.ra8_fs_datetime_t = .{ .year = 1900, .month = 13, .day = 40, .hour = 30 };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_utime(h, "C.BIN", &bad, null, null));
 
@@ -179,8 +180,8 @@ test "ra8_fs utime: out-of-range reading is clamped, never rejected" {
 }
 
 test "ra8_fs utime MC/DC: (handle||path) NULL pair + root/missing/state" {
-    defer c.internal_free_volume();
-    const h = try fmtMountFile(c.k_fmt_blocks_fat16, c.k_ra8_fs_type_fat16, "E.BIN");
+    defer fmt_fix.internal_free_volume();
+    const h = try fmtMountFile(fmt_fix.k_fmt_blocks_fat16, c.k_ra8_fs_type_fat16, "E.BIN");
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_utime(h, "E.BIN", &s_create, null, null));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_fs_utime(null, "E.BIN", &s_create, null, null));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_fs_utime(h, null, &s_create, null, null));

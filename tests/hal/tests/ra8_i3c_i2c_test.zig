@@ -5,13 +5,14 @@
 
 const std = @import("std");
 const c = @import("c");
+const fixture = @import("test_ra8_i3c_i2c_fixture.zig");
 
 const s_payload = [_]u8{
-    @intCast(c.k_ra8_i3c_i2c_test_byte_a),
-    @intCast(c.k_ra8_i3c_i2c_test_byte_b),
+    @intCast(fixture.k_ra8_i3c_i2c_test_byte_a),
+    @intCast(fixture.k_ra8_i3c_i2c_test_byte_b),
 };
 
-var s_long_buffer: [c.k_ra8_i3c_i2c_test_long_len]u8 = @splat(0);
+var s_long_buffer: [fixture.k_ra8_i3c_i2c_test_long_len]u8 = @splat(0);
 
 const s_iic_b_cfg: c.ra8_i3c_i2c_cfg_t = .{
     .bus_hz = @intCast(c.k_ra8_i3c_i2c_speed_fast),
@@ -64,11 +65,11 @@ test "ra8_i3c_i2c_init: bad inputs rejected" {
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_i3c_i2c_init(0, &bad));
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_i3c_i2c_init(@intCast(c.k_ra8_i3c_i2c_test_ch_oor), &s_iic_b_cfg),
+        c.ra8_i3c_i2c_init(@intCast(fixture.k_ra8_i3c_i2c_test_ch_oor), &s_iic_b_cfg),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_i3c_i2c_init(@intCast(c.k_ra8_i3c_i2c_test_ch_huge), &s_iic_b_cfg),
+        c.ra8_i3c_i2c_init(@intCast(fixture.k_ra8_i3c_i2c_test_ch_huge), &s_iic_b_cfg),
     );
 }
 
@@ -81,7 +82,7 @@ test "ra8_i3c_i2c_deinit: BCTL cleared, MSTP gated" {
     try std.testing.expect(stopped);
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_i3c_i2c_deinit(@intCast(c.k_ra8_i3c_i2c_test_ch_oor)),
+        c.ra8_i3c_i2c_deinit(@intCast(fixture.k_ra8_i3c_i2c_test_ch_oor)),
     );
 }
 
@@ -120,7 +121,7 @@ test "ra8_i3c_i2c_set_clock: STDBR changes" {
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_i3c_i2c_set_clock(0, 100000, 0));
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_i3c_i2c_set_clock(@intCast(c.k_ra8_i3c_i2c_test_ch_oor), 100000, 60000000),
+        c.ra8_i3c_i2c_set_clock(@intCast(fixture.k_ra8_i3c_i2c_test_ch_oor), 100000, 60000000),
     );
 }
 
@@ -130,10 +131,10 @@ test "ra8_i3c_i2c_write: 2-byte payload, START + STOP pulsed" {
     primeNtst(0);
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_i3c_i2c_write(0, @intCast(c.k_ra8_i3c_i2c_test_target), &s_payload, 2, false),
+        c.ra8_i3c_i2c_write(0, @intCast(fixture.k_ra8_i3c_i2c_test_target), &s_payload, 2, false),
     );
     const reg = c.i3c_i2c_regs(0);
-    try std.testing.expectEqual(@as(u32, c.k_ra8_i3c_i2c_test_byte_b), reg.*.NTDTBP0 & 0xFF);
+    try std.testing.expectEqual(@as(u32, fixture.k_ra8_i3c_i2c_test_byte_b), reg.*.NTDTBP0 & 0xFF);
     try std.testing.expectEqual(@as(u32, c.k_ra8_i3c_i2c_msk_cndctl_spcnd), reg.*.CNDCTL);
 }
 
@@ -143,7 +144,7 @@ test "ra8_i3c_i2c_write: zero-length is a probe" {
     primeNtst(0);
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_i3c_i2c_write(0, @intCast(c.k_ra8_i3c_i2c_test_target), &s_payload, 0, false),
+        c.ra8_i3c_i2c_write(0, @intCast(fixture.k_ra8_i3c_i2c_test_target), &s_payload, 0, false),
     );
 }
 
@@ -152,7 +153,7 @@ test "ra8_i3c_i2c_write: null data rejected" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_i2c_init(0, &s_iic_b_cfg));
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
-        c.ra8_i3c_i2c_write(0, @intCast(c.k_ra8_i3c_i2c_test_target), null, 1, false),
+        c.ra8_i3c_i2c_write(0, @intCast(fixture.k_ra8_i3c_i2c_test_target), null, 1, false),
     );
 }
 
@@ -161,8 +162,8 @@ test "ra8_i3c_i2c_write: channel out of range" {
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
         c.ra8_i3c_i2c_write(
-            @intCast(c.k_ra8_i3c_i2c_test_ch_oor),
-            @intCast(c.k_ra8_i3c_i2c_test_target),
+            @intCast(fixture.k_ra8_i3c_i2c_test_ch_oor),
+            @intCast(fixture.k_ra8_i3c_i2c_test_target),
             &s_payload,
             1,
             false,
@@ -176,7 +177,7 @@ test "ra8_i3c_i2c_write: TDBEF0 never sets => timeout" {
     c.i3c_i2c_regs(0).*.BCST = @as(u32, c.k_ra8_i3c_i2c_msk_bcst_bfref);
     try std.testing.expectEqual(
         c.k_ra8_err_hw_timeout,
-        c.ra8_i3c_i2c_write(0, @intCast(c.k_ra8_i3c_i2c_test_target), &s_payload, 1, false),
+        c.ra8_i3c_i2c_write(0, @intCast(fixture.k_ra8_i3c_i2c_test_target), &s_payload, 1, false),
     );
 }
 
@@ -187,7 +188,7 @@ test "ra8_i3c_i2c_write: BCST.BFREF=0 => k_ra8_err_busy" {
     c.i3c_i2c_regs(0).*.BCST = 0;
     try std.testing.expectEqual(
         c.k_ra8_err_busy,
-        c.ra8_i3c_i2c_write(0, @intCast(c.k_ra8_i3c_i2c_test_target), &s_payload, 1, false),
+        c.ra8_i3c_i2c_write(0, @intCast(fixture.k_ra8_i3c_i2c_test_target), &s_payload, 1, false),
     );
 }
 
@@ -198,9 +199,9 @@ test "ra8_i3c_i2c_write: NACKDF latched mid-transfer => k_ra8_err_nack + STOP" {
     i3cNackHookArm(0);
     const err = c.ra8_i3c_i2c_write(
         0,
-        @intCast(c.k_ra8_i3c_i2c_test_target),
+        @intCast(fixture.k_ra8_i3c_i2c_test_target),
         &s_long_buffer,
-        @intCast(c.k_ra8_i3c_i2c_test_long_len),
+        @intCast(fixture.k_ra8_i3c_i2c_test_long_len),
         false,
     );
     i3cNackHookDisarm();
@@ -214,7 +215,7 @@ test "ra8_i3c_i2c_write: restart=true holds bus, no STOP issued" {
     primeNtst(0);
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_i3c_i2c_write(0, @intCast(c.k_ra8_i3c_i2c_test_target), &s_payload, 1, true),
+        c.ra8_i3c_i2c_write(0, @intCast(fixture.k_ra8_i3c_i2c_test_target), &s_payload, 1, true),
     );
     try std.testing.expectEqual(@as(u32, c.k_ra8_i3c_i2c_msk_cndctl_stcnd), c.i3c_i2c_regs(0).*.CNDCTL);
 }
@@ -226,7 +227,7 @@ test "ra8_i3c_i2c_read: 2-byte read returns ok, ACKBT set on last byte" {
     var buf: [2]u8 = @splat(0);
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_i3c_i2c_read(0, @intCast(c.k_ra8_i3c_i2c_test_target), &buf, 2, false),
+        c.ra8_i3c_i2c_read(0, @intCast(fixture.k_ra8_i3c_i2c_test_target), &buf, 2, false),
     );
     try std.testing.expectEqual(@as(u32, c.k_ra8_i3c_i2c_msk_ackctl_acktwp), c.i3c_i2c_regs(0).*.ACKCTL);
     try std.testing.expectEqual(@as(u32, c.k_ra8_i3c_i2c_msk_cndctl_spcnd), c.i3c_i2c_regs(0).*.CNDCTL);
@@ -238,7 +239,7 @@ test "ra8_i3c_i2c_read: len==0 rejected" {
     var buf: u8 = 0;
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_i3c_i2c_read(0, @intCast(c.k_ra8_i3c_i2c_test_target), &buf, 0, false),
+        c.ra8_i3c_i2c_read(0, @intCast(fixture.k_ra8_i3c_i2c_test_target), &buf, 0, false),
     );
 }
 
@@ -247,7 +248,7 @@ test "ra8_i3c_i2c_read: null buf rejected" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_i2c_init(0, &s_iic_b_cfg));
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
-        c.ra8_i3c_i2c_read(0, @intCast(c.k_ra8_i3c_i2c_test_target), null, 1, false),
+        c.ra8_i3c_i2c_read(0, @intCast(fixture.k_ra8_i3c_i2c_test_target), null, 1, false),
     );
 }
 
@@ -257,8 +258,8 @@ test "ra8_i3c_i2c_read: channel out of range" {
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
         c.ra8_i3c_i2c_read(
-            @intCast(c.k_ra8_i3c_i2c_test_ch_oor),
-            @intCast(c.k_ra8_i3c_i2c_test_target),
+            @intCast(fixture.k_ra8_i3c_i2c_test_ch_oor),
+            @intCast(fixture.k_ra8_i3c_i2c_test_target),
             &buf,
             1,
             false,
@@ -273,7 +274,7 @@ test "ra8_i3c_i2c_read: TDBEF0 never sets => timeout" {
     var buf: u8 = 0;
     try std.testing.expectEqual(
         c.k_ra8_err_hw_timeout,
-        c.ra8_i3c_i2c_read(0, @intCast(c.k_ra8_i3c_i2c_test_target), &buf, 1, false),
+        c.ra8_i3c_i2c_read(0, @intCast(fixture.k_ra8_i3c_i2c_test_target), &buf, 1, false),
     );
 }
 
@@ -285,7 +286,7 @@ test "ra8_i3c_i2c_read: BCST.BFREF=0 => k_ra8_err_busy" {
     var buf: u8 = 0;
     try std.testing.expectEqual(
         c.k_ra8_err_busy,
-        c.ra8_i3c_i2c_read(0, @intCast(c.k_ra8_i3c_i2c_test_target), &buf, 1, false),
+        c.ra8_i3c_i2c_read(0, @intCast(fixture.k_ra8_i3c_i2c_test_target), &buf, 1, false),
     );
 }
 
@@ -294,10 +295,10 @@ test "ra8_i3c_i2c_transfer: write-then-RESTART-then-read" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_i2c_init(0, &s_iic_b_cfg));
     primeNtst(0);
     var rx: u8 = 0;
-    const tx = [_]u8{@intCast(c.k_ra8_i3c_i2c_test_byte_c)};
+    const tx = [_]u8{@intCast(fixture.k_ra8_i3c_i2c_test_byte_c)};
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_i3c_i2c_transfer(0, @intCast(c.k_ra8_i3c_i2c_test_target), &tx, 1, &rx, 1),
+        c.ra8_i3c_i2c_transfer(0, @intCast(fixture.k_ra8_i3c_i2c_test_target), &tx, 1, &rx, 1),
     );
     try std.testing.expectEqual(@as(u32, c.k_ra8_i3c_i2c_msk_cndctl_spcnd), c.i3c_i2c_regs(0).*.CNDCTL);
 }
@@ -309,21 +310,21 @@ test "ra8_i3c_i2c_transfer: null buffers / zero lens rejected" {
 
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_i3c_i2c_transfer(0, @intCast(c.k_ra8_i3c_i2c_test_target), null, 0, null, 0),
+        c.ra8_i3c_i2c_transfer(0, @intCast(fixture.k_ra8_i3c_i2c_test_target), null, 0, null, 0),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
-        c.ra8_i3c_i2c_transfer(0, @intCast(c.k_ra8_i3c_i2c_test_target), null, 1, &rx, 1),
+        c.ra8_i3c_i2c_transfer(0, @intCast(fixture.k_ra8_i3c_i2c_test_target), null, 1, &rx, 1),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
-        c.ra8_i3c_i2c_transfer(0, @intCast(c.k_ra8_i3c_i2c_test_target), &s_payload, 1, null, 1),
+        c.ra8_i3c_i2c_transfer(0, @intCast(fixture.k_ra8_i3c_i2c_test_target), &s_payload, 1, null, 1),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
         c.ra8_i3c_i2c_transfer(
-            @intCast(c.k_ra8_i3c_i2c_test_ch_oor),
-            @intCast(c.k_ra8_i3c_i2c_test_target),
+            @intCast(fixture.k_ra8_i3c_i2c_test_ch_oor),
+            @intCast(fixture.k_ra8_i3c_i2c_test_target),
             &s_payload,
             1,
             &rx,
@@ -340,7 +341,7 @@ test "ra8_i3c_i2c_transfer: bus-busy => k_ra8_err_busy" {
     var rx: u8 = 0;
     try std.testing.expectEqual(
         c.k_ra8_err_busy,
-        c.ra8_i3c_i2c_transfer(0, @intCast(c.k_ra8_i3c_i2c_test_target), &s_payload, 1, &rx, 1),
+        c.ra8_i3c_i2c_transfer(0, @intCast(fixture.k_ra8_i3c_i2c_test_target), &s_payload, 1, &rx, 1),
     );
 }
 
@@ -348,7 +349,7 @@ test "ra8_i3c_i2c_abort: out-of-range channel rejected" {
     prep();
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_i3c_i2c_abort(@intCast(c.k_ra8_i3c_i2c_test_ch_oor)),
+        c.ra8_i3c_i2c_abort(@intCast(fixture.k_ra8_i3c_i2c_test_ch_oor)),
     );
 }
 
@@ -361,9 +362,9 @@ test "ra8_i3c_i2c_write: long buffer breaks on cleared NTST" {
         c.k_ra8_err_hw_timeout,
         c.ra8_i3c_i2c_write(
             0,
-            @intCast(c.k_ra8_i3c_i2c_test_target),
+            @intCast(fixture.k_ra8_i3c_i2c_test_target),
             &s_long_buffer,
-            @intCast(c.k_ra8_i3c_i2c_test_long_len),
+            @intCast(fixture.k_ra8_i3c_i2c_test_long_len),
             false,
         ),
     );
@@ -378,9 +379,9 @@ test "ra8_i3c_i2c_read: long buffer breaks on cleared NTST" {
         c.k_ra8_err_hw_timeout,
         c.ra8_i3c_i2c_read(
             0,
-            @intCast(c.k_ra8_i3c_i2c_test_target),
+            @intCast(fixture.k_ra8_i3c_i2c_test_target),
             &s_long_buffer,
-            @intCast(c.k_ra8_i3c_i2c_test_long_len),
+            @intCast(fixture.k_ra8_i3c_i2c_test_long_len),
             false,
         ),
     );
@@ -390,20 +391,20 @@ test "iic_b MC/DC: transfer arg-validation 2-cond decisions" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_i2c_init(0, &s_iic_b_cfg));
 
-    const tx_buf = [_]u8{@intCast(c.k_ra8_i3c_i2c_test_byte_a)};
+    const tx_buf = [_]u8{@intCast(fixture.k_ra8_i3c_i2c_test_byte_a)};
     var rx_buf: [1]u8 = @splat(0);
 
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_i3c_i2c_transfer(0, @intCast(c.k_ra8_i3c_i2c_test_target), &tx_buf, 0, &rx_buf, 0),
+        c.ra8_i3c_i2c_transfer(0, @intCast(fixture.k_ra8_i3c_i2c_test_target), &tx_buf, 0, &rx_buf, 0),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
-        c.ra8_i3c_i2c_transfer(0, @intCast(c.k_ra8_i3c_i2c_test_target), null, 1, &rx_buf, 0),
+        c.ra8_i3c_i2c_transfer(0, @intCast(fixture.k_ra8_i3c_i2c_test_target), null, 1, &rx_buf, 0),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
-        c.ra8_i3c_i2c_transfer(0, @intCast(c.k_ra8_i3c_i2c_test_target), &tx_buf, 0, null, 1),
+        c.ra8_i3c_i2c_transfer(0, @intCast(fixture.k_ra8_i3c_i2c_test_target), &tx_buf, 0, null, 1),
     );
 }
 

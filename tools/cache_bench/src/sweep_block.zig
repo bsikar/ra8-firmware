@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const internal = @import("internal_types");
 
 const k_cbs_block_512b: u32 = 512;
 const k_cbs_block_1kib: u32 = 1024;
@@ -56,7 +57,7 @@ const CbsCache = struct {
     vm: c.ra8_vmem_t = std.mem.zeroes(c.ra8_vmem_t),
     vs: c.ra8_vsource_t = std.mem.zeroes(c.ra8_vsource_t),
     objs: [1]c.ra8_vsource_obj_t = .{std.mem.zeroes(c.ra8_vsource_obj_t)},
-    meter: c.cbs_meter_t = std.mem.zeroes(c.cbs_meter_t),
+    meter: internal.cbs_meter_t = std.mem.zeroes(internal.cbs_meter_t),
     frame_mem: [*]u8 = undefined,
     meta: [*]c.ra8_vmem_frame_t = undefined,
     keys: [*]c.ra8_vmem_key_t = undefined,
@@ -74,7 +75,7 @@ fn internalAlignSize(value: usize) usize {
     return (value + alignment - 1) & ~(alignment - 1);
 }
 
-fn internalWorkspaceTake(config: *c.cb_sweep_config_t, used: *usize, bytes: usize) ?[*]u8 {
+fn internalWorkspaceTake(config: *internal.cb_sweep_config_t, used: *usize, bytes: usize) ?[*]u8 {
     const span = internalAlignSize(bytes);
     if (used.* > config.workspace_capacity or span > (config.workspace_capacity - used.*)) {
         return null;
@@ -87,16 +88,16 @@ fn internalWorkspaceTake(config: *c.cb_sweep_config_t, used: *usize, bytes: usiz
 fn internalCacheStorage(
     cache: *CbsCache,
     block_bytes: u32,
-    config: *c.cb_sweep_config_t,
+    config: *internal.cb_sweep_config_t,
     out_buckets: *u32,
 ) c_int {
-    cache.frames = c.k_cbs_cache_bytes / block_bytes;
+    cache.frames = internal.k_cbs_cache_bytes / block_bytes;
     if (cache.frames == 0) {
         cache.frames = 1;
     }
     var buckets = internalPow2Ceil(cache.frames * 2);
-    if (buckets < c.k_cbs_bucket_min) {
-        buckets = c.k_cbs_bucket_min;
+    if (buckets < internal.k_cbs_bucket_min) {
+        buckets = internal.k_cbs_bucket_min;
     }
     var used = config.workspace_used;
     cache.frame_mem = config.cache_backing;
@@ -119,13 +120,13 @@ fn internalCacheStorage(
 
 fn internalCacheOpen(
     cache: *CbsCache,
-    be: *const c.cbs_backend_t,
+    be: *const internal.cbs_backend_t,
     blob_bytes: u32,
     block_bytes: u32,
-    config: *c.cb_sweep_config_t,
+    config: *internal.cb_sweep_config_t,
 ) c_int {
     if (be.read == null or block_bytes == 0 or
-        config.cache_backing == null or config.cache_capacity != c.k_cbs_cache_bytes)
+        config.cache_backing == null or config.cache_capacity != internal.k_cbs_cache_bytes)
     {
         return 1;
     }
@@ -147,7 +148,7 @@ fn internalCacheOpen(
     }
     if (c.ra8_vsource_add_paged(
         &cache.vs,
-        c.priv_meter_read,
+        internal.priv_meter_read,
         &cache.meter,
         0,
         blob_bytes,
@@ -179,16 +180,16 @@ fn internalDrive(
     payload_ctx: ?*anyopaque,
     n_reads: u64,
     wrap_bytes: u64,
-    row: *c.cbs_row_t,
+    row: *internal.cbs_row_t,
 ) c_int {
     if (payload_read == null or wrap_bytes == 0) {
         return 1;
     }
-    const req: u64 = c.k_cbs_req_bytes;
+    const req: u64 = internal.k_cbs_req_bytes;
     const block: u64 = cache.vm.cfg.frame_bytes;
     const read_fn = payload_read.?;
     var bad: u64 = 0;
-    const t0 = c.priv_now_ns();
+    const t0 = internal.priv_now_ns();
     var i: u64 = 0;
     while (i < n_reads) : (i += 1) {
         const off = (i * req) % wrap_bytes;
@@ -199,9 +200,9 @@ fn internalDrive(
         }
         const page_bytes: [*]const u8 = @ptrCast(page.?);
         const piece = page_bytes + @as(usize, @intCast(off % block));
-        var expected: [c.k_cbs_req_bytes]u8 = undefined;
-        if (read_fn(payload_ctx, off, &expected, c.k_cbs_req_bytes) != c.k_ra8_ok or
-            !std.mem.eql(u8, piece[0..c.k_cbs_req_bytes], &expected))
+        var expected: [internal.k_cbs_req_bytes]u8 = undefined;
+        if (read_fn(payload_ctx, off, &expected, internal.k_cbs_req_bytes) != c.k_ra8_ok or
+            !std.mem.eql(u8, piece[0..internal.k_cbs_req_bytes], &expected))
         {
             bad += 1;
         }
@@ -209,7 +210,7 @@ fn internalDrive(
             bad += 1;
         }
     }
-    row.wall_ns = c.priv_now_ns() - t0;
+    row.wall_ns = internal.priv_now_ns() - t0;
     row.reads = n_reads;
     var hits: u32 = 0;
     var miss: u32 = 0;
@@ -224,38 +225,38 @@ fn internalDrive(
 }
 
 fn internalRunBlock(
-    be: *c.cbs_backend_t,
+    be: *internal.cbs_backend_t,
     payload_read: c.ra8_vsource_read_fn,
     payload_ctx: ?*anyopaque,
     block_bytes: u32,
-    rows: [*]c.cbs_row_t,
+    rows: [*]internal.cbs_row_t,
     nrows: *u32,
-    config: *c.cb_sweep_config_t,
+    config: *internal.cb_sweep_config_t,
 ) c_int {
     if (payload_read == null) {
         return 1;
     }
     config.workspace_used = config.workspace_floor;
-    if (be.setup.?(be, payload_read, payload_ctx, c.k_cbs_blob_bytes, block_bytes, config) != 0) {
+    if (be.setup.?(be, payload_read, payload_ctx, internal.k_cbs_blob_bytes, block_bytes, config) != 0) {
         return 1;
     }
     var rc: c_int = 0;
     var leg: u8 = 0;
     while (leg < k_cbs_leg_count) : (leg += 1) {
         var cache: CbsCache = .{};
-        if (internalCacheOpen(&cache, be, c.k_cbs_blob_bytes, block_bytes, config) != 0) {
+        if (internalCacheOpen(&cache, be, internal.k_cbs_blob_bytes, block_bytes, config) != 0) {
             rc = 1;
             break;
         }
         const src0: u64 = if (be.src_bytes != null) be.src_bytes.* else 0;
         const seq = leg == k_cbs_leg_seq;
         const n: u64 = if (seq)
-            (@as(u64, c.k_cbs_seq_passes) * @as(u64, c.k_cbs_blob_bytes) / @as(u64, c.k_cbs_req_bytes))
+            (@as(u64, internal.k_cbs_seq_passes) * @as(u64, internal.k_cbs_blob_bytes) / @as(u64, internal.k_cbs_req_bytes))
         else
-            c.k_cbs_hot_reads;
-        const wrap: u64 = if (seq) c.k_cbs_blob_bytes else block_bytes;
+            internal.k_cbs_hot_reads;
+        const wrap: u64 = if (seq) internal.k_cbs_blob_bytes else block_bytes;
         const row = &rows[nrows.*];
-        row.* = std.mem.zeroes(c.cbs_row_t);
+        row.* = std.mem.zeroes(internal.cbs_row_t);
         row.backend = be.name;
         row.leg = s_cbs_leg_names[leg];
         row.block_bytes = block_bytes;
@@ -271,7 +272,7 @@ fn internalRunBlock(
             break;
         }
         nrows.* += 1;
-        if (c.priv_print_row(config.output, row) != 0) {
+        if (internal.priv_print_row(config.output, row) != 0) {
             rc = 1;
             break;
         }
@@ -281,11 +282,11 @@ fn internalRunBlock(
 }
 
 fn internalExecute(
-    config: *c.cb_sweep_config_t,
-    payload: *c.cbs_payload_t,
-    backends: [*]c.cbs_backend_t,
+    config: *internal.cb_sweep_config_t,
+    payload: *internal.cbs_payload_t,
+    backends: [*]internal.cbs_backend_t,
     backend_count: u32,
-    rows: [*]c.cbs_row_t,
+    rows: [*]internal.cbs_row_t,
     row_count: *u32,
 ) c_int {
     var result: c_int = 0;
@@ -295,7 +296,7 @@ fn internalExecute(
         while (size < s_cbs_blocks.len and result == 0) : (size += 1) {
             result = internalRunBlock(
                 &backends[backend],
-                c.priv_payload_read,
+                internal.priv_payload_read,
                 payload,
                 s_cbs_blocks[size],
                 rows,
@@ -308,22 +309,22 @@ fn internalExecute(
 }
 
 fn internalSummary(
-    config: *c.cb_sweep_config_t,
-    backends: [*]const c.cbs_backend_t,
+    config: *internal.cb_sweep_config_t,
+    backends: [*]const internal.cbs_backend_t,
     backend_count: u32,
-    rows: [*]const c.cbs_row_t,
+    rows: [*]const internal.cbs_row_t,
     row_count: u32,
 ) c_int {
-    if (c.cb_sink_format(
+    if (internal.cb_sink_format(
         config.output,
         "\n## Summary (payload 8 MiB, cache budget 1 MiB, %u B reader requests)\n",
-        @as(c_uint, c.k_cbs_req_bytes),
-    ) != c.k_cb_io_ok) {
+        @as(c_uint, internal.k_cbs_req_bytes),
+    ) != internal.k_cb_io_ok) {
         return 1;
     }
     var backend: u32 = 0;
     while (backend < backend_count) : (backend += 1) {
-        if (c.priv_print_seq_table(
+        if (internal.priv_print_seq_table(
             config.output,
             rows,
             row_count,
@@ -331,7 +332,7 @@ fn internalSummary(
             &s_cbs_blocks,
             s_cbs_blocks.len,
         ) != 0 or
-            c.priv_print_hot_table(
+            internal.priv_print_hot_table(
                 config.output,
                 rows,
                 row_count,
@@ -343,53 +344,53 @@ fn internalSummary(
             return 1;
         }
     }
-    return c.priv_print_crossover(config.output, rows, row_count, &s_cbs_blocks, s_cbs_blocks.len);
+    return internal.priv_print_crossover(config.output, rows, row_count, &s_cbs_blocks, s_cbs_blocks.len);
 }
 
-export fn cb_sweep_block(config_in: [*c]c.cb_sweep_config_t) callconv(.c) c_int {
+export fn cb_sweep_block(config_in: [*c]internal.cb_sweep_config_t) callconv(.c) c_int {
     if (config_in == null or config_in.*.workspace == null or
         config_in.*.output == null or config_in.*.@"error" == null or config_in.*.scratch == null)
     {
         return 1;
     }
-    const config: *c.cb_sweep_config_t = @ptrCast(config_in);
-    config.cache_required = c.k_cbs_cache_bytes;
-    const payload_bytes = c.priv_payload_workspace_required();
+    const config: *internal.cb_sweep_config_t = @ptrCast(config_in);
+    config.cache_required = internal.k_cbs_cache_bytes;
+    const payload_bytes = internal.priv_payload_workspace_required();
     config.workspace_required = payload_bytes;
-    var payload: c.cbs_payload_t = std.mem.zeroes(c.cbs_payload_t);
+    var payload: internal.cbs_payload_t = std.mem.zeroes(internal.cbs_payload_t);
     if (payload_bytes > config.workspace_capacity or
-        c.priv_payload_init(&payload, config.workspace, config.workspace_capacity) != 0)
+        internal.priv_payload_init(&payload, config.workspace, config.workspace_capacity) != 0)
     {
         return 1;
     }
     config.workspace_floor = internalAlignSize(payload_bytes);
     config.workspace_used = config.workspace_floor;
-    if (c.cb_sink_format(config.output, "# Block/frame-size sweep\n\n") != c.k_cb_io_ok or
-        c.cb_sink_format(
+    if (internal.cb_sink_format(config.output, "# Block/frame-size sweep\n\n") != internal.k_cb_io_ok or
+        internal.cb_sink_format(
             config.output,
             "payload=%u cache_budget=%u req=%u seq_passes=%u hot_reads=%u zlib_level=%d " ++
                 "cache=ra8_vmem(SLRU)\n\n",
-            @as(c_uint, c.k_cbs_blob_bytes),
-            @as(c_uint, c.k_cbs_cache_bytes),
-            @as(c_uint, c.k_cbs_req_bytes),
-            @as(c_uint, c.k_cbs_seq_passes),
-            @as(c_uint, c.k_cbs_hot_reads),
+            @as(c_uint, internal.k_cbs_blob_bytes),
+            @as(c_uint, internal.k_cbs_cache_bytes),
+            @as(c_uint, internal.k_cbs_req_bytes),
+            @as(c_uint, internal.k_cbs_seq_passes),
+            @as(c_uint, internal.k_cbs_hot_reads),
             k_cbs_zlib_level,
-        ) != c.k_cb_io_ok)
+        ) != internal.k_cb_io_ok)
     {
         return 1;
     }
 
-    var rows: [c.k_cbs_max_rows]c.cbs_row_t = @splat(std.mem.zeroes(c.cbs_row_t));
+    var rows: [internal.k_cbs_max_rows]internal.cbs_row_t = @splat(std.mem.zeroes(internal.cbs_row_t));
     var row_count: u32 = 0;
     var backend_count: u32 = 0;
-    const backends = c.priv_backends(&backend_count);
+    const backends = internal.priv_backends(&backend_count);
     var rc = internalExecute(config, &payload, backends, backend_count, &rows, &row_count);
     if (rc == 0) {
         rc = internalSummary(config, backends, backend_count, &rows, row_count);
     }
     if (rc != 0) {
-        _ = c.cb_sink_format(
+        _ = internal.cb_sink_format(
             config.@"error",
             "sweep-block: sweep aborted (cache required=%zu supplied=%zu; " ++
                 "workspace required=%zu supplied=%zu)\n",

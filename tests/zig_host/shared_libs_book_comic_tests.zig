@@ -497,7 +497,6 @@ const common_suites = [_]SuiteSpec{
         \\#include "ra8_rar.h"
         \\#include "ra8_rar5.h"
         \\#include "ra8_rar5_internal.h"
-        \\#include "rar5_enc_fixture.h"
         \\
         ,
         .extra_include_dirs = &.{"../apps/shared_libs/comic/src"},
@@ -515,7 +514,6 @@ const common_suites = [_]SuiteSpec{
         \\#include "ra8_rar.h"
         \\#include "ra8_rar5.h"
         \\#include "ra8_rar5_internal.h"
-        \\#include "rar5_enc_fixture.h"
         \\
         ,
         .extra_include_dirs = &.{"../apps/shared_libs/comic/src"},
@@ -535,7 +533,6 @@ const common_suites = [_]SuiteSpec{
         \\#include "ra8_rar.h"
         \\#include "ra8_rar5.h"
         \\#include "ra8_rar5_internal.h"
-        \\#include "rar5_enc_fixture.h"
         \\#include "stb_image.h"
         \\
         ,

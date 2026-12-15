@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const internal = @import("internal_types");
 
 const k_cbs_payload_checkpoint_bytes: u32 = 16384;
 const k_cbs_no_word: u32 = std.math.maxInt(u32);
@@ -35,7 +36,7 @@ fn internalPayloadRng(state: *u64) u64 {
     return value;
 }
 
-fn internalPayloadNext(state: *c.cbs_payload_state_t) u8 {
+fn internalPayloadNext(state: *internal.cbs_payload_state_t) u8 {
     if (state.phase == k_cbs_phase_dot) {
         state.phase = k_cbs_phase_newline;
         return '.';
@@ -61,7 +62,7 @@ fn internalPayloadNext(state: *c.cbs_payload_state_t) u8 {
         return result;
     }
     state.sentence_words += 1;
-    if (state.sentence_words == c.k_cbs_words_per_dot) {
+    if (state.sentence_words == internal.k_cbs_words_per_dot) {
         state.sentence_words = 0;
         state.phase = k_cbs_phase_newline;
         return '.';
@@ -72,27 +73,27 @@ fn internalPayloadNext(state: *c.cbs_payload_state_t) u8 {
 }
 
 export fn priv_payload_workspace_required() callconv(.c) usize {
-    const count: usize = (@as(usize, c.k_cbs_blob_bytes) / k_cbs_payload_checkpoint_bytes) + 1;
-    return count * @sizeOf(c.cbs_payload_state_t);
+    const count: usize = (@as(usize, internal.k_cbs_blob_bytes) / k_cbs_payload_checkpoint_bytes) + 1;
+    return count * @sizeOf(internal.cbs_payload_state_t);
 }
 
 export fn priv_payload_init(
-    payload: [*c]c.cbs_payload_t,
+    payload: [*c]internal.cbs_payload_t,
     workspace: ?*anyopaque,
     capacity: usize,
 ) callconv(.c) c_int {
     const required = priv_payload_workspace_required();
     if (payload == null or workspace == null or
-        (@intFromPtr(workspace.?) % @alignOf(c.cbs_payload_state_t)) != 0 or
+        (@intFromPtr(workspace.?) % @alignOf(internal.cbs_payload_state_t)) != 0 or
         capacity < required)
     {
         return 1;
     }
-    const checkpoints: [*]c.cbs_payload_state_t = @ptrCast(@alignCast(workspace.?));
-    var state = std.mem.zeroes(c.cbs_payload_state_t);
+    const checkpoints: [*]internal.cbs_payload_state_t = @ptrCast(@alignCast(workspace.?));
+    var state = std.mem.zeroes(internal.cbs_payload_state_t);
     state.rng = k_cbs_payload_seed;
     state.word_index = k_cbs_no_word;
-    const count: u32 = @intCast(required / @sizeOf(c.cbs_payload_state_t));
+    const count: u32 = @intCast(required / @sizeOf(internal.cbs_payload_state_t));
     var index: u32 = 0;
     while (index < count) : (index += 1) {
         checkpoints[index] = state;
@@ -118,12 +119,12 @@ export fn priv_payload_read(
     buffer: [*c]u8,
     length: u32,
 ) callconv(.c) c.ra8_err_t {
-    const payload: ?*c.cbs_payload_t = @ptrCast(@alignCast(ctx));
+    const payload: ?*internal.cbs_payload_t = @ptrCast(@alignCast(ctx));
     if (payload == null or buffer == null) {
         return c.k_ra8_err_null_ptr;
     }
     const p = payload.?;
-    if ((offset + length) > @as(u64, c.k_cbs_blob_bytes)) {
+    if ((offset + length) > @as(u64, internal.k_cbs_blob_bytes)) {
         return c.k_ra8_err_out_of_range;
     }
     var state = p.cursor_state;
@@ -132,7 +133,7 @@ export fn priv_payload_read(
         if (checkpoint >= p.checkpoint_count) {
             return c.k_ra8_err_out_of_range;
         }
-        const checkpoints: [*]const c.cbs_payload_state_t = @ptrCast(@alignCast(p.checkpoints.?));
+        const checkpoints: [*]const internal.cbs_payload_state_t = @ptrCast(@alignCast(p.checkpoints.?));
         state = checkpoints[checkpoint];
         const skip: u32 = @intCast(offset % k_cbs_payload_checkpoint_bytes);
         var i: u32 = 0;

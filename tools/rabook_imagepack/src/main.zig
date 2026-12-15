@@ -7,6 +7,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const internal = @import("internal_types");
 const host_fd = @import("ra8_fmt_host_fd.zig");
 const host_spool = @import("ra8_fmt_host_spool.zig");
 const portable_convert = @import("ra8_fmt_portable_convert.zig");
@@ -28,7 +29,7 @@ pub const panic = std.debug.FullPanic(rawPanic);
 
 const k_main_exit_usage: c_int = 2;
 
-var s_cli_workspace: c.ra8_fmt_cli_workspace_t = std.mem.zeroes(c.ra8_fmt_cli_workspace_t);
+var s_cli_workspace: internal.ra8_fmt_cli_workspace_t = std.mem.zeroes(internal.ra8_fmt_cli_workspace_t);
 
 const s_usage: []const u8 =
     "usage:\n" ++
@@ -52,7 +53,7 @@ fn dispatch(argc: c_int, argv: ?[*]?[*:0]u8, handled: *bool) c_int {
         argc,
         argv,
         &s_cli_workspace.bytes,
-        c.k_ra8_fmt_cli_convert_arena_bytes,
+        internal.k_ra8_fmt_cli_convert_arena_bytes,
         handled,
     );
     if (!handled.*) {
@@ -75,7 +76,7 @@ fn dispatch(argc: c_int, argv: ?[*]?[*:0]u8, handled: *bool) c_int {
 }
 
 pub export fn main(argc: c_int, argv: ?[*]?[*:0]u8) callconv(.c) c_int {
-    var error_state: c.ra8_fmt_host_fd_sink_t = .{ .fd = c.STDERR_FILENO };
+    var error_state: internal.ra8_fmt_host_fd_sink_t = .{ .fd = c.STDERR_FILENO };
     const errors = host_fd.priv_fmt_host_fd_sink(&error_state);
     c.ra8_log_set_byte_sink(host_fd.priv_fmt_host_log_byte, &error_state);
     var handled = false;

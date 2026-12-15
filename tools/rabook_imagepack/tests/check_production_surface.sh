@@ -9,7 +9,7 @@ binary=$2
 source_pattern='(^|[^[:alnum:]_])(FILE|DIR|stdio|malloc|calloc|realloc|free|strdup|mmap|munmap|fopen|fdopen|freopen|fclose|fprintf|printf|snprintf|sprintf|c_allocator|page_allocator|smp_allocator|GeneralPurposeAllocator|DebugAllocator|@cImport)([^[:alnum:]_]|$)'
 symbol_pattern='[[:space:]]_?(fopen|fdopen|freopen|fclose|fread|fwrite|fprintf|printf|snprintf|sprintf|fputc|fflush|fseek|ftell|tmpfile|opendir|fdopendir|readdir|closedir|scandir|malloc|calloc|realloc|free|strdup|aligned_alloc|posix_memalign|mmap|munmap)(@[^[:space:]]+)?$'
 
-for dir in "$tool_root/inc" "$tool_root/src"; do
+for dir in "$tool_root/src"; do
   [ -d "$dir" ] || {
     echo "check_production_surface.sh: not a directory: $dir" >&2
     exit 2
@@ -18,7 +18,7 @@ done
 
 # Non-vacuity floor: a clean surface report only means something if files were
 # actually scanned. A collapsed scan must fail, not read as clean.
-scanned=$(find "$tool_root/inc" "$tool_root/src" -type f \( -name '*.zig' -o -name '*.h' \) \
+scanned=$(find "$tool_root/src" -type f \( -name '*.zig' -o -name '*.h' \) \
   -print | wc -l | tr -d '[:space:]')
 if [ "$scanned" -eq 0 ]; then
   echo "check_production_surface.sh: 0 production sources under $tool_root;" \
@@ -32,7 +32,7 @@ fi
 # all three, so a bad tool_root passed the check silently.
 set +e
 source_findings=$(grep -EnHr --include='*.zig' --include='*.h' "$source_pattern" \
-  "$tool_root/inc" "$tool_root/src")
+  "$tool_root/src")
 grep_status=$?
 set -e
 if [ "$grep_status" -gt 1 ]; then

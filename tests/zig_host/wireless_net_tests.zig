@@ -7,6 +7,7 @@ const std = @import("std");
 const Translator = @import("translate_c").Translator;
 const fs_glob = @import("fs_glob.zig");
 const paths = @import("paths.zig");
+const mocks_support = @import("mocks_support.zig");
 const special = @import("special_tests.zig");
 
 const SuiteSpec = struct {
@@ -414,8 +415,6 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_c6link.h"
         \\#include "ra8_c6link_internal.h"
         \\#include "ra8_c6link_wifi.h"
-        \\#include "ra8_c6_model.h"
-        \\#include "ra8_c6link_model_test_internal.h"
         \\#include "esp_hosted_transport_init.h"
         \\#include "idf_compat/esp_err.h"
         \\
@@ -438,8 +437,6 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_ble_internal.h"
         \\#include "ble_hci_c6link.h"
         \\#include "ra8_c6link.h"
-        \\#include "ra8_c6_model.h"
-        \\#include "ra8_c6link_model_test_internal.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "esp_hosted_rpc.pb-c.h"
         \\
@@ -463,7 +460,6 @@ const specs = [_]SuiteSpec{
         \\#include "ble_hci_c6link.h"
         \\#include "c6_ble_hci.h"
         \\#include "ra8_c6link.h"
-        \\#include "ra8_c6_model.h"
         \\#include "ra8_fake_mmap.h"
         \\
         ,
@@ -495,7 +491,6 @@ const specs = [_]SuiteSpec{
         \\#include "nimble/nimble_port.h"
         \\#include "nimble_port_alloc.h"
         \\#include "ra8_c6link.h"
-        \\#include "ra8_c6_model.h"
         \\#include "ra8_fake_mmap.h"
         \\
         ,
@@ -525,7 +520,6 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_wifi_c6link.h"
         \\#include "ra8_c6link.h"
         \\#include "ra8_c6link_wifi.h"
-        \\#include "ra8_c6_model.h"
         \\#include "esp_hosted_rpc.pb-c.h"
         \\
         ,
@@ -601,6 +595,7 @@ pub fn wireWirelessNetSuites(b: *std.Build, ctx: special.SpecialContext) usize {
         });
         test_mod.addImport("c", c_mod);
         test_mod.addImport("ra8_io", ctx.bundle.zig_archives.ra8_io.root_module);
+        test_mod.addImport("c6_model_api", mocks_support.c6ModelApiModule(b, ctx.target, ctx.c_optimize));
 
         for (spec.extra_include_dirs) |dir| test_mod.addIncludePath(b.path(dir));
         paths.addCommonIncludes(b, test_mod, ctx.bundle.c6proto);

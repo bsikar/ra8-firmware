@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const sp_util = @import("fs_sparse_backend_test_util.zig").forC(c);
 
 const k_lm_disk_blocks: u64 = 0x180000000;
 const k_lm_window_base: u64 = 0x100000000;
@@ -32,8 +33,8 @@ const k_lm_payload: usize = 12288;
 const k_lm_seed: u8 = 0xB5;
 const k_lm_byte_mask: u32 = 0xFF;
 
-var s_sp: c.sparse_disk_t = std.mem.zeroes(c.sparse_disk_t);
-var s_win: c.sparse_window_t = std.mem.zeroes(c.sparse_window_t);
+var s_sp: sp_util.sparse_disk_t = std.mem.zeroes(sp_util.sparse_disk_t);
+var s_win: sp_util.sparse_window_t = std.mem.zeroes(sp_util.sparse_window_t);
 
 const s_lm_basic_guid = [k_lm_guid_len]u8{
     0xA2, 0xA0, 0xD0, 0xEB, 0xE5, 0xB9, 0x33, 0x44,
@@ -47,25 +48,25 @@ fn lmPut64(sec: []u8, off: usize, v: u64) void {
 }
 
 fn lmWriteGpt() void {
-    var sec: [c.k_sp_sector_max]u8 = @splat(0);
+    var sec: [sp_util.k_sp_sector_max]u8 = @splat(0);
 
     sec[k_lm_off_part0_type] = k_lm_type_gpt;
     sec[k_lm_off_part0_lba] = 1;
     sec[k_lm_off_sig_lo] = k_lm_sig_lo;
     sec[k_lm_off_sig_hi] = k_lm_sig_hi;
-    c.internal_sp_poke(&s_sp, 0, &sec);
+    sp_util.internal_sp_poke(&s_sp, 0, &sec);
 
     @memset(&sec, 0);
     @memcpy(sec[0..8], "EFI PART");
     lmPut64(&sec, k_lm_off_entry_lba, k_lm_gpt_arr_lba);
     sec[k_lm_off_entry_cnt] = k_lm_entry_count;
     sec[k_lm_off_entry_size] = k_lm_entry_bytes;
-    c.internal_sp_poke(&s_sp, k_lm_gpt_hdr_lba, &sec);
+    sp_util.internal_sp_poke(&s_sp, k_lm_gpt_hdr_lba, &sec);
 
     @memset(&sec, 0);
     @memcpy(sec[0..k_lm_guid_len], &s_lm_basic_guid);
     lmPut64(&sec, k_lm_ent_first_lba, k_lm_volume_lba);
-    c.internal_sp_poke(&s_sp, k_lm_gpt_arr_lba, &sec);
+    sp_util.internal_sp_poke(&s_sp, k_lm_gpt_arr_lba, &sec);
 }
 
 fn lmPattern(buf: []u8, seed: u8) void {
@@ -75,12 +76,12 @@ fn lmPattern(buf: []u8, seed: u8) void {
 }
 
 fn setupLargeMedia() !void {
-    c.internal_sp_init(&s_sp, k_lm_disk_blocks, k_lm_bps);
+    sp_util.internal_sp_init(&s_sp, k_lm_disk_blocks, k_lm_bps);
     s_win.disk = &s_sp;
     s_win.base = k_lm_window_base;
     s_win.count = k_lm_window_blocks;
 
-    const wbe = c.internal_spw_backend(&s_win);
+    const wbe = sp_util.internal_spw_backend(&s_win);
     var opts: c.ra8_fs_format_opts_t = std.mem.zeroes(c.ra8_fs_format_opts_t);
     opts.type = c.k_ra8_fs_type_exfat;
     opts.label = "TBVOL";
@@ -92,7 +93,7 @@ fn setupLargeMedia() !void {
 test "large media: exFAT volume at 2 TiB mounts through its GPT entry" {
     try setupLargeMedia();
 
-    const be = c.internal_sp_backend(&s_sp);
+    const be = sp_util.internal_sp_backend(&s_sp);
     var m: ?*c.ra8_fs_mount_t = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&be, &m));
     try std.testing.expectEqual(c.k_ra8_fs_type_exfat, m.?.type);
@@ -110,7 +111,7 @@ test "large media: exFAT volume at 2 TiB mounts through its GPT entry" {
 test "large media: files round-trip through absolute LBAs past 2^32" {
     try setupLargeMedia();
 
-    const be = c.internal_sp_backend(&s_sp);
+    const be = sp_util.internal_sp_backend(&s_sp);
     var m: ?*c.ra8_fs_mount_t = null;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&be, &m));
 
@@ -135,5 +136,5 @@ test "large media: files round-trip through absolute LBAs past 2^32" {
 
     try std.testing.expect(s_sp.max_written > k_lm_volume_lba);
     try std.testing.expect(s_sp.max_read > k_lm_volume_lba);
-    try std.testing.expect(s_sp.stored < c.k_sp_slots);
+    try std.testing.expect(s_sp.stored < sp_util.k_sp_slots);
 }

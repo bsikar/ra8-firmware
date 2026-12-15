@@ -7,6 +7,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const internal = @import("internal_types");
 
 const k_spool_attempts: u32 = 16;
 const k_spool_mode: c.mode_t = 0o600;
@@ -17,11 +18,11 @@ fn errnoVal() c_int {
 
 fn resolveParent(
     path: ?[*:0]const u8,
-    parent: *[c.k_ra8_fmt_host_path_cap]u8,
+    parent: *[internal.k_ra8_fmt_host_path_cap]u8,
 ) c.ra8_err_t {
     const path_z = path orelse return c.k_ra8_err_invalid_size;
     const path_slice = std.mem.span(path_z);
-    if (path_slice.len == 0 or path_slice.len >= c.k_ra8_fmt_host_path_cap) {
+    if (path_slice.len == 0 or path_slice.len >= internal.k_ra8_fmt_host_path_cap) {
         return c.k_ra8_err_invalid_size;
     }
     const parent_slice = if (std.mem.lastIndexOfScalar(u8, path_slice, '/')) |idx|
@@ -33,7 +34,7 @@ fn resolveParent(
     return c.k_ra8_ok;
 }
 
-fn buildSpoolName(attempt: u32, name: *[c.k_ra8_fmt_host_name_cap]u8) c.ra8_err_t {
+fn buildSpoolName(attempt: u32, name: *[internal.k_ra8_fmt_host_name_cap]u8) c.ra8_err_t {
     const pid: u64 = @intCast(c.getpid());
     const built = std.fmt.bufPrint(name[0 .. name.len - 1], ".ra8spool.{d}.{d}", .{
         pid,
@@ -48,7 +49,7 @@ fn internalAppend(
     bytes: ?[*]const u8,
     len: usize,
 ) callconv(.c) c.ra8_err_t {
-    const state: *c.ra8_fmt_host_spool_t = @ptrCast(@alignCast(ctx orelse return c.k_ra8_err_invalid_state));
+    const state: *internal.ra8_fmt_host_spool_t = @ptrCast(@alignCast(ctx orelse return c.k_ra8_err_invalid_state));
     if (state.fd < 0 or state.sealed or (bytes == null and len != 0) or
         @as(u64, len) > (std.math.maxInt(u64) - state.position))
     {
@@ -75,7 +76,7 @@ fn internalAppend(
 }
 
 fn internalSeal(ctx: ?*anyopaque, expected_size: u64) callconv(.c) c.ra8_err_t {
-    const state: *c.ra8_fmt_host_spool_t = @ptrCast(@alignCast(ctx orelse return c.k_ra8_err_invalid_state));
+    const state: *internal.ra8_fmt_host_spool_t = @ptrCast(@alignCast(ctx orelse return c.k_ra8_err_invalid_state));
     if (state.fd < 0 or state.sealed) {
         return c.k_ra8_err_invalid_state;
     }
@@ -99,7 +100,7 @@ fn internalRead(
     len: usize,
     got: ?*usize,
 ) callconv(.c) c.ra8_err_t {
-    const state: *c.ra8_fmt_host_spool_t = @ptrCast(@alignCast(ctx orelse return c.k_ra8_err_invalid_state));
+    const state: *internal.ra8_fmt_host_spool_t = @ptrCast(@alignCast(ctx orelse return c.k_ra8_err_invalid_state));
     const got_ptr = got orelse return c.k_ra8_err_invalid_state;
     if (state.fd < 0 or !state.sealed or (bytes == null and len != 0)) {
         return c.k_ra8_err_invalid_state;
@@ -125,8 +126,8 @@ fn internalRead(
     return c.k_ra8_ok;
 }
 
-fn createUnlinkedScratch(parent_fd: c_int, state: *c.ra8_fmt_host_spool_t) c.ra8_err_t {
-    var name: [c.k_ra8_fmt_host_name_cap]u8 = undefined;
+fn createUnlinkedScratch(parent_fd: c_int, state: *internal.ra8_fmt_host_spool_t) c.ra8_err_t {
+    var name: [internal.k_ra8_fmt_host_name_cap]u8 = undefined;
     var attempt: u32 = 0;
     while (attempt < k_spool_attempts) : (attempt += 1) {
         const rc = buildSpoolName(attempt, &name);
@@ -159,17 +160,17 @@ fn createUnlinkedScratch(parent_fd: c_int, state: *c.ra8_fmt_host_spool_t) c.ra8
 /// Create an anonymous scratch file beside an anchored input path.
 pub export fn priv_fmt_host_spool_open(
     anchor_path: ?[*:0]const u8,
-    state: ?*c.ra8_fmt_host_spool_t,
+    state: ?*internal.ra8_fmt_host_spool_t,
     out: ?*c.ra8_fmt_spool_t,
 ) callconv(.c) c.ra8_err_t {
     const anchor_z = anchor_path orelse return c.k_ra8_err_null_ptr;
     const st = state orelse return c.k_ra8_err_null_ptr;
     const out_ptr = out orelse return c.k_ra8_err_null_ptr;
-    st.* = std.mem.zeroes(c.ra8_fmt_host_spool_t);
+    st.* = std.mem.zeroes(internal.ra8_fmt_host_spool_t);
     st.fd = -1;
     out_ptr.* = std.mem.zeroes(c.ra8_fmt_spool_t);
 
-    var parent: [c.k_ra8_fmt_host_path_cap]u8 = undefined;
+    var parent: [internal.k_ra8_fmt_host_path_cap]u8 = undefined;
     var rc = resolveParent(anchor_z, &parent);
     if (rc != c.k_ra8_ok) {
         return rc;
@@ -193,7 +194,7 @@ pub export fn priv_fmt_host_spool_open(
 }
 
 /// Close an anonymous scratch artifact.
-pub export fn priv_fmt_host_spool_close(state: ?*c.ra8_fmt_host_spool_t) callconv(.c) void {
+pub export fn priv_fmt_host_spool_close(state: ?*internal.ra8_fmt_host_spool_t) callconv(.c) void {
     const st = state orelse return;
     if (st.fd >= 0) {
         _ = c.close(st.fd);

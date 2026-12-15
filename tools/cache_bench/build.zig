@@ -57,17 +57,11 @@ pub fn build(b: *std.Build) void {
         \\#include <time.h>
         \\#include <unistd.h>
         \\#include "book_chunked.h"
-        \\#include "cache_bench.h"
-        \\#include "cache_bench_host.h"
-        \\#include "cache_bench_io.h"
         \\#include "miniz.h"
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
         \\#include "ra8_vmem.h"
         \\#include "ra8_vsource.h"
-        \\#include "sweep_block.h"
-        \\#include "sweep_block_internal.h"
-        \\#include "trace.h"
         \\
     );
     const cb_translator: Translator = .init(b.dependency("translate_c", .{}), .{
@@ -85,7 +79,6 @@ pub fn build(b: *std.Build) void {
     cb_translator.defineCMacro("MINIZ_NO_MALLOC", "1");
     cb_translator.defineCMacro("MINIZ_NO_STDIO", "1");
     cb_translator.defineCMacro("MINIZ_NO_TIME", "1");
-    cb_translator.addIncludePath(b.path("inc"));
     cb_translator.addIncludePath(core_include_dir);
     cb_translator.addIncludePath(mem_lib.getEmittedIncludeTree());
     cb_translator.addIncludePath(book_lib.getEmittedIncludeTree());
@@ -93,12 +86,20 @@ pub fn build(b: *std.Build) void {
 
     // Pure-Zig engine object exposing all C ABI symbols declared in inc/*.h
     // (excludes cache_bench_report.zig, which defines main).
+    const internal_types_mod = b.createModule(.{
+        .root_source_file = b.path("src/internal_types.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    internal_types_mod.addImport("c", cb_translator.mod);
+
     const engine_mod = b.createModule(.{
         .root_source_file = b.path("src/cache_bench.zig"),
         .target = target,
         .optimize = optimize,
     });
     engine_mod.addImport("c", cb_translator.mod);
+    engine_mod.addImport("internal_types", internal_types_mod);
     linkBackendLibs(engine_mod, mem_lib, book_lib, miniz_lib);
     const engine_obj = b.addObject(.{
         .name = "cache_bench_engine",
@@ -111,6 +112,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     mod.addImport("c", cb_translator.mod);
+    mod.addImport("internal_types", internal_types_mod);
     mod.addObject(engine_obj);
     linkBackendLibs(mod, mem_lib, book_lib, miniz_lib);
     const exe = b.addExecutable(.{ .name = "cache_bench", .root_module = mod });
@@ -123,6 +125,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     tmod.addImport("c", cb_translator.mod);
+    tmod.addImport("internal_types", internal_types_mod);
     tmod.addObject(engine_obj);
     linkBackendLibs(tmod, mem_lib, book_lib, miniz_lib);
     const contract_tests = b.addTest(.{ .name = "test_cache_bench", .root_module = tmod });

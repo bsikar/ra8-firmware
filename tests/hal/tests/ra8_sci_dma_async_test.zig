@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const fake_dma = @import("fake_dma.zig").forC(c);
 
 const k_t_dma_ch_unset: u8 = 0xFF;
 const k_t_rdr_byte: u8 = 0x42;
@@ -69,10 +70,10 @@ test "ra8_sci_write_dma: buffer streams into TDR via DMA" {
     );
     try std.testing.expect(dma_ch < 8);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_dma_memcpy(dma_ch));
+    try std.testing.expectEqual(c.k_ra8_ok, fake_dma.ra8_fake_dma_memcpy(dma_ch));
     try std.testing.expectEqual(@as(u32, 0xDD), c.ra8_sci(0).*.TDR & 0xFF);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_dma_complete(dma_ch));
+    try std.testing.expectEqual(c.k_ra8_ok, fake_dma.ra8_fake_dma_complete(dma_ch));
     try std.testing.expectEqual(@as(i32, 1), s_dma_complete_count);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dma_release(dma_ch));
 }
@@ -93,12 +94,12 @@ test "ra8_sci_read_dma: RDR streams into buffer via DMA" {
     );
     try std.testing.expect(dma_ch < 8);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_dma_memcpy(dma_ch));
+    try std.testing.expectEqual(c.k_ra8_ok, fake_dma.ra8_fake_dma_memcpy(dma_ch));
     try std.testing.expectEqual(@as(u8, 0x42), out[0]);
     try std.testing.expectEqual(@as(u8, 0x42), out[1]);
     try std.testing.expectEqual(@as(u8, 0x42), out[2]);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_dma_complete(dma_ch));
+    try std.testing.expectEqual(c.k_ra8_ok, fake_dma.ra8_fake_dma_complete(dma_ch));
     try std.testing.expectEqual(@as(i32, 1), s_dma_complete_count);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dma_release(dma_ch));
 }

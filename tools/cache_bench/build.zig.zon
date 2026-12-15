@@ -18,7 +18,6 @@
         "build.zig",
         "build.zig.zon",
         "src",
-        "inc",
         "tests",
     },
 }
