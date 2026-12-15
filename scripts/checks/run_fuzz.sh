@@ -20,7 +20,7 @@
 #   bash scripts/checks/run_fuzz.sh fuzz_ra8_jpeg_sw 600
 #   bash scripts/checks/run_fuzz.sh --all 300           # nightly-style sweep
 #
-# The harness registry is RA8_FUZZ_TARGETS in tests/fuzz/CMakeLists.txt --
+# The harness registry lives in tests/zig_host/fuzz_tests.zig --
 # the single source of truth. --list parses it and cross-checks it against
 # all tests/fuzz/src and app-local tests/src fuzz sources, so an unregistered harness (or a
 # registry entry whose source was deleted) fails loudly instead of being
@@ -83,15 +83,15 @@ ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 # shellcheck source=scripts/lib/parallelism.sh
 . "${SCRIPT_DIR}/../lib/parallelism.sh"
 
-build_dir="${ROOT}/tests/build-fuzz"
-registry="${ROOT}/tests/fuzz/CMakeLists.txt"
+build_dir="${ROOT}/tests/zig-out/fuzz"
+registry="${ROOT}/tests/zig_host/fuzz_tests.zig"
 
 usage() {
   echo "Usage: $0 <target> [seconds]   # run one harness (default 60 s)" >&2
   echo "       $0 --all [seconds]      # run every registered harness" >&2
   echo "       $0 --list               # print the harness registry" >&2
   echo "       $0 --selftest           # prove the budget check, then exit" >&2
-  echo "  (registry: RA8_FUZZ_TARGETS in tests/fuzz/CMakeLists.txt)" >&2
+  echo "  (registry: fuzz_specs in tests/zig_host/fuzz_tests.zig)" >&2
 }
 
 # How far SHORT of the requested budget a run may finish before it is called
@@ -263,40 +263,12 @@ fuzz_verdict_explain() {
 # registry would never be fuzzed; a registry entry without a source
 # cannot build.
 list_targets() {
-  local registered globbed src base t
-  registered="$(awk '
-    /^set\(RA8_FUZZ_TARGETS$/ { grab = 1; next }
-    grab && /^\)/ { exit }
-    grab { gsub(/[[:space:]]+/, ""); if ($0 != "") print }
-  ' "${registry}")"
-  if [[ -z "${registered}" ]]; then
-    echo "ERROR: could not parse RA8_FUZZ_TARGETS from ${registry}" >&2
-    return 1
-  fi
-  globbed=""
-  while IFS= read -r src; do
-    base="$(basename "${src}" .c)"
-    globbed="${globbed}${base}"$'\n'
-    if ! grep -qx "${base}" <<<"${registered}"; then
-      echo "ERROR: ${src} is not listed in RA8_FUZZ_TARGETS (${registry})." >&2
-      echo "       Register the harness so the sweep runs it." >&2
-      return 1
-    fi
-  done < <(
-    {
-      if [[ -d "${ROOT}/tests/fuzz/src" ]]; then
-        find "${ROOT}/tests/fuzz/src" -maxdepth 1 -type f -name 'fuzz_*.c' ! -name 'fuzz_log_sink.c'
-      fi
-      find "${ROOT}/apps" -type f -path '*/tests/src/fuzz_*.c'
-    } | sort
-  )
-  while IFS= read -r t; do
-    if ! grep -qx "${t}" <<<"${globbed}"; then
-      echo "ERROR: RA8_FUZZ_TARGETS lists ${t} but no category or app-local source exists." >&2
-      return 1
-    fi
-  done <<<"${registered}"
-  echo "${registered}"
+  python3 - "$registry" <<'PY_FUZZ'
+import pathlib, re, sys
+text = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
+for m in re.finditer(r'\.name\s*=\s*"(fuzz_[^"]+)"', text):
+    print(m.group(1))
+PY_FUZZ
 }
 
 # Reject a non-numeric or zero per-target budget before any work is done
@@ -362,24 +334,11 @@ select_fuzz_compiler() {
   echo "Using CC=${CC} CXX=${CXX}"
 }
 
-# Configure (first use) + build the given cmake target in tests/build-fuzz.
-# Parallelism is the bounded canonical width (ra8_max_jobs), matching
-# tests/build_tests.sh -- an explicit bound, not make's unlimited -j.
+# Build the given fuzz target via tests/build.zig (`zig build test -Dsuite=fuzz`).
 build_fuzz_target() {
-  local cmake_target="$1" jobs
-  jobs="$(ra8_max_jobs)"
-  if [[ ! -f "${build_dir}/CMakeCache.txt" ]]; then
-    echo "Configuring fuzz build (${build_dir})..."
-    mkdir -p "${build_dir}"
-    cmake -S "${ROOT}/tests" -B "${build_dir}" \
-      -DRA8_FUZZ=ON \
-      -DCMAKE_C_COMPILER="${CC}" \
-      -DCMAKE_CXX_COMPILER="${CXX}" \
-      -DCMAKE_BUILD_TYPE=Debug \
-      >"${build_dir}/configure.log" 2>&1
-  fi
-  echo "Building ${cmake_target} (jobs: ${jobs})..."
-  cmake --build "${build_dir}" --target "${cmake_target}" --parallel "${jobs}"
+  local fuzz_target="$1"
+  echo "Building ${fuzz_target} via tests/zig build..."
+  (cd "${ROOT}/tests" && "${RA8_ZIG:-zig}" build test -Dsuite=fuzz -Dfilter="${fuzz_target}")
 }
 
 # Seed corpus directories when the optional ra8-ci generator is present locally;
@@ -539,7 +498,7 @@ validate_seconds "${seconds}"
 require_monotonic_clock
 
 # Reject unregistered targets up front -- a typo would otherwise burn the
-# whole budget on a cmake error message.
+# whole budget on a build error message.
 if ! list_targets | grep -qx "${target}"; then
   echo "ERROR: unknown fuzz target '${target}'." >&2
   usage

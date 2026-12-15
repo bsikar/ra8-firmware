@@ -64,7 +64,7 @@ const ErrCode = u16;
 // for the NS image (matching the full 256 KB NS_LOAD aperture) and
 // BLXNS-es to slot 1 of the NS vector table at the run base.
 // Invariant: matches RA8_NS_MRAM_ORIGIN / RA8_NS_OSPI_ORIGIN / RA8_NS_SRAM_ORIGIN
-// in libs/ra8_board_ek_ra8d2/ld/ns_memory_map.cmake.
+// in libs/ra8_board_ek_ra8d2/ld/ns_memory_map.zon.
 // ---------------------------------------------------------------------------
 
 const ns_load_base: usize = 0x02080000; // NS image LMA (Secure MRAM).

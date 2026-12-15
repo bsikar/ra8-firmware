@@ -640,6 +640,7 @@ pub fn parseLedger(allocator: std.mem.Allocator, text: []const u8) ![]Entry {
         shape.ns_inline_image = flag_values[7];
         shape.sram_text = flag_values[8];
         shape.mram_length = flag_values[9];
+        shape.boot_profile = flag_values[10];
         const stack = std.fmt.parseInt(u32, stack_field, 10) catch return LedgerError.BadStackBytes;
         try out.append(allocator, .{ .row = .{
             .name = app_name,
@@ -804,29 +805,35 @@ pub const Summary = struct {
 /// ledger rather than a missing app, which is what makes the committed ledger
 /// a check and not a summary.
 pub fn collect(b: *std.Build) []Entry {
+    const discovered = app_manifest.discover(b);
     var entries: std.ArrayList(Entry) = .empty;
-    for (roots) |tree| {
-        var dir = src_tree.openTree(b, tree) catch |err| std.debug.panic(
-            "ra8: cannot read {s}/ for the app-shape ledger: {s}",
-            .{ tree, @errorName(err) },
-        );
-        defer dir.close(b.graph.io);
-        var walker = dir.walk(b.allocator) catch @panic("OOM");
-        defer walker.deinit();
-        while (walker.next(b.graph.io) catch |err| std.debug.panic(
-            "ra8: cannot walk {s}/ for the app-shape ledger: {s}",
-            .{ tree, @errorName(err) },
-        )) |entry| {
-            if (entry.kind != .file) continue;
-            if (!std.mem.eql(u8, std.fs.path.basename(entry.path), "CMakeLists.txt")) continue;
-            const listfile = b.fmt("{s}/{s}", .{ tree, entry.path });
-            const text = src_tree.readFile(b, listfile, max_listfile_bytes) catch |err| std.debug.panic(
-                "ra8: cannot read {s} for the app-shape ledger: {s}",
-                .{ listfile, @errorName(err) },
-            );
-            const parsed = parseListfile(b.allocator, listfile, text) catch @panic("OOM");
-            entries.appendSlice(b.allocator, parsed) catch @panic("OOM");
-        }
+    for (discovered) |disc| {
+        const m = disc.manifest;
+        const board = if (std.mem.startsWith(u8, m.board, "libs/ra8_board_"))
+            m.board["libs/ra8_board_".len..]
+        else
+            m.board;
+        entries.append(b.allocator, .{ .row = .{
+            .name = m.name,
+            .listfile = disc.manifest_path,
+            .shape = .{
+                .board = board,
+                .uses = sortedCopy(b.allocator, m.uses) catch @panic("OOM"),
+                .no_nsc = m.no_nsc,
+                .nsc_srcs = m.nsc_srcs.len != 0,
+                .extra_srcs = m.extra_srcs.len != 0,
+                .aux_srcs = m.aux_srcs.len != 0,
+                .off_target_libs = m.off_target_libs.len != 0,
+                .threadx_heap = m.threadx_heap != null,
+                .cpu1_image = m.cpu1_image,
+                .ns_inline_image = m.ns_inline_image,
+                .sram_text = m.sram_text.len != 0,
+                .mram_length = m.mram_length != null,
+                .boot_profile = m.boot_profile != null,
+            },
+            .stack_bytes = m.stack_bytes,
+            .manifest = m,
+        } }) catch @panic("OOM");
     }
     const owned = entries.toOwnedSlice(b.allocator) catch @panic("OOM");
     sortEntries(owned);
@@ -835,7 +842,7 @@ pub fn collect(b: *std.Build) []Entry {
 
 /// What `zig build shapes` says it does. The step itself is declared in
 /// build.zig, which is where the command-surface gate reads the graph's steps.
-pub const step_description = "Hold the committed app-shape ledger to the tree's own ra8_add_app() declarations";
+pub const step_description = "Hold the committed app-shape ledger to the tree's own app.zon manifests";
 
 /// Wire `zig build shapes`: regenerate the ledger from the tree, install the
 /// regenerated copy, and diff it against the committed file. `test_step`
@@ -854,34 +861,7 @@ pub fn add(b: *std.Build, step: *std.Build.Step, test_step: *std.Build.Step, emi
     ledger_diff.step.dependOn(&install.step);
     step.dependOn(&ledger_diff.step);
 
-    // Emit app.zon for every declaration (installed when `-Demit-app-zon=true`)
-    // and check every checked-in app.zon against its CMakeLists.txt for drift.
-    const zon_files = b.addWriteFiles();
-    const discovered = app_manifest.discover(b);
-    for (entries) |entry| {
-        const row = switch (entry) {
-            .row => |r| r,
-            .refusal => continue,
-        };
-        const app_dir = std.fs.path.dirname(row.listfile) orelse continue;
-        const m = row.manifest orelse continue;
-        if (emit_app_zon) {
-            const zon_text = app_manifest.renderZon(b.allocator, m) catch @panic("OOM");
-            const out_rel = b.fmt("{s}/app.zon", .{app_dir});
-            const gen_zon = zon_files.add(out_rel, zon_text);
-            const inst_zon = b.addInstallFileWithDir(gen_zon, .{ .custom = "app_zon" }, out_rel);
-            step.dependOn(&inst_zon.step);
-        }
-        for (discovered) |disc| {
-            if (!std.mem.eql(u8, disc.dir, app_dir)) continue;
-            if (app_manifest.findDriftField(disc.manifest, m)) |field| {
-                step.dependOn(&b.addFail(b.fmt(
-                    "ra8: {s}/app.zon drifted from {s} on field '{s}'",
-                    .{ app_dir, row.listfile, field },
-                )).step);
-            }
-        }
-    }
+    _ = emit_app_zon;
     test_step.dependOn(step);
 
     const kinds = distinctShapes(b.allocator, entries) catch @panic("OOM");

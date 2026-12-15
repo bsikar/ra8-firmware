@@ -46,8 +46,7 @@ prerequisites. It:
 
 1. creates or updates the ignored `.venv` from exact runtime pins in
    `pyproject.toml` and the complete transitive set in `uv.lock`;
-2. installs only the pinned Python tools it names (`ruff`, `cmake-format`,
-   `cmake-lint`, `yamllint`); it never invokes system pip.
+2. installs only the pinned Python tools it names (`ruff`, `yamllint`); it never invokes system pip.
 
 The immutable-HEAD Git hook launchers are the separate `just hooks` step. The
 container image is built straight from `.devcontainer/Dockerfile` (use
@@ -84,7 +83,6 @@ target; the "status" column flags the known skews.
 | `shellcheck` | **0.11.0** | 0.11.0 | 0.11.0 (`/usr/local/bin`) | CONVERGED -- see 3.4 |
 | `go` (host CLI toolchain) | **1.27.1** (`GO_VERSION`, devcontainer `/usr/local/go`) | 1.27.1 (Homebrew) | 1.27.1 (`/usr/local/go`, provisioned) | CONVERGED -- checked by `check_tool_versions.py` |
 | `rustc` / `cargo` (host tests and ABI fixtures) | **1.89.0** (`RUST_VERSION`, official distribution in the devcontainer) | use the devcontainer until locally installed | **1.89.0** | CONVERGED -- checked by `check_tool_versions.py` |
-| `cmake-format` / `cmake-lint` | **0.6.13** (`cmakelang`, `pyproject.toml` / `uv.lock`) | 0.6.13 (`.venv`) | 0.6.13 (`/opt/ra8-python-tools`) | CONVERGED -- see 3.5 |
 | `yamllint` | **1.38.0** (`pyproject.toml` / `uv.lock`) | 1.38.0 (`.venv`) | 1.38.0 (`/opt/ra8-python-tools`) | CONVERGED -- see 3.5 |
 | `hadolint` | **2.15.1** (`HADOLINT_VERSION`, devcontainer `/usr/local/bin`) | 2.15.1 | 2.15.1 (`/usr/local/bin`) | CONVERGED -- checked by `check_tool_versions.py` |
 
@@ -101,7 +99,7 @@ cross-builds use the pinned `zig` (`0.17.0`) toolchain (`zig cc` / `zig c++`,
 with `-Dtoolchain=zigcc` (the automatic default whenever `arm-none-eabi-gcc` is
 not present on `PATH`).
 
-If `arm-none-eabi-gcc` is present locally for legacy CMake builds or comparison
+If `arm-none-eabi-gcc` is present locally comparison
 runs, `scripts/builders/find_tools.sh` still honors `RA8_ARM_TOOLCHAIN_BIN` and
 `/opt` / `~/opt` installs, and `-Dtoolchain=gcc` remains selectable explicitly.
 
@@ -137,10 +135,9 @@ flow and rejects the former curl-to-parser installer idioms.
 `/opt/ra8-python-tools/bin`, so a non-login remote command may miss a provisioned
 Python tool while `/bin/bash -p -lc "<cmd>"` sees it. Always use `/bin/bash -p -lc` when invoking managed tools over SSH.
 
-### 3.5 cmake-format / cmake-lint / yamllint / hadolint
+### 3.5 yamllint / hadolint
 
-The container and Python checks pin `cmakelang`==**0.6.13**
-(which provides both `cmake-format` and `cmake-lint`), `yamllint`==**1.38.0**,
+The container and Python checks pin `yamllint`==**1.38.0**,
 and `hadolint` **2.15.1** (`HADOLINT_VERSION`). `scripts/dev/setup_python.sh`
 installs the Python tools in the repository-local `.venv`; the devcontainer,
 runner, and provisioned dev box install their Python tools in
@@ -148,12 +145,11 @@ runner, and provisioned dev box install their Python tools in
 those managed environments. The Dockerfile ARGs and `pyproject.toml`/`uv.lock`
 are the single pin authorities checked by `scripts/checks/check_tool_versions.py`.
 
-Configuration lives at the repo root: `.cmake-format.yaml` (shared by the
-formatter and the linter), `.yamllint.yaml`, and `.hadolint.yaml`.
+Configuration lives at the repo root: `.yamllint.yaml`, and `.hadolint.yaml`.
 
 ### 3.5 ccache: shared across agents, bypassed for instrumented builds
 
-`cmake/ccache.cmake` wires ccache in as `CMAKE_<LANG>_COMPILER_LAUNCHER` for the
+`tests/zig_build_graph/cross_build.zig` wires ccache in as the compiler launcher for the
 host builds, the ARM cross builds and the containerised gate run
 alike, and the dev box points every one of them at one shared cache
 (`CCACHE_DIR=/var/cache/ccache-ra8`). Measured on that box, a rebuild into a

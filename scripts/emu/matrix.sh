@@ -156,7 +156,7 @@ is_dualcore_embedded() { # elf src-dir -> 0 (true) if dual-core image
 build_and_resolve() { # app src-dir result-file -> "elf<TAB>note<TAB>extra core args"
   local app="$1" src_dir="$2" rf="$3"
   local elf note="" core_args="" ns="" cpu1=""
-  if [ -z "$src_dir" ] || ! CMAKE_BUILD_PARALLEL_LEVEL=1 \
+  if [ -z "$src_dir" ] || ! RA8_MAX_JOBS=1 \
     timeout "$build_timeout" just apps::build "$app" \
     >"$run_dir/$app.build.log" 2>&1; then
     printf 'BUILD_FAIL\tBUILD FAIL (see %s)\n' "$run_dir/$app.build.log" >"$rf"

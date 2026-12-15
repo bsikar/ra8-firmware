@@ -8,7 +8,7 @@
  * needs external SDRAM (compile_on_m33, ereader_m33) keep a local script and
  * override this one.
  *
- * The two windows below are the same numbers cpu1_memory_map.cmake gives the
+ * The two windows below are the same numbers cpu1_memory_map.zon gives the
  * M85 side (RA8_CPU1_IMAGE_ORIGIN/LENGTH, RA8_CPU1_SRAM_ORIGIN/LENGTH). They are
  * spelled here as well because ld cannot read a CMake variable; check_board_
  * memory_map.py is what keeps the two spellings honest.

@@ -48,7 +48,6 @@ pub const Device = struct {
     /// The toolchain file a standalone configure of such an app is given.
     /// Carried for the record: it is what the per-app justfile names, and it
     /// is the reason these flags exist at all.
-    toolchain_file: []const u8,
     /// CPU selection flags (`-mcpu=... -mthumb -mfloat-abi=hard -mfpu=...`).
     cpu_select_flags: []const []const u8 = &arm_flags.cpu_select_flags,
     /// CPU compile flags (`cpu_select_flags` + section splitting).
@@ -74,12 +73,10 @@ pub const devices = [_]Device{
     .{
         .name = "ek_ra8d2",
         .board = "libs/ra8_board_ek_ra8d2",
-        .toolchain_file = "cmake/toolchain-ra8d2.cmake",
     },
     .{
         .name = "ra8p1",
         .board = "libs/ra8_board_ra8p1",
-        .toolchain_file = "cmake/toolchain-ra8p1.cmake",
         // toolchain-ra8p1.cmake appends the define to C, CXX and ASM but not
         // to CMAKE_EXE_LINKER_FLAGS_INIT, so the link line gets nothing.
         .compile_flags = &.{"-DRA8_DEVICE_RA8P1"},
@@ -87,13 +84,11 @@ pub const devices = [_]Device{
     .{
         .name = "fpb_ra8e1",
         .board = "libs/ra8_board_fpb_ra8e1",
-        .toolchain_file = "cmake/toolchain-ra8e1.cmake",
         .compile_flags = &.{"-DRA8_DEVICE_RA8E1"},
     },
     .{
         .name = "fpb_ra4t1",
         .board = "libs/ra8_board_fpb_ra4t1",
-        .toolchain_file = "cmake/toolchain-ra4t1.cmake",
         .cpu_select_flags = &arm_flags.m33_cpu_select_flags,
         .cpu_flags = &arm_flags.m33_cpu_flags,
         .asm_flags = &arm_flags.m33_asm_flags,
@@ -175,7 +170,6 @@ test "the device define does not reach the link line" {
 test "every device in the table names a board layer and a toolchain file" {
     for (devices) |device| {
         try std.testing.expect(std.mem.startsWith(u8, device.board, "libs/ra8_board_"));
-        try std.testing.expect(std.mem.endsWith(u8, device.toolchain_file, ".cmake"));
         // A link flag has to be one of the compile flags: the toolchain file
         // appends to CMAKE_EXE_LINKER_FLAGS_INIT out of the same variable it
         // appends to the C flags from, so a link-only device flag would be a

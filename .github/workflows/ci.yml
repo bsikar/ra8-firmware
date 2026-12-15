@@ -227,13 +227,7 @@ jobs:
         run: zig build test test-soup shapes
       - name: Build and run host tests (shard ${{ matrix.shard }}/4)
         if: github.event_name != 'pull_request'
-        run: |
-          if grep -q 'b\.step("host-tests"' build.zig; then
-            zig build host-tests -Dshard=${{ matrix.shard }}/4
-          else
-            /bin/bash -p tests/build_tests.sh
-            /bin/bash -p tests/run_tests.sh --shard "${{ matrix.shard }}/4"
-          fi
+        run: zig build host-tests -Dshard=${{ matrix.shard }}/4
 
   eil-ek-ra8d2:
     needs: [gate]

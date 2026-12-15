@@ -148,9 +148,8 @@ fn getHostApps(alloc: std.mem.Allocator, io: std.Io, repo_root: []const u8) ![]A
     var out: std.ArrayList(AppInfo) = .empty;
     for (children.items) |name| {
         const app_dir = try std.fs.path.join(alloc, &.{ host_dir, name });
-        const cmake_p = try std.fs.path.join(alloc, &.{ app_dir, "CMakeLists.txt" });
-        const zon_p = try std.fs.path.join(alloc, &.{ app_dir, "build.zig" });
-        if (!fs_util.fileExists(io, cmake_p) and !fs_util.fileExists(io, zon_p)) continue;
+        const build_zig_p = try std.fs.path.join(alloc, &.{ app_dir, "build.zig" });
+        if (!fs_util.fileExists(io, build_zig_p)) continue;
         const parsed = try apps.parseDesc(alloc, io, app_dir);
         const desc = if (parsed.len > 0) parsed else try std.fmt.allocPrint(alloc, "Host application {s}", .{name});
         try out.append(alloc, .{

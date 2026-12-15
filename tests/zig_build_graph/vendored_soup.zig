@@ -205,15 +205,5 @@ pub fn addParityTests(
         .target = b.graph.host,
     });
     mod.addImport("build_graph", build_graph_mod);
-    const sources = [_]struct { name: []const u8, path: []const u8 }{
-        .{ .name = "cmake_app_sources", .path = "cmake/ra8_app/sources.cmake" },
-        .{ .name = "cmake_app_vendored", .path = "cmake/ra8_app/vendored.cmake" },
-        .{ .name = "cmake_shared_libs", .path = "cmake/ra8_shared_libs.cmake" },
-        .{ .name = "cmake_shared_libs_list", .path = "cmake/shared_libs/CMakeLists.txt" },
-        .{ .name = "cmake_tests_lib_srcs", .path = "tests/cmake/library_sources.cmake" },
-    };
-    for (sources) |src| {
-        mod.addAnonymousImport(src.name, .{ .root_source_file = b.path(src.path) });
-    }
     zig_test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = mod })).step);
 }

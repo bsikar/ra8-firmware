@@ -35,7 +35,7 @@ run name="":
         exit $?
     fi
 
-    # Dispatch suites owned by the root Zig build graph directly without invoking CMake.
+    # Dispatch suites owned by the root Zig build graph directly.
     if python3 - "${REGEX}" <<'PY_ZIG_SUITE'
     import pathlib, re, sys
 
@@ -64,7 +64,7 @@ run name="":
     "{{ just_executable() }}" tests::build
 
     if [ "${REGEX}" = "all" ] || [ "{{ name }}" = "all" ]; then
-        bash tests/run_tests.sh
+        "${RA8_ZIG:-zig}" build host-tests
         exit $?
     elif [ "${REGEX}" = "hal" ]; then
         REGEX="test_ra8_(adc|dac|gpt|i2c|i3c|spi|sci|can|ether|usb_dcd|usb_hcd|sdhi|xspi|mipi|glcdc|pdg|pcntr|iwdt|wdt|lpm|rtc|cgc|fcu|gpio|icu|ipc|isr|mstp|pdm|poeg|pwr|reset|scb|systick|time|timer)"
@@ -80,4 +80,4 @@ run name="":
         REGEX="test_ra8_(net|layer3|nsc|rmac|tls_net)"
     fi
 
-    bash tests/run_tests.sh -R "$REGEX"
+    (cd tests && "${RA8_ZIG:-zig}" build test -Dfilter="$REGEX")

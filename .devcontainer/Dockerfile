@@ -62,7 +62,6 @@ RUN echo 'APT::Sandbox::User "root";' > /etc/apt/apt.conf.d/01sandbox
 RUN apt-get update && apt-get install -y --no-install-recommends \
       build-essential \
       ca-certificates \
-      cmake \
       curl \
       gcc-14 \
       g++-14 \
@@ -71,7 +70,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       jq \
       libcurl4-openssl-dev \
       locales \
-      ninja-build \
       openssh-client \
       openssl \
       pkg-config \
@@ -153,7 +151,6 @@ RUN set -eux; \
       --python "${PYTHON_TOOL_VENV}/bin/python3"; \
     "${PYTHON_TOOL_VENV}/bin/python3" -c "import PIL, clang.cindex, dotenv, kasa, serial, usb.core, yaml"; \
     "${PYTHON_TOOL_VENV}/bin/ruff" --version; \
-    "${PYTHON_TOOL_VENV}/bin/cmake-format" --version; \
     "${PYTHON_TOOL_VENV}/bin/yamllint" --version; \
     rm -f -- "${PYTHON_TOOL_VENV}/.lock"
 ENV PYTHONDONTWRITEBYTECODE="1" \
@@ -222,11 +219,9 @@ RUN set -eux; \
     rm -rf /tmp/shellcheck /tmp/shellcheck.tar.xz /tmp/shfmt; \
     ruff --version; shellcheck --version | grep '^version:'; shfmt --version
 
-# cmake-format / cmake-lint / yamllint -- the tools the lint-cmake and lint-yaml
-# gates need. Both gates call require_cmd and FAIL rather than skip, so without
-# these the containerised the gate suite could never pass.
+# yamllint -- the tool the lint-yaml gate needs.
 RUN set -eux; \
-    cmake-format --version; cmake-lint --version; yamllint --version
+    yamllint --version
 
 # Go -- the host CLI toolchain. apps/host/cbz2jof is Go: its CMake
 # find_program(go REQUIRED), the lint-go gate (gofmt + go vet), and the

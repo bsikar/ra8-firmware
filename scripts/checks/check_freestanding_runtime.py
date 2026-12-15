@@ -753,17 +753,11 @@ def _check_ra8_freestanding_build_files(repo_root: pathlib.Path) -> list[str]:
     # Build-system declarations always exist, so this half of the check can
     # never pass vacuously: the toolchain must discriminate target builds
     # with RA8_FREESTANDING even when no compile database was generated.
-    toolchain = repo_root / "cmake" / "toolchain-ra8d2.cmake"
-    if not toolchain.is_file():
-        failures.append("cmake/toolchain-ra8d2.cmake not found")
-    elif "RA8_FREESTANDING" not in toolchain.read_text(encoding="utf-8"):
-        failures.append("cmake/toolchain-ra8d2.cmake does not define RA8_FREESTANDING")
-
-    add_app = repo_root / "cmake" / "ra8_add_app.cmake"
-    if not add_app.is_file():
-        failures.append("cmake/ra8_add_app.cmake not found")
-    elif "RA8_FREESTANDING" not in add_app.read_text(encoding="utf-8"):
-        failures.append("cmake/ra8_add_app.cmake does not define RA8_FREESTANDING")
+    arm_flags = repo_root / "tests" / "zig_build_graph" / "arm_flags.zig"
+    if not arm_flags.is_file():
+        failures.append("tests/zig_build_graph/arm_flags.zig not found")
+    elif "RA8_FREESTANDING" not in arm_flags.read_text(encoding="utf-8"):
+        failures.append("tests/zig_build_graph/arm_flags.zig does not define RA8_FREESTANDING")
     return failures
 
 

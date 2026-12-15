@@ -226,18 +226,6 @@ pub fn build(b: *std.Build) void {
     // This file and just/zig.just, so command_surface_test.zig can hold the
     // steps declared here to the recipes that expose them.
     command_surface.addSources(b, graph_test_module);
-    // The root CMakeLists, so build_type_test.zig can hold the three
-    // configurations against the listfile that declares them.
-    graph_test_module.addAnonymousImport("root_cmakelists_source", .{
-        .root_source_file = b.path("CMakeLists.txt"),
-    });
-    // And cmake/ra8_app/zig_libs.cmake, so zig_archive_test.zig can hold the
-    // optimisation a migrated archive is cross-built at to the rule that
-    // decides it under CMake. build.zig itself already arrives above,
-    // through command_surface.addSources.
-    graph_test_module.addAnonymousImport("zig_libs_cmake_source", .{
-        .root_source_file = b.path("cmake/ra8_app/zig_libs.cmake"),
-    });
     // And the cross-image wiring itself, which is where the archive request
     // lives since RA8FW-362 split it out of this file: the same rule has to read
     // the file that actually asks for the archive, not the one that used to.
@@ -249,18 +237,6 @@ pub fn build(b: *std.Build) void {
     // table to every kind of app the tree actually has.
     graph_test_module.addAnonymousImport("app_shape_ledger_source", .{
         .root_source_file = b.path(app_shapes.ledger_path),
-    });
-    graph_test_module.addAnonymousImport("ra8_add_app_cmake_source", .{
-        .root_source_file = b.path("cmake/ra8_add_app.cmake"),
-    });
-    graph_test_module.addAnonymousImport("cmake_presets_source", .{
-        .root_source_file = b.path("CMakePresets.json"),
-    });
-    graph_test_module.addAnonymousImport("ereader_cmakelists_source", .{
-        .root_source_file = b.path("apps/board/stand_alone/ereader/CMakeLists.txt"),
-    });
-    graph_test_module.addAnonymousImport("dfu_bootloader_cmakelists_source", .{
-        .root_source_file = b.path("examples/ek_ra8d2/hw_validated/hil/dfu_bootloader/CMakeLists.txt"),
     });
 
     app_manifest.addTests(b, zig_test_step, graph_test_module);

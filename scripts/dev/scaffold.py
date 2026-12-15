@@ -108,45 +108,34 @@ void {name}_init(void)
 }}
 """
 
-_SHARED_LIB_CMAKE_TMPL = """# SPDX-License-Identifier: MIT
-# Copyright (c) 2026 Brighton Sikarskie
-cmake_minimum_required(VERSION 3.20)
-project({name} C)
+_SHARED_LIB_BUILD_ZIG_TMPL = """//! SPDX-License-Identifier: MIT
+const std = @import("std");
 
-set(CMAKE_C_STANDARD 23)
-set(CMAKE_C_STANDARD_REQUIRED ON)
-
-add_library({name} STATIC src/{name}.c)
-target_include_directories({name} PUBLIC inc PRIVATE src)
-target_compile_options({name} PRIVATE -Wall -Wextra -Werror)
+pub fn build(b: *std.Build) void {{
+    const target = b.standardTargetOptions(.{{}});
+    const optimize = b.standardOptimizeOption(.{{}});
+    _ = b.addModule("{name}", .{{
+        .root_source_file = b.path("src/{name}.zig"),
+        .target = target,
+        .optimize = optimize,
+    }});
+}}
 """
 
-_HOST_CMAKE_TMPL = """# SPDX-License-Identifier: MIT
-# Copyright (c) 2026 Brighton Sikarskie
-cmake_minimum_required(VERSION 3.20)
-project({name} C)
+_HOST_BUILD_ZIG_TMPL = """//! SPDX-License-Identifier: MIT
+const std = @import("std");
 
-set(CMAKE_C_STANDARD 23)
-set(CMAKE_C_STANDARD_REQUIRED ON)
-
-add_executable(
-  {name}
-  src/main.c
-  src/{name}.c
-)
-
-target_include_directories(
-  {name} PRIVATE inc
-)
-target_compile_options({name} PRIVATE -Wall -Wextra -Werror)
-
-# Unit Tests
-enable_testing()
-add_executable(test_{name} tests/src/test_{name}.c src/{name}.c)
-target_include_directories(test_{name} PRIVATE inc)
-target_compile_definitions(test_{name} PRIVATE RA8_OFF_TARGET TEST_MODE)
-target_compile_options(test_{name} PRIVATE -Wall -Wextra -Werror)
-add_test(NAME test_{name} COMMAND test_{name})
+pub fn build(b: *std.Build) void {{
+    const exe = b.addExecutable(.{{
+        .name = "{name}",
+        .root_module = b.createModule(.{{
+            .root_source_file = b.path("src/main.zig"),
+            .target = b.graph.host,
+            .optimize = b.standardOptimizeOption(.{{}}),
+        }}),
+    }});
+    b.installArtifact(exe);
+}}
 """
 
 _HOST_MAIN_TMPL = """/**
@@ -192,27 +181,12 @@ int main(void)
 }}
 """
 
-_FW_CMAKE_TMPL = """# SPDX-License-Identifier: MIT
-# Copyright (c) 2026 Brighton Sikarskie
-cmake_minimum_required(VERSION 3.20)
-
-get_directory_property(_ra8_has_parent PARENT_DIRECTORY)
-if(NOT _ra8_has_parent)
-  project({name} LANGUAGES C ASM)
-endif()
-
-set(_d "${{CMAKE_CURRENT_SOURCE_DIR}}")
-while(NOT EXISTS "${{_d}}/cmake/ra8_add_app.cmake" AND NOT "${{_d}}" STREQUAL "/")
-  get_filename_component(_d "${{_d}}" DIRECTORY)
-endwhile()
-include("${{_d}}/cmake/ra8_add_app.cmake")
-
-ra8_add_app(
-  NAME {name}
-  STACK_BYTES 2200
-  DESCRIPTION "{desc}"
-  # LIBS my_lib
-)
+_FW_APP_ZON_TMPL = """.{{
+    .name = "{name}",
+    .stack_bytes = 2200,
+    .description = "{desc}",
+    // .libs = .{{ "my_lib" }},
+}}
 """
 
 _FW_MAIN_TMPL = """/**
@@ -250,7 +224,7 @@ def scaffold_lib(repo_root: Path, name: str) -> None:
     create_file(lib_dir / "src" / f"{name}.c", _LIB_SRC_TMPL.format(name=name, desc=desc))
     print(
         f"\nLibrary {name} scaffolded! You can now depend on it using "
-        f"LIBS {name} in an app's CMakeLists.txt."
+        f".libs = .{{ \"{name}\" }} in an app's app.zon."
     )
 
 
@@ -259,8 +233,8 @@ def scaffold_shared_lib(repo_root: Path, name: str) -> None:
     app_dir = repo_root / "apps" / "shared_libs" / name
     desc = f"Shared Library: {name}"
     create_file(
-        app_dir / "CMakeLists.txt",
-        _SHARED_LIB_CMAKE_TMPL.format(name=name, desc=desc),
+        app_dir / "build.zig",
+        _SHARED_LIB_BUILD_ZIG_TMPL.format(name=name, desc=desc),
     )
     create_file(
         app_dir / "src" / f"{name}.c",
@@ -277,7 +251,7 @@ def scaffold_host_app(repo_root: Path, name: str) -> None:
     """Create a host-application skeleton and its unit test."""
     app_dir = repo_root / "apps" / "host" / name
     desc = f"macOS Host App: {name}"
-    create_file(app_dir / "CMakeLists.txt", _HOST_CMAKE_TMPL.format(name=name, desc=desc))
+    create_file(app_dir / "build.zig", _HOST_BUILD_ZIG_TMPL.format(name=name, desc=desc))
     create_file(app_dir / "src" / "main.c", _HOST_MAIN_TMPL.format(name=name, desc=desc))
     create_file(app_dir / "src" / f"{name}.c", _LIB_SRC_TMPL.format(name=name, desc=desc))
     create_file(
@@ -300,7 +274,7 @@ def scaffold_firmware_app(repo_root: Path, app_type: str, name: str) -> None:
         app_dir = repo_root / "apps" / "board" / "stand_alone" / name
         desc = f"Standalone App: {name}"
 
-    create_file(app_dir / "CMakeLists.txt", _FW_CMAKE_TMPL.format(name=name, desc=desc))
+    create_file(app_dir / "app.zon", _FW_APP_ZON_TMPL.format(name=name, desc=desc))
     create_file(
         app_dir / "src" / "main.c",
         _FW_MAIN_TMPL.format(name=name, desc=desc),
@@ -336,11 +310,11 @@ def _name_template_selftest() -> list[str]:
     templates = (
         _HEADER_TMPL,
         _LIB_SRC_TMPL,
-        _SHARED_LIB_CMAKE_TMPL,
-        _HOST_CMAKE_TMPL,
+        _SHARED_LIB_BUILD_ZIG_TMPL,
+        _HOST_BUILD_ZIG_TMPL,
         _HOST_MAIN_TMPL,
         _HOST_TEST_TMPL,
-        _FW_CMAKE_TMPL,
+        _FW_APP_ZON_TMPL,
         _FW_MAIN_TMPL,
     )
     for index, template in enumerate(templates):

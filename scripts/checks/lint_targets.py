@@ -157,7 +157,6 @@ SUFFIX_LANG = {
     ".py": "python",
     ".sh": "shell",
     ".bash": "shell",
-    ".cmake": "cmake",
     ".yml": "yaml",
     ".yaml": "yaml",
     ".mk": "make",
@@ -169,7 +168,6 @@ SUFFIX_LANG = {
 
 # Exact basenames that carry no suffix but are unambiguously one language.
 BASENAME_LANG = {
-    "CMakeLists.txt": "cmake",
     "justfile": "just",
     "Justfile": "just",
 }
@@ -186,7 +184,7 @@ SHEBANG_LANG = {
     "python3": "python",
 }
 
-LANGUAGES = ("c", "python", "shell", "cmake", "yaml", "just", "ld", "zig", "go")
+LANGUAGES = ("c", "python", "shell", "yaml", "just", "ld", "zig", "go")
 
 
 def is_build_output_path(path: object) -> bool:
@@ -499,7 +497,7 @@ _IMAGE_MARKER_NAME = "vector_table.c"
 _IMAGE_MACROS = ("ra8_add_app", "ra8_add_ns_image")
 
 #: Where a directory declares how it is built.
-_BUILD_FILE = "CMakeLists.txt"
+_BUILD_FILE = "app.zon"
 
 _IMAGE_MACRO_RE = re.compile(r"^[ \t]*(?:" + "|".join(_IMAGE_MACROS) + r")[ \t]*\(", re.MULTILINE)
 
@@ -544,16 +542,8 @@ def firmware_app_dirs(paths: list[str] | None = None, root: Path | None = None) 
 
 
 def _links_an_image(build_file: Path) -> bool:
-    """Does this ``CMakeLists.txt`` invoke a macro that links a firmware image?
-
-    Unreadable is False rather than an error: ``paths`` may name a fixture file
-    that was never written, and the pair rule still classifies such a tree.
-    """
-    try:
-        text = build_file.read_text(encoding="utf-8", errors="replace")
-    except OSError:
-        return False
-    return bool(_IMAGE_MACRO_RE.search(text))
+    """Return True if an ``app.zon`` firmware manifest exists."""
+    return build_file.is_file()
 
 
 def _seed_enumeration_fixture(root: Path) -> None:

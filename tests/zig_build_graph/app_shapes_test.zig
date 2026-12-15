@@ -36,7 +36,6 @@ const Entry = app_shapes.Entry;
 const LedgerError = app_shapes.LedgerError;
 const default_board = app_shapes.default_board;
 const default_stack_bytes = app_shapes.default_stack_bytes;
-const parseListfile = app_shapes.parseListfile;
 const parseLedger = app_shapes.parseLedger;
 const renderLedger = app_shapes.renderLedger;
 const distinctShapes = app_shapes.distinctShapes;
@@ -44,16 +43,12 @@ const countRows = app_shapes.countRows;
 const countRefusals = app_shapes.countRefusals;
 const rowsWithShape = app_shapes.rowsWithShape;
 const uncoveredFor = app_shapes.uncoveredFor;
-const keywordLike = app_shapes.keywordLike;
-const keywordsFromCmake = app_shapes.keywordsFromCmake;
 
 /// The committed ledger, as the file on disk.
 const ledger_source = @embedFile("app_shape_ledger_source");
 
 /// cmake/ra8_add_app.cmake, so the keyword enum is held to the function that
 /// declares the keywords rather than to a memory of it.
-const add_app_cmake_source = @embedFile("ra8_add_app_cmake_source");
-
 /// Floors, so a parser that stops understanding the tree cannot report a
 /// clean, smaller ledger. Measured at 234 declarations in 234 listfiles, 20
 /// distinct shapes and no refusals; the floors sit below that, so ordinary
@@ -90,6 +85,7 @@ fn shapeOfTableApp(allocator: std.mem.Allocator, app: app_table.CrossApp) !Shape
         .ns_inline_image = app.ns_inline_image,
         .sram_text = app.sram_text.len != 0,
         .mram_length = app.mram_length != null,
+        .boot_profile = app.boot_profile != null,
     };
 }
 
@@ -252,125 +248,6 @@ test "no entry in the uncovered table has gone stale" {
     }
 }
 
-test "the keyword enum is the keyword set cmake/ra8_add_app.cmake declares" {
-    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
-    defer arena.deinit();
-    const allocator = arena.allocator();
-    const declared = try keywordsFromCmake(allocator, add_app_cmake_source) orelse {
-        std.debug.print("ra8: cmake/ra8_add_app.cmake has no cmake_parse_arguments() call to read\n", .{});
-        return error.NoKeywordDeclaration;
-    };
-
-    const groups = [_]struct { group: app_shapes.Keyword.Group, names: []const []const u8 }{
-        .{ .group = .option, .names = declared.options },
-        .{ .group = .one_value, .names = declared.one_value },
-        .{ .group = .multi_value, .names = declared.multi_value },
-    };
-
-    var total: usize = 0;
-    for (groups) |group| {
-        total += group.names.len;
-        for (group.names) |name| {
-            const keyword = app_shapes.keywordOf(name) orelse {
-                std.debug.print("ra8: ra8_add_app() accepts {s}, which app_shapes.Keyword has no arm for\n", .{name});
-                return error.UnmodelledKeyword;
-            };
-            try std.testing.expectEqual(group.group, keyword.group());
-        }
-    }
-    // Both directions: no arm of the enum is a keyword the function stopped
-    // accepting.
-    try std.testing.expectEqual(std.enums.values(app_shapes.Keyword).len, total);
-}
-
-const fixture =
-    \\# A commented-out call, which must not be read as a declaration:
-    \\# ra8_add_app(NAME ghost_app)
-    \\ra8_add_app(
-    \\  NAME blink_fixture
-    \\  DESCRIPTION "two words and a (paren)"
-    \\  LIBS ra8_board_ek_ra8d2 ra8_io_bus
-    \\  STACK_BYTES 4096
-    \\)
-    \\
-    \\ra8_add_app(
-    \\  NAME tz_fixture
-    \\  BOARD ra8p1
-    \\  USES usbx threadx  # order must not matter
-    \\  NSC_SRCS ra8_nsc_cgc.c
-    \\  AUX_SRCS src/cpu1_main.c
-    \\  NO_NSC
-    \\)
-    \\
-;
-
-test "the block iterator reads real calls and skips commented ones" {
-    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
-    defer arena.deinit();
-    const entries = try parseListfile(arena.allocator(), "fixture/CMakeLists.txt", fixture);
-    try std.testing.expectEqual(@as(usize, 2), entries.len);
-    try std.testing.expectEqualStrings("blink_fixture", entries[0].row.name);
-    try std.testing.expectEqualStrings("tz_fixture", entries[1].row.name);
-}
-
-test "a declaration reduces to its shape, defaults included" {
-    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
-    defer arena.deinit();
-    const entries = try parseListfile(arena.allocator(), "fixture/CMakeLists.txt", fixture);
-
-    const blink = entries[0].row;
-    try std.testing.expectEqualStrings(default_board, blink.shape.board);
-    try std.testing.expectEqual(@as(usize, 0), blink.shape.uses.len);
-    try std.testing.expectEqual(@as(u32, 4096), blink.stack_bytes);
-    // LIBS is not part of a shape, so naming two libraries leaves every flag
-    // clear: this app is the same KIND as an app that names none.
-    try std.testing.expect(blink.shape.eql(.{ .board = default_board }));
-
-    const tz = entries[1].row;
-    try std.testing.expectEqualStrings("ra8p1", tz.shape.board);
-    // USES is sorted, so the fixture's `usbx threadx` compares equal to an
-    // app that says `threadx usbx`.
-    try std.testing.expect(tz.shape.eql(.{
-        .board = "ra8p1",
-        .uses = &.{ "threadx", "usbx" },
-        .nsc_srcs = true,
-        .aux_srcs = true,
-        .no_nsc = true,
-    }));
-    // STACK_BYTES unnamed means 2200, which is ra8_add_app()'s own default and
-    // not cmake/ra8_warnings.cmake's 2048.
-    try std.testing.expectEqual(default_stack_bytes, tz.stack_bytes);
-}
-
-test "a keyword-like token nobody declares is refused, not filed as a value" {
-    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
-    defer arena.deinit();
-    const entries = try parseListfile(
-        arena.allocator(),
-        "fixture/CMakeLists.txt",
-        "ra8_add_app(NAME x STACK_BYTES 2200 FUTURE_KEYWORD y)",
-    );
-    try std.testing.expectEqual(@as(usize, 1), entries.len);
-    try std.testing.expect(std.mem.indexOf(u8, entries[0].refusal.reason, "FUTURE_KEYWORD") != null);
-}
-
-test "a declaration with no NAME, and a STACK_BYTES that is not a number, are refused" {
-    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
-    defer arena.deinit();
-    const nameless = try parseListfile(arena.allocator(), "f/CMakeLists.txt", "ra8_add_app(LIBS ra8_io)");
-    try std.testing.expectEqualStrings("declaration names no NAME", nameless[0].refusal.reason);
-
-    const bad_stack = try parseListfile(
-        arena.allocator(),
-        "f/CMakeLists.txt",
-        "ra8_add_app(NAME x STACK_BYTES ${SOME_VAR})",
-    );
-    try std.testing.expect(std.mem.indexOf(u8, bad_stack[0].refusal.reason, "not a number") != null);
-
-    const orphan = try parseListfile(arena.allocator(), "f/CMakeLists.txt", "ra8_add_app(stray NAME x)");
-    try std.testing.expect(std.mem.indexOf(u8, orphan[0].refusal.reason, "before any keyword") != null);
-}
-
 test "the ledger round-trips both kinds of entry" {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();
@@ -378,12 +255,12 @@ test "the ledger round-trips both kinds of entry" {
     const entries = [_]Entry{
         .{ .row = .{
             .name = "tz_fixture",
-            .listfile = "fixture/CMakeLists.txt",
+            .listfile = "fixture/app.zon",
             .shape = .{ .board = "ra8p1", .uses = &.{ "threadx", "usbx" }, .nsc_srcs = true, .aux_srcs = true },
             .stack_bytes = 32768,
         } },
-        .{ .row = .{ .name = "bare", .listfile = "b/CMakeLists.txt", .shape = .{} } },
-        .{ .refusal = .{ .listfile = "c/CMakeLists.txt", .reason = "declaration names no NAME" } },
+        .{ .row = .{ .name = "bare", .listfile = "b/app.zon", .shape = .{} } },
+        .{ .refusal = .{ .listfile = "c/app.zon", .reason = "declaration names no NAME" } },
     };
     const text = try renderLedger(allocator, &entries);
     const read_back = try parseLedger(allocator, text);
@@ -478,36 +355,4 @@ test "the uncovered table is keyed by shape, not by name" {
     }) == null);
     // A shape the table cross-builds is not in here at all.
     try std.testing.expect(uncoveredFor(.{}) == null);
-}
-
-test "keywordLike catches a new keyword and leaves ordinary values alone" {
-    try std.testing.expect(keywordLike("FUTURE_KEYWORD"));
-    try std.testing.expect(keywordLike("USES"));
-    try std.testing.expect(!keywordLike("2200"));
-    try std.testing.expect(!keywordLike("src/main.c"));
-    try std.testing.expect(!keywordLike("${CMAKE_CURRENT_SOURCE_DIR}/x.c"));
-    try std.testing.expect(!keywordLike("ra8_io_bus"));
-}
-
-test "the keyword lists come out of the cmake source, and a missing call is null" {
-    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
-    defer arena.deinit();
-    const allocator = arena.allocator();
-    const parsed = try keywordsFromCmake(allocator,
-        \\function(ra8_add_app)
-        \\  cmake_parse_arguments(
-        \\    _RA8_APP
-        \\    "NO_NSC"
-        \\    "NAME;STACK_BYTES"
-        \\    "USES;LIBS"
-        \\    ${ARGN}
-        \\  )
-        \\endfunction()
-    ) orelse return error.TestUnexpectedResult;
-    try std.testing.expectEqual(@as(usize, 1), parsed.options.len);
-    try std.testing.expectEqualStrings("NO_NSC", parsed.options[0]);
-    try std.testing.expectEqual(@as(usize, 2), parsed.one_value.len);
-    try std.testing.expectEqualStrings("STACK_BYTES", parsed.one_value[1]);
-    try std.testing.expectEqualStrings("LIBS", parsed.multi_value[1]);
-    try std.testing.expect(try keywordsFromCmake(allocator, "function(other)\nendfunction()") == null);
 }

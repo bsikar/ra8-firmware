@@ -8,8 +8,6 @@
 *.s     text eol=lf
 *.S     text eol=lf
 # Build files
-CMakeLists.txt text eol=lf
-*.cmake        text eol=lf
 justfile       text eol=lf
 # Config
 *.yml  text eol=lf

@@ -59,37 +59,30 @@ def _make_synthetic_repo(root: Path) -> None:
         root / "libs/mid_b/build.zig.zon",
         '.{ .name = .mid_b, .dependencies = .{ .leaf_a = .{ .path = "../leaf_a" } } }\n',
     )
-    _write_text(
-        root / "libs/mid_b/CMakeLists.txt",
-        "# mid_b\ntarget_link_libraries(mid_b INTERFACE libs/leaf_a)\n",
-    )
+    _write_text(root / "libs/leaf_a/build.zig", "// leaf_a\n")
+    _write_text(root / "libs/mid_b/build.zig", "// mid_b\n")
 
     _write_text(root / "libs/ra8_board_fpb_ra4t1/inc/fpb4.h", "#pragma once\n")
     _write_text(root / "libs/ra8_board_fpb_ra4t1/src/board.c", '#include "fpb4.h"\n')
 
     _write_text(
-        root / "examples/ek_ra8d2/hw_validated/hil/blink/CMakeLists.txt",
-        'ra8_add_app(NAME blink DESCRIPTION "Blink (RA8D2)")\n',
+        root / "examples/ek_ra8d2/hw_validated/hil/blink/app.zon",
+        '.{ .name = "blink", .description = "Blink (RA8D2)" }\n',
     )
     _write_text(
-        root / "examples/ek_ra8d2/hw_validated/hil/widget_demo/CMakeLists.txt",
-        'ra8_add_app(NAME widget_demo DESCRIPTION "Widget (demo)" LIBS mid_b)\n',
+        root / "examples/ek_ra8d2/hw_validated/hil/widget_demo/app.zon",
+        '.{ .name = "widget_demo", .description = "Widget (demo)", .libs = .{"mid_b"} }\n',
     )
     _write_text(
-        root / "examples/ek_ra8d2/hw_validated/hil/other_demo/CMakeLists.txt",
-        'ra8_add_app(NAME other_demo DESCRIPTION "Other")\n',
+        root / "examples/ek_ra8d2/hw_validated/hil/other_demo/app.zon",
+        '.{ .name = "other_demo", .description = "Other" }\n',
     )
     _write_text(
-        root / "examples/fpb_ra4t1/blink_fpb_ra4t1/CMakeLists.txt",
-        'project(blink_fpb_ra4t1)\nset(_d "${_ra8_root}/libs/ra8_board_fpb_ra4t1")\n',
+        root / "examples/fpb_ra4t1/blink_fpb_ra4t1/app.zon",
+        '.{ .name = "blink_fpb_ra4t1", .board = "fpb_ra4t1" }\n',
     )
 
-    _write_text(
-        root / "tests/cmake/zig_libraries.cmake",
-        "ra8_add_zig_library(NAME leaf_a ZIG_ROOT ${FW_ROOT}/libs/leaf_a LIBRARY_NAME leaf_a)\n"
-        "ra8_add_zig_library(NAME mid_b ZIG_ROOT ${FW_ROOT}/libs/mid_b LIBRARY_NAME mid_b)\n",
-    )
-    _write_text(root / "tests/cmake/unit_tests.cmake", "# auto glob\n")
+    _write_text(root / "tests/build.zig", "// host tests\n")
     _write_text(root / "tests/unit/src/test_mid_b.c", '#include "mid_b.h"\n')
     _write_text(root / "tests/unit/src/test_unrelated.c", "#include <stdio.h>\n")
 
@@ -130,12 +123,10 @@ class SyntheticGraphTests(unittest.TestCase):
     def test_conservative_full_fallbacks(self) -> None:
         """Infrastructure, build system, and unmapped paths force full CI."""
         full_paths = [
-            "cmake/ra8_add_app.cmake",
             "arch/armv8m/startup.S",
             "soc/ra8/inc/ra8.h",
             "port/threadx/src/port.c",
             "config/tx_user.h",
-            "CMakeLists.txt",
             "build.zig",
             "build.zig.zon",
             "scripts/builders/all_examples.sh",
@@ -188,10 +179,10 @@ class SyntheticGraphTests(unittest.TestCase):
         )
 
     def test_shared_test_harness_triggers_full_host_only(self) -> None:
-        """Editing tests/cmake/ forces full host tests without triggering EIL boards."""
-        plan = select_affected.plan_affected(self.graph, ["tests/cmake/unit_tests.cmake"])
+        """Editing tests/build.zig forces full host tests without triggering EIL boards."""
+        plan = select_affected.plan_affected(self.graph, ["tests/build.zig"])
         _expect_eq(plan["mode"], "scoped")
-        _expect(bool(plan["run_host_tests"]), "tests/cmake must run host tests")
+        _expect(bool(plan["run_host_tests"]), "tests/build.zig must run host tests")
         _expect_eq(plan["host_targets"], [])
         _expect_eq(plan["ctest_regex"], "")
         for key in ("eil_ek_ra8d2", "eil_fpb_ra8e1", "eil_fpb_ra4t1"):
@@ -319,7 +310,7 @@ class RealRepoGraphTests(unittest.TestCase):
     def test_real_fpb_ra4t1_board(self) -> None:
         """Editing libs/ra8_board_fpb_ra4t1 runs only eil_fpb_ra4t1."""
         plan = select_affected.plan_affected(
-            self.graph, ["libs/ra8_board_fpb_ra4t1/src/ra8_board_fpb_ra4t1.c"]
+            self.graph, ["libs/ra8_board_fpb_ra4t1/src/ra8_board_fpb_ra4t1.zig"]
         )
         _expect_eq(plan["mode"], "scoped")
         _expect(not plan["run_host_tests"], "fpb-ra4t1 BSP should skip host tests")
@@ -330,11 +321,11 @@ class RealRepoGraphTests(unittest.TestCase):
             {"run": True, "mode": "scoped", "apps": ["blink_fpb_ra4t1"]},
         )
 
-    def test_real_cmake_full_fallback(self) -> None:
-        """Editing cmake/ra8_add_app.cmake triggers full mode across all suites."""
-        plan = select_affected.plan_affected(self.graph, ["cmake/ra8_add_app.cmake"])
+    def test_real_build_zig_full_fallback(self) -> None:
+        """Editing build.zig triggers full mode across all suites."""
+        plan = select_affected.plan_affected(self.graph, ["build.zig"])
         _expect_eq(plan["mode"], "full")
-        _expect(bool(plan["run_host_tests"]), "cmake edit must run host tests")
+        _expect(bool(plan["run_host_tests"]), "build.zig edit must run host tests")
         _expect_eq(plan["host_targets"], [])
         _expect_eq(plan["ctest_regex"], "")
         for key in ("eil_ek_ra8d2", "eil_fpb_ra8e1", "eil_fpb_ra4t1"):

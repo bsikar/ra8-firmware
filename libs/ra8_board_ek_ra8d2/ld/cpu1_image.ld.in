@@ -2,7 +2,7 @@
  * Copyright (c) 2026 Brighton Sikarskie
  *
  * CPU1 (Cortex-M33) image fragment, appended to the board map by
- * ra8_add_app(CPU1_IMAGE). Substituted from cpu1_memory_map.cmake.
+ * ra8_add_app(CPU1_IMAGE). Substituted from cpu1_memory_map.zon.
  *
  * .cpu1_image carries an explicit address rather than a MEMORY region: the
  * board map's MEMORY block reaches this fragment by INCLUDE, and an INCLUDEd

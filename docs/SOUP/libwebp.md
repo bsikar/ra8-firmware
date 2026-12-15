@@ -119,11 +119,11 @@ failure. On-target proof: `examples/.../webp_decode_demo` links **no** libc
 
 **Build flags (not source edits).** The vendored decoder is compiled with a
 blanket `-w -fno-strict-aliasing` (plus `-DRA8_WEBP_USE_ARENA`), applied by
-`ra8_webp_apply_soup_flags()` in `cmake/ra8_webp_vendor.cmake` -- the one
+`ra8_webp_apply_soup_flags()` in `tests/zig_build_graph/middleware_soup.zig` -- the one
 module that owns the vendored-source recipe, called from
-`cmake/ra8_app/vendored.cmake` for firmware apps and from
-`tests/cmake/core_hal.cmake` for the host tests. (It lived inline in
-`tests/CMakeLists.txt` and `cmake/ra8_add_app.cmake` until `1171d656d`; neither
+`tests/zig_build_graph/middleware_soup.zig` for firmware apps and from
+`tests/zig_build_graph/middleware_soup.zig` for the host tests. (It lived inline in
+`tests/CMakeLists.txt` and `tests/zig_build_graph/middleware_soup.zig` until `1171d656d`; neither
 file mentions WebP now.) Unlike the narrow `-Wno-<class>` set used for
 `stb` / `miniz`, per-TU warning tuning is not tractable across
 libwebp's 60+ decoder + per-arch SIMD-stub TUs; the libFuzzer/ASan/UBSan

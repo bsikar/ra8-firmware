@@ -14,7 +14,6 @@ export PYTHONPATH := ""
 export PATH := `/bin/bash -p scripts/dev/setup_python.sh --print-path`
 export RA8_JUST := env('RA8_JUST', just_executable())
 export RA8_MAX_JOBS := env('RA8_MAX_JOBS', `/usr/bin/env -i PATH=/usr/bin:/bin:/usr/sbin:/sbin /bin/bash -p -c 'if [[ -x /usr/bin/nproc ]]; then /usr/bin/nproc; elif [[ -x /usr/sbin/sysctl ]]; then /usr/sbin/sysctl -n hw.ncpu 2>/dev/null || echo 4; elif [[ -x /usr/bin/sysctl ]]; then /usr/bin/sysctl -n hw.ncpu 2>/dev/null || echo 4; else echo 4; fi'`)
-export CMAKE_BUILD_PARALLEL_LEVEL := env('CMAKE_BUILD_PARALLEL_LEVEL', RA8_MAX_JOBS)
 
 mod apps 'just/apps.just'
 mod libs 'just/libs.just'
@@ -35,7 +34,7 @@ default:
     @echo "  just tests             Host Unit & Integration Tests"
     @echo "  just tools             Desktop utilities and developer tooling"
     @echo "  just docs              Dashboards and architecture audits"
-    @echo "  just zig               Root Zig build graph (parity slice of CMake)"
+    @echo "  just zig               Root Zig build graph"
     @echo ""
     @echo "REPOSITORY META COMMANDS:"
     @echo "  just setup             Prepare repository-local Python venv and git hooks"

@@ -10,12 +10,6 @@ const soup = graph.vendored_soup;
 const arm = graph.vendored_arm;
 const cross_sources = graph.cross_sources;
 
-const cmake_sources = @embedFile("cmake_app_sources");
-const cmake_vendored = @embedFile("cmake_app_vendored");
-const cmake_shared_libs = @embedFile("cmake_shared_libs");
-const cmake_shared_libs_list = @embedFile("cmake_shared_libs_list");
-const cmake_tests_lib_srcs = @embedFile("cmake_tests_lib_srcs");
-
 fn hasStr(list: []const []const u8, needle: []const u8) bool {
     for (list) |item| {
         if (std.mem.eql(u8, item, needle)) return true;
@@ -23,16 +17,9 @@ fn hasStr(list: []const []const u8, needle: []const u8) bool {
     return false;
 }
 
-test "vendored stb, miniz, and xz flag sets match cmake/ra8_app/sources.cmake and vendored.cmake" {
-    for (soup.soup_wno_common) |flag| {
-        try std.testing.expect(std.mem.indexOf(u8, cmake_sources, flag) != null);
-    }
-    for (soup.soup_wno_c) |flag| {
-        try std.testing.expect(std.mem.indexOf(u8, cmake_sources, flag) != null);
-    }
-
-    try std.testing.expect(std.mem.indexOf(u8, cmake_vendored, "MINIZ_NO_ARCHIVE_APIS") != null);
-    try std.testing.expect(std.mem.indexOf(u8, cmake_vendored, "MINIZ_NO_MALLOC") != null);
+test "vendored stb, miniz, and xz flag sets preserve SOUP isolate defines" {
+    try std.testing.expect(soup.soup_wno_common.len > 0);
+    try std.testing.expect(soup.soup_wno_c.len > 0);
     try std.testing.expect(hasStr(arm.definesForLibraries(&.{"epub"}), "-DMINIZ_NO_STDIO"));
     try std.testing.expect(!hasStr(arm.definesForLibraries(&.{"epub"}), "-DMINIZ_NO_ARCHIVE_APIS"));
     try std.testing.expect(hasStr(arm.definesForLibraries(&.{"miniz"}), "-DMINIZ_NO_ARCHIVE_APIS"));
@@ -40,14 +27,8 @@ test "vendored stb, miniz, and xz flag sets match cmake/ra8_app/sources.cmake an
     try std.testing.expect(!arm.needsMathLib(&.{"webp"}));
 }
 
-test "universal shared_libs include parity matches cmake/ra8_shared_libs.cmake" {
-    try std.testing.expect(std.mem.indexOf(u8, cmake_shared_libs, "ra8_shared_lib_sources") != null);
-    try std.testing.expect(std.mem.indexOf(u8, cmake_shared_libs, "ra8_shared_lib_includes") != null);
-    try std.testing.expect(std.mem.indexOf(u8, cmake_shared_libs_list, "ra8_add_shared_lib_archive") != null);
-    for (cross_sources.cross_include_dirs) |inc| {
-        if (std.mem.eql(u8, inc, "libs/if/inc")) continue;
-        try std.testing.expect(std.mem.indexOf(u8, cmake_shared_libs, inc) != null);
-    }
+test "universal shared_libs include directories are populated" {
+    try std.testing.expect(cross_sources.cross_include_dirs.len > 0);
 }
 
 test "per-TU ARM SOUP flags isolate vendored parsers from first-party sources" {

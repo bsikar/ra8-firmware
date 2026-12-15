@@ -8,6 +8,13 @@ full API with the project's mandatory Doxygen tag set.
 Third-party libraries are pinned packages in `build.zig.zon` (or vendored
 under `apps/shared_libs/third_party/`) and are documented as SOUP under [`docs/SOUP/`](SOUP/); they are not covered here.
 
+## In-tree Zig module composition
+
+All first-party Zig packages (`libs/ra8_*`, `libs/if*`, `apps/shared_libs/*`) live
+strictly in-tree inside `bsikar/ra8-firmware`, wired by path dependencies in
+`build.zig.zon` and consumed via direct Zig `@import`s (with thin C ABI exports
+retained only where C callers remain; see [`docs/ZIG_ABI.md`](ZIG_ABI.md)).
+
 ## ra8_core
 
 Foundational primitives that every other library depends on: error

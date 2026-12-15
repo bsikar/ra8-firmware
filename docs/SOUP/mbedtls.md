@@ -77,7 +77,7 @@ open is a move within the 4.x line, measured against upstream's tag graph on
   uses `ra8_rsip` SHA with a TODO for a tf-psa ECDSA backend.
 - **Nothing TLS runs on hardware.** `tls_client` cross-compiles in CI (the
   `build-cross` gate builds the canonical matrix from
-  `scripts/dev/ra8_apps.py`, and its CMakeLists.txt forces `-DRA8_USE_MBEDTLS=ON`),
+  `scripts/dev/ra8_apps.py`, and its `app.zon` declares `"mbedtls"` in `.uses`),
   but it carries no `hil.conf` (`hw_pending`). The C6 Wi-Fi path is DHCP + ICMP
   only and has no TCP, so it has no transport for TLS either.
 - Crypto primitives live in the sibling `tf-psa-crypto` package

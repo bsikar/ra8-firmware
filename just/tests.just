@@ -32,13 +32,7 @@ default:
     @echo "  just tests::tools          Desktop Developer Tools and Codecs"
 
 build:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    if grep -q 'b\.step("host-tests"' build.zig; then
-        "${RA8_ZIG:-zig}" build host-tests
-    else
-        bash tests/build_tests.sh
-    fi
+    "${RA8_ZIG:-zig}" build host-tests
 
 # Run the root Zig build-graph test suites
 zig:
@@ -50,8 +44,6 @@ clean:
 # Run CI configuration, affected-test, and HIL harness self-tests
 ci_scripts:
     python3 ci/test_ci_config.py
-    python3 scripts/checks/check_elf_parity.py --selftest
-    python3 scripts/checks/check_cmake_freeze.py --selftest
     python3 scripts/hil/hil_lane_guard.py validate
     python3 scripts/hil/test_hil_lane_guard.py
     python3 scripts/ci/test_main_build_partition.py

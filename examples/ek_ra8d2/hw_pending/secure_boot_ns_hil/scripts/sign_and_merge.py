@@ -38,7 +38,7 @@ from pathlib import Path
 from types import ModuleType
 
 # The NS image is flashed at the Secure MRAM LMA. The build passes it in from
-# ns_memory_map.cmake (--ns-load-addr) so this is not a fifth hand-copy of the
+# ns_memory_map.zon (--ns-load-addr) so this is not a fifth hand-copy of the
 # address; the default is the EK-RA8D2 value for a by-hand run of this script.
 NS_LOAD_ADDR_DEFAULT = 0x02080000
 # Byte flipped to build the tampered case: the first .text byte, immediately

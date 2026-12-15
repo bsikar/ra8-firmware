@@ -24,7 +24,7 @@
 const std = @import("std");
 const src_tree = @import("src_tree.zig");
 
-const cmake_vars = @import("cmake_vars.zig");
+const memory_map_vars = @import("memory_map_vars.zig");
 
 /// The board directory the template and the memory map live in.
 ///
@@ -34,7 +34,7 @@ const cmake_vars = @import("cmake_vars.zig");
 /// its own `ns_image.ld.in` before the helper could serve it at all.
 pub const board_dir = "libs/ra8_board_ek_ra8d2/ld";
 pub const template_name = "ns_image.ld.in";
-pub const memory_map_name = "ns_memory_map.cmake";
+pub const memory_map_name = "ns_memory_map.zon";
 
 /// Where the read-only half of the image lives. The ONE axis the two layouts
 /// differ on, which is why it is an enum of two rather than a pair of scripts.
@@ -61,7 +61,7 @@ pub fn fileName(b: *std.Build, image_name: []const u8) []const u8 {
 /// These two land inside comments, so they cannot do that; what they can do is
 /// go stale, which a reader notices. Parsing them out of the listfile is not an
 /// option anyway: they are multi-line `set()` calls inside both arms of an
-/// `if()`, and the one-line reader in cmake_vars.zig would take the last arm's
+/// `if()`, and the one-line reader in memory_map_vars.zig would take the last arm's
 /// value for both.
 const sram_run_rom_comment = "Load home in Secure MRAM (flasher writes physical MRAM here).";
 const xip_rom_comment = "Execute-in-place home: OSPI flash Non-secure alias (bit[28] = 1).";
@@ -79,7 +79,7 @@ const Substitution = struct {
 fn substitutions(
     b: *std.Build,
     layout: Layout,
-    vars: cmake_vars.Vars,
+    vars: memory_map_vars.Vars,
     source: []const u8,
 ) []const Substitution {
     var out: std.ArrayList(Substitution) = .empty;
@@ -129,7 +129,7 @@ pub fn configure(b: *std.Build, layout: Layout) []const u8 {
     const template_path = b.fmt("{s}/{s}", .{ board_dir, template_name });
     const map_path = b.fmt("{s}/{s}", .{ board_dir, memory_map_name });
 
-    const vars = cmake_vars.parse(b.allocator, read(b, map_path));
+    const vars = memory_map_vars.parse(b.allocator, read(b, map_path));
     var text = read(b, template_path);
     for (substitutions(b, layout, vars, map_path)) |sub| {
         text = std.mem.replaceOwned(u8, b.allocator, text, sub.placeholder, sub.value) catch
@@ -158,12 +158,12 @@ pub fn path(b: *std.Build, image_name: []const u8, layout: Layout) std.Build.Laz
 }
 
 /// `ra8_ns_memory_map_defines(<app>.elf)`: the NS memory map put on a Secure
-/// target as compile definitions, read from the same ns_memory_map.cmake the
+/// target as compile definitions, read from the same ns_memory_map.zon the
 /// NS linker script is configured from, so the Secure boot code and the NS
 /// link never disagree about where the image lives (RA8FW-626).
 pub fn memoryMapDefines(b: *std.Build) []const []const u8 {
     const map_path = b.fmt("{s}/{s}", .{ board_dir, memory_map_name });
-    const vars = cmake_vars.parse(b.allocator, read(b, map_path));
+    const vars = memory_map_vars.parse(b.allocator, read(b, map_path));
     const out = b.allocator.alloc([]const u8, 3) catch @panic("OOM");
     out[0] = b.fmt("-DRA8_NS_MRAM_BASE={s}U", .{vars.get("RA8_NS_MRAM_ORIGIN", map_path)});
     out[1] = b.fmt("-DRA8_NS_OSPI_BASE={s}U", .{vars.get("RA8_NS_OSPI_ORIGIN", map_path)});

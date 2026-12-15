@@ -35,8 +35,6 @@ FULL_EXACT_PATHS: frozenset[str] = frozenset(
     {
         ".zig-host-target.json",
         ".zig-test-contract.json",
-        "CMakeLists.txt",
-        "CMakePresets.json",
         "VERSION",
         "build.zig",
         "build.zig.zon",
@@ -49,7 +47,6 @@ FULL_EXACT_PATHS: frozenset[str] = frozenset(
 FULL_PREFIXES: tuple[str, ...] = (
     ".github/workflows/",
     "arch/",
-    "cmake/",
     "config/",
     "just/",
     "port/",
@@ -61,12 +58,12 @@ FULL_PREFIXES: tuple[str, ...] = (
     "tools/zig_build/",
 )
 SHARED_TEST_HARNESS_PREFIXES: tuple[str, ...] = (
-    "tests/CMakeLists.txt",
-    "tests/build_tests.sh",
-    "tests/cmake/",
+    "tests/build.zig",
+    "tests/build.zig.zon",
+    "tests/zig_host/",
     "tests/fixtures/",
     "tests/mocks/",
-    "tests/run_tests.sh",
+    "tests/zig_build_graph/",
     "tests/support/",
 )
 SKIP_EXACT_PATHS: frozenset[str] = frozenset(

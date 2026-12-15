@@ -375,16 +375,5 @@ pub fn addSoupParityTests(
         .target = b.graph.host,
     });
     soup_parity_module.addImport("build_graph", build_graph_mod);
-    const cmake_parity_files = [_]struct { name: []const u8, path: []const u8 }{
-        .{ .name = "cmake_ra8_warnings", .path = "cmake/ra8_warnings.cmake" },
-        .{ .name = "cmake_ccache", .path = "cmake/ccache.cmake" },
-        .{ .name = "cmake_toolchain_ra8d2", .path = "cmake/toolchain-ra8d2.cmake" },
-        .{ .name = "cmake_toolchain_ra8p1", .path = "cmake/toolchain-ra8p1.cmake" },
-        .{ .name = "cmake_toolchain_ra8e1", .path = "cmake/toolchain-ra8e1.cmake" },
-        .{ .name = "cmake_toolchain_ra4t1", .path = "cmake/toolchain-ra4t1.cmake" },
-    };
-    for (cmake_parity_files) |item| {
-        soup_parity_module.addAnonymousImport(item.name, .{ .root_source_file = b.path(item.path) });
-    }
     zig_test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = soup_parity_module })).step);
 }

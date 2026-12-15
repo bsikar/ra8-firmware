@@ -28,7 +28,7 @@ version (2.12.11), which is what makes them wire-compatible.
 - **Upstream URL**: <https://github.com/espressif/esp-hosted-mcu>.
 - **Local path**: none. Pinned in `build.zig.zon` (`esp_hosted`) as the
   upstream `949bb30` tarball and fetched into the Zig package cache by
-  `cmake/zig_package.cmake` (2026-10-02).
+  `tests/zig_build_graph/middleware_soup.zig` (2026-10-02).
 - **Integrity**: the Zig content hash in `build.zig.zon` pins the exact
   upstream bytes, and a fetch that does not match it fails. When the Zig package migration
   replaced the vendored copy, all 77 vendored files were byte-identical to
@@ -89,7 +89,7 @@ size, not correctness, and the linker drops what is never referenced.
   `esp_timer.h`, `esp_wifi_types.h` and friends: they are not
   interface-neutral glue and could never compile here.
 - `common/esp_hosted_lwip_src_port_hook.h` -- verified unreferenced by any
-  driver translation unit. Its only upstream consumer is the top-level
+  driver translation unit. Its only upstream consumer is the upstream
   `CMakeLists.txt`, which force-includes it into **ESP-IDF's lwip** build.
   This project does not build ESP-IDF's lwip, so nothing can reach it.
 
@@ -108,7 +108,7 @@ size, not correctness, and the linker drops what is never referenced.
 
 ## Build status: the SPI transport half compiles, and runs on silicon
 
-The first-party port landed at `port/esp-hosted/`, and `cmake/esp_hosted.cmake`
+The first-party port landed at `port/esp-hosted/`, and `tests/zig_build_graph/middleware_soup.zig`
 compiles **eight** of the vendored translation units into the
 `esp_hosted_objs` object library behind the `RA8_USE_ESP_HOSTED` option.
 
@@ -123,14 +123,9 @@ compiles **eight** of the vendored translation units into the
 sit under a `c6/` tier, `media_download` being the exception. The cross-build gate covers
 all nine on every push.
 
-The two camera applications declare nothing in their own CMakeLists: each
-includes `examples/ek_ra8d2/common/c6_camera_server/c6_camera_server.cmake`
-and delegates to `c6_camera_server_add_app()`, which carries the
-`USES... esp_hosted` clause for both. The census marker above is re-derived
-through that indirection by `scripts/checks/check_soup_consumer_census.py`,
-which fails when a stated count and the tree disagree, fails again when a
-checked number appears nowhere in this prose, and refuses to count an app
-whose declaration it cannot locate at all.
+The two camera applications declare `esp_hosted` in `.uses` in their
+`app.zon` manifests and share the `ra8_c6_camera_server` library package
+under `examples/ek_ra8d2/common/c6_camera_server/`.
 
 **Compiled in-tree** -- the SPI transport, the serial (control-plane) lower
 layer, the RPC wire codec and the shared utilities:
@@ -302,7 +297,7 @@ DO-178C Section 12.1.4 (previously developed software):
   `priv_c6link_rpc_consume` -- the TLV envelope, then `rpc__unpack` into the
   link's fixed decode arena, then routing to the outstanding wait or the event
   path -- with the codec compiled into the harness so coverage reaches it. It
-  is registered in `tests/fuzz/CMakeLists.txt` with `-fsanitize=function` off
+  is registered in `tests/zig_host/fuzz_tests.zig` with `-fsanitize=function` off
   for that target only (protobuf-c calls the generated initialisers through a
   generic pointer by design).
 

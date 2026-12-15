@@ -62,7 +62,7 @@ Accepted as-is per IEC 61508-3 Section 7.4.2.12 and DO-178C Section 12.1.4:
 
 - Only the read path is used, on trusted locally staged models.
 - Compiled behind the SOUP boundary as part of the `tflite_micro` object library
-  (`cmake/tflite_micro.cmake`), never pulled into first-party include paths
+  (`tests/zig_build_graph/middleware_soup.zig`), never pulled into first-party include paths
   except through that interface target.
 - Exempt from the first-party gates as SOUP pinned in `build.zig.zon`.
 

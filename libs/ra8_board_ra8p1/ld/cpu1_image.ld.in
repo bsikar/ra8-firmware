@@ -3,7 +3,7 @@
  *
  * CPU1 (Cortex-M33) image fragment for an RA8P1 app, appended to the board
  * map by ra8_add_app(CPU1_IMAGE) and the Zig graph's ld_fragments
- * (RA8FW-496). Substituted from cpu1_memory_map.cmake beside it.
+ * (RA8FW-496). Substituted from cpu1_memory_map.zon beside it.
  *
  * Everything from SECTIONS down is byte-identical to the EK-RA8D2 fragment,
  * which explains why .cpu1_image carries an explicit address and why the two

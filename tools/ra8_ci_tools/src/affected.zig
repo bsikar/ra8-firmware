@@ -12,21 +12,21 @@ const max_scoped_tests: usize = 90;
 const max_ctest_regex_len: usize = 4096;
 
 const full_exact_paths = [_][]const u8{
-    ".zig-host-target.json", ".zig-test-contract.json", "CMakeLists.txt",
-    "CMakePresets.json",     "VERSION",                 "build.zig",
-    "build.zig.zon",         "justfile",                "pyproject.toml",
-    "tools/ra8_emulator",    "uv.lock",
+    ".zig-host-target.json", ".zig-test-contract.json", "VERSION",        "build.zig",
+    "build.zig.zon",         "justfile",                "pyproject.toml", "tools/ra8_emulator",
+    "uv.lock",
 };
 
 const full_prefixes = [_][]const u8{
-    ".github/workflows/", "arch/", "cmake/",              "config/",
-    "just/",              "port/", "scripts/builders/",   "scripts/ci/",
-    "scripts/emu/",       "soc/",  "tools/ra8_emulator/", "tools/zig_build/",
+    ".github/workflows/",  "arch/",            "config/",
+    "just/",               "port/",            "scripts/builders/",
+    "scripts/ci/",         "scripts/emu/",     "soc/",
+    "tools/ra8_emulator/", "tools/zig_build/",
 };
 
 const shared_test_prefixes = [_][]const u8{
-    "tests/CMakeLists.txt", "tests/build_tests.sh", "tests/cmake/",
-    "tests/fixtures/",      "tests/mocks/",         "tests/run_tests.sh",
+    "tests/build.zig", "tests/build.zig.zon", "tests/zig_host/",
+    "tests/fixtures/", "tests/mocks/",        "tests/zig_build_graph/",
     "tests/support/",
 };
 

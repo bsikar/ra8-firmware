@@ -39,7 +39,7 @@ firmware as Software Of Unknown Provenance (SOUP).
   (`ra8_usb_host_*` / `ra8_usb_hmsc`), not USBX: no USBX host class is
   compiled, so USBX serves the device side of every app above.
 - Class drivers used, all device-side: CDC-ACM, HID, MSC (storage) and
-  DFU. `cmake/usbx.cmake` globs these four out of
+  DFU. `tests/zig_build_graph/middleware_soup.zig` globs these four out of
   `common/usbx_device_classes/src/` and nothing out of
   `common/usbx_host_classes/` (305 vendored files, zero compiled). The
   vendored MSC `INQUIRY` handler is the one TU replaced by a first-party
@@ -49,7 +49,7 @@ firmware as Software Of Unknown Provenance (SOUP).
 <!-- usbx-class-claims: device=cdc_acm,dfu,hid,storage host=none -->
 
   `scripts/checks/check_usbx_class_claims.py` re-derives that list from
-  the globs in `cmake/usbx.cmake` and fails when this record and the
+  the globs in `tests/zig_build_graph/middleware_soup.zig` and fails when this record and the
   recipe disagree, so the bullet cannot drift away from the build again.
 - Integrity claim category: data-handling (USB transfer payloads,
   enumeration descriptors).
