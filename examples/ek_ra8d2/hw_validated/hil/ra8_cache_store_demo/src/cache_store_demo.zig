@@ -1,5 +1,5 @@
 const std = @import("std");
-const lx = @import("lx_nor_ram.zig");
+pub const lx = @import("lx_nor_ram.zig");
 
 const k_ra8_ok: u16 = 0;
 const k_ra8_err_invalid_state: u16 = 0x104;
@@ -293,3 +293,8 @@ pub export fn cache_store_demo_run(cfg_opt: ?*const CacheStoreDemoCfg, out_opt: 
     out.status = k_status_ok;
     return k_ra8_ok;
 }
+
+pub const cache_store_demo_cfg_t = CacheStoreDemoCfg;
+pub const cache_store_demo_result_t = CacheStoreDemoResult;
+pub const k_cache_store_demo_ok = k_status_ok;
+pub const k_cache_store_demo_stage_persisted = k_stage_persisted;

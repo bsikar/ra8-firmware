@@ -20,13 +20,6 @@ const zig_objects = [_]ObjectSpec{
     .{ .name = "er_render_accel", .src = "src/er_render_accel.zig" },
 };
 
-const base_c_flags = [_][]const u8{
-    "-std=gnu23",
-    "-Wall",
-    "-Wextra",
-    "-Werror",
-};
-
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{
         .default_target = ra8_build.hostDefaultTargetQuery(b),
@@ -34,23 +27,6 @@ pub fn build(b: *std.Build) void {
     const optimize = b.standardOptimizeOption(.{});
     const is_freestanding = target.result.os.tag == .freestanding;
 
-    const core_artifact = if (is_freestanding) "ra8_core" else "ra8_core_zig";
-    const core_lib = b.dependency("ra8_core", .{
-        .target = target,
-        .optimize = optimize,
-    }).artifact(core_artifact);
-    const display_pal_lib = b.dependency("ra8_display_pal", .{
-        .target = target,
-        .optimize = optimize,
-    }).artifact("ra8_display_pal");
-    const gfx_lib = b.dependency("ra8_gfx", .{
-        .target = target,
-        .optimize = optimize,
-    }).artifact("ra8_gfx");
-    const hal_lib = b.dependency("ra8_hal", .{
-        .target = target,
-        .optimize = optimize,
-    }).artifact("ra8_hal");
     const zig_layout_mod = b.dependency("zig_layout", .{
         .target = target,
         .optimize = optimize,
@@ -93,48 +69,10 @@ pub fn build(b: *std.Build) void {
     });
     library.link_function_sections = true;
     library.link_data_sections = true;
-    library.installHeadersDirectory(b.path("inc"), "", .{});
     b.installArtifact(library);
-
-    const smoke_files = b.addWriteFiles();
-    const smoke_c = smoke_files.add("ereader_header_smoke.c",
-        \\#include "er_lowpower.h"
-        \\#include "er_panel.h"
-        \\#include "er_render_accel.h"
-        \\
-        \\int ra8_ereader_header_smoke_symbol(void) {
-        \\    return (int)(sizeof(er_panel_state_t) + sizeof(er_lp_ctx_t) +
-        \\                 sizeof(er_render_accel_t));
-        \\}
-        \\
-    );
-    const smoke_mod = b.createModule(.{
-        .target = target,
-        .optimize = optimize,
-    });
-    if (!is_freestanding) smoke_mod.link_libc = true;
-    smoke_mod.addIncludePath(library.getEmittedIncludeTree());
-    smoke_mod.addIncludePath(core_lib.getEmittedIncludeTree());
-    smoke_mod.addIncludePath(display_pal_lib.getEmittedIncludeTree());
-    smoke_mod.addIncludePath(gfx_lib.getEmittedIncludeTree());
-    smoke_mod.addIncludePath(hal_lib.getEmittedIncludeTree());
-    smoke_mod.addIncludePath(b.path("../../../../libs/ra8_core/inc"));
-    smoke_mod.addIncludePath(b.path("../../../../libs/ra8_display_pal/inc"));
-    smoke_mod.addIncludePath(b.path("../../../../libs/ra8_gfx/inc"));
-    smoke_mod.addIncludePath(b.path("../../../../libs/ra8_hal/inc"));
-    smoke_mod.addIncludePath(b.path("../../../../soc/ra8/inc"));
-    smoke_mod.addCSourceFile(.{
-        .file = smoke_c,
-        .flags = &base_c_flags,
-    });
-    const smoke_obj = b.addObject(.{
-        .name = "ereader_header_smoke",
-        .root_module = smoke_mod,
-    });
 
     const test_step = b.step("test", "Build ereader Zig library, verify headers, and run Zig unit tests");
     test_step.dependOn(&library.step);
-    test_step.dependOn(&smoke_obj.step);
 
     if (!is_freestanding) {
         const zig_test_mod = b.createModule(.{

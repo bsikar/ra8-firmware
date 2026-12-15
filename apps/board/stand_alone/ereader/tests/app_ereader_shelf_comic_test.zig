@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const fix = @import("sh_comic_fixture");
 
 const k_tsc_fb_w: u32 = 160;
 const k_tsc_fb_h: u32 = 120;
@@ -116,13 +117,13 @@ fn tscProbe(data: []const u8) !ProbeResult {
 }
 
 test "ereader_shelf comic: CBZ+CBR page-0 decode == 733D076C golden" {
-    const z = try tscProbe(c.k_comic_cbz[0..c.k_comic_cbz_len]);
+    const z = try tscProbe(fix.k_comic_cbz[0..fix.k_comic_cbz_len]);
     try std.testing.expectEqual(k_tsc_golden_page, z.pages);
     try std.testing.expectEqual(k_tsc_golden_w, z.w);
     try std.testing.expectEqual(k_tsc_golden_h, z.h);
     try std.testing.expectEqual(k_tsc_golden_crc, z.crc);
 
-    const r = try tscProbe(c.k_comic_cbr[0..c.k_comic_cbr_len]);
+    const r = try tscProbe(fix.k_comic_cbr[0..fix.k_comic_cbr_len]);
     try std.testing.expectEqual(k_tsc_golden_page, r.pages);
     try std.testing.expectEqual(k_tsc_golden_crc, r.crc);
     try std.testing.expectEqual(z.crc, r.crc); // CBZ and CBR share the page bytes

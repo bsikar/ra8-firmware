@@ -489,11 +489,12 @@ pub const specs = [_]mocks_tests.MockTestSpec{
         \\#include <stdint.h>
         \\#include <stdbool.h>
         \\#include "ra8_err.h"
-        \\#include "translate_e2e.h"
         \\
         ,
-        .extra_include_dirs = &.{"../examples/ek_ra8d2/hw_pending/translate_eval_e2e/inc"},
-        .extra_c_sources = &.{ "../examples/ek_ra8d2/hw_pending/translate_eval_e2e/src/translate_e2e_core.zig", "../examples/ek_ra8d2/hw_pending/translate_eval_e2e/src/translate_e2e_fixture.zig" },
+        .zig_imports = &.{.{
+            .name = "translate_e2e",
+            .root_source = "../examples/ek_ra8d2/hw_pending/translate_eval_e2e/src/translate_e2e_api.zig",
+        }},
     },
     .{
         .name = "test_app_tz_nsc_cgc_usb",
@@ -581,10 +582,13 @@ pub const specs = [_]mocks_tests.MockTestSpec{
         \\#include "ra8_usb.h"
         \\#include "ra8_usb_cdc.h"
         \\#include "ra8_usb_regs.h"
-        \\#include "usb_cdc_echo_ch9.h"
         \\
         ,
-        .extra_include_dirs = &.{"../examples/ek_ra8d2/hw_validated/manual/usb_cdc_echo/inc"},
+        .zig_imports = &.{.{
+            .name = "usb_cdc_echo_ch9",
+            .root_source = "../examples/ek_ra8d2/hw_validated/manual/usb_cdc_echo/src/ch9.zig",
+            .import_c = true,
+        }},
     },
     .{
         .name = "test_app_usb_hid_device",
@@ -655,10 +659,13 @@ pub const specs = [_]mocks_tests.MockTestSpec{
         \\#include <stdint.h>
         \\#include <stdbool.h>
         \\#include "ra8_usb.h"
-        \\#include "usb_printer_vendor_ch9.h"
         \\
         ,
-        .extra_include_dirs = &.{"../examples/ek_ra8d2/hw_pending/manual/usb_printer_vendor/inc"},
+        .zig_imports = &.{.{
+            .name = "usb_printer_vendor_ch9",
+            .root_source = "../examples/ek_ra8d2/hw_pending/manual/usb_printer_vendor/src/ch9.zig",
+            .import_c = true,
+        }},
     },
     .{
         .name = "test_app_watchdog_demo",
@@ -684,11 +691,12 @@ pub const specs = [_]mocks_tests.MockTestSpec{
         \\#include "ra8_err.h"
         \\#include "ra8_wifi.h"
         \\#include "ra8_wifi_backend.h"
-        \\#include "wifi_hal_join.h"
         \\
         ,
-        .extra_include_dirs = &.{"../examples/ek_ra8d2/hw_validated/c6/wifi_hal_join/inc"},
-        .extra_c_sources = &.{"../examples/ek_ra8d2/hw_validated/c6/wifi_hal_join/src/wifi_hal_core.zig"},
+        .zig_imports = &.{.{
+            .name = "wifi_hal_core",
+            .root_source = "../examples/ek_ra8d2/hw_validated/c6/wifi_hal_join/src/wifi_hal_core.zig",
+        }},
         .suites = &.{ "mocks", "wireless", "wifi" },
     },
     .{

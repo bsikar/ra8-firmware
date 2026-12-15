@@ -5,25 +5,25 @@
 
 const std = @import("std");
 
-const k_mg_statusbar_h: i32 = 48;
-const k_mg_pan_step: i32 = 256;
-const k_mg_edge_band: i32 = 176;
-const k_mg_minimap_w: i32 = 104;
-const k_mg_minimap_h: i32 = 140;
-const k_mg_minimap_pad: i32 = 14;
-const k_mg_minimap_in: i32 = 2;
+pub const k_mg_statusbar_h: i32 = 48;
+pub const k_mg_pan_step: i32 = 256;
+pub const k_mg_edge_band: i32 = 176;
+pub const k_mg_minimap_w: i32 = 104;
+pub const k_mg_minimap_h: i32 = 140;
+pub const k_mg_minimap_pad: i32 = 14;
+pub const k_mg_minimap_in: i32 = 2;
 
-const k_mg_zoom_full: u8 = 0;
-const k_mg_zoom_fit: u8 = 1;
+pub const k_mg_zoom_full: u8 = 0;
+pub const k_mg_zoom_fit: u8 = 1;
 
-const k_mg_zone_none: u8 = 0;
-const k_mg_zone_pan_up: u8 = 1;
-const k_mg_zone_pan_down: u8 = 2;
-const k_mg_zone_pan_left: u8 = 3;
-const k_mg_zone_pan_right: u8 = 4;
-const k_mg_zone_zoom: u8 = 5;
-const k_mg_zone_trn_toggle: u8 = 6;
-const k_mg_zone_chapter_next: u8 = 7;
+pub const k_mg_zone_none: u8 = 0;
+pub const k_mg_zone_pan_up: u8 = 1;
+pub const k_mg_zone_pan_down: u8 = 2;
+pub const k_mg_zone_pan_left: u8 = 3;
+pub const k_mg_zone_pan_right: u8 = 4;
+pub const k_mg_zone_zoom: u8 = 5;
+pub const k_mg_zone_trn_toggle: u8 = 6;
+pub const k_mg_zone_chapter_next: u8 = 7;
 
 const k_mg_trn_bar_toggle_mode: u8 = 1;
 const k_mg_trn_bar_next_chapter: u8 = 2;
@@ -562,3 +562,7 @@ pub export fn mg_tile_decode(
     const src: *const MgTileSrc = @ptrCast(@alignCast(ctx));
     return jof_read_tile(src.pread, src.pread_ctx, src.info, key.tile_x, key.tile_y, src.scratch, src.scratch_cap, cell, cell_bytes, out_w, out_h);
 }
+
+pub const mg_reader_t = MgReader;
+pub const mg_reader_cfg_t = MgReaderCfg;
+pub const mg_tile_src_t = MgTileSrc;

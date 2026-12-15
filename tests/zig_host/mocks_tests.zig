@@ -9,12 +9,19 @@ const paths = @import("paths.zig");
 const mocks_tests_part2 = @import("mocks_tests_part2.zig");
 const special_tests = @import("special_tests.zig");
 
+pub const ZigImportSpec = struct {
+    name: []const u8,
+    root_source: []const u8,
+    import_c: bool = false,
+};
+
 pub const MockTestSpec = struct {
     name: []const u8,
     root_source: []const u8,
     headers: []const u8,
     extra_include_dirs: []const []const u8 = &.{},
     extra_c_sources: []const []const u8 = &.{},
+    zig_imports: []const ZigImportSpec = &.{},
     suites: []const []const u8 = &.{"mocks"},
 };
 
@@ -90,13 +97,17 @@ const specs_part1 = [_]MockTestSpec{
         \\#include <stddef.h>
         \\#include <stdint.h>
         \\#include <stdbool.h>
-        \\#include "blink_m33_hal.h"
         \\#include "ra8_fake_mmap.h"
+        \\#include "ra8_pcntr.h"
         \\#include "ra8_port_constants.h"
         \\#include "ra8_port_regs.h"
         \\
         ,
-        .extra_include_dirs = &.{"../examples/ek_ra8d2/hw_pending/blink_m33_hal/inc"},
+        .zig_imports = &.{.{
+            .name = "blink_m33_hal",
+            .root_source = "../examples/ek_ra8d2/hw_pending/blink_m33_hal/src/blink_m33_hal_step.zig",
+            .import_c = true,
+        }},
     },
     .{
         .name = "test_app_cac_accuracy_demo",
@@ -751,6 +762,20 @@ pub fn wireMocksSuites(b: *std.Build, ctx: special_tests.SpecialContext) usize {
         });
         test_mod.addImport("c", c_mod);
         test_mod.addImport("ra8_io", ctx.bundle.zig_archives.ra8_io.root_module);
+
+        for (spec.zig_imports) |zi| {
+            const zmod = b.createModule(.{
+                .root_source_file = b.path(zi.root_source),
+                .target = ctx.target,
+                .optimize = ctx.c_optimize,
+                .link_libc = true,
+                .sanitize_c = .off,
+            });
+            if (zi.import_c) {
+                zmod.addImport("c", c_mod);
+            }
+            test_mod.addImport(zi.name, zmod);
+        }
 
         if (spec.extra_c_sources.len > 0) {
             for (spec.extra_include_dirs) |dir| {

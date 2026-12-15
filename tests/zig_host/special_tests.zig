@@ -454,7 +454,6 @@ fn wireStorageSpecialSuites(b: *std.Build, ctx: SpecialContext) usize {
     if (want_demo) {
         const demo_dir = "../examples/ek_ra8d2/hw_validated/hil/ra8_cache_store_demo";
         const demo_incs = &[_][]const u8{
-            b.fmt("{s}/inc", .{demo_dir}),
             "../libs/ra8_cache_store/inc",
             "../libs/ra8_cache_store/src",
         };
@@ -462,9 +461,8 @@ fn wireStorageSpecialSuites(b: *std.Build, ctx: SpecialContext) usize {
             \\#include <stdbool.h>
             \\#include <stddef.h>
             \\#include <stdint.h>
-            \\#include "cache_store_demo.h"
             \\#include "lx_api.h"
-            \\#include "lx_nor_ram.h"
+            \\#include "ra8_cache_store.h"
             \\#include "ra8_err.h"
             \\#include "ra8_log.h"
             \\
@@ -478,7 +476,6 @@ fn wireStorageSpecialSuites(b: *std.Build, ctx: SpecialContext) usize {
         });
         mod.addImport("c", c_mod);
         paths.addCommonIncludes(b, mod, ctx.bundle.c6proto);
-        mod.addIncludePath(b.path(b.fmt("{s}/inc", .{demo_dir})));
         mod.addIncludePath(b.path("../libs/ra8_cache_store/inc"));
         mod.addIncludePath(b.path("../libs/ra8_cache_store/src"));
         mod.addIncludePath(lx_headers);
@@ -487,10 +484,9 @@ fn wireStorageSpecialSuites(b: *std.Build, ctx: SpecialContext) usize {
             .target = ctx.target,
             .optimize = ctx.c_optimize,
         });
-        const demo_zig_obj = b.addObject(.{ .name = "cache_store_demo_zig", .root_module = demo_zig_mod, .use_llvm = true });
+        mod.addImport("cache_store_demo", demo_zig_mod);
         const exe = b.addTest(.{ .name = "test_cache_store_demo", .root_module = mod, .use_llvm = true, .use_lld = true });
         exe.root_module.linkLibrary(lx_fs_be_lib);
-        exe.root_module.addObject(demo_zig_obj);
         exe.root_module.linkLibrary(lx_lib);
         exe.root_module.linkLibrary(lx_fake_ram);
         exe.root_module.linkLibrary(ctx.bundle.zig_archives.cache_store);

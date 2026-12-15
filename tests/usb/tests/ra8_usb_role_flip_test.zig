@@ -8,6 +8,7 @@
 const std = @import("std");
 const c = @import("c");
 const ra8_core = @import("ra8_core");
+const role_flip = @import("usb_role_flip");
 
 var s_mock_dcd_init_ret: c.ra8_err_t = c.k_ra8_ok;
 var s_mock_dcd_deinit_ret: c.ra8_err_t = c.k_ra8_ok;
@@ -43,29 +44,29 @@ fn prep() void {
 test "role_flip: Config A setup and teardown" {
     prep();
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.usb_role_flip_setup_cfg_a());
+    try std.testing.expectEqual(c.k_ra8_ok, role_flip.usb_role_flip_setup_cfg_a());
     try std.testing.expectEqual(@as(u32, 1), s_mock_dcd_init_calls);
     try std.testing.expectEqual(@as(u32, @intCast(c.k_ra8_usb_speed_fs)), @as(u32, @intCast(s_mock_dcd_last_speed)));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.usb_role_flip_teardown_cfg_a());
+    try std.testing.expectEqual(c.k_ra8_ok, role_flip.usb_role_flip_teardown_cfg_a());
     try std.testing.expectEqual(@as(u32, 1), s_mock_dcd_deinit_calls);
 }
 
 test "role_flip: Config B setup and teardown" {
     prep();
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.usb_role_flip_setup_cfg_b());
+    try std.testing.expectEqual(c.k_ra8_ok, role_flip.usb_role_flip_setup_cfg_b());
     try std.testing.expectEqual(@as(u32, 1), s_mock_dcd_init_calls);
     try std.testing.expectEqual(@as(u32, @intCast(c.k_ra8_usb_speed_hs)), @as(u32, @intCast(s_mock_dcd_last_speed)));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.usb_role_flip_teardown_cfg_b());
+    try std.testing.expectEqual(c.k_ra8_ok, role_flip.usb_role_flip_teardown_cfg_b());
     try std.testing.expectEqual(@as(u32, 1), s_mock_dcd_deinit_calls);
 }
 
 test "role_flip: Full role swap cycle" {
     prep();
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.usb_role_flip_run_cycle());
+    try std.testing.expectEqual(c.k_ra8_ok, role_flip.usb_role_flip_run_cycle());
     try std.testing.expectEqual(@as(u32, 2), s_mock_dcd_init_calls);
     try std.testing.expectEqual(@as(u32, 2), s_mock_dcd_deinit_calls);
 }
@@ -74,13 +75,13 @@ test "role_flip: DCD error propagation" {
     prep();
 
     s_mock_dcd_init_ret = c.k_ra8_err_hw_error;
-    try std.testing.expectEqual(c.k_ra8_err_hw_error, c.usb_role_flip_setup_cfg_a());
+    try std.testing.expectEqual(c.k_ra8_err_hw_error, role_flip.usb_role_flip_setup_cfg_a());
 
     prep();
     s_mock_dcd_deinit_ret = c.k_ra8_err_busy;
-    try std.testing.expectEqual(c.k_ra8_err_busy, c.usb_role_flip_teardown_cfg_a());
+    try std.testing.expectEqual(c.k_ra8_err_busy, role_flip.usb_role_flip_teardown_cfg_a());
 
     prep();
     s_mock_dcd_init_ret = c.k_ra8_err_timeout;
-    try std.testing.expectEqual(c.k_ra8_err_timeout, c.usb_role_flip_run_cycle());
+    try std.testing.expectEqual(c.k_ra8_err_timeout, role_flip.usb_role_flip_run_cycle());
 }

@@ -15,12 +15,12 @@ pub const MgTrnView = extern struct {
     oy: i32 = 0,
 };
 
-const k_mg_trn_max_titles: usize = 16;
-const k_mg_trn_max_chapters: usize = 8;
-const k_mg_trn_damage_cap: usize = 64;
-const k_mg_trn_src_cap: usize = 160;
-const k_mg_trn_preview_cap: usize = 96;
-const k_mg_trn_label_cap: usize = 32;
+pub const k_mg_trn_max_titles: usize = 16;
+pub const k_mg_trn_max_chapters: usize = 8;
+pub const k_mg_trn_damage_cap: usize = 64;
+pub const k_mg_trn_src_cap: usize = 160;
+pub const k_mg_trn_preview_cap: usize = 96;
+pub const k_mg_trn_label_cap: usize = 32;
 
 const k_mg_trn_pill_h: i32 = 32;
 const k_mg_trn_pill_y: i32 = 8;
@@ -47,19 +47,19 @@ const k_mg_trn_col_popup_bg: u32 = 0x18181C;
 const k_mg_trn_col_popup_fg: u32 = 0xFFFFFF;
 const k_mg_trn_col_popup_sub: u32 = 0xD8D8E0;
 
-const k_mg_trn_sidecar_none: u8 = 0;
-const k_mg_trn_sidecar_corrupt: u8 = 1;
-const k_mg_trn_sidecar_stale: u8 = 2;
-const k_mg_trn_sidecar_ready: u8 = 3;
+pub const k_mg_trn_sidecar_none: u8 = 0;
+pub const k_mg_trn_sidecar_corrupt: u8 = 1;
+pub const k_mg_trn_sidecar_stale: u8 = 2;
+pub const k_mg_trn_sidecar_ready: u8 = 3;
 
-const k_mg_trn_job_none: u8 = 0;
-const k_mg_trn_job_queued: u8 = 1;
-const k_mg_trn_job_translating: u8 = 2;
-const k_mg_trn_job_paused: u8 = 3;
+pub const k_mg_trn_job_none: u8 = 0;
+pub const k_mg_trn_job_queued: u8 = 1;
+pub const k_mg_trn_job_translating: u8 = 2;
+pub const k_mg_trn_job_paused: u8 = 3;
 
-const k_mg_trn_bar_none: u8 = 0;
-const k_mg_trn_bar_toggle_mode: u8 = 1;
-const k_mg_trn_bar_next_chapter: u8 = 2;
+pub const k_mg_trn_bar_none: u8 = 0;
+pub const k_mg_trn_bar_toggle_mode: u8 = 1;
+pub const k_mg_trn_bar_next_chapter: u8 = 2;
 
 const k_ra8_ok: c_int = 0;
 const k_ra8_err_invalid_arg: c_int = 0x103;
@@ -751,3 +751,6 @@ pub export fn mg_translate_render_chrome(ctx_opt: ?*const MgTranslateCtx, fb_w: 
     if (r2 != k_ra8_ok) return r2;
     return mgTrnRenderPopup(ctx, fb_w, fb_h);
 }
+
+pub const mg_translate_ctx_t = MgTranslateCtx;
+pub const mg_trn_chapter_t = MgTrnChapter;

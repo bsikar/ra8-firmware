@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const sh = @import("sh_classify");
 
 fn testLogSink(_: ?*anyopaque, _: u8) callconv(.c) void {}
 
@@ -80,16 +81,16 @@ const k_scan_name: usize = 128;
 
 const ShcScan = struct {
     name: [k_scan_max][k_scan_name]u8 = @splat(@splat(0)),
-    fmt: [k_scan_max]c.sh_book_fmt_t = @splat(0),
+    fmt: [k_scan_max]sh.sh_book_fmt_t = @splat(0),
     count: u32 = 0,
 };
 
 fn shcScanCb(name: [*c]const u8, attr: u8, _: u64, ctx: ?*anyopaque) callconv(.c) void {
     const sc: *ShcScan = @ptrCast(@alignCast(ctx.?));
     const skip: u8 = @intCast(c.k_ra8_fs_attr_directory | c.k_ra8_fs_attr_volume_id);
-    var fmt: c.sh_book_fmt_t = c.k_sh_fmt_rabook;
+    var fmt: sh.sh_book_fmt_t = sh.k_sh_fmt_rabook;
     const name_slice = std.mem.span(name);
-    if ((attr & skip) != 0 or !c.sh_book_classify(name, &fmt) or
+    if ((attr & skip) != 0 or !sh.sh_book_classify(name, &fmt) or
         name_slice.len >= k_scan_name or sc.count >= k_scan_max)
     {
         return;
@@ -121,25 +122,25 @@ test "shelf: classify long + legacy + comic extensions" {
     c.ra8_log_set_byte_sink(testLogSink, null);
     defer c.ra8_log_set_byte_sink(null, null);
 
-    var fmt: c.sh_book_fmt_t = c.k_sh_fmt_epub;
+    var fmt: sh.sh_book_fmt_t = sh.k_sh_fmt_epub;
 
     // Long forms the tools now write.
-    try std.testing.expect(c.sh_book_classify("Meditations.rabook", &fmt) and fmt == c.k_sh_fmt_rabook);
-    try std.testing.expect(c.sh_book_classify("Pride and Prejudice.epub", &fmt) and fmt == c.k_sh_fmt_epub);
+    try std.testing.expect(sh.sh_book_classify("Meditations.rabook", &fmt) and fmt == sh.k_sh_fmt_rabook);
+    try std.testing.expect(sh.sh_book_classify("Pride and Prejudice.epub", &fmt) and fmt == sh.k_sh_fmt_epub);
 
     // Legacy 8.3 truncations still resolve (case-insensitive vs upper-cased 8.3).
-    try std.testing.expect(c.sh_book_classify("BOOK01.RBK", &fmt) and fmt == c.k_sh_fmt_rabook);
-    try std.testing.expect(c.sh_book_classify("BOOK01.EPB", &fmt) and fmt == c.k_sh_fmt_epub);
+    try std.testing.expect(sh.sh_book_classify("BOOK01.RBK", &fmt) and fmt == sh.k_sh_fmt_rabook);
+    try std.testing.expect(sh.sh_book_classify("BOOK01.EPB", &fmt) and fmt == sh.k_sh_fmt_epub);
 
     // Comics -- never truncated (already 3-char), both cases.
-    try std.testing.expect(c.sh_book_classify("Akira.cbz", &fmt) and fmt == c.k_sh_fmt_cbz);
-    try std.testing.expect(c.sh_book_classify("SERIES.CBR", &fmt) and fmt == c.k_sh_fmt_cbr);
-    try std.testing.expect(c.sh_book_classify("tape.cbt", &fmt) and fmt == c.k_sh_fmt_cbt);
+    try std.testing.expect(sh.sh_book_classify("Akira.cbz", &fmt) and fmt == sh.k_sh_fmt_cbz);
+    try std.testing.expect(sh.sh_book_classify("SERIES.CBR", &fmt) and fmt == sh.k_sh_fmt_cbr);
+    try std.testing.expect(sh.sh_book_classify("tape.cbt", &fmt) and fmt == sh.k_sh_fmt_cbt);
 
     // Non-books and edge cases are rejected.
-    try std.testing.expect(!c.sh_book_classify("README.txt", &fmt));
-    try std.testing.expect(!c.sh_book_classify(".rabook", &fmt)); // extension only, no stem
-    try std.testing.expect(!c.sh_book_classify("rabook", &fmt)); // no dot
+    try std.testing.expect(!sh.sh_book_classify("README.txt", &fmt));
+    try std.testing.expect(!sh.sh_book_classify(".rabook", &fmt)); // extension only, no stem
+    try std.testing.expect(!sh.sh_book_classify("rabook", &fmt)); // no dot
 }
 
 test "shelf: long book names discovered + openable through a mount" {
@@ -166,9 +167,9 @@ test "shelf: long book names discovered + openable through a mount" {
     try std.testing.expect(i_rab >= 0);
     try std.testing.expect(i_epb >= 0);
     try std.testing.expect(i_leg >= 0);
-    try std.testing.expectEqual(c.k_sh_fmt_rabook, sc.fmt[@intCast(i_rab)]);
-    try std.testing.expectEqual(c.k_sh_fmt_epub, sc.fmt[@intCast(i_epb)]);
-    try std.testing.expectEqual(c.k_sh_fmt_rabook, sc.fmt[@intCast(i_leg)]);
+    try std.testing.expectEqual(sh.k_sh_fmt_rabook, sc.fmt[@intCast(i_rab)]);
+    try std.testing.expectEqual(sh.k_sh_fmt_epub, sc.fmt[@intCast(i_epb)]);
+    try std.testing.expectEqual(sh.k_sh_fmt_rabook, sc.fmt[@intCast(i_leg)]);
 
     // Every discovered name opens -- the discovery name is the on-card name.
     for (0..sc.count) |i| {

@@ -2,10 +2,10 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 //! Host test for the wifi_hal_join example's core wiring.
-//! Requires app header `wifi_hal_join.h`.
 
 const std = @import("std");
 const c = @import("c");
+const wifi_hal = @import("wifi_hal_core");
 
 const k_t_ip: u32 = 0xC0A8_0164;
 const k_t_gw: u32 = 0xC0A8_0101;
@@ -132,14 +132,14 @@ fn tReset() c.ra8_wifi_cfg_t {
     return cfg;
 }
 
-fn tRunCfg(cfg: *const c.ra8_wifi_cfg_t, wifi: *c.ra8_wifi_t, ssid: [*c]const u8, psk: [*c]const u8) c.wifi_hal_run_cfg_t {
-    var rcfg: c.wifi_hal_run_cfg_t = .{};
-    rcfg.wifi_cfg = cfg;
-    rcfg.wifi = wifi;
-    rcfg.ssid = ssid;
-    rcfg.psk = psk;
-    rcfg.poll_budget = k_t_budget;
-    return rcfg;
+fn tRunCfg(cfg: *const c.ra8_wifi_cfg_t, wifi: *c.ra8_wifi_t, ssid: ?[*:0]const u8, psk: ?[*:0]const u8) wifi_hal.WifiHalRunCfg {
+    return .{
+        .wifi_cfg = @ptrCast(cfg),
+        .wifi = @ptrCast(wifi),
+        .ssid = ssid,
+        .psk = psk,
+        .poll_budget = k_t_budget,
+    };
 }
 
 test "wifi_hal_join reaches IP" {
@@ -147,8 +147,8 @@ test "wifi_hal_join reaches IP" {
     var wifi: c.ra8_wifi_t = .{};
     const rcfg = tRunCfg(&cfg, &wifi, "ra8-bench", "hunter2hunter2");
 
-    var res: c.wifi_hal_result_t = .{};
-    try std.testing.expect(c.wifi_hal_join_run(&rcfg, &res));
+    var res: wifi_hal.WifiHalResult = .{};
+    try std.testing.expect(wifi_hal.wifi_hal_join_run(&rcfg, &res));
     try std.testing.expect(res.init_ok);
     try std.testing.expect(res.associated);
     try std.testing.expect(res.ip_bound);
@@ -157,7 +157,7 @@ test "wifi_hal_join reaches IP" {
     try std.testing.expectEqual(k_t_ip, res.lease.ip);
     try std.testing.expectEqual(k_t_channel, res.ap.channel);
 
-    const pass_line = std.mem.span(@as([*:0]const u8, @ptrCast(c.k_wifi_hal_pass_line)));
+    const pass_line = std.mem.sliceTo(&wifi_hal.k_wifi_hal_pass_line, 0);
     try std.testing.expectEqualStrings(
         "wifi_hal: PASS ra8_wifi joined the bench Wi-Fi and DHCP leased an address\r\n",
         pass_line,
@@ -169,8 +169,8 @@ test "wifi_hal_join zero settle budget" {
     var wifi: c.ra8_wifi_t = .{};
     var rcfg = tRunCfg(&cfg, &wifi, "ra8-bench", "hunter2hunter2");
     rcfg.poll_budget = 0;
-    var res: c.wifi_hal_result_t = .{};
-    try std.testing.expect(c.wifi_hal_join_run(&rcfg, &res));
+    var res: wifi_hal.WifiHalResult = .{};
+    try std.testing.expect(wifi_hal.wifi_hal_join_run(&rcfg, &res));
     try std.testing.expect(res.associated);
     try std.testing.expect(res.lease.bound);
 }
@@ -181,8 +181,8 @@ test "wifi_hal_join settle status failures" {
     const loop_run = tRunCfg(&loop_cfg, &loop_wifi, "ra8-bench", "pw");
     s_join_invalidation_target = &loop_wifi;
 
-    var loop_result: c.wifi_hal_result_t = .{};
-    try std.testing.expect(!c.wifi_hal_join_run(&loop_run, &loop_result));
+    var loop_result: wifi_hal.WifiHalResult = .{};
+    try std.testing.expect(!wifi_hal.wifi_hal_join_run(&loop_run, &loop_result));
     try std.testing.expect(!loop_result.associated);
     try std.testing.expect(!loop_result.ip_bound);
 
@@ -192,8 +192,8 @@ test "wifi_hal_join settle status failures" {
     final_run.poll_budget = 0;
     s_join_invalidation_target = &final_wifi;
 
-    var final_result: c.wifi_hal_result_t = .{};
-    try std.testing.expect(!c.wifi_hal_join_run(&final_run, &final_result));
+    var final_result: wifi_hal.WifiHalResult = .{};
+    try std.testing.expect(!wifi_hal.wifi_hal_join_run(&final_run, &final_result));
     try std.testing.expect(!final_result.associated);
     try std.testing.expect(!final_result.ip_bound);
 }
@@ -203,8 +203,8 @@ test "wifi_hal_join no credentials" {
     var wifi: c.ra8_wifi_t = .{};
     const rcfg = tRunCfg(&cfg, &wifi, "", "");
 
-    var res: c.wifi_hal_result_t = .{};
-    try std.testing.expect(!c.wifi_hal_join_run(&rcfg, &res));
+    var res: wifi_hal.WifiHalResult = .{};
+    try std.testing.expect(!wifi_hal.wifi_hal_join_run(&rcfg, &res));
     try std.testing.expect(res.init_ok);
     try std.testing.expect(!res.associated);
     try std.testing.expect(!res.passed);
@@ -216,8 +216,8 @@ test "wifi_hal_join association fails" {
     var wifi: c.ra8_wifi_t = .{};
     const rcfg = tRunCfg(&cfg, &wifi, "ra8-bench", "pw");
 
-    var res: c.wifi_hal_result_t = .{};
-    try std.testing.expect(!c.wifi_hal_join_run(&rcfg, &res));
+    var res: wifi_hal.WifiHalResult = .{};
+    try std.testing.expect(!wifi_hal.wifi_hal_join_run(&rcfg, &res));
     try std.testing.expect(res.init_ok);
     try std.testing.expect(!res.associated);
     try std.testing.expect(!res.ip_bound);
@@ -232,8 +232,8 @@ test "wifi_hal_join dhcp fails" {
     var wifi: c.ra8_wifi_t = .{};
     const rcfg = tRunCfg(&cfg, &wifi, "ra8-bench", "pw");
 
-    var res: c.wifi_hal_result_t = .{};
-    try std.testing.expect(!c.wifi_hal_join_run(&rcfg, &res));
+    var res: wifi_hal.WifiHalResult = .{};
+    try std.testing.expect(!wifi_hal.wifi_hal_join_run(&rcfg, &res));
     try std.testing.expect(res.associated);
     try std.testing.expect(!res.ip_bound);
     try std.testing.expect(!res.passed);
@@ -247,17 +247,17 @@ test "wifi_hal_join null guards" {
     var wifi: c.ra8_wifi_t = .{};
     var rcfg = tRunCfg(&cfg, &wifi, "ra8-bench", "pw");
 
-    var res: c.wifi_hal_result_t = .{};
-    try std.testing.expect(!c.wifi_hal_join_run(null, &res));
-    try std.testing.expect(!c.wifi_hal_join_run(&rcfg, null));
+    var res: wifi_hal.WifiHalResult = .{};
+    try std.testing.expect(!wifi_hal.wifi_hal_join_run(null, &res));
+    try std.testing.expect(!wifi_hal.wifi_hal_join_run(&rcfg, null));
     rcfg.wifi = null;
-    try std.testing.expect(!c.wifi_hal_join_run(&rcfg, &res));
-    rcfg.wifi = &wifi;
+    try std.testing.expect(!wifi_hal.wifi_hal_join_run(&rcfg, &res));
+    rcfg.wifi = @ptrCast(&wifi);
     rcfg.wifi_cfg = null;
-    try std.testing.expect(!c.wifi_hal_join_run(&rcfg, &res));
-    rcfg.wifi_cfg = &cfg;
+    try std.testing.expect(!wifi_hal.wifi_hal_join_run(&rcfg, &res));
+    rcfg.wifi_cfg = @ptrCast(&cfg);
     rcfg.ssid = null;
-    try std.testing.expect(!c.wifi_hal_join_run(&rcfg, &res));
+    try std.testing.expect(!wifi_hal.wifi_hal_join_run(&rcfg, &res));
 }
 
 test "wifi_hal_join scan runs through ra8_wifi_scan and tears down" {
@@ -278,14 +278,14 @@ test "wifi_hal_join scan runs through ra8_wifi_scan and tears down" {
 
     var wifi: c.ra8_wifi_t = .{};
     var aps: [2]c.ra8_wifi_ap_t = @splat(.{});
-    const scfg: c.wifi_hal_scan_cfg_t = .{
-        .wifi_cfg = &cfg,
-        .wifi = &wifi,
-        .out_aps = &aps,
+    const scfg: wifi_hal.WifiHalScanCfg = .{
+        .wifi_cfg = @ptrCast(&cfg),
+        .wifi = @ptrCast(&wifi),
+        .out_aps = @ptrCast(&aps),
         .max_aps = 2,
     };
-    var sres: c.wifi_hal_scan_result_t = .{};
-    try std.testing.expect(c.wifi_hal_scan_run(&scfg, &sres));
+    var sres: wifi_hal.WifiHalScanResult = .{};
+    try std.testing.expect(wifi_hal.wifi_hal_scan_run(&scfg, &sres));
     try std.testing.expect(sres.init_ok);
     try std.testing.expect(sres.scan_ok);
     try std.testing.expectEqual(c.k_ra8_ok, sres.scan_err);
@@ -296,8 +296,8 @@ test "wifi_hal_join scan runs through ra8_wifi_scan and tears down" {
     try std.testing.expectEqualStrings("neighbor", aps[1].ssid[0..8]);
 
     const rcfg = tRunCfg(&cfg, &wifi, "ra8-bench", "pw");
-    var jres: c.wifi_hal_result_t = .{};
-    try std.testing.expect(c.wifi_hal_join_run(&rcfg, &jres));
+    var jres: wifi_hal.WifiHalResult = .{};
+    try std.testing.expect(wifi_hal.wifi_hal_join_run(&rcfg, &jres));
     try std.testing.expect(jres.passed);
 }
 
@@ -307,25 +307,25 @@ test "wifi_hal_join scan failure and guards" {
     var wifi: c.ra8_wifi_t = .{};
     var aps: [2]c.ra8_wifi_ap_t = @splat(.{});
 
-    var scfg: c.wifi_hal_scan_cfg_t = .{
-        .wifi_cfg = &cfg,
-        .wifi = &wifi,
-        .out_aps = &aps,
+    var scfg: wifi_hal.WifiHalScanCfg = .{
+        .wifi_cfg = @ptrCast(&cfg),
+        .wifi = @ptrCast(&wifi),
+        .out_aps = @ptrCast(&aps),
         .max_aps = 2,
     };
-    var sres: c.wifi_hal_scan_result_t = .{};
-    try std.testing.expect(!c.wifi_hal_scan_run(&scfg, &sres));
+    var sres: wifi_hal.WifiHalScanResult = .{};
+    try std.testing.expect(!wifi_hal.wifi_hal_scan_run(&scfg, &sres));
     try std.testing.expect(sres.init_ok);
     try std.testing.expect(!sres.scan_ok);
     try std.testing.expectEqual(c.k_ra8_err_timeout, sres.scan_err);
     try std.testing.expectEqual(@as(u16, 0), sres.count);
     try std.testing.expectEqual(@as(u32, 1), s_close_calls);
 
-    try std.testing.expect(!c.wifi_hal_scan_run(null, &sres));
-    try std.testing.expect(!c.wifi_hal_scan_run(&scfg, null));
+    try std.testing.expect(!wifi_hal.wifi_hal_scan_run(null, &sres));
+    try std.testing.expect(!wifi_hal.wifi_hal_scan_run(&scfg, null));
     scfg.max_aps = 0;
-    try std.testing.expect(!c.wifi_hal_scan_run(&scfg, &sres));
+    try std.testing.expect(!wifi_hal.wifi_hal_scan_run(&scfg, &sres));
     scfg.max_aps = 2;
     scfg.out_aps = null;
-    try std.testing.expect(!c.wifi_hal_scan_run(&scfg, &sres));
+    try std.testing.expect(!wifi_hal.wifi_hal_scan_run(&scfg, &sres));
 }

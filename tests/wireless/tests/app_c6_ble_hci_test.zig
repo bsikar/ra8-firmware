@@ -6,6 +6,7 @@
 const std = @import("std");
 const c = @import("c");
 const c6m = @import("c6_model_api").forC(c);
+const ble_hci = @import("c6_ble_core");
 
 const k_test_arena_bytes: usize = 4096;
 const k_test_poll_budget: u16 = 16;
@@ -42,11 +43,11 @@ fn errCode(val: anytype) c.ra8_err_t {
 fn emitCmdComplete(opcode: u16) void {
     var evt: [k_test_hci_evt_hdr + k_test_hci_cc_bd_addr]u8 align(16) = @splat(0);
     const status: u8 = if (opcode == s_script.fail_opcode) s_script.fail_status else 0x00;
-    const is_read_bd_addr = opcode == @as(u16, @intCast(c.k_c6_ble_op_read_bd_addr));
+    const is_read_bd_addr = opcode == @as(u16, @intCast(ble_hci.k_c6_ble_op_read_bd_addr));
     const param_len: u8 = if (is_read_bd_addr) k_test_hci_cc_bd_addr else k_test_hci_cc_base;
 
     evt[0] = k_test_h4_pkt_evt;
-    evt[1] = @intCast(c.k_c6_ble_evt_cmd_complete);
+    evt[1] = @intCast(ble_hci.k_c6_ble_evt_cmd_complete);
     evt[2] = param_len;
     evt[3] = 0x01;
     evt[4] = @truncate(opcode);
@@ -79,7 +80,7 @@ fn interceptTransfer(
     if (s_script.seen_n < k_test_max_seen_opcodes) {
         s_script.seen_opcodes[s_script.seen_n] = opcode;
         s_script.seen_enables[s_script.seen_n] =
-            if (opcode == @as(u16, @intCast(c.k_c6_ble_op_le_adv_enable))) model.hci_tx[3] else 0;
+            if (opcode == @as(u16, @intCast(ble_hci.k_c6_ble_op_le_adv_enable))) model.hci_tx[3] else 0;
         s_script.seen_n += 1;
     }
 
@@ -95,7 +96,7 @@ fn waitCb(ctx: ?*anyopaque, ms: u32) callconv(.c) void {
     s_script.wait_calls += 1;
 }
 
-fn makeCfg(link: *c.ra8_c6link_t) c.c6_ble_run_cfg_t {
+fn makeCfg(link: *c.ra8_c6link_t) ble_hci.c6_ble_run_cfg_t {
     var transport = std.mem.zeroes(c.ra8_c6link_transport_t);
     c6m.ra8_c6_model_reset();
     c6m.ra8_c6_model_bind(&transport);
@@ -108,7 +109,7 @@ fn makeCfg(link: *c.ra8_c6link_t) c.c6_ble_run_cfg_t {
 
     return .{
         .link = link,
-        .transport = transport,
+        .transport = @as(*const ble_hci.Ra8C6linkTransport, @ptrCast(&transport)).*,
         .arena = &s_arena,
         .arena_bytes = @intCast(s_arena.len),
         .wait_ms = waitCb,
@@ -120,9 +121,9 @@ fn makeCfg(link: *c.ra8_c6link_t) c.c6_ble_run_cfg_t {
 test "c6_ble_hci happy path sends HCI sequence and enables adv" {
     var link = std.mem.zeroes(c.ra8_c6link_t);
     const cfg = makeCfg(&link);
-    var res = std.mem.zeroes(c.c6_ble_result_t);
+    var res = std.mem.zeroes(ble_hci.c6_ble_result_t);
 
-    try std.testing.expect(c.c6_ble_hci_run(&cfg, &res));
+    try std.testing.expect(ble_hci.c6_ble_hci_run(&cfg, &res));
     try std.testing.expect(res.link_opened);
     try std.testing.expect(res.ready_ok);
     try std.testing.expect(res.ble_opened);
@@ -141,13 +142,13 @@ test "c6_ble_hci happy path sends HCI sequence and enables adv" {
     try std.testing.expectEqual(@as(u32, @intCast(c6m.k_c6m_fw_major)), res.fw.major);
     try std.testing.expectEqualSlices(u8, &k_expected_bd_addr, &res.bd_addr);
     try std.testing.expectEqual(@as(u8, 6), s_script.seen_n);
-    try std.testing.expectEqual(@as(u16, @intCast(c.k_c6_ble_op_reset)), s_script.seen_opcodes[0]);
-    try std.testing.expectEqual(@as(u16, @intCast(c.k_c6_ble_op_read_bd_addr)), s_script.seen_opcodes[1]);
-    try std.testing.expectEqual(@as(u16, @intCast(c.k_c6_ble_op_le_adv_params)), s_script.seen_opcodes[2]);
-    try std.testing.expectEqual(@as(u16, @intCast(c.k_c6_ble_op_le_adv_data)), s_script.seen_opcodes[3]);
-    try std.testing.expectEqual(@as(u16, @intCast(c.k_c6_ble_op_le_adv_enable)), s_script.seen_opcodes[4]);
+    try std.testing.expectEqual(@as(u16, @intCast(ble_hci.k_c6_ble_op_reset)), s_script.seen_opcodes[0]);
+    try std.testing.expectEqual(@as(u16, @intCast(ble_hci.k_c6_ble_op_read_bd_addr)), s_script.seen_opcodes[1]);
+    try std.testing.expectEqual(@as(u16, @intCast(ble_hci.k_c6_ble_op_le_adv_params)), s_script.seen_opcodes[2]);
+    try std.testing.expectEqual(@as(u16, @intCast(ble_hci.k_c6_ble_op_le_adv_data)), s_script.seen_opcodes[3]);
+    try std.testing.expectEqual(@as(u16, @intCast(ble_hci.k_c6_ble_op_le_adv_enable)), s_script.seen_opcodes[4]);
     try std.testing.expectEqual(@as(u8, 1), s_script.seen_enables[4]);
-    try std.testing.expectEqual(@as(u16, @intCast(c.k_c6_ble_op_le_adv_enable)), s_script.seen_opcodes[5]);
+    try std.testing.expectEqual(@as(u16, @intCast(ble_hci.k_c6_ble_op_le_adv_enable)), s_script.seen_opcodes[5]);
     try std.testing.expectEqual(@as(u8, 0), s_script.seen_enables[5]);
     try std.testing.expect(!c.ble_hci_c6link_is_bound());
 }
@@ -155,12 +156,12 @@ test "c6_ble_hci happy path sends HCI sequence and enables adv" {
 test "c6_ble_hci stops cleanly on non-zero HCI Command Complete status" {
     var link = std.mem.zeroes(c.ra8_c6link_t);
     const cfg = makeCfg(&link);
-    var res = std.mem.zeroes(c.c6_ble_result_t);
+    var res = std.mem.zeroes(ble_hci.c6_ble_result_t);
 
-    s_script.fail_opcode = @intCast(c.k_c6_ble_op_le_adv_data);
+    s_script.fail_opcode = @intCast(ble_hci.k_c6_ble_op_le_adv_data);
     s_script.fail_status = k_test_hci_cmd_disallowed;
 
-    try std.testing.expect(!c.c6_ble_hci_run(&cfg, &res));
+    try std.testing.expect(!ble_hci.c6_ble_hci_run(&cfg, &res));
     try std.testing.expect(res.reset_ok);
     try std.testing.expect(res.bd_addr_ok);
     try std.testing.expect(res.adv_params_ok);
@@ -175,11 +176,11 @@ test "c6_ble_hci stops cleanly on non-zero HCI Command Complete status" {
 test "c6_ble_hci reports timeout when HCI Command Complete never arrives" {
     var link = std.mem.zeroes(c.ra8_c6link_t);
     const cfg = makeCfg(&link);
-    var res = std.mem.zeroes(c.c6_ble_result_t);
+    var res = std.mem.zeroes(ble_hci.c6_ble_result_t);
 
-    s_script.drop_opcode = @intCast(c.k_c6_ble_op_reset);
+    s_script.drop_opcode = @intCast(ble_hci.k_c6_ble_op_reset);
 
-    try std.testing.expect(!c.c6_ble_hci_run(&cfg, &res));
+    try std.testing.expect(!ble_hci.c6_ble_hci_run(&cfg, &res));
     try std.testing.expect(res.hci_bound);
     try std.testing.expect(!res.reset_ok);
     try std.testing.expect(!res.passed);
@@ -189,20 +190,20 @@ test "c6_ble_hci reports timeout when HCI Command Complete never arrives" {
 }
 
 test "c6_ble_hci rejects null arguments and mute link" {
-    try std.testing.expect(!c.c6_ble_hci_run(null, null));
+    try std.testing.expect(!ble_hci.c6_ble_hci_run(null, null));
 
-    var res = std.mem.zeroes(c.c6_ble_result_t);
-    try std.testing.expect(!c.c6_ble_hci_run(null, &res));
+    var res = std.mem.zeroes(ble_hci.c6_ble_result_t);
+    try std.testing.expect(!ble_hci.c6_ble_hci_run(null, &res));
     try std.testing.expectEqual(errCode(c.k_ra8_err_not_initialized), res.open_err);
 
     var link = std.mem.zeroes(c.ra8_c6link_t);
     var bad_cfg = makeCfg(&link);
     bad_cfg.arena = null;
-    try std.testing.expect(!c.c6_ble_hci_run(&bad_cfg, &res));
+    try std.testing.expect(!ble_hci.c6_ble_hci_run(&bad_cfg, &res));
 
     const mute_cfg = makeCfg(&link);
     c6m.ra8_c6_model().*.mute = true;
-    try std.testing.expect(!c.c6_ble_hci_run(&mute_cfg, &res));
+    try std.testing.expect(!ble_hci.c6_ble_hci_run(&mute_cfg, &res));
     try std.testing.expect(res.link_opened);
     try std.testing.expect(!res.ready_ok);
     try std.testing.expect(!res.ble_opened);

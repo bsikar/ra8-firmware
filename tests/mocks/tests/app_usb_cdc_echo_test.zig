@@ -2,11 +2,11 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 //! Host unit + integration test for the bare-metal usb_cdc_echo app.
-//! Requires app header `usb_cdc_echo_ch9.h`.
 
 const std = @import("std");
 const c = @import("c");
 const ra8_core = @import("ra8_core");
+const ch9 = @import("usb_cdc_echo_ch9");
 
 const k_t_bm_std_out: u8 = 0x00;
 const k_t_bm_std_iface: u8 = 0x01;
@@ -78,114 +78,114 @@ fn internalMakeSetup(bm: u8, req: u8, wval: u16, wlen: u16) c.ra8_usb_setup_t {
 }
 
 fn internalDescWval(desc_type: u8, desc_idx: u8) u16 {
-    return (@as(u16, desc_type) << @intCast(c.k_cdc_ch9_desc_type_shift)) | @as(u16, desc_idx);
+    return (@as(u16, desc_type) << @intCast(ch9.k_cdc_ch9_desc_type_shift)) | @as(u16, desc_idx);
 }
 
 test "usb_cdc_echo ch9: standard SETUP routing" {
-    var s = internalMakeSetup(k_t_bm_std_in, c.k_cdc_ch9_std_get_descriptor, internalDescWval(c.k_cdc_ch9_dt_device, 0), k_t_wlen_probe);
-    try std.testing.expectEqual(c.k_cdc_ch9_action_get_device_desc, c.cdc_ch9_route_setup(&s));
+    var s = internalMakeSetup(k_t_bm_std_in, ch9.k_cdc_ch9_std_get_descriptor, internalDescWval(ch9.k_cdc_ch9_dt_device, 0), k_t_wlen_probe);
+    try std.testing.expectEqual(ch9.k_cdc_ch9_action_get_device_desc, ch9.cdc_ch9_route_setup(&s));
 
-    s = internalMakeSetup(k_t_bm_std_in, c.k_cdc_ch9_std_get_descriptor, internalDescWval(c.k_cdc_ch9_dt_config, 0), k_t_wlen_big);
-    try std.testing.expectEqual(c.k_cdc_ch9_action_get_config_desc, c.cdc_ch9_route_setup(&s));
+    s = internalMakeSetup(k_t_bm_std_in, ch9.k_cdc_ch9_std_get_descriptor, internalDescWval(ch9.k_cdc_ch9_dt_config, 0), k_t_wlen_big);
+    try std.testing.expectEqual(ch9.k_cdc_ch9_action_get_config_desc, ch9.cdc_ch9_route_setup(&s));
 
-    s = internalMakeSetup(k_t_bm_std_in, c.k_cdc_ch9_std_get_descriptor, internalDescWval(c.k_cdc_ch9_dt_string, c.k_cdc_ch9_str_langid), k_t_wlen_big);
-    try std.testing.expectEqual(c.k_cdc_ch9_action_get_string_langid, c.cdc_ch9_route_setup(&s));
+    s = internalMakeSetup(k_t_bm_std_in, ch9.k_cdc_ch9_std_get_descriptor, internalDescWval(ch9.k_cdc_ch9_dt_string, ch9.k_cdc_ch9_str_langid), k_t_wlen_big);
+    try std.testing.expectEqual(ch9.k_cdc_ch9_action_get_string_langid, ch9.cdc_ch9_route_setup(&s));
 
-    s = internalMakeSetup(k_t_bm_std_in, c.k_cdc_ch9_std_get_descriptor, internalDescWval(c.k_cdc_ch9_dt_string, c.k_cdc_ch9_str_manufacturer), k_t_wlen_big);
-    try std.testing.expectEqual(c.k_cdc_ch9_action_get_string_mfg, c.cdc_ch9_route_setup(&s));
+    s = internalMakeSetup(k_t_bm_std_in, ch9.k_cdc_ch9_std_get_descriptor, internalDescWval(ch9.k_cdc_ch9_dt_string, ch9.k_cdc_ch9_str_manufacturer), k_t_wlen_big);
+    try std.testing.expectEqual(ch9.k_cdc_ch9_action_get_string_mfg, ch9.cdc_ch9_route_setup(&s));
 
-    s = internalMakeSetup(k_t_bm_std_in, c.k_cdc_ch9_std_get_descriptor, internalDescWval(c.k_cdc_ch9_dt_string, c.k_cdc_ch9_str_product), k_t_wlen_big);
-    try std.testing.expectEqual(c.k_cdc_ch9_action_get_string_prod, c.cdc_ch9_route_setup(&s));
+    s = internalMakeSetup(k_t_bm_std_in, ch9.k_cdc_ch9_std_get_descriptor, internalDescWval(ch9.k_cdc_ch9_dt_string, ch9.k_cdc_ch9_str_product), k_t_wlen_big);
+    try std.testing.expectEqual(ch9.k_cdc_ch9_action_get_string_prod, ch9.cdc_ch9_route_setup(&s));
 
-    s = internalMakeSetup(k_t_bm_std_in, c.k_cdc_ch9_std_get_descriptor, internalDescWval(c.k_cdc_ch9_dt_string, c.k_cdc_ch9_str_serial), k_t_wlen_big);
-    try std.testing.expectEqual(c.k_cdc_ch9_action_get_string_serial, c.cdc_ch9_route_setup(&s));
+    s = internalMakeSetup(k_t_bm_std_in, ch9.k_cdc_ch9_std_get_descriptor, internalDescWval(ch9.k_cdc_ch9_dt_string, ch9.k_cdc_ch9_str_serial), k_t_wlen_big);
+    try std.testing.expectEqual(ch9.k_cdc_ch9_action_get_string_serial, ch9.cdc_ch9_route_setup(&s));
 
-    s = internalMakeSetup(k_t_bm_std_in, c.k_cdc_ch9_std_get_descriptor, internalDescWval(c.k_cdc_ch9_dt_string, k_t_str_idx_unknown), k_t_wlen_big);
-    try std.testing.expectEqual(c.k_cdc_ch9_action_stall, c.cdc_ch9_route_setup(&s));
+    s = internalMakeSetup(k_t_bm_std_in, ch9.k_cdc_ch9_std_get_descriptor, internalDescWval(ch9.k_cdc_ch9_dt_string, k_t_str_idx_unknown), k_t_wlen_big);
+    try std.testing.expectEqual(ch9.k_cdc_ch9_action_stall, ch9.cdc_ch9_route_setup(&s));
 
-    s = internalMakeSetup(k_t_bm_std_in, c.k_cdc_ch9_std_get_descriptor, internalDescWval(k_t_dt_unknown_hi, 0), k_t_wlen_big);
-    try std.testing.expectEqual(c.k_cdc_ch9_action_stall, c.cdc_ch9_route_setup(&s));
+    s = internalMakeSetup(k_t_bm_std_in, ch9.k_cdc_ch9_std_get_descriptor, internalDescWval(k_t_dt_unknown_hi, 0), k_t_wlen_big);
+    try std.testing.expectEqual(ch9.k_cdc_ch9_action_stall, ch9.cdc_ch9_route_setup(&s));
 
-    s = internalMakeSetup(k_t_bm_std_out, c.k_cdc_ch9_std_set_address, k_t_assigned_addr, 0);
-    try std.testing.expectEqual(c.k_cdc_ch9_action_set_address, c.cdc_ch9_route_setup(&s));
+    s = internalMakeSetup(k_t_bm_std_out, ch9.k_cdc_ch9_std_set_address, k_t_assigned_addr, 0);
+    try std.testing.expectEqual(ch9.k_cdc_ch9_action_set_address, ch9.cdc_ch9_route_setup(&s));
 
-    s = internalMakeSetup(k_t_bm_std_out, c.k_cdc_ch9_std_set_configuration, 1, 0);
-    try std.testing.expectEqual(c.k_cdc_ch9_action_set_configuration, c.cdc_ch9_route_setup(&s));
+    s = internalMakeSetup(k_t_bm_std_out, ch9.k_cdc_ch9_std_set_configuration, 1, 0);
+    try std.testing.expectEqual(ch9.k_cdc_ch9_action_set_configuration, ch9.cdc_ch9_route_setup(&s));
 
     s = internalMakeSetup(k_t_bm_std_iface, k_t_req_set_iface, 0, 0);
-    try std.testing.expectEqual(c.k_cdc_ch9_action_stall, c.cdc_ch9_route_setup(&s));
+    try std.testing.expectEqual(ch9.k_cdc_ch9_action_stall, ch9.cdc_ch9_route_setup(&s));
 }
 
 test "usb_cdc_echo ch9: class/vendor/reserved/NULL routing" {
     var s = internalMakeSetup(k_t_bm_class_out, c.k_ra8_cdc_req_set_control_line_state, 0, 0);
-    try std.testing.expectEqual(c.k_cdc_ch9_action_cdc_class, c.cdc_ch9_route_setup(&s));
+    try std.testing.expectEqual(ch9.k_cdc_ch9_action_cdc_class, ch9.cdc_ch9_route_setup(&s));
 
-    s = internalMakeSetup(k_t_bm_class_in, c.k_ra8_cdc_req_get_line_coding, 0, c.k_cdc_ch9_line_coding_bytes);
-    try std.testing.expectEqual(c.k_cdc_ch9_action_cdc_class, c.cdc_ch9_route_setup(&s));
+    s = internalMakeSetup(k_t_bm_class_in, c.k_ra8_cdc_req_get_line_coding, 0, ch9.k_cdc_ch9_line_coding_bytes);
+    try std.testing.expectEqual(ch9.k_cdc_ch9_action_cdc_class, ch9.cdc_ch9_route_setup(&s));
 
     s = internalMakeSetup(k_t_bm_vendor_in, 0x01, 0, 0);
-    try std.testing.expectEqual(c.k_cdc_ch9_action_stall, c.cdc_ch9_route_setup(&s));
+    try std.testing.expectEqual(ch9.k_cdc_ch9_action_stall, ch9.cdc_ch9_route_setup(&s));
 
     s = internalMakeSetup(k_t_bm_reserved, 0x00, 0, 0);
-    try std.testing.expectEqual(c.k_cdc_ch9_action_stall, c.cdc_ch9_route_setup(&s));
+    try std.testing.expectEqual(ch9.k_cdc_ch9_action_stall, ch9.cdc_ch9_route_setup(&s));
 
-    try std.testing.expectEqual(c.k_cdc_ch9_action_stall, c.cdc_ch9_route_setup(null));
+    try std.testing.expectEqual(ch9.k_cdc_ch9_action_stall, ch9.cdc_ch9_route_setup(null));
 }
 
 // MC/DC: Decision `(out_desc == nullptr) || (out_len == nullptr)` (3 vectors).
 test "usb_cdc_echo ch9: descriptor accessor + NULL guard MC/DC" {
-    var p: [*c]const u8 = null;
+    var p: ?[*]const u8 = null;
     var len: u16 = 0;
 
-    try std.testing.expect(c.cdc_ch9_descriptor(c.k_cdc_ch9_action_get_device_desc, &p, &len));
+    try std.testing.expect(ch9.cdc_ch9_descriptor(ch9.k_cdc_ch9_action_get_device_desc, &p, &len));
     try std.testing.expect(p != null);
     try std.testing.expectEqual(k_t_expect_dev_len, len);
 
-    try std.testing.expect(c.cdc_ch9_descriptor(c.k_cdc_ch9_action_get_config_desc, &p, &len));
+    try std.testing.expect(ch9.cdc_ch9_descriptor(ch9.k_cdc_ch9_action_get_config_desc, &p, &len));
     try std.testing.expectEqual(k_t_expect_cfg_len, len);
 
-    try std.testing.expect(c.cdc_ch9_descriptor(c.k_cdc_ch9_action_get_string_langid, &p, &len));
-    try std.testing.expectEqual(len, @as(u16, p[k_t_desc_len_off]));
-    try std.testing.expectEqual(c.k_cdc_ch9_dt_string, p[k_t_desc_type_off]);
+    try std.testing.expect(ch9.cdc_ch9_descriptor(ch9.k_cdc_ch9_action_get_string_langid, &p, &len));
+    try std.testing.expectEqual(len, @as(u16, p.?[k_t_desc_len_off]));
+    try std.testing.expectEqual(ch9.k_cdc_ch9_dt_string, p.?[k_t_desc_type_off]);
 
-    try std.testing.expect(c.cdc_ch9_descriptor(c.k_cdc_ch9_action_get_string_mfg, &p, &len));
-    try std.testing.expectEqual(len, @as(u16, p[k_t_desc_len_off]));
-    try std.testing.expectEqual(c.k_cdc_ch9_dt_string, p[k_t_desc_type_off]);
+    try std.testing.expect(ch9.cdc_ch9_descriptor(ch9.k_cdc_ch9_action_get_string_mfg, &p, &len));
+    try std.testing.expectEqual(len, @as(u16, p.?[k_t_desc_len_off]));
+    try std.testing.expectEqual(ch9.k_cdc_ch9_dt_string, p.?[k_t_desc_type_off]);
 
-    try std.testing.expect(c.cdc_ch9_descriptor(c.k_cdc_ch9_action_get_string_prod, &p, &len));
-    try std.testing.expectEqual(len, @as(u16, p[k_t_desc_len_off]));
-    try std.testing.expectEqual(c.k_cdc_ch9_dt_string, p[k_t_desc_type_off]);
+    try std.testing.expect(ch9.cdc_ch9_descriptor(ch9.k_cdc_ch9_action_get_string_prod, &p, &len));
+    try std.testing.expectEqual(len, @as(u16, p.?[k_t_desc_len_off]));
+    try std.testing.expectEqual(ch9.k_cdc_ch9_dt_string, p.?[k_t_desc_type_off]);
 
-    try std.testing.expect(c.cdc_ch9_descriptor(c.k_cdc_ch9_action_get_string_serial, &p, &len));
-    try std.testing.expectEqual(len, @as(u16, p[k_t_desc_len_off]));
-    try std.testing.expectEqual(c.k_cdc_ch9_dt_string, p[k_t_desc_type_off]);
+    try std.testing.expect(ch9.cdc_ch9_descriptor(ch9.k_cdc_ch9_action_get_string_serial, &p, &len));
+    try std.testing.expectEqual(len, @as(u16, p.?[k_t_desc_len_off]));
+    try std.testing.expectEqual(ch9.k_cdc_ch9_dt_string, p.?[k_t_desc_type_off]);
 
-    try std.testing.expect(!c.cdc_ch9_descriptor(c.k_cdc_ch9_action_set_address, &p, &len));
-    try std.testing.expect(!c.cdc_ch9_descriptor(c.k_cdc_ch9_action_get_device_desc, null, &len));
-    try std.testing.expect(!c.cdc_ch9_descriptor(c.k_cdc_ch9_action_get_device_desc, &p, null));
+    try std.testing.expect(!ch9.cdc_ch9_descriptor(ch9.k_cdc_ch9_action_set_address, &p, &len));
+    try std.testing.expect(!ch9.cdc_ch9_descriptor(ch9.k_cdc_ch9_action_get_device_desc, null, &len));
+    try std.testing.expect(!ch9.cdc_ch9_descriptor(ch9.k_cdc_ch9_action_get_device_desc, &p, null));
 }
 
 test "usb_cdc_echo ch9: CDC descriptor consistency" {
-    var cfg: [*c]const u8 = null;
+    var cfg: ?[*]const u8 = null;
     var len: u16 = 0;
-    try std.testing.expect(c.cdc_ch9_descriptor(c.k_cdc_ch9_action_get_config_desc, &cfg, &len));
+    try std.testing.expect(ch9.cdc_ch9_descriptor(ch9.k_cdc_ch9_action_get_config_desc, &cfg, &len));
 
-    const total: u16 = @as(u16, cfg[k_t_cfg_total_lo]) |
-        (@as(u16, cfg[k_t_cfg_total_hi]) << @intCast(c.k_cdc_ch9_desc_type_shift));
+    const total: u16 = @as(u16, cfg.?[k_t_cfg_total_lo]) |
+        (@as(u16, cfg.?[k_t_cfg_total_hi]) << @intCast(ch9.k_cdc_ch9_desc_type_shift));
     try std.testing.expectEqual(len, total);
-    try std.testing.expectEqual(k_t_expect_numif, cfg[k_t_cfg_numif]);
-    try std.testing.expectEqual(k_t_class_cdc, cfg[k_t_cfg_if0_class]);
-    try std.testing.expectEqual(k_t_ep_intr_in, cfg[k_t_cfg_ep_intr_off]);
-    try std.testing.expectEqual(k_t_class_cdc_data, cfg[k_t_cfg_if1_class]);
-    try std.testing.expectEqual(k_t_ep_bulk_out, cfg[k_t_cfg_ep_out_off]);
-    try std.testing.expectEqual(k_t_ep_bulk_in, cfg[k_t_cfg_ep_in_off]);
+    try std.testing.expectEqual(k_t_expect_numif, cfg.?[k_t_cfg_numif]);
+    try std.testing.expectEqual(k_t_class_cdc, cfg.?[k_t_cfg_if0_class]);
+    try std.testing.expectEqual(k_t_ep_intr_in, cfg.?[k_t_cfg_ep_intr_off]);
+    try std.testing.expectEqual(k_t_class_cdc_data, cfg.?[k_t_cfg_if1_class]);
+    try std.testing.expectEqual(k_t_ep_bulk_out, cfg.?[k_t_cfg_ep_out_off]);
+    try std.testing.expectEqual(k_t_ep_bulk_in, cfg.?[k_t_cfg_ep_in_off]);
 }
 
 // MC/DC: clamp_len bounds + encode_line_coding `(coding == nullptr) || (out_buf == nullptr) || (out_cap < 7)` (4 vectors).
 test "usb_cdc_echo ch9: clamp_len + encode_line_coding MC/DC" {
-    try std.testing.expectEqual(k_t_wlen_probe, c.cdc_ch9_clamp_len(k_t_wlen_probe, k_t_wlen_big));
-    try std.testing.expectEqual(k_t_wlen_probe, c.cdc_ch9_clamp_len(k_t_expect_cfg_len, k_t_wlen_probe));
-    try std.testing.expectEqual(k_t_wlen_exact, c.cdc_ch9_clamp_len(k_t_wlen_exact, k_t_wlen_exact));
+    try std.testing.expectEqual(k_t_wlen_probe, ch9.cdc_ch9_clamp_len(k_t_wlen_probe, k_t_wlen_big));
+    try std.testing.expectEqual(k_t_wlen_probe, ch9.cdc_ch9_clamp_len(k_t_expect_cfg_len, k_t_wlen_probe));
+    try std.testing.expectEqual(k_t_wlen_exact, ch9.cdc_ch9_clamp_len(k_t_wlen_exact, k_t_wlen_exact));
 
     const coding: c.ra8_usb_cdc_line_coding_t = .{
         .dte_rate = k_t_baud_115200,
@@ -193,19 +193,19 @@ test "usb_cdc_echo ch9: clamp_len + encode_line_coding MC/DC" {
         .parity_type = k_t_parity_even,
         .data_bits = k_t_data_bits_8,
     };
-    var wire: [c.k_cdc_ch9_line_coding_bytes]u8 = @splat(0);
-    try std.testing.expect(c.cdc_ch9_encode_line_coding(&coding, &wire, wire.len));
-    try std.testing.expectEqual(k_t_baud_115200_b0, wire[c.k_cdc_ch9_idx_baud_b0]);
-    try std.testing.expectEqual(k_t_baud_115200_b1, wire[c.k_cdc_ch9_idx_baud_b1]);
-    try std.testing.expectEqual(k_t_baud_115200_b2, wire[c.k_cdc_ch9_idx_baud_b2]);
-    try std.testing.expectEqual(k_t_baud_115200_b3, wire[c.k_cdc_ch9_idx_baud_b3]);
-    try std.testing.expectEqual(k_t_stop_bits_2, wire[c.k_cdc_ch9_idx_char_format]);
-    try std.testing.expectEqual(k_t_parity_even, wire[c.k_cdc_ch9_idx_parity_type]);
-    try std.testing.expectEqual(k_t_data_bits_8, wire[c.k_cdc_ch9_idx_data_bits]);
+    var wire: [ch9.k_cdc_ch9_line_coding_bytes]u8 = @splat(0);
+    try std.testing.expect(ch9.cdc_ch9_encode_line_coding(&coding, &wire, wire.len));
+    try std.testing.expectEqual(k_t_baud_115200_b0, wire[ch9.k_cdc_ch9_idx_baud_b0]);
+    try std.testing.expectEqual(k_t_baud_115200_b1, wire[ch9.k_cdc_ch9_idx_baud_b1]);
+    try std.testing.expectEqual(k_t_baud_115200_b2, wire[ch9.k_cdc_ch9_idx_baud_b2]);
+    try std.testing.expectEqual(k_t_baud_115200_b3, wire[ch9.k_cdc_ch9_idx_baud_b3]);
+    try std.testing.expectEqual(k_t_stop_bits_2, wire[ch9.k_cdc_ch9_idx_char_format]);
+    try std.testing.expectEqual(k_t_parity_even, wire[ch9.k_cdc_ch9_idx_parity_type]);
+    try std.testing.expectEqual(k_t_data_bits_8, wire[ch9.k_cdc_ch9_idx_data_bits]);
 
-    try std.testing.expect(!c.cdc_ch9_encode_line_coding(null, &wire, wire.len));
-    try std.testing.expect(!c.cdc_ch9_encode_line_coding(&coding, null, wire.len));
-    try std.testing.expect(!c.cdc_ch9_encode_line_coding(&coding, &wire, wire.len - 1));
+    try std.testing.expect(!ch9.cdc_ch9_encode_line_coding(null, &wire, wire.len));
+    try std.testing.expect(!ch9.cdc_ch9_encode_line_coding(&coding, null, wire.len));
+    try std.testing.expect(!ch9.cdc_ch9_encode_line_coding(&coding, &wire, wire.len - 1));
 }
 
 test "usb_cdc_echo: PFS routes VBUS/VBUSEN/D+/D- and rejects bad port" {
@@ -244,8 +244,8 @@ test "usb_cdc_echo: native ra8_usb_cdc bring-up + class + echo guards" {
     var coding: c.ra8_usb_cdc_line_coding_t = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_usb_cdc_get_line_coding(&coding));
     try std.testing.expectEqual(k_t_baud_default, coding.dte_rate);
-    var wire: [c.k_cdc_ch9_line_coding_bytes]u8 = @splat(0);
-    try std.testing.expect(c.cdc_ch9_encode_line_coding(&coding, &wire, wire.len));
+    var wire: [ch9.k_cdc_ch9_line_coding_bytes]u8 = @splat(0);
+    try std.testing.expect(ch9.cdc_ch9_encode_line_coding(&coding, &wire, wire.len));
 
     var buf: [k_t_echo_payload_len]u8 = @splat(0);
     var rx_len: u16 = buf.len;

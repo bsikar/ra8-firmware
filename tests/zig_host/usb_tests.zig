@@ -14,6 +14,7 @@ const SuiteSpec = struct {
     headers: []const u8,
     extra_include_dirs: []const []const u8 = &.{},
     extra_c_sources: []const []const u8 = &.{},
+    zig_imports: []const struct { name: []const u8, path: []const u8 } = &.{},
 };
 
 const specs = [_]SuiteSpec{
@@ -412,14 +413,12 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_usb.h"
         \\#include "ra8_usb_host.h"
         \\#include "ra8_usb_pal.h"
-        \\#include "usb_role_flip.h"
         \\
         ,
-        .extra_include_dirs = &.{
-            "../examples/ek_ra8d2/hw_pending/usb_role_flip/inc",
-            "../examples/ek_ra8d2/hw_pending/usb_role_flip/src",
-        },
-        .extra_c_sources = &.{"../examples/ek_ra8d2/hw_pending/usb_role_flip/src/usb_role_flip_steps.zig"},
+        .zig_imports = &.{.{
+            .name = "usb_role_flip",
+            .path = "../examples/ek_ra8d2/hw_pending/usb_role_flip/src/usb_role_flip_steps.zig",
+        }},
     },
     .{
         .name = "test_ra8_usb_xfer_cov",
@@ -505,6 +504,16 @@ pub fn wireUsbSuites(b: *std.Build, ctx: special.SpecialContext) usize {
             test_mod.addImport("c", translateHeaders(b, ctx, translate_c_dep, spec, idx));
         }
         test_mod.addImport("soc_ra8", soc_ra8_mod);
+        for (spec.zig_imports) |imp| {
+            const zmod = b.createModule(.{
+                .root_source_file = b.path(imp.path),
+                .target = ctx.target,
+                .optimize = ctx.c_optimize,
+                .link_libc = true,
+                .sanitize_c = .off,
+            });
+            test_mod.addImport(imp.name, zmod);
+        }
         if (spec.extra_c_sources.len > 0) {
             for (spec.extra_include_dirs) |dir| test_mod.addIncludePath(b.path(dir));
             paths.addCommonIncludes(b, test_mod, ctx.bundle.c6proto);

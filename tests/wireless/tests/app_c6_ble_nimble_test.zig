@@ -7,6 +7,7 @@
 const std = @import("std");
 const c = @import("c");
 const c6m = @import("c6_model_api").forC(c);
+const ble_nimble = @import("c6_ble_nimble_core");
 
 comptime {
     _ = @import("nimble_npl_host.zig");
@@ -42,7 +43,7 @@ const TestC6Responder = struct {
 
 var s_rsp: TestC6Responder = .{};
 var s_arena: [k_arena_bytes]u8 align(16) = @splat(0);
-var s_evt_log: [k_max_evts]c.c6_ble_nimble_evt_t = @splat(0);
+var s_evt_log: [k_max_evts]ble_nimble.c6_ble_nimble_evt_t = @splat(0);
 var s_evt_n: u8 = 0;
 
 const k_c6_bd_addr = [6]u8{ 0xCE, 0x4E, 0x0C, 0xE6, 0xEB, 0xAC };
@@ -159,8 +160,8 @@ fn drainHostEvents() !void {
 
 fn recordEvt(
     ctx: ?*anyopaque,
-    evt: c.c6_ble_nimble_evt_t,
-    st: [*c]const c.c6_ble_nimble_state_t,
+    evt: ble_nimble.c6_ble_nimble_evt_t,
+    st: *const ble_nimble.c6_ble_nimble_state_t,
 ) callconv(.c) void {
     _ = ctx;
     _ = st;
@@ -173,7 +174,7 @@ fn recordEvt(
 test "c6_ble_nimble full GAP/GATT lifecycle over ra8_c6_model" {
     c.ra8_fake_mmap_reset();
     c.nimble_npl_host_reset();
-    c.c6_ble_nimble_reset_state();
+    ble_nimble.c6_ble_nimble_reset_state();
     s_evt_log = @splat(0);
     s_evt_n = 0;
 
@@ -184,27 +185,27 @@ test "c6_ble_nimble full GAP/GATT lifecycle over ra8_c6_model" {
     transport.transfer = modelTransfer;
 
     var link = std.mem.zeroes(c.ra8_c6link_t);
-    const lcfg = c.c6_ble_nimble_link_cfg_t{
+    const lcfg = ble_nimble.c6_ble_nimble_link_cfg_t{
         .link = &link,
-        .transport = transport,
+        .transport = @as(*const ble_nimble.Ra8C6linkTransport, @ptrCast(&transport)).*,
         .arena = &s_arena,
         .arena_bytes = @intCast(s_arena.len),
     };
-    try std.testing.expect(c.c6_ble_nimble_bind_link(&lcfg));
+    try std.testing.expect(ble_nimble.c6_ble_nimble_bind_link(&lcfg));
 
-    const acfg = c.c6_ble_nimble_app_cfg_t{
+    const acfg = ble_nimble.c6_ble_nimble_app_cfg_t{
         .device_name = "EK-RA8D2",
-        .initial_battery_pct = @intCast(c.k_c6_ble_nimble_battery_init),
+        .initial_battery_pct = @intCast(ble_nimble.k_c6_ble_nimble_battery_init),
         .notify_cb = recordEvt,
         .notify_ctx = null,
     };
-    try std.testing.expect(c.c6_ble_nimble_stack_init(&acfg));
+    try std.testing.expect(ble_nimble.c6_ble_nimble_stack_init(&acfg));
 
     c.nimble_npl_host_set_pump(pumpOnce, null);
     try drainHostEvents();
 
-    var st = std.mem.zeroes(c.c6_ble_nimble_state_t);
-    c.c6_ble_nimble_get_state(&st);
+    var st = std.mem.zeroes(ble_nimble.c6_ble_nimble_state_t);
+    ble_nimble.c6_ble_nimble_get_state(&st);
     try std.testing.expect(st.synced);
     try std.testing.expect(st.advertising);
     try std.testing.expect(s_rsp.adv_enabled);
@@ -247,7 +248,7 @@ test "c6_ble_nimble full GAP/GATT lifecycle over ra8_c6_model" {
     c6m.ra8_c6_model_emit_hci(&conn_evt, conn_evt.len);
     try drainHostEvents();
 
-    c.c6_ble_nimble_get_state(&st);
+    ble_nimble.c6_ble_nimble_get_state(&st);
     try std.testing.expect(st.connected);
     try std.testing.expect(!st.advertising);
     try std.testing.expectEqual(k_conn_handle, st.conn_handle);
@@ -287,13 +288,13 @@ test "c6_ble_nimble full GAP/GATT lifecycle over ra8_c6_model" {
     c6m.ra8_c6_model_emit_hci(&disconn_evt, disconn_evt.len);
     try drainHostEvents();
 
-    c.c6_ble_nimble_get_state(&st);
+    ble_nimble.c6_ble_nimble_get_state(&st);
     try std.testing.expect(!st.connected);
     try std.testing.expect(st.advertising);
     try std.testing.expectEqual(@as(u32, 1), st.disconnect_count);
     try std.testing.expectEqual(@as(u32, 2), st.adv_starts);
 
-    c.c6_ble_nimble_reset_state();
+    ble_nimble.c6_ble_nimble_reset_state();
     _ = c.ra8_c6link_close(&link);
 }
 
@@ -302,10 +303,10 @@ test "c6_ble_nimble full GAP/GATT lifecycle over ra8_c6_model" {
 test "c6_ble_nimble guards and unbound post-reset contract" {
     c.ra8_fake_mmap_reset();
     c.nimble_npl_host_reset();
-    c.c6_ble_nimble_reset_state();
+    ble_nimble.c6_ble_nimble_reset_state();
 
-    try std.testing.expect(!c.c6_ble_nimble_bind_link(null));
-    try std.testing.expect(!c.c6_ble_nimble_stack_init(null));
+    try std.testing.expect(!ble_nimble.c6_ble_nimble_bind_link(null));
+    try std.testing.expect(!ble_nimble.c6_ble_nimble_stack_init(null));
 
     var transport = std.mem.zeroes(c.ra8_c6link_transport_t);
     c6m.ra8_c6_model_reset();
@@ -313,13 +314,13 @@ test "c6_ble_nimble guards and unbound post-reset contract" {
     c6m.ra8_c6_model().*.handshake = false;
 
     var link = std.mem.zeroes(c.ra8_c6link_t);
-    const lcfg = c.c6_ble_nimble_link_cfg_t{
+    const lcfg = ble_nimble.c6_ble_nimble_link_cfg_t{
         .link = &link,
-        .transport = transport,
+        .transport = @as(*const ble_nimble.Ra8C6linkTransport, @ptrCast(&transport)).*,
         .arena = &s_arena,
         .arena_bytes = @intCast(s_arena.len),
     };
-    try std.testing.expect(!c.c6_ble_nimble_bind_link(&lcfg));
+    try std.testing.expect(!ble_nimble.c6_ble_nimble_bind_link(&lcfg));
 
     // Unbound state after reset refuses ra8_ble operations cleanly.
     const bcfg = c.ra8_ble_config_t{ .use_external_osc = 0, .deep_sleep_enable = 0 };

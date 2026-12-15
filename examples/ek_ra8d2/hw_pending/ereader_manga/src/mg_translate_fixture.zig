@@ -150,10 +150,10 @@ const k_mg_fix_hash_seed1: u8 = 0x41;
 const k_mg_fix_hash_seed4: u8 = 0x99;
 const k_mg_fix_radius: u16 = 12;
 
-const k_mg_trn_fix_title_id: u32 = 101;
-const k_mg_trn_fix_chapter_count: usize = 4;
-const k_mg_trn_fix_b0_conf_bps: u16 = 9650;
-const k_mg_trn_fix_b1_conf_bps: u16 = 8840;
+pub const k_mg_trn_fix_title_id: u32 = 101;
+pub const k_mg_trn_fix_chapter_count: usize = 4;
+pub const k_mg_trn_fix_b0_conf_bps: u16 = 9650;
+pub const k_mg_trn_fix_b1_conf_bps: u16 = 8840;
 const k_ra8_translate_lang_japanese: u8 = 2;
 const k_ra8_translate_shape_rect: u8 = 0;
 const k_ra8_translate_shape_rounded_rect: u8 = 2;

@@ -18,6 +18,7 @@ const SuiteSpec = struct {
     headers: []const u8,
     extra_include_dirs: []const []const u8 = &.{},
     extra_c_sources: []const []const u8 = &.{},
+    zig_imports: []const struct { name: []const u8, path: []const u8 } = &.{},
     needs_c6link: bool = false,
     needs_ble: bool = false,
     needs_nimble: bool = false,
@@ -458,17 +459,14 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_err.h"
         \\#include "ra8_ble.h"
         \\#include "ble_hci_c6link.h"
-        \\#include "c6_ble_hci.h"
         \\#include "ra8_c6link.h"
         \\#include "ra8_fake_mmap.h"
         \\
         ,
-        .extra_include_dirs = &.{
-            "../examples/ek_ra8d2/hw_validated/c6/c6_ble_hci/inc",
-        },
-        .extra_c_sources = &.{
-            "../examples/ek_ra8d2/hw_validated/c6/c6_ble_hci/src/c6_ble_core.zig",
-        },
+        .zig_imports = &.{.{
+            .name = "c6_ble_core",
+            .path = "../examples/ek_ra8d2/hw_validated/c6/c6_ble_hci/src/c6_ble_core.zig",
+        }},
         .needs_c6link = true,
         .needs_ble = true,
     },
@@ -486,7 +484,6 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_ble_internal.h"
         \\#include "ble_hci_c6link.h"
         \\#include "ble_hci_ra8_ble.h"
-        \\#include "c6_ble_nimble.h"
         \\#include "nimble/nimble_npl.h"
         \\#include "nimble/nimble_port.h"
         \\#include "nimble_port_alloc.h"
@@ -496,11 +493,11 @@ const specs = [_]SuiteSpec{
         ,
         .extra_include_dirs = &.{
             "wireless/inc/nimble_host",
-            "../examples/ek_ra8d2/hw_validated/c6/c6_ble_nimble/inc",
         },
-        .extra_c_sources = &.{
-            "../examples/ek_ra8d2/hw_validated/c6/c6_ble_nimble/src/c6_ble_nimble_core.zig",
-        },
+        .zig_imports = &.{.{
+            .name = "c6_ble_nimble_core",
+            .path = "../examples/ek_ra8d2/hw_validated/c6/c6_ble_nimble/src/c6_ble_nimble_core.zig",
+        }},
         .needs_c6link = true,
         .needs_ble = true,
         .needs_nimble = true,
@@ -596,6 +593,15 @@ pub fn wireWirelessNetSuites(b: *std.Build, ctx: special.SpecialContext) usize {
         test_mod.addImport("c", c_mod);
         test_mod.addImport("ra8_io", ctx.bundle.zig_archives.ra8_io.root_module);
         test_mod.addImport("c6_model_api", mocks_support.c6ModelApiModule(b, ctx.target, ctx.c_optimize));
+        for (spec.zig_imports) |imp| {
+            const zmod = b.createModule(.{
+                .root_source_file = b.path(imp.path),
+                .target = ctx.target,
+                .optimize = ctx.c_optimize,
+                .link_libc = true,
+            });
+            test_mod.addImport(imp.name, zmod);
+        }
 
         for (spec.extra_include_dirs) |dir| test_mod.addIncludePath(b.path(dir));
         paths.addCommonIncludes(b, test_mod, ctx.bundle.c6proto);
