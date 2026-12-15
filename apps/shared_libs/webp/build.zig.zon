@@ -5,8 +5,6 @@
     .minimum_zig_version = "0.17.0",
     .dependencies = .{
         .ra8_zig_build = .{ .path = "../../../tools/zig_build" },
-        .zig_webp = .{ .path = "../zig_webp" },
-        .zig_webp = .{ .path = "../zig_webp" },
         .ra8_imgdec = .{ .path = "../../../libs/ra8_imgdec" },
         .ra8_core = .{ .path = "../../../libs/ra8_core" },
         .ra8_arch = .{ .path = "../../../arch/armv8m" },

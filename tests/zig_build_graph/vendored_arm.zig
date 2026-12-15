@@ -67,7 +67,7 @@ pub fn extraIncludeDirs(b: *std.Build, libs: []const []const u8) []const []const
     var out: std.ArrayList([]const u8) = .empty;
     if (hasLib(libs, "reflow")) {
         for ([_][]const u8{
-            "gen:ra8_zig_imgdec:stb_image_headers",
+            "gen:ra8_imgdec:stb_image_headers",
             "gen:ra8_zig_ttf:stb_truetype_headers",
             "apps/shared_libs/reflow/src",
             "libs/ra8_imgdec/inc",
@@ -76,7 +76,7 @@ pub fn extraIncludeDirs(b: *std.Build, libs: []const []const u8) []const []const
         }) |dir| appendUnique(b.allocator, &out, dir);
     } else if (hasLib(libs, "rabook_compile")) {
         for ([_][]const u8{
-            "gen:ra8_zig_imgdec:stb_image_headers",
+            "gen:ra8_imgdec:stb_image_headers",
             "apps/shared_libs/reflow/inc",
             "apps/shared_libs/reflow/src",
             "libs/ra8_imgdec/inc",
@@ -214,7 +214,7 @@ pub fn appendLibraryArchives(
             continue;
         }
         if (std.mem.eql(u8, library, "xml")) {
-            addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "xml_reader", .artifact = "xml_reader" });
+            addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "ra8_xml", .artifact = "ra8_xml" });
             continue;
         }
         if (std.mem.eql(u8, library, "ra8_nimble_c6link")) {
@@ -241,13 +241,13 @@ pub fn appendLibraryArchives(
         addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "ra8_jpeg", .artifact = "ra8_jpeg" });
     }
     if (hasLib(libraries, "epub") or hasLib(libraries, "rabook_compile")) {
-        addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "xml_reader", .artifact = "xml_reader" });
+        addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "ra8_xml", .artifact = "ra8_xml" });
     }
     if (hasLib(libraries, "jof") or hasLib(libraries, "rabook_compile")) {
         addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "compress", .artifact = "compress" });
     }
     if (hasLib(libraries, "reflow") or hasLib(libraries, "rabook_compile")) {
-        addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "ra8_zig_imgdec", .artifact = "ra8_zig_imgdec_stb" });
+        addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "ra8_imgdec", .artifact = "ra8_zig_imgdec_stb" });
     }
     if (hasLib(libraries, "reflow") or hasLib(libraries, "epub")) {
         addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "ra8_zig_ttf", .artifact = "ra8_zig_ttf_stb_arena" });

@@ -24,7 +24,7 @@
         .rabook_compile = .{ .path = "../rabook_compile" },
         .reflow = .{ .path = "../reflow" },
         .webp = .{ .path = "../webp" },
-        .xml = .{ .path = "../xml" },
+        .ra8_xml = .{ .path = "../../../libs/ra8_xml" },
     },
     .paths = .{
         "build.zig",

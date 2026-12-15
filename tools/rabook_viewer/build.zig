@@ -11,7 +11,6 @@
 //! archive (comic, longstrip, the JOF read path, the SVG reflow read path,
 //! epub's miniz allocator, the compression seam) and
 //! took ra8_imgdec, ra8_gfx, ra8_mem, ra8_core and ra8_io as Zig archives.
-//! The WebP decode stack rides the shared recipe cmake/ra8_webp_vendor.cmake
 //! carries; the reader's image path calls it from reflow_image.c.
 //!
 //! The legacy Cocoa window backend (ra8_viewer_view.m) is retired (RA8FW-1584);
@@ -51,9 +50,9 @@ fn linkZigLibs(
     const epub_chapter_lib = epub_dep.artifact("ra8_epub_chapter");
     const epub_toc_lib = epub_dep.artifact("ra8_epub_toc");
     const epub_xml_lib = epub_dep.artifact("ra8_epub_xml");
+    const xml_lib = b.dependency("ra8_xml", .{ .target = target, .optimize = optimize }).artifact("ra8_xml");
     const epub_lib = epub_dep.artifact("ra8_epub");
     const epub_miniz_lib = epub_dep.artifact("ra8_epub_miniz");
-    const xml_lib = b.dependency("xml", .{ .target = target, .optimize = optimize }).artifact("xml_reader");
     const reflow_dep = b.dependency("reflow", .{ .target = target, .optimize = optimize });
     const reflow_lib = reflow_dep.artifact("ra8_reflow_parse");
     const stb_img_lib = reflow_dep.artifact("stb_image");
@@ -135,7 +134,6 @@ fn addViewerTranslatorIncludes(
     const book_lib = b.dependency("book", .{ .target = target, .optimize = optimize }).artifact("ra8_book");
     const comic_lib = b.dependency("comic", .{ .target = target, .optimize = optimize }).artifact("comic");
     const epub_dep = b.dependency("epub", .{ .target = target, .optimize = optimize });
-    const xml_lib = b.dependency("xml", .{ .target = target, .optimize = optimize }).artifact("xml_reader");
     const reflow_dep = b.dependency("reflow", .{ .target = target, .optimize = optimize });
     const webp_dep = b.dependency("webp", .{ .target = target, .optimize = optimize });
     const imgdec_lib = b.dependency("ra8_imgdec", .{ .target = target, .optimize = optimize }).artifact("ra8_imgdec");
@@ -162,7 +160,7 @@ fn addViewerTranslatorIncludes(
     t.addIncludePath(epub_dep.artifact("ra8_epub_miniz").getEmittedIncludeTree());
     t.addIncludePath(unarch_dep.artifact("unarch_io").getEmittedIncludeTree());
     t.addIncludePath(unarch_dep.artifact("unarch_tar").getEmittedIncludeTree());
-    t.addIncludePath(xml_lib.getEmittedIncludeTree());
+    t.addIncludePath(b.path("../../apps/shared_libs/xml/inc"));
     t.addIncludePath(reflow_dep.artifact("ra8_reflow_parse").getEmittedIncludeTree());
     t.addIncludePath(longstrip_lib.getEmittedIncludeTree());
     t.addIncludePath(jof_lib.getEmittedIncludeTree());

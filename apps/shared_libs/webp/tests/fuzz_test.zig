@@ -8,7 +8,7 @@
 
 const std = @import("std");
 const testing = std.testing;
-const webp = @import("zig_webp");
+const webp = @import("webp");
 const fixtures = @import("golden_fixtures.zig");
 
 var g_fuzz_scratch: [256 * 1024]u8 align(16) = undefined;

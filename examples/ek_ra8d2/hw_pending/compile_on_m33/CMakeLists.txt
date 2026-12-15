@@ -134,8 +134,8 @@ if(TARGET compile_on_m33_cpu1.elf)
   # ra8_core so __aeabi_* helpers emitted in ARM release builds resolve even
   # across archive link-order edges.
   _ra8_zig_build_archive(
-    xml_reader
-    "${RA8_REPO_ROOT}/apps/shared_libs/xml"
+    ra8_xml
+    "${RA8_REPO_ROOT}/libs/ra8_xml"
     thumb-freestanding-eabihf
     cortex_m33
     _c1_xml_archive

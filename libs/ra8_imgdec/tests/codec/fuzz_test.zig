@@ -7,7 +7,7 @@
 //! and full scratch cursor rewind on every call.
 
 const std = @import("std");
-const imgdec = @import("ra8_zig_imgdec");
+const imgdec = @import("codec");
 const ScratchArena = imgdec.ScratchArena;
 const fixtures = @import("fixtures.zig");
 

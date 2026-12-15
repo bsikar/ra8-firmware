@@ -6,7 +6,7 @@
     .fingerprint = 0x86b1853732c10d54,
     .minimum_zig_version = "0.17.0",
     .dependencies = .{
-        .xml = .{ .path = "../xml" },
+        .ra8_xml = .{ .path = "../../../libs/ra8_xml" },
         .webp = .{ .path = "../webp" },
         .ra8_jpeg = .{ .path = "../../../libs/ra8_jpeg" },
         .ra8_imgdec = .{ .path = "../../../libs/ra8_imgdec" },

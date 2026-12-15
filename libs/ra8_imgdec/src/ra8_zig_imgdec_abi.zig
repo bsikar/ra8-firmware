@@ -5,7 +5,7 @@
 //! (`ra8_zig_imgdec_bind`), matching the ABI layout of `libs/ra8_imgdec/inc/`.
 
 const std = @import("std");
-const imgdec = @import("ra8_zig_imgdec");
+const imgdec = @import("codec");
 
 /// Mirrored `ra8_err_t` codes from `libs/ra8_imgdec/src/internal/vocab.zig`.
 pub const Err = struct {
@@ -178,7 +178,7 @@ const vtable: Iface = .{
 };
 
 /// Bind the first-party Zig PNG/JPEG/BMP decoder into an `ra8_imgdec_t` handle.
-export fn ra8_zig_imgdec_bind(out: ?*Handle, scratch: ?*Scratch) callconv(.c) u16 {
+pub export fn ra8_zig_imgdec_bind(out: ?*Handle, scratch: ?*Scratch) callconv(.c) u16 {
     const handle = out orelse return Err.null_ptr;
     const buf = scratch orelse return Err.null_ptr;
     if (buf.base == null or buf.cap == 0) return Err.invalid_arg;

@@ -393,7 +393,7 @@ ra8_zig_archive_for_cpu(
 )
 
 ra8_zig_archive_for_cpu(_ra8_ns_epub_miniz LIB ra8_epub_miniz CPU cortex_m85 FLOAT hard DIR apps/shared_libs/epub)
-ra8_zig_archive_for_cpu(_ra8_ns_stb_img LIB ra8_zig_imgdec_stb_residual CPU cortex_m85 FLOAT hard DIR libs/ra8_zig_imgdec)
+ra8_zig_archive_for_cpu(_ra8_ns_stb_img LIB ra8_zig_imgdec_stb_residual CPU cortex_m85 FLOAT hard DIR libs/ra8_imgdec)
 ra8_zig_archive_for_cpu(_ra8_ns_stb_tt LIB ra8_zig_ttf_stb_arena CPU cortex_m85 FLOAT hard DIR libs/ra8_zig_ttf)
 ra8_zig_archive_for_cpu(_ra8_ns_miniz LIB zig_deflate_miniz CPU cortex_m85 FLOAT hard DIR apps/shared_libs/zig_deflate)
 
@@ -409,17 +409,6 @@ ra8_zig_archive_for_cpu(
   apps/shared_libs/epub
 )
 
-ra8_zig_archive_for_cpu(
-  _ra8_ns_xml
-  LIB
-  xml_reader
-  CPU
-  cortex_m85
-  FLOAT
-  hard
-  DIR
-  apps/shared_libs/xml
-)
 
 ra8_zig_archive_for_cpu(
   _ra8_ns_core
@@ -509,7 +498,7 @@ ra8_add_ns_image(
   ${RA8_REPO_ROOT}/libs/ra8_imgdec/inc
   ${RA8_REPO_ROOT}/libs/ra8_jpeg/inc
   ${RA8_REPO_ROOT}/apps/shared_libs/webp/inc
-  ${RA8_REPO_ROOT}/libs/ra8_zig_imgdec/inc
+  ${RA8_REPO_ROOT}/libs/ra8_imgdec/inc
   ${RA8_REPO_ROOT}/libs/ra8_zig_ttf/inc
   ${RA8_REPO_ROOT}/soc/ra8/inc
   ${RA8_REPO_ROOT}/libs/ra8_hal/inc

@@ -30,7 +30,7 @@ target_include_directories(
           # points and their result struct; this test consumes that contract instead
           # of restating it, so the library's src/ has to be reachable.
           ${FW_ROOT}/apps/shared_libs/epub/src
-          ${FW_ROOT}/libs/ra8_zig_imgdec/inc ${FW_ROOT}/libs/ra8_zig_ttf/inc
+          ${FW_ROOT}/libs/ra8_imgdec/inc ${FW_ROOT}/libs/ra8_zig_ttf/inc
           ${CMAKE_CURRENT_SOURCE_DIR}/mocks/inc
 )
 add_test(NAME test_epub_xml_shim COMMAND test_epub_xml_shim)
@@ -72,8 +72,8 @@ add_test(NAME test_epub_xml_shim_cov2 COMMAND test_epub_xml_shim_cov2)
 # ---------------------------------------------------------------------------
 add_executable(
   test_ra8_rabook_xml_shim
-  ${FW_ROOT}/apps/shared_libs/xml/tests/src/test_ra8_rabook_xml_shim.cpp
-  ${FW_ROOT}/apps/shared_libs/xml/tests/src/test_ra8_rabook_xml_shim_limits.cpp
+  ${FW_ROOT}/libs/ra8_xml/tests/src/test_ra8_rabook_xml_shim.cpp
+  ${FW_ROOT}/libs/ra8_xml/tests/src/test_ra8_rabook_xml_shim_limits.cpp
   $<TARGET_OBJECTS:ra8_core_hal>
 )
 set_target_properties(test_ra8_rabook_xml_shim PROPERTIES LINKER_LANGUAGE CXX)

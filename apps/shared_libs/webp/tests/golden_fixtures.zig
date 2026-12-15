@@ -4,7 +4,7 @@
 //! Deterministic Pillow/libwebp-generated golden WebP fixtures and
 //! ground-truth RGBA SHA-256 digests.
 
-const webp = @import("zig_webp");
+const webp = @import("webp");
 
 pub const GoldenCase = struct {
     name: []const u8,

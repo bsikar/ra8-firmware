@@ -28,7 +28,7 @@ pub fn build(b: *std.Build) void {
     const mem_mod = b.dependency("ra8_mem", .{ .target = target, .optimize = optimize }).module("ra8_mem");
     const fs_mod = b.dependency("ra8_fs", .{ .target = target, .optimize = optimize }).module("ra8_fs");
     const jof_mod = b.dependency("jof", .{ .target = target, .optimize = optimize }).module("jof");
-    const xml_mod = b.dependency("xml", .{ .target = target, .optimize = optimize }).module("xml");
+    const xml_mod = b.dependency("ra8_xml", .{ .target = target, .optimize = optimize }).module("xml");
 
     _ = b.addModule("epub", .{
         .root_source_file = b.path("src/epub_api.zig"),
@@ -237,10 +237,10 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     xml_shim_test_module.addImport("epub_xml_shim_abi", xml_shim_test_module_sut);
-    const xml_library = b.dependency("xml", .{
+    const xml_library = b.dependency("ra8_xml", .{
         .target = target,
         .optimize = optimize,
-    }).artifact("xml_reader");
+    }).artifact("ra8_xml");
     xml_shim_test_module.link_libc = true;
     const xml_shim_test = b.addTest(.{ .root_module = xml_shim_test_module });
     xml_shim_test_module.linkLibrary(xml_library);
