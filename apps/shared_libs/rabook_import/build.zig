@@ -284,7 +284,6 @@ pub fn build(b: *std.Build) void {
             t.addIncludePath(b.path("../../../tests/support/inc"));
             if (tc.needs_miniz) t.addIncludePath(miniz_host_lib.getEmittedIncludeTree());
             if (tc.needs_compiler_stack) {
-                t.addIncludePath(hal_lib.getEmittedIncludeTree());
                 t.addIncludePath(imgdec_lib.getEmittedIncludeTree());
                 t.addIncludePath(mem_lib.getEmittedIncludeTree());
                 t.addIncludePath(book_lib.getEmittedIncludeTree());

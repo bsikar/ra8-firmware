@@ -114,7 +114,7 @@ gate checks ISA/semantics portability, not libc availability. Semantic Zig cross
 | `ra8_c6link` | portable | ra8_core only; transport arrives as injected vtables |
 | `ra8_cache_store` | portable | ra8_core only; software cache, not the chip cache controller |
 | `ra8_core` | portable | no library imports |
-| `ra8_devcfg` | portable | ra8_core only |
+| `ra8_devcfg` | RA8-only | binds ra8_hal extra-MRAM write directly |
 | `ra8_epd_cal` | portable | ra8_core only |
 | `ra8_fmt` | portable | ra8_core, ra8_imgdec; decoder backends supplied via C ABI seams |
 | `ra8_fonts` | portable | no library imports; font blob plus a generated header |
@@ -125,25 +125,25 @@ gate checks ISA/semantics portability, not libc availability. Semantic Zig cross
 | `ra8_keyboard` | portable | ra8_core, ra8_ui |
 | `ra8_mem` | portable | ra8_core only |
 | `ra8_modem_at` | portable | ra8_core only; UART arrives as injected vtables |
-| `ra8_net_pal` | portable | ra8_core only; the vendored NetX stack above it is itself portable |
+| `ra8_net_pal` | RA8-only | Ethernet PAL wrapper directly bound to ra8_hal.eth |
 | `ra8_net_policy` | portable | ra8_core only |
 | `ra8_num` | portable | no library imports |
 | `ra8_ota` | portable | ra8_core, ra8_update |
 | `ra8_power_profile` | portable | ra8_core only |
 | `ra8_psa_crypto` | portable | ra8_core only |
-| `ra8_rot` | portable | no import edges; boot glue arrives as linked symbols |
-| `ra8_rot_launch` | portable | no import edges; boot glue arrives as linked symbols |
+| `ra8_rot` | RA8-only | binds ra8_hal ARC/extra-MRAM/RSIP primitives directly |
+| `ra8_rot_launch` | RA8-only | root launch gate binds ra8_dfu directly |
 | `ra8_rpc` | portable | no import edges; transport arrives as injected vtables |
 | `ra8_rpc_tx` | portable | no import edges; transport arrives as injected vtables |
-| `ra8_sdfont` | portable | ra8_core only |
-| `ra8_sdmmc_spi` | portable | ra8_core, ra8_fs; the SPI bus arrives as an injected handle |
+| `ra8_sdfont` | RA8-only | card/SPI bring-up binds ra8_hal SCI Simple-SPI and PFS routing |
+| `ra8_sdmmc_spi` | RA8-only | built-in SCI Simple-SPI factory binds ra8_hal PFS and SCI-SPI |
 | `ra8_secure_app` | portable | ra8_core only |
 | `ra8_tls` | portable | ra8_core only |
 | `ra8_touch_cal` | portable | ra8_core only |
 | `ra8_translate` | portable | ra8_core, ra8_widget, ra8_gfx |
 | `ra8_ui` | portable | ra8_core only |
 | `ra8_update` | portable | ra8_core only |
-| `ra8_wdt_supervisor` | portable | ra8_core only |
+| `ra8_wdt_supervisor` | portable | OS-agnostic `fw_os` supervisor policy; WDT kick arrives via `Cfg.refresh` / `set_refresh_hook` |
 | `ra8_widget` | portable | ra8_core, ra8_ui, ra8_box |
 | `ra8_wifi` | portable | ra8_core, ra8_c6link |
 | `ra8_xml` | portable | bounded XML writer and pull XML reader |

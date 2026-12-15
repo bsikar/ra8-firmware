@@ -31,39 +31,31 @@ const Err = struct {
     const null_ptr: u16 = 0x504;
 };
 
+/// Mirror of `ra8_wdt_sup_now_fn_t`.
+pub const NowFn = *const fn () callconv(.c) u32;
+/// Mirror of `ra8_wdt_sup_refresh_fn_t`.
+pub const RefreshFn = *const fn () callconv(.c) void;
+
 /// Mirror of `ra8_wdt_sup_cfg_t`.
 pub const Cfg = extern struct {
     stack: ?*anyopaque,
     stack_size_bytes: u32,
     priority: u32,
     refresh_period_ms: u32,
+    refresh: ?RefreshFn = null,
 };
-
-/// Mirror of `ra8_wdt_sup_now_fn_t`.
-pub const NowFn = *const fn () callconv(.c) u32;
-/// Mirror of `ra8_wdt_sup_refresh_fn_t`.
-pub const RefreshFn = *const fn () callconv(.c) void;
 
 comptime {
     const word = @sizeOf(usize);
+    const refresh_off = std.mem.alignForward(usize, word + 12, word);
     std.debug.assert(@offsetOf(Cfg, "stack") == 0);
     std.debug.assert(@offsetOf(Cfg, "stack_size_bytes") == word);
     std.debug.assert(@offsetOf(Cfg, "priority") == word + 4);
     std.debug.assert(@offsetOf(Cfg, "refresh_period_ms") == word + 8);
+    std.debug.assert(@offsetOf(Cfg, "refresh") == refresh_off);
+    std.debug.assert(@sizeOf(Cfg) == refresh_off + word);
     std.debug.assert(@alignOf(Cfg) == word);
 }
-
-/// The WDT kick the default refresh hook wraps. The host unit image supplies
-/// it, so host builds keep a strong reference. On silicon it is weak
-/// (RA8FW-891): an image that links the HAL resolves it as before, and an
-/// image without the HAL (the e-reader NS world, which installs its own hook)
-/// links without it. With neither the HAL nor a hook the kick is skipped and
-/// the WDT fires, which fails safe.
-const ra8_wdt_refresh_deferred = @import("ra8_hal").abi.ra8_wdt_refresh_deferred;
-const weak_refresh = @extern(?*const fn () callconv(.c) void, .{
-    .name = "ra8_wdt_refresh_deferred",
-    .linkage = .weak,
-});
 
 /// ThreadX seam.
 ///
@@ -242,7 +234,7 @@ const tx = struct {
 const State = struct {
     initialized: bool = false,
     started: bool = false,
-    cfg: Cfg = .{ .stack = null, .stack_size_bytes = 0, .priority = 0, .refresh_period_ms = 0 },
+    cfg: Cfg = .{ .stack = null, .stack_size_bytes = 0, .priority = 0, .refresh_period_ms = 0, .refresh = null },
     registry: core.Registry = .{},
     mutex: tx.MutexBlock = .{},
     thread: tx.ThreadBlock = .{},
@@ -271,12 +263,6 @@ comptime {
 /// Default monotonic-time hook: `tx_time_get` scaled by the kernel tick.
 fn defaultNow() callconv(.c) u32 {
     return if (off_target) tx.timeGet() *% core.default_tick_ms else tx.timeGet();
-}
-
-/// Default WDT-refresh hook.
-fn defaultRefresh() callconv(.c) void {
-    if (off_target) return ra8_wdt_refresh_deferred();
-    if (weak_refresh) |kick| kick();
 }
 
 /// Read the monotonic clock through the installed hook.
@@ -318,7 +304,7 @@ pub export fn ra8_wdt_supervisor_init(cfg: ?*const Cfg) callconv(.c) u16 {
     state.registry.clear();
     state.cfg = cfg.?.*;
     state.now = defaultNow;
-    state.refresh = defaultRefresh;
+    state.refresh = state.cfg.refresh;
     state.started = false;
 
     if (tx.mutexCreate(&state.mutex) != tx.success) return Err.rtos_mutex;
@@ -426,7 +412,7 @@ pub export fn ra8_wdt_supervisor_set_now_hook(now: ?NowFn) callconv(.c) u16 {
 }
 
 pub export fn ra8_wdt_supervisor_set_refresh_hook(refresh: ?RefreshFn) callconv(.c) u16 {
-    state.refresh = refresh orelse defaultRefresh;
+    state.refresh = refresh orelse state.cfg.refresh;
     return Err.ok;
 }
 

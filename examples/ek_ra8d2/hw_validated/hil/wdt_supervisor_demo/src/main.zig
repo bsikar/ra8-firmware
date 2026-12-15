@@ -49,10 +49,11 @@ comptime {
 const BringupCfg = extern struct { console_baud: u32 = 0, leds_mask: u32 = 0, enable_interrupts: bool = false };
 const BringupOut = extern struct { cpuclk0_hz: u32 = 0, pclka_hz: u32 = 0 };
 const WdtCfg = extern struct { timeout: u8 = 0, clock_div: u8 = 0, window_start: u8 = 0, window_end: u8 = 0, on_expiry: u8 = 0, stop_in_sleep: u8 = 0 };
-const WdtSupCfg = extern struct { stack: ?*anyopaque = null, stack_size_bytes: u32 = 0, priority: u32 = 0, refresh_period_ms: u32 = 0 };
+const WdtSupCfg = extern struct { stack: ?*anyopaque = null, stack_size_bytes: u32 = 0, priority: u32 = 0, refresh_period_ms: u32 = 0, refresh: ?*const fn () callconv(.c) void = null };
 
 extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u32;
 extern fn ra8_wdt_init(cfg: *const WdtCfg) callconv(.c) u32;
+extern fn ra8_wdt_refresh_deferred() callconv(.c) void;
 extern fn ra8_wdt_supervisor_init(cfg: *const WdtSupCfg) callconv(.c) u32;
 extern fn ra8_wdt_supervisor_register_thread(name: [*:0]const u8, deadline_ms: u32, out_handle: *u8) callconv(.c) u32;
 extern fn ra8_wdt_supervisor_checkin(handle: u8) callconv(.c) u32;
@@ -95,6 +96,7 @@ fn bringUp() void {
         .stack_size_bytes = k_stack_bytes,
         .priority = k_priority + 1,
         .refresh_period_ms = k_sup_period_ms,
+        .refresh = ra8_wdt_refresh_deferred,
     };
     err = ra8_wdt_supervisor_init(&sup_cfg);
     p_err.* = err;

@@ -88,12 +88,9 @@ typedef enum : uint32_t {
  * @see ra8_dual_core_job_status_t
  * @since 0.1.0
  */
-#ifndef RA8_DUAL_CORE_COMPILE_DISPATCH_FN_DEFINED
-#define RA8_DUAL_CORE_COMPILE_DISPATCH_FN_DEFINED 1
 typedef ra8_err_t (*ra8_dual_core_compile_dispatch_fn)(void*          ctx,
                                                        const uint8_t* epub,
                                                        uint32_t       epub_len,
                                                        uint8_t*       out_buf,
                                                        uint32_t       out_cap,
                                                        uint32_t*      out_len);
-#endif
