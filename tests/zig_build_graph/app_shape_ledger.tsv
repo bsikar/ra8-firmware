@@ -2,6 +2,7 @@
 # app<TAB>name<TAB>listfile<TAB>board<TAB>uses<TAB>flags<TAB>stack_bytes
 # refusal<TAB>listfile<TAB>reason
 app	ra8d2-ereader	apps/board/stand_alone/ereader/app.zon	ek_ra8d2	-	nsc_srcs,aux_srcs,cpu1_image,mram_length,boot_profile	2200
+app	photo_booth	apps/board/stand_alone/photo_booth/app.zon	ek_ra8d2	-	-	8192
 app	compress_demo	examples/ek_ra8d2/hil_needs_revalidation/compress_demo/app.zon	ek_ra8d2	-	-	4096
 app	cpu1_pingpong_ipc	examples/ek_ra8d2/hil_needs_revalidation/cpu1_pingpong_ipc/app.zon	ek_ra8d2	-	no_nsc,aux_srcs,cpu1_image,ns_inline_image,mram_length	2200
 app	epub_open	examples/ek_ra8d2/hil_needs_revalidation/epub_open/app.zon	ek_ra8d2	-	-	16384

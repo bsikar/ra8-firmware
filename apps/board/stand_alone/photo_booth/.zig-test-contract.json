@@ -1,0 +1,11 @@
+{
+  "test_roots": [
+    "tests/photo_booth_test.zig"
+  ],
+  "covered_sources": [
+    "src/booth_state.zig",
+    "src/effects.zig",
+    "tests/photo_booth_test.zig"
+  ],
+  "minimum_tests": 8
+}
