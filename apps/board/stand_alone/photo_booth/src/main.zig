@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Unvalidated EK-RA8D2 Photo Booth standalone application (video, photo,
+//! EK-RA8D2 Photo Booth standalone application (video, photo,
 //! and real-time effects using fw_ov5640, fw_camera, fw_camera_io,
 //! ra8_display_pal, and fw_gfx).
 
@@ -62,20 +62,27 @@ const CamCodec = extern struct { iface: ?*const anyopaque = null, ctx: ?*anyopaq
 const CamSourceInfo = extern struct { frame_bytes_max: u32 = 0, stride_bytes: u32 = 0, width: u16 = 0, height: u16 = 0, format: u8 = 0 };
 const CamBuffer = extern struct { data: ?[*]u8 = null, capacity: u32 = 0 };
 const CamFrame = extern struct { data: ?[*]const u8 = null, bytes: u32 = 0, stride_bytes: u32 = 0, width: u16 = 0, height: u16 = 0, format: u8 = 0 };
+const CeuEdgeInfo = extern struct { data: u8 = 0, hsync: u8 = 0, vsync: u8 = 0, field: u8 = 0 };
+const CeuByteSwap = extern struct { swap_8_bit: bool = false, swap_16_bit: bool = false, swap_32_bit: bool = false };
+const CeuScale = extern struct { h_mantissa: u16 = 0, h_fraction: u16 = 0, v_mantissa: u16 = 0, v_fraction: u16 = 0, h_output_clip: u16 = 0, v_output_clip: u16 = 0 };
 const CeuConfig = extern struct {
-    width_px: u16 = 0, height_px: u16 = 0, x_capture_px: u16 = 0, y_capture_lines: u16 = 0,
-    dst_stride: u16 = 0, bytes_per_pixel: u8 = 0, capture_format: u8 = 0, output_format: u8 = 0,
-    vsync_active_low: bool = false, hsync_active_low: bool = false, pclk_falling_edge: bool = false,
-    swap_8_bit: bool = false, swap_16_bit: bool = false, swap_32_bit: bool = false,
-    h_scale: u16 = 0, v_scale: u16 = 0, h_output_clip: u16 = 0, v_output_clip: u16 = 0,
-    dma_burst: u8 = 0, irq_priority: u8 = 4, event_callback: ?*const anyopaque = null, callback_ctx: ?*anyopaque = null,
+    width_px: u16 = 0, height_px: u16 = 0, x_start_px: u16 = 0, y_start_px: u16 = 0,
+    x_capture_px: u16 = 0, y_capture_lines: u16 = 0, dst_stride: u16 = 0, frame_drop: u8 = 0,
+    bytes_per_pixel: u8 = 0, interrupts: u32 = 0, capture_format: u8 = 0, capture_mode: u8 = 0,
+    data_bus: u8 = 0, hsync_polarity: u8 = 0, vsync_polarity: u8 = 0, field_polarity: u8 = 0,
+    input_order: u8 = 0, output_format: u8 = 0, burst_mode: u8 = 0, first_field: u8 = 0,
+    edge: CeuEdgeInfo = .{}, byte_swap: CeuByteSwap = .{}, scale: CeuScale = .{},
+    interlace: bool = false, one_field_only: bool = false, bundle_write: bool = false,
+    low_pass_filter: bool = false, image_area_size: u32 = 0,
 };
 const CamCeuCfg = extern struct { ceu: CeuConfig = .{}, output: CamSourceInfo = .{}, poll_interval_ms: u32 = 0, poll_attempts: u32 = 0 };
+comptime {
+    if (@sizeOf(CeuConfig) != 60 or @offsetOf(CeuConfig, "scale") != 38 or @offsetOf(CeuConfig, "image_area_size") != 56) @compileError("CeuConfig");
+    if (@sizeOf(CamCeuCfg) != 84 or @offsetOf(CamCeuCfg, "output") != 60 or @offsetOf(CamCeuCfg, "poll_attempts") != 80) @compileError("CamCeuCfg");
+}
 const CamCeuState = extern struct { info: CamSourceInfo = .{}, capture_format: u8 = 0, poll_interval_ms: u32 = 0, poll_attempts: u32 = 0, last_events: u32 = 0, initialized: bool = false };
 const JpegSwCfg = extern struct { rgb_workspace: ?[*]u8 = null, rgb_workspace_capacity: u32 = 0, output_width: u16 = 0, output_height: u16 = 0, quality: u8 = 0 };
 const JpegSwState = extern struct { cfg: JpegSwCfg = .{} };
-const IoStream = extern struct { iface: ?*const anyopaque = null, ctx: ?*anyopaque = null };
-const IoStreamRamState = extern struct { buf: ?[*]u8 = null, cap: u32 = 0, len: u32 = 0 };
 const TouchCfg = extern struct { max_points: u8 = 1, irq_pin: u8 = 32 };
 const TouchPt = extern struct { x: u16 = 0, y: u16 = 0, event: u8 = 0, id: u8 = 0 };
 const DisplayHandle = opaque {};
@@ -112,6 +119,7 @@ extern fn ra8_board_camera_reset() callconv(.c) u16;
 extern fn ra8_board_camera_delay_ms(ctx: ?*anyopaque, ms: u32) callconv(.c) void;
 extern fn ra8_board_camera_i2c_ops(out: *I2cBusOps) callconv(.c) u16;
 extern fn ra8_board_glcdc_init(fmt: u8) callconv(.c) u16;
+extern fn ra8_pin_validator_release(pin: u16) callconv(.c) u16;
 extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u16;
 extern fn fw_ov5640_bind_i2c(dev: *Ov5640Dev, ctx: *Ov5640I2cCtx, ops: *const I2cBusOps, delay_fn: *const fn (?*anyopaque, u32) callconv(.c) void) callconv(.c) u16;
 extern fn fw_ov5640_probe(dev: *Ov5640Dev, out_id: *u16) callconv(.c) u16;
@@ -119,8 +127,7 @@ extern fn fw_ov5640_configure(dev: *Ov5640Dev, mode: u8) callconv(.c) u16;
 extern fn fw_camera_source_ceu_init(src: *CamSource, st: *CamCeuState, cfg: *const CamCeuCfg) callconv(.c) u16;
 extern fn fw_camera_source_capture(src: *CamSource, buf: *const CamBuffer, out: *CamFrame) callconv(.c) u16;
 extern fn fw_camera_codec_jpeg_sw_init(codec: *CamCodec, st: *JpegSwState, cfg: *const JpegSwCfg) callconv(.c) u16;
-extern fn fw_camera_codec_encode_to_stream(codec: *CamCodec, frame: *const CamFrame, out_buf: *const CamBuffer, stream: ?*IoStream, out_written: *u32) callconv(.c) u16;
-extern fn ra8_io_stream_ram_init(s: *IoStream, st: *IoStreamRamState, buf: [*]u8, cap: u32) callconv(.c) u16;
+extern fn fw_camera_codec_encode(codec: *CamCodec, frame: *const CamFrame, out_buf: *const CamBuffer, out_frame: *CamFrame) callconv(.c) u16;
 extern fn display_init(cfg: *const DisplayCfg, out: *?*DisplayHandle) callconv(.c) u16;
 extern fn display_get_framebuffer(d: *const DisplayHandle, out: *DisplayFb) callconv(.c) u16;
 extern fn display_flush(d: *const DisplayHandle, rect: DisplayRect, hint: u8) callconv(.c) u16;
@@ -180,22 +187,42 @@ fn initJpegCodec() void {
     _ = fw_camera_codec_jpeg_sw_init(&s_jpeg_codec, &s_jpeg_state, &jcfg);
 }
 
+const k_ceu_pins = [_]u16{
+    (4 << 8) | 0, (9 << 8) | 2, (4 << 8) | 5, (4 << 8) | 6,
+    (7 << 8) | 0, (7 << 8) | 1, (7 << 8) | 2, (7 << 8) | 3,
+    (11 << 8) | 2, (11 << 8) | 3, (11 << 8) | 4,
+};
+const k_glcdc_rgb565_out_pins = [_]u16{
+    (8 << 8) | 6, (5 << 8) | 15, (8 << 8) | 7, (8 << 8) | 5, (5 << 8) | 13,
+    (9 << 8) | 15, (9 << 8) | 14, (9 << 8) | 2, (9 << 8) | 3, (9 << 8) | 11,
+    (9 << 8) | 10, (9 << 8) | 13, (9 << 8) | 12, (2 << 8) | 7, (9 << 8) | 4,
+    (11 << 8) | 6, (11 << 8) | 7, (11 << 8) | 1, (11 << 8) | 5, (11 << 8) | 3, (11 << 8) | 4,
+};
+
+fn releasePins(pins: []const u16) void {
+    for (pins) |pin| _ = ra8_pin_validator_release(pin);
+}
+
 fn probeCamera() bool {
-    _ = ra8_board_camera_select_parallel();
-    _ = ra8_board_camera_xclk_start(k_cam_xclk_hz);
-    _ = ra8_board_camera_reset();
+    if (ra8_board_camera_xclk_start(k_cam_xclk_hz) != k_ra8_ok) return false;
+    if (ra8_board_camera_select_parallel() != k_ra8_ok) return false;
+    ra8_delay_ms(20);
+    if (ra8_board_camera_reset() != k_ra8_ok) return false;
     var ops = I2cBusOps{};
     if (ra8_board_camera_i2c_ops(&ops) != k_ra8_ok) return false;
     if (fw_ov5640_bind_i2c(&s_sensor, &s_i2c_ctx, &ops, ra8_board_camera_delay_ms) != k_ra8_ok) return false;
     var chip: u16 = 0;
     if (fw_ov5640_probe(&s_sensor, &chip) != k_ra8_ok) return false;
     if (fw_ov5640_configure(&s_sensor, k_ra8_ov5640_mode_vga_uyvy) != k_ra8_ok) return false;
+    releasePins(&k_ceu_pins);
+    const routed = ra8_board_camera_route_parallel_pins() == k_ra8_ok;
     const ceu_cfg: CamCeuCfg = .{
         .ceu = .{
             .width_px = effects.k_cam_w, .height_px = effects.k_cam_h, .x_capture_px = k_cam_line_bytes,
             .y_capture_lines = effects.k_cam_h, .dst_stride = k_cam_line_bytes, .bytes_per_pixel = k_cam_bpp,
-            .capture_format = 1, .output_format = 1, .swap_16_bit = true, .swap_32_bit = true,
-            .h_output_clip = effects.k_cam_w, .v_output_clip = effects.k_cam_h,
+            .capture_format = 1, .output_format = 1,
+            .byte_swap = .{ .swap_8_bit = false, .swap_16_bit = true, .swap_32_bit = true },
+            .scale = .{ .h_output_clip = effects.k_cam_w, .v_output_clip = effects.k_cam_h },
         },
         .output = .{
             .frame_bytes_max = effects.k_uyvy_frame_bytes, .stride_bytes = k_cam_line_bytes,
@@ -204,22 +231,77 @@ fn probeCamera() bool {
         .poll_interval_ms = k_cam_poll_ms,
         .poll_attempts = k_cam_poll_tries,
     };
-    return fw_camera_source_ceu_init(&s_cam_src, &s_cam_state, &ceu_cfg) == k_ra8_ok;
+    const ok = routed and (fw_camera_source_ceu_init(&s_cam_src, &s_cam_state, &ceu_cfg) == k_ra8_ok);
+    releasePins(&k_glcdc_rgb565_out_pins);
+    _ = ra8_board_glcdc_init(2);
+    return ok;
+}
+
+fn acquireHardwareFrame() u16 {
+    if (!s_booth.camera_ready) return 0xFFFF;
+    releasePins(&k_ceu_pins);
+    var err = ra8_board_camera_route_parallel_pins();
+    if (err == k_ra8_ok) {
+        const buf = CamBuffer{ .data = &s_cam_raw, .capacity = s_cam_raw.len };
+        var frame = CamFrame{};
+        err = fw_camera_source_capture(&s_cam_src, &buf, &frame);
+    }
+    releasePins(&k_glcdc_rgb565_out_pins);
+    _ = ra8_board_glcdc_init(2);
+    return err;
 }
 
 fn acquireRawFrame() void {
-    if (s_booth.camera_ready) {
-        if (ra8_board_camera_route_parallel_pins() == k_ra8_ok) {
-            const buf = CamBuffer{ .data = &s_cam_raw, .capacity = s_cam_raw.len };
-            var frame = CamFrame{};
-            if (fw_camera_source_capture(&s_cam_src, &buf, &frame) == k_ra8_ok) {
-                _ = ra8_board_glcdc_init(2);
-                return;
-            }
-        }
-        _ = ra8_board_glcdc_init(2);
-    }
+    if (acquireHardwareFrame() == k_ra8_ok) return;
     effects.fillTestPatternUyvy(&s_cam_raw, effects.k_cam_w, effects.k_cam_h, effects.k_cam_stride, s_booth.tick_counter);
+}
+
+fn fnv1a32(data: []const u8) u32 {
+    var h: u32 = 2166136261;
+    for (data) |b| {
+        h ^= b;
+        h *%= 16777619;
+    }
+    return h;
+}
+
+fn runHardwareSelfTest() void {
+    const cap_err = acquireHardwareFrame();
+    if (cap_err != k_ra8_ok) {
+        var ebuf: [64]u8 = undefined;
+        const eline = std.fmt.bufPrint(&ebuf, "photo_booth: hw-selftest FAIL capture err=0x{X:0>4}\r\n", .{cap_err}) catch "photo_booth: hw-selftest FAIL capture\r\n";
+        puts(eline);
+        return;
+    }
+    var normal_h: u32 = 0;
+    var invert_h: u32 = 0;
+    var border_h: u32 = 0;
+    for (std.meta.tags(effects.Effect)) |fx| {
+        effects.applyEffectToUyvy(&s_cam_raw, &s_cam_fx, effects.k_cam_w, effects.k_cam_h, effects.k_cam_stride, fx);
+        const h = fnv1a32(&s_cam_fx);
+        if (h == 0) {
+            puts("photo_booth: hw-selftest FAIL zero-hash\r\n");
+            return;
+        }
+        if (fx == .normal) normal_h = h;
+        if (fx == .invert) invert_h = h;
+        if (fx == .frame_border) border_h = h;
+    }
+    if (normal_h == invert_h or normal_h == border_h) {
+        puts("photo_booth: hw-selftest FAIL effects-noop\r\n");
+        return;
+    }
+    s_booth.effect = .normal;
+    const jpeg_len = encodeCurrentFrame();
+    if (jpeg_len <= 4 or s_jpeg_out[0] != 0xFF or s_jpeg_out[1] != 0xD8 or
+        s_jpeg_out[jpeg_len - 2] != 0xFF or s_jpeg_out[jpeg_len - 1] != 0xD9)
+    {
+        puts("photo_booth: hw-selftest FAIL jpeg\r\n");
+        return;
+    }
+    var msg: [96]u8 = undefined;
+    const line = std.fmt.bufPrint(&msg, "photo_booth: hw-selftest ov5640=OK fx=8/8 jpeg={d}B PASS\r\n", .{jpeg_len}) catch "photo_booth: hw-selftest PASS\r\n";
+    puts(line);
 }
 
 fn encodeCurrentFrame() u32 {
@@ -232,19 +314,16 @@ fn encodeCurrentFrame() u32 {
         .height = effects.k_cam_h,
         .format = k_ra8_camera_format_uyvy422,
     };
-    var stream = IoStream{};
-    var st = IoStreamRamState{};
-    if (ra8_io_stream_ram_init(&stream, &st, &s_jpeg_out, k_jpeg_out_cap) != k_ra8_ok) return 0;
-    const zero_buf = CamBuffer{};
-    var written: u32 = 0;
-    if (fw_camera_codec_encode_to_stream(&s_jpeg_codec, &frame, &zero_buf, &stream, &written) != k_ra8_ok) return 0;
-    return written;
+    const out_buf: CamBuffer = .{ .data = &s_jpeg_out, .capacity = k_jpeg_out_cap };
+    var encoded = CamFrame{};
+    if (fw_camera_codec_encode(&s_jpeg_codec, &frame, &out_buf, &encoded) != k_ra8_ok) return 0;
+    return encoded.bytes;
 }
 
 fn renderUi() void {
     _ = fw_gfx_clear(k_color_bg);
     _ = fw_gfx_rect(0, 0, k_disp_w, 56, k_color_hdr, true);
-    _ = fw_gfx_text_out(24, 20, "PHOTO BOOTH [UNVALIDATED]", &fw_gfx_font_8x16, k_color_fg, k_color_hdr);
+    _ = fw_gfx_text_out(24, 20, "PHOTO BOOTH", &fw_gfx_font_8x16, k_color_fg, k_color_hdr);
     _ = fw_gfx_text_out(340, 20, s_booth.mode.label(), &fw_gfx_font_8x16, k_color_accent, k_color_hdr);
     _ = fw_gfx_text_out(460, 20, s_booth.effect.label(), &fw_gfx_font_8x16, k_color_fg, k_color_hdr);
     const state_fg = if (s_booth.run_state == .recording) k_color_rec else k_color_fg;
@@ -285,7 +364,7 @@ export fn main() callconv(.c) void {
     const bcfg: BringupCfg = .{ .console_baud = 115_200, .leds_mask = k_ra8_board_bringup_led1 | k_ra8_board_bringup_led3, .enable_interrupts = true };
     var bout: BringupOut = .{};
     _ = ra8_board_bringup(&bcfg, &bout);
-    puts("photo_booth: boot (UNVALIDATED on camera hardware)\r\n");
+    puts("photo_booth: boot\r\n");
 
     if (!initPanel()) {
         _ = ra8_board_led_on(k_ra8_board_led_red);
@@ -298,6 +377,7 @@ export fn main() callconv(.c) void {
     _ = ra8_board_touch_open(&tcfg);
     s_booth.camera_ready = probeCamera();
     puts(if (s_booth.camera_ready) "photo_booth: OV5640/CEU ready\r\n" else "photo_booth: sensor absent, pattern preview active\r\n");
+    if (s_booth.camera_ready) runHardwareSelfTest();
 
     while (true) {
         const ev = pollInputs();
