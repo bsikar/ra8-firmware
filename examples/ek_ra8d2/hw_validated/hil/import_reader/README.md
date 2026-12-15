@@ -19,8 +19,11 @@ second open of the same source matches the marker and returns the cached path
 **without invoking the compiler seam at all**. The app then reads the cached
 `.rabook` back, validates the bare blob, and walks it.
 
-Reaching it needs a microSD carrying the source book, in a Pmod2 microSD adapter
-over `ra8_sdmmc_spi` (SCI0 Simple-SPI).
+Reaching it needs a microSD in a Pmod2 microSD adapter over `ra8_sdmmc_spi`
+(SCI0 Simple-SPI). If `BOOK.EPB` is absent on the mounted card, `import_reader`
+self-provisions the deterministic fixture from `src/fixture.zig` (formatting
+FAT32 only if no valid FAT filesystem is present) and resets `BOOK.rabook*`
+cache files before running the miss->compile->cache->hit flow.
 
 ## Notes
 

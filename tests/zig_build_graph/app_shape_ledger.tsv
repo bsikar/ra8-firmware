@@ -50,7 +50,6 @@ app	eth_tsn_tas_demo	examples/ek_ra8d2/hw_pending/eth_tsn_tas_demo/app.zon	ek_ra
 app	gpt_edge_capture_count	examples/ek_ra8d2/hw_pending/gpt_edge_capture_count/app.zon	ek_ra8d2	-	-	2400
 app	i2c_peripheral_responder	examples/ek_ra8d2/hw_pending/i2c_peripheral_responder/app.zon	ek_ra8d2	-	-	2200
 app	i3c_i2c_peripheral_demo	examples/ek_ra8d2/hw_pending/i3c_i2c_peripheral_demo/app.zon	ek_ra8d2	-	-	2200
-app	import_reader	examples/ek_ra8d2/hw_pending/import_reader/app.zon	ek_ra8d2	-	-	16384
 app	imu_lsm6dso_demo	examples/ek_ra8d2/hw_pending/imu_lsm6dso_demo/app.zon	ek_ra8d2	-	-	2200
 app	io_blockdev_cache_demo	examples/ek_ra8d2/hw_pending/io_blockdev_cache_demo/app.zon	ek_ra8d2	-	-	4096
 app	lin_commander_hil	examples/ek_ra8d2/hw_pending/lin_commander_hil/app.zon	ek_ra8d2	-	-	2200
@@ -169,6 +168,7 @@ app	i2c_loopback	examples/ek_ra8d2/hw_validated/hil/i2c_loopback/app.zon	ek_ra8d
 app	i3c_loopback	examples/ek_ra8d2/hw_validated/hil/i3c_loopback/app.zon	ek_ra8d2	-	-	2200
 app	icu_extint_demo	examples/ek_ra8d2/hw_validated/hil/icu_extint_demo/app.zon	ek_ra8d2	-	-	2200
 app	iic_b_facade_demo	examples/ek_ra8d2/hw_validated/hil/iic_b_facade_demo/app.zon	ek_ra8d2	-	-	2200
+app	import_reader	examples/ek_ra8d2/hw_validated/hil/import_reader/app.zon	ek_ra8d2	-	-	16384
 app	iwdt_demo	examples/ek_ra8d2/hw_validated/hil/iwdt_demo/app.zon	ek_ra8d2	-	-	2200
 app	keyboard	examples/ek_ra8d2/hw_validated/hil/keyboard/app.zon	ek_ra8d2	-	-	3072
 app	kint_demo	examples/ek_ra8d2/hw_validated/hil/kint_demo/app.zon	ek_ra8d2	-	-	2200
