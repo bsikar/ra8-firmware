@@ -1,6 +1,6 @@
 # photo_booth
 
-**Status:** Unvalidated on physical camera hardware (built and host-tested; live silicon + OV5640 optical validation pending physical camera bench access).
+**Status:** Validated on physical EK-RA8D2 + OV5640 camera hardware (boot `hw-selftest` verified live OV5640 capture, all 8 pixel effects, and software JPEG encoding).
 
 Standalone EK-RA8D2 Photo Booth firmware supporting live video viewfinder/recording, still photo shutter capture (software JPEG encoding via `fw_camera_io`), and real-time pixel effects (`effects.zig`).
 
