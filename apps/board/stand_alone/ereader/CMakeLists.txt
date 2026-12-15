@@ -513,7 +513,7 @@ ra8_add_ns_image(
   ${RA8_REPO_ROOT}/apps/shared_libs/reflow/src
   ${RA8_REPO_ROOT}/apps/shared_libs/epub/inc
   ${RA8_REPO_ROOT}/apps/shared_libs/epub/src
-  ${RA8_REPO_ROOT}/apps/shared_libs/xml/inc
+  ${RA8_REPO_ROOT}/libs/ra8_xml/inc
   ${RA8_REPO_ROOT}/apps/shared_libs/zig_deflate/inc
   ${RA8_REPO_ROOT}/examples/ek_ra8d2/hw_validated/hil/ereader_ui/inc
   ${RA8_REPO_ROOT}/libs/if/inc

@@ -27,6 +27,7 @@
     "tests/stream_uart_abi_test.zig",
     "tests/stream_usbcdc_abi_test.zig",
     "tests/vfs_abi_test.zig",
+    "tests/vfs_compress_abi_test.zig",
     "tests/vfs_namespace_abi_test.zig"
   ],
   "covered_sources": [
@@ -58,6 +59,7 @@
     "src/ra8_io_stream_usbcdc_abi.zig",
     "src/ra8_io_vfs_abi.zig",
     "src/ra8_io_vfs_namespace_abi.zig",
+    "src/ra8_vfs_compress_abi.zig",
     "src/root.zig",
     "src/root_stream.zig",
     "tests/blockdev_abi_test.zig",
@@ -90,8 +92,9 @@
     "tests/stream_uart_abi_test.zig",
     "tests/stream_usbcdc_abi_test.zig",
     "tests/vfs_abi_test.zig",
+    "tests/vfs_compress_abi_test.zig",
     "tests/vfs_namespace_abi_test.zig",
     "tests/xspi_stubs.zig"
   ],
-  "minimum_tests": 216
+  "minimum_tests": 221
 }

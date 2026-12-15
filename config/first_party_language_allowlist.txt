@@ -15,7 +15,6 @@ apps/shared_libs/comic/src/comic_internal.h
 apps/shared_libs/comic/src/ra8_rar5_internal.h
 apps/shared_libs/comic/tests/inc/rar_fixture_layout.h
 apps/shared_libs/compress/inc/ra8_compress.h
-apps/shared_libs/compress/inc/ra8_vfs_compress.h
 apps/shared_libs/epub/inc/epub.h
 apps/shared_libs/epub/inc/epub_miniz_alloc.h
 apps/shared_libs/epub/src/epub_xml_shim_internal.h
@@ -72,7 +71,6 @@ apps/shared_libs/unarch/tests/inc/unarch_tar_fixture.h
 apps/shared_libs/webp/inc/ra8_webp.h
 apps/shared_libs/webp/inc/ra8_webp_arena.h
 apps/shared_libs/webp/inc/ra8_webp_imgdec.h
-apps/shared_libs/xml/inc/xml.h
 apps/shared_libs/zig_xz/inc/zig_xz.h
 apps/shared_libs/zoom/inc/zoom.h
 apps/shared_libs/zoom/inc/zoom_book.h
@@ -322,6 +320,7 @@ libs/ra8_io/inc/ra8_io_stream_ram.h
 libs/ra8_io/inc/ra8_io_stream_uart.h
 libs/ra8_io/inc/ra8_io_stream_usbcdc.h
 libs/ra8_io/inc/ra8_io_vfs.h
+libs/ra8_io/inc/ra8_vfs_compress.h
 libs/ra8_io/src/ra8_io_spi_bus_internal.h
 libs/ra8_io/src/ra8_io_vfs_internal.h
 libs/ra8_jpeg/inc/ra8_jpeg_imgdec.h
@@ -380,6 +379,7 @@ libs/ra8_widget/inc/ra8_widget_reflow_view.h
 libs/ra8_wifi/inc/ra8_wifi.h
 libs/ra8_wifi/inc/ra8_wifi_backend.h
 libs/ra8_wifi/inc/ra8_wifi_c6link.h
+libs/ra8_xml/inc/xml.h
 port/posix/inc/fw_if_fs_posix.h
 port/posix/inc/ra8_host.h
 port/posix/inc/ra8_io_stream_posix.h

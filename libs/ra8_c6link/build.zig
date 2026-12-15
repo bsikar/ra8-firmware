@@ -17,8 +17,57 @@ const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
 const Translator = @import("translate_c").Translator;
 
-/// The translated header views. `rpc` is null until the lazy vendor packages
-/// are fetched; Zig fetches them and re-runs the configure.
+const WireHeaderCopy = struct { src: []const u8, dst: []const u8 };
+
+const wire_header_copies = [_]WireHeaderCopy{
+    .{ .src = "c6proto_inc/esp_hosted_header.h.in", .dst = "esp_hosted_header.h" },
+    .{ .src = "c6proto_inc/esp_hosted_host_fw_ver.h.in", .dst = "esp_hosted_host_fw_ver.h" },
+    .{ .src = "c6proto_inc/esp_hosted_interface.h.in", .dst = "esp_hosted_interface.h" },
+    .{ .src = "c6proto_inc/esp_hosted_os_abstraction.h.in", .dst = "esp_hosted_os_abstraction.h" },
+    .{ .src = "c6proto_inc/esp_hosted_power_save.h.in", .dst = "esp_hosted_power_save.h" },
+    .{ .src = "c6proto_inc/esp_hosted_rpc.pb-c.h.in", .dst = "esp_hosted_rpc.pb-c.h" },
+    .{ .src = "c6proto_inc/esp_hosted_transport.h.in", .dst = "esp_hosted_transport.h" },
+    .{ .src = "c6proto_inc/esp_hosted_transport_config.h.in", .dst = "esp_hosted_transport_config.h" },
+    .{ .src = "c6proto_inc/esp_hosted_transport_init.h.in", .dst = "esp_hosted_transport_init.h" },
+    .{ .src = "c6proto_inc/protobuf_c.h.in", .dst = "protobuf-c/protobuf-c.h" },
+    .{ .src = "c6proto_inc/transport_drv.h.in", .dst = "transport_drv.h" },
+};
+
+const wire_idf_compat_names = [_][]const u8{
+    "endian.h",
+    "esp_check.h",
+    "esp_err.h",
+    "esp_event_base.h",
+    "esp_heap_caps.h",
+    "esp_idf_version.h",
+    "esp_log.h",
+    "esp_mac.h",
+    "sdkconfig.h",
+};
+
+const WireHeaders = struct {
+    headers: std.Build.LazyPath,
+    idf_headers: std.Build.LazyPath,
+};
+
+fn addWireHeaders(b: *std.Build) WireHeaders {
+    const c6proto_headers = b.addNamedWriteFiles("c6proto_headers");
+    for (wire_header_copies) |hc| {
+        _ = c6proto_headers.addCopyFile(b.path(hc.src), hc.dst);
+    }
+    const c6proto_idf_headers = b.addNamedWriteFiles("c6proto_idf_headers");
+    for (wire_idf_compat_names) |nm| {
+        const src = b.path(b.fmt("c6proto_inc/idf_compat/{s}.in", .{nm}));
+        _ = c6proto_headers.addCopyFile(src, b.fmt("idf_compat/{s}", .{nm}));
+        _ = c6proto_idf_headers.addCopyFile(src, nm);
+    }
+    return .{
+        .headers = c6proto_headers.getDirectory(),
+        .idf_headers = c6proto_idf_headers.getDirectory(),
+    };
+}
+
+/// The translated header views.
 const Headers = struct {
     public: *std.Build.Module,
     rpc: ?*std.Build.Module,
@@ -66,28 +115,29 @@ fn translateHeaders(
     target: std.Build.ResolvedTarget,
     optimize: std.lang.OptimizeMode,
     core_include_dir: std.Build.LazyPath,
+    wire_headers: WireHeaders,
 ) Headers {
     const public = translate(b, target, optimize, core_include_dir, "c6link_c.h", public_header);
     public.defineCMacro("alignas", "_Alignas");
-    return .{ .public = public.mod, .rpc = translateRpc(b, target, optimize, core_include_dir) };
+    return .{ .public = public.mod, .rpc = translateRpc(b, target, optimize, core_include_dir, wire_headers) };
 }
 
-/// The private header and the vendored esp-hosted and protobuf-c headers it
-/// pulls in. `RA8_FREESTANDING` routes the protobuf-c fork's `assert` through
+/// The private header and the wire esp-hosted and protobuf-c headers it pulls
+/// in. `RA8_FREESTANDING` routes the protobuf-c fork's `assert` through
 /// `ra8_check.h`, so this translates without libc on host and on Arm alike.
 fn translateRpc(
     b: *std.Build,
     target: std.Build.ResolvedTarget,
     optimize: std.lang.OptimizeMode,
     core_include_dir: std.Build.LazyPath,
+    wire_headers: WireHeaders,
 ) ?*std.Build.Module {
-    const c6proto = b.lazyDependency("ra8_zig_c6proto", .{}) orelse return null;
     const rpc = translate(b, target, optimize, core_include_dir, "c6link_rpc_c.h", rpc_header);
     rpc.defineCMacro("RA8_FREESTANDING", "1");
     rpc.defineCMacro("alignas", "_Alignas");
     rpc.addIncludePath(b.path("src"));
-    rpc.addIncludePath(c6proto.namedWriteFiles("c6proto_headers").getDirectory());
-    rpc.addIncludePath(c6proto.namedWriteFiles("c6proto_idf_headers").getDirectory());
+    rpc.addIncludePath(wire_headers.headers);
+    rpc.addIncludePath(wire_headers.idf_headers);
     return rpc.mod;
 }
 
@@ -103,7 +153,8 @@ pub fn build(b: *std.Build) void {
     });
     const core_dep = b.dependency("ra8_core", .{ .target = target, .optimize = optimize });
     const core_lib = core_dep.artifact("ra8_core");
-    const headers = translateHeaders(b, target, optimize, core_lib.getEmittedIncludeTree());
+    const wire_headers = addWireHeaders(b);
+    const headers = translateHeaders(b, target, optimize, core_lib.getEmittedIncludeTree(), wire_headers);
 
     const library_module = b.createModule(.{
         .root_source_file = b.path("src/ra8_c6link_lib.zig"),

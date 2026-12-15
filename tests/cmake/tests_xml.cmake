@@ -24,7 +24,7 @@ target_include_directories(
   test_epub_xml_shim
   PRIVATE ${RA8_TEST_SHARED_INCLUDE_DIRS}
           ${FW_ROOT}/libs/ra8_core/inc
-          ${FW_ROOT}/apps/shared_libs/xml/inc
+          ${FW_ROOT}/libs/ra8_xml/inc
           ${FW_ROOT}/apps/shared_libs/epub/inc
           # epub_xml_shim_internal.h declares the shim's four extern "C" entry
           # points and their result struct; this test consumes that contract instead
@@ -56,7 +56,7 @@ target_include_directories(
   test_epub_xml_shim_cov2
   PRIVATE ${RA8_TEST_SHARED_INCLUDE_DIRS}
           ${FW_ROOT}/libs/ra8_core/inc
-          ${FW_ROOT}/apps/shared_libs/xml/inc
+          ${FW_ROOT}/libs/ra8_xml/inc
           ${FW_ROOT}/apps/shared_libs/epub/inc
           # See test_epub_xml_shim: the shim's contract lives in
           # epub_xml_shim_internal.h under the library's src/.
@@ -83,8 +83,7 @@ target_include_directories(
   test_ra8_rabook_xml_shim
   PRIVATE ${RA8_TEST_SHARED_INCLUDE_DIRS}
           ${FW_ROOT}/libs/ra8_core/inc
-          ${FW_ROOT}/apps/shared_libs/xml/inc
-          ${FW_ROOT}/apps/shared_libs/xml/tests/inc
+          ${FW_ROOT}/libs/ra8_xml/inc
           ${FW_ROOT}/apps/shared_libs/book/inc
           ${FW_ROOT}/apps/shared_libs/rabook_compile/inc
           ${FW_ROOT}/apps/shared_libs/rabook_compile/src

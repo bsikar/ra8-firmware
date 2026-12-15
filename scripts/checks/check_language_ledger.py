@@ -70,6 +70,7 @@ class GateResult:
     removed_vs_base: tuple[str, ...]
     base_ref_checked: str | None
     base_missing_allowlist: bool
+    renamed_vs_base: tuple[tuple[str, str], ...] = ()
 
     @property
     def ok(self) -> bool:
@@ -193,6 +194,63 @@ def resolve_base_ref(root: Path, base_arg: str | None, *, no_base: bool) -> str 
     return None
 
 
+def _detect_verified_renames(
+    root: Path,
+    base_ref: str,
+    raw_removed: set[str],
+    raw_added: set[str],
+) -> tuple[tuple[str, str], ...]:
+    """Return 1-to-1 same-suffix git renames matching ``raw_removed -> raw_added``."""
+    if not raw_removed or not raw_added:
+        return ()
+    proc = _run_git(
+        root,
+        "-c",
+        "diff.renameLimit=0",
+        "diff",
+        "--find-renames=50%",
+        "--diff-filter=R",
+        "--name-status",
+        "-z",
+        base_ref,
+        "--",
+    )
+    if proc.returncode != 0:
+        msg = f"failed to diff renames vs {base_ref}: {proc.stderr.strip()}"
+        raise LedgerError(msg)
+
+    tokens = proc.stdout.split("\0")
+    pairs: list[tuple[str, str]] = []
+    seen_old: set[str] = set()
+    seen_new: set[str] = set()
+    i = 0
+    while i < len(tokens):
+        status = tokens[i]
+        if not status:
+            i += 1
+            continue
+        if status.startswith("R") and i + 2 < len(tokens):
+            old_path, new_path = tokens[i + 1], tokens[i + 2]
+            i += 3
+            if (
+                old_path in raw_removed
+                and new_path in raw_added
+                and old_path not in seen_old
+                and new_path not in seen_new
+                and Path(old_path).suffix == Path(new_path).suffix
+            ):
+                seen_old.add(old_path)
+                seen_new.add(new_path)
+                pairs.append((old_path, new_path))
+        elif status.startswith("C") and i + 2 < len(tokens):
+            i += 3
+        elif i + 1 < len(tokens):
+            i += 2
+        else:
+            break
+    return tuple(sorted(pairs))
+
+
 def evaluate_gate(
     *,
     root: Path = REPO_ROOT,
@@ -212,6 +270,7 @@ def evaluate_gate(
 
     added_vs_base: tuple[str, ...] = ()
     removed_vs_base: tuple[str, ...] = ()
+    renamed_vs_base: tuple[tuple[str, str], ...] = ()
     base_missing = False
     if base_ref is not None:
         base_entries = _read_allowlist_at_ref(root, base_ref, allowlist_rel)
@@ -219,8 +278,13 @@ def evaluate_gate(
             base_missing = True
         else:
             base_set = set(base_entries)
-            added_vs_base = tuple(sorted(allow_set - base_set))
-            removed_vs_base = tuple(sorted(base_set - allow_set))
+            raw_added = allow_set - base_set
+            raw_removed = base_set - allow_set
+            renamed_vs_base = _detect_verified_renames(root, base_ref, raw_removed, raw_added)
+            renamed_old = {old for old, _ in renamed_vs_base}
+            renamed_new = {new for _, new in renamed_vs_base}
+            added_vs_base = tuple(sorted(raw_added - renamed_new))
+            removed_vs_base = tuple(sorted(raw_removed - renamed_old))
 
     return GateResult(
         actual=actual,
@@ -231,6 +295,7 @@ def evaluate_gate(
         removed_vs_base=removed_vs_base,
         base_ref_checked=base_ref,
         base_missing_allowlist=base_missing,
+        renamed_vs_base=renamed_vs_base,
     )
 
 
@@ -392,8 +457,11 @@ def main(argv: list[str] | None = None) -> int:
         if result.base_missing_allowlist:
             base_note = f"; base {result.base_ref_checked} has no {args.allowlist} (initial seed)"
         else:
+            rename_note = (
+                f", {len(result.renamed_vs_base)} renamed" if result.renamed_vs_base else ""
+            )
             base_note = (
-                f"; vs {result.base_ref_checked}: +0 added, -{len(result.removed_vs_base)} removed"
+                f"; vs {result.base_ref_checked}: +0 added, -{len(result.removed_vs_base)} removed{rename_note}"
             )
     print(
         f"check_language_ledger: OK ({len(result.allowlist)} allowlisted non-Zig files: "

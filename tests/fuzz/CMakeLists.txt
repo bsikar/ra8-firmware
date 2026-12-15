@@ -136,7 +136,7 @@ foreach(_t ${RA8_FUZZ_TARGETS})
             ${FW_ROOT}/libs/ra8_net_pal/inc
             ${FW_ROOT}/apps/shared_libs/epub/inc
             ${FW_ROOT}/apps/shared_libs/epub/src
-            ${FW_ROOT}/apps/shared_libs/xml/inc
+            ${FW_ROOT}/libs/ra8_xml/inc
             ${FW_ROOT}/libs/ra8_jpeg/inc
             ${FW_ROOT}/libs/ra8_usb_pal/inc
             ${FW_ROOT}/libs/ra8_tls/inc
