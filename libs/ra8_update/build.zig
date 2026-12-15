@@ -6,7 +6,6 @@
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
-const Translator = @import("translate_c").Translator;
 
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{
@@ -97,7 +96,6 @@ pub fn build(b: *std.Build) void {
     });
     library.bundle_compiler_rt = library.root_module.resolved_target.?.result.os.tag != .freestanding;
     library.root_module.pic = true;
-    library.installHeadersDirectory(b.path("inc"), "", .{});
     b.installArtifact(library);
 
     const pipeline_test_mod = b.createModule(.{
@@ -135,37 +133,17 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&b.addRunArtifact(reconcile_tests).step);
 
     if (target.result.os.tag != .freestanding) {
-        const upd_hdr = b.addWriteFiles().add("update_abi_c.h",
-            \\#include <stdbool.h>
-            \\#include <stddef.h>
-            \\#include <stdint.h>
-            \\#include "ra8_bundle.h"
-            \\#include "ra8_err.h"
-            \\#include "ra8_reconcile.h"
-            \\#include "ra8_update.h"
-            \\
-        );
-        const upd_translator: Translator = .init(b.dependency("translate_c", .{}), .{
-            .c_source_file = upd_hdr,
-            .target = target,
-            .optimize = optimize,
-            .link_libc = false,
-            .default_init = true,
-        });
-        upd_translator.defineCMacro("static_assert", "_Static_assert");
-        upd_translator.defineCMacro("alignas", "_Alignas");
-        upd_translator.defineCMacro("alignof", "_Alignof");
-        upd_translator.defineCMacro("nullptr", "((void*)0)");
-        upd_translator.addIncludePath(b.path("inc"));
-        upd_translator.addIncludePath(b.path("../ra8_core/inc"));
-
         const upd_abi_mod = b.createModule(.{
             .root_source_file = b.path("tests/update_abi_test.zig"),
             .target = target,
             .optimize = optimize,
             .link_libc = true,
         });
-        upd_abi_mod.addImport("c", upd_translator.mod);
+        upd_abi_mod.addImport("err", err_mod);
+        upd_abi_mod.addImport("pipeline", pipeline_mod);
+        upd_abi_mod.addImport("session", session_mod);
+        upd_abi_mod.addImport("bundle", bundle_mod);
+        upd_abi_mod.addImport("reconcile", reconcile_mod);
         upd_abi_mod.linkLibrary(library);
         test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = upd_abi_mod })).step);
     }

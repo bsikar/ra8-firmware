@@ -66,6 +66,7 @@
         .ra8_translate = .{ .path = "../libs/ra8_translate" },
         .ra8_tz_secure_boot = .{ .path = "../libs/ra8_tz_secure_boot" },
         .ra8_ui = .{ .path = "../libs/ra8_ui" },
+        .ra8_update = .{ .path = "../libs/ra8_update" },
         .ra8_usb_pal = .{ .path = "../libs/ra8_usb_pal" },
         .ra8_wdt_supervisor = .{ .path = "../libs/ra8_wdt_supervisor" },
         .ra8_widget = .{ .path = "../libs/ra8_widget" },

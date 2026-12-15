@@ -183,7 +183,6 @@ const specs_a = [_]MiscSpec{
         \\#include <stddef.h>
         \\#include <stdint.h>
         \\#include <string.h>
-        \\#include "ra8_appimg.h"
         \\#include "ra8_err.h"
         \\
         ,
@@ -195,8 +194,6 @@ const specs_a = [_]MiscSpec{
         \\#include <stddef.h>
         \\#include <stdint.h>
         \\#include <string.h>
-        \\#include "ra8_appimg.h"
-        \\#include "ra8_appimg_verify.h"
         \\#include "ra8_err.h"
         \\
         ,
@@ -581,6 +578,12 @@ pub fn wireMiscSpecs(
             mod.addImport("c", t.mod);
             mod.addImport("ra8_camera", b.dependency("ra8_camera", .{}).module("ra8_camera"));
             mod.addImport("ra8_camera_io", b.dependency("ra8_camera_io", .{}).module("ra8_camera_io"));
+            mod.addImport("ra8_app", ctx.bundle.zig_archives.ra8_app.root_module);
+            mod.addImport("ra8_devcfg", ctx.bundle.zig_archives.ra8_devcfg.root_module);
+            mod.addImport("ra8_rot", ctx.bundle.zig_archives.ra8_rot.root_module);
+            mod.addImport("ra8_dfu_boot", ctx.bundle.zig_archives.ra8_dfu_boot.root_module);
+            mod.addImport("ra8_bundle", ctx.bundle.zig_archives.ra8_update_bundle);
+            mod.addImport("ra8_update_pipeline", ctx.bundle.zig_archives.ra8_update_pipeline);
         }
         mod.addImport("soc_ra8", soc_ra8_mod);
 

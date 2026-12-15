@@ -344,7 +344,6 @@ const specs = [_]SuiteSpec{
         \\#include <stdint.h>
         \\#include "ra8_board_memmap.h"
         \\#include "ra8_board_ra8p1.h"
-        \\#include "ra8_board_ra8p1_workloads.h"
         \\#include "ra8_device.h"
         \\#include "ra8_err.h"
         \\
@@ -495,6 +494,7 @@ pub fn wireCoreIfHostSuites(b: *std.Build, ctx: special_tests.SpecialContext) us
         test_mod.addImport("ra8_io", ctx.bundle.zig_archives.ra8_io.root_module);
         test_mod.addImport("soc_ra8", soc_ra8_mod);
         test_mod.addImport("ra8_mem", b.dependency("ra8_mem", .{}).module("ra8_mem"));
+        test_mod.addImport("ra8_board_ra8p1", ctx.bundle.zig_archives.board_ra8p1_prefixed.root_module);
 
         if (spec.extra_c_sources.len > 0) {
             for (spec.extra_include_dirs) |dir| {

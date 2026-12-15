@@ -109,8 +109,6 @@ libs/if_ra8_gpt/inc/fw_if_pwm_ra8.h
 libs/if_ra8_gpt/inc/fw_if_timer_ra8.h
 libs/if_ra8_vfs/inc/fw_if_fs_ra8_vfs.h
 libs/ra8_app/inc/ra8_app.h
-libs/ra8_app/inc/ra8_appimg.h
-libs/ra8_app/inc/ra8_appimg_verify.h
 libs/ra8_audio/inc/ra8_audio.h
 libs/ra8_audio/inc/ra8_audio_source_pdm.h
 libs/ra8_board_ek_ra8d2/inc/ra8_board_ek_ra8d2.h
@@ -128,7 +126,6 @@ libs/ra8_board_ek_ra8d2/inc/ra8_panel.h
 libs/ra8_board_ek_ra8d2/inc/ra8_panel_timing.h
 libs/ra8_board_ra8p1/inc/ra8_board_memmap.h
 libs/ra8_board_ra8p1/inc/ra8_board_ra8p1.h
-libs/ra8_board_ra8p1/inc/ra8_board_ra8p1_workloads.h
 libs/ra8_box/inc/ra8_box.h
 libs/ra8_c6link/inc/ra8_c6link.h
 libs/ra8_c6link/inc/ra8_c6link_transport.h
@@ -156,14 +153,10 @@ libs/ra8_core/inc/ra8_register_guard.h
 libs/ra8_core/inc/ra8_seam_symbols.h
 libs/ra8_core/inc/ra8_time.h
 libs/ra8_core/inc/ra8_time_constants.h
-libs/ra8_devcfg/inc/ra8_devcfg.h
 libs/ra8_dfu/inc/ra8_dfu.h
-libs/ra8_dfu/inc/ra8_dfu_antirollback.h
 libs/ra8_dfu/inc/ra8_dfu_decrypt.h
 libs/ra8_dfu/inc/ra8_dfu_enc_key.h
-libs/ra8_dfu/inc/ra8_dfu_host.h
 libs/ra8_dfu/inc/ra8_rot.h
-libs/ra8_dfu/src/ra8_dfu_internal.h
 libs/ra8_display_pal/inc/ra8_display_pal.h
 libs/ra8_display_pal/inc/ra8_display_pal_eink.h
 libs/ra8_display_pal/inc/ra8_display_pal_gfx.h
@@ -430,9 +423,6 @@ libs/ra8_tz_secure_boot/inc/ra8_tz_partition.h
 libs/ra8_tz_secure_boot/inc/ra8_tz_psar.h
 libs/ra8_tz_secure_boot/inc/ra8_tz_secure_boot.h
 libs/ra8_ui/inc/ra8_ui.h
-libs/ra8_update/inc/ra8_bundle.h
-libs/ra8_update/inc/ra8_reconcile.h
-libs/ra8_update/inc/ra8_update.h
 libs/ra8_usb_pal/inc/ra8_usb_compose.h
 libs/ra8_usb_pal/inc/ra8_usb_desc.h
 libs/ra8_usb_pal/inc/ra8_usb_pal.h
@@ -442,9 +432,6 @@ libs/ra8_widget/inc/ra8_widget_reflow_view.h
 libs/ra8_wifi/inc/ra8_wifi.h
 libs/ra8_wifi/inc/ra8_wifi_backend.h
 libs/ra8_wifi/inc/ra8_wifi_c6link.h
-libs/ra8_zig_imgdec/inc/ra8_zig_imgdec.h
-libs/ra8_zig_levelx/inc/ra8_zig_levelx.h
-libs/ra8_zig_npu/inc/ra8_zig_npu.h
 port/posix/inc/fw_if_fs_posix.h
 port/posix/inc/ra8_host.h
 port/posix/inc/ra8_io_stream_posix.h

@@ -28,7 +28,7 @@ const ra8_flash_arc_increment = hal_abi.ra8_flash_arc_increment;
 
 /// Mirrors `ra8_rot_antirollback_store_t`: two function pointers, either of
 /// which a caller may leave null, which is why the membrane checks both.
-const Store = extern struct {
+pub const Store = extern struct {
     read: ?*const fn (out_min_version: ?*u32) callconv(.c) u16,
     commit: ?*const fn (new_version: u32) callconv(.c) u16,
 };
@@ -94,7 +94,7 @@ const default_store: Store = .{ .read = defaultRead, .commit = defaultCommit };
 
 // -------------------------------------------------------------- the exports --
 
-export fn ra8_rot_antirollback_check(image_version: u32, stored_min_version: u32) u16 {
+pub export fn ra8_rot_antirollback_check(image_version: u32, stored_min_version: u32) u16 {
     if (!ar.accepts(image_version, stored_min_version)) {
         ra8_log_emit_error(tag, "anti-rollback: image version below stored minimum");
         return ar.Err.validation_failed;
@@ -146,14 +146,14 @@ fn verifyWithPolicy(store: ?*const Store, image_version: u32, commit_floor: bool
     return ar.Err.ok;
 }
 
-export fn ra8_rot_antirollback_verify(store: ?*const Store, image_version: u32) u16 {
+pub export fn ra8_rot_antirollback_verify(store: ?*const Store, image_version: u32) u16 {
     return verifyWithPolicy(store, image_version, true);
 }
 
-export fn ra8_rot_antirollback_verify_no_commit(store: ?*const Store, image_version: u32) u16 {
+pub export fn ra8_rot_antirollback_verify_no_commit(store: ?*const Store, image_version: u32) u16 {
     return verifyWithPolicy(store, image_version, false);
 }
 
-export fn ra8_rot_antirollback_default_store() *const Store {
+pub export fn ra8_rot_antirollback_default_store() *const Store {
     return &default_store;
 }

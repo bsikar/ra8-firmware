@@ -6,6 +6,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const ra8_bundle = @import("ra8_bundle");
 
 const test_bank_bytes: usize = 4096;
 const test_pubkey: u32 = 0x0A8D2C0D;
@@ -176,24 +177,24 @@ test "single-image RA8U bundle download, verify, commit, and tamper rejection" {
     for (&payload, 0..) |*b, i| {
         b.* = @as(u8, @truncate(i)) ^ test_payload_mask;
     }
-    const pay_off: u32 = c.k_ra8_bundle_header_bytes + c.k_ra8_bundle_desc_bytes + c.k_ra8_bundle_sig_bytes;
+    const pay_off: u32 = ra8_bundle.header_bytes + ra8_bundle.desc_bytes + ra8_bundle.sig_slot_bytes;
     const total: u32 = pay_off + test_image_bytes;
 
-    const hdr: c.ra8_bundle_hdr_t = .{
-        .magic = c.k_ra8_bundle_magic,
-        .format_version = c.k_ra8_bundle_format_ver,
-        .header_bytes = c.k_ra8_bundle_header_bytes,
+    const hdr: ra8_bundle.Header = .{
+        .magic = ra8_bundle.magic,
+        .format_version = ra8_bundle.format_version,
+        .header_bytes = ra8_bundle.header_bytes,
         .bundle_version = 2,
         .image_count = 1,
         .flags = 0,
         .total_bytes = total,
         .payloads_offset = pay_off,
-        .sig_len = c.k_ra8_bundle_sig_bytes,
+        .sig_len = ra8_bundle.sig_slot_bytes,
         .reserved = 0,
     };
-    var desc: c.ra8_bundle_image_desc_t = .{
-        .target = c.k_ra8_bundle_target_ra8_app,
-        .format = c.k_ra8_bundle_fmt_rot1_img,
+    var desc: ra8_bundle.ImageDesc = .{
+        .target = @backingInt(ra8_bundle.Target.ra8_app),
+        .format = @backingInt(ra8_bundle.PayloadFmt.rot1_img),
         .flags = 0,
         .image_version = 2,
         .compat_proto_ver = 1,
@@ -201,19 +202,20 @@ test "single-image RA8U bundle download, verify, commit, and tamper rejection" {
         .size = test_image_bytes,
         .reserved0 = 0,
         .reserved1 = 0,
+        .sha256 = @splat(0),
     };
     computeMockSha(&payload, &desc.sha256);
 
-    @memcpy(container[0..@sizeOf(c.ra8_bundle_hdr_t)], std.mem.asBytes(&hdr));
-    @memcpy(container[c.k_ra8_bundle_header_bytes..][0..@sizeOf(c.ra8_bundle_image_desc_t)], std.mem.asBytes(&desc));
-    @memset(container[c.k_ra8_bundle_header_bytes + c.k_ra8_bundle_desc_bytes ..][0..c.k_ra8_bundle_sig_bytes], test_sig_fill);
+    @memcpy(container[0..@sizeOf(ra8_bundle.Header)], std.mem.asBytes(&hdr));
+    @memcpy(container[ra8_bundle.header_bytes..][0..@sizeOf(ra8_bundle.ImageDesc)], std.mem.asBytes(&desc));
+    @memset(container[ra8_bundle.header_bytes + ra8_bundle.desc_bytes ..][0..ra8_bundle.sig_slot_bytes], test_sig_fill);
     @memcpy(container[pay_off..][0..test_image_bytes], &payload);
 
     var m: c.ra8_ota_manifest_t = .{
         .version = undefined,
         .image_url = undefined,
         .image_size_bytes = total,
-        .signature_len = c.k_ra8_bundle_sig_bytes,
+        .signature_len = ra8_bundle.sig_slot_bytes,
     };
     @memset(&m.version, 0);
     @memcpy(m.version[0..5], "2.0.0");
@@ -228,7 +230,7 @@ test "single-image RA8U bundle download, verify, commit, and tamper rejection" {
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ota_verify_signature(&m));
     try std.testing.expectEqual(c.k_ra8_ota_state_committing, c.ra8_ota_get_state());
-    try std.testing.expectEqual(@as(u32, c.k_ra8_bundle_sig_bytes), s_env.ecdsa_sig_len);
+    try std.testing.expectEqual(@as(u32, ra8_bundle.sig_slot_bytes), s_env.ecdsa_sig_len);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ota_commit_and_reboot());
     try std.testing.expectEqual(c.k_ra8_ota_state_done, c.ra8_ota_get_state());

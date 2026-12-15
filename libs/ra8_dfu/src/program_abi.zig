@@ -15,7 +15,9 @@ const slot = @import("slot");
 const upd_sess = @import("upd_session");
 
 const crc32_mod = @import("crc32");
-fn ra8_dfu_crc32(data: [*]const u8, len: u32) u32 { return crc32_mod.compute(data[0..len]); }
+fn ra8_dfu_crc32(data: [*]const u8, len: u32) u32 {
+    return crc32_mod.compute(data[0..len]);
+}
 
 fn mramPrepare(_: ?*anyopaque, which: slot.Slot) u16 {
     const slot_base = program.base(which);
@@ -142,7 +144,7 @@ export fn ra8_dfu_program_verify(which: slot.Slot) linksection(mram.sram_text) u
 
 /// `priv_dfu_write_secure`: promoted out of TU-private linkage so the host
 /// suite can exercise this argument guard directly. Declared in `src/ra8_dfu_internal.h`.
-export fn priv_dfu_write_secure(
+pub export fn priv_dfu_write_secure(
     addr: usize,
     src: ?[*]const u8,
     len: u32,

@@ -284,7 +284,6 @@ pub fn build(b: *std.Build) void {
             \\#include <stdbool.h>
             \\#include <stddef.h>
             \\#include <stdint.h>
-            \\#include "ra8_dfu_host.h"
             \\#include "ra8_err.h"
             \\#include "ra8_usb.h"
             \\
@@ -310,6 +309,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
         });
         host_abi_mod.addImport("c", dfu_translator.mod);
+        host_abi_mod.addImport("ra8_dfu_host", abi_module);
         host_abi_mod.linkLibrary(library);
         const host_abi_test = b.addTest(.{ .root_module = host_abi_mod });
         test_step.dependOn(&b.addRunArtifact(host_abi_test).step);

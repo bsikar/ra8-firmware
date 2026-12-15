@@ -134,7 +134,6 @@ pub fn build(b: *std.Build) void {
             \\#include <stdbool.h>
             \\#include <stddef.h>
             \\#include <stdint.h>
-            \\#include "ra8_bundle.h"
             \\#include "ra8_err.h"
             \\#include "ra8_ota.h"
             \\
@@ -151,7 +150,6 @@ pub fn build(b: *std.Build) void {
         ota_translator.defineCMacro("nullptr", "((void*)0)");
         ota_translator.addIncludePath(b.path("inc"));
         ota_translator.addIncludePath(core_dep.artifact("ra8_core").getEmittedIncludeTree());
-        ota_translator.addIncludePath(update_dep.artifact("ra8_update").getEmittedIncludeTree());
 
         const ota_abi_mod = b.createModule(.{
             .root_source_file = b.path("tests/ota_bundle_abi_test.zig"),
@@ -160,6 +158,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
         });
         ota_abi_mod.addImport("c", ota_translator.mod);
+        ota_abi_mod.addImport("ra8_bundle", update_bundle);
         ota_abi_mod.linkLibrary(library);
         const ota_abi_test = b.addTest(.{ .root_module = ota_abi_mod });
         test_step.dependOn(&b.addRunArtifact(ota_abi_test).step);

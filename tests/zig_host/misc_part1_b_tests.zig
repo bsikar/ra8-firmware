@@ -260,7 +260,6 @@ const specs_b = [_]part1a.MiscSpec{
         \\#include <stdint.h>
         \\#include <string.h>
         \\#include "ra8_attributes.h"
-        \\#include "ra8_devcfg.h"
         \\#include "ra8_err.h"
         \\
         ,
@@ -270,7 +269,6 @@ const specs_b = [_]part1a.MiscSpec{
         .root_source = "misc/tests/ra8_dfu_antirollback_test.zig",
         .headers =
         \\#include <stdint.h>
-        \\#include "ra8_dfu_antirollback.h"
         \\#include "ra8_err.h"
         \\
         ,
@@ -303,13 +301,10 @@ const specs_b = [_]part1a.MiscSpec{
         .headers =
         \\#include <stdint.h>
         \\#include <string.h>
-        \\#include "../../../libs/ra8_update/inc/ra8_bundle.h"
         \\#include "ra8_dfu.h"
-        \\#include "ra8_dfu_internal.h"
         \\#include "ra8_err.h"
         \\
         ,
-        .extra_include_dirs = &.{"../libs/ra8_update/inc"},
     },
     .{
         .name = "test_ra8_doc",

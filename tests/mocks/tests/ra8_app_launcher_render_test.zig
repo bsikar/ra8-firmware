@@ -5,6 +5,47 @@
 
 const std = @import("std");
 const c = @import("c");
+const ra8_app = struct {
+    pub const appimg = struct {
+        pub const Format = struct {
+            pub const magic: u32 = 0x52413841;
+            pub const version_v1: u32 = 0x00000001;
+            pub const version_v2: u32 = 0x00000002;
+            pub const api_version_current: u32 = 0x00000002;
+            pub const icon_width: u32 = 16;
+            pub const icon_height: u32 = 16;
+            pub const icon_bytes: u32 = 64;
+        };
+        pub const Capability = struct {
+            pub const display: u32 = 0x00000001;
+        };
+    };
+
+    pub const AppImgHeader = extern struct {
+        magic: u32,
+        format_version: u32,
+        entry_offset: u32,
+        code_size: u32,
+        data_size: u32,
+        stack_size: u32,
+        min_api_version: u32,
+        capabilities: u32,
+        app_id: [32]u8,
+        display_name: [32]u8,
+        icon_offset: u32,
+        icon_length: u32,
+        signature: [64]u8,
+    };
+
+    pub extern fn ra8_appimg_parse(bytes: ?[*]const u8, len: usize, out: ?*AppImgHeader) callconv(.c) c.ra8_err_t;
+    pub extern fn ra8_appimg_get_icon(
+        header: ?*const AppImgHeader,
+        bytes: ?[*]const u8,
+        len: usize,
+        out_icon: ?*?[*]const u8,
+        out_len: ?*usize,
+    ) callconv(.c) c.ra8_err_t;
+};
 
 const k_crc32_init: u32 = 0xFFFF_FFFF;
 const k_crc32_poly_reflected: u32 = 0xEDB8_8320;
@@ -162,18 +203,19 @@ fn lrComposeCrc(buf: *[k_lr_fb_w * k_lr_fb_h]u32, reg: *const c.ra8_app_registry
 
 fn lrRenderAppimgIcon(img_bytes: ?[*]const u8, img_len: usize, dst_x: i32, dst_y: i32) c.ra8_err_t {
     const bytes = img_bytes orelse return c.k_ra8_err_null_ptr;
-    var hdr: c.ra8_appimg_header_t = .{};
-    var err = c.ra8_appimg_parse(bytes, img_len, &hdr);
+    var hdr = std.mem.zeroes(ra8_app.AppImgHeader);
+    var err = ra8_app.ra8_appimg_parse(bytes, img_len, &hdr);
     if (err != c.k_ra8_ok) {
         return err;
     }
-    var icon_data: [*c]const u8 = null;
+    var icon_data: ?[*]const u8 = null;
     var icon_len: usize = 0;
-    err = c.ra8_appimg_get_icon(&hdr, bytes, img_len, &icon_data, &icon_len);
+    err = ra8_app.ra8_appimg_get_icon(&hdr, bytes, img_len, &icon_data, &icon_len);
     if (err != c.k_ra8_ok) {
         return err;
     }
-    if (icon_data == null or icon_len == 0) {
+    const icon = icon_data orelse return c.k_ra8_err_not_found;
+    if (icon_len == 0) {
         return c.k_ra8_err_not_found;
     }
 
@@ -185,12 +227,12 @@ fn lrRenderAppimgIcon(img_bytes: ?[*]const u8, img_len: usize, dst_x: i32, dst_y
     };
 
     var y: i32 = 0;
-    while (y < @as(i32, c.k_ra8_appimg_icon_height)) : (y += 1) {
+    while (y < @as(i32, ra8_app.appimg.Format.icon_height)) : (y += 1) {
         var x: i32 = 0;
-        while (x < @as(i32, c.k_ra8_appimg_icon_width)) : (x += 1) {
-            const byte_idx: usize = @intCast(@divTrunc(y * @as(i32, c.k_ra8_appimg_icon_width) + x, 4));
+        while (x < @as(i32, ra8_app.appimg.Format.icon_width)) : (x += 1) {
+            const byte_idx: usize = @intCast(@divTrunc(y * @as(i32, ra8_app.appimg.Format.icon_width) + x, 4));
             const shift: u3 = @intCast(6 - 2 * @rem(x, 4));
-            const level2: u8 = (icon_data[byte_idx] >> shift) & 0x03;
+            const level2: u8 = (icon[byte_idx] >> shift) & 0x03;
             _ = c.ra8_gfx_pixel(dst_x + x, dst_y + y, tone_lut[level2]);
         }
     }
@@ -234,25 +276,25 @@ test "ra8_app: launcher reads and renders .ra8app v2 icon" {
 
     const code_len: u32 = 64;
     const data_len: u32 = 32;
-    const icon_len: u32 = c.k_ra8_appimg_icon_bytes;
-    const v2_size: usize = @sizeOf(c.ra8_appimg_header_t) + code_len + data_len + icon_len;
-    var v2_file: [@sizeOf(c.ra8_appimg_header_t) + 64 + 32 + 64]u8 align(@alignOf(c.ra8_appimg_header_t)) = @splat(0);
+    const icon_len: u32 = ra8_app.appimg.Format.icon_bytes;
+    const v2_size: usize = @sizeOf(ra8_app.AppImgHeader) + code_len + data_len + icon_len;
+    var v2_file: [@sizeOf(ra8_app.AppImgHeader) + 64 + 32 + 64]u8 align(@alignOf(ra8_app.AppImgHeader)) = @splat(0);
 
-    const hdr: *c.ra8_appimg_header_t = @ptrCast(&v2_file[0]);
-    hdr.magic = c.k_ra8_appimg_magic;
-    hdr.format_version = c.k_ra8_appimg_format_version_v2;
+    const hdr: *ra8_app.AppImgHeader = @ptrCast(&v2_file[0]);
+    hdr.magic = ra8_app.appimg.Format.magic;
+    hdr.format_version = ra8_app.appimg.Format.version_v2;
     hdr.entry_offset = 0;
     hdr.code_size = code_len;
     hdr.data_size = data_len;
     hdr.stack_size = 2048;
-    hdr.min_api_version = c.k_ra8_appimg_api_version_current;
-    hdr.capabilities = c.k_ra8_appimg_cap_display;
+    hdr.min_api_version = ra8_app.appimg.Format.api_version_current;
+    hdr.capabilities = ra8_app.appimg.Capability.display;
     hdr.icon_offset = code_len + data_len;
     hdr.icon_length = icon_len;
     @memcpy(hdr.app_id[0.."com.ra8.reader".len], "com.ra8.reader");
     @memcpy(hdr.display_name[0.."Reader".len], "Reader");
 
-    const icon_data = v2_file[@sizeOf(c.ra8_appimg_header_t) + hdr.icon_offset ..];
+    const icon_data = v2_file[@sizeOf(ra8_app.AppImgHeader) + hdr.icon_offset ..];
     var y: u32 = 0;
     while (y < 16) : (y += 1) {
         var x: u32 = 0;
@@ -276,11 +318,11 @@ test "ra8_app: launcher reads and renders .ra8app v2 icon" {
 
     var v1_file: [160 + 64]u8 align(@alignOf(u32)) = @splat(0);
     const v1_words: [*]u32 = @ptrCast(&v1_file[0]);
-    v1_words[0] = c.k_ra8_appimg_magic;
-    v1_words[1] = c.k_ra8_appimg_format_version_v1;
+    v1_words[0] = ra8_app.appimg.Format.magic;
+    v1_words[1] = ra8_app.appimg.Format.version_v1;
     v1_words[3] = 64;
     v1_words[5] = 2048;
-    v1_words[6] = c.k_ra8_appimg_api_version_current;
+    v1_words[6] = ra8_app.appimg.Format.api_version_current;
     @memcpy(v1_file[32 .. 32 + "com.ra8.v1app".len], "com.ra8.v1app");
     @memcpy(v1_file[64 .. 64 + "V1App".len], "V1App");
     @memset(v1_file[96 .. 96 + 64], 0x55);

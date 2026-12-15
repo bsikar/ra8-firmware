@@ -6,6 +6,9 @@
 const std = @import("std");
 const c = @import("c");
 const soc = @import("soc_ra8");
+const dfu_boot = @import("ra8_dfu_boot");
+const ra8_bundle = @import("ra8_bundle");
+const ra8_upd_pl = @import("ra8_update_pipeline");
 
 const k_dfu_pattern_stride: u8 = 7;
 const k_dfu_image_bytes: usize = 64;
@@ -122,9 +125,9 @@ test "ra8_dfu: internal_write_secure arg guard (MC/DC)" {
 
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.priv_dfu_write_secure(addr, null, c.k_ra8_dfu_page_size),
+        dfu_boot.program.priv_dfu_write_secure(addr, null, c.k_ra8_dfu_page_size),
     );
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.priv_dfu_write_secure(addr, &buf, 0));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, dfu_boot.program.priv_dfu_write_secure(addr, &buf, 0));
 }
 
 test "ra8_dfu: slot_valid length-bound (MC/DC)" {
@@ -186,7 +189,7 @@ fn testDfuShaUpdate(ctx: ?*anyopaque, data: [*c]const u8, len: u32) callconv(.c)
 fn testDfuShaFinal(ctx: ?*anyopaque, out32: [*c]u8) callconv(.c) c.ra8_err_t {
     const bctx: *const TestDfuBundleCtx = @ptrCast(@alignCast(ctx.?));
     var i: u32 = 0;
-    while (i < c.k_ra8_update_sha256_bytes) : (i += 1) {
+    while (i < ra8_upd_pl.sha256_bytes) : (i += 1) {
         const shift: u5 = @intCast((i % 4) * 8);
         out32[i] = @truncate((bctx.acc >> shift) ^ (bctx.len + i));
     }
@@ -203,7 +206,7 @@ fn testDfuEcdsa(
     const bctx: *const TestDfuBundleCtx = @ptrCast(@alignCast(ctx.?));
     _ = digest32;
     _ = sig;
-    if (pubkey != 0xA8D2 or sig_len != c.k_ra8_bundle_sig_bytes or bctx.reject_sig) {
+    if (pubkey != 0xA8D2 or sig_len != ra8_bundle.sig_slot_bytes or bctx.reject_sig) {
         return c.k_ra8_err_validation_failed;
     }
     return c.k_ra8_ok;
@@ -228,26 +231,27 @@ test "ra8_dfu: RA8U bundle verify, unwrap, and deferred floor" {
     var payload: [k_test_img_len]u8 = undefined;
     fillPattern(&payload);
 
-    const pay_off: u32 = c.k_ra8_bundle_header_bytes + c.k_ra8_bundle_desc_bytes + c.k_ra8_bundle_sig_bytes;
+    const pay_off: u32 = ra8_bundle.header_bytes + ra8_bundle.desc_bytes + ra8_bundle.sig_slot_bytes;
     const total: u32 = pay_off + k_test_img_len;
     var container: [pay_off + k_test_img_len]u8 = @splat(0);
 
     var bctx: TestDfuBundleCtx = .{ .floor = 1 };
-    const hdr: c.ra8_bundle_hdr_t = .{
-        .magic = c.k_ra8_bundle_magic,
-        .format_version = c.k_ra8_bundle_format_ver,
-        .header_bytes = c.k_ra8_bundle_header_bytes,
+    const hdr: ra8_bundle.Header = .{
+        .magic = ra8_bundle.magic,
+        .format_version = ra8_bundle.format_version,
+        .header_bytes = ra8_bundle.header_bytes,
         .bundle_version = 5,
         .image_count = 1,
         .flags = 0,
         .total_bytes = total,
         .payloads_offset = pay_off,
-        .sig_len = c.k_ra8_bundle_sig_bytes,
+        .sig_len = ra8_bundle.sig_slot_bytes,
         .reserved = 0,
     };
-    var desc: c.ra8_bundle_image_desc_t = .{
-        .target = c.k_ra8_bundle_target_ra8_app,
-        .format = c.k_ra8_bundle_fmt_rot1_img,
+    var desc: ra8_bundle.ImageDesc = .{
+        .sha256 = @splat(0),
+        .target = @backingInt(ra8_bundle.Target.ra8_app),
+        .format = @backingInt(ra8_bundle.PayloadFmt.rot1_img),
         .flags = 0,
         .image_version = 5,
         .compat_proto_ver = 1,
@@ -260,13 +264,13 @@ test "ra8_dfu: RA8U bundle verify, unwrap, and deferred floor" {
     _ = testDfuShaUpdate(&bctx, &payload, k_test_img_len);
     _ = testDfuShaFinal(&bctx, &desc.sha256);
 
-    @memcpy(container[0..@sizeOf(c.ra8_bundle_hdr_t)], std.mem.asBytes(&hdr));
+    @memcpy(container[0..@sizeOf(ra8_bundle.Header)], std.mem.asBytes(&hdr));
     @memcpy(
-        container[c.k_ra8_bundle_header_bytes..][0..@sizeOf(c.ra8_bundle_image_desc_t)],
+        container[ra8_bundle.header_bytes..][0..@sizeOf(ra8_bundle.ImageDesc)],
         std.mem.asBytes(&desc),
     );
     @memset(
-        container[c.k_ra8_bundle_header_bytes + c.k_ra8_bundle_desc_bytes ..][0..c.k_ra8_bundle_sig_bytes],
+        container[ra8_bundle.header_bytes + ra8_bundle.desc_bytes ..][0..ra8_bundle.sig_slot_bytes],
         0x5A,
     );
     @memcpy(container[pay_off..][0..k_test_img_len], &payload);

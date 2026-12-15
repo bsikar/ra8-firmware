@@ -13,6 +13,7 @@ pub const ErrCode = u16;
 pub const Err = struct {
     pub const ok: ErrCode = 0;
     pub const invalid_arg: ErrCode = 0x103;
+    pub const invalid_state: ErrCode = 0x104;
     pub const not_initialized: ErrCode = 0x10F;
 };
 
