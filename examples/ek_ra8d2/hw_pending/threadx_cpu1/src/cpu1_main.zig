@@ -4,7 +4,7 @@
 //! threadx_cpu1, CPU1 half (`RA8FW-404` / `RA8FW-1621`).
 
 const cpu1_boot = @import("cpu1_boot");
-const rtos = @import("ra8_zig_rtos");
+const rtos = @import("fw_rtos");
 const shared = @import("shared.zig");
 
 pub const cpu1_hz: u32 = 250_000_000;

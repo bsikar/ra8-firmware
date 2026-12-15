@@ -156,13 +156,13 @@ extern fn ra8_io_blockdev_mram_init(bd: *IoBlockdev, state: *IoBlockdevMramState
 extern fn ra8_io_blockdev_read(bd: *const IoBlockdev, lba: u32, count: u32, buf: [*]u8) callconv(.c) u16;
 extern fn ra8_io_blockdev_write(bd: *const IoBlockdev, lba: u32, count: u32, buf: [*]const u8) callconv(.c) u16;
 extern fn ra8_io_blockdev_erase(bd: *const IoBlockdev, lba: u32, count: u32) callconv(.c) u16;
-extern fn ra8_ftl_init(bd: *Ftl, raw: *const IoBlockdev, map: [*]u16, logical_blocks: u32, pblocks: [*]FtlPblock, physical_blocks: u32, scratch: [*]u8) callconv(.c) u16;
-extern fn ra8_ftl_mount(ftl: *Ftl, cfg: *const FtlCfg, state_out: *u8) callconv(.c) u16;
-extern fn ra8_ftl_as_blockdev(ftl: *Ftl, out: *IoBlockdev) callconv(.c) u16;
-extern fn ra8_ftl_phys_of(ftl: *const Ftl, lbn: u32, phys_out: *u16) callconv(.c) u16;
-extern fn ra8_ftl_wear_stats(ftl: *const Ftl, max_out: *u32, min_out: *u32) callconv(.c) u16;
-extern fn ra8_ftl_sync(ftl: *Ftl) callconv(.c) u16;
-extern fn ra8_ftl_unmount(ftl: *Ftl) callconv(.c) u16;
+extern fn fw_ftl_init(bd: *Ftl, raw: *const IoBlockdev, map: [*]u16, logical_blocks: u32, pblocks: [*]FtlPblock, physical_blocks: u32, scratch: [*]u8) callconv(.c) u16;
+extern fn fw_ftl_mount(ftl: *Ftl, cfg: *const FtlCfg, state_out: *u8) callconv(.c) u16;
+extern fn fw_ftl_as_blockdev(ftl: *Ftl, out: *IoBlockdev) callconv(.c) u16;
+extern fn fw_ftl_phys_of(ftl: *const Ftl, lbn: u32, phys_out: *u16) callconv(.c) u16;
+extern fn fw_ftl_wear_stats(ftl: *const Ftl, max_out: *u32, min_out: *u32) callconv(.c) u16;
+extern fn fw_ftl_sync(ftl: *Ftl) callconv(.c) u16;
+extern fn fw_ftl_unmount(ftl: *Ftl) callconv(.c) u16;
 extern fn ra8_io_stream_uart_init(s: *IoStream, state: *IoStreamUartState, channel: u8) callconv(.c) u16;
 extern fn ra8_io_log_attach(s: *IoStream) callconv(.c) u16;
 extern fn ra8_io_stream_puts(s: *IoStream, str: [*:0]const u8) callconv(.c) u16;
@@ -281,15 +281,15 @@ fn demoWriteVerify(lbn: u32, tag: u32, out_phys: *u16) u16 {
     err = ra8_io_blockdev_read(&s_present, lbn, k_demo_one_block, &got);
     if (err != k_ra8_ok) return err;
     if (!bytesEqual(&got, &blk)) return k_ra8_err_checksum_mismatch;
-    return ra8_ftl_phys_of(&s_ftl, lbn, out_phys);
+    return fw_ftl_phys_of(&s_ftl, lbn, out_phys);
 }
 
 fn demoWearPhase(migrations: *u32, last_phys: *u16) u16 {
     var state: u8 = k_ra8_ftl_mount_cold;
-    var err = ra8_ftl_mount(&s_ftl, &k_demo_ftl_cfg, &state);
+    var err = fw_ftl_mount(&s_ftl, &k_demo_ftl_cfg, &state);
     if (err != k_ra8_ok) return err;
     demoReportMount(state);
-    err = ra8_ftl_as_blockdev(&s_ftl, &s_present);
+    err = fw_ftl_as_blockdev(&s_ftl, &s_present);
     if (err != k_ra8_ok) return err;
 
     var moves: u32 = 0;
@@ -312,7 +312,7 @@ fn demoReopenNaive() u16 {
     s_map = @splat(0);
     s_pblocks = @splat(.{});
     s_present = .{};
-    var err = ra8_ftl_init(
+    var err = fw_ftl_init(
         &s_ftl,
         &s_bd,
         &s_map,
@@ -322,7 +322,7 @@ fn demoReopenNaive() u16 {
         &s_scratch,
     );
     if (err != k_ra8_ok) return err;
-    err = ra8_ftl_as_blockdev(&s_ftl, &s_present);
+    err = fw_ftl_as_blockdev(&s_ftl, &s_present);
     if (err != k_ra8_ok) return err;
     var got: [k_demo_block]u8 = @splat(0);
     err = ra8_io_blockdev_read(&s_present, k_demo_test_lbn, k_demo_one_block, &got);
@@ -339,11 +339,11 @@ fn demoRestore(want_tag: u32, want_phys: u16) u16 {
     s_pblocks = @splat(.{});
     s_present = .{};
     var state: u8 = k_ra8_ftl_mount_cold;
-    var err = ra8_ftl_mount(&s_ftl, &k_demo_ftl_cfg, &state);
+    var err = fw_ftl_mount(&s_ftl, &k_demo_ftl_cfg, &state);
     if (err != k_ra8_ok) return err;
     demoReportMount(state);
     if (state != k_ra8_ftl_mount_resumed) return k_ra8_err_invalid_state;
-    err = ra8_ftl_as_blockdev(&s_ftl, &s_present);
+    err = fw_ftl_as_blockdev(&s_ftl, &s_present);
     if (err != k_ra8_ok) return err;
 
     var want: [k_demo_block]u8 = @splat(0);
@@ -356,7 +356,7 @@ fn demoRestore(want_tag: u32, want_phys: u16) u16 {
     if (!bytesEqual(&got, &want)) return k_ra8_err_checksum_mismatch;
 
     var phys: u16 = 0;
-    err = ra8_ftl_phys_of(&s_ftl, k_demo_test_lbn, &phys);
+    err = fw_ftl_phys_of(&s_ftl, k_demo_test_lbn, &phys);
     if (err != k_ra8_ok) return err;
     if (phys != want_phys) return k_ra8_err_invalid_state;
     return k_ra8_ok;
@@ -365,7 +365,7 @@ fn demoRestore(want_tag: u32, want_phys: u16) u16 {
 fn demoReportWear() void {
     var hi: u32 = 0;
     var lo: u32 = 0;
-    if (ra8_ftl_wear_stats(&s_ftl, &hi, &lo) != k_ra8_ok) {
+    if (fw_ftl_wear_stats(&s_ftl, &hi, &lo) != k_ra8_ok) {
         demoPrint("ra8_ftl_demo: wear stats unavailable\r\n");
         return;
     }
@@ -383,14 +383,14 @@ fn demoRun() u16 {
     if (err != k_ra8_ok) return err;
     demoReportWear();
     if (migrations == 0) return k_ra8_err_invalid_state;
-    err = ra8_ftl_sync(&s_ftl);
+    err = fw_ftl_sync(&s_ftl);
     if (err != k_ra8_ok) return err;
     err = demoReopenNaive();
     if (err != k_ra8_ok) return err;
     demoPrint("ra8_ftl_demo: naive re-open lost the mapping (reads erase value)\r\n");
     err = demoRestore(k_demo_tag_base + k_demo_writes - k_demo_one_block, last_phys);
     if (err != k_ra8_ok) return err;
-    err = ra8_ftl_unmount(&s_ftl);
+    err = fw_ftl_unmount(&s_ftl);
     if (err != k_ra8_ok) return err;
     demoPrint("ra8_ftl_demo: unmounted, medium left recoverable\r\n");
     return k_ra8_ok;

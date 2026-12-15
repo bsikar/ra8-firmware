@@ -1,0 +1,20 @@
+{
+  "test_roots": [
+    "tests/internal_test.zig",
+    "tests/abi_test.zig",
+    "tests/mount_test.zig",
+    "tests/primitives_test.zig"
+  ],
+  "covered_sources": [
+    "src/internal/root.zig",
+    "src/mount.zig",
+    "src/fw_cache_store_abi.zig",
+    "src/root.zig",
+    "tests/abi_test.zig",
+    "tests/cache_fake.zig",
+    "tests/internal_test.zig",
+    "tests/mount_test.zig",
+    "tests/primitives_test.zig"
+  ],
+  "minimum_tests": 131
+}

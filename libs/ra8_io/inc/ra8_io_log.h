@@ -7,11 +7,11 @@
  * [Ring 4 / PAL] {World: NS}
  *
  * @details
- * Bridges the `ra8_core` logger to the `ra8_io` stream facade: attach a bound
+ * Bridges the `fw_core` logger to the `ra8_io` stream facade: attach a bound
  * ::ra8_io_stream_t and every subsequent log byte (the `[TAG] LEVEL: message`
  * line the logger would have sent to ITM) is written to that stream instead.
  * This makes the log destination run-time selectable -- a UART, a USB-CDC link,
- * a RAM capture buffer, or a raw block device -- without `ra8_core` depending on
+ * a RAM capture buffer, or a raw block device -- without `fw_core` depending on
  * `ra8_io`. Detach to restore the default ITM backend.
  *
  * @copyright Copyright (c) 2026 Brighton Sikarskie

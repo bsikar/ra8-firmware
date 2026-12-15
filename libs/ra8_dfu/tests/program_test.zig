@@ -135,7 +135,7 @@ test "the loop stops at the first failing page" {
 }
 
 // =============================================================================
-// Shared ra8_update pipeline + signed "RA8U" DFU bundle tests
+// Shared fw_update pipeline + signed "RA8U" DFU bundle tests
 // =============================================================================
 
 const SlotSim = struct {
@@ -315,7 +315,7 @@ test "dfu pipeline drives 64B DFU chunks of single and multi-image RA8U bundles 
         .ctx = &sim,
     };
 
-    // Multi-image bundle with esp32_c6 first and unaligned ra8_app size (300 bytes) second.
+    // Multi-image bundle with esp32_c6 first and unaligned fw_app size (300 bytes) second.
     var c6: [150]u8 = undefined;
     for (&c6, 0..) |*b, idx| b.* = @truncate((idx * 5) +% 1);
     var ra8_img: [300]u8 = undefined;
@@ -356,7 +356,7 @@ test "dfu pipeline drives 64B DFU chunks of single and multi-image RA8U bundles 
         .sha256 = c6_sha,
     };
     const d1 = upd_bn.ImageDesc{
-        .target = @backingInt(upd_bn.Target.ra8_app),
+        .target = @backingInt(upd_bn.Target.fw_app),
         .format = @backingInt(upd_bn.PayloadFmt.rot1_img),
         .flags = 0,
         .image_version = 8,
@@ -442,7 +442,7 @@ test "dfu pipeline rejects invalid ECDSA and tampered RA8U bytes without writing
         .reserved = 0,
     };
     const desc = upd_bn.ImageDesc{
-        .target = @backingInt(upd_bn.Target.ra8_app),
+        .target = @backingInt(upd_bn.Target.fw_app),
         .format = @backingInt(upd_bn.PayloadFmt.raw),
         .flags = 0,
         .image_version = 4,

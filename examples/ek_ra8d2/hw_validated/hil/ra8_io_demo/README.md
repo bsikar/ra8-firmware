@@ -4,7 +4,7 @@ The reference end-to-end run through the whole `ra8_io` I/O fabric, with
 no external hardware:
 
 1. a RAM block device over an in-SRAM buffer;
-2. that block device bridged to `ra8_fs`, formatted and mounted as FAT12
+2. that block device bridged to `fw_fs`, formatted and mounted as FAT12
    and registered in the VFS under a name;
 3. a file written and then read back through its `"ram:/..."` VFS path and
    byte-compared;

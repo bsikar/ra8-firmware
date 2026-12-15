@@ -10,11 +10,11 @@
 //! off the manager's module instance, and serves every request through
 //! `app_api.kernel.dispatch` with this app's backend: a 64x64 ARGB8888
 //! region backed by a shadow buffer, files under the module's own directory
-//! on the card's FAT volume through ra8_fs, the tick clock, the sleep, and
+//! on the card's FAT volume through fw_fs, the tick clock, the sleep, and
 //! an empty touch queue. Every dispatch logs one line, the tour's evidence.
 
 const std = @import("std");
-/// The resident image's whole ra8_app surface, bound once (the two
+/// The resident image's whole fw_app surface, bound once (the two
 /// internal roots import each other's files).
 const app_api = @import("app_resident").api;
 const card = @import("card.zig");
@@ -78,7 +78,7 @@ extern fn ra8_fs_mkdir(mount: ?*anyopaque, path: [*:0]const u8) u16;
 
 const ok: u16 = 0;
 const mode_read: c_uint = 0;
-/// Truncates or creates (libs/ra8_fs/inc/ra8_fs_types.h).
+/// Truncates or creates (libs/fw_fs/inc/ra8_fs_types.h).
 const mode_write: c_uint = 1;
 
 /// One console line, the tour's evidence.

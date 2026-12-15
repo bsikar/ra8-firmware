@@ -110,7 +110,7 @@ fn internalDecode(reader: *c.ra8_viewer_reader_t, page: u32, fit: *const ViewerF
     var encoded: usize = 0;
     var err = internalReadPage(reader, page, &encoded);
     if (err == c.k_ra8_ok) {
-        err = c.ra8_gfx_clear(c.k_viewer_background);
+        err = c.fw_gfx_clear(c.k_viewer_background);
     }
     if (err == c.k_ra8_ok) {
         var arena: c.ra8_img_arena_t = std.mem.zeroes(c.ra8_img_arena_t);
@@ -158,10 +158,10 @@ pub export fn priv_viewer_open_comic(reader_ptr: ?*c.ra8_viewer_reader_t) callco
 pub export fn priv_viewer_comic_container(
     reader_ptr: ?*c.ra8_viewer_reader_t,
     page: u32,
-    out_ptr: ?*c.ra8_imgdec_name_t,
+    out_ptr: ?*c.fw_imgdec_name_t,
 ) callconv(.c) c.ra8_err_t {
     const out = out_ptr orelse return c.k_ra8_err_null_ptr;
-    out.* = std.mem.zeroes(c.ra8_imgdec_name_t);
+    out.* = std.mem.zeroes(c.fw_imgdec_name_t);
     const reader = reader_ptr orelse return c.k_ra8_err_null_ptr;
 
     var encoded: usize = 0;
@@ -170,7 +170,7 @@ pub export fn priv_viewer_comic_container(
 
     const sniff: usize = c.k_ra8_imgdec_sniff_bytes;
     const prefix: u32 = @intCast(if (encoded < sniff) encoded else sniff);
-    return c.ra8_imgdec_identify(reader.comic.page, prefix, out);
+    return c.fw_imgdec_identify(reader.comic.page, prefix, out);
 }
 
 pub export fn priv_viewer_size_comic_tiles(reader_ptr: ?*c.ra8_viewer_reader_t) callconv(.c) c.ra8_err_t {
@@ -193,7 +193,7 @@ pub export fn priv_viewer_render_comic(reader_ptr: ?*c.ra8_viewer_reader_t, page
         c.k_ra8_viewer_fb_width,
         c.k_ra8_viewer_fb_height,
     );
-    const err = c.ra8_gfx_init(
+    const err = c.fw_gfx_init(
         reader.fb,
         c.k_ra8_viewer_fb_width,
         c.k_ra8_viewer_fb_height,
@@ -218,7 +218,7 @@ pub export fn priv_viewer_tile_comic(
     if (required > @as(u64, pixel_bytes) or render_width > std.math.maxInt(u16) or render_height > std.math.maxInt(u16)) {
         return c.k_ra8_err_invalid_size;
     }
-    var err = c.ra8_gfx_init(
+    var err = c.fw_gfx_init(
         pixels,
         @intCast(render_width),
         @intCast(render_height),
@@ -233,7 +233,7 @@ pub export fn priv_viewer_tile_comic(
         };
         err = internalDecode(reader, index, &fit);
     }
-    const restored = c.ra8_gfx_init(
+    const restored = c.fw_gfx_init(
         reader.fb,
         c.k_ra8_viewer_fb_width,
         c.k_ra8_viewer_fb_height,

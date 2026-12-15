@@ -24,9 +24,9 @@ const memory_map_vars = @import("memory_map_vars.zig");
 
 const CrossApp = app_table.CrossApp;
 
-pub const pre_memory_name = "ra8_app_pre_memory.ld";
-pub const pre_text_name = "ra8_app_pre_text.ld";
-pub const composed_name = "ra8_app_composed.ld";
+pub const pre_memory_name = "fw_app_pre_memory.ld";
+pub const pre_text_name = "fw_app_pre_text.ld";
+pub const composed_name = "fw_app_composed.ld";
 
 /// `MRAM_LENGTH <size>`. A MEMORY block in an INCLUDEd script cannot be
 /// amended by the script that includes it, so the board map reads its bank

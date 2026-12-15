@@ -35,14 +35,14 @@ artifact, and only earns an entry here).
 
 | Magic | Format | Home | Producer | Specification |
 |-------|--------|------|----------|---------------|
-| `JOF1` / `JOFE` | Jump-Offset band-tile atlas | `apps/shared_libs/jof` | `jof_produce()`, `rabook_imagepack convert` | [`JOF.md`](JOF.md) |
-| `RBKC` | Chunked `.rabook` container | `apps/shared_libs/book` | `tools/epub_compile/src/epub_compile.py` | [`RBKC.md`](RBKC.md) |
+| `JOF1` / `JOFE` | Jump-Offset band-tile atlas | `apps/shared_libs/fw_jof` | `jof_produce()`, `rabook_imagepack convert` | [`JOF.md`](JOF.md) |
+| `RBKC` | Chunked `.rabook` container | `apps/shared_libs/fw_book` | `tools/epub_compile/src/epub_compile.py` | [`RBKC.md`](RBKC.md) |
 | `NPU1` | `.npub` Ethos-U55 model container | `libs/ra8_hal` | `tools/vela/src/vela_gen.py` | [`NPU1.md`](NPU1.md) |
 | `ROT1` | Root-of-trust signed-image trailer | `libs/ra8_dfu` | `scripts/secrets/rot_sign.py` | [`ROT1.md`](ROT1.md) |
 | `NSR1` | Non-Secure image RoT header | `libs/ra8_tz_secure_boot` | `examples/ek_ra8d2/hw_pending/secure_boot_ns_hil/scripts/sign_and_merge.py`, `libs/ra8_board_ek_ra8d2/ld/ns_image.ld.in` | [`NSR1.md`](NSR1.md) |
-| `RA8A` | `.ra8app` signed ThreadX module container | `libs/ra8_app` | `libs/ra8_app/tools/ra8app_pack.zig` | [`RA8A.md`](RA8A.md) |
-| `TRN1` | Per-chapter translation sidecar | `libs/ra8_translate` | `libs/ra8_translate` | [`TRN1.md`](TRN1.md) |
-| `TMNT` / `TVOC` / `TSLT` | Marian NMT weights, SentencePiece vocab, and lexical shortlist | `libs/ra8_translate` | `tools/marian_conv` | [`TMNT.md`](TMNT.md) |
+| `RA8A` | `.ra8app` signed ThreadX module container | `libs/fw_app` | `libs/fw_app/tools/ra8app_pack.zig` | [`RA8A.md`](RA8A.md) |
+| `TRN1` | Per-chapter translation sidecar | `libs/fw_translate` | `libs/fw_translate` | [`TRN1.md`](TRN1.md) |
+| `TMNT` / `TVOC` / `TSLT` | Marian NMT weights, SentencePiece vocab, and lexical shortlist | `libs/fw_translate` | `tools/marian_conv` | [`TMNT.md`](TMNT.md) |
 
 Each has its own page in this section; they are also listed in the navigation
 sidebar under "Binary format specifications".
@@ -96,7 +96,7 @@ is a specific competitor a knowledgeable reader will name.
 | Format | The off-the-shelf competitor | Does it already solve seeking? | What actually decided it |
 |---|---|---|---|
 | `JOF1` | **Tiled TIFF** -- `TileOffsets` / `TileByteCounts`, `COMPRESSION_ADOBE_DEFLATE` | **Yes.** That pair genuinely is a jump-offset index over independently-compressed tiles | Parser attack surface, and a producer that must never seek |
-| `RBKC` | **Blocked DEFLATE** -- `bgzf`, `dictzip`, or `.xz` with its block index | **Yes.** Independent blocks plus an index is exactly this pattern | One chunk == one `ra8_vmem` cache frame == one inflate |
+| `RBKC` | **Blocked DEFLATE** -- `bgzf`, `dictzip`, or `.xz` with its block index | **Yes.** Independent blocks plus an index is exactly this pattern | One chunk == one `fw_vmem` cache frame == one inflate |
 | `RABOOK1` | **EPUB, read directly** | Not the question -- the cost here is parsing, not seeking | Pre-resolving the CSS cascade and pre-transcoding images to panel-native 4 bpp |
 
 Two of those three competitors **already solve random access.** That is worth
@@ -160,7 +160,7 @@ would misrepresent one of them.
   attack surface is the deciding factor. It gets the detailed treatment, in
   [`JOF.md`](JOF.md) section 2.
 - **RABOOK's justification is the weakest of the three, and is partly
-  historical.** The device parses EPUB directly today: `apps/shared_libs/epub` opens
+  historical.** The device parses EPUB directly today: `apps/shared_libs/fw_epub` opens
   the ZIP with miniz and parses the OPF with its bounded pure-C reader, and
   firmware applications link it, several of them silicon-validated. "The device cannot
   read an EPUB" is therefore not true, and has not been for some time. The

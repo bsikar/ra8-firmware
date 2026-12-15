@@ -9,7 +9,7 @@
     },
     .libs = .{
         "ra8_board_ek_ra8d2",
-        "ra8_c6link",
+        "fw_c6link",
         "ra8_nimble_c6link",
     },
     .threadx_heap = "SDRAM",

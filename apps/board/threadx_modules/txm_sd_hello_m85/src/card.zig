@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! The card half of txm_sd_hello_m85 (RA8FW-829): bring up the micro-SD card
-//! on SDHI1, mount its FAT volume through ra8_fs over a Zig block backend,
+//! on SDHI1, mount its FAT volume through fw_fs over a Zig block backend,
 //! and read a signed `.ra8app` (`txm_hello_m33.ra8app`, then
 //! `txm_fault_m33.ra8app`, RA8FW-837) into RAM with its header checked.
 
@@ -14,7 +14,7 @@ pub const fault_name = "txm_fault_m33.ra8app";
 /// Largest image read into RAM.
 pub const file_max = 64 * 1024;
 /// sizeof(appimg.Header): format v1 is 160 bytes, format v2 is 168 bytes
-/// (libs/ra8_app/src/internal/appimg.zig).
+/// (libs/fw_app/src/internal/appimg.zig).
 pub const header_bytes = 168;
 
 /// Dynamic header size based on format version: 160 for v1, 168 for v2.
@@ -39,7 +39,7 @@ const ok: u16 = 0;
 const err_invalid_arg: u16 = 0x103;
 const err_out_of_range: u16 = 0x208;
 
-/// `ra8_fs_backend_t` (libs/ra8_fs/inc/ra8_fs_types.h), field order exact.
+/// `ra8_fs_backend_t` (libs/fw_fs/inc/ra8_fs_types.h), field order exact.
 const FsBackend = extern struct {
     read_block: *const fn (?*anyopaque, u64, u32, ?[*]u8) callconv(.c) u16,
     write_block: *const fn (?*anyopaque, u64, u32, ?[*]const u8) callconv(.c) u16,
@@ -167,11 +167,11 @@ fn readEmbeddedApp(name: [*:0]const u8, buf: []u8) Fail!usize {
     const hdr_len1 = headerBytes(bytes[offset..@min(total, offset + 168)]);
     if (offset + hdr_len1 > total) return error.open;
 
-    const code1 = std.mem.readInt(u32, bytes[offset + code_size_offset..][0..4], .little);
-    const data1 = std.mem.readInt(u32, bytes[offset + data_size_offset..][0..4], .little);
-    const version1 = std.mem.readInt(u32, bytes[offset + 4..][0..4], .little);
-    const payload1: usize = if (version1 == 2 and std.mem.readInt(u32, bytes[offset + 100..][0..4], .little) > 0)
-        @max(code1 + data1, std.mem.readInt(u32, bytes[offset + 96..][0..4], .little) + std.mem.readInt(u32, bytes[offset + 100..][0..4], .little))
+    const code1 = std.mem.readInt(u32, bytes[offset + code_size_offset ..][0..4], .little);
+    const data1 = std.mem.readInt(u32, bytes[offset + data_size_offset ..][0..4], .little);
+    const version1 = std.mem.readInt(u32, bytes[offset + 4 ..][0..4], .little);
+    const payload1: usize = if (version1 == 2 and std.mem.readInt(u32, bytes[offset + 100 ..][0..4], .little) > 0)
+        @max(code1 + data1, std.mem.readInt(u32, bytes[offset + 96 ..][0..4], .little) + std.mem.readInt(u32, bytes[offset + 100 ..][0..4], .little))
     else
         code1 + data1;
     const len1: usize = hdr_len1 + payload1;

@@ -135,7 +135,7 @@ FIRST_PARTY_EXEMPTIONS = (
     # HEAD as of the commit that added this list):
     #
     # (
-    #     "apps/shared_libs/epub/src/epub_open.c",
+    #     "apps/shared_libs/fw_epub/src/epub_open.c",
     #     "priv_parse_archive",
     #     4344,
     #     "ZIP central-directory parser: 4 kB scratch struct on stack "
@@ -214,7 +214,7 @@ class StackEntry:
 
 
 # The CI cross-build fast path (scripts/builders/all_examples.sh) compiles the
-# universal first-party library set (ra8_core / ra8_hal / ra8_net_pal /
+# universal first-party library set (fw_core / ra8_hal / ra8_net_pal /
 # ra8_usb_pal / board / secure_app) ONCE into a static archive under
 # build/shared_libs/ instead of recompiling it into every app, so those
 # sources' .su files land there rather than under examples/<app>/build/. That
@@ -939,7 +939,7 @@ def selftest() -> int:
         root = Path(tmp)
         build = root / "examples" / "app" / "build"
         low = ["--strict", "--min-functions", "1"]
-        clean_line = "apps/shared_libs/epub/src/ok.c:10:1:small_fn\t128\tstatic"
+        clean_line = "apps/shared_libs/fw_epub/src/ok.c:10:1:small_fn\t128\tstatic"
 
         # 1. Empty sweep -- no .su anywhere. Must FAIL without --allow-empty ...
         expect_red(main(["--repo-root", str(root)]), "empty sweep")
@@ -965,7 +965,7 @@ def selftest() -> int:
         _write_su_fixture(
             build,
             "over.su",
-            [clean_line, "apps/shared_libs/epub/src/big.c:20:1:priv_scratch\t9000\tstatic"],
+            [clean_line, "apps/shared_libs/fw_epub/src/big.c:20:1:priv_scratch\t9000\tstatic"],
         )
         expect_red(main(["--repo-root", str(root), *low]), "over-budget frame")
 

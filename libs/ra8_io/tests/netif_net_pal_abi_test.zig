@@ -258,10 +258,10 @@ export fn ra8_spi_write_read(_: u8, _: ?*const anyopaque, _: ?*anyopaque, _: u32
 export fn ra8_spi_set_clock(_: u8, _: u32, _: u32) u16 {
     return 0;
 }
-export fn ra8_c6link_eth_send(_: ?*anyopaque, _: ?[*]const u8, _: u16) u16 {
+export fn fw_c6link_eth_send(_: ?*anyopaque, _: ?[*]const u8, _: u16) u16 {
     return 0;
 }
-export fn ra8_c6link_poll(_: ?*anyopaque, _: u16, _: ?*anyopaque) u16 {
+export fn fw_c6link_poll(_: ?*anyopaque, _: u16, _: ?*anyopaque) u16 {
     return 0;
 }
 

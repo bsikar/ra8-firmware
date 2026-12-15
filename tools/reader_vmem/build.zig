@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! tools/reader_vmem -- pure Zig host build of the page-cache trace driver.
-//! Drives the real `ra8_vmem`/`ra8_vsource` archive over a synthetic book read
+//! Drives the real `fw_vmem`/`ra8_vsource` archive over a synthetic book read
 //! and publishes an atomic trace for `cache_bench`.
 
 const std = @import("std");
@@ -14,7 +14,7 @@ const vmem_c_header =
     \\#include <stdint.h>
     \\#include "ra8_attributes.h"
     \\#include "ra8_err.h"
-    \\#include "ra8_vmem.h"
+    \\#include "fw_vmem.h"
     \\#include "ra8_vsource.h"
     \\
 ;
@@ -42,9 +42,9 @@ pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{ .default_target = ra8_build.hostDefaultTargetQuery(b) });
     const optimize = b.standardOptimizeOption(.{ .preferred_optimize_mode = .ReleaseFast });
 
-    const core_lib = b.dependency("ra8_core", .{ .target = target, .optimize = optimize }).artifact("ra8_core");
-    const core_zig_lib = b.dependency("ra8_core", .{ .target = target, .optimize = optimize }).artifact("ra8_core_zig");
-    const mem_lib = b.dependency("ra8_mem", .{ .target = target, .optimize = optimize }).artifact("ra8_mem");
+    const core_lib = b.dependency("fw_core", .{ .target = target, .optimize = optimize }).artifact("fw_core");
+    const core_zig_lib = b.dependency("fw_core", .{ .target = target, .optimize = optimize }).artifact("fw_core_zig");
+    const mem_lib = b.dependency("fw_mem", .{ .target = target, .optimize = optimize }).artifact("fw_mem");
 
     const vmem_c = translateVmemHeaders(
         b,

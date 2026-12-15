@@ -1,6 +1,6 @@
 //! Hello-world ZMOD module (`RA8FW-1621`).
 
-const rtos = @import("ra8_zig_rtos");
+const rtos = @import("fw_rtos");
 
 const sleep_ticks: u32 = 1;
 

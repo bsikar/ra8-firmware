@@ -1,7 +1,7 @@
 /*
  * GNU ld linker script for the CPU1 (Cortex-M33) image of ereader_m33.
  *
- * MRAM_CPU1 0x020C0000 256 KiB  Code + rodata + vectors (incl. the ra8_gfx font)
+ * MRAM_CPU1 0x020C0000 256 KiB  Code + rodata + vectors (incl. the fw_gfx font)
  * SRAM_CPU1 0x22190000  64 KiB  .data, .bss, M33 main stack
  * SDRAM     0x68000000  64 MiB  The RGB565 page framebuffer (.sdram_bss)
  *
@@ -75,7 +75,7 @@ SECTIONS
 
     /* The RGB565 page framebuffer lives in external SDRAM, kept OUT of the .bss
      * zero range above: 32 KiB does not fit beside the stack in the 64 KiB
-     * SRAM_CPU1. NOLOAD -- it needs no startup zeroing (ra8_gfx_clear paints every
+     * SRAM_CPU1. NOLOAD -- it needs no startup zeroing (fw_gfx_clear paints every
      * pixel before the page is published), so cpu1_reset_handler leaves it
      * untouched. */
     .sdram_bss (NOLOAD) : ALIGN(8)

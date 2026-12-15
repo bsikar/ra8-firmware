@@ -1,12 +1,12 @@
 .{
     .name = "epub_toc",
     .stack_bytes = 16384,
-    .description = "EPUB TOC navigation (NCX + nav.xhtml) from SD via ra8_fs",
+    .description = "EPUB TOC navigation (NCX + nav.xhtml) from SD via fw_fs",
     .libs = .{
-        "epub",
-        "reflow",
-        "ra8_gfx",
-        "ra8_fs",
+        "fw_epub",
+        "fw_reflow",
+        "fw_gfx",
+        "fw_fs",
         "ra8_sdmmc_spi",
         "ra8_board_ek_ra8d2",
     },

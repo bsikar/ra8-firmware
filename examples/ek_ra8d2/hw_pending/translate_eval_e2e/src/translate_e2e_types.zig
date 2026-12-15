@@ -164,7 +164,7 @@ pub const k_ra8_translate_job_state_paused_battery: u8 = 3;
 pub const k_ra8_translate_job_state_completed: u8 = 4;
 pub const k_ra8_translate_job_stage_translate_fit: u8 = 3;
 
-pub const ra8_translate_ctc_charset_header_t = extern struct {
+pub const fw_translate_ctc_charset_header_t = extern struct {
     total_bytes: u32 = 0,
     container_crc32: u32 = 0,
     version: u16 = 0,
@@ -177,7 +177,7 @@ pub const ra8_translate_ctc_charset_header_t = extern struct {
     reserved: [3]u8 = @splat(0),
 };
 
-pub const ra8_translate_ctc_decode_cfg_t = extern struct {
+pub const fw_translate_ctc_decode_cfg_t = extern struct {
     time_steps: u32 = 0,
     class_stride: u32 = 0,
     score_mode: u8 = 0,
@@ -187,7 +187,7 @@ pub const ra8_translate_ctc_decode_cfg_t = extern struct {
     reserved: [3]u8 = @splat(0),
 };
 
-pub const ra8_translate_ctc_result_t = extern struct {
+pub const fw_translate_ctc_result_t = extern struct {
     text_bytes: u32 = 0,
     emitted_tokens: u32 = 0,
     blank_frames: u32 = 0,
@@ -198,7 +198,7 @@ pub const ra8_translate_ctc_result_t = extern struct {
     reserved: [3]u8 = @splat(0),
 };
 
-pub const ra8_translate_det_line_t = extern struct {
+pub const fw_translate_det_line_t = extern struct {
     x: u16 = 0,
     y: u16 = 0,
     w: u16 = 0,
@@ -210,7 +210,7 @@ pub const ra8_translate_det_line_t = extern struct {
     order_in_bubble: u16 = 0,
 };
 
-pub const ra8_translate_det_bubble_t = extern struct {
+pub const fw_translate_det_bubble_t = extern struct {
     x: u16 = 0,
     y: u16 = 0,
     w: u16 = 0,
@@ -225,7 +225,7 @@ pub const ra8_translate_det_bubble_t = extern struct {
     reserved: u8 = 0,
 };
 
-pub const ra8_translate_det_cfg_t = extern struct {
+pub const fw_translate_det_cfg_t = extern struct {
     map_width: u16 = 0,
     map_height: u16 = 0,
     row_stride: u16 = 0,
@@ -245,14 +245,14 @@ pub const ra8_translate_det_cfg_t = extern struct {
     reserved: [2]u8 = @splat(0),
 };
 
-pub const ra8_translate_det_summary_t = extern struct {
+pub const fw_translate_det_summary_t = extern struct {
     raw_components: u32 = 0,
     dropped_furigana: u32 = 0,
     line_count: u32 = 0,
     bubble_count: u32 = 0,
 };
 
-pub const ra8_translate_vocab_header_t = extern struct {
+pub const fw_translate_vocab_header_t = extern struct {
     total_bytes: u32 = 0,
     container_crc32: u32 = 0,
     vocab_size: u32 = 0,
@@ -266,7 +266,7 @@ pub const ra8_translate_vocab_header_t = extern struct {
     reserved: [2]u8 = @splat(0),
 };
 
-pub const ra8_translate_marian_header_t = extern struct {
+pub const fw_translate_marian_header_t = extern struct {
     total_bytes: u32 = 0,
     meta_crc32: u32 = 0,
     payload_crc32: u32 = 0,
@@ -290,7 +290,7 @@ pub const ra8_translate_marian_header_t = extern struct {
     reserved: [6]u8 = @splat(0),
 };
 
-pub const ra8_translate_marian_stats_t = extern struct {
+pub const fw_translate_marian_stats_t = extern struct {
     weight_bytes_read: u64 = 0,
     generated_tokens: u32 = 0,
     stopped_on_eos: u8 = 0,
@@ -298,7 +298,7 @@ pub const ra8_translate_marian_stats_t = extern struct {
     reserved: [2]u8 = @splat(0),
 };
 
-pub const ra8_widget_paint_t = extern struct {
+pub const fw_widget_paint_t = extern struct {
     user: ?*anyopaque = null,
     fill_rect: ?*const fn (?*anyopaque, i32, i32, i32, i32, u32) callconv(.c) void = null,
     draw_text: ?*const fn (?*anyopaque, i32, i32, ?[*:0]const u8, u32, u32) callconv(.c) void = null,
@@ -315,7 +315,7 @@ pub const ra8_widget_paint_t = extern struct {
     caps: ?*const anyopaque = null,
 };
 
-pub const ra8_translate_overlay_style_t = extern struct {
+pub const fw_translate_overlay_style_t = extern struct {
     fg_color: u32 = 0,
     bg_color: u32 = 0,
     border_color: u32 = 0,
@@ -329,7 +329,7 @@ pub const ra8_translate_overlay_style_t = extern struct {
     reserved: [2]u8 = @splat(0),
 };
 
-pub const ra8_translate_sidecar_key_t = extern struct {
+pub const fw_translate_sidecar_key_t = extern struct {
     chapter_hash: [32]u8 = @splat(0),
     detector_model_version: u32 = 0,
     ocr_model_version: u32 = 0,
@@ -339,10 +339,10 @@ pub const ra8_translate_sidecar_key_t = extern struct {
     reserved: [3]u8 = @splat(0),
 };
 
-pub const ra8_translate_sidecar_header_t = extern struct {
+pub const fw_translate_sidecar_header_t = extern struct {
     total_bytes: u32 = 0,
     file_crc32: u32 = 0,
-    key: ra8_translate_sidecar_key_t = .{},
+    key: fw_translate_sidecar_key_t = .{},
     page_count: u16 = 0,
     reserved: u16 = 0,
     bubble_count: u32 = 0,
@@ -350,8 +350,8 @@ pub const ra8_translate_sidecar_header_t = extern struct {
     text_pool_bytes: u32 = 0,
 };
 
-pub const ra8_translate_job_chapter_t = extern struct {
-    sidecar_key: ra8_translate_sidecar_key_t = .{},
+pub const fw_translate_job_chapter_t = extern struct {
+    sidecar_key: fw_translate_sidecar_key_t = .{},
     title_id: u32 = 0,
     chapter_order: u32 = 0,
     page_count: u16 = 0,
@@ -361,24 +361,24 @@ pub const ra8_translate_job_chapter_t = extern struct {
     reserved0: [3]u8 = @splat(0),
 };
 
-pub const ra8_translate_job_policy_t = extern struct {
+pub const fw_translate_job_policy_t = extern struct {
     battery_min_pct: u8 = 0,
     battery_hysteresis_pct: u8 = 0,
     nmt_batch_max: u8 = 0,
     yield_to_reader: u8 = 0,
     yield_to_display: u8 = 0,
     reserved0: [3]u8 = @splat(0),
-    overlay_style: ra8_translate_overlay_style_t = .{},
+    overlay_style: fw_translate_overlay_style_t = .{},
 };
 
-pub const ra8_translate_job_env_t = extern struct {
+pub const fw_translate_job_env_t = extern struct {
     battery_pct: u8 = 0,
     charging: u8 = 0,
     reader_active: u8 = 0,
     display_busy: u8 = 0,
 };
 
-pub const ra8_translate_job_ocr_bubble_t = extern struct {
+pub const fw_translate_job_ocr_bubble_t = extern struct {
     x: u16 = 0,
     y: u16 = 0,
     w: u16 = 0,
@@ -392,12 +392,12 @@ pub const ra8_translate_job_ocr_bubble_t = extern struct {
     source_len: u32 = 0,
 };
 
-pub const ra8_translate_job_span_t = extern struct {
+pub const fw_translate_job_span_t = extern struct {
     off: u32 = 0,
     len: u32 = 0,
 };
 
-pub const ra8_translate_job_status_t = extern struct {
+pub const fw_translate_job_status_t = extern struct {
     active_title_id: u32 = 0,
     active_chapter_order: u32 = 0,
     checkpoint_seq: u32 = 0,
@@ -414,36 +414,36 @@ pub const ra8_translate_job_status_t = extern struct {
     reserved0: [5]u8 = @splat(0),
 };
 
-pub const ra8_translate_job_hooks_t = extern struct {
+pub const fw_translate_job_hooks_t = extern struct {
     user: ?*anyopaque = null,
-    paint: ?*const ra8_widget_paint_t = null,
-    ocr_page: ?*const fn (?*anyopaque, ?*const ra8_translate_job_chapter_t, u16, u16, ?*u16, ?*u16, ?[*]ra8_translate_job_ocr_bubble_t, ?*u16, ?[*]u8, usize, ?*usize) callconv(.c) ra8_err_t = null,
+    paint: ?*const fw_widget_paint_t = null,
+    ocr_page: ?*const fn (?*anyopaque, ?*const fw_translate_job_chapter_t, u16, u16, ?*u16, ?*u16, ?[*]fw_translate_job_ocr_bubble_t, ?*u16, ?[*]u8, usize, ?*usize) callconv(.c) ra8_err_t = null,
     translate_term: ?*const fn (?*anyopaque, u8, ?[*]const u8, usize, ?[*]u8, usize, ?*usize) callconv(.c) ra8_err_t = null,
-    translate_batch: ?*const fn (?*anyopaque, u8, ?[*]const u8, usize, ?[*]const ra8_translate_job_span_t, u16, ?[*]u8, usize, ?[*]ra8_translate_job_span_t) callconv(.c) ra8_err_t = null,
+    translate_batch: ?*const fn (?*anyopaque, u8, ?[*]const u8, usize, ?[*]const fw_translate_job_span_t, u16, ?[*]u8, usize, ?[*]fw_translate_job_span_t) callconv(.c) ra8_err_t = null,
     load_glossary: ?*const fn (?*anyopaque, u32, ?[*]u8, usize, ?*usize) callconv(.c) ra8_err_t = null,
     save_checkpoint: ?*const fn (?*anyopaque, ?[*]const u8, usize) callconv(.c) ra8_err_t = null,
-    commit_chapter: ?*const fn (?*anyopaque, ?*const ra8_translate_job_chapter_t, ?[*]const u8, usize, ?[*]const u8, usize) callconv(.c) ra8_err_t = null,
+    commit_chapter: ?*const fn (?*anyopaque, ?*const fw_translate_job_chapter_t, ?[*]const u8, usize, ?[*]const u8, usize) callconv(.c) ra8_err_t = null,
 };
 
 comptime {
-    if (@sizeOf(ra8_translate_det_cfg_t) != 32) @compileError("det_cfg size mismatch");
-    if (@sizeOf(ra8_translate_det_bubble_t) != 20) @compileError("det_bubble size mismatch");
-    if (@sizeOf(ra8_translate_det_summary_t) != 16) @compileError("det_summary size mismatch");
-    if (@sizeOf(ra8_translate_ctc_charset_header_t) != 32) @compileError("ctc_hdr size mismatch");
-    if (@sizeOf(ra8_translate_ctc_decode_cfg_t) != 16) @compileError("ctc_cfg size mismatch");
-    if (@sizeOf(ra8_translate_det_line_t) != 16) @compileError("det_line size mismatch");
-    if (@sizeOf(ra8_translate_vocab_header_t) != 36) @compileError("vocab_hdr size mismatch");
-    if (@sizeOf(ra8_translate_marian_header_t) != 64) @compileError("marian_hdr size mismatch");
-    if (@sizeOf(ra8_translate_sidecar_key_t) != 52) @compileError("sidecar_key size mismatch");
-    if (@sizeOf(ra8_translate_sidecar_header_t) != 76) @compileError("sidecar_hdr size mismatch");
-    if (@sizeOf(ra8_translate_job_chapter_t) != 68) @compileError("job_chapter size mismatch");
-    if (@sizeOf(ra8_translate_job_policy_t) != 32) @compileError("job_policy size mismatch");
-    if (@sizeOf(ra8_translate_job_env_t) != 4) @compileError("job_env size mismatch");
-    if (@sizeOf(ra8_translate_job_ocr_bubble_t) != 24) @compileError("job_ocr_bubble size mismatch");
-    if (@sizeOf(ra8_translate_job_span_t) != 8) @compileError("job_span size mismatch");
-    if (@sizeOf(ra8_translate_job_status_t) != 32) @compileError("job_status size mismatch");
-    if (@sizeOf(ra8_translate_ctc_result_t) != 24) @compileError("ctc_res size mismatch");
-    if (@sizeOf(ra8_translate_marian_stats_t) != 16) @compileError("marian_stats size mismatch");
-    if (@sizeOf(ra8_translate_overlay_style_t) != 24) @compileError("overlay_style size mismatch");
-    if (@sizeOf(ra8_translate_job_hooks_t) != @sizeOf(?*anyopaque) * 8) @compileError("job_hooks size mismatch");
+    if (@sizeOf(fw_translate_det_cfg_t) != 32) @compileError("det_cfg size mismatch");
+    if (@sizeOf(fw_translate_det_bubble_t) != 20) @compileError("det_bubble size mismatch");
+    if (@sizeOf(fw_translate_det_summary_t) != 16) @compileError("det_summary size mismatch");
+    if (@sizeOf(fw_translate_ctc_charset_header_t) != 32) @compileError("ctc_hdr size mismatch");
+    if (@sizeOf(fw_translate_ctc_decode_cfg_t) != 16) @compileError("ctc_cfg size mismatch");
+    if (@sizeOf(fw_translate_det_line_t) != 16) @compileError("det_line size mismatch");
+    if (@sizeOf(fw_translate_vocab_header_t) != 36) @compileError("vocab_hdr size mismatch");
+    if (@sizeOf(fw_translate_marian_header_t) != 64) @compileError("marian_hdr size mismatch");
+    if (@sizeOf(fw_translate_sidecar_key_t) != 52) @compileError("sidecar_key size mismatch");
+    if (@sizeOf(fw_translate_sidecar_header_t) != 76) @compileError("sidecar_hdr size mismatch");
+    if (@sizeOf(fw_translate_job_chapter_t) != 68) @compileError("job_chapter size mismatch");
+    if (@sizeOf(fw_translate_job_policy_t) != 32) @compileError("job_policy size mismatch");
+    if (@sizeOf(fw_translate_job_env_t) != 4) @compileError("job_env size mismatch");
+    if (@sizeOf(fw_translate_job_ocr_bubble_t) != 24) @compileError("job_ocr_bubble size mismatch");
+    if (@sizeOf(fw_translate_job_span_t) != 8) @compileError("job_span size mismatch");
+    if (@sizeOf(fw_translate_job_status_t) != 32) @compileError("job_status size mismatch");
+    if (@sizeOf(fw_translate_ctc_result_t) != 24) @compileError("ctc_res size mismatch");
+    if (@sizeOf(fw_translate_marian_stats_t) != 16) @compileError("marian_stats size mismatch");
+    if (@sizeOf(fw_translate_overlay_style_t) != 24) @compileError("overlay_style size mismatch");
+    if (@sizeOf(fw_translate_job_hooks_t) != @sizeOf(?*anyopaque) * 8) @compileError("job_hooks size mismatch");
 }

@@ -16,7 +16,7 @@ pub const pass_reports: u32 = 10;
 pub const kept = 4;
 
 /// The first four sums: `service.sumFor` of steps 0 to 3. Each one is a
-/// call the module made through ra8_rpc and the resident image answered.
+/// call the module made through fw_rpc and the resident image answered.
 pub const first_values = [kept]u32{ 101, 202, 303, 404 };
 
 /// The step that failed, if any.

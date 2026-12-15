@@ -3,7 +3,7 @@
 First app that links `ra8_devcfg`.
 
 `ra8_devcfg` owns the versioned, CRC-32-protected per-unit record (VCOM,
-serials, the `ra8_touch_cal` blob, key identity) behind a two-copy header-last
+serials, the `fw_touch_cal` blob, key identity) behind a two-copy header-last
 commit. It reaches its medium only through the injected `ra8_devcfg_store_t`
 seam, which made it fully host-testable
 (`tests/misc/src/test_ra8_devcfg.c`) and left it with no firmware consumer at

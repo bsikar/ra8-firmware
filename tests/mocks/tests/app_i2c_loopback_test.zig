@@ -5,7 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
-const ra8_core = @import("ra8_core");
+const fw_core = @import("fw_core");
 
 const k_test_i2c_app_bus_hz: u32 = 100_000;
 const k_test_i2c_app_pclkb_hz: u32 = 62_500_000;
@@ -16,7 +16,7 @@ const k_test_i2c_app_bad_channel: u8 = 99;
 
 fn resetWorld() void {
     c.ra8_fake_mmap_reset();
-    ra8_core.pin_validator.reset();
+    fw_core.pin_validator.reset();
 }
 
 fn makeCfg() c.ra8_i2c_cfg_t {

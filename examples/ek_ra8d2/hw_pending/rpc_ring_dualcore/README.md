@@ -1,6 +1,6 @@
 # rpc_ring_dualcore
 
-Bidirectional dual-core (Cortex-M85 and Cortex-M33) `ra8_rpc` verification over the shared-SRAM ring transport (`0x2210_0000`) and RA8D2 IPC FIFO doorbells (`0x4002_0000`).
+Bidirectional dual-core (Cortex-M85 and Cortex-M33) `fw_rpc` verification over the shared-SRAM ring transport (`0x2210_0000`) and RA8D2 IPC FIFO doorbells (`0x4002_0000`).
 
 - CPU0 (M85) boots with I/D-cache enabled (`cache_mpu`) and verifies the Normal Non-cacheable MPU region covering shared SRAM before formatting all four rings via `Ring.writeHeader()`, then releases CPU1.
 - Pair 0 (`IPC1 FIFO10` / `IPC0 FIFO00`) carries CPU0 client calls to CPU1 and CPU1 events back to CPU0.

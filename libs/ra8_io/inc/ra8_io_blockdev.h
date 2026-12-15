@@ -19,7 +19,7 @@
  * explicit capability query (erase granularity, program size, erase value,
  * read-only, must-erase-before-write) so the filesystem and the write-back
  * cache can do correct read-modify-write on flash media. `ra8_io_blockdev_as_fs_backend()`
- * bridges any backend back to an `ra8_fs_backend_t`, so existing `ra8_fs` mounts
+ * bridges any backend back to an `ra8_fs_backend_t`, so existing `fw_fs` mounts
  * unchanged on top of any medium.
  *
  * ## Backend model
@@ -66,7 +66,7 @@ extern "C" {
 
 #include "fw_if_fs_types.h"
 #include "ra8_err.h"
-#include "ra8_fs.h"
+#include "fw_fs.h"
 
 /* =============================================================================
  * Constants
@@ -78,7 +78,7 @@ extern "C" {
  * @brief Logical block size of the fabric.
  *
  * @details
- * The fabric, like `ra8_fs`, addresses storage in 512-byte logical blocks. A
+ * The fabric, like `fw_fs`, addresses storage in 512-byte logical blocks. A
  * backend whose medium has a different native sector or page size adapts to
  * this logical size internally (e.g. NOR flash buffers a program/erase unit).
  *
@@ -237,16 +237,16 @@ ra8_io_blockdev_erase(const ra8_io_blockdev_t* bd, uint32_t lba, uint32_t count)
 [[nodiscard]] ra8_err_t ra8_io_blockdev_sync(const ra8_io_blockdev_t* bd);
 
 /**
- * @brief Expose a bound block device as an `ra8_fs_backend_t` for `ra8_fs`.
+ * @brief Expose a bound block device as an `ra8_fs_backend_t` for `fw_fs`.
  *
  * @details
- * Fills `out` with trampolines that forward `ra8_fs`'s `read_block` /
+ * Fills `out` with trampolines that forward `fw_fs`'s `read_block` /
  * `write_block` / `get_capacity` / `erase_blocks` calls into this fabric, with
  * `out->ctx` pointing at `bd`. The erase trampoline advertises itself to the
- * formatter only when the medium erases to zero (`ra8_fs` requires erased ranges
+ * formatter only when the medium erases to zero (`fw_fs` requires erased ranges
  * to read back as `0x00`); on all-ones flash it returns ::k_ra8_err_not_supported
  * so the formatter falls back to writing zeros. After this call any existing
- * `ra8_fs` API (`ra8_fs_mount`, `ra8_fs_format`, ...) works on the bound medium.
+ * `fw_fs` API (`ra8_fs_mount`, `ra8_fs_format`, ...) works on the bound medium.
  *
  * @param[in]  bd  Bound block-device handle (must out-live the filesystem use).
  * @param[out] out `ra8_fs_backend_t` to populate.

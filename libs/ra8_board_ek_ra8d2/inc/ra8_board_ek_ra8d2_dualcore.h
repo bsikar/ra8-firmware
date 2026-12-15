@@ -24,7 +24,7 @@
  * applications cannot drift apart.
  *
  * SELF-CONTAINED ON PURPOSE. A dual-core app's CPU1 translation unit compiles
- * against a deliberately narrow include path (``ra8_core/inc``,
+ * against a deliberately narrow include path (``fw_core/inc``,
  * ``ra8_hal/inc``, this directory) because a Cortex-M33 image must not reach
  * a header that drags in the logger or the pin validator. This header pulls in
  * nothing but ``<stdint.h>`` and ``ra8_err.h`` so it can be included from

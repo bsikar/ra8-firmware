@@ -71,7 +71,7 @@ pub export fn c6_ble_put_bd_addr(bd_addr: ?[*]const u8) callconv(.c) void {
 }
 
 pub export fn c6_ble_print_banner(cpuclk_hz: u32, pclka_hz: u32) callconv(.c) void {
-    c6_ble_puts("c6_ble: EK-RA8D2 <-> ESP32-C6 BLE HCI over ra8_c6link\r\n");
+    c6_ble_puts("c6_ble: EK-RA8D2 <-> ESP32-C6 BLE HCI over fw_c6link\r\n");
     c6_ble_puts("c6_ble: cpuclk0_hz=");
     c6_ble_put_u32(cpuclk_hz);
     c6_ble_puts(" pclka_hz=");

@@ -36,7 +36,7 @@ const tag: [*:0]const u8 = "ra8_display_pal";
 /// dispatcher's, exactly as the two C translation units had.
 const tag_policy: [*:0]const u8 = "disp_policy";
 
-const log = @import("ra8_core").log;
+const log = @import("fw_core").log;
 const ra8_log_emit_error = log.emitError;
 const ra8_log_emit_info = log.emitInfo;
 

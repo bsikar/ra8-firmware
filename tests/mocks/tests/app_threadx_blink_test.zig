@@ -5,13 +5,13 @@
 
 const std = @import("std");
 const c = @import("c");
-const ra8_core = @import("ra8_core");
+const fw_core = @import("fw_core");
 
 const k_test_blink_iters: u8 = 4;
 
 fn resetWorld() void {
     c.ra8_fake_mmap_reset();
-    ra8_core.pin_validator.reset();
+    fw_core.pin_validator.reset();
 }
 
 // MC/DC: Decision `ra8_board_led_init() != k_ra8_ok` (both ok vector).

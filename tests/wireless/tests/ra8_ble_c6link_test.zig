@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Integration test: `ra8_ble` over `port/nimble/src/ble_hci_c6link.c` and `ra8_c6link`.
+//! Integration test: `ra8_ble` over `port/nimble/src/ble_hci_c6link.c` and `fw_c6link`.
 
 const std = @import("std");
 const c = @import("c");
@@ -71,7 +71,7 @@ test "ble_hci_c6link init/deinit guards" {
     try std.testing.expect(!c.ble_hci_c6link_is_bound());
     try std.testing.expectEqual(errCode(c.k_ra8_err_null_ptr), c.ble_hci_c6link_init(null));
 
-    var closed_link = std.mem.zeroes(c.ra8_c6link_t);
+    var closed_link = std.mem.zeroes(c.fw_c6link_t);
     try std.testing.expectEqual(errCode(c.k_ra8_err_not_initialized), c.ble_hci_c6link_init(&closed_link));
     try std.testing.expect(!c.ble_hci_c6link_is_bound());
 

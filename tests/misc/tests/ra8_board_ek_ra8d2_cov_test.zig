@@ -6,7 +6,7 @@
 const std = @import("std");
 const c = @import("c");
 const board = @import("ra8_board_ek_ra8d2");
-const ra8_core = @import("ra8_core");
+const fw_core = @import("fw_core");
 const soc = @import("soc_ra8");
 
 const k_pdm_pfs_routed: u32 = 0x1B010000;
@@ -20,7 +20,7 @@ const k_pdm_comp_last: usize = 10;
 
 fn resetState() void {
     c.ra8_fake_mmap_reset();
-    ra8_core.pin_validator.reset();
+    fw_core.pin_validator.reset();
 }
 
 test "sw_pin rejects null out_pin (line 155)" {
@@ -75,7 +75,7 @@ test "xspi_pins_init fails in pfs loop (line 733)" {
     resetState();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_xspi_pins_init());
     const reset_pin: c.ra8_port_pin_t = @intCast(c.k_ra8_board_xspi_reset);
-    try std.testing.expectEqual(c.k_ra8_ok, ra8_core.pin_validator.release(reset_pin));
+    try std.testing.expectEqual(c.k_ra8_ok, fw_core.pin_validator.release(reset_pin));
     const err = c.ra8_board_xspi_pins_init();
     try std.testing.expect(err != c.k_ra8_ok);
 }
@@ -113,12 +113,12 @@ test "pdm_mic_route routes P812/P502 and reports conflicts" {
     try std.testing.expectEqual(k_pdm_pfs_routed, soc.pfs.ra8_pfs_pmn(c.k_ra8_port_5, c.k_ra8_pin_2).?.*);
 
     resetState();
-    try std.testing.expectEqual(c.k_ra8_ok, ra8_core.pin_validator.claim(pdm_pin_clk, "test.pdm.clk"));
+    try std.testing.expectEqual(c.k_ra8_ok, fw_core.pin_validator.claim(pdm_pin_clk, "test.pdm.clk"));
     try std.testing.expectEqual(c.k_ra8_err_gpio_conflict, board.pdm.micRoute());
     try std.testing.expectEqual(@as(u32, 0), soc.pfs.ra8_pfs_pmn(c.k_ra8_port_5, c.k_ra8_pin_2).?.*);
 
     resetState();
-    try std.testing.expectEqual(c.k_ra8_ok, ra8_core.pin_validator.claim(pdm_pin_dat, "test.pdm.dat"));
+    try std.testing.expectEqual(c.k_ra8_ok, fw_core.pin_validator.claim(pdm_pin_dat, "test.pdm.dat"));
     try std.testing.expectEqual(c.k_ra8_err_gpio_conflict, board.pdm.micRoute());
     try std.testing.expectEqual(k_pdm_pfs_routed, soc.pfs.ra8_pfs_pmn(c.k_ra8_port_8, c.k_ra8_pin_12).?.*);
 }

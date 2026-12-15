@@ -1,0 +1,20 @@
+.{
+    .name = .fw_widget,
+    .version = "0.1.0",
+    .fingerprint = 0x8e435224abc06c39,
+    .minimum_zig_version = "0.17.0",
+    .dependencies = .{
+        .ra8_zig_build = .{ .path = "../../tools/zig_build" },
+        .fw_core = .{ .path = "../fw_core" },
+        .fw_gfx = .{ .path = "../fw_gfx" },
+        .fw_box = .{ .path = "../fw_box" },
+        .fw_ui = .{ .path = "../fw_ui" },
+    },
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "inc",
+        "src",
+        "tests",
+    },
+}

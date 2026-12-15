@@ -7,7 +7,7 @@ const k_ra8_ok: u16 = 0;
 const k_ra8_err_not_initialized: u16 = 271;
 const k_ra8_wifi_link_down: u8 = 0;
 
-const k_wifi_hal_pass_text = "wifi_hal: PASS ra8_wifi joined the bench Wi-Fi and DHCP leased an address\r\n";
+const k_wifi_hal_pass_text = "wifi_hal: PASS fw_wifi joined the bench Wi-Fi and DHCP leased an address\r\n";
 const k_wifi_hal_fail_text = "wifi_hal: FAIL Wi-Fi join to a DHCP lease did not complete\r\n";
 
 pub export const k_wifi_hal_pass_line: [k_wifi_hal_pass_text.len:0]u8 = k_wifi_hal_pass_text.*;
@@ -99,26 +99,26 @@ pub const WifiHalScanCfg = extern struct {
     max_aps: u16 = 0,
 };
 
-extern fn ra8_wifi_init(wifi: *Ra8Wifi, cfg: *const Ra8WifiCfg) callconv(.c) u16;
-extern fn ra8_wifi_deinit(wifi: *Ra8Wifi) callconv(.c) u16;
-extern fn ra8_wifi_connect(wifi: *Ra8Wifi, ssid: [*:0]const u8, psk: ?[*:0]const u8) callconv(.c) u16;
-extern fn ra8_wifi_disconnect(wifi: *Ra8Wifi) callconv(.c) u16;
-extern fn ra8_wifi_wait_ip(wifi: *Ra8Wifi, out_lease: *Ra8WifiLease) callconv(.c) u16;
-extern fn ra8_wifi_status(wifi: *Ra8Wifi, out: *Ra8WifiStatus) callconv(.c) u16;
-extern fn ra8_wifi_poll(wifi: *Ra8Wifi, out_link: *u8) callconv(.c) u16;
-extern fn ra8_wifi_get_mac(wifi: *Ra8Wifi, out_mac: *Ra8WifiMac) callconv(.c) u16;
-extern fn ra8_wifi_get_ap(wifi: *Ra8Wifi, out_ap: *Ra8WifiAp) callconv(.c) u16;
-extern fn ra8_wifi_scan(wifi: *Ra8Wifi, out_aps: [*]Ra8WifiAp, max_aps: u16, out_count: *u16) callconv(.c) u16;
+extern fn fw_wifi_init(wifi: *Ra8Wifi, cfg: *const Ra8WifiCfg) callconv(.c) u16;
+extern fn fw_wifi_deinit(wifi: *Ra8Wifi) callconv(.c) u16;
+extern fn fw_wifi_connect(wifi: *Ra8Wifi, ssid: [*:0]const u8, psk: ?[*:0]const u8) callconv(.c) u16;
+extern fn fw_wifi_disconnect(wifi: *Ra8Wifi) callconv(.c) u16;
+extern fn fw_wifi_wait_ip(wifi: *Ra8Wifi, out_lease: *Ra8WifiLease) callconv(.c) u16;
+extern fn fw_wifi_status(wifi: *Ra8Wifi, out: *Ra8WifiStatus) callconv(.c) u16;
+extern fn fw_wifi_poll(wifi: *Ra8Wifi, out_link: *u8) callconv(.c) u16;
+extern fn fw_wifi_get_mac(wifi: *Ra8Wifi, out_mac: *Ra8WifiMac) callconv(.c) u16;
+extern fn fw_wifi_get_ap(wifi: *Ra8Wifi, out_ap: *Ra8WifiAp) callconv(.c) u16;
+extern fn fw_wifi_scan(wifi: *Ra8Wifi, out_aps: [*]Ra8WifiAp, max_aps: u16, out_count: *u16) callconv(.c) u16;
 
 fn wifiHalSettle(wifi: *Ra8Wifi, budget: u32) bool {
     var st = Ra8WifiStatus{};
     for (0..budget) |_| {
-        if (ra8_wifi_status(wifi, &st) != k_ra8_ok) return false;
+        if (fw_wifi_status(wifi, &st) != k_ra8_ok) return false;
         if (st.associated) return true;
         var link: u8 = k_ra8_wifi_link_down;
-        _ = ra8_wifi_poll(wifi, &link);
+        _ = fw_wifi_poll(wifi, &link);
     }
-    if (ra8_wifi_status(wifi, &st) != k_ra8_ok) return false;
+    if (fw_wifi_status(wifi, &st) != k_ra8_ok) return false;
     return st.associated;
 }
 
@@ -134,20 +134,20 @@ pub export fn wifi_hal_join_run(cfg_opt: ?*const WifiHalRunCfg, out_opt: ?*WifiH
     const wifi_cfg = cfg.wifi_cfg orelse return false;
     const ssid = cfg.ssid orelse return false;
 
-    out.init_err = ra8_wifi_init(wifi, wifi_cfg);
+    out.init_err = fw_wifi_init(wifi, wifi_cfg);
     if (out.init_err != k_ra8_ok) return false;
     out.init_ok = true;
 
     if (ssid[0] == 0) return false;
 
-    out.connect_err = ra8_wifi_connect(wifi, ssid, cfg.psk);
+    out.connect_err = fw_wifi_connect(wifi, ssid, cfg.psk);
     out.associated = wifiHalSettle(wifi, cfg.poll_budget);
     if (!out.associated) return false;
 
-    _ = ra8_wifi_get_mac(wifi, &out.mac);
-    _ = ra8_wifi_get_ap(wifi, &out.ap);
+    _ = fw_wifi_get_mac(wifi, &out.mac);
+    _ = fw_wifi_get_ap(wifi, &out.ap);
 
-    out.ip_err = ra8_wifi_wait_ip(wifi, &out.lease);
+    out.ip_err = fw_wifi_wait_ip(wifi, &out.lease);
     if (out.ip_err != k_ra8_ok) return false;
     out.ip_bound = true;
     out.passed = true;
@@ -166,12 +166,12 @@ pub export fn wifi_hal_scan_run(cfg_opt: ?*const WifiHalScanCfg, out_opt: ?*Wifi
     const out_aps = cfg.out_aps orelse return false;
     if (cfg.max_aps == 0) return false;
 
-    out.init_err = ra8_wifi_init(wifi, wifi_cfg);
+    out.init_err = fw_wifi_init(wifi, wifi_cfg);
     if (out.init_err != k_ra8_ok) return false;
     out.init_ok = true;
-    out.scan_err = ra8_wifi_scan(wifi, out_aps, cfg.max_aps, &out.count);
+    out.scan_err = fw_wifi_scan(wifi, out_aps, cfg.max_aps, &out.count);
     out.scan_ok = (out.scan_err == k_ra8_ok);
-    _ = ra8_wifi_disconnect(wifi);
-    _ = ra8_wifi_deinit(wifi);
+    _ = fw_wifi_disconnect(wifi);
+    _ = fw_wifi_deinit(wifi);
     return out.scan_ok;
 }

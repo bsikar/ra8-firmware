@@ -6,7 +6,7 @@
 const std = @import("std");
 const c = @import("c");
 const soc = @import("soc_ra8");
-const cam = @import("ra8_camera");
+const cam = @import("fw_camera");
 
 const k_test_cov_buf_a: usize = 0x68000040;
 const k_test_cov_buf_b: usize = 0x68001000;
@@ -69,7 +69,7 @@ fn internalCamPrep() void {
     prep();
 }
 
-fn internalCamMakeCfg() c.ra8_camera_source_ceu_cfg_t {
+fn internalCamMakeCfg() c.fw_camera_source_ceu_cfg_t {
     return .{
         .ceu = makeCfg(),
         .output = .{
@@ -84,8 +84,8 @@ fn internalCamMakeCfg() c.ra8_camera_source_ceu_cfg_t {
     };
 }
 
-fn internalCamBareState(frame_bytes_max: u32, format: c.ra8_ceu_capture_format_t) c.ra8_camera_source_ceu_state_t {
-    var state = std.mem.zeroes(c.ra8_camera_source_ceu_state_t);
+fn internalCamBareState(frame_bytes_max: u32, format: c.ra8_ceu_capture_format_t) c.fw_camera_source_ceu_state_t {
+    var state = std.mem.zeroes(c.fw_camera_source_ceu_state_t);
     state.info.frame_bytes_max = frame_bytes_max;
     state.capture_format = format;
     state.poll_interval_ms = k_cam_poll_ms;
@@ -97,102 +97,102 @@ fn internalCamBareState(frame_bytes_max: u32, format: c.ra8_ceu_capture_format_t
 
 fn internalTestCamInitRejectsNullAndBounds(
     source: *cam.Source,
-    state: *c.ra8_camera_source_ceu_state_t,
-    cfg: *c.ra8_camera_source_ceu_cfg_t,
+    state: *c.fw_camera_source_ceu_state_t,
+    cfg: *c.fw_camera_source_ceu_cfg_t,
 ) !void {
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, cam.ra8_camera_source_ceu_init(null, state, cfg));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, cam.ra8_camera_source_ceu_init(source, null, cfg));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, cam.ra8_camera_source_ceu_init(source, state, null));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, cam.fw_camera_source_ceu_init(null, state, cfg));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, cam.fw_camera_source_ceu_init(source, null, cfg));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, cam.fw_camera_source_ceu_init(source, state, null));
 
-    try std.testing.expectEqual(c.k_ra8_ok, cam.ra8_camera_source_ceu_init(source, state, cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, cam.fw_camera_source_ceu_init(source, state, cfg));
     try std.testing.expect(source.iface != null);
     cfg.* = internalCamMakeCfg();
     cfg.output.frame_bytes_max = 0;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, cam.ra8_camera_source_ceu_init(source, state, cfg));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, cam.fw_camera_source_ceu_init(source, state, cfg));
     try std.testing.expectEqual(@as(?*const cam.SourceIface, null), source.iface);
     try std.testing.expect(!state.initialized);
 
     cfg.* = internalCamMakeCfg();
     cfg.output.width = 0;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, cam.ra8_camera_source_ceu_init(source, state, cfg));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, cam.fw_camera_source_ceu_init(source, state, cfg));
 
     cfg.* = internalCamMakeCfg();
     cfg.output.height = 0;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, cam.ra8_camera_source_ceu_init(source, state, cfg));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, cam.fw_camera_source_ceu_init(source, state, cfg));
 
     cfg.* = internalCamMakeCfg();
     cfg.poll_interval_ms = 0;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, cam.ra8_camera_source_ceu_init(source, state, cfg));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, cam.fw_camera_source_ceu_init(source, state, cfg));
 
     cfg.* = internalCamMakeCfg();
     cfg.poll_attempts = 0;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, cam.ra8_camera_source_ceu_init(source, state, cfg));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, cam.fw_camera_source_ceu_init(source, state, cfg));
 }
 
 fn internalTestCamInitRejectsFormatPairing(
     source: *cam.Source,
-    state: *c.ra8_camera_source_ceu_state_t,
-    cfg: *c.ra8_camera_source_ceu_cfg_t,
+    state: *c.fw_camera_source_ceu_state_t,
+    cfg: *c.fw_camera_source_ceu_cfg_t,
 ) !void {
     cfg.* = internalCamMakeCfg();
     cfg.ceu.capture_format = c.k_ra8_ceu_fmt_data_enable;
     cfg.ceu.image_area_size = k_cam_frame_bytes;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, cam.ra8_camera_source_ceu_init(source, state, cfg));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, cam.fw_camera_source_ceu_init(source, state, cfg));
 
     cfg.* = internalCamMakeCfg();
     cfg.output.format = c.k_ra8_camera_format_jpeg;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, cam.ra8_camera_source_ceu_init(source, state, cfg));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, cam.fw_camera_source_ceu_init(source, state, cfg));
 
     cfg.* = internalCamMakeCfg();
     cfg.output.format = c.k_ra8_camera_format_jpeg;
     cfg.output.frame_bytes_max = k_cam_jpeg_bytes;
     cfg.ceu.capture_format = c.k_ra8_ceu_fmt_data_enable;
     cfg.ceu.image_area_size = k_cam_jpeg_bytes;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, cam.ra8_camera_source_ceu_init(source, state, cfg));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, cam.fw_camera_source_ceu_init(source, state, cfg));
 
     cfg.output.stride_bytes = 0;
     cfg.ceu.image_area_size = k_cam_jpeg_bytes + 1;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, cam.ra8_camera_source_ceu_init(source, state, cfg));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, cam.fw_camera_source_ceu_init(source, state, cfg));
 }
 
 fn internalTestCamSourceProductionCapture(
     source: *cam.Source,
-    state: *c.ra8_camera_source_ceu_state_t,
+    state: *c.fw_camera_source_ceu_state_t,
 ) !void {
     const data: [*c]u8 = @ptrFromInt(k_test_cov_buf_a);
     var frame = std.mem.zeroes(cam.Frame);
     const small: cam.Buffer = .{ .data = data, .capacity = k_cam_frame_bytes - 1 };
-    try std.testing.expectEqual(c.k_ra8_err_invalid_size, cam.ra8_camera_source_capture(source, &small, &frame));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_size, cam.fw_camera_source_capture(source, &small, &frame));
 
     const skewed: cam.Buffer = .{ .data = @ptrFromInt(k_test_cov_unaligned), .capacity = k_cam_frame_bytes };
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, cam.ra8_camera_source_capture(source, &skewed, &frame));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, cam.fw_camera_source_capture(source, &skewed, &frame));
 
     const empty: cam.Buffer = .{ .data = null, .capacity = k_cam_frame_bytes };
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, source.iface.?.capture.?(source.ctx, &empty, &frame));
 
     const buffer: cam.Buffer = .{ .data = data, .capacity = k_cam_frame_bytes };
-    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, cam.ra8_camera_source_capture(source, &buffer, &frame));
+    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, cam.fw_camera_source_capture(source, &buffer, &frame));
     try std.testing.expectEqual(@as(u32, k_test_cov_buf_a), soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cdayr).*);
     try std.testing.expectEqual(@as([*c]const u8, null), frame.data);
 
     var events: u32 = k_cam_poison_events;
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_camera_source_ceu_get_last_events(null, &events));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_camera_source_ceu_get_last_events(state, null));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_camera_source_ceu_get_last_events(state, &events));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_camera_source_ceu_get_last_events(null, &events));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_camera_source_ceu_get_last_events(state, null));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_camera_source_ceu_get_last_events(state, &events));
     try std.testing.expectEqual(@as(u32, 0), events);
 
     var unbound = source.*;
     var info = std.mem.zeroes(cam.Info);
     unbound.ctx = null;
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, cam.ra8_camera_source_get_info(&unbound, &info));
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, cam.ra8_camera_source_capture(&unbound, &buffer, &frame));
+    try std.testing.expectEqual(c.k_ra8_err_not_initialized, cam.fw_camera_source_get_info(&unbound, &info));
+    try std.testing.expectEqual(c.k_ra8_err_not_initialized, cam.fw_camera_source_capture(&unbound, &buffer, &frame));
 
     state.initialized = false;
     events = k_cam_poison_events;
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_camera_source_ceu_get_last_events(state, &events));
+    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.fw_camera_source_ceu_get_last_events(state, &events));
     try std.testing.expectEqual(@as(u32, 0), events);
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, cam.ra8_camera_source_get_info(source, &info));
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, cam.ra8_camera_source_capture(source, &buffer, &frame));
+    try std.testing.expectEqual(c.k_ra8_err_not_initialized, cam.fw_camera_source_get_info(source, &info));
+    try std.testing.expectEqual(c.k_ra8_err_not_initialized, cam.fw_camera_source_capture(source, &buffer, &frame));
 }
 
 test "ceu cov: validate_buffers y_bottom misaligned" {
@@ -311,16 +311,16 @@ test "ceu cov: byte_swap_set swap_16_bit true" {
 test "camera ceu: init rejects invalid configuration" {
     internalCamPrep();
     var source = std.mem.zeroes(cam.Source);
-    var state = std.mem.zeroes(c.ra8_camera_source_ceu_state_t);
+    var state = std.mem.zeroes(c.fw_camera_source_ceu_state_t);
     var cfg = internalCamMakeCfg();
 
     try internalTestCamInitRejectsNullAndBounds(&source, &state, &cfg);
     try internalTestCamInitRejectsFormatPairing(&source, &state, &cfg);
 
     cfg = internalCamMakeCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, cam.ra8_camera_source_ceu_init(&source, &state, &cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, cam.fw_camera_source_ceu_init(&source, &state, &cfg));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cstsr)));
-    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, cam.ra8_camera_source_ceu_init(&source, &state, &cfg));
+    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, cam.fw_camera_source_ceu_init(&source, &state, &cfg));
     try std.testing.expectEqual(@as(?*const cam.SourceIface, null), source.iface);
     try std.testing.expect(!state.initialized);
     c.ra8_fake_mmio_reset();
@@ -329,10 +329,10 @@ test "camera ceu: init rejects invalid configuration" {
 test "camera ceu: init binds source and reports info" {
     internalCamPrep();
     var source = std.mem.zeroes(cam.Source);
-    var state = std.mem.zeroes(c.ra8_camera_source_ceu_state_t);
+    var state = std.mem.zeroes(c.fw_camera_source_ceu_state_t);
     const cfg = internalCamMakeCfg();
 
-    try std.testing.expectEqual(c.k_ra8_ok, cam.ra8_camera_source_ceu_init(&source, &state, &cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, cam.fw_camera_source_ceu_init(&source, &state, &cfg));
     try std.testing.expect(state.initialized);
     try std.testing.expectEqual(k_cam_poll_attempts, state.poll_attempts);
     try std.testing.expectEqual(k_cam_poll_ms, state.poll_interval_ms);
@@ -342,7 +342,7 @@ test "camera ceu: init binds source and reports info" {
     try std.testing.expectEqual(@as(u32, cfg.ceu.dst_stride), soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cdwdr).*);
 
     var info = std.mem.zeroes(cam.Info);
-    try std.testing.expectEqual(c.k_ra8_ok, cam.ra8_camera_source_get_info(&source, &info));
+    try std.testing.expectEqual(c.k_ra8_ok, cam.fw_camera_source_get_info(&source, &info));
     try std.testing.expectEqual(k_cam_frame_bytes, info.frame_bytes_max);
     try std.testing.expectEqual(k_cam_stride, info.stride_bytes);
     try std.testing.expectEqual(k_cam_width, info.width);
@@ -350,45 +350,45 @@ test "camera ceu: init binds source and reports info" {
     try std.testing.expectEqual(cam.core.format.uyvy422, info.format);
 
     var events: u32 = k_cam_poison_events;
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_camera_source_ceu_get_last_events(null, &events));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_camera_source_ceu_get_last_events(&state, null));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_camera_source_ceu_get_last_events(&state, &events));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_camera_source_ceu_get_last_events(null, &events));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_camera_source_ceu_get_last_events(&state, null));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_camera_source_ceu_get_last_events(&state, &events));
     try std.testing.expectEqual(@as(u32, 0), events);
 
     var unbound = source;
     unbound.ctx = null;
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, cam.ra8_camera_source_get_info(&unbound, &info));
+    try std.testing.expectEqual(c.k_ra8_err_not_initialized, cam.fw_camera_source_get_info(&unbound, &info));
     try std.testing.expectEqual(@as(u32, 0), info.frame_bytes_max);
 
     state.initialized = false;
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, cam.ra8_camera_source_get_info(&source, &info));
+    try std.testing.expectEqual(c.k_ra8_err_not_initialized, cam.fw_camera_source_get_info(&source, &info));
     events = k_cam_poison_events;
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_camera_source_ceu_get_last_events(&state, &events));
+    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.fw_camera_source_ceu_get_last_events(&state, &events));
     try std.testing.expectEqual(@as(u32, 0), events);
 }
 
 test "camera ceu: capture rejects unusable storage" {
     internalCamPrep();
     var source = std.mem.zeroes(cam.Source);
-    var state = std.mem.zeroes(c.ra8_camera_source_ceu_state_t);
+    var state = std.mem.zeroes(c.fw_camera_source_ceu_state_t);
     const cfg = internalCamMakeCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, cam.ra8_camera_source_ceu_init(&source, &state, &cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, cam.fw_camera_source_ceu_init(&source, &state, &cfg));
 
     const data: [*c]u8 = @ptrFromInt(k_test_cov_buf_a);
     var frame = std.mem.zeroes(cam.Frame);
     const small: cam.Buffer = .{ .data = data, .capacity = k_cam_frame_bytes - 1 };
-    try std.testing.expectEqual(c.k_ra8_err_invalid_size, cam.ra8_camera_source_capture(&source, &small, &frame));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_size, cam.fw_camera_source_capture(&source, &small, &frame));
 
     const skewed: cam.Buffer = .{ .data = @ptrFromInt(k_test_cov_unaligned), .capacity = k_cam_frame_bytes };
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, cam.ra8_camera_source_capture(&source, &skewed, &frame));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, cam.fw_camera_source_capture(&source, &skewed, &frame));
 
     const good: cam.Buffer = .{ .data = data, .capacity = k_cam_frame_bytes };
     var unbound = source;
     unbound.ctx = null;
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, cam.ra8_camera_source_capture(&unbound, &good, &frame));
+    try std.testing.expectEqual(c.k_ra8_err_not_initialized, cam.fw_camera_source_capture(&unbound, &good, &frame));
 
     state.initialized = false;
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, cam.ra8_camera_source_capture(&source, &good, &frame));
+    try std.testing.expectEqual(c.k_ra8_err_not_initialized, cam.fw_camera_source_capture(&source, &good, &frame));
     state.initialized = true;
 
     const empty: cam.Buffer = .{ .data = null, .capacity = k_cam_frame_bytes };
@@ -401,27 +401,27 @@ test "camera ceu: capture rejects unusable storage" {
 test "camera ceu: capture reports busy engine and poll expiry" {
     internalCamPrep();
     var source = std.mem.zeroes(cam.Source);
-    var state = std.mem.zeroes(c.ra8_camera_source_ceu_state_t);
+    var state = std.mem.zeroes(c.fw_camera_source_ceu_state_t);
     const cfg = internalCamMakeCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, cam.ra8_camera_source_ceu_init(&source, &state, &cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, cam.fw_camera_source_ceu_init(&source, &state, &cfg));
 
     const data: [*c]u8 = @ptrFromInt(k_test_cov_buf_a);
     const buffer: cam.Buffer = .{ .data = data, .capacity = k_cam_frame_bytes };
     var frame = std.mem.zeroes(cam.Frame);
 
     soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cstsr).* = soc.ceu.k_ra8_ceu_cstsr_mask_cpton;
-    try std.testing.expectEqual(c.k_ra8_err_busy, cam.ra8_camera_source_capture(&source, &buffer, &frame));
+    try std.testing.expectEqual(c.k_ra8_err_busy, cam.fw_camera_source_capture(&source, &buffer, &frame));
     try std.testing.expectEqual(@as(u32, 0), soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cdayr).*);
     soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cstsr).* = 0;
 
-    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, cam.ra8_camera_source_capture(&source, &buffer, &frame));
+    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, cam.fw_camera_source_capture(&source, &buffer, &frame));
     try std.testing.expectEqual(@as(u32, k_test_cov_buf_a), soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_cdayr).*);
     try std.testing.expect((soc.ceu.ra8_ceu_reg32(soc.ceu.k_ra8_ceu_off_capsr).* & soc.ceu.k_ra8_ceu_capsr_mask_cpkil) != 0);
     try std.testing.expectEqual(@as([*c]const u8, null), frame.data);
     try std.testing.expectEqual(@as(u32, 0), frame.bytes);
 
     var events: u32 = k_cam_poison_events;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_camera_source_ceu_get_last_events(&state, &events));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_camera_source_ceu_get_last_events(&state, &events));
     try std.testing.expectEqual(@as(u32, 0), events);
 }
 
@@ -489,19 +489,19 @@ test "camera ceu: fatal faults and reset failure" {
 test "camera ceu: production source instance" {
     internalCamPrep();
     var source = std.mem.zeroes(cam.Source);
-    var state = std.mem.zeroes(c.ra8_camera_source_ceu_state_t);
+    var state = std.mem.zeroes(c.fw_camera_source_ceu_state_t);
     var cfg = internalCamMakeCfg();
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, cam.ra8_camera_source_ceu_init(null, &state, &cfg));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, cam.ra8_camera_source_ceu_init(&source, null, &cfg));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, cam.ra8_camera_source_ceu_init(&source, &state, null));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, cam.fw_camera_source_ceu_init(null, &state, &cfg));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, cam.fw_camera_source_ceu_init(&source, null, &cfg));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, cam.fw_camera_source_ceu_init(&source, &state, null));
     cfg.poll_attempts = 0;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, cam.ra8_camera_source_ceu_init(&source, &state, &cfg));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, cam.fw_camera_source_ceu_init(&source, &state, &cfg));
 
     cfg = internalCamMakeCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, cam.ra8_camera_source_ceu_init(&source, &state, &cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, cam.fw_camera_source_ceu_init(&source, &state, &cfg));
     var info = std.mem.zeroes(cam.Info);
-    try std.testing.expectEqual(c.k_ra8_ok, cam.ra8_camera_source_get_info(&source, &info));
+    try std.testing.expectEqual(c.k_ra8_ok, cam.fw_camera_source_get_info(&source, &info));
     try std.testing.expectEqual(k_cam_frame_bytes, info.frame_bytes_max);
     try std.testing.expectEqual(cam.core.format.uyvy422, info.format);
 

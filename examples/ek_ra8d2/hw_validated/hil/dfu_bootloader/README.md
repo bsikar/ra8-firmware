@@ -76,7 +76,7 @@ Signed A/B update stages
 - **Diverges:** Uses USB-FS DFU push ingestion + header-last (`"RA8D"`) slot
   commit followed by reset-time `ROT1` verification and WDT0 trial/revert in
   `{World: S}`, rather than in-app pull verification over an `"RA8U"` N-image
-  bundle with `{World: NSC}` bank-swap veneers (`ra8_ota`).
+  bundle with `{World: NSC}` bank-swap veneers (`fw_ota`).
 
 Because the 128 KiB bootloader itself is never modified by DFU, an SWD re-flash
 always recovers the device regardless of slot or metadata contents.
@@ -90,7 +90,7 @@ To run across both confirmed and trial boots without reverting:
    (including `ra8_dfu_confirm()`) must execute from SRAM. See
    `payload/confirm_payload.zig`, `payload/confirm_payload.ld`, and
    `scripts/build_confirm_payload.sh` for a freestanding minimal reference image
-   that links `libra8_dfu_boot.a`, `libra8_hal.a`, `libra8_core.a`, and
+   that links `libra8_dfu_boot.a`, `libra8_hal.a`, `libfw_core.a`, and
    `ra8_flash.c`.
 2. **Initialize or preserve flash/MRAM access and run self-test:** Call
    `ra8_flash_init()` and run post-boot health checks (clock, comms, peripheral

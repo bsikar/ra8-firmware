@@ -17,11 +17,11 @@ const c_header_source =
     \\#include "nx_api.h"
     \\#include "nx_ether_driver_c6.h"
     \\#include "ra8_attributes.h"
-    \\#include "ra8_audio.h"
+    \\#include "fw_audio.h"
     \\#include "ra8_pdm.h"
     \\#include "ra8_board_ek_ra8d2.h"
-    \\#include "ra8_c6link.h"
-    \\#include "ra8_c6link_wifi.h"
+    \\#include "fw_c6link.h"
+    \\#include "fw_c6link_wifi.h"
     \\#include "ra8_err.h"
     \\#include "ra8_esp_hosted_c6link.h"
     \\#include "ra8_esp_hosted_port.h"
@@ -33,7 +33,7 @@ const c_header_source =
     \\#include "ra8_register_guard.h"
     \\#include "ra8_sdramc.h"
     \\#include "ra8_time.h"
-    \\#include "ra8_wifi.h"
+    \\#include "fw_wifi.h"
     \\#include "c6_camera_server.h"
     \\
 ;
@@ -60,27 +60,27 @@ fn translateHeaders(
     translator.defineCMacro("RA8_FREESTANDING", "1");
     translator.defineCMacro("TX_INCLUDE_USER_DEFINE_FILE", "1");
 
-    const tcpip = b.dependency("ra8_zig_tcpip", .{});
+    const tcpip = b.dependency("ra8_tcpip", .{});
 
     translator.addIncludePath(b.path("inc"));
     translator.addIncludePath(b.path("../network_provision/inc"));
     translator.addIncludePath(b.path("../../../../arch/armv8m/inc"));
     translator.addIncludePath(b.path("../../../../arch"));
     translator.addIncludePath(b.path("../../../../libs/if/inc"));
-    translator.addIncludePath(b.path("../../../../libs/ra8_core/inc"));
+    translator.addIncludePath(b.path("../../../../libs/fw_core/inc"));
     translator.addIncludePath(b.path("../../../../libs/ra8_hal/inc"));
     translator.addIncludePath(b.path("../../../../libs/ra8_board_ek_ra8d2/inc"));
-    translator.addIncludePath(b.path("../../../../libs/ra8_c6link/inc"));
-    translator.addIncludePath(b.path("../../../../libs/ra8_wifi/inc"));
-    translator.addIncludePath(b.path("../../../../libs/ra8_audio/inc"));
+    translator.addIncludePath(b.path("../../../../libs/fw_c6link/inc"));
+    translator.addIncludePath(b.path("../../../../libs/fw_wifi/inc"));
+    translator.addIncludePath(b.path("../../../../libs/fw_audio/inc"));
     translator.addIncludePath(b.path("../../../../soc/ra8/inc"));
     const rtos_wf = b.addWriteFiles();
     for ([_][]const u8{ "tx_api.h", "tx_port.h", "tx_thread.h", "tx_timer.h", "tx_trace.h", "tx_user.h" }) |h| {
-        _ = rtos_wf.addCopyFile(b.path(b.fmt("../../../../libs/ra8_zig_rtos/inc/{s}.in", .{h})), h);
+        _ = rtos_wf.addCopyFile(b.path(b.fmt("../../../../libs/fw_rtos/inc/{s}.in", .{h})), h);
     }
     translator.addIncludePath(rtos_wf.getDirectory());
     translator.addIncludePath(tcpip.namedWriteFiles("tcpip_headers").getDirectory());
-    const c6proto = b.dependency("ra8_zig_c6proto", .{});
+    const c6proto = b.dependency("ra8_c6proto", .{});
     translator.addIncludePath(c6proto.namedWriteFiles("c6proto_headers").getDirectory());
     translator.addIncludePath(c6proto.namedWriteFiles("c6proto_idf_headers").getDirectory());
     translator.addSystemIncludePath(libc_shim.getDirectory());
@@ -118,7 +118,7 @@ pub fn build(b: *std.Build) void {
 
     if (target.result.os.tag == .freestanding) {
         const c_mod = translateHeaders(b, target, optimize);
-        const core_dep = b.dependency("ra8_core", .{
+        const core_dep = b.dependency("fw_core", .{
             .target = target,
             .optimize = optimize,
         });
@@ -137,7 +137,7 @@ pub fn build(b: *std.Build) void {
         lib_mod.addImport("console", console_mod);
         lib_mod.addImport("wav", wav_mod);
         lib_mod.addImport("http", http_mod);
-        lib_mod.addImport("ra8_core", core_dep.module("ra8_core"));
+        lib_mod.addImport("fw_core", core_dep.module("fw_core"));
         lib_mod.addImport("ra8_board_ek_ra8d2", board_dep.module("ra8_board_ek_ra8d2"));
 
         const library = b.addLibrary(.{

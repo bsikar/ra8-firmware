@@ -402,7 +402,7 @@ flag and every firmware `main.c` stops compiling.
 
 The declaration in `ra8_boot_entry.h` therefore sits behind
 `#if __STDC_HOSTED__ == 0`, the macro `-ffreestanding` clears and a hosted
-build sets. That guard is load-bearing, not decoration: `ra8_core` is also
+build sets. That guard is load-bearing, not decoration: `fw_core` is also
 compiled natively for the host unit tests, and an unguarded `void main(void);`
 makes every hosted translation unit that reaches this header fail with
 `conflicting types for 'main'` against its own ISO entry point. The

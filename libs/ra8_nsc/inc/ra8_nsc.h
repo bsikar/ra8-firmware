@@ -340,7 +340,7 @@ extern "C" {
  * @details
  * Forwards to ``ra8_wdt_refresh_deferred`` (WDTRR heartbeat). Installed as the
  * ThreadX supervisor's ``ra8_wdt_sup_refresh_fn_t`` hook via
- * ``ra8_wdt_supervisor_set_refresh_hook`` so the WDT is kicked only when every
+ * ``fw_wdt_supervisor_set_refresh_hook`` so the WDT is kicked only when every
  * registered NS thread has checked in within its deadline. Returns ``void`` to
  * match the hook signature.
  *
@@ -414,7 +414,7 @@ RA8_NSC_VENEER void ra8_nsc_wdt_refresh(void);
  * entry point that misrepresents the trust-boundary surface. They are removed
  * until a real definition exists (enforced by
  * scripts/builders/check_nsc_veneer_defs.sh). The secure-side backing code lives
- * in libs/ra8_secure_app/src/{key_import,secure_trng}.c; re-add each
+ * in libs/fw_secure_app/src/{key_import,secure_trng}.c; re-add each
  * declaration in the
  * same change that adds its RA8_NSC_VENEER definition. */
 
@@ -439,7 +439,7 @@ typedef enum : uint32_t {
 } ra8_nsc_limits_t;
 
 /* =============================================================================
- * OTA bank-commit veneers (forwarded to libs/ra8_secure_app/src/ota_commit.c)
+ * OTA bank-commit veneers (forwarded to libs/fw_secure_app/src/ota_commit.c)
  * =============================================================================
  */
 

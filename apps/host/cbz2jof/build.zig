@@ -50,12 +50,12 @@ fn configureWorkerDeps(
 ) void {
     mod.link_libc = true;
     mod.addImport("worker_c", worker_c);
-    mod.addImport("ra8_imgdec", imgdec_dep.module("ra8_imgdec"));
-    mod.linkLibrary(webp_dep.artifact("webp"));
-    mod.linkLibrary(imgdec_dep.artifact("ra8_imgdec"));
+    mod.addImport("fw_imgdec", imgdec_dep.module("fw_imgdec"));
+    mod.linkLibrary(webp_dep.artifact("fw_webp"));
+    mod.linkLibrary(imgdec_dep.artifact("fw_imgdec"));
     mod.linkLibrary(jof_lib);
     mod.linkLibrary(jpeg_lib);
-    mod.linkLibrary(compress_dep.artifact("compress"));
+    mod.linkLibrary(compress_dep.artifact("fw_compress"));
     mod.linkLibrary(compress_dep.artifact("miniz"));
     mod.linkLibrary(mem_lib);
     mod.linkLibrary(core_lib);
@@ -68,15 +68,15 @@ pub fn build(b: *std.Build) void {
     });
     const optimize = b.standardOptimizeOption(.{});
 
-    const webp_dep = b.dependency("webp", .{ .target = target, .optimize = optimize });
-    const compress_dep = b.dependency("compress", .{ .target = target, .optimize = optimize });
-    const imgdec_dep = b.dependency("ra8_imgdec", .{ .target = target, .optimize = optimize });
-    const jof_lib = b.dependency("jof", .{ .target = target, .optimize = optimize }).artifact("jof");
-    const jpeg_lib = b.dependency("ra8_jpeg", .{ .target = target, .optimize = optimize }).artifact("ra8_jpeg");
-    const mem_lib = b.dependency("ra8_mem", .{ .target = target, .optimize = optimize }).artifact("ra8_mem");
-    const core_dep = b.dependency("ra8_core", .{ .target = target, .optimize = optimize });
-    const core_c_lib = core_dep.artifact("ra8_core");
-    const core_lib = core_dep.artifact("ra8_core_zig");
+    const webp_dep = b.dependency("fw_webp", .{ .target = target, .optimize = optimize });
+    const compress_dep = b.dependency("fw_compress", .{ .target = target, .optimize = optimize });
+    const imgdec_dep = b.dependency("fw_imgdec", .{ .target = target, .optimize = optimize });
+    const jof_lib = b.dependency("fw_jof", .{ .target = target, .optimize = optimize }).artifact("fw_jof");
+    const jpeg_lib = b.dependency("fw_jpeg", .{ .target = target, .optimize = optimize }).artifact("fw_jpeg");
+    const mem_lib = b.dependency("fw_mem", .{ .target = target, .optimize = optimize }).artifact("fw_mem");
+    const core_dep = b.dependency("fw_core", .{ .target = target, .optimize = optimize });
+    const core_c_lib = core_dep.artifact("fw_core");
+    const core_lib = core_dep.artifact("fw_core_zig");
     const arch_lib = b.dependency("ra8_arch", .{ .target = target, .optimize = optimize }).artifact("ra8_arch");
 
     const worker_c = translateWorkerHeaders(

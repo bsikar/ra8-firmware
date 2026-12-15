@@ -18,64 +18,64 @@ const k_gfx_bg: u32 = 0x000000FF;
 var s_gfx_fb: [@as(usize, k_gfx_dim) * @as(usize, k_gfx_dim) * 2]u8 = @splat(0);
 var s_gfx_gray: [@as(usize, k_gfx_src_dim) * @as(usize, k_gfx_src_dim)]u8 = @splat(0);
 
-test "ra8_gfx_blit_gray8 MC/DC: (src==null)||(w<=0)||(h<=0)" {
+test "fw_gfx_blit_gray8 MC/DC: (src==null)||(w<=0)||(h<=0)" {
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_gfx_init(&s_gfx_fb, @intCast(k_gfx_dim), @intCast(k_gfx_dim), c.k_ra8_gfx_format_rgb565),
+        c.fw_gfx_init(&s_gfx_fb, @intCast(k_gfx_dim), @intCast(k_gfx_dim), c.k_ra8_gfx_format_rgb565),
     );
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gfx_reset_clip());
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gfx_clear(k_gfx_bg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_gfx_reset_clip());
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_gfx_clear(k_gfx_bg));
     @memset(&s_gfx_gray, k_gfx_gray);
 
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_gfx_blit_gray8(&s_gfx_gray, k_gfx_src_dim, k_gfx_src_dim, k_gfx_on, k_gfx_on),
+        c.fw_gfx_blit_gray8(&s_gfx_gray, k_gfx_src_dim, k_gfx_src_dim, k_gfx_on, k_gfx_on),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_gfx_blit_gray8(null, k_gfx_src_dim, k_gfx_src_dim, k_gfx_on, k_gfx_on),
+        c.fw_gfx_blit_gray8(null, k_gfx_src_dim, k_gfx_src_dim, k_gfx_on, k_gfx_on),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_gfx_blit_gray8(&s_gfx_gray, k_gfx_bad_span, k_gfx_src_dim, k_gfx_on, k_gfx_on),
+        c.fw_gfx_blit_gray8(&s_gfx_gray, k_gfx_bad_span, k_gfx_src_dim, k_gfx_on, k_gfx_on),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_gfx_blit_gray8(&s_gfx_gray, k_gfx_src_dim, k_gfx_bad_span, k_gfx_on, k_gfx_on),
+        c.fw_gfx_blit_gray8(&s_gfx_gray, k_gfx_src_dim, k_gfx_bad_span, k_gfx_on, k_gfx_on),
     );
 }
 
-test "ra8_gfx_blit_gray8 MC/DC: (x0<x1) && (y0<y1)" {
+test "fw_gfx_blit_gray8 MC/DC: (x0<x1) && (y0<y1)" {
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_gfx_init(&s_gfx_fb, @intCast(k_gfx_dim), @intCast(k_gfx_dim), c.k_ra8_gfx_format_rgb565),
+        c.fw_gfx_init(&s_gfx_fb, @intCast(k_gfx_dim), @intCast(k_gfx_dim), c.k_ra8_gfx_format_rgb565),
     );
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gfx_reset_clip());
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_gfx_reset_clip());
     @memset(&s_gfx_gray, k_gfx_gray);
 
     const probe_idx: usize = ((@as(usize, k_gfx_on) * @as(usize, k_gfx_dim)) + @as(usize, k_gfx_on)) * 2;
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gfx_clear(k_gfx_bg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_gfx_clear(k_gfx_bg));
     const base_v1 = s_gfx_fb[probe_idx];
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_gfx_blit_gray8(&s_gfx_gray, k_gfx_src_dim, k_gfx_src_dim, k_gfx_on, k_gfx_on),
+        c.fw_gfx_blit_gray8(&s_gfx_gray, k_gfx_src_dim, k_gfx_src_dim, k_gfx_on, k_gfx_on),
     );
     try std.testing.expect(s_gfx_fb[probe_idx] != base_v1);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gfx_clear(k_gfx_bg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_gfx_clear(k_gfx_bg));
     const base_v2 = s_gfx_fb[probe_idx];
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_gfx_blit_gray8(&s_gfx_gray, k_gfx_src_dim, k_gfx_src_dim, k_gfx_off, k_gfx_on),
+        c.fw_gfx_blit_gray8(&s_gfx_gray, k_gfx_src_dim, k_gfx_src_dim, k_gfx_off, k_gfx_on),
     );
     try std.testing.expectEqual(base_v2, s_gfx_fb[probe_idx]);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gfx_clear(k_gfx_bg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_gfx_clear(k_gfx_bg));
     const base_v3 = s_gfx_fb[probe_idx];
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_gfx_blit_gray8(&s_gfx_gray, k_gfx_src_dim, k_gfx_src_dim, k_gfx_on, k_gfx_off),
+        c.fw_gfx_blit_gray8(&s_gfx_gray, k_gfx_src_dim, k_gfx_src_dim, k_gfx_on, k_gfx_off),
     );
     try std.testing.expectEqual(base_v3, s_gfx_fb[probe_idx]);
 }
@@ -208,7 +208,7 @@ fn internalJpegDecodeMarker(marker_lo: u8) c.ra8_err_t {
     const stream = [_]u8{ 0xFF, 0xD8, 0xFF, marker_lo, 0x00, 0x00, 0x00, 0x00 };
     var w: u16 = 0;
     var h: u16 = 0;
-    return c.ra8_jpeg_sw_decode(&stream, stream.len, &s_jpeg_out, k_jpeg_out_len, &w, &h);
+    return c.fw_jpeg_sw_decode(&stream, stream.len, &s_jpeg_out, k_jpeg_out_len, &w, &h);
 }
 
 test "jpeg MC/DC: unsupported-SOFn 4-condition classifier" {

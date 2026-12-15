@@ -20,7 +20,7 @@ Anything not grounded in the codebase is intentionally omitted.
 | MRAM (code)   | `0x02000000` | 1 MiB           | Non-volatile code + rodata + vectors + OFS   | `libs/ra8_board_ek_ra8d2/ld/linker_script.ld` (`MRAM`) |
 | Factory cal   | `0x02C1EDA0` | (TSN cal block) | TSN factory-calibration data window          | `libs/ra8_hal/inc/ra8_tsn_regs.h`      |
 | DTCM          | `0x20000000` | 64 KiB          | Cortex-M85 data tightly-coupled mem          | `libs/ra8_board_ek_ra8d2/ld/linker_script.ld` (`DTCM`) |
-| SRAM (ECC)    | `0x22000000` | 1664 KiB        | Main SRAM, ECC-protected, secure alias       | `k_ra8_mem_sram_size` in `libs/ra8_core/inc/ra8_device.h`; `libs/ra8_board_ek_ra8d2/ld/linker_script.ld` (`SRAM`, the low 1024 KiB less the 256-byte NOINIT carve-out) |
+| SRAM (ECC)    | `0x22000000` | 1664 KiB        | Main SRAM, ECC-protected, secure alias       | `k_ra8_mem_sram_size` in `libs/fw_core/inc/ra8_device.h`; `libs/ra8_board_ek_ra8d2/ld/linker_script.ld` (`SRAM`, the low 1024 KiB less the 256-byte NOINIT carve-out) |
 | SRAM NS alias | `0x22100000` | 640 KiB         | Non-secure single-image alias of SRAM        | `libs/ra8_board_ek_ra8d2/ld/linker_script.ld` (`NS_SRAM`) |
 | MRAM NS alias | `0x02080000` | 512 KiB         | Non-secure single-image alias of MRAM        | `libs/ra8_board_ek_ra8d2/ld/linker_script.ld` (`NS_MRAM`) |
 | External SDRAM| `0x68000000` | 64 MiB on EK    | Driven by SDRAMC, EK-RA8D2 v1 populates 64MB | `libs/ra8_board_ek_ra8d2/ld/linker_script.ld` (`SDRAM`) |
@@ -44,7 +44,7 @@ Notes on the core memory layout:
   see `libs/ra8_hal/src/internal/sdramc.zig`
   (`"sdramc_init (64 MiB @ 0x68000000)"`).
 - The xSPI / Octo-SPI memory-mapped (XIP) read windows are pinned as typed
-  enums in `libs/ra8_core/inc/ra8_device.h`: `k_ra8_mem_ospi_cs0_base =
+  enums in `libs/fw_core/inc/ra8_device.h`: `k_ra8_mem_ospi_cs0_base =
   0x80000000` and `k_ra8_mem_ospi_cs1_base = 0x90000000`. The board layer
   names the populated part at CS0 (`k_ra8_board_xspi_flash_base` in
   `libs/ra8_board_ek_ra8d2/inc/ra8_board_ek_ra8d2_peripherals.h`). The xSPI

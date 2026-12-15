@@ -185,8 +185,8 @@ extern fn ra8_io_spi_bus_as_ops(bus: *const Ra8IoSpiBus, out: *Ra8SpiBusOps) c_i
 extern fn ra8_epaper_waveform_cfg_for_lut(lut: [*:0]const u8, out_cfg: *Ra8EpaperWaveformCfg) c_int;
 extern fn ra8_epaper_get_vcom(out_mv: *u16) c_int;
 extern fn ra8_epaper_set_vcom(mv: u16) c_int;
-extern fn ra8_epd_cal_resolve(cfg: *const Ra8EpdCalCfg, out_result: *Ra8EpdCalResult) c_int;
-extern fn ra8_epd_cal_apply(cfg: *const Ra8EpdCalCfg, result: *const Ra8EpdCalResult) c_int;
+extern fn fw_epd_cal_resolve(cfg: *const Ra8EpdCalCfg, out_result: *Ra8EpdCalResult) c_int;
+extern fn fw_epd_cal_apply(cfg: *const Ra8EpdCalCfg, result: *const Ra8EpdCalResult) c_int;
 extern fn display_init(cfg: *const DisplayCfg, out_handle: *?*anyopaque) c_int;
 extern fn display_get_caps(d: *const anyopaque, out: *DisplayCaps) c_int;
 extern fn display_get_framebuffer(d: *const anyopaque, out: *DisplayFb) c_int;
@@ -318,10 +318,10 @@ fn epCalibrateVcom() bool {
         .has_provisioned = false,
     };
     var cal = Ra8EpdCalResult{};
-    if (ra8_epd_cal_resolve(&cal_cfg, &cal) != k_ra8_ok) {
+    if (fw_epd_cal_resolve(&cal_cfg, &cal) != k_ra8_ok) {
         return false;
     }
-    return ra8_epd_cal_apply(&cal_cfg, &cal) == k_ra8_ok;
+    return fw_epd_cal_apply(&cal_cfg, &cal) == k_ra8_ok;
 }
 
 fn epPaintChecker() void {

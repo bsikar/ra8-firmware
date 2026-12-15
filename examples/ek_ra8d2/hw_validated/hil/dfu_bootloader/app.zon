@@ -6,7 +6,7 @@
     .libs = .{
         "ra8_dfu_device",
         "ra8_dfu",
-        "ra8_psa_crypto",
+        "fw_psa_crypto",
         "ra8_rot_launch",
         "ra8_rot",
     },
@@ -17,9 +17,9 @@
     .local = .{
         .defines = .{"-DRA8_ENABLE_ROOT_OF_TRUST"},
         .include_dirs = .{
-            "libs/ra8_psa_crypto/inc",
+            "libs/fw_psa_crypto/inc",
             "libs/ra8_dfu/inc",
         },
-        .zig_archives = .{.{ .dep = "ra8_tls", .artifact = "ra8_tls_compat" }},
+        .zig_archives = .{.{ .dep = "fw_tls", .artifact = "fw_tls_compat" }},
     },
 }

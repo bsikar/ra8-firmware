@@ -159,7 +159,7 @@ pub fn shReaderFirstContent() u32 {
 }
 
 pub fn shReaderRender() void {
-    _ = sh.ra8_gfx_clear(sh.k_sh_col_card);
+    _ = sh.fw_gfx_clear(sh.k_sh_col_card);
     var right: [sh.k_sh_linebuf]u8 = @splat(0);
     var rp: usize = 0;
     right[0] = 'C';
@@ -188,7 +188,7 @@ pub fn shReaderRender() void {
         sh.cBytesCopy(&line, @as([*]const u8, &sh.g_sh.text) + sh.g_sh.lines[li].off, len);
         line[len] = 0;
         const y: i32 = @as(i32, @intCast(sh.k_sh_bar_h + sh.k_sh_card_pad)) + (@as(i32, @intCast(r)) * @as(i32, @intCast(sh.k_sh_line_h)));
-        _ = sh.ra8_gfx_text_out(@intCast(sh.k_sh_pad), y, @ptrCast(&line), &sh.ra8_gfx_font_8x16, sh.k_sh_col_ink, sh.k_sh_col_card);
+        _ = sh.fw_gfx_text_out(@intCast(sh.k_sh_pad), y, @ptrCast(&line), &sh.fw_gfx_font_8x16, sh.k_sh_col_ink, sh.k_sh_col_card);
     }
 }
 

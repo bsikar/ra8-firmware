@@ -8,8 +8,8 @@ const c = @import("c");
 const wav = @import("wav");
 const board_zig = @import("ra8_board_ek_ra8d2");
 
-var s_audio_source: c.ra8_audio_source_t = undefined;
-var s_audio_state: c.ra8_audio_source_pdm_state_t = undefined;
+var s_audio_source: c.fw_audio_source_t = undefined;
+var s_audio_state: c.fw_audio_source_pdm_state_t = undefined;
 var s_audio_frame: [wav.frame_samples]i32 align(4) = @splat(0);
 
 var s_audio_ring: [wav.bank_count][wav.ring_samples]i32 align(32) linksection(".sdram_data") =
@@ -19,7 +19,7 @@ var s_audio_wav: [wav.wav_capacity]u8 align(8) linksection(".sdram_data") = @spl
 var s_audio_active_bank: u8 = 0;
 var s_audio_banks: [wav.bank_count]wav.AudioBank = .{ .{}, .{} };
 
-fn onAudioFrame(ctx: ?*anyopaque, frame_opt: ?*const c.ra8_audio_frame_t) callconv(.c) void {
+fn onAudioFrame(ctx: ?*anyopaque, frame_opt: ?*const c.fw_audio_frame_t) callconv(.c) void {
     _ = ctx;
     const frame = frame_opt orelse return;
     const data_ptr = frame.data orelse return;
@@ -41,7 +41,7 @@ pub export fn c6_cam_audio_start() callconv(.c) c.ra8_err_t {
     if (board.sample_rate_hz != wav.rate_hz) return c.k_ra8_err_invalid_state;
 
     const pdm_cfg: *const c.ra8_pdm_channel_cfg_t = @ptrCast(&board.pdm);
-    const cfg: c.ra8_audio_source_pdm_cfg_t = .{
+    const cfg: c.fw_audio_source_pdm_cfg_t = .{
         .pdm = pdm_cfg.*,
         .sample_rate_hz = board.sample_rate_hz,
         .samples_per_frame = wav.frame_samples,
@@ -52,16 +52,16 @@ pub export fn c6_cam_audio_start() callconv(.c) c.ra8_err_t {
         .valid_bits = board.valid_bits,
         .irq_priority = wav.irq_priority,
     };
-    err = c.ra8_audio_source_pdm_init(&s_audio_source, &s_audio_state, &cfg);
+    err = c.fw_audio_source_pdm_init(&s_audio_source, &s_audio_state, &cfg);
     if (err != c.k_ra8_ok) return err;
 
-    const buffer: c.ra8_audio_buffer_t = .{
+    const buffer: c.fw_audio_buffer_t = .{
         .data = &s_audio_frame,
         .capacity = @sizeOf(@TypeOf(s_audio_frame)),
     };
-    err = c.ra8_audio_source_stream_start(&s_audio_source, &buffer, onAudioFrame, null);
+    err = c.fw_audio_source_stream_start(&s_audio_source, &buffer, onAudioFrame, null);
     if (err != c.k_ra8_ok) {
-        _ = c.ra8_audio_source_stop(&s_audio_source);
+        _ = c.fw_audio_source_stop(&s_audio_source);
     }
     return err;
 }

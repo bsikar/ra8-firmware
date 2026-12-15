@@ -9,7 +9,7 @@ table and file operations, pluggable filesystem formats, a page/block cache,
 and media-independent storage adapters. `ra8_io.h` pulls in the whole facade;
 a single backend or feature header can be included on its own instead. Content
 compression is an opt-in app-domain component under
-`apps/shared_libs/compress/`, not part of this platform fabric.
+`apps/shared_libs/fw_compress/`, not part of this platform fabric.
 
 `ra8_io` is tagged `[Ring 4 / PAL]`, and most of what is surprising about its
 shape follows from that one fact.
@@ -18,7 +18,7 @@ shape follows from that one fact.
 
 `ra8_io_blockdev` is read / write / erase over 512-byte logical blocks -- the
 storage fabric that filesystems and caches sit on. `ra8_vsource` (over in
-`ra8_mem`) is a read-only byte-offset view feeding the page cache, and
+`fw_mem`) is a read-only byte-offset view feeding the page cache, and
 binds a generic `offset -> bytes` callback so that layer carries no storage
 dependency at all.
 

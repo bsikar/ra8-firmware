@@ -76,9 +76,9 @@ extern fn ra8_board_bringup(cfg: *const abi.BringupCfg, out: *abi.BringupOut) u3
 extern fn ra8_sdramc_init() u32;
 extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u32;
 extern fn ra8_isr_globals_enable() void;
-extern fn ra8_gfx_init(fb: *anyopaque, width: u16, height: u16, format: u8) u32;
-extern fn ra8_gfx_clear(color: u32) u32;
-extern fn ra8_gfx_blit_gray8(src: [*]const u8, w: i32, h: i32, dst_x: i32, dst_y: i32) u32;
+extern fn fw_gfx_init(fb: *anyopaque, width: u16, height: u16, format: u8) u32;
+extern fn fw_gfx_clear(color: u32) u32;
+extern fn fw_gfx_blit_gray8(src: [*]const u8, w: i32, h: i32, dst_x: i32, dst_y: i32) u32;
 extern fn book_validate(base: *const anyopaque, size: usize) u32;
 extern fn book_chapter_to_xhtml(
     base: *const anyopaque,
@@ -177,7 +177,7 @@ fn renderAll(out_hash: *u32) u32 {
     _ = reflow_get_page_count(&s_engine, &pages);
     var hsh: u32 = k_erb_fnv_offset;
     for (0..pages) |p| {
-        _ = ra8_gfx_clear(k_erb_bg);
+        _ = fw_gfx_clear(k_erb_bg);
         _ = reflow_render_page(&s_engine, @intCast(p), &s_framebuffer);
         hsh = hashFb(hsh);
     }
@@ -242,8 +242,8 @@ fn renderImage() void {
         panicHalt("ereader-rabook-hil: FAIL book\r\n");
     }
 
-    _ = ra8_gfx_clear(k_erb_bg);
-    _ = ra8_gfx_blit_gray8(px, im.width, im.height, 0, 0);
+    _ = fw_gfx_clear(k_erb_bg);
+    _ = fw_gfx_blit_gray8(px, im.width, im.height, 0, 0);
 
     print(" img ");
     printUint(im.width);
@@ -270,7 +270,7 @@ export fn main() callconv(.c) void {
     }
     const chapters = bookHeader(book).chapter_count;
 
-    if (ra8_gfx_init(&s_framebuffer, k_erb_fb_w, k_erb_fb_h, k_ra8_gfx_format_rgb565) != k_ra8_ok) {
+    if (fw_gfx_init(&s_framebuffer, k_erb_fb_w, k_erb_fb_h, k_ra8_gfx_format_rgb565) != k_ra8_ok) {
         panicHalt("ereader-rabook-hil: FAIL init\r\n");
     }
     if (reflow_init(

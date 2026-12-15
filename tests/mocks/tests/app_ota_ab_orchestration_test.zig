@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Integration test: A/B OTA orchestration demo logic + ra8_ota flow.
+//! Integration test: A/B OTA orchestration demo logic + fw_ota flow.
 //! Mirrors examples/ek_ra8d2/hw_pending/ota_ab_orchestration/src/main.c.
 
 const std = @import("std");
@@ -11,7 +11,7 @@ const k_t_outcome_committed: u8 = 0;
 const k_t_outcome_rolled_back: u8 = 1;
 const k_t_outcome_indeterminate: u8 = 2;
 
-fn tClassify(result: c.ra8_err_t, state: c.ra8_ota_state_t) u8 {
+fn tClassify(result: c.ra8_err_t, state: c.fw_ota_state_t) u8 {
     if (result == c.k_ra8_ok and state == c.k_ra8_ota_state_done) {
         return k_t_outcome_committed;
     }
@@ -136,8 +136,8 @@ fn tFlashSetStartup(ctx: ?*anyopaque, which_bank: u8, persistent: bool) callconv
     return c.k_ra8_ok;
 }
 
-fn tMakeCfg(cfg: *c.ra8_ota_cfg_t) void {
-    cfg.* = std.mem.zeroes(c.ra8_ota_cfg_t);
+fn tMakeCfg(cfg: *c.fw_ota_cfg_t) void {
+    cfg.* = std.mem.zeroes(c.fw_ota_cfg_t);
     const url = "local://demo";
     @memcpy(cfg.manifest_url[0..url.len], url);
     cfg.pubkey_handle = k_t_demo_pubkey;
@@ -160,8 +160,8 @@ fn tMakeCfg(cfg: *c.ra8_ota_cfg_t) void {
     cfg.flash.ctx = null;
 }
 
-fn tMakeManifest(m: *c.ra8_ota_manifest_t) void {
-    m.* = std.mem.zeroes(c.ra8_ota_manifest_t);
+fn tMakeManifest(m: *c.fw_ota_manifest_t) void {
+    m.* = std.mem.zeroes(c.fw_ota_manifest_t);
     const ver = "1.0.1";
     const img_url = "local://demo/app.bin";
     @memcpy(m.version[0..ver.len], ver);
@@ -188,26 +188,26 @@ fn tPrepImages() !void {
     );
 }
 
-fn tRun(source: []const u8, m: *const c.ra8_ota_manifest_t) !u8 {
+fn tRun(source: []const u8, m: *const c.fw_ota_manifest_t) !u8 {
     s_flash = .{};
     s_net.data = source.ptr;
     s_net.len = k_t_image_bytes;
     s_net.pos = 0;
 
-    var cfg = std.mem.zeroes(c.ra8_ota_cfg_t);
+    var cfg = std.mem.zeroes(c.fw_ota_cfg_t);
     tMakeCfg(&cfg);
-    _ = c.ra8_ota_deinit();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ota_init(&cfg));
+    _ = c.fw_ota_deinit();
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_ota_init(&cfg));
 
-    var r = c.ra8_ota_download_to_inactive_bank(m);
+    var r = c.fw_ota_download_to_inactive_bank(m);
     if (r == c.k_ra8_ok) {
-        r = c.ra8_ota_verify_signature(m);
+        r = c.fw_ota_verify_signature(m);
     }
     if (r == c.k_ra8_ok) {
-        r = c.ra8_ota_commit_and_reboot();
+        r = c.fw_ota_commit_and_reboot();
     }
-    const st = c.ra8_ota_get_state();
-    _ = c.ra8_ota_deinit();
+    const st = c.fw_ota_get_state();
+    _ = c.fw_ota_deinit();
     return tClassify(r, st);
 }
 
@@ -235,7 +235,7 @@ test "ota_ab: verdict MC/DC" {
 
 test "ota_ab: commit path" {
     try tPrepImages();
-    var m = std.mem.zeroes(c.ra8_ota_manifest_t);
+    var m = std.mem.zeroes(c.fw_ota_manifest_t);
     tMakeManifest(&m);
 
     const out = try tRun(&s_image_good, &m);
@@ -246,7 +246,7 @@ test "ota_ab: commit path" {
 
 test "ota_ab: rollback path" {
     try tPrepImages();
-    var m = std.mem.zeroes(c.ra8_ota_manifest_t);
+    var m = std.mem.zeroes(c.fw_ota_manifest_t);
     tMakeManifest(&m);
 
     const out = try tRun(&s_image_bad, &m);
@@ -256,7 +256,7 @@ test "ota_ab: rollback path" {
 
 test "ota_ab: full verdict" {
     try tPrepImages();
-    var m = std.mem.zeroes(c.ra8_ota_manifest_t);
+    var m = std.mem.zeroes(c.fw_ota_manifest_t);
     tMakeManifest(&m);
 
     const committed = (try tRun(&s_image_good, &m)) == k_t_outcome_committed;

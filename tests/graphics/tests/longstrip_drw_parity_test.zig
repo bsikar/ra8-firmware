@@ -41,7 +41,7 @@ var s_atlas: [k_p_atlas]u8 = @splat(0);
 var s_cells: [k_p_cells * k_p_width * k_p_band_h * k_p_bpp]u8 = @splat(0);
 var s_keys: [k_p_cells]c.ra8_tile_key_t = @splat(.{});
 var s_dims: [k_p_cells]c.ra8_tile_dims_t = @splat(.{});
-var s_meta: [k_p_cells]c.ra8_keycache_cell_t = @splat(.{});
+var s_meta: [k_p_cells]c.fw_keycache_cell_t = @splat(.{});
 var s_buckets: [k_p_buckets]i32 = @splat(0);
 var s_sw_fb: [@as(usize, k_p_view_w) * @as(usize, k_p_view_h)]u16 = @splat(0);
 var s_stage: [@as(usize, k_p_view_w) * @as(usize, k_p_view_h)]u16 = @splat(0);
@@ -173,7 +173,7 @@ fn internalHwFillAdapter(
 
 fn internalOpenParityStrip(
     wt: *c.longstrip_t,
-    cache: *c.ra8_tile_cache_t,
+    cache: *c.fw_tile_cache_t,
     tgt: *c.longstrip_target_t,
     store: *c.jof_memstore_t,
     dctx: *c.longstrip_decode_ctx_t,
@@ -183,7 +183,7 @@ fn internalOpenParityStrip(
     dctx.* = .{ .pread = c.jof_memstore_pread, .pread_ctx = store };
     try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.jof_parse(c.jof_memstore_pread, store, total, &dctx.info));
 
-    const ccfg = c.ra8_tile_cache_cfg_t{
+    const ccfg = c.fw_tile_cache_cfg_t{
         .cell_mem = &s_cells,
         .cell_bytes = k_p_width * k_p_band_h * k_p_bpp,
         .cell_count = k_p_cells,
@@ -195,7 +195,7 @@ fn internalOpenParityStrip(
         .decode = c.longstrip_tile_decode,
         .decode_ctx = dctx,
     };
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_tile_cache_init(cache, &ccfg));
+    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.fw_tile_cache_init(cache, &ccfg));
 
     const cfg = c.longstrip_cfg_t{
         .pread = c.jof_memstore_pread,
@@ -241,7 +241,7 @@ test "longstrip_drw_parity: SW vs DRW+MVE bit-exact across scroll" {
         },
     };
     var wt: c.longstrip_t = .{};
-    var cache: c.ra8_tile_cache_t = .{};
+    var cache: c.fw_tile_cache_t = .{};
     var store: c.jof_memstore_t = .{};
     var dctx: c.longstrip_decode_ctx_t = .{};
     try internalOpenParityStrip(&wt, &cache, &tgt, &store, &dctx);

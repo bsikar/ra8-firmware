@@ -40,7 +40,7 @@ typedef struct {
   void* mount_ctx;
   /** VFS must invoke format unmount. */
   bool owned;
-  /** Context is a native ra8_fs mount. */
+  /** Context is a native fw_fs mount. */
   bool native;
   /** Slot is occupied. */
   bool in_use;

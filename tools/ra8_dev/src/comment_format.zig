@@ -18,7 +18,7 @@ const scan_roots = [_][]const u8{ "libs", "port", "examples", "tools", "apps", "
 const exclude_fragments = [_][]const u8{
     "libs/third_party/",
     "apps/shared_libs/third_party/",
-    "libs/ra8_fonts/",
+    "libs/fw_fonts/",
 };
 const source_suffixes = [_][]const u8{
     ".c", ".h", ".cpp", ".hpp", ".cc", ".cxx", ".hh", ".hxx", ".m", ".mm", ".inl",

@@ -5,7 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
-const ra8_core = @import("ra8_core");
+const fw_core = @import("fw_core");
 
 const k_test_usb_ep_hid_in: u8 = 0x81;
 const k_test_usb_hid_max_packet: u16 = 8;
@@ -22,7 +22,7 @@ fn testUsbEventCb(ctx: ?*anyopaque, speed: c.ra8_usb_speed_t, event_mask: u16) c
 
 fn resetWorld() void {
     c.ra8_fake_mmap_reset();
-    ra8_core.pin_validator.reset();
+    fw_core.pin_validator.reset();
     _ = c.ra8_usb_pal_deinit();
     s_last_event_mask = 0;
     s_last_event_speed = c.k_ra8_usb_speed_fs;

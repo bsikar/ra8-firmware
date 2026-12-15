@@ -384,7 +384,7 @@ void ra8_board_camera_delay_ms(void* ctx, uint32_t milliseconds);
  * @details
  * Binds RIIC1 into a board-owned ::ra8_io_i2c_bus_t and publishes it as an
  * ::ra8_i2c_bus_ops_t, the path ::ra8_board_touch_open already takes. A
- * sensor driver that consumes the seam (`ra8_ov5640_bind_i2c`) then needs no
+ * sensor driver that consumes the seam (`fw_ov5640_bind_i2c`) then needs no
  * board-specific callbacks. The handle backing the ops has static storage
  * duration, so the ops outlive the call; the bus must already be up.
  *

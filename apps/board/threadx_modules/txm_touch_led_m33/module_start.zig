@@ -6,11 +6,11 @@
 //! and draws a dark slate region, polls `touchEvent()` for a screen press, and
 //! lights LED0 while repainting the region green, then exits cleanly (`exit(0)`).
 //!
-//! Every kernel boundary is crossed through `ra8_app_api_t` shims
-//! (`libs/ra8_app/src/internal/api/module.zig`): no hardware or kernel
+//! Every kernel boundary is crossed through `fw_app_api_t` shims
+//! (`libs/fw_app/src/internal/api/module.zig`): no hardware or kernel
 //! pointer is visible inside the module.
 
-const api = @import("ra8_app_api");
+const api = @import("fw_app_api");
 const Api = api.Api;
 const abi = api.abi;
 

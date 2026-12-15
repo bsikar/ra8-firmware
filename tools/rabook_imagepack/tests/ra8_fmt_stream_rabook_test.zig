@@ -118,14 +118,14 @@ fn internalReport(opaque_ctx: ?*anyopaque, bytes: [*c]const u8, len: usize) call
 fn internalBuild(corrupt_inner: bool) !u32 {
     s_fixture = std.mem.zeroes(c.ra8_test_rabook_fixture_t);
     @memset(&s_rbkc, 0);
-    var ctx: c.ra8_rabook_ctx_t = std.mem.zeroes(c.ra8_rabook_ctx_t);
+    var ctx: c.fw_rabook_ctx_t = std.mem.zeroes(c.fw_rabook_ctx_t);
     c.ra8_test_rabook_init(&s_fixture, &ctx);
     var roundtrip: c.ra8_test_rabook_roundtrip_t = std.mem.zeroes(c.ra8_test_rabook_roundtrip_t);
     c.ra8_test_rabook_populate(&s_fixture, &ctx, &roundtrip, false);
 
     var blob: ?*const anyopaque = null;
     var flat_len: u32 = 0;
-    if (c.ra8_rabook_finalize(&ctx, &blob, &flat_len) != c.k_ra8_ok) return error.TestFailed;
+    if (c.fw_rabook_finalize(&ctx, &blob, &flat_len) != c.k_ra8_ok) return error.TestFailed;
     if (@as(?*const anyopaque, @ptrCast(&s_fixture.out)) != blob) return error.TestFailed;
     if (corrupt_inner) {
         s_fixture.out[flat_len - 1] ^= 0x01;
@@ -141,7 +141,7 @@ fn internalBuild(corrupt_inner: bool) !u32 {
         .len = 0,
         .cap = s_rbkc.len,
     };
-    var ws: c.ra8_rabook_container_workspace_t = .{
+    var ws: c.fw_rabook_container_workspace_t = .{
         .input = &s_input,
         .compressed = &s_compressed,
         .compressor = &s_compressor,
@@ -152,7 +152,7 @@ fn internalBuild(corrupt_inner: bool) !u32 {
         .offset_cap = k_test_table_cap,
     };
     var rbkc_len: u64 = 0;
-    if (c.ra8_rabook_container_write(
+    if (c.fw_rabook_container_write(
         internalFlatRead,
         &flat,
         flat_len,
@@ -174,13 +174,13 @@ fn internalInspect(
     table_cap: u32,
     capture: *TestReport,
 ) c.ra8_err_t {
-    const source: c.ra8_fmt_source_t = .{
+    const source: c.fw_fmt_source_t = .{
         .read_at = internalReadAt,
         .validate = internalValidate,
         .ctx = object,
         .size = object.len,
     };
-    var workspace: c.ra8_fmt_rabook_inspect_workspace_t = .{
+    var workspace: c.fw_fmt_rabook_inspect_workspace_t = .{
         .table = &s_inspect_table,
         .table_cap = table_cap,
         .compressed = &s_inspect_compressed,
@@ -190,11 +190,11 @@ fn internalInspect(
         .scratch = &s_inspect_scratch,
         .scratch_cap = s_inspect_scratch.len,
     };
-    const report: c.ra8_fmt_sink_t = .{
+    const report: c.fw_fmt_sink_t = .{
         .write = internalReport,
         .ctx = capture,
     };
-    return c.ra8_fmt_rabook_inspect_stream(&source, verbose, &workspace, &report);
+    return c.fw_fmt_rabook_inspect_stream(&source, verbose, &workspace, &report);
 }
 
 fn testValid() !void {

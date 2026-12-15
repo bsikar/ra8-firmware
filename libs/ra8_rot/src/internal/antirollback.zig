@@ -11,7 +11,7 @@
 //! backend, `tests/antirollback_test.zig` can drive every happy, boundary, and
 //! fault path deterministically on the host.
 
-/// `ra8_err_t` codes (`libs/ra8_core/inc/ra8_err.h`).
+/// `ra8_err_t` codes (`libs/fw_core/inc/ra8_err.h`).
 pub const Err = struct {
     pub const ok: u16 = 0;
     pub const invalid_arg: u16 = 0x103;

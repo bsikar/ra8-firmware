@@ -183,7 +183,7 @@ document; click through before disagreeing with a finding.
 
 ## 8. PR conventions
 
-* **Conventional commit subjects.** Examples: `fuzz: add ra8_tls
+* **Conventional commit subjects.** Examples: `fuzz: add fw_tls
   harness`, `hal: ra8_gpt sets PMR before PFS`, `tests: cover the
   ra8_net_arp duplicate-IP path`. Keep the subject under 70 characters.
 * **No AI attribution.** Do not add `Co-Authored-By: Claude`, <!-- AI-OK: quoting the banned footer -->

@@ -30,7 +30,7 @@ pub const MpuError = enum(u16) {
 /// Component tag on the library log lines, matching `s_tag` from C.
 const tag: [*:0]const u8 = "MPU";
 
-const ra8_log_emit_error = @import("ra8_core").log.emitError;
+const ra8_log_emit_error = @import("fw_core").log.emitError;
 const hal_abi = @import("ra8_hal").abi;
 
 // The host build routes the barriers through the stub translation unit the C

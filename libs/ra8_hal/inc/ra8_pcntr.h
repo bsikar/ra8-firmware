@@ -10,7 +10,7 @@
  * A deliberately tiny, header-only GPIO primitive built directly on the per-port
  * PCNTR registers (`ra8_port_regs.h`). It exists so the secondary Cortex-M33
  * (CPU1) image -- which is built `-ffreestanding` and links **no** `ra8_hal`
- * (its only project include path is `libs/ra8_core/inc`, plus `libs/ra8_hal/inc`
+ * (its only project include path is `libs/fw_core/inc`, plus `libs/ra8_hal/inc`
  * for the two freestanding-clean PORT headers) -- can drive an on-chip pin
  * through a HAL call instead of hand-rolling raw MMIO.
  *

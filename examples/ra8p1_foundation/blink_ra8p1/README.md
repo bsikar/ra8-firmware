@@ -1,7 +1,7 @@
 # blink_ra8p1
 
 A minimal LED blink whose only job is to prove the RA8 multi-chip foundation:
-that `ra8_core` and `ra8_hal` compile and link for the Renesas RA8P1, not just
+that `fw_core` and `ra8_hal` compile and link for the Renesas RA8P1, not just
 the RA8D2. Everything else in this tier stands on it.
 
 The RA8P1 toolchain file includes the RA8D2 one -- identical Cortex-M85

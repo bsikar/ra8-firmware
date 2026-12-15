@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! The `ra8_ipif` host harness running over the first-party POSIX ThreadX
-//! compatibility shim (`libs/ra8_zig_rtos/src/tx_compat_posix.zig`) and NetX Duo.
+//! compatibility shim (`libs/fw_rtos/src/tx_compat_posix.zig`) and NetX Duo.
 //! Zero Eclipse ThreadX code is compiled or linked (`RA8FW-1621`).
 
 const std = @import("std");
@@ -19,16 +19,16 @@ pub const vendored_flags = [_][]const u8{
 };
 
 pub const first_party_sources = [_][]const u8{
-    "libs/ra8_zig_tcpip/src/ra8_ipif.zig",
-    "libs/ra8_zig_tcpip/tests/host/netx_ipif_harness.zig",
-    "libs/ra8_zig_rtos/src/tx_compat_posix.zig",
+    "libs/ra8_tcpip/src/ra8_ipif.zig",
+    "libs/ra8_tcpip/tests/host/netx_ipif_harness.zig",
+    "libs/fw_rtos/src/tx_compat_posix.zig",
 };
 pub const first_party_flags = [_][]const u8{ "-std=c23", "-DTX_INCLUDE_USER_DEFINE_FILE", "-fno-sanitize=undefined" };
 
 pub const include_paths = [_][]const u8{
-    "libs/ra8_zig_rtos/inc",
-    "libs/ra8_core/inc",
-    "libs/ra8_wifi/inc",
+    "libs/fw_rtos/inc",
+    "libs/fw_core/inc",
+    "libs/fw_wifi/inc",
 };
 
 fn cBasenames(b: *std.Build, dir_path: []const u8) []const []const u8 {
@@ -85,7 +85,7 @@ pub fn add(
     translator.defineCMacro("alignof", "_Alignof");
     translator.defineCMacro("nullptr", "((void*)0)");
     translator.defineCMacro("TX_INCLUDE_USER_DEFINE_FILE", "1");
-    const tcpip_dep = b.dependency("ra8_zig_tcpip", .{
+    const tcpip_dep = b.dependency("ra8_tcpip", .{
         .target = target,
         .optimize = optimize,
     });
@@ -138,7 +138,7 @@ pub fn add(
             .flags = &vendored_flags,
         });
     }
-    module.linkLibrary(tcpip_dep.artifact("ra8_zig_tcpip_compat"));
+    module.linkLibrary(tcpip_dep.artifact("ra8_tcpip_compat"));
     module.linkSystemLibrary("pthread", .{});
     module.linkSystemLibrary("m", .{});
 

@@ -5,7 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
-const ra8_core = @import("ra8_core");
+const fw_core = @import("fw_core");
 
 const k_test_mpu_mram_base: usize = c.k_ra8_board_mram_base;
 const k_test_mpu_sram_base: usize = c.k_ra8_board_sram_base;
@@ -23,7 +23,7 @@ const k_test_mpu_mair0_word: u32 = (@as(u32, k_test_mpu_mair0_device) << 8) | @a
 
 fn resetWorld() void {
     c.ra8_fake_mmap_reset();
-    ra8_core.pin_validator.reset();
+    fw_core.pin_validator.reset();
     c.ra8_mpu_regs().*.TYPE = k_test_mpu_dregion16;
 }
 

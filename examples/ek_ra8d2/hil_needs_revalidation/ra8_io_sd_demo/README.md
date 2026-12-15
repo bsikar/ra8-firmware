@@ -3,7 +3,7 @@
 Proves the `ra8_io` fabric's swappable-backend promise: the same
 VFS API that `ra8_io_demo` runs over a RAM disk, running over a microSD card by
 swapping only the block device. Everything above `ra8_io_blockdev_sdspi_init` is
-identical -- the `ra8_fs` bridge, the format and mount, the VFS mount, `mkdir`, a
+identical -- the `fw_fs` bridge, the format and mount, the VFS mount, `mkdir`, a
 write, a read-back and a byte-compare against a deterministic payload. Every
 return value is checked and the first failing step parks the CPU.
 

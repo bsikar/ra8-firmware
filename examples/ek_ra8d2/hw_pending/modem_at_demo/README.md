@@ -1,6 +1,6 @@
 # modem_at_demo
 
-Drives the `libs/ra8_modem_at` cellular AT command/response driver against a 3GPP
+Drives the `libs/fw_modem_at` cellular AT command/response driver against a 3GPP
 AT-command modem (SIM7600 / Quectel BG95 class) over the MikroBUS UART on SCI
 channel 7 -- a MikroE cellular Click presents its modem UART on exactly
 those pads.
@@ -27,7 +27,7 @@ provisioned SIM and an antenna, none of which is on the bench.
 
 The **AT protocol itself is faithfully modelled** off-target -- an SCI7
 AT-responder answers the exact script above, including the `+CREG` URC and the
-`+CME ERROR` for the unsupported command -- so `ra8_modem_at` -> `ra8_sci` runs
+`+CME ERROR` for the unsupported command -- so `fw_modem_at` -> `ra8_sci` runs
 byte-for-byte as it would on silicon and the state machine completes with zero
 skips. Only the RF link is unmodelled, and the antenna is the only unproven link
 in the chain.

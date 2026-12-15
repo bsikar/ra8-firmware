@@ -4,10 +4,10 @@
 const std = @import("std");
 const degrade = @import("degrade.zig");
 
-// The ra8_jpeg software implementations currently use shared static working
+// The fw_jpeg software implementations currently use shared static working
 // state, despite stale thread-safe declarations in the public header. This
 // single-threaded application never calls the codec concurrently.
-const jpeg = @import("ra8_jpeg");
+const jpeg = @import("fw_jpeg");
 
 pub const CodecFailure = struct { code: u32 };
 pub const DimensionsResult = union(enum) { value: degrade.Dimensions, failure: CodecFailure };

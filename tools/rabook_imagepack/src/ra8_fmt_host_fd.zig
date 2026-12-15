@@ -29,7 +29,7 @@ fn internalPread(
     len: usize,
     got: ?*usize,
 ) callconv(.c) c.ra8_err_t {
-    const source: *internal.ra8_fmt_host_source_t = @ptrCast(@alignCast(ctx orelse return c.k_ra8_err_null_ptr));
+    const source: *internal.fw_fmt_host_source_t = @ptrCast(@alignCast(ctx orelse return c.k_ra8_err_null_ptr));
     const got_ptr = got orelse return c.k_ra8_err_null_ptr;
     if (bytes == null and len != 0) {
         return c.k_ra8_err_null_ptr;
@@ -60,7 +60,7 @@ fn internalFdWrite(
     bytes: ?[*]const u8,
     len: usize,
 ) callconv(.c) c.ra8_err_t {
-    const sink: *internal.ra8_fmt_host_fd_sink_t = @ptrCast(@alignCast(ctx orelse return c.k_ra8_err_null_ptr));
+    const sink: *internal.fw_fmt_host_fd_sink_t = @ptrCast(@alignCast(ctx orelse return c.k_ra8_err_null_ptr));
     if (bytes == null and len != 0) {
         return c.k_ra8_err_null_ptr;
     }
@@ -117,7 +117,7 @@ fn splitPath(
     return copyBoundedZ(parent, ".");
 }
 
-fn buildStageName(state: *internal.ra8_fmt_host_transaction_t, attempt: u32) c.ra8_err_t {
+fn buildStageName(state: *internal.fw_fmt_host_transaction_t, attempt: u32) c.ra8_err_t {
     const leaf_slice = std.mem.sliceTo(&state.final_name, 0);
     const pid: u64 = @intCast(c.getpid());
     const built = std.fmt.bufPrint(state.stage_name[0 .. state.stage_name.len - 1], ".{s}.ra8tmp.{d}.{d}", .{
@@ -142,11 +142,11 @@ fn internalTransactionAppend(
     bytes: ?[*]const u8,
     len: usize,
 ) callconv(.c) c.ra8_err_t {
-    const state: *internal.ra8_fmt_host_transaction_t = @ptrCast(@alignCast(ctx orelse return c.k_ra8_err_invalid_state));
+    const state: *internal.fw_fmt_host_transaction_t = @ptrCast(@alignCast(ctx orelse return c.k_ra8_err_invalid_state));
     if (!state.active or (bytes == null and len != 0)) {
         return c.k_ra8_err_invalid_state;
     }
-    var sink: internal.ra8_fmt_host_fd_sink_t = .{ .fd = state.stage_fd };
+    var sink: internal.fw_fmt_host_fd_sink_t = .{ .fd = state.stage_fd };
     const rc = internalFdWrite(&sink, bytes, len);
     if (rc == c.k_ra8_ok) {
         state.position += len;
@@ -155,7 +155,7 @@ fn internalTransactionAppend(
 }
 
 fn internalTransactionAbort(ctx: ?*anyopaque) callconv(.c) void {
-    const state: *internal.ra8_fmt_host_transaction_t = @ptrCast(@alignCast(ctx orelse return));
+    const state: *internal.fw_fmt_host_transaction_t = @ptrCast(@alignCast(ctx orelse return));
     if (state.stage_fd >= 0) {
         _ = c.close(state.stage_fd);
         state.stage_fd = -1;
@@ -172,7 +172,7 @@ fn internalTransactionAbort(ctx: ?*anyopaque) callconv(.c) void {
 }
 
 fn internalTransactionCommit(ctx: ?*anyopaque) callconv(.c) c.ra8_err_t {
-    const state: *internal.ra8_fmt_host_transaction_t = @ptrCast(@alignCast(ctx orelse return c.k_ra8_err_invalid_state));
+    const state: *internal.fw_fmt_host_transaction_t = @ptrCast(@alignCast(ctx orelse return c.k_ra8_err_invalid_state));
     if (!state.active or state.stage_fd < 0) {
         return c.k_ra8_err_invalid_state;
     }
@@ -197,7 +197,7 @@ fn internalTransactionCommit(ctx: ?*anyopaque) callconv(.c) c.ra8_err_t {
     return if (sync_rc == 0) c.k_ra8_ok else c.k_ra8_fail;
 }
 
-fn captureSnapshot(status: *const c.struct_stat, out: *internal.ra8_fmt_host_snapshot_t) void {
+fn captureSnapshot(status: *const c.struct_stat, out: *internal.fw_fmt_host_snapshot_t) void {
     const modified = if (is_darwin) status.st_mtimespec else status.st_mtim;
     const changed = if (is_darwin) status.st_ctimespec else status.st_ctim;
     out.* = .{
@@ -212,8 +212,8 @@ fn captureSnapshot(status: *const c.struct_stat, out: *internal.ra8_fmt_host_sna
 }
 
 fn snapshotsSame(
-    first: *const internal.ra8_fmt_host_snapshot_t,
-    second: *const internal.ra8_fmt_host_snapshot_t,
+    first: *const internal.fw_fmt_host_snapshot_t,
+    second: *const internal.fw_fmt_host_snapshot_t,
 ) bool {
     return first.device == second.device and
         first.inode == second.inode and
@@ -225,7 +225,7 @@ fn snapshotsSame(
 }
 
 fn internalSourceValidate(ctx: ?*anyopaque, expected_size: u64) callconv(.c) c.ra8_err_t {
-    const source: ?*const internal.ra8_fmt_host_source_t = @ptrCast(@alignCast(ctx));
+    const source: ?*const internal.fw_fmt_host_source_t = @ptrCast(@alignCast(ctx));
     const src = source orelse return c.k_ra8_err_validation_failed;
     if (src.source.size != expected_size) {
         return c.k_ra8_err_validation_failed;
@@ -233,7 +233,7 @@ fn internalSourceValidate(ctx: ?*anyopaque, expected_size: u64) callconv(.c) c.r
     return priv_fmt_host_source_unchanged(src);
 }
 
-const s_transaction_ops: c.ra8_fmt_transaction_ops_t = .{
+const s_transaction_ops: c.fw_fmt_transaction_ops_t = .{
     .append = internalTransactionAppend,
     .commit = internalTransactionCommit,
     .abort = internalTransactionAbort,
@@ -243,11 +243,11 @@ const s_transaction_ops: c.ra8_fmt_transaction_ops_t = .{
 pub export fn priv_fmt_host_source_open(
     path: ?[*:0]const u8,
     max_size: u64,
-    out: ?*internal.ra8_fmt_host_source_t,
+    out: ?*internal.fw_fmt_host_source_t,
 ) callconv(.c) c.ra8_err_t {
     const path_z = path orelse return c.k_ra8_err_null_ptr;
     const out_ptr = out orelse return c.k_ra8_err_null_ptr;
-    out_ptr.* = std.mem.zeroes(internal.ra8_fmt_host_source_t);
+    out_ptr.* = std.mem.zeroes(internal.fw_fmt_host_source_t);
     out_ptr.fd = -1;
 
     const fd = c.open(path_z, c.O_RDONLY | c.O_CLOEXEC | c.O_NOFOLLOW);
@@ -272,8 +272,8 @@ pub export fn priv_fmt_host_source_open(
 
 /// Confirm two opens captured the same unchanged regular-file object.
 pub export fn priv_fmt_host_sources_same(
-    first: ?*const internal.ra8_fmt_host_source_t,
-    second: ?*const internal.ra8_fmt_host_source_t,
+    first: ?*const internal.fw_fmt_host_source_t,
+    second: ?*const internal.fw_fmt_host_source_t,
 ) callconv(.c) bool {
     const a = first orelse return false;
     const b = second orelse return false;
@@ -285,7 +285,7 @@ pub export fn priv_fmt_host_sources_same(
 
 /// Revalidate one open descriptor against its captured snapshot.
 pub export fn priv_fmt_host_source_unchanged(
-    source: ?*const internal.ra8_fmt_host_source_t,
+    source: ?*const internal.fw_fmt_host_source_t,
 ) callconv(.c) c.ra8_err_t {
     const src = source orelse return c.k_ra8_err_invalid_state;
     if (src.fd < 0) {
@@ -298,13 +298,13 @@ pub export fn priv_fmt_host_source_unchanged(
     if (!isRegularMode(status.st_mode)) {
         return c.k_ra8_err_validation_failed;
     }
-    var current: internal.ra8_fmt_host_snapshot_t = std.mem.zeroes(internal.ra8_fmt_host_snapshot_t);
+    var current: internal.fw_fmt_host_snapshot_t = std.mem.zeroes(internal.fw_fmt_host_snapshot_t);
     captureSnapshot(&status, &current);
     return if (snapshotsSame(&src.snapshot, &current)) c.k_ra8_ok else c.k_ra8_err_validation_failed;
 }
 
 /// Close an open host source; safe after failed open.
-pub export fn priv_fmt_host_source_close(source: ?*internal.ra8_fmt_host_source_t) callconv(.c) void {
+pub export fn priv_fmt_host_source_close(source: ?*internal.fw_fmt_host_source_t) callconv(.c) void {
     const src = source orelse return;
     if (src.fd >= 0) {
         _ = c.close(src.fd);
@@ -313,7 +313,7 @@ pub export fn priv_fmt_host_source_close(source: ?*internal.ra8_fmt_host_source_
 }
 
 /// Obtain the exact-write portable sink for a raw descriptor.
-pub export fn priv_fmt_host_fd_sink(state: ?*internal.ra8_fmt_host_fd_sink_t) callconv(.c) c.ra8_fmt_sink_t {
+pub export fn priv_fmt_host_fd_sink(state: ?*internal.fw_fmt_host_fd_sink_t) callconv(.c) c.fw_fmt_sink_t {
     return .{ .write = internalFdWrite, .ctx = state };
 }
 
@@ -326,16 +326,16 @@ pub export fn priv_fmt_host_log_byte(ctx: ?*anyopaque, byte: u8) callconv(.c) vo
 /// Begin a sibling-temp durable replacement transaction.
 pub export fn priv_fmt_host_transaction_begin(
     path: ?[*:0]const u8,
-    state: ?*internal.ra8_fmt_host_transaction_t,
-    out: ?*c.ra8_fmt_transaction_t,
+    state: ?*internal.fw_fmt_host_transaction_t,
+    out: ?*c.fw_fmt_transaction_t,
 ) callconv(.c) c.ra8_err_t {
     const path_z = path orelse return c.k_ra8_err_null_ptr;
     const st = state orelse return c.k_ra8_err_null_ptr;
     const out_ptr = out orelse return c.k_ra8_err_null_ptr;
-    st.* = std.mem.zeroes(internal.ra8_fmt_host_transaction_t);
+    st.* = std.mem.zeroes(internal.fw_fmt_host_transaction_t);
     st.parent_fd = -1;
     st.stage_fd = -1;
-    out_ptr.* = std.mem.zeroes(c.ra8_fmt_transaction_t);
+    out_ptr.* = std.mem.zeroes(c.fw_fmt_transaction_t);
 
     var parent: [internal.k_ra8_fmt_host_path_cap]u8 = undefined;
     var rc = splitPath(path_z, &parent, &st.final_name);

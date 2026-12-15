@@ -23,7 +23,7 @@
         .app_include_dirs = .{ "inc", "src" },
         .include_dirs = .{
             "arch/armv8m/inc",
-            "libs/ra8_core/inc",
+            "libs/fw_core/inc",
             "soc/ra8/inc",
             "libs/ra8_hal/inc",
             "libs/ra8_nsc/inc",

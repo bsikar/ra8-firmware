@@ -4,7 +4,7 @@
 //! The ABI-export audit slice of the root build graph.
 //! Proves via `abi_export_check` that every migrated Zig library archive
 //! defines all non-static/inline C declarations in its `inc/*.h` headers,
-//! plus a negative control against `libra8_box.a`.
+//! plus a negative control against `libfw_box.a`.
 
 const std = @import("std");
 const cross_build = @import("cross_build.zig");
@@ -17,10 +17,10 @@ pub fn add(
     target: std.Build.ResolvedTarget,
     optimize: std.lang.OptimizeMode,
 ) void {
-    const box_archive = b.dependency("ra8_box", .{
+    const box_archive = b.dependency("fw_box", .{
         .target = target,
         .optimize = optimize,
-    }).artifact("ra8_box");
+    }).artifact("fw_box");
 
     const export_tests = b.addTest(.{
         .root_module = b.createModule(.{

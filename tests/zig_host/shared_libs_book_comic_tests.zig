@@ -23,16 +23,16 @@ const common_suites = [_]SuiteSpec{
     .{
         .name = "test_ra8_compress",
         .suite_name = "app_compress",
-        .root_source_file = "../apps/shared_libs/compress/tests/ra8_compress_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_compress/tests/fw_compress_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stdint.h>
         \\#include "miniz.h"
-        \\#include "ra8_compress.h"
+        \\#include "fw_compress.h"
         \\#include "ra8_err.h"
         \\
         ,
-        .extra_include_dirs = &.{"../apps/shared_libs/jof/seam_shim"},
+        .extra_include_dirs = &.{"../apps/shared_libs/fw_jof/seam_shim"},
     },
     .{
         .name = "test_ra8_vfs_compress",
@@ -41,9 +41,9 @@ const common_suites = [_]SuiteSpec{
         .header_source =
         \\#include <stdbool.h>
         \\#include <stdint.h>
-        \\#include "ra8_compress.h"
+        \\#include "fw_compress.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_fs.h"
+        \\#include "fw_fs.h"
         \\#include "ra8_io_blockdev.h"
         \\#include "ra8_io_blockdev_ram.h"
         \\#include "ra8_io_stream.h"
@@ -54,13 +54,13 @@ const common_suites = [_]SuiteSpec{
         \\#include "ra8_vfs_compress.h"
         \\
         ,
-        .extra_include_dirs = &.{"../apps/shared_libs/jof/seam_shim"},
+        .extra_include_dirs = &.{"../apps/shared_libs/fw_jof/seam_shim"},
     },
     // ---- xml ----
     .{
         .name = "test_xml",
         .suite_name = "app_xml",
-        .root_source_file = "../libs/ra8_xml/tests/xml_c_test.zig",
+        .root_source_file = "../libs/fw_xml/tests/xml_c_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -72,7 +72,7 @@ const common_suites = [_]SuiteSpec{
     .{
         .name = "test_ra8_rabook_xml_shim",
         .suite_name = "app_xml",
-        .root_source_file = "../libs/ra8_xml/tests/ra8_rabook_xml_shim_test.zig",
+        .root_source_file = "../libs/fw_xml/tests/fw_rabook_xml_shim_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -80,19 +80,19 @@ const common_suites = [_]SuiteSpec{
         \\#include "book.h"
         \\#include "ra8_err.h"
         \\#include "ra8_log.h"
-        \\#include "ra8_rabook_xml_shim.h"
-        \\#include "ra8_rabook_xml_shim_test_internal.h"
+        \\#include "fw_rabook_xml_shim.h"
+        \\#include "fw_rabook_xml_shim_test_internal.h"
         \\#include "rabook_compile.h"
         \\#include "xml.h"
         \\
         ,
-        .extra_include_dirs = &.{ "../apps/shared_libs/rabook_compile/src", "../libs/ra8_xml/tests/inc" },
+        .extra_include_dirs = &.{ "../apps/shared_libs/fw_rabook_compile/src", "../libs/fw_xml/tests/inc" },
         .also_xml_cpp = true,
     },
     .{
         .name = "test_ra8_rabook_xml_shim_limits",
         .suite_name = "app_xml",
-        .root_source_file = "../libs/ra8_xml/tests/ra8_rabook_xml_shim_limits_test.zig",
+        .root_source_file = "../libs/fw_xml/tests/fw_rabook_xml_shim_limits_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -100,43 +100,43 @@ const common_suites = [_]SuiteSpec{
         \\#include "book.h"
         \\#include "ra8_err.h"
         \\#include "ra8_log.h"
-        \\#include "ra8_rabook_xml_shim.h"
-        \\#include "ra8_rabook_xml_shim_test_internal.h"
+        \\#include "fw_rabook_xml_shim.h"
+        \\#include "fw_rabook_xml_shim_test_internal.h"
         \\#include "rabook_compile.h"
         \\#include "xml.h"
         \\
         ,
-        .extra_include_dirs = &.{ "../apps/shared_libs/rabook_compile/src", "../libs/ra8_xml/tests/inc" },
+        .extra_include_dirs = &.{ "../apps/shared_libs/fw_rabook_compile/src", "../libs/fw_xml/tests/inc" },
         .also_xml_cpp = true,
     },
     // ---- zoom ----
     .{
         .name = "test_zoom",
         .suite_name = "app_zoom",
-        .root_source_file = "../apps/shared_libs/zoom/tests/zoom_c_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_zoom/tests/zoom_c_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stdint.h>
         \\#include "ra8_err.h"
-        \\#include "ra8_gfx.h"
-        \\#include "ra8_gfx_dither.h"
-        \\#include "ra8_gfx_tone.h"
-        \\#include "ra8_ui.h"
+        \\#include "fw_gfx.h"
+        \\#include "fw_gfx_dither.h"
+        \\#include "fw_gfx_tone.h"
+        \\#include "fw_ui.h"
         \\#include "zoom.h"
         \\#include "zoom_internal.h"
         \\
         ,
-        .extra_include_dirs = &.{"../apps/shared_libs/zoom/src"},
+        .extra_include_dirs = &.{"../apps/shared_libs/fw_zoom/src"},
     },
     .{
         .name = "test_zoom_popup",
         .suite_name = "app_zoom",
-        .root_source_file = "../apps/shared_libs/zoom/tests/zoom_popup_c_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_zoom/tests/zoom_popup_c_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stdint.h>
         \\#include "ra8_err.h"
-        \\#include "ra8_gfx.h"
+        \\#include "fw_gfx.h"
         \\#include "ra8_img_arena.h"
         \\#include "reflow_image.h"
         \\#include "zoom.h"
@@ -148,7 +148,7 @@ const common_suites = [_]SuiteSpec{
     .{
         .name = "test_zoom_sources",
         .suite_name = "app_zoom",
-        .root_source_file = "../apps/shared_libs/zoom/tests/zoom_sources_c_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_zoom/tests/zoom_sources_c_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -156,8 +156,8 @@ const common_suites = [_]SuiteSpec{
         \\#include "book.h"
         \\#include "book_paged.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_tile_cache.h"
-        \\#include "ra8_ui.h"
+        \\#include "fw_tile_cache.h"
+        \\#include "fw_ui.h"
         \\#include "zoom.h"
         \\#include "zoom_book.h"
         \\#include "zoom_tiles.h"
@@ -168,7 +168,7 @@ const common_suites = [_]SuiteSpec{
     .{
         .name = "test_book",
         .suite_name = "app_book",
-        .root_source_file = "../apps/shared_libs/book/tests/book_c_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_book/tests/book_c_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -176,7 +176,7 @@ const common_suites = [_]SuiteSpec{
         \\#include "book.h"
         \\#include "book_paged.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_vmem.h"
+        \\#include "fw_vmem.h"
         \\#include "ra8_vsource.h"
         \\
         ,
@@ -184,7 +184,7 @@ const common_suites = [_]SuiteSpec{
     .{
         .name = "test_book_cov",
         .suite_name = "app_book",
-        .root_source_file = "../apps/shared_libs/book/tests/book_cov_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_book/tests/book_cov_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -192,7 +192,7 @@ const common_suites = [_]SuiteSpec{
         \\#include "book.h"
         \\#include "book_paged.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_vmem.h"
+        \\#include "fw_vmem.h"
         \\#include "ra8_vsource.h"
         \\
         ,
@@ -200,7 +200,7 @@ const common_suites = [_]SuiteSpec{
     .{
         .name = "test_book_image_rect",
         .suite_name = "app_book",
-        .root_source_file = "../apps/shared_libs/book/tests/book_image_rect_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_book/tests/book_image_rect_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -208,7 +208,7 @@ const common_suites = [_]SuiteSpec{
         \\#include "book.h"
         \\#include "book_paged.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_vmem.h"
+        \\#include "fw_vmem.h"
         \\#include "ra8_vsource.h"
         \\
         ,
@@ -216,7 +216,7 @@ const common_suites = [_]SuiteSpec{
     .{
         .name = "test_book_xhtml",
         .suite_name = "app_book",
-        .root_source_file = "../apps/shared_libs/book/tests/book_xhtml_c_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_book/tests/book_xhtml_c_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -224,7 +224,7 @@ const common_suites = [_]SuiteSpec{
         \\#include "book.h"
         \\#include "book_paged.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_vmem.h"
+        \\#include "fw_vmem.h"
         \\#include "ra8_vsource.h"
         \\
         ,
@@ -232,7 +232,7 @@ const common_suites = [_]SuiteSpec{
     .{
         .name = "test_book_chunked",
         .suite_name = "app_book",
-        .root_source_file = "../apps/shared_libs/book/tests/book_chunked_c_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_book/tests/book_chunked_c_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -243,16 +243,16 @@ const common_suites = [_]SuiteSpec{
         \\#include "miniz.h"
         \\#include "ra8_err.h"
         \\#include "ra8_log.h"
-        \\#include "ra8_vmem.h"
+        \\#include "fw_vmem.h"
         \\#include "ra8_vsource.h"
         \\
         ,
-        .extra_include_dirs = &.{"../apps/shared_libs/jof/seam_shim"},
+        .extra_include_dirs = &.{"../apps/shared_libs/fw_jof/seam_shim"},
     },
     .{
         .name = "test_book_paged",
         .suite_name = "app_book",
-        .root_source_file = "../apps/shared_libs/book/tests/book_paged_c_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_book/tests/book_paged_c_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -263,16 +263,16 @@ const common_suites = [_]SuiteSpec{
         \\#include "miniz.h"
         \\#include "ra8_err.h"
         \\#include "ra8_log.h"
-        \\#include "ra8_vmem.h"
+        \\#include "fw_vmem.h"
         \\#include "ra8_vsource.h"
         \\
         ,
-        .extra_include_dirs = &.{"../apps/shared_libs/jof/seam_shim"},
+        .extra_include_dirs = &.{"../apps/shared_libs/fw_jof/seam_shim"},
     },
     .{
         .name = "test_book_paged_edge",
         .suite_name = "app_book",
-        .root_source_file = "../apps/shared_libs/book/tests/book_paged_edge_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_book/tests/book_paged_edge_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -283,16 +283,16 @@ const common_suites = [_]SuiteSpec{
         \\#include "miniz.h"
         \\#include "ra8_err.h"
         \\#include "ra8_log.h"
-        \\#include "ra8_vmem.h"
+        \\#include "fw_vmem.h"
         \\#include "ra8_vsource.h"
         \\
         ,
-        .extra_include_dirs = &.{"../apps/shared_libs/jof/seam_shim"},
+        .extra_include_dirs = &.{"../apps/shared_libs/fw_jof/seam_shim"},
     },
     .{
         .name = "test_ra8_vmem_hugebook",
         .suite_name = "app_book",
-        .root_source_file = "../apps/shared_libs/book/tests/ra8_vmem_hugebook_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_book/tests/fw_vmem_hugebook_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -303,16 +303,16 @@ const common_suites = [_]SuiteSpec{
         \\#include "miniz.h"
         \\#include "ra8_err.h"
         \\#include "ra8_log.h"
-        \\#include "ra8_vmem.h"
+        \\#include "fw_vmem.h"
         \\#include "ra8_vsource.h"
         \\
         ,
-        .extra_include_dirs = &.{"../apps/shared_libs/jof/seam_shim"},
+        .extra_include_dirs = &.{"../apps/shared_libs/fw_jof/seam_shim"},
     },
     .{
         .name = "test_book_stream",
         .suite_name = "app_book",
-        .root_source_file = "../apps/shared_libs/book/tests/book_stream_c_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_book/tests/book_stream_c_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -322,18 +322,18 @@ const common_suites = [_]SuiteSpec{
         \\#include "book_stream.h"
         \\#include "book_stream_internal.h"
         \\#include "miniz.h"
-        \\#include "ra8_compress.h"
+        \\#include "fw_compress.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_rabook_container.h"
-        \\#include "ra8_vmem.h"
+        \\#include "fw_rabook_container.h"
+        \\#include "fw_vmem.h"
         \\
         ,
-        .extra_include_dirs = &.{ "../apps/shared_libs/jof/seam_shim", "../apps/shared_libs/book/src" },
+        .extra_include_dirs = &.{ "../apps/shared_libs/fw_jof/seam_shim", "../apps/shared_libs/fw_book/src" },
     },
     .{
         .name = "test_book_stream_mcdc",
         .suite_name = "app_book",
-        .root_source_file = "../apps/shared_libs/book/tests/book_stream_mcdc_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_book/tests/book_stream_mcdc_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -343,25 +343,25 @@ const common_suites = [_]SuiteSpec{
         \\#include "book_stream.h"
         \\#include "book_stream_internal.h"
         \\#include "miniz.h"
-        \\#include "ra8_compress.h"
+        \\#include "fw_compress.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_rabook_container.h"
-        \\#include "ra8_vmem.h"
+        \\#include "fw_rabook_container.h"
+        \\#include "fw_vmem.h"
         \\
         ,
-        .extra_include_dirs = &.{ "../apps/shared_libs/jof/seam_shim", "../apps/shared_libs/book/src" },
+        .extra_include_dirs = &.{ "../apps/shared_libs/fw_jof/seam_shim", "../apps/shared_libs/fw_book/src" },
     },
     .{
         .name = "test_ra8_mkbookimg_names",
         .suite_name = "app_book",
-        .root_source_file = "../apps/shared_libs/book/tests/ra8_mkbookimg_names_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_book/tests/ra8_mkbookimg_names_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
         \\#include <stdint.h>
         \\#include "mkbookimg_names.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_fs.h"
+        \\#include "fw_fs.h"
         \\#include "ra8_log.h"
         \\
         ,
@@ -370,14 +370,14 @@ const common_suites = [_]SuiteSpec{
     .{
         .name = "test_ra8_widget_book_grid",
         .suite_name = "app_book",
-        .root_source_file = "../apps/shared_libs/book/tests/ra8_widget_book_grid_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_book/tests/fw_widget_book_grid_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stdint.h>
         \\#include "ra8_err.h"
-        \\#include "ra8_ui.h"
-        \\#include "ra8_widget.h"
-        \\#include "ra8_widget_book.h"
+        \\#include "fw_ui.h"
+        \\#include "fw_widget.h"
+        \\#include "fw_widget_book.h"
         \\
         ,
     },
@@ -385,7 +385,7 @@ const common_suites = [_]SuiteSpec{
     .{
         .name = "test_comic_cbt",
         .suite_name = "app_comic",
-        .root_source_file = "../apps/shared_libs/comic/tests/comic_cbt_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_comic/tests/comic_cbt_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -414,12 +414,12 @@ const common_suites = [_]SuiteSpec{
         \\const uint8_t* unarch_xz_fx_cbt(size_t* out_len);
         \\
         ,
-        .extra_include_dirs = &.{ "../apps/shared_libs/comic/src", "../apps/shared_libs/unarch/tests/inc" },
+        .extra_include_dirs = &.{ "../apps/shared_libs/fw_comic/src", "../apps/shared_libs/fw_unarch/tests/inc" },
     },
     .{
         .name = "test_comic",
         .suite_name = "app_comic",
-        .root_source_file = "../apps/shared_libs/comic/tests/comic_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_comic/tests/comic_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -430,20 +430,20 @@ const common_suites = [_]SuiteSpec{
         \\#include "jof.h"
         \\#include "jof_produce.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_gfx.h"
+        \\#include "fw_gfx.h"
         \\#include "ra8_img_arena.h"
         \\#include "ra8_log.h"
-        \\#include "ra8_tile_cache.h"
+        \\#include "fw_tile_cache.h"
         \\#include "reflow_image.h"
         \\#include "stb_image.h"
         \\
         ,
-        .extra_include_dirs = &.{"../apps/shared_libs/comic/src"},
+        .extra_include_dirs = &.{"../apps/shared_libs/fw_comic/src"},
     },
     .{
         .name = "test_comic_tiles",
         .suite_name = "app_comic",
-        .root_source_file = "../apps/shared_libs/comic/tests/comic_tiles_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_comic/tests/comic_tiles_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -454,20 +454,20 @@ const common_suites = [_]SuiteSpec{
         \\#include "jof.h"
         \\#include "jof_produce.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_gfx.h"
+        \\#include "fw_gfx.h"
         \\#include "ra8_img_arena.h"
         \\#include "ra8_log.h"
-        \\#include "ra8_tile_cache.h"
+        \\#include "fw_tile_cache.h"
         \\#include "reflow_image.h"
         \\#include "stb_image.h"
         \\
         ,
-        .extra_include_dirs = &.{"../apps/shared_libs/comic/src"},
+        .extra_include_dirs = &.{"../apps/shared_libs/fw_comic/src"},
     },
     .{
         .name = "test_rar",
         .suite_name = "app_comic",
-        .root_source_file = "../apps/shared_libs/comic/tests/rar_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_comic/tests/rar_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -475,51 +475,51 @@ const common_suites = [_]SuiteSpec{
         \\#include "comic.h"
         \\#include "ra8_err.h"
         \\#include "ra8_img_arena.h"
-        \\#include "ra8_rar.h"
+        \\#include "fw_rar.h"
         \\#include "rar_fixture_layout.h"
         \\#include "stb_image.h"
         \\
         ,
-        .extra_include_dirs = &.{"../apps/shared_libs/comic/tests/inc"},
+        .extra_include_dirs = &.{"../apps/shared_libs/fw_comic/tests/inc"},
     },
     .{
         .name = "test_rar5",
         .suite_name = "app_comic",
-        .root_source_file = "../apps/shared_libs/comic/tests/rar5_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_comic/tests/rar5_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
         \\#include <stdint.h>
         \\#include <stdlib.h>
         \\#include "ra8_err.h"
-        \\#include "ra8_rar.h"
-        \\#include "ra8_rar5.h"
-        \\#include "ra8_rar5_internal.h"
+        \\#include "fw_rar.h"
+        \\#include "fw_rar5.h"
+        \\#include "fw_rar5_internal.h"
         \\
         ,
-        .extra_include_dirs = &.{"../apps/shared_libs/comic/src"},
+        .extra_include_dirs = &.{"../apps/shared_libs/fw_comic/src"},
     },
     .{
         .name = "test_rar5_mcdc",
         .suite_name = "app_comic",
-        .root_source_file = "../apps/shared_libs/comic/tests/rar5_mcdc_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_comic/tests/rar5_mcdc_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
         \\#include <stdint.h>
         \\#include <stdlib.h>
         \\#include "ra8_err.h"
-        \\#include "ra8_rar.h"
-        \\#include "ra8_rar5.h"
-        \\#include "ra8_rar5_internal.h"
+        \\#include "fw_rar.h"
+        \\#include "fw_rar5.h"
+        \\#include "fw_rar5_internal.h"
         \\
         ,
-        .extra_include_dirs = &.{"../apps/shared_libs/comic/src"},
+        .extra_include_dirs = &.{"../apps/shared_libs/fw_comic/src"},
     },
     .{
         .name = "test_rar5_archive",
         .suite_name = "app_comic",
-        .root_source_file = "../apps/shared_libs/comic/tests/rar5_archive_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_comic/tests/rar5_archive_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -528,18 +528,18 @@ const common_suites = [_]SuiteSpec{
         \\#include "comic.h"
         \\#include "ra8_err.h"
         \\#include "ra8_img_arena.h"
-        \\#include "ra8_rar.h"
-        \\#include "ra8_rar5.h"
-        \\#include "ra8_rar5_internal.h"
+        \\#include "fw_rar.h"
+        \\#include "fw_rar5.h"
+        \\#include "fw_rar5_internal.h"
         \\#include "stb_image.h"
         \\
         ,
-        .extra_include_dirs = &.{"../apps/shared_libs/comic/src"},
+        .extra_include_dirs = &.{"../apps/shared_libs/fw_comic/src"},
     },
     .{
         .name = "test_rabook_comic",
         .suite_name = "app_comic",
-        .root_source_file = "../apps/shared_libs/comic/tests/rabook_comic_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_comic/tests/rabook_comic_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -547,20 +547,20 @@ const common_suites = [_]SuiteSpec{
         \\#include "book.h"
         \\#include "book_chunked.h"
         \\#include "miniz.h"
-        \\#include "ra8_compress.h"
+        \\#include "fw_compress.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_rabook_comic.h"
-        \\#include "ra8_rabook_container.h"
+        \\#include "fw_rabook_comic.h"
+        \\#include "fw_rabook_container.h"
         \\#include "ra8_webp_arena.h"
         \\#include "reflow_image.h"
         \\
         ,
-        .extra_include_dirs = &.{"../apps/shared_libs/jof/seam_shim"},
+        .extra_include_dirs = &.{"../apps/shared_libs/fw_jof/seam_shim"},
     },
     .{
         .name = "test_rabook_comic_mcdc",
         .suite_name = "app_comic",
-        .root_source_file = "../apps/shared_libs/comic/tests/rabook_comic_mcdc_test.zig",
+        .root_source_file = "../apps/shared_libs/fw_comic/tests/rabook_comic_mcdc_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stddef.h>
@@ -568,15 +568,15 @@ const common_suites = [_]SuiteSpec{
         \\#include "book.h"
         \\#include "book_chunked.h"
         \\#include "miniz.h"
-        \\#include "ra8_compress.h"
+        \\#include "fw_compress.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_rabook_comic.h"
-        \\#include "ra8_rabook_container.h"
+        \\#include "fw_rabook_comic.h"
+        \\#include "fw_rabook_container.h"
         \\#include "ra8_webp_arena.h"
         \\#include "reflow_image.h"
         \\
         ,
-        .extra_include_dirs = &.{"../apps/shared_libs/jof/seam_shim"},
+        .extra_include_dirs = &.{"../apps/shared_libs/fw_jof/seam_shim"},
     },
 };
 

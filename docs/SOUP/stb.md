@@ -1,4 +1,4 @@
-> **Status: RETIRED (RA8FW-1639)** -- Upstream SOUP removed from `build.zig.zon` / `apps/shared_libs/third_party/` and replaced by first-party `ra8_zig_imgdec + ra8_zig_ttf`.
+> **Status: RETIRED (RA8FW-1639)** -- Upstream SOUP removed from `build.zig.zon` / `apps/shared_libs/third_party/` and replaced by first-party `fw_imgdec + fw_ttf`.
 
 # SOUP Justification: stb (image / truetype)
 
@@ -45,19 +45,19 @@ libraries into this firmware as Software Of Unknown Provenance (SOUP).
   `_BMP` in `stb_image_impl.c`); GIF and BMP are silicon-validated by
   `ereader_imgfmt`. GIF in particular is the historically CVE-dense
   loader in this set and is in the hazard scope accordingly. Runtime decoding
-  flows through `apps/shared_libs/reflow/src/ra8_img_imgdec.zig` (the
-  `ra8_imgdec` residual backend bound into `ra8_imgdec_mux` by
-  `reflow_image.zig`, `apps/shared_libs/rabook_compile/src/ra8_rabook_raster.c`,
-  and `apps/shared_libs/comic/src/comic_tiles.c`) and directly in
-  `apps/shared_libs/rabook_compile/src/ra8_rabook_pipeline.c` (when
-  `RA8_RABOOK_NO_RASTER` is unset) -- **not** `apps/shared_libs/epub/` or
-  `libs/ra8_gfx/`, neither of which calls any `stbi_*` function. Host
+  flows through `apps/shared_libs/fw_reflow/src/ra8_img_imgdec.zig` (the
+  `fw_imgdec` residual backend bound into `fw_imgdec_mux` by
+  `reflow_image.zig`, `apps/shared_libs/fw_rabook_compile/src/fw_rabook_raster.c`,
+  and `apps/shared_libs/fw_comic/src/comic_tiles.c`) and directly in
+  `apps/shared_libs/fw_rabook_compile/src/fw_rabook_pipeline.c` (when
+  `RA8_RABOOK_NO_RASTER` is unset) -- **not** `apps/shared_libs/fw_epub/` or
+  `libs/fw_gfx/`, neither of which calls any `stbi_*` function. Host
   tools `tools/rabook_imagepack` and `tools/rabook_viewer` also link it
   through those shared libraries.
 - `stb_truetype`: runtime TrueType and CFF/OpenType font parsing and glyph
-  rasterization for `apps/shared_libs/reflow/` (`reflow_layout.zig`,
+  rasterization for `apps/shared_libs/fw_reflow/` (`reflow_layout.zig`,
   `reflow_layout_driver.zig`, `reflow_shape.zig`, `reflow_render.zig`,
-  `reflow_render_face.zig`) and `apps/shared_libs/epub/src/epub_chapter_abi.zig`,
+  `reflow_render_face.zig`) and `apps/shared_libs/fw_epub/src/epub_chapter_abi.zig`,
   consumed by `apps/board/stand_alone/ereader` and `tools/rabook_viewer`.
 - Integrity claim category: data-handling (decoders consume locally
   staged image / font payloads).
@@ -88,7 +88,7 @@ Accepted as-is per IEC 61508-3 Section 7.4.2.12 and DO-178C Section
 - Decode size is bounded before any pixel is written: `STBI_MAX_DIMENSIONS`
   8192 per axis (`stb_image_impl.c`, T5-03/#179) caps the declared image, and
   every allocation on the path comes from the fixed `ra8_img_arena` bump arena
-  (`apps/shared_libs/reflow/`), which returns NULL on exhaustion rather than growing a
+  (`apps/shared_libs/fw_reflow/`), which returns NULL on exhaustion rather than growing a
   heap this firmware does not have.
 
 ## Deviations / patches
@@ -153,7 +153,7 @@ parser:
   bounds checks fire on a crafted OTF.
 - **`stbtt__rasterize_sorted_edges()`**: null-checks the per-scanline
   `STBTT_malloc`. `STBTT_malloc` is wired to the fixed bump arena
-  `ra8_stbtt_malloc` (`libs/ra8_imgdec/src/ra8_stbtt_alloc.zig`), which returns
+  `ra8_stbtt_malloc` (`libs/fw_imgdec/src/ra8_stbtt_alloc.zig`), which returns
   NULL on exhaustion by design (NASA P10 Rule 3, zero dynamic allocation after
   init). Upstream stb never checks this allocation, so a crafted glyph that is
   wide (`result->w > 64`, taking the heap scanline rather than the 129-float
@@ -162,7 +162,7 @@ parser:
   `STBTT_memset(scanline,...)` wrote to a NULL pointer (an AddressSanitizer
   SEGV surfaced by `fuzz_ra8_stbtt` inside `stbtt__rasterize_sorted_edges`; the
   same `stbtt_MakeCodepointBitmap` path is reached by the real reader in
-  `apps/shared_libs/epub/src/epub_chapter_abi.zig` (`internal_render_into`)). The patch returns early on the NULL,
+  `apps/shared_libs/fw_epub/src/epub_chapter_abi.zig` (`internal_render_into`)). The patch returns early on the NULL,
   rendering that glyph blank -- the same graceful degradation the arena already
   yields elsewhere on exhaustion. The other allocations on this rasterisation
   path already null-check upstream: the edge list (`stbtt__rasterize`), the
@@ -190,6 +190,6 @@ AddressSanitizer.
   GIF/BMP loaders were unstated.
 - stb_truetype.h memory-safety hardening: 2026-07-15
 - stb_truetype.h rasteriser arena-exhaustion NULL-deref guard: 2026-07-25
-- SOUP reduction evaluation against `libs/ra8_imgdec` and `libs/ra8_gfx`:
+- SOUP reduction evaluation against `libs/fw_imgdec` and `libs/fw_gfx`:
   2026-12-12 (retain both components; see [stb-evaluation.md](stb-evaluation.md))
 - Expected re-review by: 2027-05-02

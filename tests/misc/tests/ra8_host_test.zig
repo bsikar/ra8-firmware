@@ -44,10 +44,10 @@ test "host binds the caller scratch block" {
     };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_host_open(&host, &cfg));
     var remaining: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_arena_remaining(&host.arena, &remaining));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_arena_remaining(&host.arena, &remaining));
     try std.testing.expectEqual(k_t_scratch_bytes, remaining);
     var block: ?*anyopaque = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_arena_carve(&host.arena, 64, 8, &block));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_arena_carve(&host.arena, 64, 8, &block));
     try std.testing.expect(block != null);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_host_close(&host));
     try std.testing.expectEqual(@as(u32, 0), host.arena.size);

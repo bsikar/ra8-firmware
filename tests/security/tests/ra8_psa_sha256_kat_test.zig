@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 //! Zig port of `tests/security/src/test_ra8_psa_sha256_kat.c`.
-//! Pins `ra8_psa_hash_compute` to the published FIPS 180-4 / NIST SHA-256 vectors.
+//! Pins `fw_psa_hash_compute` to the published FIPS 180-4 / NIST SHA-256 vectors.
 
 const std = @import("std");
 const c = @import("c");
@@ -13,7 +13,7 @@ const k_t_million_a_len: usize = 1_000_000;
 var s_million_a: [k_t_million_a_len]u8 = undefined;
 
 fn ensurePsaInit() !void {
-    const err = c.ra8_psa_crypto_init();
+    const err = c.fw_psa_crypto_init();
     if (err != c.k_ra8_ok) {
         try std.testing.expectEqual(c.k_ra8_err_exists, err);
     }
@@ -27,7 +27,7 @@ fn expectSha256(msg: []const u8, expect_hex: []const u8) !void {
     var out_len: usize = 0;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_psa_hash_compute(c.k_ra8_psa_alg_sha_256, msg.ptr, msg.len, &digest, digest.len, &out_len),
+        c.fw_psa_hash_compute(c.k_ra8_psa_alg_sha_256, msg.ptr, msg.len, &digest, digest.len, &out_len),
     );
     try std.testing.expectEqual(@as(usize, c.k_ra8_psa_sha256_len), out_len);
     try std.testing.expectEqualSlices(u8, &expected, &digest);

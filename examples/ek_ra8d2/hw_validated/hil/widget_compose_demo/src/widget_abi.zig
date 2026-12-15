@@ -1,4 +1,4 @@
-//! C-ABI structs and externs for ra8_widget / display / ra8_app / board.
+//! C-ABI structs and externs for fw_widget / display / fw_app / board.
 
 pub const k_ra8_ok: u32 = 0;
 pub const k_ra8_err_null_ptr: u32 = 257;
@@ -283,7 +283,7 @@ pub const PinInterface = extern struct {
 pub const k_ek_ra8d2_timing: GlcdcTiming = .{};
 
 pub extern const k_display_backend_lcd_ra8_glcdc: u8;
-pub extern const ra8_gfx_font_8x16: GfxFont;
+pub extern const fw_gfx_font_8x16: GfxFont;
 pub extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u32;
 pub extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
 pub extern fn ra8_isr_globals_enable() callconv(.c) void;
@@ -297,36 +297,36 @@ pub extern fn display_get_framebuffer(d: ?*const anyopaque, out: *DisplayFb) cal
 pub extern fn display_flush(d: ?*const anyopaque, rect: DisplayRect, hint: u8) callconv(.c) u32;
 pub extern fn display_full_rect(d: ?*const anyopaque) callconv(.c) DisplayRect;
 
-pub extern fn ra8_gfx_init(fb: ?*anyopaque, width: u16, height: u16, format: u8) callconv(.c) u32;
-pub extern fn ra8_gfx_init_surface(s: *const GfxSurface) callconv(.c) u32;
-pub extern fn ra8_gfx_clear(color: u32) callconv(.c) u32;
-pub extern fn ra8_gfx_rect(x: i32, y: i32, w: i32, h: i32, color: u32, filled: bool) callconv(.c) u32;
-pub extern fn ra8_gfx_text_out(x: i32, y: i32, str: [*:0]const u8, font: *const GfxFont, fg: u32, bg: u32) callconv(.c) u32;
-pub extern fn ra8_gfx_text_size(str: [*:0]const u8, font: *const GfxFont, out_w: *u32, out_h: *u32) callconv(.c) u32;
+pub extern fn fw_gfx_init(fb: ?*anyopaque, width: u16, height: u16, format: u8) callconv(.c) u32;
+pub extern fn fw_gfx_init_surface(s: *const GfxSurface) callconv(.c) u32;
+pub extern fn fw_gfx_clear(color: u32) callconv(.c) u32;
+pub extern fn fw_gfx_rect(x: i32, y: i32, w: i32, h: i32, color: u32, filled: bool) callconv(.c) u32;
+pub extern fn fw_gfx_text_out(x: i32, y: i32, str: [*:0]const u8, font: *const GfxFont, fg: u32, bg: u32) callconv(.c) u32;
+pub extern fn fw_gfx_text_size(str: [*:0]const u8, font: *const GfxFont, out_w: *u32, out_h: *u32) callconv(.c) u32;
 
-pub extern fn ra8_widget_layout_stack(widgets: [*]Widget, count: u16, frame: *const Rect, axis: u8, gap: i16, pad: i16, scratch: [*]Box, cap: u16) callconv(.c) u32;
-pub extern fn ra8_widget_dispatch(widgets: [*]Widget, count: u16, ev: *const WidgetEvent, out_handled: *bool) callconv(.c) u32;
-pub extern fn ra8_widget_invalidate(w: *Widget, refresh: u8) callconv(.c) u32;
-pub extern fn ra8_widget_damage(widgets: [*]const Widget, count: u16, out_rect: *Rect, out_hint: *u8, out_count: *u16) callconv(.c) u32;
-pub extern fn ra8_widget_render_dirty(widgets: [*]Widget, count: u16) callconv(.c) u32;
-pub extern fn ra8_widget_panel_init(w: *Widget, panel: *WidgetPanel) callconv(.c) u32;
-pub extern fn ra8_widget_panel_compose(panel_w: *Widget, frame: *const Rect, dmg: *Rect, hint: *u8, dirty: *u16) callconv(.c) u32;
-pub extern fn ra8_widget_status_bar_vtable() *const WidgetVtable;
-pub extern fn ra8_widget_toolbar_vtable() *const WidgetVtable;
-pub extern fn ra8_widget_book_grid_vtable() *const WidgetVtable;
-pub extern fn ra8_widget_progress_bar_vtable() *const WidgetVtable;
-pub extern fn ra8_widget_nav_bar_vtable() *const WidgetVtable;
-pub extern fn ra8_widget_label_init(w: *Widget, lbl: *WidgetLabel) callconv(.c) u32;
-pub extern fn ra8_widget_button_init(w: *Widget, btn: *WidgetButton) callconv(.c) u32;
+pub extern fn fw_widget_layout_stack(widgets: [*]Widget, count: u16, frame: *const Rect, axis: u8, gap: i16, pad: i16, scratch: [*]Box, cap: u16) callconv(.c) u32;
+pub extern fn fw_widget_dispatch(widgets: [*]Widget, count: u16, ev: *const WidgetEvent, out_handled: *bool) callconv(.c) u32;
+pub extern fn fw_widget_invalidate(w: *Widget, refresh: u8) callconv(.c) u32;
+pub extern fn fw_widget_damage(widgets: [*]const Widget, count: u16, out_rect: *Rect, out_hint: *u8, out_count: *u16) callconv(.c) u32;
+pub extern fn fw_widget_render_dirty(widgets: [*]Widget, count: u16) callconv(.c) u32;
+pub extern fn fw_widget_panel_init(w: *Widget, panel: *WidgetPanel) callconv(.c) u32;
+pub extern fn fw_widget_panel_compose(panel_w: *Widget, frame: *const Rect, dmg: *Rect, hint: *u8, dirty: *u16) callconv(.c) u32;
+pub extern fn fw_widget_status_bar_vtable() *const WidgetVtable;
+pub extern fn fw_widget_toolbar_vtable() *const WidgetVtable;
+pub extern fn fw_widget_book_grid_vtable() *const WidgetVtable;
+pub extern fn fw_widget_progress_bar_vtable() *const WidgetVtable;
+pub extern fn fw_widget_nav_bar_vtable() *const WidgetVtable;
+pub extern fn fw_widget_label_init(w: *Widget, lbl: *WidgetLabel) callconv(.c) u32;
+pub extern fn fw_widget_button_init(w: *Widget, btn: *WidgetButton) callconv(.c) u32;
 
-pub extern fn ra8_app_registry_init(reg: *AppRegistry, storage: [*]?*App, cap: u16) callconv(.c) u32;
-pub extern fn ra8_app_register(reg: *AppRegistry, app: *App) callconv(.c) u32;
-pub extern fn ra8_app_launch(reg: *AppRegistry, id: u16) callconv(.c) u32;
-pub extern fn ra8_app_active(reg: *const AppRegistry, out_app: *?*App) callconv(.c) u32;
-pub extern fn ra8_app_route_input(reg: *AppRegistry, ev: *const WidgetEvent, out_handled: *bool) callconv(.c) u32;
-pub extern fn ra8_app_render(reg: *AppRegistry) callconv(.c) u32;
-pub extern fn ra8_app_count(reg: *const AppRegistry, out_count: *u16) callconv(.c) u32;
-pub extern fn ra8_app_at(reg: *const AppRegistry, idx: u16, out_app: *?*App) callconv(.c) u32;
+pub extern fn fw_app_registry_init(reg: *AppRegistry, storage: [*]?*App, cap: u16) callconv(.c) u32;
+pub extern fn fw_app_register(reg: *AppRegistry, app: *App) callconv(.c) u32;
+pub extern fn fw_app_launch(reg: *AppRegistry, id: u16) callconv(.c) u32;
+pub extern fn fw_app_active(reg: *const AppRegistry, out_app: *?*App) callconv(.c) u32;
+pub extern fn fw_app_route_input(reg: *AppRegistry, ev: *const WidgetEvent, out_handled: *bool) callconv(.c) u32;
+pub extern fn fw_app_render(reg: *AppRegistry) callconv(.c) u32;
+pub extern fn fw_app_count(reg: *const AppRegistry, out_count: *u16) callconv(.c) u32;
+pub extern fn fw_app_at(reg: *const AppRegistry, idx: u16, out_app: *?*App) callconv(.c) u32;
 
 pub fn displayBindGfx(fb: *const DisplayFb) u32 {
     if (fb.pixels == null) return k_ra8_err_null_ptr;
@@ -343,5 +343,5 @@ pub fn displayBindGfx(fb: *const DisplayFb) u32 {
         .stride_bytes = fb.stride_bytes,
         .fmt = gfx_fmt,
     };
-    return ra8_gfx_init_surface(&surf);
+    return fw_gfx_init_surface(&surf);
 }

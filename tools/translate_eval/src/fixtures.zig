@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Deterministic builders for `TCHR`, `TVOC`, `TMNT`, and quantized/float
-//! activation maps consumed by `libs/ra8_translate` C ABI calls.
+//! activation maps consumed by `libs/fw_translate` C ABI calls.
 
 const std = @import("std");
 const c = @import("ra8_translate_c.zig");
@@ -17,7 +17,7 @@ pub const tmnt_max_seq: usize = 16;
 pub const tmnt_enc_layers: usize = 1;
 pub const tmnt_dec_layers: usize = 1;
 
-/// IEEE 802.3 CRC-32 matching `libs/ra8_translate/src/internal/crc32.zig`.
+/// IEEE 802.3 CRC-32 matching `libs/fw_translate/src/internal/crc32.zig`.
 pub fn crc32Ieee(data: []const u8) u32 {
     var crc: u32 = 0xFFFF_FFFF;
     for (data) |byte| {

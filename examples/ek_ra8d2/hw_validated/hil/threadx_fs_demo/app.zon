@@ -1,10 +1,10 @@
 .{
     .name = "threadx_fs_demo",
-    .description = "ThreadX + ra8_fs file-ops demo on OSPI flash (LevelX) for RA8D2",
+    .description = "ThreadX + fw_fs file-ops demo on OSPI flash (LevelX) for RA8D2",
     .uses = .{ "rtos_tx_compat", "levelx" },
-    .libs = .{"ra8_fs"},
+    .libs = .{"fw_fs"},
     .threadx_heap = "SDRAM",
     .local = .{
-        .extra_sources = .{"libs/ra8_zig_levelx/src/lx_fs_backend.zig"},
+        .extra_sources = .{"libs/ra8_levelx/src/lx_fs_backend.zig"},
     },
 }

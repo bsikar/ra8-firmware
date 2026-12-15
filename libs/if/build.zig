@@ -60,11 +60,11 @@ pub fn build(b: *std.Build) void {
         .imports = &.{.{ .name = "fw_if_api", .module = api_mod }},
     });
 
-    const core_dep = b.dependency("ra8_core", .{
+    const core_dep = b.dependency("fw_core", .{
         .target = target,
         .optimize = optimize,
     });
-    const core_lib = core_dep.artifact("ra8_core");
+    const core_lib = core_dep.artifact("fw_core");
 
     const library_module = b.createModule(.{
         .imports = &.{.{ .name = "fw_if_api", .module = api_mod }},

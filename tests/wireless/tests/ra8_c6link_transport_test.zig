@@ -33,7 +33,7 @@ fn captureHciRx(ctx: ?*anyopaque, frame: [*c]const u8, len: u16) callconv(.c) vo
     @memcpy(cap.last_pkt[0..take], frame[0..take]);
 }
 
-// MC/DC: `(len == 0) || (len > k_ra8_c6link_max_payload)` in `ra8_c6link_eth_send`.
+// MC/DC: `(len == 0) || (len > k_ra8_c6link_max_payload)` in `fw_c6link_eth_send`.
 test "c6link Ethernet data plane" {
     c6m.priv_c6link_test_bringup();
     var frame: [c6m.k_c6m_eth_len]u8 = @splat(0);
@@ -42,44 +42,44 @@ test "c6link Ethernet data plane" {
     }
     try std.testing.expectEqual(
         errCode(c.k_ra8_ok),
-        c.ra8_c6link_eth_send(c6m.priv_c6link_test_link(), &frame, frame.len),
+        c.fw_c6link_eth_send(c6m.priv_c6link_test_link(), &frame, frame.len),
     );
     try std.testing.expectEqual(@as(u16, @intCast(c6m.k_c6m_eth_len)), c6m.ra8_c6_model().*.eth_tx_len);
     try std.testing.expectEqualSlices(u8, &frame, c6m.ra8_c6_model().*.eth_tx[0..frame.len]);
 
     try std.testing.expectEqual(
         errCode(c.k_ra8_err_invalid_size),
-        c.ra8_c6link_eth_send(c6m.priv_c6link_test_link(), &frame, 0),
+        c.fw_c6link_eth_send(c6m.priv_c6link_test_link(), &frame, 0),
     );
     try std.testing.expectEqual(
         errCode(c.k_ra8_err_invalid_size),
-        c.ra8_c6link_eth_send(c6m.priv_c6link_test_link(), &frame, @as(u16, @intCast(c.k_ra8_c6link_max_payload)) + 1),
+        c.fw_c6link_eth_send(c6m.priv_c6link_test_link(), &frame, @as(u16, @intCast(c.k_ra8_c6link_max_payload)) + 1),
     );
     try std.testing.expectEqual(
         errCode(c.k_ra8_err_null_ptr),
-        c.ra8_c6link_eth_send(c6m.priv_c6link_test_link(), null, 1),
+        c.fw_c6link_eth_send(c6m.priv_c6link_test_link(), null, 1),
     );
-    try std.testing.expectEqual(errCode(c.k_ra8_err_null_ptr), c.ra8_c6link_eth_send(null, &frame, 1));
+    try std.testing.expectEqual(errCode(c.k_ra8_err_null_ptr), c.fw_c6link_eth_send(null, &frame, 1));
 
     c6m.priv_c6link_test_bringup();
     c6m.ra8_c6_model_emit_eth();
-    var stats = std.mem.zeroes(c.ra8_c6link_stats_t);
-    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_c6link_poll(c6m.priv_c6link_test_link(), 2, &stats));
+    var stats = std.mem.zeroes(c.fw_c6link_stats_t);
+    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_c6link_poll(c6m.priv_c6link_test_link(), 2, &stats));
     try std.testing.expectEqual(@as(u16, @intCast(c6m.k_c6m_eth_len)), c6m.priv_c6link_test_rx_len());
     try std.testing.expectEqual(@as(u32, 1), stats.eth_in);
 
     c6m.priv_c6link_test_bringup();
     const slot = c6m.ra8_c6_model_slot();
     c.priv_c6link_frame_seal(slot, @intCast(c.ESP_PRIV_IF), 0, 4);
-    stats = std.mem.zeroes(c.ra8_c6link_stats_t);
-    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_c6link_poll(c6m.priv_c6link_test_link(), 2, &stats));
+    stats = std.mem.zeroes(c.fw_c6link_stats_t);
+    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_c6link_poll(c6m.priv_c6link_test_link(), 2, &stats));
     try std.testing.expectEqual(@as(u32, 1), stats.unrouted);
     try std.testing.expectEqual(@as(u16, 0), c6m.priv_c6link_test_rx_len());
 
-    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_c6link_close(c6m.priv_c6link_test_link()));
+    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_c6link_close(c6m.priv_c6link_test_link()));
     try std.testing.expectEqual(
         errCode(c.k_ra8_err_not_initialized),
-        c.ra8_c6link_eth_send(c6m.priv_c6link_test_link(), &frame, frame.len),
+        c.fw_c6link_eth_send(c6m.priv_c6link_test_link(), &frame, frame.len),
     );
 }
 
@@ -92,7 +92,7 @@ test "c6link HCI data plane" {
 
     try std.testing.expectEqual(
         errCode(c.k_ra8_ok),
-        c.ra8_c6link_hci_send(c6m.priv_c6link_test_link(), &cmd_reset, cmd_reset.len),
+        c.fw_c6link_hci_send(c6m.priv_c6link_test_link(), &cmd_reset, cmd_reset.len),
     );
     const model = &c6m.ra8_c6_model()[0];
     try std.testing.expectEqual(@as(u8, 0x01), model.hci_tx_pkt_type);
@@ -101,24 +101,24 @@ test "c6link HCI data plane" {
 
     try std.testing.expectEqual(
         errCode(c.k_ra8_ok),
-        c.ra8_c6link_hci_send(c6m.priv_c6link_test_link(), &acl_pkt, acl_pkt.len),
+        c.fw_c6link_hci_send(c6m.priv_c6link_test_link(), &acl_pkt, acl_pkt.len),
     );
     try std.testing.expectEqual(@as(u8, 0x02), model.hci_tx_pkt_type);
     try std.testing.expectEqual(@as(u16, 6), model.hci_tx_len);
     try std.testing.expectEqualSlices(u8, acl_pkt[1..], model.hci_tx[0..6]);
 
-    try std.testing.expectEqual(errCode(c.k_ra8_err_null_ptr), c.ra8_c6link_hci_send(null, &cmd_reset, 4));
+    try std.testing.expectEqual(errCode(c.k_ra8_err_null_ptr), c.fw_c6link_hci_send(null, &cmd_reset, 4));
     try std.testing.expectEqual(
         errCode(c.k_ra8_err_null_ptr),
-        c.ra8_c6link_hci_send(c6m.priv_c6link_test_link(), null, 4),
+        c.fw_c6link_hci_send(c6m.priv_c6link_test_link(), null, 4),
     );
     try std.testing.expectEqual(
         errCode(c.k_ra8_err_invalid_size),
-        c.ra8_c6link_hci_send(c6m.priv_c6link_test_link(), &cmd_reset, 1),
+        c.fw_c6link_hci_send(c6m.priv_c6link_test_link(), &cmd_reset, 1),
     );
     try std.testing.expectEqual(
         errCode(c.k_ra8_err_invalid_size),
-        c.ra8_c6link_hci_send(
+        c.fw_c6link_hci_send(
             c6m.priv_c6link_test_link(),
             &cmd_reset,
             @as(u16, @intCast(c.k_ra8_c6link_hci_max_packet)) + 1,
@@ -126,21 +126,21 @@ test "c6link HCI data plane" {
     );
     try std.testing.expectEqual(
         errCode(c.k_ra8_err_invalid_arg),
-        c.ra8_c6link_hci_send(c6m.priv_c6link_test_link(), &bad_evt, 4),
+        c.fw_c6link_hci_send(c6m.priv_c6link_test_link(), &bad_evt, 4),
     );
 
     c6m.priv_c6link_test_bringup();
     var cap: HciRxCap = .{};
-    try std.testing.expectEqual(errCode(c.k_ra8_err_null_ptr), c.ra8_c6link_set_hci_rx(null, captureHciRx, &cap));
+    try std.testing.expectEqual(errCode(c.k_ra8_err_null_ptr), c.fw_c6link_set_hci_rx(null, captureHciRx, &cap));
     try std.testing.expectEqual(
         errCode(c.k_ra8_ok),
-        c.ra8_c6link_set_hci_rx(c6m.priv_c6link_test_link(), captureHciRx, &cap),
+        c.fw_c6link_set_hci_rx(c6m.priv_c6link_test_link(), captureHciRx, &cap),
     );
 
     const evt_cc = [7]u8{ 0x04, 0x0E, 0x04, 0x01, 0x03, 0x0C, 0x00 };
     c6m.ra8_c6_model_emit_hci(&evt_cc, evt_cc.len);
-    var stats = std.mem.zeroes(c.ra8_c6link_stats_t);
-    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_c6link_poll(c6m.priv_c6link_test_link(), 2, &stats));
+    var stats = std.mem.zeroes(c.fw_c6link_stats_t);
+    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_c6link_poll(c6m.priv_c6link_test_link(), 2, &stats));
     try std.testing.expectEqual(@as(u8, 1), cap.calls);
     try std.testing.expectEqual(@as(u16, evt_cc.len), cap.last_len);
     try std.testing.expectEqualSlices(u8, &evt_cc, cap.last_pkt[0..evt_cc.len]);
@@ -148,49 +148,49 @@ test "c6link HCI data plane" {
     try std.testing.expectEqual(@as(u32, 0), stats.eth_in);
     try std.testing.expectEqual(@as(u32, 0), stats.unrouted);
 
-    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_c6link_set_hci_rx(c6m.priv_c6link_test_link(), null, null));
+    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_c6link_set_hci_rx(c6m.priv_c6link_test_link(), null, null));
     c6m.ra8_c6_model_emit_hci(&evt_cc, evt_cc.len);
-    stats = std.mem.zeroes(c.ra8_c6link_stats_t);
-    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_c6link_poll(c6m.priv_c6link_test_link(), 2, &stats));
+    stats = std.mem.zeroes(c.fw_c6link_stats_t);
+    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_c6link_poll(c6m.priv_c6link_test_link(), 2, &stats));
     try std.testing.expectEqual(@as(u8, 1), cap.calls);
     try std.testing.expectEqual(@as(u32, 0), stats.unrouted);
 
-    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_c6link_close(c6m.priv_c6link_test_link()));
+    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_c6link_close(c6m.priv_c6link_test_link()));
     try std.testing.expectEqual(
         errCode(c.k_ra8_err_not_initialized),
-        c.ra8_c6link_set_hci_rx(c6m.priv_c6link_test_link(), captureHciRx, &cap),
+        c.fw_c6link_set_hci_rx(c6m.priv_c6link_test_link(), captureHciRx, &cap),
     );
     try std.testing.expectEqual(
         errCode(c.k_ra8_err_not_initialized),
-        c.ra8_c6link_hci_send(c6m.priv_c6link_test_link(), &cmd_reset, 4),
+        c.fw_c6link_hci_send(c6m.priv_c6link_test_link(), &cmd_reset, 4),
     );
 }
 
 test "c6link transport faults" {
     c6m.priv_c6link_test_reset();
     c6m.ra8_c6_model().*.handshake = false;
-    var stats = std.mem.zeroes(c.ra8_c6link_stats_t);
+    var stats = std.mem.zeroes(c.fw_c6link_stats_t);
     try std.testing.expectEqual(
         errCode(c.k_ra8_err_hw_timeout),
-        c.ra8_c6link_poll(c6m.priv_c6link_test_link(), 8, &stats),
+        c.fw_c6link_poll(c6m.priv_c6link_test_link(), 8, &stats),
     );
     try std.testing.expectEqual(@as(u32, 0), stats.transfers);
     try std.testing.expectEqual(@as(u32, @intCast(c.k_ra8_c6link_hs_giveup)), stats.hs_timeouts);
 
     c6m.priv_c6link_test_reset();
     c6m.ra8_c6_model().*.fail_transfer = true;
-    stats = std.mem.zeroes(c.ra8_c6link_stats_t);
+    stats = std.mem.zeroes(c.fw_c6link_stats_t);
     try std.testing.expectEqual(
         errCode(c.k_ra8_err_spi_error),
-        c.ra8_c6link_poll(c6m.priv_c6link_test_link(), 8, &stats),
+        c.fw_c6link_poll(c6m.priv_c6link_test_link(), 8, &stats),
     );
 
     c6m.priv_c6link_test_reset();
     c6m.ra8_c6_model().*.fail_transfer = true;
-    var fw = std.mem.zeroes(c.ra8_c6link_fw_version_t);
+    var fw = std.mem.zeroes(c.fw_c6link_fw_version_t);
     try std.testing.expectEqual(
         errCode(c.k_ra8_err_spi_error),
-        c.ra8_c6link_fw_version(c6m.priv_c6link_test_link(), &fw),
+        c.fw_c6link_fw_version(c6m.priv_c6link_test_link(), &fw),
     );
 
     c6m.priv_c6link_test_reset();
@@ -198,26 +198,26 @@ test "c6link transport faults" {
     const frame: [c6m.k_c6m_eth_len]u8 = @splat(0);
     try std.testing.expectEqual(
         errCode(c.k_ra8_err_spi_error),
-        c.ra8_c6link_eth_send(c6m.priv_c6link_test_link(), &frame, frame.len),
+        c.fw_c6link_eth_send(c6m.priv_c6link_test_link(), &frame, frame.len),
     );
 
     c6m.priv_c6link_test_reset();
     c6m.ra8_c6_model().*.handshake = false;
     try std.testing.expectEqual(
         errCode(c.k_ra8_err_hw_timeout),
-        c.ra8_c6link_eth_send(c6m.priv_c6link_test_link(), &frame, frame.len),
+        c.fw_c6link_eth_send(c6m.priv_c6link_test_link(), &frame, frame.len),
     );
 
-    try std.testing.expectEqual(errCode(c.k_ra8_err_null_ptr), c.ra8_c6link_poll(null, 1, null));
+    try std.testing.expectEqual(errCode(c.k_ra8_err_null_ptr), c.fw_c6link_poll(null, 1, null));
     c6m.priv_c6link_test_reset();
     try std.testing.expectEqual(
         errCode(c.k_ra8_err_invalid_arg),
-        c.ra8_c6link_poll(c6m.priv_c6link_test_link(), 0, null),
+        c.fw_c6link_poll(c6m.priv_c6link_test_link(), 0, null),
     );
-    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_c6link_close(c6m.priv_c6link_test_link()));
+    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_c6link_close(c6m.priv_c6link_test_link()));
     try std.testing.expectEqual(
         errCode(c.k_ra8_err_not_initialized),
-        c.ra8_c6link_poll(c6m.priv_c6link_test_link(), 1, null),
+        c.fw_c6link_poll(c6m.priv_c6link_test_link(), 1, null),
     );
 }
 
@@ -242,8 +242,8 @@ test "c6link undecodable control frames" {
     }
     c.priv_c6link_frame_seal(slot, @intCast(c.ESP_SERIAL_IF), 0, body_at + k_junk_len);
 
-    var stats = std.mem.zeroes(c.ra8_c6link_stats_t);
-    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_c6link_poll(c6m.priv_c6link_test_link(), 4, &stats));
+    var stats = std.mem.zeroes(c.fw_c6link_stats_t);
+    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_c6link_poll(c6m.priv_c6link_test_link(), 4, &stats));
     try std.testing.expectEqual(@as(u32, 2), stats.undecodable);
     try std.testing.expectEqual(@as(u8, 0), c6m.priv_c6link_test_event_count());
 }
@@ -262,8 +262,8 @@ test "c6link rejected and unmodelled frames" {
     c6m.ra8_c6_model_emit_unmodelled_event();
     c6m.ra8_c6_model_emit_inbound_request();
 
-    var stats = std.mem.zeroes(c.ra8_c6link_stats_t);
-    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_c6link_poll(c6m.priv_c6link_test_link(), 8, &stats));
+    var stats = std.mem.zeroes(c.fw_c6link_stats_t);
+    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_c6link_poll(c6m.priv_c6link_test_link(), 8, &stats));
     try std.testing.expectEqual(@as(u32, 1), stats.malformed);
     try std.testing.expectEqual(@as(u32, 1), stats.bad_checksum);
     try std.testing.expectEqual(@as(u32, 2), stats.rpc_in);
@@ -272,14 +272,14 @@ test "c6link rejected and unmodelled frames" {
 
     c6m.priv_c6link_test_reset();
     c6m.ra8_c6_model_emit_hollow_events();
-    stats = std.mem.zeroes(c.ra8_c6link_stats_t);
-    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_c6link_poll(c6m.priv_c6link_test_link(), 4, &stats));
+    stats = std.mem.zeroes(c.fw_c6link_stats_t);
+    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_c6link_poll(c6m.priv_c6link_test_link(), 4, &stats));
     try std.testing.expectEqual(@as(u8, 2), c6m.priv_c6link_test_event_count());
     const ev0 = &c6m.priv_c6link_test_event(0)[0];
     const ev1 = &c6m.priv_c6link_test_event(1)[0];
-    try std.testing.expectEqual(@as(c.ra8_c6link_event_kind_t, @intCast(c.k_ra8_c6link_event_sta_connected)), ev0.kind);
+    try std.testing.expectEqual(@as(c.fw_c6link_event_kind_t, @intCast(c.k_ra8_c6link_event_sta_connected)), ev0.kind);
     try std.testing.expectEqual(@as(u8, 0), ev0.ssid_len);
-    try std.testing.expectEqual(@as(c.ra8_c6link_event_kind_t, @intCast(c.k_ra8_c6link_event_sta_disconnected)), ev1.kind);
+    try std.testing.expectEqual(@as(c.fw_c6link_event_kind_t, @intCast(c.k_ra8_c6link_event_sta_disconnected)), ev1.kind);
     try std.testing.expectEqual(@as(u16, 0), ev1.reason);
 }
 
@@ -288,7 +288,7 @@ test "c6link request guards" {
     c6m.priv_c6link_test_bringup();
 
     var req = std.mem.zeroes(c.Rpc);
-    var take = c.ra8_c6link_take_ctx_t{
+    var take = c.fw_c6link_take_ctx_t{
         .link = c6m.priv_c6link_test_link(),
         .out = null,
         .rpc_id = 0,
@@ -315,13 +315,13 @@ test "c6link request guards" {
     );
     link.tx_len = 0;
 
-    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_c6link_close(link));
+    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_c6link_close(link));
     try std.testing.expectEqual(
         errCode(c.k_ra8_err_not_initialized),
         c.priv_c6link_rpc_call(link, &req, 0, c.priv_c6link_take_resp, &take),
     );
 
-    var stats = std.mem.zeroes(c.ra8_c6link_stats_t);
+    var stats = std.mem.zeroes(c.fw_c6link_stats_t);
     try std.testing.expectEqual(errCode(c.k_ra8_err_null_ptr), c.priv_c6link_pump(null, 1, &stats));
     try std.testing.expectEqual(errCode(c.k_ra8_err_null_ptr), c.priv_c6link_pump(link, 1, null));
 
@@ -351,9 +351,9 @@ test "c6link request guards" {
 test "c6link facade guard vectors" {
     c6m.priv_c6link_test_reset();
 
-    var ev = std.mem.zeroes(c.ra8_c6link_event_t);
+    var ev = std.mem.zeroes(c.fw_c6link_event_t);
     ev.kind = @intCast(c.k_ra8_c6link_event_boot);
-    var view = std.mem.zeroes(c.ra8_c6link_rx_view_t);
+    var view = std.mem.zeroes(c.fw_c6link_rx_view_t);
     view.offset = @intCast(c.k_ra8_c6link_header_bytes);
     view.len = 1;
     view.if_type = @intCast(c.ESP_STA_IF);
@@ -373,25 +373,25 @@ test "c6link facade guard vectors" {
     try std.testing.expect(!c.priv_c6link_rpc_consume(null, &payload, payload.len));
     try std.testing.expect(!c.priv_c6link_rpc_consume(c6m.priv_c6link_test_link(), null, payload.len));
 
-    var fault = std.mem.zeroes(c.ra8_c6link_fault_t);
-    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_c6link_last_fault(c6m.priv_c6link_test_link(), &fault));
-    try std.testing.expectEqual(errCode(c.k_ra8_err_null_ptr), c.ra8_c6link_last_fault(null, &fault));
+    var fault = std.mem.zeroes(c.fw_c6link_fault_t);
+    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_c6link_last_fault(c6m.priv_c6link_test_link(), &fault));
+    try std.testing.expectEqual(errCode(c.k_ra8_err_null_ptr), c.fw_c6link_last_fault(null, &fault));
     try std.testing.expectEqual(
         errCode(c.k_ra8_err_null_ptr),
-        c.ra8_c6link_last_fault(c6m.priv_c6link_test_link(), null),
+        c.fw_c6link_last_fault(c6m.priv_c6link_test_link(), null),
     );
 
     c6m.priv_c6link_test_reset();
     const slot = c6m.ra8_c6_model_slot();
     c.priv_c6link_frame_seal(slot, @intCast(c.ESP_AP_IF), 0, @intCast(c6m.k_c6m_eth_len));
-    var stats = std.mem.zeroes(c.ra8_c6link_stats_t);
-    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_c6link_poll(c6m.priv_c6link_test_link(), 2, &stats));
+    var stats = std.mem.zeroes(c.fw_c6link_stats_t);
+    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_c6link_poll(c6m.priv_c6link_test_link(), 2, &stats));
     try std.testing.expectEqual(@as(u32, 1), stats.eth_in);
     try std.testing.expectEqual(@as(u16, @intCast(c6m.k_c6m_eth_len)), c6m.priv_c6link_test_rx_len());
 
     c6m.priv_c6link_test_reset();
     var req = std.mem.zeroes(c.Rpc);
-    var take = c.ra8_c6link_take_ctx_t{
+    var take = c.fw_c6link_take_ctx_t{
         .link = c6m.priv_c6link_test_link(),
         .out = null,
         .rpc_id = 0,
@@ -442,12 +442,12 @@ test "c6link remote error mapping" {
         c.priv_c6link_resp(link, 10, c.ESP_ERR_NOT_ALLOWED),
     );
     try std.testing.expectEqual(errCode(c.k_ra8_err_protocol_error), c.priv_c6link_resp(link, 11, c.ESP_FAIL));
-    var fault = std.mem.zeroes(c.ra8_c6link_fault_t);
-    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_c6link_last_fault(link, &fault));
+    var fault = std.mem.zeroes(c.fw_c6link_fault_t);
+    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_c6link_last_fault(link, &fault));
     try std.testing.expectEqual(@as(u32, 11), fault.rpc_id);
     try std.testing.expectEqual(@as(i32, @intCast(c.ESP_FAIL)), fault.resp);
     try std.testing.expectEqual(errCode(c.k_ra8_ok), c.priv_c6link_resp(link, 12, c.ESP_OK));
-    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_c6link_last_fault(link, &fault));
+    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_c6link_last_fault(link, &fault));
     try std.testing.expectEqual(@as(u32, 0), fault.rpc_id);
     try std.testing.expectEqual(@as(i32, @intCast(c.ESP_OK)), fault.resp);
 }
@@ -477,9 +477,9 @@ test "c6link RA8FW-276 bootup PRIV INIT tolerance" {
     c.priv_c6link_frame_seal(slot, @intCast(c.ESP_PRIV_IF), 0, boot_init.len);
     slot[0] = @intCast((@as(u8, @intCast(c.ESP_PRIV_IF)) & 0x0F) | (1 << 4));
 
-    var stats = std.mem.zeroes(c.ra8_c6link_stats_t);
+    var stats = std.mem.zeroes(c.fw_c6link_stats_t);
     var link = &c6m.priv_c6link_test_link()[0];
-    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_c6link_poll(link, 2, &stats));
+    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_c6link_poll(link, 2, &stats));
     try std.testing.expectEqual(@as(u32, 1), stats.data);
     try std.testing.expectEqual(@as(u32, 0), stats.bad_checksum);
     try std.testing.expectEqual(@as(u32, 0), stats.unrouted);
@@ -487,7 +487,7 @@ test "c6link RA8FW-276 bootup PRIV INIT tolerance" {
     try std.testing.expect(link.boot_seen);
     try std.testing.expectEqual(@as(u8, 1), c6m.priv_c6link_test_event_count());
     try std.testing.expectEqual(
-        @as(c.ra8_c6link_event_kind_t, @intCast(c.k_ra8_c6link_event_boot)),
+        @as(c.fw_c6link_event_kind_t, @intCast(c.k_ra8_c6link_event_boot)),
         c6m.priv_c6link_test_event(0).*.kind,
     );
 
@@ -498,9 +498,9 @@ test "c6link RA8FW-276 bootup PRIV INIT tolerance" {
     c.priv_c6link_frame_seal(slot, @intCast(c.ESP_PRIV_IF), 0, non_init.len);
     slot[0] = @intCast((@as(u8, @intCast(c.ESP_PRIV_IF)) & 0x0F) | (1 << 4));
 
-    stats = std.mem.zeroes(c.ra8_c6link_stats_t);
+    stats = std.mem.zeroes(c.fw_c6link_stats_t);
     link = &c6m.priv_c6link_test_link()[0];
-    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.ra8_c6link_poll(link, 1, &stats));
+    try std.testing.expectEqual(errCode(c.k_ra8_ok), c.fw_c6link_poll(link, 1, &stats));
     try std.testing.expectEqual(@as(u32, 0), stats.data);
     try std.testing.expectEqual(@as(u32, 1), stats.bad_checksum);
     try std.testing.expectEqual(@as(u32, 0), stats.events);

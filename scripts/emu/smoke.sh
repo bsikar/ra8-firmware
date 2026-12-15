@@ -582,7 +582,7 @@ for app in "${apps[@]}"; do
   smoke_current_app=""
 done
 
-# Battery nag threshold assertions (ra8_batt policy): 15% must raise LOW and
+# Battery nag threshold assertions (fw_batt policy): 15% must raise LOW and
 # 8% must raise CRITICAL; default 72% above proves healthy level does not nag.
 case " ${apps[*]} " in
   *" battery_monitor_demo "*)

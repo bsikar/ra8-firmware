@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Unit tests for the ra8_mem object-source registry (Layer 1).
+//! Unit tests for the fw_mem object-source registry (Layer 1).
 //! Ported from `tests/core/src/test_ra8_vsource.c`.
 
 const std = @import("std");
@@ -126,8 +126,8 @@ test "vsource + vmem page-in integration" {
 
     fillBacking();
     var frames: [k_t_frames * k_t_frame_bytes]u8 = @splat(0);
-    var meta: [k_t_frames]c.ra8_vmem_frame_t = undefined;
-    var keys: [k_t_frames]c.ra8_vmem_key_t = undefined;
+    var meta: [k_t_frames]c.fw_vmem_frame_t = undefined;
+    var keys: [k_t_frames]c.fw_vmem_key_t = undefined;
     var buckets: [k_t_buckets]i32 = @splat(0);
 
     var vs = std.mem.zeroes(c.ra8_vsource_t);
@@ -138,7 +138,7 @@ test "vsource + vmem page-in integration" {
         c.ra8_vsource_add_paged(&vs, testRead, null, 0, k_t_store_bytes, &oid),
     );
 
-    var cfg = std.mem.zeroes(c.ra8_vmem_cfg_t);
+    var cfg = std.mem.zeroes(c.fw_vmem_cfg_t);
     cfg.frame_mem = &frames;
     cfg.frame_bytes = k_t_frame_bytes;
     cfg.frame_count = k_t_frames;
@@ -149,17 +149,17 @@ test "vsource + vmem page-in integration" {
     cfg.loader = c.ra8_vsource_loader;
     cfg.loader_ctx = &vs;
 
-    var vm = std.mem.zeroes(c.ra8_vmem_t);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_vmem_init(&vm, &cfg));
+    var vm = std.mem.zeroes(c.fw_vmem_t);
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_vmem_init(&vm, &cfg));
 
     // Page in three different offsets and verify against the backing.
     const offs = [_]u32{ 0, 128, 1024 };
     for (offs) |off| {
         var page: ?*anyopaque = null;
-        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_vmem_get(&vm, oid, off, &page));
+        try std.testing.expectEqual(c.k_ra8_ok, c.fw_vmem_get(&vm, oid, off, &page));
         const page_bytes: [*]const u8 = @ptrCast(page.?);
         try std.testing.expectEqualSlices(u8, s_store[off .. off + k_t_frame_bytes], page_bytes[0..k_t_frame_bytes]);
-        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_vmem_put(&vm, page));
+        try std.testing.expectEqual(c.k_ra8_ok, c.fw_vmem_put(&vm, page));
     }
 }
 

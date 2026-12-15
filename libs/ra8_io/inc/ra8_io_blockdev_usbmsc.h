@@ -24,7 +24,7 @@
  * fabric's fixed logical block cannot represent, so ::ra8_io_blockdev_get_caps
  * refuses such a device instead of reporting a capacity in the wrong unit. The
  * 32-bit LBA those commands carry needs no clamp here: the fabric addresses
- * 32-bit LBAs too, and the widening to the 64-bit `ra8_fs` seam happens once
+ * 32-bit LBAs too, and the widening to the 64-bit `fw_fs` seam happens once
  * in ::ra8_io_blockdev_as_fs_backend.
  *
  * The application must have brought the class layer up with

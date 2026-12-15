@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Portable byte-stream sink seam (`ra8_io_stream_t`, `ra8_io_stream_iface`).
-//! Centralized here in `libs/if` so portable bridges such as `ra8_camera_io`
+//! Centralized here in `libs/if` so portable bridges such as `fw_camera_io`
 //! consume the stream seam without depending on `libs/ra8_io`.
 
 const std = @import("std");

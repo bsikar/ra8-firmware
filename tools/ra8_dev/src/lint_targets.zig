@@ -15,7 +15,7 @@ pub const languages = [_][]const u8{ "c", "python", "shell", "yaml", "just", "ld
 const excluded_prefixes = [_][]const u8{
     "libs/third_party/",
     "apps/shared_libs/third_party/",
-    "libs/ra8_fonts/",
+    "libs/fw_fonts/",
     "tools/vela/generated/",
 };
 

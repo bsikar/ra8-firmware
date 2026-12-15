@@ -36,7 +36,7 @@ pub const bench_targets = [_]struct {
         \\#include <unistd.h>
         \\#include "ra8_bench.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_jpeg_sw.h"
+        \\#include "fw_jpeg_sw.h"
         \\
         ,
     },
@@ -49,7 +49,7 @@ pub const bench_targets = [_]struct {
         \\#include <unistd.h>
         \\#include "ra8_bench.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_gfx.h"
+        \\#include "fw_gfx.h"
         \\
         ,
     },

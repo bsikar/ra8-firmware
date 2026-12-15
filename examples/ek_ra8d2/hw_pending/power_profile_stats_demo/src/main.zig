@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! First consumer of ra8_power_profile: region accounting end to end.
+//! First consumer of fw_power_profile: region accounting end to end.
 
 const k_pp_uart_chan: u8 = 8;
 const k_pp_console_baud: u32 = 115200;
@@ -71,11 +71,11 @@ extern fn ra8_board_console_stream(out: *IoStream) callconv(.c) u16;
 extern fn ra8_io_log_attach(s: *IoStream) callconv(.c) u16;
 extern fn ra8_io_stream_puts(s: *IoStream, str: [*:0]const u8) callconv(.c) u16;
 extern fn ra8_sci_flush(channel: u8) callconv(.c) u16;
-extern fn ra8_power_profile_init(cfg: *const ProfileConfig) callconv(.c) u16;
-extern fn ra8_power_profile_mark_enter(region_id: u8) callconv(.c) u16;
-extern fn ra8_power_profile_mark_exit(region_id: u8) callconv(.c) u16;
-extern fn ra8_power_profile_get_stats(out_stats: *ProfileStats) callconv(.c) u16;
-extern fn ra8_power_profile_reset_stats() callconv(.c) u16;
+extern fn fw_power_profile_init(cfg: *const ProfileConfig) callconv(.c) u16;
+extern fn fw_power_profile_mark_enter(region_id: u8) callconv(.c) u16;
+extern fn fw_power_profile_mark_exit(region_id: u8) callconv(.c) u16;
+extern fn fw_power_profile_get_stats(out_stats: *ProfileStats) callconv(.c) u16;
+extern fn fw_power_profile_reset_stats() callconv(.c) u16;
 
 var s_probe = PpProbe{};
 var s_uart = IoStream{};
@@ -103,10 +103,10 @@ fn internalAdvance(delta_us: u32) void {
 }
 
 fn internalClosedStay(region: u8, span_us: u32) u16 {
-    const err = ra8_power_profile_mark_enter(region);
+    const err = fw_power_profile_mark_enter(region);
     if (err != k_ra8_ok) return err;
     internalAdvance(span_us);
-    return ra8_power_profile_mark_exit(region);
+    return fw_power_profile_mark_exit(region);
 }
 
 fn internalWalkTimeline() u16 {
@@ -116,7 +116,7 @@ fn internalWalkTimeline() u16 {
         .user_ctx_gpio = &s_probe,
         .user_ctx_time = &s_probe,
     };
-    var err = ra8_power_profile_init(&cfg);
+    var err = fw_power_profile_init(&cfg);
     if (err != k_ra8_ok) return err;
 
     err = internalClosedStay(k_ra8_power_profile_region_active, k_pp_active_a_us);
@@ -130,7 +130,7 @@ fn internalWalkTimeline() u16 {
     err = internalClosedStay(k_ra8_power_profile_region_sleep, k_pp_sleep_us);
     if (err != k_ra8_ok) return err;
 
-    err = ra8_power_profile_mark_enter(k_ra8_power_profile_region_software_standby);
+    err = fw_power_profile_mark_enter(k_ra8_power_profile_region_software_standby);
     if (err != k_ra8_ok) return err;
 
     internalAdvance(k_pp_standby_us);
@@ -139,7 +139,7 @@ fn internalWalkTimeline() u16 {
 
 fn internalCheckStats() u16 {
     var stats = ProfileStats{};
-    const err = ra8_power_profile_get_stats(&stats);
+    const err = fw_power_profile_get_stats(&stats);
     if (err != k_ra8_ok) return err;
 
     const active = &stats.regions[k_ra8_power_profile_region_active];
@@ -171,11 +171,11 @@ fn internalCheckEdges() u16 {
 }
 
 fn internalCheckReset() u16 {
-    var err = ra8_power_profile_reset_stats();
+    var err = fw_power_profile_reset_stats();
     if (err != k_ra8_ok) return err;
 
     var cleared = ProfileStats{};
-    err = ra8_power_profile_get_stats(&cleared);
+    err = fw_power_profile_get_stats(&cleared);
     if (err != k_ra8_ok) return err;
 
     const was_active = &cleared.regions[k_ra8_power_profile_region_active];
@@ -187,7 +187,7 @@ fn internalCheckReset() u16 {
     if (err != k_ra8_ok) return err;
 
     var again = ProfileStats{};
-    err = ra8_power_profile_get_stats(&again);
+    err = fw_power_profile_get_stats(&again);
     if (err != k_ra8_ok) return err;
 
     const fresh = &again.regions[k_ra8_power_profile_region_active];

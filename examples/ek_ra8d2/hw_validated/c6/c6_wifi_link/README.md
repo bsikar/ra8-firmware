@@ -1,6 +1,6 @@
 # c6_wifi_link
 
-Takes the ESP32-C6's Wi-Fi station up through `libs/ra8_c6link` -- the single
+Takes the ESP32-C6's Wi-Fi station up through `libs/fw_c6link` -- the single
 integration boundary application code is meant to use -- and reads the station's
 MAC address back. It is the first application on this board that speaks
 esp-hosted without building the protocol itself. No network is joined; that is
@@ -19,7 +19,7 @@ build.
 So a FAIL prints the co-processor's `esp_err_t` verbatim next to the RPC id that
 produced it. An invalid-argument code against the init request means the
 transmitted configuration, not the link; the values and the reasoning behind
-each live with the request structure in `libs/ra8_c6link`.
+each live with the request structure in `libs/fw_c6link`.
 
 ## Readiness is asked for, never waited for
 
@@ -52,10 +52,10 @@ To record the exchange for the emulator's scan fixture:
 
 1. Flash the second C6 (C6-B) as a soft-AP with a fixed SSID and channel.
 2. Configure this app with `-DC6_WIFI_CAPTURE=ON` and flash it. The transport
-   is wrapped with `ra8_c6link_capture_bind`, and every frame is printed as a
+   is wrapped with `fw_c6link_capture_bind`, and every frame is printed as a
    `c6cap` line.
 3. Save the console log, find the transactions around the scan lines, and run
-   `python3 libs/ra8_c6link/scripts/c6cap_to_bin.py --first N --last M console.log scan.bin`.
+   `python3 libs/fw_c6link/scripts/c6cap_to_bin.py --first N --last M console.log scan.bin`.
 4. Check that the AP records hold only C6-B's record, then commit `scan.bin`
    to the emulator's `tests/fixtures/esp_hosted/`.
 

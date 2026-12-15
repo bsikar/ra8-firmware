@@ -231,8 +231,8 @@ fn shEpubThumb(idx: u16) bool {
     if (epub_get_cover_image(&s_epub, &s_cover, s_cover.len, &got) != sh.k_ra8_ok or got == 0) {
         return false;
     }
-    _ = sh.ra8_gfx_init(&s_thumb_rgb, @intCast(sh.k_sh_thumb_w), @intCast(sh.k_sh_thumb_h), sh.k_ra8_gfx_format_rgb565);
-    _ = sh.ra8_gfx_clear(k_sh_col_white);
+    _ = sh.fw_gfx_init(&s_thumb_rgb, @intCast(sh.k_sh_thumb_w), @intCast(sh.k_sh_thumb_h), sh.k_ra8_gfx_format_rgb565);
+    _ = sh.fw_gfx_clear(k_sh_col_white);
     var arena: sh.Ra8ImgArena = .{ .base = &s_arena, .cap = s_arena.len };
     var w: i32 = 0;
     var h: i32 = 0;
@@ -250,7 +250,7 @@ fn shEpubThumb(idx: u16) bool {
         sh.g_sh.thumb_w[idx] = @intCast(w);
         sh.g_sh.thumb_h[idx] = @intCast(h);
     }
-    _ = sh.ra8_gfx_init(sh.shFbPixels(), @intCast(sh.k_sh_fb_w), @intCast(sh.k_sh_fb_h), sh.k_ra8_gfx_format_rgb565);
+    _ = sh.fw_gfx_init(sh.shFbPixels(), @intCast(sh.k_sh_fb_w), @intCast(sh.k_sh_fb_h), sh.k_ra8_gfx_format_rgb565);
     return err == sh.k_ra8_ok;
 }
 

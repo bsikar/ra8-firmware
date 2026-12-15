@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "library": "ra8_box",
-  "header": "libs/ra8_box/inc/ra8_box.h",
+  "library": "fw_box",
+  "header": "libs/fw_box/inc/fw_box.h",
   "constants": {
     "k_ra8_box_none": -1,
     "k_ra8_box_no_colour": 0,

@@ -148,16 +148,16 @@ pub const MgReader = extern struct {
     trn: ?*anyopaque = null,
 };
 
-extern const ra8_gfx_font_8x16: u8;
+extern const fw_gfx_font_8x16: u8;
 
-extern fn ra8_gfx_clear(color: u32) c_int;
-extern fn ra8_gfx_rect(x: i32, y: i32, w: i32, h: i32, color: u32, filled: bool) c_int;
-extern fn ra8_gfx_text_out(x: i32, y: i32, str: [*:0]const u8, font: *const anyopaque, fg: u32, bg: u32) c_int;
+extern fn fw_gfx_clear(color: u32) c_int;
+extern fn fw_gfx_rect(x: i32, y: i32, w: i32, h: i32, color: u32, filled: bool) c_int;
+extern fn fw_gfx_text_out(x: i32, y: i32, str: [*:0]const u8, font: *const anyopaque, fg: u32, bg: u32) c_int;
 
-extern fn ra8_tile_cache_get(tc: *anyopaque, key: *const Ra8TileKey, out_tile: *Ra8Tile) c_int;
-extern fn ra8_tile_cache_put(tc: *anyopaque, pixels: ?[*]const u8) c_int;
-extern fn ra8_tile_cache_capacity(tc: *const anyopaque) u32;
-extern fn ra8_tile_cache_prefetch_pan(tc: *anyopaque, req: *const Ra8TilePrefetchReq, out_warmed: ?*u16) c_int;
+extern fn fw_tile_cache_get(tc: *anyopaque, key: *const Ra8TileKey, out_tile: *Ra8Tile) c_int;
+extern fn fw_tile_cache_put(tc: *anyopaque, pixels: ?[*]const u8) c_int;
+extern fn fw_tile_cache_capacity(tc: *const anyopaque) u32;
+extern fn fw_tile_cache_prefetch_pan(tc: *anyopaque, req: *const Ra8TilePrefetchReq, out_warmed: ?*u16) c_int;
 
 extern fn jof_read_tile(
     pread: ?*const anyopaque,
@@ -291,10 +291,10 @@ fn mgRenderPage(r: *MgReader) c_int {
         while (tx <= tiles[2]) : (tx += 1) {
             const key = Ra8TileKey{ .image_id = r.image_id, .tile_x = tx, .tile_y = ty, .zoom = 0 };
             var tile = Ra8Tile{};
-            const e = ra8_tile_cache_get(cache, &key, &tile);
+            const e = fw_tile_cache_get(cache, &key, &tile);
             if (e != k_ra8_ok) return e;
             mgBlitTile(r, &tile, tx, ty, s, ox, oy, reg);
-            const p = ra8_tile_cache_put(cache, tile.pixels);
+            const p = fw_tile_cache_put(cache, tile.pixels);
             if (p != k_ra8_ok) return p;
         }
     }
@@ -302,18 +302,18 @@ fn mgRenderPage(r: *MgReader) c_int {
 }
 
 fn mgRenderStatus(r: *MgReader) c_int {
-    _ = ra8_gfx_rect(0, 0, r.fb_w, k_mg_statusbar_h, k_mg_col_status_bg, true);
+    _ = fw_gfx_rect(0, 0, r.fb_w, k_mg_statusbar_h, k_mg_col_status_bg, true);
     var line: [k_mg_status_cap]u8 = @splat(0);
     _ = mg_reader_status(r, &line, k_mg_status_cap);
     const ty = @divTrunc(k_mg_statusbar_h - k_mg_glyph_h, 2);
-    return ra8_gfx_text_out(k_mg_status_text_x, ty, @ptrCast(&line), &ra8_gfx_font_8x16, k_mg_col_status_fg, k_mg_col_status_bg);
+    return fw_gfx_text_out(k_mg_status_text_x, ty, @ptrCast(&line), &fw_gfx_font_8x16, k_mg_col_status_fg, k_mg_col_status_bg);
 }
 
 fn mgRenderMinimap(r: *MgReader) void {
     const mx = r.fb_w - k_mg_minimap_w - k_mg_minimap_pad;
     const my = r.fb_h - k_mg_minimap_h - k_mg_minimap_pad;
-    _ = ra8_gfx_rect(mx, my, k_mg_minimap_w, k_mg_minimap_h, k_mg_col_minimap_bg, true);
-    _ = ra8_gfx_rect(mx, my, k_mg_minimap_w, k_mg_minimap_h, k_mg_col_minimap_fg, false);
+    _ = fw_gfx_rect(mx, my, k_mg_minimap_w, k_mg_minimap_h, k_mg_col_minimap_bg, true);
+    _ = fw_gfx_rect(mx, my, k_mg_minimap_w, k_mg_minimap_h, k_mg_col_minimap_fg, false);
     const inx = mx + k_mg_minimap_in;
     const iny = my + k_mg_minimap_in;
     const inw = k_mg_minimap_w - (2 * k_mg_minimap_in);
@@ -324,7 +324,7 @@ fn mgRenderMinimap(r: *MgReader) void {
     const vy = iny + @divTrunc(reg[1] * inh, r.page_h);
     const vw = @divTrunc((reg[2] - reg[0]) * inw, r.page_w);
     const vh = @divTrunc((reg[3] - reg[1]) * inh, r.page_h);
-    _ = ra8_gfx_rect(vx, vy, if (vw > 1) vw else 1, if (vh > 1) vh else 1, k_mg_col_minimap_view, false);
+    _ = fw_gfx_rect(vx, vy, if (vw > 1) vw else 1, if (vh > 1) vh else 1, k_mg_col_minimap_view, false);
 }
 
 fn mgBuildTrnView(r: *const MgReader) MgTrnView {
@@ -346,7 +346,7 @@ fn mgBuildTrnView(r: *const MgReader) MgTrnView {
 pub export fn mg_reader_render(r_opt: ?*MgReader) callconv(.c) c_int {
     const r = r_opt orelse return k_ra8_err_null_ptr;
     if (r.fb == null) return k_ra8_err_null_ptr;
-    _ = ra8_gfx_clear(k_mg_col_letterbox);
+    _ = fw_gfx_clear(k_mg_col_letterbox);
     const e = mgRenderPage(r);
     if (e != k_ra8_ok) return e;
     if (r.trn) |trn| {
@@ -371,7 +371,7 @@ pub export fn mg_reader_prefetch(r_opt: ?*MgReader) callconv(.c) c_int {
     mgRegion(r, &reg[0], &reg[1], &reg[2], &reg[3]);
     const tiles = mgTilesOfRegion(r, reg);
     const frame: u32 = (@as(u32, tiles[2] - tiles[0]) + 1) * (@as(u32, tiles[3] - tiles[1]) + 1);
-    const cap = ra8_tile_cache_capacity(cache);
+    const cap = fw_tile_cache_capacity(cache);
     const spare = if (cap > frame) cap - frame else 0;
     const budget: u16 = if (spare > std.math.maxInt(u16)) std.math.maxInt(u16) else @intCast(spare);
     const req = Ra8TilePrefetchReq{
@@ -383,7 +383,7 @@ pub export fn mg_reader_prefetch(r_opt: ?*MgReader) callconv(.c) c_int {
         .max_tiles = budget,
         .dir = r.last_pan,
     };
-    return ra8_tile_cache_prefetch_pan(cache, &req, null);
+    return fw_tile_cache_prefetch_pan(cache, &req, null);
 }
 
 fn mgPan(r: *MgReader, dx: i32, dy: i32) bool {

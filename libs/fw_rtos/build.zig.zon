@@ -1,0 +1,14 @@
+.{
+    .name = .fw_rtos,
+    .version = "0.1.0",
+    .fingerprint = 0x60c93cb7a9798e9c,
+    .minimum_zig_version = "0.17.0",
+    .dependencies = .{},
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "ld",
+        "src",
+        "tests",
+    },
+}

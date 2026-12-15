@@ -126,7 +126,7 @@ const CmSrc = struct {
 };
 
 extern const k_display_backend_lcd_ra8_glcdc: u8;
-extern const ra8_gfx_font_8x16: u8;
+extern const fw_gfx_font_8x16: u8;
 
 extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) c_int;
 extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) c_int;
@@ -140,10 +140,10 @@ extern fn display_init(cfg: *const DisplayCfg, out_handle: *?*anyopaque) c_int;
 extern fn display_get_framebuffer(d: *const anyopaque, out: *DisplayFb) c_int;
 extern fn display_flush(d: *const anyopaque, rect: DisplayRect, hint: u8) c_int;
 extern fn display_full_rect(d: *const anyopaque) DisplayRect;
-extern fn ra8_gfx_init_surface(s: *const Ra8GfxSurface) c_int;
-extern fn ra8_gfx_clear(color: u32) c_int;
-extern fn ra8_gfx_rect(x: i32, y: i32, w: i32, h: i32, color: u32, filled: bool) c_int;
-extern fn ra8_gfx_text_out(x: i32, y: i32, str: [*:0]const u8, font: *const anyopaque, fg: u32, bg: u32) c_int;
+extern fn fw_gfx_init_surface(s: *const Ra8GfxSurface) c_int;
+extern fn fw_gfx_clear(color: u32) c_int;
+extern fn fw_gfx_rect(x: i32, y: i32, w: i32, h: i32, color: u32, filled: bool) c_int;
+extern fn fw_gfx_text_out(x: i32, y: i32, str: [*:0]const u8, font: *const anyopaque, fg: u32, bg: u32) c_int;
 extern fn comic_open(
     c: *tiled_check.ComicT,
     read_fn: tiled_check.ComicReadFn,
@@ -309,7 +309,7 @@ fn cmBringupPanel() void {
         .stride_bytes = s_fb.stride_bytes,
         .fmt = k_ra8_gfx_format_rgb565,
     };
-    if (ra8_gfx_init_surface(&surface) != k_ra8_ok) cmPanicHalt();
+    if (fw_gfx_init_surface(&surface) != k_ra8_ok) cmPanicHalt();
 }
 
 fn cmBringupTouch() void {
@@ -352,9 +352,9 @@ fn cmDrawPage() bool {
 }
 
 fn cmDrawStatusBar() void {
-    _ = ra8_gfx_rect(0, 0, k_cm_fb_w, k_cm_statusbar_h, k_cm_col_bar_bg, true);
+    _ = fw_gfx_rect(0, 0, k_cm_fb_w, k_cm_statusbar_h, k_cm_col_bar_bg, true);
     const ty = @divTrunc(k_cm_statusbar_h - k_cm_glyph_h, 2);
-    _ = ra8_gfx_text_out(k_cm_text_pad, ty, "COMIC READER", &ra8_gfx_font_8x16, k_cm_col_bar_fg, k_cm_col_bar_bg);
+    _ = fw_gfx_text_out(k_cm_text_pad, ty, "COMIC READER", &fw_gfx_font_8x16, k_cm_col_bar_fg, k_cm_col_bar_bg);
 
     var pos: [k_cm_pos_cap]u8 = @splat(0);
     var num: [k_cm_dec_ten]u8 = @splat(0);
@@ -366,7 +366,7 @@ fn cmDrawStatusBar() void {
     _ = cmUtoa(s_page_count, &num);
     cmAppend(&pos, &cur, &num);
     const pos_x = @divTrunc(@as(i32, k_cm_fb_w), 2) - @divTrunc(@as(i32, @intCast(cur)) * k_cm_glyph_w, 2);
-    _ = ra8_gfx_text_out(pos_x, ty, @ptrCast(&pos), &ra8_gfx_font_8x16, k_cm_col_bar_fg, k_cm_col_bar_bg);
+    _ = fw_gfx_text_out(pos_x, ty, @ptrCast(&pos), &fw_gfx_font_8x16, k_cm_col_bar_fg, k_cm_col_bar_bg);
 
     var batt: [k_cm_batt_cap]u8 = @splat(0);
     var bl = cmUtoa(k_cm_batt_pct, &batt);
@@ -374,22 +374,22 @@ fn cmDrawStatusBar() void {
     batt[bl + 1] = 0;
     bl += 1;
     const bx = @as(i32, k_cm_fb_w) - k_cm_text_pad - (@as(i32, @intCast(bl)) * k_cm_glyph_w);
-    _ = ra8_gfx_text_out(bx, ty, @ptrCast(&batt), &ra8_gfx_font_8x16, k_cm_col_bar_muted, k_cm_col_bar_bg);
+    _ = fw_gfx_text_out(bx, ty, @ptrCast(&batt), &fw_gfx_font_8x16, k_cm_col_bar_muted, k_cm_col_bar_bg);
 }
 
 fn cmDrawProgressBar() void {
     const band_y = @as(i32, k_cm_fb_h) - k_cm_progress_h;
-    _ = ra8_gfx_rect(0, band_y, k_cm_fb_w, k_cm_progress_h, k_cm_col_bar_bg, true);
+    _ = fw_gfx_rect(0, band_y, k_cm_fb_w, k_cm_progress_h, k_cm_col_bar_bg, true);
     const tx = k_cm_track_inset;
     const tw = @as(i32, k_cm_fb_w) - (2 * k_cm_track_inset);
     const ty = band_y + @divTrunc(k_cm_progress_h - k_cm_track_h, 2);
-    _ = ra8_gfx_rect(tx, ty, tw, k_cm_track_h, k_cm_col_track, true);
+    _ = fw_gfx_rect(tx, ty, tw, k_cm_track_h, k_cm_col_track, true);
     const fw: i32 = @intCast(@divTrunc(@as(i64, tw) * @as(i64, s_page + 1), @as(i64, s_page_count)));
-    _ = ra8_gfx_rect(tx, ty, fw, k_cm_track_h, k_cm_col_fill, true);
+    _ = fw_gfx_rect(tx, ty, fw, k_cm_track_h, k_cm_col_fill, true);
 }
 
 fn cmRender() void {
-    _ = ra8_gfx_clear(k_cm_col_letterbox);
+    _ = fw_gfx_clear(k_cm_col_letterbox);
     _ = cmDrawPage();
     if (s_chrome_on) {
         cmDrawStatusBar();

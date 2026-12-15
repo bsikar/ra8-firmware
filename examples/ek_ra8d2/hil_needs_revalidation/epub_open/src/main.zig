@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! On-silicon HIL: open + parse a real .epub from SD via ra8_fs.
+//! On-silicon HIL: open + parse a real .epub from SD via fw_fs.
 
 const fixture = @import("fixture.zig");
 

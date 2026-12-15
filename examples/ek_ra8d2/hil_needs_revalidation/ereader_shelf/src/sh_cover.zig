@@ -23,33 +23,33 @@ const k_sh_cv_toc_y: i32 = 326;
 const k_sh_cv_btn_pad: i32 = 16;
 
 fn shCoverButton(y: i32, label: [*:0]const u8) void {
-    _ = sh.ra8_gfx_rect(k_sh_cv_panel_x, y, k_sh_cv_btn_w, k_sh_cv_btn_h, sh.k_sh_col_bar, true);
-    _ = sh.ra8_gfx_text_out(
+    _ = sh.fw_gfx_rect(k_sh_cv_panel_x, y, k_sh_cv_btn_w, k_sh_cv_btn_h, sh.k_sh_col_bar, true);
+    _ = sh.fw_gfx_text_out(
         k_sh_cv_panel_x + k_sh_cv_btn_pad,
         y + @divTrunc(k_sh_cv_btn_h - @as(i32, @intCast(sh.k_sh_glyph_h)), 2),
         label,
-        &sh.ra8_gfx_font_8x16,
+        &sh.fw_gfx_font_8x16,
         sh.k_sh_col_barfg,
         sh.k_sh_col_bar,
     );
 }
 
 pub fn shCoverRender() void {
-    _ = sh.ra8_gfx_clear(sh.k_sh_col_bg);
+    _ = sh.fw_gfx_clear(sh.k_sh_col_bg);
     util.shTitlebar("< Library", null);
     book.shBookCoverFullscreen(k_sh_cv_box_x, k_sh_cv_box_y, k_sh_cv_box_w, k_sh_cv_box_h);
     const e = &sh.g_sh.entry[sh.g_sh.selected];
     var buf: [sh.k_sh_linebuf]u8 = @splat(0);
     const panel_w: i32 = @as(i32, @intCast(sh.k_sh_fb_w)) - k_sh_cv_panel_x - @as(i32, @intCast(sh.k_sh_pad));
     util.shFit(&buf, @ptrCast(&e.title), util.shCells(panel_w));
-    _ = sh.ra8_gfx_text_out(k_sh_cv_panel_x, k_sh_cv_title_y, @ptrCast(&buf), &sh.ra8_gfx_font_8x16, sh.k_sh_col_card, sh.k_sh_col_bg);
+    _ = sh.fw_gfx_text_out(k_sh_cv_panel_x, k_sh_cv_title_y, @ptrCast(&buf), &sh.fw_gfx_font_8x16, sh.k_sh_col_card, sh.k_sh_col_bg);
     util.shFit(&buf, @ptrCast(&e.author), util.shCells(panel_w));
-    _ = sh.ra8_gfx_text_out(k_sh_cv_panel_x, k_sh_cv_auth_y, @ptrCast(&buf), &sh.ra8_gfx_font_8x16, sh.k_sh_col_sub, sh.k_sh_col_bg);
-    _ = sh.ra8_gfx_text_out(
+    _ = sh.fw_gfx_text_out(k_sh_cv_panel_x, k_sh_cv_auth_y, @ptrCast(&buf), &sh.fw_gfx_font_8x16, sh.k_sh_col_sub, sh.k_sh_col_bg);
+    _ = sh.fw_gfx_text_out(
         k_sh_cv_panel_x,
         k_sh_cv_auth_y + @as(i32, @intCast(sh.k_sh_glyph_h)),
         if (e.from_sd) "Source: SD card" else "Source: baked (MRAM)",
-        &sh.ra8_gfx_font_8x16,
+        &sh.fw_gfx_font_8x16,
         sh.k_sh_col_sub,
         sh.k_sh_col_bg,
     );

@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Brighton Sikarskie
 #
-# Prove that a volume ra8_fs wrote is TRUE exFAT by handing it to a real
+# Prove that a volume fw_fs wrote is TRUE exFAT by handing it to a real
 # operating system -- macOS -- rather than only to our own code.
 #
 # The host tests already validate structure with exfatprogs `fsck.exfat` and an
@@ -13,11 +13,11 @@
 # the way to a user-visible listing.
 #
 # Everything happens on THIS machine and nothing is borrowed. The image is made
-# by tools/exfat_mkimage, a host tool that links the real ra8_fs driver and
+# by tools/exfat_mkimage, a host tool that links the real fw_fs driver and
 # nothing else -- no MMIO, no RTOS, no board -- formats a RAM card, creates a
 # known set of files (see its k_entries table, which names every one), and
 # writes the card out verbatim. So the image is exactly the bytes our driver
-# produced, and what you mount is ra8_fs's own work, not a re-encoding of it.
+# produced, and what you mount is fw_fs's own work, not a re-encoding of it.
 #
 # Usage:
 #   scripts/dev/exfat_macos_interop.sh                 # build the tool, make an image, verify it
@@ -79,7 +79,7 @@ trap cleanup EXIT INT TERM
 # --------------------------------------------------------------------------
 # Build the generator and make the image, right here.
 #
-# exfat_mkimage links the ra8_fs driver ALONE -- no ra8_core_hal, so no MMIO
+# exfat_mkimage links the fw_fs driver ALONE -- no ra8_core_hal, so no MMIO
 # and nothing that needs a board -- which is precisely why a filesystem written
 # for a Cortex-M85 compiles and runs on this laptop.
 # --------------------------------------------------------------------------
@@ -95,7 +95,7 @@ if ! (cd "$TOOL_DIR" && zig build --prefix build) >/dev/null 2>&1; then
 fi
 
 GENERATED="${IMAGE_DIR}/ra8_showcase.img"
-echo "== creating the volume with ra8_fs =="
+echo "== creating the volume with fw_fs =="
 "${TOOL_DIR}/build/bin/exfat_mkimage" "$GENERATED" || {
   echo "FATAL: exfat_mkimage could not build the volume" >&2
   exit 1
@@ -197,7 +197,7 @@ fi
 
 echo
 if [ "$failures" -eq 0 ]; then
-  echo "PASS: ${#images[@]} image(s) -- macOS mounted every volume ra8_fs wrote, read"
+  echo "PASS: ${#images[@]} image(s) -- macOS mounted every volume fw_fs wrote, read"
   echo "      every file back, and Apple's fsck_exfat passed each volume."
   if [ "$controls" -gt 0 ]; then
     echo "      ${controls} deliberately-corrupt control(s) FIRED as intended (ctrl-ok), so"

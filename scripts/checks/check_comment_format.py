@@ -89,7 +89,7 @@ SCAN_ROOTS = ("libs", "port", "examples", "tools", "apps", "tests")
 EXCLUDE_FRAGMENTS = (
     "libs/third_party/",
     "apps/shared_libs/third_party/",
-    "libs/ra8_fonts/",
+    "libs/fw_fonts/",
 )
 
 # A tree this size cannot legitimately collapse to a handful of files. If the

@@ -38,7 +38,7 @@ case "${1:-}" in
       echo "usage: all_examples.sh [--selected <name>...|--selected0|--selftest]" >&2
       exit 2
     }
-    ra8_app_batch_selftest "$REPO_ROOT/scripts/dev/ra8_apps.py"
+    fw_app_batch_selftest "$REPO_ROOT/scripts/dev/ra8_apps.py"
     exit $?
     ;;
   --selected)
@@ -48,9 +48,9 @@ case "${1:-}" in
     }
     selected_mode=1
     shift
-    ra8_app_batch_set_argv "$@"
-    ra8_app_batch_resolve "$REPO_ROOT/scripts/dev/ra8_apps.py" || exit $?
-    ra8_app_batch_require_census \
+    fw_app_batch_set_argv "$@"
+    fw_app_batch_resolve "$REPO_ROOT/scripts/dev/ra8_apps.py" || exit $?
+    fw_app_batch_require_census \
       "${#RA8_APP_BATCH_ITEMS[@]}" "${RA8_SELECTED_APP_FLOOR:-1}" || exit $?
     ;;
   --selected0)
@@ -59,9 +59,9 @@ case "${1:-}" in
       exit 2
     }
     selected_mode=1
-    ra8_app_batch_read_nul || exit $?
-    ra8_app_batch_resolve "$REPO_ROOT/scripts/dev/ra8_apps.py" || exit $?
-    ra8_app_batch_require_census \
+    fw_app_batch_read_nul || exit $?
+    fw_app_batch_resolve "$REPO_ROOT/scripts/dev/ra8_apps.py" || exit $?
+    fw_app_batch_require_census \
       "${#RA8_APP_BATCH_ITEMS[@]}" "${RA8_SELECTED_APP_FLOOR:-1}" || exit $?
     ;;
   '') ;;
@@ -302,7 +302,7 @@ if ((!selected_mode)) || [ "${RA8_PREWARM:-0}" = "1" ]; then
   mkdir -p "$prewarm_dir"
   prewarm_attempts="${RA8_PREWARM_ATTEMPTS:-4}"
   prewarm_timeout_s="${RA8_PREWARM_TIMEOUT_S:-180}"
-  for lib_rel in libs/if libs/ra8_c6link libs/ra8_fs libs/ra8_psa_crypto libs/ra8_tls; do
+  for lib_rel in libs/if libs/fw_c6link libs/fw_fs libs/fw_psa_crypto libs/fw_tls; do
     if [ -f "$REPO_ROOT/$lib_rel/build.zig" ]; then
       lib_name="${lib_rel##*/}"
       prewarm_log="$LOG_DIR/prewarm-${lib_name}.log"
@@ -365,7 +365,7 @@ for i in "${!apps[@]}"; do
   records+=("$i"$'\034'"${apps[$i]}")
 done
 printf '%s\0' "${records[@]}" |
-  ra8_app_batch_dispatch_nul "$MAX_JOBS" bash -c 'build_one_app "$@"' _
+  fw_app_batch_dispatch_nul "$MAX_JOBS" bash -c 'build_one_app "$@"' _
 
 # Reconstruct results in the original alphabetical app order from status files.
 results=()

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 //! Integration test: mirrors the mem_subsystem example.
-//! Exercises ra8_slab, ra8_arena, ra8_tile_cache, and ra8_vmem_stream.
+//! Exercises ra8_slab, fw_arena, fw_tile_cache, and fw_vmem_stream.
 
 const std = @import("std");
 const c = @import("c");
@@ -119,15 +119,15 @@ fn tileDecode(
     return c.k_ra8_ok;
 }
 
-fn tileTouch(tc: *c.ra8_tile_cache_t, tx: u16) c.ra8_err_t {
+fn tileTouch(tc: *c.fw_tile_cache_t, tx: u16) c.ra8_err_t {
     var k = std.mem.zeroes(c.ra8_tile_key_t);
     k.tile_x = tx;
     var t = std.mem.zeroes(c.ra8_tile_t);
-    const err = c.ra8_tile_cache_get(tc, &k, &t);
+    const err = c.fw_tile_cache_get(tc, &k, &t);
     if (err != c.k_ra8_ok) {
         return err;
     }
-    return c.ra8_tile_cache_put(tc, t.pixels);
+    return c.fw_tile_cache_put(tc, t.pixels);
 }
 
 fn memVerdict(slab_ok: bool, arena_ok: bool, tile_ok: bool, vmem_ok: bool) bool {
@@ -176,38 +176,38 @@ test "mem_subsystem: arena carve/oversub/reset" {
     const State = struct {
         var s_pool: [k_arena_pool_bytes]u8 align(8) = @splat(0);
     };
-    var arena = std.mem.zeroes(c.ra8_arena_t);
+    var arena = std.mem.zeroes(c.fw_arena_t);
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_arena_init(&arena, &State.s_pool[0], State.s_pool.len),
+        c.fw_arena_init(&arena, &State.s_pool[0], State.s_pool.len),
     );
 
     var b0: ?*anyopaque = null;
     var b1: ?*anyopaque = null;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_arena_carve(&arena, k_arena_carve0, k_arena_align0, &b0),
+        c.fw_arena_carve(&arena, k_arena_carve0, k_arena_align0, &b0),
     );
     try std.testing.expect(b0 != null);
     try std.testing.expectEqual(@as(usize, 0), @intFromPtr(b0.?) % k_arena_align0);
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_arena_carve(&arena, k_arena_carve1, k_arena_align1, &b1),
+        c.fw_arena_carve(&arena, k_arena_carve1, k_arena_align1, &b1),
     );
     try std.testing.expectEqual(@as(usize, 0), @intFromPtr(b1.?) % k_arena_align1);
 
     var big: ?*anyopaque = null;
     try std.testing.expectEqual(
         c.k_ra8_err_no_mem,
-        c.ra8_arena_carve(&arena, k_arena_big, k_arena_align0, &big),
+        c.fw_arena_carve(&arena, k_arena_big, k_arena_align0, &big),
     );
 
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_arena_init(&arena, &State.s_pool[0], State.s_pool.len),
+        c.fw_arena_init(&arena, &State.s_pool[0], State.s_pool.len),
     );
     var rem: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_arena_remaining(&arena, &rem));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_arena_remaining(&arena, &rem));
     try std.testing.expectEqual(k_arena_pool_bytes, rem);
 }
 
@@ -216,12 +216,12 @@ test "mem_subsystem: tile-cache overfill eviction" {
         var s_cells: [k_tile_cells * k_tile_cell_bytes]u8 align(8) = @splat(0);
         var s_keys: [k_tile_cells]c.ra8_tile_key_t = std.mem.zeroes([k_tile_cells]c.ra8_tile_key_t);
         var s_dims: [k_tile_cells]c.ra8_tile_dims_t = std.mem.zeroes([k_tile_cells]c.ra8_tile_dims_t);
-        var s_meta: [k_tile_cells]c.ra8_keycache_cell_t = std.mem.zeroes([k_tile_cells]c.ra8_keycache_cell_t);
+        var s_meta: [k_tile_cells]c.fw_keycache_cell_t = std.mem.zeroes([k_tile_cells]c.fw_keycache_cell_t);
         var s_buckets: [k_tile_buckets]i32 = @splat(0);
     };
 
-    var tc = std.mem.zeroes(c.ra8_tile_cache_t);
-    var cfg = std.mem.zeroes(c.ra8_tile_cache_cfg_t);
+    var tc = std.mem.zeroes(c.fw_tile_cache_t);
+    var cfg = std.mem.zeroes(c.fw_tile_cache_cfg_t);
     cfg.cell_mem = &State.s_cells[0];
     cfg.cell_bytes = k_tile_cell_bytes;
     cfg.cell_count = k_tile_cells;
@@ -232,7 +232,7 @@ test "mem_subsystem: tile-cache overfill eviction" {
     cfg.bucket_count = k_tile_buckets;
     cfg.decode = tileDecode;
     cfg.decode_ctx = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_tile_cache_init(&tc, &cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_tile_cache_init(&tc, &cfg));
 
     var i: u32 = 0;
     while (i < k_tile_distinct) : (i += 1) {
@@ -248,14 +248,14 @@ test "mem_subsystem: tile-cache overfill eviction" {
     var hits: u32 = 0;
     var miss: u32 = 0;
     var ev: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_tile_cache_stats(&tc, &hits, &miss, &ev));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_tile_cache_stats(&tc, &hits, &miss, &ev));
     try std.testing.expectEqual(k_tile_exp_hits, hits);
     try std.testing.expectEqual(k_tile_exp_miss, miss);
     try std.testing.expectEqual(k_tile_exp_evict, ev);
 }
 
 fn streamWindow(
-    st: *c.ra8_vmem_stream_t,
+    st: *c.fw_vmem_stream_t,
     off: u64,
     len: u32,
     crc: *u32,
@@ -265,7 +265,7 @@ fn streamWindow(
         var s_buf: [k_win_buf_bytes]u8 = @splat(0);
     };
     var got: u32 = 0;
-    if (c.ra8_vmem_stream_read_checked(st, off, &State.s_buf[0], len, &got) != c.k_ra8_ok) {
+    if (c.fw_vmem_stream_read_checked(st, off, &State.s_buf[0], len, &got) != c.k_ra8_ok) {
         bytes_ok.* = false;
         return 0;
     }
@@ -283,13 +283,13 @@ fn streamWindow(
 
 fn vmemStreamOpenBacking(
     vs: *c.ra8_vsource_t,
-    vm: *c.ra8_vmem_t,
-    st: *c.ra8_vmem_stream_t,
+    vm: *c.fw_vmem_t,
+    st: *c.fw_vmem_stream_t,
 ) !void {
     const State = struct {
         var s_frames: [k_vmem_frames * k_vmem_frame_bytes]u8 align(8) = @splat(0);
-        var s_fmeta: [k_vmem_frames]c.ra8_vmem_frame_t = std.mem.zeroes([k_vmem_frames]c.ra8_vmem_frame_t);
-        var s_fkeys: [k_vmem_frames]c.ra8_vmem_key_t = std.mem.zeroes([k_vmem_frames]c.ra8_vmem_key_t);
+        var s_fmeta: [k_vmem_frames]c.fw_vmem_frame_t = std.mem.zeroes([k_vmem_frames]c.fw_vmem_frame_t);
+        var s_fkeys: [k_vmem_frames]c.fw_vmem_key_t = std.mem.zeroes([k_vmem_frames]c.fw_vmem_key_t);
         var s_fbuckets: [k_vmem_buckets]i32 = @splat(0);
         var s_objs: [k_vmem_objs]c.ra8_vsource_obj_t = std.mem.zeroes([k_vmem_objs]c.ra8_vsource_obj_t);
     };
@@ -301,7 +301,7 @@ fn vmemStreamOpenBacking(
         c.ra8_vsource_add_paged(vs, backingRead, null, 0, k_vmem_obj_bytes, &obj_id),
     );
 
-    var vcfg = std.mem.zeroes(c.ra8_vmem_cfg_t);
+    var vcfg = std.mem.zeroes(c.fw_vmem_cfg_t);
     vcfg.frame_mem = &State.s_frames[0];
     vcfg.frame_bytes = k_vmem_frame_bytes;
     vcfg.frame_count = k_vmem_frames;
@@ -311,15 +311,15 @@ fn vmemStreamOpenBacking(
     vcfg.bucket_count = k_vmem_buckets;
     vcfg.loader = c.ra8_vsource_loader;
     vcfg.loader_ctx = vs;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_vmem_init(vm, &vcfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_vmem_init(vm, &vcfg));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_vmem_stream_init(st, vm, obj_id, k_vmem_obj_bytes));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_vmem_stream_init(st, vm, obj_id, k_vmem_obj_bytes));
 }
 
 test "mem_subsystem: vmem_stream windows over 1 MiB backing" {
     var vs = std.mem.zeroes(c.ra8_vsource_t);
-    var vm = std.mem.zeroes(c.ra8_vmem_t);
-    var st = std.mem.zeroes(c.ra8_vmem_stream_t);
+    var vm = std.mem.zeroes(c.fw_vmem_t);
+    var st = std.mem.zeroes(c.fw_vmem_stream_t);
     try vmemStreamOpenBacking(&vs, &vm, &st);
 
     var crc: u32 = k_crc_init;
@@ -344,7 +344,7 @@ test "mem_subsystem: vmem_stream windows over 1 MiB backing" {
     try std.testing.expectEqual(k_vmem_exp_crc, crc);
 
     var ev: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_vmem_stats(&vm, null, null, &ev));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_vmem_stats(&vm, null, null, &ev));
     try std.testing.expect(ev >= 1);
 }
 
@@ -364,32 +364,32 @@ test "mem_subsystem: window_ok MC/DC" {
     try std.testing.expect(!windowOk(k_win0_len, k_win0_len, false));
 }
 
-// MC/DC: Decision `if (fb == 0U)` in `ra8_vmem_stream_init()`.
+// MC/DC: Decision `if (fb == 0U)` in `fw_vmem_stream_init()`.
 test "mem_subsystem: vmem_stream_init rejects a zero frame size" {
-    var st = std.mem.zeroes(c.ra8_vmem_stream_t);
-    var vm = std.mem.zeroes(c.ra8_vmem_t);
+    var st = std.mem.zeroes(c.fw_vmem_stream_t);
+    var vm = std.mem.zeroes(c.fw_vmem_t);
 
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_size,
-        c.ra8_vmem_stream_init(&st, &vm, k_probe_obj_id, k_probe_obj_bytes),
+        c.fw_vmem_stream_init(&st, &vm, k_probe_obj_id, k_probe_obj_bytes),
     );
     try std.testing.expect(st.vm == null);
     try std.testing.expectEqual(@as(u32, 0), st.frame_bytes);
 }
 
-// MC/DC: Decision `if (ra8_vmem_get(...) != k_ra8_ok)` inside `ra8_vmem_stream_read()`.
+// MC/DC: Decision `if (fw_vmem_get(...) != k_ra8_ok)` inside `fw_vmem_stream_read()`.
 test "mem_subsystem: vmem_stream_read stops at the first unloadable frame" {
     const State = struct {
         var s_ffrm: [k_vmem_frames * k_vmem_frame_bytes]u8 align(8) = @splat(0);
-        var s_fmeta2: [k_vmem_frames]c.ra8_vmem_frame_t = std.mem.zeroes([k_vmem_frames]c.ra8_vmem_frame_t);
-        var s_fkeys2: [k_vmem_frames]c.ra8_vmem_key_t = std.mem.zeroes([k_vmem_frames]c.ra8_vmem_key_t);
+        var s_fmeta2: [k_vmem_frames]c.fw_vmem_frame_t = std.mem.zeroes([k_vmem_frames]c.fw_vmem_frame_t);
+        var s_fkeys2: [k_vmem_frames]c.fw_vmem_key_t = std.mem.zeroes([k_vmem_frames]c.fw_vmem_key_t);
         var s_fbuck2: [k_vmem_buckets]i32 = @splat(0);
         var s_objs2: [k_vmem_objs]c.ra8_vsource_obj_t = std.mem.zeroes([k_vmem_objs]c.ra8_vsource_obj_t);
         var s_out: [k_win_buf_bytes]u8 = @splat(0);
     };
 
     var vs = std.mem.zeroes(c.ra8_vsource_t);
-    var vm = std.mem.zeroes(c.ra8_vmem_t);
+    var vm = std.mem.zeroes(c.fw_vmem_t);
     var obj_id: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_vsource_init(&vs, &State.s_objs2[0], k_vmem_objs));
     try std.testing.expectEqual(
@@ -397,7 +397,7 @@ test "mem_subsystem: vmem_stream_read stops at the first unloadable frame" {
         c.ra8_vsource_add_paged(&vs, failingBackingRead, null, 0, k_fail_obj_bytes, &obj_id),
     );
 
-    var vcfg = std.mem.zeroes(c.ra8_vmem_cfg_t);
+    var vcfg = std.mem.zeroes(c.fw_vmem_cfg_t);
     vcfg.frame_mem = &State.s_ffrm[0];
     vcfg.frame_bytes = k_vmem_frame_bytes;
     vcfg.frame_count = k_vmem_frames;
@@ -407,13 +407,13 @@ test "mem_subsystem: vmem_stream_read stops at the first unloadable frame" {
     vcfg.bucket_count = k_vmem_buckets;
     vcfg.loader = c.ra8_vsource_loader;
     vcfg.loader_ctx = &vs;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_vmem_init(&vm, &vcfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_vmem_init(&vm, &vcfg));
 
-    var st = std.mem.zeroes(c.ra8_vmem_stream_t);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_vmem_stream_init(&st, &vm, obj_id, k_fail_obj_bytes));
+    var st = std.mem.zeroes(c.fw_vmem_stream_t);
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_vmem_stream_init(&st, &vm, obj_id, k_fail_obj_bytes));
 
     var got: u32 = 0;
-    const gerr = c.ra8_vmem_stream_read(&st, 0, &State.s_out[0], k_fail_read_bytes, &got);
+    const gerr = c.fw_vmem_stream_read(&st, 0, &State.s_out[0], k_fail_read_bytes, &got);
     try std.testing.expect(gerr != c.k_ra8_ok);
     try std.testing.expectEqual(k_vmem_frame_bytes, got);
     var bytes_ok = true;
@@ -427,13 +427,13 @@ test "mem_subsystem: vmem_stream_read stops at the first unloadable frame" {
 
 fn vmemStreamOpenFaulting(
     vs: *c.ra8_vsource_t,
-    vm: *c.ra8_vmem_t,
-    st: *c.ra8_vmem_stream_t,
+    vm: *c.fw_vmem_t,
+    st: *c.fw_vmem_stream_t,
 ) !void {
     const State = struct {
         var s_cfrm: [k_vmem_frames * k_vmem_frame_bytes]u8 align(8) = @splat(0);
-        var s_cmeta: [k_vmem_frames]c.ra8_vmem_frame_t = std.mem.zeroes([k_vmem_frames]c.ra8_vmem_frame_t);
-        var s_ckeys: [k_vmem_frames]c.ra8_vmem_key_t = std.mem.zeroes([k_vmem_frames]c.ra8_vmem_key_t);
+        var s_cmeta: [k_vmem_frames]c.fw_vmem_frame_t = std.mem.zeroes([k_vmem_frames]c.fw_vmem_frame_t);
+        var s_ckeys: [k_vmem_frames]c.fw_vmem_key_t = std.mem.zeroes([k_vmem_frames]c.fw_vmem_key_t);
         var s_cbuck: [k_vmem_buckets]i32 = @splat(0);
         var s_cobjs: [k_vmem_objs]c.ra8_vsource_obj_t = std.mem.zeroes([k_vmem_objs]c.ra8_vsource_obj_t);
     };
@@ -445,7 +445,7 @@ fn vmemStreamOpenFaulting(
         c.ra8_vsource_add_paged(vs, failingBackingRead, null, 0, k_fail_obj_bytes, &obj_id),
     );
 
-    var vcfg = std.mem.zeroes(c.ra8_vmem_cfg_t);
+    var vcfg = std.mem.zeroes(c.fw_vmem_cfg_t);
     vcfg.frame_mem = &State.s_cfrm[0];
     vcfg.frame_bytes = k_vmem_frame_bytes;
     vcfg.frame_count = k_vmem_frames;
@@ -455,9 +455,9 @@ fn vmemStreamOpenFaulting(
     vcfg.bucket_count = k_vmem_buckets;
     vcfg.loader = c.ra8_vsource_loader;
     vcfg.loader_ctx = vs;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_vmem_init(vm, &vcfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_vmem_init(vm, &vcfg));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_vmem_stream_init(st, vm, obj_id, k_fail_obj_bytes));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_vmem_stream_init(st, vm, obj_id, k_fail_obj_bytes));
 }
 
 test "mem_subsystem: read_checked reports a failed frame, not a short EOF" {
@@ -466,14 +466,14 @@ test "mem_subsystem: read_checked reports a failed frame, not a short EOF" {
     };
 
     var vs = std.mem.zeroes(c.ra8_vsource_t);
-    var vm = std.mem.zeroes(c.ra8_vmem_t);
-    var st = std.mem.zeroes(c.ra8_vmem_stream_t);
+    var vm = std.mem.zeroes(c.fw_vmem_t);
+    var st = std.mem.zeroes(c.fw_vmem_stream_t);
     try vmemStreamOpenFaulting(&vs, &vm, &st);
 
     var read: u32 = 0xFFFF_FFFF;
     try std.testing.expectEqual(
         c.k_ra8_err_hw_error,
-        c.ra8_vmem_stream_read_checked(&st, 0, &State.s_cout[0], k_fail_read_bytes, &read),
+        c.fw_vmem_stream_read_checked(&st, 0, &State.s_cout[0], k_fail_read_bytes, &read),
     );
     try std.testing.expectEqual(k_vmem_frame_bytes, read);
     var bytes_ok = true;
@@ -485,14 +485,14 @@ test "mem_subsystem: read_checked reports a failed frame, not a short EOF" {
     try std.testing.expect(bytes_ok);
 
     var cookie_read: u32 = 0;
-    const cookie_err = c.ra8_vmem_stream_read(&st, 0, &State.s_cout[0], k_fail_read_bytes, &cookie_read);
+    const cookie_err = c.fw_vmem_stream_read(&st, 0, &State.s_cout[0], k_fail_read_bytes, &cookie_read);
     try std.testing.expect(cookie_err != c.k_ra8_ok);
     try std.testing.expectEqual(k_vmem_frame_bytes, cookie_read);
 
     read = 0;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_vmem_stream_read_checked(&st, 0, &State.s_cout[0], k_vmem_frame_bytes, &read),
+        c.fw_vmem_stream_read_checked(&st, 0, &State.s_cout[0], k_vmem_frame_bytes, &read),
     );
     try std.testing.expectEqual(k_vmem_frame_bytes, read);
 }
@@ -502,35 +502,35 @@ test "mem_subsystem: read_checked argument refusals and clean EOF" {
         var s_buf: [k_win_buf_bytes]u8 = @splat(0);
     };
     var vs = std.mem.zeroes(c.ra8_vsource_t);
-    var vm = std.mem.zeroes(c.ra8_vmem_t);
-    var st = std.mem.zeroes(c.ra8_vmem_stream_t);
+    var vm = std.mem.zeroes(c.fw_vmem_t);
+    var st = std.mem.zeroes(c.fw_vmem_stream_t);
     try vmemStreamOpenBacking(&vs, &vm, &st);
 
     var read: u32 = 0xFFFF_FFFF;
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
-        c.ra8_vmem_stream_read_checked(null, 0, &State.s_buf[0], State.s_buf.len, &read),
+        c.fw_vmem_stream_read_checked(null, 0, &State.s_buf[0], State.s_buf.len, &read),
     );
     try std.testing.expectEqual(@as(u32, 0), read);
     read = 0xFFFF_FFFF;
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
-        c.ra8_vmem_stream_read_checked(&st, 0, null, State.s_buf.len, &read),
+        c.fw_vmem_stream_read_checked(&st, 0, null, State.s_buf.len, &read),
     );
     try std.testing.expectEqual(@as(u32, 0), read);
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
-        c.ra8_vmem_stream_read_checked(&st, 0, &State.s_buf[0], State.s_buf.len, null),
+        c.fw_vmem_stream_read_checked(&st, 0, &State.s_buf[0], State.s_buf.len, null),
     );
 
     read = 0xFFFF_FFFF;
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_size,
-        c.ra8_vmem_stream_read_checked(&st, 0, &State.s_buf[0], 0, &read),
+        c.fw_vmem_stream_read_checked(&st, 0, &State.s_buf[0], 0, &read),
     );
     try std.testing.expectEqual(@as(u32, 0), read);
 
-    var unbound = std.mem.zeroes(c.ra8_vmem_stream_t);
+    var unbound = std.mem.zeroes(c.fw_vmem_stream_t);
     unbound.vm = &vm;
     unbound.object_id = 0;
     unbound.frame_bytes = 0;
@@ -538,21 +538,21 @@ test "mem_subsystem: read_checked argument refusals and clean EOF" {
     read = 0xFFFF_FFFF;
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_state,
-        c.ra8_vmem_stream_read_checked(&unbound, 0, &State.s_buf[0], State.s_buf.len, &read),
+        c.fw_vmem_stream_read_checked(&unbound, 0, &State.s_buf[0], State.s_buf.len, &read),
     );
     try std.testing.expectEqual(@as(u32, 0), read);
 
     read = 0xFFFF_FFFF;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_vmem_stream_read_checked(&st, k_vmem_obj_bytes, &State.s_buf[0], State.s_buf.len, &read),
+        c.fw_vmem_stream_read_checked(&st, k_vmem_obj_bytes, &State.s_buf[0], State.s_buf.len, &read),
     );
     try std.testing.expectEqual(@as(u32, 0), read);
 
     read = 0;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_vmem_stream_read_checked(&st, k_vmem_obj_bytes - 1, &State.s_buf[0], State.s_buf.len, &read),
+        c.fw_vmem_stream_read_checked(&st, k_vmem_obj_bytes - 1, &State.s_buf[0], State.s_buf.len, &read),
     );
     try std.testing.expectEqual(@as(u32, 1), read);
 }

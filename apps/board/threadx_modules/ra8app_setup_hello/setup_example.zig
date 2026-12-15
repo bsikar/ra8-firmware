@@ -13,7 +13,7 @@
 //!    permissions the host grants or withholds at load.
 //! 3. `module_pack.packModule` writes the fixed header, appends the module
 //!    image and signs the whole thing with Ed25519. The test key is public
-//!    on purpose (see libs/ra8_app/tools/test_key.zig): it proves the path,
+//!    on purpose (see libs/fw_app/tools/test_key.zig): it proves the path,
 //!    never provenance.
 //! 4. The gate (`gate.verify`) parses the header, checks the signature over
 //!    the signed span and applies the host's grant: a capability the app

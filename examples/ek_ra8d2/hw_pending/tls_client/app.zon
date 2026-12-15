@@ -1,13 +1,13 @@
 .{
     .name = "tls_client",
     .stack_bytes = 4096,
-    .description = "TLS client over ra8_tls + ra8_net_pal (NetX Duo transport) for RA8D2",
+    .description = "TLS client over fw_tls + ra8_net_pal (NetX Duo transport) for RA8D2",
     .uses = .{
         "rtos_tx_compat",
         "netxduo",
         "mbedtls",
     },
-    .libs = .{"ra8_tls"},
+    .libs = .{"fw_tls"},
     .threadx_heap = "SDRAM",
     .local = .{
         .defines = .{

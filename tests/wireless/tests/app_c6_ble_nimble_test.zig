@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 //! Host integration tests driving real Apache NimBLE over `ra8_ble`,
-//! `ble_hci_c6link`, and `ra8_c6link` against `ra8_c6_model`.
+//! `ble_hci_c6link`, and `fw_c6link` against `ra8_c6_model`.
 
 const std = @import("std");
 const c = @import("c");
@@ -179,13 +179,13 @@ test "c6_ble_nimble full GAP/GATT lifecycle over ra8_c6_model" {
     s_evt_log = @splat(0);
     s_evt_n = 0;
 
-    var transport = std.mem.zeroes(c.ra8_c6link_transport_t);
+    var transport = std.mem.zeroes(c.fw_c6link_transport_t);
     c6m.ra8_c6_model_reset();
     c6m.ra8_c6_model_bind(&transport);
     s_rsp = .{ .base_transfer = transport.transfer };
     transport.transfer = modelTransfer;
 
-    var link = std.mem.zeroes(c.ra8_c6link_t);
+    var link = std.mem.zeroes(c.fw_c6link_t);
     const lcfg = ble_nimble.c6_ble_nimble_link_cfg_t{
         .link = &link,
         .transport = @as(*const ble_nimble.Ra8C6linkTransport, @ptrCast(&transport)).*,
@@ -296,7 +296,7 @@ test "c6_ble_nimble full GAP/GATT lifecycle over ra8_c6_model" {
     try std.testing.expectEqual(@as(u32, 2), st.adv_starts);
 
     ble_nimble.c6_ble_nimble_reset_state();
-    _ = c.ra8_c6link_close(&link);
+    _ = c.fw_c6link_close(&link);
 }
 
 // MC/DC: verifies null argument guards, mute-link failure, and that teardown
@@ -309,12 +309,12 @@ test "c6_ble_nimble guards and unbound post-reset contract" {
     try std.testing.expect(!ble_nimble.c6_ble_nimble_bind_link(null));
     try std.testing.expect(!ble_nimble.c6_ble_nimble_stack_init(null));
 
-    var transport = std.mem.zeroes(c.ra8_c6link_transport_t);
+    var transport = std.mem.zeroes(c.fw_c6link_transport_t);
     c6m.ra8_c6_model_reset();
     c6m.ra8_c6_model_bind(&transport);
     c6m.ra8_c6_model().*.handshake = false;
 
-    var link = std.mem.zeroes(c.ra8_c6link_t);
+    var link = std.mem.zeroes(c.fw_c6link_t);
     const lcfg = ble_nimble.c6_ble_nimble_link_cfg_t{
         .link = &link,
         .transport = @as(*const ble_nimble.Ra8C6linkTransport, @ptrCast(&transport)).*,

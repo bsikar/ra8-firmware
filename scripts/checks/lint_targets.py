@@ -52,7 +52,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 EXCLUDED_PREFIXES = (
     "libs/third_party/",
     "apps/shared_libs/third_party/",
-    "libs/ra8_fonts/",
+    "libs/fw_fonts/",
     "tools/vela/generated/",
 )
 

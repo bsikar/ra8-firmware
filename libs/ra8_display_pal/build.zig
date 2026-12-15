@@ -23,11 +23,11 @@ pub fn build(b: *std.Build) void {
         .default_target = ra8_build.hostDefaultTargetQuery(b),
     });
     const optimize = b.standardOptimizeOption(.{});
-    const core_mod = b.dependency("ra8_core", .{ .target = target, .optimize = optimize }).module("ra8_core");
+    const core_mod = b.dependency("fw_core", .{ .target = target, .optimize = optimize }).module("fw_core");
     const hal_mod = b.dependency("ra8_hal", .{ .target = target, .optimize = optimize }).module("ra8_hal");
     const board_mod = b.dependency("ra8_board_ek_ra8d2", .{ .target = target, .optimize = optimize }).module("ra8_board_ek_ra8d2");
     const pal_imports = &[_]std.Build.Module.Import{
-        .{ .name = "ra8_core", .module = core_mod },
+        .{ .name = "fw_core", .module = core_mod },
         .{ .name = "ra8_hal", .module = hal_mod },
         .{ .name = "ra8_board_ek_ra8d2", .module = board_mod },
     };
@@ -76,7 +76,7 @@ pub fn build(b: *std.Build) void {
         .name = "ra8_display_pal_backlight",
         .root_module = b.createModule(.{
             .imports = pal_imports,
-        .root_source_file = b.path("src/ra8_display_pal_backlight_abi.zig"),
+            .root_source_file = b.path("src/ra8_display_pal_backlight_abi.zig"),
             .target = target,
             .optimize = optimize,
             .pic = true,

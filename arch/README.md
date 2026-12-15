@@ -8,7 +8,7 @@ notices which one it was built against.
 
 The contract (`arch/arch.h`), core capability answers (`arch/core/*/caps.h`),
 and the Armv8-M backend (`arch/armv8m/`, package `ra8_arch`) holding the
-CPU-core primitives extracted out of `libs/ra8_core/` plus the Armv8-M
+CPU-core primitives extracted out of `libs/fw_core/` plus the Armv8-M
 implementation of the `arch/arch.h` MUST contract.
 
 | Path | What it is |
@@ -86,12 +86,12 @@ The first of those decides the slicing. `ra8_boot_entry.h` is reached by two
 orders of magnitude more files than the other three combined, so it moves on its
 own, behind a compatibility header, after the small three have proved the shape.
 
-`ra8_core` is two libraries wearing one name: pure-C utilities that genuinely do
+`fw_core` is two libraries wearing one name: pure-C utilities that genuinely do
 compile identically on host and target (err, check, log, the pin validator) and
 Armv8-M core wrappers that do not. The split is the point of the migration, not a
 side effect of it.
 
-Two more pieces sit outside `ra8_core` and still belong to this tier:
+Two more pieces sit outside `fw_core` and still belong to this tier:
 `libs/ra8_mpu/` (PMSAv8) and `libs/ra8_hal/src/internal/cache.zig` (L1 maintenance).
 Cache in particular is filed under the HAL today as though it were a peripheral;
 it is a core block, and a core block that CPU1 does not have.
@@ -174,7 +174,7 @@ answer are this one's.
 
 `arch/armv8m/` (`ra8_arch`) now implements the `arch/arch.h` MUST contract and
 owns the four Armv8-M headers (`ra8_scb.h`, `ra8_systick.h`, `ra8_exception.h`,
-`ra8_boot_entry.h`) extracted from `libs/ra8_core/`. The optional capability
+`ra8_boot_entry.h`) extracted from `libs/fw_core/`. The optional capability
 leaves (`ARCH_HAS_RTOS_CONTEXT`, `ARCH_HAS_MEM_PROTECT`, `ARCH_HAS_CACHE`,
 `ARCH_HAS_TRUSTZONE_M`) stay tracked by `arch/core/*/caps.h` MIGRATION notes.
 

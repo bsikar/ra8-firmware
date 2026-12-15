@@ -1,6 +1,6 @@
 # cache_store_paged_demo
 
-Maintained consumer for `libs/ra8_cache_store`: the persistent
+Maintained consumer for `libs/fw_cache_store`: the persistent
 key(CRC-32) -> blob cache had no application driving it on `dev`. Its only
 caller lived under `examples/ek_ra8d2/hil_needs_revalidation/`, and
 `threadx_levelx_demo` links the lib without ever calling it.
@@ -14,10 +14,10 @@ never touched, so it is a complement rather than a copy.
 | --- | --- |
 | `mount` | Format + mount over a RAM-backed LevelX NOR driver the app owns. |
 | `seed` | `put` of a 1300-byte blob (3 payload sectors + a partial tail) and a sub-sector blob, then `get`. |
-| `paged` | `ra8_cache_store_read` as the `ra8_vsource_read_fn`-shaped reader: whole blob, head window, two windows straddling a 512-byte logical-sector boundary, the partial tail, plus the `k_ra8_err_out_of_range` and NULL guards. Every window is byte-compared against a position-dependent pattern, so a read that lands the wrong offset fails. |
+| `paged` | `fw_cache_store_read` as the `ra8_vsource_read_fn`-shaped reader: whole blob, head window, two windows straddling a 512-byte logical-sector boundary, the partial tail, plus the `k_ra8_err_out_of_range` and NULL guards. Every window is byte-compared against a position-dependent pattern, so a read that lands the wrong offset fails. |
 | `replay` | `sync` (directory checkpointed, clean marker left unset), one more `put` *after* the checkpoint, then a simulated power loss: a fresh `LX_NOR_FLASH` control block is mounted over the same media with `format=false` and **no** `close`. Mount must take the dirty path, replay the append log, and bring back all three keys, including the one the checkpoint never saw. |
 | `guards` | Write-once refusal (`k_ra8_err_exists`), zero-length and NULL puts, not-found lookups, and the pin/evict interlock (`k_ra8_err_busy` until unpinned). |
-| `unwind` | `close`, then every operation on the closed handle reporting `k_ra8_err_not_initialized`, plus the three `ra8_cache_store_init` argument rejections. |
+| `unwind` | `close`, then every operation on the closed handle reporting `k_ra8_err_not_initialized`, plus the three `fw_cache_store_init` argument rejections. |
 
 ## Why a RAM-backed NOR driver
 

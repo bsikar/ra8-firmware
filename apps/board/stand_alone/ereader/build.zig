@@ -27,10 +27,10 @@ pub fn build(b: *std.Build) void {
     const optimize = b.standardOptimizeOption(.{});
     const is_freestanding = target.result.os.tag == .freestanding;
 
-    const zig_layout_mod = b.dependency("zig_layout", .{
+    const fw_layout_mod = b.dependency("fw_layout", .{
         .target = target,
         .optimize = optimize,
-    }).module("zig_layout");
+    }).module("fw_layout");
 
     const types_mod = b.createModule(.{
         .root_source_file = b.path("src/er_types.zig"),
@@ -82,7 +82,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
         });
         zig_test_mod.addImport("er_types", types_mod);
-        zig_test_mod.addImport("zig_layout", zig_layout_mod);
+        zig_test_mod.addImport("fw_layout", fw_layout_mod);
         zig_test_mod.linkLibrary(library);
         const zig_tests = b.addTest(.{
             .name = "ereader_zig_tests",

@@ -33,11 +33,11 @@ pub const NetPalError = enum(u16) {
 /// Component tag on the library's log lines, matching the C's `s_tag`.
 const tag: [*:0]const u8 = "NETPAL";
 
-const ra8_core_log = @import("ra8_core").log;
+const fw_core_log = @import("fw_core").log;
 const ra8_hal = @import("ra8_hal");
-const ra8_log_emit_error = ra8_core_log.emitError;
-const ra8_log_emit_error_val = ra8_core_log.emitErrorVal;
-const ra8_log_emit_info = ra8_core_log.emitInfo;
+const ra8_log_emit_error = fw_core_log.emitError;
+const ra8_log_emit_error_val = fw_core_log.emitErrorVal;
+const ra8_log_emit_info = fw_core_log.emitInfo;
 
 /// Stack-facing event callback (`ra8_net_pal_event_fn_t`).
 pub const EventFn = *const fn (ctx: ?*anyopaque, event_mask: u32) callconv(.c) void;

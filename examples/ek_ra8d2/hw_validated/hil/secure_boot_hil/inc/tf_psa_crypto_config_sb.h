@@ -16,10 +16,10 @@
  * vendored tree.
  *
  * What this image verifies with, taken from its own sources plus the
- * `ra8_dfu` and `ra8_psa_crypto` translation units it pulls in through
+ * `ra8_dfu` and `fw_psa_crypto` translation units it pulls in through
  * `EXTRA_SRCS`: an ECDSA-P256 signature over a SHA-256 digest for the slot
  * signature, AES-GCM for the sealed anti-rollback record, and the HMAC and
- * SECP-R1 key-pair types that `ra8_psa_crypto_key_type()` can return. The
+ * SECP-R1 key-pair types that `fw_psa_crypto_key_type()` can return. The
  * last two are kept deliberately: that mapping is reachable from this image,
  * so narrowing it to the verify-only subset would turn a supported call into
  * a runtime `PSA_ERROR_NOT_SUPPORTED`.
@@ -57,7 +57,7 @@
 #define PSA_WANT_ALG_GCM (1)
 #define PSA_WANT_KEY_TYPE_AES (1)
 
-/* ---- Key types `ra8_psa_crypto_key_type()` can hand back -----------------
+/* ---- Key types `fw_psa_crypto_key_type()` can hand back -----------------
  * Reachable from this image, so they stay enabled even though the boot gate
  * itself only verifies. */
 #define PSA_WANT_ALG_HMAC (1)

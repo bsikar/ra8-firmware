@@ -1,7 +1,7 @@
 # txm_rpc_cpu1
 
 CPU1, the RA8D2's Cortex-M33, runs the ThreadX Module Manager and loads a
-module that calls a service in the resident image through `ra8_rpc`
+module that calls a service in the resident image through `fw_rpc`
 (`txm_rpc_m33`). The Cortex-M85 releases CPU1 and reports on the
 VCOM console once the module has reported ten sums, each one the sum
 expected:
@@ -12,9 +12,9 @@ txm_rpc_cpu1: add returned 101 202 303 404 PASS
 
 The module creates two ThreadX queues in its own memory, one each way, and
 hands them to the resident image as an application request. It runs an
-`ra8_rpc` client over a `QueueTransport` on those queues, bound through
-`ra8_rpc_tx`'s module Api, so every queue call goes through the module's
-kernel-call dispatcher. The resident image runs an `ra8_rpc` server on the
+`fw_rpc` client over a `QueueTransport` on those queues, bound through
+`fw_rpc_tx`'s module Api, so every queue call goes through the module's
+kernel-call dispatcher. The resident image runs an `fw_rpc` server on the
 same queues from its Module Manager thread, bound to the kernel's own entry
 points. The module greets the server, then calls `add(n, 100 n)` once a tick
 for n from one and checks each answer. Those four are its first four sums.

@@ -86,16 +86,16 @@ pub const Cpu1Image = struct {
     /// Manager to load in place. The app's own CPU1 linker script places it
     /// (RA8FW-431). Null for every image without a Module Manager.
     txm_module: ?[]const u8 = null,
-    /// True when CPU1 uses first-party `ra8_zig_rtos` + `cpu1_boot`.
+    /// True when CPU1 uses first-party `fw_rtos` + `cpu1_boot`.
     rtos: bool = false,
-    /// Whether the Zig entry imports `ra8_rpc` and `ra8_rpc_tx`, for an
+    /// Whether the Zig entry imports `fw_rpc` and `fw_rpc_tx`, for an
     /// image that serves calls from its module (RA8FW-544).
     rpc: bool = false,
     /// Named Zig modules imported directly by a freestanding `.zig` CPU1 entry.
     zig_imports: []const ZigImport = &.{},
     /// Migrated Zig libraries this image links, by name, each built for the
     /// M33 (RA8FW-572). Mirrors the image's ra8_link_zig_library_for_cpu()
-    /// lines in CMake beyond ra8_core, which every CPU1 image gets anyway.
+    /// lines in CMake beyond fw_core, which every CPU1 image gets anyway.
     zig_libraries: []const []const u8 = &.{},
     /// Additional repo-relative include directories added to the CPU1 target.
     extra_include_dirs: []const []const u8 = &.{},
@@ -117,7 +117,7 @@ pub const ZigImport = struct {
 pub const EntryLanguage = enum { c, zig };
 
 /// The Zig target every `.zig` CPU1 entry is built for. Same triple, CPU
-/// model, and `fp_armv8d16sp` feature as ra8_core's cortex_m33 archive, so
+/// model, and `fp_armv8d16sp` feature as fw_core's cortex_m33 archive, so
 /// both halves of the M33 link agree on the float ABI (`fpv5-sp-d16`, hard).
 pub const zig_target_query = arm_flags.hardFloatQuery(&std.Target.arm.cpu.cortex_m33, null);
 
@@ -215,7 +215,7 @@ pub fn includeDirs(allocator: std.mem.Allocator, app: App, image: Cpu1Image) []c
     out.append(allocator, join(allocator, app.dir, "src")) catch @panic("OOM");
     out.append(allocator, "arch/armv8m/inc") catch @panic("OOM");
     out.append(allocator, "arch") catch @panic("OOM");
-    out.append(allocator, "libs/ra8_core/inc") catch @panic("OOM");
+    out.append(allocator, "libs/fw_core/inc") catch @panic("OOM");
     out.append(allocator, "soc/ra8/inc") catch @panic("OOM");
     out.append(allocator, "libs/ra8_hal/inc") catch @panic("OOM");
     if (image.board_include_dir) {
@@ -254,7 +254,7 @@ pub const Options = struct {
     /// The global link flags, ahead of the CPU1 target's own.
     global_link_flags: []const []const u8,
 
-    /// ra8_core's archive built for THIS image's core, not the app's.
+    /// fw_core's archive built for THIS image's core, not the app's.
     /// cmake/ra8_add_app.cmake asks for cortex_m33 here while the main
     /// expansion registers the M85 one, because the compiler emits calls to
     /// memcpy / memset from ordinary struct assignment and those names have to
@@ -263,19 +263,19 @@ pub const Options = struct {
     /// refuses to run without it, the same way the NS image treats the
     /// kernel's archive.
     core_archive: ?std.Build.LazyPath = null,
-    /// ra8_arch's archive built for cortex_m33 alongside ra8_core.
+    /// ra8_arch's archive built for cortex_m33 alongside fw_core.
     arch_archive: ?std.Build.LazyPath = null,
     /// The archives of `image.uses`, from `cpu1_threadx.archives`, in order.
     /// Empty on the compile-database path.
     middleware_archives: []const std.Build.LazyPath = &.{},
     /// The optimize mode a `.zig` entry is built at: the configuration's
-    /// `zig_optimize`, the same one ra8_core's archive takes.
+    /// `zig_optimize`, the same one fw_core's archive takes.
     zig_optimize: std.lang.OptimizeMode = .ReleaseSmall,
     /// Prebuilt objects linked after the image's own, such as the packed
     /// module of `image.txm_module`.
     extra_objects: []const std.Build.LazyPath = &.{},
     /// The archives of `image.zig_libraries`, built for the M33, in order.
-    /// Linked ahead of ra8_core's archive, since a hal unit can call ra8_log.
+    /// Linked ahead of fw_core's archive, since a hal unit can call ra8_log.
     zig_archives: []const std.Build.LazyPath = &.{},
     zigcc: ?zigcc_toolchain.Config = null,
 };
@@ -368,7 +368,7 @@ pub fn add(b: *std.Build, step: *std.Build.Step, options: Options) std.Build.Laz
     for (options.middleware_archives) |archive| link.addFileArg(archive);
     zigcc_toolchain.addLinkArgs(link, options.zigcc, &.{"-Wl,--start-group"});
     for (options.zig_archives) |archive| link.addFileArg(archive);
-    link.addFileArg(options.core_archive orelse @panic("ra8: the CPU1 link needs ra8_core's archive built for cortex_m33"));
+    link.addFileArg(options.core_archive orelse @panic("ra8: the CPU1 link needs fw_core's archive built for cortex_m33"));
     if (options.arch_archive) |arch| link.addFileArg(arch);
     zigcc_toolchain.addLinkArgs(link, options.zigcc, &.{"-Wl,--end-group"});
     zigcc_toolchain.addRuntimeLib(link, options.zigcc, .cortex_m33);
@@ -404,12 +404,12 @@ pub fn add(b: *std.Build, step: *std.Build.Step, options: Options) std.Build.Laz
 fn zigEntry(b: *std.Build, options: Options, name: []const u8) std.Build.LazyPath {
     const root = zigModule(b, options, join(b.allocator, options.app.dir, options.image.entry_source));
     if (options.image.rtos) {
-        root.addImport("cpu1_boot", zigModule(b, options, "libs/ra8_zig_rtos/src/cpu1_boot.zig"));
-        root.addImport("ra8_zig_rtos", zigModule(b, options, "libs/ra8_zig_rtos/src/root.zig"));
+        root.addImport("cpu1_boot", zigModule(b, options, "libs/fw_rtos/src/cpu1_boot.zig"));
+        root.addImport("fw_rtos", zigModule(b, options, "libs/fw_rtos/src/root.zig"));
     }
     if (options.image.rpc) {
-        root.addImport("ra8_rpc", b.dependency("ra8_rpc", .{}).module("ra8_rpc"));
-        root.addImport("ra8_rpc_tx", b.dependency("ra8_rpc_tx", .{}).module("ra8_rpc_tx"));
+        root.addImport("fw_rpc", b.dependency("fw_rpc", .{}).module("fw_rpc"));
+        root.addImport("fw_rpc_tx", b.dependency("fw_rpc_tx", .{}).module("fw_rpc_tx"));
     }
     for (options.image.zig_imports) |import| {
         const imp_mod = if (import.dep) |dep_name|
@@ -419,7 +419,7 @@ fn zigEntry(b: *std.Build, options: Options, name: []const u8) std.Build.LazyPat
         root.addImport(import.name, imp_mod);
     }
     // The RPC stack's message copies lower to `__aeabi_memcpy` and
-    // `__aeabi_memclr`. ra8_core's archive, which this link always carries,
+    // `__aeabi_memclr`. fw_core's archive, which this link always carries,
     // exports them for ARM; bundling compiler_rt here would also drag in its
     // soft-float libm, which a hard-float caller reads from the wrong register.
     const object = b.addObject(.{ .name = b.fmt("{s}_entry", .{name}), .root_module = root });
@@ -431,7 +431,7 @@ fn zigModule(b: *std.Build, options: Options, path: []const u8) *std.Build.Modul
         .root_source_file = b.path(path),
         .target = b.resolveTargetQuery(zig_target_query),
         .optimize = options.zig_optimize,
-        // ra8_core's archive does the same: an .ARM.exidx entry names
+        // fw_core's archive does the same: an .ARM.exidx entry names
         // __aeabi_unwind_cpp_pr0, which this -nostdlib link cannot resolve.
         .unwind_tables = .none,
     });

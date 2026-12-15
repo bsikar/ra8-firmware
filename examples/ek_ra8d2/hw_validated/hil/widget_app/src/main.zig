@@ -1,4 +1,4 @@
-//! On-silicon HIL: ra8_widget compositor + ra8_app framework.
+//! On-silicon HIL: fw_widget compositor + fw_app framework.
 
 const std = @import("std");
 const abi = @import("widget_abi.zig");
@@ -65,7 +65,7 @@ fn printHex(value: u32) void {
 fn fillRender(w_opt: ?*abi.Widget) callconv(.c) void {
     const w = w_opt orelse return;
     const fill: *const WaFill = @ptrCast(@alignCast(w.ctx orelse return));
-    _ = abi.ra8_gfx_rect(w.rect.x, w.rect.y, w.rect.w, w.rect.h, fill.color, true);
+    _ = abi.fw_gfx_rect(w.rect.x, w.rect.y, w.rect.w, w.rect.h, fill.color, true);
 }
 
 const k_fill_vt: abi.WidgetVtable = .{ .render = fillRender };
@@ -84,11 +84,11 @@ fn appRender(a_opt: ?*const abi.App) callconv(.c) void {
     const st: *WaAppState = @ptrCast(@alignCast(a.ctx orelse return));
     var scratch: [4]abi.Box = undefined;
     const frame: abi.Rect = .{ .x = 0, .y = 0, .w = k_wa_fb_w, .h = k_wa_fb_h };
-    _ = abi.ra8_gfx_clear(k_wa_col_bg);
-    _ = abi.ra8_widget_layout_stack(&st.widgets, 2, &frame, abi.k_ra8_widget_axis_col, 0, 0, &scratch, 4);
-    _ = abi.ra8_widget_invalidate(&st.widgets[0], abi.k_ra8_widget_refresh_quality);
-    _ = abi.ra8_widget_invalidate(&st.widgets[1], abi.k_ra8_widget_refresh_quality);
-    _ = abi.ra8_widget_render_dirty(&st.widgets, 2);
+    _ = abi.fw_gfx_clear(k_wa_col_bg);
+    _ = abi.fw_widget_layout_stack(&st.widgets, 2, &frame, abi.k_ra8_widget_axis_col, 0, 0, &scratch, 4);
+    _ = abi.fw_widget_invalidate(&st.widgets[0], abi.k_ra8_widget_refresh_quality);
+    _ = abi.fw_widget_invalidate(&st.widgets[1], abi.k_ra8_widget_refresh_quality);
+    _ = abi.fw_widget_render_dirty(&st.widgets, 2);
 }
 
 fn appEnter(a_opt: ?*abi.App) callconv(.c) void {
@@ -116,7 +116,7 @@ export fn main() callconv(.c) void {
     abi.ra8_isr_globals_enable();
     print("widget-app-hil: boot\r\n");
 
-    if (abi.ra8_gfx_init(&s_framebuffer, k_wa_fb_w, k_wa_fb_h, abi.k_ra8_gfx_format_rgb565) != abi.k_ra8_ok) {
+    if (abi.fw_gfx_init(&s_framebuffer, k_wa_fb_w, k_wa_fb_h, abi.k_ra8_gfx_format_rgb565) != abi.k_ra8_ok) {
         panicHalt("widget-app-hil: FAIL init\r\n");
     }
 
@@ -127,19 +127,19 @@ export fn main() callconv(.c) void {
 
     var slots: [2]?*abi.App = .{ null, null };
     var reg: abi.AppRegistry = .{};
-    if (abi.ra8_app_registry_init(&reg, &slots, 2) != abi.k_ra8_ok or
-        abi.ra8_app_register(&reg, &library) != abi.k_ra8_ok or
-        abi.ra8_app_register(&reg, &reader) != abi.k_ra8_ok)
+    if (abi.fw_app_registry_init(&reg, &slots, 2) != abi.k_ra8_ok or
+        abi.fw_app_register(&reg, &library) != abi.k_ra8_ok or
+        abi.fw_app_register(&reg, &reader) != abi.k_ra8_ok)
     {
         panicHalt("widget-app-hil: FAIL register\r\n");
     }
 
-    if (abi.ra8_app_launch(&reg, k_wa_app_library) != abi.k_ra8_ok) panicHalt("widget-app-hil: FAIL register\r\n");
-    _ = abi.ra8_app_render(&reg);
+    if (abi.fw_app_launch(&reg, k_wa_app_library) != abi.k_ra8_ok) panicHalt("widget-app-hil: FAIL register\r\n");
+    _ = abi.fw_app_render(&reg);
     const lib_crc = fbHash();
 
-    if (abi.ra8_app_launch(&reg, k_wa_app_reader) != abi.k_ra8_ok) panicHalt("widget-app-hil: FAIL register\r\n");
-    _ = abi.ra8_app_render(&reg);
+    if (abi.fw_app_launch(&reg, k_wa_app_reader) != abi.k_ra8_ok) panicHalt("widget-app-hil: FAIL register\r\n");
+    _ = abi.fw_app_render(&reg);
     const rdr_crc = fbHash();
 
     if (lib_crc == rdr_crc) panicHalt("widget-app-hil: FAIL crc-equal\r\n");
@@ -147,11 +147,11 @@ export fn main() callconv(.c) void {
         panicHalt("widget-app-hil: FAIL lifecycle\r\n");
     }
 
-    _ = abi.ra8_widget_invalidate(&s_reader.widgets[0], abi.k_ra8_widget_refresh_fast);
+    _ = abi.fw_widget_invalidate(&s_reader.widgets[0], abi.k_ra8_widget_refresh_fast);
     var dmg: abi.Rect = .{};
     var hint: u8 = abi.k_ra8_widget_refresh_none;
     var ndirty: u16 = 0;
-    _ = abi.ra8_widget_damage(&s_reader.widgets, 2, &dmg, &hint, &ndirty);
+    _ = abi.fw_widget_damage(&s_reader.widgets, 2, &dmg, &hint, &ndirty);
     if (ndirty != 1 or dmg.h != k_wa_statusbar_h or dmg.y != 0 or dmg.w != k_wa_fb_w or hint != abi.k_ra8_widget_refresh_fast) {
         panicHalt("widget-app-hil: FAIL damage\r\n");
     }

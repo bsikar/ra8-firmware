@@ -3,7 +3,7 @@
 //!
 //! ZMOD Module Manager half of txm_sd_hello_m85 (`RA8FW-1621`).
 
-const rtos = @import("ra8_zig_rtos");
+const rtos = @import("fw_rtos");
 
 pub const pass_runs: u32 = 10;
 pub const pass_ticks: u32 = 10;

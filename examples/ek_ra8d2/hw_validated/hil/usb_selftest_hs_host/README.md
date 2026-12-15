@@ -5,7 +5,7 @@ of the link, then verifies itself on-chip -- no PC in the loop. USBFS (J11) is
 the `usb_msc_mram` Mass-Storage class exposing the 1 MiB MRAM window at
 `0x02000000` as a read-only synthesized FAT16 volume, IRQ-driven through the
 `ux_dcd_ra8_usb` device bridge; USBHS (J7) is the first-party polled host MSC
-stack (`ra8_usb_hmsc` + `ra8_fs`) in a low-priority ThreadX thread, which mounts
+stack (`ra8_usb_hmsc` + `fw_fs`) in a low-priority ThreadX thread, which mounts
 the volume and memcmp's every raw multi-block `READ(10)` burst against the same
 MRAM bytes read directly. WRITE(10) into the read-only LUN must be rejected, and
 the MRAM is never touched.

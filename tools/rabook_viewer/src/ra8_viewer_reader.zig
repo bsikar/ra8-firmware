@@ -3,7 +3,7 @@
 //!
 //! Requirements, workspace binding, source lifecycle, and engine dispatch.
 //! Implements the device-portable JOF, comic, and reflow requirements-to-bind
-//! lifecycle over caller-owned memory and injected `ra8_fmt_source_t` callbacks,
+//! lifecycle over caller-owned memory and injected `fw_fmt_source_t` callbacks,
 //! leaving POSIX descriptors in `ra8_viewer_host_fd.zig`.
 
 const std = @import("std");
@@ -49,7 +49,7 @@ fn internalTake(layout: *ViewerLayout, bytes: usize, alignment: usize) ?*anyopaq
 fn internalTakeJof(layout: *ViewerLayout, requirements: *const c.ra8_viewer_reader_requirements_t) c.viewer_jof_t {
     var jof: c.viewer_jof_t = std.mem.zeroes(c.viewer_jof_t);
     jof.cells = @ptrCast(@alignCast(internalTake(layout, requirements.cell_bytes, @alignOf(c.max_align_t))));
-    jof.meta = @ptrCast(@alignCast(internalTake(layout, @sizeOf(c.ra8_keycache_cell_t), @alignOf(c.ra8_keycache_cell_t))));
+    jof.meta = @ptrCast(@alignCast(internalTake(layout, @sizeOf(c.fw_keycache_cell_t), @alignOf(c.fw_keycache_cell_t))));
     jof.keys = @ptrCast(@alignCast(internalTake(layout, @sizeOf(c.ra8_tile_key_t), @alignOf(c.ra8_tile_key_t))));
     jof.dims = @ptrCast(@alignCast(internalTake(layout, @sizeOf(c.ra8_tile_dims_t), @alignOf(c.ra8_tile_dims_t))));
     jof.buckets = @ptrCast(@alignCast(internalTake(layout, @as(usize, c.k_viewer_jof_buckets) * @sizeOf(i32), @alignOf(i32))));
@@ -123,7 +123,7 @@ pub export fn priv_viewer_pread(
 ) callconv(.c) c.ra8_err_t {
     const out_read = out_read_ptr orelse return c.k_ra8_err_null_ptr;
     out_read.* = 0;
-    const source: *const c.ra8_fmt_source_t = if (ctx) |p| @ptrCast(@alignCast(p)) else return c.k_ra8_err_null_ptr;
+    const source: *const c.fw_fmt_source_t = if (ctx) |p| @ptrCast(@alignCast(p)) else return c.k_ra8_err_null_ptr;
     if (source.read_at == null or (buffer == null and length != 0)) {
         return c.k_ra8_err_null_ptr;
     }
@@ -235,7 +235,7 @@ fn internalRequirementsValid(need: *const c.ra8_viewer_reader_requirements_t) bo
 }
 
 fn internalRequireJof(
-    source: *const c.ra8_fmt_source_t,
+    source: *const c.fw_fmt_source_t,
     out: *c.ra8_viewer_reader_requirements_t,
 ) c.ra8_err_t {
     var bounded = source.*;
@@ -288,7 +288,7 @@ fn internalRequireReflow(out: *c.ra8_viewer_reader_requirements_t) void {
 
 pub export fn ra8_viewer_reader_requirements_source(
     format: c.ra8_viewer_format_t,
-    source_ptr: ?*const c.ra8_fmt_source_t,
+    source_ptr: ?*const c.fw_fmt_source_t,
     out_ptr: ?*c.ra8_viewer_reader_requirements_t,
 ) callconv(.c) c.ra8_err_t {
     const out = out_ptr orelse return c.k_ra8_err_null_ptr;
@@ -445,7 +445,7 @@ pub export fn priv_viewer_engine_matches(
 pub export fn priv_viewer_open_bound_source(
     reader_ptr: ?*c.ra8_viewer_reader_t,
     format: c.ra8_viewer_format_t,
-    source_ptr: ?*const c.ra8_fmt_source_t,
+    source_ptr: ?*const c.fw_fmt_source_t,
     close_fn: c.viewer_source_close_fn,
 ) callconv(.c) c.ra8_err_t {
     const reader = reader_ptr orelse return c.k_ra8_err_null_ptr;
@@ -472,7 +472,7 @@ pub export fn priv_viewer_open_bound_source(
     } else if (reader.engine == c.k_ra8_viewer_engine_reflow) {
         c.priv_viewer_close_reflow(reader);
     }
-    reader.source = std.mem.zeroes(c.ra8_fmt_source_t);
+    reader.source = std.mem.zeroes(c.fw_fmt_source_t);
     reader.source_close = null;
     reader.tile_n = 0;
     return err;
@@ -481,7 +481,7 @@ pub export fn priv_viewer_open_bound_source(
 pub export fn ra8_viewer_open_source(
     reader: ?*c.ra8_viewer_reader_t,
     format: c.ra8_viewer_format_t,
-    source: ?*const c.ra8_fmt_source_t,
+    source: ?*const c.fw_fmt_source_t,
 ) callconv(.c) c.ra8_err_t {
     if (reader == null or source == null) return c.k_ra8_err_null_ptr;
     return priv_viewer_open_bound_source(reader, format, source, null);
@@ -520,10 +520,10 @@ pub export fn ra8_viewer_render_page(reader_ptr: ?*c.ra8_viewer_reader_t, page: 
 pub export fn ra8_viewer_page_container(
     reader_ptr: ?*c.ra8_viewer_reader_t,
     page: u32,
-    out_ptr: ?*c.ra8_imgdec_name_t,
+    out_ptr: ?*c.fw_imgdec_name_t,
 ) callconv(.c) c.ra8_err_t {
     const out = out_ptr orelse return c.k_ra8_err_null_ptr;
-    out.* = std.mem.zeroes(c.ra8_imgdec_name_t);
+    out.* = std.mem.zeroes(c.fw_imgdec_name_t);
     const reader = reader_ptr orelse return c.k_ra8_err_null_ptr;
     if (!reader.is_open) return c.k_ra8_err_invalid_state;
     if (page >= reader.tile_n) return c.k_ra8_err_out_of_range;
@@ -625,7 +625,7 @@ pub export fn ra8_viewer_close(reader_ptr: ?*c.ra8_viewer_reader_t) callconv(.c)
             close_fn(reader.source.ctx);
         }
     }
-    reader.source = std.mem.zeroes(c.ra8_fmt_source_t);
+    reader.source = std.mem.zeroes(c.fw_fmt_source_t);
     reader.source_close = null;
     reader.host_file = std.mem.zeroes(c.viewer_file_ctx_t);
     reader.host_file.fd = -1;

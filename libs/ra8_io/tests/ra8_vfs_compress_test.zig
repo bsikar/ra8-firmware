@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `apps/shared_libs/compress/tests/src/test_ra8_vfs_compress.c`.
+//! Zig port of `apps/shared_libs/fw_compress/tests/src/test_ra8_vfs_compress.c`.
 
 const std = @import("std");
 const c = @import("c");

@@ -3,7 +3,7 @@
 //!
 //! ZMOD Module Manager half of txm_touch_led_m85 (`RA8FW-1621`).
 
-const rtos = @import("ra8_zig_rtos");
+const rtos = @import("fw_rtos");
 const backend = @import("backend.zig");
 
 pub const idle_sleep_ticks: u32 = 1000;

@@ -106,20 +106,20 @@ extern fn ra8_log_emit_info_val(tag: ?[*:0]const u8, label: ?[*:0]const u8, val:
 extern fn ra8_board_bringup(cfg: ?*const Ra8BoardBringupCfg, out: ?*Ra8BoardBringupOut) callconv(.c) u16;
 extern fn ra8_board_uart_console_write(data: ?[*]const u8, len: usize) callconv(.c) u16;
 extern fn ra8_board_uart_console_flush() callconv(.c) u16;
-extern fn ra8_app_registry_init(reg: ?*Ra8AppRegistry, storage: ?[*]?*Ra8App, cap: u16) callconv(.c) u16;
-extern fn ra8_app_register(reg: ?*Ra8AppRegistry, app: ?*Ra8App) callconv(.c) u16;
-extern fn ra8_app_active(reg: ?*const Ra8AppRegistry, out_app: ?*?*Ra8App) callconv(.c) u16;
-extern fn ra8_app_route_input(reg: ?*Ra8AppRegistry, ev: ?*const Ra8WidgetEvent, out_handled: ?*bool) callconv(.c) u16;
-extern fn ra8_app_render(reg: ?*Ra8AppRegistry) callconv(.c) u16;
-extern fn ra8_app_count(reg: ?*const Ra8AppRegistry, out_count: ?*u16) callconv(.c) u16;
-extern fn ra8_app_at(reg: ?*const Ra8AppRegistry, idx: u16, out_app: ?*?*Ra8App) callconv(.c) u16;
-extern fn ra8_app_state(reg: ?*const Ra8AppRegistry, id: u16, out_state: ?*u8) callconv(.c) u16;
-extern fn ra8_app_uninstall(reg: ?*Ra8AppRegistry, id: u16) callconv(.c) u16;
-extern fn ra8_app_nav_init(nav: ?*Ra8AppNav, reg: ?*Ra8AppRegistry, storage: ?[*]u16, cap: u16) callconv(.c) u16;
-extern fn ra8_app_nav_go(nav: ?*Ra8AppNav, id: u16) callconv(.c) u16;
-extern fn ra8_app_nav_go_index(nav: ?*Ra8AppNav, idx: u16) callconv(.c) u16;
-extern fn ra8_app_nav_back(nav: ?*Ra8AppNav, out_popped: ?*bool) callconv(.c) u16;
-extern fn ra8_app_nav_depth(nav: ?*const Ra8AppNav, out_depth: ?*u16) callconv(.c) u16;
+extern fn fw_app_registry_init(reg: ?*Ra8AppRegistry, storage: ?[*]?*Ra8App, cap: u16) callconv(.c) u16;
+extern fn fw_app_register(reg: ?*Ra8AppRegistry, app: ?*Ra8App) callconv(.c) u16;
+extern fn fw_app_active(reg: ?*const Ra8AppRegistry, out_app: ?*?*Ra8App) callconv(.c) u16;
+extern fn fw_app_route_input(reg: ?*Ra8AppRegistry, ev: ?*const Ra8WidgetEvent, out_handled: ?*bool) callconv(.c) u16;
+extern fn fw_app_render(reg: ?*Ra8AppRegistry) callconv(.c) u16;
+extern fn fw_app_count(reg: ?*const Ra8AppRegistry, out_count: ?*u16) callconv(.c) u16;
+extern fn fw_app_at(reg: ?*const Ra8AppRegistry, idx: u16, out_app: ?*?*Ra8App) callconv(.c) u16;
+extern fn fw_app_state(reg: ?*const Ra8AppRegistry, id: u16, out_state: ?*u8) callconv(.c) u16;
+extern fn fw_app_uninstall(reg: ?*Ra8AppRegistry, id: u16) callconv(.c) u16;
+extern fn fw_app_nav_init(nav: ?*Ra8AppNav, reg: ?*Ra8AppRegistry, storage: ?[*]u16, cap: u16) callconv(.c) u16;
+extern fn fw_app_nav_go(nav: ?*Ra8AppNav, id: u16) callconv(.c) u16;
+extern fn fw_app_nav_go_index(nav: ?*Ra8AppNav, idx: u16) callconv(.c) u16;
+extern fn fw_app_nav_back(nav: ?*Ra8AppNav, out_popped: ?*bool) callconv(.c) u16;
+extern fn fw_app_nav_depth(nav: ?*const Ra8AppNav, out_depth: ?*u16) callconv(.c) u16;
 
 fn ctxFrom(a: ?*const Ra8App) *AppShellCtx {
     return @ptrCast(@alignCast(a.?.ctx.?));
@@ -196,12 +196,12 @@ fn addApp(app: *Ra8App, ctx: *AppShellCtx, id: u16, name: [*:0]const u8, removab
         .name = name,
         .removable = removable,
     };
-    return ra8_app_register(&s_reg, app) == k_ra8_ok and ctx.inits == 1;
+    return fw_app_register(&s_reg, app) == k_ra8_ok and ctx.inits == 1;
 }
 
 fn registerApps() bool {
-    if (ra8_app_registry_init(&s_reg, &s_slots, k_app_reg_cap) != k_ra8_ok) return false;
-    if (ra8_app_nav_init(&s_nav, &s_reg, &s_nav_stack, k_app_nav_cap) != k_ra8_ok) return false;
+    if (fw_app_registry_init(&s_reg, &s_slots, k_app_reg_cap) != k_ra8_ok) return false;
+    if (fw_app_nav_init(&s_nav, &s_reg, &s_nav_stack, k_app_nav_cap) != k_ra8_ok) return false;
     if (!addApp(&s_library_app, &s_library_ctx, k_app_id_library, "library", false)) return false;
     if (!addApp(&s_reader_app, &s_reader_ctx, k_app_id_reader, "reader", false)) return false;
     if (k_ship_settings) {
@@ -212,11 +212,11 @@ fn registerApps() bool {
 
 fn logMenu() void {
     var n: u16 = 0;
-    _ = ra8_app_count(&s_reg, &n);
+    _ = fw_app_count(&s_reg, &n);
     var i: u16 = 0;
     while (i < n and i < k_app_reg_cap) : (i += 1) {
         var app_opt: ?*Ra8App = null;
-        if (ra8_app_at(&s_reg, i, &app_opt) == k_ra8_ok) {
+        if (fw_app_at(&s_reg, i, &app_opt) == k_ra8_ok) {
             if (app_opt) |app| {
                 ra8_log_emit_info_val(app.name, if (app.removable) "removable" else "core", app.id);
             }
@@ -227,34 +227,34 @@ fn logMenu() void {
 fn launchLibrary() bool {
     var depth: u16 = 1;
     logMenu();
-    if (ra8_app_nav_go_index(&s_nav, k_app_idx_library) != k_ra8_ok) return false;
-    if (ra8_app_render(&s_reg) != k_ra8_ok) return false;
+    if (fw_app_nav_go_index(&s_nav, k_app_idx_library) != k_ra8_ok) return false;
+    if (fw_app_render(&s_reg) != k_ra8_ok) return false;
     if (s_library_ctx.enters != 1) return false;
-    if (ra8_app_nav_depth(&s_nav, &depth) != k_ra8_ok) return false;
+    if (fw_app_nav_depth(&s_nav, &depth) != k_ra8_ok) return false;
     return depth == 0;
 }
 
 fn openReader() bool {
     var depth: u16 = 0;
-    if (ra8_app_nav_go(&s_nav, k_app_id_reader) != k_ra8_ok) return false;
-    if (ra8_app_render(&s_reg) != k_ra8_ok) return false;
+    if (fw_app_nav_go(&s_nav, k_app_id_reader) != k_ra8_ok) return false;
+    if (fw_app_render(&s_reg) != k_ra8_ok) return false;
     if (s_library_ctx.leaves != 1 or s_reader_ctx.enters != 1) return false;
     const back = Ra8WidgetEvent{ .kind = k_ra8_widget_ev_button, .button_id = k_app_btn_back };
     var handled = false;
-    if (ra8_app_route_input(&s_reg, &back, &handled) != k_ra8_ok) return false;
+    if (fw_app_route_input(&s_reg, &back, &handled) != k_ra8_ok) return false;
     if (!handled or s_reader_ctx.inputs != 1) return false;
-    if (ra8_app_nav_depth(&s_nav, &depth) != k_ra8_ok) return false;
+    if (fw_app_nav_depth(&s_nav, &depth) != k_ra8_ok) return false;
     return depth == 1;
 }
 
 fn settingsRoundTrip() bool {
     var depth: u16 = 0;
     var popped = false;
-    if (ra8_app_nav_go(&s_nav, k_app_id_settings) != k_ra8_ok) return false;
-    if (ra8_app_render(&s_reg) != k_ra8_ok) return false;
+    if (fw_app_nav_go(&s_nav, k_app_id_settings) != k_ra8_ok) return false;
+    if (fw_app_render(&s_reg) != k_ra8_ok) return false;
     if (s_reader_ctx.leaves != 1 or s_settings_ctx.enters != 1) return false;
-    if (ra8_app_nav_depth(&s_nav, &depth) != k_ra8_ok or depth != 2) return false;
-    if (ra8_app_nav_back(&s_nav, &popped) != k_ra8_ok or !popped) return false;
+    if (fw_app_nav_depth(&s_nav, &depth) != k_ra8_ok or depth != 2) return false;
+    if (fw_app_nav_back(&s_nav, &popped) != k_ra8_ok or !popped) return false;
     if (s_settings_ctx.leaves != 1) return false;
     return s_reader_ctx.enters == 2;
 }
@@ -262,22 +262,22 @@ fn settingsRoundTrip() bool {
 fn backToRoot() bool {
     var depth: u16 = 0;
     var popped = false;
-    if (ra8_app_nav_back(&s_nav, &popped) != k_ra8_ok or !popped) return false;
+    if (fw_app_nav_back(&s_nav, &popped) != k_ra8_ok or !popped) return false;
     if (s_library_ctx.enters != 2) return false;
-    if (ra8_app_nav_depth(&s_nav, &depth) != k_ra8_ok) return false;
+    if (fw_app_nav_depth(&s_nav, &depth) != k_ra8_ok) return false;
     return depth == 0;
 }
 
 fn uninstallDemo() bool {
-    if (ra8_app_uninstall(&s_reg, k_app_id_library) != k_ra8_err_not_supported) return false;
+    if (fw_app_uninstall(&s_reg, k_app_id_library) != k_ra8_err_not_supported) return false;
     if (s_library_ctx.deinits != 0) return false;
-    if (ra8_app_uninstall(&s_reg, k_app_id_settings) != k_ra8_ok) return false;
+    if (fw_app_uninstall(&s_reg, k_app_id_settings) != k_ra8_ok) return false;
     if (s_settings_ctx.deinits != 1) return false;
     var st: u8 = k_ra8_app_state_foreground;
-    if (ra8_app_state(&s_reg, k_app_id_settings, &st) != k_ra8_ok) return false;
+    if (fw_app_state(&s_reg, k_app_id_settings, &st) != k_ra8_ok) return false;
     if (st != k_ra8_app_state_unmounted) return false;
     var n: u16 = 0;
-    if (ra8_app_count(&s_reg, &n) != k_ra8_ok) return false;
+    if (fw_app_count(&s_reg, &n) != k_ra8_ok) return false;
     return n == 2;
 }
 
@@ -288,14 +288,14 @@ fn selfcheck() bool {
     if (!backToRoot()) return false;
     if (k_ship_settings and !uninstallDemo()) return false;
     var act: ?*Ra8App = null;
-    if (ra8_app_active(&s_reg, &act) != k_ra8_ok) return false;
+    if (fw_app_active(&s_reg, &act) != k_ra8_ok) return false;
     const active = act orelse return false;
     return active.id == k_app_id_library;
 }
 
 fn banner() void {
     var n: u16 = 0;
-    _ = ra8_app_count(&s_reg, &n);
+    _ = fw_app_count(&s_reg, &n);
     ra8_log_emit_info_val("app_shell", "apps", n);
     ra8_log_emit_info_val("app_shell", "library enters", s_library_ctx.enters);
     ra8_log_emit_info("app_shell", "app_shell_demo PASS");

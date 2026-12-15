@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Native SDHI block backend + `ra8_fs` loader for `/TPAK.BIN` on EK-RA8D2.
+//! Native SDHI block backend + `fw_fs` loader for `/TPAK.BIN` on EK-RA8D2.
 
 const std = @import("std");
 const t = @import("translate_e2e_types.zig");

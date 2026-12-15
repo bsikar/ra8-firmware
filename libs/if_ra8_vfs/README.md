@@ -7,13 +7,13 @@ reader, the shelf, module code behind the syscall boundary) works on plain
 paths like `/books/a.cbz` and never sees the mount name, the medium, or the
 filesystem beneath it.
 
-`ra8_fs` and `ra8_io` are documented on their own pages. This page is the
+`fw_fs` and `ra8_io` are documented on their own pages. This page is the
 contract of the seam itself: what the adapter guarantees, what it refuses to
 guarantee, and who consumes it.
 
 ## The contract
 
-- **One mount, one facade.** `fw_fs_ra8_vfs_init()` takes a live `ra8_fs`
+- **One mount, one facade.** `fw_fs_ra8_vfs_init()` takes a live `fw_fs`
   mount, the registered VFS name without the `:`, and a media property, and
   returns a complete `fw_fs_t`. Portable `/books/a.cbz` becomes
   `flash:/books/a.cbz` internally; the prefix never leaks back out.

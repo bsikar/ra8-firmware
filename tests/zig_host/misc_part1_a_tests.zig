@@ -68,7 +68,7 @@ const specs_a = [_]MiscSpec{
         \\#include "fw_if_fs_ra8_vfs.h"
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_fs.h"
+        \\#include "fw_fs.h"
         \\#include "ra8_io_blockdev.h"
         \\#include "ra8_io_blockdev_ram.h"
         \\#include "ra8_io_vfs.h"
@@ -132,10 +132,10 @@ const specs_a = [_]MiscSpec{
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_gfx.h"
+        \\#include "fw_gfx.h"
         \\#include "ra8_i2c.h"
         \\#include "ra8_i2c_internal.h"
-        \\#include "ra8_jpeg_sw.h"
+        \\#include "fw_jpeg_sw.h"
         \\#include "ra8_mstp.h"
         \\
         ,
@@ -202,7 +202,7 @@ const specs_a = [_]MiscSpec{
         .root_source = "misc/tests/ra8_arena_test.zig",
         .headers =
         \\#include <stdint.h>
-        \\#include "ra8_arena.h"
+        \\#include "fw_arena.h"
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
         \\#include "ra8_log.h"
@@ -304,7 +304,7 @@ const specs_a = [_]MiscSpec{
         \\#include "ra8_i2c.h"
         \\#include "ra8_i2c_bus_ops.h"
         \\#include "ra8_mstp.h"
-        \\#include "ra8_ov5640.h"
+        \\#include "fw_ov5640.h"
         \\
         ,
     },
@@ -517,7 +517,7 @@ pub fn wireMiscSpecs(
     const soc_ra8_mod = b.dependency("soc_ra8", .{}).module("soc_ra8");
     const wf = b.addWriteFiles();
     const patch_miniz = b.addSystemCommand(&.{ "sh", "-c", "{ echo '#ifndef RA8_PATCHED_MINIZ_H'; echo '#define RA8_PATCHED_MINIZ_H'; sed 's/#pragma once//g' \"$1\"; echo '#endif'; } > \"$2\"", "--" });
-    patch_miniz.addFileArg(b.dependency("zig_deflate", .{}).namedWriteFiles("miniz_headers").getDirectory().path(b, "miniz.h"));
+    patch_miniz.addFileArg(b.dependency("fw_deflate", .{}).namedWriteFiles("miniz_headers").getDirectory().path(b, "miniz.h"));
     const patched_miniz_h = patch_miniz.addOutputFileArg("miniz.h");
     const patched_miniz_dir = patched_miniz_h.dirname();
 
@@ -572,14 +572,14 @@ pub fn wireMiscSpecs(
             paths.addTranslatorCommonIncludes(b, &t);
             paths.addC6ProtoIncludes(&t, ctx.bundle.c6proto);
             mod.addImport("c", t.mod);
-            mod.addImport("ra8_camera", b.dependency("ra8_camera", .{}).module("ra8_camera"));
-            mod.addImport("ra8_camera_io", b.dependency("ra8_camera_io", .{}).module("ra8_camera_io"));
-            mod.addImport("ra8_app", ctx.bundle.zig_archives.ra8_app.root_module);
+            mod.addImport("fw_camera", b.dependency("fw_camera", .{}).module("fw_camera"));
+            mod.addImport("fw_camera_io", b.dependency("fw_camera_io", .{}).module("fw_camera_io"));
+            mod.addImport("fw_app", ctx.bundle.zig_archives.fw_app.root_module);
             mod.addImport("ra8_devcfg", ctx.bundle.zig_archives.ra8_devcfg.root_module);
             mod.addImport("ra8_rot", ctx.bundle.zig_archives.ra8_rot.root_module);
             mod.addImport("ra8_dfu_boot", ctx.bundle.zig_archives.ra8_dfu_boot.root_module);
-            mod.addImport("ra8_bundle", ctx.bundle.zig_archives.ra8_update_bundle);
-            mod.addImport("ra8_update_pipeline", ctx.bundle.zig_archives.ra8_update_pipeline);
+            mod.addImport("fw_bundle", ctx.bundle.zig_archives.fw_update_bundle);
+            mod.addImport("fw_update_pipeline", ctx.bundle.zig_archives.fw_update_pipeline);
         }
         mod.addImport("soc_ra8", soc_ra8_mod);
 

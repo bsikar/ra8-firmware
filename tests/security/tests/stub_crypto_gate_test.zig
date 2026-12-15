@@ -44,10 +44,10 @@ test "stub-gate: vault store + challenge reachable and deterministic" {
         chal[i] = @intCast(k_stub_key_bytes - i);
     }
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_key_vault_init());
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_key_vault_store(k_stub_slot_zero, &key));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_key_vault_sha256_xor_challenge(k_stub_slot_zero, &chal, &out1));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_key_vault_sha256_xor_challenge(k_stub_slot_zero, &chal, &out2));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_key_vault_init());
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_key_vault_store(k_stub_slot_zero, &key));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_key_vault_sha256_xor_challenge(k_stub_slot_zero, &chal, &out1));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_key_vault_sha256_xor_challenge(k_stub_slot_zero, &chal, &out2));
 
     try std.testing.expectEqualSlices(u8, &out1, &out2);
 }

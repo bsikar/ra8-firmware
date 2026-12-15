@@ -116,7 +116,7 @@ fn assertEachBitRoundTrips(h: ?*c.ra8_fs_mount_t, name: [*c]const u8) !void {
     }
 }
 
-test "ra8_fs set_attr: FAT16 read-only honored on write/unlink/rename, read allowed" {
+test "fw_fs set_attr: FAT16 read-only honored on write/unlink/rename, read allowed" {
     defer fmt_fix.internal_free_volume();
     const h = try fmtMountFile(@intCast(fmt_fix.k_fmt_blocks_fat16), c.k_ra8_fs_type_fat16, "RO.BIN");
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_set_attr(h, "RO.BIN", @intCast(c.k_ra8_fs_attr_read_only), 0));
@@ -133,7 +133,7 @@ test "ra8_fs set_attr: FAT16 read-only honored on write/unlink/rename, read allo
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
 
-test "ra8_fs set_attr: exFAT read-only honored on write/unlink/rename, read allowed" {
+test "fw_fs set_attr: exFAT read-only honored on write/unlink/rename, read allowed" {
     defer fmt_fix.internal_free_volume();
     const h = try fmtMountFile(@intCast(fmt_fix.k_fmt_blocks_exfat), c.k_ra8_fs_type_exfat, "RO.BIN");
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_set_attr(h, "RO.BIN", @intCast(c.k_ra8_fs_attr_read_only), 0));
@@ -159,7 +159,7 @@ test "ra8_fs set_attr: exFAT read-only honored on write/unlink/rename, read allo
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h2));
 }
 
-test "ra8_fs set_attr: FAT16 set/clear read-only/hidden/system/archive round-trip" {
+test "fw_fs set_attr: FAT16 set/clear read-only/hidden/system/archive round-trip" {
     defer fmt_fix.internal_free_volume();
     const h = try fmtMountFile(@intCast(fmt_fix.k_fmt_blocks_fat16), c.k_ra8_fs_type_fat16, "A.BIN");
     try assertEachBitRoundTrips(h, "A.BIN");
@@ -173,7 +173,7 @@ test "ra8_fs set_attr: FAT16 set/clear read-only/hidden/system/archive round-tri
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
 
-test "ra8_fs set_attr: exFAT set/clear round-trip + checksum + remount" {
+test "fw_fs set_attr: exFAT set/clear round-trip + checksum + remount" {
     defer fmt_fix.internal_free_volume();
     const h = try fmtMountFile(@intCast(fmt_fix.k_fmt_blocks_exfat), c.k_ra8_fs_type_exfat, "A.BIN");
     try assertEachBitRoundTrips(h, "A.BIN");
@@ -197,7 +197,7 @@ test "ra8_fs set_attr: exFAT set/clear round-trip + checksum + remount" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h2));
 }
 
-test "ra8_fs set_attr: read-only is honored at open time, not per write" {
+test "fw_fs set_attr: read-only is honored at open time, not per write" {
     defer fmt_fix.internal_free_volume();
     const h = try fmtMountFile(@intCast(fmt_fix.k_fmt_blocks_fat16), c.k_ra8_fs_type_fat16, "O.BIN");
     var f: ?*c.ra8_fs_file_t = null;
@@ -212,7 +212,7 @@ test "ra8_fs set_attr: read-only is honored at open time, not per write" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
 
-test "ra8_fs set_attr: FAT16 archive bit re-set on content modification" {
+test "fw_fs set_attr: FAT16 archive bit re-set on content modification" {
     defer fmt_fix.internal_free_volume();
     const h = try fmtMountFile(@intCast(fmt_fix.k_fmt_blocks_fat16), c.k_ra8_fs_type_fat16, "M.BIN");
     try std.testing.expect(((try statAttr(h, "M.BIN")) & k_at_attr_arc) != 0);
@@ -226,7 +226,7 @@ test "ra8_fs set_attr: FAT16 archive bit re-set on content modification" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
 
-test "ra8_fs set_attr: exFAT archive bit re-set on content modification" {
+test "fw_fs set_attr: exFAT archive bit re-set on content modification" {
     defer fmt_fix.internal_free_volume();
     const h = try fmtMountFile(@intCast(fmt_fix.k_fmt_blocks_exfat), c.k_ra8_fs_type_exfat, "M.BIN");
     try std.testing.expect(((try statAttr(h, "M.BIN")) & k_at_attr_arc) != 0);
@@ -240,7 +240,7 @@ test "ra8_fs set_attr: exFAT archive bit re-set on content modification" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
 
-test "ra8_fs set_attr MC/DC: mask validation + null/root/missing/state" {
+test "fw_fs set_attr MC/DC: mask validation + null/root/missing/state" {
     defer fmt_fix.internal_free_volume();
     const h = try fmtMountFile(@intCast(fmt_fix.k_fmt_blocks_fat16), c.k_ra8_fs_type_fat16, "E.BIN");
     const arch: u8 = @intCast(c.k_ra8_fs_attr_archive);

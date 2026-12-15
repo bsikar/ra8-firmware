@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Microbenchmark: software JPEG baseline decode (`ra8_jpeg_sw_decode`).
+//! Microbenchmark: software JPEG baseline decode (`fw_jpeg_sw_decode`).
 
 const std = @import("std");
 const c = @import("c");
@@ -41,7 +41,7 @@ pub export fn main() c_int {
     fillGradient();
 
     var produced: u32 = 0;
-    const e = c.ra8_jpeg_sw_encode(
+    const e = c.fw_jpeg_sw_encode(
         &s_rgb_in,
         k_bench_jpeg_w,
         k_bench_jpeg_h,
@@ -74,7 +74,7 @@ pub export fn main() c_int {
         const t0 = c.internal_bench_now_ns();
         var i: u64 = 0;
         while (i < iters) : (i += 1) {
-            _ = c.ra8_jpeg_sw_decode(&s_jpeg, produced, &s_rgb_out, k_bench_jpeg_rgb_bytes, &dw, &dh);
+            _ = c.fw_jpeg_sw_decode(&s_jpeg, produced, &s_rgb_out, k_bench_jpeg_rgb_bytes, &dw, &dh);
         }
         const t1 = c.internal_bench_now_ns();
         ns = t1 -% t0;

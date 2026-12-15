@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! NetX Duo DHCP provider the ra8_wifi facade calls for an address.
+//! NetX Duo DHCP provider the fw_wifi facade calls for an address.
 
 const core = @import("wifi_hal_core.zig");
 

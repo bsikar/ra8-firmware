@@ -10,18 +10,18 @@
 //! has already moved to Zig with the unmodified C unit suites that are their
 //! behavioural contract:
 //!
-//!   ra8_box            tests/misc/src/test_ra8_box.c
-//!   ra8_power_profile  tests/misc/src/test_ra8_power_profile.c
-//!   ra8_epd_cal        tests/misc/src/test_ra8_epd_cal.c
+//!   fw_box            tests/misc/src/test_ra8_box.c
+//!   fw_power_profile  tests/misc/src/test_ra8_power_profile.c
+//!   fw_epd_cal        tests/misc/src/test_ra8_epd_cal.c
 //!   ra8_dfu            tests/misc/src/test_ra8_dfu_boot.c
 //!   ra8_dfu            tests/misc/src/test_ra8_dfu_launch.c
 //!   ra8_rot            tests/misc/src/test_ra8_dfu_antirollback.c
-//!   ra8_fmt            tests/support/c/test_ra8_fmt.c
-//!   ra8_translate      tests/support/c/test_ra8_translate.c
-//!   ra8_translate      tests/support/c/test_ra8_translate_ctc.c
-//!   ra8_translate      tests/support/c/test_ra8_translate_detector.c
-//!   ra8_translate      tests/support/c/test_ra8_translate_marian.c
-//!   ra8_update         libs/ra8_update/tests/src/test_update_abi.c
+//!   fw_fmt            tests/support/c/test_ra8_fmt.c
+//!   fw_translate      tests/support/c/test_ra8_translate.c
+//!   fw_translate      tests/support/c/test_ra8_translate_ctc.c
+//!   fw_translate      tests/support/c/test_ra8_translate_detector.c
+//!   fw_translate      tests/support/c/test_ra8_translate_marian.c
+//!   fw_update         libs/fw_update/tests/src/test_update_abi.c
 //!
 //! Under CMake the same archives are produced by tests/cmake/zig_library.cmake
 //! shelling out to `zig build`, then linked into ra8_core_hal so the C suites
@@ -115,8 +115,8 @@ const slice = [_]SliceMember{};
 const shared_include_paths = [_][]const u8{
     "arch/armv8m/inc",
     "arch",
-    "libs/ra8_core/inc",
-    "libs/ra8_ui/inc",
+    "libs/fw_core/inc",
+    "libs/fw_ui/inc",
     "tests/support/inc",
 };
 
@@ -148,11 +148,11 @@ pub const c_flags = host_flags.c_flags;
 const build_graph_test_source = "tests/zig_build_graph/build_graph_test.zig";
 
 pub fn build(b: *std.Build) void {
-    // The modules this package exports (ra8_rpc here, the widget and ra8_gfx
+    // The modules this package exports (fw_rpc here, the widget and fw_gfx
     // ones in addWidgetModules). A consumer in another repository pins a
-    // tarball of this one and calls `dependency.module("ra8_rpc")`. No target
+    // tarball of this one and calls `dependency.module("fw_rpc")`. No target
     // and no optimize mode: each takes both from whatever imports it.
-    exportModule(b, "ra8_rpc", b.dependency("ra8_rpc", .{}).module("ra8_rpc"));
+    exportModule(b, "fw_rpc", b.dependency("fw_rpc", .{}).module("fw_rpc"));
     const soc_ra8_dep = b.dependency("soc_ra8", .{});
     exportModule(b, "soc_ra8", soc_ra8_dep.module("soc_ra8"));
     const target_model_dep = b.dependency("ra8_target_model", .{});
@@ -253,7 +253,7 @@ pub fn build(b: *std.Build) void {
     // so the pack, sign, verify and gate walkthrough runs under `zig build
     // test` against the same module_pack and test key the build graph packs
     // with.
-    const app_dep = b.dependency("ra8_app", .{});
+    const app_dep = b.dependency("fw_app", .{});
     const setup_example_module = b.createModule(.{
         .root_source_file = b.path("apps/board/threadx_modules/ra8app_setup_hello/setup_example.zig"),
         .target = b.graph.host,
@@ -281,14 +281,14 @@ pub fn build(b: *std.Build) void {
     tm_parity_module.addImport("soc_ra8", soc_ra8_dep.module("soc_ra8"));
     tm_parity_module.addAnonymousImport("ek_ra8d2_memmap_h", .{ .root_source_file = b.path("libs/ra8_board_ek_ra8d2/inc/ra8_board_memmap.h") });
     tm_parity_module.addAnonymousImport("ra8p1_memmap_h", .{ .root_source_file = b.path("libs/ra8_board_ra8p1/inc/ra8_board_memmap.h") });
-    tm_parity_module.addAnonymousImport("ra8_device_h", .{ .root_source_file = b.path("libs/ra8_core/inc/ra8_device.h") });
-    tm_parity_module.addAnonymousImport("ra8_seam_symbols_h", .{ .root_source_file = b.path("libs/ra8_core/inc/ra8_seam_symbols.h") });
+    tm_parity_module.addAnonymousImport("ra8_device_h", .{ .root_source_file = b.path("libs/fw_core/inc/ra8_device.h") });
+    tm_parity_module.addAnonymousImport("ra8_seam_symbols_h", .{ .root_source_file = b.path("libs/fw_core/inc/ra8_seam_symbols.h") });
     tm_parity_module.addAnonymousImport("ra8_target_model_h", .{ .root_source_file = b.path("libs/ra8_hal/inc/ra8_target_model.h") });
     zig_test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = tm_parity_module })).step);
 
     const core_artifact_name: []const u8 =
-        if (target.result.os.tag == .freestanding) "ra8_core" else "ra8_core_zig";
-    const core_archive = b.dependency("ra8_core", .{
+        if (target.result.os.tag == .freestanding) "fw_core" else "fw_core_zig";
+    const core_archive = b.dependency("fw_core", .{
         .target = target,
         .optimize = optimize,
     }).artifact(core_artifact_name);
@@ -300,38 +300,38 @@ pub fn build(b: *std.Build) void {
     const arch_archive = arch_dep.artifact("ra8_arch");
     zig_test_step.dependOn(&arch_dep.builder.top_level_steps.get("test").?.step);
     zig_lib_tests.wire(b, zig_test_step, target, optimize, production_build);
-    const ra8_update_dep = b.dependency("ra8_update", .{
+    const fw_update_dep = b.dependency("fw_update", .{
         .target = target,
         .optimize = optimize,
     });
-    zig_test_step.dependOn(&ra8_update_dep.builder.top_level_steps.get("test").?.step);
-    const zig_layout_dep = b.dependency("zig_layout", .{
+    zig_test_step.dependOn(&fw_update_dep.builder.top_level_steps.get("test").?.step);
+    const fw_layout_dep = b.dependency("fw_layout", .{
         .target = b.graph.host,
         .optimize = optimize,
     });
-    zig_test_step.dependOn(&zig_layout_dep.builder.top_level_steps.get("test").?.step);
-    zig_test_step.dependOn(&zig_layout_dep.builder.top_level_steps.get("freestanding-check").?.step);
+    zig_test_step.dependOn(&fw_layout_dep.builder.top_level_steps.get("test").?.step);
+    zig_test_step.dependOn(&fw_layout_dep.builder.top_level_steps.get("freestanding-check").?.step);
 
-    const ui_include_dir = b.dependency("ra8_ui", .{
+    const ui_include_dir = b.dependency("fw_ui", .{
         .target = target,
         .optimize = optimize,
-    }).artifact("ra8_ui").getEmittedIncludeTree();
+    }).artifact("fw_ui").getEmittedIncludeTree();
     const dfu_include_dir = b.dependency("ra8_dfu", .{
         .target = target,
         .optimize = optimize,
     }).artifact("ra8_dfu_boot").getEmittedIncludeTree();
-    const widget_include_dir = b.dependency("ra8_widget", .{
+    const widget_include_dir = b.dependency("fw_widget", .{
         .target = target,
         .optimize = optimize,
-    }).artifact("ra8_widget").getEmittedIncludeTree();
-    const box_include_dir = b.dependency("ra8_box", .{
+    }).artifact("fw_widget").getEmittedIncludeTree();
+    const box_include_dir = b.dependency("fw_box", .{
         .target = target,
         .optimize = optimize,
-    }).artifact("ra8_box").getEmittedIncludeTree();
-    const jof_include_dir = b.dependency("jof", .{
+    }).artifact("fw_box").getEmittedIncludeTree();
+    const jof_include_dir = b.dependency("fw_jof", .{
         .target = target,
         .optimize = optimize,
-    }).artifact("jof").getEmittedIncludeTree();
+    }).artifact("fw_jof").getEmittedIncludeTree();
 
     const slice_shard = host_tests.ShardSelector.init(shard_filter);
     var matched_suite = false;
@@ -339,7 +339,7 @@ pub fn build(b: *std.Build) void {
         const suite_stem = std.fs.path.stem(member.c_suite_path);
         const include_c_suite = (if (suite_filter) |wanted| std.mem.eql(u8, wanted, suite_stem) else true) and slice_shard.includes(slice_pos);
         if (suite_filter != null and include_c_suite) matched_suite = true;
-        const dependency = if (std.mem.eql(u8, member.dependency_name, "ra8_epd_cal"))
+        const dependency = if (std.mem.eql(u8, member.dependency_name, "fw_epd_cal"))
             b.dependency(member.dependency_name, .{
                 .target = target,
                 .optimize = optimize,
@@ -366,20 +366,20 @@ pub fn build(b: *std.Build) void {
             suite_module.addIncludePath(dfu_include_dir);
         }
         for (member.extra_include_paths) |include_path| {
-            if (std.mem.eql(u8, include_path, "apps/shared_libs/jof/inc")) {
+            if (std.mem.eql(u8, include_path, "apps/shared_libs/fw_jof/inc")) {
                 suite_module.addIncludePath(jof_include_dir);
-            } else if (std.mem.eql(u8, include_path, "libs/ra8_widget/inc")) {
+            } else if (std.mem.eql(u8, include_path, "libs/fw_widget/inc")) {
                 suite_module.addIncludePath(widget_include_dir);
-            } else if (std.mem.eql(u8, include_path, "libs/ra8_box/inc")) {
+            } else if (std.mem.eql(u8, include_path, "libs/fw_box/inc")) {
                 suite_module.addIncludePath(box_include_dir);
             } else {
                 suite_module.addIncludePath(b.path(include_path));
             }
         }
         for (shared_include_paths) |include_path| {
-            if (std.mem.eql(u8, include_path, "libs/ra8_core/inc")) {
+            if (std.mem.eql(u8, include_path, "libs/fw_core/inc")) {
                 continue;
-            } else if (std.mem.eql(u8, include_path, "libs/ra8_ui/inc")) {
+            } else if (std.mem.eql(u8, include_path, "libs/fw_ui/inc")) {
                 suite_module.addIncludePath(ui_include_dir);
             } else {
                 suite_module.addIncludePath(b.path(include_path));
@@ -594,7 +594,7 @@ pub fn build(b: *std.Build) void {
 // `ra8_add_app()` rule using the board linker scripts and selected build type.
 //
 // An app that also links a MIGRATED Zig library on ARM (such as power_profiler,
-// which names ra8_power_profile in LIBS) hits the AEABI unwind edge case:
+// which names fw_power_profile in LIBS) hits the AEABI unwind edge case:
 // linking those archives can reference __aeabi_unwind_cpp_pr0/pr1, pulling
 // libgcc's unwind-arm.o into a -nostdlib image against __exidx_start /
 // __exidx_end / abort instead of g_ra8_ls_exidx_start / _end. The
@@ -898,16 +898,16 @@ fn exportModule(b: *std.Build, name: []const u8, module: *std.Build.Module) void
     }
 }
 
-/// The ra8_widget exports (RA8FW-828): `ra8_widget`, the widgets themselves,
+/// The fw_widget exports (RA8FW-828): `fw_widget`, the widgets themselves,
 /// which paint through the `Paint` callbacks and touch no board; and
-/// `ra8_widget_host`, the CPU canvas plus the Zig box, rect and widget core
-/// symbols the widgets link against. Like `ra8_rpc`, both take target and
+/// `fw_widget_host`, the CPU canvas plus the Zig box, rect and widget core
+/// symbols the widgets link against. Like `fw_rpc`, both take target and
 /// optimize from whatever imports them.
 fn addWidgetModules(b: *std.Build) void {
-    const widget_dep = b.dependency("ra8_widget", .{});
-    const gfx_dep = b.dependency("ra8_gfx", .{});
-    exportModule(b, "ra8_widget", widget_dep.module("ra8_widget"));
-    exportModule(b, "ra8_gfx", gfx_dep.module("ra8_gfx"));
+    const widget_dep = b.dependency("fw_widget", .{});
+    const gfx_dep = b.dependency("fw_gfx", .{});
+    exportModule(b, "fw_widget", widget_dep.module("fw_widget"));
+    exportModule(b, "fw_gfx", gfx_dep.module("fw_gfx"));
     exportModule(b, "panel_paint", widget_dep.module("panel_paint"));
-    exportModule(b, "ra8_widget_host", widget_dep.module("ra8_widget_host"));
+    exportModule(b, "fw_widget_host", widget_dep.module("fw_widget_host"));
 }

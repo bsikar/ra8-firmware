@@ -58,7 +58,7 @@ fn internalCcGradient(dst: []u8, w: u16, h: u16, seed: u8) void {
 
 fn internalCcEncode(rgb: []const u8, w: u16, h: u16, dst: []u8, out_len: *u32) !u32 {
     var produced: u32 = 0;
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_jpeg_sw_encode(rgb.ptr, w, h, k_cc_quality, dst.ptr, @intCast(dst.len), &produced));
+    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.fw_jpeg_sw_encode(rgb.ptr, w, h, k_cc_quality, dst.ptr, @intCast(dst.len), &produced));
     out_len.* = produced;
     return internalCcFnv(dst[0..produced]);
 }
@@ -67,7 +67,7 @@ fn internalCcDecode(jpeg: []const u8, len: u32) !u32 {
     var dw: u16 = 0;
     var dh: u16 = 0;
     s_cc_dec = @splat(0);
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_jpeg_sw_decode(jpeg.ptr, len, &s_cc_dec, s_cc_dec.len, &dw, &dh));
+    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.fw_jpeg_sw_decode(jpeg.ptr, len, &s_cc_dec, s_cc_dec.len, &dw, &dh));
     return internalCcFnv(s_cc_dec[0 .. @as(usize, dw) * @as(usize, dh) * 3]);
 }
 
@@ -98,7 +98,7 @@ fn internalCcPull(ctx: ?*anyopaque, out_buf: [*c]u8, want: usize, out_got: [*c]u
 
     var pw: u16 = 0;
     var ph: u16 = 0;
-    const pe = c.ra8_jpeg_sw_get_dimensions(&s_cc_jpeg_b, s_cc_len_b, &pw, &ph);
+    const pe = c.fw_jpeg_sw_get_dimensions(&s_cc_jpeg_b, s_cc_len_b, &pw, &ph);
     pc.probes += 1;
     if (pe != c.k_ra8_ok or pw != k_cc_b_w or ph != k_cc_b_h) {
         pc.probe_fail += 1;
@@ -179,7 +179,7 @@ test "jpeg_sw contract: get_dimensions is re-entrant inside a live stream" {
     var pc = CcPullCtx{ .len = s_cc_len_a };
     var sk = CcSink{};
 
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_jpeg_sw_decode_stripes(
+    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.fw_jpeg_sw_decode_stripes(
         internalCcPull,
         &pc,
         &s_cc_window,

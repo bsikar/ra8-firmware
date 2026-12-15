@@ -56,30 +56,30 @@ fn fuzzOne(data: []const u8) void {
     fuzz_common.installLogSink();
     if (data.len == 0 or data.len > max_input) return;
     if (!s_initialized) {
-        if (c.ra8_tls_global_init() != c.k_ra8_ok) return;
+        if (c.fw_tls_global_init() != c.k_ra8_ok) return;
         s_initialized = true;
     }
 
     s_loop = .{ .feed_data = data };
 
-    var cfg: c.ra8_tls_session_cfg_t = .{};
+    var cfg: c.fw_tls_session_cfg_t = .{};
     cfg.transport.send = loopSend;
     cfg.transport.recv = loopRecv;
     cfg.transport.ctx = null;
     cfg.server_name = null;
 
-    var session: c.ra8_tls_session_t = null;
-    if (c.ra8_tls_session_open(&session, &cfg) != c.k_ra8_ok) return;
-    _ = c.ra8_tls_handshake(session);
+    var session: c.fw_tls_session_t = null;
+    if (c.fw_tls_session_open(&session, &cfg) != c.k_ra8_ok) return;
+    _ = c.fw_tls_handshake(session);
 
     var sent: usize = 0;
-    _ = c.ra8_tls_send(session, data.ptr, data.len, &sent);
+    _ = c.fw_tls_send(session, data.ptr, data.len, &sent);
 
     var recv_buf: [recv_chunk]u8 = undefined;
     var received: usize = 0;
-    _ = c.ra8_tls_recv(session, &recv_buf, recv_buf.len, &received);
+    _ = c.fw_tls_recv(session, &recv_buf, recv_buf.len, &received);
 
-    _ = c.ra8_tls_session_close(session);
+    _ = c.fw_tls_session_close(session);
 }
 
 const seed_tls_rec = [_]u8{ 0x16, 0x03, 0x01, 0x00, 0x05, 0x01, 0x00, 0x00, 0x01, 0x00 };

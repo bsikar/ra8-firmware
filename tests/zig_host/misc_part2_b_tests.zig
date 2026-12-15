@@ -91,7 +91,7 @@ const specs_b = [_]part2a.MiscSpec{
         .headers =
         \\#include <stdint.h>
         \\#include <unistd.h>
-        \\#include "ra8_arena.h"
+        \\#include "fw_arena.h"
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
         \\#include "ra8_host.h"
@@ -107,11 +107,11 @@ const specs_b = [_]part2a.MiscSpec{
         .headers =
         \\#include <stdbool.h>
         \\#include <stdint.h>
-        \\#include "ra8_arena.h"
+        \\#include "fw_arena.h"
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_imgdec.h"
-        \\#include "ra8_imgdec_backend.h"
+        \\#include "fw_imgdec.h"
+        \\#include "fw_imgdec_backend.h"
         \\
         ,
     },
@@ -122,7 +122,7 @@ const specs_b = [_]part2a.MiscSpec{
         \\#include <stdint.h>
         \\#include <string.h>
         \\#include "ra8_err.h"
-        \\#include "ra8_imgdec.h"
+        \\#include "fw_imgdec.h"
         \\
         ,
     },
@@ -134,8 +134,8 @@ const specs_b = [_]part2a.MiscSpec{
         \\#include <string.h>
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_imgdec.h"
-        \\#include "ra8_imgdec_backend.h"
+        \\#include "fw_imgdec.h"
+        \\#include "fw_imgdec_backend.h"
         \\
         ,
     },
@@ -145,12 +145,12 @@ const specs_b = [_]part2a.MiscSpec{
         .headers =
         \\#include <stdint.h>
         \\#include <string.h>
-        \\#include "ra8_arena.h"
+        \\#include "fw_arena.h"
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_imgdec.h"
-        \\#include "ra8_imgdec_backend.h"
-        \\#include "ra8_imgdec_scratch.h"
+        \\#include "fw_imgdec.h"
+        \\#include "fw_imgdec_backend.h"
+        \\#include "fw_imgdec_scratch.h"
         \\
         ,
     },
@@ -162,8 +162,8 @@ const specs_b = [_]part2a.MiscSpec{
         \\#include <string.h>
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_imgdec.h"
-        \\#include "ra8_imgdec_backend.h"
+        \\#include "fw_imgdec.h"
+        \\#include "fw_imgdec_backend.h"
         \\
         ,
     },
@@ -175,8 +175,8 @@ const specs_b = [_]part2a.MiscSpec{
         \\#include <string.h>
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_imgdec.h"
-        \\#include "ra8_imgdec_name.h"
+        \\#include "fw_imgdec.h"
+        \\#include "fw_imgdec_name.h"
         \\
         ,
     },
@@ -188,8 +188,8 @@ const specs_b = [_]part2a.MiscSpec{
         \\#include <string.h>
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_imgdec.h"
-        \\#include "ra8_imgdec_backend.h"
+        \\#include "fw_imgdec.h"
+        \\#include "fw_imgdec_backend.h"
         \\
         ,
     },
@@ -202,7 +202,7 @@ const specs_b = [_]part2a.MiscSpec{
         \\#include <string.h>
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_imgdec_scratch.h"
+        \\#include "fw_imgdec_scratch.h"
         \\
         ,
     },
@@ -212,10 +212,10 @@ const specs_b = [_]part2a.MiscSpec{
         .headers =
         \\#include <stdint.h>
         \\#include <string.h>
-        \\#include "ra8_arena.h"
+        \\#include "fw_arena.h"
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_imgdec_scratch.h"
+        \\#include "fw_imgdec_scratch.h"
         \\
         ,
     },
@@ -226,10 +226,10 @@ const specs_b = [_]part2a.MiscSpec{
         \\#include <stdbool.h>
         \\#include <stdint.h>
         \\#include <string.h>
-        \\#include "ra8_arena.h"
+        \\#include "fw_arena.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_imgdec.h"
-        \\#include "ra8_imgdec_backend.h"
+        \\#include "fw_imgdec.h"
+        \\#include "fw_imgdec_backend.h"
         \\
         ,
     },
@@ -307,7 +307,7 @@ const specs_b = [_]part2a.MiscSpec{
         \\#include <stdint.h>
         \\#include <string.h>
         \\#include "ra8_err.h"
-        \\#include "ra8_net_urlguard.h"
+        \\#include "fw_net_urlguard.h"
         \\
         ,
     },

@@ -1,7 +1,7 @@
 # RBKC -- The Chunked `.rabook` Container
 
 **Magic:** `RBKC` &nbsp;|&nbsp;
-**Library:** `apps/shared_libs/book` &nbsp;|&nbsp;
+**Library:** `apps/shared_libs/fw_book` &nbsp;|&nbsp;
 **Extension:** `.rabook` &nbsp;|&nbsp;
 **Producer:** `tools/epub_compile/src/epub_compile.py`
 
@@ -33,7 +33,7 @@ records where each chunk's stream begins in a table at the front. The reader
 inflates **one chunk at a time**, on demand, into a page-cache frame.
 
 The number that makes it click: chunks are produced at exactly the size of the
-reader's `ra8_vmem` cache frame, so
+reader's `fw_vmem` cache frame, so
 
 > **one chunk == one cache frame == one inflate call.**
 
@@ -205,7 +205,7 @@ with
 | Offset | Size | Field | Meaning and valid range |
 |--------|------|-------|-------------------------|
 | 0 | 4 | `magic` | The bytes `52 42 4b 43` (`"RBKC"`). Compared with `memcmp`. |
-| 4 | 4 | `chunk_bytes` | Inflated bytes per chunk; the last chunk is short. Must be non-zero. Equals the reader's `ra8_vmem` frame size. |
+| 4 | 4 | `chunk_bytes` | Inflated bytes per chunk; the last chunk is short. Must be non-zero. Equals the reader's `fw_vmem` frame size. |
 | 8 | 8 | `inflated_total` | Total length of the flat blob this container serves. |
 | 16 | 4 | `chunk_count` | Must equal `ceil(inflated_total / chunk_bytes)`. |
 | 20 | 4 | `reserved` | Must be `0`. |
@@ -278,7 +278,7 @@ clamp is an opt-in compile knob -- at a depth chosen by the descriptor's
 image path (`jof`) tiles each image into a jump-offset atlas because it reads
 from a ZIP entry with no random access, and a page can exceed the SDRAM working
 set. The compiled path does not have that problem: the RBKC container is *already*
-a random-access tiling -- any chunk inflates independently into one `ra8_vmem`
+a random-access tiling -- any chunk inflates independently into one `fw_vmem`
 frame -- and `book_src_image_rect()` reads an arbitrary sub-rectangle of a pool
 image through it with a bounded working set (one packed span, or one gray8 row, per
 `book_src_read`). Embedding a second JOF atlas inside the pool would be
@@ -376,7 +376,7 @@ The resident cost of an open chunked book is:
 |--------|------|-------|
 | chunk table | `(chunk_count + 1) * 8` bytes | caller |
 | staging (one compressed chunk) | `staging_cap`, >= largest compressed chunk | caller |
-| one cache frame | `chunk_bytes` | `ra8_vmem` |
+| one cache frame | `chunk_bytes` | `fw_vmem` |
 | `book_chunked_t` | ~64 bytes | caller |
 
 For a 4 MB book at 64 KiB chunks: 64 chunks, table = 520 B, staging ~64 KiB, frame 64 KiB

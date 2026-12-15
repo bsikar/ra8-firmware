@@ -7,7 +7,7 @@
  * [Ring 4 / PAL] {World: NS}
  *
  * @details
- * The VFS is a small mount table over `ra8_fs`: register a mounted volume under a
+ * The VFS is a small mount table over `fw_fs`: register a mounted volume under a
  * short name (e.g. `"sd"`, `"ospi"`, `"ram"`), then reach files through a
  * `"name:/path"` string. This is the "address storage by name, not by
  * peripheral" layer -- several filesystems on different media coexist and are
@@ -43,7 +43,7 @@ extern "C" {
 #include <stdint.h>
 
 #include "ra8_err.h"
-#include "ra8_fs.h"
+#include "fw_fs.h"
 #include "ra8_io_fsfmt.h"
 
 /**

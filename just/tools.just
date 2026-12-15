@@ -90,8 +90,8 @@ rabook_golden:
         echo "rabook_golden: clang-format-22 or clang-format is required" >&2
         exit 127
     fi
-    fixture_dir="apps/shared_libs/rabook_compile/tests/inc"
-    bin_dir="apps/shared_libs/rabook_compile/tests/fixtures"
+    fixture_dir="apps/shared_libs/fw_rabook_compile/tests/inc"
+    bin_dir="apps/shared_libs/fw_rabook_compile/tests/fixtures"
     zig build gen-tool && ./zig-out/bin/ra8_gen rabook-parity \
         tests/fixtures/rabook_parity \
         "$bin_dir" \
@@ -138,7 +138,7 @@ bluenoise_update:
         echo "bluenoise_update: zig is required" >&2
         exit 127
     fi
-    mask="libs/ra8_gfx/src/internal/dither_mask.zig"
+    mask="libs/fw_gfx/src/internal/dither_mask.zig"
     "${RA8_ZIG:-zig}" build gen-tool && ./zig-out/bin/ra8_gen bluenoise-mask
     zig fmt "$mask"
 
@@ -158,7 +158,7 @@ build_glyph_bench:
 bench_cache: build_cache_bench build_reader_vmem build_glyph_bench
     #!/usr/bin/env bash
     set -euo pipefail
-    echo "==== reader_vmem: drive real ra8_vmem, emit trace ===="
+    echo "==== reader_vmem: drive real fw_vmem, emit trace ===="
     tools/reader_vmem/build/bin/reader_vmem tools/reader_vmem/build/reader_vmem.trace
     echo "==== cache_bench: replay reader trace (SLRU) ===="
     tools/cache_bench/build/bin/cache_bench reader=tools/reader_vmem/build/reader_vmem.trace

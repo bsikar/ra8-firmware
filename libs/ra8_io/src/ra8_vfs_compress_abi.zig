@@ -5,7 +5,7 @@
 //! ra8_io VFS, ported from src/ra8_vfs_compress.c (RA8FW-1195) behind the
 //! unchanged C headers in inc/.
 //!
-//! The layer composes the buffer-to-buffer codec (ra8_compress /
+//! The layer composes the buffer-to-buffer codec (fw_compress /
 //! ra8_decompress, Zig since RA8FW-1155) with the VFS file ops
 //! (ra8_io_vfs_open + ra8_fs_write / ra8_fs_read + ra8_fs_close), which stay
 //! C ABI: `extern` decls resolve to whatever library the image links (the
@@ -21,25 +21,25 @@ pub const k_ra8_ok: ra8_err_t = 0;
 pub const k_ra8_err_invalid_size: ra8_err_t = 0x105;
 pub const k_ra8_err_null_ptr: ra8_err_t = 0x504;
 
-const ra8_fs = @import("ra8_fs");
+const fw_fs = @import("fw_fs");
 const ra8_io = @import("ra8_io");
-const compress = @import("compress");
+const compress = @import("fw_compress");
 
-const k_ra8_fs_mode_read: c_int = ra8_fs.mode_read;
-const k_ra8_fs_mode_write: c_int = ra8_fs.mode_write;
-const ra8_fs_file_t = ra8_fs.File;
+const k_ra8_fs_mode_read: c_int = fw_fs.mode_read;
+const k_ra8_fs_mode_write: c_int = fw_fs.mode_write;
+const ra8_fs_file_t = fw_fs.File;
 
 inline fn ra8_io_vfs_open(path: ?[*:0]const u8, mode: c_int, out_file: ?*?*ra8_fs_file_t) ra8_err_t {
     return ra8_io.abi.ra8_io_vfs_open(path, mode, @ptrCast(out_file));
 }
-const ra8_fs_close = ra8_fs.abi.ra8_fs_close;
+const ra8_fs_close = fw_fs.abi.ra8_fs_close;
 inline fn ra8_fs_read(file: ?*ra8_fs_file_t, buf: ?[*]u8, max_len: c_uint, got_len: ?*c_uint) ra8_err_t {
-    return ra8_fs.abi.ra8_fs_read(file, buf, @intCast(max_len), @ptrCast(got_len));
+    return fw_fs.abi.ra8_fs_read(file, buf, @intCast(max_len), @ptrCast(got_len));
 }
 inline fn ra8_fs_write(file: ?*ra8_fs_file_t, buf: ?[*]const u8, len: c_uint) ra8_err_t {
-    return ra8_fs.abi.ra8_fs_write(file, buf, @intCast(len));
+    return fw_fs.abi.ra8_fs_write(file, buf, @intCast(len));
 }
-const ra8_compress = compress.abi.ra8_compress;
+const fw_compress = compress.abi.fw_compress;
 const ra8_decompress = compress.abi.ra8_decompress;
 
 /// ra8_vfs_compress.h: `[[nodiscard]] ra8_err_t ra8_vfs_compress_write(...)`.
@@ -61,7 +61,7 @@ pub export fn ra8_vfs_compress_write(
     if (out_blob_len == null) return k_ra8_err_null_ptr;
 
     var blob_len: u32 = 0;
-    const cerr = ra8_compress(src, src_len, blob_buf, blob_cap, scratch, scratch_len, &blob_len);
+    const cerr = fw_compress(src, src_len, blob_buf, blob_cap, scratch, scratch_len, &blob_len);
     if (cerr != k_ra8_ok) {
         return cerr;
     }

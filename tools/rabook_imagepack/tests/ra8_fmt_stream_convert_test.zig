@@ -78,7 +78,7 @@ fn internalAbort(ctx: ?*anyopaque) callconv(.c) void {
     transaction.aborted = true;
 }
 
-const s_transaction_ops: c.ra8_fmt_transaction_ops_t = .{
+const s_transaction_ops: c.fw_fmt_transaction_ops_t = .{
     .append = internalAppend,
     .commit = internalCommit,
     .abort = internalAbort,
@@ -96,7 +96,7 @@ fn internalReport(ctx: ?*anyopaque, bytes: [*c]const u8, len: usize) callconv(.c
     return c.k_ra8_ok;
 }
 
-fn initTransaction(state: *TestTransaction) c.ra8_fmt_transaction_t {
+fn initTransaction(state: *TestTransaction) c.fw_fmt_transaction_t {
     state.* = .{};
     @memcpy(state.published[0..3], "old");
     state.published_len = 3;
@@ -115,7 +115,7 @@ fn fnv1a(bytes: []const u8) u32 {
     return hash;
 }
 
-fn makeWorkspace(bytes: *[k_test_work_cap]u8, cap: u32) c.ra8_fmt_jof_convert_workspace_t {
+fn makeWorkspace(bytes: *[k_test_work_cap]u8, cap: u32) c.fw_fmt_jof_convert_workspace_t {
     return .{
         .work = bytes,
         .work_cap = cap,
@@ -125,18 +125,18 @@ fn makeWorkspace(bytes: *[k_test_work_cap]u8, cap: u32) c.ra8_fmt_jof_convert_wo
 }
 
 fn runConvert(
-    source: *const c.ra8_fmt_source_t,
-    requirements: *const c.ra8_fmt_jof_convert_requirements_t,
-    workspace: *c.ra8_fmt_jof_convert_workspace_t,
+    source: *const c.fw_fmt_source_t,
+    requirements: *const c.fw_fmt_jof_convert_requirements_t,
+    workspace: *c.fw_fmt_jof_convert_workspace_t,
     state: *TestTransaction,
 ) c.ra8_err_t {
     var transaction = initTransaction(state);
     var report_state: TestReport = .{};
-    const report: c.ra8_fmt_sink_t = .{
+    const report: c.fw_fmt_sink_t = .{
         .write = internalReport,
         .ctx = &report_state,
     };
-    return c.ra8_fmt_jof_convert_stream(
+    return c.fw_fmt_jof_convert_stream(
         source,
         requirements,
         workspace,
@@ -147,7 +147,7 @@ fn runConvert(
 }
 
 test "JOF stream convert golden bytes, short workspace, and fault preservation" {
-    var source: internal.ra8_fmt_host_source_t = std.mem.zeroes(internal.ra8_fmt_host_source_t);
+    var source: internal.fw_fmt_host_source_t = std.mem.zeroes(internal.fw_fmt_host_source_t);
     source.fd = -1;
     try std.testing.expectEqual(
         c.k_ra8_ok,
@@ -155,11 +155,11 @@ test "JOF stream convert golden bytes, short workspace, and fault preservation" 
     );
     defer internal.priv_fmt_host_source_close(&source);
 
-    var requirements: c.ra8_fmt_jof_convert_requirements_t =
-        std.mem.zeroes(c.ra8_fmt_jof_convert_requirements_t);
+    var requirements: c.fw_fmt_jof_convert_requirements_t =
+        std.mem.zeroes(c.fw_fmt_jof_convert_requirements_t);
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_fmt_jof_convert_requirements(&source.source, &requirements),
+        c.fw_fmt_jof_convert_requirements(&source.source, &requirements),
     );
     try std.testing.expect(requirements.work_bytes != 0);
     try std.testing.expect(requirements.work_bytes <= k_test_work_cap);
@@ -194,13 +194,13 @@ test "JOF stream convert golden bytes, short workspace, and fault preservation" 
         var state: TestTransaction = .{};
         var transaction = initTransaction(&state);
         var report_state: TestReport = .{};
-        const report: c.ra8_fmt_sink_t = .{
+        const report: c.fw_fmt_sink_t = .{
             .write = internalReport,
             .ctx = &report_state,
         };
         try std.testing.expectEqual(
             c.k_ra8_err_invalid_size,
-            c.ra8_fmt_jof_convert_stream(
+            c.fw_fmt_jof_convert_stream(
                 &source.source,
                 &requirements,
                 &short_ws,
@@ -217,7 +217,7 @@ test "JOF stream convert golden bytes, short workspace, and fault preservation" 
     {
         var workspace = makeWorkspace(&s_work_a, k_test_work_cap);
         var report_state: TestReport = .{};
-        const report: c.ra8_fmt_sink_t = .{
+        const report: c.fw_fmt_sink_t = .{
             .write = internalReport,
             .ctx = &report_state,
         };
@@ -226,7 +226,7 @@ test "JOF stream convert golden bytes, short workspace, and fault preservation" 
         state.fail_append_call = 2;
         try std.testing.expectEqual(
             c.k_ra8_fail,
-            c.ra8_fmt_jof_convert_stream(
+            c.fw_fmt_jof_convert_stream(
                 &source.source,
                 &requirements,
                 &workspace,
@@ -242,7 +242,7 @@ test "JOF stream convert golden bytes, short workspace, and fault preservation" 
         state.fail_commit = true;
         try std.testing.expectEqual(
             c.k_ra8_fail,
-            c.ra8_fmt_jof_convert_stream(
+            c.fw_fmt_jof_convert_stream(
                 &source.source,
                 &requirements,
                 &workspace,

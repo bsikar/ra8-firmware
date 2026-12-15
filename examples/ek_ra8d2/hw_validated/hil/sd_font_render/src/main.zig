@@ -77,7 +77,7 @@ const GfxSurface = extern struct {
     fmt: u8 = 0,
 };
 
-extern fn ra8_gfx_init_surface(s: *const GfxSurface) callconv(.c) u16;
+extern fn fw_gfx_init_surface(s: *const GfxSurface) callconv(.c) u16;
 
 fn display_bind_gfx(fb: *const DisplayFb) u16 {
     if (fb.pixels == null) return 1284;
@@ -94,9 +94,9 @@ fn display_bind_gfx(fb: *const DisplayFb) u16 {
         .stride_bytes = fb.stride_bytes,
         .fmt = gfx_fmt,
     };
-    return ra8_gfx_init_surface(&surface);
+    return fw_gfx_init_surface(&surface);
 }
-extern fn ra8_gfx_clear(color: u32) callconv(.c) u16;
+extern fn fw_gfx_clear(color: u32) callconv(.c) u16;
 extern fn ra8_sdfont_load(cfg: *const SdfontCfg, buf: [*]u8, cap: u32, out_len: *u32, out_source: *u8) callconv(.c) u16;
 extern fn reflow_init(viewport_w: u16, viewport_h: u16, font_data: [*]const u8, font_len: usize, font_px: u16, body_color: u32, link_color: u32, out_engine: *abi.Reflow) callconv(.c) u16;
 extern fn reflow_layout_chapter(engine: *abi.Reflow, xhtml_buf: [*]const u8, xhtml_len: usize, out_total_pages: *u32) callconv(.c) u16;
@@ -126,7 +126,7 @@ fn panicHalt(stage: u32) noreturn {
     _ = ra8_board_led_on(k_ra8_board_led_red);
     const lvl: u32 = 0x10 + ((stage & 0x0F) * 0x20);
     const argb: u32 = 0xFF000000 | (lvl << 16) | (lvl << 8) | lvl;
-    _ = ra8_gfx_clear(argb);
+    _ = fw_gfx_clear(argb);
     while (true) {
         asm volatile ("wfi");
     }
@@ -158,7 +158,7 @@ fn bringupPanel() void {
     if (display_init(&display_cfg, &s_display) != k_ra8_ok) panicHalt(k_sfr_stage_boot);
     if (display_get_framebuffer(s_display, &s_fb) != k_ra8_ok) panicHalt(k_sfr_stage_boot);
     if (display_bind_gfx(&s_fb) != k_ra8_ok) panicHalt(k_sfr_stage_boot);
-    _ = ra8_gfx_clear(k_sfr_paper_argb);
+    _ = fw_gfx_clear(k_sfr_paper_argb);
     const stage_ptr: *volatile u32 = &g_sfr_stage;
     stage_ptr.* = k_sfr_stage_panel_ok;
 }

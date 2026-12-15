@@ -11,7 +11,7 @@
  * This layer makes DEFLATE compression a transparent property of a file: the
  * caller hands a plain payload and a `"name:/path"` string, and the byte stream
  * on the backing store is the compressed blob -- the app never touches the
- * codec, ::ra8_compress, or `ra8_fs_write_file` directly. Reading reverses the
+ * codec, ::fw_compress, or `ra8_fs_write_file` directly. Reading reverses the
  * pipeline: the blob is pulled off the backing store and inflated into the
  * caller's output buffer.
  *
@@ -25,8 +25,8 @@
  * is never touched: the caller supplies the tdefl scratch, the staging blob
  * buffer, and the decompressed-output buffer.
  *
- * This header is opt-in: it pulls in ::ra8_compress (and through it miniz), so
- * it is NOT part of the `ra8_io.h` umbrella -- exactly like `ra8_compress.h`.
+ * This header is opt-in: it pulls in ::fw_compress (and through it miniz), so
+ * it is NOT part of the `ra8_io.h` umbrella -- exactly like `fw_compress.h`.
  * Apps that want transparent compression include it directly and add `miniz` to
  * their `ra8_add_app(... LIBS ...)`.
  *
@@ -55,7 +55,7 @@ extern "C" {
 
 #include <stdint.h>
 
-#include "ra8_compress.h"
+#include "fw_compress.h"
 #include "ra8_err.h"
 
 /**
@@ -63,7 +63,7 @@ extern "C" {
  *
  * @details
  * Resolves `path` (`"name:/sub"`) through the VFS, DEFLATE-compresses `src` into
- * the caller-provided `blob_buf` via ::ra8_compress (using the caller-provided
+ * the caller-provided `blob_buf` via ::fw_compress (using the caller-provided
  * `scratch` for the miniz compressor), then writes the resulting blob to the
  * file over whatever backend backs the named mount. No allocator is touched:
  * both the compressor scratch and the staging blob buffer come from the caller.

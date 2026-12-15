@@ -56,17 +56,17 @@ pub fn shFmtUint(dst: []u8, start_pos: usize, value: u32) usize {
 pub fn shBorder(r: sh.Ra8UiRect, colour: u32, width: i32) void {
     var i: i32 = 0;
     while (i < width) : (i += 1) {
-        _ = sh.ra8_gfx_rect(r.x + i, r.y + i, r.w - (2 * i), r.h - (2 * i), colour, false);
+        _ = sh.fw_gfx_rect(r.x + i, r.y + i, r.w - (2 * i), r.h - (2 * i), colour, false);
     }
 }
 
 pub fn shTitlebar(title: [*:0]const u8, right: ?[*:0]const u8) void {
-    _ = sh.ra8_gfx_rect(0, 0, @intCast(sh.k_sh_fb_w), @intCast(sh.k_sh_bar_h), sh.k_sh_col_bar, true);
+    _ = sh.fw_gfx_rect(0, 0, @intCast(sh.k_sh_fb_w), @intCast(sh.k_sh_bar_h), sh.k_sh_col_bar, true);
     const ty: i32 = @intCast((sh.k_sh_bar_h - sh.k_sh_glyph_h) / 2);
-    _ = sh.ra8_gfx_text_out(@intCast(sh.k_sh_pad), ty, title, &sh.ra8_gfx_font_8x16, sh.k_sh_col_barfg, sh.k_sh_col_bar);
+    _ = sh.fw_gfx_text_out(@intCast(sh.k_sh_pad), ty, title, &sh.fw_gfx_font_8x16, sh.k_sh_col_barfg, sh.k_sh_col_bar);
     if (right) |r| {
         const rlen: i32 = @intCast(sh.cStrLen(r));
         const rx: i32 = @as(i32, @intCast(sh.k_sh_fb_w)) - @as(i32, @intCast(sh.k_sh_pad)) - (rlen * @as(i32, @intCast(sh.k_sh_glyph_w)));
-        _ = sh.ra8_gfx_text_out(rx, ty, r, &sh.ra8_gfx_font_8x16, sh.k_sh_col_barfg, sh.k_sh_col_bar);
+        _ = sh.fw_gfx_text_out(rx, ty, r, &sh.fw_gfx_font_8x16, sh.k_sh_col_barfg, sh.k_sh_col_bar);
     }
 }

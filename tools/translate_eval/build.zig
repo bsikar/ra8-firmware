@@ -3,7 +3,7 @@
 //!
 //! Build graph for `tools/translate_eval`: host evaluation harness scoring
 //! detection IoU P/R, OCR CER, and Marian chrF across float reference,
-//! host int8 (`libs/ra8_translate`), and optional emulator traces.
+//! host int8 (`libs/fw_translate`), and optional emulator traces.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
@@ -14,11 +14,11 @@ pub fn build(b: *std.Build) void {
     });
     const optimize = b.standardOptimizeOption(.{});
 
-    const translate_dep = b.dependency("ra8_translate", .{
+    const translate_dep = b.dependency("fw_translate", .{
         .target = target,
         .optimize = optimize,
     });
-    const translate_lib = translate_dep.artifact("ra8_translate");
+    const translate_lib = translate_dep.artifact("fw_translate");
 
     const exe_mod = b.createModule(.{
         .root_source_file = b.path("src/main.zig"),

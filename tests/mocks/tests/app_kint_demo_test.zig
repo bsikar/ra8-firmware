@@ -6,14 +6,14 @@
 
 const std = @import("std");
 const c = @import("c");
-const ra8_core = @import("ra8_core");
+const fw_core = @import("fw_core");
 
 const k_test_kint_app_irq_chan: u8 = 13;
 const k_test_kint_app_irq_chan_bad: u8 = 33;
 
 fn resetWorld() void {
     c.ra8_fake_mmap_reset();
-    ra8_core.pin_validator.reset();
+    fw_core.pin_validator.reset();
 }
 
 fn makeCfg() c.ra8_icu_irq_cfg_t {

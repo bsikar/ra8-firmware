@@ -9,19 +9,19 @@ const cmse = @import("internal/cmse.zig");
 const k_ra8_ota_bank_a: u8 = 0;
 const k_ra8_ota_bank_b: u8 = 1;
 
-const sa_abi = @import("ra8_secure_app").abi;
-const ra8_ota_commit_swap_bank = sa_abi.ra8_ota_commit_swap_bank;
-const ra8_ota_commit_set_bank_config = sa_abi.ra8_ota_commit_set_bank_config;
+const sa_abi = @import("fw_secure_app").abi;
+const fw_ota_commit_swap_bank = sa_abi.fw_ota_commit_swap_bank;
+const fw_ota_commit_set_bank_config = sa_abi.fw_ota_commit_set_bank_config;
 
 fn otaCommit(target_bank: u8) callconv(.c) abi.Err {
     if (target_bank != k_ra8_ota_bank_a and target_bank != k_ra8_ota_bank_b) {
         return abi.k_ra8_err_invalid_arg;
     }
-    return ra8_ota_commit_swap_bank(target_bank);
+    return fw_ota_commit_swap_bank(target_bank);
 }
 
 fn flashBankConfig(raw_value: u32) callconv(.c) abi.Err {
-    return ra8_ota_commit_set_bank_config(raw_value);
+    return fw_ota_commit_set_bank_config(raw_value);
 }
 
 comptime {

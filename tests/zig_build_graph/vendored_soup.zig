@@ -18,8 +18,8 @@ pub const Slice = struct {
 
 pub const slice = Slice{
     .name = "xz_embedded",
-    .porting_header = "apps/shared_libs/unarch/inc/xz_config.h",
-    .zig_suite_path = "apps/shared_libs/unarch/tests/unarch_xz_test.zig",
+    .porting_header = "apps/shared_libs/fw_unarch/inc/xz_config.h",
+    .zig_suite_path = "apps/shared_libs/fw_unarch/tests/unarch_xz_test.zig",
 };
 
 pub const c_sources = [_][]const u8{};
@@ -27,11 +27,11 @@ pub const c_sources = [_][]const u8{};
 pub const first_party_sources = [_][]const u8{};
 
 pub const include_paths = [_][]const u8{
-    "apps/shared_libs/unarch/inc",
-    "apps/shared_libs/unarch/tests/inc",
-    "libs/ra8_core/inc",
-    "libs/ra8_imgdec/inc",
-    "libs/ra8_mem/inc",
+    "apps/shared_libs/fw_unarch/inc",
+    "apps/shared_libs/fw_unarch/tests/inc",
+    "libs/fw_core/inc",
+    "libs/fw_imgdec/inc",
+    "libs/fw_mem/inc",
     "tests/support/inc",
     "tests/fixtures/inc",
     "tests/mocks/inc",
@@ -70,7 +70,7 @@ pub const soup_c_arm_flags = soup_wno_common ++ soup_wno_c ++ [_][]const u8{"-fn
 
 pub const stbtt_arm_flags = soup_c_arm_flags ++ [_][]const u8{
     "-include",
-    "apps/shared_libs/reflow/inc/ra8_stbtt_alloc.h",
+    "apps/shared_libs/fw_reflow/inc/ra8_stbtt_alloc.h",
     "-DSTBTT_malloc(x,u)=ra8_stbtt_malloc(x)",
     "-DSTBTT_free(x,u)=ra8_stbtt_free(x)",
 };
@@ -96,7 +96,7 @@ pub fn addSuite(
     target: std.Build.ResolvedTarget,
     optimize: std.lang.OptimizeMode,
 ) void {
-    const unarch_dep = b.dependency("unarch", .{
+    const unarch_dep = b.dependency("fw_unarch", .{
         .target = target,
         .optimize = optimize,
     });
@@ -106,7 +106,7 @@ pub fn addSuite(
         \\#include <stdint.h>
         \\#include "ra8_decomp_limits.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_imgdec_scratch.h"
+        \\#include "fw_imgdec_scratch.h"
         \\#include "unarch_io.h"
         \\#include "unarch_xz.h"
         \\extern const uint8_t  k_fx_xz_crc64_4k[];
@@ -144,7 +144,7 @@ pub fn addSuite(
     translator.defineCMacro("alignof", "_Alignof");
     translator.defineCMacro("nullptr", "((void*)0)");
     for (include_paths) |inc| translator.addIncludePath(b.path(inc));
-    translator.addIncludePath(b.path("apps/shared_libs/unarch/src"));
+    translator.addIncludePath(b.path("apps/shared_libs/fw_unarch/src"));
 
     const module = b.createModule(.{
         .root_source_file = b.path(slice.zig_suite_path),
@@ -153,7 +153,7 @@ pub fn addSuite(
         .link_libc = true,
     });
     module.addImport("c", translator.mod);
-    module.addIncludePath(b.path("apps/shared_libs/unarch/tests/inc"));
+    module.addIncludePath(b.path("apps/shared_libs/fw_unarch/tests/inc"));
     module.addIncludePath(b.path("tests/support/inc"));
     module.addIncludePath(b.path("tests/fixtures/inc"));
     module.addIncludePath(b.path("tests/mocks/inc"));
@@ -161,7 +161,7 @@ pub fn addSuite(
     const xz_fixture_obj = b.addObject(.{
         .name = "unarch_xz_fixture",
         .root_module = b.createModule(.{
-            .root_source_file = b.path("apps/shared_libs/unarch/tests/unarch_xz_fixture.zig"),
+            .root_source_file = b.path("apps/shared_libs/fw_unarch/tests/unarch_xz_fixture.zig"),
             .target = target,
             .optimize = optimize,
         }),
@@ -179,17 +179,17 @@ pub fn addSuite(
     suite.root_module.linkLibrary(unarch_dep.artifact("unarch_xz"));
     suite.root_module.linkLibrary(unarch_dep.artifact("unarch_xz_pool"));
     suite.root_module.linkLibrary(unarch_dep.artifact("unarch_io"));
-    suite.root_module.linkLibrary(b.dependency("ra8_imgdec", .{ .target = target, .optimize = optimize }).artifact("ra8_imgdec"));
+    suite.root_module.linkLibrary(b.dependency("fw_imgdec", .{ .target = target, .optimize = optimize }).artifact("fw_imgdec"));
     const core_artifact_name: []const u8 =
-        if (target.result.os.tag == .freestanding) "ra8_core" else "ra8_core_zig";
-    suite.root_module.linkLibrary(b.dependency("ra8_core", .{ .target = target, .optimize = optimize }).artifact(core_artifact_name));
+        if (target.result.os.tag == .freestanding) "fw_core" else "fw_core_zig";
+    suite.root_module.linkLibrary(b.dependency("fw_core", .{ .target = target, .optimize = optimize }).artifact(core_artifact_name));
     suite.root_module.linkLibrary(b.dependency("ra8_arch", .{ .target = target, .optimize = optimize }).artifact("ra8_arch"));
-    suite.root_module.linkLibrary(b.dependency("ra8_mem", .{ .target = target, .optimize = optimize }).artifact("ra8_mem"));
+    suite.root_module.linkLibrary(b.dependency("fw_mem", .{ .target = target, .optimize = optimize }).artifact("fw_mem"));
 
     const run_suite = b.addRunArtifact(suite);
     step.dependOn(&run_suite.step);
 
-    for ([_][]const u8{ "webp", "compress", "reflow" }) |pkg_name| {
+    for ([_][]const u8{ "fw_webp", "fw_compress", "fw_reflow" }) |pkg_name| {
         const dep = b.dependency(pkg_name, .{ .target = target, .optimize = optimize });
         step.dependOn(&dep.builder.top_level_steps.get("test").?.step);
     }

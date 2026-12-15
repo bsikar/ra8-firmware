@@ -35,7 +35,7 @@ fn cStrSlice(buf: []const u8) []const u8 {
     return buf[0..len];
 }
 
-test "ra8_fs free_space cov: FAT scan + exFAT bitmap read errors" {
+test "fw_fs free_space cov: FAT scan + exFAT bitmap read errors" {
     defer fmt_fix.internal_free_volume();
     var sp: c.ra8_fs_space_t = std.mem.zeroes(c.ra8_fs_space_t);
 
@@ -56,7 +56,7 @@ test "ra8_fs free_space cov: FAT scan + exFAT bitmap read errors" {
     fmt_fix.internal_fault_reset();
 }
 
-test "ra8_fs label cov: FAT get/set read + write errors" {
+test "fw_fs label cov: FAT get/set read + write errors" {
     defer fmt_fix.internal_free_volume();
     var out: [c.k_ra8_fs_label_cap]u8 = @splat(0);
 
@@ -80,7 +80,7 @@ test "ra8_fs label cov: FAT get/set read + write errors" {
     fmt_fix.internal_fault_reset();
 }
 
-test "ra8_fs label cov: volume-label scan skips a long-name entry" {
+test "fw_fs label cov: volume-label scan skips a long-name entry" {
     fmt_fix.internal_alloc_garbage_card(fmt_fix.k_fmt_blocks_fat16);
     defer fmt_fix.internal_free_volume();
 
@@ -105,7 +105,7 @@ test "ra8_fs label cov: volume-label scan skips a long-name entry" {
     try std.testing.expectEqualStrings("HASLFN", cStrSlice(&out));
 }
 
-test "ra8_fs label cov: scans walk into the second root sector" {
+test "fw_fs label cov: scans walk into the second root sector" {
     fmt_fix.internal_alloc_garbage_card(fmt_fix.k_fmt_blocks_fat16);
     defer fmt_fix.internal_free_volume();
 
@@ -139,7 +139,7 @@ test "ra8_fs label cov: scans walk into the second root sector" {
     try std.testing.expectEqualStrings("WALKED", cStrSlice(&out));
 }
 
-test "ra8_fs label cov: set_label deep read errors (create + clear)" {
+test "fw_fs label cov: set_label deep read errors (create + clear)" {
     defer fmt_fix.internal_free_volume();
 
     const h = try fmtFaultMount(fmt_fix.k_fmt_blocks_fat16, c.k_ra8_fs_type_fat16);
@@ -184,7 +184,7 @@ test "ra8_fs label cov: set_label deep read errors (create + clear)" {
     fmt_fix.internal_fault_reset();
 }
 
-test "ra8_fs label cov: exFAT absent/over-long label + I/O errors" {
+test "fw_fs label cov: exFAT absent/over-long label + I/O errors" {
     defer fmt_fix.internal_free_volume();
     var out: [c.k_ra8_fs_label_cap]u8 = @splat(0);
 
@@ -211,7 +211,7 @@ test "ra8_fs label cov: exFAT absent/over-long label + I/O errors" {
     fmt_fix.internal_fault_reset();
 }
 
-test "ra8_fs utime cov: FAT + exFAT resolve/read/write errors" {
+test "fw_fs utime cov: FAT + exFAT resolve/read/write errors" {
     defer fmt_fix.internal_free_volume();
     const body = [_]u8{ 'x', 'y', 'z', 'w' };
     var when: c.ra8_fs_datetime_t = std.mem.zeroes(c.ra8_fs_datetime_t);
@@ -242,7 +242,7 @@ test "ra8_fs utime cov: FAT + exFAT resolve/read/write errors" {
     fmt_fix.internal_fault_reset();
 }
 
-test "ra8_fs set_attr cov: FAT + exFAT resolve/read/write errors" {
+test "fw_fs set_attr cov: FAT + exFAT resolve/read/write errors" {
     defer fmt_fix.internal_free_volume();
     const body = [_]u8{ 'x', 'y', 'z', 'w' };
     const arc: u8 = @intCast(c.k_ra8_fs_attr_archive);

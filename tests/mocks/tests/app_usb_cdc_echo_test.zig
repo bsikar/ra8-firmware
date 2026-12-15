@@ -5,7 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
-const ra8_core = @import("ra8_core");
+const fw_core = @import("fw_core");
 const ch9 = @import("usb_cdc_echo_ch9");
 
 const k_t_bm_std_out: u8 = 0x00;
@@ -62,7 +62,7 @@ const k_test_cdc_pin_dm: c.ra8_port_pin_t = (@as(u16, c.k_ra8_port_8) << k_t_pin
 
 fn internalResetWorld() void {
     c.ra8_fake_mmap_reset();
-    ra8_core.pin_validator.reset();
+    fw_core.pin_validator.reset();
     _ = c.ra8_mstp_init();
     _ = c.ra8_usb_cdc_deinit();
 }

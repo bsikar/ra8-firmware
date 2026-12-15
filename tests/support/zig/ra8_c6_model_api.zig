@@ -68,7 +68,7 @@ pub fn forC(comptime C: type) type {
 
         pub extern fn ra8_c6_model() callconv(.c) [*c]ra8_c6_model_t;
         pub extern fn ra8_c6_model_reset() callconv(.c) void;
-        pub extern fn ra8_c6_model_bind(out: ?*C.ra8_c6link_transport_t) callconv(.c) void;
+        pub extern fn ra8_c6_model_bind(out: ?*C.fw_c6link_transport_t) callconv(.c) void;
         pub extern fn ra8_c6_model_slot() callconv(.c) [*c]u8;
         pub extern fn ra8_c6_model_emit_boot() callconv(.c) void;
         pub extern fn ra8_c6_model_emit_connected() callconv(.c) void;
@@ -82,12 +82,12 @@ pub fn forC(comptime C: type) type {
         pub extern fn ra8_c6_model_emit_inbound_request() callconv(.c) void;
         pub extern fn ra8_c6_model_emit_stray() callconv(.c) void;
 
-        pub extern fn priv_c6link_test_cfg(config: ?*C.ra8_c6link_cfg_t) callconv(.c) void;
+        pub extern fn priv_c6link_test_cfg(config: ?*C.fw_c6link_cfg_t) callconv(.c) void;
         pub extern fn priv_c6link_test_reset() callconv(.c) void;
         pub extern fn priv_c6link_test_bringup() callconv(.c) void;
-        pub extern fn priv_c6link_test_link() callconv(.c) [*c]C.ra8_c6link_t;
+        pub extern fn priv_c6link_test_link() callconv(.c) [*c]C.fw_c6link_t;
         pub extern fn priv_c6link_test_event_count() callconv(.c) u8;
-        pub extern fn priv_c6link_test_event(index: u8) callconv(.c) [*c]const C.ra8_c6link_event_t;
+        pub extern fn priv_c6link_test_event(index: u8) callconv(.c) [*c]const C.fw_c6link_event_t;
         pub extern fn priv_c6link_test_rx_len() callconv(.c) u16;
     };
 }

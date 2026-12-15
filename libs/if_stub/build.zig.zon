@@ -7,7 +7,7 @@
         // Shared host-target selection (see tools/zig_build/macos_host.zig, RA8FW-330).
         .ra8_zig_build = .{ .path = "../../tools/zig_build" },
         .@"if" = .{ .path = "../if" },
-        .ra8_core = .{ .path = "../ra8_core" },
+        .fw_core = .{ .path = "../fw_core" },
         .translate_c = .{
             .url = "git+https://codeberg.org/ziglang/translate-c#875969d3493e245e01bf5d7860f792d8f3eb9ef5",
             .hash = "translate_c-0.0.0-Q_BUWoFOBwAhz77Zd15HCVuhTKzdUKc94kezmCeJ7IC_",

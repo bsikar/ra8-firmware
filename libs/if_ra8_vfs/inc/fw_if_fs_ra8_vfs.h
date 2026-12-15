@@ -1,6 +1,6 @@
 /**
  * @file fw_if_fs_ra8_vfs.h
- * @brief Firmware filesystem-port adapter over `ra8_io_vfs` and `ra8_fs`.
+ * @brief Firmware filesystem-port adapter over `ra8_io_vfs` and `fw_fs`.
  * @ingroup grp_io
  *
  * @par Tag
@@ -32,7 +32,7 @@ extern "C" {
 #include <stdint.h>
 
 #include "fw_if_fs.h"
-#include "ra8_fs.h"
+#include "fw_fs.h"
 #include "ra8_io_vfs.h"
 
 /** @brief Fixed storage used to prefix one portable path with a mount name. */

@@ -43,13 +43,13 @@ pub const apps = [_]CrossApp{
     },
     .{
         // RA8FW-353: immutable 128 KiB USB-DFU MRAM bootloader linking ThreadX,
-        // USBX, ra8_dfu_device, ra8_dfu, ra8_psa_crypto, ra8_rot_launch, ra8_rot,
+        // USBX, ra8_dfu_device, ra8_dfu, fw_psa_crypto, ra8_rot_launch, ra8_rot,
         // and the trimmed p256-m TF-PSA-Crypto archive.
         .name = "dfu_bootloader",
         .dir = "examples/ek_ra8d2/hw_validated/hil/dfu_bootloader",
         .board = "libs/ra8_board_ek_ra8d2",
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
-        .libraries = &.{ "ra8_dfu_device", "ra8_dfu", "ra8_psa_crypto", "ra8_rot_launch", "ra8_rot" },
+        .libraries = &.{ "ra8_dfu_device", "ra8_dfu", "fw_psa_crypto", "ra8_rot_launch", "ra8_rot" },
         .zig_libraries = &.{},
         .zig_main = "src/main.zig",
         .min_build_type = .relwithdebinfo,
@@ -61,14 +61,14 @@ pub const apps = [_]CrossApp{
         .local = .{
             .defines = &.{"-DRA8_ENABLE_ROOT_OF_TRUST"},
             .include_dirs = &.{
-                "libs/ra8_psa_crypto/inc",
+                "libs/fw_psa_crypto/inc",
                 "libs/ra8_dfu/inc",
             },
-            .zig_archives = &.{.{ .dep = "ra8_tls", .artifact = "ra8_tls_compat" }},
+            .zig_archives = &.{.{ .dep = "fw_tls", .artifact = "fw_tls_compat" }},
         },
     },
     .{
-        // Bidirectional M85 <-> M33 ra8_rpc calls, events, and coordinated reset
+        // Bidirectional M85 <-> M33 fw_rpc calls, events, and coordinated reset
         // over the shared-SRAM ring transport and IPC FIFO doorbells with
         // active MPU/D-cache mapping shared SRAM Normal Non-cacheable.
         .name = "rpc_ring_dualcore",
@@ -81,7 +81,7 @@ pub const apps = [_]CrossApp{
         .cache_mpu = true,
         .zig_main = "src/main.zig",
         .zig_main_imports = &.{
-            .{ .name = "ra8_rpc", .dep = "ra8_rpc", .module = "ra8_rpc" },
+            .{ .name = "fw_rpc", .dep = "fw_rpc", .module = "fw_rpc" },
         },
         .cpu1 = .{
             .entry_source = "src/cpu1_main.zig",
@@ -89,18 +89,18 @@ pub const apps = [_]CrossApp{
             .linker_script = "linker_script_cpu1.ld",
             .entry_language = .zig,
             .zig_imports = &.{
-                .{ .name = "ra8_rpc", .dep = "ra8_rpc", .module = "ra8_rpc" },
+                .{ .name = "fw_rpc", .dep = "fw_rpc", .module = "fw_rpc" },
             },
         },
     },
     .{
-        // RA8FW-997: Paired client of the ra8_box Zig C ABI executing shared vectors.
+        // RA8FW-997: Paired client of the fw_box Zig C ABI executing shared vectors.
         .name = "ra8_box_pair_c",
         .dir = "examples/ek_ra8d2/hw_validated/hil/ra8_box_pair_c",
         .board = "libs/ra8_board_ek_ra8d2",
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
-        .libraries = &.{"ra8_box"},
-        .zig_libraries = &.{"ra8_box"},
+        .libraries = &.{"fw_box"},
+        .zig_libraries = &.{"fw_box"},
         .zig_main = "src/main.zig",
         .stack_bytes = 4096,
     },
@@ -110,7 +110,7 @@ pub const apps = [_]CrossApp{
         .dir = "examples/ek_ra8d2/hw_pending/ota_ab_orchestration",
         .board = "libs/ra8_board_ek_ra8d2",
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
-        .libraries = &.{ "ra8_board_ek_ra8d2", "ra8_ota" },
+        .libraries = &.{ "ra8_board_ek_ra8d2", "fw_ota" },
         .zig_libraries = &.{},
         .zig_main = "src/main.zig",
         .stack_bytes = 3072,
@@ -171,7 +171,7 @@ pub const apps = [_]CrossApp{
             .app_include_dirs = &.{ "inc", "src" },
             .include_dirs = &.{
                 "arch/armv8m/inc",
-                "libs/ra8_core/inc",
+                "libs/fw_core/inc",
                 "soc/ra8/inc",
                 "libs/ra8_hal/inc",
                 "libs/ra8_nsc/inc",
@@ -184,7 +184,7 @@ pub const apps = [_]CrossApp{
         },
     },
     .{
-        // Dual-core M85 + M33 e-reader with a 768K M85 MRAM window and CPU1 ra8_gfx.
+        // Dual-core M85 + M33 e-reader with a 768K M85 MRAM window and CPU1 fw_gfx.
         .name = "ereader_m33",
         .dir = "examples/ek_ra8d2/hw_pending/ereader_m33",
         .cpu1_image = true,
@@ -200,10 +200,10 @@ pub const apps = [_]CrossApp{
             .entry_language = .zig,
             .shared_sources = &.{},
             .linker_script = "linker_script_cpu1.ld",
-            .zig_libraries = &.{ "ra8_gfx", "ra8_hal" },
+            .zig_libraries = &.{ "fw_gfx", "ra8_hal" },
             .extra_include_dirs = &.{
-                "apps/shared_libs/book/inc",
-                "libs/ra8_gfx/inc",
+                "apps/shared_libs/fw_book/inc",
+                "libs/fw_gfx/inc",
             },
             .extra_defines = &.{"-DRA8_LOG_LEVEL=0"},
         },
@@ -214,24 +214,24 @@ pub const apps = [_]CrossApp{
         .dir = "examples/ek_ra8d2/hw_validated/hil/ra8_cache_store_demo",
         .board = "libs/ra8_board_ek_ra8d2",
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
-        .libraries = &.{ "ra8_cache_store", "ra8_board_ek_ra8d2" },
+        .libraries = &.{ "fw_cache_store", "ra8_board_ek_ra8d2" },
         .zig_libraries = &.{},
         .zig_main = "src/main.zig",
         .uses = &.{"levelx_standalone"},
     },
     .{
-        // ThreadX + ra8_fs over LevelX OSPI flash wear-levelling.
+        // ThreadX + fw_fs over LevelX OSPI flash wear-levelling.
         .name = "threadx_fs_demo",
         .dir = "examples/ek_ra8d2/hw_validated/hil/threadx_fs_demo",
         .board = "libs/ra8_board_ek_ra8d2",
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
-        .libraries = &.{"ra8_fs"},
+        .libraries = &.{"fw_fs"},
         .zig_libraries = &.{},
         .zig_main = "src/main.zig",
         .uses = &.{ "rtos_tx_compat", "levelx" },
         .threadx_heap = "SDRAM",
         .local = .{
-            .extra_sources = &.{"libs/ra8_zig_levelx/src/lx_fs_backend.zig"},
+            .extra_sources = &.{"libs/ra8_levelx/src/lx_fs_backend.zig"},
         },
     },
     .{
@@ -278,14 +278,14 @@ pub const apps = [_]CrossApp{
         .dir = "examples/ek_ra8d2/hw_validated/c6/c6_ble_hci",
         .board = "libs/ra8_board_ek_ra8d2",
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
-        .libraries = &.{ "ra8_board_ek_ra8d2", "ra8_c6link", "ra8_nimble_c6link" },
+        .libraries = &.{ "ra8_board_ek_ra8d2", "fw_c6link", "ra8_nimble_c6link" },
         .zig_libraries = &.{},
         .stack_bytes = 8192,
         .uses = &.{ "rtos_tx_compat", "esp_hosted" },
         .threadx_heap = "SDRAM",
         .zig_main = "src/main.zig",
         .local = .{
-            .include_dirs = &.{"gen:ra8_zig_ble:ble_headers"},
+            .include_dirs = &.{"gen:ra8_ble_host:ble_headers"},
         },
     },
     .{
@@ -294,7 +294,7 @@ pub const apps = [_]CrossApp{
         .dir = "examples/ek_ra8d2/hw_validated/c6/c6_wifi_join",
         .board = "libs/ra8_board_ek_ra8d2",
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
-        .libraries = &.{ "ra8_board_ek_ra8d2", "ra8_c6link", "ra8_wifi" },
+        .libraries = &.{ "ra8_board_ek_ra8d2", "fw_c6link", "fw_wifi" },
         .zig_libraries = &.{"ra8_net_provision"},
         .stack_bytes = 8192,
         .uses = &.{ "rtos_tx_compat", "netxduo", "esp_hosted" },
@@ -303,12 +303,12 @@ pub const apps = [_]CrossApp{
         .local = .{
             .include_dirs = &.{
                 "examples/ek_ra8d2/common/network_provision/inc",
-                "gen:ra8_zig_tcpip:tcpip_headers",
+                "gen:ra8_tcpip:tcpip_headers",
             },
             .extra_sources = &.{
-                "libs/ra8_zig_tcpip/src/nx_ether_driver_c6.zig",
-                "libs/ra8_zig_tcpip/src/ra8_ipif.zig",
-                "libs/ra8_zig_tcpip/src/ra8_ipif_wifi.zig",
+                "libs/ra8_tcpip/src/nx_ether_driver_c6.zig",
+                "libs/ra8_tcpip/src/ra8_ipif.zig",
+                "libs/ra8_tcpip/src/ra8_ipif_wifi.zig",
             },
         },
     },
@@ -318,7 +318,7 @@ pub const apps = [_]CrossApp{
         .dir = "examples/ek_ra8d2/hw_validated/c6/c6_ble_nimble",
         .board = "libs/ra8_board_ek_ra8d2",
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
-        .libraries = &.{ "ra8_board_ek_ra8d2", "ra8_c6link", "ra8_nimble_c6link" },
+        .libraries = &.{ "ra8_board_ek_ra8d2", "fw_c6link", "ra8_nimble_c6link" },
         .zig_libraries = &.{},
         .stack_bytes = 8192,
         .uses = &.{ "rtos_tx_compat", "esp_hosted", "nimble" },
@@ -326,12 +326,12 @@ pub const apps = [_]CrossApp{
         .zig_main = "src/main.zig",
     },
     .{
-        // RA8P1 Ethos-U55 inference runtime linking ra8_zig_npu.
+        // RA8P1 Ethos-U55 inference runtime linking fw_npu.
         .name = "npu_infer",
         .dir = "examples/ra8p1_foundation/npu_infer",
         .board = "libs/ra8_board_ra8p1",
         .linker_script = "libs/ra8_board_ra8p1/ld/linker_script.ld",
-        .libraries = &.{"ra8_zig_npu"},
+        .libraries = &.{"fw_npu"},
         .zig_libraries = &.{},
         .stack_bytes = 3072,
         .uses = &.{},
@@ -342,7 +342,7 @@ pub const apps = [_]CrossApp{
         .dir = "examples/ek_ra8d2/hw_pending/webp_decode_demo",
         .board = "libs/ra8_board_ek_ra8d2",
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
-        .libraries = &.{ "webp", "ra8_board_ek_ra8d2" },
+        .libraries = &.{ "fw_webp", "ra8_board_ek_ra8d2" },
         .zig_libraries = &.{},
         .stack_bytes = 4096,
         .uses = &.{},
@@ -352,7 +352,7 @@ pub const apps = [_]CrossApp{
         .dir = "examples/ek_ra8d2/hw_validated/hil/ereader_rabook",
         .board = "libs/ra8_board_ek_ra8d2",
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
-        .libraries = &.{ "ra8_gfx", "reflow", "book", "ra8_board_ek_ra8d2" },
+        .libraries = &.{ "fw_gfx", "fw_reflow", "fw_book", "ra8_board_ek_ra8d2" },
         .zig_libraries = &.{},
         .stack_bytes = 16384,
         .uses = &.{},
@@ -362,7 +362,7 @@ pub const apps = [_]CrossApp{
         .dir = "examples/ek_ra8d2/hil_needs_revalidation/compress_demo",
         .board = "libs/ra8_board_ek_ra8d2",
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
-        .libraries = &.{ "ra8_io", "compress", "miniz", "ra8_fs", "ra8_sdmmc_spi", "ra8_usb_pal" },
+        .libraries = &.{ "ra8_io", "fw_compress", "miniz", "fw_fs", "ra8_sdmmc_spi", "ra8_usb_pal" },
         .zig_libraries = &.{},
         .stack_bytes = 4096,
         .uses = &.{},

@@ -35,8 +35,8 @@ co-processor model.
 always. It drives the SPI pins directly -- no port, no vendored driver -- so
 when something higher up fails it separates "the wire is wrong" from "the
 firmware is wrong". Above it the apps climb through the vendored host port on
-silicon, a hand-built RPC round trip, the `ra8_c6link` facade, a real network
-association with DHCP, the `ra8_wifi` HAL over that same path, and finally
+silicon, a hand-built RPC round trip, the `fw_c6link` facade, a real network
+association with DHCP, the `fw_wifi` HAL over that same path, and finally
 camera frames served over the radio.
 
 Two rungs overlap deliberately: one builds the protocol by hand and the next

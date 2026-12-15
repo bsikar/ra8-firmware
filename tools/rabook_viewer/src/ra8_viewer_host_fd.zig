@@ -142,7 +142,7 @@ pub export fn ra8_viewer_reader_requirements(
     var file: c.viewer_file_ctx_t = .{ .size = 0, .fd = -1, .is_open = false };
     var err = internalHostFileOpen(&file, path);
     if (err == c.k_ra8_ok) {
-        const source: c.ra8_fmt_source_t = .{
+        const source: c.fw_fmt_source_t = .{
             .read_at = internalHostPread,
             .validate = null,
             .ctx = &file,
@@ -169,7 +169,7 @@ pub export fn ra8_viewer_open(
     }
     var err = internalHostFileOpen(&reader.host_file, path);
     if (err == c.k_ra8_ok) {
-        const source: c.ra8_fmt_source_t = .{
+        const source: c.fw_fmt_source_t = .{
             .read_at = internalHostPread,
             .validate = null,
             .ctx = &reader.host_file,

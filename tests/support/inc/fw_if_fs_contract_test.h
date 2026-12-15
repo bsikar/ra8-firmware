@@ -18,7 +18,7 @@
 
 #include "fw_if_fs.h"
 #include "ra8_attributes.h"
-#include "ra8_fs.h"
+#include "fw_fs.h"
 
 /**
  * @brief Exercise every filesystem facade output-contract guard.
@@ -40,7 +40,7 @@ RA8_TEST_HELPER void ra8_test_fw_if_fs_check_contract_guards(const fw_fs_t* fs);
  * @brief Reject every unusable VFS binding request and honour media policy.
  * @details Runs the firmware VFS initializer vector through production
  *          filesystem seams and checks observable state.
- * @param[in] mount Live native ra8_fs mount handle the caller already opened.
+ * @param[in] mount Live native fw_fs mount handle the caller already opened.
  * @pre @p mount is non-NULL and mounted.
  * @pre No VFS mount already answers to the name "ram".
  * @post No access exceeds a caller-advertised capacity.

@@ -1,6 +1,6 @@
 //! First-party Zig RTOS SysTick retune-to-live-CPUCLK0 demo.
 
-const rtos = @import("ra8_zig_rtos");
+const rtos = @import("fw_rtos");
 
 const k_ra8_ok: u16 = 0;
 const k_ra8_board_led1: u8 = 0;

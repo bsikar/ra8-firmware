@@ -2,14 +2,14 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! The signed `.ra8app` files of the CPU1 modules (RA8FW-479, RA8FW-837). The
-//! build runs ra8_app's `ra8app_pack` on a module binary with the test-only
-//! key in libs/ra8_app/tools/test_key.zig and installs arm/<module>.ra8app;
+//! build runs fw_app's `ra8app_pack` on a module binary with the test-only
+//! key in libs/fw_app/tools/test_key.zig and installs arm/<module>.ra8app;
 //! the test step admits txm_hello_m33.ra8app with the in-tree verifier and
 //! refuses a tampered and a truncated copy (txm_ra8app_check.zig).
 
 const std = @import("std");
 const build_type = @import("build_type.zig");
-const test_key = @import("../../libs/ra8_app/tools/test_key.zig");
+const test_key = @import("../../libs/fw_app/tools/test_key.zig");
 /// One module's manifest identity: what `ra8app_pack` writes into the
 /// `.ra8app`.
 pub const Identity = struct {
@@ -69,7 +69,7 @@ pub fn addCheck(b: *std.Build, test_step: *std.Build.Step, ra8app: std.Build.Laz
         .root_source_file = b.path("tests/zig_build_graph/txm_ra8app_check.zig"),
         .target = b.graph.host,
     });
-    const app_dep = b.dependency("ra8_app", .{});
+    const app_dep = b.dependency("fw_app", .{});
     root.addImport("module_pack", app_dep.module("module_pack"));
     root.addImport("test_key", app_dep.module("test_key"));
     root.addOptions("built", options);
@@ -77,7 +77,7 @@ pub fn addCheck(b: *std.Build, test_step: *std.Build.Step, ra8app: std.Build.Laz
 }
 
 fn packTool(b: *std.Build) *std.Build.Step.Compile {
-    return b.dependency("ra8_app", .{
+    return b.dependency("fw_app", .{
         .optimize = build_type.release_tool_optimize,
     }).artifact("ra8app_pack");
 }

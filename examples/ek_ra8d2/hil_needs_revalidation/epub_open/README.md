@@ -3,7 +3,7 @@
 Opens a real `.epub` off a microSD card and runs the `epub` parse stack on
 it, on the target. `epub_parse` proved the parser runs on the M85 from a
 baked in-memory blob; this closes the storage gap by reading the book through
-`ra8_fs` -- the exact path the e-reader uses -- so the byte-twiddling parse
+`fw_fs` -- the exact path the e-reader uses -- so the byte-twiddling parse
 layer meets real SD timing and the FAT read path instead of a `.rodata` array.
 
 It self-provisions a known two-chapter book onto the card if it is not already
@@ -25,7 +25,7 @@ this gates on SWD-readable globals, like the sibling SD apps: `g_eoh_heartbeat`
 advances only on the success idle loop, which is reached only after every
 assertion passed, and each failing stage stamps a non-zero `g_eoh_err` and parks
 without bumping it. A steadily advancing heartbeat with a zero error code proves
-the whole SD -> `ra8_fs` -> `epub` pipeline ran.
+the whole SD -> `fw_fs` -> `epub` pipeline ran.
 
 Needs a microSD in Pmod2 (J25) and may format it; an unseated card is the first
 thing to rule out when this fails. Rendering and reflow belong to `ereader_ui`

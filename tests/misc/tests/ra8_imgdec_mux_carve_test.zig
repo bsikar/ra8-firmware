@@ -5,7 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
-const imgdec = @import("ra8_imgdec");
+const imgdec = @import("fw_imgdec");
 
 const k_pool_bytes: usize = 2048;
 const k_small_budget: u32 = 128;
@@ -50,22 +50,22 @@ const s_fake_iface: imgdec.Iface = .{
 
 var g_pool: [k_pool_bytes]u8 align(64) = @splat(0);
 
-fn internalFreshArena(arena: *c.ra8_arena_t) !void {
+fn internalFreshArena(arena: *c.fw_arena_t) !void {
     @memset(&g_pool, k_fill_byte);
     arena.* = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_arena_init(arena, &g_pool, g_pool.len));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_arena_init(arena, &g_pool, g_pool.len));
 }
 
 fn internalBuild(mux: *imgdec.Mux, a: ?*FakeBackend, b: ?*FakeBackend) !void {
     mux.* = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, imgdec.c_abi.ra8_imgdec_mux_init(mux));
+    try std.testing.expectEqual(c.k_ra8_ok, imgdec.c_abi.fw_imgdec_mux_init(mux));
     if (a) |pa| {
         const dec: imgdec.Handle = .{ .iface = &s_fake_iface, .ctx = pa };
-        try std.testing.expectEqual(c.k_ra8_ok, imgdec.c_abi.ra8_imgdec_mux_add(mux, &dec));
+        try std.testing.expectEqual(c.k_ra8_ok, imgdec.c_abi.fw_imgdec_mux_add(mux, &dec));
     }
     if (b) |pb| {
         const dec: imgdec.Handle = .{ .iface = &s_fake_iface, .ctx = pb };
-        try std.testing.expectEqual(c.k_ra8_ok, imgdec.c_abi.ra8_imgdec_mux_add(mux, &dec));
+        try std.testing.expectEqual(c.k_ra8_ok, imgdec.c_abi.fw_imgdec_mux_add(mux, &dec));
     }
 }
 
@@ -86,12 +86,12 @@ test "the set's budget is the peak member, not the sum and not the first" {
 
     var bytes: u32 = 0;
     var align_out: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, imgdec.c_abi.ra8_imgdec_mux_scratch_budget(&mux, &bytes, &align_out));
+    try std.testing.expectEqual(c.k_ra8_ok, imgdec.c_abi.fw_imgdec_mux_scratch_budget(&mux, &bytes, &align_out));
     try std.testing.expectEqual(k_big_budget, bytes);
     try std.testing.expectEqual(@as(u32, c.k_ra8_imgdec_scratch_align), align_out);
 
     try internalBuild(&mux, &big, &small);
-    try std.testing.expectEqual(c.k_ra8_ok, imgdec.c_abi.ra8_imgdec_mux_scratch_budget(&mux, &bytes, &align_out));
+    try std.testing.expectEqual(c.k_ra8_ok, imgdec.c_abi.fw_imgdec_mux_scratch_budget(&mux, &bytes, &align_out));
     try std.testing.expectEqual(k_big_budget, bytes);
 }
 
@@ -114,7 +114,7 @@ test "a member reporting align 0 has no preference, it does not weaken one" {
 
     var bytes: u32 = 0;
     var align_out: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, imgdec.c_abi.ra8_imgdec_mux_scratch_budget(&mux, &bytes, &align_out));
+    try std.testing.expectEqual(c.k_ra8_ok, imgdec.c_abi.fw_imgdec_mux_scratch_budget(&mux, &bytes, &align_out));
     try std.testing.expectEqual(@as(u32, c.k_ra8_imgdec_scratch_align), align_out);
 }
 
@@ -133,16 +133,16 @@ test "one carve funds whichever member the router picks" {
     var mux: imgdec.Mux = .{};
     try internalBuild(&mux, &small, &big);
 
-    var arena: c.ra8_arena_t = .{};
+    var arena: c.fw_arena_t = .{};
     try internalFreshArena(&arena);
 
     var scratch: imgdec.Scratch = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, imgdec.c_abi.ra8_imgdec_mux_carve(&mux, &arena, &scratch));
+    try std.testing.expectEqual(c.k_ra8_ok, imgdec.c_abi.fw_imgdec_mux_carve(&mux, &arena, &scratch));
     try std.testing.expect(scratch.base != null);
     try std.testing.expectEqual(@as(usize, k_big_budget), scratch.cap);
     try std.testing.expectEqual(@as(usize, 0), scratch.live);
 
-    const block = imgdec.c_abi.ra8_imgdec_scratch_alloc(&scratch, k_big_budget);
+    const block = imgdec.c_abi.fw_imgdec_scratch_alloc(&scratch, k_big_budget);
     try std.testing.expect(block != null);
 }
 
@@ -163,21 +163,21 @@ test "a set that needs no scratch carves nothing and keeps the arena whole" {
 
     var bytes: u32 = 0xFFFF;
     var align_out: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, imgdec.c_abi.ra8_imgdec_mux_scratch_budget(&mux, &bytes, &align_out));
+    try std.testing.expectEqual(c.k_ra8_ok, imgdec.c_abi.fw_imgdec_mux_scratch_budget(&mux, &bytes, &align_out));
     try std.testing.expectEqual(@as(u32, 0), bytes);
 
-    var arena: c.ra8_arena_t = .{};
+    var arena: c.fw_arena_t = .{};
     try internalFreshArena(&arena);
     var before: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_arena_remaining(&arena, &before));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_arena_remaining(&arena, &before));
 
     var scratch: imgdec.Scratch = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, imgdec.c_abi.ra8_imgdec_mux_carve(&mux, &arena, &scratch));
+    try std.testing.expectEqual(c.k_ra8_ok, imgdec.c_abi.fw_imgdec_mux_carve(&mux, &arena, &scratch));
     try std.testing.expect(scratch.base == null);
     try std.testing.expectEqual(@as(usize, 0), scratch.cap);
 
     var after: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_arena_remaining(&arena, &after));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_arena_remaining(&arena, &after));
     try std.testing.expectEqual(before, after);
 }
 
@@ -194,20 +194,20 @@ test "a member wanting more alignment than the contract gives is refused" {
 
     var bytes: u32 = 0;
     var align_out: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, imgdec.c_abi.ra8_imgdec_mux_scratch_budget(&mux, &bytes, &align_out));
+    try std.testing.expectEqual(c.k_ra8_ok, imgdec.c_abi.fw_imgdec_mux_scratch_budget(&mux, &bytes, &align_out));
     try std.testing.expectEqual(k_strong_align, align_out);
 
-    var arena: c.ra8_arena_t = .{};
+    var arena: c.fw_arena_t = .{};
     try internalFreshArena(&arena);
     var before: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_arena_remaining(&arena, &before));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_arena_remaining(&arena, &before));
 
     var scratch: imgdec.Scratch = .{};
-    try std.testing.expectEqual(c.k_ra8_err_not_supported, imgdec.c_abi.ra8_imgdec_mux_carve(&mux, &arena, &scratch));
+    try std.testing.expectEqual(c.k_ra8_err_not_supported, imgdec.c_abi.fw_imgdec_mux_carve(&mux, &arena, &scratch));
     try std.testing.expect(scratch.base == null);
 
     var after: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_arena_remaining(&arena, &after));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_arena_remaining(&arena, &after));
     try std.testing.expectEqual(before, after);
 }
 
@@ -221,17 +221,17 @@ test "a peak the arena cannot fund is no_mem, and spends nothing" {
     var mux: imgdec.Mux = .{};
     try internalBuild(&mux, &huge, null);
 
-    var arena: c.ra8_arena_t = .{};
+    var arena: c.fw_arena_t = .{};
     try internalFreshArena(&arena);
     var before: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_arena_remaining(&arena, &before));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_arena_remaining(&arena, &before));
 
     var scratch: imgdec.Scratch = .{};
-    try std.testing.expectEqual(c.k_ra8_err_no_mem, imgdec.c_abi.ra8_imgdec_mux_carve(&mux, &arena, &scratch));
+    try std.testing.expectEqual(c.k_ra8_err_no_mem, imgdec.c_abi.fw_imgdec_mux_carve(&mux, &arena, &scratch));
     try std.testing.expect(scratch.base == null);
 
     var after: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_arena_remaining(&arena, &after));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_arena_remaining(&arena, &after));
     try std.testing.expectEqual(before, after);
 }
 
@@ -244,36 +244,36 @@ test "an empty or absent set is refused before any arena is touched" {
 
     var bytes: u32 = 0xFFFF;
     var align_out: u32 = 0xFFFF;
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, imgdec.c_abi.ra8_imgdec_mux_scratch_budget(null, &bytes, &align_out));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, imgdec.c_abi.fw_imgdec_mux_scratch_budget(null, &bytes, &align_out));
     try std.testing.expectEqual(@as(u32, 0), bytes);
     try std.testing.expectEqual(@as(u32, 0), align_out);
 
     var mux: imgdec.Mux = .{};
     try internalBuild(&mux, &one, null);
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, imgdec.c_abi.ra8_imgdec_mux_scratch_budget(&mux, null, &align_out));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, imgdec.c_abi.ra8_imgdec_mux_scratch_budget(&mux, &bytes, null));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, imgdec.c_abi.fw_imgdec_mux_scratch_budget(&mux, null, &align_out));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, imgdec.c_abi.fw_imgdec_mux_scratch_budget(&mux, &bytes, null));
 
     var empty: imgdec.Mux = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, imgdec.c_abi.ra8_imgdec_mux_init(&empty));
+    try std.testing.expectEqual(c.k_ra8_ok, imgdec.c_abi.fw_imgdec_mux_init(&empty));
     bytes = 0xFFFF;
     try std.testing.expectEqual(
         c.k_ra8_err_not_initialized,
-        imgdec.c_abi.ra8_imgdec_mux_scratch_budget(&empty, &bytes, &align_out),
+        imgdec.c_abi.fw_imgdec_mux_scratch_budget(&empty, &bytes, &align_out),
     );
     try std.testing.expectEqual(@as(u32, 0), bytes);
 
-    var arena: c.ra8_arena_t = .{};
+    var arena: c.fw_arena_t = .{};
     try internalFreshArena(&arena);
     var scratch: imgdec.Scratch = .{};
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, imgdec.c_abi.ra8_imgdec_mux_carve(&mux, null, &scratch));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, imgdec.c_abi.ra8_imgdec_mux_carve(&mux, &arena, null));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, imgdec.c_abi.ra8_imgdec_mux_carve(null, &arena, &scratch));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, imgdec.c_abi.fw_imgdec_mux_carve(&mux, null, &scratch));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, imgdec.c_abi.fw_imgdec_mux_carve(&mux, &arena, null));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, imgdec.c_abi.fw_imgdec_mux_carve(null, &arena, &scratch));
     try std.testing.expect(scratch.base == null);
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, imgdec.c_abi.ra8_imgdec_mux_carve(&empty, &arena, &scratch));
+    try std.testing.expectEqual(c.k_ra8_err_not_initialized, imgdec.c_abi.fw_imgdec_mux_carve(&empty, &arena, &scratch));
     try std.testing.expect(scratch.base == null);
 
     var after: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_arena_remaining(&arena, &after));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_arena_remaining(&arena, &after));
     try std.testing.expectEqual(@as(u32, k_pool_bytes), after);
 }
 
@@ -287,23 +287,23 @@ test "the carved scratch rewinds between decodes instead of re-carving" {
     var mux: imgdec.Mux = .{};
     try internalBuild(&mux, &big, null);
 
-    var arena: c.ra8_arena_t = .{};
+    var arena: c.fw_arena_t = .{};
     try internalFreshArena(&arena);
 
     var scratch: imgdec.Scratch = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, imgdec.c_abi.ra8_imgdec_mux_carve(&mux, &arena, &scratch));
+    try std.testing.expectEqual(c.k_ra8_ok, imgdec.c_abi.fw_imgdec_mux_carve(&mux, &arena, &scratch));
     var after_carve: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_arena_remaining(&arena, &after_carve));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_arena_remaining(&arena, &after_carve));
 
     for (0..3) |_| {
-        const block = imgdec.c_abi.ra8_imgdec_scratch_alloc(&scratch, k_big_budget);
+        const block = imgdec.c_abi.fw_imgdec_scratch_alloc(&scratch, k_big_budget);
         try std.testing.expect(block != null);
-        imgdec.c_abi.ra8_imgdec_scratch_free(&scratch, block);
+        imgdec.c_abi.fw_imgdec_scratch_free(&scratch, block);
         try std.testing.expectEqual(@as(usize, 0), scratch.live);
         try std.testing.expectEqual(@as(usize, 0), scratch.offset);
 
         var now: u32 = 0;
-        try std.testing.expectEqual(c.k_ra8_ok, c.ra8_arena_remaining(&arena, &now));
+        try std.testing.expectEqual(c.k_ra8_ok, c.fw_arena_remaining(&arena, &now));
         try std.testing.expectEqual(after_carve, now);
     }
 }

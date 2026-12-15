@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Host CLI running `TMNT`/`TVOC`/`TSLT` translation via `libs/ra8_translate`.
+//! Host CLI running `TMNT`/`TVOC`/`TSLT` translation via `libs/fw_translate`.
 
 const std = @import("std");
 const json_out = @import("json_out.zig");

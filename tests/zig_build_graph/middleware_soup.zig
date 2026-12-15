@@ -18,8 +18,8 @@ pub const mbedtls = Middleware{
     .replaced_basenames = &.{},
     .project_sources = &.{},
     .private_include_dirs = &.{},
-    .public_include_dirs = &.{"gen:ra8_tls:tls_headers"},
-    .public_system_include_dirs = &.{"gen:ra8_tls:tls_headers"},
+    .public_include_dirs = &.{"gen:fw_tls:tls_headers"},
+    .public_system_include_dirs = &.{"gen:fw_tls:tls_headers"},
     .public_defines = &.{
         "-DMBEDTLS_CONFIG_FILE=<mbedtls_config.h>",
         "-DTF_PSA_CRYPTO_CONFIG_FILE=<tf_psa_crypto_config.h>",
@@ -27,8 +27,8 @@ pub const mbedtls = Middleware{
     .link_options = &.{},
     .link_objects = true,
     .zig_archives = &.{
-        .{ .dep = "ra8_tls", .artifact = "ra8_tls_compat" },
-        .{ .dep = "ra8_tls", .artifact = "ra8_tls_mbedtls" },
+        .{ .dep = "fw_tls", .artifact = "fw_tls_compat" },
+        .{ .dep = "fw_tls", .artifact = "fw_tls_mbedtls" },
     },
 };
 
@@ -44,14 +44,14 @@ pub const esp_hosted = Middleware{
     .public_include_dirs = &.{},
     .soup_c_sources = &.{},
     .public_system_include_dirs = &.{
-        "gen:ra8_zig_c6proto:c6proto_headers",
-        "gen:ra8_zig_c6proto:c6proto_idf_headers",
+        "gen:ra8_c6proto:c6proto_headers",
+        "gen:ra8_c6proto:c6proto_idf_headers",
         "arch/armv8m/inc",
-        "libs/ra8_core/inc",
+        "libs/fw_core/inc",
         "libs/ra8_check/inc",
         "libs/ra8_board_ek_ra8d2/inc",
         "libs/ra8_io/inc",
-        "libs/ra8_c6link/inc",
+        "libs/fw_c6link/inc",
         "soc/ra8/inc",
     },
     .public_defines = &.{},
@@ -60,40 +60,40 @@ pub const esp_hosted = Middleware{
     .requires = &.{"rtos_tx_compat"},
     .link_objects = true,
     .zig_archives = &.{
-        .{ .dep = "ra8_zig_c6proto", .artifact = "ra8_zig_c6proto_compat" },
-        .{ .dep = "ra8_zig_c6proto", .artifact = "ra8_esp_hosted_port" },
+        .{ .dep = "ra8_c6proto", .artifact = "ra8_c6proto_compat" },
+        .{ .dep = "ra8_c6proto", .artifact = "ra8_esp_hosted_port" },
     },
     .app_include_dirs = &.{
-        "gen:ra8_zig_c6proto:c6proto_headers",
-        "gen:ra8_zig_c6proto:c6proto_idf_headers",
+        "gen:ra8_c6proto:c6proto_headers",
+        "gen:ra8_c6proto:c6proto_idf_headers",
         "libs/ra8_io/inc",
-        "libs/ra8_c6link/inc",
+        "libs/fw_c6link/inc",
     },
     .zig_libraries = &.{"ra8_io"},
 };
 
-/// First-party Zig BLE host stack + NimBLE C-ABI compat (`libs/ra8_zig_ble`).
+/// First-party Zig BLE host stack + NimBLE C-ABI compat (`libs/ra8_ble_host`).
 pub const nimble = Middleware{
     .name = "nimble",
     .soup_c_dirs = &.{},
     .soup_asm_dirs = &.{},
     .replaced_basenames = &.{},
     .project_sources = &.{},
-    .private_include_dirs = &.{ "libs/ra8_core/inc", "libs/ra8_hal/inc" },
+    .private_include_dirs = &.{ "libs/fw_core/inc", "libs/ra8_hal/inc" },
     .public_include_dirs = &.{},
     .public_system_include_dirs = &.{
-        "gen:ra8_zig_ble:ble_headers",
-        "gen:ra8_zig_ble:ble_threadx_os_headers",
+        "gen:ra8_ble_host:ble_headers",
+        "gen:ra8_ble_host:ble_threadx_os_headers",
     },
     .public_defines = &.{"-DRA8_TARGET_BUILD"},
     .link_options = &.{},
     .requires = &.{"rtos_tx_compat"},
     .zig_archives = &.{
-        .{ .dep = "ra8_zig_ble", .artifact = "ra8_zig_ble_compat" },
+        .{ .dep = "ra8_ble_host", .artifact = "ra8_ble_host_compat" },
     },
     .zig_sources = &.{
         .{
-            .path = "libs/ra8_zig_ble/src/ble_hci_ra8_ble.zig",
+            .path = "libs/ra8_ble_host/src/ble_hci_ra8_ble.zig",
             .cpu = &std.Target.arm.cpu.cortex_m85,
             .c_headers = &.{
                 "ble_hci_ra8_ble.h",
@@ -106,7 +106,7 @@ pub const nimble = Middleware{
             },
         },
         .{
-            .path = "libs/ra8_zig_ble/src/nimble_npl_threadx.zig",
+            .path = "libs/ra8_ble_host/src/nimble_npl_threadx.zig",
             .cpu = &std.Target.arm.cpu.cortex_m85,
             .c_headers = &.{
                 "nimble_npl_threadx.h",
@@ -116,5 +116,5 @@ pub const nimble = Middleware{
     },
     .link_objects = true,
     .app_sources = &.{},
-    .app_include_dirs = &.{"gen:ra8_zig_ble:ble_headers"},
+    .app_include_dirs = &.{"gen:ra8_ble_host:ble_headers"},
 };

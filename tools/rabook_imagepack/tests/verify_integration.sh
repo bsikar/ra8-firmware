@@ -54,7 +54,7 @@ if "$tool" verify --format jof --in "$tmp/input-link.png" >"$tmp/input-link.stdo
   exit 1
 fi
 test ! -s "$tmp/input-link.stdout"
-grep '^ra8_fmt: cannot open verify input (rc=' "$tmp/input-link.stderr" >/dev/null
+grep '^fw_fmt: cannot open verify input (rc=' "$tmp/input-link.stderr" >/dev/null
 
 mkdir "$tmp/input-directory"
 if "$tool" verify --format jof --in "$tmp/input-directory" >"$tmp/directory.stdout" \
@@ -62,7 +62,7 @@ if "$tool" verify --format jof --in "$tmp/input-directory" >"$tmp/directory.stdo
   exit 1
 fi
 test ! -s "$tmp/directory.stdout"
-grep '^ra8_fmt: cannot open verify input (rc=' "$tmp/directory.stderr" >/dev/null
+grep '^fw_fmt: cannot open verify input (rc=' "$tmp/directory.stderr" >/dev/null
 
 printf 'preserve-output' >"$tmp/output-target"
 ln -s output-target "$tmp/output-link.ppm"
@@ -106,7 +106,7 @@ if "$tool" verify --format jof --in "$tmp/oversize.png" --out "$tmp/oversize.ppm
 fi
 printf 'preserve-oversize' >"$tmp/oversize.expected"
 cmp "$tmp/oversize.expected" "$tmp/oversize.ppm"
-grep '^ra8_fmt: JOF verify workspace too small: supplied 10486016 (producer ' \
+grep '^fw_fmt: JOF verify workspace too small: supplied 10486016 (producer ' \
   "$tmp/oversize.stderr" >/dev/null
 
 test -z "$(find "$tmp" -maxdepth 1 \( -name '.ra8spool.*' -o -name '.*.ra8tmp.*' \) -print -quit)"

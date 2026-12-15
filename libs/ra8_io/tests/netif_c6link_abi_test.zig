@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! The ra8_io netif ESP32-C6 backend (RA8FW-318): the bind helper, the rx
-//! staging sink, and the pump-then-drain poll, against a fake ra8_c6link.
+//! staging sink, and the pump-then-drain poll, against a fake fw_c6link.
 
 const std = @import("std");
 const io = @import("ra8_io");
@@ -269,7 +269,7 @@ export fn ra8_net_pal_recv_frame(_: ?[*]u8, _: ?*u16) u16 {
     return 0;
 }
 
-export fn ra8_c6link_eth_send(link: ?*anyopaque, frame: ?[*]const u8, len: u16) u16 {
+export fn fw_c6link_eth_send(link: ?*anyopaque, frame: ?[*]const u8, len: u16) u16 {
     send_calls += 1;
     last_send_link = link;
     last_send_frame = frame;
@@ -277,7 +277,7 @@ export fn ra8_c6link_eth_send(link: ?*anyopaque, frame: ?[*]const u8, len: u16) 
     return send_result;
 }
 
-export fn ra8_c6link_poll(link: ?*anyopaque, max_transactions: u16, stats: ?*anyopaque) u16 {
+export fn fw_c6link_poll(link: ?*anyopaque, max_transactions: u16, stats: ?*anyopaque) u16 {
     _ = stats;
     _ = max_transactions;
     pump_calls += 1;

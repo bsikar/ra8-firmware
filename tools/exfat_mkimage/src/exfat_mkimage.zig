@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build an atomic deterministic exFAT showcase image through `ra8_fs`.
+//! Build an atomic deterministic exFAT showcase image through `fw_fs`.
 
 const std = @import("std");
 const c = @import("c");
@@ -299,6 +299,6 @@ pub fn main(init: std.process.Init) !u8 {
     internalLog(c.STDOUT_FILENO, out_path);
     internalLog(c.STDOUT_FILENO, " (");
     internalLogU64(c.STDOUT_FILENO, @as(u64, k_mk_block_count) * @as(u64, k_mk_block_size));
-    internalLog(c.STDOUT_FILENO, " bytes) -- the card exactly as ra8_fs left it\n");
+    internalLog(c.STDOUT_FILENO, " bytes) -- the card exactly as fw_fs left it\n");
     return 0;
 }

@@ -7,7 +7,7 @@
  * [Ring 3 / HAL] {World: NS}
  *
  * @details
- * `ra8_batt` decides *when* to raise a low-battery warning, but nothing in
+ * `fw_batt` decides *when* to raise a low-battery warning, but nothing in
  * `libs/` produced the `(soc_pct, charging)` pair it consumes, so every
  * battery-powered app re-encoded the MAX17048 register map for itself --
  * over two different transports, one of them naming the I3C peripheral
@@ -45,7 +45,7 @@
  *
  * ra8_fuelgauge_state_t st = {};
  * err = ra8_fuelgauge_read(&fg, &st);
- * err = ra8_batt_update(&mon, st.soc_pct, st.charging, &nag);
+ * err = fw_batt_update(&mon, st.soc_pct, st.charging, &nag);
  * @endcode
  *
  * Static-allocation footprint: the handle is caller-allocated and there is

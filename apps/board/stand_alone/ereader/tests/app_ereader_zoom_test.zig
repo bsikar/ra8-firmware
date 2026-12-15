@@ -27,7 +27,7 @@ const k_t_ez_burst_ms: u32 = 200;
 
 var s_fb: [@as(usize, k_t_ez_fb_h) * @as(usize, k_t_ez_fb_w)]u16 = @splat(0);
 var s_cell_mem: [@as(usize, ez.k_ez_cells) * @as(usize, ez.k_ez_cell_bytes)]u8 = @splat(0);
-var s_meta: [ez.k_ez_cells]c.ra8_keycache_cell_t = @splat(std.mem.zeroes(c.ra8_keycache_cell_t));
+var s_meta: [ez.k_ez_cells]c.fw_keycache_cell_t = @splat(std.mem.zeroes(c.fw_keycache_cell_t));
 var s_keys: [ez.k_ez_cells]c.ra8_tile_key_t = @splat(std.mem.zeroes(c.ra8_tile_key_t));
 var s_dims: [ez.k_ez_cells]c.ra8_tile_dims_t = @splat(std.mem.zeroes(c.ra8_tile_dims_t));
 var s_buckets: [ez.k_ez_buckets]i32 = @splat(0);
@@ -42,7 +42,7 @@ fn tEzOpen() !void {
     s_scene = std.mem.zeroes(ez.ez_scene_t);
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_gfx_init(&s_fb, k_t_ez_fb_w, k_t_ez_fb_h, c.k_ra8_gfx_format_rgb565),
+        c.fw_gfx_init(&s_fb, k_t_ez_fb_w, k_t_ez_fb_h, c.k_ra8_gfx_format_rgb565),
     );
     const cfg: ez.ez_scene_cfg_t = .{
         .fb = &s_fb,

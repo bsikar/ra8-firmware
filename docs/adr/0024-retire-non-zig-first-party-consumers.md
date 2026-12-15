@@ -9,7 +9,7 @@ Accepted -- 2026-12-14 (`RA8FW-1517`).
 Alongside first-party C/C++, the repository accrued ~4.8k lines of non-Zig
 first-party consumers across three additional languages:
 
-- **Rust (~3.4k lines):** `examples/ek_ra8d2/hw_validated/hil/ra8_box_pair_rs`
+- **Rust (~3.4k lines):** `examples/ek_ra8d2/hw_validated/hil/fw_box_pair_rs`
   (paired HIL example alongside `ra8_box_pair_zig`), cross-language ABI
   fixtures (`tests/rust_abi_fixture`, `tests/zig_abi_fixture`,
   `tests/abi_chain_fixture`, `tests/zig_abi_pairs`), and host tools
@@ -24,7 +24,7 @@ harnesses works against the Zig-only toolchain and language ledger goals
 
 ## Decision
 
-1. **Rust firmware & ABI fixtures:** Delete `ra8_box_pair_rs` (superseded by
+1. **Rust firmware & ABI fixtures:** Delete `fw_box_pair_rs` (superseded by
    `ra8_box_pair_zig`), `tests/zig_build_graph/rust_apps.zig`, and the
    cross-language ABI fixtures (`tests/rust_abi_fixture`,
    `tests/zig_abi_fixture`, `tests/abi_chain_fixture`, `tests/zig_abi_pairs`)

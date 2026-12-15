@@ -13,12 +13,12 @@ const mode_armed: u8 = 0x02;
 const c6_arena_bytes: usize = c.k_ra8_c6link_arena_min;
 const c6_frame_bytes: usize = c.k_ra8_c6link_frame_bytes;
 
-var s_link: c.ra8_c6link_t = .{};
-var s_stats: c.ra8_c6link_stats_t = .{};
+var s_link: c.fw_c6link_t = .{};
+var s_stats: c.fw_c6link_stats_t = .{};
 var s_arena: [c6_arena_bytes]u8 align(8) = undefined;
 var s_frame: [c6_frame_bytes]u8 = undefined;
 
-fn fuzzC6Event(_: ?*anyopaque, ev: ?*const c.ra8_c6link_event_t) callconv(.c) void {
+fn fuzzC6Event(_: ?*anyopaque, ev: ?*const c.fw_c6link_event_t) callconv(.c) void {
     if (ev) |ptr| {
         const sink: u8 = @intCast(ptr.kind);
         std.mem.doNotOptimizeAway(sink);

@@ -481,7 +481,7 @@ pub fn wireMiscSpecs(
     const soc_ra8_mod = b.dependency("soc_ra8", .{}).module("soc_ra8");
     const wf = b.addWriteFiles();
     const patch_miniz = b.addSystemCommand(&.{ "sh", "-c", "{ echo '#ifndef RA8_PATCHED_MINIZ_H'; echo '#define RA8_PATCHED_MINIZ_H'; sed 's/#pragma once//g' \"$1\"; echo '#endif'; } > \"$2\"", "--" });
-    patch_miniz.addFileArg(b.dependency("zig_deflate", .{}).namedWriteFiles("miniz_headers").getDirectory().path(b, "miniz.h"));
+    patch_miniz.addFileArg(b.dependency("fw_deflate", .{}).namedWriteFiles("miniz_headers").getDirectory().path(b, "miniz.h"));
     const patched_miniz_h = patch_miniz.addOutputFileArg("miniz.h");
     const patched_miniz_dir = patched_miniz_h.dirname();
 
@@ -529,7 +529,7 @@ pub fn wireMiscSpecs(
         mod.addImport("c", t.mod);
         mod.addImport("ra8_io", ctx.bundle.zig_archives.ra8_io.root_module);
         mod.addImport("soc_ra8", soc_ra8_mod);
-        mod.addImport("ra8_imgdec", b.dependency("ra8_imgdec", .{}).module("ra8_imgdec"));
+        mod.addImport("fw_imgdec", b.dependency("fw_imgdec", .{}).module("fw_imgdec"));
         const hal_ext_mod = b.createModule(.{
             .root_source_file = b.path("support/zig/ra8_hal_ext.zig"),
             .target = ctx.target,

@@ -7,7 +7,7 @@ SPDX-License-Identifier: MIT
 
 The complete bounded EPUB-to-RABOOK1 path running on the Cortex-M33 (#149b):
 miniz reads the archive, `xml` and the EPUB consumers parse metadata and
-chapters, and `apps/shared_libs/rabook_compile` emits the result. On a real import the
+chapters, and `apps/shared_libs/fw_rabook_compile` emits the result. On a real import the
 heavy conversion belongs on the M33 @ 250 MHz precisely so the M85 @ 1 GHz stays
 free to keep the reader UI live. Here the M33 builds a small compiled book and
 the M85 proves it is well-formed.

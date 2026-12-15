@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Unit tests for ra8_core's freestanding rand()/srand().
+//! Unit tests for fw_core's freestanding rand()/srand().
 //! Ported from `tests/core/src/test_ra8_rand_stub.c`.
 
 const std = @import("std");

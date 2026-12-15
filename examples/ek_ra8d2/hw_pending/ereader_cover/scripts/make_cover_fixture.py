@@ -10,7 +10,7 @@ blob in memory with `epub_open()`, pull the cover bytes with
 `ra8_img_decode_blit()`, then CRC-gate the framebuffer.
 
 The cover is a REAL RGB PNG, and that is the point of this fixture existing
-alongside apps/shared_libs/epub/tests/src/test_epub.c. That test uses a 4-byte stand-in, which
+alongside apps/shared_libs/fw_epub/tests/src/test_epub.c. That test uses a 4-byte stand-in, which
 exercises only the byte-copy path and never the decoder. Here stb_image has to
 actually decode something.
 
@@ -72,7 +72,7 @@ def make_cover_png() -> bytes:
     return COVER_PNG
 
 
-# --- Minimal EPUB3 parts (shape mirrors apps/shared_libs/epub/tests/src/test_epub.c) ---
+# --- Minimal EPUB3 parts (shape mirrors apps/shared_libs/fw_epub/tests/src/test_epub.c) ---
 CONTAINER_XML = (
     '<?xml version="1.0"?>\n'
     '<container version="1.0" '

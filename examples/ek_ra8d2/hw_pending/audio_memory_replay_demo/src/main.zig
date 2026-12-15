@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! ra8_audio demo: in-memory PCM replay through the source seam.
+//! fw_audio demo: in-memory PCM replay through the source seam.
 
 const std = @import("std");
 
@@ -85,25 +85,25 @@ extern fn ra8_board_console_stream(out: *IoStream) u32;
 extern fn ra8_io_log_attach(s: *IoStream) u16;
 extern fn ra8_io_stream_puts(s: *IoStream, str: [*:0]const u8) u16;
 extern fn ra8_sci_flush(channel: u8) u16;
-extern fn ra8_audio_frame_validate(frame: ?*const AudioFrame) u16;
-extern fn ra8_audio_source_memory_init(
+extern fn fw_audio_frame_validate(frame: ?*const AudioFrame) u16;
+extern fn fw_audio_source_memory_init(
     source: *AudioSource,
     state: *AudioSourceMemoryState,
     frame: *const AudioFrame,
 ) u16;
-extern fn ra8_audio_source_get_info(source: *AudioSource, out_info: *AudioSourceInfo) u16;
-extern fn ra8_audio_source_capture(
+extern fn fw_audio_source_get_info(source: *AudioSource, out_info: *AudioSourceInfo) u16;
+extern fn fw_audio_source_capture(
     source: *AudioSource,
     buffer: *const AudioBuffer,
     out_frame: *AudioFrame,
 ) u16;
-extern fn ra8_audio_source_stream_start(
+extern fn fw_audio_source_stream_start(
     source: *AudioSource,
     buffer: *const AudioBuffer,
     callback: FrameCb,
     ctx: ?*anyopaque,
 ) u16;
-extern fn ra8_audio_source_stop(source: *AudioSource) u16;
+extern fn fw_audio_source_stop(source: *AudioSource) u16;
 
 var s_fixture: [k_samples * k_channels]i16 = @splat(0);
 var s_capture: [k_fixture_bytes]u8 = @splat(0);
@@ -145,16 +145,16 @@ fn bytesMatch(captured: [*]const u8, len: u32) bool {
 
 fn checkValidate() u16 {
     const good = fixtureFrame();
-    if (ra8_audio_frame_validate(&good) != k_ra8_ok) return k_ra8_err_invalid_state;
-    if (ra8_audio_frame_validate(null) != k_ra8_err_null_ptr) return k_ra8_err_invalid_state;
+    if (fw_audio_frame_validate(&good) != k_ra8_ok) return k_ra8_err_invalid_state;
+    if (fw_audio_frame_validate(null) != k_ra8_err_null_ptr) return k_ra8_err_invalid_state;
 
     var no_data = good;
     no_data.data = null;
-    if (ra8_audio_frame_validate(&no_data) != k_ra8_err_null_ptr) return k_ra8_err_invalid_state;
+    if (fw_audio_frame_validate(&no_data) != k_ra8_err_null_ptr) return k_ra8_err_invalid_state;
 
     var torn = good;
     torn.bytes = good.bytes - k_container;
-    if (ra8_audio_frame_validate(&torn) != k_ra8_err_invalid_size) return k_ra8_err_invalid_state;
+    if (fw_audio_frame_validate(&torn) != k_ra8_err_invalid_size) return k_ra8_err_invalid_state;
     return k_ra8_ok;
 }
 
@@ -167,11 +167,11 @@ fn replayRoundTrip() u16 {
     const fixture = fixtureFrame();
     var state = AudioSourceMemoryState{};
     var source = AudioSource{};
-    var err = ra8_audio_source_memory_init(&source, &state, &fixture);
+    var err = fw_audio_source_memory_init(&source, &state, &fixture);
     if (err != k_ra8_ok) return err;
 
     var info = AudioSourceInfo{};
-    err = ra8_audio_source_get_info(&source, &info);
+    err = fw_audio_source_get_info(&source, &info);
     if (err != k_ra8_ok) return err;
     if (info.frame_bytes != fixture.bytes or
         info.samples_per_frame != fixture.sample_count or
@@ -186,12 +186,12 @@ fn replayRoundTrip() u16 {
 
     const short_buf = AudioBuffer{ .data = &s_capture, .capacity = k_short_bytes };
     var out = std.mem.zeroes(AudioFrame);
-    if (ra8_audio_source_capture(&source, &short_buf, &out) != k_ra8_err_invalid_size) {
+    if (fw_audio_source_capture(&source, &short_buf, &out) != k_ra8_err_invalid_size) {
         return k_ra8_err_invalid_state;
     }
 
     const buf = AudioBuffer{ .data = &s_capture, .capacity = info.frame_bytes };
-    err = ra8_audio_source_capture(&source, &buf, &out);
+    err = fw_audio_source_capture(&source, &buf, &out);
     if (err != k_ra8_ok) return err;
     if (out.data != @as(?*const anyopaque, &s_capture) or
         out.bytes != info.frame_bytes or
@@ -201,21 +201,21 @@ fn replayRoundTrip() u16 {
         return k_ra8_err_invalid_state;
     }
     if (!bytesMatch(&s_capture, out.bytes)) return k_ra8_err_invalid_state;
-    if (ra8_audio_frame_validate(&out) != k_ra8_ok) return k_ra8_err_invalid_state;
+    if (fw_audio_frame_validate(&out) != k_ra8_ok) return k_ra8_err_invalid_state;
 
     @memset(&s_capture, 0);
-    err = ra8_audio_source_capture(&source, &buf, &out);
+    err = fw_audio_source_capture(&source, &buf, &out);
     if (err != k_ra8_ok) return err;
     if (!bytesMatch(&s_capture, out.bytes)) return k_ra8_err_invalid_state;
 
-    if (ra8_audio_source_stream_start(&source, &buf, ignoreFrame, null) != k_ra8_err_not_supported) {
+    if (fw_audio_source_stream_start(&source, &buf, ignoreFrame, null) != k_ra8_err_not_supported) {
         return k_ra8_err_invalid_state;
     }
 
-    err = ra8_audio_source_stop(&source);
+    err = fw_audio_source_stop(&source);
     if (err != k_ra8_ok) return err;
     if (source.iface != null) return k_ra8_err_invalid_state;
-    if (ra8_audio_source_get_info(&source, &info) != k_ra8_err_not_initialized) {
+    if (fw_audio_source_get_info(&source, &info) != k_ra8_err_not_initialized) {
         return k_ra8_err_invalid_state;
     }
     return k_ra8_ok;

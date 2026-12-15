@@ -15,9 +15,9 @@ const k_sh_title_gap: i32 = 6;
 const k_sh_two: i32 = 2;
 const k_sh_card_h: i32 = 272;
 
-extern fn ra8_box_tree_init(tree: *sh.Ra8BoxTree, store: [*]sh.Ra8Box, cap: u16) callconv(.c) u32;
-extern fn ra8_box_add(tree: *sh.Ra8BoxTree, parent: i16, box: *const sh.Ra8Box) callconv(.c) i16;
-extern fn ra8_box_layout(tree: *sh.Ra8BoxTree, root: i16, area: *const sh.Ra8UiRect) callconv(.c) u32;
+extern fn fw_box_tree_init(tree: *sh.Ra8BoxTree, store: [*]sh.Ra8Box, cap: u16) callconv(.c) u32;
+extern fn fw_box_add(tree: *sh.Ra8BoxTree, parent: i16, box: *const sh.Ra8Box) callconv(.c) i16;
+extern fn fw_box_layout(tree: *sh.Ra8BoxTree, root: i16, area: *const sh.Ra8UiRect) callconv(.c) u32;
 
 pub fn shDecodeCover(idx: u16, src: *const sh.BookSrc) void {
     sh.g_sh.thumb_w[idx] = 0;
@@ -62,7 +62,7 @@ pub fn shShelfBuildThumbs() void {
 fn shDrawCard(r: sh.Ra8UiRect, idx: u16) void {
     const sel = (idx == sh.g_sh.selected);
     const bg: u32 = if (sel) sh.k_sh_col_card_hi else sh.k_sh_col_card;
-    _ = sh.ra8_gfx_rect(r.x, r.y, r.w, r.h, bg, true);
+    _ = sh.fw_gfx_rect(r.x, r.y, r.w, r.h, bg, true);
     util.shBorder(r, if (sel) sh.k_sh_col_sel else sh.k_sh_col_edge, if (sel) k_sh_sel_border else k_sh_card_bord);
 
     const tw: i32 = @intCast(sh.g_sh.thumb_w[idx]);
@@ -73,22 +73,22 @@ fn shDrawCard(r: sh.Ra8UiRect, idx: u16) void {
         img.shImageBlitGray8(&sh.g_sh.thumb[idx], tw, th, cx, cy);
         util.shBorder(.{ .x = cx, .y = cy, .w = tw, .h = th }, sh.k_sh_col_edge, 1);
     } else {
-        _ = sh.ra8_gfx_rect(cx, cy, @intCast(sh.k_sh_thumb_w), @intCast(sh.k_sh_thumb_h), sh.k_sh_col_edge, false);
+        _ = sh.fw_gfx_rect(cx, cy, @intCast(sh.k_sh_thumb_w), @intCast(sh.k_sh_thumb_h), sh.k_sh_col_edge, false);
     }
 
     var buf: [sh.k_sh_linebuf]u8 = @splat(0);
     const inner = r.w - (2 * @as(i32, @intCast(sh.k_sh_card_pad)));
     const ty = cy + @as(i32, @intCast(sh.k_sh_thumb_h)) + k_sh_title_gap;
     util.shFit(&buf, @ptrCast(&sh.g_sh.entry[idx].title), util.shCells(inner));
-    _ = sh.ra8_gfx_text_out(r.x + @as(i32, @intCast(sh.k_sh_card_pad)), ty, @ptrCast(&buf), &sh.ra8_gfx_font_8x16, sh.k_sh_col_ink, bg);
+    _ = sh.fw_gfx_text_out(r.x + @as(i32, @intCast(sh.k_sh_card_pad)), ty, @ptrCast(&buf), &sh.fw_gfx_font_8x16, sh.k_sh_col_ink, bg);
     util.shFit(&buf, @ptrCast(&sh.g_sh.entry[idx].author), util.shCells(inner));
-    _ = sh.ra8_gfx_text_out(r.x + @as(i32, @intCast(sh.k_sh_card_pad)), ty + @as(i32, @intCast(sh.k_sh_glyph_h)), @ptrCast(&buf), &sh.ra8_gfx_font_8x16, sh.k_sh_col_sub, bg);
+    _ = sh.fw_gfx_text_out(r.x + @as(i32, @intCast(sh.k_sh_card_pad)), ty + @as(i32, @intCast(sh.k_sh_glyph_h)), @ptrCast(&buf), &sh.fw_gfx_font_8x16, sh.k_sh_col_sub, bg);
 }
 
 fn shLayoutCards() u16 {
     var store: [k_sh_box_cap]sh.Ra8Box = @splat(.{});
     var tree: sh.Ra8BoxTree = .{};
-    if (ra8_box_tree_init(&tree, &store, k_sh_box_cap) != sh.k_ra8_ok) return 0;
+    if (fw_box_tree_init(&tree, &store, k_sh_box_cap) != sh.k_ra8_ok) return 0;
     const grid: sh.Ra8Box = .{
         .kind = sh.k_ra8_box_grid,
         .grid_cols = @intCast(sh.k_sh_grid_cols),
@@ -96,18 +96,18 @@ fn shLayoutCards() u16 {
         .pad = @intCast(sh.k_sh_pad),
         .gap = @intCast(sh.k_sh_gap),
     };
-    const gi = ra8_box_add(&tree, @intCast(sh.k_ra8_box_none), &grid);
+    const gi = fw_box_add(&tree, @intCast(sh.k_ra8_box_none), &grid);
     var i: u16 = 0;
     while (i < sh.g_sh.book_count) : (i += 1) {
         const cell: sh.Ra8Box = .{ .kind = sh.k_ra8_box_leaf, .flex = 1, .tag = @intCast(i) };
-        _ = ra8_box_add(&tree, gi, &cell);
+        _ = fw_box_add(&tree, gi, &cell);
     }
     const rows: i32 = @intCast((sh.g_sh.book_count + sh.k_sh_grid_cols - 1) / sh.k_sh_grid_cols);
     const avail: i32 = @intCast(sh.k_sh_fb_h - sh.k_sh_bar_h);
     var ah: i32 = (rows * k_sh_card_h) + @as(i32, @intCast(sh.k_sh_pad));
     if (ah > avail) ah = avail;
     const area: sh.Ra8UiRect = .{ .x = 0, .y = @intCast(sh.k_sh_bar_h), .w = @intCast(sh.k_sh_fb_w), .h = ah };
-    if (ra8_box_layout(&tree, gi, &area) != sh.k_ra8_ok) return 0;
+    if (fw_box_layout(&tree, gi, &area) != sh.k_ra8_ok) return 0;
     i = 0;
     while (i < sh.g_sh.book_count) : (i += 1) {
         sh.g_sh.card_rect[i] = store[@as(usize, @intCast(gi)) + 1 + i].rect;
@@ -116,7 +116,7 @@ fn shLayoutCards() u16 {
 }
 
 pub fn shShelfRender() void {
-    _ = sh.ra8_gfx_clear(sh.k_sh_col_bg);
+    _ = sh.fw_gfx_clear(sh.k_sh_col_bg);
     util.shTitlebar("Library", if (sh.g_sh.sd_ready) "SD + baked" else "baked");
     const n = shLayoutCards();
     var i: u16 = 0;

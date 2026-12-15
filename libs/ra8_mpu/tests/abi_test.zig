@@ -25,7 +25,7 @@ const ctrl_hfnmiena: u32 = 1 << 1;
 const ctrl_privdefena: u32 = 1 << 2;
 
 // The library logs through the same symbol the real build resolves against
-// libs/ra8_core/src/ra8_log.c; counting it here is the link-time
+// libs/fw_core/src/ra8_log.c; counting it here is the link-time
 // substitution the C host build already performs.
 var log_calls: usize = 0;
 var last_tag: [*:0]const u8 = "";

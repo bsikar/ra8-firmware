@@ -179,7 +179,7 @@ fn capBadBlockSize(ctx: ?*anyopaque, block_count: [*c]u64, block_size: [*c]u32) 
     return c.k_ra8_ok;
 }
 
-test "ra8_fs MC/DC: LFN name compare length arms" {
+test "fw_fs MC/DC: LFN name compare length arms" {
     defer freeVolume();
     try buildFat16Volume();
     var h: ?*c.ra8_fs_mount_t = null;
@@ -201,7 +201,7 @@ test "ra8_fs MC/DC: LFN name compare length arms" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
 
-test "ra8_fs MC/DC: LFN terminator (val==0 || val==pad)" {
+test "fw_fs MC/DC: LFN terminator (val==0 || val==pad)" {
     defer freeVolume();
     const short11 = [11]u8{ 'A', 'B', '1', '2', '3', '4', '5', '6', 'E', 'P', 'U' };
     const csum = sfnChecksum(&short11);
@@ -222,7 +222,7 @@ test "ra8_fs MC/DC: LFN terminator (val==0 || val==pad)" {
     }
 }
 
-test "ra8_fs MC/DC: LFN order range (order<1 || order>19)" {
+test "fw_fs MC/DC: LFN order range (order<1 || order>19)" {
     defer freeVolume();
     const short11 = [11]u8{ 'A', 'B', '1', '2', '3', '4', '5', '6', 'E', 'P', 'U' };
     const csum = sfnChecksum(&short11);
@@ -249,7 +249,7 @@ test "ra8_fs MC/DC: LFN order range (order<1 || order>19)" {
     }
 }
 
-test "ra8_fs MC/DC: read walk-cache resume" {
+test "fw_fs MC/DC: read walk-cache resume" {
     defer freeVolume();
     try buildFat16Volume();
     var h: ?*c.ra8_fs_mount_t = null;
@@ -286,7 +286,7 @@ test "ra8_fs MC/DC: read walk-cache resume" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
 
-test "ra8_fs format MC/DC: FAT16 band upper bound" {
+test "fw_fs format MC/DC: FAT16 band upper bound" {
     defer freeVolume();
     try allocCard(k_disk_blocks_big16);
     var opts: c.ra8_fs_format_opts_t = std.mem.zeroes(c.ra8_fs_format_opts_t);
@@ -299,7 +299,7 @@ test "ra8_fs format MC/DC: FAT16 band upper bound" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
 
-test "ra8_fs format MC/DC: FAT32 band lower bound" {
+test "fw_fs format MC/DC: FAT32 band lower bound" {
     defer freeVolume();
     try allocCard(k_disk_blocks_fat32);
     var opts: c.ra8_fs_format_opts_t = std.mem.zeroes(c.ra8_fs_format_opts_t);
@@ -312,7 +312,7 @@ test "ra8_fs format MC/DC: FAT32 band lower bound" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
 
-test "ra8_fs format MC/DC: unsupported type reject" {
+test "fw_fs format MC/DC: unsupported type reject" {
     defer freeVolume();
     try allocCard(k_disk_blocks_fat16);
     var opts: c.ra8_fs_format_opts_t = std.mem.zeroes(c.ra8_fs_format_opts_t);
@@ -320,7 +320,7 @@ test "ra8_fs format MC/DC: unsupported type reject" {
     try std.testing.expectEqual(c.k_ra8_err_not_supported, c.ra8_fs_format(&s_backend, &opts));
 }
 
-test "ra8_fs format MC/DC: block-size guard" {
+test "fw_fs format MC/DC: block-size guard" {
     defer freeVolume();
     try allocCard(k_disk_blocks_fat16);
     var opts: c.ra8_fs_format_opts_t = std.mem.zeroes(c.ra8_fs_format_opts_t);
@@ -331,7 +331,7 @@ test "ra8_fs format MC/DC: block-size guard" {
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_fs_format(&bad, &opts));
 }
 
-test "ra8_fs format MC/DC: exFAT label pack terminator and cap" {
+test "fw_fs format MC/DC: exFAT label pack terminator and cap" {
     defer freeVolume();
     for ([_][*:0]const u8{ "RAEXFAT", "ABCDEFGHIJK" }) |lbl| {
         try allocCard(k_exfat_blocks);

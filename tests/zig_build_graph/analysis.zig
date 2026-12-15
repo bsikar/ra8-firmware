@@ -91,7 +91,7 @@ pub fn isRunnableDriver(driver: []const u8) bool {
 
 /// Build a compile-verification Run matching `compile_db.arguments` but
 /// resolving include directories lazily so generated headers (like
-/// `libs/ra8_zig_rtos/inc`) are materialized before gcc runs.
+/// `libs/fw_rtos/inc`) are materialized before gcc runs.
 fn addVerificationRun(b: *std.Build, entry: compile_db.Entry) *std.Build.Step.Run {
     const run = b.addSystemCommand(&.{entry.driver});
     run.addArgs(entry.flags);

@@ -1,0 +1,34 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Brighton Sikarskie
+.{
+    .name = .rabook_import,
+    .version = "0.1.0",
+    .fingerprint = 0xb935db566e1a240a,
+    .minimum_zig_version = "0.17.0",
+    .dependencies = .{
+        .translate_c = .{
+            .url = "git+https://codeberg.org/ziglang/translate-c#875969d3493e245e01bf5d7860f792d8f3eb9ef5",
+            .hash = "translate_c-0.0.0-Q_BUWoFOBwAhz77Zd15HCVuhTKzdUKc94kezmCeJ7IC_",
+        },
+        .ra8_zig_build = .{ .path = "../../../tools/zig_build" },
+        .ra8_arch = .{ .path = "../../../arch/armv8m" },
+        .fw_core = .{ .path = "../../../libs/fw_core" },
+        .fw_fs = .{ .path = "../../../libs/fw_fs" },
+        .fw_imgdec = .{ .path = "../../../libs/fw_imgdec" },
+        .fw_jpeg = .{ .path = "../../../libs/fw_jpeg" },
+        .fw_mem = .{ .path = "../../../libs/fw_mem" },
+        .fw_book = .{ .path = "../fw_book" },
+        .fw_compress = .{ .path = "../fw_compress" },
+        .fw_epub = .{ .path = "../fw_epub" },
+        .fw_rabook_compile = .{ .path = "../fw_rabook_compile" },
+        .fw_reflow = .{ .path = "../fw_reflow" },
+        .fw_webp = .{ .path = "../fw_webp" },
+        .fw_xml = .{ .path = "../../../libs/fw_xml" },
+    },
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "src",
+        "tests",
+    },
+}

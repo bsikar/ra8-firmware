@@ -40,21 +40,21 @@ fn log(step: Step) void {
     call_count += 1;
 }
 
-export fn ra8_ov5640_probe(dev: ?*anyopaque, out_id: ?*u16) callconv(.c) u16 {
+export fn fw_ov5640_probe(dev: ?*anyopaque, out_id: ?*u16) callconv(.c) u16 {
     log(.probe);
     probe_dev = @intFromPtr(dev);
     if (out_id) |id| id.* = 0x5640;
     return probe_err;
 }
 
-export fn ra8_ov5640_configure(dev: ?*anyopaque, mode: open_mod.Mode) callconv(.c) u16 {
+export fn fw_ov5640_configure(dev: ?*anyopaque, mode: open_mod.Mode) callconv(.c) u16 {
     _ = dev;
     log(.configure);
     configured_mode = mode;
     return configure_err;
 }
 
-export fn ra8_camera_source_ceu_init(source: ?*Source, state: ?*anyopaque, cfg: ?*const anyopaque) callconv(.c) u16 {
+export fn fw_camera_source_ceu_init(source: ?*Source, state: ?*anyopaque, cfg: ?*const anyopaque) callconv(.c) u16 {
     _ = source;
     log(.init);
     init_state = @intFromPtr(state);
@@ -68,7 +68,7 @@ test "open runs probe, configure, then CEU bind in order and passes arguments th
     var state: [64]u8 = @splat(0);
     var sensor: [16]u8 = @splat(0);
     var cfg: [128]u8 = @splat(0);
-    const rc = open_mod.ra8_camera_ov5640_open(&handle, &state, &sensor, 1, &cfg);
+    const rc = open_mod.fw_camera_ov5640_open(&handle, &state, &sensor, 1, &cfg);
     try std.testing.expectEqual(err.ok, rc);
     try std.testing.expectEqualSlices(Step, &.{ .probe, .configure, .init }, calls[0..call_count]);
     try std.testing.expectEqual(@as(u8, 1), configured_mode);
@@ -84,7 +84,7 @@ test "open forwards a probe fault and leaves the CEU unclaimed" {
     var state: [64]u8 = @splat(0);
     var sensor: [16]u8 = @splat(0);
     var cfg: [128]u8 = @splat(0);
-    const rc = open_mod.ra8_camera_ov5640_open(&handle, &state, &sensor, 0, &cfg);
+    const rc = open_mod.fw_camera_ov5640_open(&handle, &state, &sensor, 0, &cfg);
     try std.testing.expectEqual(@as(u16, 0x2A0), rc);
     try std.testing.expectEqualSlices(Step, &.{.probe}, calls[0..call_count]);
 }
@@ -96,7 +96,7 @@ test "open forwards a configure fault and leaves the CEU unclaimed" {
     var state: [64]u8 = @splat(0);
     var sensor: [16]u8 = @splat(0);
     var cfg: [128]u8 = @splat(0);
-    const rc = open_mod.ra8_camera_ov5640_open(&handle, &state, &sensor, 0, &cfg);
+    const rc = open_mod.fw_camera_ov5640_open(&handle, &state, &sensor, 0, &cfg);
     try std.testing.expectEqual(@as(u16, 0x2A1), rc);
     try std.testing.expectEqualSlices(Step, &.{ .probe, .configure }, calls[0..call_count]);
 }
@@ -108,7 +108,7 @@ test "open forwards a CEU bind fault after a full sensor bring-up" {
     var state: [64]u8 = @splat(0);
     var sensor: [16]u8 = @splat(0);
     var cfg: [128]u8 = @splat(0);
-    const rc = open_mod.ra8_camera_ov5640_open(&handle, &state, &sensor, 0, &cfg);
+    const rc = open_mod.fw_camera_ov5640_open(&handle, &state, &sensor, 0, &cfg);
     try std.testing.expectEqual(@as(u16, 0x2A2), rc);
     try std.testing.expectEqualSlices(Step, &.{ .probe, .configure, .init }, calls[0..call_count]);
 }
@@ -120,10 +120,10 @@ test "open rejects null arguments before any hardware call" {
     var sensor: [16]u8 = @splat(0);
     var cfg: [128]u8 = @splat(0);
     const cases = [_]u16{
-        open_mod.ra8_camera_ov5640_open(null, &state, &sensor, 0, &cfg),
-        open_mod.ra8_camera_ov5640_open(&handle, null, &sensor, 0, &cfg),
-        open_mod.ra8_camera_ov5640_open(&handle, &state, null, 0, &cfg),
-        open_mod.ra8_camera_ov5640_open(&handle, &state, &sensor, 0, null),
+        open_mod.fw_camera_ov5640_open(null, &state, &sensor, 0, &cfg),
+        open_mod.fw_camera_ov5640_open(&handle, null, &sensor, 0, &cfg),
+        open_mod.fw_camera_ov5640_open(&handle, &state, null, 0, &cfg),
+        open_mod.fw_camera_ov5640_open(&handle, &state, &sensor, 0, null),
     };
     for (cases) |rc| {
         try std.testing.expectEqual(err.null_ptr, rc);

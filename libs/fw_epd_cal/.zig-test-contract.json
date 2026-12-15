@@ -1,0 +1,22 @@
+{
+  "test_roots": [
+    "tests/internal_test.zig",
+    "tests/abi_test.zig"
+  ],
+  "covered_sources": [
+    "src/internal/root.zig",
+    "src/internal/standalone_build_config.zig",
+    "src/fw_epd_cal_abi.zig",
+    "tests/internal_test.zig",
+    "tests/abi_test.zig"
+  ],
+  "standalone_source_args": {
+    "src/fw_epd_cal_abi.zig": [
+      "--dep",
+      "build_config",
+      "-Mroot=src/fw_epd_cal_abi.zig",
+      "-Mbuild_config=src/internal/standalone_build_config.zig"
+    ]
+  },
+  "minimum_tests": 10
+}

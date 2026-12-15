@@ -1,4 +1,4 @@
-> **Status: RETIRED (RA8FW-1639)** -- Upstream SOUP removed from `build.zig.zon` / `apps/shared_libs/third_party/` and replaced by first-party `zig_xz`.
+> **Status: RETIRED (RA8FW-1639)** -- Upstream SOUP removed from `build.zig.zon` / `apps/shared_libs/third_party/` and replaced by first-party `fw_xz`.
 
 # SOUP Justification: XZ Embedded (decode-only)
 
@@ -47,7 +47,7 @@ as Software Of Unknown Provenance (SOUP).
 
 - XZ/LZMA2 decoding for wrapped archive content on the SD card
   (`.tar.xz` comics, XZ-wrapped single files) behind the bounded
-  first-party wrapper `apps/shared_libs/unarch/` (`unarch_xz.h`).
+  first-party wrapper `apps/shared_libs/fw_unarch/` (`unarch_xz.h`).
 - Integrity claim category: data-handling (decompression of untrusted
   local SD-card payloads). The threat model is app crash / resource
   exhaustion, not RCE; the wrapper's job is reject-and-continue.
@@ -55,7 +55,7 @@ as Software Of Unknown Provenance (SOUP).
 ## Configuration (compile-time, decode-only)
 
 The vendored sources are built against the first-party porting header
-`apps/shared_libs/unarch/inc/xz_config.h` (upstream stays byte-identical):
+`apps/shared_libs/fw_unarch/inc/xz_config.h` (upstream stays byte-identical):
 
 - `XZ_DEC_PREALLOC` only: decoder state and LZMA2 dictionary are allocated
   once at `xz_dec_init` from a caller-provided scratch buffer through the
@@ -90,15 +90,15 @@ Accepted as-is per IEC 61508-3 Section 7.4.2.12 and DO-178C Section
 
 - Exercised only on locally staged SD-card content; no network payload
   feeds it.
-- Every decode runs behind `apps/shared_libs/unarch/src/unarch_xz.c`, which
+- Every decode runs behind `apps/shared_libs/fw_unarch/src/unarch_xz.c`, which
   charges the unified decompression-limits policy
-  (`libs/ra8_core/inc/ra8_decomp_limits.h`): per-unit output cap,
+  (`libs/fw_core/inc/ra8_decomp_limits.h`): per-unit output cap,
   compression-ratio bound (decompression bombs), and a decode-loop
   iteration budget. Dictionary memory is bounded by the caller scratch;
   a stream declaring a larger dictionary is rejected before allocation.
 - Fuzzed continuously: the `fuzz_unarch_xz` libFuzzer harness (ASan +
   UBSan) drives hostile streams through the wrapper in the nightly fuzz
-  sweep, and the committed hostile corpus in `apps/shared_libs/unarch/tests/src/test_unarch_xz.c`
+  sweep, and the committed hostile corpus in `apps/shared_libs/fw_unarch/tests/src/test_unarch_xz.c`
   asserts each rejection class.
 - MC/DC exemption: per `CLAUDE.md`, both canonical third-party roots are exempt
   from in-repo MC/DC re-test; the first-party wrapper and policy code

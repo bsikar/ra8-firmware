@@ -55,7 +55,7 @@ const err_ok: abi.RawErr = 0;
 const err_out_of_range: abi.RawErr = 0x208;
 const err_null_ptr: abi.RawErr = 0x504;
 
-const log = @import("ra8_core").log;
+const log = @import("fw_core").log;
 const ra8_log_emit_error = log.emitError;
 const ra8_log_emit_error_val = log.emitErrorVal;
 const ra8_flash_extra_mram_write = @import("ra8_hal").abi.ra8_flash_extra_mram_write;

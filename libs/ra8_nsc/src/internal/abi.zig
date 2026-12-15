@@ -16,7 +16,7 @@ pub const k_ra8_err_not_initialized: Err = 0x10f;
 pub const k_ra8_err_hw_init_failed: Err = 0x201;
 pub const k_ra8_err_null_ptr: Err = 0x504;
 
-const core_log = @import("ra8_core").log;
+const core_log = @import("fw_core").log;
 pub const ra8_log_emit_info = core_log.emitInfo;
 pub const ra8_log_emit_error = core_log.emitError;
 pub const ra8_log_emit_error_val = core_log.emitErrorVal;

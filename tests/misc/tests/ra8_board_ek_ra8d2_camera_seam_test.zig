@@ -5,7 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
-const ra8_core = @import("ra8_core");
+const fw_core = @import("fw_core");
 const soc = @import("soc_ra8");
 
 const k_seam_pclkb_hz: u32 = 50000000;
@@ -36,7 +36,7 @@ fn seamTraceHook() callconv(.c) void {
 fn seamPrep() void {
     c.ra8_fake_mmap_reset();
     c.ra8_fake_mmio_reset();
-    ra8_core.pin_validator.reset();
+    fw_core.pin_validator.reset();
     _ = c.ra8_mstp_init();
     s_seam_trace_len = 0;
 }
@@ -54,12 +54,12 @@ fn seamBusUp() !void {
         @as(u8, @intCast(soc.i2c.k_ra8_i2c_msk_icsr2_rdrf));
 }
 
-fn seamBind(dev: *c.ra8_ov5640_t, ctx: *c.ra8_ov5640_i2c_ctx_t) !void {
+fn seamBind(dev: *c.fw_ov5640_t, ctx: *c.fw_ov5640_i2c_ctx_t) !void {
     var ops = std.mem.zeroes(c.ra8_i2c_bus_ops_t);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_camera_i2c_ops(&ops));
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_ov5640_bind_i2c(dev, ctx, &ops, c.ra8_board_camera_delay_ms),
+        c.fw_ov5640_bind_i2c(dev, ctx, &ops, c.ra8_board_camera_delay_ms),
     );
 }
 
@@ -89,12 +89,12 @@ test "board.camera: a seam write emits the SCCB byte sequence" {
     seamPrep();
     try seamBusUp();
 
-    var dev = std.mem.zeroes(c.ra8_ov5640_t);
-    var ctx = std.mem.zeroes(c.ra8_ov5640_i2c_ctx_t);
+    var dev = std.mem.zeroes(c.fw_ov5640_t);
+    var ctx = std.mem.zeroes(c.fw_ov5640_i2c_ctx_t);
     try seamBind(&dev, &ctx);
 
     c.ra8_fake_mmio_set_poll_hook(seamTraceHook);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ov5640_write_reg(&dev, k_seam_reg, k_seam_value));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_ov5640_write_reg(&dev, k_seam_reg, k_seam_value));
     c.ra8_fake_mmio_set_poll_hook(null);
 
     const reg = soc.i2c.ra8_i2c_regs(c.k_ra8_board_camera_i2c_channel);
@@ -109,8 +109,8 @@ test "board.camera: a seam read repeats the SCCB pointer bytes" {
     seamPrep();
     try seamBusUp();
 
-    var dev = std.mem.zeroes(c.ra8_ov5640_t);
-    var ctx = std.mem.zeroes(c.ra8_ov5640_i2c_ctx_t);
+    var dev = std.mem.zeroes(c.fw_ov5640_t);
+    var ctx = std.mem.zeroes(c.fw_ov5640_i2c_ctx_t);
     try seamBind(&dev, &ctx);
 
     const rx = soc.i2c.ra8_i2c_regs(c.k_ra8_board_camera_i2c_channel).?;
@@ -118,7 +118,7 @@ test "board.camera: a seam read repeats the SCCB pointer bytes" {
 
     var value: u8 = 0;
     c.ra8_fake_mmio_set_poll_hook(seamTraceHook);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ov5640_read_reg(&dev, k_seam_reg, &value));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_ov5640_read_reg(&dev, k_seam_reg, &value));
     c.ra8_fake_mmio_set_poll_hook(null);
 
     try std.testing.expectEqual(k_seam_rx_byte, value);

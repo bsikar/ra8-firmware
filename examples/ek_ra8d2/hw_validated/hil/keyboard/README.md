@@ -1,6 +1,6 @@
 # keyboard
 
-On-silicon gate for the on-screen keyboard model `ra8_keyboard`, the
+On-silicon gate for the on-screen keyboard model `fw_keyboard`, the
 text-entry logic behind the e-reader Library search.
 
 The widget is pure and rendering-free: a letters layer and a numbers layer

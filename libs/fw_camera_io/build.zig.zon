@@ -1,0 +1,18 @@
+.{
+    .name = .fw_camera_io,
+    .version = "0.1.0",
+    .fingerprint = 0xe611ddd9a1c34d60,
+    .minimum_zig_version = "0.17.0",
+    .dependencies = .{
+        .fw_camera = .{ .path = "../fw_camera" },
+        .@"if" = .{ .path = "../if" },
+        .ra8_zig_build = .{ .path = "../../tools/zig_build" },
+    },
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "inc",
+        "src",
+        "tests",
+    },
+}

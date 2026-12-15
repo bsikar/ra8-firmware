@@ -53,8 +53,8 @@ const Ra8BoardBringupOut = extern struct {
 extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) c_int;
 extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) c_int;
 extern fn ra8_isr_globals_enable() void;
-extern fn ra8_gfx_init(fb: *anyopaque, width: u16, height: u16, format: u8) c_int;
-extern fn ra8_gfx_clear(color: u32) c_int;
+extern fn fw_gfx_init(fb: *anyopaque, width: u16, height: u16, format: u8) c_int;
+extern fn fw_gfx_clear(color: u32) c_int;
 extern fn epub_open(media: *const anyopaque, path: [*:0]const u8, out_book: *EpubBook) c_int;
 extern fn epub_get_cover_image(book: *EpubBook, out_buf: [*]u8, max_len: usize, got_len: *usize) c_int;
 extern fn ra8_img_decode_blit(
@@ -173,10 +173,10 @@ pub export fn main() callconv(.c) void {
     ra8_isr_globals_enable();
     ecPrint(k_msg_boot);
 
-    if (ra8_gfx_init(&s_framebuffer, k_ec_fb_w, k_ec_fb_h, k_ra8_gfx_format_rgb565) != k_ra8_ok) {
+    if (fw_gfx_init(&s_framebuffer, k_ec_fb_w, k_ec_fb_h, k_ra8_gfx_format_rgb565) != k_ra8_ok) {
         ecPanicHalt(k_msg_fail);
     }
-    _ = ra8_gfx_clear(k_ec_col_bg);
+    _ = fw_gfx_clear(k_ec_col_bg);
 
     var out_w: i32 = 0;
     var out_h: i32 = 0;

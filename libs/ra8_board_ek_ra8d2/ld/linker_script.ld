@@ -42,7 +42,7 @@ ENTRY(Reset_Handler)
  * region below reads its value through DEFINED(), so an empty file leaves the
  * canonical map exactly as it was.
  */
-INCLUDE ra8_app_pre_memory.ld
+INCLUDE fw_app_pre_memory.ld
 
 __ra8_mram_length = DEFINED(__ra8_app_mram_length) ? __ra8_app_mram_length : 1024K;
 
@@ -92,7 +92,7 @@ g_ra8_ls_stack_size = DEFINED(g_ra8_ls_stack_size) ? g_ra8_ls_stack_size : 8K;
  * below the crash-log record and the two can never overlap. */
 g_ra8_ls_stack_top = ORIGIN(SRAM) + LENGTH(SRAM);
 /* No heap: NASA Power of 10 Rule 3 -- zero dynamic allocation after
- * init. _sbrk() in libs/ra8_core/src/ra8_sbrk_trap.c traps any
+ * init. _sbrk() in libs/fw_core/src/ra8_sbrk_trap.c traps any
  * accidental malloc() call from newlib. */
 
 /*
@@ -162,7 +162,7 @@ SECTIONS
     PROVIDE(g_ra8_ls_esram_text = 0);
     PROVIDE(g_ra8_ls_sram_text_load = 0);
 
-    INCLUDE ra8_app_pre_text.ld
+    INCLUDE fw_app_pre_text.ld
 
     /* ---- Code + const data ---- */
     .text : ALIGN(4)
@@ -327,7 +327,7 @@ SECTIONS
      * therefore never moves the TrustZone fixed windows. A cold power-on
      * randomises SRAM; the record's magic + CRC then fail validation and the
      * log reads empty (the intended fail-safe). See
-     * libs/ra8_core/src/ra8_crashlog.c (ra8_crashlog_record_t). Unreferenced in
+     * libs/fw_core/src/ra8_crashlog.c (ra8_crashlog_record_t). Unreferenced in
      * apps that never call the crash-log API -- --gc-sections drops the
      * record and this section stays empty. */
     .noinit (NOLOAD) : ALIGN(8)

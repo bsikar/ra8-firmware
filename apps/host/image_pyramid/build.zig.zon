@@ -8,10 +8,10 @@
         .ra8_zig_build = .{ .path = "../../../tools/zig_build" },
         // The JPEG encoder is Zig, so it is linked as an archive
         // rather than compiled from C sources here.
-        .ra8_jpeg = .{ .path = "../../../libs/ra8_jpeg" },
-        // ra8_log is Zig, so ra8_core arrives as an archive too.
-        .ra8_core = .{ .path = "../../../libs/ra8_core" },
-        // CPU-core primitives referenced by ra8_core host archives.
+        .fw_jpeg = .{ .path = "../../../libs/fw_jpeg" },
+        // ra8_log is Zig, so fw_core arrives as an archive too.
+        .fw_core = .{ .path = "../../../libs/fw_core" },
+        // CPU-core primitives referenced by fw_core host archives.
         .ra8_arch = .{ .path = "../../../arch/armv8m" },
     },
     .paths = .{

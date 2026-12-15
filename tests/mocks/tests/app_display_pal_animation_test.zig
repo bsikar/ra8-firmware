@@ -6,7 +6,7 @@
 
 const std = @import("std");
 const c = @import("c");
-const ra8_core = @import("ra8_core");
+const fw_core = @import("fw_core");
 
 const k_fb_alignment_bytes: usize = 64;
 const k_test_app_fb_w: u16 = 64;
@@ -17,7 +17,7 @@ var s_test_fb: [k_test_app_fb_pixels]u16 align(k_fb_alignment_bytes) = @splat(0)
 
 fn resetWorld() void {
     c.ra8_fake_mmap_reset();
-    ra8_core.pin_validator.reset();
+    fw_core.pin_validator.reset();
     _ = c.ra8_mstp_init();
     @memset(&s_test_fb, 0);
 }

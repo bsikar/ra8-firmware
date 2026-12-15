@@ -43,7 +43,7 @@ pub fn allCrossApps(b: *std.Build) []const CrossApp {
 
 /// A name in `LIBS` with no `libs/<name>` directory of its own. `ra8_io_bus`
 /// is the only one today: it is the narrow way to reach the ra8_io SPI/I2C bus
-/// facades without the rest of the ra8_io fabric (no ra8_fs, no ra8_sdmmc_spi,
+/// facades without the rest of the ra8_io fabric (no fw_fs, no ra8_sdmmc_spi,
 /// no stream layer). Since RA8FW-714 those facades are all Zig, so the alias
 /// contributes no C translation units: cmake/ra8_app/sources.cmake puts
 /// `libs/ra8_io/inc` on the include path and links the ra8_io Zig archive.
@@ -75,18 +75,18 @@ pub const library_aliases = [_]LibraryAlias{
 /// A translation unit a named library globs in that ra8_add_app() then drops
 /// again unless the app ALSO names the library whose headers it reaches for.
 /// `libs/ra8_io/src/ra8_io_blockdev_vsource.c` is the case today: a bare
-/// `ra8_io` globs it in, but it includes ra8_vsource.h from ra8_mem, so
-/// cmake/ra8_app/sources.cmake keeps it (and puts `libs/ra8_mem/inc` on the
-/// include path) only for an app that declares `ra8_mem` as well.
+/// `ra8_io` globs it in, but it includes ra8_vsource.h from fw_mem, so
+/// cmake/ra8_app/sources.cmake keeps it (and puts `libs/fw_mem/inc` on the
+/// include path) only for an app that declares `fw_mem` as well.
 ///
 /// Encoded for the same reason the board gate is: a directory-listing graph
 /// compiles the unit for every `ra8_io` consumer, and it does not fail on the
-/// missing header -- `libs/ra8_mem/inc` happens to be reachable through
+/// missing header -- `libs/fw_mem/inc` happens to be reachable through
 /// nothing at all, so what you get is an extra object in an image CMake never
 /// put it in. The stack-budget slice measured the drop arm on ra8_io_swap_demo (which names
-/// `ra8_io` and not `ra8_mem`): 261 units against CMake's 260, this one
+/// `ra8_io` and not `fw_mem`): 261 units against CMake's 260, this one
 /// either-only. The KEEP arm is encoded from the listfile and is not yet
-/// measured -- no app in the table names `ra8_mem`.
+/// measured -- no app in the table names `fw_mem`.
 pub const LibrarySourceGate = struct {
     /// The gated unit, repo-relative.
     source: []const u8,
@@ -99,8 +99,8 @@ pub const LibrarySourceGate = struct {
 pub const library_source_gates = [_]LibrarySourceGate{
     .{
         .source = "libs/ra8_io/src/ra8_io_blockdev_vsource.c",
-        .satisfied_by = "ra8_mem",
-        .include_dir = "libs/ra8_mem/inc",
+        .satisfied_by = "fw_mem",
+        .include_dir = "libs/fw_mem/inc",
     },
 };
 
@@ -154,12 +154,12 @@ pub const board_opt_in_sources = [_]BoardOptIn{
 /// plus the board layer this app selects. Each entry is globbed for `*.c`
 /// non-recursively, exactly as the CMake `file(GLOB ...)` calls do.
 pub const cross_source_dirs = [_][]const u8{
-    "libs/ra8_core/src",
+    "libs/fw_core/src",
     "libs/ra8_hal/src",
     "libs/ra8_nsc/src",
     "libs/ra8_net_pal/src",
     "libs/ra8_usb_pal/src",
-    "libs/ra8_secure_app/src",
+    "libs/fw_secure_app/src",
     // The board layer's own src/ is NOT listed here: it is `<app.board>/src`,
     // appended per app by crossSources() below. Every app cross-built before
     // the RA8P1 board landed is an ek_ra8d2 app, so the directory sat in this list looking like
@@ -489,7 +489,7 @@ fn profileBootUnit(b: *std.Build, app: CrossApp, boot: []const u8) ?BootUnit {
 pub const cross_include_dirs = [_][]const u8{
     "arch/armv8m/inc",
     "arch",
-    "libs/ra8_core/inc",
+    "libs/fw_core/inc",
     "soc/ra8/inc",
     "libs/ra8_hal/inc",
     "libs/ra8_net_pal/inc",
@@ -506,11 +506,11 @@ pub const cross_include_dirs = [_][]const u8{
     // whose boot unit spells the header; the RA8P1 board's boot unit opens
     // its own only under RA8_BOOT_MPU_VIA_HAL, which no app defines.
     "libs/ra8_nsc/inc",
-    "libs/ra8_secure_app/inc",
+    "libs/fw_secure_app/inc",
     // The neutral fw_if_* port contracts. The board umbrella publishes the
     // board's clock profile, which is written against fw_if_clock.h, so every
     // app that speaks board coordinates needs this on the path.
-    // cmake/ra8_add_app.cmake spells it here, after ra8_secure_app and ahead
+    // cmake/ra8_add_app.cmake spells it here, after fw_secure_app and ahead
     // of the board directory, and the order is load-bearing: a board header
     // shadows a same-named one from this set.
     "libs/if/inc",
@@ -653,7 +653,7 @@ pub fn crossSourcesWithMain(b: *std.Build, app: CrossApp, include_c_main: bool) 
     // universal glob already took, minus src/boot (the per-app override above
     // decides those), so it lands as duplicates and is deduplicated below.
     for (app.libraries) |library| {
-        if (std.mem.eql(u8, library, "unarch")) continue;
+        if (std.mem.eql(u8, library, "fw_unarch")) continue;
         if (migrated_libs.pathFor(b, library)) |lib_path| {
             const library_dir = b.fmt("{s}/src", .{lib_path});
             if (src_tree.exists(b, library_dir)) collectCSources(b, library_dir, &sources);
@@ -748,7 +748,7 @@ pub fn crossIncludeDirs(b: *std.Build, app: CrossApp) []const []const u8 {
     // Then whatever the app's own CMakeLists adds, which lands after
     // ra8_add_app() has already run.
     dirs.appendSlice(b.allocator, app.local.include_dirs) catch @panic("OOM");
-    if (app.local.baked_font) dirs.append(b.allocator, "libs/ra8_fonts") catch @panic("OOM");
+    if (app.local.baked_font) dirs.append(b.allocator, "libs/fw_fonts") catch @panic("OOM");
 
     var kept: std.ArrayList([]const u8) = .empty;
     var seen = std.StringHashMap(void).init(b.allocator);

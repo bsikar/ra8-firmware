@@ -137,14 +137,14 @@ extern fn ra8_err_to_str(err: u16) callconv(.c) [*:0]const u8;
 extern fn ra8_secure_memzero(ptr: *anyopaque, bytes: usize) callconv(.c) void;
 extern fn ra8_esp_hosted_port_init(cfg: *const Ra8EspHostedPortCfg) callconv(.c) u16;
 extern fn ra8_esp_hosted_c6link_bind(out: *Ra8C6linkTransport) callconv(.c) u16;
-extern fn ra8_c6link_open(link: *Ra8C6link, cfg: *const Ra8C6linkCfg) callconv(.c) u16;
-extern fn ra8_c6link_await_ready(link: *Ra8C6link, max_xfers: u16, out: *Ra8C6linkFwVersion) callconv(.c) u16;
-extern fn ra8_c6link_poll(link: *Ra8C6link, max_xfers: u16, stats: ?*Ra8C6linkStats) callconv(.c) u16;
-extern fn ra8_c6link_last_fault(link: *const Ra8C6link, out: *Ra8C6linkFault) callconv(.c) u16;
-extern fn ra8_c6link_wifi_start(link: *Ra8C6link) callconv(.c) u16;
-extern fn ra8_c6link_wifi_mac(link: *Ra8C6link, out: *con.Ra8C6linkMac) callconv(.c) u16;
-extern fn ra8_c6link_sta_cfg_set(cfg: *Ra8C6linkStaCfg, ssid: [*]const u8, pass: [*]const u8) callconv(.c) u16;
-extern fn ra8_c6link_wifi_join(link: *Ra8C6link, cfg: *const Ra8C6linkStaCfg) callconv(.c) u16;
+extern fn fw_c6link_open(link: *Ra8C6link, cfg: *const Ra8C6linkCfg) callconv(.c) u16;
+extern fn fw_c6link_await_ready(link: *Ra8C6link, max_xfers: u16, out: *Ra8C6linkFwVersion) callconv(.c) u16;
+extern fn fw_c6link_poll(link: *Ra8C6link, max_xfers: u16, stats: ?*Ra8C6linkStats) callconv(.c) u16;
+extern fn fw_c6link_last_fault(link: *const Ra8C6link, out: *Ra8C6linkFault) callconv(.c) u16;
+extern fn fw_c6link_wifi_start(link: *Ra8C6link) callconv(.c) u16;
+extern fn fw_c6link_wifi_mac(link: *Ra8C6link, out: *con.Ra8C6linkMac) callconv(.c) u16;
+extern fn fw_c6link_sta_cfg_set(cfg: *Ra8C6linkStaCfg, ssid: [*]const u8, pass: [*]const u8) callconv(.c) u16;
+extern fn fw_c6link_wifi_join(link: *Ra8C6link, cfg: *const Ra8C6linkStaCfg) callconv(.c) u16;
 extern fn nx_ether_driver_c6_rx(ctx: ?*anyopaque, frame: [*]const u8, len: u16) callconv(.c) void;
 extern fn ra8_net_provision_receive(uart: *const Ra8NetProvisionUart, timeout_ms: u32, out: *Ra8NetCredentials) callconv(.c) u16;
 extern fn ra8_net_provision_clear(credentials: *Ra8NetCredentials) callconv(.c) void;
@@ -211,7 +211,7 @@ fn c6JoinOnEvent(ctx: ?*anyopaque, ev_opt: ?*const Ra8C6linkEvent) callconv(.c) 
 
 fn c6JoinReportFault(what: [*:0]const u8, err: u16) void {
     var fault = Ra8C6linkFault{};
-    _ = ra8_c6link_last_fault(&s_link, &fault);
+    _ = fw_c6link_last_fault(&s_link, &fault);
     con.c6_join_puts("c6_join: FAIL ");
     con.c6_join_puts(what);
     con.c6_join_puts(" err=");
@@ -228,7 +228,7 @@ fn c6JoinOpenLink() u16 {
     cfg.event_cb = c6JoinOnEvent;
     cfg.rx_cb = nx_ether_driver_c6_rx;
     cfg.cb_ctx = null;
-    return ra8_c6link_open(&s_link, &cfg);
+    return fw_c6link_open(&s_link, &cfg);
 }
 
 fn c6JoinPhaseReady(out: *Ra8C6linkFwVersion) bool {
@@ -238,7 +238,7 @@ fn c6JoinPhaseReady(out: *Ra8C6linkFwVersion) bool {
     con.c6_join_puts("\r\n");
     if (opened != k_ra8_ok) return false;
 
-    const ready = ra8_c6link_await_ready(&s_link, k_ra8_c6link_announce_transfers, out);
+    const ready = fw_c6link_await_ready(&s_link, k_ra8_c6link_announce_transfers, out);
     if (ready != k_ra8_ok) {
         c6JoinReportFault("await_ready", ready);
         return false;
@@ -258,7 +258,7 @@ fn c6JoinPhaseReady(out: *Ra8C6linkFwVersion) bool {
 fn c6JoinWaitConnected() bool {
     for (0..k_c6_join_assoc_tries) |_| {
         var stats = Ra8C6linkStats{};
-        _ = ra8_c6link_poll(&s_link, k_ra8_c6link_announce_transfers, &stats);
+        _ = fw_c6link_poll(&s_link, k_ra8_c6link_announce_transfers, &stats);
         if (@as(*const volatile u8, &s_connected).* != 0) return true;
         if (@as(*const volatile u8, &s_disconnected).* != 0) return false;
         _ = _tx_thread_sleep(k_c6_join_assoc_gap_ms);
@@ -267,12 +267,12 @@ fn c6JoinWaitConnected() bool {
 }
 
 fn c6JoinPhaseAssociate(mac_out: *con.Ra8C6linkMac, credentials: *const Ra8NetCredentials) bool {
-    const started = ra8_c6link_wifi_start(&s_link);
+    const started = fw_c6link_wifi_start(&s_link);
     if (started != k_ra8_ok) {
         c6JoinReportFault("wifi_start", started);
         return false;
     }
-    const got_mac = ra8_c6link_wifi_mac(&s_link, mac_out);
+    const got_mac = fw_c6link_wifi_mac(&s_link, mac_out);
     if (got_mac != k_ra8_ok) {
         c6JoinReportFault("wifi_mac", got_mac);
         return false;
@@ -282,13 +282,13 @@ fn c6JoinPhaseAssociate(mac_out: *con.Ra8C6linkMac, credentials: *const Ra8NetCr
     con.c6_join_puts("\r\n");
 
     var sta = Ra8C6linkStaCfg{};
-    const set = ra8_c6link_sta_cfg_set(&sta, &credentials.ssid, &credentials.psk);
+    const set = fw_c6link_sta_cfg_set(&sta, &credentials.ssid, &credentials.psk);
     if (set != k_ra8_ok) {
         ra8_secure_memzero(&sta, @sizeOf(Ra8C6linkStaCfg));
         c6JoinReportFault("sta_cfg_set", set);
         return false;
     }
-    const joined = ra8_c6link_wifi_join(&s_link, &sta);
+    const joined = fw_c6link_wifi_join(&s_link, &sta);
     ra8_secure_memzero(&sta, @sizeOf(Ra8C6linkStaCfg));
     if (joined != k_ra8_ok) {
         c6JoinReportFault("wifi_join", joined);
@@ -367,7 +367,7 @@ fn c6JoinWorkerEntry(thread_input: u32) callconv(.c) void {
     con.c6_join_put_u32(@as(*const volatile u32, &s_events).*);
     con.c6_join_puts("\r\n");
     if (ok) {
-        con.c6_join_puts("c6_join: PASS ra8_c6link joined the bench Wi-Fi and DHCP leased an address\r\n");
+        con.c6_join_puts("c6_join: PASS fw_c6link joined the bench Wi-Fi and DHCP leased an address\r\n");
     } else {
         con.c6_join_puts("c6_join: FAIL Wi-Fi join to a DHCP lease did not complete\r\n");
     }

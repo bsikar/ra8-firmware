@@ -22,7 +22,7 @@ const specs = [_]SuiteSpec{
         \\#include <string.h>
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_fs.h"
+        \\#include "fw_fs.h"
         \\#include "ra8_fs_meta.h"
         \\
         ,
@@ -39,7 +39,7 @@ const specs = [_]SuiteSpec{
         \\#include <string.h>
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_fs.h"
+        \\#include "fw_fs.h"
         \\#include "ra8_fs_fat_internal.h"
         \\
         ,
@@ -56,7 +56,7 @@ const specs = [_]SuiteSpec{
         \\#include <string.h>
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_fs.h"
+        \\#include "fw_fs.h"
         \\#include "ra8_fs_fat_internal.h"
         \\
         ,
@@ -73,7 +73,7 @@ const specs = [_]SuiteSpec{
         \\#include <string.h>
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_fs.h"
+        \\#include "fw_fs.h"
         \\
         ,
     },
@@ -88,7 +88,7 @@ const specs = [_]SuiteSpec{
         \\#include <stdlib.h>
         \\#include <string.h>
         \\#include "ra8_err.h"
-        \\#include "ra8_fs.h"
+        \\#include "fw_fs.h"
         \\#include "ra8_test_file.h"
         \\#include "ra8_test_file_posix.h"
         \\#include "ra8_test_output.h"
@@ -107,7 +107,7 @@ const specs = [_]SuiteSpec{
         \\#include <string.h>
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_fs.h"
+        \\#include "fw_fs.h"
         \\#include "ra8_fs_fat_internal.h"
         \\
         ,
@@ -139,7 +139,7 @@ const specs = [_]SuiteSpec{
         \\#include <string.h>
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_ftl.h"
+        \\#include "fw_ftl.h"
         \\#include "ra8_io_blockdev.h"
         \\#include "ra8_log.h"
         \\
@@ -157,7 +157,7 @@ const specs = [_]SuiteSpec{
         \\#include <string.h>
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_fs.h"
+        \\#include "fw_fs.h"
         \\#include "ra8_io_blockdev.h"
         \\#include "ra8_io_blockdev_ram.h"
         \\
@@ -320,7 +320,7 @@ const specs = [_]SuiteSpec{
         \\#include <string.h>
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_fs.h"
+        \\#include "fw_fs.h"
         \\#include "ra8_io_blockdev.h"
         \\#include "ra8_io_blockdev_ram.h"
         \\#include "ra8_io_fsfmt.h"
@@ -341,7 +341,7 @@ const specs = [_]SuiteSpec{
         \\#include <string.h>
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_fs.h"
+        \\#include "fw_fs.h"
         \\#include "ra8_io_fsfmt.h"
         \\#include "ra8_log.h"
         \\
@@ -359,7 +359,7 @@ const specs = [_]SuiteSpec{
         \\#include <string.h>
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_fs.h"
+        \\#include "fw_fs.h"
         \\#include "ra8_io_blockdev.h"
         \\#include "ra8_io_blockdev_ram.h"
         \\#include "ra8_io_fsfmt.h"
@@ -439,7 +439,7 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_fs.h"
+        \\#include "fw_fs.h"
         \\#include "ra8_log.h"
         \\#include "ra8_mstp.h"
         \\#include "ra8_port_constants.h"
@@ -461,7 +461,7 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_fs.h"
+        \\#include "fw_fs.h"
         \\#include "ra8_log.h"
         \\#include "ra8_mstp.h"
         \\#include "ra8_port_constants.h"
@@ -483,7 +483,7 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_attributes.h"
         \\#include "ra8_err.h"
         \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_fs.h"
+        \\#include "fw_fs.h"
         \\#include "ra8_log.h"
         \\#include "ra8_mstp.h"
         \\#include "ra8_port_constants.h"

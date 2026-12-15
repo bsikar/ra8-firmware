@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Resident-image backend for txm_touch_led_m85 (RA8FW-1262): bridges
-//! `ra8_app_api_t` dispatches to EK-RA8D2 hardware (`ra8_touch_read` for GT911
+//! `fw_app_api_t` dispatches to EK-RA8D2 hardware (`ra8_touch_read` for GT911
 //! touch events and `ra8_board_led_on` / `ra8_board_led_off` for status LEDs)
 //! plus a 64x64 ARGB8888 region shadow buffer.
 

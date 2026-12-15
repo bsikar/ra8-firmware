@@ -19,8 +19,8 @@
 #include "ra8_attributes.h"
 #include "ra8_decomp_limits.h"
 #include "ra8_err.h"
-#include "ra8_fmt_io.h"
-#include "ra8_tile_cache.h"
+#include "fw_fmt_io.h"
+#include "fw_tile_cache.h"
 #include "ra8_viewer_reader.h"
 #include "reflow.h"
 
@@ -71,13 +71,13 @@ typedef struct {
   /** JOF decoder callback state. */
   longstrip_decode_ctx_t dctx;
   /** One-band keyed cache. */
-  ra8_tile_cache_t cache;
+  fw_tile_cache_t cache;
   /** Scroll/composite engine. */
   longstrip_t strip;
   /** One decoded-band buffer. */
   uint8_t* cells;
   /** Single cache metadata entry. */
-  ra8_keycache_cell_t* meta;
+  fw_keycache_cell_t* meta;
   /** Single cache key. */
   ra8_tile_key_t* keys;
   /** Single cache dimensions entry. */
@@ -134,7 +134,7 @@ typedef struct {
 
 /** @brief Bound reader state; every buffer is borrowed from one workspace. */
 struct ra8_viewer_reader {
-  ra8_fmt_source_t       source;       /**< Active positioned-read source.      */
+  fw_fmt_source_t       source;       /**< Active positioned-read source.      */
   viewer_source_close_fn source_close; /**< Optional cleanup for @p source.ctx. */
   viewer_file_ctx_t      host_file;    /**< Host-fd storage for path opens.     */
   bool                   is_bound;     /**< Successful workspace bind flag.     */
@@ -165,7 +165,7 @@ RA8_PRIV [[nodiscard]] bool priv_viewer_engine_matches(const ra8_viewer_reader_t
 /** @brief Open the engine with caller-supplied source and optional closer. */
 RA8_PRIV [[nodiscard]] ra8_err_t priv_viewer_open_bound_source(ra8_viewer_reader_t*    reader,
                                                                ra8_viewer_format_t     format,
-                                                               const ra8_fmt_source_t* source,
+                                                               const fw_fmt_source_t* source,
                                                                viewer_source_close_fn  close_fn);
 
 /** @brief Open and wire the JOF engine over a bound reader. */
@@ -241,7 +241,7 @@ RA8_PRIV [[nodiscard]] ra8_err_t priv_viewer_reflow_metadata(const ra8_viewer_re
 /**
  * @brief Name the container one comic page holds.
  * @details Re-extracts the page into the resident slice and answers from
- * ::ra8_imgdec_identify, the one naming table in the tree. It makes no claim
+ * ::fw_imgdec_identify, the one naming table in the tree. It makes no claim
  * about whether the bound decoder can open what it names.
  * @param[in,out] reader Open comic reader.
  * @param[in] page Page index below the comic page count.
@@ -257,7 +257,7 @@ RA8_PRIV [[nodiscard]] ra8_err_t priv_viewer_reflow_metadata(const ra8_viewer_re
  * @since 0.1.0
  */
 RA8_PRIV [[nodiscard]] ra8_err_t
-priv_viewer_comic_container(ra8_viewer_reader_t* reader, uint32_t page, ra8_imgdec_name_t* out);
+priv_viewer_comic_container(ra8_viewer_reader_t* reader, uint32_t page, fw_imgdec_name_t* out);
 
 /** @brief Probe every comic page into the bound dimension arrays. */
 RA8_PRIV [[nodiscard]] ra8_err_t priv_viewer_size_comic_tiles(ra8_viewer_reader_t* reader);

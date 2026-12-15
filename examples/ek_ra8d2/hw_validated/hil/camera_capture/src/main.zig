@@ -212,12 +212,12 @@ extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
 extern fn ra8_gpt_read(channel: u8, out: ?*u32) callconv(.c) u16;
 extern fn ra8_i2c_scan(channel: u8, peripheral_7b: u8, out_acked: ?*bool) callconv(.c) u16;
 extern fn ra8_i2c_transfer(channel: u8, peripheral_7b: u8, wr: ?[*]const u8, wr_len: u32, rd: ?[*]u8, rd_len: u32) callconv(.c) u16;
-extern fn ra8_ov5640_bind_i2c(out_dev: ?*Ra8Ov5640, out_ctx: ?*Ra8Ov5640I2cCtx, ops: ?*const Ra8I2cBusOps, delay_ms: ?*const fn (?*anyopaque, u32) callconv(.c) void) callconv(.c) u16;
-extern fn ra8_ov5640_probe(dev: ?*Ra8Ov5640, out_id: ?*u16) callconv(.c) u16;
-extern fn ra8_ov5640_configure(dev: ?*Ra8Ov5640, mode: u8) callconv(.c) u16;
-extern fn ra8_camera_source_ceu_init(source: ?*Ra8CameraSource, state: ?*Ra8CameraSourceCeuState, cfg: ?*const Ra8CameraSourceCeuCfg) callconv(.c) u16;
-extern fn ra8_camera_source_capture(source: ?*Ra8CameraSource, buffer: ?*const Ra8CameraBuffer, out_frame: ?*Ra8CameraFrame) callconv(.c) u16;
-extern fn ra8_camera_source_ceu_get_last_events(state: ?*const Ra8CameraSourceCeuState, out_events: ?*u32) callconv(.c) u16;
+extern fn fw_ov5640_bind_i2c(out_dev: ?*Ra8Ov5640, out_ctx: ?*Ra8Ov5640I2cCtx, ops: ?*const Ra8I2cBusOps, delay_ms: ?*const fn (?*anyopaque, u32) callconv(.c) void) callconv(.c) u16;
+extern fn fw_ov5640_probe(dev: ?*Ra8Ov5640, out_id: ?*u16) callconv(.c) u16;
+extern fn fw_ov5640_configure(dev: ?*Ra8Ov5640, mode: u8) callconv(.c) u16;
+extern fn fw_camera_source_ceu_init(source: ?*Ra8CameraSource, state: ?*Ra8CameraSourceCeuState, cfg: ?*const Ra8CameraSourceCeuCfg) callconv(.c) u16;
+extern fn fw_camera_source_capture(source: ?*Ra8CameraSource, buffer: ?*const Ra8CameraBuffer, out_frame: ?*Ra8CameraFrame) callconv(.c) u16;
+extern fn fw_camera_source_ceu_get_last_events(state: ?*const Ra8CameraSourceCeuState, out_events: ?*u32) callconv(.c) u16;
 extern fn ra8_isr_globals_enable() callconv(.c) void;
 
 fn camPuts(s: []const u8) void {
@@ -256,7 +256,7 @@ fn sensorBind() u16 {
     var ops = Ra8I2cBusOps{};
     const err = ra8_board_camera_i2c_ops(&ops);
     if (err != k_ra8_ok) return err;
-    return ra8_ov5640_bind_i2c(&s_camera_sensor, &s_cam_sensor_i2c, &ops, ra8_board_camera_delay_ms);
+    return fw_ov5640_bind_i2c(&s_camera_sensor, &s_cam_sensor_i2c, &ops, ra8_board_camera_delay_ms);
 }
 
 fn captureSourceBind() u16 {
@@ -283,7 +283,7 @@ fn captureSourceBind() u16 {
         .poll_interval_ms = k_cam_capture_poll_ms,
         .poll_attempts = k_cam_capture_tries,
     };
-    return ra8_camera_source_ceu_init(&s_camera_source, &s_camera_source_state, &cfg);
+    return fw_camera_source_ceu_init(&s_camera_source, &s_camera_source_state, &cfg);
 }
 
 fn frameIsPlausible(frame: *const Ra8CameraFrame) bool {
@@ -404,7 +404,7 @@ fn printSyncProbe(probe: *const cam_ceu.CamCeuSyncProbe) void {
 
 fn prepareCapture() u16 {
     s_camera_frame = .{};
-    var err = ra8_ov5640_configure(&s_camera_sensor, k_ra8_ov5640_mode_vga_uyvy);
+    var err = fw_ov5640_configure(&s_camera_sensor, k_ra8_ov5640_mode_vga_uyvy);
     if (err == k_ra8_ok) {
         var sync_probe = cam_ceu.CamCeuSyncProbe{};
         err = cam_ceu.cam_probe_sync_activity(&sync_probe);
@@ -424,7 +424,7 @@ fn captureFrameAndReport(ready: bool) bool {
             .data = &s_camera_capture,
             .capacity = s_camera_capture.len,
         };
-        frame_ok = ra8_camera_source_capture(&s_camera_source, &capture, &s_camera_frame) == k_ra8_ok;
+        frame_ok = fw_camera_source_capture(&s_camera_source, &capture, &s_camera_frame) == k_ra8_ok;
     }
     @as(*volatile u32, @ptrCast(&g_cam_frame_ok)).* = if (frame_ok) 1 else 0;
     camPuts(" bytes=");
@@ -433,7 +433,7 @@ fn captureFrameAndReport(ready: bool) bool {
     camPuts(if (frame_ok) "OK" else "ERR");
 
     var cetcr: u32 = 0;
-    _ = ra8_camera_source_ceu_get_last_events(&s_camera_source_state, &cetcr);
+    _ = fw_camera_source_ceu_get_last_events(&s_camera_source_state, &cetcr);
     camPuts(" cetcr=");
     camPutHex(cetcr, 8);
     return frame_ok;
@@ -494,7 +494,7 @@ fn runCamera() void {
     busScan();
 
     var chip: u16 = 0;
-    const id_ok = rst_err == k_ra8_ok and ra8_ov5640_probe(&s_camera_sensor, &chip) == k_ra8_ok;
+    const id_ok = rst_err == k_ra8_ok and fw_ov5640_probe(&s_camera_sensor, &chip) == k_ra8_ok;
     @as(*volatile u32, @ptrCast(&g_cam_chipid)).* = chip;
     camPuts(" chipid=");
     camPutHex(chip, 4);

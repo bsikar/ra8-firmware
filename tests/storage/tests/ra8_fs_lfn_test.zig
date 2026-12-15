@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! VFAT long-filename (LFN) read support for ra8_fs.
+//! VFAT long-filename (LFN) read support for fw_fs.
 
 const std = @import("std");
 const c = @import("c");
@@ -165,7 +165,7 @@ fn captureCb(name: [*c]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv
     cap.count += 1;
 }
 
-test "ra8_fs LFN: open by long name + 8.3 alias" {
+test "fw_fs LFN: open by long name + 8.3 alias" {
     defer freeVolume();
     try buildVolumeWithLfn();
     var mount: ?*c.ra8_fs_mount_t = null;
@@ -183,7 +183,7 @@ test "ra8_fs LFN: open by long name + 8.3 alias" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(mount));
 }
 
-test "ra8_fs LFN: listdir reports the long name" {
+test "fw_fs LFN: listdir reports the long name" {
     defer freeVolume();
     try buildVolumeWithLfn();
     var mount: ?*c.ra8_fs_mount_t = null;

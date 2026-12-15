@@ -63,7 +63,7 @@ export fn ra8_fs_close(file: ?*anyopaque) callconv(.c) ra8_err_t {
 }
 
 // Reversible codec stub: "RAW^" + XOR 0x5A of the payload.
-export fn ra8_compress(
+export fn fw_compress(
     src: ?[*]const u8,
     src_len: u32,
     out: ?[*]u8,

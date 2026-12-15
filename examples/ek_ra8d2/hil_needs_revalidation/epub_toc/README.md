@@ -7,7 +7,7 @@ ever run on the x86 host. Building on `epub_open`, this exercises both forms
 plus the malformed-TOC fallback.
 
 Three baked books are self-provisioned onto the card if absent, opened through
-`ra8_fs` and the streamed open, and asserted:
+`fw_fs` and the streamed open, and asserted:
 
 - an NCX book resolves to the NCX kind with the right entry count, a byte-exact
   CRC over the first entry label, and entry 0 pointing at spine 0;

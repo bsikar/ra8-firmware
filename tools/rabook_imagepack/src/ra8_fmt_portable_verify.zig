@@ -52,9 +52,9 @@ fn parseArgs(argc: c_int, argv: ?[*]?[*:0]u8, args: *VerifyCliArgs) bool {
 }
 
 fn carveWorkspace(
-    root: *internal.ra8_fmt_cli_workspace_t,
-    need: *const c.ra8_fmt_jof_verify_requirements_t,
-    out: *c.ra8_fmt_jof_verify_workspace_t,
+    root: *internal.fw_fmt_cli_workspace_t,
+    need: *const c.fw_fmt_jof_verify_requirements_t,
+    out: *c.fw_fmt_jof_verify_workspace_t,
 ) c.ra8_err_t {
     const producer_bytes = @max(need.reference_work_bytes, need.banded_work_bytes);
     out.* = .{
@@ -76,25 +76,25 @@ fn carveWorkspace(
     var scratch: ?*anyopaque = null;
     var row: ?*anyopaque = null;
 
-    var producer: [k_verify_producer_slots]c.ra8_arena_slot_t = std.mem.zeroes([k_verify_producer_slots]c.ra8_arena_slot_t);
+    var producer: [k_verify_producer_slots]c.fw_arena_slot_t = std.mem.zeroes([k_verify_producer_slots]c.fw_arena_slot_t);
     var producer_count = report_mod.addArenaSlot(&producer, 0, producer_bytes, k_verify_cli_align, &work);
     producer_count = report_mod.addArenaSlot(&producer, producer_count, need.webp_work_bytes, k_verify_cli_align, &webp);
 
-    var compare: [k_verify_compare_slots]c.ra8_arena_slot_t = std.mem.zeroes([k_verify_compare_slots]c.ra8_arena_slot_t);
+    var compare: [k_verify_compare_slots]c.fw_arena_slot_t = std.mem.zeroes([k_verify_compare_slots]c.fw_arena_slot_t);
     var compare_count = report_mod.addArenaSlot(&compare, 0, need.band_tile_bytes, k_verify_cli_align, &band_tile);
     compare_count = report_mod.addArenaSlot(&compare, compare_count, need.scratch_bytes, k_verify_cli_align, &scratch);
     compare_count = report_mod.addArenaSlot(&compare, compare_count, need.row_bytes, k_verify_cli_align, &row);
 
-    var arena: c.ra8_arena_t = std.mem.zeroes(c.ra8_arena_t);
-    var rc = c.ra8_arena_init(&arena, @ptrCast(&root.bytes), @intCast(root.bytes.len));
+    var arena: c.fw_arena_t = std.mem.zeroes(c.fw_arena_t);
+    var rc = c.fw_arena_init(&arena, @ptrCast(&root.bytes), @intCast(root.bytes.len));
     if (rc == c.k_ra8_ok and producer_count > 0) {
-        rc = c.ra8_arena_carve_all(&arena, &producer, producer_count);
+        rc = c.fw_arena_carve_all(&arena, &producer, producer_count);
     }
     if (rc == c.k_ra8_ok) {
-        rc = c.ra8_arena_reset(&arena);
+        rc = c.fw_arena_reset(&arena);
     }
     if (rc == c.k_ra8_ok and compare_count > 0) {
-        rc = c.ra8_arena_carve_all(&arena, &compare, compare_count);
+        rc = c.fw_arena_carve_all(&arena, &compare, compare_count);
     }
     if (rc != c.k_ra8_ok) {
         return rc;
@@ -108,12 +108,12 @@ fn carveWorkspace(
 }
 
 fn reportCapacity(
-    errors: *const c.ra8_fmt_sink_t,
-    need: *const c.ra8_fmt_jof_verify_requirements_t,
+    errors: *const c.fw_fmt_sink_t,
+    need: *const c.fw_fmt_jof_verify_requirements_t,
     supplied: usize,
 ) void {
     const producer = @max(need.reference_work_bytes, need.banded_work_bytes);
-    var rc = report_mod.writeText(errors, "ra8_fmt: JOF verify workspace too small: supplied ");
+    var rc = report_mod.writeText(errors, "fw_fmt: JOF verify workspace too small: supplied ");
     report_mod.writeField(errors, supplied, " (producer ", &rc);
     report_mod.writeField(errors, producer, ", webp ", &rc);
     report_mod.writeField(errors, need.webp_work_bytes, ", band ", &rc);
@@ -138,17 +138,17 @@ fn failedAbort(ctx: ?*anyopaque) callconv(.c) void {
     _ = ctx;
 }
 
-const s_failed_transaction_ops: c.ra8_fmt_transaction_ops_t = .{
+const s_failed_transaction_ops: c.fw_fmt_transaction_ops_t = .{
     .append = failedAppend,
     .commit = failedCommit,
     .abort = failedAbort,
 };
 
 fn cleanupAll(
-    ref_src: *internal.ra8_fmt_host_source_t,
-    got_src: *internal.ra8_fmt_host_source_t,
-    ref_spool: ?*internal.ra8_fmt_host_spool_t,
-    got_spool: ?*internal.ra8_fmt_host_spool_t,
+    ref_src: *internal.fw_fmt_host_source_t,
+    got_src: *internal.fw_fmt_host_source_t,
+    ref_spool: ?*internal.fw_fmt_host_spool_t,
+    got_spool: ?*internal.fw_fmt_host_spool_t,
 ) void {
     host_spool.priv_fmt_host_spool_close(ref_spool);
     host_spool.priv_fmt_host_spool_close(got_spool);
@@ -158,35 +158,35 @@ fn cleanupAll(
 
 fn executeVerify(
     args: *const VerifyCliArgs,
-    ref_source: *internal.ra8_fmt_host_source_t,
-    got_source: *internal.ra8_fmt_host_source_t,
-    need: *const c.ra8_fmt_jof_verify_requirements_t,
-    work: *c.ra8_fmt_jof_verify_workspace_t,
-    errors: *const c.ra8_fmt_sink_t,
-    report: *const c.ra8_fmt_sink_t,
+    ref_source: *internal.fw_fmt_host_source_t,
+    got_source: *internal.fw_fmt_host_source_t,
+    need: *const c.fw_fmt_jof_verify_requirements_t,
+    work: *c.fw_fmt_jof_verify_workspace_t,
+    errors: *const c.fw_fmt_sink_t,
+    report: *const c.fw_fmt_sink_t,
 ) c_int {
-    var ref_host_spool: internal.ra8_fmt_host_spool_t = std.mem.zeroes(internal.ra8_fmt_host_spool_t);
+    var ref_host_spool: internal.fw_fmt_host_spool_t = std.mem.zeroes(internal.fw_fmt_host_spool_t);
     ref_host_spool.fd = -1;
-    var got_host_spool: internal.ra8_fmt_host_spool_t = std.mem.zeroes(internal.ra8_fmt_host_spool_t);
+    var got_host_spool: internal.fw_fmt_host_spool_t = std.mem.zeroes(internal.fw_fmt_host_spool_t);
     got_host_spool.fd = -1;
-    var ref_spool: c.ra8_fmt_spool_t = std.mem.zeroes(c.ra8_fmt_spool_t);
-    var got_spool: c.ra8_fmt_spool_t = std.mem.zeroes(c.ra8_fmt_spool_t);
+    var ref_spool: c.fw_fmt_spool_t = std.mem.zeroes(c.fw_fmt_spool_t);
+    var got_spool: c.fw_fmt_spool_t = std.mem.zeroes(c.fw_fmt_spool_t);
 
     var rc = host_spool.priv_fmt_host_spool_open(args.input, &ref_host_spool, &ref_spool);
     if (rc == c.k_ra8_ok) {
         rc = host_spool.priv_fmt_host_spool_open(args.input, &got_host_spool, &got_spool);
     }
     if (rc != c.k_ra8_ok) {
-        report_mod.writeErrorStatus(errors, "ra8_fmt: cannot create verify spool (rc=", rc);
+        report_mod.writeErrorStatus(errors, "fw_fmt: cannot create verify spool (rc=", rc);
         cleanupAll(ref_source, got_source, &ref_host_spool, &got_host_spool);
         return k_verify_cli_fail;
     }
 
-    var host_dump: internal.ra8_fmt_host_transaction_t = std.mem.zeroes(internal.ra8_fmt_host_transaction_t);
+    var host_dump: internal.fw_fmt_host_transaction_t = std.mem.zeroes(internal.fw_fmt_host_transaction_t);
     host_dump.parent_fd = -1;
     host_dump.stage_fd = -1;
-    var dump: c.ra8_fmt_transaction_t = std.mem.zeroes(c.ra8_fmt_transaction_t);
-    var dump_ptr: ?*c.ra8_fmt_transaction_t = null;
+    var dump: c.fw_fmt_transaction_t = std.mem.zeroes(c.fw_fmt_transaction_t);
+    var dump_ptr: ?*c.fw_fmt_transaction_t = null;
     if (args.output) |out_path| {
         rc = host_fd.priv_fmt_host_transaction_begin(out_path, &host_dump, &dump);
         if (rc != c.k_ra8_ok) {
@@ -195,7 +195,7 @@ fn executeVerify(
         dump_ptr = &dump;
     }
 
-    rc = c.ra8_fmt_jof_verify_stream(
+    rc = c.fw_fmt_jof_verify_stream(
         &ref_source.source,
         &got_source.source,
         need,
@@ -219,13 +219,13 @@ fn executeVerify(
 
 fn openAndSize(
     args: *const VerifyCliArgs,
-    workspace: *internal.ra8_fmt_cli_workspace_t,
-    ref_source: *internal.ra8_fmt_host_source_t,
-    got_source: *internal.ra8_fmt_host_source_t,
-    need: *c.ra8_fmt_jof_verify_requirements_t,
-    work: *c.ra8_fmt_jof_verify_workspace_t,
-    errors: *const c.ra8_fmt_sink_t,
-    report: *const c.ra8_fmt_sink_t,
+    workspace: *internal.fw_fmt_cli_workspace_t,
+    ref_source: *internal.fw_fmt_host_source_t,
+    got_source: *internal.fw_fmt_host_source_t,
+    need: *c.fw_fmt_jof_verify_requirements_t,
+    work: *c.fw_fmt_jof_verify_workspace_t,
+    errors: *const c.fw_fmt_sink_t,
+    report: *const c.fw_fmt_sink_t,
 ) c.ra8_err_t {
     var rc = host_fd.priv_fmt_host_source_open(args.input, k_verify_cli_input, ref_source);
     if (rc == c.k_ra8_ok) {
@@ -238,11 +238,11 @@ fn openAndSize(
         rc = c.k_ra8_err_validation_failed;
     }
     if (rc != c.k_ra8_ok) {
-        report_mod.writeErrorStatus(errors, "ra8_fmt: cannot open verify input (rc=", rc);
+        report_mod.writeErrorStatus(errors, "fw_fmt: cannot open verify input (rc=", rc);
         cleanupAll(ref_source, got_source, null, null);
         return rc;
     }
-    rc = c.ra8_fmt_jof_verify_requirements(&ref_source.source, need);
+    rc = c.fw_fmt_jof_verify_requirements(&ref_source.source, need);
     if (rc == c.k_ra8_ok) {
         rc = carveWorkspace(workspace, need, work);
         if (rc != c.k_ra8_ok) {
@@ -261,7 +261,7 @@ fn openAndSize(
 pub export fn priv_fmt_try_portable_verify(
     argc: c_int,
     argv: ?[*]?[*:0]u8,
-    workspace: ?*internal.ra8_fmt_cli_workspace_t,
+    workspace: ?*internal.fw_fmt_cli_workspace_t,
     handled: ?*bool,
 ) callconv(.c) c_int {
     const handled_ptr = handled orelse return k_verify_cli_fail;
@@ -277,22 +277,22 @@ pub export fn priv_fmt_try_portable_verify(
         return k_verify_cli_ok;
     }
     const fmt = args.format orelse return k_verify_cli_ok;
-    if (!std.mem.eql(u8, fmt, "jof")) {
+    if (!std.mem.eql(u8, fmt, "fw_jof")) {
         return k_verify_cli_ok;
     }
 
     handled_ptr.* = true;
-    var error_state: internal.ra8_fmt_host_fd_sink_t = .{ .fd = c.STDERR_FILENO };
-    var report_state: internal.ra8_fmt_host_fd_sink_t = .{ .fd = c.STDOUT_FILENO };
+    var error_state: internal.fw_fmt_host_fd_sink_t = .{ .fd = c.STDERR_FILENO };
+    var report_state: internal.fw_fmt_host_fd_sink_t = .{ .fd = c.STDOUT_FILENO };
     const errors = host_fd.priv_fmt_host_fd_sink(&error_state);
     const report = host_fd.priv_fmt_host_fd_sink(&report_state);
 
-    var ref_source: internal.ra8_fmt_host_source_t = std.mem.zeroes(internal.ra8_fmt_host_source_t);
+    var ref_source: internal.fw_fmt_host_source_t = std.mem.zeroes(internal.fw_fmt_host_source_t);
     ref_source.fd = -1;
-    var got_source: internal.ra8_fmt_host_source_t = std.mem.zeroes(internal.ra8_fmt_host_source_t);
+    var got_source: internal.fw_fmt_host_source_t = std.mem.zeroes(internal.fw_fmt_host_source_t);
     got_source.fd = -1;
-    var need: c.ra8_fmt_jof_verify_requirements_t = std.mem.zeroes(c.ra8_fmt_jof_verify_requirements_t);
-    var work: c.ra8_fmt_jof_verify_workspace_t = std.mem.zeroes(c.ra8_fmt_jof_verify_workspace_t);
+    var need: c.fw_fmt_jof_verify_requirements_t = std.mem.zeroes(c.fw_fmt_jof_verify_requirements_t);
+    var work: c.fw_fmt_jof_verify_workspace_t = std.mem.zeroes(c.fw_fmt_jof_verify_workspace_t);
 
     const rc = openAndSize(&args, ws_ptr, &ref_source, &got_source, &need, &work, &errors, &report);
     if (rc != c.k_ra8_ok) {

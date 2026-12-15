@@ -54,12 +54,12 @@ pub fn build(b: *std.Build) void {
     const optimize = b.standardOptimizeOption(.{});
 
     var modules = std.StringHashMap(*std.Build.Module).init(b.allocator);
-    const core_dep = b.dependency("ra8_core", .{ .target = target, .optimize = optimize });
+    const core_dep = b.dependency("fw_core", .{ .target = target, .optimize = optimize });
     const hal_dep = b.dependency("ra8_hal", .{ .target = target, .optimize = optimize });
-    const core_mod = core_dep.module("ra8_core");
+    const core_mod = core_dep.module("fw_core");
     const hal_mod = hal_dep.module("ra8_hal");
 
-    const update_dep = b.dependency("ra8_update", .{
+    const update_dep = b.dependency("fw_update", .{
         .target = target,
         .optimize = optimize,
     });
@@ -78,7 +78,7 @@ pub fn build(b: *std.Build) void {
             module.addImport(dependency, modules.get(dependency).?);
         }
         if (std.mem.eql(u8, unit.name, "hal")) {
-            module.addImport("ra8_core", core_mod);
+            module.addImport("fw_core", core_mod);
             module.addImport("ra8_hal", hal_mod);
         }
         modules.put(unit.name, module) catch @panic("OOM");
@@ -299,7 +299,7 @@ pub fn build(b: *std.Build) void {
         dfu_translator.defineCMacro("alignas", "_Alignas");
         dfu_translator.defineCMacro("nullptr", "((void*)0)");
         dfu_translator.addIncludePath(library.getEmittedIncludeTree());
-        dfu_translator.addIncludePath(core_dep.artifact("ra8_core").getEmittedIncludeTree());
+        dfu_translator.addIncludePath(core_dep.artifact("fw_core").getEmittedIncludeTree());
         dfu_translator.addIncludePath(hal_dep.artifact("ra8_hal").getEmittedIncludeTree());
 
         const host_abi_mod = b.createModule(.{

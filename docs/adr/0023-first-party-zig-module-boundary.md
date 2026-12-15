@@ -26,7 +26,7 @@ C types.
    - external third-party C SOUP callbacks (while any C SOUP remains active),
    - hardware/linker/TrustZone entrypoints (`Reset_Handler`, vector/ISR symbols,
      and CMSE non-secure callable gateways), and
-   - external host/emulator FFI contracts (`ra8_rpc`, `ra8_target_model`).
+   - external host/emulator FFI contracts (`fw_rpc`, `ra8_target_model`).
 3. **Portable seams (`RA8FW-618`/`1182`):** Platform-agnostic separation between
    `libs/if*` / `apps/shared_libs/*` and `libs/ra8_hal` is preserved using Zig
    module dependencies and comptime/struct interfaces rather than C header seams.

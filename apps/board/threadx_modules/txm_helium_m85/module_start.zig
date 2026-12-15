@@ -17,7 +17,7 @@
 //! registers between loading and checking them.
 
 const std = @import("std");
-const rtos = @import("ra8_zig_rtos");
+const rtos = @import("fw_rtos");
 
 /// S0's value; S{n} holds lane_base + n. The kernel thread uses another.
 pub const lane_base: u32 = 0x4D50_0000;

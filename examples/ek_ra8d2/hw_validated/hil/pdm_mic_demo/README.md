@@ -1,7 +1,7 @@
 # pdm_mic_demo
 
 Captures from the EK-RA8D2's on-board PDM MEMS microphones through the
-`ra8_audio` facade and its `ra8_pdm` backend, then judges whether what came
+`fw_audio` facade and its `ra8_pdm` backend, then judges whether what came
 back is plausibly acoustic. Closes the PDM example gap.
 
 The verdict is the point. It captures 20-bit PCM windows and reports RMS, peak,

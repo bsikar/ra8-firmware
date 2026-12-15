@@ -95,7 +95,7 @@ DO-178C Section 12.1.4 (previously developed software):
 - The build is fully pinned (esp-idf `v5.5.4` + commit `949bb30` +
   verbatim `sdkconfig.defaults`), so the flashed image is reproducible.
 - Host-side access is mediated through first-party RA8 code -- the port at
-  `port/esp-hosted/` and the driver `libs/ra8_c6link/`, both landed -- keeping
+  `port/esp-hosted/` and the driver `libs/fw_c6link/`, both landed -- keeping
   one integration boundary. (Two bring-up applications still reach vendored
   headers directly; see `esp-hosted-host.md`.)
 

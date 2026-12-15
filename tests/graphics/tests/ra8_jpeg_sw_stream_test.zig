@@ -150,7 +150,7 @@ fn internalEncodePattern(w: u32, h: u32, quality: u8) !void {
     }
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_jpeg_sw_encode(&s_rgb, @intCast(w), @intCast(h), quality, &s_src, s_src.len, &s_src_len),
+        c.fw_jpeg_sw_encode(&s_rgb, @intCast(w), @intCast(h), quality, &s_src, s_src.len, &s_src_len),
     );
 }
 
@@ -160,7 +160,7 @@ fn internalStreamDecode(w: u32, h: u32, chunk: usize, sink: *TSink) c.ra8_err_t 
     sink.h = @intCast(h);
     sink.ch = 3;
     sink.next_y = 0;
-    return c.ra8_jpeg_sw_decode_stripes(
+    return c.fw_jpeg_sw_decode_stripes(
         internalTPull,
         &pull_src,
         &s_win,
@@ -177,7 +177,7 @@ test "jpeg stream: stripes == whole decode (odd dims + dribble)" {
     var rh: u16 = 0;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_jpeg_sw_decode(&s_src, s_src_len, &s_ref, s_ref.len, &rw, &rh),
+        c.fw_jpeg_sw_decode(&s_src, s_src_len, &s_ref, s_ref.len, &rw, &rh),
     );
     try std.testing.expectEqual(@as(u16, k_t_w), rw);
     try std.testing.expectEqual(@as(u16, k_t_h), rh);
@@ -201,7 +201,7 @@ test "jpeg stream: window slides on a source larger than the window" {
     var rh: u16 = 0;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_jpeg_sw_decode(&s_src, s_src_len, &s_ref, s_ref.len, &rw, &rh),
+        c.fw_jpeg_sw_decode(&s_src, s_src_len, &s_ref, s_ref.len, &rw, &rh),
     );
     const frame_bytes: usize = k_t_big_w * k_t_big_h * 3;
     var sink: TSink = .{};
@@ -218,15 +218,15 @@ test "jpeg stream: null and sizing guards" {
 
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
-        c.ra8_jpeg_sw_decode_stripes(null, &pull_src, &s_win, k_t_win_cap, internalTGeom, internalTRows, &sink),
+        c.fw_jpeg_sw_decode_stripes(null, &pull_src, &s_win, k_t_win_cap, internalTGeom, internalTRows, &sink),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
-        c.ra8_jpeg_sw_decode_stripes(internalTPull, &pull_src, null, k_t_win_cap, internalTGeom, internalTRows, &sink),
+        c.fw_jpeg_sw_decode_stripes(internalTPull, &pull_src, null, k_t_win_cap, internalTGeom, internalTRows, &sink),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_size,
-        c.ra8_jpeg_sw_decode_stripes(internalTPull, &pull_src, &s_win, 1024, internalTGeom, internalTRows, &sink),
+        c.fw_jpeg_sw_decode_stripes(internalTPull, &pull_src, &s_win, 1024, internalTGeom, internalTRows, &sink),
     );
 }
 
@@ -239,7 +239,7 @@ test "jpeg stream: malformed bitstreams fail closed" {
     s_src[0] = 0x00;
     try std.testing.expectEqual(
         c.k_ra8_err_protocol_error,
-        c.ra8_jpeg_sw_decode_stripes(internalTPull, &pull_src, &s_win, k_t_win_cap, internalTGeom, internalTRows, &sink),
+        c.fw_jpeg_sw_decode_stripes(internalTPull, &pull_src, &s_win, k_t_win_cap, internalTGeom, internalTRows, &sink),
     );
     s_src[0] = k_jpeg_marker_prefix;
 
@@ -249,7 +249,7 @@ test "jpeg stream: malformed bitstreams fail closed" {
     pull_src = .{};
     try std.testing.expectEqual(
         c.k_ra8_err_protocol_error,
-        c.ra8_jpeg_sw_decode_stripes(internalTPull, &pull_src, &s_win, k_t_win_cap, internalTGeom, internalTRows, &sink),
+        c.fw_jpeg_sw_decode_stripes(internalTPull, &pull_src, &s_win, k_t_win_cap, internalTGeom, internalTRows, &sink),
     );
 
     try internalEncodePattern(k_t_w, k_t_h, c.k_ra8_jpeg_sw_quality_default);
@@ -265,13 +265,13 @@ test "jpeg stream: geometry hook refusals" {
 
     try std.testing.expectEqual(
         c.k_ra8_err_no_mem,
-        c.ra8_jpeg_sw_decode_stripes(internalTPull, &pull_src, &s_win, k_t_win_cap, internalTGeomAbort, internalTRows, &sink),
+        c.fw_jpeg_sw_decode_stripes(internalTPull, &pull_src, &s_win, k_t_win_cap, internalTGeomAbort, internalTRows, &sink),
     );
 
     pull_src = .{};
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_size,
-        c.ra8_jpeg_sw_decode_stripes(internalTPull, &pull_src, &s_win, k_t_win_cap, internalTGeomTiny, internalTRows, &sink),
+        c.fw_jpeg_sw_decode_stripes(internalTPull, &pull_src, &s_win, k_t_win_cap, internalTGeomTiny, internalTRows, &sink),
     );
 }
 
@@ -312,7 +312,7 @@ test "jpeg stream: grayscale stripes (1 channel)" {
     var sink: TSink = .{ .w = 8, .h = 8, .ch = 1 };
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_jpeg_sw_decode_stripes(internalTPull, &pull_src, &s_win, k_t_win_cap, internalTGeom, internalTRows, &sink),
+        c.fw_jpeg_sw_decode_stripes(internalTPull, &pull_src, &s_win, k_t_win_cap, internalTGeom, internalTRows, &sink),
     );
     try std.testing.expect(!sink.failed);
     try std.testing.expectEqual(@as(u32, 8), sink.next_y);
@@ -321,7 +321,7 @@ test "jpeg stream: grayscale stripes (1 channel)" {
     var rh: u16 = 0;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_jpeg_sw_decode(&s_src, s_src_len, &s_ref, s_ref.len, &rw, &rh),
+        c.fw_jpeg_sw_decode(&s_src, s_src_len, &s_ref, s_ref.len, &rw, &rh),
     );
     for (0..k_jpeg_chunk_bytes) |i| {
         try std.testing.expectEqual(s_ref[i * 3], s_got[i]);

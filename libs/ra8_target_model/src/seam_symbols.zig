@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Canonical ELF, linker-script, bootloader, diagnostic, and RTOS / TXM
-//! inspection symbol names, matching `libs/ra8_core/inc/ra8_seam_symbols.h`.
+//! inspection symbol names, matching `libs/fw_core/inc/ra8_seam_symbols.h`.
 
 /// Primary core reset entry handler symbol in ELF vector table.
 pub const reset_handler = "Reset_Handler";
@@ -27,7 +27,7 @@ pub const sgstubs_end = "g_ra8_ls_sgstubs_end";
 /// Warm-reset `.noinit` trigger word polled by DFU bootloader.
 pub const dfu_trigger = "g_dfu_trigger";
 /// Versioned fixed-capacity UI widget inspection channel symbol.
-pub const widget_debug_tree = "ra8_widget_debug_tree";
+pub const widget_debug_tree = "fw_widget_debug_tree";
 
 /// ThreadX active thread control-block pointer symbol.
 pub const tx_thread_current_ptr = "_tx_thread_current_ptr";

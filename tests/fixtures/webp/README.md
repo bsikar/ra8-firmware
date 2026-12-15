@@ -1,7 +1,7 @@
 # WebP decode fixtures
 
 Committed WebP bitstreams that exercise the vendored libwebp decoder
-(`apps/shared_libs/third_party/libwebp/`) through the `ra8_webp` facade. They are decoded
+(`apps/shared_libs/third_party/libwebp/`) through the `fw_webp` facade. They are decoded
 by `tests/graphics/src/test_ra8_webp.c` and are also the seed corpus for the
 `fuzz_ra8_webp` libFuzzer harness.
 

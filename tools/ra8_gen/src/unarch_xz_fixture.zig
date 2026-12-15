@@ -7,7 +7,7 @@
 const std = @import("std");
 const fs_util = @import("fs_util.zig");
 
-const out_dir_rel = "apps/shared_libs/unarch/tests/fixtures";
+const out_dir_rel = "apps/shared_libs/fw_unarch/tests/fixtures";
 
 fn lcgBytes(alloc: std.mem.Allocator, n: usize) ![]u8 {
     const out = try alloc.alloc(u8, n);

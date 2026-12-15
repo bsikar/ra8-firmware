@@ -10,7 +10,7 @@
 
 const std = @import("std");
 const c = @import("c");
-const ra8_core = @import("ra8_core");
+const fw_core = @import("fw_core");
 const soc = @import("soc_ra8");
 
 const k_board_poison_len: u8 = 0xAA;
@@ -19,7 +19,7 @@ const k_sys_oscsf_all_ready: u8 = 0xFF;
 fn resetState() void {
     c.ra8_fake_mmap_reset();
     c.ra8_fake_mmio_reset();
-    ra8_core.pin_validator.reset();
+    fw_core.pin_validator.reset();
 }
 
 fn cgcInitWithOscsfPreseed() void {
@@ -88,7 +88,7 @@ test "uart_console_init: TXD pin conflict propagated (line 236)" {
     resetState();
     cgcInitWithOscsfPreseed();
     const txd_pin: c.ra8_port_pin_t = c.k_ra8_board_uart_console_pin_txd;
-    try std.testing.expectEqual(c.k_ra8_ok, ra8_core.pin_validator.claim(txd_pin, "test.txd.conflict"));
+    try std.testing.expectEqual(c.k_ra8_ok, fw_core.pin_validator.claim(txd_pin, "test.txd.conflict"));
     const err = c.ra8_board_uart_console_init(115200);
     try std.testing.expectEqual(c.k_ra8_err_gpio_conflict, err);
 }
@@ -97,7 +97,7 @@ test "uart_console_init: RXD pin conflict propagated (line 243)" {
     resetState();
     cgcInitWithOscsfPreseed();
     const rxd_pin: c.ra8_port_pin_t = c.k_ra8_board_uart_console_pin_rxd;
-    try std.testing.expectEqual(c.k_ra8_ok, ra8_core.pin_validator.claim(rxd_pin, "test.rxd.conflict"));
+    try std.testing.expectEqual(c.k_ra8_ok, fw_core.pin_validator.claim(rxd_pin, "test.rxd.conflict"));
     const err = c.ra8_board_uart_console_init(115200);
     try std.testing.expectEqual(c.k_ra8_err_gpio_conflict, err);
 }

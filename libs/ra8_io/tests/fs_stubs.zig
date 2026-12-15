@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! The ra8_fs facade the format registry (ra8_io_fsfmt_abi.zig) forwards to.
+//! The fw_fs facade the format registry (ra8_io_fsfmt_abi.zig) forwards to.
 //! Every ra8_io test root links the whole archive, so each one pulls these in
 //! with `comptime { _ = @import("fs_stubs.zig"); }`. By default every call
 //! fails with k_ra8_err_not_supported and probe detects nothing; the knobs

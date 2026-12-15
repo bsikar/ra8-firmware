@@ -18,7 +18,7 @@
 #include <stdint.h>
 
 #include "ra8_attributes.h"
-#include "ra8_fs.h"
+#include "fw_fs.h"
 
 /** @brief Fixed private storage bounds for the hosted adapter. */
 typedef enum : uint32_t {
@@ -26,7 +26,7 @@ typedef enum : uint32_t {
   k_mkfontimg_host_name_cap = 256U,  /**< Hosted leaf capacity. */
 } mkfontimg_host_limit_t;
 
-/** @brief Descriptor-backed block-device state bound into `ra8_fs`. */
+/** @brief Descriptor-backed block-device state bound into `fw_fs`. */
 typedef struct {
   uint64_t block_count; /**< Addressable sectors.           */
   uint32_t block_size;  /**< Bytes per sector.              */

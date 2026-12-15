@@ -50,7 +50,7 @@ fn bindStreams(host: *c.ra8_host_t, cfg: *const c.ra8_host_cfg_t) c.ra8_err_t {
 fn bindArena(host: *c.ra8_host_t, cfg: *const c.ra8_host_cfg_t) c.ra8_err_t {
     if (cfg.arena_bytes == 0) return c.k_ra8_ok;
     const base = cfg.arena_base orelse return c.k_ra8_err_invalid_arg;
-    return c.ra8_arena_init(&host.arena, base, cfg.arena_bytes);
+    return c.fw_arena_init(&host.arena, base, cfg.arena_bytes);
 }
 
 fn release(host: *c.ra8_host_t) c.ra8_err_t {
@@ -61,7 +61,7 @@ fn release(host: *c.ra8_host_t) c.ra8_err_t {
     host.fs = null;
     host.output = null;
     host.diagnostic = null;
-    host.arena = std.mem.zeroes(c.ra8_arena_t);
+    host.arena = std.mem.zeroes(c.fw_arena_t);
     host.fs_bound = false;
     host.opened = false;
     return err;

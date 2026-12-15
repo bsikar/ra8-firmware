@@ -24,7 +24,7 @@ const off_target = builtin.target.os.tag != .freestanding;
 
 const tag: [*:0]const u8 = "DFU_KEY";
 
-/// `ra8_err_t` codes (`libs/ra8_core/inc/ra8_err.h`).
+/// `ra8_err_t` codes (`libs/fw_core/inc/ra8_err.h`).
 const Err = struct {
     pub const ok: u16 = 0;
     pub const invalid_arg: u16 = 0x103;
@@ -37,7 +37,7 @@ const Err = struct {
     pub const null_ptr: u16 = 0x504;
 };
 
-const ra8_log_emit_error = @import("ra8_core").log.emitError;
+const ra8_log_emit_error = @import("fw_core").log.emitError;
 const ra8_flash_extra_mram_write = @import("ra8_hal").abi.ra8_flash_extra_mram_write;
 
 /// Mirrors `ra8_dfu_enc_key_provider_t` in `ra8_dfu_enc_key.h`.

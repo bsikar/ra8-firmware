@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Manga reader: baked PNG to JOF tile atlas, pan/zoom over ra8_tile_cache.
+//! Manga reader: baked PNG to JOF tile atlas, pan/zoom over fw_tile_cache.
 
 const std = @import("std");
 const part_a = @import("mg_page_fixture_a.zig");
@@ -199,14 +199,14 @@ extern fn display_init(cfg: *const DisplayCfg, out_handle: *?*anyopaque) c_int;
 extern fn display_get_framebuffer(d: *const anyopaque, out: *DisplayFb) c_int;
 extern fn display_flush(d: *const anyopaque, rect: DisplayRect, hint: u8) c_int;
 extern fn display_full_rect(d: *const anyopaque) DisplayRect;
-extern fn ra8_gfx_init_surface(s: *const Ra8GfxSurface) c_int;
+extern fn fw_gfx_init_surface(s: *const Ra8GfxSurface) c_int;
 
 extern fn jof_work_bytes(max_w: u16, max_h: u16, tile_w: u16, tile_h: u16) u32;
 extern fn jof_memstore_sink(ctx: ?*anyopaque, buf: [*]const u8, len: usize) c_int;
 extern fn jof_memstore_pread(ctx: ?*anyopaque, offset: u64, buf: [*]u8, len: usize, got: *usize) c_int;
 extern fn jof_produce(cfg: *const JofProduceCfg, out_info: *JofInfo) c_int;
 extern fn jof_parse(pread: *const anyopaque, ctx: ?*anyopaque, total_size: u64, out_info: *JofInfo) c_int;
-extern fn ra8_tile_cache_init(tc: *Ra8TileCache, cfg: *const Ra8TileCacheCfg) c_int;
+extern fn fw_tile_cache_init(tc: *Ra8TileCache, cfg: *const Ra8TileCacheCfg) c_int;
 
 extern fn mg_reader_init(r: *MgReader, cfg: *const MgReaderCfg) c_int;
 extern fn mg_reader_tap(r: *MgReader, x: i32, y: i32) bool;
@@ -329,7 +329,7 @@ fn mgBringupPanel() void {
         .stride_bytes = s_fb.stride_bytes,
         .fmt = k_ra8_gfx_format_rgb565,
     };
-    if (ra8_gfx_init_surface(&surface) != k_ra8_ok) mgPanicHalt("ereader-manga: FAIL init\r\n");
+    if (fw_gfx_init_surface(&surface) != k_ra8_ok) mgPanicHalt("ereader-manga: FAIL init\r\n");
 }
 
 fn mgBringupTouch() void {
@@ -396,7 +396,7 @@ fn mgSetupCache() bool {
         .decode = &mg_tile_decode,
         .decode_ctx = &s_tile_src,
     };
-    return ra8_tile_cache_init(&s_cache, &cfg) == k_ra8_ok;
+    return fw_tile_cache_init(&s_cache, &cfg) == k_ra8_ok;
 }
 
 fn mgPresent() void {

@@ -1,12 +1,12 @@
 .{
     .name = "ereader_zoom",
     .stack_bytes = 32768,
-    .description = "Tap-to-zoom viewer: full-screen zoom + panel loupe over a tiled 12 MP page",
+    .description = "Tap-to-zoom viewer: full-screen fw_zoom + panel loupe over a tiled 12 MP page",
     .libs = .{
-        "zoom",
-        "ra8_gfx",
-        "ra8_ui",
-        "ra8_mem",
+        "fw_zoom",
+        "fw_gfx",
+        "fw_ui",
+        "fw_mem",
         "ra8_display_pal",
         "ra8_io_bus",
     },

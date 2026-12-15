@@ -1,4 +1,4 @@
-//! Paired client verifying `ra8_box` Zig C ABI vectors on EK-RA8D2.
+//! Paired client verifying `fw_box` Zig C ABI vectors on EK-RA8D2.
 
 const std = @import("std");
 const vectors = @import("vectors.zig");

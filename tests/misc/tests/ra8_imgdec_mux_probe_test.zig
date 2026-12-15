@@ -5,7 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
-const imgdec = @import("ra8_imgdec");
+const imgdec = @import("fw_imgdec");
 
 const k_png_bytes: usize = 33;
 const k_png_ihdr_w: usize = 16;
@@ -87,14 +87,14 @@ fn internalMakeGif(w: u32, h: u32) void {
 
 fn internalBuild(mux: *imgdec.Mux, a: ?*FakeBackend, b: ?*FakeBackend) !void {
     mux.* = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, imgdec.c_abi.ra8_imgdec_mux_init(mux));
+    try std.testing.expectEqual(c.k_ra8_ok, imgdec.c_abi.fw_imgdec_mux_init(mux));
     if (a) |pa| {
         const dec: imgdec.Handle = .{ .iface = &s_fake_iface, .ctx = pa };
-        try std.testing.expectEqual(c.k_ra8_ok, imgdec.c_abi.ra8_imgdec_mux_add(mux, &dec));
+        try std.testing.expectEqual(c.k_ra8_ok, imgdec.c_abi.fw_imgdec_mux_add(mux, &dec));
     }
     if (b) |pb| {
         const dec: imgdec.Handle = .{ .iface = &s_fake_iface, .ctx = pb };
-        try std.testing.expectEqual(c.k_ra8_ok, imgdec.c_abi.ra8_imgdec_mux_add(mux, &dec));
+        try std.testing.expectEqual(c.k_ra8_ok, imgdec.c_abi.fw_imgdec_mux_add(mux, &dec));
     }
 }
 
@@ -119,7 +119,7 @@ test "a probe names the container, its size, and who would decode it" {
     var member: ?*const imgdec.Handle = null;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        imgdec.c_abi.ra8_imgdec_mux_probe(
+        imgdec.c_abi.fw_imgdec_mux_probe(
             &mux,
             &g_png,
             @intCast(g_png.len),
@@ -151,7 +151,7 @@ test "a caller wanting only the geometry passes no member out" {
     var geom: imgdec.Geom = .{};
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        imgdec.c_abi.ra8_imgdec_mux_probe(
+        imgdec.c_abi.fw_imgdec_mux_probe(
             &mux,
             &g_gif,
             @intCast(g_gif.len),
@@ -181,7 +181,7 @@ test "a member opening the container but not the layout does not serve it" {
     var member: ?*const imgdec.Handle = null;
     try std.testing.expectEqual(
         c.k_ra8_err_not_supported,
-        imgdec.c_abi.ra8_imgdec_mux_probe(
+        imgdec.c_abi.fw_imgdec_mux_probe(
             &mux,
             &g_png,
             @intCast(g_png.len),
@@ -196,7 +196,7 @@ test "a member opening the container but not the layout does not serve it" {
 
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        imgdec.c_abi.ra8_imgdec_mux_probe(
+        imgdec.c_abi.fw_imgdec_mux_probe(
             &mux,
             &g_png,
             @intCast(g_png.len),
@@ -229,7 +229,7 @@ test "a routed member too small for the image refuses, it does not fall through"
     var member: ?*const imgdec.Handle = null;
     try std.testing.expectEqual(
         c.k_ra8_err_not_supported,
-        imgdec.c_abi.ra8_imgdec_mux_probe(
+        imgdec.c_abi.fw_imgdec_mux_probe(
             &mux,
             &g_png,
             @intCast(g_png.len),
@@ -243,7 +243,7 @@ test "a routed member too small for the image refuses, it does not fall through"
     try internalBuild(&mux, &big, &small);
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        imgdec.c_abi.ra8_imgdec_mux_probe(
+        imgdec.c_abi.fw_imgdec_mux_probe(
             &mux,
             &g_png,
             @intCast(g_png.len),
@@ -274,7 +274,7 @@ test "bytes carrying no signature are refused the way a decode refuses them" {
     var member: ?*const imgdec.Handle = null;
     try std.testing.expectEqual(
         c.k_ra8_err_not_supported,
-        imgdec.c_abi.ra8_imgdec_mux_probe(
+        imgdec.c_abi.fw_imgdec_mux_probe(
             &mux,
             &k_junk,
             @intCast(k_junk.len),
@@ -301,7 +301,7 @@ test "a signature the geometry reader cannot finish is not an ok probe" {
 
     var geom: imgdec.Geom = .{};
     var member: ?*const imgdec.Handle = null;
-    const err = imgdec.c_abi.ra8_imgdec_mux_probe(
+    const err = imgdec.c_abi.fw_imgdec_mux_probe(
         &mux,
         &g_png,
         k_png_truncate,
@@ -333,24 +333,24 @@ test "every guard refuses before a member is consulted" {
 
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
-        imgdec.c_abi.ra8_imgdec_mux_probe(&mux, null, len, imgdec.Pixel.rgba8888, &geom, @ptrCast(&member)),
+        imgdec.c_abi.fw_imgdec_mux_probe(&mux, null, len, imgdec.Pixel.rgba8888, &geom, @ptrCast(&member)),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
-        imgdec.c_abi.ra8_imgdec_mux_probe(&mux, &g_png, len, imgdec.Pixel.rgba8888, null, @ptrCast(&member)),
+        imgdec.c_abi.fw_imgdec_mux_probe(&mux, &g_png, len, imgdec.Pixel.rgba8888, null, @ptrCast(&member)),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
-        imgdec.c_abi.ra8_imgdec_mux_probe(null, &g_png, len, imgdec.Pixel.rgba8888, &geom, @ptrCast(&member)),
+        imgdec.c_abi.fw_imgdec_mux_probe(null, &g_png, len, imgdec.Pixel.rgba8888, &geom, @ptrCast(&member)),
     );
 
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        imgdec.c_abi.ra8_imgdec_mux_probe(&mux, &g_png, len, imgdec.Pixel.none, &geom, @ptrCast(&member)),
+        imgdec.c_abi.fw_imgdec_mux_probe(&mux, &g_png, len, imgdec.Pixel.none, &geom, @ptrCast(&member)),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        imgdec.c_abi.ra8_imgdec_mux_probe(
+        imgdec.c_abi.fw_imgdec_mux_probe(
             &mux,
             &g_png,
             len,
@@ -362,14 +362,14 @@ test "every guard refuses before a member is consulted" {
 
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_size,
-        imgdec.c_abi.ra8_imgdec_mux_probe(&mux, &g_png, 0, imgdec.Pixel.rgba8888, &geom, @ptrCast(&member)),
+        imgdec.c_abi.fw_imgdec_mux_probe(&mux, &g_png, 0, imgdec.Pixel.rgba8888, &geom, @ptrCast(&member)),
     );
 
     var empty: imgdec.Mux = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, imgdec.c_abi.ra8_imgdec_mux_init(&empty));
+    try std.testing.expectEqual(c.k_ra8_ok, imgdec.c_abi.fw_imgdec_mux_init(&empty));
     try std.testing.expectEqual(
         c.k_ra8_err_not_initialized,
-        imgdec.c_abi.ra8_imgdec_mux_probe(&empty, &g_png, len, imgdec.Pixel.rgba8888, &geom, @ptrCast(&member)),
+        imgdec.c_abi.fw_imgdec_mux_probe(&empty, &g_png, len, imgdec.Pixel.rgba8888, &geom, @ptrCast(&member)),
     );
 
     try std.testing.expectEqual(imgdec.Format.none, geom.format);
@@ -393,10 +393,10 @@ test "a one-member set answers exactly what probing that backend answers" {
     var through: imgdec.Geom = .{};
     const len: u32 = @intCast(g_png.len);
 
-    try std.testing.expectEqual(c.k_ra8_ok, imgdec.c_abi.ra8_imgdec_probe(&dec, &g_png, len, &direct));
+    try std.testing.expectEqual(c.k_ra8_ok, imgdec.c_abi.fw_imgdec_probe(&dec, &g_png, len, &direct));
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        imgdec.c_abi.ra8_imgdec_mux_probe(&mux, &g_png, len, imgdec.Pixel.rgba8888, &through, null),
+        imgdec.c_abi.fw_imgdec_mux_probe(&mux, &g_png, len, imgdec.Pixel.rgba8888, &through, null),
     );
 
     try std.testing.expectEqual(direct.format, through.format);

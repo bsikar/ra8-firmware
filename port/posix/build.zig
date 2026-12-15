@@ -80,8 +80,8 @@ pub fn build(b: *std.Build) void {
 
     const if_lib = b.dependency("ra8_if", .{ .target = target, .optimize = optimize }).artifact("if");
     const io_lib = b.dependency("ra8_io", .{ .target = target, .optimize = optimize }).artifact("ra8_io");
-    const mem_lib = b.dependency("ra8_mem", .{ .target = target, .optimize = optimize }).artifact("ra8_mem");
-    const core_lib = b.dependency("ra8_core", .{ .target = target, .optimize = optimize }).artifact("ra8_core");
+    const mem_lib = b.dependency("fw_mem", .{ .target = target, .optimize = optimize }).artifact("fw_mem");
+    const core_lib = b.dependency("fw_core", .{ .target = target, .optimize = optimize }).artifact("fw_core");
 
     const inc_trees = [_]std.Build.LazyPath{
         if_lib.getEmittedIncludeTree(),

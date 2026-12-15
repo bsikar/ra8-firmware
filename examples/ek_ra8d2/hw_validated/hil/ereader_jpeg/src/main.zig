@@ -51,8 +51,8 @@ const k_msg_eol = "\r\n";
 extern fn ra8_board_bringup(cfg: ?*const Ra8BoardBringupCfg, out: ?*Ra8BoardBringupOut) callconv(.c) u16;
 extern fn ra8_board_uart_console_write(data: ?[*]const u8, len: usize) callconv(.c) u16;
 extern fn ra8_isr_globals_enable() callconv(.c) void;
-extern fn ra8_gfx_init(fb: ?*anyopaque, w: u16, h: u16, fmt: u8) callconv(.c) u16;
-extern fn ra8_gfx_clear(color: u32) callconv(.c) u16;
+extern fn fw_gfx_init(fb: ?*anyopaque, w: u16, h: u16, fmt: u8) callconv(.c) u16;
+extern fn fw_gfx_clear(color: u32) callconv(.c) u16;
 extern fn ra8_img_decode_blit(arena: ?*Ra8ImgArena, bytes: ?[*]const u8, len: usize, dst_x: i32, dst_y: i32, box_w: i32, box_h: i32, out_w: ?*i32, out_h: ?*i32) callconv(.c) u16;
 
 fn ivPrint(msg: []const u8) void {
@@ -117,10 +117,10 @@ pub export fn main() callconv(.c) void {
     ra8_isr_globals_enable();
     ivPrint(k_msg_boot);
 
-    if (ra8_gfx_init(&s_framebuffer, @intCast(k_iv_fb_w), @intCast(k_iv_fb_h), k_ra8_gfx_format_rgb565) != k_ra8_ok) {
+    if (fw_gfx_init(&s_framebuffer, @intCast(k_iv_fb_w), @intCast(k_iv_fb_h), k_ra8_gfx_format_rgb565) != k_ra8_ok) {
         ivPanicHalt();
     }
-    _ = ra8_gfx_clear(k_iv_col_bg);
+    _ = fw_gfx_clear(k_iv_col_bg);
 
     var arena = Ra8ImgArena{
         .base = &s_img_arena,

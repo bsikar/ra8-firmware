@@ -128,7 +128,7 @@ pub fn buildLxNorFakeRamLib(
     target: std.Build.ResolvedTarget,
     optimize: std.lang.Optimize,
     c6proto: *std.Build.Dependency,
-    ra8_zig_levelx: *std.Build.Dependency,
+    ra8_levelx: *std.Build.Dependency,
 ) *std.Build.Step.Compile {
     const translator = makeTranslator(b, target, optimize, "lx_nor_fake_ram_c",
         \\#include "lx_api.h"
@@ -136,7 +136,7 @@ pub fn buildLxNorFakeRamLib(
         \\
     , c6proto);
     translator.defineCMacro("LX_STANDALONE_ENABLE", "1");
-    translator.addIncludePath(ra8_zig_levelx.namedWriteFiles("lx_headers").getDirectory());
+    translator.addIncludePath(ra8_levelx.namedWriteFiles("lx_headers").getDirectory());
 
     const mod = b.createModule(.{
         .root_source_file = b.path("mocks/src/lx_nor_fake_ram.zig"),
@@ -179,14 +179,14 @@ pub fn buildC6ModelLib(
         \\#include <stddef.h>
         \\#include <stdint.h>
         \\#include <stdbool.h>
-        \\#include "ra8_c6link.h"
-        \\#include "ra8_c6link_internal.h"
-        \\#include "ra8_c6link_wifi.h"
+        \\#include "fw_c6link.h"
+        \\#include "fw_c6link_internal.h"
+        \\#include "fw_c6link_wifi.h"
         \\#include "ra8_err.h"
         \\
     , c6proto);
-    translator.addIncludePath(b.path("../libs/ra8_c6link/inc"));
-    translator.addIncludePath(b.path("../libs/ra8_c6link/src"));
+    translator.addIncludePath(b.path("../libs/fw_c6link/inc"));
+    translator.addIncludePath(b.path("../libs/fw_c6link/src"));
 
     const mod = b.createModule(.{
         .root_source_file = b.path("mocks/src/ra8_c6_model.zig"),
@@ -218,13 +218,13 @@ pub fn buildSupportC6linkModelLib(
         \\#include <stddef.h>
         \\#include <stdint.h>
         \\#include <stdbool.h>
-        \\#include "ra8_c6link.h"
-        \\#include "ra8_c6link_wifi.h"
+        \\#include "fw_c6link.h"
+        \\#include "fw_c6link_wifi.h"
         \\#include "ra8_err.h"
         \\
     , c6proto);
-    translator.addIncludePath(b.path("../libs/ra8_c6link/inc"));
-    translator.addIncludePath(b.path("../libs/ra8_c6link/src"));
+    translator.addIncludePath(b.path("../libs/fw_c6link/inc"));
+    translator.addIncludePath(b.path("../libs/fw_c6link/src"));
 
     const mod = b.createModule(.{
         .root_source_file = b.path("support/zig/ra8_c6link_model_test.zig"),

@@ -3,7 +3,7 @@
 //!
 //! Host parity and execution tests proving `ra8_box_pair_zig` matches
 //! `vectors.json` field-for-field and executes
-//! every vector cleanly against `libra8_box.a`.
+//! every vector cleanly against `libfw_box.a`.
 
 const std = @import("std");
 const pair = @import("ra8_box_pair_zig");
@@ -97,7 +97,7 @@ test "Zig constants match canonical vectors.json" {
     const zc = vectors.constants;
 
     try std.testing.expectEqual(@as(u32, 1), parsed.value.schema);
-    try std.testing.expectEqualStrings("ra8_box", parsed.value.library);
+    try std.testing.expectEqualStrings("fw_box", parsed.value.library);
     try std.testing.expectEqual(jc.k_ra8_box_none, zc.k_ra8_box_none);
     try std.testing.expectEqual(jc.k_ra8_box_no_colour, zc.k_ra8_box_no_colour);
     try std.testing.expectEqual(jc.k_ra8_box_stack_v, zc.k_ra8_box_stack_v);

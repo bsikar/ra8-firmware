@@ -20,11 +20,11 @@ fn hasStr(list: []const []const u8, needle: []const u8) bool {
 test "vendored stb, miniz, and xz flag sets preserve SOUP isolate defines" {
     try std.testing.expect(soup.soup_wno_common.len > 0);
     try std.testing.expect(soup.soup_wno_c.len > 0);
-    try std.testing.expect(hasStr(arm.definesForLibraries(&.{"epub"}), "-DMINIZ_NO_STDIO"));
-    try std.testing.expect(!hasStr(arm.definesForLibraries(&.{"epub"}), "-DMINIZ_NO_ARCHIVE_APIS"));
+    try std.testing.expect(hasStr(arm.definesForLibraries(&.{"fw_epub"}), "-DMINIZ_NO_STDIO"));
+    try std.testing.expect(!hasStr(arm.definesForLibraries(&.{"fw_epub"}), "-DMINIZ_NO_ARCHIVE_APIS"));
     try std.testing.expect(hasStr(arm.definesForLibraries(&.{"miniz"}), "-DMINIZ_NO_ARCHIVE_APIS"));
-    try std.testing.expect(arm.needsMathLib(&.{"reflow"}));
-    try std.testing.expect(!arm.needsMathLib(&.{"webp"}));
+    try std.testing.expect(arm.needsMathLib(&.{"fw_reflow"}));
+    try std.testing.expect(!arm.needsMathLib(&.{"fw_webp"}));
 }
 
 test "universal shared_libs include directories are populated" {
@@ -33,5 +33,5 @@ test "universal shared_libs include directories are populated" {
 
 test "per-TU ARM SOUP flags isolate vendored parsers from first-party sources" {
     try std.testing.expectEqual(@as(usize, 0), arm.compileOptionsFor("apps/board/stand_alone/ereader/src/main.zig").len);
-    try std.testing.expectEqual(@as(usize, 0), arm.compileOptionsFor("apps/shared_libs/reflow/src/reflow_render.zig").len);
+    try std.testing.expectEqual(@as(usize, 0), arm.compileOptionsFor("apps/shared_libs/fw_reflow/src/reflow_render.zig").len);
 }

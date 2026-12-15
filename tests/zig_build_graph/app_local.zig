@@ -88,7 +88,7 @@ pub const AppLocal = struct {
     /// NS image's load and run bases on every one of its units. See
     /// ns_linker_script.memoryMapDefines.
     ns_memory_map: bool = false,
-    /// Run tools/font_to_c on libs/ra8_fonts/literata_latin1.ttf and compile it into the app.
+    /// Run tools/font_to_c on libs/fw_fonts/literata_latin1.ttf and compile it into the app.
     baked_font: bool = false,
     /// Additional per-target C compile options applied after target dialect flags.
     compile_options: []const []const u8 = &.{},
@@ -342,7 +342,7 @@ pub fn appendCompileDbEntries(
     }
 }
 
-/// Compile `libs/ra8_fonts/literata_latin1.zig` (`@embedFile("literata_latin1.ttf")`)
+/// Compile `libs/fw_fonts/literata_latin1.zig` (`@embedFile("literata_latin1.ttf")`)
 /// into a Cortex-M object exporting `g_ra8_font_literata_latin1` and
 /// `g_ra8_font_literata_latin1_len`.
 pub fn addLiterataLatin1Obj(
@@ -351,14 +351,14 @@ pub fn addLiterataLatin1Obj(
     optimize: std.lang.OptimizeMode,
 ) std.Build.LazyPath {
     const mod = b.createModule(.{
-        .root_source_file = b.path("libs/ra8_fonts/literata_latin1.zig"),
+        .root_source_file = b.path("libs/fw_fonts/literata_latin1.zig"),
         .target = target,
         .optimize = optimize,
         .unwind_tables = .none,
         .single_threaded = true,
     });
     const obj = b.addObject(.{
-        .name = "ra8_font_literata_latin1",
+        .name = "fw_font_literata_latin1",
         .root_module = mod,
     });
     obj.bundle_compiler_rt = false;

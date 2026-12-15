@@ -14,7 +14,7 @@ const zigcc_toolchain = @import("zigcc_toolchain.zig");
 const CrossApp = app_table.CrossApp;
 
 /// The app's Zig main as one relocatable M85 object. Unwind tables off, as
-/// in ra8_core's archive: an .ARM.exidx entry names __aeabi_unwind_cpp_pr0,
+/// in fw_core's archive: an .ARM.exidx entry names __aeabi_unwind_cpp_pr0,
 /// which the app's link does not resolve.
 pub fn zigMain(
     b: *std.Build,
@@ -33,7 +33,7 @@ pub fn zigMain(
     // so they arrive by name.
     var has_rtos = false;
     for (app.zig_main_imports) |import| {
-        if (std.mem.eql(u8, import.name, "ra8_zig_rtos")) has_rtos = true;
+        if (std.mem.eql(u8, import.name, "fw_rtos")) has_rtos = true;
         const imp_mod = if (import.dep) |dep_name|
             b.dependency(dep_name, .{}).module(import.module.?)
         else
@@ -46,8 +46,8 @@ pub fn zigMain(
         module.addImport(import.name, imp_mod);
     }
     if (!has_rtos) {
-        module.addImport("ra8_zig_rtos", b.createModule(.{
-            .root_source_file = b.path("libs/ra8_zig_rtos/src/root.zig"),
+        module.addImport("fw_rtos", b.createModule(.{
+            .root_source_file = b.path("libs/fw_rtos/src/root.zig"),
             .target = target,
             .optimize = optimize,
             .unwind_tables = .none,
@@ -110,11 +110,11 @@ pub fn zigNscObject(
     options.addOption([]const []const u8, "modules", nsc_opts.modules);
     module.addOptions("nsc_options", options);
     const dep_args = .{ .target = target, .optimize = optimize };
-    module.addImport("ra8_core", b.dependency("ra8_core", dep_args).module("ra8_core"));
+    module.addImport("fw_core", b.dependency("fw_core", dep_args).module("fw_core"));
     module.addImport("ra8_hal", b.dependency("ra8_hal", dep_args).module("ra8_hal"));
     module.addImport("ra8_board_ek_ra8d2", b.dependency("ra8_board_ek_ra8d2", dep_args).module("ra8_board_ek_ra8d2"));
     module.addImport("ra8_net_pal", b.dependency("ra8_net_pal", dep_args).module("ra8_net_pal"));
-    module.addImport("ra8_secure_app", b.dependency("ra8_secure_app", dep_args).module("ra8_secure_app"));
+    module.addImport("fw_secure_app", b.dependency("fw_secure_app", dep_args).module("fw_secure_app"));
     const object = b.addObject(.{
         .name = b.fmt("{s}_ra8_nsc", .{app.name}),
         .root_module = module,

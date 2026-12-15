@@ -277,7 +277,7 @@ export fn ra8_usb_hmsc_write10(_: u8, _: u32, _: u16, _: ?[*]const u8) u16 {
 export fn ra8_usb_hmsc_read_capacity(_: u8, _: *u32, _: *u32) u16 {
     return 0;
 }
-// The format registry forwards to ra8_fs; these stubs stand in for it.
+// The format registry forwards to fw_fs; these stubs stand in for it.
 comptime {
     _ = @import("fs_stubs.zig");
     _ = @import("fs_stubs.zig").Exports;

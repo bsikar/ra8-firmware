@@ -1,0 +1,559 @@
+//! SPDX-License-Identifier: MIT
+//! Copyright (c) 2026 Brighton Sikarskie
+//!
+//! Apache NimBLE C-ABI compatibility layer backed by first-party `ra8_ble_host`.
+//! Zero heap allocation; runs on both host NPL shims and Cortex-M85 ThreadX.
+
+const std = @import("std");
+const ble = @import("ra8_ble_host");
+const types = ble.types;
+const gap = ble.gap;
+const host = ble.host;
+const gatt = ble.gatt;
+const hci = ble.hci;
+
+const is_64 = @sizeOf(usize) == 8;
+
+const k_mbuf_count: usize = 16;
+const k_mbuf_cap: usize = 288;
+const k_evt_buf_count: usize = 16;
+const k_evt_buf_cap: usize = 260;
+const k_rx_slots: usize = 16;
+const k_h4_cmd: u8 = 0x01;
+const k_h4_acl: u8 = 0x02;
+const k_h4_evt: u8 = 0x04;
+
+pub const OsMbufPkthdr = extern struct {
+    omp_len: u16 = 0,
+    omp_flags: u16 = 0,
+};
+
+pub const OsMbuf = extern struct {
+    om_data: ?[*]u8 = null,
+    om_flags: u16 = 0,
+    om_pkthdr_len: u8 = 0,
+    om_len: u16 = 0,
+    om_omp: ?*OsMbufPkthdr = null,
+    om_next: ?*OsMbuf = null,
+    om_databuf: ?[*]u8 = null,
+};
+
+const RxSlot = struct {
+    in_use: bool = false,
+    len: u16 = 0,
+    pkt: [k_evt_buf_cap]u8 = @splat(0),
+    ev: [32]u8 align(8) = @splat(0),
+};
+
+const GapEventFn = *const fn (*BleGapEvent, ?*anyopaque) callconv(.c) c_int;
+const SyncCb = *const fn () callconv(.c) void;
+
+const BleGapConnDesc = extern struct {
+    bytes: [44]u8 align(2) = @splat(0),
+};
+
+const BleGapEvent = extern struct {
+    type: u8 = 0,
+    rest: [if (is_64) 55 else 51]u8 = @splat(0),
+};
+
+const BleGapAdvParams = extern struct {
+    conn_mode: u8 = 0,
+    disc_mode: u8 = 0,
+    itvl_min: u16 = 0,
+    itvl_max: u16 = 0,
+    channel_map: u8 = 0,
+    filter_policy: u8 = 0,
+    high_duty_cycle: u8 = 0,
+    _pad: u8 = 0,
+};
+
+const BleUuid16 = extern struct {
+    uuid_type: u8 = 16,
+    value: u16 = 0,
+};
+
+extern fn ble_npl_eventq_init(evq: ?*anyopaque) callconv(.c) void;
+extern fn ble_npl_eventq_put(evq: ?*anyopaque, ev: ?*anyopaque) callconv(.c) void;
+extern fn ble_npl_eventq_get(evq: ?*anyopaque, tmo: u32) callconv(.c) ?*anyopaque;
+extern fn ble_npl_event_init(ev: ?*anyopaque, fn_cb: ?*const anyopaque, arg: ?*anyopaque) callconv(.c) void;
+extern fn ble_npl_event_run(ev: ?*anyopaque) callconv(.c) void;
+extern fn ble_npl_time_get() callconv(.c) u32;
+extern fn ble_npl_hw_enter_critical() callconv(.c) u32;
+extern fn ble_npl_hw_exit_critical(ctx: u32) callconv(.c) void;
+extern fn ble_transport_ll_init() callconv(.c) void;
+extern fn ble_transport_to_ll_cmd_impl(buf: ?*anyopaque) callconv(.c) c_int;
+extern fn ble_transport_to_ll_acl_impl(om: ?*OsMbuf) callconv(.c) c_int;
+
+pub export var ble_hs_cfg: [if (is_64) 88 else 44]u8 align(@alignOf(usize)) = @splat(0);
+
+var s_dflt_eventq: [560]u8 align(8) = @splat(0);
+var s_sync_ev: [32]u8 align(8) = @splat(0);
+var s_rx_slots: [k_rx_slots]RxSlot = @splat(.{});
+var s_mbufs: [k_mbuf_count]OsMbuf = @splat(.{});
+var s_mbuf_hdrs: [k_mbuf_count]OsMbufPkthdr = @splat(.{});
+var s_mbuf_bufs: [k_mbuf_count][k_mbuf_cap]u8 = @splat(@splat(0));
+var s_mbuf_used: [k_mbuf_count]bool = @splat(false);
+var s_evt_bufs: [k_evt_buf_count][k_evt_buf_cap]u8 = @splat(@splat(0));
+var s_evt_used: [k_evt_buf_count]bool = @splat(false);
+
+var s_prng_state: u64 = 0x243F6A8885A308D3;
+var s_gap_cb: ?GapEventFn = null;
+var s_gap_arg: ?*anyopaque = null;
+var s_dev_name: [32]u8 = init_name: {
+    var b: [32]u8 = @splat(0);
+    @memcpy(b[0..8], "EK-RA8D2");
+    break :init_name b;
+};
+var s_dev_name_len: u8 = 8;
+var s_battery_pct: u8 = 85;
+var s_services_inited: bool = false;
+
+fn rngFill(_: ?*anyopaque, out: []u8) void {
+    s_prng_state ^= @as(u64, ble_npl_time_get()) +% 0x9E3779B97F4A7C15;
+    for (out) |*b| {
+        s_prng_state ^= s_prng_state << 13;
+        s_prng_state ^= s_prng_state >> 7;
+        s_prng_state ^= s_prng_state << 17;
+        b.* = @truncate(s_prng_state);
+    }
+}
+
+fn llTransportSend(_: ?*anyopaque, h4_pkt: []const u8) types.BleError!void {
+    if (h4_pkt.len < 2) return error.InvalidLength;
+    switch (h4_pkt[0]) {
+        k_h4_cmd => {
+            const payload = h4_pkt[1..];
+            if (payload.len > k_evt_buf_cap) return error.BufferTooSmall;
+            const buf = ble_transport_alloc_evt(0) orelse return error.OutOfResources;
+            const dst: [*]u8 = @ptrCast(buf);
+            @memcpy(dst[0..payload.len], payload);
+            if (ble_transport_to_ll_cmd_impl(buf) != 0) return error.TransportFailed;
+        },
+        k_h4_acl => {
+            const payload = h4_pkt[1..];
+            const om = ble_transport_alloc_acl_from_ll() orelse return error.OutOfResources;
+            if (os_mbuf_append(om, payload.ptr, @intCast(payload.len)) != 0) {
+                _ = os_mbuf_free_chain(om);
+                return error.BufferTooSmall;
+            }
+            if (ble_transport_to_ll_acl_impl(om) != 0) return error.TransportFailed;
+        },
+        else => return error.InvalidPacketType,
+    }
+}
+
+const k_transport = types.Transport{ .ctx = null, .send_h4 = llTransportSend };
+const k_rng = types.Rng{ .ctx = null, .fill_bytes = rngFill };
+
+var s_host: host.Host = host.Host.init(k_transport, k_rng);
+
+fn readUsizeAt(bytes: []const u8, off: usize) usize {
+    return std.mem.readInt(usize, bytes[off..][0..@sizeOf(usize)], .little);
+}
+
+fn writeIntAt(comptime T: type, dst: [*]u8, off: usize, val: T) void {
+    std.mem.writeInt(T, dst[off..][0..@sizeOf(T)], val, .little);
+}
+
+fn emitGapEvent(ev: *BleGapEvent) void {
+    if (s_gap_cb) |cb| {
+        _ = cb(ev, s_gap_arg);
+    }
+}
+
+fn onHostEvent(_: ?*anyopaque, ev: host.Event) void {
+    switch (ev) {
+        .gap => |gev| switch (gev) {
+            .synced => {
+                const ptr = readUsizeAt(&ble_hs_cfg, if (is_64) 32 else 16);
+                if (ptr != 0) {
+                    const cb: SyncCb = @ptrFromInt(ptr);
+                    cb();
+                }
+            },
+            .connected => |c_ev| {
+                var gev_c = BleGapEvent{ .type = 0 };
+                const raw: [*]u8 = @ptrCast(&gev_c);
+                writeIntAt(c_int, raw, if (is_64) 8 else 4, 0);
+                writeIntAt(u16, raw, if (is_64) 12 else 8, c_ev.conn_handle);
+                emitGapEvent(&gev_c);
+            },
+            .connect_failed => |st| {
+                var gev_c = BleGapEvent{ .type = 0 };
+                const raw: [*]u8 = @ptrCast(&gev_c);
+                writeIntAt(c_int, raw, if (is_64) 8 else 4, @intCast(st));
+                emitGapEvent(&gev_c);
+            },
+            .disconnected => |d_ev| {
+                var gev_c = BleGapEvent{ .type = 1 };
+                const raw: [*]u8 = @ptrCast(&gev_c);
+                writeIntAt(c_int, raw, if (is_64) 8 else 4, @intCast(d_ev.reason));
+                writeIntAt(u16, raw, if (is_64) 44 else 40, d_ev.conn_handle);
+                emitGapEvent(&gev_c);
+            },
+            .adv_failed => |st| {
+                var gev_c = BleGapEvent{ .type = 9 };
+                const raw: [*]u8 = @ptrCast(&gev_c);
+                writeIntAt(c_int, raw, if (is_64) 8 else 4, @intCast(st));
+                emitGapEvent(&gev_c);
+            },
+            else => {},
+        },
+        .gatt_server => |sev| switch (sev) {
+            .mtu_changed => |m| {
+                var gev_c = BleGapEvent{ .type = 15 };
+                const raw: [*]u8 = @ptrCast(&gev_c);
+                writeIntAt(u16, raw, if (is_64) 8 else 4, m.conn_handle);
+                writeIntAt(u16, raw, if (is_64) 12 else 8, m.mtu);
+                emitGapEvent(&gev_c);
+            },
+            .subscribe => |sub| {
+                var gev_c = BleGapEvent{ .type = 14 };
+                const raw: [*]u8 = @ptrCast(&gev_c);
+                writeIntAt(u16, raw, if (is_64) 8 else 4, sub.conn_handle);
+                writeIntAt(u16, raw, if (is_64) 10 else 6, sub.value_handle);
+                emitGapEvent(&gev_c);
+            },
+            else => {},
+        },
+        else => {},
+    }
+}
+
+fn syncEventCb(_: ?*anyopaque) callconv(.c) void {
+    s_host.startSync() catch {};
+}
+
+fn rxEventCb(ev_opt: ?*anyopaque) callconv(.c) void {
+    const ev = ev_opt orelse return;
+    const base = @intFromPtr(&s_rx_slots[0].ev);
+    const cur = @intFromPtr(ev);
+    if (cur < base) return;
+    const idx = (cur - base) / @sizeOf(RxSlot);
+    if (idx >= k_rx_slots) return;
+
+    var local: [k_evt_buf_cap]u8 = undefined;
+    var n: usize = 0;
+    const crit = ble_npl_hw_enter_critical();
+    if (s_rx_slots[idx].in_use) {
+        n = @min(s_rx_slots[idx].len, k_evt_buf_cap);
+        @memcpy(local[0..n], s_rx_slots[idx].pkt[0..n]);
+        s_rx_slots[idx].in_use = false;
+        s_rx_slots[idx].len = 0;
+    }
+    ble_npl_hw_exit_critical(crit);
+    if (n > 0) {
+        s_host.onH4Rx(local[0..n]) catch {};
+    }
+}
+
+fn pushRxPacket(h4_pkt: []const u8) c_int {
+    if (h4_pkt.len == 0 or h4_pkt.len > k_evt_buf_cap) return -1;
+    const crit = ble_npl_hw_enter_critical();
+    var found: ?usize = null;
+    for (&s_rx_slots, 0..) |*slot, i| {
+        if (!slot.in_use) {
+            slot.in_use = true;
+            slot.len = @intCast(h4_pkt.len);
+            @memcpy(slot.pkt[0..h4_pkt.len], h4_pkt);
+            found = i;
+            break;
+        }
+    }
+    ble_npl_hw_exit_critical(crit);
+    const idx = found orelse return -1;
+    ble_npl_event_init(&s_rx_slots[idx].ev, @ptrCast(&rxEventCb), null);
+    ble_npl_eventq_put(&s_dflt_eventq, &s_rx_slots[idx].ev);
+    return 0;
+}
+
+pub export fn ble_transport_alloc_evt(_: c_int) callconv(.c) ?*anyopaque {
+    const crit = ble_npl_hw_enter_critical();
+    defer ble_npl_hw_exit_critical(crit);
+    for (&s_evt_used, 0..) |*used, i| {
+        if (!used.*) {
+            used.* = true;
+            s_evt_bufs[i] = @splat(0);
+            return @ptrCast(&s_evt_bufs[i][0]);
+        }
+    }
+    return null;
+}
+
+pub export fn ble_transport_free(buf_opt: ?*anyopaque) callconv(.c) void {
+    const buf = buf_opt orelse return;
+    const addr = @intFromPtr(buf);
+    const crit = ble_npl_hw_enter_critical();
+    defer ble_npl_hw_exit_critical(crit);
+    for (&s_evt_bufs, 0..) |*arr, i| {
+        if (addr == @intFromPtr(&arr.*[0])) {
+            s_evt_used[i] = false;
+            return;
+        }
+    }
+}
+
+pub export fn os_msys_get_pkthdr(_: u16, _: u16) callconv(.c) ?*OsMbuf {
+    const crit = ble_npl_hw_enter_critical();
+    defer ble_npl_hw_exit_critical(crit);
+    for (&s_mbuf_used, 0..) |*used, i| {
+        if (!used.*) {
+            used.* = true;
+            s_mbuf_hdrs[i] = .{};
+            s_mbufs[i] = .{
+                .om_data = &s_mbuf_bufs[i],
+                .om_flags = 0,
+                .om_pkthdr_len = 0,
+                .om_len = 0,
+                .om_omp = &s_mbuf_hdrs[i],
+                .om_next = null,
+                .om_databuf = &s_mbuf_bufs[i],
+            };
+            return &s_mbufs[i];
+        }
+    }
+    return null;
+}
+
+pub export fn ble_transport_alloc_acl_from_ll() callconv(.c) ?*OsMbuf {
+    return os_msys_get_pkthdr(0, 0);
+}
+
+pub export fn os_mbuf_len(om_opt: ?*const OsMbuf) callconv(.c) u16 {
+    const om = om_opt orelse return 0;
+    return om.om_len;
+}
+
+pub export fn os_mbuf_append(om_opt: ?*OsMbuf, data_opt: ?*const anyopaque, len: u16) callconv(.c) c_int {
+    const om = om_opt orelse return -1;
+    if (len == 0) return 0;
+    const data: [*]const u8 = @ptrCast(data_opt orelse return -1);
+    const buf = om.om_data orelse return -1;
+    if (@as(usize, om.om_len) + @as(usize, len) > k_mbuf_cap) return -1;
+    @memcpy(buf[om.om_len .. om.om_len + len], data[0..len]);
+    om.om_len += len;
+    if (om.om_omp) |hdr| hdr.omp_len = om.om_len;
+    return 0;
+}
+
+pub export fn os_mbuf_copydata(om_opt: ?*const OsMbuf, off: c_int, len: c_int, dst_opt: ?*anyopaque) callconv(.c) c_int {
+    const om = om_opt orelse return -1;
+    if (off < 0 or len < 0) return -1;
+    const uoff: usize = @intCast(off);
+    const ulen: usize = @intCast(len);
+    if (ulen == 0) return 0;
+    if (uoff + ulen > om.om_len) return -1;
+    const src = om.om_data orelse return -1;
+    const dst: [*]u8 = @ptrCast(dst_opt orelse return -1);
+    @memcpy(dst[0..ulen], src[uoff .. uoff + ulen]);
+    return 0;
+}
+
+pub export fn os_mbuf_free_chain(om_opt: ?*OsMbuf) callconv(.c) c_int {
+    const om = om_opt orelse return 0;
+    const addr = @intFromPtr(om);
+    const crit = ble_npl_hw_enter_critical();
+    defer ble_npl_hw_exit_critical(crit);
+    for (&s_mbufs, 0..) |*slot, i| {
+        if (addr == @intFromPtr(slot)) {
+            s_mbuf_used[i] = false;
+            return 0;
+        }
+    }
+    return 0;
+}
+
+pub export fn ble_transport_to_hs_evt(buf_opt: ?*anyopaque) callconv(.c) c_int {
+    const buf = buf_opt orelse return -1;
+    defer ble_transport_free(buf);
+    const src: [*]const u8 = @ptrCast(buf);
+    const params_len: usize = src[1];
+    if (2 + params_len >= k_evt_buf_cap) return -1;
+    var pkt: [k_evt_buf_cap]u8 = undefined;
+    pkt[0] = k_h4_evt;
+    @memcpy(pkt[1 .. 3 + params_len], src[0 .. 2 + params_len]);
+    return pushRxPacket(pkt[0 .. 3 + params_len]);
+}
+
+pub export fn ble_transport_to_hs_acl(om_opt: ?*OsMbuf) callconv(.c) c_int {
+    const om = om_opt orelse return -1;
+    defer _ = os_mbuf_free_chain(om);
+    const total: usize = om.om_len;
+    if (1 + total > k_evt_buf_cap) return -1;
+    var pkt: [k_evt_buf_cap]u8 = undefined;
+    pkt[0] = k_h4_acl;
+    if (total > 0) {
+        if (os_mbuf_copydata(om, 0, @intCast(total), &pkt[1]) != 0) return -1;
+    }
+    return pushRxPacket(pkt[0 .. 1 + total]);
+}
+
+pub export fn nimble_port_get_dflt_eventq() callconv(.c) ?*anyopaque {
+    return @ptrCast(&s_dflt_eventq);
+}
+
+pub export fn nimble_port_init() callconv(.c) void {
+    s_rx_slots = @splat(.{});
+    s_mbuf_used = @splat(false);
+    s_evt_used = @splat(false);
+    s_gap_cb = null;
+    s_gap_arg = null;
+    s_services_inited = false;
+    s_host = host.Host.init(k_transport, k_rng);
+    s_host.setEventCallback(onHostEvent, null);
+    ble_npl_eventq_init(&s_dflt_eventq);
+    ble_transport_ll_init();
+    ble_npl_event_init(&s_sync_ev, @ptrCast(&syncEventCb), null);
+    ble_npl_eventq_put(&s_dflt_eventq, &s_sync_ev);
+}
+
+pub export fn nimble_port_run() callconv(.c) void {
+    const evq = nimble_port_get_dflt_eventq();
+    while (true) {
+        if (ble_npl_eventq_get(evq, 0xFFFF_FFFF)) |ev| {
+            ble_npl_event_run(ev);
+        }
+    }
+}
+
+pub export fn ble_hs_util_ensure_addr(_: c_int) callconv(.c) c_int {
+    return 0;
+}
+
+pub export fn ble_hs_id_infer_auto(_: c_int, out_addr_type_opt: ?*u8) callconv(.c) c_int {
+    if (out_addr_type_opt) |p| p.* = 0;
+    return 0;
+}
+
+pub export fn ble_hs_id_copy_addr(_: u8, out_id_addr_opt: ?[*]u8, out_is_nrpa_opt: ?*c_int) callconv(.c) c_int {
+    const dst = out_id_addr_opt orelse return -1;
+    const addr = s_host.gap_sm.ownAddr();
+    @memcpy(dst[0..6], &addr.bytes);
+    if (out_is_nrpa_opt) |nrpa| nrpa.* = 0;
+    return 0;
+}
+
+pub export fn ble_gap_adv_set_fields(fields_opt: ?[*]const u8) callconv(.c) c_int {
+    const f = fields_opt orelse return -1;
+    var b = gap.AdBuilder{};
+    const flags = f[0];
+    if (flags != 0) b.addFlags(flags) catch return -1;
+
+    const uuids_ptr = readUsizeAt(f[0..if (is_64) 200 else 104], if (is_64) 8 else 4);
+    const num_uuids16 = f[if (is_64) 16 else 8];
+    const uuids_complete = (f[if (is_64) 17 else 9] & 1) != 0;
+    if (uuids_ptr != 0 and num_uuids16 > 0) {
+        const arr: [*]const BleUuid16 = @ptrFromInt(uuids_ptr);
+        var vals: [12]u16 = undefined;
+        const n: usize = @min(num_uuids16, vals.len);
+        for (0..n) |i| vals[i] = arr[i].value;
+        b.addUuid16List(vals[0..n], uuids_complete) catch return -1;
+    }
+
+    const name_ptr = readUsizeAt(f[0..if (is_64) 200 else 104], if (is_64) 56 else 28);
+    const name_len = f[if (is_64) 64 else 32];
+    const name_complete = (f[if (is_64) 65 else 33] & 1) != 0;
+    if (name_ptr != 0 and name_len > 0) {
+        const ns: [*]const u8 = @ptrFromInt(name_ptr);
+        b.addName(ns[0..name_len], name_complete) catch return -1;
+    }
+
+    s_host.gap_sm.setAdvertisingData(b.slice()) catch return -1;
+    return 0;
+}
+
+pub export fn ble_gap_adv_start(
+    _: u8,
+    _: ?*const anyopaque,
+    _: i32,
+    adv_params_opt: ?*const BleGapAdvParams,
+    cb_opt: ?GapEventFn,
+    cb_arg: ?*anyopaque,
+) callconv(.c) c_int {
+    s_gap_cb = cb_opt;
+    s_gap_arg = cb_arg;
+    var p = hci.AdvParams{};
+    if (adv_params_opt) |ap| {
+        if (ap.itvl_min != 0) p.interval_min = ap.itvl_min;
+        if (ap.itvl_max != 0) p.interval_max = ap.itvl_max;
+        if (ap.channel_map != 0) p.channel_map = ap.channel_map;
+        p.filter_policy = ap.filter_policy;
+    }
+    s_host.gap_sm.startAdvertising(p, &s_host.flow) catch return -1;
+    _ = s_host.pumpTx() catch return -1;
+    return 0;
+}
+
+pub export fn ble_gap_adv_stop() callconv(.c) c_int {
+    s_host.gap_sm.stopAdvertising(&s_host.flow) catch return -1;
+    _ = s_host.pumpTx() catch return -1;
+    return 0;
+}
+
+pub export fn ble_gap_conn_find(handle: u16, out_desc_opt: ?*BleGapConnDesc) callconv(.c) c_int {
+    const out = out_desc_opt orelse return -1;
+    const conn = s_host.gap_sm.findConnConst(@truncate(handle)) orelse return -1;
+    out.* = .{};
+    @memcpy(out.bytes[12..18], &conn.peer_addr.bytes);
+    writeIntAt(u16, &out.bytes, 32, conn.handle);
+    return 0;
+}
+
+fn ensureServices() void {
+    if (!s_services_inited) {
+        s_host.db.clear();
+        s_host.db.initStandardServices(s_dev_name[0..s_dev_name_len], s_battery_pct) catch {};
+        s_services_inited = true;
+    }
+}
+
+pub export fn ble_svc_gap_init() callconv(.c) void {
+    ensureServices();
+}
+
+pub export fn ble_svc_gatt_init() callconv(.c) void {
+    ensureServices();
+}
+
+pub export fn ble_svc_bas_init() callconv(.c) void {
+    ensureServices();
+}
+
+pub export fn ble_svc_gap_device_name_set(name_opt: ?[*:0]const u8) callconv(.c) c_int {
+    const src = name_opt orelse return -1;
+    var n: usize = 0;
+    while (n < s_dev_name.len - 1 and src[n] != 0) : (n += 1) {
+        s_dev_name[n] = src[n];
+    }
+    s_dev_name[n] = 0;
+    s_dev_name_len = @intCast(n);
+    if (s_services_inited and s_host.db.device_name_handle != 0) {
+        s_host.db.setValue(s_host.db.device_name_handle, s_dev_name[0..s_dev_name_len]) catch return -1;
+    }
+    return 0;
+}
+
+pub export fn ble_svc_bas_battery_level_set(level: u8) callconv(.c) c_int {
+    s_battery_pct = level;
+    if (s_services_inited and s_host.db.battery_level_handle != 0) {
+        s_host.db.setBatteryLevel(level) catch return -1;
+    }
+    return 0;
+}
+
+pub export fn ble_store_config_read(_: c_int, _: ?*const anyopaque, _: ?*anyopaque) callconv(.c) c_int {
+    return -1;
+}
+
+pub export fn ble_store_config_write(_: c_int, _: ?*const anyopaque) callconv(.c) c_int {
+    return 0;
+}
+
+pub export fn ble_store_config_delete(_: c_int, _: ?*const anyopaque) callconv(.c) c_int {
+    return 0;
+}
+
+pub export fn ble_store_util_status_rr(_: ?*anyopaque, _: ?*anyopaque) callconv(.c) c_int {
+    return 0;
+}

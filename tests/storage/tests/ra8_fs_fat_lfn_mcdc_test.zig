@@ -149,7 +149,7 @@ fn plantLfnEntry(ent: []u8, order: u8, csum: u8, text: []const u8) void {
     }
 }
 
-test "ra8_fs MC/DC: priv_lfn_units_for have/empty guard" {
+test "fw_fs MC/DC: priv_lfn_units_for have/empty guard" {
     const name83 = [11]u8{ 'A', 'B', '1', '2', '3', '4', '5', '6', 'E', 'P', 'U' };
     const csum = sfnChecksum(&name83);
     var n: u32 = 0;
@@ -175,7 +175,7 @@ test "ra8_fs MC/DC: priv_lfn_units_for have/empty guard" {
     try std.testing.expect(c.priv_lfn_units_for(&empty, &name83, &n) == null);
 }
 
-test "ra8_fs MC/DC: priv_slot_is_free marker (perm || used)" {
+test "fw_fs MC/DC: priv_slot_is_free marker (perm || used)" {
     defer freeVolume();
     try buildFat16Volume();
     var h: ?*c.ra8_fs_mount_t = null;
@@ -200,7 +200,7 @@ test "ra8_fs MC/DC: priv_slot_is_free marker (perm || used)" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
 
-test "ra8_fs MC/DC: priv_dir_find_long_sector (lname && name_ieq)" {
+test "fw_fs MC/DC: priv_dir_find_long_sector (lname && name_ieq)" {
     defer freeVolume();
     try buildFat16Volume();
     var h: ?*c.ra8_fs_mount_t = null;
@@ -224,7 +224,7 @@ test "ra8_fs MC/DC: priv_dir_find_long_sector (lname && name_ieq)" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
 
-test "ra8_fs MC/DC: priv_free_chain walk bound" {
+test "fw_fs MC/DC: priv_free_chain walk bound" {
     defer freeVolume();
     try buildFat16Volume();
     var h: ?*c.ra8_fs_mount_t = null;

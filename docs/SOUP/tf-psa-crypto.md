@@ -1,4 +1,4 @@
-> **Status: RETIRED (RA8FW-1639)** -- Upstream SOUP removed from `build.zig.zon` / `apps/shared_libs/third_party/` and replaced by first-party `libs/ra8_tls`.
+> **Status: RETIRED (RA8FW-1639)** -- Upstream SOUP removed from `build.zig.zon` / `apps/shared_libs/third_party/` and replaced by first-party `libs/fw_tls`.
 
 # SOUP Justification: TF-PSA-Crypto
 
@@ -68,10 +68,10 @@ absorbed. Measured against upstream's tag graph on 2026-09-17:
   `secure_boot_ns_hil` and `rot_verify_hil`. This is the silicon-validated
   path: a fresh board refuses an unsigned image because of it.
 - PSA Crypto API implementation (key store, hashes, AEAD, asymmetric
-  signature) also consumed via `libs/ra8_psa_crypto/` by `psa_crypto_hil`
+  signature) also consumed via `libs/fw_psa_crypto/` by `psa_crypto_hil`
   and `crypto_aes_demo`, by the host KAT suite, and -- when
-  `RA8_USE_MBEDTLS=ON` -- underneath `libs/ra8_tls/`.
-- **Not** consumed by `libs/ra8_ota/`, which links no crypto library at all
+  `RA8_USE_MBEDTLS=ON` -- underneath `libs/fw_tls/`.
+- **Not** consumed by `libs/fw_ota/`, which links no crypto library at all
   (see `docs/SOUP/mbedtls.md`).
 - Integrity claim category: control-flow (signature verification gates the
   secure-boot accept/reject decision).
@@ -95,13 +95,13 @@ Accepted as-is per IEC 61508-3 Section 7.4.2.12 and DO-178C Section
 ## Risk mitigation
 
 - Signature verification is the gate on secure boot, and the RoT public key
-  it verifies against is held on the secure side under `libs/ra8_secure_app/`.
+  it verifies against is held on the secure side under `libs/fw_secure_app/`.
 - Two boundaries that this record previously claimed do NOT exist, and are
   recorded here so the gap is visible rather than assumed away:
   - PSA key handles are **not** brokered by the key vault or the NSC
-    veneers. `libs/ra8_secure_app/src/key_vault.c` and `libs/ra8_nsc/` contain zero
+    veneers. `libs/fw_secure_app/src/key_vault.c` and `libs/ra8_nsc/` contain zero
     PSA references; keys are imported transiently at the call site.
-  - `libs/ra8_psa_crypto/` is **not** a mandatory chokepoint. It is one
+  - `libs/fw_psa_crypto/` is **not** a mandatory chokepoint. It is one
     shim among several callers; `psa_crypto_hil`, `tls_client`
     and the PSA KAT shims include `psa/crypto.h` directly.
   Making either boundary real is open work, not a shipped mitigation.

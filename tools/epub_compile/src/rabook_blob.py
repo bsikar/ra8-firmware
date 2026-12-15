@@ -5,7 +5,7 @@
 The device executes this in place -- it never unzips, never parses XHTML, and
 never allocates to walk a chapter. So the writer's whole job is to turn a tree
 of Python objects into arrays of fixed-width records joined by indices, in the
-exact layout apps/shared_libs/book/inc/book.h reads back.
+exact layout apps/shared_libs/fw_book/inc/book.h reads back.
 
 Raster images are the one thing whose FORM changes: the panel is physically
 4bpp grayscale, so images are transcoded here. Resolution is preserved by
@@ -248,7 +248,7 @@ class BlobBuilder:
         (host/device gray4 parity). The reduced gray8 is then either kept verbatim
         (`pixel_format` PIXFMT_GRAY8, one byte per pixel) or quantized and packed
         two-pixels-per-byte to 4bpp (PIXFMT_GRAY4, the default) via the exact
-        integer kernel `ra8_rabook_gray4_*` runs on device. Dithering stays OFF
+        integer kernel `fw_rabook_gray4_*` runs on device. Dithering stays OFF
         (dithered noise survives neither the panel's own dynamics nor a later
         downscale).
 

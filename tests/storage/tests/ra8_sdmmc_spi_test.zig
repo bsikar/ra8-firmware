@@ -3,7 +3,7 @@
 
 const std = @import("std");
 const c = @import("c");
-const ra8_core = @import("ra8_core");
+const fw_core = @import("fw_core");
 const sd_util = @import("sdmmc_spi_test_util.zig").forC(c);
 
 const k_sd_core_block_bytes: usize = 512;
@@ -34,7 +34,7 @@ fn internalHostLogSink(_: ?*anyopaque, _: u8) callconv(.c) void {}
 fn internalSciFactoryPrep() void {
     c.ra8_fake_mmap_reset();
     _ = c.ra8_mstp_init();
-    ra8_core.pin_validator.reset();
+    fw_core.pin_validator.reset();
     _ = c.ra8_sdmmc_spi_deinit();
 }
 

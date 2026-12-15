@@ -105,7 +105,7 @@ test "JOF stream inspect golden, verbose, undersized workspace, and sink fault" 
     buildAtlas(&atlas);
 
     var backing: TestSource = .{ .bytes = &atlas };
-    const source: c.ra8_fmt_source_t = .{
+    const source: c.fw_fmt_source_t = .{
         .read_at = internalRead,
         .validate = null,
         .ctx = &backing,
@@ -114,14 +114,14 @@ test "JOF stream inspect golden, verbose, undersized workspace, and sink fault" 
     var records: [k_test_tile_count]c.jof_audit_record_t =
         std.mem.zeroes([k_test_tile_count]c.jof_audit_record_t);
     var tile: [k_test_tile_bytes]u8 = @splat(0);
-    var workspace: c.ra8_fmt_jof_inspect_workspace_t = .{
+    var workspace: c.fw_fmt_jof_inspect_workspace_t = .{
         .records = &records,
         .record_cap = k_test_tile_count,
         .tile = &tile,
         .tile_cap = tile.len,
     };
     var sink: TestSink = .{};
-    const report: c.ra8_fmt_sink_t = .{
+    const report: c.fw_fmt_sink_t = .{
         .write = internalWrite,
         .ctx = &sink,
     };
@@ -129,7 +129,7 @@ test "JOF stream inspect golden, verbose, undersized workspace, and sink fault" 
     // Golden non-verbose report.
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_fmt_jof_inspect_stream(&source, false, &workspace, &report),
+        c.fw_fmt_jof_inspect_stream(&source, false, &workspace, &report),
     );
     try std.testing.expectEqualStrings(expected, sink.bytes[0..sink.len]);
 
@@ -137,7 +137,7 @@ test "JOF stream inspect golden, verbose, undersized workspace, and sink fault" 
     sink = .{};
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_fmt_jof_inspect_stream(&source, true, &workspace, &report),
+        c.fw_fmt_jof_inspect_stream(&source, true, &workspace, &report),
     );
     try std.testing.expect(std.mem.indexOf(u8, sink.bytes[0..sink.len], "header (32 bytes at +0):") != null);
     try std.testing.expect(std.mem.indexOf(u8, sink.bytes[0..sink.len], "  tile      offset") != null);
@@ -147,7 +147,7 @@ test "JOF stream inspect golden, verbose, undersized workspace, and sink fault" 
     sink = .{};
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_size,
-        c.ra8_fmt_jof_inspect_stream(&source, false, &workspace, &report),
+        c.fw_fmt_jof_inspect_stream(&source, false, &workspace, &report),
     );
     try std.testing.expectEqual(@as(usize, 0), sink.len);
     workspace.tile_cap = tile.len;
@@ -156,7 +156,7 @@ test "JOF stream inspect golden, verbose, undersized workspace, and sink fault" 
     sink = .{ .fail_at = k_test_sink_fail_at };
     try std.testing.expectEqual(
         c.k_ra8_fail,
-        c.ra8_fmt_jof_inspect_stream(&source, false, &workspace, &report),
+        c.fw_fmt_jof_inspect_stream(&source, false, &workspace, &report),
     );
     try std.testing.expect(sink.len <= k_test_sink_fail_at);
 }

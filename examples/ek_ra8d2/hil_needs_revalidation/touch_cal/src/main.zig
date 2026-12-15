@@ -133,10 +133,10 @@ extern fn display_init(cfg: *const DisplayCfg, out_handle: *?*anyopaque) callcon
 extern fn display_get_framebuffer(d: *const anyopaque, out: *DisplayFb) callconv(.c) u32;
 extern fn display_full_rect(d: *const anyopaque) callconv(.c) DisplayRect;
 extern fn display_flush(d: *anyopaque, rect: DisplayRect, hint: u8) callconv(.c) u32;
-extern fn ra8_touch_cal_run(cfg: *const Ra8TouchCalRunCfg, out_matrix: *Ra8TouchCalMatrix) callconv(.c) u32;
-extern fn ra8_touch_cal_apply(raw: Ra8TouchCalPoint, m: *const Ra8TouchCalMatrix, w: u16, h: u16, out: *Ra8TouchCalPoint) callconv(.c) u32;
-extern fn ra8_touch_cal_save(m: *const Ra8TouchCalMatrix, buf: [*]u8, len: usize) callconv(.c) u32;
-extern fn ra8_touch_cal_load(buf: [*]const u8, len: usize, out_m: *Ra8TouchCalMatrix) callconv(.c) u32;
+extern fn fw_touch_cal_run(cfg: *const Ra8TouchCalRunCfg, out_matrix: *Ra8TouchCalMatrix) callconv(.c) u32;
+extern fn fw_touch_cal_apply(raw: Ra8TouchCalPoint, m: *const Ra8TouchCalMatrix, w: u16, h: u16, out: *Ra8TouchCalPoint) callconv(.c) u32;
+extern fn fw_touch_cal_save(m: *const Ra8TouchCalMatrix, buf: [*]u8, len: usize) callconv(.c) u32;
+extern fn fw_touch_cal_load(buf: [*]const u8, len: usize, out_m: *Ra8TouchCalMatrix) callconv(.c) u32;
 
 var s_framebuffer: [@as(usize, k_tc_fb_w) * @as(usize, k_tc_fb_h)]u16 align(k_ra8_board_fb_align_bytes) = @splat(0);
 var s_capture = TcCapture{};
@@ -282,9 +282,9 @@ fn tcBlobRoundtrip(m: *const Ra8TouchCalMatrix) bool {
     var blob0: [k_tc_blob_cap]u8 = @splat(0);
     var blob1: [k_tc_blob_cap]u8 = @splat(0);
     var back = Ra8TouchCalMatrix{};
-    if (ra8_touch_cal_save(m, &blob0, blob0.len) != k_ra8_ok) return false;
-    if (ra8_touch_cal_load(&blob0, blob0.len, &back) != k_ra8_ok) return false;
-    if (ra8_touch_cal_save(&back, &blob1, blob1.len) != k_ra8_ok) return false;
+    if (fw_touch_cal_save(m, &blob0, blob0.len) != k_ra8_ok) return false;
+    if (fw_touch_cal_load(&blob0, blob0.len, &back) != k_ra8_ok) return false;
+    if (fw_touch_cal_save(&back, &blob1, blob1.len) != k_ra8_ok) return false;
     return std.mem.eql(u8, &blob0, &blob1);
 }
 
@@ -292,7 +292,7 @@ fn tcApplyAndMeasure(m: *const Ra8TouchCalMatrix, cap: *TcCapture, out_max: *i32
     var worst: i32 = 0;
     for (0..cap.n_read) |i| {
         var screen = Ra8TouchCalPoint{};
-        const rc = ra8_touch_cal_apply(cap.raws[i], m, k_tc_fb_w, k_tc_fb_h, &screen);
+        const rc = fw_touch_cal_apply(cap.raws[i], m, k_tc_fb_w, k_tc_fb_h, &screen);
         if (rc != k_ra8_ok) return rc;
         const ex = tcAxisErr(screen.x, cap.targets[i].x);
         const ey = tcAxisErr(screen.y, cap.targets[i].y);
@@ -317,7 +317,7 @@ fn tcRunCalibration(disp: ?*anyopaque, out_matrix: *Ra8TouchCalMatrix) u32 {
         .read_raw = tcReadRaw,
         .read_ctx = &s_capture,
     };
-    return ra8_touch_cal_run(&cfg, out_matrix);
+    return fw_touch_cal_run(&cfg, out_matrix);
 }
 
 fn tcReportOk(maxerr: i32, verify_ok: bool) void {

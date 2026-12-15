@@ -26,7 +26,7 @@ learning workloads, and records the current silicon-validation boundary.
        streams (`Conv2D`, `DepthwiseConv2D`, `FullyConnected`, pooling, and
        elementwise operators) out of shared system SRAM.
 3. **Device separation is enforced at compile time and in emulation.**
-   - `libs/ra8_core/inc/ra8_device.h` gates all NPU code behind `RA8_HAS_NPU`
+   - `libs/fw_core/inc/ra8_device.h` gates all NPU code behind `RA8_HAS_NPU`
      and `RA8_HAS_NPUCLK`, which are enabled only when building with
      `-DRA8_DEVICE_RA8P1` (`tests/zig_build_graph/device.zig` or an `ra8p1` board
      entry in `tests/zig_build_graph/app_table.zig`).
@@ -40,7 +40,7 @@ learning workloads, and records the current silicon-validation boundary.
 | Platform | Compute Engine | Approved Responsibilities | Out of Scope |
 | --- | --- | --- | --- |
 | **EK-RA8D2** (`R7KA8D2KFLCAC`) | Cortex-M85 + Helium/MVE (no NPU) | Pixel format conversion and DRW staging (`libs/ra8_hal/inc/ra8_drw_mve.h`), DSP helpers, ThreadX MVE `Q0-Q7` / `VPR` context preservation (`apps/board/threadx_modules/txm_helium_m85`), reader UI and rendering | Shipping on-device neural inference workloads, NPU drivers, TFLite-Micro Ethos-U runtime |
-| **RA8P1** (`R7KA8P1KFLCAC`) | Cortex-M85 + Helium/MVE | OCR image preprocessing (crop, rotation, Q16.16 bilinear resize, affine int8 quantization in `libs/ra8_translate`), requantization and scalar-shift scaling (`vqrshl`), int8 dot-product reductions and post-processing (`vmladav`), CPU fallback kernels (`marian_ops.zig`) | Executing full CNN/RNN layers on CPU when Ethos-U55 supports them |
+| **RA8P1** (`R7KA8P1KFLCAC`) | Cortex-M85 + Helium/MVE | OCR image preprocessing (crop, rotation, Q16.16 bilinear resize, affine int8 quantization in `libs/fw_translate`), requantization and scalar-shift scaling (`vqrshl`), int8 dot-product reductions and post-processing (`vmladav`), CPU fallback kernels (`marian_ops.zig`) | Executing full CNN/RNN layers on CPU when Ethos-U55 supports them |
 | **RA8P1** (`R7KA8P1KFLCAC`) | Arm Ethos-U55-256 NPU (`0x40140000`) | Offline-compiled Vela command-stream execution (`Conv2D`, `DepthwiseConv2D`, `FullyConnected`, pooling, elementwise ops) via `.npub` containers (`ra8_npu_loader.c`, `ra8_npu.c`) and optional TFLite-Micro `ethos-u` delegate (`ra8_ethosu_kernel.cc`) | Dynamic graph compilation on target, unquantized FP32 inference |
 
 ## 3. Existing In-Tree Components
@@ -56,7 +56,7 @@ learning workloads, and records the current silicon-validation boundary.
   Proves that preemptive ThreadX module switches on Cortex-M85 preserve both
   kernel and module `Q0-Q7` (`S0-S31`) vector lanes and `VPR.P0` predication
   state across exception return.
-- **Translation preprocessing and int8 vector ops (`libs/ra8_translate`):**
+- **Translation preprocessing and int8 vector ops (`libs/fw_translate`):**
   Freestanding Zig OCR preprocessing (`ocr_preprocess.zig`) and quantized int8
   dot-product / linear projection kernels (`marian_ops.zig`) targeting M85 MVE
   with bit-exact scalar parity on host.

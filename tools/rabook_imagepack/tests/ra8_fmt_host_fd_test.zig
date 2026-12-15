@@ -21,7 +21,7 @@ fn createFixture(path: [*:0]const u8, bytes: []const u8) bool {
 }
 
 fn checkSourceReads(input: [*:0]const u8, link: [*:0]const u8) !void {
-    var source: internal.ra8_fmt_host_source_t = std.mem.zeroes(internal.ra8_fmt_host_source_t);
+    var source: internal.fw_fmt_host_source_t = std.mem.zeroes(internal.fw_fmt_host_source_t);
     source.fd = -1;
     var readback: [s_source_bytes.len]u8 = @splat(0);
     var got: usize = 0;
@@ -46,8 +46,8 @@ fn checkSourceReads(input: [*:0]const u8, link: [*:0]const u8) !void {
 }
 
 fn checkCommitReplaces(output: [*:0]const u8) !void {
-    var state: internal.ra8_fmt_host_transaction_t = std.mem.zeroes(internal.ra8_fmt_host_transaction_t);
-    var transaction: c.ra8_fmt_transaction_t = std.mem.zeroes(c.ra8_fmt_transaction_t);
+    var state: internal.fw_fmt_host_transaction_t = std.mem.zeroes(internal.fw_fmt_host_transaction_t);
+    var transaction: c.fw_fmt_transaction_t = std.mem.zeroes(c.fw_fmt_transaction_t);
     try std.testing.expect(createFixture(output, &s_source_bytes));
     try std.testing.expectEqual(
         c.k_ra8_ok,
@@ -59,7 +59,7 @@ fn checkCommitReplaces(output: [*:0]const u8) !void {
     );
     try std.testing.expectEqual(c.k_ra8_ok, transaction.ops.*.commit.?(transaction.ctx));
 
-    var source: internal.ra8_fmt_host_source_t = std.mem.zeroes(internal.ra8_fmt_host_source_t);
+    var source: internal.fw_fmt_host_source_t = std.mem.zeroes(internal.fw_fmt_host_source_t);
     source.fd = -1;
     var readback: [s_output_bytes.len]u8 = @splat(0);
     var got: usize = 0;
@@ -77,8 +77,8 @@ fn checkCommitReplaces(output: [*:0]const u8) !void {
 }
 
 fn checkAbortPublishesNothing(aborted: [*:0]const u8) !void {
-    var state: internal.ra8_fmt_host_transaction_t = std.mem.zeroes(internal.ra8_fmt_host_transaction_t);
-    var transaction: c.ra8_fmt_transaction_t = std.mem.zeroes(c.ra8_fmt_transaction_t);
+    var state: internal.fw_fmt_host_transaction_t = std.mem.zeroes(internal.fw_fmt_host_transaction_t);
+    var transaction: c.fw_fmt_transaction_t = std.mem.zeroes(c.fw_fmt_transaction_t);
     try std.testing.expectEqual(
         c.k_ra8_ok,
         internal.priv_fmt_host_transaction_begin(aborted, &state, &transaction),

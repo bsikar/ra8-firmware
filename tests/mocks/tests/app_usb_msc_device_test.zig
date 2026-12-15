@@ -5,7 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
-const ra8_core = @import("ra8_core");
+const fw_core = @import("fw_core");
 
 const k_msc_fill_payload: u8 = 0xAA;
 
@@ -23,7 +23,7 @@ var s_test_msc_ramdisk: [k_test_msc_block_count * k_test_msc_block_size]u8 = @sp
 
 fn resetWorld() void {
     c.ra8_fake_mmap_reset();
-    ra8_core.pin_validator.reset();
+    fw_core.pin_validator.reset();
     _ = c.ra8_usb_pal_deinit();
     @memset(&s_test_msc_ramdisk, 0);
 }

@@ -4,7 +4,7 @@
     .description = "TrustZone BLXNS root-of-trust proof (Secure verify + NS liveness)",
     .libs = .{
         "ra8_tz_secure_boot",
-        "ra8_psa_crypto",
+        "fw_psa_crypto",
         "ra8_rot",
     },
     .mram_length = "512K",
@@ -14,12 +14,12 @@
     .local = .{
         .defines = .{"-DRA8_ENABLE_ROOT_OF_TRUST"},
         .include_dirs = .{
-            "libs/ra8_psa_crypto/inc",
+            "libs/fw_psa_crypto/inc",
             "libs/ra8_dfu/inc",
             "libs/ra8_tz_secure_boot/inc",
         },
         .ns_memory_map = true,
-        .zig_archives = .{.{ .dep = "ra8_tls", .artifact = "ra8_tls_compat" }},
+        .zig_archives = .{.{ .dep = "fw_tls", .artifact = "fw_tls_compat" }},
     },
     .ns = .{
         .name = "secure_boot_ns_hil_ns",
@@ -30,7 +30,7 @@
         .app_include_dirs = .{},
         .include_dirs = .{
             "arch/armv8m/inc",
-            "libs/ra8_core/inc",
+            "libs/fw_core/inc",
             "libs/ra8_tz_secure_boot/inc",
         },
         .system_include_dirs = .{},

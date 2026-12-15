@@ -1,16 +1,16 @@
 # widget_kit_demo
 
-Concrete `ra8_widget` **leaf widgets** -- a text label and a push button --
-composited through the `ra8_widget_panel` compositor on the live GLCDC panel.
+Concrete `fw_widget` **leaf widgets** -- a text label and a push button --
+composited through the `fw_widget_panel` compositor on the live GLCDC panel.
 Where `widget_compose_demo` proved the panel compositor with anonymous tile
 leaves, this app drops the real reusable leaves onto it:
 
-- `ra8_widget_label_t` -- a background fill plus an aligned string.
-- `ra8_widget_button_t` -- a bordered, filled face and label that **latches on a
+- `fw_widget_label_t` -- a background fill plus an aligned string.
+- `fw_widget_button_t` -- a bordered, filled face and label that **latches on a
   tap** and reports the press through its `on_input` callback.
 
-Both draw through an injected `ra8_widget_paint_t` backend wired to `ra8_gfx`,
-so the `ra8_widget` library itself stays graphics-free and the same widgets run
+Both draw through an injected `fw_widget_paint_t` backend wired to `fw_gfx`,
+so the `fw_widget` library itself stays graphics-free and the same widgets run
 under the host unit tests against a recording mock paint.
 
 ```

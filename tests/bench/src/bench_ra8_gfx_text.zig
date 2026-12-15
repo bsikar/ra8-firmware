@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Microbenchmark: text rendering through `ra8_gfx_text_out`.
+//! Microbenchmark: text rendering through `fw_gfx_text_out`.
 
 const std = @import("std");
 const c = @import("c");
@@ -25,9 +25,9 @@ pub export fn main() c_int {
         return 1;
     }
     _ = c.internal_bench_print_header(&output, "bench_ra8_gfx_text");
-    const e = c.ra8_gfx_init(&s_fb, k_bench_text_fb_w, k_bench_text_fb_h, c.k_ra8_gfx_format_rgb565);
+    const e = c.fw_gfx_init(&s_fb, k_bench_text_fb_w, k_bench_text_fb_h, c.k_ra8_gfx_format_rgb565);
     if (e != c.k_ra8_ok) {
-        _ = c.internal_test_output_text(&errors, "ra8_gfx_init failed (");
+        _ = c.internal_test_output_text(&errors, "fw_gfx_init failed (");
         _ = c.internal_test_output_i64(&errors, @intCast(e));
         _ = c.internal_test_output_text(&errors, ")\n");
         return 1;
@@ -42,8 +42,8 @@ pub export fn main() c_int {
         const t0 = c.internal_bench_now_ns();
         var i: u64 = 0;
         while (i < iters) : (i += 1) {
-            _ = c.ra8_gfx_clear(k_bench_text_bg);
-            _ = c.ra8_gfx_text_out(0, 0, k_str, &c.ra8_gfx_font_8x16, k_bench_text_fg, k_bench_text_bg);
+            _ = c.fw_gfx_clear(k_bench_text_bg);
+            _ = c.fw_gfx_text_out(0, 0, k_str, &c.fw_gfx_font_8x16, k_bench_text_fg, k_bench_text_bg);
         }
         const t1 = c.internal_bench_now_ns();
         ns = t1 -% t0;

@@ -5,11 +5,11 @@
     .uses = .{ "rtos_tx_compat", "esp_hosted" },
     .libs = .{
         "ra8_board_ek_ra8d2",
-        "ra8_c6link",
+        "fw_c6link",
         "ra8_nimble_c6link",
     },
     .threadx_heap = "SDRAM",
     .local = .{
-        .include_dirs = .{"gen:ra8_zig_ble:ble_headers"},
+        .include_dirs = .{"gen:ra8_ble_host:ble_headers"},
     },
 }

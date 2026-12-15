@@ -8,7 +8,7 @@
 //! `-Dabi-prefix` renames the exported C surface (default `ra8_`). The host
 //! coverage suite builds a second archive with `-Dabi-prefix=ra8p1_test_` so it
 //! can link this board layer alongside the default EK-RA8D2 objects without
-//! duplicate definitions, the same mechanism `ra8_core` uses for its
+//! duplicate definitions, the same mechanism `fw_core` uses for its
 //! freestanding archive.
 //!
 //! The layer calls into the HAL (`ra8_gpio_*`, `ra8_pfs_route_peripheral`,
@@ -36,7 +36,7 @@ pub fn build(b: *std.Build) void {
     build_options.addOption([]const u8, "abi_prefix", abi_prefix);
 
     const library_module = b.createModule(.{
-        .imports = &.{ .{ .name = "ra8_hal", .module = hal_mod } },
+        .imports = &.{.{ .name = "ra8_hal", .module = hal_mod }},
         .root_source_file = b.path("src/root.zig"),
         .target = target,
         .optimize = optimize,

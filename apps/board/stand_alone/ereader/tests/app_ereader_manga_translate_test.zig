@@ -49,14 +49,14 @@ var s_orig_fb_ready: bool = false;
 var s_cell_mem: [@as(usize, k_mt_cells) * @as(usize, k_mt_cell_bytes)]u8 = @splat(0);
 var s_keys: [k_mt_cells]c.ra8_tile_key_t = @splat(std.mem.zeroes(c.ra8_tile_key_t));
 var s_dims: [k_mt_cells]c.ra8_tile_dims_t = @splat(std.mem.zeroes(c.ra8_tile_dims_t));
-var s_meta: [k_mt_cells]c.ra8_keycache_cell_t = @splat(std.mem.zeroes(c.ra8_keycache_cell_t));
+var s_meta: [k_mt_cells]c.fw_keycache_cell_t = @splat(std.mem.zeroes(c.fw_keycache_cell_t));
 var s_buckets: [k_mt_buckets]i32 = @splat(0);
 var s_scratch: [k_mt_scratch]u8 = @splat(0);
 var s_work: [k_mt_work]u8 = @splat(0);
 var s_store_buf: [k_mt_store]u8 = @splat(0);
 var s_store: c.jof_memstore_t = .{};
 var s_info: c.jof_info_t = .{};
-var s_cache: c.ra8_tile_cache_t = std.mem.zeroes(c.ra8_tile_cache_t);
+var s_cache: c.fw_tile_cache_t = std.mem.zeroes(c.fw_tile_cache_t);
 var s_tile_src: mg.mg_tile_src_t = .{};
 var s_reader: mg.mg_reader_t = std.mem.zeroes(mg.mg_reader_t);
 var s_bad_buf: [k_mt_trn1_cap]u8 = @splat(0);
@@ -114,7 +114,7 @@ fn mtSetupReader() !void {
         .scratch = &s_scratch,
         .scratch_cap = @intCast(s_scratch.len),
     };
-    const ccfg: c.ra8_tile_cache_cfg_t = .{
+    const ccfg: c.fw_tile_cache_cfg_t = .{
         .cell_mem = &s_cell_mem,
         .cell_bytes = k_mt_cell_bytes,
         .cell_count = k_mt_cells,
@@ -126,10 +126,10 @@ fn mtSetupReader() !void {
         .decode = @ptrCast(&mg.mg_tile_decode),
         .decode_ctx = &s_tile_src,
     };
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_tile_cache_init(&s_cache, &ccfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_tile_cache_init(&s_cache, &ccfg));
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_gfx_init(&s_fb, @intCast(k_mt_fb_w), @intCast(k_mt_fb_h), c.k_ra8_gfx_format_rgb565),
+        c.fw_gfx_init(&s_fb, @intCast(k_mt_fb_w), @intCast(k_mt_fb_h), c.k_ra8_gfx_format_rgb565),
     );
     const rcfg: mg.mg_reader_cfg_t = .{
         .fb = &s_fb,

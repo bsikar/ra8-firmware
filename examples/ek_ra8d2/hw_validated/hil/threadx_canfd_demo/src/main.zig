@@ -1,6 +1,6 @@
 //! First-party Zig RTOS CANFD heartbeat / RX-logger demo for RA8D2.
 
-const rtos = @import("ra8_zig_rtos");
+const rtos = @import("fw_rtos");
 
 const k_ra8_ok: u16 = 0;
 const k_ra8_err_no_data: u16 = 266;

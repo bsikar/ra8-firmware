@@ -974,8 +974,8 @@ bool ra8_dfu_boot_state_valid(const ra8_dfu_boot_state_t* state);
  * @brief SHA-256 and ECDSA-P256 verification hooks for `"RA8U"` DFU bundles.
  *
  * @details
- * Layout-identical to `ra8_update_crypto_t` so `ra8_dfu` delegates `"RA8U"`
- * container verification into the shared `ra8_update` pipeline without taking
+ * Layout-identical to `fw_update_crypto_t` so `ra8_dfu` delegates `"RA8U"`
+ * container verification into the shared `fw_update` pipeline without taking
  * a direct link dependency on PSA/RSIP crypto in non-RoT targets.
  */
 typedef struct {

@@ -9,7 +9,7 @@
 /// `ra8_err_t` is `enum : uint16_t`.
 pub const ErrCode = u16;
 
-/// `ra8_err_t` values this layer returns (libs/ra8_core/inc/ra8_err.h).
+/// `ra8_err_t` values this layer returns (libs/fw_core/inc/ra8_err.h).
 pub const Err = struct {
     pub const ok: ErrCode = 0;
     pub const invalid_arg: ErrCode = 0x103;
@@ -17,7 +17,7 @@ pub const Err = struct {
     pub const not_initialized: ErrCode = 0x10F;
 };
 
-/// `ra8_level_t` (libs/ra8_core/inc/ra8_port_constants.h).
+/// `ra8_level_t` (libs/fw_core/inc/ra8_port_constants.h).
 pub const Level = struct {
     pub const low: u8 = 0;
     pub const high: u8 = 1;

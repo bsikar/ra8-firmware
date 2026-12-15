@@ -1,6 +1,6 @@
 //! First-party Zig RTOS two-thread LED blink bring-up HIL test on the EK-RA8D2.
 
-const rtos = @import("ra8_zig_rtos");
+const rtos = @import("fw_rtos");
 
 const k_ra8_ok: u16 = 0;
 const k_ra8_board_led1: u8 = 0;

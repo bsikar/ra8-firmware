@@ -45,7 +45,7 @@ const pkg_path = @import("pkg_path.zig");
 const universal_zig_libs = [_][]const u8{
     "ra8_usb_pal",
     "ra8_net_pal",
-    "ra8_secure_app",
+    "fw_secure_app",
     "ra8_hal",
 };
 const ns_image = @import("ns_image.zig");
@@ -163,7 +163,7 @@ pub fn addCrossBuildWithOptionsAndToolchain(
 }
 
 /// The packed module a CPU1 image names, else nothing (RA8FW-431, RA8FW-458).
-/// `image.zig_libraries`, each built for the M33 the way ra8_core's CPU1
+/// `image.zig_libraries`, each built for the M33 the way fw_core's CPU1
 /// archive is (RA8FW-572).
 fn cpu1ZigArchives(b: *std.Build, image: cpu1_image.Cpu1Image, globals: build_type.Globals) []const std.Build.LazyPath {
     const target = b.resolveTargetQuery(cpu1_image.zig_target_query);
@@ -382,10 +382,10 @@ pub fn addCrossAppWithExtra(
         archives.append(b.allocator, dependency.artifact(lib_name).getEmittedBin()) catch @panic("OOM");
     }
 
-    // ra8_core, which is not optional and is not in the table above.
+    // fw_core, which is not optional and is not in the table above.
     // cmake/ra8_app/sources.cmake registers it unconditionally and names the
-    // reason in its own guard string: "links ra8_core into every app". Since
-    // the freestanding-primitives port, libs/ra8_core/src holds no .c at
+    // reason in its own guard string: "links fw_core into every app". Since
+    // the freestanding-primitives port, libs/fw_core/src holds no .c at
     // all, so this archive is the only
     // place an image gets memcpy / memset / str* / abs, which the compiler
     // emits calls to from ordinary struct assignment, along with the log
@@ -407,7 +407,7 @@ pub fn addCrossAppWithExtra(
         app_globals.configuration.zig_optimize,
     )) catch @panic("OOM");
 
-    // Universal migrated archives: ra8_usb_pal, ra8_net_pal, ra8_secure_app,
+    // Universal migrated archives: ra8_usb_pal, ra8_net_pal, fw_secure_app,
     // and ra8_hal. Each is linked unconditionally when present unless the app
     // already listed it explicitly in zig_libraries.
     for (universal_zig_libs) |uni_lib| {
@@ -435,7 +435,7 @@ pub fn addCrossAppWithExtra(
     // ra8_board_led_* entries, ra8_board_clock and the rest of the board ABI
     // -- was undefined at link with no .c definition left to satisfy it.
     //
-    // Same dedupe as ra8_core, for the same reason: a board named in LIBS
+    // Same dedupe as fw_core, for the same reason: a board named in LIBS
     // would otherwise be linked twice.
     if (!names_board and board_archive.has(b, app.board)) {
         archives.append(b.allocator, board_archive.forTarget(
@@ -518,7 +518,7 @@ pub fn addCrossAppWithExtra(
     // a hand-kept copy of a derived set cannot drift loudly: eleven of twelve
     // apps carried an empty list while six of the libraries the table names
     // qualify. zig_libraries stays as the explicit escape hatch and is unioned
-    // with this; the board and ra8_core are already linked above, so both are
+    // with this; the board and fw_core are already linked above, so both are
     // skipped here rather than linked twice.
     //
     // Both lists, because sources.cmake runs the SAME rule over LIBS (:371)
@@ -526,14 +526,14 @@ pub fn addCrossAppWithExtra(
     // off-target library's units are compiled into the app like any other,
     // just with RA8_OFF_TARGET defined on those units alone, and its archive
     // is registered identically. crypto_aes_demo is the case in the table: it
-    // reaches ra8_psa_crypto through OFF_TARGET_LIBS, not LIBS, so a LIBS-only
+    // reaches fw_psa_crypto through OFF_TARGET_LIBS, not LIBS, so a LIBS-only
     // sweep leaves exactly that app's archive out.
     //
     // What RA8_OFF_TARGET is to the C units, `-Doff-target=true` is to the
     // archive. Every library that has both backends picks them at comptime
     // from that option, and it defaults to OFF on a freestanding target. So an
     // OFF_TARGET_LIBS archive built with the defaults is the ON-target one:
-    // ra8_psa_crypto then binds the vendored TF-PSA-Crypto, which this app
+    // fw_psa_crypto then binds the vendored TF-PSA-Crypto, which this app
     // does not link, and crypto_aes_demo failed with ten undefined psa_*
     // symbols. Before a7193bf4 the same library was C, compiled into
     // this app under RA8_OFF_TARGET, i.e. on its software stand-ins; the
@@ -576,9 +576,9 @@ pub fn addCrossAppWithExtra(
         archives.append(b.allocator, dependency.artifact(library).getEmittedBin()) catch @panic("OOM");
     }
 
-    if (cross_sources.declaresLibrary(app, "ra8_camera") and !cross_sources.declaresLibrary(app, "ra8_jpeg")) {
-        const dep = b.dependency("ra8_jpeg", .{ .target = arm_target, .optimize = app_globals.configuration.zig_optimize });
-        archives.append(b.allocator, dep.artifact("ra8_jpeg").getEmittedBin()) catch @panic("OOM");
+    if (cross_sources.declaresLibrary(app, "fw_camera") and !cross_sources.declaresLibrary(app, "fw_jpeg")) {
+        const dep = b.dependency("fw_jpeg", .{ .target = arm_target, .optimize = app_globals.configuration.zig_optimize });
+        archives.append(b.allocator, dep.artifact("fw_jpeg").getEmittedBin()) catch @panic("OOM");
     }
     // A LIBS alias with no directory of its own (ra8_io_bus) still links the
     // Zig archive of the library it borrows from, as sources.cmake does,
@@ -661,7 +661,7 @@ pub fn addCrossAppWithExtra(
     include_dirs.appendSlice(b.allocator, cross_sources.crossIncludeDirs(b, app)) catch @panic("OOM");
     include_dirs.appendSlice(b.allocator, middleware_include_dirs) catch @panic("OOM");
 
-    // The middleware's port sources (libs/ra8_zig_usb/src) are the app's own TUs as
+    // The middleware's port sources (libs/ra8_usb_core/src) are the app's own TUs as
     // far as CMake is concerned, compiled at the app's -Werror bar.
     var app_sources: std.ArrayList([]const u8) = .empty;
     app_sources.appendSlice(b.allocator, cross_sources.crossSourcesWithMain(b, app, include_c_main)) catch @panic("OOM");
@@ -801,8 +801,8 @@ pub fn addCrossAppWithExtra(
     zigcc_toolchain.addLinkArgs(link, tools.zigcc, &arm_link_flags);
     zigcc_toolchain.addLinkArgs(link, tools.zigcc, middleware.appLinkOptions(b.allocator, middlewares));
     if (app.trust_zone and tools.zigcc == null) link.addArg(arm_flags.trust_zone.cmse);
-    // Both board memory maps INCLUDE ra8_app_pre_memory.ld and
-    // ra8_app_pre_text.ld by bare name, and ra8_add_app() generates both into
+    // Both board memory maps INCLUDE fw_app_pre_memory.ld and
+    // fw_app_pre_text.ld by bare name, and ra8_add_app() generates both into
     // the directory the link runs in. There is no such directory here, so the
     // pair is written into a generated one and that goes on the search path.
     // Ahead of -T, because ld resolves an INCLUDE as it reads the script.
@@ -843,7 +843,7 @@ pub fn addCrossAppWithExtra(
     // the same members as before.
     if (cross_sources.declaresLibrary(app, "ra8_io") or
         cross_sources.declaresLibrary(app, "ra8_io_bus") or
-        cross_sources.declaresLibrary(app, "ra8_camera"))
+        cross_sources.declaresLibrary(app, "fw_camera"))
     {
         zigcc_toolchain.addLinkArgs(link, tools.zigcc, &.{
             "-Wl,-u,ra8_io_i2c_bus_as_ops",

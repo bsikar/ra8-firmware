@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 //
-//! threadx_stkof: `ra8_zig_rtos` on CPU0 with one thread that overflows its PSPLIM-guarded stack (`RA8FW-503`).
+//! threadx_stkof: `fw_rtos` on CPU0 with one thread that overflows its PSPLIM-guarded stack (`RA8FW-503`).
 
 const std = @import("std");
-const rtos = @import("ra8_zig_rtos");
+const rtos = @import("fw_rtos");
 
 pub const panic = std.debug.no_panic;
 

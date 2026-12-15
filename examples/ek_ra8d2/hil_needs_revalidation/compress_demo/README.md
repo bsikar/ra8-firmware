@@ -2,7 +2,7 @@
 
 Drives the `ra8_io` fabric with the opt-in DEFLATE compression layer
 on a stock EK-RA8D2 with no external hardware: build an in-SRAM RAM block
-device, bridge it to `ra8_fs`, format and mount a FAT12 volume and register it in
+device, bridge it to `fw_fs`, format and mount a FAT12 volume and register it in
 the VFS, then compress a payload, write the compressed blob through the VFS,
 read it back, inflate it, and require the result to be byte-identical to the
 original. This mirrors the firmware's real compress-on-write /
@@ -15,7 +15,7 @@ library allocates for itself.
 
 ## Compression is opt-in on purpose
 
-`ra8_compress.h` is deliberately **not** part of the `ra8_io.h` umbrella,
+`fw_compress.h` is deliberately **not** part of the `ra8_io.h` umbrella,
 because it pulls in the vendored miniz. An app that wants it includes the header
 directly and adds `miniz` to its `ra8_add_app(... LIBS...)`, as this one does.
 Plain `ra8_io` consumers such as `ra8_io_demo` therefore carry no compressor and

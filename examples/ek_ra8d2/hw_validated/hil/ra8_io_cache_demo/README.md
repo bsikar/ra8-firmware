@@ -10,7 +10,7 @@ write-through, eviction is least-recently-used, and it allocates nothing. It is
 the layer that sits between the filesystem and the media.
 
 Here it wraps an in-SRAM RAM block device, the *cached* device is bridged
-to `ra8_fs` and formatted, mounted and registered in the VFS, so every FAT
+to `fw_fs` and formatted, mounted and registered in the VFS, so every FAT
 access flows through the cache. A file is written and then read back several
 times through its VFS path and byte-compared each pass: the first pass fills the
 cache and the re-reads touch the same metadata and data sectors, so the run

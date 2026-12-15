@@ -110,7 +110,7 @@ var psa_inited: bool = false;
 
 fn ensurePsaInit() void {
     if (!psa_inited) {
-        _ = c.ra8_psa_crypto_init();
+        _ = c.fw_psa_crypto_init();
         psa_inited = true;
     }
 }
@@ -126,7 +126,7 @@ fn buildSignedTrailer(body: []const u8, img_ver: u32, out: *c.ra8_rot_trailer_t)
     ensurePsaInit();
     var digest: [c.k_ra8_rot_digest_bytes]u8 = @splat(0);
     var dlen: usize = 0;
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_psa_hash_compute(
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.fw_psa_hash_compute(
         c.k_ra8_psa_alg_sha_256,
         body.ptr,
         body.len,
@@ -139,12 +139,12 @@ fn buildSignedTrailer(body: []const u8, img_ver: u32, out: *c.ra8_rot_trailer_t)
     var rootlen: u32 = 0;
     try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_rot_root_public_key(&rootkey, &rootlen));
 
-    var sattr = std.mem.zeroes(c.ra8_psa_key_attr_t);
+    var sattr = std.mem.zeroes(c.fw_psa_key_attr_t);
     sattr.type = c.k_ra8_psa_key_type_ecc_p256_priv;
     sattr.alg = c.k_ra8_psa_alg_ecdsa_sha_256;
     sattr.usage = c.k_ra8_psa_usage_sign;
-    var signer: c.ra8_psa_key_t = null;
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_psa_key_import(&signer, &sattr, rootkey, rootlen));
+    var signer: c.fw_psa_key_t = null;
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.fw_psa_key_import(&signer, &sattr, rootkey, rootlen));
 
     var combined: [@sizeOf(u32) + c.k_ra8_rot_digest_bytes]u8 = @splat(0);
     for (0..@sizeOf(u32)) |i| {
@@ -154,7 +154,7 @@ fn buildSignedTrailer(body: []const u8, img_ver: u32, out: *c.ra8_rot_trailer_t)
 
     var bound: [c.k_ra8_rot_digest_bytes]u8 = @splat(0);
     var bound_len: usize = 0;
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_psa_hash_compute(
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.fw_psa_hash_compute(
         c.k_ra8_psa_alg_sha_256,
         &combined,
         combined.len,
@@ -165,7 +165,7 @@ fn buildSignedTrailer(body: []const u8, img_ver: u32, out: *c.ra8_rot_trailer_t)
 
     var sig: [c.k_ra8_rot_sig_bytes]u8 = @splat(0);
     var siglen: usize = 0;
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_psa_sign_hash(
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.fw_psa_sign_hash(
         signer,
         c.k_ra8_psa_alg_ecdsa_sha_256,
         &bound,
@@ -174,7 +174,7 @@ fn buildSignedTrailer(body: []const u8, img_ver: u32, out: *c.ra8_rot_trailer_t)
         sig.len,
         &siglen,
     ));
-    _ = c.ra8_psa_key_destroy(signer);
+    _ = c.fw_psa_key_destroy(signer);
 
     out.* = std.mem.zeroes(c.ra8_rot_trailer_t);
     out.magic = @intCast(c.k_ra8_rot_trailer_magic);

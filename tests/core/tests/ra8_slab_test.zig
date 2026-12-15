@@ -5,7 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
-const mem = @import("ra8_mem");
+const mem = @import("fw_mem");
 
 const k_slab_fill_cell_a: u8 = 0xAA;
 const k_slab_fill_cell_b: u8 = 0x55;

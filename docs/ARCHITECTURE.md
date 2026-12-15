@@ -9,7 +9,7 @@ graph TD
     APP["application main()<br/>an examples/ app or an apps/ product"]
     DRV["peripheral drivers<br/>libs/ra8_hal/src/ -- one per on-chip peripheral<br/>(timers, serial, analog, storage, graphics, DMA, ...)"]
     REG["register headers<br/>libs/ra8_hal/inc/ra8_*_regs.h -- hand-written from the HUM"]
-    CORE["ra8_core<br/>err, check, log, time, pin validator, register guards,<br/>error handler, exception, infrastructure"]
+    CORE["fw_core<br/>err, check, log, time, pin validator, register guards,<br/>error handler, exception, infrastructure"]
     BOOT["boot<br/>soc/ra8/boot/ + libs/ra8_board_*/ld/"]
     HW["Renesas R7KA8D2KFLCAC"]
 
@@ -20,9 +20,9 @@ graph TD
     BOOT --> HW
 ```
 
-`ra8_core` has no hardware dependencies and compiles on host and target with the
+`fw_core` has no hardware dependencies and compiles on host and target with the
 same flags. `ra8_hal` is the only layer that dereferences a peripheral address.
-A driver is a register header plus `ra8_core`'s utilities -- error codes, the
+A driver is a register header plus `fw_core`'s utilities -- error codes, the
 pin validator, logging, IRQ-masked critical sections.
 
 ## How it runs
@@ -84,7 +84,7 @@ First-party Zig packages live strictly in-tree under `libs/` and `apps/shared_li
 in `bsikar/ra8-firmware` and are wired via `build.zig.zon` and direct `@import`s.
 `cross_image.zig` links the selected app's sources, the boot files, and the linker script
 (the app-local copy if present, else the board's) and the `ra8_*` libraries,
-`ra8_secure_app` among them. Its remaining options -- which board, which extra
+`fw_secure_app` among them. Its remaining options -- which board, which extra
 libraries, whether the app skips the NSC layer -- are documented in that
 file's header.
 Adding an app is dropping the directory in; the next `just build_all` finds it.
@@ -122,7 +122,7 @@ forwards to `ra8_exception_report()` for a full SCB dump.
 
 ## Dependency injection
 
-`ra8_core` defines the vtables a driver injects through --
+`fw_core` defines the vtables a driver injects through --
 `ra8_pin_interface_t`, `ra8_time_interface_t` and `ra8_error_interface_t`,
 with production instances
 `g_ra8_gpio_pin_interface`, `g_ra8_time_interface_systick` and
@@ -153,7 +153,7 @@ Target firmware is fully freestanding (`-ffreestanding -nostdlib`). The project 
 - **Startup & Bootstrap**: The project owns `Reset_Handler`, the vector table, `SystemInit`, cache/MPU setup, `.data` section relocation from MRAM to SRAM, and `.bss` zeroing. Normal newlib C runtime startup (`crt0`, `crtbegin`, `crtend`) is neither used nor linked.
 - **Zero-Heap / NASA Power of 10 Rule 3**: No general-purpose heap exists. Target images omit linker symbols `end` and `_end` and declare no `.heap` section. Standard allocators (`malloc`, `calloc`, `realloc`, `free`, `reallocarray`, `strdup`, `asprintf`) are forbidden and unavailable on the target. Any accidental call fails at link time with an unresolved reference.
 - **Approved Allocation Models**: Bounded, deterministic allocation is permitted through ThreadX byte pools (`TX_BYTE_POOL`), ThreadX block pools (`TX_BLOCK_POOL`), NetX packet pools, caller-owned arenas, and bounded static workspaces.
-- **Freestanding C Runtime Primitives**: The compiler-required C ABI primitives are implemented directly in `libs/ra8_core/` without libc:
+- **Freestanding C Runtime Primitives**: The compiler-required C ABI primitives are implemented directly in `libs/fw_core/` without libc:
   - Memory: `memset`, `memcpy`, `memmove`, `memcmp`, `memchr` (`ra8_freestanding_mem.c`).
   - String: `strlen`, `strnlen`, `strcmp`, `strncmp`, `strchr`, `strrchr`, `strstr`, `strcpy`, `strncpy` (`ra8_freestanding_str.c`).
   - Integer Math: `abs` (`ra8_freestanding_math.c`).

@@ -1,0 +1,18 @@
+.{
+    .name = .fw_power_profile,
+    .version = "0.1.0",
+    .fingerprint = 0x24247d1a770c6c04,
+    .minimum_zig_version = "0.17.0",
+    .dependencies = .{
+        .fw_core = .{ .path = "../fw_core" },
+        // Shared host-target selection (see tools/zig_build/macos_host.zig, RA8FW-330).
+        .ra8_zig_build = .{ .path = "../../tools/zig_build" },
+    },
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "inc",
+        "src",
+        "tests",
+    },
+}

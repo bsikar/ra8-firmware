@@ -1,4 +1,4 @@
-//! ThreadX + ra8_fs file-operations demo on the on-board OSPI flash.
+//! ThreadX + fw_fs file-operations demo on the on-board OSPI flash.
 
 const std = @import("std");
 
@@ -67,7 +67,7 @@ extern fn _txe_mutex_get(mutex_ptr: *TxMutex, wait_option: u32) callconv(.c) u32
 extern fn _txe_mutex_put(mutex_ptr: *TxMutex) callconv(.c) u32;
 extern fn _txe_thread_create(t: *TxThread, n: [*:0]u8, e: *const fn (u32) callconv(.c) void, i: u32, s: ?*anyopaque, l: u32, p: u32, r: u32, c: u32, a: u32, sz: u32) callconv(.c) u32;
 
-const s_readme_text = "ra8_fs FAT on OSPI flash via LevelX.\r\n";
+const s_readme_text = "fw_fs FAT on OSPI flash via LevelX.\r\n";
 const s_readme_path: [*:0]const u8 = "/readme.txt";
 const s_scratch_path: [*:0]const u8 = "/scratch.txt";
 
@@ -76,7 +76,7 @@ var s_demo_thread: TxThread = .{};
 var s_demo_stack: [k_demo_thread_stack]u8 align(8) = undefined;
 var s_fs_mutex: TxMutex = .{};
 var s_lx_flash_name = "ra8_xspi_nor".*;
-var s_mutex_name = "ra8_fs".*;
+var s_mutex_name = "fw_fs".*;
 var s_thread_name = "fs_demo".*;
 
 fn panicHalt() noreturn {
@@ -220,7 +220,7 @@ export fn main() callconv(.c) void {
     var out = BringupOut{};
     if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) panicHalt();
     ra8_isr_globals_enable();
-    demoPrint("[fs] booting ThreadX + ra8_fs on OSPI flash...\r\n");
+    demoPrint("[fs] booting ThreadX + fw_fs on OSPI flash...\r\n");
     _tx_initialize_kernel_enter();
     panicHalt();
 }

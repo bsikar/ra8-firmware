@@ -160,7 +160,7 @@ extern fn ra8_touch_read(out_points: *Ra8TouchPoint, max_count: u8, got_count: *
 extern fn display_init(cfg: *const DisplayCfg, out_handle: *?*anyopaque) c_int;
 extern fn display_get_framebuffer(d: *const anyopaque, out: *DisplayFb) c_int;
 extern fn display_flush(d: *const anyopaque, rect: DisplayRect, hint: u8) c_int;
-extern fn ra8_gfx_init_surface(s: *const Ra8GfxSurface) c_int;
+extern fn fw_gfx_init_surface(s: *const Ra8GfxSurface) c_int;
 
 extern fn ez_content_rect(fb_w: i32, fb_h: i32) Ra8UiRect;
 extern fn ez_scene_init(s: *EzScene, cfg: *const EzSceneCfg) c_int;
@@ -267,7 +267,7 @@ fn ezBringupPanel() void {
         .stride_bytes = s_fb.stride_bytes,
         .fmt = k_ra8_gfx_format_rgb565,
     };
-    if (ra8_gfx_init_surface(&surface) != k_ra8_ok) ezPanicHalt("ereader-zoom: FAIL init\r\n");
+    if (fw_gfx_init_surface(&surface) != k_ra8_ok) ezPanicHalt("ereader-zoom: FAIL init\r\n");
 }
 
 fn ezBringupTouch() void {

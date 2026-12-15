@@ -1,0 +1,21 @@
+.{
+    .name = .unarch,
+    .version = "0.1.0",
+    .fingerprint = 0x157909ab40dee666,
+    .minimum_zig_version = "0.17.0",
+    .dependencies = .{
+        .ra8_zig_build = .{ .path = "../../../tools/zig_build" },
+        .fw_xz = .{ .path = "../fw_xz" },
+        .fw_compress = .{ .path = "../fw_compress" },
+        .fw_core = .{ .path = "../../../libs/fw_core" },
+        .fw_imgdec = .{ .path = "../../../libs/fw_imgdec" },
+        .fw_mem = .{ .path = "../../../libs/fw_mem" },
+    },
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "inc",
+        "src",
+        "tests",
+    },
+}

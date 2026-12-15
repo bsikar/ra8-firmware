@@ -27,7 +27,7 @@ const Err = struct {
     pub const null_ptr: u16 = 0x504;
 };
 
-/// PSA vocabulary, as `ra8_psa_crypto.h` numbers it.
+/// PSA vocabulary, as `fw_psa_crypto.h` numbers it.
 const Psa = struct {
     pub const alg_sha_256: u8 = 1;
     pub const alg_ecdsa_sha_256: u8 = 3;
@@ -35,7 +35,7 @@ const Psa = struct {
     pub const usage_verify: u32 = 0x02;
 };
 
-/// Mirrors `ra8_psa_key_attr_t`: `{ uint8_t type, uint8_t alg, uint32_t usage }`.
+/// Mirrors `fw_psa_key_attr_t`: `{ uint8_t type, uint8_t alg, uint32_t usage }`.
 const KeyAttr = extern struct {
     type: u8,
     alg: u8,
@@ -43,26 +43,26 @@ const KeyAttr = extern struct {
 };
 
 comptime {
-    if (@sizeOf(KeyAttr) != 8) @compileError("ra8_psa_key_attr_t must be 8 bytes");
+    if (@sizeOf(KeyAttr) != 8) @compileError("fw_psa_key_attr_t must be 8 bytes");
     if (@offsetOf(KeyAttr, "usage") != 4) @compileError("usage must sit at offset 4");
 }
 
-/// Off target the RSIP hash engine does not exist, so the `ra8_psa` software
+/// Off target the RSIP hash engine does not exist, so the `fw_psa` software
 /// SHA-256 stand-in computes the digest instead. Both produce the identical
 /// 32-byte result, which is what lets the host suite drive the real gate.
 const off_target = builtin.target.os.tag != .freestanding;
 
 const tag: [*:0]const u8 = "ROT";
 
-const ra8_log_emit_error = @import("ra8_core").log.emitError;
-const psa_abi = @import("ra8_psa_crypto").abi;
-const ra8_psa_crypto_init = psa_abi.ra8_psa_crypto_init;
-fn ra8_psa_key_import(out_handle: *?*anyopaque, attr: *const KeyAttr, data: [*]const u8, data_len: usize) u16 {
-    return psa_abi.ra8_psa_key_import(out_handle, attr, data, data_len);
+const ra8_log_emit_error = @import("fw_core").log.emitError;
+const psa_abi = @import("fw_psa_crypto").abi;
+const fw_psa_crypto_init = psa_abi.fw_psa_crypto_init;
+fn fw_psa_key_import(out_handle: *?*anyopaque, attr: *const KeyAttr, data: [*]const u8, data_len: usize) u16 {
+    return psa_abi.fw_psa_key_import(out_handle, attr, data, data_len);
 }
-const ra8_psa_key_destroy = psa_abi.ra8_psa_key_destroy;
-const ra8_psa_hash_compute = psa_abi.ra8_psa_hash_compute;
-const ra8_psa_verify_hash = psa_abi.ra8_psa_verify_hash;
+const fw_psa_key_destroy = psa_abi.fw_psa_key_destroy;
+const fw_psa_hash_compute = psa_abi.fw_psa_hash_compute;
+const fw_psa_verify_hash = psa_abi.fw_psa_verify_hash;
 const ra8_rsip_sha256 = @import("ra8_hal").abi.ra8_rsip_sha256;
 
 /// The provisioned NIST P-256 root public key, `0x04 || X(32) || Y(32)`
@@ -83,7 +83,7 @@ const root_public_key = [rot.Size.pubkey_bytes]u8{
 fn digestOf(body: []const u8, out: *[rot.Size.digest_bytes]u8) u16 {
     if (off_target) {
         var produced: usize = 0;
-        return ra8_psa_hash_compute(
+        return fw_psa_hash_compute(
             Psa.alg_sha_256,
             body.ptr,
             body.len,
@@ -104,12 +104,12 @@ fn verifySignature(material: []const u8, sig: []const u8) u16 {
         .usage = Psa.usage_verify,
     };
     var key: ?*anyopaque = null;
-    const import_status = ra8_psa_key_import(&key, &attr, &root_public_key, root_public_key.len);
+    const import_status = fw_psa_key_import(&key, &attr, &root_public_key, root_public_key.len);
     if (import_status != Err.ok) {
         ra8_log_emit_error(tag, "rot: import root key failed");
         return import_status;
     }
-    const status = ra8_psa_verify_hash(
+    const status = fw_psa_verify_hash(
         key,
         Psa.alg_ecdsa_sha_256,
         material.ptr,
@@ -117,7 +117,7 @@ fn verifySignature(material: []const u8, sig: []const u8) u16 {
         sig.ptr,
         sig.len,
     );
-    _ = ra8_psa_key_destroy(key);
+    _ = fw_psa_key_destroy(key);
     return status;
 }
 
@@ -153,7 +153,7 @@ export fn ra8_rot_verify_image(
 
     // The fake hash and the ECDSA verify both route through the PSA facade.
     // Already-initialized is fine.
-    const psa_status = ra8_psa_crypto_init();
+    const psa_status = fw_psa_crypto_init();
     if (psa_status != Err.ok and psa_status != Err.exists) {
         ra8_log_emit_error(tag, "rot: psa init failed");
         return psa_status;

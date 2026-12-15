@@ -43,7 +43,7 @@ extern fn ra8_vsource_add_paged(
     out_id: *u32,
 ) callconv(.c) u32;
 extern fn ra8_vsource_loader(ctx: ?*anyopaque, object_id: u32, offset: u64, buf: [*]u8, len: u32) callconv(.c) u32;
-extern fn ra8_vmem_init(vm: *sh.Ra8Vmem, cfg: *const sh.Ra8VmemCfg) callconv(.c) u32;
+extern fn fw_vmem_init(vm: *sh.Ra8Vmem, cfg: *const sh.Ra8VmemCfg) callconv(.c) u32;
 extern fn book_src_paged(src: *sh.BookSrc, vm: *sh.Ra8Vmem, object_id: u32, frame_bytes: u32, size: u32) callconv(.c) u32;
 extern fn book_chunked_open(
     rd: *sh.BookChunked,
@@ -112,7 +112,7 @@ fn shPagedBind() bool {
         .loader_ctx = &s_shp_vs,
     };
     s_shp_vm = .{};
-    if (ra8_vmem_init(&s_shp_vm, &cfg) != sh.k_ra8_ok) return false;
+    if (fw_vmem_init(&s_shp_vm, &cfg) != sh.k_ra8_ok) return false;
     if (book_src_paged(&sh.g_sh.book_src, &s_shp_vm, oid, k_shp_frame_bytes, @intCast(s_shp_rd.inflated_total)) != sh.k_ra8_ok) {
         return false;
     }

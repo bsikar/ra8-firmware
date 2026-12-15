@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! ra8_camera_io demo: move one encoded frame through a codec into an ra8_io sink.
+//! fw_camera_io demo: move one encoded frame through a codec into an ra8_io sink.
 
 const std = @import("std");
 
@@ -101,19 +101,19 @@ extern fn ra8_io_stream_ram_init(
 ) u16;
 extern fn ra8_io_stream_ram_used(state: *const IoStreamRamState, out_used: *u32) u16;
 extern fn ra8_sci_flush(channel: u8) u16;
-extern fn ra8_camera_source_memory_init(
+extern fn fw_camera_source_memory_init(
     source: *CameraSource,
     state: *CameraSourceMemoryState,
     frame: *const CameraFrame,
 ) u16;
-extern fn ra8_camera_source_get_info(source: *CameraSource, out_info: *CameraSourceInfo) u16;
-extern fn ra8_camera_source_capture(
+extern fn fw_camera_source_get_info(source: *CameraSource, out_info: *CameraSourceInfo) u16;
+extern fn fw_camera_source_capture(
     source: *CameraSource,
     buffer: *const CameraBuffer,
     out_frame: *CameraFrame,
 ) u16;
-extern fn ra8_camera_codec_passthrough_init(codec: *CameraCodec) u16;
-extern fn ra8_camera_codec_encode_to_stream(
+extern fn fw_camera_codec_passthrough_init(codec: *CameraCodec) u16;
+extern fn fw_camera_codec_encode_to_stream(
     codec: *CameraCodec,
     input: *const CameraFrame,
     output_buffer: *const CameraBuffer,
@@ -157,11 +157,11 @@ fn captureLeg(out_frame: *CameraFrame) u16 {
     const replay = frameView();
     var source = CameraSource{};
     var state = CameraSourceMemoryState{};
-    const bind_err = ra8_camera_source_memory_init(&source, &state, &replay);
+    const bind_err = fw_camera_source_memory_init(&source, &state, &replay);
     if (bind_err != k_ra8_ok) return bind_err;
 
     var info = CameraSourceInfo{};
-    const info_err = ra8_camera_source_get_info(&source, &info);
+    const info_err = fw_camera_source_get_info(&source, &info);
     if (info_err != k_ra8_ok) return info_err;
     if (info.format != k_camera_format_jpeg or
         info.width != k_width or
@@ -172,7 +172,7 @@ fn captureLeg(out_frame: *CameraFrame) u16 {
     }
 
     const capture = CameraBuffer{ .data = &s_capture, .capacity = k_frame_bytes };
-    const capture_err = ra8_camera_source_capture(&source, &capture, out_frame);
+    const capture_err = fw_camera_source_capture(&source, &capture, out_frame);
     if (capture_err != k_ra8_ok) return capture_err;
     if (out_frame.data != @as(?[*]const u8, &s_capture) or
         out_frame.bytes != k_frame_bytes or
@@ -191,7 +191,7 @@ fn streamLeg(codec: *CameraCodec, frame: *const CameraFrame) u16 {
 
     const zero_copy = CameraBuffer{};
     var written: u32 = 0;
-    const bridge_err = ra8_camera_codec_encode_to_stream(codec, frame, &zero_copy, &sink, &written);
+    const bridge_err = fw_camera_codec_encode_to_stream(codec, frame, &zero_copy, &sink, &written);
     if (bridge_err != k_ra8_ok) return bridge_err;
 
     var used: u32 = 0;
@@ -206,7 +206,7 @@ fn streamLeg(codec: *CameraCodec, frame: *const CameraFrame) u16 {
 fn refusalLegs(codec: *CameraCodec, frame: *const CameraFrame) u16 {
     const zero_copy = CameraBuffer{};
     var written: u32 = k_frame_bytes;
-    if (ra8_camera_codec_encode_to_stream(codec, frame, &zero_copy, null, &written) != k_ra8_err_null_ptr) {
+    if (fw_camera_codec_encode_to_stream(codec, frame, &zero_copy, null, &written) != k_ra8_err_null_ptr) {
         return k_ra8_err_invalid_state;
     }
 
@@ -217,7 +217,7 @@ fn refusalLegs(codec: *CameraCodec, frame: *const CameraFrame) u16 {
     if (sink_err != k_ra8_ok) return sink_err;
 
     written = 0;
-    if (ra8_camera_codec_encode_to_stream(codec, frame, &zero_copy, &sink, &written) != k_ra8_err_no_mem) {
+    if (fw_camera_codec_encode_to_stream(codec, frame, &zero_copy, &sink, &written) != k_ra8_err_no_mem) {
         return k_ra8_err_invalid_state;
     }
     if (written != short_cap) return k_ra8_err_invalid_state;
@@ -234,7 +234,7 @@ fn runDemo() u16 {
     if (capture_err != k_ra8_ok) return capture_err;
 
     var codec = CameraCodec{};
-    const codec_err = ra8_camera_codec_passthrough_init(&codec);
+    const codec_err = fw_camera_codec_passthrough_init(&codec);
     if (codec_err != k_ra8_ok) return codec_err;
 
     const stream_err = streamLeg(&codec, &captured);

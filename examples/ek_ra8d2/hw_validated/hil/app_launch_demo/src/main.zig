@@ -99,16 +99,16 @@ extern fn ra8_log_emit_info_val(tag: ?[*:0]const u8, label: ?[*:0]const u8, val:
 extern fn ra8_board_bringup(cfg: ?*const Ra8BoardBringupCfg, out: ?*Ra8BoardBringupOut) callconv(.c) u16;
 extern fn ra8_board_uart_console_write(data: ?[*]const u8, len: usize) callconv(.c) u16;
 extern fn ra8_board_uart_console_flush() callconv(.c) u16;
-extern fn ra8_app_registry_init(reg: ?*Ra8AppRegistry, storage: ?[*]?*Ra8App, cap: u16) callconv(.c) u16;
-extern fn ra8_app_register(reg: ?*Ra8AppRegistry, app: ?*Ra8App) callconv(.c) u16;
-extern fn ra8_app_active(reg: ?*const Ra8AppRegistry, out_app: ?*?*Ra8App) callconv(.c) u16;
-extern fn ra8_app_route_input(reg: ?*Ra8AppRegistry, ev: ?*const Ra8WidgetEvent, out_handled: ?*bool) callconv(.c) u16;
-extern fn ra8_app_render(reg: ?*Ra8AppRegistry) callconv(.c) u16;
-extern fn ra8_app_count(reg: ?*const Ra8AppRegistry, out_count: ?*u16) callconv(.c) u16;
-extern fn ra8_app_nav_init(nav: ?*Ra8AppNav, reg: ?*Ra8AppRegistry, storage: ?[*]u16, cap: u16) callconv(.c) u16;
-extern fn ra8_app_nav_go(nav: ?*Ra8AppNav, id: u16) callconv(.c) u16;
-extern fn ra8_app_nav_back(nav: ?*Ra8AppNav, out_popped: ?*bool) callconv(.c) u16;
-extern fn ra8_app_nav_depth(nav: ?*const Ra8AppNav, out_depth: ?*u16) callconv(.c) u16;
+extern fn fw_app_registry_init(reg: ?*Ra8AppRegistry, storage: ?[*]?*Ra8App, cap: u16) callconv(.c) u16;
+extern fn fw_app_register(reg: ?*Ra8AppRegistry, app: ?*Ra8App) callconv(.c) u16;
+extern fn fw_app_active(reg: ?*const Ra8AppRegistry, out_app: ?*?*Ra8App) callconv(.c) u16;
+extern fn fw_app_route_input(reg: ?*Ra8AppRegistry, ev: ?*const Ra8WidgetEvent, out_handled: ?*bool) callconv(.c) u16;
+extern fn fw_app_render(reg: ?*Ra8AppRegistry) callconv(.c) u16;
+extern fn fw_app_count(reg: ?*const Ra8AppRegistry, out_count: ?*u16) callconv(.c) u16;
+extern fn fw_app_nav_init(nav: ?*Ra8AppNav, reg: ?*Ra8AppRegistry, storage: ?[*]u16, cap: u16) callconv(.c) u16;
+extern fn fw_app_nav_go(nav: ?*Ra8AppNav, id: u16) callconv(.c) u16;
+extern fn fw_app_nav_back(nav: ?*Ra8AppNav, out_popped: ?*bool) callconv(.c) u16;
+extern fn fw_app_nav_depth(nav: ?*const Ra8AppNav, out_depth: ?*u16) callconv(.c) u16;
 
 fn ctxFrom(a: ?*const Ra8App) *AppLaunchCtx {
     return @ptrCast(@alignCast(a.?.ctx.?));
@@ -165,8 +165,8 @@ fn hilEmitPass() void {
 }
 
 fn registerApps() bool {
-    if (ra8_app_registry_init(&s_reg, &s_slots, k_app_reg_cap) != k_ra8_ok) return false;
-    if (ra8_app_nav_init(&s_nav, &s_reg, &s_nav_stack, k_app_nav_cap) != k_ra8_ok) return false;
+    if (fw_app_registry_init(&s_reg, &s_slots, k_app_reg_cap) != k_ra8_ok) return false;
+    if (fw_app_nav_init(&s_nav, &s_reg, &s_nav_stack, k_app_nav_cap) != k_ra8_ok) return false;
     s_reader_app = .{
         .vt = &k_app_stub_vt,
         .ctx = &s_reader_ctx,
@@ -174,7 +174,7 @@ fn registerApps() bool {
         .name = "reader",
         .removable = false,
     };
-    var ok = ra8_app_register(&s_reg, &s_reader_app) == k_ra8_ok;
+    var ok = fw_app_register(&s_reg, &s_reader_app) == k_ra8_ok;
     if (k_ship_settings) {
         s_settings_app = .{
             .vt = &k_app_stub_vt,
@@ -184,7 +184,7 @@ fn registerApps() bool {
             .removable = true,
         };
         if (ok) {
-            ok = ra8_app_register(&s_reg, &s_settings_app) == k_ra8_ok;
+            ok = fw_app_register(&s_reg, &s_settings_app) == k_ra8_ok;
         }
     }
     return ok;
@@ -192,17 +192,17 @@ fn registerApps() bool {
 
 fn enterReader() bool {
     var depth: u16 = 1;
-    if (ra8_app_nav_go(&s_nav, k_app_id_reader) != k_ra8_ok) return false;
-    if (ra8_app_render(&s_reg) != k_ra8_ok) return false;
+    if (fw_app_nav_go(&s_nav, k_app_id_reader) != k_ra8_ok) return false;
+    if (fw_app_render(&s_reg) != k_ra8_ok) return false;
     if (s_reader_ctx.enters != 1) return false;
-    if (ra8_app_nav_depth(&s_nav, &depth) != k_ra8_ok) return false;
+    if (fw_app_nav_depth(&s_nav, &depth) != k_ra8_ok) return false;
     return depth == 0;
 }
 
 fn routeBack() bool {
     const back = Ra8WidgetEvent{ .kind = k_ra8_widget_ev_button, .button_id = k_app_btn_back };
     var handled = false;
-    if (ra8_app_route_input(&s_reg, &back, &handled) != k_ra8_ok) return false;
+    if (fw_app_route_input(&s_reg, &back, &handled) != k_ra8_ok) return false;
     if (!handled) return false;
     return s_reader_ctx.inputs == 1;
 }
@@ -210,12 +210,12 @@ fn routeBack() bool {
 fn switchAndBack() bool {
     var depth: u16 = 0;
     var popped = false;
-    if (ra8_app_nav_go(&s_nav, k_app_id_settings) != k_ra8_ok) return false;
+    if (fw_app_nav_go(&s_nav, k_app_id_settings) != k_ra8_ok) return false;
     if (s_reader_ctx.leaves != 1) return false;
     if (s_settings_ctx.enters != 1) return false;
-    if (ra8_app_nav_depth(&s_nav, &depth) != k_ra8_ok) return false;
+    if (fw_app_nav_depth(&s_nav, &depth) != k_ra8_ok) return false;
     if (depth != 1) return false;
-    if (ra8_app_nav_back(&s_nav, &popped) != k_ra8_ok) return false;
+    if (fw_app_nav_back(&s_nav, &popped) != k_ra8_ok) return false;
     if (!popped) return false;
     if (s_settings_ctx.leaves != 1) return false;
     return s_reader_ctx.enters == 2;
@@ -226,14 +226,14 @@ fn selfcheck() bool {
     if (!routeBack()) return false;
     if (k_ship_settings and !switchAndBack()) return false;
     var act: ?*Ra8App = null;
-    if (ra8_app_active(&s_reg, &act) != k_ra8_ok) return false;
+    if (fw_app_active(&s_reg, &act) != k_ra8_ok) return false;
     const active = act orelse return false;
     return active.id == k_app_id_reader;
 }
 
 fn banner() void {
     var n: u16 = 0;
-    _ = ra8_app_count(&s_reg, &n);
+    _ = fw_app_count(&s_reg, &n);
     ra8_log_emit_info_val("app_launch", "apps", n);
     ra8_log_emit_info_val("app_launch", "reader enters", s_reader_ctx.enters);
     ra8_log_emit_info("app_launch", "demo PASS");

@@ -9,7 +9,7 @@
 //!
 //! Every seam below the adapter is exported here, so the vtables exercise the
 //! same link-time substitution the C suite gets from the real `ra8_io_vfs` and
-//! `ra8_fs`. `fw_fs_bind` captures what the adapter published, which is how
+//! `fw_fs`. `fw_fs_bind` captures what the adapter published, which is how
 //! the tests reach the otherwise file-private vtables. No test blocks live
 //! here: each test root imports this module and drives it.
 

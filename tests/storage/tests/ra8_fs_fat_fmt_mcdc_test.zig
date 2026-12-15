@@ -107,7 +107,7 @@ fn allocCard(blocks: u32) !void {
     s_disk.bytes = buf;
 }
 
-test "ra8_fs MC/DC: priv_parse_bpb_into_mount signature and field guards" {
+test "fw_fs MC/DC: priv_parse_bpb_into_mount signature and field guards" {
     var m: c.ra8_fs_mount_t = std.mem.zeroes(c.ra8_fs_mount_t);
     m.bytes_per_sector = @intCast(c.k_ra8_fs_sector_min);
 
@@ -135,7 +135,7 @@ test "ra8_fs MC/DC: priv_parse_bpb_into_mount signature and field guards" {
     try std.testing.expectEqual(c.k_ra8_err_validation_failed, c.priv_parse_bpb_into_mount(&m));
 }
 
-test "ra8_fs MC/DC: priv_fmt_choose_geometry sweep exhaustion" {
+test "fw_fs MC/DC: priv_fmt_choose_geometry sweep exhaustion" {
     var g: c.ra8_fs_fmt_geom_t = std.mem.zeroes(c.ra8_fs_fmt_geom_t);
     g.type = c.k_ra8_fs_type_fat16;
     g.total_sectors = k_tiny_total_sectors;
@@ -146,7 +146,7 @@ test "ra8_fs MC/DC: priv_fmt_choose_geometry sweep exhaustion" {
     try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.priv_fmt_choose_geometry(&g, 1));
 }
 
-test "ra8_fs MC/DC: priv_fmt_clear_region erase-hook fast path" {
+test "fw_fs MC/DC: priv_fmt_clear_region erase-hook fast path" {
     var clr: ClrCtx = .{};
     var b: c.ra8_fs_backend_t = std.mem.zeroes(c.ra8_fs_backend_t);
     b.write_block = clrWrite;
@@ -180,7 +180,7 @@ test "ra8_fs MC/DC: priv_fmt_clear_region erase-hook fast path" {
     try std.testing.expect(clr.write_calls >= 1);
 }
 
-test "ra8_fs MC/DC: priv_fmt_label_field copy/pad" {
+test "fw_fs MC/DC: priv_fmt_label_field copy/pad" {
     defer freeVolume();
     var opts: c.ra8_fs_format_opts_t = std.mem.zeroes(c.ra8_fs_format_opts_t);
     opts.type = c.k_ra8_fs_type_fat16;

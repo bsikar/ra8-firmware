@@ -114,13 +114,13 @@ pub const CacheStoreDemoCfg = extern struct {
     index_cap: u16 = 0,
 };
 
-extern fn ra8_cache_store_init(store: *Ra8CacheStore, cfg: *const Ra8CacheStoreCfg) callconv(.c) u16;
-extern fn ra8_cache_store_put(store: *Ra8CacheStore, key: u32, data: [*]const u8, len: u32) callconv(.c) u16;
-extern fn ra8_cache_store_get(store: *const Ra8CacheStore, key: u32, out_rd: *Ra8CacheStoreReader) callconv(.c) u16;
-extern fn ra8_cache_store_read(ctx: *anyopaque, offset: u64, buf: [*]u8, len: u32) callconv(.c) u16;
-extern fn ra8_cache_store_evict(store: *Ra8CacheStore, key: u32) callconv(.c) u16;
-extern fn ra8_cache_store_pin(store: *Ra8CacheStore, key: u32, pin: bool) callconv(.c) u16;
-extern fn ra8_cache_store_close(store: *Ra8CacheStore) callconv(.c) u16;
+extern fn fw_cache_store_init(store: *Ra8CacheStore, cfg: *const Ra8CacheStoreCfg) callconv(.c) u16;
+extern fn fw_cache_store_put(store: *Ra8CacheStore, key: u32, data: [*]const u8, len: u32) callconv(.c) u16;
+extern fn fw_cache_store_get(store: *const Ra8CacheStore, key: u32, out_rd: *Ra8CacheStoreReader) callconv(.c) u16;
+extern fn fw_cache_store_read(ctx: *anyopaque, offset: u64, buf: [*]u8, len: u32) callconv(.c) u16;
+extern fn fw_cache_store_evict(store: *Ra8CacheStore, key: u32) callconv(.c) u16;
+extern fn fw_cache_store_pin(store: *Ra8CacheStore, key: u32, pin: bool) callconv(.c) u16;
+extern fn fw_cache_store_close(store: *Ra8CacheStore) callconv(.c) u16;
 
 fn demoFill(buf: ?[*]u8, len: u32, seed: u8) void {
     const p = buf orelse return;
@@ -156,14 +156,14 @@ fn putAndVerify(st: *Ra8CacheStore, key: u32, seed: u8, len: u32, cfg: *const Ca
     if (len > cfg.scratch_bytes) return k_ra8_err_invalid_size;
     const scratch = cfg.scratch orelse return k_ra8_err_null_ptr;
     demoFill(scratch, len, seed);
-    var rc = ra8_cache_store_put(st, key, scratch, len);
+    var rc = fw_cache_store_put(st, key, scratch, len);
     if (rc != k_ra8_ok) return rc;
     var rd = Ra8CacheStoreReader{};
-    rc = ra8_cache_store_get(st, key, &rd);
+    rc = fw_cache_store_get(st, key, &rd);
     if (rc != k_ra8_ok) return rc;
     if (rd.byte_len != len) return k_ra8_err_invalid_state;
     @memset(scratch[0..len], 0);
-    rc = ra8_cache_store_read(&rd, 0, scratch, len);
+    rc = fw_cache_store_read(&rd, 0, scratch, len);
     if (rc != k_ra8_ok) return rc;
     if (!demoMatches(scratch, len, seed)) return k_ra8_err_invalid_state;
     return k_ra8_ok;
@@ -172,11 +172,11 @@ fn putAndVerify(st: *Ra8CacheStore, key: u32, seed: u8, len: u32, cfg: *const Ca
 fn getAndVerify(st: *const Ra8CacheStore, key: u32, seed: u8, len: u32, cfg: *const CacheStoreDemoCfg) u16 {
     const scratch = cfg.scratch orelse return k_ra8_err_null_ptr;
     var rd = Ra8CacheStoreReader{};
-    var rc = ra8_cache_store_get(st, key, &rd);
+    var rc = fw_cache_store_get(st, key, &rd);
     if (rc != k_ra8_ok) return rc;
     if (rd.byte_len != len) return k_ra8_err_invalid_state;
     @memset(scratch[0..len], 0);
-    rc = ra8_cache_store_read(&rd, 0, scratch, len);
+    rc = fw_cache_store_read(&rd, 0, scratch, len);
     if (rc != k_ra8_ok) return rc;
     if (!demoMatches(scratch, len, seed)) return k_ra8_err_invalid_state;
     return k_ra8_ok;
@@ -193,15 +193,15 @@ fn phaseSeed(st: *Ra8CacheStore, cfg: *const CacheStoreDemoCfg) u16 {
 }
 
 fn phaseEvict(st: *Ra8CacheStore) u16 {
-    var rc = ra8_cache_store_pin(st, k_demo_key_cover, true);
+    var rc = fw_cache_store_pin(st, k_demo_key_cover, true);
     if (rc != k_ra8_ok) return rc;
-    rc = ra8_cache_store_evict(st, k_demo_key_tile_b);
+    rc = fw_cache_store_evict(st, k_demo_key_tile_b);
     if (rc != k_ra8_ok) return rc;
     var rd = Ra8CacheStoreReader{};
-    if (ra8_cache_store_get(st, k_demo_key_tile_b, &rd) != k_ra8_err_not_found) return k_ra8_err_invalid_state;
-    if (ra8_cache_store_get(st, k_demo_key_tile_a, &rd) != k_ra8_ok) return k_ra8_err_invalid_state;
-    if (ra8_cache_store_get(st, k_demo_key_tile_c, &rd) != k_ra8_ok) return k_ra8_err_invalid_state;
-    if (ra8_cache_store_evict(st, k_demo_key_cover) != k_ra8_err_busy) return k_ra8_err_invalid_state;
+    if (fw_cache_store_get(st, k_demo_key_tile_b, &rd) != k_ra8_err_not_found) return k_ra8_err_invalid_state;
+    if (fw_cache_store_get(st, k_demo_key_tile_a, &rd) != k_ra8_ok) return k_ra8_err_invalid_state;
+    if (fw_cache_store_get(st, k_demo_key_tile_c, &rd) != k_ra8_ok) return k_ra8_err_invalid_state;
+    if (fw_cache_store_evict(st, k_demo_key_cover) != k_ra8_err_busy) return k_ra8_err_invalid_state;
     return k_ra8_ok;
 }
 
@@ -224,7 +224,7 @@ fn phaseRemount(cfg: *const CacheStoreDemoCfg, out: *CacheStoreDemoResult) u16 {
     }
     const cs2 = buildCfg(cfg, false);
     var st2 = Ra8CacheStore{};
-    if (ra8_cache_store_init(&st2, &cs2) != k_ra8_ok) {
+    if (fw_cache_store_init(&st2, &cs2) != k_ra8_ok) {
         out.status = k_status_err_remount;
         return k_ra8_err_invalid_state;
     }
@@ -235,17 +235,17 @@ fn phaseRemount(cfg: *const CacheStoreDemoCfg, out: *CacheStoreDemoResult) u16 {
     }
     out.survivors = k_demo_survivors;
     var rd = Ra8CacheStoreReader{};
-    if (ra8_cache_store_get(&st2, k_demo_key_tile_b, &rd) != k_ra8_err_not_found) {
+    if (fw_cache_store_get(&st2, k_demo_key_tile_b, &rd) != k_ra8_err_not_found) {
         out.status = k_status_err_persist;
         return k_ra8_err_invalid_state;
     }
     out.evicted_stayed_gone = true;
-    if (ra8_cache_store_evict(&st2, k_demo_key_cover) != k_ra8_err_busy) {
+    if (fw_cache_store_evict(&st2, k_demo_key_cover) != k_ra8_err_busy) {
         out.status = k_status_err_persist;
         return k_ra8_err_invalid_state;
     }
     out.pin_survived = true;
-    _ = ra8_cache_store_close(&st2);
+    _ = fw_cache_store_close(&st2);
     return k_ra8_ok;
 }
 
@@ -256,7 +256,7 @@ pub export fn cache_store_demo_run(cfg_opt: ?*const CacheStoreDemoCfg, out_opt: 
 
     const cs = buildCfg(cfg, true);
     var st = Ra8CacheStore{};
-    if (ra8_cache_store_init(&st, &cs) != k_ra8_ok) {
+    if (fw_cache_store_init(&st, &cs) != k_ra8_ok) {
         out.status = k_status_err_mount;
         return k_ra8_err_invalid_state;
     }
@@ -280,7 +280,7 @@ pub export fn cache_store_demo_run(cfg_opt: ?*const CacheStoreDemoCfg, out_opt: 
     }
     out.last_stage = k_stage_reused;
 
-    if (ra8_cache_store_close(&st) != k_ra8_ok) {
+    if (fw_cache_store_close(&st) != k_ra8_ok) {
         out.status = k_status_err_close;
         return k_ra8_err_invalid_state;
     }

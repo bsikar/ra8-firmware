@@ -178,7 +178,7 @@ const k_er_chapter2_xhtml =
 
 const k_er_builtin_spine = [_][]const u8{ k_er_chapter1_xhtml, k_er_chapter2_xhtml };
 
-extern const ra8_gfx_font_8x16: t.ra8_gfx_font_t;
+extern const fw_gfx_font_8x16: t.fw_gfx_font_t;
 extern const g_ra8_font_literata_latin1: u8;
 extern const g_ra8_font_literata_latin1_len: c_uint;
 
@@ -236,10 +236,10 @@ extern fn display_backlight_apply_decision(dev: *anyopaque, dec: *const anyopaqu
 extern fn display_policy_decide(p: *t.display_policy_t, event: t.display_turn_event_t, out: *t.display_policy_decision_t) callconv(.c) t.ra8_err_t;
 extern fn display_flush(d: ?*const t.display_handle_t, r: t.display_rect_t, hint: t.display_refresh_hint_t) callconv(.c) t.ra8_err_t;
 extern fn display_get_caps(d: ?*const t.display_handle_t, out: *t.display_caps_t) callconv(.c) t.ra8_err_t;
-extern fn ra8_gfx_clear(color: u32) callconv(.c) t.ra8_err_t;
-extern fn ra8_gfx_rect(x: i32, y: i32, w: i32, h: i32, color: u32, filled: bool) callconv(.c) t.ra8_err_t;
-extern fn ra8_gfx_line(x0: i32, y0: i32, x1: i32, y1: i32, color: u32) callconv(.c) t.ra8_err_t;
-extern fn ra8_gfx_text_out(x: i32, y: i32, str: [*:0]const u8, font: *const t.ra8_gfx_font_t, fg: u32, bg: u32) callconv(.c) t.ra8_err_t;
+extern fn fw_gfx_clear(color: u32) callconv(.c) t.ra8_err_t;
+extern fn fw_gfx_rect(x: i32, y: i32, w: i32, h: i32, color: u32, filled: bool) callconv(.c) t.ra8_err_t;
+extern fn fw_gfx_line(x0: i32, y0: i32, x1: i32, y1: i32, color: u32) callconv(.c) t.ra8_err_t;
+extern fn fw_gfx_text_out(x: i32, y: i32, str: [*:0]const u8, font: *const t.fw_gfx_font_t, fg: u32, bg: u32) callconv(.c) t.ra8_err_t;
 
 extern fn reflow_init(w: u16, h: u16, font: *const u8, font_len: u32, px: u16, ink: u32, link: u32, engine: *anyopaque) callconv(.c) t.ra8_err_t;
 extern fn reflow_set_image_loader(engine: *anyopaque, loader: *const fn (?*anyopaque, ?[*:0]const u8, u32, *?[*]const u8, *usize) callconv(.c) t.ra8_err_t, ctx: ?*anyopaque, arena: *anyopaque) callconv(.c) t.ra8_err_t;
@@ -614,12 +614,12 @@ pub fn nsRenderPage() void {
     const h: i32 = k_panel_height_px;
     const body_top: i32 = @intCast(k_er_statusbar_h + k_er_body_gap);
 
-    _ = ra8_gfx_clear(k_er_color_paper);
-    _ = ra8_gfx_rect(0, 0, w, @intCast(k_er_statusbar_h), k_er_color_statusbar, true);
+    _ = fw_gfx_clear(k_er_color_paper);
+    _ = fw_gfx_rect(0, 0, w, @intCast(k_er_statusbar_h), k_er_color_statusbar, true);
 
     const epub_title: [*:0]const u8 = @ptrCast(&s_epub_book[181050]);
     const title: [*:0]const u8 = if (s_book_loaded and epub_title[0] != 0) epub_title else "Alice's Adventures in Wonderland";
-    _ = ra8_gfx_text_out(@intCast(k_er_margin_x), 24, title, &ra8_gfx_font_8x16, k_er_color_paper, k_er_color_statusbar);
+    _ = fw_gfx_text_out(@intCast(k_er_margin_x), 24, title, &fw_gfx_font_8x16, k_er_color_paper, k_er_color_statusbar);
 
     const v_cur_p = @as(*volatile u32, @volatileCast(&g_ns_current_page));
     const v_tot_p = @as(*volatile u32, @volatileCast(&g_ns_total_pages)).*;
@@ -629,7 +629,7 @@ pub fn nsRenderPage() void {
     _ = reflow_render_page_at(&s_reflow_engine, v_cur_p.*, @intCast(k_er_margin_x), body_top);
 
     const footer_rule_y: i32 = h - @as(i32, @intCast(k_er_footer_h));
-    _ = ra8_gfx_line(@intCast(k_er_margin_x), footer_rule_y, w - @as(i32, @intCast(k_er_margin_x)), footer_rule_y, k_er_color_rule);
+    _ = fw_gfx_line(@intCast(k_er_margin_x), footer_rule_y, w - @as(i32, @intCast(k_er_margin_x)), footer_rule_y, k_er_color_rule);
 
     var footer_buf: [96]u8 = @splat(0);
     var pos: usize = 0;
@@ -641,7 +641,7 @@ pub fn nsRenderPage() void {
     pos = appendUint(&footer_buf, pos, @as(*volatile u32, @volatileCast(&g_ns_current_chapter)).* + 1);
     pos = appendStr(&footer_buf, pos, " of ");
     pos = appendUint(&footer_buf, pos, @as(*volatile u32, @volatileCast(&g_ns_total_chapters)).*);
-    _ = ra8_gfx_text_out(@intCast(k_er_margin_x), footer_rule_y + 16, @ptrCast(&footer_buf), &ra8_gfx_font_8x16, 0x0055_5555, k_er_color_paper);
+    _ = fw_gfx_text_out(@intCast(k_er_margin_x), footer_rule_y + 16, @ptrCast(&footer_buf), &fw_gfx_font_8x16, 0x0055_5555, k_er_color_paper);
 
     var dec: t.display_policy_decision_t = .{};
     _ = display_policy_decide(&s_ns_panel.policy, .turn, &dec);

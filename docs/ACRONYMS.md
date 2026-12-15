@@ -104,7 +104,7 @@ expansion below is the one Renesas uses in HUM R01UH1065EJ.
 | MIPI PHY| Shared MIPI D-PHY                                       | `ra8_mipi_phy.c` |
 | CEU     | Capture Engine Unit (parallel-camera input)             | `ra8_ceu.c` |
 | VIN     | Video INput module                                      | `ra8_vin.c` |
-| JPEG_SW | Software JPEG codec (no JPEG HW IP on RA8D2)            | `libs/ra8_jpeg/src/ra8_jpeg_sw.c` |
+| JPEG_SW | Software JPEG codec (no JPEG HW IP on RA8D2)            | `libs/fw_jpeg/src/fw_jpeg_sw.c` |
 | EPAPER  | E-Paper / EPD framebuffer driver                        | `ra8_epaper.c` |
 | TCON    | Timing CONtroller (GLCDC TCON0..3 outputs)              | `ra8_glcdc.c` |
 

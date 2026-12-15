@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Drive the real ra8_vmem/ra8_vsource archive with a deterministic reader trace.
+//! Drive the real fw_vmem/ra8_vsource archive with a deterministic reader trace.
 
 const std = @import("std");
 const c = @import("vmem_c");
@@ -30,7 +30,7 @@ const fill_shift: u6 = 24;
 const rng_seed: u64 = 0x9E3779B97F4A7C15;
 
 const max_workspace_bytes: usize =
-    (@as(usize, max_budget) * (workspace.frame_bytes + @sizeOf(c.ra8_vmem_frame_t) + @sizeOf(c.ra8_vmem_key_t))) +
+    (@as(usize, max_budget) * (workspace.frame_bytes + @sizeOf(c.fw_vmem_frame_t) + @sizeOf(c.fw_vmem_key_t))) +
     (@as(usize, workspace.bucket_count) * @sizeOf(i32)) +
     (3 * (workspace.max_alignment - 1));
 
@@ -61,7 +61,7 @@ const Driver = struct {
     chapters: [chapters]Chapter = undefined,
     total_frames: u32 = 0,
     rng: u64 = rng_seed,
-    vm: *c.ra8_vmem_t = undefined,
+    vm: *c.fw_vmem_t = undefined,
     trace: *trace_io.Trace = undefined,
     object_id: u32 = 0,
     accesses: u64 = 0,
@@ -107,9 +107,9 @@ fn layoutBook(driver: *Driver) void {
 fn touch(driver: *Driver, frame: u32) void {
     const offset: u64 = @as(u64, frame) * workspace.frame_bytes;
     var page: ?*anyopaque = null;
-    const get_rc = c.ra8_vmem_get(driver.vm, driver.object_id, offset, &page);
+    const get_rc = c.fw_vmem_get(driver.vm, driver.object_id, offset, &page);
     if (get_rc == c.k_ra8_ok) {
-        if (c.ra8_vmem_put(driver.vm, page) != c.k_ra8_ok) {
+        if (c.fw_vmem_put(driver.vm, page) != c.k_ra8_ok) {
             driver.failed = true;
         }
     } else {
@@ -227,8 +227,8 @@ fn execute(io: std.Io, trace_path: []const u8, budget: u32) bool {
         return false;
     }
 
-    var vm: c.ra8_vmem_t = std.mem.zeroes(c.ra8_vmem_t);
-    var cfg: c.ra8_vmem_cfg_t = std.mem.zeroes(c.ra8_vmem_cfg_t);
+    var vm: c.fw_vmem_t = std.mem.zeroes(c.fw_vmem_t);
+    var cfg: c.fw_vmem_cfg_t = std.mem.zeroes(c.fw_vmem_cfg_t);
     cfg.frame_mem = view.frame_mem;
     cfg.frame_bytes = workspace.frame_bytes;
     cfg.frame_count = budget;
@@ -238,7 +238,7 @@ fn execute(io: std.Io, trace_path: []const u8, budget: u32) bool {
     cfg.bucket_count = workspace.bucket_count;
     cfg.loader = c.ra8_vsource_loader;
     cfg.loader_ctx = &sources;
-    if (c.ra8_vmem_init(&vm, &cfg) != c.k_ra8_ok) {
+    if (c.fw_vmem_init(&vm, &cfg) != c.k_ra8_ok) {
         trace_io.diag("reader_vmem: vmem setup failed\n");
         return false;
     }
@@ -259,7 +259,7 @@ fn execute(io: std.Io, trace_path: []const u8, budget: u32) bool {
     var hits: u32 = 0;
     var misses: u32 = 0;
     var evictions: u32 = 0;
-    const stats_ok = c.ra8_vmem_stats(&vm, &hits, &misses, &evictions) == c.k_ra8_ok;
+    const stats_ok = c.fw_vmem_stats(&vm, &hits, &misses, &evictions) == c.k_ra8_ok;
     const run_ok = !driver.failed and stats_ok;
     if (!run_ok or !trace.commit()) {
         trace.abort();
@@ -277,7 +277,7 @@ fn execute(io: std.Io, trace_path: []const u8, budget: u32) bool {
     trace_io.diagU64(driver.accesses);
     trace_io.diag("  trace=");
     trace_io.diag(trace_path);
-    trace_io.diag("\n  ra8_vmem SLRU: hits=");
+    trace_io.diag("\n  fw_vmem SLRU: hits=");
     trace_io.diagU64(hits);
     trace_io.diag(" misses=");
     trace_io.diagU64(misses);

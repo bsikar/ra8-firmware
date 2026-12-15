@@ -6,7 +6,7 @@
 #
 # Compiles every e-reader content-library .epub source (the Git-LFS source of truth)
 # into the e-reader content tree as *.rabook and regenerates the manifest header
-# apps/shared_libs/book/inc/book_library.h. The .rabook blobs and the manifest are
+# apps/shared_libs/fw_book/inc/book_library.h. The .rabook blobs and the manifest are
 # build artifacts (gitignored): they are 100% derived from the epubs plus
 # tools/epub_compile, so they are regenerated rather than committed.
 #
@@ -44,7 +44,7 @@ SRC_DIR="$ROOT/apps/board/stand_alone/ereader/content/library"
 OUT_DIR="$ROOT/apps/board/stand_alone/ereader/content/compiled"
 COMPILER="$ROOT/tools/epub_compile/src/epub_compile.py"
 MANIFEST_GEN="$ROOT/tools/epub_compile/src/gen_manifest.py"
-MANIFEST_HDR="$ROOT/apps/shared_libs/book/inc/book_library.h"
+MANIFEST_HDR="$ROOT/apps/shared_libs/fw_book/inc/book_library.h"
 SHELF_ZIG="$ROOT/examples/ek_ra8d2/hil_needs_revalidation/ereader_shelf/fixtures/library_data.zig"
 MAX_EDGE="${RA8_BOOK_MAX_EDGE:-1024}"
 

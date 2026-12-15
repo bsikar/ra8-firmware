@@ -1,0 +1,17 @@
+.{
+    .name = .fw_core,
+    .version = "0.1.0",
+    .fingerprint = 0x93a7999113acba5d,
+    .minimum_zig_version = "0.17.0",
+    .dependencies = .{
+        .ra8_zig_build = .{ .path = "../../tools/zig_build" },
+        .ra8_arch = .{ .path = "../../arch/armv8m" },
+    },
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "inc",
+        "src",
+        "tests",
+    },
+}

@@ -389,12 +389,12 @@ test "init: null guards, then a rejected configuration leaves nothing bound" {
     var handle: source.Source = .{};
     var state: source.State = .{};
     var cfg = acceptedCfg();
-    try std.testing.expectEqual(err.null_ptr, source.ra8_camera_source_ceu_init(null, &state, &cfg));
-    try std.testing.expectEqual(err.null_ptr, source.ra8_camera_source_ceu_init(&handle, null, &cfg));
-    try std.testing.expectEqual(err.null_ptr, source.ra8_camera_source_ceu_init(&handle, &state, null));
+    try std.testing.expectEqual(err.null_ptr, source.fw_camera_source_ceu_init(null, &state, &cfg));
+    try std.testing.expectEqual(err.null_ptr, source.fw_camera_source_ceu_init(&handle, null, &cfg));
+    try std.testing.expectEqual(err.null_ptr, source.fw_camera_source_ceu_init(&handle, &state, null));
 
     cfg.poll_attempts = 0;
-    try std.testing.expectEqual(err.invalid_arg, source.ra8_camera_source_ceu_init(&handle, &state, &cfg));
+    try std.testing.expectEqual(err.invalid_arg, source.fw_camera_source_ceu_init(&handle, &state, &cfg));
     try std.testing.expect(handle.iface == null);
     try std.testing.expect(!state.initialized);
 }
@@ -405,12 +405,12 @@ test "init: a refused CEU claim binds nothing, an accepted one binds the vtable"
     var handle: source.Source = .{};
     var state: source.State = .{};
     const cfg = acceptedCfg();
-    try std.testing.expectEqual(hw_error, source.ra8_camera_source_ceu_init(&handle, &state, &cfg));
+    try std.testing.expectEqual(hw_error, source.fw_camera_source_ceu_init(&handle, &state, &cfg));
     try std.testing.expect(handle.iface == null);
     try std.testing.expect(!state.initialized);
 
     model.init_err = 0;
-    try std.testing.expectEqual(err.ok, source.ra8_camera_source_ceu_init(&handle, &state, &cfg));
+    try std.testing.expectEqual(err.ok, source.fw_camera_source_ceu_init(&handle, &state, &cfg));
     try std.testing.expect(handle.iface == &source.iface);
     try std.testing.expectEqual(@intFromPtr(&state), @intFromPtr(handle.ctx.?));
     try std.testing.expect(state.initialized);
@@ -422,14 +422,14 @@ test "get_last_events: guards, the unbound zero, and the retained snapshot" {
     model.reset();
     var events: u32 = 0xFFFF;
     var state: source.State = .{};
-    try std.testing.expectEqual(err.null_ptr, source.ra8_camera_source_ceu_get_last_events(null, &events));
-    try std.testing.expectEqual(err.null_ptr, source.ra8_camera_source_ceu_get_last_events(&state, null));
-    try std.testing.expectEqual(err.not_initialized, source.ra8_camera_source_ceu_get_last_events(&state, &events));
+    try std.testing.expectEqual(err.null_ptr, source.fw_camera_source_ceu_get_last_events(null, &events));
+    try std.testing.expectEqual(err.null_ptr, source.fw_camera_source_ceu_get_last_events(&state, null));
+    try std.testing.expectEqual(err.not_initialized, source.fw_camera_source_ceu_get_last_events(&state, &events));
     try std.testing.expectEqual(@as(u32, 0), events);
 
     state = bareState(128, policy.capture_format.image_capture, 4);
     state.last_events = policy.events.cpe | policy.events.hd;
-    try std.testing.expectEqual(err.ok, source.ra8_camera_source_ceu_get_last_events(&state, &events));
+    try std.testing.expectEqual(err.ok, source.fw_camera_source_ceu_get_last_events(&state, &events));
     try std.testing.expectEqual(policy.events.cpe | policy.events.hd, events);
 }
 

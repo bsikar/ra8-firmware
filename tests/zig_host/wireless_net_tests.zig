@@ -365,7 +365,7 @@ const specs = [_]SuiteSpec{
         \\#include <stddef.h>
         \\#include <stdint.h>
         \\#include "ra8_err.h"
-        \\#include "ra8_tls.h"
+        \\#include "fw_tls.h"
         \\
         ,
     },
@@ -379,7 +379,7 @@ const specs = [_]SuiteSpec{
         \\#include <stdint.h>
         \\#include "ra8_err.h"
         \\#include "ra8_net_pal.h"
-        \\#include "ra8_tls.h"
+        \\#include "fw_tls.h"
         \\
         ,
     },
@@ -393,8 +393,8 @@ const specs = [_]SuiteSpec{
         \\#include <stddef.h>
         \\#include <stdint.h>
         \\#include "ra8_err.h"
-        \\#include "ra8_c6link.h"
-        \\#include "ra8_c6link_internal.h"
+        \\#include "fw_c6link.h"
+        \\#include "fw_c6link_internal.h"
         \\#include "esp_hosted_rpc.pb-c.h"
         \\#include "esp_hosted_transport_init.h"
         \\#include "protobuf-c/protobuf-c.h"
@@ -412,9 +412,9 @@ const specs = [_]SuiteSpec{
         \\#include <stddef.h>
         \\#include <stdint.h>
         \\#include "ra8_err.h"
-        \\#include "ra8_c6link.h"
-        \\#include "ra8_c6link_internal.h"
-        \\#include "ra8_c6link_wifi.h"
+        \\#include "fw_c6link.h"
+        \\#include "fw_c6link_internal.h"
+        \\#include "fw_c6link_wifi.h"
         \\#include "esp_hosted_transport_init.h"
         \\#include "idf_compat/esp_err.h"
         \\
@@ -435,7 +435,7 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_err.h"
         \\#include "ra8_ble.h"
         \\#include "ble_hci_c6link.h"
-        \\#include "ra8_c6link.h"
+        \\#include "fw_c6link.h"
         \\#include "ra8_fake_mmap.h"
         \\#include "esp_hosted_rpc.pb-c.h"
         \\
@@ -457,7 +457,7 @@ const specs = [_]SuiteSpec{
         \\#include "ra8_err.h"
         \\#include "ra8_ble.h"
         \\#include "ble_hci_c6link.h"
-        \\#include "ra8_c6link.h"
+        \\#include "fw_c6link.h"
         \\#include "ra8_fake_mmap.h"
         \\
         ,
@@ -484,7 +484,7 @@ const specs = [_]SuiteSpec{
         \\#include "nimble/nimble_npl.h"
         \\#include "nimble/nimble_port.h"
         \\#include "nimble_port_alloc.h"
-        \\#include "ra8_c6link.h"
+        \\#include "fw_c6link.h"
         \\#include "ra8_fake_mmap.h"
         \\
         ,
@@ -509,17 +509,17 @@ const specs = [_]SuiteSpec{
         \\#include <stddef.h>
         \\#include <stdint.h>
         \\#include "ra8_err.h"
-        \\#include "ra8_wifi.h"
-        \\#include "ra8_wifi_backend.h"
-        \\#include "ra8_wifi_c6link.h"
-        \\#include "ra8_c6link.h"
-        \\#include "ra8_c6link_wifi.h"
+        \\#include "fw_wifi.h"
+        \\#include "fw_wifi_backend.h"
+        \\#include "fw_wifi_c6link.h"
+        \\#include "fw_c6link.h"
+        \\#include "fw_c6link_wifi.h"
         \\#include "esp_hosted_rpc.pb-c.h"
         \\
         ,
         .extra_include_dirs = &.{
-            "../libs/ra8_wifi/inc",
-            "../libs/ra8_wifi/src",
+            "../libs/fw_wifi/inc",
+            "../libs/fw_wifi/src",
         },
         .extra_c_sources = &.{},
         .needs_c6link = true,
@@ -553,11 +553,11 @@ fn translateHeaders(
     paths.addTranslatorCommonIncludes(b, &translator);
     if (spec.needs_c6link) {
         paths.addC6ProtoIncludes(&translator, ctx.bundle.c6proto);
-        translator.addIncludePath(b.path("../libs/ra8_c6link/inc"));
-        translator.addIncludePath(b.path("../libs/ra8_c6link/src"));
+        translator.addIncludePath(b.path("../libs/fw_c6link/inc"));
+        translator.addIncludePath(b.path("../libs/fw_c6link/src"));
     }
     if (spec.needs_ble) {
-        paths.addBleIncludes(&translator, ctx.bundle.zig_archives.ra8_zig_ble_dep);
+        paths.addBleIncludes(&translator, ctx.bundle.zig_archives.ra8_ble_host_dep);
     }
     return translator.mod;
 }
@@ -603,15 +603,15 @@ pub fn wireWirelessNetSuites(b: *std.Build, ctx: special.SpecialContext) usize {
         for (spec.extra_include_dirs) |dir| test_mod.addIncludePath(b.path(dir));
         paths.addCommonIncludes(b, test_mod, ctx.bundle.c6proto);
         if (spec.needs_c6link) {
-            test_mod.addIncludePath(b.path("../libs/ra8_c6link/inc"));
-            test_mod.addIncludePath(b.path("../libs/ra8_c6link/src"));
-            const c6_c = fs_glob.globBySuffix(b, "../libs/ra8_c6link/src", ".c", false, &.{});
+            test_mod.addIncludePath(b.path("../libs/fw_c6link/inc"));
+            test_mod.addIncludePath(b.path("../libs/fw_c6link/src"));
+            const c6_c = fs_glob.globBySuffix(b, "../libs/fw_c6link/src", ".c", false, &.{});
             if (c6_c.len > 0) {
-                test_mod.addCSourceFiles(.{ .root = b.path("../libs/ra8_c6link/src"), .files = c6_c, .flags = &paths.special_test_c_flags });
+                test_mod.addCSourceFiles(.{ .root = b.path("../libs/fw_c6link/src"), .files = c6_c, .flags = &paths.special_test_c_flags });
             }
         }
         if (spec.needs_ble) {
-            paths.addBleIncludes(test_mod, ctx.bundle.zig_archives.ra8_zig_ble_dep);
+            paths.addBleIncludes(test_mod, ctx.bundle.zig_archives.ra8_ble_host_dep);
         }
         for (spec.extra_c_sources) |src| {
             if (std.mem.endsWith(u8, src, ".zig")) {
@@ -661,8 +661,8 @@ pub fn wireWirelessNetSuites(b: *std.Build, ctx: special.SpecialContext) usize {
                 exe.root_module.linkLibrary(ctx.bundle.c6_model);
             }
             if (spec.needs_nimble) {
-                exe.root_module.linkLibrary(ctx.bundle.zig_archives.ra8_zig_ble_dep.artifact("ra8_zig_ble_compat"));
-                exe.root_module.linkLibrary(ctx.bundle.zig_archives.ra8_zig_ble_dep.artifact("ra8_nimble_host_port"));
+                exe.root_module.linkLibrary(ctx.bundle.zig_archives.ra8_ble_host_dep.artifact("ra8_ble_host_compat"));
+                exe.root_module.linkLibrary(ctx.bundle.zig_archives.ra8_ble_host_dep.artifact("ra8_nimble_host_port"));
             }
             ctx.bundle.attach(exe, ctx.target);
             ctx.build_step.dependOn(&exe.step);

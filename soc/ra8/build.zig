@@ -139,7 +139,7 @@ pub fn build(b: *std.Build) void {
                 translator.defineCMacro("alignof", "_Alignof");
                 translator.defineCMacro("nullptr", "((void*)0)");
                 translator.addIncludePath(b.path("inc"));
-                translator.addIncludePath(b.path("../../libs/ra8_core/inc"));
+                translator.addIncludePath(b.path("../../libs/fw_core/inc"));
                 translator.addIncludePath(b.path("../../libs/ra8_hal/inc"));
 
                 const parity_mod = b.createModule(.{

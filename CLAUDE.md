@@ -171,7 +171,7 @@ must carry a marker naming the missing part:
 
 ```c
 /* TODO(ESP32-C6 radio module ordered, not yet on the bench) */
-ra8_err_t ra8_wifi_connect(const char* ssid)
+ra8_err_t fw_wifi_connect(const char* ssid)
 {
   (void)ssid;
   return k_ra8_err_not_supported;
@@ -407,7 +407,7 @@ re-run by a `just` target, sprint plans, or TODO/roadmap markdown files to `docs
 > are all held to the same bar. The **only** exemption is vendored
 > third-party code under `libs/third_party/` or
 > `apps/shared_libs/third_party/` (SOUP). Generated data under
-> `libs/ra8_fonts/` is likewise exempt as it is not hand-authored. A file being
+> `libs/fw_fonts/` is likewise exempt as it is not hand-authored. A file being
 > a "host tool" or "just an emulator" is NOT a reason to relax the rules:
 > uneven standards train sloppy habits. Every CI gate runs against this same
 > scope; if a gate or a `(RA8D2 C Firmware)` heading below ever reads as
@@ -734,7 +734,7 @@ ra8_err_t ra8_gpio_output_init(ra8_port_t port, uint8_t pin, ra8_level_t init_le
 
 ## Architectural Annotations
 
-The `RA8_*` annotation macros in `libs/ra8_core/inc/ra8_attributes.h` record architectural and safety contracts on individual functions. They expand to `__attribute__((annotate("...")))` under clang and to a comment-only no-op under other toolchains.
+The `RA8_*` annotation macros in `libs/fw_core/inc/ra8_attributes.h` record architectural and safety contracts on individual functions. They expand to `__attribute__((annotate("...")))` under clang and to a comment-only no-op under other toolchains.
 
 | Macro | One-line purpose |
 |-------|------------------|
@@ -925,10 +925,10 @@ ra8-firmware/
       linker_script.ld         Optional board-default memory-map override
   libs/ra8_board_<board>/      Canonical board boot sources and linker map
   libs/                        Hand-written libraries
-    ra8_core/                   ra8_err, ra8_check, ra8_log, ra8_assert, ...
+    fw_core/                   ra8_err, ra8_check, ra8_log, ra8_assert, ...
     ra8_hal/                    Peripheral drivers + register header files
     ra8_nsc/                    TrustZone NSC veneers
-    ra8_secure_app/             Ring 5 secure-side substrate (key vault, key
+    fw_secure_app/             Ring 5 secure-side substrate (key vault, key
                                  import, OTA commit, CMAC, TRNG) -- globbed
                                  into every app's Secure image
     ra8_net_pal/, ra8_usb_pal/   Platform abstraction layers

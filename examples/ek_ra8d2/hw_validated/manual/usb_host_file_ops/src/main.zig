@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! USB host MSC + ra8_fs file-operations exerciser for EK-RA8D2 (USB-HS).
+//! USB host MSC + fw_fs file-operations exerciser for EK-RA8D2 (USB-HS).
 
 const steps = @import("usb_host_file_ops_steps.zig");
 

@@ -2,7 +2,7 @@
     .name = "wifi_hal_join",
     .zig_libraries = .{"ra8_net_provision"},
     .stack_bytes = 8192,
-    .description = "Join the bench Wi-Fi and get an IP by DHCP, through the ra8_wifi facade",
+    .description = "Join the bench Wi-Fi and get an IP by DHCP, through the fw_wifi facade",
     .uses = .{
         "rtos_tx_compat",
         "netxduo",
@@ -10,19 +10,19 @@
     },
     .libs = .{
         "ra8_board_ek_ra8d2",
-        "ra8_c6link",
-        "ra8_wifi",
+        "fw_c6link",
+        "fw_wifi",
     },
     .threadx_heap = "SDRAM",
     .local = .{
         .include_dirs = .{
             "examples/ek_ra8d2/common/network_provision/inc",
-            "gen:ra8_zig_tcpip:tcpip_headers",
+            "gen:ra8_tcpip:tcpip_headers",
         },
         .extra_sources = .{
-            "libs/ra8_zig_tcpip/src/nx_ether_driver_c6.zig",
-            "libs/ra8_zig_tcpip/src/ra8_ipif.zig",
-            "libs/ra8_zig_tcpip/src/ra8_ipif_wifi.zig",
+            "libs/ra8_tcpip/src/nx_ether_driver_c6.zig",
+            "libs/ra8_tcpip/src/ra8_ipif.zig",
+            "libs/ra8_tcpip/src/ra8_ipif_wifi.zig",
         },
     },
 }

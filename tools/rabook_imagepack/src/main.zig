@@ -29,13 +29,13 @@ pub const panic = std.debug.FullPanic(rawPanic);
 
 const k_main_exit_usage: c_int = 2;
 
-var s_cli_workspace: internal.ra8_fmt_cli_workspace_t = std.mem.zeroes(internal.ra8_fmt_cli_workspace_t);
+var s_cli_workspace: internal.fw_fmt_cli_workspace_t = std.mem.zeroes(internal.fw_fmt_cli_workspace_t);
 
 const s_usage: []const u8 =
     "usage:\n" ++
-    "  ra8_fmt convert --format <fmt> --in <file> --out <file>\n" ++
-    "  ra8_fmt inspect <container> [--verbose]\n" ++
-    "  ra8_fmt verify  --format <fmt> --in <file> [--out <dump.ppm>]\n" ++
+    "  fw_fmt convert --format <fmt> --in <file> --out <file>\n" ++
+    "  fw_fmt inspect <container> [--verbose]\n" ++
+    "  fw_fmt verify  --format <fmt> --in <file> [--out <dump.ppm>]\n" ++
     "\nformats:\n" ++
     "  jof      .jof      [convert] [inspect] [verify] band-tile atlas (JOF): " ++
     "display-native, O(1) random access per tile\n" ++
@@ -76,7 +76,7 @@ fn dispatch(argc: c_int, argv: ?[*]?[*:0]u8, handled: *bool) c_int {
 }
 
 pub export fn main(argc: c_int, argv: ?[*]?[*:0]u8) callconv(.c) c_int {
-    var error_state: internal.ra8_fmt_host_fd_sink_t = .{ .fd = c.STDERR_FILENO };
+    var error_state: internal.fw_fmt_host_fd_sink_t = .{ .fd = c.STDERR_FILENO };
     const errors = host_fd.priv_fmt_host_fd_sink(&error_state);
     c.ra8_log_set_byte_sink(host_fd.priv_fmt_host_log_byte, &error_state);
     var handled = false;

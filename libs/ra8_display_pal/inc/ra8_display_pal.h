@@ -29,7 +29,7 @@
  *
  *     +-----------------------------+ display_init / get_framebuffer
  *     | application code            | display_flush(rect, hint)
- *     | (ra8_gfx / ra8_box chrome)    |
+ *     | (fw_gfx / fw_box chrome)    |
  *     +--------------+--------------+
  *                    |
  *                    v

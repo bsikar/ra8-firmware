@@ -2,10 +2,10 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! The signature half of txm_sd_tour_m85 (RA8FW-1023): admit the .ra8app
-//! through ra8_app's admission gate (appimg_verify.verify: container, grant,
+//! through fw_app's admission gate (appimg_verify.verify: container, grant,
 //! then signature) with a software Ed25519 backend and the pinned test
 //! public key, then read its manifest so the resident image knows whose
-//! calls it is serving. The key is the one libs/ra8_app/tools/test_key.zig's
+//! calls it is serving. The key is the one libs/fw_app/tools/test_key.zig's
 //! seed derives, so only images `zig build txm-tour-m33` signs pass.
 
 const std = @import("std");

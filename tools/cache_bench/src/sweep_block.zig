@@ -54,13 +54,13 @@ fn internalPow2Ceil(v: u32) u32 {
 }
 
 const CbsCache = struct {
-    vm: c.ra8_vmem_t = std.mem.zeroes(c.ra8_vmem_t),
+    vm: c.fw_vmem_t = std.mem.zeroes(c.fw_vmem_t),
     vs: c.ra8_vsource_t = std.mem.zeroes(c.ra8_vsource_t),
     objs: [1]c.ra8_vsource_obj_t = .{std.mem.zeroes(c.ra8_vsource_obj_t)},
     meter: internal.cbs_meter_t = std.mem.zeroes(internal.cbs_meter_t),
     frame_mem: [*]u8 = undefined,
-    meta: [*]c.ra8_vmem_frame_t = undefined,
-    keys: [*]c.ra8_vmem_key_t = undefined,
+    meta: [*]c.fw_vmem_frame_t = undefined,
+    keys: [*]c.fw_vmem_key_t = undefined,
     buckets: [*]i32 = undefined,
     frames: u32 = 0,
     object_id: u32 = 0,
@@ -101,8 +101,8 @@ fn internalCacheStorage(
     }
     var used = config.workspace_used;
     cache.frame_mem = config.cache_backing;
-    const meta_mem = internalWorkspaceTake(config, &used, @as(usize, cache.frames) * @sizeOf(c.ra8_vmem_frame_t));
-    const keys_mem = internalWorkspaceTake(config, &used, @as(usize, cache.frames) * @sizeOf(c.ra8_vmem_key_t));
+    const meta_mem = internalWorkspaceTake(config, &used, @as(usize, cache.frames) * @sizeOf(c.fw_vmem_frame_t));
+    const keys_mem = internalWorkspaceTake(config, &used, @as(usize, cache.frames) * @sizeOf(c.fw_vmem_key_t));
     const bucket_mem = internalWorkspaceTake(config, &used, @as(usize, buckets) * @sizeOf(i32));
     config.workspace_required = used;
     if (meta_mem == null or keys_mem == null or bucket_mem == null) {
@@ -112,8 +112,8 @@ fn internalCacheStorage(
     cache.keys = @ptrCast(@alignCast(keys_mem.?));
     cache.buckets = @ptrCast(@alignCast(bucket_mem.?));
     @memset(config.cache_backing[0..config.cache_capacity], 0);
-    @memset(meta_mem.?[0 .. @as(usize, cache.frames) * @sizeOf(c.ra8_vmem_frame_t)], 0);
-    @memset(keys_mem.?[0 .. @as(usize, cache.frames) * @sizeOf(c.ra8_vmem_key_t)], 0);
+    @memset(meta_mem.?[0 .. @as(usize, cache.frames) * @sizeOf(c.fw_vmem_frame_t)], 0);
+    @memset(keys_mem.?[0 .. @as(usize, cache.frames) * @sizeOf(c.fw_vmem_key_t)], 0);
     out_buckets.* = buckets;
     return 0;
 }
@@ -157,7 +157,7 @@ fn internalCacheOpen(
         internalCacheClose(cache);
         return 1;
     }
-    var cfg: c.ra8_vmem_cfg_t = std.mem.zeroes(c.ra8_vmem_cfg_t);
+    var cfg: c.fw_vmem_cfg_t = std.mem.zeroes(c.fw_vmem_cfg_t);
     cfg.frame_mem = cache.frame_mem;
     cfg.frame_bytes = block_bytes;
     cfg.frame_count = cache.frames;
@@ -167,7 +167,7 @@ fn internalCacheOpen(
     cfg.bucket_count = nbuckets;
     cfg.loader = c.ra8_vsource_loader;
     cfg.loader_ctx = &cache.vs;
-    if (c.ra8_vmem_init(&cache.vm, &cfg) != c.k_ra8_ok) {
+    if (c.fw_vmem_init(&cache.vm, &cfg) != c.k_ra8_ok) {
         internalCacheClose(cache);
         return 1;
     }
@@ -194,7 +194,7 @@ fn internalDrive(
     while (i < n_reads) : (i += 1) {
         const off = (i * req) % wrap_bytes;
         var page: ?*anyopaque = null;
-        if (c.ra8_vmem_get(&cache.vm, cache.object_id, off, &page) != c.k_ra8_ok) {
+        if (c.fw_vmem_get(&cache.vm, cache.object_id, off, &page) != c.k_ra8_ok) {
             bad += 1;
             continue;
         }
@@ -206,7 +206,7 @@ fn internalDrive(
         {
             bad += 1;
         }
-        if (c.ra8_vmem_put(&cache.vm, page) != c.k_ra8_ok) {
+        if (c.fw_vmem_put(&cache.vm, page) != c.k_ra8_ok) {
             bad += 1;
         }
     }
@@ -215,7 +215,7 @@ fn internalDrive(
     var hits: u32 = 0;
     var miss: u32 = 0;
     var evic: u32 = 0;
-    if (c.ra8_vmem_stats(&cache.vm, &hits, &miss, &evic) != c.k_ra8_ok) {
+    if (c.fw_vmem_stats(&cache.vm, &hits, &miss, &evic) != c.k_ra8_ok) {
         return 1;
     }
     row.hits = hits;
@@ -369,7 +369,7 @@ export fn cb_sweep_block(config_in: [*c]internal.cb_sweep_config_t) callconv(.c)
         internal.cb_sink_format(
             config.output,
             "payload=%u cache_budget=%u req=%u seq_passes=%u hot_reads=%u zlib_level=%d " ++
-                "cache=ra8_vmem(SLRU)\n\n",
+                "cache=fw_vmem(SLRU)\n\n",
             @as(c_uint, internal.k_cbs_blob_bytes),
             @as(c_uint, internal.k_cbs_cache_bytes),
             @as(c_uint, internal.k_cbs_req_bytes),

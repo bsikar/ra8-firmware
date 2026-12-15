@@ -8,14 +8,14 @@ const std = @import("std");
 const c = @import("c");
 
 /// Append a byte slice through an injected sink.
-pub fn writeText(sink: *const c.ra8_fmt_sink_t, text: []const u8) c.ra8_err_t {
+pub fn writeText(sink: *const c.fw_fmt_sink_t, text: []const u8) c.ra8_err_t {
     const write_fn = sink.write orelse return c.k_ra8_err_null_ptr;
     const ptr: ?[*]const u8 = if (text.len == 0) null else text.ptr;
     return write_fn(sink.ctx, ptr, text.len);
 }
 
 /// Append an unsigned 64-bit integer in base 10 through an injected sink.
-pub fn writeU64(sink: *const c.ra8_fmt_sink_t, value: u64) c.ra8_err_t {
+pub fn writeU64(sink: *const c.fw_fmt_sink_t, value: u64) c.ra8_err_t {
     var buf: [20]u8 = undefined;
     const text = std.fmt.bufPrint(&buf, "{d}", .{value}) catch unreachable;
     return writeText(sink, text);
@@ -23,7 +23,7 @@ pub fn writeU64(sink: *const c.ra8_fmt_sink_t, value: u64) c.ra8_err_t {
 
 /// Append a numeric field followed by a suffix while `status` remains OK.
 pub fn writeField(
-    sink: *const c.ra8_fmt_sink_t,
+    sink: *const c.fw_fmt_sink_t,
     value: u64,
     suffix: []const u8,
     status: *c.ra8_err_t,
@@ -38,7 +38,7 @@ pub fn writeField(
 
 /// Emit one diagnostic line with a prefix, status code, and closing newline.
 pub fn writeErrorStatus(
-    sink: *const c.ra8_fmt_sink_t,
+    sink: *const c.fw_fmt_sink_t,
     prefix: []const u8,
     status: c.ra8_err_t,
 ) void {
@@ -48,7 +48,7 @@ pub fn writeErrorStatus(
 
 /// Declare one arena slot when `bytes != 0`, or write null for zero bytes.
 pub fn addArenaSlot(
-    slots: []c.ra8_arena_slot_t,
+    slots: []c.fw_arena_slot_t,
     count: u32,
     bytes: u32,
     align_bytes: u32,

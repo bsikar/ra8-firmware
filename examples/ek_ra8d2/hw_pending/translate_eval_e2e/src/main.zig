@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Target Cortex-M85 E2E entry for `ra8_translate` chapter jobs and `TPAK` runs.
+//! Target Cortex-M85 E2E entry for `fw_translate` chapter jobs and `TPAK` runs.
 
 const std = @import("std");
 const t = @import("translate_e2e_types.zig");

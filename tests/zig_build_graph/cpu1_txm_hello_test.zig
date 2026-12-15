@@ -42,7 +42,7 @@ test "txm_manager_cpu1 packs the hello-world module and an unknown name finds no
     }
 }
 
-test "txm_rpc_cpu1 packs the RPC module and only the two RPC images import ra8_rpc" {
+test "txm_rpc_cpu1 packs the RPC module and only the two RPC images import fw_rpc" {
     try std.testing.expectEqualStrings("txm_rpc_m33", hello.find("txm_rpc_m33").?.name);
     for (graph.cross_apps) |app| {
         const image = app.cpu1 orelse continue;

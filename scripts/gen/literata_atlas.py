@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the checked-in Literata Latin-1 glyph atlas used by ra8_gfx."""
+"""Generate the checked-in Literata Latin-1 glyph atlas used by fw_gfx."""
 
 from __future__ import annotations
 
@@ -13,8 +13,8 @@ ROOT = Path(__file__).resolve().parents[2]
 # R8LA v2 header uses version 2 and flag bit 0 for RLE2 coverage.
 R8LA_VERSION = 2
 R8LA_FLAG_RLE2 = 1
-FONT = ROOT / "libs/ra8_fonts/Literata-Regular.ttf"
-OUTPUT = ROOT / "libs/ra8_gfx/src/internal/literata_atlas.bin"
+FONT = ROOT / "libs/fw_fonts/Literata-Regular.ttf"
+OUTPUT = ROOT / "libs/fw_gfx/src/internal/literata_atlas.bin"
 PIXEL_SIZE = 20
 RLE2_MAX_RUN = 64
 EXTRA_CODEPOINTS = (0x2013, 0x2014, 0x2018, 0x2019, 0x201C, 0x201D, 0x2026, 0x20AC)

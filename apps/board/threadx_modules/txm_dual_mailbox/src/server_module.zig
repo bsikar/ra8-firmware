@@ -1,14 +1,14 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! txm_dual_server_m33's start thread (RA8FW-849): the `ra8_rpc` server
+//! txm_dual_server_m33's start thread (RA8FW-849): the `fw_rpc` server
 //! txm_dual_mailbox's M85 module calls, as a ThreadX module on CPU1.
 //!
 //! It creates two ThreadX queues in its own memory, requests in and replies
 //! out, and hands them to CPU1's resident image as an application request.
 //! The resident image only moves queue messages between them and the mailbox
 //! block (pump.zig). The module answers `add` on them once a tick, through
-//! `ra8_rpc_tx`'s module Api, and reports each sum so the resident image can
+//! `fw_rpc_tx`'s module Api, and reports each sum so the resident image can
 //! count it in the block. Its `fault` method stores outside its MPU regions,
 //! so the manager kills it (RA8FW-842).
 //!
@@ -16,9 +16,9 @@
 //! constant vtables of function pointers in the module's data, so the module
 //! is built through C and its start-up rebases them (RA8FW-539).
 
-const rtos = @import("ra8_zig_rtos");
-const rpc = @import("ra8_rpc");
-const rpc_tx = @import("ra8_rpc_tx");
+const rtos = @import("fw_rtos");
+const rpc = @import("fw_rpc");
+const rpc_tx = @import("fw_rpc_tx");
 const service = @import("service.zig");
 const module = rpc_tx.module;
 const ModuleQueue = rpc_tx.TxQueue(module.api);

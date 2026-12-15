@@ -46,7 +46,7 @@ var s_fb: [@as(usize, k_t_fb_h) * @as(usize, k_t_fb_w)]u16 = @splat(0);
 var s_cell_mem: [@as(usize, k_t_cells) * @as(usize, k_t_cell_bytes)]u8 = @splat(0);
 var s_keys: [k_t_cells]c.ra8_tile_key_t = @splat(std.mem.zeroes(c.ra8_tile_key_t));
 var s_dims: [k_t_cells]c.ra8_tile_dims_t = @splat(std.mem.zeroes(c.ra8_tile_dims_t));
-var s_meta: [k_t_cells]c.ra8_keycache_cell_t = @splat(std.mem.zeroes(c.ra8_keycache_cell_t));
+var s_meta: [k_t_cells]c.fw_keycache_cell_t = @splat(std.mem.zeroes(c.fw_keycache_cell_t));
 var s_buckets: [k_t_buckets]i32 = @splat(0);
 var s_scratch: [k_t_scratch]u8 = @splat(0);
 var s_work: [k_t_work]u8 = @splat(0);
@@ -54,7 +54,7 @@ var s_store_buf: [k_t_store]u8 = @splat(0);
 
 var s_store: c.jof_memstore_t = .{};
 var s_info: c.jof_info_t = .{};
-var s_cache: c.ra8_tile_cache_t = std.mem.zeroes(c.ra8_tile_cache_t);
+var s_cache: c.fw_tile_cache_t = std.mem.zeroes(c.fw_tile_cache_t);
 var s_tile_src: mg.mg_tile_src_t = .{};
 var s_reader: mg.mg_reader_t = std.mem.zeroes(mg.mg_reader_t);
 
@@ -62,7 +62,7 @@ var s_probe_cell: [k_t_cell_bytes]u8 = @splat(0);
 var s_stress_cell_mem: [@as(usize, k_t_stress_cells) * @as(usize, k_t_cell_bytes)]u8 = @splat(0);
 var s_stress_keys: [k_t_stress_cells]c.ra8_tile_key_t = @splat(std.mem.zeroes(c.ra8_tile_key_t));
 var s_stress_dims: [k_t_stress_cells]c.ra8_tile_dims_t = @splat(std.mem.zeroes(c.ra8_tile_dims_t));
-var s_stress_meta: [k_t_stress_cells]c.ra8_keycache_cell_t = @splat(std.mem.zeroes(c.ra8_keycache_cell_t));
+var s_stress_meta: [k_t_stress_cells]c.fw_keycache_cell_t = @splat(std.mem.zeroes(c.fw_keycache_cell_t));
 var s_stress_buckets: [k_t_buckets]i32 = @splat(0);
 
 fn internalHostLogSink(_: ?*anyopaque, _: u8) callconv(.c) void {}
@@ -112,7 +112,7 @@ fn setupReader() !void {
         .scratch = &s_scratch,
         .scratch_cap = @intCast(s_scratch.len),
     };
-    const ccfg: c.ra8_tile_cache_cfg_t = .{
+    const ccfg: c.fw_tile_cache_cfg_t = .{
         .cell_mem = &s_cell_mem,
         .cell_bytes = k_t_cell_bytes,
         .cell_count = k_t_cells,
@@ -124,10 +124,10 @@ fn setupReader() !void {
         .decode = @ptrCast(&mg.mg_tile_decode),
         .decode_ctx = &s_tile_src,
     };
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_tile_cache_init(&s_cache, &ccfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_tile_cache_init(&s_cache, &ccfg));
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_gfx_init(&s_fb, @intCast(k_t_fb_w), @intCast(k_t_fb_h), c.k_ra8_gfx_format_rgb565),
+        c.fw_gfx_init(&s_fb, @intCast(k_t_fb_w), @intCast(k_t_fb_h), c.k_ra8_gfx_format_rgb565),
     );
     const rcfg: mg.mg_reader_cfg_t = .{
         .fb = &s_fb,
@@ -194,7 +194,7 @@ const PanStore = struct {
     cell_mem: [*]u8,
     keys: [*]c.ra8_tile_key_t,
     dims: [*]c.ra8_tile_dims_t,
-    meta: [*]c.ra8_keycache_cell_t,
+    meta: [*]c.fw_keycache_cell_t,
     buckets: [*]i32,
     bucket_count: u32,
     cell_count: u32,
@@ -206,8 +206,8 @@ const PanStats = struct {
 };
 
 fn runPanThrash(store: *const PanStore) !PanStats {
-    var cache: c.ra8_tile_cache_t = std.mem.zeroes(c.ra8_tile_cache_t);
-    const ccfg: c.ra8_tile_cache_cfg_t = .{
+    var cache: c.fw_tile_cache_t = std.mem.zeroes(c.fw_tile_cache_t);
+    const ccfg: c.fw_tile_cache_cfg_t = .{
         .cell_mem = store.cell_mem,
         .cell_bytes = k_t_cell_bytes,
         .cell_count = store.cell_count,
@@ -219,7 +219,7 @@ fn runPanThrash(store: *const PanStore) !PanStats {
         .decode = @ptrCast(&mg.mg_tile_decode),
         .decode_ctx = &s_tile_src,
     };
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_tile_cache_init(&cache, &ccfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_tile_cache_init(&cache, &ccfg));
     var reader: mg.mg_reader_t = std.mem.zeroes(mg.mg_reader_t);
     const rcfg: mg.mg_reader_cfg_t = .{
         .fb = &s_fb,
@@ -240,7 +240,7 @@ fn runPanThrash(store: *const PanStore) !PanStats {
     }
     var decodes: u32 = 0;
     var evicts: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_tile_cache_stats(&cache, null, &decodes, &evicts));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_tile_cache_stats(&cache, null, &decodes, &evicts));
     return .{ .decodes = decodes, .evictions = evicts };
 }
 
@@ -252,8 +252,8 @@ fn assertTileResident(tx: u16, ty: u16) !void {
         .zoom = 0,
     };
     var t: c.ra8_tile_t = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_tile_cache_get(&s_cache, &key, &t));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_tile_cache_put(&s_cache, t.pixels));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_tile_cache_get(&s_cache, &key, &t));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_tile_cache_put(&s_cache, t.pixels));
 }
 
 test "ereader_manga: work arena covers the advertised produce cap" {
@@ -527,7 +527,7 @@ test "ereader_manga: pan prefetch warms the next column, resident" {
     var evic_before: u32 = 0;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_tile_cache_stats(&s_cache, null, &miss_before, &evic_before),
+        c.fw_tile_cache_stats(&s_cache, null, &miss_before, &evic_before),
     );
     try assertTileResident(k_t_lead_col, 0);
     try assertTileResident(k_t_lead_col, 2);
@@ -536,7 +536,7 @@ test "ereader_manga: pan prefetch warms the next column, resident" {
     var evic_after: u32 = 0;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_tile_cache_stats(&s_cache, null, &miss_after, &evic_after),
+        c.fw_tile_cache_stats(&s_cache, null, &miss_after, &evic_after),
     );
     try std.testing.expectEqual(miss_before, miss_after);
     try std.testing.expectEqual(evic_before, evic_after);

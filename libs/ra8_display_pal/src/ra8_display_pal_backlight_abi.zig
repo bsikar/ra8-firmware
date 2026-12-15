@@ -10,7 +10,7 @@ const std = @import("std");
 const tag_backlight: [*:0]const u8 = "display.backlight";
 const tag_policy: [*:0]const u8 = "display.backlight_policy";
 
-const ra8_log_emit_error = @import("ra8_core").log.emitError;
+const ra8_log_emit_error = @import("fw_core").log.emitError;
 
 pub const EnableFn = *const fn (?*anyopaque, u8) callconv(.c) u16;
 

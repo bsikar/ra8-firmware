@@ -91,7 +91,7 @@ typedef enum : uint32_t {
 /** @brief Caller-owned staging sector. */
 static uint8_t s_staging[k_t_sector_bytes];
 /** @brief Caller-owned cache-store index. */
-static ra8_cache_store_entry_t s_index[k_t_index_cap];
+static fw_cache_store_entry_t s_index[k_t_index_cap];
 /** @brief Fresh LevelX controls for tests that simulate unclean shutdown. */
 static LX_NOR_FLASH s_flash_pool[k_t_flash_pool];
 /** @brief Index of the next unused LevelX control block. */

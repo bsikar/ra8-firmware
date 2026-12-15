@@ -1,10 +1,10 @@
 # txm_sd_tour_m85
 
-The syscall-tour proof of concept for `ra8_app_api_t`: one app, one module, and every request
+The syscall-tour proof of concept for `fw_app_api_t`: one app, one module, and every request
 the call table defines driven end to end.
 
 CPU0 brings up the micro-SD card, mounts its FAT volume and reads the signed
-`txm_tour_m33.ra8app` (card.zig), admits it through ra8_app's gate with the
+`txm_tour_m33.ra8app` (card.zig), admits it through fw_app's gate with the
 pinned test key and refuses a tampered copy (verify.zig), reads the
 manifest, and runs the module through the ThreadX Module Manager
 (module.zig). The image's `_txm_module_manager_application_request`
@@ -14,12 +14,12 @@ manager's module instance, and serves each request through
 `app_api.kernel.dispatch` with this app's backend:
 
 - a 64x64 ARGB8888 screen region backed by a shadow buffer,
-- files under `/apps/com.ra8.txm_tour_m33/` on the same volume (ra8_fs),
+- files under `/apps/com.ra8.txm_tour_m33/` on the same volume (fw_fs),
 - the tick clock (1 ms per tick) and a sleep,
 - an empty touch queue.
 
 The module (apps/board/threadx_modules/txm_tour_m33/module_start.zig)
-binds the typed shims (`libs/ra8_app/src/internal/api/module.zig`) and walks
+binds the typed shims (`libs/fw_app/src/internal/api/module.zig`) and walks
 the table: api_version, ticks, sleep, screen_info, draw_rect, draw_image, a
 file write/read round trip under its own directory, the empty touch_event,
 then `exit(0)`. Every dispatch logs one line (`request N -> status`), the

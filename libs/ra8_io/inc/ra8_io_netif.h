@@ -10,7 +10,7 @@
  * @details
  * The board moves 802.3 frames twice, through two transports with the same
  * duty and no shared type: the ESWM Ethernet MAC behind the ::ra8_net_pal
- * singleton and the ESP32-C6 Wi-Fi link (\p ra8_c6link_eth_send over the
+ * singleton and the ESP32-C6 Wi-Fi link (\p fw_c6link_eth_send over the
  * esp-hosted seam). Two near-identical NetX drivers
  * (\p nx_ether_driver_ra8_eth and \p nx_ether_driver_c6) hard-wire one side
  * each by function name, so switching an app between Ethernet and Wi-Fi is
@@ -103,7 +103,7 @@ typedef struct {
  *
  * @details
  * Forwards to the bound backend's `send` primitive (::ra8_net_pal_send_frame
- * or ::ra8_c6link_eth_send): the frame bytes, header first, no FCS, are the
+ * or ::fw_c6link_eth_send): the frame bytes, header first, no FCS, are the
  * transport's own contract, and so are its error codes. `len == 0` is a
  * no-op success.
  *
@@ -118,7 +118,7 @@ typedef struct {
  * @retval k_ra8_err_not_initialized No backend is bound to `netif`.
  * @retval ...                       The bound transport's own verdict
  *                                  (::ra8_net_pal_send_frame /
- *                                  ::ra8_c6link_eth_send) passes through
+ *                                  ::fw_c6link_eth_send) passes through
  *                                  unchanged.
  *
  * @pre A backend has been bound into `netif` and the transport behind it is
@@ -140,7 +140,7 @@ typedef struct {
  * @details
  * Forwards to the bound backend's `poll` primitive. The ESWM backend maps
  * it to ::ra8_net_pal_recv_frame (pull); the C6 backend pumps one
- * ::ra8_c6link_poll transaction so its receive callback stages frames, then
+ * ::fw_c6link_poll transaction so its receive callback stages frames, then
  * drains one. When no frame is ready the call returns
  * ::k_ra8_err_no_data so callers can poll without blocking.
  *

@@ -7,7 +7,7 @@
 
 const std = @import("std");
 const c = @import("c");
-const ra8_core = @import("ra8_core");
+const fw_core = @import("fw_core");
 
 const k_t_pwm_period: u16 = 1000;
 const k_t_pwm_duty: u16 = 500;
@@ -63,7 +63,7 @@ test "ra8_nsc_crc_init + compute" {
 
 test "ra8_nsc_{glcdc,sdramc,pdm,eth,dcache} forwards" {
     prep();
-    ra8_core.pin_validator.reset();
+    fw_core.pin_validator.reset();
     var glcfg = std.mem.zeroes(c.ra8_glcdc_config_t);
     glcfg.width_px = k_t_screen_w;
     glcfg.height_px = k_t_screen_h;

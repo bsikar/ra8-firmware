@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! ra8_cache_store paged-read + crash-replay demo for RA8D2.
+//! fw_cache_store paged-read + crash-replay demo for RA8D2.
 
 const std = @import("std");
 const csp_nor = @import("csp_nor.zig");
@@ -60,18 +60,18 @@ const Ra8BoardBringupOut = extern struct {
     pclka_hz: u32 = 0,
 };
 
-// Verified cortex-m85 ABI: sizeof(ra8_cache_store_t) == 44, inited @ 41.
+// Verified cortex-m85 ABI: sizeof(fw_cache_store_t) == 44, inited @ 41.
 const Ra8CacheStore = extern struct {
     raw: [44]u8 align(4),
 };
 const k_off_store_inited: usize = 41;
 
-// Verified cortex-m85 ABI: sizeof(ra8_cache_store_entry_t) == 16.
+// Verified cortex-m85 ABI: sizeof(fw_cache_store_entry_t) == 16.
 const Ra8CacheStoreEntry = extern struct {
     raw: [16]u8 align(4),
 };
 
-// Verified cortex-m85 ABI: sizeof(ra8_cache_store_reader_t) == 16, byte_len @ 12.
+// Verified cortex-m85 ABI: sizeof(fw_cache_store_reader_t) == 16, byte_len @ 12.
 const Ra8CacheStoreReader = extern struct {
     raw: [16]u8 align(4),
 };
@@ -104,14 +104,14 @@ extern fn ra8_board_uart_console_flush() c_int;
 extern fn ra8_isr_globals_enable() void;
 extern fn ra8_delay_ms(ms: u32) void;
 
-extern fn ra8_cache_store_init(store: *Ra8CacheStore, cfg: ?*const Ra8CacheStoreCfg) c_int;
-extern fn ra8_cache_store_put(store: *Ra8CacheStore, key: u32, data: ?[*]const u8, len: u32) c_int;
-extern fn ra8_cache_store_get(store: *const Ra8CacheStore, key: u32, out_reader: *Ra8CacheStoreReader) c_int;
-extern fn ra8_cache_store_read(ctx: ?*anyopaque, offset: u64, buf: ?[*]u8, len: u32) c_int;
-extern fn ra8_cache_store_evict(store: *Ra8CacheStore, key: u32) c_int;
-extern fn ra8_cache_store_pin(store: *Ra8CacheStore, key: u32, pin: bool) c_int;
-extern fn ra8_cache_store_sync(store: *Ra8CacheStore) c_int;
-extern fn ra8_cache_store_close(store: *Ra8CacheStore) c_int;
+extern fn fw_cache_store_init(store: *Ra8CacheStore, cfg: ?*const Ra8CacheStoreCfg) c_int;
+extern fn fw_cache_store_put(store: *Ra8CacheStore, key: u32, data: ?[*]const u8, len: u32) c_int;
+extern fn fw_cache_store_get(store: *const Ra8CacheStore, key: u32, out_reader: *Ra8CacheStoreReader) c_int;
+extern fn fw_cache_store_read(ctx: ?*anyopaque, offset: u64, buf: ?[*]u8, len: u32) c_int;
+extern fn fw_cache_store_evict(store: *Ra8CacheStore, key: u32) c_int;
+extern fn fw_cache_store_pin(store: *Ra8CacheStore, key: u32, pin: bool) c_int;
+extern fn fw_cache_store_sync(store: *Ra8CacheStore) c_int;
+extern fn fw_cache_store_close(store: *Ra8CacheStore) c_int;
 
 var s_nor_a: csp_nor.LxNorFlash = undefined;
 var s_nor_b: csp_nor.LxNorFlash = undefined;
@@ -173,7 +173,7 @@ fn cspLegMount() c_int {
     csp_nor.csp_nor_wipe();
     @memset(&s_store.raw, 0);
     const cf = cspCfg(&s_nor_a, true);
-    const rc = ra8_cache_store_init(&s_store, &cf);
+    const rc = fw_cache_store_init(&s_store, &cf);
     if (rc != k_ra8_ok) return rc;
     if (!storeInited(&s_store)) return k_ra8_err_invalid_state;
     return k_ra8_ok;
@@ -182,22 +182,22 @@ fn cspLegMount() c_int {
 fn cspLegSeed(res: *CspResult) c_int {
     _ = res;
     cspFill(&s_blob, 0, k_csp_key_big);
-    var rc = ra8_cache_store_put(&s_store, k_csp_key_big, &s_blob, k_csp_blob_bytes);
+    var rc = fw_cache_store_put(&s_store, k_csp_key_big, &s_blob, k_csp_blob_bytes);
     if (rc != k_ra8_ok) return rc;
 
     cspFill(s_blob[0..k_csp_small_bytes], 0, k_csp_key_small);
-    rc = ra8_cache_store_put(&s_store, k_csp_key_small, &s_blob, k_csp_small_bytes);
+    rc = fw_cache_store_put(&s_store, k_csp_key_small, &s_blob, k_csp_small_bytes);
     if (rc != k_ra8_ok) return rc;
 
     cspFill(&s_blob, 0, k_csp_key_big);
-    rc = ra8_cache_store_get(&s_store, k_csp_key_big, &s_reader);
+    rc = fw_cache_store_get(&s_store, k_csp_key_big, &s_reader);
     if (rc != k_ra8_ok) return rc;
     if (readerByteLen(&s_reader) != k_csp_blob_bytes) return k_ra8_err_invalid_state;
     return k_ra8_ok;
 }
 
 fn cspWindow(offset: u32, len: u32, res: *CspResult) c_int {
-    const rc = ra8_cache_store_read(&s_reader, offset, &s_read, len);
+    const rc = fw_cache_store_read(&s_reader, offset, &s_read, len);
     if (rc != k_ra8_ok) return rc;
     if (!cspCheck(s_read[0..len], offset, k_csp_key_big)) return k_ra8_err_invalid_state;
     res.bytes_verified += len;
@@ -219,15 +219,15 @@ fn cspLegPaged(res: *CspResult) c_int {
         const rc = cspWindow(w[0], w[1], res);
         if (rc != k_ra8_ok) return rc;
     }
-    var rc = cspExpect(ra8_cache_store_read(&s_reader, total - 2, &s_read, 4), k_ra8_err_out_of_range, &res.guards_ok);
+    var rc = cspExpect(fw_cache_store_read(&s_reader, total - 2, &s_read, 4), k_ra8_err_out_of_range, &res.guards_ok);
     if (rc != k_ra8_ok) return rc;
-    rc = cspExpect(ra8_cache_store_read(null, 0, &s_read, 4), k_ra8_err_null_ptr, &res.guards_ok);
+    rc = cspExpect(fw_cache_store_read(null, 0, &s_read, 4), k_ra8_err_null_ptr, &res.guards_ok);
     if (rc != k_ra8_ok) return rc;
-    return cspExpect(ra8_cache_store_read(&s_reader, 0, null, 4), k_ra8_err_null_ptr, &res.guards_ok);
+    return cspExpect(fw_cache_store_read(&s_reader, 0, null, 4), k_ra8_err_null_ptr, &res.guards_ok);
 }
 
 fn cspRecover(key: u32, want_len: u32, reader: *Ra8CacheStoreReader, res: *CspResult) c_int {
-    const rc = ra8_cache_store_get(&s_store, key, reader);
+    const rc = fw_cache_store_get(&s_store, key, reader);
     if (rc != k_ra8_ok) return rc;
     if (readerByteLen(reader) != want_len) return k_ra8_err_invalid_state;
     res.recovered += 1;
@@ -235,23 +235,23 @@ fn cspRecover(key: u32, want_len: u32, reader: *Ra8CacheStoreReader, res: *CspRe
 }
 
 fn cspLegReplay(res: *CspResult) c_int {
-    var rc = ra8_cache_store_sync(&s_store);
+    var rc = fw_cache_store_sync(&s_store);
     if (rc != k_ra8_ok) return rc;
     cspFill(s_blob[0..k_csp_late_bytes], 0, k_csp_key_late);
-    rc = ra8_cache_store_put(&s_store, k_csp_key_late, &s_blob, k_csp_late_bytes);
+    rc = fw_cache_store_put(&s_store, k_csp_key_late, &s_blob, k_csp_late_bytes);
     if (rc != k_ra8_ok) return rc;
 
     @memset(&s_nor_b.raw, 0);
     @memset(&s_store.raw, 0);
     const cf = cspCfg(&s_nor_b, false);
-    rc = ra8_cache_store_init(&s_store, &cf);
+    rc = fw_cache_store_init(&s_store, &cf);
     if (rc != k_ra8_ok) return rc;
 
     var late: Ra8CacheStoreReader = std.mem.zeroes(Ra8CacheStoreReader);
     var small: Ra8CacheStoreReader = std.mem.zeroes(Ra8CacheStoreReader);
     rc = cspRecover(k_csp_key_late, k_csp_late_bytes, &late, res);
     if (rc != k_ra8_ok) return rc;
-    rc = ra8_cache_store_read(&late, 0, &s_read, k_csp_late_bytes);
+    rc = fw_cache_store_read(&late, 0, &s_read, k_csp_late_bytes);
     if (rc != k_ra8_ok) return rc;
     if (!cspCheck(s_read[0..k_csp_late_bytes], 0, k_csp_key_late)) return k_ra8_err_invalid_state;
     res.bytes_verified += k_csp_late_bytes;
@@ -265,58 +265,58 @@ fn cspLegReplay(res: *CspResult) c_int {
 
 fn cspLegGuards(res: *CspResult) c_int {
     var probe: Ra8CacheStoreReader = std.mem.zeroes(Ra8CacheStoreReader);
-    var rc = cspExpect(ra8_cache_store_put(&s_store, k_csp_key_big, &s_blob, k_csp_small_bytes), k_ra8_err_exists, &res.guards_ok);
+    var rc = cspExpect(fw_cache_store_put(&s_store, k_csp_key_big, &s_blob, k_csp_small_bytes), k_ra8_err_exists, &res.guards_ok);
     if (rc != k_ra8_ok) return rc;
-    rc = cspExpect(ra8_cache_store_put(&s_store, k_csp_key_missing, &s_blob, 0), k_ra8_err_invalid_size, &res.guards_ok);
+    rc = cspExpect(fw_cache_store_put(&s_store, k_csp_key_missing, &s_blob, 0), k_ra8_err_invalid_size, &res.guards_ok);
     if (rc != k_ra8_ok) return rc;
-    rc = cspExpect(ra8_cache_store_put(&s_store, k_csp_key_missing, null, 4), k_ra8_err_null_ptr, &res.guards_ok);
+    rc = cspExpect(fw_cache_store_put(&s_store, k_csp_key_missing, null, 4), k_ra8_err_null_ptr, &res.guards_ok);
     if (rc != k_ra8_ok) return rc;
-    rc = cspExpect(ra8_cache_store_get(&s_store, k_csp_key_missing, &probe), k_ra8_err_not_found, &res.guards_ok);
+    rc = cspExpect(fw_cache_store_get(&s_store, k_csp_key_missing, &probe), k_ra8_err_not_found, &res.guards_ok);
     if (rc != k_ra8_ok) return rc;
-    rc = cspExpect(ra8_cache_store_evict(&s_store, k_csp_key_missing), k_ra8_err_not_found, &res.guards_ok);
+    rc = cspExpect(fw_cache_store_evict(&s_store, k_csp_key_missing), k_ra8_err_not_found, &res.guards_ok);
     if (rc != k_ra8_ok) return rc;
 
-    rc = ra8_cache_store_pin(&s_store, k_csp_key_small, true);
+    rc = fw_cache_store_pin(&s_store, k_csp_key_small, true);
     if (rc != k_ra8_ok) return rc;
-    rc = cspExpect(ra8_cache_store_evict(&s_store, k_csp_key_small), k_ra8_err_busy, &res.guards_ok);
+    rc = cspExpect(fw_cache_store_evict(&s_store, k_csp_key_small), k_ra8_err_busy, &res.guards_ok);
     if (rc != k_ra8_ok) return rc;
-    rc = ra8_cache_store_pin(&s_store, k_csp_key_small, false);
+    rc = fw_cache_store_pin(&s_store, k_csp_key_small, false);
     if (rc != k_ra8_ok) return rc;
-    rc = ra8_cache_store_evict(&s_store, k_csp_key_small);
+    rc = fw_cache_store_evict(&s_store, k_csp_key_small);
     if (rc != k_ra8_ok) return rc;
-    return cspExpect(ra8_cache_store_get(&s_store, k_csp_key_small, &probe), k_ra8_err_not_found, &res.guards_ok);
+    return cspExpect(fw_cache_store_get(&s_store, k_csp_key_small, &probe), k_ra8_err_not_found, &res.guards_ok);
 }
 
 fn cspPostClose(res: *CspResult) c_int {
     var probe: Ra8CacheStoreReader = std.mem.zeroes(Ra8CacheStoreReader);
-    var rc = cspExpect(ra8_cache_store_put(&s_store, k_csp_key_missing, &s_blob, 4), k_ra8_err_not_initialized, &res.guards_ok);
+    var rc = cspExpect(fw_cache_store_put(&s_store, k_csp_key_missing, &s_blob, 4), k_ra8_err_not_initialized, &res.guards_ok);
     if (rc != k_ra8_ok) return rc;
-    rc = cspExpect(ra8_cache_store_get(&s_store, k_csp_key_big, &probe), k_ra8_err_not_initialized, &res.guards_ok);
+    rc = cspExpect(fw_cache_store_get(&s_store, k_csp_key_big, &probe), k_ra8_err_not_initialized, &res.guards_ok);
     if (rc != k_ra8_ok) return rc;
-    rc = cspExpect(ra8_cache_store_evict(&s_store, k_csp_key_big), k_ra8_err_not_initialized, &res.guards_ok);
+    rc = cspExpect(fw_cache_store_evict(&s_store, k_csp_key_big), k_ra8_err_not_initialized, &res.guards_ok);
     if (rc != k_ra8_ok) return rc;
-    rc = cspExpect(ra8_cache_store_pin(&s_store, k_csp_key_big, true), k_ra8_err_not_initialized, &res.guards_ok);
+    rc = cspExpect(fw_cache_store_pin(&s_store, k_csp_key_big, true), k_ra8_err_not_initialized, &res.guards_ok);
     if (rc != k_ra8_ok) return rc;
-    rc = cspExpect(ra8_cache_store_sync(&s_store), k_ra8_err_not_initialized, &res.guards_ok);
+    rc = cspExpect(fw_cache_store_sync(&s_store), k_ra8_err_not_initialized, &res.guards_ok);
     if (rc != k_ra8_ok) return rc;
-    return cspExpect(ra8_cache_store_close(&s_store), k_ra8_err_not_initialized, &res.guards_ok);
+    return cspExpect(fw_cache_store_close(&s_store), k_ra8_err_not_initialized, &res.guards_ok);
 }
 
 fn cspInitRejects(res: *CspResult) c_int {
     var spare: Ra8CacheStore = std.mem.zeroes(Ra8CacheStore);
     var bad = cspCfg(&s_nor_b, false);
-    var rc = cspExpect(ra8_cache_store_init(&spare, null), k_ra8_err_null_ptr, &res.guards_ok);
+    var rc = cspExpect(fw_cache_store_init(&spare, null), k_ra8_err_null_ptr, &res.guards_ok);
     if (rc != k_ra8_ok) return rc;
     bad.staging_bytes = k_csp_tiny_staging;
-    rc = cspExpect(ra8_cache_store_init(&spare, &bad), k_ra8_err_invalid_size, &res.guards_ok);
+    rc = cspExpect(fw_cache_store_init(&spare, &bad), k_ra8_err_invalid_size, &res.guards_ok);
     if (rc != k_ra8_ok) return rc;
     bad.staging_bytes = s_staging.len;
     bad.overprovision_pct = k_csp_bad_overprov;
-    return cspExpect(ra8_cache_store_init(&spare, &bad), k_ra8_err_invalid_arg, &res.guards_ok);
+    return cspExpect(fw_cache_store_init(&spare, &bad), k_ra8_err_invalid_arg, &res.guards_ok);
 }
 
 fn cspLegUnwind(res: *CspResult) c_int {
-    const rc = ra8_cache_store_close(&s_store);
+    const rc = fw_cache_store_close(&s_store);
     if (rc != k_ra8_ok) return rc;
     if (storeInited(&s_store)) return k_ra8_err_invalid_state;
     const closed = cspPostClose(res);

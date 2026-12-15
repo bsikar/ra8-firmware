@@ -33,7 +33,7 @@ The host therefore learns that the sectors did **not** land.
 ## SINGLE OWNER WARNING
 
 While a host has this drive mounted, **the host owns the card.** The firmware
-must not touch it concurrently -- no `ra8_fs` mount, no shelf or library scan, no
+must not touch it concurrently -- no `fw_fs` mount, no shelf or library scan, no
 reads "on the side". Here the only card user after boot is the USBX storage
 thread, which serializes all access. Any future app combining USB export with an
 on-device reader must gate the two modes exclusively; concurrent access

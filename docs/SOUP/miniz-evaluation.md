@@ -1,4 +1,4 @@
-> **Status: RETIRED (RA8FW-1639)** -- Upstream SOUP removed from `build.zig.zon` / `apps/shared_libs/third_party/` and replaced by first-party `zig_deflate`.
+> **Status: RETIRED (RA8FW-1639)** -- Upstream SOUP removed from `build.zig.zon` / `apps/shared_libs/third_party/` and replaced by first-party `fw_deflate`.
 
 # SOUP Evaluation: `miniz` vs Zig 0.17.0 `std.compress.flate` and `std.zip`
 
@@ -15,16 +15,16 @@ As part of the SOUP reduction pass (`RA8FW-1434`), `apps/shared_libs/third_party
 ## Complete Consumer and Build Inventory
 
 1. **ZIP archive consumers (`mz_zip_reader_*` / `mz_zip_writer_*`):**
-   - `apps/shared_libs/epub/` (`epub_open_abi.zig`, `epub_entry_abi.zig`, `epub_chapter_abi.zig`, `epub_fs_abi.zig`, `epub_miniz_alloc.h` 160 KiB heap-free arena `epub_miniz_workspace_t`): uses `mz_zip_reader_init_mem`, `mz_zip_reader_init_cfile` / `m_pRead`, `mz_zip_reader_locate_file`, `mz_zip_reader_file_stat`, `mz_zip_reader_extract_to_mem`, and streaming entry cursor `mz_zip_reader_extract_iter_new` / `next` / `free`.
-   - `apps/shared_libs/comic/src/comic_cbz.c`: CBZ archive parsing via `mz_zip_reader_*` over `epub_miniz_arena`.
+   - `apps/shared_libs/fw_epub/` (`epub_open_abi.zig`, `epub_entry_abi.zig`, `epub_chapter_abi.zig`, `epub_fs_abi.zig`, `epub_miniz_alloc.h` 160 KiB heap-free arena `epub_miniz_workspace_t`): uses `mz_zip_reader_init_mem`, `mz_zip_reader_init_cfile` / `m_pRead`, `mz_zip_reader_locate_file`, `mz_zip_reader_file_stat`, `mz_zip_reader_extract_to_mem`, and streaming entry cursor `mz_zip_reader_extract_iter_new` / `next` / `free`.
+   - `apps/shared_libs/fw_comic/src/comic_cbz.c`: CBZ archive parsing via `mz_zip_reader_*` over `epub_miniz_arena`.
    - `apps/shared_libs/mdl/`: host download/archive utilities (`mz_zip_writer` + `tdefl`).
    - `apps/board/stand_alone/ereader/app.zon` (`ra8d2-ereader_ns`, `STACK_BYTES = 2200`): compiles `miniz.c` into the NS reader image.
 2. **Streaming PNG IDAT ring-buffer consumer (`tinfl`):**
-   - `apps/shared_libs/jof/src/jof_abi.zig` (`k_jof_png_ring = 32 KiB`, `tinfl_decompressor` = `8,376` B on 64-bit / `8,364` B on 32-bit ARM): streams PNG scanlines through a 32 KiB wrapping ring buffer.
+   - `apps/shared_libs/fw_jof/src/jof_abi.zig` (`k_jof_png_ring = 32 KiB`, `tinfl_decompressor` = `8,376` B on 64-bit / `8,364` B on 32-bit ARM): streams PNG scanlines through a 32 KiB wrapping ring buffer.
 3. **Stream-only DEFLATE + CRC32 consumers (`tinfl` / `tdefl` / `mz_crc32`):**
-   - `apps/shared_libs/compress/src/ra8_compress_abi.zig` and `ra8_vfs_compress_abi.zig` (`.raw` and `.zlib` buffer compress/decompress using caller scratch `k_ra8_compress_scratch_bytes = sizeof(tdefl_compressor)` = `319,352` B on 64-bit / `319,296` B on 32-bit ARM).
-   - `apps/shared_libs/unarch/src/unarch_gzip_abi.zig` (RFC 1952 gzip header/trailer parser + streaming `tinfl_decompress` + `mz_crc32` over `unarch_read_fn`).
-   - Host/test consumers (`apps/host/cbz2jof`, `apps/shared_libs/book`, `apps/shared_libs/rabook_compile`, `apps/shared_libs/rabook_import`, `tools/cache_bench`, `tools/rabook_imagepack`).
+   - `apps/shared_libs/fw_compress/src/fw_compress_abi.zig` and `ra8_vfs_compress_abi.zig` (`.raw` and `.zlib` buffer compress/decompress using caller scratch `k_ra8_compress_scratch_bytes = sizeof(tdefl_compressor)` = `319,352` B on 64-bit / `319,296` B on 32-bit ARM).
+   - `apps/shared_libs/fw_unarch/src/unarch_gzip_abi.zig` (RFC 1952 gzip header/trailer parser + streaming `tinfl_decompress` + `mz_crc32` over `unarch_read_fn`).
+   - Host/test consumers (`apps/host/cbz2jof`, `apps/shared_libs/fw_book`, `apps/shared_libs/fw_rabook_compile`, `apps/shared_libs/fw_rabook_import`, `tools/cache_bench`, `tools/rabook_imagepack`).
 
 ## Technical Blockers in Zig 0.17.0 Stdlib
 

@@ -1,4 +1,4 @@
-//! On-silicon HIL for the on-screen keyboard widget `ra8_keyboard`.
+//! On-silicon HIL for the on-screen keyboard widget `fw_keyboard`.
 
 const k_ra8_ok: u16 = 0;
 const k_ra8_kbd_no_hit: u8 = 255;

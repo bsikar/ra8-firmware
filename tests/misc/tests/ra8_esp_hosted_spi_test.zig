@@ -5,7 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
-const ra8_core = @import("ra8_core");
+const fw_core = @import("fw_core");
 
 const k_spi_test_events_max: usize = 8;
 const k_spi_test_frame_bytes: u32 = 1600;
@@ -171,7 +171,7 @@ fn internalResetState() void {
         _ = c.priv_ra8_esp_hosted_spi_close();
     }
     c.ra8_fake_mmap_reset();
-    ra8_core.pin_validator.reset();
+    fw_core.pin_validator.reset();
     @memset(&s_events, @backingInt(SpiTestEvent.none));
     s_event_count = 0;
     s_seen_cs_setup_us = 0;
@@ -310,7 +310,7 @@ test "esp_hosted spi: open, refuse to re-open, close, refuse to re-close" {
     try std.testing.expect(c.priv_ra8_esp_hosted_spi_is_open());
     try std.testing.expectEqual(@as(u32, 1), s_event_count);
     try std.testing.expectEqual(@backingInt(SpiTestEvent.cs_init), s_events[0]);
-    try std.testing.expect(ra8_core.pin_validator.isClaimed(@intCast(c.k_ra8_board_pmod1_spi_sck)));
+    try std.testing.expect(fw_core.pin_validator.isClaimed(@intCast(c.k_ra8_board_pmod1_spi_sck)));
 
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_state,
@@ -321,8 +321,8 @@ test "esp_hosted spi: open, refuse to re-open, close, refuse to re-close" {
     try std.testing.expect(!c.priv_ra8_esp_hosted_spi_is_open());
     try std.testing.expectEqual(@as(u32, 2), s_event_count);
     try std.testing.expectEqual(@backingInt(SpiTestEvent.cs_free), s_events[1]);
-    try std.testing.expect(!ra8_core.pin_validator.isClaimed(@intCast(c.k_ra8_board_pmod1_spi_sck)));
-    try std.testing.expect(!ra8_core.pin_validator.isClaimed(@intCast(c.k_ra8_esp_hosted_pin_chip_select)));
+    try std.testing.expect(!fw_core.pin_validator.isClaimed(@intCast(c.k_ra8_board_pmod1_spi_sck)));
+    try std.testing.expect(!fw_core.pin_validator.isClaimed(@intCast(c.k_ra8_esp_hosted_pin_chip_select)));
     try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.priv_ra8_esp_hosted_spi_close());
 }
 

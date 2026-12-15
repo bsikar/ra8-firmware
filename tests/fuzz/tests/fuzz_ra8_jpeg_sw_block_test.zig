@@ -189,7 +189,7 @@ fn fuzzOne(data: []const u8) void {
 
     var out_w: u16 = 0;
     var out_h: u16 = 0;
-    _ = c.ra8_jpeg_sw_decode(&s_buf, @intCast(pos), &s_out, s_out.len, &out_w, &out_h);
+    _ = c.fw_jpeg_sw_decode(&s_buf, @intCast(pos), &s_out, s_out.len, &out_w, &out_h);
 }
 
 const seed_eob = [_]u8{ 0x00, 0x3F };

@@ -5,7 +5,7 @@
 
 const std = @import("std");
 const c = @import("c");
-const ra8_core = @import("ra8_core");
+const fw_core = @import("fw_core");
 
 const k_t_sinc_dec: u16 = 0x7C;
 const k_t_sinc_range: u16 = 0x05;
@@ -48,7 +48,7 @@ var s_stream_first: i32 = 0;
 var s_stream_ctx_ok: bool = true;
 
 var s_frame_calls: u32 = 0;
-var s_frame_last: c.ra8_audio_frame_t = .{};
+var s_frame_last: c.fw_audio_frame_t = .{};
 var s_frame_samples: [k_t_src_samples]i32 = @splat(0);
 var s_frame_ctx_ok: bool = true;
 
@@ -61,7 +61,7 @@ fn streamCallback(ctx: ?*anyopaque, samples: [*c]const i32, count: u32) callconv
     s_stream_first = samples[0];
 }
 
-fn frameCallback(ctx: ?*anyopaque, frame: [*c]const c.ra8_audio_frame_t) callconv(.c) void {
+fn frameCallback(ctx: ?*anyopaque, frame: [*c]const c.fw_audio_frame_t) callconv(.c) void {
     if (@intFromPtr(ctx) != @intFromPtr(&s_frame_calls)) {
         s_frame_ctx_ok = false;
     }
@@ -74,7 +74,7 @@ fn frameCallback(ctx: ?*anyopaque, frame: [*c]const c.ra8_audio_frame_t) callcon
 fn prep() void {
     c.ra8_fake_mmio_reset();
     c.ra8_fake_mmap_reset();
-    ra8_core.pin_validator.reset();
+    fw_core.pin_validator.reset();
     _ = c.ra8_mstp_init();
     _ = c.ra8_isr_init();
     s_stream_calls = 0;
@@ -112,7 +112,7 @@ fn stageFifo(count: u32, word: u32) void {
     c.ra8_pdm_ch(k_test_ch).*.PDDRR = word;
 }
 
-fn makeSourceCfg(cfg: *c.ra8_audio_source_pdm_cfg_t) void {
+fn makeSourceCfg(cfg: *c.fw_audio_source_pdm_cfg_t) void {
     cfg.* = .{};
     cfg.*.sample_rate_hz = k_t_src_rate_hz;
     cfg.*.samples_per_frame = k_t_src_samples;
@@ -126,15 +126,15 @@ fn makeSourceCfg(cfg: *c.ra8_audio_source_pdm_cfg_t) void {
 }
 
 fn openSource(
-    source: *c.ra8_audio_source_t,
-    state: *c.ra8_audio_source_pdm_state_t,
+    source: *c.fw_audio_source_t,
+    state: *c.fw_audio_source_pdm_state_t,
     priority: u8,
 ) !void {
-    var cfg: c.ra8_audio_source_pdm_cfg_t = .{};
+    var cfg: c.fw_audio_source_pdm_cfg_t = .{};
     makeSourceCfg(&cfg);
     cfg.irq_priority = priority;
     stageFifo(k_t_src_samples, k_t_sample_pos);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_audio_source_pdm_init(source, state, &cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_audio_source_pdm_init(source, state, &cfg));
 }
 
 test "pdm init/deinit" {
@@ -262,27 +262,27 @@ test "pdm interrupt stream" {
 
 test "pdm source config validation" {
     prep();
-    var source: c.ra8_audio_source_t = .{};
-    var state: c.ra8_audio_source_pdm_state_t = .{};
-    var cfg: c.ra8_audio_source_pdm_cfg_t = .{};
+    var source: c.fw_audio_source_t = .{};
+    var state: c.fw_audio_source_pdm_state_t = .{};
+    var cfg: c.fw_audio_source_pdm_cfg_t = .{};
     makeSourceCfg(&cfg);
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_audio_source_pdm_init(&source, null, &cfg));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_audio_source_pdm_init(&source, &state, null));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_audio_source_pdm_init(&source, null, &cfg));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_audio_source_pdm_init(&source, &state, null));
 
     cfg.sample_rate_hz = 0;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_audio_source_pdm_init(&source, &state, &cfg));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.fw_audio_source_pdm_init(&source, &state, &cfg));
     makeSourceCfg(&cfg);
     cfg.samples_per_frame = 0;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_audio_source_pdm_init(&source, &state, &cfg));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.fw_audio_source_pdm_init(&source, &state, &cfg));
     makeSourceCfg(&cfg);
     cfg.poll_attempts = 0;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_audio_source_pdm_init(&source, &state, &cfg));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.fw_audio_source_pdm_init(&source, &state, &cfg));
     makeSourceCfg(&cfg);
     cfg.valid_bits = 0;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_audio_source_pdm_init(&source, &state, &cfg));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.fw_audio_source_pdm_init(&source, &state, &cfg));
     makeSourceCfg(&cfg);
     cfg.samples_per_frame = k_t_src_overflow;
-    try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.ra8_audio_source_pdm_init(&source, &state, &cfg));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.fw_audio_source_pdm_init(&source, &state, &cfg));
 
     try std.testing.expectEqual(@as(u32, 0), c.ra8_pdm().*.PDCSTRTR);
     try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_pdm_deinit());
@@ -290,44 +290,44 @@ test "pdm source config validation" {
 
 test "pdm source init + info" {
     prep();
-    var source: c.ra8_audio_source_t = .{};
-    var state: c.ra8_audio_source_pdm_state_t = .{};
-    var cfg: c.ra8_audio_source_pdm_cfg_t = .{};
+    var source: c.fw_audio_source_t = .{};
+    var state: c.fw_audio_source_pdm_state_t = .{};
+    var cfg: c.fw_audio_source_pdm_cfg_t = .{};
     makeSourceCfg(&cfg);
     stageFifo(k_t_src_samples, k_t_sample_pos);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_audio_source_pdm_init(&source, &state, &cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_audio_source_pdm_init(&source, &state, &cfg));
 
     try std.testing.expectEqual(@as(u32, 0x00000040), c.ra8_pdm_ch(k_test_ch).*.PDMDSR);
     try std.testing.expectEqual(@as(u32, @as(u32, 1) << @intCast(k_test_ch)), c.ra8_pdm().*.PDCSTRTR);
     try std.testing.expectEqual(@as(u32, @intCast(c.k_ra8_pdm_pddrcr_datre)), c.ra8_pdm_ch(k_test_ch).*.PDDRCR);
 
-    var info: c.ra8_audio_source_info_t = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_audio_source_get_info(&source, &info));
+    var info: c.fw_audio_source_info_t = .{};
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_audio_source_get_info(&source, &info));
     try std.testing.expectEqual(k_t_src_bytes, info.frame_bytes);
     try std.testing.expectEqual(k_t_src_samples, info.samples_per_frame);
     try std.testing.expectEqual(k_t_src_rate_hz, info.sample_rate_hz);
     try std.testing.expectEqual(@as(u8, 1), info.channels);
     try std.testing.expectEqual(k_t_src_valid_bits, info.valid_bits);
     try std.testing.expectEqual(c.k_ra8_audio_format_pcm_s32le, info.format);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_audio_source_stop(&source));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_audio_source_stop(&source));
 }
 
 test "pdm source capture" {
     prep();
     c.ra8_fake_time_reset();
-    var source: c.ra8_audio_source_t = .{};
-    var state: c.ra8_audio_source_pdm_state_t = .{};
+    var source: c.fw_audio_source_t = .{};
+    var state: c.fw_audio_source_pdm_state_t = .{};
     try openSource(&source, &state, k_t_src_priority);
 
     var pcm: [k_t_src_samples]i32 = @splat(0);
-    const buffer: c.ra8_audio_buffer_t = .{
+    const buffer: c.fw_audio_buffer_t = .{
         .data = &pcm,
         .capacity = @sizeOf(@TypeOf(pcm)),
     };
-    var frame: c.ra8_audio_frame_t = .{};
+    var frame: c.fw_audio_frame_t = .{};
     c.ra8_fake_time_advance_ms(k_t_src_ts_first);
     stageFifo(k_t_src_samples, k_t_sample_neg1);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_audio_source_capture(&source, &buffer, &frame));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_audio_source_capture(&source, &buffer, &frame));
     try std.testing.expectEqual(@intFromPtr(&pcm), @intFromPtr(frame.data));
     try std.testing.expectEqual(k_t_src_bytes, frame.bytes);
     try std.testing.expectEqual(k_t_src_samples, frame.sample_count);
@@ -338,87 +338,87 @@ test "pdm source capture" {
     try std.testing.expectEqual(c.k_ra8_audio_format_pcm_s32le, frame.format);
     try std.testing.expectEqual(@as(i32, -1), pcm[0]);
     try std.testing.expectEqual(@as(i32, -1), pcm[k_t_src_samples - 1]);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_audio_source_stop(&source));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_audio_source_stop(&source));
 }
 
 test "pdm source capture faults" {
     prep();
-    var source: c.ra8_audio_source_t = .{};
-    var state: c.ra8_audio_source_pdm_state_t = .{};
+    var source: c.fw_audio_source_t = .{};
+    var state: c.fw_audio_source_pdm_state_t = .{};
     try openSource(&source, &state, k_t_src_priority);
 
     var pcm: [k_t_src_samples + 1]i32 = @splat(0);
     const pcm_bytes: [*]u8 = @ptrCast(&pcm);
-    const misaligned: c.ra8_audio_buffer_t = .{
+    const misaligned: c.fw_audio_buffer_t = .{
         .data = @ptrCast(pcm_bytes + k_t_src_misalign),
         .capacity = k_t_src_bytes,
     };
-    const buffer: c.ra8_audio_buffer_t = .{
+    const buffer: c.fw_audio_buffer_t = .{
         .data = &pcm,
         .capacity = k_t_src_bytes,
     };
-    var frame: c.ra8_audio_frame_t = .{};
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_audio_source_capture(&source, &misaligned, &frame));
+    var frame: c.fw_audio_frame_t = .{};
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.fw_audio_source_capture(&source, &misaligned, &frame));
 
     stageFifo(0, 0);
-    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.ra8_audio_source_capture(&source, &buffer, &frame));
+    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.fw_audio_source_capture(&source, &buffer, &frame));
     try std.testing.expect(frame.data == null);
 
     stageFifo(k_t_src_samples, k_t_sample_pos);
     state.channel = @intCast(c.k_ra8_pdm_ch_count);
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_audio_source_capture(&source, &buffer, &frame));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.fw_audio_source_capture(&source, &buffer, &frame));
     state.channel = k_test_ch;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_audio_source_stop(&source));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_audio_source_stop(&source));
 }
 
 test "pdm source stop paths" {
     prep();
-    var source: c.ra8_audio_source_t = .{};
-    var state: c.ra8_audio_source_pdm_state_t = .{};
+    var source: c.fw_audio_source_t = .{};
+    var state: c.fw_audio_source_pdm_state_t = .{};
     try openSource(&source, &state, k_t_src_priority);
     const bound = source;
 
     c.ra8_pdm().*.PDCSR = @as(u32, 1) << @intCast(k_test_ch);
-    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.ra8_audio_source_stop(&source));
+    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.fw_audio_source_stop(&source));
     try std.testing.expect(state.initialized);
 
     c.ra8_pdm().*.PDCSR = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_pdm_deinit());
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_audio_source_stop(&source));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.fw_audio_source_stop(&source));
     try std.testing.expect(state.initialized);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_pdm_init());
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_audio_source_stop(&source));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_audio_source_stop(&source));
     try std.testing.expect(!state.initialized);
     try std.testing.expect(source.iface == null);
 
-    var info: c.ra8_audio_source_info_t = .{};
+    var info: c.fw_audio_source_info_t = .{};
     var bound_mut = bound;
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_audio_source_stop(&bound_mut));
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_audio_source_get_info(&bound_mut, &info));
+    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.fw_audio_source_stop(&bound_mut));
+    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.fw_audio_source_get_info(&bound_mut, &info));
 
     var detached = bound;
     detached.ctx = null;
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_audio_source_stop(&detached));
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.ra8_audio_source_get_info(&detached, &info));
+    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.fw_audio_source_stop(&detached));
+    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.fw_audio_source_get_info(&detached, &info));
 }
 
 test "pdm source stream delivery" {
     prep();
     c.ra8_fake_time_reset();
-    var source: c.ra8_audio_source_t = .{};
-    var state: c.ra8_audio_source_pdm_state_t = .{};
+    var source: c.fw_audio_source_t = .{};
+    var state: c.fw_audio_source_pdm_state_t = .{};
     try openSource(&source, &state, k_t_src_priority);
 
     var assembly: [k_t_src_samples]i32 = @splat(0);
-    const buffer: c.ra8_audio_buffer_t = .{
+    const buffer: c.fw_audio_buffer_t = .{
         .data = &assembly,
         .capacity = @sizeOf(@TypeOf(assembly)),
     };
     s_frame_calls = 0;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_audio_source_stream_start(&source, &buffer, frameCallback, &s_frame_calls),
+        c.fw_audio_source_stream_start(&source, &buffer, frameCallback, &s_frame_calls),
     );
     try std.testing.expectEqual(
         @as(u32, @intCast(c.k_ra8_pdm_pdicr_idre)),
@@ -426,7 +426,7 @@ test "pdm source stream delivery" {
     );
     try std.testing.expectEqual(
         c.k_ra8_err_exists,
-        c.ra8_audio_source_stream_start(&source, &buffer, frameCallback, &s_frame_calls),
+        c.fw_audio_source_stream_start(&source, &buffer, frameCallback, &s_frame_calls),
     );
 
     c.ra8_fake_time_advance_ms(k_t_src_ts_first);
@@ -452,7 +452,7 @@ test "pdm source stream delivery" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_irq_fire(c.k_ra8_elc_event_pdm_dat2));
     try std.testing.expectEqual(@as(u32, 2), s_frame_calls);
     state.streaming = true;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_audio_source_stop(&source));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_audio_source_stop(&source));
     try std.testing.expectEqual(
         @as(u32, 0),
         c.ra8_pdm_ch(k_test_ch).*.PDICR & @as(u32, @intCast(c.k_ra8_pdm_pdicr_idre)),
@@ -461,29 +461,29 @@ test "pdm source stream delivery" {
 
 test "pdm source stream start faults" {
     prep();
-    var source: c.ra8_audio_source_t = .{};
-    var state: c.ra8_audio_source_pdm_state_t = .{};
+    var source: c.fw_audio_source_t = .{};
+    var state: c.fw_audio_source_pdm_state_t = .{};
     try openSource(&source, &state, std.math.maxInt(u8));
 
     var assembly: [k_t_src_samples + 1]i32 = @splat(0);
     const asm_bytes: [*]u8 = @ptrCast(&assembly);
-    const misaligned: c.ra8_audio_buffer_t = .{
+    const misaligned: c.fw_audio_buffer_t = .{
         .data = @ptrCast(asm_bytes + k_t_src_misalign),
         .capacity = k_t_src_bytes,
     };
-    const buffer: c.ra8_audio_buffer_t = .{
+    const buffer: c.fw_audio_buffer_t = .{
         .data = &assembly,
         .capacity = k_t_src_bytes,
     };
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_audio_source_stream_start(&source, &misaligned, frameCallback, &s_frame_calls),
+        c.fw_audio_source_stream_start(&source, &misaligned, frameCallback, &s_frame_calls),
     );
     try std.testing.expect(!state.streaming);
 
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_audio_source_stream_start(&source, &buffer, frameCallback, &s_frame_calls),
+        c.fw_audio_source_stream_start(&source, &buffer, frameCallback, &s_frame_calls),
     );
     try std.testing.expect(!state.streaming);
     try std.testing.expect(state.stream_data == null);
@@ -497,21 +497,21 @@ test "pdm source stream start faults" {
     state.irq_priority = k_t_src_priority;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_audio_source_stream_start(&source, &buffer, frameCallback, &s_frame_calls),
+        c.fw_audio_source_stream_start(&source, &buffer, frameCallback, &s_frame_calls),
     );
     try std.testing.expect(state.streaming);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_audio_source_stop(&source));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_audio_source_stop(&source));
 }
 
 test "pdm source prepare faults" {
     prep();
-    var source: c.ra8_audio_source_t = .{};
-    var state: c.ra8_audio_source_pdm_state_t = .{};
-    var cfg: c.ra8_audio_source_pdm_cfg_t = .{};
+    var source: c.fw_audio_source_t = .{};
+    var state: c.fw_audio_source_pdm_state_t = .{};
+    var cfg: c.fw_audio_source_pdm_cfg_t = .{};
     makeSourceCfg(&cfg);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_wait(&c.ra8_mstp().*.MSTPCRC));
-    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.ra8_audio_source_pdm_init(&source, &state, &cfg));
+    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.fw_audio_source_pdm_init(&source, &state, &cfg));
     try std.testing.expectEqual(@as(u32, 0), c.ra8_pdm_ch(k_test_ch).*.PDMDSR);
     try std.testing.expectEqual(@as(u32, 0), c.ra8_pdm().*.PDCSTRTR);
     try std.testing.expect(!state.initialized);
@@ -519,7 +519,7 @@ test "pdm source prepare faults" {
     c.ra8_fake_mmio_reset();
 
     stageFifo(0, 0);
-    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.ra8_audio_source_pdm_init(&source, &state, &cfg));
+    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.fw_audio_source_pdm_init(&source, &state, &cfg));
     try std.testing.expectEqual(@as(u32, @as(u32, 1) << @intCast(k_test_ch)), c.ra8_pdm().*.PDCSTPTR);
     try std.testing.expect(!state.initialized);
     try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_pdm_deinit());

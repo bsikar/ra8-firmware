@@ -29,7 +29,7 @@ const specs = [_]SuiteSpec{
         \\#include <string.h>
         \\#include "ra8_dfu.h"
         \\#include "ra8_err.h"
-        \\#include "ra8_psa_crypto.h"
+        \\#include "fw_psa_crypto.h"
         \\#include "ra8_rot.h"
         \\
         ,

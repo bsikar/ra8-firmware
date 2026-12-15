@@ -242,10 +242,10 @@ fn internalRenderSurface(
         }
     }
     if (err == c.k_ra8_ok) {
-        err = c.ra8_gfx_init(pixels, width, height, c.k_ra8_gfx_format_rgb565);
+        err = c.fw_gfx_init(pixels, width, height, c.k_ra8_gfx_format_rgb565);
     }
     if (err == c.k_ra8_ok) {
-        err = c.ra8_gfx_clear(c.k_viewer_background);
+        err = c.fw_gfx_clear(c.k_viewer_background);
     }
     if (err == c.k_ra8_ok) {
         err = c.reflow_render_page(reflow.engine, target.local_page, pixels);
@@ -371,7 +371,7 @@ pub export fn priv_viewer_tile_reflow(
         @intCast(render_width),
         @intCast(render_height),
     );
-    const restored = c.ra8_gfx_init(
+    const restored = c.fw_gfx_init(
         reader.fb,
         c.k_ra8_viewer_fb_width,
         c.k_ra8_viewer_fb_height,

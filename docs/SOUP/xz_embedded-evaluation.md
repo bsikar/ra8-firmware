@@ -1,16 +1,16 @@
-> **Status: RETIRED (RA8FW-1639)** -- Upstream SOUP removed from `build.zig.zon` / `apps/shared_libs/third_party/` and replaced by first-party `zig_xz`.
+> **Status: RETIRED (RA8FW-1639)** -- Upstream SOUP removed from `build.zig.zon` / `apps/shared_libs/third_party/` and replaced by first-party `fw_xz`.
 
 # SOUP Evaluation: `xz_embedded` vs Zig 0.17.0 `std.compress.xz`
 
 - **Date**: 2026-12-12
 - **Ticket**: `RA8FW-1587` (parent `RA8FW-1434`)
 - **Status**: **Retain `xz_embedded` on Zig 0.17.0** (hard blocker: Zig `0.17.0` `std.compress.xz.Decompress` omits block checksums, ignores filter properties, uses dynamic `ArrayList` allocation, and ships unimplemented `TODO` paths)
-- **Component**: `apps/shared_libs/third_party/xz_embedded/` (pinned upstream commit `ae63ae3a`, 0BSD, unmodified behind `apps/shared_libs/unarch/inc/xz_config.h`)
+- **Component**: `apps/shared_libs/third_party/xz_embedded/` (pinned upstream commit `ae63ae3a`, 0BSD, unmodified behind `apps/shared_libs/fw_unarch/inc/xz_config.h`)
 - **Qualification record**: [xz_embedded.md](xz_embedded.md)
 
 ## Context
 
-As part of the SOUP reduction pass (`RA8FW-1434`), `apps/shared_libs/third_party/xz_embedded/` was evaluated against Zig `0.17.0`'s `std.compress.xz` (`lib/std/compress/xz/Decompress.zig` and `lib/std/compress/lzma2.zig`) behind `apps/shared_libs/unarch/src/unarch_xz_abi.zig` (`unarch_xz.h`).
+As part of the SOUP reduction pass (`RA8FW-1434`), `apps/shared_libs/third_party/xz_embedded/` was evaluated against Zig `0.17.0`'s `std.compress.xz` (`lib/std/compress/xz/Decompress.zig` and `lib/std/compress/lzma2.zig`) behind `apps/shared_libs/fw_unarch/src/unarch_xz_abi.zig` (`unarch_xz.h`).
 
 ## Technical Blockers in Zig 0.17.0 `std.compress.xz`
 

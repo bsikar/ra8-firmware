@@ -26,7 +26,7 @@
 //!    kernel, and not one diagnostic if the define goes missing.
 //! 3. First-party TUs the secure side also compiles are recompiled NS-private
 //!    (`ra8_scb.c`, the `ra8_usb*` driver; `ra8_log` is Zig now and arrives
-//!    as ra8_core's archive, and the MSTP gate is Zig in ra8_hal's
+//!    as fw_core's archive, and the MSTP gate is Zig in ra8_hal's
 //!    periph_ns_alias archive variant). A
 //!    single shared copy links fine and faults INVTRAN across the S/NS
 //!    boundary at run time.
@@ -124,7 +124,7 @@ pub const NsImage = struct {
     /// directory, and this build has no such directory.
     linker_script: ?[]const u8 = null,
     /// Migrated libraries the target links as per-CPU Zig archives through
-    /// `ra8_link_zig_library_for_cpu()`, in the app's call order, ra8_core
+    /// `ra8_link_zig_library_for_cpu()`, in the app's call order, fw_core
     /// excepted: that one always follows the kernel (see `Context`).
     ///
     /// A raw target gets no LIBS sweep, so a library whose C was retired into
@@ -361,19 +361,19 @@ pub const Context = struct {
     /// image's compile commands, and a database row has no link.
     middleware_archive: ?std.Build.LazyPath = null,
 
-    /// ra8_core's archive, which follows the kernel's on the link line.
+    /// fw_core's archive, which follows the kernel's on the link line.
     /// cmake/threadx_ns.cmake:93 links it onto threadx_ns as INTERFACE rather
     /// than PRIVATE, because an archive is not linked into a static library,
     /// it is linked into the image that consumes one. Every consumer already
-    /// names threadx_ns, so propagating it puts ra8_core immediately AFTER the
+    /// names threadx_ns, so propagating it puts fw_core immediately AFTER the
     /// kernel, which is the order ld needs: the undefined memcpy comes out of
     /// libthreadx_ns.a and is satisfied by an archive that follows it.
     core_archive: ?std.Build.LazyPath = null,
-    /// ra8_arch's archive, linked alongside ra8_core.
+    /// ra8_arch's archive, linked alongside fw_core.
     arch_archive: ?std.Build.LazyPath = null,
     /// One archive per `NsImage.zig_libraries` entry, same order. They sit
-    /// between the kernel and ra8_core on the link line, as the app's
-    /// CMakeLists orders its calls, because they reference ra8_core (the
+    /// between the kernel and fw_core on the link line, as the app's
+    /// CMakeLists orders its calls, because they reference fw_core (the
     /// logger, the freestanding mem* shims) and ld reads archives once.
     library_archives: []const std.Build.LazyPath = &.{},
     /// The import library the Secure link emitted (`--out-implib`). An input
@@ -408,8 +408,8 @@ fn zigAppObject(b: *std.Build, ctx: Context, rel_path: []const u8) std.Build.Laz
         .unwind_tables = .none,
     });
     app_zig_source.addAppSiblingImports(b, module, rel_path, target, ctx.zig_optimize);
-    module.addImport("ra8_zig_rtos", b.createModule(.{
-        .root_source_file = pkg_path.lazy(b, "libs/ra8_zig_rtos/src/root.zig"),
+    module.addImport("fw_rtos", b.createModule(.{
+        .root_source_file = pkg_path.lazy(b, "libs/fw_rtos/src/root.zig"),
         .target = target,
         .optimize = ctx.zig_optimize,
         .unwind_tables = .none,
@@ -553,9 +553,9 @@ pub fn add(b: *std.Build, arm_step: *std.Build.Step, ctx: Context) void {
     const raw_elf = link.addOutputFileArg(b.fmt("{s}_raw.elf", .{image.name}));
     for (objects.items) |object| link.addFileArg(object);
     // The archives last and NO -lgcc: this target names threadx_ns as its only
-    // link library, and ra8_core rides in behind it as that library's
+    // link library, and fw_core rides in behind it as that library's
     // INTERFACE dependency. Between them they are the whole of this image's
-    // libc. Until the port the freestanding primitives were three ra8_core C
+    // libc. Until the port the freestanding primitives were three fw_core C
     // files compiled into the kernel archive itself; they are Zig now and
     // cmake/threadx_ns.cmake stopped naming them in the same change.
     zigcc_toolchain.addLinkArgs(link, ctx.zigcc, &.{"-Wl,--start-group"});
@@ -568,7 +568,7 @@ pub fn add(b: *std.Build, arm_step: *std.Build.Step, ctx: Context) void {
         @panic("ra8: the ns-alias marker needs one flag per zig_libraries entry");
     }
     for (ctx.library_archives) |archive| link.addFileArg(archive);
-    link.addFileArg(ctx.core_archive orelse @panic("ra8: the NS link needs ra8_core's archive"));
+    link.addFileArg(ctx.core_archive orelse @panic("ra8: the NS link needs fw_core's archive"));
     if (ctx.arch_archive) |arch| link.addFileArg(arch);
     zigcc_toolchain.addLinkArgs(link, ctx.zigcc, &.{"-Wl,--end-group"});
     zigcc_toolchain.addRuntimeLib(link, ctx.zigcc, .cortex_m85);

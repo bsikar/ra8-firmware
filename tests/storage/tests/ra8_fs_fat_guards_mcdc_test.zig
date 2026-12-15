@@ -129,7 +129,7 @@ fn countCb(name: [*c]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv(.
     seen.* += 1;
 }
 
-test "ra8_fs MC/DC: ra8_fs_mount null and ops guards" {
+test "fw_fs MC/DC: ra8_fs_mount null and ops guards" {
     defer freeVolume();
     try buildFat16Volume();
     var h: ?*c.ra8_fs_mount_t = null;
@@ -152,7 +152,7 @@ test "ra8_fs MC/DC: ra8_fs_mount null and ops guards" {
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_fs_mount(&no_cap, &h));
 }
 
-test "ra8_fs MC/DC: ra8_fs_open null guard" {
+test "fw_fs MC/DC: ra8_fs_open null guard" {
     defer freeVolume();
     try buildFat16Volume();
     var h: ?*c.ra8_fs_mount_t = null;
@@ -167,7 +167,7 @@ test "ra8_fs MC/DC: ra8_fs_open null guard" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
 
-test "ra8_fs MC/DC: ra8_fs_listdir and ra8_fs_unlink null guards" {
+test "fw_fs MC/DC: ra8_fs_listdir and ra8_fs_unlink null guards" {
     defer freeVolume();
     try buildFat16Volume();
     var h: ?*c.ra8_fs_mount_t = null;
@@ -186,7 +186,7 @@ test "ra8_fs MC/DC: ra8_fs_listdir and ra8_fs_unlink null guards" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
 
-test "ra8_fs MC/DC: ra8_fs_read pointer and short-read guards" {
+test "fw_fs MC/DC: ra8_fs_read pointer and short-read guards" {
     defer freeVolume();
     var h: ?*c.ra8_fs_mount_t = null;
     const f = try mountWithDataFile(&h);
@@ -215,7 +215,7 @@ test "ra8_fs MC/DC: ra8_fs_read pointer and short-read guards" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
 
-test "ra8_fs MC/DC: ra8_fs_write pointer and state guards" {
+test "fw_fs MC/DC: ra8_fs_write pointer and state guards" {
     defer freeVolume();
     try buildFat16Volume();
     var h: ?*c.ra8_fs_mount_t = null;
@@ -244,7 +244,7 @@ test "ra8_fs MC/DC: ra8_fs_write pointer and state guards" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
 
-test "ra8_fs MC/DC: ra8_fs_tell and ra8_fs_size null guards" {
+test "fw_fs MC/DC: ra8_fs_tell and ra8_fs_size null guards" {
     defer freeVolume();
     var h: ?*c.ra8_fs_mount_t = null;
     const f = try mountWithDataFile(&h);
@@ -265,7 +265,7 @@ test "ra8_fs MC/DC: ra8_fs_tell and ra8_fs_size null guards" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
 
-test "ra8_fs MC/DC: ra8_fs_format null and ops guards" {
+test "fw_fs MC/DC: ra8_fs_format null and ops guards" {
     defer freeVolume();
     try buildFat16Volume();
     var opts: c.ra8_fs_format_opts_t = std.mem.zeroes(c.ra8_fs_format_opts_t);

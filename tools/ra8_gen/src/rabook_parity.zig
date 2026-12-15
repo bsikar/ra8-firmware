@@ -187,7 +187,7 @@ pub fn generateDownscaleHeader(alloc: std.mem.Allocator) ![]u8 {
     return std.fmt.allocPrint(alloc,
         \\/**
         \\ * @file rabook_downscale_parity_fixture.h
-        \\ * @brief Downscale-kernel byte-identity fixture for ra8_rabook_gray4.
+        \\ * @brief Downscale-kernel byte-identity fixture for fw_rabook_gray4.
         \\ * @details Pins a synthetic grayscale source against the desktop integer
         \\ *          downscale kernel's packed output for firmware parity checks.
         \\ *
@@ -196,7 +196,7 @@ pub fn generateDownscaleHeader(alloc: std.mem.Allocator) ![]u8 {
         \\ *            synthetic 8-bpp gray source (s_ds_src) plus the golden 4-bpp
         \\ *            blob (s_ds_golden) the desktop compiler emits for it via the
         \\ *            exact integer bilinear kernel (tools/epub_compile/src/gray4_kernel
-        \\ *            .py, a mirror of ra8_rabook_gray4_downscale/_encode).
+        \\ *            .py, a mirror of fw_rabook_gray4_downscale/_encode).
         \\ *            test_ra8_rabook_downscale_parity.c runs the firmware kernel over
         \\ *            s_ds_src and asserts byte-identity to s_ds_golden, so the opt-in
         \\ *            downscale path is one deterministic kernel host-vs-device.

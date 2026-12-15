@@ -17,7 +17,7 @@ callbacks, panic containment, and concurrency for the same public boundary.
 ## Error and output contract
 
 Every exported C ABI function that can fail returns `ra8_err_t` from
-`libs/ra8_core/inc/ra8_err.h`. `k_ra8_ok` is the only success value. A Zig
+`libs/fw_core/inc/ra8_err.h`. `k_ra8_ok` is the only success value. A Zig
 adapter maps every recoverable implementation failure to one documented
 `k_ra8_err_*` value; it never exports a Zig error union, error-set member,
 optional-as-status convention, or panic representation.

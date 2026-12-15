@@ -1,7 +1,7 @@
 # Ring and World tagging
 
 Every source file in `libs/ra8_hal/`, `libs/ra8_*_pal/`, `libs/ra8_nsc/`,
-and `libs/ra8_secure_app/` carries a two-part tag in its file-level Doxygen header:
+and `libs/fw_secure_app/` carries a two-part tag in its file-level Doxygen header:
 
 ```c
 /**
@@ -28,11 +28,11 @@ services.
 |---:|---|---|---|
 | **A** | Arch | `arch/` -- `arch.h` plus `core/<core>/caps.h` | CPU-architecture contract: C-runtime init, core early init, idle, fault report, the CPU-side interrupt controller, barriers, atomics, and the capability-gated leaves (memory protection, cache, SIMD, TrustZone-M). Below Ring 0: the BSP's vector table and `SystemInit` are written against it. Lettered, not numbered, because it is not a fourth tier squeezed under three -- it is the tier every numbered ring is implicitly standing on. See [`arch/README.md`](../arch/README.md). |
 | **0** | BSP | `soc/ra8/boot/` (shared RA8 Cortex-M85 boot default) + `libs/ra8_board_<board>/ld/linker_script.ld`, with optional board boot profiles (`libs/ra8_board_<board>/src/boot/<profile>/`) and app-local `src/{vector_table,system_init,secure_exception,nmi_exception,trustzone_init}.c` / linker-script overrides | Vector table, SystemInit, linker script. CPU-state setup before C runtime is live. Apps inherit SoC and board defaults unless they explicitly diverge. |
-| **1** | Core fundamentals | `libs/ra8_core/` | Pure-C utilities with no hardware dependencies (err codes, log, time, pin validator, register-protection helpers). Compiles identically on host and target. |
+| **1** | Core fundamentals | `libs/fw_core/` | Pure-C utilities with no hardware dependencies (err codes, log, time, pin validator, register-protection helpers). Compiles identically on host and target. |
 | **2** | Register layer | `soc/ra8/inc/ra8_*_regs.h` | Hand-written register layouts derived from the HUM. No code paths -- just typed enums + accessor inline functions. |
 | **3** | HAL drivers | `libs/ra8_hal/src/ra8_*.c` | Hardware Abstraction Layer. Programmes peripherals via Ring-2 register headers. The vast majority of driver code lives here. |
 | **4** | NSC veneers | `libs/ra8_nsc/` | TrustZone Non-Secure-Callable veneers. Bridges between `{World: S}` and `{World: NS}` -- the only place where `__attribute__((cmse_nonsecure_entry))` is allowed. |
-| **5** | Secure app | `libs/ra8_secure_app/` | Secure-side application code (key vault, secure-boot trust anchor). Sits above the HAL but below the NS-callable veneer surface. |
+| **5** | Secure app | `libs/fw_secure_app/` | Secure-side application code (key vault, secure-boot trust anchor). Sits above the HAL but below the NS-callable veneer surface. |
 | **6** | Application | Canonical inventory from `scripts/dev/ra8_apps.py` (for example, `examples/ek_ra8d2/hw_validated/hil/blink/src/main.c`), plus test mocks | The firmware "user code" -- whatever drives the HAL to do something useful. The blink demo, board-bringup smoke tests, and unit-test harnesses all live at Ring 6. |
 
 Ring A sits below Ring 0 and every ring may cross down into it. Nothing
@@ -67,7 +67,7 @@ The tag declares the world a file *expects to run in*:
 
 | Tag | Meaning | Where allowed |
 |---|---|---|
-| `{World: S}` | Runs in the Secure world. Has full access to all peripherals and memory. Cannot be called directly from NS code -- only via NSC veneers. | `libs/ra8_hal/`, `libs/ra8_*_pal/` (when serving the secure side), `libs/ra8_secure_app/`, per-app boot overrides (`examples/ek_ra8d2/<tier>/.../<app>/src/{vector_table,system_init,...}.c`), secure-side apps. |
+| `{World: S}` | Runs in the Secure world. Has full access to all peripherals and memory. Cannot be called directly from NS code -- only via NSC veneers. | `libs/ra8_hal/`, `libs/ra8_*_pal/` (when serving the secure side), `libs/fw_secure_app/`, per-app boot overrides (`examples/ek_ra8d2/<tier>/.../<app>/src/{vector_table,system_init,...}.c`), secure-side apps. |
 | `{World: NS}` | Runs in the Non-Secure world. Reaches into Secure code only through `__cmse_nonsecure_entry` veneers in `libs/ra8_nsc/`. | `libs/ra8_hal/` driver TUs that the SAU partition keeps NS, NS-side apps. |
 | `{World: NSC}` | Non-Secure-Callable veneer code. The bridge between worlds. The `.gnu.sgstubs` section lands here at link time. | **Only** under `libs/ra8_nsc/`. |
 | `{World: MIXED}` | A file that legitimately straddles both worlds (rare -- typically a header consumed by both sides). | Header files only, sparingly. |
@@ -105,7 +105,7 @@ display layer is NS-attributed by default. The HAL TU itself is built
 to land in the NS image.
 
 ```c
-/* libs/ra8_secure_app/inc/key_vault.h */
+/* libs/fw_secure_app/inc/key_vault.h */
 /**
  * @file key_vault.h
  * @brief Secure-only symmetric key store
@@ -122,7 +122,7 @@ NS after the SAU partition is enabled. Strictly Secure.
 /* libs/ra8_nsc/src/ra8_nsc_key_vault.c */
 /**
  * @file ra8_nsc_key_vault.c
- * @brief NSC veneer for ra8_key_vault_sha256_xor_challenge
+ * @brief NSC veneer for fw_key_vault_sha256_xor_challenge
  *
  * @par Tag
  * [Ring 4 / NSC] {World: NSC}
@@ -164,7 +164,7 @@ before the diff has a chance to hide the mistake.
 ## Adding a new file
 
 When you add a `.c` or `.h` under `libs/ra8_hal/`, `libs/ra8_*_pal/`,
-`libs/ra8_nsc/`, `libs/ra8_secure_app/`, or a per-app dir (`examples/<app>/`):
+`libs/ra8_nsc/`, `libs/fw_secure_app/`, or a per-app dir (`examples/<app>/`):
 
 1. Pick the ring it belongs to using the table above.
 2. Pick the world it runs in (almost always `S` for Ring 3 drivers

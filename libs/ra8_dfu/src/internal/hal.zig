@@ -37,7 +37,7 @@ comptime {
 }
 
 const hal_abi = @import("ra8_hal").abi;
-const core_time = @import("ra8_core").time;
+const core_time = @import("fw_core").time;
 const ra8_usb_host_init = hal_abi.ra8_usb_host_init;
 const ra8_usb_host_deinit = hal_abi.ra8_usb_host_deinit;
 const ra8_usb_host_bus_reset = hal_abi.ra8_usb_host_bus_reset;

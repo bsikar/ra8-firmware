@@ -1,11 +1,11 @@
 .{
     .name = "audio_memory_source_demo",
     .stack_bytes = 4096,
-    .description = "ra8_audio: in-memory PCM source bound through the facade, self-checking",
+    .description = "fw_audio: in-memory PCM source bound through the facade, self-checking",
     .libs = .{
-        "ra8_audio",
+        "fw_audio",
         "ra8_io",
-        "ra8_fs",
+        "fw_fs",
         "ra8_sdmmc_spi",
         "ra8_usb_pal",
     },

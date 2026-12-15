@@ -1,14 +1,14 @@
 # touch_cal
 
 Interactive N-point affine touch calibration, wiring the weighted
-least-squares solver in `libs/ra8_touch_cal` end to end over the **real** GoodIX
+least-squares solver in `libs/fw_touch_cal` end to end over the **real** GoodIX
 GT911 driver (`ra8_touch` on IIC_B) and the **real** GLCDC display path
 (`ra8_display_pal` on `ra8_glcdc`): present targets, collect raw samples, solve
 the transform, apply it and verify.
 
 For each of five targets -- four inset corners and the panel centre -- it paints
 a white cross-hair and blocks on one settled raw GT911 sample. `tc_draw_target`
-and `tc_read_raw` are the two dependency-inversion seams `ra8_touch_cal` is
+and `tc_read_raw` are the two dependency-inversion seams `fw_touch_cal` is
 written against, and they also record the target/raw pair so the verify pass can
 measure the residual. On a successful solve it serialises the matrix, loads it
 back, re-applies it to every captured raw and paints a green corrected

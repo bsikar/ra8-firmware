@@ -1,0 +1,17 @@
+.{
+    .name = .fw_deflate,
+    .version = "0.1.0",
+    .fingerprint = 0x586be74ccbf0a6bb,
+    .minimum_zig_version = "0.17.0",
+    .dependencies = .{
+        .ra8_zig_build = .{ .path = "../../../tools/zig_build" },
+    },
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "README.md",
+        "inc",
+        "src",
+        "tests",
+    },
+}

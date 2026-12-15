@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Host CLI runner executing `TMNT`/`TVOC`/`TSLT` translation containers
-//! via `libs/ra8_translate` C23 ABI for converter golden parity verification.
+//! via `libs/fw_translate` C23 ABI for converter golden parity verification.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
@@ -13,10 +13,10 @@ pub fn build(b: *std.Build) void {
     });
     const optimize = b.standardOptimizeOption(.{});
 
-    const translate_lib = b.dependency("ra8_translate", .{
+    const translate_lib = b.dependency("fw_translate", .{
         .target = target,
         .optimize = optimize,
-    }).artifact("ra8_translate");
+    }).artifact("fw_translate");
 
     const exe_mod = b.createModule(.{
         .root_source_file = b.path("src/main.zig"),

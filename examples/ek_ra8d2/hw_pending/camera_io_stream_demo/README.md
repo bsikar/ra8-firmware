@@ -1,10 +1,10 @@
 # camera_io_stream_demo
 
-First app that links `ra8_camera_io`.
+First app that links `fw_camera_io`.
 
-`ra8_camera_io` is one function, `ra8_camera_codec_encode_to_stream`, which
-encodes a frame through an `ra8_camera` codec and writes the complete result to
-an `ra8_io_stream` sink. It was split out of `ra8_camera` so capture-only
+`fw_camera_io` is one function, `fw_camera_codec_encode_to_stream`, which
+encodes a frame through an `fw_camera` codec and writes the complete result to
+an `ra8_io_stream` sink. It was split out of `fw_camera` so capture-only
 consumers do not inherit `ra8_io`, and that split is exactly why nothing ever
 linked it: before this app it was compiled only by the host tests, whose fakes
 stand in for both the codec and the sink. This app is that consumer.
@@ -12,7 +12,7 @@ stand in for both the codec and the sink. This app is that consumer.
 ## What it proves
 
 1. A deterministic synthetic frame (SOI, a fixed byte ramp, EOI) is replayed
-   through `ra8_camera_source_memory_init`, so the bytes that enter the source
+   through `fw_camera_source_memory_init`, so the bytes that enter the source
    are known and every later comparison is a real assertion rather than a
    plausible-looking print.
 2. The bridge writes the whole encoded frame into a RAM sink
@@ -32,7 +32,7 @@ stand in for both the codec and the sink. This app is that consumer.
 
 The demo moves a complete encoded byte stream; nothing in the path decodes it.
 A recorded camera JPEG would make the app depend on a capture fixture without
-testing one extra line of `ra8_camera_io`, so the frame is generated in place
+testing one extra line of `fw_camera_io`, so the frame is generated in place
 and the payload is documented as a ramp, not as image data. The CEU source and
 the real camera module stay out of scope: this is a consumer for the bridge, not
 a camera bring-up.

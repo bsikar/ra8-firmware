@@ -1,13 +1,13 @@
 # ereader_ui
 
 The e-reader device chrome on the live GLCDC panel. The application shell
-is laid out by the bounded box-model engine `ra8_box`, painted through `ra8_gfx`
-into the GLCDC framebuffer, and navigated through the `ra8_ui` screen stack, in
+is laid out by the bounded box-model engine `fw_box`, painted through `fw_gfx`
+into the GLCDC framebuffer, and navigated through the `fw_ui` screen stack, in
 the flat 16-level-grayscale visual language of the browser proof-of-concept.
 
 - **Library** -- status bar, toolbar, a two-column grid of book cards (cover,
   title, author, reading-progress bar) and a bottom navigation strip: one
-  `ra8_box` tree laid out once, then rendered.
+  `fw_box` tree laid out once, then rendered.
 - **Reading** -- status bar, reflowed body text at the reading margin, footer
   with page label and progress bar. A tap in the right half of the body advances
   a page and the left half goes back.
@@ -30,7 +30,7 @@ The chrome also reads a MAX17048-class fuel gauge (7-bit address `0x36`) over
 the same I2C bus the touch controller uses -- through the shared
 `ra8_fuelgauge` device layer rather than raw `ra8_i3c` register reads, so no
 app code encodes the part's register map -- folds the state of charge into the
-`ra8_batt` nag policy, and draws a persistent low-battery banner over whichever
+`fw_batt` nag policy, and draws a persistent low-battery banner over whichever
 screen is active, clearing once the battery recovers or is charging. A stock EVM
 with no gauge fitted shows no banner.
 

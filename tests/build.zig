@@ -7,11 +7,11 @@
 //!   zig build test -Dsuite=core -j2
 //!   zig build test -Dsuite=security -Dfilter=psa -j2
 //!   zig build test -Dsuite=all -Dshard=1/4 -j2
-//!   zig build test -Dchanged=libs/ra8_box/src/box.c -j2
+//!   zig build test -Dchanged=libs/fw_box/src/box.c -j2
 //!   zig build fuzz -j2
 //!   zig build bench -j2
 //!   zig build unit-tests -j2
-//!   zig build select-affected -Dchanged=libs/ra8_box/src/box.c
+//!   zig build select-affected -Dchanged=libs/fw_box/src/box.c
 //!   zig build build-only -Dsuite=hal -j2
 //!   zig build check-core-hal -j2
 
@@ -327,8 +327,8 @@ pub fn build(b: *std.Build) void {
     mocks_support_step.dependOn(&install_c6link_model.step);
     mocks_support_step.dependOn(&install_mmap_obj.step);
     mocks_support_step.dependOn(&install_mmap_asan_obj.step);
-    if (b.lazyDependency("ra8_zig_levelx", .{})) |ra8_zig_levelx| {
-        const lx_fake = mocks_support.buildLxNorFakeRamLib(b, target, zig_optimize, bundle.c6proto, ra8_zig_levelx);
+    if (b.lazyDependency("ra8_levelx", .{})) |ra8_levelx| {
+        const lx_fake = mocks_support.buildLxNorFakeRamLib(b, target, zig_optimize, bundle.c6proto, ra8_levelx);
         const install_lx_fake = b.addInstallArtifact(lx_fake, .{});
         mocks_support_step.dependOn(&install_lx_fake.step);
     }

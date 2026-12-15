@@ -1,10 +1,10 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Shared `ra8_update` pipeline engine adapter for `ra8_dfu`: drives the
+//! Shared `fw_update` pipeline engine adapter for `ra8_dfu`: drives the
 //! canonical DFU declaration (`ab_slots`, `trial_budget = 3`,
 //! `defer_floor_bump = true`), auto-detects `"RA8U"` N-image signed bundles
-//! on incoming slot downloads, unwraps `ra8_app` cleanly to slot offset 0 while
+//! on incoming slot downloads, unwraps `fw_app` cleanly to slot offset 0 while
 //! preserving 32-byte MRAM page alignment, and enforces fail-closed ECDSA +
 //! SHA-256 verification before the slot `"RA8D"` header is committed.
 
@@ -314,7 +314,7 @@ pub const Engine = struct {
 
                     const hit = upd_bn.findTarget(
                         self.bundle_descs[0..self.bundle_hdr.image_count],
-                        .ra8_app,
+                        .fw_app,
                     ) orelse return dfu_err.Err.not_found.raw();
                     if (hit.format != @backingInt(upd_bn.PayloadFmt.raw) and
                         hit.format != @backingInt(upd_bn.PayloadFmt.rot1_img))

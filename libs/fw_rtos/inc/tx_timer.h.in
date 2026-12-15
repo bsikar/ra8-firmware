@@ -1,0 +1,15 @@
+/**
+ * @file tx_timer.h
+ * @brief Internal ThreadX timer header compatibility shim backed by `fw_rtos`.
+ *
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Brighton Sikarskie
+ */
+#ifndef TX_TIMER_H
+#define TX_TIMER_H
+
+#include "tx_api.h"
+
+extern volatile ULONG _tx_timer_system_clock;
+
+#endif /* TX_TIMER_H */

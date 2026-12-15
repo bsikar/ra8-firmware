@@ -38,7 +38,7 @@ Rules that hold for every port:
 
 - The neutral header lives under `libs/if/` (pattern:
   [`libs/if/inc/fw_if_fs.h`](../libs/if/inc/fw_if_fs.h)), includes only
-  `libs/ra8_core/`, and states in its `@details` which of (a)/(b)/(c) it uses.
+  `libs/fw_core/`, and states in its `@details` which of (a)/(b)/(c) it uses.
 - Every method returns `ra8_err_t` through a `[[nodiscard]]` out-param.
 - Every port with heterogeneous backends carries `_get_caps()`, returning an
   immutable snapshot from a complete binding. In-tree today: `fw_fs_get_caps`,
@@ -67,7 +67,7 @@ the next reader.
 | clock / CGC | coupled, no port | 226 | P0 | Wants an intent API, not a portable register API. |
 | display / framebuffer | facade exists, caps, two backends | 22 | P0 | Enforcement plus backends; see the population rows below. |
 | GPIO | coupled, free functions only | 42 | P0 | Extract the vtable; the board owns the pin map. |
-| timebase / monotonic `now()` | non-injectable singleton in `libs/ra8_core/` | 237 | P1 | Foundational. `ra8_time_interface.h` is the nearest thing today. |
+| timebase / monotonic `now()` | non-injectable singleton in `libs/fw_core/` | 237 | P1 | Foundational. `ra8_time_interface.h` is the nearest thing today. |
 | timer / counter / capture | coupled | 12 GPT, 3 AGT | P1 | Split from PWM. |
 | PWM | coupled to GPT output | -- | P1 | Duty semantics; its own port. |
 | serial (full-duplex UART) | output half done via stream | 27 | P1 | The receive half and baud / flow control are the gap. |
@@ -76,7 +76,7 @@ the next reader.
 | flash / NVM, ADC, RTC, watchdog | coupled | 4 flash, 2 ADC, 6 RTC, 6 watchdog | P2 | Want `_get_caps()` and `_power()`; re-seat dfu and devcfg. |
 | DMA-intent, IRQ-controller, reset | coupled | 6 DMA, 13 ICU/ELC | P2 | Intent only. The two-level RA8 routing does not generalize. |
 | SPI-device, CAN, audio, camera | gap or niche | -- | P3 | Design when a board needs one. |
-| crypto / RNG | `libs/ra8_psa_crypto/` exists | -- | P2 | PSA Crypto is the one standard adopted as a port. |
+| crypto / RNG | `libs/fw_psa_crypto/` exists | -- | P2 | PSA Crypto is the one standard adopted as a port. |
 
 Two figures the rows above are read against:
 
@@ -150,7 +150,7 @@ A port is done when all five hold. These are the criteria every child issue in
 the platform-architecture epic inherits:
 
 1. A neutral `fw_if_<peripheral>.h` exists under `libs/if/`, includes only
-   `libs/ra8_core/`, and documents which of (a) / (b) / (c) it uses.
+   `libs/fw_core/`, and documents which of (a) / (b) / (c) it uses.
 2. At least one chip adapter implements it against the register layer.
 3. A port with heterogeneous backends exposes `_get_caps()`.
 4. The board owns that peripheral's pins, clock profile, and backend selection.
