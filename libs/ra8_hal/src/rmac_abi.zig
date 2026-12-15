@@ -91,7 +91,7 @@ export fn ra8_rmac_init(port: u8, cfg_opt: ?*const rmac.Config) u16 {
 
     const mdc_hz = if (cfg.mdc_hz != 0) cfg.mdc_hz else rmac.mdc_default_hz;
     const psmcs = rmac.calcPsmcs(cfg.eswclk_hz, mdc_hz);
-    reg32(port, rmac.off_mpic).* = rmac.makeMpic(cfg.phy_interface, cfg.link_speed, cfg.duplex, psmcs);
+    reg32(port, rmac.off_mpic).* = rmac.makeMpic(cfg.phy_interface, cfg.link_speed, cfg.duplex, psmcs) | rmac.mpic_mdio_timing;
 
     reg32(port, rmac.off_meid).* = rmac.mask_all;
     reg32(port, rmac.off_mmid0).* = rmac.mask_all;
@@ -212,8 +212,11 @@ export fn ra8_rmac_set_link(port: u8, iface: u8, speed: u8, duplex: u8) u16 {
     if (!rmac.portOk(port)) return badArg("set_link: port out of range");
     if (!rmac.pisOk(iface)) return badArg("set_link: iface out of range");
     if (speed >= rmac.lsc_count) return badArg("set_link: speed out of range");
-    const existing_psmcs = (reg32(port, rmac.off_mpic).* >> 16) & 0x7F;
-    reg32(port, rmac.off_mpic).* = rmac.makeMpic(iface, speed, duplex, existing_psmcs);
+    const cur_mpic = reg32(port, rmac.off_mpic).*;
+    const existing_psmcs = (cur_mpic >> 16) & 0x7F;
+    const existing_timing = cur_mpic & rmac.mpic_mdio_timing_mask;
+    const timing = if (existing_timing != 0) existing_timing else rmac.mpic_mdio_timing;
+    reg32(port, rmac.off_mpic).* = rmac.makeMpic(iface, speed, duplex, existing_psmcs) | timing;
     return ok;
 }
 

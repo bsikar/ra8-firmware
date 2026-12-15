@@ -114,6 +114,7 @@ fn setRgmiiSkew() u32 {
     var miictrl: u16 = 0;
     const read_err = read(Reg.miictrl, &miictrl);
     if (read_err != Err.ok) return read_err;
+    if (miictrl == Bits.mdio_invalid) return Err.hw_timeout;
 
     miictrl = (miictrl & ~Bits.rxskew_mask) | Bits.rxskew_1p0ns;
     return write(Reg.miictrl, miictrl);

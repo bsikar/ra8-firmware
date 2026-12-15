@@ -67,6 +67,12 @@ pub const duplex_full: u8 = 1;
 pub const pause_mode_pfc: u8 = 1;
 pub const mask_all: u32 = 0xFFFF_FFFF;
 
+/// Clause-22/45 MDIO hold/capture timing in MPIC: PSMHT=4 (bits 26:24) and
+/// PSMCT=7 (bits 30:28). Leaving both 0 causes MDIO reads to return 0xFFFF
+/// on EK-RA8D2's GPY111 PHY after reset.
+pub const mpic_mdio_timing: u32 = (4 << 24) | (7 << 28);
+pub const mpic_mdio_timing_mask: u32 = (0x7 << 24) | (0x7 << 28);
+
 /// Mirrors `ra8_rmac_config_t`.
 pub const Config = extern struct {
     rx_filter: u32,

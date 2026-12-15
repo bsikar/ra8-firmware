@@ -142,7 +142,7 @@ pub const PingTracker = struct {
     }
 
     pub fn getReplyRtt(self: *const PingTracker, id: u16, seq: u16) ?u64 {
-        for (self.entries) |entry| {
+        for (&self.entries) |*entry| {
             if (entry.active and entry.replied and entry.identifier == id and entry.sequence == seq) {
                 return entry.rtt_ms;
             }

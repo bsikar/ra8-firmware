@@ -213,7 +213,7 @@ pub const SocketTable = struct {
     }
 
     fn isPortInUse(self: *const SocketTable, port: u16) bool {
-        for (self.sockets) |sock| {
+        for (&self.sockets) |*sock| {
             if (sock.in_use and sock.local_port == port) return true;
         }
         return false;

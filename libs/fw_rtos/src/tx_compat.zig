@@ -491,21 +491,9 @@ pub export fn _tx_thread_create(
     const st_ptr = stack_start orelse return TX_PTR_ERROR;
     if (stack_size < 128) return TX_SIZE_ERROR;
 
-    const stack_bytes: [*]u8 = @ptrCast(st_ptr);
-    const tid = s_kernel.createThread(.{
-        .name = if (name_ptr) |np| std.mem.span(np) else "tx",
-        .entry = &txThreadTrampoline,
-        .arg = @intFromPtr(tp),
-        .priority = clampPriority(priority),
-        .stack = stack_bytes[0..@intCast(stack_size)],
-        .time_slice_ticks = @intCast(time_slice),
-        .auto_start = (auto_start == TX_AUTO_START),
-        .use_fp = true,
-    }) catch |err| return switch (err) {
-        error.OutOfSlots => TX_NO_MEMORY,
-        else => TX_THREAD_ERROR,
-    };
-
+    // Populate TxThread control block before auto-starting so a higher-priority
+    // child created from a running thread never enters txThreadTrampoline with
+    // uninitialized fields.
     tp.* = .{};
     tp.tx_thread_id = TX_THREAD_ID;
     tp.tx_thread_name = name_ptr;
@@ -521,9 +509,31 @@ pub export fn _tx_thread_create(
     tp.tx_thread_time_slice = time_slice;
     tp.tx_thread_new_time_slice = time_slice;
     tp.tx_thread_state = if (auto_start == TX_AUTO_START) TX_READY else TX_SUSPENDED;
-    tp.ra8_tid = tid;
     tp.ra8_magic = RA8_MAGIC;
+
+    const stack_bytes: [*]u8 = @ptrCast(st_ptr);
+    const tid = s_kernel.createThread(.{
+        .name = if (name_ptr) |np| std.mem.span(np) else "tx",
+        .entry = &txThreadTrampoline,
+        .arg = @intFromPtr(tp),
+        .priority = clampPriority(priority),
+        .stack = stack_bytes[0..@intCast(stack_size)],
+        .time_slice_ticks = @intCast(time_slice),
+        .auto_start = false,
+        .use_fp = true,
+    }) catch |err| {
+        tp.* = .{};
+        return switch (err) {
+            error.OutOfSlots => TX_NO_MEMORY,
+            else => TX_THREAD_ERROR,
+        };
+    };
+
+    tp.ra8_tid = tid;
     s_tx_by_tid[tid] = tp;
+    if (auto_start == TX_AUTO_START) {
+        _ = s_kernel.resumeThread(tid) catch {};
+    }
     return TX_SUCCESS;
 }
 
