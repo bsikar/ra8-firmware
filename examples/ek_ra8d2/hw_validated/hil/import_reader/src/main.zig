@@ -3,6 +3,8 @@
 
 //! End-to-end on-import EPUB -> .rabook compile + cache + read.
 
+const fixture = @import("fixture.zig");
+
 const k_imp_uart_baud: u32 = 115200;
 const k_imp_spi_channel: u8 = 0;
 const k_imp_format_version: u32 = 1;
@@ -39,6 +41,7 @@ const k_imp_epub_path: [*:0]const u8 = "BOOK.EPB";
 const k_ra8_ok: u16 = 0;
 const k_ra8_err_no_mem: u16 = 258;
 const k_ra8_fs_mode_read: u8 = 0;
+const k_ra8_fs_type_fat32: u8 = 32;
 const k_fw_clock_module_uart: u8 = 2;
 const k_ra8_board_clock_uart_pmod2: u8 = 0;
 const k_rabook_import_hit: u8 = 0;
@@ -80,6 +83,12 @@ const FsBackend = extern struct {
     get_capacity: ?*const anyopaque = null,
     erase_blocks: ?*const anyopaque = null,
     ctx: ?*anyopaque = null,
+};
+
+const FsFormatOpts = extern struct {
+    type: u8 = 0,
+    label: ?[*:0]const u8 = null,
+    sectors_per_cluster: u8 = 0,
 };
 
 const FsMount = opaque {};
@@ -385,6 +394,9 @@ extern fn ra8_sdmmc_spi_transport_sci(ch: u8, pclk_hz: u32, pins: *const SdmmcSp
 extern fn ra8_sdmmc_spi_init(transport: *const SdmmcSpiTransport) callconv(.c) u16;
 extern fn ra8_sdmmc_spi_bind_fs_backend(out_backend: *FsBackend) callconv(.c) u16;
 extern fn ra8_fs_mount(backend: *const FsBackend, out_handle: *?*FsMount) callconv(.c) u16;
+extern fn ra8_fs_format(backend: *const FsBackend, opts: *const FsFormatOpts) callconv(.c) u16;
+extern fn ra8_fs_write_file(handle: *FsMount, path: [*:0]const u8, data: [*]const u8, len: u32) callconv(.c) u16;
+extern fn ra8_fs_unlink(handle: *FsMount, path: [*:0]const u8) callconv(.c) u16;
 extern fn ra8_fs_open(handle: *FsMount, path: [*:0]const u8, mode: u8, out_file: *?*FsFile) callconv(.c) u16;
 extern fn ra8_fs_close(file: *FsFile) callconv(.c) u16;
 extern fn ra8_fs_read(file: *FsFile, buf: [*]u8, max_len: u32, got_len: *u32) callconv(.c) u16;
@@ -507,11 +519,35 @@ fn impInitCardOrHalt(pclka_hz: u32) void {
     impPrint(k_msg_card_ok);
 }
 
+var s_fs_backend = FsBackend{};
+
 fn impMountOrHalt(out_mount: *?*FsMount) void {
-    var backend = FsBackend{};
-    if (ra8_sdmmc_spi_bind_fs_backend(&backend) != k_ra8_ok) impPanic("sd backend");
-    if (ra8_fs_mount(&backend, out_mount) != k_ra8_ok) impPanic("mount");
+    if (ra8_sdmmc_spi_bind_fs_backend(&s_fs_backend) != k_ra8_ok) impPanic("sd backend");
+    if (ra8_fs_mount(&s_fs_backend, out_mount) != k_ra8_ok) {
+        const opts = FsFormatOpts{ .type = k_ra8_fs_type_fat32, .label = "RABOOK" };
+        if (ra8_fs_format(&s_fs_backend, &opts) != k_ra8_ok or
+            ra8_fs_mount(&s_fs_backend, out_mount) != k_ra8_ok)
+        {
+            impPanic("mount");
+        }
+    }
     impPrint(k_msg_mounted);
+}
+
+fn impProvisionOrHalt(mount: *FsMount) void {
+    _ = ra8_fs_unlink(mount, "BOOK.rabook");
+    _ = ra8_fs_unlink(mount, "BOOK.rabook.tmp");
+    _ = ra8_fs_unlink(mount, "BOOK.rabook.mrk");
+    var file: ?*FsFile = null;
+    if (ra8_fs_open(mount, k_imp_epub_path, k_ra8_fs_mode_read, &file) == k_ra8_ok) {
+        var sz: u64 = 0;
+        const ok = (file != null and ra8_fs_size(file.?, &sz) == k_ra8_ok and sz > 0);
+        if (file) |f| _ = ra8_fs_close(f);
+        if (ok) return;
+    }
+    if (ra8_fs_write_file(mount, k_imp_epub_path, &fixture.k_epub_fixture, fixture.k_epub_fixture.len) != k_ra8_ok) {
+        impPanic("provision");
+    }
 }
 
 fn impBuildCookie() void {
@@ -672,8 +708,10 @@ pub export fn main() callconv(.c) void {
     var mount: ?*FsMount = null;
     impMountOrHalt(&mount);
 
+    const m = mount orelse impPanic("mount");
+    impProvisionOrHalt(m);
     impBuildCookie();
-    impRun(mount orelse impPanic("mount"));
+    impRun(m);
 
     impPrint(k_msg_pass);
     _ = ra8_board_uart_console_flush();

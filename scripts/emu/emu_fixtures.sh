@@ -31,7 +31,7 @@
 # shellcheck disable=SC2154 # ROOT is owned by each sourcing entry point.
 emu_build_import_reader_card() { # <output.img> -> 0 on success
   local output="${1:?output image path required}"
-  local fixture="$ROOT/examples/ek_ra8d2/hw_pending/import_reader/fixtures/book_src"
+  local fixture="$ROOT/examples/ek_ra8d2/hw_validated/hil/import_reader/fixtures/book_src"
   local mk="$ROOT/tools/mkfontimg"
   local epub
 
