@@ -21,8 +21,16 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     }).module("fw_if");
+    const ra8_fs_mod = b.dependency("ra8_fs", .{
+        .target = target,
+        .optimize = optimize,
+    }).module("ra8_fs");
+    const compress_mod = b.dependency("compress", .{
+        .target = target,
+        .optimize = optimize,
+    }).module("compress");
     // No unwind tables in a freestanding archive, as in ra8_hal's (RA8FW-571).
-    _ = b.addModule("ra8_io", .{
+    const ra8_io_mod = b.addModule("ra8_io", .{
         .root_source_file = b.path("src/ra8_io.zig"),
     });
 
@@ -56,6 +64,28 @@ pub fn build(b: *std.Build) void {
     library.bundle_compiler_rt = false;
     library.installHeadersDirectory(b.path("inc"), "", .{});
     b.installArtifact(library);
+
+    const vfs_module = b.createModule(.{
+        .imports = &.{
+            .{ .name = "ra8_fs", .module = ra8_fs_mod },
+            .{ .name = "ra8_io", .module = ra8_io_mod },
+            .{ .name = "compress", .module = compress_mod },
+        },
+        .root_source_file = b.path("src/ra8_vfs_compress_abi.zig"),
+        .target = target,
+        .optimize = optimize,
+        .pic = true,
+        .unwind_tables = unwind,
+    });
+    const vfs_library = b.addLibrary(.{
+        .name = "vfs_compress",
+        .linkage = .static,
+        .root_module = vfs_module,
+    });
+    vfs_library.link_function_sections = true;
+    vfs_library.link_data_sections = true;
+    vfs_library.bundle_compiler_rt = false;
+    b.installArtifact(vfs_library);
 
     const test_step = b.step("test", "Run Zig ra8_io tests");
     const roots = [_][]const u8{
@@ -98,4 +128,34 @@ pub fn build(b: *std.Build) void {
         const tests = b.addTest(.{ .root_module = test_module });
         test_step.dependOn(&b.addRunArtifact(tests).step);
     }
+
+    const vfs_test_under = b.createModule(.{
+        .imports = &.{
+            .{ .name = "ra8_fs", .module = ra8_fs_mod },
+            .{ .name = "ra8_io", .module = ra8_io_mod },
+            .{ .name = "compress", .module = compress_mod },
+        },
+        .root_source_file = b.path("src/ra8_vfs_compress_abi.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    const vfs_test_module = b.createModule(.{
+        .root_source_file = b.path("tests/vfs_compress_abi_test.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    vfs_test_module.addImport("vfs_compress", vfs_test_under);
+    const vfs_test = b.addTest(.{ .root_module = vfs_test_module });
+    const vfs_stub_module = b.createModule(.{
+        .root_source_file = b.path("teststub/vfs_compress_test_stubs.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    const vfs_stub = b.addLibrary(.{
+        .name = "vfs_compress_test_stubs",
+        .linkage = .static,
+        .root_module = vfs_stub_module,
+    });
+    vfs_test.root_module.linkLibrary(vfs_stub);
+    test_step.dependOn(&b.addRunArtifact(vfs_test).step);
 }

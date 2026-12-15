@@ -24,7 +24,7 @@
             "apps/shared_libs/reflow/inc",
             "libs/ra8_imgdec/inc",
             "libs/ra8_fs/inc",
-            "apps/shared_libs/xml/inc",
+            "libs/ra8_xml/inc",
             "gen:zig_deflate:miniz_headers",
         },
         .extra_defines = .{

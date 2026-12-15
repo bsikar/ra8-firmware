@@ -40,7 +40,7 @@ const standard_archive_specs = [_]ArchiveSpec{
     .{ .dep = "ereader", .artifact = "ereader" },
     .{ .dep = "ra8_hal", .artifact = "ra8_hal" },
     .{ .dep = "rabook_compile", .artifact = "rabook_compile" },
-    .{ .dep = "compress", .artifact = "vfs_compress" },
+    .{ .dep = "ra8_io", .artifact = "vfs_compress" },
     .{ .dep = "compress", .artifact = "compress" },
     .{ .dep = "zig_deflate", .artifact = "zig_deflate_miniz" },
     .{ .dep = "ra8_io", .artifact = "ra8_io" },

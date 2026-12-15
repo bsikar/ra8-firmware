@@ -115,7 +115,7 @@ target_include_directories(
   PUBLIC ${FW_ROOT}/arch/armv8m/inc
          ${FW_ROOT}/arch
          ${FW_ROOT}/libs/ra8_core/inc
-         ${FW_ROOT}/apps/shared_libs/xml/inc
+         ${FW_ROOT}/libs/ra8_xml/inc
          ${FW_ROOT}/soc/ra8/inc
          ${FW_ROOT}/libs/ra8_hal/inc
          ${FW_ROOT}/libs/ra8_jpeg/inc
@@ -125,7 +125,7 @@ target_include_directories(
          ${FW_ROOT}/libs/ra8_fs/inc
          ${FW_ROOT}/libs/if/inc
          ${FW_ROOT}/libs/ra8_net_policy/inc
-         ${FW_ROOT}/apps/shared_libs/xml/inc
+         ${FW_ROOT}/libs/ra8_xml/inc
          ${FW_ROOT}/libs/ra8_imgdec/inc
          ${FW_ROOT}/libs/if_ra8_vfs/inc
          ${FW_ROOT}/libs/if_ra8_cgc/inc

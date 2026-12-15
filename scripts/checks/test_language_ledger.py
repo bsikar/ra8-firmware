@@ -213,6 +213,76 @@ class LanguageLedgerTests(unittest.TestCase):
         _expect_eq(rc, _EXIT_FATAL)
         _expect_in("does not resolve", err)
 
+    def test_one_to_one_header_rename_passes_vs_base(self) -> None:
+        """A 1-to-1 same-suffix git rename (even with edits) passes --base."""
+        _write(
+            self.root / "libs/ra8_core/inc/core.h",
+            "#pragma once\nvoid ra8_core_init(void);\nvoid ra8_core_deinit(void);\nint ra8_core_ping(int x);\n",
+        )
+        _git(self.root, "add", "libs/ra8_core/inc/core.h")
+        _git(self.root, "commit", "-m", "expand core.h before rename")
+        sha_before = _git(self.root, "rev-parse", "HEAD")
+
+        (self.root / "libs/fw_core/inc").mkdir(parents=True, exist_ok=True)
+        _git(self.root, "mv", "libs/ra8_core/inc/core.h", "libs/fw_core/inc/fw_core.h")
+        # Modify one line (>50% similarity) as in RA8FW-301 symbol renames.
+        _write(
+            self.root / "libs/fw_core/inc/fw_core.h",
+            "#pragma once\nvoid fw_core_init(void);\nvoid ra8_core_deinit(void);\nint ra8_core_ping(int x);\n",
+        )
+        _git(self.root, "add", "libs/fw_core/inc/fw_core.h")
+        rc, _, err = _run_cli(["--repo-root", str(self.root), "--update"])
+        _expect_eq(rc, _EXIT_OK, err)
+
+        rc, out, err = _run_cli(["--repo-root", str(self.root), "--base", sha_before])
+        _expect_eq(rc, _EXIT_OK, err)
+        _expect_in("1 renamed", out)
+
+    def test_split_copy_and_cross_extension_and_new_file_still_fail(self) -> None:
+        """Copies/splits (1->2), cross-extension renames (.h->.c), and net-new files fail."""
+        # 1->2 copy/split alongside a rename: copy fails shrinks-only on the extra entry.
+        _write(
+            self.root / "libs/ra8_core/inc/core.h",
+            "#pragma once\nvoid a(void);\nvoid b(void);\nvoid c(void);\n",
+        )
+        _git(self.root, "add", "libs/ra8_core/inc/core.h")
+        _git(self.root, "commit", "-m", "seed header")
+        sha_before = _git(self.root, "rev-parse", "HEAD")
+
+        (self.root / "libs/fw_core/inc").mkdir(parents=True, exist_ok=True)
+        _git(self.root, "mv", "libs/ra8_core/inc/core.h", "libs/fw_core/inc/fw_core.h")
+        _write(
+            self.root / "libs/fw_core/inc/fw_core_copy.h",
+            "#pragma once\nvoid a(void);\nvoid b(void);\nvoid c(void);\n",
+        )
+        _git(self.root, "add", "libs/fw_core/inc/fw_core_copy.h")
+        rc, _, err = _run_cli(["--repo-root", str(self.root), "--update"])
+        _expect_eq(rc, _EXIT_OK, err)
+        rc, _, err = _run_cli(["--repo-root", str(self.root), "--base", sha_before])
+        _expect_eq(rc, _EXIT_FAIL)
+        _expect_in("shrinks-only rule violated", err)
+
+        # Cross-extension rename (.h -> .c) must fail shrinks-only.
+        _git(self.root, "reset", "--hard", sha_before)
+        _git(self.root, "clean", "-fd")
+        _git(self.root, "mv", "libs/ra8_core/inc/core.h", "libs/ra8_core/inc/core.c")
+        rc, _, err = _run_cli(["--repo-root", str(self.root), "--update"])
+        _expect_eq(rc, _EXIT_OK, err)
+        rc, _, err = _run_cli(["--repo-root", str(self.root), "--base", sha_before])
+        _expect_eq(rc, _EXIT_FAIL)
+        _expect_in("libs/ra8_core/inc/core.c", err)
+
+        # Net-new non-Zig file without removal fails.
+        _git(self.root, "reset", "--hard", sha_before)
+        _git(self.root, "clean", "-fd")
+        _write(self.root / "libs/ra8_core/inc/brand_new.h", "#pragma once\n")
+        _git(self.root, "add", "libs/ra8_core/inc/brand_new.h")
+        rc, _, err = _run_cli(["--repo-root", str(self.root), "--update"])
+        _expect_eq(rc, _EXIT_OK, err)
+        rc, _, err = _run_cli(["--repo-root", str(self.root), "--base", sha_before])
+        _expect_eq(rc, _EXIT_FAIL)
+        _expect_in("libs/ra8_core/inc/brand_new.h", err)
+
 
 if __name__ == "__main__":
     unittest.main()

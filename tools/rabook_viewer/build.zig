@@ -160,7 +160,7 @@ fn addViewerTranslatorIncludes(
     t.addIncludePath(epub_dep.artifact("ra8_epub_miniz").getEmittedIncludeTree());
     t.addIncludePath(unarch_dep.artifact("unarch_io").getEmittedIncludeTree());
     t.addIncludePath(unarch_dep.artifact("unarch_tar").getEmittedIncludeTree());
-    t.addIncludePath(b.path("../../apps/shared_libs/xml/inc"));
+    t.addIncludePath(b.path("../../libs/ra8_xml/inc"));
     t.addIncludePath(reflow_dep.artifact("ra8_reflow_parse").getEmittedIncludeTree());
     t.addIncludePath(longstrip_lib.getEmittedIncludeTree());
     t.addIncludePath(jof_lib.getEmittedIncludeTree());

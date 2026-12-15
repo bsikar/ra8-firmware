@@ -36,7 +36,7 @@ set(RA8_TEST_SHARED_INCLUDE_DIRS
 
 set(RA8_UNIT_TEST_COMMON_INCLUDE_DIRS
     ${FW_ROOT}/libs/ra8_core/inc
-    ${FW_ROOT}/apps/shared_libs/xml/inc
+    ${FW_ROOT}/libs/ra8_xml/inc
     ${FW_ROOT}/soc/ra8/inc
     ${FW_ROOT}/libs/ra8_hal/inc
     ${FW_ROOT}/libs/ra8_jpeg/inc
@@ -82,7 +82,7 @@ set(RA8_UNIT_TEST_COMMON_INCLUDE_DIRS
     ${FW_ROOT}/apps/shared_libs/webp/inc
     ${FW_ROOT}/libs/ra8_imgdec/inc
     ${FW_ROOT}/libs/ra8_net_policy/inc
-    ${FW_ROOT}/apps/shared_libs/xml/inc
+    ${FW_ROOT}/libs/ra8_xml/inc
     ${FW_ROOT}/libs/if/inc
     ${FW_ROOT}/libs/ra8_touch_cal/inc
     ${FW_ROOT}/libs/ra8_epd_cal/inc

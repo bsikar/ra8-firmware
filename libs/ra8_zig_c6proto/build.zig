@@ -13,18 +13,21 @@ const Translator = @import("translate_c").Translator;
 
 const HeaderCopy = struct { src: []const u8, dst: []const u8 };
 
-const root_header_copies = [_]HeaderCopy{
-    .{ .src = "inc/esp_hosted_header.h.in", .dst = "esp_hosted_header.h" },
-    .{ .src = "inc/esp_hosted_host_fw_ver.h.in", .dst = "esp_hosted_host_fw_ver.h" },
-    .{ .src = "inc/esp_hosted_interface.h.in", .dst = "esp_hosted_interface.h" },
-    .{ .src = "inc/esp_hosted_os_abstraction.h.in", .dst = "esp_hosted_os_abstraction.h" },
-    .{ .src = "inc/esp_hosted_power_save.h.in", .dst = "esp_hosted_power_save.h" },
-    .{ .src = "inc/esp_hosted_rpc.pb-c.h.in", .dst = "esp_hosted_rpc.pb-c.h" },
-    .{ .src = "inc/esp_hosted_transport.h.in", .dst = "esp_hosted_transport.h" },
-    .{ .src = "inc/esp_hosted_transport_config.h.in", .dst = "esp_hosted_transport_config.h" },
-    .{ .src = "inc/esp_hosted_transport_init.h.in", .dst = "esp_hosted_transport_init.h" },
-    .{ .src = "inc/protobuf_c.h.in", .dst = "protobuf-c/protobuf-c.h" },
-    .{ .src = "inc/transport_drv.h.in", .dst = "transport_drv.h" },
+const wire_header_copies = [_]HeaderCopy{
+    .{ .src = "c6proto_inc/esp_hosted_header.h.in", .dst = "esp_hosted_header.h" },
+    .{ .src = "c6proto_inc/esp_hosted_host_fw_ver.h.in", .dst = "esp_hosted_host_fw_ver.h" },
+    .{ .src = "c6proto_inc/esp_hosted_interface.h.in", .dst = "esp_hosted_interface.h" },
+    .{ .src = "c6proto_inc/esp_hosted_os_abstraction.h.in", .dst = "esp_hosted_os_abstraction.h" },
+    .{ .src = "c6proto_inc/esp_hosted_power_save.h.in", .dst = "esp_hosted_power_save.h" },
+    .{ .src = "c6proto_inc/esp_hosted_rpc.pb-c.h.in", .dst = "esp_hosted_rpc.pb-c.h" },
+    .{ .src = "c6proto_inc/esp_hosted_transport.h.in", .dst = "esp_hosted_transport.h" },
+    .{ .src = "c6proto_inc/esp_hosted_transport_config.h.in", .dst = "esp_hosted_transport_config.h" },
+    .{ .src = "c6proto_inc/esp_hosted_transport_init.h.in", .dst = "esp_hosted_transport_init.h" },
+    .{ .src = "c6proto_inc/protobuf_c.h.in", .dst = "protobuf-c/protobuf-c.h" },
+    .{ .src = "c6proto_inc/transport_drv.h.in", .dst = "transport_drv.h" },
+};
+
+const port_header_copies = [_]HeaderCopy{
     .{ .src = "inc/port_esp_hosted_host_bt_config.h.in", .dst = "port_esp_hosted_host_bt_config.h" },
     .{ .src = "inc/port_esp_hosted_host_config.h.in", .dst = "port_esp_hosted_host_config.h" },
     .{ .src = "inc/port_esp_hosted_host_config_features.h.in", .dst = "port_esp_hosted_host_config_features.h" },
@@ -337,14 +340,19 @@ pub fn build(b: *std.Build) void {
     const is_freestanding = target.result.os.tag == .freestanding;
     const unwind: ?std.lang.UnwindTables = if (is_freestanding) .none else null;
 
+    const c6link = b.dependency("ra8_c6link", .{ .target = target, .optimize = optimize });
     const c6proto_headers = b.addNamedWriteFiles("c6proto_headers");
-    for (root_header_copies) |hc| {
+    for (wire_header_copies) |hc| {
+        _ = c6proto_headers.addCopyFile(c6link.path(hc.src), hc.dst);
+    }
+    for (port_header_copies) |hc| {
         _ = c6proto_headers.addCopyFile(b.path(hc.src), hc.dst);
     }
     const c6proto_idf_headers = b.addNamedWriteFiles("c6proto_idf_headers");
     for (idf_compat_names) |nm| {
-        _ = c6proto_headers.addCopyFile(b.path(b.fmt("inc/idf_compat/{s}.in", .{nm})), b.fmt("idf_compat/{s}", .{nm}));
-        _ = c6proto_idf_headers.addCopyFile(b.path(b.fmt("inc/idf_compat/{s}.in", .{nm})), nm);
+        const src = c6link.path(b.fmt("c6proto_inc/idf_compat/{s}.in", .{nm}));
+        _ = c6proto_headers.addCopyFile(src, b.fmt("idf_compat/{s}", .{nm}));
+        _ = c6proto_idf_headers.addCopyFile(src, nm);
     }
 
     const mod = b.addModule("ra8_zig_c6proto", .{

@@ -92,7 +92,7 @@ pub fn extraIncludeDirs(b: *std.Build, libs: []const []const u8) []const []const
         }) |dir| appendUnique(b.allocator, &out, dir);
     }
     if (hasLib(libs, "epub") or hasLib(libs, "rabook_compile")) {
-        appendUnique(b.allocator, &out, "apps/shared_libs/xml/inc");
+        appendUnique(b.allocator, &out, "libs/ra8_xml/inc");
     }
     if (hasLib(libs, "epub")) {
         appendUnique(b.allocator, &out, "gen:zig_deflate:miniz_headers");
@@ -180,7 +180,7 @@ pub fn appendLibraryArchives(
     skip_b: []const u8,
 ) void {
     if (hasLib(libraries, "compress") and hasLib(libraries, "ra8_io")) {
-        addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "compress", .artifact = "vfs_compress" });
+        addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "ra8_io", .artifact = "vfs_compress" });
     }
     for (zig_libraries) |named| {
         const key = b.fmt("{s}|{s}", .{ named, named });

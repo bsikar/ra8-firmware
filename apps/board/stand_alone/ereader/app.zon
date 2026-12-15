@@ -99,7 +99,7 @@
             "apps/shared_libs/reflow/inc",
             "apps/shared_libs/reflow/src",
             "apps/shared_libs/epub/inc",
-            "apps/shared_libs/xml/inc",
+            "libs/ra8_xml/inc",
             "gen:zig_deflate:miniz_headers",
             "examples/ek_ra8d2/hw_validated/hil/ereader_ui/inc",
             "libs/ra8_fonts",

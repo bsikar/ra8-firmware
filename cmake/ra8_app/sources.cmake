@@ -469,20 +469,19 @@ macro(_ra8_app_collect_sources)
     )
   endif()
   list(APPEND _ra8_lib_zig ${_ra8_hal_zig})
-  # apps/shared_libs/compress builds two archives: libcompress.a (codec) and
-  # libvfs_compress.a (ra8_vfs_compress_* over ra8_io + ra8_fs + compress).
-  # Register vfs_compress ahead of the LIBS loop whenever compress and ra8_io
-  # are both present so it precedes ra8_io, compress, and ra8_fs regardless of
-  # LIBS ordering (single-pass GNU ld).
-  set(_ra8_compress_path "${RA8_REPO_ROOT}/apps/shared_libs/compress")
-  if(EXISTS "${_ra8_compress_path}/build.zig")
+  # libs/ra8_io builds libvfs_compress.a beside libra8_io.a (over ra8_io +
+  # ra8_fs + compress). Register vfs_compress ahead of the LIBS loop whenever
+  # compress and ra8_io are both present so it precedes ra8_io, compress, and
+  # ra8_fs regardless of LIBS ordering (single-pass GNU ld).
+  set(_ra8_vfs_compress_path "${RA8_REPO_ROOT}/libs/ra8_io")
+  if(EXISTS "${_ra8_vfs_compress_path}/build.zig")
     if("compress" IN_LIST _RA8_APP_LIBS AND "ra8_io" IN_LIST _RA8_APP_LIBS)
-      list(APPEND _ra8_lib_zig "vfs_compress|${_ra8_compress_path}")
+      list(APPEND _ra8_lib_zig "vfs_compress|${_ra8_vfs_compress_path}")
     endif()
     if("compress" IN_LIST _RA8_APP_OFF_TARGET_LIBS
        AND ("ra8_io" IN_LIST _RA8_APP_LIBS OR "ra8_io" IN_LIST _RA8_APP_OFF_TARGET_LIBS)
     )
-      list(APPEND _ra8_lib_zig "vfs_compress|${_ra8_compress_path}|off_target")
+      list(APPEND _ra8_lib_zig "vfs_compress|${_ra8_vfs_compress_path}|off_target")
     endif()
   endif()
   set(_ra8_lib_inc "")
@@ -772,7 +771,7 @@ macro(_ra8_app_collect_sources)
       ""
       "${_xml_zig}"
     )
-    list(APPEND _ra8_lib_inc ${RA8_REPO_ROOT}/apps/shared_libs/xml/inc)
+    list(APPEND _ra8_lib_inc ${RA8_REPO_ROOT}/libs/ra8_xml/inc)
   endif()
 
   # The RABOOK compiler includes the RBKC streaming container writer, whose

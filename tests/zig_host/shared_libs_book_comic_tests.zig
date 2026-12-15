@@ -37,7 +37,7 @@ const common_suites = [_]SuiteSpec{
     .{
         .name = "test_ra8_vfs_compress",
         .suite_name = "app_compress",
-        .root_source_file = "../apps/shared_libs/compress/tests/ra8_vfs_compress_test.zig",
+        .root_source_file = "../libs/ra8_io/tests/ra8_vfs_compress_test.zig",
         .header_source =
         \\#include <stdbool.h>
         \\#include <stdint.h>
