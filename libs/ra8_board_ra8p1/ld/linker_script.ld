@@ -109,6 +109,15 @@ g_ra8_ls_stack_top = ORIGIN(SRAM) + LENGTH(SRAM);
 /*
  * Option-setting region fixed addresses (HUM Ch 7 "Option-Setting Memory" Figure 7.1 p 279).
  *
+ * Canonical Secure-alias placement (RA8FW-275): the HUM prints four words at
+ * their bit-28 Non-Secure aliases (`OFS1` 0x12C9F4C0, `OFS3` 0x12C9F4C4,
+ * `BPS` 0x12C9F600, `OTP_PBPS` 0x12E17780). Read-only EK-RA8D2 silicon
+ * read-back confirmed `0x02..` and `0x12..` address identical physical cells
+ * (`0x02C9F000` == `0x12C9F000` == `A55A5AA5`; all four words `0xFFFFFFFF` on
+ * both aliases). Keeping the `0x02..` Secure alias here is intentional so the
+ * linker scripts stay aligned with `ra8ci` (`LD007`/`LD008`), `ra8-emulator`,
+ * and J-Link without risky OTP/MACI write experiments.
+ *
  * Every entry is PROVIDE()-d so it can be overridden with
  * `--defsym=OFS0_ADDR=0x...` from the cmake toolchain file or the
  * top-level build. If you need to change the MRAM base, override all
