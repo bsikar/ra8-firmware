@@ -185,10 +185,19 @@ fn internalBuildBigEpub() !void {
     try testing.expectEqual(k_mz_true, mz_zip_writer_add_mem(&zip, "mimetype", mime.ptr, mime.len, k_mz_no_compression));
     try testing.expectEqual(k_mz_true, mz_zip_writer_add_mem(&zip, "META-INF/container.xml", container.ptr, container.len, k_mz_default_compression));
     try testing.expectEqual(k_mz_true, mz_zip_writer_add_mem(&zip, "OEBPS/content.opf", opf.ptr, opf.len, k_mz_default_compression));
-    for (chapter_names, chapters) |cname, cbody| {
+    const filler_chunk = k_st_filler_bytes / 3;
+    const filler_names = [_][*:0]const u8{
+        "OEBPS/filler_a.bin",
+        "OEBPS/filler_b.bin",
+        "OEBPS/filler_c.bin",
+    };
+    for (chapter_names, chapters, 0..) |cname, cbody, idx| {
+        if (idx > 0 and idx - 1 < filler_names.len) {
+            const off = (idx - 1) * filler_chunk;
+            try testing.expectEqual(k_mz_true, mz_zip_writer_add_mem(&zip, filler_names[idx - 1], @ptrCast(&s_filler[off]), filler_chunk, k_mz_no_compression));
+        }
         try testing.expectEqual(k_mz_true, mz_zip_writer_add_mem(&zip, cname, cbody.ptr, cbody.len, k_mz_default_compression));
     }
-    try testing.expectEqual(k_mz_true, mz_zip_writer_add_mem(&zip, "OEBPS/filler.bin", &s_filler, s_filler.len, k_mz_no_compression));
 
     var heap: ?*anyopaque = null;
     var hsz: usize = 0;

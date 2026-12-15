@@ -34,7 +34,7 @@ const k_t_colour_bpp: u8 = 3;
 const k_t_page_w: u16 = 1536;
 const k_t_page_h: u16 = 2048;
 const k_t_tiles_want: u32 = 48;
-const k_t_golden_atlas_bytes: u32 = 20384;
+const k_t_golden_atlas_bytes: u32 = 44385;
 const k_t_golden_crc: u32 = 0x5CBD900B;
 
 const k_t_gray_c0r0: u8 = 60;

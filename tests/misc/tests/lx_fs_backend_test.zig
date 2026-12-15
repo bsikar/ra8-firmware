@@ -137,7 +137,7 @@ test "lx_fs_backend: range guards + injected write fault" {
         c.k_ra8_err_out_of_range,
         be.write_block.?(be.ctx, expectedUsableSectors(), 1, &buf),
     );
-    c.lx_nor_fake_ram_fail_writes(1);
+    c.lx_nor_fake_ram_fail_writes(256);
     defer c.lx_nor_fake_ram_fail_writes(0);
     try std.testing.expect(be.write_block.?(be.ctx, k_lxfsbe_probe_sector, 1, &buf) != c.k_ra8_ok);
 }

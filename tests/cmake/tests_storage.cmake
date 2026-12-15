@@ -32,17 +32,7 @@
 # halves, the runtime path and the mount / recovery path, are the Zig archive
 # ra8_zig::ra8_cache_store registered in zig_libraries.cmake, so there is no
 # source glob for this library any more.
-include(${FW_ROOT}/cmake/zig_package.cmake)
-ra8_zig_package_dir(levelx _ra8_levelx_dir)
-file(GLOB RA8_LEVELX_NOR_STANDALONE CONFIGURE_DEPENDS ${_ra8_levelx_dir}/common/src/lx_nor_*.c)
-# Drop the upstream NOR simulator: this test supplies its own RAM NOR driver.
-list(
-  FILTER
-  RA8_LEVELX_NOR_STANDALONE
-  EXCLUDE
-  REGEX
-  ".*/lx_nor_flash_simulator\\.c$"
-)
+set(RA8_LEVELX_NOR_STANDALONE "")
 if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_ra8_cache_store.c)
 add_executable(
   test_ra8_cache_store
@@ -63,7 +53,6 @@ target_include_directories(
           ${FW_ROOT}/soc/ra8/inc
           ${FW_ROOT}/libs/ra8_hal/inc
           ${FW_ROOT}/libs/ra8_mem/inc
-          ${_ra8_levelx_dir}/common/inc
           ${CMAKE_CURRENT_SOURCE_DIR}/mocks/inc
 )
 add_test(NAME test_ra8_cache_store COMMAND test_ra8_cache_store)
@@ -83,12 +72,9 @@ ra8_add_zig_library(
   NAME
   ra8_lx_fs_backend
   ZIG_ROOT
-  ${FW_ROOT}/port/levelx
+  ${FW_ROOT}/libs/ra8_zig_levelx
   LIBRARY_NAME
   ra8_lx_fs_backend
-  ZIG_OPTIONS
-  -Dstandalone=true
-  -Dlevelx-root=${_ra8_levelx_dir}
 )
 
 if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/misc/src/test_lx_fs_backend.c)
@@ -104,12 +90,11 @@ target_compile_options(test_lx_fs_backend PRIVATE -Wall -Wextra)
 target_include_directories(
   test_lx_fs_backend
   PRIVATE ${RA8_TEST_SHARED_INCLUDE_DIRS}
-          ${FW_ROOT}/port/levelx/inc
+          ${FW_ROOT}/libs/ra8_zig_levelx/inc
           ${FW_ROOT}/libs/ra8_fs/inc
           ${FW_ROOT}/libs/ra8_core/inc
           ${FW_ROOT}/soc/ra8/inc
           ${FW_ROOT}/libs/ra8_hal/inc
-          ${_ra8_levelx_dir}/common/inc
           ${CMAKE_CURRENT_SOURCE_DIR}/mocks/inc
 )
 target_link_libraries(test_lx_fs_backend PRIVATE ra8_zig::ra8_lx_fs_backend ra8_zig::lx_nor_fake_ram)
@@ -140,7 +125,7 @@ target_compile_options(test_lx_fs_vfs_e2e PRIVATE -Wall -Wextra)
 target_include_directories(
   test_lx_fs_vfs_e2e
   PRIVATE ${RA8_TEST_SHARED_INCLUDE_DIRS}
-          ${FW_ROOT}/port/levelx/inc
+          ${FW_ROOT}/libs/ra8_zig_levelx/inc
           ${FW_ROOT}/libs/ra8_fs/inc
           ${FW_ROOT}/libs/ra8_io/inc
           ${FW_ROOT}/libs/if/inc
@@ -148,7 +133,6 @@ target_include_directories(
           ${FW_ROOT}/libs/ra8_core/inc
           ${FW_ROOT}/soc/ra8/inc
           ${FW_ROOT}/libs/ra8_hal/inc
-          ${_ra8_levelx_dir}/common/inc
           ${CMAKE_CURRENT_SOURCE_DIR}/mocks/inc
 )
 target_link_libraries(test_lx_fs_vfs_e2e PRIVATE ra8_zig::ra8_lx_fs_backend ra8_zig::lx_nor_fake_ram)
@@ -233,7 +217,6 @@ target_include_directories(
           ${RCS_DEMO_DIR}/inc
           ${FW_ROOT}/libs/ra8_cache_store/inc
           ${FW_ROOT}/libs/ra8_cache_store/src
-          ${_ra8_levelx_dir}/common/inc
           # This is the FIRST test to pull examples/ .c sources (cache_store_demo.c,
           # lx_nor_ram.c) into the tidy compile_commands.json. clang-tidy lints every
           # examples/<app> dir; an app not in the DB has its command INTERPOLATED from
@@ -285,8 +268,8 @@ target_include_directories(
           ${FW_ROOT}/libs/ra8_board_ek_ra8d2/inc
           ${FW_ROOT}/libs/ra8_lsm6dso/inc
           ${FW_ROOT}/libs/ra8_tz_secure_boot/inc
-          ${FW_ROOT}/apps/shared_libs/third_party/miniz
-          ${FW_ROOT}/apps/shared_libs/third_party/stb
+          ${FW_ROOT}/apps/shared_libs/zig_deflate/inc
+          ${FW_ROOT}/libs/ra8_zig_imgdec/inc ${FW_ROOT}/libs/ra8_zig_ttf/inc
           ${FW_ROOT}/libs/ra8_secure_app/inc
 )
 add_test(NAME test_cache_store_demo COMMAND test_cache_store_demo)

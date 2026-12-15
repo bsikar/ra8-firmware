@@ -524,7 +524,7 @@ pub fn wireMiscSpecs(
     const soc_ra8_mod = b.dependency("soc_ra8", .{}).module("soc_ra8");
     const wf = b.addWriteFiles();
     const patch_miniz = b.addSystemCommand(&.{ "sh", "-c", "{ echo '#ifndef RA8_PATCHED_MINIZ_H'; echo '#define RA8_PATCHED_MINIZ_H'; sed 's/#pragma once//g' \"$1\"; echo '#endif'; } > \"$2\"", "--" });
-    patch_miniz.addFileArg(b.path("../apps/shared_libs/third_party/miniz/miniz.h"));
+    patch_miniz.addFileArg(b.dependency("zig_deflate", .{}).namedWriteFiles("miniz_headers").getDirectory().path(b, "miniz.h"));
     const patched_miniz_h = patch_miniz.addOutputFileArg("miniz.h");
     const patched_miniz_dir = patched_miniz_h.dirname();
 
@@ -541,7 +541,7 @@ pub fn wireMiscSpecs(
         });
         for (paths.test_shared_include_dirs) |dir| mod.addIncludePath(b.path(dir));
         for (spec.extra_include_dirs) |dir| mod.addIncludePath(b.path(dir));
-        paths.addCommonIncludes(b, mod, ctx.bundle.esp_hosted);
+        paths.addCommonIncludes(b, mod, ctx.bundle.c6proto);
 
         if (spec.needs_c) {
             const full_headers = b.fmt(
@@ -576,8 +576,8 @@ pub fn wireMiscSpecs(
             if (spec.needs_miniz_patch) t.addIncludePath(patched_miniz_dir);
             for (paths.test_shared_include_dirs) |dir| t.addIncludePath(b.path(dir));
             for (spec.extra_include_dirs) |dir| t.addIncludePath(b.path(dir));
-            for (paths.common_include_dirs) |dir| t.addIncludePath(b.path(dir));
-            for (paths.esp_hosted_include_subdirs) |sub| t.addIncludePath(ctx.bundle.esp_hosted.path(sub));
+            paths.addTranslatorCommonIncludes(b, &t);
+            paths.addC6ProtoIncludes(&t, ctx.bundle.c6proto);
             mod.addImport("c", t.mod);
         }
         mod.addImport("soc_ra8", soc_ra8_mod);
@@ -608,7 +608,7 @@ pub fn wireMiscSpecs(
             link_cmd.addArtifactArg(test_obj);
             link_cmd.addArtifactArg(ctx.bundle.fake_mmap_obj);
             if (ctx.target.result.os.tag == .linux) link_cmd.addArg("-Wl,--start-group");
-            link_cmd.addArtifactArg(ctx.bundle.lib);
+            if (ctx.bundle.lib) |lib| link_cmd.addArtifactArg(lib);
             link_cmd.addArtifactArg(if (spec.is_posix_raw) ctx.bundle.zig_archives.ra8_posix_test else ctx.bundle.zig_archives.ra8_posix);
             link_cmd.addArtifactArg(ctx.bundle.mocks_lib);
             if (spec.needs_ra8p1_prefixed) link_cmd.addArtifactArg(ctx.bundle.zig_archives.board_ra8p1_prefixed);

@@ -15,16 +15,6 @@ const cross_build = graph.cross_build;
 const app_local = graph.app_local;
 const cpu1_tx = graph.cross_image;
 
-const cmake_netxduo = @embedFile("cmake_netxduo");
-const cmake_usbx = @embedFile("cmake_usbx");
-const cmake_levelx = @embedFile("cmake_levelx");
-const cmake_levelx_standalone = @embedFile("cmake_levelx_standalone");
-const cmake_nimble = @embedFile("cmake_nimble");
-const cmake_mbedtls = @embedFile("cmake_mbedtls");
-const cmake_tf_psa_crypto = @embedFile("cmake_tf_psa_crypto");
-const cmake_tflite_micro = @embedFile("cmake_tflite_micro");
-const cmake_tflite_micro_sources = @embedFile("cmake_tflite_micro_sources");
-const cmake_esp_hosted = @embedFile("cmake_esp_hosted");
 const cmake_ra8_warnings = @embedFile("cmake_ra8_warnings");
 const cmake_ccache = @embedFile("cmake_ccache");
 const cmake_tc_ra8d2 = @embedFile("cmake_toolchain_ra8d2");
@@ -55,84 +45,57 @@ test "RA8FW-1621: rtos_tx_compat replaces retired threadx and threadx_ns with fi
     try std.testing.expectEqual(@as(usize, 0), mw.rtos_tx_compat.soup_c_dirs.len);
 }
 
-test "RA8FW-1471: netxduo matches cmake/netxduo.cmake core-only compile and nx_secure inc posture" {
-    try std.testing.expect(std.mem.indexOf(u8, cmake_netxduo, "nx_secure/inc") != null);
-    try std.testing.expect(std.mem.indexOf(u8, cmake_netxduo, "crypto_libraries/inc") != null);
-    try std.testing.expect(containsStr(mw.netxduo.soup_c_dirs, "pkg:netxduo/common/src"));
-    try std.testing.expect(!containsStr(mw.netxduo.soup_c_dirs, "pkg:netxduo/nx_secure/src"));
-    try std.testing.expect(!containsStr(mw.netxduo.soup_c_dirs, "pkg:netxduo/crypto_libraries/src"));
-    try std.testing.expect(containsStr(mw.netxduo.public_system_include_dirs, "pkg:netxduo/nx_secure/inc"));
-    try std.testing.expect(containsStr(mw.netxduo.public_system_include_dirs, "pkg:netxduo/crypto_libraries/inc"));
-    try std.testing.expect(containsStr(mw.netxduo.app_sources, "port/netxduo/src/nx_ether_driver_ra8_eth.zig"));
+test "RA8FW-1471: netxduo resolves to ra8_zig_tcpip_compat archive and headers" {
+    try std.testing.expectEqual(@as(usize, 0), mw.netxduo.soup_c_dirs.len);
+    try std.testing.expectEqualStrings("ra8_zig_tcpip_compat", mw.netxduo.zig_archives[0].artifact);
+    try std.testing.expect(containsStr(mw.netxduo.public_system_include_dirs, "gen:ra8_zig_tcpip:tcpip_headers"));
+    try std.testing.expect(containsStr(mw.netxduo.app_sources, "libs/ra8_zig_tcpip/src/nx_ether_driver_ra8_eth.zig"));
 }
 
-test "RA8FW-1472: usbx matches cmake/usbx.cmake defines, device classes, and host-stack exclusions" {
-    try std.testing.expect(std.mem.indexOf(u8, cmake_usbx, "UX_DEVICE_SIDE_ONLY") != null);
+test "RA8FW-1472: usbx resolves to ra8_zig_usb_compat archive, headers, and bridge sources" {
+    try std.testing.expectEqual(@as(usize, 0), mw.usbx.soup_c_globs.len);
     try std.testing.expect(containsStr(mw.usbx.public_defines, "-DUX_DEVICE_SIDE_ONLY"));
     try std.testing.expect(containsStr(mw.usbx.public_defines, "-DUX_MAX_SLAVE_LUN=2"));
     try std.testing.expect(containsStr(mw.usbx.public_defines, "-DUX_SLAVE_REQUEST_DATA_MAX_LENGTH=4096"));
+    try std.testing.expectEqualStrings("ra8_zig_usb_compat", mw.usbx.zig_archives[0].artifact);
+    try std.testing.expect(containsStr(mw.usbx.public_system_include_dirs, "gen:ra8_zig_usb:usb_headers"));
     try std.testing.expectEqual(@as(usize, 2), mw.usbx.app_sources.len);
-    try std.testing.expect(containsStr(mw.usbx.app_sources, "port/usbx/src/ux_device_class_storage_inquiry.zig"));
+    try std.testing.expect(containsStr(mw.usbx.app_sources, "libs/ra8_zig_usb/src/ux_device_class_storage_inquiry.zig"));
 }
 
-test "RA8FW-1473: levelx and levelx_standalone match cmake/levelx*.cmake" {
-    try std.testing.expect(std.mem.indexOf(u8, cmake_levelx, "lx_nor_flash_simulator") != null);
-    try std.testing.expect(std.mem.indexOf(u8, cmake_levelx_standalone, "LX_STANDALONE_ENABLE") != null);
+test "RA8FW-1473: levelx and levelx_standalone resolve to ra8_zig_levelx" {
     try std.testing.expect(containsStr(mw.levelx.requires, "rtos_tx_compat"));
     try std.testing.expectEqual(@as(usize, 0), mw.levelx_standalone.requires.len);
     try std.testing.expect(containsStr(mw.levelx_standalone.public_defines, "-DLX_STANDALONE_ENABLE"));
     try std.testing.expectEqual(@as(usize, 0), mw.levelx.public_defines.len);
-    try std.testing.expect(containsZigSrc(mw.levelx.zig_sources, "port/levelx/src/lx_nor_driver_ra8_xspi.zig"));
+    try std.testing.expectEqualStrings("ra8_zig_levelx_lx", mw.levelx_standalone.zig_archives[0].artifact);
+    try std.testing.expectEqualStrings("ra8_zig_levelx_lx", mw.levelx.zig_archives[0].artifact);
+    try std.testing.expect(containsZigSrc(mw.levelx.zig_sources, "libs/ra8_zig_levelx/src/lx_nor_driver_ra8_xspi.zig"));
 }
 
-test "RA8FW-1474: nimble matches cmake/nimble.cmake defines, flags, force-include, and exclusions" {
-    try std.testing.expect(std.mem.indexOf(u8, cmake_nimble, "ble_gatts_lcl") != null);
-    try std.testing.expect(std.mem.indexOf(u8, cmake_nimble, "-fshort-enums") != null);
-    try std.testing.expect(containsStr(mw.nimble.public_defines, "-DRA8_TARGET_BUILD"));
-    try std.testing.expect(containsStr(mw.nimble.soup_compile_options, "-fshort-enums"));
-    try std.testing.expect(containsStr(mw.nimble.soup_compile_options, "-ffreestanding"));
-    try std.testing.expect(containsStr(mw.nimble.soup_compile_options, "-DNDEBUG"));
-    try std.testing.expect(containsStr(mw.nimble.soup_force_includes, "port/nimble/inc/nimble_port_alloc.h"));
+test "RA8FW-1474: nimble resolves to ra8_zig_ble_compat archive and headers" {
+    try std.testing.expectEqual(@as(usize, 0), mw.nimble.soup_c_sources.len);
     try std.testing.expectEqual(@as(usize, 0), mw.nimble.app_sources.len);
-    try std.testing.expectEqual(@as(usize, 3), mw.nimble.zig_sources.len);
+    try std.testing.expect(containsStr(mw.nimble.public_defines, "-DRA8_TARGET_BUILD"));
+    try std.testing.expectEqualStrings("ra8_zig_ble_compat", mw.nimble.zig_archives[0].artifact);
+    try std.testing.expect(containsStr(mw.nimble.public_system_include_dirs, "gen:ra8_zig_ble:ble_headers"));
+    try std.testing.expectEqual(@as(usize, 2), mw.nimble.zig_sources.len);
 }
 
-test "RA8FW-1475: mbedtls and tf_psa_crypto helper match cmake/mbedtls.cmake and tf_psa_crypto.cmake" {
-    try std.testing.expect(std.mem.indexOf(u8, cmake_mbedtls, "MBEDTLS_CONFIG_FILE") != null);
-    try std.testing.expect(std.mem.indexOf(u8, cmake_tf_psa_crypto, "MBEDTLS_MEMORY_BUFFER_ALLOC_C") != null);
+test "RA8FW-1475: mbedtls resolves to ra8_zig_tls archives and headers" {
     try std.testing.expect(containsStr(mw.mbedtls.public_defines, "-DMBEDTLS_CONFIG_FILE=<mbedtls_config.h>"));
     try std.testing.expect(containsStr(mw.mbedtls.public_defines, "-DTF_PSA_CRYPTO_CONFIG_FILE=<tf_psa_crypto_config.h>"));
-
-    const no_p256 = app_local.tfPsaCryptoLibrary("tfpsa_sb", "tf_psa_crypto_config_sb.h", &.{"inc_sb"}, false);
-    try std.testing.expectEqual(@as(usize, 5), no_p256.source_dirs.len);
-    try std.testing.expect(containsStr(no_p256.defines, "-DMBEDTLS_MEMORY_BUFFER_ALLOC_C"));
-    try std.testing.expect(containsStr(no_p256.compile_options, "-fno-strict-aliasing"));
-
-    const with_p256 = app_local.tfPsaCryptoLibrary("tfpsa_dfu", "tf_psa_crypto_config_dfu.h", &.{"inc_dfu"}, true);
-    try std.testing.expectEqual(@as(usize, 7), with_p256.source_dirs.len);
-    try std.testing.expect(containsStr(with_p256.source_dirs, "pkg:tf_psa_crypto/drivers/p256-m"));
-    try std.testing.expect(containsStr(with_p256.system_include_dirs, "inc_dfu"));
+    try std.testing.expectEqualStrings("ra8_zig_tls_compat", mw.mbedtls.zig_archives[0].artifact);
+    try std.testing.expectEqualStrings("ra8_zig_tls_mbedtls", mw.mbedtls.zig_archives[1].artifact);
 }
 
-test "RA8FW-1476: tflite_micro preserves lean 58-unit subset + ra8_ethosu_kernel.cc parity" {
-    try std.testing.expect(std.mem.indexOf(u8, cmake_tflite_micro_sources, "kernels/ethosu.cc") != null);
-    try std.testing.expect(std.mem.indexOf(u8, cmake_tflite_micro, "TF_LITE_STATIC_MEMORY") != null);
-    try std.testing.expectEqual(@as(usize, 58), mw.tflite_micro.soup_cxx_sources.len);
-    try std.testing.expect(!containsStr(mw.tflite_micro.soup_cxx_sources, "pkg:tflite_micro/tensorflow/lite/micro/kernels/ethosu.cc"));
-    try std.testing.expect(containsStr(mw.tflite_micro.project_sources, "libs/ra8_hal/src/ra8_ethosu_kernel.cc"));
-    try std.testing.expect(containsStr(mw.tflite_micro.public_defines, "-DTF_LITE_STATIC_MEMORY"));
-    try std.testing.expectEqual(@as(usize, 5), mw.tflite_micro.soup_compile_options.len);
-}
-
-test "RA8FW-1477: esp_hosted + protobuf-c match cmake/esp_hosted.cmake" {
-    try std.testing.expect(std.mem.indexOf(u8, cmake_esp_hosted, "esp_hosted_rpc.pb-c.c") != null);
-    try std.testing.expect(std.mem.indexOf(u8, cmake_esp_hosted, "calloc=hosted_calloc") != null);
-    try std.testing.expectEqual(@as(usize, 8), mw.esp_hosted.soup_c_sources.len);
+test "RA8FW-1477: esp_hosted resolves to ra8_zig_c6proto archives and headers" {
+    try std.testing.expectEqual(@as(usize, 0), mw.esp_hosted.soup_c_sources.len);
     try std.testing.expectEqual(@as(usize, 0), mw.esp_hosted.app_sources.len);
-    try std.testing.expectEqual(@as(usize, 13), mw.esp_hosted.zig_sources.len);
-    try std.testing.expect(containsStr(mw.esp_hosted.private_defines, "-Dcalloc=hosted_calloc"));
+    try std.testing.expectEqualStrings("ra8_zig_c6proto_compat", mw.esp_hosted.zig_archives[0].artifact);
+    try std.testing.expectEqualStrings("ra8_esp_hosted_port", mw.esp_hosted.zig_archives[1].artifact);
+    try std.testing.expect(containsStr(mw.esp_hosted.public_system_include_dirs, "gen:ra8_zig_c6proto:c6proto_headers"));
     try std.testing.expect(containsStr(mw.esp_hosted.zig_libraries, "ra8_io"));
-    try std.testing.expectEqual(@as(usize, 0), mw.esp_hosted.soup_compile_options.len);
 }
 
 test "RA8FW-1479: ra8_warnings, ccache, and all four toolchain files match Zig flag sets" {

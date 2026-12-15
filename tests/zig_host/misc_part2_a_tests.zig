@@ -498,7 +498,7 @@ pub fn wireMiscSpecs(
     const soc_ra8_mod = b.dependency("soc_ra8", .{}).module("soc_ra8");
     const wf = b.addWriteFiles();
     const patch_miniz = b.addSystemCommand(&.{ "sh", "-c", "{ echo '#ifndef RA8_PATCHED_MINIZ_H'; echo '#define RA8_PATCHED_MINIZ_H'; sed 's/#pragma once//g' \"$1\"; echo '#endif'; } > \"$2\"", "--" });
-    patch_miniz.addFileArg(b.path("../apps/shared_libs/third_party/miniz/miniz.h"));
+    patch_miniz.addFileArg(b.dependency("zig_deflate", .{}).namedWriteFiles("miniz_headers").getDirectory().path(b, "miniz.h"));
     const patched_miniz_h = patch_miniz.addOutputFileArg("miniz.h");
     const patched_miniz_dir = patched_miniz_h.dirname();
 
@@ -515,7 +515,7 @@ pub fn wireMiscSpecs(
         });
         for (paths.test_shared_include_dirs) |dir| mod.addIncludePath(b.path(dir));
         for (spec.extra_include_dirs) |dir| mod.addIncludePath(b.path(dir));
-        paths.addCommonIncludes(b, mod, ctx.bundle.esp_hosted);
+        paths.addCommonIncludes(b, mod, ctx.bundle.c6proto);
 
         const full_headers = b.fmt(
             \\#include <stdbool.h>
@@ -541,8 +541,8 @@ pub fn wireMiscSpecs(
         if (spec.needs_miniz_patch) t.addIncludePath(patched_miniz_dir);
         for (paths.test_shared_include_dirs) |dir| t.addIncludePath(b.path(dir));
         for (spec.extra_include_dirs) |dir| t.addIncludePath(b.path(dir));
-        for (paths.common_include_dirs) |dir| t.addIncludePath(b.path(dir));
-        for (paths.esp_hosted_include_subdirs) |sub| t.addIncludePath(ctx.bundle.esp_hosted.path(sub));
+        paths.addTranslatorCommonIncludes(b, t);
+        paths.addC6ProtoIncludes(t, ctx.bundle.c6proto);
         mod.addImport("c", t.mod);
         mod.addImport("ra8_io", ctx.bundle.zig_archives.ra8_io.root_module);
         mod.addImport("soc_ra8", soc_ra8_mod);

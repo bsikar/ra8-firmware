@@ -71,55 +71,52 @@ pub fn wireCoreCryptoNpuStorage(b: *std.Build, ctx: SpecialContext) usize {
     // 3. Real TF-PSA-Crypto KAT suite
     const want_kat = matchesAnySuite(ctx, "test_psa_real_kat", &.{ "misc", "security", "crypto" });
     if (want_kat) {
-        if (b.lazyDependency("tf_psa_crypto", .{})) |tfpsa| {
-            {
-                const translate_c_dep = b.dependency("translate_c", .{});
-                const wf_kat = b.addWriteFiles();
-                const kat_hdr = wf_kat.add("psa_real_kat_c.h",
-                    \\#include <stdbool.h>
-                    \\#include <stddef.h>
-                    \\#include <stdint.h>
-                    \\#include <stdlib.h>
-                    \\#include <string.h>
-                    \\#include "psa/crypto.h"
-                    \\#include "ra8_test_output.h"
-                    \\
-                );
-                const t: Translator = .init(translate_c_dep, .{
-                    .c_source_file = kat_hdr,
-                    .target = ctx.target,
-                    .optimize = ctx.c_optimize,
-                    .link_libc = true,
-                    .default_init = true,
-                });
-                t.defineCMacro("UNIT_TEST", "1");
-                t.defineCMacro("static_assert", "_Static_assert");
-                t.defineCMacro("alignas", "_Alignas");
-                t.defineCMacro("alignof", "_Alignof");
-                t.defineCMacro("nullptr", "((void*)0)");
-                t.addSystemIncludePath(tfpsa.path("drivers/builtin/include"));
-                t.addSystemIncludePath(tfpsa.path("include"));
-                for (paths.test_shared_include_dirs) |dir| t.addIncludePath(b.path(dir));
-                t.addIncludePath(b.path("../libs/ra8_core/inc"));
-                const tfpsa_lib = buildTfPsaKatLib(b, ctx.target, ctx.c_optimize, tfpsa);
-                const mod = b.createModule(.{
-                    .root_source_file = b.path("misc/tests/psa_real_kat_test.zig"),
-                    .target = ctx.target,
-                    .optimize = ctx.c_optimize,
-                    .link_libc = true,
-                    .sanitize_c = .off,
-                });
-                mod.addImport("c", t.mod);
-                addTfPsaIncludes(mod, tfpsa);
-                for (paths.test_shared_include_dirs) |dir| mod.addIncludePath(b.path(dir));
-                mod.addIncludePath(b.path("../libs/ra8_core/inc"));
-                const exe = b.addTest(.{ .name = "test_psa_real_kat", .root_module = mod });
-                exe.root_module.linkLibrary(tfpsa_lib);
-                ctx.build_step.dependOn(&exe.step);
-                ctx.run_step.dependOn(&b.addRunArtifact(exe).step);
-                recordTest(b, ctx.manifest, "crypto", "test_psa_real_kat");
-                count += 1;
-            }
+        if (b.lazyDependency("ra8_zig_tls", .{ .target = ctx.target, .optimize = ctx.c_optimize })) |ra8_zig_tls| {
+            const tls_headers = ra8_zig_tls.namedWriteFiles("tls_headers").getDirectory();
+            const translate_c_dep = b.dependency("translate_c", .{});
+            const wf_kat = b.addWriteFiles();
+            const kat_hdr = wf_kat.add("psa_real_kat_c.h",
+                \\#include <stdbool.h>
+                \\#include <stddef.h>
+                \\#include <stdint.h>
+                \\#include <stdlib.h>
+                \\#include <string.h>
+                \\#include "psa/crypto.h"
+                \\#include "ra8_test_output.h"
+                \\
+            );
+            const t: Translator = .init(translate_c_dep, .{
+                .c_source_file = kat_hdr,
+                .target = ctx.target,
+                .optimize = ctx.c_optimize,
+                .link_libc = true,
+                .default_init = true,
+            });
+            t.defineCMacro("UNIT_TEST", "1");
+            t.defineCMacro("static_assert", "_Static_assert");
+            t.defineCMacro("alignas", "_Alignas");
+            t.defineCMacro("alignof", "_Alignof");
+            t.defineCMacro("nullptr", "((void*)0)");
+            t.addSystemIncludePath(tls_headers);
+            for (paths.test_shared_include_dirs) |dir| t.addIncludePath(b.path(dir));
+            t.addIncludePath(b.path("../libs/ra8_core/inc"));
+            const mod = b.createModule(.{
+                .root_source_file = b.path("misc/tests/psa_real_kat_test.zig"),
+                .target = ctx.target,
+                .optimize = ctx.c_optimize,
+                .link_libc = true,
+                .sanitize_c = .off,
+            });
+            mod.addImport("c", t.mod);
+            mod.addSystemIncludePath(tls_headers);
+            for (paths.test_shared_include_dirs) |dir| mod.addIncludePath(b.path(dir));
+            mod.addIncludePath(b.path("../libs/ra8_core/inc"));
+            const exe = b.addTest(.{ .name = "test_psa_real_kat", .root_module = mod, .use_llvm = true, .use_lld = true });
+            exe.root_module.linkLibrary(ra8_zig_tls.artifact("ra8_zig_tls_compat"));
+            ctx.build_step.dependOn(&exe.step);
+            ctx.run_step.dependOn(&b.addRunArtifact(exe).step);
+            recordTest(b, ctx.manifest, "crypto", "test_psa_real_kat");
+            count += 1;
         }
     }
 
@@ -262,7 +259,7 @@ fn makeLxTranslator(
     wf: *std.Build.Step.WriteFile,
     name: []const u8,
     headers: []const u8,
-    levelx: ?*std.Build.Dependency,
+    lx_headers: ?std.Build.LazyPath,
     extra_incs: []const []const u8,
 ) *std.Build.Module {
     const hdr = wf.add(b.fmt("{s}_c.h", .{name}), headers);
@@ -275,17 +272,16 @@ fn makeLxTranslator(
     });
     t.defineCMacro("RA8_OFF_TARGET", "1");
     t.defineCMacro("UNIT_TEST", "1");
-    if (levelx != null) t.defineCMacro("LX_STANDALONE_ENABLE", "1");
+    if (lx_headers != null) t.defineCMacro("LX_STANDALONE_ENABLE", "1");
     t.defineCMacro("static_assert", "_Static_assert");
     t.defineCMacro("alignas", "_Alignas");
     t.defineCMacro("alignof", "_Alignof");
     t.defineCMacro("nullptr", "((void*)0)");
     for (paths.test_shared_include_dirs) |dir| t.addIncludePath(b.path(dir));
-    for (paths.common_include_dirs) |dir| t.addIncludePath(b.path(dir));
-    for (paths.esp_hosted_include_subdirs) |sub| t.addIncludePath(ctx.bundle.esp_hosted.path(sub));
-    if (levelx) |lx| {
-        t.addIncludePath(b.path("../port/levelx/inc"));
-        t.addIncludePath(lx.path("common/inc"));
+    paths.addTranslatorCommonIncludes(b, &t);
+    paths.addC6ProtoIncludes(&t, ctx.bundle.c6proto);
+    if (lx_headers) |inc| {
+        t.addIncludePath(inc);
     }
     for (extra_incs) |dir| t.addIncludePath(b.path(dir));
     return t.mod;
@@ -326,7 +322,7 @@ fn wireStorageSpecialSuites(b: *std.Build, ctx: SpecialContext) usize {
             .sanitize_c = .off,
         });
         mod.addImport("c", c_mod);
-        paths.addCommonIncludes(b, mod, ctx.bundle.esp_hosted);
+        paths.addCommonIncludes(b, mod, ctx.bundle.c6proto);
         const exe = b.addTest(.{ .name = "test_vfs_port_demo_consumer", .root_module = mod, .use_llvm = true, .use_lld = true });
         ctx.bundle.attach(exe, ctx.target);
         ctx.build_step.dependOn(&exe.step);
@@ -336,11 +332,11 @@ fn wireStorageSpecialSuites(b: *std.Build, ctx: SpecialContext) usize {
     }
 
     if (!(want_cs or want_lx or want_e2e or want_demo)) return count;
-    const levelx = b.lazyDependency("levelx", .{}) orelse return count;
-    const lx_lib = buildLevelxNorLib(b, ctx.target, ctx.c_optimize, levelx);
-    const lx_port_dep = b.lazyDependency("ra8_levelx_port", .{ .target = ctx.target, .optimize = ctx.c_optimize, .standalone = true }) orelse return count;
-    const lx_fs_be_lib = lx_port_dep.artifact("ra8_lx_fs_backend");
-    const lx_fake_ram = mocks_support.buildLxNorFakeRamLib(b, ctx.target, ctx.c_optimize, ctx.bundle.esp_hosted, levelx);
+    const ra8_zig_levelx = b.lazyDependency("ra8_zig_levelx", .{ .target = ctx.target, .optimize = ctx.c_optimize }) orelse return count;
+    const lx_headers = ra8_zig_levelx.namedWriteFiles("lx_headers").getDirectory();
+    const lx_lib = ra8_zig_levelx.artifact("ra8_zig_levelx_lx");
+    const lx_fs_be_lib = ra8_zig_levelx.artifact("ra8_lx_fs_backend");
+    const lx_fake_ram = mocks_support.buildLxNorFakeRamLib(b, ctx.target, ctx.c_optimize, ctx.bundle.c6proto, ra8_zig_levelx);
 
     if (want_cs) {
         const cs_incs = &[_][]const u8{ "../libs/ra8_cache_store/inc", "../libs/ra8_cache_store/src" };
@@ -359,7 +355,7 @@ fn wireStorageSpecialSuites(b: *std.Build, ctx: SpecialContext) usize {
             \\#include "ra8_log.h"
             \\#include "ra8_vsource.h"
             \\
-        , levelx, cs_incs);
+        , lx_headers, cs_incs);
         const mod = b.createModule(.{
             .root_source_file = b.path("misc/tests/ra8_cache_store_test.zig"),
             .target = ctx.target,
@@ -368,10 +364,10 @@ fn wireStorageSpecialSuites(b: *std.Build, ctx: SpecialContext) usize {
             .sanitize_c = .off,
         });
         mod.addImport("c", c_mod);
-        paths.addCommonIncludes(b, mod, ctx.bundle.esp_hosted);
+        paths.addCommonIncludes(b, mod, ctx.bundle.c6proto);
         mod.addIncludePath(b.path("../libs/ra8_cache_store/inc"));
         mod.addIncludePath(b.path("../libs/ra8_cache_store/src"));
-        mod.addIncludePath(levelx.path("common/inc"));
+        mod.addIncludePath(lx_headers);
         const exe = b.addTest(.{ .name = "test_ra8_cache_store", .root_module = mod, .use_llvm = true, .use_lld = true });
         exe.root_module.linkLibrary(lx_fs_be_lib);
         exe.root_module.linkLibrary(lx_lib);
@@ -396,7 +392,7 @@ fn wireStorageSpecialSuites(b: *std.Build, ctx: SpecialContext) usize {
             \\#include "ra8_err.h"
             \\#include "ra8_fs.h"
             \\
-        , levelx, &.{});
+        , lx_headers, &.{});
         const mod = b.createModule(.{
             .root_source_file = b.path("misc/tests/lx_fs_backend_test.zig"),
             .target = ctx.target,
@@ -405,9 +401,8 @@ fn wireStorageSpecialSuites(b: *std.Build, ctx: SpecialContext) usize {
             .sanitize_c = .off,
         });
         mod.addImport("c", c_mod);
-        paths.addCommonIncludes(b, mod, ctx.bundle.esp_hosted);
-        mod.addIncludePath(b.path("../port/levelx/inc"));
-        mod.addIncludePath(levelx.path("common/inc"));
+        paths.addCommonIncludes(b, mod, ctx.bundle.c6proto);
+        mod.addIncludePath(lx_headers);
         const exe = b.addTest(.{ .name = "test_lx_fs_backend", .root_module = mod, .use_llvm = true, .use_lld = true });
         exe.root_module.linkLibrary(lx_fs_be_lib);
         exe.root_module.linkLibrary(lx_lib);
@@ -434,7 +429,7 @@ fn wireStorageSpecialSuites(b: *std.Build, ctx: SpecialContext) usize {
             \\#include "ra8_fs.h"
             \\#include "ra8_io_vfs.h"
             \\
-        , levelx, &.{});
+        , lx_headers, &.{});
         const mod = b.createModule(.{
             .root_source_file = b.path("misc/tests/lx_fs_vfs_e2e_test.zig"),
             .target = ctx.target,
@@ -443,9 +438,8 @@ fn wireStorageSpecialSuites(b: *std.Build, ctx: SpecialContext) usize {
             .sanitize_c = .off,
         });
         mod.addImport("c", c_mod);
-        paths.addCommonIncludes(b, mod, ctx.bundle.esp_hosted);
-        mod.addIncludePath(b.path("../port/levelx/inc"));
-        mod.addIncludePath(levelx.path("common/inc"));
+        paths.addCommonIncludes(b, mod, ctx.bundle.c6proto);
+        mod.addIncludePath(lx_headers);
         const exe = b.addTest(.{ .name = "test_lx_fs_vfs_e2e", .root_module = mod, .use_llvm = true, .use_lld = true });
         exe.root_module.linkLibrary(lx_fs_be_lib);
         exe.root_module.linkLibrary(lx_lib);
@@ -474,7 +468,7 @@ fn wireStorageSpecialSuites(b: *std.Build, ctx: SpecialContext) usize {
             \\#include "ra8_err.h"
             \\#include "ra8_log.h"
             \\
-        , levelx, demo_incs);
+        , lx_headers, demo_incs);
         const mod = b.createModule(.{
             .root_source_file = b.path("misc/tests/cache_store_demo_test.zig"),
             .target = ctx.target,
@@ -483,11 +477,11 @@ fn wireStorageSpecialSuites(b: *std.Build, ctx: SpecialContext) usize {
             .sanitize_c = .off,
         });
         mod.addImport("c", c_mod);
-        paths.addCommonIncludes(b, mod, ctx.bundle.esp_hosted);
+        paths.addCommonIncludes(b, mod, ctx.bundle.c6proto);
         mod.addIncludePath(b.path(b.fmt("{s}/inc", .{demo_dir})));
         mod.addIncludePath(b.path("../libs/ra8_cache_store/inc"));
         mod.addIncludePath(b.path("../libs/ra8_cache_store/src"));
-        mod.addIncludePath(levelx.path("common/inc"));
+        mod.addIncludePath(lx_headers);
         const demo_zig_mod = b.createModule(.{
             .root_source_file = b.path(b.fmt("{s}/src/cache_store_demo.zig", .{demo_dir})),
             .target = ctx.target,
@@ -583,119 +577,4 @@ fn wireAlphabetSoup(b: *std.Build, ctx: SpecialContext) usize {
     ctx.run_step.dependOn(&b.addRunArtifact(exe).step);
     recordTest(b, ctx.manifest, "host", "test_alphabet_soup");
     return 1;
-}
-
-fn addTfPsaIncludes(mod: *std.Build.Module, tfpsa: *std.Build.Dependency) void {
-    const dirs = [_][]const u8{
-        "include",
-        "drivers/builtin/include",
-        "core",
-        "dispatch",
-        "drivers/builtin/src",
-        "platform",
-        "utilities",
-        "extras",
-    };
-    for (dirs) |d| mod.addIncludePath(tfpsa.path(d));
-}
-
-fn buildTfPsaKatLib(
-    b: *std.Build,
-    target: std.Build.ResolvedTarget,
-    optimize: std.lang.Optimize,
-    tfpsa: *std.Build.Dependency,
-) *std.Build.Step.Compile {
-    const mod = b.createModule(.{
-        .target = target,
-        .optimize = optimize,
-        .link_libc = true,
-        .sanitize_c = .off,
-    });
-    addTfPsaIncludes(mod, tfpsa);
-    const flags = &[_][]const u8{ "-std=gnu23", "-fno-strict-aliasing", "-w" };
-    const subdirs = [_][]const u8{ "core", "drivers/builtin/src", "platform", "utilities", "extras" };
-    for (subdirs) |sub| {
-        const files = fs_glob.globDepBySuffix(b, tfpsa, sub, "", ".c", &.{});
-        if (files.len == 0) continue;
-        mod.addCSourceFiles(.{
-            .root = tfpsa.path(sub),
-            .files = files,
-            .flags = flags,
-        });
-    }
-    return b.addLibrary(.{ .name = "ra8_tfpsa_host_kat", .linkage = .static, .root_module = mod });
-}
-
-fn buildLevelxNorLib(
-    b: *std.Build,
-    target: std.Build.ResolvedTarget,
-    optimize: std.lang.Optimize,
-    levelx: *std.Build.Dependency,
-) *std.Build.Step.Compile {
-    const mod = b.createModule(.{
-        .target = target,
-        .optimize = optimize,
-        .link_libc = true,
-        .sanitize_c = .off,
-    });
-    mod.addIncludePath(levelx.path("common/inc"));
-    const files = fs_glob.globDepBySuffix(
-        b,
-        levelx,
-        "common/src",
-        "lx_nor_",
-        ".c",
-        &.{"lx_nor_flash_simulator.c"},
-    );
-    mod.addCSourceFiles(.{
-        .root = levelx.path("common/src"),
-        .files = files,
-        .flags = &.{ "-std=gnu23", "-DLX_STANDALONE_ENABLE", "-fno-strict-aliasing", "-w" },
-    });
-    return b.addLibrary(.{ .name = "ra8_levelx_nor", .linkage = .static, .root_module = mod });
-}
-
-pub fn wireNetx(b: *std.Build, ctx: SpecialContext) usize {
-    var count: usize = 0;
-    if (matchesAnySuite(ctx, "test_nx_ether_driver_netif", &.{ "net", "host" })) {
-        const mod = b.createModule(.{
-            .target = ctx.target,
-            .optimize = ctx.c_optimize,
-            .link_libc = true,
-            .sanitize_c = .off,
-        });
-        const incs = [_][]const u8{
-            "../port/netxduo/tests/host/stubs",
-            "../port/netxduo/inc",
-            "../libs/ra8_core/inc",
-            "../libs/ra8_io/inc",
-            "../libs/ra8_io/src",
-        };
-        for (incs) |inc| mod.addIncludePath(b.path(inc));
-        const flags = &[_][]const u8{
-            "-std=c23",
-            "-DRA8_OFF_TARGET",
-            "-DUNIT_TEST",
-            "-Wall",
-            "-Wextra",
-            "-Werror",
-        };
-        mod.addCSourceFiles(.{
-            .root = b.path(".."),
-            .files = &.{
-                "port/netxduo/tests/host/test_nx_ether_driver_netif.c",
-                "port/netxduo/src/nx_ether_driver_netif.c",
-            },
-            .flags = flags,
-        });
-        const exe = b.addExecutable(.{
-            .name = "test_nx_ether_driver_netif",
-            .root_module = mod,
-        });
-        ctx.build_step.dependOn(&exe.step);
-        ctx.run_step.dependOn(&b.addRunArtifact(exe).step);
-        recordTest(b, ctx.manifest, "net", "test_nx_ether_driver_netif");
-        count += 1;
-    }
-    return count;
 }

@@ -58,17 +58,7 @@ ra8_add_app(
 # mechanism on silicon), adds the p256-m ECDSA driver, and turns the gate on.
 # The bootloader's src/psa_verify_rng.c provides a FAIL-CLOSED external-RNG
 # hook (verify draws no randomness).
-include(${_d}/cmake/tf_psa_crypto.cmake)
-ra8_add_tf_psa_crypto(
-  tfpsa_dfu
-  CONFIG
-  "tf_psa_crypto_config_dfu.h"
-  CONFIG_INCLUDE_DIRS
-  ${CMAKE_CURRENT_SOURCE_DIR}/inc
-  P256M
-)
 
-target_link_libraries(dfu_bootloader.elf PRIVATE tfpsa_dfu)
 target_compile_definitions(dfu_bootloader.elf PRIVATE RA8_ENABLE_ROOT_OF_TRUST)
 target_include_directories(
   dfu_bootloader.elf PRIVATE ${_d}/libs/ra8_psa_crypto/inc ${_d}/libs/ra8_dfu/inc

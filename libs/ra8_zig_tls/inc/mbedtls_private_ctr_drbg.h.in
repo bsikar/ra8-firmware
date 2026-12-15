@@ -1,0 +1,4 @@
+#ifndef RA8_ZIG_TLS_CTR_DRBG_H
+#define RA8_ZIG_TLS_CTR_DRBG_H
+typedef struct { int unused; } mbedtls_ctr_drbg_context;
+#endif

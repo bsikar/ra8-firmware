@@ -102,9 +102,6 @@ pub const CentralDirIter = struct {
         const local_off = zf.readU32Le(&hdr, 42);
 
         if (disk_start != 0) return error.MultiDiskUnsupported;
-        if (comp_size == 0xFFFF_FFFF or uncomp_size == 0xFFFF_FFFF or local_off == 0xFFFF_FFFF) {
-            return error.Zip64Unsupported;
-        }
 
         const var_len: u64 = @as(u64, name_len) + @as(u64, extra_len) + @as(u64, comment_len);
         const next_off = std.math.add(u64, hdr_end, var_len) catch return error.CorruptHeader;
@@ -113,6 +110,61 @@ pub const CentralDirIter = struct {
 
         if (name_len > 0) {
             try self.reader.media.readExact(hdr_end, name_buf[0..name_len]);
+        }
+
+        var comp64: u64 = comp_size;
+        var uncomp64: u64 = uncomp_size;
+        var local64: u64 = local_off;
+        var corrupt_zip64 = false;
+        const need_uncomp = (uncomp_size == 0xFFFF_FFFF);
+        const need_comp = (comp_size == 0xFFFF_FFFF);
+        const need_local = (local_off == 0xFFFF_FFFF);
+        if (need_uncomp or need_comp or need_local) {
+            var got_zip64 = false;
+            var extra_buf: [512]u8 = undefined;
+            if (extra_len <= extra_buf.len and extra_len > 0) {
+                try self.reader.media.readExact(hdr_end + @as(u64, name_len), extra_buf[0..extra_len]);
+                var ep: usize = 0;
+                while (ep + 4 <= extra_len) {
+                    const tag = zf.readU16Le(&extra_buf, ep);
+                    const sz = zf.readU16Le(&extra_buf, ep + 2);
+                    const end_ep = ep + 4 + sz;
+                    if (end_ep > extra_len) {
+                        corrupt_zip64 = true;
+                        break;
+                    }
+                    if (tag == 0x0001) {
+                        var fp: usize = ep + 4;
+                        if (need_uncomp) {
+                            if (fp + 8 > end_ep) {
+                                corrupt_zip64 = true;
+                                break;
+                            }
+                            uncomp64 = std.mem.readInt(u64, extra_buf[fp..][0..8], .little);
+                            fp += 8;
+                        }
+                        if (need_comp) {
+                            if (fp + 8 > end_ep) {
+                                corrupt_zip64 = true;
+                                break;
+                            }
+                            comp64 = std.mem.readInt(u64, extra_buf[fp..][0..8], .little);
+                            fp += 8;
+                        }
+                        if (need_local) {
+                            if (fp + 8 > end_ep) {
+                                corrupt_zip64 = true;
+                                break;
+                            }
+                            local64 = std.mem.readInt(u64, extra_buf[fp..][0..8], .little);
+                        }
+                        got_zip64 = true;
+                        break;
+                    }
+                    ep = end_ep;
+                }
+            }
+            if (!got_zip64) corrupt_zip64 = true;
         }
 
         const entry_index = self.index;
@@ -128,10 +180,11 @@ pub const CentralDirIter = struct {
             .dos_time = dos_time,
             .dos_date = dos_date,
             .crc32 = entry_crc,
-            .compressed_size = comp_size,
-            .uncompressed_size = uncomp_size,
+            .compressed_size = comp64,
+            .uncompressed_size = uncomp64,
             .external_attrs = external_attrs,
-            .local_header_offset = local_off,
+            .local_header_offset = local64,
+            .corrupt_zip64 = corrupt_zip64,
             .name = name_buf[0..name_len],
         };
     }
@@ -236,6 +289,7 @@ pub const ZipReader = struct {
     /// Validate the Local File Header for `entry` and return the byte offset where
     /// its compressed payload begins.
     pub fn locateDataOffset(self: *const ZipReader, entry: *const zf.EntryInfo) zf.ZipError!u64 {
+        if (entry.corrupt_zip64) return error.CorruptHeader;
         if ((entry.flags & zf.Flags.encrypted) != 0) return error.EncryptedUnsupported;
 
         const lfh_off: u64 = entry.local_header_offset;

@@ -26,5 +26,5 @@ ra8_add_app(
 )
 
 if(TARGET c6_ble_hci.elf)
-  target_include_directories(c6_ble_hci.elf PRIVATE "${_d}/port/nimble/inc")
+  target_include_directories(c6_ble_hci.elf PRIVATE "${_d}/libs/ra8_zig_ble/inc")
 endif()

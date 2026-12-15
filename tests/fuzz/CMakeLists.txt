@@ -147,7 +147,6 @@ foreach(_t ${RA8_FUZZ_TARGETS})
             ${FW_ROOT}/apps/shared_libs/webp/inc
             ${FW_ROOT}/apps/shared_libs/jof/inc
             ${FW_ROOT}/apps/shared_libs/third_party/stb
-            ${FW_ROOT}/apps/shared_libs/third_party/xz_embedded
             ${CMAKE_CURRENT_SOURCE_DIR}/inc
             ${CMAKE_CURRENT_SOURCE_DIR}/../fixtures/inc
             ${CMAKE_CURRENT_SOURCE_DIR}/../mocks/inc

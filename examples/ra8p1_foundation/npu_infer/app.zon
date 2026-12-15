@@ -2,6 +2,6 @@
     .name = "npu_infer",
     .board = "ra8p1",
     .stack_bytes = 3072,
-    .description = "RA8P1 Ethos-U55 inference runtime: quantize + IRQ + TFLite-micro (R7KA8P1KFLCAC)",
-    .uses = .{"tflite_micro"},
+    .description = "RA8P1 Ethos-U55 inference runtime: quantize + IRQ + ra8_zig_npu (R7KA8P1KFLCAC)",
+    .libs = .{"ra8_zig_npu"},
 }

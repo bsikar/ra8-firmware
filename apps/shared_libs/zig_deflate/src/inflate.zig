@@ -188,7 +188,10 @@ pub const Inflater = struct {
                         continue;
                     }
                     if (out_pos == dst.len) {
-                        return .{ .consumed = in_pos, .written = out_pos, .status = .need_output };
+                        {
+                            self.br.returnWholeBytes(&in_pos);
+                            return .{ .consumed = in_pos, .written = out_pos, .status = .need_output };
+                        }
                     }
                     const want = @min(@as(usize, self.stored_remaining), dst.len - out_pos);
                     const got = self.br.readAlignedBytes(src, &in_pos, dst[out_pos .. out_pos + want]);
@@ -312,7 +315,10 @@ pub const Inflater = struct {
                                 } else {
                                     self.pending_literal = b;
                                     self.state = .emit_literal;
-                                    return .{ .consumed = in_pos, .written = out_pos, .status = .need_output };
+                                    {
+                                        self.br.returnWholeBytes(&in_pos);
+                                        return .{ .consumed = in_pos, .written = out_pos, .status = .need_output };
+                                    }
                                 }
                             } else if (dec.sym == 256) {
                                 self.state = if (self.bfinal) .done else .block_header;
@@ -328,7 +334,10 @@ pub const Inflater = struct {
 
                 .emit_literal => {
                     if (out_pos == dst.len) {
-                        return .{ .consumed = in_pos, .written = out_pos, .status = .need_output };
+                        {
+                            self.br.returnWholeBytes(&in_pos);
+                            return .{ .consumed = in_pos, .written = out_pos, .status = .need_output };
+                        }
                     }
                     dst[out_pos] = self.pending_literal;
                     out_pos += 1;
@@ -382,7 +391,10 @@ pub const Inflater = struct {
                         continue;
                     }
                     if (out_pos == dst.len) {
-                        return .{ .consumed = in_pos, .written = out_pos, .status = .need_output };
+                        {
+                            self.br.returnWholeBytes(&in_pos);
+                            return .{ .consumed = in_pos, .written = out_pos, .status = .need_output };
+                        }
                     }
                     const todo = @min(@as(usize, self.match_len), dst.len - out_pos);
                     const dist: usize = self.match_dist;

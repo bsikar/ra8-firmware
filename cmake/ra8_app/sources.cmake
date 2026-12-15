@@ -494,7 +494,7 @@ macro(_ra8_app_collect_sources)
     elseif(EXISTS "${RA8_REPO_ROOT}/apps/shared_libs/${_ra8_lib}")
       set(_ra8_lib_path "${RA8_REPO_ROOT}/apps/shared_libs/${_ra8_lib}")
     elseif(_ra8_lib STREQUAL "ra8_nimble_c6link")
-      set(_ra8_lib_path "${RA8_REPO_ROOT}/port/nimble")
+      set(_ra8_lib_path "${RA8_REPO_ROOT}/libs/ra8_zig_ble")
     else()
       set(_ra8_lib_path "")
     endif()
@@ -611,16 +611,11 @@ macro(_ra8_app_collect_sources)
   # libs/ra8_imgdec/src/ra8_stbtt_alloc.zig (RA8FW-1239, a member of the
   # ra8_imgdec archive the app already links, so no extra TU is needed). Wire that automatically when an app pulls in reflow,
   # mirroring tests/CMakeLists.txt so app + host-test builds stay in step.
-  set(_ra8_stb_impl "")
-  set(_ra8_stb_img_impl "")
   if("reflow" IN_LIST _RA8_APP_LIBS)
-    set(_ra8_stb_impl ${RA8_REPO_ROOT}/apps/shared_libs/third_party/stb/stb_truetype_impl.c)
-    # reflow decodes raster <img> / cover art via ra8_imgdec_mux over the
-    # first-party JPEG decoder, libwebp, and stb_image (RA8FW-308). stb_image's
-    # STBI_MALLOC / STBI_FREE / STBI_REALLOC_SIZED hooks live in libs/ra8_imgdec
-    # (ra8_img_arena.zig, RA8FW-1238), so stb_image_impl.c needs no extra TU.
-    set(_ra8_stb_img_impl ${RA8_REPO_ROOT}/apps/shared_libs/third_party/stb/stb_image_impl.c)
-    list(APPEND _ra8_lib_extra ${_ra8_stb_impl} ${_ra8_stb_img_impl})
+    list(APPEND _ra8_lib_zig
+      "ra8_zig_ttf_stb_arena|${RA8_REPO_ROOT}/libs/ra8_zig_ttf"
+      "ra8_zig_imgdec_stb|${RA8_REPO_ROOT}/libs/ra8_zig_imgdec"
+    )
     # Callers before callees (single-pass GNU ld): ra8_reflow_parse reaches
     # ra8_jpeg, webp, ra8_imgdec, ra8_gfx, and ra8_mem, so register it ahead of
     # all five below.
@@ -649,14 +644,14 @@ macro(_ra8_app_collect_sources)
     list(
       APPEND
       _ra8_lib_inc
-      ${RA8_REPO_ROOT}/apps/shared_libs/third_party/stb
+      ${RA8_REPO_ROOT}/libs/ra8_zig_imgdec/inc
+      ${RA8_REPO_ROOT}/libs/ra8_zig_ttf/inc
       ${RA8_REPO_ROOT}/apps/shared_libs/reflow/src
       ${RA8_REPO_ROOT}/libs/ra8_imgdec/inc
       ${RA8_REPO_ROOT}/libs/ra8_jpeg/inc
     )
   elseif("rabook_compile" IN_LIST _RA8_APP_LIBS)
-    set(_ra8_stb_img_impl ${RA8_REPO_ROOT}/apps/shared_libs/third_party/stb/stb_image_impl.c)
-    list(APPEND _ra8_lib_extra ${_ra8_stb_img_impl})
+    list(APPEND _ra8_lib_zig "ra8_zig_imgdec_stb|${RA8_REPO_ROOT}/libs/ra8_zig_imgdec")
     if(NOT "ra8_jpeg" IN_LIST _RA8_APP_LIBS)
       _ra8_app_jpeg_zig_entry(_ra8_jpeg_zig)
       _ra8_app_require_compilable_lib(
@@ -674,7 +669,7 @@ macro(_ra8_app_collect_sources)
     list(
       APPEND
       _ra8_lib_inc
-      ${RA8_REPO_ROOT}/apps/shared_libs/third_party/stb
+      ${RA8_REPO_ROOT}/libs/ra8_zig_imgdec/inc
       ${RA8_REPO_ROOT}/apps/shared_libs/reflow/inc
       ${RA8_REPO_ROOT}/apps/shared_libs/reflow/src
       ${RA8_REPO_ROOT}/libs/ra8_imgdec/inc
@@ -690,14 +685,6 @@ macro(_ra8_app_collect_sources)
   # route once left an app compiling an attacker-facing third_party parser under
   # the first-party warning profile -- which does not build at all -- and with
   # strict aliasing on, the same miscompile class documented for miniz below.
-  if(NOT _ra8_stb_img_impl)
-    foreach(_ra8_src_one IN LISTS _ra8_src)
-      if(_ra8_src_one MATCHES "/third_party/stb/stb_image_impl\\.c$")
-        set(_ra8_stb_img_impl "${_ra8_src_one}")
-        break()
-      endif()
-    endforeach()
-  endif()
 
   # reflow's glyph rasteriser (reflow_render.zig, RA8FW-1222) caches glyph bitmaps
   # through the Layer-3 ra8_glyph_atlas, and book's paged accessor
@@ -749,13 +736,11 @@ macro(_ra8_app_collect_sources)
 
   # epub parses ZIP through vendored miniz and XML through the first-party
   # bounded xml pull reader. Only miniz is SOUP; no C++ parser is linked.
-  set(_epub_vendor "")
   if("epub" IN_LIST _RA8_APP_LIBS)
-    set(_epub_vendor ${RA8_REPO_ROOT}/apps/shared_libs/third_party/miniz/miniz.c)
-    list(APPEND _ra8_lib_extra ${_epub_vendor})
-    list(APPEND _ra8_lib_inc ${RA8_REPO_ROOT}/apps/shared_libs/third_party/miniz
+    list(APPEND _ra8_lib_inc ${RA8_REPO_ROOT}/apps/shared_libs/zig_deflate/inc
          ${RA8_REPO_ROOT}/apps/shared_libs/epub/src
     )
+    list(APPEND _ra8_lib_zig "zig_deflate_miniz|${RA8_REPO_ROOT}/apps/shared_libs/zig_deflate")
     # Callers before callees (matches zig_link_order.cmake topological DAG).
     list(
       APPEND
@@ -796,17 +781,14 @@ macro(_ra8_app_collect_sources)
   # bounded compressor uses ra8_compress and miniz. Keep that dependency
   # transitive for every compiler consumer instead of requiring each app to
   # know which wire container the compiler can emit.
-  set(_ra8_rabook_vendor "")
   if("rabook_compile" IN_LIST _RA8_APP_LIBS)
     list(APPEND _ra8_lib_inc ${RA8_REPO_ROOT}/apps/shared_libs/compress/inc
-         ${RA8_REPO_ROOT}/apps/shared_libs/third_party/miniz
+         ${RA8_REPO_ROOT}/apps/shared_libs/zig_deflate/inc
     )
-    list(APPEND _ra8_lib_zig "compress|${RA8_REPO_ROOT}/apps/shared_libs/compress")
-
-    if((NOT "epub" IN_LIST _RA8_APP_LIBS) AND (NOT "miniz" IN_LIST _RA8_APP_LIBS))
-      set(_ra8_rabook_vendor ${RA8_REPO_ROOT}/apps/shared_libs/third_party/miniz/miniz.c)
-      list(APPEND _ra8_lib_extra ${_ra8_rabook_vendor})
-    endif()
+    list(APPEND _ra8_lib_zig
+      "compress|${RA8_REPO_ROOT}/apps/shared_libs/compress"
+      "zig_deflate_miniz|${RA8_REPO_ROOT}/apps/shared_libs/zig_deflate"
+    )
   endif()
 
   # jof transcodes JPEG/PNG sources into JOF tile atlases.
@@ -837,7 +819,7 @@ macro(_ra8_app_collect_sources)
     list(
       APPEND
       _ra8_lib_inc
-      ${RA8_REPO_ROOT}/apps/shared_libs/third_party/miniz
+      ${RA8_REPO_ROOT}/apps/shared_libs/zig_deflate/inc
       ${RA8_REPO_ROOT}/apps/shared_libs/compress/inc
       ${RA8_REPO_ROOT}/libs/ra8_jpeg/inc
       ${RA8_REPO_ROOT}/libs/ra8_io/inc
@@ -887,16 +869,11 @@ macro(_ra8_app_collect_sources)
   # transitively by jof, rabook_compile, or reflow (inline
   # small-image WebP), and only once so those paths never double-add the
   # libwebp sources.
-  set(_ra8_webp_vendor "")
   if(("webp" IN_LIST _RA8_APP_LIBS)
      OR ("jof" IN_LIST _RA8_APP_LIBS)
      OR ("rabook_compile" IN_LIST _RA8_APP_LIBS)
      OR ("reflow" IN_LIST _RA8_APP_LIBS)
   )
-    include(${RA8_REPO_ROOT}/cmake/ra8_webp_vendor.cmake)
-    ra8_webp_vendor_sources(_ra8_webp_vendor ${RA8_REPO_ROOT})
-    list(APPEND _ra8_lib_extra ${_ra8_webp_vendor})
-    list(APPEND _ra8_lib_inc ${RA8_REPO_ROOT}/apps/shared_libs/third_party/libwebp)
     # The facade is the Zig webp archive (RA8FW-1209); its imgdec adapter
     # binds the facade as an imgdec backend (RA8FW-308) and reads the
     # container's declared geometry through the shared probe, which sniffs
@@ -927,22 +904,9 @@ macro(_ra8_app_collect_sources)
   # transitively by comic (the CBT / wrapped-open backends), and only
   # once. The gzip leg reuses the miniz DEFLATE core supplied by the
   # epub block above or the bare-miniz block below.
-  set(_ra8_xz_vendor "")
   if(("unarch" IN_LIST _RA8_APP_LIBS) OR ("comic" IN_LIST _RA8_APP_LIBS))
-    set(_ra8_xz_vendor
-        ${RA8_REPO_ROOT}/apps/shared_libs/third_party/xz_embedded/xz_crc32.c
-        ${RA8_REPO_ROOT}/apps/shared_libs/third_party/xz_embedded/xz_crc64.c
-        ${RA8_REPO_ROOT}/apps/shared_libs/third_party/xz_embedded/xz_dec_lzma2.c
-        ${RA8_REPO_ROOT}/apps/shared_libs/third_party/xz_embedded/xz_dec_stream.c
-    )
-    list(APPEND _ra8_lib_extra ${_ra8_xz_vendor})
-    list(
-      APPEND
-      _ra8_lib_inc
-      ${RA8_REPO_ROOT}/apps/shared_libs/third_party/xz_embedded
-      ${RA8_REPO_ROOT}/apps/shared_libs/unarch/inc
-      ${RA8_REPO_ROOT}/apps/shared_libs/third_party/miniz
-    )
+    list(APPEND _ra8_lib_inc ${RA8_REPO_ROOT}/apps/shared_libs/unarch/inc ${RA8_REPO_ROOT}/apps/shared_libs/zig_deflate/inc)
+    list(APPEND _ra8_lib_zig "zig_deflate_miniz|${RA8_REPO_ROOT}/apps/shared_libs/zig_deflate")
     # unarch_xz_pool.c forwards its bump arithmetic to the shared decoder
     # scratch, and comic_tiles.c reads a page's footprint through the shared
     # geometry probe, which sniffs first (RA8FW-308), so those three TUs and the
@@ -977,11 +941,9 @@ macro(_ra8_app_collect_sources)
   # that inflate compressed blobs directly (e.g. book RBKC containers via the
   # heap-free tinfl_decompress) without epub's full ZIP + XML stack. Skipped
   # when epub is present, which already compiles miniz.c above.
-  set(_ra8_miniz_vendor "")
-  if(("miniz" IN_LIST _RA8_APP_LIBS) AND (NOT "epub" IN_LIST _RA8_APP_LIBS))
-    set(_ra8_miniz_vendor ${RA8_REPO_ROOT}/apps/shared_libs/third_party/miniz/miniz.c)
-    list(APPEND _ra8_lib_extra ${_ra8_miniz_vendor})
-    list(APPEND _ra8_lib_inc ${RA8_REPO_ROOT}/apps/shared_libs/third_party/miniz)
+  if("miniz" IN_LIST _RA8_APP_LIBS)
+    list(APPEND _ra8_lib_zig "zig_deflate_miniz|${RA8_REPO_ROOT}/apps/shared_libs/zig_deflate")
+    list(APPEND _ra8_lib_inc ${RA8_REPO_ROOT}/apps/shared_libs/zig_deflate/inc)
   endif()
 
   # ra8_io_blockdev_vsource.c (globbed in by a bare "ra8_io" in LIBS) is the
@@ -1100,16 +1062,6 @@ macro(_ra8_app_collect_sources)
   # to trip it. Build just these third_party TUs with -fno-strict-aliasing --
   # the upstream-sanctioned flag for this code -- so the -Og default is
   # correct on every toolchain. First-party sources stay strict-aliasing clean.
-  set(_ra8_soup_tu
-      ${_epub_vendor}
-      ${_ra8_rabook_vendor}
-      ${_ra8_miniz_vendor}
-      ${_ra8_stb_impl}
-      ${_ra8_stb_img_impl}
-  )
-  if(_ra8_soup_tu)
-    set_source_files_properties(${_ra8_soup_tu} PROPERTIES COMPILE_OPTIONS -fno-strict-aliasing)
-  endif()
 
   # Narrow warning suppression for the vendored SOUP parsers.
   # These TUs used to carry a blanket -w, which switched OFF the ENTIRE

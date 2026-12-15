@@ -350,6 +350,13 @@ pub const SoftwareProvider = struct {
         out_raw_sig.* = sig.toBytes();
     }
 
+    pub fn ecdsaP256SignPrehashed(_: *SoftwareProvider, sk: [32]u8, digest: [32]u8, out_raw_sig: *[64]u8) CryptoError!void {
+        const secret = crypto.sign.ecdsa.EcdsaP256Sha256.SecretKey.fromBytes(sk) catch return CryptoError.InvalidKey;
+        const kp = crypto.sign.ecdsa.EcdsaP256Sha256.KeyPair.fromSecretKey(secret) catch return CryptoError.InvalidKey;
+        const sig = kp.signPrehashed(digest, null) catch return CryptoError.InvalidSignature;
+        out_raw_sig.* = sig.toBytes();
+    }
+
     pub fn ecdsaP256SignDer(
         _: *SoftwareProvider,
         sk: [32]u8,

@@ -64,7 +64,7 @@ pub fn build(b: *std.Build) void {
     const suite = b.option(
         []const u8,
         "suite",
-        "Test suite selector: all, bench, core, fuzz, if, security, host, hal, graphics, misc, mocks, net, storage, usb, wireless, apps, app_<name>, board_<name>, special, crypto, npu, storage_special, c6link, wifi, xml_cpp, tflm",
+        "Test suite selector: all, bench, core, fuzz, if, security, host, hal, graphics, misc, mocks, net, storage, usb, wireless, apps, app_<name>, board_<name>, special, crypto, npu, storage_special, c6link, wifi, xml_cpp",
     ) orelse "all";
     const filter = b.option(
         []const u8,
@@ -94,7 +94,7 @@ pub fn build(b: *std.Build) void {
         "check-core-hal",
         "Build libra8_core_hal.a, ra8_fake_mmap.o, and all migrated Zig archives",
     );
-    check_core_step.dependOn(&bundle.lib.step);
+    if (bundle.lib) |lib| check_core_step.dependOn(&lib.step);
     check_core_step.dependOn(&bundle.fake_mmap_obj.step);
     for (bundle.zig_archives.standard) |lib| {
         check_core_step.dependOn(&lib.step);
@@ -318,7 +318,7 @@ pub fn build(b: *std.Build) void {
     const install_c6_model = b.addInstallArtifact(bundle.c6_model, .{});
     const install_c6link_model = b.addInstallArtifact(bundle.support_c6link_model, .{});
     const install_mmap_obj = b.addInstallFile(bundle.fake_mmap_obj.getEmittedBin(), "lib/ra8_fake_mmap.o");
-    const fake_mmap_asan_obj = mocks_support.buildFakeMmapObj(b, target, zig_optimize, bundle.esp_hosted, true);
+    const fake_mmap_asan_obj = mocks_support.buildFakeMmapObj(b, target, zig_optimize, bundle.c6proto, true);
     const install_mmap_asan_obj = b.addInstallFile(fake_mmap_asan_obj.getEmittedBin(), "lib/ra8_fake_mmap_asan.o");
     mocks_support_step.dependOn(&install_mocks.step);
     mocks_support_step.dependOn(&install_fw_os.step);
@@ -327,8 +327,8 @@ pub fn build(b: *std.Build) void {
     mocks_support_step.dependOn(&install_c6link_model.step);
     mocks_support_step.dependOn(&install_mmap_obj.step);
     mocks_support_step.dependOn(&install_mmap_asan_obj.step);
-    if (b.lazyDependency("levelx", .{})) |levelx| {
-        const lx_fake = mocks_support.buildLxNorFakeRamLib(b, target, zig_optimize, bundle.esp_hosted, levelx);
+    if (b.lazyDependency("ra8_zig_levelx", .{})) |ra8_zig_levelx| {
+        const lx_fake = mocks_support.buildLxNorFakeRamLib(b, target, zig_optimize, bundle.c6proto, ra8_zig_levelx);
         const install_lx_fake = b.addInstallArtifact(lx_fake, .{});
         mocks_support_step.dependOn(&install_lx_fake.step);
     }

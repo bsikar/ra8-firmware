@@ -144,53 +144,10 @@ ra8_add_ns_image(
 # side uses ra8_log/ra8_mstp/ra8_time too, and a shared single-ELF copy would
 # fault INVTRAN across the S/NS boundary.
 include(${RA8_REPO_ROOT}/cmake/zig_package.cmake)
-ra8_zig_package_dir(usbx _ra8_usbx_root)
-file(GLOB _ns_usbx_core CONFIGURE_DEPENDS "${_ra8_usbx_root}/common/core/src/*.c")
-list(
-  FILTER
-  _ns_usbx_core
-  EXCLUDE
-  REGEX
-  ".*/ux_(dcd_sim_slave|hcd_sim_host|host_stack|host_class)_.*\\.c$"
-)
-file(GLOB _ns_usbx_cdc CONFIGURE_DEPENDS
-     "${_ra8_usbx_root}/common/usbx_device_classes/src/ux_device_class_cdc_acm_*.c"
-)
-
-# The timebase is Zig in ra8_core's archive, so the NS image can no
-# longer decline it by leaving a TU out of this list. It does not have to: the
-# port exports ra8_time_init / ra8_time_ms / ra8_delay_ms WEAK, and the strong
-# ThreadX-backed ra8_delay_ms and ra8_time_ms in ns_usb.c win over them. That
-# override is the point, not a convenience: ra8_time_init would reprogram the
-# SysTick ThreadX owns, and the default delay waits on a tick the ThreadX
-# SysTick handler never bumps.
-# ux_dcd_ra8_usb is Zig in port/usbx/src/ux_dcd_ra8_usb.zig (RA8FW-1533);
-# build its NS-polled object separately with RA8_USB_POLLED_ONLY /
-# RA8_THREADX_NON_SECURE / RA8_PERIPH_NS_ALIAS and link alongside the
-# seven ra8_usb*.c TUs of the register driver.
-include(${RA8_REPO_ROOT}/cmake/usbx_port_zig.cmake)
-ra8_build_usbx_port_zig(
-  TARGET_NAME
-  tz_nsc_cgc_usb_ns_dcd_zig_objs
-  OUTPUT_DIR
-  "${CMAKE_CURRENT_BINARY_DIR}/zig/usbx_port_ns"
-  OUT_DCD_OBJ
-  _ns_ux_dcd
-  DCD_ONLY
-  POLLED_ONLY
-  THREADX_NON_SECURE
-  PERIPH_NS_ALIAS
-  TRUSTZONE_ENABLE
-)
-set(_ns_usb_srcs ${_ns_usbx_core} ${_ns_usbx_cdc} ${_ns_ux_dcd})
-target_sources(tz_nsc_cgc_usb_ns.elf PRIVATE ${_ns_usb_srcs})
-add_dependencies(tz_nsc_cgc_usb_ns.elf tz_nsc_cgc_usb_ns_dcd_zig_objs)
-# Device-only USBX (RA8FW-287): the NS image compiles the vendor core itself,
-# so it must say so. Post-removal there is no host stack to satisfy
-# _ux_system_host, and ux_system.h / ux_system_initialize.c /
-# ux_system_tasks_run.c all key the host side off UX_DEVICE_SIDE_ONLY.
-# usbx.cmake sets the same define on the usbx interface for regular apps.
 target_compile_definitions(tz_nsc_cgc_usb_ns.elf PRIVATE UX_DEVICE_SIDE_ONLY)
+ra8_link_zig_library_for_cpu(
+  TARGET tz_nsc_cgc_usb_ns.elf LIB ra8_zig_usb CPU cortex_m85 FLOAT hard
+)
 # ra8_usb_device_compose (ns_usb.c) is Zig in ra8_usb_pal's archive since the
 # compose facade port retired ra8_usb_compose.c from the list above. A raw
 # target gets no LIBS sweep, so it is linked here by hand, BEFORE ra8_core:
@@ -240,31 +197,8 @@ ra8_link_zig_library_for_cpu(
   FLOAT
   hard
 )
-# Quiet only the vendored USBX sources. The first-party USBX bridge, HAL, and
-# core sources remain on the full project warning profile. Measured on all 187
-# USBX TUs this app compiles, under arm-none-eabi-gcc 13.3.1 at -O0, one flag
-# removed at a time: -Wdiscarded-qualifiers and -Wcast-align both fire;
-# -Wno-redundant-decls fired on none of the 187 and is deleted. (The app-wide
-# -Wno-error=redundant-decls in cmake/ra8_add_app.cmake is a separate control
-# and is not what made this one dead -- the class simply never occurs at this
-# vendor pin.)
-set(_ra8_tz_usbx_warnings
-    -Wno-discarded-qualifiers # USBX drops qualifiers through its legacy ULONG/VOID ABI.
-    -Wno-cast-align # USBX casts byte-buffer cursors to wider protocol-word pointers.
-)
-set_source_files_properties(
-  ${_ns_usbx_core} ${_ns_usbx_cdc} PROPERTIES COMPILE_OPTIONS "${_ra8_tz_usbx_warnings}"
-)
-# Vendored USBX headers are not clean under the first-party warning profile
-# (e.g. -Wredundant-decls in ux_device_stack.h); SYSTEM keeps the profile on
-# the first-party TUs that include them without -Werror-ing SOUP headers.
-target_include_directories(
-  tz_nsc_cgc_usb_ns.elf SYSTEM
-  PRIVATE ${_ra8_usbx_root}/common/core/inc ${_ra8_usbx_root}/common/usbx_device_classes/inc
-          ${_ra8_usbx_root}/ports/cortex_m33/gnu/inc
-)
 target_include_directories(
   tz_nsc_cgc_usb_ns.elf
-  PRIVATE ${RA8_REPO_ROOT}/port/usbx/inc ${RA8_REPO_ROOT}/libs/ra8_usb_pal/inc
+  PRIVATE ${RA8_REPO_ROOT}/libs/ra8_zig_usb/inc ${RA8_REPO_ROOT}/libs/ra8_usb_pal/inc
           ${RA8_REPO_ROOT}/libs/ra8_board_ek_ra8d2/inc
 )

@@ -1,20 +1,15 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Brighton Sikarskie
 #
-# Link order for the migrated Zig archives, split out of zig_libraries.cmake
-# (RA8FW-497) so registration and ordering each stay under the size cap.
-# Included from zig_libraries.cmake right after the last ra8_add_zig_library
-# that these lists name; the text is unchanged from its old home.
+# Link order for the migrated Zig archives (split from zig_libraries.cmake).
 
 set(_ra8_epub_archives
     ra8_zig::ra8_epub
-    ra8_zig::ra8_epub_fs
-    ra8_zig::ra8_epub_open
-    ra8_zig::ra8_epub_chapter
-    ra8_zig::ra8_epub_toc
+    ra8_zig::ra8_epub_fs ra8_zig::ra8_epub_open
+    ra8_zig::ra8_epub_chapter ra8_zig::ra8_epub_toc
     ra8_zig::ra8_epub_entry
     ra8_zig::ra8_epub_xml
-    ra8_zig::ra8_epub_miniz
+    ra8_zig::ra8_epub_miniz ra8_zig::zig_deflate_miniz ra8_zig::ra8_zig_imgdec_stb ra8_zig::ra8_zig_ttf_stb_arena
     ra8_zig::ra8_epub_img_import
     ra8_zig::ra8_epub_img_tiles
 )

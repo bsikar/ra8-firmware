@@ -55,7 +55,7 @@ function(c6_camera_server_add_app)
   target_include_directories(
     ${APP_NAME}.elf
     PRIVATE "${_common}/inc" "${APP_ROOT}/examples/ek_ra8d2/common/network_provision/inc"
-            "${APP_ROOT}/port/netxduo/inc" "${_nx_dir}/addons/dhcp"
+            "${APP_ROOT}/libs/ra8_zig_tcpip/inc" "${_nx_dir}/addons/dhcp"
   )
   target_link_libraries(${APP_NAME}.elf PRIVATE netxduo_ipif_wifi)
   # Vendored SOUP. All three names were measured on nxd_dhcp_client.c under the

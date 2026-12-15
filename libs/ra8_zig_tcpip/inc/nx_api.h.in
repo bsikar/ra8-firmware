@@ -1,0 +1,220 @@
+#pragma once
+#include <stddef.h>
+#include <stdint.h>
+#include "tx_api.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define NX_SUCCESS (0x00U)
+#define NX_NO_PACKET (0x01U)
+#define NX_UNDERFLOW (0x02U)
+#define NX_OVERFLOW (0x03U)
+#define NX_PTR_ERROR (0x07U)
+#define NX_SIZE_ERROR (0x09U)
+#define NX_CALLER_ERROR (0x11U)
+#define NX_NOT_ENABLED (0x14U)
+#define NX_WAIT_ABORTED (0x1AU)
+#define NX_NOT_BOUND (0x24U)
+#define NX_NOT_CONNECTED (0x38U)
+#define NX_WINDOW_OVERFLOW (0x39U)
+#define NX_NOT_SUCCESSFUL (0x43U)
+
+#define NX_TRUE (1U)
+#define NX_FALSE (0U)
+#define NX_NULL ((VOID*)0)
+#define NX_WAIT_FOREVER (0xFFFFFFFFUL)
+#define NX_NO_WAIT (0UL)
+
+#define NX_IP_NORMAL (0U)
+#define NX_FRAGMENT_OKAY (0U)
+#define NX_DONT_FRAGMENT (0x4000U)
+#define NX_RECEIVE_PACKET (2U)
+#define NX_UDP_PACKET (56U)
+#define NX_TCP_PACKET (76U)
+#define NX_IP_TIME_TO_LIVE (128U)
+#define NX_IP_PERIODIC_RATE (100U)
+#define NX_ANY_PORT (0U)
+
+#define NX_IP_INITIALIZE_DONE (0x0001UL)
+#define NX_IP_ADDRESS_RESOLVED (0x0004UL)
+#define NX_IP_LINK_ENABLED (0x0008UL)
+#define NX_IP_ARP_ENABLED (0x0010UL)
+#define NX_IP_UDP_ENABLED (0x0020UL)
+#define NX_IP_TCP_ENABLED (0x0040UL)
+
+#define NX_LINK_INITIALIZE (1U)
+#define NX_LINK_UNINITIALIZE (2U)
+#define NX_LINK_ENABLE (3U)
+#define NX_LINK_DISABLE (4U)
+#define NX_LINK_PACKET_SEND (5U)
+#define NX_LINK_PACKET_BROADCAST (6U)
+#define NX_LINK_ARP_SEND (7U)
+#define NX_LINK_ARP_RESPONSE_SEND (8U)
+#define NX_LINK_RARP_SEND (9U)
+#define NX_LINK_MULTICAST_JOIN (10U)
+#define NX_LINK_MULTICAST_LEAVE (11U)
+#define NX_LINK_INTERFACE_ATTACH (12U)
+#define NX_LINK_INTERFACE_DETACH (13U)
+#define NX_LINK_SET_PHYSICAL_ADDRESS (14U)
+#define NX_LINK_DEFERRED_PROCESSING (15U)
+#define NX_LINK_GET_STATUS (16U)
+
+struct NX_PACKET_POOL_STRUCT;
+struct NX_INTERFACE_STRUCT;
+struct NX_IP_STRUCT;
+
+typedef struct NX_PACKET_STRUCT {
+  struct NX_PACKET_POOL_STRUCT* nx_packet_pool_owner;
+  struct NX_PACKET_STRUCT*      nx_packet_queue_next;
+  struct NX_PACKET_STRUCT*      nx_packet_next;
+  struct NX_PACKET_STRUCT*      nx_packet_last;
+  UCHAR*                        nx_packet_prepend_ptr;
+  UCHAR*                        nx_packet_append_ptr;
+  UCHAR*                        nx_packet_data_start;
+  UCHAR*                        nx_packet_data_end;
+  ULONG                         _nx_packet_hdr_pad;
+  ULONG                         nx_packet_length;
+  union {
+    struct NX_INTERFACE_STRUCT* nx_packet_interface_ptr;
+    ULONG                       _align;
+  } nx_packet_address;
+  ULONG                         _nx_packet_tail[4];
+} NX_PACKET;
+
+typedef struct NX_PACKET_POOL_STRUCT {
+  ULONG                         nx_packet_pool_id;
+  CHAR*                         nx_packet_pool_name;
+  ULONG                         nx_packet_pool_available;
+  ULONG                         nx_packet_pool_total;
+  ULONG                         nx_packet_pool_payload_size;
+  UCHAR*                        nx_packet_pool_start;
+  ULONG                         nx_packet_pool_size;
+  struct NX_PACKET_STRUCT*      nx_packet_pool_available_list;
+  ULONG                         _nx_packet_pool_pad[7];
+} NX_PACKET_POOL;
+
+typedef struct NX_INTERFACE_STRUCT {
+  ULONG nx_interface_physical_address_msw;
+  ULONG nx_interface_physical_address_lsw;
+  ULONG nx_interface_ip_mtu_size;
+  UINT  nx_interface_address_mapping_needed;
+  UINT  nx_interface_link_up;
+  ULONG _nx_interface_pad[3];
+} NX_INTERFACE;
+
+typedef struct NX_IP_STRUCT {
+  NX_PACKET_POOL* nx_ip_default_packet_pool;
+  NX_INTERFACE    nx_ip_interface[2];
+  UCHAR           _nx_ip_reserved[sizeof(void*) == 4 ? (3796 - sizeof(void*) - 2 * sizeof(NX_INTERFACE)) : 3700];
+} NX_IP;
+
+typedef struct NX_IP_DRIVER_STRUCT {
+  UINT          nx_ip_driver_command;
+  NX_IP*        nx_ip_driver_ptr;
+  NX_PACKET*    nx_ip_driver_packet;
+  NX_INTERFACE* nx_ip_driver_interface;
+  ULONG         nx_ip_driver_physical_address_msw;
+  ULONG         nx_ip_driver_physical_address_lsw;
+  ULONG*        nx_ip_driver_return_ptr;
+  UINT          nx_ip_driver_status;
+} NX_IP_DRIVER;
+
+typedef struct NX_TCP_SOCKET_STRUCT {
+  ULONG nx_tcp_socket_id;
+  UCHAR _nx_tcp_socket_reserved[sizeof(void*) == 4 ? (316 - sizeof(ULONG)) : 512];
+} NX_TCP_SOCKET;
+
+typedef struct NX_UDP_SOCKET_STRUCT {
+  ULONG nx_udp_socket_id;
+  UCHAR _nx_udp_socket_reserved[256];
+} NX_UDP_SOCKET;
+
+extern ULONG _nx_ip_created_count;
+
+VOID nx_system_initialize(VOID);
+VOID _nx_system_initialize(VOID);
+
+UINT _nx_packet_pool_create(NX_PACKET_POOL* pool_ptr, CHAR* name_ptr, ULONG payload_size, VOID* pool_start, ULONG pool_size);
+UINT _nxe_packet_pool_create(NX_PACKET_POOL* pool_ptr, CHAR* name_ptr, ULONG payload_size, VOID* pool_start, ULONG pool_size, UINT pool_control_block_size);
+UINT nx_packet_pool_delete(NX_PACKET_POOL* pool_ptr);
+UINT _nxe_packet_pool_delete(NX_PACKET_POOL* pool_ptr);
+
+UINT nx_packet_allocate(NX_PACKET_POOL* pool_ptr, NX_PACKET** packet_ptr, UINT packet_type, ULONG wait_option);
+UINT _nxe_packet_allocate(NX_PACKET_POOL* pool_ptr, NX_PACKET** packet_ptr, UINT packet_type, ULONG wait_option);
+UINT nx_packet_data_append(NX_PACKET* packet_ptr, VOID* data_start, ULONG data_size, NX_PACKET_POOL* pool_ptr, ULONG wait_option);
+UINT _nxe_packet_data_append(NX_PACKET* packet_ptr, VOID* data_start, ULONG data_size, NX_PACKET_POOL* pool_ptr, ULONG wait_option);
+UINT nx_packet_data_retrieve(NX_PACKET* packet_ptr, VOID* buffer_start, ULONG* bytes_copied);
+UINT _nxe_packet_data_retrieve(NX_PACKET* packet_ptr, VOID* buffer_start, ULONG* bytes_copied);
+UINT nx_packet_data_extract_offset(NX_PACKET* packet_ptr, ULONG offset, VOID* buffer_start, ULONG buffer_length, ULONG* bytes_copied);
+UINT nx_packet_length_get(NX_PACKET* packet_ptr, ULONG* length);
+UINT nx_packet_release(NX_PACKET* packet_ptr);
+UINT _nxe_packet_release(NX_PACKET** packet_ptr);
+UINT nx_packet_transmit_release(NX_PACKET* packet_ptr);
+UINT _nxe_packet_transmit_release(NX_PACKET** packet_ptr);
+
+UINT _nx_ip_create(NX_IP* ip_ptr, CHAR* name, ULONG ip_address, ULONG network_mask, NX_PACKET_POOL* default_pool, VOID (*ip_network_driver)(NX_IP_DRIVER*), VOID* memory_ptr, ULONG memory_size, UINT priority);
+UINT _nxe_ip_create(NX_IP* ip_ptr, CHAR* name, ULONG ip_address, ULONG network_mask, NX_PACKET_POOL* default_pool, VOID (*ip_network_driver)(NX_IP_DRIVER*), VOID* memory_ptr, ULONG memory_size, UINT priority, UINT ip_control_block_size);
+UINT nx_ip_delete(NX_IP* ip_ptr);
+UINT nx_ip_address_get(NX_IP* ip_ptr, ULONG* ip_address, ULONG* network_mask);
+UINT nx_ip_gateway_address_set(NX_IP* ip_ptr, ULONG ip_address);
+UINT _nxe_ip_gateway_address_set(NX_IP* ip_ptr, ULONG ip_address);
+UINT nx_ip_gateway_address_get(NX_IP* ip_ptr, ULONG* ip_address);
+UINT nx_ip_interface_physical_address_set(NX_IP* ip_ptr, UINT interface_index, ULONG physical_msw, ULONG physical_lsw, UINT update_mac);
+UINT _nxe_ip_interface_physical_address_set(NX_IP* ip_ptr, UINT interface_index, ULONG physical_msw, ULONG physical_lsw, UINT update_mac);
+UINT nx_ip_status_check(NX_IP* ip_ptr, ULONG needed_status, ULONG* actual_status, ULONG wait_option);
+UINT nx_ip_fragment_enable(NX_IP* ip_ptr);
+UINT _nxe_ip_fragment_enable(NX_IP* ip_ptr);
+
+UINT nx_arp_enable(NX_IP* ip_ptr, VOID* arp_cache_memory, ULONG arp_cache_size);
+UINT _nxe_arp_enable(NX_IP* ip_ptr, VOID* arp_cache_memory, ULONG arp_cache_size);
+UINT nx_icmp_enable(NX_IP* ip_ptr);
+UINT _nxe_icmp_enable(NX_IP* ip_ptr);
+UINT nx_icmp_ping(NX_IP* ip_ptr, ULONG ip_address, CHAR* data_ptr, ULONG data_size, NX_PACKET** response_ptr, ULONG wait_option);
+UINT _nxe_icmp_ping(NX_IP* ip_ptr, ULONG ip_address, CHAR* data_ptr, ULONG data_size, NX_PACKET** response_ptr, ULONG wait_option);
+
+UINT nx_udp_enable(NX_IP* ip_ptr);
+UINT _nxe_udp_enable(NX_IP* ip_ptr);
+UINT _nx_udp_socket_create(NX_IP* ip_ptr, NX_UDP_SOCKET* socket_ptr, CHAR* name, ULONG type_of_service, ULONG fragment, UINT time_to_live, ULONG queue_maximum);
+UINT _nxe_udp_socket_create(NX_IP* ip_ptr, NX_UDP_SOCKET* socket_ptr, CHAR* name, ULONG type_of_service, ULONG fragment, UINT time_to_live, ULONG queue_maximum, UINT udp_socket_size);
+UINT nx_udp_socket_delete(NX_UDP_SOCKET* socket_ptr);
+
+UINT nx_tcp_enable(NX_IP* ip_ptr);
+UINT _nxe_tcp_enable(NX_IP* ip_ptr);
+UINT _nx_tcp_socket_create(NX_IP* ip_ptr, NX_TCP_SOCKET* socket_ptr, CHAR* name, ULONG type_of_service, ULONG fragment, UINT time_to_live, ULONG window_size, VOID (*tcp_urgent_data_callback)(NX_TCP_SOCKET*), VOID (*tcp_disconnect_callback)(NX_TCP_SOCKET*));
+UINT _nxe_tcp_socket_create(NX_IP* ip_ptr, NX_TCP_SOCKET* socket_ptr, CHAR* name, ULONG type_of_service, ULONG fragment, UINT time_to_live, ULONG window_size, VOID (*tcp_urgent_data_callback)(NX_TCP_SOCKET*), VOID (*tcp_disconnect_callback)(NX_TCP_SOCKET*), UINT tcp_socket_size);
+UINT nx_tcp_socket_delete(NX_TCP_SOCKET* socket_ptr);
+UINT nx_tcp_client_socket_bind(NX_TCP_SOCKET* socket_ptr, UINT port, ULONG wait_option);
+UINT _nxe_tcp_client_socket_bind(NX_TCP_SOCKET* socket_ptr, UINT port, ULONG wait_option);
+UINT nx_tcp_client_socket_connect(NX_TCP_SOCKET* socket_ptr, ULONG server_ip, UINT server_port, ULONG wait_option);
+UINT _nxe_tcp_client_socket_connect(NX_TCP_SOCKET* socket_ptr, ULONG server_ip, UINT server_port, ULONG wait_option);
+UINT nx_tcp_server_socket_listen(NX_IP* ip_ptr, UINT port, NX_TCP_SOCKET* socket_ptr, UINT listen_queue_size, VOID (*tcp_listen_callback)(NX_TCP_SOCKET*, UINT));
+UINT _nxe_tcp_server_socket_listen(NX_IP* ip_ptr, UINT port, NX_TCP_SOCKET* socket_ptr, UINT listen_queue_size, VOID (*tcp_listen_callback)(NX_TCP_SOCKET*, UINT));
+UINT nx_tcp_server_socket_accept(NX_TCP_SOCKET* socket_ptr, ULONG wait_option);
+UINT _nxe_tcp_server_socket_accept(NX_TCP_SOCKET* socket_ptr, ULONG wait_option);
+UINT nx_tcp_server_socket_unaccept(NX_TCP_SOCKET* socket_ptr);
+UINT _nxe_tcp_server_socket_unaccept(NX_TCP_SOCKET* socket_ptr);
+UINT nx_tcp_server_socket_relisten(NX_IP* ip_ptr, UINT port, NX_TCP_SOCKET* socket_ptr);
+UINT _nxe_tcp_server_socket_relisten(NX_IP* ip_ptr, UINT port, NX_TCP_SOCKET* socket_ptr);
+UINT nx_tcp_socket_send(NX_TCP_SOCKET* socket_ptr, NX_PACKET* packet_ptr, ULONG wait_option);
+UINT _nxe_tcp_socket_send(NX_TCP_SOCKET* socket_ptr, NX_PACKET** packet_ptr, ULONG wait_option);
+UINT nx_tcp_socket_receive(NX_TCP_SOCKET* socket_ptr, NX_PACKET** packet_ptr, ULONG wait_option);
+UINT _nxe_tcp_socket_receive(NX_TCP_SOCKET* socket_ptr, NX_PACKET** packet_ptr, ULONG wait_option);
+UINT nx_tcp_socket_disconnect(NX_TCP_SOCKET* socket_ptr, ULONG wait_option);
+UINT _nxe_tcp_socket_disconnect(NX_TCP_SOCKET* socket_ptr, ULONG wait_option);
+UINT nx_tcp_socket_peer_info_get(NX_TCP_SOCKET* socket_ptr, ULONG* peer_ip_address, ULONG* peer_port);
+UINT _nxe_tcp_socket_peer_info_get(NX_TCP_SOCKET* socket_ptr, ULONG* peer_ip_address, ULONG* peer_port);
+
+void _nx_ip_packet_deferred_receive(NX_IP* ip_ptr, NX_PACKET* packet_ptr);
+void _nx_arp_packet_deferred_receive(NX_IP* ip_ptr, NX_PACKET* packet_ptr);
+void _nx_rarp_packet_deferred_receive(NX_IP* ip_ptr, NX_PACKET* packet_ptr);
+
+#define nx_packet_pool_create _nx_packet_pool_create
+#define nx_ip_create _nx_ip_create
+#define nx_udp_socket_create _nx_udp_socket_create
+#define nx_tcp_socket_create _nx_tcp_socket_create
+
+#ifdef __cplusplus
+}
+#endif

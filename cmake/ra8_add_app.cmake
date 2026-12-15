@@ -335,11 +335,7 @@ macro(ra8_add_app)
     ${_ra8_lib_extra_off_target}
   )
 
-  if("tflite_micro" IN_LIST _RA8_APP_USES)
-    set_target_properties(${_ra8_elf} PROPERTIES LINKER_LANGUAGE CXX)
-  else()
-    set_target_properties(${_ra8_elf} PROPERTIES LINKER_LANGUAGE C)
-  endif()
+  set_target_properties(${_ra8_elf} PROPERTIES LINKER_LANGUAGE C)
 
   # Libraries whose implementation now lives in Zig contribute no C objects to
   # the command above. Cross-build and link their archives before anything
@@ -457,10 +453,7 @@ macro(ra8_add_app)
   # Each middleware <m> ships a board-port interface library <m>_port_<bus>
   # that carries the RA-specific bridge headers; link it alongside the core.
   set(_ra8_port_lib_threadx "")
-  set(_ra8_port_lib_usbx usbx_port_ra8_usb)
   set(_ra8_port_lib_netxduo netxduo_port_ra8_eth)
-  set(_ra8_port_lib_mbedtls mbedtls_port_ra8_config)
-  set(_ra8_port_lib_levelx levelx_port_ra8_xspi)
   set(_ra8_port_lib_nimble nimble_port_threadx)
   set(_ra8_port_lib_esp_hosted esp_hosted_port_ra8_spi)
 

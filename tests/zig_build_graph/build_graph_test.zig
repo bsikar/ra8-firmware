@@ -313,8 +313,10 @@ test "a middleware's include path is its own, not the app's" {
     try std.testing.expectEqual(@as(usize, 1), dirs.len);
     try std.testing.expectEqualStrings("libs/if/inc", dirs[0]);
 
-    const esp_dirs = mw.includeDirs(arena.allocator(), mw.find("esp_hosted").?);
-    try std.testing.expectEqualStrings("port/esp-hosted/src", esp_dirs[0]);
+    const esp_mw = mw.find("esp_hosted").?;
+    const esp_dirs = mw.includeDirs(arena.allocator(), esp_mw);
+    const esp_sys_dirs = mw.systemIncludeDirs(arena.allocator(), esp_mw);
+    try std.testing.expectEqualStrings("gen:ra8_zig_c6proto:c6proto_headers", esp_sys_dirs[0]);
     try std.testing.expect(indexOf(esp_dirs, "libs/if/inc") != null);
 
     for ([_][]const u8{
@@ -441,27 +443,20 @@ test "EXTRA_SRCS helpers are compiled in, in the order the app names them" {
 }
 
 test "an app-local vendored library exports its defines and system dirs onto the app" {
-    const app_defines = local.appDefines(std.testing.allocator, extra_srcs_app.local);
+    const synth: local.AppLocal = .{
+        .defines = extra_srcs_app.local.defines,
+        .vendored = local.tfPsaCryptoLibrary("tfpsa_sb", "tf_psa_crypto_config_sb.h", &.{"examples/ek_ra8d2/hw_validated/hil/secure_boot_hil/inc"}, false),
+    };
+    const app_defines = local.appDefines(std.testing.allocator, synth);
     defer std.testing.allocator.free(app_defines);
-
-    // The library's PUBLIC set first, then the app target's own PRIVATE one,
-    // the order a real configure's database shows. Missing the first four is
-    // silent: the app is then preprocessed against a different crypto
-    // configuration than the archive it links.
     try std.testing.expectEqual(@as(usize, 5), app_defines.len);
     try std.testing.expectEqualStrings("-DMBEDTLS_CONFIG_FILE=\"mbedtls_config.h\"", app_defines[0]);
     try std.testing.expectEqualStrings("-DRA8_ENABLE_ROOT_OF_TRUST", app_defines[4]);
 
-    // SYSTEM, not ordinary: on the app's -Werror -Wconversion bar the vendor
-    // headers would fail the app's own compile. The app's own inc/ goes first
-    // so tf_psa_crypto_config_sb.h overrides the shared port header (RA8FW-341).
-    const system_dirs = local.appSystemIncludeDirs(extra_srcs_app.local);
+    const system_dirs = local.appSystemIncludeDirs(synth);
     try std.testing.expectEqual(@as(usize, 11), system_dirs.len);
     try std.testing.expectEqualStrings("examples/ek_ra8d2/hw_validated/hil/secure_boot_hil/inc", system_dirs[0]);
-    try std.testing.expectEqualStrings("pkg:tf_psa_crypto/include", system_dirs[1]);
-    try std.testing.expectEqualStrings("port/mbedtls/inc", system_dirs[10]);
 
-    // An app with no CMakeLists of its own takes neither.
     const none = local.appDefines(std.testing.allocator, bare_app.local);
     defer std.testing.allocator.free(none);
     try std.testing.expectEqual(@as(usize, 0), none.len);
@@ -469,7 +464,7 @@ test "an app-local vendored library exports its defines and system dirs onto the
 }
 
 test "a vendored library declared by the app carries no project warning profile" {
-    const lib = extra_srcs_app.local.vendored.?;
+    const lib = local.tfPsaCryptoLibrary("tfpsa_sb", "tf_psa_crypto_config_sb.h", &.{"examples/ek_ra8d2/hw_validated/hil/secure_boot_hil/inc"}, false);
     const flags = local.compileFlags(std.testing.allocator, .{
         .gcc = "arm-none-eabi-gcc",
         .ar = "arm-none-eabi-ar",
@@ -566,53 +561,31 @@ test "the secure half names the CMSE import library, and only it does" {
 /// second, separate executable rather than an embedded blob.
 const ns_image_of = trust_zone_app.ns.?;
 
-test "the NS image's vendored globs take both arms of every filter" {
-    // The two simulators are excluded by the app's own list(FILTER EXCLUDE
-    // REGEX), and the exclusion is a PREFIX on the basename: the neighbouring
-    // real device-stack sources stay.
-    const core = ns_image_of.vendored[0];
+test "the NS image retires vendored globs onto ra8_zig_usb while vendoredSelects filters both arms" {
+    const core: ns.VendoredSet = .{ .dir = "pkg:example/core", .excluded_prefixes = &.{ "ux_dcd_sim_slave_", "ux_hcd_sim_host_" } };
     try std.testing.expect(!ns.vendoredSelects(core, "ux_dcd_sim_slave_initialize.c"));
     try std.testing.expect(!ns.vendoredSelects(core, "ux_hcd_sim_host_entry.c"));
     try std.testing.expect(ns.vendoredSelects(core, "ux_device_stack_initialize.c"));
-    try std.testing.expect(ns.vendoredSelects(core, "ux_utility_memory_allocate.c"));
-    // Headers are never sources, whatever the prefix says.
     try std.testing.expect(!ns.vendoredSelects(core, "ux_device_stack_initialize.h"));
 
-    // The class tree holds 225 drivers and this image wants the CDC-ACM ones,
-    // so the glob is a prefix rather than the directory.
-    const cdc = ns_image_of.vendored[1];
-    try std.testing.expect(ns.vendoredSelects(cdc, "ux_device_class_cdc_acm_read.c"));
-    try std.testing.expect(!ns.vendoredSelects(cdc, "ux_device_class_storage_read.c"));
-
-    // Prefix glob filtering still excludes unrelated C files and non-C sources.
-    const bridge_glob: ns.VendoredSet = .{ .dir = "port/usbx/src", .prefix = "ux_dcd_ra8_usb" };
+    const bridge_glob: ns.VendoredSet = .{ .dir = "libs/ra8_zig_usb/src", .prefix = "ux_dcd_ra8_usb" };
     try std.testing.expect(ns.vendoredSelects(bridge_glob, "ux_dcd_ra8_usb_ep.c"));
     try std.testing.expect(!ns.vendoredSelects(bridge_glob, "ux_dcd_ra8_usb.zig"));
-    try std.testing.expect(!ns.vendoredSelects(bridge_glob, "ux_hcd_ra8_usb.c"));
-    try std.testing.expect(!ns.vendoredSelects(bridge_glob, "ux_device_class_storage_inquiry.c"));
-    try std.testing.expectEqual(@as(usize, 2), ns_image_of.vendored.len);
+    try std.testing.expectEqual(@as(usize, 0), ns_image_of.vendored.len);
     try std.testing.expectEqual(@as(usize, 1), ns_image_of.zig_sources.len);
-    try std.testing.expectEqualStrings("port/usbx/src/ux_dcd_ra8_usb.zig", ns_image_of.zig_sources[0]);
+    try std.testing.expectEqualStrings("libs/ra8_zig_usb/src/ux_dcd_ra8_usb.zig", ns_image_of.zig_sources[0]);
 }
 
-test "the NS suppressions are only on the vendored sets" {
-    try std.testing.expectEqual(@as(usize, 2), ns_image_of.vendored[0].suppressions.len);
-    try std.testing.expectEqualStrings("-Wno-discarded-qualifiers", ns_image_of.vendored[0].suppressions[0]);
-    try std.testing.expectEqualStrings("-Wno-cast-align", ns_image_of.vendored[0].suppressions[1]);
-    try std.testing.expectEqual(@as(usize, 2), ns_image_of.vendored[1].suppressions.len);
-
-    // A suppression rides at the END of the unit's flag list, after the
-    // warning profile it is excusing, or it suppresses nothing.
+test "the NS suppressions ride last after the warning profile when present" {
+    const sample_suppressions = [_][]const u8{ "-Wno-discarded-qualifiers", "-Wno-cast-align" };
     const warnings = [_][]const u8{ "-Wall", "-Werror", "-Wcast-align" };
-    // These helpers hand back an ArrayList's items, whose capacity need not
-    // equal its length, so the test owns an arena rather than freeing slices.
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();
     const flags = ns.compileFlags(
         arena.allocator(),
         &.{"-std=gnu2x"},
         &warnings,
-        .{ .path = "x.c", .suppressions = ns_image_of.vendored[0].suppressions },
+        .{ .path = "x.c", .suppressions = &sample_suppressions },
     );
     try std.testing.expectEqualStrings("-Wno-cast-align", flags[flags.len - 1]);
     // And the raw target's dialect options land BEFORE the profile here, the
@@ -662,9 +635,11 @@ test "the NS image's own sources are exactly the AUX_SRCS the secure image exclu
     try std.testing.expect(ns_image_of.linker_script == null);
     // The compose facade is Zig, so the NS image must name its archive; and
     // the MSTP gate is Zig in ra8_hal's archive, so it names ra8_hal's too.
-    try std.testing.expectEqual(@as(usize, 2), ns_image_of.zig_libraries.len);
-    try std.testing.expectEqualStrings("ra8_usb_pal", ns_image_of.zig_libraries[0]);
-    try std.testing.expectEqualStrings("ra8_hal", ns_image_of.zig_libraries[1]);
+    try std.testing.expectEqual(@as(usize, 3), ns_image_of.zig_archives.len);
+    try std.testing.expectEqualStrings("ra8_zig_usb_compat", ns_image_of.zig_archives[0].artifact);
+    try std.testing.expectEqualStrings("ra8_usb_pal", ns_image_of.zig_archives[1].artifact);
+    try std.testing.expectEqualStrings("ra8_hal", ns_image_of.zig_archives[2].artifact);
+    try std.testing.expect(ns_image_of.zig_archives[2].periph_ns_alias);
     try std.testing.expect(!ns_image_of.xip);
     try std.testing.expectEqualStrings("-nostartfiles", ns_image_of.link_flags[0]);
 }

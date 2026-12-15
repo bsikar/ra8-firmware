@@ -30,7 +30,7 @@ target_include_directories(
           # points and their result struct; this test consumes that contract instead
           # of restating it, so the library's src/ has to be reachable.
           ${FW_ROOT}/apps/shared_libs/epub/src
-          ${FW_ROOT}/apps/shared_libs/third_party/stb
+          ${FW_ROOT}/libs/ra8_zig_imgdec/inc ${FW_ROOT}/libs/ra8_zig_ttf/inc
           ${CMAKE_CURRENT_SOURCE_DIR}/mocks/inc
 )
 add_test(NAME test_epub_xml_shim COMMAND test_epub_xml_shim)

@@ -51,7 +51,7 @@ if(TARGET wifi_hal_join.elf)
   target_sources(wifi_hal_join.elf PRIVATE ${_c6_nx_src} "${_dhcp_src}")
   target_include_directories(
     wifi_hal_join.elf PRIVATE "${_d}/examples/ek_ra8d2/common/network_provision/inc"
-                              "${_d}/port/netxduo/inc" "${_nx_dir}/addons/dhcp"
+                              "${_d}/libs/ra8_zig_tcpip/inc" "${_nx_dir}/addons/dhcp"
   )
   # The IP bring-up and its C6 provider now live in port/netxduo rather than in
   # this application's wifi_hal_ip.c; netxduo_ipif_wifi already pulls in

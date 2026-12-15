@@ -454,9 +454,7 @@ fn translateHeaders(
     for (paths.test_shared_include_dirs) |dir| {
         translator.addIncludePath(b.path(dir));
     }
-    for (paths.common_include_dirs) |dir| {
-        translator.addIncludePath(b.path(dir));
-    }
+    paths.addTranslatorCommonIncludes(b, &translator);
     return translator.mod;
 }
 
@@ -502,7 +500,7 @@ pub fn wireCoreIfHostSuites(b: *std.Build, ctx: special_tests.SpecialContext) us
             for (spec.extra_include_dirs) |dir| {
                 test_mod.addIncludePath(b.path(dir));
             }
-            paths.addCommonIncludes(b, test_mod, ctx.bundle.esp_hosted);
+            paths.addCommonIncludes(b, test_mod, ctx.bundle.c6proto);
             for (spec.extra_c_sources) |src| {
                 test_mod.addCSourceFile(.{
                     .file = b.path(src),

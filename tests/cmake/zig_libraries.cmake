@@ -1073,14 +1073,6 @@ ra8_add_zig_library(
   # and the protobuf-c runtime (RA8FW-1268: previously only the hand-registered
   # c6link/wifi suites compiled them, and the other ~1,400 consumers failed to
   # link).
-  SOUP_SOURCES
-  ${RA8_ESP_HOSTED_HOST_DIR}/common/proto/esp_hosted_rpc.pb-c.c
-  ${RA8_PROTOBUF_C_DIR}/protobuf-c/protobuf-c.c
-  SOUP_INCLUDE_DIRS
-  ${RA8_ESP_HOSTED_HOST_DIR}/common
-  ${RA8_ESP_HOSTED_HOST_DIR}/common/transport
-  ${RA8_ESP_HOSTED_HOST_DIR}/common/proto
-  ${RA8_PROTOBUF_C_DIR}
 )
 
 # Partly migrated (RA8FW-497): ported ra8_hal units, beside its remaining C.
@@ -1088,12 +1080,9 @@ ra8_add_zig_library(
   NAME
   ra8_esp_hosted_host
   ZIG_ROOT
-  ${FW_ROOT}/port/esp-hosted
+  ${FW_ROOT}/libs/ra8_zig_c6proto
   LIBRARY_NAME
   ra8_esp_hosted_host
-  ZIG_OPTIONS
-  "-Desp-hosted-root=${RA8_ESP_HOSTED_HOST_DIR}"
-  "-Dprotobuf-c-root=${RA8_PROTOBUF_C_DIR}"
 )
 
 ra8_add_zig_library(
@@ -1130,22 +1119,11 @@ ra8_add_zig_library(
 # (src/ra8_webp_abi.zig + the imgdec adapter) behind the unchanged
 # inc/ra8_webp.h ABI; the vendored libwebp TUs it drives still compile on
 # the C side, inside ra8_core_hal.
-ra8_add_zig_library(
-  NAME
-  webp
-  ZIG_ROOT
-  ${FW_ROOT}/apps/shared_libs/webp
-  LIBRARY_NAME
-  webp
-)
-ra8_add_zig_library(
-  NAME
-  vfs_compress
-  ZIG_ROOT
-  ${FW_ROOT}/apps/shared_libs/compress
-  LIBRARY_NAME
-  vfs_compress
-)
+ra8_add_zig_library(NAME webp ZIG_ROOT ${FW_ROOT}/apps/shared_libs/webp LIBRARY_NAME webp)
+ra8_add_zig_library(NAME ra8_zig_imgdec_stb ZIG_ROOT ${FW_ROOT}/libs/ra8_zig_imgdec LIBRARY_NAME ra8_zig_imgdec_stb)
+ra8_add_zig_library(NAME ra8_zig_ttf_stb_arena ZIG_ROOT ${FW_ROOT}/libs/ra8_zig_ttf LIBRARY_NAME ra8_zig_ttf_stb_arena)
+ra8_add_zig_library(NAME vfs_compress ZIG_ROOT ${FW_ROOT}/apps/shared_libs/compress LIBRARY_NAME vfs_compress)
+ra8_add_zig_library(NAME zig_deflate_miniz ZIG_ROOT ${FW_ROOT}/apps/shared_libs/zig_deflate LIBRARY_NAME zig_deflate_miniz)
 ra8_add_zig_library(
   NAME
   ra8_net_provision
@@ -1399,7 +1377,7 @@ ra8_add_zig_library(
   NAME
   ra8_nimble_c6link
   ZIG_ROOT
-  ${FW_ROOT}/port/nimble
+  ${FW_ROOT}/libs/ra8_zig_ble
   LIBRARY_NAME
   ra8_nimble_c6link
 )

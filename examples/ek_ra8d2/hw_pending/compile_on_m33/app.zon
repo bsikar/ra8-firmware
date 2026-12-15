@@ -13,10 +13,7 @@
         .entry_language = .zig,
         .shared_sources = .{},
         .zig_libraries = .{"ra8_hal"},
-        .suppressed_sources = .{.{
-            .path = "apps/shared_libs/third_party/miniz/miniz.c",
-            .suppressions = .{"-fno-strict-aliasing"},
-        }},
+        .suppressed_sources = .{},
         .linker_script = "linker_script_cpu1.ld",
         .extra_include_dirs = .{
             "apps/shared_libs/book/inc",
@@ -28,7 +25,7 @@
             "libs/ra8_imgdec/inc",
             "libs/ra8_fs/inc",
             "apps/shared_libs/xml/inc",
-            "apps/shared_libs/third_party/miniz",
+            "gen:zig_deflate:miniz_headers",
         },
         .extra_defines = .{
             "-DRA8_LOG_LEVEL=0",
@@ -45,6 +42,7 @@
             .{ .dep = "epub", .artifact = "ra8_epub_xml" },
             .{ .dep = "epub", .artifact = "ra8_epub_toc" },
             .{ .dep = "epub", .artifact = "ra8_epub_miniz" },
+            .{ .dep = "zig_deflate", .artifact = "zig_deflate_miniz" },
             .{ .dep = "epub", .artifact = "ra8_epub_img_import" },
             .{ .dep = "epub", .artifact = "ra8_epub" },
             .{ .dep = "rabook_compile", .artifact = "rabook_compile_no_raster" },

@@ -8,7 +8,6 @@ const Translator = @import("translate_c").Translator;
 const fs_glob = @import("fs_glob.zig");
 const paths = @import("paths.zig");
 const special = @import("special_tests.zig");
-const special_wireless_cxx = @import("special_wireless_cxx.zig");
 
 const SuiteSpec = struct {
     suite: []const u8,
@@ -19,6 +18,7 @@ const SuiteSpec = struct {
     extra_include_dirs: []const []const u8 = &.{},
     extra_c_sources: []const []const u8 = &.{},
     needs_c6link: bool = false,
+    needs_ble: bool = false,
     needs_nimble: bool = false,
     wrap_symbols: []const []const u8 = &.{},
 };
@@ -444,9 +444,10 @@ const specs = [_]SuiteSpec{
         \\#include "esp_hosted_rpc.pb-c.h"
         \\
         ,
-        .extra_include_dirs = &.{"../port/nimble/inc"},
+        .extra_include_dirs = &.{},
         .extra_c_sources = &.{},
         .needs_c6link = true,
+        .needs_ble = true,
     },
     .{
         .suite = "wireless",
@@ -467,13 +468,13 @@ const specs = [_]SuiteSpec{
         \\
         ,
         .extra_include_dirs = &.{
-            "../port/nimble/inc",
             "../examples/ek_ra8d2/hw_validated/c6/c6_ble_hci/inc",
         },
         .extra_c_sources = &.{
             "../examples/ek_ra8d2/hw_validated/c6/c6_ble_hci/src/c6_ble_core.zig",
         },
         .needs_c6link = true,
+        .needs_ble = true,
     },
     .{
         .suite = "wireless",
@@ -501,12 +502,12 @@ const specs = [_]SuiteSpec{
         .extra_include_dirs = &.{
             "wireless/inc/nimble_host",
             "../examples/ek_ra8d2/hw_validated/c6/c6_ble_nimble/inc",
-            "../port/nimble/inc",
         },
         .extra_c_sources = &.{
             "../examples/ek_ra8d2/hw_validated/c6/c6_ble_nimble/src/c6_ble_nimble_core.zig",
         },
         .needs_c6link = true,
+        .needs_ble = true,
         .needs_nimble = true,
     },
     .{
@@ -537,24 +538,10 @@ const specs = [_]SuiteSpec{
     },
 };
 
-const nimble_inc_subdirs = [_][]const u8{
-    "nimble/include",
-    "nimble/host/include",
-    "nimble/host/services/bas/include",
-    "nimble/host/services/dis/include",
-    "nimble/host/services/gap/include",
-    "nimble/host/services/gatt/include",
-    "nimble/host/store/config/include",
-    "nimble/host/util/include",
-    "nimble/transport/include",
-    "porting/nimble/include",
-};
-
 fn translateHeaders(
     b: *std.Build,
     ctx: special.SpecialContext,
     translate_c_dep: *std.Build.Dependency,
-    nimble_opt: ?*std.Build.Dependency,
     spec: SuiteSpec,
     idx: usize,
 ) *std.Build.Module {
@@ -575,17 +562,14 @@ fn translateHeaders(
     translator.defineCMacro("nullptr", "((void*)0)");
     for (spec.extra_include_dirs) |dir| translator.addIncludePath(b.path(dir));
     for (paths.test_shared_include_dirs) |dir| translator.addIncludePath(b.path(dir));
-    for (paths.common_include_dirs) |dir| translator.addIncludePath(b.path(dir));
+    paths.addTranslatorCommonIncludes(b, &translator);
     if (spec.needs_c6link) {
-        for (paths.esp_hosted_include_subdirs) |sub| translator.addIncludePath(ctx.bundle.esp_hosted.path(sub));
+        paths.addC6ProtoIncludes(&translator, ctx.bundle.c6proto);
         translator.addIncludePath(b.path("../libs/ra8_c6link/inc"));
         translator.addIncludePath(b.path("../libs/ra8_c6link/src"));
-        translator.addIncludePath(ctx.bundle.protobuf_c.path("."));
     }
-    if (spec.needs_nimble) {
-        if (nimble_opt) |nimble| {
-            for (nimble_inc_subdirs) |sub| translator.addIncludePath(nimble.path(sub));
-        }
+    if (spec.needs_ble) {
+        paths.addBleIncludes(&translator, ctx.bundle.zig_archives.ra8_zig_ble_dep);
     }
     return translator.mod;
 }
@@ -602,19 +586,12 @@ pub fn wireWirelessNetSuites(b: *std.Build, ctx: special.SpecialContext) usize {
     if (!wanted_any) return 0;
 
     const translate_c_dep = b.dependency("translate_c", .{});
-    const nimble_opt = b.lazyDependency("nimble", .{});
-    var nimble_lib: ?*std.Build.Step.Compile = null;
     var count: usize = 0;
 
     for (specs, 0..) |spec, idx| {
         const suites: []const []const u8 = if (spec.extra_suite) |es| &.{ spec.suite, es } else &.{spec.suite};
         if (!special.matchesAnySuite(ctx, spec.name, suites)) continue;
-        if (spec.needs_nimble and nimble_opt == null) continue;
-        if (spec.needs_nimble and nimble_lib == null) {
-            nimble_lib = special_wireless_cxx.buildNimbleHostLib(b, ctx.target, ctx.c_optimize, nimble_opt.?);
-        }
-
-        const c_mod = translateHeaders(b, ctx, translate_c_dep, nimble_opt, spec, idx);
+        const c_mod = translateHeaders(b, ctx, translate_c_dep, spec, idx);
         const test_mod = b.createModule(.{
             .root_source_file = b.path(spec.root_source),
             .target = ctx.target,
@@ -626,18 +603,17 @@ pub fn wireWirelessNetSuites(b: *std.Build, ctx: special.SpecialContext) usize {
         test_mod.addImport("ra8_io", ctx.bundle.zig_archives.ra8_io.root_module);
 
         for (spec.extra_include_dirs) |dir| test_mod.addIncludePath(b.path(dir));
-        paths.addCommonIncludes(b, test_mod, ctx.bundle.esp_hosted);
+        paths.addCommonIncludes(b, test_mod, ctx.bundle.c6proto);
         if (spec.needs_c6link) {
             test_mod.addIncludePath(b.path("../libs/ra8_c6link/inc"));
             test_mod.addIncludePath(b.path("../libs/ra8_c6link/src"));
-            test_mod.addIncludePath(ctx.bundle.protobuf_c.path("."));
             const c6_c = fs_glob.globBySuffix(b, "../libs/ra8_c6link/src", ".c", false, &.{});
             if (c6_c.len > 0) {
                 test_mod.addCSourceFiles(.{ .root = b.path("../libs/ra8_c6link/src"), .files = c6_c, .flags = &paths.special_test_c_flags });
             }
         }
-        if (spec.needs_nimble) {
-            for (nimble_inc_subdirs) |sub| test_mod.addIncludePath(nimble_opt.?.path(sub));
+        if (spec.needs_ble) {
+            paths.addBleIncludes(test_mod, ctx.bundle.zig_archives.ra8_zig_ble_dep);
         }
         for (spec.extra_c_sources) |src| {
             if (std.mem.endsWith(u8, src, ".zig")) {
@@ -670,7 +646,7 @@ pub fn wireWirelessNetSuites(b: *std.Build, ctx: special.SpecialContext) usize {
             link_cmd.addArtifactArg(obj);
             link_cmd.addArtifactArg(ctx.bundle.fake_mmap_obj);
             if (ctx.target.result.os.tag == .linux) link_cmd.addArg("-Wl,--start-group");
-            link_cmd.addArtifactArg(ctx.bundle.lib);
+            if (ctx.bundle.lib) |lib| link_cmd.addArtifactArg(lib);
             link_cmd.addArtifactArg(ctx.bundle.mocks_lib);
             for (ctx.bundle.zig_archives.standard) |archive| link_cmd.addArtifactArg(archive);
             if (ctx.target.result.os.tag == .linux) link_cmd.addArg("-Wl,--end-group");
@@ -687,14 +663,8 @@ pub fn wireWirelessNetSuites(b: *std.Build, ctx: special.SpecialContext) usize {
                 exe.root_module.linkLibrary(ctx.bundle.c6_model);
             }
             if (spec.needs_nimble) {
-                if (b.lazyDependency("ra8_nimble_c6link", .{
-                    .target = ctx.target,
-                    .optimize = ctx.c_optimize,
-                    .@"with-host-port" = true,
-                })) |hp| {
-                    exe.root_module.linkLibrary(hp.artifact("ra8_nimble_host_port"));
-                }
-                exe.root_module.linkLibrary(nimble_lib.?);
+                exe.root_module.linkLibrary(ctx.bundle.zig_archives.ra8_zig_ble_dep.artifact("ra8_zig_ble_compat"));
+                exe.root_module.linkLibrary(ctx.bundle.zig_archives.ra8_zig_ble_dep.artifact("ra8_nimble_host_port"));
             }
             ctx.bundle.attach(exe, ctx.target);
             ctx.build_step.dependOn(&exe.step);

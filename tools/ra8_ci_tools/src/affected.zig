@@ -83,15 +83,11 @@ fn findOwningModule(alloc: std.mem.Allocator, p: []const u8, modules: *const std
 }
 
 fn mapThirdPartySharedLib(p: []const u8, modules: *const std.StringHashMap(void), out: *std.StringHashMap(void)) !bool {
-    if (std.mem.startsWith(u8, p, "apps/shared_libs/third_party/miniz/")) {
+    if (std.mem.startsWith(u8, p, "apps/shared_libs/zig_deflate/")) {
         if (modules.contains("apps/shared_libs/epub")) try out.put("apps/shared_libs/epub", {});
         return true;
     }
-    if (std.mem.startsWith(u8, p, "apps/shared_libs/third_party/xz_embedded/")) {
-        if (modules.contains("apps/shared_libs/unarch")) try out.put("apps/shared_libs/unarch", {});
-        return true;
-    }
-    if (std.mem.startsWith(u8, p, "apps/shared_libs/third_party/stb/")) {
+    if (std.mem.startsWith(u8, p, "libs/ra8_zig_imgdec/") or std.mem.startsWith(u8, p, "libs/ra8_zig_ttf/")) {
         if (modules.contains("apps/shared_libs/reflow")) try out.put("apps/shared_libs/reflow", {});
         if (modules.contains("apps/shared_libs/rabook_compile")) try out.put("apps/shared_libs/rabook_compile", {});
         return true;

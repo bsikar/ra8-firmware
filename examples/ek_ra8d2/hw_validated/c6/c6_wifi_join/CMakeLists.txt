@@ -53,7 +53,7 @@ if(TARGET c6_wifi_join.elf)
   target_sources(c6_wifi_join.elf PRIVATE ${_c6_nx_src} "${_dhcp_src}")
   target_include_directories(
     c6_wifi_join.elf PRIVATE "${_d}/examples/ek_ra8d2/common/network_provision/inc"
-                             "${_d}/port/netxduo/inc" "${_nx_dir}/addons/dhcp"
+                             "${_d}/libs/ra8_zig_tcpip/inc" "${_nx_dir}/addons/dhcp"
   )
   # c6_join_net.c binds through ra8_ipif / ra8_ipif_wifi in port/netxduo, the
   # same bring-up wifi_hal_join uses; netxduo_ipif_wifi pulls in netxduo_ipif

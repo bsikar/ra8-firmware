@@ -60,7 +60,7 @@ fn translateHeaders(
     translator.defineCMacro("RA8_FREESTANDING", "1");
     translator.defineCMacro("TX_INCLUDE_USER_DEFINE_FILE", "1");
 
-    const netxduo = b.dependency("netxduo", .{});
+    const tcpip = b.dependency("ra8_zig_tcpip", .{});
 
     translator.addIncludePath(b.path("inc"));
     translator.addIncludePath(b.path("../network_provision/inc"));
@@ -79,13 +79,10 @@ fn translateHeaders(
         _ = rtos_wf.addCopyFile(b.path(b.fmt("../../../../libs/ra8_zig_rtos/inc/{s}.in", .{h})), h);
     }
     translator.addIncludePath(rtos_wf.getDirectory());
-    translator.addIncludePath(b.path("../../../../port/netxduo/inc"));
-    translator.addIncludePath(b.path("../../../../port/esp-hosted/inc"));
-    translator.addSystemIncludePath(netxduo.path("common/inc"));
-    translator.addSystemIncludePath(netxduo.path("crypto_libraries/inc"));
-    translator.addSystemIncludePath(netxduo.path("nx_secure/inc"));
-    translator.addSystemIncludePath(netxduo.path("ports/cortex_m85/gnu/inc"));
-    translator.addSystemIncludePath(netxduo.path("addons/dhcp"));
+    translator.addIncludePath(tcpip.namedWriteFiles("tcpip_headers").getDirectory());
+    const c6proto = b.dependency("ra8_zig_c6proto", .{});
+    translator.addIncludePath(c6proto.namedWriteFiles("c6proto_headers").getDirectory());
+    translator.addIncludePath(c6proto.namedWriteFiles("c6proto_idf_headers").getDirectory());
     translator.addSystemIncludePath(libc_shim.getDirectory());
     return translator.mod;
 }

@@ -88,16 +88,13 @@ fn translateRpc(
     optimize: std.lang.OptimizeMode,
     core_include_dir: std.Build.LazyPath,
 ) ?*std.Build.Module {
-    const esp = b.lazyDependency("esp_hosted", .{}) orelse return null;
-    const protobuf = b.lazyDependency("protobuf_c", .{}) orelse return null;
+    const c6proto = b.lazyDependency("ra8_zig_c6proto", .{}) orelse return null;
     const rpc = translate(b, target, optimize, core_include_dir, "c6link_rpc_c.h", rpc_header);
     rpc.defineCMacro("RA8_FREESTANDING", "1");
     rpc.defineCMacro("alignas", "_Alignas");
     rpc.addIncludePath(b.path("src"));
-    rpc.addIncludePath(esp.path("common"));
-    rpc.addIncludePath(esp.path("common/transport"));
-    rpc.addIncludePath(esp.path("common/proto"));
-    rpc.addIncludePath(protobuf.path("."));
+    rpc.addIncludePath(c6proto.namedWriteFiles("c6proto_headers").getDirectory());
+    rpc.addIncludePath(c6proto.namedWriteFiles("c6proto_idf_headers").getDirectory());
     return rpc.mod;
 }
 

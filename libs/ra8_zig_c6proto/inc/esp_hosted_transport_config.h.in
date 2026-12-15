@@ -1,0 +1,36 @@
+#ifndef __ESP_HOSTED_TRANSPORT_CONFIG_H__
+#define __ESP_HOSTED_TRANSPORT_CONFIG_H__
+
+#include <stdbool.h>
+#include <stdint.h>
+#include "esp_err.h"
+
+typedef enum {
+	ESP_TRANSPORT_OK = ESP_OK,
+	ESP_TRANSPORT_ERR_INVALID_ARG = ESP_ERR_INVALID_ARG,
+	ESP_TRANSPORT_ERR_ALREADY_SET = ESP_ERR_NOT_ALLOWED,
+	ESP_TRANSPORT_ERR_INVALID_STATE = ESP_ERR_INVALID_STATE,
+} esp_hosted_transport_err_t;
+
+typedef struct {
+	void *port;
+	int pin;
+} gpio_pin_t;
+
+struct esp_hosted_spi_config {
+	gpio_pin_t pin_mosi;
+	gpio_pin_t pin_miso;
+	gpio_pin_t pin_sclk;
+	gpio_pin_t pin_cs;
+	gpio_pin_t pin_handshake;
+	gpio_pin_t pin_data_ready;
+	gpio_pin_t pin_reset;
+	uint16_t tx_queue_size;
+	uint16_t rx_queue_size;
+	uint8_t mode;
+	uint32_t clk_mhz;
+};
+
+struct esp_hosted_spi_config esp_hosted_get_default_spi_config(void);
+
+#endif

@@ -32,6 +32,10 @@ const zig_only_test_deps = [_][]const u8{
     "ra8_display_pal",
     "ra8_ftl",
     "ra8_box_pair_zig",
+    "ra8_zig_npu",
+    "ra8_zig_levelx",
+    "ra8_zig_tls",
+    "ra8_zig_c6proto",
 };
 
 /// Wire `test` steps for the Zig-only-tested slice archives and all migrated

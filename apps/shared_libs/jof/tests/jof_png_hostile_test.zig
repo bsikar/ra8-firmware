@@ -330,7 +330,7 @@ test "png hostile: grid cap + pixel-path arena exhaustion" {
     internalPutChunk("IEND", null, 0);
     try testing.expectEqual(
         c.k_ra8_err_invalid_size,
-        internalCraftProduceWith(c.k_t_tile, c.k_t_tile, c.k_jof_codec_deflate, 340 * 1024),
+        internalCraftProduceWith(c.k_t_tile, c.k_t_tile, c.k_jof_codec_deflate, 250 * 1024),
     );
 }
 

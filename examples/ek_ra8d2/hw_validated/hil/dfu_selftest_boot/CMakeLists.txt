@@ -41,16 +41,6 @@ ra8_add_app(
        SRAM_TEXT
        ra8_flash.c
 )
-include(${_d}/cmake/tf_psa_crypto.cmake)
-ra8_add_tf_psa_crypto(
-  tfpsa_dfu_selftest
-  CONFIG
-  "tf_psa_crypto_config_dfu.h"
-  CONFIG_INCLUDE_DIRS
-  ${_d}/examples/ek_ra8d2/hw_validated/hil/dfu_bootloader/inc
-  P256M
-)
-target_link_libraries(dfu_selftest_boot.elf PRIVATE tfpsa_dfu_selftest)
 target_include_directories(
   dfu_selftest_boot.elf PRIVATE ${_d}/libs/ra8_psa_crypto/inc ${_d}/libs/ra8_dfu/inc
 )

@@ -9,43 +9,23 @@ const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
 const Translator = @import("translate_c").Translator;
 
-fn addMinizLibrary(
+fn addMinizZigLibrary(
     b: *std.Build,
     name: []const u8,
+    zig_deflate_dep: *std.Build.Dependency,
+    mod_name: []const u8,
     target: std.Build.ResolvedTarget,
-    optimize: std.lang.OptimizeMode,
-    extra_defines: []const []const u8,
 ) *std.Build.Step.Compile {
-    const mod = b.createModule(.{
-        .target = target,
-        .optimize = optimize,
-        .sanitize_c = .off,
-        .pic = true,
-    });
-    if (target.result.os.tag != .freestanding) mod.link_libc = true;
-    var flags: std.ArrayList([]const u8) = .empty;
-    flags.appendSlice(b.allocator, &.{
-        "-std=gnu23",
-        "-Wall",
-        "-Wextra",
-        "-Werror",
-        "-Wno-unused-parameter",
-        "-fno-strict-aliasing",
-        "-DMINIZ_NO_STDIO",
-        "-DMINIZ_NO_TIME",
-    }) catch @panic("OOM");
-    flags.appendSlice(b.allocator, extra_defines) catch @panic("OOM");
-    mod.addCSourceFile(.{
-        .file = b.path("../third_party/miniz/miniz.c"),
-        .flags = flags.items,
-    });
-    mod.addIncludePath(b.path("../third_party/miniz"));
+    const mod = zig_deflate_dep.module(mod_name);
     const lib = b.addLibrary(.{
         .name = name,
         .linkage = .static,
         .root_module = mod,
     });
-    lib.installHeader(b.path("../third_party/miniz/miniz.h"), "miniz.h");
+    lib.bundle_compiler_rt = target.result.os.tag != .freestanding;
+    lib.link_function_sections = true;
+    lib.link_data_sections = true;
+    lib.installHeader(zig_deflate_dep.namedWriteFiles("miniz_headers").getDirectory().path(b, "miniz.h"), "miniz.h");
     return lib;
 }
 
@@ -57,16 +37,18 @@ pub fn build(b: *std.Build) void {
     const ra8_fs_mod = b.dependency("ra8_fs", .{ .target = target, .optimize = optimize }).module("ra8_fs");
     const ra8_io_mod = b.dependency("ra8_io", .{ .target = target, .optimize = optimize }).module("ra8_io");
 
-    const miniz_include = b.addNamedWriteFiles("miniz_include");
-    _ = miniz_include.addCopyFile(b.path("../third_party/miniz/miniz.h"), "miniz.h");
+    const zig_deflate_dep = b.dependency("zig_deflate", .{
+        .target = target,
+        .optimize = optimize,
+    });
 
-    // Owned vendored miniz flavors (host/hosted builds consume via artifact()):
-    // - "miniz": lean deflate/inflate without archive APIs or libc malloc
-    // - "miniz_archive": reader build keeping zip archive APIs without malloc
-    // - "miniz_host": host test build keeping malloc + archive APIs
-    const miniz_lib = addMinizLibrary(b, "miniz", target, optimize, &.{ "-DMINIZ_NO_ARCHIVE_APIS", "-DMINIZ_NO_MALLOC" });
-    const miniz_archive_lib = addMinizLibrary(b, "miniz_archive", target, optimize, &.{"-DMINIZ_NO_MALLOC"});
-    const miniz_host_lib = addMinizLibrary(b, "miniz_host", target, optimize, &.{});
+    const miniz_include = b.addNamedWriteFiles("miniz_include");
+    _ = miniz_include.addCopyFile(zig_deflate_dep.namedWriteFiles("miniz_headers").getDirectory().path(b, "miniz.h"), "miniz.h");
+
+    // First-party Zig miniz C-ABI compatibility archives backed by zig_deflate:
+    const miniz_lib = addMinizZigLibrary(b, "miniz", zig_deflate_dep, "miniz_compat_core", target);
+    const miniz_archive_lib = addMinizZigLibrary(b, "miniz_archive", zig_deflate_dep, "miniz_compat_archive", target);
+    const miniz_host_lib = addMinizZigLibrary(b, "miniz_host", zig_deflate_dep, "miniz_compat_archive", target);
     if (target.result.os.tag != .freestanding) {
         b.installArtifact(miniz_lib);
         b.installArtifact(miniz_archive_lib);
@@ -147,9 +129,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    const patch_miniz = b.addSystemCommand(&.{ "sh", "-c", "{ echo '#ifndef RA8_PATCHED_MINIZ_H'; echo '#define RA8_PATCHED_MINIZ_H'; sed 's/#pragma once//g' \"$1\"; echo '#endif'; } > \"$2\"", "--" });
-    patch_miniz.addFileArg(b.path("../third_party/miniz/miniz.h"));
-    const patched_miniz_h = patch_miniz.addOutputFileArg("miniz.h");
+
     const miniz_hdr = b.addWriteFiles().add("miniz_probe_c.h",
         \\#define MINIZ_NO_STDIO 1
         \\#define MINIZ_NO_TIME 1
@@ -164,7 +144,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
         .link_libc = target.result.os.tag != .freestanding,
     });
-    miniz_translator.addIncludePath(patched_miniz_h.dirname());
+    miniz_translator.addIncludePath(miniz_include.getDirectory());
 
     compress_test_module.addImport("compress", compress_test_under);
     compress_test_module.addImport("miniz_c", miniz_translator.mod);

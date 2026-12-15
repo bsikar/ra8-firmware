@@ -415,11 +415,11 @@ const common_suites = [_]SuiteSpec{
 fn addCommonTranslatorIncludes(
     b: *std.Build,
     translator: Translator,
-    esp_hosted: *std.Build.Dependency,
+    c6proto: *std.Build.Dependency,
 ) void {
     for (paths.test_shared_include_dirs) |dir| translator.addIncludePath(b.path(dir));
-    for (paths.common_include_dirs) |dir| translator.addIncludePath(b.path(dir));
-    for (paths.esp_hosted_include_subdirs) |sub| translator.addIncludePath(esp_hosted.path(sub));
+    paths.addTranslatorCommonIncludes(b, &translator);
+    paths.addC6ProtoIncludes(&translator, c6proto);
 }
 
 pub fn wireEpubAndUnarchTests(b: *std.Build, ctx: special.SpecialContext) usize {
@@ -431,7 +431,7 @@ pub fn wireEpubAndUnarchTests(b: *std.Build, ctx: special.SpecialContext) usize 
     // Strip `#pragma once` from third_party/miniz/miniz.h into an isolated cache dir
     // so Aro translate-c retains every mz_* declaration without editing vendored files.
     const patch_miniz = b.addSystemCommand(&.{ "sh", "-c", "{ echo '#ifndef RA8_PATCHED_MINIZ_H'; echo '#define RA8_PATCHED_MINIZ_H'; sed 's/#pragma once//g' \"$1\"; echo '#endif'; } > \"$2\"", "--" });
-    patch_miniz.addFileArg(b.path("../apps/shared_libs/third_party/miniz/miniz.h"));
+    patch_miniz.addFileArg(b.dependency("zig_deflate", .{}).namedWriteFiles("miniz_headers").getDirectory().path(b, "miniz.h"));
     const patched_miniz_h = patch_miniz.addOutputFileArg("miniz.h");
     const patched_miniz_dir = patched_miniz_h.dirname();
 
@@ -461,7 +461,7 @@ pub fn wireEpubAndUnarchTests(b: *std.Build, ctx: special.SpecialContext) usize 
         translator.defineCMacro("nullptr", "((void*)0)");
         if (spec.needs_miniz_patch) translator.addIncludePath(patched_miniz_dir);
         for (spec.extra_include_dirs) |inc| translator.addIncludePath(b.path(inc));
-        addCommonTranslatorIncludes(b, translator, ctx.bundle.esp_hosted);
+        addCommonTranslatorIncludes(b, translator, ctx.bundle.c6proto);
 
         const mod = b.createModule(.{
             .root_source_file = b.path(spec.root_source_file),
@@ -472,7 +472,7 @@ pub fn wireEpubAndUnarchTests(b: *std.Build, ctx: special.SpecialContext) usize 
         });
         mod.addImport("c", translator.mod);
         for (spec.extra_include_dirs) |inc| mod.addIncludePath(b.path(inc));
-        paths.addCommonIncludes(b, mod, ctx.bundle.esp_hosted);
+        paths.addCommonIncludes(b, mod, ctx.bundle.c6proto);
 
         const exe = b.addTest(.{ .name = spec.name, .root_module = mod });
         exe.use_llvm = true;
@@ -507,7 +507,7 @@ pub fn wireEpubAndUnarchTests(b: *std.Build, ctx: special.SpecialContext) usize 
     probe_t.defineCMacro("alignas", "_Alignas");
     probe_t.defineCMacro("alignof", "_Alignof");
     probe_t.defineCMacro("nullptr", "((void*)0)");
-    addCommonTranslatorIncludes(b, probe_t, ctx.bundle.esp_hosted);
+    addCommonTranslatorIncludes(b, probe_t, ctx.bundle.c6proto);
     const probe_mod = b.createModule(.{
         .root_source_file = b.path("../apps/shared_libs/epub/tests/epub_probe.zig"),
         .target = ctx.target,
@@ -516,7 +516,7 @@ pub fn wireEpubAndUnarchTests(b: *std.Build, ctx: special.SpecialContext) usize 
         .sanitize_c = .off,
     });
     probe_mod.addImport("c", probe_t.mod);
-    paths.addCommonIncludes(b, probe_mod, ctx.bundle.esp_hosted);
+    paths.addCommonIncludes(b, probe_mod, ctx.bundle.c6proto);
     const probe_exe = b.addExecutable(.{ .name = "epub_probe", .root_module = probe_mod });
     probe_exe.use_llvm = true;
     probe_exe.use_lld = true;

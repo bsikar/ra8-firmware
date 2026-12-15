@@ -17,8 +17,6 @@
 # this repo. Resolved once here; unit_tests.cmake and tests_c6link.cmake,
 # included after this file, reuse both variables.
 include(${FW_ROOT}/cmake/zig_package.cmake)
-ra8_zig_package_dir(esp_hosted RA8_ESP_HOSTED_HOST_DIR)
-ra8_zig_package_dir(protobuf_c RA8_PROTOBUF_C_DIR)
 
 
 if(NOT ZIG_EXECUTABLE)
@@ -97,14 +95,10 @@ add_library(
   ${REFLOW_C_SOURCES}
   ${REFLOW_CPP_SOURCES}
   ${EPUB_THIRD_PARTY}
-  ${RA8_XZ_THIRD_PARTY}
-  ${RA8_WEBP_THIRD_PARTY}
   ${RA8_BOARD_EK_RA8D2_SOURCES}
   ${RA8_DFU_SOURCES}
-  # esp-hosted RA8 + ThreadX port (piece 1b). Lives under port/esp-hosted
   # (not libs/), so the libs/ globs above do not catch it -- list it by
   # hand. Every TU here is host-testable: the ThreadX calls go through the
-  # recording shim in port/esp-hosted/tests/inc under
   # RA8_OFF_TARGET, and the SPI and GPIO slices take their bus and pin
   # interfaces through injectable seams.
   ${CMAKE_CURRENT_BINARY_DIR}/zig_mocks_support/lib/ra8_fake_mmap.o
@@ -180,23 +174,8 @@ target_include_directories(
          ${FW_ROOT}/libs/ra8_lsm6dso/inc
          ${FW_ROOT}/libs/ra8_ov5640/inc
          ${FW_ROOT}/libs/ra8_tz_secure_boot/inc
-         ${FW_ROOT}/port/esp-hosted/inc
-         ${FW_ROOT}/port/esp-hosted/inc/idf_compat
-         ${FW_ROOT}/port/esp-hosted/src
-         ${FW_ROOT}/port/esp-hosted/tests/inc
-         ${RA8_ESP_HOSTED_HOST_DIR}/host
-         ${RA8_ESP_HOSTED_HOST_DIR}/host/api/include
-         ${RA8_ESP_HOSTED_HOST_DIR}/host/drivers/transport
-         ${RA8_ESP_HOSTED_HOST_DIR}/host/drivers/transport/spi
-         ${RA8_ESP_HOSTED_HOST_DIR}/common
-         ${RA8_ESP_HOSTED_HOST_DIR}/common/log
-         ${RA8_ESP_HOSTED_HOST_DIR}/common/mempool/include
-         ${RA8_ESP_HOSTED_HOST_DIR}/common/transport
-         ${FW_ROOT}/apps/shared_libs/third_party/miniz
-         ${FW_ROOT}/apps/shared_libs/third_party/stb
-         ${FW_ROOT}/apps/shared_libs/third_party/xz_embedded
-         # libwebp is included as "src/webp/...", so its ROOT is the include dir.
-         ${FW_ROOT}/apps/shared_libs/third_party/libwebp
+         ${FW_ROOT}/apps/shared_libs/zig_deflate/inc
+         ${FW_ROOT}/libs/ra8_zig_imgdec/inc ${FW_ROOT}/libs/ra8_zig_ttf/inc
          ${FW_ROOT}/apps/shared_libs/webp/inc
          ${FW_ROOT}/libs/ra8_secure_app/inc
          # Per-module src/ directories exposed for MC/DC test access to
@@ -282,51 +261,9 @@ set(_ra8_wno_7
 if(CMAKE_C_COMPILER_ID STREQUAL "GNU")
   list(APPEND _ra8_wno_7 -Wno-duplicated-branches) # stb_image has identical exit arms.
 endif()
-set_source_files_properties(${EPUB_THIRD_PARTY} PROPERTIES COMPILE_OPTIONS "${_ra8_wno_7}")
-
-# Vendored xz-embedded decoder (SOUP): silence its warnings and disable strict
-# aliasing like the other vendored decoders. Its allocator and mode selection
-# come from the first-party porting header apps/shared_libs/unarch/inc/xz_config.h
-# (zero-heap pool, XZ_PREALLOC only); the first-party unarch sources (the
-# test-fixture accessor stub is the only C left, RA8FW-1205) are held to the
-# full project warning bar and are NOT listed here.
-# Measured one flag at a time on all four xz TUs under gcc 14.2.0 and clang 18 at
-# -O0: only -Wconversion fires (xz_config.h size_t -> uint32_t in the first-party
-# porting header the decoder includes). -Wno-error masked nothing at all,
-# -Wno-shorten-64-to-32 never fired on either compiler, and -Wno-sign-conversion
-# is subsumed by -Wno-conversion on both; all three are gone.
-set(_ra8_test_xz_compile_options
-    -Wno-conversion # xz_config.h narrows size_t to the decoder's fixed uint32_t ABI.
-    -fno-strict-aliasing
-)
-set_source_files_properties(
-  ${RA8_XZ_THIRD_PARTY} PROPERTIES COMPILE_OPTIONS "${_ra8_test_xz_compile_options}"
-)
-
-# Vendored libwebp decoder (SOUP): warning silence, -fno-strict-aliasing (it
-# type-puns through byte buffers) and -DRA8_WEBP_USE_ARENA, which is what routes
-# WebPSafe{Malloc,Calloc,Free} through the heap-free ra8_webp bump arena. The
-# flag set is defined once in cmake/ra8_webp_vendor.cmake so this build, the
-# firmware apps and the host tools cannot disagree about it -- the first-party
-# ra8_webp facade/arena sources stay on the full project warning bar and are not
-# passed here.
-ra8_webp_apply_soup_flags(${RA8_WEBP_THIRD_PARTY})
-
-# Route stb_truetype's per-glyph scratch (vertices, rasteriser edge/point
-# lists) through the no-heap arena in libs/ra8_imgdec/src/ra8_stbtt_alloc.zig (RA8FW-1239, a member of the ra8_imgdec archive)
-# instead of libc malloc, so the host test build exercises the exact
-# heap-free path the firmware uses. The -include makes the allocator
-# declarations visible inside the vendored single-TU implementation
-# without modifying SOUP. (Appends to the -w set above.)
-set_property(
-  SOURCE ${FW_ROOT}/apps/shared_libs/third_party/stb/stb_truetype_impl.c
-  APPEND
-  PROPERTY COMPILE_OPTIONS
-           -include
-           "${FW_ROOT}/apps/shared_libs/reflow/inc/ra8_stbtt_alloc.h"
-           "-DSTBTT_malloc(x,u)=ra8_stbtt_malloc(x)"
-           "-DSTBTT_free(x,u)=ra8_stbtt_free(x)"
-)
+if(EPUB_THIRD_PARTY)
+  set_source_files_properties(${EPUB_THIRD_PARTY} PROPERTIES COMPILE_OPTIONS "${_ra8_wno_7}")
+endif()
 
 # Strip MC/DC / coverage instrumentation from vendored third_party
 # sources. Under DO-178C these are SOUP (Software Of Unknown
@@ -334,9 +271,7 @@ set_property(
 # docs/MCDC.md. Per-file COMPILE_OPTIONS overrides the directory
 # add_compile_options() set above when RA8_MCDC=ON.
 if(RA8_MCDC)
-  set(RA8_MCDC_THIRD_PARTY_SOURCES ${EPUB_THIRD_PARTY} ${RA8_XZ_THIRD_PARTY}
-                                   ${RA8_WEBP_THIRD_PARTY}
-  )
+  set(RA8_MCDC_THIRD_PARTY_SOURCES ${EPUB_THIRD_PARTY})
   foreach(_src ${RA8_MCDC_THIRD_PARTY_SOURCES})
     set_property(
       SOURCE ${_src}

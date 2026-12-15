@@ -1,0 +1,5 @@
+#ifndef RA8_ZIG_TLS_ENTROPY_H
+#define RA8_ZIG_TLS_ENTROPY_H
+#define MBEDTLS_ERR_ENTROPY_SOURCE_FAILED (-0x003C)
+typedef struct { int unused; } mbedtls_entropy_context;
+#endif

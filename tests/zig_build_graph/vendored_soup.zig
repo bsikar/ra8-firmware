@@ -22,18 +22,11 @@ pub const slice = Slice{
     .zig_suite_path = "apps/shared_libs/unarch/tests/unarch_xz_test.zig",
 };
 
-/// Vendored decode-only xz-embedded TUs (`RA8_XZ_THIRD_PARTY`).
-pub const c_sources = [_][]const u8{
-    "apps/shared_libs/third_party/xz_embedded/xz_crc32.c",
-    "apps/shared_libs/third_party/xz_embedded/xz_crc64.c",
-    "apps/shared_libs/third_party/xz_embedded/xz_dec_lzma2.c",
-    "apps/shared_libs/third_party/xz_embedded/xz_dec_stream.c",
-};
+pub const c_sources = [_][]const u8{};
 
 pub const first_party_sources = [_][]const u8{};
 
 pub const include_paths = [_][]const u8{
-    "apps/shared_libs/third_party/xz_embedded",
     "apps/shared_libs/unarch/inc",
     "apps/shared_libs/unarch/tests/inc",
     "libs/ra8_core/inc",
@@ -95,89 +88,6 @@ pub const miniz_common_defines = [_][]const u8{
 
 pub const miniz_bare_defines = miniz_common_defines ++ [_][]const u8{
     "-DMINIZ_NO_ARCHIVE_APIS",
-};
-
-pub const webp_common_flags = [_][]const u8{
-    "-Wno-conversion",
-    "-Wno-cast-align",
-    "-Wno-cast-qual",
-    "-Wno-double-promotion",
-    "-Wno-bad-function-cast",
-    "-Wno-redundant-decls",
-    "-fno-strict-aliasing",
-    "-DRA8_WEBP_USE_ARENA",
-};
-
-pub const webp_arm_gnu_flags = webp_common_flags ++ [_][]const u8{
-    "-DNDEBUG",
-    "-Wno-stack-usage",
-};
-
-/// Decode-only libwebp subset (`cmake/ra8_webp_vendor.cmake`, 63 TUs).
-pub const webp_vendor_sources = [_][]const u8{
-    "dec/alpha_dec.c",
-    "dec/buffer_dec.c",
-    "dec/frame_dec.c",
-    "dec/idec_dec.c",
-    "dec/io_dec.c",
-    "dec/quant_dec.c",
-    "dec/tree_dec.c",
-    "dec/vp8_dec.c",
-    "dec/vp8l_dec.c",
-    "dec/webp_dec.c",
-    "dsp/alpha_processing.c",
-    "dsp/alpha_processing_mips_dsp_r2.c",
-    "dsp/alpha_processing_neon.c",
-    "dsp/alpha_processing_sse2.c",
-    "dsp/alpha_processing_sse41.c",
-    "dsp/cpu.c",
-    "dsp/dec.c",
-    "dsp/dec_clip_tables.c",
-    "dsp/dec_mips32.c",
-    "dsp/dec_mips_dsp_r2.c",
-    "dsp/dec_msa.c",
-    "dsp/dec_neon.c",
-    "dsp/dec_sse2.c",
-    "dsp/dec_sse41.c",
-    "dsp/filters.c",
-    "dsp/filters_mips_dsp_r2.c",
-    "dsp/filters_msa.c",
-    "dsp/filters_neon.c",
-    "dsp/filters_sse2.c",
-    "dsp/lossless.c",
-    "dsp/lossless_mips_dsp_r2.c",
-    "dsp/lossless_msa.c",
-    "dsp/lossless_neon.c",
-    "dsp/lossless_sse2.c",
-    "dsp/lossless_sse41.c",
-    "dsp/rescaler.c",
-    "dsp/rescaler_mips32.c",
-    "dsp/rescaler_mips_dsp_r2.c",
-    "dsp/rescaler_msa.c",
-    "dsp/rescaler_neon.c",
-    "dsp/rescaler_sse2.c",
-    "dsp/upsampling.c",
-    "dsp/upsampling_mips_dsp_r2.c",
-    "dsp/upsampling_msa.c",
-    "dsp/upsampling_neon.c",
-    "dsp/upsampling_sse2.c",
-    "dsp/upsampling_sse41.c",
-    "dsp/yuv.c",
-    "dsp/yuv_mips32.c",
-    "dsp/yuv_mips_dsp_r2.c",
-    "dsp/yuv_neon.c",
-    "dsp/yuv_sse2.c",
-    "dsp/yuv_sse41.c",
-    "utils/bit_reader_utils.c",
-    "utils/color_cache_utils.c",
-    "utils/filters_utils.c",
-    "utils/huffman_utils.c",
-    "utils/palette.c",
-    "utils/quant_levels_dec_utils.c",
-    "utils/random_utils.c",
-    "utils/rescaler_utils.c",
-    "utils/thread_utils.c",
-    "utils/utils.c",
 };
 
 pub fn addSuite(
@@ -267,7 +177,6 @@ pub fn addSuite(
     // It drives the owned vendored xz_embedded decoder archive and calls
     // unarch_xz_pool_install/reset (RA8FW-1204) and unarch_io (unarch_io_abi.zig).
     suite.root_module.linkLibrary(unarch_dep.artifact("unarch_xz"));
-    suite.root_module.linkLibrary(unarch_dep.artifact("xz_embedded"));
     suite.root_module.linkLibrary(unarch_dep.artifact("unarch_xz_pool"));
     suite.root_module.linkLibrary(unarch_dep.artifact("unarch_io"));
     suite.root_module.linkLibrary(b.dependency("ra8_imgdec", .{ .target = target, .optimize = optimize }).artifact("ra8_imgdec"));
@@ -297,8 +206,6 @@ pub fn addParityTests(
     });
     mod.addImport("build_graph", build_graph_mod);
     const sources = [_]struct { name: []const u8, path: []const u8 }{
-        .{ .name = "cmake_webp_vendor", .path = "cmake/ra8_webp_vendor.cmake" },
-        .{ .name = "zig_webp_build", .path = "apps/shared_libs/webp/build.zig" },
         .{ .name = "cmake_app_sources", .path = "cmake/ra8_app/sources.cmake" },
         .{ .name = "cmake_app_vendored", .path = "cmake/ra8_app/vendored.cmake" },
         .{ .name = "cmake_shared_libs", .path = "cmake/ra8_shared_libs.cmake" },

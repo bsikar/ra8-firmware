@@ -181,16 +181,6 @@ set(EPUB_CPP_SOURCES "")
 # nothing outside the unarch package test calls.
 file(GLOB_RECURSE UNARCH_SOURCES CONFIGURE_DEPENDS ${FW_ROOT}/apps/shared_libs/unarch/src/*.c)
 # All unarch fixture symbols are embedded via Zig (@embedFile).
-# xz-embedded decode-only SOUP: exactly the TUs the XZ wrapper drives. They
-# include the first-party porting header apps/shared_libs/unarch/inc/xz_config.h
-# (allocator seam + mode selection), so that include dir must stay on the
-# ra8_core_hal PUBLIC list.
-set(RA8_XZ_THIRD_PARTY
-    ${FW_ROOT}/apps/shared_libs/third_party/xz_embedded/xz_crc32.c
-    ${FW_ROOT}/apps/shared_libs/third_party/xz_embedded/xz_crc64.c
-    ${FW_ROOT}/apps/shared_libs/third_party/xz_embedded/xz_dec_lzma2.c
-    ${FW_ROOT}/apps/shared_libs/third_party/xz_embedded/xz_dec_stream.c
-)
 file(GLOB_RECURSE ZOOM_SOURCES CONFIGURE_DEPENDS ${FW_ROOT}/apps/shared_libs/zoom/src/*.c)
 # reflow v1 CMake fallback sources (zig_layout powers ra8_reflow_v2; LiteHTML is retired).
 file(GLOB_RECURSE REFLOW_C_SOURCES CONFIGURE_DEPENDS ${FW_ROOT}/apps/shared_libs/reflow/src/*.c)
@@ -204,11 +194,7 @@ list(
 file(GLOB_RECURSE REFLOW_CPP_SOURCES CONFIGURE_DEPENDS
      ${FW_ROOT}/apps/shared_libs/reflow/src/*.cpp
 )
-set(EPUB_THIRD_PARTY
-    ${FW_ROOT}/apps/shared_libs/third_party/miniz/miniz.c
-    ${FW_ROOT}/apps/shared_libs/third_party/stb/stb_truetype_impl.c
-    ${FW_ROOT}/apps/shared_libs/third_party/stb/stb_image_impl.c
-)
+set(EPUB_THIRD_PARTY "")
 # libwebp decode-only SOUP + the first-party facade that fronts it. Only
 # the decoder subset is vendored under
 # apps/shared_libs/third_party/libwebp,
@@ -220,8 +206,6 @@ set(EPUB_THIRD_PARTY
 # itself is the Zig webp archive now (RA8FW-1209): it compiles no C, and it
 # is registered in tests/cmake/zig_libraries.cmake and linked in
 # tests/cmake/zig_link_order.cmake instead of being globbed here.
-include(${FW_ROOT}/cmake/ra8_webp_vendor.cmake)
-ra8_webp_vendor_sources(RA8_WEBP_THIRD_PARTY ${FW_ROOT})
 # ra8_secure_app has no C sources left: the key vault, the entropy read, the
 # OTA bank commit, the AES-CMAC and the sealed-key import are Zig
 # now, linked via tests/cmake/zig_libraries.cmake. inc/ and the three

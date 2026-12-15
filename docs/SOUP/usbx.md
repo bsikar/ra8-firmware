@@ -1,3 +1,5 @@
+> **Status: RETIRED (RA8FW-1639)** -- Upstream SOUP removed from `build.zig.zon` / `apps/shared_libs/third_party/` and replaced by first-party `libs/ra8_zig_usb`.
+
 # SOUP Justification: Eclipse USBX
 
 Per IEC 61508-3 Section 7.4.2.12 and DO-178C Section 12.1.4, this document

@@ -40,7 +40,7 @@ Where each column comes from:
 A driver with no sources is a contract declared but not implemented here. One
 with no tests and no apps is exactly the gap this page exists to make visible.
 
-79 drivers: 0 named by a host test, 0 named by an app, 79 by neither, 79 declared but not implemented here.
+78 drivers: 0 named by a host test, 0 named by an app, 78 by neither, 78 declared but not implemented here.
 
 | Driver | Src | Hdr | API | Tests | Apps |
 |---|---:|---:|---:|---:|---:|
@@ -71,7 +71,6 @@ with no tests and no apps is exactly the gap this page exists to make visible.
 | `ra8_eth` | 0 | 5 | 73 | 0 | 0 |
 | `ra8_etha` | 0 | 4 | 35 | 0 | 0 |
 | `ra8_ether_phy` | 0 | 1 | 6 | 0 | 0 |
-| `ra8_ethosu_kernel` | 0 | 1 | 1 | 0 | 0 |
 | `ra8_ethosu_shim` | 0 | 1 | 0 | 0 | 0 |
 | `ra8_flash` | 0 | 4 | 43 | 0 | 0 |
 | `ra8_fuelgauge` | 0 | 1 | 3 | 0 | 0 |

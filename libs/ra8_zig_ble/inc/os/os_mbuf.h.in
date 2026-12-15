@@ -1,0 +1,35 @@
+#pragma once
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+struct os_mbuf_pkthdr {
+  uint16_t omp_len;
+  uint16_t omp_flags;
+};
+
+struct os_mbuf {
+  uint8_t* om_data;
+  uint16_t om_flags;
+  uint8_t  om_pkthdr_len;
+  uint16_t om_len;
+  struct os_mbuf_pkthdr* om_omp;
+  struct os_mbuf* om_next;
+  uint8_t* om_databuf;
+};
+
+#define OS_MBUF_PKTHDR(om) ((struct os_mbuf_pkthdr*)((om)->om_omp))
+#define OS_MBUF_PKTLEN(om) ((om)->om_omp ? (om)->om_omp->omp_len : (om)->om_len)
+
+uint16_t os_mbuf_len(const struct os_mbuf* om);
+struct os_mbuf* os_msys_get_pkthdr(uint16_t dsize, uint16_t user_hdr_len);
+int os_mbuf_append(struct os_mbuf* om, const void* data, uint16_t len);
+int os_mbuf_copydata(const struct os_mbuf* m, int off, int len, void* dst);
+int os_mbuf_free_chain(struct os_mbuf* om);
+
+#ifdef __cplusplus
+}
+#endif

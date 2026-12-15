@@ -101,70 +101,6 @@ pub const epub_soup_c_flags = [_][]const u8{
     "-fno-strict-aliasing",
 };
 
-/// Measured SOUP flags for vendored xz-embedded decoder TUs.
-pub const xz_soup_c_flags = [_][]const u8{
-    "-std=gnu23",
-    "-DRA8_OFF_TARGET",
-    "-DUNIT_TEST",
-    "-Wall",
-    "-Wextra",
-    "-Werror",
-    "-Wconversion",
-    "-Wcast-qual",
-    "-Wcast-align",
-    "-Wdouble-promotion",
-    "-Wformat=2",
-    "-Wpointer-arith",
-    "-Wshadow",
-    "-Wundef",
-    "-Wvla",
-    "-Wwrite-strings",
-    "-Wbad-function-cast",
-    "-Wmissing-declarations",
-    "-Wmissing-prototypes",
-    "-Wnested-externs",
-    "-Wold-style-definition",
-    "-Wredundant-decls",
-    "-Wstrict-prototypes",
-    "-Wno-conversion",
-    "-fno-strict-aliasing",
-};
-
-/// Measured SOUP flags for vendored libwebp decoder TUs.
-pub const webp_soup_c_flags = [_][]const u8{
-    "-std=gnu23",
-    "-DRA8_OFF_TARGET",
-    "-DUNIT_TEST",
-    "-DRA8_WEBP_USE_ARENA",
-    "-Wall",
-    "-Wextra",
-    "-Werror",
-    "-Wconversion",
-    "-Wcast-qual",
-    "-Wcast-align",
-    "-Wdouble-promotion",
-    "-Wformat=2",
-    "-Wpointer-arith",
-    "-Wshadow",
-    "-Wundef",
-    "-Wvla",
-    "-Wwrite-strings",
-    "-Wbad-function-cast",
-    "-Wmissing-declarations",
-    "-Wmissing-prototypes",
-    "-Wnested-externs",
-    "-Wold-style-definition",
-    "-Wredundant-decls",
-    "-Wstrict-prototypes",
-    "-Wno-conversion",
-    "-Wno-cast-align",
-    "-Wno-cast-qual",
-    "-Wno-double-promotion",
-    "-Wno-bad-function-cast",
-    "-Wno-redundant-decls",
-    "-fno-strict-aliasing",
-};
-
 /// Shared test harness / mock / fixture include roots (relative to `tests/`).
 pub const test_shared_include_dirs = [_][]const u8{
     "fixtures/inc",
@@ -234,14 +170,9 @@ pub const common_include_dirs = [_][]const u8{
     "../libs/ra8_board_ek_ra8d2/inc",
     "../libs/ra8_ov5640/inc",
     "../libs/ra8_tz_secure_boot/inc",
-    "../port/esp-hosted/inc",
-    "../port/esp-hosted/inc/idf_compat",
-    "../port/esp-hosted/src",
-    "../port/esp-hosted/tests/inc",
-    "../apps/shared_libs/third_party/miniz",
-    "../apps/shared_libs/third_party/stb",
-    "../apps/shared_libs/third_party/xz_embedded",
-    "../apps/shared_libs/third_party/libwebp",
+    "../apps/shared_libs/zig_deflate/inc",
+    "../libs/ra8_zig_imgdec/inc",
+    "../libs/ra8_zig_ttf/inc",
     "../libs/ra8_secure_app/inc",
     // Module-private src/ directories for MC/DC internal header access
     "../libs/ra8_core/src",
@@ -280,35 +211,42 @@ pub const common_include_dirs = [_][]const u8{
     "../apps/shared_libs/reflow/src",
 };
 
-/// Subdirectories inside the `esp_hosted` package needed on the include path.
-pub const esp_hosted_include_subdirs = [_][]const u8{
-    "host",
-    "host/api/include",
-    "host/drivers/transport",
-    "host/drivers/transport/spi",
-    "common",
-    "common/log",
-    "common/mempool/include",
-    "common/transport",
-    "common/proto",
-};
+/// Attach generated `ra8_zig_c6proto` compatibility headers (`esp_hosted_*`,
+/// `protobuf-c`, `ra8_esp_hosted_*`, `idf_compat/`) to a module or Translator.
+pub fn addC6ProtoIncludes(obj: anytype, c6proto: *std.Build.Dependency) void {
+    obj.addIncludePath(c6proto.namedWriteFiles("c6proto_headers").getDirectory());
+    obj.addIncludePath(c6proto.namedWriteFiles("c6proto_idf_headers").getDirectory());
+}
 
-/// Attach all common include directories (first-party + test support + esp-hosted)
+/// Attach generated `ra8_zig_ble` compatibility headers (`ble_hci_*`,
+/// `nimble/*`, `host/*`, `services/*`, `os/*`, `syscfg/*`) to a module or Translator.
+pub fn addBleIncludes(obj: anytype, ble: *std.Build.Dependency) void {
+    obj.addIncludePath(ble.namedWriteFiles("ble_headers").getDirectory());
+}
+
+/// Attach all common include directories (first-party + test support + c6proto)
 /// to a module.
+/// Attach `common_include_dirs` plus generated compat headers (`miniz.h`,
+/// `stb_image.h`, `stb_truetype.h`) to a module or `translate-c` Translator.
+pub fn addTranslatorCommonIncludes(b: *std.Build, obj: anytype) void {
+    for (common_include_dirs) |dir| {
+        obj.addIncludePath(b.path(dir));
+    }
+    obj.addIncludePath(b.dependency("zig_deflate", .{}).namedWriteFiles("miniz_headers").getDirectory());
+    obj.addIncludePath(b.dependency("ra8_zig_imgdec", .{}).namedWriteFiles("stb_image_headers").getDirectory());
+    obj.addIncludePath(b.dependency("ra8_zig_ttf", .{}).namedWriteFiles("stb_truetype_headers").getDirectory());
+}
+
 pub fn addCommonIncludes(
     b: *std.Build,
     mod: *std.Build.Module,
-    esp_hosted: *std.Build.Dependency,
+    c6proto: *std.Build.Dependency,
 ) void {
     for (test_shared_include_dirs) |dir| {
         mod.addIncludePath(b.path(dir));
     }
-    for (common_include_dirs) |dir| {
-        mod.addIncludePath(b.path(dir));
-    }
-    for (esp_hosted_include_subdirs) |sub| {
-        mod.addIncludePath(esp_hosted.path(sub));
-    }
+    addTranslatorCommonIncludes(b, mod);
+    addC6ProtoIncludes(mod, c6proto);
 }
 
 /// Apply the Linux non-PIE image base pin above the host fake-MMIO peripheral

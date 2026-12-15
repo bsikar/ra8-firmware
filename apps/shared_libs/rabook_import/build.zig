@@ -214,7 +214,6 @@ pub fn build(b: *std.Build) void {
         const stb_image_lib = reflow_dep.artifact("stb_image");
         const stb_truetype_lib = reflow_dep.artifact("stb_truetype");
         const webp_lib = webp_dep.artifact("webp");
-        const webp_vendor_lib = webp_dep.artifact("webp_vendor");
 
         const TestCase = struct {
             name: []const u8,
@@ -375,7 +374,6 @@ pub fn build(b: *std.Build) void {
                 mod.linkLibrary(stb_truetype_lib);
                 mod.linkLibrary(compress_lib);
                 mod.linkLibrary(webp_lib);
-                mod.linkLibrary(webp_vendor_lib);
                 mod.linkLibrary(jpeg_lib);
                 mod.linkLibrary(imgdec_lib);
                 mod.linkLibrary(mem_lib);

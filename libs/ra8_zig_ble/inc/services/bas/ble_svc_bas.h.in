@@ -1,0 +1,10 @@
+#pragma once
+#include <stdint.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+void ble_svc_bas_init(void);
+int ble_svc_bas_battery_level_set(uint8_t level);
+#ifdef __cplusplus
+}
+#endif

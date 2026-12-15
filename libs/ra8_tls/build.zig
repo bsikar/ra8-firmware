@@ -18,50 +18,6 @@
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
-const Translator = @import("translate_c").Translator;
-
-/// The headers mbedtls_c.zig exposes; the build writes them, so no C is added.
-const mbedtls_header =
-    \\#include <mbedtls/error.h>
-    \\#include <mbedtls/ssl.h>
-    \\#include <mbedtls/x509_crt.h>
-    \\#include <psa/crypto.h>
-    \\
-;
-
-/// Package (pinned in build.zig.zon) and the include root inside it.
-const VendorRoot = struct { package: []const u8, dir: []const u8 };
-
-const vendor_include_roots = [_]VendorRoot{
-    .{ .package = "mbedtls", .dir = "include" },
-    .{ .package = "tf_psa_crypto", .dir = "include" },
-    .{ .package = "tf_psa_crypto", .dir = "drivers/builtin/include" },
-};
-
-/// On the configure pass that first asks for a package zig fetches it and
-/// runs the configure again, so a missing one is skipped here.
-fn addMbedtlsHeaders(
-    b: *std.Build,
-    module: *std.Build.Module,
-    target: std.Build.ResolvedTarget,
-    optimize: std.lang.OptimizeMode,
-) void {
-    const header = b.addWriteFiles().add("mbedtls_c.h", mbedtls_header);
-    const translator: Translator = .init(b.dependency("translate_c", .{}), .{
-        .c_source_file = header,
-        .target = target,
-        .optimize = optimize,
-        .link_libc = false,
-    });
-    for (vendor_include_roots) |root| {
-        const dep = b.lazyDependency(root.package, .{}) orelse continue;
-        translator.addIncludePath(dep.path(root.dir));
-    }
-    translator.addIncludePath(b.path("../../port/mbedtls/inc"));
-    translator.defineCMacro("TF_PSA_CRYPTO_CONFIG_FILE", "\"tf_psa_crypto_config.h\"");
-    translator.defineCMacro("MBEDTLS_CONFIG_FILE", "\"mbedtls_config.h\"");
-    module.addImport("mbedtls_h", translator.mod);
-}
 
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{
@@ -80,14 +36,13 @@ pub fn build(b: *std.Build) void {
     build_options.addOption(bool, "off_target", off_target);
 
     const library_module = b.createModule(.{
-        .imports = &.{ .{ .name = "ra8_core", .module = core_mod } },
+        .imports = &.{.{ .name = "ra8_core", .module = core_mod }},
         .root_source_file = b.path("src/root.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,
     });
     library_module.addOptions("build_config", build_options);
-    if (!off_target) addMbedtlsHeaders(b, library_module, target, optimize);
 
     const library = b.addLibrary(.{
         .name = "ra8_tls",

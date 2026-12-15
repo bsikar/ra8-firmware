@@ -18,13 +18,7 @@
 # compiled against the RA8D2 board header, which only worked because the app
 # touches nothing outside the console subset the two boards share by name.
 #
-# `USES tflite_micro` pulls in cmake/tflite_micro.cmake, which builds the vendored
-# TensorFlow Lite for Microcontrollers runtime (plus the first-party Ethos-U
-# kernel ra8_ethosu_kernel.cc that replaces the vendored Register_ETHOSU stub) as
-# an OBJECT library and links it here. That makes this app the proof that
-# RA8_USE_TFLITE_MICRO builds + links end-to-end for the RA8P1, and that the real
-# tflite::Register_ETHOSU() is wired to the NPU (asserted at runtime via
-# ra8_ethosu_kernel_available()).
+# `LIBS ra8_zig_npu` links the first-party Zig Ethos-U55 runner (`ra8_zig_npu`).
 #
 #
 cmake_minimum_required(VERSION 3.20)
@@ -45,6 +39,6 @@ ra8_add_app(
   NAME npu_infer
   BOARD ra8p1
   STACK_BYTES 3072
-  USES tflite_micro
-  DESCRIPTION "RA8P1 Ethos-U55 inference runtime: quantize + IRQ + TFLite-micro (R7KA8P1KFLCAC)"
+  LIBS ra8_zig_npu
+  DESCRIPTION "RA8P1 Ethos-U55 inference runtime: quantize + IRQ + ra8_zig_npu (R7KA8P1KFLCAC)"
 )

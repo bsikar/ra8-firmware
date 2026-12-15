@@ -603,7 +603,7 @@ test "ra8_cache_store write fault propagates" {
 
     // Store is now dirty; the next put skips the mark-dirty write and fails on
     // the payload/header write instead.
-    c.lx_nor_fake_ram_fail_writes(1);
+    c.lx_nor_fake_ram_fail_writes(256);
     defer c.lx_nor_fake_ram_fail_writes(0);
     try std.testing.expectEqual(
         c.k_ra8_err_hw_init_failed,

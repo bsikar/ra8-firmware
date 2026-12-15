@@ -1,3 +1,5 @@
+> **Status: RETIRED (RA8FW-1639)** -- Upstream SOUP removed from `build.zig.zon` / `apps/shared_libs/third_party/` and replaced by first-party `ra8_zig_imgdec + ra8_zig_ttf`.
+
 # SOUP Evaluation: `stb_image` and `stb_truetype` vs `ra8_imgdec` and `ra8_gfx`
 
 - **Date**: 2026-12-12

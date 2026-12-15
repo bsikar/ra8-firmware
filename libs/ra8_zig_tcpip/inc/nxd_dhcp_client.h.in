@@ -1,0 +1,21 @@
+#pragma once
+#include "nx_api.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef struct NX_DHCP_STRUCT {
+  ULONG nx_dhcp_id;
+  UCHAR _nx_dhcp_reserved[sizeof(void*) == 4 ? (8020 - sizeof(ULONG)) : 8192];
+} NX_DHCP;
+
+UINT nx_dhcp_create(NX_DHCP* dhcp_ptr, NX_IP* ip_ptr, CHAR* name_ptr);
+UINT nx_dhcp_delete(NX_DHCP* dhcp_ptr);
+UINT nx_dhcp_start(NX_DHCP* dhcp_ptr);
+UINT nx_dhcp_stop(NX_DHCP* dhcp_ptr);
+UINT nx_dhcp_server_address_get(NX_DHCP* dhcp_ptr, ULONG* server_address);
+
+#ifdef __cplusplus
+}
+#endif

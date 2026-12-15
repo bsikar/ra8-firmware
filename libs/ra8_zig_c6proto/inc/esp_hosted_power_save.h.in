@@ -1,0 +1,27 @@
+#ifndef ESP_HOSTED_POWER_SAVE_API_H
+#define ESP_HOSTED_POWER_SAVE_API_H
+
+#include <stdint.h>
+
+typedef enum {
+	HOSTED_WAKEUP_UNDEFINED = 0,
+	HOSTED_WAKEUP_NORMAL_REBOOT,
+	HOSTED_WAKEUP_DEEP_SLEEP,
+} esp_hosted_wakeup_reason_t;
+
+typedef enum {
+	HOSTED_POWER_SAVE_TYPE_NONE = 0,
+	HOSTED_POWER_SAVE_TYPE_LIGHT_SLEEP,
+	HOSTED_POWER_SAVE_TYPE_DEEP_SLEEP,
+} esp_hosted_power_save_type_t;
+
+int esp_hosted_power_save_init(void);
+int esp_hosted_power_save_deinit(void);
+int esp_hosted_power_save_enabled(void);
+int esp_hosted_woke_from_power_save(void);
+int esp_hosted_power_saving(void);
+int esp_hosted_power_save_start(esp_hosted_power_save_type_t power_save_type);
+int esp_hosted_power_save_timer_start(uint32_t time_ms);
+int esp_hosted_power_save_timer_stop(void);
+
+#endif

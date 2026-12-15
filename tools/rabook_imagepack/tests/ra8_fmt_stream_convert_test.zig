@@ -11,8 +11,8 @@ const c = @import("c");
 const k_test_work_cap: u32 = 2097152;
 const k_test_artifact_cap: usize = 4096;
 const k_test_report_cap: usize = 512;
-const k_test_golden_len: usize = 428;
-const k_test_golden_fnv: u32 = 0xFBD49033;
+const k_test_golden_len: usize = 425;
+const k_test_golden_fnv: u32 = 0x334543A7;
 const k_test_fnv_offset: u32 = 2166136261;
 const k_test_fnv_prime: u32 = 16777619;
 

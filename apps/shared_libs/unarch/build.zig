@@ -124,7 +124,6 @@ pub fn build(b: *std.Build) void {
     tar_test_module.addImport("ra8_core", core_mod);
     const tar_test = b.addTest(.{ .root_module = tar_test_module });
 
-
     const run_tar_test = b.addRunArtifact(tar_test);
     const gzip_test_module_sut = b.createModule(.{
         .root_source_file = b.path("src/unarch_gzip_abi.zig"),
@@ -144,7 +143,6 @@ pub fn build(b: *std.Build) void {
         gzip_test.root_module.link_libc = true;
     }
 
-
     const run_gzip_test = b.addRunArtifact(gzip_test);
 
     // The xz container decoder over that seam, behind the unchanged
@@ -152,6 +150,10 @@ pub fn build(b: *std.Build) void {
     // ra8_core at the app level; the package test links
     // src/unarch_xz_teststub.zig for that seam and builds the real
     // vendored xz-embedded (decode-only) plus the real pool.
+    const zig_xz_mod = b.dependency("zig_xz", .{
+        .target = target,
+        .optimize = optimize,
+    }).module("zig_xz");
     const xz_module = b.createModule(.{
         .root_source_file = b.path("src/unarch_xz_abi.zig"),
         .target = target,
@@ -159,6 +161,7 @@ pub fn build(b: *std.Build) void {
         .pic = true,
     });
     xz_module.addImport("ra8_core", core_mod);
+    xz_module.addImport("zig_xz", zig_xz_mod);
     const xz = b.addLibrary(.{
         .name = "unarch_xz",
         .linkage = .static,
@@ -167,50 +170,7 @@ pub fn build(b: *std.Build) void {
     xz.bundle_compiler_rt = xz.root_module.resolved_target.?.result.os.tag != .freestanding;
     xz.root_module.pic = true;
     xz.installHeader(b.path("inc/unarch_xz.h"), "unarch_xz.h");
-
-    // Owned vendored xz-embedded decode-only core behind xz_config.h.
-    const xz_vendor_mod = b.createModule(.{
-        .target = target,
-        .optimize = optimize,
-        .pic = true,
-    });
-    if (target.result.os.tag != .freestanding) xz_vendor_mod.link_libc = true;
-    xz_vendor_mod.addIncludePath(b.path("../third_party/xz_embedded"));
-    xz_vendor_mod.addIncludePath(b.path("inc"));
-    xz_vendor_mod.addIncludePath(imgdec_lib.getEmittedIncludeTree());
-    xz_vendor_mod.addIncludePath(mem_lib.getEmittedIncludeTree());
-    xz_vendor_mod.addIncludePath(core_lib.getEmittedIncludeTree());
-    var xz_flags: std.ArrayList([]const u8) = .empty;
-    xz_flags.appendSlice(b.allocator, &.{
-        "-std=c23",
-        "-Wall",
-        "-Wextra",
-        "-Werror",
-        "-Wconversion",
-        "-Wno-conversion",
-        "-fno-strict-aliasing",
-    }) catch @panic("OOM");
-    if (target.result.os.tag == .windows or target.result.os.tag == .macos) {
-        xz_flags.append(b.allocator, "-D__always_inline=inline") catch @panic("OOM");
-    }
-    xz_vendor_mod.addCSourceFiles(.{
-        .root = b.path("../third_party/xz_embedded"),
-        .files = &.{
-            "xz_crc32.c",
-            "xz_crc64.c",
-            "xz_dec_stream.c",
-            "xz_dec_lzma2.c",
-        },
-        .flags = xz_flags.items,
-    });
-    const xz_vendor = b.addLibrary(.{
-        .name = "xz_embedded",
-        .linkage = .static,
-        .root_module = xz_vendor_mod,
-    });
-    xz_vendor.installHeadersDirectory(b.path("../third_party/xz_embedded"), "", .{});
     b.installArtifact(xz);
-    if (target.result.os.tag != .freestanding) b.installArtifact(xz_vendor);
 
     const xz_test_module_sut = b.createModule(.{
         .root_source_file = b.path("src/unarch_xz_abi.zig"),
@@ -218,6 +178,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     xz_test_module_sut.addImport("ra8_core", core_mod);
+    xz_test_module_sut.addImport("zig_xz", zig_xz_mod);
     const xz_test_module = b.createModule(.{
         .root_source_file = b.path("tests/unarch_xz_abi_test.zig"),
         .target = target,
@@ -244,7 +205,6 @@ pub fn build(b: *std.Build) void {
     pool.installHeader(b.path("inc/unarch_xz_pool.h"), "unarch_xz_pool.h");
     pool.installHeader(b.path("inc/xz_config.h"), "xz_config.h");
     b.installArtifact(pool);
-    xz_test.root_module.linkLibrary(xz_vendor);
     xz_test.root_module.linkLibrary(pool);
     const xz_fixture_mod = b.createModule(.{
         .root_source_file = b.path("tests/unarch_xz_fixture.zig"),
@@ -261,7 +221,6 @@ pub fn build(b: *std.Build) void {
     xz_test.root_module.addIncludePath(core_lib.getEmittedIncludeTree());
     xz_test.root_module.addIncludePath(b.path("tests/inc"));
     xz_test.root_module.link_libc = true;
-
 
     const run_xz_test = b.addRunArtifact(xz_test);
 

@@ -64,12 +64,7 @@ pub const apps = [_]CrossApp{
                 "libs/ra8_psa_crypto/inc",
                 "libs/ra8_dfu/inc",
             },
-            .vendored = app_local_mod.tfPsaCryptoLibrary(
-                "tfpsa_dfu",
-                "tf_psa_crypto_config_dfu.h",
-                &.{"examples/ek_ra8d2/hw_validated/hil/dfu_bootloader/inc"},
-                true,
-            ),
+            .zig_archives = &.{.{ .dep = "ra8_zig_tls", .artifact = "ra8_zig_tls_compat" }},
         },
     },
     .{
@@ -236,7 +231,7 @@ pub const apps = [_]CrossApp{
         .uses = &.{ "rtos_tx_compat", "levelx" },
         .threadx_heap = "SDRAM",
         .local = .{
-            .extra_sources = &.{"port/levelx/src/lx_fs_backend.zig"},
+            .extra_sources = &.{"libs/ra8_zig_levelx/src/lx_fs_backend.zig"},
         },
     },
     .{
@@ -290,7 +285,7 @@ pub const apps = [_]CrossApp{
         .threadx_heap = "SDRAM",
         .zig_main = "src/main.zig",
         .local = .{
-            .include_dirs = &.{"port/nimble/inc"},
+            .include_dirs = &.{"gen:ra8_zig_ble:ble_headers"},
         },
     },
     .{
@@ -308,22 +303,13 @@ pub const apps = [_]CrossApp{
         .local = .{
             .include_dirs = &.{
                 "examples/ek_ra8d2/common/network_provision/inc",
-                "port/netxduo/inc",
-                "pkg:netxduo/addons/dhcp",
+                "gen:ra8_zig_tcpip:tcpip_headers",
             },
             .extra_sources = &.{
-                "port/netxduo/src/nx_ether_driver_c6.zig",
-                "port/netxduo/src/ra8_ipif.zig",
-                "port/netxduo/src/ra8_ipif_wifi.zig",
+                "libs/ra8_zig_tcpip/src/nx_ether_driver_c6.zig",
+                "libs/ra8_zig_tcpip/src/ra8_ipif.zig",
+                "libs/ra8_zig_tcpip/src/ra8_ipif_wifi.zig",
             },
-            .suppressed_sources = &.{.{
-                .path = "pkg:netxduo/addons/dhcp/nxd_dhcp_client.c",
-                .suppressions = &.{
-                    "-Wno-discarded-qualifiers",
-                    "-Wno-cast-align",
-                    "-Wno-cast-qual",
-                },
-            }},
         },
     },
     .{
@@ -340,15 +326,15 @@ pub const apps = [_]CrossApp{
         .zig_main = "src/main.zig",
     },
     .{
-        // RA8P1 Ethos-U55 inference runtime linking TFLite Micro (C++17).
+        // RA8P1 Ethos-U55 inference runtime linking ra8_zig_npu.
         .name = "npu_infer",
         .dir = "examples/ra8p1_foundation/npu_infer",
         .board = "libs/ra8_board_ra8p1",
         .linker_script = "libs/ra8_board_ra8p1/ld/linker_script.ld",
-        .libraries = &.{},
+        .libraries = &.{"ra8_zig_npu"},
         .zig_libraries = &.{},
         .stack_bytes = 3072,
-        .uses = &.{"tflite_micro"},
+        .uses = &.{},
         .zig_main = "src/main.zig",
     },
     .{

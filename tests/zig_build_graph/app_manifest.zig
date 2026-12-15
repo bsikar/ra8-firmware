@@ -304,7 +304,6 @@ pub fn addIndexModule(b: *std.Build, test_mod: *std.Build.Module) void {
     test_mod.addImport("app_zon_index", index_mod);
 }
 
-
 pub fn addTests(
     b: *std.Build,
     zig_test_step: *std.Build.Step,

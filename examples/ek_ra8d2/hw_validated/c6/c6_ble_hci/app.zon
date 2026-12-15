@@ -10,6 +10,6 @@
     },
     .threadx_heap = "SDRAM",
     .local = .{
-        .include_dirs = .{"port/nimble/inc"},
+        .include_dirs = .{"gen:ra8_zig_ble:ble_headers"},
     },
 }

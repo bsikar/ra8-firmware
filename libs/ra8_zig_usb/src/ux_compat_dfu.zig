@@ -1,0 +1,152 @@
+//! SPDX-License-Identifier: MIT
+//! Copyright (c) 2026 Brighton Sikarskie
+//!
+//! USBX DFU device class compatibility implementation (`_ux_device_class_dfu_entry`).
+
+const t = @import("ux_compat_types.zig");
+const dev = @import("ux_compat_device.zig");
+const sys = @import("ux_compat_system.zig");
+
+const DfuRequest = enum(u8) {
+    detach = 0,
+    dnload = 1,
+    upload = 2,
+    getstatus = 3,
+    clrstatus = 4,
+    getstate = 5,
+    abort = 6,
+};
+
+const DfuState = enum(u8) {
+    app_idle = 0,
+    app_detach = 1,
+    dfu_idle = 2,
+    dfu_dnload_sync = 3,
+    dfu_dnbusy = 4,
+    dfu_dnload_idle = 5,
+    dfu_manifest_sync = 6,
+    dfu_manifest = 7,
+    dfu_upload_idle = 9,
+    dfu_error = 10,
+};
+
+const k_notify_end_download: c_ulong = 0x02;
+
+const DfuInstance = struct {
+    in_use: bool = false,
+    param: t.UxSlaveClassDfuParameter = .{},
+    status: u8 = 0,
+    state: DfuState = .dfu_idle,
+};
+
+var s_dfu: DfuInstance = .{};
+
+pub fn resetState() void {
+    s_dfu = .{};
+}
+
+fn handleRequest(tr: *t.UxSlaveTransfer) c_uint {
+    const slave = sys._ux_system_slave orelse return t.UX_ERROR;
+    const setup = &tr.ux_slave_transfer_request_setup;
+    const req_byte = setup[1];
+    const w_val = @as(u16, setup[2]) | (@as(u16, setup[3]) << 8);
+    const w_len = @as(u16, setup[6]) | (@as(u16, setup[7]) << 8);
+
+    switch (req_byte) {
+        @backingInt(DfuRequest.detach) => return t.UX_SUCCESS,
+        @backingInt(DfuRequest.dnload) => {
+            if (w_len == 0) {
+                s_dfu.state = .dfu_manifest_sync;
+                if (s_dfu.param.ux_slave_class_dfu_parameter_notify) |n| {
+                    _ = n(&s_dfu, k_notify_end_download);
+                }
+                return t.UX_SUCCESS;
+            }
+            const write_fn = s_dfu.param.ux_slave_class_dfu_parameter_write orelse return t.UX_ERROR;
+            const data = tr.ux_slave_transfer_request_data_pointer orelse return t.UX_ERROR;
+            var media_status: c_ulong = 0;
+            const rc = write_fn(&s_dfu, w_val, data, tr.ux_slave_transfer_request_actual_length, &media_status);
+            if (rc != t.UX_SUCCESS or media_status != 0) {
+                s_dfu.status = @truncate(media_status);
+                s_dfu.state = .dfu_error;
+                return t.UX_ERROR;
+            }
+            s_dfu.state = .dfu_dnload_sync;
+            return t.UX_SUCCESS;
+        },
+        @backingInt(DfuRequest.upload) => {
+            const read_fn = s_dfu.param.ux_slave_class_dfu_parameter_read orelse return t.UX_ERROR;
+            var actual: c_ulong = 0;
+            const buf = tr.ux_slave_transfer_request_data_pointer orelse &sys.s_ep0_buf;
+            if (read_fn(&s_dfu, w_val, buf, w_len, &actual) != t.UX_SUCCESS) {
+                s_dfu.state = .dfu_error;
+                return t.UX_ERROR;
+            }
+            s_dfu.state = if (actual < w_len) .dfu_idle else .dfu_upload_idle;
+            return dev.replyEp0In(slave, tr, buf[0..@min(@as(usize, actual), sys.k_ep0_buf_bytes)], w_len);
+        },
+        @backingInt(DfuRequest.getstatus) => {
+            var media_status: c_ulong = s_dfu.status;
+            if (s_dfu.param.ux_slave_class_dfu_parameter_get_status) |gs| {
+                _ = gs(&s_dfu, &media_status);
+            }
+            if (s_dfu.state == .dfu_dnload_sync) s_dfu.state = .dfu_dnload_idle;
+            if (s_dfu.state == .dfu_manifest_sync) s_dfu.state = .dfu_idle;
+            const resp = [_]u8{
+                @truncate(media_status),
+                10,
+                0,
+                0,
+                @backingInt(s_dfu.state),
+                0,
+            };
+            return dev.replyEp0In(slave, tr, &resp, w_len);
+        },
+        @backingInt(DfuRequest.clrstatus) => {
+            s_dfu.status = 0;
+            s_dfu.state = .dfu_idle;
+            return t.UX_SUCCESS;
+        },
+        @backingInt(DfuRequest.getstate) => {
+            const st = [_]u8{@backingInt(s_dfu.state)};
+            return dev.replyEp0In(slave, tr, &st, w_len);
+        },
+        @backingInt(DfuRequest.abort) => {
+            s_dfu.state = .dfu_idle;
+            return t.UX_SUCCESS;
+        },
+        else => return t.UX_ERROR,
+    }
+}
+
+pub export fn _ux_device_class_dfu_entry(command: ?*t.UxSlaveClassCommand) callconv(.c) c_uint {
+    const cmd = command orelse return t.UX_ERROR;
+    switch (cmd.ux_slave_class_command_request) {
+        t.UX_SLAVE_CLASS_COMMAND_INITIALIZE => {
+            s_dfu = .{ .in_use = true };
+            if (cmd.ux_slave_class_command_parameter) |p| {
+                const param: *const t.UxSlaveClassDfuParameter = @ptrCast(@alignCast(p));
+                s_dfu.param = param.*;
+            }
+            return t.UX_SUCCESS;
+        },
+        t.UX_SLAVE_CLASS_COMMAND_UNINITIALIZE => {
+            s_dfu = .{};
+            return t.UX_SUCCESS;
+        },
+        t.UX_SLAVE_CLASS_COMMAND_ACTIVATE => {
+            s_dfu.state = .dfu_idle;
+            if (s_dfu.param.ux_slave_class_dfu_parameter_instance_activate) |act| act(&s_dfu);
+            return t.UX_SUCCESS;
+        },
+        t.UX_SLAVE_CLASS_COMMAND_DEACTIVATE => {
+            if (s_dfu.param.ux_slave_class_dfu_parameter_instance_deactivate) |deact| deact(&s_dfu);
+            return t.UX_SUCCESS;
+        },
+        t.UX_SLAVE_CLASS_COMMAND_REQUEST => {
+            const tr: *t.UxSlaveTransfer = @ptrCast(@alignCast(cmd.ux_slave_class_command_parameter orelse return t.UX_ERROR));
+            return handleRequest(tr);
+        },
+        else => return t.UX_SUCCESS,
+    }
+}

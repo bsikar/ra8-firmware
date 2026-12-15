@@ -187,7 +187,7 @@ def _selftest_live_archive_fail_closed(
     if not core.evaluate_against_baseline("new_app", unknown_sys, mock_baseline):
         failures.append("unknown live archive with system tag not flagged")
 
-    project_live = dict(clean_analysis, live_archive_members={"libthreadx.a": ["tx_x.o"]})
+    project_live = dict(clean_analysis, live_archive_members={"librtos_tx_compat.a": ["tx_x.o"]})
     if core.evaluate_against_baseline("new_app", project_live, mock_baseline):
         failures.append("approved project archive unexpectedly flagged")
 
@@ -376,6 +376,22 @@ def _selftest_shared_libs_zig_archive_provenance(
         repo_root=root,
     )["project_zig_archives"] != {"libra8_epub_open.a"}:
         failures.append("split-archive package member under zig/<pkg>/... not recognized")
+    # Table-driven multi-archive specs (e.g. compat_specs -> .name = spec.name)
+    deflate_dir = root / "apps" / "shared_libs" / "zig_deflate"
+    deflate_dir.mkdir(parents=True)
+    (deflate_dir / "build.zig").write_text(
+        'const specs = [_]struct{ name: []const u8 }{ .{ .name = "zig_deflate_miniz" } };\n'
+        'for (specs) |spec| { _ = b.addLibrary(.{ .name = spec.name, .linkage = .static, .root_module = m }); }\n',
+        encoding="ascii",
+    )
+    (epub_out / "libzig_deflate_miniz.a").write_bytes(b"archive")
+    deflate_member = "zig/ra8_epub/cortex_m33/lib/libzig_deflate_miniz.a(miniz_zcu.o)"
+    if core.parse_map_file(
+        f"Memory Map\n .text.zig 0x02000000 0x10 {deflate_member}\n",
+        map_dir=build,
+        repo_root=root,
+    )["project_zig_archives"] != {"libzig_deflate_miniz.a"}:
+        failures.append("table-driven Zig spec archive name not recognized")
     forged_member = "zig/ra8_epub/cortex_m33/lib/libforged.a(forged_zcu.o)"
     if core.parse_map_file(
         f"Memory Map\n .text.zig 0x02000000 0x10 {forged_member}\n",
@@ -616,7 +632,7 @@ def _selftest_provider_policy(
     failures: list[str] = []
     project_arch = dict(
         clean_analysis,
-        live_archive_members={"libthreadx.a": ["tx_thread_create.c.obj"]},
+        live_archive_members={"librtos_tx_compat.a": ["tx_thread_create.c.obj"]},
         system_archives=[],
     )
     if core.evaluate_against_baseline("new_app", project_arch, mock_baseline):

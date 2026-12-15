@@ -588,11 +588,11 @@ const common_suites = [_]SuiteSpec{
 fn addCommonTranslatorIncludes(
     b: *std.Build,
     translator: Translator,
-    esp_hosted: *std.Build.Dependency,
+    c6proto: *std.Build.Dependency,
 ) void {
     for (paths.test_shared_include_dirs) |dir| translator.addIncludePath(b.path(dir));
-    for (paths.common_include_dirs) |dir| translator.addIncludePath(b.path(dir));
-    for (paths.esp_hosted_include_subdirs) |sub| translator.addIncludePath(esp_hosted.path(sub));
+    paths.addTranslatorCommonIncludes(b, &translator);
+    paths.addC6ProtoIncludes(&translator, c6proto);
 }
 
 pub fn wireBookComicAndMiscTests(b: *std.Build, ctx: special.SpecialContext) usize {
@@ -621,7 +621,7 @@ pub fn wireBookComicAndMiscTests(b: *std.Build, ctx: special.SpecialContext) usi
         translator.defineCMacro("alignof", "_Alignof");
         translator.defineCMacro("nullptr", "((void*)0)");
         for (spec.extra_include_dirs) |inc| translator.addIncludePath(b.path(inc));
-        addCommonTranslatorIncludes(b, translator, ctx.bundle.esp_hosted);
+        addCommonTranslatorIncludes(b, translator, ctx.bundle.c6proto);
 
         const mod = b.createModule(.{
             .root_source_file = b.path(spec.root_source_file),
@@ -632,7 +632,7 @@ pub fn wireBookComicAndMiscTests(b: *std.Build, ctx: special.SpecialContext) usi
         });
         mod.addImport("c", translator.mod);
         for (spec.extra_include_dirs) |inc| mod.addIncludePath(b.path(inc));
-        paths.addCommonIncludes(b, mod, ctx.bundle.esp_hosted);
+        paths.addCommonIncludes(b, mod, ctx.bundle.c6proto);
 
         const exe = b.addTest(.{ .name = spec.name, .root_module = mod });
         exe.use_llvm = true;

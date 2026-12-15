@@ -56,7 +56,6 @@ pub fn build(b: *std.Build) void {
     const hal_mod = b.dependency("ra8_hal", .{ .target = target, .optimize = optimize }).module("ra8_hal");
     const psa_mod = b.dependency("ra8_psa_crypto", .{ .target = target, .optimize = optimize }).module("ra8_psa_crypto");
 
-
     const root_module = b.createModule(.{
         .root_source_file = b.path("src/root.zig"),
         .target = target,
@@ -118,5 +117,7 @@ pub fn build(b: *std.Build) void {
     // A cortex-m image links with -lgcc -lm; compiler_rt's libm there is
     // soft-float and would shadow newlib's hard-float one (RA8FW-943).
     library.bundle_compiler_rt = library.root_module.resolved_target.?.result.os.tag != .freestanding;
+    library.link_function_sections = true;
+    library.link_data_sections = true;
     b.installArtifact(library);
 }

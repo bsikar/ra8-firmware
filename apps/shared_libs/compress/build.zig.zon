@@ -11,6 +11,7 @@
             .url = "git+https://codeberg.org/ziglang/translate-c#875969d3493e245e01bf5d7860f792d8f3eb9ef5",
             .hash = "translate_c-0.0.0-Q_BUWoFOBwAhz77Zd15HCVuhTKzdUKc94kezmCeJ7IC_",
         },
+        .zig_deflate = .{ .path = "../zig_deflate" },
     },
     .paths = .{
         "build.zig",

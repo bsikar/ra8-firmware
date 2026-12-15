@@ -64,15 +64,8 @@ const first_party_globs = [_]SourceGlob{
 /// `fake_mmap_obj` so its load-time constructor always links into executables.
 const explicit_first_party_sources = [_][]const u8{};
 
-const xz_third_party_sources = [_][]const u8{
-    "../apps/shared_libs/third_party/xz_embedded/xz_crc32.c",
-    "../apps/shared_libs/third_party/xz_embedded/xz_crc64.c",
-    "../apps/shared_libs/third_party/xz_embedded/xz_dec_lzma2.c",
-    "../apps/shared_libs/third_party/xz_embedded/xz_dec_stream.c",
-};
-
 pub const CoreHalBundle = struct {
-    lib: *std.Build.Step.Compile,
+    lib: ?*std.Build.Step.Compile,
     mocks_lib: *std.Build.Step.Compile,
     fake_mmap_obj: *std.Build.Step.Compile,
     fixture_objs: [4]*std.Build.Step.Compile,
@@ -81,8 +74,7 @@ pub const CoreHalBundle = struct {
     c6_model: *std.Build.Step.Compile,
     support_c6link_model: *std.Build.Step.Compile,
     zig_archives: zig_libs.ZigArchives,
-    esp_hosted: *std.Build.Dependency,
-    protobuf_c: *std.Build.Dependency,
+    c6proto: *std.Build.Dependency,
 
     /// Build `libra8_core_hal.a`, `ra8_fake_mmap.o`, and all migrated Zig archives once.
     pub fn init(
@@ -91,9 +83,8 @@ pub const CoreHalBundle = struct {
         c_optimize: std.lang.Optimize,
         zig_optimize: std.lang.Optimize,
     ) CoreHalBundle {
-        const esp_hosted = b.dependency("esp_hosted", .{});
-        const protobuf_c = b.dependency("protobuf_c", .{});
-        const archives = zig_libs.ZigArchives.init(b, target, zig_optimize, esp_hosted, protobuf_c);
+        const c6proto = b.dependency("ra8_zig_c6proto", .{ .target = target, .optimize = zig_optimize });
+        const archives = zig_libs.ZigArchives.init(b, target, zig_optimize, c6proto);
 
         const core_mod = b.createModule(.{
             .target = target,
@@ -101,83 +92,40 @@ pub const CoreHalBundle = struct {
             .link_libc = true,
             .sanitize_c = .off,
         });
-        paths.addCommonIncludes(b, core_mod, esp_hosted);
+        paths.addCommonIncludes(b, core_mod, c6proto);
 
         // First-party C library sources
+        var has_c_sources = explicit_first_party_sources.len > 0;
         for (first_party_globs) |spec| {
             const files = fs_glob.globBySuffix(b, spec.root, ".c", spec.recursive, spec.exclude);
             if (files.len == 0) continue;
+            has_c_sources = true;
             core_mod.addCSourceFiles(.{
                 .root = b.path(spec.root),
                 .files = files,
                 .flags = &paths.core_hal_c_flags,
             });
         }
-        core_mod.addCSourceFiles(.{
-            .root = b.path("."),
-            .files = &explicit_first_party_sources,
-            .flags = &paths.core_hal_c_flags,
-        });
-
-        // Vendored EPUB / STB SOUP sources
-        core_mod.addCSourceFiles(.{
-            .root = b.path("."),
-            .files = &.{
-                "../apps/shared_libs/third_party/miniz/miniz.c",
-                "../apps/shared_libs/third_party/stb/stb_image_impl.c",
-            },
-            .flags = &paths.epub_soup_c_flags,
-        });
-
-        // Route stb_truetype allocations through the zero-heap arena.
-        var stbtt_flags: std.ArrayList([]const u8) = .empty;
-        stbtt_flags.appendSlice(b.allocator, &paths.epub_soup_c_flags) catch @panic("OOM");
-        stbtt_flags.appendSlice(b.allocator, &.{
-            "-include",
-            "../apps/shared_libs/reflow/inc/ra8_stbtt_alloc.h",
-            "-DSTBTT_malloc(x,u)=ra8_stbtt_malloc(x)",
-            "-DSTBTT_free(x,u)=ra8_stbtt_free(x)",
-        }) catch @panic("OOM");
-        core_mod.addCSourceFile(.{
-            .file = b.path("../apps/shared_libs/third_party/stb/stb_truetype_impl.c"),
-            .flags = stbtt_flags.items,
-        });
-
-        // Vendored xz-embedded decoder SOUP
-        core_mod.addCSourceFiles(.{
-            .root = b.path("."),
-            .files = &xz_third_party_sources,
-            .flags = &paths.xz_soup_c_flags,
-        });
-
-        // Vendored libwebp decode-only SOUP
-        const webp_files = fs_glob.globBySuffix(
-            b,
-            "../apps/shared_libs/third_party/libwebp/src",
-            ".c",
-            true,
-            &.{},
-        );
-        if (webp_files.len > 0) {
+        if (explicit_first_party_sources.len > 0) {
             core_mod.addCSourceFiles(.{
-                .root = b.path("../apps/shared_libs/third_party/libwebp/src"),
-                .files = webp_files,
-                .flags = &paths.webp_soup_c_flags,
+                .root = b.path("."),
+                .files = &explicit_first_party_sources,
+                .flags = &paths.core_hal_c_flags,
             });
         }
 
-        const lib = b.addLibrary(.{
+        const lib: ?*std.Build.Step.Compile = if (has_c_sources) b.addLibrary(.{
             .name = "ra8_core_hal",
             .linkage = .static,
             .root_module = core_mod,
-        });
+        }) else null;
 
-        const mocks_lib = mocks_support.buildTestMocksLib(b, target, zig_optimize, esp_hosted);
-        const fake_mmap_obj = mocks_support.buildFakeMmapObj(b, target, zig_optimize, esp_hosted, false);
-        const support_fw_os = mocks_support.buildSupportFwOsLib(b, target, zig_optimize, esp_hosted);
-        const support_fw_if_fs = mocks_support.buildSupportFwIfFsLib(b, target, zig_optimize, esp_hosted);
-        const c6_model = mocks_support.buildC6ModelLib(b, target, zig_optimize, esp_hosted, protobuf_c);
-        const support_c6link_model = mocks_support.buildSupportC6linkModelLib(b, target, zig_optimize, esp_hosted, protobuf_c);
+        const mocks_lib = mocks_support.buildTestMocksLib(b, target, zig_optimize, c6proto);
+        const fake_mmap_obj = mocks_support.buildFakeMmapObj(b, target, zig_optimize, c6proto, false);
+        const support_fw_os = mocks_support.buildSupportFwOsLib(b, target, zig_optimize, c6proto);
+        const support_fw_if_fs = mocks_support.buildSupportFwIfFsLib(b, target, zig_optimize, c6proto);
+        const c6_model = mocks_support.buildC6ModelLib(b, target, zig_optimize, c6proto);
+        const support_c6link_model = mocks_support.buildSupportC6linkModelLib(b, target, zig_optimize, c6proto);
 
         const fixture_specs = [_]struct { name: []const u8, path: []const u8 }{
             .{ .name = "ahem_fixture", .path = "fixtures/ahem_fixture.zig" },
@@ -208,8 +156,7 @@ pub const CoreHalBundle = struct {
             .c6_model = c6_model,
             .support_c6link_model = support_c6link_model,
             .zig_archives = archives,
-            .esp_hosted = esp_hosted,
-            .protobuf_c = protobuf_c,
+            .c6proto = c6proto,
         };
     }
 
@@ -222,7 +169,7 @@ pub const CoreHalBundle = struct {
     ) void {
         exe.root_module.addObject(self.fake_mmap_obj);
         for (self.fixture_objs) |fobj| exe.root_module.addObject(fobj);
-        exe.root_module.linkLibrary(self.lib);
+        if (self.lib) |lib_step| exe.root_module.linkLibrary(lib_step);
         exe.root_module.linkLibrary(self.mocks_lib);
         self.zig_archives.linkAll(exe.root_module);
         if (exe.root_module.root_source_file != null) {
@@ -240,7 +187,7 @@ pub const CoreHalBundle = struct {
     ) void {
         exe.root_module.addObject(self.fake_mmap_obj);
         for (self.fixture_objs) |fobj| exe.root_module.addObject(fobj);
-        exe.root_module.linkLibrary(self.lib);
+        if (self.lib) |lib_step| exe.root_module.linkLibrary(lib_step);
         exe.root_module.linkLibrary(self.mocks_lib);
         self.zig_archives.linkAllReflowV2(exe.root_module);
         exe.root_module.linkSystemLibrary("m", .{});

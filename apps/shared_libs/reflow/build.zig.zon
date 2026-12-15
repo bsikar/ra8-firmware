@@ -8,6 +8,8 @@
         .ra8_core = .{ .path = "../../../libs/ra8_core" },
         .ra8_mem = .{ .path = "../../../libs/ra8_mem" },
         .ra8_imgdec = .{ .path = "../../../libs/ra8_imgdec" },
+        .ra8_zig_imgdec = .{ .path = "../../../libs/ra8_zig_imgdec" },
+        .ra8_zig_ttf = .{ .path = "../../../libs/ra8_zig_ttf" },
         .ra8_gfx = .{ .path = "../../../libs/ra8_gfx" },
         .webp = .{ .path = "../webp" },
         .zig_layout = .{ .path = "../zig_layout" },

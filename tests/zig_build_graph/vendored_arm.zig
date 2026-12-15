@@ -8,12 +8,6 @@ const std = @import("std");
 const migrated_libs = @import("migrated_libs.zig");
 const vendored_soup = @import("vendored_soup.zig");
 
-const stbtt_src = "apps/shared_libs/third_party/stb/stb_truetype_impl.c";
-const stbimg_src = "apps/shared_libs/third_party/stb/stb_image_impl.c";
-const miniz_src = "apps/shared_libs/third_party/miniz/miniz.c";
-const webp_prefix = "apps/shared_libs/third_party/libwebp/src/";
-const xz_prefix = "apps/shared_libs/third_party/xz_embedded/";
-
 pub const epub_archives = [_][]const u8{
     "ra8_epub_img_tiles",
     "ra8_epub_img_import",
@@ -49,47 +43,23 @@ fn appendUnique(allocator: std.mem.Allocator, list: *std.ArrayList([]const u8), 
     list.append(allocator, item) catch @panic("OOM");
 }
 
-pub fn usesWebpVendor(libs: []const []const u8) bool {
+pub fn usesWebp(libs: []const []const u8) bool {
     return hasLib(libs, "webp") or hasLib(libs, "jof") or
         hasLib(libs, "rabook_compile") or hasLib(libs, "reflow");
 }
 
-pub fn usesXzVendor(libs: []const []const u8) bool {
+pub fn usesUnarch(libs: []const []const u8) bool {
     return hasLib(libs, "unarch") or hasLib(libs, "comic");
 }
 
 pub fn needsMathLib(libs: []const []const u8) bool {
-    return hasLib(libs, "reflow");
+    return hasLib(libs, "reflow") or hasLib(libs, "ra8_zig_npu");
 }
 
 /// Vendored third-party C translation units pulled in by `LIBS`, in
 /// `cmake/ra8_app/sources.cmake` order.
-pub fn extraSources(b: *std.Build, libs: []const []const u8) []const []const u8 {
-    var out: std.ArrayList([]const u8) = .empty;
-    if (hasLib(libs, "reflow")) {
-        appendUnique(b.allocator, &out, stbtt_src);
-        appendUnique(b.allocator, &out, stbimg_src);
-    } else if (hasLib(libs, "rabook_compile")) {
-        appendUnique(b.allocator, &out, stbimg_src);
-    }
-    if (hasLib(libs, "epub")) {
-        appendUnique(b.allocator, &out, miniz_src);
-    } else if (hasLib(libs, "rabook_compile") and !hasLib(libs, "miniz")) {
-        appendUnique(b.allocator, &out, miniz_src);
-    } else if (hasLib(libs, "miniz")) {
-        appendUnique(b.allocator, &out, miniz_src);
-    }
-    if (usesWebpVendor(libs)) {
-        for (vendored_soup.webp_vendor_sources) |rel| {
-            appendUnique(b.allocator, &out, b.fmt("{s}{s}", .{ webp_prefix, rel }));
-        }
-    }
-    if (usesXzVendor(libs)) {
-        for (vendored_soup.c_sources) |src| {
-            appendUnique(b.allocator, &out, src);
-        }
-    }
-    return out.items;
+pub fn extraSources(_: *std.Build, _: []const []const u8) []const []const u8 {
+    return &.{};
 }
 
 /// Transitive include directories pulled in alongside `extraSources`.
@@ -97,7 +67,8 @@ pub fn extraIncludeDirs(b: *std.Build, libs: []const []const u8) []const []const
     var out: std.ArrayList([]const u8) = .empty;
     if (hasLib(libs, "reflow")) {
         for ([_][]const u8{
-            "apps/shared_libs/third_party/stb",
+            "gen:ra8_zig_imgdec:stb_image_headers",
+            "gen:ra8_zig_ttf:stb_truetype_headers",
             "apps/shared_libs/reflow/src",
             "libs/ra8_imgdec/inc",
             "libs/ra8_jpeg/inc",
@@ -105,7 +76,7 @@ pub fn extraIncludeDirs(b: *std.Build, libs: []const []const u8) []const []const
         }) |dir| appendUnique(b.allocator, &out, dir);
     } else if (hasLib(libs, "rabook_compile")) {
         for ([_][]const u8{
-            "apps/shared_libs/third_party/stb",
+            "gen:ra8_zig_imgdec:stb_image_headers",
             "apps/shared_libs/reflow/inc",
             "apps/shared_libs/reflow/src",
             "libs/ra8_imgdec/inc",
@@ -116,7 +87,7 @@ pub fn extraIncludeDirs(b: *std.Build, libs: []const []const u8) []const []const
     if (hasLib(libs, "rabook_compile")) {
         for ([_][]const u8{
             "apps/shared_libs/compress/inc",
-            "apps/shared_libs/third_party/miniz",
+            "gen:zig_deflate:miniz_headers",
             "apps/shared_libs/webp/inc",
         }) |dir| appendUnique(b.allocator, &out, dir);
     }
@@ -124,35 +95,33 @@ pub fn extraIncludeDirs(b: *std.Build, libs: []const []const u8) []const []const
         appendUnique(b.allocator, &out, "apps/shared_libs/xml/inc");
     }
     if (hasLib(libs, "epub")) {
-        appendUnique(b.allocator, &out, "apps/shared_libs/third_party/miniz");
+        appendUnique(b.allocator, &out, "gen:zig_deflate:miniz_headers");
         appendUnique(b.allocator, &out, "apps/shared_libs/epub/src");
     }
     if (hasLib(libs, "jof")) {
         for ([_][]const u8{
-            "apps/shared_libs/third_party/miniz",
+            "gen:zig_deflate:miniz_headers",
             "apps/shared_libs/compress/inc",
             "libs/ra8_jpeg/inc",
             "libs/ra8_io/inc",
             "apps/shared_libs/webp/inc",
         }) |dir| appendUnique(b.allocator, &out, dir);
     }
-    if (usesWebpVendor(libs)) {
+    if (usesWebp(libs)) {
         for ([_][]const u8{
-            "apps/shared_libs/third_party/libwebp",
             "libs/ra8_imgdec/inc",
             "libs/ra8_mem/inc",
         }) |dir| appendUnique(b.allocator, &out, dir);
     }
-    if (usesXzVendor(libs)) {
+    if (usesUnarch(libs)) {
         for ([_][]const u8{
-            "apps/shared_libs/third_party/xz_embedded",
             "apps/shared_libs/unarch/inc",
-            "apps/shared_libs/third_party/miniz",
+            "gen:zig_deflate:miniz_headers",
             "libs/ra8_imgdec/inc",
         }) |dir| appendUnique(b.allocator, &out, dir);
     }
     if (hasLib(libs, "miniz") and !hasLib(libs, "epub")) {
-        appendUnique(b.allocator, &out, "apps/shared_libs/third_party/miniz");
+        appendUnique(b.allocator, &out, "gen:zig_deflate:miniz_headers");
     }
     if (hasLib(libs, "ra8_mem")) {
         appendUnique(b.allocator, &out, "libs/ra8_mem/inc");
@@ -168,12 +137,7 @@ pub fn definesForLibraries(libs: []const []const u8) []const []const u8 {
 }
 
 /// Per-TU ARM SOUP flags for vendored C files, empty for first-party TUs.
-pub fn compileOptionsFor(source: []const u8) []const []const u8 {
-    if (std.mem.eql(u8, source, stbtt_src)) return &vendored_soup.stbtt_arm_flags;
-    if (std.mem.eql(u8, source, stbimg_src)) return &vendored_soup.soup_c_arm_flags;
-    if (std.mem.eql(u8, source, miniz_src)) return &vendored_soup.soup_c_arm_flags;
-    if (std.mem.startsWith(u8, source, webp_prefix)) return &vendored_soup.webp_arm_gnu_flags;
-    if (std.mem.startsWith(u8, source, xz_prefix)) return &vendored_soup.xz_arm_flags;
+pub fn compileOptionsFor(_: []const u8) []const []const u8 {
     return &.{};
 }
 
@@ -253,6 +217,10 @@ pub fn appendLibraryArchives(
             addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "xml_reader", .artifact = "xml_reader" });
             continue;
         }
+        if (std.mem.eql(u8, library, "ra8_nimble_c6link")) {
+            addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "ra8_zig_ble", .artifact = "ra8_nimble_c6link" });
+            continue;
+        }
         if (!migrated_libs.contributesArchive(b, library)) continue;
         const dep = if (std.mem.eql(u8, library, "ra8_epd_cal")) b.dependency(library, .{
             .target = arm_target,
@@ -278,7 +246,18 @@ pub fn appendLibraryArchives(
     if (hasLib(libraries, "jof") or hasLib(libraries, "rabook_compile")) {
         addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "compress", .artifact = "compress" });
     }
-    if (usesWebpVendor(libraries) or hasLib(libraries, "rabook_compile") or usesXzVendor(libraries)) {
+    if (hasLib(libraries, "reflow") or hasLib(libraries, "rabook_compile")) {
+        addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "ra8_zig_imgdec", .artifact = "ra8_zig_imgdec_stb" });
+    }
+    if (hasLib(libraries, "reflow") or hasLib(libraries, "epub")) {
+        addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "ra8_zig_ttf", .artifact = "ra8_zig_ttf_stb_arena" });
+    }
+    if (hasLib(libraries, "epub") or hasLib(libraries, "rabook_compile") or hasLib(libraries, "jof") or
+        usesUnarch(libraries) or hasLib(libraries, "miniz"))
+    {
+        addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "zig_deflate", .artifact = "zig_deflate_miniz" });
+    }
+    if (usesWebp(libraries) or hasLib(libraries, "rabook_compile") or usesUnarch(libraries)) {
         addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "ra8_imgdec", .artifact = "ra8_imgdec" });
         addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "ra8_mem", .artifact = "ra8_mem" });
     }
@@ -288,7 +267,6 @@ pub fn appendLibraryArchives(
         }
     }
 }
-
 
 pub fn flagsForRow(
     allocator: std.mem.Allocator,

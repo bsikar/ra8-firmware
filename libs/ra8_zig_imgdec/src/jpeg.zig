@@ -161,8 +161,24 @@ fn parseDht(state: *JpegState, seg: []const u8) DecodeError!void {
     }
 }
 
-fn parseSof(state: *JpegState, marker: u8, seg: []const u8, opts: DecodeOptions) DecodeError!void {
-    if (state.has_sof) return error.CorruptData;
+const SofComp = struct {
+    id: u8 = 0,
+    h_samp: u8 = 1,
+    v_samp: u8 = 1,
+    qt_idx: u8 = 0,
+};
+
+const SofHeader = struct {
+    width: u32,
+    height: u32,
+    num_components: usize,
+    is_progressive: bool,
+    max_h: u8,
+    max_v: u8,
+    comps: [max_components]SofComp,
+};
+
+fn parseSofHeader(marker: u8, seg: []const u8, opts: DecodeOptions) DecodeError!SofHeader {
     if (seg.len < 6) return error.CorruptData;
     if (seg[0] != 8) return error.UnsupportedFormat;
 
@@ -173,12 +189,15 @@ fn parseSof(state: *JpegState, marker: u8, seg: []const u8, opts: DecodeOptions)
     if (nf != 1 and nf != 3 and nf != 4) return error.UnsupportedFormat;
     if (seg.len != 6 + nf * 3) return error.CorruptData;
 
-    state.width = width;
-    state.height = height;
-    state.num_components = nf;
-    state.is_progressive = (marker == 0xC2);
-    state.max_h = 1;
-    state.max_v = 1;
+    var hdr: SofHeader = .{
+        .width = width,
+        .height = height,
+        .num_components = nf,
+        .is_progressive = (marker == 0xC2),
+        .max_h = 1,
+        .max_v = 1,
+        .comps = @splat(.{}),
+    };
 
     var total_mcu_blocks: u32 = 0;
     for (0..nf) |c| {
@@ -190,30 +209,48 @@ fn parseSof(state: *JpegState, marker: u8, seg: []const u8, opts: DecodeOptions)
         const vs = samp & 0x0F;
         if (hs == 0 or hs > 4 or vs == 0 or vs > 4 or qt >= 4) return error.CorruptData;
         for (0..c) |prev| {
-            if (state.comps[prev].id == id) return error.CorruptData;
+            if (hdr.comps[prev].id == id) return error.CorruptData;
         }
-        state.comps[c] = .{ .id = id, .h_samp = hs, .v_samp = vs, .qt_idx = qt };
-        if (hs > state.max_h) state.max_h = hs;
-        if (vs > state.max_v) state.max_v = vs;
+        hdr.comps[c] = .{ .id = id, .h_samp = hs, .v_samp = vs, .qt_idx = qt };
+        if (hs > hdr.max_h) hdr.max_h = hs;
+        if (vs > hdr.max_v) hdr.max_v = vs;
         total_mcu_blocks += @as(u32, hs) * @as(u32, vs);
     }
     if (total_mcu_blocks > 10) return error.CorruptData;
+    return hdr;
+}
+
+fn parseSof(state: *JpegState, marker: u8, seg: []const u8, opts: DecodeOptions) DecodeError!void {
+    if (state.has_sof) return error.CorruptData;
+    const hdr = try parseSofHeader(marker, seg, opts);
+
+    state.width = hdr.width;
+    state.height = hdr.height;
+    state.num_components = hdr.num_components;
+    state.is_progressive = hdr.is_progressive;
+    state.max_h = hdr.max_h;
+    state.max_v = hdr.max_v;
 
     const mcu_w: u32 = @as(u32, state.max_h) * 8;
     const mcu_h: u32 = @as(u32, state.max_v) * 8;
-    state.mcu_cols = (width + mcu_w - 1) / mcu_w;
-    state.mcu_rows = (height + mcu_h - 1) / mcu_h;
+    state.mcu_cols = (hdr.width + mcu_w - 1) / mcu_w;
+    state.mcu_rows = (hdr.height + mcu_h - 1) / mcu_h;
 
-    for (0..nf) |c| {
+    for (0..hdr.num_components) |c| {
+        const sc = hdr.comps[c];
         const comp = &state.comps[c];
-        const cw = (@as(u64, width) * comp.h_samp + state.max_h - 1) / state.max_h;
-        const ch = (@as(u64, height) * comp.v_samp + state.max_v - 1) / state.max_v;
+        comp.id = sc.id;
+        comp.h_samp = sc.h_samp;
+        comp.v_samp = sc.v_samp;
+        comp.qt_idx = sc.qt_idx;
+        const cw = (@as(u64, hdr.width) * sc.h_samp + state.max_h - 1) / state.max_h;
+        const ch = (@as(u64, hdr.height) * sc.v_samp + state.max_v - 1) / state.max_v;
         comp.comp_w = @intCast(cw);
         comp.comp_h = @intCast(ch);
         comp.blocks_x = @intCast((cw + 7) / 8);
         comp.blocks_y = @intCast((ch + 7) / 8);
-        comp.stride_x = state.mcu_cols * comp.h_samp;
-        comp.stride_y = state.mcu_rows * comp.v_samp;
+        comp.stride_x = state.mcu_cols * sc.h_samp;
+        comp.stride_y = state.mcu_rows * sc.v_samp;
     }
     state.has_sof = true;
 }
@@ -275,7 +312,6 @@ pub fn probe(data: []const u8) DecodeError!ImageInfo {
         return error.UnsupportedFormat;
     }
     var pos: usize = 2;
-    var state: JpegState = .{};
 
     while (pos < data.len) {
         const marker = try nextMarker(data, &pos);
@@ -290,15 +326,15 @@ pub fn probe(data: []const u8) DecodeError!ImageInfo {
 
         switch (marker) {
             0xC0, 0xC1, 0xC2 => {
-                try parseSof(&state, marker, seg, .{});
+                const hdr = try parseSofHeader(marker, seg, .{});
                 return .{
                     .format = .jpeg,
-                    .width = state.width,
-                    .height = state.height,
+                    .width = hdr.width,
+                    .height = hdr.height,
                     .has_alpha = false,
                     .bit_depth = 8,
-                    .components = @intCast(state.num_components),
-                    .is_progressive_or_interlaced = state.is_progressive,
+                    .components = @intCast(hdr.num_components),
+                    .is_progressive_or_interlaced = hdr.is_progressive,
                 };
             },
             0xC3, 0xC5...0xC7, 0xC9...0xCB, 0xCD...0xCF => return error.UnsupportedFormat,

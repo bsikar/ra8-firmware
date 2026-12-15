@@ -205,15 +205,6 @@ pub const CrossApp = struct {
 
 /// The two warnings the app's own CMakeLists suppresses on the VENDORED USBX
 /// sources and nowhere else. Measured there one flag at a time over all 187
-/// USBX TUs this image compiles: both fire, and the third the audit started
-/// with (-Wno-redundant-decls) fired on none and was deleted. Named once here
-/// because two vendored sets carry the same pair and the first-party bridge
-/// beside them carries neither.
-const usbx_suppressions = [_][]const u8{
-    "-Wno-discarded-qualifiers",
-    "-Wno-cast-align",
-};
-
 pub const cross_apps = [_]CrossApp{
     .{
         .name = "blink_hal",
@@ -406,12 +397,7 @@ pub const cross_apps = [_]CrossApp{
                 "libs/ra8_psa_crypto/inc",
                 "libs/ra8_dfu/inc",
             },
-            .vendored = app_local_mod.tfPsaCryptoLibrary(
-                "tfpsa_sb",
-                "tf_psa_crypto_config_sb.h",
-                &.{"examples/ek_ra8d2/hw_validated/hil/secure_boot_hil/inc"},
-                false,
-            ),
+            .zig_archives = &.{.{ .dep = "ra8_zig_tls", .artifact = "ra8_zig_tls_compat" }},
         },
     },
     .{
@@ -463,19 +449,8 @@ pub const cross_apps = [_]CrossApp{
         .ns = .{
             .name = "tz_nsc_cgc_usb_ns",
             .app_sources = &.{ "src/ns_main.zig", "src/ns_usb.zig", "src/ns_usb_host.zig" },
-            .vendored = &.{
-                .{
-                    .dir = "pkg:usbx/common/core/src",
-                    .excluded_prefixes = &.{ "ux_dcd_sim_slave_", "ux_hcd_sim_host_" },
-                    .suppressions = &usbx_suppressions,
-                },
-                .{
-                    .dir = "pkg:usbx/common/usbx_device_classes/src",
-                    .prefix = "ux_device_class_cdc_acm_",
-                    .suppressions = &usbx_suppressions,
-                },
-            },
-            .zig_sources = &.{"port/usbx/src/ux_dcd_ra8_usb.zig"},
+            .vendored = &.{},
+            .zig_sources = &.{"libs/ra8_zig_usb/src/ux_dcd_ra8_usb.zig"},
             // Named one by one, in the app's order. The timebase is absent
             // here because it is Zig in ra8_core's archive, and the
             // NS half overrides its weak ra8_time_ms / ra8_delay_ms with the
@@ -497,8 +472,11 @@ pub const cross_apps = [_]CrossApp{
             // is the periph_ns_alias variant (RA8FW-832): the NS image's
             // C carries RA8_PERIPH_NS_ALIAS, so its HAL view must sit at the
             // IDAU bit[28]=1 alias, and usb_pal stays the default archive.
-            .zig_libraries = &.{ "ra8_usb_pal", "ra8_hal" },
-            .zig_libraries_ns_alias = &.{ false, true },
+            .zig_archives = &.{
+                .{ .dep = "ra8_zig_usb", .artifact = "ra8_zig_usb_compat" },
+                .{ .dep = "ra8_usb_pal", .artifact = "ra8_usb_pal" },
+                .{ .dep = "ra8_hal", .artifact = "ra8_hal", .periph_ns_alias = true },
+            },
             .app_include_dirs = &.{ "inc", "src" },
             .include_dirs = &.{
                 "arch/armv8m/inc",
@@ -506,15 +484,10 @@ pub const cross_apps = [_]CrossApp{
                 "soc/ra8/inc",
                 "libs/ra8_hal/inc",
                 "libs/ra8_nsc/inc",
-                "port/usbx/inc",
                 "libs/ra8_usb_pal/inc",
                 "libs/ra8_board_ek_ra8d2/inc",
             },
-            .system_include_dirs = &.{
-                "pkg:usbx/common/core/inc",
-                "pkg:usbx/common/usbx_device_classes/inc",
-                "pkg:usbx/ports/cortex_m33/gnu/inc",
-            },
+            .system_include_dirs = &.{"gen:ra8_zig_usb:usb_headers"},
             .uses = "",
             .stack_bytes = 2200,
             // No LINKER: the script is configured from the board's
@@ -708,7 +681,7 @@ pub const cross_apps = [_]CrossApp{
         // generated heap fragment. usbx is a middleware.zig record measured
         // from this app's own cross configure. Two rules come with it that
         // ThreadX never needed: its 247 vendored TUs reach the link as
-        // objects, not an archive, and its 10 port/usbx/src TUs are the APP's
+        // objects, not an archive, and its 10 libs/ra8_zig_usb/src TUs are the APP's
         // units, held to the app's -Werror bar.
         //
         // main.c calls ra8_usb_device_compose, Zig in ra8_usb_pal's archive

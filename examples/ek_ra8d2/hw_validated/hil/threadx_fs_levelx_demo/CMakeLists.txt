@@ -42,7 +42,3 @@ ra8_add_app(
   USES rtos_tx_compat levelx
 )
 
-get_property(_ra8_lvfs GLOBAL PROPERTY RA8_LEVELX_FS_PORT_SOURCES)
-if(_ra8_lvfs)
-  target_sources(threadx_fs_levelx_demo.elf PRIVATE ${_ra8_lvfs})
-endif()

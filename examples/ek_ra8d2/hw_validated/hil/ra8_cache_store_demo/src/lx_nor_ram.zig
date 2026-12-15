@@ -3,7 +3,7 @@ const k_lx_error: c_uint = 1;
 const k_lx_nor_ram_total_blocks: usize = 64;
 const k_lx_nor_ram_words_per_block: usize = 512;
 const k_lx_nor_ram_total_words: usize = k_lx_nor_ram_total_blocks * k_lx_nor_ram_words_per_block;
-const k_lx_nor_ram_erased: c_ulong = 0xFFFFFFFF;
+const k_lx_nor_ram_erased: c_ulong = ~@as(c_ulong, 0);
 const k_lx_nor_sector_size: usize = 512 / @sizeOf(c_ulong);
 
 pub const ReadFn = *const fn (?[*]c_ulong, ?[*]c_ulong, c_ulong) callconv(.c) c_uint;
