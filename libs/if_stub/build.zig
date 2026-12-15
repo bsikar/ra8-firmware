@@ -206,10 +206,10 @@ pub fn build(b: *std.Build) void {
         \\#include <stdbool.h>
         \\#include <stddef.h>
         \\#include <stdint.h>
-        \\#include "fw_if_clock_stub.h"
-        \\#include "fw_if_gpio_stub.h"
-        \\#include "fw_if_rng_stub.h"
-        \\#include "fw_if_uart_stub.h"
+        \\#include "fw_if_clock.h"
+        \\#include "fw_if_gpio.h"
+        \\#include "fw_if_rng.h"
+        \\#include "fw_if_uart.h"
         \\
     );
     const smoke_translator: Translator = .init(b.dependency("translate_c", .{}), .{
@@ -218,7 +218,6 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
         .link_libc = false,
     });
-    smoke_translator.addIncludePath(b.path("inc"));
     smoke_translator.addIncludePath(if_include_dir);
     smoke_translator.addIncludePath(core_include_dir);
 
@@ -228,6 +227,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     smoke_obj_mod.addImport("c", smoke_translator.mod);
+    smoke_obj_mod.addImport("clock_stub_abi", stub_abi);
     const smoke_obj = b.addObject(.{
         .name = "if_stub_smoke",
         .root_module = smoke_obj_mod,
@@ -240,6 +240,7 @@ pub fn build(b: *std.Build) void {
             .optimize = optimize,
         });
         smoke_test_mod.addImport("c", smoke_translator.mod);
+        smoke_test_mod.addImport("clock_stub_abi", stub_abi);
         test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = smoke_test_mod })).step);
     }
 
@@ -254,6 +255,5 @@ pub fn build(b: *std.Build) void {
     // A cortex-m image links with -lgcc -lm; compiler_rt's libm there is
     // soft-float and would shadow newlib's hard-float one (RA8FW-943).
     library.bundle_compiler_rt = library.root_module.resolved_target.?.result.os.tag != .freestanding;
-    library.installHeadersDirectory(b.path("inc"), "", .{});
     b.installArtifact(library);
 }

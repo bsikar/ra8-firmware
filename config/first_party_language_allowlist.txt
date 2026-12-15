@@ -108,10 +108,6 @@ libs/if_ra8_cgc/inc/fw_if_clock_ra8.h
 libs/if_ra8_gpt/inc/fw_if_pwm_ra8.h
 libs/if_ra8_gpt/inc/fw_if_timer_ra8.h
 libs/if_ra8_vfs/inc/fw_if_fs_ra8_vfs.h
-libs/if_stub/inc/fw_if_clock_stub.h
-libs/if_stub/inc/fw_if_gpio_stub.h
-libs/if_stub/inc/fw_if_rng_stub.h
-libs/if_stub/inc/fw_if_uart_stub.h
 libs/ra8_app/inc/ra8_app.h
 libs/ra8_app/inc/ra8_appimg.h
 libs/ra8_app/inc/ra8_appimg_verify.h
@@ -135,7 +131,6 @@ libs/ra8_board_ra8p1/inc/ra8_board_ra8p1.h
 libs/ra8_board_ra8p1/inc/ra8_board_ra8p1_workloads.h
 libs/ra8_box/inc/ra8_box.h
 libs/ra8_c6link/inc/ra8_c6link.h
-libs/ra8_c6link/inc/ra8_c6link_capture.h
 libs/ra8_c6link/inc/ra8_c6link_transport.h
 libs/ra8_c6link/inc/ra8_c6link_wifi.h
 libs/ra8_c6link/src/ra8_c6link_internal.h

@@ -53,7 +53,6 @@
     "src/internal/rx_route.zig",
     "src/internal/sta_cfg.zig",
     "src/internal/sta_policy.zig",
-    "src/internal/standalone_c6link_capture_h.zig",
     "src/internal/standalone_c6link_h.zig",
     "src/internal/standalone_c6link_rpc_h.zig",
     "src/internal/tlv.zig",
@@ -141,12 +140,6 @@
       "c6link_h",
       "-Mc6link_rpc_h=src/internal/standalone_c6link_rpc_h.zig"
     ],
-    "src/internal/standalone_c6link_capture_h.zig": [
-      "--dep",
-      "c6link_h",
-      "-Mroot=src/internal/standalone_c6link_capture_h.zig",
-      "-Mc6link_h=src/internal/standalone_c6link_h.zig"
-    ],
     "src/internal/standalone_c6link_rpc_h.zig": [
       "--dep",
       "c6link_h",
@@ -211,13 +204,8 @@
     "src/ra8_c6link_capture_abi.zig": [
       "--dep",
       "c6link_h",
-      "--dep",
-      "c6link_capture_h",
       "-Mroot=src/ra8_c6link_capture_abi.zig",
-      "-Mc6link_h=src/internal/standalone_c6link_h.zig",
-      "--dep",
-      "c6link_h",
-      "-Mc6link_capture_h=src/internal/standalone_c6link_capture_h.zig"
+      "-Mc6link_h=src/internal/standalone_c6link_h.zig"
     ],
     "src/ra8_c6link_consume_abi.zig": [
       "--dep",
@@ -286,14 +274,9 @@
       "--dep",
       "c6link_h",
       "--dep",
-      "c6link_capture_h",
-      "--dep",
       "c6link_rpc_h",
       "-Mroot=src/ra8_c6link_lib.zig",
       "-Mc6link_h=src/internal/standalone_c6link_h.zig",
-      "--dep",
-      "c6link_h",
-      "-Mc6link_capture_h=src/internal/standalone_c6link_capture_h.zig",
       "--dep",
       "c6link_h",
       "-Mc6link_rpc_h=src/internal/standalone_c6link_rpc_h.zig"
