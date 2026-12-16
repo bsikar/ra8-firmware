@@ -312,7 +312,7 @@ def _selftest_shared_libs_zig_archive_provenance(
     shared_lib = root / "apps" / "shared_libs" / "longstrip"
     shared_lib.mkdir(parents=True)
     shared_recipe = shared_lib / "build.zig"
-    shared_recipe.write_text("// first-party shared_libs recipe\n", encoding="ascii")
+    shared_recipe.write_text('const lib = b.addLibrary(.{\n    .name = "fw_longstrip",\n});\n', encoding="ascii")
     shared_arch = build / "zig" / "longstrip" / "cortex_m85+fp_armv8d16sp" / "lib"
     shared_arch.mkdir(parents=True)
     (shared_arch / "libfw_longstrip.a").write_bytes(b"archive")

@@ -102,6 +102,13 @@ def _allowed_project_archives() -> set[str]:
 def _allowed_libm_members() -> set[str]:
     """Return explicitly approved libm.a members (transcendental functions without malloc/stdio)."""
     return {
+        "libm_a-e_exp.o",
+        "libm_a-math_err.o",
+        "libm_a-s_finite.o",
+        "libm_a-s_fmax.o",
+        "libm_a-s_fpclassify.o",
+        "libm_a-s_round.o",
+        "libm_a-w_exp.o",
         "libm_a-wf_acos.o",
         "libm_a-wf_atan2.o",
         "libm_a-wf_fmod.o",
@@ -236,6 +243,7 @@ _FIRST_PARTY_ZIG_PACKAGE_ROOTS = (
     "libs",
     "apps/shared_libs",
     "apps/board/stand_alone",
+    "examples/ek_ra8d2/common",
     "arch",
     "soc",
     "port",
