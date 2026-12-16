@@ -7,59 +7,23 @@
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
-const Translator = @import("translate_c").Translator;
-
-const vmem_c_header =
-    \\#include <stddef.h>
-    \\#include <stdint.h>
-    \\#include "ra8_attributes.h"
-    \\#include "ra8_err.h"
-    \\#include "fw_vmem.h"
-    \\#include "ra8_vsource.h"
-    \\
-;
-
-fn translateVmemHeaders(
-    b: *std.Build,
-    target: std.Build.ResolvedTarget,
-    optimize: std.builtin.OptimizeMode,
-    core_include_dir: std.Build.LazyPath,
-    mem_include_dir: std.Build.LazyPath,
-) *std.Build.Module {
-    const header = b.addWriteFiles().add("reader_vmem_c.h", vmem_c_header);
-    const translator: Translator = .init(b.dependency("translate_c", .{}), .{
-        .c_source_file = header,
-        .target = target,
-        .optimize = optimize,
-        .link_libc = true,
-    });
-    translator.addIncludePath(core_include_dir);
-    translator.addIncludePath(mem_include_dir);
-    return translator.mod;
-}
 
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{ .default_target = ra8_build.hostDefaultTargetQuery(b) });
     const optimize = b.standardOptimizeOption(.{ .preferred_optimize_mode = .ReleaseFast });
 
-    const core_lib = b.dependency("fw_core", .{ .target = target, .optimize = optimize }).artifact("fw_core");
-    const core_zig_lib = b.dependency("fw_core", .{ .target = target, .optimize = optimize }).artifact("fw_core_zig");
-    const mem_lib = b.dependency("fw_mem", .{ .target = target, .optimize = optimize }).artifact("fw_mem");
-
-    const vmem_c = translateVmemHeaders(
-        b,
-        target,
-        optimize,
-        core_lib.getEmittedIncludeTree(),
-        mem_lib.getEmittedIncludeTree(),
-    );
+    const core_dep = b.dependency("fw_core", .{ .target = target, .optimize = optimize });
+    const core_zig_lib = core_dep.artifact("fw_core_zig");
+    const mem_dep = b.dependency("fw_mem", .{ .target = target, .optimize = optimize });
+    const mem_lib = mem_dep.artifact("fw_mem");
 
     const mod = b.createModule(.{
         .root_source_file = b.path("src/main.zig"),
         .target = target,
         .optimize = optimize,
     });
-    mod.addImport("vmem_c", vmem_c);
+    mod.addImport("fw_core", core_dep.module("fw_core"));
+    mod.addImport("fw_mem", mem_dep.module("fw_mem"));
     mod.link_libc = true;
     mod.linkLibrary(mem_lib);
     mod.linkLibrary(core_zig_lib);
@@ -74,7 +38,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    ws_mod.addImport("vmem_c", vmem_c);
+    ws_mod.addImport("fw_mem", mem_dep.module("fw_mem"));
     const ws_test_mod = b.createModule(.{
         .root_source_file = b.path("tests/workspace_test.zig"),
         .target = target,

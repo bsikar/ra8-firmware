@@ -4,7 +4,6 @@
 //! Deterministic synthetic cursors and bounded captured-trace parsing.
 
 const std = @import("std");
-const c = @import("c");
 const internal = @import("internal_types");
 
 const k_cb_obj_book: u32 = 1;
@@ -138,7 +137,7 @@ fn internalTraceReadByte(cursor: *internal.cb_trace_cursor_t, out: *u8, eof: *bo
 fn internalParseTraceLine(line: [*:0]const u8, object_id: *u32, page: *u32) bool {
     var end: [*c]u8 = null;
     std.c._errno().* = 0;
-    const object = c.strtoul(line, &end, k_cb_base_dec);
+    const object = std.c.strtoul(@ptrCast(line), @ptrCast(&end), k_cb_base_dec);
     if (end == @as([*c]const u8, line) or std.c._errno().* != 0) {
         return false;
     }
@@ -147,7 +146,7 @@ fn internalParseTraceLine(line: [*:0]const u8, object_id: *u32, page: *u32) bool
     }
     const second: [*c]const u8 = end;
     std.c._errno().* = 0;
-    const page_value = c.strtoul(second, &end, k_cb_base_dec);
+    const page_value = std.c.strtoul(@ptrCast(second), @ptrCast(&end), k_cb_base_dec);
     if (end == second or std.c._errno().* != 0) {
         return false;
     }

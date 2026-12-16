@@ -60,10 +60,9 @@ VENDOR_RE = re.compile(r"(?i)(fsp_|bsp_|cmsis|core_cm[0-9]|hal_data|r_ioport)")
 
 TARGETS = {
     "host": {},
-    "riscv32": {"target": "riscv32-freestanding-eabi", "stubs": True},
-    "thumbv7em": {"target": "thumb-freestanding-eabi", "mcpu": "cortex_m4", "stubs": True},
+    "riscv32": {"target": "riscv32-freestanding-eabi"},
+    "thumbv7em": {"target": "thumb-freestanding-eabi", "mcpu": "cortex_m4"},
 }
-STUB_DIR = REPO / "tools" / "portability_gate_libc"
 _FINDINGS_PREVIEW_LIMIT = 80
 PORTABLE_NAME_EXCEPTIONS = {"if", "if_stub"}
 # ARMv8-M SCS/MPU/ITM/SAU PPB MMIO (0xE000_E010..0xE000_EF34) and arch/armv8m
@@ -425,8 +424,6 @@ def _check_c_compiles(c_files: list[Path], portable: list[str], repo: Path = REP
         if opts.get("mcpu"):
             cmd += ["-mcpu=" + str(opts["mcpu"])]
         cmd += [f"-I{d}" for d in incs]
-        if opts.get("stubs"):
-            cmd += [f"-I{repo / 'tools' / 'portability_gate_libc'}"]
         bad = 0
         with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
             work = [(f, cmd, objdir, name) for f in c_files]

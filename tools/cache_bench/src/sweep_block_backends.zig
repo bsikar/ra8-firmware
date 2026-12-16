@@ -4,7 +4,11 @@
 //! Streamed pseudo-memory and RBKC-z9 block-sweep backends.
 
 const std = @import("std");
-const c = @import("c");
+const fw_core = @import("fw_core");
+const fw_mem = @import("fw_mem");
+const err = fw_core.err;
+const k_book_container_header_len: u32 = 24;
+const k_book_container_entry_len: u32 = 8;
 const internal = @import("internal_types");
 
 const k_cbs_codec_input_bytes: u32 = 4096;
@@ -79,7 +83,7 @@ comptime {
     if (@sizeOf(TdeflCompressor) > internal.k_cbs_cache_bytes) {
         @compileError("tdefl overlay must fit the semantic cache backing");
     }
-    if (@alignOf(c.max_align_t) < @alignOf(TdeflCompressor)) {
+    if (@alignOf(std.c.max_align_t) < @alignOf(TdeflCompressor)) {
         @compileError("composition cache alignment must satisfy tdefl");
     }
 }
@@ -103,10 +107,10 @@ const CbsRbkc = struct {
 };
 
 export fn priv_now_ns() callconv(.c) u64 {
-    var ts: c.struct_timespec = std.mem.zeroes(c.struct_timespec);
-    _ = c.clock_gettime(c.CLOCK_MONOTONIC, &ts);
-    return (@as(u64, @intCast(ts.tv_sec)) * @as(u64, internal.k_cbs_ns_per_s)) +
-        @as(u64, @intCast(ts.tv_nsec));
+    var ts: std.c.timespec = std.mem.zeroes(std.c.timespec);
+    _ = std.c.clock_gettime(.MONOTONIC, &ts);
+    return (@as(u64, @intCast(ts.sec)) * @as(u64, internal.k_cbs_ns_per_s)) +
+        @as(u64, @intCast(ts.nsec));
 }
 
 export fn priv_meter_read(
@@ -114,10 +118,10 @@ export fn priv_meter_read(
     offset: u64,
     buffer: [*c]u8,
     length: u32,
-) callconv(.c) c.ra8_err_t {
+) callconv(.c) err.ra8_err_t {
     const meter: ?*internal.cbs_meter_t = @ptrCast(@alignCast(ctx));
     if (meter == null or meter.?.inner == null) {
-        return c.k_ra8_err_null_ptr;
+        return err.k_ra8_err_null_ptr;
     }
     meter.?.calls += 1;
     meter.?.bytes += length;
@@ -126,7 +130,7 @@ export fn priv_meter_read(
 
 fn internalMemSetup(
     be: [*c]internal.cbs_backend_t,
-    payload_read: c.ra8_vsource_read_fn,
+    payload_read: ?fw_mem.vsource.ReadFn,
     payload_ctx: ?*anyopaque,
     blob_bytes: u32,
     block_bytes: u32,
@@ -184,7 +188,7 @@ fn internalPackWrite(data: ?*const anyopaque, length: c_int, user: ?*anyopaque) 
 fn internalRbkcPackChunk(
     compressor: *TdeflCompressor,
     sink: *CbsPackSink,
-    payload_read: c.ra8_vsource_read_fn,
+    payload_read: ?fw_mem.vsource.ReadFn,
     payload_ctx: ?*anyopaque,
     input: [*]u8,
     input_capacity: u32,
@@ -206,7 +210,7 @@ fn internalRbkcPackChunk(
         if (span > input_capacity) {
             span = input_capacity;
         }
-        if (read_fn(payload_ctx, @as(u64, offset) + complete, input, span) != c.k_ra8_ok or
+        if (read_fn(payload_ctx, @as(u64, offset) + complete, input, span) != err.k_ra8_ok or
             tdefl_compress_buffer(compressor, input, span, TDEFL_NO_FLUSH) < TDEFL_STATUS_OKAY)
         {
             return 1;
@@ -217,8 +221,27 @@ fn internalRbkcPackChunk(
     return if (status == TDEFL_STATUS_DONE and !sink.failed) 0 else 1;
 }
 
+fn internalRbkcWritePrologue(
+    config: *internal.cb_sweep_config_t,
+    block_bytes: u32,
+    blob_bytes: u32,
+    count: u32,
+) bool {
+    var header: [k_book_container_header_len]u8 = @splat(0);
+    internalRbkcHeader(&header, block_bytes, blob_bytes, count);
+    const scratch_write = config.scratch.*.write.?;
+    if (scratch_write(config.scratch.*.ctx, 0, &header, header.len) != internal.k_cb_io_ok) return false;
+    var relative: u64 = 0;
+    return scratch_write(
+        config.scratch.*.ctx,
+        k_book_container_header_len,
+        &relative,
+        @sizeOf(u64),
+    ) == internal.k_cb_io_ok;
+}
+
 fn internalRbkcPack(
-    payload_read: c.ra8_vsource_read_fn,
+    payload_read: ?fw_mem.vsource.ReadFn,
     payload_ctx: ?*anyopaque,
     blob_bytes: u32,
     block_bytes: u32,
@@ -234,23 +257,11 @@ fn internalRbkcPack(
         return 1;
     }
     const count = (blob_bytes + block_bytes - 1) / block_bytes;
-    const table_bytes = (@as(u64, count) + 1) * c.k_book_container_entry_len;
-    const payload_offset = @as(u64, c.k_book_container_header_len) + table_bytes;
-    var header: [c.k_book_container_header_len]u8 = @splat(0);
-    internalRbkcHeader(&header, block_bytes, blob_bytes, count);
+    const table_bytes = (@as(u64, count) + 1) * k_book_container_entry_len;
+    const payload_offset = @as(u64, k_book_container_header_len) + table_bytes;
+    if (!internalRbkcWritePrologue(config, block_bytes, blob_bytes, count)) return 1;
     const scratch_write = config.scratch.*.write.?;
-    if (scratch_write(config.scratch.*.ctx, 0, &header, header.len) != internal.k_cb_io_ok) {
-        return 1;
-    }
     var relative: u64 = 0;
-    if (scratch_write(
-        config.scratch.*.ctx,
-        c.k_book_container_header_len,
-        &relative,
-        @sizeOf(u64),
-    ) != internal.k_cb_io_ok) {
-        return 1;
-    }
     const compressor: *TdeflCompressor = @ptrCast(@alignCast(config.cache_backing));
     var sink: CbsPackSink = .{ .scratch = @ptrCast(config.scratch), .offset = payload_offset };
     var chunk: u32 = 0;
@@ -273,8 +284,8 @@ fn internalRbkcPack(
             return 1;
         }
         relative = sink.offset - payload_offset;
-        const table_offset = @as(u64, c.k_book_container_header_len) +
-            ((@as(u64, chunk) + 1) * c.k_book_container_entry_len);
+        const table_offset = @as(u64, k_book_container_header_len) +
+            ((@as(u64, chunk) + 1) * k_book_container_entry_len);
         if (scratch_write(config.scratch.*.ctx, table_offset, &relative, @sizeOf(u64)) != internal.k_cb_io_ok) {
             return 1;
         }
@@ -285,23 +296,23 @@ fn internalRbkcPack(
     return 0;
 }
 
-fn internalRbkcOffsets(rb: *CbsRbkc, chunk: u32, begin: *u64, end: *u64) c.ra8_err_t {
-    const table_offset = @as(u64, c.k_book_container_header_len) +
-        (@as(u64, chunk) * c.k_book_container_entry_len);
+fn internalRbkcOffsets(rb: *CbsRbkc, chunk: u32, begin: *u64, end: *u64) err.ra8_err_t {
+    const table_offset = @as(u64, k_book_container_header_len) +
+        (@as(u64, chunk) * k_book_container_entry_len);
     const scratch_read = rb.scratch.read.?;
     if (scratch_read(rb.scratch.ctx, table_offset, begin, @sizeOf(u64)) != internal.k_cb_io_ok or
         scratch_read(
             rb.scratch.ctx,
-            table_offset + c.k_book_container_entry_len,
+            table_offset + k_book_container_entry_len,
             end,
             @sizeOf(u64),
         ) != internal.k_cb_io_ok or
         end.* < begin.* or
         (rb.payload_offset + end.*) > rb.scratch.size)
     {
-        return c.k_ra8_err_invalid_size;
+        return err.k_ra8_err_invalid_size;
     }
-    return c.k_ra8_ok;
+    return err.k_ra8_ok;
 }
 
 fn internalRbkcInflate(
@@ -310,7 +321,7 @@ fn internalRbkcInflate(
     end: u64,
     output: [*]u8,
     output_length: u32,
-) c.ra8_err_t {
+) err.ra8_err_t {
     rb.inflater.m_state = 0;
     var source = begin;
     var produced: u32 = 0;
@@ -324,7 +335,7 @@ fn internalRbkcInflate(
         if (input_length == 0 or
             scratch_read(rb.scratch.ctx, rb.payload_offset + source, rb.input, input_length) != internal.k_cb_io_ok)
         {
-            return c.k_ra8_err_invalid_size;
+            return err.k_ra8_err_invalid_size;
         }
         rb.source_bytes += input_length;
         var consumed: usize = input_length;
@@ -345,10 +356,10 @@ fn internalRbkcInflate(
         source += consumed;
         produced += @intCast(available);
         if (status < TINFL_STATUS_DONE or consumed == 0) {
-            return c.k_ra8_err_invalid_size;
+            return err.k_ra8_err_invalid_size;
         }
     }
-    return if (source == end and produced == output_length) c.k_ra8_ok else c.k_ra8_err_invalid_size;
+    return if (source == end and produced == output_length) err.k_ra8_ok else err.k_ra8_err_invalid_size;
 }
 
 fn internalRbkcRead(
@@ -356,14 +367,14 @@ fn internalRbkcRead(
     offset: u64,
     buffer: [*c]u8,
     length: u32,
-) callconv(.c) c.ra8_err_t {
+) callconv(.c) err.ra8_err_t {
     const rb: ?*CbsRbkc = @ptrCast(@alignCast(ctx));
     if (rb == null or buffer == null) {
-        return c.k_ra8_err_null_ptr;
+        return err.k_ra8_err_null_ptr;
     }
     const reader = rb.?;
     if (offset >= reader.total_bytes or (offset % reader.chunk_bytes) != 0) {
-        return c.k_ra8_err_out_of_range;
+        return err.k_ra8_err_out_of_range;
     }
     const chunk: u32 = @intCast(offset / reader.chunk_bytes);
     var expected: u32 = @intCast(reader.total_bytes - offset);
@@ -371,16 +382,16 @@ fn internalRbkcRead(
         expected = reader.chunk_bytes;
     }
     if (chunk >= reader.chunk_count or length != expected) {
-        return c.k_ra8_err_invalid_size;
+        return err.k_ra8_err_invalid_size;
     }
     var begin: u64 = 0;
     var end: u64 = 0;
     const status = internalRbkcOffsets(reader, chunk, &begin, &end);
-    return if (status == c.k_ra8_ok) internalRbkcInflate(reader, begin, end, buffer, length) else status;
+    return if (status == err.k_ra8_ok) internalRbkcInflate(reader, begin, end, buffer, length) else status;
 }
 
 fn internalSetupTake(config: *internal.cb_sweep_config_t, bytes: usize) ?[*]u8 {
-    const alignment: usize = @alignOf(c.max_align_t);
+    const alignment: usize = @alignOf(std.c.max_align_t);
     const span = (bytes + alignment - 1) & ~(alignment - 1);
     if (config.workspace_used > config.workspace_capacity or
         span > (config.workspace_capacity - config.workspace_used))
@@ -396,7 +407,7 @@ fn internalSetupTake(config: *internal.cb_sweep_config_t, bytes: usize) ?[*]u8 {
 
 fn internalRbkcSetup(
     be: [*c]internal.cbs_backend_t,
-    payload_read: c.ra8_vsource_read_fn,
+    payload_read: ?fw_mem.vsource.ReadFn,
     payload_ctx: ?*anyopaque,
     blob_bytes: u32,
     block_bytes: u32,
@@ -436,8 +447,8 @@ fn internalRbkcSetup(
         .chunk_bytes = block_bytes,
         .chunk_count = count,
         .total_bytes = blob_bytes,
-        .payload_offset = @as(u64, c.k_book_container_header_len) +
-            ((@as(u64, count) + 1) * c.k_book_container_entry_len),
+        .payload_offset = @as(u64, k_book_container_header_len) +
+            ((@as(u64, count) + 1) * k_book_container_entry_len),
         .source_bytes = 0,
     };
     be.*.read = internalRbkcRead;

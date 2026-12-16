@@ -3,7 +3,6 @@
 //!
 //! Reference eviction policies and policy registry for cache_bench.
 
-const c = @import("c");
 const internal = @import("internal_types");
 
 // ------------------------------------------------------------------ FIFO --

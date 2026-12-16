@@ -4,7 +4,6 @@
 //! Eviction-policy benchmark: exact-accounting replay engine.
 
 const std = @import("std");
-const c = @import("c");
 const internal = @import("internal_types");
 
 comptime {
@@ -108,7 +107,7 @@ fn internalReplayTakeFrame(
 }
 
 fn internalAlignSize(value: usize) usize {
-    const alignment: usize = @alignOf(c.max_align_t);
+    const alignment: usize = @alignOf(std.c.max_align_t);
     if (value > (std.math.maxInt(usize) - (alignment - 1))) {
         return 0;
     }
@@ -197,7 +196,7 @@ fn internalReplayOpen(
     if (required == 0 or workspace.data == null or workspace.capacity < required) {
         return false;
     }
-    const alignment = @alignOf(c.max_align_t);
+    const alignment = @alignOf(std.c.max_align_t);
     if (@intFromPtr(workspace.data) % alignment != 0) {
         return false;
     }

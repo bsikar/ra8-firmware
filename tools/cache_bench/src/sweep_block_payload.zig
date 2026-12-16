@@ -4,7 +4,8 @@
 //! Checkpointed allocation-free pseudo-text source for block sweeps.
 
 const std = @import("std");
-const c = @import("c");
+const fw_core = @import("fw_core");
+const err = fw_core.err;
 const internal = @import("internal_types");
 
 const k_cbs_payload_checkpoint_bytes: u32 = 16384;
@@ -118,20 +119,20 @@ export fn priv_payload_read(
     offset: u64,
     buffer: [*c]u8,
     length: u32,
-) callconv(.c) c.ra8_err_t {
+) callconv(.c) err.ra8_err_t {
     const payload: ?*internal.cbs_payload_t = @ptrCast(@alignCast(ctx));
     if (payload == null or buffer == null) {
-        return c.k_ra8_err_null_ptr;
+        return err.k_ra8_err_null_ptr;
     }
     const p = payload.?;
     if ((offset + length) > @as(u64, internal.k_cbs_blob_bytes)) {
-        return c.k_ra8_err_out_of_range;
+        return err.k_ra8_err_out_of_range;
     }
     var state = p.cursor_state;
     if (offset != p.cursor_offset) {
         const checkpoint: u32 = @intCast(offset / k_cbs_payload_checkpoint_bytes);
         if (checkpoint >= p.checkpoint_count) {
-            return c.k_ra8_err_out_of_range;
+            return err.k_ra8_err_out_of_range;
         }
         const checkpoints: [*]const internal.cbs_payload_state_t = @ptrCast(@alignCast(p.checkpoints.?));
         state = checkpoints[checkpoint];
@@ -147,5 +148,5 @@ export fn priv_payload_read(
     }
     p.cursor_offset = offset + length;
     p.cursor_state = state;
-    return c.k_ra8_ok;
+    return err.k_ra8_ok;
 }

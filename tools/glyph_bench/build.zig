@@ -5,20 +5,6 @@
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
-const Translator = @import("translate_c").Translator;
-
-const c_header =
-    \\#include <stddef.h>
-    \\#include <stdint.h>
-    \\#include "ra8_attributes.h"
-    \\#include "ra8_err.h"
-    \\#include "fw_glyph_atlas.h"
-    \\#include "ra8_host.h"
-    \\#include "ra8_io_stream.h"
-    \\#include "fw_keycache.h"
-    \\#include "ra8_log.h"
-    \\
-;
 
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{ .default_target = ra8_build.hostDefaultTargetQuery(b) });
@@ -35,29 +21,8 @@ pub fn build(b: *std.Build) void {
     const if_lib = if_dep.artifact("if");
     const io_lib = io_dep.artifact("ra8_io");
     const mem_lib = mem_dep.artifact("fw_mem");
-    const core_c_lib = core_dep.artifact("fw_core");
     const core_lib = core_dep.artifact("fw_core_zig");
     const arch_lib = arch_dep.artifact("ra8_arch");
-
-    const hdr = b.addWriteFiles().add("glyph_bench_c.h", c_header);
-    const t: Translator = .init(b.dependency("translate_c", .{}), .{
-        .c_source_file = hdr,
-        .target = target,
-        .optimize = optimize,
-        .link_libc = true,
-        .default_init = true,
-    });
-    t.defineCMacro("RA8_OFF_TARGET", "1");
-    t.defineCMacro("static_assert", "_Static_assert");
-    t.defineCMacro("alignas", "_Alignas");
-    t.defineCMacro("alignof", "_Alignof");
-    t.defineCMacro("nullptr", "((void*)0)");
-    t.addIncludePath(core_c_lib.getEmittedIncludeTree());
-    t.addIncludePath(mem_lib.getEmittedIncludeTree());
-    t.addIncludePath(io_lib.getEmittedIncludeTree());
-    t.addIncludePath(if_lib.getEmittedIncludeTree());
-    t.addIncludePath(b.path("../../port/posix/inc"));
-    t.addIncludePath(b.path("../../port/posix/src"));
 
     const mod = b.createModule(.{
         .root_source_file = b.path("src/glyph_bench.zig"),
@@ -66,7 +31,9 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .sanitize_c = .off,
     });
-    mod.addImport("c", t.mod);
+    mod.addImport("fw_core", core_dep.module("fw_core"));
+    mod.addImport("fw_mem", mem_dep.module("fw_mem"));
+    mod.addImport("ra8_posix", posix_dep.module("ra8_posix"));
     mod.linkLibrary(posix_lib);
     mod.linkLibrary(if_lib);
     mod.linkLibrary(io_lib);
