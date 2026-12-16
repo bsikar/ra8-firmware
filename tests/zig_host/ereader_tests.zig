@@ -36,16 +36,6 @@ const common_suites = [_]SuiteSpec{
     .{
         .name = "test_ereader_panel",
         .root_source_file = "../apps/board/stand_alone/ereader/tests/ereader_panel_test.zig",
-        .header_source =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "ra8_display_pal.h"
-        \\#include "ra8_display_pal_internal.h"
-        \\#include "ra8_display_pal_policy.h"
-        \\#include "ra8_err.h"
-        \\
-        ,
         .needs_er_types = true,
         .zig_imports = &.{
             .{ .name = "er_panel", .path = "../apps/board/stand_alone/ereader/src/er_panel.zig", .needs_er_types = true },
@@ -62,16 +52,6 @@ const common_suites = [_]SuiteSpec{
     .{
         .name = "test_ereader_render_accel",
         .root_source_file = "../apps/board/stand_alone/ereader/tests/ereader_render_accel_test.zig",
-        .header_source =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "ra8_drw.h"
-        \\#include "ra8_err.h"
-        \\#include "fw_gfx.h"
-        \\#include "fw_gfx_accel.h"
-        \\
-        ,
         .needs_er_types = true,
         .zig_imports = &.{
             .{ .name = "er_render_accel", .path = "../apps/board/stand_alone/ereader/src/er_render_accel.zig", .needs_er_types = true },
@@ -80,29 +60,10 @@ const common_suites = [_]SuiteSpec{
     .{
         .name = "test_ereader_shelf_geometry",
         .root_source_file = "../apps/board/stand_alone/ereader/tests/ereader_shelf_geometry_test.zig",
-        .header_source =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "fw_box.h"
-        \\#include "ra8_err.h"
-        \\#include "fw_gfx.h"
-        \\#include "fw_ui.h"
-        \\
-        ,
     },
     .{
         .name = "test_ra8_shelf_classify",
         .root_source_file = "../apps/board/stand_alone/ereader/tests/ra8_shelf_classify_test.zig",
-        .header_source =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "ra8_err.h"
-        \\#include "fw_fs.h"
-        \\#include "ra8_log.h"
-        \\
-        ,
         .zig_imports = &.{
             .{ .name = "sh_classify", .path = "../examples/ek_ra8d2/hil_needs_revalidation/ereader_shelf/src/sh_classify.zig" },
         },
@@ -110,16 +71,6 @@ const common_suites = [_]SuiteSpec{
     .{
         .name = "test_app_ereader_shelf_comic",
         .root_source_file = "../apps/board/stand_alone/ereader/tests/app_ereader_shelf_comic_test.zig",
-        .header_source =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "comic.h"
-        \\#include "ra8_err.h"
-        \\#include "fw_gfx.h"
-        \\#include "reflow_image.h"
-        \\
-        ,
         .zig_imports = &.{
             .{ .name = "sh_comic_fixture", .path = "../examples/ek_ra8d2/hil_needs_revalidation/ereader_shelf/src/sh_comic_fixture.zig" },
         },
@@ -127,16 +78,6 @@ const common_suites = [_]SuiteSpec{
     .{
         .name = "test_app_ereader_zoom",
         .root_source_file = "../apps/board/stand_alone/ereader/tests/app_ereader_zoom_test.zig",
-        .header_source =
-        \\#include <stdbool.h>
-        \\#include <stdint.h>
-        \\#include "ra8_err.h"
-        \\#include "fw_gfx.h"
-        \\#include "fw_tile_cache.h"
-        \\#include "fw_ui.h"
-        \\#include "zoom.h"
-        \\
-        ,
         .zig_imports = &.{
             .{ .name = "ez_scene", .path = "../examples/ek_ra8d2/hw_pending/ereader_zoom/src/ez_scene.zig" },
         },
@@ -144,54 +85,14 @@ const common_suites = [_]SuiteSpec{
     .{
         .name = "test_ra8_manga_stream",
         .root_source_file = "../apps/board/stand_alone/ereader/tests/ra8_manga_stream_test.zig",
-        .header_source =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "jof.h"
-        \\#include "ra8_err.h"
-        \\#include "fw_keycache.h"
-        \\#include "fw_tile_cache.h"
-        \\#include "fw_vmem.h"
-        \\#include "fw_vmem_stream.h"
-        \\#include "ra8_vsource.h"
-        \\
-        ,
     },
     .{
         .name = "test_ra8_manga_stream_policy",
         .root_source_file = "../apps/board/stand_alone/ereader/tests/ra8_manga_stream_policy_test.zig",
-        .header_source =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "jof.h"
-        \\#include "ra8_err.h"
-        \\#include "fw_keycache.h"
-        \\#include "fw_tile_cache.h"
-        \\#include "fw_vmem.h"
-        \\#include "fw_vmem_stream.h"
-        \\#include "ra8_vsource.h"
-        \\
-        ,
     },
     .{
         .name = "test_app_ereader_manga",
         .root_source_file = "../apps/board/stand_alone/ereader/tests/app_ereader_manga_test.zig",
-        .header_source =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "jof.h"
-        \\#include "jof_produce.h"
-        \\extern const uint8_t k_mg_png[];
-        \\extern const uint32_t k_mg_png_len;
-        \\#include "ra8_err.h"
-        \\#include "fw_gfx.h"
-        \\#include "ra8_log.h"
-        \\#include "fw_tile_cache.h"
-        \\
-        ,
         .zig_imports = &.{
             .{ .name = "mg_reader", .path = "../examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_reader.zig" },
         },
@@ -202,22 +103,6 @@ const common_suites = [_]SuiteSpec{
     .{
         .name = "test_app_ereader_manga_translate",
         .root_source_file = "../apps/board/stand_alone/ereader/tests/app_ereader_manga_translate_test.zig",
-        .header_source =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "jof.h"
-        \\#include "jof_produce.h"
-        \\extern const uint8_t k_mg_png[];
-        \\extern const uint32_t k_mg_png_len;
-        \\#include "ra8_err.h"
-        \\#include "fw_gfx.h"
-        \\#include "ra8_log.h"
-        \\#include "fw_tile_cache.h"
-        \\#include "fw_translate.h"
-        \\#include "fw_translate_job.h"
-        \\
-        ,
         .zig_imports = &.{
             .{ .name = "mg_reader", .path = "../examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_reader.zig" },
             .{ .name = "mg_translate", .path = "../examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_translate.zig" },

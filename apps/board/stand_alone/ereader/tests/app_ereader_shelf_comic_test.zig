@@ -4,7 +4,7 @@
 //! Zig port of `apps/board/stand_alone/ereader/tests/src/test_app_ereader_shelf_comic.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("ereader_test_abi.zig");
 const fix = @import("sh_comic_fixture");
 
 const k_tsc_fb_w: u32 = 160;

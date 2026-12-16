@@ -4,7 +4,7 @@
 //! Zig port of `apps/board/stand_alone/ereader/tests/src/test_app_ereader_zoom.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("ereader_test_abi.zig");
 const ez = @import("ez_scene");
 
 const k_t_ez_fb_w: u16 = 1024;

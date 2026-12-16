@@ -4,7 +4,7 @@
 //! Bounded POSIX file ingestion helpers for the Alphabet Soup CLI in pure Zig.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("soup_abi.zig");
 const soup = @import("alphabet_soup.zig");
 
 const file_work_cap: usize = 64;
@@ -89,15 +89,15 @@ pub export fn priv_alphabet_soup_load_file_contents(
         return c.k_ra8_err_invalid_arg;
     }
 
-    var host: c.ra8_host_t = std.mem.zeroes(c.ra8_host_t);
-    var host_cfg: c.ra8_host_cfg_t = std.mem.zeroes(c.ra8_host_cfg_t);
+    var host: c.ra8_host_t = .{};
+    var host_cfg: c.ra8_host_cfg_t = .{};
     host_cfg.root_path = @ptrCast(&root_dir);
     host_cfg.bind_filesystem = true;
     if (c.ra8_host_open(&host, &host_cfg) != c.k_ra8_ok) return c.k_ra8_fail;
 
     var file_work: [file_work_cap]u8 align(16) = @splat(0);
-    var file: c.fw_fs_file_t = std.mem.zeroes(c.fw_fs_file_t);
-    if (c.fw_fs_open(&host.fs.*.streams, @ptrCast(&portable_path), c.k_fw_fs_open_read, &file, &file_work, file_work.len) != c.k_ra8_ok) {
+    var file: c.fw_fs_file_t = .{};
+    if (c.fw_fs_open(&host.fs.?.streams, @ptrCast(&portable_path), c.k_fw_fs_open_read, &file, &file_work, file_work.len) != c.k_ra8_ok) {
         _ = c.ra8_host_close(&host);
         return c.k_ra8_err_not_found;
     }

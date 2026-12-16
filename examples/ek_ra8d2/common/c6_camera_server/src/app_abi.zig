@@ -4,7 +4,7 @@
 //! Shared C6 camera-stream application workflow (`c6_cam_app_run` and `tx_application_define`).
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("c6_abi.zig");
 const np = @import("network_provision");
 const fw_core = @import("fw_core");
 const console = @import("console_abi.zig");
@@ -135,7 +135,7 @@ fn associate(mac: *c.fw_c6link_mac_t, credentials: *const np.Credentials) bool {
         return false;
     }
     var station: c.fw_c6link_sta_cfg_t = std.mem.zeroes(c.fw_c6link_sta_cfg_t);
-    err = c.fw_c6link_sta_cfg_set(&station, &credentials.ssid, &credentials.psk);
+    err = c.fw_c6link_sta_cfg_set(&station, @ptrCast(&credentials.ssid), @ptrCast(&credentials.psk));
     if (err != c.k_ra8_ok) {
         fw_core.secure.memzero(&station, @sizeOf(@TypeOf(station)));
         reportFault("sta_cfg_set", err);

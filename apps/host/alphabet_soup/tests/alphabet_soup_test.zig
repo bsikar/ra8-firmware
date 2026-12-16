@@ -4,10 +4,12 @@
 //! Zig port of `apps/host/alphabet_soup/tests/src/test_alphabet_soup.c`.
 
 const std = @import("std");
-const c = @import("c");
 const soup_mod = @import("soup");
+const c = soup_mod.abi;
 const soup = soup_mod.soup;
 const soup_cli = soup_mod.cli;
+
+extern "c" fn mkdtemp(template: [*:0]u8) ?[*:0]u8;
 
 const alphabet_count: u32 = 26;
 const file_work_capacity: usize = 64;
@@ -24,21 +26,22 @@ const ListContext = struct {
 
 var s_test_ctx: soup.soup_context_t = .{};
 
-fn listCallback(ctx: ?*anyopaque, entry: ?*const c.fw_fs_dirent_t, out_continue: ?*bool) callconv(.c) c.ra8_err_t {
-    if (ctx == null or entry == null or out_continue == null) return c.k_ra8_err_null_ptr;
-    const list_ctx: *ListContext = @ptrCast(@alignCast(ctx.?));
+fn listCallback(ctx: ?*anyopaque, entry: *const c.fw_fs_dirent_t, out_continue: *bool) callconv(.c) c.ra8_err_t {
+    const raw_ctx = ctx orelse return c.k_ra8_err_null_ptr;
+    _ = entry;
+    const list_ctx: *ListContext = @ptrCast(@alignCast(raw_ctx));
     list_ctx.entry_count += 1;
-    out_continue.?.* = true;
+    out_continue.* = true;
     return c.k_ra8_ok;
 }
 
 test "posix stream binding and write/flush" {
-    var stream: c.ra8_io_stream_t = .{};
+    var stream: c.ra8_io_stream_t = .{ .iface = null, .ctx = null };
     var state: c.ra8_io_stream_posix_state_t = .{};
     var fds: [2]c_int = undefined;
-    try std.testing.expectEqual(@as(c_int, 0), c.pipe(&fds));
-    defer _ = c.close(fds[0]);
-    defer _ = c.close(fds[1]);
+    try std.testing.expectEqual(@as(c_int, 0), std.c.pipe(&fds));
+    defer _ = std.c.close(fds[0]);
+    defer _ = std.c.close(fds[1]);
 
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_io_stream_posix_init(&stream, &state, -1));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_io_stream_posix_init(null, &state, fds[1]));
@@ -53,7 +56,7 @@ test "posix stream binding and write/flush" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_stream_flush(&stream));
 
     var rb: [64]u8 = @splat(0);
-    const nread = c.read(fds[0], &rb, rb.len);
+    const nread = std.c.read(fds[0], &rb, rb.len);
     try std.testing.expectEqual(@as(isize, msg.len), nread);
     try std.testing.expectEqualStrings(msg, rb[0..@intCast(nread)]);
 }
@@ -85,8 +88,8 @@ test "cli file helper null and invalid-handle guards" {
 
 fn writeAndCheckLetter(fs: *c.fw_fs_t, letter: u8) !void {
     var path_buf: [path_buf_capacity]u8 = @splat(0);
-    @memset(&path_buf, 0);
-    const path = try std.fmt.bufPrint(&path_buf, "/soup/letter_{c}.txt", .{letter});
+    _ = try std.fmt.bufPrint(&path_buf, "/soup/letter_{c}.txt", .{letter});
+    const path_z: [*:0]const u8 = @ptrCast(&path_buf);
 
     var payload_buf: [payload_capacity]u8 = @splat(0);
     const payload = try std.fmt.bufPrint(&payload_buf, "Letter: {c}\n", .{letter});
@@ -95,7 +98,7 @@ fn writeAndCheckLetter(fs: *c.fw_fs_t, letter: u8) !void {
     var file: c.fw_fs_file_t = .{};
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.fw_fs_open(&fs.streams, path.ptr, c.k_fw_fs_open_write_truncate, &file, &file_work, file_work.len),
+        c.fw_fs_open(&fs.streams, path_z, c.k_fw_fs_open_write_truncate, &file, &file_work, file_work.len),
     );
     var written: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_write(&file, payload.ptr, @intCast(payload.len), &written));
@@ -106,7 +109,7 @@ fn writeAndCheckLetter(fs: *c.fw_fs_t, letter: u8) !void {
     var read_file: c.fw_fs_file_t = .{};
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.fw_fs_open(&fs.streams, path.ptr, c.k_fw_fs_open_read, &read_file, &read_work, read_work.len),
+        c.fw_fs_open(&fs.streams, path_z, c.k_fw_fs_open_read, &read_file, &read_work, read_work.len),
     );
     var read_buf: [read_buf_capacity]u8 = @splat(0);
     var bytes_read: u32 = 0;
@@ -118,10 +121,10 @@ fn writeAndCheckLetter(fs: *c.fw_fs_t, letter: u8) !void {
 
 test "alphabet files roundtrip over POSIX fw_if_fs" {
     var root_tmpl = "/tmp/ra8_alphabet_soup_XXXXXX".*;
-    const temp_root = c.mkdtemp(&root_tmpl) orelse return error.MkdtempFailed;
+    const temp_root = mkdtemp(&root_tmpl) orelse return error.MkdtempFailed;
 
     var fs: c.fw_fs_t = .{};
-    var posix_state: c.fw_fs_posix_state_t = .{ .root_fd = -1 };
+    var posix_state: c.fw_fs_posix_state_t = .{};
     const cfg: c.fw_fs_posix_cfg_t = .{
         .root_path = temp_root,
         .removable_media = false,
@@ -150,14 +153,13 @@ test "alphabet files roundtrip over POSIX fw_if_fs" {
     i = 0;
     while (i < alphabet_count) : (i += 1) {
         var path_buf: [path_buf_capacity]u8 = @splat(0);
-        @memset(&path_buf, 0);
-        const path = try std.fmt.bufPrint(&path_buf, "/soup/letter_{c}.txt", .{@as(u8, @intCast('A' + i))});
-        try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_unlink(&fs.names, path.ptr));
+        _ = try std.fmt.bufPrint(&path_buf, "/soup/letter_{c}.txt", .{@as(u8, @intCast('A' + i))});
+        try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_unlink(&fs.names, @ptrCast(&path_buf)));
     }
 
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_rmdir(&fs.names, soup_dir));
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_posix_deinit(&posix_state));
-    try std.testing.expectEqual(@as(c_int, 0), c.rmdir(temp_root));
+    try std.testing.expectEqual(@as(c_int, 0), std.c.rmdir(temp_root));
 }
 
 fn checkFileSeeking(fs: *c.fw_fs_t) !void {
@@ -202,10 +204,10 @@ fn checkFileSeeking(fs: *c.fw_fs_t) !void {
 
 test "alphabet space query and file seek/tell contracts" {
     var root_tmpl = "/tmp/ra8_alphabet_seek_XXXXXX".*;
-    const temp_root = c.mkdtemp(&root_tmpl) orelse return error.MkdtempFailed;
+    const temp_root = mkdtemp(&root_tmpl) orelse return error.MkdtempFailed;
 
     var fs: c.fw_fs_t = .{};
-    var posix_state: c.fw_fs_posix_state_t = .{ .root_fd = -1 };
+    var posix_state: c.fw_fs_posix_state_t = .{};
     const cfg: c.fw_fs_posix_cfg_t = .{
         .root_path = temp_root,
         .removable_media = false,
@@ -220,12 +222,12 @@ test "alphabet space query and file seek/tell contracts" {
     try checkFileSeeking(&fs);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_fs_posix_deinit(&posix_state));
-    try std.testing.expectEqual(@as(c_int, 0), c.rmdir(temp_root));
+    try std.testing.expectEqual(@as(c_int, 0), std.c.rmdir(temp_root));
 }
 
 fn runSolveCheck(puzzle: []const u8, expected: []const u8) !void {
     var buf: [capture_buf_cap]u8 = @splat(0);
-    var stream: c.ra8_io_stream_t = .{};
+    var stream: c.ra8_io_stream_t = .{ .iface = null, .ctx = null };
     var ram_state: c.ra8_io_stream_ram_state_t = .{};
     try std.testing.expectEqual(
         c.k_ra8_ok,
@@ -285,7 +287,7 @@ test "solver and find_word error handling and dimension bounds" {
     try std.testing.expect(!soup.soup_find_word(&grid, "Z", 1, &start_row, &start_col, &end_row, &end_col));
 
     var buf: [capture_buf_cap]u8 = @splat(0);
-    var stream: c.ra8_io_stream_t = .{};
+    var stream: c.ra8_io_stream_t = .{ .iface = null, .ctx = null };
     var ram_state: c.ra8_io_stream_ram_state_t = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_stream_ram_init(&stream, &ram_state, &buf, buf.len - 1));
 

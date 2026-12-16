@@ -4,7 +4,7 @@
 //! Zig port of `apps/board/stand_alone/ereader/tests/src/test_ra8_shelf_classify.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("ereader_test_abi.zig");
 const sh = @import("sh_classify");
 
 fn testLogSink(_: ?*anyopaque, _: u8) callconv(.c) void {}
@@ -20,7 +20,8 @@ const MemDisk = struct {
 var s_disk: MemDisk = .{};
 var s_disk_bytes: [@as(usize, k_disk_blocks) * @as(usize, k_disk_block_size)]u8 = @splat(0);
 
-fn memRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]u8) callconv(.c) c.ra8_err_t {
+fn memRead(ctx: ?*anyopaque, lba: u64, count: u32, buf_opt: ?[*]u8) callconv(.c) c.ra8_err_t {
+    const buf = buf_opt orelse return c.k_ra8_err_null_ptr;
     const disk: *MemDisk = @ptrCast(@alignCast(ctx.?));
     if (lba + @as(u64, count) > @as(u64, disk.block_count)) {
         return c.k_ra8_err_out_of_range;
@@ -31,7 +32,8 @@ fn memRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]u8) callconv(.c) c.r
     return c.k_ra8_ok;
 }
 
-fn memWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]const u8) callconv(.c) c.ra8_err_t {
+fn memWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf_opt: ?[*]const u8) callconv(.c) c.ra8_err_t {
+    const buf = buf_opt orelse return c.k_ra8_err_null_ptr;
     const disk: *MemDisk = @ptrCast(@alignCast(ctx.?));
     if (lba + @as(u64, count) > @as(u64, disk.block_count)) {
         return c.k_ra8_err_out_of_range;
@@ -42,10 +44,12 @@ fn memWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]const u8) callconv(
     return c.k_ra8_ok;
 }
 
-fn memCapacity(ctx: ?*anyopaque, block_count: [*c]u64, block_size: [*c]u32) callconv(.c) c.ra8_err_t {
+fn memCapacity(ctx: ?*anyopaque, block_count_opt: ?*u64, block_size_opt: ?*u32) callconv(.c) c.ra8_err_t {
     const disk: *MemDisk = @ptrCast(@alignCast(ctx.?));
-    block_count[0] = disk.block_count;
-    block_size[0] = k_disk_block_size;
+    const block_count = block_count_opt orelse return c.k_ra8_err_null_ptr;
+    const block_size = block_size_opt orelse return c.k_ra8_err_null_ptr;
+    block_count.* = disk.block_count;
+    block_size.* = k_disk_block_size;
     return c.k_ra8_ok;
 }
 
@@ -85,7 +89,8 @@ const ShcScan = struct {
     count: u32 = 0,
 };
 
-fn shcScanCb(name: [*c]const u8, attr: u8, _: u64, ctx: ?*anyopaque) callconv(.c) void {
+fn shcScanCb(name_opt: ?[*:0]const u8, attr: u8, _: u64, ctx: ?*anyopaque) callconv(.c) void {
+    const name = name_opt orelse return;
     const sc: *ShcScan = @ptrCast(@alignCast(ctx.?));
     const skip: u8 = @intCast(c.k_ra8_fs_attr_directory | c.k_ra8_fs_attr_volume_id);
     var fmt: sh.sh_book_fmt_t = sh.k_sh_fmt_rabook;
@@ -111,7 +116,7 @@ fn shcFind(sc: *const ShcScan, want: []const u8) i32 {
     return -1;
 }
 
-fn putFile(mount: *c.ra8_fs_mount_t, name: [*c]const u8, body: []const u8) !void {
+fn putFile(mount: *c.ra8_fs_mount_t, name: [*:0]const u8, body: []const u8) !void {
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.ra8_fs_write_file(mount, name, body.ptr, @intCast(body.len)),
@@ -176,7 +181,7 @@ test "shelf: long book names discovered + openable through a mount" {
         var file: ?*c.ra8_fs_file_t = null;
         try std.testing.expectEqual(
             c.k_ra8_ok,
-            c.ra8_fs_open(mount, &sc.name[i], c.k_ra8_fs_mode_read, &file),
+            c.ra8_fs_open(mount, @ptrCast(&sc.name[i]), c.k_ra8_fs_mode_read, &file),
         );
         try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(file));
     }

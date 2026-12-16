@@ -4,7 +4,7 @@
 //! Zig port of `apps/board/stand_alone/ereader/tests/src/test_ereader_panel.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("ereader_test_abi.zig");
 const er = @import("er_types");
 const panel_mod = @import("er_panel");
 
@@ -26,14 +26,12 @@ const MockBackendCtx = struct {
 var s_test_fb: [@as(usize, k_t_panel_w) * @as(usize, k_t_panel_h)]u16 = @splat(0);
 var s_mock_ctx: MockBackendCtx = .{};
 
-fn mockInit(cfg: [*c]const c.display_cfg_t, out_ctx: [*c]?*anyopaque) callconv(.c) c.ra8_err_t {
-    if (cfg == null or out_ctx == null) {
-        return c.k_ra8_err_null_ptr;
-    }
+fn mockInit(cfg_opt: ?*const c.display_cfg_t, out_ctx_opt: ?*?*anyopaque) callconv(.c) c.ra8_err_t {
+    const cfg_ptr = cfg_opt orelse return c.k_ra8_err_null_ptr;
+    const out_ctx = out_ctx_opt orelse return c.k_ra8_err_null_ptr;
     if (s_mock_ctx.fail_init) {
         return c.k_ra8_err_hw_init_failed;
     }
-    const cfg_ptr = &cfg[0];
     s_mock_ctx.caps = .{
         .width_px = cfg_ptr.width_px,
         .height_px = cfg_ptr.height_px,
@@ -50,7 +48,7 @@ fn mockInit(cfg: [*c]const c.display_cfg_t, out_ctx: [*c]?*anyopaque) callconv(.
         .stride_bytes = @as(u32, cfg_ptr.width_px) * 2,
         .pixfmt = cfg_ptr.pixfmt,
     };
-    out_ctx[0] = &s_mock_ctx;
+    out_ctx.* = &s_mock_ctx;
     return c.k_ra8_ok;
 }
 
@@ -60,17 +58,17 @@ fn mockDeinit(ctx: ?*anyopaque) callconv(.c) c.ra8_err_t {
     return c.k_ra8_ok;
 }
 
-fn mockGetCaps(ctx: ?*const anyopaque, out: [*c]c.display_caps_t) callconv(.c) c.ra8_err_t {
+fn mockGetCaps(ctx: ?*const anyopaque, out_opt: ?*c.display_caps_t) callconv(.c) c.ra8_err_t {
     const m: *const MockBackendCtx = @ptrCast(@alignCast(ctx orelse return c.k_ra8_err_null_ptr));
-    if (out == null) return c.k_ra8_err_null_ptr;
-    out[0] = m.caps;
+    const out = out_opt orelse return c.k_ra8_err_null_ptr;
+    out.* = m.caps;
     return c.k_ra8_ok;
 }
 
-fn mockGetFramebuffer(ctx: ?*anyopaque, out: [*c]c.display_fb_t) callconv(.c) c.ra8_err_t {
+fn mockGetFramebuffer(ctx: ?*anyopaque, out_opt: ?*c.display_fb_t) callconv(.c) c.ra8_err_t {
     const m: *MockBackendCtx = @ptrCast(@alignCast(ctx orelse return c.k_ra8_err_null_ptr));
-    if (out == null) return c.k_ra8_err_null_ptr;
-    out[0] = m.fb;
+    const out = out_opt orelse return c.k_ra8_err_null_ptr;
+    out.* = m.fb;
     return c.k_ra8_ok;
 }
 

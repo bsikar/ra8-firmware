@@ -4,8 +4,8 @@
 //! Standalone Alphabet Soup word-search solver CLI entry point in pure Zig.
 
 const std = @import("std");
-const c = @import("c");
 const soup_mod = @import("soup");
+const c = soup_mod.abi;
 const soup = soup_mod.soup;
 const soup_cli = soup_mod.cli;
 
@@ -14,8 +14,8 @@ var s_file_buffer: [soup.k_soup_max_file_capacity]u8 = @splat(0);
 
 pub fn main(init: std.process.Init) !u8 {
     const args = try init.minimal.args.toSlice(init.arena.allocator());
-    var host: c.ra8_host_t = std.mem.zeroes(c.ra8_host_t);
-    var host_cfg: c.ra8_host_cfg_t = std.mem.zeroes(c.ra8_host_cfg_t);
+    var host: c.ra8_host_t = .{};
+    var host_cfg: c.ra8_host_cfg_t = .{};
     host_cfg.bind_streams = true;
     if (c.ra8_host_open(&host, &host_cfg) != c.k_ra8_ok) return 1;
     defer _ = c.ra8_host_close(&host);

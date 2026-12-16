@@ -4,16 +4,33 @@
 //! Unit tests for the Zig `port/posix` implementations and C ABI exports.
 
 const std = @import("std");
-const c = @import("c");
+const posix = @import("ra8_posix");
+const t = posix.types;
+
+extern "c" fn mkdtemp(template: [*:0]u8) ?[*:0]u8;
+extern "c" fn priv_ra8_io_stream_posix_write_loop(
+    fd: c_int,
+    bytes: ?[*]const u8,
+    length: u32,
+    out_written: ?*u32,
+    writer: t.ra8_io_stream_posix_write_fn_t,
+    writer_context: ?*anyopaque,
+) t.ra8_err_t;
+extern "c" fn priv_fs_posix_root_alias_classify(
+    component: [*:0]const u8,
+    target: [*]const u8,
+    target_bytes: usize,
+    out_alias: *t.posix_root_alias_t,
+) t.ra8_err_t;
 
 export fn ra8_io_stream_bind(
-    stream: ?*c.ra8_io_stream_t,
-    iface: ?*const c.ra8_io_stream_iface_t,
+    stream: ?*t.ra8_io_stream_t,
+    iface: ?*const t.ra8_io_stream_iface_t,
     ctx: ?*anyopaque,
-) callconv(.c) c.ra8_err_t {
-    if (stream == null or iface == null or ctx == null) return c.k_ra8_err_null_ptr;
-    if (iface.?.write == null) return c.k_ra8_err_invalid_arg;
-    return c.k_ra8_ok;
+) callconv(.c) t.ra8_err_t {
+    if (stream == null or iface == null or ctx == null) return t.k_ra8_err_null_ptr;
+    if (iface.?.write == null) return t.k_ra8_err_invalid_arg;
+    return t.k_ra8_ok;
 }
 
 const FakeWriter = struct {
@@ -24,33 +41,34 @@ const FakeWriter = struct {
 fn fakeWrite(
     ctx: ?*anyopaque,
     fd: c_int,
-    bytes: [*c]const u8,
+    bytes: ?[*]const u8,
     length: u32,
-    out_errno: [*c]c_int,
+    out_errno: ?*c_int,
 ) callconv(.c) i64 {
     _ = fd;
     _ = bytes;
     const w: *FakeWriter = @ptrCast(@alignCast(ctx.?));
+    const err_p = out_errno.?;
     w.calls += 1;
     switch (w.mode) {
         .ok_chunked => {
             if (w.calls == 1) {
-                out_errno.* = c.EINTR;
+                err_p.* = @backingInt(std.c.E.INTR);
                 return -1;
             }
-            out_errno.* = 0;
+            err_p.* = 0;
             return @min(length, 3);
         },
         .eintr_forever => {
-            out_errno.* = c.EINTR;
+            err_p.* = @backingInt(std.c.E.INTR);
             return -1;
         },
         .over_report => {
-            out_errno.* = 0;
+            err_p.* = 0;
             return @as(i64, length) + 1;
         },
         .zero_ok => {
-            out_errno.* = 0;
+            err_p.* = 0;
             return 0;
         },
     }
@@ -60,7 +78,7 @@ test "io stream write loop retries EINTR and rejects impossible progress" {
     const payload = "hello!";
     var written: u32 = 99;
     var ctx = FakeWriter{ .mode = .ok_chunked };
-    const rc = c.priv_ra8_io_stream_posix_write_loop(
+    const rc = priv_ra8_io_stream_posix_write_loop(
         1,
         payload.ptr,
         payload.len,
@@ -68,91 +86,90 @@ test "io stream write loop retries EINTR and rejects impossible progress" {
         fakeWrite,
         &ctx,
     );
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), rc);
+    try std.testing.expectEqual(t.k_ra8_ok, rc);
     try std.testing.expectEqual(@as(u32, payload.len), written);
     try std.testing.expectEqual(@as(u32, 3), ctx.calls);
 
     ctx = .{ .mode = .eintr_forever };
     try std.testing.expectEqual(
-        @as(c.ra8_err_t, c.k_ra8_err_retry_limit),
-        c.priv_ra8_io_stream_posix_write_loop(1, payload.ptr, payload.len, &written, fakeWrite, &ctx),
+        t.k_ra8_err_retry_limit,
+        priv_ra8_io_stream_posix_write_loop(1, payload.ptr, payload.len, &written, fakeWrite, &ctx),
     );
     try std.testing.expectEqual(@as(u32, 0), written);
 
     ctx = .{ .mode = .over_report };
     try std.testing.expectEqual(
-        @as(c.ra8_err_t, c.k_ra8_err_protocol_error),
-        c.priv_ra8_io_stream_posix_write_loop(1, payload.ptr, payload.len, &written, fakeWrite, &ctx),
+        t.k_ra8_err_protocol_error,
+        priv_ra8_io_stream_posix_write_loop(1, payload.ptr, payload.len, &written, fakeWrite, &ctx),
     );
 
     ctx = .{ .mode = .zero_ok };
     try std.testing.expectEqual(
-        @as(c.ra8_err_t, c.k_ra8_err_protocol_error),
-        c.priv_ra8_io_stream_posix_write_loop(1, payload.ptr, payload.len, &written, fakeWrite, &ctx),
+        t.k_ra8_err_protocol_error,
+        priv_ra8_io_stream_posix_write_loop(1, payload.ptr, payload.len, &written, fakeWrite, &ctx),
     );
 }
 
 test "io stream init rejects null arguments and negative fd" {
-    var stream: c.ra8_io_stream_t = undefined;
-    var state: c.ra8_io_stream_posix_state_t = undefined;
+    var stream: t.ra8_io_stream_t = .{ .iface = null, .ctx = null };
+    var state: t.ra8_io_stream_posix_state_t = .{};
     try std.testing.expectEqual(
-        @as(c.ra8_err_t, c.k_ra8_err_null_ptr),
-        c.ra8_io_stream_posix_init(null, &state, 1),
+        t.k_ra8_err_null_ptr,
+        posix.abi.ra8_io_stream_posix_init(null, &state, 1),
     );
     try std.testing.expectEqual(
-        @as(c.ra8_err_t, c.k_ra8_err_null_ptr),
-        c.ra8_io_stream_posix_init(&stream, null, 1),
+        t.k_ra8_err_null_ptr,
+        posix.abi.ra8_io_stream_posix_init(&stream, null, 1),
     );
     try std.testing.expectEqual(
-        @as(c.ra8_err_t, c.k_ra8_err_invalid_arg),
-        c.ra8_io_stream_posix_init(&stream, &state, -1),
+        t.k_ra8_err_invalid_arg,
+        posix.abi.ra8_io_stream_posix_init(&stream, &state, -1),
     );
     try std.testing.expectEqual(
-        @as(c.ra8_err_t, c.k_ra8_ok),
-        c.ra8_io_stream_posix_init(&stream, &state, 1),
+        t.k_ra8_ok,
+        posix.abi.ra8_io_stream_posix_init(&stream, &state, 1),
     );
 }
 
 test "root alias classification matches exact Darwin tuples only" {
-    var alias: c.posix_root_alias_t = c.k_posix_root_alias_var;
+    var alias: t.posix_root_alias_t = t.k_posix_root_alias_var;
     const tmp_target = "private/tmp";
     try std.testing.expectEqual(
-        @as(c.ra8_err_t, c.k_ra8_ok),
-        c.priv_fs_posix_root_alias_classify("tmp", tmp_target.ptr, tmp_target.len, &alias),
+        t.k_ra8_ok,
+        priv_fs_posix_root_alias_classify("tmp", tmp_target.ptr, tmp_target.len, &alias),
     );
-    try std.testing.expectEqual(@as(c.posix_root_alias_t, c.k_posix_root_alias_tmp), alias);
+    try std.testing.expectEqual(t.k_posix_root_alias_tmp, alias);
 
     const var_target = "private/var";
     try std.testing.expectEqual(
-        @as(c.ra8_err_t, c.k_ra8_ok),
-        c.priv_fs_posix_root_alias_classify("var", var_target.ptr, var_target.len, &alias),
+        t.k_ra8_ok,
+        priv_fs_posix_root_alias_classify("var", var_target.ptr, var_target.len, &alias),
     );
-    try std.testing.expectEqual(@as(c.posix_root_alias_t, c.k_posix_root_alias_var), alias);
+    try std.testing.expectEqual(t.k_posix_root_alias_var, alias);
 
     const other = "other/tmp";
     try std.testing.expectEqual(
-        @as(c.ra8_err_t, c.k_ra8_err_access_denied),
-        c.priv_fs_posix_root_alias_classify("tmp", other.ptr, other.len, &alias),
+        t.k_ra8_err_access_denied,
+        priv_fs_posix_root_alias_classify("tmp", other.ptr, other.len, &alias),
     );
-    try std.testing.expectEqual(@as(c.posix_root_alias_t, c.k_posix_root_alias_none), alias);
+    try std.testing.expectEqual(t.k_posix_root_alias_none, alias);
 }
 
 test "fs posix init deinit and host open argument validation" {
     var tmpl = "/tmp/ra8_posix_zig_test_XXXXXX".*;
-    const root_ptr = c.mkdtemp(&tmpl) orelse return error.OutOfMemory;
-    defer _ = c.rmdir(root_ptr);
+    const root_ptr = mkdtemp(&tmpl) orelse return error.OutOfMemory;
+    defer _ = std.c.rmdir(root_ptr);
 
-    var fs: c.fw_fs_t = undefined;
-    var state: c.fw_fs_posix_state_t = std.mem.zeroes(c.fw_fs_posix_state_t);
-    state.root_fd = -1;
-    const cfg: c.fw_fs_posix_cfg_t = .{
+    var fs: t.fw_fs_t = .{};
+    var state: t.fw_fs_posix_state_t = .{};
+    const cfg: t.fw_fs_posix_cfg_t = .{
         .root_path = root_ptr,
         .removable_media = false,
     };
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.fw_fs_posix_init(&fs, &state, &cfg));
+    try std.testing.expectEqual(t.k_ra8_ok, posix.abi.fw_fs_posix_init(&fs, &state, &cfg));
     try std.testing.expect(state.root_fd >= 0);
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.fw_fs_posix_deinit(&state));
+    try std.testing.expectEqual(t.k_ra8_ok, posix.abi.fw_fs_posix_deinit(&state));
     try std.testing.expectEqual(@as(c_int, -1), state.root_fd);
 
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.ra8_host_open(null, null));
+    try std.testing.expectEqual(t.k_ra8_err_null_ptr, posix.abi.ra8_host_open(null, null));
 }

@@ -4,7 +4,7 @@
 //! Interrupt-driven onboard PDM microphone recorder for camera servers.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("c6_abi.zig");
 const wav = @import("wav");
 const board_zig = @import("ra8_board_ek_ra8d2");
 

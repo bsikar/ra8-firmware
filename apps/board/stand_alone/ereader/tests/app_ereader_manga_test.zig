@@ -4,7 +4,7 @@
 //! Zig port of `apps/board/stand_alone/ereader/tests/src/test_app_ereader_manga.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("ereader_test_abi.zig");
 const mg = @import("mg_reader");
 
 const k_manga_line_cap: usize = 48;
@@ -73,13 +73,15 @@ const PngCursor = struct {
     pos: u32,
 };
 
-fn pngPull(ctx: ?*anyopaque, buf: [*c]u8, cap: usize, got: [*c]usize) callconv(.c) c.ra8_err_t {
+fn pngPull(ctx: ?*anyopaque, buf_opt: ?[*]u8, cap: usize, got_opt: ?*usize) callconv(.c) c.ra8_err_t {
+    const buf = buf_opt orelse return c.k_ra8_err_null_ptr;
+    const got = got_opt orelse return c.k_ra8_err_null_ptr;
     const cur: *PngCursor = @ptrCast(@alignCast(ctx.?));
     const avail: u32 = cur.len - cur.pos;
     const take: usize = if (cap < avail) cap else avail;
     @memcpy(buf[0..take], cur.data[cur.pos..][0..take]);
     cur.pos += @intCast(take);
-    got[0] = take;
+    got.* = take;
     return c.k_ra8_ok;
 }
 

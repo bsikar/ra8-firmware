@@ -379,9 +379,7 @@ libs/ra8_usb_pal/inc/ra8_usb_pal.h
 port/posix/inc/fw_if_fs_posix.h
 port/posix/inc/ra8_host.h
 port/posix/inc/ra8_io_stream_posix.h
-port/posix/src/fw_if_fs_posix_contracts_internal.h
 port/posix/src/fw_if_fs_posix_internal.h
-port/posix/src/fw_if_fs_posix_stream_contracts_internal.h
 port/posix/src/ra8_io_stream_posix_internal.h
 soc/ra8/inc/ra8_acmphs_regs.h
 soc/ra8/inc/ra8_adc_b_regs.h

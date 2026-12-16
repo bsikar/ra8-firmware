@@ -1,0 +1,156 @@
+//! SPDX-License-Identifier: MIT
+//! Copyright (c) 2026 Brighton Sikarskie
+//!
+//! Pure-Zig POSIX OS syscall and libc helpers for Linux and Darwin.
+
+const builtin = @import("builtin");
+const std = @import("std");
+
+pub const StatMeta = struct {
+    dev: u64 = 0,
+    ino: u64 = 0,
+    mode: u32 = 0,
+    size: u64 = 0,
+    btime_sec: i64 = 0,
+    btime_nsec: c_long = 0,
+    mtime_sec: i64 = 0,
+    mtime_nsec: c_long = 0,
+    atime_sec: i64 = 0,
+    atime_nsec: c_long = 0,
+};
+
+pub const Statvfs = if (builtin.os.tag == .linux) extern struct {
+    f_bsize: c_ulong = 0,
+    f_frsize: c_ulong = 0,
+    f_blocks: u64 = 0,
+    f_bfree: u64 = 0,
+    f_bavail: u64 = 0,
+    f_files: u64 = 0,
+    f_ffree: u64 = 0,
+    f_favail: u64 = 0,
+    f_fsid: c_ulong = 0,
+    f_flag: c_ulong = 0,
+    f_namemax: c_ulong = 0,
+    __f_spare: [6]c_int = @splat(0),
+} else if (builtin.os.tag.isDarwin()) extern struct {
+    f_bsize: c_ulong = 0,
+    f_frsize: c_ulong = 0,
+    f_blocks: u32 = 0,
+    f_bfree: u32 = 0,
+    f_bavail: u32 = 0,
+    f_files: u32 = 0,
+    f_ffree: u32 = 0,
+    f_favail: u32 = 0,
+    f_fsid: c_ulong = 0,
+    f_flag: c_ulong = 0,
+    f_namemax: c_ulong = 0,
+} else void;
+
+pub const Tm = extern struct {
+    tm_sec: c_int = 0,
+    tm_min: c_int = 0,
+    tm_hour: c_int = 0,
+    tm_mday: c_int = 0,
+    tm_mon: c_int = 0,
+    tm_year: c_int = 0,
+    tm_wday: c_int = 0,
+    tm_yday: c_int = 0,
+    tm_isdst: c_int = 0,
+    tm_gmtoff: c_long = 0,
+    tm_zone: ?[*:0]const u8 = null,
+};
+
+pub extern "c" fn syscall(number: c_long, ...) c_long;
+pub extern "c" fn fstatvfs(fd: c_int, buf: *Statvfs) c_int;
+pub extern "c" fn gmtime_r(timep: *const std.c.time_t, result: *Tm) ?*Tm;
+pub extern "c" fn __getdirentries64(fd: c_int, buf_ptr: [*]u8, buf_len: usize, basep: *i64) isize;
+
+pub const rename_noreplace_flag: c_uint = 1 << 0;
+
+pub fn statFd(fd: c_int, out: *StatMeta) c_int {
+    if (comptime builtin.os.tag == .linux) {
+        var stx: std.os.linux.Statx = std.mem.zeroes(std.os.linux.Statx);
+        const mask: std.os.linux.STATX = .{ .TYPE = true, .MODE = true, .INO = true, .SIZE = true, .ATIME = true, .MTIME = true };
+        if (std.c.statx(fd, "", std.os.linux.AT.EMPTY_PATH, mask, &stx) != 0) {
+            return std.c._errno().*;
+        }
+        out.* = fromStatx(&stx);
+        return 0;
+    } else if (comptime builtin.os.tag.isDarwin()) {
+        var st: std.c.Stat = std.mem.zeroes(std.c.Stat);
+        if (std.c.fstat(fd, &st) != 0) return std.c._errno().*;
+        out.* = fromDarwinStat(&st);
+        return 0;
+    } else {
+        return @backingInt(std.c.E.NOTSUP);
+    }
+}
+
+pub fn statAtNoFollow(parent_fd: c_int, path: [*:0]const u8, out: *StatMeta) c_int {
+    if (comptime builtin.os.tag == .linux) {
+        var stx: std.os.linux.Statx = std.mem.zeroes(std.os.linux.Statx);
+        const mask: std.os.linux.STATX = .{ .TYPE = true, .MODE = true, .INO = true, .SIZE = true, .ATIME = true, .MTIME = true };
+        if (std.c.statx(parent_fd, path, std.c.AT.SYMLINK_NOFOLLOW, mask, &stx) != 0) {
+            return std.c._errno().*;
+        }
+        out.* = fromStatx(&stx);
+        return 0;
+    } else if (comptime builtin.os.tag.isDarwin()) {
+        var st: std.c.Stat = std.mem.zeroes(std.c.Stat);
+        if (std.c.fstatat(parent_fd, path, &st, std.c.AT.SYMLINK_NOFOLLOW) != 0) {
+            return std.c._errno().*;
+        }
+        out.* = fromDarwinStat(&st);
+        return 0;
+    } else {
+        return @backingInt(std.c.E.NOTSUP);
+    }
+}
+
+pub fn statRootPath(out: *StatMeta) c_int {
+    if (comptime builtin.os.tag == .linux) {
+        var stx: std.os.linux.Statx = std.mem.zeroes(std.os.linux.Statx);
+        const mask: std.os.linux.STATX = .{ .TYPE = true, .MODE = true, .INO = true, .SIZE = true };
+        if (std.c.statx(std.c.AT.FDCWD, "/", 0, mask, &stx) != 0) {
+            return std.c._errno().*;
+        }
+        out.* = fromStatx(&stx);
+        return 0;
+    } else if (comptime builtin.os.tag.isDarwin()) {
+        var st: std.c.Stat = std.mem.zeroes(std.c.Stat);
+        if (std.c.stat("/", &st) != 0) return std.c._errno().*;
+        out.* = fromDarwinStat(&st);
+        return 0;
+    } else {
+        return @backingInt(std.c.E.NOTSUP);
+    }
+}
+
+fn fromStatx(stx: *const std.os.linux.Statx) StatMeta {
+    const dev: u64 = (@as(u64, stx.dev_major) << 32) | @as(u64, stx.dev_minor);
+    return .{
+        .dev = dev,
+        .ino = stx.ino,
+        .mode = stx.mode,
+        .size = stx.size,
+        .mtime_sec = stx.mtime.sec,
+        .mtime_nsec = @intCast(stx.mtime.nsec),
+        .atime_sec = stx.atime.sec,
+        .atime_nsec = @intCast(stx.atime.nsec),
+    };
+}
+
+fn fromDarwinStat(st: *const std.c.Stat) StatMeta {
+    return .{
+        .dev = @bitCast(@as(i64, st.dev)),
+        .ino = st.ino,
+        .mode = st.mode,
+        .size = @intCast(st.size),
+        .btime_sec = st.birthtimespec.sec,
+        .btime_nsec = st.birthtimespec.nsec,
+        .mtime_sec = st.mtimespec.sec,
+        .mtime_nsec = st.mtimespec.nsec,
+        .atime_sec = st.atimespec.sec,
+        .atime_nsec = st.atimespec.nsec,
+    };
+}

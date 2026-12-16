@@ -10,12 +10,6 @@
         .ra8_net_provision = .{ .path = "../network_provision" },
         .fw_core = .{ .path = "../../../../libs/fw_core" },
         .ra8_board_ek_ra8d2 = .{ .path = "../../../../libs/ra8_board_ek_ra8d2" },
-        .ra8_c6proto = .{ .path = "../../../../libs/ra8_c6proto" },
-        .translate_c = .{
-            .url = "git+https://codeberg.org/ziglang/translate-c#875969d3493e245e01bf5d7860f792d8f3eb9ef5",
-            .hash = "translate_c-0.0.0-Q_BUWoFOBwAhz77Zd15HCVuhTKzdUKc94kezmCeJ7IC_",
-        },
-        .ra8_tcpip = .{ .path = "../../../../libs/ra8_tcpip" },
     },
     .paths = .{
         "build.zig",

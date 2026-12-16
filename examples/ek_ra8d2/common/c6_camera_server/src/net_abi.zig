@@ -4,7 +4,7 @@
 //! NetX DHCP and single-connection HTTP camera server over ESP32-C6.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("c6_abi.zig");
 const console = @import("console_abi.zig");
 const http = @import("http");
 

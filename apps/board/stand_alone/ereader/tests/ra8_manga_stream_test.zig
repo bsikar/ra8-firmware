@@ -4,7 +4,7 @@
 //! Zig port of `apps/board/stand_alone/ereader/tests/src/test_ra8_manga_stream.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("ereader_test_abi.zig");
 const harness = @import("manga_stream_harness.zig");
 
 const k_mg_fwd_pages: u32 = 8;

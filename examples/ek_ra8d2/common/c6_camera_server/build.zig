@@ -7,84 +7,40 @@
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
-const Translator = @import("translate_c").Translator;
 
-const c_header_source =
-    \\#include <stdbool.h>
-    \\#include <stddef.h>
-    \\#include <stdint.h>
-    \\#include "tx_api.h"
-    \\#include "nx_api.h"
-    \\#include "nx_ether_driver_c6.h"
-    \\#include "ra8_attributes.h"
-    \\#include "fw_audio.h"
-    \\#include "ra8_pdm.h"
-    \\#include "ra8_board_ek_ra8d2.h"
-    \\#include "fw_c6link.h"
-    \\#include "fw_c6link_wifi.h"
-    \\#include "ra8_err.h"
-    \\#include "ra8_esp_hosted_c6link.h"
-    \\#include "ra8_esp_hosted_port.h"
-    \\#include "ra8_ipif.h"
-    \\#include "ra8_ipif_wifi.h"
-    \\#include "ra8_isr.h"
-    \\#include "ra8_mstp.h"
-    \\#include "ra8_net_provision.h"
-    \\#include "ra8_register_guard.h"
-    \\#include "ra8_sdramc.h"
-    \\#include "ra8_time.h"
-    \\#include "fw_wifi.h"
-    \\#include "c6_camera_server.h"
-    \\
-;
-
-fn translateHeaders(
+fn installFreestandingLib(
     b: *std.Build,
     target: std.Build.ResolvedTarget,
-    optimize: std.lang.OptimizeMode,
-) *std.Build.Module {
-    const wf = b.addWriteFiles();
-    const header = wf.add("c6_cam_c.h", c_header_source);
-    const libc_shim = b.addWriteFiles();
-    _ = libc_shim.add("stdlib.h", "#pragma once\n#include <stddef.h>\nint abs(int);\n");
-    _ = libc_shim.add("stdio.h", "#pragma once\n#include <stddef.h>\n");
-    _ = libc_shim.add("string.h", "#pragma once\n#include <stddef.h>\nvoid *memcpy(void *, const void *, size_t);\nvoid *memset(void *, int, size_t);\nint memcmp(const void *, const void *, size_t);\nsize_t strlen(const char *);\n");
-    const translator: Translator = .init(b.dependency("translate_c", .{}), .{
-        .c_source_file = header,
+    optimize: std.builtin.OptimizeMode,
+    np_mod: *std.Build.Module,
+    console_mod: *std.Build.Module,
+    wav_mod: *std.Build.Module,
+    http_mod: *std.Build.Module,
+) void {
+    const core_dep = b.dependency("fw_core", .{ .target = target, .optimize = optimize });
+    const board_dep = b.dependency("ra8_board_ek_ra8d2", .{ .target = target, .optimize = optimize });
+    const lib_mod = b.addModule("c6_camera_server", .{
+        .root_source_file = b.path("src/root.zig"),
         .target = target,
         .optimize = optimize,
-        .link_libc = false,
+        .unwind_tables = .none,
     });
-    translator.defineCMacro("static_assert", "_Static_assert");
-    translator.defineCMacro("alignas", "_Alignas");
-    translator.defineCMacro("RA8_FREESTANDING", "1");
-    translator.defineCMacro("TX_INCLUDE_USER_DEFINE_FILE", "1");
+    lib_mod.addImport("network_provision", np_mod);
+    lib_mod.addImport("console", console_mod);
+    lib_mod.addImport("wav", wav_mod);
+    lib_mod.addImport("http", http_mod);
+    lib_mod.addImport("fw_core", core_dep.module("fw_core"));
+    lib_mod.addImport("ra8_board_ek_ra8d2", board_dep.module("ra8_board_ek_ra8d2"));
 
-    const tcpip = b.dependency("ra8_tcpip", .{});
-
-    translator.addIncludePath(b.path("inc"));
-    translator.addIncludePath(b.path("../network_provision/inc"));
-    translator.addIncludePath(b.path("../../../../arch/armv8m/inc"));
-    translator.addIncludePath(b.path("../../../../arch"));
-    translator.addIncludePath(b.path("../../../../libs/if/inc"));
-    translator.addIncludePath(b.path("../../../../libs/fw_core/inc"));
-    translator.addIncludePath(b.path("../../../../libs/ra8_hal/inc"));
-    translator.addIncludePath(b.path("../../../../libs/ra8_board_ek_ra8d2/inc"));
-    translator.addIncludePath(b.path("../../../../libs/fw_c6link/inc"));
-    translator.addIncludePath(b.path("../../../../libs/fw_wifi/inc"));
-    translator.addIncludePath(b.path("../../../../libs/fw_audio/inc"));
-    translator.addIncludePath(b.path("../../../../soc/ra8/inc"));
-    const rtos_wf = b.addWriteFiles();
-    for ([_][]const u8{ "tx_api.h", "tx_port.h", "tx_thread.h", "tx_timer.h", "tx_trace.h", "tx_user.h" }) |h| {
-        _ = rtos_wf.addCopyFile(b.path(b.fmt("../../../../libs/fw_rtos/inc/{s}.in", .{h})), h);
-    }
-    translator.addIncludePath(rtos_wf.getDirectory());
-    translator.addIncludePath(tcpip.namedWriteFiles("tcpip_headers").getDirectory());
-    const c6proto = b.dependency("ra8_c6proto", .{});
-    translator.addIncludePath(c6proto.namedWriteFiles("c6proto_headers").getDirectory());
-    translator.addIncludePath(c6proto.namedWriteFiles("c6proto_idf_headers").getDirectory());
-    translator.addSystemIncludePath(libc_shim.getDirectory());
-    return translator.mod;
+    const library = b.addLibrary(.{
+        .name = "ra8_c6_camera_server",
+        .linkage = .static,
+        .root_module = lib_mod,
+    });
+    library.bundle_compiler_rt = false;
+    library.root_module.pic = true;
+    library.installHeadersDirectory(b.path("inc"), "", .{});
+    b.installArtifact(library);
 }
 
 pub fn build(b: *std.Build) void {
@@ -117,38 +73,7 @@ pub fn build(b: *std.Build) void {
     http_mod.addImport("console", console_mod);
 
     if (target.result.os.tag == .freestanding) {
-        const c_mod = translateHeaders(b, target, optimize);
-        const core_dep = b.dependency("fw_core", .{
-            .target = target,
-            .optimize = optimize,
-        });
-        const board_dep = b.dependency("ra8_board_ek_ra8d2", .{
-            .target = target,
-            .optimize = optimize,
-        });
-        const lib_mod = b.addModule("c6_camera_server", .{
-            .root_source_file = b.path("src/root.zig"),
-            .target = target,
-            .optimize = optimize,
-            .unwind_tables = .none,
-        });
-        lib_mod.addImport("c", c_mod);
-        lib_mod.addImport("network_provision", np_mod);
-        lib_mod.addImport("console", console_mod);
-        lib_mod.addImport("wav", wav_mod);
-        lib_mod.addImport("http", http_mod);
-        lib_mod.addImport("fw_core", core_dep.module("fw_core"));
-        lib_mod.addImport("ra8_board_ek_ra8d2", board_dep.module("ra8_board_ek_ra8d2"));
-
-        const library = b.addLibrary(.{
-            .name = "ra8_c6_camera_server",
-            .linkage = .static,
-            .root_module = lib_mod,
-        });
-        library.bundle_compiler_rt = false;
-        library.root_module.pic = true;
-        library.installHeadersDirectory(b.path("inc"), "", .{});
-        b.installArtifact(library);
+        installFreestandingLib(b, target, optimize, np_mod, console_mod, wav_mod, http_mod);
     }
 
     const test_mod = b.createModule(.{

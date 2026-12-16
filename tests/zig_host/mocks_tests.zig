@@ -105,7 +105,6 @@ const specs_part1 = [_]MockTestSpec{
         .zig_imports = &.{.{
             .name = "blink_m33_hal",
             .root_source = "../examples/ek_ra8d2/hw_pending/blink_m33_hal/src/blink_m33_hal_step.zig",
-            .import_c = true,
         }},
     },
     .{
