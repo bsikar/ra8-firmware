@@ -8,7 +8,6 @@
 
 const std = @import("std");
 const host_flags = @import("host_flags.zig");
-const Translator = @import("translate_c").Translator;
 
 pub const Slice = struct {
     name: []const u8,
@@ -100,59 +99,17 @@ pub fn addSuite(
         .target = target,
         .optimize = optimize,
     });
-    const hdr = b.addWriteFiles().add("soup_unarch_xz_c.h",
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "ra8_decomp_limits.h"
-        \\#include "ra8_err.h"
-        \\#include "fw_imgdec_scratch.h"
-        \\#include "unarch_io.h"
-        \\#include "unarch_xz.h"
-        \\extern const uint8_t  k_fx_xz_crc64_4k[];
-        \\extern const uint32_t k_fx_xz_crc64_4k_len;
-        \\extern const uint8_t  k_fx_xz_crc32[];
-        \\extern const uint32_t k_fx_xz_crc32_len;
-        \\extern const uint8_t  k_fx_xz_sha256[];
-        \\extern const uint32_t k_fx_xz_sha256_len;
-        \\extern const uint8_t  k_fx_xz_bigdict[];
-        \\extern const uint32_t k_fx_xz_bigdict_len;
-        \\extern const uint8_t  k_fx_xz_bomb_1m[];
-        \\extern const uint32_t k_fx_xz_bomb_1m_len;
-        \\extern const uint8_t  k_fx_xz_cbt[];
-        \\extern const uint32_t k_fx_xz_cbt_len;
-        \\const uint8_t* unarch_xz_fx_crc64_4k(size_t* out_len);
-        \\const uint8_t* unarch_xz_fx_crc32(size_t* out_len);
-        \\const uint8_t* unarch_xz_fx_sha256(size_t* out_len);
-        \\const uint8_t* unarch_xz_fx_bigdict(size_t* out_len);
-        \\const uint8_t* unarch_xz_fx_bomb_1m(size_t* out_len);
-        \\const uint8_t* unarch_xz_fx_cbt(size_t* out_len);
-        \\#include "unarch_xz_pool.h"
-        \\
-    );
-    const translator: Translator = .init(b.dependency("translate_c", .{}), .{
-        .c_source_file = hdr,
-        .target = target,
-        .optimize = optimize,
-        .link_libc = true,
-        .default_init = true,
-    });
-    translator.defineCMacro("RA8_OFF_TARGET", "1");
-    translator.defineCMacro("UNIT_TEST", "1");
-    translator.defineCMacro("static_assert", "_Static_assert");
-    translator.defineCMacro("alignas", "_Alignas");
-    translator.defineCMacro("alignof", "_Alignof");
-    translator.defineCMacro("nullptr", "((void*)0)");
-    for (include_paths) |inc| translator.addIncludePath(b.path(inc));
-    translator.addIncludePath(b.path("apps/shared_libs/fw_unarch/src"));
-
+    const core_dep = core_dep;
+    const imgdec_dep = imgdec_dep;
     const module = b.createModule(.{
         .root_source_file = b.path(slice.zig_suite_path),
         .target = target,
         .optimize = optimize,
         .link_libc = true,
     });
-    module.addImport("c", translator.mod);
+    module.addImport("fw_core", core_dep.module("fw_core"));
+    module.addImport("fw_unarch", unarch_dep.module("fw_unarch"));
+    module.addImport("fw_imgdec", imgdec_dep.module("fw_imgdec"));
     module.addIncludePath(b.path("apps/shared_libs/fw_unarch/tests/inc"));
     module.addIncludePath(b.path("tests/support/inc"));
     module.addIncludePath(b.path("tests/fixtures/inc"));
@@ -179,10 +136,10 @@ pub fn addSuite(
     suite.root_module.linkLibrary(unarch_dep.artifact("unarch_xz"));
     suite.root_module.linkLibrary(unarch_dep.artifact("unarch_xz_pool"));
     suite.root_module.linkLibrary(unarch_dep.artifact("unarch_io"));
-    suite.root_module.linkLibrary(b.dependency("fw_imgdec", .{ .target = target, .optimize = optimize }).artifact("fw_imgdec"));
+    suite.root_module.linkLibrary(imgdec_dep.artifact("fw_imgdec"));
     const core_artifact_name: []const u8 =
         if (target.result.os.tag == .freestanding) "fw_core" else "fw_core_zig";
-    suite.root_module.linkLibrary(b.dependency("fw_core", .{ .target = target, .optimize = optimize }).artifact(core_artifact_name));
+    suite.root_module.linkLibrary(core_dep.artifact(core_artifact_name));
     suite.root_module.linkLibrary(b.dependency("ra8_arch", .{ .target = target, .optimize = optimize }).artifact("ra8_arch"));
     suite.root_module.linkLibrary(b.dependency("fw_mem", .{ .target = target, .optimize = optimize }).artifact("fw_mem"));
 

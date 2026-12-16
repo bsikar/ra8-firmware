@@ -4,7 +4,9 @@
 //! Fuzz test for the bounded XZ decoder wrapper (`fuzz_unarch_xz.c`).
 
 const std = @import("std");
-const c = @import("c");
+const fw_core = @import("fw_core");
+const unarch = @import("fw_unarch");
+const ua = unarch.c_abi;
 
 const k_unarch_xz_u_20: u5 = 20;
 const k_cap: usize = @as(usize, 1) << k_unarch_xz_u_20;
@@ -18,13 +20,13 @@ var s_scratch: [k_unarch_xz_scratch_kib * k_unarch_xz_u_1024]u8 align(8) = undef
 fn fuzzOne(_: void, smith: *std.testing.Smith) !void {
     const size: usize = smith.slice(&s_input);
     if (size == 0 or size > k_cap) return;
-    var mem: c.unarch_mem_t = .{
+    var mem: unarch.Mem = .{
         .base = &s_input,
         .len = size,
     };
     var got: usize = 0;
-    _ = c.unarch_xz_unwrap(
-        c.unarch_mem_read,
+    _ = ua.unarch_xz_unwrap(
+        ua.unarch_mem_read,
         &mem,
         @intCast(size),
         &s_arena,

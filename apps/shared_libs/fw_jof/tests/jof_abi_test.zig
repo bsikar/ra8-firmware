@@ -4,7 +4,7 @@
 //! Host tests for `jof_abi.zig`.
 
 const std = @import("std");
-const jof_h = @import("jof_h");
+const jof_h = @import("jof_abi").types;
 const sut = @import("jof_abi");
 const stubs = @import("abi_stubs.zig");
 

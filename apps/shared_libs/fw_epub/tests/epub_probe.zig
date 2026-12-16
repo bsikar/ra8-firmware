@@ -4,7 +4,7 @@
 //! Host EPUB-probe harness over a bounded raw-descriptor source (`epub_probe.c`).
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("epub_test_compat");
 
 const k_probe_exit_ok: u8 = 0;
 const k_probe_exit_usage: u8 = 2;

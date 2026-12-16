@@ -6,7 +6,9 @@
 
 const std = @import("std");
 const testing = std.testing;
-const c = @import("c");
+const jof = @import("fw_jof");
+const jt = jof.types;
+const ja = jof.c_abi;
 
 const k_mz_ok: c_int = 0;
 const k_mz_crc32_init: c_ulong = 0;
@@ -63,7 +65,7 @@ const TMemPull = struct {
 
 var s_pull: TMemPull = .{ .d = &s_webp_lossless, .n = 0, .pos = 0 };
 
-fn internalTMemPull(ctx: ?*anyopaque, buf: [*c]u8, cap: usize, got: [*c]usize) callconv(.c) c.ra8_err_t {
+fn internalTMemPull(ctx: ?*anyopaque, buf: [*c]u8, cap: usize, got: [*c]usize) callconv(.c) jt.ra8_err_t {
     const p: *TMemPull = @ptrCast(@alignCast(ctx.?));
     const left: usize = p.n - p.pos;
     const take: usize = @min(cap, left);
@@ -72,7 +74,7 @@ fn internalTMemPull(ctx: ?*anyopaque, buf: [*c]u8, cap: usize, got: [*c]usize) c
     }
     p.pos += take;
     got.* = take;
-    return c.k_ra8_ok;
+    return jt.k_ra8_ok;
 }
 
 fn internalTPix(x: u32, y: u32, ch: u32) u8 {
@@ -87,19 +89,19 @@ fn internalProduceWebp(
     src_len: usize,
     webp_work: ?[*]u8,
     webp_cap: usize,
-    store: *c.jof_memstore_t,
-    info: *c.jof_info_t,
-) c.ra8_err_t {
+    store: *jt.jof_memstore_t,
+    info: *jt.jof_info_t,
+) jt.ra8_err_t {
     s_pull = .{ .d = src, .n = src_len, .pos = 0 };
     store.* = .{ .buf = store.buf, .cap = store.cap, .len = 0 };
-    const cfg = c.jof_produce_cfg_t{
+    const cfg = jt.jof_produce_cfg_t{
         .pull = internalTMemPull,
         .pull_ctx = &s_pull,
-        .sink = c.jof_memstore_sink,
+        .sink = ja.jof_memstore_sink,
         .sink_ctx = store,
         .tile_w = k_t_tile,
         .tile_h = k_t_tile,
-        .codec = c.k_jof_codec_deflate,
+        .codec = jt.k_jof_codec_deflate,
         .max_width = k_t_dim,
         .max_height = k_t_dim,
         .work = &s_work,
@@ -107,7 +109,7 @@ fn internalProduceWebp(
         .webp_work = webp_work,
         .webp_work_cap = webp_cap,
     };
-    return c.jof_produce(&cfg, info);
+    return ja.jof_produce(&cfg, info);
 }
 
 fn internalPngPutBe32(p: []u8, v: u32) void {
@@ -167,7 +169,7 @@ fn internalBuildRgbaPng() !void {
     internalPngAppendChunk("IEND", null, 0);
 }
 
-fn internalAssertGoldenTile(info: *const c.jof_info_t, x0: u32, y0: u32, w: u16, h: u16) !void {
+fn internalAssertGoldenTile(info: *const jt.jof_info_t, x0: u32, y0: u32, w: u16, h: u16) !void {
     var r: u32 = 0;
     while (r < h) : (r += 1) {
         var col: u32 = 0;
@@ -181,7 +183,7 @@ fn internalAssertGoldenTile(info: *const c.jof_info_t, x0: u32, y0: u32, w: u16,
     }
 }
 
-fn internalCheckGoldenTiles(store: *c.jof_memstore_t, info: *const c.jof_info_t) !void {
+fn internalCheckGoldenTiles(store: *jt.jof_memstore_t, info: *const jt.jof_info_t) !void {
     var ty: u16 = 0;
     while (ty < info.tile_rows) : (ty += 1) {
         var tx: u16 = 0;
@@ -189,9 +191,9 @@ fn internalCheckGoldenTiles(store: *c.jof_memstore_t, info: *const c.jof_info_t)
             var w: u16 = 0;
             var h: u16 = 0;
             try testing.expectEqual(
-                c.k_ra8_ok,
-                c.jof_read_tile(
-                    c.jof_memstore_pread,
+                jt.k_ra8_ok,
+                ja.jof_read_tile(
+                    ja.jof_memstore_pread,
                     store,
                     info,
                     tx,
@@ -211,7 +213,7 @@ fn internalCheckGoldenTiles(store: *c.jof_memstore_t, info: *const c.jof_info_t)
     }
 }
 
-fn internalTaInfoEqual(lhs: *const c.jof_info_t, rhs: *const c.jof_info_t) bool {
+fn internalTaInfoEqual(lhs: *const jt.jof_info_t, rhs: *const jt.jof_info_t) bool {
     return lhs.width == rhs.width and
         lhs.height == rhs.height and
         lhs.tile_w == rhs.tile_w and
@@ -226,14 +228,14 @@ fn internalTaInfoEqual(lhs: *const c.jof_info_t, rhs: *const c.jof_info_t) bool 
 }
 
 test "produce webp: lossless -> JOF golden pixels + sized arena" {
-    const need = c.jof_webp_work_bytes(k_t_dim, k_t_dim, s_webp_lossless.len);
+    const need = ja.jof_webp_work_bytes(k_t_dim, k_t_dim, s_webp_lossless.len);
     try testing.expect(need > 0);
     try testing.expect(need <= s_webp_work.len);
 
-    var store = c.jof_memstore_t{ .buf = &s_store_a, .cap = s_store_a.len, .len = 0 };
-    var info = std.mem.zeroes(c.jof_info_t);
+    var store = jt.jof_memstore_t{ .buf = &s_store_a, .cap = s_store_a.len, .len = 0 };
+    var info = std.mem.zeroes(jt.jof_info_t);
     try testing.expectEqual(
-        c.k_ra8_ok,
+        jt.k_ra8_ok,
         internalProduceWebp(&s_webp_lossless, s_webp_lossless.len, &s_webp_work, need, &store, &info),
     );
     try testing.expectEqual(k_t_bpp, info.bpp);
@@ -241,38 +243,38 @@ test "produce webp: lossless -> JOF golden pixels + sized arena" {
     try testing.expectEqual(k_t_dim, info.height);
     try testing.expectEqual(k_t_grid, info.tile_count);
 
-    var reparsed = std.mem.zeroes(c.jof_info_t);
-    try testing.expectEqual(c.k_ra8_ok, c.jof_parse(c.jof_memstore_pread, &store, @intCast(store.len), &reparsed));
+    var reparsed = std.mem.zeroes(jt.jof_info_t);
+    try testing.expectEqual(jt.k_ra8_ok, ja.jof_parse(ja.jof_memstore_pread, &store, @intCast(store.len), &reparsed));
     try testing.expect(internalTaInfoEqual(&info, &reparsed));
     try internalCheckGoldenTiles(&store, &info);
 }
 
 test "produce webp: lossless WebP atlas == RGBA PNG atlas (byte-identical)" {
-    var sa = c.jof_memstore_t{ .buf = &s_store_a, .cap = s_store_a.len, .len = 0 };
-    var ia = std.mem.zeroes(c.jof_info_t);
+    var sa = jt.jof_memstore_t{ .buf = &s_store_a, .cap = s_store_a.len, .len = 0 };
+    var ia = std.mem.zeroes(jt.jof_info_t);
     try testing.expectEqual(
-        c.k_ra8_ok,
+        jt.k_ra8_ok,
         internalProduceWebp(&s_webp_lossless, s_webp_lossless.len, &s_webp_work, s_webp_work.len, &sa, &ia),
     );
 
     try internalBuildRgbaPng();
     s_pull = .{ .d = &s_png, .n = s_png_len, .pos = 0 };
-    var sb = c.jof_memstore_t{ .buf = &s_store_b, .cap = s_store_b.len, .len = 0 };
-    const cfg = c.jof_produce_cfg_t{
+    var sb = jt.jof_memstore_t{ .buf = &s_store_b, .cap = s_store_b.len, .len = 0 };
+    const cfg = jt.jof_produce_cfg_t{
         .pull = internalTMemPull,
         .pull_ctx = &s_pull,
-        .sink = c.jof_memstore_sink,
+        .sink = ja.jof_memstore_sink,
         .sink_ctx = &sb,
         .tile_w = k_t_tile,
         .tile_h = k_t_tile,
-        .codec = c.k_jof_codec_deflate,
+        .codec = jt.k_jof_codec_deflate,
         .max_width = k_t_dim,
         .max_height = k_t_dim,
         .work = &s_work,
         .work_cap = s_work.len,
     };
-    var ib = std.mem.zeroes(c.jof_info_t);
-    try testing.expectEqual(c.k_ra8_ok, c.jof_produce(&cfg, &ib));
+    var ib = std.mem.zeroes(jt.jof_info_t);
+    try testing.expectEqual(jt.k_ra8_ok, ja.jof_produce(&cfg, &ib));
 
     try testing.expect(internalTaInfoEqual(&ia, &ib));
     try testing.expectEqual(sa.len, sb.len);
@@ -289,24 +291,24 @@ test "produce webp: lossy VP8 -> valid JOF1" {
         0xF3, 0x66, 0x26, 0x95, 0xF3, 0x4F, 0xFF, 0xF5, 0x1F, 0xCD, 0x05, 0xC9, 0x25, 0xFE,
         0xFF, 0x9F, 0xB4, 0x46, 0x43, 0xFF, 0x80, 0xFF, 0xA2, 0x97, 0x0C, 0x00, 0x00, 0x00,
     };
-    var store = c.jof_memstore_t{ .buf = &s_store_a, .cap = s_store_a.len, .len = 0 };
-    var info = std.mem.zeroes(c.jof_info_t);
+    var store = jt.jof_memstore_t{ .buf = &s_store_a, .cap = s_store_a.len, .len = 0 };
+    var info = std.mem.zeroes(jt.jof_info_t);
     try testing.expectEqual(
-        c.k_ra8_ok,
+        jt.k_ra8_ok,
         internalProduceWebp(&s_webp_lossy, s_webp_lossy.len, &s_webp_work, s_webp_work.len, &store, &info),
     );
     try testing.expectEqual(k_t_bpp, info.bpp);
     try testing.expectEqual(k_t_dim, info.width);
     try testing.expectEqual(k_t_dim, info.height);
-    var reparsed = std.mem.zeroes(c.jof_info_t);
-    try testing.expectEqual(c.k_ra8_ok, c.jof_parse(c.jof_memstore_pread, &store, @intCast(store.len), &reparsed));
+    var reparsed = std.mem.zeroes(jt.jof_info_t);
+    try testing.expectEqual(jt.k_ra8_ok, ja.jof_parse(ja.jof_memstore_pread, &store, @intCast(store.len), &reparsed));
 
     var w: u16 = 0;
     var h: u16 = 0;
     try testing.expectEqual(
-        c.k_ra8_ok,
-        c.jof_read_tile(
-            c.jof_memstore_pread,
+        jt.k_ra8_ok,
+        ja.jof_read_tile(
+            ja.jof_memstore_pread,
             &store,
             &info,
             0,
@@ -328,46 +330,46 @@ test "produce webp: hostile / unsupported WebP fail closed" {
         0x52, 0x49, 0x46, 0x46, 0x18, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50, 0x56, 0x50, 0x38, 0x4C,
         0x0C, 0x00, 0x00, 0x00, 0x2F, 0x07, 0x60, 0x00, 0x00, 0x28, 0x45, 0x15, 0xEA, 0xD1, 0xFF, 0x00,
     };
-    var store = c.jof_memstore_t{ .buf = &s_store_a, .cap = s_store_a.len, .len = 0 };
-    var info = std.mem.zeroes(c.jof_info_t);
+    var store = jt.jof_memstore_t{ .buf = &s_store_a, .cap = s_store_a.len, .len = 0 };
+    var info = std.mem.zeroes(jt.jof_info_t);
 
     try testing.expectEqual(
-        c.k_ra8_err_not_supported,
+        jt.k_ra8_err_not_supported,
         internalProduceWebp(&s_webp_lossless, s_webp_lossless.len, null, 0, &store, &info),
     );
 
     const riff_junk = [_]u8{ 'R', 'I', 'F', 'F', 0x08, 0, 0, 0, 'X', 'Y', 'Z', 'W', 0, 0, 0, 0 };
     try testing.expectEqual(
-        c.k_ra8_err_not_supported,
+        jt.k_ra8_err_not_supported,
         internalProduceWebp(&riff_junk, riff_junk.len, &s_webp_work, s_webp_work.len, &store, &info),
     );
 
     try testing.expectEqual(
-        c.k_ra8_err_not_supported,
+        jt.k_ra8_err_not_supported,
         internalProduceWebp(&s_webp_wide, s_webp_wide.len, &s_webp_work, s_webp_work.len, &store, &info),
     );
 
     try testing.expect(
-        internalProduceWebp(&s_webp_lossless, s_webp_lossless.len / 2, &s_webp_work, s_webp_work.len, &store, &info) != c.k_ra8_ok,
+        internalProduceWebp(&s_webp_lossless, s_webp_lossless.len / 2, &s_webp_work, s_webp_work.len, &store, &info) != jt.k_ra8_ok,
     );
 
     try testing.expectEqual(
-        c.k_ra8_err_invalid_size,
+        jt.k_ra8_err_invalid_size,
         internalProduceWebp(&s_webp_lossless, s_webp_lossless.len, &s_webp_work, k_t_webp_cap_srcfill, &store, &info),
     );
 
     try testing.expectEqual(
-        c.k_ra8_err_invalid_size,
+        jt.k_ra8_err_invalid_size,
         internalProduceWebp(&s_webp_lossless, s_webp_lossless.len, &s_webp_work, k_t_webp_cap_noframe, &store, &info),
     );
 }
 
 test "produce webp: work-arena calculator bounds" {
-    try testing.expect(c.jof_webp_work_bytes(512, 512, 4096) > 0);
-    try testing.expectEqual(@as(u32, 0), c.jof_webp_work_bytes(0, 512, 4096));
-    try testing.expectEqual(@as(u32, 0), c.jof_webp_work_bytes(9000, 512, 4096));
-    try testing.expectEqual(@as(u32, 0), c.jof_webp_work_bytes(512, 0, 4096));
-    try testing.expectEqual(@as(u32, 0), c.jof_webp_work_bytes(512, 9000, 4096));
-    try testing.expectEqual(@as(u32, 0), c.jof_webp_work_bytes(512, 512, 0));
-    try testing.expect(c.jof_webp_work_bytes(1024, 512, 4096) > c.jof_webp_work_bytes(512, 512, 4096));
+    try testing.expect(ja.jof_webp_work_bytes(512, 512, 4096) > 0);
+    try testing.expectEqual(@as(u32, 0), ja.jof_webp_work_bytes(0, 512, 4096));
+    try testing.expectEqual(@as(u32, 0), ja.jof_webp_work_bytes(9000, 512, 4096));
+    try testing.expectEqual(@as(u32, 0), ja.jof_webp_work_bytes(512, 0, 4096));
+    try testing.expectEqual(@as(u32, 0), ja.jof_webp_work_bytes(512, 9000, 4096));
+    try testing.expectEqual(@as(u32, 0), ja.jof_webp_work_bytes(512, 512, 0));
+    try testing.expect(ja.jof_webp_work_bytes(1024, 512, 4096) > ja.jof_webp_work_bytes(512, 512, 4096));
 }

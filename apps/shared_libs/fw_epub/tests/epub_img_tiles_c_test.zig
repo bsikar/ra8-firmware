@@ -1,6 +1,6 @@
 const std = @import("std");
 const testing = std.testing;
-const c = @import("c");
+const c = @import("epub_test_compat");
 const epub = @import("fw_epub");
 
 const k_tile_store_cap: u32 = 64;

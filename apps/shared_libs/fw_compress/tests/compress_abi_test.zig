@@ -6,16 +6,14 @@
 const std = @import("std");
 const compress = @import("fw_compress");
 
-const miniz_c = @import("miniz_c");
-
 var test_scratch: [compress.k_ra8_compress_scratch_bytes]u8 align(8) = undefined;
 
-test "scratch size matches C sizeof(tdefl_compressor) and alignof" {
-    const c_sizeof: u32 = @intCast(@sizeOf(miniz_c.tdefl_compressor));
-    const c_alignof: u32 = @intCast(@alignOf(miniz_c.tdefl_compressor));
-    try std.testing.expectEqual(c_sizeof, compress.k_ra8_compress_scratch_bytes);
-    try std.testing.expectEqual(c_sizeof, compress.fw_compress_scratch_size());
-    try std.testing.expectEqual(c_alignof, @as(u32, @alignOf(compress.TdeflCompressor)));
+test "scratch size matches miniz tdefl_compressor size and alignof" {
+    const k_expected_tdefl_bytes: u32 = 229_376;
+    const k_expected_tdefl_align: u32 = 8;
+    try std.testing.expectEqual(k_expected_tdefl_bytes, compress.k_ra8_compress_scratch_bytes);
+    try std.testing.expectEqual(k_expected_tdefl_bytes, compress.fw_compress_scratch_size());
+    try std.testing.expectEqual(k_expected_tdefl_align, @as(u32, @alignOf(compress.TdeflCompressor)));
 }
 
 test "compress rejects null pointers and undersized scratch" {

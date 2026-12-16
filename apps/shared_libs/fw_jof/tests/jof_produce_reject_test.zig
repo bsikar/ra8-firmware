@@ -6,7 +6,9 @@
 
 const std = @import("std");
 const testing = std.testing;
-const c = @import("c");
+const jof = @import("fw_jof");
+const jt = jof.types;
+const ja = jof.c_abi;
 
 const k_mz_ok: c_int = 0;
 const k_mz_crc32_init: c_ulong = 0;
@@ -80,10 +82,10 @@ var s_raw: [k_t_raw_cap]u8 = @splat(0);
 var s_zbuf: [k_t_src_cap]u8 = @splat(0);
 var s_work: [k_t_work_cap]u8 align(16) = @splat(0);
 var s_store_buf: [k_t_store_cap]u8 = @splat(0);
-var s_store: c.jof_memstore_t = std.mem.zeroes(c.jof_memstore_t);
+var s_store: jt.jof_memstore_t = std.mem.zeroes(jt.jof_memstore_t);
 var s_pull: TPull = .{ .d = &s_src, .n = 0, .pos = 0, .chunk = 0 };
 
-fn internalTPull(ctx: ?*anyopaque, buf: [*c]u8, cap: usize, got: [*c]usize) callconv(.c) c.ra8_err_t {
+fn internalTPull(ctx: ?*anyopaque, buf: [*c]u8, cap: usize, got: [*c]usize) callconv(.c) jt.ra8_err_t {
     const p: *TPull = @ptrCast(@alignCast(ctx.?));
     const left: usize = p.n - p.pos;
     var take: usize = @min(cap, left);
@@ -95,15 +97,15 @@ fn internalTPull(ctx: ?*anyopaque, buf: [*c]u8, cap: usize, got: [*c]usize) call
     }
     p.pos += take;
     got.* = take;
-    return c.k_ra8_ok;
+    return jt.k_ra8_ok;
 }
 
-fn internalTPullFail(ctx: ?*anyopaque, buf: [*c]u8, cap: usize, got: [*c]usize) callconv(.c) c.ra8_err_t {
+fn internalTPullFail(ctx: ?*anyopaque, buf: [*c]u8, cap: usize, got: [*c]usize) callconv(.c) jt.ra8_err_t {
     _ = ctx;
     _ = buf;
     _ = cap;
     _ = got;
-    return c.k_ra8_err_hw_error;
+    return jt.k_ra8_err_hw_error;
 }
 
 fn internalPngChunk(chunk_type: *const [4]u8, data: ?[*]const u8, len: u32) void {
@@ -186,13 +188,13 @@ fn internalPngBuild(w: u32, h: u32, color_type: u8, with_trns: bool) !void {
     internalPngChunk("IEND", null, 0);
 }
 
-fn internalProduce(tile_w: u16, tile_h: u16, codec: u8, chunk: usize, info: *c.jof_info_t) c.ra8_err_t {
+fn internalProduce(tile_w: u16, tile_h: u16, codec: u8, chunk: usize, info: *jt.jof_info_t) jt.ra8_err_t {
     s_pull = .{ .d = &s_src, .n = s_src_len, .pos = 0, .chunk = chunk };
     s_store = .{ .buf = &s_store_buf, .cap = s_store_buf.len, .len = 0 };
-    const cfg = c.jof_produce_cfg_t{
+    const cfg = jt.jof_produce_cfg_t{
         .pull = internalTPull,
         .pull_ctx = &s_pull,
-        .sink = c.jof_memstore_sink,
+        .sink = ja.jof_memstore_sink,
         .sink_ctx = &s_store,
         .tile_w = tile_w,
         .tile_h = tile_h,
@@ -202,12 +204,12 @@ fn internalProduce(tile_w: u16, tile_h: u16, codec: u8, chunk: usize, info: *c.j
         .work = &s_work,
         .work_cap = k_t_work_small,
     };
-    return c.jof_produce(&cfg, info);
+    return ja.jof_produce(&cfg, info);
 }
 
-fn internalExpectProduceErr(want: c.ra8_err_t) !void {
-    var info = std.mem.zeroes(c.jof_info_t);
-    try testing.expectEqual(want, internalProduce(k_t_tile, k_t_tile, c.k_jof_codec_deflate, 0, &info));
+fn internalExpectProduceErr(want: jt.ra8_err_t) !void {
+    var info = std.mem.zeroes(jt.jof_info_t);
+    try testing.expectEqual(want, internalProduce(k_t_tile, k_t_tile, jt.k_jof_codec_deflate, 0, &info));
 }
 
 fn internalProduceRejectSniff() !void {
@@ -215,89 +217,89 @@ fn internalProduceRejectSniff() !void {
     s_src[1] = 0x00;
     @memset(s_src[2..][0..k_tap_jpeg_body_len], k_tap_fill_jpeg_body);
     s_src_len = k_t_hostile_sniff_len;
-    try internalExpectProduceErr(c.k_ra8_err_not_supported);
+    try internalExpectProduceErr(jt.k_ra8_err_not_supported);
 
     s_src_len = 4;
-    try internalExpectProduceErr(c.k_ra8_err_protocol_error);
+    try internalExpectProduceErr(jt.k_ra8_err_protocol_error);
 }
 
 fn internalProduceRejectPullAndCfg() !void {
-    var info = std.mem.zeroes(c.jof_info_t);
+    var info = std.mem.zeroes(jt.jof_info_t);
     s_store = .{ .buf = &s_store_buf, .cap = s_store_buf.len, .len = 0 };
-    const cfg = c.jof_produce_cfg_t{
+    const cfg = jt.jof_produce_cfg_t{
         .pull = internalTPullFail,
         .pull_ctx = null,
-        .sink = c.jof_memstore_sink,
+        .sink = ja.jof_memstore_sink,
         .sink_ctx = &s_store,
         .tile_w = k_t_tile,
         .tile_h = k_t_tile,
-        .codec = c.k_jof_codec_deflate,
+        .codec = jt.k_jof_codec_deflate,
         .max_width = 0,
         .max_height = 0,
         .work = &s_work,
         .work_cap = k_t_work_small,
     };
-    try testing.expectEqual(c.k_ra8_err_hw_error, c.jof_produce(&cfg, &info));
+    try testing.expectEqual(jt.k_ra8_err_hw_error, ja.jof_produce(&cfg, &info));
 
     var bad = cfg;
     bad.tile_w = 0;
-    try testing.expectEqual(c.k_ra8_err_invalid_arg, c.jof_produce(&bad, &info));
+    try testing.expectEqual(jt.k_ra8_err_invalid_arg, ja.jof_produce(&bad, &info));
 
     bad = cfg;
     bad.codec = k_t_codec_invalid;
-    try testing.expectEqual(c.k_ra8_err_invalid_arg, c.jof_produce(&bad, &info));
+    try testing.expectEqual(jt.k_ra8_err_invalid_arg, ja.jof_produce(&bad, &info));
 
     bad = cfg;
     bad.pull = null;
-    try testing.expectEqual(c.k_ra8_err_null_ptr, c.jof_produce(&bad, &info));
-    try testing.expectEqual(c.k_ra8_err_null_ptr, c.jof_produce(&cfg, null));
+    try testing.expectEqual(jt.k_ra8_err_null_ptr, ja.jof_produce(&bad, &info));
+    try testing.expectEqual(jt.k_ra8_err_null_ptr, ja.jof_produce(&cfg, null));
 }
 
 fn internalProduceRejectPngIhdr() !void {
     try internalPngBuild(k_t_png_w, k_t_png_h, 0, false);
     s_src[k_t_src_off_interlace] = 1;
-    try internalExpectProduceErr(c.k_ra8_err_not_supported);
+    try internalExpectProduceErr(jt.k_ra8_err_not_supported);
 
     try internalPngBuild(k_t_png_w, k_t_png_h, 0, false);
     s_src[k_t_src_off_depth] = 16;
-    try internalExpectProduceErr(c.k_ra8_err_not_supported);
+    try internalExpectProduceErr(jt.k_ra8_err_not_supported);
 
     try internalPngBuild(k_t_png_w, k_t_png_h, 0, false);
     s_src[k_t_src_off_ct] = k_t_plte_entries;
-    try internalExpectProduceErr(c.k_ra8_err_not_supported);
+    try internalExpectProduceErr(jt.k_ra8_err_not_supported);
 
     try internalPngBuild(k_t_png_w, k_t_png_h, 0, false);
     s_src[k_t_src_off_w_b0] = 0x00;
     s_src[k_t_src_off_w_b1] = 0x01;
     s_src[k_t_src_off_w_b2] = 0x00;
     s_src[k_t_src_off_w_b3] = 0x00;
-    try internalExpectProduceErr(c.k_ra8_err_invalid_size);
+    try internalExpectProduceErr(jt.k_ra8_err_invalid_size);
 
     try internalPngBuild(k_t_png_w, k_t_png_h, 0, false);
     s_src[k_t_src_off_h_b0] = 0x00;
     s_src[k_t_src_off_h_b1] = 0x01;
     s_src[k_t_src_off_h_b2] = 0x00;
     s_src[k_t_src_off_h_b3] = 0x00;
-    try internalExpectProduceErr(c.k_ra8_err_invalid_size);
+    try internalExpectProduceErr(jt.k_ra8_err_invalid_size);
 
     try internalPngBuild(k_t_png_w, k_t_png_h, 0, false);
     s_src[k_t_src_off_w_b0] = 0;
     s_src[k_t_src_off_w_b1] = 0;
     s_src[k_t_src_off_w_b2] = 0;
     s_src[k_t_src_off_w_b3] = 0;
-    try internalExpectProduceErr(c.k_ra8_err_invalid_size);
+    try internalExpectProduceErr(jt.k_ra8_err_invalid_size);
 
     try internalPngBuild(k_t_png_w, k_t_png_h, 0, false);
     s_src_len = s_src_len / 2;
-    try internalExpectProduceErr(c.k_ra8_err_protocol_error);
+    try internalExpectProduceErr(jt.k_ra8_err_protocol_error);
 
     try internalPngBuild(k_t_png_w, k_t_png_h, 3, false);
     @memcpy(s_src[8 + 8 + k_t_png_ihdr_len + 4 + 4 ..][0..4], "yLTE");
-    try internalExpectProduceErr(c.k_ra8_err_validation_failed);
+    try internalExpectProduceErr(jt.k_ra8_err_validation_failed);
 
     try internalPngBuild(k_t_png_w, k_t_png_h, 3, true);
     s_src[k_t_src_off_ct] = 2;
-    try internalExpectProduceErr(c.k_ra8_err_not_supported);
+    try internalExpectProduceErr(jt.k_ra8_err_not_supported);
 }
 
 fn internalProduceRejectBudget() !void {
@@ -305,37 +307,37 @@ fn internalProduceRejectBudget() !void {
         try internalPngBuild(k_t_png_w, k_t_png_h, 0, false);
         s_pull = .{ .d = &s_src, .n = s_src_len, .pos = 0, .chunk = 0 };
         s_store = .{ .buf = &s_store_buf, .cap = s_store_buf.len, .len = 0 };
-        var info = std.mem.zeroes(c.jof_info_t);
-        const cfg = c.jof_produce_cfg_t{
+        var info = std.mem.zeroes(jt.jof_info_t);
+        const cfg = jt.jof_produce_cfg_t{
             .pull = internalTPull,
             .pull_ctx = &s_pull,
-            .sink = c.jof_memstore_sink,
+            .sink = ja.jof_memstore_sink,
             .sink_ctx = &s_store,
             .tile_w = k_t_tile,
             .tile_h = k_t_tile,
-            .codec = c.k_jof_codec_deflate,
+            .codec = jt.k_jof_codec_deflate,
             .work = &s_work,
             .work_cap = k_t_work_starved,
         };
-        try testing.expectEqual(c.k_ra8_err_invalid_size, c.jof_produce(&cfg, &info));
+        try testing.expectEqual(jt.k_ra8_err_invalid_size, ja.jof_produce(&cfg, &info));
     }
     {
         try internalPngBuild(k_t_png_w, k_t_png_h, 0, false);
         s_pull = .{ .d = &s_src, .n = s_src_len, .pos = 0, .chunk = 0 };
         s_store = .{ .buf = &s_store_buf, .cap = k_t_starved_store_cap, .len = 0 };
-        var info = std.mem.zeroes(c.jof_info_t);
-        const cfg = c.jof_produce_cfg_t{
+        var info = std.mem.zeroes(jt.jof_info_t);
+        const cfg = jt.jof_produce_cfg_t{
             .pull = internalTPull,
             .pull_ctx = &s_pull,
-            .sink = c.jof_memstore_sink,
+            .sink = ja.jof_memstore_sink,
             .sink_ctx = &s_store,
             .tile_w = k_t_tile,
             .tile_h = k_t_tile,
-            .codec = c.k_jof_codec_deflate,
+            .codec = jt.k_jof_codec_deflate,
             .work = &s_work,
             .work_cap = k_t_work_small,
         };
-        try testing.expectEqual(c.k_ra8_err_no_mem, c.jof_produce(&cfg, &info));
+        try testing.expectEqual(jt.k_ra8_err_no_mem, ja.jof_produce(&cfg, &info));
     }
 }
 
@@ -347,5 +349,5 @@ test "internal_produce: hostile / unsupported sources fail closed" {
 
     try internalPngBuild(k_t_png_w, k_t_png_h, 3, false);
     s_src[8 + 8 + k_t_png_ihdr_len + 4 + 3] = k_t_plte_bad_len;
-    try internalExpectProduceErr(c.k_ra8_err_validation_failed);
+    try internalExpectProduceErr(jt.k_ra8_err_validation_failed);
 }

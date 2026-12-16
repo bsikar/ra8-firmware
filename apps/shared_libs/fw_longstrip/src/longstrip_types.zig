@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Canonical Zig type definitions for `apps/shared_libs/fw_longstrip`, composed
-//! directly from `jof`, `fw_mem`, and `fw_core` with zero `translate_c`.
+//! directly from `jof`, `fw_mem`, and `fw_core` as pure-Zig types.
 
 const fw_core = @import("fw_core");
 const fw_mem = @import("fw_mem");

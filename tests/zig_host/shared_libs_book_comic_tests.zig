@@ -13,7 +13,7 @@ const SuiteSpec = struct {
     name: []const u8,
     suite_name: []const u8,
     root_source_file: []const u8,
-    header_source: []const u8,
+    header_source: []const u8 = "",
     extra_include_dirs: []const []const u8 = &.{},
     also_xml_cpp: bool = false,
 };
@@ -24,15 +24,6 @@ const common_suites = [_]SuiteSpec{
         .name = "test_ra8_compress",
         .suite_name = "app_compress",
         .root_source_file = "../apps/shared_libs/fw_compress/tests/fw_compress_test.zig",
-        .header_source =
-        \\#include <stdbool.h>
-        \\#include <stdint.h>
-        \\#include "miniz.h"
-        \\#include "fw_compress.h"
-        \\#include "ra8_err.h"
-        \\
-        ,
-        .extra_include_dirs = &.{"../apps/shared_libs/fw_jof/seam_shim"},
     },
     .{
         .name = "test_ra8_vfs_compress",
@@ -601,23 +592,6 @@ pub fn wireBookComicAndMiscTests(b: *std.Build, ctx: special.SpecialContext) usi
             special.matchesAnySuite(ctx, spec.name, &.{ "apps", spec.suite_name });
         if (!matched) continue;
 
-        const hdr = wf.add(b.fmt("{s}_c.h", .{spec.name}), spec.header_source);
-        const translator: Translator = .init(b.dependency("translate_c", .{}), .{
-            .c_source_file = hdr,
-            .target = ctx.target,
-            .optimize = ctx.c_optimize,
-            .link_libc = true,
-            .default_init = true,
-        });
-        translator.defineCMacro("RA8_OFF_TARGET", "1");
-        translator.defineCMacro("UNIT_TEST", "1");
-        translator.defineCMacro("static_assert", "_Static_assert");
-        translator.defineCMacro("alignas", "_Alignas");
-        translator.defineCMacro("alignof", "_Alignof");
-        translator.defineCMacro("nullptr", "((void*)0)");
-        for (spec.extra_include_dirs) |inc| translator.addIncludePath(b.path(inc));
-        addCommonTranslatorIncludes(b, translator, ctx.bundle.c6proto);
-
         const mod = b.createModule(.{
             .root_source_file = b.path(spec.root_source_file),
             .target = ctx.target,
@@ -625,7 +599,27 @@ pub fn wireBookComicAndMiscTests(b: *std.Build, ctx: special.SpecialContext) usi
             .link_libc = true,
             .sanitize_c = .off,
         });
-        mod.addImport("c", translator.mod);
+        if (spec.header_source.len > 0) {
+            const hdr = wf.add(b.fmt("{s}_c.h", .{spec.name}), spec.header_source);
+            const translator: Translator = .init(b.dependency("translate_c", .{}), .{
+                .c_source_file = hdr,
+                .target = ctx.target,
+                .optimize = ctx.c_optimize,
+                .link_libc = true,
+                .default_init = true,
+            });
+            translator.defineCMacro("RA8_OFF_TARGET", "1");
+            translator.defineCMacro("UNIT_TEST", "1");
+            translator.defineCMacro("static_assert", "_Static_assert");
+            translator.defineCMacro("alignas", "_Alignas");
+            translator.defineCMacro("alignof", "_Alignof");
+            translator.defineCMacro("nullptr", "((void*)0)");
+            for (spec.extra_include_dirs) |inc| translator.addIncludePath(b.path(inc));
+            addCommonTranslatorIncludes(b, translator, ctx.bundle.c6proto);
+            mod.addImport("c", translator.mod);
+        }
+        mod.addImport("fw_compress", ctx.bundle.zig_archives.compress_mod);
+        mod.addImport("fw_deflate", ctx.bundle.zig_archives.deflate_mod);
         for (spec.extra_include_dirs) |inc| mod.addIncludePath(b.path(inc));
         paths.addCommonIncludes(b, mod, ctx.bundle.c6proto);
 

@@ -4,15 +4,8 @@
 //! Zig port of `apps/shared_libs/fw_compress/tests/src/test_ra8_compress.c`.
 
 const std = @import("std");
-const c = @import("c");
-
-extern fn tinfl_decompress_mem_to_mem(
-    pOut_buf: ?*anyopaque,
-    out_buf_len: usize,
-    pSrc_buf: ?*const anyopaque,
-    src_buf_len: usize,
-    flags: c_int,
-) callconv(.c) usize;
+const c = @import("fw_compress");
+const fw_deflate = @import("fw_deflate");
 
 const k_t_payload_bytes: u32 = 4096;
 const k_t_out_bytes: u32 = 8192;
@@ -77,14 +70,9 @@ test "zlib compress round-trip" {
     );
     try std.testing.expect(packed_len > 0);
     try std.testing.expectEqual(k_t_zlib_cmf, s_packed[0]);
-    const restored = tinfl_decompress_mem_to_mem(
-        &s_restored,
-        k_t_payload_bytes,
-        &s_packed,
-        packed_len,
-        c.TINFL_FLAG_PARSE_ZLIB_HEADER,
-    );
-    try std.testing.expectEqual(@as(usize, k_t_payload_bytes), restored);
+    var inflater: fw_deflate.Inflater = undefined;
+    const restored = try fw_deflate.zlibDecompressWith(&inflater, s_packed[0..packed_len], &s_restored);
+    try std.testing.expectEqual(@as(usize, k_t_payload_bytes), restored.written);
     try std.testing.expectEqualSlices(u8, &s_payload, &s_restored);
 }
 

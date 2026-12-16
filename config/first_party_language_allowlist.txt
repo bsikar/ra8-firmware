@@ -26,13 +26,7 @@ apps/shared_libs/fw_jof/seam_shim/stdio.h
 apps/shared_libs/fw_jof/seam_shim/stdlib.h
 apps/shared_libs/fw_jof/seam_shim/string.h
 apps/shared_libs/fw_jof/src/jof_internal.h
-apps/shared_libs/fw_jof/src/jof_png_internal.h
-apps/shared_libs/fw_jof/tests/inc/jof_png_hostile_fixture.h
 apps/shared_libs/fw_longstrip/inc/longstrip.h
-apps/shared_libs/fw_longstrip/seam_shim/assert.h
-apps/shared_libs/fw_longstrip/seam_shim/stdio.h
-apps/shared_libs/fw_longstrip/seam_shim/stdlib.h
-apps/shared_libs/fw_longstrip/seam_shim/string.h
 apps/shared_libs/fw_rabook_compile/inc/fw_rabook_comic.h
 apps/shared_libs/fw_rabook_compile/inc/fw_rabook_container.h
 apps/shared_libs/fw_rabook_compile/inc/fw_rabook_raster.h
@@ -63,8 +57,6 @@ apps/shared_libs/fw_unarch/inc/unarch_tar.h
 apps/shared_libs/fw_unarch/inc/unarch_xz.h
 apps/shared_libs/fw_unarch/inc/unarch_xz_pool.h
 apps/shared_libs/fw_unarch/inc/xz_config.h
-apps/shared_libs/fw_unarch/src/unarch_tar_internal.h
-apps/shared_libs/fw_unarch/tests/inc/unarch_tar_fixture.h
 apps/shared_libs/fw_webp/inc/fw_webp.h
 apps/shared_libs/fw_webp/inc/fw_webp_imgdec.h
 apps/shared_libs/fw_webp/inc/ra8_webp_arena.h

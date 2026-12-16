@@ -5,7 +5,7 @@
 
 const std = @import("std");
 const testing = std.testing;
-const c = @import("c");
+const c = @import("epub_test_compat");
 
 const s_epub_guards_epub_render_glyph_16p0: f32 = 16.0;
 

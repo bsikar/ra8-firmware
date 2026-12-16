@@ -5,7 +5,7 @@
 
 const std = @import("std");
 const testing = std.testing;
-const c = @import("c");
+const c = @import("epub_test_compat");
 
 const k_miniz_fill_first: u8 = 0xAA;
 const k_miniz_fill_second: u8 = 0x55;

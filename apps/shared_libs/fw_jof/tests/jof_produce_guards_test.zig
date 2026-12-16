@@ -7,7 +7,9 @@
 
 const std = @import("std");
 const testing = std.testing;
-const c = @import("c");
+const jof = @import("fw_jof");
+const jt = jof.types;
+const ja = jof.c_abi;
 
 const k_mz_ok: c_int = 0;
 
@@ -57,11 +59,11 @@ var s_raw: [k_g_raw_cap]u8 = @splat(0);
 var s_zbuf: [k_g_src_cap]u8 = @splat(0);
 var s_store_buf: [k_g_store_cap]u8 = @splat(0);
 var s_pull: GPull = .{};
-var s_store: c.jof_memstore_t = std.mem.zeroes(c.jof_memstore_t);
+var s_store: jt.jof_memstore_t = std.mem.zeroes(jt.jof_memstore_t);
 var s_rows_band: [k_t_rows_band_bytes]u8 = @splat(0);
 var s_rows_px: [k_t_rows_band_bytes]u8 = @splat(0);
 
-fn internalGPull(ctx: ?*anyopaque, buf: [*c]u8, cap: usize, got: [*c]usize) callconv(.c) c.ra8_err_t {
+fn internalGPull(ctx: ?*anyopaque, buf: [*c]u8, cap: usize, got: [*c]usize) callconv(.c) jt.ra8_err_t {
     const p: *GPull = @ptrCast(@alignCast(ctx.?));
     const left: usize = s_src_len - p.pos;
     const take: usize = @min(cap, left);
@@ -70,7 +72,7 @@ fn internalGPull(ctx: ?*anyopaque, buf: [*c]u8, cap: usize, got: [*c]usize) call
     }
     p.pos += take;
     got.* = take;
-    return c.k_ra8_ok;
+    return jt.k_ra8_ok;
 }
 
 fn internalPut(d: []const u8) void {
@@ -156,27 +158,27 @@ fn internalProduceWith(
     max_w: u16,
     max_h: u16,
     work_cap: usize,
-    out_info: *c.jof_info_t,
-) c.ra8_err_t {
+    out_info: *jt.jof_info_t,
+) jt.ra8_err_t {
     s_pull = .{ .pos = 0 };
     s_store = .{ .buf = &s_store_buf, .cap = s_store_buf.len, .len = 0 };
-    const cfg = c.jof_produce_cfg_t{
+    const cfg = jt.jof_produce_cfg_t{
         .pull = internalGPull,
         .pull_ctx = &s_pull,
-        .sink = c.jof_memstore_sink,
+        .sink = ja.jof_memstore_sink,
         .sink_ctx = &s_store,
         .tile_w = tile_w,
         .tile_h = tile_h,
-        .codec = c.k_jof_codec_raw,
+        .codec = jt.k_jof_codec_raw,
         .max_width = max_w,
         .max_height = max_h,
         .work = &s_work,
         .work_cap = work_cap,
     };
-    return c.jof_produce(&cfg, out_info);
+    return ja.jof_produce(&cfg, out_info);
 }
 
-fn internalRowsGuardBind(st: *c.jof_prod_state_t, cfg: *c.jof_produce_cfg_t) [*]const u8 {
+fn internalRowsGuardBind(st: *jt.jof_prod_state_t, cfg: *jt.jof_produce_cfg_t) [*]const u8 {
     @memset(&s_rows_band, 0);
     @memset(&s_rows_px, k_t_rows_fill);
 
@@ -195,49 +197,49 @@ fn internalRowsGuardBind(st: *c.jof_prod_state_t, cfg: *c.jof_produce_cfg_t) [*]
 }
 
 test "produce guards: work-arena calculator overflow arms" {
-    try testing.expect(c.jof_work_bytes(1024, 1024, 128, 128) > 0);
-    try testing.expectEqual(@as(u32, 0), c.jof_work_bytes(k_g_max_dim, k_g_max_dim, k_g_max_dim, k_g_max_dim));
-    try testing.expectEqual(@as(u32, 0), c.jof_work_bytes(k_g_max_dim, k_g_max_dim, k_g_max_dim / 2, k_g_max_dim));
+    try testing.expect(ja.jof_work_bytes(1024, 1024, 128, 128) > 0);
+    try testing.expectEqual(@as(u32, 0), ja.jof_work_bytes(k_g_max_dim, k_g_max_dim, k_g_max_dim, k_g_max_dim));
+    try testing.expectEqual(@as(u32, 0), ja.jof_work_bytes(k_g_max_dim, k_g_max_dim, k_g_max_dim / 2, k_g_max_dim));
 }
 
 test "produce guards: bump-carve argument + exhaustion arms" {
     var backing: [k_t_arena_cap]u8 = @splat(0);
-    var bump = c.jof_bump_t{ .base = &backing, .cap = backing.len, .off = 0 };
+    var bump = jt.jof_bump_t{ .base = &backing, .cap = backing.len, .off = 0 };
 
-    try testing.expect(c.priv_jof_bump_take(&bump, 8) != null);
-    try testing.expect(c.priv_jof_bump_take(null, 8) == null);
-    try testing.expect(c.priv_jof_bump_take(&bump, 0) == null);
-    try testing.expect(c.priv_jof_bump_take(&bump, backing.len) == null);
+    try testing.expect(ja.priv_jof_bump_take(&bump, 8) != null);
+    try testing.expect(ja.priv_jof_bump_take(null, 8) == null);
+    try testing.expect(ja.priv_jof_bump_take(&bump, 0) == null);
+    try testing.expect(ja.priv_jof_bump_take(&bump, backing.len) == null);
 
-    var tight = c.jof_bump_t{ .base = &backing, .cap = k_t_arena_cap_low, .off = k_t_arena_off };
-    try testing.expect(c.priv_jof_bump_take(&tight, 1) == null);
+    var tight = jt.jof_bump_t{ .base = &backing, .cap = k_t_arena_cap_low, .off = k_t_arena_off };
+    try testing.expect(ja.priv_jof_bump_take(&tight, 1) == null);
 }
 
 test "produce guards: tile-geometry + format-cap clamp arms" {
-    var info = std.mem.zeroes(c.jof_info_t);
+    var info = std.mem.zeroes(jt.jof_info_t);
     try internalBuildGrayPng(16, 16);
-    try testing.expectEqual(c.k_ra8_err_invalid_arg, internalProduceWith(8, 0, 512, 512, s_work.len, &info));
+    try testing.expectEqual(jt.k_ra8_err_invalid_arg, internalProduceWith(8, 0, 512, 512, s_work.len, &info));
 
     try internalBuildGrayPng(16, 16);
-    try testing.expectEqual(c.k_ra8_ok, internalProduceWith(8, 8, k_g_over_dim, k_g_over_dim, s_work.len, &info));
+    try testing.expectEqual(jt.k_ra8_ok, internalProduceWith(8, 8, k_g_over_dim, k_g_over_dim, s_work.len, &info));
     try testing.expectEqual(@as(u16, 16), info.width);
     try testing.expectEqual(@as(u16, 16), info.height);
 }
 
 test "produce guards: hostile JPEG SOF geometry arms" {
-    var info = std.mem.zeroes(c.jof_info_t);
+    var info = std.mem.zeroes(jt.jof_info_t);
 
     internalBuildJpegSof(0, 16);
-    try testing.expectEqual(c.k_ra8_err_invalid_size, internalProduceWith(8, 8, 512, 512, s_work.len, &info));
+    try testing.expectEqual(jt.k_ra8_err_invalid_size, internalProduceWith(8, 8, 512, 512, s_work.len, &info));
 
     internalBuildJpegSof(k_t_jpeg_big_edge, 16);
-    try testing.expectEqual(c.k_ra8_err_invalid_size, internalProduceWith(8, 8, 16, 512, s_work.len, &info));
+    try testing.expectEqual(jt.k_ra8_err_invalid_size, internalProduceWith(8, 8, 16, 512, s_work.len, &info));
 
     internalBuildJpegSof(16, 0);
-    try testing.expectEqual(c.k_ra8_err_invalid_size, internalProduceWith(8, 8, 512, 512, s_work.len, &info));
+    try testing.expectEqual(jt.k_ra8_err_invalid_size, internalProduceWith(8, 8, 512, 512, s_work.len, &info));
 
     internalBuildJpegSof(16, k_t_jpeg_big_edge);
-    try testing.expectEqual(c.k_ra8_err_invalid_size, internalProduceWith(8, 8, 512, 16, s_work.len, &info));
+    try testing.expectEqual(jt.k_ra8_err_invalid_size, internalProduceWith(8, 8, 512, 16, s_work.len, &info));
 }
 
 test "produce guards: 64-bit band-size overflow arm" {
@@ -245,31 +247,31 @@ test "produce guards: 64-bit band-size overflow arm" {
     const one = [_]u8{0};
     internalPutChunk("IDAT", &one, 1);
     internalPutChunk("IEND", null, 0);
-    var info = std.mem.zeroes(c.jof_info_t);
-    try testing.expectEqual(c.k_ra8_err_invalid_size, internalProduceWith(k_g_max_dim, k_g_band_tile, 0, 0, s_work.len, &info));
+    var info = std.mem.zeroes(jt.jof_info_t);
+    try testing.expectEqual(jt.k_ra8_err_invalid_size, internalProduceWith(k_g_max_dim, k_g_band_tile, 0, 0, s_work.len, &info));
 }
 
 test "produce guards: carve-boundary sweep (bind + pixel path)" {
     try internalBuildGrayPng(k_g_dim, k_g_dim);
-    const need = c.jof_work_bytes(@intCast(k_g_dim), @intCast(k_g_dim), k_g_tile, k_g_tile);
+    const need = ja.jof_work_bytes(@intCast(k_g_dim), @intCast(k_g_dim), k_g_tile, k_g_tile);
     try testing.expect(need > 0);
     try testing.expect(need <= s_work.len);
 
-    var info = std.mem.zeroes(c.jof_info_t);
+    var info = std.mem.zeroes(jt.jof_info_t);
     var seen_ok = false;
     var cap: u32 = k_g_step;
     while (cap <= need) : (cap += k_g_step) {
         const err = internalProduceWith(k_g_tile, k_g_tile, @intCast(k_g_dim), @intCast(k_g_dim), cap, &info);
-        if (err == c.k_ra8_ok) {
+        if (err == jt.k_ra8_ok) {
             seen_ok = true;
             break;
         }
-        try testing.expectEqual(c.k_ra8_err_invalid_size, err);
+        try testing.expectEqual(jt.k_ra8_err_invalid_size, err);
     }
     try testing.expect(seen_ok);
 
     try testing.expectEqual(
-        c.k_ra8_ok,
+        jt.k_ra8_ok,
         internalProduceWith(k_g_tile, k_g_tile, @intCast(k_g_dim), @intCast(k_g_dim), need, &info),
     );
     try testing.expectEqual(@as(u16, @intCast(k_g_dim)), info.width);
@@ -277,37 +279,37 @@ test "produce guards: carve-boundary sweep (bind + pixel path)" {
 }
 
 test "jof produce MC/DC: on_rows geometry contract guard" {
-    var cfg = std.mem.zeroes(c.jof_produce_cfg_t);
-    var st = std.mem.zeroes(c.jof_prod_state_t);
+    var cfg = std.mem.zeroes(jt.jof_produce_cfg_t);
+    var st = std.mem.zeroes(jt.jof_prod_state_t);
     const px = internalRowsGuardBind(&st, &cfg);
 
-    try testing.expectEqual(c.k_ra8_ok, c.priv_jof_on_rows(&st, px, k_t_rows_width, 0, k_t_rows_one, k_t_rows_bpp));
+    try testing.expectEqual(jt.k_ra8_ok, ja.priv_jof_on_rows(&st, px, k_t_rows_width, 0, k_t_rows_one, k_t_rows_bpp));
     try testing.expectEqual(@as(u32, k_t_rows_one), st.rows_seen);
     try testing.expectEqual(@as(u32, k_t_rows_one), st.band_fill);
 
     st.geom_done = 0;
     st.rows_seen = 0;
     st.band_fill = 0;
-    try testing.expectEqual(c.k_ra8_err_validation_failed, c.priv_jof_on_rows(&st, px, k_t_rows_width, 0, k_t_rows_one, k_t_rows_bpp));
+    try testing.expectEqual(jt.k_ra8_err_validation_failed, ja.priv_jof_on_rows(&st, px, k_t_rows_width, 0, k_t_rows_one, k_t_rows_bpp));
     try testing.expectEqual(@as(u32, 0), st.rows_seen);
 
     st.geom_done = 1;
-    try testing.expectEqual(c.k_ra8_err_validation_failed, c.priv_jof_on_rows(&st, px, k_t_rows_width + 1, 0, k_t_rows_one, k_t_rows_bpp));
+    try testing.expectEqual(jt.k_ra8_err_validation_failed, ja.priv_jof_on_rows(&st, px, k_t_rows_width + 1, 0, k_t_rows_one, k_t_rows_bpp));
     try testing.expectEqual(@as(u32, 0), st.rows_seen);
 
-    try testing.expectEqual(c.k_ra8_err_validation_failed, c.priv_jof_on_rows(&st, px, k_t_rows_width, 0, k_t_rows_one, k_t_rows_bpp + 1));
+    try testing.expectEqual(jt.k_ra8_err_validation_failed, ja.priv_jof_on_rows(&st, px, k_t_rows_width, 0, k_t_rows_one, k_t_rows_bpp + 1));
     try testing.expectEqual(@as(u32, 0), st.rows_seen);
 }
 
 test "jof produce MC/DC: on_rows row-ordering guard (zero rows)" {
-    var cfg = std.mem.zeroes(c.jof_produce_cfg_t);
-    var st = std.mem.zeroes(c.jof_prod_state_t);
+    var cfg = std.mem.zeroes(jt.jof_produce_cfg_t);
+    var st = std.mem.zeroes(jt.jof_prod_state_t);
     var px = internalRowsGuardBind(&st, &cfg);
 
-    try testing.expectEqual(c.k_ra8_ok, c.priv_jof_on_rows(&st, px, k_t_rows_width, 0, k_t_rows_one, k_t_rows_bpp));
+    try testing.expectEqual(jt.k_ra8_ok, ja.priv_jof_on_rows(&st, px, k_t_rows_width, 0, k_t_rows_one, k_t_rows_bpp));
     try testing.expectEqual(@as(u32, k_t_rows_one), st.rows_seen);
 
     px = internalRowsGuardBind(&st, &cfg);
-    try testing.expectEqual(c.k_ra8_err_validation_failed, c.priv_jof_on_rows(&st, px, k_t_rows_width, 0, k_t_rows_none, k_t_rows_bpp));
+    try testing.expectEqual(jt.k_ra8_err_validation_failed, ja.priv_jof_on_rows(&st, px, k_t_rows_width, 0, k_t_rows_none, k_t_rows_bpp));
     try testing.expectEqual(@as(u32, 0), st.rows_seen);
 }

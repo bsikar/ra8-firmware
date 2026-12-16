@@ -4,7 +4,9 @@
 //! Fuzz harness for the JOF atlas reader (`jof_parse` + `jof_read_tile`).
 
 const std = @import("std");
-const c = @import("c");
+const jof = @import("fw_jof");
+const jt = jof.types;
+const ja = jof.c_abi;
 
 const k_fuzz_rta_max_input: usize = 1024 * 1024;
 const k_fuzz_rta_cell: usize = 1024 * 1024;
@@ -14,7 +16,7 @@ const k_fuzz_rta_max_tiles: u32 = 64;
 var s_cell: [k_fuzz_rta_cell]u8 = undefined;
 var s_scratch: [k_fuzz_rta_scratch]u8 = undefined;
 var s_backing: [k_fuzz_rta_max_input]u8 = undefined;
-var s_store: c.jof_memstore_t = std.mem.zeroes(c.jof_memstore_t);
+var s_store: jt.jof_memstore_t = std.mem.zeroes(jt.jof_memstore_t);
 
 fn fuzzOne(_: void, smith: *std.testing.Smith) !void {
     const size = smith.slice(&s_backing);
@@ -25,8 +27,8 @@ fn fuzzOne(_: void, smith: *std.testing.Smith) !void {
         .cap = size,
         .len = size,
     };
-    var info = std.mem.zeroes(c.jof_info_t);
-    if (c.jof_parse(c.jof_memstore_pread, &s_store, @intCast(size), &info) != c.k_ra8_ok) {
+    var info = std.mem.zeroes(jt.jof_info_t);
+    if (ja.jof_parse(ja.jof_memstore_pread, &s_store, @intCast(size), &info) != jt.k_ra8_ok) {
         return;
     }
 
@@ -37,8 +39,8 @@ fn fuzzOne(_: void, smith: *std.testing.Smith) !void {
         while (tx < info.tile_cols and decoded < k_fuzz_rta_max_tiles) : (tx += 1) {
             var w: u16 = 0;
             var h: u16 = 0;
-            _ = c.jof_read_tile(
-                c.jof_memstore_pread,
+            _ = ja.jof_read_tile(
+                ja.jof_memstore_pread,
                 &s_store,
                 &info,
                 tx,

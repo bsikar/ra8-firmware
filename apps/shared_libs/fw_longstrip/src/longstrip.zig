@@ -3,7 +3,7 @@
 //!
 //! Zig implementation of `longstrip` (RA8FW-1156): the continuous
 //! vertical-scroll engine over a JOF band-tile atlas, importing `jof`,
-//! `fw_mem`, and `fw_core` directly without `translate_c`.
+//! `fw_mem`, and `fw_core` as pure-Zig modules.
 
 const std = @import("std");
 const fw_core = @import("fw_core");

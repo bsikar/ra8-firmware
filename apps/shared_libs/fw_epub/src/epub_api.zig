@@ -19,6 +19,19 @@ pub const k_epub_max_manifest: usize = 96;
 pub const k_epub_id_len: usize = 64;
 pub const k_epub_media_len: usize = 48;
 pub const k_epub_zip_archive_bytes: usize = 256;
+pub const k_epub_miniz_pool_bytes: usize = 160 * 1024;
+pub const k_epub_toc_none: u8 = 0;
+pub const k_epub_toc_ncx: u8 = 1;
+pub const k_epub_toc_nav: u8 = 2;
+
+pub const EpubMemMedia = extern struct {
+    data: ?[*]const u8 = null,
+    size: usize = 0,
+};
+
+pub const EpubContainerResult = extern struct {
+    opf_path: [k_epub_max_path_len]u8 = @splat(0),
+};
 
 pub const EpubMinizArena = extern struct {
     base: ?[*]u8 = null,
@@ -94,7 +107,23 @@ pub const EpubBook = extern struct {
     in_use: u8 = 0,
 };
 
-pub extern fn epub_open_streamed(media: ?*const EpubStreamMedia, out_book: ?*EpubBook) callconv(.c) ra8_err_t;
+pub extern fn epub_open(media: ?*const anyopaque, path: ?[*:0]const u8, out_book: ?*EpubBook) callconv(.c) ra8_err_t;
+pub extern fn epub_open_streamed(media: ?*const EpubStreamMedia, path: ?[*:0]const u8, out_book: ?*EpubBook) callconv(.c) ra8_err_t;
+pub extern fn epub_get_toc_kind(book: ?*const EpubBook, out_kind: ?*u8) callconv(.c) ra8_err_t;
+pub extern fn epub_get_cover_image(book: ?*EpubBook, out_buf: ?[*]u8, max_len: usize, got_len: ?*usize) callconv(.c) ra8_err_t;
+pub extern fn epub_get_embedded_font_count(book: ?*const EpubBook, out_count: ?*u16) callconv(.c) ra8_err_t;
+pub extern fn epub_get_embedded_font(book: ?*EpubBook, idx: u16, out_buf: ?[*]u8, max_len: usize, got_len: ?*usize) callconv(.c) ra8_err_t;
+pub extern fn epub_set_font(book: ?*EpubBook, font_data: ?[*]const u8, font_size: usize) callconv(.c) ra8_err_t;
+pub extern fn epub_render_glyph(book: ?*EpubBook, codepoint: i32, font_size: f32, out_bitmap: ?[*]u8, max_pixels: usize, out_w: ?*u32, out_h: ?*u32) callconv(.c) ra8_err_t;
+pub extern fn epub_miniz_arena_init(arena: ?*EpubMinizArena, workspace: ?*anyopaque, workspace_bytes: usize) callconv(.c) ra8_err_t;
+pub extern fn epub_miniz_arena_deinit(arena: ?*EpubMinizArena) callconv(.c) void;
+pub extern fn epub_miniz_alloc(opaque_: ?*anyopaque, items: usize, size: usize) callconv(.c) ?*anyopaque;
+pub extern fn epub_miniz_free(opaque_: ?*anyopaque, address: ?*anyopaque) callconv(.c) void;
+pub extern fn epub_miniz_realloc(opaque_: ?*anyopaque, address: ?*anyopaque, items: usize, size: usize) callconv(.c) ?*anyopaque;
+pub extern fn priv_epub_xml_parse_container(xml_bytes: ?[*]const u8, xml_len: usize, out: ?*EpubContainerResult, workspace: ?*EpubXmlWorkspace) callconv(.c) ra8_err_t;
+pub extern fn priv_epub_xml_parse_opf(xml_bytes: ?[*]const u8, xml_len: usize, book: ?*EpubBook) callconv(.c) ra8_err_t;
+pub extern fn priv_epub_xml_parse_ncx(xml_bytes: ?[*]const u8, xml_len: usize, book: ?*EpubBook) callconv(.c) ra8_err_t;
+pub extern fn priv_epub_xml_parse_nav(xml_bytes: ?[*]const u8, xml_len: usize, book: ?*EpubBook) callconv(.c) ra8_err_t;
 pub extern fn epub_open_streamed_fs(mount: ?*anyopaque, path: [*c]const u8, io: ?*anyopaque, out_book: ?*anyopaque) callconv(.c) ra8_err_t;
 pub extern fn epub_close(book: ?*EpubBook) callconv(.c) ra8_err_t;
 pub extern fn epub_manifest_count(book: ?*const EpubBook) callconv(.c) u16;

@@ -4,17 +4,13 @@
   ],
   "covered_sources": [
     "src/jof_abi.zig",
-    "src/standalone_jof_h.zig",
+    "src/jof_audit.zig",
+    "src/jof_parse.zig",
+    "src/jof_png.zig",
+    "src/jof_produce.zig",
+    "src/jof_types.zig",
     "tests/abi_stubs.zig",
     "tests/jof_abi_test.zig"
   ],
-  "standalone_source_args": {
-    "src/jof_abi.zig": [
-      "--dep",
-      "jof_h",
-      "-Mroot=src/jof_abi.zig",
-      "-Mjof_h=src/standalone_jof_h.zig"
-    ]
-  },
   "minimum_tests": 27
 }

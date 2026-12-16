@@ -5,7 +5,9 @@
 
 const std = @import("std");
 const testing = std.testing;
-const c = @import("c");
+const jof = @import("fw_jof");
+const jt = jof.types;
+const ja = jof.c_abi;
 
 const k_p_hdr_cap: usize = 64;
 const k_p_sniff_min: usize = 12;
@@ -48,9 +50,9 @@ test "probe_dims: three null-pointer guards" {
     var w: u16 = 0;
     var h: u16 = 0;
     internalMakePng(&hdr, k_p_w, k_p_h);
-    try testing.expectEqual(c.k_ra8_err_null_ptr, c.jof_probe_dims(null, k_p_png_ihdr, &w, &h));
-    try testing.expectEqual(c.k_ra8_err_null_ptr, c.jof_probe_dims(&hdr, k_p_png_ihdr, null, &h));
-    try testing.expectEqual(c.k_ra8_err_null_ptr, c.jof_probe_dims(&hdr, k_p_png_ihdr, &w, null));
+    try testing.expectEqual(jt.k_ra8_err_null_ptr, ja.jof_probe_dims(null, k_p_png_ihdr, &w, &h));
+    try testing.expectEqual(jt.k_ra8_err_null_ptr, ja.jof_probe_dims(&hdr, k_p_png_ihdr, null, &h));
+    try testing.expectEqual(jt.k_ra8_err_null_ptr, ja.jof_probe_dims(&hdr, k_p_png_ihdr, &w, null));
 }
 
 test "probe_dims: below the sniff window" {
@@ -58,8 +60,8 @@ test "probe_dims: below the sniff window" {
     var w: u16 = 0;
     var h: u16 = 0;
     internalMakePng(&hdr, k_p_w, k_p_h);
-    try testing.expectEqual(c.k_ra8_err_not_supported, c.jof_probe_dims(&hdr, 0, &w, &h));
-    try testing.expectEqual(c.k_ra8_err_not_supported, c.jof_probe_dims(&hdr, k_p_sniff_min - 1, &w, &h));
+    try testing.expectEqual(jt.k_ra8_err_not_supported, ja.jof_probe_dims(&hdr, 0, &w, &h));
+    try testing.expectEqual(jt.k_ra8_err_not_supported, ja.jof_probe_dims(&hdr, k_p_sniff_min - 1, &w, &h));
 }
 
 test "probe_dims: PNG IHDR arm and its truncation guard" {
@@ -67,18 +69,18 @@ test "probe_dims: PNG IHDR arm and its truncation guard" {
     var w: u16 = 0;
     var h: u16 = 0;
     internalMakePng(&hdr, k_p_w, k_p_h);
-    try testing.expectEqual(c.k_ra8_ok, c.jof_probe_dims(&hdr, k_p_png_ihdr, &w, &h));
+    try testing.expectEqual(jt.k_ra8_ok, ja.jof_probe_dims(&hdr, k_p_png_ihdr, &w, &h));
     try testing.expectEqual(k_p_w, w);
     try testing.expectEqual(k_p_h, h);
 
-    try testing.expectEqual(c.k_ra8_err_not_supported, c.jof_probe_dims(&hdr, k_p_png_ihdr - 1, &w, &h));
+    try testing.expectEqual(jt.k_ra8_err_not_supported, ja.jof_probe_dims(&hdr, k_p_png_ihdr - 1, &w, &h));
 
     internalMakePng(&hdr, k_p_w, k_p_h);
     @memcpy(hdr[k_p_type_ofs..][0..4], "sRGB");
-    try testing.expectEqual(c.k_ra8_err_not_supported, c.jof_probe_dims(&hdr, k_p_png_ihdr, &w, &h));
+    try testing.expectEqual(jt.k_ra8_err_not_supported, ja.jof_probe_dims(&hdr, k_p_png_ihdr, &w, &h));
 
     internalMakePng(&hdr, k_p_over_plat, k_p_h);
-    try testing.expectEqual(c.k_ra8_err_invalid_size, c.jof_probe_dims(&hdr, k_p_png_ihdr, &w, &h));
+    try testing.expectEqual(jt.k_ra8_err_invalid_size, ja.jof_probe_dims(&hdr, k_p_png_ihdr, &w, &h));
 }
 
 test "probe_dims: zero and over-cap geometry" {
@@ -86,28 +88,28 @@ test "probe_dims: zero and over-cap geometry" {
     var w: u16 = 0;
     var h: u16 = 0;
     internalMakePng(&hdr, 0, k_p_h);
-    try testing.expectEqual(c.k_ra8_err_invalid_size, c.jof_probe_dims(&hdr, k_p_png_ihdr, &w, &h));
+    try testing.expectEqual(jt.k_ra8_err_invalid_size, ja.jof_probe_dims(&hdr, k_p_png_ihdr, &w, &h));
     internalMakePng(&hdr, k_p_w, 0);
-    try testing.expectEqual(c.k_ra8_err_invalid_size, c.jof_probe_dims(&hdr, k_p_png_ihdr, &w, &h));
+    try testing.expectEqual(jt.k_ra8_err_invalid_size, ja.jof_probe_dims(&hdr, k_p_png_ihdr, &w, &h));
     internalMakePng(&hdr, k_p_over_dim, k_p_h);
-    try testing.expectEqual(c.k_ra8_err_invalid_size, c.jof_probe_dims(&hdr, k_p_png_ihdr, &w, &h));
+    try testing.expectEqual(jt.k_ra8_err_invalid_size, ja.jof_probe_dims(&hdr, k_p_png_ihdr, &w, &h));
     internalMakePng(&hdr, k_p_w, k_p_over_dim);
-    try testing.expectEqual(c.k_ra8_err_invalid_size, c.jof_probe_dims(&hdr, k_p_png_ihdr, &w, &h));
+    try testing.expectEqual(jt.k_ra8_err_invalid_size, ja.jof_probe_dims(&hdr, k_p_png_ihdr, &w, &h));
 }
 
 test "probe_dims: unknown magic and RIFF-but-not-WEBP" {
     var hdr: [k_p_hdr_cap]u8 = @splat(k_p_filler);
     var w: u16 = 0;
     var h: u16 = 0;
-    try testing.expectEqual(c.k_ra8_err_not_supported, c.jof_probe_dims(&hdr, k_p_hdr_cap, &w, &h));
+    try testing.expectEqual(jt.k_ra8_err_not_supported, ja.jof_probe_dims(&hdr, k_p_hdr_cap, &w, &h));
 
     @memset(&hdr, 0);
     @memcpy(hdr[0..4], "RIFF");
     @memcpy(hdr[k_p_form_ofs..][0..4], "AVI ");
-    try testing.expectEqual(c.k_ra8_err_not_supported, c.jof_probe_dims(&hdr, k_p_hdr_cap, &w, &h));
+    try testing.expectEqual(jt.k_ra8_err_not_supported, ja.jof_probe_dims(&hdr, k_p_hdr_cap, &w, &h));
 
     @memcpy(hdr[k_p_form_ofs..][0..4], "WEBP");
-    try testing.expect(c.jof_probe_dims(&hdr, k_p_hdr_cap, &w, &h) != c.k_ra8_ok);
+    try testing.expect(ja.jof_probe_dims(&hdr, k_p_hdr_cap, &w, &h) != jt.k_ra8_ok);
 }
 
 test "probe_dims: JPEG SOI dispatch arm" {
@@ -116,9 +118,9 @@ test "probe_dims: JPEG SOI dispatch arm" {
     var h: u16 = 0;
     hdr[0] = 0xFF;
     hdr[1] = 0xD8;
-    const rc = c.jof_probe_dims(&hdr, k_p_hdr_cap, &w, &h);
-    try testing.expect(rc != c.k_ra8_err_not_supported);
+    const rc = ja.jof_probe_dims(&hdr, k_p_hdr_cap, &w, &h);
+    try testing.expect(rc != jt.k_ra8_err_not_supported);
 
     hdr[1] = 0x00;
-    try testing.expectEqual(c.k_ra8_err_not_supported, c.jof_probe_dims(&hdr, k_p_hdr_cap, &w, &h));
+    try testing.expectEqual(jt.k_ra8_err_not_supported, ja.jof_probe_dims(&hdr, k_p_hdr_cap, &w, &h));
 }
