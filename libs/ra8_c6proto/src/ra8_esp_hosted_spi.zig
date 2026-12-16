@@ -7,7 +7,7 @@ const std = @import("std");
 const abi = @import("esp_hosted_abi");
 
 const spi_tag: [*:0]const u8 = "eh_spi";
-const cs_setup_us: u32 = 2;
+const cs_setup_us: c_uint = 25;
 
 comptime {
     std.debug.assert(abi.k_ra8_esp_hosted_spi_mode == abi.k_ra8_spi_mode_3);
