@@ -1,0 +1,5 @@
+.{
+    .name = "ospi_xip_demo",
+    .description = "Validate cold and cached OSPI CS1 (0x90000000) Thumb-2 XIP on EK-RA8D2",
+    .libs = .{ "ra8_board_ek_ra8d2", "ra8_mpu" },
+}

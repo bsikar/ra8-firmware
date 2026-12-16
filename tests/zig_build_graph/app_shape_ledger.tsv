@@ -175,6 +175,7 @@ app	kint_demo	examples/ek_ra8d2/hw_validated/hil/kint_demo/app.zon	ek_ra8d2	-	-	
 app	lpm_deep_sleep_demo	examples/ek_ra8d2/hw_validated/hil/lpm_deep_sleep_demo/app.zon	ek_ra8d2	-	-	2200
 app	mem_subsystem	examples/ek_ra8d2/hw_validated/hil/mem_subsystem/app.zon	ek_ra8d2	-	-	4096
 app	mpu_boot_map_hal	examples/ek_ra8d2/hw_validated/hil/mpu_boot_map_hal/app.zon	ek_ra8d2	-	-	2200
+app	ospi_xip_demo	examples/ek_ra8d2/hw_validated/hil/ospi_xip_demo/app.zon	ek_ra8d2	-	-	2200
 app	pdg_delay_demo	examples/ek_ra8d2/hw_validated/hil/pdg_delay_demo/app.zon	ek_ra8d2	-	-	2200
 app	pdm_mic_demo	examples/ek_ra8d2/hw_validated/hil/pdm_mic_demo/app.zon	ek_ra8d2	-	-	2400
 app	psa_crypto_hil	examples/ek_ra8d2/hw_validated/hil/psa_crypto_hil/app.zon	ek_ra8d2	-	-	32768
