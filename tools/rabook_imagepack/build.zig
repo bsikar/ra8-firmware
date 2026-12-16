@@ -49,7 +49,7 @@ const Deps = struct {
     reflow_include_dir: std.Build.LazyPath,
     stb_image_lib: *std.Build.Step.Compile,
     rabook_compile_lib: *std.Build.Step.Compile,
-    rabook_compile_fixture_lib: *std.Build.Step.Compile,
+    rabook_compile_fixture_mod: *std.Build.Module,
 };
 
 fn addEngineTranslatorIncludes(
@@ -64,7 +64,6 @@ fn addEngineTranslatorIncludes(
         t.addIncludePath(deps.reflow_include_dir);
     }
     if (with_rabook) {
-        t.addIncludePath(deps.rabook_compile_fixture_lib.getEmittedIncludeTree());
         t.addIncludePath(deps.rabook_compile_lib.getEmittedIncludeTree());
         t.addIncludePath(b.path("../../apps/shared_libs/fw_jof/seam_shim"));
     }
@@ -96,7 +95,6 @@ fn linkEngineDeps(
         mod.linkLibrary(deps.stb_image_lib);
     }
     if (with_rabook) {
-        mod.linkLibrary(deps.rabook_compile_fixture_lib);
         mod.linkLibrary(deps.rabook_compile_lib);
     }
     mod.linkLibrary(deps.fmt_lib);
@@ -144,7 +142,7 @@ pub fn build(b: *std.Build) void {
         .reflow_include_dir = reflow_dep.artifact("fw_reflow_parse").getEmittedIncludeTree(),
         .stb_image_lib = reflow_dep.artifact("stb_image"),
         .rabook_compile_lib = rabook_dep.artifact("fw_rabook_compile"),
-        .rabook_compile_fixture_lib = rabook_dep.artifact("rabook_compile_fixture"),
+        .rabook_compile_fixture_mod = rabook_dep.module("rabook_compile_test_fixture"),
     };
 
     const wf_tool = b.addWriteFiles();
@@ -331,7 +329,6 @@ pub fn build(b: *std.Build) void {
             \\#include "ra8_log.h"
             \\#include "fw_rabook_container.h"
             \\#include "rabook_compile.h"
-            \\#include "rabook_compile_test_fixture.h"
             \\
             ,
             .webp = true,
@@ -419,6 +416,7 @@ pub fn build(b: *std.Build) void {
             tmod.addImport("internal_types", test_internal_mod);
         }
         linkEngineDeps(b, tmod, deps, zunit.webp, false, false, zunit.rabook);
+        if (zunit.rabook) tmod.addImport("rabook_compile_test_fixture", deps.rabook_compile_fixture_mod);
         if (zunit.with_support_inc) tmod.addIncludePath(b.path(support_inc));
         if (zunit.with_host_fd) tmod.addObject(host_fd_obj);
 

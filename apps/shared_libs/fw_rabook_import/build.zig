@@ -169,7 +169,6 @@ pub fn build(b: *std.Build) void {
         const miniz_host_lib = compress_dep.artifact("miniz_host");
         const compress_lib = compress_dep.artifact("fw_compress");
         const rabook_compile_lib = rabook_compile_dep.artifact("fw_rabook_compile");
-        const rabook_fixture_lib = rabook_compile_dep.artifact("rabook_compile_fixture");
         const rabook_parity_fixtures_lib = rabook_compile_dep.artifact("rabook_parity_fixtures");
         const stb_image_lib = reflow_dep.artifact("stb_image");
         const stb_truetype_lib = reflow_dep.artifact("stb_truetype");
@@ -290,7 +289,6 @@ pub fn build(b: *std.Build) void {
                 t.addIncludePath(epub_lib.getEmittedIncludeTree());
                 t.addIncludePath(epub_miniz_lib.getEmittedIncludeTree());
                 t.addIncludePath(rabook_compile_lib.getEmittedIncludeTree());
-                t.addIncludePath(rabook_fixture_lib.getEmittedIncludeTree());
                 t.addIncludePath(reflow_lib.getEmittedIncludeTree());
                 t.addIncludePath(b.path("../xml/inc"));
             }

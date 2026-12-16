@@ -8,6 +8,7 @@
 
 const std = @import("std");
 const c = @import("c");
+const fix = @import("rabook_compile_test_fixture");
 
 const k_test_chunk_bytes: u32 = 128;
 const k_test_rbkc_cap: usize = 16384;
@@ -29,7 +30,7 @@ const TestReport = struct {
     reject: bool = false,
 };
 
-var s_fixture: c.ra8_test_rabook_fixture_t = std.mem.zeroes(c.ra8_test_rabook_fixture_t);
+var s_fixture: fix.ra8_test_rabook_fixture_t = std.mem.zeroes(fix.ra8_test_rabook_fixture_t);
 var s_rbkc: [k_test_rbkc_cap]u8 = @splat(0);
 var s_input: [k_test_chunk_bytes]u8 = @splat(0);
 var s_compressed: [k_test_compressed_cap]u8 = @splat(0);
@@ -116,12 +117,12 @@ fn internalReport(opaque_ctx: ?*anyopaque, bytes: [*c]const u8, len: usize) call
 }
 
 fn internalBuild(corrupt_inner: bool) !u32 {
-    s_fixture = std.mem.zeroes(c.ra8_test_rabook_fixture_t);
+    s_fixture = std.mem.zeroes(fix.ra8_test_rabook_fixture_t);
     @memset(&s_rbkc, 0);
     var ctx: c.fw_rabook_ctx_t = std.mem.zeroes(c.fw_rabook_ctx_t);
-    c.ra8_test_rabook_init(&s_fixture, &ctx);
-    var roundtrip: c.ra8_test_rabook_roundtrip_t = std.mem.zeroes(c.ra8_test_rabook_roundtrip_t);
-    c.ra8_test_rabook_populate(&s_fixture, &ctx, &roundtrip, false);
+    fix.ra8_test_rabook_init(&s_fixture, &ctx);
+    var roundtrip: fix.ra8_test_rabook_roundtrip_t = std.mem.zeroes(fix.ra8_test_rabook_roundtrip_t);
+    fix.ra8_test_rabook_populate(&s_fixture, &ctx, &roundtrip, false);
 
     var blob: ?*const anyopaque = null;
     var flat_len: u32 = 0;

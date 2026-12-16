@@ -74,61 +74,34 @@ jlink_w4 binary base_address device="R7KA8D2KF_CPU0":
 books:
     bash scripts/builders/books.sh
 
-# Regenerate the host/device rabook byte-parity fixtures and format the headers
+# Regenerate the host/device rabook byte-parity fixtures and format the Zig sources
 rabook_golden:
     #!/usr/bin/env bash
     set -euo pipefail
-    formatter="${CLANG_FORMAT:-}"
-    if [ -z "$formatter" ]; then
-        if command -v clang-format-22 >/dev/null 2>&1; then
-            formatter="$(command -v clang-format-22)"
-        elif command -v clang-format >/dev/null 2>&1; then
-            formatter="$(command -v clang-format)"
-        fi
-    fi
-    if [ -z "$formatter" ]; then
-        echo "rabook_golden: clang-format-22 or clang-format is required" >&2
-        exit 127
-    fi
-    fixture_dir="apps/shared_libs/fw_rabook_compile/tests/inc"
+    fixture_dir="apps/shared_libs/fw_rabook_compile/tests"
     bin_dir="apps/shared_libs/fw_rabook_compile/tests/fixtures"
-    zig build gen-tool && ./zig-out/bin/ra8_gen rabook-parity \
+    m33_fixture="examples/ek_ra8d2/hw_validated/hil/compile_on_m33/src/parity_fixture.zig"
+    "${RA8_ZIG:-zig}" build gen-tool && ./zig-out/bin/ra8_gen rabook-parity \
         tests/fixtures/rabook_parity \
         "$bin_dir" \
-        examples/ek_ra8d2/hw_validated/hil/compile_on_m33/inc/parity_fixture.h
+        "$m33_fixture"
     ./zig-out/bin/ra8_gen rabook-parity --realbook \
         tests/fixtures/rabook_realbook \
         "$bin_dir"
     ./zig-out/bin/ra8_gen rabook-parity --downscale \
-        "$fixture_dir/rabook_downscale_parity_fixture.h"
+        "$fixture_dir/rabook_downscale_parity_fixture.zig"
     ./zig-out/bin/ra8_gen rabook-parity --color \
-        "$fixture_dir/rabook_color_parity_fixture.h"
-    "$formatter" -i \
-        examples/ek_ra8d2/hw_validated/hil/compile_on_m33/inc/parity_fixture.h \
-        "$fixture_dir/rabook_downscale_parity_fixture.h" \
-        "$fixture_dir/rabook_color_parity_fixture.h"
-    /bin/bash -p scripts/dev/ra8_dev.sh comment-format --fix \
-        examples/ek_ra8d2/hw_validated/hil/compile_on_m33/inc/parity_fixture.h \
-        "$fixture_dir/rabook_downscale_parity_fixture.h" \
-        "$fixture_dir/rabook_color_parity_fixture.h" >/dev/null
+        "$fixture_dir/rabook_color_parity_fixture.zig"
+    "${RA8_ZIG:-zig}" fmt \
+        "$m33_fixture" \
+        "$fixture_dir/rabook_downscale_parity_fixture.zig" \
+        "$fixture_dir/rabook_color_parity_fixture.zig"
 
 # Regenerate the ereader_rabook full-resolution gray8 fixture
 rabook_fixture:
     #!/usr/bin/env bash
     set -euo pipefail
-    formatter="${CLANG_FORMAT:-}"
-    if [ -z "$formatter" ]; then
-        if command -v clang-format-22 >/dev/null 2>&1; then
-            formatter="$(command -v clang-format-22)"
-        elif command -v clang-format >/dev/null 2>&1; then
-            formatter="$(command -v clang-format)"
-        fi
-    fi
-    if [ -z "$formatter" ]; then
-        echo "rabook_fixture: clang-format-22 or clang-format is required" >&2
-        exit 127
-    fi
-    zig build gen-tool && ./zig-out/bin/ra8_gen rabook-gray8
+    "${RA8_ZIG:-zig}" build gen-tool && ./zig-out/bin/ra8_gen rabook-gray8
 
 # Regenerate the committed blue-noise dither threshold mask
 bluenoise_update:

@@ -6,8 +6,9 @@
 const std = @import("std");
 const testing = std.testing;
 const c = @import("c");
+const fix = @import("rabook_compile_test_fixture");
 
-var s_fixture: c.ra8_test_rabook_fixture_t = std.mem.zeroes(c.ra8_test_rabook_fixture_t);
+var s_fixture: fix.ra8_test_rabook_fixture_t = std.mem.zeroes(fix.ra8_test_rabook_fixture_t);
 var s_xml_workspace: c.fw_rabook_xml_workspace_t = std.mem.zeroes(c.fw_rabook_xml_workspace_t);
 
 fn internalLogSink(ctx: ?*anyopaque, byte: u8) callconv(.c) void {
@@ -18,10 +19,10 @@ fn internalLogSink(ctx: ?*anyopaque, byte: u8) callconv(.c) void {
 test "rabook_compile: build -> validate -> read back" {
     c.ra8_log_set_byte_sink(internalLogSink, null);
     var ctx = std.mem.zeroes(c.fw_rabook_ctx_t);
-    c.ra8_test_rabook_init(&s_fixture, &ctx);
+    fix.ra8_test_rabook_init(&s_fixture, &ctx);
 
-    var rt = std.mem.zeroes(c.ra8_test_rabook_roundtrip_t);
-    c.ra8_test_rabook_populate(&s_fixture, &ctx, &rt, false);
+    var rt = std.mem.zeroes(fix.ra8_test_rabook_roundtrip_t);
+    fix.ra8_test_rabook_populate(&s_fixture, &ctx, &rt, false);
 
     var blob: ?*const anyopaque = null;
     var blob_len: u32 = 0;
@@ -31,7 +32,7 @@ test "rabook_compile: build -> validate -> read back" {
     rt.blob_len = blob_len;
 
     try testing.expectEqual(c.k_ra8_ok, c.book_validate(blob, blob_len));
-    c.ra8_test_rabook_verify(&rt);
+    fix.ra8_test_rabook_verify(&rt);
 
     try testing.expectEqual(rt.body_name, c.fw_rabook_intern(&ctx, "body"));
     const bony = c.fw_rabook_intern(&ctx, "bony");
@@ -44,7 +45,7 @@ test "rabook_compile: XML intern span MC/DC" {
     c.ra8_log_set_byte_sink(internalLogSink, null);
     const source = "<html><body><aa/><ab/><ab/></body></html>";
     var ctx = std.mem.zeroes(c.fw_rabook_ctx_t);
-    c.ra8_test_rabook_init(&s_fixture, &ctx);
+    fix.ra8_test_rabook_init(&s_fixture, &ctx);
 
     try testing.expectEqual(
         c.k_ra8_ok,
@@ -70,7 +71,7 @@ test "rabook_compile: XML intern span MC/DC" {
 
 test "rabook_compile: node-arena overflow -> no_mem" {
     c.ra8_log_set_byte_sink(internalLogSink, null);
-    var buf = c.ra8_test_rabook_buffers(&s_fixture);
+    var buf = fix.buffersAs(c.fw_rabook_buffers_t, &s_fixture);
     buf.node_cap = 1;
     var ctx = std.mem.zeroes(c.fw_rabook_ctx_t);
     try testing.expectEqual(c.k_ra8_ok, c.rabook_compile_init(&ctx, &buf));
@@ -87,7 +88,7 @@ test "rabook_compile: node-arena overflow -> no_mem" {
 
 test "rabook_compile: attr-arena overflow -> no_mem" {
     c.ra8_log_set_byte_sink(internalLogSink, null);
-    var buf = c.ra8_test_rabook_buffers(&s_fixture);
+    var buf = fix.buffersAs(c.fw_rabook_buffers_t, &s_fixture);
     buf.attr_cap = 1;
     var ctx = std.mem.zeroes(c.fw_rabook_ctx_t);
     try testing.expectEqual(c.k_ra8_ok, c.rabook_compile_init(&ctx, &buf));
@@ -107,7 +108,7 @@ test "rabook_compile: attr-arena overflow -> no_mem" {
 
 test "rabook_compile: string-pool overflow -> no_mem" {
     c.ra8_log_set_byte_sink(internalLogSink, null);
-    var buf = c.ra8_test_rabook_buffers(&s_fixture);
+    var buf = fix.buffersAs(c.fw_rabook_buffers_t, &s_fixture);
     buf.string_cap = 4;
     var ctx = std.mem.zeroes(c.fw_rabook_ctx_t);
     try testing.expectEqual(c.k_ra8_ok, c.rabook_compile_init(&ctx, &buf));
@@ -122,7 +123,7 @@ test "rabook_compile: string-pool overflow -> no_mem" {
 
 test "rabook_compile: image-arena overflow -> no_mem" {
     c.ra8_log_set_byte_sink(internalLogSink, null);
-    var buf = c.ra8_test_rabook_buffers(&s_fixture);
+    var buf = fix.buffersAs(c.fw_rabook_buffers_t, &s_fixture);
     buf.image_cap = 1;
     var ctx = std.mem.zeroes(c.fw_rabook_ctx_t);
     try testing.expectEqual(c.k_ra8_ok, c.rabook_compile_init(&ctx, &buf));
@@ -145,7 +146,7 @@ test "rabook_compile: image-arena overflow -> no_mem" {
 
 test "rabook_compile: empty-body CRC (len==0) -> 0" {
     c.ra8_log_set_byte_sink(internalLogSink, null);
-    const buf = c.ra8_test_rabook_buffers(&s_fixture);
+    const buf = fix.buffersAs(c.fw_rabook_buffers_t, &s_fixture);
     var ctx = std.mem.zeroes(c.fw_rabook_ctx_t);
     ctx.buf = buf;
     ctx.cover_image_index = c.k_book_nil;
@@ -164,7 +165,7 @@ test "rabook_compile: empty-body CRC (len==0) -> 0" {
 
 test "rabook_compile: add_image data_size==0" {
     c.ra8_log_set_byte_sink(internalLogSink, null);
-    const buf = c.ra8_test_rabook_buffers(&s_fixture);
+    const buf = fix.buffersAs(c.fw_rabook_buffers_t, &s_fixture);
     var ctx = std.mem.zeroes(c.fw_rabook_ctx_t);
     try testing.expectEqual(c.k_ra8_ok, c.rabook_compile_init(&ctx, &buf));
 
@@ -188,7 +189,7 @@ test "rabook_compile: add_image data_size==0" {
 
 test "rabook_compile: offset-0 == \"\"" {
     c.ra8_log_set_byte_sink(internalLogSink, null);
-    const buf = c.ra8_test_rabook_buffers(&s_fixture);
+    const buf = fix.buffersAs(c.fw_rabook_buffers_t, &s_fixture);
     var ctx = std.mem.zeroes(c.fw_rabook_ctx_t);
     try testing.expectEqual(c.k_ra8_ok, c.rabook_compile_init(&ctx, &buf));
 

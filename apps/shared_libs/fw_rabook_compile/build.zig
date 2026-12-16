@@ -8,7 +8,6 @@
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
-const Translator = @import("translate_c").Translator;
 
 fn addMemberObject(
     b: *std.Build,
@@ -146,48 +145,21 @@ pub fn build(b: *std.Build) void {
     b.installArtifact(library);
     b.installArtifact(library_no_raster);
 
-    const fix_hdr = b.addWriteFiles().add("rabook_compile_fixture_c.h",
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "book.h"
-        \\#include "ra8_err.h"
-        \\#include "rabook_compile.h"
-        \\#include "rabook_compile_test_fixture.h"
-        \\
-    );
-    const fix_t: Translator = .init(b.dependency("translate_c", .{}), .{
-        .c_source_file = fix_hdr,
-        .target = target,
-        .optimize = optimize,
-        .link_libc = target.result.os.tag != .freestanding,
-        .default_init = true,
+    const fixture_mod = b.addModule("rabook_compile_test_fixture", .{
+        .root_source_file = b.path("tests/rabook_compile_test_fixture.zig"),
     });
-    if (target.result.os.tag != .freestanding) fix_t.defineCMacro("RA8_OFF_TARGET", "1");
-    fix_t.defineCMacro("static_assert", "_Static_assert");
-    fix_t.defineCMacro("alignas", "_Alignas");
-    fix_t.defineCMacro("alignof", "_Alignof");
-    fix_t.defineCMacro("nullptr", "((void*)0)");
-    fix_t.addIncludePath(b.path("tests/inc"));
-    fix_t.addIncludePath(b.path("inc"));
-    fix_t.addIncludePath(core_lib.getEmittedIncludeTree());
-    fix_t.addIncludePath(book_lib.getEmittedIncludeTree());
-    fix_t.addIncludePath(b.path("../../../tests/support/inc"));
+    fixture_mod.addImport("fw_rabook_compile", api_mod);
 
-    const fixture_module = b.createModule(.{
+    const fixture_check_mod = b.createModule(.{
         .root_source_file = b.path("tests/rabook_compile_test_fixture.zig"),
         .target = target,
         .optimize = optimize,
-        .pic = true,
     });
-    if (target.result.os.tag != .freestanding) fixture_module.link_libc = true;
-    fixture_module.addImport("c", fix_t.mod);
-    const fixture_lib = b.addLibrary(.{
-        .name = "rabook_compile_fixture",
-        .linkage = .static,
-        .root_module = fixture_module,
+    fixture_check_mod.addImport("fw_rabook_compile", api_mod);
+    const fixture_check_obj = b.addObject(.{
+        .name = "rabook_compile_test_fixture",
+        .root_module = fixture_check_mod,
     });
-    fixture_lib.installHeadersDirectory(b.path("tests/inc"), "", .{});
 
     const parity_fixture_mod = b.createModule(.{
         .root_source_file = b.path("tests/rabook_parity_fixtures.zig"),
@@ -201,7 +173,6 @@ pub fn build(b: *std.Build) void {
     });
 
     if (target.result.os.tag != .freestanding) {
-        b.installArtifact(fixture_lib);
         b.installArtifact(parity_fixture_lib);
     }
 
@@ -257,7 +228,7 @@ pub fn build(b: *std.Build) void {
     const test_step = b.step("test", "Run rabook_compile Zig tests and verify public headers");
     test_step.dependOn(&library.step);
     test_step.dependOn(&library_no_raster.step);
-    test_step.dependOn(&fixture_lib.step);
+    test_step.dependOn(&fixture_check_obj.step);
     test_step.dependOn(&smoke_obj.step);
     test_step.dependOn(&b.addRunArtifact(zig_tests).step);
 }
