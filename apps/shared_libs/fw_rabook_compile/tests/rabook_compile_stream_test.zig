@@ -1,8 +1,9 @@
 const std = @import("std");
 const c = @import("c");
+const fix = @import("rabook_compile_test_fixture");
 const testing = std.testing;
 
-var s_fixture: c.ra8_test_rabook_fixture_t = std.mem.zeroes(c.ra8_test_rabook_fixture_t);
+var s_fixture: fix.ra8_test_rabook_fixture_t = std.mem.zeroes(fix.ra8_test_rabook_fixture_t);
 
 const RabookStreamIo = struct {
     read_data: ?[*]const u8 = null,
@@ -75,9 +76,9 @@ fn internalStreamWrite(
 test "rabook_compile: external stream == memory blob" {
     _ = c.ra8_log_set_byte_sink(internalLogSink, null);
     var ctx: c.fw_rabook_ctx_t = std.mem.zeroes(c.fw_rabook_ctx_t);
-    var rt: c.ra8_test_rabook_roundtrip_t = std.mem.zeroes(c.ra8_test_rabook_roundtrip_t);
-    c.ra8_test_rabook_init(&s_fixture, &ctx);
-    c.ra8_test_rabook_populate(&s_fixture, &ctx, &rt, false);
+    var rt: fix.ra8_test_rabook_roundtrip_t = std.mem.zeroes(fix.ra8_test_rabook_roundtrip_t);
+    fix.ra8_test_rabook_init(&s_fixture, &ctx);
+    fix.ra8_test_rabook_populate(&s_fixture, &ctx, &rt, false);
 
     var mem_blob: ?*const anyopaque = null;
     var mem_len: u32 = 0;
@@ -103,9 +104,9 @@ test "rabook_compile: external stream == memory blob" {
     try testing.expectEqual(mem_len, stream_len);
     try testing.expectEqualSlices(u8, s_fixture.expected[0..stream_len], s_fixture.stream_out[0..stream_len]);
 
-    c.ra8_test_rabook_init(&s_fixture, &ctx);
-    rt = std.mem.zeroes(c.ra8_test_rabook_roundtrip_t);
-    c.ra8_test_rabook_populate(&s_fixture, &ctx, &rt, true);
+    fix.ra8_test_rabook_init(&s_fixture, &ctx);
+    rt = std.mem.zeroes(fix.ra8_test_rabook_roundtrip_t);
+    fix.ra8_test_rabook_populate(&s_fixture, &ctx, &rt, true);
     io = .{
         .read_data = &s_fixture.external_pool,
         .write_data = &s_fixture.stream_out,
@@ -134,9 +135,9 @@ test "rabook_compile: external stream == memory blob" {
 test "rabook_compile: short stream read/write rejected" {
     _ = c.ra8_log_set_byte_sink(internalLogSink, null);
     var ctx: c.fw_rabook_ctx_t = std.mem.zeroes(c.fw_rabook_ctx_t);
-    var rt: c.ra8_test_rabook_roundtrip_t = std.mem.zeroes(c.ra8_test_rabook_roundtrip_t);
-    c.ra8_test_rabook_init(&s_fixture, &ctx);
-    c.ra8_test_rabook_populate(&s_fixture, &ctx, &rt, true);
+    var rt: fix.ra8_test_rabook_roundtrip_t = std.mem.zeroes(fix.ra8_test_rabook_roundtrip_t);
+    fix.ra8_test_rabook_init(&s_fixture, &ctx);
+    fix.ra8_test_rabook_populate(&s_fixture, &ctx, &rt, true);
     var scratch: [2]u8 = @splat(0);
     var out_len: u32 = std.math.maxInt(u32);
 
@@ -185,7 +186,7 @@ test "rabook_compile: short stream read/write rejected" {
 test "rabook_compile: null stream writer rejected" {
     _ = c.ra8_log_set_byte_sink(internalLogSink, null);
     var ctx: c.fw_rabook_ctx_t = std.mem.zeroes(c.fw_rabook_ctx_t);
-    c.ra8_test_rabook_init(&s_fixture, &ctx);
+    fix.ra8_test_rabook_init(&s_fixture, &ctx);
     var out_len: u32 = std.math.maxInt(u32);
     try testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_rabook_finalize_stream(
         &ctx,
@@ -203,9 +204,9 @@ test "rabook_compile: null stream writer rejected" {
 test "rabook_compile: stream destination exhaustion" {
     _ = c.ra8_log_set_byte_sink(internalLogSink, null);
     var ctx: c.fw_rabook_ctx_t = std.mem.zeroes(c.fw_rabook_ctx_t);
-    var rt: c.ra8_test_rabook_roundtrip_t = std.mem.zeroes(c.ra8_test_rabook_roundtrip_t);
-    c.ra8_test_rabook_init(&s_fixture, &ctx);
-    c.ra8_test_rabook_populate(&s_fixture, &ctx, &rt, true);
+    var rt: fix.ra8_test_rabook_roundtrip_t = std.mem.zeroes(fix.ra8_test_rabook_roundtrip_t);
+    fix.ra8_test_rabook_init(&s_fixture, &ctx);
+    fix.ra8_test_rabook_populate(&s_fixture, &ctx, &rt, true);
 
     var io: RabookStreamIo = .{
         .read_data = &s_fixture.external_pool,
@@ -233,7 +234,7 @@ test "rabook_compile: stream destination exhaustion" {
 
 test "rabook_compile: external pool offsets and mode" {
     _ = c.ra8_log_set_byte_sink(internalLogSink, null);
-    var buf = c.ra8_test_rabook_buffers(&s_fixture);
+    var buf = fix.buffersAs(c.fw_rabook_buffers_t, &s_fixture);
     var ctx: c.fw_rabook_ctx_t = std.mem.zeroes(c.fw_rabook_ctx_t);
     try testing.expectEqual(c.k_ra8_ok, c.rabook_compile_init(&ctx, &buf));
     const href = c.fw_rabook_intern(&ctx, "spooled.bin");
@@ -278,7 +279,7 @@ test "rabook_compile: external pool offsets and mode" {
 
 test "rabook_compile: external pool uint32 overflow" {
     _ = c.ra8_log_set_byte_sink(internalLogSink, null);
-    var buf = c.ra8_test_rabook_buffers(&s_fixture);
+    var buf = fix.buffersAs(c.fw_rabook_buffers_t, &s_fixture);
     var ctx: c.fw_rabook_ctx_t = std.mem.zeroes(c.fw_rabook_ctx_t);
     try testing.expectEqual(c.k_ra8_ok, c.rabook_compile_init(&ctx, &buf));
     const href = c.fw_rabook_intern(&ctx, "spooled.bin");
@@ -300,7 +301,7 @@ test "rabook_compile: external pool uint32 overflow" {
 
 test "rabook_compile: external pool layout overflow" {
     _ = c.ra8_log_set_byte_sink(internalLogSink, null);
-    var buf = c.ra8_test_rabook_buffers(&s_fixture);
+    var buf = fix.buffersAs(c.fw_rabook_buffers_t, &s_fixture);
     var ctx: c.fw_rabook_ctx_t = std.mem.zeroes(c.fw_rabook_ctx_t);
     try testing.expectEqual(c.k_ra8_ok, c.rabook_compile_init(&ctx, &buf));
     const href = c.fw_rabook_intern(&ctx, "spooled.bin");

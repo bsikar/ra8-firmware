@@ -208,11 +208,9 @@ const common_suites = [_]SuiteSpec{
         \\#include "ra8_err.h"
         \\#include "ra8_img_arena.h"
         \\#include "ra8_log.h"
-        \\#include "rabook_color_parity_fixture.h"
         \\#include "stb_image.h"
         \\
         ,
-        .extra_include_dirs = &.{"../apps/shared_libs/fw_rabook_compile/tests/inc"},
     },
     .{
         .name = "test_ra8_rabook_downscale_parity",
@@ -224,10 +222,8 @@ const common_suites = [_]SuiteSpec{
         \\#include <stdint.h>
         \\#include "ra8_err.h"
         \\#include "ra8_log.h"
-        \\#include "rabook_downscale_parity_fixture.h"
         \\
         ,
-        .extra_include_dirs = &.{"../apps/shared_libs/fw_rabook_compile/tests/inc"},
     },
     .{
         .name = "test_rabook_compile",
@@ -242,10 +238,8 @@ const common_suites = [_]SuiteSpec{
         \\#include "ra8_log.h"
         \\#include "fw_rabook_xml_shim.h"
         \\#include "rabook_compile.h"
-        \\#include "rabook_compile_test_fixture.h"
         \\
         ,
-        .extra_include_dirs = &.{"../apps/shared_libs/fw_rabook_compile/tests/inc"},
         .needs_rabook_fixture = true,
     },
     .{
@@ -275,10 +269,8 @@ const common_suites = [_]SuiteSpec{
         \\#include "ra8_err.h"
         \\#include "ra8_log.h"
         \\#include "rabook_compile.h"
-        \\#include "rabook_compile_test_fixture.h"
         \\
         ,
-        .extra_include_dirs = &.{"../apps/shared_libs/fw_rabook_compile/tests/inc"},
         .needs_rabook_fixture = true,
     },
     .{
@@ -338,7 +330,6 @@ const common_suites = [_]SuiteSpec{
         \\extern const uint32_t k_realbook_golden_noimg_len;
         \\
         ,
-        .extra_include_dirs = &.{"../apps/shared_libs/fw_rabook_compile/tests/inc"},
     },
     .{
         .name = "test_rabook_pipeline_err",
@@ -427,7 +418,6 @@ const common_suites = [_]SuiteSpec{
         \\extern const uint32_t k_parity_golden_noimg_len;
         \\
         ,
-        .extra_include_dirs = &.{"../apps/shared_libs/fw_rabook_compile/tests/inc"},
     },
     .{
         .name = "test_rabook_import_m33",
@@ -452,7 +442,6 @@ const common_suites = [_]SuiteSpec{
         \\extern const uint32_t k_parity_golden_noimg_len;
         \\
         ,
-        .extra_include_dirs = &.{"../apps/shared_libs/fw_rabook_compile/tests/inc"},
     },
 };
 
@@ -470,43 +459,12 @@ pub fn wireJofAndRabookTests(b: *std.Build, ctx: special.SpecialContext) usize {
     var count: usize = 0;
     const wf = b.addWriteFiles();
 
-    const fix_hdr = wf.add("rabook_compile_fixture_c.h",
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "book.h"
-        \\#include "ra8_err.h"
-        \\#include "rabook_compile.h"
-        \\#include "rabook_compile_test_fixture.h"
-        \\
-    );
-    const fix_t: Translator = .init(b.dependency("translate_c", .{}), .{
-        .c_source_file = fix_hdr,
-        .target = ctx.target,
-        .optimize = ctx.c_optimize,
-        .link_libc = true,
-        .default_init = true,
-    });
-    fix_t.defineCMacro("RA8_OFF_TARGET", "1");
-    fix_t.defineCMacro("UNIT_TEST", "1");
-    fix_t.defineCMacro("static_assert", "_Static_assert");
-    fix_t.defineCMacro("alignas", "_Alignas");
-    fix_t.defineCMacro("alignof", "_Alignof");
-    fix_t.defineCMacro("nullptr", "((void*)0)");
-    fix_t.addIncludePath(b.path("../apps/shared_libs/fw_rabook_compile/tests/inc"));
-    addCommonTranslatorIncludes(b, fix_t, ctx.bundle.c6proto);
     const fix_mod = b.createModule(.{
         .root_source_file = b.path("../apps/shared_libs/fw_rabook_compile/tests/rabook_compile_test_fixture.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
-        .link_libc = true,
-        .sanitize_c = .off,
     });
-    fix_mod.addImport("c", fix_t.mod);
-    const fix_obj = b.addObject(.{
-        .name = "rabook_compile_test_fixture",
-        .root_module = fix_mod,
-    });
+    fix_mod.addImport("fw_rabook_compile", ctx.bundle.zig_archives.rabook_compile_mod);
 
     for (common_suites) |spec| {
         const matched = if (spec.is_fuzz)
@@ -551,7 +509,7 @@ pub fn wireJofAndRabookTests(b: *std.Build, ctx: special.SpecialContext) usize {
         mod.addImport("fw_rabook_import", ctx.bundle.zig_archives.rabook_import_mod);
         for (spec.extra_include_dirs) |inc| mod.addIncludePath(b.path(inc));
         paths.addCommonIncludes(b, mod, ctx.bundle.c6proto);
-        if (spec.needs_rabook_fixture) mod.addObject(fix_obj);
+        if (spec.needs_rabook_fixture) mod.addImport("rabook_compile_test_fixture", fix_mod);
 
         const exe = b.addTest(.{ .name = spec.name, .root_module = mod });
         exe.use_llvm = true;

@@ -65,25 +65,6 @@ elif [[ "$needs_locked_python" -eq 1 ]]; then
   die "no locked Python environment found. Run scripts/dev/setup_python.sh (or set RA8_TOOL_VENV). Refusing to run Pillow generators on a bare interpreter."
 fi
 
-resolve_clang_format() {
-  if command -v clang-format-22 >/dev/null 2>&1; then
-    command -v clang-format-22
-  elif command -v clang-format >/dev/null 2>&1; then
-    command -v clang-format
-  else
-    die "$1 needs clang-format-22 or clang-format for byte-identity"
-  fi
-}
-
-format_c_headers() {
-  local caller="$1"
-  shift
-  local formatter
-  formatter="$(resolve_clang_format "$caller")"
-  "$formatter" -i "$@"
-  /bin/bash -p scripts/dev/ra8_dev.sh comment-format --fix "$@" >/dev/null
-}
-
 work="$(mktemp -d "${TMPDIR:-/tmp}/regen-drift.XXXXXX")"
 cleanup() {
   git worktree remove --force "$work/wt" >/dev/null 2>&1 || true
@@ -102,31 +83,38 @@ gen_cmd() {
     literata_atlas) "$python_bin" scripts/gen/literata_atlas.py ;;
     bluenoise_mask) "$RA8_GEN_BIN" bluenoise-mask ;;
     chapter_map) RA8_GEN_BIN="$RA8_GEN_BIN" bash scripts/gen/build_chapter_map.sh ;;
-    comic_fixture) "$RA8_GEN_BIN" comic-fixture ;;
-    comic_large_fixture) "$RA8_GEN_BIN" comic-large-fixture ;;
+    comic_fixture)
+      "$RA8_GEN_BIN" comic-fixture
+      "${RA8_ZIG:-zig}" fmt examples/ek_ra8d2/hw_pending/ereader_comic/src/comic_pages_fixture.zig
+      ;;
+    comic_large_fixture)
+      "$RA8_GEN_BIN" comic-large-fixture
+      "${RA8_ZIG:-zig}" fmt examples/ek_ra8d2/hw_pending/ereader_comic/src/comic_large_fixture.zig
+      ;;
     manga_fixture) "$RA8_GEN_BIN" manga-fixture ;;
     unarch_xz_fixture) "$RA8_GEN_BIN" unarch-xz-fixture ;;
     rabook_gray8_fixture) "$RA8_GEN_BIN" rabook-gray8 ;;
     driver_status) "$RA8_GEN_BIN" driver-status ;;
     sbom_check) "$RA8_GEN_BIN" sbom --check ;;
     rabook_parity)
-      fixture_dir="apps/shared_libs/fw_rabook_compile/tests/inc"
+      fixture_dir="apps/shared_libs/fw_rabook_compile/tests"
       bin_dir="apps/shared_libs/fw_rabook_compile/tests/fixtures"
+      m33_fixture="examples/ek_ra8d2/hw_validated/hil/compile_on_m33/src/parity_fixture.zig"
       "$RA8_GEN_BIN" rabook-parity \
         tests/fixtures/rabook_parity \
         "$bin_dir" \
-        examples/ek_ra8d2/hw_validated/hil/compile_on_m33/inc/parity_fixture.h
+        "$m33_fixture"
       "$RA8_GEN_BIN" rabook-parity --realbook \
         tests/fixtures/rabook_realbook \
         "$bin_dir"
       "$RA8_GEN_BIN" rabook-parity --downscale \
-        "$fixture_dir/rabook_downscale_parity_fixture.h"
+        "$fixture_dir/rabook_downscale_parity_fixture.zig"
       "$RA8_GEN_BIN" rabook-parity --color \
-        "$fixture_dir/rabook_color_parity_fixture.h"
-      format_c_headers rabook_parity \
-        examples/ek_ra8d2/hw_validated/hil/compile_on_m33/inc/parity_fixture.h \
-        "$fixture_dir/rabook_downscale_parity_fixture.h" \
-        "$fixture_dir/rabook_color_parity_fixture.h"
+        "$fixture_dir/rabook_color_parity_fixture.zig"
+      "${RA8_ZIG:-zig}" fmt \
+        "$m33_fixture" \
+        "$fixture_dir/rabook_downscale_parity_fixture.zig" \
+        "$fixture_dir/rabook_color_parity_fixture.zig"
       ;;
     display_atlases) "$python_bin" scripts/gen/display_atlases.py ;;
     *) die "unknown generator $1" ;;

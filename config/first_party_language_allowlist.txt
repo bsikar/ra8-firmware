@@ -39,9 +39,6 @@ apps/shared_libs/fw_rabook_compile/inc/fw_rabook_raster.h
 apps/shared_libs/fw_rabook_compile/inc/fw_rabook_xml_shim.h
 apps/shared_libs/fw_rabook_compile/inc/rabook_compile.h
 apps/shared_libs/fw_rabook_compile/src/fw_rabook_xml_shim_test_internal.h
-apps/shared_libs/fw_rabook_compile/tests/inc/rabook_color_parity_fixture.h
-apps/shared_libs/fw_rabook_compile/tests/inc/rabook_compile_test_fixture.h
-apps/shared_libs/fw_rabook_compile/tests/inc/rabook_downscale_parity_fixture.h
 apps/shared_libs/fw_reflow/inc/ra8_img_arena.h
 apps/shared_libs/fw_reflow/inc/ra8_img_imgdec.h
 apps/shared_libs/fw_reflow/inc/ra8_stbtt_alloc.h
@@ -84,9 +81,6 @@ arch/armv8m/inc/ra8_scb.h
 arch/armv8m/inc/ra8_systick.h
 examples/ek_ra8d2/common/c6_camera_server/inc/c6_camera_server.h
 examples/ek_ra8d2/common/network_provision/inc/ra8_net_provision.h
-examples/ek_ra8d2/hw_pending/ereader_comic/inc/comic_large_fixture.h
-examples/ek_ra8d2/hw_pending/ereader_comic/inc/comic_pages_fixture.h
-examples/ek_ra8d2/hw_validated/hil/compile_on_m33/inc/parity_fixture.h
 examples/ek_ra8d2/hw_validated/hil/secure_boot_hil/inc/tf_psa_crypto_config_sb.h
 libs/fw_app/inc/fw_app.h
 libs/fw_audio/inc/fw_audio.h

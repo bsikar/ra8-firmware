@@ -15,13 +15,13 @@ fn printUsage(w: *std.Io.Writer) !void {
         \\  pinouts [--check] [--selftest]
         \\  chapter-map [--check] [--output PATH]
         \\  ereader-golden <check|update> --elf E --emulator B --golden-dir D [--out-dir O]
-        \\  comic-fixture [OUT_HEADER]
-        \\  comic-large-fixture [OUT_HEADER]
-        \\  manga-fixture [OUT_HEADER]
+        \\  comic-fixture [OUT_ZIG]
+        \\  comic-large-fixture [OUT_ZIG]
+        \\  manga-fixture [OUT_PNG]
         \\  unarch-xz-fixture
         \\  widget-icons [--check]
         \\  rabook-gray8
-        \\  rabook-parity [SRC_DIR OUT [EXAMPLE] | --realbook SRC OUT | --downscale OUT | --color OUT]
+        \\  rabook-parity [SRC_DIR OUT_DIR [EXAMPLE_ZIG] | --realbook SRC OUT_DIR | --downscale OUT_ZIG | --color OUT_ZIG]
         \\  atlas-verify
         \\
     );

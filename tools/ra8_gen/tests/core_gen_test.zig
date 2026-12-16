@@ -61,3 +61,31 @@ test "comic and manga and rabook_gray8 emitters" {
     const blob = try ra8_gen.rabook_gray8.buildBlob(a);
     try std.testing.expectEqual(@as(usize, 4785), blob.len);
 }
+
+test "pure-Zig fixture renderers emit ASCII Zig without C headers" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+
+    const cbz = try ra8_gen.comic_fixture.generateCbz(a);
+    const comic_zig = try ra8_gen.comic_fixture.renderZig(a, cbz);
+    try std.testing.expect(ra8_gen.fs_util.isAsciiString(comic_zig));
+    try std.testing.expect(std.mem.indexOf(u8, comic_zig, "pub const bytes =") != null);
+    try std.testing.expect(std.mem.indexOf(u8, comic_zig, "#include") == null);
+
+    const lcbz = try ra8_gen.comic_large_fixture.generateCbz(a);
+    const comic_large_zig = try ra8_gen.comic_large_fixture.renderZig(a, lcbz);
+    try std.testing.expect(ra8_gen.fs_util.isAsciiString(comic_large_zig));
+    try std.testing.expect(std.mem.indexOf(u8, comic_large_zig, "pub const bytes =") != null);
+    try std.testing.expect(std.mem.indexOf(u8, comic_large_zig, "#pragma once") == null);
+
+    const ds_zig = try ra8_gen.rabook_parity.generateDownscaleZig(a);
+    try std.testing.expect(ra8_gen.fs_util.isAsciiString(ds_zig));
+    try std.testing.expect(std.mem.indexOf(u8, ds_zig, "pub const s_ds_golden =") != null);
+    try std.testing.expect(std.mem.indexOf(u8, ds_zig, "#include") == null);
+
+    const color_zig = try ra8_gen.rabook_parity.generateColorZig(a);
+    try std.testing.expect(ra8_gen.fs_util.isAsciiString(color_zig));
+    try std.testing.expect(std.mem.indexOf(u8, color_zig, "pub const s_color_golden =") != null);
+    try std.testing.expect(std.mem.indexOf(u8, color_zig, "#include") == null);
+}

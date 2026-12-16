@@ -155,17 +155,18 @@ pub fn buildZip(alloc: std.mem.Allocator, members: []const ZipMember, use_deflat
     return local.toOwnedSlice(alloc);
 }
 
-pub fn emitHexCArrayRows(alloc: std.mem.Allocator, data: []const u8, bytes_per_row: usize) ![]u8 {
+pub fn emitZigByteRows(alloc: std.mem.Allocator, data: []const u8, bytes_per_row: usize) ![]u8 {
     var out: std.ArrayList(u8) = .empty;
     var i: usize = 0;
     while (i < data.len) : (i += bytes_per_row) {
         const end = @min(i + bytes_per_row, data.len);
-        try out.appendSlice(alloc, " ");
+        try out.appendSlice(alloc, "   ");
         for (data[i..end]) |b| {
             const cell = try std.fmt.allocPrint(alloc, " 0x{X:0>2},", .{b});
             try out.appendSlice(alloc, cell);
         }
         try out.append(alloc, '\n');
     }
+    if (out.items.len > 0 and out.items[out.items.len - 1] == '\n') _ = out.pop();
     return out.toOwnedSlice(alloc);
 }
