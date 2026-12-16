@@ -87,8 +87,6 @@ examples/ek_ra8d2/common/network_provision/inc/ra8_net_provision.h
 examples/ek_ra8d2/hw_pending/ereader_comic/inc/comic_large_fixture.h
 examples/ek_ra8d2/hw_pending/ereader_comic/inc/comic_pages_fixture.h
 examples/ek_ra8d2/hw_validated/hil/compile_on_m33/inc/parity_fixture.h
-examples/ek_ra8d2/hw_validated/hil/dfu_bootloader/inc/tf_psa_crypto_config_dfu.h
-examples/ek_ra8d2/hw_validated/hil/ereader_ui/inc/er_pageturn.h
 examples/ek_ra8d2/hw_validated/hil/secure_boot_hil/inc/tf_psa_crypto_config_sb.h
 libs/fw_app/inc/fw_app.h
 libs/fw_audio/inc/fw_audio.h
@@ -240,10 +238,8 @@ libs/ra8_hal/inc/ra8_dma.h
 libs/ra8_hal/inc/ra8_dmac.h
 libs/ra8_hal/inc/ra8_drw.h
 libs/ra8_hal/inc/ra8_dual_core.h
-libs/ra8_hal/inc/ra8_dual_core_job.h
 libs/ra8_hal/inc/ra8_eth.h
 libs/ra8_hal/inc/ra8_ether_phy.h
-libs/ra8_hal/inc/ra8_ethosu_shim.h
 libs/ra8_hal/inc/ra8_flash.h
 libs/ra8_hal/inc/ra8_flash_core.h
 libs/ra8_hal/inc/ra8_flash_fsp.h
@@ -455,7 +451,6 @@ soc/ra8/inc/ra8_vreg_regs.h
 soc/ra8/inc/ra8_wdt_regs.h
 tests/bench/inc/ra8_bench.h
 tests/fixtures/inc/eth_frame_fixture.h
-tests/fuzz/inc/fuzz_entry.h
 tests/misc/inc/fw_if_fs_posix_root_test.h
 tests/misc/inc/fw_if_fs_posix_test_cases.h
 tests/mocks/inc/lx_nor_fake_ram.h

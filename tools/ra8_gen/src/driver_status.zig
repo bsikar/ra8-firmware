@@ -1,8 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Generate `docs/DRIVER_STATUS.md` from tree truth (`RA8FW-1579`).
-//! Port of `scripts/gen/gen_driver_status.py`.
+//! Generate `docs/DRIVER_STATUS.md` from pure-Zig tree truth (`RA8FW-1836`).
 
 const std = @import("std");
 const fs_util = @import("fs_util.zig");
@@ -11,34 +10,72 @@ pub const artefact_rel = "docs/DRIVER_STATUS.md";
 
 pub const Driver = struct {
     name: []const u8,
-    headers: []const []const u8,
     sources: []const []const u8,
     api: usize,
     tests: []const []const u8,
     apps: []const []const u8,
 };
 
+const compound_prefixes = [_]struct { prefix: []const u8, root: []const u8 }{
+    .{ .prefix = "ra8_dotf", .root = "ra8_dotf" },
+    .{ .prefix = "ra8_i2c", .root = "ra8_i2c" },
+    .{ .prefix = "ra8_i3c", .root = "ra8_i3c" },
+    .{ .prefix = "ra8_mipi_csi", .root = "ra8_mipi_csi" },
+    .{ .prefix = "ra8_mipi_dsi", .root = "ra8_mipi_dsi" },
+    .{ .prefix = "ra8_ofs_words", .root = "ra8_ofs" },
+    .{ .prefix = "ra8_rtc", .root = "ra8_rtc" },
+    .{ .prefix = "ra8_spi_b", .root = "ra8_spi" },
+    .{ .prefix = "ra8_wdt", .root = "ra8_wdt" },
+    .{ .prefix = "ra8_xspi", .root = "ra8_xspi" },
+};
+
+const excluded_basenames = [_][]const u8{
+    "abi_common.zig",
+    "forwarders_abi.zig",
+    "periph_alias.zig",
+    "ra8_hal.zig",
+    "ra8_hal_abi.zig",
+    "root.zig",
+    "standalone_ra8_hal_options.zig",
+    "zig_api.zig",
+};
+
+fn isExcludedSource(rel_path: []const u8) bool {
+    const base = std.fs.path.basename(rel_path);
+    for (excluded_basenames) |name| {
+        if (std.mem.eql(u8, base, name)) return true;
+    }
+    return std.mem.endsWith(u8, base, "_regs.zig") or
+        std.mem.endsWith(u8, base, "_test.zig") or
+        std.mem.endsWith(u8, base, "_internal.zig");
+}
+
+fn isPublicSurfaceSource(rel_path: []const u8) bool {
+    return std.mem.indexOfScalar(u8, rel_path, '/') == null or
+        std.mem.startsWith(u8, rel_path, "zig_api/");
+}
+
+fn isZigFile(name: []const u8) bool {
+    return std.mem.endsWith(u8, name, ".zig");
+}
+
 fn extends(name: []const u8, root: []const u8) bool {
     if (std.mem.eql(u8, name, root)) return true;
     return name.len > root.len and std.mem.startsWith(u8, name, root) and name[root.len] == '_';
 }
 
-fn isDriverHeader(name: []const u8) bool {
-    if (!std.mem.endsWith(u8, name, ".h")) return false;
-    if (std.mem.endsWith(u8, name, "_regs.h")) return false;
-    if (std.mem.endsWith(u8, name, "_internal.h")) return false;
-    return true;
-}
-
-fn isSourceFile(name: []const u8) bool {
-    return std.mem.endsWith(u8, name, ".c") or std.mem.endsWith(u8, name, ".cpp");
-}
-
-fn stem(filename: []const u8) []const u8 {
-    if (std.fs.path.extension(filename).len > 0) {
-        return filename[0 .. filename.len - std.fs.path.extension(filename).len];
+fn normalizedStem(alloc: std.mem.Allocator, rel_path: []const u8) ![]const u8 {
+    const base = std.fs.path.basename(rel_path);
+    var s = if (std.mem.endsWith(u8, base, ".zig")) base[0 .. base.len - 4] else base;
+    if (std.mem.endsWith(u8, s, "_abi")) s = s[0 .. s.len - 4];
+    const prefixed = if (std.mem.startsWith(u8, s, "ra8_"))
+        s
+    else
+        try std.fmt.allocPrint(alloc, "ra8_{s}", .{s});
+    for (compound_prefixes) |cp| {
+        if (extends(prefixed, cp.prefix)) return cp.root;
     }
-    return filename;
+    return prefixed;
 }
 
 fn strLenDesc(_: void, a: []const u8, b: []const u8) bool {
@@ -51,13 +88,6 @@ fn ownerOf(name: []const u8, ordered_roots: []const []const u8) ?[]const u8 {
         if (extends(name, r)) return r;
     }
     return null;
-}
-
-fn sourceOwner(alloc: std.mem.Allocator, name_stem: []const u8, ordered_roots: []const []const u8) !?[]const u8 {
-    if (ownerOf(name_stem, ordered_roots)) |r| return r;
-    const prefixed = try std.fmt.allocPrint(alloc, "ra8_{s}", .{name_stem});
-    defer alloc.free(prefixed);
-    return ownerOf(prefixed, ordered_roots);
 }
 
 fn familyRoots(alloc: std.mem.Allocator, names: []const []const u8) ![]const []const u8 {
@@ -79,42 +109,131 @@ fn familyRoots(alloc: std.mem.Allocator, names: []const []const u8) ![]const []c
 fn stripComments(alloc: std.mem.Allocator, text: []const u8) ![]u8 {
     var out: std.ArrayList(u8) = .empty;
     var i: usize = 0;
+    var at_line_start = true;
+    var in_multiline_str = false;
+    var in_str = false;
     while (i < text.len) {
-        if (i + 1 < text.len and text[i] == '/' and text[i + 1] == '*') {
-            i += 2;
-            while (i + 1 < text.len and !(text[i] == '*' and text[i + 1] == '/')) : (i += 1) {}
-            if (i + 1 < text.len) i += 2 else i = text.len;
-            try out.append(alloc, ' ');
-        } else if (i + 1 < text.len and text[i] == '/' and text[i + 1] == '/') {
+        const ch = text[i];
+        if (ch == '\n') {
+            in_str = false;
+            in_multiline_str = false;
+            at_line_start = true;
+            try out.append(alloc, '\n');
+            i += 1;
+            continue;
+        }
+        if (at_line_start and (ch == ' ' or ch == '\t' or ch == '\r')) {
+            try out.append(alloc, ch);
+            i += 1;
+            continue;
+        }
+        if (at_line_start) {
+            at_line_start = false;
+            if (i + 1 < text.len and ch == '\\' and text[i + 1] == '\\') {
+                in_multiline_str = true;
+            }
+        }
+        if (in_multiline_str) {
+            try out.append(alloc, ch);
+            i += 1;
+            continue;
+        }
+        if (in_str) {
+            try out.append(alloc, ch);
+            if (ch == '\\' and i + 1 < text.len and text[i + 1] != '\n') {
+                try out.append(alloc, text[i + 1]);
+                i += 2;
+                continue;
+            }
+            if (ch == '"') in_str = false;
+            i += 1;
+            continue;
+        }
+        if (ch == '"') {
+            in_str = true;
+            try out.append(alloc, ch);
+            i += 1;
+        } else if (ch == '/' and i + 1 < text.len and text[i + 1] == '/') {
             i += 2;
             while (i < text.len and text[i] != '\n') : (i += 1) {}
             try out.append(alloc, ' ');
         } else {
-            try out.append(alloc, text[i]);
+            try out.append(alloc, ch);
             i += 1;
         }
     }
     return out.toOwnedSlice(alloc);
 }
 
-fn isIdentBody(c: u8) bool {
-    return (c >= 'a' and c <= 'z') or (c >= '0' and c <= '9') or c == '_';
+fn isIdentStart(c: u8) bool {
+    return (c >= 'a' and c <= 'z') or (c >= 'A' and c <= 'Z') or c == '_';
 }
 
-fn isIdentBoundary(c: u8) bool {
-    return !((c >= 'a' and c <= 'z') or (c >= 'A' and c <= 'Z') or (c >= '0' and c <= '9') or c == '_');
+fn isIdentChar(c: u8) bool {
+    return isIdentStart(c) or (c >= '0' and c <= '9');
+}
+
+fn isSpace(c: u8) bool {
+    return c == ' ' or c == '\t' or c == '\r' or c == '\n';
+}
+
+fn scanDeclFns(text: []const u8, ctx: anytype, comptime onIdent: fn (@TypeOf(ctx), []const u8) anyerror!void) !void {
+    var prev1: []const u8 = "";
+    var prev2: []const u8 = "";
+    var expect_fn_name = false;
+    var i: usize = 0;
+    while (i < text.len) {
+        const ch = text[i];
+        if (isSpace(ch)) {
+            i += 1;
+        } else if (isIdentStart(ch)) {
+            const start = i;
+            i += 1;
+            while (i < text.len and isIdentChar(text[i])) : (i += 1) {}
+            const tok = text[start..i];
+            if (expect_fn_name) {
+                expect_fn_name = false;
+                var j = i;
+                while (j < text.len and isSpace(text[j])) : (j += 1) {}
+                if (j < text.len and text[j] == '(' and
+                    !std.mem.startsWith(u8, tok, "priv_") and
+                    !std.mem.startsWith(u8, tok, "test_"))
+                {
+                    try onIdent(ctx, tok);
+                }
+                prev2 = "";
+                prev1 = "";
+            } else if (std.mem.eql(u8, tok, "fn")) {
+                const is_exported = std.mem.eql(u8, prev1, "pub") or
+                    std.mem.eql(u8, prev1, "export") or
+                    (std.mem.eql(u8, prev1, "inline") and
+                        (std.mem.eql(u8, prev2, "pub") or std.mem.eql(u8, prev2, "export")));
+                expect_fn_name = is_exported;
+                prev2 = prev1;
+                prev1 = tok;
+            } else {
+                prev2 = prev1;
+                prev1 = tok;
+            }
+        } else {
+            expect_fn_name = false;
+            prev2 = "";
+            prev1 = "";
+            i += 1;
+        }
+    }
 }
 
 fn scanCalls(text: []const u8, ctx: anytype, comptime onIdent: fn (@TypeOf(ctx), []const u8) anyerror!void) !void {
     var i: usize = 0;
     while (i < text.len) {
-        if (text[i] >= 'a' and text[i] <= 'z' and (i == 0 or isIdentBoundary(text[i - 1]))) {
+        if (text[i] >= 'a' and text[i] <= 'z' and (i == 0 or !isIdentChar(text[i - 1]))) {
             const start = i;
             i += 1;
-            while (i < text.len and isIdentBody(text[i])) : (i += 1) {}
+            while (i < text.len and (isIdentChar(text[i]) and !(text[i] >= 'A' and text[i] <= 'Z'))) : (i += 1) {}
             const ident = text[start..i];
             var j = i;
-            while (j < text.len and (text[j] == ' ' or text[j] == '\t' or text[j] == '\r' or text[j] == '\n' or text[j] == 0x0b or text[j] == 0x0c)) : (j += 1) {}
+            while (j < text.len and isSpace(text[j])) : (j += 1) {}
             if (j < text.len and text[j] == '(') {
                 try onIdent(ctx, ident);
             }
@@ -124,28 +243,14 @@ fn scanCalls(text: []const u8, ctx: anytype, comptime onIdent: fn (@TypeOf(ctx),
     }
 }
 
-fn listSortedFiles(alloc: std.mem.Allocator, io: std.Io, dir_path: []const u8, comptime pred: fn ([]const u8) bool) ![]const []const u8 {
-    var dir = std.Io.Dir.cwd().openDir(io, dir_path, .{ .iterate = true }) catch return &.{};
-    defer dir.close(io);
-    var list: std.ArrayList([]const u8) = .empty;
-    var it = dir.iterate();
-    while (try it.next(io)) |entry| {
-        if (entry.kind == .file and pred(entry.name)) {
-            try list.append(alloc, try alloc.dupe(u8, entry.name));
-        }
-    }
-    std.mem.sort([]const u8, list.items, {}, fs_util.strLess);
-    return list.toOwnedSlice(alloc);
-}
-
-fn walkSortedSourceFiles(alloc: std.mem.Allocator, io: std.Io, base_path: []const u8) ![]const []const u8 {
+fn walkSortedZigFiles(alloc: std.mem.Allocator, io: std.Io, base_path: []const u8) ![]const []const u8 {
     var dir = std.Io.Dir.cwd().openDir(io, base_path, .{ .iterate = true }) catch return &.{};
     defer dir.close(io);
     var list: std.ArrayList([]const u8) = .empty;
     var walker = try dir.walk(alloc);
     defer walker.deinit();
     while (try walker.next(io)) |entry| {
-        if (entry.kind == .file and isSourceFile(entry.basename)) {
+        if (entry.kind == .file and isZigFile(entry.basename)) {
             const normalized = try alloc.dupe(u8, entry.path);
             for (normalized) |*c| {
                 if (c.* == '\\') c.* = '/';
@@ -169,207 +274,204 @@ fn appDirectoryName(alloc: std.mem.Allocator, io: std.Io, root: []const u8, app_
     return null;
 }
 
+const CallCtx = struct {
+    alloc: std.mem.Allocator,
+    ordered: []const []const u8,
+    idx_map: *std.StringHashMapUnmanaged(usize),
+    sym_map: *std.StringHashMapUnmanaged(usize),
+    sets: []std.StringHashMapUnmanaged(void),
+    key: []const u8,
+};
+
+fn onCall(c: CallCtx, sym: []const u8) !void {
+    const target_idx: ?usize = c.sym_map.get(sym) orelse if (ownerOf(sym, c.ordered)) |own| c.idx_map.get(own) else null;
+    if (target_idx) |idx| {
+        if (!c.sets[idx].contains(c.key)) {
+            try c.sets[idx].put(c.alloc, c.key, {});
+        }
+    }
+}
+
+fn collectApiSyms(
+    alloc: std.mem.Allocator,
+    io: std.Io,
+    src_dir: []const u8,
+    src_lists: []const std.ArrayList([]const u8),
+    has_public: []const bool,
+    api_sets: []std.StringHashMapUnmanaged(void),
+    sym_to_idx: *std.StringHashMapUnmanaged(usize),
+) !void {
+    const ApiCtx = struct {
+        alloc: std.mem.Allocator,
+        idx: usize,
+        set: *std.StringHashMapUnmanaged(void),
+        sym_map: *std.StringHashMapUnmanaged(usize),
+    };
+    const onApi = struct {
+        fn handle(c: ApiCtx, sym: []const u8) !void {
+            try c.set.put(c.alloc, sym, {});
+            if (!c.sym_map.contains(sym)) try c.sym_map.put(c.alloc, sym, c.idx);
+        }
+    }.handle;
+
+    for (0..src_lists.len) |i| {
+        const use_public_only = has_public[i];
+        for (src_lists[i].items) |rel| {
+            if (use_public_only and !isPublicSurfaceSource(rel)) continue;
+            const full_src = try fs_util.joinRel(alloc, src_dir, rel);
+            const raw = fs_util.readFileAlloc(alloc, io, full_src, 8 * 1024 * 1024) catch continue;
+            const stripped = try stripComments(alloc, raw);
+            try scanDeclFns(stripped, ApiCtx{ .alloc = alloc, .idx = i, .set = &api_sets[i], .sym_map = sym_to_idx }, onApi);
+        }
+    }
+}
+
+fn collectCallSites(
+    alloc: std.mem.Allocator,
+    io: std.Io,
+    root: []const u8,
+    ordered: []const []const u8,
+    root_idx_map: *std.StringHashMapUnmanaged(usize),
+    sym_to_idx: *std.StringHashMapUnmanaged(usize),
+    test_sets: []std.StringHashMapUnmanaged(void),
+    app_sets: []std.StringHashMapUnmanaged(void),
+) !void {
+    const tests_base = try fs_util.joinRel(alloc, root, "tests");
+    for (try walkSortedZigFiles(alloc, io, tests_base)) |rel| {
+        const full = try fs_util.joinRel(alloc, tests_base, rel);
+        const raw = fs_util.readFileAlloc(alloc, io, full, 16 * 1024 * 1024) catch continue;
+        const stripped = try stripComments(alloc, raw);
+        const key = try std.fmt.allocPrint(alloc, "tests/{s}", .{rel});
+        try scanCalls(stripped, CallCtx{
+            .alloc = alloc,
+            .ordered = ordered,
+            .idx_map = root_idx_map,
+            .sym_map = sym_to_idx,
+            .sets = test_sets,
+            .key = key,
+        }, onCall);
+    }
+
+    for ([_][]const u8{ "examples", "apps" }) |app_root| {
+        const base = try fs_util.joinRel(alloc, root, app_root);
+        for (try walkSortedZigFiles(alloc, io, base)) |rel| {
+            const app_name = (try appDirectoryName(alloc, io, root, app_root, rel)) orelse continue;
+            const full = try fs_util.joinRel(alloc, base, rel);
+            const raw = fs_util.readFileAlloc(alloc, io, full, 16 * 1024 * 1024) catch continue;
+            const stripped = try stripComments(alloc, raw);
+            try scanCalls(stripped, CallCtx{
+                .alloc = alloc,
+                .ordered = ordered,
+                .idx_map = root_idx_map,
+                .sym_map = sym_to_idx,
+                .sets = app_sets,
+                .key = app_name,
+            }, onCall);
+        }
+    }
+}
+
+fn sortedSetKeys(alloc: std.mem.Allocator, set: *std.StringHashMapUnmanaged(void)) ![]const []const u8 {
+    var list: std.ArrayList([]const u8) = .empty;
+    var it = set.keyIterator();
+    while (it.next()) |k| try list.append(alloc, k.*);
+    std.mem.sort([]const u8, list.items, {}, fs_util.strLess);
+    return list.toOwnedSlice(alloc);
+}
+
 pub fn collect(alloc: std.mem.Allocator, io: std.Io, root: []const u8) ![]Driver {
-    const inc_dir = try fs_util.joinRel(alloc, root, "libs/ra8_hal/inc");
     const src_dir = try fs_util.joinRel(alloc, root, "libs/ra8_hal/src");
-    const pub_hdrs = try listSortedFiles(alloc, io, inc_dir, isDriverHeader);
-    const srcs = try listSortedFiles(alloc, io, src_dir, isSourceFile);
+    const all_srcs = try walkSortedZigFiles(alloc, io, src_dir);
 
-    var hdr_stems: std.StringHashMapUnmanaged(void) = .empty;
-    var hdr_stem_list: std.ArrayList([]const u8) = .empty;
-    for (pub_hdrs) |h| {
-        const s = stem(h);
-        if (!hdr_stems.contains(s)) {
-            try hdr_stems.put(alloc, s, {});
-            try hdr_stem_list.append(alloc, s);
+    var stem_map: std.StringHashMapUnmanaged(void) = .empty;
+    var stem_list: std.ArrayList([]const u8) = .empty;
+    var driver_srcs: std.ArrayList([]const u8) = .empty;
+    for (all_srcs) |rel| {
+        if (isExcludedSource(rel)) continue;
+        try driver_srcs.append(alloc, rel);
+        const s = try normalizedStem(alloc, rel);
+        if (!stem_map.contains(s)) {
+            try stem_map.put(alloc, s, {});
+            try stem_list.append(alloc, s);
         }
     }
-    const hdr_roots = try familyRoots(alloc, hdr_stem_list.items);
-    const ordered_hdr = try alloc.dupe([]const u8, hdr_roots);
-    std.mem.sort([]const u8, ordered_hdr, {}, strLenDesc);
 
-    var orphan_map: std.StringHashMapUnmanaged(void) = .empty;
-    var orphan_list: std.ArrayList([]const u8) = .empty;
-    for (srcs) |s| {
-        const st = stem(s);
-        if (try sourceOwner(alloc, st, ordered_hdr) == null and !orphan_map.contains(st)) {
-            try orphan_map.put(alloc, st, {});
-            try orphan_list.append(alloc, st);
-        }
-    }
-    const orphan_roots = try familyRoots(alloc, orphan_list.items);
-
-    var all_map: std.StringHashMapUnmanaged(void) = .empty;
-    var roots_list: std.ArrayList([]const u8) = .empty;
-    for (hdr_roots) |r| {
-        if (!all_map.contains(r)) {
-            try all_map.put(alloc, r, {});
-            try roots_list.append(alloc, r);
-        }
-    }
-    for (orphan_roots) |r| {
-        if (!all_map.contains(r)) {
-            try all_map.put(alloc, r, {});
-            try roots_list.append(alloc, r);
-        }
-    }
-    std.mem.sort([]const u8, roots_list.items, {}, fs_util.strLess);
-    const roots = roots_list.items;
+    const roots = try familyRoots(alloc, stem_list.items);
     const ordered = try alloc.dupe([]const u8, roots);
     std.mem.sort([]const u8, ordered, {}, strLenDesc);
 
     var root_idx_map: std.StringHashMapUnmanaged(usize) = .empty;
     for (roots, 0..) |r, idx| try root_idx_map.put(alloc, r, idx);
 
-    const hdr_lists = try alloc.alloc(std.ArrayList([]const u8), roots.len);
     const src_lists = try alloc.alloc(std.ArrayList([]const u8), roots.len);
+    const api_sets = try alloc.alloc(std.StringHashMapUnmanaged(void), roots.len);
+    const has_public = try alloc.alloc(bool, roots.len);
     const test_sets = try alloc.alloc(std.StringHashMapUnmanaged(void), roots.len);
     const app_sets = try alloc.alloc(std.StringHashMapUnmanaged(void), roots.len);
-    for (0..roots.len) |i| {
-        hdr_lists[i] = .empty;
-        src_lists[i] = .empty;
-        test_sets[i] = .empty;
-        app_sets[i] = .empty;
-    }
+    @memset(src_lists, .empty);
+    @memset(api_sets, .empty);
+    @memset(has_public, false);
+    @memset(test_sets, .empty);
+    @memset(app_sets, .empty);
 
-    for (pub_hdrs) |h| {
-        if (ownerOf(stem(h), ordered)) |own| {
+    for (driver_srcs.items) |rel| {
+        if (ownerOf(try normalizedStem(alloc, rel), ordered)) |own| {
             const idx = root_idx_map.get(own).?;
-            try hdr_lists[idx].append(alloc, try std.fmt.allocPrint(alloc, "libs/ra8_hal/inc/{s}", .{h}));
-        }
-    }
-    for (srcs) |s| {
-        if (try sourceOwner(alloc, stem(s), ordered)) |own| {
-            const idx = root_idx_map.get(own).?;
-            try src_lists[idx].append(alloc, try std.fmt.allocPrint(alloc, "libs/ra8_hal/src/{s}", .{s}));
+            try src_lists[idx].append(alloc, rel);
+            if (isPublicSurfaceSource(rel)) has_public[idx] = true;
         }
     }
 
-    const tests_base = try fs_util.joinRel(alloc, root, "tests");
-    const test_files = try walkSortedSourceFiles(alloc, io, tests_base);
-    const Ctx = struct {
-        alloc: std.mem.Allocator,
-        ordered: []const []const u8,
-        idx_map: *std.StringHashMapUnmanaged(usize),
-        sets: []std.StringHashMapUnmanaged(void),
-        key: []const u8,
-    };
-    const onCall = struct {
-        fn handle(c: Ctx, sym: []const u8) !void {
-            if (ownerOf(sym, c.ordered)) |own| {
-                const idx = c.idx_map.get(own).?;
-                if (!c.sets[idx].contains(c.key)) {
-                    try c.sets[idx].put(c.alloc, c.key, {});
-                }
-            }
-        }
-    }.handle;
-
-    for (test_files) |rel| {
-        const full = try fs_util.joinRel(alloc, tests_base, rel);
-        const text = fs_util.readFileAlloc(alloc, io, full, 16 * 1024 * 1024) catch continue;
-        const key = try std.fmt.allocPrint(alloc, "tests/{s}", .{rel});
-        try scanCalls(text, Ctx{ .alloc = alloc, .ordered = ordered, .idx_map = &root_idx_map, .sets = test_sets, .key = key }, onCall);
-    }
-
-    for ([_][]const u8{ "examples", "apps" }) |app_root| {
-        const base = try fs_util.joinRel(alloc, root, app_root);
-        const files = try walkSortedSourceFiles(alloc, io, base);
-        for (files) |rel| {
-            const app_name = (try appDirectoryName(alloc, io, root, app_root, rel)) orelse continue;
-            const full = try fs_util.joinRel(alloc, base, rel);
-            const text = fs_util.readFileAlloc(alloc, io, full, 16 * 1024 * 1024) catch continue;
-            try scanCalls(text, Ctx{ .alloc = alloc, .ordered = ordered, .idx_map = &root_idx_map, .sets = app_sets, .key = app_name }, onCall);
-        }
-    }
+    var sym_to_idx: std.StringHashMapUnmanaged(usize) = .empty;
+    try collectApiSyms(alloc, io, src_dir, src_lists, has_public, api_sets, &sym_to_idx);
+    try collectCallSites(alloc, io, root, ordered, &root_idx_map, &sym_to_idx, test_sets, app_sets);
 
     const drivers = try alloc.alloc(Driver, roots.len);
     for (roots, 0..) |name, i| {
-        var api_set: std.StringHashMapUnmanaged(void) = .empty;
-        const ApiCtx = struct {
-            alloc: std.mem.Allocator,
-            prefix: []const u8,
-            set: *std.StringHashMapUnmanaged(void),
-        };
-        const onApi = struct {
-            fn handle(c: ApiCtx, sym: []const u8) !void {
-                if (std.mem.startsWith(u8, sym, c.prefix)) {
-                    try c.set.put(c.alloc, sym, {});
-                }
-            }
-        }.handle;
-        const pfx = try std.fmt.allocPrint(alloc, "{s}_", .{name});
-        for (hdr_lists[i].items) |rel_hdr| {
-            const full_hdr = try fs_util.joinRel(alloc, root, rel_hdr);
-            const raw = fs_util.readFileAlloc(alloc, io, full_hdr, 8 * 1024 * 1024) catch continue;
-            const stripped = try stripComments(alloc, raw);
-            try scanCalls(stripped, ApiCtx{ .alloc = alloc, .prefix = pfx, .set = &api_set }, onApi);
-        }
-
-        var t_list: std.ArrayList([]const u8) = .empty;
-        var tit = test_sets[i].keyIterator();
-        while (tit.next()) |k| try t_list.append(alloc, k.*);
-        std.mem.sort([]const u8, t_list.items, {}, fs_util.strLess);
-
-        var a_list: std.ArrayList([]const u8) = .empty;
-        var ait = app_sets[i].keyIterator();
-        while (ait.next()) |k| try a_list.append(alloc, k.*);
-        std.mem.sort([]const u8, a_list.items, {}, fs_util.strLess);
-
         drivers[i] = .{
             .name = name,
-            .headers = hdr_lists[i].items,
             .sources = src_lists[i].items,
-            .api = api_set.count(),
-            .tests = t_list.items,
-            .apps = a_list.items,
+            .api = api_sets[i].count(),
+            .tests = try sortedSetKeys(alloc, &test_sets[i]),
+            .apps = try sortedSetKeys(alloc, &app_sets[i]),
         };
     }
     return drivers;
 }
 
 const header_text =
-    \\<!-- GENERATED by scripts/gen/gen_driver_status.py -- do not edit by hand. -->
+    \\<!-- GENERATED by ra8_gen driver-status -- do not edit by hand. -->
     \\
     \\# Driver status
     \\
-    \\Every driver in `libs/ra8_hal`, and what the tree says about it. Regenerate with:
+    \\Every pure-Zig driver in `libs/ra8_hal`, and what the tree says about it. Regenerate with:
     \\
     \\```sh
-    \\python3 scripts/gen/gen_driver_status.py
+    \\zig build gen-tool && ./zig-out/bin/ra8_gen driver-status
     \\```
     \\
-    \\The `artefact-freshness` gate fails when the committed copy drifts from a fresh
-    \\run, so this page cannot rot the way its hand-maintained predecessor did -- that
-    \\one ended up naming 33 deleted source files and a library that no longer existed.
+    \\The `regen-drift` gate fails when the committed copy drifts from a fresh
+    \\run, so this page cannot rot.
     \\
     \\**It carries only what is derivable.** Status beyond tree-derivable facts -- FSP
     \\parity, whether a driver has run on real silicon, when it was last audited -- is
-    \\written down nowhere the generator can read, so it is not guessed at here. That
-    \\belongs in the [issue tracker](https://github.com/bsikar/ra8-firmware/issues).
+    \\not guessed at here.
     \\
-    \\A driver is a source FAMILY: `ra8_ceu.c`, with the
-    \\headers `ra8_ceu.h`, `ra8_ceu_api.h` and `ra8_ceu_types.h`, are one row. The
-    \\family root is the shortest header name no other is a prefix of, matched at an
-    \\underscore boundary so `ra8_etha` stays separate from `ra8_eth`. A source whose
-    \\name predates the `ra8_` file convention (`adc.c`, `gpio.c`) is matched by its
-    \\prefixed name too; one that matches no header family gets a row of its own.
+    \\A driver is a pure-Zig FAMILY under `libs/ra8_hal/src`: `<driver>_abi.zig`,
+    \\`internal/<driver>.zig`, and `zig_api/<driver>.zig` belong to one row. The
+    \\family root is the shortest stem no other is a prefix of, matched at an
+    \\underscore boundary so `ra8_etha` stays separate from `ra8_eth`.
     \\
     \\Where each column comes from:
     \\
-    \\- **Src** / **Hdr** -- files in the family under `libs/ra8_hal/src` and
-    \\  `libs/ra8_hal/inc`. The HUM-derived `*_regs.h` layouts and module-private
-    \\  `*_internal.h` headers are not drivers and are excluded.
-    \\- **API** -- distinct `<driver>_*` functions those headers declare, comments
-    \\  stripped first.
-    \\- **Tests** -- files under `tests/` naming at least one of the driver's symbols.
-    \\  Matched by content rather than filename, so a driver exercised from a
-    \\  differently-named suite is not reported as untested.
-    \\- **Apps** -- app directories under `examples/` (and `apps/`, when present)
-    \\  naming one of its symbols.
-    \\
-    \\A driver with no sources is a contract declared but not implemented here. One
-    \\with no tests and no apps is exactly the gap this page exists to make visible.
+    \\- **Src** -- `.zig` driver files in the family under `libs/ra8_hal/src/`
+    \\  (excluding infrastructure helpers and register maps).
+    \\- **API** -- distinct exported/public `fn` declarations (`export fn` / `pub fn`,
+    \\  excluding `priv_*`), comments stripped first.
+    \\- **Tests** -- `.zig` files under `tests/` calling at least one of the driver's
+    \\  symbols. Matched by content rather than filename.
+    \\- **Apps** -- app directories under `examples/` and `apps/` calling one of its
+    \\  symbols.
     \\
     \\
 ;
@@ -378,28 +480,26 @@ pub fn render(alloc: std.mem.Allocator, drivers: []const Driver) ![]u8 {
     var tested: usize = 0;
     var used: usize = 0;
     var untouched: usize = 0;
-    var headerless: usize = 0;
     for (drivers) |d| {
         if (d.tests.len > 0) tested += 1;
         if (d.apps.len > 0) used += 1;
         if (d.tests.len == 0 and d.apps.len == 0) untouched += 1;
-        if (d.sources.len == 0) headerless += 1;
     }
 
     var buf: std.ArrayList(u8) = .empty;
     try buf.appendSlice(alloc, header_text);
     const summary = try std.fmt.allocPrint(
         alloc,
-        "{d} drivers: {d} named by a host test, {d} named by an app, {d} by neither, {d} declared but not implemented here.\n\n",
-        .{ drivers.len, tested, used, untouched, headerless },
+        "{d} drivers: {d} named by a host test, {d} named by an app, {d} by neither.\n\n",
+        .{ drivers.len, tested, used, untouched },
     );
     try buf.appendSlice(alloc, summary);
-    try buf.appendSlice(alloc, "| Driver | Src | Hdr | API | Tests | Apps |\n|---|---:|---:|---:|---:|---:|\n");
+    try buf.appendSlice(alloc, "| Driver | Src | API | Tests | Apps |\n|---|---:|---:|---:|---:|\n");
     for (drivers) |d| {
         const line = try std.fmt.allocPrint(
             alloc,
-            "| `{s}` | {d} | {d} | {d} | {d} | {d} |\n",
-            .{ d.name, d.sources.len, d.headers.len, d.api, d.tests.len, d.apps.len },
+            "| `{s}` | {d} | {d} | {d} | {d} |\n",
+            .{ d.name, d.sources.len, d.api, d.tests.len, d.apps.len },
         );
         try buf.appendSlice(alloc, line);
     }
@@ -450,23 +550,27 @@ pub fn run(alloc: std.mem.Allocator, io: std.Io, args: []const []const u8, out: 
 }
 
 pub fn runSelftestOnRoot(alloc: std.mem.Allocator, io: std.Io, tmp_root: []const u8) !usize {
-    const inc = try fs_util.joinRel(alloc, tmp_root, "libs/ra8_hal/inc");
     const src = try fs_util.joinRel(alloc, tmp_root, "libs/ra8_hal/src");
-    try std.Io.Dir.cwd().createDirPath(io, inc);
+    const internal = try fs_util.joinRel(alloc, tmp_root, "libs/ra8_hal/src/internal");
     try std.Io.Dir.cwd().createDirPath(io, src);
+    try std.Io.Dir.cwd().createDirPath(io, internal);
 
-    try fs_util.writeFile(io, try fs_util.joinRel(alloc, inc, "ra8_foo.h"), "#pragma once\n#include \"ra8_foo_api.h\"\n");
-    try fs_util.writeFile(io, try fs_util.joinRel(alloc, inc, "ra8_foo_api.h"), "#pragma once\nra8_err_t ra8_foo_init(void);\nra8_err_t ra8_foo_read(int x);\n/* ra8_foo_ghost() only appears in prose. */\n");
-    try fs_util.writeFile(io, try fs_util.joinRel(alloc, src, "ra8_foo.c"), "void ra8_foo_init(void) {}\n");
-    try fs_util.writeFile(io, try fs_util.joinRel(alloc, src, "ra8_foo_dma.c"), "void ra8_foo_dma(void) {}\n");
-    try fs_util.writeFile(io, try fs_util.joinRel(alloc, inc, "ra8_fooa.h"), "#pragma once\nra8_err_t ra8_fooa_init(void);\n");
-    try fs_util.writeFile(io, try fs_util.joinRel(alloc, src, "ra8_fooa.c"), "void ra8_fooa_init(void) {}\n");
-    try fs_util.writeFile(io, try fs_util.joinRel(alloc, inc, "ra8_bar.h"), "#pragma once\nra8_err_t ra8_bar_init(void);\n");
-    try fs_util.writeFile(io, try fs_util.joinRel(alloc, inc, "ra8_foo_regs.h"), "#pragma once\n");
-    try fs_util.writeFile(io, try fs_util.joinRel(alloc, inc, "ra8_foo_internal.h"), "#pragma once\n");
-    try fs_util.writeFile(io, try fs_util.joinRel(alloc, tmp_root, "tests/src/test_something_else.c"), "void t(void) { ra8_foo_init(); }\n");
+    try fs_util.writeFile(io, try fs_util.joinRel(alloc, src, "foo_abi.zig"),
+        \\export fn ra8_foo_init() u16 { return 0; }
+        \\pub export fn ra8_foo_read(_: i32) u16 { return 0; }
+        \\export fn priv_ra8_foo_secret() void {}
+        \\// pub fn ra8_foo_ghost() void {}
+        \\
+    );
+    try fs_util.writeFile(io, try fs_util.joinRel(alloc, internal, "foo.zig"), "pub fn helper() void {}\n");
+    try fs_util.writeFile(io, try fs_util.joinRel(alloc, src, "foo_dma_abi.zig"), "export fn ra8_foo_dma() void {}\n");
+    try fs_util.writeFile(io, try fs_util.joinRel(alloc, src, "fooa_abi.zig"), "export fn ra8_fooa_init() void {}\n");
+    try fs_util.writeFile(io, try fs_util.joinRel(alloc, src, "bar_abi.zig"), "export fn ra8_bar_init() void {}\n");
+    try fs_util.writeFile(io, try fs_util.joinRel(alloc, src, "foo_regs.zig"), "pub const x: u32 = 1;\n");
+    try fs_util.writeFile(io, try fs_util.joinRel(alloc, src, "abi_common.zig"), "pub fn log() void {}\n");
+    try fs_util.writeFile(io, try fs_util.joinRel(alloc, tmp_root, "tests/src/test_something_else.zig"), "test \"t\" { _ = ra8_foo_init(); }\n");
     try fs_util.writeFile(io, try fs_util.joinRel(alloc, tmp_root, "examples/tier/blinky/app.zon"), ".{ .name = \"blinky\" }\n");
-    try fs_util.writeFile(io, try fs_util.joinRel(alloc, tmp_root, "examples/tier/blinky/src/main.c"), "int main(void) { ra8_foo_read(1); }\n");
+    try fs_util.writeFile(io, try fs_util.joinRel(alloc, tmp_root, "examples/tier/blinky/src/main.zig"), "pub fn main() void { _ = ra8_foo_read(1); }\n");
 
     const drivers = try collect(alloc, io, tmp_root);
     const page = try render(alloc, drivers);
@@ -476,13 +580,12 @@ pub fn runSelftestOnRoot(alloc: std.mem.Allocator, io: std.Io, tmp_root: []const
     var failures: usize = 0;
     const checks = [_]bool{
         map.count() == 3 and map.contains("ra8_foo") and map.contains("ra8_fooa") and map.contains("ra8_bar"),
-        !map.contains("ra8_foo_regs"),
-        map.get("ra8_fooa").?.sources.len != 0,
-        map.get("ra8_foo").?.sources.len == 2,
-        map.get("ra8_foo").?.headers.len == 2,
-        map.get("ra8_foo").?.api == 2,
-        map.get("ra8_bar").?.sources.len == 0,
-        map.get("ra8_foo").?.tests.len == 1 and std.mem.eql(u8, map.get("ra8_foo").?.tests[0], "tests/src/test_something_else.c"),
+        !map.contains("ra8_foo_regs") and !map.contains("ra8_abi_common"),
+        map.get("ra8_fooa").?.sources.len == 1,
+        map.get("ra8_foo").?.sources.len == 3,
+        map.get("ra8_foo").?.api == 3,
+        map.get("ra8_bar").?.api == 1,
+        map.get("ra8_foo").?.tests.len == 1 and std.mem.eql(u8, map.get("ra8_foo").?.tests[0], "tests/src/test_something_else.zig"),
         map.get("ra8_foo").?.apps.len == 1 and std.mem.eql(u8, map.get("ra8_foo").?.apps[0], "blinky"),
         map.get("ra8_bar").?.tests.len == 0 and map.get("ra8_bar").?.apps.len == 0,
         fs_util.isAsciiString(page),
@@ -504,6 +607,6 @@ fn selftestCli(alloc: std.mem.Allocator, io: std.Io, out: *std.Io.Writer, err_ou
         try err_out.print("driver-status --selftest: {d} case(s) failed.\n", .{fails});
         return 1;
     }
-    try out.print("driver-status --selftest: all 12 cases pass.\n", .{});
+    try out.print("driver-status --selftest: all 11 cases pass.\n", .{});
     return 0;
 }
