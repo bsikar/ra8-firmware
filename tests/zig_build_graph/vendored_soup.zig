@@ -99,8 +99,14 @@ pub fn addSuite(
         .target = target,
         .optimize = optimize,
     });
-    const core_dep = core_dep;
-    const imgdec_dep = imgdec_dep;
+    const core_dep = b.dependency("fw_core", .{
+        .target = target,
+        .optimize = optimize,
+    });
+    const imgdec_dep = b.dependency("fw_imgdec", .{
+        .target = target,
+        .optimize = optimize,
+    });
     const module = b.createModule(.{
         .root_source_file = b.path(slice.zig_suite_path),
         .target = target,

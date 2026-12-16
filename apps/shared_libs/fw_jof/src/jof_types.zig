@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Pure-Zig ABI types and constants for `apps/shared_libs/fw_jof`, replacing
-//! `translate_c` / `seam_shim/`.
+//! C header imports / `seam_shim/`.
 
 const fw_core = @import("fw_core");
 

@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Pure-Zig C-ABI compatibility surface for `fw_epub/tests/*_c_test.zig`,
-//! replacing `translate_c` / `@import("c")` without altering test behavior.
+//! replacing C header imports without altering test behavior.
 
 const build_options = @import("build_options");
 const fw_core = @import("fw_core");
