@@ -7,7 +7,9 @@
 //! same-directory transaction. Over-budget inputs fail before stage creation.
 
 const std = @import("std");
-const c = @import("c");
+const abi = @import("fmt_abi");
+const err = abi.err;
+const arena_mod = abi.fw_mem.arena;
 const internal = @import("internal_types");
 const host_fd = @import("ra8_fmt_host_fd.zig");
 const report_mod = @import("ra8_fmt_portable_report.zig");
@@ -53,43 +55,34 @@ fn parseArgs(argc: c_int, argv: ?[*]?[*:0]u8, args: *ConvertCliArgs) bool {
 fn carveWorkspace(
     arena: [*]u8,
     arena_cap: usize,
-    need: *const c.fw_fmt_jof_convert_requirements_t,
-    out: *c.fw_fmt_jof_convert_workspace_t,
-) c.ra8_err_t {
+    need: *const abi.fw_fmt_jof_convert_requirements_t,
+    out: *abi.fw_fmt_jof_convert_workspace_t,
+) err.ra8_err_t {
     out.* = .{
         .work = null,
         .work_cap = need.work_bytes,
         .webp_work = null,
         .webp_work_cap = need.webp_work_bytes,
     };
-    if (arena_cap > std.math.maxInt(u32)) {
-        return c.k_ra8_err_invalid_size;
-    }
+    if (arena_cap > std.math.maxInt(u32)) return err.k_ra8_err_invalid_size;
     var work: ?*anyopaque = null;
     var webp: ?*anyopaque = null;
-    var slots: [k_convert_slot_cap]c.fw_arena_slot_t = std.mem.zeroes([k_convert_slot_cap]c.fw_arena_slot_t);
+    var slots: [k_convert_slot_cap]arena_mod.Slot = undefined;
     var slot_count = report_mod.addArenaSlot(&slots, 0, need.work_bytes, k_convert_cli_align, &work);
     slot_count = report_mod.addArenaSlot(&slots, slot_count, need.webp_work_bytes, k_convert_cli_align, &webp);
-
-    if (slot_count == 0) {
-        return c.k_ra8_ok;
-    }
-    var arena_state: c.fw_arena_t = std.mem.zeroes(c.fw_arena_t);
-    var rc = c.fw_arena_init(&arena_state, @ptrCast(arena), @intCast(arena_cap));
-    if (rc == c.k_ra8_ok) {
-        rc = c.fw_arena_carve_all(&arena_state, &slots, slot_count);
-    }
-    if (rc != c.k_ra8_ok) {
-        return rc;
-    }
+    if (slot_count == 0) return err.k_ra8_ok;
+    var arena_state: arena_mod.Arena = .{};
+    var rc = arena_mod.init(&arena_state, arena, @intCast(arena_cap)).code();
+    if (rc == err.k_ra8_ok) rc = arena_mod.carveAll(&arena_state, slots[0..slot_count]).code();
+    if (rc != err.k_ra8_ok) return rc;
     out.work = @ptrCast(@alignCast(work));
     out.webp_work = @ptrCast(@alignCast(webp));
-    return c.k_ra8_ok;
+    return err.k_ra8_ok;
 }
 
 fn reportCapacity(
-    errors: *const c.fw_fmt_sink_t,
-    requirements: *const c.fw_fmt_jof_convert_requirements_t,
+    errors: *const abi.fw_fmt_sink_t,
+    requirements: *const abi.fw_fmt_jof_convert_requirements_t,
     supplied: usize,
 ) void {
     var rc = report_mod.writeText(errors, "fw_fmt: JOF convert workspace too small: supplied ");
@@ -99,52 +92,43 @@ fn reportCapacity(
 }
 
 fn sizeInput(
-    source: *const c.fw_fmt_source_t,
+    source: *const abi.fw_fmt_source_t,
     arena: [*]u8,
     arena_cap: usize,
-    errors: *const c.fw_fmt_sink_t,
-    requirements: *c.fw_fmt_jof_convert_requirements_t,
-    workspace: *c.fw_fmt_jof_convert_workspace_t,
+    errors: *const abi.fw_fmt_sink_t,
+    requirements: *abi.fw_fmt_jof_convert_requirements_t,
+    workspace: *abi.fw_fmt_jof_convert_workspace_t,
     sized: *bool,
-) c.ra8_err_t {
-    var rc = c.fw_fmt_jof_convert_requirements(source, requirements);
-    sized.* = (rc == c.k_ra8_ok);
-    if (rc == c.k_ra8_ok) {
+) err.ra8_err_t {
+    var rc = abi.fw_fmt_jof_convert_requirements(source, requirements);
+    sized.* = (rc == err.k_ra8_ok);
+    if (rc == err.k_ra8_ok) {
         rc = carveWorkspace(arena, arena_cap, requirements, workspace);
-        if (rc != c.k_ra8_ok) {
+        if (rc != err.k_ra8_ok) {
             reportCapacity(errors, requirements, arena_cap);
-            rc = c.k_ra8_err_invalid_size;
+            rc = err.k_ra8_err_invalid_size;
         }
     }
     return rc;
 }
 
 fn runConvert(
-    source: *const c.fw_fmt_source_t,
+    source: *const abi.fw_fmt_source_t,
     output: [*:0]const u8,
-    requirements: *const c.fw_fmt_jof_convert_requirements_t,
-    workspace: *const c.fw_fmt_jof_convert_workspace_t,
-    report: *const c.fw_fmt_sink_t,
-) c.ra8_err_t {
+    requirements: *const abi.fw_fmt_jof_convert_requirements_t,
+    workspace: *const abi.fw_fmt_jof_convert_workspace_t,
+    report: *const abi.fw_fmt_sink_t,
+) err.ra8_err_t {
     var host_transaction: internal.fw_fmt_host_transaction_t = std.mem.zeroes(internal.fw_fmt_host_transaction_t);
-    var transaction: c.fw_fmt_transaction_t = std.mem.zeroes(c.fw_fmt_transaction_t);
+    var transaction: abi.fw_fmt_transaction_t = .{};
     const rc = host_fd.priv_fmt_host_transaction_begin(output, &host_transaction, &transaction);
-    if (rc != c.k_ra8_ok) {
-        return rc;
-    }
+    if (rc != err.k_ra8_ok) return rc;
     var bound = workspace.*;
-    return c.fw_fmt_jof_convert_stream(source, requirements, &bound, &transaction, report, output);
+    return abi.fw_fmt_jof_convert_stream(source, requirements, &bound, &transaction, report, output);
 }
 
-fn reportRunFailure(
-    errors: *const c.fw_fmt_sink_t,
-    rc: c.ra8_err_t,
-    sized: bool,
-    carved: bool,
-) void {
-    if (rc == c.k_ra8_ok) {
-        return;
-    }
+fn reportRunFailure(errors: *const abi.fw_fmt_sink_t, rc: err.ra8_err_t, sized: bool, carved: bool) void {
+    if (rc == err.k_ra8_ok) return;
     if (sized and carved) {
         report_mod.writeErrorStatus(errors, "fw_fmt: JOF convert failed (rc=", rc);
     } else if (!sized) {
@@ -165,20 +149,14 @@ pub export fn priv_fmt_try_portable_convert(
     handled_ptr.* = false;
 
     const verb = if (argc >= 2) (report_mod.argSlice(argv, 1) orelse return k_convert_cli_ok) else return k_convert_cli_ok;
-    if (!std.mem.eql(u8, verb, "convert")) {
-        return k_convert_cli_ok;
-    }
+    if (!std.mem.eql(u8, verb, "convert")) return k_convert_cli_ok;
     var args: ConvertCliArgs = .{};
-    if (!parseArgs(argc, argv, &args)) {
-        return k_convert_cli_ok;
-    }
+    if (!parseArgs(argc, argv, &args)) return k_convert_cli_ok;
     const fmt = args.format orelse return k_convert_cli_ok;
-    if (!std.mem.eql(u8, fmt, "fw_jof")) {
-        return k_convert_cli_ok;
-    }
+    if (!std.mem.eql(u8, fmt, "jof")) return k_convert_cli_ok;
 
     handled_ptr.* = true;
-    var error_state: internal.fw_fmt_host_fd_sink_t = .{ .fd = c.STDERR_FILENO };
+    var error_state: internal.fw_fmt_host_fd_sink_t = .{ .fd = std.c.STDERR_FILENO };
     const errors = host_fd.priv_fmt_host_fd_sink(&error_state);
     const input = args.input orelse {
         _ = report_mod.writeText(&errors, "fw_fmt: JOF convert needs --in and --out\n");
@@ -188,27 +166,33 @@ pub export fn priv_fmt_try_portable_convert(
         _ = report_mod.writeText(&errors, "fw_fmt: JOF convert needs --in and --out\n");
         return k_convert_cli_usage;
     };
+    return executeConvert(input, output, arena_ptr, arena_cap, &errors);
+}
 
+fn executeConvert(
+    input: [*:0]const u8,
+    output: [*:0]const u8,
+    arena_ptr: [*]u8,
+    arena_cap: usize,
+    errors: *const abi.fw_fmt_sink_t,
+) c_int {
     var source: internal.fw_fmt_host_source_t = std.mem.zeroes(internal.fw_fmt_host_source_t);
     source.fd = -1;
     var rc = host_fd.priv_fmt_host_source_open(input, k_convert_cli_input, &source);
-    if (rc != c.k_ra8_ok) {
-        report_mod.writeErrorStatus(&errors, "fw_fmt: cannot open convert input (rc=", rc);
+    if (rc != err.k_ra8_ok) {
+        report_mod.writeErrorStatus(errors, "fw_fmt: cannot open convert input (rc=", rc);
         return k_convert_cli_fail;
     }
-
-    var requirements: c.fw_fmt_jof_convert_requirements_t = std.mem.zeroes(c.fw_fmt_jof_convert_requirements_t);
-    var workspace: c.fw_fmt_jof_convert_workspace_t = std.mem.zeroes(c.fw_fmt_jof_convert_workspace_t);
+    var requirements: abi.fw_fmt_jof_convert_requirements_t = .{};
+    var workspace: abi.fw_fmt_jof_convert_workspace_t = .{};
     var sized = false;
-    rc = sizeInput(&source.source, arena_ptr, arena_cap, &errors, &requirements, &workspace, &sized);
-    const carved = (rc == c.k_ra8_ok);
+    rc = sizeInput(&source.source, arena_ptr, arena_cap, errors, &requirements, &workspace, &sized);
+    const carved = (rc == err.k_ra8_ok);
 
-    var output_state: internal.fw_fmt_host_fd_sink_t = .{ .fd = c.STDOUT_FILENO };
+    var output_state: internal.fw_fmt_host_fd_sink_t = .{ .fd = std.c.STDOUT_FILENO };
     const report = host_fd.priv_fmt_host_fd_sink(&output_state);
-    if (rc == c.k_ra8_ok) {
-        rc = runConvert(&source.source, output, &requirements, &workspace, &report);
-    }
+    if (rc == err.k_ra8_ok) rc = runConvert(&source.source, output, &requirements, &workspace, &report);
     host_fd.priv_fmt_host_source_close(&source);
-    reportRunFailure(&errors, rc, sized, carved);
-    return if (rc == c.k_ra8_ok) k_convert_cli_ok else k_convert_cli_fail;
+    reportRunFailure(errors, rc, sized, carved);
+    return if (rc == err.k_ra8_ok) k_convert_cli_ok else k_convert_cli_fail;
 }

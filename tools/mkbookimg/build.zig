@@ -5,66 +5,27 @@
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
-const Translator = @import("translate_c").Translator;
-
-const c_header =
-    \\#include <errno.h>
-    \\#include <fcntl.h>
-    \\#include <limits.h>
-    \\#include <stddef.h>
-    \\#include <stdint.h>
-    \\#include <stdio.h>
-    \\#include <string.h>
-    \\#include <sys/stat.h>
-    \\#include <sys/types.h>
-    \\#include <unistd.h>
-    \\#include "ra8_attributes.h"
-    \\#include "ra8_err.h"
-    \\#include "fw_fs.h"
-    \\#include "fw_imgdec.h"
-    \\#include "fw_imgdec_name.h"
-    \\#include "mkbookimg_internal.h"
-    \\#include "mkbookimg_names.h"
-    \\
-;
 
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{ .default_target = ra8_build.hostDefaultTargetQuery(b) });
     const optimize = b.standardOptimizeOption(.{ .preferred_optimize_mode = .ReleaseFast });
 
-    const core_lib = b.dependency("fw_core", .{ .target = target, .optimize = optimize }).artifact("fw_core");
-    const imgdec_lib = b.dependency("fw_imgdec", .{ .target = target, .optimize = optimize }).artifact("fw_imgdec");
+    const core_mod = b.dependency("fw_core", .{ .target = target, .optimize = optimize }).module("fw_core");
+    const imgdec_mod = b.dependency("fw_imgdec", .{ .target = target, .optimize = optimize }).module("fw_imgdec");
     const mem_lib = b.dependency("fw_mem", .{ .target = target, .optimize = optimize }).artifact("fw_mem");
-    const fs_lib = b.dependency("fw_fs", .{ .target = target, .optimize = optimize }).artifact("fw_fs");
-
-    const hdr = b.addWriteFiles().add("mkbookimg_c.h", c_header);
-    const t: Translator = .init(b.dependency("translate_c", .{}), .{
-        .c_source_file = hdr,
-        .target = target,
-        .optimize = optimize,
-        .link_libc = true,
-        .default_init = true,
-    });
-    t.defineCMacro("RA8_OFF_TARGET", "1");
-    t.defineCMacro("static_assert", "_Static_assert");
-    t.defineCMacro("alignas", "_Alignas");
-    t.defineCMacro("alignof", "_Alignof");
-    t.defineCMacro("nullptr", "((void*)0)");
-    t.addIncludePath(core_lib.getEmittedIncludeTree());
-    t.addIncludePath(imgdec_lib.getEmittedIncludeTree());
-    t.addIncludePath(mem_lib.getEmittedIncludeTree());
-    t.addIncludePath(fs_lib.getEmittedIncludeTree());
-    t.addIncludePath(b.path("inc"));
+    const fs_dep = b.dependency("fw_fs", .{ .target = target, .optimize = optimize });
+    const fs_mod = fs_dep.module("fw_fs");
+    const fs_lib = fs_dep.artifact("fw_fs");
 
     const mod = b.createModule(.{
         .root_source_file = b.path("src/mkbookimg.zig"),
         .target = target,
         .optimize = optimize,
         .link_libc = true,
-        .sanitize_c = .off,
     });
-    mod.addImport("c", t.mod);
-    mod.linkLibrary(imgdec_lib);
+    mod.addImport("fw_core", core_mod);
+    mod.addImport("fw_imgdec", imgdec_mod);
+    mod.addImport("fw_fs", fs_mod);
     mod.linkLibrary(mem_lib);
     mod.linkLibrary(fs_lib);
 

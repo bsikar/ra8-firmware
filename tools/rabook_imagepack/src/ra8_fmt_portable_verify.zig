@@ -7,7 +7,9 @@
 //! PPM transaction. All owned descriptors are closed on every path.
 
 const std = @import("std");
-const c = @import("c");
+const abi = @import("fmt_abi");
+const err = abi.err;
+const arena_mod = abi.fw_mem.arena;
 const internal = @import("internal_types");
 const host_fd = @import("ra8_fmt_host_fd.zig");
 const host_spool = @import("ra8_fmt_host_spool.zig");
@@ -53,63 +55,49 @@ fn parseArgs(argc: c_int, argv: ?[*]?[*:0]u8, args: *VerifyCliArgs) bool {
 
 fn carveWorkspace(
     root: *internal.fw_fmt_cli_workspace_t,
-    need: *const c.fw_fmt_jof_verify_requirements_t,
-    out: *c.fw_fmt_jof_verify_workspace_t,
-) c.ra8_err_t {
+    need: *const abi.fw_fmt_jof_verify_requirements_t,
+    out: *abi.fw_fmt_jof_verify_workspace_t,
+) err.ra8_err_t {
     const producer_bytes = @max(need.reference_work_bytes, need.banded_work_bytes);
     out.* = .{
-        .work = null,
         .work_cap = producer_bytes,
-        .webp_work = null,
         .webp_work_cap = need.webp_work_bytes,
-        .band_tile = null,
         .band_tile_cap = need.band_tile_bytes,
-        .scratch = null,
         .scratch_cap = need.scratch_bytes,
-        .row = null,
         .row_cap = need.row_bytes,
     };
-
     var work: ?*anyopaque = null;
     var webp: ?*anyopaque = null;
     var band_tile: ?*anyopaque = null;
     var scratch: ?*anyopaque = null;
     var row: ?*anyopaque = null;
 
-    var producer: [k_verify_producer_slots]c.fw_arena_slot_t = std.mem.zeroes([k_verify_producer_slots]c.fw_arena_slot_t);
+    var producer: [k_verify_producer_slots]arena_mod.Slot = undefined;
     var producer_count = report_mod.addArenaSlot(&producer, 0, producer_bytes, k_verify_cli_align, &work);
     producer_count = report_mod.addArenaSlot(&producer, producer_count, need.webp_work_bytes, k_verify_cli_align, &webp);
 
-    var compare: [k_verify_compare_slots]c.fw_arena_slot_t = std.mem.zeroes([k_verify_compare_slots]c.fw_arena_slot_t);
+    var compare: [k_verify_compare_slots]arena_mod.Slot = undefined;
     var compare_count = report_mod.addArenaSlot(&compare, 0, need.band_tile_bytes, k_verify_cli_align, &band_tile);
     compare_count = report_mod.addArenaSlot(&compare, compare_count, need.scratch_bytes, k_verify_cli_align, &scratch);
     compare_count = report_mod.addArenaSlot(&compare, compare_count, need.row_bytes, k_verify_cli_align, &row);
 
-    var arena: c.fw_arena_t = std.mem.zeroes(c.fw_arena_t);
-    var rc = c.fw_arena_init(&arena, @ptrCast(&root.bytes), @intCast(root.bytes.len));
-    if (rc == c.k_ra8_ok and producer_count > 0) {
-        rc = c.fw_arena_carve_all(&arena, &producer, producer_count);
-    }
-    if (rc == c.k_ra8_ok) {
-        rc = c.fw_arena_reset(&arena);
-    }
-    if (rc == c.k_ra8_ok and compare_count > 0) {
-        rc = c.fw_arena_carve_all(&arena, &compare, compare_count);
-    }
-    if (rc != c.k_ra8_ok) {
-        return rc;
-    }
+    var arena: arena_mod.Arena = .{};
+    var rc = arena_mod.init(&arena, &root.bytes, @intCast(root.bytes.len)).code();
+    if (rc == err.k_ra8_ok and producer_count > 0) rc = arena_mod.carveAll(&arena, producer[0..producer_count]).code();
+    if (rc == err.k_ra8_ok) arena_mod.reset(&arena);
+    if (rc == err.k_ra8_ok and compare_count > 0) rc = arena_mod.carveAll(&arena, compare[0..compare_count]).code();
+    if (rc != err.k_ra8_ok) return rc;
     out.work = @ptrCast(@alignCast(work));
     out.webp_work = @ptrCast(@alignCast(webp));
     out.band_tile = @ptrCast(@alignCast(band_tile));
     out.scratch = @ptrCast(@alignCast(scratch));
     out.row = @ptrCast(@alignCast(row));
-    return c.k_ra8_ok;
+    return err.k_ra8_ok;
 }
 
 fn reportCapacity(
-    errors: *const c.fw_fmt_sink_t,
-    need: *const c.fw_fmt_jof_verify_requirements_t,
+    errors: *const abi.fw_fmt_sink_t,
+    need: *const abi.fw_fmt_jof_verify_requirements_t,
     supplied: usize,
 ) void {
     const producer = @max(need.reference_work_bytes, need.banded_work_bytes);
@@ -122,23 +110,23 @@ fn reportCapacity(
     report_mod.writeField(errors, need.row_bytes, ")\n", &rc);
 }
 
-fn failedAppend(ctx: ?*anyopaque, bytes: ?[*]const u8, len: usize) callconv(.c) c.ra8_err_t {
+fn failedAppend(ctx: ?*anyopaque, bytes: ?[*]const u8, len: usize) callconv(.c) err.ra8_err_t {
     _ = ctx;
     _ = bytes;
     _ = len;
-    return c.k_ra8_fail;
+    return err.k_ra8_fail;
 }
 
-fn failedCommit(ctx: ?*anyopaque) callconv(.c) c.ra8_err_t {
+fn failedCommit(ctx: ?*anyopaque) callconv(.c) err.ra8_err_t {
     _ = ctx;
-    return c.k_ra8_fail;
+    return err.k_ra8_fail;
 }
 
 fn failedAbort(ctx: ?*anyopaque) callconv(.c) void {
     _ = ctx;
 }
 
-const s_failed_transaction_ops: c.fw_fmt_transaction_ops_t = .{
+const s_failed_transaction_ops: abi.fw_fmt_transaction_ops_t = .{
     .append = failedAppend,
     .commit = failedCommit,
     .abort = failedAbort,
@@ -160,23 +148,18 @@ fn executeVerify(
     args: *const VerifyCliArgs,
     ref_source: *internal.fw_fmt_host_source_t,
     got_source: *internal.fw_fmt_host_source_t,
-    need: *const c.fw_fmt_jof_verify_requirements_t,
-    work: *c.fw_fmt_jof_verify_workspace_t,
-    errors: *const c.fw_fmt_sink_t,
-    report: *const c.fw_fmt_sink_t,
+    need: *const abi.fw_fmt_jof_verify_requirements_t,
+    work: *abi.fw_fmt_jof_verify_workspace_t,
+    errors: *const abi.fw_fmt_sink_t,
+    report: *const abi.fw_fmt_sink_t,
 ) c_int {
-    var ref_host_spool: internal.fw_fmt_host_spool_t = std.mem.zeroes(internal.fw_fmt_host_spool_t);
-    ref_host_spool.fd = -1;
-    var got_host_spool: internal.fw_fmt_host_spool_t = std.mem.zeroes(internal.fw_fmt_host_spool_t);
-    got_host_spool.fd = -1;
-    var ref_spool: c.fw_fmt_spool_t = std.mem.zeroes(c.fw_fmt_spool_t);
-    var got_spool: c.fw_fmt_spool_t = std.mem.zeroes(c.fw_fmt_spool_t);
-
+    var ref_host_spool: internal.fw_fmt_host_spool_t = .{ .fd = -1, .position = 0, .sealed = false };
+    var got_host_spool: internal.fw_fmt_host_spool_t = .{ .fd = -1, .position = 0, .sealed = false };
+    var ref_spool: abi.fw_fmt_spool_t = .{};
+    var got_spool: abi.fw_fmt_spool_t = .{};
     var rc = host_spool.priv_fmt_host_spool_open(args.input, &ref_host_spool, &ref_spool);
-    if (rc == c.k_ra8_ok) {
-        rc = host_spool.priv_fmt_host_spool_open(args.input, &got_host_spool, &got_spool);
-    }
-    if (rc != c.k_ra8_ok) {
+    if (rc == err.k_ra8_ok) rc = host_spool.priv_fmt_host_spool_open(args.input, &got_host_spool, &got_spool);
+    if (rc != err.k_ra8_ok) {
         report_mod.writeErrorStatus(errors, "fw_fmt: cannot create verify spool (rc=", rc);
         cleanupAll(ref_source, got_source, &ref_host_spool, &got_host_spool);
         return k_verify_cli_fail;
@@ -185,17 +168,14 @@ fn executeVerify(
     var host_dump: internal.fw_fmt_host_transaction_t = std.mem.zeroes(internal.fw_fmt_host_transaction_t);
     host_dump.parent_fd = -1;
     host_dump.stage_fd = -1;
-    var dump: c.fw_fmt_transaction_t = std.mem.zeroes(c.fw_fmt_transaction_t);
-    var dump_ptr: ?*c.fw_fmt_transaction_t = null;
+    var dump: abi.fw_fmt_transaction_t = .{};
+    var dump_ptr: ?*abi.fw_fmt_transaction_t = null;
     if (args.output) |out_path| {
         rc = host_fd.priv_fmt_host_transaction_begin(out_path, &host_dump, &dump);
-        if (rc != c.k_ra8_ok) {
-            dump = .{ .ops = &s_failed_transaction_ops, .ctx = null };
-        }
+        if (rc != err.k_ra8_ok) dump = .{ .ops = &s_failed_transaction_ops, .ctx = null };
         dump_ptr = &dump;
     }
-
-    rc = c.fw_fmt_jof_verify_stream(
+    rc = abi.fw_fmt_jof_verify_stream(
         &ref_source.source,
         &got_source.source,
         need,
@@ -208,13 +188,11 @@ fn executeVerify(
     );
     if (host_dump.active) {
         if (dump.ops) |ops| {
-            if (ops.*.abort) |abort_fn| {
-                abort_fn(dump.ctx);
-            }
+            if (ops.*.abort) |abort_fn| abort_fn(dump.ctx);
         }
     }
     cleanupAll(ref_source, got_source, &ref_host_spool, &got_host_spool);
-    return if (rc == c.k_ra8_ok) k_verify_cli_ok else k_verify_cli_fail;
+    return if (rc == err.k_ra8_ok) k_verify_cli_ok else k_verify_cli_fail;
 }
 
 fn openAndSize(
@@ -222,35 +200,33 @@ fn openAndSize(
     workspace: *internal.fw_fmt_cli_workspace_t,
     ref_source: *internal.fw_fmt_host_source_t,
     got_source: *internal.fw_fmt_host_source_t,
-    need: *c.fw_fmt_jof_verify_requirements_t,
-    work: *c.fw_fmt_jof_verify_workspace_t,
-    errors: *const c.fw_fmt_sink_t,
-    report: *const c.fw_fmt_sink_t,
-) c.ra8_err_t {
+    need: *abi.fw_fmt_jof_verify_requirements_t,
+    work: *abi.fw_fmt_jof_verify_workspace_t,
+    errors: *const abi.fw_fmt_sink_t,
+    report: *const abi.fw_fmt_sink_t,
+) err.ra8_err_t {
     var rc = host_fd.priv_fmt_host_source_open(args.input, k_verify_cli_input, ref_source);
-    if (rc == c.k_ra8_ok) {
-        rc = host_fd.priv_fmt_host_source_open(args.input, k_verify_cli_input, got_source);
-    }
-    if (rc == c.k_ra8_ok and (!host_fd.priv_fmt_host_sources_same(ref_source, got_source) or
-        host_fd.priv_fmt_host_source_unchanged(ref_source) != c.k_ra8_ok or
-        host_fd.priv_fmt_host_source_unchanged(got_source) != c.k_ra8_ok))
+    if (rc == err.k_ra8_ok) rc = host_fd.priv_fmt_host_source_open(args.input, k_verify_cli_input, got_source);
+    if (rc == err.k_ra8_ok and (!host_fd.priv_fmt_host_sources_same(ref_source, got_source) or
+        host_fd.priv_fmt_host_source_unchanged(ref_source) != err.k_ra8_ok or
+        host_fd.priv_fmt_host_source_unchanged(got_source) != err.k_ra8_ok))
     {
-        rc = c.k_ra8_err_validation_failed;
+        rc = err.k_ra8_err_validation_failed;
     }
-    if (rc != c.k_ra8_ok) {
+    if (rc != err.k_ra8_ok) {
         report_mod.writeErrorStatus(errors, "fw_fmt: cannot open verify input (rc=", rc);
         cleanupAll(ref_source, got_source, null, null);
         return rc;
     }
-    rc = c.fw_fmt_jof_verify_requirements(&ref_source.source, need);
-    if (rc == c.k_ra8_ok) {
+    rc = abi.fw_fmt_jof_verify_requirements(&ref_source.source, need);
+    if (rc == err.k_ra8_ok) {
         rc = carveWorkspace(workspace, need, work);
-        if (rc != c.k_ra8_ok) {
+        if (rc != err.k_ra8_ok) {
             reportCapacity(errors, need, workspace.bytes.len);
-            rc = c.k_ra8_err_invalid_size;
+            rc = err.k_ra8_err_invalid_size;
         }
     }
-    if (rc != c.k_ra8_ok) {
+    if (rc != err.k_ra8_ok) {
         report_mod.writeErrorStatus(report, "verify: cannot read source dimensions (rc=", rc);
         cleanupAll(ref_source, got_source, null, null);
     }
@@ -269,21 +245,15 @@ pub export fn priv_fmt_try_portable_verify(
     handled_ptr.* = false;
 
     const verb = if (argc >= 2) (report_mod.argSlice(argv, 1) orelse return k_verify_cli_ok) else return k_verify_cli_ok;
-    if (!std.mem.eql(u8, verb, "verify")) {
-        return k_verify_cli_ok;
-    }
+    if (!std.mem.eql(u8, verb, "verify")) return k_verify_cli_ok;
     var args: VerifyCliArgs = .{};
-    if (!parseArgs(argc, argv, &args) or args.input == null) {
-        return k_verify_cli_ok;
-    }
+    if (!parseArgs(argc, argv, &args) or args.input == null) return k_verify_cli_ok;
     const fmt = args.format orelse return k_verify_cli_ok;
-    if (!std.mem.eql(u8, fmt, "fw_jof")) {
-        return k_verify_cli_ok;
-    }
+    if (!std.mem.eql(u8, fmt, "jof")) return k_verify_cli_ok;
 
     handled_ptr.* = true;
-    var error_state: internal.fw_fmt_host_fd_sink_t = .{ .fd = c.STDERR_FILENO };
-    var report_state: internal.fw_fmt_host_fd_sink_t = .{ .fd = c.STDOUT_FILENO };
+    var error_state: internal.fw_fmt_host_fd_sink_t = .{ .fd = std.c.STDERR_FILENO };
+    var report_state: internal.fw_fmt_host_fd_sink_t = .{ .fd = std.c.STDOUT_FILENO };
     const errors = host_fd.priv_fmt_host_fd_sink(&error_state);
     const report = host_fd.priv_fmt_host_fd_sink(&report_state);
 
@@ -291,11 +261,9 @@ pub export fn priv_fmt_try_portable_verify(
     ref_source.fd = -1;
     var got_source: internal.fw_fmt_host_source_t = std.mem.zeroes(internal.fw_fmt_host_source_t);
     got_source.fd = -1;
-    var need: c.fw_fmt_jof_verify_requirements_t = std.mem.zeroes(c.fw_fmt_jof_verify_requirements_t);
-    var work: c.fw_fmt_jof_verify_workspace_t = std.mem.zeroes(c.fw_fmt_jof_verify_workspace_t);
-
-    const rc = openAndSize(&args, ws_ptr, &ref_source, &got_source, &need, &work, &errors, &report);
-    if (rc != c.k_ra8_ok) {
+    var need: abi.fw_fmt_jof_verify_requirements_t = .{};
+    var work: abi.fw_fmt_jof_verify_workspace_t = .{};
+    if (openAndSize(&args, ws_ptr, &ref_source, &got_source, &need, &work, &errors, &report) != err.k_ra8_ok) {
         return k_verify_cli_fail;
     }
     return executeVerify(&args, &ref_source, &got_source, &need, &work, &errors, &report);

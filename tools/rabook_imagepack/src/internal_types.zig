@@ -1,10 +1,10 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Zig-native host-tool internal types replacing `inc/fw_fmt_host_fd_internal.h`,
-//! `inc/fw_fmt_host_spool_internal.h`, and `inc/fw_fmt_portable_main_internal.h`.
+//! Pure-Zig host-tool internal types for `tools/rabook_imagepack`.
 
-const c = @import("c");
+const abi = @import("fmt_abi");
+const err = abi.err;
 
 pub const k_ra8_fmt_host_path_cap: u32 = 1024;
 pub const k_ra8_fmt_host_name_cap: u32 = 256;
@@ -21,7 +21,7 @@ pub const fw_fmt_host_snapshot_t = extern struct {
 
 pub const fw_fmt_host_source_t = extern struct {
     fd: c_int,
-    source: c.fw_fmt_source_t,
+    source: abi.fw_fmt_source_t,
     snapshot: fw_fmt_host_snapshot_t,
 };
 
@@ -50,7 +50,7 @@ pub const k_ra8_fmt_cli_record_cap: u32 = 65536;
 pub const k_ra8_fmt_cli_tile_cap: u32 = 4194304;
 pub const k_ra8_fmt_cli_scratch_cap: u32 = 4718848;
 pub const k_ra8_fmt_cli_workspace_bytes: u32 =
-    (@sizeOf(c.jof_audit_record_t) * k_ra8_fmt_cli_record_cap) +
+    (@sizeOf(abi.jof_audit_record_t) * k_ra8_fmt_cli_record_cap) +
     k_ra8_fmt_cli_tile_cap +
     k_ra8_fmt_cli_scratch_cap;
 pub const k_ra8_fmt_cli_rbkc_table_cap: u32 = 65537;
@@ -63,12 +63,12 @@ pub const k_ra8_fmt_cli_rbkc_scratch_cap: u32 =
     k_ra8_fmt_cli_rbkc_chunk_cap;
 
 pub const fw_fmt_cli_workspace_t = extern struct {
-    bytes: [k_ra8_fmt_cli_workspace_bytes]u8 align(@alignOf(c.max_align_t)),
+    bytes: [k_ra8_fmt_cli_workspace_bytes]u8 align(16),
 };
 
-pub extern fn priv_fmt_host_source_open(path: ?[*:0]const u8, max_size: u64, out: ?*fw_fmt_host_source_t) callconv(.c) c.ra8_err_t;
+pub extern fn priv_fmt_host_source_open(path: ?[*:0]const u8, max_size: u64, out: ?*fw_fmt_host_source_t) callconv(.c) err.ra8_err_t;
 pub extern fn priv_fmt_host_sources_same(first: ?*const fw_fmt_host_source_t, second: ?*const fw_fmt_host_source_t) callconv(.c) bool;
-pub extern fn priv_fmt_host_source_unchanged(source: ?*const fw_fmt_host_source_t) callconv(.c) c.ra8_err_t;
+pub extern fn priv_fmt_host_source_unchanged(source: ?*const fw_fmt_host_source_t) callconv(.c) err.ra8_err_t;
 pub extern fn priv_fmt_host_source_close(source: ?*fw_fmt_host_source_t) callconv(.c) void;
-pub extern fn priv_fmt_host_fd_sink(state: ?*fw_fmt_host_fd_sink_t) callconv(.c) c.fw_fmt_sink_t;
-pub extern fn priv_fmt_host_transaction_begin(dest_path: ?[*:0]const u8, state: ?*fw_fmt_host_transaction_t, out: ?*c.fw_fmt_transaction_t) callconv(.c) c.ra8_err_t;
+pub extern fn priv_fmt_host_fd_sink(state: ?*fw_fmt_host_fd_sink_t) callconv(.c) abi.fw_fmt_sink_t;
+pub extern fn priv_fmt_host_transaction_begin(dest_path: ?[*:0]const u8, state: ?*fw_fmt_host_transaction_t, out: ?*abi.fw_fmt_transaction_t) callconv(.c) err.ra8_err_t;
