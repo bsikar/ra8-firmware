@@ -4,21 +4,23 @@
 //! Native Zig unit tests for `port/levelx` (`lx_fs_backend`).
 
 const std = @import("std");
-const c = @import("c");
+const fw_core = @import("fw_core");
+const fw_fs = @import("fw_fs");
 const backend = @import("lx_fs_backend");
+const lx_types = backend.lx_types;
 
-var stub_read_rc: c.UINT = c.LX_SUCCESS;
-var stub_write_rc: c.UINT = c.LX_SUCCESS;
+var stub_read_rc: lx_types.UINT = lx_types.k_lx_success;
+var stub_write_rc: lx_types.UINT = lx_types.k_lx_success;
 var stub_sector_data: [512]u8 = @splat(0);
 
 export fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) callconv(.c) void {}
 
 export fn _lx_nor_flash_sector_read(
-    _: ?*c.LX_NOR_FLASH,
-    _: c.ULONG,
-    buffer: [*c]c.ULONG,
-) callconv(.c) c.UINT {
-    if (stub_read_rc == c.LX_SUCCESS) {
+    _: ?*lx_types.LX_NOR_FLASH,
+    _: lx_types.ULONG,
+    buffer: [*]lx_types.ULONG,
+) callconv(.c) lx_types.UINT {
+    if (stub_read_rc == lx_types.k_lx_success) {
         const dst: [*]u8 = @ptrCast(buffer);
         @memcpy(dst[0..512], &stub_sector_data);
     }
@@ -26,11 +28,11 @@ export fn _lx_nor_flash_sector_read(
 }
 
 export fn _lx_nor_flash_sector_write(
-    _: ?*c.LX_NOR_FLASH,
-    _: c.ULONG,
-    buffer: [*c]c.ULONG,
-) callconv(.c) c.UINT {
-    if (stub_write_rc == c.LX_SUCCESS) {
+    _: ?*lx_types.LX_NOR_FLASH,
+    _: lx_types.ULONG,
+    buffer: [*]lx_types.ULONG,
+) callconv(.c) lx_types.UINT {
+    if (stub_write_rc == lx_types.k_lx_success) {
         const src: [*]const u8 = @ptrCast(buffer);
         @memcpy(&stub_sector_data, src[0..512]);
     }
@@ -38,45 +40,45 @@ export fn _lx_nor_flash_sector_write(
 }
 
 test "lx_fs_backend_bind validates pointers and geometry" {
-    var flash = std.mem.zeroes(c.LX_NOR_FLASH);
-    var be = std.mem.zeroes(c.ra8_fs_backend_t);
+    var flash: lx_types.LX_NOR_FLASH = .{};
+    var be: fw_fs.Backend = .{};
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, backend.lx_fs_backend_bind(null, &be));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, backend.lx_fs_backend_bind(&flash, null));
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, backend.lx_fs_backend_bind(&flash, &be));
+    try std.testing.expectEqual(fw_core.err.k_ra8_err_null_ptr, backend.lx_fs_backend_bind(null, &be));
+    try std.testing.expectEqual(fw_core.err.k_ra8_err_null_ptr, backend.lx_fs_backend_bind(&flash, null));
+    try std.testing.expectEqual(fw_core.err.k_ra8_err_not_initialized, backend.lx_fs_backend_bind(&flash, &be));
 
     flash.lx_nor_flash_total_blocks = 8;
     flash.lx_nor_flash_physical_sectors_per_block = 7;
-    try std.testing.expectEqual(c.k_ra8_ok, backend.lx_fs_backend_bind(&flash, &be));
+    try std.testing.expectEqual(fw_core.err.k_ra8_ok, backend.lx_fs_backend_bind(&flash, &be));
     try std.testing.expect(be.erase_blocks == null);
 
     var blocks: u64 = 0;
     var blk_size: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, be.get_capacity.?(be.ctx, &blocks, &blk_size));
+    try std.testing.expectEqual(fw_core.err.k_ra8_ok, be.get_capacity.?(be.ctx, &blocks, &blk_size));
     try std.testing.expectEqual(@as(u64, 48), blocks);
     try std.testing.expectEqual(@as(u32, 512), blk_size);
 }
 
 test "lx_fs_backend read/write handles unmapped, valid, and out-of-range sectors" {
-    var flash = std.mem.zeroes(c.LX_NOR_FLASH);
+    var flash: lx_types.LX_NOR_FLASH = .{};
     flash.lx_nor_flash_total_blocks = 4;
     flash.lx_nor_flash_physical_sectors_per_block = 3;
-    var be = std.mem.zeroes(c.ra8_fs_backend_t);
-    try std.testing.expectEqual(c.k_ra8_ok, backend.lx_fs_backend_bind(&flash, &be));
+    var be: fw_fs.Backend = .{};
+    try std.testing.expectEqual(fw_core.err.k_ra8_ok, backend.lx_fs_backend_bind(&flash, &be));
 
     var buf: [512]u8 = @splat(0x11);
-    stub_read_rc = c.LX_SECTOR_NOT_FOUND;
-    try std.testing.expectEqual(c.k_ra8_ok, be.read_block.?(be.ctx, 0, 1, &buf[0]));
+    stub_read_rc = lx_types.k_lx_sector_not_found;
+    try std.testing.expectEqual(fw_core.err.k_ra8_ok, be.read_block.?(be.ctx, 0, 1, &buf));
     try std.testing.expectEqual(@as(u8, 0xFF), buf[0]);
     try std.testing.expectEqual(@as(u8, 0xFF), buf[511]);
 
     var src: [512]u8 = @splat(0xA5);
-    stub_write_rc = c.LX_SUCCESS;
-    try std.testing.expectEqual(c.k_ra8_ok, be.write_block.?(be.ctx, 1, 1, &src[0]));
-    stub_read_rc = c.LX_SUCCESS;
-    try std.testing.expectEqual(c.k_ra8_ok, be.read_block.?(be.ctx, 1, 1, &buf[0]));
+    stub_write_rc = lx_types.k_lx_success;
+    try std.testing.expectEqual(fw_core.err.k_ra8_ok, be.write_block.?(be.ctx, 1, 1, &src));
+    stub_read_rc = lx_types.k_lx_success;
+    try std.testing.expectEqual(fw_core.err.k_ra8_ok, be.read_block.?(be.ctx, 1, 1, &buf));
     try std.testing.expectEqual(@as(u8, 0xA5), buf[0]);
 
-    try std.testing.expectEqual(c.k_ra8_err_out_of_range, be.read_block.?(be.ctx, 8, 1, &buf[0]));
-    try std.testing.expectEqual(c.k_ra8_err_out_of_range, be.write_block.?(be.ctx, 8, 1, &src[0]));
+    try std.testing.expectEqual(fw_core.err.k_ra8_err_out_of_range, be.read_block.?(be.ctx, 8, 1, &buf));
+    try std.testing.expectEqual(fw_core.err.k_ra8_err_out_of_range, be.write_block.?(be.ctx, 8, 1, &src));
 }

@@ -5,80 +5,79 @@
 //! orphan OUT consumption, and CFIFO interrupt-mask critical section).
 
 const state = @import("state.zig");
-const c = state.c;
+const fw_core = state.fw_core;
+const ra8_hal = state.ra8_hal;
+const ux = state.ux;
 
-const is_standalone = @hasDecl(c, "UX_DEVICE_STANDALONE");
-
-fn ep0Transfer(tr: [*c]c.UX_SLAVE_TRANSFER) c_uint {
-    if (tr.*.ux_slave_transfer_request_in_transfer_length != 0 and
-        tr.*.ux_slave_transfer_request_data_pointer != null)
+fn ep0Transfer(tr: *ux.UxSlaveTransfer) c_uint {
+    if (tr.ux_slave_transfer_request_in_transfer_length != 0 and
+        tr.ux_slave_transfer_request_data_pointer != null)
     {
-        const len: u16 = @intCast(tr.*.ux_slave_transfer_request_in_transfer_length);
-        if (c.ra8_usb_dcp_in_data(
+        const len: u16 = @intCast(tr.ux_slave_transfer_request_in_transfer_length);
+        if (ra8_hal.abi.ra8_usb_dcp_in_data(
             state.g_dcd.speed,
-            tr.*.ux_slave_transfer_request_data_pointer,
+            tr.ux_slave_transfer_request_data_pointer,
             len,
-        ) != c.k_ra8_ok) {
-            return c.UX_TRANSFER_ERROR;
+        ) != fw_core.err.k_ra8_ok) {
+            return ux.UX_TRANSFER_ERROR;
         }
-        tr.*.ux_slave_transfer_request_actual_length = len;
-        return c.UX_SUCCESS;
+        tr.ux_slave_transfer_request_actual_length = len;
+        return ux.UX_SUCCESS;
     }
-    if (c.ra8_usb_control_response(state.g_dcd.speed, true) != c.k_ra8_ok) {
-        return c.UX_TRANSFER_ERROR;
+    if (ra8_hal.abi.ra8_usb_control_response(state.g_dcd.speed, true) != fw_core.err.k_ra8_ok) {
+        return ux.UX_TRANSFER_ERROR;
     }
-    return c.UX_SUCCESS;
+    return ux.UX_SUCCESS;
 }
 
-fn waitCompletion(tr: [*c]c.UX_SLAVE_TRANSFER, pipe: u8) c_uint {
-    var timeout: c.ULONG = tr.*.ux_slave_transfer_request_timeout;
+fn waitCompletion(tr: *ux.UxSlaveTransfer, pipe: u8) c_uint {
+    var timeout: c_ulong = tr.ux_slave_transfer_request_timeout;
     if (timeout == 0) {
-        timeout = c.TX_WAIT_FOREVER;
+        timeout = ux.TX_WAIT_FOREVER;
     }
     if (pipe == 2) {
         state.volInc(u32, &state.g_diag.xfer_req_pipe2_block);
     }
-    const sem_status = c.tx_semaphore_get(&tr.*.ux_slave_transfer_request_semaphore, timeout);
+    const sem_status = ux._tx_semaphore_get(&tr.ux_slave_transfer_request_semaphore, timeout);
     if (pipe == 2) {
         state.volInc(u32, &state.g_diag.xfer_req_pipe2_woken);
     }
-    if (sem_status != c.TX_SUCCESS) {
+    if (sem_status != ux.TX_SUCCESS) {
         state.g_dcd.pipes[pipe].xfer = null;
-        tr.*.ux_slave_transfer_request_completion_code = c.UX_TRANSFER_ERROR;
-        return c.UX_TRANSFER_ERROR;
+        tr.ux_slave_transfer_request_completion_code = ux.UX_TRANSFER_ERROR;
+        return ux.UX_TRANSFER_ERROR;
     }
-    return @intCast(tr.*.ux_slave_transfer_request_completion_code);
+    return @intCast(tr.ux_slave_transfer_request_completion_code);
 }
 
-fn submitConsumeOrphan(tr: [*c]c.UX_SLAVE_TRANSFER, pipe: u8) c_uint {
-    const req: u16 = @intCast(tr.*.ux_slave_transfer_request_requested_length);
+fn submitConsumeOrphan(tr: *ux.UxSlaveTransfer, pipe: u8) c_uint {
+    const req: u16 = @intCast(tr.ux_slave_transfer_request_requested_length);
     const mps: u16 = state.g_dcd.pipes[pipe].max_pkt;
     const held: u16 = state.g_orphan_len;
     const n: u16 = if (held < req) held else req;
-    state.traceEvent(@intCast(c.k_dcd_trace_kind_ouse), state.g_orphan_buf[0], held);
+    state.traceEvent(state.k_dcd_trace_kind_ouse, state.g_orphan_buf[0], held);
     if (n > 0) {
-        @memcpy(tr.*.ux_slave_transfer_request_data_pointer[0..n], state.g_orphan_buf[0..n]);
+        const dst = tr.ux_slave_transfer_request_data_pointer orelse return ux.UX_TRANSFER_ERROR;
+        @memcpy(dst[0..n], state.g_orphan_buf[0..n]);
     }
     state.g_orphan_len = 0;
-    tr.*.ux_slave_transfer_request_actual_length = n;
+    tr.ux_slave_transfer_request_actual_length = n;
 
     var done = (n >= req);
     if (held < mps) {
         done = true;
     }
     if (done) {
-        tr.*.ux_slave_transfer_request_completion_code = c.UX_SUCCESS;
+        tr.ux_slave_transfer_request_completion_code = ux.UX_SUCCESS;
         state.g_dcd.pipes[pipe].xfer = null;
-        if (comptime !is_standalone) {
-            _ = c.tx_semaphore_put(&tr.*.ux_slave_transfer_request_semaphore);
-        }
-        return c.UX_SUCCESS;
+        _ = ux._tx_semaphore_put(&tr.ux_slave_transfer_request_semaphore);
+        return ux.UX_SUCCESS;
     }
-    if (c.ra8_usb_rearm_out_pipe(state.g_dcd.speed, pipe) != c.k_ra8_ok) {
+    if (ra8_hal.abi.ra8_usb_rearm_out_pipe(state.g_dcd.speed, pipe) != fw_core.err.k_ra8_ok) {
         state.g_dcd.pipes[pipe].xfer = null;
-        return c.UX_TRANSFER_ERROR;
+        return ux.UX_TRANSFER_ERROR;
     }
-    return c.UX_SUCCESS;
+    return ux.UX_SUCCESS;
 }
 
 fn fifoLock() u32 {
@@ -100,28 +99,28 @@ fn fifoUnlock(primask: u32) void {
     }
 }
 
-fn submitInPipe(tr: [*c]c.UX_SLAVE_TRANSFER, pipe: u8) c_uint {
-    const total: u16 = @intCast(tr.*.ux_slave_transfer_request_requested_length);
+fn submitInPipe(tr: *ux.UxSlaveTransfer, pipe: u8) c_uint {
+    const total: u16 = @intCast(tr.ux_slave_transfer_request_requested_length);
     const mps: u16 = state.g_dcd.pipes[pipe].max_pkt;
     const chunk: u16 = if (total > mps) mps else total;
     const primask = fifoLock();
-    if (c.ra8_usb_queue_in(
+    if (ra8_hal.abi.ra8_usb_queue_in(
         state.g_dcd.speed,
         pipe,
-        tr.*.ux_slave_transfer_request_data_pointer,
+        tr.ux_slave_transfer_request_data_pointer,
         chunk,
-    ) != c.k_ra8_ok) {
+    ) != fw_core.err.k_ra8_ok) {
         fifoUnlock(primask);
         state.g_dcd.pipes[pipe].xfer = null;
-        return c.UX_TRANSFER_ERROR;
+        return ux.UX_TRANSFER_ERROR;
     }
-    tr.*.ux_slave_transfer_request_actual_length = chunk;
+    tr.ux_slave_transfer_request_actual_length = chunk;
     fifoUnlock(primask);
-    return c.UX_SUCCESS;
+    return ux.UX_SUCCESS;
 }
 
-fn submitPipe(tr: [*c]c.UX_SLAVE_TRANSFER, pipe: u8, ep_addr: u8) c_uint {
-    if ((ep_addr & c.k_ra8_usb_ep_addr_dir_in_bit) != 0) {
+fn submitPipe(tr: *ux.UxSlaveTransfer, pipe: u8, ep_addr: u8) c_uint {
+    if ((ep_addr & state.k_ra8_usb_ep_addr_dir_in_bit) != 0) {
         return submitInPipe(tr, pipe);
     }
     if (state.g_orphan_len != 0) {
@@ -129,58 +128,53 @@ fn submitPipe(tr: [*c]c.UX_SLAVE_TRANSFER, pipe: u8, ep_addr: u8) c_uint {
             return submitConsumeOrphan(tr, pipe);
         }
     }
-    if (c.ra8_usb_rearm_out_pipe(state.g_dcd.speed, pipe) != c.k_ra8_ok) {
+    if (ra8_hal.abi.ra8_usb_rearm_out_pipe(state.g_dcd.speed, pipe) != fw_core.err.k_ra8_ok) {
         state.g_dcd.pipes[pipe].xfer = null;
-        return c.UX_TRANSFER_ERROR;
+        return ux.UX_TRANSFER_ERROR;
     }
-    return c.UX_SUCCESS;
+    return ux.UX_SUCCESS;
 }
 
 /// Dispatch USBX UX_DCD_TRANSFER_REQUEST onto EP0 or a data pipe.
-pub fn transferRequest(tr: [*c]c.UX_SLAVE_TRANSFER) c_uint {
+pub fn transferRequest(tr_opt: ?*ux.UxSlaveTransfer) c_uint {
     state.volInc(u32, &state.g_diag.xfer_req_total);
-    if (tr == null) {
+    const tr = tr_opt orelse {
         state.volInc(u32, &state.g_diag.xfer_req_null_arg);
-        return c.UX_TRANSFER_ERROR;
+        return ux.UX_ERROR;
+    };
+    const ep = tr.ux_slave_transfer_request_endpoint orelse {
+        state.volInc(u32, &state.g_diag.xfer_req_null_arg);
+        return ux.UX_ERROR;
+    };
+
+    const ep_addr: u8 = ep.ux_slave_endpoint_descriptor.bEndpointAddress;
+    const pipe = state.epToPipe(ep_addr);
+    if (pipe == 0) {
+        return ep0Transfer(tr);
     }
-    if (tr.*.ux_slave_transfer_request_endpoint == null) {
-        state.volInc(u32, &state.g_diag.xfer_req_null_arg);
-        return c.UX_TRANSFER_ERROR;
+    if (pipe >= state.k_ux_dcd_ra8_usb_max_pipes) {
+        state.volInc(u32, &state.g_diag.xfer_req_bad_pipe);
+        return ux.UX_ERROR;
     }
 
-    const ep: [*c]c.UX_SLAVE_ENDPOINT = tr.*.ux_slave_transfer_request_endpoint;
-    const ep_addr: u8 = @intCast(ep.*.ux_slave_endpoint_descriptor.bEndpointAddress);
-    const pipe = state.epToPipe(ep_addr);
-    if (pipe >= c.k_ux_dcd_ra8_usb_max_pipes) {
-        state.volInc(u32, &state.g_diag.xfer_req_bad_pipe);
-        return c.UX_TRANSFER_ERROR;
-    }
     if (pipe == 2) {
         state.volInc(u32, &state.g_diag.xfer_req_pipe2_in);
-        if ((ep_addr & c.k_ra8_usb_ep_addr_dir_in_bit) == 0) {
+        if ((ep_addr & state.k_ra8_usb_ep_addr_dir_in_bit) == 0) {
             state.volInc(u32, &state.g_diag.xfer_req_pipe2_out_dir);
         }
     }
 
-    if (pipe == 0) {
-        return ep0Transfer(tr);
-    }
-
+    tr.ux_slave_transfer_request_actual_length = 0;
+    tr.ux_slave_transfer_request_completion_code = ux.UX_TRANSFER_ERROR;
+    state.g_dcd.pipes[pipe].dir_in = if ((ep_addr & state.k_ra8_usb_ep_addr_dir_in_bit) != 0) 1 else 0;
     state.g_dcd.pipes[pipe].xfer = tr;
-    state.g_dcd.pipes[pipe].ep_addr = ep_addr;
-    state.g_dcd.pipes[pipe].dir_in = if ((ep_addr & c.k_ra8_usb_ep_addr_dir_in_bit) != 0) 1 else 0;
-    state.g_dcd.pipes[pipe].max_pkt = @intCast(ep.*.ux_slave_endpoint_descriptor.wMaxPacketSize);
     if (pipe == 2) {
         state.volInc(u32, &state.g_diag.xfer_req_pipe2_stashed);
     }
 
-    const submit = submitPipe(tr, pipe, ep_addr);
-    if (submit != c.UX_SUCCESS) {
-        return submit;
+    const submit_rc = submitPipe(tr, pipe, ep_addr);
+    if (submit_rc != ux.UX_SUCCESS) {
+        return submit_rc;
     }
-
-    if (comptime !is_standalone) {
-        return waitCompletion(tr, pipe);
-    }
-    return c.UX_SUCCESS;
+    return waitCompletion(tr, pipe);
 }

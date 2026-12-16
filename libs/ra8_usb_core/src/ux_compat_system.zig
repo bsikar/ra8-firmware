@@ -4,7 +4,7 @@
 //! USBX system globals, pool initialization, descriptor parser, and utility C ABI.
 
 const std = @import("std");
-const t = @import("ux_compat_types.zig");
+const t = @import("ux_compat_types");
 
 pub const k_max_classes: usize = 8;
 pub const k_max_ifaces: usize = t.UX_MAX_SLAVE_INTERFACES;

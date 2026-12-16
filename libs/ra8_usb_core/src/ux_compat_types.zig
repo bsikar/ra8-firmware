@@ -16,6 +16,18 @@ pub const UX_WAIT_FOREVER: c_ulong = 0xFFFF_FFFF;
 pub const UX_ERROR: c_uint = 0xFF;
 pub const UX_FUNCTION_NOT_SUPPORTED: c_uint = 0x54;
 pub const UX_TRANSFER_ERROR: c_uint = 0x55;
+pub const UX_CONTROLLER_UNKNOWN: c_uint = 0;
+pub const UX_PERIODIC_RATE: c_ulong = 1000;
+pub const UX_CONTROL_TRANSFER_TIMEOUT: c_ulong = 1000;
+pub const UX_DEVICE_DESCRIPTOR_ENTRIES: c_uint = 14;
+pub const UX_SLAVE_REQUEST_DATA_MAX_LENGTH: usize = 4096;
+
+pub const UX_DCD_STATUS_UNINITIALIZED: c_uint = 0;
+pub const UX_DCD_STATUS_OPERATIONAL: c_uint = 1;
+pub const UX_DCD_STATUS_HALTED: c_uint = 2;
+
+pub const TX_SUCCESS: c_uint = 0;
+pub const TX_WAIT_FOREVER: c_ulong = 0xFFFF_FFFF;
 pub const UX_DEVICE_RESET: c_ulong = 0;
 pub const UX_DEVICE_ATTACHED: c_ulong = 1;
 pub const UX_DEVICE_ADDRESSED: c_ulong = 2;
@@ -35,7 +47,28 @@ pub const UX_DCD_CREATE_ENDPOINT: c_uint = 14;
 pub const UX_DCD_DESTROY_ENDPOINT: c_uint = 15;
 pub const UX_DCD_RESET_ENDPOINT: c_uint = 16;
 pub const UX_DCD_SET_DEVICE_ADDRESS: c_uint = 17;
+pub const UX_DCD_ISR_PENDING: c_uint = 18;
+pub const UX_DCD_CHANGE_STATE: c_uint = 19;
 pub const UX_DCD_STALL_ENDPOINT: c_uint = 20;
+pub const UX_DCD_ENDPOINT_STATUS: c_uint = 21;
+
+pub const UX_SLAVE_CLASS_STORAGE_MEDIA_FAT_DISK: c_ulong = 0x00;
+pub const UX_SLAVE_CLASS_STORAGE_MEDIA_CDROM: c_ulong = 0x05;
+pub const UX_SLAVE_CLASS_STORAGE_INQUIRY_RESPONSE_PERIPHERAL_TYPE: usize = 0;
+pub const UX_SLAVE_CLASS_STORAGE_INQUIRY_RESPONSE_REMOVABLE_MEDIA: usize = 1;
+pub const UX_SLAVE_CLASS_STORAGE_INQUIRY_RESPONSE_VENDOR_INFORMATION: usize = 8;
+pub const UX_SLAVE_CLASS_STORAGE_INQUIRY_RESPONSE_PRODUCT_ID: usize = 16;
+pub const UX_SLAVE_CLASS_STORAGE_INQUIRY_RESPONSE_PRODUCT_REVISION: usize = 32;
+pub const UX_SLAVE_CLASS_STORAGE_INQUIRY_RESPONSE_LENGTH: c_ulong = 36;
+pub const UX_SLAVE_CLASS_STORAGE_INQUIRY_RESPONSE_LENGTH_CD_ROM: u8 = 0x5B;
+pub const UX_SLAVE_CLASS_STORAGE_INQUIRY_PAGE_CODE: usize = 2;
+pub const UX_SLAVE_CLASS_STORAGE_INQUIRY_PAGE_CODE_STANDARD: u8 = 0x00;
+pub const UX_SLAVE_CLASS_STORAGE_INQUIRY_PAGE_CODE_SERIAL: u8 = 0x80;
+pub const UX_SLAVE_CLASS_STORAGE_CSW_PASSED: c_ulong = 0x00;
+pub const UX_SLAVE_CLASS_STORAGE_CSW_FAILED: c_ulong = 0x01;
+pub const UX_SLAVE_CLASS_STORAGE_CSW_PHASE_ERROR: c_ulong = 0x02;
+pub const UX_DEVICE_CLASS_STORAGE_CMD_READ: u8 = 0x01;
+pub const UX_DEVICE_CLASS_STORAGE_STATE_TRANS_START: u8 = 0x01;
 
 pub const UX_SLAVE_CLASS_COMMAND_INITIALIZE: c_uint = 1;
 pub const UX_SLAVE_CLASS_COMMAND_QUERY: c_uint = 2;
@@ -362,3 +395,51 @@ comptime {
         }
     }
 }
+
+pub extern var _ux_system_slave: ?*UxSystemSlave;
+pub extern var _ux_system_device_descriptor_structure: [14]u8;
+
+pub extern fn _ux_system_initialize(
+    regular_memory_pool_start: ?*anyopaque,
+    regular_memory_size: c_ulong,
+    cache_safe_memory_pool_start: ?*anyopaque,
+    cache_safe_memory_size: c_ulong,
+) callconv(.c) c_uint;
+pub extern fn _ux_utility_error_callback_register(
+    error_callback: ?*const fn (c_uint, c_uint, c_uint) callconv(.c) void,
+) callconv(.c) void;
+pub extern fn _ux_utility_memory_copy(destination: ?*anyopaque, source: ?*const anyopaque, length: c_ulong) callconv(.c) void;
+pub extern fn _ux_utility_memory_set(destination: ?*anyopaque, value: u8, length: c_ulong) callconv(.c) void;
+pub extern fn _ux_utility_short_put_big_endian(address: ?[*]u8, value: u16) callconv(.c) void;
+pub extern fn _ux_utility_descriptor_parse(
+    raw_descriptor: ?[*]const u8,
+    descriptor_structure: ?[*]const u8,
+    descriptor_entries: c_uint,
+    descriptor: ?[*]u8,
+) callconv(.c) c_uint;
+pub extern fn _ux_device_stack_initialize(
+    hs_fw: ?[*]u8,
+    hs_len: c_ulong,
+    fs_fw: ?[*]u8,
+    fs_len: c_ulong,
+    str_fw: ?[*]u8,
+    str_len: c_ulong,
+    lang_fw: ?[*]u8,
+    lang_len: c_ulong,
+    change_fn: ?*const fn (c_ulong) callconv(.c) c_uint,
+) callconv(.c) c_uint;
+pub extern fn _ux_device_stack_class_register(
+    class_name: ?[*:0]u8,
+    class_entry_function: ?ClassEntryFn,
+    configuration_number: c_ulong,
+    interface_number: c_ulong,
+    parameter: ?*anyopaque,
+) callconv(.c) c_uint;
+pub extern fn _ux_device_stack_disconnect() callconv(.c) c_uint;
+pub extern fn _ux_device_stack_endpoint_stall(endpoint: ?*UxSlaveEndpoint) callconv(.c) c_uint;
+pub extern fn _ux_device_stack_transfer_request(
+    transfer_request: ?*UxSlaveTransfer,
+    slave_length: c_ulong,
+    host_length: c_ulong,
+) callconv(.c) c_uint;
+pub extern fn _ux_device_stack_control_request_process(transfer_request: ?*UxSlaveTransfer) callconv(.c) c_uint;

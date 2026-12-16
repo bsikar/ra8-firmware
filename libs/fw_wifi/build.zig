@@ -18,6 +18,11 @@ pub fn build(b: *std.Build) void {
         .default_target = ra8_build.hostDefaultTargetQuery(b),
     });
     const optimize = b.standardOptimizeOption(.{});
+    _ = b.addModule("fw_wifi", .{
+        .root_source_file = b.path("src/fw_wifi.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
     const core_mod = b.dependency("fw_core", .{ .target = target, .optimize = optimize }).module("fw_core");
     const c6_mod = b.dependency("fw_c6link", .{ .target = target, .optimize = optimize }).module("fw_c6link");
 

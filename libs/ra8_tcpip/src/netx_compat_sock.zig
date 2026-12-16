@@ -4,7 +4,7 @@
 //! NetX Duo C-ABI UDP/TCP socket compatibility layer backed by `ra8_tcpip`.
 
 const tcpip = @import("ra8_tcpip");
-const nt = @import("netx_compat_types.zig");
+const nt = @import("netx_compat_types");
 const pool_compat = @import("netx_compat_pool.zig");
 const ip_compat = @import("netx_compat_ip.zig");
 

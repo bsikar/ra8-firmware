@@ -14,6 +14,57 @@
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
 
+fn addTests(
+    b: *std.Build,
+    target: std.Build.ResolvedTarget,
+    optimize: std.lang.OptimizeMode,
+    core_mod: *std.Build.Module,
+    abi_mod: *std.Build.Module,
+    fw_core_mod: *std.Build.Module,
+    fw_fs_mod: *std.Build.Module,
+    xspi_drv_obj: *std.Build.Step.Compile,
+) void {
+    const test_step = b.step("test", "Run ra8_levelx unit, simulation, and fault-injection tests");
+    test_step.dependOn(&xspi_drv_obj.step);
+
+    const test_files = [_][]const u8{
+        "tests/core_test.zig",
+        "tests/nor_test.zig",
+        "tests/nand_test.zig",
+        "tests/fault_test.zig",
+        "tests/c_abi_test.zig",
+    };
+
+    for (test_files) |tf| {
+        const tm = b.createModule(.{
+            .root_source_file = b.path(tf),
+            .target = target,
+            .optimize = optimize,
+        });
+        tm.addImport("ra8_levelx", core_mod);
+        tm.addImport("c_abi", abi_mod);
+        const t = b.addTest(.{ .root_module = tm });
+        test_step.dependOn(&b.addRunArtifact(t).step);
+    }
+
+    const pt_be = b.createModule(.{
+        .root_source_file = b.path("src/lx_fs_backend.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    pt_be.addImport("fw_core", fw_core_mod);
+    pt_be.addImport("fw_fs", fw_fs_mod);
+    const pt_mod = b.createModule(.{
+        .root_source_file = b.path("tests/levelx_port_test.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    pt_mod.addImport("fw_core", fw_core_mod);
+    pt_mod.addImport("fw_fs", fw_fs_mod);
+    pt_mod.addImport("lx_fs_backend", pt_be);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = pt_mod })).step);
+}
+
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{
         .default_target = ra8_build.hostDefaultTargetQuery(b),
@@ -67,110 +118,41 @@ pub fn build(b: *std.Build) void {
     lx_lib.link_data_sections = true;
     b.installArtifact(lx_lib);
 
-    if (!is_freestanding) {
-        if (b.lazyImport(@This(), "translate_c")) |translate_c| {
-            if (b.lazyDependency("translate_c", .{})) |tc_dep| {
-                const fs_hdr = b.addWriteFiles().add("lx_fs_backend_c.h",
-                    \\#include "lx_fs_backend.h"
-                    \\#include "ra8_log.h"
-                    \\
-                );
-                const t: translate_c.Translator = .init(tc_dep, .{
-                    .c_source_file = fs_hdr,
-                    .target = target,
-                    .optimize = optimize,
-                    .link_libc = true,
-                    .default_init = true,
-                });
-                t.defineCMacro("LX_STANDALONE_ENABLE", "1");
-                t.defineCMacro("RA8_OFF_TARGET", "1");
-                t.defineCMacro("static_assert", "_Static_assert");
-                t.defineCMacro("alignas", "_Alignas");
-                t.defineCMacro("alignof", "_Alignof");
-                t.defineCMacro("nullptr", "((void*)0)");
-                t.addIncludePath(lx_headers.getDirectory());
-                t.addIncludePath(b.path("../../libs/fw_fs/inc"));
-                t.addIncludePath(b.path("../../libs/fw_core/inc"));
+    const fw_core_mod = b.dependency("fw_core", .{ .target = target, .optimize = optimize }).module("fw_core");
+    const fw_fs_mod = b.dependency("fw_fs", .{ .target = target, .optimize = optimize }).module("fw_fs");
+    const ra8_hal_mod = b.dependency("ra8_hal", .{ .target = target, .optimize = optimize }).module("ra8_hal");
+    const soc_ra8_mod = b.dependency("soc_ra8", .{ .target = target, .optimize = optimize }).module("soc_ra8");
 
-                const fs_mod = b.createModule(.{
-                    .root_source_file = b.path("src/lx_fs_backend.zig"),
-                    .target = target,
-                    .optimize = optimize,
-                    .pic = true,
-                });
-                fs_mod.addImport("c", t.mod);
-                const fs_lib = b.addLibrary(.{
-                    .name = "ra8_lx_fs_backend",
-                    .linkage = .static,
-                    .root_module = fs_mod,
-                });
-                fs_lib.bundle_compiler_rt = true;
-                fs_lib.link_function_sections = true;
-                fs_lib.link_data_sections = true;
-                b.installArtifact(fs_lib);
-            }
-        }
-    }
+    const fs_mod = b.createModule(.{
+        .root_source_file = b.path("src/lx_fs_backend.zig"),
+        .target = target,
+        .optimize = optimize,
+        .pic = true,
+    });
+    fs_mod.addImport("fw_core", fw_core_mod);
+    fs_mod.addImport("fw_fs", fw_fs_mod);
+    const fs_lib = b.addLibrary(.{
+        .name = "ra8_lx_fs_backend",
+        .linkage = .static,
+        .root_module = fs_mod,
+    });
+    fs_lib.bundle_compiler_rt = !is_freestanding;
+    fs_lib.link_function_sections = true;
+    fs_lib.link_data_sections = true;
+    b.installArtifact(fs_lib);
 
-    const test_step = b.step("test", "Run ra8_levelx unit, simulation, and fault-injection tests");
-    const test_files = [_][]const u8{
-        "tests/core_test.zig",
-        "tests/nor_test.zig",
-        "tests/nand_test.zig",
-        "tests/fault_test.zig",
-        "tests/c_abi_test.zig",
-    };
+    const xspi_drv_mod = b.createModule(.{
+        .root_source_file = b.path("src/lx_nor_driver_ra8_xspi.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    xspi_drv_mod.addImport("fw_core", fw_core_mod);
+    xspi_drv_mod.addImport("ra8_hal", ra8_hal_mod);
+    xspi_drv_mod.addImport("soc_ra8", soc_ra8_mod);
+    const xspi_drv_obj = b.addObject(.{
+        .name = "ra8_lx_nor_driver_ra8_xspi_check",
+        .root_module = xspi_drv_mod,
+    });
 
-    for (test_files) |tf| {
-        const tm = b.createModule(.{
-            .root_source_file = b.path(tf),
-            .target = target,
-            .optimize = optimize,
-        });
-        tm.addImport("ra8_levelx", core_mod);
-        tm.addImport("c_abi", abi_mod);
-        const t = b.addTest(.{ .root_module = tm });
-        test_step.dependOn(&b.addRunArtifact(t).step);
-    }
-
-    if (b.lazyImport(@This(), "translate_c")) |translate_c| {
-        if (b.lazyDependency("translate_c", .{})) |tc_dep| {
-            const pt_hdr = b.addWriteFiles().add("lx_fs_backend_port_test_c.h",
-                \\#include "lx_fs_backend.h"
-                \\#include "ra8_log.h"
-                \\
-            );
-            const pt_t: translate_c.Translator = .init(tc_dep, .{
-                .c_source_file = pt_hdr,
-                .target = target,
-                .optimize = optimize,
-                .link_libc = true,
-                .default_init = true,
-            });
-            pt_t.defineCMacro("LX_STANDALONE_ENABLE", "1");
-            pt_t.defineCMacro("RA8_OFF_TARGET", "1");
-            pt_t.defineCMacro("static_assert", "_Static_assert");
-            pt_t.defineCMacro("alignas", "_Alignas");
-            pt_t.defineCMacro("alignof", "_Alignof");
-            pt_t.defineCMacro("nullptr", "((void*)0)");
-            pt_t.addIncludePath(lx_headers.getDirectory());
-            pt_t.addIncludePath(b.path("../../libs/fw_fs/inc"));
-            pt_t.addIncludePath(b.path("../../libs/fw_core/inc"));
-
-            const pt_be = b.createModule(.{
-                .root_source_file = b.path("src/lx_fs_backend.zig"),
-                .target = target,
-                .optimize = optimize,
-            });
-            pt_be.addImport("c", pt_t.mod);
-            const pt_mod = b.createModule(.{
-                .root_source_file = b.path("tests/levelx_port_test.zig"),
-                .target = target,
-                .optimize = optimize,
-            });
-            pt_mod.addImport("c", pt_t.mod);
-            pt_mod.addImport("lx_fs_backend", pt_be);
-            test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = pt_mod })).step);
-        }
-    }
+    addTests(b, target, optimize, core_mod, abi_mod, fw_core_mod, fw_fs_mod, xspi_drv_obj);
 }

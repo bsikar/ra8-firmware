@@ -1,11 +1,16 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! LevelX NOR driver implementation backed by the RA8 `ra8_xspi` HAL
-//! (`port/levelx/inc/lx_nor_driver_ra8_xspi.h`).
+//! LevelX NOR driver implementation backed by the RA8 `ra8_xspi` HAL.
 
 const std = @import("std");
-const c = @import("c");
+const fw_core = @import("fw_core");
+const ra8_hal = @import("ra8_hal");
+const soc = @import("soc_ra8");
+const lx_types = @import("lx_abi_types.zig");
+
+extern fn ra8_board_io_expander_set_octospi_active() callconv(.c) u32;
+extern fn ra8_board_xspi_pins_init() callconv(.c) u32;
 
 const tag: [*:0]const u8 = "LX_XSPI";
 
@@ -61,107 +66,107 @@ const PinRef = struct {
 };
 
 const s_ra8_xspi_pin_refs = [k_ra8_xspi_pin_count]PinRef{
-    .{ .port = c.k_ra8_port_1, .pin = c.k_ra8_pin_4 }, // CS,  P104
-    .{ .port = c.k_ra8_port_8, .pin = c.k_ra8_pin_8 }, // CK,  P808
-    .{ .port = c.k_ra8_port_8, .pin = c.k_ra8_pin_1 }, // DQS, P801
-    .{ .port = c.k_ra8_port_1, .pin = c.k_ra8_pin_0 }, // DQ0, P100
-    .{ .port = c.k_ra8_port_8, .pin = c.k_ra8_pin_3 }, // DQ1, P803
-    .{ .port = c.k_ra8_port_1, .pin = c.k_ra8_pin_3 }, // DQ2, P103
-    .{ .port = c.k_ra8_port_1, .pin = c.k_ra8_pin_1 }, // DQ3, P101
-    .{ .port = c.k_ra8_port_1, .pin = c.k_ra8_pin_2 }, // DQ4, P102
-    .{ .port = c.k_ra8_port_8, .pin = c.k_ra8_pin_0 }, // DQ5, P800
-    .{ .port = c.k_ra8_port_8, .pin = c.k_ra8_pin_2 }, // DQ6, P802
-    .{ .port = c.k_ra8_port_8, .pin = c.k_ra8_pin_4 }, // DQ7, P804
+    .{ .port = soc.common.k_ra8_port_1, .pin = soc.common.k_ra8_pin_4 }, // CS,  P104
+    .{ .port = soc.common.k_ra8_port_8, .pin = soc.common.k_ra8_pin_8 }, // CK,  P808
+    .{ .port = soc.common.k_ra8_port_8, .pin = soc.common.k_ra8_pin_1 }, // DQS, P801
+    .{ .port = soc.common.k_ra8_port_1, .pin = soc.common.k_ra8_pin_0 }, // DQ0, P100
+    .{ .port = soc.common.k_ra8_port_8, .pin = soc.common.k_ra8_pin_3 }, // DQ1, P803
+    .{ .port = soc.common.k_ra8_port_1, .pin = soc.common.k_ra8_pin_3 }, // DQ2, P103
+    .{ .port = soc.common.k_ra8_port_1, .pin = soc.common.k_ra8_pin_1 }, // DQ3, P101
+    .{ .port = soc.common.k_ra8_port_1, .pin = soc.common.k_ra8_pin_2 }, // DQ4, P102
+    .{ .port = soc.common.k_ra8_port_8, .pin = soc.common.k_ra8_pin_0 }, // DQ5, P800
+    .{ .port = soc.common.k_ra8_port_8, .pin = soc.common.k_ra8_pin_2 }, // DQ6, P802
+    .{ .port = soc.common.k_ra8_port_8, .pin = soc.common.k_ra8_pin_4 }, // DQ7, P804
     .{ .port = 0xFF, .pin = 0xFF }, // Reserved sentinel
 };
 
 pub export var g_ra8_xspi_rdid_observed: Observation = .{};
 pub export var g_ra8_xspi_pin_observed: [k_ra8_xspi_pin_count]PinObservation = @splat(.{});
 
-var s_ra8_lx_nor_sector_buffer: [c.LX_NOR_SECTOR_SIZE]c.ULONG = @splat(0);
+var s_ra8_lx_nor_sector_buffer: [lx_types.k_lx_nor_sector_size]lx_types.ULONG = @splat(0);
 var s_xspi_bus_ready: bool = false;
 
-fn internalFlashOffsetBytes(flash_address: [*c]c.ULONG) u32 {
+fn internalFlashOffsetBytes(flash_address: [*]lx_types.ULONG) u32 {
     const addr: usize = @intFromPtr(flash_address);
     return @intCast(addr - k_ra8_lx_nor_base_addr);
 }
 
 fn internalNorRead(
-    flash_address: [*c]c.ULONG,
-    destination: [*c]c.ULONG,
-    words: c.ULONG,
-) callconv(.c) c.UINT {
-    if (flash_address == null or destination == null or words == 0) {
-        return @intCast(c.LX_ERROR);
-    }
-    const offset = internalFlashOffsetBytes(flash_address);
+    flash_address: ?*lx_types.ULONG,
+    destination: ?*lx_types.ULONG,
+    words: lx_types.ULONG,
+) callconv(.c) lx_types.UINT {
+    const faddr = flash_address orelse return lx_types.k_lx_error;
+    const dst = destination orelse return lx_types.k_lx_error;
+    if (words == 0) return lx_types.k_lx_error;
+    const offset = internalFlashOffsetBytes(@ptrCast(faddr));
     const bytes: u32 = @as(u32, @intCast(words)) * k_ra8_lx_nor_word_bytes;
-    const err = c.ra8_xspi_flash_read(
+    const err = ra8_hal.abi.ra8_xspi_flash_read(
         k_ra8_lx_xspi_instance,
         offset,
-        @ptrCast(destination),
+        @ptrCast(dst),
         bytes,
     );
-    return if (err == c.k_ra8_ok) @intCast(c.LX_SUCCESS) else @intCast(c.LX_ERROR);
+    return if (err == fw_core.err.k_ra8_ok) lx_types.k_lx_success else lx_types.k_lx_error;
 }
 
 fn internalNorWrite(
-    flash_address: [*c]c.ULONG,
-    source: [*c]c.ULONG,
-    words: c.ULONG,
-) callconv(.c) c.UINT {
-    if (flash_address == null or source == null or words == 0) {
-        return @intCast(c.LX_ERROR);
-    }
-    const offset = internalFlashOffsetBytes(flash_address);
+    flash_address: ?*lx_types.ULONG,
+    source: ?*lx_types.ULONG,
+    words: lx_types.ULONG,
+) callconv(.c) lx_types.UINT {
+    const faddr = flash_address orelse return lx_types.k_lx_error;
+    const src = source orelse return lx_types.k_lx_error;
+    if (words == 0) return lx_types.k_lx_error;
+    const offset = internalFlashOffsetBytes(@ptrCast(faddr));
     const bytes: u32 = @as(u32, @intCast(words)) * k_ra8_lx_nor_word_bytes;
-    const err = c.ra8_xspi_flash_program(
+    const err = ra8_hal.abi.ra8_xspi_flash_program(
         k_ra8_lx_xspi_instance,
         offset,
-        @ptrCast(source),
+        @ptrCast(src),
         bytes,
     );
-    return if (err == c.k_ra8_ok) @intCast(c.LX_SUCCESS) else @intCast(c.LX_ERROR);
+    return if (err == fw_core.err.k_ra8_ok) lx_types.k_lx_success else lx_types.k_lx_error;
 }
 
-fn internalNorBlockErase(block: c.ULONG, erase_count: c.ULONG) callconv(.c) c.UINT {
+fn internalNorBlockErase(block: lx_types.ULONG, erase_count: lx_types.ULONG) callconv(.c) lx_types.UINT {
     _ = erase_count;
-    if (block >= @as(c.ULONG, k_ra8_lx_nor_total_blocks)) {
-        return @intCast(c.LX_ERROR);
+    if (block >= @as(lx_types.ULONG, k_ra8_lx_nor_total_blocks)) {
+        return lx_types.k_lx_error;
     }
     const offset: u32 = @as(u32, @intCast(block)) * k_ra8_lx_nor_block_bytes;
-    const err = c.ra8_xspi_flash_erase_sector(k_ra8_lx_xspi_instance, offset);
-    return if (err == c.k_ra8_ok) @intCast(c.LX_SUCCESS) else @intCast(c.LX_ERROR);
+    const err = ra8_hal.abi.ra8_xspi_flash_erase_sector(k_ra8_lx_xspi_instance, offset);
+    return if (err == fw_core.err.k_ra8_ok) lx_types.k_lx_success else lx_types.k_lx_error;
 }
 
-fn internalNorBlockErasedVerify(block: c.ULONG) callconv(.c) c.UINT {
-    if (block >= @as(c.ULONG, k_ra8_lx_nor_total_blocks)) {
-        return @intCast(c.LX_ERROR);
+fn internalNorBlockErasedVerify(block: lx_types.ULONG) callconv(.c) lx_types.UINT {
+    if (block >= @as(lx_types.ULONG, k_ra8_lx_nor_total_blocks)) {
+        return lx_types.k_lx_error;
     }
     var offset: u32 = @as(u32, @intCast(block)) * k_ra8_lx_nor_block_bytes;
     var remain_words: u32 = k_ra8_lx_nor_words_per_block;
     while (remain_words > 0) {
-        const chunk_words = @min(remain_words, @as(u32, c.LX_NOR_SECTOR_SIZE));
+        const chunk_words = @min(remain_words, @as(u32, lx_types.k_lx_nor_sector_size));
         const chunk_bytes = chunk_words * k_ra8_lx_nor_word_bytes;
-        const err = c.ra8_xspi_flash_read(
+        const err = ra8_hal.abi.ra8_xspi_flash_read(
             k_ra8_lx_xspi_instance,
             offset,
             @ptrCast(&s_ra8_lx_nor_sector_buffer[0]),
             chunk_bytes,
         );
-        if (err != c.k_ra8_ok) {
-            return @intCast(c.LX_ERROR);
+        if (err != fw_core.err.k_ra8_ok) {
+            return lx_types.k_lx_error;
         }
         var i: u32 = 0;
         while (i < chunk_words) : (i += 1) {
-            if (s_ra8_lx_nor_sector_buffer[i] != @as(c.ULONG, c.LX_ALL_ONES)) {
-                return @intCast(c.LX_ERROR);
+            if (s_ra8_lx_nor_sector_buffer[i] != lx_types.k_lx_all_ones) {
+                return lx_types.k_lx_error;
             }
         }
         offset += chunk_bytes;
         remain_words -= chunk_words;
     }
-    return @intCast(c.LX_SUCCESS);
+    return lx_types.k_lx_success;
 }
 
 fn internalCaptureXspiPinState() void {
@@ -173,104 +178,104 @@ fn internalCaptureXspiPinState() void {
             .pmr_observed = k_ra8_lx_pin_unobserved,
             .pfs_raw = 0,
         };
-        if (ref.port > c.k_ra8_port_max or ref.pin > c.k_ra8_pin_max) continue;
-        const pfs = c.ra8_pfs_pmn(ref.port, ref.pin) orelse continue;
+        if (ref.port > soc.common.k_ra8_port_max or ref.pin > soc.common.k_ra8_pin_max) continue;
+        const pfs = soc.pfs.ra8_pfs_pmn(ref.port, ref.pin) orelse continue;
         const raw: u32 = pfs.*;
         g_ra8_xspi_pin_observed[idx].pfs_raw = raw;
         g_ra8_xspi_pin_observed[idx].psel_observed =
-            @intCast((raw >> @as(u5, @intCast(c.k_ra8_pfs_bit_psel0))) & k_ra8_lx_pfs_psel_mask);
+            @intCast((raw >> @as(u5, @intCast(soc.pfs.k_ra8_pfs_bit_psel0))) & k_ra8_lx_pfs_psel_mask);
         g_ra8_xspi_pin_observed[idx].pmr_observed =
-            if ((raw & @as(u32, c.k_ra8_pfs_mask_pmr)) != 0) 1 else 0;
+            if ((raw & soc.pfs.k_ra8_pfs_mask_pmr) != 0) 1 else 0;
     }
 }
 
 fn internalStampObservedStart() void {
     g_ra8_xspi_rdid_observed.magic = k_ra8_xspi_rdid_magic;
     g_ra8_xspi_rdid_observed.call_count += 1;
-    g_ra8_xspi_rdid_observed.rid_err = c.k_ra8_ok;
+    g_ra8_xspi_rdid_observed.rid_err = fw_core.err.k_ra8_ok;
     g_ra8_xspi_rdid_observed.jedec_id = 0;
-    g_ra8_xspi_rdid_observed.reset_8d_err = c.k_ra8_ok;
-    g_ra8_xspi_rdid_observed.reset_1s_err = c.k_ra8_ok;
+    g_ra8_xspi_rdid_observed.reset_8d_err = fw_core.err.k_ra8_ok;
+    g_ra8_xspi_rdid_observed.reset_1s_err = fw_core.err.k_ra8_ok;
     g_ra8_xspi_rdid_observed.stage = @backingInt(Stage.pins);
 }
 
-fn internalResetPhase8d() c.UINT {
+fn internalResetPhase8d() lx_types.UINT {
     g_ra8_xspi_rdid_observed.stage = @backingInt(Stage.init_8d);
-    if (c.ra8_xspi_init(k_ra8_lx_xspi_instance, c.k_ra8_xspi_lio_8d8d8d) != c.k_ra8_ok) {
-        c.ra8_log_emit_error(tag, "ra8_xspi_init 8d failed");
-        return @intCast(c.LX_ERROR);
+    if (ra8_hal.abi.ra8_xspi_init(k_ra8_lx_xspi_instance, soc.ospi.k_ra8_xspi_lio_8d8d8d) != fw_core.err.k_ra8_ok) {
+        fw_core.log.emitError(tag, "ra8_xspi_init 8d failed");
+        return lx_types.k_lx_error;
     }
     g_ra8_xspi_rdid_observed.stage = @backingInt(Stage.reset_8d);
-    const reset_8d = c.ra8_xspi_software_reset(k_ra8_lx_xspi_instance, k_ra8_xspi_reset_form_8d);
+    const reset_8d = ra8_hal.abi.ra8_xspi_software_reset(k_ra8_lx_xspi_instance, k_ra8_xspi_reset_form_8d);
     g_ra8_xspi_rdid_observed.reset_8d_err = @intCast(reset_8d);
-    c.ra8_delay_ms(k_ra8_xspi_reset_settle_ms);
-    return @intCast(c.LX_SUCCESS);
+    fw_core.time.delayMs(k_ra8_xspi_reset_settle_ms);
+    return lx_types.k_lx_success;
 }
 
-fn internalResetPhase1s() c.UINT {
+fn internalResetPhase1s() lx_types.UINT {
     g_ra8_xspi_rdid_observed.stage = @backingInt(Stage.init_1s);
-    if (c.ra8_xspi_init(k_ra8_lx_xspi_instance, c.k_ra8_xspi_lio_1s1s1s) != c.k_ra8_ok) {
-        c.ra8_log_emit_error(tag, "ra8_xspi_init 1s failed");
-        return @intCast(c.LX_ERROR);
+    if (ra8_hal.abi.ra8_xspi_init(k_ra8_lx_xspi_instance, soc.ospi.k_ra8_xspi_lio_1s1s1s) != fw_core.err.k_ra8_ok) {
+        fw_core.log.emitError(tag, "ra8_xspi_init 1s failed");
+        return lx_types.k_lx_error;
     }
     g_ra8_xspi_rdid_observed.stage = @backingInt(Stage.reset_1s);
-    const reset_1s = c.ra8_xspi_software_reset(k_ra8_lx_xspi_instance, k_ra8_xspi_reset_form_1s);
+    const reset_1s = ra8_hal.abi.ra8_xspi_software_reset(k_ra8_lx_xspi_instance, k_ra8_xspi_reset_form_1s);
     g_ra8_xspi_rdid_observed.reset_1s_err = @intCast(reset_1s);
-    c.ra8_delay_ms(k_ra8_xspi_reset_settle_ms);
-    return @intCast(c.LX_SUCCESS);
+    fw_core.time.delayMs(k_ra8_xspi_reset_settle_ms);
+    return lx_types.k_lx_success;
 }
 
-fn internalProbeRdid() c.UINT {
+fn internalProbeRdid() lx_types.UINT {
     g_ra8_xspi_rdid_observed.stage = @backingInt(Stage.rdid);
     var jedec_id: u32 = 0;
-    const rid_err = c.ra8_xspi_flash_read_id(k_ra8_lx_xspi_instance, &jedec_id);
+    const rid_err = ra8_hal.abi.ra8_xspi_flash_read_id(k_ra8_lx_xspi_instance, &jedec_id);
     g_ra8_xspi_rdid_observed.rid_err = @intCast(rid_err);
     g_ra8_xspi_rdid_observed.jedec_id = jedec_id;
-    if (rid_err != c.k_ra8_ok) {
-        c.ra8_log_emit_error_val(tag, "RDID transfer failed err", @intCast(rid_err));
-        return @intCast(c.LX_ERROR);
+    if (rid_err != fw_core.err.k_ra8_ok) {
+        fw_core.log.emitErrorVal(tag, "RDID transfer failed err", @intCast(rid_err));
+        return lx_types.k_lx_error;
     }
-    c.ra8_log_emit_info_val(tag, "RDID returned", jedec_id);
+    fw_core.log.emitInfoVal(tag, "RDID returned", jedec_id);
     if (jedec_id != k_ra8_lx_jedec_expected) {
-        c.ra8_log_emit_error_val(tag, "RDID mismatch (expected 0x9D5A1A); got", jedec_id);
-        return @intCast(c.LX_ERROR);
+        fw_core.log.emitErrorVal(tag, "RDID mismatch (expected 0x9D5A1A); got", jedec_id);
+        return lx_types.k_lx_error;
     }
-    return @intCast(c.LX_SUCCESS);
+    return lx_types.k_lx_success;
 }
 
-fn internalBusInitOnce() c.UINT {
+fn internalBusInitOnce() lx_types.UINT {
     if (s_xspi_bus_ready) {
-        return @intCast(c.LX_SUCCESS);
+        return lx_types.k_lx_success;
     }
 
     internalStampObservedStart();
-    _ = c.ra8_board_io_expander_set_octospi_active();
+    _ = ra8_board_io_expander_set_octospi_active();
 
-    if (c.ra8_board_xspi_pins_init() != c.k_ra8_ok) {
+    if (ra8_board_xspi_pins_init() != fw_core.err.k_ra8_ok) {
         internalCaptureXspiPinState();
-        c.ra8_log_emit_error(tag, "xspi pin init failed");
-        return @intCast(c.LX_ERROR);
+        fw_core.log.emitError(tag, "xspi pin init failed");
+        return lx_types.k_lx_error;
     }
     internalCaptureXspiPinState();
 
     const phase_a = internalResetPhase8d();
-    if (phase_a != @as(c.UINT, c.LX_SUCCESS)) return phase_a;
+    if (phase_a != lx_types.k_lx_success) return phase_a;
     const phase_b = internalResetPhase1s();
-    if (phase_b != @as(c.UINT, c.LX_SUCCESS)) return phase_b;
+    if (phase_b != lx_types.k_lx_success) return phase_b;
     const probe = internalProbeRdid();
-    if (probe != @as(c.UINT, c.LX_SUCCESS)) return probe;
+    if (probe != lx_types.k_lx_success) return probe;
 
     g_ra8_xspi_rdid_observed.stage = @backingInt(Stage.done);
     s_xspi_bus_ready = true;
-    return @intCast(c.LX_SUCCESS);
+    return lx_types.k_lx_success;
 }
 
 /// LevelX NOR driver-initialise entry point bridging onto `ra8_xspi`.
-pub export fn lx_nor_driver_ra8_xspi_initialize(nor_flash_opt: ?*c.LX_NOR_FLASH) callconv(.c) c.UINT {
-    const nor_flash = nor_flash_opt orelse return @intCast(c.LX_ERROR);
+pub export fn lx_nor_driver_ra8_xspi_initialize(nor_flash_opt: ?*lx_types.LX_NOR_FLASH) callconv(.c) lx_types.UINT {
+    const nor_flash = nor_flash_opt orelse return lx_types.k_lx_error;
 
     const bus = internalBusInitOnce();
-    if (bus != @as(c.UINT, c.LX_SUCCESS)) return bus;
+    if (bus != lx_types.k_lx_success) return bus;
 
     nor_flash.lx_nor_flash_base_address = @ptrFromInt(k_ra8_lx_nor_base_addr);
     nor_flash.lx_nor_flash_total_blocks = @intCast(k_ra8_lx_nor_total_blocks);
@@ -280,7 +285,7 @@ pub export fn lx_nor_driver_ra8_xspi_initialize(nor_flash_opt: ?*c.LX_NOR_FLASH)
     nor_flash.lx_nor_flash_driver_write = internalNorWrite;
     nor_flash.lx_nor_flash_driver_block_erase = internalNorBlockErase;
     nor_flash.lx_nor_flash_driver_block_erased_verify = internalNorBlockErasedVerify;
-    nor_flash.lx_nor_flash_sector_buffer = &s_ra8_lx_nor_sector_buffer[0];
+    nor_flash.lx_nor_flash_sector_buffer = &s_ra8_lx_nor_sector_buffer;
 
-    return @intCast(c.LX_SUCCESS);
+    return lx_types.k_lx_success;
 }

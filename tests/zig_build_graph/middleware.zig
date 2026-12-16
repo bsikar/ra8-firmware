@@ -278,17 +278,6 @@ pub const levelx = Middleware{
     .zig_sources = &.{.{
         .path = "libs/ra8_levelx/src/lx_nor_driver_ra8_xspi.zig",
         .cpu = &std.Target.arm.cpu.cortex_m85,
-        .c_headers = &.{
-            "lx_nor_driver_ra8_xspi.h",
-            "ra8_attributes.h",
-            "ra8_board_ek_ra8d2.h",
-            "ra8_err.h",
-            "ra8_log.h",
-            "ra8_pfs_regs.h",
-            "ra8_port_constants.h",
-            "ra8_time.h",
-            "ra8_xspi.h",
-        },
     }},
     .app_include_dirs = &.{"gen:ra8_levelx:lx_headers"},
 };
@@ -699,6 +688,14 @@ fn addZigObject(b: *std.Build, mw: Middleware, tc: Toolchain, source: ZigSource)
     });
     if (source.c_headers.len != 0) {
         if (translateHeaders(b, mw, tc, source, target)) |c_mod| module.addImport("c", c_mod);
+    } else if (std.mem.endsWith(u8, source.path, "lx_nor_driver_ra8_xspi.zig")) {
+        const root = @import("root");
+        if (comptime @hasDecl(root, "dependencies")) {
+            const dep_args = .{ .target = target, .optimize = .ReleaseSmall };
+            module.addImport("fw_core", b.dependency("fw_core", dep_args).module("fw_core"));
+            module.addImport("ra8_hal", b.dependency("ra8_hal", dep_args).module("ra8_hal"));
+            module.addImport("soc_ra8", b.dependency("soc_ra8", dep_args).module("soc_ra8"));
+        }
     }
     const object = b.addObject(.{ .name = std.fs.path.stem(source.path), .root_module = module });
     object.bundle_compiler_rt = false;

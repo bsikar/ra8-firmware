@@ -5,7 +5,7 @@
 
 const std = @import("std");
 const tcpip = @import("ra8_tcpip");
-const nt = @import("netx_compat_types.zig");
+const nt = @import("netx_compat_types");
 const pool_compat = @import("netx_compat_pool.zig");
 
 const types = tcpip.types;

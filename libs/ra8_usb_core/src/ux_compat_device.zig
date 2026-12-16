@@ -15,7 +15,7 @@ const k_req_get_configuration: u8 = 8;
 const k_req_set_configuration: u8 = 9;
 const k_req_get_interface: u8 = 10;
 const k_req_set_interface: u8 = 11;
-const t = @import("ux_compat_types.zig");
+const t = @import("ux_compat_types");
 const sys = @import("ux_compat_system.zig");
 
 const k_desc_device: u8 = 0x01;

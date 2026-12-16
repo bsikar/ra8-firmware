@@ -39,3 +39,21 @@ pub extern fn priv_handle_request_sense(buf: [*]u8, capacity: u32, out_len: *u32
 pub extern fn priv_handle_mode_sense(buf: [*]u8, capacity: u32, out_len: *u32) callconv(.c) u16;
 pub extern fn priv_handle_read10(buf: [*]u8, capacity: u32, out_len: *u32) callconv(.c) u16;
 pub extern fn priv_handle_write10(buf: ?[*]const u8, out_len: *u32) callconv(.c) u16;
+
+pub const speed_fs: u8 = 0;
+pub const speed_hs: u8 = 1;
+pub const ep_dir_out: u8 = 0;
+pub const ep_dir_in: u8 = 1;
+pub const ep_type_bulk: u8 = 0;
+pub const ep_type_intr: u8 = 1;
+pub const ep_type_iso: u8 = 2;
+
+pub const EventFn = *const fn (ctx: ?*anyopaque, speed: u8, status_mask: u16) callconv(.c) void;
+
+pub const Setup = extern struct {
+    bm_request_type: u8 = 0,
+    b_request: u8 = 0,
+    w_value: u16 = 0,
+    w_index: u16 = 0,
+    w_length: u16 = 0,
+};

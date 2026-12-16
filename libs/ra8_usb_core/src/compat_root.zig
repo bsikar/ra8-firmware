@@ -3,7 +3,7 @@
 //!
 //! Exports the Eclipse USBX C-ABI compatibility symbols backed by `ra8_usb_core`.
 
-pub const types = @import("ux_compat_types.zig");
+pub const types = @import("ux_compat_types");
 pub const system = @import("ux_compat_system.zig");
 pub const device = @import("ux_compat_device.zig");
 pub const cdc_hid = @import("ux_compat_cdc_hid.zig");

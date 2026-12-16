@@ -4,7 +4,7 @@
 //! NetX Duo C-ABI packet pool compatibility layer over caller-supplied memory.
 
 const std = @import("std");
-pub const nt = @import("netx_compat_types.zig");
+pub const nt = @import("netx_compat_types");
 
 const k_headroom: usize = 32;
 
