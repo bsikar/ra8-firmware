@@ -2,18 +2,21 @@
 //! `apps/shared_libs/fw_book/tests/src/test_book_chunked.c`.
 
 const std = @import("std");
-const c = @import("c");
+const fw_core = @import("fw_core");
+const book = @import("fw_book");
 
-extern fn mz_compress2(
-    pDest: [*c]u8,
-    pDest_len: [*c]c.mz_ulong,
-    pSource: [*c]const u8,
-    source_len: c.mz_ulong,
-    level: c_int,
-) callconv(.c) c_int;
-
-const MZ_OK: c_int = 0;
-const MZ_BEST_COMPRESSION: c_int = 9;
+const ra8_err_t = fw_core.err.ra8_err_t;
+const k_ra8_ok = fw_core.err.k_ra8_ok;
+const k_ra8_err_invalid_arg = fw_core.err.k_ra8_err_invalid_arg;
+const k_ra8_err_invalid_state = fw_core.err.k_ra8_err_invalid_state;
+const k_ra8_err_invalid_size = fw_core.err.k_ra8_err_invalid_size;
+const k_ra8_err_out_of_range = fw_core.err.k_ra8_err_out_of_range;
+const k_ra8_err_range_check_failed = fw_core.err.k_ra8_err_range_check_failed;
+const k_ra8_err_null_ptr = fw_core.err.k_ra8_err_null_ptr;
+const k_ra8_err_hw_timeout = fw_core.err.k_ra8_err_hw_timeout;
+const k_ra8_err_validation_failed = fw_core.err.k_ra8_err_validation_failed;
+const fw_mem = @import("fw_mem");
+const fw_deflate = @import("fw_deflate");
 
 const bcx_blob_len: u32 = 600;
 const bcx_chunk_bytes: u32 = 256;
@@ -49,42 +52,31 @@ const BcxFile = struct {
     calls: u32 = 0,
 };
 
-fn bcxFileRead(ctx: ?*anyopaque, offset: u64, buf: [*c]u8, len: u32) callconv(.c) c.ra8_err_t {
+fn bcxFileRead(ctx: ?*anyopaque, offset: u64, buf: [*c]u8, len: u32) callconv(.c) ra8_err_t {
     const f: *BcxFile = @ptrCast(@alignCast(ctx.?));
     f.calls += 1;
     if ((f.fail_at != 0) and (f.calls == f.fail_at)) {
-        return c.k_ra8_err_hw_timeout;
+        return k_ra8_err_hw_timeout;
     }
     if ((offset + @as(u64, len)) > f.len) {
-        return c.k_ra8_err_out_of_range;
+        return k_ra8_err_out_of_range;
     }
     const off: usize = @intCast(offset);
     @memcpy(buf[0..len], f.data[off..][0..len]);
-    return c.k_ra8_ok;
+    return k_ra8_ok;
 }
 
-var s_tinfl: c.tinfl_decompressor = .{};
+var s_deflater: fw_deflate.Deflater = .{};
+var s_inflater: fw_deflate.Inflater = .{};
 
-fn bcxInflate(src: ?*const anyopaque, src_len: usize, dst: ?*anyopaque, dst_cap: usize, out_len: [*c]usize) callconv(.c) c.ra8_err_t {
-    s_tinfl.m_state = 0;
-    var in_n: usize = src_len;
-    var out_n: usize = dst_cap;
-    const dst_ptr: [*c]u8 = @ptrCast(dst);
-    const flags: c.mz_uint32 = @intCast(c.TINFL_FLAG_PARSE_ZLIB_HEADER | c.TINFL_FLAG_USING_NON_WRAPPING_OUTPUT_BUF);
-    const st = c.tinfl_decompress(
-        &s_tinfl,
-        @ptrCast(src),
-        &in_n,
-        dst_ptr,
-        dst_ptr,
-        &out_n,
-        flags,
-    );
-    if (st != c.TINFL_STATUS_DONE) {
-        return c.k_ra8_err_invalid_size;
-    }
-    out_len[0] = out_n;
-    return c.k_ra8_ok;
+fn bcxInflate(src: ?*const anyopaque, src_len: usize, dst: ?*anyopaque, dst_cap: usize, out_len: [*c]usize) callconv(.c) ra8_err_t {
+    const s_ptr: [*]const u8 = @ptrCast(src.?);
+    const d_ptr: [*]u8 = @ptrCast(dst.?);
+    const got = fw_deflate.zlibDecompressWith(&s_inflater, s_ptr[0..src_len], d_ptr[0..dst_cap]) catch {
+        return k_ra8_err_invalid_size;
+    };
+    out_len[0] = got.written;
+    return k_ra8_ok;
 }
 
 var s_blob: [bcx_blob_len]u8 = @splat(0);
@@ -97,7 +89,7 @@ fn bcxFillBlob() void {
 
 fn bcxCompressChunks(
     streams: *[bcx_chunk_count][bcx_staging_cap]u8,
-    stream_len: *[bcx_chunk_count]c.mz_ulong,
+    stream_len: *[bcx_chunk_count]usize,
     offs: *[bcx_chunk_count + 1]u64,
     short_last: bool,
 ) !void {
@@ -110,16 +102,9 @@ fn bcxCompressChunks(
         if (short_last and (i == (bcx_chunk_count - 1))) {
             span = bcx_short_span;
         }
-        stream_len[i] = bcx_staging_cap;
-        const rc = mz_compress2(
-            &streams[i][0],
-            &stream_len[i],
-            &s_blob[at],
-            @intCast(span),
-            MZ_BEST_COMPRESSION,
-        );
-        try std.testing.expectEqual(MZ_OK, rc);
-        offs[i + 1] = offs[i] + @as(u64, @intCast(stream_len[i]));
+        const n = try fw_deflate.zlibCompressWith(&s_deflater, s_blob[at..][0..span], &streams[i], .{ .level = .best });
+        stream_len[i] = n;
+        offs[i + 1] = offs[i] + @as(u64, n);
     }
 }
 
@@ -145,7 +130,7 @@ fn bcxPack(out: []u8, short_last: bool) !u64 {
     const count: u32 = bcx_chunk_count;
     var offs: [bcx_chunk_count + 1]u64 = @splat(0);
     var streams: [bcx_chunk_count][bcx_staging_cap]u8 = @splat(@splat(0));
-    var stream_len: [bcx_chunk_count]c.mz_ulong = @splat(0);
+    var stream_len: [bcx_chunk_count]usize = @splat(0);
 
     try bcxCompressChunks(&streams, &stream_len, &offs, short_last);
 
@@ -162,15 +147,15 @@ fn bcxPack(out: []u8, short_last: bool) !u64 {
 }
 
 fn bcxOpen(
-    rd: *c.book_chunked_t,
+    rd: *book.BookChunked,
     file: *BcxFile,
     container: []const u8,
     file_len: u64,
     table_buf: []u64,
     staging: []u8,
-) c.ra8_err_t {
+) ra8_err_t {
     file.* = .{ .data = container.ptr, .len = file_len, .fail_at = 0, .calls = 0 };
-    return c.book_chunked_open(
+    return book.book_chunked_open(
         rd,
         bcxFileRead,
         file,
@@ -188,20 +173,20 @@ test "book_chunked_open happy path" {
     var container: [bcx_file_cap]u8 = @splat(0);
     const file_len = try bcxPack(&container, false);
 
-    var rd: c.book_chunked_t = .{};
+    var rd: book.BookChunked = .{};
     var file: BcxFile = .{};
     var table_buf: [bcx_table_cap]u64 = @splat(0);
     var staging: [bcx_staging_cap]u8 = @splat(0);
-    try std.testing.expectEqual(c.k_ra8_ok, bcxOpen(&rd, &file, &container, file_len, &table_buf, &staging));
+    try std.testing.expectEqual(k_ra8_ok, bcxOpen(&rd, &file, &container, file_len, &table_buf, &staging));
 
     try std.testing.expectEqual(bcx_chunk_bytes, rd.chunk_bytes);
     try std.testing.expectEqual(bcx_chunk_count, rd.chunk_count);
     try std.testing.expectEqual(@as(u64, bcx_blob_len), rd.inflated_total);
-    try std.testing.expect(rd.table == &table_buf[0]);
-    const expected_payload: u64 = @as(u64, c.k_book_container_header_len) +
-        ((@as(u64, bcx_chunk_count) + 1) * @as(u64, c.k_book_container_entry_len));
+    try std.testing.expect(rd.table.? == @as([*]const u64, &table_buf));
+    const expected_payload: u64 = @as(u64, book.k_book_container_header_len) +
+        ((@as(u64, bcx_chunk_count) + 1) * @as(u64, book.k_book_container_entry_len));
     try std.testing.expectEqual(expected_payload, rd.payload_off);
-    try std.testing.expectEqual(@as(u64, 0), rd.table[0]);
+    try std.testing.expectEqual(@as(u64, 0), rd.table.?[0]);
 }
 
 const BcxGuardCtx = struct {
@@ -212,23 +197,23 @@ const BcxGuardCtx = struct {
 };
 
 fn bcxExpectNullOpen(
-    rd: ?*c.book_chunked_t,
-    read_fn: c.ra8_vsource_read_fn,
+    rd: ?*book.BookChunked,
+    read_fn: ?fw_mem.vsource.ReadFn,
     file: ?*anyopaque,
-    inflate_fn: c.book_inflate_fn,
+    inflate_fn: ?book.InflateFn,
     table: ?[*]u64,
     staging: ?[*]u8,
     file_len: u64,
 ) !void {
     try std.testing.expectEqual(
-        c.k_ra8_err_null_ptr,
-        c.book_chunked_open(rd, read_fn, file, file_len, inflate_fn, table, bcx_table_cap, staging, bcx_staging_cap),
+        k_ra8_err_null_ptr,
+        book.book_chunked_open(rd, read_fn, file, file_len, inflate_fn, table, bcx_table_cap, staging, bcx_staging_cap),
     );
 }
 
 fn bcxExpectOpenErr(
-    want: c.ra8_err_t,
-    rd: *c.book_chunked_t,
+    want: ra8_err_t,
+    rd: *book.BookChunked,
     file: *BcxFile,
     g: *const BcxGuardCtx,
     table_cap: u32,
@@ -237,11 +222,11 @@ fn bcxExpectOpenErr(
     file.* = .{ .data = g.container.ptr, .len = g.file_len, .fail_at = 0, .calls = 0 };
     try std.testing.expectEqual(
         want,
-        c.book_chunked_open(rd, bcxFileRead, file, g.file_len, bcxInflate, g.table.ptr, table_cap, g.staging.ptr, stage_cap),
+        book.book_chunked_open(rd, bcxFileRead, file, g.file_len, bcxInflate, g.table.ptr, table_cap, g.staging.ptr, stage_cap),
     );
 }
 
-fn bcxOpenGuardsNull(rd: *c.book_chunked_t, file: *BcxFile, g: *const BcxGuardCtx) !void {
+fn bcxOpenGuardsNull(rd: *book.BookChunked, file: *BcxFile, g: *const BcxGuardCtx) !void {
     try bcxExpectNullOpen(null, bcxFileRead, file, bcxInflate, g.table.ptr, g.staging.ptr, g.file_len);
     try bcxExpectNullOpen(rd, null, file, bcxInflate, g.table.ptr, g.staging.ptr, g.file_len);
     try bcxExpectNullOpen(rd, bcxFileRead, file, null, g.table.ptr, g.staging.ptr, g.file_len);
@@ -249,9 +234,9 @@ fn bcxOpenGuardsNull(rd: *c.book_chunked_t, file: *BcxFile, g: *const BcxGuardCt
     try bcxExpectNullOpen(rd, bcxFileRead, file, bcxInflate, g.table.ptr, null, g.file_len);
 }
 
-fn bcxOpenGuardsCapacity(rd: *c.book_chunked_t, file: *BcxFile, g: *const BcxGuardCtx) !void {
+fn bcxOpenGuardsCapacity(rd: *book.BookChunked, file: *BcxFile, g: *const BcxGuardCtx) !void {
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_size,
+        k_ra8_err_invalid_size,
         bcxOpen(rd, file, g.container, bcx_short_file, g.table, g.staging),
     );
     try std.testing.expect(rd.table == null);
@@ -261,23 +246,23 @@ fn bcxOpenGuardsCapacity(rd: *c.book_chunked_t, file: *BcxFile, g: *const BcxGua
     @memcpy(bad_magic[0..flen], g.container[0..flen]);
     bad_magic[0] = 'X';
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
+        k_ra8_err_invalid_arg,
         bcxOpen(rd, file, &bad_magic, g.file_len, g.table, g.staging),
     );
 
-    try bcxExpectOpenErr(c.k_ra8_err_invalid_size, rd, file, g, bcx_tiny_table, bcx_staging_cap);
+    try bcxExpectOpenErr(k_ra8_err_invalid_size, rd, file, g, bcx_tiny_table, bcx_staging_cap);
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_size,
+        k_ra8_err_invalid_size,
         bcxOpen(rd, file, g.container, bcx_table_cut, g.table, g.staging),
     );
-    try bcxExpectOpenErr(c.k_ra8_err_invalid_size, rd, file, g, bcx_table_cap, bcx_tiny_staging);
+    try bcxExpectOpenErr(k_ra8_err_invalid_size, rd, file, g, bcx_table_cap, bcx_tiny_staging);
 }
 
-fn bcxOpenGuardsReadfail(rd: *c.book_chunked_t, file: *BcxFile, g: *const BcxGuardCtx) !void {
+fn bcxOpenGuardsReadfail(rd: *book.BookChunked, file: *BcxFile, g: *const BcxGuardCtx) !void {
     file.* = .{ .data = g.container.ptr, .len = g.file_len, .fail_at = 1, .calls = 0 };
     try std.testing.expectEqual(
-        c.k_ra8_err_hw_timeout,
-        c.book_chunked_open(rd, bcxFileRead, file, g.file_len, bcxInflate, g.table.ptr, bcx_table_cap, g.staging.ptr, bcx_staging_cap),
+        k_ra8_err_hw_timeout,
+        book.book_chunked_open(rd, bcxFileRead, file, g.file_len, bcxInflate, g.table.ptr, bcx_table_cap, g.staging.ptr, bcx_staging_cap),
     );
 }
 
@@ -286,7 +271,7 @@ test "book_chunked_open guards" {
     var container: [bcx_file_cap]u8 = @splat(0);
     const file_len = try bcxPack(&container, false);
 
-    var rd: c.book_chunked_t = .{};
+    var rd: book.BookChunked = .{};
     var file: BcxFile = .{ .data = &container, .len = file_len };
     var table_buf: [bcx_table_cap]u64 = @splat(0);
     var staging: [bcx_staging_cap]u8 = @splat(0);
@@ -307,11 +292,11 @@ test "book_chunked_read sequential reassembly" {
     var container: [bcx_file_cap]u8 = @splat(0);
     const file_len = try bcxPack(&container, false);
 
-    var rd: c.book_chunked_t = .{};
+    var rd: book.BookChunked = .{};
     var file: BcxFile = .{};
     var table_buf: [bcx_table_cap]u64 = @splat(0);
     var staging: [bcx_staging_cap]u8 = @splat(0);
-    try std.testing.expectEqual(c.k_ra8_ok, bcxOpen(&rd, &file, &container, file_len, &table_buf, &staging));
+    try std.testing.expectEqual(k_ra8_ok, bcxOpen(&rd, &file, &container, file_len, &table_buf, &staging));
 
     var out: [bcx_blob_len]u8 = @splat(0);
     var at: u32 = 0;
@@ -320,27 +305,27 @@ test "book_chunked_read sequential reassembly" {
         if (span > bcx_chunk_bytes) {
             span = bcx_chunk_bytes;
         }
-        try std.testing.expectEqual(c.k_ra8_ok, c.book_chunked_read(&rd, at, &out[at], span));
+        try std.testing.expectEqual(k_ra8_ok, book.book_chunked_read(&rd, at, @ptrCast(&out[at]), span));
     }
     try std.testing.expectEqualSlices(u8, &s_blob, &out);
 }
 
-fn bcxReadGuardsUnbound(rd: *c.book_chunked_t, out: [*]u8) !void {
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.book_chunked_read(null, 0, out, bcx_chunk_bytes));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.book_chunked_read(rd, 0, null, bcx_chunk_bytes));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.book_chunked_read(rd, 0, out, bcx_chunk_bytes));
+fn bcxReadGuardsUnbound(rd: *book.BookChunked, out: [*]u8) !void {
+    try std.testing.expectEqual(k_ra8_err_null_ptr, book.book_chunked_read(null, 0, out, bcx_chunk_bytes));
+    try std.testing.expectEqual(k_ra8_err_null_ptr, book.book_chunked_read(rd, 0, null, bcx_chunk_bytes));
+    try std.testing.expectEqual(k_ra8_err_invalid_state, book.book_chunked_read(rd, 0, out, bcx_chunk_bytes));
 }
 
 fn bcxReadGuardsShortspan(out: [*]u8, staging: []u8) !void {
     var short_container: [bcx_file_cap]u8 = @splat(0);
     const short_len = try bcxPack(&short_container, true);
-    var srd: c.book_chunked_t = .{};
+    var srd: book.BookChunked = .{};
     var sfile: BcxFile = .{};
     var stable: [bcx_table_cap]u64 = @splat(0);
-    try std.testing.expectEqual(c.k_ra8_ok, bcxOpen(&srd, &sfile, &short_container, short_len, &stable, staging));
+    try std.testing.expectEqual(k_ra8_ok, bcxOpen(&srd, &sfile, &short_container, short_len, &stable, staging));
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_size,
-        c.book_chunked_read(&srd, 2 * @as(u64, bcx_chunk_bytes), out, bcx_last_span),
+        k_ra8_err_invalid_size,
+        book.book_chunked_read(&srd, 2 * @as(u64, bcx_chunk_bytes), out, bcx_last_span),
     );
 }
 
@@ -349,7 +334,7 @@ test "book_chunked_read guards" {
     var container: [bcx_file_cap]u8 = @splat(0);
     const file_len = try bcxPack(&container, false);
 
-    var rd: c.book_chunked_t = .{};
+    var rd: book.BookChunked = .{};
     var file: BcxFile = .{};
     var table_buf: [bcx_table_cap]u64 = @splat(0);
     var staging: [bcx_staging_cap]u8 = @splat(0);
@@ -357,93 +342,93 @@ test "book_chunked_read guards" {
 
     try bcxReadGuardsUnbound(&rd, &out);
 
-    try std.testing.expectEqual(c.k_ra8_ok, bcxOpen(&rd, &file, &container, file_len, &table_buf, &staging));
+    try std.testing.expectEqual(k_ra8_ok, bcxOpen(&rd, &file, &container, file_len, &table_buf, &staging));
 
     try std.testing.expectEqual(
-        c.k_ra8_err_out_of_range,
-        c.book_chunked_read(&rd, @as(u64, bcx_chunk_count) * @as(u64, bcx_chunk_bytes), &out[0], bcx_chunk_bytes),
+        k_ra8_err_out_of_range,
+        book.book_chunked_read(&rd, @as(u64, bcx_chunk_count) * @as(u64, bcx_chunk_bytes), @ptrCast(&out[0]), bcx_chunk_bytes),
     );
 
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
-        c.book_chunked_read(&rd, bcx_chunk_bytes / 2, &out[0], bcx_chunk_bytes),
+        k_ra8_err_invalid_arg,
+        book.book_chunked_read(&rd, bcx_chunk_bytes / 2, @ptrCast(&out[0]), bcx_chunk_bytes),
     );
 
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
-        c.book_chunked_read(&rd, 0, &out[0], bcx_chunk_bytes - 1),
+        k_ra8_err_invalid_arg,
+        book.book_chunked_read(&rd, 0, @ptrCast(&out[0]), bcx_chunk_bytes - 1),
     );
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
-        c.book_chunked_read(&rd, 2 * @as(u64, bcx_chunk_bytes), &out[0], bcx_chunk_bytes),
+        k_ra8_err_invalid_arg,
+        book.book_chunked_read(&rd, 2 * @as(u64, bcx_chunk_bytes), @ptrCast(&out[0]), bcx_chunk_bytes),
     );
 
     file.fail_at = file.calls + 1;
     try std.testing.expectEqual(
-        c.k_ra8_err_hw_timeout,
-        c.book_chunked_read(&rd, 0, &out[0], bcx_chunk_bytes),
+        k_ra8_err_hw_timeout,
+        book.book_chunked_read(&rd, 0, @ptrCast(&out[0]), bcx_chunk_bytes),
     );
     file.fail_at = 0;
 
-    const c0_at: usize = @intCast(rd.payload_off + rd.table[0] + 4);
+    const c0_at: usize = @intCast(rd.payload_off + rd.table.?[0] + 4);
     const saved = container[c0_at];
     container[c0_at] = ~saved;
-    const corrupt_err = c.book_chunked_read(&rd, 0, &out[0], bcx_chunk_bytes);
+    const corrupt_err = book.book_chunked_read(&rd, 0, @ptrCast(&out[0]), bcx_chunk_bytes);
     container[c0_at] = saved;
-    try std.testing.expect(corrupt_err != c.k_ra8_ok);
+    try std.testing.expect(corrupt_err != k_ra8_ok);
 
     try bcxReadGuardsShortspan(&out, &staging);
 }
 
 const BcxValidateCtx = struct {
-    rd: *c.book_chunked_t,
+    rd: *book.BookChunked,
     chunk: [*]u8,
     scratch: [*]u8,
     table: []u64,
 };
 
-fn bcxExpectStateReject(v: *const BcxValidateCtx, broken_in: c.book_chunked_t) !void {
+fn bcxExpectStateReject(v: *const BcxValidateCtx, broken_in: book.BookChunked) !void {
     var broken = broken_in;
-    var hdr: c.book_header_t = .{ .total_size = std.math.maxInt(u32) };
+    var hdr: book.BookHeader = .{ .total_size = std.math.maxInt(u32) };
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_state,
-        c.book_chunked_validate_strict(&broken, v.chunk, bcx_chunk_bytes, v.scratch, bcx_validate_scratch, &hdr),
+        k_ra8_err_invalid_state,
+        book.book_chunked_validate_strict(&broken, v.chunk, bcx_chunk_bytes, v.scratch, bcx_validate_scratch, &hdr),
     );
     try std.testing.expectEqual(@as(u32, 0), hdr.total_size);
 }
 
 fn bcxValidateArgGuards(v: *const BcxValidateCtx) !void {
-    var hdr: c.book_header_t = .{ .total_size = std.math.maxInt(u32) };
+    var hdr: book.BookHeader = .{ .total_size = std.math.maxInt(u32) };
     try std.testing.expectEqual(
-        c.k_ra8_err_null_ptr,
-        c.book_chunked_validate_strict(v.rd, v.chunk, bcx_chunk_bytes, v.scratch, bcx_validate_scratch, null),
+        k_ra8_err_null_ptr,
+        book.book_chunked_validate_strict(v.rd, v.chunk, bcx_chunk_bytes, v.scratch, bcx_validate_scratch, null),
     );
     try std.testing.expectEqual(
-        c.k_ra8_err_null_ptr,
-        c.book_chunked_validate_strict(null, v.chunk, bcx_chunk_bytes, v.scratch, bcx_validate_scratch, &hdr),
+        k_ra8_err_null_ptr,
+        book.book_chunked_validate_strict(null, v.chunk, bcx_chunk_bytes, v.scratch, bcx_validate_scratch, &hdr),
     );
     try std.testing.expectEqual(@as(u32, 0), hdr.total_size);
     hdr.total_size = std.math.maxInt(u32);
     try std.testing.expectEqual(
-        c.k_ra8_err_null_ptr,
-        c.book_chunked_validate_strict(v.rd, null, bcx_chunk_bytes, v.scratch, bcx_validate_scratch, &hdr),
+        k_ra8_err_null_ptr,
+        book.book_chunked_validate_strict(v.rd, null, bcx_chunk_bytes, v.scratch, bcx_validate_scratch, &hdr),
     );
     try std.testing.expectEqual(@as(u32, 0), hdr.total_size);
     try std.testing.expectEqual(
-        c.k_ra8_err_null_ptr,
-        c.book_chunked_validate_strict(v.rd, v.chunk, bcx_chunk_bytes, null, bcx_validate_scratch, &hdr),
+        k_ra8_err_null_ptr,
+        book.book_chunked_validate_strict(v.rd, v.chunk, bcx_chunk_bytes, null, bcx_validate_scratch, &hdr),
     );
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_size,
-        c.book_chunked_validate_strict(v.rd, v.chunk, 0, v.scratch, bcx_validate_scratch, &hdr),
+        k_ra8_err_invalid_size,
+        book.book_chunked_validate_strict(v.rd, v.chunk, 0, v.scratch, bcx_validate_scratch, &hdr),
     );
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_size,
-        c.book_chunked_validate_strict(v.rd, v.chunk, bcx_chunk_bytes, v.scratch, 0, &hdr),
+        k_ra8_err_invalid_size,
+        book.book_chunked_validate_strict(v.rd, v.chunk, bcx_chunk_bytes, v.scratch, 0, &hdr),
     );
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_size,
-        c.book_chunked_validate_strict(v.rd, v.chunk, bcx_short_chunk_cap, v.scratch, bcx_validate_scratch, &hdr),
+        k_ra8_err_invalid_size,
+        book.book_chunked_validate_strict(v.rd, v.chunk, bcx_short_chunk_cap, v.scratch, bcx_validate_scratch, &hdr),
     );
 }
 
@@ -491,39 +476,39 @@ fn bcxValidateReaderTable(v: *const BcxValidateCtx) !void {
     broken.table = v.table.ptr;
     const entries: usize = bcx_chunk_count + 1;
 
-    @memcpy(v.table[0..entries], v.rd.table[0..entries]);
+    @memcpy(v.table[0..entries], v.rd.table.?[0..entries]);
     v.table[bcx_table_first] = bcx_table_bad_first;
     try bcxExpectStateReject(v, broken);
 
-    @memcpy(v.table[0..entries], v.rd.table[0..entries]);
+    @memcpy(v.table[0..entries], v.rd.table.?[0..entries]);
     v.table[bcx_table_second] = v.table[bcx_table_first];
     try bcxExpectStateReject(v, broken);
 
-    @memcpy(v.table[0..entries], v.rd.table[0..entries]);
+    @memcpy(v.table[0..entries], v.rd.table.?[0..entries]);
     v.table[bcx_table_second] = @as(u64, bcx_staging_cap) + 1;
     try bcxExpectStateReject(v, broken);
 }
 
-noinline fn bogusHeaderPtr(gap: usize) [*c]c.book_header_t {
+noinline fn bogusHeaderPtr(gap: usize) [*c]book.BookHeader {
     @setRuntimeSafety(false);
     const addr: usize = std.math.maxInt(usize) -% gap;
-    const p: [*c]align(1) c.book_header_t = @ptrFromInt(addr);
-    return @alignCast(p);
+    const aligned = addr & ~(@as(usize, @alignOf(book.BookHeader)) - 1);
+    return @ptrFromInt(aligned);
 }
 
 fn bcxValidateSpanOverflow(v: *const BcxValidateCtx) !void {
     const ceiling = bogusHeaderPtr(bcx_ceiling_gap);
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
-        c.book_chunked_validate_strict(v.rd, v.chunk, bcx_chunk_bytes, v.scratch, bcx_validate_scratch, ceiling),
+        k_ra8_err_invalid_arg,
+        book.book_chunked_validate_strict(v.rd, v.chunk, bcx_chunk_bytes, v.scratch, bcx_validate_scratch, ceiling),
     );
 
-    var hdr: c.book_header_t = .{ .total_size = std.math.maxInt(u32) };
+    var hdr: book.BookHeader = .{ .total_size = std.math.maxInt(u32) };
     var broken = v.rd.*;
     broken.staging = @ptrFromInt(std.math.maxInt(usize) - bcx_ceiling_gap);
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
-        c.book_chunked_validate_strict(&broken, v.chunk, bcx_chunk_bytes, v.scratch, bcx_validate_scratch, &hdr),
+        k_ra8_err_invalid_arg,
+        book.book_chunked_validate_strict(&broken, v.chunk, bcx_chunk_bytes, v.scratch, bcx_validate_scratch, &hdr),
     );
     try std.testing.expectEqual(std.math.maxInt(u32), hdr.total_size);
 }
@@ -534,18 +519,15 @@ fn internalLogSink(ctx: ?*anyopaque, byte: u8) callconv(.c) void {
 }
 
 test "book_chunked_validate_strict guards" {
-    c.ra8_log_set_byte_sink(internalLogSink, null);
-    defer c.ra8_log_set_byte_sink(null, null);
-
     bcxFillBlob();
     var container: [bcx_file_cap]u8 = @splat(0);
     const file_len = try bcxPack(&container, false);
 
-    var rd: c.book_chunked_t = .{};
+    var rd: book.BookChunked = .{};
     var file: BcxFile = .{};
     var table_buf: [bcx_table_cap]u64 = @splat(0);
     var staging: [bcx_staging_cap]u8 = @splat(0);
-    try std.testing.expectEqual(c.k_ra8_ok, bcxOpen(&rd, &file, &container, file_len, &table_buf, &staging));
+    try std.testing.expectEqual(k_ra8_ok, bcxOpen(&rd, &file, &container, file_len, &table_buf, &staging));
 
     var chunk: [bcx_chunk_bytes]u8 = @splat(0);
     var scratch: [bcx_validate_scratch]u8 = @splat(0);

@@ -1,7 +1,17 @@
 //! Shared Zig test fixture mirroring `comic/tests/inc/comic_fixture.h`.
 
 const std = @import("std");
-const c = @import("c");
+const fw_imgdec = @import("fw_imgdec");
+
+extern fn stbi_load_from_memory(
+    buffer: [*]const u8,
+    len: c_int,
+    x: *c_int,
+    y: *c_int,
+    channels_in_file: *c_int,
+    desired_channels: c_int,
+) callconv(.c) ?[*]u8;
+extern fn stbi_image_free(retval_from_stbi_load: ?*anyopaque) callconv(.c) void;
 
 extern fn mz_crc32(crc: c_ulong, ptr: [*c]const u8, buf_len: usize) callconv(.c) c_ulong;
 extern fn mz_compress2(
@@ -95,22 +105,22 @@ pub fn cfMakePng(w: u16, h: u16, seed: u8, out: []u8) usize {
 var s_cf_scratch: [cf_scratch_kib * cf_bytes_per_kib]u8 = @splat(0);
 
 pub fn cfDecodeOk(png: []const u8, exp_w: c_int, exp_h: c_int) bool {
-    var arena: c.ra8_img_arena_t = .{
-        .base = &s_cf_scratch[0],
+    var arena: fw_imgdec.Scratch = .{
+        .base = &s_cf_scratch,
         .cap = s_cf_scratch.len,
         .offset = 0,
         .live = 0,
     };
-    c.ra8_img_arena_bind(&arena);
-    defer c.ra8_img_arena_unbind();
+    fw_imgdec.arena_hooks.bind(&arena);
+    defer fw_imgdec.arena_hooks.unbind();
 
     var w: c_int = 0;
     var h: c_int = 0;
     var comp: c_int = 0;
-    const px = c.stbi_load_from_memory(png.ptr, @intCast(png.len), &w, &h, &comp, 1);
+    const px = stbi_load_from_memory(png.ptr, @intCast(png.len), &w, &h, &comp, 1);
     const ok = (px != null) and (w == exp_w) and (h == exp_h);
     if (px != null) {
-        c.stbi_image_free(px);
+        stbi_image_free(px);
     }
     return ok;
 }

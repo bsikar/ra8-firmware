@@ -376,9 +376,3 @@ pub fn priv_reflow_tok_lookup_entity(name: [*]const u8, len: usize, out_cp: *u32
     }
     return false;
 }
-
-comptime {
-    @export(&priv_reflow_tok_entity_count, .{ .name = "priv_reflow_tok_entity_count" });
-    @export(&priv_reflow_tok_entity_at, .{ .name = "priv_reflow_tok_entity_at" });
-    @export(&priv_reflow_tok_lookup_entity, .{ .name = "priv_reflow_tok_lookup_entity" });
-}

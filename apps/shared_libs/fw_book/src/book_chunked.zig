@@ -17,6 +17,7 @@
 //! build-config-dependent); the returned error codes are identical.
 
 const std = @import("std");
+const book = @import("book.zig");
 
 // ---- ra8_err_t (libs/fw_core/inc/ra8_err.h, enum : uint16_t) --------------
 const ra8_err_t = u16;
@@ -42,27 +43,18 @@ const InflateFn = *const fn (?*const anyopaque, usize, ?*anyopaque, usize, *usiz
 /// Host-order mirror of `book_chunked_t` (inc/book_chunked.h): parsed
 /// geometry plus the caller's file-reader, table and staging storage.
 pub const BookChunked = extern struct {
-    file_read: VsourceReadFn,
-    file_ctx: ?*anyopaque,
-    inflate_cb: InflateFn,
-    table: ?[*]const u64,
-    table_cap_entries: u32,
-    staging: ?[*]u8,
-    staging_cap: u32,
-    payload_off: u64,
-    inflated_total: u64,
-    chunk_bytes: u32,
-    chunk_count: u32,
+    file_read: ?VsourceReadFn = null,
+    file_ctx: ?*anyopaque = null,
+    inflate_cb: ?InflateFn = null,
+    table: ?[*]const u64 = null,
+    table_cap_entries: u32 = 0,
+    staging: ?[*]u8 = null,
+    staging_cap: u32 = 0,
+    payload_off: u64 = 0,
+    inflated_total: u64 = 0,
+    chunk_bytes: u32 = 0,
+    chunk_count: u32 = 0,
 };
-
-/// The shared container-header parser (book.c): the one in-firmware
-/// definition of the "RBKC" header format.
-extern fn priv_book_container_header_fields(
-    hdr: [*]const u8,
-    out_chunk_bytes: *u32,
-    out_total: *u64,
-    out_count: *u32,
-) ra8_err_t;
 
 /// Require the loaded chunk table's shape against the payload extent:
 /// `table[0] == 0`, strictly increasing entries, an end offset equal to
@@ -108,7 +100,7 @@ fn loadTable(rd: *BookChunked, file_len: u64, table_buf: [*]u64, table_cap_entri
     if (file_len < k_book_container_header_len + table_bytes) {
         return k_ra8_err_invalid_size;
     }
-    const err = rd.file_read(
+    const err = rd.file_read.?(
         rd.file_ctx,
         k_book_container_header_len,
         @ptrCast(table_buf),
@@ -135,11 +127,11 @@ fn chunkedOpenBody(rd: *BookChunked, file_len: u64, table_buf: [*]u64, table_cap
         return k_ra8_err_invalid_size;
     }
     var hdr: [k_book_container_header_len]u8 = @splat(0);
-    var err = rd.file_read(rd.file_ctx, 0, &hdr, @intCast(k_book_container_header_len));
+    var err = rd.file_read.?(rd.file_ctx, 0, &hdr, @intCast(k_book_container_header_len));
     if (err != k_ra8_ok) {
         return err;
     }
-    err = priv_book_container_header_fields(&hdr, &rd.chunk_bytes, &rd.inflated_total, &rd.chunk_count);
+    err = book.priv_book_container_header_fields(&hdr, &rd.chunk_bytes, &rd.inflated_total, &rd.chunk_count);
     if (err != k_ra8_ok) {
         return err;
     }
@@ -148,7 +140,7 @@ fn chunkedOpenBody(rd: *BookChunked, file_len: u64, table_buf: [*]u64, table_cap
 
 /// The exported C ABI seam behind book_chunked_open: bind the reader's
 /// callbacks and caller storage, then validate the container geometry.
-pub export fn book_chunked_open(
+pub fn book_chunked_open(
     rd: ?*BookChunked,
     file_read: ?VsourceReadFn,
     file_ctx: ?*anyopaque,
@@ -176,9 +168,9 @@ pub export fn book_chunked_open(
     }
 
     rd.?.* = std.mem.zeroes(BookChunked);
-    rd.?.file_read = file_read.?;
+    rd.?.file_read = file_read;
     rd.?.file_ctx = file_ctx;
-    rd.?.inflate_cb = inflate.?;
+    rd.?.inflate_cb = inflate;
     rd.?.staging = staging;
     rd.?.staging_cap = staging_cap;
     return chunkedOpenBody(rd.?, file_len, table_buf.?, table_cap_entries);
@@ -190,12 +182,12 @@ pub export fn book_chunked_open(
 fn stageAndInflate(rd: *const BookChunked, idx: u32, buf: [*]u8, len: u32) ra8_err_t {
     const table = rd.table.?;
     const clen = table[idx + 1] - table[idx];
-    var err = rd.file_read(rd.file_ctx, rd.payload_off + table[idx], rd.staging.?, @intCast(clen));
+    var err = rd.file_read.?(rd.file_ctx, rd.payload_off + table[idx], rd.staging.?, @intCast(clen));
     if (err != k_ra8_ok) {
         return err;
     }
     var produced: usize = 0;
-    err = rd.inflate_cb(rd.staging.?, @as(usize, @intCast(clen)), buf, @as(usize, len), &produced);
+    err = rd.inflate_cb.?(rd.staging.?, @as(usize, @intCast(clen)), buf, @as(usize, len), &produced);
     if (err != k_ra8_ok) {
         return err;
     }
@@ -209,7 +201,7 @@ fn stageAndInflate(rd: *const BookChunked, idx: u32, buf: [*]u8, len: u32) ra8_e
 /// ra8_vsource_read_fn implementation: look the chunk covering `offset` up
 /// in the resident table, stage its compressed stream and inflate it
 /// directly into `buf`. Chunk-aligned by contract.
-pub export fn book_chunked_read(ctx: ?*anyopaque, offset: u64, buf: ?[*]u8, len: u32) callconv(.c) ra8_err_t {
+pub fn book_chunked_read(ctx: ?*anyopaque, offset: u64, buf: ?[*]u8, len: u32) callconv(.c) ra8_err_t {
     if (ctx == null) {
         return k_ra8_err_null_ptr;
     }

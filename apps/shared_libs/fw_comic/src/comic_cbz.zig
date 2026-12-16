@@ -6,6 +6,7 @@
 
 const std = @import("std");
 const t = @import("comic_types");
+const comic_core = @import("comic.zig");
 
 const s_tag_cbz: [:0]const u8 = "comic_cbz";
 const k_cbz_name_max: usize = 256;
@@ -51,7 +52,7 @@ fn internalAddEntry(comic: *t.Comic, zip: *t.MzZipArchive, i: c_uint) t.ra8_err_
     nb[nb.len - 1] = 0;
     var nl: usize = 0;
     while (nl < nb.len and nb[nl] != 0) : (nl += 1) {}
-    if (!t.priv_comic_is_page_name(&nb, @intCast(nl))) {
+    if (!comic_core.priv_comic_is_page_name(&nb, @intCast(nl))) {
         return t.k_ra8_ok;
     }
     var st: t.MzZipArchiveFileStat = .{};
@@ -62,7 +63,7 @@ fn internalAddEntry(comic: *t.Comic, zip: *t.MzZipArchive, i: c_uint) t.ra8_err_
     const derr = t.ra8_decomp_check_declared(&lim, st.m_comp_size, st.m_uncomp_size);
     if (derr != t.k_ra8_ok) return derr;
 
-    return t.priv_comic_page_add(
+    return comic_core.priv_comic_page_add(
         comic,
         &nb,
         @intCast(nl),
@@ -75,7 +76,7 @@ fn internalAddEntry(comic: *t.Comic, zip: *t.MzZipArchive, i: c_uint) t.ra8_err_
     );
 }
 
-pub export fn priv_comic_cbz_open(c: ?*t.Comic) callconv(.c) t.ra8_err_t {
+pub fn priv_comic_cbz_open(c: ?*t.Comic) callconv(.c) t.ra8_err_t {
     const comic = c orelse {
         t.logError(s_tag_cbz, "cbz open: null c");
         return t.k_ra8_err_null_ptr;
@@ -116,7 +117,7 @@ pub export fn priv_comic_cbz_open(c: ?*t.Comic) callconv(.c) t.ra8_err_t {
     return t.k_ra8_ok;
 }
 
-pub export fn priv_comic_cbz_extract(
+pub fn priv_comic_cbz_extract(
     c: ?*t.Comic,
     p: ?*const t.ComicPage,
     buf: ?[*]u8,
@@ -151,7 +152,7 @@ pub export fn priv_comic_cbz_extract(
     return t.k_ra8_ok;
 }
 
-pub export fn priv_comic_cbz_close(c: ?*t.Comic) callconv(.c) t.ra8_err_t {
+pub fn priv_comic_cbz_close(c: ?*t.Comic) callconv(.c) t.ra8_err_t {
     const comic = c orelse {
         t.logError(s_tag_cbz, "cbz close: null c");
         return t.k_ra8_err_null_ptr;

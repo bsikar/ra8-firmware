@@ -92,7 +92,7 @@ pub const Ra8ImgArena = extern struct {
     cap: usize,
     offset: usize,
     live: usize,
-    high_water: usize,
+    high_water: usize = 0,
 };
 
 /// Mirror of fw_imgdec_req_t.
@@ -369,7 +369,7 @@ const s_iface: Ra8ImgdecIface = .{ .get_caps = internalCaps, .decode = internalD
 /// Implementation of ra8_img_imgdec_bind() (inc/ra8_img_imgdec.h): fill
 /// out with this module's vtable and record scratch as the arena every
 /// decode through out will bump.
-export fn ra8_img_imgdec_bind(out: ?*Ra8Imgdec, scratch: ?*Ra8ImgArena) callconv(.c) c_int {
+pub fn ra8_img_imgdec_bind(out: ?*Ra8Imgdec, scratch: ?*Ra8ImgArena) callconv(.c) c_int {
     if (out == null) {
         logErr("bind: null handle");
         return k_ra8_err_null_ptr;

@@ -5,7 +5,16 @@
 
 const std = @import("std");
 const testing = std.testing;
-const c = @import("c");
+const fw_core = @import("fw_core");
+const fw_fs = @import("fw_fs");
+
+const FsFormatOpts = extern struct {
+    type: u8 = 0,
+    label: ?[*:0]const u8 = null,
+    sectors_per_cluster: u8 = 0,
+};
+
+extern fn ra8_fs_format(backend: ?*const fw_fs.Backend, opts: ?*const FsFormatOpts) callconv(.c) fw_core.err.ra8_err_t;
 const rabook_import = @import("fw_rabook_import");
 
 const k_mz_true: c_int = 1;
@@ -69,33 +78,33 @@ fn internalTestLogSink(ctx: ?*anyopaque, byte: u8) callconv(.c) void {
     _ = byte;
 }
 
-fn internalMemRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]u8) callconv(.c) c.ra8_err_t {
+fn internalMemRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]u8) callconv(.c) fw_core.err.ra8_err_t {
     const disk: *MemDisk = @ptrCast(@alignCast(ctx.?));
-    if (lba + count > disk.block_count) return c.k_ra8_err_out_of_range;
+    if (lba + count > disk.block_count) return fw_core.err.k_ra8_err_out_of_range;
     const off: usize = @as(usize, @intCast(lba)) * k_disk_block_size;
     const len: usize = @as(usize, count) * k_disk_block_size;
     @memcpy(buf[0..len], disk.bytes.?[off..][0..len]);
-    return c.k_ra8_ok;
+    return fw_core.err.k_ra8_ok;
 }
 
-fn internalMemWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]const u8) callconv(.c) c.ra8_err_t {
+fn internalMemWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]const u8) callconv(.c) fw_core.err.ra8_err_t {
     const disk: *MemDisk = @ptrCast(@alignCast(ctx.?));
-    if (lba + count > disk.block_count) return c.k_ra8_err_out_of_range;
+    if (lba + count > disk.block_count) return fw_core.err.k_ra8_err_out_of_range;
     const off: usize = @as(usize, @intCast(lba)) * k_disk_block_size;
     const len: usize = @as(usize, count) * k_disk_block_size;
     @memcpy(disk.bytes.?[off..][0..len], buf[0..len]);
-    return c.k_ra8_ok;
+    return fw_core.err.k_ra8_ok;
 }
 
-fn internalMemCapacity(ctx: ?*anyopaque, block_count: [*c]u64, block_size: [*c]u32) callconv(.c) c.ra8_err_t {
+fn internalMemCapacity(ctx: ?*anyopaque, block_count: [*c]u64, block_size: [*c]u32) callconv(.c) fw_core.err.ra8_err_t {
     const disk: *MemDisk = @ptrCast(@alignCast(ctx.?));
     block_count.* = disk.block_count;
     block_size.* = k_disk_block_size;
-    return c.k_ra8_ok;
+    return fw_core.err.k_ra8_ok;
 }
 
-fn internalSpyCompile(ctx: ?*anyopaque, mount_raw: ?*rabook_import.t.Ra8FsMount, epub_path: ?[*:0]const u8, out_path: ?[*:0]const u8) callconv(.c) c.ra8_err_t {
-    const mount: ?*c.ra8_fs_mount_t = @ptrCast(@alignCast(mount_raw));
+fn internalSpyCompile(ctx: ?*anyopaque, mount_raw: ?*rabook_import.t.Ra8FsMount, epub_path: ?[*:0]const u8, out_path: ?[*:0]const u8) callconv(.c) fw_core.err.ra8_err_t {
+    const mount: ?*fw_fs.Mount = @ptrCast(@alignCast(mount_raw));
     _ = ctx;
     _ = epub_path;
     s_compile_calls += 1;
@@ -103,16 +112,16 @@ fn internalSpyCompile(ctx: ?*anyopaque, mount_raw: ?*rabook_import.t.Ra8FsMount,
     @memcpy(payload[0..k_spy_hdr_len], "RBKSPY");
     payload[k_spy_idx_seq] = @intCast(s_compile_calls);
     @memcpy(&s_last_payload, &payload);
-    return c.ra8_fs_write_file(mount, out_path, &payload, payload.len);
+    return fw_fs.abi.ra8_fs_write_file(mount, out_path, &payload, payload.len);
 }
 
-fn internalSpyCompileFail(ctx: ?*anyopaque, mount: ?*rabook_import.t.Ra8FsMount, epub_path: ?[*:0]const u8, out_path: ?[*:0]const u8) callconv(.c) c.ra8_err_t {
+fn internalSpyCompileFail(ctx: ?*anyopaque, mount: ?*rabook_import.t.Ra8FsMount, epub_path: ?[*:0]const u8, out_path: ?[*:0]const u8) callconv(.c) fw_core.err.ra8_err_t {
     _ = ctx;
     _ = mount;
     _ = epub_path;
     _ = out_path;
     s_compile_calls += 1;
-    return c.k_ra8_err_hw_error;
+    return fw_core.err.k_ra8_err_hw_error;
 }
 
 fn internalBuildEpub(body: []const u8) !void {
@@ -146,80 +155,80 @@ fn internalBuildEpub(body: []const u8) !void {
     _ = mz_zip_writer_end(&zip);
 }
 
-const s_backend = c.ra8_fs_backend_t{
+const s_backend = fw_fs.Backend{
     .read_block = internalMemRead,
     .write_block = internalMemWrite,
     .get_capacity = internalMemCapacity,
     .ctx = &s_disk,
 };
 
-fn internalFreshVolume() !*c.ra8_fs_mount_t {
+fn internalFreshVolume() !*fw_fs.Mount {
     @memset(&s_disk_bytes, 0);
     s_disk.block_count = k_disk_blocks;
     s_disk.bytes = &s_disk_bytes;
 
-    var opts = std.mem.zeroes(c.ra8_fs_format_opts_t);
-    opts.type = c.k_ra8_fs_type_fat16;
+    var opts = std.mem.zeroes(FsFormatOpts);
+    opts.type = fw_fs.fs_type_fat16;
     opts.label = "RABOOK";
-    try testing.expectEqual(c.k_ra8_ok, c.ra8_fs_format(&s_backend, &opts));
+    try testing.expectEqual(fw_core.err.k_ra8_ok, ra8_fs_format(&s_backend, &opts));
 
-    var mount: ?*c.ra8_fs_mount_t = null;
-    try testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&s_backend, &mount));
+    var mount: ?*fw_fs.Mount = null;
+    try testing.expectEqual(fw_core.err.k_ra8_ok, fw_fs.abi.ra8_fs_mount(&s_backend, &mount));
     return mount.?;
 }
 
-fn internalPutSource(mount: *c.ra8_fs_mount_t, path: [*:0]const u8) !void {
-    _ = c.ra8_fs_unlink(mount, path);
-    var file: ?*c.ra8_fs_file_t = null;
-    try testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(mount, path, c.k_ra8_fs_mode_write, &file));
-    try testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write(file, &s_epub, @intCast(s_epub_len)));
-    try testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(file));
+fn internalPutSource(mount: *fw_fs.Mount, path: [*:0]const u8) !void {
+    _ = fw_fs.abi.ra8_fs_unlink(mount, path);
+    var file: ?*fw_fs.File = null;
+    try testing.expectEqual(fw_core.err.k_ra8_ok, fw_fs.abi.ra8_fs_open(mount, path, fw_fs.mode_write, &file));
+    try testing.expectEqual(fw_core.err.k_ra8_ok, fw_fs.abi.ra8_fs_write(file, &s_epub, @intCast(s_epub_len)));
+    try testing.expectEqual(fw_core.err.k_ra8_ok, fw_fs.abi.ra8_fs_close(file));
 }
 
-fn internalAssertCacheBytes(mount: *c.ra8_fs_mount_t, path: [*:0]const u8, want: []const u8) !void {
-    var file: ?*c.ra8_fs_file_t = null;
-    try testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(mount, path, c.k_ra8_fs_mode_read, &file));
+fn internalAssertCacheBytes(mount: *fw_fs.Mount, path: [*:0]const u8, want: []const u8) !void {
+    var file: ?*fw_fs.File = null;
+    try testing.expectEqual(fw_core.err.k_ra8_ok, fw_fs.abi.ra8_fs_open(mount, path, fw_fs.mode_read, &file));
     var size: u64 = 0;
-    try testing.expectEqual(c.k_ra8_ok, c.ra8_fs_size(file, &size));
+    try testing.expectEqual(fw_core.err.k_ra8_ok, fw_fs.abi.ra8_fs_size(file, &size));
     try testing.expectEqual(@as(u64, want.len), size);
     var got_buf: [k_read_cap]u8 = undefined;
     var got: u32 = 0;
-    try testing.expectEqual(c.k_ra8_ok, c.ra8_fs_read(file, &got_buf, got_buf.len, &got));
+    try testing.expectEqual(fw_core.err.k_ra8_ok, fw_fs.abi.ra8_fs_read(file, &got_buf, got_buf.len, &got));
     try testing.expectEqual(@as(u32, @intCast(want.len)), got);
     try testing.expectEqualSlices(u8, want, got_buf[0..got]);
-    try testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(file));
+    try testing.expectEqual(fw_core.err.k_ra8_ok, fw_fs.abi.ra8_fs_close(file));
 }
 
-fn internalReadStampFixture(mount: *c.ra8_fs_mount_t, stamp: *rabook_import.t.RabookImportStamp) !void {
-    var file: ?*c.ra8_fs_file_t = null;
-    try testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(mount, "BOOK.rabook.mrk", c.k_ra8_fs_mode_read, &file));
+fn internalReadStampFixture(mount: *fw_fs.Mount, stamp: *rabook_import.t.RabookImportStamp) !void {
+    var file: ?*fw_fs.File = null;
+    try testing.expectEqual(fw_core.err.k_ra8_ok, fw_fs.abi.ra8_fs_open(mount, "BOOK.rabook.mrk", fw_fs.mode_read, &file));
     var got: u32 = 0;
     const dst: [*]u8 = @ptrCast(stamp);
-    try testing.expectEqual(c.k_ra8_ok, c.ra8_fs_read(file, dst, @sizeOf(rabook_import.t.RabookImportStamp), &got));
+    try testing.expectEqual(fw_core.err.k_ra8_ok, fw_fs.abi.ra8_fs_read(file, dst, @sizeOf(rabook_import.t.RabookImportStamp), &got));
     try testing.expectEqual(@as(u32, @sizeOf(rabook_import.t.RabookImportStamp)), got);
-    try testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(file));
+    try testing.expectEqual(fw_core.err.k_ra8_ok, fw_fs.abi.ra8_fs_close(file));
 }
 
 fn internalAssertStaleStampRecompiled(
-    mount: *c.ra8_fs_mount_t,
+    mount: *fw_fs.Mount,
     cfg: *const rabook_import.t.RabookImportCfg,
     stamp: *const rabook_import.t.RabookImportStamp,
     expected_calls: i32,
 ) !void {
     const src: [*]const u8 = @ptrCast(stamp);
     try testing.expectEqual(
-        c.k_ra8_ok,
-        c.ra8_fs_write_file(mount, "BOOK.rabook.mrk", src, @sizeOf(rabook_import.t.RabookImportStamp)),
+        fw_core.err.k_ra8_ok,
+        fw_fs.abi.ra8_fs_write_file(mount, "BOOK.rabook.mrk", src, @sizeOf(rabook_import.t.RabookImportStamp)),
     );
     var out: u8 = rabook_import.t.k_rabook_import_hit;
     var path: [k_path_cap]u8 = @splat(0);
-    try testing.expectEqual(c.k_ra8_ok, rabook_import.rabook_import_open(cfg, "BOOK.EPB", &path, path.len, &out));
+    try testing.expectEqual(fw_core.err.k_ra8_ok, rabook_import.rabook_import_open(cfg, "BOOK.EPB", &path, path.len, &out));
     try testing.expectEqual(rabook_import.t.k_rabook_import_compiled, out);
     try testing.expectEqual(expected_calls, s_compile_calls);
 }
 
 fn internalMakeCfg(
-    mount: *c.ra8_fs_mount_t,
+    mount: *fw_fs.Mount,
     importer_version: u32,
     compile: rabook_import.t.RabookImportCompileFn,
 ) rabook_import.t.RabookImportCfg {
@@ -234,13 +243,13 @@ fn internalMakeCfg(
     return cfg;
 }
 
-fn internalTeardown(mount: *c.ra8_fs_mount_t) !void {
-    try testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(mount));
+fn internalTeardown(mount: *fw_fs.Mount) !void {
+    try testing.expectEqual(fw_core.err.k_ra8_ok, fw_fs.abi.ra8_fs_unmount(mount));
     s_disk.bytes = null;
 }
 
 test "rabook_import: miss -> compile -> cache -> hit" {
-    c.ra8_log_set_byte_sink(internalTestLogSink, null);
+    fw_core.log.setByteSink(@ptrCast(&internalTestLogSink), null);
     try internalBuildEpub("<html><body><p>Hello there.</p></body></html>");
     const mount = try internalFreshVolume();
     try internalPutSource(mount, "BOOK.EPB");
@@ -250,7 +259,7 @@ test "rabook_import: miss -> compile -> cache -> hit" {
     s_compile_calls = 0;
 
     var path1: [k_path_cap]u8 = @splat(0);
-    try testing.expectEqual(c.k_ra8_ok, rabook_import.rabook_import_open(&cfg, "BOOK.EPB", &path1, path1.len, &out));
+    try testing.expectEqual(fw_core.err.k_ra8_ok, rabook_import.rabook_import_open(&cfg, "BOOK.EPB", &path1, path1.len, &out));
     try testing.expectEqual(rabook_import.t.k_rabook_import_compiled, out);
     try testing.expectEqual(@as(i32, 1), s_compile_calls);
     const p1_z: [*:0]const u8 = @ptrCast(&path1);
@@ -260,7 +269,7 @@ test "rabook_import: miss -> compile -> cache -> hit" {
     try internalAssertCacheBytes(mount, p1_z, &v1);
 
     var path2: [k_path_cap]u8 = @splat(0);
-    try testing.expectEqual(c.k_ra8_ok, rabook_import.rabook_import_open(&cfg, "BOOK.EPB", &path2, path2.len, &out));
+    try testing.expectEqual(fw_core.err.k_ra8_ok, rabook_import.rabook_import_open(&cfg, "BOOK.EPB", &path2, path2.len, &out));
     try testing.expectEqual(rabook_import.t.k_rabook_import_hit, out);
     try testing.expectEqual(@as(i32, 1), s_compile_calls);
     const p2_z: [*:0]const u8 = @ptrCast(&path2);
@@ -271,7 +280,7 @@ test "rabook_import: miss -> compile -> cache -> hit" {
 }
 
 test "rabook_import: bumped version re-derives" {
-    c.ra8_log_set_byte_sink(internalTestLogSink, null);
+    fw_core.log.setByteSink(@ptrCast(&internalTestLogSink), null);
     try internalBuildEpub("<html><body><p>Versioned.</p></body></html>");
     const mount = try internalFreshVolume();
     try internalPutSource(mount, "BOOK.EPB");
@@ -281,12 +290,12 @@ test "rabook_import: bumped version re-derives" {
     var path: [k_path_cap]u8 = @splat(0);
 
     const cfg_a = internalMakeCfg(mount, k_importer_version_a, internalSpyCompile);
-    try testing.expectEqual(c.k_ra8_ok, rabook_import.rabook_import_open(&cfg_a, "BOOK.EPB", &path, path.len, &out));
+    try testing.expectEqual(fw_core.err.k_ra8_ok, rabook_import.rabook_import_open(&cfg_a, "BOOK.EPB", &path, path.len, &out));
     try testing.expectEqual(rabook_import.t.k_rabook_import_compiled, out);
     try testing.expectEqual(@as(i32, 1), s_compile_calls);
 
     const cfg_b = internalMakeCfg(mount, k_importer_version_b, internalSpyCompile);
-    try testing.expectEqual(c.k_ra8_ok, rabook_import.rabook_import_open(&cfg_b, "BOOK.EPB", &path, path.len, &out));
+    try testing.expectEqual(fw_core.err.k_ra8_ok, rabook_import.rabook_import_open(&cfg_b, "BOOK.EPB", &path, path.len, &out));
     try testing.expectEqual(rabook_import.t.k_rabook_import_compiled, out);
     try testing.expectEqual(@as(i32, 2), s_compile_calls);
     var v2: [k_spy_len]u8 = undefined;
@@ -297,7 +306,7 @@ test "rabook_import: bumped version re-derives" {
 }
 
 test "rabook_import: changed content -> same name, re-derived" {
-    c.ra8_log_set_byte_sink(internalTestLogSink, null);
+    fw_core.log.setByteSink(@ptrCast(&internalTestLogSink), null);
     const mount = try internalFreshVolume();
     s_compile_calls = 0;
 
@@ -307,14 +316,14 @@ test "rabook_import: changed content -> same name, re-derived" {
     try internalBuildEpub("<html><body><p>First edition.</p></body></html>");
     try internalPutSource(mount, "BOOK.EPB");
     var path_a: [k_path_cap]u8 = @splat(0);
-    try testing.expectEqual(c.k_ra8_ok, rabook_import.rabook_import_open(&cfg, "BOOK.EPB", &path_a, path_a.len, &out));
+    try testing.expectEqual(fw_core.err.k_ra8_ok, rabook_import.rabook_import_open(&cfg, "BOOK.EPB", &path_a, path_a.len, &out));
     try testing.expectEqual(rabook_import.t.k_rabook_import_compiled, out);
     try testing.expectEqual(@as(i32, 1), s_compile_calls);
 
     try internalBuildEpub("<html><body><p>Second, longer edition with more text.</p></body></html>");
     try internalPutSource(mount, "BOOK.EPB");
     var path_b: [k_path_cap]u8 = @splat(0);
-    try testing.expectEqual(c.k_ra8_ok, rabook_import.rabook_import_open(&cfg, "BOOK.EPB", &path_b, path_b.len, &out));
+    try testing.expectEqual(fw_core.err.k_ra8_ok, rabook_import.rabook_import_open(&cfg, "BOOK.EPB", &path_b, path_b.len, &out));
     try testing.expectEqual(rabook_import.t.k_rabook_import_compiled, out);
     try testing.expectEqual(@as(i32, 2), s_compile_calls);
     const pa_z: [*:0]const u8 = @ptrCast(&path_a);
@@ -328,7 +337,7 @@ test "rabook_import: changed content -> same name, re-derived" {
 }
 
 test "rabook_import: every stale stamp field re-derives" {
-    c.ra8_log_set_byte_sink(internalTestLogSink, null);
+    fw_core.log.setByteSink(@ptrCast(&internalTestLogSink), null);
     try internalBuildEpub("<html><body><p>Stable stamp source.</p></body></html>");
     const mount = try internalFreshVolume();
     try internalPutSource(mount, "BOOK.EPB");
@@ -336,7 +345,7 @@ test "rabook_import: every stale stamp field re-derives" {
     var out: u8 = rabook_import.t.k_rabook_import_hit;
     var path: [k_path_cap]u8 = @splat(0);
     s_compile_calls = 0;
-    try testing.expectEqual(c.k_ra8_ok, rabook_import.rabook_import_open(&cfg, "BOOK.EPB", &path, path.len, &out));
+    try testing.expectEqual(fw_core.err.k_ra8_ok, rabook_import.rabook_import_open(&cfg, "BOOK.EPB", &path, path.len, &out));
     try testing.expectEqual(rabook_import.t.k_rabook_import_compiled, out);
     try testing.expectEqual(@as(i32, 1), s_compile_calls);
 
@@ -367,7 +376,7 @@ test "rabook_import: every stale stamp field re-derives" {
 }
 
 test "rabook_import: compile error leaves no cache" {
-    c.ra8_log_set_byte_sink(internalTestLogSink, null);
+    fw_core.log.setByteSink(@ptrCast(&internalTestLogSink), null);
     try internalBuildEpub("<html><body><p>Doomed compile.</p></body></html>");
     const mount = try internalFreshVolume();
     try internalPutSource(mount, "BOOK.EPB");
@@ -377,18 +386,18 @@ test "rabook_import: compile error leaves no cache" {
     var path: [k_path_cap]u8 = @splat(0);
 
     const cfg_fail = internalMakeCfg(mount, k_importer_version_a, internalSpyCompileFail);
-    try testing.expectEqual(c.k_ra8_err_hw_error, rabook_import.rabook_import_open(&cfg_fail, "BOOK.EPB", &path, path.len, &out));
+    try testing.expectEqual(fw_core.err.k_ra8_err_hw_error, rabook_import.rabook_import_open(&cfg_fail, "BOOK.EPB", &path, path.len, &out));
     try testing.expectEqual(@as(i32, 1), s_compile_calls);
 
-    var src: ?*c.ra8_fs_file_t = null;
-    try testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(mount, "BOOK.EPB", c.k_ra8_fs_mode_read, &src));
+    var src: ?*fw_fs.File = null;
+    try testing.expectEqual(fw_core.err.k_ra8_ok, fw_fs.abi.ra8_fs_open(mount, "BOOK.EPB", fw_fs.mode_read, &src));
     var src_size: u64 = 0;
-    try testing.expectEqual(c.k_ra8_ok, c.ra8_fs_size(src, &src_size));
+    try testing.expectEqual(fw_core.err.k_ra8_ok, fw_fs.abi.ra8_fs_size(src, &src_size));
     try testing.expectEqual(@as(u64, s_epub_len), src_size);
-    try testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(src));
+    try testing.expectEqual(fw_core.err.k_ra8_ok, fw_fs.abi.ra8_fs_close(src));
 
     const cfg_ok = internalMakeCfg(mount, k_importer_version_a, internalSpyCompile);
-    try testing.expectEqual(c.k_ra8_ok, rabook_import.rabook_import_open(&cfg_ok, "BOOK.EPB", &path, path.len, &out));
+    try testing.expectEqual(fw_core.err.k_ra8_ok, rabook_import.rabook_import_open(&cfg_ok, "BOOK.EPB", &path, path.len, &out));
     try testing.expectEqual(rabook_import.t.k_rabook_import_compiled, out);
     try testing.expectEqual(@as(i32, 2), s_compile_calls);
 
@@ -396,7 +405,7 @@ test "rabook_import: compile error leaves no cache" {
 }
 
 test "rabook_import: NULL + capacity guards" {
-    c.ra8_log_set_byte_sink(internalTestLogSink, null);
+    fw_core.log.setByteSink(@ptrCast(&internalTestLogSink), null);
     try internalBuildEpub("<html><body><p>Guarded.</p></body></html>");
     const mount = try internalFreshVolume();
     try internalPutSource(mount, "BOOK.EPB");
@@ -406,30 +415,30 @@ test "rabook_import: NULL + capacity guards" {
     var out: u8 = rabook_import.t.k_rabook_import_hit;
     var path: [k_path_cap]u8 = @splat(0);
 
-    try testing.expectEqual(c.k_ra8_err_null_ptr, rabook_import.rabook_import_open(null, "BOOK.EPB", &path, path.len, &out));
-    try testing.expectEqual(c.k_ra8_err_null_ptr, rabook_import.rabook_import_open(&cfg, null, &path, path.len, &out));
-    try testing.expectEqual(c.k_ra8_err_null_ptr, rabook_import.rabook_import_open(&cfg, "BOOK.EPB", null, path.len, &out));
-    try testing.expectEqual(c.k_ra8_err_null_ptr, rabook_import.rabook_import_open(&cfg, "BOOK.EPB", &path, path.len, null));
+    try testing.expectEqual(fw_core.err.k_ra8_err_null_ptr, rabook_import.rabook_import_open(null, "BOOK.EPB", &path, path.len, &out));
+    try testing.expectEqual(fw_core.err.k_ra8_err_null_ptr, rabook_import.rabook_import_open(&cfg, null, &path, path.len, &out));
+    try testing.expectEqual(fw_core.err.k_ra8_err_null_ptr, rabook_import.rabook_import_open(&cfg, "BOOK.EPB", null, path.len, &out));
+    try testing.expectEqual(fw_core.err.k_ra8_err_null_ptr, rabook_import.rabook_import_open(&cfg, "BOOK.EPB", &path, path.len, null));
 
     var bad = cfg;
     bad.mount = null;
-    try testing.expectEqual(c.k_ra8_err_null_ptr, rabook_import.rabook_import_open(&bad, "BOOK.EPB", &path, path.len, &out));
+    try testing.expectEqual(fw_core.err.k_ra8_err_null_ptr, rabook_import.rabook_import_open(&bad, "BOOK.EPB", &path, path.len, &out));
     bad = cfg;
     bad.compile = null;
-    try testing.expectEqual(c.k_ra8_err_null_ptr, rabook_import.rabook_import_open(&bad, "BOOK.EPB", &path, path.len, &out));
+    try testing.expectEqual(fw_core.err.k_ra8_err_null_ptr, rabook_import.rabook_import_open(&bad, "BOOK.EPB", &path, path.len, &out));
     bad = cfg;
     bad.scratch = null;
-    try testing.expectEqual(c.k_ra8_err_null_ptr, rabook_import.rabook_import_open(&bad, "BOOK.EPB", &path, path.len, &out));
+    try testing.expectEqual(fw_core.err.k_ra8_err_null_ptr, rabook_import.rabook_import_open(&bad, "BOOK.EPB", &path, path.len, &out));
 
-    try testing.expectEqual(c.k_ra8_err_invalid_size, rabook_import.rabook_import_open(&cfg, "BOOK.EPB", &path, 1, &out));
-    try testing.expect(rabook_import.rabook_import_open(&cfg, "NOPE.EPB", &path, path.len, &out) != c.k_ra8_ok);
+    try testing.expectEqual(fw_core.err.k_ra8_err_invalid_size, rabook_import.rabook_import_open(&cfg, "BOOK.EPB", &path, 1, &out));
+    try testing.expect(rabook_import.rabook_import_open(&cfg, "NOPE.EPB", &path, path.len, &out) != fw_core.err.k_ra8_ok);
     try testing.expectEqual(@as(i32, 0), s_compile_calls);
 
     try internalTeardown(mount);
 }
 
 test "rabook_import: name derivation edges" {
-    c.ra8_log_set_byte_sink(internalTestLogSink, null);
+    fw_core.log.setByteSink(@ptrCast(&internalTestLogSink), null);
     try internalBuildEpub("<html><body><p>Edge.</p></body></html>");
     const mount = try internalFreshVolume();
     try internalPutSource(mount, "BOOK.EPB");
@@ -439,15 +448,15 @@ test "rabook_import: name derivation edges" {
     var out: u8 = rabook_import.t.k_rabook_import_hit;
     var path: [k_path_cap]u8 = @splat(0);
 
-    try testing.expect(rabook_import.rabook_import_open(&cfg, "sub/BOOK.EPB", &path, path.len, &out) != c.k_ra8_ok);
+    try testing.expect(rabook_import.rabook_import_open(&cfg, "sub/BOOK.EPB", &path, path.len, &out) != fw_core.err.k_ra8_ok);
     try testing.expectEqual(@as(i32, 0), s_compile_calls);
 
-    try testing.expectEqual(c.k_ra8_err_invalid_arg, rabook_import.rabook_import_open(&cfg, "sub/", &path, path.len, &out));
+    try testing.expectEqual(fw_core.err.k_ra8_err_invalid_arg, rabook_import.rabook_import_open(&cfg, "sub/", &path, path.len, &out));
 
     const k_long =
         "this_source_basename_is_deliberately_far_longer_than_the_bounded_128_byte_" ++
         "cache_name_buffer_so_the_derivation_must_refuse_it_rather_than_truncate.epub";
-    try testing.expectEqual(c.k_ra8_err_invalid_size, rabook_import.rabook_import_open(&cfg, k_long, &path, path.len, &out));
+    try testing.expectEqual(fw_core.err.k_ra8_err_invalid_size, rabook_import.rabook_import_open(&cfg, k_long, &path, path.len, &out));
     try testing.expectEqual(@as(i32, 0), s_compile_calls);
 
     try internalTeardown(mount);

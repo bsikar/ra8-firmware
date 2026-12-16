@@ -6,7 +6,12 @@
 
 const std = @import("std");
 const testing = std.testing;
-const c = @import("c");
+const c = @import("fw_reflow");
+extern fn fw_gfx_init(fb: ?*anyopaque, width: u16, height: u16, format: u8) callconv(.c) u16;
+const k_ra8_gfx_format_rgb888: u8 = 3;
+const k_ra8_gfx_format_argb8888: u8 = 4;
+const k_ra8_ok_u16: u16 = 0;
+extern fn fw_gfx_clear(color: u32) callconv(.c) u16;
 
 const k_t_rgb_mask: u32 = 0xFFFFFF;
 const k_w: i32 = 200;
@@ -19,8 +24,8 @@ fn px(x: i32, y: i32) u32 {
 }
 
 fn fbReset() !void {
-    try testing.expectEqual(c.k_ra8_ok, c.fw_gfx_init(&s_fb, @intCast(k_w), @intCast(k_h), c.k_ra8_gfx_format_argb8888));
-    try testing.expectEqual(c.k_ra8_ok, c.fw_gfx_clear(0xFFFFFF));
+    try testing.expectEqual(k_ra8_ok_u16, fw_gfx_init(&s_fb, @intCast(k_w), @intCast(k_h), k_ra8_gfx_format_argb8888));
+    try testing.expectEqual(k_ra8_ok_u16, fw_gfx_clear(0xFFFFFF));
 }
 
 fn render(svg: []const u8) c.ra8_err_t {

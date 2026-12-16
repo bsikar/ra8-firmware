@@ -2,7 +2,24 @@
 //! `apps/shared_libs/fw_comic/tests/src/test_comic_tiles.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("fw_comic");
+const fw_jof = @import("fw_jof");
+const fw_mem = @import("fw_mem");
+const fw_gfx = @import("fw_gfx");
+const fw_imgdec = @import("fw_imgdec");
+
+extern fn fw_gfx_init(fb: ?*anyopaque, width: u16, height: u16, fmt: u8) callconv(.c) u16;
+extern fn ra8_img_decode_blit(
+    arena: ?*fw_imgdec.Scratch,
+    bytes: ?[*]const u8,
+    len: usize,
+    dst_x: i32,
+    dst_y: i32,
+    box_w: i32,
+    box_h: i32,
+    out_w: ?*i32,
+    out_h: ?*i32,
+) callconv(.c) c_int;
 
 const MzZipArchive = extern struct {
     raw: [112]u8 align(8) = @splat(0),
@@ -78,9 +95,9 @@ var s_work: [work_cap]u8 = @splat(0);
 var s_atlas: [atlas_cap]u8 = @splat(0);
 
 var s_cell_mem: [cells_cnt * cell_bytes]u8 = @splat(0);
-var s_keys: [cells_cnt]c.ra8_tile_key_t = @splat(.{});
-var s_dims: [cells_cnt]c.ra8_tile_dims_t = @splat(.{});
-var s_meta: [cells_cnt]c.fw_keycache_cell_t = @splat(.{});
+var s_keys: [cells_cnt]fw_mem.tile_cache.Key = @splat(.{});
+var s_dims: [cells_cnt]fw_mem.tile_cache.Dims = @splat(std.mem.zeroes(fw_mem.tile_cache.Dims));
+var s_meta: [cells_cnt]fw_mem.keycache.Cell = @splat(.{});
 var s_buckets: [buckets_cnt]i32 = @splat(0);
 
 fn internalPixRgb(x: u32, y: u32, ch: u32) u8 {
@@ -173,24 +190,24 @@ fn internalImportCfg(codec: u8) c.comic_tiles_import_cfg_t {
         .codec = codec,
         .max_width = big_w,
         .max_height = big_h,
-        .work = &s_work[0],
+        .work = &s_work,
         .work_cap = s_work.len,
         .webp_work = null,
         .webp_work_cap = 0,
-        .atlas = &s_atlas[0],
+        .atlas = &s_atlas,
         .atlas_cap = s_atlas.len,
     };
 }
 
-fn internalCacheCfg() c.fw_tile_cache_cfg_t {
+fn internalCacheCfg() fw_mem.tile_cache.Cfg {
     return .{
-        .cell_mem = &s_cell_mem[0],
+        .cell_mem = &s_cell_mem,
         .cell_bytes = cell_bytes,
         .cell_count = cells_cnt,
-        .meta = &s_meta[0],
-        .keys = &s_keys[0],
-        .dims = &s_dims[0],
-        .buckets = &s_buckets[0],
+        .meta = &s_meta,
+        .keys = &s_keys,
+        .dims = &s_dims,
+        .buckets = &s_buckets,
         .bucket_count = buckets_cnt,
         .decode = null,
         .decode_ctx = null,
@@ -198,16 +215,16 @@ fn internalCacheCfg() c.fw_tile_cache_cfg_t {
 }
 
 fn internalOpenBigPageBytes(comic: *c.comic_t) !usize {
-    const oerr = c.comic_open(comic, internalArcRead, null, s_arc_size, &s_pages[0], s_pages.len, &s_names[0], s_names.len);
+    const oerr = c.comic_open(comic, internalArcRead, null, s_arc_size, &s_pages, s_pages.len, &s_names, s_names.len);
     try std.testing.expectEqual(c.k_ra8_ok, oerr);
     try std.testing.expectEqual(@as(u32, 2), c.comic_page_count(comic));
     var got: usize = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.comic_page_read(comic, 0, &s_pagebuf[0], s_pagebuf.len, &got));
+    try std.testing.expectEqual(c.k_ra8_ok, c.comic_page_read(comic, 0, &s_pagebuf, s_pagebuf.len, &got));
     try std.testing.expect(got > 0);
     return got;
 }
 
-fn internalVerifyTile(t: *const c.ra8_tile_t, tx: u16, ty: u16) !void {
+fn internalVerifyTile(t: *const fw_mem.tile_cache.Tile, tx: u16, ty: u16) !void {
     const base_x: u32 = @as(u32, tx) * tile_edge;
     const base_y: u32 = @as(u32, ty) * tile_edge;
     const exp_w: u32 = if ((base_x + tile_edge) <= big_w) tile_edge else (big_w - base_x);
@@ -217,9 +234,9 @@ fn internalVerifyTile(t: *const c.ra8_tile_t, tx: u16, ty: u16) !void {
     for (0..exp_h) |j| {
         for (0..exp_w) |i| {
             const o = (j * exp_w + i) * rgb_bpp;
-            try std.testing.expectEqual(internalPixRgb(base_x + @as(u32, @intCast(i)), base_y + @as(u32, @intCast(j)), chan_r), t.pixels[o]);
-            try std.testing.expectEqual(internalPixRgb(base_x + @as(u32, @intCast(i)), base_y + @as(u32, @intCast(j)), chan_g), t.pixels[o + 1]);
-            try std.testing.expectEqual(internalPixRgb(base_x + @as(u32, @intCast(i)), base_y + @as(u32, @intCast(j)), chan_b), t.pixels[o + 2]);
+            try std.testing.expectEqual(internalPixRgb(base_x + @as(u32, @intCast(i)), base_y + @as(u32, @intCast(j)), chan_r), t.pixels.?[o]);
+            try std.testing.expectEqual(internalPixRgb(base_x + @as(u32, @intCast(i)), base_y + @as(u32, @intCast(j)), chan_g), t.pixels.?[o + 1]);
+            try std.testing.expectEqual(internalPixRgb(base_x + @as(u32, @intCast(i)), base_y + @as(u32, @intCast(j)), chan_b), t.pixels.?[o + 2]);
         }
     }
 }
@@ -227,26 +244,26 @@ fn internalVerifyTile(t: *const c.ra8_tile_t, tx: u16, ty: u16) !void {
 fn internalAssertWholeDecodeCaps(enc: []const u8) !void {
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.fw_gfx_init(&s_fb[0], probe_w, probe_h, c.k_ra8_gfx_format_rgb565),
+        fw_gfx_init(&s_fb, probe_w, probe_h, @backingInt(fw_gfx.Format.rgb565)),
     );
-    var arena: c.ra8_img_arena_t = .{ .base = &s_decode_arena[0], .cap = s_decode_arena.len };
+    var arena: fw_imgdec.Scratch = .{ .base = &s_decode_arena, .cap = s_decode_arena.len };
     try std.testing.expectEqual(
         c.k_ra8_err_no_mem,
-        c.ra8_img_decode_blit(&arena, enc.ptr, enc.len, 0, 0, probe_w, probe_h, null, null),
+        @as(u16, @intCast(ra8_img_decode_blit(&arena, enc.ptr, enc.len, 0, 0, probe_w, probe_h, null, null))),
     );
 }
 
-fn internalWalkAndVerifyTiles(r: *c.comic_tile_reader_t, info: *const c.jof_info_t) !void {
+fn internalWalkAndVerifyTiles(r: *c.comic_tile_reader_t, info: *const fw_jof.Info) !void {
     for (0..info.tile_rows) |ty| {
         for (0..info.tile_cols) |tx| {
-            var t: c.ra8_tile_t = .{};
+            var t: fw_mem.tile_cache.Tile = std.mem.zeroes(fw_mem.tile_cache.Tile);
             try std.testing.expectEqual(c.k_ra8_ok, c.comic_tiles_tile(r, @intCast(tx), @intCast(ty), &t));
             try internalVerifyTile(&t, @intCast(tx), @intCast(ty));
             try std.testing.expectEqual(c.k_ra8_ok, c.comic_tiles_release(r, t.pixels));
         }
     }
-    var a: c.ra8_tile_t = .{};
-    var b: c.ra8_tile_t = .{};
+    var a: fw_mem.tile_cache.Tile = std.mem.zeroes(fw_mem.tile_cache.Tile);
+    var b: fw_mem.tile_cache.Tile = std.mem.zeroes(fw_mem.tile_cache.Tile);
     try std.testing.expectEqual(c.k_ra8_ok, c.comic_tiles_tile(r, 0, 0, &a));
     try std.testing.expectEqual(c.k_ra8_ok, c.comic_tiles_release(r, a.pixels));
     try std.testing.expectEqual(c.k_ra8_ok, c.comic_tiles_tile(r, 0, 0, &b));
@@ -255,12 +272,12 @@ fn internalWalkAndVerifyTiles(r: *c.comic_tile_reader_t, info: *const c.jof_info
 }
 
 fn internalAssertImportCfgGuards(r: *c.comic_tile_reader_t) !void {
-    var no_work = internalImportCfg(c.k_jof_codec_deflate);
+    var no_work = internalImportCfg(fw_jof.k_jof_codec_deflate);
     no_work.work = null;
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.comic_tiles_import(r, &s_png[0], 4, &no_work));
-    var no_atlas = internalImportCfg(c.k_jof_codec_deflate);
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.comic_tiles_import(r, &s_png, 4, &no_work));
+    var no_atlas = internalImportCfg(fw_jof.k_jof_codec_deflate);
     no_atlas.atlas = null;
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.comic_tiles_import(r, &s_png[0], 4, &no_atlas));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.comic_tiles_import(r, &s_png, 4, &no_atlas));
 }
 
 test "comic tiles footprint + budget threshold" {
@@ -270,7 +287,7 @@ test "comic tiles footprint + budget threshold" {
     var w: u16 = 0;
     var h: u16 = 0;
     var db: u64 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.comic_tiles_footprint(&s_png[0], s_png_len, &w, &h, &db));
+    try std.testing.expectEqual(c.k_ra8_ok, c.comic_tiles_footprint(&s_png, s_png_len, &w, &h, &db));
     try std.testing.expectEqual(@as(u16, big_w), w);
     try std.testing.expectEqual(@as(u16, big_h), h);
     try std.testing.expectEqual(@as(u64, big_w) * @as(u64, big_h) * c.k_comic_tiles_decoded_bpp, db);
@@ -282,25 +299,25 @@ test "comic tiles footprint + budget threshold" {
 
     try internalPngBuildRgb(small_w, small_h);
     var small_db: u64 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.comic_tiles_footprint(&s_png[0], s_png_len, &w, &h, &small_db));
+    try std.testing.expectEqual(c.k_ra8_ok, c.comic_tiles_footprint(&s_png, s_png_len, &w, &h, &small_db));
     try std.testing.expect(!c.comic_tiles_over_budget(small_db, budget_bytes));
 
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.comic_tiles_footprint(null, 4, &w, &h, &db));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.comic_tiles_footprint(&s_png[0], 4, null, &h, &db));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.comic_tiles_footprint(&s_png[0], 4, &w, null, &db));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.comic_tiles_footprint(&s_png[0], 4, &w, &h, null));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.comic_tiles_footprint(&s_png[0], 0, &w, &h, &db));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.comic_tiles_footprint(&s_png, 4, null, &h, &db));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.comic_tiles_footprint(&s_png, 4, &w, null, &db));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.comic_tiles_footprint(&s_png, 4, &w, &h, null));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.comic_tiles_footprint(&s_png, 0, &w, &h, &db));
 
     const junk = "notimage";
     try std.testing.expectEqual(c.k_ra8_err_not_supported, c.comic_tiles_footprint(junk.ptr, junk.len, &w, &h, &db));
 
     const gif = [16]u8{ 'G', 'I', 'F', '8', '9', 'a', 0x40, 0, 0x30, 0, 0, 0, 0, 0, 0, 0 };
-    try std.testing.expectEqual(c.k_ra8_err_not_supported, c.comic_tiles_footprint(&gif[0], gif.len, &w, &h, &db));
+    try std.testing.expectEqual(c.k_ra8_err_not_supported, c.comic_tiles_footprint(&gif, gif.len, &w, &h, &db));
     const bmp = [26]u8{ 'B', 'M', 0, 0, 0, 0, 0, 0, 0, 0, 0x36, 0, 0, 0, 0x28, 0, 0, 0, 0x40, 0, 0, 0, 0x30, 0, 0, 0 };
-    try std.testing.expectEqual(c.k_ra8_err_not_supported, c.comic_tiles_footprint(&bmp[0], bmp.len, &w, &h, &db));
+    try std.testing.expectEqual(c.k_ra8_err_not_supported, c.comic_tiles_footprint(&bmp, bmp.len, &w, &h, &db));
 
     const png_sig = [12]u8{ 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D };
-    try std.testing.expectEqual(c.k_ra8_err_not_supported, c.comic_tiles_footprint(&png_sig[0], png_sig.len, &w, &h, &db));
+    try std.testing.expectEqual(c.k_ra8_err_not_supported, c.comic_tiles_footprint(&png_sig, png_sig.len, &w, &h, &db));
 }
 
 test "comic tiles: large page opens where whole-decode caps" {
@@ -312,7 +329,7 @@ test "comic tiles: large page opens where whole-decode caps" {
     var w: u16 = 0;
     var h: u16 = 0;
     var db: u64 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.comic_tiles_footprint(&s_pagebuf[0], got, &w, &h, &db));
+    try std.testing.expectEqual(c.k_ra8_ok, c.comic_tiles_footprint(&s_pagebuf, got, &w, &h, &db));
     try std.testing.expect(c.comic_tiles_over_budget(db, budget_bytes));
 
     try internalAssertWholeDecodeCaps(s_pagebuf[0..got]);
@@ -320,11 +337,11 @@ test "comic tiles: large page opens where whole-decode caps" {
     try std.testing.expect(@as(u64, cells_cnt) * @as(u64, cell_bytes) < db);
     var r: c.comic_tile_reader_t = .{};
     const storage = internalCacheCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, c.comic_tiles_init(&r, &storage, &s_scratch[0], s_scratch.len));
-    const cfg = internalImportCfg(c.k_jof_codec_deflate);
-    try std.testing.expectEqual(c.k_ra8_ok, c.comic_tiles_import(&r, &s_pagebuf[0], got, &cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.comic_tiles_init(&r, &storage, &s_scratch, s_scratch.len));
+    const cfg = internalImportCfg(fw_jof.k_jof_codec_deflate);
+    try std.testing.expectEqual(c.k_ra8_ok, c.comic_tiles_import(&r, &s_pagebuf, got, &cfg));
 
-    var info: c.jof_info_t = .{};
+    var info: fw_jof.Info = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.comic_tiles_info(&r, &info));
     try std.testing.expectEqual(@as(u16, big_w), info.width);
     try std.testing.expectEqual(@as(u16, big_h), info.height);
@@ -342,11 +359,11 @@ test "comic tiles: sub-rect (loupe) tile is full-resolution" {
 
     var r: c.comic_tile_reader_t = .{};
     const storage = internalCacheCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, c.comic_tiles_init(&r, &storage, &s_scratch[0], s_scratch.len));
-    const cfg = internalImportCfg(c.k_jof_codec_raw);
-    try std.testing.expectEqual(c.k_ra8_ok, c.comic_tiles_import(&r, &s_pagebuf[0], got, &cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.comic_tiles_init(&r, &storage, &s_scratch, s_scratch.len));
+    const cfg = internalImportCfg(fw_jof.k_jof_codec_raw);
+    try std.testing.expectEqual(c.k_ra8_ok, c.comic_tiles_import(&r, &s_pagebuf, got, &cfg));
 
-    var t: c.ra8_tile_t = .{};
+    var t: fw_mem.tile_cache.Tile = std.mem.zeroes(fw_mem.tile_cache.Tile);
     try std.testing.expectEqual(c.k_ra8_ok, c.comic_tiles_tile(&r, 2, 1, &t));
     try std.testing.expectEqual(@as(u16, tile_edge), t.width);
     try std.testing.expectEqual(@as(u16, tile_edge), t.height);
@@ -363,11 +380,11 @@ test "comic tiles: a tile larger than the cache cell fails no_mem" {
     var r: c.comic_tile_reader_t = .{};
     var storage = internalCacheCfg();
     storage.cell_bytes = tiny_cell;
-    try std.testing.expectEqual(c.k_ra8_ok, c.comic_tiles_init(&r, &storage, &s_scratch[0], s_scratch.len));
-    const cfg = internalImportCfg(c.k_jof_codec_raw);
-    try std.testing.expectEqual(c.k_ra8_ok, c.comic_tiles_import(&r, &s_pagebuf[0], got, &cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.comic_tiles_init(&r, &storage, &s_scratch, s_scratch.len));
+    const cfg = internalImportCfg(fw_jof.k_jof_codec_raw);
+    try std.testing.expectEqual(c.k_ra8_ok, c.comic_tiles_import(&r, &s_pagebuf, got, &cfg));
 
-    var t: c.ra8_tile_t = .{};
+    var t: fw_mem.tile_cache.Tile = std.mem.zeroes(fw_mem.tile_cache.Tile);
     try std.testing.expectEqual(c.k_ra8_err_no_mem, c.comic_tiles_tile(&r, 0, 0, &t));
 }
 
@@ -376,26 +393,26 @@ test "comic tiles: small page keeps the whole-decode fast path" {
     var comic: c.comic_t = .{};
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.comic_open(&comic, internalArcRead, null, s_arc_size, &s_pages[0], s_pages.len, &s_names[0], s_names.len),
+        c.comic_open(&comic, internalArcRead, null, s_arc_size, &s_pages, s_pages.len, &s_names, s_names.len),
     );
     defer _ = c.comic_close(&comic);
     var got: usize = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.comic_page_read(&comic, 1, &s_pagebuf[0], s_pagebuf.len, &got));
+    try std.testing.expectEqual(c.k_ra8_ok, c.comic_page_read(&comic, 1, &s_pagebuf, s_pagebuf.len, &got));
 
     var w: u16 = 0;
     var h: u16 = 0;
     var db: u64 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.comic_tiles_footprint(&s_pagebuf[0], got, &w, &h, &db));
+    try std.testing.expectEqual(c.k_ra8_ok, c.comic_tiles_footprint(&s_pagebuf, got, &w, &h, &db));
     try std.testing.expectEqual(@as(u16, small_w), w);
     try std.testing.expect(!c.comic_tiles_over_budget(db, budget_bytes));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_gfx_init(&s_fb[0], probe_w, probe_h, c.k_ra8_gfx_format_rgb565));
-    var arena: c.ra8_img_arena_t = .{ .base = &s_decode_arena[0], .cap = s_decode_arena.len };
+    try std.testing.expectEqual(c.k_ra8_ok, fw_gfx_init(&s_fb, probe_w, probe_h, @backingInt(fw_gfx.Format.rgb565)));
+    var arena: fw_imgdec.Scratch = .{ .base = &s_decode_arena, .cap = s_decode_arena.len };
     var dw: i32 = 0;
     var dh: i32 = 0;
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_img_decode_blit(&arena, &s_pagebuf[0], got, 0, 0, probe_w, probe_h, &dw, &dh),
+        @as(u16, @intCast(ra8_img_decode_blit(&arena, &s_pagebuf, got, 0, 0, probe_w, probe_h, &dw, &dh))),
     );
     try std.testing.expect(dw > 0);
     try std.testing.expect(dh > 0);
@@ -404,29 +421,29 @@ test "comic tiles: small page keeps the whole-decode fast path" {
 test "comic tiles: page turn never surfaces a stale tile" {
     var r: c.comic_tile_reader_t = .{};
     const storage = internalCacheCfg();
-    try std.testing.expectEqual(c.k_ra8_ok, c.comic_tiles_init(&r, &storage, &s_scratch[0], s_scratch.len));
+    try std.testing.expectEqual(c.k_ra8_ok, c.comic_tiles_init(&r, &storage, &s_scratch, s_scratch.len));
 
-    const cfg = internalImportCfg(c.k_jof_codec_deflate);
+    const cfg = internalImportCfg(fw_jof.k_jof_codec_deflate);
 
     try internalPngBuildRgb(big_w, big_h);
-    try std.testing.expectEqual(c.k_ra8_ok, c.comic_tiles_import(&r, &s_png[0], s_png_len, &cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.comic_tiles_import(&r, &s_png, s_png_len, &cfg));
     const epoch_a = r.epoch;
-    var ta: c.ra8_tile_t = .{};
+    var ta: fw_mem.tile_cache.Tile = std.mem.zeroes(fw_mem.tile_cache.Tile);
     try std.testing.expectEqual(c.k_ra8_ok, c.comic_tiles_tile(&r, 0, 0, &ta));
-    const a00 = ta.pixels[0];
+    const a00 = ta.pixels.?[0];
     try std.testing.expectEqual(c.k_ra8_ok, c.comic_tiles_release(&r, ta.pixels));
 
     try internalPngBuildRgb(small_w, small_h);
-    try std.testing.expectEqual(c.k_ra8_ok, c.comic_tiles_import(&r, &s_png[0], s_png_len, &cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.comic_tiles_import(&r, &s_png, s_png_len, &cfg));
     try std.testing.expect(r.epoch != epoch_a);
-    var info: c.jof_info_t = .{};
+    var info: fw_jof.Info = .{};
     try std.testing.expectEqual(c.k_ra8_ok, c.comic_tiles_info(&r, &info));
     try std.testing.expectEqual(@as(u16, small_w), info.width);
-    var tb: c.ra8_tile_t = .{};
+    var tb: fw_mem.tile_cache.Tile = std.mem.zeroes(fw_mem.tile_cache.Tile);
     try std.testing.expectEqual(c.k_ra8_ok, c.comic_tiles_tile(&r, 0, 0, &tb));
     try std.testing.expectEqual(@as(u16, small_w), tb.width);
     try std.testing.expectEqual(@as(u16, small_h), tb.height);
-    try std.testing.expectEqual(a00, tb.pixels[0]);
+    try std.testing.expectEqual(a00, tb.pixels.?[0]);
     try std.testing.expectEqual(c.k_ra8_ok, c.comic_tiles_release(&r, tb.pixels));
 }
 
@@ -434,28 +451,28 @@ test "comic tiles: fail-closed guards" {
     var r: c.comic_tile_reader_t = .{};
     const storage = internalCacheCfg();
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.comic_tiles_init(null, &storage, &s_scratch[0], 4));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.comic_tiles_init(&r, null, &s_scratch[0], 4));
-    try std.testing.expectEqual(c.k_ra8_ok, c.comic_tiles_init(&r, &storage, &s_scratch[0], s_scratch.len));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.comic_tiles_init(null, &storage, &s_scratch, 4));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.comic_tiles_init(&r, null, &s_scratch, 4));
+    try std.testing.expectEqual(c.k_ra8_ok, c.comic_tiles_init(&r, &storage, &s_scratch, s_scratch.len));
 
-    var t: c.ra8_tile_t = .{};
-    var info: c.jof_info_t = .{};
+    var t: fw_mem.tile_cache.Tile = std.mem.zeroes(fw_mem.tile_cache.Tile);
+    var info: fw_jof.Info = .{};
     try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.comic_tiles_tile(&r, 0, 0, &t));
     try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.comic_tiles_info(&r, &info));
 
-    const cfg = internalImportCfg(c.k_jof_codec_deflate);
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.comic_tiles_import(null, &s_png[0], 4, &cfg));
+    const cfg = internalImportCfg(fw_jof.k_jof_codec_deflate);
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.comic_tiles_import(null, &s_png, 4, &cfg));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.comic_tiles_import(&r, null, 4, &cfg));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.comic_tiles_import(&r, &s_png[0], 4, null));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.comic_tiles_import(&r, &s_png, 4, null));
     try internalAssertImportCfgGuards(&r);
     try internalPngBuildRgb(small_w, small_h);
-    try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.comic_tiles_import(&r, &s_png[0], 0, &cfg));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.comic_tiles_import(&r, &s_png, 0, &cfg));
 
     const junk = "not an image!!!!";
     try std.testing.expect(c.comic_tiles_import(&r, junk.ptr, junk.len, &cfg) != c.k_ra8_ok);
     try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.comic_tiles_tile(&r, 0, 0, &t));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.comic_tiles_import(&r, &s_png[0], s_png_len, &cfg));
+    try std.testing.expectEqual(c.k_ra8_ok, c.comic_tiles_import(&r, &s_png, s_png_len, &cfg));
     try std.testing.expectEqual(c.k_ra8_ok, c.comic_tiles_info(&r, &info));
     try std.testing.expectEqual(c.k_ra8_err_out_of_range, c.comic_tiles_tile(&r, @intCast(info.tile_cols), 0, &t));
     try std.testing.expectEqual(c.k_ra8_err_out_of_range, c.comic_tiles_tile(&r, 0, @intCast(info.tile_rows), &t));
@@ -464,11 +481,11 @@ test "comic tiles: fail-closed guards" {
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.comic_tiles_tile(&r, 0, 0, null));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.comic_tiles_info(&r, null));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.comic_tiles_release(&r, null));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.comic_tiles_release(null, &s_scratch[0]));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.comic_tiles_release(null, &s_scratch));
 
-    var tiny = internalImportCfg(c.k_jof_codec_deflate);
+    var tiny = internalImportCfg(fw_jof.k_jof_codec_deflate);
     tiny.atlas_cap = 16;
     try internalPngBuildRgb(big_w, big_h);
-    try std.testing.expect(c.comic_tiles_import(&r, &s_png[0], s_png_len, &tiny) != c.k_ra8_ok);
+    try std.testing.expect(c.comic_tiles_import(&r, &s_png, s_png_len, &tiny) != c.k_ra8_ok);
     try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.comic_tiles_tile(&r, 0, 0, &t));
 }

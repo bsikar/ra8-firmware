@@ -82,7 +82,7 @@ fn internalTileDecode(
     return err;
 }
 
-pub export fn comic_tiles_footprint(
+pub fn comic_tiles_footprint(
     enc: ?[*]const u8,
     len: usize,
     out_w: ?*u16,
@@ -116,11 +116,11 @@ pub export fn comic_tiles_footprint(
     return t.k_ra8_ok;
 }
 
-pub export fn comic_tiles_over_budget(decoded_bytes: u64, budget_bytes: u64) callconv(.c) bool {
+pub fn comic_tiles_over_budget(decoded_bytes: u64, budget_bytes: u64) callconv(.c) bool {
     return (budget_bytes != 0) and (decoded_bytes > budget_bytes);
 }
 
-pub export fn comic_tiles_init(
+pub fn comic_tiles_init(
     r: ?*t.ComicTileReader,
     storage: ?*const t.Ra8TileCacheCfg,
     scratch: ?[*]u8,
@@ -209,7 +209,7 @@ fn internalTranscode(
     return t.jof_parse(t.jof_memstore_pread, &r.store, @intCast(r.store.len), &r.info);
 }
 
-pub export fn comic_tiles_import(
+pub fn comic_tiles_import(
     r: ?*t.ComicTileReader,
     enc: ?[*]const u8,
     enc_len: usize,
@@ -228,7 +228,7 @@ pub export fn comic_tiles_import(
     return t.k_ra8_ok;
 }
 
-pub export fn comic_tiles_info(
+pub fn comic_tiles_info(
     r: ?*const t.ComicTileReader,
     out_info: ?*t.JofInfo,
 ) callconv(.c) t.ra8_err_t {
@@ -245,7 +245,7 @@ pub export fn comic_tiles_info(
     return t.k_ra8_ok;
 }
 
-pub export fn comic_tiles_tile(
+pub fn comic_tiles_tile(
     r: ?*t.ComicTileReader,
     tile_x: u16,
     tile_y: u16,
@@ -272,7 +272,7 @@ pub export fn comic_tiles_tile(
     return t.fw_tile_cache_get(&reader.cache, &key, tile_ptr);
 }
 
-pub export fn comic_tiles_release(
+pub fn comic_tiles_release(
     r: ?*t.ComicTileReader,
     pixels: ?[*]const u8,
 ) callconv(.c) t.ra8_err_t {

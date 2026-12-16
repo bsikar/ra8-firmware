@@ -5,7 +5,7 @@
 //! (`test_css.c` port).
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("fw_reflow");
 
 const k_css_decl_cap: usize = 80;
 const k_css_parent_color: u32 = 0x123456;

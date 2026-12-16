@@ -13,6 +13,8 @@ const std = @import("std");
 const zl = @import("fw_layout");
 const abi = @import("reflow_parse_abi.zig");
 const rf = @import("reflow_render_face.zig");
+const img_mod = @import("reflow_image.zig");
+const svg_doc = @import("reflow_svg_doc.zig");
 const build_options = @import("reflow_build_options");
 
 const ReflowEngine = abi.ReflowEngine;
@@ -54,10 +56,9 @@ extern fn ra8_stbtt_sfnt_dir_in_bounds(data: [*]const u8, len: usize, fontstart:
 
 extern fn fw_gfx_pixel(x: c_int, y: c_int, color: u32) callconv(.c) c_int;
 extern fn fw_gfx_rect(x: i32, y: i32, w: i32, h: i32, color: u32, filled: bool) callconv(.c) u16;
-extern fn ra8_img_probe_size(bytes: [*]const u8, len: usize, out_w: *i32, out_h: *i32) callconv(.c) c_int;
-extern fn ra8_img_decode_blit(arena: *anyopaque, bytes: [*]const u8, len: usize, dst_x: c_int, dst_y: c_int, box_w: c_int, box_h: c_int, out_w: ?*i32, out_h: ?*i32) callconv(.c) c_int;
-extern fn ra8_svg_is_svg(bytes: [*]const u8, len: usize) callconv(.c) bool;
-extern fn ra8_svg_render(svg: [*]const u8, len: usize, x: c_int, y: c_int, w: c_int, h: c_int) callconv(.c) c_int;
+const ra8_img_probe_size = img_mod.ra8_img_probe_size;
+const ra8_svg_is_svg = svg_doc.ra8_svg_is_svg;
+const ra8_svg_render = svg_doc.ra8_svg_render;
 
 const V2StateHeader = struct {
     magic: u64,
@@ -373,7 +374,7 @@ fn renderImageOp(engine: *const ReflowEngine, op: zl.display_list.PaintOp, ox: i
         return;
     }
     const arena = engine.img_arena orelse return;
-    _ = ra8_img_decode_blit(arena, data.ptr, data.len, bx, by, op.rect.w, op.rect.h, null, null);
+    _ = img_mod.ra8_img_decode_blit(@ptrCast(@alignCast(arena)), data.ptr, data.len, bx, by, op.rect.w, op.rect.h, null, null);
 }
 
 fn renderPageV2(engine: *const ReflowEngine, page_idx: u32, ox: i32, oy: i32) c_int {
@@ -541,7 +542,7 @@ pub fn reflow_v2_digest64(engine: ?*const ReflowEngine) callconv(.c) u64 {
 }
 
 comptime {
-    if (build_options.reflow_v2_engine) {
+    if (build_options.emit_c_abi and build_options.reflow_v2_engine) {
         @export(&reflow_init, .{ .name = "reflow_init" });
         @export(&reflow_close, .{ .name = "reflow_close" });
         @export(&reflow_layout_chapter, .{ .name = "reflow_layout_chapter" });

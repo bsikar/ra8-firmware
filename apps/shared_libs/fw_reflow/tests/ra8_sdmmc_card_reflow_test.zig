@@ -5,7 +5,16 @@
 //! `reflow` -> `fw_gfx` (`test_ra8_sdmmc_card_reflow.c` port).
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("fw_reflow");
+const fw_core = @import("fw_core");
+const fw_fs = @import("fw_fs");
+const sdmmc = @import("ra8_sdmmc_spi");
+const test_build_options = @import("test_build_options");
+extern fn fw_gfx_init(fb: ?*anyopaque, width: u16, height: u16, format: u8) callconv(.c) u16;
+extern fn fw_gfx_clear(color: u32) callconv(.c) u16;
+extern fn ra8_sdmmc_spi_deinit() callconv(.c) u16;
+const k_ra8_gfx_format_argb8888: u8 = 4;
+const k_ok_u16: u16 = fw_core.err.k_ra8_ok;
 
 const k_t_bpb_off_bytes_per_sector: u32 = 11;
 const k_t_bpb_off_sectors_per_clus: u32 = 13;
@@ -75,7 +84,7 @@ fn sdCmdSendCsd(card: *SdCard) void {
     csd[0] = k_sd_csd_v2;
     csd[k_sd_csd_off] = k_sd_csd_csize;
     @memcpy(card.resp[2 .. 2 + k_sd_csd_len], &csd);
-    const crc9 = c.ra8_sdmmc_spi_crc16(&card.resp[2], k_sd_csd_len);
+    const crc9 = sdmmc.core.crc16(@ptrCast(&card.resp[2]), k_sd_csd_len);
     card.resp[2 + k_sd_csd_len] = @intCast(crc9 >> @as(u4, k_sd_byte_bits));
     card.resp[2 + k_sd_csd_len + 1] = @intCast(crc9 & k_sd_byte_mask);
     card.resp_len = 2 + k_sd_csd_len + 2;
@@ -89,7 +98,7 @@ fn sdCmdReadBlock(card: *SdCard, arg: u32) void {
         const a: u32 = off + @as(u32, @intCast(i));
         card.resp[2 + i] = if (a < card.image_len) card.image[a] else 0;
     }
-    const crc17 = c.ra8_sdmmc_spi_crc16(&card.resp[2], k_sd_block);
+    const crc17 = sdmmc.core.crc16(@ptrCast(&card.resp[2]), k_sd_block);
     card.resp[2 + k_sd_block] = @intCast(crc17 >> @as(u4, k_sd_byte_bits));
     card.resp[2 + k_sd_block + 1] = @intCast(crc17 & k_sd_byte_mask);
     card.resp_len = 2 + k_sd_block + 2;
@@ -164,28 +173,28 @@ fn sdExchange(card: *SdCard, tx: u8) u8 {
     return k_sd_idle;
 }
 
-fn tSetClock(ctx: ?*anyopaque, hz: u32) callconv(.c) c.ra8_err_t {
+fn tSetClock(ctx: ?*anyopaque, hz: u32) callconv(.c) u16 {
     _ = ctx;
     _ = hz;
-    return c.k_ra8_ok;
+    return k_ok_u16;
 }
 
-fn tCs(ctx: ?*anyopaque, asserted: bool) callconv(.c) c.ra8_err_t {
+fn tCs(ctx: ?*anyopaque, asserted: bool) callconv(.c) u16 {
     _ = ctx;
     _ = asserted;
-    return c.k_ra8_ok;
+    return k_ok_u16;
 }
 
-fn tXfer(ctx: ?*anyopaque, tx: [*c]const u8, rx: [*c]u8, len: u32) callconv(.c) c.ra8_err_t {
+fn tXfer(ctx: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u32) callconv(.c) u16 {
     const card: *SdCard = @ptrCast(@alignCast(ctx.?));
     for (0..len) |i| {
-        const out_b: u8 = if (tx != null) tx[i] else k_sd_idle;
+        const out_b: u8 = if (tx) |t| t[i] else k_sd_idle;
         const in_b: u8 = sdExchange(card, out_b);
-        if (rx != null) {
-            rx[i] = in_b;
+        if (rx) |r| {
+            r[i] = in_b;
         }
     }
-    return c.k_ra8_ok;
+    return k_ok_u16;
 }
 
 const k_disk_block_size: u32 = 512;
@@ -204,29 +213,29 @@ const MemDisk = struct {
 
 var s_disk: MemDisk = .{};
 
-fn memRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]u8) callconv(.c) c.ra8_err_t {
+fn memRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]u8) callconv(.c) u16 {
     const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
-    if ((lba + count) > d.block_count) return c.k_ra8_err_out_of_range;
+    if ((lba + count) > d.block_count) return fw_core.err.k_ra8_err_out_of_range;
     const off: usize = @as(usize, @intCast(lba)) * k_disk_block_size;
     const n: usize = @as(usize, count) * k_disk_block_size;
     @memcpy(buf[0..n], d.bytes[off .. off + n]);
-    return c.k_ra8_ok;
+    return k_ok_u16;
 }
 
-fn memWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]const u8) callconv(.c) c.ra8_err_t {
+fn memWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]const u8) callconv(.c) u16 {
     const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
-    if ((lba + count) > d.block_count) return c.k_ra8_err_out_of_range;
+    if ((lba + count) > d.block_count) return fw_core.err.k_ra8_err_out_of_range;
     const off: usize = @as(usize, @intCast(lba)) * k_disk_block_size;
     const n: usize = @as(usize, count) * k_disk_block_size;
     @memcpy(d.bytes[off .. off + n], buf[0..n]);
-    return c.k_ra8_ok;
+    return k_ok_u16;
 }
 
-fn memCap(ctx: ?*anyopaque, block_count: [*c]u64, block_size: [*c]u32) callconv(.c) c.ra8_err_t {
+fn memCap(ctx: ?*anyopaque, block_count: *u64, block_size: *u32) callconv(.c) u16 {
     const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
-    block_count[0] = d.block_count;
-    block_size[0] = k_disk_block_size;
-    return c.k_ra8_ok;
+    block_count.* = d.block_count;
+    block_size.* = k_disk_block_size;
+    return k_ok_u16;
 }
 
 fn put16(p: [*]u8, off: u32, v: u16) void {
@@ -261,35 +270,28 @@ var s_fb: [@as(usize, k_fb_w) * @as(usize, k_fb_h)]u32 = @splat(0);
 var s_engine: c.reflow_t = std.mem.zeroes(c.reflow_t);
 
 fn loadSrcFont() bool {
-    const result = c.internal_test_file_read(
-        c.RA8_TEST_REPO_ROOT ++ "/libs/fw_fonts/Literata-Regular.ttf",
-        &s_src_font,
-        k_font_cap,
-        &s_card_font,
-        k_font_cap,
-    );
-    if ((result.status != c.k_ra8_test_file_ok) or (result.transferred < 16)) {
-        return false;
-    }
-    s_font_len = @intCast(result.transferred);
+    const p = test_build_options.repo_root ++ "/libs/fw_fonts/Literata-Regular.ttf";
+    const slice = std.Io.Dir.cwd().readFile(std.testing.io, p, &s_src_font) catch return false;
+    if (slice.len < 16) return false;
+    s_font_len = @intCast(slice.len);
     return true;
 }
 
 fn sdReflowPopulateCard() !void {
-    var mem_backend = std.mem.zeroes(c.ra8_fs_backend_t);
+    var mem_backend = std.mem.zeroes(fw_fs.Backend);
     mem_backend.read_block = memRead;
     mem_backend.write_block = memWrite;
     mem_backend.get_capacity = memCap;
     mem_backend.ctx = &s_disk;
 
     buildFat16();
-    var setup: ?*c.ra8_fs_mount_t = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&mem_backend, &setup));
-    var wf: ?*c.ra8_fs_file_t = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(setup, "FONT.OTF", c.k_ra8_fs_mode_write, &wf));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write(wf, &s_src_font, s_font_len));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(wf));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(setup));
+    var setup: ?*fw_fs.Mount = null;
+    try std.testing.expectEqual(k_ok_u16, fw_fs.abi.ra8_fs_mount(&mem_backend, &setup));
+    var wf: ?*fw_fs.File = null;
+    try std.testing.expectEqual(k_ok_u16, fw_fs.abi.ra8_fs_open(setup, "FONT.OTF", fw_fs.mode_write, &wf));
+    try std.testing.expectEqual(k_ok_u16, fw_fs.abi.ra8_fs_write(wf, &s_src_font, s_font_len));
+    try std.testing.expectEqual(k_ok_u16, fw_fs.abi.ra8_fs_close(wf));
+    try std.testing.expectEqual(k_ok_u16, fw_fs.abi.ra8_fs_unmount(setup));
 }
 
 fn sdReflowReadFontBack() !void {
@@ -297,34 +299,34 @@ fn sdReflowReadFontBack() !void {
         .image = &s_disk.bytes,
         .image_len = s_disk.block_count * k_disk_block_size,
     };
-    const trans = c.ra8_sdmmc_spi_transport_t{
+    const trans = sdmmc.Transport{
         .set_clock = tSetClock,
         .cs = tCs,
         .xfer = tXfer,
         .ctx = &s_card,
     };
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sdmmc_spi_init(&trans));
+    try std.testing.expectEqual(k_ok_u16, sdmmc.abi.ra8_sdmmc_spi_init(&trans));
 
-    var sd_backend = std.mem.zeroes(c.ra8_fs_backend_t);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_sdmmc_spi_bind_fs_backend(&sd_backend));
-    var mnt: ?*c.ra8_fs_mount_t = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&sd_backend, &mnt));
-    var rf: ?*c.ra8_fs_file_t = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(mnt, "FONT.OTF", c.k_ra8_fs_mode_read, &rf));
+    var sd_backend = std.mem.zeroes(fw_fs.Backend);
+    try std.testing.expectEqual(k_ok_u16, sdmmc.abi.ra8_sdmmc_spi_bind_fs_backend(&sd_backend));
+    var mnt: ?*fw_fs.Mount = null;
+    try std.testing.expectEqual(k_ok_u16, fw_fs.abi.ra8_fs_mount(&sd_backend, &mnt));
+    var rf: ?*fw_fs.File = null;
+    try std.testing.expectEqual(k_ok_u16, fw_fs.abi.ra8_fs_open(mnt, "FONT.OTF", fw_fs.mode_read, &rf));
     var got: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_read(rf, &s_card_font, @intCast(k_font_cap), &got));
+    try std.testing.expectEqual(k_ok_u16, fw_fs.abi.ra8_fs_read(rf, &s_card_font, @intCast(k_font_cap), &got));
     try std.testing.expectEqual(s_font_len, got);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(rf));
+    try std.testing.expectEqual(k_ok_u16, fw_fs.abi.ra8_fs_close(rf));
     try std.testing.expectEqualSlices(u8, s_src_font[0..s_font_len], s_card_font[0..s_font_len]);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(mnt));
+    try std.testing.expectEqual(k_ok_u16, fw_fs.abi.ra8_fs_unmount(mnt));
 }
 
 fn sdReflowRenderAndCount() !void {
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        c.fw_gfx_init(&s_fb, k_fb_w, k_fb_h, c.k_ra8_gfx_format_argb8888),
+        k_ok_u16,
+        fw_gfx_init(&s_fb, k_fb_w, k_fb_h, k_ra8_gfx_format_argb8888),
     );
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_gfx_clear(k_bg_argb));
+    try std.testing.expectEqual(k_ok_u16, fw_gfx_clear(k_bg_argb));
 
     s_engine = std.mem.zeroes(c.reflow_t);
     try std.testing.expectEqual(
@@ -353,5 +355,5 @@ test "SD card (SPI) serves FAT font -> fw_fs -> reflow" {
     try sdReflowPopulateCard();
     try sdReflowReadFontBack();
     try sdReflowRenderAndCount();
-    _ = c.ra8_sdmmc_spi_deinit();
+    _ = ra8_sdmmc_spi_deinit();
 }

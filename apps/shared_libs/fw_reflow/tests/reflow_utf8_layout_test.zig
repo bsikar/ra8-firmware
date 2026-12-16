@@ -6,7 +6,10 @@
 
 const std = @import("std");
 const testing = std.testing;
-const c = @import("c");
+const c = @import("fw_reflow");
+const lu = @import("reflow_layout_test_util.zig");
+extern const k_fixture_ahem: [1]u8;
+extern const k_fixture_ahem_len: u32;
 
 const k_cp_dollar: u32 = 0x24;
 const k_cp_cent: u32 = 0xA2;
@@ -24,18 +27,18 @@ const k_len_4: u32 = 4;
 const k_byte_space_ct: u32 = 256;
 
 fn initEngine(w: u16, h: u16) !void {
-    c.s_eng = std.mem.zeroes(c.reflow_t);
+    lu.s_eng = std.mem.zeroes(c.reflow_t);
     try testing.expectEqual(
         c.k_ra8_ok,
         c.reflow_init(
             w,
             h,
-            c.k_fixture_ahem,
-            @intCast(c.k_fixture_ahem_len),
-            @intCast(c.k_font_px),
-            @intCast(c.k_body_color),
-            @intCast(c.k_link_color),
-            &c.s_eng,
+            @ptrCast(&k_fixture_ahem),
+            @intCast(k_fixture_ahem_len),
+            @intCast(lu.k_font_px),
+            @intCast(lu.k_body_color),
+            @intCast(lu.k_link_color),
+            &lu.s_eng,
         ),
     );
 }
@@ -44,7 +47,7 @@ fn lay(doc: []const u8) !u32 {
     var pages: u32 = 0;
     try testing.expectEqual(
         c.k_ra8_ok,
-        c.reflow_layout_chapter(&c.s_eng, doc.ptr, @intCast(doc.len), &pages),
+        c.reflow_layout_chapter(&lu.s_eng, doc.ptr, @intCast(doc.len), &pages),
     );
     return pages;
 }
@@ -168,7 +171,7 @@ test "utf8 decode never stalls" {
 }
 
 test "layout emits one glyph per code point" {
-    try initEngine(@intCast(c.k_vp_w), @intCast(c.k_vp_h));
+    try initEngine(@intCast(lu.k_vp_w), @intCast(lu.k_vp_h));
     _ = try lay("<html><body><p>\xE2\x80\x9Cca\xE2\x80\x94fe\xE2\x80\x9D</p></body></html>");
 
     const expect = [_]i32{
@@ -180,14 +183,14 @@ test "layout emits one glyph per code point" {
         'e',
         @intCast(k_cp_rquote),
     };
-    try testing.expectEqual(@as(u32, expect.len), c.s_eng.glyph_count);
+    try testing.expectEqual(@as(u32, expect.len), lu.s_eng.glyph_count);
     for (expect, 0..) |want, i| {
-        try testing.expectEqual(want, c.s_eng.glyphs[i].cp);
+        try testing.expectEqual(want, lu.s_eng.glyphs[i].cp);
     }
 }
 
 test "layout substitutes malformed bytes" {
-    try initEngine(@intCast(c.k_vp_w), @intCast(c.k_vp_h));
+    try initEngine(@intCast(lu.k_vp_w), @intCast(lu.k_vp_h));
     _ = try lay("<html><body><p>a\x80z</p></body></html>");
 
     const expect = [_]i32{
@@ -195,24 +198,24 @@ test "layout substitutes malformed bytes" {
         @intCast(c.k_priv_uc_replace),
         'z',
     };
-    try testing.expectEqual(@as(u32, expect.len), c.s_eng.glyph_count);
+    try testing.expectEqual(@as(u32, expect.len), lu.s_eng.glyph_count);
     for (expect, 0..) |want, i| {
-        try testing.expectEqual(want, c.s_eng.glyphs[i].cp);
+        try testing.expectEqual(want, lu.s_eng.glyphs[i].cp);
     }
 }
 
 test "layout measure and emit agree" {
-    try initEngine(@intCast(c.k_vp_w), @intCast(c.k_vp_h));
+    try initEngine(@intCast(lu.k_vp_w), @intCast(lu.k_vp_h));
     _ = try lay(
         "<html><body><p>\xE2\x80\x94\xE2\x80\x94\xE2\x80\x94" ++
             "\xE2\x80\x94\xE2\x80\x94\xE2\x80\x94</p></body></html>",
     );
-    const glyphs_wide = c.s_eng.glyph_count;
-    const lines_wide = c.line_count();
+    const glyphs_wide = lu.s_eng.glyph_count;
+    const lines_wide = lu.lineCount();
 
-    try initEngine(@intCast(c.k_vp_w), @intCast(c.k_vp_h));
+    try initEngine(@intCast(lu.k_vp_w), @intCast(lu.k_vp_h));
     _ = try lay("<html><body><p>MMMMMM</p></body></html>");
 
-    try testing.expectEqual(glyphs_wide, c.s_eng.glyph_count);
-    try testing.expectEqual(lines_wide, c.line_count());
+    try testing.expectEqual(glyphs_wide, lu.s_eng.glyph_count);
+    try testing.expectEqual(lines_wide, lu.lineCount());
 }

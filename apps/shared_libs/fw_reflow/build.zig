@@ -34,30 +34,14 @@ pub fn build(b: *std.Build) void {
         "Use the fw_layout v2 engine as the core reflow ABI",
     ) orelse false;
 
-    const core_lib = b.dependency("fw_core", .{
-        .target = target,
-        .optimize = optimize,
-    }).artifact("fw_core");
-    const mem_lib = b.dependency("fw_mem", .{
-        .target = target,
-        .optimize = optimize,
-    }).artifact("fw_mem");
     const imgdec_dep = b.dependency("fw_imgdec", .{
         .target = target,
         .optimize = optimize,
     });
-    const imgdec_lib = imgdec_dep.artifact("fw_imgdec");
-    const gfx_lib = b.dependency("fw_gfx", .{
-        .target = target,
-        .optimize = optimize,
-    }).artifact("fw_gfx");
-    const webp_lib = b.dependency("fw_webp", .{
-        .target = target,
-        .optimize = optimize,
-    }).artifact("fw_webp");
 
     const build_options = b.addOptions();
     build_options.addOption(bool, "reflow_v2_engine", reflow_v2_engine);
+    build_options.addOption(bool, "emit_c_abi", true);
     const library_module = b.createModule(.{
         .root_source_file = b.path("src/reflow_parse_abi.zig"),
         .target = target,
@@ -69,6 +53,7 @@ pub fn build(b: *std.Build) void {
 
     const v2_options = b.addOptions();
     v2_options.addOption(bool, "reflow_v2_engine", true);
+    v2_options.addOption(bool, "emit_c_abi", true);
     const v2_module = b.createModule(.{
         .root_source_file = b.path("src/reflow_parse_abi.zig"),
         .target = target,
@@ -77,6 +62,30 @@ pub fn build(b: *std.Build) void {
     });
     v2_module.addOptions("reflow_build_options", v2_options);
     v2_module.addImport("fw_layout", fw_layout_mod);
+
+    const pure_options = b.addOptions();
+    pure_options.addOption(bool, "reflow_v2_engine", reflow_v2_engine);
+    pure_options.addOption(bool, "emit_c_abi", false);
+    const pure_module = b.addModule("fw_reflow", .{
+        .root_source_file = b.path("src/reflow_api.zig"),
+        .target = target,
+        .optimize = optimize,
+        .pic = true,
+    });
+    pure_module.addOptions("reflow_build_options", pure_options);
+    pure_module.addImport("fw_layout", fw_layout_mod);
+
+    const pure_v2_options = b.addOptions();
+    pure_v2_options.addOption(bool, "reflow_v2_engine", true);
+    pure_v2_options.addOption(bool, "emit_c_abi", false);
+    const pure_v2_module = b.addModule("fw_reflow_v2", .{
+        .root_source_file = b.path("src/reflow_api.zig"),
+        .target = target,
+        .optimize = optimize,
+        .pic = true,
+    });
+    pure_v2_module.addOptions("reflow_build_options", pure_v2_options);
+    pure_v2_module.addImport("fw_layout", fw_layout_mod);
 
     // First-party Zig stb compatibility archives backed by fw_ttf & fw_imgdec.
     const zig_imgdec_dep = b.dependency("fw_imgdec", .{ .target = target, .optimize = optimize });
@@ -161,13 +170,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
         .link_libc = true,
     });
-    test_module.addImport("fw_reflow", library_module);
-    test_module.addIncludePath(library.getEmittedIncludeTree());
-    test_module.addIncludePath(core_lib.getEmittedIncludeTree());
-    test_module.addIncludePath(mem_lib.getEmittedIncludeTree());
-    test_module.addIncludePath(imgdec_lib.getEmittedIncludeTree());
-    test_module.addIncludePath(gfx_lib.getEmittedIncludeTree());
-    test_module.addIncludePath(webp_lib.getEmittedIncludeTree());
+    test_module.addImport("fw_reflow", pure_module);
     test_module.linkLibrary(stb_tt_lib);
     test_module.addImport("ra8_stbtt_guard", imgdec_dep.module("stbtt_guard"));
     const reflow_parse_test = b.addTest(.{ .root_module = test_module });

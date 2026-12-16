@@ -35,7 +35,7 @@ fn internalEmit(out: [*]u8, cap: usize, pos: *usize, bytes: []const u8) bool {
     return true;
 }
 
-export fn priv_book_is_block(name: [*:0]const u8) callconv(.c) bool {
+fn stubIsBlock(name: [*:0]const u8) callconv(.c) bool {
     const blocks = [_][]const u8{
         "p",      "h1",         "h2",      "h3",    "h4",     "h5",      "h6",         "li",
         "ul",     "ol",         "div",     "br",    "hr",     "section", "tr",         "pre",
@@ -48,7 +48,7 @@ export fn priv_book_is_block(name: [*:0]const u8) callconv(.c) bool {
     return false;
 }
 
-export fn priv_book_emit_text(out: [*]u8, cap: usize, pos: *usize, str: [*:0]const u8, at_break: *bool) callconv(.c) bool {
+fn stubEmitText(out: [*]u8, cap: usize, pos: *usize, str: [*:0]const u8, at_break: *bool) callconv(.c) bool {
     var i: usize = 0;
     while (str[i] != 0) : (i += 1) {
         const c = str[i];
@@ -65,7 +65,7 @@ export fn priv_book_emit_text(out: [*]u8, cap: usize, pos: *usize, str: [*:0]con
     return true;
 }
 
-export fn priv_book_emit_break(out: [*]u8, cap: usize, pos: *usize, at_break: *bool) callconv(.c) bool {
+fn stubEmitBreak(out: [*]u8, cap: usize, pos: *usize, at_break: *bool) callconv(.c) bool {
     while ((pos.* > 0) and (out[pos.* - 1] == ' ')) {
         pos.* -= 1;
     }
@@ -76,7 +76,7 @@ export fn priv_book_emit_break(out: [*]u8, cap: usize, pos: *usize, at_break: *b
     return internalEmit(out, cap, pos, "\n");
 }
 
-export fn book_chapter_text(base: [*]const u8, chapter_idx: u32, out: [*]u8, cap: usize, out_len: *usize) callconv(.c) u16 {
+fn stubChapterText(base: [*]const u8, chapter_idx: u32, out: [*]u8, cap: usize, out_len: *usize) callconv(.c) u16 {
     _ = base;
     _ = chapter_idx;
     const s = "RESIDENT";
@@ -101,6 +101,10 @@ const FakeVm = struct {
 var g_vm = FakeVm{};
 
 const FakeSeams = struct {
+    pub const isBlock = stubIsBlock;
+    pub const emitText = stubEmitText;
+    pub const emitBreak = stubEmitBreak;
+    pub const chapterText = stubChapterText;
     pub fn vmemGet(vm: *anyopaque, object_id: u32, offset: u64, out_page: *?*anyopaque) u16 {
         _ = vm;
         _ = object_id;

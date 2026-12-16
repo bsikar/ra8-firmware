@@ -124,37 +124,37 @@ comptime {
 /// True iff `tag` is a block-level indent tag (`li`, `blockquote`). Pure
 /// helper kept as its own symbol so the C MC/DC tests keep driving both
 /// arms of the decision.
-pub export fn priv_reflow_internal_is_indent_tag(tag: u8) callconv(.c) bool {
+pub fn priv_reflow_internal_is_indent_tag(tag: u8) callconv(.c) bool {
     return (tag == k_reflow_tag_li) or (tag == k_reflow_tag_blockquote);
 }
 
 /// AND helper for the right-margin overflow break decision: break only
 /// when the cursor would cross `right_limit` and the line already has
 /// glyphs.
-pub export fn priv_reflow_internal_right_overflow_break(cursor_x: i32, advance: i32, right_limit: i32, line_has_content: u8) callconv(.c) bool {
+pub fn priv_reflow_internal_right_overflow_break(cursor_x: i32, advance: i32, right_limit: i32, line_has_content: u8) callconv(.c) bool {
     return ((cursor_x + advance) > right_limit) and (line_has_content != 0);
 }
 
 /// OR helper for the cached-XHTML invalid decision.
-pub export fn priv_reflow_internal_xhtml_invalid(xhtml_buf: ?*const anyopaque, xhtml_len: usize) callconv(.c) bool {
+pub fn priv_reflow_internal_xhtml_invalid(xhtml_buf: ?*const anyopaque, xhtml_len: usize) callconv(.c) bool {
     return (xhtml_buf == null) or (xhtml_len == 0);
 }
 
 /// AND helper for the synthesise-final-page decision.
-pub export fn priv_reflow_internal_final_page_needed(page_count: u32, token_count: u32) callconv(.c) bool {
+pub fn priv_reflow_internal_final_page_needed(page_count: u32, token_count: u32) callconv(.c) bool {
     return (page_count == 0) and (token_count > 0);
 }
 
 /// Bounded byte-walk used in place of `memset(0)` (the C side avoids the
 /// deprecated string API for the analyser; Zig keeps the same shape).
-pub export fn priv_reflow_layout_byte_zero(dst: [*]u8, n: usize) callconv(.c) void {
+pub fn priv_reflow_layout_byte_zero(dst: [*]u8, n: usize) callconv(.c) void {
     for (0..n) |i| {
         dst[i] = 0;
     }
 }
 
 /// Parse the TTF blob into `out_font` through the vendored stb_truetype.
-pub export fn priv_reflow_layout_init_font(engine: *const ReflowEngine, out_font: *StbttFontinfo) callconv(.c) c_int {
+pub fn priv_reflow_layout_init_font(engine: *const ReflowEngine, out_font: *StbttFontinfo) callconv(.c) c_int {
     const data = engine.font_data orelse return k_ra8_err_validation_failed;
     const offset = stbtt_GetFontOffsetForIndex(data, 0);
     if (offset < 0) {
@@ -167,7 +167,7 @@ pub export fn priv_reflow_layout_init_font(engine: *const ReflowEngine, out_font
 }
 
 /// Scaled integer ratio: `font_px * num / den`.
-pub export fn priv_reflow_layout_line_height(font_px: u16) callconv(.c) u16 {
+pub fn priv_reflow_layout_line_height(font_px: u16) callconv(.c) u16 {
     const lh = @as(u32, font_px) * @as(u32, k_reflow_line_spacing_num) / @as(u32, k_reflow_line_spacing_den);
     return @intCast(lh);
 }
@@ -188,7 +188,7 @@ pub fn block_font_px(body_px: u16, tag: u8) u16 {
 }
 
 /// Measure one code point (or shaped glyph sentinel `0x40000000 | gid`) advance width in pixels.
-pub export fn priv_reflow_layout_glyph_advance(font: *const StbttFontinfo, font_px: u16, cp: i32) callconv(.c) i32 {
+pub fn priv_reflow_layout_glyph_advance(font: *const StbttFontinfo, font_px: u16, cp: i32) callconv(.c) i32 {
     const raw_cp: u32 = @bitCast(cp);
     var advance_units: c_int = 0;
     var lsb: c_int = 0;
@@ -205,7 +205,7 @@ pub export fn priv_reflow_layout_glyph_advance(font: *const StbttFontinfo, font_
 }
 
 /// Append one positioned glyph to the engine pool; false when full.
-pub export fn priv_reflow_layout_push_glyph(engine: *ReflowEngine, x: i32, y: i32, cp: i32, font_px: u16, style: u8, color: u32, link_id: u8) callconv(.c) bool {
+pub fn priv_reflow_layout_push_glyph(engine: *ReflowEngine, x: i32, y: i32, cp: i32, font_px: u16, style: u8, color: u32, link_id: u8) callconv(.c) bool {
     if (engine.glyph_count >= k_reflow_max_glyphs) {
         return false;
     }
@@ -223,7 +223,7 @@ pub export fn priv_reflow_layout_push_glyph(engine: *ReflowEngine, x: i32, y: i3
 
 /// Finalise the current page and reset the cursor to a fresh one; false
 /// when the page pool is full.
-pub export fn priv_reflow_layout_finish_page(engine: *ReflowEngine, cur: *PrivCursor) callconv(.c) bool {
+pub fn priv_reflow_layout_finish_page(engine: *ReflowEngine, cur: *PrivCursor) callconv(.c) bool {
     if (engine.page_count >= k_reflow_max_pages) {
         return false;
     }
@@ -309,7 +309,7 @@ pub fn finish_line(engine: *ReflowEngine, cur: *PrivCursor, allow_justify: bool)
 }
 
 /// Wrap to a new line, finishing a page when the bottom margin is hit.
-pub export fn priv_reflow_layout_newline(engine: *ReflowEngine, cur: *PrivCursor, allow_justify: bool) callconv(.c) bool {
+pub fn priv_reflow_layout_newline(engine: *ReflowEngine, cur: *PrivCursor, allow_justify: bool) callconv(.c) bool {
     finish_line(engine, cur, allow_justify);
     cur.y += @as(i32, cur.line_height_px);
     cur.line_top = cur.y;
@@ -516,7 +516,7 @@ fn emit_link_rect(engine: *ReflowEngine, font: *const StbttFontinfo, lo: u32, hi
 /// scan forward to the end of the consecutive same-link, same-baseline run
 /// and emit a rect for that span. A multi-line anchor link therefore
 /// produces one rect per wrapped line.
-pub export fn priv_reflow_layout_build_link_rects(engine: *ReflowEngine, font: *const StbttFontinfo) callconv(.c) void {
+pub fn priv_reflow_layout_build_link_rects(engine: *ReflowEngine, font: *const StbttFontinfo) callconv(.c) void {
     for (0..engine.page_count) |p| {
         const page = &engine.pages[p];
         const base = page.glyph_first;
@@ -550,7 +550,7 @@ pub export fn priv_reflow_layout_build_link_rects(engine: *ReflowEngine, font: *
 /// fonts) is packed into the free high nibble of the style stamp; bits 0-2
 /// keep the bold/italic/underline emphasis. Single-face content carries
 /// face 0, so the style byte is unchanged.
-pub export fn priv_reflow_layout_apply_token(engine: *ReflowEngine, cur: *PrivCursor, font: *const StbttFontinfo, tok: *const ReflowToken) callconv(.c) c_int {
+pub fn priv_reflow_layout_apply_token(engine: *ReflowEngine, cur: *PrivCursor, font: *const StbttFontinfo, tok: *const ReflowToken) callconv(.c) c_int {
     cur.active_style = tok.style | @as(u8, @intCast(((@as(u32, tok.reserved16) & k_reflow_face_mask) << k_reflow_face_shift) & 0xF0));
 
     switch (tok.kind) {

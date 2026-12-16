@@ -6,7 +6,7 @@
 
 const std = @import("std");
 const testing = std.testing;
-const c = @import("c");
+const c = @import("fw_reflow");
 
 var s_engine: c.reflow_t = undefined;
 

@@ -2,7 +2,7 @@
 //! `apps/shared_libs/fw_comic/tests/src/test_rar5.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("fw_comic");
 const rar5_fix = @import("rar5_enc_fixture.zig").forC(c);
 
 const t_len_code_bits: u32 = 5;

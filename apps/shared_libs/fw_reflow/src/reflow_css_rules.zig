@@ -19,6 +19,7 @@
 
 const std = @import("std");
 const abi = @import("reflow_parse_abi.zig");
+const build_options = @import("reflow_build_options");
 pub const lex = @import("reflow_tokenize_lex.zig");
 const css = @import("reflow_css.zig");
 
@@ -404,5 +405,7 @@ pub fn priv_reflow_css_parse_one_block(
 }
 
 comptime {
-    @export(&priv_reflow_css_parse_one_block, .{ .name = "priv_reflow_css_parse_one_block" });
+    if (build_options.emit_c_abi) {
+        @export(&priv_reflow_css_parse_one_block, .{ .name = "priv_reflow_css_parse_one_block" });
+    }
 }

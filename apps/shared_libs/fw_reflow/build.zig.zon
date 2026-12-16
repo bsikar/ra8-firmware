@@ -8,7 +8,6 @@
         .fw_core = .{ .path = "../../../libs/fw_core" },
         .fw_mem = .{ .path = "../../../libs/fw_mem" },
         .fw_imgdec = .{ .path = "../../../libs/fw_imgdec" },
-        .fw_imgdec = .{ .path = "../../../libs/fw_imgdec" },
         .fw_ttf = .{ .path = "../../../libs/fw_ttf" },
         .fw_gfx = .{ .path = "../../../libs/fw_gfx" },
         .fw_webp = .{ .path = "../fw_webp" },

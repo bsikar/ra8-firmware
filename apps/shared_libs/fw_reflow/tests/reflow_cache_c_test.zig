@@ -5,7 +5,7 @@
 //! (`test_reflow_cache.c` port).
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("fw_reflow");
 
 const k_t_vp_w: u16 = 320;
 const k_t_vp_h: u16 = 240;

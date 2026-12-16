@@ -29,31 +29,6 @@ const k_entry_len: u32 = 8;
 /// The stub of priv_book_container_header_fields with book.c's semantics:
 /// "RBKC" magic, non-zero chunk size and inflated total, zero reserved word,
 /// and a chunk count that agrees with ceil(total / chunk_bytes).
-export fn priv_book_container_header_fields(
-    hdr: [*]const u8,
-    out_chunk_bytes: *u32,
-    out_total: *u64,
-    out_count: *u32,
-) callconv(.c) u16 {
-    if (!std.mem.eql(u8, hdr[0..4], "RBKC")) {
-        return k_ra8_err_invalid_arg;
-    }
-    const chunk_bytes = std.mem.readInt(u32, hdr[4..8], .little);
-    const total = std.mem.readInt(u64, hdr[8..16], .little);
-    const count = std.mem.readInt(u32, hdr[16..20], .little);
-    const reserved = std.mem.readInt(u32, hdr[20..24], .little);
-    if ((chunk_bytes == 0) or (total == 0) or (reserved != 0)) {
-        return k_ra8_err_invalid_arg;
-    }
-    if (count != (total + chunk_bytes - 1) / chunk_bytes) {
-        return k_ra8_err_invalid_arg;
-    }
-    out_chunk_bytes.* = chunk_bytes;
-    out_total.* = total;
-    out_count.* = count;
-    return k_ra8_ok;
-}
-
 var backing: []const u8 = &.{};
 
 fn testRead(ctx: ?*anyopaque, offset: u64, buf: [*]u8, len: u32) callconv(.c) u16 {

@@ -18,6 +18,7 @@
 
 const std = @import("std");
 const imgdec = @import("ra8_img_imgdec.zig");
+const svg_doc = @import("reflow_svg_doc.zig");
 
 // ---- Error codes (libs/fw_core/inc/ra8_err.h; ra8_err_t is a plain
 // ---- c_int in the C ABI, so these mirror the C enumerators) ----
@@ -57,7 +58,7 @@ const k_ra8_imgdec_mux_max: usize = 4;
 
 // ---- Extern seam: shared decoder mux and platform sinks ----
 
-extern fn ra8_img_imgdec_bind(out: *Ra8Imgdec, scratch: *Ra8ImgArena) callconv(.c) c_int;
+const ra8_img_imgdec_bind = imgdec.ra8_img_imgdec_bind;
 extern fn fw_jpeg_imgdec_bind(out: *Ra8Imgdec) callconv(.c) u16;
 extern fn fw_webp_imgdec_bind(out: *Ra8Imgdec, scratch: *Ra8ImgArena) callconv(.c) u16;
 
@@ -68,8 +69,8 @@ extern fn fw_imgdec_mux_probe(mux: *const Ra8ImgdecMux, bytes: [*]const u8, byte
 extern fn fw_imgdec_pixel_bytes(pixel: u32) callconv(.c) u32;
 
 // SVG document surface (reflow_svg*.zig).
-extern fn ra8_svg_is_svg(bytes: [*]const u8, len: usize) callconv(.c) bool;
-extern fn ra8_svg_size(svg: [*]const u8, len: usize, out_w: *i32, out_h: *i32) callconv(.c) c_int;
+const ra8_svg_is_svg = svg_doc.ra8_svg_is_svg;
+const ra8_svg_size = svg_doc.ra8_svg_size;
 
 // fw_gfx framebuffer pixel and bulk blit hooks (libs/fw_gfx/inc/fw_gfx.h).
 extern fn fw_gfx_pixel(x: c_int, y: c_int, color: u32) callconv(.c) c_int;
@@ -371,7 +372,7 @@ fn decodeToArenaPrefix(
 /// before deciding to decode + blit. Allocates nothing. SVG is not a
 /// raster: its intrinsic size comes from the document. Raster headers
 /// route through `fw_imgdec_mux_probe`.
-pub export fn ra8_img_probe_size(bytes: ?[*]const u8, len: usize, out_w: ?*i32, out_h: ?*i32) callconv(.c) c_int {
+pub fn ra8_img_probe_size(bytes: ?[*]const u8, len: usize, out_w: ?*i32, out_h: ?*i32) callconv(.c) c_int {
     if (bytes == null) {
         logErr("probe: null bytes");
         return k_ra8_err_null_ptr;
@@ -410,7 +411,7 @@ pub export fn ra8_img_probe_size(bytes: ?[*]const u8, len: usize, out_w: ?*i32, 
 /// the aligned tail, computes a fit rectangle inside `box_w x box_h`, then
 /// nearest-neighbour blits the scaled image via fw_gfx. `arena` is reset
 /// on every return path after argument validation.
-pub export fn ra8_img_decode_blit(arena: ?*Ra8ImgArena, bytes: ?[*]const u8, len: usize, dst_x: i32, dst_y: i32, box_w: i32, box_h: i32, out_w: ?*i32, out_h: ?*i32) callconv(.c) c_int {
+pub fn ra8_img_decode_blit(arena: ?*Ra8ImgArena, bytes: ?[*]const u8, len: usize, dst_x: i32, dst_y: i32, box_w: i32, box_h: i32, out_w: ?*i32, out_h: ?*i32) callconv(.c) c_int {
     if (arena == null) {
         logErr("blit: null arena");
         return k_ra8_err_null_ptr;
@@ -477,7 +478,7 @@ pub export fn ra8_img_decode_blit(arena: ?*Ra8ImgArena, bytes: ?[*]const u8, len
 }
 
 /// Decode raster `bytes` to tightly packed gray8 using caller-owned storage.
-pub export fn ra8_img_decode_gray8(
+pub fn ra8_img_decode_gray8(
     arena: ?*Ra8ImgArena,
     bytes: ?[*]const u8,
     len: usize,

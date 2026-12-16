@@ -39,247 +39,73 @@ const common_suites = [_]SuiteSpec{
         .name = "test_ra8_rabook_color_parity",
         .suite_name = "app_rabook_compile",
         .root_source_file = "../apps/shared_libs/fw_rabook_compile/tests/fw_rabook_color_parity_test.zig",
-        .header_source =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "ra8_err.h"
-        \\#include "ra8_img_arena.h"
-        \\#include "ra8_log.h"
-        \\#include "stb_image.h"
-        \\
-        ,
     },
     .{
         .name = "test_ra8_rabook_downscale_parity",
         .suite_name = "app_rabook_compile",
         .root_source_file = "../apps/shared_libs/fw_rabook_compile/tests/fw_rabook_downscale_parity_test.zig",
-        .header_source =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "ra8_err.h"
-        \\#include "ra8_log.h"
-        \\
-        ,
     },
     .{
         .name = "test_rabook_compile",
         .suite_name = "app_rabook_compile",
         .root_source_file = "../apps/shared_libs/fw_rabook_compile/tests/rabook_compile_test.zig",
-        .header_source =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "book.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_log.h"
-        \\#include "fw_rabook_xml_shim.h"
-        \\#include "rabook_compile.h"
-        \\
-        ,
         .needs_rabook_fixture = true,
     },
     .{
         .name = "test_rabook_compile_cov",
         .suite_name = "app_rabook_compile",
         .root_source_file = "../apps/shared_libs/fw_rabook_compile/tests/rabook_compile_cov_test.zig",
-        .header_source =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "book.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_log.h"
-        \\#include "rabook_compile.h"
-        \\
-        ,
     },
     .{
         .name = "test_rabook_compile_stream",
         .suite_name = "app_rabook_compile",
         .root_source_file = "../apps/shared_libs/fw_rabook_compile/tests/rabook_compile_stream_test.zig",
-        .header_source =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "book.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_log.h"
-        \\#include "rabook_compile.h"
-        \\
-        ,
         .needs_rabook_fixture = true,
     },
     .{
         .name = "test_rabook_container",
         .suite_name = "app_rabook_compile",
         .root_source_file = "../apps/shared_libs/fw_rabook_compile/tests/rabook_container_test.zig",
-        .header_source =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "book.h"
-        \\#include "fw_compress.h"
-        \\#include "ra8_err.h"
-        \\#include "fw_rabook_container.h"
-        \\
-        ,
-        .extra_include_dirs = &.{"../apps/shared_libs/fw_jof/seam_shim"},
-        .miniz_macros = true,
     },
     .{
         .name = "test_rabook_gray4",
         .suite_name = "app_rabook_compile",
         .root_source_file = "../apps/shared_libs/fw_rabook_compile/tests/rabook_gray4_test.zig",
-        .header_source =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "ra8_err.h"
-        \\#include "ra8_log.h"
-        \\
-        ,
     },
     .{
         .name = "test_rabook_pipeline",
         .suite_name = "app_rabook_compile",
         .root_source_file = "../apps/shared_libs/fw_rabook_compile/tests/rabook_pipeline_test.zig",
-        .header_source =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "book.h"
-        \\#include "epub.h"
-        \\#include "ra8_err.h"
-        \\#include "fw_fs.h"
-        \\#include "ra8_log.h"
-        \\#include "ra8_img_arena.h"
-        \\#include "rabook_compile.h"
-        \\extern const uint8_t  s_parity_epub[];
-        \\extern const uint32_t k_parity_epub_len;
-        \\extern const uint8_t  s_parity_golden[];
-        \\extern const uint32_t k_parity_golden_len;
-        \\extern const uint8_t  s_parity_golden_noimg[];
-        \\extern const uint32_t k_parity_golden_noimg_len;
-        \\extern const uint8_t  s_realbook_epub[];
-        \\extern const uint32_t k_realbook_epub_len;
-        \\extern const uint8_t  s_realbook_golden_noimg[];
-        \\extern const uint32_t k_realbook_golden_noimg_len;
-        \\
-        ,
     },
     .{
         .name = "test_rabook_pipeline_err",
         .suite_name = "app_rabook_compile",
         .root_source_file = "../apps/shared_libs/fw_rabook_compile/tests/rabook_pipeline_err_test.zig",
-        .header_source =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "book.h"
-        \\#include "epub.h"
-        \\#include "ra8_err.h"
-        \\#include "fw_fs.h"
-        \\#include "ra8_img_arena.h"
-        \\#include "ra8_log.h"
-        \\#include "rabook_compile.h"
-        \\#include "reflow_image.h"
-        \\
-        ,
     },
     .{
         .name = "test_rabook_raster",
         .suite_name = "app_rabook_compile",
         .root_source_file = "../apps/shared_libs/fw_rabook_compile/tests/rabook_raster_test.zig",
-        .header_source =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "book.h"
-        \\#include "ra8_err.h"
-        \\#include "fw_jpeg_sw.h"
-        \\#include "fw_rabook_raster.h"
-        \\#include "ra8_webp_arena.h"
-        \\#include "reflow_image.h"
-        \\
-        ,
     },
-    // ---- rabook_import ----
     .{
         .name = "test_rabook_import_crc",
         .suite_name = "app_rabook_import",
         .root_source_file = "../apps/shared_libs/fw_rabook_import/tests/rabook_import_crc_test.zig",
-        .header_source =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "ra8_err.h"
-        \\
-        ,
-        .extra_include_dirs = &.{"../apps/shared_libs/fw_rabook_import/src"},
     },
     .{
         .name = "test_rabook_import",
         .suite_name = "app_rabook_import",
         .root_source_file = "../apps/shared_libs/fw_rabook_import/tests/rabook_import_test.zig",
-        .header_source =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "ra8_err.h"
-        \\#include "fw_fs.h"
-        \\#include "ra8_log.h"
-        \\
-        ,
     },
     .{
         .name = "test_rabook_import_streamed",
         .suite_name = "app_rabook_import",
         .root_source_file = "../apps/shared_libs/fw_rabook_import/tests/rabook_import_streamed_test.zig",
-        .header_source =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "book.h"
-        \\#include "epub.h"
-        \\#include "ra8_err.h"
-        \\#include "fw_fs.h"
-        \\#include "ra8_img_arena.h"
-        \\#include "ra8_log.h"
-        \\#include "fw_vmem.h"
-        \\extern const uint8_t  s_parity_epub[];
-        \\extern const uint32_t k_parity_epub_len;
-        \\extern const uint8_t  s_parity_golden[];
-        \\extern const uint32_t k_parity_golden_len;
-        \\extern const uint8_t  s_parity_golden_noimg[];
-        \\extern const uint32_t k_parity_golden_noimg_len;
-        \\
-        ,
     },
     .{
         .name = "test_rabook_import_m33",
         .suite_name = "app_rabook_import",
         .root_source_file = "../apps/shared_libs/fw_rabook_import/tests/rabook_import_m33_test.zig",
-        .header_source =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "book.h"
-        \\#include "epub.h"
-        \\#include "ra8_err.h"
-        \\#include "fw_fs.h"
-        \\#include "ra8_img_arena.h"
-        \\#include "ra8_log.h"
-        \\#include "fw_vmem.h"
-        \\extern const uint8_t  s_parity_epub[];
-        \\extern const uint32_t k_parity_epub_len;
-        \\extern const uint8_t  s_parity_golden[];
-        \\extern const uint32_t k_parity_golden_len;
-        \\extern const uint8_t  s_parity_golden_noimg[];
-        \\extern const uint32_t k_parity_golden_noimg_len;
-        \\
-        ,
     },
 };
 
@@ -311,6 +137,7 @@ pub fn wireJofAndRabookTests(b: *std.Build, ctx: special.SpecialContext) usize {
             special.matchesAnySuite(ctx, spec.name, &.{ "apps", spec.suite_name });
         if (!matched) continue;
 
+        const za = ctx.bundle.zig_archives;
         const mod = b.createModule(.{
             .root_source_file = b.path(spec.root_source_file),
             .target = ctx.target,
@@ -318,6 +145,17 @@ pub fn wireJofAndRabookTests(b: *std.Build, ctx: special.SpecialContext) usize {
             .link_libc = true,
             .sanitize_c = .off,
         });
+        mod.addImport("fw_core", za.fw_core_mod);
+        mod.addImport("fw_fs", za.fw_fs_mod);
+        mod.addImport("fw_mem", za.fw_mem_mod);
+        mod.addImport("fw_imgdec", za.fw_imgdec_mod);
+        mod.addImport("fw_jpeg", za.fw_jpeg_mod);
+        mod.addImport("fw_book", za.book_mod);
+        mod.addImport("fw_jof", za.jof_mod);
+        mod.addImport("fw_compress", za.compress_mod);
+        mod.addImport("fw_rabook_compile", za.rabook_compile_mod);
+        mod.addImport("fw_rabook_import", za.rabook_import_mod);
+        mod.addImport("rabook_parity_fixtures", za.rabook_parity_fixtures_mod);
         if (spec.header_source.len > 0) {
             const hdr = wf.add(b.fmt("{s}_c.h", .{spec.name}), spec.header_source);
             const translator: Translator = .init(b.dependency("translate_c", .{}), .{
@@ -343,13 +181,6 @@ pub fn wireJofAndRabookTests(b: *std.Build, ctx: special.SpecialContext) usize {
             addCommonTranslatorIncludes(b, translator, ctx.bundle.c6proto);
             mod.addImport("c", translator.mod);
         }
-        mod.addImport("fw_jof", ctx.bundle.zig_archives.jof_mod);
-        mod.addImport("fw_compress", ctx.bundle.zig_archives.compress_mod);
-        mod.addImport("fw_imgdec", ctx.bundle.zig_archives.imgdec_mod);
-        mod.addImport("fw_jpeg", ctx.bundle.zig_archives.jpeg_mod);
-        mod.addImport("fw_core", ctx.bundle.zig_archives.fw_core_mod);
-        mod.addImport("fw_rabook_compile", ctx.bundle.zig_archives.rabook_compile_mod);
-        mod.addImport("fw_rabook_import", ctx.bundle.zig_archives.rabook_import_mod);
         for (spec.extra_include_dirs) |inc| mod.addIncludePath(b.path(inc));
         paths.addCommonIncludes(b, mod, ctx.bundle.c6proto);
         if (spec.needs_rabook_fixture) mod.addImport("rabook_compile_test_fixture", fix_mod);

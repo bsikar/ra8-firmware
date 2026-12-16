@@ -6,6 +6,8 @@
 
 const std = @import("std");
 const t = @import("comic_types");
+const comic_core = @import("comic.zig");
+const fw_rar = @import("fw_rar.zig");
 
 const s_tag_cbr: [:0]const u8 = "comic_cbr";
 const k_cbr_name_max: usize = 256;
@@ -18,7 +20,7 @@ fn internalAddMember(
     nlen: u16,
 ) t.ra8_err_t {
     if (ent.is_file == 0 or ent.is_dir != 0) return t.k_ra8_ok;
-    if (!t.priv_comic_is_page_name(name, nlen)) return t.k_ra8_ok;
+    if (!comic_core.priv_comic_is_page_name(name, nlen)) return t.k_ra8_ok;
 
     const lim = t.ra8_decomp_limits_default();
     const derr = t.ra8_decomp_check_declared(&lim, ent.pack_size, ent.unp_size);
@@ -27,7 +29,7 @@ fn internalAddMember(
     const is_store = ent.method == t.k_ra8_rar_method_store;
     const is_rar5 = comic.rar.version == t.k_ra8_rar_ver_5;
     const extractable: u8 = if (is_store or is_rar5) 1 else 0;
-    return t.priv_comic_page_add(
+    return comic_core.priv_comic_page_add(
         comic,
         name,
         nlen,
@@ -40,7 +42,7 @@ fn internalAddMember(
     );
 }
 
-pub export fn priv_comic_cbr_open(c: ?*t.Comic) callconv(.c) t.ra8_err_t {
+pub fn priv_comic_cbr_open(c: ?*t.Comic) callconv(.c) t.ra8_err_t {
     const comic = c orelse {
         t.logError(s_tag_cbr, "cbr open: null c");
         return t.k_ra8_err_null_ptr;
@@ -59,7 +61,7 @@ pub export fn priv_comic_cbr_open(c: ?*t.Comic) callconv(.c) t.ra8_err_t {
 
         var nb: [k_cbr_name_max]u8 = @splat(0);
         var ent: t.Ra8RarEntry = .{};
-        if (t.fw_rar_next(&comic.rar, off, &nb, @intCast(nb.len), &ent) != t.k_ra8_ok) {
+        if (fw_rar.fw_rar_next(&comic.rar, off, &nb, @intCast(nb.len), &ent) != t.k_ra8_ok) {
             off = comic.rar.size;
             continue;
         }
@@ -70,7 +72,7 @@ pub export fn priv_comic_cbr_open(c: ?*t.Comic) callconv(.c) t.ra8_err_t {
     return t.k_ra8_ok;
 }
 
-pub export fn priv_comic_cbr_extract(
+pub fn priv_comic_cbr_extract(
     c: ?*t.Comic,
     p: ?*const t.ComicPage,
     buf: ?[*]u8,
@@ -105,5 +107,5 @@ pub export fn priv_comic_cbr_extract(
         .pack_size = page.pack_size,
         .unp_size = page.raw_size,
     };
-    return t.fw_rar_extract(&comic.rar, &ent, out_buf, cap, &comic.rar5_state, out_got);
+    return fw_rar.fw_rar_extract(&comic.rar, &ent, out_buf, cap, &comic.rar5_state, out_got);
 }

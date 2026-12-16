@@ -42,49 +42,9 @@ pub const Comic = extern struct {
     active: bool = false,
 };
 
-extern fn rabook_compile_init(ctx: *t.Ctx, buf: *const t.Buffers) callconv(.c) t.ra8_err_t;
-extern fn fw_rabook_intern(ctx: *t.Ctx, str: [*:0]const u8) callconv(.c) u32;
-extern fn fw_rabook_add_element(ctx: *t.Ctx, name_off: u32, attrs: ?[*]const t.BookAttr, attr_count: u16) callconv(.c) u32;
-extern fn fw_rabook_link_child(ctx: *t.Ctx, parent: u32, child: u32) callconv(.c) t.ra8_err_t;
-extern fn fw_rabook_add_chapter(ctx: *t.Ctx, title_off: u32, href_off: u32, root_node: u32) callconv(.c) u32;
-extern fn fw_rabook_add_image_external(
-    ctx: *t.Ctx,
-    id_off: u32,
-    width: u16,
-    height: u16,
-    format: u8,
-    pixel_format: u8,
-    data_size: u32,
-    out_data_off: *u32,
-) callconv(.c) u32;
-extern fn fw_rabook_set_metadata(
-    ctx: *t.Ctx,
-    title_off: u32,
-    author_off: u32,
-    language_off: u32,
-    identifier_off: u32,
-    cover_image_index: u32,
-) callconv(.c) t.ra8_err_t;
-extern fn fw_rabook_finalize_stream(
-    ctx: *const t.Ctx,
-    image_read: ?t.ImageReadFn,
-    image_ctx: ?*anyopaque,
-    write: ?t.WriteFn,
-    write_ctx: ?*anyopaque,
-    scratch: ?[*]u8,
-    scratch_cap: u32,
-    out_len: *u32,
-) callconv(.c) t.ra8_err_t;
-extern fn fw_rabook_raster_encode(
-    source: [*]const u8,
-    source_size: usize,
-    max_edge: u16,
-    pixel_format: u8,
-    workspace: *t.RasterWorkspace,
-    encoded: [*]u8,
-    encoded_cap: usize,
-    result: *t.RasterResult,
-) callconv(.c) t.ra8_err_t;
+const compile = @import("rabook_compile.zig");
+const finalize = @import("fw_rabook_finalize.zig");
+const raster_mod = @import("fw_rabook_raster.zig");
 
 fn stringIsBounded(text_opt: ?[*:0]const u8) bool {
     const text = text_opt orelse return false;
@@ -96,7 +56,7 @@ fn stringIsBounded(text_opt: ?[*:0]const u8) bool {
 }
 
 fn internChecked(builder: *t.Ctx, text: [*:0]const u8, out_off: *u32) t.ra8_err_t {
-    const off = fw_rabook_intern(builder, text);
+    const off = compile.fw_rabook_intern(builder, text);
     if (off == t.k_book_nil) return t.k_ra8_err_no_mem;
     out_off.* = off;
     return t.k_ra8_ok;
@@ -111,14 +71,14 @@ fn appendChapter(comic: *Comic, page_id_off: u32) t.ra8_err_t {
     if (result == t.k_ra8_ok) result = internChecked(&comic.builder, "src", &src_off);
 
     const source = [_]t.BookAttr{.{ .name_off = src_off, .value_off = page_id_off }};
-    const body = if (result == t.k_ra8_ok) fw_rabook_add_element(&comic.builder, body_off, null, 0) else t.k_book_nil;
-    const image = if (body != t.k_book_nil) fw_rabook_add_element(&comic.builder, img_off, &source, 1) else t.k_book_nil;
+    const body = if (result == t.k_ra8_ok) compile.fw_rabook_add_element(&comic.builder, body_off, null, 0) else t.k_book_nil;
+    const image = if (body != t.k_book_nil) compile.fw_rabook_add_element(&comic.builder, img_off, &source, 1) else t.k_book_nil;
     if (body == t.k_book_nil or image == t.k_book_nil) {
         return if (result == t.k_ra8_ok) t.k_ra8_err_no_mem else result;
     }
-    result = fw_rabook_link_child(&comic.builder, body, image);
+    result = compile.fw_rabook_link_child(&comic.builder, body, image);
     if (result != t.k_ra8_ok) return result;
-    if (fw_rabook_add_chapter(&comic.builder, page_id_off, page_id_off, body) == t.k_book_nil) {
+    if (compile.fw_rabook_add_chapter(&comic.builder, page_id_off, page_id_off, body) == t.k_book_nil) {
         return t.k_ra8_err_no_mem;
     }
     return t.k_ra8_ok;
@@ -133,7 +93,7 @@ fn storeImage(comic: *Comic, page_id_off: u32, raster: *const t.RasterResult) t.
     if (written != raster.encoded_size) return t.k_ra8_err_invalid_size;
 
     var recorded_offset: u32 = 0;
-    const image = fw_rabook_add_image_external(
+    const image = compile.fw_rabook_add_image_external(
         &comic.builder,
         page_id_off,
         raster.width,
@@ -162,11 +122,11 @@ fn setMetadata(comic: *Comic, meta_opt: ?*const ComicMetadata) t.ra8_err_t {
         const result = internChecked(&comic.builder, val.?, &fields[i]);
         if (result != t.k_ra8_ok) return result;
     }
-    return fw_rabook_set_metadata(&comic.builder, fields[0], fields[1], fields[2], fields[3], 0);
+    return compile.fw_rabook_set_metadata(&comic.builder, fields[0], fields[1], fields[2], fields[3], 0);
 }
 
 /// Initialise a streaming comic-to-RABOOK builder over caller-owned workspaces.
-pub export fn fw_rabook_comic_init(
+pub fn fw_rabook_comic_init(
     comic_opt: ?*Comic,
     ws_opt: ?*const ComicWorkspace,
     image_read_opt: ?t.ImageReadFn,
@@ -188,7 +148,7 @@ pub export fn fw_rabook_comic_init(
         return t.k_ra8_err_invalid_arg;
     }
 
-    const result = rabook_compile_init(&comic.builder, &ws.builder);
+    const result = compile.rabook_compile_init(&comic.builder, &ws.builder);
     if (result == t.k_ra8_ok) {
         comic.raster = ws.raster;
         comic.image_read = image_read;
@@ -206,7 +166,7 @@ pub export fn fw_rabook_comic_init(
 }
 
 /// Normalize, spool, and register one comic page in reading order.
-pub export fn fw_rabook_comic_add_page(
+pub fn fw_rabook_comic_add_page(
     comic_opt: ?*Comic,
     page_id_opt: ?[*:0]const u8,
     source_opt: ?[*]const u8,
@@ -224,7 +184,7 @@ pub export fn fw_rabook_comic_add_page(
     }
 
     var raster = t.RasterResult{};
-    var result = fw_rabook_raster_encode(
+    var result = raster_mod.fw_rabook_raster_encode(
         source_opt.?,
         source_size,
         comic.max_image_edge,
@@ -248,7 +208,7 @@ pub export fn fw_rabook_comic_add_page(
 }
 
 /// Finalize metadata and stream the canonical RABOOK1 comic blob.
-pub export fn fw_rabook_comic_finish(
+pub fn fw_rabook_comic_finish(
     comic_opt: ?*Comic,
     metadata: ?*const ComicMetadata,
     write_opt: ?t.WriteFn,
@@ -265,7 +225,7 @@ pub export fn fw_rabook_comic_finish(
 
     var result = setMetadata(comic, metadata);
     if (result == t.k_ra8_ok) {
-        result = fw_rabook_finalize_stream(
+        result = finalize.fw_rabook_finalize_stream(
             &comic.builder,
             comic.image_read,
             comic.image_ctx,

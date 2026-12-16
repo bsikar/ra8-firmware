@@ -6,6 +6,7 @@
 
 const std = @import("std");
 const t = @import("comic_types");
+const comic_core = @import("comic.zig");
 
 const s_tag_wrap: [:0]const u8 = "comic_wrap";
 
@@ -70,7 +71,7 @@ fn internalOpenUnwrapped(
         .base = payload,
         .len = inner_len,
     };
-    return t.comic_open(
+    return comic_core.comic_open(
         comic,
         t.unarch_mem_read,
         memory,
@@ -82,7 +83,7 @@ fn internalOpenUnwrapped(
     );
 }
 
-pub export fn comic_open_wrapped(
+pub fn comic_open_wrapped(
     c: ?*t.Comic,
     read: ?t.ComicReadFn,
     ctx: ?*anyopaque,
@@ -115,7 +116,7 @@ pub export fn comic_open_wrapped(
     const is_gzip = t.unarch_gzip_magic(&sig, got);
     const is_xz = t.unarch_xz_magic(&sig, got);
     if (!is_gzip and !is_xz) {
-        return t.comic_open(comic, rfn, ctx, size, pages, page_cap, names, names_cap);
+        return comic_core.comic_open(comic, rfn, ctx, size, pages, page_cap, names, names_cap);
     }
     if (!internalArenaValid(arena_ptr, arena_cap)) {
         return t.k_ra8_err_invalid_size;

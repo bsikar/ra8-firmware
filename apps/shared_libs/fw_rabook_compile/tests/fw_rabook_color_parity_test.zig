@@ -5,7 +5,18 @@
 
 const std = @import("std");
 const testing = std.testing;
-const c = @import("c");
+const fw_core = @import("fw_core");
+const fw_imgdec = @import("fw_imgdec");
+
+extern fn stbi_load_from_memory(
+    buffer: [*]const u8,
+    len: c_int,
+    x: *c_int,
+    y: *c_int,
+    channels_in_file: *c_int,
+    desired_channels: c_int,
+) callconv(.c) ?[*]u8;
+extern fn stbi_image_free(retval_from_stbi_load: ?*anyopaque) callconv(.c) void;
 const rabook_compile = @import("fw_rabook_compile");
 const fx = @import("rabook_color_parity_fixture.zig");
 
@@ -21,7 +32,7 @@ fn internalLogSink(ctx: ?*anyopaque, byte: u8) callconv(.c) void {
 }
 
 test "color fixture metadata is well-formed" {
-    c.ra8_log_set_byte_sink(internalLogSink, null);
+    fw_core.log.setByteSink(@ptrCast(&internalLogSink), null);
     try testing.expectEqual(@as(usize, fx.k_color_src_png_len), fx.s_color_src_png.len);
     try testing.expectEqual(@as(usize, fx.k_color_golden_len), fx.s_color_golden.len);
     try testing.expectEqual(@as(u8, 0x89), fx.s_color_src_png[0]);
@@ -29,26 +40,26 @@ test "color fixture metadata is well-formed" {
 }
 
 test "color parity matches host" {
-    c.ra8_log_set_byte_sink(internalLogSink, null);
+    fw_core.log.setByteSink(@ptrCast(&internalLogSink), null);
     try testing.expectEqual(@as(usize, 64), fx.s_color_golden_sha256.len);
 
-    var arena = c.ra8_img_arena_t{ .base = &s_cp_arena, .cap = s_cp_arena.len };
-    c.ra8_img_arena_bind(&arena);
-    defer c.ra8_img_arena_unbind();
+    var arena = fw_imgdec.Scratch{ .base = &s_cp_arena, .cap = s_cp_arena.len };
+    fw_imgdec.arena_hooks.bind(&arena);
+    defer fw_imgdec.arena_hooks.unbind();
 
     var w: c_int = 0;
     var h: c_int = 0;
     var comp: c_int = 0;
-    const px = c.stbi_load_from_memory(&fx.s_color_src_png, @intCast(fx.k_color_src_png_len), &w, &h, &comp, k_cp_stb_grey);
+    const px = stbi_load_from_memory(&fx.s_color_src_png, @intCast(fx.k_color_src_png_len), &w, &h, &comp, k_cp_stb_grey);
     try testing.expect(px != null);
-    defer c.stbi_image_free(px);
+    defer stbi_image_free(px);
 
     try testing.expectEqual(@as(c_int, fx.k_color_img_w), w);
     try testing.expectEqual(@as(c_int, fx.k_color_img_h), h);
 
     var n: u32 = 0;
     const err = rabook_compile.abi.fw_rabook_gray4_encode(px, fx.k_color_img_w, fx.k_color_img_h, &s_cp_packed, s_cp_packed.len, &n);
-    try testing.expectEqual(c.k_ra8_ok, err);
+    try testing.expectEqual(fw_core.err.k_ra8_ok, err);
     try testing.expectEqual(@as(u32, fx.k_color_golden_len), n);
     try testing.expectEqualSlices(u8, fx.s_color_golden[0..fx.k_color_golden_len], s_cp_packed[0..fx.k_color_golden_len]);
 }

@@ -15,6 +15,8 @@
 const std = @import("std");
 const abi = @import("reflow_parse_abi.zig");
 const picker = @import("reflow_render_face.zig");
+const svg_doc = @import("reflow_svg_doc.zig");
+const img_mod = @import("reflow_image.zig");
 
 const ReflowEngine = abi.ReflowEngine;
 const ReflowGlyph = abi.ReflowGlyph;
@@ -187,14 +189,10 @@ extern fn fw_gfx_pixel(x: c_int, y: c_int, color: u32) callconv(.c) c_int;
 extern fn fw_glyph_atlas_init(atlas: *anyopaque, cfg: *const AtlasCfg) callconv(.c) c_int;
 extern fn fw_glyph_atlas_get(atlas: *anyopaque, key: *const GlyphKey, out_glyph: *GlyphView) callconv(.c) c_int;
 extern fn fw_glyph_atlas_put(atlas: *anyopaque, bitmap: [*]const u8) callconv(.c) c_int;
-extern fn ra8_svg_is_svg(bytes: [*]const u8, len: usize) callconv(.c) bool;
-extern fn ra8_svg_image_href(svg: [*]const u8, len: usize, out_off: *usize, out_len: *usize) callconv(.c) c_int;
-extern fn ra8_svg_render(svg: [*]const u8, len: usize, x: c_int, y: c_int, w: c_int, h: c_int) callconv(.c) c_int;
-extern fn ra8_img_decode_blit(arena: *anyopaque, bytes: [*]const u8, len: usize, dst_x: c_int, dst_y: c_int, box_w: c_int, box_h: c_int, out_w: ?*i32, out_h: ?*i32) callconv(.c) c_int;
-
-/// The face picker, exported by src/reflow_render_face.zig (RA8FW-1221) and
-/// linked by symbol, exactly as the C render linked it before the port.
-extern fn priv_reflow_render_face_for(faces: ?*const anyopaque, face_count: u8, primary: u8, cp: c_int) callconv(.c) u8;
+const ra8_svg_is_svg = svg_doc.ra8_svg_is_svg;
+const ra8_svg_image_href = svg_doc.ra8_svg_image_href;
+const ra8_svg_render = svg_doc.ra8_svg_render;
+const priv_reflow_render_face_for = picker.priv_reflow_render_face_for;
 
 // ---------------------------------------------------------------------------
 // File-static render state (single-threaded, like the C module).
@@ -450,7 +448,7 @@ fn renderSvg(engine: *const ReflowEngine, svg: [*]const u8, len: usize, x: i32, 
     var rlen: usize = 0;
     if (loader(engine.img_loader_ctx, &href, @intCast(hlen), &rbytes, &rlen) == k_ra8_ok) {
         const arena = engine.img_arena orelse return;
-        _ = ra8_img_decode_blit(arena, rbytes, rlen, x, y, w, h, null, null);
+        _ = img_mod.ra8_img_decode_blit(@ptrCast(@alignCast(arena)), rbytes, rlen, x, y, w, h, null, null);
     }
 }
 
@@ -478,7 +476,7 @@ fn renderOneImage(engine: *const ReflowEngine, box: *const ReflowImageBox, ox: i
         return;
     }
     const arena = engine.img_arena orelse return;
-    _ = ra8_img_decode_blit(arena, loaded, blen, bx, by, box.w, box.h, null, null);
+    _ = img_mod.ra8_img_decode_blit(@ptrCast(@alignCast(arena)), loaded, blen, bx, by, box.w, box.h, null, null);
 }
 
 /// Decode and blit every laid-out image that belongs to one page. No-op when
@@ -581,7 +579,7 @@ pub fn reflow_render_page_at(engine: ?*ReflowEngine, page_idx: c_uint, origin_x:
     return renderPage(e, page_idx, origin_x, origin_y);
 }
 
-export fn reflow_set_glyph_atlas(engine: ?*ReflowEngine, atlas: ?*anyopaque, storage: ?*const AtlasStorage) c_int {
+pub fn reflow_set_glyph_atlas(engine: ?*ReflowEngine, atlas: ?*anyopaque, storage: ?*const AtlasStorage) callconv(.c) c_int {
     const e = engine orelse return k_ra8_err_null_ptr;
     if (e.in_use == 0) {
         return k_ra8_err_not_initialized;
@@ -615,15 +613,15 @@ export fn reflow_set_glyph_atlas(engine: ?*ReflowEngine, atlas: ?*anyopaque, sto
     return k_ra8_ok;
 }
 
-pub export fn priv_reflow_render_is_blank_cp(cp: c_int) bool {
+pub fn priv_reflow_render_is_blank_cp(cp: c_int) callconv(.c) bool {
     return isBlankCodePoint(cp);
 }
 
-pub export fn priv_reflow_render_needs_tofu(glyph_index: c_int, cp: c_int) bool {
+pub fn priv_reflow_render_needs_tofu(glyph_index: c_int, cp: c_int) callconv(.c) bool {
     return needsTofu(glyph_index, cp);
 }
 
-pub export fn priv_reflow_render_tofu_rect(advance_px: i32, ascent_px: i32, font_px: i32, out: ?*TofuRect) bool {
+pub fn priv_reflow_render_tofu_rect(advance_px: i32, ascent_px: i32, font_px: i32, out: ?*TofuRect) callconv(.c) bool {
     const rect = out orelse return false;
     if (font_px <= 0) {
         return false;
@@ -659,8 +657,14 @@ pub export fn priv_reflow_render_tofu_rect(advance_px: i32, ascent_px: i32, font
 const build_options = @import("reflow_build_options");
 
 comptime {
-    if (!build_options.reflow_v2_engine) {
-        @export(&reflow_render_page, .{ .name = "reflow_render_page" });
-        @export(&reflow_render_page_at, .{ .name = "reflow_render_page_at" });
+    if (build_options.emit_c_abi) {
+        @export(&reflow_set_glyph_atlas, .{ .name = "reflow_set_glyph_atlas" });
+        @export(&priv_reflow_render_is_blank_cp, .{ .name = "priv_reflow_render_is_blank_cp" });
+        @export(&priv_reflow_render_needs_tofu, .{ .name = "priv_reflow_render_needs_tofu" });
+        @export(&priv_reflow_render_tofu_rect, .{ .name = "priv_reflow_render_tofu_rect" });
+        if (!build_options.reflow_v2_engine) {
+            @export(&reflow_render_page, .{ .name = "reflow_render_page" });
+            @export(&reflow_render_page_at, .{ .name = "reflow_render_page_at" });
+        }
     }
 }

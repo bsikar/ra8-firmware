@@ -115,12 +115,12 @@ comptime {
 // ---- Pure string / number helpers ----
 
 /// Test whether a byte is XML whitespace: space, tab, LF, CR, or FF.
-pub export fn priv_ra8_svgp_ws(c: u8) callconv(.c) bool {
+pub fn priv_ra8_svgp_ws(c: u8) callconv(.c) bool {
     return (c == ' ') or (c == '\t') or (c == '\n') or (c == '\r') or (c == 0x0C);
 }
 
 /// ASCII-fold one byte to lower case; non-letters pass through unchanged.
-pub export fn priv_ra8_svgp_lc(c: u8) callconv(.c) u8 {
+pub fn priv_ra8_svgp_lc(c: u8) callconv(.c) u8 {
     return if ((c >= 'A') and (c <= 'Z')) (c + ('a' - 'A')) else c;
 }
 
@@ -132,7 +132,7 @@ fn internal_lit_len(lit: [*]const u8) usize {
 }
 
 /// Test whether `s[at..len)` starts with `lit`, case-insensitively.
-pub export fn priv_ra8_svgp_starts_ci(s: [*]const u8, len: usize, at: usize, lit: [*]const u8) callconv(.c) bool {
+pub fn priv_ra8_svgp_starts_ci(s: [*]const u8, len: usize, at: usize, lit: [*]const u8) callconv(.c) bool {
     const n = internal_lit_len(lit);
     if (at > len) {
         return false;
@@ -151,7 +151,7 @@ pub export fn priv_ra8_svgp_starts_ci(s: [*]const u8, len: usize, at: usize, lit
 
 /// Find the first case-insensitive occurrence of `lit` in `s[from..len)`.
 /// An empty literal is a defined sentinel: `len`.
-pub export fn priv_ra8_svgp_find_ci(s: [*]const u8, len: usize, from: usize, lit: [*]const u8) callconv(.c) usize {
+pub fn priv_ra8_svgp_find_ci(s: [*]const u8, len: usize, from: usize, lit: [*]const u8) callconv(.c) usize {
     const n = internal_lit_len(lit);
     if (n == 0) {
         return len;
@@ -180,7 +180,7 @@ fn internal_hex(c: u8) u8 {
 
 /// Parse the integer part of one SVG number at `s[i.*]`, skipping leading
 /// whitespace / commas; any fraction is consumed and truncated.
-pub export fn priv_ra8_svgp_num(s: [*]const u8, len: usize, i: *usize) callconv(.c) i32 {
+pub fn priv_ra8_svgp_num(s: [*]const u8, len: usize, i: *usize) callconv(.c) i32 {
     while ((i.* < len) and (priv_ra8_svgp_ws(s[i.*]) or (s[i.*] == ','))) {
         i.* += 1;
     }
@@ -226,7 +226,7 @@ fn internal_attr_at(s: [*]const u8, len: usize, at: usize, name: [*]const u8) bo
 
 /// Find attribute `name` in tag span `s[0..len)`; set the value slice.
 /// Outputs are written only on success.
-pub export fn priv_ra8_svgp_attr(s: [*]const u8, len: usize, name: [*]const u8, voff: *usize, vlen: *usize) callconv(.c) bool {
+pub fn priv_ra8_svgp_attr(s: [*]const u8, len: usize, name: [*]const u8, voff: *usize, vlen: *usize) callconv(.c) bool {
     // Bounded: i advances by 1 each step, capped by len.
     var i: usize = 0;
     while (i < len) : (i += 1) {
@@ -259,7 +259,7 @@ pub export fn priv_ra8_svgp_attr(s: [*]const u8, len: usize, name: [*]const u8, 
 
 /// Read an SVG attribute as a signed integer; `def` when absent. Fractional
 /// parts are truncated.
-pub export fn priv_ra8_svgp_attr_num(s: [*]const u8, len: usize, name: [*]const u8, def: i32) callconv(.c) i32 {
+pub fn priv_ra8_svgp_attr_num(s: [*]const u8, len: usize, name: [*]const u8, def: i32) callconv(.c) i32 {
     var off: usize = 0;
     var vl: usize = 0;
     if (!priv_ra8_svgp_attr(s, len, name, &off, &vl)) {
@@ -341,7 +341,7 @@ pub fn internal_named_color(s: [*]const u8, len: usize) u32 {
 
 /// Parse an SVG paint value ('#rgb'/'#rrggbb'/name/'none') to 0x00RRGGBB;
 /// the no-paint sentinel on empty, "none", or unrecognised values.
-pub export fn priv_ra8_svgp_paint(s: [*]const u8, len: usize) callconv(.c) u32 {
+pub fn priv_ra8_svgp_paint(s: [*]const u8, len: usize) callconv(.c) u32 {
     if (len == 0) {
         return k_svg_no_paint;
     }
@@ -352,7 +352,7 @@ pub export fn priv_ra8_svgp_paint(s: [*]const u8, len: usize) callconv(.c) u32 {
 }
 
 /// Read an SVG attribute as a paint colour; `def` when absent.
-pub export fn priv_ra8_svgp_attr_paint(s: [*]const u8, len: usize, name: [*]const u8, def: u32) callconv(.c) u32 {
+pub fn priv_ra8_svgp_attr_paint(s: [*]const u8, len: usize, name: [*]const u8, def: u32) callconv(.c) u32 {
     var off: usize = 0;
     var vl: usize = 0;
     if (!priv_ra8_svgp_attr(s, len, name, &off, &vl)) {
@@ -364,7 +364,7 @@ pub export fn priv_ra8_svgp_attr_paint(s: [*]const u8, len: usize, name: [*]cons
 /// Implementation of `priv_match_grad()`: linear id search over the
 /// document gradient set. The `url(#` prefix matches case-insensitively;
 /// the id comparison itself is case-sensitive byte equality, as in C.
-pub export fn priv_match_grad(grads: ?*const SvgGrads, val: [*]const u8, vlen: usize) callconv(.c) i32 {
+pub fn priv_match_grad(grads: ?*const SvgGrads, val: [*]const u8, vlen: usize) callconv(.c) i32 {
     if ((grads == null) or !priv_ra8_svgp_starts_ci(val, vlen, 0, "url(#")) {
         return -1;
     }
@@ -394,7 +394,7 @@ pub export fn priv_match_grad(grads: ?*const SvgGrads, val: [*]const u8, vlen: u
 /// A `url(#id)` reference returns the no-paint sentinel with `gi` set to
 /// the matched index (or -1 when it does not resolve); an absent `fill`
 /// returns `def`.
-pub export fn priv_ra8_svgp_resolve_fill(s: [*]const u8, len: usize, t: ?*const SvgXform, def: u32, gi: *i32) callconv(.c) u32 {
+pub fn priv_ra8_svgp_resolve_fill(s: [*]const u8, len: usize, t: ?*const SvgXform, def: u32, gi: *i32) callconv(.c) u32 {
     gi.* = -1;
     var off: usize = 0;
     var vl: usize = 0;

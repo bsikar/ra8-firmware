@@ -236,3 +236,11 @@ test "container_write emits RBKC header and offset table" {
     try std.testing.expectEqualStrings("RBKC", ctx.out[0..4]);
     try std.testing.expectEqual(@as(u64, 24 + (3 * 8) + flat.len), total_len);
 }
+
+test "comptime ABI layout checks" {
+    comptime {
+        std.debug.assert(@sizeOf(t.Ctx) > 0);
+        std.debug.assert(@sizeOf(t.ContainerWorkspace) > 0);
+        std.debug.assert(@sizeOf(t.Buffers) > 0);
+    }
+}

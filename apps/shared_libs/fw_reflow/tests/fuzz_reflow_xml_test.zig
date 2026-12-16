@@ -8,11 +8,15 @@
 //! is rejected cleanly without crashes or out-of-bounds reads.
 
 const std = @import("std");
-const c = @import("c");
+const fw_epub = @import("fw_epub");
+
+extern fn priv_epub_xml_parse_opf(xml_bytes: ?[*]const u8, xml_len: usize, book: ?*fw_epub.EpubBook) callconv(.c) fw_epub.ra8_err_t;
+extern fn priv_epub_xml_parse_ncx(xml_bytes: ?[*]const u8, xml_len: usize, book: ?*fw_epub.EpubBook) callconv(.c) fw_epub.ra8_err_t;
+extern fn priv_epub_xml_parse_nav(xml_bytes: ?[*]const u8, xml_len: usize, book: ?*fw_epub.EpubBook) callconv(.c) fw_epub.ra8_err_t;
 
 const k_reflow_xml_u_20: u5 = 20;
 
-var s_book: c.epub_book_t = std.mem.zeroes(c.epub_book_t);
+var s_book: fw_epub.EpubBook = std.mem.zeroes(fw_epub.EpubBook);
 
 fn fuzzReflowXml(_: void, smith: *std.testing.Smith) !void {
     var buf: [4096]u8 = @splat(0);
@@ -23,16 +27,14 @@ fn fuzzReflowXml(_: void, smith: *std.testing.Smith) !void {
         return;
     }
 
-    // Each parser is independent: reset the book between passes so every entry
-    // point sees the same input from a clean state.
-    s_book = std.mem.zeroes(c.epub_book_t);
-    _ = c.priv_epub_xml_parse_opf(data.ptr, data.len, &s_book);
+    s_book = std.mem.zeroes(fw_epub.EpubBook);
+    _ = priv_epub_xml_parse_opf(data.ptr, data.len, &s_book);
 
-    s_book = std.mem.zeroes(c.epub_book_t);
-    _ = c.priv_epub_xml_parse_ncx(data.ptr, data.len, &s_book);
+    s_book = std.mem.zeroes(fw_epub.EpubBook);
+    _ = priv_epub_xml_parse_ncx(data.ptr, data.len, &s_book);
 
-    s_book = std.mem.zeroes(c.epub_book_t);
-    _ = c.priv_epub_xml_parse_nav(data.ptr, data.len, &s_book);
+    s_book = std.mem.zeroes(fw_epub.EpubBook);
+    _ = priv_epub_xml_parse_nav(data.ptr, data.len, &s_book);
 }
 
 test "fuzz reflow xml consumers" {

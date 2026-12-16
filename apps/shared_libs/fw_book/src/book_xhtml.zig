@@ -296,7 +296,7 @@ fn internalWalkToXhtml(base: [*]const u8, hdr: wire.BookHeader, root: u32, node_
 /// Test whether an element name is a block-level HTML element, used to decide
 /// where to insert paragraph-break newlines during plain-text extraction.
 /// Case-sensitive (compiled book DOM names are lower-cased during parsing).
-pub export fn priv_book_is_block(name: [*:0]const u8) callconv(.c) bool {
+pub fn priv_book_is_block(name: [*:0]const u8) callconv(.c) bool {
     const block_elements = [_][]const u8{
         "p",      "h1",         "h2",      "h3",    "h4",     "h5",      "h6",         "li",
         "ul",     "ol",         "div",     "br",    "hr",     "section", "tr",         "pre",
@@ -318,7 +318,7 @@ pub export fn priv_book_is_block(name: [*:0]const u8) callconv(.c) bool {
 /// indentation between inline elements does not leak into the rendered
 /// prose). It is set true after a collapsed space and false after any
 /// non-whitespace byte.
-pub export fn priv_book_emit_text(out: [*]u8, cap: usize, pos: *usize, str: [*:0]const u8, at_break: *bool) callconv(.c) bool {
+pub fn priv_book_emit_text(out: [*]u8, cap: usize, pos: *usize, str: [*:0]const u8, at_break: *bool) callconv(.c) bool {
     for (std.mem.span(str)) |c| {
         const ws = (c == ' ') or (c == '\t') or (c == '\n') or (c == '\r');
         if (!ws) {
@@ -344,7 +344,7 @@ pub export fn priv_book_emit_text(out: [*]u8, cap: usize, pos: *usize, str: [*:0
 /// whitespace next, then appends a single '\n' unless the last byte is
 /// already '\n' (so nested or adjacent block elements collapse to one blank
 /// line).
-pub export fn priv_book_emit_break(out: [*]u8, cap: usize, pos: *usize, at_break: *bool) callconv(.c) bool {
+pub fn priv_book_emit_break(out: [*]u8, cap: usize, pos: *usize, at_break: *bool) callconv(.c) bool {
     while ((pos.* > 0) and (out[pos.* - 1] == ' ')) {
         pos.* -= 1;
     }
@@ -403,7 +403,7 @@ fn internalWalkText(base: [*]const u8, hdr: wire.BookHeader, root: u32, node_cou
 
 /// Extract the plain text of one chapter: whitespace-collapsed runs with a
 /// single '\n' at each block boundary.
-pub export fn book_chapter_text(base: ?[*]const u8, chapter_idx: u32, out: ?[*]u8, cap: usize, out_len: ?*usize) callconv(.c) ra8_err_t {
+pub fn book_chapter_text(base: ?[*]const u8, chapter_idx: u32, out: ?[*]u8, cap: usize, out_len: ?*usize) callconv(.c) ra8_err_t {
     if (base == null) return k_ra8_err_null_ptr; // text: null base
     if (out == null) return k_ra8_err_null_ptr; // text: null out
     if (out_len == null) return k_ra8_err_null_ptr; // text: null out_len
@@ -423,7 +423,7 @@ pub export fn book_chapter_text(base: ?[*]const u8, chapter_idx: u32, out: ?[*]u
 }
 
 /// Serialize one chapter's DOM back to XHTML for the renderer.
-pub export fn book_chapter_to_xhtml(base: ?[*]const u8, chapter_idx: u32, out: ?[*]u8, cap: usize, out_len: ?*usize) callconv(.c) ra8_err_t {
+pub fn book_chapter_to_xhtml(base: ?[*]const u8, chapter_idx: u32, out: ?[*]u8, cap: usize, out_len: ?*usize) callconv(.c) ra8_err_t {
     if (base == null) return k_ra8_err_null_ptr; // to_xhtml: null base
     if (out == null) return k_ra8_err_null_ptr; // to_xhtml: null out
     if (out_len == null) return k_ra8_err_null_ptr; // to_xhtml: null out_len

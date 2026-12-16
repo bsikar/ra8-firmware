@@ -100,474 +100,126 @@ const common_suites = [_]SuiteSpec{
         .extra_include_dirs = &.{ "../apps/shared_libs/fw_rabook_compile/src", "../libs/fw_xml/tests/inc" },
         .also_xml_cpp = true,
     },
-    // ---- zoom ----
+    // ---- zoom / book / comic (pure-Zig) ----
     .{
         .name = "test_zoom",
         .suite_name = "app_zoom",
         .root_source_file = "../apps/shared_libs/fw_zoom/tests/zoom_c_test.zig",
-        .header_source =
-        \\#include <stdbool.h>
-        \\#include <stdint.h>
-        \\#include "ra8_err.h"
-        \\#include "fw_gfx.h"
-        \\#include "fw_gfx_dither.h"
-        \\#include "fw_gfx_tone.h"
-        \\#include "fw_ui.h"
-        \\#include "zoom.h"
-        \\#include "zoom_internal.h"
-        \\
-        ,
-        .extra_include_dirs = &.{"../apps/shared_libs/fw_zoom/src"},
     },
     .{
         .name = "test_zoom_popup",
         .suite_name = "app_zoom",
         .root_source_file = "../apps/shared_libs/fw_zoom/tests/zoom_popup_c_test.zig",
-        .header_source =
-        \\#include <stdbool.h>
-        \\#include <stdint.h>
-        \\#include "ra8_err.h"
-        \\#include "fw_gfx.h"
-        \\#include "ra8_img_arena.h"
-        \\#include "reflow_image.h"
-        \\#include "zoom.h"
-        \\#include "zoom_mem.h"
-        \\#include "zoom_popup.h"
-        \\
-        ,
     },
     .{
         .name = "test_zoom_sources",
         .suite_name = "app_zoom",
         .root_source_file = "../apps/shared_libs/fw_zoom/tests/zoom_sources_c_test.zig",
-        .header_source =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "book.h"
-        \\#include "book_paged.h"
-        \\#include "ra8_err.h"
-        \\#include "fw_tile_cache.h"
-        \\#include "fw_ui.h"
-        \\#include "zoom.h"
-        \\#include "zoom_book.h"
-        \\#include "zoom_tiles.h"
-        \\
-        ,
     },
-    // ---- book ----
     .{
         .name = "test_book",
         .suite_name = "app_book",
         .root_source_file = "../apps/shared_libs/fw_book/tests/book_c_test.zig",
-        .header_source =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "book.h"
-        \\#include "book_paged.h"
-        \\#include "ra8_err.h"
-        \\#include "fw_vmem.h"
-        \\#include "ra8_vsource.h"
-        \\
-        ,
     },
     .{
         .name = "test_book_cov",
         .suite_name = "app_book",
         .root_source_file = "../apps/shared_libs/fw_book/tests/book_cov_test.zig",
-        .header_source =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "book.h"
-        \\#include "book_paged.h"
-        \\#include "ra8_err.h"
-        \\#include "fw_vmem.h"
-        \\#include "ra8_vsource.h"
-        \\
-        ,
     },
     .{
         .name = "test_book_image_rect",
         .suite_name = "app_book",
         .root_source_file = "../apps/shared_libs/fw_book/tests/book_image_rect_test.zig",
-        .header_source =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "book.h"
-        \\#include "book_paged.h"
-        \\#include "ra8_err.h"
-        \\#include "fw_vmem.h"
-        \\#include "ra8_vsource.h"
-        \\
-        ,
     },
     .{
         .name = "test_book_xhtml",
         .suite_name = "app_book",
         .root_source_file = "../apps/shared_libs/fw_book/tests/book_xhtml_c_test.zig",
-        .header_source =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "book.h"
-        \\#include "book_paged.h"
-        \\#include "ra8_err.h"
-        \\#include "fw_vmem.h"
-        \\#include "ra8_vsource.h"
-        \\
-        ,
     },
     .{
         .name = "test_book_chunked",
         .suite_name = "app_book",
         .root_source_file = "../apps/shared_libs/fw_book/tests/book_chunked_c_test.zig",
-        .header_source =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "book.h"
-        \\#include "book_chunked.h"
-        \\#include "book_paged.h"
-        \\#include "miniz.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_log.h"
-        \\#include "fw_vmem.h"
-        \\#include "ra8_vsource.h"
-        \\
-        ,
-        .extra_include_dirs = &.{"../apps/shared_libs/fw_jof/seam_shim"},
     },
     .{
         .name = "test_book_paged",
         .suite_name = "app_book",
         .root_source_file = "../apps/shared_libs/fw_book/tests/book_paged_c_test.zig",
-        .header_source =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "book.h"
-        \\#include "book_chunked.h"
-        \\#include "book_paged.h"
-        \\#include "miniz.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_log.h"
-        \\#include "fw_vmem.h"
-        \\#include "ra8_vsource.h"
-        \\
-        ,
-        .extra_include_dirs = &.{"../apps/shared_libs/fw_jof/seam_shim"},
     },
     .{
         .name = "test_book_paged_edge",
         .suite_name = "app_book",
         .root_source_file = "../apps/shared_libs/fw_book/tests/book_paged_edge_test.zig",
-        .header_source =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "book.h"
-        \\#include "book_chunked.h"
-        \\#include "book_paged.h"
-        \\#include "miniz.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_log.h"
-        \\#include "fw_vmem.h"
-        \\#include "ra8_vsource.h"
-        \\
-        ,
-        .extra_include_dirs = &.{"../apps/shared_libs/fw_jof/seam_shim"},
     },
     .{
         .name = "test_ra8_vmem_hugebook",
         .suite_name = "app_book",
         .root_source_file = "../apps/shared_libs/fw_book/tests/fw_vmem_hugebook_test.zig",
-        .header_source =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "book.h"
-        \\#include "book_chunked.h"
-        \\#include "book_paged.h"
-        \\#include "miniz.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_log.h"
-        \\#include "fw_vmem.h"
-        \\#include "ra8_vsource.h"
-        \\
-        ,
-        .extra_include_dirs = &.{"../apps/shared_libs/fw_jof/seam_shim"},
     },
     .{
         .name = "test_book_stream",
         .suite_name = "app_book",
         .root_source_file = "../apps/shared_libs/fw_book/tests/book_stream_c_test.zig",
-        .header_source =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "book.h"
-        \\#include "book_chunked.h"
-        \\#include "book_stream.h"
-        \\#include "book_stream_internal.h"
-        \\#include "miniz.h"
-        \\#include "fw_compress.h"
-        \\#include "ra8_err.h"
-        \\#include "fw_rabook_container.h"
-        \\#include "fw_vmem.h"
-        \\
-        ,
-        .extra_include_dirs = &.{ "../apps/shared_libs/fw_jof/seam_shim", "../apps/shared_libs/fw_book/src" },
     },
     .{
         .name = "test_book_stream_mcdc",
         .suite_name = "app_book",
         .root_source_file = "../apps/shared_libs/fw_book/tests/book_stream_mcdc_test.zig",
-        .header_source =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "book.h"
-        \\#include "book_chunked.h"
-        \\#include "book_stream.h"
-        \\#include "book_stream_internal.h"
-        \\#include "miniz.h"
-        \\#include "fw_compress.h"
-        \\#include "ra8_err.h"
-        \\#include "fw_rabook_container.h"
-        \\#include "fw_vmem.h"
-        \\
-        ,
-        .extra_include_dirs = &.{ "../apps/shared_libs/fw_jof/seam_shim", "../apps/shared_libs/fw_book/src" },
     },
     .{
         .name = "test_ra8_mkbookimg_names",
         .suite_name = "app_book",
         .root_source_file = "../apps/shared_libs/fw_book/tests/ra8_mkbookimg_names_test.zig",
-        .header_source =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "mkbookimg_names.h"
-        \\#include "ra8_err.h"
-        \\#include "fw_fs.h"
-        \\#include "ra8_log.h"
-        \\
-        ,
-        .extra_include_dirs = &.{"../tools/mkbookimg/inc"},
     },
     .{
         .name = "test_ra8_widget_book_grid",
         .suite_name = "app_book",
         .root_source_file = "../apps/shared_libs/fw_book/tests/fw_widget_book_grid_test.zig",
-        .header_source =
-        \\#include <stdbool.h>
-        \\#include <stdint.h>
-        \\#include "ra8_err.h"
-        \\#include "fw_ui.h"
-        \\#include "fw_widget.h"
-        \\#include "fw_widget_book.h"
-        \\
-        ,
     },
-    // ---- comic ----
     .{
         .name = "test_comic_cbt",
         .suite_name = "app_comic",
         .root_source_file = "../apps/shared_libs/fw_comic/tests/comic_cbt_test.zig",
-        .header_source =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include <stdlib.h>
-        \\#include "comic.h"
-        \\#include "comic_internal.h"
-        \\#include "ra8_err.h"
-        \\extern const uint8_t  k_fx_xz_crc64_4k[];
-        \\extern const uint32_t k_fx_xz_crc64_4k_len;
-        \\extern const uint8_t  k_fx_xz_crc32[];
-        \\extern const uint32_t k_fx_xz_crc32_len;
-        \\extern const uint8_t  k_fx_xz_sha256[];
-        \\extern const uint32_t k_fx_xz_sha256_len;
-        \\extern const uint8_t  k_fx_xz_bigdict[];
-        \\extern const uint32_t k_fx_xz_bigdict_len;
-        \\extern const uint8_t  k_fx_xz_bomb_1m[];
-        \\extern const uint32_t k_fx_xz_bomb_1m_len;
-        \\extern const uint8_t  k_fx_xz_cbt[];
-        \\extern const uint32_t k_fx_xz_cbt_len;
-        \\const uint8_t* unarch_xz_fx_crc64_4k(size_t* out_len);
-        \\const uint8_t* unarch_xz_fx_crc32(size_t* out_len);
-        \\const uint8_t* unarch_xz_fx_sha256(size_t* out_len);
-        \\const uint8_t* unarch_xz_fx_bigdict(size_t* out_len);
-        \\const uint8_t* unarch_xz_fx_bomb_1m(size_t* out_len);
-        \\const uint8_t* unarch_xz_fx_cbt(size_t* out_len);
-        \\
-        ,
-        .extra_include_dirs = &.{ "../apps/shared_libs/fw_comic/src", "../apps/shared_libs/fw_unarch/tests/inc" },
     },
     .{
         .name = "test_comic",
         .suite_name = "app_comic",
         .root_source_file = "../apps/shared_libs/fw_comic/tests/comic_test.zig",
-        .header_source =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "comic.h"
-        \\#include "comic_internal.h"
-        \\#include "comic_tiles.h"
-        \\#include "jof.h"
-        \\#include "jof_produce.h"
-        \\#include "ra8_err.h"
-        \\#include "fw_gfx.h"
-        \\#include "ra8_img_arena.h"
-        \\#include "ra8_log.h"
-        \\#include "fw_tile_cache.h"
-        \\#include "reflow_image.h"
-        \\#include "stb_image.h"
-        \\
-        ,
-        .extra_include_dirs = &.{"../apps/shared_libs/fw_comic/src"},
     },
     .{
         .name = "test_comic_tiles",
         .suite_name = "app_comic",
         .root_source_file = "../apps/shared_libs/fw_comic/tests/comic_tiles_test.zig",
-        .header_source =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "comic.h"
-        \\#include "comic_internal.h"
-        \\#include "comic_tiles.h"
-        \\#include "jof.h"
-        \\#include "jof_produce.h"
-        \\#include "ra8_err.h"
-        \\#include "fw_gfx.h"
-        \\#include "ra8_img_arena.h"
-        \\#include "ra8_log.h"
-        \\#include "fw_tile_cache.h"
-        \\#include "reflow_image.h"
-        \\#include "stb_image.h"
-        \\
-        ,
-        .extra_include_dirs = &.{"../apps/shared_libs/fw_comic/src"},
     },
     .{
         .name = "test_rar",
         .suite_name = "app_comic",
         .root_source_file = "../apps/shared_libs/fw_comic/tests/rar_test.zig",
-        .header_source =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "comic.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_img_arena.h"
-        \\#include "fw_rar.h"
-        \\#include "rar_fixture_layout.h"
-        \\#include "stb_image.h"
-        \\
-        ,
-        .extra_include_dirs = &.{"../apps/shared_libs/fw_comic/tests/inc"},
     },
     .{
         .name = "test_rar5",
         .suite_name = "app_comic",
         .root_source_file = "../apps/shared_libs/fw_comic/tests/rar5_test.zig",
-        .header_source =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include <stdlib.h>
-        \\#include "ra8_err.h"
-        \\#include "fw_rar.h"
-        \\#include "fw_rar5.h"
-        \\#include "fw_rar5_internal.h"
-        \\
-        ,
-        .extra_include_dirs = &.{"../apps/shared_libs/fw_comic/src"},
     },
     .{
         .name = "test_rar5_mcdc",
         .suite_name = "app_comic",
         .root_source_file = "../apps/shared_libs/fw_comic/tests/rar5_mcdc_test.zig",
-        .header_source =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include <stdlib.h>
-        \\#include "ra8_err.h"
-        \\#include "fw_rar.h"
-        \\#include "fw_rar5.h"
-        \\#include "fw_rar5_internal.h"
-        \\
-        ,
-        .extra_include_dirs = &.{"../apps/shared_libs/fw_comic/src"},
     },
     .{
         .name = "test_rar5_archive",
         .suite_name = "app_comic",
         .root_source_file = "../apps/shared_libs/fw_comic/tests/rar5_archive_test.zig",
-        .header_source =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include <stdlib.h>
-        \\#include "comic.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_img_arena.h"
-        \\#include "fw_rar.h"
-        \\#include "fw_rar5.h"
-        \\#include "fw_rar5_internal.h"
-        \\#include "stb_image.h"
-        \\
-        ,
-        .extra_include_dirs = &.{"../apps/shared_libs/fw_comic/src"},
     },
     .{
         .name = "test_rabook_comic",
         .suite_name = "app_comic",
         .root_source_file = "../apps/shared_libs/fw_comic/tests/rabook_comic_test.zig",
-        .header_source =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "book.h"
-        \\#include "book_chunked.h"
-        \\#include "miniz.h"
-        \\#include "fw_compress.h"
-        \\#include "ra8_err.h"
-        \\#include "fw_rabook_comic.h"
-        \\#include "fw_rabook_container.h"
-        \\#include "ra8_webp_arena.h"
-        \\#include "reflow_image.h"
-        \\
-        ,
-        .extra_include_dirs = &.{"../apps/shared_libs/fw_jof/seam_shim"},
     },
     .{
         .name = "test_rabook_comic_mcdc",
         .suite_name = "app_comic",
         .root_source_file = "../apps/shared_libs/fw_comic/tests/rabook_comic_mcdc_test.zig",
-        .header_source =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "book.h"
-        \\#include "book_chunked.h"
-        \\#include "miniz.h"
-        \\#include "fw_compress.h"
-        \\#include "ra8_err.h"
-        \\#include "fw_rabook_comic.h"
-        \\#include "fw_rabook_container.h"
-        \\#include "ra8_webp_arena.h"
-        \\#include "reflow_image.h"
-        \\
-        ,
-        .extra_include_dirs = &.{"../apps/shared_libs/fw_jof/seam_shim"},
     },
 };
 
@@ -617,11 +269,24 @@ pub fn wireBookComicAndMiscTests(b: *std.Build, ctx: special.SpecialContext) usi
             for (spec.extra_include_dirs) |inc| translator.addIncludePath(b.path(inc));
             addCommonTranslatorIncludes(b, translator, ctx.bundle.c6proto);
             mod.addImport("c", translator.mod);
+            for (spec.extra_include_dirs) |inc| mod.addIncludePath(b.path(inc));
+            paths.addCommonIncludes(b, mod, ctx.bundle.c6proto);
+        } else {
+            const za = ctx.bundle.zig_archives;
+            mod.addImport("fw_core", za.fw_core_mod);
+            mod.addImport("fw_fs", za.fw_fs_mod);
+            mod.addImport("fw_mem", za.fw_mem_mod);
+            mod.addImport("fw_gfx", za.fw_gfx_mod);
+            mod.addImport("fw_imgdec", za.fw_imgdec_mod);
+            mod.addImport("fw_jof", za.fw_jof_mod);
+            mod.addImport("fw_book", za.book_mod);
+            mod.addImport("fw_zoom", za.zoom_mod);
+            mod.addImport("fw_comic", za.comic_mod);
+            mod.addImport("fw_rabook_compile", za.rabook_compile_mod);
+            mod.addImport("widget_paint_abi", za.widget_paint_abi_mod);
         }
         mod.addImport("fw_compress", ctx.bundle.zig_archives.compress_mod);
         mod.addImport("fw_deflate", ctx.bundle.zig_archives.deflate_mod);
-        for (spec.extra_include_dirs) |inc| mod.addIncludePath(b.path(inc));
-        paths.addCommonIncludes(b, mod, ctx.bundle.c6proto);
 
         const exe = b.addTest(.{ .name = spec.name, .root_module = mod });
         exe.use_llvm = true;

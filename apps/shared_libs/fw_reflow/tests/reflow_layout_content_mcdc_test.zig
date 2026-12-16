@@ -5,7 +5,7 @@
 //! (`test_reflow_layout_content_mcdc.c` port).
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("fw_reflow");
 const u = @import("reflow_layout_test_util.zig");
 
 test "priv_apply_image MC/DC: loader && arena && text_len" {

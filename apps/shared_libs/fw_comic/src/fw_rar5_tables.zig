@@ -90,7 +90,7 @@ fn internalDrop(st: *t.Ra8Rar5State, n: u32) void {
     st.acc &= mask;
 }
 
-pub export fn priv_rar5_get(st: ?*t.Ra8Rar5State, n: u32) callconv(.c) u32 {
+pub fn priv_rar5_get(st: ?*t.Ra8Rar5State, n: u32) callconv(.c) u32 {
     const s = st orelse return 0;
     const v = internalPeek(s, n);
     internalDrop(s, n);
@@ -135,7 +135,7 @@ fn internalMakeTables(d: *t.Ra8Rar5Dtab, lengths: [*]const u8, size: u16) void {
     d.max = size;
 }
 
-pub export fn priv_rar5_decode_num(
+pub fn priv_rar5_decode_num(
     st: ?*t.Ra8Rar5State,
     d: ?*const t.Ra8Rar5Dtab,
 ) callconv(.c) u32 {
@@ -167,7 +167,7 @@ fn internalChecksum(flags: u32, blocksize: u64) u8 {
     return @intCast(x & k_r5_byte_mask);
 }
 
-pub export fn priv_rar5_read_block_header(
+pub fn priv_rar5_read_block_header(
     st: ?*t.Ra8Rar5State,
     b: ?*t.R5Block,
 ) callconv(.c) t.ra8_err_t {
@@ -192,7 +192,7 @@ pub export fn priv_rar5_read_block_header(
     return t.k_ra8_ok;
 }
 
-pub export fn priv_rar5_fill_zeros(
+pub fn priv_rar5_fill_zeros(
     out: ?[*]u8,
     start: u32,
     count: u32,
@@ -228,7 +228,7 @@ fn internalReadBdLengths(st: *t.Ra8Rar5State, out: [*]u8) t.ra8_err_t {
     return t.k_ra8_ok;
 }
 
-pub export fn priv_rar5_apply_run(
+pub fn priv_rar5_apply_run(
     st: ?*t.Ra8Rar5State,
     tbl: ?[*]u8,
     idx: ?*u32,
@@ -273,7 +273,7 @@ fn internalReadFullTable(st: *t.Ra8Rar5State, tbl: [*]u8) t.ra8_err_t {
     return t.k_ra8_ok;
 }
 
-pub export fn priv_rar5_read_tables(st: ?*t.Ra8Rar5State) callconv(.c) t.ra8_err_t {
+pub fn priv_rar5_read_tables(st: ?*t.Ra8Rar5State) callconv(.c) t.ra8_err_t {
     const s = st orelse return t.k_ra8_err_null_ptr;
     var bdlen: [t.k_ra8_rar5_bc]u8 = @splat(0);
     var e = internalReadBdLengths(s, &bdlen);

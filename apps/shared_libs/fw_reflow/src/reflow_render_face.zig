@@ -13,7 +13,7 @@
 
 const std = @import("std");
 
-extern fn priv_reflow_render_is_blank_cp(cp: c_int) callconv(.c) bool;
+const render_mod = @import("reflow_render.zig");
 extern fn stbtt_FindGlyphIndex(info: *const anyopaque, unicode_codepoint: c_int) callconv(.c) c_int;
 
 /// Mirror of the vendored stbtt__buf (stb_truetype.h).
@@ -73,15 +73,15 @@ pub fn faceHasGlyph(ctx: ?*const anyopaque, face_idx: u8, cp: c_int) callconv(.c
 /// reflow_internal.h for the contract). No probe, a single face, a bogus
 /// index, or a code point that must stay blank: the run keeps the face the
 /// layout pass chose.
-pub export fn priv_reflow_render_pick_face(
+pub fn priv_reflow_render_pick_face(
     has_glyph: ?*const HasGlyphFn,
     ctx: ?*const anyopaque,
     face_count: u8,
     primary: u8,
     cp: c_int,
-) u8 {
+) callconv(.c) u8 {
     if (has_glyph == null or face_count <= 1 or primary >= face_count or
-        priv_reflow_render_is_blank_cp(cp))
+        render_mod.priv_reflow_render_is_blank_cp(cp))
     {
         return primary;
     }
@@ -103,12 +103,12 @@ pub export fn priv_reflow_render_pick_face(
 /// Wraps priv_reflow_render_pick_face with the cmap-backed coverage probe,
 /// so the render pass never has to know how coverage is answered (see
 /// reflow_internal.h).
-export fn priv_reflow_render_face_for(
+pub fn priv_reflow_render_face_for(
     faces: ?[*]const StbttFontinfo,
     face_count: u8,
     primary: u8,
     cp: c_int,
-) u8 {
+) callconv(.c) u8 {
     const cov = FaceCov{ .faces = faces };
     return priv_reflow_render_pick_face(faceHasGlyph, &cov, face_count, primary, cp);
 }

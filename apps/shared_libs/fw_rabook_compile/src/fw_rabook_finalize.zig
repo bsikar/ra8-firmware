@@ -256,7 +256,7 @@ fn memoryWrite(
 }
 
 /// Stream a canonical flat RABOOK1 blob without requiring a full output arena.
-pub export fn fw_rabook_finalize_stream(
+pub fn fw_rabook_finalize_stream(
     ctx_opt: ?*const t.Ctx,
     image_read: ?t.ImageReadFn,
     image_ctx: ?*anyopaque,
@@ -300,7 +300,7 @@ pub export fn fw_rabook_finalize_stream(
 }
 
 /// Emit the canonical RABOOK1 blob into the builder's `buf.out` arena.
-pub export fn fw_rabook_finalize(
+pub fn fw_rabook_finalize(
     ctx_opt: ?*t.Ctx,
     out_blob_opt: ?*?[*]const u8,
     out_len_opt: ?*u32,

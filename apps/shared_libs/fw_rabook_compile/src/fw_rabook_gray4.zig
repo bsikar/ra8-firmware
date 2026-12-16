@@ -55,7 +55,7 @@ fn packNibbles(gray_pixels: [*]const u8, n_pixels: u32, out: [*]u8) void {
 }
 
 /// Compute aspect-preserving dimensions clamped to `max_edge`.
-pub export fn fw_rabook_gray4_output_dims(
+pub fn fw_rabook_gray4_output_dims(
     src_w: u16,
     src_h: u16,
     max_edge: u16,
@@ -87,7 +87,7 @@ pub export fn fw_rabook_gray4_output_dims(
 }
 
 /// Bilinearly downscale 8-bit grayscale pixels from `src` into `dst`.
-pub export fn fw_rabook_gray4_downscale(
+pub fn fw_rabook_gray4_downscale(
     src_opt: ?[*]const u8,
     src_w: u16,
     src_h: u16,
@@ -126,7 +126,7 @@ pub export fn fw_rabook_gray4_downscale(
 }
 
 /// Quantise and nibble-pack 8-bit grayscale pixels into 4-bpp output.
-pub export fn fw_rabook_gray4_encode(
+pub fn fw_rabook_gray4_encode(
     gray_opt: ?[*]const u8,
     w: u16,
     h: u16,
@@ -164,7 +164,7 @@ pub export fn fw_rabook_gray4_encode(
 }
 
 /// Copy 8-bit grayscale pixels verbatim for `k_book_pixfmt_gray8` targets.
-pub export fn fw_rabook_gray8_encode(
+pub fn fw_rabook_gray8_encode(
     gray_opt: ?[*]const u8,
     w: u16,
     h: u16,

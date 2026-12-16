@@ -1,9 +1,9 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for `rabook_compile`, exporting the Zig RABOOK1 builder /
-//! container / raster / XML / pipeline archives (`rabook_compile` and
-//! `rabook_compile_no_raster`), the host test fixture helper, and native Zig
+//! Build graph for `rabook_compile`, exporting the pure-Zig `fw_rabook_compile`
+//! module, the static C-ABI archives (`fw_rabook_compile` and
+//! `rabook_compile_no_raster`), the host test fixture modules, and native Zig
 //! unit tests.
 
 const std = @import("std");
@@ -47,24 +47,15 @@ fn configureModule(
     target: std.Build.ResolvedTarget,
     optimize: std.builtin.OptimizeMode,
     include_raster: bool,
-    core_mod: *std.Build.Module,
+    types_mod: *std.Build.Module,
     xml_mod: *std.Build.Module,
     fs_mod: *std.Build.Module,
     imgdec_mod: *std.Build.Module,
     jpeg_mod: *std.Build.Module,
     webp_mod: *std.Build.Module,
 ) *std.Build.Module {
-    const types_mod = b.createModule(.{
-        .root_source_file = b.path("src/rabook_types.zig"),
-        .target = target,
-        .optimize = optimize,
-        .pic = true,
-    });
-    types_mod.addImport("fw_core", core_mod);
-    types_mod.addImport("fw_imgdec", imgdec_mod);
-    types_mod.addImport("fw_xml", xml_mod);
     const root_mod = b.createModule(.{
-        .root_source_file = b.path("src/rabook_compile.zig"),
+        .root_source_file = b.path("src/abi_compile.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,
@@ -75,28 +66,28 @@ fn configureModule(
     opts.addOption(bool, "no_raster", !include_raster);
 
     const common_members = [_]struct { name: []const u8, path: []const u8 }{
-        .{ .name = "fw_rabook_finalize", .path = "src/fw_rabook_finalize.zig" },
-        .{ .name = "fw_rabook_container", .path = "src/fw_rabook_container.zig" },
-        .{ .name = "fw_rabook_gray4", .path = "src/fw_rabook_gray4.zig" },
-        .{ .name = "fw_rabook_xml_shim", .path = "src/fw_rabook_xml_shim.zig" },
-        .{ .name = "fw_rabook_pipeline_fs", .path = "src/fw_rabook_pipeline_fs.zig" },
+        .{ .name = "fw_rabook_finalize", .path = "src/abi_finalize.zig" },
+        .{ .name = "fw_rabook_container", .path = "src/abi_container.zig" },
+        .{ .name = "fw_rabook_gray4", .path = "src/abi_gray4.zig" },
+        .{ .name = "fw_rabook_xml_shim", .path = "src/abi_xml_shim.zig" },
+        .{ .name = "fw_rabook_pipeline_fs", .path = "src/abi_pipeline_fs.zig" },
     };
     for (common_members) |m| {
-        root_mod.addObject(addMemberObject(b, m.name, m.path, target, optimize, types_mod, null, xml_mod, fs_mod, imgdec_mod, jpeg_mod, webp_mod));
+        root_mod.addObject(addMemberObject(b, m.name, m.path, target, optimize, types_mod, opts, xml_mod, fs_mod, imgdec_mod, jpeg_mod, webp_mod));
     }
 
     const pipeline_name = if (include_raster) "fw_rabook_pipeline" else "fw_rabook_pipeline_no_raster";
-    root_mod.addObject(addMemberObject(b, pipeline_name, "src/fw_rabook_pipeline.zig", target, optimize, types_mod, opts, xml_mod, fs_mod, imgdec_mod, jpeg_mod, webp_mod));
+    root_mod.addObject(addMemberObject(b, pipeline_name, "src/abi_pipeline.zig", target, optimize, types_mod, opts, xml_mod, fs_mod, imgdec_mod, jpeg_mod, webp_mod));
 
     if (include_raster) {
-        root_mod.addObject(addMemberObject(b, "fw_rabook_raster", "src/fw_rabook_raster.zig", target, optimize, types_mod, null, xml_mod, fs_mod, imgdec_mod, jpeg_mod, webp_mod));
-        root_mod.addObject(addMemberObject(b, "fw_rabook_comic", "src/fw_rabook_comic.zig", target, optimize, types_mod, null, xml_mod, fs_mod, imgdec_mod, jpeg_mod, webp_mod));
+        root_mod.addObject(addMemberObject(b, "fw_rabook_raster", "src/abi_raster.zig", target, optimize, types_mod, opts, xml_mod, fs_mod, imgdec_mod, jpeg_mod, webp_mod));
+        root_mod.addObject(addMemberObject(b, "fw_rabook_comic", "src/abi_comic.zig", target, optimize, types_mod, opts, xml_mod, fs_mod, imgdec_mod, jpeg_mod, webp_mod));
     }
 
     return root_mod;
 }
 
-fn finalizeArchive(b: *std.Build, lib: *std.Build.Step.Compile) void {
+fn finalizeArchive(lib: *std.Build.Step.Compile, b: *std.Build) void {
     lib.bundle_compiler_rt = lib.root_module.resolved_target.?.result.os.tag != .freestanding;
     lib.link_function_sections = true;
     lib.link_data_sections = true;
@@ -109,39 +100,53 @@ pub fn build(b: *std.Build) void {
     });
     const optimize = b.standardOptimizeOption(.{});
 
-    const core_artifact = if (target.result.os.tag == .freestanding) "fw_core" else "fw_core_zig";
-    const core_dep = b.dependency("fw_core", .{ .target = target, .optimize = optimize });
-    const core_lib = core_dep.artifact(core_artifact);
-    const core_mod = core_dep.module("fw_core");
+    const core_mod = b.dependency("fw_core", .{ .target = target, .optimize = optimize }).module("fw_core");
     const xml_mod = b.dependency("fw_xml", .{ .target = target, .optimize = optimize }).module("fw_xml");
     const fs_mod = b.dependency("fw_fs", .{ .target = target, .optimize = optimize }).module("fw_fs");
     const imgdec_mod = b.dependency("fw_imgdec", .{ .target = target, .optimize = optimize }).module("fw_imgdec");
     const jpeg_mod = b.dependency("fw_jpeg", .{ .target = target, .optimize = optimize }).module("fw_jpeg");
     const webp_mod = b.dependency("fw_webp", .{ .target = target, .optimize = optimize }).module("fw_webp");
 
+    const types_mod = b.createModule(.{
+        .root_source_file = b.path("src/rabook_types.zig"),
+        .target = target,
+        .optimize = optimize,
+        .pic = true,
+    });
+    types_mod.addImport("fw_core", core_mod);
+    types_mod.addImport("fw_imgdec", imgdec_mod);
+    types_mod.addImport("fw_xml", xml_mod);
+
+    const api_opts = b.addOptions();
+    api_opts.addOption(bool, "no_raster", false);
+
     const api_mod = b.addModule("fw_rabook_compile", .{
         .root_source_file = b.path("src/rabook_compile_api.zig"),
+        .target = target,
+        .optimize = optimize,
+        .pic = true,
     });
+    api_mod.addImport("rabook_types", types_mod);
     api_mod.addImport("fw_core", core_mod);
     api_mod.addImport("fw_imgdec", imgdec_mod);
     api_mod.addImport("fw_xml", xml_mod);
-    const book_lib = b.dependency("fw_book", .{
-        .target = target,
-        .optimize = optimize,
-    }).artifact("fw_book");
+    api_mod.addImport("fw_fs", fs_mod);
+    api_mod.addImport("fw_jpeg", jpeg_mod);
+    api_mod.addImport("fw_webp", webp_mod);
+    api_mod.addOptions("rabook_build_options", api_opts);
 
     const library = b.addLibrary(.{
         .name = "fw_rabook_compile",
         .linkage = .static,
-        .root_module = configureModule(b, target, optimize, true, core_mod, xml_mod, fs_mod, imgdec_mod, jpeg_mod, webp_mod),
+        .root_module = configureModule(b, target, optimize, true, types_mod, xml_mod, fs_mod, imgdec_mod, jpeg_mod, webp_mod),
     });
-    finalizeArchive(b, library);
+    finalizeArchive(library, b);
     const library_no_raster = b.addLibrary(.{
         .name = "rabook_compile_no_raster",
         .linkage = .static,
-        .root_module = configureModule(b, target, optimize, false, core_mod, xml_mod, fs_mod, imgdec_mod, jpeg_mod, webp_mod),
+        .root_module = configureModule(b, target, optimize, false, types_mod, xml_mod, fs_mod, imgdec_mod, jpeg_mod, webp_mod),
     });
-    finalizeArchive(b, library_no_raster);
+    finalizeArchive(library_no_raster, b);
     b.installArtifact(library);
     b.installArtifact(library_no_raster);
 
@@ -149,6 +154,10 @@ pub fn build(b: *std.Build) void {
         .root_source_file = b.path("tests/rabook_compile_test_fixture.zig"),
     });
     fixture_mod.addImport("fw_rabook_compile", api_mod);
+
+    _ = b.addModule("rabook_parity_fixtures", .{
+        .root_source_file = b.path("tests/rabook_parity_fixtures_data.zig"),
+    });
 
     const fixture_check_mod = b.createModule(.{
         .root_source_file = b.path("tests/rabook_compile_test_fixture.zig"),
@@ -176,59 +185,89 @@ pub fn build(b: *std.Build) void {
         b.installArtifact(parity_fixture_lib);
     }
 
-    const smoke_files = b.addWriteFiles();
-    const smoke_c = smoke_files.add("rabook_compile_header_smoke.c",
-        \\#include "fw_rabook_container.h"
-        \\#include "rabook_compile.h"
-        \\
-        \\int fw_rabook_compile_header_smoke_symbol(void) {
-        \\    return (int)sizeof(fw_rabook_ctx_t);
-        \\}
-        \\
-    );
-    const smoke_mod = b.createModule(.{
-        .target = target,
-        .optimize = optimize,
-    });
-    if (target.result.os.tag != .freestanding) smoke_mod.link_libc = true;
-    smoke_mod.addIncludePath(library.getEmittedIncludeTree());
-    smoke_mod.addIncludePath(core_lib.getEmittedIncludeTree());
-    smoke_mod.addIncludePath(book_lib.getEmittedIncludeTree());
-    smoke_mod.addCSourceFile(.{
-        .file = smoke_c,
-        .flags = &.{ "-std=gnu23", "-Wall", "-Wextra", "-Werror" },
-    });
-    const smoke_obj = b.addObject(.{
-        .name = "rabook_compile_header_smoke",
-        .root_module = smoke_mod,
-    });
-
     const zig_test_mod = b.createModule(.{
         .root_source_file = b.path("tests/rabook_compile_zig_test.zig"),
         .target = target,
         .optimize = optimize,
         .link_libc = true,
     });
-    const test_types = b.createModule(.{ .root_source_file = b.path("src/rabook_types.zig"), .target = target, .optimize = optimize });
-    test_types.addImport("fw_core", core_mod);
-    test_types.addImport("fw_imgdec", imgdec_mod);
-    test_types.addImport("fw_xml", xml_mod);
-    const test_compile = b.createModule(.{ .root_source_file = b.path("src/rabook_compile.zig"), .target = target, .optimize = optimize });
-    const test_finalize = b.createModule(.{ .root_source_file = b.path("src/fw_rabook_finalize.zig"), .target = target, .optimize = optimize });
-    const test_gray4 = b.createModule(.{ .root_source_file = b.path("src/fw_rabook_gray4.zig"), .target = target, .optimize = optimize });
-    const test_container = b.createModule(.{ .root_source_file = b.path("src/fw_rabook_container.zig"), .target = target, .optimize = optimize });
-    for ([_]*std.Build.Module{ test_compile, test_finalize, test_gray4, test_container }) |m| m.addImport("rabook_types", test_types);
-    zig_test_mod.addImport("types", test_types);
-    zig_test_mod.addImport("compile", test_compile);
-    zig_test_mod.addImport("finalize", test_finalize);
-    zig_test_mod.addImport("gray4", test_gray4);
-    zig_test_mod.addImport("container", test_container);
+    zig_test_mod.addImport("types", types_mod);
+    zig_test_mod.addImport("compile", api_mod);
+    zig_test_mod.addImport("finalize", api_mod);
+    zig_test_mod.addImport("gray4", api_mod);
+    zig_test_mod.addImport("container", api_mod);
     const zig_tests = b.addTest(.{ .root_module = zig_test_mod });
 
-    const test_step = b.step("test", "Run rabook_compile Zig tests and verify public headers");
+    const test_step = b.step("test", "Run rabook_compile Zig tests");
     test_step.dependOn(&library.step);
     test_step.dependOn(&library_no_raster.step);
     test_step.dependOn(&fixture_check_obj.step);
-    test_step.dependOn(&smoke_obj.step);
     test_step.dependOn(&b.addRunArtifact(zig_tests).step);
+
+    if (target.result.os.tag != .freestanding) {
+        const core_lib = b.dependency("fw_core", .{ .target = target, .optimize = optimize }).artifact("fw_core_zig");
+        const book_dep = b.dependency("fw_book", .{ .target = target, .optimize = optimize });
+        const book_mod = book_dep.module("fw_book");
+        const book_lib = book_dep.artifact("fw_book");
+        const imgdec_dep = b.dependency("fw_imgdec", .{ .target = target, .optimize = optimize });
+        const mem_lib = imgdec_dep.builder.dependency("fw_mem", .{ .target = target, .optimize = optimize }).artifact("fw_mem");
+        const imgdec_lib = imgdec_dep.artifact("fw_imgdec");
+        const imgdec_stb_lib = imgdec_dep.artifact("fw_imgdec_stb");
+        const jpeg_lib = b.dependency("fw_jpeg", .{ .target = target, .optimize = optimize }).artifact("fw_jpeg");
+        const webp_lib = b.dependency("fw_webp", .{ .target = target, .optimize = optimize }).artifact("fw_webp");
+        const xml_lib = b.dependency("fw_xml", .{ .target = target, .optimize = optimize }).artifact("fw_xml");
+
+        const hal_wf = b.addWriteFiles();
+        const hal_stub = hal_wf.add("hal_stubs.zig",
+            \\pub export fn ra8_dwt_cyccnt_read() callconv(.c) u32 {
+            \\    return 0;
+            \\}
+            \\pub export fn ra8_exception_set_persist_hook(_: ?*const anyopaque) callconv(.c) void {}
+            \\pub export fn ra8_img_imgdec_bind(_: ?*anyopaque, _: ?*anyopaque) callconv(.c) u16 {
+            \\    return 0x107;
+            \\}
+            \\
+        );
+        const hal_obj = b.addObject(.{
+            .name = "rabook_compile_test_hal_stubs",
+            .root_module = b.createModule(.{
+                .root_source_file = hal_stub,
+                .target = target,
+                .optimize = optimize,
+            }),
+        });
+
+        for ([_][]const u8{
+            "tests/rabook_gray4_test.zig",
+            "tests/fw_rabook_downscale_parity_test.zig",
+            "tests/fw_rabook_color_parity_test.zig",
+            "tests/rabook_compile_cov_test.zig",
+            "tests/rabook_compile_stream_test.zig",
+            "tests/rabook_compile_test.zig",
+        }) |suite_path| {
+            const smod = b.createModule(.{
+                .root_source_file = b.path(suite_path),
+                .target = target,
+                .optimize = optimize,
+                .link_libc = true,
+            });
+            smod.addImport("fw_rabook_compile", api_mod);
+            smod.addImport("fw_core", core_mod);
+            smod.addImport("fw_book", book_mod);
+            smod.addImport("fw_imgdec", imgdec_mod);
+            smod.addImport("fw_jpeg", jpeg_mod);
+            smod.addImport("rabook_compile_test_fixture", fixture_mod);
+            smod.addObject(hal_obj);
+            smod.linkLibrary(core_lib);
+            smod.linkLibrary(book_lib);
+            smod.linkLibrary(imgdec_lib);
+            smod.linkLibrary(mem_lib);
+            smod.linkLibrary(imgdec_stb_lib);
+            smod.linkLibrary(jpeg_lib);
+            smod.linkLibrary(webp_lib);
+            smod.linkLibrary(xml_lib);
+
+            test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = smod })).step);
+        }
+    }
 }

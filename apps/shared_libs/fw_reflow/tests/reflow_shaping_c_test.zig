@@ -7,7 +7,11 @@
 
 const std = @import("std");
 const testing = std.testing;
-const c = @import("c");
+const c = @import("fw_reflow");
+extern fn fw_gfx_init(fb: ?*anyopaque, width: u16, height: u16, format: u8) callconv(.c) u16;
+const k_ra8_gfx_format_rgb888: u8 = 3;
+const k_ra8_gfx_format_argb8888: u8 = 4;
+const k_ra8_ok_u16: u16 = 0;
 
 const TestGlyph = struct {
     cp: u32,
@@ -275,7 +279,7 @@ test "reflow_shaping: combining mark render" {
     try testing.expectEqual(@as(u32, 1), pages);
 
     @memset(&s_fb_a, 0xFF);
-    try testing.expectEqual(c.k_ra8_ok, c.fw_gfx_init(&s_fb_a, k_sh_vp_w, k_sh_vp_h, c.k_ra8_gfx_format_rgb888));
+    try testing.expectEqual(k_ra8_ok_u16, fw_gfx_init(&s_fb_a, k_sh_vp_w, k_sh_vp_h, k_ra8_gfx_format_rgb888));
     try testing.expectEqual(c.k_ra8_ok, c.reflow_render_page(&s_eng_a, 0, null));
 
     const box = scanInk(&s_fb_a, 0, 0, k_sh_vp_w, k_sh_vp_h);
@@ -298,7 +302,7 @@ test "reflow_shaping: arabic RTL link and ZWNJ" {
     try testing.expectEqual(c.k_ra8_ok, c.reflow_init(k_sh_vp_w, k_sh_vp_h, &s_ttf, s_ttf_len, 18, 0x000000, 0x0000FF, &s_eng_a));
     try testing.expectEqual(c.k_ra8_ok, c.reflow_layout_chapter(&s_eng_a, rtl_html, rtl_html.len, &pages));
     @memset(&s_fb_a, 0xFF);
-    try testing.expectEqual(c.k_ra8_ok, c.fw_gfx_init(&s_fb_a, k_sh_vp_w, k_sh_vp_h, c.k_ra8_gfx_format_rgb888));
+    try testing.expectEqual(k_ra8_ok_u16, fw_gfx_init(&s_fb_a, k_sh_vp_w, k_sh_vp_h, k_ra8_gfx_format_rgb888));
     try testing.expectEqual(c.k_ra8_ok, c.reflow_render_page(&s_eng_a, 0, null));
 
     const pbox = scanInk(&s_fb_a, 0, 0, k_sh_vp_w, 40);
@@ -340,7 +344,7 @@ test "reflow_shaping: indic, thai, and cache roundtrip" {
     try testing.expectEqual(c.k_ra8_ok, c.reflow_cache_serialize(&s_eng_a, doc, doc.len, &s_cache_blob, s_cache_blob.len, &wrote));
 
     @memset(&s_fb_a, 0xFF);
-    try testing.expectEqual(c.k_ra8_ok, c.fw_gfx_init(&s_fb_a, k_sh_vp_w, k_sh_vp_h, c.k_ra8_gfx_format_rgb888));
+    try testing.expectEqual(k_ra8_ok_u16, fw_gfx_init(&s_fb_a, k_sh_vp_w, k_sh_vp_h, k_ra8_gfx_format_rgb888));
     try testing.expectEqual(c.k_ra8_ok, c.reflow_render_page(&s_eng_a, 0, null));
 
     const left_matra = scanInk(&s_fb_a, 14, 0, 22, 42);
@@ -351,7 +355,7 @@ test "reflow_shaping: indic, thai, and cache roundtrip" {
     @memset(&s_fb_b, 0xFF);
     try testing.expectEqual(c.k_ra8_ok, c.reflow_init(k_sh_vp_w, k_sh_vp_h, &s_ttf, s_ttf_len, 18, 0x000000, 0x0000FF, &s_eng_b));
     try testing.expectEqual(c.k_ra8_ok, c.reflow_cache_load(&s_eng_b, doc, doc.len, &s_cache_blob, wrote));
-    try testing.expectEqual(c.k_ra8_ok, c.fw_gfx_init(&s_fb_b, k_sh_vp_w, k_sh_vp_h, c.k_ra8_gfx_format_rgb888));
+    try testing.expectEqual(k_ra8_ok_u16, fw_gfx_init(&s_fb_b, k_sh_vp_w, k_sh_vp_h, k_ra8_gfx_format_rgb888));
     try testing.expectEqual(c.k_ra8_ok, c.reflow_render_page(&s_eng_b, 0, null));
     try testing.expectEqualSlices(u8, &s_fb_a, &s_fb_b);
 

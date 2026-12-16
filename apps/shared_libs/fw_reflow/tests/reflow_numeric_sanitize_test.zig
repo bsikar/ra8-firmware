@@ -7,7 +7,7 @@
 
 const std = @import("std");
 const testing = std.testing;
-const c = @import("c");
+const c = @import("fw_reflow");
 
 const k_t_nul: u32 = 0x00;
 const k_t_ctl_last: u32 = 0x1F;

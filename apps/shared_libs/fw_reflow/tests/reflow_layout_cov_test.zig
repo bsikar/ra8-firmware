@@ -5,7 +5,9 @@
 //! (`test_reflow_layout_cov.c` port).
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("fw_reflow");
+extern const k_fixture_ahem: [1]u8;
+extern const k_fixture_ahem_len: u32;
 
 const k_cov_vp_w: u16 = 200;
 const k_cov_vp_h: u16 = 160;
@@ -29,16 +31,16 @@ const s_png_2x2 = [_]u8{
     246, 4,   253, 9,  237, 52,  62,  0,   0,   0,   0,   73,  69,  78,  68,  174, 66,  96, 130,
 };
 
-fn pngLoader(ctx: ?*anyopaque, href: [*c]const u8, href_len: u32, out: [*c][*c]const u8, out_len: [*c]usize) callconv(.c) c.ra8_err_t {
+fn pngLoader(ctx: ?*anyopaque, href: [*]const u8, href_len: c_uint, out: ?*[*]const u8, out_len: ?*usize) callconv(.c) c.ra8_err_t {
     _ = ctx;
     _ = href;
     _ = href_len;
-    out[0] = &s_png_2x2;
-    out_len[0] = s_png_2x2.len;
+    out.?.* = &s_png_2x2;
+    out_len.?.* = s_png_2x2.len;
     return c.k_ra8_ok;
 }
 
-fn failLoader(ctx: ?*anyopaque, href: [*c]const u8, href_len: u32, out: [*c][*c]const u8, out_len: [*c]usize) callconv(.c) c.ra8_err_t {
+fn failLoader(ctx: ?*anyopaque, href: [*]const u8, href_len: c_uint, out: ?*[*]const u8, out_len: ?*usize) callconv(.c) c.ra8_err_t {
     _ = ctx;
     _ = href;
     _ = href_len;
@@ -51,8 +53,8 @@ fn initEng(w: u16, h: u16) c.ra8_err_t {
     return c.reflow_init(
         w,
         h,
-        c.k_fixture_ahem,
-        c.k_fixture_ahem_len,
+        @ptrCast(&k_fixture_ahem),
+        k_fixture_ahem_len,
         k_cov_font_px,
         k_cov_body_color,
         k_cov_link_color,

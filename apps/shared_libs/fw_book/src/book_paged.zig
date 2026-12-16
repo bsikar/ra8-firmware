@@ -24,6 +24,7 @@ const std = @import("std");
 const fw_core = @import("fw_core");
 const fw_mem = @import("fw_mem");
 pub const wire = @import("book_stream_wire.zig");
+const xhtml = @import("book_xhtml.zig");
 
 // ---- ra8_err_t (libs/fw_core/inc/ra8_err.h, enum : uint16_t) --------------
 const ra8_err_t = fw_core.err.ra8_err_t;
@@ -71,42 +72,42 @@ const k_book_xhtml_iter_x: u32 = 4;
 
 /// `fw_vmem_t` stays opaque: the cache lives in libs/fw_mem, still C.
 pub const BookImage = extern struct {
-    id_off: u32,
-    width: u16,
-    height: u16,
-    format: u8,
-    pixel_format: u8,
-    reserved2: u16,
-    data_off: u32,
-    data_size: u32,
-    raw_size: u32,
+    id_off: u32 = 0,
+    width: u16 = 0,
+    height: u16 = 0,
+    format: u8 = 0,
+    pixel_format: u8 = 0,
+    reserved2: u16 = 0,
+    data_off: u32 = 0,
+    data_size: u32 = 0,
+    raw_size: u32 = 0,
 };
 
 pub const BookNode = extern struct {
-    kind: u8,
-    reserved: u8,
-    attr_count: u16,
-    name_off: u32,
-    text_off: u32,
-    first_attr: u32,
-    first_child: u32,
-    next_sibling: u32,
+    kind: u8 = 0,
+    reserved: u8 = 0,
+    attr_count: u16 = 0,
+    name_off: u32 = 0,
+    text_off: u32 = 0,
+    first_attr: u32 = 0,
+    first_child: u32 = 0,
+    next_sibling: u32 = 0,
 };
 
 pub const BookChapter = extern struct {
-    title_off: u32,
-    href_off: u32,
-    root_node: u32,
+    title_off: u32 = 0,
+    href_off: u32 = 0,
+    root_node: u32 = 0,
 };
 
 /// Host-order mirror of `book_src_t` (inc/book_paged.h).
 pub const BookSrc = extern struct {
-    base: ?[*]const u8,
-    vm: ?*anyopaque,
-    object_id: u32,
-    frame_bytes: u32,
-    size: u32,
-    hdr: wire.BookHeader,
+    base: ?[*]const u8 = null,
+    vm: ?*anyopaque = null,
+    object_id: u32 = 0,
+    frame_bytes: u32 = 0,
+    size: u32 = 0,
+    hdr: wire.BookHeader = .{},
 
     comptime {
         const hdr_offset = @sizeOf(?[*]const u8) + @sizeOf(?*anyopaque) + 4 + 4 + 4;
@@ -120,11 +121,11 @@ pub const BookSrc = extern struct {
 
 // The shared leaf seams and the resident fast path live in book_xhtml.zig
 // (RA8FW-1250); the port externs them through the unchanged C ABI.
-extern fn priv_book_is_block(name: [*:0]const u8) callconv(.c) bool;
-extern fn priv_book_emit_text(out: [*]u8, cap: usize, pos: *usize, str: [*:0]const u8, at_break: *bool) callconv(.c) bool;
-extern fn priv_book_emit_break(out: [*]u8, cap: usize, pos: *usize, at_break: *bool) callconv(.c) bool;
-extern fn book_chapter_text(base: [*]const u8, chapter_idx: u32, out: [*]u8, cap: usize, out_len: *usize) callconv(.c) ra8_err_t;
 pub const RealSeams = struct {
+    pub const isBlock = xhtml.priv_book_is_block;
+    pub const emitText = xhtml.priv_book_emit_text;
+    pub const emitBreak = xhtml.priv_book_emit_break;
+    pub const chapterText = xhtml.book_chapter_text;
     pub fn vmemGet(vm: *anyopaque, object_id: u32, offset: u64, out_page: *?*anyopaque) ra8_err_t {
         const pager: *fw_mem.vmem.State = @ptrCast(@alignCast(vm));
         return fw_mem.Pages.get(pager, object_id, offset, out_page).code();
@@ -403,7 +404,7 @@ pub fn For(comptime Seams: type) type {
                     nlen += 1;
                 }
                 buf[nlen] = 0;
-                if (!priv_book_emit_text(out, cap, pos, @ptrCast(&buf), at_break)) {
+                if (!Seams.emitText(out, cap, pos, @ptrCast(&buf), at_break)) {
                     return false; // Output overflow.
                 }
                 if (nlen < chunk) {
@@ -440,8 +441,8 @@ pub fn For(comptime Seams: type) type {
                 return false;
             }
             var ok = true;
-            if (priv_book_is_block(@ptrCast(&tag))) {
-                ok = priv_book_emit_break(out, cap, pos, at_break);
+            if (Seams.isBlock(@ptrCast(&tag))) {
+                ok = Seams.emitBreak(out, cap, pos, at_break);
             }
             if (ok and (sp.* < k_book_xhtml_stack)) {
                 stack[sp.*] = node.first_child; // descend, pre-order
@@ -494,7 +495,7 @@ pub fn For(comptime Seams: type) type {
             }
             // Resident source: delegate to the untouched, byte-identical fast path.
             if (src.?.base != null) {
-                return book_chapter_text(src.?.base.?, chapter_idx, out.?, cap, out_len.?);
+                return Seams.chapterText(src.?.base.?, chapter_idx, out.?, cap, out_len.?);
             }
 
             // Paged source: read the chapter record, then walk the DOM frame-by-frame.
@@ -541,30 +542,30 @@ pub fn For(comptime Seams: type) type {
 
 const prod = For(RealSeams);
 
-pub export fn book_src_resident(out: ?*BookSrc, base: ?*const anyopaque, size: u32) callconv(.c) ra8_err_t {
+pub fn book_src_resident(out: ?*BookSrc, base: ?*const anyopaque, size: u32) callconv(.c) ra8_err_t {
     return prod.book_src_resident(out, base, size);
 }
 
-pub export fn book_src_paged(out: ?*BookSrc, vm: ?*anyopaque, object_id: u32, frame_bytes: u32, size: u32) callconv(.c) ra8_err_t {
+pub fn book_src_paged(out: ?*BookSrc, vm: ?*anyopaque, object_id: u32, frame_bytes: u32, size: u32) callconv(.c) ra8_err_t {
     return prod.book_src_paged(out, vm, object_id, frame_bytes, size);
 }
 
-pub export fn book_src_read(src: ?*const BookSrc, off: u32, dst: ?*anyopaque, len: u32) callconv(.c) ra8_err_t {
+pub fn book_src_read(src: ?*const BookSrc, off: u32, dst: ?*anyopaque, len: u32) callconv(.c) ra8_err_t {
     return prod.book_src_read(src, off, dst, len);
 }
 
-pub export fn book_src_image(src: ?*const BookSrc, idx: u32, out_img: ?*BookImage) callconv(.c) ra8_err_t {
+pub fn book_src_image(src: ?*const BookSrc, idx: u32, out_img: ?*BookImage) callconv(.c) ra8_err_t {
     return prod.book_src_image(src, idx, out_img);
 }
 
-pub export fn book_src_image_rect(src: ?*const BookSrc, img: ?*const BookImage, x: u32, y: u32, w: u32, h: u32, out: ?[*]u8, out_stride: u32) callconv(.c) ra8_err_t {
+pub fn book_src_image_rect(src: ?*const BookSrc, img: ?*const BookImage, x: u32, y: u32, w: u32, h: u32, out: ?[*]u8, out_stride: u32) callconv(.c) ra8_err_t {
     return prod.book_src_image_rect(src, img, x, y, w, h, out, out_stride);
 }
 
-pub export fn book_chapter_text_src(src: ?*const BookSrc, chapter_idx: u32, out: ?[*]u8, cap: usize, out_len: ?*usize) callconv(.c) ra8_err_t {
+pub fn book_chapter_text_src(src: ?*const BookSrc, chapter_idx: u32, out: ?[*]u8, cap: usize, out_len: ?*usize) callconv(.c) ra8_err_t {
     return prod.book_chapter_text_src(src, chapter_idx, out, cap, out_len);
 }
 
-pub export fn book_src_prefetch_chapter(src: ?*const BookSrc, chapter_idx: u32) callconv(.c) ra8_err_t {
+pub fn book_src_prefetch_chapter(src: ?*const BookSrc, chapter_idx: u32) callconv(.c) ra8_err_t {
     return prod.book_src_prefetch_chapter(src, chapter_idx);
 }

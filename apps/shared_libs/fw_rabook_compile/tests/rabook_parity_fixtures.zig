@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Embedded `.epub` and golden `.rabook` parity fixtures loaded via `@embedFile`.
+//! C-ABI exported parity fixture symbols backed by `rabook_parity_fixtures_data`.
 
-pub const parity_epub: []const u8 = @embedFile("fixtures/parity.epub");
-pub const parity_golden: []const u8 = @embedFile("fixtures/parity_golden.rabook");
-pub const parity_golden_noimg: []const u8 = @embedFile("fixtures/parity_golden_noimg.rabook");
-pub const realbook_epub: []const u8 = @embedFile("fixtures/realbook.epub");
-pub const realbook_golden_noimg: []const u8 = @embedFile("fixtures/realbook_golden_noimg.rabook");
+const data = @import("rabook_parity_fixtures_data.zig");
+
+pub const parity_epub: []const u8 = data.parity_epub;
+pub const parity_golden: []const u8 = data.parity_golden;
+pub const parity_golden_noimg: []const u8 = data.parity_golden_noimg;
+pub const realbook_epub: []const u8 = data.realbook_epub;
+pub const realbook_golden_noimg: []const u8 = data.realbook_golden_noimg;
 
 pub export const s_parity_epub: [parity_epub.len]u8 align(4) = parity_epub.*;
 pub export const k_parity_epub_len: u32 = @intCast(parity_epub.len);

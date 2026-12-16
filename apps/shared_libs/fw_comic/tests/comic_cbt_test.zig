@@ -2,7 +2,10 @@
 //! `apps/shared_libs/fw_comic/tests/src/test_comic_cbt.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("fw_comic");
+
+extern fn unarch_xz_fx_cbt(out_len: *usize) callconv(.c) [*]const u8;
+extern fn unarch_xz_fx_crc32(out_len: *usize) callconv(.c) [*]const u8;
 
 const MzZipArchive = extern struct {
     raw: [112]u8 align(8) = @splat(0),
@@ -65,7 +68,7 @@ const tcb_off_version: usize = 263;
 var s_arc: [tcb_arc_cap]u8 = @splat(0);
 var s_arc_len: usize = 0;
 var s_arena: [tcb_arena]u8 align(8) = @splat(0);
-var s_scratch: [tcb_scratch]u8 align(8) = @splat(0);
+var s_scratch: [tcb_scratch]u8 align(16) = @splat(0);
 var s_pages: [tcb_page_cap]c.comic_page_t = @splat(.{});
 var s_names: [tcb_name_cap]u8 = @splat(0);
 var s_out: [tcb_out_cap]u8 = @splat(0);
@@ -181,13 +184,13 @@ fn internalTcbOpenWrapped(comic: *c.comic_t) c.ra8_err_t {
         internalTcbRead,
         null,
         s_arc_len,
-        &s_pages[0],
+        &s_pages,
         tcb_page_cap,
-        &s_names[0],
+        &s_names,
         s_names.len,
-        &s_arena[0],
+        &s_arena,
         s_arena.len,
-        &s_scratch[0],
+        &s_scratch,
         s_scratch.len,
     );
 }
@@ -197,13 +200,13 @@ fn internalTcbAssertTwoPages(comic: *c.comic_t, kind: c.comic_kind_t) !void {
     try std.testing.expectEqual(@as(u32, 2), c.comic_page_count(comic));
     var nb: [tcb_name_cap]u8 = @splat(0);
     var nl: u16 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.comic_page_info(comic, 0, &nb[0], nb.len, &nl, null, null));
+    try std.testing.expectEqual(c.k_ra8_ok, c.comic_page_info(comic, 0, &nb, nb.len, &nl, null, null));
     try std.testing.expectEqualStrings("page1.png", nb[0..9]);
     var got: usize = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.comic_page_read(comic, 0, &s_out[0], s_out.len, &got));
+    try std.testing.expectEqual(c.k_ra8_ok, c.comic_page_read(comic, 0, &s_out, s_out.len, &got));
     try std.testing.expectEqual(@as(usize, 8), got);
     try std.testing.expectEqualStrings("PAGE-ONE", s_out[0..8]);
-    try std.testing.expectEqual(c.k_ra8_ok, c.comic_page_read(comic, 1, &s_out[0], s_out.len, &got));
+    try std.testing.expectEqual(c.k_ra8_ok, c.comic_page_read(comic, 1, &s_out, s_out.len, &got));
     try std.testing.expectEqual(@as(usize, 8), got);
     try std.testing.expectEqualStrings("PAGE-TWO", s_out[0..8]);
     try std.testing.expectEqual(c.k_ra8_ok, c.comic_close(comic));
@@ -214,7 +217,7 @@ test "cbt: bare tar comic opens + extracts" {
     var comic: c.comic_t = .{};
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.comic_open(&comic, internalTcbRead, null, s_arc_len, &s_pages[0], tcb_page_cap, &s_names[0], s_names.len),
+        c.comic_open(&comic, internalTcbRead, null, s_arc_len, &s_pages, tcb_page_cap, &s_names, s_names.len),
     );
     try internalTcbAssertTwoPages(&comic, c.k_comic_kind_cbt);
 
@@ -222,7 +225,7 @@ test "cbt: bare tar comic opens + extracts" {
     s_arc_len = tcb_non_archive_bytes;
     try std.testing.expectEqual(
         c.k_ra8_err_not_supported,
-        c.comic_open(&comic, internalTcbRead, null, s_arc_len, &s_pages[0], tcb_page_cap, &s_names[0], s_names.len),
+        c.comic_open(&comic, internalTcbRead, null, s_arc_len, &s_pages, tcb_page_cap, &s_names, s_names.len),
     );
 }
 
@@ -234,14 +237,16 @@ test "cbt: gzip- and xz-wrapped comics open" {
     try std.testing.expectEqual(c.k_ra8_ok, internalTcbOpenWrapped(&comic));
     try internalTcbAssertTwoPages(&comic, c.k_comic_kind_cbt);
 
-    @memcpy(s_arc[0..c.k_fx_xz_cbt_len], c.k_fx_xz_cbt[0..c.k_fx_xz_cbt_len]);
-    s_arc_len = c.k_fx_xz_cbt_len;
+    var cbt_len: usize = 0;
+    const cbt_ptr = unarch_xz_fx_cbt(&cbt_len);
+    @memcpy(s_arc[0..cbt_len], cbt_ptr[0..cbt_len]);
+    s_arc_len = cbt_len;
     try std.testing.expectEqual(c.k_ra8_ok, internalTcbOpenWrapped(&comic));
     try internalTcbAssertTwoPages(&comic, c.k_comic_kind_cbt);
 
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
-        c.comic_open_wrapped(&comic, internalTcbRead, null, s_arc_len, &s_pages[0], tcb_page_cap, &s_names[0], s_names.len, &s_arena[0], s_arena.len, null, 0),
+        c.comic_open_wrapped(&comic, internalTcbRead, null, s_arc_len, &s_pages, tcb_page_cap, &s_names, s_names.len, &s_arena, s_arena.len, null, 0),
     );
 
     var zip: MzZipArchive = .{};
@@ -262,7 +267,7 @@ test "cbt: gzip- and xz-wrapped comics open" {
 
 fn internalTcbOpenFull(
     comic: ?*c.comic_t,
-    read_fn: c.comic_read_fn,
+    read_fn: ?c.comic_read_fn,
     file_len: u64,
     arena: ?[*]u8,
     arena_len: usize,
@@ -272,13 +277,13 @@ fn internalTcbOpenFull(
         read_fn,
         null,
         file_len,
-        &s_pages[0],
+        &s_pages,
         tcb_page_cap,
-        &s_names[0],
+        &s_names,
         s_names.len,
         arena,
         arena_len,
-        &s_scratch[0],
+        &s_scratch,
         s_scratch.len,
     );
 }
@@ -290,7 +295,9 @@ fn internalTcbBombs(comic: *c.comic_t) !void {
     try std.testing.expectEqual(c.k_ra8_err_decomp_depth, internalTcbOpenWrapped(comic));
     try std.testing.expectEqual(c.k_comic_kind_none, c.comic_kind(comic));
 
-    try internalTcbGzipWrap(c.k_fx_xz_crc32[0..c.k_fx_xz_crc32_len]);
+    var crc_len: usize = 0;
+    const crc_ptr = unarch_xz_fx_crc32(&crc_len);
+    try internalTcbGzipWrap(crc_ptr[0..crc_len]);
     try std.testing.expectEqual(c.k_ra8_err_decomp_depth, internalTcbOpenWrapped(comic));
 
     try internalTcbGzipWrap("not an archive at all, promise!!"[0..32]);
@@ -344,7 +351,7 @@ test "cbt: open/extract reject a dead tar walker" {
     var got: usize = 1;
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_state,
-        c.priv_comic_cbt_extract(&comic, &p, &s_out[0], s_out.len, &got),
+        c.priv_comic_cbt_extract(&comic, &p, &s_out, s_out.len, &got),
     );
     try std.testing.expectEqual(@as(usize, 0), got);
 }

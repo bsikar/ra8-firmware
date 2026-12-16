@@ -4,7 +4,11 @@
 //! Unit tests for `apps/shared_libs/fw_reflow` (`test_reflow.c` port).
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("fw_reflow");
+extern fn fw_gfx_init(fb: ?*anyopaque, width: u16, height: u16, format: u8) callconv(.c) u16;
+const k_ra8_gfx_format_rgb888: u8 = 3;
+const k_ra8_gfx_format_argb8888: u8 = 4;
+const k_ra8_ok_u16: u16 = 0;
 const u = @import("reflow_v1_test_util.zig");
 
 var s_fb: [u.k_test_fb_pixels]u32 = @splat(0);
@@ -13,8 +17,8 @@ var s_closed: c.reflow_t = std.mem.zeroes(c.reflow_t);
 fn bindGfx() !void {
     @memset(&s_fb, 0);
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        c.fw_gfx_init(&s_fb, u.k_test_viewport_w, u.k_test_viewport_h, c.k_ra8_gfx_format_argb8888),
+        k_ra8_ok_u16,
+        fw_gfx_init(&s_fb, u.k_test_viewport_w, u.k_test_viewport_h, k_ra8_gfx_format_argb8888),
     );
 }
 

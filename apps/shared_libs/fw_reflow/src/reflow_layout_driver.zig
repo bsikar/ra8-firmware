@@ -293,7 +293,7 @@ pub fn reflow_close(engine: ?*ReflowEngine) callconv(.c) c_int {
     return k_ra8_ok;
 }
 
-pub export fn reflow_set_image_loader(
+pub fn reflow_set_image_loader(
     engine: ?*ReflowEngine,
     loader: ?ReflowLoaderFn,
     ctx: ?*anyopaque,
@@ -311,7 +311,7 @@ pub export fn reflow_set_image_loader(
     return k_ra8_ok;
 }
 
-pub export fn reflow_set_css_loader(engine: ?*ReflowEngine, loader: ?ReflowLoaderFn, ctx: ?*anyopaque) callconv(.c) c_int {
+pub fn reflow_set_css_loader(engine: ?*ReflowEngine, loader: ?ReflowLoaderFn, ctx: ?*anyopaque) callconv(.c) c_int {
     if (engine == null) {
         return k_ra8_err_null_ptr;
     }
@@ -390,7 +390,7 @@ pub fn reflow_set_font_size(engine: ?*ReflowEngine, new_font_px: u16) callconv(.
 }
 
 /// Implementation of `reflow_bind_font()` -- validate then swap.
-pub export fn reflow_bind_font(engine: ?*ReflowEngine, font_data: ?[*]const u8, font_len: usize) callconv(.c) c_int {
+pub fn reflow_bind_font(engine: ?*ReflowEngine, font_data: ?[*]const u8, font_len: usize) callconv(.c) c_int {
     if ((engine == null) or (font_data == null)) {
         return k_ra8_err_null_ptr;
     }
@@ -433,7 +433,7 @@ pub export fn reflow_bind_font(engine: ?*ReflowEngine, font_data: ?[*]const u8, 
 }
 
 /// Implementation of `reflow_register_face()` -- validate then append.
-pub export fn reflow_register_face(
+pub fn reflow_register_face(
     engine: ?*ReflowEngine,
     css_face_idx: u8,
     blob: ?[*]const u8,
@@ -484,12 +484,18 @@ pub export fn reflow_register_face(
 const build_options = @import("reflow_build_options");
 
 comptime {
-    if (!build_options.reflow_v2_engine) {
-        @export(&reflow_run_layout, .{ .name = "reflow_run_layout" });
-        @export(&reflow_init, .{ .name = "reflow_init" });
-        @export(&reflow_close, .{ .name = "reflow_close" });
-        @export(&reflow_layout_chapter, .{ .name = "reflow_layout_chapter" });
-        @export(&reflow_get_page_count, .{ .name = "reflow_get_page_count" });
-        @export(&reflow_set_font_size, .{ .name = "reflow_set_font_size" });
+    if (build_options.emit_c_abi) {
+        @export(&reflow_set_image_loader, .{ .name = "reflow_set_image_loader" });
+        @export(&reflow_set_css_loader, .{ .name = "reflow_set_css_loader" });
+        @export(&reflow_bind_font, .{ .name = "reflow_bind_font" });
+        @export(&reflow_register_face, .{ .name = "reflow_register_face" });
+        if (!build_options.reflow_v2_engine) {
+            @export(&reflow_run_layout, .{ .name = "reflow_run_layout" });
+            @export(&reflow_init, .{ .name = "reflow_init" });
+            @export(&reflow_close, .{ .name = "reflow_close" });
+            @export(&reflow_layout_chapter, .{ .name = "reflow_layout_chapter" });
+            @export(&reflow_get_page_count, .{ .name = "reflow_get_page_count" });
+            @export(&reflow_set_font_size, .{ .name = "reflow_set_font_size" });
+        }
     }
 }

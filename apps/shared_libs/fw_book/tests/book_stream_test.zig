@@ -25,20 +25,6 @@ const k_stream_hdr_crc: usize = 96;
 /// test module links no C archive, so the stub mirrors book.c's algorithm
 /// (reflected 0xEDB88320, init and final XOR 0xFFFFFFFF, check value
 /// 0xCBF43926 over "123456789").
-export fn priv_book_crc32_extend(crc: u32, data: [*]const u8, len: usize) callconv(.c) u32 {
-    var state = crc ^ 0xFFFFFFFF;
-    var i: usize = 0;
-    while (i < len) : (i += 1) {
-        state ^= data[i];
-        var bit: u8 = 0;
-        while (bit < 8) : (bit += 1) {
-            const mask = (state & 1) * 0xEDB88320;
-            state = (state >> 1) ^ mask;
-        }
-    }
-    return state ^ 0xFFFFFFFF;
-}
-
 // ---- Built-in-memory RABOOK1 blobs ----------------------------------------
 
 /// The interned-string pool every blob shares: offset 0 is the empty-string
@@ -99,7 +85,7 @@ const Blob = struct {
 };
 
 fn crc32(data: []const u8) u32 {
-    return priv_book_crc32_extend(0, data.ptr, data.len);
+    return stream.book.priv_book_crc32_extend(0, data.ptr, data.len);
 }
 
 fn chapterRec(title: u32, id: u32, root: u32) [12]u8 {

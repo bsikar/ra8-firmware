@@ -6,6 +6,10 @@
 
 const std = @import("std");
 const t = @import("comic_types");
+const cbz = @import("comic_cbz.zig");
+const cbr = @import("comic_cbr.zig");
+const cbt = @import("comic_cbt.zig");
+const fw_rar = @import("fw_rar.zig");
 
 const s_tag_comic: [:0]const u8 = "comic";
 
@@ -39,7 +43,7 @@ fn internalIsImageExt(name: [*]const u8, len: u16) bool {
     return false;
 }
 
-pub export fn priv_comic_is_page_name(name: ?[*]const u8, len: u16) callconv(.c) bool {
+pub fn priv_comic_is_page_name(name: ?[*]const u8, len: u16) callconv(.c) bool {
     const n = name orelse return false;
     if (len == 0) return false;
     var base: usize = 0;
@@ -55,7 +59,7 @@ pub export fn priv_comic_is_page_name(name: ?[*]const u8, len: u16) callconv(.c)
     return internalIsImageExt(n, len);
 }
 
-pub export fn priv_comic_page_add(
+pub fn priv_comic_page_add(
     c: ?*t.Comic,
     name: ?[*]const u8,
     name_len: u16,
@@ -156,20 +160,20 @@ fn internalOpenDetect(comic: *t.Comic) t.ra8_err_t {
         comic.stream.read = comic.read;
         comic.stream.ctx = comic.ctx;
         comic.stream.size = comic.size;
-        return t.priv_comic_cbz_open(comic);
+        return cbz.priv_comic_cbz_open(comic);
     }
-    if (t.fw_rar_open(&comic.rar, comic.read, comic.ctx, comic.size) == t.k_ra8_ok) {
+    if (fw_rar.fw_rar_open(&comic.rar, comic.read, comic.ctx, comic.size) == t.k_ra8_ok) {
         comic.kind = t.k_comic_kind_cbr;
-        return t.priv_comic_cbr_open(comic);
+        return cbr.priv_comic_cbr_open(comic);
     }
     if (t.unarch_tar_open(&comic.tar, comic.read, comic.ctx, comic.size, null) == t.k_ra8_ok) {
         comic.kind = t.k_comic_kind_cbt;
-        return t.priv_comic_cbt_open(comic);
+        return cbt.priv_comic_cbt_open(comic);
     }
     return t.k_ra8_err_not_supported;
 }
 
-pub export fn comic_open(
+pub fn comic_open(
     c: ?*t.Comic,
     read: ?t.ComicReadFn,
     ctx: ?*anyopaque,
@@ -223,7 +227,7 @@ pub export fn comic_open(
     return t.k_ra8_ok;
 }
 
-pub export fn comic_page_info(
+pub fn comic_page_info(
     c: ?*const t.Comic,
     page: u32,
     name_buf: ?[*]u8,
@@ -256,7 +260,7 @@ pub export fn comic_page_info(
     return t.k_ra8_ok;
 }
 
-pub export fn comic_page_read(
+pub fn comic_page_read(
     c: ?*t.Comic,
     page: u32,
     buf: ?[*]u8,
@@ -282,21 +286,21 @@ pub export fn comic_page_read(
     const pages = comic.pages orelse return t.k_ra8_err_invalid_state;
     const p = &pages[page];
     if (comic.kind == t.k_comic_kind_cbz) {
-        return t.priv_comic_cbz_extract(comic, p, out_buf, cap, out_got);
+        return cbz.priv_comic_cbz_extract(comic, p, out_buf, cap, out_got);
     }
     if (comic.kind == t.k_comic_kind_cbt) {
-        return t.priv_comic_cbt_extract(comic, p, out_buf, cap, out_got);
+        return cbt.priv_comic_cbt_extract(comic, p, out_buf, cap, out_got);
     }
-    return t.priv_comic_cbr_extract(comic, p, out_buf, cap, out_got);
+    return cbr.priv_comic_cbr_extract(comic, p, out_buf, cap, out_got);
 }
 
-pub export fn comic_close(c: ?*t.Comic) callconv(.c) t.ra8_err_t {
+pub fn comic_close(c: ?*t.Comic) callconv(.c) t.ra8_err_t {
     const comic = c orelse {
         t.logError(s_tag_comic, "close: null c");
         return t.k_ra8_err_null_ptr;
     };
     if (comic.kind == t.k_comic_kind_cbz) {
-        _ = t.priv_comic_cbz_close(comic);
+        _ = cbz.priv_comic_cbz_close(comic);
     }
     comic.kind = t.k_comic_kind_none;
     comic.page_count = 0;

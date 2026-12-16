@@ -147,7 +147,7 @@ fn writeTable(
 }
 
 /// Write an RBKC chunk-compressed container around a flat RABOOK1 stream.
-pub export fn fw_rabook_container_write(
+pub fn fw_rabook_container_write(
     read_opt: ?t.FlatReadFn,
     read_ctx: ?*anyopaque,
     flat_len: u32,

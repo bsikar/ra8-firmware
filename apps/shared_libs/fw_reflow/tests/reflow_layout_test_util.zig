@@ -5,7 +5,9 @@
 //! `reflow_layout_flow_mcdc_test` (`reflow_layout_test_util.h` port).
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("fw_reflow");
+extern const k_fixture_ahem: [1]u8;
+extern const k_fixture_ahem_len: u32;
 
 pub var s_eng: c.reflow_t = std.mem.zeroes(c.reflow_t);
 
@@ -94,34 +96,34 @@ const s_junk = [_]u8{ 1, 2, 3, 4, 5, 6, 7, 8 };
 
 pub fn testImageLoader(
     ctx: ?*anyopaque,
-    href: [*c]const u8,
-    href_len: u32,
-    out_bytes: [*c][*c]const u8,
-    out_len: [*c]usize,
+    href: [*]const u8,
+    href_len: c_uint,
+    out_bytes: ?*[*]const u8,
+    out_len: ?*usize,
 ) callconv(.c) c.ra8_err_t {
     _ = ctx;
     _ = href;
     _ = href_len;
     switch (s_loader_select) {
         .png_2x2 => {
-            out_bytes[0] = &s_png_2x2;
-            out_len[0] = s_png_2x2.len;
+            out_bytes.?.* = &s_png_2x2;
+            out_len.?.* = s_png_2x2.len;
         },
         .junk => {
-            out_bytes[0] = &s_junk;
-            out_len[0] = s_junk.len;
+            out_bytes.?.* = &s_junk;
+            out_len.?.* = s_junk.len;
         },
         .bmp_zero_w => {
-            out_bytes[0] = &s_bmp_zero_w;
-            out_len[0] = s_bmp_zero_w.len;
+            out_bytes.?.* = &s_bmp_zero_w;
+            out_len.?.* = s_bmp_zero_w.len;
         },
         .bmp_zero_h => {
-            out_bytes[0] = &s_bmp_zero_h;
-            out_len[0] = s_bmp_zero_h.len;
+            out_bytes.?.* = &s_bmp_zero_h;
+            out_len.?.* = s_bmp_zero_h.len;
         },
         .tall => {
-            out_bytes[0] = &s_png_tall;
-            out_len[0] = s_png_tall.len;
+            out_bytes.?.* = &s_png_tall;
+            out_len.?.* = s_png_tall.len;
         },
     }
     return c.k_ra8_ok;
@@ -133,8 +135,8 @@ pub fn initEngine(w: u16, h: u16) !void {
         c.reflow_init(
             w,
             h,
-            c.k_fixture_ahem,
-            c.k_fixture_ahem_len,
+            @ptrCast(&k_fixture_ahem),
+            k_fixture_ahem_len,
             k_font_px,
             k_body_color,
             k_link_color,

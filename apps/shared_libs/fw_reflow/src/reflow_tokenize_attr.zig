@@ -27,6 +27,8 @@ const std = @import("std");
 const abi = @import("reflow_parse_abi.zig");
 const lex = @import("reflow_tokenize_lex.zig");
 const css = @import("reflow_css.zig");
+const css_cascade = @import("reflow_css_cascade.zig");
+const build_options = @import("reflow_build_options");
 
 const ReflowEngine = abi.ReflowEngine;
 const CssElement = abi.CssElement;
@@ -43,8 +45,7 @@ const k_reflow_style_bold: u8 = 1;
 const k_reflow_style_italic: u8 = 2;
 const k_ra8_css_set_family: u8 = 1 << 7;
 
-// The CSS library's sheet side (rules + cascade) stays C: face matching.
-extern fn ra8_css_match_face(sheet: *const CssSheet, family: [*]const u8, family_len: u16, want_bold: bool, want_italic: bool) callconv(.c) i16;
+const ra8_css_match_face = css_cascade.ra8_css_match_face;
 
 // ---- Quoted-attribute scanning + value capture ----
 
@@ -244,11 +245,13 @@ pub fn priv_reflow_tok_resolve_face_slot(engine: *const ReflowEngine, comp: *con
 }
 
 comptime {
-    @export(&priv_reflow_tok_find_attr, .{ .name = "priv_reflow_tok_find_attr" });
-    @export(&priv_reflow_tok_capture_attr, .{ .name = "priv_reflow_tok_capture_attr" });
-    @export(&priv_reflow_tok_css_element, .{ .name = "priv_reflow_tok_css_element" });
-    @export(&priv_reflow_tok_css_inline, .{ .name = "priv_reflow_tok_css_inline" });
-    @export(&priv_reflow_tok_intern_link, .{ .name = "priv_reflow_tok_intern_link" });
-    @export(&priv_reflow_tok_rel_is_stylesheet, .{ .name = "priv_reflow_tok_rel_is_stylesheet" });
-    @export(&priv_reflow_tok_resolve_face_slot, .{ .name = "priv_reflow_tok_resolve_face_slot" });
+    if (build_options.emit_c_abi) {
+        @export(&priv_reflow_tok_find_attr, .{ .name = "priv_reflow_tok_find_attr" });
+        @export(&priv_reflow_tok_capture_attr, .{ .name = "priv_reflow_tok_capture_attr" });
+        @export(&priv_reflow_tok_css_element, .{ .name = "priv_reflow_tok_css_element" });
+        @export(&priv_reflow_tok_css_inline, .{ .name = "priv_reflow_tok_css_inline" });
+        @export(&priv_reflow_tok_intern_link, .{ .name = "priv_reflow_tok_intern_link" });
+        @export(&priv_reflow_tok_rel_is_stylesheet, .{ .name = "priv_reflow_tok_rel_is_stylesheet" });
+        @export(&priv_reflow_tok_resolve_face_slot, .{ .name = "priv_reflow_tok_resolve_face_slot" });
+    }
 }

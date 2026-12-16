@@ -73,7 +73,7 @@ fn appendImageDescriptor(
 }
 
 /// Initialise a RABOOK1 builder context over caller-owned arenas.
-pub export fn rabook_compile_init(ctx_opt: ?*t.Ctx, buf_opt: ?*const t.Buffers) callconv(.c) t.ra8_err_t {
+pub fn rabook_compile_init(ctx_opt: ?*t.Ctx, buf_opt: ?*const t.Buffers) callconv(.c) t.ra8_err_t {
     const ctx = ctx_opt orelse {
         t.logError(s_tag, "ctx is NULL");
         return t.k_ra8_err_null_ptr;
@@ -91,7 +91,7 @@ pub export fn rabook_compile_init(ctx_opt: ?*t.Ctx, buf_opt: ?*const t.Buffers) 
 }
 
 /// Intern or deduplicate a NUL-terminated string in the builder string pool.
-pub export fn fw_rabook_intern(ctx_opt: ?*t.Ctx, str_opt: ?[*:0]const u8) callconv(.c) u32 {
+pub fn fw_rabook_intern(ctx_opt: ?*t.Ctx, str_opt: ?[*:0]const u8) callconv(.c) u32 {
     const ctx = ctx_opt orelse return t.k_book_nil;
     const str_ptr = str_opt orelse {
         ctx.failed = true;
@@ -132,7 +132,7 @@ pub export fn fw_rabook_intern(ctx_opt: ?*t.Ctx, str_opt: ?[*:0]const u8) callco
 }
 
 /// Append an element node with optional contiguous attribute records.
-pub export fn fw_rabook_add_element(
+pub fn fw_rabook_add_element(
     ctx_opt: ?*t.Ctx,
     name_off: u32,
     attrs_opt: ?[*]const t.BookAttr,
@@ -174,7 +174,7 @@ pub export fn fw_rabook_add_element(
 }
 
 /// Append a text leaf node referencing an interned string offset.
-pub export fn fw_rabook_add_text(ctx_opt: ?*t.Ctx, text_off: u32) callconv(.c) u32 {
+pub fn fw_rabook_add_text(ctx_opt: ?*t.Ctx, text_off: u32) callconv(.c) u32 {
     const ctx = ctx_opt orelse return t.k_book_nil;
     if (ctx.failed) return t.k_book_nil;
     if (ctx.node_count >= ctx.buf.node_cap) {
@@ -201,7 +201,7 @@ pub export fn fw_rabook_add_text(ctx_opt: ?*t.Ctx, text_off: u32) callconv(.c) u
 }
 
 /// Link `child` as `parent`'s `first_child`.
-pub export fn fw_rabook_link_child(ctx_opt: ?*t.Ctx, parent: u32, child: u32) callconv(.c) t.ra8_err_t {
+pub fn fw_rabook_link_child(ctx_opt: ?*t.Ctx, parent: u32, child: u32) callconv(.c) t.ra8_err_t {
     const ctx = ctx_opt orelse {
         t.logError(s_tag, "ctx is NULL");
         return t.k_ra8_err_null_ptr;
@@ -219,7 +219,7 @@ pub export fn fw_rabook_link_child(ctx_opt: ?*t.Ctx, parent: u32, child: u32) ca
 }
 
 /// Link `next_sibling` as `previous_node`'s `next_sibling`.
-pub export fn fw_rabook_link_sibling(
+pub fn fw_rabook_link_sibling(
     ctx_opt: ?*t.Ctx,
     previous_node: u32,
     next_sibling: u32,
@@ -241,7 +241,7 @@ pub export fn fw_rabook_link_sibling(
 }
 
 /// Append a chapter descriptor pointing at its root DOM node.
-pub export fn fw_rabook_add_chapter(
+pub fn fw_rabook_add_chapter(
     ctx_opt: ?*t.Ctx,
     title_off: u32,
     href_off: u32,
@@ -268,7 +268,7 @@ pub export fn fw_rabook_add_chapter(
 }
 
 /// Append an image descriptor and copy its payload into `buf.image_pool`.
-pub export fn fw_rabook_add_image(
+pub fn fw_rabook_add_image(
     ctx_opt: ?*t.Ctx,
     id_off: u32,
     width: u16,
@@ -310,7 +310,7 @@ pub export fn fw_rabook_add_image(
 }
 
 /// Reserve an external image-pool span and append its image descriptor.
-pub export fn fw_rabook_add_image_external(
+pub fn fw_rabook_add_image_external(
     ctx_opt: ?*t.Ctx,
     id_off: u32,
     width: u16,
@@ -352,7 +352,7 @@ pub export fn fw_rabook_add_image_external(
 }
 
 /// Append a stylesheet record.
-pub export fn fw_rabook_add_stylesheet(
+pub fn fw_rabook_add_stylesheet(
     ctx_opt: ?*t.Ctx,
     source_off: u32,
     scope_chapter: u32,
@@ -377,7 +377,7 @@ pub export fn fw_rabook_add_stylesheet(
 }
 
 /// Record header metadata string offsets and cover image index.
-pub export fn fw_rabook_set_metadata(
+pub fn fw_rabook_set_metadata(
     ctx_opt: ?*t.Ctx,
     title_off: u32,
     author_off: u32,

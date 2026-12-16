@@ -160,7 +160,7 @@ test "prefetch forwards the visible window and the pan direction" {
     try std.testing.expectEqual(@as(u16, 3), T.pf_req.tile_rows);
     try std.testing.expectEqual(tiles.native_level, T.pf_req.zoom);
     try std.testing.expectEqual(@as(u16, 4), T.pf_req.max_tiles);
-    try std.testing.expectEqual(@as(u8, @backingInt(zoom.Pan.down)), @intFromEnum(T.pf_req.dir));
+    try std.testing.expectEqual(@as(u8, @backingInt(zoom.Pan.down)), @backingInt(T.pf_req.dir));
     try std.testing.expectEqual(@as(u16, 7), warmed);
 }
 

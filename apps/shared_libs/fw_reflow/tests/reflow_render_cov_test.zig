@@ -6,7 +6,12 @@
 
 const std = @import("std");
 const testing = std.testing;
-const c = @import("c");
+const c = @import("fw_reflow");
+extern fn fw_gfx_init(fb: ?*anyopaque, width: u16, height: u16, format: u8) callconv(.c) u16;
+const k_ra8_gfx_format_rgb888: u8 = 3;
+const k_ra8_gfx_format_argb8888: u8 = 4;
+const k_ra8_ok_u16: u16 = 0;
+const test_build_options = @import("test_build_options");
 
 const k_rc_vp_w: u16 = 240;
 const k_rc_vp_h: u16 = 180;
@@ -34,16 +39,16 @@ const s_png_2x2 = [_]u8{
 
 fn pngLoader(
     ctx: ?*anyopaque,
-    href: [*c]const u8,
-    href_len: u32,
-    out: [*c][*c]const u8,
-    out_len: [*c]usize,
+    href: [*]const u8,
+    href_len: c_uint,
+    out: ?*[*]const u8,
+    out_len: ?*usize,
 ) callconv(.c) c.ra8_err_t {
     _ = ctx;
     _ = href;
     _ = href_len;
-    out.* = &s_png_2x2;
-    out_len.* = s_png_2x2.len;
+    out.?.* = &s_png_2x2;
+    out_len.?.* = s_png_2x2.len;
     return c.k_ra8_ok;
 }
 
@@ -53,10 +58,10 @@ const s_svg_cover =
 
 fn svgLoader(
     ctx: ?*anyopaque,
-    href: [*c]const u8,
-    href_len: u32,
-    out: [*c][*c]const u8,
-    out_len: [*c]usize,
+    href: [*]const u8,
+    href_len: c_uint,
+    out: ?*[*]const u8,
+    out_len: ?*usize,
 ) callconv(.c) c.ra8_err_t {
     _ = ctx;
     var is_svg = false;
@@ -65,11 +70,11 @@ fn svgLoader(
         is_svg = std.mem.eql(u8, tail, ".svg");
     }
     if (is_svg) {
-        out.* = s_svg_cover;
-        out_len.* = s_svg_cover.len;
+        out.?.* = s_svg_cover;
+        out_len.?.* = s_svg_cover.len;
     } else {
-        out.* = &s_png_2x2;
-        out_len.* = s_png_2x2.len;
+        out.?.* = &s_png_2x2;
+        out_len.?.* = s_png_2x2.len;
     }
     return c.k_ra8_ok;
 }
@@ -80,24 +85,24 @@ const s_svg_shapes =
 
 fn svgShapesLoader(
     ctx: ?*anyopaque,
-    href: [*c]const u8,
-    href_len: u32,
-    out: [*c][*c]const u8,
-    out_len: [*c]usize,
+    href: [*]const u8,
+    href_len: c_uint,
+    out: ?*[*]const u8,
+    out_len: ?*usize,
 ) callconv(.c) c.ra8_err_t {
     _ = ctx;
     _ = href;
     _ = href_len;
-    out.* = s_svg_shapes;
-    out_len.* = s_svg_shapes.len;
+    out.?.* = s_svg_shapes;
+    out_len.?.* = s_svg_shapes.len;
     return c.k_ra8_ok;
 }
 
 fn loadFont() bool {
     if (s_font_loaded) return s_font_len > 0;
     s_font_loaded = true;
-    if (@hasDecl(c, "RA8_TEST_REPO_ROOT")) {
-        const p = c.RA8_TEST_REPO_ROOT ++ "/libs/fw_fonts/literata_latin1.ttf";
+    {
+        const p = test_build_options.repo_root ++ "/libs/fw_fonts/literata_latin1.ttf";
         if (std.Io.Dir.cwd().readFile(std.testing.io, p, &s_font)) |slice| {
             s_font_len = slice.len;
             return s_font_len > 0;
@@ -134,7 +139,7 @@ fn initEngine() c.ra8_err_t {
 
 fn bindClearFb() !void {
     @memset(&s_fb, 0);
-    try testing.expectEqual(c.k_ra8_ok, c.fw_gfx_init(&s_fb, k_rc_vp_w, k_rc_vp_h, c.k_ra8_gfx_format_rgb888));
+    try testing.expectEqual(k_ra8_ok_u16, fw_gfx_init(&s_fb, k_rc_vp_w, k_rc_vp_h, k_ra8_gfx_format_rgb888));
 }
 
 fn fbHasDrawnPixel() bool {
