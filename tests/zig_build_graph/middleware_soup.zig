@@ -79,7 +79,7 @@ pub const nimble = Middleware{
     .soup_asm_dirs = &.{},
     .replaced_basenames = &.{},
     .project_sources = &.{},
-    .private_include_dirs = &.{ "libs/fw_core/inc", "libs/ra8_hal/inc" },
+    .private_include_dirs = &.{},
     .public_include_dirs = &.{},
     .public_system_include_dirs = &.{
         "gen:ra8_ble_host:ble_headers",
@@ -95,23 +95,10 @@ pub const nimble = Middleware{
         .{
             .path = "libs/ra8_ble_host/src/ble_hci_ra8_ble.zig",
             .cpu = &std.Target.arm.cpu.cortex_m85,
-            .c_headers = &.{
-                "ble_hci_ra8_ble.h",
-                "syscfg/syscfg.h",
-                "os/os_mbuf.h",
-                "nimble/transport.h",
-                "ra8_ble.h",
-                "ra8_err.h",
-                "tx_api.h",
-            },
         },
         .{
             .path = "libs/ra8_ble_host/src/nimble_npl_threadx.zig",
             .cpu = &std.Target.arm.cpu.cortex_m85,
-            .c_headers = &.{
-                "nimble_npl_threadx.h",
-                "tx_api.h",
-            },
         },
     },
     .link_objects = true,

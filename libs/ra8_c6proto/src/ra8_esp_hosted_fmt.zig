@@ -4,14 +4,13 @@
 //! Bounded freestanding printf-subset formatter for the esp-hosted log bridge.
 
 const std = @import("std");
-const c = @import("c");
-const va = @import("va_compat.zig");
+const abi = @import("esp_hosted_abi");
 
 const digits_lower = "0123456789abcdef";
 const digits_upper = "0123456789ABCDEF";
-const digits_max: usize = c.k_ra8_esp_hosted_fmt_digits_max;
-const width_max: u16 = @intCast(c.k_ra8_esp_hosted_fmt_width_max);
-const spec_max: u8 = @intCast(c.k_ra8_esp_hosted_fmt_spec_max);
+const digits_max: usize = abi.k_ra8_esp_hosted_fmt_digits_max;
+const width_max: u16 = abi.k_ra8_esp_hosted_fmt_width_max;
+const spec_max: u8 = abi.k_ra8_esp_hosted_fmt_spec_max;
 
 const Cursor = struct {
     out: [*]u8,
@@ -69,11 +68,11 @@ fn isSupportedConv(conv: u8) bool {
 
 pub export fn priv_ra8_esp_hosted_fmt_parse(
     after_percent_opt: ?[*:0]const u8,
-    out_opt: ?*c.ra8_esp_hosted_fmt_spec_t,
+    out_opt: ?*abi.FmtSpec,
 ) callconv(.c) bool {
     const text = after_percent_opt orelse return false;
     const out = out_opt orelse return false;
-    out.* = std.mem.zeroes(c.ra8_esp_hosted_fmt_spec_t);
+    out.* = .{};
 
     var used: u8 = 0;
     for (0..spec_max) |_| {
@@ -94,16 +93,16 @@ pub export fn priv_ra8_esp_hosted_fmt_parse(
     }
     out.width = @intCast(width);
 
-    out.len = c.k_ra8_esp_hosted_fmt_len_int;
+    out.len = .int;
     if (text[used] == 'z') {
-        out.len = c.k_ra8_esp_hosted_fmt_len_size;
+        out.len = .size;
         used += 1;
     } else if (text[used] == 'l') {
         if (text[used + 1] == 'l') {
-            out.len = c.k_ra8_esp_hosted_fmt_len_llong;
+            out.len = .llong;
             used += 2;
         } else {
-            out.len = c.k_ra8_esp_hosted_fmt_len_long;
+            out.len = .long;
             used += 1;
         }
     }
@@ -116,33 +115,25 @@ pub export fn priv_ra8_esp_hosted_fmt_parse(
     return true;
 }
 
-inline fn nextUnsigned(ap: *std.builtin.VaList, len_mod: c.ra8_esp_hosted_fmt_len_t) u64 {
-    if (len_mod == c.k_ra8_esp_hosted_fmt_len_llong) {
-        return @intCast(@cVaArg(ap, c_ulonglong));
-    }
-    if (len_mod == c.k_ra8_esp_hosted_fmt_len_long) {
-        return @intCast(@cVaArg(ap, c_ulong));
-    }
-    if (len_mod == c.k_ra8_esp_hosted_fmt_len_size) {
-        return @intCast(@cVaArg(ap, usize));
-    }
-    return @intCast(@cVaArg(ap, c_uint));
+inline fn nextUnsigned(ap: *std.builtin.VaList, len_mod: abi.FmtLen) u64 {
+    return switch (len_mod) {
+        .llong => @intCast(@cVaArg(ap, c_ulonglong)),
+        .long => @intCast(@cVaArg(ap, c_ulong)),
+        .size => @intCast(@cVaArg(ap, usize)),
+        .int => @intCast(@cVaArg(ap, c_uint)),
+    };
 }
 
-inline fn nextSigned(ap: *std.builtin.VaList, len_mod: c.ra8_esp_hosted_fmt_len_t) i64 {
-    if (len_mod == c.k_ra8_esp_hosted_fmt_len_llong) {
-        return @intCast(@cVaArg(ap, c_longlong));
-    }
-    if (len_mod == c.k_ra8_esp_hosted_fmt_len_long) {
-        return @intCast(@cVaArg(ap, c_long));
-    }
-    if (len_mod == c.k_ra8_esp_hosted_fmt_len_size) {
-        return @intCast(@cVaArg(ap, isize));
-    }
-    return @intCast(@cVaArg(ap, c_int));
+inline fn nextSigned(ap: *std.builtin.VaList, len_mod: abi.FmtLen) i64 {
+    return switch (len_mod) {
+        .llong => @intCast(@cVaArg(ap, c_longlong)),
+        .long => @intCast(@cVaArg(ap, c_long)),
+        .size => @intCast(@cVaArg(ap, isize)),
+        .int => @intCast(@cVaArg(ap, c_int)),
+    };
 }
 
-fn emitToken(cur: *Cursor, spec: *const c.ra8_esp_hosted_fmt_spec_t, token: [*]const u8, token_len: u16) void {
+fn emitToken(cur: *Cursor, spec: *const abi.FmtSpec, token: [*]const u8, token_len: u16) void {
     const pad_count: u16 = if (spec.width > token_len) spec.width - token_len else 0;
     const pad_ch: u8 = if (spec.zero_pad and !spec.left_justify) '0' else ' ';
 
@@ -157,7 +148,7 @@ fn boundedLen(text: [*:0]const u8) u16 {
     return len;
 }
 
-inline fn emitConv(cur: *Cursor, spec: *const c.ra8_esp_hosted_fmt_spec_t, ap: *std.builtin.VaList) void {
+inline fn emitConv(cur: *Cursor, spec: *const abi.FmtSpec, ap: *std.builtin.VaList) void {
     var digits: [digits_max + 2]u8 = @splat(0);
     switch (spec.conv) {
         '%' => cur.put('%'),
@@ -200,7 +191,7 @@ pub export fn priv_ra8_esp_hosted_fmt_vformat(
     out_opt: ?[*]u8,
     cap: u32,
     fmt_opt: ?[*:0]const u8,
-    ap_in: va.CValistParam,
+    ap_in: abi.va.CValistParam,
 ) callconv(.c) u32 {
     const out = out_opt orelse return 0;
     if (cap == 0) return 0;
@@ -210,7 +201,7 @@ pub export fn priv_ra8_esp_hosted_fmt_vformat(
     };
 
     var cur = Cursor{ .out = out, .cap = cap };
-    var ap = va.copy(ap_in);
+    var ap = abi.va.copy(ap_in);
     defer @cVaEnd(&ap);
 
     var pos: usize = 0;
@@ -222,7 +213,7 @@ pub export fn priv_ra8_esp_hosted_fmt_vformat(
             cur.put(ch);
             continue;
         }
-        var spec: c.ra8_esp_hosted_fmt_spec_t = undefined;
+        var spec: abi.FmtSpec = undefined;
         if (!priv_ra8_esp_hosted_fmt_parse(fmt + pos, &spec)) {
             cur.put('%');
             continue;
