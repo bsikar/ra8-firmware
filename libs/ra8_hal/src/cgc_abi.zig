@@ -27,6 +27,9 @@ const Regs = struct {
     pub fn writeSys8(_: Regs, off: usize, val: u8) void {
         sysPtr(u8, off).* = val;
     }
+    pub fn readSys16(_: Regs, off: usize) u16 {
+        return sysPtr(u16, off).*;
+    }
     pub fn writeSys16(_: Regs, off: usize, val: u16) void {
         sysPtr(u16, off).* = val;
     }
@@ -78,6 +81,10 @@ export fn priv_ra8_cgc_wait_oscsf_clear(bit: u8) u16 {
 
 export fn ra8_cgc_init() u16 {
     return cgc.init(Regs{}, Ops{}, &state);
+}
+
+export fn ra8_cgc_npuclk_init() u16 {
+    return cgc.initNpuclk(Regs{}, Ops{});
 }
 
 export fn ra8_cgc_use_hoco() u16 {

@@ -49,7 +49,7 @@ with no tests and no apps is exactly the gap this page exists to make visible.
 | `ra8_ble` | 0 | 1 | 14 | 0 | 0 |
 | `ra8_canfd` | 0 | 1 | 18 | 0 | 0 |
 | `ra8_ceu` | 0 | 3 | 27 | 0 | 0 |
-| `ra8_cgc` | 0 | 1 | 12 | 0 | 0 |
+| `ra8_cgc` | 0 | 1 | 13 | 0 | 0 |
 | `ra8_crc` | 0 | 1 | 8 | 0 | 0 |
 | `ra8_dac_b` | 0 | 1 | 12 | 0 | 0 |
 | `ra8_dma` | 0 | 1 | 7 | 0 | 0 |
