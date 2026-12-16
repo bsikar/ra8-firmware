@@ -7,7 +7,8 @@
 //! every bind; larger atlases fail visibly instead of acquiring heap or mappings.
 
 const std = @import("std");
-const c = @import("c");
+const abi = @import("viewer_abi");
+const posix = @import("ra8_posix");
 
 pub const panic = std.debug.no_panic;
 
@@ -23,10 +24,10 @@ const ViewerOptions = struct {
     headless: bool = false,
 };
 
-var s_viewer_composition: [k_viewer_composition_bytes]u8 align(@alignOf(c.max_align_t)) = @splat(0);
+var s_viewer_composition: [k_viewer_composition_bytes]u8 align(abi.k_c_max_align) = @splat(0);
 
-fn internalUsage(output: ?*c.ra8_io_stream_t, executable: ?[*:0]const u8) void {
-    _ = c.priv_viewer_output_usage(output, executable);
+fn internalUsage(output: ?*abi.ra8_io_stream_t, executable: ?[*:0]const u8) void {
+    _ = abi.priv_viewer_output_usage(output, executable);
 }
 
 fn internalParseArguments(argc: c_int, argv: [*]?[*:0]u8, options: *ViewerOptions) bool {
@@ -64,59 +65,59 @@ fn internalClampPage(page: u32, count: u32) u32 {
 }
 
 fn internalReportCapacity(
-    output: ?*c.ra8_io_stream_t,
+    output: ?*abi.ra8_io_stream_t,
     subject: [*:0]const u8,
-    report: *const c.ra8_viewer_workspace_report_t,
+    report: *const abi.ra8_viewer_workspace_report_t,
 ) void {
-    _ = c.priv_viewer_output_capacity(output, subject, report.required_bytes, report.supplied_bytes);
+    _ = abi.priv_viewer_output_capacity(output, subject, report.required_bytes, report.supplied_bytes);
 }
 
 fn internalReportContainer(
-    diagnostic: ?*c.ra8_io_stream_t,
-    reader: ?*c.ra8_viewer_reader_t,
+    diagnostic: ?*abi.ra8_io_stream_t,
+    reader: ?*abi.ra8_viewer_reader_t,
     page: u32,
 ) void {
-    var name: c.fw_imgdec_name_t = std.mem.zeroes(c.fw_imgdec_name_t);
-    if (c.ra8_viewer_page_container(reader, page, &name) == c.k_ra8_ok) {
-        _ = c.priv_viewer_output_container(diagnostic, page, name.ext, name.mime);
+    var name: abi.fw_imgdec_name_t = std.mem.zeroes(abi.fw_imgdec_name_t);
+    if (abi.ra8_viewer_page_container(reader, page, &name) == abi.k_ra8_ok) {
+        _ = abi.priv_viewer_output_container(diagnostic, page, name.ext, name.mime);
     }
 }
 
 fn internalRenderPage(
-    reader: ?*c.ra8_viewer_reader_t,
+    reader: ?*abi.ra8_viewer_reader_t,
     options: *const ViewerOptions,
     page: u32,
-    diagnostic: ?*c.ra8_io_stream_t,
+    diagnostic: ?*abi.ra8_io_stream_t,
 ) bool {
-    const err = c.ra8_viewer_render_page(reader, page);
-    if (err != c.k_ra8_ok) {
-        _ = c.priv_viewer_output_index_error(diagnostic, "render page ", page, err);
+    const err = abi.ra8_viewer_render_page(reader, page);
+    if (err != abi.k_ra8_ok) {
+        _ = abi.priv_viewer_output_index_error(diagnostic, "render page ", page, err);
         internalReportContainer(diagnostic, reader, page);
         return false;
     }
     if (options.dump_ppm) |ppm_path| {
-        if (c.ra8_viewer_dump_ppm(reader, ppm_path) != c.k_ra8_ok) {
-            _ = c.priv_viewer_output_text(diagnostic, "dump ppm failed\n");
+        if (abi.ra8_viewer_dump_ppm(reader, ppm_path) != abi.k_ra8_ok) {
+            _ = abi.priv_viewer_output_text(diagnostic, "dump ppm failed\n");
             return false;
         }
-        _ = c.priv_viewer_output_wrote(diagnostic, ppm_path);
+        _ = abi.priv_viewer_output_wrote(diagnostic, ppm_path);
     }
     return true;
 }
 
 fn internalDumpTile(
-    reader: ?*c.ra8_viewer_reader_t,
+    reader: ?*abi.ra8_viewer_reader_t,
     tile: u32,
     path: [*:0]const u8,
     workspace: ?*anyopaque,
     workspace_bytes: usize,
-    diagnostic: ?*c.ra8_io_stream_t,
+    diagnostic: ?*abi.ra8_io_stream_t,
 ) bool {
     var width: u32 = 0;
     var height: u32 = 0;
     var pixels: ?[*]u16 = null;
-    var report: c.ra8_viewer_workspace_report_t = std.mem.zeroes(c.ra8_viewer_workspace_report_t);
-    const err = c.ra8_viewer_render_tile565(
+    var report: abi.ra8_viewer_workspace_report_t = std.mem.zeroes(abi.ra8_viewer_workspace_report_t);
+    const err = abi.ra8_viewer_render_tile565(
         reader,
         tile,
         workspace,
@@ -126,37 +127,37 @@ fn internalDumpTile(
         @ptrCast(&pixels),
         &report,
     );
-    if (err != c.k_ra8_ok) {
-        if (err == c.k_ra8_err_invalid_size) {
+    if (err != abi.k_ra8_ok) {
+        if (err == abi.k_ra8_err_invalid_size) {
             internalReportCapacity(diagnostic, "tile", &report);
         }
-        _ = c.priv_viewer_output_index_error(diagnostic, "render tile ", tile, err);
+        _ = abi.priv_viewer_output_index_error(diagnostic, "render tile ", tile, err);
         internalReportContainer(diagnostic, reader, tile);
         return false;
     }
-    const write_error = c.ra8_viewer_write_ppm565(pixels, width, height, path);
-    if (write_error != c.k_ra8_ok) {
-        _ = c.priv_viewer_output_error(diagnostic, "write tile ppm", write_error);
+    const write_error = abi.ra8_viewer_write_ppm565(pixels, width, height, path);
+    if (write_error != abi.k_ra8_ok) {
+        _ = abi.priv_viewer_output_error(diagnostic, "write tile ppm", write_error);
         return false;
     }
-    _ = c.priv_viewer_output_tile(diagnostic, tile, width, height, path);
+    _ = abi.priv_viewer_output_tile(diagnostic, tile, width, height, path);
     return true;
 }
 
 fn internalRunWindow(
-    reader: ?*c.ra8_viewer_reader_t,
+    reader: ?*abi.ra8_viewer_reader_t,
     workspace: ?*anyopaque,
     workspace_bytes: usize,
-    diagnostic: ?*c.ra8_io_stream_t,
+    diagnostic: ?*abi.ra8_io_stream_t,
 ) c_int {
-    var requirements: c.ra8_viewer_view_requirements_t = std.mem.zeroes(c.ra8_viewer_view_requirements_t);
-    if (c.ra8_viewer_view_requirements(reader, &requirements) != c.k_ra8_ok) {
-        _ = c.priv_viewer_output_text(diagnostic, "no window (headless host?); use --headless --dump-ppm PATH\n");
+    var requirements: abi.ra8_viewer_view_requirements_t = std.mem.zeroes(abi.ra8_viewer_view_requirements_t);
+    if (abi.ra8_viewer_view_requirements(reader, &requirements) != abi.k_ra8_ok) {
+        _ = abi.priv_viewer_output_text(diagnostic, "no window (headless host?); use --headless --dump-ppm PATH\n");
         return 1;
     }
-    var view: ?*c.ra8_viewer_view_t = null;
-    var report: c.ra8_viewer_workspace_report_t = std.mem.zeroes(c.ra8_viewer_workspace_report_t);
-    const err = c.ra8_viewer_view_open(
+    var view: ?*abi.ra8_viewer_view_t = null;
+    var report: abi.ra8_viewer_workspace_report_t = std.mem.zeroes(abi.ra8_viewer_workspace_report_t);
+    const err = abi.ra8_viewer_view_open(
         &view,
         reader,
         "RA8 Viewer",
@@ -165,32 +166,32 @@ fn internalRunWindow(
         &requirements,
         &report,
     );
-    if (err != c.k_ra8_ok) {
-        if (err == c.k_ra8_err_invalid_size) {
+    if (err != abi.k_ra8_ok) {
+        if (err == abi.k_ra8_err_invalid_size) {
             internalReportCapacity(diagnostic, "view", &report);
         }
-        _ = c.priv_viewer_output_text(diagnostic, "no window (headless host?); use --headless --dump-ppm PATH\n");
+        _ = abi.priv_viewer_output_text(diagnostic, "no window (headless host?); use --headless --dump-ppm PATH\n");
         return 1;
     }
-    const frame: c.struct_timespec = .{ .tv_sec = 0, .tv_nsec = k_viewer_frame_ns };
-    while (!c.ra8_viewer_view_pump(view)) {
-        _ = c.nanosleep(&frame, null);
+    const frame: std.c.timespec = if (@hasField(std.c.timespec, "sec")) .{ .sec = 0, .nsec = k_viewer_frame_ns } else .{ .tv_sec = 0, .tv_nsec = k_viewer_frame_ns };
+    while (!abi.ra8_viewer_view_pump(view)) {
+        _ = std.c.nanosleep(&frame, null);
     }
-    c.ra8_viewer_view_close(view);
+    abi.ra8_viewer_view_close(view);
     return 0;
 }
 
 fn internalLogSink(context: ?*anyopaque, byte: u8) callconv(.c) void {
-    _ = c.ra8_io_stream_putc(@ptrCast(@alignCast(context)), byte);
+    _ = abi.ra8_io_stream_putc(@ptrCast(@alignCast(context)), byte);
 }
 
 fn internalExecute(
-    reader: ?*c.ra8_viewer_reader_t,
-    requirements: *const c.ra8_viewer_reader_requirements_t,
+    reader: ?*abi.ra8_viewer_reader_t,
+    requirements: *const abi.ra8_viewer_reader_requirements_t,
     options: *const ViewerOptions,
     page: u32,
-    composition: *c.fw_arena_t,
-    diagnostic: ?*c.ra8_io_stream_t,
+    composition: *abi.fw_arena_t,
+    diagnostic: ?*abi.ra8_io_stream_t,
 ) c_int {
     if (requirements.required_bytes > s_viewer_composition.len) {
         return 1;
@@ -198,23 +199,23 @@ fn internalExecute(
     var reader_span: ?*anyopaque = null;
     var scratch: ?*anyopaque = null;
     var scratch_bytes: u32 = 0;
-    if (c.fw_arena_carve(
+    if (abi.fw_arena_carve(
         composition,
         @intCast(requirements.required_bytes),
-        @alignOf(c.max_align_t),
+        abi.k_c_max_align,
         &reader_span,
-    ) != c.k_ra8_ok) {
+    ) != abi.k_ra8_ok) {
         return 1;
     }
     if (reader_span != @as(?*anyopaque, &s_viewer_composition)) {
         return 1;
     }
-    if (c.fw_arena_carve_remaining(
+    if (abi.fw_arena_carve_remaining(
         composition,
-        @alignOf(c.max_align_t),
+        abi.k_c_max_align,
         &scratch,
         &scratch_bytes,
-    ) != c.k_ra8_ok) {
+    ) != abi.k_ra8_ok) {
         return 1;
     }
     if (options.dump_tile >= 0) {
@@ -234,56 +235,56 @@ fn internalExecute(
     return internalRunWindow(reader, scratch, scratch_bytes, diagnostic);
 }
 
-fn internalRunViewer(argc: c_int, argv: [*]?[*:0]u8, host: *c.ra8_host_t) c_int {
+fn internalRunViewer(argc: c_int, argv: [*]?[*:0]u8, host: *posix.ra8_host_t) c_int {
     var options: ViewerOptions = .{};
     if (!internalParseArguments(argc, argv, &options)) {
-        internalUsage(host.diagnostic, argv[0]);
+        internalUsage(@ptrCast(host.diagnostic), argv[0]);
         return 2;
     }
-    var requirements: c.ra8_viewer_reader_requirements_t = std.mem.zeroes(c.ra8_viewer_reader_requirements_t);
-    var err = c.ra8_viewer_reader_requirements(options.path, &requirements);
-    if (err != c.k_ra8_ok) {
-        _ = c.priv_viewer_output_open_error(host.diagnostic, options.path, err);
+    var requirements: abi.ra8_viewer_reader_requirements_t = std.mem.zeroes(abi.ra8_viewer_reader_requirements_t);
+    var err = abi.ra8_viewer_reader_requirements(options.path, &requirements);
+    if (err != abi.k_ra8_ok) {
+        _ = abi.priv_viewer_output_open_error(@ptrCast(host.diagnostic), options.path, err);
         return 1;
     }
-    var reader: ?*c.ra8_viewer_reader_t = null;
-    var report: c.ra8_viewer_workspace_report_t = std.mem.zeroes(c.ra8_viewer_workspace_report_t);
-    err = c.ra8_viewer_reader_bind(
+    var reader: ?*abi.ra8_viewer_reader_t = null;
+    var report: abi.ra8_viewer_workspace_report_t = std.mem.zeroes(abi.ra8_viewer_workspace_report_t);
+    err = abi.ra8_viewer_reader_bind(
         &reader,
         &s_viewer_composition,
         s_viewer_composition.len,
         &requirements,
         &report,
     );
-    if (err != c.k_ra8_ok) {
-        internalReportCapacity(host.diagnostic, "reader", &report);
-        _ = c.priv_viewer_output_open_error(host.diagnostic, options.path, err);
+    if (err != abi.k_ra8_ok) {
+        internalReportCapacity(@ptrCast(host.diagnostic), "reader", &report);
+        _ = abi.priv_viewer_output_open_error(@ptrCast(host.diagnostic), options.path, err);
         return 1;
     }
-    err = c.ra8_viewer_open(reader, options.path);
-    if (err != c.k_ra8_ok) {
-        _ = c.priv_viewer_output_open_error(host.diagnostic, options.path, err);
+    err = abi.ra8_viewer_open(reader, options.path);
+    if (err != abi.k_ra8_ok) {
+        _ = abi.priv_viewer_output_open_error(@ptrCast(host.diagnostic), options.path, err);
         return 1;
     }
-    const count = c.ra8_viewer_page_count(reader);
+    const count = abi.ra8_viewer_page_count(reader);
     const page = internalClampPage(options.page, count);
-    _ = c.priv_viewer_output_opened(host.diagnostic, options.path, count);
-    const status = internalExecute(reader, &requirements, &options, page, &host.arena, host.diagnostic);
-    c.ra8_viewer_close(reader);
+    _ = abi.priv_viewer_output_opened(@ptrCast(host.diagnostic), options.path, count);
+    const status = internalExecute(reader, &requirements, &options, page, @ptrCast(&host.arena), @ptrCast(host.diagnostic));
+    abi.ra8_viewer_close(reader);
     return status;
 }
 
 pub export fn main(argc: c_int, argv: [*]?[*:0]u8) callconv(.c) c_int {
-    var host: c.ra8_host_t = std.mem.zeroes(c.ra8_host_t);
-    var host_cfg: c.ra8_host_cfg_t = std.mem.zeroes(c.ra8_host_cfg_t);
+    var host: posix.ra8_host_t = std.mem.zeroes(posix.ra8_host_t);
+    var host_cfg: posix.ra8_host_cfg_t = std.mem.zeroes(posix.ra8_host_cfg_t);
     host_cfg.arena_base = &s_viewer_composition;
     host_cfg.arena_bytes = @intCast(s_viewer_composition.len);
     host_cfg.bind_streams = true;
-    if (c.ra8_host_open(&host, &host_cfg) != c.k_ra8_ok) {
+    if (posix.abi.ra8_host_open(&host, &host_cfg) != abi.k_ra8_ok) {
         return 1;
     }
-    c.ra8_log_set_byte_sink(internalLogSink, host.diagnostic);
+    abi.ra8_log_set_byte_sink(internalLogSink, @ptrCast(host.diagnostic));
     const status = internalRunViewer(argc, argv, &host);
-    _ = c.ra8_host_close(&host);
+    _ = posix.abi.ra8_host_close(&host);
     return status;
 }

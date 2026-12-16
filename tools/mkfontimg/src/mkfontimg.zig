@@ -4,8 +4,11 @@
 //! Build an atomic FAT16 font image through bounded filesystem streaming.
 
 const std = @import("std");
-const c = @import("c");
+const fw_core = @import("fw_core");
+const fw_fs = @import("fw_fs");
 const host = @import("mkfontimg_host.zig");
+
+const err = fw_core.err;
 
 const k_block_size: u32 = 512;
 const k_blocks_fat16: u32 = 8 * 1024;
@@ -38,7 +41,7 @@ fn buildFat16Bpb(sector: *[k_block_size]u8) void {
     sector[511] = 0xAA;
 }
 
-fn mountImage(image_out: []const u8, h: *c.mkfontimg_host_t, mount: *?*c.ra8_fs_mount_t) bool {
+fn mountImage(image_out: []const u8, h: *host.Host, mount: *?*fw_fs.Mount) bool {
     if (!host.begin(image_out, k_blocks_fat16, k_block_size, h)) return false;
     var sector: [k_block_size]u8 = undefined;
     buildFat16Bpb(&sector);
@@ -46,15 +49,15 @@ fn mountImage(image_out: []const u8, h: *c.mkfontimg_host_t, mount: *?*c.ra8_fs_
         host.abort(h);
         return false;
     }
-    if (c.ra8_fs_mount(&h.backend, mount) != c.k_ra8_ok or h.disk.io_failed) {
+    if (fw_fs.abi.ra8_fs_mount(&h.backend, mount) != err.k_ra8_ok or h.disk.io_failed) {
         host.abort(h);
         return false;
     }
     return true;
 }
 
-fn finishImage(h: *c.mkfontimg_host_t, mount: *c.ra8_fs_mount_t) bool {
-    if (c.ra8_fs_unmount(mount) != c.k_ra8_ok or h.disk.io_failed) {
+fn finishImage(h: *host.Host, mount: *fw_fs.Mount) bool {
+    if (fw_fs.abi.ra8_fs_unmount(mount) != err.k_ra8_ok or h.disk.io_failed) {
         host.abort(h);
         return false;
     }
@@ -62,8 +65,8 @@ fn finishImage(h: *c.mkfontimg_host_t, mount: *c.ra8_fs_mount_t) bool {
 }
 
 fn runBlank(image_out: []const u8) u8 {
-    var h: c.mkfontimg_host_t = undefined;
-    var mount: ?*c.ra8_fs_mount_t = null;
+    var h: host.Host = .{};
+    var mount: ?*fw_fs.Mount = null;
     if (!mountImage(image_out, &h, &mount) or !finishImage(&h, mount.?)) {
         host.diag("mkfontimg: blank image generation failed; destination preserved\n");
         return 1;
@@ -75,15 +78,15 @@ fn runBlank(image_out: []const u8) u8 {
 }
 
 fn runFont(font_in: [:0]const u8, image_out: []const u8, card_name: [:0]const u8) u8 {
-    var h: c.mkfontimg_host_t = undefined;
-    var mount: ?*c.ra8_fs_mount_t = null;
+    var h: host.Host = .{};
+    var mount: ?*fw_fs.Mount = null;
     if (!mountImage(image_out, &h, &mount)) {
         host.diag("mkfontimg: cannot create or mount safe output\n");
         return 1;
     }
     var font_bytes: u64 = 0;
     if (!host.copy(&h, mount.?, font_in.ptr, card_name.ptr, k_font_min_bytes, k_font_cap, &font_bytes)) {
-        _ = c.ra8_fs_unmount(mount.?);
+        _ = fw_fs.abi.ra8_fs_unmount(mount.?);
         host.abort(&h);
         host.diag("mkfontimg: font changed, is invalid, or could not be copied exactly: ");
         host.diag(font_in);

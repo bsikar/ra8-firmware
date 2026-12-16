@@ -188,20 +188,18 @@ fn readPackageOrRepoFile(
         try dir.readFileAlloc(std.testing.io, repo_rel, allocator, .limited(1024 * 1024));
 }
 
-test "reader header declares device-portable source API and pragma once" {
+test "reader sources declare device-portable source API without C headers" {
     const allocator = std.testing.allocator;
-    const reader_h = try readPackageOrRepoFile(
+    const reader_zig = try readPackageOrRepoFile(
         allocator,
-        "inc/ra8_viewer_reader.h",
-        "tools/rabook_viewer/inc/ra8_viewer_reader.h",
+        "src/ra8_viewer_reader.zig",
+        "tools/rabook_viewer/src/ra8_viewer_reader.zig",
     );
-    defer allocator.free(reader_h);
+    defer allocator.free(reader_zig);
 
-    try std.testing.expect(std.mem.indexOf(u8, reader_h, "#pragma once") != null);
-    try std.testing.expect(std.mem.indexOf(u8, reader_h, "extern \"C\"") != null);
-    try std.testing.expect(std.mem.indexOf(u8, reader_h, "ra8_viewer_classify_path") != null);
-    try std.testing.expect(std.mem.indexOf(u8, reader_h, "ra8_viewer_reader_requirements_source") != null);
-    try std.testing.expect(std.mem.indexOf(u8, reader_h, "ra8_viewer_open_source") != null);
+    try std.testing.expect(std.mem.indexOf(u8, reader_zig, "ra8_viewer_classify_path") != null);
+    try std.testing.expect(std.mem.indexOf(u8, reader_zig, "ra8_viewer_reader_requirements_source") != null);
+    try std.testing.expect(std.mem.indexOf(u8, reader_zig, "ra8_viewer_open_source") != null);
 }
 
 test "production surface gate enforces non-vacuity and forbids heap and POSIX leaks" {
@@ -359,29 +357,16 @@ fn buildTwoChapterFlatRabook(allocator: std.mem.Allocator) ![]u8 {
     const o_t1: u32 = 62;
     const o_t2: u32 = 81;
 
+    const fields = [_]u32{
+        1, total_size, 0,       o_title,  o_author,   o_lang,  o_id, nil,
+        2, ch_off,     6,       node_off, 0,          str_off, 0,    str_off,
+        0, str_off,    str_off, str_len,  total_size, 0,
+    };
     @memcpy(buf[0..8], "RABOOK1\x00");
-    std.mem.writeInt(u32, buf[8..12], 1, .little); // format_version
-    std.mem.writeInt(u32, buf[12..16], total_size, .little);
-    std.mem.writeInt(u32, buf[16..20], 0, .little); // flags
-    std.mem.writeInt(u32, buf[20..24], o_title, .little);
-    std.mem.writeInt(u32, buf[24..28], o_author, .little);
-    std.mem.writeInt(u32, buf[28..32], o_lang, .little);
-    std.mem.writeInt(u32, buf[32..36], o_id, .little);
-    std.mem.writeInt(u32, buf[36..40], nil, .little); // cover_image_index
-    std.mem.writeInt(u32, buf[40..44], 2, .little); // chapter_count
-    std.mem.writeInt(u32, buf[44..48], ch_off, .little);
-    std.mem.writeInt(u32, buf[48..52], 6, .little); // node_count
-    std.mem.writeInt(u32, buf[52..56], node_off, .little);
-    std.mem.writeInt(u32, buf[56..60], 0, .little); // attr_count
-    std.mem.writeInt(u32, buf[60..64], str_off, .little); // attr_off
-    std.mem.writeInt(u32, buf[64..68], 0, .little); // stylesheet_count
-    std.mem.writeInt(u32, buf[68..72], str_off, .little); // stylesheet_off
-    std.mem.writeInt(u32, buf[72..76], 0, .little); // image_count
-    std.mem.writeInt(u32, buf[76..80], str_off, .little); // image_off
-    std.mem.writeInt(u32, buf[80..84], str_off, .little);
-    std.mem.writeInt(u32, buf[84..88], str_len, .little);
-    std.mem.writeInt(u32, buf[88..92], total_size, .little); // image_pool_off
-    std.mem.writeInt(u32, buf[92..96], 0, .little); // image_pool_size
+    for (fields, 0..) |val, idx| {
+        const off = 8 + idx * 4;
+        std.mem.writeInt(u32, buf[off..][0..4], val, .little);
+    }
 
     // Chapters: {title_off, href_off, root_node}
     std.mem.writeInt(u32, buf[ch_off + 0 .. ch_off + 4], o_title, .little);
@@ -391,28 +376,30 @@ fn buildTwoChapterFlatRabook(allocator: std.mem.Allocator) ![]u8 {
     std.mem.writeInt(u32, buf[ch_off + 16 .. ch_off + 20], o_ch2, .little);
     std.mem.writeInt(u32, buf[ch_off + 20 .. ch_off + 24], 3, .little);
 
-    const writeNode = struct {
-        fn put(dst: []u8, idx: u32, kind: u8, name_off: u32, text_off: u32, first_child: u32) void {
-            const base = node_off + idx * 24;
-            dst[base] = kind;
-            std.mem.writeInt(u32, dst[base + 4 ..][0..4], name_off, .little);
-            std.mem.writeInt(u32, dst[base + 8 ..][0..4], text_off, .little);
-            std.mem.writeInt(u32, dst[base + 12 ..][0..4], nil, .little);
-            std.mem.writeInt(u32, dst[base + 16 ..][0..4], first_child, .little);
-            std.mem.writeInt(u32, dst[base + 20 ..][0..4], nil, .little);
-        }
-    }.put;
-
-    writeNode(buf, 0, 0, o_body, 0, 1);
-    writeNode(buf, 1, 0, o_p, 0, 2);
-    writeNode(buf, 2, 1, 0, o_t1, nil);
-    writeNode(buf, 3, 0, o_body, 0, 4);
-    writeNode(buf, 4, 0, o_p, 0, 5);
-    writeNode(buf, 5, 1, 0, o_t2, nil);
-
+    populateFlatRabookNodes(buf, node_off, o_body, o_p, o_t1, o_t2, nil);
     const crc = std.hash.Crc32.hash(buf[hdr_bytes..total_size]);
     std.mem.writeInt(u32, buf[96..100], crc, .little);
     return buf;
+}
+
+fn populateFlatRabookNodes(buf: []u8, node_off: u32, o_body: u32, o_p: u32, o_t1: u32, o_t2: u32, nil: u32) void {
+    const nodes = [_][5]u32{
+        .{ 0, o_body, 0, 1, nil },
+        .{ 0, o_p, 0, 2, nil },
+        .{ 1, 0, o_t1, nil, nil },
+        .{ 0, o_body, 0, 4, nil },
+        .{ 0, o_p, 0, 5, nil },
+        .{ 1, 0, o_t2, nil, nil },
+    };
+    for (nodes, 0..) |n, idx| {
+        const base = node_off + @as(u32, @intCast(idx)) * 24;
+        buf[base] = @intCast(n[0]);
+        std.mem.writeInt(u32, buf[base + 4 ..][0..4], n[1], .little);
+        std.mem.writeInt(u32, buf[base + 8 ..][0..4], n[2], .little);
+        std.mem.writeInt(u32, buf[base + 12 ..][0..4], nil, .little);
+        std.mem.writeInt(u32, buf[base + 16 ..][0..4], n[3], .little);
+        std.mem.writeInt(u32, buf[base + 20 ..][0..4], n[4], .little);
+    }
 }
 
 fn ppmHasNonWhiteInk(dir: std.Io.Dir, sub_path: []const u8) !bool {

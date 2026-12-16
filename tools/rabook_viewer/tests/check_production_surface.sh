@@ -20,7 +20,7 @@ posix_hdr_pattern='^[[:space:]]*#[[:space:]]*include[[:space:]]*<(fcntl\.h|unist
 zig_posix_pattern='@cImport|std\.(posix|os|fs|c|Io|process|heap)'
 posix_sym_pattern='[[:space:]]_?(open|open64|openat|openat64|pread|pread64|pwrite|pwrite64|read|write|close|fstat|fstatat|mmap|mmap64|munmap|malloc|calloc|realloc|free)(@[^[:space:]]+)?$'
 
-for dir in "$tool_root/inc" "$tool_root/src"; do
+for dir in "$tool_root/src"; do
   [ -d "$dir" ] || {
     echo "check_production_surface.sh: not a directory: $dir" >&2
     exit 2
@@ -28,7 +28,7 @@ for dir in "$tool_root/inc" "$tool_root/src"; do
 done
 
 # Non-vacuity floor: ensure files were actually scanned.
-scanned=$(find "$tool_root/inc" "$tool_root/src" -type f \( -name '*.zig' -o -name '*.h' \) \
+scanned=$(find "$tool_root/src" -type f \( -name '*.zig' -o -name '*.h' \) \
   -print | wc -l | tr -d '[:space:]')
 if [ "$scanned" -eq 0 ]; then
   echo "check_production_surface.sh: 0 production sources under $tool_root;" \
@@ -38,7 +38,7 @@ fi
 
 set +e
 source_findings=$(grep -EnHr --include='*.zig' --include='*.h' "$source_pattern" \
-  "$tool_root/inc" "$tool_root/src")
+  "$tool_root/src")
 grep_status=$?
 set -e
 if [ "$grep_status" -gt 1 ]; then
@@ -53,9 +53,7 @@ fi
 
 # Portable core TUs must remain free of POSIX descriptor and stdlib/stdio headers.
 for core in \
-  "$tool_root/inc/ra8_viewer_reader.h" \
-  "$tool_root/inc/ra8_viewer_reader_internal.h" \
-  "$tool_root/inc/ra8_viewer_output_internal.h" \
+  "$tool_root/src/viewer_abi.zig" \
   "$tool_root/src/ra8_viewer_reader.zig" \
   "$tool_root/src/ra8_viewer_comic.zig" \
   "$tool_root/src/ra8_viewer_jof.zig" \

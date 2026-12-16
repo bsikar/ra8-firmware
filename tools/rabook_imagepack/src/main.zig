@@ -6,7 +6,7 @@
 //! raw descriptors, injected callbacks, and one named caller workspace.
 
 const std = @import("std");
-const c = @import("c");
+const abi = @import("fmt_abi");
 const internal = @import("internal_types");
 const host_fd = @import("ra8_fmt_host_fd.zig");
 const host_spool = @import("ra8_fmt_host_spool.zig");
@@ -19,8 +19,8 @@ fn rawPanic(msg: []const u8, ra: ?usize) noreturn {
     @branchHint(.cold);
     _ = ra;
     if (msg.len != 0) {
-        _ = c.write(c.STDERR_FILENO, @ptrCast(msg.ptr), msg.len);
-        _ = c.write(c.STDERR_FILENO, "\n", 1);
+        _ = std.c.write(std.c.STDERR_FILENO, @ptrCast(msg.ptr), msg.len);
+        _ = std.c.write(std.c.STDERR_FILENO, "\n", 1);
     }
     @trap();
 }
@@ -76,9 +76,9 @@ fn dispatch(argc: c_int, argv: ?[*]?[*:0]u8, handled: *bool) c_int {
 }
 
 pub export fn main(argc: c_int, argv: ?[*]?[*:0]u8) callconv(.c) c_int {
-    var error_state: internal.fw_fmt_host_fd_sink_t = .{ .fd = c.STDERR_FILENO };
+    var error_state: internal.fw_fmt_host_fd_sink_t = .{ .fd = std.c.STDERR_FILENO };
     const errors = host_fd.priv_fmt_host_fd_sink(&error_state);
-    c.ra8_log_set_byte_sink(host_fd.priv_fmt_host_log_byte, &error_state);
+    abi.ra8_log_set_byte_sink(host_fd.priv_fmt_host_log_byte, &error_state);
     var handled = false;
     const status = dispatch(argc, argv, &handled);
     if (handled) {

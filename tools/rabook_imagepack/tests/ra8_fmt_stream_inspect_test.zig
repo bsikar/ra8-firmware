@@ -6,7 +6,8 @@
 //! verbose sections, insufficient workspaces, and sink failure propagation.
 
 const std = @import("std");
-const c = @import("c");
+const abi = @import("fmt_abi");
+const err = abi.err;
 
 const k_test_atlas_size: usize = 68;
 const k_test_tile_count: usize = 2;
@@ -38,53 +39,54 @@ fn putU32(bytes: []u8, value: u32) void {
 
 fn buildAtlas(atlas: *[k_test_atlas_size]u8) void {
     @memset(atlas, 0);
-    @memcpy(atlas[c.k_jof_ofs_magic..][0..c.k_jof_magic_len], "JOF1");
-    putU16(atlas[c.k_jof_ofs_width..], 2);
-    putU16(atlas[c.k_jof_ofs_height..], 2);
-    putU16(atlas[c.k_jof_ofs_tile_w..], 2);
-    putU16(atlas[c.k_jof_ofs_tile_h..], 1);
-    atlas[c.k_jof_ofs_bpp] = 1;
-    atlas[c.k_jof_ofs_codec] = c.k_jof_codec_raw;
-    putU32(atlas[c.k_jof_ofs_tile_count..], k_test_tile_count);
+    @memcpy(atlas[abi.k_jof_ofs_magic..][0..abi.k_jof_magic_len], "JOF1");
+    putU16(atlas[abi.k_jof_ofs_width..], 2);
+    putU16(atlas[abi.k_jof_ofs_height..], 2);
+    putU16(atlas[abi.k_jof_ofs_tile_w..], 2);
+    putU16(atlas[abi.k_jof_ofs_tile_h..], 1);
+    atlas[abi.k_jof_ofs_bpp] = 1;
+    atlas[abi.k_jof_ofs_codec] = abi.k_jof_codec_raw;
+    putU32(atlas[abi.k_jof_ofs_tile_count..], k_test_tile_count);
     atlas[k_test_payload_a] = 1;
     atlas[k_test_payload_a + 1] = 2;
     atlas[k_test_payload_b] = 3;
     atlas[k_test_payload_b + 1] = 4;
     putU32(atlas[k_test_index..], k_test_payload_a);
-    putU32(atlas[k_test_index + c.k_jof_idx_ofs_length ..], k_test_tile_bytes);
-    putU32(atlas[k_test_index + c.k_jof_index_entry ..], k_test_payload_b);
-    putU32(atlas[k_test_index + c.k_jof_index_entry + c.k_jof_idx_ofs_length ..], k_test_tile_bytes);
-    putU32(atlas[k_test_footer + c.k_jof_ftr_index_off ..], k_test_index);
-    putU32(atlas[k_test_footer + c.k_jof_ftr_tile_count ..], k_test_tile_count);
-    putU32(atlas[k_test_footer + c.k_jof_ftr_total_size ..], k_test_atlas_size);
-    @memcpy(atlas[k_test_footer + c.k_jof_ftr_magic ..][0..c.k_jof_magic_len], "JOFE");
+    putU32(atlas[k_test_index + abi.k_jof_idx_ofs_length ..], k_test_tile_bytes);
+    putU32(atlas[k_test_index + abi.k_jof_index_entry ..], k_test_payload_b);
+    putU32(atlas[k_test_index + abi.k_jof_index_entry + abi.k_jof_idx_ofs_length ..], k_test_tile_bytes);
+    putU32(atlas[k_test_footer + abi.k_jof_ftr_index_off ..], k_test_index);
+    putU32(atlas[k_test_footer + abi.k_jof_ftr_tile_count ..], k_test_tile_count);
+    putU32(atlas[k_test_footer + abi.k_jof_ftr_total_size ..], k_test_atlas_size);
+    @memcpy(atlas[k_test_footer + abi.k_jof_ftr_magic ..][0..abi.k_jof_magic_len], "JOFE");
 }
 
 fn internalRead(
     ctx: ?*anyopaque,
     offset: u64,
-    bytes: [*c]u8,
+    bytes: ?[*]u8,
     len: usize,
-    got: [*c]usize,
-) callconv(.c) c.ra8_err_t {
+    got: ?*usize,
+) callconv(.c) err.ra8_err_t {
     const source: *const TestSource = @ptrCast(@alignCast(ctx.?));
-    got.* = 0;
-    if (offset >= source.bytes.len) return c.k_ra8_ok;
+    const got_ptr = got.?;
+    got_ptr.* = 0;
+    if (offset >= source.bytes.len or bytes == null) return err.k_ra8_ok;
     const off: usize = @intCast(offset);
     const count = @min(source.bytes.len - off, len);
-    @memcpy(bytes[0..count], source.bytes[off .. off + count]);
-    got.* = count;
-    return c.k_ra8_ok;
+    @memcpy(bytes.?[0..count], source.bytes[off .. off + count]);
+    got_ptr.* = count;
+    return err.k_ra8_ok;
 }
 
-fn internalWrite(ctx: ?*anyopaque, bytes: [*c]const u8, len: usize) callconv(.c) c.ra8_err_t {
+fn internalWrite(ctx: ?*anyopaque, bytes: ?[*]const u8, len: usize) callconv(.c) err.ra8_err_t {
     const sink: *TestSink = @ptrCast(@alignCast(ctx.?));
     if (sink.len + len > sink.bytes.len or sink.len + len > sink.fail_at) {
-        return c.k_ra8_fail;
+        return err.k_ra8_fail;
     }
-    @memcpy(sink.bytes[sink.len .. sink.len + len], bytes[0..len]);
+    if (len != 0) @memcpy(sink.bytes[sink.len .. sink.len + len], bytes.?[0..len]);
     sink.len += len;
-    return c.k_ra8_ok;
+    return err.k_ra8_ok;
 }
 
 test "JOF stream inspect golden, verbose, undersized workspace, and sink fault" {
@@ -105,58 +107,39 @@ test "JOF stream inspect golden, verbose, undersized workspace, and sink fault" 
     buildAtlas(&atlas);
 
     var backing: TestSource = .{ .bytes = &atlas };
-    const source: c.fw_fmt_source_t = .{
+    const source: abi.fw_fmt_source_t = .{
         .read_at = internalRead,
         .validate = null,
         .ctx = &backing,
         .size = atlas.len,
     };
-    var records: [k_test_tile_count]c.jof_audit_record_t =
-        std.mem.zeroes([k_test_tile_count]c.jof_audit_record_t);
+    var records: [k_test_tile_count]abi.jof_audit_record_t =
+        std.mem.zeroes([k_test_tile_count]abi.jof_audit_record_t);
     var tile: [k_test_tile_bytes]u8 = @splat(0);
-    var workspace: c.fw_fmt_jof_inspect_workspace_t = .{
+    var workspace: abi.fw_fmt_jof_inspect_workspace_t = .{
         .records = &records,
         .record_cap = k_test_tile_count,
         .tile = &tile,
         .tile_cap = tile.len,
     };
     var sink: TestSink = .{};
-    const report: c.fw_fmt_sink_t = .{
-        .write = internalWrite,
-        .ctx = &sink,
-    };
+    const report: abi.fw_fmt_sink_t = .{ .write = internalWrite, .ctx = &sink };
 
-    // Golden non-verbose report.
-    try std.testing.expectEqual(
-        c.k_ra8_ok,
-        c.fw_fmt_jof_inspect_stream(&source, false, &workspace, &report),
-    );
+    try std.testing.expectEqual(err.k_ra8_ok, abi.fw_fmt_jof_inspect_stream(&source, false, &workspace, &report));
     try std.testing.expectEqualStrings(expected, sink.bytes[0..sink.len]);
 
-    // Verbose section markers.
     sink = .{};
-    try std.testing.expectEqual(
-        c.k_ra8_ok,
-        c.fw_fmt_jof_inspect_stream(&source, true, &workspace, &report),
-    );
+    try std.testing.expectEqual(err.k_ra8_ok, abi.fw_fmt_jof_inspect_stream(&source, true, &workspace, &report));
     try std.testing.expect(std.mem.indexOf(u8, sink.bytes[0..sink.len], "header (32 bytes at +0):") != null);
     try std.testing.expect(std.mem.indexOf(u8, sink.bytes[0..sink.len], "  tile      offset") != null);
 
-    // Undersized tile workspace.
     workspace.tile_cap = k_test_tile_bytes - 1;
     sink = .{};
-    try std.testing.expectEqual(
-        c.k_ra8_err_invalid_size,
-        c.fw_fmt_jof_inspect_stream(&source, false, &workspace, &report),
-    );
+    try std.testing.expectEqual(err.k_ra8_err_invalid_size, abi.fw_fmt_jof_inspect_stream(&source, false, &workspace, &report));
     try std.testing.expectEqual(@as(usize, 0), sink.len);
     workspace.tile_cap = tile.len;
 
-    // Sink failure mid-report.
     sink = .{ .fail_at = k_test_sink_fail_at };
-    try std.testing.expectEqual(
-        c.k_ra8_fail,
-        c.fw_fmt_jof_inspect_stream(&source, false, &workspace, &report),
-    );
+    try std.testing.expectEqual(err.k_ra8_fail, abi.fw_fmt_jof_inspect_stream(&source, false, &workspace, &report));
     try std.testing.expect(sink.len <= k_test_sink_fail_at);
 }

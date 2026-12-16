@@ -5,58 +5,24 @@
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
-const Translator = @import("translate_c").Translator;
-
-const c_header =
-    \\#include <errno.h>
-    \\#include <fcntl.h>
-    \\#include <limits.h>
-    \\#include <stddef.h>
-    \\#include <stdint.h>
-    \\#include <stdio.h>
-    \\#include <string.h>
-    \\#include <sys/stat.h>
-    \\#include <sys/types.h>
-    \\#include <unistd.h>
-    \\#include "ra8_attributes.h"
-    \\#include "ra8_err.h"
-    \\#include "fw_fs.h"
-    \\#include "mkfontimg_internal.h"
-    \\
-;
 
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{ .default_target = ra8_build.hostDefaultTargetQuery(b) });
     const optimize = b.standardOptimizeOption(.{});
 
-    const core_lib = b.dependency("fw_core", .{ .target = target, .optimize = optimize }).artifact("fw_core");
-    const fs_lib = b.dependency("fw_fs", .{ .target = target, .optimize = optimize }).artifact("fw_fs");
-
-    const hdr = b.addWriteFiles().add("mkfontimg_c.h", c_header);
-    const t: Translator = .init(b.dependency("translate_c", .{}), .{
-        .c_source_file = hdr,
-        .target = target,
-        .optimize = optimize,
-        .link_libc = true,
-        .default_init = true,
-    });
-    t.defineCMacro("RA8_OFF_TARGET", "1");
-    t.defineCMacro("static_assert", "_Static_assert");
-    t.defineCMacro("alignas", "_Alignas");
-    t.defineCMacro("alignof", "_Alignof");
-    t.defineCMacro("nullptr", "((void*)0)");
-    t.addIncludePath(core_lib.getEmittedIncludeTree());
-    t.addIncludePath(fs_lib.getEmittedIncludeTree());
-    t.addIncludePath(b.path("inc"));
+    const core_mod = b.dependency("fw_core", .{ .target = target, .optimize = optimize }).module("fw_core");
+    const fs_dep = b.dependency("fw_fs", .{ .target = target, .optimize = optimize });
+    const fs_mod = fs_dep.module("fw_fs");
+    const fs_lib = fs_dep.artifact("fw_fs");
 
     const mod = b.createModule(.{
         .root_source_file = b.path("src/mkfontimg.zig"),
         .target = target,
         .optimize = optimize,
         .link_libc = true,
-        .sanitize_c = .off,
     });
-    mod.addImport("c", t.mod);
+    mod.addImport("fw_core", core_mod);
+    mod.addImport("fw_fs", fs_mod);
     mod.linkLibrary(fs_lib);
 
     const exe = b.addExecutable(.{ .name = "mkfontimg", .root_module = mod });

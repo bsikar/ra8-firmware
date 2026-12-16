@@ -6,18 +6,20 @@
 //! cleanup inside one private temporary directory.
 
 const std = @import("std");
-const c = @import("c");
+const abi = @import("fmt_abi");
+const err = abi.err;
 const internal = @import("internal_types");
 
-const k_test_mode: c.mode_t = 0o600;
+const k_test_mode: std.c.mode_t = 0o600;
 const s_source_bytes = "JOF1!".*;
 const s_output_bytes = "new!\n".*;
 
 fn createFixture(path: [*:0]const u8, bytes: []const u8) bool {
-    const fd = c.open(path, c.O_WRONLY | c.O_CREAT | c.O_TRUNC | c.O_CLOEXEC, k_test_mode);
+    const flags: std.c.O = .{ .ACCMODE = .WRONLY, .CREAT = true, .TRUNC = true, .CLOEXEC = true };
+    const fd = std.c.open(path, flags, k_test_mode);
     if (fd < 0) return false;
-    const okay = c.write(fd, bytes.ptr, bytes.len) == @as(isize, @intCast(bytes.len));
-    return (c.close(fd) == 0) and okay;
+    const okay = std.c.write(fd, bytes.ptr, bytes.len) == @as(isize, @intCast(bytes.len));
+    return (std.c.close(fd) == 0) and okay;
 }
 
 fn checkSourceReads(input: [*:0]const u8, link: [*:0]const u8) !void {
@@ -27,48 +29,48 @@ fn checkSourceReads(input: [*:0]const u8, link: [*:0]const u8) !void {
     var got: usize = 0;
 
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        err.k_ra8_ok,
         internal.priv_fmt_host_source_open(input, s_source_bytes.len, &source),
     );
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        err.k_ra8_ok,
         source.source.read_at.?(source.source.ctx, 0, &readback, readback.len, &got),
     );
     try std.testing.expectEqual(readback.len, got);
     try std.testing.expectEqualStrings(&s_source_bytes, &readback);
     internal.priv_fmt_host_source_close(&source);
 
-    try std.testing.expectEqual(@as(c_int, 0), c.symlink(input, link));
+    try std.testing.expectEqual(@as(c_int, 0), std.c.symlink(input, link));
     try std.testing.expectEqual(
-        c.k_ra8_err_access_denied,
+        err.k_ra8_err_access_denied,
         internal.priv_fmt_host_source_open(link, s_source_bytes.len, &source),
     );
 }
 
 fn checkCommitReplaces(output: [*:0]const u8) !void {
     var state: internal.fw_fmt_host_transaction_t = std.mem.zeroes(internal.fw_fmt_host_transaction_t);
-    var transaction: c.fw_fmt_transaction_t = std.mem.zeroes(c.fw_fmt_transaction_t);
+    var transaction: abi.fw_fmt_transaction_t = .{};
     try std.testing.expect(createFixture(output, &s_source_bytes));
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        err.k_ra8_ok,
         internal.priv_fmt_host_transaction_begin(output, &state, &transaction),
     );
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        transaction.ops.*.append.?(transaction.ctx, &s_output_bytes, s_output_bytes.len),
+        err.k_ra8_ok,
+        transaction.ops.?.append.?(transaction.ctx, &s_output_bytes, s_output_bytes.len),
     );
-    try std.testing.expectEqual(c.k_ra8_ok, transaction.ops.*.commit.?(transaction.ctx));
+    try std.testing.expectEqual(err.k_ra8_ok, transaction.ops.?.commit.?(transaction.ctx));
 
     var source: internal.fw_fmt_host_source_t = std.mem.zeroes(internal.fw_fmt_host_source_t);
     source.fd = -1;
     var readback: [s_output_bytes.len]u8 = @splat(0);
     var got: usize = 0;
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        err.k_ra8_ok,
         internal.priv_fmt_host_source_open(output, s_output_bytes.len, &source),
     );
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        err.k_ra8_ok,
         source.source.read_at.?(source.source.ctx, 0, &readback, readback.len, &got),
     );
     try std.testing.expectEqual(readback.len, got);
@@ -78,17 +80,17 @@ fn checkCommitReplaces(output: [*:0]const u8) !void {
 
 fn checkAbortPublishesNothing(aborted: [*:0]const u8) !void {
     var state: internal.fw_fmt_host_transaction_t = std.mem.zeroes(internal.fw_fmt_host_transaction_t);
-    var transaction: c.fw_fmt_transaction_t = std.mem.zeroes(c.fw_fmt_transaction_t);
+    var transaction: abi.fw_fmt_transaction_t = .{};
     try std.testing.expectEqual(
-        c.k_ra8_ok,
+        err.k_ra8_ok,
         internal.priv_fmt_host_transaction_begin(aborted, &state, &transaction),
     );
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        transaction.ops.*.append.?(transaction.ctx, &s_output_bytes, s_output_bytes.len),
+        err.k_ra8_ok,
+        transaction.ops.?.append.?(transaction.ctx, &s_output_bytes, s_output_bytes.len),
     );
-    transaction.ops.*.abort.?(transaction.ctx);
-    try std.testing.expect(c.access(aborted, c.F_OK) != 0);
+    transaction.ops.?.abort.?(transaction.ctx);
+    try std.testing.expect(std.c.access(aborted, std.c.F_OK) != 0);
 }
 
 test "raw-fd source reads, symlink rejection, atomic commit, and abort cleanup" {
@@ -117,8 +119,8 @@ test "raw-fd source reads, symlink rejection, atomic commit, and abort cleanup" 
     try checkCommitReplaces(output.ptr);
     try checkAbortPublishesNothing(aborted.ptr);
 
-    try std.testing.expectEqual(@as(c_int, 0), c.unlink(link.ptr));
-    try std.testing.expectEqual(@as(c_int, 0), c.unlink(input.ptr));
-    try std.testing.expectEqual(@as(c_int, 0), c.unlink(output.ptr));
-    try std.testing.expectEqual(@as(c_int, 0), c.rmdir(root.ptr));
+    try std.testing.expectEqual(@as(c_int, 0), std.c.unlink(link.ptr));
+    try std.testing.expectEqual(@as(c_int, 0), std.c.unlink(input.ptr));
+    try std.testing.expectEqual(@as(c_int, 0), std.c.unlink(output.ptr));
+    try std.testing.expectEqual(@as(c_int, 0), std.c.rmdir(root.ptr));
 }

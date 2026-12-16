@@ -4,8 +4,22 @@
 //! Host tool that streams compiled `.rabook` books into an atomic FAT32 image.
 
 const std = @import("std");
-const c = @import("c");
+const fw_core = @import("fw_core");
+const fw_fs = @import("fw_fs");
 const books = @import("mkbookimg_books.zig");
+
+const err = fw_core.err;
+
+pub const k_block_size: u32 = 512;
+pub const k_img_sectors: u32 = 131072;
+pub const k_max_books: usize = 32;
+pub const k_stream_chunk_bytes: usize = 16 * 1024;
+pub const k_host_path_cap: usize = 4096;
+pub const k_host_name_cap: usize = 256;
+const k_temp_create_attempts: u32 = 128;
+const k_output_create_mode: std.c.mode_t = 0o666;
+const k_eintr: c_int = @backingInt(std.c.E.INTR);
+const k_eexist: c_int = @backingInt(std.c.E.EXIST);
 
 pub const Disk = struct {
     block_count: u64,
@@ -15,8 +29,8 @@ pub const Disk = struct {
 };
 
 const Output = struct {
-    final_name: [c.k_host_name_cap]u8 = @splat(0),
-    temp_name: [c.k_host_name_cap]u8 = @splat(0),
+    final_name: [k_host_name_cap]u8 = @splat(0),
+    temp_name: [k_host_name_cap]u8 = @splat(0),
     directory_fd: c_int = -1,
     image_fd: c_int = -1,
     temp_exists: bool = false,
@@ -25,8 +39,8 @@ const Output = struct {
 pub fn diag(text: []const u8) void {
     var offset: usize = 0;
     while (offset < text.len) {
-        const n = c.write(c.STDERR_FILENO, text.ptr + offset, text.len - offset);
-        if (n < 0 and c.__errno_location().* == c.EINTR) continue;
+        const n = std.c.write(std.c.STDERR_FILENO, text.ptr + offset, text.len - offset);
+        if (n < 0 and std.c._errno().* == k_eintr) continue;
         if (n <= 0) return;
         offset += @intCast(n);
     }
@@ -44,8 +58,8 @@ pub fn preadExact(fd: c_int, offset: u64, bytes: [*]u8, length: usize) bool {
     var done: usize = 0;
     while (done < length) {
         const req = @min(length - done, @as(usize, @intCast(std.math.maxInt(isize))));
-        const got = c.pread(fd, bytes + done, req, @intCast(offset + done));
-        if (got < 0 and c.__errno_location().* == c.EINTR) continue;
+        const got = std.c.pread(fd, bytes + done, req, @intCast(offset + done));
+        if (got < 0 and std.c._errno().* == k_eintr) continue;
         if (got <= 0) return false;
         done += @intCast(got);
     }
@@ -58,8 +72,8 @@ fn pwriteExact(fd: c_int, offset: u64, bytes: [*]const u8, length: usize) bool {
     var done: usize = 0;
     while (done < length) {
         const req = @min(length - done, @as(usize, @intCast(std.math.maxInt(isize))));
-        const put = c.pwrite(fd, bytes + done, req, @intCast(offset + done));
-        if (put < 0 and c.__errno_location().* == c.EINTR) continue;
+        const put = std.c.pwrite(fd, bytes + done, req, @intCast(offset + done));
+        if (put < 0 and std.c._errno().* == k_eintr) continue;
         if (put <= 0) return false;
         done += @intCast(put);
     }
@@ -81,46 +95,45 @@ fn blockRange(disk: *const Disk, lba: u64, count: u32, out_offset: *u64, out_byt
     return true;
 }
 
-fn diskRead(ctx: ?*anyopaque, lba: u64, count: u32, buffer: [*c]u8) callconv(.c) c.ra8_err_t {
-    const disk: *Disk = @ptrCast(@alignCast(ctx orelse return c.k_ra8_err_out_of_range));
-    if (buffer == null or disk.io_failed) return c.k_ra8_err_out_of_range;
+fn diskRead(ctx: ?*anyopaque, lba: u64, count: u32, buffer: [*]u8) callconv(.c) err.ra8_err_t {
+    const disk: *Disk = @ptrCast(@alignCast(ctx orelse return err.k_ra8_err_out_of_range));
+    if (disk.io_failed) return err.k_ra8_err_out_of_range;
     var offset: u64 = 0;
     var bytes: usize = 0;
-    if (!blockRange(disk, lba, count, &offset, &bytes)) return c.k_ra8_err_out_of_range;
+    if (!blockRange(disk, lba, count, &offset, &bytes)) return err.k_ra8_err_out_of_range;
     if (!preadExact(disk.fd, offset, buffer, bytes)) {
         disk.io_failed = true;
-        return c.k_ra8_fail;
+        return err.k_ra8_fail;
     }
-    return c.k_ra8_ok;
+    return err.k_ra8_ok;
 }
 
-fn diskWrite(ctx: ?*anyopaque, lba: u64, count: u32, buffer: [*c]const u8) callconv(.c) c.ra8_err_t {
-    const disk: *Disk = @ptrCast(@alignCast(ctx orelse return c.k_ra8_err_out_of_range));
-    if (buffer == null or disk.io_failed) return c.k_ra8_err_out_of_range;
+fn diskWrite(ctx: ?*anyopaque, lba: u64, count: u32, buffer: [*]const u8) callconv(.c) err.ra8_err_t {
+    const disk: *Disk = @ptrCast(@alignCast(ctx orelse return err.k_ra8_err_out_of_range));
+    if (disk.io_failed) return err.k_ra8_err_out_of_range;
     var offset: u64 = 0;
     var bytes: usize = 0;
-    if (!blockRange(disk, lba, count, &offset, &bytes)) return c.k_ra8_err_out_of_range;
+    if (!blockRange(disk, lba, count, &offset, &bytes)) return err.k_ra8_err_out_of_range;
     if (!pwriteExact(disk.fd, offset, buffer, bytes)) {
         disk.io_failed = true;
-        return c.k_ra8_fail;
+        return err.k_ra8_fail;
     }
-    return c.k_ra8_ok;
+    return err.k_ra8_ok;
 }
 
-fn diskCapacity(ctx: ?*anyopaque, block_count: [*c]u64, block_size: [*c]u32) callconv(.c) c.ra8_err_t {
-    const disk: *const Disk = @ptrCast(@alignCast(ctx orelse return c.k_ra8_err_null_ptr));
-    if (block_count == null or block_size == null) return c.k_ra8_err_null_ptr;
+fn diskCapacity(ctx: ?*anyopaque, block_count: *u64, block_size: *u32) callconv(.c) err.ra8_err_t {
+    const disk: *const Disk = @ptrCast(@alignCast(ctx orelse return err.k_ra8_err_null_ptr));
     block_count.* = disk.block_count;
     block_size.* = disk.block_size;
-    return c.k_ra8_ok;
+    return err.k_ra8_ok;
 }
 
-fn splitOutput(path: []const u8, parent: *[c.k_host_path_cap]u8, leaf: *[c.k_host_name_cap]u8) bool {
-    if (path.len == 0 or path.len >= c.k_host_path_cap) return false;
+fn splitOutput(path: []const u8, parent: *[k_host_path_cap]u8, leaf: *[k_host_name_cap]u8) bool {
+    if (path.len == 0 or path.len >= k_host_path_cap) return false;
     const slash_idx = std.mem.lastIndexOfScalar(u8, path, '/');
     const parent_slice: []const u8 = if (slash_idx) |idx| (if (idx == 0) "/" else path[0..idx]) else ".";
     const leaf_slice: []const u8 = if (slash_idx) |idx| path[idx + 1 ..] else path;
-    if (leaf_slice.len == 0 or leaf_slice.len >= c.k_host_name_cap or parent_slice.len >= c.k_host_path_cap) return false;
+    if (leaf_slice.len == 0 or leaf_slice.len >= k_host_name_cap or parent_slice.len >= k_host_path_cap) return false;
     if (std.mem.eql(u8, leaf_slice, ".") or std.mem.eql(u8, leaf_slice, "..")) return false;
     @memcpy(parent[0..parent_slice.len], parent_slice);
     parent[parent_slice.len] = 0;
@@ -131,36 +144,32 @@ fn splitOutput(path: []const u8, parent: *[c.k_host_path_cap]u8, leaf: *[c.k_hos
 
 fn outputBegin(path: []const u8, output: *Output) bool {
     output.* = .{};
-    var parent: [c.k_host_path_cap]u8 = @splat(0);
+    var parent: [k_host_path_cap]u8 = @splat(0);
     if (!splitOutput(path, &parent, &output.final_name)) return false;
 
-    output.directory_fd = c.open(&parent, c.O_RDONLY | c.O_DIRECTORY | c.O_CLOEXEC | c.O_NOFOLLOW);
+    const dir_flags: std.c.O = .{ .ACCMODE = .RDONLY, .DIRECTORY = true, .CLOEXEC = true, .NOFOLLOW = true };
+    output.directory_fd = std.c.open(@ptrCast(&parent), dir_flags);
     if (output.directory_fd < 0) return false;
 
-    const pid: u64 = @intCast(c.getpid());
-    const file_flags: c_int = c.O_RDWR | c.O_CREAT | c.O_EXCL | c.O_CLOEXEC | c.O_NOFOLLOW;
+    const pid: u64 = @intCast(std.c.getpid());
+    const file_flags: std.c.O = .{ .ACCMODE = .RDWR, .CREAT = true, .EXCL = true, .CLOEXEC = true, .NOFOLLOW = true };
     var attempt: u32 = 0;
-    while (attempt < c.k_temp_create_attempts) : (attempt += 1) {
+    while (attempt < k_temp_create_attempts) : (attempt += 1) {
         const written = std.fmt.bufPrint(&output.temp_name, ".mkbookimg.tmp.{d}.{d}", .{ pid, attempt }) catch break;
-        if (written.len >= c.k_host_name_cap) break;
+        if (written.len >= k_host_name_cap) break;
         output.temp_name[written.len] = 0;
-        output.image_fd = c.openat(output.directory_fd, &output.temp_name, file_flags, @as(c.mode_t, c.k_output_create_mode));
-        if (output.image_fd >= 0 or c.__errno_location().* != c.EEXIST) break;
+        output.image_fd = std.c.openat(output.directory_fd, @ptrCast(&output.temp_name), file_flags, k_output_create_mode);
+        if (output.image_fd >= 0 or std.c._errno().* != k_eexist) break;
     }
     if (output.image_fd < 0) {
-        _ = c.close(output.directory_fd);
+        _ = std.c.close(output.directory_fd);
         output.directory_fd = -1;
         return false;
     }
     output.temp_exists = true;
-    const bytes: u64 = @as(u64, c.k_img_sectors) * @as(u64, c.k_block_size);
-    if (c.ftruncate(output.image_fd, @intCast(bytes)) != 0) {
-        _ = c.close(output.image_fd);
-        output.image_fd = -1;
-        _ = c.unlinkat(output.directory_fd, &output.temp_name, 0);
-        output.temp_exists = false;
-        _ = c.close(output.directory_fd);
-        output.directory_fd = -1;
+    const bytes: u64 = @as(u64, k_img_sectors) * @as(u64, k_block_size);
+    if (std.c.ftruncate(output.image_fd, @intCast(bytes)) != 0) {
+        outputAbort(output);
         return false;
     }
     return true;
@@ -168,34 +177,34 @@ fn outputBegin(path: []const u8, output: *Output) bool {
 
 fn outputAbort(output: *Output) void {
     if (output.image_fd >= 0) {
-        _ = c.close(output.image_fd);
+        _ = std.c.close(output.image_fd);
         output.image_fd = -1;
     }
     if (output.temp_exists and output.directory_fd >= 0) {
-        _ = c.unlinkat(output.directory_fd, &output.temp_name, 0);
+        _ = std.c.unlinkat(output.directory_fd, @ptrCast(&output.temp_name), 0);
         output.temp_exists = false;
     }
     if (output.directory_fd >= 0) {
-        _ = c.close(output.directory_fd);
+        _ = std.c.close(output.directory_fd);
         output.directory_fd = -1;
     }
 }
 
 fn outputCommit(output: *Output) bool {
-    var ok = c.fsync(output.image_fd) == 0;
-    if (c.close(output.image_fd) != 0) ok = false;
+    var ok = std.c.fsync(output.image_fd) == 0;
+    if (std.c.close(output.image_fd) != 0) ok = false;
     output.image_fd = -1;
-    if (ok and c.renameat(output.directory_fd, &output.temp_name, output.directory_fd, &output.final_name) == 0) {
+    if (ok and std.c.renameat(output.directory_fd, @ptrCast(&output.temp_name), output.directory_fd, @ptrCast(&output.final_name)) == 0) {
         output.temp_exists = false;
-        if (c.fsync(output.directory_fd) != 0) ok = false;
+        if (std.c.fsync(output.directory_fd) != 0) ok = false;
     } else {
         ok = false;
     }
     if (output.temp_exists) {
-        _ = c.unlinkat(output.directory_fd, &output.temp_name, 0);
+        _ = std.c.unlinkat(output.directory_fd, @ptrCast(&output.temp_name), 0);
         output.temp_exists = false;
     }
-    if (c.close(output.directory_fd) != 0) ok = false;
+    if (std.c.close(output.directory_fd) != 0) ok = false;
     output.directory_fd = -1;
     return ok;
 }
@@ -207,7 +216,7 @@ pub fn main(init: std.process.Init) !u8 {
         return 2;
     }
     const book_count = args.len - 2;
-    if (book_count > c.k_max_books) {
+    if (book_count > k_max_books) {
         diag("mkbookimg: too many books (max 32)\n");
         return 2;
     }
@@ -221,11 +230,11 @@ pub fn main(init: std.process.Init) !u8 {
     }
 
     var disk = Disk{
-        .block_count = c.k_img_sectors,
-        .block_size = c.k_block_size,
+        .block_count = k_img_sectors,
+        .block_size = k_block_size,
         .fd = output.image_fd,
     };
-    const backend = c.ra8_fs_backend_t{
+    const backend = fw_fs.Backend{
         .read_block = diskRead,
         .write_block = diskWrite,
         .get_capacity = diskCapacity,

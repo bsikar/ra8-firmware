@@ -6,7 +6,7 @@
 //! reads, one caller-owned decoded band, and caller-selected RGB565 targets.
 
 const std = @import("std");
-const c = @import("c");
+const abi = @import("viewer_abi");
 
 pub const panic = std.debug.no_panic;
 
@@ -22,7 +22,7 @@ const k_viewer_px_r: usize = 0;
 const k_viewer_px_g: usize = 1;
 const k_viewer_px_b: usize = 2;
 
-const k_white_rgb565: u16 = (@as(u16, c.k_viewer_white_byte) << 8) | c.k_viewer_white_byte;
+const k_white_rgb565: u16 = (@as(u16, abi.k_viewer_white_byte) << 8) | abi.k_viewer_white_byte;
 
 pub export fn ra8_viewer_pack565(rr: u8, gg: u8, bb: u8) callconv(.c) u16 {
     const r5: u16 = @as(u16, rr >> k_jof_rgb565_r5_drop);
@@ -54,8 +54,8 @@ fn internalJofBlit(
     bpp: u8,
     destination_x: i32,
     destination_y: i32,
-) callconv(.c) c.ra8_err_t {
-    const reader: *c.ra8_viewer_reader_t = @ptrCast(@alignCast(ctx.?));
+) callconv(.c) abi.ra8_err_t {
+    const reader: *abi.ra8_viewer_reader_t = @ptrCast(@alignCast(ctx.?));
     const px_ptr: [*]const u8 = @ptrCast(pixels);
     const target_width: i32 = @intCast(reader.rt_w);
     const target_height: i32 = @intCast(reader.rt_h);
@@ -79,86 +79,86 @@ fn internalJofBlit(
             rt565[target_index] = internalBandPixel(px_ptr + source_index, bpp);
         }
     }
-    return c.k_ra8_ok;
+    return abi.k_ra8_ok;
 }
 
-fn internalWire(reader: *c.ra8_viewer_reader_t, band_bytes: usize) c.ra8_err_t {
+fn internalWire(reader: *abi.ra8_viewer_reader_t, band_bytes: usize) abi.ra8_err_t {
     const jof = &reader.jof;
     jof.dctx.scratch = jof.scratch;
     jof.dctx.scratch_cap = @intCast(jof.scratch_cap);
-    const cache_config: c.fw_tile_cache_cfg_t = .{
+    const cache_config: abi.fw_tile_cache_cfg_t = .{
         .cell_mem = jof.cells,
         .cell_bytes = @intCast(band_bytes),
-        .cell_count = c.k_viewer_jof_cells,
+        .cell_count = abi.k_viewer_jof_cells,
         .meta = jof.meta,
         .keys = jof.keys,
         .dims = jof.dims,
         .buckets = jof.buckets,
-        .bucket_count = c.k_viewer_jof_buckets,
-        .decode = c.longstrip_tile_decode,
+        .bucket_count = abi.k_viewer_jof_buckets,
+        .decode = abi.longstrip_tile_decode,
         .decode_ctx = &jof.dctx,
     };
-    const err = c.fw_tile_cache_init(&jof.cache, &cache_config);
-    if (err != c.k_ra8_ok) return err;
+    const err = abi.fw_tile_cache_init(&jof.cache, &cache_config);
+    if (err != abi.k_ra8_ok) return err;
 
-    jof.viewport_h = c.k_ra8_viewer_fb_height;
+    jof.viewport_h = abi.k_ra8_viewer_fb_height;
     jof.x_off = 0;
-    const strip_config: c.longstrip_cfg_t = .{
-        .pread = c.priv_viewer_pread,
+    const strip_config: abi.longstrip_cfg_t = .{
+        .pread = abi.priv_viewer_pread,
         .pread_ctx = &reader.source,
         .atlas_size = reader.source.size,
         .cache = &jof.cache,
         .image_id = 1,
         .viewport_w = jof.dctx.info.width,
-        .viewport_h = c.k_ra8_viewer_fb_height,
+        .viewport_h = abi.k_ra8_viewer_fb_height,
         .blit = internalJofBlit,
         .blit_ctx = reader,
     };
-    return c.longstrip_open(&jof.strip, &strip_config);
+    return abi.longstrip_open(&jof.strip, &strip_config);
 }
 
-fn internalSeek(jof: *c.viewer_jof_t, page: u32) c.ra8_err_t {
+fn internalSeek(jof: *abi.viewer_jof_t, page: u32) abi.ra8_err_t {
     const top: u32 = page *| jof.viewport_h;
     const canvas: u32 = jof.dctx.info.height;
     const remaining: u32 = if (canvas > top) (canvas - top) else 0;
     const content: u32 = if (remaining < jof.viewport_h) remaining else jof.viewport_h;
-    if (content == 0) return c.k_ra8_err_out_of_range;
+    if (content == 0) return abi.k_ra8_err_out_of_range;
 
-    const err = c.longstrip_set_viewport(&jof.strip, jof.dctx.info.width, @intCast(content));
-    if (err != c.k_ra8_ok) return err;
-    return c.longstrip_scroll_by(&jof.strip, @as(i32, @intCast(top)) - jof.strip.scroll_y);
+    const err = abi.longstrip_set_viewport(&jof.strip, jof.dctx.info.width, @intCast(content));
+    if (err != abi.k_ra8_ok) return err;
+    return abi.longstrip_scroll_by(&jof.strip, @as(i32, @intCast(top)) - jof.strip.scroll_y);
 }
 
-pub export fn priv_viewer_open_jof(reader_ptr: ?*c.ra8_viewer_reader_t) callconv(.c) c.ra8_err_t {
+pub export fn priv_viewer_open_jof(reader_ptr: ?*abi.ra8_viewer_reader_t) callconv(.c) abi.ra8_err_t {
     const reader = reader_ptr.?;
     const jof = &reader.jof;
-    jof.dctx.pread = c.priv_viewer_pread;
+    jof.dctx.pread = abi.priv_viewer_pread;
     jof.dctx.pread_ctx = &reader.source;
-    var err = c.jof_parse(c.priv_viewer_pread, &reader.source, reader.source.size, &jof.dctx.info);
+    var err = abi.jof_parse(abi.priv_viewer_pread, &reader.source, reader.source.size, &jof.dctx.info);
     const band: u64 = @as(u64, jof.dctx.info.tile_w) * @as(u64, jof.dctx.info.tile_h) * @as(u64, jof.dctx.info.bpp);
-    if (err == c.k_ra8_ok and band == 0) {
-        err = c.k_ra8_err_invalid_size;
+    if (err == abi.k_ra8_ok and band == 0) {
+        err = abi.k_ra8_err_invalid_size;
     }
-    if (err == c.k_ra8_ok) {
-        err = c.ra8_decomp_check_declared(&reader.limits, reader.source.size, band);
+    if (err == abi.k_ra8_ok) {
+        err = abi.ra8_decomp_check_declared(&reader.limits, reader.source.size, band);
     }
-    const scratch_required: usize = if (jof.dctx.info.codec == @as(u8, @intCast(c.k_jof_codec_raw)))
+    const scratch_required: usize = if (jof.dctx.info.codec == @as(u8, @intCast(abi.k_jof_codec_raw)))
         1
     else
-        @intCast(c.jof_stored_bound(@intCast(band)));
-    if (err == c.k_ra8_ok and (@as(usize, @intCast(band)) > jof.cell_cap or scratch_required > jof.scratch_cap)) {
-        err = c.k_ra8_err_invalid_size;
+        @intCast(abi.jof_stored_bound(@intCast(band)));
+    if (err == abi.k_ra8_ok and (@as(usize, @intCast(band)) > jof.cell_cap or scratch_required > jof.scratch_cap)) {
+        err = abi.k_ra8_err_invalid_size;
     }
-    if (err != c.k_ra8_ok) return err;
+    if (err != abi.k_ra8_ok) return err;
     return internalWire(reader, @intCast(band));
 }
 
-pub export fn priv_viewer_render_jof(reader_ptr: ?*c.ra8_viewer_reader_t, page: u32) callconv(.c) c.ra8_err_t {
+pub export fn priv_viewer_render_jof(reader_ptr: ?*abi.ra8_viewer_reader_t, page: u32) callconv(.c) abi.ra8_err_t {
     const reader = reader_ptr.?;
     const jof = &reader.jof;
     reader.rt565 = reader.fb;
-    reader.rt_w = c.k_ra8_viewer_fb_width;
-    reader.rt_h = c.k_ra8_viewer_fb_height;
+    reader.rt_w = abi.k_ra8_viewer_fb_width;
+    reader.rt_h = abi.k_ra8_viewer_fb_height;
     const strip_width: i32 = @intCast(jof.dctx.info.width);
     const rt_w_i32: i32 = @intCast(reader.rt_w);
     jof.x_off = if (rt_w_i32 > strip_width) @divTrunc(rt_w_i32 - strip_width, 2) else 0;
@@ -166,29 +166,29 @@ pub export fn priv_viewer_render_jof(reader_ptr: ?*c.ra8_viewer_reader_t, page: 
     @memset(fb_slice, k_white_rgb565);
 
     var err = internalSeek(jof, page);
-    if (err == c.k_ra8_ok) {
-        var stats: c.longstrip_render_stats_t = std.mem.zeroes(c.longstrip_render_stats_t);
-        err = c.longstrip_render(&jof.strip, &stats);
+    if (err == abi.k_ra8_ok) {
+        var stats: abi.longstrip_render_stats_t = std.mem.zeroes(abi.longstrip_render_stats_t);
+        err = abi.longstrip_render(&jof.strip, &stats);
     }
     return err;
 }
 
 pub export fn priv_viewer_tile_jof(
-    reader_ptr: ?*c.ra8_viewer_reader_t,
+    reader_ptr: ?*abi.ra8_viewer_reader_t,
     index: u32,
     pixels_ptr: ?[*]u16,
     pixel_bytes: usize,
     width: ?*u32,
     height: ?*u32,
-) callconv(.c) c.ra8_err_t {
+) callconv(.c) abi.ra8_err_t {
     const reader = reader_ptr.?;
     const pixels = pixels_ptr.?;
     const jof = &reader.jof;
-    const native_width: u32 = reader.tile_wpx[index];
-    const native_height: u32 = reader.tile_hpx[index];
+    const native_width: u32 = reader.tile_wpx.?[index];
+    const native_height: u32 = reader.tile_hpx.?[index];
     const required: usize = @as(usize, native_width) * @as(usize, native_height) * @sizeOf(u16);
     if (native_width == 0 or native_height == 0 or pixel_bytes < required) {
-        return c.k_ra8_err_invalid_size;
+        return abi.k_ra8_err_invalid_size;
     }
     reader.rt565 = pixels;
     reader.rt_w = native_width;
@@ -197,21 +197,21 @@ pub export fn priv_viewer_tile_jof(
     @memset(pixels[0 .. @as(usize, native_width) * @as(usize, native_height)], k_white_rgb565);
 
     var err = internalSeek(jof, index);
-    if (err == c.k_ra8_ok) {
-        var stats: c.longstrip_render_stats_t = std.mem.zeroes(c.longstrip_render_stats_t);
-        err = c.longstrip_render(&jof.strip, &stats);
+    if (err == abi.k_ra8_ok) {
+        var stats: abi.longstrip_render_stats_t = std.mem.zeroes(abi.longstrip_render_stats_t);
+        err = abi.longstrip_render(&jof.strip, &stats);
     }
     reader.rt565 = reader.fb;
-    reader.rt_w = c.k_ra8_viewer_fb_width;
-    reader.rt_h = c.k_ra8_viewer_fb_height;
-    if (err == c.k_ra8_ok) {
+    reader.rt_w = abi.k_ra8_viewer_fb_width;
+    reader.rt_h = abi.k_ra8_viewer_fb_height;
+    if (err == abi.k_ra8_ok) {
         width.?.* = native_width;
         height.?.* = native_height;
     }
     return err;
 }
 
-pub export fn priv_viewer_size_jof_tiles(reader_ptr: ?*c.ra8_viewer_reader_t, count: u32) callconv(.c) void {
+pub export fn priv_viewer_size_jof_tiles(reader_ptr: ?*abi.ra8_viewer_reader_t, count: u32) callconv(.c) void {
     const reader = reader_ptr.?;
     const width: u32 = reader.jof.dctx.info.width;
     const viewport: u32 = reader.jof.viewport_h;
@@ -223,7 +223,7 @@ pub export fn priv_viewer_size_jof_tiles(reader_ptr: ?*c.ra8_viewer_reader_t, co
         if (height > viewport) {
             height = viewport;
         }
-        reader.tile_wpx[index] = width;
-        reader.tile_hpx[index] = height;
+        reader.tile_wpx.?[index] = width;
+        reader.tile_hpx.?[index] = height;
     }
 }

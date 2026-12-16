@@ -11,7 +11,7 @@
 const std = @import("std");
 
 pub const panic = std.debug.no_panic;
-const c = @import("c");
+const abi = @import("viewer_abi");
 
 fn expectBool(ok: bool) !void {
     if (!ok) return error.TestExpectationFailed;
@@ -26,7 +26,7 @@ fn expectEq(expected: anytype, actual: anytype) !void {
 }
 
 const k_pt_reader_bytes: usize = 18 * 1024 * 1024;
-const k_pt_tile_bytes: usize = @as(usize, c.k_ra8_viewer_fb_width) * @as(usize, c.k_ra8_viewer_fb_height) * 2;
+const k_pt_tile_bytes: usize = @as(usize, abi.k_ra8_viewer_fb_width) * @as(usize, abi.k_ra8_viewer_fb_height) * 2;
 const k_pt_jof_cap: usize = 1024;
 const k_pt_zip_cap: usize = 8192;
 const k_pt_book_cap: usize = 4096;
@@ -51,12 +51,7 @@ const k_pt_chunk_bytes: u32 = 65536;
 const k_pt_sentinel: u8 = 0xA5;
 const k_pt_white_565: u16 = 0xFFFF;
 
-const TdeflCompressor = if (@hasDecl(c, "tdefl_compressor"))
-    c.tdefl_compressor
-else
-    struct {
-        bytes: [512 * 1024]u8 align(16) = @splat(0),
-    };
+const TdeflCompressor = abi.tdefl_compressor;
 
 extern fn tdefl_init(
     d: *anyopaque,
@@ -92,14 +87,14 @@ const TestZipEntry = struct {
 };
 
 const TestFlatBook = extern struct {
-    hdr: c.book_header_t = std.mem.zeroes(c.book_header_t),
-    chapters: [1]c.book_chapter_t = std.mem.zeroes([1]c.book_chapter_t),
-    nodes: [3]c.book_node_t = std.mem.zeroes([3]c.book_node_t),
+    hdr: abi.book_header_t = std.mem.zeroes(abi.book_header_t),
+    chapters: [1]abi.book_chapter_t = std.mem.zeroes([1]abi.book_chapter_t),
+    nodes: [3]abi.book_node_t = std.mem.zeroes([3]abi.book_node_t),
     strings: [64]u8 = @splat(0),
 };
 
-var s_reader_ws: [k_pt_reader_bytes]u8 align(@alignOf(c.max_align_t)) = @splat(0);
-var s_tile_ws: [k_pt_tile_bytes]u8 align(@alignOf(c.max_align_t)) = @splat(0);
+var s_reader_ws: [k_pt_reader_bytes]u8 align(abi.k_c_max_align) = @splat(0);
+var s_tile_ws: [k_pt_tile_bytes]u8 align(abi.k_c_max_align) = @splat(0);
 var s_jof_buf: [k_pt_jof_cap]u8 = @splat(0);
 var s_bmp_buf: [k_pt_bmp_bytes]u8 = @splat(0);
 var s_cbz_buf: [k_pt_zip_cap]u8 = @splat(0);
@@ -136,23 +131,23 @@ fn memRead(
     buffer: [*c]u8,
     length: usize,
     out_read: [*c]usize,
-) callconv(.c) c.ra8_err_t {
-    if (out_read == null) return c.k_ra8_err_null_ptr;
+) callconv(.c) abi.ra8_err_t {
+    if (out_read == null) return abi.k_ra8_err_null_ptr;
     out_read.* = 0;
-    if (ctx == null or (buffer == null and length != 0)) return c.k_ra8_err_null_ptr;
+    if (ctx == null or (buffer == null and length != 0)) return abi.k_ra8_err_null_ptr;
     const src: *TestMemSource = @ptrCast(@alignCast(ctx.?));
     src.calls += 1;
-    if (src.fail_on_call != 0 and src.calls >= src.fail_on_call) return c.k_ra8_fail;
-    if (offset >= src.data.len or length == 0) return c.k_ra8_ok;
+    if (src.fail_on_call != 0 and src.calls >= src.fail_on_call) return abi.k_ra8_fail;
+    if (offset >= src.data.len or length == 0) return abi.k_ra8_ok;
     const off: usize = @intCast(offset);
     var step = @min(length, src.data.len - off);
     if (src.max_step != 0 and step > src.max_step) step = src.max_step;
     @memcpy(buffer[0..step], src.data[off .. off + step]);
     out_read.* = step;
-    return c.k_ra8_ok;
+    return abi.k_ra8_ok;
 }
 
-fn bindMemSource(state: *TestMemSource, data: []const u8) c.fw_fmt_source_t {
+fn bindMemSource(state: *TestMemSource, data: []const u8) abi.fw_fmt_source_t {
     state.* = .{
         .data = data,
         .max_step = k_pt_short_step,
@@ -327,7 +322,7 @@ fn buildEpub() usize {
     return packZip(&s_epub_buf, &entries);
 }
 
-fn buildRbkc() usize {
+fn buildStaticFlatBook() TestFlatBook {
     const k_strs = "Book\x00Auth\x00en\x00urn:test\x00ch1.xhtml\x00body\x00p\x00Static RBKC page.\x00";
     var blob: TestFlatBook = .{};
     @memcpy(blob.strings[0..k_strs.len], k_strs);
@@ -338,7 +333,7 @@ fn buildRbkc() usize {
     blob.hdr.author_off = 5;
     blob.hdr.language_off = 10;
     blob.hdr.identifier_off = 13;
-    blob.hdr.cover_image_index = c.k_book_nil;
+    blob.hdr.cover_image_index = abi.k_book_nil;
     blob.hdr.chapter_count = 1;
     blob.hdr.chapter_off = @offsetOf(TestFlatBook, "chapters");
     blob.hdr.node_count = 3;
@@ -350,29 +345,16 @@ fn buildRbkc() usize {
     blob.hdr.string_size = blob.strings.len;
     blob.hdr.image_pool_off = @sizeOf(TestFlatBook);
     blob.chapters[0] = .{ .title_off = 0, .href_off = 22, .root_node = 0 };
-    blob.nodes[0] = .{
-        .kind = c.k_book_node_element,
-        .name_off = 32,
-        .first_attr = c.k_book_nil,
-        .first_child = 1,
-        .next_sibling = c.k_book_nil,
-    };
-    blob.nodes[1] = .{
-        .kind = c.k_book_node_element,
-        .name_off = 37,
-        .first_attr = c.k_book_nil,
-        .first_child = 2,
-        .next_sibling = c.k_book_nil,
-    };
-    blob.nodes[2] = .{
-        .kind = c.k_book_node_text,
-        .text_off = 39,
-        .first_attr = c.k_book_nil,
-        .first_child = c.k_book_nil,
-        .next_sibling = c.k_book_nil,
-    };
+    blob.nodes[0] = .{ .kind = abi.k_book_node_element, .name_off = 32, .first_attr = abi.k_book_nil, .first_child = 1, .next_sibling = abi.k_book_nil };
+    blob.nodes[1] = .{ .kind = abi.k_book_node_element, .name_off = 37, .first_attr = abi.k_book_nil, .first_child = 2, .next_sibling = abi.k_book_nil };
+    blob.nodes[2] = .{ .kind = abi.k_book_node_text, .text_off = 39, .first_attr = abi.k_book_nil, .first_child = abi.k_book_nil, .next_sibling = abi.k_book_nil };
     const blob_bytes = std.mem.asBytes(&blob);
-    blob.hdr.crc32_val = std.hash.Crc32.hash(blob_bytes[@sizeOf(c.book_header_t)..]);
+    blob.hdr.crc32_val = std.hash.Crc32.hash(blob_bytes[@sizeOf(abi.book_header_t)..]);
+    return blob;
+}
+
+fn buildRbkc() usize {
+    var blob = buildStaticFlatBook();
 
     if (tdefl_init(&s_tdefl, null, null, TDEFL_WRITE_ZLIB_HEADER | 256) != TDEFL_STATUS_OKAY) {
         return 0;
@@ -398,16 +380,16 @@ fn buildRbkc() usize {
     return pos + out_len;
 }
 
-fn checkShortBind(need: *const c.ra8_viewer_reader_requirements_t) !void {
+fn checkShortBind(need: *const abi.ra8_viewer_reader_requirements_t) !void {
     try expectBool(need.required_bytes > 0 and need.required_bytes <= s_reader_ws.len);
     @memset(s_reader_ws[0..need.required_bytes], k_pt_sentinel);
-    var reader: ?*c.ra8_viewer_reader_t = @ptrFromInt(1);
-    var report: c.ra8_viewer_workspace_report_t = std.mem.zeroes(c.ra8_viewer_workspace_report_t);
+    var reader: ?*abi.ra8_viewer_reader_t = @ptrFromInt(64);
+    var report: abi.ra8_viewer_workspace_report_t = std.mem.zeroes(abi.ra8_viewer_workspace_report_t);
     try expectEq(
-        c.k_ra8_err_invalid_size,
-        c.ra8_viewer_reader_bind(&reader, &s_reader_ws, need.required_bytes - 1, need, &report),
+        abi.k_ra8_err_invalid_size,
+        abi.ra8_viewer_reader_bind(&reader, &s_reader_ws, need.required_bytes - 1, need, &report),
     );
-    try expectEq(@as(?*c.ra8_viewer_reader_t, null), reader);
+    try expectEq(@as(?*abi.ra8_viewer_reader_t, null), reader);
     try expectEq(need.required_bytes, report.required_bytes);
     try expectEq(need.required_bytes - 1, report.supplied_bytes);
     try expectEq(k_pt_sentinel, s_reader_ws[0]);
@@ -415,32 +397,32 @@ fn checkShortBind(need: *const c.ra8_viewer_reader_requirements_t) !void {
 }
 
 fn checkMetaAndCrc(
-    reader: ?*c.ra8_viewer_reader_t,
-    format: c.ra8_viewer_format_t,
+    reader: ?*abi.ra8_viewer_reader_t,
+    format: abi.ra8_viewer_format_t,
     width: u32,
     height: u32,
     pixels: [*]const u16,
 ) !void {
-    var meta: c.ra8_viewer_book_metadata_t = std.mem.zeroes(c.ra8_viewer_book_metadata_t);
-    const merr = c.ra8_viewer_book_metadata(reader, &meta);
-    if (format == c.k_ra8_viewer_format_epub or format == c.k_ra8_viewer_format_rabook) {
-        const want_title = if (format == c.k_ra8_viewer_format_epub) "Portable EPUB" else "Book";
-        try expectEq(c.k_ra8_ok, merr);
+    var meta: abi.ra8_viewer_book_metadata_t = std.mem.zeroes(abi.ra8_viewer_book_metadata_t);
+    const merr = abi.ra8_viewer_book_metadata(reader, &meta);
+    if (format == abi.k_ra8_viewer_format_epub or format == abi.k_ra8_viewer_format_rabook) {
+        const want_title = if (format == abi.k_ra8_viewer_format_epub) "Portable EPUB" else "Book";
+        try expectEq(abi.k_ra8_ok, merr);
         try expectStr(want_title, std.mem.span(meta.title));
         try expectEq(@as(u32, 1), meta.chapter_count);
-        try expectEq(c.ra8_viewer_page_count(reader), meta.page_count);
+        try expectEq(abi.ra8_viewer_page_count(reader), meta.page_count);
     } else {
-        try expectEq(c.k_ra8_err_not_supported, merr);
+        try expectEq(abi.k_ra8_err_not_supported, merr);
     }
     const px_bytes = @as(usize, width) * @as(usize, height) * @sizeOf(u16);
     const crc_a = std.hash.Crc32.hash(@as([*]const u8, @ptrCast(pixels))[0..px_bytes]);
     var w2: u32 = 0;
     var h2: u32 = 0;
     var p2: [*c]u16 = null;
-    var rep2: c.ra8_viewer_workspace_report_t = std.mem.zeroes(c.ra8_viewer_workspace_report_t);
+    var rep2: abi.ra8_viewer_workspace_report_t = std.mem.zeroes(abi.ra8_viewer_workspace_report_t);
     try expectEq(
-        c.k_ra8_ok,
-        c.ra8_viewer_render_tile565(reader, 0, &s_tile_ws, s_tile_ws.len, &w2, &h2, &p2, &rep2),
+        abi.k_ra8_ok,
+        abi.ra8_viewer_render_tile565(reader, 0, &s_tile_ws, s_tile_ws.len, &w2, &h2, &p2, &rep2),
     );
     try expectEq(width, w2);
     try expectEq(height, h2);
@@ -449,82 +431,82 @@ fn checkMetaAndCrc(
 }
 
 fn verifyFormat(
-    format: c.ra8_viewer_format_t,
+    format: abi.ra8_viewer_format_t,
     data: []const u8,
     expect_bmp_container: bool,
 ) !void {
     try expectBool(data.len > 0);
     var src_state: TestMemSource = .{ .data = data };
     const source = bindMemSource(&src_state, data);
-    var need: c.ra8_viewer_reader_requirements_t = std.mem.zeroes(c.ra8_viewer_reader_requirements_t);
+    var need: abi.ra8_viewer_reader_requirements_t = std.mem.zeroes(abi.ra8_viewer_reader_requirements_t);
     try expectEq(
-        c.k_ra8_ok,
-        c.ra8_viewer_reader_requirements_source(format, &source, &need),
+        abi.k_ra8_ok,
+        abi.ra8_viewer_reader_requirements_source(format, &source, &need),
     );
     try checkShortBind(&need);
 
-    var reader: ?*c.ra8_viewer_reader_t = null;
-    var report: c.ra8_viewer_workspace_report_t = std.mem.zeroes(c.ra8_viewer_workspace_report_t);
+    var reader: ?*abi.ra8_viewer_reader_t = null;
+    var report: abi.ra8_viewer_workspace_report_t = std.mem.zeroes(abi.ra8_viewer_workspace_report_t);
     try expectEq(
-        c.k_ra8_ok,
-        c.ra8_viewer_reader_bind(&reader, &s_reader_ws, s_reader_ws.len, &need, &report),
+        abi.k_ra8_ok,
+        abi.ra8_viewer_reader_bind(&reader, &s_reader_ws, s_reader_ws.len, &need, &report),
     );
-    defer c.ra8_viewer_close(reader);
+    defer abi.ra8_viewer_close(reader);
 
-    try expectEq(c.k_ra8_ok, c.ra8_viewer_open_source(reader, format, &source));
-    try expectBool(c.ra8_viewer_page_count(reader) > 0);
-    try expectEq(c.k_ra8_ok, c.ra8_viewer_render_page(reader, 0));
+    try expectEq(abi.k_ra8_ok, abi.ra8_viewer_open_source(reader, format, &source));
+    try expectBool(abi.ra8_viewer_page_count(reader) > 0);
+    try expectEq(abi.k_ra8_ok, abi.ra8_viewer_render_page(reader, 0));
 
     if (expect_bmp_container) {
-        var name: c.fw_imgdec_name_t = std.mem.zeroes(c.fw_imgdec_name_t);
-        try expectEq(c.k_ra8_ok, c.ra8_viewer_page_container(reader, 0, &name));
-        try expectEq(c.k_ra8_imgdec_format_bmp, name.format);
-        try expectStr("bmp", std.mem.span(name.ext));
-        try expectStr("image/bmp", std.mem.span(name.mime));
+        var name: abi.fw_imgdec_name_t = std.mem.zeroes(abi.fw_imgdec_name_t);
+        try expectEq(abi.k_ra8_ok, abi.ra8_viewer_page_container(reader, 0, &name));
+        try expectEq(abi.k_ra8_imgdec_format_bmp, name.format);
+        try expectStr("bmp", std.mem.span(name.ext orelse ""));
+        try expectStr("image/bmp", std.mem.span(name.mime orelse ""));
     }
 
     var width: u32 = 0;
     var height: u32 = 0;
     var pixels: [*c]u16 = null;
-    var trep: c.ra8_viewer_workspace_report_t = std.mem.zeroes(c.ra8_viewer_workspace_report_t);
+    var trep: abi.ra8_viewer_workspace_report_t = std.mem.zeroes(abi.ra8_viewer_workspace_report_t);
     try expectEq(
-        c.k_ra8_ok,
-        c.ra8_viewer_render_tile565(reader, 0, &s_tile_ws, s_tile_ws.len, &width, &height, &pixels, &trep),
+        abi.k_ra8_ok,
+        abi.ra8_viewer_render_tile565(reader, 0, &s_tile_ws, s_tile_ws.len, &width, &height, &pixels, &trep),
     );
     try expectEq(@intFromPtr(&s_tile_ws), @intFromPtr(pixels));
     try expectBool(width > 0 and height > 0);
     try expectBool(hasInk(pixels, @as(usize, width) * @as(usize, height)));
     try checkMetaAndCrc(reader, format, width, height, pixels);
-    c.ra8_viewer_close(reader);
-    try expectEq(@as(u32, 0), c.ra8_viewer_page_count(reader));
+    abi.ra8_viewer_close(reader);
+    try expectEq(@as(u32, 0), abi.ra8_viewer_page_count(reader));
 }
 
 fn verifyGuards(jof_len: usize) !void {
     var src_state: TestMemSource = .{ .data = s_jof_buf[0..jof_len] };
     const jof_src = bindMemSource(&src_state, s_jof_buf[0..jof_len]);
-    var need: c.ra8_viewer_reader_requirements_t = std.mem.zeroes(c.ra8_viewer_reader_requirements_t);
+    var need: abi.ra8_viewer_reader_requirements_t = std.mem.zeroes(abi.ra8_viewer_reader_requirements_t);
     try expectEq(
-        c.k_ra8_err_not_supported,
-        c.ra8_viewer_reader_requirements_source(c.k_ra8_viewer_format_comic_wrap, &jof_src, &need),
+        abi.k_ra8_err_not_supported,
+        abi.ra8_viewer_reader_requirements_source(abi.k_ra8_viewer_format_comic_wrap, &jof_src, &need),
     );
-    try expectEq(c.k_ra8_viewer_format_comic, c.ra8_viewer_classify_path("series.cbz"));
-    try expectEq(c.k_ra8_viewer_format_unknown, c.ra8_viewer_classify_path(null));
+    try expectEq(abi.k_ra8_viewer_format_comic, abi.ra8_viewer_classify_path("series.cbz"));
+    try expectEq(abi.k_ra8_viewer_format_unknown, abi.ra8_viewer_classify_path(null));
 
     try expectEq(
-        c.k_ra8_ok,
-        c.ra8_viewer_reader_requirements_source(c.k_ra8_viewer_format_jof, &jof_src, &need),
+        abi.k_ra8_ok,
+        abi.ra8_viewer_reader_requirements_source(abi.k_ra8_viewer_format_jof, &jof_src, &need),
     );
-    var reader: ?*c.ra8_viewer_reader_t = null;
-    var report: c.ra8_viewer_workspace_report_t = std.mem.zeroes(c.ra8_viewer_workspace_report_t);
+    var reader: ?*abi.ra8_viewer_reader_t = null;
+    var report: abi.ra8_viewer_workspace_report_t = std.mem.zeroes(abi.ra8_viewer_workspace_report_t);
     try expectEq(
-        c.k_ra8_ok,
-        c.ra8_viewer_reader_bind(&reader, &s_reader_ws, s_reader_ws.len, &need, &report),
+        abi.k_ra8_ok,
+        abi.ra8_viewer_reader_bind(&reader, &s_reader_ws, s_reader_ws.len, &need, &report),
     );
-    defer c.ra8_viewer_close(reader);
+    defer abi.ra8_viewer_close(reader);
 
     try expectEq(
-        c.k_ra8_err_invalid_state,
-        c.ra8_viewer_open_source(reader, c.k_ra8_viewer_format_comic, &jof_src),
+        abi.k_ra8_err_invalid_state,
+        abi.ra8_viewer_open_source(reader, abi.k_ra8_viewer_format_comic, &jof_src),
     );
 
     var fault_state: TestMemSource = .{
@@ -533,25 +515,25 @@ fn verifyGuards(jof_len: usize) !void {
         .calls = 0,
         .fail_on_call = 1,
     };
-    const fault_src: c.fw_fmt_source_t = .{
+    const fault_src: abi.fw_fmt_source_t = .{
         .read_at = memRead,
         .validate = null,
         .ctx = &fault_state,
         .size = jof_len,
     };
     try expectEq(
-        c.k_ra8_fail,
-        c.ra8_viewer_open_source(reader, c.k_ra8_viewer_format_jof, &fault_src),
+        abi.k_ra8_fail,
+        abi.ra8_viewer_open_source(reader, abi.k_ra8_viewer_format_jof, &fault_src),
     );
-    c.ra8_viewer_close(reader);
+    abi.ra8_viewer_close(reader);
 
     var msg: [k_pt_report_cap]u8 = @splat(0);
-    var out: c.ra8_io_stream_t = std.mem.zeroes(c.ra8_io_stream_t);
-    var state: c.ra8_io_stream_ram_state_t = std.mem.zeroes(c.ra8_io_stream_ram_state_t);
+    var out: abi.ra8_io_stream_t = std.mem.zeroes(abi.ra8_io_stream_t);
+    var state: abi.ra8_io_stream_ram_state_t = std.mem.zeroes(abi.ra8_io_stream_ram_state_t);
     var used: u32 = 0;
-    try expectEq(c.k_ra8_ok, c.ra8_io_stream_ram_init(&out, &state, &msg, msg.len));
-    try expectEq(c.k_ra8_ok, c.priv_viewer_output_opened(&out, "mem.jof", 1));
-    try expectEq(c.k_ra8_ok, c.ra8_io_stream_ram_used(&state, &used));
+    try expectEq(abi.k_ra8_ok, abi.ra8_io_stream_ram_init(&out, &state, &msg, msg.len));
+    try expectEq(abi.k_ra8_ok, abi.priv_viewer_output_opened(&out, "mem.jof", 1));
+    try expectEq(abi.k_ra8_ok, abi.ra8_io_stream_ram_used(&state, &used));
     try expectBool(used > 0);
 }
 
@@ -561,13 +543,13 @@ test "portable arena supports JOF, CBZ, EPUB, RBKC, guards, and stbtt high-water
     const epub_len = buildEpub();
     const rbk_len = buildRbkc();
 
-    try verifyFormat(c.k_ra8_viewer_format_jof, s_jof_buf[0..jof_len], false);
-    try verifyFormat(c.k_ra8_viewer_format_comic, s_cbz_buf[0..cbz_len], true);
-    try verifyFormat(c.k_ra8_viewer_format_epub, s_epub_buf[0..epub_len], false);
-    try verifyFormat(c.k_ra8_viewer_format_rabook, s_rbkc_buf[0..rbk_len], false);
+    try verifyFormat(abi.k_ra8_viewer_format_jof, s_jof_buf[0..jof_len], false);
+    try verifyFormat(abi.k_ra8_viewer_format_comic, s_cbz_buf[0..cbz_len], true);
+    try verifyFormat(abi.k_ra8_viewer_format_epub, s_epub_buf[0..epub_len], false);
+    try verifyFormat(abi.k_ra8_viewer_format_rabook, s_rbkc_buf[0..rbk_len], false);
     try verifyGuards(jof_len);
 
-    const stbtt_hw = c.ra8_stbtt_alloc_high_water();
+    const stbtt_hw = abi.ra8_stbtt_alloc_high_water();
     try expectBool(stbtt_hw > 0 and stbtt_hw <= (96 * 1024));
 }
 
@@ -577,13 +559,13 @@ pub fn runPortableArenaAll() !void {
     const epub_len = buildEpub();
     const rbk_len = buildRbkc();
 
-    try verifyFormat(c.k_ra8_viewer_format_jof, s_jof_buf[0..jof_len], false);
-    try verifyFormat(c.k_ra8_viewer_format_comic, s_cbz_buf[0..cbz_len], true);
-    try verifyFormat(c.k_ra8_viewer_format_epub, s_epub_buf[0..epub_len], false);
-    try verifyFormat(c.k_ra8_viewer_format_rabook, s_rbkc_buf[0..rbk_len], false);
+    try verifyFormat(abi.k_ra8_viewer_format_jof, s_jof_buf[0..jof_len], false);
+    try verifyFormat(abi.k_ra8_viewer_format_comic, s_cbz_buf[0..cbz_len], true);
+    try verifyFormat(abi.k_ra8_viewer_format_epub, s_epub_buf[0..epub_len], false);
+    try verifyFormat(abi.k_ra8_viewer_format_rabook, s_rbkc_buf[0..rbk_len], false);
     try verifyGuards(jof_len);
 
-    const stbtt_hw = c.ra8_stbtt_alloc_high_water();
+    const stbtt_hw = abi.ra8_stbtt_alloc_high_water();
     if (!(stbtt_hw > 0 and stbtt_hw <= (96 * 1024))) return error.InvalidHighWater;
 }
 
