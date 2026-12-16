@@ -502,44 +502,6 @@ fn wireStorageSpecialSuites(b: *std.Build, ctx: SpecialContext) usize {
 
 fn wireAlphabetSoup(b: *std.Build, ctx: SpecialContext) usize {
     const app_dir = "../apps/host/alphabet_soup";
-    const incs = [_][]const u8{
-        "../libs/if/inc",
-        "../libs/fw_core/inc",
-        "../libs/ra8_io/inc",
-        "../libs/fw_mem/inc",
-        "../port/posix/inc",
-        "../port/posix/src",
-        "support/inc",
-    };
-    const soup_hdr = b.addWriteFiles().add("host_alphabet_soup_c.h",
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include <stdlib.h>
-        \\#include <unistd.h>
-        \\#include "fw_if_fs.h"
-        \\#include "fw_if_fs_posix.h"
-        \\#include "fw_if_fs_types.h"
-        \\#include "ra8_host.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_io_stream.h"
-        \\#include "ra8_io_stream_posix.h"
-        \\#include "ra8_io_stream_ram.h"
-        \\
-    );
-    const translator: Translator = .init(b.dependency("translate_c", .{}), .{
-        .c_source_file = soup_hdr,
-        .target = ctx.target,
-        .optimize = ctx.c_optimize,
-        .link_libc = true,
-        .default_init = true,
-    });
-    translator.defineCMacro("RA8_OFF_TARGET", "1");
-    translator.defineCMacro("static_assert", "_Static_assert");
-    translator.defineCMacro("alignas", "_Alignas");
-    translator.defineCMacro("nullptr", "((void*)0)");
-    for (incs) |inc| translator.addIncludePath(b.path(inc));
-
     const mod = b.createModule(.{
         .root_source_file = b.path("../apps/host/alphabet_soup/tests/alphabet_soup_test.zig"),
         .target = ctx.target,
@@ -547,9 +509,6 @@ fn wireAlphabetSoup(b: *std.Build, ctx: SpecialContext) usize {
         .link_libc = true,
         .sanitize_c = .off,
     });
-    mod.addImport("c", translator.mod);
-    for (incs) |inc| mod.addIncludePath(b.path(inc));
-
     const soup_mod = b.createModule(.{
         .root_source_file = b.path(b.fmt("{s}/src/soup_root.zig", .{app_dir})),
         .target = ctx.target,
@@ -557,8 +516,8 @@ fn wireAlphabetSoup(b: *std.Build, ctx: SpecialContext) usize {
         .link_libc = true,
         .sanitize_c = .off,
     });
-    soup_mod.addImport("c", translator.mod);
-    for (incs) |inc| soup_mod.addIncludePath(b.path(inc));
+    soup_mod.addImport("ra8_posix", ctx.bundle.zig_archives.ra8_posix_mod);
+    mod.addImport("ra8_posix", ctx.bundle.zig_archives.ra8_posix_mod);
     mod.addImport("soup", soup_mod);
 
     const exe = b.addTest(.{ .name = "test_alphabet_soup", .root_module = mod });

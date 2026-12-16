@@ -3,7 +3,7 @@
 //!
 //! C ABI console helpers (`c6_cam_puts`, `c6_cam_put_u32`, `c6_cam_put_ip`).
 
-const c = @import("c");
+const c = @import("c6_abi.zig");
 const console = @import("console");
 
 pub fn puts(text: ?[*:0]const u8) void {

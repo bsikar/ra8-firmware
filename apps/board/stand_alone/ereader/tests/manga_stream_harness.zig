@@ -4,7 +4,7 @@
 //! Zig port of `apps/board/stand_alone/ereader/tests/inc/test_ra8_manga_stream.h`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("ereader_test_abi.zig");
 
 pub const k_mg_img_w: u32 = 768;
 pub const k_mg_img_h: u32 = 32768;
@@ -159,7 +159,8 @@ fn volByte(abs: u64) u8 {
     return ftrByte(local - (k_mg_index_off + k_mg_index_len));
 }
 
-fn volRead(_: ?*anyopaque, offset: u64, buf: [*c]u8, len: u32) callconv(.c) c.ra8_err_t {
+fn volRead(_: ?*anyopaque, offset: u64, buf_opt: ?[*]u8, len: u32) callconv(.c) c.ra8_err_t {
+    const buf = buf_opt orelse return c.k_ra8_err_null_ptr;
     var j: u32 = 0;
     while (j < len) : (j += 1) {
         buf[j] = volByte(offset + j);
@@ -167,24 +168,25 @@ fn volRead(_: ?*anyopaque, offset: u64, buf: [*c]u8, len: u32) callconv(.c) c.ra
     return c.k_ra8_ok;
 }
 
-fn atlasPread(ctx: ?*anyopaque, offset: u64, buf: [*c]u8, len: usize, got: [*c]usize) callconv(.c) c.ra8_err_t {
+fn atlasPread(ctx: ?*anyopaque, offset: u64, buf: ?[*]u8, len: usize, got_opt: ?*usize) callconv(.c) c.ra8_err_t {
+    const got = got_opt orelse return c.k_ra8_err_null_ptr;
     const ap: *AtlasPread = @ptrCast(@alignCast(ctx.?));
     var read: u32 = 0;
     const err = c.fw_vmem_stream_read_checked(ap.st, ap.base + offset, buf, @intCast(len), &read);
-    got[0] = read;
+    got.* = read;
     return err;
 }
 
 fn tileDecode(
     ctx: ?*anyopaque,
-    key: [*c]const c.ra8_tile_key_t,
-    cell: [*c]u8,
+    key: ?*const c.ra8_tile_key_t,
+    cell: ?[*]u8,
     cell_bytes: u32,
-    out_w: [*c]u16,
-    out_h: [*c]u16,
+    out_w: ?*u16,
+    out_h: ?*u16,
 ) callconv(.c) c.ra8_err_t {
     const dc: *const DecodeCtx = @ptrCast(@alignCast(ctx.?));
-    const k = &key[0];
+    const k = key orelse return c.k_ra8_err_null_ptr;
     var ap: AtlasPread = .{
         .st = dc.st.?,
         .base = @as(u64, k.image_id) * @as(u64, k_mg_atlas_size),
@@ -236,9 +238,10 @@ pub fn touchBand(tc: *c.fw_tile_cache_t, page: u32, band: u32, hw: *HighWater) !
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_tile_cache_get(tc, &key, &tile));
     try std.testing.expectEqual(@as(u16, @intCast(k_mg_tile_w)), tile.width);
     try std.testing.expectEqual(@as(u16, @intCast(k_mg_tile_h)), tile.height);
+    const pixels = tile.pixels orelse return error.NullTilePixels;
     var i: u32 = 0;
     while (i < k_mg_payload) : (i += k_mg_pix_stride) {
-        try std.testing.expectEqual(payloadByte(page, band, i), tile.pixels[i]);
+        try std.testing.expectEqual(payloadByte(page, band, i), pixels[i]);
     }
     hwSample(hw);
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_tile_cache_put(tc, tile.pixels));

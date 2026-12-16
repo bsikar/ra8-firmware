@@ -3,7 +3,30 @@
 
 //! Pure-Zig USB chapter-9 descriptors and EP0 routing for `usb_cdc_echo`.
 
-const c = @import("c");
+pub const UsbSetup = extern struct {
+    bm_request_type: u8 = 0,
+    b_request: u8 = 0,
+    w_value: u16 = 0,
+    w_index: u16 = 0,
+    w_length: u16 = 0,
+};
+
+pub const CdcLineCoding = extern struct {
+    dte_rate: u32 = 0,
+    char_format: u8 = 0,
+    parity_type: u8 = 0,
+    data_bits: u8 = 0,
+};
+
+fn asPtr(comptime Target: type, ptr_opt: anytype) ?*const Target {
+    const T = @TypeOf(ptr_opt);
+    if (T == @TypeOf(null)) return null;
+    return switch (@typeInfo(T)) {
+        .optional => @ptrCast(@alignCast(ptr_opt orelse return null)),
+        .pointer => @ptrCast(@alignCast(ptr_opt)),
+        else => @compileError("expected optional pointer"),
+    };
+}
 
 pub const k_cdc_ch9_bm_type_mask: u8 = 0x60;
 pub const k_cdc_ch9_bm_type_standard: u8 = 0x00;
@@ -93,7 +116,7 @@ fn routeString(desc_idx: u8) cdc_ch9_action_t {
     };
 }
 
-fn routeGetDescriptor(setup: *const c.ra8_usb_setup_t) cdc_ch9_action_t {
+fn routeGetDescriptor(setup: *const UsbSetup) cdc_ch9_action_t {
     const desc_type: u8 = @truncate(setup.w_value >> k_cdc_ch9_desc_type_shift);
     const desc_idx: u8 = @truncate(setup.w_value & k_cdc_ch9_desc_idx_mask);
     return switch (desc_type) {
@@ -104,7 +127,7 @@ fn routeGetDescriptor(setup: *const c.ra8_usb_setup_t) cdc_ch9_action_t {
     };
 }
 
-fn routeStandard(setup: *const c.ra8_usb_setup_t) cdc_ch9_action_t {
+fn routeStandard(setup: *const UsbSetup) cdc_ch9_action_t {
     return switch (setup.b_request) {
         k_cdc_ch9_std_get_descriptor => routeGetDescriptor(setup),
         k_cdc_ch9_std_set_address => k_cdc_ch9_action_set_address,
@@ -113,8 +136,8 @@ fn routeStandard(setup: *const c.ra8_usb_setup_t) cdc_ch9_action_t {
     };
 }
 
-pub fn cdc_ch9_route_setup(setup_opt: ?*const c.ra8_usb_setup_t) cdc_ch9_action_t {
-    const setup = setup_opt orelse return k_cdc_ch9_action_stall;
+pub fn cdc_ch9_route_setup(setup_opt: anytype) cdc_ch9_action_t {
+    const setup = asPtr(UsbSetup, setup_opt) orelse return k_cdc_ch9_action_stall;
     return switch (setup.bm_request_type & k_cdc_ch9_bm_type_mask) {
         k_cdc_ch9_bm_type_standard => routeStandard(setup),
         k_cdc_ch9_bm_type_class => k_cdc_ch9_action_cdc_class,
@@ -164,8 +187,8 @@ pub fn cdc_ch9_clamp_len(available: u16, requested: u16) u16 {
     return if (available < requested) available else requested;
 }
 
-pub fn cdc_ch9_encode_line_coding(coding_opt: ?*const c.ra8_usb_cdc_line_coding_t, out_buf_opt: ?[*]u8, out_cap: u16) bool {
-    const coding = coding_opt orelse return false;
+pub fn cdc_ch9_encode_line_coding(coding_opt: anytype, out_buf_opt: ?[*]u8, out_cap: u16) bool {
+    const coding = asPtr(CdcLineCoding, coding_opt) orelse return false;
     const out_buf = out_buf_opt orelse return false;
     if (out_cap < k_cdc_ch9_line_coding_bytes) return false;
     out_buf[k_cdc_ch9_idx_baud_b0] = @truncate(coding.dte_rate & k_cdc_ch9_byte_mask);

@@ -4,7 +4,7 @@
 //! Zig port of `apps/board/stand_alone/ereader/tests/src/test_ereader_shelf_geometry.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("ereader_test_abi.zig");
 
 const k_fb_w: i32 = 1024;
 const k_fb_h: i32 = 600;

@@ -1,70 +1,86 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for `port/posix` (`ra8_posix`): confined POSIX filesystem,
+//! Pure-Zig build graph for `port/posix` (`ra8_posix`): confined POSIX filesystem,
 //! raw-descriptor byte stream backend, and host runtime composition.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
-const Translator = @import("translate_c").Translator;
 
-fn translatePosixHeaders(
+fn wireZigDeps(
+    mod: *std.Build.Module,
+    if_dep: *std.Build.Dependency,
+    io_dep: *std.Build.Dependency,
+    mem_dep: *std.Build.Dependency,
+    core_dep: *std.Build.Dependency,
+) void {
+    mod.addImport("fw_if_api", if_dep.module("fw_if_api"));
+    mod.addImport("ra8_io", io_dep.module("ra8_io"));
+    mod.addImport("fw_mem", mem_dep.module("fw_mem"));
+    mod.addImport("fw_core", core_dep.module("fw_core"));
+}
+
+fn addUnitObjects(
+    b: *std.Build,
+    library: *std.Build.Step.Compile,
+    target: std.Build.ResolvedTarget,
+    optimize: std.builtin.OptimizeMode,
+    if_dep: *std.Build.Dependency,
+    io_dep: *std.Build.Dependency,
+    mem_dep: *std.Build.Dependency,
+    core_dep: *std.Build.Dependency,
+    options_mod: *std.Build.Module,
+) void {
+    const units = [_]struct { name: []const u8, path: []const u8 }{
+        .{ .name = "ra8_posix_io_stream", .path = "src/io_stream_posix.zig" },
+        .{ .name = "ra8_posix_fs", .path = "src/fs_posix_entry.zig" },
+        .{ .name = "ra8_posix_host", .path = "src/host.zig" },
+    };
+    for (units) |unit| {
+        const mod = b.createModule(.{
+            .root_source_file = b.path(unit.path),
+            .target = target,
+            .optimize = optimize,
+            .pic = true,
+            .link_libc = true,
+        });
+        wireZigDeps(mod, if_dep, io_dep, mem_dep, core_dep);
+        mod.addImport("build_options", options_mod);
+        const object = b.addObject(.{ .name = unit.name, .root_module = mod });
+        object.bundle_compiler_rt = false;
+        object.link_function_sections = true;
+        object.link_data_sections = true;
+        library.root_module.addObject(object);
+    }
+}
+
+fn addPosixTestStep(
     b: *std.Build,
     target: std.Build.ResolvedTarget,
-    optimize: std.lang.OptimizeMode,
-    posix_test: bool,
-    inc_trees: []const std.Build.LazyPath,
-) *std.Build.Module {
-    const header = b.addWriteFiles().add("ra8_posix_c.h",
-        \\#define RA8_OFF_TARGET 1
-        \\#include <errno.h>
-        \\#include <fcntl.h>
-        \\#include <limits.h>
-        \\#include <stdint.h>
-        \\#include <stdio.h>
-        \\#include <stdlib.h>
-        \\#include <string.h>
-        \\#include <sys/stat.h>
-        \\#include <sys/statvfs.h>
-        \\#include <sys/types.h>
-        \\#include <time.h>
-        \\#include <unistd.h>
-        \\#ifdef __linux__
-        \\#include <sys/syscall.h>
-        \\#endif
-        \\#include "fw_if_fs_backend.h"
-        \\#include "ra8_io_stream_backend.h"
-        \\#include "fw_if_fs_posix.h"
-        \\#include "fw_if_fs_posix_internal.h"
-        \\#include "fw_if_fs_posix_contracts_internal.h"
-        \\#include "fw_if_fs_posix_stream_contracts_internal.h"
-        \\#include "ra8_io_stream_posix.h"
-        \\#include "ra8_io_stream_posix_internal.h"
-        \\#include "ra8_host.h"
-        \\
-    );
-    const translator: Translator = .init(b.dependency("translate_c", .{}), .{
-        .c_source_file = header,
+    optimize: std.builtin.OptimizeMode,
+    posix_api_mod: *std.Build.Module,
+    options_mod: *std.Build.Module,
+    library: *std.Build.Step.Compile,
+    if_lib: *std.Build.Step.Compile,
+    mem_lib: *std.Build.Step.Compile,
+    core_lib: *std.Build.Step.Compile,
+) void {
+    const test_mod = b.createModule(.{
+        .root_source_file = b.path("tests/posix_test.zig"),
         .target = target,
         .optimize = optimize,
         .link_libc = true,
     });
-    translator.defineCMacro("static_assert", "_Static_assert");
-    translator.defineCMacro("RA8_OFF_TARGET", "1");
-    if (target.result.os.tag == .linux) {
-        translator.defineCMacro("_GNU_SOURCE", "1");
-    } else if (target.result.os.tag.isDarwin()) {
-        translator.defineCMacro("_DARWIN_C_SOURCE", "1");
-    }
-    if (posix_test) {
-        translator.defineCMacro("RA8_POSIX_TEST", "1");
-    }
-    translator.addIncludePath(b.path("inc"));
-    translator.addIncludePath(b.path("src"));
-    for (inc_trees) |inc| {
-        translator.addIncludePath(inc);
-    }
-    return translator.mod;
+    test_mod.addImport("ra8_posix", posix_api_mod);
+    test_mod.addImport("build_options", options_mod);
+    const posix_tests = b.addTest(.{ .root_module = test_mod });
+    test_mod.linkLibrary(library);
+    test_mod.linkLibrary(if_lib);
+    test_mod.linkLibrary(mem_lib);
+    test_mod.linkLibrary(core_lib);
+
+    const run_tests = b.addRunArtifact(posix_tests);
+    b.step("test", "Run Zig port/posix tests").dependOn(&run_tests.step);
 }
 
 pub fn build(b: *std.Build) void {
@@ -78,18 +94,22 @@ pub fn build(b: *std.Build) void {
     options.addOption(bool, "posix_test", posix_test);
     const options_mod = options.createModule();
 
-    const if_lib = b.dependency("ra8_if", .{ .target = target, .optimize = optimize }).artifact("if");
-    const io_lib = b.dependency("ra8_io", .{ .target = target, .optimize = optimize }).artifact("ra8_io");
-    const mem_lib = b.dependency("fw_mem", .{ .target = target, .optimize = optimize }).artifact("fw_mem");
-    const core_lib = b.dependency("fw_core", .{ .target = target, .optimize = optimize }).artifact("fw_core");
+    const if_dep = b.dependency("ra8_if", .{ .target = target, .optimize = optimize });
+    const io_dep = b.dependency("ra8_io", .{ .target = target, .optimize = optimize });
+    const mem_dep = b.dependency("fw_mem", .{ .target = target, .optimize = optimize });
+    const core_dep = b.dependency("fw_core", .{ .target = target, .optimize = optimize });
 
-    const inc_trees = [_]std.Build.LazyPath{
-        if_lib.getEmittedIncludeTree(),
-        io_lib.getEmittedIncludeTree(),
-        mem_lib.getEmittedIncludeTree(),
-        core_lib.getEmittedIncludeTree(),
-    };
-    const c_mod = translatePosixHeaders(b, target, optimize, posix_test, &inc_trees);
+    const if_lib = if_dep.artifact("if");
+    const mem_lib = mem_dep.artifact("fw_mem");
+    const core_lib = core_dep.artifact("fw_core");
+
+    const posix_api_mod = b.addModule("ra8_posix", .{
+        .root_source_file = b.path("src/posix_api.zig"),
+        .target = target,
+        .optimize = optimize,
+        .link_libc = true,
+    });
+    wireZigDeps(posix_api_mod, if_dep, io_dep, mem_dep, core_dep);
 
     const root_mod = b.createModule(.{
         .root_source_file = b.path("src/root.zig"),
@@ -108,47 +128,7 @@ pub fn build(b: *std.Build) void {
     library.link_data_sections = true;
     library.installHeadersDirectory(b.path("inc"), "", .{});
 
-    const units = [_]struct { name: []const u8, path: []const u8 }{
-        .{ .name = "ra8_posix_io_stream", .path = "src/io_stream_posix.zig" },
-        .{ .name = "ra8_posix_fs", .path = "src/fs_posix_entry.zig" },
-        .{ .name = "ra8_posix_host", .path = "src/host.zig" },
-    };
-    for (units) |unit| {
-        const mod = b.createModule(.{
-            .root_source_file = b.path(unit.path),
-            .target = target,
-            .optimize = optimize,
-            .pic = true,
-            .link_libc = true,
-        });
-        mod.addImport("c", c_mod);
-        mod.addImport("build_options", options_mod);
-        const object = b.addObject(.{
-            .name = unit.name,
-            .root_module = mod,
-        });
-        object.bundle_compiler_rt = false;
-        object.link_function_sections = true;
-        object.link_data_sections = true;
-        library.root_module.addObject(object);
-    }
+    addUnitObjects(b, library, target, optimize, if_dep, io_dep, mem_dep, core_dep, options_mod);
     b.installArtifact(library);
-
-    const test_mod = b.createModule(.{
-        .root_source_file = b.path("tests/posix_test.zig"),
-        .target = target,
-        .optimize = optimize,
-        .link_libc = true,
-    });
-    test_mod.addImport("c", c_mod);
-    test_mod.addImport("build_options", options_mod);
-    const posix_tests = b.addTest(.{ .root_module = test_mod });
-    test_mod.linkLibrary(library);
-    test_mod.linkLibrary(if_lib);
-    test_mod.linkLibrary(mem_lib);
-    test_mod.linkLibrary(core_lib);
-
-    const run_tests = b.addRunArtifact(posix_tests);
-    const test_step = b.step("test", "Run Zig port/posix tests");
-    test_step.dependOn(&run_tests.step);
+    addPosixTestStep(b, target, optimize, posix_api_mod, options_mod, library, if_lib, mem_lib, core_lib);
 }

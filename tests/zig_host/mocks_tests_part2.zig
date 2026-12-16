@@ -586,7 +586,6 @@ pub const specs = [_]mocks_tests.MockTestSpec{
         .zig_imports = &.{.{
             .name = "usb_cdc_echo_ch9",
             .root_source = "../examples/ek_ra8d2/hw_validated/manual/usb_cdc_echo/src/ch9.zig",
-            .import_c = true,
         }},
     },
     .{
@@ -663,7 +662,6 @@ pub const specs = [_]mocks_tests.MockTestSpec{
         .zig_imports = &.{.{
             .name = "usb_printer_vendor_ch9",
             .root_source = "../examples/ek_ra8d2/hw_pending/manual/usb_printer_vendor/src/ch9.zig",
-            .import_c = true,
         }},
     },
     .{
