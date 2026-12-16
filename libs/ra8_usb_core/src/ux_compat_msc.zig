@@ -5,7 +5,7 @@
 //! Delegates SCSI INQUIRY (0x12) to `ux_device_class_storage_inquiry.zig`.
 
 const std = @import("std");
-const t = @import("ux_compat_types.zig");
+const t = @import("ux_compat_types");
 const dev = @import("ux_compat_device.zig");
 const sys = @import("ux_compat_system.zig");
 

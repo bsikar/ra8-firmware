@@ -34,6 +34,7 @@ pub const log = struct {
     extern fn ra8_log_emit_warn(tag: [*:0]const u8, message: [*:0]const u8) callconv(.c) void;
     extern fn ra8_log_emit_info(tag: [*:0]const u8, message: [*:0]const u8) callconv(.c) void;
     extern fn ra8_log_emit_error_val(tag: [*:0]const u8, message: [*:0]const u8, value: u32) callconv(.c) void;
+    extern fn ra8_log_emit_info_val(tag: [*:0]const u8, message: [*:0]const u8, value: u32) callconv(.c) void;
     extern fn ra8_log_emit_debug(tag: [*:0]const u8, message: [*:0]const u8) callconv(.c) void;
     extern fn ra8_log_set_byte_sink(sink: ?ByteSinkFn, ctx: ?*anyopaque) callconv(.c) void;
 
@@ -41,6 +42,7 @@ pub const log = struct {
     pub const emitWarn = ra8_log_emit_warn;
     pub const emitInfo = ra8_log_emit_info;
     pub const emitErrorVal = ra8_log_emit_error_val;
+    pub const emitInfoVal = ra8_log_emit_info_val;
     pub const emitDebug = ra8_log_emit_debug;
     pub const setByteSink = ra8_log_set_byte_sink;
 };

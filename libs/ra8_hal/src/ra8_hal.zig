@@ -210,6 +210,10 @@ pub const abi = struct {
 
     // ETH / GLCDC / PDM
     pub extern fn ra8_eth_init() callconv(.c) Err;
+    pub extern fn ra8_eth_open(cfg: ?*const eth.Cfg) callconv(.c) Err;
+    pub extern fn ra8_eth_close() callconv(.c) Err;
+    pub extern fn ra8_eth_write(buf: [*]const u8, len: u32) callconv(.c) Err;
+    pub extern fn ra8_eth_read(buf: [*]u8, max_len: u32, got_len: *u32) callconv(.c) Err;
     pub extern fn ra8_eth_deinit() callconv(.c) Err;
     pub extern fn ra8_eth_attach_handler(handler: ?eth.EventFn, ctx: ?*anyopaque) callconv(.c) void;
     pub extern fn ra8_eth_link_status(out_status: *eth.Link) callconv(.c) Err;
@@ -252,6 +256,21 @@ pub const abi = struct {
     pub extern fn ra8_usb_device_deinit(speed: u8) callconv(.c) Err;
     pub extern fn ra8_usb_device_attach(speed: u8, attached: bool) callconv(.c) Err;
     pub extern fn ra8_usb_attach_handler(speed: u8, fn_ptr: ?*const anyopaque, ctx: ?*anyopaque) callconv(.c) void;
+    pub extern fn ra8_usb_dispatch(speed: u8) callconv(.c) void;
+    pub extern fn ra8_usb_intsts0_snapshot(speed: u8) callconv(.c) u16;
+    pub extern fn ra8_usb_clear_status(speed: u8, mask: u16) callconv(.c) Err;
+    pub extern fn ra8_usb_device_busreset_rearm(speed: u8) callconv(.c) Err;
+    pub extern fn ra8_usb_configure_endpoint(speed: u8, pipe_num: u8, ep_num: u8, dir: u8, ep_type: u8, max_pkt: u16) callconv(.c) Err;
+    pub extern fn ra8_usb_stall_endpoint(speed: u8, pipe_num: u8) callconv(.c) Err;
+    pub extern fn ra8_usb_queue_in(speed: u8, pipe_num: u8, data: ?[*]const u8, len: u16) callconv(.c) Err;
+    pub extern fn ra8_usb_queue_out(speed: u8, pipe_num: u8, buf: [*]u8, inout_len: *u16, rearm: bool) callconv(.c) Err;
+    pub extern fn ra8_usb_rearm_out_pipe(speed: u8, pipe_num: u8) callconv(.c) Err;
+    pub extern fn ra8_usb_park_out_pipe(speed: u8, pipe_num: u8) callconv(.c) Err;
+    pub extern fn ra8_usb_read_setup_unconditional(speed: u8, out_setup: *usb.Setup) callconv(.c) Err;
+    pub extern fn ra8_usb_control_response(speed: u8, accept: bool) callconv(.c) Err;
+    pub extern fn ra8_usb_dcp_in_data(speed: u8, data: ?[*]const u8, len: u16) callconv(.c) Err;
+    pub extern fn ra8_usb_dcp_out_arm(speed: u8) callconv(.c) Err;
+    pub extern fn ra8_usb_dcp_out_read(speed: u8, buf: [*]u8, max_len: u16, out_received: *u16) callconv(.c) Err;
     pub extern fn ra8_epaper_init(cfg: ?*const anyopaque) callconv(.c) Err;
     pub extern fn ra8_epaper_image_bytes(area: ?*const anyopaque, pf: u32, out_bytes: *usize) callconv(.c) Err;
     pub extern fn ra8_epaper_load_image(area: ?*const anyopaque, buf: [*]const u8, buf_len: usize, pf: u32, endian: u32) callconv(.c) Err;
@@ -276,6 +295,7 @@ pub const abi = struct {
     pub extern fn ra8_pwr_init() callconv(.c) Err;
     pub extern fn ra8_isr_init() callconv(.c) Err;
     pub extern fn ra8_isr_register(event: u16, handler: ?*const anyopaque, ctx: ?*anyopaque, priority: u8, out_slot: ?*u16) callconv(.c) Err;
+    pub extern fn ra8_isr_lookup_slot(event: u16, out_slot: *u16) callconv(.c) Err;
     pub extern fn ra8_dma_init() callconv(.c) Err;
     pub extern fn ra8_cgc_pll2_enable(mul_int: u8, mul_quarters: u8, p_div_code: u8) callconv(.c) Err;
     pub extern fn ra8_cgc_usbfs_clock_enable() callconv(.c) Err;
@@ -307,7 +327,12 @@ pub const abi = struct {
     pub extern fn ra8_crc_init(poly: u8) callconv(.c) Err;
     pub extern fn ra8_crc_compute(data: [*]const u8, len: u32, out_crc: *u32) callconv(.c) Err;
     pub extern fn ra8_sdramc_init() callconv(.c) Err;
+    pub extern fn ra8_xspi_init(instance: u8, mode: u32) callconv(.c) Err;
     pub extern fn ra8_xspi_flash_read(instance: u8, flash_off: u32, dst: ?[*]u8, len: u32) callconv(.c) Err;
+    pub extern fn ra8_xspi_flash_program(instance: u8, flash_off: u32, data: ?[*]const u8, len: u32) callconv(.c) Err;
+    pub extern fn ra8_xspi_flash_erase_sector(instance: u8, flash_off: u32) callconv(.c) Err;
+    pub extern fn ra8_xspi_software_reset(instance: u8, cmd_bytes: u8) callconv(.c) Err;
+    pub extern fn ra8_xspi_flash_read_id(instance: u8, out_id: *u32) callconv(.c) Err;
     pub extern fn ra8_xspi_get_status(instance: u8, out_mask: ?*u32) callconv(.c) Err;
     pub extern fn ra8_sci_putc_polling(channel: u8, byte: u8) callconv(.c) Err;
     pub extern fn ra8_i3c_init(channel: u8, cfg: ?*const anyopaque) callconv(.c) Err;

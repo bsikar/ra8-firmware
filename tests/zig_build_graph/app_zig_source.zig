@@ -9,78 +9,70 @@ const std = @import("std");
 const middleware = @import("middleware.zig");
 const pkg_path = @import("pkg_path.zig");
 
+fn hasDefine(defines: []const []const u8, name: []const u8) bool {
+    for (defines) |flag| {
+        if (middleware.splitDefine(flag)) |d| {
+            if (std.mem.eql(u8, d.name, name)) return true;
+        }
+    }
+    return false;
+}
+
+fn addPureZigImports(
+    b: *std.Build,
+    module: *std.Build.Module,
+    source: []const u8,
+    target: std.Build.ResolvedTarget,
+    optimize: std.lang.OptimizeMode,
+    defines: []const []const u8,
+) void {
+    const root = @import("root");
+    if (!comptime @hasDecl(root, "dependencies")) return;
+    const dep_args = .{ .target = target, .optimize = optimize };
+
+    if (std.mem.endsWith(u8, source, "lx_fs_backend.zig")) {
+        module.addImport("fw_core", b.dependency("fw_core", dep_args).module("fw_core"));
+        module.addImport("fw_fs", b.dependency("fw_fs", dep_args).module("fw_fs"));
+        return;
+    }
+    if (std.mem.endsWith(u8, source, "ux_dcd_ra8_usb.zig")) {
+        module.addImport("fw_core", b.dependency("fw_core", dep_args).module("fw_core"));
+        module.addImport("ra8_hal", b.dependency("ra8_hal", dep_args).module("ra8_hal"));
+        module.addImport("soc_ra8", b.dependency("soc_ra8", dep_args).module("soc_ra8"));
+        module.addImport("ra8_usb_pal", b.dependency("ra8_usb_pal", dep_args).module("ra8_usb_pal"));
+        module.addImport("ux_compat_types", b.dependency("ra8_usb_core", dep_args).module("ux_compat_types"));
+        const opts = b.addOptions();
+        opts.addOption(bool, "polled_only", hasDefine(defines, "RA8_USB_POLLED_ONLY"));
+        opts.addOption(bool, "ns_alias", hasDefine(defines, "RA8_PERIPH_NS_ALIAS"));
+        opts.addOption(bool, "log_info", hasDefine(defines, "RA8_LOG_INFO"));
+        module.addImport("usb_dcd_options", opts.createModule());
+        return;
+    }
+    if (std.mem.endsWith(u8, source, "ux_device_class_storage_inquiry.zig")) {
+        module.addImport("ux_compat_types", b.dependency("ra8_usb_core", dep_args).module("ux_compat_types"));
+        return;
+    }
+    if (std.mem.startsWith(u8, source, "libs/ra8_tcpip/src/")) {
+        const tcpip_dep = b.dependency("ra8_tcpip", dep_args);
+        module.addImport("fw_core", b.dependency("fw_core", dep_args).module("fw_core"));
+        module.addImport("fw_wifi", b.dependency("fw_wifi", dep_args).module("fw_wifi"));
+        module.addImport("fw_c6link", b.dependency("fw_c6link", dep_args).module("fw_c6link"));
+        module.addImport("ra8_hal", b.dependency("ra8_hal", dep_args).module("ra8_hal"));
+        module.addImport("ra8_io", b.dependency("ra8_io", dep_args).module("ra8_io"));
+        module.addImport("ra8_net_pal", b.dependency("ra8_net_pal", dep_args).module("ra8_net_pal"));
+        module.addImport("netx_compat_types", tcpip_dep.module("netx_compat_types"));
+        module.addImport("nx_ether_common", tcpip_dep.module("nx_ether_common"));
+    }
+}
+
 /// C headers translated for `.zig` port files wired via `app_sources` / `zig_sources`.
-fn headersFor(path: []const u8) []const []const u8 {
-    if (std.mem.endsWith(u8, path, "lx_fs_backend.zig")) {
-        return &.{ "lx_fs_backend.h", "ra8_log.h" };
-    }
-    if (std.mem.endsWith(u8, path, "nx_ether_driver_ra8_eth.zig")) {
-        return &.{
-            "nx_ether_driver_ra8_eth.h",
-            "nx_api.h",
-            "nx_arp.h",
-            "nx_ip.h",
-            "nx_rarp.h",
-            "ra8_attributes.h",
-            "ra8_err.h",
-            "ra8_eth.h",
-            "tx_api.h",
-        };
-    }
-    if (std.mem.endsWith(u8, path, "nx_ether_driver_c6.zig")) {
-        return &.{
-            "nx_ether_driver_c6.h",
-            "nx_api.h",
-            "nx_arp.h",
-            "nx_ip.h",
-            "nx_rarp.h",
-            "ra8_attributes.h",
-            "fw_c6link.h",
-            "ra8_esp_hosted_port.h",
-            "tx_api.h",
-        };
-    }
-    if (std.mem.endsWith(u8, path, "ra8_ipif.zig")) {
-        return &.{"ra8_ipif.h"};
-    }
-    if (std.mem.endsWith(u8, path, "ra8_ipif_wifi.zig")) {
-        return &.{"ra8_ipif_wifi.h"};
-    }
-    if (std.mem.endsWith(u8, path, "ux_dcd_ra8_usb.zig")) {
-        return &.{
-            "stdint.h",
-            "string.h",
-            "ra8_check.h",
-            "ra8_elc_regs.h",
-            "ra8_isr.h",
-            "ra8_log.h",
-            "ra8_usb_regs.h",
-            "tx_api.h",
-            "ux_api.h",
-            "ux_dcd_ra8_usb.h",
-            "ux_dcd_ra8_usb_internal.h",
-            "ux_device_port.h",
-            "ux_device_stack.h",
-            "ux_system.h",
-            "ux_utility.h",
-        };
-    }
-    if (std.mem.endsWith(u8, path, "ux_device_class_storage_inquiry.zig")) {
-        return &.{
-            "stdint.h",
-            "ra8_attributes.h",
-            "ux_api.h",
-            "ux_device_class_storage.h",
-            "ux_device_stack.h",
-            "ux_utility.h",
-        };
-    }
+fn headersFor(_: []const u8) []const []const u8 {
     return &.{};
 }
 
-/// Compile one `.zig` file inside an ARM cross image's own preprocessor view.
-pub fn build(
+fn addTranslatedCImport(
     b: *std.Build,
+    module: *std.Build.Module,
     app_name: []const u8,
     source: []const u8,
     target: std.Build.ResolvedTarget,
@@ -90,15 +82,7 @@ pub fn build(
     middleware_system_dirs: []const []const u8,
     local_system_dirs: []const []const u8,
     defines: []const []const u8,
-) std.Build.LazyPath {
-    const module = b.createModule(.{
-        .root_source_file = pkg_path.lazy(b, source),
-        .target = target,
-        .optimize = optimize,
-        .unwind_tables = .none,
-        .single_threaded = true,
-    });
-    addAppSiblingImports(b, module, source, target, optimize);
+) void {
     const headers = headersFor(source);
     if (headers.len != 0) {
         const root = @import("root");
@@ -150,6 +134,31 @@ pub fn build(
             }
         }
     }
+}
+
+/// Compile one `.zig` file inside an ARM cross image's own preprocessor view.
+pub fn build(
+    b: *std.Build,
+    app_name: []const u8,
+    source: []const u8,
+    target: std.Build.ResolvedTarget,
+    optimize: std.lang.OptimizeMode,
+    gcc_path: []const u8,
+    include_dirs: []const []const u8,
+    middleware_system_dirs: []const []const u8,
+    local_system_dirs: []const []const u8,
+    defines: []const []const u8,
+) std.Build.LazyPath {
+    const module = b.createModule(.{
+        .root_source_file = pkg_path.lazy(b, source),
+        .target = target,
+        .optimize = optimize,
+        .unwind_tables = .none,
+        .single_threaded = true,
+    });
+    addAppSiblingImports(b, module, source, target, optimize);
+    addPureZigImports(b, module, source, target, optimize, defines);
+    addTranslatedCImport(b, module, app_name, source, target, optimize, gcc_path, include_dirs, middleware_system_dirs, local_system_dirs, defines);
     const obj = b.addObject(.{
         .name = b.fmt("{s}_{s}", .{ app_name, std.fs.path.stem(source) }),
         .root_module = module,

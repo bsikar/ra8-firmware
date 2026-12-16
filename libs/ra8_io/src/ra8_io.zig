@@ -6,6 +6,16 @@
 pub const Err = u16;
 pub const block_bytes: u16 = 512;
 
+pub const NetifIface = extern struct {
+    send: ?*const fn (ctx: ?*anyopaque, frame: ?[*]const u8, len: u16) callconv(.c) Err,
+    poll: ?*const fn (ctx: ?*anyopaque, out_buf: ?[*]u8, inout_len: ?*u16) callconv(.c) Err,
+};
+
+pub const Netif = extern struct {
+    iface: ?*const NetifIface = null,
+    ctx: ?*anyopaque = null,
+};
+
 pub const Stream = extern struct {
     iface: ?*const anyopaque,
     ctx: ?*anyopaque,
@@ -35,6 +45,9 @@ pub const Blockdev = extern struct {
 };
 
 pub const abi = struct {
+    pub extern fn ra8_io_netif_send(netif: ?*const Netif, frame: ?[*]const u8, len: u16) callconv(.c) Err;
+    pub extern fn ra8_io_netif_poll(netif: ?*const Netif, out_buf: ?[*]u8, inout_len: ?*u16) callconv(.c) Err;
+
     pub extern fn ra8_io_stream_write(s: ?*anyopaque, buf: ?[*]const u8, len: u32, out_written: ?*u32) callconv(.c) Err;
 
     pub extern fn ra8_io_blockdev_read(bd: ?*const Blockdev, lba: u32, count: u32, buf: ?[*]u8) callconv(.c) Err;

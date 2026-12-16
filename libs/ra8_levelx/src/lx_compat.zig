@@ -7,14 +7,15 @@
 const std = @import("std");
 const builtin = @import("builtin");
 const lx = @import("ra8_levelx");
+const abi_types = @import("lx_abi_types.zig");
 
-const ULONG = c_ulong;
-const UINT = c_uint;
+const ULONG = abi_types.ULONG;
+const UINT = abi_types.UINT;
 
-const k_lx_success: UINT = 0;
-const k_lx_error: UINT = 1;
-const k_lx_no_memory: UINT = 2;
-const k_lx_sector_not_found: UINT = 3;
+const k_lx_success = abi_types.k_lx_success;
+const k_lx_error = abi_types.k_lx_error;
+const k_lx_no_memory = abi_types.k_lx_no_memory;
+const k_lx_sector_not_found = abi_types.k_lx_sector_not_found;
 
 const k_lx_state_opened: ULONG = 0x4C58_4E4F;
 const k_sector_bytes: u16 = 512;
@@ -22,62 +23,13 @@ const k_max_blocks: usize = 128;
 const k_cache_entries: usize = 128;
 const k_max_slots: usize = if (builtin.target.os.tag == .freestanding) 2 else 64;
 
-pub const ReadFn = *const fn (?*ULONG, ?*ULONG, ULONG) callconv(.c) UINT;
-pub const WriteFn = *const fn (?*ULONG, ?*ULONG, ULONG) callconv(.c) UINT;
-pub const EraseFn = *const fn (ULONG, ULONG) callconv(.c) UINT;
-pub const VerifyFn = *const fn (ULONG) callconv(.c) UINT;
-pub const SysErrFn = *const fn (UINT) callconv(.c) UINT;
-pub const InitFn = *const fn (*LX_NOR_FLASH) callconv(.c) UINT;
-
-pub const LX_NOR_FLASH = extern struct {
-    lx_nor_flash_state: ULONG = 0,
-    lx_nor_flash_total_blocks: ULONG = 0,
-    lx_nor_flash_words_per_block: ULONG = 0,
-    lx_nor_flash_total_physical_sectors: ULONG = 0,
-    lx_nor_flash_physical_sectors_per_block: ULONG = 0,
-    lx_nor_flash_base_address: ?[*]ULONG = null,
-
-    lx_nor_flash_words_per_sector: ULONG = 0,
-    lx_nor_flash_mapped_block_sectors: ULONG = 0,
-    lx_nor_flash_obsolete_block_sectors: ULONG = 0,
-    lx_nor_flash_free_block_sectors: ULONG = 0,
-    lx_nor_flash_sector_mapping_cache_enabled: ULONG = 0,
-    lx_nor_flash_free_physical_sectors: ULONG = 0,
-    lx_nor_flash_mapped_physical_sectors: ULONG = 0,
-    lx_nor_flash_obsolete_physical_sectors: ULONG = 0,
-    lx_nor_flash_minimum_erase_count: ULONG = 0,
-    lx_nor_flash_minimum_erased_blocks: ULONG = 0,
-    lx_nor_flash_maximum_erase_count: ULONG = 0,
-    lx_nor_flash_maximum_erased_blocks: ULONG = 0,
-    _lx_reserved_counter_12: ULONG = 0,
-    _lx_reserved_counter_13: ULONG = 0,
-    lx_nor_flash_diagnostic_sector_writes: ULONG = 0,
-    lx_nor_flash_diagnostic_sector_reads: ULONG = 0,
-    lx_nor_flash_diagnostic_sector_cache_hits: ULONG = 0,
-    lx_nor_flash_diagnostic_sector_cache_misses: ULONG = 0,
-    lx_nor_flash_diagnostic_physical_block_allocates: ULONG = 0,
-    _lx_reserved_counters: [12]ULONG = @splat(0),
-
-    lx_nor_flash_driver_read: ?ReadFn = null,
-    lx_nor_flash_driver_write: ?WriteFn = null,
-    lx_nor_flash_driver_block_erase: ?EraseFn = null,
-    lx_nor_flash_driver_block_erased_verify: ?VerifyFn = null,
-    lx_nor_flash_driver_system_error: ?SysErrFn = null,
-    lx_nor_flash_sector_buffer: ?[*]ULONG = null,
-
-    _tail: if (@sizeOf(ULONG) == 8) [64]u64 else [79]u32 = @splat(0),
-};
-
-comptime {
-    if (builtin.target.ptrBitWidth() == 32) {
-        if (@sizeOf(LX_NOR_FLASH) != 488) {
-            @compileError("32-bit LX_NOR_FLASH size mismatch");
-        }
-        if (@offsetOf(LX_NOR_FLASH, "lx_nor_flash_free_physical_sectors") != 44) @compileError("offset 44 mismatch");
-        if (@offsetOf(LX_NOR_FLASH, "lx_nor_flash_driver_read") != 148) @compileError("offset 148 mismatch");
-        if (@offsetOf(LX_NOR_FLASH, "lx_nor_flash_sector_buffer") != 168) @compileError("offset 168 mismatch");
-    }
-}
+pub const ReadFn = abi_types.ReadFn;
+pub const WriteFn = abi_types.WriteFn;
+pub const EraseFn = abi_types.EraseFn;
+pub const VerifyFn = abi_types.VerifyFn;
+pub const SysErrFn = abi_types.SysErrFn;
+pub const InitFn = abi_types.InitFn;
+pub const LX_NOR_FLASH = abi_types.LX_NOR_FLASH;
 
 const Slot = struct {
     in_use: bool = false,

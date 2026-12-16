@@ -3,7 +3,22 @@
 //!
 //! Typed Zig module facade for `ra8_net_pal` (zero `export fn` emissions).
 
+pub const Err = u16;
+pub const mac_addr_len: usize = 6;
+pub const mtu: u16 = 1500;
+pub const frame_max: u16 = 1518;
+
+pub const link_down: u8 = 0;
+pub const link_up: u8 = 1;
+
+pub const Mac = extern struct {
+    bytes: [mac_addr_len]u8 = @splat(0),
+};
+
 pub const abi = struct {
-    pub extern fn ra8_net_pal_send_frame(frame: [*]const u8, len: u16) callconv(.c) u16;
-    pub extern fn ra8_net_pal_recv_frame(out_buf: [*]u8, inout_len: *u16) callconv(.c) u16;
+    pub extern fn ra8_net_pal_init(mac: ?*const Mac) callconv(.c) Err;
+    pub extern fn ra8_net_pal_deinit() callconv(.c) Err;
+    pub extern fn ra8_net_pal_link_status(out_state: *u8) callconv(.c) Err;
+    pub extern fn ra8_net_pal_send_frame(frame: [*]const u8, len: u16) callconv(.c) Err;
+    pub extern fn ra8_net_pal_recv_frame(out_buf: [*]u8, inout_len: *u16) callconv(.c) Err;
 };
