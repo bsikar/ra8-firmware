@@ -100,7 +100,7 @@ fn internal_tb_header(block: [*]u8, name: [*:0]const u8, prefix: ?[*:0]const u8,
 
 fn internal_tb_add(off: usize, name: [*:0]const u8, prefix: ?[*:0]const u8, typ: u8, data: ?[*]const u8, dsize: usize) usize {
     var cursor = off;
-    internal_tb_header(&s_arc[cursor], name, prefix, typ, dsize);
+    internal_tb_header(s_arc[cursor..].ptr, name, prefix, typ, dsize);
     cursor += k_tt_tar_block;
     if (dsize > 0) {
         @memcpy(s_arc[cursor..][0..dsize], data.?[0..dsize]);
@@ -208,7 +208,7 @@ test "tar: block primitives" {
 test "tar: full-width name field MC/DC" {
     var full_name: [k_tt_len_name + 1]u8 = @splat('n');
     full_name[k_tt_len_name] = 0;
-    const member_end = internal_tb_add(0, &full_name, null, '0', null, 0);
+    const member_end = internal_tb_add(0, @ptrCast(&full_name), null, '0', null, 0);
     s_arc_len = internal_tb_end(member_end);
     var t: unarch.Tar = undefined;
     var mem: unarch.Mem = undefined;
@@ -434,7 +434,7 @@ test "tar: hostile headers rejected" {
     try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_err_validation_failed), ua.unarch_tar_next(&t, e.next_off, &s_name, s_name.len, &e));
 
     s_arc_len = internal_tb_add(0, "a.png", null, '0', data.ptr, data.len);
-    internal_tb_header(&s_arc[0], "a.png", null, '0', k_t_size_lie);
+    internal_tb_header(&s_arc, "a.png", null, '0', k_t_size_lie);
     try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_ok), internal_tt_open(&t, &mem, null));
     try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_err_validation_failed), ua.unarch_tar_next(&t, 0, &s_name, s_name.len, &e));
 
@@ -536,7 +536,7 @@ test "tar: base-256 size + old-GNU magic" {
     s_arc[k_tt_off_magic_nul] = ' ';
     s_arc[k_tt_off_version] = ' ';
     s_arc[k_tt_off_version + 1] = 0;
-    internal_tb_finish(&s_arc[0]);
+    internal_tb_finish(&s_arc);
     s_arc_len = internal_tb_end(off);
 
     var t: unarch.Tar = std.mem.zeroes(unarch.Tar);

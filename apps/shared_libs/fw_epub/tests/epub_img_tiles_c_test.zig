@@ -115,7 +115,7 @@ fn internalPngChunk(chunk_type: *const [4]u8, data: ?[*]const u8, len: u32) void
     if (len > 0) {
         @memcpy(p[8 .. 8 + len], data.?[0..len]);
     }
-    const crc: u32 = @truncate(c.mz_crc32(c.MZ_CRC32_INIT, &p[4], @as(usize, len) + 4));
+    const crc: u32 = @truncate(c.mz_crc32(c.MZ_CRC32_INIT, p[4..].ptr, @as(usize, len) + 4));
     p[8 + len] = @intCast((crc >> k_shift_byte3) & k_byte_mask);
     p[k_png_off_crc_b1 + len] = @intCast((crc >> 16) & k_byte_mask);
     p[k_png_off_crc_b2 + len] = @intCast((crc >> 8) & k_byte_mask);
@@ -356,7 +356,7 @@ fn internalVerifyTile(b: *epub.EpubTileBinder, image_id: u32, tx: u32, ty: u32, 
         for (0..exp_w) |col| {
             const sx: u32 = (tx * k_tile) + @as(u32, @intCast(col));
             const sy: u32 = (ty * k_tile) + @as(u32, @intCast(r));
-            try testing.expectEqual(internalPix(sx, sy), t.pixels[(r * exp_w) + col]);
+            try testing.expectEqual(internalPix(sx, sy), t.pixels.?[(r * exp_w) + col]);
         }
     }
     try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), epub.epub_tile_binder_put(b, t.pixels));

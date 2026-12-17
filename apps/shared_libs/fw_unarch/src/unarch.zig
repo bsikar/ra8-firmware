@@ -64,7 +64,7 @@ pub const c_abi = struct {
     pub extern fn unarch_xz_magic(head: ?[*]const u8, head_len: usize) callconv(.c) bool;
     pub extern fn unarch_xz_unwrap(read: ?ReadFn, ctx: ?*anyopaque, size: u64, out: ?[*]u8, out_cap: usize, scratch: ?*anyopaque, scratch_len: u32, limits: ?*const Limits, out_len: ?*usize) callconv(.c) u16;
     pub extern fn unarch_xz_stream_begin(xs: ?*XzStream, scratch: ?*anyopaque, scratch_len: u32) callconv(.c) u16;
-    pub extern fn unarch_xz_stream_run(xs: ?*XzStream, in_buf: ?[*]const u8, in_len: usize, in_used: ?*usize, out_buf: ?[*]u8, out_cap: usize, out_used: ?*usize, finish: bool) callconv(.c) u16;
+    pub extern fn unarch_xz_stream_run(xs: ?*XzStream, in_buf: ?[*]const u8, in_len: usize, in_used: ?*usize, out_buf: ?[*]u8, out_cap: usize, out_used: ?*usize, end: ?*bool) callconv(.c) u16;
     pub extern fn unarch_xz_stream_end(xs: ?*XzStream) callconv(.c) void;
     pub extern fn unarch_xz_pool_install(base: ?*anyopaque, len: usize) callconv(.c) u16;
     pub extern fn unarch_xz_pool_reset() callconv(.c) void;

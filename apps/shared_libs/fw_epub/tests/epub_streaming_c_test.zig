@@ -205,7 +205,7 @@ fn streamCheckSameSpine(book: *c.epub_book_t, resident: *c.epub_book_t, count: *
 
     var ms: c.epub_metadata_t = std.mem.zeroes(c.epub_metadata_t);
     try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.epub_get_metadata(book, &ms));
-    try testing.expectEqualStrings("Streaming Test Book", std.mem.sliceTo(ms.title, 0));
+    try testing.expectEqualStrings("Streaming Test Book", std.mem.sliceTo(ms.title.?, 0));
     count.* = cs;
 }
 

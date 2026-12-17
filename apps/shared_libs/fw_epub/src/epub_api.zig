@@ -128,13 +128,13 @@ pub extern fn epub_open_streamed_fs(mount: ?*anyopaque, path: [*c]const u8, io: 
 pub extern fn epub_close(book: ?*EpubBook) callconv(.c) ra8_err_t;
 pub extern fn epub_manifest_count(book: ?*const EpubBook) callconv(.c) u16;
 pub extern fn epub_manifest_item(book: ?*const EpubBook, index: u16) callconv(.c) ?*const EpubManifestItem;
-pub extern fn epub_get_resource(book: ?*EpubBook, path: [*:0]const u8, out_buf: [*]u8, max_len: usize, got_len: *usize) callconv(.c) ra8_err_t;
-pub extern fn epub_get_chapter_count(book: ?*const EpubBook, out_count: *u16) callconv(.c) ra8_err_t;
-pub extern fn epub_load_chapter(book: ?*EpubBook, idx: u16, out_xhtml: [*]u8, max_len: usize, got_len: *usize) callconv(.c) ra8_err_t;
-pub extern fn epub_get_toc_count(book: ?*const EpubBook, out_count: *u16) callconv(.c) ra8_err_t;
-pub extern fn epub_toc_entry_to_chapter(book: ?*const EpubBook, toc_idx: u16, out_chapter_idx: *u16) callconv(.c) ra8_err_t;
-pub extern fn epub_get_toc_entry(book: ?*const EpubBook, idx: u16, out_entry: *EpubTocEntry) callconv(.c) ra8_err_t;
-pub extern fn epub_get_metadata(book: ?*const EpubBook, out_meta: *EpubMetadata) callconv(.c) ra8_err_t;
+pub extern fn epub_get_resource(book: ?*EpubBook, path: ?[*:0]const u8, out_buf: ?[*]u8, max_len: usize, got_len: ?*usize) callconv(.c) ra8_err_t;
+pub extern fn epub_get_chapter_count(book: ?*const EpubBook, out_count: ?*u16) callconv(.c) ra8_err_t;
+pub extern fn epub_load_chapter(book: ?*EpubBook, idx: u16, out_xhtml: ?[*]u8, max_len: usize, got_len: ?*usize) callconv(.c) ra8_err_t;
+pub extern fn epub_get_toc_count(book: ?*const EpubBook, out_count: ?*u16) callconv(.c) ra8_err_t;
+pub extern fn epub_toc_entry_to_chapter(book: ?*const EpubBook, toc_idx: u16, out_chapter_idx: ?*u16) callconv(.c) ra8_err_t;
+pub extern fn epub_get_toc_entry(book: ?*const EpubBook, idx: u16, out_entry: ?*EpubTocEntry) callconv(.c) ra8_err_t;
+pub extern fn epub_get_metadata(book: ?*const EpubBook, out_meta: ?*EpubMetadata) callconv(.c) ra8_err_t;
 
 pub const abi = struct {
     pub extern fn epub_open_streamed(media: ?*const anyopaque, path: ?[*:0]const u8, out_book: ?*anyopaque) callconv(.c) u16;

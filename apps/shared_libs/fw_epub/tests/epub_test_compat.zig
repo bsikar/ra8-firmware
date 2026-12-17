@@ -117,7 +117,7 @@ pub const ra8_vsource_obj_t = fw_mem.vsource.Obj;
 pub const ra8_vsource_t = fw_mem.vsource.Registry;
 pub const ra8_vsource_init = fw_mem.abi.ra8_vsource_init;
 pub const ra8_vsource_add_paged = fw_mem.abi.ra8_vsource_add_paged;
-pub const ra8_vsource_loader = fw_mem.abi.ra8_vsource_loader;
+pub extern fn ra8_vsource_loader(ctx: ?*anyopaque, object_id: u32, offset: u64, frame: ?[*]u8, frame_bytes: u32) callconv(.c) ra8_err_t;
 
 // ---- fw_fs -----------------------------------------------------------------
 pub const k_ra8_fs_mode_read = fw_fs.mode_read;

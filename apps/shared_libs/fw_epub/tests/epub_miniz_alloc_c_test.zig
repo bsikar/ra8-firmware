@@ -223,7 +223,7 @@ test "arena init: exact capacity + one-byte-short preservation" {
     var workspace: c.epub_miniz_workspace_t = undefined;
     @memset(&workspace.bytes, k_miniz_fill_reuse);
     var arena: c.epub_miniz_arena_t = .{
-        .base = &workspace.bytes[7],
+        .base = @ptrCast(&workspace.bytes[7]),
         .capacity = 31,
         .initialized = k_arena_alloc_items,
     };
@@ -254,7 +254,7 @@ test "arena init: exact capacity + one-byte-short preservation" {
 
 test "arena init: null/misaligned guards preserve destination" {
     var raw: [c.k_epub_miniz_pool_bytes + @alignOf(c.max_align_t)]u8 align(@alignOf(c.max_align_t)) = @splat(0);
-    var arena: c.epub_miniz_arena_t = .{ .base = &raw[0], .capacity = 17, .initialized = 7 };
+    var arena: c.epub_miniz_arena_t = .{ .base = @ptrCast(&raw[0]), .capacity = 17, .initialized = 7 };
     const before = arena;
     try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.epub_miniz_arena_init(null, &raw[0], raw.len));
     try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.epub_miniz_arena_init(&arena, null, raw.len));

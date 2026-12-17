@@ -95,7 +95,7 @@ test "xz pool: install/alloc/reset edges" {
     const a = ua.unarch_xz_pool_alloc(3);
     try testing.expect(a != null);
     try testing.expectEqual(@intFromPtr(&s_scratch[0]), @intFromPtr(a.?));
-    try testing.expectEqual(@as(u32, fw_core.err.k_ra8_imgdec_scratch_align), ua.unarch_xz_pool_used());
+    try testing.expectEqual(@as(u32, fw_imgdec.scratch.Limits.alignment), ua.unarch_xz_pool_used());
     const b = ua.unarch_xz_pool_alloc(k_t_alloc_exact);
     try testing.expect(b != null);
     try testing.expectEqual(@as(u32, 64), ua.unarch_xz_pool_used());
