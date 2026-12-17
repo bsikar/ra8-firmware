@@ -6,7 +6,6 @@
 //! rejection, and failure-atomic host publication.
 
 const std = @import("std");
-const c = @import("c");
 const internal = @import("internal_types");
 
 const TestSource = struct {
@@ -78,11 +77,11 @@ fn sameResult(left: *const internal.cb_result_t, right: *const internal.cb_resul
 }
 
 fn testFdBytes(path: [*:0]const u8, expected: []const u8) bool {
-    const fd = c.open(path, c.O_RDONLY | c.O_CLOEXEC | c.O_NOFOLLOW);
+    const fd = std.c.open(path, .{ .ACCMODE = .RDONLY, .CLOEXEC = true, .NOFOLLOW = true });
     if (fd < 0) return false;
     var bytes: [16]u8 = @splat(0);
-    const count = c.read(fd, &bytes, bytes.len);
-    const close_ok = c.close(fd) == 0;
+    const count = std.c.read(fd, &bytes, bytes.len);
+    const close_ok = std.c.close(fd) == 0;
     return close_ok and count == @as(isize, @intCast(expected.len)) and
         std.mem.eql(u8, bytes[0..expected.len], expected);
 }
@@ -124,8 +123,8 @@ test "trace bind, workspace isolation, stale reuse, mutation, and source faults"
     const required = internal.cb_replay_workspace_required(policy, 4);
     try std.testing.expect(required > 0 and required < 4096);
 
-    var first: [4096]u8 align(@alignOf(c.max_align_t)) = @splat(0);
-    var second: [4096]u8 align(@alignOf(c.max_align_t)) = @splat(0);
+    var first: [4096]u8 align(@alignOf(std.c.max_align_t)) = @splat(0);
+    var second: [4096]u8 align(@alignOf(std.c.max_align_t)) = @splat(0);
 
     var too_small: internal.cb_workspace_t = std.mem.zeroes(internal.cb_workspace_t);
     too_small.data = &first;
@@ -193,5 +192,5 @@ test "output preservation aborts cleanly and commits atomically" {
     try std.testing.expectEqual(internal.k_cb_io_ok, internal.cb_sink_write_all(&sink, "new", 3));
     try std.testing.expectEqual(internal.k_cb_io_ok, internal.cb_host_output_commit(&binding));
     try std.testing.expect(testFdBytes(path.ptr, "new"));
-    try std.testing.expectEqual(@as(c_int, 0), c.unlink(path.ptr));
+    try std.testing.expectEqual(@as(c_int, 0), std.c.unlink(path.ptr));
 }

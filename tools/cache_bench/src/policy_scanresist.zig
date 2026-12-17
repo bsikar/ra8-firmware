@@ -3,7 +3,6 @@
 //!
 //! Scan-resistant eviction policies: Segmented-LRU and SRRIP.
 
-const c = @import("c");
 const internal = @import("internal_types");
 
 const k_slru_probation: u8 = 0;

@@ -4,7 +4,6 @@
 //! Eviction benchmark front end: swept-capacity report, mode dispatch, main.
 
 const std = @import("std");
-const c = @import("c");
 const internal = @import("internal_types");
 
 const k_cb_mid_cap: u32 = 256;
@@ -16,11 +15,11 @@ const k_cb_max_loaded: u32 = 8;
 const k_cb_output_prefix = "--output=";
 const k_cb_composition_workspace_bytes: usize = 131072;
 
-var s_cb_composition_workspace: [k_cb_composition_workspace_bytes]u8 align(@alignOf(c.max_align_t)) = @splat(0);
+var s_cb_composition_workspace: [k_cb_composition_workspace_bytes]u8 align(@alignOf(std.c.max_align_t)) = @splat(0);
 
 const CbSweepBacking = extern struct {
     before: u64 = 0,
-    bytes: [1048576]u8 align(@alignOf(c.max_align_t)) = @splat(0),
+    bytes: [1048576]u8 align(@alignOf(std.c.max_align_t)) = @splat(0),
     after: u64 = 0,
 };
 
@@ -30,31 +29,29 @@ const k_cb_sweep_canary_before: u64 = 0x0CACEB00C0FFEE11;
 const k_cb_sweep_canary_after: u64 = 0xA11CE55E0BADC0DE;
 
 fn internalReportTraceHeader(tr: *const internal.cb_trace_t, sink: *internal.cb_sink_t) c_int {
-    if (internal.cb_sink_format(
+    if (internal.sinkFormat(
         sink,
-        "\n### %s  (%llu accesses, footprint %u pages)\n\n",
-        tr.name,
-        @as(c_ulonglong, tr.n),
-        @as(c_uint, tr.footprint),
+        "\n### {s}  ({d} accesses, footprint {d} pages)\n\n",
+        .{ std.mem.span(@as([*:0]const u8, @ptrCast(tr.name))), tr.n, tr.footprint },
     ) != internal.k_cb_io_ok or
-        internal.cb_sink_format(sink, "| policy |") != internal.k_cb_io_ok)
+        internal.sinkFormat(sink, "| policy |", .{}) != internal.k_cb_io_ok)
     {
         return 1;
     }
     for (s_cb_sizes) |sz| {
-        if (internal.cb_sink_format(sink, " %u |", @as(c_uint, sz)) != internal.k_cb_io_ok) {
+        if (internal.sinkFormat(sink, " {d} |", .{sz}) != internal.k_cb_io_ok) {
             return 1;
         }
     }
-    if (internal.cb_sink_format(sink, "\n|--------|") != internal.k_cb_io_ok) {
+    if (internal.sinkFormat(sink, "\n|--------|", .{}) != internal.k_cb_io_ok) {
         return 1;
     }
     for (s_cb_sizes) |_| {
-        if (internal.cb_sink_format(sink, "------|") != internal.k_cb_io_ok) {
+        if (internal.sinkFormat(sink, "------|", .{}) != internal.k_cb_io_ok) {
             return 1;
         }
     }
-    return if (internal.cb_sink_format(sink, "\n") != internal.k_cb_io_ok) 1 else 0;
+    return if (internal.sinkFormat(sink, "\n", .{}) != internal.k_cb_io_ok) 1 else 0;
 }
 
 fn internalReportTraceRow(
@@ -63,7 +60,7 @@ fn internalReportTraceRow(
     workspace: *internal.cb_workspace_t,
     sink: *internal.cb_sink_t,
 ) c_int {
-    if (internal.cb_sink_format(sink, "| %-14s |", policy.name) != internal.k_cb_io_ok) {
+    if (internal.sinkFormat(sink, "| {s: <14} |", .{std.mem.span(@as([*:0]const u8, @ptrCast(policy.name)))}) != internal.k_cb_io_ok) {
         return 1;
     }
     for (s_cb_sizes) |sz| {
@@ -75,11 +72,11 @@ fn internalReportTraceRow(
             0.0
         else
             s_cb_pct_scale_f * @as(f64, @floatFromInt(r.hits)) / @as(f64, @floatFromInt(r.accesses));
-        if (internal.cb_sink_format(sink, " %5.1f |", hit) != internal.k_cb_io_ok) {
+        if (internal.sinkFormat(sink, " {d: >5.1} |", .{hit}) != internal.k_cb_io_ok) {
             return 1;
         }
     }
-    return if (internal.cb_sink_format(sink, "\n") != internal.k_cb_io_ok) 1 else 0;
+    return if (internal.sinkFormat(sink, "\n", .{}) != internal.k_cb_io_ok) 1 else 0;
 }
 
 fn internalReportTrace(
@@ -104,13 +101,13 @@ fn internalReportSummary(
     workspace: *internal.cb_workspace_t,
     sink: *internal.cb_sink_t,
 ) c_int {
-    if (internal.cb_sink_format(
+    if (internal.sinkFormat(
         sink,
-        "\n## Summary at %u frames (mean over all workloads)\n\n",
-        @as(c_uint, k_cb_mid_cap),
+        "\n## Summary at {d} frames (mean over all workloads)\n\n",
+        .{k_cb_mid_cap},
     ) != internal.k_cb_io_ok or
-        internal.cb_sink_format(sink, "| policy | mean hit %% | worst scan/evict | meta bytes/frame |\n") != internal.k_cb_io_ok or
-        internal.cb_sink_format(sink, "|--------|-----------:|-----------------:|-----------------:|\n") != internal.k_cb_io_ok)
+        internal.sinkFormat(sink, "| policy | mean hit % | worst scan/evict | meta bytes/frame |\n", .{}) != internal.k_cb_io_ok or
+        internal.sinkFormat(sink, "|--------|-----------:|-----------------:|-----------------:|\n", .{}) != internal.k_cb_io_ok)
     {
         return 1;
     }
@@ -131,13 +128,15 @@ fn internalReportSummary(
                 worst = r.worst_scan;
             }
         }
-        if (internal.cb_sink_format(
+        if (internal.sinkFormat(
             sink,
-            "| %-14s | %10.2f | %16u | %16zu |\n",
-            internal.g_cb_policies[p].*.name,
-            sum_hit / @as(f64, @floatFromInt(traces.len)),
-            @as(c_uint, worst),
-            internal.g_cb_policies[p].*.meta_bytes,
+            "| {s: <14} | {d: >10.2} | {d: >16} | {d: >16} |\n",
+            .{
+                std.mem.span(@as([*:0]const u8, @ptrCast(internal.g_cb_policies[p].*.name))),
+                sum_hit / @as(f64, @floatFromInt(traces.len)),
+                worst,
+                internal.g_cb_policies[p].*.meta_bytes,
+            },
         ) != internal.k_cb_io_ok) {
             return 1;
         }
@@ -238,8 +237,8 @@ fn internalRunCapacity(
         .high_water = 0,
     };
     const banner_ok =
-        internal.cb_sink_format(output, "# Eviction-policy benchmark\n") == internal.k_cb_io_ok and
-        internal.cb_sink_format(output, "\nHit rate (%%) by cache size (frames). Higher is better.\n") == internal.k_cb_io_ok;
+        internal.sinkFormat(output, "# Eviction-policy benchmark\n", .{}) == internal.k_cb_io_ok and
+        internal.sinkFormat(output, "\nHit rate (%) by cache size (frames). Higher is better.\n", .{}) == internal.k_cb_io_ok;
     var result: c_int = if (banner_ok) 0 else 1;
     for (&traces) |*tr| {
         if (result != 0) break;
@@ -254,11 +253,10 @@ fn internalRunCapacity(
     }
     result |= internalCloseSources(sources[0..nloaded]);
     if (result != 0) {
-        _ = internal.cb_sink_format(
+        _ = internal.sinkFormat(
             err_sink,
-            "cache_bench: run failed (workspace required=%zu supplied=%zu)\n",
-            workspace.required,
-            workspace.capacity,
+            "cache_bench: run failed (workspace required={d} supplied={d})\n",
+            .{ workspace.required, workspace.capacity },
         );
     }
     return result;
@@ -271,7 +269,7 @@ pub fn main(init: std.process.Init) u8 {
     var output_binding: internal.cb_host_output_t = std.mem.zeroes(internal.cb_host_output_t);
     var output: internal.cb_sink_t = std.mem.zeroes(internal.cb_sink_t);
     if (internal.cb_host_output_open(internalOutputPath(args), &output_binding, &output) != internal.k_cb_io_ok) {
-        _ = internal.cb_sink_format(&err_sink, "cache_bench: output open failed\n");
+        _ = internal.sinkFormat(&err_sink, "cache_bench: output open failed\n", .{});
         return 1;
     }
     const is_sweep = args.len > 1 and std.mem.eql(u8, args[1], "--sweep-block");

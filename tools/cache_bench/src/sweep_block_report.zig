@@ -4,7 +4,6 @@
 //! Reporting for the block sweep: machine-parseable rows, summary tables, and knee verdict.
 
 const std = @import("std");
-const c = @import("c");
 const internal = @import("internal_types");
 
 const s_cbs_pct_f: f64 = 100.0;
@@ -20,26 +19,28 @@ export fn priv_print_row(sink: [*c]internal.cb_sink_t, r: [*c]const internal.cbs
     const mib_s: f64 = (@as(f64, @floatFromInt(r.*.reads)) * @as(f64, @floatFromInt(internal.k_cbs_req_bytes)) / s_cbs_mib_f) /
         (@as(f64, @floatFromInt(wall)) / s_cbs_ns_per_s_f);
     const ns_per_read: f64 = @as(f64, @floatFromInt(wall)) / @as(f64, @floatFromInt(r.*.reads));
-    return if (internal.cb_sink_format(
+    return if (internal.sinkFormat(
         sink,
-        "sweep-block backend=%s leg=%s block=%u frames=%u reads=%llu hits=%llu " ++
-            "misses=%llu evictions=%llu backend_calls=%llu backend_bytes=%llu " ++
-            "src_bytes=%llu backing_bytes=%llu wall_us=%llu mib_s=%.1f ns_per_read=%.1f\n",
-        r.*.backend,
-        r.*.leg,
-        @as(c_uint, r.*.block_bytes),
-        @as(c_uint, r.*.frames),
-        @as(c_ulonglong, r.*.reads),
-        @as(c_ulonglong, r.*.hits),
-        @as(c_ulonglong, r.*.misses),
-        @as(c_ulonglong, r.*.evictions),
-        @as(c_ulonglong, r.*.be_calls),
-        @as(c_ulonglong, r.*.be_bytes),
-        @as(c_ulonglong, r.*.src_bytes),
-        @as(c_ulonglong, r.*.backing_bytes),
-        @as(c_ulonglong, wall / @as(u64, internal.k_cbs_ns_per_us)),
-        mib_s,
-        ns_per_read,
+        "sweep-block backend={s} leg={s} block={d} frames={d} reads={d} hits={d} " ++
+            "misses={d} evictions={d} backend_calls={d} backend_bytes={d} " ++
+            "src_bytes={d} backing_bytes={d} wall_us={d} mib_s={d:.1} ns_per_read={d:.1}\n",
+        .{
+            std.mem.span(@as([*:0]const u8, @ptrCast(r.*.backend))),
+            std.mem.span(@as([*:0]const u8, @ptrCast(r.*.leg))),
+            r.*.block_bytes,
+            r.*.frames,
+            r.*.reads,
+            r.*.hits,
+            r.*.misses,
+            r.*.evictions,
+            r.*.be_calls,
+            r.*.be_bytes,
+            r.*.src_bytes,
+            r.*.backing_bytes,
+            wall / @as(u64, internal.k_cbs_ns_per_us),
+            mib_s,
+            ns_per_read,
+        },
     ) == internal.k_cb_io_ok) 0 else 1;
 }
 
@@ -101,16 +102,18 @@ export fn priv_print_seq_table(
     blocks: [*c]const u32,
     nblocks: u32,
 ) callconv(.c) c_int {
-    if (internal.cb_sink_format(sink, "\n### `%s` -- sequential whole-object scan (leg a)\n\n", be) != internal.k_cb_io_ok or
-        internal.cb_sink_format(
+    if (internal.sinkFormat(sink, "\n### `{s}` -- sequential whole-object scan (leg a)\n\n", .{std.mem.span(@as([*:0]const u8, @ptrCast(be)))}) != internal.k_cb_io_ok or
+        internal.sinkFormat(
             sink,
             "| block | frames | MiB/s | ns/read | est us/miss | backend calls | " ++
                 "src MiB | backing MiB |\n",
+            .{},
         ) != internal.k_cb_io_ok or
-        internal.cb_sink_format(
+        internal.sinkFormat(
             sink,
             "|------:|-------:|------:|--------:|------------:|--------------:|" ++
                 "--------:|------------:|\n",
+            .{},
         ) != internal.k_cb_io_ok)
     {
         return 1;
@@ -130,17 +133,19 @@ export fn priv_print_seq_table(
         }
         var label: [16]u8 = @splat(0);
         internalBlockLabel(blocks[i], &label);
-        if (internal.cb_sink_format(
+        if (internal.sinkFormat(
             sink,
-            "| %5s | %6u | %5.0f | %7.1f | %11.1f | %13llu | %7.2f | %11.2f |\n",
-            @as([*c]const u8, &label),
-            @as(c_uint, s.frames),
-            internalRowMibs(s),
-            @as(f64, @floatFromInt(s.wall_ns)) / @as(f64, @floatFromInt(s.reads)),
-            miss_ns / s_cbs_ns_per_us_f,
-            @as(c_ulonglong, s.be_calls),
-            @as(f64, @floatFromInt(s.src_bytes)) / s_cbs_mib_f,
-            @as(f64, @floatFromInt(s.backing_bytes)) / s_cbs_mib_f,
+            "| {s: >5} | {d: >6} | {d: >5.0} | {d: >7.1} | {d: >11.1} | {d: >13} | {d: >7.2} | {d: >11.2} |\n",
+            .{
+                std.mem.sliceTo(&label, 0),
+                s.frames,
+                internalRowMibs(s),
+                @as(f64, @floatFromInt(s.wall_ns)) / @as(f64, @floatFromInt(s.reads)),
+                miss_ns / s_cbs_ns_per_us_f,
+                s.be_calls,
+                @as(f64, @floatFromInt(s.src_bytes)) / s_cbs_mib_f,
+                @as(f64, @floatFromInt(s.backing_bytes)) / s_cbs_mib_f,
+            },
         ) != internal.k_cb_io_ok) {
             return 1;
         }
@@ -156,9 +161,9 @@ export fn priv_print_hot_table(
     blocks: [*c]const u32,
     nblocks: u32,
 ) callconv(.c) c_int {
-    if (internal.cb_sink_format(sink, "\n### `%s` -- same-block re-read (leg b, pure hit path)\n\n", be) != internal.k_cb_io_ok or
-        internal.cb_sink_format(sink, "| block | ns/read | hits | misses |\n") != internal.k_cb_io_ok or
-        internal.cb_sink_format(sink, "|------:|--------:|-----:|-------:|\n") != internal.k_cb_io_ok)
+    if (internal.sinkFormat(sink, "\n### `{s}` -- same-block re-read (leg b, pure hit path)\n\n", .{std.mem.span(@as([*:0]const u8, @ptrCast(be)))}) != internal.k_cb_io_ok or
+        internal.sinkFormat(sink, "| block | ns/read | hits | misses |\n", .{}) != internal.k_cb_io_ok or
+        internal.sinkFormat(sink, "|------:|--------:|-----:|-------:|\n", .{}) != internal.k_cb_io_ok)
     {
         return 1;
     }
@@ -170,13 +175,15 @@ export fn priv_print_hot_table(
         }
         var label: [16]u8 = @splat(0);
         internalBlockLabel(blocks[i], &label);
-        if (internal.cb_sink_format(
+        if (internal.sinkFormat(
             sink,
-            "| %5s | %7.1f | %llu | %6llu |\n",
-            @as([*c]const u8, &label),
-            @as(f64, @floatFromInt(h.wall_ns)) / @as(f64, @floatFromInt(h.reads)),
-            @as(c_ulonglong, h.hits),
-            @as(c_ulonglong, h.misses),
+            "| {s: >5} | {d: >7.1} | {d} | {d: >6} |\n",
+            .{
+                std.mem.sliceTo(&label, 0),
+                @as(f64, @floatFromInt(h.wall_ns)) / @as(f64, @floatFromInt(h.reads)),
+                h.hits,
+                h.misses,
+            },
         ) != internal.k_cb_io_ok) {
             return 1;
         }
@@ -238,29 +245,31 @@ fn internalPrintVerdict(
     knee_pct: f64,
 ) c_int {
     if (knee.knee_block == internal.k_cbs_default_chunk) {
-        return if (internal.cb_sink_format(
+        return if (internal.sinkFormat(
             sink,
-            "The measured knee lands on the current %s `.rabook` chunk default: keep it.\n",
-            default_label,
+            "The measured knee lands on the current {s} `.rabook` chunk default: keep it.\n",
+            .{std.mem.span(@as([*:0]const u8, @ptrCast(default_label)))},
         ) == internal.k_cb_io_ok) 0 else 1;
     }
     if (knee.knee_block < internal.k_cbs_default_chunk) {
-        return if (internal.cb_sink_format(
+        return if (internal.sinkFormat(
             sink,
-            "The knee sits BELOW the current %s default: %s already reaches " ++
-                "%.1f%% of peak on this backend, at a smaller per-miss inflate " ++
+            "The knee sits BELOW the current {s} default: {s} already reaches " ++
+                "{d:.1}% of peak on this backend, at a smaller per-miss inflate " ++
                 "latency and less RAM per frame.\n",
-            default_label,
-            knee_label,
-            knee_pct,
+            .{
+                std.mem.span(@as([*:0]const u8, @ptrCast(default_label))),
+                std.mem.span(@as([*:0]const u8, @ptrCast(knee_label))),
+                knee_pct,
+            },
         ) == internal.k_cb_io_ok) 0 else 1;
     }
-    return if (internal.cb_sink_format(
+    return if (internal.sinkFormat(
         sink,
-        "The knee sits ABOVE the current %s default: sequential throughput " ++
+        "The knee sits ABOVE the current {s} default: sequential throughput " ++
             "is still climbing past it; consider a larger chunk if per-miss " ++
             "latency allows.\n",
-        default_label,
+        .{std.mem.span(@as([*:0]const u8, @ptrCast(default_label)))},
     ) == internal.k_cb_io_ok) 0 else 1;
 }
 
@@ -273,9 +282,10 @@ export fn priv_print_crossover(
 ) callconv(.c) c_int {
     var k: CbsKnee = .{};
     if (!internalFindKnee(rows, nrows, blocks, nblocks, &k)) {
-        return if (internal.cb_sink_format(
+        return if (internal.sinkFormat(
             sink,
             "\n(no rbkc-z9 sequential rows; crossover not computed)\n",
+            .{},
         ) == internal.k_cb_io_ok) 0 else 1;
     }
     const knee_pct = s_cbs_pct_f * k.knee_mibs / k.peak_mibs;
@@ -285,17 +295,19 @@ export fn priv_print_crossover(
     internalBlockLabel(k.peak_block, &peak_l);
     internalBlockLabel(k.knee_block, &knee_l);
     internalBlockLabel(internal.k_cbs_default_chunk, &def_l);
-    if (internal.cb_sink_format(sink, "\n### Measured crossover (rbkc-z9, sequential)\n\n") != internal.k_cb_io_ok or
-        internal.cb_sink_format(
+    if (internal.sinkFormat(sink, "\n### Measured crossover (rbkc-z9, sequential)\n\n", .{}) != internal.k_cb_io_ok or
+        internal.sinkFormat(
             sink,
-            "Peak %.0f MiB/s at %s; knee (first size within %u%% of peak) at %s " ++
-                "(%.0f MiB/s, %.1f%% of peak).\n",
-            k.peak_mibs,
-            @as([*c]const u8, &peak_l),
-            @as(c_uint, internal.k_cbs_knee_pct),
-            @as([*c]const u8, &knee_l),
-            k.knee_mibs,
-            knee_pct,
+            "Peak {d:.0} MiB/s at {s}; knee (first size within {d}% of peak) at {s} " ++
+                "({d:.0} MiB/s, {d:.1}% of peak).\n",
+            .{
+                k.peak_mibs,
+                std.mem.sliceTo(&peak_l, 0),
+                internal.k_cbs_knee_pct,
+                std.mem.sliceTo(&knee_l, 0),
+                k.knee_mibs,
+                knee_pct,
+            },
         ) != internal.k_cb_io_ok)
     {
         return 1;
@@ -303,12 +315,13 @@ export fn priv_print_crossover(
     if (internalPrintVerdict(sink, &k, &knee_l, &def_l, knee_pct) != 0) {
         return 1;
     }
-    return if (internal.cb_sink_format(
+    return if (internal.sinkFormat(
         sink,
         "Caveat: these are host numbers -- per-request cost here is only the " ++
             "chunk lookup + zlib stream setup. SD-over-SPI adds real per-command " ++
             "overhead (CMD17 loops), which pushes the knee toward larger " ++
             "blocks; the hardware leg must re-run this sweep on the bench " ++
             "before shrinking the chunk size below the default.\n",
+        .{},
     ) == internal.k_cb_io_ok) 0 else 1;
 }

@@ -4,7 +4,8 @@
 //! Zig-native internal types and C-ABI prototypes replacing `inc/*.h`.
 
 const std = @import("std");
-const c = @import("c");
+const fw_core = @import("fw_core");
+const fw_mem = @import("fw_mem");
 
 // ---- cache_bench_io.h -------------------------------------------------------
 pub const k_cb_io_ok: u8 = 0;
@@ -35,8 +36,12 @@ pub const cb_scratch_t = extern struct {
 };
 
 pub extern fn cb_sink_write_all(sink: [*c]cb_sink_t, data: ?*const anyopaque, length: usize) callconv(.c) cb_io_status_t;
-pub extern fn cb_sink_vformat(sink: [*c]cb_sink_t, format: [*c]const u8, args: std.builtin.VaList) callconv(.c) cb_io_status_t;
-pub extern fn cb_sink_format(sink: [*c]cb_sink_t, format: [*c]const u8, ...) callconv(.c) cb_io_status_t;
+pub fn sinkFormat(sink: [*c]cb_sink_t, comptime fmt: []const u8, args: anytype) cb_io_status_t {
+    if (sink == null) return k_cb_io_fault;
+    var buffer: [512]u8 = undefined;
+    const written = std.fmt.bufPrint(&buffer, fmt, args) catch return k_cb_io_capacity;
+    return cb_sink_write_all(sink, written.ptr, written.len);
+}
 
 // ---- cache_bench.h ----------------------------------------------------------
 pub const cb_key_t = extern struct {
@@ -208,9 +213,9 @@ pub const k_cbs_max_rows: u32 = 24;
 
 pub const cbs_backend_t = extern struct {
     name: [*c]const u8,
-    setup: ?*const fn ([*c]cbs_backend_t, c.ra8_vsource_read_fn, ?*anyopaque, u32, u32, [*c]cb_sweep_config_t) callconv(.c) c_int,
+    setup: ?*const fn ([*c]cbs_backend_t, ?fw_mem.vsource.ReadFn, ?*anyopaque, u32, u32, [*c]cb_sweep_config_t) callconv(.c) c_int,
     teardown: ?*const fn ([*c]cbs_backend_t) callconv(.c) void,
-    read: c.ra8_vsource_read_fn,
+    read: ?fw_mem.vsource.ReadFn,
     read_ctx: ?*anyopaque,
     backing_bytes: u64,
     src_bytes: [*c]const u64,
@@ -233,7 +238,7 @@ pub const cbs_row_t = extern struct {
 };
 
 pub const cbs_meter_t = extern struct {
-    inner: c.ra8_vsource_read_fn,
+    inner: ?fw_mem.vsource.ReadFn,
     inner_ctx: ?*anyopaque,
     calls: u64,
     bytes: u64,
@@ -256,9 +261,9 @@ pub const cbs_payload_t = extern struct {
 
 pub extern fn priv_payload_workspace_required() callconv(.c) usize;
 pub extern fn priv_payload_init(payload: [*c]cbs_payload_t, workspace: ?*anyopaque, capacity: usize) callconv(.c) c_int;
-pub extern fn priv_payload_read(ctx: ?*anyopaque, offset: u64, buffer: [*c]u8, length: u32) callconv(.c) c.ra8_err_t;
+pub extern fn priv_payload_read(ctx: ?*anyopaque, offset: u64, buffer: [*c]u8, length: u32) callconv(.c) fw_core.err.ra8_err_t;
 pub extern fn priv_now_ns() callconv(.c) u64;
-pub extern fn priv_meter_read(ctx: ?*anyopaque, offset: u64, buf: [*c]u8, len: u32) callconv(.c) c.ra8_err_t;
+pub extern fn priv_meter_read(ctx: ?*anyopaque, offset: u64, buf: [*c]u8, len: u32) callconv(.c) fw_core.err.ra8_err_t;
 pub extern fn priv_backends(out_count: [*c]u32) callconv(.c) [*c]cbs_backend_t;
 pub extern fn priv_print_row(sink: [*c]cb_sink_t, r: [*c]const cbs_row_t) callconv(.c) c_int;
 pub extern fn priv_print_seq_table(sink: [*c]cb_sink_t, rows: [*c]const cbs_row_t, nrows: u32, be: [*c]const u8, blocks: [*c]const u32, nblocks: u32) callconv(.c) c_int;

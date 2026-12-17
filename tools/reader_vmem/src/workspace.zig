@@ -4,7 +4,7 @@
 //! Checked split-region planning for reader_vmem cache RAM.
 
 const std = @import("std");
-const c = @import("vmem_c");
+const fw_mem = @import("fw_mem");
 
 pub const frame_bytes: u32 = 4096;
 pub const bucket_count: u32 = 1024;
@@ -24,8 +24,8 @@ pub const Need = struct {
 
 pub const View = struct {
     frame_mem: [*]u8,
-    meta: [*]c.fw_vmem_frame_t,
-    keys: [*]c.fw_vmem_key_t,
+    meta: [*]fw_mem.keycache.Cell,
+    keys: [*]fw_mem.vmem.Key,
     buckets: [*]i32,
 };
 
@@ -45,8 +45,8 @@ fn regionValid(offset: usize, bytes: usize, total: usize) bool {
 pub fn require(budget: u32) ?Need {
     if (budget == 0) return null;
     const fbytes = std.math.mul(usize, budget, frame_bytes) catch return null;
-    const mbytes = std.math.mul(usize, budget, @sizeOf(c.fw_vmem_frame_t)) catch return null;
-    const kbytes = std.math.mul(usize, budget, @sizeOf(c.fw_vmem_key_t)) catch return null;
+    const mbytes = std.math.mul(usize, budget, @sizeOf(fw_mem.keycache.Cell)) catch return null;
+    const kbytes = std.math.mul(usize, budget, @sizeOf(fw_mem.vmem.Key)) catch return null;
     const bbytes = std.math.mul(usize, bucket_count, @sizeOf(i32)) catch return null;
 
     var cursor: usize = 0;

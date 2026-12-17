@@ -3,15 +3,31 @@
 //!
 //! EINTR-safe raw-descriptor I/O and sibling publication for cache_bench.
 
+const builtin = @import("builtin");
 const std = @import("std");
-const c = @import("c");
+extern "c" fn mkstemp(template: [*:0]u8) c_int;
+
+const FdStat = struct { mode: u32, size: u64 };
+
+fn internalStatFd(fd: c_int) ?FdStat {
+    if (comptime builtin.os.tag == .linux) {
+        var stx: std.os.linux.Statx = std.mem.zeroes(std.os.linux.Statx);
+        const mask: std.os.linux.STATX = .{ .TYPE = true, .MODE = true, .SIZE = true };
+        if (std.c.statx(fd, "", std.os.linux.AT.EMPTY_PATH, mask, &stx) != 0) return null;
+        return .{ .mode = stx.mode, .size = stx.size };
+    } else {
+        var st: std.c.Stat = std.mem.zeroes(std.c.Stat);
+        if (std.c.fstat(fd, &st) != 0 or st.size < 0) return null;
+        return .{ .mode = st.mode, .size = @intCast(st.size) };
+    }
+}
 const internal = @import("internal_types");
 
 const k_cb_host_retry_limit: u8 = 32;
-const k_cb_host_create_mode: c.mode_t = 0o600;
+const k_cb_host_create_mode: std.c.mode_t = 0o600;
 
-var s_output_fd: c_int = c.STDOUT_FILENO;
-var s_error_fd: c_int = c.STDERR_FILENO;
+var s_output_fd: c_int = std.posix.STDOUT_FILENO;
+var s_error_fd: c_int = std.posix.STDERR_FILENO;
 
 fn internalSinkWrite(
     ctx: ?*anyopaque,
@@ -25,12 +41,12 @@ fn internalSinkWrite(
     const fd = @as(*const c_int, @ptrCast(@alignCast(ctx.?))).*;
     var attempt: u8 = 0;
     while (attempt < k_cb_host_retry_limit) : (attempt += 1) {
-        const result = c.write(fd, data, length);
+        const result = std.c.write(fd, data, length);
         if (result >= 0) {
             out_written.* = @intCast(result);
             return internal.k_cb_io_ok;
         }
-        if (std.c._errno().* != c.EINTR) {
+        if (std.c._errno().* != @backingInt(std.c.E.INTR)) {
             break;
         }
     }
@@ -58,20 +74,18 @@ fn internalSourceRead(
     if (source == null or dst == null or out_read == null or offset > source.?.size) {
         return internal.k_cb_io_fault;
     }
-    var info: c.struct_stat = std.mem.zeroes(c.struct_stat);
-    if (c.fstat(source.?.fd, &info) != 0 or info.st_size < 0 or
-        @as(u64, @intCast(info.st_size)) != source.?.size)
-    {
+    const info = internalStatFd(source.?.fd) orelse return internal.k_cb_io_fault;
+    if (info.size != source.?.size) {
         return internal.k_cb_io_mutated;
     }
     var attempt: u8 = 0;
     while (attempt < k_cb_host_retry_limit) : (attempt += 1) {
-        const result = c.pread(source.?.fd, dst, capacity, @intCast(offset));
+        const result = std.c.pread(source.?.fd, dst, capacity, @intCast(offset));
         if (result >= 0) {
             out_read.* = @intCast(result);
             return internal.k_cb_io_ok;
         }
-        if (std.c._errno().* != c.EINTR) {
+        if (std.c._errno().* != @backingInt(std.c.E.INTR)) {
             break;
         }
     }
@@ -89,16 +103,19 @@ export fn cb_host_source_open(
     }
     binding.* = std.mem.zeroes(internal.cb_host_source_t);
     binding.*.fd = -1;
-    const fd = c.open(path, c.O_RDONLY | c.O_CLOEXEC | c.O_NOFOLLOW);
+    const fd = std.c.open(@ptrCast(path), .{ .ACCMODE = .RDONLY, .CLOEXEC = true, .NOFOLLOW = true });
     if (fd < 0) {
         return internal.k_cb_io_fault;
     }
-    var info: c.struct_stat = std.mem.zeroes(c.struct_stat);
-    if (c.fstat(fd, &info) != 0 or (info.st_mode & c.S_IFMT) != c.S_IFREG or info.st_size < 0) {
-        _ = c.close(fd);
+    const info = internalStatFd(fd) orelse {
+        _ = std.c.close(fd);
+        return internal.k_cb_io_fault;
+    };
+    if ((info.mode & std.c.S.IFMT) != std.c.S.IFREG) {
+        _ = std.c.close(fd);
         return internal.k_cb_io_fault;
     }
-    binding.* = .{ .fd = fd, .size = @intCast(info.st_size) };
+    binding.* = .{ .fd = fd, .size = info.size };
     source.* = .{ .read = internalSourceRead, .ctx = binding, .size = binding.*.size };
     return internal.k_cb_io_ok;
 }
@@ -107,7 +124,7 @@ export fn cb_host_source_close(binding: [*c]internal.cb_host_source_t) callconv(
     if (binding == null or binding.*.fd < 0) {
         return internal.k_cb_io_fault;
     }
-    const result = c.close(binding.*.fd);
+    const result = std.c.close(binding.*.fd);
     binding.*.fd = -1;
     return if (result == 0) internal.k_cb_io_ok else internal.k_cb_io_fault;
 }
@@ -142,7 +159,7 @@ fn internalCreateTempExclusive(
     parent: []const u8,
     base: []const u8,
 ) internal.cb_io_status_t {
-    const pid: c_long = @intCast(c.getpid());
+    const pid: c_long = @intCast(std.c.getpid());
     var attempt: u8 = 0;
     while (attempt < k_cb_host_retry_limit) : (attempt += 1) {
         const written = std.fmt.bufPrint(
@@ -151,16 +168,16 @@ fn internalCreateTempExclusive(
             .{ parent, base, pid, attempt },
         ) catch return internal.k_cb_io_capacity;
         binding.temporary[written.len] = 0;
-        binding.fd = c.open(
-            &binding.temporary,
-            c.O_WRONLY | c.O_CREAT | c.O_EXCL | c.O_CLOEXEC,
+        binding.fd = std.c.open(
+            @ptrCast(&binding.temporary),
+            .{ .ACCMODE = .WRONLY, .CREAT = true, .EXCL = true, .CLOEXEC = true },
             k_cb_host_create_mode,
         );
         if (binding.fd >= 0) {
             binding.transactional = true;
             return internal.k_cb_io_ok;
         }
-        if (std.c._errno().* != c.EEXIST) {
+        if (std.c._errno().* != @backingInt(std.c.E.EXIST)) {
             break;
         }
     }
@@ -179,7 +196,7 @@ export fn cb_host_output_open(
     binding.*.fd = -1;
     binding.*.dir_fd = -1;
     if (path == null) {
-        binding.*.fd = c.STDOUT_FILENO;
+        binding.*.fd = std.posix.STDOUT_FILENO;
         sink.* = .{ .write = internalSinkWrite, .ctx = &binding.*.fd };
         return internal.k_cb_io_ok;
     }
@@ -194,7 +211,7 @@ export fn cb_host_output_open(
     if (status != internal.k_cb_io_ok) {
         return status;
     }
-    binding.*.dir_fd = c.open(&parent, c.O_RDONLY | c.O_DIRECTORY | c.O_CLOEXEC);
+    binding.*.dir_fd = std.c.open(@ptrCast(&parent), .{ .ACCMODE = .RDONLY, .DIRECTORY = true, .CLOEXEC = true });
     if (binding.*.dir_fd < 0) {
         return internal.k_cb_io_fault;
     }
@@ -215,19 +232,19 @@ export fn cb_host_output_commit(binding: [*c]internal.cb_host_output_t) callconv
     if (!binding.*.transactional) {
         return internal.k_cb_io_ok;
     }
-    var ok = c.fsync(binding.*.fd) == 0;
-    ok = (c.close(binding.*.fd) == 0) and ok;
+    var ok = std.c.fsync(binding.*.fd) == 0;
+    ok = (std.c.close(binding.*.fd) == 0) and ok;
     binding.*.fd = -1;
     if (ok) {
-        ok = c.rename(&binding.*.temporary, &binding.*.destination) == 0;
+        ok = std.c.rename(@ptrCast(&binding.*.temporary), @ptrCast(&binding.*.destination)) == 0;
     }
     if (ok) {
-        ok = c.fsync(binding.*.dir_fd) == 0;
+        ok = std.c.fsync(binding.*.dir_fd) == 0;
     }
-    const dir_ok = c.close(binding.*.dir_fd) == 0;
+    const dir_ok = std.c.close(binding.*.dir_fd) == 0;
     binding.*.dir_fd = -1;
     if (!ok) {
-        _ = c.unlink(&binding.*.temporary);
+        _ = std.c.unlink(@ptrCast(&binding.*.temporary));
     }
     binding.*.transactional = false;
     return if (ok and dir_ok) internal.k_cb_io_ok else internal.k_cb_io_fault;
@@ -238,14 +255,14 @@ export fn cb_host_output_abort(binding: [*c]internal.cb_host_output_t) callconv(
         return;
     }
     if (binding.*.fd >= 0) {
-        _ = c.close(binding.*.fd);
+        _ = std.c.close(binding.*.fd);
         binding.*.fd = -1;
     }
     if (binding.*.transactional) {
-        _ = c.unlink(&binding.*.temporary);
+        _ = std.c.unlink(@ptrCast(&binding.*.temporary));
     }
     if (binding.*.dir_fd >= 0) {
-        _ = c.close(binding.*.dir_fd);
+        _ = std.c.close(binding.*.dir_fd);
         binding.*.dir_fd = -1;
     }
     binding.*.transactional = false;
@@ -263,15 +280,15 @@ fn internalScratchTransfer(
     var attempts: u32 = 0;
     while (complete < length) {
         const result = if (write_mode)
-            c.pwrite(fd, bytes + complete, length - complete, @intCast(offset + complete))
+            std.c.pwrite(fd, bytes + complete, length - complete, @intCast(offset + complete))
         else
-            c.pread(fd, bytes + complete, length - complete, @intCast(offset + complete));
+            std.c.pread(fd, bytes + complete, length - complete, @intCast(offset + complete));
         if (result > 0) {
             complete += @intCast(result);
             attempts = 0;
             continue;
         }
-        if (result < 0 and std.c._errno().* == c.EINTR and attempts < k_cb_host_retry_limit) {
+        if (result < 0 and std.c._errno().* == @backingInt(std.c.E.INTR) and attempts < k_cb_host_retry_limit) {
             attempts += 1;
             continue;
         }
@@ -308,12 +325,12 @@ export fn cb_host_scratch_open(
         return internal.k_cb_io_fault;
     }
     var path = "/tmp/ra8-cache-bench.XXXXXX".*;
-    binding.*.fd = c.mkstemp(&path);
+    binding.*.fd = mkstemp(&path);
     if (binding.*.fd < 0) {
         return internal.k_cb_io_fault;
     }
-    if (c.unlink(&path) != 0) {
-        _ = c.close(binding.*.fd);
+    if (std.c.unlink(&path) != 0) {
+        _ = std.c.close(binding.*.fd);
         binding.*.fd = -1;
         return internal.k_cb_io_fault;
     }
@@ -330,7 +347,7 @@ export fn cb_host_scratch_close(binding: [*c]internal.cb_host_scratch_t) callcon
     if (binding == null or binding.*.fd < 0) {
         return internal.k_cb_io_fault;
     }
-    const result = c.close(binding.*.fd);
+    const result = std.c.close(binding.*.fd);
     binding.*.fd = -1;
     return if (result == 0) internal.k_cb_io_ok else internal.k_cb_io_fault;
 }

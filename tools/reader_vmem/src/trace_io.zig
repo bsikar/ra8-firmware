@@ -13,7 +13,7 @@ pub fn diag(text: []const u8) void {
     while (offset < text.len) {
         const written = std.c.write(std.posix.STDERR_FILENO, text.ptr + offset, text.len - offset);
         if (written < 0) {
-            if (std.c._errno().* == @intFromEnum(std.posix.E.INTR)) continue;
+            if (std.c._errno().* == @backingInt(std.posix.E.INTR)) continue;
             return;
         }
         if (written == 0) return;

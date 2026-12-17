@@ -93,9 +93,8 @@ re-reads this table as the source of truth, rejects any portable row whose
 include or import names a non-portable library or a vendor SDK header (FSP,
 BSP, CMSIS), ast-checks every Zig source under the portable rows, and compiles
 the portable C rows for the host, riscv32 (ESP32-C) and thumbv7em
-(TI / Cortex-M4). Freestanding targets compile against a minimal libc-header
-shim in tools/portability_gate_libc; a real port supplies its own libc, so the
-gate checks ISA/semantics portability, not libc availability. Semantic Zig cross-target builds run behind `--image-builds`: the real freestanding image build for each portable library with a build.zig, riscv32-freestanding-none and thumb-freestanding-eabi cortex_m4, ReleaseSmall, via `just checks::portability-image-builds`.
+(TI / Cortex-M4). Freestanding targets cross-compile all portable Zig rows directly with no C
+libc header shim required. Semantic Zig cross-target builds run behind `--image-builds`: the real freestanding image build for each portable library with a build.zig, riscv32-freestanding-none and thumb-freestanding-eabi cortex_m4, ReleaseSmall, via `just checks::portability-image-builds`.
 
 > **Naming decision ([ADR-0027](../docs/adr/0027-portable-libraries-fw-prefix.md) / `RA8FW-974`):**
 > Portable libraries adopt the uniform `fw_` prefix (keeping `libs/if` and

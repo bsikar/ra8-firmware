@@ -4,7 +4,12 @@
 //! Core of the block/frame-size sweep (--sweep-block).
 
 const std = @import("std");
-const c = @import("c");
+const fw_core = @import("fw_core");
+const fw_mem = @import("fw_mem");
+const err = fw_core.err;
+extern fn fw_vmem_get(handle: ?*fw_mem.vmem.State, object_id: u32, offset: u64, out_frame: ?*?*anyopaque) callconv(.c) u16;
+extern fn fw_vmem_put(handle: ?*fw_mem.vmem.State, page: ?*anyopaque) callconv(.c) u16;
+extern fn fw_vmem_stats(handle: ?*const fw_mem.vmem.State, out_hits: ?*u32, out_misses: ?*u32, out_evictions: ?*u32) callconv(.c) u16;
 const internal = @import("internal_types");
 
 const k_cbs_block_512b: u32 = 512;
@@ -54,13 +59,13 @@ fn internalPow2Ceil(v: u32) u32 {
 }
 
 const CbsCache = struct {
-    vm: c.fw_vmem_t = std.mem.zeroes(c.fw_vmem_t),
-    vs: c.ra8_vsource_t = std.mem.zeroes(c.ra8_vsource_t),
-    objs: [1]c.ra8_vsource_obj_t = .{std.mem.zeroes(c.ra8_vsource_obj_t)},
+    vm: fw_mem.vmem.State = std.mem.zeroes(fw_mem.vmem.State),
+    vs: fw_mem.vsource.Registry = std.mem.zeroes(fw_mem.vsource.Registry),
+    objs: [1]fw_mem.vsource.Obj = .{std.mem.zeroes(fw_mem.vsource.Obj)},
     meter: internal.cbs_meter_t = std.mem.zeroes(internal.cbs_meter_t),
     frame_mem: [*]u8 = undefined,
-    meta: [*]c.fw_vmem_frame_t = undefined,
-    keys: [*]c.fw_vmem_key_t = undefined,
+    meta: [*]fw_mem.keycache.Cell = undefined,
+    keys: [*]fw_mem.vmem.Key = undefined,
     buckets: [*]i32 = undefined,
     frames: u32 = 0,
     object_id: u32 = 0,
@@ -71,7 +76,7 @@ fn internalCacheClose(cache: *CbsCache) void {
 }
 
 fn internalAlignSize(value: usize) usize {
-    const alignment: usize = @alignOf(c.max_align_t);
+    const alignment: usize = @alignOf(std.c.max_align_t);
     return (value + alignment - 1) & ~(alignment - 1);
 }
 
@@ -101,8 +106,8 @@ fn internalCacheStorage(
     }
     var used = config.workspace_used;
     cache.frame_mem = config.cache_backing;
-    const meta_mem = internalWorkspaceTake(config, &used, @as(usize, cache.frames) * @sizeOf(c.fw_vmem_frame_t));
-    const keys_mem = internalWorkspaceTake(config, &used, @as(usize, cache.frames) * @sizeOf(c.fw_vmem_key_t));
+    const meta_mem = internalWorkspaceTake(config, &used, @as(usize, cache.frames) * @sizeOf(fw_mem.keycache.Cell));
+    const keys_mem = internalWorkspaceTake(config, &used, @as(usize, cache.frames) * @sizeOf(fw_mem.vmem.Key));
     const bucket_mem = internalWorkspaceTake(config, &used, @as(usize, buckets) * @sizeOf(i32));
     config.workspace_required = used;
     if (meta_mem == null or keys_mem == null or bucket_mem == null) {
@@ -112,8 +117,8 @@ fn internalCacheStorage(
     cache.keys = @ptrCast(@alignCast(keys_mem.?));
     cache.buckets = @ptrCast(@alignCast(bucket_mem.?));
     @memset(config.cache_backing[0..config.cache_capacity], 0);
-    @memset(meta_mem.?[0 .. @as(usize, cache.frames) * @sizeOf(c.fw_vmem_frame_t)], 0);
-    @memset(keys_mem.?[0 .. @as(usize, cache.frames) * @sizeOf(c.fw_vmem_key_t)], 0);
+    @memset(meta_mem.?[0 .. @as(usize, cache.frames) * @sizeOf(fw_mem.keycache.Cell)], 0);
+    @memset(keys_mem.?[0 .. @as(usize, cache.frames) * @sizeOf(fw_mem.vmem.Key)], 0);
     out_buckets.* = buckets;
     return 0;
 }
@@ -142,22 +147,22 @@ fn internalCacheOpen(
         .calls = 0,
         .bytes = 0,
     };
-    if (c.ra8_vsource_init(&cache.vs, &cache.objs, 1) != c.k_ra8_ok) {
+    if (fw_mem.abi.ra8_vsource_init(&cache.vs, &cache.objs, 1) != err.k_ra8_ok) {
         internalCacheClose(cache);
         return 1;
     }
-    if (c.ra8_vsource_add_paged(
+    if (fw_mem.abi.ra8_vsource_add_paged(
         &cache.vs,
         internal.priv_meter_read,
         &cache.meter,
         0,
         blob_bytes,
         &cache.object_id,
-    ) != c.k_ra8_ok) {
+    ) != err.k_ra8_ok) {
         internalCacheClose(cache);
         return 1;
     }
-    var cfg: c.fw_vmem_cfg_t = std.mem.zeroes(c.fw_vmem_cfg_t);
+    var cfg: fw_mem.vmem.Cfg = std.mem.zeroes(fw_mem.vmem.Cfg);
     cfg.frame_mem = cache.frame_mem;
     cfg.frame_bytes = block_bytes;
     cfg.frame_count = cache.frames;
@@ -165,9 +170,9 @@ fn internalCacheOpen(
     cfg.keys = cache.keys;
     cfg.buckets = cache.buckets;
     cfg.bucket_count = nbuckets;
-    cfg.loader = c.ra8_vsource_loader;
+    cfg.loader = fw_mem.vsourceLoader;
     cfg.loader_ctx = &cache.vs;
-    if (c.fw_vmem_init(&cache.vm, &cfg) != c.k_ra8_ok) {
+    if (fw_mem.abi.fw_vmem_init(&cache.vm, &cfg) != err.k_ra8_ok) {
         internalCacheClose(cache);
         return 1;
     }
@@ -176,7 +181,7 @@ fn internalCacheOpen(
 
 fn internalDrive(
     cache: *CbsCache,
-    payload_read: c.ra8_vsource_read_fn,
+    payload_read: ?fw_mem.vsource.ReadFn,
     payload_ctx: ?*anyopaque,
     n_reads: u64,
     wrap_bytes: u64,
@@ -194,19 +199,19 @@ fn internalDrive(
     while (i < n_reads) : (i += 1) {
         const off = (i * req) % wrap_bytes;
         var page: ?*anyopaque = null;
-        if (c.fw_vmem_get(&cache.vm, cache.object_id, off, &page) != c.k_ra8_ok) {
+        if (fw_vmem_get(&cache.vm, cache.object_id, off, &page) != err.k_ra8_ok) {
             bad += 1;
             continue;
         }
         const page_bytes: [*]const u8 = @ptrCast(page.?);
         const piece = page_bytes + @as(usize, @intCast(off % block));
         var expected: [internal.k_cbs_req_bytes]u8 = undefined;
-        if (read_fn(payload_ctx, off, &expected, internal.k_cbs_req_bytes) != c.k_ra8_ok or
+        if (read_fn(payload_ctx, off, &expected, internal.k_cbs_req_bytes) != err.k_ra8_ok or
             !std.mem.eql(u8, piece[0..internal.k_cbs_req_bytes], &expected))
         {
             bad += 1;
         }
-        if (c.fw_vmem_put(&cache.vm, page) != c.k_ra8_ok) {
+        if (fw_vmem_put(&cache.vm, page) != err.k_ra8_ok) {
             bad += 1;
         }
     }
@@ -215,7 +220,7 @@ fn internalDrive(
     var hits: u32 = 0;
     var miss: u32 = 0;
     var evic: u32 = 0;
-    if (c.fw_vmem_stats(&cache.vm, &hits, &miss, &evic) != c.k_ra8_ok) {
+    if (fw_vmem_stats(&cache.vm, &hits, &miss, &evic) != err.k_ra8_ok) {
         return 1;
     }
     row.hits = hits;
@@ -226,7 +231,7 @@ fn internalDrive(
 
 fn internalRunBlock(
     be: *internal.cbs_backend_t,
-    payload_read: c.ra8_vsource_read_fn,
+    payload_read: ?fw_mem.vsource.ReadFn,
     payload_ctx: ?*anyopaque,
     block_bytes: u32,
     rows: [*]internal.cbs_row_t,
@@ -315,10 +320,10 @@ fn internalSummary(
     rows: [*]const internal.cbs_row_t,
     row_count: u32,
 ) c_int {
-    if (internal.cb_sink_format(
+    if (internal.sinkFormat(
         config.output,
-        "\n## Summary (payload 8 MiB, cache budget 1 MiB, %u B reader requests)\n",
-        @as(c_uint, internal.k_cbs_req_bytes),
+        "\n## Summary (payload 8 MiB, cache budget 1 MiB, {d} B reader requests)\n",
+        .{internal.k_cbs_req_bytes},
     ) != internal.k_cb_io_ok) {
         return 1;
     }
@@ -365,17 +370,12 @@ export fn cb_sweep_block(config_in: [*c]internal.cb_sweep_config_t) callconv(.c)
     }
     config.workspace_floor = internalAlignSize(payload_bytes);
     config.workspace_used = config.workspace_floor;
-    if (internal.cb_sink_format(config.output, "# Block/frame-size sweep\n\n") != internal.k_cb_io_ok or
-        internal.cb_sink_format(
+    if (internal.sinkFormat(config.output, "# Block/frame-size sweep\n\n", .{}) != internal.k_cb_io_ok or
+        internal.sinkFormat(
             config.output,
-            "payload=%u cache_budget=%u req=%u seq_passes=%u hot_reads=%u zlib_level=%d " ++
+            "payload={d} cache_budget={d} req={d} seq_passes={d} hot_reads={d} zlib_level={d} " ++
                 "cache=fw_vmem(SLRU)\n\n",
-            @as(c_uint, internal.k_cbs_blob_bytes),
-            @as(c_uint, internal.k_cbs_cache_bytes),
-            @as(c_uint, internal.k_cbs_req_bytes),
-            @as(c_uint, internal.k_cbs_seq_passes),
-            @as(c_uint, internal.k_cbs_hot_reads),
-            k_cbs_zlib_level,
+            .{ internal.k_cbs_blob_bytes, internal.k_cbs_cache_bytes, internal.k_cbs_req_bytes, internal.k_cbs_seq_passes, internal.k_cbs_hot_reads, k_cbs_zlib_level },
         ) != internal.k_cb_io_ok)
     {
         return 1;
@@ -390,14 +390,11 @@ export fn cb_sweep_block(config_in: [*c]internal.cb_sweep_config_t) callconv(.c)
         rc = internalSummary(config, backends, backend_count, &rows, row_count);
     }
     if (rc != 0) {
-        _ = internal.cb_sink_format(
+        _ = internal.sinkFormat(
             config.@"error",
-            "sweep-block: sweep aborted (cache required=%zu supplied=%zu; " ++
-                "workspace required=%zu supplied=%zu)\n",
-            config.cache_required,
-            config.cache_capacity,
-            config.workspace_required,
-            config.workspace_capacity,
+            "sweep-block: sweep aborted (cache required={d} supplied={d}; " ++
+                "workspace required={d} supplied={d})\n",
+            .{ config.cache_required, config.cache_capacity, config.workspace_required, config.workspace_capacity },
         );
     }
     return rc;
