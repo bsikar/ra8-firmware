@@ -6,7 +6,7 @@
 //! behavior, failure propagation, and MC/DC vectors.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("usb_test_compat");
 
 const k_t_bmreq_class_out: u8 = 0x21;
 const k_t_bmreq_class_in: u8 = 0xA2;

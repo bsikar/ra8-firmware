@@ -2,7 +2,7 @@
 //! Coverage-extension host tests for ra8_sdcard driver over fake SDHI MMIO.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("storage_test_compat");
 
 const k_t_cmd7_select: u32 = 7;
 const k_t_cmd9_send_csd: u32 = 9;

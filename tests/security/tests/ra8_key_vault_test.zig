@@ -6,7 +6,7 @@
 //! KAK provisioning, and argument validation via the C ABI.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("security_test_compat");
 
 const k_test_key = [c.k_ra8_key_vault_key_bytes]u8{
     0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08,

@@ -5,7 +5,7 @@
 //! (libs/ra8_hal/src/ra8_usb_pprn.c).
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("usb_test_compat");
 const soc = @import("soc_ra8");
 const usb_ext = @import("ra8_hal_ext").usb_ext(c);
 

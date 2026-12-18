@@ -4,7 +4,7 @@
 //! Format (mkfs) round-trip + MC/DC unit tests for ra8_fs_format().
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("storage_test_compat");
 const fmt_fix = @import("test_ra8_fs_format_fixture.zig").forC(c);
 
 const k_test_bpb_off_spc: usize = 13;

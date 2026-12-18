@@ -1,5 +1,5 @@
 const std = @import("std");
-const c = @import("c");
+const c = @import("storage_test_compat");
 
 const k_lwm_ntres_base: u8 = 0x08;
 const k_lwm_ntres_ext: u8 = 0x10;

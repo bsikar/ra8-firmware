@@ -4,7 +4,7 @@
 //! Coverage booster for libs/fw_fs/src/ra8_fs_fat_fileio.c / fat_fileio_abi.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("storage_test_compat");
 
 const k_bpb_off_bytes_per_sec: usize = 11;
 const k_bpb_off_sec_per_clus: usize = 13;

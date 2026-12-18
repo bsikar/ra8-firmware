@@ -5,7 +5,7 @@
 //! Verifies declarative IPC attribution encoding, CPU1 ping-pong map parity, and error guards.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("security_test_compat");
 
 const k_t_pingpong_ipcsar: u32 = 0x00050000;
 const k_t_pingpong_ipcpar: u32 = 0x00000000;

@@ -6,7 +6,7 @@
 //! with a deterministic MDIO fixture.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("net_test_compat").rmac_phy;
 const hal = @import("ra8_hal");
 
 const k_t_reg_lp_ability: u8 = 5;

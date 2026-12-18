@@ -4,7 +4,7 @@
 //! Line-coverage top-up for the RMAC PHY driver (rmac_phy_drv_abi.zig).
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("net_test_compat").rmac_phy;
 
 const k_t_bmcr_reset: u16 = 0x8000;
 const k_t_advertise_local: u16 = 0x01E1;

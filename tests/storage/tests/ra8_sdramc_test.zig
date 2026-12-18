@@ -4,7 +4,7 @@
 //! Unit tests for the SDRAMC driver (ra8_sdramc.c).
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("storage_test_compat");
 const fw_core = @import("fw_core");
 
 const k_test_sdccr_enabled: u8 = 0x11;

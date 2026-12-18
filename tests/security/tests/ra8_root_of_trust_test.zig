@@ -3,7 +3,7 @@
 
 const std = @import("std");
 const testing = std.testing;
-const c = @import("c");
+const c = @import("security_test_compat");
 
 const k_t_body_stride: u8 = 7;
 const k_t_tamper_mask: u8 = 0xA5;

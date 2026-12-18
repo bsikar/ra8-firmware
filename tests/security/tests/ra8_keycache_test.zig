@@ -6,7 +6,7 @@
 //! render failure rollback, no-descriptor mode, and validation guards via the C ABI.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("security_test_compat");
 
 const k_kc_image_a: u8 = 0x41;
 const k_kc_tile_shared: u8 = 7;

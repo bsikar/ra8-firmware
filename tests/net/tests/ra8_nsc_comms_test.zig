@@ -6,7 +6,7 @@
 //! secure communications veneers using host register fakes.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("net_test_compat");
 
 const k_t_iic_addr_7b: u8 = 0x50;
 const k_t_baud_hz: u32 = 1000000;

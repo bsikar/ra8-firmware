@@ -4,7 +4,7 @@
 //! Unit tests + MC/DC vectors for libs/ra8_nsc/src/ra8_nsc_ota.c.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("net_test_compat");
 
 // MC/DC:
 // Decision:

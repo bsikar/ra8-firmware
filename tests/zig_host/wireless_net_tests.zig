@@ -4,7 +4,6 @@
 //! Native Zig `net` and `wireless` test suites ported from C (`RA8FW-1572`).
 
 const std = @import("std");
-const Translator = @import("translate_c").Translator;
 const fs_glob = @import("fs_glob.zig");
 const paths = @import("paths.zig");
 const mocks_support = @import("mocks_support.zig");
@@ -15,7 +14,6 @@ const SuiteSpec = struct {
     extra_suite: ?[]const u8 = null,
     name: []const u8,
     root_source: []const u8,
-    headers: []const u8,
     extra_include_dirs: []const []const u8 = &.{},
     extra_c_sources: []const []const u8 = &.{},
     zig_imports: []const struct { name: []const u8, path: []const u8 } = &.{},
@@ -28,378 +26,42 @@ const SuiteSpec = struct {
 const nsc_wrap_symbols = [_][]const u8{ "ra8_pwr_init", "ra8_isr_init", "ra8_dma_init" };
 
 const specs = [_]SuiteSpec{
-    .{
-        .suite = "net",
-        .name = "test_ra8_layer3_switch",
-        .root_source = "net/tests/ra8_layer3_switch_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_layer3_switch.h"
-        \\
-        ,
-    },
+    .{ .suite = "net", .name = "test_ra8_layer3_switch", .root_source = "net/tests/ra8_layer3_switch_test.zig" },
     .{
         .suite = "net",
         .name = "test_ra8_net_provision",
         .root_source = "net/tests/ra8_net_provision_test.zig",
-        .headers =
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "ra8_err.h"
-        \\#include "ra8_net_provision.h"
-        \\
-        ,
         .extra_include_dirs = &.{"../examples/ek_ra8d2/common/network_provision/inc"},
     },
-    .{
-        .suite = "net",
-        .name = "test_ra8_nsc",
-        .root_source = "net/tests/ra8_nsc_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "ra8_attributes.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_eth.h"
-        \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_fake_mmio.h"
-        \\#include "ra8_fake_xspi_flash.h"
-        \\#include "ra8_io_netif.h"
-        \\#include "ra8_mstp.h"
-        \\#include "ra8_net_pal.h"
-        \\#include "ra8_nsc.h"
-        \\#include "ra8_ospi_regs.h"
-        \\#include "ra8_xspi.h"
-        \\
-        ,
-    },
-    .{
-        .suite = "net",
-        .name = "test_ra8_nsc_comms",
-        .root_source = "net/tests/ra8_nsc_comms_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "ra8_attributes.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_i3c.h"
-        \\#include "ra8_mstp.h"
-        \\#include "ra8_nsc_comms.h"
-        \\#include "ra8_sci.h"
-        \\#include "ra8_sci_regs.h"
-        \\#include "ra8_spi.h"
-        \\#include "ra8_spi_regs.h"
-        \\#include "ra8_usb.h"
-        \\
-        ,
-    },
-    .{
-        .suite = "net",
-        .name = "test_ra8_nsc_drw",
-        .root_source = "net/tests/ra8_nsc_drw_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "ra8_attributes.h"
-        \\#include "ra8_drw.h"
-        \\#include "ra8_drw_regs.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_mstp.h"
-        \\#include "ra8_nsc_drw.h"
-        \\
-        ,
-    },
-    .{
-        .suite = "net",
-        .name = "test_ra8_nsc_dualcore",
-        .root_source = "net/tests/ra8_nsc_dualcore_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "ra8_attributes.h"
-        \\#include "ra8_dual_core.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_hw_err.h"
-        \\#include "ra8_ipc.h"
-        \\#include "ra8_lpm.h"
-        \\#include "ra8_nsc_dualcore.h"
-        \\
-        ,
-    },
-    .{
-        .suite = "net",
-        .name = "test_ra8_nsc_eth",
-        .root_source = "net/tests/ra8_nsc_eth_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "ra8_attributes.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_net_pal.h"
-        \\#include "ra8_nsc.h"
-        \\
-        ,
-    },
-    .{
-        .suite = "net",
-        .name = "test_ra8_nsc_io",
-        .root_source = "net/tests/ra8_nsc_io_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "ra8_acmphs.h"
-        \\#include "ra8_attributes.h"
-        \\#include "ra8_crc.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_glcdc.h"
-        \\#include "ra8_gpt.h"
-        \\#include "ra8_mstp.h"
-        \\#include "ra8_nsc_io.h"
-        \\
-        ,
-    },
-    .{
-        .suite = "net",
-        .name = "test_ra8_nsc_lpm",
-        .root_source = "net/tests/ra8_nsc_lpm_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "ra8_attributes.h"
-        \\#include "ra8_elc_regs.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_fake_mmio.h"
-        \\#include "ra8_isr.h"
-        \\#include "ra8_lpm.h"
-        \\#include "ra8_lpm_regs.h"
-        \\#include "ra8_mstp.h"
-        \\#include "ra8_nsc.h"
-        \\#include "ra8_ulpt_regs.h"
-        \\
-        ,
-    },
-    .{
-        .suite = "net",
-        .name = "test_ra8_nsc_ota",
-        .root_source = "net/tests/ra8_nsc_ota_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "ota_commit.h"
-        \\#include "ra8_attributes.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_nsc.h"
-        \\
-        ,
-    },
+    .{ .suite = "net", .name = "test_ra8_nsc", .root_source = "net/tests/ra8_nsc_test.zig" },
+    .{ .suite = "net", .name = "test_ra8_nsc_comms", .root_source = "net/tests/ra8_nsc_comms_test.zig" },
+    .{ .suite = "net", .name = "test_ra8_nsc_drw", .root_source = "net/tests/ra8_nsc_drw_test.zig" },
+    .{ .suite = "net", .name = "test_ra8_nsc_dualcore", .root_source = "net/tests/ra8_nsc_dualcore_test.zig" },
+    .{ .suite = "net", .name = "test_ra8_nsc_eth", .root_source = "net/tests/ra8_nsc_eth_test.zig" },
+    .{ .suite = "net", .name = "test_ra8_nsc_io", .root_source = "net/tests/ra8_nsc_io_test.zig" },
+    .{ .suite = "net", .name = "test_ra8_nsc_lpm", .root_source = "net/tests/ra8_nsc_lpm_test.zig" },
+    .{ .suite = "net", .name = "test_ra8_nsc_ota", .root_source = "net/tests/ra8_nsc_ota_test.zig" },
     .{
         .suite = "net",
         .name = "test_ra8_nsc_periph_init_cov",
         .root_source = "net/tests/ra8_nsc_periph_init_cov_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "ra8_attributes.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_fake_mmio.h"
-        \\#include "ra8_mstp.h"
-        \\#include "ra8_nsc.h"
-        \\
-        ,
         .wrap_symbols = &nsc_wrap_symbols,
     },
-    .{
-        .suite = "net",
-        .name = "test_ra8_nsc_wdt",
-        .root_source = "net/tests/ra8_nsc_wdt_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "ra8_attributes.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_nsc.h"
-        \\#include "ra8_wdt.h"
-        \\#include "ra8_wdt_regs.h"
-        \\
-        ,
-    },
-    .{
-        .suite = "net",
-        .name = "test_ra8_nsc_xspi",
-        .root_source = "net/tests/ra8_nsc_xspi_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "ra8_attributes.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_nsc.h"
-        \\
-        ,
-    },
-    .{
-        .suite = "net",
-        .name = "test_ra8_rmac",
-        .root_source = "net/tests/ra8_rmac_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_fake_mmio.h"
-        \\#include "ra8_mstp.h"
-        \\#include "ra8_rmac.h"
-        \\#include "ra8_rmac_regs.h"
-        \\
-        ,
-    },
-    .{
-        .suite = "net",
-        .name = "test_ra8_rmac_mdio",
-        .root_source = "net/tests/ra8_rmac_mdio_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_fake_mmio.h"
-        \\#include "ra8_mstp.h"
-        \\#include "ra8_rmac.h"
-        \\#include "ra8_rmac_regs.h"
-        \\
-        ,
-    },
-    .{
-        .suite = "net",
-        .name = "test_ra8_rmac_mgmt_cov",
-        .root_source = "net/tests/ra8_rmac_mgmt_cov_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_fake_mmio.h"
-        \\#include "ra8_mstp.h"
-        \\#include "ra8_rmac.h"
-        \\#include "ra8_rmac_regs.h"
-        \\
-        ,
-    },
-    .{
-        .suite = "net",
-        .name = "test_ra8_rmac_phy",
-        .root_source = "net/tests/ra8_rmac_phy_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include <string.h>
-        \\#include "ra8_attributes.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_rmac_phy.h"
-        \\
-        ,
-    },
-    .{
-        .suite = "net",
-        .name = "test_ra8_rmac_phy_cov",
-        .root_source = "net/tests/ra8_rmac_phy_cov_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include <string.h>
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_rmac_phy.h"
-        \\
-        ,
-    },
-    .{
-        .suite = "net",
-        .name = "test_ra8_tsn",
-        .root_source = "net/tests/ra8_tsn_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_mstp.h"
-        \\#include "ra8_tsn.h"
-        \\#include "ra8_tsn_regs.h"
-        \\
-        ,
-    },
-    .{
-        .suite = "wireless",
-        .name = "test_ra8_tls",
-        .root_source = "wireless/tests/ra8_tls_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "ra8_err.h"
-        \\#include "fw_tls.h"
-        \\
-        ,
-    },
-    .{
-        .suite = "wireless",
-        .name = "test_ra8_tls_net",
-        .root_source = "wireless/tests/ra8_tls_net_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "ra8_err.h"
-        \\#include "ra8_net_pal.h"
-        \\#include "fw_tls.h"
-        \\
-        ,
-    },
+    .{ .suite = "net", .name = "test_ra8_nsc_wdt", .root_source = "net/tests/ra8_nsc_wdt_test.zig" },
+    .{ .suite = "net", .name = "test_ra8_nsc_xspi", .root_source = "net/tests/ra8_nsc_xspi_test.zig" },
+    .{ .suite = "net", .name = "test_ra8_rmac", .root_source = "net/tests/ra8_rmac_test.zig" },
+    .{ .suite = "net", .name = "test_ra8_rmac_mdio", .root_source = "net/tests/ra8_rmac_mdio_test.zig" },
+    .{ .suite = "net", .name = "test_ra8_rmac_mgmt_cov", .root_source = "net/tests/ra8_rmac_mgmt_cov_test.zig" },
+    .{ .suite = "net", .name = "test_ra8_rmac_phy", .root_source = "net/tests/ra8_rmac_phy_test.zig" },
+    .{ .suite = "net", .name = "test_ra8_rmac_phy_cov", .root_source = "net/tests/ra8_rmac_phy_cov_test.zig" },
+    .{ .suite = "net", .name = "test_ra8_tsn", .root_source = "net/tests/ra8_tsn_test.zig" },
+    .{ .suite = "wireless", .name = "test_ra8_tls", .root_source = "wireless/tests/ra8_tls_test.zig" },
+    .{ .suite = "wireless", .name = "test_ra8_tls_net", .root_source = "wireless/tests/ra8_tls_net_test.zig" },
     .{
         .suite = "wireless",
         .extra_suite = "c6link",
         .name = "test_ra8_c6link_wire",
         .root_source = "wireless/tests/ra8_c6link_wire_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "ra8_err.h"
-        \\#include "fw_c6link.h"
-        \\#include "fw_c6link_internal.h"
-        \\#include "esp_hosted_rpc.pb-c.h"
-        \\#include "esp_hosted_transport_init.h"
-        \\#include "protobuf-c/protobuf-c.h"
-        \\
-        ,
         .needs_c6link = true,
     },
     .{
@@ -407,20 +69,7 @@ const specs = [_]SuiteSpec{
         .extra_suite = "c6link",
         .name = "test_ra8_c6link",
         .root_source = "wireless/tests/ra8_c6link_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "ra8_err.h"
-        \\#include "fw_c6link.h"
-        \\#include "fw_c6link_internal.h"
-        \\#include "fw_c6link_wifi.h"
-        \\#include "esp_hosted_transport_init.h"
-        \\#include "idf_compat/esp_err.h"
-        \\
-        ,
         .extra_include_dirs = &.{"wireless/inc"},
-        .extra_c_sources = &.{},
         .needs_c6link = true,
     },
     .{
@@ -428,20 +77,6 @@ const specs = [_]SuiteSpec{
         .extra_suite = "c6link",
         .name = "test_ra8_ble_c6link",
         .root_source = "wireless/tests/ra8_ble_c6link_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "ra8_err.h"
-        \\#include "ra8_ble.h"
-        \\#include "ble_hci_c6link.h"
-        \\#include "fw_c6link.h"
-        \\#include "ra8_fake_mmap.h"
-        \\#include "esp_hosted_rpc.pb-c.h"
-        \\
-        ,
-        .extra_include_dirs = &.{},
-        .extra_c_sources = &.{},
         .needs_c6link = true,
         .needs_ble = true,
     },
@@ -450,17 +85,6 @@ const specs = [_]SuiteSpec{
         .extra_suite = "c6link",
         .name = "test_app_c6_ble_hci",
         .root_source = "wireless/tests/app_c6_ble_hci_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "ra8_err.h"
-        \\#include "ra8_ble.h"
-        \\#include "ble_hci_c6link.h"
-        \\#include "fw_c6link.h"
-        \\#include "ra8_fake_mmap.h"
-        \\
-        ,
         .zig_imports = &.{.{
             .name = "c6_ble_core",
             .path = "../examples/ek_ra8d2/hw_validated/c6/c6_ble_hci/src/c6_ble_core.zig",
@@ -473,24 +97,7 @@ const specs = [_]SuiteSpec{
         .extra_suite = "c6link",
         .name = "test_app_c6_ble_nimble",
         .root_source = "wireless/tests/app_c6_ble_nimble_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "ra8_err.h"
-        \\#include "ra8_ble.h"
-        \\#include "ble_hci_c6link.h"
-        \\#include "ble_hci_ra8_ble.h"
-        \\#include "nimble/nimble_npl.h"
-        \\#include "nimble/nimble_port.h"
-        \\#include "nimble_port_alloc.h"
-        \\#include "fw_c6link.h"
-        \\#include "ra8_fake_mmap.h"
-        \\
-        ,
-        .extra_include_dirs = &.{
-            "wireless/inc/nimble_host",
-        },
+        .extra_include_dirs = &.{"wireless/inc/nimble_host"},
         .zig_imports = &.{.{
             .name = "c6_ble_nimble_core",
             .path = "../examples/ek_ra8d2/hw_validated/c6/c6_ble_nimble/src/c6_ble_nimble_core.zig",
@@ -504,63 +111,13 @@ const specs = [_]SuiteSpec{
         .extra_suite = "wifi",
         .name = "test_ra8_wifi_c6link",
         .root_source = "wireless/tests/ra8_wifi_c6link_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "ra8_err.h"
-        \\#include "fw_wifi.h"
-        \\#include "fw_wifi_backend.h"
-        \\#include "fw_wifi_c6link.h"
-        \\#include "fw_c6link.h"
-        \\#include "fw_c6link_wifi.h"
-        \\#include "esp_hosted_rpc.pb-c.h"
-        \\
-        ,
         .extra_include_dirs = &.{
             "../libs/fw_wifi/inc",
             "../libs/fw_wifi/src",
         },
-        .extra_c_sources = &.{},
         .needs_c6link = true,
     },
 };
-
-fn translateHeaders(
-    b: *std.Build,
-    ctx: special.SpecialContext,
-    translate_c_dep: *std.Build.Dependency,
-    spec: SuiteSpec,
-    idx: usize,
-) *std.Build.Module {
-    const wf = b.addWriteFiles();
-    const hdr_file = wf.add(b.fmt("wnet_{d}_c_api.h", .{idx}), spec.headers);
-    const translator: Translator = .init(translate_c_dep, .{
-        .c_source_file = hdr_file,
-        .target = ctx.target,
-        .optimize = ctx.c_optimize,
-        .link_libc = false,
-        .default_init = true,
-    });
-    translator.defineCMacro("RA8_OFF_TARGET", "1");
-    translator.defineCMacro("UNIT_TEST", "1");
-    translator.defineCMacro("static_assert", "_Static_assert");
-    translator.defineCMacro("alignas", "_Alignas");
-    translator.defineCMacro("alignof", "_Alignof");
-    translator.defineCMacro("nullptr", "((void*)0)");
-    for (spec.extra_include_dirs) |dir| translator.addIncludePath(b.path(dir));
-    for (paths.test_shared_include_dirs) |dir| translator.addIncludePath(b.path(dir));
-    paths.addTranslatorCommonIncludes(b, &translator);
-    if (spec.needs_c6link) {
-        paths.addC6ProtoIncludes(&translator, ctx.bundle.c6proto);
-        translator.addIncludePath(b.path("../libs/fw_c6link/inc"));
-        translator.addIncludePath(b.path("../libs/fw_c6link/src"));
-    }
-    if (spec.needs_ble) {
-        paths.addBleIncludes(&translator, ctx.bundle.zig_archives.ra8_ble_host_dep);
-    }
-    return translator.mod;
-}
 
 pub fn wireWirelessNetSuites(b: *std.Build, ctx: special.SpecialContext) usize {
     var wanted_any = false;
@@ -573,13 +130,37 @@ pub fn wireWirelessNetSuites(b: *std.Build, ctx: special.SpecialContext) usize {
     }
     if (!wanted_any) return 0;
 
-    const translate_c_dep = b.dependency("translate_c", .{});
+    const soc_ra8_mod = b.dependency("soc_ra8", .{}).module("soc_ra8");
+    const host_common_mod = b.createModule(.{
+        .root_source_file = b.path("support/zig/host_common_compat.zig"),
+        .target = ctx.target,
+        .optimize = ctx.c_optimize,
+    });
+    host_common_mod.addImport("fw_core", ctx.bundle.zig_archives.fw_core_mod);
+    host_common_mod.addImport("soc_ra8", soc_ra8_mod);
+
+    const net_compat_mod = b.createModule(.{
+        .root_source_file = b.path("support/zig/net_test_compat.zig"),
+        .target = ctx.target,
+        .optimize = ctx.c_optimize,
+    });
+    net_compat_mod.addImport("host_common_compat", host_common_mod);
+    net_compat_mod.addImport("soc_ra8", soc_ra8_mod);
+
+    const wireless_compat_mod = b.createModule(.{
+        .root_source_file = b.path("support/zig/wireless_test_compat.zig"),
+        .target = ctx.target,
+        .optimize = ctx.c_optimize,
+    });
+    wireless_compat_mod.addImport("host_common_compat", host_common_mod);
+    wireless_compat_mod.addImport("ra8_c6proto", ctx.bundle.c6proto.module("ra8_c6proto"));
+
+    const c6_model_api_mod = mocks_support.c6ModelApiModule(b, ctx.target, ctx.c_optimize);
     var count: usize = 0;
 
     for (specs, 0..) |spec, idx| {
         const suites: []const []const u8 = if (spec.extra_suite) |es| &.{ spec.suite, es } else &.{spec.suite};
         if (!special.matchesAnySuite(ctx, spec.name, suites)) continue;
-        const c_mod = translateHeaders(b, ctx, translate_c_dep, spec, idx);
         const test_mod = b.createModule(.{
             .root_source_file = b.path(spec.root_source),
             .target = ctx.target,
@@ -587,9 +168,10 @@ pub fn wireWirelessNetSuites(b: *std.Build, ctx: special.SpecialContext) usize {
             .link_libc = true,
             .sanitize_c = .off,
         });
-        test_mod.addImport("c", c_mod);
+        test_mod.addImport("net_test_compat", net_compat_mod);
+        test_mod.addImport("wireless_test_compat", wireless_compat_mod);
         test_mod.addImport("ra8_io", ctx.bundle.zig_archives.ra8_io.root_module);
-        test_mod.addImport("c6_model_api", mocks_support.c6ModelApiModule(b, ctx.target, ctx.c_optimize));
+        test_mod.addImport("c6_model_api", c6_model_api_mod);
         for (spec.zig_imports) |imp| {
             const zmod = b.createModule(.{
                 .root_source_file = b.path(imp.path),
@@ -633,6 +215,8 @@ pub fn wireWirelessNetSuites(b: *std.Build, ctx: special.SpecialContext) usize {
         }
 
         if (spec.wrap_symbols.len > 0) {
+            test_mod.addImport("fw_core", ctx.bundle.zig_archives.fw_core_mod);
+            test_mod.addImport("ra8_hal", ctx.bundle.zig_archives.ra8_hal_mod);
             const obj = b.addObject(.{ .name = b.fmt("{s}_obj", .{spec.name}), .root_module = test_mod });
             const link_cmd = b.addSystemCommand(&.{ b.graph.zig_exe, "cc" });
             if (ctx.target.result.os.tag == .linux) {

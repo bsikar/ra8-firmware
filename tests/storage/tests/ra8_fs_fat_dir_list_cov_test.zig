@@ -1,5 +1,5 @@
 const std = @import("std");
-const c = @import("c");
+const c = @import("storage_test_compat");
 const fat_dir = @import("fs_fat_dir_test_util.zig").forC(c);
 
 const k_fill_subdir_files: u32 = 14;

@@ -1,5 +1,5 @@
 const std = @import("std");
-const c = @import("c");
+const c = @import("storage_test_compat");
 const ff_util = @import("fs_fat_file_test_util.zig").forC(c);
 
 test "ra8_fs_fat_file cov: root directory full returns no_mem" {

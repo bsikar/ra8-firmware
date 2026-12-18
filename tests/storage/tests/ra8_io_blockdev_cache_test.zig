@@ -4,7 +4,7 @@
 //! Unit tests for the ra8_io caching block device.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("storage_test_compat");
 
 const k_cache_fill_poison: u8 = 0x3C;
 const k_bdc_seed_block1: u8 = 0x11;

@@ -4,7 +4,7 @@
 //! Runtime volume-label read/set round-trips (ra8_fs_{get,set}_label).
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("storage_test_compat");
 const fmt_fix = @import("test_ra8_fs_format_fixture.zig").forC(c);
 
 const k_lb_f16_off: usize = 43;

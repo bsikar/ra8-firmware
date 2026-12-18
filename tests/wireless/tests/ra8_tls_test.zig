@@ -4,7 +4,7 @@
 //! Unit tests for the `fw_tls` Mbed TLS facade.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("wireless_test_compat");
 
 const k_count_unset: usize = 99;
 const k_handle_below: usize = 0x100;

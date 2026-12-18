@@ -4,7 +4,7 @@
 //! Validation and capability-consistency vectors for filesystem formats.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("storage_test_compat");
 
 fn logSink(ctx: ?*anyopaque, byte: u8) callconv(.c) void {
     _ = ctx;

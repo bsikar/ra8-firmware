@@ -4,7 +4,7 @@
 //! Coverage test building exFAT unicode images and negative-control NameHash corruption.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("storage_test_compat");
 const mut_util = @import("fs_fat_exfat_mutate_test_util.zig").forC(c);
 const ux_util = @import("fs_unicode_exfat_test_util.zig").forC(c);
 

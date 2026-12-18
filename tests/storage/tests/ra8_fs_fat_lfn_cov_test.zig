@@ -4,7 +4,7 @@
 //! Coverage booster for libs/fw_fs/src/ra8_fs_fat_lfn.c / ra8_fs_lfn_find_abi.zig.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("storage_test_compat");
 
 const k_sfn_name_bytes: usize = 11;
 const k_lcov_files_per_sub: u32 = 14;

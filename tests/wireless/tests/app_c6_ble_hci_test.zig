@@ -4,7 +4,7 @@
 //! Host integration tests for `examples/ek_ra8d2/hw_validated/c6/c6_ble_hci`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("wireless_test_compat");
 const c6m = @import("c6_model_api").forC(c);
 const ble_hci = @import("c6_ble_core");
 

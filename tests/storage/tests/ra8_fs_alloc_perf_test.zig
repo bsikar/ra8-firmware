@@ -4,7 +4,7 @@
 //! Cluster allocation cost and FAT32 FSInfo maintenance tests.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("storage_test_compat");
 const fat_dir = @import("fs_fat_dir_test_util.zig").forC(c);
 
 const k_ap_f32_blocks: u32 = 81920;

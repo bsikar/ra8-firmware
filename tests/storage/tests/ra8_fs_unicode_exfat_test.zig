@@ -4,7 +4,7 @@
 //! Non-ASCII names on exFAT and NameHash verification against the volume upcase table.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("storage_test_compat");
 const mut_util = @import("fs_fat_exfat_mutate_test_util.zig").forC(c);
 const ux_util = @import("fs_unicode_exfat_test_util.zig").forC(c);
 
