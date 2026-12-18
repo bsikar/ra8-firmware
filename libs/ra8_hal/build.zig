@@ -119,7 +119,7 @@ pub fn build(b: *std.Build) void {
     b.installArtifact(library);
 
     const test_step = b.step("test", "Run Zig ra8_hal tests");
-    const units = [_]struct { name: []const u8, source: []const u8, root: []const u8 }{
+    const units = [_]struct { name: []const u8, source: []const u8, root: ?[]const u8 }{
         .{ .name = "ofs_words", .source = "src/ofs_words_abi.zig", .root = null },
         .{ .name = "eth", .source = "src/internal/eth.zig", .root = null },
         .{ .name = "eth_media", .source = "src/internal/eth_media.zig", .root = null },
