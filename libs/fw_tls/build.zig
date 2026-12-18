@@ -4,7 +4,7 @@
 //! Build graph for the consolidated pure-Zig `fw_tls` library:
 //!   - Exposes Zig module `fw_tls` (RFC 8446 TLS 1.3 stack, X.509 v3 verifier,
 //!     RSIP/software crypto provider).
-//!   - Installs static archive `fw_tls` for C/CMake consumers (`inc/fw_tls.h`).
+//!   - Installs static archive `fw_tls` exporting the `ra8_tls_*` C ABI.
 //!   - Option `off-target` switches the C ABI facade between the loopback
 //!     stand-in (`backend_fake.zig`, default on host) and the pure-Zig TLS 1.3
 //!     backend (`backend_tls13.zig`, default on freestanding targets).
@@ -122,57 +122,14 @@ pub fn build(b: *std.Build) void {
     const root_tests = b.addTest(.{ .root_module = tls_module });
     test_step.dependOn(&b.addRunArtifact(root_tests).step);
 
-    // One unit module per internal facade slice so no internal file is pulled
-    // into two modules of the same binary.
-    const internal_suites = [_]struct {
-        name: []const u8,
-        source: []const u8,
-        root: []const u8,
-        needs_config: bool = false,
-        run_self_tests: bool = false,
-    }{
-        .{ .name = "mss", .source = "src/internal/mss.zig", .root = "tests/mss_test.zig" },
-        .{ .name = "cstr", .source = "src/internal/cstr.zig", .root = "tests/cstr_test.zig" },
-        .{ .name = "pool", .source = "src/internal/pool.zig", .root = "tests/pool_test.zig" },
-        .{
-            .name = "backend_fake",
-            .source = "src/internal/backend_fake.zig",
-            .root = "tests/backend_fake_test.zig",
-        },
-        .{
-            .name = "backend_tls13",
-            .source = "src/internal/backend_tls13.zig",
-            .root = "tests/backend_tls13_test.zig",
-            .run_self_tests = true,
-        },
-        .{
-            .name = "facade",
-            .source = "src/internal/facade.zig",
-            .root = "tests/facade_test.zig",
-            .needs_config = true,
-        },
-    };
-    for (internal_suites) |suite| {
-        const under_test = b.createModule(.{
-            .root_source_file = b.path(suite.source),
-            .target = target,
-            .optimize = optimize,
-        });
-        under_test.addImport("fw_core", core_mod);
-        if (suite.needs_config) under_test.addOptions("build_config", build_options);
-        if (suite.run_self_tests) {
-            const self_tests = b.addTest(.{ .root_module = under_test });
-            test_step.dependOn(&b.addRunArtifact(self_tests).step);
-        }
-        const test_module = b.createModule(.{
-            .root_source_file = b.path(suite.root),
-            .target = target,
-            .optimize = optimize,
-        });
-        test_module.addImport(suite.name, under_test);
-        const tests = b.addTest(.{ .root_module = test_module });
-        test_step.dependOn(&b.addRunArtifact(tests).step);
-    }
+    const internal_mod = b.createModule(.{
+        .root_source_file = b.path("src/internal/facade.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    internal_mod.addImport("fw_core", core_mod);
+    internal_mod.addOptions("build_config", build_options);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = internal_mod })).step);
 
     const core_test_suites = [_][]const u8{
         "tests/crypto_test.zig",
@@ -193,7 +150,7 @@ pub fn build(b: *std.Build) void {
 
     // Freestanding Cortex-M85 compile gate (forces full codegen with zero heap/OS).
     const compat_test_mod = b.createModule(.{
-        .root_source_file = b.path("tests/compat_c_test.zig"),
+        .root_source_file = b.path("tests/compat_test.zig"),
         .target = target,
         .optimize = optimize,
     });

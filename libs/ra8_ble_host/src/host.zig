@@ -14,10 +14,10 @@ const gatt = @import("gatt.zig");
 const gap = @import("gap.zig");
 const smp = @import("smp.zig");
 
-pub const BleError = types.BleError;
-pub const Transport = types.Transport;
-pub const Rng = types.Rng;
-pub const SecurityLevel = types.SecurityLevel;
+const BleError = types.BleError;
+const Transport = types.Transport;
+const Rng = types.Rng;
+const SecurityLevel = types.SecurityLevel;
 
 /// High-level host event emitted to application callback.
 pub const Event = union(enum) {
@@ -474,7 +474,7 @@ pub const Host = struct {
 
 /// Adapter binding `ra8_ble` / `fw_c6link` C-style H4 send function
 /// (`fn (ctx: ?*anyopaque, h4_pkt: [*]const u8, len: u16) callconv(.c) u16`)
-/// to `ra8_ble_host.Transport`.
+/// to `ra8_ble_host.types.Transport`.
 pub const Ra8H4Transport = struct {
     pub const SendFn = *const fn (ctx: ?*anyopaque, h4_pkt: [*]const u8, len: u16) callconv(.c) u16;
     pub const k_ra8_ok: u16 = 0;

@@ -13,7 +13,7 @@ const std = @import("std");
 const Err = @import("abi_err.zig");
 const header = @import("c6link_rpc_c.zig");
 
-pub const c = header.c;
+const c = header.c;
 
 const header_bytes: usize = @intCast(c.k_ra8_c6link_header_bytes);
 const max_payload: u16 = @intCast(c.k_ra8_c6link_max_payload);

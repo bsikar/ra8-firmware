@@ -8,7 +8,7 @@
 const field = @import("fw_c6link_field_abi.zig");
 const header = @import("c6link_rpc_c.zig");
 
-pub const c = header.c;
+const c = header.c;
 
 /// Fill `out` from `rec`. Oversized text and short addresses are handled by
 /// the field copies, which bound every write to the destination.

@@ -4,7 +4,7 @@
 //! C ABI for the poll pump: `priv_c6link_pump`, which
 //! `src/fw_c6link_internal.h` declares and the C RPC layer calls.
 //!
-//! `fw_c6link_t` comes from the public header through translate-c, so the
+//! `fw_c6link_t` comes from the pure-Zig `c6link_h` ABI module, so the
 //! transport, the two frame buffers and the staged-payload fields are read at
 //! the offsets the C compiler gives them. Data frames go to the dispatcher in
 //! `fw_c6link_dispatch_abi.zig`.
@@ -16,7 +16,7 @@ const header = @import("c6link_c.zig");
 const dispatcher = @import("fw_c6link_dispatch_abi.zig");
 
 /// The public `fw_c6link.h` view of the handle and its counters.
-pub const c = header.c;
+const c = header.c;
 
 comptime {
     if (@sizeOf(pump.Stats) != @sizeOf(c.fw_c6link_stats_t)) @compileError("fw_c6link_stats_t size drifted");

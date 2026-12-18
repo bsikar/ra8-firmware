@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! C ABI membrane for `ra8_usb_device_compose`, declared by
-//! `inc/ra8_usb_compose.h`. The kind byte beside a bare union becomes a
+//! the USB compose ABI. The kind byte beside a bare union becomes a
 //! tagged union, the caller's pointer and capacity pairs become slices, and
 //! the core's errors become `ra8_err_t` values. Every refusal the C made on
 //! this surface is made here, with the same code.
@@ -154,7 +154,7 @@ pub fn composeNullable(cfg: ?*const CConfig, fw: ?*CFrameworks) u16 {
 }
 
 // =============================================================================
-// Export (inc/ra8_usb_compose.h)
+// C ABI export
 // =============================================================================
 
 export fn ra8_usb_device_compose(cfg: ?*const CConfig, fw: ?*CFrameworks) callconv(.c) u16 {

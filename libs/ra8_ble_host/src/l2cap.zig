@@ -8,7 +8,7 @@
 const std = @import("std");
 const types = @import("types.zig");
 
-pub const BleError = types.BleError;
+const BleError = types.BleError;
 
 /// Fixed LE L2CAP Channel Identifiers (Vol 3 Part A Section 2.1).
 pub const Cid = struct {
@@ -542,3 +542,116 @@ pub const L2cap = struct {
         return null;
     }
 };
+
+// --- tests ---
+
+const testing = std.testing;
+
+test "L2CAP basic frame encode/decode" {
+    var buf: [32]u8 = undefined;
+    const f = try encodeFrame(&buf, Cid.att, &.{ 0x02, 0xF7, 0x00 });
+    try testing.expectEqualSlices(u8, &.{ 0x03, 0x00, 0x04, 0x00, 0x02, 0xF7, 0x00 }, f);
+
+    const dec = try decodeFrame(f);
+    try testing.expectEqual(Cid.att, dec.cid);
+    try testing.expectEqualSlices(u8, &.{ 0x02, 0xF7, 0x00 }, dec.payload);
+}
+
+test "L2CAP Connection Parameter Update accept and reject" {
+    var mgr = L2cap{};
+    var req_buf: [32]u8 = undefined;
+    var rsp_buf: [64]u8 = undefined;
+
+    // Valid params: interval 24..40 (30..50ms), latency 0, timeout 200 (2000ms).
+    const ok_req = try encodeSignal(&req_buf, .{
+        .identifier = 7,
+        .body = .{ .conn_param_update_req = .{
+            .interval_min = 0x0018,
+            .interval_max = 0x0028,
+            .latency = 0,
+            .timeout = 0x00C8,
+        } },
+    });
+    const ok_l2 = (try mgr.handleSignaling(1, ok_req, &rsp_buf)).?;
+    const ok_dec = try decodeSignal((try decodeFrame(ok_l2)).payload);
+    try testing.expectEqual(@as(u8, 7), ok_dec.identifier);
+    try testing.expectEqual(@as(u16, 0x0000), ok_dec.body.conn_param_update_rsp.result);
+
+    // Invalid params: interval_min > interval_max.
+    const bad_req = try encodeSignal(&req_buf, .{
+        .identifier = 8,
+        .body = .{ .conn_param_update_req = .{
+            .interval_min = 0x0050,
+            .interval_max = 0x0020,
+            .latency = 0,
+            .timeout = 0x00C8,
+        } },
+    });
+    const bad_l2 = (try mgr.handleSignaling(1, bad_req, &rsp_buf)).?;
+    const bad_dec = try decodeSignal((try decodeFrame(bad_l2)).payload);
+    try testing.expectEqual(@as(u16, 0x0001), bad_dec.body.conn_param_update_rsp.result);
+}
+
+test "L2CAP LE Credit-Based CoC open, credit replenishment, overflow disconnect, unknown command reject" {
+    var mgr = L2cap{};
+    try mgr.registerPsm(0x0080);
+
+    var req_buf: [32]u8 = undefined;
+    var rsp_buf: [64]u8 = undefined;
+
+    // Unsupported PSM rejected.
+    const bad_psm = try encodeSignal(&req_buf, .{
+        .identifier = 1,
+        .body = .{ .le_credit_conn_req = .{
+            .le_psm = 0x0099,
+            .scid = 0x0040,
+            .mtu = 128,
+            .mps = 128,
+            .initial_credits = 10,
+        } },
+    });
+    const r1 = try decodeSignal((try decodeFrame((try mgr.handleSignaling(1, bad_psm, &rsp_buf)).?)).payload);
+    try testing.expectEqual(@backingInt(LeCreditResult.psm_not_supported), r1.body.le_credit_conn_rsp.result);
+
+    // Supported PSM succeeds.
+    const open_req = try encodeSignal(&req_buf, .{
+        .identifier = 2,
+        .body = .{ .le_credit_conn_req = .{
+            .le_psm = 0x0080,
+            .scid = 0x0041,
+            .mtu = 128,
+            .mps = 128,
+            .initial_credits = 10,
+        } },
+    });
+    const r2 = try decodeSignal((try decodeFrame((try mgr.handleSignaling(1, open_req, &rsp_buf)).?)).payload);
+    try testing.expectEqual(@backingInt(LeCreditResult.success), r2.body.le_credit_conn_rsp.result);
+    const dcid = r2.body.le_credit_conn_rsp.dcid;
+    try testing.expect(dcid >= Cid.dynamic_min);
+
+    // Add valid credits.
+    const add_cred = try encodeSignal(&req_buf, .{
+        .identifier = 3,
+        .body = .{ .flow_control_credit_ind = .{ .cid = 0x0041, .credits = 5 } },
+    });
+    try testing.expectEqual(@as(?[]const u8, null), try mgr.handleSignaling(1, add_cred, &rsp_buf));
+    try testing.expectEqual(@as(u16, 15), mgr.findByRemoteCid(1, 0x0041).?.tx_credits);
+
+    // Credit overflow (> 65535) forces Disconnection Request and closes channel.
+    const ovf_cred = try encodeSignal(&req_buf, .{
+        .identifier = 4,
+        .body = .{ .flow_control_credit_ind = .{ .cid = 0x0041, .credits = 65530 } },
+    });
+    const disc_l2 = (try mgr.handleSignaling(1, ovf_cred, &rsp_buf)).?;
+    const disc_sig = try decodeSignal((try decodeFrame(disc_l2)).payload);
+    try testing.expectEqual(@as(u16, 0x0041), disc_sig.body.disconnection_req.dcid);
+    try testing.expectEqual(dcid, disc_sig.body.disconnection_req.scid);
+    try testing.expectEqual(@as(?*CocChannel, null), mgr.findByRemoteCid(1, 0x0041));
+
+    // Unknown signaling code receives Command Reject (0x0000).
+    const unknown_sig = [_]u8{ 0xFE, 0x09, 0x00, 0x00 };
+    const rej_l2 = (try mgr.handleSignaling(1, &unknown_sig, &rsp_buf)).?;
+    const rej = try decodeSignal((try decodeFrame(rej_l2)).payload);
+    try testing.expectEqual(@as(u8, 0x09), rej.identifier);
+    try testing.expectEqual(@backingInt(RejectReason.command_not_understood), rej.body.command_reject.reason);
+}

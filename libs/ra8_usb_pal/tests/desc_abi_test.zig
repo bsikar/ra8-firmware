@@ -2,8 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! ABI-membrane tests for the descriptor builders: every export driven at the
-//! C shape, with the C structures laid out as `inc/ra8_usb_desc.h` declares
-//! them, so the null and error codes a C caller sees are pinned here.
+//! C ABI shape, so the null and error codes callers see are pinned here.
 
 const std = @import("std");
 const abi = @import("desc_abi");

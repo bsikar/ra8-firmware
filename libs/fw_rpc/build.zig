@@ -22,15 +22,20 @@ pub fn build(b: *std.Build) void {
 
     const test_step = b.step("test", "Run Zig fw_rpc tests");
 
+    const unit_module = b.createModule(.{
+        .root_source_file = b.path("src/fw_rpc.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = unit_module })).step);
+
     // One root per concern, so a failure names the layer it belongs to.
     const roots = [_][]const u8{
         "tests/codec_test.zig",
         "tests/frame_test.zig",
         "tests/golden_test.zig",
         "tests/envelope_test.zig",
-        "tests/loopback_test.zig",
         "tests/link_test.zig",
-        "tests/pending_test.zig",
         "tests/session_test.zig",
         "tests/queue_transport_test.zig",
         "tests/queue_session_test.zig",

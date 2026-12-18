@@ -12,7 +12,7 @@ const Err = @import("abi_err.zig");
 const header = @import("c6link_c.zig");
 
 /// The public `fw_c6link.h` view of the handle.
-pub const c = header.c;
+const c = header.c;
 
 extern fn priv_c6link_pump(link: ?*c.fw_c6link_t, max_transactions: u16, stats: ?*c.fw_c6link_stats_t) callconv(.c) u16;
 

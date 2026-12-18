@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! End-to-end simulated HCI loopback integration tests driving two full
-//! `ra8_ble_host.Host` instances (Central <-> Peripheral) over H4 HCI:
+//! `ra8_ble_host.host.Host` instances (Central <-> Peripheral) over H4 HCI:
 //! 1. `c6_ble_nimble`-equivalent peripheral lifecycle (sync, advertise EK-RA8D2
 //!    + BAS 0x180F, connect, ATT Exchange MTU, read GAP/BAS, CCCD subscribe,
 //!    Battery Level notification, disconnect + auto-restart advertising).
@@ -129,8 +129,8 @@ test "End-to-end c6_ble_nimble peripheral lifecycle over simulated HCI loopback"
     var rng_c = sim.DeterministicRng.init(1001);
     var rng_p = sim.DeterministicRng.init(2002);
 
-    var central = ble.Host.init(lb.transportFor(.central), rng_c.rng());
-    var periph = ble.Host.init(lb.transportFor(.peripheral), rng_p.rng());
+    var central = ble.host.Host.init(lb.transportFor(.central), rng_c.rng());
+    var periph = ble.host.Host.init(lb.transportFor(.peripheral), rng_p.rng());
     var ct = EventTracker{};
     var pt = EventTracker{};
     central.setEventCallback(EventTracker.cb, &ct);
@@ -223,8 +223,8 @@ test "End-to-end ACL fragmentation under tight credits + LESC pairing + encrypte
     var rng_c = sim.DeterministicRng.init(0x5555);
     var rng_p = sim.DeterministicRng.init(0x6666);
 
-    var central = ble.Host.init(lb.transportFor(.central), rng_c.rng());
-    var periph = ble.Host.init(lb.transportFor(.peripheral), rng_p.rng());
+    var central = ble.host.Host.init(lb.transportFor(.central), rng_c.rng());
+    var periph = ble.host.Host.init(lb.transportFor(.peripheral), rng_p.rng());
     var ct = EventTracker{};
     var pt = EventTracker{};
     central.setEventCallback(EventTracker.cb, &ct);
@@ -292,8 +292,8 @@ test "End-to-end LESC Numeric Comparison + Authenticated GATT write + Bonded re-
     var rng_c = sim.DeterministicRng.init(0x7777);
     var rng_p = sim.DeterministicRng.init(0x8888);
 
-    var central = ble.Host.init(lb.transportFor(.central), rng_c.rng());
-    var periph = ble.Host.init(lb.transportFor(.peripheral), rng_p.rng());
+    var central = ble.host.Host.init(lb.transportFor(.central), rng_c.rng());
+    var periph = ble.host.Host.init(lb.transportFor(.peripheral), rng_p.rng());
 
     const nc_feat = smp.PairingFeatures{
         .io_cap = .display_yes_no,
@@ -391,7 +391,7 @@ test "Ra8H4Transport C-ABI callback adapter forwards H4 frames cleanly" {
         }
     };
     var c_ctx = Ctx{};
-    var adapter = ble.Ra8H4Transport{ .c_send = Ctx.cSend, .c_ctx = &c_ctx };
+    var adapter = ble.host.Ra8H4Transport{ .c_send = Ctx.cSend, .c_ctx = &c_ctx };
     const tr = adapter.transport();
 
     try tr.send(&.{ 0x01, 0x03, 0x0C, 0x00 });

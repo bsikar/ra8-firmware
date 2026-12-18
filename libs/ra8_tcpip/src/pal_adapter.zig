@@ -1,14 +1,14 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Adapter bridging `ra8_tcpip.LinkDevice` to the `libs/ra8_net_pal` C ABI
+//! Adapter bridging `ra8_tcpip.types.LinkDevice` to the `libs/ra8_net_pal` C ABI
 //! (`ra8_net_pal_send_frame`, `ra8_net_pal_recv_frame`, `ra8_net_pal_link_status`,
 //! `ra8_net_pal_get_mac_addr`) without introducing hard link-time externs.
 
 const std = @import("std");
 const types = @import("types.zig");
 
-/// Mirrors `ra8_net_pal_link_state_t` in `libs/ra8_net_pal/inc/ra8_net_pal.h`.
+/// Link state enum matching `ra8_net_pal` ABI values.
 pub const PalLinkState = enum(u8) {
     down = 0,
     up = 1,
@@ -21,7 +21,7 @@ pub const pal_err_invalid_arg: u16 = 0x103;
 pub const pal_err_invalid_state: u16 = 0x104;
 pub const pal_err_no_data: u16 = 0x10A;
 
-/// Function-pointer table matching `libs/ra8_net_pal/inc/ra8_net_pal.h`.
+/// Function-pointer table matching the `ra8_net_pal` ABI.
 pub const PalOps = struct {
     send_frame: *const fn (frame: [*]const u8, len: u16) callconv(.c) u16,
     recv_frame: *const fn (out_buf: [*]u8, inout_len: *u16) callconv(.c) u16,

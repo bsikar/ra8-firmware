@@ -9,7 +9,7 @@
 const Err = @import("abi_err.zig");
 const header = @import("c6link_rpc_c.zig");
 
-pub const c = header.c;
+const c = header.c;
 
 /// The ESP-IDF general error values the co-processor puts on the wire. These
 /// are ESP-IDF's published numbers, so they never move under us.

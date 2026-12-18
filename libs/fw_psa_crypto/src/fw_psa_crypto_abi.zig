@@ -3,7 +3,7 @@
 //!
 //! The C ABI `fw_psa_crypto.h` publishes, over the Zig implementation
 //! behind it. This is the only file that speaks in raw pointers: it turns
-//! each `(ptr, len)` pair into a slice, keeps the C's "null out the output
+//! each `(ptr, len)` pair into a slice, preserves the "null out the output
 //! first" ordering, and hands the rest to `internal/facade.zig`.
 
 const facade = @import("internal/facade.zig");

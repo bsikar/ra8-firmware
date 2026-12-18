@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! C ABI membrane for `ra8_usb_device_open`, declared by
-//! `inc/ra8_usb_compose.h`. Validates configuration, port rules, and framework
+//! the USB device-open ABI. Validates configuration, port rules, and framework
 //! buffers, runs `ra8_usb_device_compose` when `device_cfg` is supplied, and
 //! dispatches stack initialisation through the stack-agnostic `ra8_usb_stack_ops_t`
 //! seam without referencing any middleware symbol in this archive.
@@ -202,7 +202,7 @@ const CBackend = struct {
 };
 
 // =============================================================================
-// Export (inc/ra8_usb_compose.h)
+// C ABI export
 // =============================================================================
 
 export fn ra8_usb_device_open(cfg: ?*const COpenConfig) callconv(.c) u16 {

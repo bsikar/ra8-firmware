@@ -3,12 +3,11 @@
 //!
 //! Host-test fake for the symbols the net PAL ABI leaves extern: the
 //! `ra8_eth` seam and three log entry points. Tests stage results and read
-//! call counts through the plain Zig functions below. Ported from
-//! abi_fixture.c (RA8FW-637).
+//! call counts through the plain Zig functions below.
 
 pub const EthHandler = ?*const fn (ctx: ?*anyopaque, status_mask: u32) callconv(.c) void;
 
-/// Mirrors ra8_eth_link_t from libs/ra8_hal/inc/ra8_eth.h.
+/// Ethernet link status layout matching `ra8_eth_link_t`.
 const EthLink = extern struct {
     link_up: u8,
     speed_mbps: u16,

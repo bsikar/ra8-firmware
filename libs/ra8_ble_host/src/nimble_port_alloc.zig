@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Static SRAM heap allocator for NimBLE GATT/ATT tables (port/nimble).
+//! Static SRAM heap allocator for NimBLE GATT/ATT tables (ra8_ble_host).
 
 extern fn ble_npl_hw_enter_critical() callconv(.c) u32;
 extern fn ble_npl_hw_exit_critical(ctx: u32) callconv(.c) void;

@@ -8,9 +8,9 @@ const std = @import("std");
 const types = @import("types.zig");
 const att = @import("att.zig");
 
-pub const BleError = types.BleError;
-pub const Uuid = types.Uuid;
-pub const SecurityLevel = types.SecurityLevel;
+const BleError = types.BleError;
+const Uuid = types.Uuid;
+const SecurityLevel = types.SecurityLevel;
 
 /// Standard GATT Declaration & Profile UUIDs.
 pub const Uuid16 = struct {

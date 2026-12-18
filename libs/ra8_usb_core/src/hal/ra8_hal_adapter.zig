@@ -13,21 +13,21 @@ const ch9 = @import("../core/ch9.zig");
 const dcd_mod = @import("dcd.zig");
 const hcd_mod = @import("hcd.zig");
 
-pub const UsbError = ch9.UsbError;
+const UsbError = ch9.UsbError;
 
-/// Matches `ra8_usb_speed_t` in `libs/ra8_hal/inc/ra8_usb_device.h`.
+/// USB bus speed enum matching `ra8_usb_speed_t`.
 pub const Ra8Speed = enum(u8) {
     fs = 0,
     hs = 1,
 };
 
-/// Matches `ra8_usb_ep_dir_t` in `libs/ra8_hal/inc/ra8_usb_device.h`.
+/// USB endpoint direction enum matching `ra8_usb_ep_dir_t`.
 pub const Ra8EpDir = enum(u8) {
     out = 0,
     in = 1,
 };
 
-/// Matches `ra8_usb_ep_type_t` in `libs/ra8_hal/inc/ra8_usb_device.h`.
+/// USB endpoint transfer type enum matching `ra8_usb_ep_type_t`.
 pub const Ra8EpType = enum(u8) {
     bulk = 0,
     intr = 1,
@@ -543,3 +543,228 @@ pub const Ra8HcdAdapter = struct {
         ));
     }
 };
+
+// --- tests ---
+
+const MockState = struct {
+    dev_inited: bool = false,
+    attached: bool = false,
+    last_addr: u8 = 0,
+    last_pipe: u8 = 0,
+    last_ep_type: Ra8EpType = .bulk,
+    stalled_pipe: u8 = 0,
+    host_inited: bool = false,
+    uact: bool = false,
+    reset_pulses: u32 = 0,
+    line_state: u16 = 0x01, // J-state (full-speed connected)
+    fail_next: bool = false,
+};
+
+var g_mock: MockState = .{};
+
+fn okOrFail() Ra8Err {
+    if (g_mock.fail_next) {
+        g_mock.fail_next = false;
+        return -1;
+    }
+    return ra8_ok;
+}
+
+fn mockDevInit(_: Ra8Speed) callconv(.c) Ra8Err {
+    g_mock.dev_inited = true;
+    return okOrFail();
+}
+fn mockDevDeinit(_: Ra8Speed) callconv(.c) Ra8Err {
+    g_mock.dev_inited = false;
+    return ra8_ok;
+}
+fn mockDevAttach(_: Ra8Speed, attached: bool) callconv(.c) Ra8Err {
+    g_mock.attached = attached;
+    return okOrFail();
+}
+fn mockSetAddr(_: Ra8Speed, addr: u8) callconv(.c) Ra8Err {
+    g_mock.last_addr = addr;
+    return okOrFail();
+}
+fn mockCfgEp(
+    _: Ra8Speed,
+    pipe: u8,
+    _: u8,
+    _: Ra8EpDir,
+    ep_type: Ra8EpType,
+    _: u16,
+) callconv(.c) Ra8Err {
+    g_mock.last_pipe = pipe;
+    g_mock.last_ep_type = ep_type;
+    return okOrFail();
+}
+fn mockStall(_: Ra8Speed, pipe: u8) callconv(.c) Ra8Err {
+    g_mock.stalled_pipe = pipe;
+    return okOrFail();
+}
+fn mockQueueIn(_: Ra8Speed, _: u8, _: [*]const u8, _: u16) callconv(.c) Ra8Err {
+    return okOrFail();
+}
+fn mockQueueOut(_: Ra8Speed, _: u8, buf: [*]u8, cap: u16, out_rx: *u16) callconv(.c) Ra8Err {
+    const n: u16 = @min(cap, 4);
+    for (0..n) |i| buf[i] = 0x42;
+    out_rx.* = n;
+    return okOrFail();
+}
+fn mockCtrlResp(_: Ra8Speed, _: bool) callconv(.c) Ra8Err {
+    return okOrFail();
+}
+fn mockDcpIn(_: Ra8Speed, _: [*]const u8, _: u16) callconv(.c) Ra8Err {
+    return okOrFail();
+}
+fn mockDcpOutArm(_: Ra8Speed) callconv(.c) Ra8Err {
+    return okOrFail();
+}
+fn mockDcpOutRead(_: Ra8Speed, buf: [*]u8, cap: u16, out_rx: *u16) callconv(.c) Ra8Err {
+    const n: u16 = @min(cap, 2);
+    for (0..n) |i| buf[i] = 0x77;
+    out_rx.* = n;
+    return okOrFail();
+}
+fn mockHostInit(_: Ra8Speed) callconv(.c) Ra8Err {
+    g_mock.host_inited = true;
+    return okOrFail();
+}
+fn mockHostDeinit(_: Ra8Speed) callconv(.c) Ra8Err {
+    g_mock.host_inited = false;
+    return ra8_ok;
+}
+fn mockHostReset(_: Ra8Speed, assert_reset: bool) callconv(.c) Ra8Err {
+    if (assert_reset) g_mock.reset_pulses += 1;
+    return okOrFail();
+}
+fn mockHostUact(_: Ra8Speed, en: bool) callconv(.c) Ra8Err {
+    g_mock.uact = en;
+    return okOrFail();
+}
+fn mockHostLineState(_: Ra8Speed) callconv(.c) u16 {
+    return g_mock.line_state;
+}
+fn mockHostTarget(_: Ra8Speed, addr: u8) callconv(.c) Ra8Err {
+    g_mock.last_addr = addr;
+    return okOrFail();
+}
+fn mockHostCtrl(
+    _: Ra8Speed,
+    _: *const Ra8Setup,
+    buf: ?[*]u8,
+    len: u16,
+    out_actual: *u16,
+) callconv(.c) Ra8Err {
+    if (buf) |b| {
+        for (0..len) |i| b[i] = @truncate(i);
+    }
+    out_actual.* = len;
+    return okOrFail();
+}
+fn mockHostPipe(_: Ra8Speed, pipe: u8, _: u8, _: Ra8EpDir, _: u16) callconv(.c) Ra8Err {
+    g_mock.last_pipe = pipe;
+    return okOrFail();
+}
+fn mockHostBulkOut(_: Ra8Speed, _: u8, _: [*]const u8, _: u16) callconv(.c) Ra8Err {
+    return okOrFail();
+}
+fn mockHostBulkIn(_: Ra8Speed, _: u8, buf: [*]u8, cap: u16, out_rx: *u16) callconv(.c) Ra8Err {
+    const n: u16 = @min(cap, 8);
+    for (0..n) |i| buf[i] = 0xAA;
+    out_rx.* = n;
+    return okOrFail();
+}
+
+const mock_ops = Ra8HalOps{
+    .device_init = mockDevInit,
+    .device_deinit = mockDevDeinit,
+    .device_attach = mockDevAttach,
+    .set_address = mockSetAddr,
+    .configure_endpoint = mockCfgEp,
+    .stall_endpoint = mockStall,
+    .queue_in = mockQueueIn,
+    .queue_out = mockQueueOut,
+    .control_response = mockCtrlResp,
+    .dcp_in_data = mockDcpIn,
+    .dcp_out_arm = mockDcpOutArm,
+    .dcp_out_read = mockDcpOutRead,
+    .host_init = mockHostInit,
+    .host_deinit = mockHostDeinit,
+    .host_bus_reset = mockHostReset,
+    .host_set_uact = mockHostUact,
+    .host_line_state = mockHostLineState,
+    .host_set_target = mockHostTarget,
+    .host_control_xfer = mockHostCtrl,
+    .host_pipe_setup = mockHostPipe,
+    .host_bulk_out = mockHostBulkOut,
+    .host_bulk_in = mockHostBulkIn,
+};
+
+test "Ra8DcdAdapter enforces RA8D2 pipe ranges, stall tracking, and event delivery" {
+    g_mock = .{};
+    var adapter = Ra8DcdAdapter.init(.hs, &mock_ops);
+    const d = adapter.dcd();
+
+    try d.init();
+    try std.testing.expect(g_mock.dev_inited);
+    try std.testing.expectEqual(ch9.Speed.high, d.getSpeed());
+    try d.attach(true);
+    try std.testing.expect(g_mock.attached);
+
+    // Bulk maps to PIPE1..PIPE5, Interrupt maps to PIPE6..PIPE9.
+    const ep_bulk = ch9.EndpointAddr.init(1, .in);
+    try d.configureEndpoint(.{ .addr = ep_bulk, .xfer_type = .bulk, .max_packet_size = 512 });
+    try std.testing.expect(g_mock.last_pipe >= 1 and g_mock.last_pipe <= 5);
+
+    const ep_intr = ch9.EndpointAddr.init(2, .in);
+    try d.configureEndpoint(.{ .addr = ep_intr, .xfer_type = .interrupt, .max_packet_size = 16 });
+    try std.testing.expect(g_mock.last_pipe >= 6 and g_mock.last_pipe <= 9);
+
+    try d.stallEndpoint(ep_bulk);
+    try std.testing.expect(d.isStalled(ep_bulk));
+    try d.clearStall(ep_bulk);
+    try std.testing.expect(!d.isStalled(ep_bulk));
+
+    try d.queueIn(ep_bulk, "ping");
+    const ev = d.pollEvent().?;
+    try std.testing.expectEqual(@as(usize, 4), ev.xfer_complete.bytes_transferred);
+
+    g_mock.fail_next = true;
+    try std.testing.expectError(error.IoError, d.setAddress(7));
+    d.deinit();
+}
+
+test "Ra8HcdAdapter manages host reset, speed detection, pipes, and transfers" {
+    g_mock = .{};
+    var adapter = Ra8HcdAdapter.init(.fs, &mock_ops);
+    const h = adapter.hcd();
+
+    try h.init();
+    try std.testing.expect(g_mock.host_inited);
+    try h.portPower(true);
+    try h.portReset();
+    try std.testing.expectEqual(@as(u32, 1), g_mock.reset_pulses);
+    try std.testing.expect(g_mock.uact);
+
+    const st = h.portStatus();
+    try std.testing.expect(st.connected and st.enabled and st.powered);
+    try std.testing.expectEqual(ch9.Speed.full, st.speed);
+
+    const p_bulk = try h.openPipe(.{
+        .dev_addr = 3,
+        .ep_addr = ch9.EndpointAddr.init(1, .in),
+        .xfer_type = .bulk,
+        .max_packet_size = 64,
+    });
+    try std.testing.expect(p_bulk.id >= 1 and p_bulk.id <= 5);
+
+    var rx: [16]u8 = @splat(0);
+    const got = try h.bulkIn(p_bulk, &rx);
+    try std.testing.expectEqual(@as(usize, 8), got);
+    try std.testing.expectEqual(@as(u8, 0xAA), rx[0]);
+
+    h.closePipe(p_bulk);
+    h.deinit();
+    try std.testing.expect(!g_mock.host_inited);
+}

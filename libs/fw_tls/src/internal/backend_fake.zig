@@ -13,8 +13,8 @@ const Err = vocab.Err;
 
 /// The vocabulary this backend speaks, re-exported so a caller (and the host
 /// suite) needs only this file.
-pub const Session = cfg.Session;
-pub const Status = vocab.Err;
+const Session = cfg.Session;
+const Status = vocab.Err;
 
 /// TLS record content type: Handshake (22). The one byte the fake sends.
 pub const content_handshake: u8 = 0x16;
@@ -87,4 +87,123 @@ pub fn cipherSuite(state: *const SlotState, out_id: *u16, out_name: *[]const u8)
 pub fn verifyResult(state: *const SlotState) u32 {
     _ = state;
     return 0;
+}
+
+// --- tests ---
+
+const std = @import("std");
+
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Brighton Sikarskie
+
+/// A scripted transport: records what the backend handed it and replays the
+/// status the case under test wants back.
+const Wire = struct {
+    var sent: [8]u8 = @splat(0);
+    var sent_len: usize = 0;
+    var send_status: u16 = Err.ok;
+    var recv_status: u16 = Err.ok;
+    var recv_byte: u8 = 0;
+    var recv_calls: usize = 0;
+
+    fn reset() void {
+        sent_len = 0;
+        send_status = Err.ok;
+        recv_status = Err.ok;
+        recv_byte = 0;
+        recv_calls = 0;
+    }
+
+    fn sendCb(_: ?*anyopaque, buf: ?[*]const u8, len: usize, out_sent: ?*usize) callconv(.c) u16 {
+        if (send_status != Err.ok) return send_status;
+        @memcpy(sent[0..len], buf.?[0..len]);
+        sent_len = len;
+        out_sent.?.* = len;
+        return Err.ok;
+    }
+
+    fn recvCb(_: ?*anyopaque, buf: ?[*]u8, len: usize, out_received: ?*usize) callconv(.c) u16 {
+        recv_calls += 1;
+        if (recv_status != Err.ok) return recv_status;
+        buf.?[0] = recv_byte;
+        out_received.?.* = @min(len, 1);
+        return Err.ok;
+    }
+
+    fn session() cfg.Session {
+        return .{ .transport = .{ .send = sendCb, .recv = recvCb, .ctx = null } };
+    }
+};
+
+test "a handshake is one record byte out and one byte back" {
+    Wire.reset();
+    const config = Wire.session();
+    var state: SlotState = .{};
+    try std.testing.expectEqual(Err.ok, sessionSetup(&state, &config));
+
+    try std.testing.expectEqual(Err.ok, handshake(&state, &config));
+    try std.testing.expectEqual(@as(usize, 1), Wire.sent_len);
+    try std.testing.expectEqual(content_handshake, Wire.sent[0]);
+    try std.testing.expectEqual(@as(usize, 1), Wire.recv_calls);
+    try std.testing.expect(state.handshake_done);
+}
+
+test "a blocked send stays would_block and never reaches the read half" {
+    Wire.reset();
+    Wire.send_status = Err.would_block;
+    const config = Wire.session();
+    var state: SlotState = .{};
+
+    try std.testing.expectEqual(Err.would_block, handshake(&state, &config));
+    try std.testing.expectEqual(@as(usize, 0), Wire.recv_calls);
+    try std.testing.expect(!state.handshake_done);
+}
+
+test "any other send failure becomes a comm error" {
+    Wire.reset();
+    Wire.send_status = Err.hw_error;
+    const config = Wire.session();
+    var state: SlotState = .{};
+    try std.testing.expectEqual(Err.comm_error, handshake(&state, &config));
+}
+
+test "a blocked read is would_block and a failed read is a comm error" {
+    const config = Wire.session();
+    var state: SlotState = .{};
+
+    Wire.reset();
+    Wire.recv_status = Err.would_block;
+    try std.testing.expectEqual(Err.would_block, handshake(&state, &config));
+    try std.testing.expect(!state.handshake_done);
+
+    Wire.reset();
+    Wire.recv_status = Err.comm_error;
+    try std.testing.expectEqual(Err.comm_error, handshake(&state, &config));
+}
+
+test "payloads pass straight through to the transport" {
+    Wire.reset();
+    const config = Wire.session();
+    var state: SlotState = .{};
+
+    var moved: usize = 0;
+    try std.testing.expectEqual(Err.ok, send(&state, &config, "hey", &moved));
+    try std.testing.expectEqual(@as(usize, 3), moved);
+    try std.testing.expectEqualStrings("hey", Wire.sent[0..3]);
+
+    Wire.recv_byte = 'z';
+    var inbox: [4]u8 = @splat(0);
+    try std.testing.expectEqual(Err.ok, recv(&state, &config, &inbox, &moved));
+    try std.testing.expectEqual(@as(usize, 1), moved);
+    try std.testing.expectEqual(@as(u8, 'z'), inbox[0]);
+}
+
+test "the reported suite is the deterministic loopback name with a zero id" {
+    var state: SlotState = .{};
+    var id: u16 = 0xFFFF;
+    var name: []const u8 = &.{};
+    cipherSuite(&state, &id, &name);
+    try std.testing.expectEqual(@as(u16, 0), id);
+    try std.testing.expectEqualStrings("off-target-loopback", name);
+    try std.testing.expectEqual(@as(u32, 0), verifyResult(&state));
 }

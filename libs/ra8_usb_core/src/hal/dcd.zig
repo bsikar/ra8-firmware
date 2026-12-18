@@ -7,7 +7,7 @@
 
 const ch9 = @import("../core/ch9.zig");
 
-pub const UsbError = ch9.UsbError;
+const UsbError = ch9.UsbError;
 
 /// Events delivered from the Device Controller to `DeviceStack.handleEvent`.
 pub const DcdEvent = union(enum) {

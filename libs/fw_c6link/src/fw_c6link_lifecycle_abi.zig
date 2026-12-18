@@ -3,14 +3,14 @@
 //!
 //! C ABI for the handle lifecycle: `fw_c6link_open`, `fw_c6link_close`,
 //! `fw_c6link_is_open` and `fw_c6link_last_fault`, as `fw_c6link.h`
-//! declares them. The handle is the translate-c view of the public struct.
+//! declares them. The handle comes from the pure-Zig `c6link_h` ABI module.
 
 const std = @import("std");
 const Err = @import("abi_err.zig");
 const header = @import("c6link_c.zig");
 
 /// The public `fw_c6link.h` view of the handle and its configuration.
-pub const c = header.c;
+const c = header.c;
 
 comptime {
     if (Err.null_ptr != c.k_ra8_err_null_ptr) @compileError("k_ra8_err_null_ptr drifted");

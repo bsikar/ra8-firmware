@@ -52,7 +52,7 @@ pub const Transport = struct {
     }
 };
 
-/// C-ABI transport adapter matching `fw_tls_transport_t` in `libs/fw_tls/inc/fw_tls.h`.
+/// C-ABI transport adapter matching `fw_tls_transport_t`.
 pub const Ra8TlsCTransport = extern struct {
     send: ?*const fn (?*anyopaque, ?[*]const u8, usize, ?*usize) callconv(.c) u16 = null,
     recv: ?*const fn (?*anyopaque, ?[*]u8, usize, ?*usize) callconv(.c) u16 = null,

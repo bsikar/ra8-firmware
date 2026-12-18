@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Standalone Zig unit tests for pure port/esp-hosted helpers and checks.
+//! Standalone Zig unit tests for pure `ra8_c6proto` esp-hosted helpers and checks.
 
 const std = @import("std");
 const pins = @import("pins");

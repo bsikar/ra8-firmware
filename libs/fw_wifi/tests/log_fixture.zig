@@ -3,7 +3,7 @@
 //!
 //! Stand-in for `ra8_log_emit_error` in the ABI tests: keeps up to 64 bytes
 //! of the last message so rejected-pointer diagnostics can be checked without
-//! the production log sink. Test-only. Ported from log_fixture.c (RA8FW-635).
+//! the production log sink. Test-only.
 
 var last_log: [64]u8 = undefined;
 var last_log_len: usize = 0;

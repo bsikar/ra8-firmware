@@ -1,11 +1,9 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! The one translate-c view of the public `fw_c6link.h`, shared by every ABI
-//! file that reads `fw_c6link_t`. build.zig translates it once as `c6link_h`,
-//! and every ABI file reaches it through here.
+//! Shared pure-Zig ABI type view for `fw_c6link_t` and wire record layouts.
 
-/// The public header: the handle, its transport, counters and constants.
+/// Handle, transport, counters, and wire constants.
 pub const c = @import("c6link_h");
 
 /// `fw_c6link_rx_view_t`: where a classified frame's payload is.

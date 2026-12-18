@@ -13,7 +13,7 @@ const Pending = @import("pending.zig").Pending;
 const Transport = @import("transport.zig").Transport;
 const Kind = envelope.Kind;
 
-pub const Error = link.Error;
+const Error = link.Error;
 
 /// A client with room for `capacity` calls in flight, each body at most
 /// `max_body` bytes.

@@ -43,3 +43,72 @@ pub fn credentialsValid(ssid_len: u8, pass_len: u8) Refusal!void {
     if (ssid_len > Bound.ssid_max) return Refusal.InvalidSize;
     if (pass_len > Bound.pass_max) return Refusal.InvalidSize;
 }
+
+// --- tests ---
+
+const std = @import("std");
+const testing = std.testing;
+
+test "a terminated string measures up to its terminator" {
+    try std.testing.expectEqual(@as(u8, 9), length("ra8-bench\x00garbage"));
+}
+
+test "an empty string measures zero" {
+    try std.testing.expectEqual(@as(u8, 0), length("\x00"));
+}
+
+test "an unterminated buffer measures as the whole buffer" {
+    const packed_full: [33]u8 = @splat('x');
+    try std.testing.expectEqual(@as(u8, 33), length(&packed_full));
+}
+
+test "an empty buffer measures zero" {
+    const none: []const u8 = &.{};
+    try std.testing.expectEqual(@as(u8, 0), length(none));
+}
+
+test "an ordinary network is joinable" {
+    try credentialsValid(9, 12);
+}
+
+test "an open network carries no passphrase" {
+    try credentialsValid(9, 0);
+}
+
+test "an empty ssid names no network" {
+    try std.testing.expectError(error.InvalidSize, credentialsValid(0, 12));
+}
+
+test "the longest allowed ssid is accepted" {
+    try credentialsValid(Bound.ssid_max, 0);
+}
+
+test "an ssid one octet past the bound is refused" {
+    try std.testing.expectError(
+        error.InvalidSize,
+        credentialsValid(Bound.ssid_max + 1, 0),
+    );
+}
+
+test "the longest allowed passphrase is accepted" {
+    try credentialsValid(9, Bound.pass_max);
+}
+
+test "a passphrase one octet past the bound is refused" {
+    try std.testing.expectError(
+        error.InvalidSize,
+        credentialsValid(9, Bound.pass_max + 1),
+    );
+}
+
+test "an empty ssid is refused before an over-long passphrase" {
+    try std.testing.expectError(
+        error.InvalidSize,
+        credentialsValid(0, Bound.pass_max + 1),
+    );
+}
+
+test "the bounds are the ones the wire allows" {
+    try std.testing.expectEqual(@as(u8, 32), Bound.ssid_max);
+    try std.testing.expectEqual(@as(u8, 64), Bound.pass_max);
+}

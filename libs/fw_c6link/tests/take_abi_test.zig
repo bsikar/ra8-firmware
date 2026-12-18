@@ -8,7 +8,7 @@
 const std = @import("std");
 const take_abi = @import("take_abi");
 
-const c = take_abi.c;
+const c = @import("c6link_rpc_h");
 
 const Seen = struct {
     calls: usize = 0,

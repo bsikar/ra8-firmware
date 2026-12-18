@@ -1,8 +1,7 @@
 {
   "test_roots": [
-    "tests/internal_test.zig",
-    "tests/abi_test.zig",
-    "tests/c6link_test.zig"
+    "src/internal/root.zig",
+    "tests/abi_test.zig"
   ],
   "covered_sources": [
     "src/internal/root.zig",
@@ -10,10 +9,8 @@
     "src/fw_wifi_abi.zig",
     "src/fw_wifi_c6link_abi.zig",
     "src/fw_wifi_types.zig",
-    "tests/internal_test.zig",
     "tests/abi_test.zig",
-    "tests/log_fixture.zig",
-    "tests/c6link_test.zig"
+    "tests/log_fixture.zig"
   ],
   "minimum_tests": 67
 }

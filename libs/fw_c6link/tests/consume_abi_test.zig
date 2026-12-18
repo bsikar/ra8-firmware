@@ -8,7 +8,7 @@
 const std = @import("std");
 const consume_abi = @import("consume_abi");
 
-const c = consume_abi.c;
+const c = @import("c6link_rpc_h");
 
 const Script = struct {
     envelope_ok: bool = true,

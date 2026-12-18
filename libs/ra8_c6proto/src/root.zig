@@ -59,3 +59,11 @@ comptime {
     _ = codec_rpc;
     _ = transport;
 }
+
+// --- tests ---
+
+test {
+    _ = spi_frame;
+    _ = wire;
+    _ = codec_rpc;
+}

@@ -9,7 +9,7 @@ const Err = @import("abi_err.zig");
 const header = @import("c6link_rpc_c.zig");
 
 /// The private `fw_c6link_internal.h` view, codec ids included.
-pub const c = header.c;
+const c = header.c;
 
 /// The request and answer ids paired for Bluetooth FeatureControl RPCs.
 pub const Id = struct {

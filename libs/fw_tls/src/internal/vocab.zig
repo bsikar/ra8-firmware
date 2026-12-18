@@ -6,7 +6,7 @@
 //! peer-verification policy `fw_tls.h` publishes. Nothing here knows what
 //! Mbed TLS is.
 
-/// `ra8_err_t` values this library can return (libs/fw_core/inc/ra8_err.h).
+/// `ra8_err_t` values this library can return.
 pub const Err = struct {
     pub const ok: u16 = 0;
     pub const no_mem: u16 = 0x102;

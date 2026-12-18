@@ -14,8 +14,8 @@ const dev_stack = @import("../device/stack.zig");
 const host_hub = @import("../host/hub.zig");
 const wire_bus = @import("wire_bus.zig");
 
-pub const UsbError = ch9.UsbError;
-pub const Dcd = dcd_mod.Dcd;
+const UsbError = ch9.UsbError;
+const Dcd = dcd_mod.Dcd;
 
 const PortState = struct {
     powered: bool = false,
