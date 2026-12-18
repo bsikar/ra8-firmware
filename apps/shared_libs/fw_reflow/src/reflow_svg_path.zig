@@ -264,7 +264,7 @@ pub fn internal_parse_path(d: []const u8, t: *const SvgXform, xs: []i32, ys: []i
 /// or gradient), read the 'd' attribute, parse it into framebuffer-space
 /// vertices, and fill with the shared scanline polygon fill. Returns without
 /// drawing when the fill is absent/none or the 'd' attribute is missing.
-pub export fn priv_ra8_svgp_draw_path(s: [*]const u8, len: usize, t: *const SvgXform) callconv(.c) void {
+pub fn priv_ra8_svgp_draw_path(s: [*]const u8, len: usize, t: *const SvgXform) callconv(.c) void {
     var gi: i32 = -1;
     const fill = svg.priv_ra8_svgp_resolve_fill(s, len, t, svg.k_svg_def_fill, &gi);
     var off: usize = 0;

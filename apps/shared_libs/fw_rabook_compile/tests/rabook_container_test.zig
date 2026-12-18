@@ -1,5 +1,9 @@
 const std = @import("std");
-const c = @import("c");
+const fw_core = @import("fw_core");
+const fw_book = @import("fw_book");
+const rc = @import("fw_rabook_compile");
+
+const k_ra8_compress_scratch_bytes: usize = 229_376;
 const testing = std.testing;
 
 const k_tinfl_flag_parse_zlib_header: c_int = 1;
@@ -59,7 +63,7 @@ const TStorage = struct {
     compressed: [k_t_compressed_bytes]u8 = @splat(0),
     restored: [k_t_flat_bytes]u8 = @splat(0),
     offsets: [k_t_offset_count]u64 = @splat(0),
-    compressor_bytes: [c.k_ra8_compress_scratch_bytes]u8 align(16) = @splat(0),
+    compressor_bytes: [k_ra8_compress_scratch_bytes]u8 align(16) = @splat(0),
 };
 
 var s_storage: TStorage = .{};
@@ -89,7 +93,7 @@ fn internalFillFlat() void {
     }
 }
 
-fn internalFullWorkspace() c.fw_rabook_container_workspace_t {
+fn internalFullWorkspace() rc.fw_rabook_container_workspace_t {
     return .{
         .input = &s_storage.input,
         .compressed = &s_storage.compressed,
@@ -102,7 +106,7 @@ fn internalFullWorkspace() c.fw_rabook_container_workspace_t {
     };
 }
 
-fn internalWsMissing(member: TWsMember) c.fw_rabook_container_workspace_t {
+fn internalWsMissing(member: TWsMember) rc.fw_rabook_container_workspace_t {
     var ws = internalFullWorkspace();
     switch (member) {
         .null_input => ws.input = null,
@@ -128,15 +132,15 @@ fn internalMemRead(
     dst: [*c]u8,
     requested: u32,
     out_read: [*c]u32,
-) callconv(.c) c.ra8_err_t {
+) callconv(.c) fw_core.err.ra8_err_t {
     const io: *TIo = @ptrCast(@alignCast(ctx.?));
     const call = io.read_calls;
     io.read_calls += 1;
     if (call == io.fail_read_call) {
-        return c.k_ra8_err_hw_error;
+        return fw_core.err.k_ra8_err_hw_error;
     }
     if (offset > io.src_len or requested > (io.src_len - offset)) {
-        return c.k_ra8_err_invalid_size;
+        return fw_core.err.k_ra8_err_invalid_size;
     }
     var copied = requested;
     if (call == io.short_read_call and copied != 0) {
@@ -146,7 +150,7 @@ fn internalMemRead(
         @memcpy(dst[0..copied], io.src[offset .. offset + copied]);
     }
     out_read.* = copied;
-    return c.k_ra8_ok;
+    return fw_core.err.k_ra8_ok;
 }
 
 fn internalMemWrite(
@@ -155,15 +159,15 @@ fn internalMemWrite(
     src: [*c]const u8,
     requested: u32,
     out_written: [*c]u32,
-) callconv(.c) c.ra8_err_t {
+) callconv(.c) fw_core.err.ra8_err_t {
     const io: *TIo = @ptrCast(@alignCast(ctx.?));
     const call = io.write_calls;
     io.write_calls += 1;
     if (call == io.fail_write_call) {
-        return c.k_ra8_fail;
+        return fw_core.err.k_ra8_fail;
     }
     if (offset > io.dst_cap or @as(u64, requested) > (@as(u64, io.dst_cap) - offset)) {
-        return c.k_ra8_err_invalid_size;
+        return fw_core.err.k_ra8_err_invalid_size;
     }
     var copied = requested;
     if (call == io.short_write_call and copied != 0) {
@@ -174,7 +178,7 @@ fn internalMemWrite(
         @memcpy(io.dst[off .. off + copied], src[0..copied]);
     }
     out_written.* = copied;
-    return c.k_ra8_ok;
+    return fw_core.err.k_ra8_ok;
 }
 
 test "rabook container multi-chunk round-trip" {
@@ -184,7 +188,7 @@ test "rabook container multi-chunk round-trip" {
     var io = internalFullIo();
     var ws = internalFullWorkspace();
     var out_len: u64 = 0;
-    try testing.expectEqual(c.k_ra8_ok, c.fw_rabook_container_write(
+    try testing.expectEqual(fw_core.err.k_ra8_ok, rc.fw_rabook_container_write(
         internalMemRead,
         &io,
         @intCast(s_storage.flat.len),
@@ -205,14 +209,14 @@ test "rabook container multi-chunk round-trip" {
     try testing.expectEqual(k_t_chunk_count, internalRdU32(s_storage.packed_buf[16..].ptr));
     try testing.expectEqual(@as(u32, 0), internalRdU32(s_storage.packed_buf[20..].ptr));
 
-    const payload_off: u64 = @as(u64, c.k_book_container_header_len) +
-        (@as(u64, k_t_offset_count) * @as(u64, c.k_book_container_entry_len));
-    try testing.expectEqual(@as(u64, 0), internalRdU64(s_storage.packed_buf[c.k_book_container_header_len..].ptr));
+    const payload_off: u64 = @as(u64, fw_book.k_book_container_header_len) +
+        (@as(u64, k_t_offset_count) * @as(u64, fw_book.k_book_container_entry_len));
+    try testing.expectEqual(@as(u64, 0), internalRdU64(s_storage.packed_buf[fw_book.k_book_container_header_len..].ptr));
 
     for (0..k_t_chunk_count) |idx| {
         const i: u32 = @intCast(idx);
-        const begin = internalRdU64(s_storage.packed_buf[c.k_book_container_header_len + (i * c.k_book_container_entry_len) ..].ptr);
-        const end = internalRdU64(s_storage.packed_buf[c.k_book_container_header_len + ((i + 1) * c.k_book_container_entry_len) ..].ptr);
+        const begin = internalRdU64(s_storage.packed_buf[fw_book.k_book_container_header_len + (i * fw_book.k_book_container_entry_len) ..].ptr);
+        const end = internalRdU64(s_storage.packed_buf[fw_book.k_book_container_header_len + ((i + 1) * fw_book.k_book_container_entry_len) ..].ptr);
         try testing.expect(end > begin);
         const flat_off = i * k_t_chunk_bytes;
         const remaining = k_t_flat_bytes - flat_off;
@@ -227,7 +231,7 @@ test "rabook container multi-chunk round-trip" {
         try testing.expectEqual(@as(usize, expected), got);
     }
     try testing.expectEqualSlices(u8, &s_storage.flat, &s_storage.restored);
-    const end_off = internalRdU64(s_storage.packed_buf[c.k_book_container_header_len + (k_t_chunk_count * c.k_book_container_entry_len) ..].ptr);
+    const end_off = internalRdU64(s_storage.packed_buf[fw_book.k_book_container_header_len + (k_t_chunk_count * fw_book.k_book_container_entry_len) ..].ptr);
     try testing.expectEqual(payload_off + end_off, out_len);
 }
 
@@ -235,7 +239,7 @@ test "rabook container validation" {
     var io = internalFullIo();
     var ws = internalFullWorkspace();
     var out_len: u64 = 99;
-    try testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_rabook_container_write(
+    try testing.expectEqual(fw_core.err.k_ra8_err_null_ptr, rc.fw_rabook_container_write(
         null,
         &io,
         k_t_flat_bytes,
@@ -246,7 +250,7 @@ test "rabook container validation" {
         &out_len,
     ));
     try testing.expectEqual(@as(u64, 0), out_len);
-    try testing.expectEqual(c.k_ra8_err_invalid_arg, c.fw_rabook_container_write(
+    try testing.expectEqual(fw_core.err.k_ra8_err_invalid_arg, rc.fw_rabook_container_write(
         internalMemRead,
         &io,
         0,
@@ -257,7 +261,7 @@ test "rabook container validation" {
         &out_len,
     ));
     ws.input_cap = k_t_chunk_bytes - 1;
-    try testing.expectEqual(c.k_ra8_err_invalid_size, c.fw_rabook_container_write(
+    try testing.expectEqual(fw_core.err.k_ra8_err_invalid_size, rc.fw_rabook_container_write(
         internalMemRead,
         &io,
         k_t_flat_bytes,
@@ -269,7 +273,7 @@ test "rabook container validation" {
     ));
     ws = internalFullWorkspace();
     ws.offset_cap = k_t_offset_count - 1;
-    try testing.expectEqual(c.k_ra8_err_invalid_size, c.fw_rabook_container_write(
+    try testing.expectEqual(fw_core.err.k_ra8_err_invalid_size, rc.fw_rabook_container_write(
         internalMemRead,
         &io,
         k_t_flat_bytes,
@@ -280,8 +284,8 @@ test "rabook container validation" {
         &out_len,
     ));
     ws = internalFullWorkspace();
-    ws.compressor_cap = c.k_ra8_compress_scratch_bytes - 1;
-    try testing.expectEqual(c.k_ra8_err_invalid_size, c.fw_rabook_container_write(
+    ws.compressor_cap = k_ra8_compress_scratch_bytes - 1;
+    try testing.expectEqual(fw_core.err.k_ra8_err_invalid_size, rc.fw_rabook_container_write(
         internalMemRead,
         &io,
         k_t_flat_bytes,
@@ -298,7 +302,7 @@ test "rabook container write faults" {
     var out_len: u64 = 0;
     var io = internalFullIo();
     io.short_write_call = 0;
-    try testing.expectEqual(c.k_ra8_err_invalid_size, c.fw_rabook_container_write(
+    try testing.expectEqual(fw_core.err.k_ra8_err_invalid_size, rc.fw_rabook_container_write(
         internalMemRead,
         &io,
         k_t_flat_bytes,
@@ -310,7 +314,7 @@ test "rabook container write faults" {
     ));
     io = internalFullIo();
     io.fail_write_call = 0;
-    try testing.expectEqual(c.k_ra8_fail, c.fw_rabook_container_write(
+    try testing.expectEqual(fw_core.err.k_ra8_fail, rc.fw_rabook_container_write(
         internalMemRead,
         &io,
         k_t_flat_bytes,
@@ -327,7 +331,7 @@ test "rabook container read and capacity faults" {
     var out_len: u64 = 0;
     var io = internalFullIo();
     io.short_read_call = 0;
-    try testing.expectEqual(c.k_ra8_err_invalid_size, c.fw_rabook_container_write(
+    try testing.expectEqual(fw_core.err.k_ra8_err_invalid_size, rc.fw_rabook_container_write(
         internalMemRead,
         &io,
         k_t_flat_bytes,
@@ -339,7 +343,7 @@ test "rabook container read and capacity faults" {
     ));
     io = internalFullIo();
     io.fail_read_call = 0;
-    try testing.expectEqual(c.k_ra8_err_hw_error, c.fw_rabook_container_write(
+    try testing.expectEqual(fw_core.err.k_ra8_err_hw_error, rc.fw_rabook_container_write(
         internalMemRead,
         &io,
         k_t_flat_bytes,
@@ -352,7 +356,7 @@ test "rabook container read and capacity faults" {
     io = internalFullIo();
     ws = internalFullWorkspace();
     ws.compressed_cap = 1;
-    try testing.expectEqual(c.k_ra8_err_no_mem, c.fw_rabook_container_write(
+    try testing.expectEqual(fw_core.err.k_ra8_err_no_mem, rc.fw_rabook_container_write(
         internalMemRead,
         &io,
         k_t_flat_bytes,
@@ -369,7 +373,7 @@ test "rabook container required pointers" {
     var io = internalFullIo();
     var ws = internalFullWorkspace();
     var out_len: u64 = 0;
-    try testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_rabook_container_write(
+    try testing.expectEqual(fw_core.err.k_ra8_err_null_ptr, rc.fw_rabook_container_write(
         internalMemRead,
         &io,
         k_t_flat_bytes,
@@ -379,7 +383,7 @@ test "rabook container required pointers" {
         &ws,
         &out_len,
     ));
-    try testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_rabook_container_write(
+    try testing.expectEqual(fw_core.err.k_ra8_err_null_ptr, rc.fw_rabook_container_write(
         internalMemRead,
         &io,
         k_t_flat_bytes,
@@ -389,7 +393,7 @@ test "rabook container required pointers" {
         null,
         &out_len,
     ));
-    try testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_rabook_container_write(
+    try testing.expectEqual(fw_core.err.k_ra8_err_null_ptr, rc.fw_rabook_container_write(
         internalMemRead,
         &io,
         k_t_flat_bytes,
@@ -401,7 +405,7 @@ test "rabook container required pointers" {
     ));
     inline for (.{ TWsMember.null_input, TWsMember.null_compressed, TWsMember.null_compressor, TWsMember.null_offsets }) |member| {
         var partial = internalWsMissing(member);
-        try testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_rabook_container_write(
+        try testing.expectEqual(fw_core.err.k_ra8_err_null_ptr, rc.fw_rabook_container_write(
             internalMemRead,
             &io,
             k_t_flat_bytes,
@@ -421,7 +425,7 @@ test "rabook container size arguments" {
     var io = internalFullIo();
     var ws = internalFullWorkspace();
     var out_len: u64 = std.math.maxInt(u64);
-    try testing.expectEqual(c.k_ra8_err_invalid_arg, c.fw_rabook_container_write(
+    try testing.expectEqual(fw_core.err.k_ra8_err_invalid_arg, rc.fw_rabook_container_write(
         internalMemRead,
         &io,
         k_t_flat_bytes,
@@ -433,7 +437,7 @@ test "rabook container size arguments" {
     ));
     try testing.expectEqual(k_t_no_bytes, out_len);
     out_len = std.math.maxInt(u64);
-    try testing.expectEqual(c.k_ra8_err_invalid_size, c.fw_rabook_container_write(
+    try testing.expectEqual(fw_core.err.k_ra8_err_invalid_size, rc.fw_rabook_container_write(
         internalMemRead,
         &io,
         k_t_flat_max,
@@ -460,7 +464,7 @@ test "rabook container staged write faults" {
         var io = internalFullIo();
         var out_len: u64 = std.math.maxInt(u64);
         io.fail_write_call = stage;
-        try testing.expectEqual(c.k_ra8_fail, c.fw_rabook_container_write(
+        try testing.expectEqual(fw_core.err.k_ra8_fail, rc.fw_rabook_container_write(
             internalMemRead,
             &io,
             k_t_flat_bytes,

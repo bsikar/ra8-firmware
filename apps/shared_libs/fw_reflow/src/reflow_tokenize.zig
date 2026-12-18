@@ -64,6 +64,8 @@ const k_priv_max_depth: u32 = 64;
 const lex = @import("reflow_tokenize_lex.zig");
 const attr = @import("reflow_tokenize_attr.zig");
 const css = @import("reflow_css.zig");
+const css_cascade = @import("reflow_css_cascade.zig");
+const build_options = @import("reflow_build_options");
 const priv_reflow_tok_is_xml_whitespace = lex.priv_reflow_tok_is_xml_whitespace;
 const priv_reflow_tok_classify = lex.priv_reflow_tok_classify;
 const priv_reflow_tok_is_block = lex.priv_reflow_tok_is_block;
@@ -75,10 +77,9 @@ const priv_reflow_tok_starts_with = lex.priv_reflow_tok_starts_with;
 const priv_reflow_tok_skip_past = lex.priv_reflow_tok_skip_past;
 const priv_reflow_tok_find_lit = lex.priv_reflow_tok_find_lit;
 
-// ---- C attribute/CSS helpers that stay C this slice ----
-extern fn ra8_css_sheet_reset(sheet: *CssSheet) callconv(.c) c_int;
-extern fn ra8_css_parse(sheet: *CssSheet, css: [*]const u8, len: u32) callconv(.c) c_int;
-extern fn ra8_css_cascade_ctx(sheet: *const CssSheet, el: *const CssElement, inherited: CssStyle, inline_decl: CssStyle, ancestors: [*]const CssElement, n_anc: u8) callconv(.c) CssStyle;
+const ra8_css_sheet_reset = css_cascade.ra8_css_sheet_reset;
+const ra8_css_parse = css_cascade.ra8_css_parse;
+const ra8_css_cascade_ctx = css_cascade.ra8_css_cascade_ctx;
 
 // ---- Mutable tokenizer context (the C file's tok_ctx_t) ----
 const TokCtx = struct {
@@ -572,5 +573,7 @@ pub fn priv_reflow_xml_walk(
 comptime {
     _ = ReflowToken;
     _ = CssSheet;
-    @export(&priv_reflow_xml_walk, .{ .name = "priv_reflow_xml_walk" });
+    if (build_options.emit_c_abi) {
+        @export(&priv_reflow_xml_walk, .{ .name = "priv_reflow_xml_walk" });
+    }
 }

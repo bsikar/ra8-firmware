@@ -22,6 +22,7 @@
 
 const std = @import("std");
 pub const wire = @import("book_stream_wire.zig");
+pub const book = @import("book.zig");
 
 // ---- ra8_err_t (libs/fw_core/inc/ra8_err.h, enum : uint16_t) --------------
 const ra8_err_t = u16;
@@ -80,8 +81,6 @@ const VsourceReadFn = *const fn (?*anyopaque, u64, [*]u8, u32) callconv(.c) ra8_
 
 /// The shared incremental CRC-32/ISO-HDLC from book.c, which stays C as the
 /// shared header parser (inc/book.h pins the 0xCBF43926 check value).
-extern fn priv_book_crc32_extend(crc: u32, data: [*]const u8, len: usize) callconv(.c) u32;
-
 /// Decode one little-endian 16-bit field from two bytes.
 fn le16(raw: []const u8) u16 {
     return @as(u16, raw[0]) | (@as(u16, raw[1]) << 8);
@@ -96,7 +95,7 @@ fn le32(raw: []const u8) u32 {
 /// Validate the four metadata strings and optional cover index: every
 /// metadata string boundary, and any non-nil cover reference must select
 /// an existing image descriptor.
-pub export fn priv_book_stream_validate_metadata(
+pub fn priv_book_stream_validate_metadata(
     ctx: *const StreamValidate,
 ) callconv(.c) ra8_err_t {
     const refs = [4]u32{
@@ -205,7 +204,7 @@ fn markForwardLink(ctx: *const StreamValidate, link: u32, current: u32) ra8_err_
 /// Validate one element node and advance canonical attribute ownership:
 /// element-only fields, a non-empty name, and either no attributes or the
 /// exact next contiguous attribute-table span.
-pub export fn priv_book_stream_validate_element(
+pub fn priv_book_stream_validate_element(
     ctx: *const StreamValidate,
     rec: [*]const u8,
     attr_cursor: *u32,
@@ -235,7 +234,7 @@ pub export fn priv_book_stream_validate_element(
 /// Validate one text-node invariant set: reject element-only fields on text
 /// records, then validate the text string boundary through the shared
 /// string-pool contract.
-pub export fn priv_book_stream_validate_text(
+pub fn priv_book_stream_validate_text(
     ctx: *const StreamValidate,
     rec: [*]const u8,
 ) callconv(.c) ra8_err_t {
@@ -339,7 +338,7 @@ fn validateAttrs(ctx: *const StreamValidate) ra8_err_t {
 /// Validate every stylesheet source and scope: each stylesheet source
 /// string, with only nil or an existing chapter index as its optional
 /// scope.
-pub export fn priv_book_stream_validate_styles(
+pub fn priv_book_stream_validate_styles(
     ctx: *const StreamValidate,
 ) callconv(.c) ra8_err_t {
     var rec: [k_book_sizeof_stylesheet]u8 = @splat(0);
@@ -478,7 +477,7 @@ fn validateCrc(ctx: *const StreamValidate) ra8_err_t {
         if (err != k_ra8_ok) {
             return err;
         }
-        crc = priv_book_crc32_extend(crc, ctx.scratch.?, span);
+        crc = book.priv_book_crc32_extend(crc, ctx.scratch.?, span);
         at += span;
     }
     return if (crc == ctx.hdr.crc32_val) k_ra8_ok else k_ra8_err_range_check_failed;
@@ -526,7 +525,7 @@ fn validateBody(ctx: *StreamValidate) ra8_err_t {
 /// then the full semantic pass chain over a callback-driven exact-read
 /// source with the caller's bounded scratch for transfer and the DOM
 /// ownership map.
-pub export fn book_validate_stream_strict(
+pub fn book_validate_stream_strict(
     read: ?VsourceReadFn,
     read_ctx: ?*anyopaque,
     source_size: u64,

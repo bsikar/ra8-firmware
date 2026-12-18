@@ -7,6 +7,7 @@
 
 const std = @import("std");
 const t = @import("comic_types");
+const comic_mod = @import("fw_comic");
 
 export fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) callconv(.c) void {}
 
@@ -90,64 +91,17 @@ fn memRead(ctx: ?*anyopaque, offset: u64, buf: ?*anyopaque, len: usize) callconv
     return n;
 }
 
-extern fn comic_page_info(
-    c: ?*const t.Comic,
-    page: u32,
-    name_buf: ?[*]u8,
-    name_cap: u16,
-    out_name_len: ?*u16,
-    out_raw_size: ?*u64,
-    out_extractable: ?*u8,
-) callconv(.c) t.ra8_err_t;
-extern fn comic_page_read(
-    c: ?*t.Comic,
-    page: u32,
-    buf: ?[*]u8,
-    cap: usize,
-    got: ?*usize,
-) callconv(.c) t.ra8_err_t;
-extern fn comic_open_wrapped(
-    c: ?*t.Comic,
-    read: ?t.ComicReadFn,
-    ctx: ?*anyopaque,
-    size: u64,
-    pages: ?[*]t.ComicPage,
-    page_cap: u32,
-    names: ?[*]u8,
-    names_cap: u32,
-    arena: ?[*]u8,
-    arena_cap: usize,
-    xz_scratch: ?*anyopaque,
-    xz_scratch_len: u32,
-) callconv(.c) t.ra8_err_t;
-extern fn comic_tiles_over_budget(decoded_bytes: u64, budget_bytes: u64) callconv(.c) bool;
-extern fn comic_tiles_footprint(
-    enc: ?[*]const u8,
-    len: usize,
-    out_w: ?*u16,
-    out_h: ?*u16,
-    out_decoded_bytes: ?*u64,
-) callconv(.c) t.ra8_err_t;
-extern fn comic_tiles_info(r: ?*const t.ComicTileReader, out_info: ?*t.JofInfo) callconv(.c) t.ra8_err_t;
-extern fn comic_tiles_tile(
-    r: ?*t.ComicTileReader,
-    tile_x: u16,
-    tile_y: u16,
-    out_tile: ?*t.Ra8Tile,
-) callconv(.c) t.ra8_err_t;
-extern fn comic_tiles_release(r: ?*t.ComicTileReader, pixels: ?[*]const u8) callconv(.c) t.ra8_err_t;
-
 test "priv_comic_is_page_name filters extensions and hidden entries" {
-    try std.testing.expect(t.priv_comic_is_page_name("01.png", 6));
-    try std.testing.expect(t.priv_comic_is_page_name("dir/02.JPG", 10));
-    try std.testing.expect(t.priv_comic_is_page_name("sub\\03.jpeg", 11));
-    try std.testing.expect(t.priv_comic_is_page_name("p.Gif", 5));
-    try std.testing.expect(t.priv_comic_is_page_name("p.bmp", 5));
-    try std.testing.expect(!t.priv_comic_is_page_name("readme.txt", 10));
-    try std.testing.expect(!t.priv_comic_is_page_name(".hidden.png", 11));
-    try std.testing.expect(!t.priv_comic_is_page_name("__MACOSX/._01.png", 17));
-    try std.testing.expect(!t.priv_comic_is_page_name("a.png", 0));
-    try std.testing.expect(!t.priv_comic_is_page_name(null, 5));
+    try std.testing.expect(comic_mod.priv_comic_is_page_name("01.png", 6));
+    try std.testing.expect(comic_mod.priv_comic_is_page_name("dir/02.JPG", 10));
+    try std.testing.expect(comic_mod.priv_comic_is_page_name("sub\\03.jpeg", 11));
+    try std.testing.expect(comic_mod.priv_comic_is_page_name("p.Gif", 5));
+    try std.testing.expect(comic_mod.priv_comic_is_page_name("p.bmp", 5));
+    try std.testing.expect(!comic_mod.priv_comic_is_page_name("readme.txt", 10));
+    try std.testing.expect(!comic_mod.priv_comic_is_page_name(".hidden.png", 11));
+    try std.testing.expect(!comic_mod.priv_comic_is_page_name("__MACOSX/._01.png", 17));
+    try std.testing.expect(!comic_mod.priv_comic_is_page_name("a.png", 0));
+    try std.testing.expect(!comic_mod.priv_comic_is_page_name(null, 5));
 }
 
 test "comic_open sorts CBR RAR4 STORE pages and extracts page bytes" {
@@ -185,7 +139,7 @@ test "comic_open sorts CBR RAR4 STORE pages and extracts page bytes" {
 
     try std.testing.expectEqual(
         t.k_ra8_ok,
-        t.comic_open(&comic, memRead, &mb, total, &pages, pages.len, &names, names.len),
+        comic_mod.comic_open(&comic, memRead, &mb, total, &pages, pages.len, &names, names.len),
     );
     try std.testing.expectEqual(@as(u8, t.k_comic_kind_cbr), comic.kind);
     try std.testing.expectEqual(@as(u32, 2), comic.page_count);
@@ -194,18 +148,18 @@ test "comic_open sorts CBR RAR4 STORE pages and extracts page bytes" {
     var nlen: u16 = 0;
     var rsz: u64 = 0;
     var ext: u8 = 0;
-    try std.testing.expectEqual(t.k_ra8_ok, comic_page_info(&comic, 0, &nbuf, nbuf.len, &nlen, &rsz, &ext));
+    try std.testing.expectEqual(t.k_ra8_ok, comic_mod.comic_page_info(&comic, 0, &nbuf, nbuf.len, &nlen, &rsz, &ext));
     try std.testing.expectEqualStrings("a.png", nbuf[0..nlen]);
     try std.testing.expectEqual(@as(u64, 3), rsz);
     try std.testing.expectEqual(@as(u8, 1), ext);
 
     var out: [8]u8 = @splat(0);
     var got: usize = 0;
-    try std.testing.expectEqual(t.k_ra8_ok, comic_page_read(&comic, 0, &out, out.len, &got));
+    try std.testing.expectEqual(t.k_ra8_ok, comic_mod.comic_page_read(&comic, 0, &out, out.len, &got));
     try std.testing.expectEqualStrings("PNG", out[0..got]);
-    try std.testing.expectEqual(t.k_ra8_ok, comic_page_read(&comic, 1, &out, out.len, &got));
+    try std.testing.expectEqual(t.k_ra8_ok, comic_mod.comic_page_read(&comic, 1, &out, out.len, &got));
     try std.testing.expectEqualStrings("JFIF", out[0..got]);
-    try std.testing.expectEqual(t.k_ra8_ok, t.comic_close(&comic));
+    try std.testing.expectEqual(t.k_ra8_ok, comic_mod.comic_close(&comic));
     try std.testing.expectEqual(@as(u8, t.k_comic_kind_none), comic.kind);
 }
 
@@ -213,9 +167,9 @@ test "fw_rar_open and comic_open_wrapped validation paths" {
     var rar: t.Ra8Rar = .{};
     var bad: [8]u8 = @splat(0x41);
     var mb: MemBuf = .{ .data = &bad };
-    try std.testing.expectEqual(t.k_ra8_err_null_ptr, t.fw_rar_open(null, memRead, &mb, 8));
-    try std.testing.expectEqual(t.k_ra8_err_invalid_size, t.fw_rar_open(&rar, memRead, &mb, 4));
-    try std.testing.expectEqual(t.k_ra8_err_not_supported, t.fw_rar_open(&rar, memRead, &mb, 8));
+    try std.testing.expectEqual(t.k_ra8_err_null_ptr, comic_mod.fw_rar_open(null, memRead, &mb, 8));
+    try std.testing.expectEqual(t.k_ra8_err_invalid_size, comic_mod.fw_rar_open(&rar, memRead, &mb, 4));
+    try std.testing.expectEqual(t.k_ra8_err_not_supported, comic_mod.fw_rar_open(&rar, memRead, &mb, 8));
 
     var comic: t.Comic = .{};
     var pages: [2]t.ComicPage = @splat(.{});
@@ -223,7 +177,7 @@ test "fw_rar_open and comic_open_wrapped validation paths" {
     var arena: [64]u8 align(8) = @splat(0);
     try std.testing.expectEqual(
         t.k_ra8_err_not_supported,
-        comic_open_wrapped(&comic, memRead, &mb, bad.len, &pages, 2, &names, 32, &arena, arena.len, null, 0),
+        comic_mod.comic_open_wrapped(&comic, memRead, &mb, bad.len, &pages, 2, &names, 32, &arena, arena.len, null, 0),
     );
 }
 
@@ -232,49 +186,57 @@ test "fw_rar5 MC/DC primitives and decompress guards" {
     out[0] = 'A';
     out[1] = 'B';
     var pos: usize = 2;
-    try std.testing.expect(!t.priv_rar5_copy_match(&out, &pos, 32, 2, 0));
-    try std.testing.expect(!t.priv_rar5_copy_match(&out, &pos, 32, 2, 10));
-    try std.testing.expect(t.priv_rar5_copy_match(&out, &pos, 5, 10, 2));
+    try std.testing.expect(!comic_mod.priv_rar5_copy_match(&out, &pos, 32, 2, 0));
+    try std.testing.expect(!comic_mod.priv_rar5_copy_match(&out, &pos, 32, 2, 10));
+    try std.testing.expect(comic_mod.priv_rar5_copy_match(&out, &pos, 5, 10, 2));
     try std.testing.expectEqual(@as(usize, 5), pos);
     try std.testing.expectEqualStrings("ABABA", out[0..5]);
 
     var tbl: [16]u8 = @splat(9);
-    try std.testing.expectEqual(@as(u32, 5), t.priv_rar5_fill_zeros(&tbl, 2, 3, 16));
+    try std.testing.expectEqual(@as(u32, 5), comic_mod.priv_rar5_fill_zeros(&tbl, 2, 3, 16));
     try std.testing.expectEqual(@as(u8, 0), tbl[2]);
     try std.testing.expectEqual(@as(u8, 0), tbl[4]);
     try std.testing.expectEqual(@as(u8, 9), tbl[5]);
 
     var st: t.Ra8Rar5State = .{};
     var idx: u32 = 0;
-    try std.testing.expectEqual(t.k_ra8_err_validation_failed, t.priv_rar5_apply_run(&st, &tbl, &idx, 16));
+    try std.testing.expectEqual(t.k_ra8_err_validation_failed, comic_mod.priv_rar5_apply_run(&st, &tbl, &idx, 16));
 
     var d: [4]u8 = .{ 10, 20, 30, 40 };
-    t.priv_rar5_filter_delta(&st, &d, 4, 0);
+    comic_mod.priv_rar5_filter_delta(&st, &d, 4, 0);
     try std.testing.expectEqual(@as(u8, 10), d[0]);
 
     var rar: t.Ra8Rar = .{};
     var got: usize = 0;
     try std.testing.expectEqual(
         t.k_ra8_err_invalid_state,
-        t.fw_rar5_decompress(&rar, 0, 4, &out, out.len, 4, &st, &got),
+        comic_mod.fw_rar5_decompress(&rar, 0, 4, &out, out.len, 4, &st, &got),
     );
 }
 
 test "comic_tiles budget and unbound state guards" {
-    try std.testing.expect(!comic_tiles_over_budget(4096, 0));
-    try std.testing.expect(!comic_tiles_over_budget(4096, 4096));
-    try std.testing.expect(comic_tiles_over_budget(4097, 4096));
+    try std.testing.expect(!comic_mod.comic_tiles_over_budget(4096, 0));
+    try std.testing.expect(!comic_mod.comic_tiles_over_budget(4096, 4096));
+    try std.testing.expect(comic_mod.comic_tiles_over_budget(4097, 4096));
 
     var w: u16 = 0;
     var h: u16 = 0;
     var dec: u64 = 0;
     var empty: [1]u8 = .{0};
-    try std.testing.expectEqual(t.k_ra8_err_invalid_size, comic_tiles_footprint(&empty, 0, &w, &h, &dec));
+    try std.testing.expectEqual(t.k_ra8_err_invalid_size, comic_mod.comic_tiles_footprint(&empty, 0, &w, &h, &dec));
 
     var r: t.ComicTileReader = std.mem.zeroes(t.ComicTileReader);
     var info: t.JofInfo = std.mem.zeroes(t.JofInfo);
     var tile: t.Ra8Tile = std.mem.zeroes(t.Ra8Tile);
-    try std.testing.expectEqual(t.k_ra8_err_invalid_state, comic_tiles_info(&r, &info));
-    try std.testing.expectEqual(t.k_ra8_err_invalid_state, comic_tiles_tile(&r, 0, 0, &tile));
-    try std.testing.expectEqual(t.k_ra8_err_null_ptr, comic_tiles_release(&r, null));
+    try std.testing.expectEqual(t.k_ra8_err_invalid_state, comic_mod.comic_tiles_info(&r, &info));
+    try std.testing.expectEqual(t.k_ra8_err_invalid_state, comic_mod.comic_tiles_tile(&r, 0, 0, &tile));
+    try std.testing.expectEqual(t.k_ra8_err_null_ptr, comic_mod.comic_tiles_release(&r, null));
+}
+
+test "comptime ABI layout checks" {
+    comptime {
+        std.debug.assert(@sizeOf(comic_mod.ComicPage) > 0);
+        std.debug.assert(@sizeOf(comic_mod.Comic) > 0);
+        std.debug.assert(@sizeOf(comic_mod.ComicTileReader) > 0);
+    }
 }

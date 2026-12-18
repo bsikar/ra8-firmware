@@ -4,7 +4,8 @@
 //! Pure-Zig RABOOK1 compiler test fixture (types, arenas, populate, verify).
 
 const std = @import("std");
-const t = @import("fw_rabook_compile").t;
+const rc = @import("fw_rabook_compile");
+const t = rc.t;
 
 pub const k_ra8_test_rabook_chapter_cap: u32 = 8;
 pub const k_ra8_test_rabook_node_cap: u32 = 64;
@@ -41,17 +42,6 @@ pub const ra8_test_rabook_roundtrip_t = extern struct {
     img_idx: u32 = 0,
     body_name: u32 = 0,
 };
-
-extern fn rabook_compile_init(ctx: *t.Ctx, buf: *const t.Buffers) callconv(.c) t.ra8_err_t;
-extern fn fw_rabook_intern(ctx: *t.Ctx, str: [*:0]const u8) callconv(.c) u32;
-extern fn fw_rabook_add_element(ctx: *t.Ctx, name_off: u32, attrs: ?[*]const t.BookAttr, attr_count: u16) callconv(.c) u32;
-extern fn fw_rabook_add_text(ctx: *t.Ctx, text_off: u32) callconv(.c) u32;
-extern fn fw_rabook_link_child(ctx: *t.Ctx, parent: u32, child: u32) callconv(.c) t.ra8_err_t;
-extern fn fw_rabook_add_chapter(ctx: *t.Ctx, title_off: u32, href_off: u32, root_node: u32) callconv(.c) u32;
-extern fn fw_rabook_add_image(ctx: *t.Ctx, id_off: u32, width: u16, height: u16, format: u8, pixel_format: u8, data: ?[*]const u8, data_size: u32) callconv(.c) u32;
-extern fn fw_rabook_add_image_external(ctx: *t.Ctx, id_off: u32, width: u16, height: u16, format: u8, pixel_format: u8, data_size: u32, out_data_off: *u32) callconv(.c) u32;
-extern fn fw_rabook_add_stylesheet(ctx: *t.Ctx, source_off: u32, scope_chapter: u32) callconv(.c) u32;
-extern fn fw_rabook_set_metadata(ctx: *t.Ctx, title_off: u32, author_off: u32, language_off: u32, identifier_off: u32, cover_image_index: u32) callconv(.c) t.ra8_err_t;
 
 fn assertEq(comptime T: type, expected: T, actual: T) void {
     if (expected != actual) @panic("rabook_compile_test_fixture assertion failed");
@@ -104,7 +94,7 @@ pub fn buffersAs(comptime BufsT: type, fixture: *ra8_test_rabook_fixture_t) Bufs
 pub fn ra8_test_rabook_init(fixture: *ra8_test_rabook_fixture_t, ctx_opaque: *anyopaque) void {
     const cx: *t.Ctx = @ptrCast(@alignCast(ctx_opaque));
     const buf = ra8_test_rabook_buffers(fixture);
-    assertEq(t.ra8_err_t, t.k_ra8_ok, rabook_compile_init(cx, &buf));
+    assertEq(t.ra8_err_t, t.k_ra8_ok, rc.rabook_compile_init(cx, &buf));
 }
 
 fn internalAddCover(
@@ -113,9 +103,9 @@ fn internalAddCover(
     external_image_pool: bool,
 ) u32 {
     const s_img_bytes = [_]u8{ 0xF0, 0x0F };
-    const img_href = fw_rabook_intern(ctx, "cover.png");
+    const img_href = rc.fw_rabook_intern(ctx, "cover.png");
     if (!external_image_pool) {
-        return fw_rabook_add_image(
+        return rc.fw_rabook_add_image(
             ctx,
             img_href,
             k_ra8_test_rabook_img_w,
@@ -127,7 +117,7 @@ fn internalAddCover(
         );
     }
     var data_off: u32 = 0;
-    const idx = fw_rabook_add_image_external(
+    const idx = rc.fw_rabook_add_image_external(
         ctx,
         img_href,
         k_ra8_test_rabook_img_w,
@@ -149,43 +139,43 @@ pub fn ra8_test_rabook_populate(
     external_image_pool: bool,
 ) void {
     const cx: *t.Ctx = @ptrCast(@alignCast(ctx_opaque));
-    assertEq(u32, 0, fw_rabook_intern(cx, ""));
+    assertEq(u32, 0, rc.fw_rabook_intern(cx, ""));
 
-    const title_off = fw_rabook_intern(cx, "The Title");
-    const author_off = fw_rabook_intern(cx, "An Author");
-    const lang_off = fw_rabook_intern(cx, "en");
-    const id_off = fw_rabook_intern(cx, "urn:isbn:123");
+    const title_off = rc.fw_rabook_intern(cx, "The Title");
+    const author_off = rc.fw_rabook_intern(cx, "An Author");
+    const lang_off = rc.fw_rabook_intern(cx, "en");
+    const id_off = rc.fw_rabook_intern(cx, "urn:isbn:123");
 
     roundtrip.img_idx = internalAddCover(fixture, cx, external_image_pool);
     assertEq(u32, 0, roundtrip.img_idx);
 
-    const css_off = fw_rabook_intern(cx, "p{margin:0}");
-    _ = fw_rabook_add_stylesheet(cx, css_off, t.k_book_nil);
+    const css_off = rc.fw_rabook_intern(cx, "p{margin:0}");
+    _ = rc.fw_rabook_add_stylesheet(cx, css_off, t.k_book_nil);
 
-    roundtrip.body_name = fw_rabook_intern(cx, "body");
-    const p_name = fw_rabook_intern(cx, "p");
-    const class_name = fw_rabook_intern(cx, "class");
-    const class_val = fw_rabook_intern(cx, "ch");
-    const hello_off = fw_rabook_intern(cx, "Hello");
+    roundtrip.body_name = rc.fw_rabook_intern(cx, "body");
+    const p_name = rc.fw_rabook_intern(cx, "p");
+    const class_name = rc.fw_rabook_intern(cx, "class");
+    const class_val = rc.fw_rabook_intern(cx, "ch");
+    const hello_off = rc.fw_rabook_intern(cx, "Hello");
 
     const body_attrs = [_]t.BookAttr{
         .{ .name_off = class_name, .value_off = class_val },
     };
-    roundtrip.body_idx = fw_rabook_add_element(cx, roundtrip.body_name, &body_attrs, 1);
-    roundtrip.p_idx = fw_rabook_add_element(cx, p_name, null, 0);
-    roundtrip.text_idx = fw_rabook_add_text(cx, hello_off);
-    assertEq(t.ra8_err_t, t.k_ra8_ok, fw_rabook_link_child(cx, roundtrip.body_idx, roundtrip.p_idx));
-    assertEq(t.ra8_err_t, t.k_ra8_ok, fw_rabook_link_child(cx, roundtrip.p_idx, roundtrip.text_idx));
+    roundtrip.body_idx = rc.fw_rabook_add_element(cx, roundtrip.body_name, &body_attrs, 1);
+    roundtrip.p_idx = rc.fw_rabook_add_element(cx, p_name, null, 0);
+    roundtrip.text_idx = rc.fw_rabook_add_text(cx, hello_off);
+    assertEq(t.ra8_err_t, t.k_ra8_ok, rc.fw_rabook_link_child(cx, roundtrip.body_idx, roundtrip.p_idx));
+    assertEq(t.ra8_err_t, t.k_ra8_ok, rc.fw_rabook_link_child(cx, roundtrip.p_idx, roundtrip.text_idx));
 
     assertEq(
         t.ra8_err_t,
         t.k_ra8_ok,
-        fw_rabook_set_metadata(cx, title_off, author_off, lang_off, id_off, roundtrip.img_idx),
+        rc.fw_rabook_set_metadata(cx, title_off, author_off, lang_off, id_off, roundtrip.img_idx),
     );
 
-    const toc1 = fw_rabook_intern(cx, "Chapter One");
-    const href1 = fw_rabook_intern(cx, "ch1.xhtml");
-    const ch_idx = fw_rabook_add_chapter(cx, toc1, href1, roundtrip.body_idx);
+    const toc1 = rc.fw_rabook_intern(cx, "Chapter One");
+    const href1 = rc.fw_rabook_intern(cx, "ch1.xhtml");
+    const ch_idx = rc.fw_rabook_add_chapter(cx, toc1, href1, roundtrip.body_idx);
     assertEq(u32, 0, ch_idx);
 }
 

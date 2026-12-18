@@ -5,7 +5,7 @@
 //! (`test_reflow_api_mcdc.c` port).
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("fw_reflow");
 const u = @import("reflow_v1_test_util.zig");
 
 const k_mcdc_font_px_too_low: u16 = 4;

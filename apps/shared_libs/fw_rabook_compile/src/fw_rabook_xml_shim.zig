@@ -38,12 +38,7 @@ inline fn xml_decode(source: ?[*]const u8, source_len: usize, span: t.XmlSpan, d
     return xml_mod.xml_decode(source, source_len, .{ .offset = span.offset, .length = span.length }, destination, capacity, out_length);
 }
 
-extern fn fw_rabook_intern(ctx: *t.Ctx, str: [*:0]const u8) callconv(.c) u32;
-extern fn fw_rabook_add_element(ctx: *t.Ctx, name_off: u32, attrs: ?[*]const t.BookAttr, attr_count: u16) callconv(.c) u32;
-extern fn fw_rabook_add_text(ctx: *t.Ctx, text_off: u32) callconv(.c) u32;
-extern fn fw_rabook_link_child(ctx: *t.Ctx, parent: u32, child: u32) callconv(.c) t.ra8_err_t;
-extern fn fw_rabook_link_sibling(ctx: *t.Ctx, previous_node: u32, next_sibling: u32) callconv(.c) t.ra8_err_t;
-extern fn fw_rabook_add_chapter(ctx: *t.Ctx, title_off: u32, href_off: u32, root_node: u32) callconv(.c) u32;
+const compile = @import("rabook_compile.zig");
 
 fn internSpan(ctx: *t.Ctx, source: ?[*]const u8, source_len: usize, span: t.XmlSpan) u32 {
     if (ctx.failed) return t.k_book_nil;
@@ -110,9 +105,9 @@ fn collectAttributes(
 fn linkNode(ctx: *t.Ctx, ws: *t.XmlShimWorkspace, parent_level: u16, next_sibling: u32) t.ra8_err_t {
     const previous_node = ws.last_children[parent_level];
     const err = if (previous_node == t.k_book_nil)
-        fw_rabook_link_child(ctx, ws.element_nodes[parent_level], next_sibling)
+        compile.fw_rabook_link_child(ctx, ws.element_nodes[parent_level], next_sibling)
     else
-        fw_rabook_link_sibling(ctx, previous_node, next_sibling);
+        compile.fw_rabook_link_sibling(ctx, previous_node, next_sibling);
     if (err == t.k_ra8_ok) ws.last_children[parent_level] = next_sibling;
     return err;
 }
@@ -130,7 +125,7 @@ fn emitElement(
     if (attr_err != t.k_ra8_ok) return attr_err;
 
     const name = internSpan(ctx, source, source_len, event.name);
-    const node = fw_rabook_add_element(ctx, name, &ws.attributes, event.attribute_count);
+    const node = compile.fw_rabook_add_element(ctx, name, &ws.attributes, event.attribute_count);
     if (node == t.k_book_nil) return t.k_ra8_err_no_mem;
 
     const level = event.depth - selected_depth;
@@ -158,7 +153,7 @@ fn emitText(
     if (decoded == 0) return t.k_ra8_ok;
 
     const text = internSpan(ctx, source, source_len, event.markup);
-    const node = fw_rabook_add_text(ctx, text);
+    const node = compile.fw_rabook_add_text(ctx, text);
     if (node == t.k_book_nil) return t.k_ra8_err_no_mem;
 
     const parent_level = event.depth - selected_depth - 1;
@@ -286,7 +281,7 @@ fn emitSubtree(
 }
 
 /// Test-only seam exercising subtree selection without public validation.
-pub export fn priv_ra8_rabook_xml_select_unvalidated_test(
+pub fn priv_ra8_rabook_xml_select_unvalidated_test(
     source: ?[*]const u8,
     source_len: usize,
     ws: *t.XmlShimWorkspace,
@@ -296,7 +291,7 @@ pub export fn priv_ra8_rabook_xml_select_unvalidated_test(
 }
 
 /// Test-only seam exercising subtree emission without public validation or rollback.
-pub export fn priv_ra8_rabook_xml_emit_unvalidated_test(
+pub fn priv_ra8_rabook_xml_emit_unvalidated_test(
     source: ?[*]const u8,
     source_len: usize,
     ctx: *t.Ctx,
@@ -308,7 +303,7 @@ pub export fn priv_ra8_rabook_xml_emit_unvalidated_test(
 }
 
 /// Validate XHTML, emit its `<body>` (or root) DOM subtree, and append a chapter.
-pub export fn fw_rabook_xml_parse_chapter(
+pub fn fw_rabook_xml_parse_chapter(
     xhtml_bytes_opt: ?[*]const u8,
     xhtml_len: usize,
     ctx_opt: ?*t.Ctx,
@@ -342,9 +337,9 @@ pub export fn fw_rabook_xml_parse_chapter(
         return t.k_ra8_err_no_mem;
     }
 
-    const title = fw_rabook_intern(ctx, chapter_title);
-    const href = fw_rabook_intern(ctx, chapter_href);
-    const chapter = fw_rabook_add_chapter(ctx, title, href, root);
+    const title = compile.fw_rabook_intern(ctx, chapter_title);
+    const href = compile.fw_rabook_intern(ctx, chapter_href);
+    const chapter = compile.fw_rabook_add_chapter(ctx, title, href, root);
     if (chapter == t.k_book_nil) {
         ctx.* = checkpoint;
         return t.k_ra8_err_no_mem;

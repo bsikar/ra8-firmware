@@ -5,7 +5,9 @@
 //! (`test_reflow_layout_flow_mcdc.c` port).
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("fw_reflow");
+extern const k_fixture_ahem: [1]u8;
+extern const k_fixture_ahem_len: u32;
 const u = @import("reflow_layout_test_util.zig");
 
 const k_page_poison: u32 = 0xFFFFFFFF;
@@ -99,7 +101,7 @@ test "reflow_register_face MC/DC: offset<0 || InitFont==0" {
     try std.testing.expectEqual(@as(u8, 0), u.s_eng.face_count);
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.reflow_register_face(&u.s_eng, 0, c.k_fixture_ahem, c.k_fixture_ahem_len),
+        c.reflow_register_face(&u.s_eng, 0, @ptrCast(&k_fixture_ahem), k_fixture_ahem_len),
     );
     try std.testing.expectEqual(@as(u8, 1), u.s_eng.face_count);
 

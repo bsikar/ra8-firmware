@@ -2,7 +2,91 @@
 //! `apps/shared_libs/fw_book/tests/src/test_ra8_widget_book_grid.c`.
 
 const std = @import("std");
-const c = @import("c");
+const fw_core = @import("fw_core");
+
+const ra8_err_t = fw_core.err.ra8_err_t;
+const k_ra8_ok = fw_core.err.k_ra8_ok;
+const k_ra8_err_null_ptr = fw_core.err.k_ra8_err_null_ptr;
+const k_ra8_widget_ev_touch: u8 = 0;
+const k_ra8_widget_ev_button: u8 = 1;
+
+const Rect = extern struct {
+    x: i32 = 0,
+    y: i32 = 0,
+    w: i32 = 0,
+    h: i32 = 0,
+};
+
+const Paint = extern struct {
+    user: ?*anyopaque = null,
+    fill_rect: ?*const fn (?*anyopaque, i32, i32, i32, i32, u32) callconv(.c) void = null,
+    draw_text: ?*const fn (?*anyopaque, i32, i32, [*:0]const u8, u32, u32) callconv(.c) void = null,
+    text_size: ?*const fn (?*anyopaque, [*:0]const u8, *i32, *i32) callconv(.c) void = null,
+    draw_text_face: ?*const fn (?*anyopaque, i32, i32, [*:0]const u8, u8, u32, u32) callconv(.c) void = null,
+    text_size_face: ?*const fn (?*anyopaque, [*:0]const u8, u8, *i32, *i32) callconv(.c) void = null,
+    draw_text_style: ?*const fn (?*anyopaque, i32, i32, [*:0]const u8, u8, u8, u8, u32, u32) callconv(.c) void = null,
+    text_size_style: ?*const fn (?*anyopaque, [*:0]const u8, u8, u8, u8, *i32, *i32) callconv(.c) void = null,
+    draw_line: ?*const fn (?*anyopaque, i32, i32, i32, i32, u32) callconv(.c) void = null,
+    blit: ?*const fn (?*anyopaque, i32, i32, i32, i32, [*]const u8, i32, u8) callconv(.c) void = null,
+    push_clip: ?*const fn (?*anyopaque, i32, i32, i32, i32) callconv(.c) void = null,
+    pop_clip: ?*const fn (?*anyopaque) callconv(.c) void = null,
+    fill_rect_alpha: ?*const fn (?*anyopaque, i32, i32, i32, i32, u32, u8) callconv(.c) void = null,
+    caps: ?*const anyopaque = null,
+};
+
+const Event = extern struct {
+    kind: u8 = 0,
+    reserved: u8 = 0,
+    button_id: u16 = 0,
+    x: i32 = 0,
+    y: i32 = 0,
+};
+
+const Vtable = extern struct {
+    measure: ?*const fn (w: *Widget, avail_w: i32, avail_h: i32, out_w: *i32, out_h: *i32) callconv(.c) void = null,
+    render: ?*const fn (w: *Widget) callconv(.c) void = null,
+    on_input: ?*const fn (w: *Widget, event: *const Event) callconv(.c) bool = null,
+};
+
+const Widget = extern struct {
+    vt: ?*const Vtable = null,
+    ctx: ?*anyopaque = null,
+    rect: Rect = .{ .x = 0, .y = 0, .w = 0, .h = 0 },
+    fixed: i16 = 0,
+    flex: u16 = 0,
+    action_id: u16 = 0,
+    refresh: u8 = 0,
+    visible: bool = false,
+    dirty: bool = false,
+};
+
+const Book = extern struct {
+    title: ?[*:0]const u8 = null,
+    author: ?[*:0]const u8 = null,
+    cover: u32 = 0,
+    percent: u16 = 0,
+};
+
+const BookGrid = extern struct {
+    paint: ?*const Paint = null,
+    books: ?[*]const Book = null,
+    on_open: ?*const fn (w: *Widget, index: u16) callconv(.c) void = null,
+    bg: u32 = 0,
+    title_fg: u32 = 0,
+    author_fg: u32 = 0,
+    bar_track: u32 = 0,
+    bar_fill: u32 = 0,
+    count: u16 = 0,
+    cols: u16 = 0,
+    selected: u16 = 0,
+    pad: i16 = 0,
+    gap: i16 = 0,
+    label_h: i16 = 0,
+    bar_h: i16 = 0,
+};
+
+extern fn fw_widget_book_grid_vtable() callconv(.c) *const Vtable;
+extern fn fw_widget_book_grid_init(w: ?*Widget, grid: ?*BookGrid) callconv(.c) ra8_err_t;
 
 const t_bar_w: i16 = 100;
 const t_row_w: i16 = 120;
@@ -43,7 +127,7 @@ fn mockPaintFill(user: ?*anyopaque, x: i32, y: i32, w: i32, h: i32, color: u32) 
     m.last_fill_color = color;
 }
 
-fn mockPaintText(user: ?*anyopaque, x: i32, y: i32, str: [*c]const u8, fg: u32, bg: u32) callconv(.c) void {
+fn mockPaintText(user: ?*anyopaque, x: i32, y: i32, str: [*:0]const u8, fg: u32, bg: u32) callconv(.c) void {
     _ = bg;
     const m: *MockPaint = @ptrCast(@alignCast(user.?));
     m.text_calls += 1;
@@ -53,15 +137,15 @@ fn mockPaintText(user: ?*anyopaque, x: i32, y: i32, str: [*c]const u8, fg: u32, 
     m.last_text_fg = fg;
 }
 
-fn mockPaintSize(user: ?*anyopaque, str: [*c]const u8, out_w: [*c]i32, out_h: [*c]i32) callconv(.c) void {
+fn mockPaintSize(user: ?*anyopaque, str: [*:0]const u8, out_w: *i32, out_h: *i32) callconv(.c) void {
     const m: *MockPaint = @ptrCast(@alignCast(user.?));
     const slen = std.mem.len(str);
-    out_w[0] = @as(i32, @intCast(slen)) * m.glyph_w;
-    out_h[0] = m.glyph_h;
+    out_w.* = @as(i32, @intCast(slen)) * m.glyph_w;
+    out_h.* = m.glyph_h;
 }
 
-fn makePaint(m: *MockPaint, with_measure: bool) c.fw_widget_paint_t {
-    var p: c.fw_widget_paint_t = .{};
+fn makePaint(m: *MockPaint, with_measure: bool) Paint {
+    var p: Paint = .{ .user = null, .fill_rect = null, .draw_text = null, .text_size = null };
     p.user = m;
     p.fill_rect = mockPaintFill;
     p.draw_text = mockPaintText;
@@ -72,21 +156,21 @@ fn makePaint(m: *MockPaint, with_measure: bool) c.fw_widget_paint_t {
 var s_bg_open_calls: u32 = 0;
 var s_bg_open_idx: u16 = t_idx_unset;
 
-fn testBgOnOpen(w: [*c]c.fw_widget_t, index: u16) callconv(.c) void {
+fn testBgOnOpen(w: *Widget, index: u16) callconv(.c) void {
     _ = w;
     s_bg_open_calls += 1;
     s_bg_open_idx = index;
 }
 
-const k_books = [_]c.fw_widget_book_t{
+const k_books = [_]Book{
     .{ .title = "Dune", .author = "Herbert", .cover = 0x00806040, .percent = 42 },
     .{ .title = "1984", .author = "Orwell", .cover = 0x00404060, .percent = 100 },
 };
 
-fn makeGrid(paint: *const c.fw_widget_paint_t) c.fw_widget_book_grid_t {
+fn makeGrid(paint: *const Paint) BookGrid {
     return .{
         .paint = paint,
-        .books = &k_books[0],
+        .books = &k_books,
         .count = 2,
         .cols = 2,
         .bg = t_argb_bg,
@@ -105,11 +189,11 @@ test "fw_widget_book_grid: background + cards" {
     var mp: MockPaint = .{ .glyph_w = 8, .glyph_h = 16 };
     const paint = makePaint(&mp, true);
     var g = makeGrid(&paint);
-    var w: c.fw_widget_t = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_widget_book_grid_init(&w, &g));
+    var w: Widget = .{};
+    try std.testing.expectEqual(k_ra8_ok, fw_widget_book_grid_init(&w, &g));
     w.rect = .{ .x = 0, .y = 0, .w = t_wide_w, .h = t_row_w };
 
-    w.vt.*.render.?(&w);
+    w.vt.?.render.?(&w);
     try std.testing.expectEqual(@as(u32, 7), mp.fill_calls);
     try std.testing.expectEqual(@as(u32, 4), mp.text_calls);
 }
@@ -118,41 +202,41 @@ test "fw_widget_book_grid: short cell + zero progress" {
     var mp: MockPaint = .{ .glyph_w = 8, .glyph_h = 16 };
     const paint = makePaint(&mp, true);
 
-    const one: c.fw_widget_book_t = .{
+    const one: Book = .{
         .title = "T",
         .author = null,
         .cover = 0x00112233,
         .percent = 0,
     };
     var g = makeGrid(&paint);
-    g.books = &one;
+    g.books = @ptrCast(&one);
     g.count = 1;
     g.cols = 0;
-    var w: c.fw_widget_t = .{};
-    _ = c.fw_widget_book_grid_init(&w, &g);
+    var w: Widget = .{};
+    _ = fw_widget_book_grid_init(&w, &g);
     w.rect = .{ .x = 0, .y = 0, .w = t_bar_w, .h = t_card_h };
 
-    w.vt.*.render.?(&w);
+    w.vt.?.render.?(&w);
     try std.testing.expectEqual(@as(u32, 2), mp.fill_calls);
     try std.testing.expectEqual(@as(u32, 1), mp.text_calls);
 
     var mp2: MockPaint = .{ .glyph_w = 8, .glyph_h = 16 };
     var pnf = makePaint(&mp2, true);
     pnf.fill_rect = null;
-    const full: c.fw_widget_book_t = .{
+    const full: Book = .{
         .title = "F",
         .author = null,
         .cover = 0x00112233,
         .percent = 100,
     };
     var gnf = makeGrid(&pnf);
-    gnf.books = &full;
+    gnf.books = @ptrCast(&full);
     gnf.count = 1;
     gnf.cols = 1;
-    var wnf: c.fw_widget_t = .{};
-    _ = c.fw_widget_book_grid_init(&wnf, &gnf);
+    var wnf: Widget = .{};
+    _ = fw_widget_book_grid_init(&wnf, &gnf);
     wnf.rect = .{ .x = 0, .y = 0, .w = t_bar_w, .h = t_row_w };
-    wnf.vt.*.render.?(&wnf);
+    wnf.vt.?.render.?(&wnf);
     try std.testing.expectEqual(@as(u32, 0), mp2.fill_calls);
 }
 
@@ -163,22 +247,22 @@ test "fw_widget_book_grid: card touch routing" {
     const paint = makePaint(&mp, true);
     var g = makeGrid(&paint);
     g.on_open = testBgOnOpen;
-    var w: c.fw_widget_t = .{};
-    _ = c.fw_widget_book_grid_init(&w, &g);
+    var w: Widget = .{};
+    _ = fw_widget_book_grid_init(&w, &g);
     w.rect = .{ .x = 0, .y = 0, .w = t_wide_w, .h = t_row_w };
 
-    const t1: c.fw_widget_event_t = .{ .kind = c.k_ra8_widget_ev_touch, .x = 150, .y = 60 };
-    try std.testing.expectEqual(true, w.vt.*.on_input.?(&w, &t1));
+    const t1: Event = .{ .kind = k_ra8_widget_ev_touch, .x = 150, .y = 60 };
+    try std.testing.expectEqual(true, w.vt.?.on_input.?(&w, &t1));
     try std.testing.expectEqual(@as(u16, 1), g.selected);
     try std.testing.expectEqual(@as(u32, 1), s_bg_open_calls);
     try std.testing.expectEqual(@as(u16, 1), s_bg_open_idx);
     try std.testing.expectEqual(true, w.dirty);
 
-    const gap: c.fw_widget_event_t = .{ .kind = c.k_ra8_widget_ev_touch, .x = 98, .y = 60 };
-    try std.testing.expectEqual(false, w.vt.*.on_input.?(&w, &gap));
+    const gap: Event = .{ .kind = k_ra8_widget_ev_touch, .x = 98, .y = 60 };
+    try std.testing.expectEqual(false, w.vt.?.on_input.?(&w, &gap));
 
-    const bev: c.fw_widget_event_t = .{ .kind = c.k_ra8_widget_ev_button };
-    try std.testing.expectEqual(false, w.vt.*.on_input.?(&w, &bev));
+    const bev: Event = .{ .kind = k_ra8_widget_ev_button };
+    try std.testing.expectEqual(false, w.vt.?.on_input.?(&w, &bev));
 }
 
 fn bookGridGuardArms() !void {
@@ -186,51 +270,51 @@ fn bookGridGuardArms() !void {
     var mp: MockPaint = .{ .glyph_w = 8, .glyph_h = 16 };
     var paint = makePaint(&mp, true);
     var g = makeGrid(&paint);
-    var w: c.fw_widget_t = .{};
-    _ = c.fw_widget_book_grid_init(&w, &g);
+    var w: Widget = .{};
+    _ = fw_widget_book_grid_init(&w, &g);
     w.rect = .{ .x = 0, .y = 0, .w = t_wide_w, .h = t_row_w };
 
     g.count = 0;
-    w.vt.*.render.?(&w);
+    w.vt.?.render.?(&w);
     try std.testing.expectEqual(@as(u32, 1), mp.fill_calls);
 
     mp = .{ .glyph_w = 8, .glyph_h = 16 };
     g.count = 2;
     g.books = null;
-    w.vt.*.render.?(&w);
+    w.vt.?.render.?(&w);
     try std.testing.expectEqual(@as(u32, 1), mp.fill_calls);
 
     mp = .{ .glyph_w = 8, .glyph_h = 16 };
-    g.books = &k_books[0];
+    g.books = &k_books;
     paint.draw_text = null;
-    w.vt.*.render.?(&w);
+    w.vt.?.render.?(&w);
     try std.testing.expectEqual(@as(u32, 0), mp.text_calls);
 
-    const t: c.fw_widget_event_t = .{ .kind = c.k_ra8_widget_ev_touch, .x = 150, .y = 60 };
+    const t: Event = .{ .kind = k_ra8_widget_ev_touch, .x = 150, .y = 60 };
     g.count = 0;
-    try std.testing.expectEqual(false, w.vt.*.on_input.?(&w, &t));
+    try std.testing.expectEqual(false, w.vt.?.on_input.?(&w, &t));
     g.count = 2;
     g.on_open = null;
-    try std.testing.expectEqual(true, w.vt.*.on_input.?(&w, &t));
+    try std.testing.expectEqual(true, w.vt.?.on_input.?(&w, &t));
     try std.testing.expectEqual(@as(u16, 1), g.selected);
     try std.testing.expectEqual(@as(u32, 0), s_bg_open_calls);
 
     mp = .{};
     g.paint = null;
-    w.vt.*.render.?(&w);
+    w.vt.?.render.?(&w);
     try std.testing.expectEqual(@as(u32, 0), mp.fill_calls);
     w.ctx = null;
-    w.vt.*.render.?(&w);
-    try std.testing.expectEqual(false, w.vt.*.on_input.?(&w, &t));
+    w.vt.?.render.?(&w);
+    try std.testing.expectEqual(false, w.vt.?.on_input.?(&w, &t));
 }
 
 test "fw_widget_book_grid: render + input + init guards" {
     try bookGridGuardArms();
 
-    var any: c.fw_widget_book_grid_t = .{};
-    var ww: c.fw_widget_t = .{};
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_widget_book_grid_init(null, &any));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_widget_book_grid_init(&ww, null));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_widget_book_grid_init(&ww, &any));
-    try std.testing.expect(ww.vt == c.fw_widget_book_grid_vtable());
+    var any: BookGrid = .{};
+    var ww: Widget = .{};
+    try std.testing.expectEqual(k_ra8_err_null_ptr, fw_widget_book_grid_init(null, &any));
+    try std.testing.expectEqual(k_ra8_err_null_ptr, fw_widget_book_grid_init(&ww, null));
+    try std.testing.expectEqual(k_ra8_ok, fw_widget_book_grid_init(&ww, &any));
+    try std.testing.expect(ww.vt == fw_widget_book_grid_vtable());
 }

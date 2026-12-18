@@ -6,14 +6,10 @@ apps/shared_libs/fw_book/inc/book_chunked.h
 apps/shared_libs/fw_book/inc/book_library.h
 apps/shared_libs/fw_book/inc/book_paged.h
 apps/shared_libs/fw_book/inc/book_stream.h
-apps/shared_libs/fw_book/src/book_stream_internal.h
 apps/shared_libs/fw_comic/inc/comic.h
 apps/shared_libs/fw_comic/inc/comic_tiles.h
 apps/shared_libs/fw_comic/inc/fw_rar.h
 apps/shared_libs/fw_comic/inc/fw_rar5.h
-apps/shared_libs/fw_comic/src/comic_internal.h
-apps/shared_libs/fw_comic/src/fw_rar5_internal.h
-apps/shared_libs/fw_comic/tests/inc/rar_fixture_layout.h
 apps/shared_libs/fw_compress/inc/fw_compress.h
 apps/shared_libs/fw_epub/inc/epub.h
 apps/shared_libs/fw_epub/inc/epub_miniz_alloc.h
@@ -44,13 +40,6 @@ apps/shared_libs/fw_reflow/inc/reflow_css.h
 apps/shared_libs/fw_reflow/inc/reflow_image.h
 apps/shared_libs/fw_reflow/inc/reflow_svg.h
 apps/shared_libs/fw_reflow/inc/reflow_types.h
-apps/shared_libs/fw_reflow/src/reflow_css_internal.h
-apps/shared_libs/fw_reflow/src/reflow_internal.h
-apps/shared_libs/fw_reflow/src/reflow_svg_internal.h
-apps/shared_libs/fw_reflow/src/reflow_tokenize_internal.h
-apps/shared_libs/fw_reflow/tests/inc/reflow_layout_test_util.h
-apps/shared_libs/fw_reflow/tests/inc/reflow_svg_test_util.h
-apps/shared_libs/fw_reflow/tests/inc/reflow_tokenize_test_util.h
 apps/shared_libs/fw_unarch/inc/unarch_gzip.h
 apps/shared_libs/fw_unarch/inc/unarch_io.h
 apps/shared_libs/fw_unarch/inc/unarch_tar.h
@@ -66,7 +55,6 @@ apps/shared_libs/fw_zoom/inc/zoom_book.h
 apps/shared_libs/fw_zoom/inc/zoom_mem.h
 apps/shared_libs/fw_zoom/inc/zoom_popup.h
 apps/shared_libs/fw_zoom/inc/zoom_tiles.h
-apps/shared_libs/fw_zoom/src/zoom_internal.h
 arch/armv8m/inc/ra8_boot_entry.h
 arch/armv8m/inc/ra8_exception.h
 arch/armv8m/inc/ra8_scb.h

@@ -5,7 +5,8 @@
 //! siblings (`reflow_v1_test_util.h` port).
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("fw_reflow");
+const test_build_options = @import("test_build_options");
 
 pub const k_test_viewport_w: u16 = 320;
 pub const k_test_viewport_h: u16 = 240;
@@ -39,18 +40,16 @@ pub const s_xhtml_styled = "<html><body><p>plain <b>bold</b> and <i>italic</i> m
 pub fn loadFont() bool {
     if (s_font_probed) return s_font_loaded;
     s_font_probed = true;
-    const result = c.internal_test_file_read(
-        c.RA8_TEST_REPO_ROOT ++ "/libs/fw_fonts/Literata-Regular.ttf",
-        &s_font_buf,
-        s_font_buf.len,
-        &s_font_staging,
-        s_font_staging.len,
-    );
-    if ((result.status != c.k_ra8_test_file_ok) or (result.transferred < 16)) {
+    const path = test_build_options.repo_root ++ "/libs/fw_fonts/Literata-Regular.ttf";
+    const slice = std.Io.Dir.cwd().readFile(std.testing.io, path, &s_font_buf) catch {
+        s_font_loaded = false;
+        return false;
+    };
+    if (slice.len < 16) {
         s_font_loaded = false;
         return false;
     }
-    s_font_len = result.transferred;
+    s_font_len = slice.len;
     s_font_loaded = true;
     return true;
 }

@@ -6,7 +6,7 @@
 
 const std = @import("std");
 const testing = std.testing;
-const c = @import("c");
+const c = @import("fw_reflow");
 
 const k_tt_font_px: i32 = 24;
 const k_tt_advance_px: i32 = 16;

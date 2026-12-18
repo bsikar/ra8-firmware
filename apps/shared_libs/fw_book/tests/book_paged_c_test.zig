@@ -2,7 +2,20 @@
 //! `apps/shared_libs/fw_book/tests/src/test_book_paged.c`.
 
 const std = @import("std");
-const c = @import("c");
+const fw_core = @import("fw_core");
+const fw_book = @import("fw_book");
+
+const ra8_err_t = fw_core.err.ra8_err_t;
+const k_ra8_ok = fw_core.err.k_ra8_ok;
+const k_ra8_err_invalid_arg = fw_core.err.k_ra8_err_invalid_arg;
+const k_ra8_err_invalid_state = fw_core.err.k_ra8_err_invalid_state;
+const k_ra8_err_invalid_size = fw_core.err.k_ra8_err_invalid_size;
+const k_ra8_err_out_of_range = fw_core.err.k_ra8_err_out_of_range;
+const k_ra8_err_range_check_failed = fw_core.err.k_ra8_err_range_check_failed;
+const k_ra8_err_null_ptr = fw_core.err.k_ra8_err_null_ptr;
+const k_ra8_err_hw_timeout = fw_core.err.k_ra8_err_hw_timeout;
+const k_ra8_err_validation_failed = fw_core.err.k_ra8_err_validation_failed;
+const fw_mem = @import("fw_mem");
 
 const pb_long_run_chars: u32 = 253;
 const pb_node_ch2_h1_text: u32 = 7;
@@ -31,12 +44,12 @@ fn pbookCrc32(data: []const u8) u32 {
 }
 
 const PBook = extern struct {
-    hdr: c.book_header_t = .{},
-    chapters: [2]c.book_chapter_t = @splat(.{}),
-    nodes: [pb_node_count]c.book_node_t = @splat(.{}),
-    attrs: [1]c.book_attr_t = @splat(.{}),
-    stylesheets: [1]c.book_stylesheet_t = @splat(.{}),
-    images: [1]c.book_image_t = @splat(.{}),
+    hdr: fw_book.BookHeader = .{},
+    chapters: [2]fw_book.BookChapter = @splat(.{}),
+    nodes: [pb_node_count]fw_book.BookNode = @splat(.{}),
+    attrs: [1]fw_book.BookAttr = @splat(.{}),
+    stylesheets: [1]fw_book.BookStylesheet = @splat(.{}),
+    images: [1]fw_book.BookImage = @splat(.{}),
     strings: [pb_strings_cap]u8 = @splat(0),
 };
 
@@ -51,7 +64,7 @@ fn pbookIntern(b: *PBook, cur: *u32, s: []const u8) u32 {
 fn pbookFillHeader(b: *PBook) void {
     b.* = .{};
     @memcpy(b.hdr.magic[0..8], "RABOOK1\x00");
-    b.hdr.format_version = c.k_book_format_version;
+    b.hdr.format_version = fw_book.k_book_format_version;
     b.hdr.total_size = @sizeOf(PBook);
 
     b.hdr.chapter_count = 2;
@@ -70,21 +83,21 @@ fn pbookFillHeader(b: *PBook) void {
     b.hdr.image_pool_size = 0;
 }
 
-fn pbookElem(name_off: u32, first_child: u32, next_sibling: u32) c.book_node_t {
+fn pbookElem(name_off: u32, first_child: u32, next_sibling: u32) fw_book.BookNode {
     return .{
-        .kind = c.k_book_node_element,
+        .kind = fw_book.k_book_node_element,
         .name_off = name_off,
         .first_child = first_child,
         .next_sibling = next_sibling,
     };
 }
 
-fn pbookText(text_off: u32) c.book_node_t {
+fn pbookText(text_off: u32) fw_book.BookNode {
     return .{
-        .kind = c.k_book_node_text,
+        .kind = fw_book.k_book_node_text,
         .text_off = text_off,
-        .first_child = c.k_book_nil,
-        .next_sibling = c.k_book_nil,
+        .first_child = fw_book.k_book_nil,
+        .next_sibling = fw_book.k_book_nil,
     };
 }
 
@@ -113,54 +126,54 @@ fn pbookSetup(b: *PBook) void {
     b.chapters[0].root_node = 0;
     b.chapters[1].root_node = pb_node_ch2_section;
 
-    b.nodes[0] = pbookElem(s_div, 1, c.k_book_nil);
+    b.nodes[0] = pbookElem(s_div, 1, fw_book.k_book_nil);
     b.nodes[1] = pbookElem(s_p, 2, 3);
     b.nodes[2] = pbookText(s_t0);
-    b.nodes[3] = pbookElem(s_p, 4, c.k_book_nil);
+    b.nodes[3] = pbookElem(s_p, 4, fw_book.k_book_nil);
     b.nodes[4] = pbookText(s_t1);
 
-    b.nodes[pb_node_ch2_section] = pbookElem(s_section, 6, c.k_book_nil);
+    b.nodes[pb_node_ch2_section] = pbookElem(s_section, 6, fw_book.k_book_nil);
     b.nodes[6] = pbookElem(s_h1, pb_node_ch2_h1_text, 8);
     b.nodes[pb_node_ch2_h1_text] = pbookText(s_t2);
-    b.nodes[8] = pbookElem(s_p, pb_node_ch2_para_text, c.k_book_nil);
+    b.nodes[8] = pbookElem(s_p, pb_node_ch2_para_text, fw_book.k_book_nil);
     b.nodes[pb_node_ch2_para_text] = pbookText(s_t3);
 
     b.attrs[0] = .{ .name_off = s_class, .value_off = s_main };
-    b.stylesheets[0] = .{ .source_off = 0, .scope_chapter = c.k_book_nil };
-    b.images[0] = .{ .id_off = 0, .format = c.k_book_image_gray4 };
-    b.hdr.cover_image_index = c.k_book_nil;
+    b.stylesheets[0] = .{ .source_off = 0, .scope_chapter = fw_book.k_book_nil };
+    b.images[0] = .{ .id_off = 0, .format = fw_book.k_book_image_gray4 };
+    b.hdr.cover_image_index = fw_book.k_book_nil;
 
     const bytes = std.mem.asBytes(b);
-    b.hdr.crc32_val = pbookCrc32(bytes[@sizeOf(c.book_header_t)..]);
+    b.hdr.crc32_val = pbookCrc32(bytes[@sizeOf(fw_book.BookHeader)..]);
 }
 
 var s_pbook_bytes: [*]const u8 = undefined;
 var s_pbook_len: u32 = 0;
 
-fn pbookRead(ctx: ?*anyopaque, offset: u64, buf: [*c]u8, len: u32) callconv(.c) c.ra8_err_t {
+fn pbookRead(ctx: ?*anyopaque, offset: u64, buf: [*c]u8, len: u32) callconv(.c) ra8_err_t {
     _ = ctx;
     if ((offset + @as(u64, len)) > @as(u64, s_pbook_len)) {
-        return c.k_ra8_err_out_of_range;
+        return k_ra8_err_out_of_range;
     }
     const off: usize = @intCast(offset);
     @memcpy(buf[0..len], s_pbook_bytes[off..][0..len]);
-    return c.k_ra8_ok;
+    return k_ra8_ok;
 }
 
 var s_pbook_fault_armed: bool = false;
 var s_pbook_fault_off: u32 = 0;
 
-fn pbookReadFault(ctx: ?*anyopaque, offset: u64, buf: [*c]u8, len: u32) callconv(.c) c.ra8_err_t {
+fn pbookReadFault(ctx: ?*anyopaque, offset: u64, buf: [*c]u8, len: u32) callconv(.c) ra8_err_t {
     _ = ctx;
     if (s_pbook_fault_armed and (offset >= @as(u64, s_pbook_fault_off))) {
-        return c.k_ra8_err_validation_failed;
+        return k_ra8_err_validation_failed;
     }
     if ((offset + @as(u64, len)) > @as(u64, s_pbook_len)) {
-        return c.k_ra8_err_out_of_range;
+        return k_ra8_err_out_of_range;
     }
     const off: usize = @intCast(offset);
     @memcpy(buf[0..len], s_pbook_bytes[off..][0..len]);
-    return c.k_ra8_ok;
+    return k_ra8_ok;
 }
 
 const pb_frame_bytes: u32 = 64;
@@ -168,70 +181,70 @@ const pb_frame_count: u32 = 8;
 const pb_buckets: u32 = 16;
 
 var s_pb_frames: [pb_frame_count * pb_frame_bytes]u8 = @splat(0);
-var s_pb_meta: [pb_frame_count]c.fw_vmem_frame_t = @splat(.{});
-var s_pb_keys: [pb_frame_count]c.fw_vmem_key_t = @splat(.{});
+var s_pb_meta: [pb_frame_count]fw_mem.keycache.Cell = @splat(.{});
+var s_pb_keys: [pb_frame_count]fw_mem.vmem.Key = @splat(.{});
 var s_pb_buckets: [pb_buckets]i32 = @splat(0);
 
 fn pbookBind(
-    psrc: *c.book_src_t,
-    vs: *c.ra8_vsource_t,
-    objs: *[1]c.ra8_vsource_obj_t,
-    vm: *c.fw_vmem_t,
+    psrc: *fw_book.BookSrc,
+    vs: *fw_mem.vsource.Registry,
+    objs: *[1]fw_mem.vsource.Obj,
+    vm: *fw_mem.vmem.State,
     out_oid: *u32,
 ) !void {
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_vsource_init(vs, objs, 1));
+    try std.testing.expectEqual(k_ra8_ok, fw_mem.vsource.init(vs, objs).code());
     var oid: u32 = 0;
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        c.ra8_vsource_add_paged(vs, pbookRead, null, 0, s_pbook_len, &oid),
+        k_ra8_ok,
+        fw_mem.vsource.addPaged(vs, pbookRead, null, 0, s_pbook_len, &oid).code(),
     );
 
-    const cfg: c.fw_vmem_cfg_t = .{
-        .frame_mem = &s_pb_frames[0],
+    const cfg: fw_mem.vmem.Cfg = .{
+        .frame_mem = &s_pb_frames,
         .frame_bytes = pb_frame_bytes,
         .frame_count = pb_frame_count,
-        .meta = &s_pb_meta[0],
-        .keys = &s_pb_keys[0],
-        .buckets = &s_pb_buckets[0],
+        .meta = &s_pb_meta,
+        .keys = &s_pb_keys,
+        .buckets = &s_pb_buckets,
         .bucket_count = pb_buckets,
-        .loader = c.ra8_vsource_loader,
+        .loader = fw_mem.vsourceLoader,
         .loader_ctx = vs,
     };
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_vmem_init(vm, &cfg));
+    try std.testing.expectEqual(k_ra8_ok, fw_mem.Pages.init(vm, &cfg).code());
 
-    var bound: c.book_src_t = .{};
+    var bound: fw_book.BookSrc = .{};
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        c.book_src_paged(&bound, vm, oid, pb_frame_bytes, s_pbook_len),
+        k_ra8_ok,
+        fw_book.book_src_paged(&bound, vm, oid, pb_frame_bytes, s_pbook_len),
     );
     psrc.* = bound;
     out_oid.* = oid;
 }
 
-fn pbookBindGuardVectors(vm: *c.fw_vmem_t, oid: u32) !void {
-    var bad: c.book_src_t = .{};
+fn pbookBindGuardVectors(vm: *fw_mem.vmem.State, oid: u32) !void {
+    var bad: fw_book.BookSrc = .{};
     try std.testing.expectEqual(
-        c.k_ra8_err_null_ptr,
-        c.book_src_paged(null, vm, oid, pb_frame_bytes, s_pbook_len),
+        k_ra8_err_null_ptr,
+        fw_book.book_src_paged(null, vm, oid, pb_frame_bytes, s_pbook_len),
     );
     try std.testing.expectEqual(
-        c.k_ra8_err_null_ptr,
-        c.book_src_paged(&bad, null, oid, pb_frame_bytes, s_pbook_len),
+        k_ra8_err_null_ptr,
+        fw_book.book_src_paged(&bad, null, oid, pb_frame_bytes, s_pbook_len),
     );
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_size,
-        c.book_src_paged(&bad, vm, oid, pb_frame_bytes, 0),
+        k_ra8_err_invalid_size,
+        fw_book.book_src_paged(&bad, vm, oid, pb_frame_bytes, 0),
     );
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_size,
-        c.book_src_paged(&bad, vm, oid, 1, s_pbook_len),
+        k_ra8_err_invalid_size,
+        fw_book.book_src_paged(&bad, vm, oid, 1, s_pbook_len),
     );
 }
 
 fn pbookCompareChapter(
-    book: *const PBook,
-    rsrc: *const c.book_src_t,
-    psrc: *const c.book_src_t,
+    b_inst: *const PBook,
+    rsrc: *const fw_book.BookSrc,
+    psrc: *const fw_book.BookSrc,
     ch: u32,
 ) !void {
     var legacy: [pb_render_cap]u8 = @splat(0);
@@ -241,9 +254,9 @@ fn pbookCompareChapter(
     var r_len: usize = 0;
     var p_len: usize = 0;
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.book_chapter_text(book, ch, &legacy[0], legacy.len, &l_len));
-    try std.testing.expectEqual(c.k_ra8_ok, c.book_chapter_text_src(rsrc, ch, &res[0], res.len, &r_len));
-    try std.testing.expectEqual(c.k_ra8_ok, c.book_chapter_text_src(psrc, ch, &pag[0], pag.len, &p_len));
+    try std.testing.expectEqual(k_ra8_ok, fw_book.book_chapter_text(@ptrCast(b_inst), ch, @ptrCast(&legacy), legacy.len, &l_len));
+    try std.testing.expectEqual(k_ra8_ok, fw_book.book_chapter_text_src(rsrc, ch, @ptrCast(&res), res.len, &r_len));
+    try std.testing.expectEqual(k_ra8_ok, fw_book.book_chapter_text_src(psrc, ch, @ptrCast(&pag), pag.len, &p_len));
 
     try std.testing.expect(l_len > 0);
     try std.testing.expectEqual(l_len, r_len);
@@ -253,84 +266,84 @@ fn pbookCompareChapter(
 }
 
 test "book paged chapter text == resident" {
-    var book: PBook = undefined;
-    pbookSetup(&book);
-    s_pbook_bytes = std.mem.asBytes(&book).ptr;
+    var b_inst: PBook = undefined;
+    pbookSetup(&b_inst);
+    s_pbook_bytes = std.mem.asBytes(&b_inst).ptr;
     s_pbook_len = @sizeOf(PBook);
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.book_validate(&book, @sizeOf(PBook)));
+    try std.testing.expectEqual(k_ra8_ok, fw_book.book_validate(&b_inst, @sizeOf(PBook)));
 
-    var rsrc: c.book_src_t = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.book_src_resident(&rsrc, &book, @sizeOf(PBook)));
+    var rsrc: fw_book.BookSrc = .{};
+    try std.testing.expectEqual(k_ra8_ok, fw_book.book_src_resident(&rsrc, &b_inst, @sizeOf(PBook)));
 
-    var objs: [1]c.ra8_vsource_obj_t = @splat(.{});
-    var vs: c.ra8_vsource_t = .{};
-    var vm: c.fw_vmem_t = .{};
-    var psrc: c.book_src_t = .{};
+    var objs: [1]fw_mem.vsource.Obj = @splat(.{});
+    var vs: fw_mem.vsource.Registry = .{};
+    var vm: fw_mem.vmem.State = .{};
+    var psrc: fw_book.BookSrc = .{};
     var oid: u32 = 0;
     try pbookBind(&psrc, &vs, &objs, &vm, &oid);
     try pbookBindGuardVectors(&vm, oid);
 
-    for (0..book.hdr.chapter_count) |ch| {
-        try pbookCompareChapter(&book, &rsrc, &psrc, @intCast(ch));
+    for (0..b_inst.hdr.chapter_count) |ch| {
+        try pbookCompareChapter(&b_inst, &rsrc, &psrc, @intCast(ch));
     }
 
     var hits: u32 = 0;
     var miss: u32 = 0;
     var evic: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_vmem_stats(&vm, &hits, &miss, &evic));
+    try std.testing.expectEqual(k_ra8_ok, fw_mem.Pages.stats(&vm, &hits, &miss, &evic).code());
     try std.testing.expect(miss > 0);
     try std.testing.expect(evic > 0);
 
     var tiny: [1]u8 = @splat(0);
     var tlen: usize = 0;
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_size,
-        c.book_chapter_text_src(&psrc, 0, &tiny[0], tiny.len, &tlen),
+        k_ra8_err_invalid_size,
+        fw_book.book_chapter_text_src(&psrc, 0, &tiny, tiny.len, &tlen),
     );
 }
 
 test "book paged source guards" {
-    var book: PBook = undefined;
-    pbookSetup(&book);
+    var b_inst: PBook = undefined;
+    pbookSetup(&b_inst);
 
-    var rsrc: c.book_src_t = .{};
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.book_src_resident(null, &book, @sizeOf(PBook)));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.book_src_resident(&rsrc, null, @sizeOf(PBook)));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_size, c.book_src_resident(&rsrc, &book, 0));
-    try std.testing.expectEqual(c.k_ra8_ok, c.book_src_resident(&rsrc, &book, @sizeOf(PBook)));
+    var rsrc: fw_book.BookSrc = .{};
+    try std.testing.expectEqual(k_ra8_err_null_ptr, fw_book.book_src_resident(null, &b_inst, @sizeOf(PBook)));
+    try std.testing.expectEqual(k_ra8_err_null_ptr, fw_book.book_src_resident(&rsrc, null, @sizeOf(PBook)));
+    try std.testing.expectEqual(k_ra8_err_invalid_size, fw_book.book_src_resident(&rsrc, &b_inst, 0));
+    try std.testing.expectEqual(k_ra8_ok, fw_book.book_src_resident(&rsrc, &b_inst, @sizeOf(PBook)));
 
     var dst: [16]u8 = @splat(0);
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.book_src_read(null, 0, &dst[0], 1));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.book_src_read(&rsrc, 0, null, 1));
-    try std.testing.expectEqual(c.k_ra8_err_out_of_range, c.book_src_read(&rsrc, @sizeOf(PBook), &dst[0], 1));
-    try std.testing.expectEqual(c.k_ra8_ok, c.book_src_read(&rsrc, 0, &dst[0], 8));
+    try std.testing.expectEqual(k_ra8_err_null_ptr, fw_book.book_src_read(null, 0, &dst[0], 1));
+    try std.testing.expectEqual(k_ra8_err_null_ptr, fw_book.book_src_read(&rsrc, 0, null, 1));
+    try std.testing.expectEqual(k_ra8_err_out_of_range, fw_book.book_src_read(&rsrc, @sizeOf(PBook), &dst[0], 1));
+    try std.testing.expectEqual(k_ra8_ok, fw_book.book_src_read(&rsrc, 0, &dst[0], 8));
     try std.testing.expectEqualStrings("RABOOK1", dst[0..7]);
-    try std.testing.expectEqual(c.k_ra8_ok, c.book_src_read(&rsrc, 0, &dst[0], 0));
+    try std.testing.expectEqual(k_ra8_ok, fw_book.book_src_read(&rsrc, 0, &dst[0], 0));
 
     var out: [pb_name_cap]u8 = @splat(0);
     var len: usize = 0;
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.book_chapter_text_src(null, 0, &out[0], out.len, &len));
+    try std.testing.expectEqual(k_ra8_err_null_ptr, fw_book.book_chapter_text_src(null, 0, @ptrCast(&out), out.len, &len));
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_arg,
-        c.book_chapter_text_src(&rsrc, book.hdr.chapter_count, &out[0], out.len, &len),
+        k_ra8_err_invalid_arg,
+        fw_book.book_chapter_text_src(&rsrc, b_inst.hdr.chapter_count, @ptrCast(&out), out.len, &len),
     );
 }
 
 const PLBook = extern struct {
-    hdr: c.book_header_t = .{},
-    chapters: [1]c.book_chapter_t = @splat(.{}),
-    nodes: [2]c.book_node_t = @splat(.{}),
-    attrs: [1]c.book_attr_t = @splat(.{}),
-    stylesheets: [1]c.book_stylesheet_t = @splat(.{}),
-    images: [1]c.book_image_t = @splat(.{}),
+    hdr: fw_book.BookHeader = .{},
+    chapters: [1]fw_book.BookChapter = @splat(.{}),
+    nodes: [2]fw_book.BookNode = @splat(.{}),
+    attrs: [1]fw_book.BookAttr = @splat(.{}),
+    stylesheets: [1]fw_book.BookStylesheet = @splat(.{}),
+    images: [1]fw_book.BookImage = @splat(.{}),
     strings: [pb_long_strings_cap]u8 = @splat(0),
 };
 
 fn plbookFillHeader(b: *PLBook) void {
     b.* = .{};
     @memcpy(b.hdr.magic[0..8], "RABOOK1\x00");
-    b.hdr.format_version = c.k_book_format_version;
+    b.hdr.format_version = fw_book.k_book_format_version;
     b.hdr.total_size = @sizeOf(PLBook);
     b.hdr.chapter_count = 1;
     b.hdr.chapter_off = @offsetOf(PLBook, "chapters");
@@ -346,7 +359,7 @@ fn plbookFillHeader(b: *PLBook) void {
     b.hdr.string_size = @sizeOf(@TypeOf(b.strings));
     b.hdr.image_pool_off = @offsetOf(PLBook, "strings");
     b.hdr.image_pool_size = 0;
-    b.hdr.cover_image_index = c.k_book_nil;
+    b.hdr.cover_image_index = fw_book.k_book_nil;
 }
 
 fn plbookSetup(b: *PLBook) !void {
@@ -373,28 +386,28 @@ fn plbookSetup(b: *PLBook) !void {
     try std.testing.expect(cur <= b.strings.len);
 
     b.chapters[0].root_node = 0;
-    b.nodes[0] = pbookElem(s_div, 1, c.k_book_nil);
+    b.nodes[0] = pbookElem(s_div, 1, fw_book.k_book_nil);
     b.nodes[1] = pbookText(s_run);
 
     const bytes = std.mem.asBytes(b);
-    b.hdr.crc32_val = pbookCrc32(bytes[@sizeOf(c.book_header_t)..]);
+    b.hdr.crc32_val = pbookCrc32(bytes[@sizeOf(fw_book.BookHeader)..]);
 }
 
 test "book paged long text run == resident" {
     var b: PLBook = undefined;
     try plbookSetup(&b);
-    try std.testing.expectEqual(c.k_ra8_ok, c.book_validate(&b, @sizeOf(PLBook)));
+    try std.testing.expectEqual(k_ra8_ok, fw_book.book_validate(&b, @sizeOf(PLBook)));
 
     s_pbook_bytes = std.mem.asBytes(&b).ptr;
     s_pbook_len = @sizeOf(PLBook);
 
-    var rsrc: c.book_src_t = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.book_src_resident(&rsrc, &b, @sizeOf(PLBook)));
+    var rsrc: fw_book.BookSrc = .{};
+    try std.testing.expectEqual(k_ra8_ok, fw_book.book_src_resident(&rsrc, &b, @sizeOf(PLBook)));
 
-    var objs: [1]c.ra8_vsource_obj_t = @splat(.{});
-    var vs: c.ra8_vsource_t = .{};
-    var vm: c.fw_vmem_t = .{};
-    var psrc: c.book_src_t = .{};
+    var objs: [1]fw_mem.vsource.Obj = @splat(.{});
+    var vs: fw_mem.vsource.Registry = .{};
+    var vm: fw_mem.vmem.State = .{};
+    var psrc: fw_book.BookSrc = .{};
     var oid: u32 = 0;
     try pbookBind(&psrc, &vs, &objs, &vm, &oid);
 
@@ -402,64 +415,64 @@ test "book paged long text run == resident" {
     var pag: [pb_render_cap]u8 = @splat(0);
     var r_len: usize = 0;
     var p_len: usize = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.book_chapter_text_src(&rsrc, 0, &res[0], res.len, &r_len));
-    try std.testing.expectEqual(c.k_ra8_ok, c.book_chapter_text_src(&psrc, 0, &pag[0], pag.len, &p_len));
+    try std.testing.expectEqual(k_ra8_ok, fw_book.book_chapter_text_src(&rsrc, 0, @ptrCast(&res), res.len, &r_len));
+    try std.testing.expectEqual(k_ra8_ok, fw_book.book_chapter_text_src(&psrc, 0, @ptrCast(&pag), pag.len, &p_len));
     try std.testing.expect(r_len > 255);
     try std.testing.expectEqual(r_len, p_len);
     try std.testing.expectEqualSlices(u8, res[0..r_len], pag[0..r_len]);
 }
 
 test "book paged read faults propagate" {
-    var book: PBook = undefined;
-    pbookSetup(&book);
-    s_pbook_bytes = std.mem.asBytes(&book).ptr;
+    var b_inst: PBook = undefined;
+    pbookSetup(&b_inst);
+    s_pbook_bytes = std.mem.asBytes(&b_inst).ptr;
     s_pbook_len = @sizeOf(PBook);
 
-    var orphan: c.book_src_t = .{};
+    var orphan: fw_book.BookSrc = .{};
     orphan.size = s_pbook_len;
     var dst: [8]u8 = @splat(0);
     try std.testing.expectEqual(
-        c.k_ra8_err_invalid_state,
-        c.book_src_read(&orphan, 0, &dst[0], dst.len),
+        k_ra8_err_invalid_state,
+        fw_book.book_src_read(&orphan, 0, &dst[0], dst.len),
     );
 
     s_pbook_fault_armed = false;
     s_pbook_fault_off = pb_frame_bytes * 2;
     defer s_pbook_fault_armed = false;
 
-    var objs: [1]c.ra8_vsource_obj_t = @splat(.{});
-    var vs: c.ra8_vsource_t = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_vsource_init(&vs, &objs, 1));
+    var objs: [1]fw_mem.vsource.Obj = @splat(.{});
+    var vs: fw_mem.vsource.Registry = .{};
+    try std.testing.expectEqual(k_ra8_ok, fw_mem.vsource.init(&vs, &objs).code());
     var oid: u32 = 0;
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        c.ra8_vsource_add_paged(&vs, pbookReadFault, null, 0, @sizeOf(PBook), &oid),
+        k_ra8_ok,
+        fw_mem.vsource.addPaged(&vs, pbookReadFault, null, 0, @sizeOf(PBook), &oid).code(),
     );
 
-    const cfg: c.fw_vmem_cfg_t = .{
-        .frame_mem = &s_pb_frames[0],
+    const cfg: fw_mem.vmem.Cfg = .{
+        .frame_mem = &s_pb_frames,
         .frame_bytes = pb_frame_bytes,
         .frame_count = pb_frame_count,
-        .meta = &s_pb_meta[0],
-        .keys = &s_pb_keys[0],
-        .buckets = &s_pb_buckets[0],
+        .meta = &s_pb_meta,
+        .keys = &s_pb_keys,
+        .buckets = &s_pb_buckets,
         .bucket_count = pb_buckets,
-        .loader = c.ra8_vsource_loader,
+        .loader = fw_mem.vsourceLoader,
         .loader_ctx = &vs,
     };
-    var vm: c.fw_vmem_t = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_vmem_init(&vm, &cfg));
+    var vm: fw_mem.vmem.State = .{};
+    try std.testing.expectEqual(k_ra8_ok, fw_mem.Pages.init(&vm, &cfg).code());
 
-    var psrc: c.book_src_t = .{};
+    var psrc: fw_book.BookSrc = .{};
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        c.book_src_paged(&psrc, &vm, oid, pb_frame_bytes, @sizeOf(PBook)),
+        k_ra8_ok,
+        fw_book.book_src_paged(&psrc, &vm, oid, pb_frame_bytes, @sizeOf(PBook)),
     );
 
     s_pbook_fault_armed = true;
 
     var out: [pb_render_cap]u8 = @splat(0);
     var olen: usize = 0;
-    const e = c.book_chapter_text_src(&psrc, 0, &out[0], out.len, &olen);
-    try std.testing.expect(e != c.k_ra8_ok);
+    const e = fw_book.book_chapter_text_src(&psrc, 0, @ptrCast(&out), out.len, &olen);
+    try std.testing.expect(e != k_ra8_ok);
 }

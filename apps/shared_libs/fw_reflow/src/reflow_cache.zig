@@ -367,7 +367,7 @@ fn internal_cache_precheck(
     return k_ra8_ok;
 }
 
-pub export fn reflow_cache_size(
+pub fn reflow_cache_size(
     engine: ?*const ReflowEngine,
     out_bytes: ?*usize,
 ) callconv(.c) c_int {
@@ -381,7 +381,7 @@ pub export fn reflow_cache_size(
     return k_ra8_ok;
 }
 
-pub export fn reflow_cache_serialize(
+pub fn reflow_cache_serialize(
     engine: ?*const ReflowEngine,
     content: ?[*]const u8,
     content_len: usize,
@@ -423,7 +423,7 @@ pub export fn reflow_cache_serialize(
     return k_ra8_ok;
 }
 
-pub export fn reflow_cache_load(
+pub fn reflow_cache_load(
     engine: ?*ReflowEngine,
     content: ?[*]const u8,
     content_len: usize,

@@ -5,7 +5,15 @@
 //! (`test_reflow_corpus.c` port).
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("fw_reflow");
+const fw_epub = @import("fw_epub");
+const test_build_options = @import("test_build_options");
+const EpubMemMedia = extern struct {
+    data: ?[*]const u8,
+    size: usize,
+};
+extern fn epub_open(media: ?*const anyopaque, path: ?[*:0]const u8, out_book: ?*fw_epub.EpubBook) callconv(.c) u16;
+const k_ok_u16: u16 = 0;
 
 const MzZipArchive = extern struct {
     storage: [256]u8 align(16) = @splat(0),
@@ -45,7 +53,7 @@ var s_page_snap: [c.k_reflow_max_pages]c.reflow_page_t = std.mem.zeroes([c.k_ref
 var s_epub_buf: [k_c_epub_cap]u8 = @splat(0);
 var s_epub_size: usize = 0;
 var s_chapter: [k_c_chapter_cap]u8 = @splat(0);
-var s_book: c.epub_book_t = std.mem.zeroes(c.epub_book_t);
+var s_book: fw_epub.EpubBook = std.mem.zeroes(fw_epub.EpubBook);
 
 const s_corpus = [_][]const u8{
     "<h1>The Time Machine</h1><p>The Time Traveller (for so it will be " ++
@@ -60,15 +68,9 @@ const s_corpus = [_][]const u8{
 };
 
 fn loadFont() bool {
-    const result = c.internal_test_file_read(
-        c.RA8_TEST_REPO_ROOT ++ "/libs/fw_fonts/literata_latin1.ttf",
-        &s_font,
-        s_font.len,
-        &s_font_staging,
-        s_font_staging.len,
-    );
-    if (result.status != c.k_ra8_test_file_ok) return false;
-    s_font_len = result.transferred;
+    const p = test_build_options.repo_root ++ "/libs/fw_fonts/literata_latin1.ttf";
+    const slice = std.Io.Dir.cwd().readFile(std.testing.io, p, &s_font) catch return false;
+    s_font_len = slice.len;
     return s_font_len > 0;
 }
 
@@ -285,17 +287,17 @@ test "reflow_corpus: real EPUB container -> layout -> cache" {
     if (!loadFont()) return;
     try std.testing.expect(buildGutenbergEpub());
 
-    s_book = std.mem.zeroes(c.epub_book_t);
-    const media = c.epub_mem_media_t{ .data = &s_epub_buf, .size = s_epub_size };
-    try std.testing.expectEqual(c.k_ra8_ok, c.epub_open(&media, "the_time_machine.epub", &s_book));
+    s_book = std.mem.zeroes(fw_epub.EpubBook);
+    const media = EpubMemMedia{ .data = &s_epub_buf, .size = s_epub_size };
+    try std.testing.expectEqual(k_ok_u16, epub_open(&media, "the_time_machine.epub", &s_book));
 
     var chapters: u16 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.epub_get_chapter_count(&s_book, &chapters));
+    try std.testing.expectEqual(k_ok_u16, fw_epub.epub_get_chapter_count(&s_book, &chapters));
     try std.testing.expectEqual(@as(u16, 2), chapters);
 
     for (0..chapters) |i| {
         var got: usize = 0;
-        const err = c.epub_load_chapter(&s_book, @intCast(i), &s_chapter, k_c_chapter_cap - 1, &got);
+        const err = fw_epub.epub_load_chapter(&s_book, @intCast(i), &s_chapter, k_c_chapter_cap - 1, &got);
         try std.testing.expectEqual(c.k_ra8_ok, err);
         try std.testing.expect(got > 0);
         s_chapter[got] = 0;
@@ -306,13 +308,13 @@ test "reflow_corpus: real EPUB container -> layout -> cache" {
         try std.testing.expect(s_live.glyph_count > 0);
         try assertCacheIdentical(s_chapter[0..got]);
     }
-    try std.testing.expectEqual(c.k_ra8_ok, c.epub_close(&s_book));
+    try std.testing.expectEqual(k_ok_u16, fw_epub.epub_close(&s_book));
 }
 
 test "reflow_corpus: truncated EPUB rejected" {
     try std.testing.expect(buildGutenbergEpub());
-    s_book = std.mem.zeroes(c.epub_book_t);
-    const media = c.epub_mem_media_t{ .data = &s_epub_buf, .size = s_epub_size / 2 };
-    const err = c.epub_open(&media, "truncated.epub", &s_book);
+    s_book = std.mem.zeroes(fw_epub.EpubBook);
+    const media = EpubMemMedia{ .data = &s_epub_buf, .size = s_epub_size / 2 };
+    const err = epub_open(&media, "truncated.epub", &s_book);
     try std.testing.expect(err != c.k_ra8_ok);
 }

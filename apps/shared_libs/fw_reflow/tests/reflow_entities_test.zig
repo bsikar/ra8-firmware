@@ -5,7 +5,7 @@
 //! (`test_reflow_entities.c` port).
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("fw_reflow");
 
 const k_t_entity_rows: usize = 253;
 const k_t_cp_max: u32 = 0x10FFFF;
@@ -16,7 +16,7 @@ test "entity table invariants" {
 
     var prev: ?[:0]const u8 = null;
     for (0..rows) |i| {
-        var name_ptr: [*c]const u8 = null;
+        var name_ptr: [*]const u8 = undefined;
         var cp: u32 = 0;
         try std.testing.expect(c.priv_reflow_tok_entity_at(i, &name_ptr, &cp));
         const name = std.mem.span(@as([*:0]const u8, @ptrCast(name_ptr)));
@@ -30,7 +30,7 @@ test "entity table invariants" {
         prev = name;
     }
 
-    var out_name: [*c]const u8 = null;
+    var out_name: [*]const u8 = undefined;
     var out_cp: u32 = 0;
     try std.testing.expect(!c.priv_reflow_tok_entity_at(rows, &out_name, &out_cp));
 }
@@ -38,7 +38,7 @@ test "entity table invariants" {
 test "every entity row is reachable" {
     const rows = c.priv_reflow_tok_entity_count();
     for (0..rows) |i| {
-        var name_ptr: [*c]const u8 = null;
+        var name_ptr: [*]const u8 = undefined;
         var want: u32 = 0;
         try std.testing.expect(c.priv_reflow_tok_entity_at(i, &name_ptr, &want));
         const name = std.mem.span(@as([*:0]const u8, @ptrCast(name_ptr)));

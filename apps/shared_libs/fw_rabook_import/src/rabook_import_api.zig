@@ -1,50 +1,14 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Typed Zig module facade for `rabook_import` (no `export fn` emissions).
+//! Typed pure-Zig module facade for `fw_rabook_import` (no `export fn`, no `extern fn`).
 
 pub const t = @import("rabook_import_types");
+pub const core = @import("rabook_import.zig");
+pub const compiler = @import("rabook_import_compiler.zig").For(t.rabookCompileFromEpubPure);
 
-pub extern fn priv_rabook_import_crc_stream(
-    read_fn: ?t.RabookImportReadFn,
-    read_ctx: ?*anyopaque,
-    expected_size: u64,
-    buf: ?[*]u8,
-    cap: u32,
-    max_reads: u32,
-    out_size: ?*u32,
-    out_crc: ?*u32,
-) callconv(.c) t.ra8_err_t;
-
-pub extern fn rabook_import_crc_stream_test(
-    read_fn: ?t.RabookImportReadFn,
-    read_ctx: ?*anyopaque,
-    expected_size: u64,
-    buf: ?[*]u8,
-    cap: u32,
-    max_reads: u32,
-    out_size: ?*u32,
-    out_crc: ?*u32,
-) callconv(.c) t.ra8_err_t;
-
-pub extern fn rabook_import_open(
-    cfg: ?*const t.RabookImportCfg,
-    epub_path: ?[*:0]const u8,
-    out_cache_path: ?[*]u8,
-    cache_path_cap: u32,
-    out_outcome: ?*u8,
-) callconv(.c) t.ra8_err_t;
-
-pub extern fn rabook_import_compile_adapter(
-    compile_ctx: ?*anyopaque,
-    mount: ?*anyopaque,
-    epub_path: ?[*:0]const u8,
-    out_path: ?[*:0]const u8,
-) callconv(.c) t.ra8_err_t;
-
-pub extern fn rabook_import_compile_adapter_m33(
-    compile_ctx: ?*anyopaque,
-    mount: ?*anyopaque,
-    epub_path: ?[*:0]const u8,
-    out_path: ?[*:0]const u8,
-) callconv(.c) t.ra8_err_t;
+pub const priv_rabook_import_crc_stream = core.priv_rabook_import_crc_stream;
+pub const rabook_import_crc_stream_test = core.rabook_import_crc_stream_test;
+pub const rabook_import_open = core.rabook_import_open;
+pub const rabook_import_compile_adapter = compiler.rabook_import_compile_adapter;
+pub const rabook_import_compile_adapter_m33 = compiler.rabook_import_compile_adapter_m33;

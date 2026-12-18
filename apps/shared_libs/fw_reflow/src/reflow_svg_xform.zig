@@ -101,14 +101,14 @@ fn internal_uy(t: *const SvgXform, sy: i32) i32 {
 /// Test whether the user transform contains rotation or shear: either
 /// shear term non-zero means the fast-path primitives cannot represent the
 /// shape and callers must fall back to priv_ra8_svgp_map_point per vertex.
-pub export fn priv_ra8_svgp_has_rot(t: *const SvgXform) callconv(.c) bool {
+pub fn priv_ra8_svgp_has_rot(t: *const SvgXform) callconv(.c) bool {
     return (t.ub != 0.0) or (t.uc != 0.0);
 }
 
 /// Map a user-space point through the FULL affine, then viewBox->box. When
 /// the affine is axis-aligned (ub == 0 and uc == 0) the result is identical
 /// to (priv_ra8_svgp_mx, priv_ra8_svgp_my).
-pub export fn priv_ra8_svgp_map_point(t: *const SvgXform, ux: i32, uy: i32, fx: *i32, fy: *i32) callconv(.c) void {
+pub fn priv_ra8_svgp_map_point(t: *const SvgXform, ux: i32, uy: i32, fx: *i32, fy: *i32) callconv(.c) void {
     const pxf: f32 = ((@as(f32, @floatFromInt(ux)) * t.ua) + (@as(f32, @floatFromInt(uy)) * t.uc)) + t.ue;
     const pyf: f32 = ((@as(f32, @floatFromInt(ux)) * t.ub) + (@as(f32, @floatFromInt(uy)) * t.ud)) + t.uf;
     const px: i32 = @intFromFloat(pxf);
@@ -119,20 +119,20 @@ pub export fn priv_ra8_svgp_map_point(t: *const SvgXform, ux: i32, uy: i32, fx: 
 
 /// Map a user-space x coordinate to a framebuffer x coordinate:
 /// bx + (ux - vx) * bw / vw with 64-bit intermediates.
-pub export fn priv_ra8_svgp_mx(t: *const SvgXform, sx: i32) callconv(.c) i32 {
+pub fn priv_ra8_svgp_mx(t: *const SvgXform, sx: i32) callconv(.c) i32 {
     const ux = internal_ux(t, sx);
     return t.bx + @as(i32, @intCast(@divTrunc(@as(i64, ux - t.vx) * @as(i64, t.bw), @as(i64, t.vw))));
 }
 
 /// Map a user-space y coordinate to a framebuffer y coordinate:
 /// by + (uy - vy) * bh / vh with 64-bit intermediates.
-pub export fn priv_ra8_svgp_my(t: *const SvgXform, sy: i32) callconv(.c) i32 {
+pub fn priv_ra8_svgp_my(t: *const SvgXform, sy: i32) callconv(.c) i32 {
     const uy = internal_uy(t, sy);
     return t.by + @as(i32, @intCast(@divTrunc(@as(i64, uy - t.vy) * @as(i64, t.bh), @as(i64, t.vh))));
 }
 
 /// Scale a user-space length by the user x scale and the viewBox x ratio.
-pub export fn priv_ra8_svgp_sx(t: *const SvgXform, sw: i32) callconv(.c) i32 {
+pub fn priv_ra8_svgp_sx(t: *const SvgXform, sw: i32) callconv(.c) i32 {
     const uw: i32 = @intFromFloat(@as(f32, @floatFromInt(sw)) * t.ua);
     return @intCast(@divTrunc(@as(i64, uw) * @as(i64, t.bw), @as(i64, t.vw)));
 }
@@ -144,7 +144,7 @@ pub export fn priv_ra8_svgp_sx(t: *const SvgXform, sw: i32) callconv(.c) i32 {
 /// and a fraction. On return i.* points one past the last consumed byte.
 /// The accumulation order (v = v*10 + digit; frac /= 10; v += frac*digit)
 /// is the C one, kept so parsed values match the C port bit for bit.
-pub export fn priv_ra8_svgp_numf(s: [*]const u8, len: usize, i: *usize) callconv(.c) f32 {
+pub fn priv_ra8_svgp_numf(s: [*]const u8, len: usize, i: *usize) callconv(.c) f32 {
     while ((i.* < len) and (svg.priv_ra8_svgp_ws(s[i.*]) or (s[i.*] == ','))) {
         i.* += 1;
     }
@@ -339,7 +339,7 @@ fn internal_parse_xform(v: [*]const u8, vlen: usize) SvgUtf {
 
 /// Compose the `transform=` attribute found in tag[0..tlen) onto t's user
 /// affine in place. Without a `transform` attribute, t is unchanged.
-pub export fn priv_ra8_svgp_apply_xform(t: *SvgXform, tag: [*]const u8, tlen: usize) callconv(.c) void {
+pub fn priv_ra8_svgp_apply_xform(t: *SvgXform, tag: [*]const u8, tlen: usize) callconv(.c) void {
     var off: usize = 0;
     var vl: usize = 0;
     if (!svg.priv_ra8_svgp_attr(tag, tlen, "transform", &off, &vl)) {

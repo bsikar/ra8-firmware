@@ -22,6 +22,7 @@
 const std = @import("std");
 pub const wire = @import("book_stream_wire.zig");
 pub const chunked = @import("book_chunked.zig");
+pub const stream = @import("book_stream.zig");
 
 const BookChunked = chunked.BookChunked;
 const BookHeader = wire.BookHeader;
@@ -43,14 +44,9 @@ const FlatReadFn = *const fn (?*anyopaque, u64, [*]u8, u32) callconv(.c) ra8_err
 /// RA8FW-1248; this extern resolves against the archive now that the C TU
 /// is deleted -- the adapter's test module keeps stubbing the seam, so a
 /// direct import would collide with that stub).
-extern fn book_validate_stream_strict(
-    read: ?FlatReadFn,
-    read_ctx: ?*anyopaque,
-    source_size: u64,
-    scratch: ?[*]u8,
-    scratch_cap: u32,
-    out_header: ?*BookHeader,
-) ra8_err_t;
+pub const RealSeams = struct {
+    pub const book_validate_stream_strict = stream.book_validate_stream_strict;
+};
 
 /// Fixed span count used by strict alias validation: reader, chunk, scratch,
 /// staging, and table.
@@ -342,7 +338,66 @@ fn flatRead(opaque_ctx: ?*anyopaque, offset: u64, dst: ?[*]u8, len: u32) callcon
 /// strict validator. `chunk` receives one complete inflated chunk at a time;
 /// `scratch` is the independent bounded CRC workspace. No heap allocation or
 /// recursion is used; the reader is not thread-safe.
-pub export fn book_chunked_validate_strict(
+pub fn For(comptime Seams: type) type {
+    return struct {
+        pub fn book_chunked_validate_strict(
+            rd: ?*BookChunked,
+            chunk: ?[*]u8,
+            chunk_cap: u32,
+            scratch: ?[*]u8,
+            scratch_cap: u32,
+            out_header: ?*BookHeader,
+        ) callconv(.c) ra8_err_t {
+            if (out_header == null) {
+                return k_ra8_err_null_ptr;
+            }
+            const oh = out_header.?;
+            if (rd == null) {
+                oh.* = std.mem.zeroes(BookHeader);
+                return k_ra8_err_null_ptr;
+            }
+            const reader = rd.?;
+            if (outputIsAliased(reader, chunk, chunk_cap, scratch, scratch_cap, oh)) {
+                return k_ra8_err_invalid_arg;
+            }
+            oh.* = std.mem.zeroes(BookHeader);
+            if (chunk == null or scratch == null) {
+                return k_ra8_err_null_ptr;
+            }
+            if (chunk_cap == 0 or scratch_cap == 0) {
+                return k_ra8_err_invalid_size;
+            }
+            var err = validateReader(reader);
+            if (err != k_ra8_ok) {
+                return err;
+            }
+            if (chunk_cap < reader.chunk_bytes) {
+                return k_ra8_err_invalid_size;
+            }
+            err = validateWorkspaces(reader, chunk.?, reader.chunk_bytes, scratch.?, scratch_cap);
+            if (err != k_ra8_ok) {
+                return err;
+            }
+            var ctx = ChunkValidate{
+                .rd = reader,
+                .chunk = chunk.?,
+                .loaded_idx = 0,
+                .loaded_len = 0,
+                .loaded = false,
+            };
+            var validated = std.mem.zeroes(BookHeader);
+            err = Seams.book_validate_stream_strict(flatRead, &ctx, reader.inflated_total, scratch.?, scratch_cap, &validated);
+            if (err == k_ra8_ok) {
+                oh.* = validated;
+            }
+            return err;
+        }
+    };
+}
+
+const prod = For(RealSeams);
+
+pub fn book_chunked_validate_strict(
     rd: ?*BookChunked,
     chunk: ?[*]u8,
     chunk_cap: u32,
@@ -350,47 +405,5 @@ pub export fn book_chunked_validate_strict(
     scratch_cap: u32,
     out_header: ?*BookHeader,
 ) callconv(.c) ra8_err_t {
-    if (out_header == null) {
-        return k_ra8_err_null_ptr;
-    }
-    const oh = out_header.?;
-    if (rd == null) {
-        oh.* = std.mem.zeroes(BookHeader);
-        return k_ra8_err_null_ptr;
-    }
-    const reader = rd.?;
-    if (outputIsAliased(reader, chunk, chunk_cap, scratch, scratch_cap, oh)) {
-        return k_ra8_err_invalid_arg;
-    }
-    oh.* = std.mem.zeroes(BookHeader);
-    if (chunk == null or scratch == null) {
-        return k_ra8_err_null_ptr;
-    }
-    if (chunk_cap == 0 or scratch_cap == 0) {
-        return k_ra8_err_invalid_size;
-    }
-    var err = validateReader(reader);
-    if (err != k_ra8_ok) {
-        return err;
-    }
-    if (chunk_cap < reader.chunk_bytes) {
-        return k_ra8_err_invalid_size;
-    }
-    err = validateWorkspaces(reader, chunk.?, reader.chunk_bytes, scratch.?, scratch_cap);
-    if (err != k_ra8_ok) {
-        return err;
-    }
-    var ctx = ChunkValidate{
-        .rd = reader,
-        .chunk = chunk.?,
-        .loaded_idx = 0,
-        .loaded_len = 0,
-        .loaded = false,
-    };
-    var validated = std.mem.zeroes(BookHeader);
-    err = book_validate_stream_strict(flatRead, &ctx, reader.inflated_total, scratch.?, scratch_cap, &validated);
-    if (err == k_ra8_ok) {
-        oh.* = validated;
-    }
-    return err;
+    return prod.book_chunked_validate_strict(rd, chunk, chunk_cap, scratch, scratch_cap, out_header);
 }

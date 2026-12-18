@@ -6,7 +6,7 @@
 
 const std = @import("std");
 const testing = std.testing;
-const c = @import("c");
+const c = @import("fw_reflow");
 
 const k_t_mock_result: u32 = 0xDEADBEEF;
 
@@ -50,16 +50,16 @@ const s_ext_css = ".lead{color:#c80000}";
 
 fn cssStub(
     ctx: ?*anyopaque,
-    href: [*c]const u8,
-    href_len: u32,
-    out_bytes: [*c][*c]const u8,
-    out_len: [*c]usize,
+    href: [*]const u8,
+    href_len: c_uint,
+    out_bytes: ?*[*]const u8,
+    out_len: ?*usize,
 ) callconv(.c) c.ra8_err_t {
     _ = ctx;
     _ = href;
     _ = href_len;
-    out_bytes.* = s_ext_css;
-    out_len.* = s_ext_css.len;
+    out_bytes.?.* = s_ext_css;
+    out_len.?.* = s_ext_css.len;
     return c.k_ra8_ok;
 }
 

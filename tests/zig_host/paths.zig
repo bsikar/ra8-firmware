@@ -202,12 +202,9 @@ pub const common_include_dirs = [_][]const u8{
     "../libs/fw_wdt_supervisor/src",
     "../libs/ra8_board_ek_ra8d2/src",
     "../apps/shared_libs/fw_epub/src",
-    "../apps/shared_libs/fw_comic/src",
     "../apps/shared_libs/fw_unarch/src",
     "../apps/shared_libs/fw_jof/src",
     "../apps/shared_libs/fw_longstrip/src",
-    "../apps/shared_libs/fw_zoom/src",
-    "../apps/shared_libs/fw_reflow/src",
 };
 
 /// Attach generated `ra8_c6proto` compatibility headers (`esp_hosted_*`,

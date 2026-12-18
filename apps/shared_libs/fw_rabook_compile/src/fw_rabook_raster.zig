@@ -96,10 +96,7 @@ inline fn fw_webp_imgdec_bind(out: *ImgdecHandle, scratch: *t.ImgdecScratch) t.r
 }
 extern fn ra8_img_imgdec_bind(out: *ImgdecHandle, scratch: *t.ImgdecScratch) callconv(.c) t.ra8_err_t;
 
-extern fn fw_rabook_gray4_output_dims(src_w: u16, src_h: u16, max_edge: u16, out_w: *u16, out_h: *u16) callconv(.c) void;
-extern fn fw_rabook_gray4_downscale(src: [*]const u8, src_w: u16, src_h: u16, dst: [*]u8, dst_w: u16, dst_h: u16) callconv(.c) t.ra8_err_t;
-extern fn fw_rabook_gray4_encode(gray: [*]const u8, w: u16, h: u16, out: [*]u8, out_cap: u32, out_size: *u32) callconv(.c) t.ra8_err_t;
-extern fn fw_rabook_gray8_encode(gray: [*]const u8, w: u16, h: u16, out: [*]u8, out_cap: u32, out_size: *u32) callconv(.c) t.ra8_err_t;
+const gray4 = @import("fw_rabook_gray4.zig");
 
 fn packedToGray(frame: [*]u8, pixels: u32, step: u32) void {
     for (0..pixels) |i| {
@@ -115,7 +112,7 @@ fn outputDims(src_w: u16, src_h: u16, max_edge: u16) struct { w: u16, h: u16 } {
     if (max_edge == 0) return .{ .w = src_w, .h = src_h };
     var w: u16 = 0;
     var h: u16 = 0;
-    fw_rabook_gray4_output_dims(src_w, src_h, max_edge, &w, &h);
+    gray4.fw_rabook_gray4_output_dims(src_w, src_h, max_edge, &w, &h);
     return .{ .w = w, .h = h };
 }
 
@@ -135,7 +132,7 @@ fn scaleGray(
     const pixels: usize = @as(usize, out_w) * out_h;
     const dst = ws.gray orelse return t.k_ra8_err_no_mem;
     if (pixels > ws.gray_cap) return t.k_ra8_err_no_mem;
-    const rc = fw_rabook_gray4_downscale(src_gray, src_w, src_h, dst, out_w, out_h);
+    const rc = gray4.fw_rabook_gray4_downscale(src_gray, src_w, src_h, dst, out_w, out_h);
     if (rc == t.k_ra8_ok) out_gray.* = dst;
     return rc;
 }
@@ -151,9 +148,9 @@ fn encodeGray(
 ) t.ra8_err_t {
     const bounded_cap: u32 = @intCast(@min(encoded_cap, std.math.maxInt(u32)));
     if (pixel_format == t.k_book_pixfmt_gray8) {
-        return fw_rabook_gray8_encode(gray, w, h, encoded, bounded_cap, out_size);
+        return gray4.fw_rabook_gray8_encode(gray, w, h, encoded, bounded_cap, out_size);
     }
-    return fw_rabook_gray4_encode(gray, w, h, encoded, bounded_cap, out_size);
+    return gray4.fw_rabook_gray4_encode(gray, w, h, encoded, bounded_cap, out_size);
 }
 
 fn initMux(mux: *ImgdecMux, ws: *t.RasterWorkspace) t.ra8_err_t {
@@ -362,7 +359,7 @@ fn encodeSource(
 }
 
 /// Decode, optionally downscale, and pack an encoded raster image into gray4/gray8.
-pub export fn fw_rabook_raster_encode(
+pub fn fw_rabook_raster_encode(
     source_opt: ?[*]const u8,
     source_size: usize,
     max_edge: u16,

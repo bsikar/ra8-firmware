@@ -5,7 +5,14 @@
 //! through the heap-free reflow pipeline (`test_ra8_fs_font_reflow.c` port).
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("fw_reflow");
+const fw_core = @import("fw_core");
+const fw_fs = @import("fw_fs");
+const test_build_options = @import("test_build_options");
+extern fn fw_gfx_init(fb: ?*anyopaque, width: u16, height: u16, format: u8) callconv(.c) u16;
+extern fn fw_gfx_clear(color: u32) callconv(.c) u16;
+const k_ra8_gfx_format_argb8888: u8 = 4;
+const k_ok_u16: u16 = fw_core.err.k_ra8_ok;
 
 const k_bpb_off_bytes_per_sec: u32 = 11;
 const k_bpb_off_sec_per_clus: u32 = 13;
@@ -47,29 +54,29 @@ var s_font_len: u32 = 0;
 var s_fb: [@as(usize, k_fb_w) * @as(usize, k_fb_h)]u32 = @splat(0);
 var s_engine: c.reflow_t = std.mem.zeroes(c.reflow_t);
 
-fn memRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]u8) callconv(.c) c.ra8_err_t {
+fn memRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]u8) callconv(.c) u16 {
     const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
-    if ((lba + count) > d.block_count) return c.k_ra8_err_out_of_range;
+    if ((lba + count) > d.block_count) return fw_core.err.k_ra8_err_out_of_range;
     const off: usize = @as(usize, @intCast(lba)) * k_disk_block_size;
     const n: usize = @as(usize, count) * k_disk_block_size;
     @memcpy(buf[0..n], d.bytes[off .. off + n]);
-    return c.k_ra8_ok;
+    return k_ok_u16;
 }
 
-fn memWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]const u8) callconv(.c) c.ra8_err_t {
+fn memWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]const u8) callconv(.c) u16 {
     const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
-    if ((lba + count) > d.block_count) return c.k_ra8_err_out_of_range;
+    if ((lba + count) > d.block_count) return fw_core.err.k_ra8_err_out_of_range;
     const off: usize = @as(usize, @intCast(lba)) * k_disk_block_size;
     const n: usize = @as(usize, count) * k_disk_block_size;
     @memcpy(d.bytes[off .. off + n], buf[0..n]);
-    return c.k_ra8_ok;
+    return k_ok_u16;
 }
 
-fn memCapacity(ctx: ?*anyopaque, block_count: [*c]u64, block_size: [*c]u32) callconv(.c) c.ra8_err_t {
+fn memCapacity(ctx: ?*anyopaque, block_count: *u64, block_size: *u32) callconv(.c) u16 {
     const d: *MemDisk = @ptrCast(@alignCast(ctx.?));
-    block_count[0] = d.block_count;
-    block_size[0] = k_disk_block_size;
-    return c.k_ra8_ok;
+    block_count.* = d.block_count;
+    block_size.* = k_disk_block_size;
+    return k_ok_u16;
 }
 
 fn put16(p: [*]u8, off: u32, v: u16) void {
@@ -92,55 +99,48 @@ fn buildFat16Volume() void {
 }
 
 fn loadSrcFont() bool {
-    const result = c.internal_test_file_read(
-        c.RA8_TEST_REPO_ROOT ++ "/libs/fw_fonts/Literata-Regular.ttf",
-        &s_src_font,
-        k_font_cap,
-        &s_card_font,
-        k_font_cap,
-    );
-    if ((result.status != c.k_ra8_test_file_ok) or (result.transferred < 16)) {
-        return false;
-    }
-    s_font_len = @intCast(result.transferred);
+    const p = test_build_options.repo_root ++ "/libs/fw_fonts/Literata-Regular.ttf";
+    const slice = std.Io.Dir.cwd().readFile(std.testing.io, p, &s_src_font) catch return false;
+    if (slice.len < 16) return false;
+    s_font_len = @intCast(slice.len);
     return true;
 }
 
 fn fatReflowWriteReadFont() !void {
-    var backend = std.mem.zeroes(c.ra8_fs_backend_t);
+    var backend = std.mem.zeroes(fw_fs.Backend);
     backend.read_block = memRead;
     backend.write_block = memWrite;
     backend.get_capacity = memCapacity;
     backend.ctx = &s_disk;
 
     buildFat16Volume();
-    var mnt: ?*c.ra8_fs_mount_t = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_mount(&backend, &mnt));
+    var mnt: ?*fw_fs.Mount = null;
+    try std.testing.expectEqual(k_ok_u16, fw_fs.abi.ra8_fs_mount(&backend, &mnt));
 
-    var wf: ?*c.ra8_fs_file_t = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(mnt, "FONT.OTF", c.k_ra8_fs_mode_write, &wf));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write(wf, &s_src_font, s_font_len));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(wf));
+    var wf: ?*fw_fs.File = null;
+    try std.testing.expectEqual(k_ok_u16, fw_fs.abi.ra8_fs_open(mnt, "FONT.OTF", fw_fs.mode_write, &wf));
+    try std.testing.expectEqual(k_ok_u16, fw_fs.abi.ra8_fs_write(wf, &s_src_font, s_font_len));
+    try std.testing.expectEqual(k_ok_u16, fw_fs.abi.ra8_fs_close(wf));
 
-    var rf: ?*c.ra8_fs_file_t = null;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_open(mnt, "FONT.OTF", c.k_ra8_fs_mode_read, &rf));
+    var rf: ?*fw_fs.File = null;
+    try std.testing.expectEqual(k_ok_u16, fw_fs.abi.ra8_fs_open(mnt, "FONT.OTF", fw_fs.mode_read, &rf));
     var sz: u64 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_size(rf, &sz));
+    try std.testing.expectEqual(k_ok_u16, fw_fs.abi.ra8_fs_size(rf, &sz));
     try std.testing.expectEqual(@as(u64, s_font_len), sz);
     var got: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_read(rf, &s_card_font, @intCast(k_font_cap), &got));
+    try std.testing.expectEqual(k_ok_u16, fw_fs.abi.ra8_fs_read(rf, &s_card_font, @intCast(k_font_cap), &got));
     try std.testing.expectEqual(s_font_len, got);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_close(rf));
+    try std.testing.expectEqual(k_ok_u16, fw_fs.abi.ra8_fs_close(rf));
     try std.testing.expectEqualSlices(u8, s_src_font[0..s_font_len], s_card_font[0..s_font_len]);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(mnt));
+    try std.testing.expectEqual(k_ok_u16, fw_fs.abi.ra8_fs_unmount(mnt));
 }
 
 fn fatReflowRenderAndCount() !void {
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        c.fw_gfx_init(&s_fb, k_fb_w, k_fb_h, c.k_ra8_gfx_format_argb8888),
+        k_ok_u16,
+        fw_gfx_init(&s_fb, k_fb_w, k_fb_h, k_ra8_gfx_format_argb8888),
     );
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_gfx_clear(k_bg_argb));
+    try std.testing.expectEqual(k_ok_u16, fw_gfx_clear(k_bg_argb));
 
     s_engine = std.mem.zeroes(c.reflow_t);
     try std.testing.expectEqual(

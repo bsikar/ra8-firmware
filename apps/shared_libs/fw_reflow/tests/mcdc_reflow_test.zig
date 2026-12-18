@@ -5,7 +5,12 @@
 //! (`test_mcdc_reflow.c` port).
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("fw_reflow");
+extern fn fw_gfx_init(fb: ?*anyopaque, width: u16, height: u16, format: u8) callconv(.c) u16;
+const k_ra8_gfx_format_rgb888: u8 = 3;
+const k_ra8_gfx_format_argb8888: u8 = 4;
+const k_ra8_ok_u16: u16 = 0;
+extern fn fw_gfx_clear(color: u32) callconv(.c) u16;
 
 const k_fb_w: i32 = 32;
 const k_fb_h: i32 = 32;
@@ -16,9 +21,9 @@ var s_reflow_fb: [@as(usize, @intCast(k_fb_w * k_fb_h))]u32 = @splat(0);
 fn internalReflowRender(svg: [:0]const u8) !c.ra8_err_t {
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.fw_gfx_init(&s_reflow_fb, @intCast(k_fb_w), @intCast(k_fb_h), c.k_ra8_gfx_format_argb8888),
+        fw_gfx_init(&s_reflow_fb, @intCast(k_fb_w), @intCast(k_fb_h), k_ra8_gfx_format_argb8888),
     );
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_gfx_clear(k_bg));
+    try std.testing.expectEqual(k_ra8_ok_u16, fw_gfx_clear(k_bg));
     return c.ra8_svg_render(svg.ptr, svg.len, 0, 0, k_fb_w, k_fb_h);
 }
 

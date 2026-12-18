@@ -242,7 +242,7 @@ fn layout_row(engine: *ReflowEngine, cur: *PrivCursor, font: *const StbttFontinf
 
 /// Lay out a `<table>` range as an equal-column grid: `end + 1` in
 /// `out_next`, the cursor reset for linear flow below the table.
-pub export fn priv_reflow_layout_table(engine: *ReflowEngine, cur: *PrivCursor, font: *const StbttFontinfo, start: u32, out_next: *u32) callconv(.c) c_int {
+pub fn priv_reflow_layout_table(engine: *ReflowEngine, cur: *PrivCursor, font: *const StbttFontinfo, start: u32, out_next: *u32) callconv(.c) c_int {
     if (cur.line_has_content != 0) {
         if (!lz.priv_reflow_layout_newline(engine, cur, false)) {
             return k_ra8_err_no_mem;

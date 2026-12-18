@@ -74,7 +74,7 @@ pub inline fn epub_close(bk: ?*EpubBook) ra8_err_t {
     return epub.abi.epub_close(bk);
 }
 pub const book_validate = book.book_validate;
-pub inline fn rabook_compile_from_epub(bk: ?*EpubBook, bufs: ?*const Ra8RabookBuffers, scr: ?*const Ra8RabookPipelineScratch, mount: ?*Ra8FsMount, out_path: ?[*:0]const u8) ra8_err_t {
+pub fn rabookCompileFromEpubPure(bk: ?*EpubBook, bufs: ?*const Ra8RabookBuffers, scr: ?*const Ra8RabookPipelineScratch, mount: ?*Ra8FsMount, out_path: ?[*:0]const u8) ra8_err_t {
     return rabook_compile.abi.rabook_compile_from_epub(@ptrCast(bk), @ptrCast(bufs), @ptrCast(scr), mount, out_path);
 }
 

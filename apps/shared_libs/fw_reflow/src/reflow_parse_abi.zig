@@ -34,10 +34,10 @@ const k_ra8_css_name_pool = 2048;
 
 // Error codes from libs/fw_core/inc/ra8_err.h (the C ABI keeps ra8_err_t
 // a plain int-sized enum).
-const k_ra8_ok: c_int = 0;
-const k_ra8_err_invalid_size: c_int = 0x105;
-const k_ra8_err_not_initialized: c_int = 0x10F;
-const k_ra8_err_null_ptr: c_int = 0x504;
+pub const k_ra8_ok: c_int = 0;
+pub const k_ra8_err_invalid_size: c_int = 0x105;
+pub const k_ra8_err_not_initialized: c_int = 0x10F;
+pub const k_ra8_err_null_ptr: c_int = 0x504;
 
 pub const ReflowToken = extern struct {
     kind: u8,
@@ -296,10 +296,15 @@ comptime {
 const build_options = @import("reflow_build_options");
 pub const v2_zig = if (build_options.reflow_v2_engine) @import("reflow_v2_zig.zig") else struct {};
 
+pub const v2_engine = @import("reflow_v2_zig.zig");
+
 comptime {
-    if (build_options.reflow_v2_engine) {
-        _ = v2_zig;
-    } else {
-        @export(&reflow_parse_xhtml, .{ .name = "reflow_parse_xhtml" });
+    if (build_options.emit_c_abi) {
+        _ = @import("reflow_abi_exports.zig");
+        if (build_options.reflow_v2_engine) {
+            _ = v2_zig;
+        } else {
+            @export(&reflow_parse_xhtml, .{ .name = "reflow_parse_xhtml" });
+        }
     }
 }

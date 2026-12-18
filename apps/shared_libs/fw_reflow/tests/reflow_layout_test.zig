@@ -4,7 +4,7 @@
 //! MC/DC unit tests for `reflow_layout` (`test_reflow_layout.c` port).
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("fw_reflow");
 
 const k_test_reflow_dim_zero: u16 = 0;
 const k_test_reflow_dim_ok: u16 = 320;

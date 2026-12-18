@@ -6,6 +6,7 @@
 
 const std = @import("std");
 const t = @import("comic_types");
+const fw_rar5 = @import("fw_rar5.zig");
 
 const s_tag_rar: [:0]const u8 = "fw_rar";
 
@@ -275,7 +276,7 @@ fn internalRarMatchSignature(hdr: []const u8, got: usize, rar: *t.Ra8Rar) void {
     }
 }
 
-pub export fn fw_rar_open(
+pub fn fw_rar_open(
     rar: ?*t.Ra8Rar,
     read: ?t.Ra8RarReadFn,
     ctx: ?*anyopaque,
@@ -302,7 +303,7 @@ pub export fn fw_rar_open(
     return t.k_ra8_ok;
 }
 
-pub export fn fw_rar_next(
+pub fn fw_rar_next(
     rar: ?*const t.Ra8Rar,
     off: u64,
     name_buf: ?[*]u8,
@@ -347,7 +348,7 @@ fn internalRarReadExact(rar: *const t.Ra8Rar, data_off: u64, need: u64, buf: [*]
     return @as(u64, total) == need;
 }
 
-pub export fn fw_rar_extract_stored(
+pub fn fw_rar_extract_stored(
     rar: ?*const t.Ra8Rar,
     ent: ?*const t.Ra8RarEntry,
     buf: ?[*]u8,
@@ -380,7 +381,7 @@ pub export fn fw_rar_extract_stored(
     return t.k_ra8_ok;
 }
 
-pub export fn fw_rar_extract(
+pub fn fw_rar_extract(
     rar: ?*const t.Ra8Rar,
     ent: ?*const t.Ra8RarEntry,
     buf: ?[*]u8,
@@ -415,5 +416,5 @@ pub export fn fw_rar_extract(
         t.logError(s_tag_rar, "extract: null st for compressed");
         return t.k_ra8_err_null_ptr;
     };
-    return t.fw_rar5_decompress(r, e.data_off, e.pack_size, dst, cap, e.unp_size, state, out_got);
+    return fw_rar5.fw_rar5_decompress(r, e.data_off, e.pack_size, dst, cap, e.unp_size, state, out_got);
 }

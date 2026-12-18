@@ -88,7 +88,7 @@ fn internalCrcStreamValidateArgs(
     return t.k_ra8_ok;
 }
 
-pub export fn priv_rabook_import_crc_stream(
+pub fn priv_rabook_import_crc_stream(
     read_fn: ?t.RabookImportReadFn,
     read_ctx: ?*anyopaque,
     expected_size: u64,
@@ -141,7 +141,7 @@ pub export fn priv_rabook_import_crc_stream(
     return t.k_ra8_ok;
 }
 
-pub export fn rabook_import_crc_stream_test(
+pub fn rabook_import_crc_stream_test(
     read_fn: ?t.RabookImportReadFn,
     read_ctx: ?*anyopaque,
     expected_size: u64,
@@ -358,7 +358,7 @@ fn internalCompileAndCache(
     return internalWriteStamp(mount, mark_name, want);
 }
 
-pub export fn rabook_import_open(
+pub fn rabook_import_open(
     cfg: ?*const t.RabookImportCfg,
     epub_path: ?[*:0]const u8,
     out_cache_path: ?[*]u8,

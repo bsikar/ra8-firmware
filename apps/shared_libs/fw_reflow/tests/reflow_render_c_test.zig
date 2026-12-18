@@ -6,7 +6,14 @@
 
 const std = @import("std");
 const testing = std.testing;
-const c = @import("c");
+const c = @import("fw_reflow");
+extern fn fw_gfx_init(fb: ?*anyopaque, width: u16, height: u16, format: u8) callconv(.c) u16;
+const k_ra8_gfx_format_rgb888: u8 = 3;
+const k_ra8_gfx_format_argb8888: u8 = 4;
+const k_ra8_ok_u16: u16 = 0;
+const test_build_options = @import("test_build_options");
+const fw_mem = @import("fw_mem");
+extern fn fw_glyph_atlas_stats(atlas: ?*const anyopaque, out_hits: ?*u32, out_misses: ?*u32, out_evictions: ?*u32) callconv(.c) u16;
 
 fn mirrorPrivBlitGlyphSize(w: i32, h: i32) u8 {
     if ((w > 0) and (h > 0)) {
@@ -45,11 +52,11 @@ var s_fb_ref: [k_r_fb_bytes]u8 = undefined;
 var s_arena_buf: [k_r_arena_cap]u8 = undefined;
 
 var s_atlas_cells: [@as(usize, k_ra8_cell_count) * @as(usize, k_ra8_cell_bytes)]u8 = undefined;
-var s_atlas_meta: [k_ra8_cell_count]c.fw_keycache_cell_t = undefined;
+var s_atlas_meta: [k_ra8_cell_count]fw_mem.glyph_atlas.keycache.Cell = undefined;
 var s_atlas_keys: [k_ra8_cell_count]c.ra8_glyph_key_t = undefined;
 var s_atlas_dims: [k_ra8_cell_count]c.ra8_glyph_dims_t = undefined;
 var s_atlas_buckets: [k_ra8_buckets]i32 = undefined;
-var s_atlas: c.fw_glyph_atlas_t = undefined;
+var s_atlas: fw_mem.Atlas = undefined;
 
 const s_png_2x2 = [_]u8{
     137, 80,  78,  71, 13,  10,  26,  10,  0,   0,   0,   13,  73,  72,  68,  82,  0,   0,  0,   2,
@@ -60,24 +67,24 @@ const s_png_2x2 = [_]u8{
 
 fn pngLoader(
     ctx: ?*anyopaque,
-    href: [*c]const u8,
-    href_len: u32,
-    out: [*c][*c]const u8,
-    out_len: [*c]usize,
+    href: [*]const u8,
+    href_len: c_uint,
+    out: ?*[*]const u8,
+    out_len: ?*usize,
 ) callconv(.c) c.ra8_err_t {
     _ = ctx;
     _ = href;
     _ = href_len;
-    out.* = &s_png_2x2;
-    out_len.* = s_png_2x2.len;
+    out.?.* = &s_png_2x2;
+    out_len.?.* = s_png_2x2.len;
     return c.k_ra8_ok;
 }
 
 fn loadFont() bool {
     if (s_font_loaded) return s_font_len > 0;
     s_font_loaded = true;
-    if (@hasDecl(c, "RA8_TEST_REPO_ROOT")) {
-        const p = c.RA8_TEST_REPO_ROOT ++ "/libs/fw_fonts/literata_latin1.ttf";
+    {
+        const p = test_build_options.repo_root ++ "/libs/fw_fonts/literata_latin1.ttf";
         if (std.Io.Dir.cwd().readFile(std.testing.io, p, &s_font)) |slice| {
             s_font_len = slice.len;
             return s_font_len > 0;
@@ -121,27 +128,27 @@ fn fbHasDrawnPixel() bool {
 
 fn renderDrawn(page: u32) !void {
     @memset(&s_fb, 0);
-    try testing.expectEqual(c.k_ra8_ok, c.fw_gfx_init(&s_fb, k_r_vp_w, k_r_vp_h, c.k_ra8_gfx_format_rgb888));
+    try testing.expectEqual(k_ra8_ok_u16, fw_gfx_init(&s_fb, k_r_vp_w, k_r_vp_h, k_ra8_gfx_format_rgb888));
     try testing.expectEqual(c.k_ra8_ok, c.reflow_render_page(&s_engine, page, null));
     try testing.expect(fbHasDrawnPixel());
 }
 
 fn atlasRenderAndCheck() !void {
     @memset(&s_fb, 0);
-    try testing.expectEqual(c.k_ra8_ok, c.fw_gfx_init(&s_fb, k_r_vp_w, k_r_vp_h, c.k_ra8_gfx_format_rgb888));
+    try testing.expectEqual(k_ra8_ok_u16, fw_gfx_init(&s_fb, k_r_vp_w, k_r_vp_h, k_ra8_gfx_format_rgb888));
     try testing.expectEqual(c.k_ra8_ok, c.reflow_render_page(&s_engine, 0, null));
     try testing.expectEqualSlices(u8, &s_fb_ref, &s_fb);
 }
 
 fn bindGlyphAtlas(cell_bytes: u32) !void {
-    s_atlas = std.mem.zeroes(c.fw_glyph_atlas_t);
+    s_atlas = std.mem.zeroes(fw_mem.Atlas);
     const storage = c.reflow_glyph_atlas_storage_t{
         .cell_mem = &s_atlas_cells,
         .cell_bytes = cell_bytes,
         .cell_count = k_ra8_cell_count,
-        .meta = &s_atlas_meta,
+        .meta = @ptrCast(&s_atlas_meta),
         .keys = &s_atlas_keys,
-        .dims = &s_atlas_dims,
+        .dims = @ptrCast(&s_atlas_dims),
         .buckets = &s_atlas_buckets,
         .bucket_count = k_ra8_buckets,
     };
@@ -158,7 +165,7 @@ test "reflow_render: real glyph blit (w>0 && h>0 both arms)" {
     try testing.expect(pages >= 1);
 
     @memset(&s_fb, 0);
-    try testing.expectEqual(c.k_ra8_ok, c.fw_gfx_init(&s_fb, k_r_vp_w, k_r_vp_h, c.k_ra8_gfx_format_rgb888));
+    try testing.expectEqual(k_ra8_ok_u16, fw_gfx_init(&s_fb, k_r_vp_w, k_r_vp_h, k_ra8_gfx_format_rgb888));
     try testing.expectEqual(c.k_ra8_ok, c.reflow_render_page(&s_engine, 0, null));
     try testing.expect(fbHasDrawnPixel());
 
@@ -191,7 +198,7 @@ test "reflow_render: priv_init_faces bad/good face MC/DC" {
     s_engine.face_count += 1;
 
     @memset(&s_fb, 0);
-    try testing.expectEqual(c.k_ra8_ok, c.fw_gfx_init(&s_fb, k_r_vp_w, k_r_vp_h, c.k_ra8_gfx_format_rgb888));
+    try testing.expectEqual(k_ra8_ok_u16, fw_gfx_init(&s_fb, k_r_vp_w, k_r_vp_h, k_ra8_gfx_format_rgb888));
     try testing.expectEqual(c.k_ra8_ok, c.reflow_render_page(&s_engine, 0, null));
     try testing.expect(fbHasDrawnPixel());
 }
@@ -245,7 +252,7 @@ test "reflow_render: glyph atlas byte-identity + zero re-raster" {
     try testing.expect(pages >= 1);
 
     @memset(&s_fb_ref, 0);
-    try testing.expectEqual(c.k_ra8_ok, c.fw_gfx_init(&s_fb_ref, k_r_vp_w, k_r_vp_h, c.k_ra8_gfx_format_rgb888));
+    try testing.expectEqual(k_ra8_ok_u16, fw_gfx_init(&s_fb_ref, k_r_vp_w, k_r_vp_h, k_ra8_gfx_format_rgb888));
     try testing.expectEqual(c.k_ra8_ok, c.reflow_render_page(&s_engine, 0, null));
 
     try bindGlyphAtlas(k_ra8_cell_bytes);
@@ -253,14 +260,14 @@ test "reflow_render: glyph atlas byte-identity + zero re-raster" {
 
     var hits1: u32 = 0;
     var miss1: u32 = 0;
-    try testing.expectEqual(c.k_ra8_ok, c.fw_glyph_atlas_stats(&s_atlas, &hits1, &miss1, null));
+    try testing.expectEqual(k_ra8_ok_u16, fw_glyph_atlas_stats(&s_atlas, &hits1, &miss1, null));
     try testing.expect(miss1 > 0);
 
     try atlasRenderAndCheck();
 
     var hits2: u32 = 0;
     var miss2: u32 = 0;
-    try testing.expectEqual(c.k_ra8_ok, c.fw_glyph_atlas_stats(&s_atlas, &hits2, &miss2, null));
+    try testing.expectEqual(k_ra8_ok_u16, fw_glyph_atlas_stats(&s_atlas, &hits2, &miss2, null));
     try testing.expect(hits2 > hits1);
     try testing.expectEqual(miss1, miss2);
 
@@ -274,15 +281,15 @@ test "reflow_render: glyph atlas byte-identity + zero re-raster" {
 test "reflow_set_glyph_atlas storage-zero MC/DC" {
     if (!loadFont()) return error.SkipZigTest;
     try testing.expectEqual(c.k_ra8_ok, initEngine());
-    s_atlas = std.mem.zeroes(c.fw_glyph_atlas_t);
+    s_atlas = std.mem.zeroes(fw_mem.Atlas);
 
     var st = c.reflow_glyph_atlas_storage_t{
         .cell_mem = &s_atlas_cells,
         .cell_bytes = k_ra8_cell_bytes,
         .cell_count = k_ra8_cell_count,
-        .meta = &s_atlas_meta,
+        .meta = @ptrCast(&s_atlas_meta),
         .keys = &s_atlas_keys,
-        .dims = &s_atlas_dims,
+        .dims = @ptrCast(&s_atlas_dims),
         .buckets = &s_atlas_buckets,
         .bucket_count = k_ra8_buckets,
     };

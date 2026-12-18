@@ -101,6 +101,7 @@ const k_reflow_tag_link: u8 = 24;
 
 // priv_reflow_tok_lookup_entity lives in reflow_tokenize_entities.zig (RA8FW-1216).
 const ent = @import("reflow_tokenize_entities.zig");
+const build_options = @import("reflow_build_options");
 
 pub fn priv_reflow_tok_is_xml_whitespace(c: u8) callconv(.c) bool {
     return (c == ' ') or (c == '\t') or (c == '\n') or (c == '\r') or
@@ -508,18 +509,20 @@ pub fn priv_reflow_tok_find_lit(buf: [*]const u8, i: usize, len: usize, lit: [*:
 }
 
 comptime {
-    @export(&priv_reflow_tok_is_xml_whitespace, .{ .name = "priv_reflow_tok_is_xml_whitespace" });
-    @export(&priv_reflow_tok_is_xml_char, .{ .name = "priv_reflow_tok_is_xml_char" });
-    @export(&priv_reflow_tok_utf8_encode, .{ .name = "priv_reflow_tok_utf8_encode" });
-    @export(&priv_reflow_tok_utf8_decode, .{ .name = "priv_reflow_tok_utf8_decode" });
-    @export(&priv_reflow_tok_classify, .{ .name = "priv_reflow_tok_classify" });
-    @export(&priv_reflow_tok_decode_entity, .{ .name = "priv_reflow_tok_decode_entity" });
-    @export(&priv_reflow_tok_is_block, .{ .name = "priv_reflow_tok_is_block" });
-    @export(&priv_reflow_tok_style_for, .{ .name = "priv_reflow_tok_style_for" });
-    @export(&priv_reflow_tok_emit, .{ .name = "priv_reflow_tok_emit" });
-    @export(&priv_reflow_tok_feed, .{ .name = "priv_reflow_tok_feed" });
-    @export(&priv_reflow_tok_stash_run, .{ .name = "priv_reflow_tok_stash_run" });
-    @export(&priv_reflow_tok_starts_with, .{ .name = "priv_reflow_tok_starts_with" });
-    @export(&priv_reflow_tok_skip_past, .{ .name = "priv_reflow_tok_skip_past" });
-    @export(&priv_reflow_tok_find_lit, .{ .name = "priv_reflow_tok_find_lit" });
+    if (build_options.emit_c_abi) {
+        @export(&priv_reflow_tok_is_xml_whitespace, .{ .name = "priv_reflow_tok_is_xml_whitespace" });
+        @export(&priv_reflow_tok_is_xml_char, .{ .name = "priv_reflow_tok_is_xml_char" });
+        @export(&priv_reflow_tok_utf8_encode, .{ .name = "priv_reflow_tok_utf8_encode" });
+        @export(&priv_reflow_tok_utf8_decode, .{ .name = "priv_reflow_tok_utf8_decode" });
+        @export(&priv_reflow_tok_classify, .{ .name = "priv_reflow_tok_classify" });
+        @export(&priv_reflow_tok_decode_entity, .{ .name = "priv_reflow_tok_decode_entity" });
+        @export(&priv_reflow_tok_is_block, .{ .name = "priv_reflow_tok_is_block" });
+        @export(&priv_reflow_tok_style_for, .{ .name = "priv_reflow_tok_style_for" });
+        @export(&priv_reflow_tok_emit, .{ .name = "priv_reflow_tok_emit" });
+        @export(&priv_reflow_tok_feed, .{ .name = "priv_reflow_tok_feed" });
+        @export(&priv_reflow_tok_stash_run, .{ .name = "priv_reflow_tok_stash_run" });
+        @export(&priv_reflow_tok_starts_with, .{ .name = "priv_reflow_tok_starts_with" });
+        @export(&priv_reflow_tok_skip_past, .{ .name = "priv_reflow_tok_skip_past" });
+        @export(&priv_reflow_tok_find_lit, .{ .name = "priv_reflow_tok_find_lit" });
+    }
 }

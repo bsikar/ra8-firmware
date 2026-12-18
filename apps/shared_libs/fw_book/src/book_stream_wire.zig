@@ -66,30 +66,30 @@ const k_stream_mark_round: u64 = 7;
 
 /// Host-order mirror of `book_header_t` (inc/book.h, size pinned at 100).
 pub const BookHeader = extern struct {
-    magic: [8]u8,
-    format_version: u32,
-    total_size: u32,
-    flags: u32,
-    title_off: u32,
-    author_off: u32,
-    language_off: u32,
-    identifier_off: u32,
-    cover_image_index: u32,
-    chapter_count: u32,
-    chapter_off: u32,
-    node_count: u32,
-    node_off: u32,
-    attr_count: u32,
-    attr_off: u32,
-    stylesheet_count: u32,
-    stylesheet_off: u32,
-    image_count: u32,
-    image_off: u32,
-    string_off: u32,
-    string_size: u32,
-    image_pool_off: u32,
-    image_pool_size: u32,
-    crc32_val: u32,
+    magic: [8]u8 = @splat(0),
+    format_version: u32 = 0,
+    total_size: u32 = 0,
+    flags: u32 = 0,
+    title_off: u32 = 0,
+    author_off: u32 = 0,
+    language_off: u32 = 0,
+    identifier_off: u32 = 0,
+    cover_image_index: u32 = 0,
+    chapter_count: u32 = 0,
+    chapter_off: u32 = 0,
+    node_count: u32 = 0,
+    node_off: u32 = 0,
+    attr_count: u32 = 0,
+    attr_off: u32 = 0,
+    stylesheet_count: u32 = 0,
+    stylesheet_off: u32 = 0,
+    image_count: u32 = 0,
+    image_off: u32 = 0,
+    string_off: u32 = 0,
+    string_size: u32 = 0,
+    image_pool_off: u32 = 0,
+    image_pool_size: u32 = 0,
+    crc32_val: u32 = 0,
 
     comptime {
         if (@sizeOf(BookHeader) != k_book_sizeof_header) {
@@ -119,7 +119,7 @@ fn le32(raw: []const u8) u32 {
 
 /// The exported C ABI seam behind `priv_book_stream_read`: one exact,
 /// bounded source span, rejected before the callback ever runs.
-pub export fn priv_book_stream_read(
+pub fn priv_book_stream_read(
     ctx: *const StreamValidate,
     off: u64,
     dst: [*]u8,
@@ -233,7 +233,7 @@ fn validateHeaderLayout(ctx: *const StreamValidate) ra8_err_t {
 
 /// The exported C ABI seam behind `priv_book_stream_read_validate_header`:
 /// read, decode, and validate the canonical stream header and layout.
-pub export fn priv_book_stream_read_validate_header(ctx: *StreamValidate) callconv(.c) ra8_err_t {
+pub fn priv_book_stream_read_validate_header(ctx: *StreamValidate) callconv(.c) ra8_err_t {
     var raw: [k_book_sizeof_header]u8 = @splat(0);
     var err = priv_book_stream_read(ctx, 0, &raw, @sizeOf(@TypeOf(raw)));
     if (err == k_ra8_ok) {
@@ -246,7 +246,7 @@ pub export fn priv_book_stream_read_validate_header(ctx: *StreamValidate) callco
 /// The exported C ABI seam behind `priv_book_stream_string_ref`: require a
 /// referenced offset to name an interned-string boundary (the empty-string
 /// sentinel at zero, otherwise in range and preceded by a NUL).
-pub export fn priv_book_stream_string_ref(ctx: *const StreamValidate, off: u32) callconv(.c) ra8_err_t {
+pub fn priv_book_stream_string_ref(ctx: *const StreamValidate, off: u32) callconv(.c) ra8_err_t {
     if (off >= ctx.hdr.string_size) {
         return k_ra8_err_invalid_arg;
     }
@@ -263,7 +263,7 @@ pub export fn priv_book_stream_string_ref(ctx: *const StreamValidate, off: u32) 
 
 /// The exported C ABI seam behind `priv_book_stream_nonempty_string_ref`:
 /// require a string reference to name a non-empty interned string.
-pub export fn priv_book_stream_nonempty_string_ref(ctx: *const StreamValidate, off: u32) callconv(.c) ra8_err_t {
+pub fn priv_book_stream_nonempty_string_ref(ctx: *const StreamValidate, off: u32) callconv(.c) ra8_err_t {
     var err = priv_book_stream_string_ref(ctx, off);
     var first: u8 = 0;
     if (err == k_ra8_ok) {
@@ -277,7 +277,7 @@ pub export fn priv_book_stream_nonempty_string_ref(ctx: *const StreamValidate, o
 
 /// The exported C ABI seam behind `priv_book_stream_validate_string_envelope`:
 /// validate the string pool's leading and trailing NUL sentinels.
-pub export fn priv_book_stream_validate_string_envelope(ctx: *const StreamValidate) callconv(.c) ra8_err_t {
+pub fn priv_book_stream_validate_string_envelope(ctx: *const StreamValidate) callconv(.c) ra8_err_t {
     if (ctx.hdr.string_size == 0) {
         return k_ra8_err_invalid_size;
     }

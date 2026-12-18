@@ -2,7 +2,7 @@
 //! `apps/shared_libs/fw_comic/tests/src/test_rar5_mcdc.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("fw_comic");
 const rar5_fix = @import("rar5_enc_fixture.zig").forC(c);
 
 const rar5_mcdc_fill_ones: u8 = 0xFF;
@@ -80,23 +80,23 @@ test "rar5: priv_rar5_copy_match MC/DC" {
     }
 
     var pos: usize = t_tbl_len_short;
-    try std.testing.expect(c.priv_rar5_copy_match(&output[0], &pos, 100, 3, 2));
+    try std.testing.expect(c.priv_rar5_copy_match(&output, &pos, 100, 3, 2));
     try std.testing.expectEqual(@as(usize, 8), pos);
 
     pos = t_tbl_len_short;
-    try std.testing.expect(!c.priv_rar5_copy_match(&output[0], &pos, 100, 3, 0));
+    try std.testing.expect(!c.priv_rar5_copy_match(&output, &pos, 100, 3, 0));
     try std.testing.expectEqual(@as(usize, 5), pos);
 
     pos = t_tbl_len_short;
-    try std.testing.expect(!c.priv_rar5_copy_match(&output[0], &pos, 100, 3, 100));
+    try std.testing.expect(!c.priv_rar5_copy_match(&output, &pos, 100, 3, 100));
     try std.testing.expectEqual(@as(usize, 5), pos);
 
     pos = t_tbl_len_short;
-    try std.testing.expect(c.priv_rar5_copy_match(&output[0], &pos, 100, 3, 2));
+    try std.testing.expect(c.priv_rar5_copy_match(&output, &pos, 100, 3, 2));
     try std.testing.expectEqual(@as(usize, 8), pos);
 
     pos = t_tbl_len_short;
-    try std.testing.expect(c.priv_rar5_copy_match(&output[0], &pos, 6, 10, 2));
+    try std.testing.expect(c.priv_rar5_copy_match(&output, &pos, 6, 10, 2));
     try std.testing.expectEqual(@as(usize, 6), pos);
 }
 
@@ -106,7 +106,7 @@ test "rar5: priv_rar5_filter_delta MC/DC" {
     for (0..delta.len) |i| {
         delta[i] = @truncate(i & t_byte_mask);
     }
-    c.priv_rar5_filter_delta(&rar5_fix.s_state, &delta[0], 32, 2);
+    c.priv_rar5_filter_delta(&rar5_fix.s_state, &delta, 32, 2);
     var changed = false;
     for (0..32) |i| {
         if (delta[i] != @as(u8, @truncate(i & t_byte_mask))) {
@@ -118,22 +118,22 @@ test "rar5: priv_rar5_filter_delta MC/DC" {
     for (0..delta.len) |i| {
         delta[i] = @truncate(i & t_byte_mask);
     }
-    c.priv_rar5_filter_delta(&rar5_fix.s_state, &delta[0], t_delta_len, 2);
+    c.priv_rar5_filter_delta(&rar5_fix.s_state, &delta, t_delta_len, 2);
     try std.testing.expectEqual(@as(u8, 0x57), delta[599]);
     try std.testing.expectEqual(@as(u8, 0x2C), delta[300]);
 
-    c.priv_rar5_filter_delta(&rar5_fix.s_state, &delta[0], 32, 0);
+    c.priv_rar5_filter_delta(&rar5_fix.s_state, &delta, 32, 0);
     try std.testing.expectEqual(@as(u8, 0x0A), delta[10]);
 }
 
 test "rar5: priv_rar5_fill_zeros MC/DC" {
     var buffer: [t_small_cap]u8 = @splat(rar5_mcdc_fill_ones);
-    try std.testing.expectEqual(@as(u32, 3), c.priv_rar5_fill_zeros(&buffer[0], 0, 3, 20));
+    try std.testing.expectEqual(@as(u32, 3), c.priv_rar5_fill_zeros(&buffer, 0, 3, 20));
     try std.testing.expectEqual(@as(u8, 0), buffer[0]);
     try std.testing.expectEqual(@as(u8, 0), buffer[2]);
     try std.testing.expectEqual(@as(u8, 0xFF), buffer[3]);
 
-    try std.testing.expectEqual(@as(u32, 20), c.priv_rar5_fill_zeros(&buffer[0], 18, 5, 20));
+    try std.testing.expectEqual(@as(u32, 20), c.priv_rar5_fill_zeros(&buffer, 18, 5, 20));
     try std.testing.expectEqual(@as(u8, 0), buffer[18]);
     try std.testing.expectEqual(@as(u8, 0), buffer[19]);
 }
@@ -147,37 +147,37 @@ test "rar5: priv_rar5_apply_run MC/DC" {
     idx = 0;
     try std.testing.expectEqual(
         c.k_ra8_err_validation_failed,
-        c.priv_rar5_apply_run(&rar5_fix.s_state, &table[0], &idx, 16),
+        c.priv_rar5_apply_run(&rar5_fix.s_state, &table, &idx, 16),
     );
 
     internalBindBits(&idle_bits);
     table[0] = t_tbl_len_long;
     idx = 1;
-    try std.testing.expectEqual(c.k_ra8_ok, c.priv_rar5_apply_run(&rar5_fix.s_state, &table[0], &idx, 16));
+    try std.testing.expectEqual(c.k_ra8_ok, c.priv_rar5_apply_run(&rar5_fix.s_state, &table, &idx, 16));
     try std.testing.expectEqual(@as(u32, 4), idx);
     try std.testing.expectEqual(@as(u8, 7), table[3]);
 
     internalBindBits(&idle_bits);
     idx = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.priv_rar5_apply_run(&rar5_fix.s_state, &table[0], &idx, 18));
+    try std.testing.expectEqual(c.k_ra8_ok, c.priv_rar5_apply_run(&rar5_fix.s_state, &table, &idx, 18));
     try std.testing.expectEqual(@as(u32, 3), idx);
     try std.testing.expectEqual(@as(u8, 0), table[0]);
 
     internalBindBits(&idle_bits);
     table[0] = 6;
     idx = 1;
-    try std.testing.expectEqual(c.k_ra8_ok, c.priv_rar5_apply_run(&rar5_fix.s_state, &table[0], &idx, 17));
+    try std.testing.expectEqual(c.k_ra8_ok, c.priv_rar5_apply_run(&rar5_fix.s_state, &table, &idx, 17));
     try std.testing.expectEqual(@as(u32, 12), idx);
 
     internalBindBits(&idle_bits);
     idx = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.priv_rar5_apply_run(&rar5_fix.s_state, &table[0], &idx, 19));
+    try std.testing.expectEqual(c.k_ra8_ok, c.priv_rar5_apply_run(&rar5_fix.s_state, &table, &idx, 19));
     try std.testing.expectEqual(@as(u32, 11), idx);
 
     internalBindBits(&idle_bits);
     table[t_tbl_slot_last] = t_tbl_len_short;
     idx = c.k_ra8_rar5_huff_total - 2;
-    try std.testing.expectEqual(c.k_ra8_ok, c.priv_rar5_apply_run(&rar5_fix.s_state, &table[0], &idx, 16));
+    try std.testing.expectEqual(c.k_ra8_ok, c.priv_rar5_apply_run(&rar5_fix.s_state, &table, &idx, 16));
     try std.testing.expectEqual(@as(u32, c.k_ra8_rar5_huff_total), idx);
     try std.testing.expectEqual(@as(u8, 5), table[c.k_ra8_rar5_huff_total - 1]);
 }
@@ -228,7 +228,7 @@ test "rar5: entry-point guards" {
 
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
-        c.fw_rar5_decompress(null, 0, pklen, &output[0], output.len, 4, &rar5_fix.s_state, &got),
+        c.fw_rar5_decompress(null, 0, pklen, &output, output.len, 4, &rar5_fix.s_state, &got),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
@@ -236,33 +236,33 @@ test "rar5: entry-point guards" {
     );
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
-        c.fw_rar5_decompress(&rar, 0, pklen, &output[0], output.len, 4, null, &got),
+        c.fw_rar5_decompress(&rar, 0, pklen, &output, output.len, 4, null, &got),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
-        c.fw_rar5_decompress(&rar, 0, pklen, &output[0], output.len, 4, &rar5_fix.s_state, null),
+        c.fw_rar5_decompress(&rar, 0, pklen, &output, output.len, 4, &rar5_fix.s_state, null),
     );
 
     var r4 = rar;
     r4.version = c.k_ra8_rar_ver_4;
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_state,
-        c.fw_rar5_decompress(&r4, 0, pklen, &output[0], output.len, 4, &rar5_fix.s_state, &got),
+        c.fw_rar5_decompress(&r4, 0, pklen, &output, output.len, 4, &rar5_fix.s_state, &got),
     );
 
     try std.testing.expectEqual(
         c.k_ra8_err_no_mem,
-        c.fw_rar5_decompress(&rar, 0, pklen, &output[0], 2, 4, &rar5_fix.s_state, &got),
+        c.fw_rar5_decompress(&rar, 0, pklen, &output, 2, 4, &rar5_fix.s_state, &got),
     );
 
     try std.testing.expectEqual(
         c.k_ra8_err_validation_failed,
-        c.fw_rar5_decompress(&rar, 0, 0, &output[0], output.len, 4, &rar5_fix.s_state, &got),
+        c.fw_rar5_decompress(&rar, 0, 0, &output, output.len, 4, &rar5_fix.s_state, &got),
     );
 
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.fw_rar5_decompress(&rar, 0, pklen, &output[0], output.len, 0, &rar5_fix.s_state, &got),
+        c.fw_rar5_decompress(&rar, 0, pklen, &output, output.len, 0, &rar5_fix.s_state, &got),
     );
     try std.testing.expectEqual(@as(usize, 0), got);
 }

@@ -261,7 +261,7 @@ pub fn forC(comptime C: type) type {
             };
             @memset(&s_out, k_rar5_enc_fill_poison);
             var got: usize = 0;
-            const e = C.fw_rar5_decompress(&rar, 0, @intCast(pklen), &s_out[0], s_out.len, @intCast(explen), &s_state, &got);
+            const e = C.fw_rar5_decompress(&rar, 0, @intCast(pklen), &s_out, s_out.len, @intCast(explen), &s_state, &got);
             try std.testing.expectEqual(C.k_ra8_ok, e);
             try std.testing.expectEqual(explen, got);
             try std.testing.expectEqualSlices(u8, exp[0..explen], s_out[0..explen]);
@@ -277,7 +277,7 @@ pub fn forC(comptime C: type) type {
                 .version = C.k_ra8_rar_ver_5,
             };
             var got: usize = 0;
-            return C.fw_rar5_decompress(&rar, 0, @intCast(pklen), &s_out[0], s_out.len, unp, &s_state, &got);
+            return C.fw_rar5_decompress(&rar, 0, @intCast(pklen), &s_out, s_out.len, unp, &s_state, &got);
         }
     };
 }

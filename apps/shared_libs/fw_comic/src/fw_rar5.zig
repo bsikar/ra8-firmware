@@ -6,6 +6,7 @@
 
 const std = @import("std");
 const t = @import("comic_types");
+const tables = @import("fw_rar5_tables.zig");
 
 const s_tag_rar5: [:0]const u8 = "fw_rar5";
 
@@ -44,20 +45,20 @@ fn internalSlotToLength(st: *t.Ra8Rar5State, slot: u32) u32 {
     if (slot < 8) return length + slot;
     const lbits = (slot / 4) - 1;
     length += (4 | (slot & 3)) << @as(u5, @intCast(lbits));
-    length += t.priv_rar5_get(st, lbits);
+    length += tables.priv_rar5_get(st, lbits);
     return length;
 }
 
 fn internalDecodeDistance(st: *t.Ra8Rar5State) u64 {
-    const slot = t.priv_rar5_decode_num(st, &st.dd);
+    const slot = tables.priv_rar5_decode_num(st, &st.dd);
     if (slot < 4) return @as(u64, 1) + slot;
     const dbits = (slot / 2) - 1;
     var dist: u64 = 1 + ((@as(u64, 2) | @as(u64, slot & 1)) << @as(u6, @intCast(dbits)));
-    if (dbits < 4) return dist + t.priv_rar5_get(st, dbits);
+    if (dbits < 4) return dist + tables.priv_rar5_get(st, dbits);
     if (dbits > 4) {
-        dist += @as(u64, t.priv_rar5_get(st, dbits - 4)) << 4;
+        dist += @as(u64, tables.priv_rar5_get(st, dbits - 4)) << 4;
     }
-    dist += t.priv_rar5_decode_num(st, &st.ldd);
+    dist += tables.priv_rar5_decode_num(st, &st.ldd);
     return dist;
 }
 
@@ -83,7 +84,7 @@ fn internalPushDist(st: *t.Ra8Rar5State, dist: u64) void {
     st.old_dist[0] = dist;
 }
 
-pub export fn priv_rar5_copy_match(
+pub fn priv_rar5_copy_match(
     out: ?[*]u8,
     out_pos: ?*usize,
     unp: usize,
@@ -105,11 +106,11 @@ pub export fn priv_rar5_copy_match(
 }
 
 fn internalReadFilterData(st: *t.Ra8Rar5State) u32 {
-    const bc = t.priv_rar5_get(st, 2) + 1;
+    const bc = tables.priv_rar5_get(st, 2) + 1;
     var data: u32 = 0;
     var i: u32 = 0;
     while (i < bc) : (i += 1) {
-        data |= t.priv_rar5_get(st, k_r5_byte_bits) << @as(u5, @intCast(i * k_r5_byte_bits));
+        data |= tables.priv_rar5_get(st, k_r5_byte_bits) << @as(u5, @intCast(i * k_r5_byte_bits));
     }
     return data;
 }
@@ -118,11 +119,11 @@ fn internalReadFilter(st: *t.Ra8Rar5State, out_pos: usize) t.ra8_err_t {
     if (st.filter_count >= t.k_ra8_rar5_max_filters) return t.k_ra8_err_validation_failed;
     const rel = internalReadFilterData(st);
     const len = internalReadFilterData(st);
-    const ftype = t.priv_rar5_get(st, k_r5_ftype_bits);
+    const ftype = tables.priv_rar5_get(st, k_r5_ftype_bits);
     if (ftype > t.k_ra8_rar5_filter_arm) return t.k_ra8_err_validation_failed;
     var channels: u32 = 1;
     if (ftype == t.k_ra8_rar5_filter_delta) {
-        channels = t.priv_rar5_get(st, k_r5_fchan_bits) + 1;
+        channels = tables.priv_rar5_get(st, k_r5_fchan_bits) + 1;
     }
     st.filters[st.filter_count] = .{
         .start = @as(u64, out_pos) +% @as(u64, rel),
@@ -134,7 +135,7 @@ fn internalReadFilter(st: *t.Ra8Rar5State, out_pos: usize) t.ra8_err_t {
     return t.k_ra8_ok;
 }
 
-pub export fn priv_rar5_filter_delta(
+pub fn priv_rar5_filter_delta(
     st: ?*t.Ra8Rar5State,
     d: ?[*]u8,
     len: u32,
@@ -257,7 +258,7 @@ fn internalDoRepdist(
         st.old_dist[i] = st.old_dist[i - 1];
     }
     st.old_dist[0] = dist;
-    const lenslot = t.priv_rar5_decode_num(st, &st.rd);
+    const lenslot = tables.priv_rar5_decode_num(st, &st.rd);
     const length = internalSlotToLength(st, lenslot);
     st.last_length = length;
     if (!priv_rar5_copy_match(out, out_pos, unp, length, dist)) {
@@ -285,7 +286,7 @@ fn internalDecodeToken(
     out_pos: *usize,
     unp: usize,
 ) t.ra8_err_t {
-    const slot = t.priv_rar5_decode_num(st, &st.ld);
+    const slot = tables.priv_rar5_decode_num(st, &st.ld);
     if (slot < k_r5_sym_filter) {
         out[out_pos.*] = @intCast(slot);
         out_pos.* += 1;
@@ -299,13 +300,13 @@ fn internalDecodeToken(
 
 fn internalOpenBlock(st: *t.Ra8Rar5State, end_bit: *u64, last: *bool) t.ra8_err_t {
     var blk: t.R5Block = .{};
-    const e = t.priv_rar5_read_block_header(st, &blk);
+    const e = tables.priv_rar5_read_block_header(st, &blk);
     if (e != t.k_ra8_ok) return e;
     if (blk.size == 0) return t.k_ra8_err_validation_failed;
     const start = st.consumed;
     end_bit.* = start +% ((blk.size - 1) *% k_r5_byte_bits) +% @as(u64, blk.last_bits);
     last.* = blk.last;
-    if (blk.tables) return t.priv_rar5_read_tables(st);
+    if (blk.tables) return tables.priv_rar5_read_tables(st);
     if (!st.tables_ready) return t.k_ra8_err_validation_failed;
     return t.k_ra8_ok;
 }
@@ -331,7 +332,7 @@ fn internalDecodeStream(st: *t.Ra8Rar5State, out: [*]u8, unp: usize) t.ra8_err_t
     return t.k_ra8_ok;
 }
 
-pub export fn fw_rar5_decompress(
+pub fn fw_rar5_decompress(
     rar: ?*const t.Ra8Rar,
     data_off: u64,
     pack_size: u64,

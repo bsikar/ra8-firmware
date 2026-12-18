@@ -20,6 +20,7 @@
 
 const std = @import("std");
 const abi = @import("reflow_parse_abi.zig");
+const build_options = @import("reflow_build_options");
 
 pub const CssStyle = abi.CssStyle;
 
@@ -404,10 +405,12 @@ pub fn ra8_css_parse_inline(decls: ?[*]const u8, len: u32, out: ?*CssStyle) call
 // C linkage for the remaining CSS translation units (rules + cascade) and
 // the C test suites.
 comptime {
-    @export(&priv_reflow_css_is_ws, .{ .name = "priv_reflow_css_is_ws" });
-    @export(&priv_reflow_css_lower, .{ .name = "priv_reflow_css_lower" });
-    @export(&priv_reflow_css_ci_eq, .{ .name = "priv_reflow_css_ci_eq" });
-    @export(&priv_reflow_css_trim, .{ .name = "priv_reflow_css_trim" });
-    @export(&priv_reflow_css_parse_decls, .{ .name = "priv_reflow_css_parse_decls" });
-    @export(&ra8_css_parse_inline, .{ .name = "ra8_css_parse_inline" });
+    if (build_options.emit_c_abi) {
+        @export(&priv_reflow_css_is_ws, .{ .name = "priv_reflow_css_is_ws" });
+        @export(&priv_reflow_css_lower, .{ .name = "priv_reflow_css_lower" });
+        @export(&priv_reflow_css_ci_eq, .{ .name = "priv_reflow_css_ci_eq" });
+        @export(&priv_reflow_css_trim, .{ .name = "priv_reflow_css_trim" });
+        @export(&priv_reflow_css_parse_decls, .{ .name = "priv_reflow_css_parse_decls" });
+        @export(&ra8_css_parse_inline, .{ .name = "ra8_css_parse_inline" });
+    }
 }

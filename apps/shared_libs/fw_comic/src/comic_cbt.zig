@@ -6,6 +6,7 @@
 
 const std = @import("std");
 const t = @import("comic_types");
+const comic_core = @import("comic.zig");
 
 const s_tag_cbt: [:0]const u8 = "comic_cbt";
 const k_cbt_name_max: usize = 256;
@@ -18,8 +19,8 @@ fn internalAddMember(
     nlen: u16,
 ) t.ra8_err_t {
     if (ent.is_file == 0) return t.k_ra8_ok;
-    if (!t.priv_comic_is_page_name(name, nlen)) return t.k_ra8_ok;
-    return t.priv_comic_page_add(
+    if (!comic_core.priv_comic_is_page_name(name, nlen)) return t.k_ra8_ok;
+    return comic_core.priv_comic_page_add(
         comic,
         name,
         nlen,
@@ -32,7 +33,7 @@ fn internalAddMember(
     );
 }
 
-pub export fn priv_comic_cbt_open(c: ?*t.Comic) callconv(.c) t.ra8_err_t {
+pub fn priv_comic_cbt_open(c: ?*t.Comic) callconv(.c) t.ra8_err_t {
     const comic = c orelse {
         t.logError(s_tag_cbt, "cbt open: null c");
         return t.k_ra8_err_null_ptr;
@@ -54,7 +55,7 @@ pub export fn priv_comic_cbt_open(c: ?*t.Comic) callconv(.c) t.ra8_err_t {
     return t.k_ra8_err_validation_failed;
 }
 
-pub export fn priv_comic_cbt_extract(
+pub fn priv_comic_cbt_extract(
     c: ?*t.Comic,
     p: ?*const t.ComicPage,
     buf: ?[*]u8,

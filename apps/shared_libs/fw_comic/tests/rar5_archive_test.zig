@@ -2,7 +2,7 @@
 //! `apps/shared_libs/fw_comic/tests/src/test_rar5_archive.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("fw_comic");
 const rar5_fix = @import("rar5_enc_fixture.zig").forC(c);
 const cf = @import("comic_fixture.zig");
 
@@ -127,7 +127,7 @@ test "comic cbr: RAR5-compressed page == STORE page (parity)" {
     var comic: c.comic_t = .{};
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.comic_open(&comic, farcRead, null, s_farc_len, &s_fpages[0], s_fpages.len, &s_fnames[0], s_fnames.len),
+        c.comic_open(&comic, farcRead, null, s_farc_len, &s_fpages, s_fpages.len, &s_fnames, s_fnames.len),
     );
     try std.testing.expectEqual(c.k_comic_kind_cbr, c.comic_kind(&comic));
     try std.testing.expectEqual(@as(u32, 1), c.comic_page_count(&comic));
@@ -140,7 +140,7 @@ test "comic cbr: RAR5-compressed page == STORE page (parity)" {
 
     var obuf: [cf.cf_png_max]u8 = @splat(0);
     var got: usize = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.comic_page_read(&comic, 0, &obuf[0], obuf.len, &got));
+    try std.testing.expectEqual(c.k_ra8_ok, c.comic_page_read(&comic, 0, &obuf, obuf.len, &got));
     try std.testing.expectEqual(plen, got);
     try std.testing.expectEqualSlices(u8, png[0..plen], obuf[0..plen]);
     try std.testing.expect(cf.cfDecodeOk(obuf[0..got], 7, 5));
@@ -197,7 +197,7 @@ test "comic cbr: RAR4-compressed page unsupported" {
     var comic: c.comic_t = .{};
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.comic_open(&comic, farcRead, null, s_farc_len, &s_fpages[0], s_fpages.len, &s_fnames[0], s_fnames.len),
+        c.comic_open(&comic, farcRead, null, s_farc_len, &s_fpages, s_fpages.len, &s_fnames, s_fnames.len),
     );
     try std.testing.expectEqual(c.k_comic_kind_cbr, c.comic_kind(&comic));
     try std.testing.expectEqual(@as(u32, 1), c.comic_page_count(&comic));
@@ -208,7 +208,7 @@ test "comic cbr: RAR4-compressed page unsupported" {
     try std.testing.expectEqual(@as(u8, 0), ex);
     var obuf: [t_extract_buf]u8 = @splat(0);
     var got: usize = 0;
-    try std.testing.expectEqual(c.k_ra8_err_not_supported, c.comic_page_read(&comic, 0, &obuf[0], obuf.len, &got));
+    try std.testing.expectEqual(c.k_ra8_err_not_supported, c.comic_page_read(&comic, 0, &obuf, obuf.len, &got));
     try std.testing.expectEqual(c.k_ra8_ok, c.comic_close(&comic));
 }
 
@@ -259,7 +259,7 @@ test "rar: extract dispatch (store / compressed / guards)" {
     };
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.fw_rar_extract(&rar, &store, &obuf[0], obuf.len, &rar5_fix.s_state, &got),
+        c.fw_rar_extract(&rar, &store, &obuf, obuf.len, &rar5_fix.s_state, &got),
     );
     try std.testing.expectEqual(@as(usize, 8), got);
     try std.testing.expectEqualSlices(u8, bytes[0..8], obuf[0..8]);
@@ -268,28 +268,28 @@ test "rar: extract dispatch (store / compressed / guards)" {
     nonfile.is_file = 0;
     try std.testing.expectEqual(
         c.k_ra8_err_not_supported,
-        c.fw_rar_extract(&rar, &nonfile, &obuf[0], obuf.len, &rar5_fix.s_state, &got),
+        c.fw_rar_extract(&rar, &nonfile, &obuf, obuf.len, &rar5_fix.s_state, &got),
     );
 
     var dir = store;
     dir.is_dir = 1;
     try std.testing.expectEqual(
         c.k_ra8_err_not_supported,
-        c.fw_rar_extract(&rar, &dir, &obuf[0], obuf.len, &rar5_fix.s_state, &got),
+        c.fw_rar_extract(&rar, &dir, &obuf, obuf.len, &rar5_fix.s_state, &got),
     );
 
     var comp = store;
     comp.method = c.k_ra8_rar_method_compressed;
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
-        c.fw_rar_extract(&rar, &comp, &obuf[0], obuf.len, null, &got),
+        c.fw_rar_extract(&rar, &comp, &obuf, obuf.len, null, &got),
     );
 
     var r4 = rar;
     r4.version = c.k_ra8_rar_ver_4;
     try std.testing.expectEqual(
         c.k_ra8_err_not_supported,
-        c.fw_rar_extract(&r4, &comp, &obuf[0], obuf.len, &rar5_fix.s_state, &got),
+        c.fw_rar_extract(&r4, &comp, &obuf, obuf.len, &rar5_fix.s_state, &got),
     );
 
     try extractDispatchGuards(&rar, &store, &obuf);

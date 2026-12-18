@@ -74,7 +74,7 @@ pub const SvgPt = extern struct {
 /// fast path; under a rotating/shearing transform the 4 corners are mapped
 /// through the full affine and the resulting quad is scanline-filled.
 /// Returns without drawing when both gi < 0 and fill == k_svg_no_paint.
-pub export fn priv_ra8_svgp_draw_rect(s: [*]const u8, len: usize, t: *const SvgXform) callconv(.c) void {
+pub fn priv_ra8_svgp_draw_rect(s: [*]const u8, len: usize, t: *const SvgXform) callconv(.c) void {
     var gi: i32 = -1;
     const fill = svg.priv_ra8_svgp_resolve_fill(s, len, t, svg.k_svg_def_fill, &gi);
     if ((gi < 0) and (fill == svg.k_svg_no_paint)) {
@@ -113,7 +113,7 @@ pub export fn priv_ra8_svgp_draw_rect(s: [*]const u8, len: usize, t: *const SvgX
 /// fast path; under a rotating/shearing transform the circle is approximated
 /// by a k_svg_circle_seg N-gon mapped through the full affine, then
 /// scanline-filled.
-pub export fn priv_ra8_svgp_draw_circle(s: [*]const u8, len: usize, t: *const SvgXform) callconv(.c) void {
+pub fn priv_ra8_svgp_draw_circle(s: [*]const u8, len: usize, t: *const SvgXform) callconv(.c) void {
     var gi: i32 = -1;
     const fill = svg.priv_ra8_svgp_resolve_fill(s, len, t, svg.k_svg_def_fill, &gi);
     if ((gi < 0) and (fill == svg.k_svg_no_paint)) {
@@ -154,7 +154,7 @@ pub export fn priv_ra8_svgp_draw_circle(s: [*]const u8, len: usize, t: *const Sv
 /// is forwarded to fw_gfx_line. Returns without drawing when 'stroke' is
 /// absent or parses to k_svg_no_paint. 'fill' is ignored for 'line' elements
 /// (SVG specification).
-pub export fn priv_ra8_svgp_draw_line(s: [*]const u8, len: usize, t: *const SvgXform) callconv(.c) void {
+pub fn priv_ra8_svgp_draw_line(s: [*]const u8, len: usize, t: *const SvgXform) callconv(.c) void {
     const stroke = svg.priv_ra8_svgp_attr_paint(s, len, "stroke", svg.k_svg_no_paint);
     if (stroke == svg.k_svg_no_paint) {
         return;
@@ -253,7 +253,7 @@ pub fn internal_scanline_x(xs: []const i32, ys: []const i32, y: i32, xint: *[k_s
 /// for each scanline Y in [ymin, ymax] collects intercepts, sorts them, and
 /// fills pairs of spans with fw_gfx_line. Returns immediately for polygons
 /// with fewer than k_svg_poly_min vertices.
-pub export fn priv_ra8_svgp_fill_poly(xs: [*]const i32, ys: [*]const i32, n: i32, color: u32) callconv(.c) void {
+pub fn priv_ra8_svgp_fill_poly(xs: [*]const i32, ys: [*]const i32, n: i32, color: u32) callconv(.c) void {
     if (n < k_svg_poly_min) {
         return;
     }
@@ -357,7 +357,7 @@ pub fn internal_grad_eval(g: *const SvgGrad, px: f32, py: f32) u32 {
 /// the bounding-box-relative position ((x-xmin)/bw, (y-ymin)/bh). Each pixel
 /// is written individually with fw_gfx_pixel. Returns immediately when
 /// n < k_svg_poly_min.
-pub export fn priv_ra8_svgp_fill_poly_grad(xs: [*]const i32, ys: [*]const i32, n: i32, g: *const SvgGrad) callconv(.c) void {
+pub fn priv_ra8_svgp_fill_poly_grad(xs: [*]const i32, ys: [*]const i32, n: i32, g: *const SvgGrad) callconv(.c) void {
     if (n < k_svg_poly_min) {
         return;
     }
@@ -398,7 +398,7 @@ pub export fn priv_ra8_svgp_fill_poly_grad(xs: [*]const i32, ys: [*]const i32, n
 /// attribute, parses vertices into framebuffer space, and fills the
 /// resulting polygon. Returns without drawing when the fill is absent/none
 /// or the 'points' attribute is not present.
-pub export fn priv_ra8_svgp_draw_polygon(s: [*]const u8, len: usize, t: *const SvgXform) callconv(.c) void {
+pub fn priv_ra8_svgp_draw_polygon(s: [*]const u8, len: usize, t: *const SvgXform) callconv(.c) void {
     var gi: i32 = -1;
     const fill = svg.priv_ra8_svgp_resolve_fill(s, len, t, svg.k_svg_def_fill, &gi);
     var off: usize = 0;
@@ -423,7 +423,7 @@ pub export fn priv_ra8_svgp_draw_polygon(s: [*]const u8, len: usize, t: *const S
 /// attribute, parses vertex pairs into framebuffer space, and connects
 /// adjacent vertices with fw_gfx_line. Returns without drawing when the
 /// stroke colour is absent/none or the 'points' attribute is not present.
-pub export fn priv_ra8_svgp_draw_polyline(s: [*]const u8, len: usize, t: *const SvgXform) callconv(.c) void {
+pub fn priv_ra8_svgp_draw_polyline(s: [*]const u8, len: usize, t: *const SvgXform) callconv(.c) void {
     const stroke = svg.priv_ra8_svgp_attr_paint(s, len, "stroke", svg.k_svg_no_paint);
     var off: usize = 0;
     var vl: usize = 0;
@@ -556,7 +556,7 @@ pub fn internal_arc_segs(dt: f32) i32 {
 /// internal_arc_segs(a.dt) parameter values using the ellipse equation in
 /// the rotated frame and appends each mapped framebuffer point. Bounded by
 /// k_svg_poly_max.
-pub export fn priv_ra8_svgp_flatten_arc(
+pub fn priv_ra8_svgp_flatten_arc(
     t: *const SvgXform,
     p0: SvgPt,
     args: [*]const i32,

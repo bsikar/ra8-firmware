@@ -5,7 +5,12 @@
 //! (`test_reflow_image.c` port).
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("fw_reflow");
+extern fn fw_gfx_init(fb: ?*anyopaque, width: u16, height: u16, format: u8) callconv(.c) u16;
+const k_ra8_gfx_format_rgb888: u8 = 3;
+const k_ra8_gfx_format_argb8888: u8 = 4;
+const k_ra8_ok_u16: u16 = 0;
+extern fn fw_jpeg_sw_encode(rgb_buf: ?[*]const u8, width: u16, height: u16, quality: u8, out_buf: ?[*]u8, out_buf_len: u32, out_len: ?*u32) callconv(.c) u16;
 
 const k_t_kib: usize = 1024;
 const k_t_scratch_kib: usize = 64;
@@ -65,7 +70,7 @@ test "ra8_img_probe_size: 2x2 PNG + null guards" {
 test "ra8_img_decode_blit: exact pixels 1:1 and 2x" {
     var arena = c.ra8_img_arena_t{ .base = &s_scratch, .cap = s_scratch.len, .offset = 0, .live = 0 };
     var fb: [4 * 4 * 3]u8 = @splat(0);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_gfx_init(&fb, 4, 4, c.k_ra8_gfx_format_rgb888));
+    try std.testing.expectEqual(k_ra8_ok_u16, fw_gfx_init(&fb, 4, 4, k_ra8_gfx_format_rgb888));
 
     var ow: i32 = 0;
     var oh: i32 = 0;
@@ -98,7 +103,7 @@ test "ra8_img_decode_blit: exact pixels 1:1 and 2x" {
 test "ra8_img_decode_blit precondition MC/DC: len==0||box_w<1||box_h<1" {
     var arena = c.ra8_img_arena_t{ .base = &s_scratch, .cap = s_scratch.len, .offset = 0, .live = 0 };
     var fb: [4 * 4 * 3]u8 = @splat(0);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_gfx_init(&fb, 4, 4, c.k_ra8_gfx_format_rgb888));
+    try std.testing.expectEqual(k_ra8_ok_u16, fw_gfx_init(&fb, 4, 4, k_ra8_gfx_format_rgb888));
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_img_decode_blit(&arena, &s_png_2x2, s_png_2x2.len, 0, 0, 2, 2, null, null));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_img_decode_blit(&arena, &s_png_2x2, 0, 0, 0, 2, 2, null, null));
@@ -121,7 +126,7 @@ test "internal_fit_box branch MC/DC: box_w*src_h <= box_h*src_w" {
 
     var arena = c.ra8_img_arena_t{ .base = &s_scratch, .cap = s_scratch.len, .offset = 0, .live = 0 };
     var fb: [8 * 8 * 3]u8 = @splat(0);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_gfx_init(&fb, 8, 8, c.k_ra8_gfx_format_rgb888));
+    try std.testing.expectEqual(k_ra8_ok_u16, fw_gfx_init(&fb, 8, 8, k_ra8_gfx_format_rgb888));
     var ow: i32 = 0;
     var oh: i32 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_img_decode_blit(&arena, &s_png_2x2, s_png_2x2.len, 0, 0, 2, 8, &ow, &oh));
@@ -147,7 +152,7 @@ test "internal_decode_fail MC/DC: reason!=NULL && strstr(outofmem)" {
 
 test "ra8_img_decode_blit decode-fail MC/DC: no_mem vs not_supported" {
     var fb: [4 * 4 * 3]u8 = @splat(0);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_gfx_init(&fb, 4, 4, c.k_ra8_gfx_format_rgb888));
+    try std.testing.expectEqual(k_ra8_ok_u16, fw_gfx_init(&fb, 4, 4, k_ra8_gfx_format_rgb888));
 
     var small = c.ra8_img_arena_t{ .base = &s_tiny, .cap = s_tiny.len, .offset = 0, .live = 0 };
     try std.testing.expectEqual(
@@ -169,7 +174,7 @@ test "ra8_img_decode_blit decode-fail MC/DC: no_mem vs not_supported" {
 test "ra8_img_decode_blit: arena drain on failure + s_tiny-arena no_mem" {
     var arena = c.ra8_img_arena_t{ .base = &s_scratch, .cap = s_scratch.len, .offset = 0, .live = 0 };
     var fb: [4 * 4 * 3]u8 = @splat(0);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_gfx_init(&fb, 4, 4, c.k_ra8_gfx_format_rgb888));
+    try std.testing.expectEqual(k_ra8_ok_u16, fw_gfx_init(&fb, 4, 4, k_ra8_gfx_format_rgb888));
 
     try std.testing.expectEqual(
         c.k_ra8_err_not_supported,
@@ -199,8 +204,8 @@ test "ra8_img_probe_size reads a WebP header" {
 test "ra8_img_decode_blit blits a WebP bit-exact" {
     var fb: [k_t_webp_dim * k_t_webp_dim * 3]u8 = @splat(0);
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        c.fw_gfx_init(&fb, @intCast(k_t_webp_dim), @intCast(k_t_webp_dim), c.k_ra8_gfx_format_rgb888),
+        k_ra8_ok_u16,
+        fw_gfx_init(&fb, @intCast(k_t_webp_dim), @intCast(k_t_webp_dim), k_ra8_gfx_format_rgb888),
     );
 
     var arena = c.ra8_img_arena_t{ .base = &s_scratch, .cap = s_scratch.len, .offset = 0, .live = 0 };
@@ -248,7 +253,7 @@ test "WebP signature: non-WebP bytes fall through to stb_image" {
     );
 
     var fb: [4 * 4 * 3]u8 = @splat(0);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_gfx_init(&fb, 4, 4, c.k_ra8_gfx_format_rgb888));
+    try std.testing.expectEqual(k_ra8_ok_u16, fw_gfx_init(&fb, 4, 4, k_ra8_gfx_format_rgb888));
     var arena = c.ra8_img_arena_t{ .base = &s_scratch, .cap = s_scratch.len, .offset = 0, .live = 0 };
     try std.testing.expectEqual(
         c.k_ra8_err_not_supported,
@@ -261,8 +266,8 @@ test "WebP signature: non-WebP bytes fall through to stb_image" {
 test "ra8_img_decode_blit: WebP canvas larger than the arena -> no_mem" {
     var fb: [k_t_webp_dim * k_t_webp_dim * 3]u8 = @splat(0);
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        c.fw_gfx_init(&fb, @intCast(k_t_webp_dim), @intCast(k_t_webp_dim), c.k_ra8_gfx_format_rgb888),
+        k_ra8_ok_u16,
+        fw_gfx_init(&fb, @intCast(k_t_webp_dim), @intCast(k_t_webp_dim), k_ra8_gfx_format_rgb888),
     );
 
     var arena = c.ra8_img_arena_t{ .base = &s_tiny, .cap = s_tiny.len, .offset = 0, .live = 0 };
@@ -411,7 +416,7 @@ test "fw_imgdec_mux routing: BMP, GIF, and JPEG probe/blit/gray8" {
         .{ .data = &s_gif, .px = .{ k_red, k_green, k_blue, k_white }, .gray = .{ k_luma_r, k_luma_g, k_luma_b, k_luma_w } },
     };
     const dim2: i32 = @intCast(k_bmp_dim);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_gfx_init(&fb, dim2, dim2, c.k_ra8_gfx_format_rgb888));
+    try std.testing.expectEqual(k_ra8_ok_u16, fw_gfx_init(&fb, dim2, dim2, k_ra8_gfx_format_rgb888));
     for (cases) |tc| {
         var gray: [k_gray_cap]u8 = @splat(0);
         @memset(&fb, 0);
@@ -446,12 +451,12 @@ test "fw_imgdec_mux routing: BMP, GIF, and JPEG probe/blit/gray8" {
     const jw: i32 = @intCast(k_jpg_w);
     const jh: i32 = @intCast(k_jpg_h);
     try std.testing.expectEqual(
-        c.k_ra8_ok,
-        c.fw_jpeg_sw_encode(&rgb_in, @intCast(k_jpg_w), @intCast(k_jpg_h), k_jpg_q, &jpg, jpg.len, &jlen),
+        k_ra8_ok_u16,
+        fw_jpeg_sw_encode(&rgb_in, @intCast(k_jpg_w), @intCast(k_jpg_h), k_jpg_q, &jpg, jpg.len, &jlen),
     );
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_img_probe_size(&jpg, jlen, &pw, &ph));
     try std.testing.expect((pw == jw) and (ph == jh));
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_gfx_init(&fb, jw, jh, c.k_ra8_gfx_format_rgb888));
+    try std.testing.expectEqual(k_ra8_ok_u16, fw_gfx_init(&fb, @intCast(jw), @intCast(jh), k_ra8_gfx_format_rgb888));
     @memset(&fb, 0);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_img_decode_blit(&arena, &jpg, jlen, 0, 0, jw, jh, &pw, &ph));
     try std.testing.expect((arena.offset == 0) and (arena.live == 0));

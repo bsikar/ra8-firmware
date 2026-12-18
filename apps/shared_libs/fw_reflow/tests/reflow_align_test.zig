@@ -5,7 +5,9 @@
 //! (`test_reflow_align.c` port).
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("fw_reflow");
+extern const k_fixture_ahem: [1]u8;
+extern const k_fixture_ahem_len: u32;
 
 const k_w: i32 = 200;
 const k_h: i32 = 400;
@@ -21,8 +23,8 @@ fn lay(doc: []const u8) !u32 {
         c.reflow_init(
             @intCast(k_w),
             @intCast(k_h),
-            c.k_fixture_ahem,
-            c.k_fixture_ahem_len,
+            @ptrCast(&k_fixture_ahem),
+            k_fixture_ahem_len,
             16,
             0xFFFFFF,
             0x3060FF,

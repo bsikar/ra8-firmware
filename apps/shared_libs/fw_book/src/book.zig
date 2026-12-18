@@ -79,13 +79,7 @@ const BookImage = extern struct {
 };
 
 /// Caller-supplied DEFLATE inflater (book.h's book_inflate_fn).
-pub const InflateFn = *const fn (
-    src: [*]const u8,
-    src_len: usize,
-    dst: [*]u8,
-    dst_cap: usize,
-    out_len: *usize,
-) callconv(.c) ra8_err_t;
+pub const InflateFn = *const fn (?*const anyopaque, usize, ?*anyopaque, usize, *usize) callconv(.c) ra8_err_t;
 
 // ---- CRC-32 ----------------------------------------------------------------
 
@@ -93,7 +87,7 @@ pub const InflateFn = *const fn (
 /// Seeds with `crc ^ k_book_crc_init`, folds each byte through the reflected
 /// polynomial, XORs the final value with k_book_crc_init again. Check value
 /// over "123456789" is 0xCBF43926.
-pub export fn priv_book_crc32_extend(crc: u32, data: [*]const u8, len: usize) callconv(.c) u32 {
+pub fn priv_book_crc32_extend(crc: u32, data: [*]const u8, len: usize) callconv(.c) u32 {
     var state: u32 = crc ^ k_book_crc_init;
     var i: usize = 0;
     while (i < len) : (i += 1) {
@@ -153,7 +147,7 @@ fn internalMagicOk(hdr: *const wire.BookHeader) bool {
 /// Validate a resident `.rabook` blob (book.c book_validate): magic, layout
 /// revision, known feature bits, header extent, every table's bounds
 /// (64-bit-safe), known pixel depths, and the CRC-32 trailer.
-pub export fn book_validate(base: ?*const anyopaque, size: usize) callconv(.c) ra8_err_t {
+pub fn book_validate(base: ?*const anyopaque, size: usize) callconv(.c) ra8_err_t {
     if (base == null) return k_ra8_err_null_ptr; // validate: null base
 
     if (size < k_book_sizeof_header) {
@@ -216,7 +210,7 @@ pub export fn book_validate(base: ?*const anyopaque, size: usize) callconv(.c) r
 /// ceil(total / chunk_bytes). Field decoding is memcpy-style so the header
 /// buffer needs no alignment; the format is documented little-endian and the
 /// target is LE, matching the memcpy semantics on device.
-pub export fn priv_book_container_header_fields(
+pub fn priv_book_container_header_fields(
     hdr_in: ?[*]const u8,
     out_chunk_bytes: ?*u32,
     out_total: ?*u64,
@@ -255,7 +249,7 @@ pub export fn priv_book_container_header_fields(
 
 /// Unaligned-safe chunk-table load (book.c priv_book_container_table_entry):
 /// entry `idx` is the uint64 LE offset at `table + idx * 8`.
-pub export fn priv_book_container_table_entry(table: [*]const u8, idx: u32) callconv(.c) u64 {
+pub fn priv_book_container_table_entry(table: [*]const u8, idx: u32) callconv(.c) u64 {
     return std.mem.readInt(u64, table[@as(usize, idx) * k_book_container_entry_len ..][0..8], .little);
 }
 
@@ -401,7 +395,7 @@ fn internalOpenBody(
 
 /// Open a resident "RBKC" container file into `scratch` and validate the
 /// reassembled blob (book.c book_open).
-pub export fn book_open(
+pub fn book_open(
     file: ?*const anyopaque,
     file_len: usize,
     inflate: ?InflateFn,

@@ -5,7 +5,7 @@
 //! (`test_reflow_css_parse_mcdc.c` port).
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("fw_reflow");
 const u = @import("reflow_css_test_util.zig");
 
 test "css whitespace variants (priv_is_ws 5-OR)" {

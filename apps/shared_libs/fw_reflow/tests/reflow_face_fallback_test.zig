@@ -5,7 +5,7 @@
 //! (`test_reflow_face_fallback.c` port).
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("fw_reflow");
 
 const k_ff_faces: usize = 4;
 const k_ff_face_default: u8 = 0;

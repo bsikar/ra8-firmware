@@ -1,5 +1,8 @@
 const std = @import("std");
-const c = @import("c");
+const fw_core = @import("fw_core");
+const fw_imgdec = @import("fw_imgdec");
+const fw_jpeg = @import("fw_jpeg");
+const rc = @import("fw_rabook_compile");
 const testing = std.testing;
 
 const k_test_codec_arena_bytes: u32 = 1024 * 1024;
@@ -65,7 +68,7 @@ var s_raster_gray: [k_test_gray_bytes]u8 = @splat(0);
 var s_geometry_bmp: [k_test_bmp_header_bytes]u8 = @splat(0);
 var s_encoded: [k_test_encoded_bytes]u8 = @splat(0);
 
-fn internalFreshWorkspace(stb: *c.ra8_img_arena_t, webp: *c.ra8_webp_arena_t) c.fw_rabook_raster_workspace_t {
+fn internalFreshWorkspace(stb: *fw_imgdec.Scratch, webp: *fw_imgdec.Scratch) rc.fw_rabook_raster_workspace_t {
     stb.* = .{
         .base = &s_stb_arena,
         .cap = s_stb_arena.len,
@@ -108,17 +111,17 @@ fn internalBuildBmpHeader(width: u32, height: u32) void {
 }
 
 fn internalExpectGeometryRejected(width: u32, height: u32) !void {
-    var stb: c.ra8_img_arena_t = std.mem.zeroes(c.ra8_img_arena_t);
-    var webp: c.ra8_webp_arena_t = std.mem.zeroes(c.ra8_webp_arena_t);
+    var stb: fw_imgdec.Scratch = std.mem.zeroes(fw_imgdec.Scratch);
+    var webp: fw_imgdec.Scratch = std.mem.zeroes(fw_imgdec.Scratch);
     var ws = internalFreshWorkspace(&stb, &webp);
-    var got: c.fw_rabook_raster_result_t = std.mem.zeroes(c.fw_rabook_raster_result_t);
+    var got: rc.fw_rabook_raster_result_t = std.mem.zeroes(rc.fw_rabook_raster_result_t);
     got.encoded_size = std.math.maxInt(u32);
     internalBuildBmpHeader(width, height);
-    try testing.expectEqual(c.k_ra8_err_invalid_size, c.fw_rabook_raster_encode(
+    try testing.expectEqual(fw_core.err.k_ra8_err_invalid_size, rc.fw_rabook_raster_encode(
         &s_geometry_bmp,
         s_geometry_bmp.len,
         0,
-        @intCast(c.k_book_pixfmt_gray4),
+        @intCast(rc.t.k_book_pixfmt_gray4),
         &ws,
         &s_encoded,
         s_encoded.len,
@@ -130,33 +133,33 @@ fn internalExpectGeometryRejected(width: u32, height: u32) !void {
 }
 
 fn internalExpectRasterValidationErrors() !void {
-    var stb: c.ra8_img_arena_t = std.mem.zeroes(c.ra8_img_arena_t);
-    var webp: c.ra8_webp_arena_t = std.mem.zeroes(c.ra8_webp_arena_t);
+    var stb: fw_imgdec.Scratch = std.mem.zeroes(fw_imgdec.Scratch);
+    var webp: fw_imgdec.Scratch = std.mem.zeroes(fw_imgdec.Scratch);
     var ws = internalFreshWorkspace(&stb, &webp);
-    var got: c.fw_rabook_raster_result_t = std.mem.zeroes(c.fw_rabook_raster_result_t);
+    var got: rc.fw_rabook_raster_result_t = std.mem.zeroes(rc.fw_rabook_raster_result_t);
     got.encoded_size = std.math.maxInt(u32);
     const bad = [_]u8{ 0x01, 0x02, 0x03 };
-    try testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_rabook_raster_encode(
+    try testing.expectEqual(fw_core.err.k_ra8_err_null_ptr, rc.fw_rabook_raster_encode(
         null,
         bad.len,
         0,
-        @intCast(c.k_book_pixfmt_gray4),
+        @intCast(rc.t.k_book_pixfmt_gray4),
         &ws,
         &s_encoded,
         s_encoded.len,
         &got,
     ));
-    try testing.expectEqual(c.k_ra8_err_invalid_arg, c.fw_rabook_raster_encode(
+    try testing.expectEqual(fw_core.err.k_ra8_err_invalid_arg, rc.fw_rabook_raster_encode(
         &bad,
         0,
         0,
-        @intCast(c.k_book_pixfmt_gray4),
+        @intCast(rc.t.k_book_pixfmt_gray4),
         &ws,
         &s_encoded,
         s_encoded.len,
         &got,
     ));
-    try testing.expectEqual(c.k_ra8_err_invalid_arg, c.fw_rabook_raster_encode(
+    try testing.expectEqual(fw_core.err.k_ra8_err_invalid_arg, rc.fw_rabook_raster_encode(
         &bad,
         bad.len,
         0,
@@ -166,11 +169,11 @@ fn internalExpectRasterValidationErrors() !void {
         s_encoded.len,
         &got,
     ));
-    try testing.expectEqual(c.k_ra8_err_validation_failed, c.fw_rabook_raster_encode(
+    try testing.expectEqual(fw_core.err.k_ra8_err_validation_failed, rc.fw_rabook_raster_encode(
         &bad,
         bad.len,
         0,
-        @intCast(c.k_book_pixfmt_gray4),
+        @intCast(rc.t.k_book_pixfmt_gray4),
         &ws,
         &s_encoded,
         s_encoded.len,
@@ -179,16 +182,16 @@ fn internalExpectRasterValidationErrors() !void {
 }
 
 fn internalExpectRasterCapacityErrors() !void {
-    var stb: c.ra8_img_arena_t = std.mem.zeroes(c.ra8_img_arena_t);
-    var webp: c.ra8_webp_arena_t = std.mem.zeroes(c.ra8_webp_arena_t);
+    var stb: fw_imgdec.Scratch = std.mem.zeroes(fw_imgdec.Scratch);
+    var webp: fw_imgdec.Scratch = std.mem.zeroes(fw_imgdec.Scratch);
     var ws = internalFreshWorkspace(&stb, &webp);
-    var got: c.fw_rabook_raster_result_t = std.mem.zeroes(c.fw_rabook_raster_result_t);
+    var got: rc.fw_rabook_raster_result_t = std.mem.zeroes(rc.fw_rabook_raster_result_t);
     got.encoded_size = std.math.maxInt(u32);
-    try testing.expectEqual(c.k_ra8_err_no_mem, c.fw_rabook_raster_encode(
+    try testing.expectEqual(fw_core.err.k_ra8_err_no_mem, rc.fw_rabook_raster_encode(
         &s_bmp,
         s_bmp.len,
         0,
-        @intCast(c.k_book_pixfmt_gray4),
+        @intCast(rc.t.k_book_pixfmt_gray4),
         &ws,
         &s_encoded,
         1,
@@ -197,11 +200,11 @@ fn internalExpectRasterCapacityErrors() !void {
     try testing.expectEqual(@as(u32, 0), got.encoded_size);
 
     ws.rgba_cap = 1;
-    try testing.expectEqual(c.k_ra8_err_no_mem, c.fw_rabook_raster_encode(
+    try testing.expectEqual(fw_core.err.k_ra8_err_no_mem, rc.fw_rabook_raster_encode(
         &s_webp,
         s_webp.len,
         0,
-        @intCast(c.k_book_pixfmt_gray8),
+        @intCast(rc.t.k_book_pixfmt_gray8),
         &ws,
         &s_encoded,
         s_encoded.len,
@@ -212,15 +215,15 @@ fn internalExpectRasterCapacityErrors() !void {
 fn internalExpectRasterError(
     encoded: [*]const u8,
     encoded_size: usize,
-    workspace: *c.fw_rabook_raster_workspace_t,
-    result: *c.fw_rabook_raster_result_t,
-    expected: c.ra8_err_t,
+    workspace: *rc.fw_rabook_raster_workspace_t,
+    result: *rc.fw_rabook_raster_result_t,
+    expected: fw_core.err.ra8_err_t,
 ) !void {
-    try testing.expectEqual(expected, c.fw_rabook_raster_encode(
+    try testing.expectEqual(expected, rc.fw_rabook_raster_encode(
         encoded,
         encoded_size,
         0,
-        @intCast(c.k_book_pixfmt_gray8),
+        @intCast(rc.t.k_book_pixfmt_gray8),
         workspace,
         &s_encoded,
         s_encoded.len,
@@ -229,16 +232,16 @@ fn internalExpectRasterError(
 }
 
 test "rabook raster: BMP gray4 + clamp" {
-    var stb: c.ra8_img_arena_t = std.mem.zeroes(c.ra8_img_arena_t);
-    var webp: c.ra8_webp_arena_t = std.mem.zeroes(c.ra8_webp_arena_t);
+    var stb: fw_imgdec.Scratch = std.mem.zeroes(fw_imgdec.Scratch);
+    var webp: fw_imgdec.Scratch = std.mem.zeroes(fw_imgdec.Scratch);
     var ws = internalFreshWorkspace(&stb, &webp);
-    var got: c.fw_rabook_raster_result_t = std.mem.zeroes(c.fw_rabook_raster_result_t);
+    var got: rc.fw_rabook_raster_result_t = std.mem.zeroes(rc.fw_rabook_raster_result_t);
 
-    try testing.expectEqual(c.k_ra8_ok, c.fw_rabook_raster_encode(
+    try testing.expectEqual(fw_core.err.k_ra8_ok, rc.fw_rabook_raster_encode(
         &s_bmp,
         s_bmp.len,
         0,
-        @intCast(c.k_book_pixfmt_gray4),
+        @intCast(rc.t.k_book_pixfmt_gray4),
         &ws,
         &s_encoded,
         s_encoded.len,
@@ -252,11 +255,11 @@ test "rabook raster: BMP gray4 + clamp" {
     try testing.expectEqual(@as(u32, 0), stb.live);
     try testing.expectEqual(@as(u32, 0), stb.offset);
 
-    try testing.expectEqual(c.k_ra8_ok, c.fw_rabook_raster_encode(
+    try testing.expectEqual(fw_core.err.k_ra8_ok, rc.fw_rabook_raster_encode(
         &s_bmp,
         s_bmp.len,
         1,
-        @intCast(c.k_book_pixfmt_gray8),
+        @intCast(rc.t.k_book_pixfmt_gray8),
         &ws,
         &s_encoded,
         s_encoded.len,
@@ -267,21 +270,21 @@ test "rabook raster: BMP gray4 + clamp" {
     try testing.expectEqual(@as(u32, 1), got.encoded_size);
     try testing.expectEqual(@as(u8, 76), s_encoded[0]);
 
-    try testing.expectEqual(c.k_ra8_err_validation_failed, c.fw_rabook_raster_encode(
+    try testing.expectEqual(fw_core.err.k_ra8_err_validation_failed, rc.fw_rabook_raster_encode(
         &s_riff_wave,
         s_riff_wave.len,
         0,
-        @intCast(c.k_book_pixfmt_gray4),
+        @intCast(rc.t.k_book_pixfmt_gray4),
         &ws,
         &s_encoded,
         s_encoded.len,
         &got,
     ));
-    try testing.expectEqual(c.k_ra8_err_validation_failed, c.fw_rabook_raster_encode(
+    try testing.expectEqual(fw_core.err.k_ra8_err_validation_failed, rc.fw_rabook_raster_encode(
         &s_webp_short,
         s_webp_short.len,
         0,
-        @intCast(c.k_book_pixfmt_gray4),
+        @intCast(rc.t.k_book_pixfmt_gray4),
         &ws,
         &s_encoded,
         s_encoded.len,
@@ -292,16 +295,16 @@ test "rabook raster: BMP gray4 + clamp" {
 }
 
 test "rabook raster: WebP gray8 + arena drain" {
-    var stb: c.ra8_img_arena_t = std.mem.zeroes(c.ra8_img_arena_t);
-    var webp: c.ra8_webp_arena_t = std.mem.zeroes(c.ra8_webp_arena_t);
+    var stb: fw_imgdec.Scratch = std.mem.zeroes(fw_imgdec.Scratch);
+    var webp: fw_imgdec.Scratch = std.mem.zeroes(fw_imgdec.Scratch);
     var ws = internalFreshWorkspace(&stb, &webp);
-    var got: c.fw_rabook_raster_result_t = std.mem.zeroes(c.fw_rabook_raster_result_t);
+    var got: rc.fw_rabook_raster_result_t = std.mem.zeroes(rc.fw_rabook_raster_result_t);
 
-    try testing.expectEqual(c.k_ra8_ok, c.fw_rabook_raster_encode(
+    try testing.expectEqual(fw_core.err.k_ra8_ok, rc.fw_rabook_raster_encode(
         &s_webp,
         s_webp.len,
         0,
-        @intCast(c.k_book_pixfmt_gray8),
+        @intCast(rc.t.k_book_pixfmt_gray8),
         &ws,
         &s_encoded,
         s_encoded.len,
@@ -322,36 +325,36 @@ test "rabook raster: validation + capacity" {
 }
 
 test "rabook raster: output pointer guards" {
-    var stb: c.ra8_img_arena_t = std.mem.zeroes(c.ra8_img_arena_t);
-    var webp: c.ra8_webp_arena_t = std.mem.zeroes(c.ra8_webp_arena_t);
+    var stb: fw_imgdec.Scratch = std.mem.zeroes(fw_imgdec.Scratch);
+    var webp: fw_imgdec.Scratch = std.mem.zeroes(fw_imgdec.Scratch);
     var ws = internalFreshWorkspace(&stb, &webp);
-    var got: c.fw_rabook_raster_result_t = std.mem.zeroes(c.fw_rabook_raster_result_t);
+    var got: rc.fw_rabook_raster_result_t = std.mem.zeroes(rc.fw_rabook_raster_result_t);
     got.encoded_size = std.math.maxInt(u32);
-    try testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_rabook_raster_encode(
+    try testing.expectEqual(fw_core.err.k_ra8_err_null_ptr, rc.fw_rabook_raster_encode(
         &s_bmp,
         s_bmp.len,
         0,
-        @intCast(c.k_book_pixfmt_gray4),
+        @intCast(rc.t.k_book_pixfmt_gray4),
         null,
         &s_encoded,
         s_encoded.len,
         &got,
     ));
-    try testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_rabook_raster_encode(
+    try testing.expectEqual(fw_core.err.k_ra8_err_null_ptr, rc.fw_rabook_raster_encode(
         &s_bmp,
         s_bmp.len,
         0,
-        @intCast(c.k_book_pixfmt_gray4),
+        @intCast(rc.t.k_book_pixfmt_gray4),
         &ws,
         null,
         s_encoded.len,
         &got,
     ));
-    try testing.expectEqual(c.k_ra8_err_null_ptr, c.fw_rabook_raster_encode(
+    try testing.expectEqual(fw_core.err.k_ra8_err_null_ptr, rc.fw_rabook_raster_encode(
         &s_bmp,
         s_bmp.len,
         0,
-        @intCast(c.k_book_pixfmt_gray4),
+        @intCast(rc.t.k_book_pixfmt_gray4),
         &ws,
         &s_encoded,
         s_encoded.len,
@@ -362,17 +365,17 @@ test "rabook raster: output pointer guards" {
 }
 
 test "rabook raster: downscale workspace faults" {
-    var stb: c.ra8_img_arena_t = std.mem.zeroes(c.ra8_img_arena_t);
-    var webp: c.ra8_webp_arena_t = std.mem.zeroes(c.ra8_webp_arena_t);
+    var stb: fw_imgdec.Scratch = std.mem.zeroes(fw_imgdec.Scratch);
+    var webp: fw_imgdec.Scratch = std.mem.zeroes(fw_imgdec.Scratch);
     var ws = internalFreshWorkspace(&stb, &webp);
-    var got: c.fw_rabook_raster_result_t = std.mem.zeroes(c.fw_rabook_raster_result_t);
+    var got: rc.fw_rabook_raster_result_t = std.mem.zeroes(rc.fw_rabook_raster_result_t);
     got.encoded_size = std.math.maxInt(u32);
     ws.gray = null;
-    try testing.expectEqual(c.k_ra8_err_no_mem, c.fw_rabook_raster_encode(
+    try testing.expectEqual(fw_core.err.k_ra8_err_no_mem, rc.fw_rabook_raster_encode(
         &s_bmp,
         s_bmp.len,
         k_test_clamp_to_one,
-        @intCast(c.k_book_pixfmt_gray4),
+        @intCast(rc.t.k_book_pixfmt_gray4),
         &ws,
         &s_encoded,
         s_encoded.len,
@@ -383,11 +386,11 @@ test "rabook raster: downscale workspace faults" {
 
     ws = internalFreshWorkspace(&stb, &webp);
     ws.gray_cap = 0;
-    try testing.expectEqual(c.k_ra8_err_no_mem, c.fw_rabook_raster_encode(
+    try testing.expectEqual(fw_core.err.k_ra8_err_no_mem, rc.fw_rabook_raster_encode(
         &s_bmp,
         s_bmp.len,
         k_test_clamp_to_one,
-        @intCast(c.k_book_pixfmt_gray4),
+        @intCast(rc.t.k_book_pixfmt_gray4),
         &ws,
         &s_encoded,
         s_encoded.len,
@@ -398,16 +401,16 @@ test "rabook raster: downscale workspace faults" {
 }
 
 test "rabook raster: encoded capacity saturates" {
-    var stb: c.ra8_img_arena_t = std.mem.zeroes(c.ra8_img_arena_t);
-    var webp: c.ra8_webp_arena_t = std.mem.zeroes(c.ra8_webp_arena_t);
+    var stb: fw_imgdec.Scratch = std.mem.zeroes(fw_imgdec.Scratch);
+    var webp: fw_imgdec.Scratch = std.mem.zeroes(fw_imgdec.Scratch);
     var ws = internalFreshWorkspace(&stb, &webp);
-    var got: c.fw_rabook_raster_result_t = std.mem.zeroes(c.fw_rabook_raster_result_t);
+    var got: rc.fw_rabook_raster_result_t = std.mem.zeroes(rc.fw_rabook_raster_result_t);
     const huge_cap: usize = @as(usize, std.math.maxInt(u32)) + k_test_cap_overshoot;
-    try testing.expectEqual(c.k_ra8_ok, c.fw_rabook_raster_encode(
+    try testing.expectEqual(fw_core.err.k_ra8_ok, rc.fw_rabook_raster_encode(
         &s_bmp,
         s_bmp.len,
         0,
-        @intCast(c.k_book_pixfmt_gray4),
+        @intCast(rc.t.k_book_pixfmt_gray4),
         &ws,
         &s_encoded,
         huge_cap,
@@ -420,17 +423,17 @@ test "rabook raster: encoded capacity saturates" {
 }
 
 test "rabook raster: stb entry guards" {
-    var stb: c.ra8_img_arena_t = std.mem.zeroes(c.ra8_img_arena_t);
-    var webp: c.ra8_webp_arena_t = std.mem.zeroes(c.ra8_webp_arena_t);
+    var stb: fw_imgdec.Scratch = std.mem.zeroes(fw_imgdec.Scratch);
+    var webp: fw_imgdec.Scratch = std.mem.zeroes(fw_imgdec.Scratch);
     var ws = internalFreshWorkspace(&stb, &webp);
-    var got: c.fw_rabook_raster_result_t = std.mem.zeroes(c.fw_rabook_raster_result_t);
+    var got: rc.fw_rabook_raster_result_t = std.mem.zeroes(rc.fw_rabook_raster_result_t);
     got.encoded_size = std.math.maxInt(u32);
     const oversized: usize = @as(usize, std.math.maxInt(c_int)) + k_test_cap_overshoot;
-    try testing.expectEqual(c.k_ra8_err_invalid_size, c.fw_rabook_raster_encode(
+    try testing.expectEqual(fw_core.err.k_ra8_err_invalid_size, rc.fw_rabook_raster_encode(
         &s_bmp,
         oversized,
         0,
-        @intCast(c.k_book_pixfmt_gray4),
+        @intCast(rc.t.k_book_pixfmt_gray4),
         &ws,
         &s_encoded,
         s_encoded.len,
@@ -440,13 +443,13 @@ test "rabook raster: stb entry guards" {
 
     ws = internalFreshWorkspace(&stb, &webp);
     ws.stb_arena = null;
-    got = std.mem.zeroes(c.fw_rabook_raster_result_t);
+    got = std.mem.zeroes(rc.fw_rabook_raster_result_t);
     got.encoded_size = std.math.maxInt(u32);
-    try testing.expectEqual(c.k_ra8_err_no_mem, c.fw_rabook_raster_encode(
+    try testing.expectEqual(fw_core.err.k_ra8_err_no_mem, rc.fw_rabook_raster_encode(
         &s_bmp,
         s_bmp.len,
         0,
-        @intCast(c.k_book_pixfmt_gray4),
+        @intCast(rc.t.k_book_pixfmt_gray4),
         &ws,
         &s_encoded,
         s_encoded.len,
@@ -465,31 +468,31 @@ test "rabook raster: WebP decode faults" {
     const webp_header_only = [_]u8{
         0x52, 0x49, 0x46, 0x46, 0x04, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50,
     };
-    var stb: c.ra8_img_arena_t = std.mem.zeroes(c.ra8_img_arena_t);
-    var webp: c.ra8_webp_arena_t = std.mem.zeroes(c.ra8_webp_arena_t);
+    var stb: fw_imgdec.Scratch = std.mem.zeroes(fw_imgdec.Scratch);
+    var webp: fw_imgdec.Scratch = std.mem.zeroes(fw_imgdec.Scratch);
     var ws = internalFreshWorkspace(&stb, &webp);
-    var got: c.fw_rabook_raster_result_t = std.mem.zeroes(c.fw_rabook_raster_result_t);
+    var got: rc.fw_rabook_raster_result_t = std.mem.zeroes(rc.fw_rabook_raster_result_t);
     got.encoded_size = std.math.maxInt(u32);
     try internalExpectRasterError(
         &webp_header_only,
         webp_header_only.len,
         &ws,
         &got,
-        c.k_ra8_err_validation_failed,
+        fw_core.err.k_ra8_err_validation_failed,
     );
     try testing.expectEqual(k_test_no_bytes, got.encoded_size);
 
     ws = internalFreshWorkspace(&stb, &webp);
     ws.webp_arena = null;
-    try internalExpectRasterError(&s_webp, s_webp.len, &ws, &got, c.k_ra8_err_no_mem);
+    try internalExpectRasterError(&s_webp, s_webp.len, &ws, &got, fw_core.err.k_ra8_err_no_mem);
 
     ws = internalFreshWorkspace(&stb, &webp);
     ws.rgba = null;
-    try internalExpectRasterError(&s_webp, s_webp.len, &ws, &got, c.k_ra8_err_no_mem);
+    try internalExpectRasterError(&s_webp, s_webp.len, &ws, &got, fw_core.err.k_ra8_err_no_mem);
 
     ws = internalFreshWorkspace(&stb, &webp);
     webp.cap = 0;
-    try internalExpectRasterError(&s_webp, s_webp.len, &ws, &got, c.k_ra8_err_validation_failed);
+    try internalExpectRasterError(&s_webp, s_webp.len, &ws, &got, fw_core.err.k_ra8_err_validation_failed);
     try testing.expectEqual(k_test_no_bytes, got.encoded_size);
 }
 
@@ -523,16 +526,16 @@ test "rabook raster: PNG, GIF, and JPEG via fw_imgdec_mux" {
     const k_png_blue: u8 = 28;
     const k_png_green: u8 = 149;
 
-    var stb: c.ra8_img_arena_t = std.mem.zeroes(c.ra8_img_arena_t);
-    var webp: c.ra8_webp_arena_t = std.mem.zeroes(c.ra8_webp_arena_t);
+    var stb: fw_imgdec.Scratch = std.mem.zeroes(fw_imgdec.Scratch);
+    var webp: fw_imgdec.Scratch = std.mem.zeroes(fw_imgdec.Scratch);
     var ws = internalFreshWorkspace(&stb, &webp);
-    var got: c.fw_rabook_raster_result_t = std.mem.zeroes(c.fw_rabook_raster_result_t);
+    var got: rc.fw_rabook_raster_result_t = std.mem.zeroes(rc.fw_rabook_raster_result_t);
 
-    try testing.expectEqual(c.k_ra8_ok, c.fw_rabook_raster_encode(
+    try testing.expectEqual(fw_core.err.k_ra8_ok, rc.fw_rabook_raster_encode(
         &png_bytes,
         png_bytes.len,
         0,
-        @intCast(c.k_book_pixfmt_gray8),
+        @intCast(rc.t.k_book_pixfmt_gray8),
         &ws,
         &s_encoded,
         s_encoded.len,
@@ -548,11 +551,11 @@ test "rabook raster: PNG, GIF, and JPEG via fw_imgdec_mux" {
     try testing.expectEqual(@as(u32, 0), stb.live);
     try testing.expectEqual(@as(u32, 0), stb.offset);
 
-    try testing.expectEqual(c.k_ra8_ok, c.fw_rabook_raster_encode(
+    try testing.expectEqual(fw_core.err.k_ra8_ok, rc.fw_rabook_raster_encode(
         &gif_bytes,
         gif_bytes.len,
         0,
-        @intCast(c.k_book_pixfmt_gray8),
+        @intCast(rc.t.k_book_pixfmt_gray8),
         &ws,
         &s_encoded,
         s_encoded.len,
@@ -578,7 +581,7 @@ test "rabook raster: PNG, GIF, and JPEG via fw_imgdec_mux" {
         }
     }
     var jpeg_len: u32 = 0;
-    try testing.expectEqual(c.k_ra8_ok, c.fw_jpeg_sw_encode(
+    try testing.expectEqual(fw_core.err.k_ra8_ok, fw_jpeg.abi.swEncode(
         &rgb_in,
         @intCast(k_jpg_w),
         @intCast(k_jpg_h),
@@ -587,11 +590,11 @@ test "rabook raster: PNG, GIF, and JPEG via fw_imgdec_mux" {
         jpeg_buf.len,
         &jpeg_len,
     ));
-    try testing.expectEqual(c.k_ra8_ok, c.fw_rabook_raster_encode(
+    try testing.expectEqual(fw_core.err.k_ra8_ok, rc.fw_rabook_raster_encode(
         &jpeg_buf,
         jpeg_len,
         0,
-        @intCast(c.k_book_pixfmt_gray8),
+        @intCast(rc.t.k_book_pixfmt_gray8),
         &ws,
         &jpg_gray8,
         jpg_gray8.len,
@@ -607,11 +610,11 @@ test "rabook raster: PNG, GIF, and JPEG via fw_imgdec_mux" {
     try testing.expectEqual(@as(u32, 0), stb.live);
     try testing.expectEqual(@as(u32, 0), stb.offset);
 
-    try testing.expectEqual(c.k_ra8_ok, c.fw_rabook_raster_encode(
+    try testing.expectEqual(fw_core.err.k_ra8_ok, rc.fw_rabook_raster_encode(
         &jpeg_buf,
         jpeg_len,
         k_jpg_clamp,
-        @intCast(c.k_book_pixfmt_gray4),
+        @intCast(rc.t.k_book_pixfmt_gray4),
         &ws,
         &jpg_gray8,
         jpg_gray8.len,

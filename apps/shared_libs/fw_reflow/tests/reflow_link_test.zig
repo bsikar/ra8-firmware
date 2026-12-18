@@ -6,7 +6,7 @@
 
 const std = @import("std");
 const testing = std.testing;
-const c = @import("c");
+const c = @import("fw_reflow");
 
 const k_link_href_bytes: usize = 9;
 const k_t_link_x: i16 = 20;

@@ -351,7 +351,7 @@ pub fn scanGrads(s: [*]const u8, len: usize, gs: *SvgGrads) void {
 
 /// `ra8_svg_is_svg`: whether a buffer starts (after an optional UTF-8 BOM
 /// and whitespace) with `<?xml` or `<svg`.
-pub export fn ra8_svg_is_svg(bytes: ?[*]const u8, len: usize) callconv(.c) bool {
+pub fn ra8_svg_is_svg(bytes: ?[*]const u8, len: usize) callconv(.c) bool {
     const b = bytes orelse return false;
     if (len == 0) {
         return false;
@@ -367,7 +367,7 @@ pub export fn ra8_svg_is_svg(bytes: ?[*]const u8, len: usize) callconv(.c) bool 
 
 /// `ra8_svg_image_href`: locate the first `<image>` tag and return the byte
 /// span of its `xlink:href` (or `href`) attribute value.
-pub export fn ra8_svg_image_href(svg_buf: ?[*]const u8, len: usize, out_off: ?*usize, out_len: ?*usize) callconv(.c) c_int {
+pub fn ra8_svg_image_href(svg_buf: ?[*]const u8, len: usize, out_off: ?*usize, out_len: ?*usize) callconv(.c) c_int {
     const s = svg_buf orelse return k_ra8_err_null_ptr;
     const oo = out_off orelse return k_ra8_err_null_ptr;
     const ol = out_len orelse return k_ra8_err_null_ptr;
@@ -392,7 +392,7 @@ pub export fn ra8_svg_image_href(svg_buf: ?[*]const u8, len: usize, out_off: ?*u
 
 /// `ra8_svg_size`: the intrinsic SVG size from `width`/`height`, falling
 /// back to the `viewBox` width/height.
-pub export fn ra8_svg_size(svg_buf: ?[*]const u8, len: usize, out_w: ?*i32, out_h: ?*i32) callconv(.c) c_int {
+pub fn ra8_svg_size(svg_buf: ?[*]const u8, len: usize, out_w: ?*i32, out_h: ?*i32) callconv(.c) c_int {
     const s = svg_buf orelse return k_ra8_err_null_ptr;
     const ow = out_w orelse return k_ra8_err_null_ptr;
     const oh = out_h orelse return k_ra8_err_null_ptr;
@@ -429,7 +429,7 @@ pub export fn ra8_svg_size(svg_buf: ?[*]const u8, len: usize, out_w: ?*i32, out_
 /// `ra8_svg_render`: scan the gradient definitions, read the viewBox, then
 /// walk the document drawing every supported shape into the box at
 /// (x, y) sized (w, h).
-pub export fn ra8_svg_render(svg_buf: ?[*]const u8, len: usize, x: i32, y: i32, w: i32, h: i32) callconv(.c) c_int {
+pub fn ra8_svg_render(svg_buf: ?[*]const u8, len: usize, x: i32, y: i32, w: i32, h: i32) callconv(.c) c_int {
     const s = svg_buf orelse return k_ra8_err_null_ptr;
     if ((w <= 0) or (h <= 0)) {
         return k_ra8_err_invalid_arg;

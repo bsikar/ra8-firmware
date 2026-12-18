@@ -25,6 +25,7 @@
 const std = @import("std");
 const abi = @import("reflow_parse_abi.zig");
 const lz = @import("reflow_layout.zig");
+const img_mod = @import("reflow_image.zig");
 
 const ReflowEngine = abi.ReflowEngine;
 const ReflowToken = abi.ReflowToken;
@@ -38,7 +39,7 @@ const k_priv_image_placeholder_px: u16 = 32;
 
 const k_ra8_ok: c_int = 0;
 
-extern fn ra8_img_probe_size(bytes: [*]const u8, len: usize, out_w: *i32, out_h: *i32) callconv(.c) c_int;
+const ra8_img_probe_size = img_mod.ra8_img_probe_size;
 
 /// Apply an `<img>` token without a bound loader: placeholder advance.
 /// Historical v1 behaviour, kept so image-free content (and content laid
@@ -159,7 +160,7 @@ fn internal_place_image(engine: *ReflowEngine, cur: *PrivCursor, tok: *const Ref
     return true;
 }
 
-pub export fn priv_reflow_layout_apply_image(engine: *ReflowEngine, cur: *PrivCursor, tok: *const ReflowToken) callconv(.c) bool {
+pub fn priv_reflow_layout_apply_image(engine: *ReflowEngine, cur: *PrivCursor, tok: *const ReflowToken) callconv(.c) bool {
     if ((engine.img_loader != null) and (engine.img_arena != null) and (tok.text_len > 0)) {
         if (internal_place_image(engine, cur, tok)) {
             return true;

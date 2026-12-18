@@ -112,150 +112,154 @@ fn internalStreamOpen(
     return err;
 }
 
-pub export fn rabook_import_compile_adapter(
-    compile_ctx: ?*anyopaque,
-    mount: ?*t.Ra8FsMount,
-    epub_path: ?[*:0]const u8,
-    out_path: ?[*:0]const u8,
-) callconv(.c) t.ra8_err_t {
-    const cctx = compile_ctx orelse {
-        t.logError(s_tag, "compile_ctx");
-        return t.k_ra8_err_null_ptr;
+pub fn For(comptime compileFromEpub: anytype) type {
+    return struct {
+        pub fn rabook_import_compile_adapter(
+            compile_ctx: ?*anyopaque,
+            mount: ?*t.Ra8FsMount,
+            epub_path: ?[*:0]const u8,
+            out_path: ?[*:0]const u8,
+        ) callconv(.c) t.ra8_err_t {
+            const cctx = compile_ctx orelse {
+                t.logError(s_tag, "compile_ctx");
+                return t.k_ra8_err_null_ptr;
+            };
+            const m = mount orelse {
+                t.logError(s_tag, "mount");
+                return t.k_ra8_err_null_ptr;
+            };
+            const epath = epub_path orelse {
+                t.logError(s_tag, "epub_path");
+                return t.k_ra8_err_null_ptr;
+            };
+            const opath = out_path orelse {
+                t.logError(s_tag, "out_path");
+                return t.k_ra8_err_null_ptr;
+            };
+
+            const ctx: *const t.RabookImportCompilerCtx = @ptrCast(@alignCast(cctx));
+            var ss: ImportStream = .{};
+            var err = internalStreamOpen(ctx, m, epath, &ss);
+            if (err != t.k_ra8_ok) return err;
+
+            err = compileFromEpub(ctx.epub, ctx.bufs, ctx.scr, m, opath);
+            const cerr = t.epub_close(ctx.epub);
+            _ = t.ra8_fs_close(ss.file);
+            if (err != t.k_ra8_ok) return err;
+            return cerr;
+        }
+
+        fn internalReadWholeFile(
+            mount: *t.Ra8FsMount,
+            path: [*:0]const u8,
+            buf: ?[*]u8,
+            cap: u32,
+            out_len: *u32,
+        ) t.ra8_err_t {
+            var file: ?*t.Ra8FsFile = null;
+            var err = t.ra8_fs_open(mount, path, t.k_ra8_fs_mode_read, &file);
+            if (err != t.k_ra8_ok) return err;
+
+            var size64: u64 = 0;
+            _ = t.ra8_fs_size(file, &size64);
+            const size: u32 = if (size64 <= std.math.maxInt(u32)) @intCast(size64) else std.math.maxInt(u32);
+            if (size > cap) {
+                _ = t.ra8_fs_close(file);
+                return t.k_ra8_err_no_mem;
+            }
+            err = t.ra8_fs_read(file, buf, cap, out_len);
+            const cerr = t.ra8_fs_close(file);
+            if (err != t.k_ra8_ok) return err;
+            return cerr;
+        }
+
+        fn internalDispatchAndCache(
+            ctx: *const t.RabookImportCompilerM33Ctx,
+            epub_len: u32,
+            mount: *t.Ra8FsMount,
+            out_path: [*:0]const u8,
+        ) t.ra8_err_t {
+            const dispatch_fn = ctx.dispatch orelse return t.k_ra8_err_null_ptr;
+            var blob_len: u32 = 0;
+            var err = dispatch_fn(
+                ctx.dispatch_ctx,
+                ctx.epub_load_buf,
+                epub_len,
+                ctx.blob_buf,
+                ctx.blob_cap,
+                &blob_len,
+            );
+            if (err != t.k_ra8_ok) return err;
+
+            err = t.book_validate(ctx.blob_buf, blob_len);
+            if (err != t.k_ra8_ok) return err;
+            return t.ra8_fs_write_file(mount, out_path, ctx.blob_buf, blob_len);
+        }
+
+        fn internalIsDispatchFailure(err: t.ra8_err_t) bool {
+            return (err == t.k_ra8_err_hw_error) or (err == t.k_ra8_err_no_mem);
+        }
+
+        fn internalFallbackOrPropagate(
+            ctx: *const t.RabookImportCompilerM33Ctx,
+            err: t.ra8_err_t,
+            mount: *t.Ra8FsMount,
+            epub_path: [*:0]const u8,
+            out_path: [*:0]const u8,
+        ) t.ra8_err_t {
+            if (!internalIsDispatchFailure(err)) return err;
+            const fb = ctx.fallback orelse return err;
+            t.logWarn(s_tag, "M33 offload failed; compiling in-core instead");
+            return rabook_import_compile_adapter(@ptrCast(fb), mount, epub_path, out_path);
+        }
+
+        fn internalOffloadOrFallback(
+            ctx: *const t.RabookImportCompilerM33Ctx,
+            epub_len: u32,
+            mount: *t.Ra8FsMount,
+            epub_path: [*:0]const u8,
+            out_path: [*:0]const u8,
+        ) t.ra8_err_t {
+            const err = internalDispatchAndCache(ctx, epub_len, mount, out_path);
+            if (err == t.k_ra8_ok) return t.k_ra8_ok;
+            return internalFallbackOrPropagate(ctx, err, mount, epub_path, out_path);
+        }
+
+        pub fn rabook_import_compile_adapter_m33(
+            compile_ctx: ?*anyopaque,
+            mount: ?*t.Ra8FsMount,
+            epub_path: ?[*:0]const u8,
+            out_path: ?[*:0]const u8,
+        ) callconv(.c) t.ra8_err_t {
+            const cctx = compile_ctx orelse {
+                t.logError(s_tag, "compile_ctx");
+                return t.k_ra8_err_null_ptr;
+            };
+            const m = mount orelse {
+                t.logError(s_tag, "mount");
+                return t.k_ra8_err_null_ptr;
+            };
+            const epath = epub_path orelse {
+                t.logError(s_tag, "epub_path");
+                return t.k_ra8_err_null_ptr;
+            };
+            const opath = out_path orelse {
+                t.logError(s_tag, "out_path");
+                return t.k_ra8_err_null_ptr;
+            };
+
+            const ctx: *t.RabookImportCompilerM33Ctx = @ptrCast(@alignCast(cctx));
+            if (ctx.dispatch == null) {
+                t.logError(s_tag, "dispatch");
+                return t.k_ra8_err_null_ptr;
+            }
+
+            var epub_len: u32 = 0;
+            const err = internalReadWholeFile(m, epath, ctx.epub_load_buf, ctx.epub_load_cap, &epub_len);
+            if (err != t.k_ra8_ok) {
+                return internalFallbackOrPropagate(ctx, err, m, epath, opath);
+            }
+            return internalOffloadOrFallback(ctx, epub_len, m, epath, opath);
+        }
     };
-    const m = mount orelse {
-        t.logError(s_tag, "mount");
-        return t.k_ra8_err_null_ptr;
-    };
-    const epath = epub_path orelse {
-        t.logError(s_tag, "epub_path");
-        return t.k_ra8_err_null_ptr;
-    };
-    const opath = out_path orelse {
-        t.logError(s_tag, "out_path");
-        return t.k_ra8_err_null_ptr;
-    };
-
-    const ctx: *const t.RabookImportCompilerCtx = @ptrCast(@alignCast(cctx));
-    var ss: ImportStream = .{};
-    var err = internalStreamOpen(ctx, m, epath, &ss);
-    if (err != t.k_ra8_ok) return err;
-
-    err = t.rabook_compile_from_epub(ctx.epub, ctx.bufs, ctx.scr, m, opath);
-    const cerr = t.epub_close(ctx.epub);
-    _ = t.ra8_fs_close(ss.file);
-    if (err != t.k_ra8_ok) return err;
-    return cerr;
-}
-
-fn internalReadWholeFile(
-    mount: *t.Ra8FsMount,
-    path: [*:0]const u8,
-    buf: ?[*]u8,
-    cap: u32,
-    out_len: *u32,
-) t.ra8_err_t {
-    var file: ?*t.Ra8FsFile = null;
-    var err = t.ra8_fs_open(mount, path, t.k_ra8_fs_mode_read, &file);
-    if (err != t.k_ra8_ok) return err;
-
-    var size64: u64 = 0;
-    _ = t.ra8_fs_size(file, &size64);
-    const size: u32 = if (size64 <= std.math.maxInt(u32)) @intCast(size64) else std.math.maxInt(u32);
-    if (size > cap) {
-        _ = t.ra8_fs_close(file);
-        return t.k_ra8_err_no_mem;
-    }
-    err = t.ra8_fs_read(file, buf, cap, out_len);
-    const cerr = t.ra8_fs_close(file);
-    if (err != t.k_ra8_ok) return err;
-    return cerr;
-}
-
-fn internalDispatchAndCache(
-    ctx: *const t.RabookImportCompilerM33Ctx,
-    epub_len: u32,
-    mount: *t.Ra8FsMount,
-    out_path: [*:0]const u8,
-) t.ra8_err_t {
-    const dispatch_fn = ctx.dispatch orelse return t.k_ra8_err_null_ptr;
-    var blob_len: u32 = 0;
-    var err = dispatch_fn(
-        ctx.dispatch_ctx,
-        ctx.epub_load_buf,
-        epub_len,
-        ctx.blob_buf,
-        ctx.blob_cap,
-        &blob_len,
-    );
-    if (err != t.k_ra8_ok) return err;
-
-    err = t.book_validate(ctx.blob_buf, blob_len);
-    if (err != t.k_ra8_ok) return err;
-    return t.ra8_fs_write_file(mount, out_path, ctx.blob_buf, blob_len);
-}
-
-fn internalIsDispatchFailure(err: t.ra8_err_t) bool {
-    return (err == t.k_ra8_err_hw_error) or (err == t.k_ra8_err_no_mem);
-}
-
-fn internalFallbackOrPropagate(
-    ctx: *const t.RabookImportCompilerM33Ctx,
-    err: t.ra8_err_t,
-    mount: *t.Ra8FsMount,
-    epub_path: [*:0]const u8,
-    out_path: [*:0]const u8,
-) t.ra8_err_t {
-    if (!internalIsDispatchFailure(err)) return err;
-    const fb = ctx.fallback orelse return err;
-    t.logWarn(s_tag, "M33 offload failed; compiling in-core instead");
-    return rabook_import_compile_adapter(@ptrCast(fb), mount, epub_path, out_path);
-}
-
-fn internalOffloadOrFallback(
-    ctx: *const t.RabookImportCompilerM33Ctx,
-    epub_len: u32,
-    mount: *t.Ra8FsMount,
-    epub_path: [*:0]const u8,
-    out_path: [*:0]const u8,
-) t.ra8_err_t {
-    const err = internalDispatchAndCache(ctx, epub_len, mount, out_path);
-    if (err == t.k_ra8_ok) return t.k_ra8_ok;
-    return internalFallbackOrPropagate(ctx, err, mount, epub_path, out_path);
-}
-
-pub export fn rabook_import_compile_adapter_m33(
-    compile_ctx: ?*anyopaque,
-    mount: ?*t.Ra8FsMount,
-    epub_path: ?[*:0]const u8,
-    out_path: ?[*:0]const u8,
-) callconv(.c) t.ra8_err_t {
-    const cctx = compile_ctx orelse {
-        t.logError(s_tag, "compile_ctx");
-        return t.k_ra8_err_null_ptr;
-    };
-    const m = mount orelse {
-        t.logError(s_tag, "mount");
-        return t.k_ra8_err_null_ptr;
-    };
-    const epath = epub_path orelse {
-        t.logError(s_tag, "epub_path");
-        return t.k_ra8_err_null_ptr;
-    };
-    const opath = out_path orelse {
-        t.logError(s_tag, "out_path");
-        return t.k_ra8_err_null_ptr;
-    };
-
-    const ctx: *t.RabookImportCompilerM33Ctx = @ptrCast(@alignCast(cctx));
-    if (ctx.dispatch == null) {
-        t.logError(s_tag, "dispatch");
-        return t.k_ra8_err_null_ptr;
-    }
-
-    var epub_len: u32 = 0;
-    const err = internalReadWholeFile(m, epath, ctx.epub_load_buf, ctx.epub_load_cap, &epub_len);
-    if (err != t.k_ra8_ok) {
-        return internalFallbackOrPropagate(ctx, err, m, epath, opath);
-    }
-    return internalOffloadOrFallback(ctx, epub_len, m, epath, opath);
 }

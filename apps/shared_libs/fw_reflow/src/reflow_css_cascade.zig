@@ -21,6 +21,7 @@
 
 const std = @import("std");
 const abi = @import("reflow_parse_abi.zig");
+const build_options = @import("reflow_build_options");
 pub const css = @import("reflow_css.zig");
 const rules = @import("reflow_css_rules.zig");
 
@@ -430,13 +431,15 @@ pub fn ra8_css_face_src(
 }
 
 comptime {
-    @export(&ra8_css_sheet_reset, .{ .name = "ra8_css_sheet_reset" });
-    @export(&ra8_css_parse, .{ .name = "ra8_css_parse" });
-    @export(&ra8_css_rule_matches, .{ .name = "ra8_css_rule_matches" });
-    @export(&ra8_css_cascade_ctx, .{ .name = "ra8_css_cascade_ctx" });
-    @export(&ra8_css_cascade, .{ .name = "ra8_css_cascade" });
-    @export(&ra8_css_match_face, .{ .name = "ra8_css_match_face" });
-    @export(&ra8_css_face_src, .{ .name = "ra8_css_face_src" });
+    if (build_options.emit_c_abi) {
+        @export(&ra8_css_sheet_reset, .{ .name = "ra8_css_sheet_reset" });
+        @export(&ra8_css_parse, .{ .name = "ra8_css_parse" });
+        @export(&ra8_css_rule_matches, .{ .name = "ra8_css_rule_matches" });
+        @export(&ra8_css_cascade_ctx, .{ .name = "ra8_css_cascade_ctx" });
+        @export(&ra8_css_cascade, .{ .name = "ra8_css_cascade" });
+        @export(&ra8_css_match_face, .{ .name = "ra8_css_match_face" });
+        @export(&ra8_css_face_src, .{ .name = "ra8_css_face_src" });
+    }
 }
 
 // ---- Tests ----

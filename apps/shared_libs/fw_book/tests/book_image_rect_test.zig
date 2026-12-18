@@ -4,7 +4,20 @@
 //! Zig port of `apps/shared_libs/fw_book/tests/src/test_book_image_rect.c`.
 
 const std = @import("std");
-const c = @import("c");
+const fw_core = @import("fw_core");
+const fw_book = @import("fw_book");
+
+const ra8_err_t = fw_core.err.ra8_err_t;
+const k_ra8_ok = fw_core.err.k_ra8_ok;
+const k_ra8_err_invalid_arg = fw_core.err.k_ra8_err_invalid_arg;
+const k_ra8_err_invalid_state = fw_core.err.k_ra8_err_invalid_state;
+const k_ra8_err_invalid_size = fw_core.err.k_ra8_err_invalid_size;
+const k_ra8_err_out_of_range = fw_core.err.k_ra8_err_out_of_range;
+const k_ra8_err_range_check_failed = fw_core.err.k_ra8_err_range_check_failed;
+const k_ra8_err_null_ptr = fw_core.err.k_ra8_err_null_ptr;
+const k_ra8_err_hw_timeout = fw_core.err.k_ra8_err_hw_timeout;
+const k_ra8_err_validation_failed = fw_core.err.k_ra8_err_validation_failed;
+const fw_mem = @import("fw_mem");
 
 const k_img0_w: u16 = 5;
 const k_img0_h: u16 = 3;
@@ -41,10 +54,10 @@ const k_ib_frame_count: u32 = 8;
 const k_ib_buckets: u32 = 16;
 
 const IBook = extern struct {
-    hdr: c.book_header_t,
-    chapters: [1]c.book_chapter_t,
-    nodes: [1]c.book_node_t,
-    images: [3]c.book_image_t,
+    hdr: fw_book.BookHeader,
+    chapters: [1]fw_book.BookChapter,
+    nodes: [1]fw_book.BookNode,
+    images: [3]fw_book.BookImage,
     strings: [k_strings_cap]u8,
     pool: [k_pool_cap]u8,
 };
@@ -55,8 +68,8 @@ var s_ibook_fault_armed: bool = false;
 var s_ibook_fault_off: u32 = 0;
 
 var s_ib_frames: [k_ib_frame_count * k_ib_frame_bytes]u8 = @splat(0);
-var s_ib_meta: [k_ib_frame_count]c.fw_vmem_frame_t = std.mem.zeroes([k_ib_frame_count]c.fw_vmem_frame_t);
-var s_ib_keys: [k_ib_frame_count]c.fw_vmem_key_t = std.mem.zeroes([k_ib_frame_count]c.fw_vmem_key_t);
+var s_ib_meta: [k_ib_frame_count]fw_mem.keycache.Cell = std.mem.zeroes([k_ib_frame_count]fw_mem.keycache.Cell);
+var s_ib_keys: [k_ib_frame_count]fw_mem.vmem.Key = std.mem.zeroes([k_ib_frame_count]fw_mem.vmem.Key);
 var s_ib_buckets: [k_ib_buckets]i32 = @splat(0);
 
 fn ibookCrc32(data: []const u8) u32 {
@@ -108,24 +121,24 @@ fn ibookPackGray8(pool: []u8, data_off: u32, w: u32, h: u32) void {
     }
 }
 
-fn ibookImg(w: u16, h: u16, data_off: u32, data_size: u32) c.book_image_t {
-    var img = std.mem.zeroes(c.book_image_t);
+fn ibookImg(w: u16, h: u16, data_off: u32, data_size: u32) fw_book.BookImage {
+    var img = std.mem.zeroes(fw_book.BookImage);
     img.width = w;
     img.height = h;
-    img.format = @intCast(c.k_book_image_gray4);
-    img.pixel_format = @intCast(c.k_book_pixfmt_gray4);
+    img.format = @intCast(fw_book.k_book_image_gray4);
+    img.pixel_format = @intCast(fw_book.k_book_pixfmt_gray4);
     img.data_off = data_off;
     img.data_size = data_size;
     img.raw_size = data_size;
     return img;
 }
 
-fn ibookImgGray8(w: u16, h: u16, data_off: u32, data_size: u32) c.book_image_t {
-    var img = std.mem.zeroes(c.book_image_t);
+fn ibookImgGray8(w: u16, h: u16, data_off: u32, data_size: u32) fw_book.BookImage {
+    var img = std.mem.zeroes(fw_book.BookImage);
     img.width = w;
     img.height = h;
-    img.format = @intCast(c.k_book_image_gray4);
-    img.pixel_format = @intCast(c.k_book_pixfmt_gray8);
+    img.format = @intCast(fw_book.k_book_image_gray4);
+    img.pixel_format = @intCast(fw_book.k_book_pixfmt_gray8);
     img.data_off = data_off;
     img.data_size = data_size;
     img.raw_size = data_size;
@@ -135,7 +148,7 @@ fn ibookImgGray8(w: u16, h: u16, data_off: u32, data_size: u32) c.book_image_t {
 fn ibookSetup(b: *IBook) void {
     b.* = std.mem.zeroes(IBook);
     @memcpy(&b.hdr.magic, "RABOOK1\x00");
-    b.hdr.format_version = c.k_book_format_version;
+    b.hdr.format_version = fw_book.k_book_format_version;
     b.hdr.total_size = @sizeOf(IBook);
     b.hdr.chapter_count = 1;
     b.hdr.chapter_off = @offsetOf(IBook, "chapters");
@@ -151,13 +164,13 @@ fn ibookSetup(b: *IBook) void {
     b.hdr.string_size = b.strings.len;
     b.hdr.image_pool_off = @offsetOf(IBook, "pool");
     b.hdr.image_pool_size = b.pool.len;
-    b.hdr.cover_image_index = c.k_book_nil;
+    b.hdr.cover_image_index = fw_book.k_book_nil;
 
     b.chapters[0].root_node = 0;
-    b.nodes[0].kind = c.k_book_node_text;
+    b.nodes[0].kind = fw_book.k_book_node_text;
     b.nodes[0].text_off = 0;
-    b.nodes[0].first_child = c.k_book_nil;
-    b.nodes[0].next_sibling = c.k_book_nil;
+    b.nodes[0].first_child = fw_book.k_book_nil;
+    b.nodes[0].next_sibling = fw_book.k_book_nil;
 
     b.images[0] = ibookImg(k_img0_w, k_img0_h, 0, k_img0_bytes);
     b.images[1] = ibookImg(k_img1_w, k_img1_h, k_img1_off, (@as(u32, k_img1_w) * k_img1_h) / 2);
@@ -167,33 +180,33 @@ fn ibookSetup(b: *IBook) void {
     ibookPackGray8(&b.pool, k_img2_off, k_img2_w, k_img2_h);
 
     const bytes = std.mem.asBytes(b);
-    b.hdr.crc32_val = ibookCrc32(bytes[@sizeOf(c.book_header_t)..]);
+    b.hdr.crc32_val = ibookCrc32(bytes[@sizeOf(fw_book.BookHeader)..]);
 }
 
-fn ibookRead(ctx: ?*anyopaque, offset: u64, buf: [*c]u8, len: u32) callconv(.c) c.ra8_err_t {
+fn ibookRead(ctx: ?*anyopaque, offset: u64, buf: [*c]u8, len: u32) callconv(.c) ra8_err_t {
     _ = ctx;
     if (s_ibook_fault_armed and offset >= s_ibook_fault_off) {
-        return c.k_ra8_err_validation_failed;
+        return k_ra8_err_validation_failed;
     }
     if (offset + len > s_ibook_len) {
-        return c.k_ra8_err_out_of_range;
+        return k_ra8_err_out_of_range;
     }
     const off: usize = @intCast(offset);
     @memcpy(buf[0..len], s_ibook_bytes.?[off..][0..len]);
-    return c.k_ra8_ok;
+    return k_ra8_ok;
 }
 
 fn ibookBindPaged(
-    psrc: *c.book_src_t,
-    vs: *c.ra8_vsource_t,
-    objs: []c.ra8_vsource_obj_t,
-    vm: *c.fw_vmem_t,
+    psrc: *fw_book.BookSrc,
+    vs: *fw_mem.vsource.Registry,
+    objs: []fw_mem.vsource.Obj,
+    vm: *fw_mem.vmem.State,
 ) !void {
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_vsource_init(vs, objs.ptr, @intCast(objs.len)));
+    try std.testing.expectEqual(k_ra8_ok, fw_mem.vsource.init(vs, objs).code());
     var oid: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_vsource_add_paged(vs, ibookRead, null, 0, s_ibook_len, &oid));
+    try std.testing.expectEqual(k_ra8_ok, fw_mem.vsource.addPaged(vs, ibookRead, null, 0, s_ibook_len, &oid).code());
 
-    const cfg: c.fw_vmem_cfg_t = .{
+    const cfg: fw_mem.vmem.Cfg = .{
         .frame_mem = &s_ib_frames,
         .frame_bytes = k_ib_frame_bytes,
         .frame_count = k_ib_frame_count,
@@ -201,11 +214,11 @@ fn ibookBindPaged(
         .keys = &s_ib_keys,
         .buckets = &s_ib_buckets,
         .bucket_count = k_ib_buckets,
-        .loader = c.ra8_vsource_loader,
+        .loader = fw_mem.vsourceLoader,
         .loader_ctx = vs,
     };
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_vmem_init(vm, &cfg));
-    try std.testing.expectEqual(c.k_ra8_ok, c.book_src_paged(psrc, vm, oid, k_ib_frame_bytes, s_ibook_len));
+    try std.testing.expectEqual(k_ra8_ok, fw_mem.Pages.init(vm, &cfg).code());
+    try std.testing.expectEqual(k_ra8_ok, fw_book.book_src_paged(psrc, vm, oid, k_ib_frame_bytes, s_ibook_len));
 }
 
 fn verifyRect(iw: u32, x: u32, y: u32, w: u32, h: u32, out: []const u8, stride: u32) !void {
@@ -231,9 +244,9 @@ fn verifyRectG8(iw: u32, x: u32, y: u32, w: u32, h: u32, out: []const u8, stride
 }
 
 fn rectBoth(
-    rsrc: *const c.book_src_t,
-    psrc: *const c.book_src_t,
-    img: *const c.book_image_t,
+    rsrc: *const fw_book.BookSrc,
+    psrc: *const fw_book.BookSrc,
+    img: *const fw_book.BookImage,
     iw: u32,
     x: u32,
     y: u32,
@@ -242,8 +255,8 @@ fn rectBoth(
 ) !void {
     var s_out_r: [k_out_cap]u8 = @splat(k_fill_poison_a);
     var s_out_p: [k_out_cap]u8 = @splat(k_fill_poison_b);
-    try std.testing.expectEqual(c.k_ra8_ok, c.book_src_image_rect(rsrc, img, x, y, w, h, &s_out_r, w));
-    try std.testing.expectEqual(c.k_ra8_ok, c.book_src_image_rect(psrc, img, x, y, w, h, &s_out_p, w));
+    try std.testing.expectEqual(k_ra8_ok, fw_book.book_src_image_rect(rsrc, img, x, y, w, h, &s_out_r, w));
+    try std.testing.expectEqual(k_ra8_ok, fw_book.book_src_image_rect(psrc, img, x, y, w, h, &s_out_p, w));
     try verifyRect(iw, x, y, w, h, &s_out_r, w);
     const n = @as(usize, w) * @as(usize, h);
     try std.testing.expectEqualSlices(u8, s_out_r[0..n], s_out_p[0..n]);
@@ -256,31 +269,31 @@ test "book_src_image descriptor read" {
     s_ibook_len = @sizeOf(IBook);
     s_ibook_fault_armed = false;
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.book_validate(&s_book, @sizeOf(IBook)));
+    try std.testing.expectEqual(k_ra8_ok, fw_book.book_validate(&s_book, @sizeOf(IBook)));
 
-    var rsrc = std.mem.zeroes(c.book_src_t);
-    try std.testing.expectEqual(c.k_ra8_ok, c.book_src_resident(&rsrc, &s_book, @sizeOf(IBook)));
+    var rsrc = std.mem.zeroes(fw_book.BookSrc);
+    try std.testing.expectEqual(k_ra8_ok, fw_book.book_src_resident(&rsrc, &s_book, @sizeOf(IBook)));
 
-    var img = std.mem.zeroes(c.book_image_t);
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.book_src_image(null, 0, &img));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.book_src_image(&rsrc, 0, null));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.book_src_image(&rsrc, 3, &img));
+    var img = std.mem.zeroes(fw_book.BookImage);
+    try std.testing.expectEqual(k_ra8_err_null_ptr, fw_book.book_src_image(null, 0, &img));
+    try std.testing.expectEqual(k_ra8_err_null_ptr, fw_book.book_src_image(&rsrc, 0, null));
+    try std.testing.expectEqual(k_ra8_err_invalid_arg, fw_book.book_src_image(&rsrc, 3, &img));
 
-    const inl = c.book_images(&s_book);
+    const inl = fw_book.book_images(&s_book);
     for (0..s_book.hdr.image_count) |i| {
-        var got = std.mem.zeroes(c.book_image_t);
-        try std.testing.expectEqual(c.k_ra8_ok, c.book_src_image(&rsrc, @intCast(i), &got));
+        var got = std.mem.zeroes(fw_book.BookImage);
+        try std.testing.expectEqual(k_ra8_ok, fw_book.book_src_image(&rsrc, @intCast(i), &got));
         try std.testing.expectEqualSlices(u8, std.mem.asBytes(&inl[i]), std.mem.asBytes(&got));
     }
 
-    var objs: [1]c.ra8_vsource_obj_t = undefined;
-    var vs = std.mem.zeroes(c.ra8_vsource_t);
-    var vm = std.mem.zeroes(c.fw_vmem_t);
-    var psrc = std.mem.zeroes(c.book_src_t);
+    var objs: [1]fw_mem.vsource.Obj = undefined;
+    var vs = std.mem.zeroes(fw_mem.vsource.Registry);
+    var vm = std.mem.zeroes(fw_mem.vmem.State);
+    var psrc = std.mem.zeroes(fw_book.BookSrc);
     try ibookBindPaged(&psrc, &vs, &objs, &vm);
     for (0..s_book.hdr.image_count) |i| {
-        var got = std.mem.zeroes(c.book_image_t);
-        try std.testing.expectEqual(c.k_ra8_ok, c.book_src_image(&psrc, @intCast(i), &got));
+        var got = std.mem.zeroes(fw_book.BookImage);
+        try std.testing.expectEqual(k_ra8_ok, fw_book.book_src_image(&psrc, @intCast(i), &got));
         try std.testing.expectEqualSlices(u8, std.mem.asBytes(&inl[i]), std.mem.asBytes(&got));
     }
 }
@@ -292,30 +305,30 @@ test "book_src_image_rect unpack matches" {
     s_ibook_len = @sizeOf(IBook);
     s_ibook_fault_armed = false;
 
-    var rsrc = std.mem.zeroes(c.book_src_t);
-    try std.testing.expectEqual(c.k_ra8_ok, c.book_src_resident(&rsrc, &s_book, @sizeOf(IBook)));
-    var objs: [1]c.ra8_vsource_obj_t = undefined;
-    var vs = std.mem.zeroes(c.ra8_vsource_t);
-    var vm = std.mem.zeroes(c.fw_vmem_t);
-    var psrc = std.mem.zeroes(c.book_src_t);
+    var rsrc = std.mem.zeroes(fw_book.BookSrc);
+    try std.testing.expectEqual(k_ra8_ok, fw_book.book_src_resident(&rsrc, &s_book, @sizeOf(IBook)));
+    var objs: [1]fw_mem.vsource.Obj = undefined;
+    var vs = std.mem.zeroes(fw_mem.vsource.Registry);
+    var vm = std.mem.zeroes(fw_mem.vmem.State);
+    var psrc = std.mem.zeroes(fw_book.BookSrc);
     try ibookBindPaged(&psrc, &vs, &objs, &vm);
 
-    var img0 = std.mem.zeroes(c.book_image_t);
-    var img1 = std.mem.zeroes(c.book_image_t);
-    try std.testing.expectEqual(c.k_ra8_ok, c.book_src_image(&rsrc, 0, &img0));
-    try std.testing.expectEqual(c.k_ra8_ok, c.book_src_image(&rsrc, 1, &img1));
+    var img0 = std.mem.zeroes(fw_book.BookImage);
+    var img1 = std.mem.zeroes(fw_book.BookImage);
+    try std.testing.expectEqual(k_ra8_ok, fw_book.book_src_image(&rsrc, 0, &img0));
+    try std.testing.expectEqual(k_ra8_ok, fw_book.book_src_image(&rsrc, 1, &img1));
 
     try rectBoth(&rsrc, &psrc, &img0, k_img0_w, 0, 0, k_img0_w, k_img0_h);
     try rectBoth(&rsrc, &psrc, &img1, k_img1_w, 0, 0, k_img1_w, k_img1_h);
 
     var s_out: [k_out_cap]u8 = @splat(k_fill_poison_a);
-    try std.testing.expectEqual(c.k_ra8_ok, c.book_src_image_rect(&rsrc, &img0, 1, 1, 3, 2, &s_out, k_img0_w));
+    try std.testing.expectEqual(k_ra8_ok, fw_book.book_src_image_rect(&rsrc, &img0, 1, 1, 3, 2, &s_out, k_img0_w));
     try verifyRect(k_img0_w, 1, 1, 3, 2, &s_out, k_img0_w);
 
     var hits: u32 = 0;
     var miss: u32 = 0;
     var evic: u32 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_vmem_stats(&vm, &hits, &miss, &evic));
+    try std.testing.expectEqual(k_ra8_ok, fw_mem.Pages.stats(&vm, &hits, &miss, &evic).code());
     try std.testing.expect(miss > 0);
     try std.testing.expect(evic > 0);
 }
@@ -327,37 +340,37 @@ test "book_src_image_rect bound guards (MC/DC)" {
     s_ibook_len = @sizeOf(IBook);
     s_ibook_fault_armed = false;
 
-    var rsrc = std.mem.zeroes(c.book_src_t);
-    try std.testing.expectEqual(c.k_ra8_ok, c.book_src_resident(&rsrc, &s_book, @sizeOf(IBook)));
-    var img = std.mem.zeroes(c.book_image_t);
-    try std.testing.expectEqual(c.k_ra8_ok, c.book_src_image(&rsrc, 0, &img));
+    var rsrc = std.mem.zeroes(fw_book.BookSrc);
+    try std.testing.expectEqual(k_ra8_ok, fw_book.book_src_resident(&rsrc, &s_book, @sizeOf(IBook)));
+    var img = std.mem.zeroes(fw_book.BookImage);
+    try std.testing.expectEqual(k_ra8_ok, fw_book.book_src_image(&rsrc, 0, &img));
 
     var s_out: [k_out_cap]u8 = @splat(0);
 
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.book_src_image_rect(null, &img, 0, 0, k_img0_w, k_img0_h, &s_out, k_img0_w));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.book_src_image_rect(&rsrc, null, 0, 0, k_img0_w, k_img0_h, &s_out, k_img0_w));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.book_src_image_rect(&rsrc, &img, 0, 0, k_img0_w, k_img0_h, null, k_img0_w));
+    try std.testing.expectEqual(k_ra8_err_null_ptr, fw_book.book_src_image_rect(null, &img, 0, 0, k_img0_w, k_img0_h, &s_out, k_img0_w));
+    try std.testing.expectEqual(k_ra8_err_null_ptr, fw_book.book_src_image_rect(&rsrc, null, 0, 0, k_img0_w, k_img0_h, &s_out, k_img0_w));
+    try std.testing.expectEqual(k_ra8_err_null_ptr, fw_book.book_src_image_rect(&rsrc, &img, 0, 0, k_img0_w, k_img0_h, null, k_img0_w));
 
     var svg = img;
-    svg.format = @intCast(c.k_book_image_svg);
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.book_src_image_rect(&rsrc, &svg, 0, 0, k_img0_w, k_img0_h, &s_out, k_img0_w));
+    svg.format = @intCast(fw_book.k_book_image_svg);
+    try std.testing.expectEqual(k_ra8_err_invalid_arg, fw_book.book_src_image_rect(&rsrc, &svg, 0, 0, k_img0_w, k_img0_h, &s_out, k_img0_w));
 
     var g8 = img;
-    g8.pixel_format = @intCast(c.k_book_pixfmt_gray8);
-    try std.testing.expectEqual(c.k_ra8_ok, c.book_src_image_rect(&rsrc, &g8, 0, 0, k_img0_w, k_img0_h, &s_out, k_img0_w));
+    g8.pixel_format = @intCast(fw_book.k_book_pixfmt_gray8);
+    try std.testing.expectEqual(k_ra8_ok, fw_book.book_src_image_rect(&rsrc, &g8, 0, 0, k_img0_w, k_img0_h, &s_out, k_img0_w));
 
     var unk = img;
-    unk.pixel_format = @intCast(c.k_book_pixfmt_gray8 + 1);
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.book_src_image_rect(&rsrc, &unk, 0, 0, k_img0_w, k_img0_h, &s_out, k_img0_w));
+    unk.pixel_format = @intCast(fw_book.k_book_pixfmt_gray8 + 1);
+    try std.testing.expectEqual(k_ra8_err_invalid_arg, fw_book.book_src_image_rect(&rsrc, &unk, 0, 0, k_img0_w, k_img0_h, &s_out, k_img0_w));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.book_src_image_rect(&rsrc, &img, 0, 0, k_img0_w, k_img0_h, &s_out, k_img0_w));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.book_src_image_rect(&rsrc, &img, 0, 0, 0, k_img0_h, &s_out, k_img0_w));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.book_src_image_rect(&rsrc, &img, 0, 0, k_img0_w, 0, &s_out, k_img0_w));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.book_src_image_rect(&rsrc, &img, 0, 0, k_img0_w, k_img0_h, &s_out, k_img0_w - 1));
+    try std.testing.expectEqual(k_ra8_ok, fw_book.book_src_image_rect(&rsrc, &img, 0, 0, k_img0_w, k_img0_h, &s_out, k_img0_w));
+    try std.testing.expectEqual(k_ra8_err_invalid_arg, fw_book.book_src_image_rect(&rsrc, &img, 0, 0, 0, k_img0_h, &s_out, k_img0_w));
+    try std.testing.expectEqual(k_ra8_err_invalid_arg, fw_book.book_src_image_rect(&rsrc, &img, 0, 0, k_img0_w, 0, &s_out, k_img0_w));
+    try std.testing.expectEqual(k_ra8_err_invalid_arg, fw_book.book_src_image_rect(&rsrc, &img, 0, 0, k_img0_w, k_img0_h, &s_out, k_img0_w - 1));
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.book_src_image_rect(&rsrc, &img, 0, 0, k_img0_w, k_img0_h, &s_out, k_img0_w));
-    try std.testing.expectEqual(c.k_ra8_err_out_of_range, c.book_src_image_rect(&rsrc, &img, 1, 0, k_img0_w, k_img0_h, &s_out, k_img0_w));
-    try std.testing.expectEqual(c.k_ra8_err_out_of_range, c.book_src_image_rect(&rsrc, &img, 0, 1, k_img0_w, k_img0_h, &s_out, k_img0_w));
+    try std.testing.expectEqual(k_ra8_ok, fw_book.book_src_image_rect(&rsrc, &img, 0, 0, k_img0_w, k_img0_h, &s_out, k_img0_w));
+    try std.testing.expectEqual(k_ra8_err_out_of_range, fw_book.book_src_image_rect(&rsrc, &img, 1, 0, k_img0_w, k_img0_h, &s_out, k_img0_w));
+    try std.testing.expectEqual(k_ra8_err_out_of_range, fw_book.book_src_image_rect(&rsrc, &img, 0, 1, k_img0_w, k_img0_h, &s_out, k_img0_w));
 }
 
 test "book_src_image_rect gray8 full-resolution read" {
@@ -367,26 +380,26 @@ test "book_src_image_rect gray8 full-resolution read" {
     s_ibook_len = @sizeOf(IBook);
     s_ibook_fault_armed = false;
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.book_validate(&s_book, @sizeOf(IBook)));
+    try std.testing.expectEqual(k_ra8_ok, fw_book.book_validate(&s_book, @sizeOf(IBook)));
 
-    var rsrc = std.mem.zeroes(c.book_src_t);
-    try std.testing.expectEqual(c.k_ra8_ok, c.book_src_resident(&rsrc, &s_book, @sizeOf(IBook)));
-    var objs: [1]c.ra8_vsource_obj_t = undefined;
-    var vs = std.mem.zeroes(c.ra8_vsource_t);
-    var vm = std.mem.zeroes(c.fw_vmem_t);
-    var psrc = std.mem.zeroes(c.book_src_t);
+    var rsrc = std.mem.zeroes(fw_book.BookSrc);
+    try std.testing.expectEqual(k_ra8_ok, fw_book.book_src_resident(&rsrc, &s_book, @sizeOf(IBook)));
+    var objs: [1]fw_mem.vsource.Obj = undefined;
+    var vs = std.mem.zeroes(fw_mem.vsource.Registry);
+    var vm = std.mem.zeroes(fw_mem.vmem.State);
+    var psrc = std.mem.zeroes(fw_book.BookSrc);
     try ibookBindPaged(&psrc, &vs, &objs, &vm);
 
-    var img2 = std.mem.zeroes(c.book_image_t);
-    try std.testing.expectEqual(c.k_ra8_ok, c.book_src_image(&rsrc, 2, &img2));
-    try std.testing.expectEqual(@as(u8, @intCast(c.k_book_image_gray4)), img2.format);
-    try std.testing.expectEqual(@as(u8, @intCast(c.k_book_pixfmt_gray8)), c.book_image_pixfmt(&img2));
+    var img2 = std.mem.zeroes(fw_book.BookImage);
+    try std.testing.expectEqual(k_ra8_ok, fw_book.book_src_image(&rsrc, 2, &img2));
+    try std.testing.expectEqual(@as(u8, @intCast(fw_book.k_book_image_gray4)), img2.format);
+    try std.testing.expectEqual(@as(u8, @intCast(fw_book.k_book_pixfmt_gray8)), fw_book.book_image_pixfmt(&img2));
     try std.testing.expectEqual(@as(u32, k_img2_w) * k_img2_h, img2.raw_size);
 
     var s_out_r: [k_out_cap]u8 = @splat(k_fill_poison_a);
     var s_out_p: [k_out_cap]u8 = @splat(k_fill_poison_b);
-    try std.testing.expectEqual(c.k_ra8_ok, c.book_src_image_rect(&rsrc, &img2, 0, 0, k_img2_w, k_img2_h, &s_out_r, k_img2_w));
-    try std.testing.expectEqual(c.k_ra8_ok, c.book_src_image_rect(&psrc, &img2, 0, 0, k_img2_w, k_img2_h, &s_out_p, k_img2_w));
+    try std.testing.expectEqual(k_ra8_ok, fw_book.book_src_image_rect(&rsrc, &img2, 0, 0, k_img2_w, k_img2_h, &s_out_r, k_img2_w));
+    try std.testing.expectEqual(k_ra8_ok, fw_book.book_src_image_rect(&psrc, &img2, 0, 0, k_img2_w, k_img2_h, &s_out_p, k_img2_w));
     try verifyRectG8(k_img2_w, 0, 0, k_img2_w, k_img2_h, &s_out_r, k_img2_w);
     const n = @as(usize, k_img2_w) * k_img2_h;
     try std.testing.expectEqualSlices(u8, s_out_r[0..n], s_out_p[0..n]);
@@ -396,7 +409,7 @@ test "book_src_image_rect gray8 full-resolution read" {
     try std.testing.expect((v0 % 17) != 0);
 
     var s_out: [k_out_cap]u8 = @splat(k_fill_poison_a);
-    try std.testing.expectEqual(c.k_ra8_ok, c.book_src_image_rect(&rsrc, &img2, 3, 1, k_img2_sub_w, 2, &s_out, k_img2_w));
+    try std.testing.expectEqual(k_ra8_ok, fw_book.book_src_image_rect(&rsrc, &img2, 3, 1, k_img2_sub_w, 2, &s_out, k_img2_w));
     try verifyRectG8(k_img2_w, 3, 1, k_img2_sub_w, 2, &s_out, k_img2_w);
 }
 
@@ -407,27 +420,27 @@ test "book_src_image_rect fault propagation" {
     s_ibook_len = @sizeOf(IBook);
     s_ibook_fault_armed = false;
 
-    var rsrc = std.mem.zeroes(c.book_src_t);
-    try std.testing.expectEqual(c.k_ra8_ok, c.book_src_resident(&rsrc, &s_book, @sizeOf(IBook)));
+    var rsrc = std.mem.zeroes(fw_book.BookSrc);
+    try std.testing.expectEqual(k_ra8_ok, fw_book.book_src_resident(&rsrc, &s_book, @sizeOf(IBook)));
 
     var s_out: [k_out_cap]u8 = @splat(0);
-    var past = std.mem.zeroes(c.book_image_t);
-    try std.testing.expectEqual(c.k_ra8_ok, c.book_src_image(&rsrc, 0, &past));
+    var past = std.mem.zeroes(fw_book.BookImage);
+    try std.testing.expectEqual(k_ra8_ok, fw_book.book_src_image(&rsrc, 0, &past));
     past.data_off = s_book.pool.len;
-    try std.testing.expectEqual(c.k_ra8_err_out_of_range, c.book_src_image_rect(&rsrc, &past, 0, 0, k_img0_w, 1, &s_out, k_img0_w));
+    try std.testing.expectEqual(k_ra8_err_out_of_range, fw_book.book_src_image_rect(&rsrc, &past, 0, 0, k_img0_w, 1, &s_out, k_img0_w));
 
-    var objs: [1]c.ra8_vsource_obj_t = undefined;
-    var vs = std.mem.zeroes(c.ra8_vsource_t);
-    var vm = std.mem.zeroes(c.fw_vmem_t);
-    var psrc = std.mem.zeroes(c.book_src_t);
+    var objs: [1]fw_mem.vsource.Obj = undefined;
+    var vs = std.mem.zeroes(fw_mem.vsource.Registry);
+    var vm = std.mem.zeroes(fw_mem.vmem.State);
+    var psrc = std.mem.zeroes(fw_book.BookSrc);
     try ibookBindPaged(&psrc, &vs, &objs, &vm);
 
-    var img0 = std.mem.zeroes(c.book_image_t);
-    try std.testing.expectEqual(c.k_ra8_ok, c.book_src_image(&psrc, 0, &img0));
+    var img0 = std.mem.zeroes(fw_book.BookImage);
+    try std.testing.expectEqual(k_ra8_ok, fw_book.book_src_image(&psrc, 0, &img0));
 
     s_ibook_fault_off = k_ib_frame_bytes * 2;
     s_ibook_fault_armed = true;
-    const e = c.book_src_image_rect(&psrc, &img0, 0, 0, k_img0_w, k_img0_h, &s_out, k_img0_w);
-    try std.testing.expect(e != c.k_ra8_ok);
+    const e = fw_book.book_src_image_rect(&psrc, &img0, 0, 0, k_img0_w, k_img0_h, &s_out, k_img0_w);
+    try std.testing.expect(e != k_ra8_ok);
     s_ibook_fault_armed = false;
 }

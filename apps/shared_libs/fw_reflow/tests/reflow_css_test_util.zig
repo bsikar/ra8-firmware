@@ -5,7 +5,7 @@
 //! `reflow_css_select_mcdc_test` (`reflow_css_test_util.h` port).
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("fw_reflow");
 
 pub const k_css_name_overflow: usize = 70;
 pub const k_css_buf_cap: usize = 256;

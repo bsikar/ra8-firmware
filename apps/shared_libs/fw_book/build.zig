@@ -17,14 +17,19 @@ pub fn build(b: *std.Build) void {
     });
     const optimize = b.standardOptimizeOption(.{});
 
-    const core_mod = b.dependency("fw_core", .{
+    const core_dep = b.dependency("fw_core", .{
         .target = target,
         .optimize = optimize,
-    }).module("fw_core");
+    });
+    const core_mod = core_dep.module("fw_core");
     const mem_mod = b.dependency("fw_mem", .{
         .target = target,
         .optimize = optimize,
     }).module("fw_mem");
+    const deflate_mod = b.dependency("fw_deflate", .{
+        .target = target,
+        .optimize = optimize,
+    }).module("fw_deflate");
 
     _ = b.addModule("fw_book_root", .{
         .root_source_file = b.path("src/book_root.zig"),
@@ -34,12 +39,13 @@ pub fn build(b: *std.Build) void {
         },
     });
 
-    _ = b.addModule("fw_book", .{
+    const book_api_mod = b.addModule("fw_book", .{
         .root_source_file = b.path("src/book_api.zig"),
         .target = target,
         .optimize = optimize,
         .imports = &.{
             .{ .name = "fw_core", .module = core_mod },
+            .{ .name = "fw_mem", .module = mem_mod },
         },
     });
 
@@ -74,7 +80,7 @@ pub fn build(b: *std.Build) void {
         .{ .alias = "stream", .source = "src/book_stream.zig", .root = "tests/book_stream_test.zig", .needs_deps = false },
         .{ .alias = "paged", .source = "src/book_paged.zig", .root = "tests/book_paged_test.zig", .needs_deps = true },
         .{ .alias = "xhtml", .source = "src/book_xhtml.zig", .root = "tests/book_xhtml_test.zig", .needs_deps = false },
-        .{ .alias = "book", .source = "src/book.zig", .root = "tests/book_test.zig", .needs_deps = false },
+        .{ .alias = "fw_book", .source = "src/book.zig", .root = "tests/book_test.zig", .needs_deps = false },
     };
     for (suites) |suite| {
         const sut = b.createModule(.{
@@ -95,5 +101,34 @@ pub fn build(b: *std.Build) void {
         mod.addImport(suite.alias, sut);
         const test_exe = b.addTest(.{ .root_module = mod });
         test_step.dependOn(&b.addRunArtifact(test_exe).step);
+    }
+
+    const pure_book_tests = [_]struct { root: []const u8, needs_mem: bool, needs_deflate: bool, needs_core_lib: bool }{
+        .{ .root = "tests/book_c_test.zig", .needs_mem = false, .needs_deflate = false, .needs_core_lib = false },
+        .{ .root = "tests/book_cov_test.zig", .needs_mem = false, .needs_deflate = false, .needs_core_lib = false },
+        .{ .root = "tests/book_xhtml_c_test.zig", .needs_mem = false, .needs_deflate = false, .needs_core_lib = false },
+        .{ .root = "tests/book_stream_mcdc_test.zig", .needs_mem = false, .needs_deflate = true, .needs_core_lib = false },
+        .{ .root = "tests/book_stream_c_test.zig", .needs_mem = true, .needs_deflate = true, .needs_core_lib = false },
+        .{ .root = "tests/book_chunked_c_test.zig", .needs_mem = true, .needs_deflate = true, .needs_core_lib = false },
+        .{ .root = "tests/book_paged_c_test.zig", .needs_mem = true, .needs_deflate = false, .needs_core_lib = false },
+        .{ .root = "tests/book_image_rect_test.zig", .needs_mem = true, .needs_deflate = false, .needs_core_lib = false },
+        .{ .root = "tests/book_paged_edge_test.zig", .needs_mem = true, .needs_deflate = true, .needs_core_lib = false },
+    };
+    const core_lib = if (target.result.os.tag != .freestanding) core_dep.artifact("fw_core_zig") else null;
+    for (pure_book_tests) |pt| {
+        const tmod = b.createModule(.{
+            .root_source_file = b.path(pt.root),
+            .target = target,
+            .optimize = optimize,
+            .link_libc = true,
+        });
+        tmod.addImport("fw_core", core_mod);
+        tmod.addImport("fw_book", book_api_mod);
+        if (pt.needs_mem) tmod.addImport("fw_mem", mem_mod);
+        if (pt.needs_deflate) tmod.addImport("fw_deflate", deflate_mod);
+        if (pt.needs_core_lib) {
+            if (core_lib) |cl| tmod.linkLibrary(cl);
+        }
+        test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = tmod })).step);
     }
 }

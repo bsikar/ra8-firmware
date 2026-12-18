@@ -81,37 +81,41 @@ fn makeBlob(buf: []u8, spec: BlobSpec) u32 {
 
 /// Byte-copy stand-in inflater: "compressed" chunks are raw slices.
 fn fakeInflate(
-    src: [*]const u8,
+    src: ?*const anyopaque,
     src_len: usize,
-    dst: [*]u8,
+    dst: ?*anyopaque,
     dst_cap: usize,
     out_len: *usize,
 ) callconv(.c) u16 {
     const n = @min(src_len, dst_cap);
-    @memcpy(dst[0..n], src[0..n]);
+    const s: [*]const u8 = @ptrCast(src.?);
+    const d: [*]u8 = @ptrCast(dst.?);
+    @memcpy(d[0..n], s[0..n]);
     out_len.* = n;
     return k_ra8_ok;
 }
 
 /// Stand-in inflater that always inflates one byte short (wrong-span guard).
 fn fakeInflateShort(
-    src: [*]const u8,
+    src: ?*const anyopaque,
     src_len: usize,
-    dst: [*]u8,
+    dst: ?*anyopaque,
     dst_cap: usize,
     out_len: *usize,
 ) callconv(.c) u16 {
     const n = @min(src_len, dst_cap) - 1;
-    @memcpy(dst[0..n], src[0..n]);
+    const s: [*]const u8 = @ptrCast(src.?);
+    const d: [*]u8 = @ptrCast(dst.?);
+    @memcpy(d[0..n], s[0..n]);
     out_len.* = n;
     return k_ra8_ok;
 }
 
 /// Stand-in inflater that fails outright (error propagation).
 fn fakeInflateError(
-    src: [*]const u8,
+    src: ?*const anyopaque,
     src_len: usize,
-    dst: [*]u8,
+    dst: ?*anyopaque,
     dst_cap: usize,
     out_len: *usize,
 ) callconv(.c) u16 {

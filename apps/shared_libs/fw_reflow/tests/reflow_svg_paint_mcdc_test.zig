@@ -6,25 +6,22 @@
 
 const std = @import("std");
 const testing = std.testing;
-const c = @import("c");
+const c = @import("fw_reflow");
+const su = @import("reflow_svg_test_util.zig");
 
-const k_white: u32 = @intCast(c.k_white);
-const k_red: u32 = @intCast(c.k_red);
-const k_green: u32 = @intCast(c.k_green);
+const k_white: u32 = @intCast(su.k_white);
+const k_red: u32 = @intCast(su.k_red);
+const k_green: u32 = @intCast(su.k_green);
 
 fn fbReset() !void {
-    try testing.expectEqual(
-        c.k_ra8_ok,
-        c.fw_gfx_init(&c.s_fb, @intCast(c.k_w), @intCast(c.k_h), c.k_ra8_gfx_format_argb8888),
-    );
-    try testing.expectEqual(c.k_ra8_ok, c.fw_gfx_clear(@intCast(c.k_white)));
+    try su.fb_reset();
 }
 
 test "priv_scan_grads/match_grad MC/DC: radial-first, no-stop, matched/unmatched" {
     try fbReset();
     try testing.expectEqual(
         c.k_ra8_ok,
-        c.render(
+        su.render(
             "<svg viewBox=\"0 0 100 100\"><defs>" ++
                 "<radialGradient id=\"rg\">" ++
                 "<stop offset=\"0\" stop-color=\"#ffffff\"/>" ++
@@ -40,15 +37,15 @@ test "priv_scan_grads/match_grad MC/DC: radial-first, no-stop, matched/unmatched
                 "</svg>",
         ),
     );
-    try testing.expect(c.px(20, 40) < c.px(180, 40));
-    try testing.expectEqual(k_red, c.px(100, 150));
+    try testing.expect(su.px(20, 40) < su.px(180, 40));
+    try testing.expectEqual(k_red, su.px(100, 150));
 }
 
 test "svg gradient stop: % offset + default stop-color" {
     try fbReset();
     try testing.expectEqual(
         c.k_ra8_ok,
-        c.render(
+        su.render(
             "<svg viewBox=\"0 0 100 100\"><defs><linearGradient id=\"g\">" ++
                 "<stop offset=\"0%\"/>" ++
                 "<stop offset=\"100%\" stop-color=\"#ffffff\"/></linearGradient></defs>" ++
@@ -56,7 +53,7 @@ test "svg gradient stop: % offset + default stop-color" {
                 "fill=\"url(#g)\"/></svg>",
         ),
     );
-    try testing.expect(c.px(10, 100) < c.px(190, 100));
+    try testing.expect(su.px(10, 100) < su.px(190, 100));
 }
 
 test "ra8_svg_size + priv_read_viewbox MC/DC: width/height vs viewBox" {
@@ -79,25 +76,25 @@ test "ra8_svg_size + priv_read_viewbox MC/DC: width/height vs viewBox" {
     try fbReset();
     try testing.expectEqual(
         c.k_ra8_ok,
-        c.render(
+        su.render(
             "<svg width=\"100\" height=\"100\">" ++
                 "<rect x=\"0\" y=\"0\" width=\"100\" height=\"100\" " ++
                 "fill=\"#ff0000\"/></svg>",
         ),
     );
-    try testing.expectEqual(k_red, c.px(190, 190));
+    try testing.expectEqual(k_red, su.px(190, 190));
 }
 
 test "svg render: no <svg> element -> box default, no crash" {
     try fbReset();
     try testing.expectEqual(
         c.k_ra8_ok,
-        c.render(
+        su.render(
             "<rect x=\"0\" y=\"0\" width=\"200\" height=\"200\" " ++
                 "fill=\"#00ff00\"/>",
         ),
     );
-    try testing.expectEqual(k_green, c.px(100, 100));
+    try testing.expectEqual(k_green, su.px(100, 100));
 }
 
 test "ra8_svg_is_svg MC/DC: <?xml / <svg / neither" {
@@ -111,7 +108,7 @@ test "priv_match_grad MC/DC: url(#id with no closing paren" {
     try fbReset();
     try testing.expectEqual(
         c.k_ra8_ok,
-        c.render(
+        su.render(
             "<svg viewBox=\"0 0 100 100\"><defs><linearGradient id=\"lg\">" ++
                 "<stop offset=\"0\" stop-color=\"#000000\"/>" ++
                 "<stop offset=\"1\" stop-color=\"#ffffff\"/></linearGradient></defs>" ++
@@ -120,40 +117,40 @@ test "priv_match_grad MC/DC: url(#id with no closing paren" {
                 "</svg>",
         ),
     );
-    try testing.expectEqual(k_red, c.px(100, 100));
+    try testing.expectEqual(k_red, su.px(100, 100));
 }
 
 test "priv_draw_circle MC/DC: gradient fill (gi>=0)" {
     try fbReset();
     try testing.expectEqual(
         c.k_ra8_ok,
-        c.render(
+        su.render(
             "<svg viewBox=\"0 0 100 100\"><defs><radialGradient id=\"g\">" ++
                 "<stop offset=\"0\" stop-color=\"#ff0000\"/>" ++
                 "<stop offset=\"1\" stop-color=\"#0000ff\"/></radialGradient></defs>" ++
                 "<circle cx=\"50\" cy=\"50\" r=\"30\" fill=\"url(#g)\"/></svg>",
         ),
     );
-    try testing.expect(c.px(100, 100) != k_white);
+    try testing.expect(su.px(100, 100) != k_white);
 }
 
 test "polygon/path guard MC/DC: matched-gradient (gi<0 false) + path none/no-d" {
     try fbReset();
     try testing.expectEqual(
         c.k_ra8_ok,
-        c.render(
+        su.render(
             "<svg viewBox=\"0 0 100 100\"><defs><linearGradient id=\"g\">" ++
                 "<stop offset=\"0\" stop-color=\"#ff0000\"/>" ++
                 "<stop offset=\"1\" stop-color=\"#0000ff\"/></linearGradient></defs>" ++
                 "<polygon points=\"10,10 90,10 50,90\" fill=\"url(#g)\"/></svg>",
         ),
     );
-    try testing.expect(c.px(100, 60) != k_white);
+    try testing.expect(su.px(100, 60) != k_white);
 
     try fbReset();
     try testing.expectEqual(
         c.k_ra8_ok,
-        c.render(
+        su.render(
             "<svg viewBox=\"0 0 100 100\"><defs><linearGradient id=\"g\">" ++
                 "<stop offset=\"0\" stop-color=\"#ff0000\"/>" ++
                 "<stop offset=\"1\" stop-color=\"#0000ff\"/></linearGradient></defs>" ++
@@ -162,14 +159,14 @@ test "polygon/path guard MC/DC: matched-gradient (gi<0 false) + path none/no-d" 
                 "<path fill=\"url(#g)\" d=\"M10 10 L90 10 L50 90 Z\"/></svg>",
         ),
     );
-    try testing.expect(c.px(100, 60) != k_white);
+    try testing.expect(su.px(100, 60) != k_white);
 }
 
 test "priv_grad_eval MC/DC: three-stop interior bracket advance" {
     try fbReset();
     try testing.expectEqual(
         c.k_ra8_ok,
-        c.render(
+        su.render(
             "<svg viewBox=\"0 0 100 100\"><defs><linearGradient id=\"g\">" ++
                 "<stop offset=\"0\" stop-color=\"#000000\"/>" ++
                 "<stop offset=\"0.5\" stop-color=\"#808080\"/>" ++
@@ -177,14 +174,14 @@ test "priv_grad_eval MC/DC: three-stop interior bracket advance" {
                 "<rect x=\"0\" y=\"0\" width=\"100\" height=\"100\" fill=\"url(#g)\"/></svg>",
         ),
     );
-    try testing.expect(c.px(10, 100) < c.px(190, 100));
+    try testing.expect(su.px(10, 100) < su.px(190, 100));
 }
 
 test "priv_elem_at MC/DC: '>' / '/' / non-delimiter element boundary" {
     try fbReset();
     try testing.expectEqual(
         c.k_ra8_ok,
-        c.render(
+        su.render(
             "<svg viewBox=\"0 0 100 100\">" ++
                 "<circle cx=\"50\" cy=\"50\" r=\"30\" fill=\"#ff0000\"></circle>" ++
                 "<line x1=\"0\" y1=\"0\" x2=\"100\" y2=\"100\" stroke=\"#00ff00\"/>" ++
@@ -192,7 +189,7 @@ test "priv_elem_at MC/DC: '>' / '/' / non-delimiter element boundary" {
                 "</svg>",
         ),
     );
-    try testing.expectEqual(k_red, c.px(110, 100));
+    try testing.expectEqual(k_red, su.px(110, 100));
 }
 
 test "priv_tag_span MC/DC: unterminated <svg tag (no '>')" {
@@ -208,7 +205,7 @@ test "priv_read_viewbox MC/DC: non-positive viewBox / width / height" {
     try fbReset();
     try testing.expectEqual(
         c.k_ra8_ok,
-        c.render(
+        su.render(
             "<svg viewBox=\"0 0 0 100\">" ++
                 "<rect x=\"0\" y=\"0\" width=\"100\" height=\"100\" " ++
                 "fill=\"#ff0000\"/></svg>",
@@ -217,7 +214,7 @@ test "priv_read_viewbox MC/DC: non-positive viewBox / width / height" {
     try fbReset();
     try testing.expectEqual(
         c.k_ra8_ok,
-        c.render(
+        su.render(
             "<svg viewBox=\"0 0 100 0\">" ++
                 "<rect x=\"0\" y=\"0\" width=\"100\" height=\"100\" " ++
                 "fill=\"#00ff00\"/></svg>",
@@ -226,7 +223,7 @@ test "priv_read_viewbox MC/DC: non-positive viewBox / width / height" {
     try fbReset();
     try testing.expectEqual(
         c.k_ra8_ok,
-        c.render(
+        su.render(
             "<svg width=\"0\" height=\"100\">" ++
                 "<rect x=\"0\" y=\"0\" width=\"100\" height=\"100\" " ++
                 "fill=\"#0000ff\"/></svg>",
@@ -235,7 +232,7 @@ test "priv_read_viewbox MC/DC: non-positive viewBox / width / height" {
     try fbReset();
     try testing.expectEqual(
         c.k_ra8_ok,
-        c.render(
+        su.render(
             "<svg width=\"100\" height=\"0\">" ++
                 "<rect x=\"0\" y=\"0\" width=\"100\" height=\"100\" " ++
                 "fill=\"#112233\"/></svg>",
@@ -247,18 +244,18 @@ test "priv_draw_shapes MC/DC: trailing text + unterminated final element" {
     try fbReset();
     try testing.expectEqual(
         c.k_ra8_ok,
-        c.render(
+        su.render(
             "<svg viewBox=\"0 0 100 100\">" ++
                 "<rect x=\"0\" y=\"0\" width=\"100\" height=\"100\" fill=\"#ff0000\"/>" ++
                 "TRAILING TEXT",
         ),
     );
-    try testing.expectEqual(k_red, c.px(100, 100));
+    try testing.expectEqual(k_red, su.px(100, 100));
 
     try fbReset();
     try testing.expectEqual(
         c.k_ra8_ok,
-        c.render(
+        su.render(
             "<svg viewBox=\"0 0 100 100\">" ++
                 "<rect x=\"0\" y=\"0\" width=\"100\" height=\"100\" fill=\"#00ff00\"",
         ),
@@ -269,7 +266,7 @@ test "priv_parse_stops/scan_grads MC/DC: unterminated <stop / gradient tag" {
     try fbReset();
     try testing.expectEqual(
         c.k_ra8_ok,
-        c.render(
+        su.render(
             "<svg viewBox=\"0 0 100 100\"><defs><linearGradient id=\"g\">" ++
                 "<stop offset=\"0\" stop-color=\"#102030\"" ++
                 "</linearGradient></defs>" ++
@@ -281,13 +278,13 @@ test "priv_parse_stops/scan_grads MC/DC: unterminated <stop / gradient tag" {
     try fbReset();
     try testing.expectEqual(
         c.k_ra8_ok,
-        c.render(
+        su.render(
             "<svg viewBox=\"0 0 100 100\">" ++
                 "<rect x=\"0\" y=\"0\" width=\"100\" height=\"100\" fill=\"#ff0000\"/>" ++
                 "<linearGradient id=\"h\"",
         ),
     );
-    try testing.expectEqual(k_red, c.px(100, 100));
+    try testing.expectEqual(k_red, su.px(100, 100));
 }
 
 test "ra8_svg_is_svg MC/DC: BOM bytes + leading-whitespace skip" {

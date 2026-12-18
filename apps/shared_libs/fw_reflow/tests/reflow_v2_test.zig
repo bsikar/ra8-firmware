@@ -8,9 +8,12 @@
 
 const std = @import("std");
 const testing = std.testing;
-const c = @import("c");
-
-extern fn reflow_v2_digest64(engine: ?*const c.reflow_t) callconv(.c) u64;
+const c = @import("fw_reflow");
+extern fn fw_gfx_init(fb: ?*anyopaque, width: u16, height: u16, format: u8) callconv(.c) u16;
+const k_ra8_gfx_format_rgb888: u8 = 3;
+const k_ra8_gfx_format_argb8888: u8 = 4;
+const k_ra8_ok_u16: u16 = 0;
+const test_build_options = @import("test_build_options");
 
 const k_test_paragraph_count: usize = 40;
 const k_test_viewport_count: usize = 5;
@@ -45,21 +48,14 @@ fn initDefault(w: u16, h: u16) c.ra8_err_t {
 
 fn loadRealFont(rel_path: []const u8) bool {
     var path_buf: [512]u8 = undefined;
-    const root = c.RA8_TEST_REPO_ROOT;
+    const root = test_build_options.repo_root;
     if (root.len + 1 + rel_path.len >= path_buf.len) return false;
     @memcpy(path_buf[0..root.len], root);
     path_buf[root.len] = '/';
     @memcpy(path_buf[root.len + 1 .. root.len + 1 + rel_path.len], rel_path);
-    path_buf[root.len + 1 + rel_path.len] = 0;
-    const res = c.internal_test_file_read(
-        @ptrCast(&path_buf),
-        &s_font_buf,
-        s_font_buf.len,
-        &s_font_staging,
-        s_font_staging.len,
-    );
-    if (res.status != c.k_ra8_test_file_ok or res.transferred < 16) return false;
-    s_font_len = res.transferred;
+    const slice = std.Io.Dir.cwd().readFile(std.testing.io, path_buf[0 .. root.len + 1 + rel_path.len], &s_font_buf) catch return false;
+    if (slice.len < 16) return false;
+    s_font_len = slice.len;
     return true;
 }
 
@@ -117,7 +113,7 @@ test "reflow v2: single paragraph" {
         c.reflow_layout_chapter(&s_engine, body.ptr, body.len, &pages),
     );
     try testing.expect(pages >= 1);
-    try testing.expect(reflow_v2_digest64(&s_engine) != 0);
+    try testing.expect(c.reflow_v2_digest64(&s_engine) != 0);
 
     try testing.expectEqual(c.k_ra8_ok, c.reflow_render_page(&s_engine, 0, null));
     try testing.expectEqual(c.k_ra8_err_out_of_range, c.reflow_render_page(&s_engine, pages, null));
@@ -215,11 +211,11 @@ test "reflow v2: EPUB corpus golden layout digest and framebuffer CRC parity" {
         try testing.expectEqual(c.k_ra8_ok, c.reflow_layout_chapter(&s_engine, chapter.ptr, chapter.len, &pages));
         try testing.expect(pages >= 1);
 
-        const digest = reflow_v2_digest64(&s_engine);
+        const digest = c.reflow_v2_digest64(&s_engine);
         try testing.expect(digest != 0);
 
         @memset(&s_fb, 0);
-        try testing.expectEqual(c.k_ra8_ok, c.fw_gfx_init(&s_fb, k_fb_w, k_fb_h, c.k_ra8_gfx_format_argb8888));
+        try testing.expectEqual(k_ra8_ok_u16, fw_gfx_init(&s_fb, k_fb_w, k_fb_h, k_ra8_gfx_format_argb8888));
         try testing.expectEqual(c.k_ra8_ok, c.reflow_render_page(&s_engine, 0, null));
         try testing.expect(countLitPixels(0, 0, k_fb_w, k_fb_h) > 0);
         const crc = fbFnv32();
@@ -241,7 +237,7 @@ test "reflow v2: EPUB corpus golden layout digest and framebuffer CRC parity" {
         var pages_large: u32 = 0;
         try testing.expectEqual(c.k_ra8_ok, c.reflow_get_page_count(&s_engine, &pages_large));
         try testing.expect(pages_large >= pages_small);
-        try testing.expect(reflow_v2_digest64(&s_engine) != first_digest);
+        try testing.expect(c.reflow_v2_digest64(&s_engine) != first_digest);
 
         @memset(&s_fb, 0);
         try testing.expectEqual(c.k_ra8_ok, c.reflow_render_page_at(&s_engine, 0, 20, 12));

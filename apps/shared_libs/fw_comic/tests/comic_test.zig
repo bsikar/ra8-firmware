@@ -2,7 +2,8 @@
 //! `apps/shared_libs/fw_comic/tests/src/test_comic.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("fw_comic");
+const fw_core = @import("fw_core");
 const cf = @import("comic_fixture.zig");
 
 const MzZipArchive = extern struct {
@@ -135,7 +136,7 @@ test "comic cbz: sorted pages extract + decode" {
     var names: [tc_name_cap]u8 = @splat(0);
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.comic_open(&comic, internalTcRead, null, s_arc_size, &pages[0], tc_page_cap, &names[0], names.len),
+        c.comic_open(&comic, internalTcRead, null, s_arc_size, &pages, tc_page_cap, &names, names.len),
     );
     try std.testing.expectEqual(c.k_comic_kind_cbz, c.comic_kind(&comic));
     try std.testing.expectEqual(@as(u32, tc_img_count), c.comic_page_count(&comic));
@@ -153,7 +154,7 @@ test "comic cbz: sorted pages extract + decode" {
         var ex: u8 = 0;
         try std.testing.expectEqual(
             c.k_ra8_ok,
-            c.comic_page_info(&comic, @intCast(i), &nb[0], nb.len, &nl, &raw, &ex),
+            c.comic_page_info(&comic, @intCast(i), &nb, nb.len, &nl, &raw, &ex),
         );
         try std.testing.expectEqualStrings(expected_name, nb[0..nl]);
         try std.testing.expectEqual(@as(u8, 1), ex);
@@ -163,7 +164,7 @@ test "comic cbz: sorted pages extract + decode" {
 
         var buf: [cf.cf_png_max]u8 = @splat(0);
         var got: usize = 0;
-        try std.testing.expectEqual(c.k_ra8_ok, c.comic_page_read(&comic, @intCast(i), &buf[0], buf.len, &got));
+        try std.testing.expectEqual(c.k_ra8_ok, c.comic_page_read(&comic, @intCast(i), &buf, buf.len, &got));
         try std.testing.expectEqual(src.plen, got);
         try std.testing.expectEqualSlices(u8, src.png[0..got], buf[0..got]);
         try std.testing.expect(cf.cfDecodeOk(buf[0..got], @intCast(src.w), @intCast(src.h)));
@@ -181,7 +182,7 @@ test "comic cbz: bounded-RAM open (whole archive never read)" {
     var names: [tc_name_cap]u8 = @splat(0);
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.comic_open(&comic, internalTcRead, null, s_arc_size, &pages[0], tc_page_cap, &names[0], names.len),
+        c.comic_open(&comic, internalTcRead, null, s_arc_size, &pages, tc_page_cap, &names, names.len),
     );
     try std.testing.expect(s_fetched < tc_filler);
     try std.testing.expect(tc_filler < s_arc_size);
@@ -204,16 +205,16 @@ test "comic cbz: two live arenas isolate + reopen" {
 
     var page: [cf.cf_png_max]u8 = @splat(0);
     var got: usize = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.comic_page_read(&first, 0, &page[0], page.len, &got));
+    try std.testing.expectEqual(c.k_ra8_ok, c.comic_page_read(&first, 0, &page, page.len, &got));
     try std.testing.expect(got > 0);
     try std.testing.expectEqual(c.k_ra8_ok, c.comic_close(&first));
     try std.testing.expect(first.miniz_arena.base == null);
-    try std.testing.expectEqual(c.k_ra8_ok, c.comic_page_read(&second, 1, &page[0], page.len, &got));
+    try std.testing.expectEqual(c.k_ra8_ok, c.comic_page_read(&second, 1, &page, page.len, &got));
     try std.testing.expect(got > 0);
 
     try std.testing.expectEqual(c.k_ra8_ok, internalTcOpenStd(&first, &first_pages, &first_names, s_arc_size));
     try std.testing.expectEqual(c.k_ra8_ok, c.comic_close(&first));
-    try std.testing.expectEqual(c.k_ra8_ok, c.comic_page_read(&second, 2, &page[0], page.len, &got));
+    try std.testing.expectEqual(c.k_ra8_ok, c.comic_page_read(&second, 2, &page, page.len, &got));
     try std.testing.expect(got > 0);
     try std.testing.expectEqual(c.k_ra8_ok, c.comic_close(&second));
 }
@@ -226,23 +227,23 @@ test "comic: open argument guards" {
 
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
-        c.comic_open(null, internalTcRead, null, 1, &pages[0], 1, &names[0], 1),
+        c.comic_open(null, internalTcRead, null, 1, &pages, 1, &names, 1),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
-        c.comic_open(&comic, null, null, 1, &pages[0], 1, &names[0], 1),
+        c.comic_open(&comic, null, null, 1, &pages, 1, &names, 1),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
-        c.comic_open(&comic, internalTcRead, null, 1, null, 1, &names[0], 1),
+        c.comic_open(&comic, internalTcRead, null, 1, null, 1, &names, 1),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
-        c.comic_open(&comic, internalTcRead, null, 1, &pages[0], 1, null, 1),
+        c.comic_open(&comic, internalTcRead, null, 1, &pages, 1, null, 1),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_size,
-        c.comic_open(&comic, internalTcRead, null, 0, &pages[0], 1, &names[0], 1),
+        c.comic_open(&comic, internalTcRead, null, 0, &pages, 1, &names, 1),
     );
 
     const junk = "definitely not a zip or rar archive header here";
@@ -251,7 +252,7 @@ test "comic: open argument guards" {
     s_arc[junk.len] = 0;
     try std.testing.expectEqual(
         c.k_ra8_err_not_supported,
-        c.comic_open(&comic, internalTcRead, null, s_arc_size, &pages[0], tc_page_cap, &names[0], names.len),
+        c.comic_open(&comic, internalTcRead, null, s_arc_size, &pages, tc_page_cap, &names, names.len),
     );
     try std.testing.expectEqual(c.k_comic_kind_none, c.comic_kind(&comic));
 }
@@ -263,14 +264,14 @@ test "comic: page read/info guards" {
     var names: [tc_name_cap]u8 = @splat(0);
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.comic_open(&comic, internalTcRead, null, s_arc_size, &pages[0], tc_page_cap, &names[0], names.len),
+        c.comic_open(&comic, internalTcRead, null, s_arc_size, &pages, tc_page_cap, &names, names.len),
     );
 
     var buf: [cf.cf_png_max]u8 = @splat(0);
     var got: usize = 0;
-    try std.testing.expectEqual(c.k_ra8_err_out_of_range, c.comic_page_read(&comic, 99, &buf[0], buf.len, &got));
+    try std.testing.expectEqual(c.k_ra8_err_out_of_range, c.comic_page_read(&comic, 99, &buf, buf.len, &got));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.comic_page_read(&comic, 0, null, buf.len, &got));
-    try std.testing.expectEqual(c.k_ra8_err_no_mem, c.comic_page_read(&comic, 0, &buf[0], 1, &got));
+    try std.testing.expectEqual(c.k_ra8_err_no_mem, c.comic_page_read(&comic, 0, &buf, 1, &got));
     try std.testing.expectEqual(@as(usize, 0), got);
     try std.testing.expectEqual(
         c.k_ra8_err_out_of_range,
@@ -279,7 +280,7 @@ test "comic: page read/info guards" {
 
     try std.testing.expectEqual(c.k_ra8_ok, c.comic_close(&comic));
     try std.testing.expectEqual(@as(u32, 0), c.comic_page_count(&comic));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.comic_page_read(&comic, 0, &buf[0], buf.len, &got));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.comic_page_read(&comic, 0, &buf, buf.len, &got));
 }
 
 test "comic: page-name filter" {
@@ -304,8 +305,8 @@ fn internalLogSink(ctx: ?*anyopaque, byte: u8) callconv(.c) void {
 }
 
 test "comic: facade guards + magic discrimination" {
-    c.ra8_log_set_byte_sink(internalLogSink, null);
-    defer c.ra8_log_set_byte_sink(null, null);
+    fw_core.log.setByteSink(@ptrCast(&internalLogSink), null);
+    defer fw_core.log.setByteSink(null, null);
 
     const sig_zip_lfh = [_]u8{ 'P', 'K', 0x03, 0x04, 'x', 'x', 'x', 'x' };
     const sig_short = [_]u8{ 'P', 'K' };
@@ -329,11 +330,11 @@ test "comic: facade guards + magic discrimination" {
     s_arc_size = 8;
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_size,
-        c.comic_open(&comic, internalTcRead, null, 8, &pages[0], 0, &names[0], names.len),
+        c.comic_open(&comic, internalTcRead, null, 8, &pages, 0, &names, names.len),
     );
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_size,
-        c.comic_open(&comic, internalTcRead, null, 8, &pages[0], tc_page_cap, &names[0], 0),
+        c.comic_open(&comic, internalTcRead, null, 8, &pages, tc_page_cap, &names, 0),
     );
 
     @memcpy(s_arc[0..sig_short.len], &sig_short);
@@ -360,10 +361,10 @@ test "comic: page index / name arena overflow guards" {
     var pg: [1]c.comic_page_t = @splat(.{});
     var nm: [4]u8 = @splat(0);
     var comic: c.comic_t = .{
-        .pages = &pg[0],
+        .pages = &pg,
         .page_cap = 1,
         .page_count = 1,
-        .names = &nm[0],
+        .names = &nm,
         .names_cap = 4,
         .names_len = 0,
     };
