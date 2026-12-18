@@ -93,8 +93,8 @@ const standalone_tests = [_][]const u8{
 };
 
 const posix_include_dirs = [_][]const u8{
-    "../port/posix/inc",
-    "../port/posix/src",
+    "../libs/ra8_posix/inc",
+    "../libs/ra8_posix/src",
 };
 
 const ra8p1_wrap_symbols = [_][]const u8{

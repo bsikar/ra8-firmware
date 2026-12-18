@@ -137,7 +137,6 @@ pub fn build(b: *std.Build) void {
         });
         freestanding_library.bundle_compiler_rt = false;
         freestanding_library.root_module.pic = true;
-        freestanding_library.installHeadersDirectory(b.path("inc"), "", .{});
         b.installArtifact(freestanding_library);
     }
 
@@ -255,7 +254,7 @@ pub fn build(b: *std.Build) void {
     }
 
     // Cross-reset crash log: pure-C/Zig state machine + CRC-32 over the fault
-    // record layout owned by `arch/armv8m` (`ra8_arch`, RA8FW-300).
+    // record layout owned by `libs/arch_armv8m` (`ra8_arch`, RA8FW-300).
     const arch_dep = b.dependency("ra8_arch", .{
         .target = target,
         .optimize = optimize,
@@ -460,7 +459,6 @@ pub fn build(b: *std.Build) void {
         library.bundle_compiler_rt = false;
         library.root_module.pic = true;
         root.addObject(error_handler_obj);
-        library.installHeadersDirectory(b.path("inc"), "", .{});
         b.installArtifact(library);
     } else {
         error_handler_mod.unwind_tables = .none;
@@ -499,7 +497,6 @@ pub fn build(b: *std.Build) void {
         image_library.link_function_sections = true;
         image_library.link_data_sections = true;
         image_root.addObject(error_handler_obj);
-        image_library.installHeadersDirectory(b.path("inc"), "", .{});
         b.installArtifact(image_library);
     }
 

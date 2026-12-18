@@ -8,7 +8,7 @@
         .fw_core = .{ .path = "../fw_core" },
         .fw_fs = .{ .path = "../fw_fs" },
         .ra8_hal = .{ .path = "../ra8_hal" },
-        .soc_ra8 = .{ .path = "../../soc/ra8" },
+        .soc_ra8 = .{ .path = "../ra8_soc" },
     },
     .paths = .{
         "build.zig",

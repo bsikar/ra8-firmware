@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Arm Ethos-U55 APB MMIO register definitions and job dispatcher matching
-//! `soc/ra8/inc/ra8_npu_regs.h` (RA8P1 base `0x4014_0000`, 4 KiB window).
+//! `libs/ra8_soc/inc/ra8_npu_regs.h` (RA8P1 base `0x4014_0000`, 4 KiB window).
 //! Supports direct volatile hardware MMIO on RA8P1 and deterministic mock MMIO
 //! recording/execution for host unit and parity tests.
 
@@ -13,7 +13,7 @@ pub const window_bytes: usize = 0x1000;
 pub const elc_event_npu_irq: u16 = 0x067;
 pub const max_regions: usize = 8;
 
-// Confirmed Ethos-U55 APB register byte offsets (soc/ra8/inc/ra8_npu_regs.h).
+// Confirmed Ethos-U55 APB register byte offsets (libs/ra8_soc/inc/ra8_npu_regs.h).
 pub const off_id: usize = 0x0000;
 pub const off_status: usize = 0x0004;
 pub const off_cmd: usize = 0x0008;

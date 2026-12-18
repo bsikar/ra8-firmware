@@ -1,144 +1,37 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for the Zig half of `fw_c6link`. CMake consumes the installed
-//! static library and keeps compiling the library's remaining C, which calls
-//! the ported `priv_c6link_*` symbols through the unchanged
-//! `src/fw_c6link_internal.h` declarations.
+//! Pure-Zig build graph for `fw_c6link`.
 //!
 //! No build options: the wire layers are pure byte work with no target
 //! conditionals in them.
-//!
-//! The C headers reach Zig through translate-c. `Headers` translates each of
-//! the three views once, and every module that reads one imports that shared
-//! translation, so all the ABI files see the same `fw_c6link_t`.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
-const Translator = @import("translate_c").Translator;
 
-const WireHeaderCopy = struct { src: []const u8, dst: []const u8 };
-
-const wire_header_copies = [_]WireHeaderCopy{
-    .{ .src = "c6proto_inc/esp_hosted_header.h.in", .dst = "esp_hosted_header.h" },
-    .{ .src = "c6proto_inc/esp_hosted_host_fw_ver.h.in", .dst = "esp_hosted_host_fw_ver.h" },
-    .{ .src = "c6proto_inc/esp_hosted_interface.h.in", .dst = "esp_hosted_interface.h" },
-    .{ .src = "c6proto_inc/esp_hosted_os_abstraction.h.in", .dst = "esp_hosted_os_abstraction.h" },
-    .{ .src = "c6proto_inc/esp_hosted_power_save.h.in", .dst = "esp_hosted_power_save.h" },
-    .{ .src = "c6proto_inc/esp_hosted_rpc.pb-c.h.in", .dst = "esp_hosted_rpc.pb-c.h" },
-    .{ .src = "c6proto_inc/esp_hosted_transport.h.in", .dst = "esp_hosted_transport.h" },
-    .{ .src = "c6proto_inc/esp_hosted_transport_config.h.in", .dst = "esp_hosted_transport_config.h" },
-    .{ .src = "c6proto_inc/esp_hosted_transport_init.h.in", .dst = "esp_hosted_transport_init.h" },
-    .{ .src = "c6proto_inc/protobuf_c.h.in", .dst = "protobuf-c/protobuf-c.h" },
-    .{ .src = "c6proto_inc/transport_drv.h.in", .dst = "transport_drv.h" },
-};
-
-const wire_idf_compat_names = [_][]const u8{
-    "endian.h",
-    "esp_check.h",
-    "esp_err.h",
-    "esp_event_base.h",
-    "esp_heap_caps.h",
-    "esp_idf_version.h",
-    "esp_log.h",
-    "esp_mac.h",
-    "sdkconfig.h",
-};
-
-const WireHeaders = struct {
-    headers: std.Build.LazyPath,
-    idf_headers: std.Build.LazyPath,
-};
-
-fn addWireHeaders(b: *std.Build) WireHeaders {
-    const c6proto_headers = b.addNamedWriteFiles("c6proto_headers");
-    for (wire_header_copies) |hc| {
-        _ = c6proto_headers.addCopyFile(b.path(hc.src), hc.dst);
-    }
-    const c6proto_idf_headers = b.addNamedWriteFiles("c6proto_idf_headers");
-    for (wire_idf_compat_names) |nm| {
-        const src = b.path(b.fmt("c6proto_inc/idf_compat/{s}.in", .{nm}));
-        _ = c6proto_headers.addCopyFile(src, b.fmt("idf_compat/{s}", .{nm}));
-        _ = c6proto_idf_headers.addCopyFile(src, nm);
-    }
-    return .{
-        .headers = c6proto_headers.getDirectory(),
-        .idf_headers = c6proto_idf_headers.getDirectory(),
-    };
-}
-
-/// The translated header views.
+/// Pure-Zig ABI type views shared by every ABI file in `fw_c6link`.
 const Headers = struct {
     public: *std.Build.Module,
     rpc: ?*std.Build.Module,
 };
 
-const public_header =
-    \\#include <stdbool.h>
-    \\#include "fw_c6link.h"
-    \\
-;
-const rpc_header =
-    \\#include <stdbool.h>
-    \\#include "fw_c6link_internal.h"
-    \\#include "fw_c6link_wifi.h"
-    \\
-;
-
-/// One translate-c run over a generated include list (no committed C), with
-/// the public include roots every view needs.
-fn translate(
+fn buildHeaders(
     b: *std.Build,
     target: std.Build.ResolvedTarget,
     optimize: std.lang.OptimizeMode,
-    core_include_dir: std.Build.LazyPath,
-    name: []const u8,
-    source: []const u8,
-) Translator {
-    const translator: Translator = .init(b.dependency("translate_c", .{}), .{
-        .c_source_file = b.addWriteFiles().add(name, source),
+) Headers {
+    const public = b.createModule(.{
+        .root_source_file = b.path("src/internal/standalone_c6link_h.zig"),
         .target = target,
         .optimize = optimize,
-        .link_libc = false,
-        // The ABI tests build C records field by field and leave the rest
-        // zeroed, as the @cImport translation allowed.
-        .default_init = true,
     });
-    translator.defineCMacro("static_assert", "_Static_assert");
-    translator.addIncludePath(b.path("inc"));
-    translator.addIncludePath(core_include_dir);
-    return translator;
-}
-
-fn translateHeaders(
-    b: *std.Build,
-    target: std.Build.ResolvedTarget,
-    optimize: std.lang.OptimizeMode,
-    core_include_dir: std.Build.LazyPath,
-    wire_headers: WireHeaders,
-) Headers {
-    const public = translate(b, target, optimize, core_include_dir, "c6link_c.h", public_header);
-    public.defineCMacro("alignas", "_Alignas");
-    return .{ .public = public.mod, .rpc = translateRpc(b, target, optimize, core_include_dir, wire_headers) };
-}
-
-/// The private header and the wire esp-hosted and protobuf-c headers it pulls
-/// in. `RA8_FREESTANDING` routes the protobuf-c fork's `assert` through
-/// `ra8_check.h`, so this translates without libc on host and on Arm alike.
-fn translateRpc(
-    b: *std.Build,
-    target: std.Build.ResolvedTarget,
-    optimize: std.lang.OptimizeMode,
-    core_include_dir: std.Build.LazyPath,
-    wire_headers: WireHeaders,
-) ?*std.Build.Module {
-    const rpc = translate(b, target, optimize, core_include_dir, "c6link_rpc_c.h", rpc_header);
-    rpc.defineCMacro("RA8_FREESTANDING", "1");
-    rpc.defineCMacro("alignas", "_Alignas");
-    rpc.addIncludePath(b.path("src"));
-    rpc.addIncludePath(wire_headers.headers);
-    rpc.addIncludePath(wire_headers.idf_headers);
-    return rpc.mod;
+    const rpc = b.createModule(.{
+        .root_source_file = b.path("src/internal/standalone_c6link_rpc_h.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    rpc.addImport("c6link_h", public);
+    return .{ .public = public, .rpc = rpc };
 }
 
 pub fn build(b: *std.Build) void {
@@ -151,10 +44,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    const core_dep = b.dependency("fw_core", .{ .target = target, .optimize = optimize });
-    const core_lib = core_dep.artifact("fw_core");
-    const wire_headers = addWireHeaders(b);
-    const headers = translateHeaders(b, target, optimize, core_lib.getEmittedIncludeTree(), wire_headers);
+    const headers = buildHeaders(b, target, optimize);
 
     const library_module = b.createModule(.{
         .root_source_file = b.path("src/fw_c6link_lib.zig"),
@@ -173,7 +63,6 @@ pub fn build(b: *std.Build) void {
     // soft-float and would shadow newlib's hard-float one (RA8FW-943).
     library.bundle_compiler_rt = library.root_module.resolved_target.?.result.os.tag != .freestanding;
     library.root_module.pic = true;
-    library.installHeadersDirectory(b.path("inc"), "", .{});
     b.installArtifact(library);
 
     const implementation_module = b.createModule(.{

@@ -188,7 +188,6 @@ pub fn build(b: *std.Build) void {
     // A cortex-m image links with -lgcc -lm; compiler_rt's libm there is
     // soft-float and would shadow newlib's hard-float one (RA8FW-943).
     library.bundle_compiler_rt = library.root_module.resolved_target.?.result.os.tag != .freestanding;
-    library.installHeadersDirectory(b.path("inc"), "", .{});
     library.link_function_sections = true;
     library.link_data_sections = true;
     b.installArtifact(library);
@@ -210,7 +209,6 @@ pub fn build(b: *std.Build) void {
         .root_module = boot_root_module,
     });
     boot_library.bundle_compiler_rt = boot_library.root_module.resolved_target.?.result.os.tag != .freestanding;
-    boot_library.installHeadersDirectory(b.path("inc"), "", .{});
     boot_library.link_function_sections = true;
     boot_library.link_data_sections = true;
     b.installArtifact(boot_library);

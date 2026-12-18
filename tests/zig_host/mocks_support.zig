@@ -8,38 +8,6 @@
 //! unchanged C ABI headers in `tests/mocks/inc/` and `tests/support/inc/`.
 
 const std = @import("std");
-const Translator = @import("translate_c").Translator;
-const paths = @import("paths.zig");
-
-fn makeTranslator(
-    b: *std.Build,
-    target: std.Build.ResolvedTarget,
-    optimize: std.lang.Optimize,
-    name: []const u8,
-    header_source: []const u8,
-    c6proto: *std.Build.Dependency,
-) Translator {
-    const wf = b.addWriteFiles();
-    const hdr = wf.add(b.fmt("zig_{s}_c_api.h", .{name}), header_source);
-    const translator: Translator = .init(b.dependency("translate_c", .{}), .{
-        .c_source_file = hdr,
-        .target = target,
-        .optimize = optimize,
-        .link_libc = true,
-        .default_init = true,
-    });
-    translator.defineCMacro("RA8_OFF_TARGET", "1");
-    translator.defineCMacro("UNIT_TEST", "1");
-    translator.defineCMacro("static_assert", "_Static_assert");
-    translator.defineCMacro("alignas", "_Alignas");
-    translator.defineCMacro("alignof", "_Alignof");
-    translator.defineCMacro("nullptr", "((void*)0)");
-    for (paths.test_shared_include_dirs) |dir| translator.addIncludePath(b.path(dir));
-    paths.addTranslatorCommonIncludes(b, &translator);
-    paths.addC6ProtoIncludes(&translator, c6proto);
-    return translator;
-}
-
 pub fn createHalMocksCommonCompatModuleWithFwCore(
     b: *std.Build,
     target: std.Build.ResolvedTarget,

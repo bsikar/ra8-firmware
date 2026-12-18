@@ -905,3 +905,9 @@ pub extern fn ra8_fs_check_test_exfat_mark_run(ctx: [*c]ra8_fs_check_ctx_t, firs
 pub extern fn ra8_fs_check_test_exfat_mark_fatchain(ctx: [*c]ra8_fs_check_ctx_t, first: u32) ra8_err_t;
 pub extern fn ra8_fs_check_test_exfat_mark_dir_alloc(ctx: [*c]ra8_fs_check_ctx_t, first: u32) ra8_err_t;
 pub extern fn priv_check_exfat(ctx: [*c]ra8_fs_check_ctx_t) ra8_err_t;
+
+pub const k_ra8_err_hw_error = types.k_ra8_err_hw_error;
+pub const k_ra8_fs_attr_hidden = types.k_ra8_fs_attr_hidden;
+pub const k_ra8_fs_attr_system = types.k_ra8_fs_attr_system;
+pub const k_fs_time_epoch_fat_date = types.k_fs_time_epoch_fat_date;
+pub extern var k_zero_sector: [k_ra8_fs_sector_max]u8;

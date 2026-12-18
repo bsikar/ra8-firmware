@@ -1,47 +1,10 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for `fw_fs`'s Zig half (RA8FW-724).
-//!
-//! fw_fs is mid-port: the library lock is Zig, the rest of src/ is still C,
-//! globbed into every app that names `fw_fs` in LIBS. sources.cmake links this
-//! archive beside that C because build.zig exists, so a unit joins the link by
-//! moving here and deleting its .c. The headers in inc/ are unchanged.
+//! Pure-Zig build graph for `fw_fs`.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
-const Translator = @import("translate_c").Translator;
-
-/// The headers fs_c.zig exposes, translated once so every Zig unit shares
-/// their exact layouts. The build writes the include list, so no C is added.
-const fs_header =
-    \\#include <stdbool.h>
-    \\#include "ra8_fs_fat_internal.h"
-    \\#include "ra8_fs_meta.h"
-    \\#include "ra8_fs_check.h"
-    \\
-;
-
-fn translateHeaders(
-    b: *std.Build,
-    target: std.Build.ResolvedTarget,
-    optimize: std.lang.OptimizeMode,
-    core_include_dir: std.Build.LazyPath,
-) *std.Build.Module {
-    const header = b.addWriteFiles().add("fs_c.h", fs_header);
-    const translator: Translator = .init(b.dependency("translate_c", .{}), .{
-        .c_source_file = header,
-        .target = target,
-        .optimize = optimize,
-        .link_libc = false,
-    });
-    translator.defineCMacro("static_assert", "_Static_assert");
-    translator.defineCMacro("alignas", "_Alignas");
-    translator.addIncludePath(b.path("inc"));
-    translator.addIncludePath(b.path("src"));
-    translator.addIncludePath(core_include_dir);
-    return translator.mod;
-}
 
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{
@@ -55,9 +18,6 @@ pub fn build(b: *std.Build) void {
         .root_source_file = b.path("src/fw_fs.zig"),
     });
 
-    const core_dep = b.dependency("fw_core", .{ .target = target, .optimize = optimize });
-    const core_lib = core_dep.artifact("fw_core");
-
     const root = b.createModule(.{
         .root_source_file = b.path("src/root.zig"),
         .target = target,
@@ -65,12 +25,10 @@ pub fn build(b: *std.Build) void {
         .pic = true,
         .unwind_tables = unwind,
     });
-    root.addImport("fs_h", translateHeaders(b, target, optimize, core_lib.getEmittedIncludeTree()));
     const library = b.addLibrary(.{ .name = "fw_fs", .linkage = .static, .root_module = root });
     library.link_function_sections = true;
     library.link_data_sections = true;
     library.bundle_compiler_rt = false;
-    library.installHeadersDirectory(b.path("inc"), "", .{});
     b.installArtifact(library);
 
     const test_step = b.step("test", "Run Zig fw_fs tests");

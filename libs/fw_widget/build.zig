@@ -89,7 +89,6 @@ pub fn build(b: *std.Build) void {
     library.root_module.addImport("fw_box_core", box_core_mod);
     library.root_module.addImport("fw_ui_core", ui_core_mod);
     if (optimize == .debug) library.root_module.addImport("debug", debug_module);
-    library.installHeadersDirectory(b.path("inc"), "", .{});
     b.installArtifact(library);
 
     const implementation_module = b.createModule(.{

@@ -19,7 +19,6 @@ pub const MockTestSpec = struct {
     root_source: []const u8,
     headers: []const u8 = "",
     extra_include_dirs: []const []const u8 = &.{},
-    extra_c_sources: []const []const u8 = &.{},
     zig_imports: []const ZigImportSpec = &.{},
     suites: []const []const u8 = &.{"mocks"},
 };
@@ -260,7 +259,7 @@ pub fn wireMocksSuites(b: *std.Build, ctx: special_tests.SpecialContext) usize {
 
     var count: usize = 0;
 
-    for (all_specs, 0..) |spec, idx| {
+    for (all_specs) |spec| {
         if (!special_tests.matchesAnySuite(ctx, spec.name, spec.suites)) {
             continue;
         }
@@ -286,34 +285,6 @@ pub fn wireMocksSuites(b: *std.Build, ctx: special_tests.SpecialContext) usize {
                 .sanitize_c = .off,
             });
             test_mod.addImport(zi.name, zmod);
-        }
-
-        if (spec.extra_c_sources.len > 0) {
-            for (spec.extra_include_dirs) |dir| {
-                test_mod.addIncludePath(b.path(dir));
-            }
-            paths.addCommonIncludes(b, test_mod, ctx.bundle.c6proto);
-            for (spec.extra_c_sources) |src| {
-                if (std.mem.endsWith(u8, src, ".zig")) {
-                    const zmod = b.createModule(.{
-                        .root_source_file = b.path(src),
-                        .target = ctx.target,
-                        .optimize = ctx.c_optimize,
-                        .link_libc = true,
-                    });
-                    const zobj = b.addObject(.{
-                        .name = b.fmt("mocks_zig_{s}_{d}", .{ std.fs.path.stem(src), idx }),
-                        .root_module = zmod,
-                        .use_llvm = true,
-                    });
-                    test_mod.addObject(zobj);
-                } else {
-                    test_mod.addCSourceFile(.{
-                        .file = b.path(src),
-                        .flags = &paths.special_test_c_flags,
-                    });
-                }
-            }
         }
 
         const exe = b.addTest(.{

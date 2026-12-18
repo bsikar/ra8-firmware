@@ -1,33 +1,10 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Root Zig build graph for ra8-firmware (RA8FW-339, the parity step RA8FW-332 depends
-//! on). CMake is still authoritative for the whole repository; this graph owns
-//! the migrated-library, host, ThreadX/TXM, and ARM cross-build slices and proves
-//! each can be built and verified with no CMake in the loop at all.
+//! Root Zig build graph for ra8-firmware (pure Zig).
 //!
-//! The migrated-library slice pairs first-party libraries whose implementation
-//! has already moved to Zig with the unmodified C unit suites that are their
-//! behavioural contract:
-//!
-//!   fw_box            tests/misc/src/test_ra8_box.c
-//!   fw_power_profile  tests/misc/src/test_ra8_power_profile.c
-//!   fw_epd_cal        tests/misc/src/test_ra8_epd_cal.c
-//!   ra8_dfu            tests/misc/src/test_ra8_dfu_boot.c
-//!   ra8_dfu            tests/misc/src/test_ra8_dfu_launch.c
-//!   ra8_rot            tests/misc/src/test_ra8_dfu_antirollback.c
-//!   fw_fmt            tests/support/c/test_ra8_fmt.c
-//!   fw_translate      tests/support/c/test_ra8_translate.c
-//!   fw_translate      tests/support/c/test_ra8_translate_ctc.c
-//!   fw_translate      tests/support/c/test_ra8_translate_detector.c
-//!   fw_translate      tests/support/c/test_ra8_translate_marian.c
-//!   fw_update         libs/fw_update/tests/src/test_update_abi.c
-//!
-//! Under CMake the same archives are produced by tests/cmake/zig_library.cmake
-//! shelling out to `zig build`, then linked into ra8_core_hal so the C suites
-//! reach them. Here the archives are ordinary build-graph dependencies and each
-//! C suite is its own executable, so the intended inputs match while the
-//! orchestration does not.
+//! Owns the library, host-tool, host-test, and ARM cross-build graph with zero
+//! first-party C sources or headers.
 //!
 //! Steps (matching `zig build --help`):
 //!   install (default)     Copy the slice archives to the prefix path
@@ -87,56 +64,6 @@ pub const host_tests = @import("tests/zig_build_graph/host_tests.zig");
 pub const build_checks = @import("tests/zig_build_graph/build_checks.zig");
 pub const size_gates = @import("tests/zig_build_graph/size_gates.zig");
 pub const dfu_tool = @import("tests/zig_build_graph/dfu_tool.zig");
-
-/// One member of the migrated-library slice: the Zig archive, its public C
-/// header directory, and the C suite CMake links against that archive today.
-const SliceMember = struct {
-    dependency_name: []const u8,
-    artifact_name: []const u8,
-    include_path: []const u8,
-    c_suite_path: []const u8,
-    /// Archives this member's own archive externs into. A Zig archive is one
-    /// compilation unit, so linking it for a suite pulls in every call the
-    /// archive makes, not only the ones the suite exercises; the suite has to
-    /// resolve them exactly as a target image does. Empty for a library whose
-    /// only externs are into C the suite already compiles.
-    extra_dependency_names: []const []const u8 = &.{},
-    /// Zig files built for this suite alone, standing in for driver symbols
-    /// the archive externs but the suite never calls. Each must answer every
-    /// call with an error, so a suite that does reach one fails.
-    host_seam_roots: []const []const u8 = &.{},
-    extra_include_paths: []const []const u8 = &.{},
-};
-
-const slice = [_]SliceMember{};
-
-/// Header directories every C suite in the slice needs. These are the same
-/// directories tests/cmake/core_hal.cmake puts on the host test include path.
-const shared_include_paths = [_][]const u8{
-    "arch/armv8m/inc",
-    "arch",
-    "libs/fw_core/inc",
-    "libs/fw_ui/inc",
-    "tests/support/inc",
-};
-
-/// C translation units every suite in the slice needs on top of the archive
-/// under test. Under CMake these arrive through ra8_core_hal.
-///
-/// This list is what the Zig ports EXTERN, not what the suites call. It held
-/// `ra8_log.c` and `ra8_time.c` until their ports, `ra8_scb.c` until the
-/// fault block and `ra8_error_handler.c` until the error pair,
-/// which is the one that emptied it.
-///
-/// The fault block is why that last entry existed: the general archive is one
-/// compilation unit, so linking it for any port also pulls in
-/// `exception_abi.zig`, whose host halt path calls `ra8_fatal_error()`. That
-/// symbol is now a weak export of the same archive, so the suites resolve it
-/// without a C translation unit on the side.
-///
-/// Empty is the expected steady state, not an oversight. A future port that
-/// externs into C adds its TU here and takes it out again when that C goes.
-const support_c_sources = [_][]const u8{};
 
 /// The host C dialect and warning set every first-party host TU in this
 /// graph compiles at, shared with the vendored SOUP slice. Defined in
@@ -281,25 +208,12 @@ pub fn build(b: *std.Build) void {
     });
     tm_parity_module.addImport("ra8_target_model", target_model_dep.module("ra8_target_model"));
     tm_parity_module.addImport("soc_ra8", soc_ra8_dep.module("soc_ra8"));
-    tm_parity_module.addAnonymousImport("ek_ra8d2_memmap_h", .{ .root_source_file = b.path("libs/ra8_board_ek_ra8d2/inc/ra8_board_memmap.h") });
-    tm_parity_module.addAnonymousImport("ra8p1_memmap_h", .{ .root_source_file = b.path("libs/ra8_board_ra8p1/inc/ra8_board_memmap.h") });
-    tm_parity_module.addAnonymousImport("ra8_device_h", .{ .root_source_file = b.path("libs/fw_core/inc/ra8_device.h") });
-    tm_parity_module.addAnonymousImport("ra8_seam_symbols_h", .{ .root_source_file = b.path("libs/fw_core/inc/ra8_seam_symbols.h") });
-    tm_parity_module.addAnonymousImport("ra8_target_model_h", .{ .root_source_file = b.path("libs/ra8_hal/inc/ra8_target_model.h") });
     zig_test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = tm_parity_module })).step);
-
-    const core_artifact_name: []const u8 =
-        if (target.result.os.tag == .freestanding) "fw_core" else "fw_core_zig";
-    const core_archive = b.dependency("fw_core", .{
-        .target = target,
-        .optimize = optimize,
-    }).artifact(core_artifact_name);
 
     const arch_dep = b.dependency("ra8_arch", .{
         .target = target,
         .optimize = optimize,
     });
-    const arch_archive = arch_dep.artifact("ra8_arch");
     zig_test_step.dependOn(&arch_dep.builder.top_level_steps.get("test").?.step);
     zig_lib_tests.wire(b, zig_test_step, target, optimize, production_build);
     const fw_update_dep = b.dependency("fw_update", .{
@@ -314,122 +228,8 @@ pub fn build(b: *std.Build) void {
     zig_test_step.dependOn(&fw_layout_dep.builder.top_level_steps.get("test").?.step);
     zig_test_step.dependOn(&fw_layout_dep.builder.top_level_steps.get("freestanding-check").?.step);
 
-    const ui_include_dir = b.dependency("fw_ui", .{
-        .target = target,
-        .optimize = optimize,
-    }).artifact("fw_ui").getEmittedIncludeTree();
-    const dfu_include_dir = b.dependency("ra8_dfu", .{
-        .target = target,
-        .optimize = optimize,
-    }).artifact("ra8_dfu_boot").getEmittedIncludeTree();
-    const widget_include_dir = b.dependency("fw_widget", .{
-        .target = target,
-        .optimize = optimize,
-    }).artifact("fw_widget").getEmittedIncludeTree();
-    const box_include_dir = b.dependency("fw_box", .{
-        .target = target,
-        .optimize = optimize,
-    }).artifact("fw_box").getEmittedIncludeTree();
-    const jof_include_dir = b.dependency("fw_jof", .{
-        .target = target,
-        .optimize = optimize,
-    }).artifact("fw_jof").getEmittedIncludeTree();
-
-    const slice_shard = host_tests.ShardSelector.init(shard_filter);
-    var matched_suite = false;
-    for (slice, 0..) |member, slice_pos| {
-        const suite_stem = std.fs.path.stem(member.c_suite_path);
-        const include_c_suite = (if (suite_filter) |wanted| std.mem.eql(u8, wanted, suite_stem) else true) and slice_shard.includes(slice_pos);
-        if (suite_filter != null and include_c_suite) matched_suite = true;
-        const dependency = if (std.mem.eql(u8, member.dependency_name, "fw_epd_cal"))
-            b.dependency(member.dependency_name, .{
-                .target = target,
-                .optimize = optimize,
-                .@"production-build" = production_build,
-            })
-        else
-            b.dependency(member.dependency_name, .{
-                .target = target,
-                .optimize = optimize,
-            });
-        const archive = dependency.artifact(member.artifact_name);
-        b.installArtifact(archive);
-
-        // The library's own `test` step, reached through the dependency graph.
-        zig_test_step.dependOn(&dependency.builder.top_level_steps.get("test").?.step);
-        if (!include_c_suite) continue;
-
-        const suite_module = b.createModule(.{
-            .target = target,
-            .optimize = optimize,
-            .link_libc = true,
-        });
-        if (std.mem.eql(u8, member.dependency_name, "ra8_rot")) {
-            suite_module.addIncludePath(dfu_include_dir);
-        }
-        for (member.extra_include_paths) |include_path| {
-            if (std.mem.eql(u8, include_path, "apps/shared_libs/fw_jof/inc")) {
-                suite_module.addIncludePath(jof_include_dir);
-            } else if (std.mem.eql(u8, include_path, "libs/fw_widget/inc")) {
-                suite_module.addIncludePath(widget_include_dir);
-            } else if (std.mem.eql(u8, include_path, "libs/fw_box/inc")) {
-                suite_module.addIncludePath(box_include_dir);
-            } else {
-                suite_module.addIncludePath(b.path(include_path));
-            }
-        }
-        for (shared_include_paths) |include_path| {
-            if (std.mem.eql(u8, include_path, "libs/fw_core/inc")) {
-                continue;
-            } else if (std.mem.eql(u8, include_path, "libs/fw_ui/inc")) {
-                suite_module.addIncludePath(ui_include_dir);
-            } else {
-                suite_module.addIncludePath(b.path(include_path));
-            }
-        }
-        suite_module.addCSourceFile(.{
-            .file = b.path(member.c_suite_path),
-            .flags = &c_flags,
-        });
-        for (support_c_sources) |support_path| {
-            suite_module.addCSourceFile(.{
-                .file = b.path(support_path),
-                .flags = &c_flags,
-            });
-        }
-
-        const suite = b.addExecutable(.{
-            .name = b.fmt("c_suite_{s}", .{member.artifact_name}),
-            .root_module = suite_module,
-        });
-        suite.root_module.linkLibrary(archive);
-        // The log backend and arch primitives the archives call into.
-        suite.root_module.linkLibrary(core_archive);
-        suite.root_module.linkLibrary(arch_archive);
-        for (member.extra_dependency_names) |extra_name| {
-            suite.root_module.linkLibrary(b.dependency(extra_name, .{
-                .target = target,
-                .optimize = optimize,
-            }).artifact(extra_name));
-        }
-        for (member.host_seam_roots) |seam_root| {
-            suite.root_module.linkLibrary(b.addLibrary(.{
-                .name = b.fmt("{s}_seam", .{std.fs.path.stem(member.c_suite_path)}),
-                .linkage = .static,
-                .root_module = b.createModule(.{
-                    .root_source_file = b.path(seam_root),
-                    .target = target,
-                    .optimize = optimize,
-                }),
-            }));
-        }
-
-        const run_suite = b.addRunArtifact(suite);
-        run_suite.expectExitCode(0);
-        c_test_step.dependOn(&run_suite.step);
-    }
-    if (suite_filter != null and !matched_suite) {
-        c_test_step.dependOn(&b.addFail(b.fmt("ra8: -Dsuite={s} is not in the C host suite table", .{suite_filter.?})).step);
+    if (suite_filter) |wanted| {
+        c_test_step.dependOn(&b.addFail(b.fmt("ra8: -Dsuite={s} is not in the C host suite table (0 legacy C suites remain)", .{wanted})).step);
     }
 
     const soup_step = b.step("test-soup", "Compile vendored third-party SOUP (xz-embedded, libwebp, miniz, stb) and run their suites");
@@ -507,13 +307,6 @@ pub fn build(b: *std.Build) void {
     const shape_summary = app_shapes.add(b, shapes_step, test_step, emit_app_zon);
 
     const parity_step = b.step("parity", "Print the slice manifest the CMake parity check reads");
-    for (slice) |member| {
-        const print = b.addSystemCommand(&.{ "printf", "%s\t%s\t%s\n" });
-        print.addArg(member.artifact_name);
-        print.addArg(member.include_path);
-        print.addArg(member.c_suite_path);
-        parity_step.dependOn(&print.step);
-    }
 
     // One manifest row per cross-built app: app, linker script, and the count
     // of translation units its ELF compiles. The TU count is the number the
@@ -721,38 +514,6 @@ fn thumb_freestanding_target(
 
 fn compileDbEntries(b: *std.Build) []const compile_db.Entry {
     var candidates: std.ArrayList(compile_db.Entry) = .empty;
-
-    // --- the host slice --------------------------------------------
-    for (slice) |member| {
-        var include_dirs: std.ArrayList([]const u8) = .empty;
-        include_dirs.append(b.allocator, member.include_path) catch @panic("OOM");
-        include_dirs.appendSlice(b.allocator, member.extra_include_paths) catch @panic("OOM");
-        include_dirs.appendSlice(b.allocator, &shared_include_paths) catch @panic("OOM");
-
-        candidates.append(b.allocator, .{
-            .file = member.c_suite_path,
-            .driver = host_c_driver,
-            .flags = &c_flags,
-            .include_dirs = include_dirs.items,
-            .object = b.fmt("host/{s}/{s}.o", .{
-                member.artifact_name,
-                std.fs.path.basename(member.c_suite_path),
-            }),
-        }) catch @panic("OOM");
-
-        for (support_c_sources) |support| {
-            candidates.append(b.allocator, .{
-                .file = support,
-                .driver = host_c_driver,
-                .flags = &c_flags,
-                .include_dirs = include_dirs.items,
-                .object = b.fmt("host/{s}/{s}.o", .{
-                    member.artifact_name,
-                    std.fs.path.basename(support),
-                }),
-            }) catch @panic("OOM");
-        }
-    }
 
     // --- the vendored slice ----------------------------------------
     // Three bars, in the order vendored_soup.addSuite passes them: the vendored TUs

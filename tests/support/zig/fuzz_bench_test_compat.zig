@@ -394,7 +394,7 @@ pub fn eff_parse_eth_header(
     return k_ra8_ok;
 }
 
-// ---- libs/ra8_hal/inc/ra8_crc.h & soc/ra8/inc/ra8_crc_regs.h ---------------
+// ---- libs/ra8_hal/inc/ra8_crc.h & libs/ra8_soc/inc/ra8_crc_regs.h ---------------
 pub const ra8_crc_poly_t = u8;
 pub const k_ra8_crc_poly_none: ra8_crc_poly_t = 0;
 pub const k_ra8_crc_poly_8: ra8_crc_poly_t = 1;

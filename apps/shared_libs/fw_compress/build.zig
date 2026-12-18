@@ -116,7 +116,6 @@ pub fn build(b: *std.Build) void {
     });
     library.bundle_compiler_rt = library.root_module.resolved_target.?.result.os.tag != .freestanding;
     library.root_module.pic = true;
-    library.installHeader(b.path("inc/fw_compress.h"), "fw_compress.h");
     b.installArtifact(library);
 
     const test_step = addPackageTests(b, target, optimize, fw_deflate_mod, miniz_lib);

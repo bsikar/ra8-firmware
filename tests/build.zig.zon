@@ -7,12 +7,8 @@
     .minimum_zig_version = "0.17.0",
     .dependencies = .{
         .ra8_zig_build = .{ .path = "../tools/zig_build" },
-        .translate_c = .{
-            .url = "git+https://codeberg.org/ziglang/translate-c#875969d3493e245e01bf5d7860f792d8f3eb9ef5",
-            .hash = "translate_c-0.0.0-Q_BUWoFOBwAhz77Zd15HCVuhTKzdUKc94kezmCeJ7IC_",
-        },
         // First-party migrated Zig libraries (libs/, arch/, apps/shared_libs/)
-        .ra8_arch = .{ .path = "../arch/armv8m" },
+        .ra8_arch = .{ .path = "../libs/arch_armv8m" },
         .fw_app = .{ .path = "../libs/fw_app" },
         .fw_audio = .{ .path = "../libs/fw_audio" },
         .fw_batt = .{ .path = "../libs/fw_batt" },
@@ -34,7 +30,7 @@
         .fw_fs = .{ .path = "../libs/fw_fs" },
         .fw_ftl = .{ .path = "../libs/fw_ftl" },
         .fw_gfx = .{ .path = "../libs/fw_gfx" },
-        .soc_ra8 = .{ .path = "../soc/ra8" },
+        .soc_ra8 = .{ .path = "../libs/ra8_soc" },
         .ra8_hal = .{ .path = "../libs/ra8_hal" },
         .fw_npu = .{ .path = "../libs/fw_npu" },
         .fw_ttf = .{ .path = "../libs/fw_ttf" },
@@ -74,7 +70,7 @@
         .if_ra8_cgc = .{ .path = "../libs/if_ra8_cgc" },
         .if_ra8_gpt = .{ .path = "../libs/if_ra8_gpt" },
         .if_ra8_vfs = .{ .path = "../libs/if_ra8_vfs" },
-        .ra8_posix = .{ .path = "../port/posix" },
+        .ra8_posix = .{ .path = "../libs/ra8_posix" },
         .ereader = .{ .path = "../apps/board/stand_alone/ereader" },
         .fw_book = .{ .path = "../apps/shared_libs/fw_book" },
         .fw_comic = .{ .path = "../apps/shared_libs/fw_comic" },

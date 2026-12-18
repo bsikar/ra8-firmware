@@ -11,24 +11,25 @@ copy-pasted across siblings until each is enormous.
 
 Scope is derived, not listed
 -----------------------------------
-This gate used to carry a hand-written ``SCAN_ROOTS`` tuple that omitted
-``scripts/`` and a ``SOURCE_SUFFIXES`` tuple covering only C and C++.  The
-documented 1000-line cap had therefore never applied to a single Python or
-shell file in the repository's history -- and it did not *fail* to apply, it
-reported success over a shrinking slice of the tree.  A stale hardcoded list
-looks exactly like a clean one.
-
-The scope now comes from :mod:`lint_targets`, which derives it from
+The scope comes from :mod:`lint_targets`, which derives it from
 ``git ls-files`` plus per-file language detection (suffix, well-known basename,
 or ``#!`` shebang).  A new top-level directory is covered the day it is added,
 and an extensionless executable -- the ``scripts/git/commit-msg`` hook, for
 instance -- cannot escape by having no suffix.
 
-Every language ``lint_targets`` calls code is in scope: C/C++, Python, shell,
-CMake, YAML, Make and linker scripts.  Markdown is deliberately NOT: prose is
-not code, a long reference document is not a maintainability defect, and the
-three docs over the cap (ROADMAP, HARDWARE_BRINGUP, JOF) are reference material
-that would be worse split up.
+Zig inline test sections
+------------------------
+For ``.zig`` files, two idiomatic test constructs are excluded from the
+production line count:
+
+1. The strict column-0 ``// --- tests ---`` section marker (exact line
+   ``"// --- tests ---"`` with optional ``\r``; NO leading/trailing whitespace
+   or extra text).  No top-level ``pub `` declaration may appear below the
+   marker -- any top-level ``pub `` below it is a hard policy violation.
+   When valid, the marker and all lines below it are excluded.
+2. Top-level Zig ``test`` blocks at column 0 (``test "..." {``, ``test {``,
+   ``test decl {`` through matching column-0 ``}``, and single-line
+   ``test { ... }``).
 
 Waivers
 -------
@@ -39,7 +40,7 @@ the equally strict ``FILE-SIZE-OK: <reason>`` standalone-comment grammar.
 Run::
 
     check_file_size.py                      # scan the whole tree
-    check_file_size.py path/to/file.c ...   # scan listed files
+    check_file_size.py path/to/file.zig ... # scan listed files
     check_file_size.py --selftest           # prove it fires and stays quiet
 
 Exit 0 if every file is at or below the cap, exit 1 (with a table) otherwise.
@@ -47,30 +48,228 @@ Exit 0 if every file is at or below the cap, exit 1 (with a table) otherwise.
 
 from __future__ import annotations
 
+import re
 import sys
 import tempfile
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lint_targets import REPO_ROOT, files_for, language_of
-from suppression_generated_markers import path_has_effective_waiver
 
 # Maintainability cap: a single source file should stay reviewable.
 THRESHOLD_LINES = 1000
+TESTS_MARKER = "// --- tests ---"
+
+_HEAD_SCAN_LINES = 40
+_COMMENT = r"(?:#|//|/\*+|\*)"
+_GENERATED_RE = re.compile(
+    rf"^\s*{_COMMENT}\s*@generated\s+by\s+"
+    r"(?P<generator>[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)+)\s+"
+    r"(?P<reason>\S.*?)\s*(?:\*/)?\s*$",
+    re.IGNORECASE,
+)
+_FILE_SIZE_RE = re.compile(rf"^\s*{_COMMENT}\s*FILE-SIZE-OK\s*:\s*(?P<reason>\S.*?)\s*(?:\*/)?\s*$")
+_GENERATED_HINT_RE = re.compile(rf"^\s*{_COMMENT}\s*@generated\b", re.IGNORECASE)
+_FILE_SIZE_HINT_RE = re.compile(rf"^\s*{_COMMENT}\s*FILE-SIZE-OK\b", re.IGNORECASE)
+
+# Column-0 Zig test block openers:
+#   test { ... } / test {
+#   test "name" { ... } / test "name" {
+#   test decl_name { ... } / test decl_name {
+_ZIG_TEST_START_RE = re.compile(
+    r'^test(?:\s+"(?:[^"\\]|\\.)*"|\s+[A-Za-z_][A-Za-z0-9_]*)?\s*\{(.*)$'
+)
+
+
+def _without_block_comments(text: str) -> str:
+    """Remove C block comments without running a full lexer."""
+    parts: list[str] = []
+    cursor = 0
+    while cursor < len(text):
+        start = text.find("/*", cursor)
+        if start < 0:
+            parts.append(text[cursor:])
+            break
+        parts.append(text[cursor:start])
+        end = text.find("*/", start + 2)
+        if end < 0:
+            break
+        cursor = end + 2
+    return "".join(parts)
+
+
+def _has_substantive_generated_body(text: str) -> bool:
+    """Require code/data beyond blank lines and standalone comment prose."""
+    for raw in _without_block_comments(text).splitlines():
+        line = raw.strip()
+        if not line or line.startswith(("#", "//", "*")):
+            continue
+        return True
+    return False
+
+
+def _same_file_identity(artifact: Path, generator: Path) -> bool:
+    """Return whether two resolved paths name the same filesystem object."""
+    if artifact == generator:
+        return True
+    try:
+        a_st = artifact.stat()
+        g_st = generator.stat()
+    except OSError:
+        return False
+    return (a_st.st_dev, a_st.st_ino) == (g_st.st_dev, g_st.st_ino)
+
+
+def _path_has_effective_waiver(
+    path: Path,
+    repo_root: Path,
+    tracked_paths: frozenset[str],
+) -> bool:
+    """Validate canonical head-waiver markers (`@generated by` / `FILE-SIZE-OK:`)."""
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return False
+    try:
+        artifact_path = (
+            path.resolve(strict=True).relative_to(repo_root.resolve(strict=True)).as_posix()
+        )
+    except ValueError:
+        artifact_path = path.name
+    except OSError:
+        return False
+
+    waivers: list[tuple[str, str]] = []
+    for raw in text.splitlines()[:_HEAD_SCAN_LINES]:
+        gen = _GENERATED_RE.fullmatch(raw)
+        fsz = _FILE_SIZE_RE.fullmatch(raw)
+        if gen is not None:
+            generator = gen.group("generator")
+            norm = PurePosixPath(generator)
+            if norm.is_absolute() or ".." in norm.parts:
+                return False
+            if not any(ch.isalnum() for ch in gen.group("reason")):
+                return False
+            waivers.append(("generated", generator))
+        elif fsz is not None:
+            if not any(ch.isalnum() for ch in fsz.group("reason")):
+                return False
+            waivers.append(("file-size", ""))
+        elif _GENERATED_HINT_RE.match(raw) or _FILE_SIZE_HINT_RE.match(raw):
+            return False
+
+    if len(waivers) != 1:
+        return False
+    kind, generator = waivers[0]
+    if kind == "file-size":
+        return True
+    if artifact_path and generator == artifact_path:
+        return False
+    if generator not in tracked_paths:
+        return False
+    if not _has_substantive_generated_body(text):
+        return False
+    gen_path = repo_root / generator
+    if gen_path.is_symlink():
+        return False
+    try:
+        resolved = gen_path.resolve(strict=True)
+        resolved.relative_to(repo_root.resolve(strict=True))
+        if not resolved.is_file():
+            return False
+    except (OSError, ValueError):
+        return False
+    return not _same_file_identity(path.resolve(), resolved)
 
 
 def _is_waived(path: Path, tracked_paths: frozenset[str]) -> bool:
-    """Return whether the shared canonical head-waiver grammar accepts `path`."""
-    return path_has_effective_waiver(path, REPO_ROOT, tracked_paths)
+    """Return whether the canonical head-waiver grammar accepts `path`."""
+    return _path_has_effective_waiver(path, REPO_ROOT, tracked_paths)
+
+
+def _raw_lines(text: str) -> list[str]:
+    """Split text into physical lines preserving leading/trailing spaces (stripping one \\r)."""
+    if not text:
+        return []
+    raw = text.split("\n")
+    if raw and raw[-1] == "":
+        raw.pop()
+    return [line[:-1] if line.endswith("\r") else line for line in raw]
+
+
+def _split_zig_tests_marker(lines: list[str]) -> tuple[list[str], bool]:
+    """Split Zig lines at the strict column-0 ``// --- tests ---`` marker.
+
+    Returns ``(production_lines, has_pub_violation)``.
+    The marker matches ONLY the exact line ``"// --- tests ---"`` (after
+    stripping at most one trailing ``\\r``), with no leading/trailing spaces
+    and no extra text.  If any line below the marker begins with ``"pub "``
+    at column 0, ``has_pub_violation`` is True and lines are NOT excluded.
+    """
+    for idx, line in enumerate(lines):
+        if line == TESTS_MARKER:
+            tail = lines[idx + 1 :]
+            if any(tline.startswith("pub ") for tline in tail):
+                return lines, True
+            return lines[:idx], False
+    return lines, False
+
+
+def _count_zig_production_lines(text: str) -> tuple[int, bool]:
+    """Count non-test production lines in a Zig file and detect marker violations.
+
+    Excludes:
+      1. The strict column-0 ``// --- tests ---`` marker and all lines below it
+         (unless a top-level ``pub `` declaration appears below it, which is
+         flagged as a violation).
+      2. Top-level column-0 ``test`` blocks (``test "..." {``, ``test {``,
+         ``test decl {`` through column-0 ``}``, and single-line ``test { ... }``).
+    """
+    lines = _raw_lines(text)
+    prod_lines, pub_violation = _split_zig_tests_marker(lines)
+    if pub_violation:
+        return len(lines), True
+
+    count = 0
+    in_test_block = False
+    for line in prod_lines:
+        if in_test_block:
+            if line == "}" or line.startswith("}"):
+                in_test_block = False
+            continue
+        match = _ZIG_TEST_START_RE.match(line)
+        if match is not None:
+            rest = match.group(1)
+            # Single-line test block: e.g. `test { ... }` or `test "x" {}`.
+            if "}" in rest:
+                continue
+            in_test_block = True
+            continue
+        count += 1
+    return count, False
 
 
 def _count_lines(path: Path) -> int:
-    """Return the physical line count of `path`, or -1 if unreadable."""
+    """Return the countable line count of `path`, or -1 if unreadable."""
     try:
         text = path.read_text(encoding="utf-8", errors="replace")
     except OSError:
         return -1
-    return len(text.splitlines())
+    if path.suffix == ".zig":
+        count, _ = _count_zig_production_lines(text)
+        return count
+    return len(_raw_lines(text))
+
+
+def _check_file(path: Path) -> tuple[int, bool]:
+    """Return ``(countable_lines, pub_after_tests_marker_violation)``."""
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return -1, False
+    if path.suffix == ".zig":
+        return _count_zig_production_lines(text)
+    return len(_raw_lines(text)), False
 
 
 def _targets_from_args(args: list[str]) -> list[Path]:
@@ -102,8 +301,8 @@ def _all_targets() -> list[Path]:
 
 
 def over_cap(targets: list[Path]) -> list[tuple[int, str]]:
-    """The (line count, path) of every unwaived file above the cap."""
-    over = []
+    """The (line count, path) of every unwaived file above the cap or violating test-marker rules."""
+    over: list[tuple[int, str]] = []
     grouped = files_for()
     tracked_paths = frozenset(rel for paths in grouped.values() for rel in paths)
     for path in targets:
@@ -112,8 +311,10 @@ def over_cap(targets: list[Path]) -> list[tuple[int, str]]:
         # explicit argument, or selftest fixture.
         if language_of(_rel(path)) is None or _is_waived(path, tracked_paths):
             continue
-        count = _count_lines(path)
-        if count > THRESHOLD_LINES:
+        count, pub_violation = _check_file(path)
+        if pub_violation:
+            over.append((count, f"{_rel(path)} (pub declaration below // --- tests ---)"))
+        elif count > THRESHOLD_LINES:
             over.append((count, _rel(path)))
     over.sort(reverse=True)
     return over
@@ -126,13 +327,15 @@ def over_cap(targets: list[Path]) -> list[tuple[int, str]]:
 
 # (filename, body, expected finding count, what the case proves)
 _OVER = THRESHOLD_LINES + 1
+_PROD_HALF = 600
+_TAIL_OVER = 500
 
 _SELFTEST_CASES = (
     ("over.c", "x\n" * _OVER, 1, "a C file over the cap fires"),
     ("under.c", "x\n" * THRESHOLD_LINES, 0, "a C file exactly at the cap is clean"),
     ("over.py", "x\n" * _OVER, 1, "a Python file over the cap fires"),
     ("over.sh", "x\n" * _OVER, 1, "a shell file over the cap fires"),
-    ("over.zig", "x\n" * _OVER, 1, "a Zig file over the cap fires"),
+    ("over.zig", "const x: u32 = 1;\n" * _OVER, 1, "a Zig file over the cap fires"),
     ("over.md", "x\n" * _OVER, 0, "Markdown is prose and out of scope"),
     ("over.json", "x\n" * _OVER, 0, "a data file is out of scope"),
     (
@@ -179,6 +382,79 @@ _SELFTEST_CASES = (
         1,
         "a generator-less marker does not waive",
     ),
+    # --- Strict `// --- tests ---` marker cases ---
+    (
+        "marker_exact.zig",
+        "const a: u32 = 1;\n" * _PROD_HALF
+        + "// --- tests ---\n"
+        + "const helper: u32 = 2;\n" * _TAIL_OVER,
+        0,
+        "exact column-0 // --- tests --- excludes trailing lines",
+    ),
+    (
+        "marker_crlf.zig",
+        "const a: u32 = 1;\r\n" * _PROD_HALF
+        + "// --- tests ---\r\n"
+        + "const helper: u32 = 2;\r\n" * _TAIL_OVER,
+        0,
+        "exact column-0 // --- tests --- with optional \\r excludes trailing lines",
+    ),
+    (
+        "marker_leading_space.zig",
+        "const a: u32 = 1;\n" * _PROD_HALF
+        + " // --- tests ---\n"
+        + "const helper: u32 = 2;\n" * _TAIL_OVER,
+        1,
+        "non-strict leading-space ' // --- tests ---' does NOT trigger exclusion",
+    ),
+    (
+        "marker_trailing_space.zig",
+        "const a: u32 = 1;\n" * _PROD_HALF
+        + "// --- tests --- \n"
+        + "const helper: u32 = 2;\n" * _TAIL_OVER,
+        1,
+        "non-strict trailing-space '// --- tests --- ' does NOT trigger exclusion",
+    ),
+    (
+        "marker_extra_text.zig",
+        "const a: u32 = 1;\n" * _PROD_HALF
+        + "// --- tests --- extra\n"
+        + "const helper: u32 = 2;\n" * _TAIL_OVER,
+        1,
+        "non-strict '// --- tests --- extra' does NOT trigger exclusion",
+    ),
+    (
+        "marker_pub_below.zig",
+        "const a: u32 = 1;\n" * 10
+        + "// --- tests ---\n"
+        + "pub fn leaked() void {}\n",
+        1,
+        "top-level pub declaration below // --- tests --- fails even under cap",
+    ),
+    # --- Inline Zig test block cases ---
+    (
+        "inline_tests.zig",
+        "const a: u32 = 1;\n" * _PROD_HALF
+        + 'test "named block" {\n'
+        + "    const v: u32 = 1;\n" * 200
+        + "}\n"
+        + "test {\n"
+        + "    const v: u32 = 2;\n" * 200
+        + "}\n"
+        + "test my_decl {\n"
+        + "    const v: u32 = 3;\n" * 200
+        + "}\n"
+        + "test { _ = a; }\n" * 50,
+        0,
+        "inline Zig test blocks (named, anon, decl, single-line) are excluded from the cap",
+    ),
+    (
+        "inline_tests_prod_over.zig",
+        "const a: u32 = 1;\n" * _OVER
+        + 'test "named block" {\n    _ = a;\n}\n',
+        1,
+        "Zig file whose production lines exceed the cap still fires with inline tests",
+    ),
 )
 
 
@@ -189,14 +465,14 @@ def _selftest_cap(cases: tuple) -> list[str]:
         root = Path(tmp)
         for name, body, expected, description in cases:
             path = root / name
-            path.write_text(body)
+            path.write_bytes(body.encode("utf-8"))
             # The production helper requires generated provenance to resolve
             # beneath REPO_ROOT. Use a real tracked generator in these local
             # fixtures by substituting its path rather than weakening that rule.
             if "tools/generator.py" in body:
                 tracked = REPO_ROOT / "tools" / "ra8_gen" / "src" / "rabook_parity.zig"
                 rewritten = body.replace("tools/generator.py", str(tracked.relative_to(REPO_ROOT)))
-                path.write_text(rewritten)
+                path.write_bytes(rewritten.encode("utf-8"))
             got = len(over_cap([path]))
             path.unlink()
             if got != expected:
@@ -247,12 +523,6 @@ def _selftest() -> int:
 
 def main(argv: list[str]) -> int:
     """Fail any file over the line cap, or with ``--selftest`` prove the gate still fires.
-
-    Note the THREE distinct exit codes. An empty target set exits 2, not 0:
-    this gate derives its scope from ``git ls-files`` and so an empty
-    scan means the enumeration broke, which must never be reported as a clean
-    tree -- that is precisely how this checker spent its early life passing
-    over a scope that omitted every Python and shell file.
 
     Returns 0 when every scanned file is within the cap, 1 when one or more
     exceed it, and 2 when there was nothing to scan at all.

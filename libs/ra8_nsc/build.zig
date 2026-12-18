@@ -71,7 +71,6 @@ pub fn build(b: *std.Build) void {
         .root_module = nsc_module,
     });
     nsc_library.bundle_compiler_rt = target.result.os.tag != .freestanding;
-    nsc_library.installHeadersDirectory(b.path("inc"), "", .{});
     b.installArtifact(nsc_library);
 
     _ = b.addModule("ra8_nsc_appimg_pubkey", .{
@@ -91,7 +90,6 @@ pub fn build(b: *std.Build) void {
         .root_module = library_module,
     });
     library.bundle_compiler_rt = library.root_module.resolved_target.?.result.os.tag != .freestanding;
-    library.installHeadersDirectory(b.path("inc"), "", .{});
     b.installArtifact(library);
 
     const pubkey_module = b.createModule(.{
@@ -107,7 +105,6 @@ pub fn build(b: *std.Build) void {
         .root_module = pubkey_module,
     });
     pubkey_library.bundle_compiler_rt = pubkey_library.root_module.resolved_target.?.result.os.tag != .freestanding;
-    pubkey_library.installHeadersDirectory(b.path("inc"), "", .{});
     b.installArtifact(pubkey_library);
 
     const verify_subject = b.createModule(.{
