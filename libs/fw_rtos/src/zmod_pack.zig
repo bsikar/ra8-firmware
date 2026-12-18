@@ -6,7 +6,7 @@
 //! `ZMOD` binary image (`RA8FW-1621`).
 //!
 //! Usage:
-//!   zmod_pack <module.elf> <out.zmod> [--stack=<bytes>] [--use-fp] [--caps=<hex>] [--priority=<prio>] [--leave-out=<idx>]
+//! zmod_pack <module.elf> <out.zmod> [--stack=<bytes>] [--use-fp] [--caps=<hex>] [--priority=<prio>] [--leave-out=<idx>]
 
 const std = @import("std");
 const elf = std.elf;

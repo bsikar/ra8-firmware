@@ -2,7 +2,6 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Lifecycle and capability binding for the hosted POSIX filesystem
-//! (was fw_if_fs_posix_bind.c).
 
 const builtin = @import("builtin");
 const std = @import("std");

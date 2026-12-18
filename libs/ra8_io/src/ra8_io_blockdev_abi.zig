@@ -1,10 +1,9 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI of inc/ra8_io_blockdev.h (RA8FW-723): the block-device front end
+//! Exported ABI of `ra8_io_blockdev` (RA8FW-723): the block-device front end
 //! that validates a bound device and dispatches to its backend vtable, plus
 //! ra8_io_blockdev_as_fs_backend, which adapts a device to ra8_fs_backend_t.
-//! Replaces ra8_io_blockdev.c, which is deleted.
 
 const sdhi = @import("ra8_io_blockdev_sdhi_abi.zig");
 

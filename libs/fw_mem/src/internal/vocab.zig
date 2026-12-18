@@ -47,3 +47,28 @@ comptime {
     std.debug.assert(@sizeOf(Err) == 2);
     std.debug.assert(SlabLimits.min_cell_bytes == @sizeOf(u32));
 }
+
+// --- tests ---
+
+test {
+    _ = unit_tests;
+}
+
+const unit_tests = struct {
+    const vocab = @import("vocab.zig");
+
+    test "error codes match ra8_err.h" {
+        try std.testing.expectEqual(@as(u16, 0), vocab.Err.ok.code());
+        try std.testing.expectEqual(@as(u16, 0x102), vocab.Err.no_mem.code());
+        try std.testing.expectEqual(@as(u16, 0x103), vocab.Err.invalid_arg.code());
+        try std.testing.expectEqual(@as(u16, 0x104), vocab.Err.invalid_state.code());
+        try std.testing.expectEqual(@as(u16, 0x105), vocab.Err.invalid_size.code());
+        try std.testing.expectEqual(@as(u16, 0x504), vocab.Err.null_ptr.code());
+    }
+
+    test "published limits match the headers" {
+        try std.testing.expectEqual(@as(u32, 0xFFFF_FFFF), vocab.SlabLimits.nil);
+        try std.testing.expectEqual(@as(u32, 4), vocab.SlabLimits.min_cell_bytes);
+        try std.testing.expectEqual(@as(u32, 4), vocab.SlabLimits.align_bytes);
+    }
+};

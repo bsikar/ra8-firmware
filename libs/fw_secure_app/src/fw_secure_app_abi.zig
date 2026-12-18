@@ -211,3 +211,16 @@ export fn priv_ra8_key_import_build_blob(material: ?[*]const u8, out_blob: ?[*]u
         dst[0..key_import.Blob.bytes],
     ).code();
 }
+
+// --- tests ---
+
+test {
+    _ = @import("internal/vocab.zig");
+    _ = @import("internal/vault.zig");
+    _ = @import("internal/trng.zig");
+    _ = @import("internal/ota.zig");
+    _ = @import("internal/aes.zig");
+    _ = @import("internal/cmac.zig");
+    _ = @import("internal/key_handle.zig");
+    _ = @import("internal/key_import.zig");
+}

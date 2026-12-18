@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI membrane for `libs/fw_core/inc/ra8_decomp_limits.h`.
+//! Exported ABI membrane for `ra8_decomp_limits`.
 //!
 //! The units behind this file deal in policies, budgets and Zig errors.
 //! This one maps them onto the `ra8_err_t` codes the header promises and
@@ -16,7 +16,7 @@ const policy = @import("decomp_policy");
 const budget = @import("decomp_budget");
 const zip = @import("decomp_zip_eocd");
 
-/// `ra8_err_t` values this module returns, from `inc/ra8_err.h`.
+/// `ra8_err_t` values this module returns.
 const err = struct {
     pub const ok: c_int = 0;
     pub const invalid_arg: c_int = 0x103;

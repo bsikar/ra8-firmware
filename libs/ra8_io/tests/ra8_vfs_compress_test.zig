@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Pure-Zig port of `apps/shared_libs/fw_compress/tests/src/test_ra8_vfs_compress.c`.
-
 const std = @import("std");
 const fw_core = @import("fw_core");
 const fw_compress = @import("fw_compress");

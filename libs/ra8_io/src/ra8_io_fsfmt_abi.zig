@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI of inc/ra8_io_fsfmt.h (RA8FW-738): the format registry, its
+//! Exported ABI of `ra8_io_fsfmt` (RA8FW-738): the format registry, its
 //! register-time contract checks, and the built-in FAT and exFAT formats,
 //! whose operations are thin wrappers over the fw_fs facade. Replaces
 //! ra8_io_fsfmt.c, which is deleted. fw_fs is reached as externs with

@@ -11,7 +11,7 @@ const grant_mod = @import("grant.zig");
 const ml_mod = @import("module_loader.zig");
 const arch_mod = @import("arch_armv8m.zig");
 
-pub const SyscallKind = grant_mod.SyscallKind;
+const SyscallKind = grant_mod.SyscallKind;
 pub const ModuleHeader = ml_mod.ModuleHeader;
 pub const RelocEntry = ml_mod.RelocEntry;
 

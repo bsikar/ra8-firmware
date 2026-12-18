@@ -1,18 +1,6 @@
 {
   "test_roots": [
-    "tests/arena_test.zig",
-    "tests/vocab_test.zig",
-    "tests/slab_test.zig",
-    "tests/vmem_stream_test.zig",
-    "tests/glyph_atlas_test.zig",
-    "tests/vsource_test.zig",
-    "tests/vmem_test.zig",
-    "tests/tile_geometry_test.zig",
-    "tests/tile_cache_test.zig",
-    "tests/keycache_list_test.zig",
-    "tests/keycache_index_test.zig",
-    "tests/keycache_policy_test.zig",
-    "tests/keycache_test.zig"
+    "src/fw_mem.zig"
   ],
   "covered_sources": [
     "src/internal/arena.zig",
@@ -29,19 +17,7 @@
     "src/internal/vocab.zig",
     "src/internal/vsource.zig",
     "src/fw_mem_abi.zig",
-    "tests/arena_test.zig",
-    "tests/glyph_atlas_test.zig",
-    "tests/keycache_index_test.zig",
-    "tests/keycache_list_test.zig",
-    "tests/keycache_policy_test.zig",
-    "tests/keycache_test.zig",
-    "tests/slab_test.zig",
-    "tests/tile_cache_test.zig",
-    "tests/tile_geometry_test.zig",
-    "tests/vocab_test.zig",
-    "tests/vmem_stream_test.zig",
-    "tests/vmem_test.zig",
-    "tests/vsource_test.zig"
+    "src/fw_mem.zig"
   ],
   "minimum_tests": 206
 }

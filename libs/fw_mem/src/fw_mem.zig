@@ -56,7 +56,7 @@ pub const Tiles = tile_cache.Cache(Engine);
 
 /// Stream-cache adapter over `Pages`.
 pub const StreamCache = struct {
-    pub fn get(vm: ?*vmem_stream.Vmem, object_id: u32, offset: u64, frame_bytes: u32) vmem_stream.Frame {
+    pub fn get(vm: ?*vmem.State, object_id: u32, offset: u64, frame_bytes: u32) vmem_stream.Frame {
         const cache = vm orelse return .{ .failed = .null_ptr };
         var page: ?*anyopaque = null;
         const err = Pages.get(cache, object_id, offset, &page);
@@ -65,7 +65,7 @@ pub const StreamCache = struct {
         return .{ .page = @as([*]const u8, @ptrCast(frame))[0..frame_bytes] };
     }
 
-    pub fn put(vm: ?*vmem_stream.Vmem, page: []const u8) Err {
+    pub fn put(vm: ?*vmem.State, page: []const u8) Err {
         const cache = vm orelse return .null_ptr;
         return Pages.put(cache, page.ptr);
     }
@@ -113,3 +113,21 @@ pub const abi = struct {
     ) callconv(.c) u16;
     pub extern fn ra8_vsource_loader(ctx: ?*anyopaque, key: ?*const anyopaque, frame_dst: ?[*]u8, frame_bytes: u32) callconv(.c) u16;
 };
+
+// --- tests ---
+
+test {
+    _ = arena;
+    _ = glyph_atlas;
+    _ = keycache;
+    _ = @import("internal/keycache_index.zig");
+    _ = @import("internal/keycache_list.zig");
+    _ = @import("internal/keycache_policy.zig");
+    _ = slab;
+    _ = tile_cache;
+    _ = tile_geometry;
+    _ = vmem;
+    _ = vmem_stream;
+    _ = vocab;
+    _ = vsource;
+}

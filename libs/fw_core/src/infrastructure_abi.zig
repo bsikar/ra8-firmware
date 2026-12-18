@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI membrane for `libs/fw_core/inc/ra8_infrastructure.h`.
+//! Exported ABI membrane for `ra8_infrastructure`.
 //!
 //! Application-layer bring-up, run from `main()` after `SystemInit()` has
 //! already dealt with VTOR, the FPU, the caches and priority grouping.
@@ -17,7 +17,7 @@
 
 const canary = @import("infrastructure_canary");
 
-/// `ra8_err_t` values this module returns, from `inc/ra8_err.h`.
+/// `ra8_err_t` values this module returns.
 const err = struct {
     pub const ok: u16 = 0;
     pub const validation_failed: u16 = 0x501;

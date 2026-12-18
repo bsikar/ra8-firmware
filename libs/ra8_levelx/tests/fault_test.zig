@@ -4,10 +4,10 @@
 //! Exhaustive power-loss & torn-write fault-injection tests for both `NorStore`
 //! and `NandStore`:
 //! - Every-op deterministic power-loss sweep under `.cut_before`, `.torn_prefix`,
-//!   and `.torn_erase` during writes, overwrites, releases, GC, and static WL
+//! and `.torn_erase` during writes, overwrites, releases, GC, and static WL
 //! - NOR reverse-order tombstone crash test (verifies zero sector resurrection)
 //! - Multi-crash endurance fuzzing with repeated crash -> cold remount -> write
-//!   cycles verifying strict atomic pre/post state consistency on every reboot
+//! cycles verifying strict atomic pre/post state consistency on every reboot
 
 const std = @import("std");
 const lx = @import("ra8_levelx");

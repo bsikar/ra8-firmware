@@ -20,12 +20,12 @@ const key: [vault.Limits.mac_key_256]u8 = @splat(0x5A);
 const bad_len: u16 = 24;
 
 test "set_mac_key with a bad length reports the vault's state first" {
-    const expected: vault.Err = if (vault.enabled) .invalid_arg else .not_supported;
+    const expected: vault.vocab.Err = if (vault.enabled) .invalid_arg else .not_supported;
     try std.testing.expectEqual(expected.code(), fw_key_vault_set_mac_key(&key, bad_len));
 }
 
 test "set_mac_key with a good length reaches the vault" {
-    const expected: vault.Err = if (vault.enabled) .ok else .not_supported;
+    const expected: vault.vocab.Err = if (vault.enabled) .ok else .not_supported;
     try std.testing.expectEqual(
         expected.code(),
         fw_key_vault_set_mac_key(&key, vault.Limits.mac_key_128),

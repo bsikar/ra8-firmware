@@ -1,9 +1,9 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI of inc/ra8_io_stream_usbcdc.h (RA8FW-700): a write-only stream
+//! Exported ABI of `ra8_io_stream_usbcdc` (RA8FW-700): a write-only stream
 //! backend that sends on a USB CDC bulk-IN endpoint through
-//! ra8_usb_pal_ep_send. Replaces ra8_io_stream_usbcdc.c, which is deleted.
+//! ra8_usb_pal_ep_send.
 //! The vtable is bound through ra8_io_stream_bind, in
 //! ra8_io_stream_abi.zig.
 

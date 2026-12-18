@@ -4,7 +4,7 @@
 //! The directory walker: initializes a `dir_walk_t` over a `dir_loc_t` and
 //! advances it one sector at a time, over the FAT12/16 fixed root region and
 //! FAT32 cluster chains (a subdirectory is that same chain case starting at
-//! an arbitrary cluster). Ported from the slice of `ra8_fs_fat_name.c`
+//! an arbitrary cluster).
 //! (RA8FW-1113); the C file keeps the name-lookup bodies.
 
 const c = @import("fs_c.zig").c;

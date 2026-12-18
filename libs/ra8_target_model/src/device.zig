@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! SoC identity, memory window bases, supported allocation sizes, and silicon
-//! bank capacities, matching `libs/fw_core/inc/ra8_device.h`.
+//! bank capacities.
 
 /// Stable numeric identity of each supported RA8 device.
 pub const DeviceId = enum(u16) {

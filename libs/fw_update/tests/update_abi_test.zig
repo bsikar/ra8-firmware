@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `libs/fw_update/tests/src/test_update_abi.c`.
 //! Exercises `ra8_update_*`, `ra8_bundle_*`, and `ra8_reconcile_*` C ABI.
 
 const std = @import("std");

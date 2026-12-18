@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Canonical ELF, linker-script, bootloader, diagnostic, and RTOS / TXM
-//! inspection symbol names, matching `libs/fw_core/inc/ra8_seam_symbols.h`.
+//! inspection symbol names.
 
 /// Primary core reset entry handler symbol in ELF vector table.
 pub const reset_handler = "Reset_Handler";

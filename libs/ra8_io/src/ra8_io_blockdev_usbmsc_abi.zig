@@ -1,10 +1,10 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI of inc/ra8_io_blockdev_usbmsc.h (RA8FW-717): a USB host mass-storage
+//! Exported ABI of `ra8_io_blockdev_usbmsc` (RA8FW-717): a USB host mass-storage
 //! logical unit as an ra8_io block device. read/write forward to the
 //! ra8_usb_hmsc READ(10)/WRITE(10) commands for the bound LUN, get_caps reads
-//! READ CAPACITY(10). Replaces ra8_io_blockdev_usbmsc.c, which is deleted.
+//! READ CAPACITY(10).
 
 const tag = "ra8_io_blockdev_usbmsc";
 

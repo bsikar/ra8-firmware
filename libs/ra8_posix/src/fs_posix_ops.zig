@@ -2,7 +2,6 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Confined POSIX filesystem namespace and transaction operations
-//! (was fw_if_fs_posix.c).
 
 const builtin = @import("builtin");
 const std = @import("std");

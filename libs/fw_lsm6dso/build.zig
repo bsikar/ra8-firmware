@@ -1,14 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for the Zig implementation of `fw_lsm6dso`. CMake consumes
-//! the installed static library through the unchanged `inc/fw_lsm6dso.h` C
-//! ABI; the `test` step covers the bit-field encoders, the ABI membrane and
-//! the house-I2C binder.
-//!
-//! No build options: the transport is a caller-supplied seam on both
-//! the host and the target, so nothing about this library is configured at
-//! compile time.
+//! Build graph for `fw_lsm6dso`: the LSM6DSO bit-field encoders, exported ABI
+//! membrane, and I2C binder.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");

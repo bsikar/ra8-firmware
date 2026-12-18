@@ -500,13 +500,7 @@ pub fn build(b: *std.Build) void {
         b.installArtifact(image_library);
     }
 
-    const pin_validator_tests = b.createModule(.{
-        .root_source_file = b.path("tests/pin_validator_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    pin_validator_tests.addImport("pin_validator_registry", pin_validator_registry);
-    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = pin_validator_tests })).step);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = pin_validator_registry })).step);
 
     const time_tests = b.createModule(.{
         .root_source_file = b.path("tests/time_test.zig"),
@@ -558,29 +552,11 @@ pub fn build(b: *std.Build) void {
     }
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = error_tests })).step);
 
-    const infrastructure_tests = b.createModule(.{
-        .root_source_file = b.path("tests/infrastructure_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    infrastructure_tests.addImport("infrastructure_canary", infrastructure_canary);
-    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = infrastructure_tests })).step);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = infrastructure_canary })).step);
 
-    const heap_tests = b.createModule(.{
-        .root_source_file = b.path("tests/heap_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    heap_tests.addImport("heap_sbrk", heap_sbrk);
-    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = heap_tests })).step);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = heap_sbrk })).step);
 
-    const boot_tests = b.createModule(.{
-        .root_source_file = b.path("tests/boot_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    boot_tests.addImport("boot_region", boot_region);
-    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = boot_tests })).step);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = boot_region })).step);
 
     const secure_tests = b.createModule(.{
         .root_source_file = b.path("tests/secure_test.zig"),

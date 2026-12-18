@@ -2,7 +2,6 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Raw-descriptor implementation of the portable byte-stream backend
-//! (was libs/ra8_posix/src/ra8_io_stream_posix.c).
 
 const std = @import("std");
 const t = @import("posix_types.zig");

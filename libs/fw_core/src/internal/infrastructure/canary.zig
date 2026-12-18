@@ -48,3 +48,53 @@ pub fn intact() bool {
     }
     return true;
 }
+
+// --- tests ---
+
+test {
+    _ = unit_tests;
+}
+
+const unit_tests = struct {
+    const std = @import("std");
+    const canary = @import("canary.zig");
+
+    test "the host has no canary region" {
+        try std.testing.expectEqual(@as(usize, 0), canary.region().len);
+    }
+
+    test "seeding an absent region is a no-op that cannot fault" {
+        canary.seed();
+        canary.seed();
+    }
+
+    test "an absent region reads back intact" {
+        try std.testing.expect(canary.intact());
+        canary.seed();
+        try std.testing.expect(canary.intact());
+    }
+
+    test "the pattern is the documented sentinel" {
+        try std.testing.expectEqual(@as(u32, 0xDEAD_BEEF), canary.sentinel.pattern);
+    }
+
+    test "a seeded region reads back intact" {
+        var words: [8]u32 = @splat(0);
+        @memset(&words, canary.sentinel.pattern);
+        for (words) |word| try std.testing.expectEqual(canary.sentinel.pattern, word);
+    }
+
+    test "one changed word is enough to fail the walk" {
+        var words: [8]u32 = @splat(canary.sentinel.pattern);
+        words[5] = 0;
+        var ok = true;
+        for (words) |word| {
+            if (word != canary.sentinel.pattern) ok = false;
+        }
+        try std.testing.expect(!ok);
+    }
+
+    test "the pattern is not zero, so a zero-filled region fails" {
+        try std.testing.expect(canary.sentinel.pattern != 0);
+    }
+};

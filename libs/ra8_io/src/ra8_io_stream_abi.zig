@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI of inc/ra8_io_stream.h and ra8_io_stream_bind from
+//! Exported ABI of `ra8_io_stream` and ra8_io_stream_bind from
 //! inc/ra8_io_stream_backend.h (RA8FW-725): validates the handle, forwards
 //! through the bound sink vtable, and renders the no-varargs formatted
 //! helpers into small stack buffers. Replaces ra8_io_stream.c, which is

@@ -6,10 +6,9 @@
 
 const cfg_mod = @import("config.zig");
 
-pub const TimerId = cfg_mod.TimerId;
-pub const invalid_timer_id = cfg_mod.invalid_timer_id;
-pub const RtosError = cfg_mod.RtosError;
-
+const TimerId = cfg_mod.TimerId;
+const invalid_timer_id = cfg_mod.invalid_timer_id;
+const RtosError = cfg_mod.RtosError;
 /// Maximum 24-bit reload value accepted by ARMv8-M `SYST_RVR`.
 pub const systick_reload_max: u32 = 0x00FF_FFFF;
 

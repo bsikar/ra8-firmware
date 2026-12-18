@@ -24,3 +24,33 @@ pub const policy = struct {
     /// No numeric code: the call itself is the whole fault.
     pub const err: u32 = 0;
 };
+
+// --- tests ---
+
+test {
+    _ = unit_tests;
+}
+
+const unit_tests = struct {
+    const std = @import("std");
+
+    const heap = @import("sbrk.zig");
+
+    test "the tag is the exact subsystem string the host suite matches" {
+        try std.testing.expectEqualStrings("SBRK", heap.policy.tag);
+    }
+
+    test "the message names the policy it is enforcing" {
+        try std.testing.expect(std.mem.indexOf(u8, heap.policy.message, "heap-free") != null);
+        try std.testing.expect(std.mem.indexOf(u8, heap.policy.message, "_sbrk") != null);
+    }
+
+    test "no numeric code: the call itself is the fault" {
+        try std.testing.expectEqual(@as(u32, 0), heap.policy.err);
+    }
+
+    test "both strings stay sentinel-terminated for the C sink" {
+        try std.testing.expectEqual(@as(u8, 0), heap.policy.tag.ptr[heap.policy.tag.len]);
+        try std.testing.expectEqual(@as(u8, 0), heap.policy.message.ptr[heap.policy.message.len]);
+    }
+};

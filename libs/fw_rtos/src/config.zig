@@ -55,7 +55,7 @@ pub const kernel_module_id: ModuleId = 0xFF;
 pub const priority_levels: usize = 32;
 pub const Priority = u5;
 
-/// Portable priority bands matching `port/threadx/inc/fw_os_threadx.h`
+/// Portable priority bands
 /// so existing `fw_os` callers map cleanly with priorities 0..7 reserved
 /// for the composition root.
 pub const prio_highest: Priority = 0;

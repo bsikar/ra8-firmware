@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI membrane for `libs/fw_lsm6dso/inc/fw_lsm6dso.h`. The bit-field
+//! Exported ABI membrane for `fw_lsm6dso`. The bit-field
 //! encoders, sample decoders and FIFO arithmetic live in `internal/root.zig`;
 //! this file owns the exported symbols, the caller-owned `fw_lsm6dso_t` and
 //! `fw_lsm6dso_bus_t` layouts, the argument guards in their original order

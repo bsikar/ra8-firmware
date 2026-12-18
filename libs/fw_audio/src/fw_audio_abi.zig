@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! C ABI membrane for the transport-neutral audio facade. Exports the five
-//! `ra8_audio_*` symbols behind the unchanged `inc/fw_audio.h`, mirrors the
+//! `ra8_audio_*` symbols behind the exported ABI, mirrors the
 //! private backend vtable from `src/fw_audio_internal.h` (which stays: the
 //! host suite includes it to build its own fake backend), and translates the
 //! pure policy in `internal/root.zig` into `ra8_err_t` values.
@@ -18,7 +18,6 @@ pub const err = types.err;
 pub const FrameCallback = types.FrameCallback;
 pub const GetInfoFn = types.GetInfoFn;
 pub const CaptureFn = types.CaptureFn;
-pub const StreamStartFn = types.StreamStartFn;
 pub const StopFn = types.StopFn;
 pub const SourceIface = types.SourceIface;
 pub const Source = types.Source;

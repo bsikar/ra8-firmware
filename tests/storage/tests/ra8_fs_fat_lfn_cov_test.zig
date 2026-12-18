@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Coverage booster for libs/fw_fs/src/ra8_fs_fat_lfn.c / ra8_fs_lfn_find_abi.zig.
+//! Coverage tests for ra8_fs_lfn_find_abi.zig.
 
 const std = @import("std");
 const c = @import("storage_test_compat");

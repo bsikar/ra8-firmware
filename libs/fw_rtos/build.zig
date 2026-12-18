@@ -4,13 +4,13 @@
 //! Standalone build graph for `fw_rtos` (`RA8FW-1619` / `RA8FW-1620`).
 //!
 //! Steps:
-//! - `zig build`           Install static library for the requested target.
-//! - `zig build test`      Run deterministic host unit tests (scheduler, sync,
-//!                         priority inheritance, MPUv8, grant isolation, TZ,
-//!                         relocatable module loader).
+//! - `zig build` Install static library for the requested target.
+//! - `zig build test` Run deterministic host unit tests (scheduler, sync,
+//! priority inheritance, MPUv8, grant isolation, TZ,
+//! relocatable module loader).
 //! - `zig build arm-check` Cross-compile the kernel + PendSV/SVC/SysTick inline
-//!                         assembly for both Cortex-M85 and Cortex-M33
-//!                         (`thumb-freestanding-eabihf`).
+//! assembly for both Cortex-M85 and Cortex-M33
+//! (`thumb-freestanding-eabihf`).
 
 const std = @import("std");
 
@@ -76,15 +76,14 @@ pub fn build(b: *std.Build) void {
         test_step.dependOn(&run_tests.step);
     }
 
-    const tx_compat_mod = b.addModule("tx_compat", .{
+    _ = b.addModule("tx_compat", .{
         .root_source_file = b.path("src/tx_compat.zig"),
     });
     const tx_test_mod = b.createModule(.{
-        .root_source_file = b.path("tests/tx_compat_test.zig"),
+        .root_source_file = b.path("src/tx_compat.zig"),
         .target = target,
         .optimize = optimize,
     });
-    tx_test_mod.addImport("tx_compat", tx_compat_mod);
     const tx_unit_tests = b.addTest(.{ .root_module = tx_test_mod });
     test_step.dependOn(&b.addRunArtifact(tx_unit_tests).step);
 

@@ -1,8 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! The fw_fs library lock (RA8FW-724), ported from ra8_fs_fat_lock.c with the
-//! C ABI of inc/ra8_fs_seams.h. ra8_fs_set_lock copies the caller's binding
+//! The fw_fs library lock (RA8FW-724) with the
+//! Exported ABI of `ra8_fs_seams`. ra8_fs_set_lock copies the caller's binding
 //! (NULL uninstalls it; a binding missing either callback is rejected and the
 //! previous one is kept). priv_lock_acquire/priv_lock_release forward to the
 //! installed callbacks and are no-ops while none is installed.

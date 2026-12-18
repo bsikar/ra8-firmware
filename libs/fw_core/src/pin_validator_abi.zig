@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI membrane for `libs/fw_core/inc/ra8_pin_validator.h`.
+//! Exported ABI membrane for `ra8_pin_validator`.
 //!
 //! The registry behind this file deals in slots and Zig errors. This one
 //! maps them onto the `ra8_err_t` codes the header promises, and emits the
@@ -10,7 +10,7 @@
 
 const registry = @import("pin_validator_registry");
 
-/// `ra8_err_t` values this module returns, from `inc/ra8_err.h`.
+/// `ra8_err_t` values this module returns.
 const err = struct {
     pub const ok: c_int = 0;
     pub const gpio_conflict: c_int = 0x205;

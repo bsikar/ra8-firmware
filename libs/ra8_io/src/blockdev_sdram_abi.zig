@@ -1,10 +1,10 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI of inc/ra8_io_blockdev_sdram.h (RA8FW-697): the 64 MiB SDRAM window
+//! Exported ABI of `ra8_io_blockdev_sdram` (RA8FW-697): the 64 MiB SDRAM window
 //! as a ramdisk. Validates the block count, brings the controller up, then
 //! hands the window to the RAM backend, which owns the vtable and state.
-//! Replaces ra8_io_blockdev_sdram.c, which is deleted. `bd` and `state`
+//! `bd` and `state`
 //! stay opaque here; only ra8_io_blockdev_ram.c reads their layout.
 
 const tag = "ra8_io_blockdev_sdram";

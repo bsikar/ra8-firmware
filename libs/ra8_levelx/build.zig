@@ -1,13 +1,13 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Standalone freestanding Zig 0.17.0 package for first-party NOR/NAND flash
+//! Standalone freestanding Zig package for first-party NOR/NAND flash
 //! wear-leveling block storage (`ra8_levelx`, `RA8FW-1611`).
 //!
 //! Exports:
 //! - Zig module `ra8_levelx` (`src/root.zig`)
-//! - Static library `libra8_levelx.a` (`src/c_abi.zig`, header `inc/ra8_levelx.h`)
-//! - Static library `libra8_levelx_lx.a` (`src/lx_compat.zig`, generated `lx_api.h`)
+//! - Static library `libra8_levelx.a` (`src/c_abi.zig`)
+//! - Static library `libra8_levelx_lx.a` (`src/lx_compat.zig`)
 //! - Static library `libra8_lx_fs_backend.a` (`src/lx_fs_backend.zig`)
 //! - Host simulation, port, & torn-write fault-injection tests (`zig build test`)
 
@@ -28,12 +28,13 @@ fn addTests(
     test_step.dependOn(&xspi_drv_obj.step);
 
     const test_files = [_][]const u8{
-        "tests/core_test.zig",
         "tests/nor_test.zig",
         "tests/nand_test.zig",
         "tests/fault_test.zig",
         "tests/c_abi_test.zig",
     };
+
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = core_mod })).step);
 
     for (test_files) |tf| {
         const tm = b.createModule(.{

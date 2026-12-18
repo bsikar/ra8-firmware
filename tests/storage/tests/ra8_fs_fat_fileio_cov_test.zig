@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Coverage booster for libs/fw_fs/src/ra8_fs_fat_fileio.c / fat_fileio_abi.
+//! Coverage tests for fat_fileio_abi.
 
 const std = @import("std");
 const c = @import("storage_test_compat");

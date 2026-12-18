@@ -17,7 +17,7 @@ pub const Bus = front.Bus;
 
 const tag = "ra8_io_netif_c6link";
 
-/// k_ra8_c6link_max_payload (libs/fw_c6link/inc/fw_c6link.h). The C6
+/// k_ra8_c6link_max_payload. The C6
 /// never forwards a longer frame; the sink refuses one that claims more.
 const max_payload: u16 = 1588;
 
@@ -29,7 +29,7 @@ pub const err_no_data: u16 = 0x10A;
 pub const err_invalid_size: u16 = 0x105;
 pub const err_invalid_arg: u16 = 0x103;
 
-/// The caller-allocated backend context (inc/ra8_io_netif_c6link.h).
+/// The caller-allocated backend context.
 pub const Ctx = extern struct {
     link: ?*anyopaque,
     ring: ?[*]u8,

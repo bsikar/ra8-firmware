@@ -2,7 +2,6 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Unit tests for the fw_mem unified page cache (Layer 2).
-//! Ported from `tests/core/src/test_ra8_vmem.c`.
 
 const std = @import("std");
 const c = @import("core_if_test_compat");

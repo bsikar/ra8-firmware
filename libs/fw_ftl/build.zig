@@ -1,18 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for the Zig implementation of the Flash Translation Layer
-//! core (`fw_ftl`). CMake consumes the installed static library through the
-//! unchanged `inc/fw_ftl.h` C ABI; the `test` step covers the pure
-//! allocation, bounds and capability core plus the ABI membrane driven over
-//! a fake underlying block device.
-//!
-//! The mount lifecycle (`inc/fw_ftl.h`'s fw_ftl_mount / _sync / _unmount)
-//! is part of the same archive: its decisions are `src/internal/mount.zig`
-//! and its boundary rides the same ABI membrane.
-//!
-//! No build options: the underlying device is a caller-supplied
-//! `ra8_io_blockdev_t`, so nothing here is configured at compile time.
+//! Build graph for `fw_ftl`: the Flash Translation Layer allocation, bounds,
+//! capability, and mount-lifecycle core plus exported ABI membrane.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");

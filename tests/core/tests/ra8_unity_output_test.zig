@@ -2,7 +2,6 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Exact failure-output contracts for the minimal Unity compatibility layer.
-//! Ported from `tests/core/src/test_ra8_unity_output.c`.
 
 const std = @import("std");
 const c = @import("core_if_test_compat");

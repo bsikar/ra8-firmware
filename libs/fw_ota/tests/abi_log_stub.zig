@@ -3,7 +3,7 @@
 //!
 //! Stand-in for `ra8_log_emit_error` in the ABI tests: counts the calls and
 //! keeps the last tag and message (truncated like the C buffers were, 63 and
-//! 95 bytes) for the tests to read back. Ported from abi_log_stub.c
+//! 95 bytes) for the tests to read back.
 //! (RA8FW-628).
 
 const std = @import("std");

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI membrane for `libs/fw_batt/inc/fw_batt.h`. The policy itself is in
+//! Exported ABI membrane for `fw_batt`. The policy itself is in
 //! `internal/root.zig`; this file owns the exported symbols, the argument
 //! guards in their original order, the `ra8_err_t` mapping, and the one
 //! diagnostic line the C implementation emitted through `RA8_CHECK_NULL_PTR`.

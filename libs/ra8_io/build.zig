@@ -1,13 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for `ra8_io`'s Zig half (RA8FW-654).
-//!
-//! ra8_io is mid-port (log sink RA8FW-654, SDRAM backend RA8FW-697): the
-//! rest of src/ is still C, globbed into every
-//! app that names `ra8_io` in LIBS. sources.cmake links this archive beside
-//! that C because build.zig exists, so a unit joins the link by moving here
-//! and deleting its .c. The headers in inc/ are unchanged.
+//! Build graph for `ra8_io`: log sink, streams, I2C/SPI/netif/blockdev
+//! backends, VFS namespace, format registry, and compressed VFS stream.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
@@ -138,13 +133,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    const vfs_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/vfs_compress_abi_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    vfs_test_module.addImport("vfs_compress", vfs_test_under);
-    const vfs_test = b.addTest(.{ .root_module = vfs_test_module });
+    const vfs_test = b.addTest(.{ .root_module = vfs_test_under });
     const vfs_stub_module = b.createModule(.{
         .root_source_file = b.path("teststub/vfs_compress_test_stubs.zig"),
         .target = target,

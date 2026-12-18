@@ -14,8 +14,7 @@ const std = @import("std");
 const c = @import("fs_c.zig").c;
 const lock = @import("ra8_fs_lock_abi.zig");
 
-pub const Mount = c.ra8_fs_mount_t;
-
+const Mount = c.ra8_fs_mount_t;
 pub const ok: u16 = c.k_ra8_ok;
 pub const err_null_ptr: u16 = c.k_ra8_err_null_ptr;
 pub const err_invalid_arg: u16 = c.k_ra8_err_invalid_arg;

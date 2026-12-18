@@ -1,14 +1,14 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! `fw_os` (`libs/if/inc/fw_os.h`) binding backed by `fw_rtos`
+//! `fw_os` binding backed by `fw_rtos`
 //! (`RA8FW-1621`).
 //!
 //! Provides both:
 //! - Pure, host-testable mapping helpers (`ticksForMs`, `msForTicks`,
-//!   `priorityForBand`, `errForRtos`).
+//! `priorityForBand`, `errForRtos`).
 //! - `FwOsRuntime(cfg)`: caller-owned `fw_os_*_t` control-block placement and
-//!   forwarding onto a `Kernel(cfg)`.
+//! forwarding onto a `Kernel(cfg)`.
 
 const std = @import("std");
 const cfg_mod = @import("config.zig");

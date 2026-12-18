@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI of inc/ra8_io_i2c_bus_riic.h (RA8FW-709): binds the RIIC peripheral
+//! Exported ABI of `ra8_io_i2c_bus_riic` (RA8FW-709): binds the RIIC peripheral
 //! (IIC0..IIC2) behind the ra8_io I2C bus vtable. Each trampoline forwards to
 //! the unmodified ra8_i2c_* polling driver with the channel carried in ctx;
 //! argument checks stay with that driver. Replaces ra8_io_i2c_bus_riic.c,
@@ -26,7 +26,7 @@ pub const Iface = extern struct {
     transfer: ?*const fn (ctx: ?*anyopaque, addr: u8, wr: ?[*]const u8, wr_len: u32, rd: ?[*]u8, rd_len: u32) callconv(.c) u16,
 };
 
-/// ::ra8_io_i2c_bus_t (inc/ra8_io_i2c_bus.h).
+/// ::ra8_io_i2c_bus_t.
 pub const Bus = extern struct {
     iface: ?*const Iface,
     ctx: ?*anyopaque,

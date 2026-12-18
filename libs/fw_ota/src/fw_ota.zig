@@ -12,14 +12,11 @@ pub const state = internal.state;
 pub const chunk_bytes = internal.chunk_bytes;
 pub const manifest_max_bytes = internal.manifest_max_bytes;
 pub const sha256_bytes = internal.sha256_bytes;
-pub const signature_max_bytes = internal.signature_max_bytes;
 pub const url_max_bytes = internal.url_max_bytes;
 pub const version_str_bytes = internal.version_str_bytes;
 pub const max_image_bytes = internal.max_image_bytes;
 
-pub const NetIface = internal.NetIface;
 pub const CryptoIface = internal.CryptoIface;
-pub const FlashIface = internal.FlashIface;
 pub const Cfg = internal.Cfg;
 pub const Manifest = internal.Manifest;
 pub const Progress = internal.Progress;

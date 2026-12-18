@@ -3,7 +3,7 @@
 //!
 //! ra8app_pack: a ThreadX module binary in, a signed `.ra8app` out.
 //!
-//!   ra8app_pack [--icon ICON_FILE] SEED_FILE APP_ID DISPLAY_NAME CAPABILITIES MODULE.bin OUT.ra8app
+//! ra8app_pack [--icon ICON_FILE] SEED_FILE APP_ID DISPLAY_NAME CAPABILITIES MODULE.bin OUT.ra8app
 //!
 //! SEED_FILE holds the raw 32-byte Ed25519 seed. CAPABILITIES is a number in
 //! any base Zig parses (`0x1` for display). Optional --icon specifies a 64-byte

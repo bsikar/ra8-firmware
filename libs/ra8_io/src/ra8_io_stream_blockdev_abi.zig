@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI of inc/ra8_io_stream_blockdev.h (RA8FW-720): a stream sink that
+//! Exported ABI of `ra8_io_stream_blockdev` (RA8FW-720): a stream sink that
 //! gathers bytes into one 512-byte sector and writes each full sector to a
 //! block device, zero-padding the last partial sector on flush. Replaces
 //! ra8_io_stream_blockdev.c, which is deleted. ra8_io_stream_bind still

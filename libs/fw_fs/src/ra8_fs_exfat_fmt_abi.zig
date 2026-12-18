@@ -5,7 +5,7 @@
 //! cluster-size tier lookup, the volume geometry resolver, the Main Boot
 //! Sector builder, the writer that lands boot sectors 0-11 and their backups,
 //! and the FAT/bitmap/root/MBR half with the `priv_exfat_format`
-//! orchestrator. Ported from `ra8_fs_fat_exfat_fmt.c` across two slices
+//! orchestrator.
 //! (RA8FW-1121 boot half, RA8FW-1122 the rest); the C file is a stub.
 
 const std = @import("std");

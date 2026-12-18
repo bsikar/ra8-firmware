@@ -2,7 +2,6 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Unit tests for vreg_abi.zig (Internal Voltage Regulator driver).
-//! Ported from `tests/core/src/test_ra8_vreg.c`.
 
 const std = @import("std");
 const c = @import("core_if_test_compat");
@@ -347,12 +346,12 @@ test "vreg deinit clears regs" {
 // MC/DC:
 // Decision A: ``ra8_vreg_set_mode`` line 365,
 // ``if ((mode != k_ra8_vreg_mode_ldo) && (mode != k_ra8_vreg_mode_dcdc))``
-// - V1: mode=ldo  -> C1=F (short) -> dec F (accept)
-// - V2: mode=dcdc -> C1=T,C2=F     -> dec F (accept)
-// - V3: mode=99   -> C1=T,C2=T     -> dec T (reject)
+// - V1: mode=ldo -> C1=F (short) -> dec F (accept)
+// - V2: mode=dcdc -> C1=T,C2=F -> dec F (accept)
+// - V3: mode=99 -> C1=T,C2=T -> dec T (reject)
 // Decision B: ``ra8_vreg_get_status`` line 492,
 // ``if (dcdcon_set && pd_clear)``
-// - V1: dcdcon=F         -> dec F (false)
+// - V1: dcdcon=F -> dec F (false)
 // - V2: dcdcon=T, pd=set -> dec F (false)
 // - V3: dcdcon=T, pd=clr -> dec T (true)
 test "vreg MC/DC: set_mode + get_status 2-cond decisions" {

@@ -13,18 +13,18 @@
 const std = @import("std");
 
 /// Low-battery threshold, inclusive (`k_ra8_batt_low_pct`).
-pub const low_pct: u8 = 20;
+const low_pct: u8 = 20;
 /// Critical threshold, inclusive (`k_ra8_batt_critical_pct`).
-pub const critical_pct: u8 = 10;
+const critical_pct: u8 = 10;
 /// Hysteresis above a band needed to re-arm it (`k_ra8_batt_rearm_margin`).
-pub const rearm_margin: u8 = 3;
+const rearm_margin: u8 = 3;
 /// State-of-charge clamp ceiling (`k_ra8_batt_pct_max`).
-pub const pct_max: u8 = 100;
+const pct_max: u8 = 100;
 
 /// SOC must rise strictly above this for the low band to re-arm.
-pub const low_rearm_pct: u8 = low_pct + rearm_margin;
+const low_rearm_pct: u8 = low_pct + rearm_margin;
 /// SOC must rise strictly above this for the critical band to re-arm.
-pub const critical_rearm_pct: u8 = critical_pct + rearm_margin;
+const critical_rearm_pct: u8 = critical_pct + rearm_margin;
 
 /// Warning a single step raises (`fw_batt_nag_t`).
 pub const Nag = enum(u8) {
@@ -51,7 +51,7 @@ pub const Monitor = extern struct {
 ///
 /// The C did this with a ternary, so an over-range reading reads as full
 /// rather than being rejected.
-pub fn clampSoc(soc_pct: u8) u8 {
+fn clampSoc(soc_pct: u8) u8 {
     return if (soc_pct > pct_max) pct_max else soc_pct;
 }
 
@@ -61,7 +61,7 @@ pub fn clampSoc(soc_pct: u8) u8 {
 /// This is the `charging || (soc > rearm)` decision the MC/DC vectors in
 /// `tests/misc/src/test_ra8_batt.c` pin, kept as one named predicate so both
 /// bands share exactly one implementation.
-pub fn rearms(charging: bool, soc: u8, rearm_above_pct: u8) bool {
+fn rearms(charging: bool, soc: u8, rearm_above_pct: u8) bool {
     return charging or (soc > rearm_above_pct);
 }
 
@@ -125,3 +125,186 @@ comptime {
     std.debug.assert(low_rearm_pct == 23);
     std.debug.assert(critical_rearm_pct == 13);
 }
+
+// --- tests ---
+
+test {
+    _ = unit_tests;
+}
+
+const unit_tests = struct {
+    const implementation = @import("root.zig");
+
+    fn freshMonitor() Monitor {
+        var mon: Monitor = .{ .low_raised = true, .critical_raised = true };
+        mon.reset();
+        return mon;
+    }
+
+    test "reset arms both bands" {
+        var mon: Monitor = .{ .low_raised = true, .critical_raised = true };
+        mon.reset();
+        try std.testing.expect(!mon.low_raised);
+        try std.testing.expect(!mon.critical_raised);
+    }
+
+    test "thresholds match the published header values" {
+        try std.testing.expectEqual(@as(u8, 20), low_pct);
+        try std.testing.expectEqual(@as(u8, 10), critical_pct);
+        try std.testing.expectEqual(@as(u8, 3), rearm_margin);
+        try std.testing.expectEqual(@as(u8, 100), pct_max);
+        try std.testing.expectEqual(@as(u8, 23), low_rearm_pct);
+        try std.testing.expectEqual(@as(u8, 13), critical_rearm_pct);
+    }
+
+    test "clampSoc caps at the ceiling and passes everything below through" {
+        try std.testing.expectEqual(@as(u8, 0), clampSoc(0));
+        try std.testing.expectEqual(@as(u8, 55), clampSoc(55));
+        try std.testing.expectEqual(@as(u8, 100), clampSoc(100));
+        try std.testing.expectEqual(@as(u8, 100), clampSoc(101));
+        try std.testing.expectEqual(@as(u8, 100), clampSoc(200));
+        try std.testing.expectEqual(@as(u8, 100), clampSoc(255));
+    }
+
+    test "rearms is true on charging regardless of SOC" {
+        try std.testing.expect(rearms(true, 0, low_rearm_pct));
+        try std.testing.expect(rearms(true, 100, low_rearm_pct));
+    }
+
+    test "rearms needs SOC strictly above the margin when not charging" {
+        try std.testing.expect(!rearms(false, 23, low_rearm_pct));
+        try std.testing.expect(rearms(false, 24, low_rearm_pct));
+        try std.testing.expect(!rearms(false, 13, critical_rearm_pct));
+        try std.testing.expect(rearms(false, 14, critical_rearm_pct));
+    }
+
+    test "raises is inclusive at the threshold and false once already raised" {
+        try std.testing.expect(implementation.raises(20, low_pct, false));
+        try std.testing.expect(!implementation.raises(21, low_pct, false));
+        try std.testing.expect(!implementation.raises(20, low_pct, true));
+        try std.testing.expect(implementation.raises(10, critical_pct, false));
+        try std.testing.expect(!implementation.raises(11, critical_pct, false));
+    }
+
+    test "healthy reading is quiet" {
+        var mon = freshMonitor();
+        try std.testing.expectEqual(Nag.none, implementation.step(&mon, 72, false));
+        try std.testing.expect(!mon.low_raised);
+    }
+
+    test "low band fires once on the descent and stays quiet below" {
+        var mon = freshMonitor();
+        try std.testing.expectEqual(Nag.low, implementation.step(&mon, 20, false));
+        try std.testing.expect(mon.low_raised);
+        try std.testing.expectEqual(Nag.none, implementation.step(&mon, 18, false));
+        try std.testing.expectEqual(Nag.none, implementation.step(&mon, 15, false));
+    }
+
+    test "critical band fires once on the descent and stays quiet below" {
+        var mon = freshMonitor();
+        _ = implementation.step(&mon, 20, false);
+        try std.testing.expectEqual(Nag.critical, implementation.step(&mon, 10, false));
+        try std.testing.expect(mon.critical_raised);
+        try std.testing.expectEqual(Nag.none, implementation.step(&mon, 8, false));
+    }
+
+    test "a drop straight into both bands reports the worse one" {
+        var mon = freshMonitor();
+        try std.testing.expectEqual(Nag.critical, implementation.step(&mon, 4, false));
+        try std.testing.expect(mon.low_raised);
+        try std.testing.expect(mon.critical_raised);
+    }
+
+    test "empty battery from fresh raises critical" {
+        var mon = freshMonitor();
+        try std.testing.expectEqual(Nag.critical, implementation.step(&mon, 0, false));
+    }
+
+    test "an over-range reading clamps to full and is quiet" {
+        var mon = freshMonitor();
+        try std.testing.expectEqual(Nag.none, implementation.step(&mon, 200, false));
+        try std.testing.expect(!mon.low_raised);
+        try std.testing.expect(!mon.critical_raised);
+    }
+
+    test "low re-arms only past its margin" {
+        var mon = freshMonitor();
+        try std.testing.expectEqual(Nag.low, implementation.step(&mon, 20, false));
+        try std.testing.expectEqual(Nag.none, implementation.step(&mon, 22, false));
+        try std.testing.expectEqual(Nag.none, implementation.step(&mon, 20, false));
+        try std.testing.expectEqual(Nag.none, implementation.step(&mon, 24, false));
+        try std.testing.expectEqual(Nag.low, implementation.step(&mon, 20, false));
+    }
+
+    test "critical re-arms only past its margin" {
+        var mon = freshMonitor();
+        try std.testing.expectEqual(Nag.critical, implementation.step(&mon, 10, false));
+        try std.testing.expectEqual(Nag.none, implementation.step(&mon, 12, false));
+        try std.testing.expectEqual(Nag.none, implementation.step(&mon, 10, false));
+        try std.testing.expectEqual(Nag.none, implementation.step(&mon, 14, false));
+        try std.testing.expectEqual(Nag.critical, implementation.step(&mon, 10, false));
+    }
+
+    test "charging is silent and re-arms both bands" {
+        var mon = freshMonitor();
+        _ = implementation.step(&mon, 4, false);
+        try std.testing.expectEqual(Nag.none, implementation.step(&mon, 5, true));
+        try std.testing.expect(!mon.low_raised);
+        try std.testing.expect(!mon.critical_raised);
+        try std.testing.expectEqual(Nag.critical, implementation.step(&mon, 5, false));
+    }
+
+    test "charging at a healthy SOC is also silent" {
+        var mon = freshMonitor();
+        try std.testing.expectEqual(Nag.none, implementation.step(&mon, 90, true));
+        try std.testing.expectEqual(Nag.none, implementation.step(&mon, 2, true));
+    }
+
+    test "a full recovery then a fresh descent nags both bands again" {
+        var mon = freshMonitor();
+        try std.testing.expectEqual(Nag.critical, implementation.step(&mon, 6, false));
+        try std.testing.expectEqual(Nag.none, implementation.step(&mon, 100, false));
+        try std.testing.expectEqual(Nag.low, implementation.step(&mon, 20, false));
+        try std.testing.expectEqual(Nag.critical, implementation.step(&mon, 10, false));
+    }
+
+    test "the low band holds while SOC sits inside the hysteresis band" {
+        var mon = freshMonitor();
+        _ = implementation.step(&mon, 20, false);
+        var soc: u8 = 21;
+        while (soc <= 23) : (soc += 1) {
+            try std.testing.expectEqual(Nag.none, implementation.step(&mon, soc, false));
+            try std.testing.expect(mon.low_raised);
+        }
+    }
+
+    test "label covers every enumerator and the out-of-range fallback" {
+        try std.testing.expectEqualStrings("OK", std.mem.span(implementation.label(0)));
+        try std.testing.expectEqualStrings("LOW", std.mem.span(implementation.label(1)));
+        try std.testing.expectEqualStrings("CRITICAL", std.mem.span(implementation.label(2)));
+        try std.testing.expectEqualStrings("?", std.mem.span(implementation.label(3)));
+        try std.testing.expectEqualStrings("?", std.mem.span(implementation.label(200)));
+        try std.testing.expectEqualStrings("?", std.mem.span(implementation.label(255)));
+    }
+
+    test "monitor is two bytes with the C field order" {
+        try std.testing.expectEqual(@as(usize, 2), @sizeOf(Monitor));
+        try std.testing.expectEqual(@as(usize, 0), @offsetOf(Monitor, "low_raised"));
+        try std.testing.expectEqual(@as(usize, 1), @offsetOf(Monitor, "critical_raised"));
+    }
+
+    test "every SOC from 0 to 255 is decided without a panic" {
+        var soc: u9 = 0;
+        while (soc <= 255) : (soc += 1) {
+            var mon = freshMonitor();
+            const nag = implementation.step(&mon, @intCast(soc), false);
+            const expected: Nag = if (soc <= critical_pct)
+                .critical
+            else if (soc <= low_pct)
+                .low
+            else
+                .none;
+            try std.testing.expectEqual(expected, nag);
+        }
+    }
+};
