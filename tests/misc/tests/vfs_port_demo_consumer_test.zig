@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_vfs_port_demo_consumer.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("special_host_test_compat");
 
 const k_consumer_disk_blocks: u32 = 512;
 const k_consumer_file_work: usize = 64;

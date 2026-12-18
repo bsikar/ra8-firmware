@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_esp_hosted_spi.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("misc_part2_esp_compat");
 const fw_core = @import("fw_core");
 
 const k_spi_test_events_max: usize = 8;

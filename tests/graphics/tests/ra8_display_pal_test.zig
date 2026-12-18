@@ -4,7 +4,7 @@
 //! Zig port of `tests/graphics/src/test_ra8_display_pal.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("graphics_test_compat");
 const fw_core = @import("fw_core");
 const ra8_io = @import("ra8_io");
 const hal = @import("ra8_hal");

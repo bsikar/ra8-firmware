@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_esp_hosted_pins.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("misc_part2_esp_compat");
 
 const k_t_pins_irq_sideband: u8 = 11;
 const k_t_pins_irq_chip_select: u8 = 14;

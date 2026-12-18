@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_acmphs.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("misc_part1_test_compat");
 const soc = @import("soc_ra8");
 
 const k_acmphs_probe_cmpctl: u8 = 0xFF;

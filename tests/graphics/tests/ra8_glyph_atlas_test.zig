@@ -4,7 +4,7 @@
 //! Zig port of `tests/graphics/src/test_ra8_glyph_atlas.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("graphics_test_compat");
 
 const k_ga_pixel_size: u16 = 12;
 const k_ga_codepoint: u32 = 0x41;

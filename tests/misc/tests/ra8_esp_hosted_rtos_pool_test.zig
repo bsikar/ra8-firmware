@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_esp_hosted_rtos_pool.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("misc_part2_esp_compat");
 
 const k_t_pool_foreign_bytes: usize = 64;
 const k_t_pool_grow_bytes: usize = 128;

@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_board_ek_ra8d2_clock_profile.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("misc_part1_test_compat");
 
 fn chipIndexOf(kind: c.fw_clock_module_kind_t, index: u8) !u8 {
     var chip = std.mem.zeroes(c.fw_clock_module_t);

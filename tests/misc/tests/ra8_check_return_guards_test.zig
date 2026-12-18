@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_check_return_guards.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("misc_part1_test_compat");
 
 const k_guard_capture_cap: usize = 192;
 const k_guard_tail_unreached: u32 = 0;

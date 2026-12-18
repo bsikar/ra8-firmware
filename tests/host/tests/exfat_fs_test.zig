@@ -7,7 +7,7 @@
 //! Ported from `tests/host/src/exfat_fs_test.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("special_host_test_compat");
 
 const k_exfat_test_block_bytes: u32 = 512;
 const k_exfat_names_cap: usize = 1024;

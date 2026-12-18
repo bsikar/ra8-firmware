@@ -4,7 +4,7 @@
 //! Shared incremental-directory conformance vectors.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("support_test_compat");
 
 const k_cursor_test_directory_work: usize = 8192;
 const k_cursor_test_file_work: usize = 64;

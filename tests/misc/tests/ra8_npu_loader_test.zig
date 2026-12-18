@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_npu_loader.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("special_host_test_compat");
 
 const k_t_bad_magic: u32 = 0xDEADBEEF;
 const k_t_bad_version: u32 = 99;

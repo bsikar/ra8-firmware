@@ -404,19 +404,7 @@ const specs = [_]SuiteSpec{
         .suite = "host",
         .name = "test_ra8_fs_exfat",
         .root_source = "host/tests/exfat_fs_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stdint.h>
-        \\#include <stdio.h>
-        \\#include <stdlib.h>
-        \\#include <string.h>
-        \\#include <unistd.h>
-        \\#include "fw_fs.h"
-        \\#include "ra8_test_file.h"
-        \\#include "ra8_test_file_posix.h"
-        \\#include "ra8_test_output.h"
-        \\
-        ,
+        .headers = "",
         .link_mode = .ra8_fs_only,
     },
 };
@@ -482,7 +470,6 @@ pub fn wireCoreIfHostSuites(b: *std.Build, ctx: special_tests.SpecialContext) us
         if (!special_tests.matchesAnySuite(ctx, spec.name, suites)) {
             continue;
         }
-        const c_mod = translateHeaders(b, ctx, translate_c_dep, spec, idx);
         const test_mod = b.createModule(.{
             .root_source_file = b.path(spec.root_source),
             .target = ctx.target,
@@ -490,7 +477,12 @@ pub fn wireCoreIfHostSuites(b: *std.Build, ctx: special_tests.SpecialContext) us
             .link_libc = true,
             .sanitize_c = .off,
         });
-        test_mod.addImport("c", c_mod);
+        if (std.mem.eql(u8, spec.suite, "host")) {
+            test_mod.addImport("special_host_test_compat", special_tests.createSpecialHostCompatModule(b, ctx));
+        } else {
+            const c_mod = translateHeaders(b, ctx, translate_c_dep, spec, idx);
+            test_mod.addImport("c", c_mod);
+        }
         test_mod.addImport("ra8_io", ctx.bundle.zig_archives.ra8_io.root_module);
         test_mod.addImport("soc_ra8", soc_ra8_mod);
         test_mod.addImport("fw_mem", b.dependency("fw_mem", .{}).module("fw_mem"));

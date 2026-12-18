@@ -4,7 +4,7 @@
 //! Zig port of `tests/graphics/src/test_ra8_jpeg_sw_stream.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("graphics_test_compat");
 
 const k_jpeg_quant_entries: usize = 64;
 const k_jpeg_quant_all_ones: u8 = 1;

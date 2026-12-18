@@ -4,7 +4,7 @@
 //! Zig port of `tests/fuzz/src/fuzz_ra8_webp.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("fuzz_bench_test_compat");
 const fuzz_common = @import("fuzz_common.zig");
 
 const max_dim: u32 = 512;

@@ -208,24 +208,40 @@ pub fn buildC6ModelLib(
     return lib;
 }
 
+fn supportCompatModule(
+    b: *std.Build,
+    target: std.Build.ResolvedTarget,
+    optimize: std.lang.Optimize,
+) *std.Build.Module {
+    const fw_core_mod = b.dependency("fw_core", .{
+        .target = target,
+        .optimize = optimize,
+    }).module("fw_core");
+    const soc_ra8_mod = b.dependency("soc_ra8", .{}).module("soc_ra8");
+    const ui_common_mod = b.createModule(.{
+        .root_source_file = b.path("support/zig/ui_common_compat.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    ui_common_mod.addImport("fw_core", fw_core_mod);
+    ui_common_mod.addImport("soc_ra8", soc_ra8_mod);
+
+    const compat_mod = b.createModule(.{
+        .root_source_file = b.path("support/zig/support_test_compat.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    compat_mod.addImport("ui_common_compat", ui_common_mod);
+    return compat_mod;
+}
+
 pub fn buildSupportC6linkModelLib(
     b: *std.Build,
     target: std.Build.ResolvedTarget,
     optimize: std.lang.Optimize,
     c6proto: *std.Build.Dependency,
 ) *std.Build.Step.Compile {
-    const translator = makeTranslator(b, target, optimize, "ra8_support_c6link_model_c",
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include <stdbool.h>
-        \\#include "fw_c6link.h"
-        \\#include "fw_c6link_wifi.h"
-        \\#include "ra8_err.h"
-        \\
-    , c6proto);
-    translator.addIncludePath(b.path("../libs/fw_c6link/inc"));
-    translator.addIncludePath(b.path("../libs/fw_c6link/src"));
-
+    _ = c6proto;
     const mod = b.createModule(.{
         .root_source_file = b.path("support/zig/ra8_c6link_model_test.zig"),
         .target = target,
@@ -233,7 +249,7 @@ pub fn buildSupportC6linkModelLib(
         .link_libc = true,
         .sanitize_c = .off,
     });
-    mod.addImport("c", translator.mod);
+    mod.addImport("support_test_compat", supportCompatModule(b, target, optimize));
     mod.addImport("c6_model_api", c6ModelApiModule(b, target, optimize));
     mod.pic = true;
 
@@ -252,16 +268,7 @@ pub fn buildSupportFwOsLib(
     optimize: std.lang.Optimize,
     c6proto: *std.Build.Dependency,
 ) *std.Build.Step.Compile {
-    const translator = makeTranslator(b, target, optimize, "ra8_support_fw_os_c",
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include <stdbool.h>
-        \\#include "fw_os.h"
-        \\#include "fw_os_host_test.h"
-        \\#include "ra8_err.h"
-        \\
-    , c6proto);
-
+    _ = c6proto;
     const mod = b.createModule(.{
         .root_source_file = b.path("support/zig/fw_os_host_test.zig"),
         .target = target,
@@ -269,7 +276,7 @@ pub fn buildSupportFwOsLib(
         .link_libc = true,
         .sanitize_c = .off,
     });
-    mod.addImport("c", translator.mod);
+    mod.addImport("support_test_compat", supportCompatModule(b, target, optimize));
     mod.pic = true;
 
     const lib = b.addLibrary(.{
@@ -287,19 +294,7 @@ pub fn buildSupportFwIfFsLib(
     optimize: std.lang.Optimize,
     c6proto: *std.Build.Dependency,
 ) *std.Build.Step.Compile {
-    const translator = makeTranslator(b, target, optimize, "ra8_support_fw_if_fs_c",
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include <stdbool.h>
-        \\#include "fw_if_fs.h"
-        \\#include "fw_if_fs_backend.h"
-        \\#include "fw_if_fs_contract_test.h"
-        \\#include "fw_if_fs_cursor_test.h"
-        \\#include "fw_if_fs_ra8_vfs.h"
-        \\#include "ra8_err.h"
-        \\
-    , c6proto);
-
+    _ = c6proto;
     const mod = b.createModule(.{
         .root_source_file = b.path("support/zig/fw_if_fs_root.zig"),
         .target = target,
@@ -307,7 +302,7 @@ pub fn buildSupportFwIfFsLib(
         .link_libc = true,
         .sanitize_c = .off,
     });
-    mod.addImport("c", translator.mod);
+    mod.addImport("support_test_compat", supportCompatModule(b, target, optimize));
     mod.pic = true;
 
     const lib = b.addLibrary(.{

@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_lvd_ctrl.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("misc_part2_periph_compat");
 const soc = @import("soc_ra8");
 const hal = @import("ra8_hal");
 

@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_decomp_limits.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("misc_part1_test_compat");
 
 const k_td_cap: u32 = 1000;
 const k_td_ratio: u32 = 4;

@@ -4,7 +4,7 @@
 //! Zig port of `tests/graphics/src/test_ra8_jpeg_sw_decode_cov.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("graphics_test_compat");
 const fixture = @import("ra8_jpeg_sw_decode_cov_fixture.zig");
 
 var s_out: [fixture.k_cov_out_big]u8 = @splat(0);
