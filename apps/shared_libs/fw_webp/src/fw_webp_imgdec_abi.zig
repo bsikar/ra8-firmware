@@ -1,15 +1,9 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! `fw_imgdec` backend over the vendored libwebp facade, ported from
-//! src/fw_webp_imgdec.c (RA8FW-1209, slice 2; the RA8FW-308 adapter). The
-//! vtable, the caps record and the decode hook behind the unchanged C header
-//! inc/fw_webp_imgdec.h. The hook is a thin adapter: it re-checks the
-//! container it was told it holds, pre-flights the geometry and the
-//! destination, hands the bound arena to fw_webp_decode_rgba(), and reads
-//! the source's alpha flag out of the container header. No decoding logic is
-//! added or duplicated here. C source status: fw_webp_imgdec.c stays on dev
-//! until the package flip slice.
+//! `fw_imgdec` backend adapter over `fw_webp`: exports the vtable, caps
+//! record, and thin decode hook that pre-flights container geometry and
+//! destination bounds before calling `fw_webp_decode_rgba()`.
 
 const std = @import("std");
 const fw_core = @import("fw_core");
@@ -51,12 +45,12 @@ fn logError(message: [*:0]const u8) void {
     fw_core.log.emitError(tag, message);
 }
 
-pub const Caps = imgdec.Caps;
-pub const Req = imgdec.Req;
-pub const Image = imgdec.Image;
-pub const Geom = imgdec.Geom;
-pub const Iface = imgdec.Iface;
-pub const Dec = imgdec.Handle;
+const Caps = imgdec.Caps;
+const Req = imgdec.Req;
+const Image = imgdec.Image;
+const Geom = imgdec.Geom;
+const Iface = imgdec.Iface;
+const Dec = imgdec.Handle;
 
 comptime {
     // The whole surface is measured in 32 bits, so the widest frame this

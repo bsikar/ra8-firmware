@@ -52,3 +52,53 @@ pub fn identify(bytes: []const u8) Fault!Row {
 pub fn toAbi(row: Row) abi.Name {
     return .{ .format = row.format, .ext = row.ext.ptr, .mime = row.mime.ptr };
 }
+
+// --- tests ---
+
+const std = @import("std");
+const test_sut = @This();
+
+test "every defined format bit has a row" {
+    for ([_]u32{ Format.jpeg, Format.png, Format.webp, Format.gif, Format.bmp, Format.tga }) |bit| {
+        const row = try test_sut.name(bit);
+        try std.testing.expectEqual(bit, row.format);
+        try std.testing.expect(row.ext.len != 0);
+        try std.testing.expect(row.mime.len != 0);
+    }
+}
+
+test "the table has one row per bit and no more" {
+    try std.testing.expectEqual(@as(usize, 6), test_sut.rows.len);
+}
+
+test "the canonical names are the ones the tree already used" {
+    try std.testing.expectEqualStrings("jpg", (try test_sut.name(Format.jpeg)).ext);
+    try std.testing.expectEqualStrings("image/jpeg", (try test_sut.name(Format.jpeg)).mime);
+    try std.testing.expectEqualStrings("x-tga", (try test_sut.name(Format.tga)).mime[6..]);
+}
+
+test "the empty set is not a format and has no row" {
+    try std.testing.expectError(error.NotFound, test_sut.name(0));
+}
+
+test "a two-bit mask is not a format and has no row" {
+    try std.testing.expectError(error.NotFound, test_sut.name(Format.png | Format.gif));
+}
+
+test "identify sniffs then names" {
+    const row = try test_sut.identify("GIF89a");
+    try std.testing.expectEqual(Format.gif, row.format);
+    try std.testing.expectEqualStrings("gif", row.ext);
+}
+
+test "identify carries the sniff fault through unchanged" {
+    try std.testing.expectError(error.NotFound, test_sut.identify(&[_]u8{ 1, 2, 3 }));
+    try std.testing.expectError(error.InvalidSize, test_sut.identify(&[_]u8{}));
+}
+
+test "the c record ends both names with a nul" {
+    const row = try test_sut.name(Format.webp);
+    const record = test_sut.toAbi(row);
+    try std.testing.expectEqualStrings("webp", std.mem.span(record.ext.?));
+    try std.testing.expectEqualStrings("image/webp", std.mem.span(record.mime.?));
+}

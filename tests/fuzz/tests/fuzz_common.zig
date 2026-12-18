@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Shared helpers for native Zig fuzz suites under `tests/fuzz/tests/`.
-//! Replaces `tests/fuzz/src/fuzz_log_sink.c` and frames corpus seeds for
+//! Shared helpers for native Zig fuzz suites under `tests/fuzz/tests/`:
+//! installs a quiet log sink and frames corpus seeds for
 //! `std.testing.Smith.slice` so both `zig build test` and `--fuzz` run cleanly.
 
 const std = @import("std");

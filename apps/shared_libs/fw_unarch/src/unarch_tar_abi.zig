@@ -67,8 +67,8 @@ const Meta = struct {
     have_size: bool = false,
 };
 
-/// Module-scope scratch for one meta block's data area: a function-local
-/// static in the C TU. The single-threaded walker overwrites it per block.
+/// Module-scope scratch for one meta block's data area; overwritten per block
+/// by the single-threaded tar walker.
 var s_tar_meta_scratch: [k_unarch_tar_pax_max]u8 = undefined;
 
 // ---- Walk internals -------------------------------------------------------

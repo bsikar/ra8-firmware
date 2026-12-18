@@ -36,3 +36,22 @@ pub fn crc32WithZeroWindow(bytes: []const u8, zero_start: usize, zero_len: usize
     }
     return ~crc;
 }
+
+// --- tests ---
+
+const std = @import("std");
+const test_sut = @This();
+
+test "crc32 matches standard IEEE 802.3 test vector" {
+    try std.testing.expectEqual(@as(u32, 0x00000000), test_sut.crc32(""));
+    try std.testing.expectEqual(@as(u32, 0xCBF43926), test_sut.crc32("123456789"));
+}
+
+test "crc32WithZeroWindow ignores stored checksum window" {
+    var a = [_]u8{ 1, 2, 3, 4, 0, 0, 0, 0, 5, 6, 7, 8 };
+    var b = [_]u8{ 1, 2, 3, 4, 0xDE, 0xAD, 0xBE, 0xEF, 5, 6, 7, 8 };
+
+    const expected = test_sut.crc32(&a);
+    try std.testing.expectEqual(expected, test_sut.crc32WithZeroWindow(&a, 4, 4));
+    try std.testing.expectEqual(expected, test_sut.crc32WithZeroWindow(&b, 4, 4));
+}

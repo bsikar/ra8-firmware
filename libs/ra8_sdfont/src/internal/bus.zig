@@ -9,7 +9,7 @@
 
 const shared = @import("root.zig");
 
-pub const err = shared.err;
+const err = shared.err;
 
 const Level = enum(u8) { low = 0, high = 1 };
 const Psel = enum(u8) { sci_async = 0x04 };

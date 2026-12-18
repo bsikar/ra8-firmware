@@ -671,7 +671,7 @@ pub export fn priv_jof_png_rows(
 }
 
 // =====================================================================
-// Audit TU (jof_audit.c), ported verbatim (RA8FW-1146). internal_read_exact,
+// Audit section (`jof_audit`): internal_read_exact,
 // internal_rd_u32, internal_hash, internal_make_span, internal_spans_overlap,
 // internal_any_workspace_overlap, internal_check_workspace_spans,
 // internal_check_workspace, internal_duplicate_count, internal_audit_context_t,

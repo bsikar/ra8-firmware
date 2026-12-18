@@ -1,14 +1,11 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for the Zig implementation of the `fw_camera_io` bridge.
-//! CMake consumes the installed static library through the unchanged
-//! `inc/fw_camera_stream.h` C ABI.
+//! Build graph for the `fw_camera_io` streaming bridge.
 //!
 //! No build options. The two link-time seams, `fw_camera_codec_encode` and
 //! `ra8_io_stream_write`, stay unresolved in the archive and are supplied by
-//! the `fw_camera` archive and the `ra8_io` objects, exactly as they were
-//! for the C translation unit.
+//! `fw_camera` and `ra8_io`.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
@@ -52,13 +49,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    const internal_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/internal_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    internal_test_module.addImport("implementation", implementation_module);
-    const internal_tests = b.addTest(.{ .root_module = internal_test_module });
+    const internal_tests = b.addTest(.{ .root_module = implementation_module });
 
     // The ABI test root defines both seams itself, so the membrane's exported
     // entry point is driven end to end rather than mocked.

@@ -1,19 +1,17 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI membrane for `libs/fw_xml/inc/fw_xml_writer.h`. The emitter itself
-//! lives in `internal/writer.zig` over slices; this file owns the published
-//! struct layout, the null-pointer guards, the NUL terminator the C callers
-//! read, and the `ra8_err_t` mapping.
+//! ABI membrane for the `fw_xml` bounded writer. The emitter itself lives in
+//! `internal/writer.zig` over slices; this file owns the published struct
+//! layout, null-pointer guards, NUL termination, and `ra8_err_t` mapping.
 //!
 //! `fw_xml_writer_t` and `fw_xml_writer_frame_t` sit on caller stacks, so
 //! their layout is part of the ABI rather than an implementation detail. It is
 //! pinned below by comptime assertion, pointer-width aware so the same asserts
 //! hold for the 64-bit host build and the 32-bit Arm cross build.
 //!
-//! Guard order is part of the contract: `tests/misc/src/test_ra8_xml_writer.c`
-//! tells `invalid_arg` from `invalid_state` by which check fires first, so the
-//! checks below run in exactly the order the C wrote them.
+//! Guard order is part of the contract: `tests/misc/` tells `invalid_arg`
+//! from `invalid_state` by which check fires first, so check order is pinned.
 
 const std = @import("std");
 
@@ -22,7 +20,7 @@ const name = @import("internal/name.zig");
 const writer = @import("internal/writer.zig");
 
 /// Subset of `ra8_err_t` this library returns.
-pub const XmlError = enum(u16) {
+const XmlError = enum(u16) {
     ok = 0,
     no_mem = 0x102,
     invalid_arg = 0x103,
@@ -30,10 +28,10 @@ pub const XmlError = enum(u16) {
 };
 
 /// One open element (`fw_xml_writer_frame_t`).
-pub const Frame = writer.Frame;
+const Frame = writer.Frame;
 
 /// Builder state over caller storage (`fw_xml_writer_t`).
-pub const Writer = extern struct {
+const Writer = extern struct {
     out: ?[*]u8,
     frames: ?[*]Frame,
     cap: usize,
@@ -232,4 +230,203 @@ fn nullArgument(w: ?*Writer) XmlError {
     if (handle.status != .ok) return handle.status;
     handle.status = .invalid_arg;
     return .invalid_arg;
+}
+
+// --- tests ---
+
+test {
+    _ = entity;
+    _ = name;
+    _ = writer;
+}
+
+const Harness = struct {
+    writer: Writer = undefined,
+    buffer: [512]u8 = undefined,
+    frames: [8]Frame = undefined,
+
+    fn arm(self: *Harness) *Writer {
+        const err = fw_xml_writer_init(&self.writer, &self.buffer, self.buffer.len, &self.frames, self.frames.len);
+        std.debug.assert(err == .ok);
+        return &self.writer;
+    }
+
+    fn document(self: *const Harness) []const u8 {
+        return self.buffer[0..self.writer.len];
+    }
+};
+
+test "the published struct layout is what the header declares" {
+    const word = @sizeOf(usize);
+    try std.testing.expectEqual(@as(usize, 64), @sizeOf(Frame));
+    try std.testing.expectEqual(word * 4 + 8, @offsetOf(Writer, "status"));
+    try std.testing.expectEqual(@as(usize, 2), @sizeOf(XmlError));
+}
+
+test "escape writes an escaped, terminated string" {
+    var out: [64]u8 = undefined;
+    try std.testing.expectEqual(XmlError.ok, fw_xml_escape("a&b", &out, out.len));
+    try std.testing.expectEqualStrings("a&amp;b", std.mem.sliceTo(&out, 0));
+}
+
+test "escape refuses null arguments and a zero capacity" {
+    var out: [8]u8 = undefined;
+    try std.testing.expectEqual(XmlError.invalid_arg, fw_xml_escape("a", null, 8));
+    try std.testing.expectEqual(XmlError.invalid_arg, fw_xml_escape("a", &out, 0));
+    try std.testing.expectEqual(XmlError.invalid_arg, fw_xml_escape(null, &out, out.len));
+
+    // A refused call still leaves an empty string behind, never a fragment.
+    try std.testing.expectEqual(@as(u8, 0), out[0]);
+}
+
+test "escape leaves nothing behind when the result does not fit" {
+    var out: [4]u8 = undefined;
+    out[0] = 'x';
+    try std.testing.expectEqual(XmlError.no_mem, fw_xml_escape("&", &out, out.len));
+    try std.testing.expectEqual(@as(u8, 0), out[0]);
+}
+
+test "init refuses null arguments and empty capacities" {
+    var harness = Harness{};
+    try std.testing.expectEqual(
+        XmlError.invalid_arg,
+        fw_xml_writer_init(null, &harness.buffer, 8, &harness.frames, 2),
+    );
+    try std.testing.expectEqual(
+        XmlError.invalid_arg,
+        fw_xml_writer_init(&harness.writer, null, 8, &harness.frames, 2),
+    );
+    try std.testing.expectEqual(
+        XmlError.invalid_arg,
+        fw_xml_writer_init(&harness.writer, &harness.buffer, 8, null, 2),
+    );
+    try std.testing.expectEqual(
+        XmlError.invalid_arg,
+        fw_xml_writer_init(&harness.writer, &harness.buffer, 0, &harness.frames, 2),
+    );
+    try std.testing.expectEqual(
+        XmlError.invalid_arg,
+        fw_xml_writer_init(&harness.writer, &harness.buffer, 8, &harness.frames, 0),
+    );
+}
+
+test "init arms the writer and empties the document" {
+    var harness = Harness{};
+    harness.buffer[0] = 'x';
+    const w = harness.arm();
+    try std.testing.expect(w.ready);
+    try std.testing.expectEqual(XmlError.ok, w.status);
+    try std.testing.expectEqual(@as(usize, 0), w.len);
+    try std.testing.expectEqual(@as(u8, 0), harness.buffer[0]);
+}
+
+test "an unarmed writer reports invalid state, not its zeroed status" {
+    var cold = std.mem.zeroes(Writer);
+    try std.testing.expectEqual(XmlError.invalid_state, fw_xml_writer_declaration(&cold));
+    try std.testing.expectEqual(XmlError.invalid_state, fw_xml_writer_start_element(&cold, "a"));
+    try std.testing.expectEqual(XmlError.invalid_state, fw_xml_writer_end_element(&cold));
+    try std.testing.expectEqual(XmlError.invalid_state, fw_xml_writer_finish(&cold, null));
+
+    // A null string argument on an unarmed writer is still invalid state.
+    try std.testing.expectEqual(XmlError.invalid_state, fw_xml_writer_text(&cold, null));
+}
+
+test "every entry point refuses a null writer" {
+    try std.testing.expectEqual(XmlError.invalid_arg, fw_xml_writer_declaration(null));
+    try std.testing.expectEqual(XmlError.invalid_arg, fw_xml_writer_start_element(null, "a"));
+    try std.testing.expectEqual(XmlError.invalid_arg, fw_xml_writer_attr(null, "a", "b"));
+    try std.testing.expectEqual(XmlError.invalid_arg, fw_xml_writer_text(null, "a"));
+    try std.testing.expectEqual(XmlError.invalid_arg, fw_xml_writer_end_element(null));
+    try std.testing.expectEqual(XmlError.invalid_arg, fw_xml_writer_finish(null, null));
+}
+
+test "a whole document through the C entry points" {
+    var harness = Harness{};
+    const w = harness.arm();
+
+    try std.testing.expectEqual(XmlError.ok, fw_xml_writer_declaration(w));
+    try std.testing.expectEqual(XmlError.ok, fw_xml_writer_start_element(w, "package"));
+    try std.testing.expectEqual(XmlError.ok, fw_xml_writer_attr(w, "version", "3.0"));
+    try std.testing.expectEqual(XmlError.ok, fw_xml_writer_start_element(w, "title"));
+    try std.testing.expectEqual(XmlError.ok, fw_xml_writer_text(w, "Fire & Ice"));
+    try std.testing.expectEqual(XmlError.ok, fw_xml_writer_end_element(w));
+    try std.testing.expectEqual(XmlError.ok, fw_xml_writer_end_element(w));
+
+    var length: usize = 0;
+    try std.testing.expectEqual(XmlError.ok, fw_xml_writer_finish(w, &length));
+    try std.testing.expectEqualStrings(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>" ++
+            "<package version=\"3.0\"><title>Fire &amp; Ice</title></package>",
+        harness.document(),
+    );
+    try std.testing.expectEqual(harness.document().len, length);
+    try std.testing.expectEqual(@as(u8, 0), harness.buffer[length]);
+}
+
+test "finish clears the caller's length slot before it can refuse" {
+    var harness = Harness{};
+    const w = harness.arm();
+    try std.testing.expectEqual(XmlError.ok, fw_xml_writer_start_element(w, "a"));
+
+    var length: usize = 99;
+    try std.testing.expectEqual(XmlError.invalid_state, fw_xml_writer_finish(w, &length));
+    try std.testing.expectEqual(@as(usize, 0), length);
+}
+
+test "a null name records the sticky refusal the C recorded" {
+    var harness = Harness{};
+    const w = harness.arm();
+
+    try std.testing.expectEqual(XmlError.invalid_arg, fw_xml_writer_start_element(w, null));
+    try std.testing.expectEqual(XmlError.invalid_arg, w.status);
+    try std.testing.expectEqual(XmlError.invalid_arg, fw_xml_writer_start_element(w, "good"));
+}
+
+test "a null attribute value is refused before the tag-open check" {
+    var harness = Harness{};
+    const w = harness.arm();
+    try std.testing.expectEqual(XmlError.invalid_arg, fw_xml_writer_attr(w, "k", null));
+    try std.testing.expectEqual(XmlError.invalid_arg, w.status);
+}
+
+test "refusals are sticky across the membrane" {
+    var harness = Harness{};
+    const w = harness.arm();
+
+    try std.testing.expectEqual(XmlError.invalid_state, fw_xml_writer_text(w, "loose"));
+    try std.testing.expectEqual(XmlError.invalid_state, w.status);
+    try std.testing.expectEqual(XmlError.invalid_state, fw_xml_writer_start_element(w, "a"));
+    try std.testing.expectEqual(XmlError.invalid_state, fw_xml_writer_finish(w, null));
+}
+
+test "init on a used writer restarts it without carrying the failure" {
+    var harness = Harness{};
+    const w = harness.arm();
+    try std.testing.expectEqual(XmlError.invalid_state, fw_xml_writer_text(w, "loose"));
+
+    _ = harness.arm();
+    try std.testing.expectEqual(XmlError.ok, w.status);
+    try std.testing.expectEqual(XmlError.ok, fw_xml_writer_start_element(w, "a"));
+    try std.testing.expectEqual(XmlError.ok, fw_xml_writer_end_element(w));
+    try std.testing.expectEqualStrings("<a/>", harness.document());
+}
+
+test "an overrun refuses with no memory and leaves the accepted prefix" {
+    var harness = Harness{};
+    const err = fw_xml_writer_init(&harness.writer, &harness.buffer, 6, &harness.frames, harness.frames.len);
+    try std.testing.expectEqual(XmlError.ok, err);
+
+    try std.testing.expectEqual(XmlError.ok, fw_xml_writer_start_element(&harness.writer, "ab"));
+    try std.testing.expectEqualStrings("<ab", harness.document());
+    try std.testing.expectEqual(XmlError.no_mem, fw_xml_writer_text(&harness.writer, "cdef"));
+}
+
+test "depth is bounded by the caller's frame count" {
+    var harness = Harness{};
+    const err = fw_xml_writer_init(&harness.writer, &harness.buffer, harness.buffer.len, &harness.frames, 2);
+    try std.testing.expectEqual(XmlError.ok, err);
+
+    try std.testing.expectEqual(XmlError.ok, fw_xml_writer_start_element(&harness.writer, "a"));
+    try std.testing.expectEqual(XmlError.ok, fw_xml_writer_start_element(&harness.writer, "b"));
+    try std.testing.expectEqual(XmlError.no_mem, fw_xml_writer_start_element(&harness.writer, "c"));
 }

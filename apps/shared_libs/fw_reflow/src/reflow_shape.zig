@@ -895,6 +895,6 @@ pub fn reorderLineForLayout(items: []ShapedItem, para_level: u8) []ShapedItem {
 }
 
 pub const tokensNeedShaping = shape_layout.tokensNeedShaping;
-pub const resolveTokensBaseLevel = shape_layout.resolveTokensBaseLevel;
+const resolveTokensBaseLevel = shape_layout.resolveTokensBaseLevel;
 pub const layComplexBlockRun = shape_layout.layComplexBlockRun;
 pub const layComplexCellText = shape_layout.layComplexCellText;

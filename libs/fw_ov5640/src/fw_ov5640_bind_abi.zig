@@ -33,9 +33,9 @@ const ra8_log_emit_error = @import("fw_core").log.emitError;
 
 const i2c_ops = @import("fw_if").i2c_bus_ops;
 
-pub const WriteFn = i2c_ops.WriteFn;
-pub const ReadFn = i2c_ops.ReadFn;
-pub const TransferFn = i2c_ops.TransferFn;
+const WriteFn = i2c_ops.WriteFn;
+const ReadFn = i2c_ops.ReadFn;
+const TransferFn = i2c_ops.TransferFn;
 pub const BusOps = i2c_ops.BusOps;
 
 /// `fw_ov5640_i2c_ctx_t`: caller-owned binding state, holding the seam by

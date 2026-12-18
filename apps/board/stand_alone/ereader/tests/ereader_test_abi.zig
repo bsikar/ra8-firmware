@@ -1,9 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig C ABI declarations for `apps/board/stand_alone/ereader/tests`.
-//! Replaces `@import("translate_c")` with verified extern structs, constants,
-//! and extern function prototypes matching the linked archives in `tests/`.
+//! Pure-Zig ABI declarations for `apps/board/stand_alone/ereader/tests`:
+//! verified extern structs, constants, and prototypes for the linked archives.
 
 pub const ra8_err_t = u16;
 

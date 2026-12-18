@@ -168,7 +168,7 @@ pub const ra8_decomp_zip_entry_preflight = fw_core.decomp.zipEntryPreflight;
 
 pub const UnarchReadFn = unarch.ReadFn;
 pub const UnarchMem = unarch.Mem;
-pub const UnarchTar = unarch.Tar;
+const UnarchTar = unarch.Tar;
 pub const UnarchTarEntry = unarch.TarEntry;
 pub const unarch_mem_read = unarch.memRead;
 pub inline fn unarch_tar_open(t_ptr: ?*UnarchTar, read: ?UnarchReadFn, ctx: ?*anyopaque, size: u64, limits: ?*const Ra8DecompLimits) ra8_err_t {
@@ -362,10 +362,10 @@ pub const Ra8ImgdecGeom = fw_imgdec.Geom;
 pub const fw_imgdec_dims = fw_imgdec.dimsCode;
 
 pub const JofPreadFn = jof.PreadFn;
-pub const JofPullFn = jof.PullFn;
-pub const JofSinkFn = jof.SinkFn;
+const JofPullFn = jof.PullFn;
+const JofSinkFn = jof.SinkFn;
 pub const JofInfo = jof.Info;
-pub const JofMemstore = jof.Memstore;
+const JofMemstore = jof.Memstore;
 pub const JofProduceCfg = jof.ProduceCfg;
 pub const jof_memstore_sink = jof.memstoreSink;
 pub const jof_memstore_pread = jof.memstorePread;
@@ -395,7 +395,7 @@ pub const Ra8TileDims = fw_mem.tile_cache.Dims;
 pub const Ra8Tile = fw_mem.tile_cache.Tile;
 pub const Ra8TileDecodeFn = fw_mem.tile_cache.DecodeFn;
 pub const Ra8TileCacheCfg = fw_mem.tile_cache.Cfg;
-pub const Ra8TileCache = fw_mem.Tiles;
+const Ra8TileCache = fw_mem.Tiles;
 
 pub fn fw_tile_cache_init(tc: ?*Ra8TileCache, cfg: ?*const Ra8TileCacheCfg) ra8_err_t {
     const cache = tc orelse return k_ra8_err_null_ptr;

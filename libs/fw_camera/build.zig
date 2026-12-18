@@ -1,18 +1,15 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for the Zig implementation of the `fw_camera` facade and every
-//! backend behind it: the fixed-frame memory source, the CEU capture source,
-//! the JPEG passthrough codec, and the software-JPEG codec. CMake consumes the
-//! installed static library through the unchanged `inc/fw_camera*.h` C ABI.
+//! Build graph for the `fw_camera` facade and its backends: the fixed-frame
+//! memory source, the CEU capture source, the JPEG passthrough codec, and
+//! the software-JPEG codec.
 //!
 //! The archive root is `src/root.zig`: the facade and each backend live in
 //! separate files, so each needs an explicit reference to reach the archive.
 //!
-//! No build options. The link-time seams are `fw_jpeg_sw_encode`, supplied by
-//! `libs/fw_jpeg` on every target, and the Ring-3 CEU HAL plus cache and delay
-//! calls the capture source makes, supplied by `ra8_core_hal`; both were the
-//! same seams the C backends relied on.
+//! No build options. Link-time seams are `fw_jpeg_sw_encode` (`libs/fw_jpeg`)
+//! and the Ring-3 CEU HAL plus cache/delay hooks (`ra8_hal`).
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
@@ -102,13 +99,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
 
-    const internal_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/internal_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    internal_test_module.addImport("implementation", implementation_module);
-    const internal_tests = b.addTest(.{ .root_module = internal_test_module });
+    const internal_tests = b.addTest(.{ .root_module = implementation_module });
 
     const abi_test_module = b.createModule(.{
         .root_source_file = b.path("tests/abi_test.zig"),

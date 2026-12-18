@@ -1,12 +1,9 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for the Zig implementation of the `fw_gfx` rasteriser. CMake
-//! consumes the installed static library through the unchanged
-//! `inc/fw_gfx.h`, `inc/fw_gfx_font.h`, `inc/fw_gfx_tone.h` and
-//! `inc/fw_gfx_dither.h`. No C translation unit is left in the library: the
-//! bundled 8x16 font table joined the archive too, so the descriptor
-//! `fw_gfx_font_8x16` is exported from here.
+//! Build graph for the `fw_gfx` rasteriser: installs the static ABI archive
+//! (including the bundled 8x16 font descriptor `fw_gfx_font_8x16`) and
+//! exports the `fw_gfx` Zig module.
 //!
 //! No build options: nothing in this cluster is configured at compile time.
 
@@ -77,13 +74,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
 
-    const tone_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/tone_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    tone_test_module.addImport("tone", tone_module);
-    const tone_tests = b.addTest(.{ .root_module = tone_test_module });
+    const tone_tests = b.addTest(.{ .root_module = tone_module });
 
     const dither_module = b.createModule(.{
         .root_source_file = b.path("src/internal/dither.zig"),
@@ -91,13 +82,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
 
-    const dither_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/dither_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    dither_test_module.addImport("dither", dither_module);
-    const dither_tests = b.addTest(.{ .root_module = dither_test_module });
+    const dither_tests = b.addTest(.{ .root_module = dither_module });
 
     const font_module = b.createModule(.{
         .root_source_file = b.path("src/fw_gfx_font_abi.zig"),
@@ -105,26 +90,14 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
 
-    const font_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/font_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    font_test_module.addImport("font", font_module);
-    const font_tests = b.addTest(.{ .root_module = font_test_module });
+    const font_tests = b.addTest(.{ .root_module = font_module });
 
-    const text_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/text_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
     const text_implementation_module = b.createModule(.{
         .root_source_file = b.path("src/internal/text.zig"),
         .target = target,
         .optimize = optimize,
     });
-    text_test_module.addImport("implementation", text_implementation_module);
-    const text_tests = b.addTest(.{ .root_module = text_test_module });
+    const text_tests = b.addTest(.{ .root_module = text_implementation_module });
 
     const bind_module = b.createModule(.{
         .root_source_file = b.path("src/internal/bind.zig"),
@@ -132,13 +105,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
 
-    const bind_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/bind_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    bind_test_module.addImport("bind", bind_module);
-    const bind_tests = b.addTest(.{ .root_module = bind_test_module });
+    const bind_tests = b.addTest(.{ .root_module = bind_module });
 
     const surface_module = b.createModule(.{
         .root_source_file = b.path("src/fw_gfx.zig"),

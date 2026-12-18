@@ -1,9 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for the consolidated Zig implementation of `fw_xml` (both
-//! bounded XML writer `inc/fw_xml_writer.h` and strict XML pull reader
-//! `inc/xml.h` as separate archive objects so callers link only what they use).
+//! Build graph for `fw_xml` (both the bounded XML writer and strict XML pull
+//! reader as separate archive objects so callers link only what they use).
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
@@ -59,36 +58,29 @@ pub fn build(b: *std.Build) void {
 
     const test_step = b.step("test", "Run Zig fw_xml writer and reader tests");
 
-    const units = [_]struct { name: []const u8, source: []const u8, root: []const u8 }{
-        .{ .name = "entity", .source = "src/internal/entity.zig", .root = "tests/entity_test.zig" },
-        .{ .name = "name", .source = "src/internal/name.zig", .root = "tests/name_test.zig" },
-        .{ .name = "writer", .source = "src/internal/writer.zig", .root = "tests/writer_test.zig" },
-        .{ .name = "abi", .source = "src/fw_xml_writer_abi.zig", .root = "tests/abi_test.zig" },
-        .{ .name = "xml_abi", .source = "src/xml_reader_abi.zig", .root = "tests/xml_abi_test.zig" },
-    };
-    for (units) |unit| {
-        const under_test = b.createModule(.{
-            .root_source_file = b.path(unit.source),
-            .target = target,
-            .optimize = optimize,
-        });
-        const test_module = b.createModule(.{
-            .root_source_file = b.path(unit.root),
-            .target = target,
-            .optimize = optimize,
-        });
-        if (std.mem.eql(u8, unit.name, "xml_abi")) under_test.addImport("fw_core", core_mod);
-        test_module.addImport(unit.name, under_test);
-        const tests = b.addTest(.{ .root_module = test_module });
-        test_step.dependOn(&b.addRunArtifact(tests).step);
-    }
+    const writer_test_mod = b.createModule(.{
+        .root_source_file = b.path("src/fw_xml_writer_abi.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    const writer_tests = b.addTest(.{ .root_module = writer_test_mod });
+    test_step.dependOn(&b.addRunArtifact(writer_tests).step);
 
-    const xml_c_test_mod = b.createModule(.{
+    const reader_test_mod = b.createModule(.{
+        .root_source_file = b.path("src/xml_reader_abi.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    reader_test_mod.addImport("fw_core", core_mod);
+    const reader_tests = b.addTest(.{ .root_module = reader_test_mod });
+    test_step.dependOn(&b.addRunArtifact(reader_tests).step);
+
+    const xml_compat_test_mod = b.createModule(.{
         .root_source_file = b.path("tests/xml_c_test.zig"),
         .target = target,
         .optimize = optimize,
     });
-    xml_c_test_mod.addImport("fw_xml", xml_mod);
-    const xml_c_tests = b.addTest(.{ .root_module = xml_c_test_mod });
-    test_step.dependOn(&b.addRunArtifact(xml_c_tests).step);
+    xml_compat_test_mod.addImport("fw_xml", xml_mod);
+    const xml_compat_tests = b.addTest(.{ .root_module = xml_compat_test_mod });
+    test_step.dependOn(&b.addRunArtifact(xml_compat_tests).step);
 }

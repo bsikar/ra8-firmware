@@ -9,8 +9,7 @@
 //! `<radialGradient>` + `<stop>` gradient-definition scan, and the public
 //! `ra8_svg_is_svg` / `ra8_svg_image_href` / `ra8_svg_size` / `ra8_svg_render`
 //! entry points. Each shape is dispatched to its rasteriser in the sibling
-//! reflow_svg_*.zig modules. The C TU this module replaces is deleted in the
-//! same commit; the public surface keeps C linkage for the still-C reflow TU.
+//! `reflow_svg_*.zig` modules; the public surface keeps C ABI linkage.
 //! No DOM, no heap. Mirrors slices RA8FW-1233/1234/1235/1236.
 //!
 //! @since 0.1.0

@@ -10,10 +10,8 @@
 //! than whatever the rectangle spans, which is what makes "only visible
 //! tiles are resident" a property of the code rather than a hope.
 //!
-//! The C TU compiled to nothing when `fw_tile_cache.h` was not reachable,
-//! so an app that magnifies only `.rabook` figures never linked `fw_mem`.
-//! The Zig archive keeps that property structurally, exactly like
-//! `zoom_book.zig`: `ra8_tile_cache_*` / `ra8_tile_rect_of_pixels` are
+//! Like `zoom_book.zig`, an app magnifying only `.rabook` figures never
+//! pulls `fw_mem` because `ra8_tile_cache_*` / `ra8_tile_rect_of_pixels` are
 //! referenced only from the `zoom_tile_*` exports, so a consumer that never
 //! calls them never pulls this object out of the archive.
 //!

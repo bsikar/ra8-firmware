@@ -8,9 +8,9 @@ const ls_h = core.types;
 const compositor = core.compositor;
 
 pub const For = core.For;
-pub const RealSeams = core.RealSeams;
-pub const k_longstrip_max_visible_bands = core.k_longstrip_max_visible_bands;
-pub const k_longstrip_max_prefetch = core.k_longstrip_max_prefetch;
+const RealSeams = core.RealSeams;
+const k_longstrip_max_visible_bands = core.k_longstrip_max_visible_bands;
+const k_longstrip_max_prefetch = core.k_longstrip_max_prefetch;
 
 const prod = For(RealSeams);
 

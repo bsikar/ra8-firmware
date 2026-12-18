@@ -10,7 +10,7 @@ pub const Layout = core.Layout;
 pub const Rect = core.Rect;
 pub const Text = core.Text;
 pub const KeyKind = core.KeyKind;
-pub const KeyboardError = core.KeyboardError;
+const KeyboardError = core.KeyboardError;
 
 pub export fn ra8_kbd_layout_init(kb: ?*Layout, frame: ?*const Rect) callconv(.c) u16 {
     return impl.layoutInit(kb, frame);

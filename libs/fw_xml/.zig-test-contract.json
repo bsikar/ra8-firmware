@@ -1,10 +1,7 @@
 {
   "test_roots": [
-    "tests/abi_test.zig",
-    "tests/entity_test.zig",
-    "tests/name_test.zig",
-    "tests/writer_test.zig",
-    "tests/xml_abi_test.zig"
+    "src/fw_xml_writer_abi.zig",
+    "src/xml_reader_abi.zig"
   ],
   "covered_sources": [
     "src/internal/entity.zig",
@@ -13,11 +10,6 @@
     "src/fw_xml_writer_abi.zig",
     "src/xml_decode.zig",
     "src/xml_reader_abi.zig",
-    "tests/abi_test.zig",
-    "tests/entity_test.zig",
-    "tests/name_test.zig",
-    "tests/writer_test.zig",
-    "tests/xml_abi_test.zig",
     "src/xml.zig"
   ],
   "minimum_tests": 59
