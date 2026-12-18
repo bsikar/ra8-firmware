@@ -4,7 +4,7 @@
 //! Unit tests for the xSPI flash program/erase path and WIP/INTS timeout legs.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("hal_part2_compat");
 const xspi_util = @import("xspi_test_util.zig");
 
 const k_xspi_program_lit_xff: u8 = 0xFF;

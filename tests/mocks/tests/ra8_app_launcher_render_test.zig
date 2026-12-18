@@ -4,7 +4,7 @@
 //! Widget-rendered CRC golden of the app-framework chrome + launcher.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("mocks_part2_compat");
 const fw_app = struct {
     pub const appimg = struct {
         pub const Format = struct {

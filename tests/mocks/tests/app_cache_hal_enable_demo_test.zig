@@ -5,7 +5,7 @@
 //! Exercises the `cache_hal_enable_demo` boot sequence and cacheable-SRAM round-trip.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("mocks_part1_compat");
 const hal = @import("ra8_hal");
 
 const k_a_ccr: usize = 0xE000ED14;

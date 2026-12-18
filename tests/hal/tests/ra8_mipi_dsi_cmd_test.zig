@@ -4,7 +4,7 @@
 //! Unit tests for MIPI DSI-2 init, IRQ dispatch and command-mode packets.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("hal_part1_compat");
 
 const k_test_max_return_pkt: u16 = 64;
 const k_test_dcs_soft_reset: u8 = 0x01;

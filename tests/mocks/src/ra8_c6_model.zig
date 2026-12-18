@@ -4,7 +4,7 @@
 //! Implementation of the modelled ESP32-C6 co-processor behind `fw_c6link`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("mocks_src_compat");
 const c6m = @import("c6_model_api").forC(c);
 
 var s_c6: c6m.ra8_c6_model_t = .{};
@@ -95,7 +95,7 @@ export fn ra8_c6_model_emit_boot() callconv(.c) void {
     msg.msg_type = c.RPC_TYPE__Event;
     msg.msg_id = c.RPC_ID__Event_ESPInit;
     msg.payload_case = c.RPC__PAYLOAD_EVENT_ESP_INIT;
-    msg.unnamed_0.event_esp_init = &body;
+    msg.u.event_esp_init = &body;
     internalEmit(&msg);
 }
 
@@ -121,7 +121,7 @@ export fn ra8_c6_model_emit_connected() callconv(.c) void {
     msg.msg_type = c.RPC_TYPE__Event;
     msg.msg_id = c.RPC_ID__Event_StaConnected;
     msg.payload_case = c.RPC__PAYLOAD_EVENT_STA_CONNECTED;
-    msg.unnamed_0.event_sta_connected = &body;
+    msg.u.event_sta_connected = &body;
     internalEmit(&msg);
 }
 
@@ -135,7 +135,7 @@ export fn ra8_c6_model_emit_wifi_event() callconv(.c) void {
     msg.msg_type = c.RPC_TYPE__Event;
     msg.msg_id = c.RPC_ID__Event_WifiEventNoArgs;
     msg.payload_case = c.RPC__PAYLOAD_EVENT_WIFI_EVENT_NO_ARGS;
-    msg.unnamed_0.event_wifi_event_no_args = &body;
+    msg.u.event_wifi_event_no_args = &body;
     internalEmit(&msg);
 }
 
@@ -162,7 +162,7 @@ export fn ra8_c6_model_emit_disconnected() callconv(.c) void {
     msg.msg_type = c.RPC_TYPE__Event;
     msg.msg_id = c.RPC_ID__Event_StaDisconnected;
     msg.payload_case = c.RPC__PAYLOAD_EVENT_STA_DISCONNECTED;
-    msg.unnamed_0.event_sta_disconnected = &body;
+    msg.u.event_sta_disconnected = &body;
     internalEmit(&msg);
 }
 
@@ -182,7 +182,7 @@ export fn ra8_c6_model_emit_scan_done(count: u32) callconv(.c) void {
     msg.msg_type = c.RPC_TYPE__Event;
     msg.msg_id = c.RPC_ID__Event_StaScanDone;
     msg.payload_case = c.RPC__PAYLOAD_EVENT_STA_SCAN_DONE;
-    msg.unnamed_0.event_sta_scan_done = &body;
+    msg.u.event_sta_scan_done = &body;
     internalEmit(&msg);
 }
 
@@ -211,7 +211,7 @@ export fn ra8_c6_model_emit_hollow_events() callconv(.c) void {
     first.msg_type = c.RPC_TYPE__Event;
     first.msg_id = c.RPC_ID__Event_StaConnected;
     first.payload_case = c.RPC__PAYLOAD_EVENT_STA_CONNECTED;
-    first.unnamed_0.event_sta_connected = &connected;
+    first.u.event_sta_connected = &connected;
     internalEmit(&first);
 
     var disconnected: c.RpcEventStaDisconnected = undefined;
@@ -222,7 +222,7 @@ export fn ra8_c6_model_emit_hollow_events() callconv(.c) void {
     second.msg_type = c.RPC_TYPE__Event;
     second.msg_id = c.RPC_ID__Event_StaDisconnected;
     second.payload_case = c.RPC__PAYLOAD_EVENT_STA_DISCONNECTED;
-    second.unnamed_0.event_sta_disconnected = &disconnected;
+    second.u.event_sta_disconnected = &disconnected;
     internalEmit(&second);
 }
 
@@ -244,7 +244,7 @@ export fn ra8_c6_model_emit_inbound_request() callconv(.c) void {
     msg.msg_id = c.RPC_ID__Req_GetCoprocessorFwVersion;
     msg.uid = 1;
     msg.payload_case = c.RPC__PAYLOAD_REQ_GET_COPROCESSOR_FWVERSION;
-    msg.unnamed_0.req_get_coprocessor_fwversion = &body;
+    msg.u.req_get_coprocessor_fwversion = &body;
     internalEmit(&msg);
 }
 
@@ -258,7 +258,7 @@ export fn ra8_c6_model_emit_stray() callconv(.c) void {
     msg.msg_id = c.RPC_ID__Resp_GetCoprocessorFwVersion;
     msg.uid = 1;
     msg.payload_case = c.RPC__PAYLOAD_RESP_GET_COPROCESSOR_FWVERSION;
-    msg.unnamed_0.resp_get_coprocessor_fwversion = &body;
+    msg.u.resp_get_coprocessor_fwversion = &body;
     internalEmit(&msg);
 }
 
@@ -301,7 +301,7 @@ fn internalBare(out: *c.Rpc, req_id: u32, body: *c.RpcRespWifiStart, resp: i32) 
         },
         else => return false,
     }
-    out.unnamed_0.resp_wifi_start = body;
+    out.u.resp_wifi_start = body;
     return true;
 }
 
@@ -309,7 +309,7 @@ fn internalTakeConfig(body: *const c.RpcReqWifiSetConfig) void {
     s_c6.ssid_len = 0;
     s_c6.pass_len = 0;
     const cfg = body.cfg orelse return;
-    const sta = cfg.*.unnamed_0.sta orelse return;
+    const sta = cfg.*.u.sta orelse return;
     s_c6.ssid_len = c.priv_c6link_copy_str(&s_c6.ssid, s_c6.ssid.len, &sta.*.ssid);
     s_c6.pass_len = c.priv_c6link_copy_str(&s_c6.pass, s_c6.pass.len, &sta.*.password);
     assertCond(sta.*.threshold != null, "sta->threshold");
@@ -329,7 +329,7 @@ fn internalApAnswer(out: *c.Rpc, resp: i32) void {
     s_rich.ap.ap_record = &s_rich.rec;
     out.msg_id = c.RPC_ID__Resp_WifiStaGetApInfo;
     out.payload_case = c.RPC__PAYLOAD_RESP_WIFI_STA_GET_AP_INFO;
-    out.unnamed_0.resp_wifi_sta_get_ap_info = &s_rich.ap;
+    out.u.resp_wifi_sta_get_ap_info = &s_rich.ap;
 }
 
 fn internalRichAnswer(out: *c.Rpc, req_id: u32, resp: i32) bool {
@@ -350,7 +350,7 @@ fn internalRichAnswer(out: *c.Rpc, req_id: u32, resp: i32) bool {
         s_rich.fw.idf_target.len = 7;
         out.msg_id = c.RPC_ID__Resp_GetCoprocessorFwVersion;
         out.payload_case = c.RPC__PAYLOAD_RESP_GET_COPROCESSOR_FWVERSION;
-        out.unnamed_0.resp_get_coprocessor_fwversion = &s_rich.fw;
+        out.u.resp_get_coprocessor_fwversion = &s_rich.fw;
         return true;
     }
     if (req_id == c.RPC_ID__Req_GetMACAddress) {
@@ -360,7 +360,7 @@ fn internalRichAnswer(out: *c.Rpc, req_id: u32, resp: i32) bool {
         s_rich.mac.mac.len = s_rich.octets.len;
         out.msg_id = c.RPC_ID__Resp_GetMACAddress;
         out.payload_case = c.RPC__PAYLOAD_RESP_GET_MAC_ADDRESS;
-        out.unnamed_0.resp_get_mac_address = &s_rich.mac;
+        out.u.resp_get_mac_address = &s_rich.mac;
         return true;
     }
     if (req_id != c.RPC_ID__Req_WifiStaGetApInfo) {
@@ -407,7 +407,7 @@ fn internalScanAnswer(out: *c.Rpc, req: *const c.Rpc, resp: i32) bool {
         s_rich.scan_start.resp = resp;
         out.msg_id = c.RPC_ID__Resp_WifiScanStart;
         out.payload_case = c.RPC__PAYLOAD_RESP_WIFI_SCAN_START;
-        out.unnamed_0.resp_wifi_scan_start = &s_rich.scan_start;
+        out.u.resp_wifi_scan_start = &s_rich.scan_start;
         return true;
     }
     if (req_id == c.RPC_ID__Req_WifiScanGetApNum) {
@@ -416,14 +416,14 @@ fn internalScanAnswer(out: *c.Rpc, req: *const c.Rpc, resp: i32) bool {
         s_rich.scan_num.number = if (s_c6.scan_empty) 0 else @intCast(c6m.k_c6m_scan_count);
         out.msg_id = c.RPC_ID__Resp_WifiScanGetApNum;
         out.payload_case = c.RPC__PAYLOAD_RESP_WIFI_SCAN_GET_AP_NUM;
-        out.unnamed_0.resp_wifi_scan_get_ap_num = &s_rich.scan_num;
+        out.u.resp_wifi_scan_get_ap_num = &s_rich.scan_num;
         return true;
     }
     if (req_id != c.RPC_ID__Req_WifiScanGetApRecords) {
         return false;
     }
     internalFillScanAp();
-    const asked: i32 = if (req.unnamed_0.req_wifi_scan_get_ap_records) |r| r.*.number else 0;
+    const asked: i32 = if (req.u.req_wifi_scan_get_ap_records) |r| r.*.number else 0;
     const avail: usize = if (s_c6.scan_empty) 0 else c6m.k_c6m_scan_count;
     const give: usize = if (asked > 0 and @as(usize, @intCast(asked)) < avail) @intCast(asked) else avail;
     c.rpc__resp__wifi_scan_get_ap_records__init(&s_rich.scan_recs);
@@ -433,7 +433,7 @@ fn internalScanAnswer(out: *c.Rpc, req: *const c.Rpc, resp: i32) bool {
     s_rich.scan_recs.ap_records = if (give > 0) @ptrCast(&s_rich.scan_ptrs[0]) else null;
     out.msg_id = c.RPC_ID__Resp_WifiScanGetApRecords;
     out.payload_case = c.RPC__PAYLOAD_RESP_WIFI_SCAN_GET_AP_RECORDS;
-    out.unnamed_0.resp_wifi_scan_get_ap_records = &s_rich.scan_recs;
+    out.u.resp_wifi_scan_get_ap_records = &s_rich.scan_recs;
     return true;
 }
 
@@ -474,7 +474,7 @@ fn internalFeatureAnswer(out: *c.Rpc, req: *const c.Rpc, resp: i32) bool {
     }
     c.rpc__resp__feature_control__init(&s_rich.feature_ctl);
     var verdict: i32 = resp;
-    if (req.unnamed_0.req_feature_control) |body| {
+    if (req.u.req_feature_control) |body| {
         s_rich.feature_ctl.feature = body.*.feature;
         s_rich.feature_ctl.command = body.*.command;
         s_rich.feature_ctl.option = body.*.option;
@@ -490,7 +490,7 @@ fn internalFeatureAnswer(out: *c.Rpc, req: *const c.Rpc, resp: i32) bool {
     s_rich.feature_ctl.resp = verdict;
     out.msg_id = c.RPC_ID__Resp_FeatureControl;
     out.payload_case = c.RPC__PAYLOAD_RESP_FEATURE_CONTROL;
-    out.unnamed_0.resp_feature_control = &s_rich.feature_ctl;
+    out.u.resp_feature_control = &s_rich.feature_ctl;
     return true;
 }
 
@@ -511,7 +511,7 @@ fn internalAnswer(req: *const c.Rpc) void {
     out.uid = if (s_c6.wrong_uid) (req.uid + 1) else req.uid;
 
     if (req_id == c.RPC_ID__Req_WifiSetConfig) {
-        if (req.unnamed_0.req_wifi_set_config) |cfg_req| {
+        if (req.u.req_wifi_set_config) |cfg_req| {
             internalTakeConfig(cfg_req);
         }
     }

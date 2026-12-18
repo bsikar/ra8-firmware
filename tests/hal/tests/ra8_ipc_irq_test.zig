@@ -4,7 +4,7 @@
 //! Unit tests for ra8_ipc dispatch, per-event IRQ decode, NMI, and ISR registration.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("hal_part1_compat");
 
 const k_ipc_ch_unset: u8 = 0xFF;
 const k_ra8_ipc_test_ch_first: u8 = 0;
@@ -92,9 +92,9 @@ test "ipc attach + dispatch message" {
     );
     const reg = c.ra8_ipc_channel(k_ra8_ipc_test_ch_first);
     try std.testing.expect(reg != null);
-    reg.*.CLR = 0;
-    reg.*.STA = @as(u32, c.k_ra8_ipc_sta_mask_rdy) | 0x01;
-    reg.*.RXD = k_ra8_ipc_test_msg_b;
+    reg.?.*.CLR = 0;
+    reg.?.*.STA = @as(u32, c.k_ra8_ipc_sta_mask_rdy) | 0x01;
+    reg.?.*.RXD = k_ra8_ipc_test_msg_b;
     c.ra8_ipc_dispatch(k_ra8_ipc_test_ch_first);
     try std.testing.expectEqual(@as(u32, 1), s_ipc_cb_count);
     try std.testing.expectEqual(k_ra8_ipc_test_ch_first, s_ipc_cb_last_channel);
@@ -103,7 +103,7 @@ test "ipc attach + dispatch message" {
     try std.testing.expect((s_ipc_cb_last_event_mask & @as(u32, c.k_ra8_ipc_event_irq0)) != 0);
     try std.testing.expectEqual(k_ra8_ipc_test_attr_ctx, @intFromPtr(s_ipc_cb_last_ctx));
     const expected_clr: u32 = 1 | @as(u32, c.k_ra8_ipc_clr_mask_rst);
-    try std.testing.expectEqual(expected_clr, reg.*.CLR);
+    try std.testing.expectEqual(expected_clr, reg.?.*.CLR);
 }
 
 test "ipc dispatch without callback is safe" {
@@ -114,7 +114,7 @@ test "ipc dispatch without callback is safe" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ipc_init(&cfg));
     const reg = c.ra8_ipc_channel(k_ra8_ipc_test_ch_mid);
     try std.testing.expect(reg != null);
-    reg.*.STA = 0x01;
+    reg.?.*.STA = 0x01;
     c.ra8_ipc_dispatch(k_ra8_ipc_test_ch_mid);
     try std.testing.expectEqual(@as(u32, 0), s_ipc_cb_count);
 }
@@ -139,7 +139,7 @@ test "ipc per-event handler fires per line" {
 
     const reg = c.ra8_ipc_channel(k_ra8_ipc_test_ch_first);
     try std.testing.expect(reg != null);
-    reg.*.STA = c.k_ra8_ipc_sta_mask_irq_all;
+    reg.?.*.STA = c.k_ra8_ipc_sta_mask_irq_all;
     c.ra8_ipc_dispatch(k_ra8_ipc_test_ch_first);
     try std.testing.expectEqual(@as(u32, c.k_ra8_ipc_irq_event_count), s_ipc_irq_cb_count);
     try std.testing.expectEqual(k_ra8_ipc_test_irq_ctx, @intFromPtr(s_ipc_irq_cb_last_ctx));
@@ -174,22 +174,22 @@ test "ipc nmi send/clear/status" {
     prep();
     const nmi = c.ra8_ipc_nmi(0);
     try std.testing.expect(nmi != null);
-    nmi.*.NMISET = 0;
-    nmi.*.NMISTA = 0;
+    nmi.?.*.NMISET = 0;
+    nmi.?.*.NMISTA = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ipc_nmi_send(0));
-    try std.testing.expectEqual(@as(u32, c.k_ra8_ipc_nmi_mask_bit), nmi.*.NMISET);
+    try std.testing.expectEqual(@as(u32, c.k_ra8_ipc_nmi_mask_bit), nmi.?.*.NMISET);
 
-    nmi.*.NMISTA = c.k_ra8_ipc_nmi_mask_bit;
+    nmi.?.*.NMISTA = c.k_ra8_ipc_nmi_mask_bit;
     var pending: bool = false;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ipc_nmi_get_status(0, &pending));
     try std.testing.expect(pending);
-    nmi.*.NMISTA = 0;
+    nmi.?.*.NMISTA = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ipc_nmi_get_status(0, &pending));
     try std.testing.expect(!pending);
 
-    nmi.*.NMICLR = 0;
+    nmi.?.*.NMICLR = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ipc_nmi_clear(0));
-    try std.testing.expectEqual(@as(u32, c.k_ra8_ipc_nmi_mask_bit), nmi.*.NMICLR);
+    try std.testing.expectEqual(@as(u32, c.k_ra8_ipc_nmi_mask_bit), nmi.?.*.NMICLR);
 
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_ipc_nmi_send(k_ra8_ipc_test_unit_bad));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_ipc_nmi_clear(k_ra8_ipc_test_unit_bad));
@@ -205,15 +205,15 @@ test "ipc nmi dispatch invokes callback" {
     );
     const nmi = c.ra8_ipc_nmi(1);
     try std.testing.expect(nmi != null);
-    nmi.*.NMISTA = c.k_ra8_ipc_nmi_mask_bit;
-    nmi.*.NMICLR = 0;
+    nmi.?.*.NMISTA = c.k_ra8_ipc_nmi_mask_bit;
+    nmi.?.*.NMICLR = 0;
     c.ra8_ipc_dispatch_nmi(1);
     try std.testing.expectEqual(@as(u32, 1), s_ipc_nmi_cb_count);
     try std.testing.expectEqual(@as(u8, 1), s_ipc_nmi_cb_last_unit);
     try std.testing.expectEqual(k_ra8_ipc_test_nmi_ctx, @intFromPtr(s_ipc_nmi_cb_last_ctx));
-    try std.testing.expectEqual(@as(u32, c.k_ra8_ipc_nmi_mask_bit), nmi.*.NMICLR);
+    try std.testing.expectEqual(@as(u32, c.k_ra8_ipc_nmi_mask_bit), nmi.?.*.NMICLR);
 
-    nmi.*.NMISTA = 0;
+    nmi.?.*.NMISTA = 0;
     c.ra8_ipc_dispatch_nmi(1);
     try std.testing.expectEqual(@as(u32, 1), s_ipc_nmi_cb_count);
 

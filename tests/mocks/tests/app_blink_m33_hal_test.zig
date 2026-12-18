@@ -5,7 +5,7 @@
 //! Exercises `blink_m33_hal_step()` against the `ra8_fake_mmap` peripheral-RAM backing.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("mocks_part1_compat");
 const blink = @import("blink_m33_hal");
 
 const k_blink_sibling_pin: u32 = 3;
@@ -40,7 +40,7 @@ test "blink_m33_hal: step from low drives LED1 high" {
     const led_pin = pinPin(c.k_ra8_pin_led1);
     const reg = c.ra8_port(pinPort(c.k_ra8_pin_led1));
     try std.testing.expect(reg != null);
-    try std.testing.expectEqual(pdrMask(led_pin) | podrMask(led_pin), reg.*.PCNTR1);
+    try std.testing.expectEqual(pdrMask(led_pin) | podrMask(led_pin), reg.?.PCNTR1);
 }
 
 test "blink_m33_hal: step from high drives LED1 low" {
@@ -52,7 +52,7 @@ test "blink_m33_hal: step from high drives LED1 low" {
     const led_pin = pinPin(c.k_ra8_pin_led1);
     const reg = c.ra8_port(pinPort(c.k_ra8_pin_led1));
     try std.testing.expect(reg != null);
-    try std.testing.expectEqual(pdrMask(led_pin), reg.*.PCNTR1);
+    try std.testing.expectEqual(pdrMask(led_pin), reg.?.PCNTR1);
 }
 
 test "blink_m33_hal: step preserves a sibling pin" {
@@ -60,7 +60,7 @@ test "blink_m33_hal: step preserves a sibling pin" {
 
     const reg = c.ra8_port(pinPort(c.k_ra8_pin_led1));
     try std.testing.expect(reg != null);
-    reg.*.PCNTR1 = pdrMask(k_blink_sibling_pin) | podrMask(k_blink_sibling_pin);
+    reg.?.PCNTR1 = pdrMask(k_blink_sibling_pin) | podrMask(k_blink_sibling_pin);
 
     _ = blink.step(c.k_ra8_level_low);
 
@@ -69,7 +69,7 @@ test "blink_m33_hal: step preserves a sibling pin" {
         podrMask(k_blink_sibling_pin) |
         pdrMask(led_pin) |
         podrMask(led_pin);
-    try std.testing.expectEqual(expected, reg.*.PCNTR1);
+    try std.testing.expectEqual(expected, reg.?.PCNTR1);
 }
 
 test "blink_m33_hal: bounded blink loop alternates LED1" {
@@ -89,6 +89,6 @@ test "blink_m33_hal: bounded blink loop alternates LED1" {
             level,
         );
         const expected = if (expect_high) (pdrMask(led_pin) | podrMask(led_pin)) else pdrMask(led_pin);
-        try std.testing.expectEqual(expected, reg.*.PCNTR1);
+        try std.testing.expectEqual(expected, reg.?.PCNTR1);
     }
 }

@@ -40,35 +40,65 @@ fn makeTranslator(
     return translator;
 }
 
+pub fn createHalMocksCommonCompatModuleWithFwCore(
+    b: *std.Build,
+    target: std.Build.ResolvedTarget,
+    optimize: std.lang.Optimize,
+    fw_core_mod: *std.Build.Module,
+) *std.Build.Module {
+    const soc_ra8_mod = b.dependency("soc_ra8", .{}).module("soc_ra8");
+    const common_mod = b.createModule(.{
+        .root_source_file = b.path("support/zig/hal_mocks_common_compat.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    common_mod.addImport("fw_core", fw_core_mod);
+    common_mod.addImport("soc_ra8", soc_ra8_mod);
+    return common_mod;
+}
+
+pub fn createHalMocksCommonCompatModule(
+    b: *std.Build,
+    target: std.Build.ResolvedTarget,
+    optimize: std.lang.Optimize,
+) *std.Build.Module {
+    const fw_core_mod = b.dependency("fw_core", .{
+        .target = target,
+        .optimize = optimize,
+    }).module("fw_core");
+    return createHalMocksCommonCompatModuleWithFwCore(b, target, optimize, fw_core_mod);
+}
+
+fn mocksSrcCompatModule(
+    b: *std.Build,
+    target: std.Build.ResolvedTarget,
+    optimize: std.lang.Optimize,
+    c6proto: *std.Build.Dependency,
+) *std.Build.Module {
+    const common_mod = createHalMocksCommonCompatModule(b, target, optimize);
+    const soc_ra8_mod = b.dependency("soc_ra8", .{}).module("soc_ra8");
+    const rpc_types_mod = b.createModule(.{
+        .root_source_file = c6proto.path("src/rpc_compat_types.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    const compat_mod = b.createModule(.{
+        .root_source_file = b.path("support/zig/mocks_src_compat.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    compat_mod.addImport("hal_mocks_common_compat", common_mod);
+    compat_mod.addImport("soc_ra8", soc_ra8_mod);
+    compat_mod.addImport("rpc_compat_types", rpc_types_mod);
+    return compat_mod;
+}
+
 pub fn buildTestMocksLib(
     b: *std.Build,
     target: std.Build.ResolvedTarget,
     optimize: std.lang.Optimize,
     c6proto: *std.Build.Dependency,
 ) *std.Build.Step.Compile {
-    const translator = makeTranslator(b, target, optimize, "ra8_test_mocks_c",
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include <stdbool.h>
-        \\#include "ra8_attributes.h"
-        \\#include "ra8_dma.h"
-        \\#include "ra8_dmac_regs.h"
-        \\#include "ra8_elc_regs.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_irq.h"
-        \\#include "ra8_fake_mmio.h"
-        \\#include "ra8_fake_time.h"
-        \\#include "ra8_fake_world.h"
-        \\#include "ra8_fake_xspi_flash.h"
-        \\#include "ra8_hw_err.h"
-        \\#include "ra8_isr.h"
-        \\#include "ra8_time.h"
-        \\#include "ra8_xspi.h"
-        \\#include "ra8_ospi_regs.h"
-        \\#include "ra8_xspi_internal.h"
-        \\
-    , c6proto);
-
     const mod = b.createModule(.{
         .root_source_file = b.path("mocks/src/root.zig"),
         .target = target,
@@ -76,7 +106,7 @@ pub fn buildTestMocksLib(
         .link_libc = true,
         .sanitize_c = .off,
     });
-    mod.addImport("c", translator.mod);
+    mod.addImport("mocks_src_compat", mocksSrcCompatModule(b, target, optimize, c6proto));
     mod.pic = true;
 
     const lib = b.addLibrary(.{
@@ -96,16 +126,8 @@ pub fn buildFakeMmapObj(
     under_asan: bool,
 ) *std.Build.Step.Compile {
     const obj_name = if (under_asan) "ra8_fake_mmap_asan" else "ra8_fake_mmap";
-    const translator = makeTranslator(b, target, optimize, obj_name,
-        \\#define _GNU_SOURCE
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include <sys/mman.h>
-        \\#include "ra8_board_memmap.h"
-        \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_target_model.h"
-        \\
-    , c6proto);
+    const opts = b.addOptions();
+    opts.addOption(bool, "under_asan", under_asan);
 
     const mod = b.createModule(.{
         .root_source_file = b.path("mocks/src/ra8_fake_mmap.zig"),
@@ -114,7 +136,8 @@ pub fn buildFakeMmapObj(
         .link_libc = true,
         .sanitize_c = .off,
     });
-    mod.addImport("c", translator.mod);
+    mod.addImport("mocks_src_compat", mocksSrcCompatModule(b, target, optimize, c6proto));
+    mod.addImport("fake_mmap_options", opts.createModule());
     mod.pic = true;
 
     return b.addObject(.{
@@ -130,13 +153,12 @@ pub fn buildLxNorFakeRamLib(
     c6proto: *std.Build.Dependency,
     ra8_levelx: *std.Build.Dependency,
 ) *std.Build.Step.Compile {
-    const translator = makeTranslator(b, target, optimize, "lx_nor_fake_ram_c",
-        \\#include "lx_api.h"
-        \\#include "lx_nor_fake_ram.h"
-        \\
-    , c6proto);
-    translator.defineCMacro("LX_STANDALONE_ENABLE", "1");
-    translator.addIncludePath(ra8_levelx.namedWriteFiles("lx_headers").getDirectory());
+    _ = c6proto;
+    const lx_abi_mod = b.createModule(.{
+        .root_source_file = ra8_levelx.path("src/lx_abi_types.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
 
     const mod = b.createModule(.{
         .root_source_file = b.path("mocks/src/lx_nor_fake_ram.zig"),
@@ -145,7 +167,7 @@ pub fn buildLxNorFakeRamLib(
         .link_libc = true,
         .sanitize_c = .off,
     });
-    mod.addImport("c", translator.mod);
+    mod.addImport("lx_abi_types", lx_abi_mod);
     mod.pic = true;
 
     const lib = b.addLibrary(.{
@@ -175,19 +197,6 @@ pub fn buildC6ModelLib(
     optimize: std.lang.Optimize,
     c6proto: *std.Build.Dependency,
 ) *std.Build.Step.Compile {
-    const translator = makeTranslator(b, target, optimize, "ra8_c6_model_c",
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include <stdbool.h>
-        \\#include "fw_c6link.h"
-        \\#include "fw_c6link_internal.h"
-        \\#include "fw_c6link_wifi.h"
-        \\#include "ra8_err.h"
-        \\
-    , c6proto);
-    translator.addIncludePath(b.path("../libs/fw_c6link/inc"));
-    translator.addIncludePath(b.path("../libs/fw_c6link/src"));
-
     const mod = b.createModule(.{
         .root_source_file = b.path("mocks/src/ra8_c6_model.zig"),
         .target = target,
@@ -195,7 +204,7 @@ pub fn buildC6ModelLib(
         .link_libc = true,
         .sanitize_c = .off,
     });
-    mod.addImport("c", translator.mod);
+    mod.addImport("mocks_src_compat", mocksSrcCompatModule(b, target, optimize, c6proto));
     mod.addImport("c6_model_api", c6ModelApiModule(b, target, optimize));
     mod.pic = true;
 

@@ -4,7 +4,7 @@
 //! Unit tests for the LPM + clock-domain wrapper (ra8_pwr.c).
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("hal_part2_compat");
 
 const k_t_wupen0_pattern: u32 = 0xDEADBEEF;
 const k_t_wupen1_pattern: u32 = 0xCAFEBABE;

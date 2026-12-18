@@ -4,7 +4,7 @@
 //! DMA, async, and MC/DC tests for the SCI_B driver (ra8_sci.c).
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("hal_part2_compat");
 const fake_dma = @import("fake_dma.zig").forC(c);
 
 const k_t_dma_ch_unset: u8 = 0xFF;

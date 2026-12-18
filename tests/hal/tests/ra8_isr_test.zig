@@ -4,7 +4,7 @@
 //! Unit tests for the NVIC + ICU IELSR allocator (ra8_isr.c).
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("hal_part1_compat");
 
 const k_isr_handler_marker: i32 = 0xBEEF;
 const k_isr_slot_out_of_range: u16 = 500;
@@ -58,7 +58,7 @@ test "ra8_isr_register: first registration gets slot 0" {
 
     const ielsr = c.ra8_icu_ielsr(0);
     try std.testing.expect(ielsr != null);
-    try std.testing.expectEqual(@as(u32, 0x50), ielsr.* & @as(u32, c.k_ra8_ielsr_iels_mask));
+    try std.testing.expectEqual(@as(u32, 0x50), ielsr.?.* & @as(u32, c.k_ra8_ielsr_iels_mask));
 }
 
 test "ra8_isr_register: NULL handler rejected" {
@@ -166,16 +166,16 @@ test "ra8_isr_set_dtc: arm sets DTCE, disarm clears it, IELS kept" {
 
     const ielsr = c.ra8_icu_ielsr(slot);
     try std.testing.expect(ielsr != null);
-    try std.testing.expectEqual(@as(u32, 0xCC), ielsr.* & @as(u32, c.k_ra8_ielsr_iels_mask));
-    try std.testing.expectEqual(@as(u32, 0), ielsr.* & @as(u32, c.k_ra8_ielsr_dtce_mask));
+    try std.testing.expectEqual(@as(u32, 0xCC), ielsr.?.* & @as(u32, c.k_ra8_ielsr_iels_mask));
+    try std.testing.expectEqual(@as(u32, 0), ielsr.?.* & @as(u32, c.k_ra8_ielsr_dtce_mask));
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_isr_set_dtc(slot, true));
-    try std.testing.expect((ielsr.* & @as(u32, c.k_ra8_ielsr_dtce_mask)) != 0);
-    try std.testing.expectEqual(@as(u32, 0xCC), ielsr.* & @as(u32, c.k_ra8_ielsr_iels_mask));
+    try std.testing.expect((ielsr.?.* & @as(u32, c.k_ra8_ielsr_dtce_mask)) != 0);
+    try std.testing.expectEqual(@as(u32, 0xCC), ielsr.?.* & @as(u32, c.k_ra8_ielsr_iels_mask));
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_isr_set_dtc(slot, false));
-    try std.testing.expectEqual(@as(u32, 0), ielsr.* & @as(u32, c.k_ra8_ielsr_dtce_mask));
-    try std.testing.expectEqual(@as(u32, 0xCC), ielsr.* & @as(u32, c.k_ra8_ielsr_iels_mask));
+    try std.testing.expectEqual(@as(u32, 0), ielsr.?.* & @as(u32, c.k_ra8_ielsr_dtce_mask));
+    try std.testing.expectEqual(@as(u32, 0xCC), ielsr.?.* & @as(u32, c.k_ra8_ielsr_iels_mask));
 }
 
 test "ra8_isr_set_dtc: IR status flag preserved across arm/disarm" {
@@ -187,17 +187,17 @@ test "ra8_isr_set_dtc: IR status flag preserved across arm/disarm" {
 
     const ielsr = c.ra8_icu_ielsr(slot);
     try std.testing.expect(ielsr != null);
-    ielsr.* |= @as(u32, c.k_ra8_ielsr_ir_mask);
+    ielsr.?.* |= @as(u32, c.k_ra8_ielsr_ir_mask);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_isr_set_dtc(slot, true));
-    try std.testing.expect((ielsr.* & @as(u32, c.k_ra8_ielsr_dtce_mask)) != 0);
-    try std.testing.expect((ielsr.* & @as(u32, c.k_ra8_ielsr_ir_mask)) != 0);
-    try std.testing.expectEqual(@as(u32, 0x33), ielsr.* & @as(u32, c.k_ra8_ielsr_iels_mask));
+    try std.testing.expect((ielsr.?.* & @as(u32, c.k_ra8_ielsr_dtce_mask)) != 0);
+    try std.testing.expect((ielsr.?.* & @as(u32, c.k_ra8_ielsr_ir_mask)) != 0);
+    try std.testing.expectEqual(@as(u32, 0x33), ielsr.?.* & @as(u32, c.k_ra8_ielsr_iels_mask));
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_isr_set_dtc(slot, false));
-    try std.testing.expectEqual(@as(u32, 0), ielsr.* & @as(u32, c.k_ra8_ielsr_dtce_mask));
-    try std.testing.expect((ielsr.* & @as(u32, c.k_ra8_ielsr_ir_mask)) != 0);
-    try std.testing.expectEqual(@as(u32, 0x33), ielsr.* & @as(u32, c.k_ra8_ielsr_iels_mask));
+    try std.testing.expectEqual(@as(u32, 0), ielsr.?.* & @as(u32, c.k_ra8_ielsr_dtce_mask));
+    try std.testing.expect((ielsr.?.* & @as(u32, c.k_ra8_ielsr_ir_mask)) != 0);
+    try std.testing.expectEqual(@as(u32, 0x33), ielsr.?.* & @as(u32, c.k_ra8_ielsr_iels_mask));
 }
 
 test "ra8_isr_set_dtc: rejects out-of-range and unregistered slots" {

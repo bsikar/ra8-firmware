@@ -4,7 +4,7 @@
 //! Scan-group / comparator / oversample tests for adc.c (ADC_B driver).
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("hal_part1_compat");
 
 const k_adc_second_channel: u8 = 5;
 const k_adc_code_ch0: u16 = 0x0111;
@@ -62,7 +62,7 @@ test "adc scan-group: configure happy" {
     try std.testing.expect((c.ra8_adc_b_adsger().* & expected) == expected);
 
     for (0..cfg.num_channels) |i| {
-        const chcr = c.ra8_adc_b_adchcr(cfg.channels[i]).*;
+        const chcr = c.ra8_adc_b_adchcr(cfg.channels[i]).?.*;
         const sg = (chcr & c.k_ra8_adchcr_mask_sgsel) >> @intCast(c.k_ra8_adchcr_bit_sgsel);
         const cs = (chcr & c.k_ra8_adchcr_mask_cnvcs) >> @intCast(c.k_ra8_adchcr_bit_cnvcs);
         try std.testing.expectEqual(
@@ -132,11 +132,11 @@ test "adc scan-group: start/stop sets ADSTR" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_adc_init());
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_adc_start_group(k_ra8_adc_test_group_one));
     try std.testing.expect(
-        (c.ra8_adc_b_adstr(k_ra8_adc_test_group_one).* & c.k_ra8_adstr_mask_adst) != 0,
+        (c.ra8_adc_b_adstr(k_ra8_adc_test_group_one).?.* & c.k_ra8_adstr_mask_adst) != 0,
     );
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_adc_stop_group(k_ra8_adc_test_group_one));
     try std.testing.expect(
-        (c.ra8_adc_b_adstr(k_ra8_adc_test_group_one).* & c.k_ra8_adstr_mask_adst) == 0,
+        (c.ra8_adc_b_adstr(k_ra8_adc_test_group_one).?.* & c.k_ra8_adstr_mask_adst) == 0,
     );
     try std.testing.expect(
         (c.ra8_adc_b_adstopr().* & (c.k_ra8_adstopr_mask_adstop0 | c.k_ra8_adstopr_mask_adstop1)) != 0,
@@ -162,9 +162,9 @@ test "adc scan-group: read multi-channel results" {
         c.ra8_adc_configure_scan_group(k_ra8_adc_test_group_one, &cfg),
     );
 
-    c.ra8_adc_b_addr(cfg.channels[0]).* = k_adc_code_ch0;
-    c.ra8_adc_b_addr(cfg.channels[1]).* = k_adc_code_ch1;
-    c.ra8_adc_b_addr(cfg.channels[2]).* = k_adc_code_ch2;
+    c.ra8_adc_b_addr(cfg.channels[0]).?.* = k_adc_code_ch0;
+    c.ra8_adc_b_addr(cfg.channels[1]).?.* = k_adc_code_ch1;
+    c.ra8_adc_b_addr(cfg.channels[2]).?.* = k_adc_code_ch2;
 
     var buf: [8]u16 = @splat(0);
     var count: u8 = 0;
@@ -182,7 +182,7 @@ test "adc scan-group: read rejects null/oor/unconfigured" {
     c.ra8_fake_mmap_reset();
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_adc_init());
-    var buf: u16 = 0;
+    var buf = [_]u16{0};
     var count: u8 = 0;
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
@@ -243,7 +243,7 @@ test "adc compare-window: programs ADCMPTBR/MDR/ENR" {
         ),
     );
 
-    const tbl = c.ra8_adc_b_adcmptbr(k_ra8_adc_test_cmp_table).*;
+    const tbl = c.ra8_adc_b_adcmptbr(k_ra8_adc_test_cmp_table).?.*;
     const low = (tbl & c.k_ra8_adcmptbr_mask_low) >> @intCast(c.k_ra8_adcmptbr_bit_low);
     const high = (tbl & c.k_ra8_adcmptbr_mask_high) >> @intCast(c.k_ra8_adcmptbr_bit_high);
     try std.testing.expectEqual(@as(u32, k_ra8_adc_test_window_low), low);
@@ -252,14 +252,14 @@ test "adc compare-window: programs ADCMPTBR/MDR/ENR" {
         (c.ra8_adc_b_adcmpenr().* & (@as(u32, 1) << @intCast(k_ra8_adc_test_cmp_table))) != 0,
     );
 
-    const mdr0 = c.ra8_adc_b_adcmpmdr(0).*;
+    const mdr0 = c.ra8_adc_b_adcmpmdr(0).?.*;
     const shift: u32 = @as(u32, k_ra8_adc_test_cmp_table) * @as(u32, c.k_ra8_adcmpmd_field_step);
     try std.testing.expectEqual(
         @as(u32, c.k_ra8_adcmpmd_inside),
         (mdr0 >> @intCast(shift)) & 0x3,
     );
 
-    const opcrb = c.ra8_adc_b_addopcrb(k_ra8_adc_test_cmp_table).*;
+    const opcrb = c.ra8_adc_b_addopcrb(k_ra8_adc_test_cmp_table).?.*;
     try std.testing.expect((opcrb & c.k_ra8_addopcrb_mask_cmptblem) != 0);
 }
 
@@ -289,7 +289,7 @@ test "adc oversampling: AVEMD/ADC encoding" {
         c.k_ra8_ok,
         c.ra8_adc_set_oversampling(k_ra8_adc_test_ch_valid, c.k_ra8_adc_oversample_16x),
     );
-    const opcrb = c.ra8_adc_b_addopcrb(k_ra8_adc_test_ch_valid).*;
+    const opcrb = c.ra8_adc_b_addopcrb(k_ra8_adc_test_ch_valid).?.*;
     try std.testing.expectEqual(
         @as(u32, c.k_ra8_avemd_average),
         (opcrb & c.k_ra8_addopcrb_mask_avemd) >> @intCast(c.k_ra8_addopcrb_bit_avemd),
@@ -303,7 +303,7 @@ test "adc oversampling: AVEMD/ADC encoding" {
         c.k_ra8_ok,
         c.ra8_adc_set_oversampling(k_ra8_adc_test_ch_valid, c.k_ra8_adc_oversample_off),
     );
-    const opcrb_after = c.ra8_adc_b_addopcrb(k_ra8_adc_test_ch_valid).*;
+    const opcrb_after = c.ra8_adc_b_addopcrb(k_ra8_adc_test_ch_valid).?.*;
     try std.testing.expectEqual(
         @as(u32, c.k_ra8_avemd_off),
         opcrb_after & c.k_ra8_addopcrb_mask_avemd,
@@ -370,8 +370,8 @@ test "adc header accessors: out-of-range guard legs" {
         @as(usize, c.k_ra8_adc_b_off_adcmpmdr1) - @as(usize, c.k_ra8_adc_b_off_adcmpmdr0),
         @intFromPtr(mdr1) - @intFromPtr(mdr0),
     );
-    mdr1.* = k_ra8_adc_test_mdr1_sentinel;
-    try std.testing.expectEqual(k_ra8_adc_test_mdr1_sentinel, mdr1.*);
+    mdr1.?.* = k_ra8_adc_test_mdr1_sentinel;
+    try std.testing.expectEqual(k_ra8_adc_test_mdr1_sentinel, mdr1.?.*);
     try std.testing.expect(c.ra8_adc_b_adcmpmdr(k_ra8_adc_test_cmpmdr_oor) == null);
 
     try std.testing.expect(c.ra8_adc_b_adcmptbr(k_ra8_adc_test_cmptbr_oor) == null);

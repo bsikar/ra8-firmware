@@ -4,7 +4,7 @@
 //! Unit tests for ra8_gpt (General PWM Timer).
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("hal_part1_compat");
 
 const k_channel_valid: u8 = 0;
 const k_channel_middle: u8 = 7;
@@ -57,10 +57,10 @@ test "gpt start happy channel 0" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gpt_start_free_run(k_channel_valid, k_period));
     const reg = c.ra8_gpt(k_channel_valid);
     try std.testing.expect(reg != null);
-    try std.testing.expectEqual(k_period, reg.*.GTPR);
-    try std.testing.expectEqual(@as(u32, 0), reg.*.GTCNT);
-    try std.testing.expectEqual(k_gtcr_saw, reg.*.GTCR);
-    try std.testing.expectEqual(k_gtstr1, reg.*.GTSTR);
+    try std.testing.expectEqual(k_period, reg.?.*.GTPR);
+    try std.testing.expectEqual(@as(u32, 0), reg.?.*.GTCNT);
+    try std.testing.expectEqual(k_gtcr_saw, reg.?.*.GTCR);
+    try std.testing.expectEqual(k_gtstr1, reg.?.*.GTSTR);
 }
 
 test "gpt start last channel" {
@@ -85,7 +85,7 @@ test "gpt stop happy" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gpt_stop(k_channel_valid));
 
     const reg = c.ra8_gpt(k_channel_valid);
-    try std.testing.expectEqual(k_gtstp1, reg.*.GTSTP);
+    try std.testing.expectEqual(k_gtstp1, reg.?.*.GTSTP);
 }
 
 test "gpt stop bad channel" {
@@ -97,7 +97,7 @@ test "gpt read happy" {
     c.ra8_fake_mmap_reset();
 
     const reg = c.ra8_gpt(k_channel_valid);
-    reg.*.GTCNT = k_count;
+    reg.?.*.GTCNT = k_count;
 
     var out: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gpt_read(k_channel_valid, &out));
@@ -123,10 +123,10 @@ test "gpt init configured" {
 
     const reg = c.ra8_gpt(k_channel_valid);
     try std.testing.expect(reg != null);
-    try std.testing.expectEqual(k_period, reg.*.GTPR);
-    try std.testing.expectEqual(k_period, reg.*.GTPBR);
-    try std.testing.expectEqual(k_duty_a, reg.*.GTCCR[0]);
-    try std.testing.expectEqual(k_duty_b, reg.*.GTCCR[1]);
+    try std.testing.expectEqual(k_period, reg.?.*.GTPR);
+    try std.testing.expectEqual(k_period, reg.?.*.GTPBR);
+    try std.testing.expectEqual(k_duty_a, reg.?.*.GTCCR[0]);
+    try std.testing.expectEqual(k_duty_b, reg.?.*.GTCCR[1]);
 }
 
 test "gpt init null cfg" {
@@ -167,7 +167,7 @@ test "gpt set_period" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gpt_set_period(k_channel_valid, 0xAABBCCDD));
 
     const reg = c.ra8_gpt(k_channel_valid);
-    try std.testing.expectEqual(@as(u32, 0xAABBCCDD), reg.*.GTPR);
+    try std.testing.expectEqual(@as(u32, 0xAABBCCDD), reg.?.*.GTPR);
 }
 
 test "gpt set_duty A/B" {
@@ -179,8 +179,8 @@ test "gpt set_duty A/B" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gpt_set_duty(k_channel_valid, c.k_ra8_gpt_ccr_b, 0x5678));
 
     const reg = c.ra8_gpt(k_channel_valid);
-    try std.testing.expectEqual(@as(u32, 0x1234), reg.*.GTCCR[0]);
-    try std.testing.expectEqual(@as(u32, 0x5678), reg.*.GTCCR[1]);
+    try std.testing.expectEqual(@as(u32, 0x1234), reg.?.*.GTCCR[0]);
+    try std.testing.expectEqual(@as(u32, 0x5678), reg.?.*.GTCCR[1]);
 }
 
 test "gpt set_duty bad sel" {
@@ -195,7 +195,7 @@ test "gpt status read + clear" {
     prepW35();
 
     const reg = c.ra8_gpt(k_channel_valid);
-    reg.*.GTST = @as(u32, c.k_ra8_gpt_status_overflow) | @as(u32, c.k_ra8_gpt_status_ccra);
+    reg.?.*.GTST = @as(u32, c.k_ra8_gpt_status_overflow) | @as(u32, c.k_ra8_gpt_status_ccra);
 
     var mask: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gpt_get_status(k_channel_valid, &mask));
@@ -222,13 +222,13 @@ test "gpt attach + dispatch ovf" {
     );
 
     const reg = c.ra8_gpt(k_channel_valid);
-    reg.*.GTST = c.k_ra8_gpt_status_overflow;
+    reg.?.*.GTST = c.k_ra8_gpt_status_overflow;
     c.ra8_gpt_dispatch_ovf(k_channel_valid);
 
     try std.testing.expectEqual(@as(u32, 1), s_gpt_cb_count);
     try std.testing.expectEqual(@as(u32, c.k_ra8_gpt_status_overflow), s_gpt_cb_last_mask);
     try std.testing.expectEqual(@as(?*anyopaque, @ptrFromInt(0xBEEF)), s_gpt_cb_last_ctx);
-    try std.testing.expectEqual(@as(u32, 0), reg.*.GTST);
+    try std.testing.expectEqual(@as(u32, 0), reg.?.*.GTST);
 }
 
 test "gpt dispatch und + ccra + ccrb" {
@@ -278,15 +278,15 @@ test "gpt start_free_run on channel 7 writes CSTOP7 / CSTRT7, not bit 0" {
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gpt_start_free_run(k_channel_middle, k_period));
     const reg = c.ra8_gpt(k_channel_middle);
-    try std.testing.expectEqual(k_ch7_bit, reg.*.GTSTP);
-    try std.testing.expectEqual(k_ch7_bit, reg.*.GTSTR);
+    try std.testing.expectEqual(k_ch7_bit, reg.?.*.GTSTP);
+    try std.testing.expectEqual(k_ch7_bit, reg.?.*.GTSTR);
 }
 
 test "gpt stop on channel 7 writes CSTOP7" {
     c.ra8_fake_mmap_reset();
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gpt_stop(k_channel_middle));
-    try std.testing.expectEqual(k_ch7_bit, c.ra8_gpt(k_channel_middle).*.GTSTP);
+    try std.testing.expectEqual(k_ch7_bit, c.ra8_gpt(k_channel_middle).?.*.GTSTP);
 }
 
 test "gpt init with auto_start on channel 7 writes CSTRT7" {
@@ -295,10 +295,10 @@ test "gpt init with auto_start on channel 7 writes CSTRT7" {
     const cfg = makeGptCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gpt_init(k_channel_middle, &cfg));
     const reg = c.ra8_gpt(k_channel_middle);
-    try std.testing.expectEqual(k_ch7_bit, reg.*.GTSTP);
-    try std.testing.expectEqual(k_ch7_bit, reg.*.GTSTR);
+    try std.testing.expectEqual(k_ch7_bit, reg.?.*.GTSTP);
+    try std.testing.expectEqual(k_ch7_bit, reg.?.*.GTSTR);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gpt_deinit(k_channel_middle));
-    try std.testing.expectEqual(k_ch7_bit, reg.*.GTSTP);
+    try std.testing.expectEqual(k_ch7_bit, reg.?.*.GTSTP);
 }
 
 test "gpt start refuses a channel init never configured" {
@@ -306,7 +306,7 @@ test "gpt start refuses a channel init never configured" {
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gpt_deinit(k_channel_middle));
     try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_gpt_start(k_channel_middle));
-    try std.testing.expectEqual(@as(u32, 0), c.ra8_gpt(k_channel_middle).*.GTSTR);
+    try std.testing.expectEqual(@as(u32, 0), c.ra8_gpt(k_channel_middle).?.*.GTSTR);
 }
 
 test "gpt start resumes a configured channel and leaves its setup alone" {
@@ -317,12 +317,12 @@ test "gpt start resumes a configured channel and leaves its setup alone" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gpt_init(k_channel_middle, &cfg));
 
     const reg = c.ra8_gpt(k_channel_middle);
-    reg.*.GTCNT = k_count;
+    reg.?.*.GTCNT = k_count;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gpt_start(k_channel_middle));
-    try std.testing.expectEqual(k_ch7_bit, reg.*.GTSTR);
-    try std.testing.expectEqual(k_gtcr_cst, reg.*.GTCR & k_gtcr_cst);
-    try std.testing.expectEqual(k_count, reg.*.GTCNT);
-    try std.testing.expectEqual(k_period, reg.*.GTPR);
+    try std.testing.expectEqual(k_ch7_bit, reg.?.*.GTSTR);
+    try std.testing.expectEqual(k_gtcr_cst, reg.?.*.GTCR & k_gtcr_cst);
+    try std.testing.expectEqual(k_count, reg.?.*.GTCNT);
+    try std.testing.expectEqual(k_period, reg.?.*.GTPR);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gpt_deinit(k_channel_middle));
 }
 

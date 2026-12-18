@@ -4,7 +4,7 @@
 //! Integration test: SCI8 init + write + LED heartbeat flow.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("mocks_part2_compat");
 const fw_core = @import("fw_core");
 
 const k_test_uart_baud: u32 = 115200;
@@ -21,7 +21,7 @@ const k_test_uart_pin_rxd: c.ra8_port_pin_t = (@as(u16, c.k_ra8_port_13) << 8) |
 fn resetWorld() void {
     c.ra8_fake_mmap_reset();
     fw_core.pin_validator.reset();
-    c.ra8_sci(k_test_uart_sci_channel).*.CSR = @as(u32, 1) << @intCast(c.k_ra8_sci_csr_bit_tdre);
+    c.ra8_sci(k_test_uart_sci_channel).?.CSR = @as(u32, 1) << @intCast(c.k_ra8_sci_csr_bit_tdre);
 }
 
 // MC/DC: Both TXD + RXD PFS routes ok vector.
@@ -62,7 +62,7 @@ test "uart_hello: write+toggle loop" {
     const sci_reg = c.ra8_sci(k_test_uart_sci_channel);
     var i: u8 = 0;
     while (i < k_test_uart_loop_iters) : (i += 1) {
-        sci_reg.*.CSR = @as(u32, 1) << @intCast(c.k_ra8_sci_csr_bit_tdre);
+        sci_reg.?.CSR = @as(u32, 1) << @intCast(c.k_ra8_sci_csr_bit_tdre);
         try std.testing.expectEqual(
             c.k_ra8_ok,
             c.ra8_sci_write_polling(k_test_uart_sci_channel, k_test_uart_greeting.ptr, k_test_uart_greeting.len),

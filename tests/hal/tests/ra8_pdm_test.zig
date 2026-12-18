@@ -4,7 +4,7 @@
 //! Unit tests for the PDM-IF driver, board mic policy and audio source.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("hal_part2_compat");
 const fw_core = @import("fw_core");
 
 const k_t_sinc_dec: u16 = 0x7C;

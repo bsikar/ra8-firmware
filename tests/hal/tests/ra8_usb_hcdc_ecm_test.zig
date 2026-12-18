@@ -4,7 +4,7 @@
 //! Unit tests for the native USB host-side CDC-ECM class layer.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("hal_part2_compat");
 const usb_ext = @import("ra8_hal_ext").usb_ext(c);
 
 const k_test_hcdc_ecm_max_steps: u8 = 24;

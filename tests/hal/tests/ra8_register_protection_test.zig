@@ -4,7 +4,7 @@
 //! Unit tests for the scoped PRCR unlock helpers in ra8_register_protection.h.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("hal_part2_compat");
 
 const k_ra8_prcr_test_key_only: u16 = 0xA500;
 const k_ra8_prcr_test_key_mask: u16 = 0xFF00;

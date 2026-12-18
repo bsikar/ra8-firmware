@@ -5,7 +5,7 @@
 //! Ported from `tests/core/src/test_ra8_vreg.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("core_if_test_compat");
 const hal_vreg = @import("ra8_hal_ext").vreg(c);
 
 const k_t_vccsel_over: u8 = 0x07;

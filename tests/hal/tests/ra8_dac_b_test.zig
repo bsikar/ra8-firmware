@@ -4,7 +4,7 @@
 //! Unit tests for ra8_dac_b.c (12-bit DAC_B driver).
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("hal_part1_compat");
 
 const k_dac_probe_ch0: u16 = 0xAAAA;
 const k_dac_probe_ch1: u16 = 0xBBBB;
@@ -40,16 +40,16 @@ test "dac_b init clears both instances" {
 
     const reg0 = c.ra8_dac_b(k_ra8_dac_b_test_ch_0);
     const reg1 = c.ra8_dac_b(k_ra8_dac_b_test_ch_1);
-    reg0.*.DACR0 = k_dac_dacr0_all_ones;
-    reg0.*.DADR = k_dac_probe_ch0;
-    reg1.*.DACR0 = k_dac_dacr0_all_ones;
-    reg1.*.DADR = k_dac_probe_ch1;
+    reg0.?.*.DACR0 = k_dac_dacr0_all_ones;
+    reg0.?.*.DADR = k_dac_probe_ch0;
+    reg1.?.*.DACR0 = k_dac_dacr0_all_ones;
+    reg1.?.*.DADR = k_dac_probe_ch1;
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dac_b_init());
-    try std.testing.expectEqual(@as(u32, 0), reg0.*.DACR0);
-    try std.testing.expectEqual(@as(u16, 0), reg0.*.DADR);
-    try std.testing.expectEqual(@as(u32, 0), reg1.*.DACR0);
-    try std.testing.expectEqual(@as(u16, 0), reg1.*.DADR);
+    try std.testing.expectEqual(@as(u32, 0), reg0.?.*.DACR0);
+    try std.testing.expectEqual(@as(u16, 0), reg0.?.*.DADR);
+    try std.testing.expectEqual(@as(u32, 0), reg1.?.*.DACR0);
+    try std.testing.expectEqual(@as(u16, 0), reg1.?.*.DADR);
 }
 
 test "dac_b write channel 0" {
@@ -60,9 +60,9 @@ test "dac_b write channel 0" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dac_b_write(k_ra8_dac_b_test_ch_0, k_ra8_dac_b_test_mid));
 
     const reg = c.ra8_dac_b(k_ra8_dac_b_test_ch_0);
-    try std.testing.expectEqual(k_ra8_dac_b_test_mid, reg.*.DADR);
-    try std.testing.expect((reg.*.DACR0 & c.k_ra8_dacr0_mask_dacen) != 0);
-    try std.testing.expect((reg.*.DACR0 & c.k_ra8_dacr0_mask_dae) == 0);
+    try std.testing.expectEqual(k_ra8_dac_b_test_mid, reg.?.*.DADR);
+    try std.testing.expect((reg.?.*.DACR0 & c.k_ra8_dacr0_mask_dacen) != 0);
+    try std.testing.expect((reg.?.*.DACR0 & c.k_ra8_dacr0_mask_dae) == 0);
 }
 
 test "dac_b write channel 1" {
@@ -73,8 +73,8 @@ test "dac_b write channel 1" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dac_b_write(k_ra8_dac_b_test_ch_1, k_ra8_dac_b_test_mid));
 
     const reg = c.ra8_dac_b(k_ra8_dac_b_test_ch_1);
-    try std.testing.expectEqual(k_ra8_dac_b_test_mid, reg.*.DADR);
-    try std.testing.expect((reg.*.DACR0 & c.k_ra8_dacr0_mask_dacen) != 0);
+    try std.testing.expectEqual(k_ra8_dac_b_test_mid, reg.?.*.DADR);
+    try std.testing.expect((reg.?.*.DACR0 & c.k_ra8_dacr0_mask_dacen) != 0);
 }
 
 test "dac_b write clamps over-range" {
@@ -83,7 +83,7 @@ test "dac_b write clamps over-range" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dac_b_write(k_ra8_dac_b_test_ch_0, k_ra8_dac_b_test_over));
 
     const reg = c.ra8_dac_b(k_ra8_dac_b_test_ch_0);
-    try std.testing.expectEqual(k_ra8_dac_b_test_max, reg.*.DADR);
+    try std.testing.expectEqual(k_ra8_dac_b_test_max, reg.?.*.DADR);
 }
 
 test "dac_b write bad channel" {
@@ -108,14 +108,14 @@ test "dac_b init configured: both channels, vref low (OFSSEL=1)" {
     const reg0 = c.ra8_dac_b(k_ra8_dac_b_test_ch_0);
     const reg1 = c.ra8_dac_b(k_ra8_dac_b_test_ch_1);
 
-    try std.testing.expectEqual(c.k_ra8_dacr2_mask_ofssel, reg0.*.DACR2 & c.k_ra8_dacr2_mask_ofssel);
-    try std.testing.expectEqual(c.k_ra8_dacr2_mask_ofssel, reg1.*.DACR2 & c.k_ra8_dacr2_mask_ofssel);
-    try std.testing.expectEqual(c.k_ra8_dacr1_mask_dpsel, reg0.*.DACR1 & c.k_ra8_dacr1_mask_dpsel);
-    try std.testing.expectEqual(c.k_ra8_dacr1_mask_dpsel, reg1.*.DACR1 & c.k_ra8_dacr1_mask_dpsel);
-    try std.testing.expect((reg0.*.DACR0 & c.k_ra8_dacr0_mask_daoutdis) == 0);
-    try std.testing.expect((reg1.*.DACR0 & c.k_ra8_dacr0_mask_daoutdis) == 0);
-    try std.testing.expect((reg0.*.DACR0 & c.k_ra8_dacr0_mask_dacen) != 0);
-    try std.testing.expect((reg1.*.DACR0 & c.k_ra8_dacr0_mask_dacen) != 0);
+    try std.testing.expectEqual(c.k_ra8_dacr2_mask_ofssel, reg0.?.*.DACR2 & c.k_ra8_dacr2_mask_ofssel);
+    try std.testing.expectEqual(c.k_ra8_dacr2_mask_ofssel, reg1.?.*.DACR2 & c.k_ra8_dacr2_mask_ofssel);
+    try std.testing.expectEqual(c.k_ra8_dacr1_mask_dpsel, reg0.?.*.DACR1 & c.k_ra8_dacr1_mask_dpsel);
+    try std.testing.expectEqual(c.k_ra8_dacr1_mask_dpsel, reg1.?.*.DACR1 & c.k_ra8_dacr1_mask_dpsel);
+    try std.testing.expect((reg0.?.*.DACR0 & c.k_ra8_dacr0_mask_daoutdis) == 0);
+    try std.testing.expect((reg1.?.*.DACR0 & c.k_ra8_dacr0_mask_daoutdis) == 0);
+    try std.testing.expect((reg0.?.*.DACR0 & c.k_ra8_dacr0_mask_dacen) != 0);
+    try std.testing.expect((reg1.?.*.DACR0 & c.k_ra8_dacr0_mask_dacen) != 0);
 }
 
 test "dac_b init both channels disabled, external output" {
@@ -132,10 +132,10 @@ test "dac_b init both channels disabled, external output" {
 
     const reg0 = c.ra8_dac_b(k_ra8_dac_b_test_ch_0);
     const reg1 = c.ra8_dac_b(k_ra8_dac_b_test_ch_1);
-    try std.testing.expect((reg0.*.DACR0 & c.k_ra8_dacr0_mask_daoutdis) != 0);
-    try std.testing.expect((reg1.*.DACR0 & c.k_ra8_dacr0_mask_daoutdis) != 0);
-    try std.testing.expect((reg0.*.DACR0 & c.k_ra8_dacr0_mask_dacen) == 0);
-    try std.testing.expect((reg1.*.DACR0 & c.k_ra8_dacr0_mask_dacen) == 0);
+    try std.testing.expect((reg0.?.*.DACR0 & c.k_ra8_dacr0_mask_daoutdis) != 0);
+    try std.testing.expect((reg1.?.*.DACR0 & c.k_ra8_dacr0_mask_daoutdis) != 0);
+    try std.testing.expect((reg0.?.*.DACR0 & c.k_ra8_dacr0_mask_dacen) == 0);
+    try std.testing.expect((reg1.?.*.DACR0 & c.k_ra8_dacr0_mask_dacen) == 0);
 }
 
 test "dac_b init null" {
@@ -158,20 +158,20 @@ test "dac_b deinit" {
 
     const reg0 = c.ra8_dac_b(k_ra8_dac_b_test_ch_0);
     const reg1 = c.ra8_dac_b(k_ra8_dac_b_test_ch_1);
-    try std.testing.expectEqual(c.k_ra8_dacr0_mask_daoutdis, reg0.*.DACR0);
-    try std.testing.expectEqual(c.k_ra8_dacr0_mask_daoutdis, reg1.*.DACR0);
+    try std.testing.expectEqual(c.k_ra8_dacr0_mask_daoutdis, reg0.?.*.DACR0);
+    try std.testing.expectEqual(c.k_ra8_dacr0_mask_daoutdis, reg1.?.*.DACR0);
 }
 
 test "dac_b set_vref" {
     prepW42();
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dac_b_set_vref(c.k_ra8_dac_b_vref_low));
-    try std.testing.expect((c.ra8_dac_b(k_ra8_dac_b_test_ch_0).*.DACR2 & c.k_ra8_dacr2_mask_ofssel) != 0);
-    try std.testing.expect((c.ra8_dac_b(k_ra8_dac_b_test_ch_1).*.DACR2 & c.k_ra8_dacr2_mask_ofssel) != 0);
+    try std.testing.expect((c.ra8_dac_b(k_ra8_dac_b_test_ch_0).?.*.DACR2 & c.k_ra8_dacr2_mask_ofssel) != 0);
+    try std.testing.expect((c.ra8_dac_b(k_ra8_dac_b_test_ch_1).?.*.DACR2 & c.k_ra8_dacr2_mask_ofssel) != 0);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dac_b_set_vref(c.k_ra8_dac_b_vref_normal));
-    try std.testing.expect((c.ra8_dac_b(k_ra8_dac_b_test_ch_0).*.DACR2 & c.k_ra8_dacr2_mask_ofssel) == 0);
-    try std.testing.expect((c.ra8_dac_b(k_ra8_dac_b_test_ch_1).*.DACR2 & c.k_ra8_dacr2_mask_ofssel) == 0);
+    try std.testing.expect((c.ra8_dac_b(k_ra8_dac_b_test_ch_0).?.*.DACR2 & c.k_ra8_dacr2_mask_ofssel) == 0);
+    try std.testing.expect((c.ra8_dac_b(k_ra8_dac_b_test_ch_1).?.*.DACR2 & c.k_ra8_dacr2_mask_ofssel) == 0);
 }
 
 test "dac_b output_enable toggle" {
@@ -181,13 +181,13 @@ test "dac_b output_enable toggle" {
     const reg1 = c.ra8_dac_b(k_ra8_dac_b_test_ch_1);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dac_b_set_output_enable(0, true));
-    try std.testing.expect((reg0.*.DACR0 & c.k_ra8_dacr0_mask_dacen) != 0);
+    try std.testing.expect((reg0.?.*.DACR0 & c.k_ra8_dacr0_mask_dacen) != 0);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dac_b_set_output_enable(0, false));
-    try std.testing.expect((reg0.*.DACR0 & c.k_ra8_dacr0_mask_dacen) == 0);
+    try std.testing.expect((reg0.?.*.DACR0 & c.k_ra8_dacr0_mask_dacen) == 0);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dac_b_set_output_enable(1, true));
-    try std.testing.expect((reg1.*.DACR0 & c.k_ra8_dacr0_mask_dacen) != 0);
+    try std.testing.expect((reg1.?.*.DACR0 & c.k_ra8_dacr0_mask_dacen) != 0);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dac_b_set_output_enable(1, false));
-    try std.testing.expect((reg1.*.DACR0 & c.k_ra8_dacr0_mask_dacen) == 0);
+    try std.testing.expect((reg1.?.*.DACR0 & c.k_ra8_dacr0_mask_dacen) == 0);
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_dac_b_set_output_enable(9, true));
 }
 
@@ -195,7 +195,7 @@ test "dac_b status read + clear" {
     prepW42();
 
     const reg0 = c.ra8_dac_b(k_ra8_dac_b_test_ch_0);
-    reg0.*.DACR0 = c.k_ra8_dacr0_mask_dacen;
+    reg0.?.*.DACR0 = c.k_ra8_dacr0_mask_dacen;
 
     var mask: u8 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dac_b_get_status(&mask));

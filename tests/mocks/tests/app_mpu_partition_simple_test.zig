@@ -5,7 +5,7 @@
 //! Mirrors examples/ek_ra8d2/hil_needs_revalidation/mpu_partition_simple/src/main.c.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("mocks_part2_compat");
 
 const k_test_mpu_simple_size: u32 = 32;
 const k_test_mpu_simple_size_bad: u32 = 17;

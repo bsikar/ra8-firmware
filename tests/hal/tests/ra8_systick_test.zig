@@ -4,7 +4,7 @@
 //! Unit tests for ra8_systick.c (Cortex-M85 SysTick + DWT timebase).
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("hal_part2_compat");
 
 const k_t_csr: usize = 0xE000E010;
 const k_t_rvr: usize = 0xE000E014;

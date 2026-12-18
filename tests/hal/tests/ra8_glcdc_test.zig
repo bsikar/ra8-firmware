@@ -4,7 +4,7 @@
 //! Unit tests for the GLCDC driver (ra8_glcdc.c).
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("hal_part1_compat");
 
 const k_glcdc_probe_cfg: u32 = 0xAA;
 const k_glcdc_probe_stat_a: u32 = 0xCAFE;

@@ -4,7 +4,7 @@
 //! Coverage tests for the SPI_B target-mode SPCMD encoding paths.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("hal_part2_compat");
 
 const k_cov_channel_0: u8 = 0;
 const k_cov_spcmd_mode1: u32 = 0x00070001;

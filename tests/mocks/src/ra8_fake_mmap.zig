@@ -5,7 +5,8 @@
 
 const std = @import("std");
 const builtin = @import("builtin");
-const c = @import("c");
+const c = @import("mocks_src_compat");
+const fake_mmap_options = @import("fake_mmap_options");
 
 const Region = struct {
     base: usize,
@@ -68,7 +69,7 @@ const s_ra8_fake_regions = [_]Region{
 
 var s_ra8_fake_mapped: u8 = 0;
 
-const under_asan: bool = @hasDecl(c, "RA8_FAKE_UNDER_ASAN");
+const under_asan: bool = fake_mmap_options.under_asan;
 
 extern const __executable_start: u8;
 extern fn sbrk(increment: isize) ?*anyopaque;

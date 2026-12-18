@@ -4,7 +4,7 @@
 //! Unit tests for ra8_cgc.c (Clock Generation Circuit).
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("hal_part1_compat");
 
 const k_cgc_ctx_token: i32 = 0xCAFE;
 const k_ra8_cgc_test_all_oscsf: u8 = 0xFF;

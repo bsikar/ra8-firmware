@@ -5,7 +5,7 @@
 //! Mirrors examples/ek_ra8d2/hw_pending/ota_ab_orchestration/src/main.c.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("mocks_part2_compat");
 
 const k_t_outcome_committed: u8 = 0;
 const k_t_outcome_rolled_back: u8 = 1;

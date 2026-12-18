@@ -3,7 +3,7 @@
 
 //! Host-test DMA transfer fake implementation.
 
-const c = @import("c");
+const c = @import("mocks_src_compat");
 
 fn internalSizeBytes(width: c.ra8_dmac_width_t) u8 {
     if (width == c.k_ra8_dmac_width_byte) return 1;

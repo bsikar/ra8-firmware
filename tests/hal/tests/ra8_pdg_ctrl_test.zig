@@ -4,7 +4,7 @@
 //! Runtime-control tests for the ra8_pdg driver.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("hal_part2_compat");
 
 const k_t_out_unset: u8 = 0xFF;
 const k_ra8_pdg_test_ch_first: u8 = 0;

@@ -6,7 +6,7 @@
 //! minimal MC/DC vector set and the input-capture / pulse-count driver sequences.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("mocks_part1_compat");
 
 const k_test_gpt_ecc_capture_channel: u8 = 0;
 const k_test_gpt_ecc_count_channel: u8 = 1;
@@ -48,9 +48,9 @@ test "gpt_ecc input-capture driver sequence" {
     );
     const reg = c.ra8_gpt(k_test_gpt_ecc_capture_channel);
     try std.testing.expect(reg != null);
-    try std.testing.expectEqual(@as(u32, c.k_ra8_gpt_cap_src_ioca_rising), reg.*.GTICASR);
+    try std.testing.expectEqual(@as(u32, c.k_ra8_gpt_cap_src_ioca_rising), reg.?.GTICASR);
 
-    reg.*.GTCCR[0] = k_test_gpt_ecc_latch;
+    reg.?.GTCCR[0] = k_test_gpt_ecc_latch;
     var latch: u32 = 0;
     try std.testing.expectEqual(
         c.k_ra8_ok,
@@ -67,10 +67,10 @@ test "gpt_ecc event-count driver sequence" {
     );
     const reg = c.ra8_gpt(k_test_gpt_ecc_count_channel);
     try std.testing.expect(reg != null);
-    try std.testing.expectEqual(@as(u32, c.k_ra8_gpt_cnt_src_ioca_rising), reg.*.GTUPSR);
-    try std.testing.expectEqual(@as(u32, 0), reg.*.GTDNSR);
+    try std.testing.expectEqual(@as(u32, c.k_ra8_gpt_cnt_src_ioca_rising), reg.?.GTUPSR);
+    try std.testing.expectEqual(@as(u32, 0), reg.?.GTDNSR);
 
-    reg.*.GTCNT = k_test_gpt_ecc_pulses;
+    reg.?.GTCNT = k_test_gpt_ecc_pulses;
     var pulses: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gpt_read(k_test_gpt_ecc_count_channel, &pulses));
     try std.testing.expectEqual(k_test_gpt_ecc_pulses, pulses);

@@ -4,7 +4,7 @@
 //! Unit tests for the ra8_dmac driver (Direct Memory Access Controller).
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("hal_part1_compat");
 
 const k_dmac_ctx_token_small: i32 = 7;
 const k_dmac_ctx_token_wide: i32 = 0xABCD;
@@ -76,10 +76,10 @@ test "dmac start happy both inc" {
 
     const reg = c.ra8_dmac(k_ra8_dmac_test_channel_valid);
     try std.testing.expect(reg != null);
-    try std.testing.expectEqual(k_ra8_dmac_test_src, reg.*.DMSAR);
-    try std.testing.expectEqual(k_ra8_dmac_test_dst, reg.*.DMDAR);
-    try std.testing.expectEqual(@as(u32, k_ra8_dmac_test_count), reg.*.DMCRA);
-    try std.testing.expectEqual(k_ra8_dmac_test_enable, reg.*.DMCNT);
+    try std.testing.expectEqual(k_ra8_dmac_test_src, reg.?.*.DMSAR);
+    try std.testing.expectEqual(k_ra8_dmac_test_dst, reg.?.*.DMDAR);
+    try std.testing.expectEqual(@as(u32, k_ra8_dmac_test_count), reg.?.*.DMCRA);
+    try std.testing.expectEqual(k_ra8_dmac_test_enable, reg.?.*.DMCNT);
 }
 
 test "dmac start no src inc" {
@@ -130,7 +130,7 @@ test "dmac stop happy" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dmac_stop(k_ra8_dmac_test_channel_valid));
 
     const reg = c.ra8_dmac(k_ra8_dmac_test_channel_valid);
-    try std.testing.expectEqual(@as(u8, 0), reg.*.DMCNT);
+    try std.testing.expectEqual(@as(u8, 0), reg.?.*.DMCNT);
 }
 
 test "dmac stop bad channel" {
@@ -154,7 +154,7 @@ test "dmac start_repeat sets MD=01b" {
 
     const reg = c.ra8_dmac(k_ra8_dmac_test_channel_valid);
     try std.testing.expect(reg != null);
-    const md: u16 = (reg.*.DMTMD & c.k_ra8_dmtmd_md_mask) >> @intCast(c.k_ra8_dmtmd_md_pos);
+    const md: u16 = (reg.?.*.DMTMD & c.k_ra8_dmtmd_md_mask) >> @intCast(c.k_ra8_dmtmd_md_pos);
     try std.testing.expectEqual(c.k_ra8_dmtmd_md_repeat, md);
 }
 
@@ -180,9 +180,9 @@ test "dmac start_block sets MD=10b and DMCRB" {
 
     const reg = c.ra8_dmac(k_ra8_dmac_test_channel_valid);
     try std.testing.expect(reg != null);
-    const md: u16 = (reg.*.DMTMD & c.k_ra8_dmtmd_md_mask) >> @intCast(c.k_ra8_dmtmd_md_pos);
+    const md: u16 = (reg.?.*.DMTMD & c.k_ra8_dmtmd_md_mask) >> @intCast(c.k_ra8_dmtmd_md_pos);
     try std.testing.expectEqual(c.k_ra8_dmtmd_md_block, md);
-    try std.testing.expectEqual(@as(u32, 4 | (4 << 16)), reg.*.DMCRB);
+    try std.testing.expectEqual(@as(u32, 4 | (4 << 16)), reg.?.*.DMCRB);
 }
 
 test "dmac start_block rejects block_count=0" {
@@ -214,8 +214,8 @@ test "dmac set_address_mode writes SM/DM" {
     );
 
     const reg = c.ra8_dmac(k_ra8_dmac_test_channel_valid);
-    const sm: u16 = (reg.*.DMAMD & c.k_ra8_dmamd_sm_mask) >> @intCast(c.k_ra8_dmamd_sm_pos);
-    const dm: u16 = (reg.*.DMAMD & c.k_ra8_dmamd_dm_mask) >> @intCast(c.k_ra8_dmamd_dm_pos);
+    const sm: u16 = (reg.?.*.DMAMD & c.k_ra8_dmamd_sm_mask) >> @intCast(c.k_ra8_dmamd_sm_pos);
+    const dm: u16 = (reg.?.*.DMAMD & c.k_ra8_dmamd_dm_mask) >> @intCast(c.k_ra8_dmamd_dm_pos);
     try std.testing.expectEqual(@as(u16, c.k_ra8_dmac_addr_decrement), sm);
     try std.testing.expectEqual(@as(u16, c.k_ra8_dmac_addr_offset), dm);
 }
@@ -336,7 +336,7 @@ test "dmac software_trigger sets DMREQ.SWREQ" {
 
     const reg = c.ra8_dmac(k_ra8_dmac_test_channel_valid);
     try std.testing.expect(reg != null);
-    try std.testing.expect((reg.*.DMREQ & c.k_ra8_dmreq_swreq_mask) != 0);
+    try std.testing.expect((reg.?.*.DMREQ & c.k_ra8_dmreq_swreq_mask) != 0);
 
     try std.testing.expectEqual(c.k_ra8_err_out_of_range, c.ra8_dmac_software_trigger(k_ra8_dmac_test_channel_bad));
 }
@@ -352,12 +352,12 @@ test "dmac is_active mirrors DMSTS.ACT" {
     const reg = c.ra8_dmac(k_ra8_dmac_test_channel_valid);
     try std.testing.expect(reg != null);
 
-    reg.*.DMSTS = 0;
+    reg.?.*.DMSTS = 0;
     active = true;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dmac_is_active(k_ra8_dmac_test_channel_valid, &active));
     try std.testing.expect(!active);
 
-    reg.*.DMSTS = c.k_ra8_dmsts_act_mask;
+    reg.?.*.DMSTS = c.k_ra8_dmsts_act_mask;
     active = false;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dmac_is_active(k_ra8_dmac_test_channel_valid, &active));
     try std.testing.expect(active);
@@ -369,13 +369,13 @@ test "dmac wait_idle polls DMSTS.ACT" {
     const reg = c.ra8_dmac(k_ra8_dmac_test_channel_valid);
     try std.testing.expect(reg != null);
 
-    reg.*.DMSTS = 0;
+    reg.?.*.DMSTS = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dmac_wait_idle(k_ra8_dmac_test_channel_valid, k_ra8_dmac_test_poll_limit));
 
-    reg.*.DMSTS = c.k_ra8_dmsts_act_mask;
+    reg.?.*.DMSTS = c.k_ra8_dmsts_act_mask;
     try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.ra8_dmac_wait_idle(k_ra8_dmac_test_channel_valid, k_ra8_dmac_test_poll_limit));
 
-    reg.*.DMSTS = 0;
+    reg.?.*.DMSTS = 0;
     try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.ra8_dmac_wait_idle(k_ra8_dmac_test_channel_valid, 0));
 
     try std.testing.expectEqual(c.k_ra8_err_out_of_range, c.ra8_dmac_wait_idle(k_ra8_dmac_test_channel_bad, k_ra8_dmac_test_poll_limit));

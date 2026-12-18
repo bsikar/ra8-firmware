@@ -4,7 +4,7 @@
 //! Unit tests for the GLCDC gamma correction API.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("hal_part1_compat");
 
 const k_test_ch_r: u8 = 0;
 const k_test_ch_g: u8 = 1;
@@ -46,7 +46,7 @@ test "glcdc set_gamma R: LUT and AREA registers written" {
     );
 
     const gam = c.ra8_glcdc_gam_regs(k_test_ch_r);
-    try std.testing.expect(gam != null);
+    try std.testing.expect(@intFromPtr(gam) != 0);
 
     for (0..k_test_lut_reg_count) |i| {
         try std.testing.expectEqual(k_test_lut_packed, gam.*.LUT[i]);
@@ -65,7 +65,7 @@ test "glcdc set_gamma G: LUT and AREA registers written" {
     );
 
     const gam = c.ra8_glcdc_gam_regs(k_test_ch_g);
-    try std.testing.expect(gam != null);
+    try std.testing.expect(@intFromPtr(gam) != 0);
 
     for (0..k_test_lut_reg_count) |i| {
         try std.testing.expectEqual(k_test_lut_packed, gam.*.LUT[i]);
@@ -84,7 +84,7 @@ test "glcdc set_gamma B: LUT and AREA registers written" {
     );
 
     const gam = c.ra8_glcdc_gam_regs(k_test_ch_b);
-    try std.testing.expect(gam != null);
+    try std.testing.expect(@intFromPtr(gam) != 0);
 
     for (0..k_test_lut_reg_count) |i| {
         try std.testing.expectEqual(k_test_lut_packed, gam.*.LUT[i]);
@@ -104,8 +104,8 @@ test "glcdc set_gamma: R/G/B channels are independent" {
 
     const g_gam = c.ra8_glcdc_gam_regs(k_test_ch_g);
     const b_gam = c.ra8_glcdc_gam_regs(k_test_ch_b);
-    try std.testing.expect(g_gam != null);
-    try std.testing.expect(b_gam != null);
+    try std.testing.expect(@intFromPtr(g_gam) != 0);
+    try std.testing.expect(@intFromPtr(b_gam) != 0);
     try std.testing.expectEqual(@as(u32, 0), g_gam.*.LUT[0]);
     try std.testing.expectEqual(@as(u32, 0), b_gam.*.LUT[0]);
 }
@@ -116,7 +116,7 @@ test "glcdc gamma_enable true: GAMSW.GAMON=1" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_glcdc_gamma_enable(true));
 
     const gamsw = c.ra8_glcdc_reg32(c.k_ra8_glcdc_off_out_gamsw);
-    try std.testing.expect(gamsw != null);
+    try std.testing.expect(@intFromPtr(gamsw) != 0);
     try std.testing.expectEqual(k_test_gamsw_on, gamsw.*);
 }
 

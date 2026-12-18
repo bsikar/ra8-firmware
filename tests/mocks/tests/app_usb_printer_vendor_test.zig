@@ -4,7 +4,7 @@
 //! Host unit test for the usb_printer_vendor example chapter-9 router.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("mocks_part2_compat");
 const ch9 = @import("usb_printer_vendor_ch9");
 
 const k_usb_printer_get_port_status: u8 = 0x09;

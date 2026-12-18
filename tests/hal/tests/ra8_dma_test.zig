@@ -4,7 +4,7 @@
 //! Unit tests for the generic DMA transfer substrate (libs/ra8_hal/src/ra8_dma.c).
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("hal_part1_compat");
 const fake_dma = @import("fake_dma.zig").forC(c);
 
 const k_dma_ch_unset: u8 = 0xFF;

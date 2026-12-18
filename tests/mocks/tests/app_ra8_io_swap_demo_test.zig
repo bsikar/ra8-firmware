@@ -5,7 +5,7 @@
 //! Mirrors examples/ek_ra8d2/hw_pending/ra8_io_swap_demo/src/main.c.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("mocks_part2_compat");
 
 const k_t_ram_blocks: u32 = 256;
 const k_t_xspi_blocks: u32 = 256;

@@ -4,7 +4,7 @@
 //! Unit tests for ra8_icu.c (Interrupt Control Unit).
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("hal_part1_compat");
 
 const k_icu_irqcr_all_bits: u8 = 0xFF;
 const k_icu_probe_wupen0: u32 = 0xCAFEBABE;
@@ -15,15 +15,15 @@ const k_icu_nmier_all_sources: u32 = 0x1FFFFF;
 test "ra8_icu_init: IRQCR + NMIER + WUPEN cleared" {
     c.ra8_fake_mmap_reset();
 
-    c.ra8_icu_irqcr(0).* = k_icu_irqcr_all_bits;
-    c.ra8_icu_irqcr(16).* = k_icu_irqcr_all_bits;
+    c.ra8_icu_irqcr(0).?.* = k_icu_irqcr_all_bits;
+    c.ra8_icu_irqcr(16).?.* = k_icu_irqcr_all_bits;
     c.ra8_icu_nmier().* = k_icu_nmier_all_sources;
     c.ra8_icu_wupen0().* = k_icu_probe_wupen0;
     c.ra8_icu_wupen1().* = k_icu_probe_wupen1;
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_icu_init());
-    try std.testing.expectEqual(@as(u8, 0), c.ra8_icu_irqcr(0).*);
-    try std.testing.expectEqual(@as(u8, 0), c.ra8_icu_irqcr(16).*);
+    try std.testing.expectEqual(@as(u8, 0), c.ra8_icu_irqcr(0).?.*);
+    try std.testing.expectEqual(@as(u8, 0), c.ra8_icu_irqcr(16).?.*);
     try std.testing.expectEqual(@as(u32, 0), c.ra8_icu_nmier().*);
     try std.testing.expectEqual(@as(u32, 0), c.ra8_icu_wupen0().*);
     try std.testing.expectEqual(@as(u32, 0), c.ra8_icu_wupen1().*);

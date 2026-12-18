@@ -3,7 +3,7 @@
 
 //! Register-level host NOR-flash model for xSPI / OSPI driver tests.
 
-const c = @import("c");
+const c = @import("mocks_src_compat");
 
 const op_pp: u8 = 0x02;
 const op_read: u8 = 0x03;

@@ -4,7 +4,7 @@
 //! Integration test: ThreadX + USBX MSC RAM-disk bring-up.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("mocks_part2_compat");
 const fw_core = @import("fw_core");
 
 const k_msc_fill_payload: u8 = 0xAA;

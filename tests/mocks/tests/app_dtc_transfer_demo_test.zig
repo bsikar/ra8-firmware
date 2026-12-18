@@ -5,7 +5,7 @@
 //! Mirrors `examples/ek_ra8d2/hw_validated/hil/dtc_transfer_demo/src/main.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("mocks_part1_compat");
 
 const k_t_dtc_words: usize = 256;
 const k_t_dtc_byte_sh: u5 = 8;
@@ -82,7 +82,7 @@ test "dtc_transfer_demo: TI mode word == 0xA8080000" {
     resetWorld();
     const sar_expected: u32 = @truncate(@intFromPtr(&s_src));
     const dar_expected: u32 = @truncate(@intFromPtr(&s_dst));
-    var ti: c.r_dtc_xfer_info_t = .{};
+    var ti = std.mem.zeroes(c.r_dtc_xfer_info_t);
     ti.MR = buildMr();
     ti.SAR = sar_expected;
     ti.DAR = dar_expected;
@@ -98,7 +98,7 @@ test "dtc_transfer_demo: TI mode word == 0xA8080000" {
 test "dtc_transfer_demo: vector table holds a 4-byte TI pointer" {
     resetWorld();
     var s_vt: [16]u32 align(16) = @splat(0);
-    var s_ti: c.r_dtc_xfer_info_t align(16) = .{};
+    var s_ti: c.r_dtc_xfer_info_t align(16) = std.mem.zeroes(c.r_dtc_xfer_info_t);
     const slot: usize = 5;
     const vt_expected: u32 = @truncate(@intFromPtr(&s_ti));
     s_vt[slot] = vt_expected;

@@ -4,7 +4,7 @@
 //! Unit tests for ra8_now_ms / ra8_sleep_ms.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("hal_part2_compat");
 
 const k_test_cpu_hz: u32 = 1000000;
 const k_test_tick_add: u32 = 3;

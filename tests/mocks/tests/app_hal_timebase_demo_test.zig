@@ -6,7 +6,7 @@
 //! against the fake MMIO map.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("mocks_part1_compat");
 
 const k_t_csr: usize = 0xE000_E010;
 const k_t_rvr: usize = 0xE000_E014;
