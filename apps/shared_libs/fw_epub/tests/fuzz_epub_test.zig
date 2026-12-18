@@ -4,7 +4,7 @@
 //! Fuzz test for `epub_open()` (`fuzz_epub.c`).
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("epub_test_compat");
 
 const k_fuzz_input_cap_mib: usize = 1;
 const k_cap: usize = k_fuzz_input_cap_mib * 1024 * 1024;

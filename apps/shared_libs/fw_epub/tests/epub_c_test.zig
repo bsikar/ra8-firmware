@@ -5,7 +5,7 @@
 
 const std = @import("std");
 const testing = std.testing;
-const c = @import("c");
+const c = @import("epub_test_compat");
 
 const k_epub_poison_chapter: u16 = 0xFFFF;
 const k_epub_poison_len: usize = 999;
@@ -289,10 +289,10 @@ test "epub get_metadata returns Dublin Core" {
     try testing.expect(meta.author != null);
     try testing.expect(meta.language != null);
     try testing.expect(meta.identifier != null);
-    try testing.expectEqualStrings("Test Book", std.mem.sliceTo(meta.title, 0));
-    try testing.expectEqualStrings("Brighton Sikarskie", std.mem.sliceTo(meta.author, 0));
-    try testing.expectEqualStrings("en", std.mem.sliceTo(meta.language, 0));
-    try testing.expectEqualStrings("urn:test:book", std.mem.sliceTo(meta.identifier, 0));
+    try testing.expectEqualStrings("Test Book", std.mem.sliceTo(meta.title.?, 0));
+    try testing.expectEqualStrings("Brighton Sikarskie", std.mem.sliceTo(meta.author.?, 0));
+    try testing.expectEqualStrings("en", std.mem.sliceTo(meta.language.?, 0));
+    try testing.expectEqualStrings("urn:test:book", std.mem.sliceTo(meta.identifier.?, 0));
     try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.epub_close(&book));
 }
 
@@ -403,7 +403,7 @@ test "epub: two live books isolate arenas + reopen" {
 
     var metadata: c.epub_metadata_t = std.mem.zeroes(c.epub_metadata_t);
     try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.epub_get_metadata(&second, &metadata));
-    try testing.expectEqualStrings("Test Book", std.mem.sliceTo(metadata.title, 0));
+    try testing.expectEqualStrings("Test Book", std.mem.sliceTo(metadata.title.?, 0));
     try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.epub_open(&media, "first-reused.epub", &first));
     try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.epub_close(&first));
     try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.epub_close(&second));
@@ -426,7 +426,7 @@ fn epubCssLoader(
     @memcpy(path[0..href_len], href[0..href_len]);
     path[href_len] = 0;
     var got: usize = 0;
-    const err = c.epub_get_resource(book, &path, &s_css_scratch, s_css_scratch.len, &got);
+    const err = c.epub_get_resource(book, @ptrCast(&path), &s_css_scratch, s_css_scratch.len, &got);
     if (err != c.k_ra8_ok) return err;
     out_bytes.* = &s_css_scratch;
     out_len.* = got;

@@ -5,7 +5,7 @@
 
 const std = @import("std");
 const testing = std.testing;
-const c = @import("c");
+const c = @import("epub_test_compat");
 
 const k_ext_zip_buf: usize = 65536;
 const k_ext_font_bytes: usize = 16;

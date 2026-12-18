@@ -6,7 +6,14 @@
 
 const std = @import("std");
 const testing = std.testing;
-const c = @import("c");
+const jof = @import("fw_jof");
+const jt = jof.types;
+const ja = jof.c_abi;
+const fw_imgdec = @import("fw_imgdec");
+const fw_jpeg = @import("fw_jpeg");
+const k_ra8_jpeg_sw_quality_high: u8 = 90;
+extern fn stbi_load_from_memory(buffer: [*]const u8, len: c_int, x: *c_int, y: *c_int, channels_in_file: *c_int, desired_channels: c_int) callconv(.c) ?[*]u8;
+extern fn stbi_image_free(retval_from_stbi_load: ?*anyopaque) callconv(.c) void;
 
 const k_mz_ok: c_int = 0;
 const k_mz_crc32_init: c_ulong = 0;
@@ -70,7 +77,7 @@ var s_raw: [(k_t_big_w * k_t_big_h) + k_t_big_h]u8 = @splat(0);
 var s_zbuf: [k_t_src_cap / 2]u8 = @splat(0);
 var s_work: [8 * k_t_kib * k_t_kib]u8 align(16) = @splat(0);
 var s_store_buf: [k_t_store_cap]u8 = @splat(0);
-var s_store: c.jof_memstore_t = std.mem.zeroes(c.jof_memstore_t);
+var s_store: jt.jof_memstore_t = std.mem.zeroes(jt.jof_memstore_t);
 var s_cell: [k_t_cell_cap]u8 = @splat(0);
 var s_scratch: [k_t_scratch_cap]u8 = @splat(0);
 var s_ref: [k_t_jpg_w * k_t_jpg_h * 3]u8 = @splat(0);
@@ -78,7 +85,7 @@ var s_stb_arena: [k_t_stb_px_cap]u8 = @splat(0);
 var s_rgb: [k_t_jpg_w * k_t_jpg_h * 3]u8 = @splat(0);
 var s_pull: TPull = .{ .d = &s_src, .n = 0, .pos = 0, .chunk = 0 };
 
-fn internalTPull(ctx: ?*anyopaque, buf: [*c]u8, cap: usize, got: [*c]usize) callconv(.c) c.ra8_err_t {
+fn internalTPull(ctx: ?*anyopaque, buf: [*c]u8, cap: usize, got: [*c]usize) callconv(.c) jt.ra8_err_t {
     const p: *TPull = @ptrCast(@alignCast(ctx.?));
     const left: usize = p.n - p.pos;
     var take: usize = @min(cap, left);
@@ -90,7 +97,7 @@ fn internalTPull(ctx: ?*anyopaque, buf: [*c]u8, cap: usize, got: [*c]usize) call
     }
     p.pos += take;
     got.* = take;
-    return c.k_ra8_ok;
+    return jt.k_ra8_ok;
 }
 
 fn internalPix(x: u32, y: u32, ch: u32) u8 {
@@ -219,13 +226,13 @@ fn internalPngBuild(w: u32, h: u32, color_type: u8, with_trns: bool, use_filters
     internalPngChunk("IEND", null, 0);
 }
 
-fn internalProduce(tile_w: u16, tile_h: u16, codec: u8, chunk: usize, info: *c.jof_info_t) c.ra8_err_t {
+fn internalProduce(tile_w: u16, tile_h: u16, codec: u8, chunk: usize, info: *jt.jof_info_t) jt.ra8_err_t {
     s_pull = .{ .d = &s_src, .n = s_src_len, .pos = 0, .chunk = chunk };
     s_store = .{ .buf = &s_store_buf, .cap = s_store_buf.len, .len = 0 };
-    const cfg = c.jof_produce_cfg_t{
+    const cfg = jt.jof_produce_cfg_t{
         .pull = internalTPull,
         .pull_ctx = &s_pull,
-        .sink = c.jof_memstore_sink,
+        .sink = ja.jof_memstore_sink,
         .sink_ctx = &s_store,
         .tile_w = tile_w,
         .tile_h = tile_h,
@@ -235,7 +242,7 @@ fn internalProduce(tile_w: u16, tile_h: u16, codec: u8, chunk: usize, info: *c.j
         .work = &s_work,
         .work_cap = k_t_work_small,
     };
-    return c.jof_produce(&cfg, info);
+    return ja.jof_produce(&cfg, info);
 }
 
 fn internalExpectedSample(ctx_ct: u8, x: u32, y: u32, ch: u32) u8 {
@@ -265,7 +272,7 @@ fn internalExpectedSample(ctx_ct: u8, x: u32, y: u32, ch: u32) u8 {
     return 0;
 }
 
-fn internalCheckTilePixels(info: *const c.jof_info_t, ctx_ct: u8, x0: u32, y0: u32, w: u32, h: u32) !void {
+fn internalCheckTilePixels(info: *const jt.jof_info_t, ctx_ct: u8, x0: u32, y0: u32, w: u32, h: u32) !void {
     var r: u32 = 0;
     while (r < h) : (r += 1) {
         var col: u32 = 0;
@@ -280,7 +287,7 @@ fn internalCheckTilePixels(info: *const c.jof_info_t, ctx_ct: u8, x0: u32, y0: u
     }
 }
 
-fn internalCheckTiles(info: *const c.jof_info_t, ctx_ct: u8) !void {
+fn internalCheckTiles(info: *const jt.jof_info_t, ctx_ct: u8) !void {
     var ty: u16 = 0;
     while (ty < info.tile_rows) : (ty += 1) {
         var tx: u16 = 0;
@@ -288,9 +295,9 @@ fn internalCheckTiles(info: *const c.jof_info_t, ctx_ct: u8) !void {
             var w: u16 = 0;
             var h: u16 = 0;
             try testing.expectEqual(
-                c.k_ra8_ok,
-                c.jof_read_tile(
-                    c.jof_memstore_pread,
+                jt.k_ra8_ok,
+                ja.jof_read_tile(
+                    ja.jof_memstore_pread,
                     &s_store,
                     info,
                     tx,
@@ -308,7 +315,7 @@ fn internalCheckTiles(info: *const c.jof_info_t, ctx_ct: u8) !void {
     }
 }
 
-fn internalTaInfoEqual(lhs: *const c.jof_info_t, rhs: *const c.jof_info_t) bool {
+fn internalTaInfoEqual(lhs: *const jt.jof_info_t, rhs: *const jt.jof_info_t) bool {
     return lhs.width == rhs.width and
         lhs.height == rhs.height and
         lhs.tile_w == rhs.tile_w and
@@ -335,26 +342,26 @@ test "internal_produce: PNG colour types 0/2/3/3+tRNS/4/6, filtered rows, parity
 
     for (cases) |tc| {
         try internalPngBuild(k_t_png_w, k_t_png_h, tc.ct, tc.trns, true);
-        var arena = c.ra8_img_arena_t{ .base = &s_stb_arena, .cap = s_stb_arena.len };
-        c.ra8_img_arena_bind(&arena);
+        var arena = fw_imgdec.Scratch{ .base = &s_stb_arena, .cap = s_stb_arena.len };
+        fw_imgdec.arena_hooks.bind(&arena);
         var sw: c_int = 0;
         var sh: c_int = 0;
         var sc: c_int = 0;
-        const px = c.stbi_load_from_memory(&s_src, @intCast(s_src_len), &sw, &sh, &sc, 0);
+        const px = stbi_load_from_memory(&s_src, @intCast(s_src_len), &sw, &sh, &sc, 0);
         try testing.expect(px != null);
         try testing.expectEqual(@as(c_int, @intCast(k_t_png_w)), sw);
         try testing.expectEqual(@as(c_int, @intCast(k_t_png_h)), sh);
-        c.stbi_image_free(px);
-        c.ra8_img_arena_unbind();
+        stbi_image_free(px);
+        fw_imgdec.arena_hooks.unbind();
 
-        var info = std.mem.zeroes(c.jof_info_t);
-        try testing.expectEqual(c.k_ra8_ok, internalProduce(k_t_tile, k_t_tile, c.k_jof_codec_deflate, 0, &info));
+        var info = std.mem.zeroes(jt.jof_info_t);
+        try testing.expectEqual(jt.k_ra8_ok, internalProduce(k_t_tile, k_t_tile, jt.k_jof_codec_deflate, 0, &info));
         try testing.expectEqual(tc.bpp, info.bpp);
         try testing.expectEqual(@as(u16, @intCast(k_t_png_w)), info.width);
         try testing.expectEqual(@as(u16, @intCast(k_t_png_h)), info.height);
 
-        var reparsed = std.mem.zeroes(c.jof_info_t);
-        try testing.expectEqual(c.k_ra8_ok, c.jof_parse(c.jof_memstore_pread, &s_store, @intCast(s_store.len), &reparsed));
+        var reparsed = std.mem.zeroes(jt.jof_info_t);
+        try testing.expectEqual(jt.k_ra8_ok, ja.jof_parse(ja.jof_memstore_pread, &s_store, @intCast(s_store.len), &reparsed));
         try testing.expect(internalTaInfoEqual(&info, &reparsed));
         try internalCheckTiles(&info, tc.ct);
     }
@@ -373,22 +380,22 @@ test "internal_produce: JPEG stripes == whole decode, raw + deflate codecs" {
     }
     var jlen: u32 = 0;
     try testing.expectEqual(
-        c.k_ra8_ok,
-        c.fw_jpeg_sw_encode(&s_rgb, k_t_jpg_w, k_t_jpg_h, c.k_ra8_jpeg_sw_quality_high, &s_src, s_src.len, &jlen),
+        jt.k_ra8_ok,
+        fw_jpeg.abi.swEncode(&s_rgb, k_t_jpg_w, k_t_jpg_h, k_ra8_jpeg_sw_quality_high, &s_src, s_src.len, &jlen),
     );
     s_src_len = jlen;
 
     var rw: u16 = 0;
     var rh: u16 = 0;
-    try testing.expectEqual(c.k_ra8_ok, c.fw_jpeg_sw_decode(&s_src, jlen, &s_ref, s_ref.len, &rw, &rh));
+    try testing.expectEqual(jt.k_ra8_ok, fw_jpeg.decode(s_src[0..jlen], &s_ref, &rw, &rh));
     try testing.expectEqual(@as(u16, @intCast(k_t_jpg_w)), rw);
     try testing.expectEqual(@as(u16, @intCast(k_t_jpg_h)), rh);
 
-    const codecs = [_]u8{ c.k_jof_codec_raw, c.k_jof_codec_deflate };
+    const codecs = [_]u8{ jt.k_jof_codec_raw, jt.k_jof_codec_deflate };
     const chunks = [_]usize{ 0, 7 };
     for (codecs, chunks) |codec, chunk| {
-        var info = std.mem.zeroes(c.jof_info_t);
-        try testing.expectEqual(c.k_ra8_ok, internalProduce(k_t_tile, k_t_tile, codec, chunk, &info));
+        var info = std.mem.zeroes(jt.jof_info_t);
+        try testing.expectEqual(jt.k_ra8_ok, internalProduce(k_t_tile, k_t_tile, codec, chunk, &info));
         try testing.expectEqual(@as(u8, 3), info.bpp);
         try testing.expectEqual(@as(u16, @intCast(k_t_jpg_w)), info.width);
         try testing.expectEqual(@as(u16, @intCast(k_t_jpg_h)), info.height);
@@ -399,7 +406,7 @@ test "internal_produce: JPEG stripes == whole decode, raw + deflate codecs" {
 fn internalProduceBoundedBudget() !u32 {
     try internalPngBuild(k_t_big_w, k_t_big_h, 0, false, false);
     const decoded: u64 = @as(u64, k_t_big_w) * k_t_big_h;
-    const need = c.jof_work_bytes(@intCast(k_t_big_w), @intCast(k_t_big_h), k_t_big_tile, k_t_big_tile);
+    const need = ja.jof_work_bytes(@intCast(k_t_big_w), @intCast(k_t_big_h), k_t_big_tile, k_t_big_tile);
     try testing.expect(need > 0);
     try testing.expect(need <= s_work.len);
     try testing.expect(decoded >= 5 * @as(u64, need));
@@ -407,7 +414,7 @@ fn internalProduceBoundedBudget() !u32 {
     return need;
 }
 
-fn internalProduceBoundedCheckCorners(info: *const c.jof_info_t) !void {
+fn internalProduceBoundedCheckCorners(info: *const jt.jof_info_t) !void {
     const corners = [4][2]u16{
         .{ 0, 0 },
         .{ info.tile_cols - 1, 0 },
@@ -418,9 +425,9 @@ fn internalProduceBoundedCheckCorners(info: *const c.jof_info_t) !void {
         var w: u16 = 0;
         var h: u16 = 0;
         try testing.expectEqual(
-            c.k_ra8_ok,
-            c.jof_read_tile(
-                c.jof_memstore_pread,
+            jt.k_ra8_ok,
+            ja.jof_read_tile(
+                ja.jof_memstore_pread,
                 &s_store,
                 info,
                 corner[0],
@@ -449,21 +456,21 @@ test "internal_produce: decoded size >> fixed working set (bounded RAM high-wate
     const need = try internalProduceBoundedBudget();
     s_pull = .{ .d = &s_src, .n = s_src_len, .pos = 0, .chunk = 0 };
     s_store = .{ .buf = &s_store_buf, .cap = s_store_buf.len, .len = 0 };
-    const cfg = c.jof_produce_cfg_t{
+    const cfg = jt.jof_produce_cfg_t{
         .pull = internalTPull,
         .pull_ctx = &s_pull,
-        .sink = c.jof_memstore_sink,
+        .sink = ja.jof_memstore_sink,
         .sink_ctx = &s_store,
         .tile_w = k_t_big_tile,
         .tile_h = k_t_big_tile,
-        .codec = c.k_jof_codec_deflate,
+        .codec = jt.k_jof_codec_deflate,
         .max_width = @intCast(k_t_big_w),
         .max_height = @intCast(k_t_big_h),
         .work = &s_work,
         .work_cap = need,
     };
-    var info = std.mem.zeroes(c.jof_info_t);
-    try testing.expectEqual(c.k_ra8_ok, c.jof_produce(&cfg, &info));
+    var info = std.mem.zeroes(jt.jof_info_t);
+    try testing.expectEqual(jt.k_ra8_ok, ja.jof_produce(&cfg, &info));
     try testing.expectEqual(@as(u16, @intCast(k_t_big_w)), info.width);
     try testing.expectEqual(@as(u16, @intCast(k_t_big_h)), info.height);
     try testing.expectEqual((k_t_big_w / k_t_big_tile) * (k_t_big_h / k_t_big_tile), info.tile_count);
@@ -471,13 +478,13 @@ test "internal_produce: decoded size >> fixed working set (bounded RAM high-wate
 }
 
 test "internal_produce: work-arena calculator bounds" {
-    try testing.expect(c.jof_work_bytes(1024, 1024, 128, 128) > 0);
-    try testing.expectEqual(@as(u32, 0), c.jof_work_bytes(0, 1024, 128, 128));
-    try testing.expectEqual(@as(u32, 0), c.jof_work_bytes(40000, 1024, 128, 128));
-    try testing.expectEqual(@as(u32, 0), c.jof_work_bytes(1024, 0, 128, 128));
-    try testing.expectEqual(@as(u32, 0), c.jof_work_bytes(1024, 40000, 128, 128));
-    try testing.expectEqual(@as(u32, 0), c.jof_work_bytes(1024, 1024, 0, 128));
-    try testing.expectEqual(@as(u32, 0), c.jof_work_bytes(1024, 1024, 128, 0));
-    try testing.expectEqual(@as(u32, 0), c.jof_work_bytes(32768, 32768, 1, 1));
-    try testing.expect(c.jof_work_bytes(1024, 1024, 128, 256) > c.jof_work_bytes(1024, 1024, 128, 64));
+    try testing.expect(ja.jof_work_bytes(1024, 1024, 128, 128) > 0);
+    try testing.expectEqual(@as(u32, 0), ja.jof_work_bytes(0, 1024, 128, 128));
+    try testing.expectEqual(@as(u32, 0), ja.jof_work_bytes(40000, 1024, 128, 128));
+    try testing.expectEqual(@as(u32, 0), ja.jof_work_bytes(1024, 0, 128, 128));
+    try testing.expectEqual(@as(u32, 0), ja.jof_work_bytes(1024, 40000, 128, 128));
+    try testing.expectEqual(@as(u32, 0), ja.jof_work_bytes(1024, 1024, 0, 128));
+    try testing.expectEqual(@as(u32, 0), ja.jof_work_bytes(1024, 1024, 128, 0));
+    try testing.expectEqual(@as(u32, 0), ja.jof_work_bytes(32768, 32768, 1, 1));
+    try testing.expect(ja.jof_work_bytes(1024, 1024, 128, 256) > ja.jof_work_bytes(1024, 1024, 128, 64));
 }

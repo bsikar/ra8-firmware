@@ -14,7 +14,7 @@ const SuiteSpec = struct {
     name: []const u8,
     suite_name: []const u8,
     root_source_file: []const u8,
-    header_source: []const u8,
+    header_source: []const u8 = "",
     extra_include_dirs: []const []const u8 = &.{},
     needs_rabook_fixture: bool = false,
     miniz_macros: bool = false,
@@ -23,179 +23,17 @@ const SuiteSpec = struct {
 
 const common_suites = [_]SuiteSpec{
     // ---- jof ----
-    .{
-        .name = "fuzz_jof",
-        .suite_name = "app_jof",
-        .root_source_file = "../apps/shared_libs/fw_jof/tests/fuzz_jof_test.zig",
-        .header_source =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "jof.h"
-        \\#include "ra8_err.h"
-        \\
-        ,
-        .miniz_macros = true,
-        .is_fuzz = true,
-    },
-    .{
-        .name = "fuzz_jof_produce",
-        .suite_name = "app_jof",
-        .root_source_file = "../apps/shared_libs/fw_jof/tests/fuzz_jof_produce_test.zig",
-        .header_source =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "jof.h"
-        \\#include "jof_produce.h"
-        \\#include "ra8_err.h"
-        \\
-        ,
-        .miniz_macros = true,
-        .is_fuzz = true,
-    },
-    .{
-        .name = "test_jof",
-        .suite_name = "app_jof",
-        .root_source_file = "../apps/shared_libs/fw_jof/tests/jof_test.zig",
-        .header_source =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "jof.h"
-        \\#include "fw_compress.h"
-        \\#include "ra8_err.h"
-        \\
-        ,
-        .extra_include_dirs = &.{"../apps/shared_libs/fw_jof/seam_shim"},
-        .miniz_macros = true,
-    },
-    .{
-        .name = "test_jof_audit",
-        .suite_name = "app_jof",
-        .root_source_file = "../apps/shared_libs/fw_jof/tests/jof_audit_test.zig",
-        .header_source =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "jof_audit.h"
-        \\
-        ,
-        .miniz_macros = true,
-    },
-    .{
-        .name = "test_jof_edges",
-        .suite_name = "app_jof",
-        .root_source_file = "../apps/shared_libs/fw_jof/tests/jof_edges_test.zig",
-        .header_source =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "jof.h"
-        \\#include "jof_produce.h"
-        \\#include "ra8_err.h"
-        \\
-        ,
-        .miniz_macros = true,
-    },
-    .{
-        .name = "test_jof_png_hostile",
-        .suite_name = "app_jof",
-        .root_source_file = "../apps/shared_libs/fw_jof/tests/jof_png_hostile_test.zig",
-        .header_source =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "jof.h"
-        \\#include "jof_internal.h"
-        \\#include "jof_png_hostile_fixture.h"
-        \\#include "jof_produce.h"
-        \\#include "ra8_err.h"
-        \\
-        ,
-        .extra_include_dirs = &.{ "../apps/shared_libs/fw_jof/tests/inc", "../apps/shared_libs/fw_jof/seam_shim" },
-        .miniz_macros = true,
-    },
-    .{
-        .name = "test_jof_probe_dims",
-        .suite_name = "app_jof",
-        .root_source_file = "../apps/shared_libs/fw_jof/tests/jof_probe_dims_test.zig",
-        .header_source =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "jof.h"
-        \\#include "jof_produce.h"
-        \\#include "ra8_err.h"
-        \\
-        ,
-        .miniz_macros = true,
-    },
-    .{
-        .name = "test_jof_produce",
-        .suite_name = "app_jof",
-        .root_source_file = "../apps/shared_libs/fw_jof/tests/jof_produce_test.zig",
-        .header_source =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "jof.h"
-        \\#include "jof_produce.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_img_arena.h"
-        \\#include "fw_jpeg_sw.h"
-        \\#include "stb_image.h"
-        \\
-        ,
-        .miniz_macros = true,
-    },
-    .{
-        .name = "test_jof_produce_guards",
-        .suite_name = "app_jof",
-        .root_source_file = "../apps/shared_libs/fw_jof/tests/jof_produce_guards_test.zig",
-        .header_source =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "jof.h"
-        \\#include "jof_internal.h"
-        \\#include "jof_produce.h"
-        \\#include "ra8_err.h"
-        \\
-        ,
-        .extra_include_dirs = &.{"../apps/shared_libs/fw_jof/seam_shim"},
-        .miniz_macros = true,
-    },
-    .{
-        .name = "test_jof_produce_reject",
-        .suite_name = "app_jof",
-        .root_source_file = "../apps/shared_libs/fw_jof/tests/jof_produce_reject_test.zig",
-        .header_source =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "jof.h"
-        \\#include "jof_produce.h"
-        \\#include "ra8_err.h"
-        \\
-        ,
-        .miniz_macros = true,
-    },
-    .{
-        .name = "test_jof_produce_webp",
-        .suite_name = "app_jof",
-        .root_source_file = "../apps/shared_libs/fw_jof/tests/jof_produce_webp_test.zig",
-        .header_source =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "jof.h"
-        \\#include "jof_produce.h"
-        \\#include "ra8_err.h"
-        \\
-        ,
-        .miniz_macros = true,
-    },
+    .{ .name = "fuzz_jof", .suite_name = "app_jof", .root_source_file = "../apps/shared_libs/fw_jof/tests/fuzz_jof_test.zig", .is_fuzz = true },
+    .{ .name = "fuzz_jof_produce", .suite_name = "app_jof", .root_source_file = "../apps/shared_libs/fw_jof/tests/fuzz_jof_produce_test.zig", .is_fuzz = true },
+    .{ .name = "test_jof", .suite_name = "app_jof", .root_source_file = "../apps/shared_libs/fw_jof/tests/jof_test.zig" },
+    .{ .name = "test_jof_audit", .suite_name = "app_jof", .root_source_file = "../apps/shared_libs/fw_jof/tests/jof_audit_test.zig" },
+    .{ .name = "test_jof_edges", .suite_name = "app_jof", .root_source_file = "../apps/shared_libs/fw_jof/tests/jof_edges_test.zig" },
+    .{ .name = "test_jof_png_hostile", .suite_name = "app_jof", .root_source_file = "../apps/shared_libs/fw_jof/tests/jof_png_hostile_test.zig" },
+    .{ .name = "test_jof_probe_dims", .suite_name = "app_jof", .root_source_file = "../apps/shared_libs/fw_jof/tests/jof_probe_dims_test.zig" },
+    .{ .name = "test_jof_produce", .suite_name = "app_jof", .root_source_file = "../apps/shared_libs/fw_jof/tests/jof_produce_test.zig" },
+    .{ .name = "test_jof_produce_guards", .suite_name = "app_jof", .root_source_file = "../apps/shared_libs/fw_jof/tests/jof_produce_guards_test.zig" },
+    .{ .name = "test_jof_produce_reject", .suite_name = "app_jof", .root_source_file = "../apps/shared_libs/fw_jof/tests/jof_produce_reject_test.zig" },
+    .{ .name = "test_jof_produce_webp", .suite_name = "app_jof", .root_source_file = "../apps/shared_libs/fw_jof/tests/jof_produce_webp_test.zig" },
     // ---- rabook_compile ----
     .{
         .name = "test_ra8_rabook_color_parity",
@@ -473,29 +311,6 @@ pub fn wireJofAndRabookTests(b: *std.Build, ctx: special.SpecialContext) usize {
             special.matchesAnySuite(ctx, spec.name, &.{ "apps", spec.suite_name });
         if (!matched) continue;
 
-        const hdr = wf.add(b.fmt("{s}_c.h", .{spec.name}), spec.header_source);
-        const translator: Translator = .init(b.dependency("translate_c", .{}), .{
-            .c_source_file = hdr,
-            .target = ctx.target,
-            .optimize = ctx.c_optimize,
-            .link_libc = true,
-            .default_init = true,
-        });
-        translator.defineCMacro("RA8_OFF_TARGET", "1");
-        translator.defineCMacro("UNIT_TEST", "1");
-        translator.defineCMacro("static_assert", "_Static_assert");
-        translator.defineCMacro("alignas", "_Alignas");
-        translator.defineCMacro("alignof", "_Alignof");
-        translator.defineCMacro("nullptr", "((void*)0)");
-        if (spec.miniz_macros) {
-            translator.defineCMacro("MINIZ_NO_ARCHIVE_APIS", "1");
-            translator.defineCMacro("MINIZ_NO_MALLOC", "1");
-            translator.defineCMacro("MINIZ_NO_STDIO", "1");
-            translator.defineCMacro("MINIZ_NO_TIME", "1");
-        }
-        for (spec.extra_include_dirs) |inc| translator.addIncludePath(b.path(inc));
-        addCommonTranslatorIncludes(b, translator, ctx.bundle.c6proto);
-
         const mod = b.createModule(.{
             .root_source_file = b.path(spec.root_source_file),
             .target = ctx.target,
@@ -503,7 +318,35 @@ pub fn wireJofAndRabookTests(b: *std.Build, ctx: special.SpecialContext) usize {
             .link_libc = true,
             .sanitize_c = .off,
         });
-        mod.addImport("c", translator.mod);
+        if (spec.header_source.len > 0) {
+            const hdr = wf.add(b.fmt("{s}_c.h", .{spec.name}), spec.header_source);
+            const translator: Translator = .init(b.dependency("translate_c", .{}), .{
+                .c_source_file = hdr,
+                .target = ctx.target,
+                .optimize = ctx.c_optimize,
+                .link_libc = true,
+                .default_init = true,
+            });
+            translator.defineCMacro("RA8_OFF_TARGET", "1");
+            translator.defineCMacro("UNIT_TEST", "1");
+            translator.defineCMacro("static_assert", "_Static_assert");
+            translator.defineCMacro("alignas", "_Alignas");
+            translator.defineCMacro("alignof", "_Alignof");
+            translator.defineCMacro("nullptr", "((void*)0)");
+            if (spec.miniz_macros) {
+                translator.defineCMacro("MINIZ_NO_ARCHIVE_APIS", "1");
+                translator.defineCMacro("MINIZ_NO_MALLOC", "1");
+                translator.defineCMacro("MINIZ_NO_STDIO", "1");
+                translator.defineCMacro("MINIZ_NO_TIME", "1");
+            }
+            for (spec.extra_include_dirs) |inc| translator.addIncludePath(b.path(inc));
+            addCommonTranslatorIncludes(b, translator, ctx.bundle.c6proto);
+            mod.addImport("c", translator.mod);
+        }
+        mod.addImport("fw_jof", ctx.bundle.zig_archives.jof_mod);
+        mod.addImport("fw_compress", ctx.bundle.zig_archives.compress_mod);
+        mod.addImport("fw_imgdec", ctx.bundle.zig_archives.imgdec_mod);
+        mod.addImport("fw_jpeg", ctx.bundle.zig_archives.jpeg_mod);
         mod.addImport("fw_core", ctx.bundle.zig_archives.fw_core_mod);
         mod.addImport("fw_rabook_compile", ctx.bundle.zig_archives.rabook_compile_mod);
         mod.addImport("fw_rabook_import", ctx.bundle.zig_archives.rabook_import_mod);

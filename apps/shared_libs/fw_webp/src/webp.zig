@@ -53,6 +53,7 @@ pub fn imgdecBind(out: *imgdec.Handle, scratch: *Scratch) u16 {
 
 pub const abi = struct {
     pub extern fn fw_webp_get_info(data: ?[*]const u8, size: usize, out_w: ?*u32, out_h: ?*u32) callconv(.c) u16;
+    pub extern fn fw_webp_decode_rgba(data: ?[*]const u8, size: usize, arena_ptr: ?*Scratch, out_rgba: ?[*]u8, out_stride: usize, out_capacity: usize, out_w: ?*u32, out_h: ?*u32) callconv(.c) u16;
     pub fn webpImgdecBind(out: anytype, scratch: anytype) u16 {
         return fw_webp_imgdec_bind(@ptrCast(out), @ptrCast(scratch));
     }

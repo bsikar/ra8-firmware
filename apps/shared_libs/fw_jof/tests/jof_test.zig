@@ -6,7 +6,10 @@
 
 const std = @import("std");
 const testing = std.testing;
-const c = @import("c");
+const jof = @import("fw_jof");
+const jt = jof.types;
+const ja = jof.c_abi;
+const compress = @import("fw_compress");
 
 const k_t_off_width_hi: usize = 5;
 const k_t_off_height_hi: usize = 7;
@@ -33,10 +36,10 @@ const k_t_hdr: usize = 32;
 const k_t_ftr: usize = 16;
 
 var s_store_buf: [k_t_store_cap]u8 = @splat(0);
-var s_store: c.jof_memstore_t = std.mem.zeroes(c.jof_memstore_t);
+var s_store: jt.jof_memstore_t = std.mem.zeroes(jt.jof_memstore_t);
 var s_cell: [k_t_cell_cap]u8 = @splat(0);
 var s_scratch: [k_t_payload + (k_t_payload / 8) + k_t_codec_slack]u8 = @splat(0);
-var s_dfl: [c.k_ra8_compress_scratch_bytes]u8 align(8) = @splat(0);
+var s_dfl: [compress.k_ra8_compress_scratch_bytes]u8 align(8) = @splat(0);
 var s_tilebuf: [k_t_payload]u8 = @splat(0);
 var s_cmpbuf: [k_t_payload + (k_t_payload / 8) + k_t_codec_slack]u8 = @splat(0);
 
@@ -46,7 +49,7 @@ fn internalPix(x: u32, y: u32, ch: u32) u8 {
 
 fn internalPutU16(v: u16) !void {
     const b = [_]u8{ @truncate(v & 0xFF), @truncate(v >> 8) };
-    try testing.expectEqual(c.k_ra8_ok, c.jof_memstore_sink(&s_store, &b, b.len));
+    try testing.expectEqual(jt.k_ra8_ok, ja.jof_memstore_sink(&s_store, &b, b.len));
 }
 
 fn internalPutU32(v: u32) !void {
@@ -56,11 +59,11 @@ fn internalPutU32(v: u32) !void {
         @truncate((v >> 16) & 0xFF),
         @truncate((v >> 24) & 0xFF),
     };
-    try testing.expectEqual(c.k_ra8_ok, c.jof_memstore_sink(&s_store, &b, b.len));
+    try testing.expectEqual(jt.k_ra8_ok, ja.jof_memstore_sink(&s_store, &b, b.len));
 }
 
 fn internalPutBytes(p: []const u8) !void {
-    try testing.expectEqual(c.k_ra8_ok, c.jof_memstore_sink(&s_store, p.ptr, p.len));
+    try testing.expectEqual(jt.k_ra8_ok, ja.jof_memstore_sink(&s_store, p.ptr, p.len));
 }
 
 fn internalBuildAtlasHeader(codec: u8, count: u32) !void {
@@ -92,14 +95,14 @@ fn internalBuildAtlasEncodeTile(x0: u32, y0: u32, codec: u8) !u32 {
             }
         }
     }
-    if (codec == c.k_jof_codec_raw) {
+    if (codec == jt.k_jof_codec_raw) {
         try internalPutBytes(s_tilebuf[0..o]);
         return o;
     }
     var clen: u32 = 0;
     try testing.expectEqual(
-        c.k_ra8_ok,
-        c.fw_compress(&s_tilebuf, o, &s_cmpbuf, s_cmpbuf.len, &s_dfl, s_dfl.len, &clen),
+        jt.k_ra8_ok,
+        compress.abi.fw_compress(&s_tilebuf, o, &s_cmpbuf, s_cmpbuf.len, &s_dfl, s_dfl.len, &clen),
     );
     try internalPutBytes(s_cmpbuf[0..clen]);
     return clen;
@@ -138,8 +141,8 @@ fn internalBuildAtlas(codec: u8) !void {
     try internalPutBytes("JOFE");
 }
 
-fn internalParseStore(info: *c.jof_info_t) c.ra8_err_t {
-    return c.jof_parse(c.jof_memstore_pread, &s_store, @intCast(s_store.len), info);
+fn internalParseStore(info: *jt.jof_info_t) jt.ra8_err_t {
+    return ja.jof_parse(ja.jof_memstore_pread, &s_store, @intCast(s_store.len), info);
 }
 
 fn internalClampedTileDim(img_dim: u32, origin: u32) u16 {
@@ -166,96 +169,96 @@ fn internalFlip(off: usize) void {
     s_store_buf[off] ^= @truncate(k_t_byte_mask);
 }
 
-fn internalHostileHeaderSizeAndMagic(info: *c.jof_info_t) !void {
-    try internalBuildAtlas(c.k_jof_codec_raw);
-    try testing.expectEqual(c.k_ra8_err_invalid_size, c.jof_parse(c.jof_memstore_pread, &s_store, 4, info));
+fn internalHostileHeaderSizeAndMagic(info: *jt.jof_info_t) !void {
+    try internalBuildAtlas(jt.k_jof_codec_raw);
+    try testing.expectEqual(jt.k_ra8_err_invalid_size, ja.jof_parse(ja.jof_memstore_pread, &s_store, 4, info));
     try testing.expectEqual(
-        c.k_ra8_err_invalid_size,
-        c.jof_parse(c.jof_memstore_pread, &s_store, @as(u64, std.math.maxInt(u32)) + 64, info),
+        jt.k_ra8_err_invalid_size,
+        ja.jof_parse(ja.jof_memstore_pread, &s_store, @as(u64, std.math.maxInt(u32)) + 64, info),
     );
 
     internalFlip(0);
-    try testing.expectEqual(c.k_ra8_err_validation_failed, internalParseStore(info));
+    try testing.expectEqual(jt.k_ra8_err_validation_failed, internalParseStore(info));
 }
 
-fn internalHostileHeaderDims(info: *c.jof_info_t) !void {
+fn internalHostileHeaderDims(info: *jt.jof_info_t) !void {
     const zero_fields = [_]usize{ 4, 6, 8, 10 };
     for (zero_fields) |zf| {
-        try internalBuildAtlas(c.k_jof_codec_raw);
+        try internalBuildAtlas(jt.k_jof_codec_raw);
         s_store_buf[zf] = 0;
         s_store_buf[zf + 1] = 0;
-        try testing.expectEqual(c.k_ra8_err_validation_failed, internalParseStore(info));
+        try testing.expectEqual(jt.k_ra8_err_validation_failed, internalParseStore(info));
     }
 
-    try internalBuildAtlas(c.k_jof_codec_raw);
+    try internalBuildAtlas(jt.k_jof_codec_raw);
     s_store_buf[4] = @truncate(k_t_dim_over_cap & k_t_byte_mask);
     s_store_buf[k_t_off_width_hi] = @truncate(k_t_dim_over_cap >> 8);
-    try testing.expectEqual(c.k_ra8_err_validation_failed, internalParseStore(info));
+    try testing.expectEqual(jt.k_ra8_err_validation_failed, internalParseStore(info));
 
-    try internalBuildAtlas(c.k_jof_codec_raw);
+    try internalBuildAtlas(jt.k_jof_codec_raw);
     s_store_buf[6] = @truncate(k_t_dim_over_cap & k_t_byte_mask);
     s_store_buf[k_t_off_height_hi] = @truncate(k_t_dim_over_cap >> 8);
-    try testing.expectEqual(c.k_ra8_err_validation_failed, internalParseStore(info));
+    try testing.expectEqual(jt.k_ra8_err_validation_failed, internalParseStore(info));
 }
 
-fn internalHostileHeaderEncoding(info: *c.jof_info_t) !void {
+fn internalHostileHeaderEncoding(info: *jt.jof_info_t) !void {
     const bad_bpp = [_]u8{ 0, 2, 5 };
     for (bad_bpp) |bpp| {
-        try internalBuildAtlas(c.k_jof_codec_raw);
+        try internalBuildAtlas(jt.k_jof_codec_raw);
         s_store_buf[k_t_off_bpp] = bpp;
-        try testing.expectEqual(c.k_ra8_err_validation_failed, internalParseStore(info));
+        try testing.expectEqual(jt.k_ra8_err_validation_failed, internalParseStore(info));
     }
 
-    try internalBuildAtlas(c.k_jof_codec_raw);
+    try internalBuildAtlas(jt.k_jof_codec_raw);
     s_store_buf[k_t_off_codec] = 2;
-    try testing.expectEqual(c.k_ra8_err_validation_failed, internalParseStore(info));
+    try testing.expectEqual(jt.k_ra8_err_validation_failed, internalParseStore(info));
 
-    try internalBuildAtlas(c.k_jof_codec_raw);
+    try internalBuildAtlas(jt.k_jof_codec_raw);
     s_store_buf[k_t_off_reserved_a] = 1;
-    try testing.expectEqual(c.k_ra8_err_validation_failed, internalParseStore(info));
+    try testing.expectEqual(jt.k_ra8_err_validation_failed, internalParseStore(info));
 
-    try internalBuildAtlas(c.k_jof_codec_raw);
+    try internalBuildAtlas(jt.k_jof_codec_raw);
     s_store_buf[k_t_off_reserved_b] = 1;
-    try testing.expectEqual(c.k_ra8_err_validation_failed, internalParseStore(info));
+    try testing.expectEqual(jt.k_ra8_err_validation_failed, internalParseStore(info));
 
-    try internalBuildAtlas(c.k_jof_codec_raw);
+    try internalBuildAtlas(jt.k_jof_codec_raw);
     s_store_buf[16] = @truncate(k_t_pix_y_stride);
-    try testing.expectEqual(c.k_ra8_err_validation_failed, internalParseStore(info));
+    try testing.expectEqual(jt.k_ra8_err_validation_failed, internalParseStore(info));
 }
 
-fn internalHostileHeaderFooter(info: *c.jof_info_t) !void {
-    try internalBuildAtlas(c.k_jof_codec_raw);
+fn internalHostileHeaderFooter(info: *jt.jof_info_t) !void {
+    try internalBuildAtlas(jt.k_jof_codec_raw);
     internalFlip(s_store.len - 1);
-    try testing.expectEqual(c.k_ra8_err_validation_failed, internalParseStore(info));
+    try testing.expectEqual(jt.k_ra8_err_validation_failed, internalParseStore(info));
 
-    try internalBuildAtlas(c.k_jof_codec_raw);
+    try internalBuildAtlas(jt.k_jof_codec_raw);
     internalFlip(s_store.len - k_t_ftr + 4);
-    try testing.expectEqual(c.k_ra8_err_validation_failed, internalParseStore(info));
+    try testing.expectEqual(jt.k_ra8_err_validation_failed, internalParseStore(info));
 
-    try internalBuildAtlas(c.k_jof_codec_raw);
+    try internalBuildAtlas(jt.k_jof_codec_raw);
     internalFlip(s_store.len - k_t_ftr + 8);
-    try testing.expectEqual(c.k_ra8_err_validation_failed, internalParseStore(info));
+    try testing.expectEqual(jt.k_ra8_err_validation_failed, internalParseStore(info));
 
-    try internalBuildAtlas(c.k_jof_codec_raw);
+    try internalBuildAtlas(jt.k_jof_codec_raw);
     internalFlip(s_store.len - k_t_ftr);
-    try testing.expectEqual(c.k_ra8_err_validation_failed, internalParseStore(info));
+    try testing.expectEqual(jt.k_ra8_err_validation_failed, internalParseStore(info));
 
-    try internalBuildAtlas(c.k_jof_codec_raw);
+    try internalBuildAtlas(jt.k_jof_codec_raw);
     s_store_buf[s_store.len - k_t_ftr] = 8;
     s_store_buf[s_store.len - k_t_ftr + 1] = 0;
     s_store_buf[s_store.len - k_t_ftr + 2] = 0;
     s_store_buf[s_store.len - k_t_ftr + 3] = 0;
-    try testing.expectEqual(c.k_ra8_err_validation_failed, internalParseStore(info));
+    try testing.expectEqual(jt.k_ra8_err_validation_failed, internalParseStore(info));
 }
 
-fn internalHostileHeaderNullGuards(info: *c.jof_info_t) !void {
-    try internalBuildAtlas(c.k_jof_codec_raw);
-    try testing.expectEqual(c.k_ra8_err_null_ptr, c.jof_parse(null, &s_store, @intCast(s_store.len), info));
-    try testing.expectEqual(c.k_ra8_err_null_ptr, c.jof_parse(c.jof_memstore_pread, &s_store, @intCast(s_store.len), null));
+fn internalHostileHeaderNullGuards(info: *jt.jof_info_t) !void {
+    try internalBuildAtlas(jt.k_jof_codec_raw);
+    try testing.expectEqual(jt.k_ra8_err_null_ptr, ja.jof_parse(null, &s_store, @intCast(s_store.len), info));
+    try testing.expectEqual(jt.k_ra8_err_null_ptr, ja.jof_parse(ja.jof_memstore_pread, &s_store, @intCast(s_store.len), null));
 }
 
 fn internalHostileReadTile(
-    info: *c.jof_info_t,
+    info: *jt.jof_info_t,
     col: u16,
     row: u16,
     scratch: [*c]u8,
@@ -264,9 +267,9 @@ fn internalHostileReadTile(
     out_cap: u32,
     w: *u16,
     h: *u16,
-) c.ra8_err_t {
-    return c.jof_read_tile(
-        c.jof_memstore_pread,
+) jt.ra8_err_t {
+    return ja.jof_read_tile(
+        ja.jof_memstore_pread,
         &s_store,
         info,
         col,
@@ -281,85 +284,85 @@ fn internalHostileReadTile(
 }
 
 fn internalAssertHostileIndexEntries(scratch_cap: u32, cell_cap: u32) !void {
-    var info = std.mem.zeroes(c.jof_info_t);
+    var info = std.mem.zeroes(jt.jof_info_t);
     var w: u16 = 0;
     var h: u16 = 0;
 
-    try internalBuildAtlas(c.k_jof_codec_raw);
-    try testing.expectEqual(c.k_ra8_ok, internalParseStore(&info));
+    try internalBuildAtlas(jt.k_jof_codec_raw);
+    try testing.expectEqual(jt.k_ra8_ok, internalParseStore(&info));
     s_store_buf[info.index_off] = 8;
     try testing.expectEqual(
-        c.k_ra8_err_validation_failed,
+        jt.k_ra8_err_validation_failed,
         internalHostileReadTile(&info, 0, 0, &s_scratch, scratch_cap, &s_cell, cell_cap, &w, &h),
     );
 
-    try internalBuildAtlas(c.k_jof_codec_raw);
-    try testing.expectEqual(c.k_ra8_ok, internalParseStore(&info));
+    try internalBuildAtlas(jt.k_jof_codec_raw);
+    try testing.expectEqual(jt.k_ra8_ok, internalParseStore(&info));
     s_store_buf[info.index_off + 6] = @truncate(k_t_byte_mask);
     try testing.expectEqual(
-        c.k_ra8_err_validation_failed,
+        jt.k_ra8_err_validation_failed,
         internalHostileReadTile(&info, 0, 0, &s_scratch, scratch_cap, &s_cell, cell_cap, &w, &h),
     );
 
-    try internalBuildAtlas(c.k_jof_codec_raw);
-    try testing.expectEqual(c.k_ra8_ok, internalParseStore(&info));
+    try internalBuildAtlas(jt.k_jof_codec_raw);
+    try testing.expectEqual(jt.k_ra8_ok, internalParseStore(&info));
     s_store_buf[info.index_off + 4] ^= 0x01;
     try testing.expectEqual(
-        c.k_ra8_err_validation_failed,
+        jt.k_ra8_err_validation_failed,
         internalHostileReadTile(&info, 0, 0, &s_scratch, scratch_cap, &s_cell, cell_cap, &w, &h),
     );
 }
 
 fn internalAssertHostileDeflate(scratch_cap: u32, cell_cap: u32) !void {
-    var info = std.mem.zeroes(c.jof_info_t);
+    var info = std.mem.zeroes(jt.jof_info_t);
     var w: u16 = 0;
     var h: u16 = 0;
 
-    try internalBuildAtlas(c.k_jof_codec_deflate);
-    try testing.expectEqual(c.k_ra8_ok, internalParseStore(&info));
+    try internalBuildAtlas(jt.k_jof_codec_deflate);
+    try testing.expectEqual(jt.k_ra8_ok, internalParseStore(&info));
     internalFlip(k_t_hdr + 2);
     try testing.expectEqual(
-        c.k_ra8_err_validation_failed,
+        jt.k_ra8_err_validation_failed,
         internalHostileReadTile(&info, 0, 0, &s_scratch, scratch_cap, &s_cell, cell_cap, &w, &h),
     );
 
-    try internalBuildAtlas(c.k_jof_codec_deflate);
-    try testing.expectEqual(c.k_ra8_ok, internalParseStore(&info));
+    try internalBuildAtlas(jt.k_jof_codec_deflate);
+    try testing.expectEqual(jt.k_ra8_ok, internalParseStore(&info));
     try testing.expectEqual(
-        c.k_ra8_err_invalid_size,
+        jt.k_ra8_err_invalid_size,
         internalHostileReadTile(&info, 0, 0, &s_scratch, 2, &s_cell, cell_cap, &w, &h),
     );
     try testing.expectEqual(
-        c.k_ra8_err_null_ptr,
+        jt.k_ra8_err_null_ptr,
         internalHostileReadTile(&info, 0, 0, null, 0, &s_cell, cell_cap, &w, &h),
     );
     try testing.expectEqual(
-        c.k_ra8_err_invalid_size,
+        jt.k_ra8_err_invalid_size,
         internalHostileReadTile(&info, 0, 0, &s_scratch, scratch_cap, &s_cell, 16, &w, &h),
     );
 }
 
 fn internalAssertHostileTileBounds(scratch_cap: u32, cell_cap: u32) !void {
-    var info = std.mem.zeroes(c.jof_info_t);
+    var info = std.mem.zeroes(jt.jof_info_t);
     var w: u16 = 0;
     var h: u16 = 0;
 
-    try internalBuildAtlas(c.k_jof_codec_deflate);
-    try testing.expectEqual(c.k_ra8_ok, internalParseStore(&info));
+    try internalBuildAtlas(jt.k_jof_codec_deflate);
+    try testing.expectEqual(jt.k_ra8_ok, internalParseStore(&info));
     try testing.expectEqual(
-        c.k_ra8_err_out_of_range,
+        jt.k_ra8_err_out_of_range,
         internalHostileReadTile(&info, info.tile_cols, 0, &s_scratch, scratch_cap, &s_cell, cell_cap, &w, &h),
     );
-    try testing.expectEqual(c.k_ra8_err_out_of_range, c.jof_tile_dims(&info, 0, info.tile_rows, &w, &h));
-    try testing.expectEqual(c.k_ra8_err_null_ptr, c.jof_tile_dims(null, 0, 0, &w, &h));
+    try testing.expectEqual(jt.k_ra8_err_out_of_range, ja.jof_tile_dims(&info, 0, info.tile_rows, &w, &h));
+    try testing.expectEqual(jt.k_ra8_err_null_ptr, ja.jof_tile_dims(null, 0, 0, &w, &h));
 }
 
 test "jof: raw + deflate round-trip, byte parity" {
-    const codecs = [_]u8{ c.k_jof_codec_raw, c.k_jof_codec_deflate };
+    const codecs = [_]u8{ jt.k_jof_codec_raw, jt.k_jof_codec_deflate };
     for (codecs) |codec| {
         try internalBuildAtlas(codec);
-        var info = std.mem.zeroes(c.jof_info_t);
-        try testing.expectEqual(c.k_ra8_ok, internalParseStore(&info));
+        var info = std.mem.zeroes(jt.jof_info_t);
+        try testing.expectEqual(jt.k_ra8_ok, internalParseStore(&info));
         try testing.expectEqual(@as(u16, @intCast(k_t_img_w)), info.width);
         try testing.expectEqual(@as(u16, @intCast(k_t_img_h)), info.height);
         try testing.expectEqual(@as(u16, 3), info.tile_cols);
@@ -374,9 +377,9 @@ test "jof: raw + deflate round-trip, byte parity" {
                 var w: u16 = 0;
                 var h: u16 = 0;
                 try testing.expectEqual(
-                    c.k_ra8_ok,
-                    c.jof_read_tile(
-                        c.jof_memstore_pread,
+                    jt.k_ra8_ok,
+                    ja.jof_read_tile(
+                        ja.jof_memstore_pread,
                         &s_store,
                         &info,
                         tx,
@@ -400,7 +403,7 @@ test "jof: raw + deflate round-trip, byte parity" {
 }
 
 test "jof: hostile header / footer / cross-checks rejected" {
-    var info = std.mem.zeroes(c.jof_info_t);
+    var info = std.mem.zeroes(jt.jof_info_t);
     try internalHostileHeaderSizeAndMagic(&info);
     try internalHostileHeaderDims(&info);
     try internalHostileHeaderEncoding(&info);
@@ -416,21 +419,21 @@ test "jof: hostile tile streams / index entries rejected" {
 
 test "jof: memstore sink/pread bounds" {
     var tiny_buf: [8]u8 = @splat(0);
-    var tiny = c.jof_memstore_t{ .buf = &tiny_buf, .cap = tiny_buf.len, .len = 0 };
+    var tiny = jt.jof_memstore_t{ .buf = &tiny_buf, .cap = tiny_buf.len, .len = 0 };
     const five = [_]u8{ 1, 2, 3, 4, 5 };
-    try testing.expectEqual(c.k_ra8_ok, c.jof_memstore_sink(&tiny, &five, five.len));
-    try testing.expectEqual(c.k_ra8_err_no_mem, c.jof_memstore_sink(&tiny, &five, five.len));
+    try testing.expectEqual(jt.k_ra8_ok, ja.jof_memstore_sink(&tiny, &five, five.len));
+    try testing.expectEqual(jt.k_ra8_err_no_mem, ja.jof_memstore_sink(&tiny, &five, five.len));
     try testing.expectEqual(@as(usize, 5), tiny.len);
 
     var out: [8]u8 = @splat(0);
     var got: usize = 0;
-    try testing.expectEqual(c.k_ra8_ok, c.jof_memstore_pread(&tiny, 3, &out, out.len, &got));
+    try testing.expectEqual(jt.k_ra8_ok, ja.jof_memstore_pread(&tiny, 3, &out, out.len, &got));
     try testing.expectEqual(@as(usize, 2), got);
     try testing.expectEqual(@as(u8, 4), out[0]);
     try testing.expectEqual(@as(u8, 5), out[1]);
-    try testing.expectEqual(c.k_ra8_ok, c.jof_memstore_pread(&tiny, 9, &out, out.len, &got));
+    try testing.expectEqual(jt.k_ra8_ok, ja.jof_memstore_pread(&tiny, 9, &out, out.len, &got));
     try testing.expectEqual(@as(usize, 0), got);
-    try testing.expectEqual(c.k_ra8_err_null_ptr, c.jof_memstore_sink(null, &five, 1));
-    try testing.expectEqual(c.k_ra8_err_null_ptr, c.jof_memstore_pread(null, 0, &out, 1, &got));
-    try testing.expect(c.jof_stored_bound(1000) >= 1256);
+    try testing.expectEqual(jt.k_ra8_err_null_ptr, ja.jof_memstore_sink(null, &five, 1));
+    try testing.expectEqual(jt.k_ra8_err_null_ptr, ja.jof_memstore_pread(null, 0, &out, 1, &got));
+    try testing.expect(ja.jof_stored_bound(1000) >= 1256);
 }

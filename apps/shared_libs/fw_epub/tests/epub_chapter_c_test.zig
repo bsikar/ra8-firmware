@@ -5,7 +5,7 @@
 
 const std = @import("std");
 const testing = std.testing;
-const c = @import("c");
+const c = @import("epub_test_compat");
 const epub = @import("fw_epub");
 
 const k_epub_scratch_bytes: usize = 64;
@@ -49,9 +49,9 @@ test "epub open private guard MC/DC" {
     try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), epub.priv_epub_set_miniz_alloc(null, &book));
     try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), epub.priv_epub_set_miniz_alloc(&zip, null));
     try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), epub.priv_epub_set_miniz_alloc(&zip, &book));
-    try testing.expect(zip.m_pAlloc == c.epub_miniz_alloc);
-    try testing.expect(zip.m_pFree == c.epub_miniz_free);
-    try testing.expect(zip.m_pRealloc == c.epub_miniz_realloc);
+    try testing.expect(@as(?*const anyopaque, zip.m_pAlloc) == @as(?*const anyopaque, @ptrCast(&c.epub_miniz_alloc)));
+    try testing.expect(@as(?*const anyopaque, zip.m_pFree) == @as(?*const anyopaque, @ptrCast(&c.epub_miniz_free)));
+    try testing.expect(@as(?*const anyopaque, zip.m_pRealloc) == @as(?*const anyopaque, @ptrCast(&c.epub_miniz_realloc)));
     try testing.expectEqual(@as(?*anyopaque, @ptrCast(&book.miniz_arena)), zip.m_pAlloc_opaque);
     c.epub_miniz_arena_deinit(&book.miniz_arena);
 }
@@ -182,10 +182,10 @@ test "epub_get_metadata success path" {
     copyCStr(&book.identifier, "id");
     var meta: c.epub_metadata_t = std.mem.zeroes(c.epub_metadata_t);
     try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.epub_get_metadata(&book, &meta));
-    try testing.expectEqualStrings("T", std.mem.sliceTo(meta.title, 0));
-    try testing.expectEqualStrings("A", std.mem.sliceTo(meta.author, 0));
-    try testing.expectEqualStrings("en", std.mem.sliceTo(meta.language, 0));
-    try testing.expectEqualStrings("id", std.mem.sliceTo(meta.identifier, 0));
+    try testing.expectEqualStrings("T", std.mem.sliceTo(meta.title.?, 0));
+    try testing.expectEqualStrings("A", std.mem.sliceTo(meta.author.?, 0));
+    try testing.expectEqualStrings("en", std.mem.sliceTo(meta.language.?, 0));
+    try testing.expectEqualStrings("id", std.mem.sliceTo(meta.identifier.?, 0));
 }
 
 test "epub_get_embedded_font_count success path" {

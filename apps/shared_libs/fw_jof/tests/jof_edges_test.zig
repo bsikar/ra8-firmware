@@ -5,7 +5,9 @@
 
 const std = @import("std");
 const testing = std.testing;
-const c = @import("c");
+const jof = @import("fw_jof");
+const jt = jof.types;
+const ja = jof.c_abi;
 
 const k_mz_ok: c_int = 0;
 const k_mz_crc32_init: c_ulong = 0;
@@ -50,7 +52,7 @@ const TPullCtx = struct {
 
 var s_src: [k_te_src_cap]u8 = @splat(0);
 var s_src_len: usize = 0;
-var s_store: c.jof_memstore_t = std.mem.zeroes(c.jof_memstore_t);
+var s_store: jt.jof_memstore_t = std.mem.zeroes(jt.jof_memstore_t);
 var s_cell: [k_te_cell_cap]u8 = @splat(0);
 var s_raw: [k_te_h * (k_te_w + 1)]u8 = @splat(0);
 var s_zbuf: [k_te_src_cap / 2]u8 = @splat(0);
@@ -111,7 +113,7 @@ fn internalTBuildPng() !void {
     internalTPngChunk("IEND", null, 0);
 }
 
-fn internalTPull(ctx: ?*anyopaque, buf: [*c]u8, cap: usize, got: [*c]usize) callconv(.c) c.ra8_err_t {
+fn internalTPull(ctx: ?*anyopaque, buf: [*c]u8, cap: usize, got: [*c]usize) callconv(.c) jt.ra8_err_t {
     const p: *TPullCtx = @ptrCast(@alignCast(ctx.?));
     const left: usize = p.n - p.pos;
     const take: usize = @min(cap, left);
@@ -120,26 +122,26 @@ fn internalTPull(ctx: ?*anyopaque, buf: [*c]u8, cap: usize, got: [*c]usize) call
     }
     p.pos += take;
     got.* = take;
-    return c.k_ra8_ok;
+    return jt.k_ra8_ok;
 }
 
-fn internalTProduce(info: *c.jof_info_t) c.ra8_err_t {
+fn internalTProduce(info: *jt.jof_info_t) jt.ra8_err_t {
     s_pull = .{ .d = &s_src, .n = s_src_len, .pos = 0 };
     s_store = .{ .buf = &s_store_buf, .cap = s_store_buf.len, .len = 0 };
-    const cfg = c.jof_produce_cfg_t{
+    const cfg = jt.jof_produce_cfg_t{
         .pull = internalTPull,
         .pull_ctx = &s_pull,
-        .sink = c.jof_memstore_sink,
+        .sink = ja.jof_memstore_sink,
         .sink_ctx = &s_store,
         .tile_w = k_te_tile,
         .tile_h = k_te_tile,
-        .codec = c.k_jof_codec_deflate,
+        .codec = jt.k_jof_codec_deflate,
         .max_width = @intCast(k_te_w),
         .max_height = @intCast(k_te_h),
         .work = &s_work,
         .work_cap = s_work.len,
     };
-    return c.jof_produce(&cfg, info);
+    return ja.jof_produce(&cfg, info);
 }
 
 fn internalTWantW(tx: u16) u16 {
@@ -150,11 +152,11 @@ fn internalTWantH(ty: u16) u16 {
     return if (ty == k_te_edge_row) @intCast(k_te_h - (@as(u32, k_te_edge_row) * k_te_tile)) else k_te_tile;
 }
 
-fn internalTRead(info: *const c.jof_info_t, tx: u16, ty: u16, out_w: *u16, out_h: *u16) !void {
+fn internalTRead(info: *const jt.jof_info_t, tx: u16, ty: u16, out_w: *u16, out_h: *u16) !void {
     try testing.expectEqual(
-        c.k_ra8_ok,
-        c.jof_read_tile(
-            c.jof_memstore_pread,
+        jt.k_ra8_ok,
+        ja.jof_read_tile(
+            ja.jof_memstore_pread,
             &s_store,
             info,
             tx,
@@ -183,8 +185,8 @@ fn internalTAssertTilePixels(tx: u16, ty: u16, tw: u16, th: u16) !void {
 
 test "jof_edges: clamped extents in both axes" {
     try internalTBuildPng();
-    var info = std.mem.zeroes(c.jof_info_t);
-    try testing.expectEqual(c.k_ra8_ok, internalTProduce(&info));
+    var info = std.mem.zeroes(jt.jof_info_t);
+    try testing.expectEqual(jt.k_ra8_ok, internalTProduce(&info));
     try testing.expectEqual(k_te_cols, info.tile_cols);
     try testing.expectEqual(k_te_rows, info.tile_rows);
     try testing.expectEqual(k_te_tiles, info.tile_count);
@@ -195,7 +197,7 @@ test "jof_edges: clamped extents in both axes" {
         while (tx < info.tile_cols) : (tx += 1) {
             var tw: u16 = 0;
             var th: u16 = 0;
-            try testing.expectEqual(c.k_ra8_ok, c.jof_tile_dims(&info, tx, ty, &tw, &th));
+            try testing.expectEqual(jt.k_ra8_ok, ja.jof_tile_dims(&info, tx, ty, &tw, &th));
             try testing.expectEqual(internalTWantW(tx), tw);
             try testing.expectEqual(internalTWantH(ty), th);
             var gw: u16 = 0;
@@ -209,8 +211,8 @@ test "jof_edges: clamped extents in both axes" {
 
 test "jof_edges: round-trip pixels at true canvas positions" {
     try internalTBuildPng();
-    var info = std.mem.zeroes(c.jof_info_t);
-    try testing.expectEqual(c.k_ra8_ok, internalTProduce(&info));
+    var info = std.mem.zeroes(jt.jof_info_t);
+    try testing.expectEqual(jt.k_ra8_ok, internalTProduce(&info));
 
     var ty: u16 = 0;
     while (ty < info.tile_rows) : (ty += 1) {
@@ -229,8 +231,8 @@ test "jof_edges: distinct tiles hold distinct payloads" {
     var tile_len: [k_te_tiles]u32 = @splat(0);
 
     try internalTBuildPng();
-    var info = std.mem.zeroes(c.jof_info_t);
-    try testing.expectEqual(c.k_ra8_ok, internalTProduce(&info));
+    var info = std.mem.zeroes(jt.jof_info_t);
+    try testing.expectEqual(jt.k_ra8_ok, internalTProduce(&info));
 
     var n: u32 = 0;
     while (n < info.tile_count) : (n += 1) {

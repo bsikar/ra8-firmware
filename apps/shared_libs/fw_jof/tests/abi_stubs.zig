@@ -7,7 +7,7 @@
 //! consumers compile beside the archive. The standalone `zig build test`
 //! link carries none of those, so these no-ops satisfy the linker. They are
 //! never called by the unit tests, and they never enter libfw_jof.a.
-const jof_h = @import("jof_h");
+const jof_h = @import("jof_abi").types;
 
 fn fw_webp_get_info(data: [*c]const u8, size: usize, out_w: [*c]u32, out_h: [*c]u32) callconv(.c) jof_h.ra8_err_t {
     _ = .{ data, size, out_w, out_h };

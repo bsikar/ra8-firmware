@@ -1,6 +1,6 @@
 const std = @import("std");
 const testing = std.testing;
-const c = @import("c");
+const c = @import("epub_test_compat");
 
 var s_xml_workspace: c.epub_xml_workspace_t = std.mem.zeroes(c.epub_xml_workspace_t);
 var s_book: c.epub_book_t = std.mem.zeroes(c.epub_book_t);

@@ -1,9 +1,10 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Typed Zig package root for `apps/shared_libs/fw_jof` (no `export fn`, no `translate_c`).
+//! Typed Zig package root for `apps/shared_libs/fw_jof` (no `export fn`, pure Zig).
 
 const fw_core = @import("fw_core");
+pub const types = @import("jof_types.zig");
 
 pub const ra8_err_t = fw_core.err.ra8_err_t;
 
@@ -166,6 +167,7 @@ pub const c_abi = struct {
     pub extern fn jof_produce(cfg: ?*const anyopaque, out_info: ?*anyopaque) callconv(.c) ra8_err_t;
     pub extern fn jof_stored_bound(raw_bytes: u32) callconv(.c) u32;
     pub extern fn jof_parse(pread: ?*const anyopaque, pread_ctx: ?*anyopaque, total_size: u64, out_info: ?*anyopaque) callconv(.c) ra8_err_t;
+    pub extern fn jof_tile_dims(info: ?*const anyopaque, tile_x: u16, tile_y: u16, out_w: ?*u16, out_h: ?*u16) callconv(.c) ra8_err_t;
     pub extern fn jof_read_tile(
         pread: ?*const anyopaque,
         pread_ctx: ?*anyopaque,
@@ -179,11 +181,27 @@ pub const c_abi = struct {
         out_w: ?*u16,
         out_h: ?*u16,
     ) callconv(.c) ra8_err_t;
+    pub extern fn jof_memstore_sink(ctx: ?*anyopaque, buf: ?[*]const u8, len: usize) callconv(.c) ra8_err_t;
+    pub extern fn jof_memstore_pread(ctx: ?*anyopaque, offset: u64, buf: ?[*]u8, len: usize, got: ?*usize) callconv(.c) ra8_err_t;
+    pub extern fn jof_probe_dims(data: ?[*]const u8, len: usize, out_w: ?*u16, out_h: ?*u16) callconv(.c) ra8_err_t;
+    pub extern fn jof_audit_requirements(pread: ?*const anyopaque, pread_ctx: ?*anyopaque, total_size: u64, out: ?*anyopaque) callconv(.c) ra8_err_t;
     pub extern fn jof_audit(
         pread: ?*const anyopaque,
         pread_ctx: ?*anyopaque,
         total_size: u64,
         workspace: ?*anyopaque,
         out: ?*anyopaque,
+    ) callconv(.c) ra8_err_t;
+    pub extern fn priv_jof_bump_take(bump: ?*anyopaque, len: usize) callconv(.c) ?*anyopaque;
+    pub extern fn priv_jof_on_rows(ctx: ?*anyopaque, px: ?[*]const u8, width: u16, y0: u16, nrows: u16, channels: u8) callconv(.c) ra8_err_t;
+    pub extern fn priv_jof_png_rows(
+        pull: types.jof_pull_fn,
+        pull_ctx: ?*anyopaque,
+        bump: ?*anyopaque,
+        max_w: u16,
+        max_h: u16,
+        on_geom: types.jof_geom_fn,
+        on_rows: types.jof_rows_fn,
+        cb_ctx: ?*anyopaque,
     ) callconv(.c) ra8_err_t;
 };
