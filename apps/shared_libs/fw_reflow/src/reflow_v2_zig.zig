@@ -2,8 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Freestanding Zig reflow v2 engine backed by `apps/shared_libs/fw_layout`
-//! (RA8FW-1624). Replaces the retired LiteHTML C++ adapter (`reflow_v2.cpp`)
-//! behind the unchanged `inc/reflow.h` / `inc/reflow_api.h` C ABI.
+//! behind the `fw_reflow` ABI.
 //!
 //! Uses `engine.glyphs` byte storage as a zero-heap, caller-owned `FixedArena`
 //! backing buffer for `fw_layout`, requiring zero extra static SRAM/BSS and

@@ -9,10 +9,10 @@ const imgdec = @import("fw_imgdec");
 
 const Scratch = imgdec.Scratch;
 
-pub const k_ra8_ok = core_err.k_ra8_ok;
-pub const k_ra8_err_invalid_size = core_err.k_ra8_err_invalid_size;
-pub const k_ra8_err_busy = core_err.k_ra8_err_busy;
-pub const k_ra8_err_null_ptr = core_err.k_ra8_err_null_ptr;
+const k_ra8_ok = core_err.k_ra8_ok;
+const k_ra8_err_invalid_size = core_err.k_ra8_err_invalid_size;
+const k_ra8_err_busy = core_err.k_ra8_err_busy;
+const k_ra8_err_null_ptr = core_err.k_ra8_err_null_ptr;
 
 const pool_align: usize = imgdec.scratch.Limits.alignment;
 

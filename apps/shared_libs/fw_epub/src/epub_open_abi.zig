@@ -1,22 +1,13 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Zig implementation of the epub open/close core (RA8FW-1162): the C-era
-//! src/epub_open.c ported verbatim behind the unchanged C headers. This TU
-//! is the epub heart: the public epub_open / epub_open_streamed / epub_close
-//! triple, the miniz IO and allocator adapters, the bounded
-//! container/OPF/TOC extraction chain, and the archive-level
-//! decompression-guard hook. miniz (SOUP), the decompression policy
-//! (fw_core through its C ABI), the XML shim seams (epub_xml_shim.c),
-//! the miniz arena (epub_miniz_alloc.c) and the guard exports (the
-//! fw_epub archive) all stay extern, so this TU adds no policy of its
-//! own. The TU ships as its own archive (fw_epub_open) so a core-only
-//! consumer never pulls its externs: archive members are pulled only when
-//! something references the open/close entry points, which is what the C
-//! TU's presence in the CMake glob expressed.
+//! EPUB open/close core (`fw_epub_open`): exports `epub_open`,
+//! `epub_open_streamed`, and `epub_close`, along with the miniz IO and
+//! allocator adapters and bounded container/OPF/TOC extraction chain.
+//! Ships as its own archive so core-only consumers only pull what they use.
 //!
-//! Carried verbatim from the C TU: the static 4 KiB container scratch and
-//! the static 48 KiB OPF/TOC scratch rely on single-threaded
+//! The static 4 KiB container scratch and 48 KiB OPF/TOC scratch rely on
+//! single-threaded
 //! init-context use; the epub parser is single-threaded init-context-only,
 //! so the statics are safe. The book's zip_archive_storage is
 //! k_epub_zip_archive_bytes (256) and must stay >= sizeof(mz_zip_archive)
@@ -213,7 +204,7 @@ extern fn priv_epub_zip_guard_entry(pStat: *const mz_zip_archive_file_stat) call
 // Static (file-scope) scratch keeps the firmware stack frames small -- the
 // OPF blob can be tens of KiB and the container blob 4 KiB, either of which
 // would otherwise blow the per-thread stack budget. Single-threaded
-// init-context use makes the statics safe (carried verbatim from the C TU).
+// init-context use keeps these static scratch buffers safe.
 var s_container_buf: [k_epub_container_xml_buf]u8 = undefined;
 var s_opf_buf: [k_epub_opf_xml_buf]u8 = undefined;
 
@@ -526,3 +517,261 @@ pub export fn epub_close(book: ?*epub_book_t) callconv(.c) ra8_err_t {
 // ---------------------------------------------------------------------------
 // Tests.
 // ---------------------------------------------------------------------------
+
+// --- tests ---
+
+const testing = std.testing;
+
+extern var teststub_fail_preflight: c_int;
+
+extern var teststub_fail_arena_init: c_int;
+
+extern var teststub_fail_init: c_int;
+
+extern var teststub_fail_extract: c_int;
+
+extern var teststub_fail_guard_archive: c_int;
+
+extern var teststub_locate_found: c_int;
+
+extern var teststub_entry_uncomp: u64;
+
+extern var teststub_parse_called: c_int;
+
+extern var teststub_arena_deinit_called: c_int;
+
+extern var teststub_zip_end_called: c_int;
+
+var g_stream_media: epub_stream_media_t = undefined;
+
+var g_stream_buf: [256]u8 = undefined;
+
+var g_stream_len: u32 = 0;
+
+var g_stream_err: ra8_err_t = 0;
+
+var g_stream_calls: usize = 0;
+
+fn test_stream_read(ctx: ?*anyopaque, offset: u64, buf: ?*anyopaque, len: u32, out_read: ?*u32) callconv(.c) ra8_err_t {
+    _ = ctx;
+    _ = offset;
+    g_stream_calls += 1;
+    g_stream_len = len;
+    var i: u32 = 0;
+    while (i < len) : (i += 1) {
+        @as([*]u8, @ptrCast(buf.?))[i] = 0xAA;
+    }
+    out_read.?.* = len;
+    return g_stream_err;
+}
+
+test "zip archive storage fits miniz" {
+    try testing.expect(k_epub_zip_archive_bytes >= @sizeOf(mz_zip_archive));
+    try testing.expectEqual(@as(usize, 112), @sizeOf(mz_zip_archive));
+    try testing.expectEqual(@as(usize, 16), @alignOf(epub_book_t));
+}
+
+test "mem_read bounds" {
+    var blob = [_]u8{ 1, 2, 3, 4, 5 };
+    var media = epub_mem_media_t{ .data = &blob, .size = blob.len };
+    var out: [8]u8 = undefined;
+    try testing.expectEqual(@as(usize, 5), priv_epub_mem_read(&media, 0, &out, 5));
+    try testing.expectEqual(@as(u8, 3), out[2]);
+    // Request past the end: the C guard drops the whole read.
+    try testing.expectEqual(@as(usize, 0), priv_epub_mem_read(&media, 3, &out, 5));
+    // Exactly at the end with len 0 is a zero-byte read.
+    try testing.expectEqual(@as(usize, 0), priv_epub_mem_read(&media, 5, &out, 0));
+    // Offset past the end.
+    try testing.expectEqual(@as(usize, 0), priv_epub_mem_read(&media, 6, &out, 1));
+    try testing.expectEqual(@as(usize, 0), priv_epub_mem_read(null, 0, &out, 1));
+    try testing.expectEqual(@as(usize, 0), priv_epub_mem_read(&media, 0, null, 1));
+}
+
+test "dirname" {
+    var dst: [192]u8 = undefined;
+    priv_epub_dirname("a/b/c.opf", &dst, dst.len);
+    try testing.expectEqualStrings("a/b/", std.mem.sliceTo(&dst, 0));
+    priv_epub_dirname("plain.opf", &dst, dst.len);
+    try testing.expectEqualStrings("", std.mem.sliceTo(&dst, 0));
+    priv_epub_dirname(null, &dst, dst.len);
+    try testing.expectEqualStrings("", std.mem.sliceTo(&dst, 0));
+    priv_epub_dirname("a/b/c.opf", null, 0);
+    priv_epub_dirname("a/b/c.opf", &dst, 2); // cap clamp: keep one byte + NUL
+    try testing.expectEqualStrings("a", std.mem.sliceTo(&dst, 0));
+}
+
+test "stream_read clamps" {
+    g_stream_err = 0;
+    g_stream_calls = 0;
+    g_stream_media = .{ .read = test_stream_read, .ctx = null, .size = 100 };
+    var out: [8]u8 = undefined;
+    try testing.expectEqual(@as(usize, 5), priv_epub_stream_read(&g_stream_media, 95, &out, 10));
+    try testing.expectEqual(@as(u32, 5), g_stream_len);
+    try testing.expectEqual(@as(usize, 0), priv_epub_stream_read(&g_stream_media, 100, &out, 1));
+    try testing.expectEqual(@as(usize, 0), priv_epub_stream_read(null, 0, &out, 1));
+    var no_read = g_stream_media;
+    no_read.read = null;
+    try testing.expectEqual(@as(usize, 0), priv_epub_stream_read(&no_read, 0, &out, 1));
+    g_stream_err = 0x5FD;
+    try testing.expectEqual(@as(usize, 0), priv_epub_stream_read(&g_stream_media, 0, &out, 4));
+}
+
+test "open null and invalid guards" {
+    var book = std.mem.zeroes(epub_book_t);
+    var blob = [_]u8{ 1, 2, 3, 4 };
+    var media = epub_mem_media_t{ .data = &blob, .size = blob.len };
+    var nomem = epub_mem_media_t{ .data = null, .size = 4 };
+    var empty = epub_mem_media_t{ .data = &blob, .size = 0 };
+    try testing.expectEqual(k_ra8_err_null_ptr, epub_open(null, null, &book));
+    try testing.expectEqual(k_ra8_err_null_ptr, epub_open(&media, null, null));
+    try testing.expectEqual(k_ra8_err_invalid_arg, epub_open(&nomem, null, &book));
+    try testing.expectEqual(k_ra8_err_invalid_arg, epub_open(&empty, null, &book));
+}
+
+test "open preflight failure passes through" {
+    var book = std.mem.zeroes(epub_book_t);
+    var blob = [_]u8{ 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 };
+    var media = epub_mem_media_t{ .data = &blob, .size = blob.len };
+    teststub_fail_preflight = 0x5FE;
+    defer teststub_fail_preflight = 0;
+    try testing.expectEqual(@as(ra8_err_t, 0x5FE), epub_open(&media, null, &book));
+    try testing.expectEqual(@as(u8, 0), book.in_use);
+}
+
+test "open arena failure zeroes the book" {
+    var book = std.mem.zeroes(epub_book_t);
+    var blob = [_]u8{ 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 };
+    var media = epub_mem_media_t{ .data = &blob, .size = blob.len };
+    teststub_fail_arena_init = 1;
+    defer teststub_fail_arena_init = 0;
+    try testing.expectEqual(@as(ra8_err_t, 0x5FF), epub_open(&media, null, &book));
+    try testing.expectEqual(@as(u8, 0), book.in_use);
+    try testing.expect(book.zip_bytes == null);
+}
+
+test "open init failure deinitializes the arena and zeroes the book" {
+    var book = std.mem.zeroes(epub_book_t);
+    var blob = [_]u8{ 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 };
+    var media = epub_mem_media_t{ .data = &blob, .size = blob.len };
+    teststub_fail_init = 1;
+    defer teststub_fail_init = 0;
+    teststub_arena_deinit_called = 0;
+    try testing.expectEqual(k_ra8_err_validation_failed, epub_open(&media, null, &book));
+    try testing.expectEqual(@as(u8, 0), book.in_use);
+    try testing.expectEqual(@as(u8, 0), book.zip_archive_active);
+    try testing.expectEqual(@as(u8, 1), teststub_arena_deinit_called);
+}
+
+test "open happy path parses the archive chain" {
+    var book = std.mem.zeroes(epub_book_t);
+    var blob = [_]u8{ 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 };
+    var media = epub_mem_media_t{ .data = &blob, .size = blob.len };
+    teststub_locate_found = 1;
+    teststub_entry_uncomp = 64;
+    teststub_parse_called = 0;
+    try testing.expectEqual(k_ra8_ok, epub_open(&media, null, &book));
+    try testing.expectEqual(@as(u8, 1), book.zip_archive_active);
+    try testing.expectEqual(@as(u8, 1), book.in_use);
+    try testing.expect(book.zip_bytes != null);
+    try testing.expectEqual(@as(usize, blob.len), book.zip_size);
+    try testing.expectEqual(@as(c_int, 2), teststub_parse_called); // container then OPF
+    try testing.expectEqualStrings("sub/", std.mem.sliceTo(&book.opf_dir, 0));
+
+    // Close path.
+    teststub_zip_end_called = 0;
+    try testing.expectEqual(k_ra8_ok, epub_close(&book));
+    try testing.expectEqual(@as(u8, 1), teststub_zip_end_called);
+    try testing.expectEqual(@as(u8, 0), book.in_use);
+    try testing.expectEqual(@as(u16, 0), book.chapter_count);
+    try testing.expectEqual(k_ra8_err_not_initialized, epub_close(&book));
+}
+
+test "close guards" {
+    try testing.expectEqual(k_ra8_err_null_ptr, epub_close(null));
+    var book = std.mem.zeroes(epub_book_t);
+    try testing.expectEqual(k_ra8_err_not_initialized, epub_close(&book));
+}
+
+test "finish_open guard failure destroys the zip and reports" {
+    var book = std.mem.zeroes(epub_book_t);
+    const zip: *mz_zip_archive = @ptrCast(&book.zip_archive_storage);
+    teststub_fail_guard_archive = 1;
+    teststub_zip_end_called = 0;
+    try testing.expectEqual(@as(ra8_err_t, 0x507), priv_epub_finish_open(zip, &book));
+    try testing.expectEqual(@as(u8, 1), teststub_zip_end_called);
+    try testing.expectEqual(@as(u8, 0), book.zip_archive_active);
+    teststub_zip_end_called = 0;
+    teststub_fail_guard_archive = 0;
+    teststub_fail_extract = 1;
+    defer teststub_fail_extract = 0;
+    try testing.expectEqual(k_ra8_err_validation_failed, priv_epub_finish_open(zip, &book));
+    try testing.expectEqual(@as(u8, 1), teststub_zip_end_called);
+}
+
+test "finish_open loads the nav TOC" {
+    var book = std.mem.zeroes(epub_book_t);
+    const zip: *mz_zip_archive = @ptrCast(&book.zip_archive_storage);
+    book.toc_kind = k_epub_toc_nav;
+    book.toc_path[0] = 'n';
+    book.toc_path[1] = '.';
+    book.toc_path[2] = 'x';
+    book.toc_path[3] = 0;
+    teststub_locate_found = 1;
+    teststub_entry_uncomp = 32;
+    teststub_parse_called = 0;
+    try testing.expectEqual(k_ra8_ok, priv_epub_finish_open(zip, &book));
+    try testing.expectEqual(@as(c_int, 4), teststub_parse_called); // container, opf, nav
+    try testing.expectEqual(@as(u8, 1), book.in_use);
+}
+
+test "finish_open loads the ncx TOC" {
+    var book = std.mem.zeroes(epub_book_t);
+    const zip: *mz_zip_archive = @ptrCast(&book.zip_archive_storage);
+    book.toc_kind = k_epub_toc_ncx;
+    book.toc_path[0] = 't';
+    book.toc_path[1] = 0;
+    teststub_locate_found = 1;
+    teststub_entry_uncomp = 32;
+    teststub_parse_called = 0;
+    try testing.expectEqual(k_ra8_ok, priv_epub_finish_open(zip, &book));
+    try testing.expectEqual(@as(c_int, 3), teststub_parse_called); // container, opf, ncx
+}
+
+test "finish_open skips the TOC when none was parsed" {
+    var book = std.mem.zeroes(epub_book_t);
+    const zip: *mz_zip_archive = @ptrCast(&book.zip_archive_storage);
+    book.toc_kind = k_epub_toc_none;
+    teststub_locate_found = 1;
+    teststub_entry_uncomp = 32;
+    teststub_parse_called = 0;
+    try testing.expectEqual(k_ra8_ok, priv_epub_finish_open(zip, &book));
+    try testing.expectEqual(@as(c_int, 2), teststub_parse_called); // container, opf only
+}
+
+test "streamed open wires the IO hook" {
+    var book = std.mem.zeroes(epub_book_t);
+    g_stream_err = 0;
+    g_stream_media = .{ .read = test_stream_read, .ctx = null, .size = 64 };
+    var media = epub_stream_media_t{ .read = test_stream_read, .ctx = null, .size = 64 };
+    teststub_locate_found = 1;
+    teststub_entry_uncomp = 64;
+    teststub_parse_called = 0;
+    try testing.expectEqual(k_ra8_ok, epub_open_streamed(&media, null, &book));
+    const zip: *mz_zip_archive = @ptrCast(&book.zip_archive_storage);
+    try testing.expect(zip.m_pRead != null);
+    try testing.expectEqual(@intFromPtr(&priv_epub_stream_read), @intFromPtr(zip.m_pRead.?));
+    try testing.expect(zip.m_pIO_opaque != null);
+    try testing.expectEqual(@as(u64, 64), book.zip_size);
+    try testing.expect(book.zip_bytes == null);
+    try testing.expectEqual(@as(u8, 1), book.in_use);
+    _ = epub_close(&book);
+}
+
+test "streamed open guards" {
+    var book = std.mem.zeroes(epub_book_t);
+    var no_read = epub_stream_media_t{ .read = null, .ctx = null, .size = 8 };
+    var empty = epub_stream_media_t{ .read = test_stream_read, .ctx = null, .size = 0 };
+    try testing.expectEqual(k_ra8_err_null_ptr, epub_open_streamed(null, null, &book));
+    try testing.expectEqual(k_ra8_err_invalid_arg, epub_open_streamed(&no_read, null, &book));
+    try testing.expectEqual(k_ra8_err_invalid_arg, epub_open_streamed(&empty, null, &book));
+}

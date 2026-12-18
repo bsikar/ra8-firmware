@@ -6,7 +6,7 @@
 //! apps/shared_libs/fw_reflow/src/ra8_stbtt_alloc.c.
 //!
 //! The macros carry no context parameter, so the hooks keep the file-global
-//! backing store the C shim had: a static arena composed statically over the
+//! backing store: a static arena composed statically over the
 //! shared scratch contract (RA8FW-308), with no bind point and no lazy init,
 //! because SOUP invokes these hooks directly through the macros.
 
@@ -18,7 +18,7 @@ const scratch_mod = @import("internal/scratch.zig");
 const Scratch = abi.Scratch;
 
 /// Allocation alignment, bytes: the shared scratch contract's
-/// `k_ra8_imgdec_scratch_align`. The C shim pinned this equality with a
+/// `k_ra8_imgdec_scratch_align`. A comptime check pins this equality.
 /// static_assert; the comptime check below keeps the two honest here.
 pub const align_bytes: usize = scratch_mod.Limits.alignment;
 
@@ -71,4 +71,65 @@ pub export fn ra8_stbtt_free(ptr: ?*anyopaque) callconv(.c) void {
 /// Worst-case arena high-water mark observed since boot, in bytes.
 pub export fn ra8_stbtt_alloc_high_water() callconv(.c) usize {
     return scratch_mod.highWater(&s_scratch);
+}
+
+// --- tests ---
+
+const std = @import("std");
+const test_sut = @This();
+
+test "malloc hands out aligned blocks inside the arena" {
+    const block = test_sut.ra8_stbtt_malloc(64);
+    try std.testing.expect(block != null);
+    try std.testing.expectEqual(@as(usize, 0), @intFromPtr(block.?) % test_sut.align_bytes);
+    test_sut.ra8_stbtt_free(block);
+}
+
+test "zero request reserves its own aligned slot" {
+    const first = test_sut.ra8_stbtt_malloc(0);
+    const second = test_sut.ra8_stbtt_malloc(0);
+    try std.testing.expect(first != null);
+    try std.testing.expect(second != null);
+    try std.testing.expect(@intFromPtr(first.?) != @intFromPtr(second.?));
+    test_sut.ra8_stbtt_free(first);
+    test_sut.ra8_stbtt_free(second);
+}
+
+test "null free is ignored" {
+    test_sut.ra8_stbtt_free(null);
+}
+
+test "drain rewinds: freeing every block returns the cursor to the base" {
+    const a = test_sut.ra8_stbtt_malloc(32);
+    const b = test_sut.ra8_stbtt_malloc(32);
+    try std.testing.expect(a != null and b != null);
+    // stb frees composite-glyph buffers out of LIFO order; drain a first.
+    test_sut.ra8_stbtt_free(a);
+    test_sut.ra8_stbtt_free(b);
+    const again = test_sut.ra8_stbtt_malloc(32);
+    try std.testing.expect(again != null);
+    try std.testing.expectEqual(@intFromPtr(a.?), @intFromPtr(again.?));
+    test_sut.ra8_stbtt_free(again);
+}
+
+test "exhaustion returns null and the arena recovers on drain" {
+    var blocks: [test_sut.arena_bytes / test_sut.align_bytes + 2]?*anyopaque = undefined;
+    var count: usize = 0;
+    while (count < blocks.len) : (count += 1) {
+        blocks[count] = test_sut.ra8_stbtt_malloc(test_sut.align_bytes);
+        if (blocks[count] == null) break;
+    }
+    try std.testing.expect(count < blocks.len);
+    for (blocks[0..count]) |block| test_sut.ra8_stbtt_free(block);
+    const back = test_sut.ra8_stbtt_malloc(16);
+    try std.testing.expect(back != null);
+    test_sut.ra8_stbtt_free(back);
+}
+
+test "high water never decreases" {
+    const before = test_sut.ra8_stbtt_alloc_high_water();
+    const block = test_sut.ra8_stbtt_malloc(test_sut.align_bytes * 4);
+    try std.testing.expect(block != null);
+    try std.testing.expect(test_sut.ra8_stbtt_alloc_high_water() >= before);
+    test_sut.ra8_stbtt_free(block);
 }

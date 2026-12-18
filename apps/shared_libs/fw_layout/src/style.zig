@@ -13,7 +13,7 @@ const bidi = @import("bidi.zig");
 const selector = @import("selector.zig");
 
 const FixedArena = arena_mod.FixedArena;
-pub const matchesSelector = selector.matchesSelector;
+const matchesSelector = selector.matchesSelector;
 
 pub const Display = enum(u8) {
     block,

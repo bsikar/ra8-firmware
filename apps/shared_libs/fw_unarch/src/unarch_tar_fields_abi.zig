@@ -260,7 +260,7 @@ fn internal_pax_apply(
 
 /// priv_unarch_tar_pax_parse: walk length-prefixed `%d key=value\n` records
 /// with a fail-closed guard at every step. Outputs are caller-initialised
-/// (same contract as the C TU: nothing is zeroed here).
+/// (nothing is zeroed here).
 pub export fn priv_unarch_tar_pax_parse(
     data: ?[*]const u8,
     len: usize,

@@ -72,32 +72,26 @@ pub fn build(b: *std.Build) void {
     b.installArtifact(library);
 
     const test_step = b.step("test", "Run Zig book archive tests");
-    const suites = [_]struct { alias: []const u8, source: []const u8, root: []const u8, needs_deps: bool }{
-        .{ .alias = "wire", .source = "src/book_stream_wire.zig", .root = "tests/book_stream_wire_test.zig", .needs_deps = false },
-        .{ .alias = "chunked", .source = "src/book_chunked.zig", .root = "tests/book_chunked_test.zig", .needs_deps = false },
-        .{ .alias = "validate", .source = "src/book_chunked_validate.zig", .root = "tests/book_chunked_validate_test.zig", .needs_deps = false },
-        .{ .alias = "stream", .source = "src/book_stream.zig", .root = "tests/book_stream_test.zig", .needs_deps = false },
-        .{ .alias = "paged", .source = "src/book_paged.zig", .root = "tests/book_paged_test.zig", .needs_deps = true },
-        .{ .alias = "xhtml", .source = "src/book_xhtml.zig", .root = "tests/book_xhtml_test.zig", .needs_deps = false },
-        .{ .alias = "fw_book", .source = "src/book.zig", .root = "tests/book_test.zig", .needs_deps = false },
+    const suites = [_]struct { source: []const u8, needs_deps: bool }{
+        .{ .source = "src/book_stream_wire.zig", .needs_deps = false },
+        .{ .source = "src/book_chunked.zig", .needs_deps = false },
+        .{ .source = "src/book_chunked_validate.zig", .needs_deps = false },
+        .{ .source = "src/book_stream.zig", .needs_deps = false },
+        .{ .source = "src/book_paged.zig", .needs_deps = true },
+        .{ .source = "src/book_xhtml.zig", .needs_deps = false },
+        .{ .source = "src/book.zig", .needs_deps = false },
     };
     for (suites) |suite| {
-        const sut = b.createModule(.{
-            .root_source_file = b.path(suite.source),
-            .target = target,
-            .optimize = optimize,
-        });
-        if (suite.needs_deps) {
-            sut.addImport("fw_core", core_mod);
-            sut.addImport("fw_mem", mem_mod);
-        }
         const mod = b.createModule(.{
-            .root_source_file = b.path(suite.root),
+            .root_source_file = b.path(suite.source),
             .target = target,
             .optimize = optimize,
             .link_libc = true,
         });
-        mod.addImport(suite.alias, sut);
+        if (suite.needs_deps) {
+            mod.addImport("fw_core", core_mod);
+            mod.addImport("fw_mem", mem_mod);
+        }
         const test_exe = b.addTest(.{ .root_module = mod });
         test_step.dependOn(&b.addRunArtifact(test_exe).step);
     }

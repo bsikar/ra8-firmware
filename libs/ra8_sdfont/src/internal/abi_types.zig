@@ -51,3 +51,43 @@ comptime {
     std.debug.assert(@backingInt(Source.card) == 0);
     std.debug.assert(@backingInt(Source.provisioned) == 1);
 }
+
+// --- tests ---
+
+test "the source enum is a byte with the documented values" {
+    try std.testing.expectEqual(@as(usize, 1), @sizeOf(Source));
+    try std.testing.expectEqual(@as(u8, 0), @backingInt(Source.card));
+    try std.testing.expectEqual(@as(u8, 1), @backingInt(Source.provisioned));
+}
+
+test "the pin block packs the first 16 bytes of the config" {
+    try std.testing.expectEqual(@as(usize, 0), @offsetOf(Config, "spi_channel"));
+    try std.testing.expectEqual(@as(usize, 2), @offsetOf(Config, "sck"));
+    try std.testing.expectEqual(@as(usize, 4), @offsetOf(Config, "cipo"));
+    try std.testing.expectEqual(@as(usize, 6), @offsetOf(Config, "copi"));
+    try std.testing.expectEqual(@as(usize, 8), @offsetOf(Config, "cs"));
+    try std.testing.expectEqual(@as(usize, 12), @offsetOf(Config, "pclka_hz"));
+}
+
+test "the pointer run starts at a fixed offset on both widths" {
+    const ptr = @sizeOf(usize);
+    try std.testing.expectEqual(@as(usize, 16), @offsetOf(Config, "filename"));
+    try std.testing.expectEqual(16 + ptr, @offsetOf(Config, "provision_blob"));
+    try std.testing.expectEqual(16 + (2 * ptr), @offsetOf(Config, "provision_len"));
+}
+
+test "an unset config disables provisioning and takes the default name" {
+    const cfg: Config = .{
+        .spi_channel = 0,
+        .sck = 0,
+        .cipo = 0,
+        .copi = 0,
+        .cs = 0,
+        .pclka_hz = 0,
+        .filename = null,
+        .provision_blob = null,
+        .provision_len = 0,
+    };
+    try std.testing.expect(cfg.filename == null);
+    try std.testing.expect(cfg.provision_blob == null);
+}

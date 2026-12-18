@@ -41,13 +41,7 @@ fn addPackageTests(
         .target = target,
         .optimize = optimize,
     });
-    const abi_test_mod = b.createModule(.{
-        .root_source_file = b.path("tests/compress_abi_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    abi_test_mod.addImport("fw_compress", sut_abi);
-    const abi_test = b.addTest(.{ .root_module = abi_test_mod });
+    const abi_test = b.addTest(.{ .root_module = sut_abi });
 
     const sut_zig = b.createModule(.{
         .root_source_file = b.path("src/compress.zig"),

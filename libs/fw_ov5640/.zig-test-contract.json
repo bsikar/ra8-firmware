@@ -1,6 +1,6 @@
 {
   "test_roots": [
-    "tests/internal_test.zig",
+    "src/internal/root.zig",
     "tests/abi_test.zig",
     "tests/bind_test.zig"
   ],
@@ -11,7 +11,6 @@
     "src/root.zig",
     "src/fw_ov5640_abi.zig",
     "src/fw_ov5640_bind_abi.zig",
-    "tests/internal_test.zig",
     "tests/abi_test.zig",
     "tests/bind_test.zig"
   ],

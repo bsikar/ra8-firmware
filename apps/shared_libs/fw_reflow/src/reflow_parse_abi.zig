@@ -1,11 +1,9 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Zig port of apps/shared_libs/fw_reflow/src/fw_reflow.c (RA8FW-1212):
-//! the public parse entry point `reflow_parse_xhtml` behind the unchanged
-//! C headers in inc/. The C TU validated its arguments, reset the token
-//! and text pools plus the link-target table, and forwarded to the
-//! markup walk, now ported to Zig in src/reflow_tokenize.zig (RA8FW-1213).
+//! Public parse entry point `reflow_parse_xhtml`: validates arguments,
+//! resets token/text pools and link targets, and dispatches to
+//! `src/reflow_tokenize.zig`.
 //!
 //! The `ReflowEngine` mirror below is a comptime-faithful extern-struct
 //! copy of `reflow_t` (inc/reflow_types.h) with its nested pool, face,

@@ -59,3 +59,124 @@ pub export fn ra8_img_arena_realloc_sized(
     const arena = s_arena orelse return null;
     return @ptrCast(scratch_mod.realloc(arena, @ptrCast(ptr), old_bytes, new_bytes));
 }
+
+// --- tests ---
+
+const std = @import("std");
+const test_sut = @This();
+
+test "bind routes malloc into the bound arena" {
+    test_sut.ra8_img_arena_unbind();
+    defer test_sut.ra8_img_arena_unbind();
+
+    var store: [64]u8 = undefined;
+    var arena = Scratch{};
+    arena.base = &store;
+    arena.cap = store.len;
+
+    test_sut.ra8_img_arena_bind(&arena);
+    const block = test_sut.ra8_img_arena_malloc(16);
+    try std.testing.expect(block != null);
+    const bytes: [*]u8 = @ptrCast(block.?);
+    const store_addr = @intFromPtr(&store);
+    try std.testing.expect(@intFromPtr(bytes) >= store_addr);
+    try std.testing.expect(@intFromPtr(bytes) < store_addr + store.len);
+    try std.testing.expectEqual(@as(usize, 1), arena.live);
+}
+
+test "malloc before a bind returns null" {
+    test_sut.ra8_img_arena_unbind();
+    defer test_sut.ra8_img_arena_unbind();
+
+    try std.testing.expect(test_sut.ra8_img_arena_malloc(8) == null);
+    try std.testing.expect(test_sut.ra8_img_arena_realloc_sized(null, 0, 8) == null);
+    test_sut.ra8_img_arena_free(null);
+}
+
+test "zero-size request reserves one byte" {
+    test_sut.ra8_img_arena_unbind();
+    defer test_sut.ra8_img_arena_unbind();
+
+    var store: [16]u8 = undefined;
+    var arena = Scratch{};
+    arena.base = &store;
+    arena.cap = store.len;
+
+    test_sut.ra8_img_arena_bind(&arena);
+    const block = test_sut.ra8_img_arena_malloc(0);
+    try std.testing.expect(block != null);
+    // The one-byte reserve still takes a whole 16-byte-aligned step.
+    try std.testing.expectEqual(@as(usize, 16), arena.offset);
+}
+
+test "unbind clears the slot so nothing hands out after it" {
+    test_sut.ra8_img_arena_unbind();
+    defer test_sut.ra8_img_arena_unbind();
+
+    var store: [64]u8 = undefined;
+    var arena = Scratch{};
+    arena.base = &store;
+    arena.cap = store.len;
+
+    test_sut.ra8_img_arena_bind(&arena);
+    test_sut.ra8_img_arena_unbind();
+    try std.testing.expect(test_sut.ra8_img_arena_malloc(8) == null);
+    try std.testing.expectEqual(@as(usize, 0), arena.offset);
+}
+
+test "realloc grows by copying then rewinds when the copy frees the last block" {
+    test_sut.ra8_img_arena_unbind();
+    defer test_sut.ra8_img_arena_unbind();
+
+    var store: [64]u8 = undefined;
+    var arena = Scratch{};
+    arena.base = &store;
+    arena.cap = store.len;
+
+    test_sut.ra8_img_arena_bind(&arena);
+    const first = test_sut.ra8_img_arena_malloc(8);
+    try std.testing.expect(first != null);
+    const first_bytes: [*]u8 = @ptrCast(first.?);
+    @memset(first_bytes[0..8], 0xAB);
+
+    const grown = test_sut.ra8_img_arena_realloc_sized(first, 8, 32);
+    try std.testing.expect(grown != null);
+    const grown_bytes: [*]u8 = @ptrCast(grown.?);
+    try std.testing.expectEqualSlices(u8, first_bytes[0..8], grown_bytes[0..8]);
+    // The old block released, so with one live block the cursor rewinds and
+    // the copy re-reserves from the top: the whole buffer still fits.
+    try std.testing.expectEqual(@as(usize, 1), arena.live);
+
+    const shrunk = test_sut.ra8_img_arena_realloc_sized(grown, 32, 4);
+    try std.testing.expect(shrunk != null);
+    try std.testing.expectEqual(@as(usize, 1), arena.live);
+}
+
+test "realloc to zero reserves one byte instead of returning null" {
+    test_sut.ra8_img_arena_unbind();
+    defer test_sut.ra8_img_arena_unbind();
+
+    var store: [64]u8 = undefined;
+    var arena = Scratch{};
+    arena.base = &store;
+    arena.cap = store.len;
+
+    test_sut.ra8_img_arena_bind(&arena);
+    const first = test_sut.ra8_img_arena_malloc(8);
+    try std.testing.expect(first != null);
+    const shrunk = test_sut.ra8_img_arena_realloc_sized(first, 8, 0);
+    try std.testing.expect(shrunk != null);
+}
+
+test "bind of an unusable arena leaves the hooks refusing" {
+    test_sut.ra8_img_arena_unbind();
+    defer test_sut.ra8_img_arena_unbind();
+
+    var empty = Scratch{};
+    test_sut.ra8_img_arena_bind(&empty);
+    try std.testing.expect(test_sut.ra8_img_arena_malloc(8) == null);
+
+    var full = Scratch{ .cap = 8 };
+    test_sut.ra8_img_arena_bind(&full);
+    try std.testing.expect(test_sut.ra8_img_arena_malloc(8) == null);
+}

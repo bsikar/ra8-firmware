@@ -94,11 +94,8 @@ pub export fn jof_memstore_pread(ctx: ?*anyopaque, offset: u64, buf: [*c]u8, len
 }
 
 // =====================================================================
-// Parse TU section (jof_parse), ported verbatim (RA8FW-1148). The 1147
-// slice over-deleted: jof_parse and internal_parse_header_region left
-// jof.c with the memstore removal, so the jof_parse symbol has been
-// absent from dev since 65a1a63e3 and only the test stub kept consumer
-// links resolving. internal_parse_header_region,
+// Parse section (`jof_parse`): header parsing and tile-table validation.
+// internal_parse_header_region,
 // internal_parse_hdr_fields, internal_check_reserved,
 // internal_check_cross, internal_rd_u16, internal_rd_u32,
 // internal_ceil_div, internal_pread_exact, jof_parse. Sibling C
@@ -366,7 +363,7 @@ pub export fn jof_work_bytes(max_width: u16, max_height: u16, tile_w: u16, tile_
 
 // ---- jof_read_tile: bounded per-tile decode (ported from jof.c, RA8FW-1149) ----
 
-/// Deflate seam from fw_compress (the C TU consumers compile beside the archive).
+/// Deflate seam from `fw_compress`.
 const ra8_decompress = compress.abi.ra8_decompress;
 const fw_compress = compress.abi.fw_compress;
 

@@ -98,13 +98,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    const io_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/unarch_io_abi_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    io_test_module.addImport("unarch_io_abi", io_test_module_sut);
-    const io_test = b.addTest(.{ .root_module = io_test_module });
+    const io_test = b.addTest(.{ .root_module = io_test_module_sut });
     const run_io_test = b.addRunArtifact(io_test);
 
     const tar_test_module = b.createModule(.{
@@ -122,13 +116,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     gzip_test_module_sut.addImport("fw_core", core_mod);
-    const gzip_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/unarch_gzip_abi_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    gzip_test_module.addImport("unarch_gzip_abi", gzip_test_module_sut);
-    const gzip_test = b.addTest(.{ .root_module = gzip_test_module });
+    const gzip_test = b.addTest(.{ .root_module = gzip_test_module_sut });
     if (target.result.os.tag != .freestanding) {
         gzip_test.root_module.linkLibrary(compress_dep.artifact("miniz_host"));
         gzip_test.root_module.link_libc = true;
@@ -169,13 +157,7 @@ pub fn build(b: *std.Build) void {
     });
     xz_test_module_sut.addImport("fw_core", core_mod);
     xz_test_module_sut.addImport("fw_xz", fw_xz_mod);
-    const xz_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/unarch_xz_abi_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    xz_test_module.addImport("unarch_xz_abi", xz_test_module_sut);
-    const xz_test = b.addTest(.{ .root_module = xz_test_module });
+    const xz_test = b.addTest(.{ .root_module = xz_test_module_sut });
     // The zero-heap XZ allocation pool, ported to Zig behind the
     // unchanged unarch_xz_pool.h ABI (RA8FW-1202); the package test links
     // it the same way the app build does.

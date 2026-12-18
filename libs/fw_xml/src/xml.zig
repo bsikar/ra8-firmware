@@ -34,7 +34,7 @@ pub const xml_span_local_equal = decode.xml_span_local_equal;
 pub const xml_decoded_equal = decode.xml_decoded_equal;
 
 // ---------------------------------------------------------------------------
-// Markup-scanning half (RA8FW-1158): the C-era src/xml.c ported verbatim.
+// Markup-scanning half of the strict XML pull reader.
 // QName scanning, attribute parsing and duplicate rejection, start/end/text/
 // CDATA/comment/PI/declaration events, and the pull-reader driver.
 // ---------------------------------------------------------------------------
@@ -75,7 +75,7 @@ pub const xml_reader_t = extern struct {
 };
 
 // ---------------------------------------------------------------------------
-// DOCTYPE validator (RA8FW-1206): the C-era src/xml_doctype.c ported
+// DOCTYPE validator: rejects DOCTYPE declarations and enforces well-formedness.
 // verbatim. Accepts and ignores lexically valid bare, SYSTEM, and PUBLIC
 // declarations before the root without resolving external resources;
 // internal subsets and unsupported declaration forms fail closed.

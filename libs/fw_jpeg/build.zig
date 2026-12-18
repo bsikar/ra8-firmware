@@ -3,10 +3,8 @@
 //!
 //! Build graph for `fw_jpeg`.
 //!
-//! Two of the library's seams are Zig: the `fw_imgdec` backend and
-//! the baseline encoder and the decoder. No C implementation
-//! is left in this library, so the archive's root is `src/root.zig`, which
-//! exists only to pull the three ABI membranes in.
+//! Installs the pure-Zig `fw_jpeg` static archive (baseline encoder, decoder,
+//! and `fw_imgdec` backend via `src/root.zig`) and exports the `fw_jpeg` module.
 //!
 //! The decision units are declared as modules here and imported by name
 //! rather than by relative path, so the same declarations wire both the

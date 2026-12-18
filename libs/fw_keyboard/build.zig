@@ -1,12 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for the Zig implementation of `fw_keyboard`. CMake consumes the
-//! installed static library through the unchanged `inc/fw_keyboard.h` C ABI;
-//! the `test` step covers the layout core and the ABI membrane.
-//!
-//! There is no build option here, deliberately: the C translation unit this
-//! replaces took no `-D` of its own.
+//! Build graph for `fw_keyboard`: installs the static ABI archive, exports
+//! `fw_keyboard_core`, and runs layout core and ABI membrane tests.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");

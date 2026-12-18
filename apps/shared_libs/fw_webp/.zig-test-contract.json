@@ -2,7 +2,7 @@
   "test_roots": [
     "tests/fuzz_test.zig",
     "tests/golden_test.zig",
-    "tests/fw_webp_abi_test.zig",
+    "src/fw_webp_abi.zig",
     "tests/unit_test.zig"
   ],
   "covered_sources": [
@@ -24,7 +24,6 @@
     "src/fw_webp_imgdec_abi.zig",
     "src/scratch_mirror.zig",
     "src/webp_fixture.zig",
-    "tests/fw_webp_abi_test.zig",
     "src/webp.zig"
   ],
   "minimum_tests": 29

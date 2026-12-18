@@ -1,10 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Test-link stubs for the jof archive's sibling C symbols. The streaming
-//! trio calls the fw_webp decode seam and
-//! the fw_webp decode seam, whose real definitions live in the C TUs jof's
-//! consumers compile beside the archive. The standalone `zig build test`
+//! Test-link stubs for external `fw_webp` symbols referenced by the streaming
+//! JOF archive entry points during standalone `zig build test`.
 //! link carries none of those, so these no-ops satisfy the linker. They are
 //! never called by the unit tests, and they never enter libfw_jof.a.
 const jof_h = @import("jof_abi").types;
