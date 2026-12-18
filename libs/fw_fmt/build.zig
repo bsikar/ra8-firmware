@@ -7,7 +7,6 @@
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
-const Translator = @import("translate_c").Translator;
 
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{
@@ -102,8 +101,12 @@ pub fn build(b: *std.Build) void {
     library_module.addImport("verify_plan", verify_plan_mod);
     library_module.addImport("verify", verify_mod);
 
-    const core_dep = b.dependency("fw_core", .{ .target = target, .optimize = optimize });
-    const core_lib = core_dep.artifact("fw_core");
+    const fw_fmt_mod = b.addModule("fw_fmt", .{
+        .root_source_file = b.path("src/fw_fmt.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    fw_fmt_mod.addImport("c_abi", c_abi_mod);
 
     const library = b.addLibrary(.{
         .name = "fw_fmt",
@@ -117,27 +120,13 @@ pub fn build(b: *std.Build) void {
     library.installHeadersDirectory(b.path("inc"), "", .{});
     b.installArtifact(library);
 
-    // Keep the cross-target C contract header smoke check on default_step.
-    const smoke_hdr = b.addWriteFiles().add("fw_fmt_smoke_c.h",
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "fw_fmt_io.h"
-        \\
-    );
-    const smoke_translator: Translator = .init(b.dependency("translate_c", .{}), .{
-        .c_source_file = smoke_hdr,
-        .target = target,
-        .optimize = optimize,
-        .link_libc = false,
-    });
-    smoke_translator.addIncludePath(b.path("inc"));
-    smoke_translator.addIncludePath(core_lib.getEmittedIncludeTree());
+    // Keep the cross-target pure-Zig contract smoke check on default_step.
     const smoke_module = b.createModule(.{
         .root_source_file = b.path("tests/fw_fmt_smoke_test.zig"),
         .target = target,
         .optimize = optimize,
     });
-    smoke_module.addImport("c", smoke_translator.mod);
+    smoke_module.addImport("fw_fmt", fw_fmt_mod);
     const smoke = b.addObject(.{
         .name = "fw_fmt_smoke",
         .root_module = smoke_module,
@@ -173,7 +162,7 @@ pub fn build(b: *std.Build) void {
             .target = target,
             .optimize = optimize,
         });
-        smoke_test_mod.addImport("c", smoke_translator.mod);
+        smoke_test_mod.addImport("fw_fmt", fw_fmt_mod);
         const smoke_tests = b.addTest(.{ .root_module = smoke_test_mod });
         const run_smoke = b.addRunArtifact(smoke_tests);
         ra8_build.configureHostTestRun(b, test_step, smoke_tests, run_smoke);

@@ -144,7 +144,6 @@ pub const common_include_dirs = [_][]const u8{
     "../apps/shared_libs/fw_book/inc",
     "../apps/shared_libs/fw_rabook_compile/inc",
     "../libs/fw_widget/inc",
-    "../libs/fw_translate/inc",
     "../libs/fw_app/inc",
     "../libs/fw_tls/inc",
     "../libs/ra8_nsc/inc",

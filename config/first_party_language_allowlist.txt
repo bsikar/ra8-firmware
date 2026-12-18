@@ -26,9 +26,7 @@ apps/shared_libs/fw_longstrip/inc/longstrip.h
 apps/shared_libs/fw_rabook_compile/inc/fw_rabook_comic.h
 apps/shared_libs/fw_rabook_compile/inc/fw_rabook_container.h
 apps/shared_libs/fw_rabook_compile/inc/fw_rabook_raster.h
-apps/shared_libs/fw_rabook_compile/inc/fw_rabook_xml_shim.h
 apps/shared_libs/fw_rabook_compile/inc/rabook_compile.h
-apps/shared_libs/fw_rabook_compile/src/fw_rabook_xml_shim_test_internal.h
 apps/shared_libs/fw_reflow/inc/ra8_img_arena.h
 apps/shared_libs/fw_reflow/inc/ra8_img_imgdec.h
 apps/shared_libs/fw_reflow/inc/ra8_stbtt_alloc.h
@@ -143,13 +141,6 @@ libs/fw_secure_app/src/sec_cmac_internal.h
 libs/fw_secure_app/src/secure_trng_internal.h
 libs/fw_tls/inc/fw_tls.h
 libs/fw_touch_cal/inc/fw_touch_cal.h
-libs/fw_translate/inc/fw_translate.h
-libs/fw_translate/inc/fw_translate_ctc.h
-libs/fw_translate/inc/fw_translate_detector.h
-libs/fw_translate/inc/fw_translate_job.h
-libs/fw_translate/inc/fw_translate_marian.h
-libs/fw_translate/inc/fw_translate_ocr.h
-libs/fw_translate/inc/fw_translate_overlay.h
 libs/fw_ui/inc/fw_ui.h
 libs/fw_widget/inc/fw_widget.h
 libs/fw_widget/inc/fw_widget_book.h
@@ -330,7 +321,6 @@ libs/ra8_io/inc/ra8_io_stream_ram.h
 libs/ra8_io/inc/ra8_io_stream_uart.h
 libs/ra8_io/inc/ra8_io_stream_usbcdc.h
 libs/ra8_io/inc/ra8_io_vfs.h
-libs/ra8_io/inc/ra8_vfs_compress.h
 libs/ra8_io/src/ra8_io_spi_bus_internal.h
 libs/ra8_io/src/ra8_io_vfs_internal.h
 libs/ra8_mpu/inc/ra8_mpu.h

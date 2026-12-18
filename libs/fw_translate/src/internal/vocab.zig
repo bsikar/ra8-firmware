@@ -67,6 +67,21 @@ pub const PieceKind = enum(u8) {
 };
 
 /// Validated metadata extracted from a `TVOC` header.
+/// ABI representation of `fw_translate_vocab_header_t`.
+pub const VocabHeaderAbi = extern struct {
+    total_bytes: u32,
+    container_crc32: u32,
+    vocab_size: u32,
+    unk_id: u32,
+    bos_id: u32,
+    eos_id: u32,
+    pad_id: u32,
+    min_normal_score: f32,
+    model_type: u8,
+    flags: u8,
+    reserved: [2]u8,
+};
+
 pub const VocabHeader = struct {
     total_bytes: u32,
     container_crc32: u32,

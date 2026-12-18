@@ -5,16 +5,12 @@
 //! Matches the `-Dsuite=apps`, `-Dsuite=app_{book,comic,compress,xml,zoom}`, `-Dsuite=xml_cpp`, and `-Dfilter=...` contract.
 
 const std = @import("std");
-const paths = @import("paths.zig");
 const special = @import("special_tests.zig");
-const Translator = @import("translate_c").Translator;
 
 const SuiteSpec = struct {
     name: []const u8,
     suite_name: []const u8,
     root_source_file: []const u8,
-    header_source: []const u8 = "",
-    extra_include_dirs: []const []const u8 = &.{},
     also_xml_cpp: bool = false,
 };
 
@@ -29,75 +25,23 @@ const common_suites = [_]SuiteSpec{
         .name = "test_ra8_vfs_compress",
         .suite_name = "app_compress",
         .root_source_file = "../libs/ra8_io/tests/ra8_vfs_compress_test.zig",
-        .header_source =
-        \\#include <stdbool.h>
-        \\#include <stdint.h>
-        \\#include "fw_compress.h"
-        \\#include "ra8_err.h"
-        \\#include "fw_fs.h"
-        \\#include "ra8_io_blockdev.h"
-        \\#include "ra8_io_blockdev_ram.h"
-        \\#include "ra8_io_stream.h"
-        \\#include "ra8_io_stream_uart.h"
-        \\#include "ra8_io_stream_usbcdc.h"
-        \\#include "ra8_io_vfs.h"
-        \\#include "ra8_usb_pal.h"
-        \\#include "ra8_vfs_compress.h"
-        \\
-        ,
-        .extra_include_dirs = &.{"../apps/shared_libs/fw_jof/seam_shim"},
     },
     // ---- xml ----
     .{
         .name = "test_xml",
         .suite_name = "app_xml",
         .root_source_file = "../libs/fw_xml/tests/xml_c_test.zig",
-        .header_source =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "xml.h"
-        \\
-        ,
     },
     .{
         .name = "test_ra8_rabook_xml_shim",
         .suite_name = "app_xml",
         .root_source_file = "../libs/fw_xml/tests/fw_rabook_xml_shim_test.zig",
-        .header_source =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "book.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_log.h"
-        \\#include "fw_rabook_xml_shim.h"
-        \\#include "fw_rabook_xml_shim_test_internal.h"
-        \\#include "rabook_compile.h"
-        \\#include "xml.h"
-        \\
-        ,
-        .extra_include_dirs = &.{ "../apps/shared_libs/fw_rabook_compile/src", "../libs/fw_xml/tests/inc" },
         .also_xml_cpp = true,
     },
     .{
         .name = "test_ra8_rabook_xml_shim_limits",
         .suite_name = "app_xml",
         .root_source_file = "../libs/fw_xml/tests/fw_rabook_xml_shim_limits_test.zig",
-        .header_source =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "book.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_log.h"
-        \\#include "fw_rabook_xml_shim.h"
-        \\#include "fw_rabook_xml_shim_test_internal.h"
-        \\#include "rabook_compile.h"
-        \\#include "xml.h"
-        \\
-        ,
-        .extra_include_dirs = &.{ "../apps/shared_libs/fw_rabook_compile/src", "../libs/fw_xml/tests/inc" },
         .also_xml_cpp = true,
     },
     // ---- zoom / book / comic (pure-Zig) ----
@@ -223,19 +167,8 @@ const common_suites = [_]SuiteSpec{
     },
 };
 
-fn addCommonTranslatorIncludes(
-    b: *std.Build,
-    translator: Translator,
-    c6proto: *std.Build.Dependency,
-) void {
-    for (paths.test_shared_include_dirs) |dir| translator.addIncludePath(b.path(dir));
-    paths.addTranslatorCommonIncludes(b, &translator);
-    paths.addC6ProtoIncludes(&translator, c6proto);
-}
-
 pub fn wireBookComicAndMiscTests(b: *std.Build, ctx: special.SpecialContext) usize {
     var count: usize = 0;
-    const wf = b.addWriteFiles();
 
     for (common_suites) |spec| {
         const matched = if (spec.also_xml_cpp)
@@ -251,42 +184,23 @@ pub fn wireBookComicAndMiscTests(b: *std.Build, ctx: special.SpecialContext) usi
             .link_libc = true,
             .sanitize_c = .off,
         });
-        if (spec.header_source.len > 0) {
-            const hdr = wf.add(b.fmt("{s}_c.h", .{spec.name}), spec.header_source);
-            const translator: Translator = .init(b.dependency("translate_c", .{}), .{
-                .c_source_file = hdr,
-                .target = ctx.target,
-                .optimize = ctx.c_optimize,
-                .link_libc = true,
-                .default_init = true,
-            });
-            translator.defineCMacro("RA8_OFF_TARGET", "1");
-            translator.defineCMacro("UNIT_TEST", "1");
-            translator.defineCMacro("static_assert", "_Static_assert");
-            translator.defineCMacro("alignas", "_Alignas");
-            translator.defineCMacro("alignof", "_Alignof");
-            translator.defineCMacro("nullptr", "((void*)0)");
-            for (spec.extra_include_dirs) |inc| translator.addIncludePath(b.path(inc));
-            addCommonTranslatorIncludes(b, translator, ctx.bundle.c6proto);
-            mod.addImport("c", translator.mod);
-            for (spec.extra_include_dirs) |inc| mod.addIncludePath(b.path(inc));
-            paths.addCommonIncludes(b, mod, ctx.bundle.c6proto);
-        } else {
-            const za = ctx.bundle.zig_archives;
-            mod.addImport("fw_core", za.fw_core_mod);
-            mod.addImport("fw_fs", za.fw_fs_mod);
-            mod.addImport("fw_mem", za.fw_mem_mod);
-            mod.addImport("fw_gfx", za.fw_gfx_mod);
-            mod.addImport("fw_imgdec", za.fw_imgdec_mod);
-            mod.addImport("fw_jof", za.fw_jof_mod);
-            mod.addImport("fw_book", za.book_mod);
-            mod.addImport("fw_zoom", za.zoom_mod);
-            mod.addImport("fw_comic", za.comic_mod);
-            mod.addImport("fw_rabook_compile", za.rabook_compile_mod);
-            mod.addImport("widget_paint_abi", za.widget_paint_abi_mod);
-        }
-        mod.addImport("fw_compress", ctx.bundle.zig_archives.compress_mod);
-        mod.addImport("fw_deflate", ctx.bundle.zig_archives.deflate_mod);
+        const za = ctx.bundle.zig_archives;
+        mod.addImport("fw_core", za.fw_core_mod);
+        mod.addImport("fw_fs", za.fw_fs_mod);
+        mod.addImport("fw_mem", za.fw_mem_mod);
+        mod.addImport("fw_gfx", za.fw_gfx_mod);
+        mod.addImport("fw_imgdec", za.fw_imgdec_mod);
+        mod.addImport("fw_jof", za.fw_jof_mod);
+        mod.addImport("fw_book", za.book_mod);
+        mod.addImport("fw_zoom", za.zoom_mod);
+        mod.addImport("fw_comic", za.comic_mod);
+        mod.addImport("fw_rabook_compile", za.rabook_compile_mod);
+        mod.addImport("widget_paint_abi", za.widget_paint_abi_mod);
+        mod.addImport("fw_xml", za.fw_xml_mod);
+        mod.addImport("ra8_io", za.ra8_io_mod);
+        mod.addImport("ra8_usb_pal", za.ra8_usb_pal_mod);
+        mod.addImport("fw_compress", za.compress_mod);
+        mod.addImport("fw_deflate", za.deflate_mod);
 
         const exe = b.addTest(.{ .name = spec.name, .root_module = mod });
         exe.use_llvm = true;

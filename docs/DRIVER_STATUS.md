@@ -57,7 +57,7 @@ Where each column comes from:
 | `ra8_dma` | 2 | 14 | 7 | 1 |
 | `ra8_dmac` | 2 | 19 | 6 | 3 |
 | `ra8_doc` | 2 | 5 | 3 | 1 |
-| `ra8_dotf` | 17 | 42 | 54 | 5 |
+| `ra8_dotf` | 17 | 42 | 53 | 5 |
 | `ra8_drw` | 9 | 63 | 5 | 5 |
 | `ra8_dtc` | 3 | 25 | 1 | 3 |
 | `ra8_dual_core` | 2 | 10 | 2 | 10 |

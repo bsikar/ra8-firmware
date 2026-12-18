@@ -6,7 +6,6 @@
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
-const Translator = @import("translate_c").Translator;
 
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{
@@ -158,6 +157,7 @@ pub fn build(b: *std.Build) void {
     abi_mod.addImport("lang", lang_mod);
     abi_mod.addImport("glossary", glossary_mod);
     abi_mod.addImport("ocr", ocr_mod);
+    abi_mod.addImport("vocab", vocab_mod);
     abi_mod.addImport("tokenizer", tok_mod);
     abi_mod.addImport("overlay", overlay_mod);
 
@@ -250,10 +250,6 @@ pub fn build(b: *std.Build) void {
     root_mod.addImport("chapter_job_abi", job_abi_mod);
     root_mod.addImport("marian_abi", marian_abi_mod);
 
-    const core_lib = b.dependency("fw_core", .{
-        .target = target,
-        .optimize = optimize,
-    }).artifact("fw_core");
     const gfx_dep = b.dependency("fw_gfx", .{
         .target = target,
         .optimize = optimize,
@@ -262,15 +258,21 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    const widget_lib = widget_dep.artifact("fw_widget");
-    const box_lib = b.dependency("fw_box", .{
+
+    const fw_translate_mod = b.addModule("fw_translate", .{
+        .root_source_file = b.path("src/fw_translate.zig"),
         .target = target,
         .optimize = optimize,
-    }).artifact("fw_box");
-    const ui_lib = b.dependency("fw_ui", .{
-        .target = target,
-        .optimize = optimize,
-    }).artifact("fw_ui");
+    });
+    fw_translate_mod.addImport("sidecar", sidecar_mod);
+    fw_translate_mod.addImport("vocab", vocab_mod);
+    fw_translate_mod.addImport("overlay", overlay_mod);
+    fw_translate_mod.addImport("ctc_decode", ctc_mod);
+    fw_translate_mod.addImport("detector_post", det_mod);
+    fw_translate_mod.addImport("chapter_checkpoint", ckpt_mod);
+    fw_translate_mod.addImport("chapter_job", job_mod);
+    fw_translate_mod.addImport("marian_container", marian_cont_mod);
+    fw_translate_mod.addImport("marian_batch_plan", marian_batch_plan_mod);
 
     const library = b.addLibrary(.{
         .name = "fw_translate",
@@ -281,40 +283,15 @@ pub fn build(b: *std.Build) void {
     library.link_function_sections = true;
     library.link_data_sections = true;
     library.root_module.pic = true;
-    library.installHeadersDirectory(b.path("inc"), "", .{});
     b.installArtifact(library);
 
-    // Keep the cross-target C23 header contract smoke compile on default_step.
-    const smoke_hdr = b.addWriteFiles().add("fw_translate_smoke_c.h",
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "fw_translate.h"
-        \\
-    );
-    const smoke_translator: Translator = .init(b.dependency("translate_c", .{}), .{
-        .c_source_file = smoke_hdr,
-        .target = target,
-        .optimize = optimize,
-        .link_libc = false,
-        .default_init = true,
-    });
-    smoke_translator.defineCMacro("static_assert", "_Static_assert");
-    smoke_translator.defineCMacro("alignas", "_Alignas");
-    smoke_translator.defineCMacro("alignof", "_Alignof");
-    smoke_translator.defineCMacro("nullptr", "((void*)0)");
-    smoke_translator.addIncludePath(library.getEmittedIncludeTree());
-    smoke_translator.addIncludePath(core_lib.getEmittedIncludeTree());
-    smoke_translator.addIncludePath(widget_lib.getEmittedIncludeTree());
-    smoke_translator.addIncludePath(box_lib.getEmittedIncludeTree());
-    smoke_translator.addIncludePath(ui_lib.getEmittedIncludeTree());
-
+    // Keep the cross-target pure-Zig ABI layout smoke compile on default_step.
     const smoke_mod = b.createModule(.{
         .root_source_file = b.path("tests/fw_translate_smoke_test.zig"),
         .target = target,
         .optimize = optimize,
     });
-    smoke_mod.addImport("c", smoke_translator.mod);
+    smoke_mod.addImport("fw_translate", fw_translate_mod);
     const smoke = b.addObject(.{
         .name = "fw_translate_smoke",
         .root_module = smoke_mod,
@@ -328,7 +305,7 @@ pub fn build(b: *std.Build) void {
             .target = target,
             .optimize = optimize,
         });
-        smoke_test_mod.addImport("c", smoke_translator.mod);
+        smoke_test_mod.addImport("fw_translate", fw_translate_mod);
         smoke_test_mod.linkLibrary(library);
         const smoke_tests = b.addTest(.{ .root_module = smoke_test_mod });
         const run_smoke = b.addRunArtifact(smoke_tests);

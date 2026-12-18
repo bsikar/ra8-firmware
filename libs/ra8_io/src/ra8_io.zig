@@ -44,6 +44,38 @@ pub const Blockdev = extern struct {
     ctx: ?*anyopaque,
 };
 
+pub const BlockdevRamState = extern struct {
+    storage: ?[*]u8 = null,
+    block_count: u32 = 0,
+    read_only: bool = false,
+};
+
+pub const StreamUartState = extern struct {
+    channel: u8 = 0,
+};
+
+pub const StreamUsbcdcState = extern struct {
+    ep_addr: u8 = 0,
+};
+
+pub const Timestamp = extern struct {
+    year: u16 = 0,
+    utc_offset_min: i16 = 0,
+    fields: [6]u8 = @splat(0),
+    valid: bool = false,
+    utc_offset_valid: bool = false,
+};
+
+pub const VfsStat = extern struct {
+    size_bytes: u64 = 0,
+    created: Timestamp = .{},
+    modified: Timestamp = .{},
+    accessed: Timestamp = .{},
+    attr: u8 = 0,
+    is_directory: bool = false,
+    exists: bool = false,
+};
+
 pub const abi = struct {
     pub extern fn ra8_io_netif_send(netif: ?*const Netif, frame: ?[*]const u8, len: u16) callconv(.c) Err;
     pub extern fn ra8_io_netif_poll(netif: ?*const Netif, out_buf: ?[*]u8, inout_len: ?*u16) callconv(.c) Err;
@@ -72,4 +104,38 @@ pub const abi = struct {
     pub extern fn ra8_io_vfs_dir_open(path: ?[*:0]const u8, directory: ?*anyopaque, workspace: ?*anyopaque, workspace_bytes: u32) callconv(.c) Err;
     pub extern fn ra8_io_vfs_dir_next(directory: ?*anyopaque, out: ?*anyopaque, out_entry: ?*bool) callconv(.c) Err;
     pub extern fn ra8_io_vfs_dir_close(directory: ?*anyopaque) callconv(.c) Err;
+    pub extern fn ra8_io_vfs_init() callconv(.c) Err;
+    pub extern fn ra8_io_vfs_mount(name: ?[*:0]const u8, mount: ?*anyopaque) callconv(.c) Err;
+
+    pub extern fn ra8_io_blockdev_ram_init(
+        bd: ?*Blockdev,
+        state: ?*BlockdevRamState,
+        storage: ?[*]u8,
+        block_count: u32,
+        read_only: bool,
+    ) callconv(.c) Err;
+    pub extern fn ra8_io_blockdev_as_fs_backend(bd: ?*const Blockdev, out: ?*anyopaque) callconv(.c) Err;
+
+    pub extern fn ra8_io_stream_flush(s: ?*Stream) callconv(.c) Err;
+    pub extern fn ra8_io_stream_uart_init(s: ?*Stream, state: ?*StreamUartState, channel: u8) callconv(.c) Err;
+    pub extern fn ra8_io_stream_usbcdc_init(s: ?*Stream, state: ?*StreamUsbcdcState, ep_addr: u8) callconv(.c) Err;
+
+    pub extern fn ra8_vfs_compress_write(
+        path: ?[*:0]const u8,
+        src: ?[*]const u8,
+        src_len: u32,
+        scratch: ?*anyopaque,
+        scratch_len: u32,
+        blob_buf: ?[*]u8,
+        blob_cap: u32,
+        out_blob_len: ?*u32,
+    ) callconv(.c) Err;
+    pub extern fn ra8_vfs_compress_read(
+        path: ?[*:0]const u8,
+        blob_buf: ?[*]u8,
+        blob_cap: u32,
+        out: ?[*]u8,
+        out_cap: u32,
+        out_len: ?*u32,
+    ) callconv(.c) Err;
 };
