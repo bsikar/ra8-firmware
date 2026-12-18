@@ -4,7 +4,7 @@
 //! Unit tests for the xSPI driver (init, direct-command, flash read, status/ID).
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("hal_part2_compat");
 const xspi_util = @import("xspi_test_util.zig");
 
 const k_xspi_lit_x11: u8 = 0x11;

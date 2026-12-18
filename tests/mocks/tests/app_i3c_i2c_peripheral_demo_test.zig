@@ -5,7 +5,7 @@
 //! Replays the IIC_B peripheral open + status / receive / send sequence.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("mocks_part1_compat");
 
 const k_i2c_mask_all: u8 = 0xFF;
 const k_test_iic_peripheral_channel: u8 = 0;

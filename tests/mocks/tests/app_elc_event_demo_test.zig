@@ -5,7 +5,7 @@
 //! Mirrors `examples/ek_ra8d2/hw_validated/hil/elc_event_demo/src/main.c` bring-up.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("mocks_part1_compat");
 const hal = @import("ra8_hal");
 
 const k_test_elc_app_slot: u8 = 0;

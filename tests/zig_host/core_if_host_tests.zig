@@ -6,6 +6,7 @@
 const std = @import("std");
 const Translator = @import("translate_c").Translator;
 const paths = @import("paths.zig");
+const mocks_support = @import("mocks_support.zig");
 const special_tests = @import("special_tests.zig");
 
 const MacroDef = struct {
@@ -35,47 +36,25 @@ const specs = [_]SuiteSpec{
         .suite = "core",
         .name = "test_ra8_boot_region",
         .root_source = "core/tests/ra8_boot_region_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "ra8_err.h"
-        \\
-        ,
+        .headers = "",
     },
     .{
         .suite = "core",
         .name = "test_ra8_device_geometry",
         .root_source = "core/tests/ra8_device_geometry_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stdint.h>
-        \\#include "ra8_device.h"
-        \\
-        ,
+        .headers = "",
     },
     .{
         .suite = "core",
         .name = "test_ra8_error_sink_log",
         .root_source = "core/tests/ra8_error_sink_log_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stdint.h>
-        \\#include "ra8_attributes.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_log.h"
-        \\
-        ,
+        .headers = "",
     },
     .{
         .suite = "core",
         .name = "test_ra8_freestanding",
         .root_source = "core/tests/ra8_freestanding_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\
-        ,
+        .headers = "",
         .extra_defines = &.{.{ .name = "RA8_TEST_FREESTANDING", .value = "1" }},
         .link_mode = .freestanding_prefixed,
     },
@@ -83,135 +62,57 @@ const specs = [_]SuiteSpec{
         .suite = "core",
         .name = "test_ra8_infrastructure",
         .root_source = "core/tests/ra8_infrastructure_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stdint.h>
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\
-        ,
+        .headers = "",
     },
     .{
         .suite = "core",
         .name = "test_ra8_io_log_cov",
         .root_source = "core/tests/ra8_io_log_cov_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stdint.h>
-        \\#include "ra8_attributes.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_io_log.h"
-        \\#include "ra8_io_stream.h"
-        \\#include "ra8_io_stream_ram.h"
-        \\#include "ra8_log.h"
-        \\
-        ,
+        .headers = "",
     },
     .{
         .suite = "core",
         .name = "test_ra8_io_stream",
         .root_source = "core/tests/ra8_io_stream_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stdint.h>
-        \\#include "ra8_attributes.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_io_blockdev.h"
-        \\#include "ra8_io_blockdev_ram.h"
-        \\#include "ra8_io_log.h"
-        \\#include "ra8_io_stream.h"
-        \\#include "ra8_io_stream_backend.h"
-        \\#include "ra8_io_stream_blockdev.h"
-        \\#include "ra8_io_stream_ram.h"
-        \\#include "ra8_io_stream_uart.h"
-        \\#include "ra8_io_stream_usbcdc.h"
-        \\#include "ra8_log.h"
-        \\
-        ,
+        .headers = "",
     },
     .{
         .suite = "core",
         .name = "test_ra8_io_stream_blockdev_cov",
         .root_source = "core/tests/ra8_io_stream_blockdev_cov_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stdint.h>
-        \\#include "ra8_attributes.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_io_blockdev.h"
-        \\#include "ra8_io_blockdev_ram.h"
-        \\#include "ra8_io_stream.h"
-        \\#include "ra8_io_stream_blockdev.h"
-        \\
-        ,
+        .headers = "",
     },
     .{
         .suite = "core",
         .name = "test_ra8_io_stream_posix",
         .root_source = "core/tests/ra8_io_stream_posix_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <errno.h>
-        \\#include <stdint.h>
-        \\#include <unistd.h>
-        \\#include "ra8_attributes.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_io_stream.h"
-        \\#include "ra8_io_stream_posix.h"
-        \\#include "ra8_io_stream_posix_internal.h"
-        \\
-        ,
+        .headers = "",
         .extra_include_dirs = &.{ "../port/posix/inc", "../port/posix/src" },
     },
     .{
         .suite = "core",
         .name = "test_ra8_io_stream_uart_cov",
         .root_source = "core/tests/ra8_io_stream_uart_cov_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stdint.h>
-        \\#include "ra8_attributes.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_io_stream.h"
-        \\#include "ra8_io_stream_uart.h"
-        \\
-        ,
+        .headers = "",
     },
     .{
         .suite = "core",
         .name = "test_ra8_log",
         .root_source = "core/tests/ra8_log_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stdint.h>
-        \\#include "ra8_attributes.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_log.h"
-        \\
-        ,
+        .headers = "",
         .extra_defines = &.{.{ .name = "RA8_LOG_LEVEL", .value = "4" }},
     },
     .{
         .suite = "core",
         .name = "test_ra8_log_host_safety",
         .root_source = "core/tests/ra8_log_host_safety_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include "ra8_attributes.h"
-        \\#include "ra8_log.h"
-        \\
-        ,
+        .headers = "",
     },
     .{
         .suite = "core",
         .name = "test_ra8_rand_stub",
         .root_source = "core/tests/ra8_rand_stub_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\
-        ,
+        .headers = "",
         .extra_defines = &.{.{ .name = "RA8_TEST_FREESTANDING", .value = "1" }},
         .link_mode = .freestanding_prefixed,
     },
@@ -219,186 +120,74 @@ const specs = [_]SuiteSpec{
         .suite = "core",
         .name = "test_ra8_slab",
         .root_source = "core/tests/ra8_slab_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stdint.h>
-        \\#include "ra8_attributes.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_log.h"
-        \\
-        ,
+        .headers = "",
     },
     .{
         .suite = "core",
         .name = "test_ra8_test_file",
         .root_source = "core/tests/ra8_test_file_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <errno.h>
-        \\#include <fcntl.h>
-        \\#include <stdint.h>
-        \\#include <stdlib.h>
-        \\#include <string.h>
-        \\#include <sys/stat.h>
-        \\#include <sys/types.h>
-        \\#include <unistd.h>
-        \\#include "ra8_test_file.h"
-        \\#include "ra8_test_file_posix.h"
-        \\#include "ra8_test_output.h"
-        \\
-        ,
+        .headers = "",
     },
     .{
         .suite = "core",
         .name = "test_ra8_test_output",
         .root_source = "core/tests/ra8_test_output_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <errno.h>
-        \\#include <signal.h>
-        \\#include <stdint.h>
-        \\#include <string.h>
-        \\#include <unistd.h>
-        \\#include "ra8_attributes.h"
-        \\#include "ra8_test_output.h"
-        \\
-        ,
+        .headers = "",
     },
     .{
         .suite = "core",
         .name = "test_ra8_time_interface_systick",
         .root_source = "core/tests/ra8_time_interface_systick_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stdint.h>
-        \\#include "ra8_time.h"
-        \\
-        ,
+        .headers = "",
     },
     .{
         .suite = "core",
         .name = "test_ra8_unity_output",
         .root_source = "core/tests/ra8_unity_output_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <errno.h>
-        \\#include <stdint.h>
-        \\#include <string.h>
-        \\#include <sys/wait.h>
-        \\#include <unistd.h>
-        \\#include "ra8_attributes.h"
-        \\#include "unity_minimal.h"
-        \\
-        ,
+        .headers = "",
     },
     .{
         .suite = "core",
         .name = "test_ra8_vmem",
         .root_source = "core/tests/ra8_vmem_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stdint.h>
-        \\#include <string.h>
-        \\#include "ra8_attributes.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_log.h"
-        \\#include "fw_vmem.h"
-        \\
-        ,
+        .headers = "",
     },
     .{
         .suite = "core",
         .name = "test_ra8_vreg",
         .root_source = "core/tests/ra8_vreg_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stdint.h>
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_vreg_regs.h"
-        \\
-        ,
+        .headers = "",
     },
     .{
         .suite = "core",
         .name = "test_ra8_vsource",
         .root_source = "core/tests/ra8_vsource_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stdint.h>
-        \\#include <string.h>
-        \\#include "ra8_attributes.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_log.h"
-        \\#include "fw_vmem.h"
-        \\#include "ra8_vsource.h"
-        \\
-        ,
+        .headers = "",
     },
     .{
         .suite = "core",
         .name = "test_ra8p1_ereader_budget",
         .root_source = "core/tests/ra8p1_ereader_budget_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stdint.h>
-        \\#include "ra8_board_memmap.h"
-        \\#include "ra8_board_ra8p1.h"
-        \\#include "ra8_device.h"
-        \\#include "ra8_err.h"
-        \\
-        ,
+        .headers = "",
         .extra_include_dirs = &.{"../libs/ra8_board_ra8p1/inc"},
     },
     .{
         .suite = "if",
         .name = "test_fw_if_clock_ra8",
         .root_source = "if/tests/fw_if_clock_ra8_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "fw_if_clock.h"
-        \\#include "fw_if_clock_ra8.h"
-        \\#include "ra8_cgc.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_mstp.h"
-        \\
-        ,
+        .headers = "",
     },
     .{
         .suite = "if",
         .name = "test_fw_if_pwm_ra8",
         .root_source = "if/tests/fw_if_pwm_ra8_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "fw_if_pwm.h"
-        \\#include "fw_if_pwm_ra8.h"
-        \\#include "fw_if_timer.h"
-        \\#include "fw_if_timer_ra8.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_gpt.h"
-        \\
-        ,
+        .headers = "",
     },
     .{
         .suite = "if",
         .name = "test_fw_if_timer_ra8",
         .root_source = "if/tests/fw_if_timer_ra8_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "fw_if_timer.h"
-        \\#include "fw_if_timer_ra8.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_gpt.h"
-        \\
-        ,
+        .headers = "",
     },
     .{
         .suite = "host",
@@ -472,6 +261,14 @@ pub fn wireCoreIfHostSuites(b: *std.Build, ctx: special_tests.SpecialContext) us
 
     const translate_c_dep = b.dependency("translate_c", .{});
     const soc_ra8_mod = b.dependency("soc_ra8", .{}).module("soc_ra8");
+    const common_compat_mod = mocks_support.createHalMocksCommonCompatModuleWithFwCore(b, ctx.target, ctx.c_optimize, ctx.bundle.zig_archives.fw_core_mod);
+    const core_if_compat_mod = b.createModule(.{
+        .root_source_file = b.path("support/zig/core_if_test_compat.zig"),
+        .target = ctx.target,
+        .optimize = ctx.c_optimize,
+    });
+    core_if_compat_mod.addImport("hal_mocks_common_compat", common_compat_mod);
+    core_if_compat_mod.addImport("soc_ra8", soc_ra8_mod);
     var count: usize = 0;
 
     for (specs, 0..) |spec, idx| {
@@ -482,7 +279,6 @@ pub fn wireCoreIfHostSuites(b: *std.Build, ctx: special_tests.SpecialContext) us
         if (!special_tests.matchesAnySuite(ctx, spec.name, suites)) {
             continue;
         }
-        const c_mod = translateHeaders(b, ctx, translate_c_dep, spec, idx);
         const test_mod = b.createModule(.{
             .root_source_file = b.path(spec.root_source),
             .target = ctx.target,
@@ -490,7 +286,12 @@ pub fn wireCoreIfHostSuites(b: *std.Build, ctx: special_tests.SpecialContext) us
             .link_libc = true,
             .sanitize_c = .off,
         });
-        test_mod.addImport("c", c_mod);
+        if (std.mem.eql(u8, spec.suite, "host")) {
+            const c_mod = translateHeaders(b, ctx, translate_c_dep, spec, idx);
+            test_mod.addImport("c", c_mod);
+        } else {
+            test_mod.addImport("core_if_test_compat", core_if_compat_mod);
+        }
         test_mod.addImport("ra8_io", ctx.bundle.zig_archives.ra8_io.root_module);
         test_mod.addImport("soc_ra8", soc_ra8_mod);
         test_mod.addImport("fw_mem", b.dependency("fw_mem", .{}).module("fw_mem"));

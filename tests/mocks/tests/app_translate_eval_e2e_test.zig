@@ -4,7 +4,7 @@
 //! Host integration tests for `translate_eval_e2e` firmware runner and `TPAK` codec.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("mocks_part2_compat");
 const te2e = @import("translate_e2e");
 
 const k_test_trace_cap: usize = 16384;

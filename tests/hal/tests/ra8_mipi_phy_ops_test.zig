@@ -4,7 +4,7 @@
 //! Unit tests for the MIPI D-PHY observers, pure helpers and dual mode.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("hal_part2_compat");
 
 const k_test_ops_mstpc_bit: u5 = 10;
 const k_test_ops_mosc_mhz: u8 = 24;

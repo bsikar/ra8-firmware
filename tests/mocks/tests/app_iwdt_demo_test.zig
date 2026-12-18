@@ -5,7 +5,7 @@
 //! Mirrors examples/ek_ra8d2/hw_validated/hil/iwdt_demo/src/main.c bring-up.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("mocks_part1_compat");
 
 const k_test_iwdt_window_low: u16 = 0x0400;
 const k_test_iwdt_window_high: u16 = 0x0C00;

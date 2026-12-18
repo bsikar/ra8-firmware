@@ -5,7 +5,7 @@
 //! Mirrors `examples/ek_ra8d2/hw_validated/hil/blink_hal/src/main.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("mocks_part1_compat");
 const fw_core = @import("fw_core");
 
 const k_test_blink_hal_cpu_hz_reset: u32 = 8400000;

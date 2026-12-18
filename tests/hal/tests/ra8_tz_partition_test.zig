@@ -4,7 +4,7 @@
 //! Unit tests for the declarative TrustZone partition (ra8_tz_partition.c).
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("hal_part2_compat");
 
 const k_test_tz_ns_base: u32 = c.k_ra8_board_noinit_base + c.k_ra8_board_noinit_size;
 const k_test_tz_ns_size: u32 = 0x00001000;

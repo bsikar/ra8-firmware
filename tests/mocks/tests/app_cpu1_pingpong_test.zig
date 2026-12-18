@@ -5,7 +5,7 @@
 //! Mirrors `examples/ek_ra8d2/hw_validated/hil/cpu1_pingpong/src/main.c` (CPU0-side).
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("mocks_part1_compat");
 
 const k_ipc_ch_unset: u8 = 0xFF;
 const k_test_ppong_magic_ping: u32 = 0x1234;
@@ -129,8 +129,8 @@ test "cpu1_pingpong: send/recv ping-pong round trip" {
 
     const recv_reg = c.ra8_ipc_channel(ch_recv_cpu0);
     try std.testing.expect(recv_reg != null);
-    recv_reg.*.RXD = k_test_ppong_magic_pong;
-    recv_reg.*.STA = c.k_ra8_ipc_sta_mask_rdy;
+    recv_reg.?.RXD = k_test_ppong_magic_pong;
+    recv_reg.?.STA = c.k_ra8_ipc_sta_mask_rdy;
 
     var got: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ipc_recv_message(ch_recv_cpu0, &got));

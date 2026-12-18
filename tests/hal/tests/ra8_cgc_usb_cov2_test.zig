@@ -4,7 +4,7 @@
 //! Complementary white-box line-coverage tests for the PLL2 + USB clock driver (ra8_cgc_usb.c).
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("hal_part1_compat");
 
 const SrdyMode = enum(u8) {
     follow = 0,

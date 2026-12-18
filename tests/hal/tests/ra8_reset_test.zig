@@ -4,7 +4,7 @@
 //! Unit tests for the ra8_reset driver (reset cause + software reset).
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("hal_part2_compat");
 
 const k_test_aircr_zero: u32 = 0;
 const k_test_attribution_v: u32 = 0x0000001F;

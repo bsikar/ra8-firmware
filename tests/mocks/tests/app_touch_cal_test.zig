@@ -4,7 +4,7 @@
 //! Integration test: touch_cal demo logic + end-to-end calibration solve.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("mocks_part2_compat");
 
 const k_t_tc_fb_w: u16 = 512;
 const k_t_tc_fb_h: u16 = 512;

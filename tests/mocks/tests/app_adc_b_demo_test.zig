@@ -5,7 +5,7 @@
 //! Mirrors `examples/ek_ra8d2/hw_validated/hil/adc_b_demo/src/main.c` bring-up.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("mocks_part1_compat");
 
 const k_test_adc_b_channel: u8 = 0;
 const k_test_adc_b_channel_oor: u8 = 200;

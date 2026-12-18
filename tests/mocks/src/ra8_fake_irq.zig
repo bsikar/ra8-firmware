@@ -3,7 +3,7 @@
 
 //! Host-test interrupt-injection shim implementation.
 
-const c = @import("c");
+const c = @import("mocks_src_compat");
 
 export fn ra8_fake_irq_fire(event: c.ra8_elc_event_t) callconv(.c) c.ra8_err_t {
     var slot: u16 = @intCast(c.k_ra8_isr_slot_none);

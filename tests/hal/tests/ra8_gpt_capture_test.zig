@@ -4,7 +4,7 @@
 //! Unit tests for the GPT input-capture and external-event-count API.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("hal_part1_compat");
 
 const k_ch_valid: u8 = 0;
 const k_ch_last: u8 = 13;
@@ -31,9 +31,9 @@ test "gpt capture_configure A -> GTICASR" {
     );
     const reg = c.ra8_gpt(k_ch_valid);
     try std.testing.expect(reg != null);
-    try std.testing.expectEqual(@as(u32, c.k_ra8_gpt_cap_src_ioca_rising), reg.*.GTICASR);
-    try std.testing.expectEqual(@as(u32, 0), reg.*.GTICBSR);
-    try std.testing.expectEqual(k_gtwp_lock, reg.*.GTWP);
+    try std.testing.expectEqual(@as(u32, c.k_ra8_gpt_cap_src_ioca_rising), reg.?.*.GTICASR);
+    try std.testing.expectEqual(@as(u32, 0), reg.?.*.GTICBSR);
+    try std.testing.expectEqual(k_gtwp_lock, reg.?.*.GTWP);
 }
 
 test "gpt capture_configure B -> GTICBSR" {
@@ -45,8 +45,8 @@ test "gpt capture_configure B -> GTICBSR" {
         c.ra8_gpt_capture_configure(k_ch_last, c.k_ra8_gpt_ccr_b, mask),
     );
     const reg = c.ra8_gpt(k_ch_last);
-    try std.testing.expectEqual(mask, reg.*.GTICBSR);
-    try std.testing.expectEqual(@as(u32, 0), reg.*.GTICASR);
+    try std.testing.expectEqual(mask, reg.?.*.GTICBSR);
+    try std.testing.expectEqual(@as(u32, 0), reg.?.*.GTICASR);
 }
 
 test "gpt capture_configure none clears GTICASR" {
@@ -61,7 +61,7 @@ test "gpt capture_configure none clears GTICASR" {
         c.ra8_gpt_capture_configure(k_ch_valid, c.k_ra8_gpt_ccr_a, c.k_ra8_gpt_cap_src_none),
     );
     const reg = c.ra8_gpt(k_ch_valid);
-    try std.testing.expectEqual(@as(u32, 0), reg.*.GTICASR);
+    try std.testing.expectEqual(@as(u32, 0), reg.?.*.GTICASR);
 }
 
 test "gpt capture_configure bad channel" {
@@ -77,8 +77,8 @@ test "gpt capture_read A/B returns latched GTCNT" {
     prepCapture();
 
     const reg = c.ra8_gpt(k_ch_valid);
-    reg.*.GTCCR[0] = k_latched_a;
-    reg.*.GTCCR[1] = k_latched_b;
+    reg.?.*.GTCCR[0] = k_latched_a;
+    reg.?.*.GTCCR[1] = k_latched_b;
 
     var value_a: u32 = 0;
     var value_b: u32 = 0;
@@ -118,9 +118,9 @@ test "gpt event_count_configure -> GTUPSR/GTDNSR" {
         ),
     );
     const reg = c.ra8_gpt(k_ch_valid);
-    try std.testing.expectEqual(@as(u32, c.k_ra8_gpt_cnt_src_ioca_rising), reg.*.GTUPSR);
-    try std.testing.expectEqual(@as(u32, c.k_ra8_gpt_cnt_src_ioca_falling), reg.*.GTDNSR);
-    try std.testing.expectEqual(k_gtwp_lock, reg.*.GTWP);
+    try std.testing.expectEqual(@as(u32, c.k_ra8_gpt_cnt_src_ioca_rising), reg.?.*.GTUPSR);
+    try std.testing.expectEqual(@as(u32, c.k_ra8_gpt_cnt_src_ioca_falling), reg.?.*.GTDNSR);
+    try std.testing.expectEqual(k_gtwp_lock, reg.?.*.GTWP);
 }
 
 test "gpt event_count_configure none clears GTUPSR/GTDNSR" {
@@ -143,8 +143,8 @@ test "gpt event_count_configure none clears GTUPSR/GTDNSR" {
         ),
     );
     const reg = c.ra8_gpt(k_ch_valid);
-    try std.testing.expectEqual(@as(u32, 0), reg.*.GTUPSR);
-    try std.testing.expectEqual(@as(u32, 0), reg.*.GTDNSR);
+    try std.testing.expectEqual(@as(u32, 0), reg.?.*.GTUPSR);
+    try std.testing.expectEqual(@as(u32, 0), reg.?.*.GTDNSR);
 }
 
 test "gpt event_count_configure bad channel" {

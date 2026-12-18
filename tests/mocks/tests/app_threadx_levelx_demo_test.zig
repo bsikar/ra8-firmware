@@ -4,7 +4,7 @@
 //! Integration test: ThreadX + LevelX wear-levelling demo bring-up.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("mocks_part2_compat");
 const fw_core = @import("fw_core");
 
 const k_sys_oscsf_all_ready: u8 = 0xFF;
@@ -42,7 +42,7 @@ test "threadx_levelx_demo: console heartbeat N iterations" {
     const sci_reg = c.ra8_sci(@intCast(c.k_ra8_board_uart_console_sci_channel));
     var i: u8 = 0;
     while (i < k_test_lx_burnin_iters) : (i += 1) {
-        sci_reg.*.CSR = @as(u32, 1) << @intCast(c.k_ra8_sci_csr_bit_tdre);
+        sci_reg.?.CSR = @as(u32, 1) << @intCast(c.k_ra8_sci_csr_bit_tdre);
         try std.testing.expectEqual(
             c.k_ra8_ok,
             c.ra8_board_uart_console_write(heartbeat.ptr, heartbeat.len),
@@ -63,7 +63,7 @@ test "threadx_levelx_demo: console write before init rejected" {
     const s = "panic\r\n";
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_fake_mmio_fail_wait(&c.ra8_sci(@intCast(c.k_ra8_board_uart_console_sci_channel)).*.CSR),
+        c.ra8_fake_mmio_fail_wait(&c.ra8_sci(@intCast(c.k_ra8_board_uart_console_sci_channel)).?.CSR),
     );
     try std.testing.expect(c.ra8_board_uart_console_write(s.ptr, s.len) != c.k_ra8_ok);
 }

@@ -5,7 +5,7 @@
 //! Mirrors examples/ek_ra8d2/hw_pending/modem_at_demo/src/main.c.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("mocks_part2_compat");
 
 const k_modem_val_multi_digit: u32 = 123;
 const k_modem_val_single_digit: u32 = 7;

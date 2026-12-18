@@ -4,7 +4,7 @@
 //! Unit tests for the ra8_lpm ABI (libs/ra8_hal/src/lpm_abi.zig).
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("hal_part1_compat");
 
 const k_lpm_probe_dpsifr3: u8 = 0x55;
 const k_lpm_probe_dpsifr0: u8 = 0xAA;
@@ -540,14 +540,14 @@ test "lpm ulpt prepare, standby cycle, timeout guard, and disarm" {
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_lpm_ulpt_standby_ms(k_lpm_ulpt_test_standby_ms));
     const reg = c.ra8_ulpt(0);
-    try std.testing.expectEqual(k_lpm_ulpt_test_exp_250ms, reg.*.ULPTCNT);
-    try std.testing.expectEqual(@as(u8, 0), reg.*.ULPTCR);
+    try std.testing.expectEqual(k_lpm_ulpt_test_exp_250ms, reg.?.*.ULPTCNT);
+    try std.testing.expectEqual(@as(u8, 0), reg.?.*.ULPTCR);
     try std.testing.expectEqual(
         @as(u16, 0),
         c.ra8_lpm_sysc_reg16(c.k_ra8_lpm_prcr_off).* & @as(u16, c.k_ra8_lpm_prcr_prc1_msk),
     );
 
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_nth_wait(&reg.*.ULPTCR, 0));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_nth_wait(&reg.?.*.ULPTCR, 0));
     try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.ra8_lpm_ulpt_standby_ticks(k_lpm_ulpt_test_raw_ticks));
     try std.testing.expectEqual(
         @as(u16, 0),

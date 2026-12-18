@@ -4,7 +4,7 @@
 //! Unit tests for ra8_canfd.c (RA8D2 CANFD driver).
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("hal_part1_compat");
 
 const k_canfd_test_dlc_bad: u8 = 15;
 const k_canfd_test_shift_dlc: u5 = 28;
@@ -38,14 +38,14 @@ test "canfd init channel 0 happy" {
     const reg = c.ra8_canfd(k_ra8_canfd_test_channel_0);
     try std.testing.expect(reg != null);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_satisfy_after(c.ra8_sys_canfdckcr(), 0));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_satisfy_after(&reg.*.CFDGSTS, 0));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_satisfy_after(&reg.*.CFDC[0].STS, 0));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_satisfy_after(&reg.?.*.CFDGSTS, 0));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_satisfy_after(&reg.?.*.CFDC[0].STS, 0));
 
     const err = c.ra8_canfd_init(k_ra8_canfd_test_channel_0);
     try std.testing.expectEqual(c.k_ra8_ok, err);
     try std.testing.expectEqual(
         @as(u32, c.k_ra8_chmdc_operation),
-        reg.*.CFDC[0].CTR & c.k_ra8_cnctr_mask_chmdc,
+        reg.?.*.CFDC[0].CTR & c.k_ra8_cnctr_mask_chmdc,
     );
 }
 
@@ -56,8 +56,8 @@ test "canfd init channel 0 timeout path" {
     const reg = c.ra8_canfd(k_ra8_canfd_test_channel_0);
     try std.testing.expect(reg != null);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_satisfy_after(c.ra8_sys_canfdckcr(), 0));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_satisfy_after(&reg.*.CFDGSTS, 0));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_satisfy_after(&reg.*.CFDC[0].STS, 0));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_satisfy_after(&reg.?.*.CFDGSTS, 0));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_satisfy_after(&reg.?.*.CFDC[0].STS, 0));
 
     const err = c.ra8_canfd_init(k_ra8_canfd_test_channel_0);
     try std.testing.expectEqual(c.k_ra8_ok, err);
@@ -69,10 +69,10 @@ test "canfd init exhausts the staged RAM-init poll" {
 
     const reg = c.ra8_canfd(k_ra8_canfd_test_channel_0);
     try std.testing.expect(reg != null);
-    reg.*.CFDGSTS = @as(u32, 1) << @intCast(c.k_ra8_gsts_bit_graminit);
+    reg.?.*.CFDGSTS = @as(u32, 1) << @intCast(c.k_ra8_gsts_bit_graminit);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_satisfy_after(c.ra8_sys_canfdckcr(), 0));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_satisfy_after(&reg.*.CFDGSTS, 0));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_satisfy_after(&reg.*.CFDC[0].STS, 0));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_satisfy_after(&reg.?.*.CFDGSTS, 0));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_satisfy_after(&reg.?.*.CFDC[0].STS, 0));
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_canfd_init(k_ra8_canfd_test_channel_0));
 }
@@ -84,8 +84,8 @@ test "canfd init channel 1" {
     const reg = c.ra8_canfd(k_ra8_canfd_test_channel_1);
     try std.testing.expect(reg != null);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_satisfy_after(c.ra8_sys_canfdckcr(), 0));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_satisfy_after(&reg.*.CFDGSTS, 0));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_satisfy_after(&reg.*.CFDC[0].STS, 0));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_satisfy_after(&reg.?.*.CFDGSTS, 0));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_satisfy_after(&reg.?.*.CFDC[0].STS, 0));
     const err = c.ra8_canfd_init(k_ra8_canfd_test_channel_1);
     try std.testing.expectEqual(c.k_ra8_ok, err);
 }
@@ -105,7 +105,7 @@ test "canfd deinit happy" {
     const reg = c.ra8_canfd(k_ra8_canfd_test_channel_0);
     try std.testing.expectEqual(
         @as(u32, c.k_ra8_chmdc_reset),
-        reg.*.CFDC[0].CTR & c.k_ra8_cnctr_mask_chmdc,
+        reg.?.*.CFDC[0].CTR & c.k_ra8_cnctr_mask_chmdc,
     );
 }
 
@@ -120,11 +120,11 @@ test "canfd set_bitrate 500k happy" {
     c.ra8_fake_mmio_reset();
 
     const reg = c.ra8_canfd(k_ra8_canfd_test_channel_0);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_satisfy_after(&reg.*.CFDC[0].STS, 0));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_satisfy_after(&reg.?.*.CFDC[0].STS, 0));
 
     const err = c.ra8_canfd_set_bitrate(k_ra8_canfd_test_channel_0, k_ra8_test_bitrate_500k, 0);
     try std.testing.expectEqual(c.k_ra8_ok, err);
-    try std.testing.expect(reg.*.CFDC[0].NCFG != 0);
+    try std.testing.expect(reg.?.*.CFDC[0].NCFG != 0);
 }
 
 test "canfd set_bitrate 250k nominal + 1M data" {
@@ -132,7 +132,7 @@ test "canfd set_bitrate 250k nominal + 1M data" {
     c.ra8_fake_mmio_reset();
 
     const reg = c.ra8_canfd(k_ra8_canfd_test_channel_0);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_satisfy_after(&reg.*.CFDC[0].STS, 0));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_satisfy_after(&reg.?.*.CFDC[0].STS, 0));
 
     const err = c.ra8_canfd_set_bitrate(
         k_ra8_canfd_test_channel_0,
@@ -140,8 +140,8 @@ test "canfd set_bitrate 250k nominal + 1M data" {
         k_ra8_test_bitrate_1m,
     );
     try std.testing.expectEqual(c.k_ra8_ok, err);
-    try std.testing.expect(reg.*.CFDC[0].NCFG != 0);
-    try std.testing.expect(reg.*.CFDC2[0].DCFG != 0);
+    try std.testing.expect(reg.?.*.CFDC[0].NCFG != 0);
+    try std.testing.expect(reg.?.*.CFDC2[0].DCFG != 0);
 }
 
 test "canfd set_bitrate rejects zero" {
@@ -177,7 +177,7 @@ test "canfd set_bitrate rejects bad data rate" {
 
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_fake_mmio_satisfy_after(&c.ra8_canfd(k_ra8_canfd_test_channel_0).*.CFDC[0].STS, 0),
+        c.ra8_fake_mmio_satisfy_after(&c.ra8_canfd(k_ra8_canfd_test_channel_0).?.*.CFDC[0].STS, 0),
     );
 
     try std.testing.expectEqual(
@@ -216,10 +216,10 @@ test "canfd transmit standard frame happy" {
     try std.testing.expectEqual(c.k_ra8_ok, err);
 
     const reg = c.ra8_canfd(k_ra8_canfd_test_channel_0);
-    try std.testing.expectEqual(k_ra8_test_std_id, reg.*.CFDTM[0].ID);
-    try std.testing.expectEqual(c.k_ra8_canfd_tmc_txreq, reg.*.CFDTMC[0]);
-    try std.testing.expectEqual(@as(u8, 1), reg.*.CFDTM[0].DF[0]);
-    try std.testing.expectEqual(@as(u8, 8), reg.*.CFDTM[0].DF[7]);
+    try std.testing.expectEqual(k_ra8_test_std_id, reg.?.*.CFDTM[0].ID);
+    try std.testing.expectEqual(c.k_ra8_canfd_tmc_txreq, reg.?.*.CFDTMC[0]);
+    try std.testing.expectEqual(@as(u8, 1), reg.?.*.CFDTM[0].DF[0]);
+    try std.testing.expectEqual(@as(u8, 8), reg.?.*.CFDTM[0].DF[7]);
 }
 
 test "canfd transmit TMTRF spin retry / full-budget legs" {
@@ -234,14 +234,14 @@ test "canfd transmit TMTRF spin retry / full-budget legs" {
 
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_fake_mmio_satisfy_after(&reg.*.CFDTMSTS[0], 3),
+        c.ra8_fake_mmio_satisfy_after(&reg.?.*.CFDTMSTS[0], 3),
     );
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_canfd_transmit(k_ra8_canfd_test_channel_0, &frame));
     c.ra8_fake_mmio_reset();
 
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_fake_mmio_fail_wait(&reg.*.CFDTMSTS[0]),
+        c.ra8_fake_mmio_fail_wait(&reg.?.*.CFDTMSTS[0]),
     );
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_canfd_transmit(k_ra8_canfd_test_channel_0, &frame));
     c.ra8_fake_mmio_reset();
@@ -261,9 +261,9 @@ test "canfd transmit extended CAN-FD frame" {
     try std.testing.expectEqual(c.k_ra8_ok, err);
 
     const reg = c.ra8_canfd(k_ra8_canfd_test_channel_1);
-    try std.testing.expect((reg.*.CFDTM[0].ID & c.k_ra8_canfd_id_ide) != 0);
-    try std.testing.expect((reg.*.CFDTM[0].FDCTR & c.k_ra8_canfd_fd_fdf) != 0);
-    try std.testing.expect((reg.*.CFDTM[0].FDCTR & c.k_ra8_canfd_fd_brs) != 0);
+    try std.testing.expect((reg.?.*.CFDTM[0].ID & c.k_ra8_canfd_id_ide) != 0);
+    try std.testing.expect((reg.?.*.CFDTM[0].FDCTR & c.k_ra8_canfd_fd_fdf) != 0);
+    try std.testing.expect((reg.?.*.CFDTM[0].FDCTR & c.k_ra8_canfd_fd_brs) != 0);
 }
 
 test "canfd transmit rejects NULL frame" {
@@ -331,7 +331,7 @@ test "canfd receive returns no_data on empty FIFO" {
     c.ra8_fake_mmap_reset();
 
     const reg = c.ra8_canfd(k_ra8_canfd_test_channel_0);
-    reg.*.CFDRFSTS[0] = c.k_ra8_rfsts_bit_empty;
+    reg.?.*.CFDRFSTS[0] = c.k_ra8_rfsts_bit_empty;
 
     var out: c.ra8_canfd_frame_t = .{};
     try std.testing.expectEqual(
@@ -344,14 +344,14 @@ test "canfd receive decodes standard frame" {
     c.ra8_fake_mmap_reset();
 
     const reg = c.ra8_canfd(k_ra8_canfd_test_channel_0);
-    reg.*.CFDRFSTS[0] = 0;
-    reg.*.CFDRF[0].ID = k_ra8_test_std_id;
-    reg.*.CFDRF[0].PTR = @as(u32, 8) << k_canfd_test_shift_dlc;
-    reg.*.CFDRF[0].FDSTS = 0;
-    reg.*.CFDRF[0].DF[0] = k_canfd_test_df0;
-    reg.*.CFDRF[0].DF[1] = k_canfd_test_df1;
-    reg.*.CFDRF[0].DF[2] = k_canfd_test_df2;
-    reg.*.CFDRF[0].DF[3] = k_canfd_test_df3;
+    reg.?.*.CFDRFSTS[0] = 0;
+    reg.?.*.CFDRF[0].ID = k_ra8_test_std_id;
+    reg.?.*.CFDRF[0].PTR = @as(u32, 8) << k_canfd_test_shift_dlc;
+    reg.?.*.CFDRF[0].FDSTS = 0;
+    reg.?.*.CFDRF[0].DF[0] = k_canfd_test_df0;
+    reg.?.*.CFDRF[0].DF[1] = k_canfd_test_df1;
+    reg.?.*.CFDRF[0].DF[2] = k_canfd_test_df2;
+    reg.?.*.CFDRF[0].DF[3] = k_canfd_test_df3;
 
     var out: c.ra8_canfd_frame_t = .{};
     const err = c.ra8_canfd_receive(k_ra8_canfd_test_channel_0, &out);
@@ -369,10 +369,10 @@ test "canfd receive decodes extended FD frame" {
     c.ra8_fake_mmap_reset();
 
     const reg = c.ra8_canfd(k_ra8_canfd_test_channel_1);
-    reg.*.CFDRFSTS[0] = 0;
-    reg.*.CFDRF[0].ID = k_ra8_test_ext_id | c.k_ra8_canfd_id_ide;
-    reg.*.CFDRF[0].PTR = @as(u32, k_canfd_test_dlc_bad) << k_canfd_test_shift_dlc;
-    reg.*.CFDRF[0].FDSTS = c.k_ra8_canfd_fd_fdf | c.k_ra8_canfd_fd_brs;
+    reg.?.*.CFDRFSTS[0] = 0;
+    reg.?.*.CFDRF[0].ID = k_ra8_test_ext_id | c.k_ra8_canfd_id_ide;
+    reg.?.*.CFDRF[0].PTR = @as(u32, k_canfd_test_dlc_bad) << k_canfd_test_shift_dlc;
+    reg.?.*.CFDRF[0].FDSTS = c.k_ra8_canfd_fd_fdf | c.k_ra8_canfd_fd_brs;
 
     var out: c.ra8_canfd_frame_t = .{};
     const err = c.ra8_canfd_receive(k_ra8_canfd_test_channel_1, &out);
@@ -405,7 +405,7 @@ test "canfd get_error_state happy" {
     c.ra8_fake_mmap_reset();
 
     const reg = c.ra8_canfd(k_ra8_canfd_test_channel_0);
-    reg.*.CFDC[0].STS = k_ra8_test_sts_encoded;
+    reg.?.*.CFDC[0].STS = k_ra8_test_sts_encoded;
 
     var tx_err: u8 = 0;
     var rx_err: u8 = 0;

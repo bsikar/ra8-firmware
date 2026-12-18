@@ -4,7 +4,7 @@
 //! Unit tests for the MIPI D-PHY bring-up, status and dispatch surface.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("hal_part2_compat");
 
 const k_t_nmul_valid: u16 = 100;
 const k_t_nmul_over: u16 = 300;

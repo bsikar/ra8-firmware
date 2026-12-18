@@ -5,7 +5,7 @@
 //! Mirrors examples/ek_ra8d2/hw_pending/ra8_sdhi_card_demo/src/main.c.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("mocks_part2_compat");
 
 const k_sdhi_flip_mask: u8 = 0xFF;
 const k_sdhi_corrupt_offset: usize = 100;

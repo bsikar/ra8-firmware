@@ -5,7 +5,7 @@
 //! Mirrors `examples/ek_ra8d2/hw_pending/dtc_isr_arm_demo/src/main.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("mocks_part1_compat");
 
 const k_t_arm_words: usize = 256;
 const k_t_arm_byte_sh: u5 = 8;
@@ -104,7 +104,7 @@ test "dtc_isr_arm_demo: match + untouched helpers cover both branches" {
 
 test "dtc_isr_arm_demo: TI mode word == 0xA8080000" {
     resetWorld();
-    var ti: c.r_dtc_xfer_info_t = .{};
+    var ti = std.mem.zeroes(c.r_dtc_xfer_info_t);
     ti.MR = buildMr();
     ti.CRB = 0x0001;
     ti.CRA = 0x0000;
@@ -134,10 +134,10 @@ test "dtc_isr_arm_demo: ra8_isr_set_dtc arms + disarms the slot" {
     try std.testing.expect(ielsr != null);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_isr_set_dtc(slot, true));
-    try std.testing.expect((ielsr.* & @as(u32, c.k_ra8_ielsr_dtce_mask)) != 0);
-    try std.testing.expectEqual(k_t_arm_event, ielsr.* & @as(u32, c.k_ra8_ielsr_iels_mask));
+    try std.testing.expect((ielsr.?.* & @as(u32, c.k_ra8_ielsr_dtce_mask)) != 0);
+    try std.testing.expectEqual(k_t_arm_event, ielsr.?.* & @as(u32, c.k_ra8_ielsr_iels_mask));
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_isr_set_dtc(slot, false));
-    try std.testing.expectEqual(@as(u32, 0), ielsr.* & @as(u32, c.k_ra8_ielsr_dtce_mask));
-    try std.testing.expectEqual(k_t_arm_event, ielsr.* & @as(u32, c.k_ra8_ielsr_iels_mask));
+    try std.testing.expectEqual(@as(u32, 0), ielsr.?.* & @as(u32, c.k_ra8_ielsr_dtce_mask));
+    try std.testing.expectEqual(k_t_arm_event, ielsr.?.* & @as(u32, c.k_ra8_ielsr_iels_mask));
 }

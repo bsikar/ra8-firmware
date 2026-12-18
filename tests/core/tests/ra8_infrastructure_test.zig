@@ -4,7 +4,7 @@
 //! Zig port of `tests/core/src/test_ra8_infrastructure.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("core_if_test_compat");
 const fw_core = @import("fw_core");
 
 test "ra8_infrastructure_init runs without crashing" {

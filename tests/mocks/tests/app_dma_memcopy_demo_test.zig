@@ -5,7 +5,7 @@
 //! Mirrors `examples/ek_ra8d2/hw_validated/hil/dma_memcopy_demo/src/main.c` bring-up.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("mocks_part1_compat");
 
 const k_t_dma_words: usize = 256;
 const k_t_dma_channel: u8 = 0;
@@ -78,9 +78,9 @@ test "dma_memcopy_demo: start programmes DMSAR/DMDAR/DMCRA" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dmac_start(k_t_dma_channel, &cfg));
     const reg = c.ra8_dmac(k_t_dma_channel);
     try std.testing.expect(reg != null);
-    try std.testing.expectEqual(exp_src, reg.*.DMSAR);
-    try std.testing.expectEqual(exp_dst, reg.*.DMDAR);
-    try std.testing.expectEqual(@as(u32, k_t_dma_words), reg.*.DMCRA);
+    try std.testing.expectEqual(exp_src, reg.?.DMSAR);
+    try std.testing.expectEqual(exp_dst, reg.?.DMDAR);
+    try std.testing.expectEqual(@as(u32, k_t_dma_words), reg.?.DMCRA);
     _ = c.ra8_dmac_stop(k_t_dma_channel);
 }
 

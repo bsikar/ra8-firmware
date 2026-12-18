@@ -4,7 +4,7 @@
 //! Concurrency-race regression tests for the SCI_B driver.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("hal_part2_compat");
 
 const k_t_tx_b0: u8 = 0x11;
 const k_t_tx_b1: u8 = 0x22;

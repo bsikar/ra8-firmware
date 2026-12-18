@@ -4,7 +4,7 @@
 //! Integration test: SPI_B init + SPCR2.SPLP loopback bit + xfer8.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("mocks_part2_compat");
 
 const k_test_spi_app_baud_hz: u32 = 1_000_000;
 const k_test_spi_app_pclka_hz: u32 = 125_000_000;
@@ -42,7 +42,7 @@ test "spi_loopback: SPCR2.SPLP programmed by init" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_spi_init(k_test_spi_app_channel, &cfg));
     const reg = c.ra8_spi(k_test_spi_app_channel);
     try std.testing.expect(reg != null);
-    try std.testing.expect((reg.*.SPCR2 & @as(u32, c.k_ra8_spcr2_mask_splp2)) != 0);
+    try std.testing.expect((reg.?.SPCR2 & @as(u32, c.k_ra8_spcr2_mask_splp2)) != 0);
 }
 
 // MC/DC: Decision `cfg == nullptr` (NULL vector).

@@ -4,7 +4,7 @@
 //! Unit tests for the SPI_B target (peripheral) mode driver.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("hal_part2_compat");
 
 const k_t_rx_unset: u8 = 0xEE;
 const k_test_channel_0: u8 = 0;

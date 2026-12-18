@@ -4,7 +4,7 @@
 //! Host test for the wifi_hal_join example's core wiring.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("mocks_part2_compat");
 const wifi_hal = @import("wifi_hal_core");
 
 const k_t_ip: u32 = 0xC0A8_0164;

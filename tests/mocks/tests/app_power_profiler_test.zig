@@ -5,7 +5,7 @@
 //! Mirrors examples/ek_ra8d2/hil_needs_revalidation/power_profiler/src/main.c.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("mocks_part2_compat");
 
 const k_profiler_tick_us: u8 = 100;
 const k_profiler_standby_ms: u8 = 50;

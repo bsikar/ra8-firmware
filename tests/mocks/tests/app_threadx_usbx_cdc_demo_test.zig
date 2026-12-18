@@ -4,7 +4,7 @@
 //! Integration test: ThreadX + USBX CDC ACM bring-up + bulk echo.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("mocks_part2_compat");
 const fw_core = @import("fw_core");
 
 const k_test_ucdc_ep_bulk_out: u8 = 0x01;

@@ -5,7 +5,7 @@
 //! Mirrors `examples/ek_ra8d2/hw_validated/hil/gpio_input_demo/src/main.c` bring-up flow.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("mocks_part1_compat");
 const fw_core = @import("fw_core");
 
 fn resetWorld() void {

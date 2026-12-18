@@ -4,7 +4,7 @@
 //! Zig port of `tests/core/src/test_ra8_error_sink_log.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("core_if_test_compat");
 const fw_core = @import("fw_core");
 
 const k_error_sink_cap: usize = 128;

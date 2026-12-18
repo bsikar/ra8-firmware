@@ -5,7 +5,7 @@
 //! Mirrors `examples/ek_ra8d2/hw_validated/hil/agt_periodic/src/main.c` bring-up flow.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("mocks_part1_compat");
 const hal = @import("ra8_hal");
 
 const k_test_agt_app_reload: u16 = 0x7FFF;

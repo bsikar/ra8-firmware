@@ -5,7 +5,7 @@
 //! Ported from `tests/core/src/test_ra8_test_output.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("core_if_test_compat");
 
 const k_test_output_capacity: usize = 256;
 const k_test_output_short_chunk: usize = 2;

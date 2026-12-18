@@ -4,7 +4,7 @@
 //! Integration test: secure-world-only USB CDC ACM bring-up.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("mocks_part2_compat");
 const fw_core = @import("fw_core");
 
 const k_test_tzso_ep_bulk_out: u8 = 0x02;

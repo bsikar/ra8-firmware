@@ -5,7 +5,7 @@
 //! Mirrors `examples/ek_ra8d2/hw_validated/hil/dma_memcopy_hal/src/main.c` bring-up.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("mocks_part1_compat");
 
 const k_t_hal_words: usize = 256;
 const k_t_hal_channel: u8 = 0;
@@ -77,12 +77,12 @@ test "dma_memcopy_hal: start_block + software_trigger + wait_idle" {
 
     const reg = c.ra8_dmac(k_t_hal_channel);
     try std.testing.expect(reg != null);
-    try std.testing.expectEqual(exp_src, reg.*.DMSAR);
-    try std.testing.expectEqual(exp_dst, reg.*.DMDAR);
-    try std.testing.expectEqual(@as(u32, k_t_hal_words), reg.*.DMCRA & 0xFFFF);
+    try std.testing.expectEqual(exp_src, reg.?.DMSAR);
+    try std.testing.expectEqual(exp_dst, reg.?.DMDAR);
+    try std.testing.expectEqual(@as(u32, k_t_hal_words), reg.?.DMCRA & 0xFFFF);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dmac_software_trigger(k_t_hal_channel));
-    try std.testing.expect((reg.*.DMREQ & @as(u8, @intCast(c.k_ra8_dmreq_swreq_mask))) != 0);
+    try std.testing.expect((reg.?.DMREQ & @as(u8, @intCast(c.k_ra8_dmreq_swreq_mask))) != 0);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dmac_wait_idle(k_t_hal_channel, k_t_hal_poll_limit));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_dmac_stop(k_t_hal_channel));
@@ -92,7 +92,7 @@ test "dma_memcopy_hal: wait_idle times out on stuck ACT" {
     resetWorld();
     const reg = c.ra8_dmac(k_t_hal_channel);
     try std.testing.expect(reg != null);
-    reg.*.DMSTS = @intCast(c.k_ra8_dmsts_act_mask);
+    reg.?.DMSTS = @intCast(c.k_ra8_dmsts_act_mask);
     try std.testing.expectEqual(
         c.k_ra8_err_hw_timeout,
         c.ra8_dmac_wait_idle(k_t_hal_channel, k_t_hal_poll_limit),

@@ -5,7 +5,7 @@
 //! Mirrors examples/ek_ra8d2/hil_needs_revalidation/lpm_wake_matrix_demo/src/main.c.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("mocks_part2_compat");
 
 const k_lpm_poison_cause: u64 = 0xDEADBEEF_CAFEBABE;
 const k_wake_matrix_test_wupen1_shift: u8 = 32;

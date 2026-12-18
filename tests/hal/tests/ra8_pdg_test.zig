@@ -4,7 +4,7 @@
 //! Unit tests for the ra8_pdg driver (init, auto-tune, delay setters).
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("hal_part2_compat");
 
 const k_ra8_pdg_test_ch_first: u8 = 0;
 const k_ra8_pdg_test_ch_mid: u8 = 2;

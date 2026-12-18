@@ -4,7 +4,7 @@
 //! Coverage-extension tests for the IIC_B peripheral driver.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("hal_part1_compat");
 
 const k_cov_ch0: u8 = 0;
 const k_cov_ch_oor: u8 = 9;
@@ -41,7 +41,7 @@ test "ra8_i3c_i2c_peripheral_status oor channel" {
 test "ra8_i3c_i2c_peripheral_status BST.SPCNDDF -> stop" {
     c.ra8_fake_mmap_reset();
     const reg = c.i3c_i2c_regs(k_cov_ch0);
-    reg.*.BST = @as(u32, c.k_ra8_i3c_i2c_msk_bst_spcnddf);
+    reg.?.*.BST = @as(u32, c.k_ra8_i3c_i2c_msk_bst_spcnddf);
     var mask: u8 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_i2c_peripheral_status(k_cov_ch0, &mask));
     try std.testing.expect((mask & @as(u8, c.k_ra8_i3c_i2c_peripheral_status_stop)) != 0);

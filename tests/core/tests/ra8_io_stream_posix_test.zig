@@ -4,7 +4,7 @@
 //! Zig port of `tests/core/src/test_ra8_io_stream_posix.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("core_if_test_compat");
 
 const k_test_sequence_cap: usize = 20;
 const k_test_eintr_count: u32 = 17;

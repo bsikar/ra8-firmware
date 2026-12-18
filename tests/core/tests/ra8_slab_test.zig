@@ -4,7 +4,7 @@
 //! Zig port of `tests/core/src/test_ra8_slab.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("core_if_test_compat");
 const mem = @import("fw_mem");
 
 const k_slab_fill_cell_a: u8 = 0xAA;

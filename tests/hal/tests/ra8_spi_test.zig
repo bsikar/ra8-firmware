@@ -4,7 +4,7 @@
 //! Unit tests for the SPI_B controller driver (spi_b_*_abi.zig).
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("hal_part2_compat");
 const fake_dma = @import("fake_dma.zig").forC(c);
 
 const k_t_channel_bad: u8 = 9;

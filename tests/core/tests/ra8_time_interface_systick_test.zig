@@ -4,7 +4,7 @@
 //! Zig port of `tests/core/src/test_ra8_time_interface_systick.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("core_if_test_compat");
 const fw_core = @import("fw_core");
 
 const k_time_if_ticks_short: u32 = 3;
