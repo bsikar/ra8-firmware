@@ -1,3 +1,4 @@
+// FILE-SIZE-OK: pure-Zig test ABI compatibility definitions migrated from deleted C headers
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
