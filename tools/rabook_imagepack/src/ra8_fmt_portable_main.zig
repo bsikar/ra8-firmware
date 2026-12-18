@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Raw-descriptor CLI composition for JOF and RBKC inspection using the
-//! streaming contracts declared in `fw_fmt_stream.h`.
+//! streaming contracts exported by `libs/fw_fmt/src/fw_fmt_abi.zig`.
 //! Parses the inspect subset, resolves container magic, checks exact
 //! workspace requirements, and binds explicit host-edge adapters.
 

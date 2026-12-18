@@ -5,7 +5,7 @@
 The device executes this in place -- it never unzips, never parses XHTML, and
 never allocates to walk a chapter. So the writer's whole job is to turn a tree
 of Python objects into arrays of fixed-width records joined by indices, in the
-exact layout apps/shared_libs/fw_book/inc/book.h reads back.
+exact layout apps/shared_libs/fw_book/src/book.zig reads back.
 
 Raster images are the one thing whose FORM changes: the panel is physically
 4bpp grayscale, so images are transcoded here. Resolution is preserved by

@@ -18,7 +18,7 @@ versa) -- the cause is almost always a version skew documented below.
 
 | Environment | Role | Can do | Cannot do |
 |-------------|------|--------|-----------|
-| **Mac** (Apple Silicon) | ARM cross-builds + code authoring + containerized Linux builds | `zig`, `clang-format`, `git` | Low-address host unit tests require Linux (`mmap MAP_FIXED <4 GiB`) |
+| **Mac** (Apple Silicon) | ARM cross-builds + code authoring + containerized Linux builds | `zig`, `git` | Low-address host unit tests require Linux (`mmap MAP_FIXED <4 GiB`) |
 | **Linux host** | Host unit tests, coverage, static checks, ARM cross-build | Full host-side + cross toolchain | -- |
 | **CI** (`.github/workflows/`) | Verification builds on push/PR | Pinned toolchain container | -- |
 | **HIL rig** (Linux controller + on-board J-Link) | Silicon validation (flash + read EK-RA8D2, FPB-RA8E1, and FPB-RA4T1) | The only oracle for cache/power/TZ/timing | -- |
@@ -73,11 +73,11 @@ target; the "status" column flags the known skews.
 
 | Tool | Target (CI) | Mac | dev box | Status |
 |------|-------------|-----|---------|--------|
-| `zig` (`zig cc` + `ld.lld` ARM cross-builds) | **0.17.0** (`ZIG_VERSION`, devcontainer `/usr/local/zig`) | 0.17.0 | 0.17.0 | **CONVERGED** -- single ARM cross & host toolchain; see 3.1 and 3.3 |
+| `zig` (`zig build` + `ld.lld` ARM cross-builds & host tests) | **0.17.0** (`ZIG_VERSION`, devcontainer `/usr/local/zig`) | 0.17.0 | 0.17.0 | **CONVERGED** -- sole first-party compiler & formatter (`zig fmt`); see 3.1 and 3.3 |
 | host `gcc` / `g++` (host tools / tests) | **gcc-14** / **g++-14** (Ubuntu 26.04 devcontainer) | n/a (host tests SIGKILL) | **gcc-14** / **g++-14** | CONVERGED -- pinned major in `.devcontainer/Dockerfile` and `check_tool_versions.py` |
 | `zig` (host tools, emulator, Zig build graph) | **0.17.0** (`ZIG_VERSION`, devcontainer `/usr/local/zig`) | 0.17.0 | 0.17.0 | CONVERGED -- checked by `check_tool_versions.py` |
 | `just` | **1.58.0** (`JUST_VERSION`, devcontainer) | 1.58.0 | 1.58.0 (`/usr/local/bin`) | CONVERGED -- checked by `check_tool_versions.py` |
-| `clang-format` | **22.1.8** (`clang-format-22`) | 22.1.8 (Homebrew LLVM) | 22.1.8 (`clang-format-22`) | CONVERGED -- see 3.2 |
+| `zig fmt` | **0.17.0** (bundled with `zig`) | 0.17.0 | 0.17.0 | CONVERGED -- sole source formatter (`.clang-format` retired; see 3.2) |
 | `ruff` | **0.16.10** (`pyproject.toml` / `uv.lock`) | 0.16.10 (`.venv`) | 0.16.10 (`/opt/ra8-python-tools`) | CONVERGED -- see 3.4 |
 | `shfmt` | **3.13.1** | 3.13.1 | 3.13.1 (`/usr/local/bin`) | CONVERGED -- see 3.4 |
 | `shellcheck` | **0.11.0** | 0.11.0 | 0.11.0 (`/usr/local/bin`) | CONVERGED -- see 3.4 |
@@ -90,25 +90,22 @@ target; the "status" column flags the known skews.
 
 ## 3. Known divergences + how to handle each
 
-### 3.1 Arm GNU Toolchain retired: `zig cc` + `ld.lld` + `elf_tool` (RA8FW-1512)
+### 3.1 Pure-Zig toolchain: `zig` 0.17.0 + `ld.lld` + `elf_tool`
 
-The Arm GNU Toolchain (`arm-gnu-toolchain-15.2` / `arm-none-eabi-gcc`) has been
-removed from `.devcontainer/Dockerfile` and `just setup`. ARM firmware
-cross-builds use the pinned `zig` (`0.17.0`) toolchain (`zig cc` / `zig c++`,
-`zig ar`, `zig ld.lld`, Zig `compiler_rt`, and `tests/zig_build_graph/elf_tool.zig`)
-with `-Dtoolchain=zigcc` (the automatic default whenever `arm-none-eabi-gcc` is
-not present on `PATH`).
+First-party code is 100% Zig (0 `.c`/`.h` files, locked by
+`scripts/checks/check_language_ledger.py`). The Arm GNU Toolchain
+(`arm-none-eabi-gcc`) has been retired from `.devcontainer/Dockerfile` and
+`just setup`; all ARM firmware cross-builds, host tests, and host tools build
+with the pinned `zig` (`0.17.0`) toolchain (`zig build`, `zig ar`, `zig ld.lld`,
+Zig `compiler_rt`, and `tests/zig_build_graph/elf_tool.zig`).
 
-If `arm-none-eabi-gcc` is present locally comparison
-runs, `scripts/builders/find_tools.sh` still honors `RA8_ARM_TOOLCHAIN_BIN` and
-`/opt` / `~/opt` installs, and `-Dtoolchain=gcc` remains selectable explicitly.
+### 3.2 Source formatting and file-size gates
 
-### 3.2 clang-format: converged at 22.1.8
-
-Homebrew LLVM and CI's `clang-format-22` both resolve to 22.1.8. The
-`check_tool_versions.py` check asserts the pinned major (`clang-format-22`) so a
-package drift cannot silently reformat the tree. (`clang-tidy` and `cppcheck`
-were removed from `.devcontainer/Dockerfile` and `check_tool_versions.py`.)
+`.clang-format` and `.clangd` were retired with the zero-`.h` pure-Zig cutoff.
+`zig fmt --check` is the sole source formatter for first-party code. Production
+line limits (1,000 lines max, excluding inline unit tests beneath the strict
+column-0 `// --- tests ---` marker) are enforced by
+`scripts/checks/check_file_size.py`.
 
 ### 3.3 zig: pinned at 0.17.0
 
@@ -194,7 +191,7 @@ gates were removed. It is no longer declared in `pyproject.toml` or `uv.lock`.
 The Mac cannot run host tests. Run local checks on Linux (or inside `.devcontainer/`):
 
 ```bash
-just checks::local          # Zig test slice + native C host test suite
+just checks::local          # Zig host tests + policy/lint checks
 just tests::ci_scripts      # CI config, affected-build, and HIL harness self-tests
 zig build test              # Zig host tests
 zig build arm               # ARM firmware cross-link slice

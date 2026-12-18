@@ -1,9 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig C ABI declarations for `ra8_c6_camera_server`.
-//! Replaces `@import("translate_c")` with verified extern structs, constants,
-//! and extern function prototypes matching the C ABI headers in `libs/`.
+//! Pure-Zig ABI declarations for `ra8_c6_camera_server`:
+//! extern structs, constants, and extern function prototypes for `libs/` exports.
 
 pub const ra8_err_t = u16;
 pub const ULONG = c_ulong;

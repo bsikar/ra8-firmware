@@ -51,7 +51,7 @@ def ascii_only(text: str) -> str:
 def unwrap_container(data: bytes) -> bytes:
     """Inflate a chunked RBKC .rabook container back to its flat blob.
 
-    Keep in sync with book_container_t in apps/shared_libs/fw_book/inc/book.h:
+    Keep in sync with BookContainer in apps/shared_libs/fw_book/src/book.zig:
     "RBKC" + <I chunk_bytes + <Q total + <I count + <I reserved(0), a
     (count + 1)-entry <Q offset table, then count concatenated zlib streams.
     """

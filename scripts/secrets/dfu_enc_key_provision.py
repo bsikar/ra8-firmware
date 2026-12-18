@@ -10,7 +10,7 @@ and emits:
   - Public key PEM and/or raw 65-byte uncompressed SEC1 point (0x04 || X || Y)
     for host image-encryption tooling.
   - Provisionable 64-byte CRC32-sealed Extra-MRAM / OTP binary record
-    (matching ``ra8_dfu_enc_key_record_t`` in ``libs/ra8_dfu/inc/ra8_dfu_enc_key.h``)
+    (matching ``ra8_dfu_enc_key_record_t`` in ``libs/ra8_rot/src/internal/enc_key.zig``)
     and/or Intel HEX targeting General Purpose OTP ``0x02E076A0``.
   - Optional opt-in development C header (guarded by ``RA8_DFU_ENC_DEV_KEY_OPT_IN``
     and stamped with ``k_ra8_dfu_enc_flag_dev_only``).
@@ -47,7 +47,7 @@ import zlib
 from pathlib import Path
 from typing import NoReturn
 
-# Mirrors libs/ra8_dfu/inc/ra8_dfu_enc_key.h and libs/ra8_rot/src/internal/enc_key.zig.
+# Mirrors libs/ra8_rot/src/internal/enc_key.zig.
 RECORD_MAGIC = 0x5238444B  # "R8DK"
 RECORD_VERSION = 1
 FLAG_ECIES_P256 = 0x00000001

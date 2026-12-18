@@ -1,7 +1,7 @@
 # examples/
 
 Per-library demos that double as the hardware-in-the-loop vehicles. Every app
-keeps implementation files under `src/`, headers under `inc/`, and build,
+keeps pure-Zig implementation files under `src/` and build,
 manifest, linker, documentation, and asset files at the app root. The vector
 table, boot code and linker script come from the board layer unless the app
 overrides them. From the repository root, use

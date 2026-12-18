@@ -1,16 +1,16 @@
-# Paired C and Rust HIL Examples
+# Paired HIL Examples
 
 This document defines the directory structure, build wiring, flashing
 commands, shared behavior contract, and HIL-discovery conventions for
-paired C and Rust example applications exercising the same Zig library C ABI.
+paired example applications exercising the same Zig library ABI.
 
 ---
 
 ## Purpose
 
-A paired example proves that one Zig library C ABI (`libs/<lib>/inc/` backed by
-`libs/<lib>/src/`) delivers identical behavior across C23 and Rust firmware
-clients on the EK-RA8D2 bench and in headless emulation (`tools/ra8_emulator`).
+A paired example proves that one pure-Zig library (`libs/<lib>/src/`)
+delivers identical behavior across peer firmware clients on the EK-RA8D2 bench
+and in headless emulation (`tools/ra8_emulator`).
 Both clients execute the exact same canonical behavior vectors rather than
 maintaining separate test suites.
 
@@ -24,9 +24,8 @@ The layout of every paired example is dictated by discovery conventions:
    `examples/ek_ra8d2/hw_validated/hil/`.
 2. Every immediate subdirectory
    of `examples/ek_ra8d2/hw_validated/hil/` carries its own `hil.conf`.
-3. `scripts/dev/ra8_apps.py` indexes firmware apps by each directory holding a
-   `app.zon`, and source layout checks require `.c` and `.h` files inside
-   `examples/` to reside under `src/` or `inc/`.
+3. `scripts/dev/ra8_apps.py` indexes firmware apps by each directory holding an
+   `app.zon`, and first-party source files inside `examples/` live under `src/`.
 
 Because nesting language subdirectories under `hw_validated/hil/` would either
 break discovery or trigger missing-manifest failures, every paired example uses
@@ -39,7 +38,7 @@ examples/ek_ra8d2/<tier>/
     README.md
     hil.conf
     src/
-      main.c
+      main.zig
   <pair>_rust/
     Cargo.toml        (plus Rust crate/build files when target toolchain lands)
     README.md
@@ -68,7 +67,7 @@ tests/zig_abi_pairs/
   <pair>/
     README.md          Human-readable contract, state setup, and assertions
     vectors.json       Canonical machine-readable inputs and expected results
-    inc/               Checked C23 projection verified against vectors.json
+    vectors.zig        Zig projection verified against vectors.json
 ```
 
 Both clients MUST evaluate every vector defined in the shared pair contract and

@@ -35,7 +35,7 @@ import tempfile
 import zlib
 from pathlib import Path
 
-# Code-MRAM map matching libs/ra8_dfu/inc/ra8_dfu.h.
+# Code-MRAM map matching libs/ra8_dfu/src/.
 SLOT_A_BASE = 0x02020000
 SLOT_B_BASE = 0x0208F000
 HDR_OFFSET = 0x0006EFE0

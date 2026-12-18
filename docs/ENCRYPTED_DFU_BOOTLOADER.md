@@ -25,7 +25,7 @@ Without payload encryption, application binaries remain plaintext over USB-DFU
 and at rest inside the A/B MRAM staging slots. Encrypted DFU closes this gap
 by protecting firmware confidentiality in transit and at rest when the target
 MCU runs in a locked Device Lifecycle Management state (`OEM_LOCKED` /
-`DBGAUTH0 = 0`, see `libs/ra8_hal/inc/ra8_dlm.h`).
+`DBGAUTH0 = 0`, see `libs/ra8_hal/src/dlm_abi.zig`).
 
 ## 2. Cryptographic Scheme Decision
 
@@ -161,7 +161,7 @@ Deterministic interop golden vectors pinning `d_dev`, `Q_dev`, `d_e`, `Q_e`,
 
 **Decision:** Route all bootloader key reads through a bounded **RSIP key-slot
 abstraction backed by Secure Extra-MRAM OTP and an opt-in development
-fallback** (`libs/ra8_dfu/inc/ra8_dfu_enc_key.h`, implemented in
+fallback** (`libs/ra8_rot/src/enc_key_abi.zig`, implemented in
 `libs/ra8_rot/src/internal/enc_key.zig` and `libs/ra8_rot/src/enc_key_abi.zig`).
 
 ### 3.1 Three-Tier Resolution Contract
@@ -208,7 +208,7 @@ window (`0x02E076A0..0x02E076FF`, 6 x 16 B units), strictly clear of
 - **TrustZone and SWD isolation:** Extra-MRAM (`0x02E07000..0x02E17FFF`) is
   mapped Secure-only (`{World: S}`). Non-Secure payloads cannot read
   `0x02E076A0` across the SAU/IDAU boundary, and closing debug ports via
-  `DBGAUTH0 = 0` / DLM `OEM_LOCKED` (`ra8_dlm.h`) blocks external SWD readout.
+  `DBGAUTH0 = 0` / DLM `OEM_LOCKED` (`libs/ra8_hal/src/dlm_abi.zig`) blocks external SWD readout.
 - **No DFU erase overlap:** Application DFU writes target only Slot A
   (`0x02020000`) and Slot B (`0x0208F000`), so the provisioned decryption key
   survives updates and rollbacks untouched.
@@ -250,7 +250,7 @@ pins `.min_build_type = .relwithdebinfo` in
 ### 4.2 Projected Option A Decryption Pipeline Overhead
 
 To preserve wide margin inside the 128 KiB bank, the decryption path MUST keep
-`examples/ek_ra8d2/hw_validated/hil/dfu_bootloader/inc/tf_psa_crypto_config_dfu.h`
+`libs/fw_psa_crypto/` (pure-Zig P-256 + SHA-256 + AES-128-CTR)
 minimal -- reusing `p256-m` and `SHA-256` without pulling in multi-curve
 `ecp`/`bignum`, `MBEDTLS_PK_*`, or `MBEDTLS_ASN1_*`:
 
@@ -274,12 +274,12 @@ minimal -- reusing `p256-m` and `SHA-256` without pulling in multi-curve
 below the 128 KiB bank limit with >30 KiB of remaining headroom. Because
 unoptimized `-O0` `Debug` has only ~7 KiB left after the key-slot probe,
 `dfu_bootloader` retains its pinned `.min_build_type = .relwithdebinfo` policy
-and keeps `tf_psa_crypto_config_dfu.h` strictly scoped to `p256-m`, `SHA-256`,
-and `AES-128-CTR`.
+and keeps the crypto primitives strictly scoped to P-256, `SHA-256`,
+and `AES-128-CTR` in pure Zig.
 
 ## 5. Related Files
 
-- `libs/ra8_dfu/inc/ra8_dfu_enc_key.h` -- C ABI for key-slot loading, validation, provisioning, and zeroization
+- `libs/ra8_rot/src/enc_key_abi.zig` -- C ABI for key-slot loading, validation, provisioning, and zeroization
 - `libs/ra8_rot/src/internal/enc_key.zig` -- pure P-256 scalar bounds, CRC32, and record logic
 - `libs/ra8_rot/src/enc_key_abi.zig` -- C ABI adapter and Extra-MRAM / RSIP provider seam
 - `scripts/secrets/dfu_enc_key_provision.py` -- host key generation, OTP binary/HEX sealing, and verification CLI

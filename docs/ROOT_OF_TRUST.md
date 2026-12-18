@@ -3,7 +3,7 @@
 The root-of-trust (RoT) signing key is the single anchor of the secure-boot
 chain: `scripts/secrets/rot_sign.py sign` signs every launched image with the **private**
 key, and the device trusts only images that verify against the **public** key
-provisioned into `libs/ra8_dfu/src/ra8_rot.c` (`s_rot_root_pubkey`). Lose the
+provisioned into `libs/ra8_rot/src/internal/rot.zig` (`s_rot_root_pubkey`). Lose the
 private key and no new image can be signed for the provisioned public key -- you
 must re-key and re-flash.
 

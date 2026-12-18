@@ -48,7 +48,7 @@ import tempfile
 from pathlib import Path
 from typing import NoReturn
 
-# Mirrors libs/ra8_dfu/inc/ra8_rot.h.
+# Mirrors libs/ra8_rot/src/internal/rot.zig.
 ROT_MAGIC = 0x524F5431  # "ROT1"
 ROT_VERSION = 1
 SELFTEST_IMAGE_VERSION = 7

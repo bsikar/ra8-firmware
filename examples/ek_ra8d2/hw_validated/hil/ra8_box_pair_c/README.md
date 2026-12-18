@@ -1,6 +1,6 @@
 # `ra8_box_pair_c`
 
-Firmware client of the `fw_box` Zig C ABI (`libs/fw_box/inc/fw_box.h`),
+Firmware client of the `fw_box` Zig ABI (`libs/fw_box/src/`),
 alongside `examples/ek_ra8d2/hw_validated/hil/ra8_box_pair_zig/`.
 
 ## Behavior Contract
