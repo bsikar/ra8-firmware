@@ -1,9 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for the Zig implementation of `ra8_board_ra8p1`. CMake consumes
-//! the installed static library through the unchanged `inc/ra8_board_ra8p1.h`,
-//! so no consumer include path moves.
+//! Build graph for `ra8_board_ra8p1` (pure Zig RA8P1 board support package).
 //!
 //! `-Dabi-prefix` renames the exported C surface (default `ra8_`). The host
 //! coverage suite builds a second archive with `-Dabi-prefix=ra8p1_test_` so it

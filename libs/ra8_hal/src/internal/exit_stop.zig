@@ -18,3 +18,23 @@ pub const ceu = id(2, 16);
 pub const eswm = id(2, 30);
 /// MSTPD21 ADC16H.
 pub const adc16h = id(3, 21);
+
+// --- tests ---
+
+const std = @import("std");
+const test_sut = @This();
+
+test "ids match the ra8_mstp_regs.h packing" {
+    try std.testing.expectEqual(@as(u16, 0x0104), test_sut.i3c);
+    try std.testing.expectEqual(@as(u16, 0x0204), test_sut.glcdc);
+    try std.testing.expectEqual(@as(u16, 0x0210), test_sut.ceu);
+    try std.testing.expectEqual(@as(u16, 0x021E), test_sut.eswm);
+    try std.testing.expectEqual(@as(u16, 0x0315), test_sut.adc16h);
+}
+
+test "ids are distinct apart from the shared ESWM" {
+    const all = [_]u16{ test_sut.i3c, test_sut.glcdc, test_sut.ceu, test_sut.eswm, test_sut.adc16h };
+    for (all, 0..) |a, i| {
+        for (all[i + 1 ..]) |b| try std.testing.expect(a != b);
+    }
+}

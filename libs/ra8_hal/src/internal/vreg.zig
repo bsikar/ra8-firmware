@@ -26,8 +26,8 @@ pub const dcdcctl_all: u8 = 0xF3;
 
 pub const step_lp_vref: u8 = 0x10;
 pub const step_dcdc_on: u8 = 0x11;
-pub const step_with_ocp: u8 = 0x13;
-pub const step_fast_on: u8 = 0x53;
+const step_with_ocp: u8 = 0x13;
+const step_fast_on: u8 = 0x53;
 
 pub const vccsel_mask: u8 = 3;
 pub const vccsel_max: u8 = 2;
@@ -37,11 +37,11 @@ pub const lvo_all: u8 = 0x03;
 
 pub const mode_ldo: u8 = 0;
 pub const mode_dcdc: u8 = 1;
-pub const lv_off: u8 = 0;
-pub const lv_p0: u8 = 1;
+const lv_off: u8 = 0;
+const lv_p0: u8 = 1;
 pub const lv_p1: u8 = 2;
 pub const ocp_off: u8 = 0;
-pub const ocp_normal: u8 = 1;
+const ocp_normal: u8 = 1;
 pub const ocp_high: u8 = 3;
 pub const standby_software: u8 = 0;
 pub const standby_max: u8 = 4;
@@ -103,7 +103,7 @@ pub fn lvocrOf(profile: u8) u8 {
     return 0;
 }
 
-pub fn profileOf(lvocr: u8) u8 {
+fn profileOf(lvocr: u8) u8 {
     const bits = lvocr & lvo_all;
     if (bits == lvo0e) return lv_p0;
     if (bits == lvo1e) return lv_p1;
@@ -111,7 +111,7 @@ pub fn profileOf(lvocr: u8) u8 {
 }
 
 /// Hardware only reports OCPEN; the level comes from the cache.
-pub fn ocpOf(dcdcctl: u8, cached: u8) u8 {
+fn ocpOf(dcdcctl: u8, cached: u8) u8 {
     if (dcdcctl & ocpen == 0) return ocp_off;
     return if (cached == ocp_off) ocp_normal else cached;
 }
@@ -165,4 +165,91 @@ pub fn enableDcdc(hw: anytype, fast: bool) u8 {
 /// DCDC -> LDO with everything off, optionally keeping LCBOOST.
 pub fn disableDcdc(hw: anytype, keep_lcboost: bool) void {
     hw.write(off_dcdcctl, if (keep_lcboost) lcboost else 0);
+}
+
+// --- tests ---
+
+const test_sut = @This();
+
+/// Fake register block that records every DCDCCTL write.
+const Fake = struct {
+    dcdcctl: u8 = 0,
+    log: [8]u8 = undefined,
+    n: usize = 0,
+
+    pub fn read(f: *Fake, off: u16) u8 {
+        std.debug.assert(off == test_sut.off_dcdcctl);
+        return f.dcdcctl;
+    }
+    pub fn write(f: *Fake, off: u16, value: u8) void {
+        std.debug.assert(off == test_sut.off_dcdcctl);
+        f.dcdcctl = value;
+        f.log[f.n] = value;
+        f.n += 1;
+    }
+    fn writes(f: *const Fake) []const u8 {
+        return f.log[0..f.n];
+    }
+};
+
+test "staged DCDC enable writes STOPZA, PD clear, then 0x10 0x11 0x13" {
+    var f = Fake{ .dcdcctl = 0x80 };
+    try std.testing.expectEqual(test_sut.step_with_ocp, test_sut.enableDcdc(&f, false));
+    try std.testing.expectEqualSlices(u8, &.{ 0x90, 0x10, 0x10, 0x11, 0x13 }, f.writes());
+}
+
+test "fast DCDC enable ends at 0x53" {
+    var f = Fake{ .dcdcctl = 0x20 };
+    try std.testing.expectEqual(test_sut.step_fast_on, test_sut.enableDcdc(&f, true));
+    try std.testing.expectEqualSlices(u8, &.{ 0x30, 0x30, 0x53 }, f.writes());
+}
+
+test "disable writes 0 or LCBOOST" {
+    var f = Fake{ .dcdcctl = 0x13 };
+    test_sut.disableDcdc(&f, true);
+    test_sut.disableDcdc(&f, false);
+    try std.testing.expectEqualSlices(u8, &.{ 0x20, 0x00 }, f.writes());
+}
+
+test "validate rejects each out-of-range field" {
+    const good = test_sut.Cfg{ .mode = 1, .vccsel = 2, .ocp = 3, .fast_startup = false, .ldo_boost = false, .lv_profile = 2 };
+    try std.testing.expectEqual(@as(?u16, null), test_sut.validate(&good));
+    var c = good;
+    c.mode = 2;
+    try std.testing.expectEqual(@as(?u16, test_sut.err_invalid_arg), test_sut.validate(&c));
+    c = good;
+    c.vccsel = 3;
+    try std.testing.expectEqual(@as(?u16, test_sut.err_invalid_arg), test_sut.validate(&c));
+    c = good;
+    c.ocp = 4;
+    try std.testing.expectEqual(@as(?u16, test_sut.err_invalid_arg), test_sut.validate(&c));
+    c = good;
+    c.lv_profile = 3;
+    try std.testing.expectEqual(@as(?u16, test_sut.err_invalid_arg), test_sut.validate(&c));
+}
+
+test "LVOCR profile encode and decode" {
+    try std.testing.expectEqual(@as(u8, 0x01), test_sut.lvocrOf(test_sut.lv_p0));
+    try std.testing.expectEqual(@as(u8, 0x02), test_sut.lvocrOf(test_sut.lv_p1));
+    try std.testing.expectEqual(@as(u8, 0), test_sut.lvocrOf(test_sut.lv_off));
+    try std.testing.expectEqual(test_sut.lv_p1, test_sut.profileOf(0xFE));
+    try std.testing.expectEqual(test_sut.lv_off, test_sut.profileOf(0x03));
+}
+
+test "packLdo and OCP decode with the cached level" {
+    const c = test_sut.Cfg{ .mode = 0, .vccsel = 0, .ocp = 2, .fast_startup = true, .ldo_boost = true, .lv_profile = 0 };
+    try std.testing.expectEqual(@as(u8, 0x62), test_sut.packLdo(&c));
+    try std.testing.expectEqual(test_sut.ocp_off, test_sut.ocpOf(0x11, 2));
+    try std.testing.expectEqual(@as(u8, 2), test_sut.ocpOf(0x13, 2));
+    try std.testing.expectEqual(test_sut.ocp_normal, test_sut.ocpOf(0x13, test_sut.ocp_off));
+}
+
+test "decode reads mode, ready and flag bits" {
+    const s = test_sut.decode(0x53, 0x06, 0x01, test_sut.ocp_off);
+    try std.testing.expectEqual(test_sut.mode_dcdc, s.mode);
+    try std.testing.expectEqual(@as(u8, 2), s.vccsel_dec);
+    try std.testing.expectEqual(test_sut.lv_p0, s.lv_profile);
+    try std.testing.expect(s.dcdc_ready and s.fast_startup and s.io_buf_on and !s.ldo_boost);
+    const off = test_sut.decode(0x81, 0, 0, test_sut.ocp_off);
+    try std.testing.expect(!off.dcdc_ready);
 }

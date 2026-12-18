@@ -16,11 +16,11 @@ pub const Status = enum(u16) {
     _,
 };
 
-pub const reg_vcell: u8 = 0x02;
-pub const reg_soc: u8 = 0x04;
-pub const reg_version: u8 = 0x08;
-pub const reg_crate: u8 = 0x16;
-pub const default_addr_7b: u8 = 0x36;
+const reg_vcell: u8 = 0x02;
+const reg_soc: u8 = 0x04;
+const reg_version: u8 = 0x08;
+const reg_crate: u8 = 0x16;
+const default_addr_7b: u8 = 0x36;
 
 const probe_dead: u16 = 0x0000;
 const probe_float: u16 = 0xFFFF;
@@ -102,4 +102,100 @@ pub fn close(fg: *Handle) Status {
     if (!fg.opened) return .not_initialized;
     fg.* = .{};
     return .ok;
+}
+
+// --- tests ---
+
+const std = @import("std");
+const test_sut = @This();
+
+/// Fake MAX17048: 256 big-endian registers, an optional failing register.
+const Chip = struct {
+    regs: [256]u16 = @splat(0),
+    fail_reg: ?u8 = null,
+    fail_code: u16 = 0x205,
+    last_addr: u8 = 0,
+    reads: u32 = 0,
+
+    fn transfer(ctx: ?*anyopaque, addr: u8, wr: [*]const u8, wr_len: u32, rd: [*]u8, rd_len: u32) callconv(.c) u16 {
+        const chip: *Chip = @ptrCast(@alignCast(ctx.?));
+        if (wr_len != 1 or rd_len != 2) return 0x103;
+        chip.last_addr = addr;
+        chip.reads += 1;
+        if (chip.fail_reg == wr[0]) return chip.fail_code;
+        rd[0] = @truncate(chip.regs[wr[0]] >> 8);
+        rd[1] = @truncate(chip.regs[wr[0]]);
+        return 0;
+    }
+
+    fn cfg(chip: *Chip) test_sut.Cfg {
+        return .{ .bus = .{ .transfer = transfer, .ctx = chip }, .target_7b = test_sut.default_addr_7b };
+    }
+};
+
+test "decode scales VCELL, takes the SOC high byte and signs CRATE" {
+    const s = test_sut.decode(0xC800, 0x5A80, 0xFFF0);
+    try std.testing.expectEqual(@as(u16, 4000), s.vcell_mv);
+    try std.testing.expectEqual(@as(u8, 90), s.soc_pct);
+    try std.testing.expectEqual(@as(i16, -16), s.crate_raw);
+    try std.testing.expect(!s.charging);
+    try std.testing.expect(test_sut.decode(0, 0, 0).charging);
+}
+
+test "open probes VERSION at the configured address and latches the handle" {
+    var chip: Chip = .{};
+    chip.regs[test_sut.reg_version] = 0x0012;
+    const c = chip.cfg();
+    var h: test_sut.Handle = .{};
+    try std.testing.expectEqual(test_sut.Status.ok, test_sut.open(&h, &c));
+    try std.testing.expect(h.opened);
+    try std.testing.expectEqual(@as(u8, 0x36), chip.last_addr);
+    try std.testing.expectEqual(@as(u8, 0x36), h.target_7b);
+}
+
+test "open rejects a missing transfer, a stuck bus and passes bus errors through" {
+    var chip: Chip = .{};
+    var h: test_sut.Handle = .{};
+    const no_bus: test_sut.Cfg = .{ .bus = .{}, .target_7b = 0x36 };
+    try std.testing.expectEqual(test_sut.Status.invalid_arg, test_sut.open(&h, &no_bus));
+    const c = chip.cfg();
+    try std.testing.expectEqual(test_sut.Status.hw_not_ready, test_sut.open(&h, &c));
+    chip.regs[test_sut.reg_version] = 0xFFFF;
+    try std.testing.expectEqual(test_sut.Status.hw_not_ready, test_sut.open(&h, &c));
+    chip.fail_reg = test_sut.reg_version;
+    try std.testing.expectEqual(@as(u16, 0x205), @backingInt(test_sut.open(&h, &c)));
+    try std.testing.expect(!h.opened);
+}
+
+test "read decodes the three registers and close clears the handle" {
+    var chip: Chip = .{};
+    chip.regs[test_sut.reg_version] = 0x0012;
+    chip.regs[test_sut.reg_vcell] = 0xA000;
+    chip.regs[test_sut.reg_soc] = 0x3200;
+    chip.regs[test_sut.reg_crate] = 0x0010;
+    const c = chip.cfg();
+    var h: test_sut.Handle = .{};
+    try std.testing.expectEqual(test_sut.Status.ok, test_sut.open(&h, &c));
+    var s: test_sut.State = undefined;
+    try std.testing.expectEqual(test_sut.Status.ok, test_sut.read(&h, &s));
+    try std.testing.expectEqual(@as(u16, 3200), s.vcell_mv);
+    try std.testing.expectEqual(@as(u8, 50), s.soc_pct);
+    try std.testing.expect(s.charging);
+    try std.testing.expectEqual(test_sut.Status.ok, test_sut.close(&h));
+    try std.testing.expect(!h.opened);
+    try std.testing.expectEqual(test_sut.Status.not_initialized, test_sut.read(&h, &s));
+    try std.testing.expectEqual(test_sut.Status.not_initialized, test_sut.close(&h));
+}
+
+test "read stops at the first failing register" {
+    var chip: Chip = .{};
+    chip.regs[test_sut.reg_version] = 0x0012;
+    const c = chip.cfg();
+    var h: test_sut.Handle = .{};
+    try std.testing.expectEqual(test_sut.Status.ok, test_sut.open(&h, &c));
+    chip.fail_reg = test_sut.reg_soc;
+    chip.reads = 0;
+    var s: test_sut.State = undefined;
+    try std.testing.expectEqual(@as(u16, 0x205), @backingInt(test_sut.read(&h, &s)));
+    try std.testing.expectEqual(@as(u32, 2), chip.reads);
 }

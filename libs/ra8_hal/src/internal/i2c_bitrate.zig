@@ -19,7 +19,7 @@ pub const Rate = struct { cks: u8, brh: u8, brl: u8 };
 
 /// `internal_i2c_pick_cks`: halve `total` until each half-period fits the
 /// 5-bit field, returning the divider exponent.
-pub fn pickCks(total: *u32) u8 {
+fn pickCks(total: *u32) u8 {
     var cks: u32 = 0;
     var i: u32 = 0;
     while (i <= cks_max) : (i += 1) {
@@ -32,7 +32,7 @@ pub fn pickCks(total: *u32) u8 {
 
 /// `internal_i2c_clamp_half`: half-period count minus one, clamped to
 /// the field.
-pub fn clampHalf(total: u32) u8 {
+fn clampHalf(total: u32) u8 {
     const half = @max(total / 2, 1);
     return @intCast(@min(half - 1, br_field_max));
 }
@@ -50,4 +50,41 @@ pub fn solve(bus_hz: u32, pclkb_hz: u32) Rate {
 pub fn icmr1WithCks(icmr1: u8, cks: u8) u8 {
     const mask: u8 = cks_max << icmr1_cks_pos;
     return (icmr1 & ~mask) | (cks << icmr1_cks_pos);
+}
+
+// --- tests ---
+
+const std = @import("std");
+const br = @This();
+
+test "100 kHz from 100 MHz PCLKB needs CKS 4" {
+    // 1000 cycles: halved 4 times to 62, half 31 fits, field 30.
+    const r = br.solve(100_000, 100_000_000);
+    try std.testing.expectEqual(@as(u8, 4), r.cks);
+    try std.testing.expectEqual(@as(u8, 0xE0 | 30), r.brh);
+    try std.testing.expectEqual(r.brh, r.brl);
+}
+
+test "a fast bus keeps CKS 0 and clamps the half-period to 1" {
+    const r = br.solve(1_000_000, 1_000_000);
+    try std.testing.expectEqual(@as(u8, 0), r.cks);
+    try std.testing.expectEqual(@as(u8, 0xE0), r.brh);
+}
+
+test "pickCks stops at the divider ceiling" {
+    var total: u32 = 0xFFFF_FFFF;
+    try std.testing.expectEqual(br.cks_max, br.pickCks(&total));
+    try std.testing.expectEqual(@as(u32, 0xFFFF_FFFF >> 8), total);
+}
+
+test "clampHalf clamps to the 5-bit field" {
+    try std.testing.expectEqual(@as(u8, 0), br.clampHalf(0));
+    try std.testing.expectEqual(@as(u8, 0), br.clampHalf(3));
+    try std.testing.expectEqual(@as(u8, 31), br.clampHalf(64));
+    try std.testing.expectEqual(@as(u8, 31), br.clampHalf(1000));
+}
+
+test "icmr1WithCks replaces only CKS[6:4]" {
+    try std.testing.expectEqual(@as(u8, 0x8F | (3 << 4)), br.icmr1WithCks(0xFF, 3));
+    try std.testing.expectEqual(@as(u8, 0x70), br.icmr1WithCks(0x00, 7));
 }

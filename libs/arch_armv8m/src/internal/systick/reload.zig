@@ -39,3 +39,48 @@ pub fn reloadFor(cpu_hz: u32, tick_hz: u32) ReloadError!u32 {
 pub fn fits(reload: u32) bool {
     return reload <= limits.rvr_max;
 }
+
+// --- tests ---
+
+const std = @import("std");
+
+test "reloadFor computes clock-driven reloads" {
+    try std.testing.expectEqual(@as(u32, 999_999), try reloadFor(1_000_000_000, 1000));
+    try std.testing.expectEqual(@as(u32, 239_999), try reloadFor(240_000_000, 1000));
+    try std.testing.expectEqual(@as(u32, 0), try reloadFor(1000, 1000));
+}
+
+test "reloadFor rejects a zero core clock" {
+    try std.testing.expectError(error.ZeroRate, reloadFor(0, 1000));
+}
+
+test "reloadFor rejects a zero tick rate" {
+    try std.testing.expectError(error.ZeroRate, reloadFor(1_000_000, 0));
+}
+
+test "reloadFor rejects both rates zero" {
+    try std.testing.expectError(error.ZeroRate, reloadFor(0, 0));
+}
+
+test "reloadFor rejects a core slower than one tick period" {
+    try std.testing.expectError(error.ClockBelowTick, reloadFor(999, 1000));
+    try std.testing.expectError(error.ClockBelowTick, reloadFor(1, 1000));
+}
+
+test "reloadFor rejects a reload wider than the 24-bit field" {
+    // 0x1000000 ticks -> reload 0x00FFFFFF, the largest that fits.
+    try std.testing.expectEqual(limits.rvr_max, try reloadFor(0x100_0000, 1));
+    // One tick more overflows the field.
+    try std.testing.expectError(error.OutOfRange, reloadFor(0x100_0001, 1));
+}
+
+test "fits tracks the 24-bit field bound" {
+    try std.testing.expect(fits(0));
+    try std.testing.expect(fits(limits.rvr_max));
+    try std.testing.expect(!fits(limits.rvr_max + 1));
+    try std.testing.expect(!fits(0xFFFF_FFFF));
+}
+
+test "rvr_max is the 24-bit mask" {
+    try std.testing.expectEqual(@as(u32, 0x00FF_FFFF), limits.rvr_max);
+}

@@ -13,7 +13,7 @@ const pins = @import("eth_pins.zig");
 const vocab = @import("vocab.zig");
 
 pub const Err = vocab.Err;
-pub const Eth = vocab.Eth;
+const Eth = vocab.Eth;
 
 /// ~50 us settle between ETHA mode writes, in nop iterations.
 pub const etha_step_iters: u32 = 200_000;

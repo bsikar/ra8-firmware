@@ -1,16 +1,14 @@
 {
   "test_roots": [
-    "tests/claim_test.zig"
+    "src/internal/claim.zig"
   ],
   "covered_sources": [
     "src/err.zig",
-    "src/gpt_hal.zig",
     "src/internal/claim.zig",
     "src/timer_capture.zig",
     "src/timer_ra8_abi.zig",
     "src/pwm_ra8_abi.zig",
-    "src/root.zig",
-    "tests/claim_test.zig"
+    "src/root.zig"
   ],
   "standalone_source_args": {
     "src/internal/claim.zig": [

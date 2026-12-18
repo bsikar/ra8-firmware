@@ -7,6 +7,7 @@
 const std = @import("std");
 const common = @import("abi_common.zig");
 const pmsc = @import("internal/usb_pmsc.zig");
+const scsi = @import("internal/usb_pmsc_scsi.zig");
 
 const tag = "USBPMSC";
 const k_ra8_err_hw_init_failed: u16 = 0x201;
@@ -26,15 +27,15 @@ extern fn ra8_usb_configure_endpoint(speed: u8, pipe: u8, ep: u8, dir: u8, ep_ty
 
 /// `ra8_usb_pmsc_state_data_t g_usb_pmsc_state`, shared with usb_pmsc_scsi_abi.zig
 /// and read by the C tests through ra8_usb_pmsc_internal.h.
-export var g_usb_pmsc_state: pmsc.State = std.mem.zeroes(pmsc.State);
+export var g_usb_pmsc_state: scsi.State = std.mem.zeroes(scsi.State);
 
 comptime {
     const host = @sizeOf(usize) == 8;
     const size: usize = if (host) 80 else 56;
     const cdb: usize = if (host) 58 else 34;
-    if (@sizeOf(pmsc.State) != size) @compileError("ra8_usb_pmsc_state_data_t size drifted");
-    if (@offsetOf(pmsc.State, "cbw_cdb") != cdb) @compileError("cbw_cdb offset drifted");
-    if (@offsetOf(pmsc.State, "last_data_len") != size - 4) @compileError("last_data_len offset drifted");
+    if (@sizeOf(scsi.State) != size) @compileError("ra8_usb_pmsc_state_data_t size drifted");
+    if (@offsetOf(scsi.State, "cbw_cdb") != cdb) @compileError("cbw_cdb offset drifted");
+    if (@offsetOf(scsi.State, "last_data_len") != size - 4) @compileError("last_data_len offset drifted");
 }
 
 fn nullPtr(msg: [*:0]const u8) u16 {
@@ -67,7 +68,7 @@ export fn ra8_usb_pmsc_step() u16 {
     return pmsc.step(&g_usb_pmsc_state);
 }
 
-export fn ra8_usb_pmsc_attach_storage(storage: ?*const pmsc.Storage) u16 {
+export fn ra8_usb_pmsc_attach_storage(storage: ?*const scsi.Storage) u16 {
     if (!g_usb_pmsc_state.initialized) return common.k_ra8_err_invalid_state;
     const s = storage orelse return nullPtr("attach_storage: storage");
     if (s.read_block == null) return nullPtr("attach_storage: read_block");

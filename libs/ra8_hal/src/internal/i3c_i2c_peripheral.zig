@@ -13,7 +13,7 @@ pub const channel_count: u8 = 1;
 pub const off_bctl: usize = 0x014;
 pub const off_msdvad: usize = 0x018;
 pub const off_rstctl: usize = 0x020;
-pub const off_svctl: usize = 0x064;
+const off_svctl: usize = 0x064;
 pub const off_ntdtbp0: usize = 0x158;
 pub const off_bst: usize = 0x1D0;
 pub const off_ntst: usize = 0x1E0;
@@ -25,11 +25,11 @@ pub const spin_budget: u32 = 50_000;
 /// 7-bit address ceiling.
 pub const max_addr_7b: u8 = 0x7F;
 
-pub const ntst_tdbef0: u32 = 1 << 0;
-pub const ntst_rdbff0: u32 = 1 << 1;
-pub const svctl_gcae: u32 = 1 << 0;
+const ntst_tdbef0: u32 = 1 << 0;
+const ntst_rdbff0: u32 = 1 << 1;
+const svctl_gcae: u32 = 1 << 0;
 pub const bctl_buse: u32 = 1 << 31;
-pub const bst_spcnddf: u32 = 1 << 1;
+const bst_spcnddf: u32 = 1 << 1;
 pub const bst_nackdf: u32 = 1 << 4;
 
 /// `ra8_i3c_i2c_peripheral_status_*` bits.
@@ -119,4 +119,68 @@ pub fn statusMask(block: Block) u8 {
     if ((bst & bst_nackdf) != 0) mask |= Status.nack;
     if (block.reg(off_msdvad).* != 0) mask |= Status.aas;
     return mask;
+}
+
+// --- tests ---
+
+const std = @import("std");
+const p = @This();
+
+const Fake = struct {
+    words: [p.window_len / 4]u32 = @splat(0),
+
+    fn block(f: *Fake) p.Block {
+        return .{ .base = @intFromPtr(&f.words) };
+    }
+};
+
+test "regsFor accepts only channel 0" {
+    try std.testing.expectEqual(@as(usize, p.base), p.regsFor(0).?.base);
+    try std.testing.expect(p.regsFor(1) == null);
+}
+
+test "configure and clear program the responder registers" {
+    var f = Fake{};
+    const b = f.block();
+    b.reg(p.off_rstctl).* = 1;
+    p.configure(b, .{ .peripheral_addr_7b = 0x42, .general_call = 1 });
+    try std.testing.expectEqual(@as(u32, 0), b.reg(p.off_rstctl).*);
+    try std.testing.expectEqual(@as(u32, 0x84), b.reg(p.off_msdvad).*);
+    try std.testing.expectEqual(p.svctl_gcae, b.reg(p.off_svctl).*);
+    try std.testing.expectEqual(p.bctl_buse, b.reg(p.off_bctl).*);
+    p.configure(b, .{ .peripheral_addr_7b = 0x10, .general_call = 0 });
+    try std.testing.expectEqual(@as(u32, 0), b.reg(p.off_svctl).*);
+    p.clear(b);
+    try std.testing.expectEqual(@as(u32, 0), b.reg(p.off_bctl).*);
+    try std.testing.expectEqual(@as(u32, 0), b.reg(p.off_msdvad).*);
+}
+
+test "send writes each byte while TDBEF0 is set and times out otherwise" {
+    var f = Fake{};
+    const b = f.block();
+    try std.testing.expectError(error.Timeout, p.send(b, &.{0x11}, 4));
+    b.reg(p.off_ntst).* = p.ntst_tdbef0;
+    try p.send(b, &.{ 0x11, 0x22, 0x33 }, 4);
+    try std.testing.expectEqual(@as(u32, 0x33), b.reg(p.off_ntdtbp0).*);
+}
+
+test "receive masks NTDTBP0 to a byte while RDBFF0 is set and times out otherwise" {
+    var f = Fake{};
+    const b = f.block();
+    var buf: [3]u8 = @splat(0);
+    try std.testing.expectError(error.Timeout, p.receive(b, &buf, 4));
+    b.reg(p.off_ntst).* = p.ntst_rdbff0;
+    b.reg(p.off_ntdtbp0).* = 0x1A5;
+    try p.receive(b, &buf, 4);
+    try std.testing.expectEqualSlices(u8, &.{ 0xA5, 0xA5, 0xA5 }, &buf);
+}
+
+test "statusMask maps NTST, BST and MSDVAD" {
+    var f = Fake{};
+    const b = f.block();
+    try std.testing.expectEqual(@as(u8, 0), p.statusMask(b));
+    b.reg(p.off_ntst).* = p.ntst_rdbff0 | p.ntst_tdbef0;
+    b.reg(p.off_bst).* = p.bst_spcnddf | p.bst_nackdf;
+    b.reg(p.off_msdvad).* = 0x84;
+    try std.testing.expectEqual(@as(u8, 0x1F), p.statusMask(b));
 }

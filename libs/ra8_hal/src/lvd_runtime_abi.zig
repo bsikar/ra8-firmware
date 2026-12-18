@@ -6,14 +6,15 @@
 
 const common = @import("abi_common.zig");
 const rt = @import("internal/lvd_runtime.zig");
+const lvd_events = @import("internal/lvd_events.zig");
 
 const tag = "LVD";
 
-extern const g_lvd_map: [4]rt.Map;
+extern const g_lvd_map: [4]lvd_events.Map;
 extern fn priv_ra8_lvd_internal_channel_to_idx(channel: u8, out_idx: *u8) u16;
-extern fn priv_ra8_lvd_internal_cr0_rmw(map: *const rt.Map, clear_mask: u8, set_bits: u8) void;
+extern fn priv_ra8_lvd_internal_cr0_rmw(map: *const lvd_events.Map, clear_mask: u8, set_bits: u8) void;
 extern fn priv_ra8_lvd_internal_validate_div(div: u8) u16;
-extern fn priv_ra8_lvd_internal_read_ri(map: *const rt.Map) u8;
+extern fn priv_ra8_lvd_internal_read_ri(map: *const lvd_events.Map) u8;
 
 const Lvd = struct {
     pub fn read8(_: Lvd, addr: usize) u8 {
@@ -25,16 +26,16 @@ const Lvd = struct {
     pub fn channelToIdx(_: Lvd, channel: u8, idx: *u8) u16 {
         return priv_ra8_lvd_internal_channel_to_idx(channel, idx);
     }
-    pub fn map(_: Lvd, idx: u8) rt.Map {
+    pub fn map(_: Lvd, idx: u8) lvd_events.Map {
         return g_lvd_map[idx];
     }
-    pub fn cr0Rmw(_: Lvd, m: *const rt.Map, clear_mask: u8, set_bits: u8) void {
+    pub fn cr0Rmw(_: Lvd, m: *const lvd_events.Map, clear_mask: u8, set_bits: u8) void {
         priv_ra8_lvd_internal_cr0_rmw(m, clear_mask, set_bits);
     }
     pub fn validateDiv(_: Lvd, div: u8) u16 {
         return priv_ra8_lvd_internal_validate_div(div);
     }
-    pub fn readRi(_: Lvd, m: *const rt.Map) u8 {
+    pub fn readRi(_: Lvd, m: *const lvd_events.Map) u8 {
         return priv_ra8_lvd_internal_read_ri(m);
     }
     pub fn errVal(_: Lvd, msg: [*:0]const u8, value: u16) void {

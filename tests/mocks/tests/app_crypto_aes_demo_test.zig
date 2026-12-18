@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/mocks/src/test_app_crypto_aes_demo.c`.
+//! Host mock integration tests for `app_crypto_aes_demo`.
 //! Mirrors `examples/ek_ra8d2/hw_validated/hil/crypto_aes_demo/src/main.c` bring-up flow.
 
 const std = @import("std");

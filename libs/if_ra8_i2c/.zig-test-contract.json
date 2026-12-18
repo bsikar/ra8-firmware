@@ -1,13 +1,12 @@
 {
   "test_roots": [
-    "tests/i2c_adapter_test.zig"
+    "src/internal/i2c_adapter.zig"
   ],
   "covered_sources": [
     "src/err.zig",
     "src/internal/i2c_adapter.zig",
     "src/i2c_ra8_abi.zig",
-    "src/root.zig",
-    "tests/i2c_adapter_test.zig"
+    "src/root.zig"
   ],
   "standalone_source_args": {
     "src/internal/i2c_adapter.zig": [

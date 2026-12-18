@@ -1,13 +1,12 @@
 {
   "test_roots": [
-    "tests/spi_adapter_test.zig"
+    "src/internal/spi_adapter.zig"
   ],
   "covered_sources": [
     "src/err.zig",
     "src/internal/spi_adapter.zig",
     "src/spi_ra8_abi.zig",
-    "src/root.zig",
-    "tests/spi_adapter_test.zig"
+    "src/root.zig"
   ],
   "standalone_source_args": {
     "src/internal/spi_adapter.zig": [

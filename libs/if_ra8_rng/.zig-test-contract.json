@@ -1,13 +1,12 @@
 {
   "test_roots": [
-    "tests/rng_adapter_test.zig"
+    "src/internal/rng_adapter.zig"
   ],
   "covered_sources": [
     "src/err.zig",
     "src/internal/rng_adapter.zig",
     "src/rng_ra8_abi.zig",
-    "src/root.zig",
-    "tests/rng_adapter_test.zig"
+    "src/root.zig"
   ],
   "standalone_source_args": {
     "src/internal/rng_adapter.zig": [

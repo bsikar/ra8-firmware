@@ -15,10 +15,10 @@ pub const ch_count: u8 = 3;
 pub const lut_depth: u8 = 16;
 pub const reg_count: usize = lut_depth / 2;
 
-pub const gain_h_shift: u5 = 16;
-pub const gain_l_mask: u32 = 0x7FF;
-pub const area_h_shift: u5 = 16;
-pub const area_l_mask: u32 = 0x3FF;
+const gain_h_shift: u5 = 16;
+const gain_l_mask: u32 = 0x7FF;
+const area_h_shift: u5 = 16;
+const area_l_mask: u32 = 0x3FF;
 pub const gamsw_gamon: u32 = 1;
 
 pub const Error = error{ ChannelOutOfRange, BadCount };
@@ -52,4 +52,75 @@ pub fn writeTables(w: Window, channel: u8, gain: *const [lut_depth]u16, threshol
 /// HUM "OUT_GAMSW Gamma Correction Block Switch Register" p 3789.
 pub fn setEnable(w: Window, enable: bool) void {
     w.reg(off_out_gamsw).* = if (enable) gamsw_gamon else 0;
+}
+
+// --- tests ---
+
+const std = @import("std");
+const test_sut = @This();
+
+var regs: [0x1400 / 4]u32 = undefined;
+
+fn fake() test_sut.Window {
+    @memset(&regs, 0xDEADBEEF);
+    return .{ .base = @intFromPtr(&regs) };
+}
+
+fn at(offset: usize) u32 {
+    return regs[offset / 4];
+}
+
+fn ramp(start: u16) [test_sut.lut_depth]u16 {
+    var t: [test_sut.lut_depth]u16 = undefined;
+    for (&t, 0..) |*v, i| v.* = start + @as(u16, @intCast(i));
+    return t;
+}
+
+test "validate takes channels 0..2 and only a count of 16" {
+    try test_sut.validate(0, 16);
+    try test_sut.validate(2, 16);
+    try std.testing.expectError(error.ChannelOutOfRange, test_sut.validate(3, 16));
+    try std.testing.expectError(error.BadCount, test_sut.validate(1, 15));
+    try std.testing.expectError(error.BadCount, test_sut.validate(1, 17));
+}
+
+test "pack puts entry 2i high and masks only entry 2i+1" {
+    var t = ramp(0);
+    t[0] = 0xFFFF;
+    t[1] = 0xFFFF;
+    try std.testing.expectEqual(@as(u32, 0xFFFF07FF), test_sut.pack(&t, 0, test_sut.gain_h_shift, test_sut.gain_l_mask));
+    try std.testing.expectEqual(@as(u32, 0xFFFF03FF), test_sut.pack(&t, 0, test_sut.area_h_shift, test_sut.area_l_mask));
+    try std.testing.expectEqual(@as(u32, 0x0002_0003), test_sut.pack(&t, 1, 16, 0x7FF));
+}
+
+test "writeTables fills the green block's LUT then AREA and nothing else" {
+    const w = fake();
+    const gain = ramp(0x100);
+    const threshold = ramp(0x20);
+    test_sut.writeTables(w, 1, &gain, &threshold);
+    for (0..test_sut.reg_count) |i| {
+        try std.testing.expectEqual(test_sut.pack(&gain, i, 16, 0x7FF), at(0x1340 + 4 * i));
+        try std.testing.expectEqual(test_sut.pack(&threshold, i, 16, 0x3FF), at(0x1360 + 4 * i));
+    }
+    try std.testing.expectEqual(@as(u32, 0xDEADBEEF), at(0x1300));
+    try std.testing.expectEqual(@as(u32, 0xDEADBEEF), at(0x133C));
+    try std.testing.expectEqual(@as(u32, 0xDEADBEEF), at(0x1380));
+}
+
+test "writeTables addresses red and blue at 0x1300 and 0x1380" {
+    const w = fake();
+    const t = ramp(1);
+    test_sut.writeTables(w, 0, &t, &t);
+    try std.testing.expectEqual(@as(u32, 0x0001_0002), at(0x1300));
+    test_sut.writeTables(w, 2, &t, &t);
+    try std.testing.expectEqual(@as(u32, 0x000F_0010), at(0x13BC));
+}
+
+test "setEnable writes GAMON or zero to OUT_GAMSW" {
+    const w = fake();
+    test_sut.setEnable(w, true);
+    try std.testing.expectEqual(@as(u32, 1), at(0x13D8));
+    test_sut.setEnable(w, false);
+    try std.testing.expectEqual(@as(u32, 0), at(0x13D8));
+    try std.testing.expectEqual(@as(u32, 0xDEADBEEF), at(0x13D4));
 }

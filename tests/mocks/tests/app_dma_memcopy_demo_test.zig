@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/mocks/src/test_app_dma_memcopy_demo.c`.
+//! Host mock integration tests for `app_dma_memcopy_demo`.
 //! Mirrors `examples/ek_ra8d2/hw_validated/hil/dma_memcopy_demo/src/main.c` bring-up.
 
 const std = @import("std");

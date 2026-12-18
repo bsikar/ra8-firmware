@@ -13,7 +13,7 @@
 
 const Err = @import("err").Err;
 const claim = @import("claim");
-const hal = @import("gpt_hal");
+const hal = @import("ra8_hal");
 const fw_timer = @import("fw_if_api").timer;
 const capture = @import("timer_capture.zig");
 
@@ -53,15 +53,15 @@ fn getCaps(_: ?*anyopaque, out: ?*Caps) callconv(.c) u16 {
 
 fn open(_: ?*anyopaque, ch: Ch, mode: u8, period: u32) callconv(.c) u16 {
     const gpt_mode = switch (mode) {
-        Mode.free_run => hal.Mode.saw_pwm,
-        Mode.one_shot => hal.Mode.saw_one_shot,
+        Mode.free_run => hal.gpt.Mode.saw_pwm,
+        Mode.one_shot => hal.gpt.Mode.saw_one_shot,
         else => return Err.not_supported,
     };
     const claimed = claim.claim(ch.index, .timer);
     if (claimed != Err.ok) return claimed;
 
-    const cfg = hal.sawCfg(gpt_mode, period);
-    const err = hal.ra8_gpt_init(ch.index, &cfg);
+    const cfg = hal.gpt.sawCfg(gpt_mode, period);
+    const err = hal.abi.ra8_gpt_init(ch.index, &cfg);
     if (err != Err.ok) claim.release(ch.index, .timer);
     return err;
 }
@@ -70,27 +70,27 @@ fn close(_: ?*anyopaque, ch: Ch) callconv(.c) u16 {
     if (!isOpen(ch)) return Err.invalid_state;
     capture.disarm(ch.index);
     claim.release(ch.index, .timer);
-    return hal.ra8_gpt_deinit(ch.index);
+    return hal.abi.ra8_gpt_deinit(ch.index);
 }
 
 fn start(_: ?*anyopaque, ch: Ch) callconv(.c) u16 {
     if (!isOpen(ch)) return Err.invalid_state;
-    return hal.ra8_gpt_start(ch.index);
+    return hal.abi.ra8_gpt_start(ch.index);
 }
 
 fn stop(_: ?*anyopaque, ch: Ch) callconv(.c) u16 {
     if (!isOpen(ch)) return Err.invalid_state;
-    return hal.ra8_gpt_stop(ch.index);
+    return hal.abi.ra8_gpt_stop(ch.index);
 }
 
 fn read(_: ?*anyopaque, ch: Ch, out_counts: ?*u32) callconv(.c) u16 {
     if (!isOpen(ch)) return Err.invalid_state;
-    return hal.ra8_gpt_read(ch.index, out_counts);
+    return hal.abi.ra8_gpt_read(ch.index, out_counts);
 }
 
 fn setPeriod(_: ?*anyopaque, ch: Ch, period: u32) callconv(.c) u16 {
     if (!isOpen(ch)) return Err.invalid_state;
-    return hal.ra8_gpt_period_set(ch.index, period);
+    return hal.abi.ra8_gpt_period_set(ch.index, period);
 }
 
 fn captureRead(_: ?*anyopaque, ch: Ch, out_counts: ?*u32) callconv(.c) u16 {
@@ -103,12 +103,12 @@ fn takeWrap(_: ?*anyopaque, ch: Ch, out_wrapped: ?*bool) callconv(.c) u16 {
     const wrapped = out_wrapped orelse return Err.invalid_arg;
 
     var status: u32 = 0;
-    const err = hal.ra8_gpt_get_status(ch.index, &status);
+    const err = hal.abi.ra8_gpt_get_status(ch.index, &status);
     if (err != Err.ok) return err;
 
-    wrapped.* = (status & hal.Status.overflow) != 0;
+    wrapped.* = (status & hal.gpt.Status.overflow) != 0;
     if (!wrapped.*) return Err.ok;
-    return hal.ra8_gpt_clear_status(ch.index, hal.Status.overflow);
+    return hal.abi.ra8_gpt_clear_status(ch.index, hal.gpt.Status.overflow);
 }
 
 /// Static, context-free: the GPT block is a chip singleton.

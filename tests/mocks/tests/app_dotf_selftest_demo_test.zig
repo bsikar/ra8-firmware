@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/mocks/src/test_app_dotf_selftest_demo.c`.
+//! Host mock integration tests for `app_dotf_selftest_demo`.
 //! Pure app-level verdict logic tests for the DOTF self-test demo.
 
 const std = @import("std");

@@ -58,3 +58,41 @@ pub fn packDcfg(t: Timing) u32 {
         ((t.tseg2 & 0xF) << 16) |
         (((t.sjw -% 1) & 0xF) << 24);
 }
+
+// --- tests ---
+
+const std = @import("std");
+const test_sut = @This();
+
+test "channelBase maps channels 0 and 1 only" {
+    try std.testing.expectEqual(@as(?usize, 0x4038_0000), test_sut.channelBase(0));
+    try std.testing.expectEqual(@as(?usize, 0x4038_2000), test_sut.channelBase(1));
+    try std.testing.expectEqual(@as(?usize, null), test_sut.channelBase(2));
+}
+
+test "solve prefers the largest exact time-quanta count" {
+    // 120 MHz / (500 kbit * 24) = 10 (25 does not divide) -> tq 24.
+    const t = test_sut.solve(120_000_000, 500_000, test_sut.prescaler_max).?;
+    try std.testing.expectEqual(test_sut.Timing{ .prescaler = 10, .tseg1 = 17, .tseg2 = 6, .sjw = 6 }, t);
+}
+
+test "solve caps SJW at 16 and the prescaler at the ceiling" {
+    try std.testing.expectEqual(@as(u32, 6), test_sut.solve(100_000_000, 1_000_000, 1024).?.sjw);
+    try std.testing.expectEqual(@as(?test_sut.Timing, null), test_sut.solve(120_000_000, 1_000, 256));
+}
+
+test "solve rejects zero inputs and inexact clocks" {
+    try std.testing.expectEqual(@as(?test_sut.Timing, null), test_sut.solve(0, 500_000, 1024));
+    try std.testing.expectEqual(@as(?test_sut.Timing, null), test_sut.solve(120_000_000, 0, 1024));
+    try std.testing.expectEqual(@as(?test_sut.Timing, null), test_sut.solve(1_000_003, 1_000, 1024));
+}
+
+test "packNcfg places BRP, SJW, TSEG1 and TSEG2" {
+    const t = test_sut.Timing{ .prescaler = 10, .tseg1 = 17, .tseg2 = 6, .sjw = 6 };
+    try std.testing.expectEqual(@as(u32, 9 | (5 << 10) | (17 << 17) | (6 << 25)), test_sut.packNcfg(t));
+}
+
+test "packDcfg masks to the narrower data-phase fields" {
+    const t = test_sut.Timing{ .prescaler = 2, .tseg1 = 0x3F, .tseg2 = 0x1F, .sjw = 0x11 };
+    try std.testing.expectEqual(@as(u32, 1 | (0x1F << 8) | (0xF << 16) | (0 << 24)), test_sut.packDcfg(t));
+}

@@ -11,7 +11,7 @@ const tdc = @import("internal/canfd_tdc.zig");
 
 const tag = "CANFD";
 
-/// Registered event handler; replaces the C statics s_canfd_fn/s_canfd_ctx.
+/// Registered event handler callback and context.
 var handler: ev.Handler = .{};
 
 fn chan(channel: u8) ?*volatile ev.Chan {

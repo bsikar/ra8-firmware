@@ -18,8 +18,7 @@ extern fn ra8_sci_init(channel: u8, cfg: *const lin.UartCfg) u16;
 extern fn ra8_sci_putc_polling(channel: u8, byte: u8) u16;
 extern fn ra8_sci_getc_polling(channel: u8, out: *u8) u16;
 
-/// Host C tests arm failures through this seam, as the C inline waits do
-/// under UNIT_TEST. Freestanding builds never see it.
+/// Host tests arm timeout failures through this seam; freestanding builds never see it.
 const hosted = builtin.os.tag != .freestanding;
 const seam = struct {
     extern fn ra8_fake_mmio_wait_eval(reg: *const volatile anyopaque, iter: u32, real_cond: bool) bool;

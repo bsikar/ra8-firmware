@@ -112,13 +112,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    const test_module = b.createModule(.{
-        .root_source_file = b.path("tests/appimg_verify_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    test_module.addImport("verify", verify_subject);
-    const tests = b.addTest(.{ .root_module = test_module });
+    const tests = b.addTest(.{ .root_module = verify_subject });
     const run_tests = b.addRunArtifact(tests);
     const test_step = b.step("test", "Run the package tests");
     test_step.dependOn(&run_tests.step);
@@ -128,13 +122,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    const pubkey_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/appimg_pubkey_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    pubkey_test_module.addImport("pubkey", pubkey_subject);
-    const pubkey_tests = b.addTest(.{ .root_module = pubkey_test_module });
+    const pubkey_tests = b.addTest(.{ .root_module = pubkey_subject });
     const run_pubkey_tests = b.addRunArtifact(pubkey_tests);
     test_step.dependOn(&run_pubkey_tests.step);
 
@@ -151,13 +139,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     cmse_subject.addOptions("nsc_options", cmse_opts);
-    const cmse_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/cmse_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    cmse_test_module.addImport("cmse", cmse_subject);
-    const cmse_tests = b.addTest(.{ .root_module = cmse_test_module });
+    const cmse_tests = b.addTest(.{ .root_module = cmse_subject });
     const run_cmse_tests = b.addRunArtifact(cmse_tests);
     test_step.dependOn(&run_cmse_tests.step);
 }

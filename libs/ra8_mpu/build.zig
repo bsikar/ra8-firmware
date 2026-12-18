@@ -1,15 +1,10 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for the Zig implementation of `ra8_mpu`. CMake consumes the
-//! installed static library through the unchanged `inc/ra8_mpu.h` C ABI; the
-//! `test` step covers the encoders and the ABI membrane.
+//! Build graph for `ra8_mpu`; the `test` step covers the encoders and ABI.
 //!
-//! One build option, `off-target`: it carries the C's `RA8_OFF_TARGET`
-//! switch, which decides whether the DSB/ISB barriers come from the host stub
-//! translation unit or are emitted inline. It defaults from the target, so a
-//! hosted build gets the stub and a freestanding build gets the instructions
-//! without CMake passing anything.
+//! Build option `off-target` selects whether DSB/ISB barriers call the host
+//! stub or are emitted inline (defaults automatically from the target OS).
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
@@ -63,13 +58,7 @@ pub fn build(b: *std.Build) void {
     });
     abi_module.addOptions("build_config", build_options);
 
-    const internal_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/internal_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    internal_test_module.addImport("implementation", implementation_module);
-    const internal_tests = b.addTest(.{ .root_module = internal_test_module });
+    const internal_tests = b.addTest(.{ .root_module = implementation_module });
 
     const abi_test_module = b.createModule(.{
         .root_source_file = b.path("tests/abi_test.zig"),

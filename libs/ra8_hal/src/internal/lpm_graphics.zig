@@ -2,8 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Graphics power domain bring-up (HUM Ch 11.2.14 PDCTRGD, Ch 9.2.18
-//! MOCOCR). Port of ra8_lpm_graphics.c (RA8FW-556); the ABI file maps the
-//! errors below back onto the C's log lines.
+//! MOCOCR). The ABI file maps the errors below to diagnostic log lines.
 
 const prcr = @import("prcr.zig");
 /// Re-exported for the host tests (the test module sees only this root).
@@ -64,7 +63,7 @@ pub const Block = struct {
 };
 
 /// Poll PDCTRGD until `mask` reads as `want_set`, at most `limit` reads.
-pub fn waitFlag(block: Block, mask: u8, want_set: bool, limit: u32) bool {
+fn waitFlag(block: Block, mask: u8, want_set: bool, limit: u32) bool {
     var i: u32 = 0;
     while (i < limit) : (i += 1) {
         if (((block.pdctrgd().* & mask) != 0) == want_set) return true;
@@ -96,4 +95,65 @@ pub fn powerOn(block: Block, timeout_iters: u32) Error!Outcome {
     if (!waitFlag(block, pdcsf_mask, false, timeout_iters)) return error.StuckAfterOn;
     if (!waitFlag(block, pdpgsf_mask, false, timeout_iters)) return error.StillGated;
     return .powered_on;
+}
+
+// --- tests ---
+
+const std = @import("std");
+const gfx = @This();
+
+const Fake = struct {
+    words: [gfx.window_len / 4 + 1]u32 align(4) = @splat(0),
+
+    fn block(f: *Fake) gfx.Block {
+        return .{ .base = @intFromPtr(&f.words) };
+    }
+};
+
+test "an already powered domain is a no-op" {
+    var f = Fake{};
+    const b = f.block();
+    b.mococr().* = 0x01;
+    try std.testing.expectEqual(gfx.Outcome.already_on, try gfx.powerOn(b, 10));
+    try std.testing.expectEqual(@as(u8, 0x01), b.mococr().*);
+    try std.testing.expectEqual(@as(u16, 0), b.prcrReg().*);
+}
+
+test "a gated domain starts MOCO, clears PDDE and re-locks PRCR" {
+    var f = Fake{};
+    const b = f.block();
+    b.mococr().* = 0x01;
+    b.pdctrgd().* = 0x81;
+    try std.testing.expectEqual(gfx.Outcome.powered_on, try gfx.powerOn(b, 10));
+    try std.testing.expectEqual(@as(u8, 0x00), b.mococr().*);
+    try std.testing.expectEqual(@as(u8, 0x00), b.pdctrgd().*);
+    try std.testing.expectEqual(@as(u16, 0xA500), b.prcrReg().*);
+}
+
+test "PDCSF stuck busy before power-on times out and leaves PDDE set" {
+    var f = Fake{};
+    const b = f.block();
+    b.pdctrgd().* = 0xC1;
+    try std.testing.expectError(error.BusyBeforeOn, gfx.powerOn(b, 5));
+    try std.testing.expectEqual(@as(u8, 0xC1), b.pdctrgd().*);
+}
+
+test "zero timeout is rejected before any register is touched" {
+    var f = Fake{};
+    const b = f.block();
+    b.pdctrgd().* = 0x81;
+    b.mococr().* = 0x01;
+    try std.testing.expectError(error.ZeroTimeout, gfx.powerOn(b, 0));
+    try std.testing.expectEqual(@as(u8, 0x01), b.mococr().*);
+}
+
+test "waitFlag polls at most limit times and the PRCR unlock values match the C" {
+    var f = Fake{};
+    const b = f.block();
+    b.pdctrgd().* = 0x40;
+    try std.testing.expect(!gfx.waitFlag(b, gfx.pdcsf_mask, false, 3));
+    try std.testing.expect(gfx.waitFlag(b, gfx.pdcsf_mask, true, 1));
+    try std.testing.expectEqual(@as(u16, 0xA501), prcr.unlock_cgc);
+    try std.testing.expectEqual(@as(u16, 0xA502), prcr.unlock_lpm);
+    try std.testing.expectEqual(@as(usize, 0x3FA), gfx.off_prcr);
 }

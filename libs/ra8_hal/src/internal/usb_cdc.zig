@@ -31,16 +31,16 @@ pub const bulk_mp_fs: u16 = 64;
 pub const bulk_mp_hs: u16 = 512;
 pub const intr_mp: u16 = 8;
 
-pub const req_set_line_coding: u8 = 0x20;
-pub const req_get_line_coding: u8 = 0x21;
-pub const req_set_control_line_state: u8 = 0x22;
+const req_set_line_coding: u8 = 0x20;
+const req_get_line_coding: u8 = 0x21;
+const req_set_control_line_state: u8 = 0x22;
 pub const line_state_dtr: u16 = 0x0001;
-pub const line_state_rts: u16 = 0x0002;
-pub const bm_class_iface: u8 = 0x21;
-pub const bm_class_in: u8 = 0xA1;
+const line_state_rts: u16 = 0x0002;
+const bm_class_iface: u8 = 0x21;
+const bm_class_in: u8 = 0xA1;
 
-pub const line_coding_len = 7;
-pub const data_stage_polls: u16 = 1000;
+const line_coding_len = 7;
+const data_stage_polls: u16 = 1000;
 
 /// ra8_usb_cdc_line_coding_t.
 pub const LineCoding = extern struct {
@@ -50,7 +50,7 @@ pub const LineCoding = extern struct {
     data_bits: u8,
 };
 
-pub const default_coding = LineCoding{ .dte_rate = 9600, .char_format = 0, .parity_type = 0, .data_bits = 8 };
+const default_coding = LineCoding{ .dte_rate = 9600, .char_format = 0, .parity_type = 0, .data_bits = 8 };
 
 pub const State = struct {
     initialized: bool = false,
@@ -171,4 +171,209 @@ pub fn handleSetup(s: *State, usb: anytype, setup: *const Setup) u16 {
     if (!s.initialized) return invalid_state;
     if (setup.bm_request_type != bm_class_iface and setup.bm_request_type != bm_class_in) return not_supported;
     return dispatch(s, usb, setup);
+}
+
+// --- tests ---
+
+const std = @import("std");
+const test_sut = @This();
+
+const Fake = struct {
+    init_ret: u16 = 0,
+    cfg_fail_at: ?u8 = null,
+    cfg_calls: u8 = 0,
+    mps: [3]u16 = .{ 0, 0, 0 },
+    deinits: u8 = 0,
+    detached: bool = false,
+    arm_ret: u16 = 0,
+    reads: u16 = 0,
+    read_ret: u16 = test_sut.no_data,
+    payload: [8]u8 = .{ 0, 0, 0, 0, 0, 0, 0, 0 },
+    payload_len: u16 = 0,
+    acks: u8 = 0,
+    queued_pipe: u8 = 0,
+    errs: u8 = 0,
+    infos: u8 = 0,
+
+    pub fn deviceInit(f: *Fake, _: u8) u16 {
+        return f.init_ret;
+    }
+    pub fn deviceDeinit(f: *Fake, _: u8) u16 {
+        f.deinits += 1;
+        return 0x203;
+    }
+    pub fn attach(f: *Fake, _: u8, attached: bool) u16 {
+        f.detached = !attached;
+        return 0;
+    }
+    pub fn configureEndpoint(f: *Fake, _: u8, _: u8, _: u8, _: u8, _: u8, mp: u16) u16 {
+        defer f.cfg_calls += 1;
+        f.mps[f.cfg_calls] = mp;
+        return if (f.cfg_fail_at == f.cfg_calls) 0x203 else 0;
+    }
+    pub fn queueIn(f: *Fake, _: u8, pipe: u8, _: ?[*]const u8, _: u16) u16 {
+        f.queued_pipe = pipe;
+        return 0;
+    }
+    pub fn queueOut(f: *Fake, _: u8, pipe: u8, _: [*]u8, _: *u16, rearm: bool) u16 {
+        f.queued_pipe = pipe;
+        return if (rearm) 0 else 0x103;
+    }
+    pub fn dcpOutArm(f: *Fake, _: u8) u16 {
+        return f.arm_ret;
+    }
+    pub fn dcpOutRead(f: *Fake, _: u8, buf: [*]u8, cap: u16, out: *u16) u16 {
+        f.reads += 1;
+        if (f.read_ret != 0) return f.read_ret;
+        @memcpy(buf[0..f.payload_len], f.payload[0..f.payload_len]);
+        out.* = f.payload_len;
+        std.debug.assert(cap == test_sut.line_coding_len + 1);
+        return 0;
+    }
+    pub fn controlResponse(f: *Fake, _: u8, accept: bool) u16 {
+        if (accept) f.acks += 1;
+        return 0;
+    }
+    pub fn info(f: *Fake, _: [*:0]const u8) void {
+        f.infos += 1;
+    }
+    pub fn err(f: *Fake, _: [*:0]const u8) void {
+        f.errs += 1;
+    }
+    pub fn errVal(f: *Fake, _: [*:0]const u8, _: u32) void {
+        f.errs += 1;
+    }
+};
+
+fn testSetup(req: u8, value: u16) test_sut.Setup {
+    return .{ .bm_request_type = test_sut.bm_class_iface, .b_request = req, .w_value = value, .w_index = 0, .w_length = 7 };
+}
+
+fn ready(f: *Fake) test_sut.State {
+    var s: test_sut.State = .{};
+    std.debug.assert(test_sut.init(&s, f, test_sut.speed_hs) == test_sut.ok);
+    return s;
+}
+
+test "init rejects a bad speed and maps a device-init failure" {
+    var f: Fake = .{};
+    var s: test_sut.State = .{};
+    try std.testing.expectEqual(test_sut.invalid_arg, test_sut.init(&s, &f, 2));
+    f.init_ret = 0x203;
+    try std.testing.expectEqual(test_sut.hw_init_failed, test_sut.init(&s, &f, test_sut.speed_fs));
+    try std.testing.expectEqual(@as(u8, 1), f.errs);
+    try std.testing.expect(!s.initialized);
+}
+
+test "init sizes bulk pipes by speed and resets the line coding" {
+    var f: Fake = .{};
+    var s: test_sut.State = .{ .coding = .{ .dte_rate = 1, .char_format = 2, .parity_type = 3, .data_bits = 4 } };
+    try std.testing.expectEqual(test_sut.ok, test_sut.init(&s, &f, test_sut.speed_hs));
+    try std.testing.expectEqualSlices(u16, &.{ 512, 512, 8 }, &f.mps);
+    try std.testing.expectEqual(test_sut.default_coding, s.coding);
+    try std.testing.expectEqual(@as(u8, 1), f.infos);
+    f = .{};
+    _ = test_sut.init(&s, &f, test_sut.speed_fs);
+    try std.testing.expectEqualSlices(u16, &.{ 64, 64, 8 }, &f.mps);
+}
+
+test "a pipe failure deinits the device and logs twice for bulk pipes" {
+    var f: Fake = .{ .cfg_fail_at = 1 };
+    var s: test_sut.State = .{};
+    try std.testing.expectEqual(@as(u16, 0x203), test_sut.init(&s, &f, test_sut.speed_fs));
+    try std.testing.expectEqual(@as(u8, 1), f.deinits);
+    try std.testing.expectEqual(@as(u8, 2), f.errs);
+    f = .{ .cfg_fail_at = 2 };
+    try std.testing.expectEqual(@as(u16, 0x203), test_sut.init(&s, &f, test_sut.speed_fs));
+    try std.testing.expectEqual(@as(u8, 0), f.errs);
+    try std.testing.expect(!s.initialized);
+}
+
+test "calls before init report invalid state" {
+    var f: Fake = .{};
+    var s: test_sut.State = .{};
+    var buf: [1]u8 = undefined;
+    var n: u16 = 1;
+    const st = testSetup(test_sut.req_get_line_coding, 0);
+    try std.testing.expectEqual(test_sut.invalid_state, test_sut.deinit(&s, &f));
+    try std.testing.expectEqual(test_sut.invalid_state, test_sut.attach(&s, &f, true));
+    try std.testing.expectEqual(test_sut.invalid_state, test_sut.send(&s, &f, null, 0));
+    try std.testing.expectEqual(test_sut.invalid_state, test_sut.recv(&s, &f, &buf, &n));
+    try std.testing.expectEqual(test_sut.invalid_state, test_sut.handleSetup(&s, &f, &st));
+}
+
+test "deinit detaches, clears line state and returns the deinit code" {
+    var f: Fake = .{};
+    var s = ready(&f);
+    s.dtr = true;
+    try std.testing.expectEqual(@as(u16, 0x203), test_sut.deinit(&s, &f));
+    try std.testing.expect(f.detached and !s.initialized and !s.dtr);
+}
+
+test "send and recv validate then use the bulk pipes" {
+    var f: Fake = .{};
+    var s = ready(&f);
+    var buf: [4]u8 = undefined;
+    var n: u16 = 0;
+    try std.testing.expectEqual(test_sut.invalid_arg, test_sut.send(&s, &f, null, 3));
+    try std.testing.expectEqual(test_sut.ok, test_sut.send(&s, &f, null, 0));
+    try std.testing.expectEqual(test_sut.pipe_bulk_in, f.queued_pipe);
+    try std.testing.expectEqual(test_sut.invalid_arg, test_sut.recv(&s, &f, &buf, &n));
+    n = 4;
+    try std.testing.expectEqual(test_sut.ok, test_sut.recv(&s, &f, &buf, &n));
+    try std.testing.expectEqual(test_sut.pipe_bulk_out, f.queued_pipe);
+}
+
+test "apply line coding decodes little-endian and ignores short payloads" {
+    var s: test_sut.State = .{};
+    const p = [_]u8{ 0x00, 0xC2, 0x01, 0x00, 2, 1, 7 };
+    test_sut.applyLineCoding(&s, &p, 6);
+    try std.testing.expectEqual(test_sut.default_coding, s.coding);
+    test_sut.applyLineCoding(&s, null, 7);
+    try std.testing.expectEqual(test_sut.default_coding, s.coding);
+    test_sut.applyLineCoding(&s, &p, 7);
+    try std.testing.expectEqual(test_sut.LineCoding{ .dte_rate = 115200, .char_format = 2, .parity_type = 1, .data_bits = 7 }, s.coding);
+}
+
+test "set line coding pulls the data stage and acks even when it fails" {
+    var f: Fake = .{};
+    var s = ready(&f);
+    f.read_ret = 0;
+    f.payload = .{ 0x80, 0x25, 0, 0, 0, 0, 8, 0 };
+    f.payload_len = 7;
+    const st = testSetup(test_sut.req_set_line_coding, 0);
+    try std.testing.expectEqual(test_sut.ok, test_sut.handleSetup(&s, &f, &st));
+    try std.testing.expectEqual(@as(u32, 0x2580), s.coding.dte_rate);
+    f.read_ret = test_sut.no_data;
+    f.reads = 0;
+    try std.testing.expectEqual(test_sut.ok, test_sut.handleSetup(&s, &f, &st));
+    try std.testing.expectEqual(test_sut.data_stage_polls, f.reads);
+    f.arm_ret = 0x203;
+    f.reads = 0;
+    try std.testing.expectEqual(test_sut.ok, test_sut.handleSetup(&s, &f, &st));
+    try std.testing.expectEqual(@as(u16, 0), f.reads);
+    try std.testing.expectEqual(@as(u8, 3), f.acks);
+}
+
+test "control line state sets DTR and RTS from wValue" {
+    var f: Fake = .{};
+    var s = ready(&f);
+    var st = testSetup(test_sut.req_set_control_line_state, 0x3);
+    try std.testing.expectEqual(test_sut.ok, test_sut.handleSetup(&s, &f, &st));
+    try std.testing.expect(s.dtr and s.rts);
+    st.w_value = test_sut.line_state_rts;
+    _ = test_sut.handleSetup(&s, &f, &st);
+    try std.testing.expect(!s.dtr and s.rts);
+}
+
+test "setup rejects other request types and unknown requests" {
+    var f: Fake = .{};
+    var s = ready(&f);
+    var st = testSetup(test_sut.req_get_line_coding, 0);
+    st.bm_request_type = 0x80;
+    try std.testing.expectEqual(test_sut.not_supported, test_sut.handleSetup(&s, &f, &st));
+    st.bm_request_type = test_sut.bm_class_in;
+    try std.testing.expectEqual(test_sut.ok, test_sut.handleSetup(&s, &f, &st));
+    st.b_request = 0x23;
+    try std.testing.expectEqual(test_sut.not_supported, test_sut.handleSetup(&s, &f, &st));
 }

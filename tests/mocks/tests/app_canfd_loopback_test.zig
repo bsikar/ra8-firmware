@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/mocks/src/test_app_canfd_loopback.c`.
+//! Host mock integration tests for `app_canfd_loopback`.
 //! Mirrors `examples/ek_ra8d2/hw_validated/hil/canfd_loopback/src/main.c` bring-up flow.
 
 const std = @import("std");

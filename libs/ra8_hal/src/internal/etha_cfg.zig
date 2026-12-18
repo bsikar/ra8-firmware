@@ -8,12 +8,12 @@
 pub const tc_count = 8;
 
 pub const off_eairc: usize = 0x010;
-pub const off_eatdqac: usize = 0x01C;
+const off_eatdqac: usize = 0x01C;
 pub const off_eatpec: usize = 0x020;
 pub const off_eatmfsc: usize = 0x040; // EATMFSCq, 8 x u32
 pub const off_eatdqdc: usize = 0x060; // EATDQDCq, 8 x u32
-pub const off_eatdqm: usize = 0x080; // EATDQMq, 8 x u32
-pub const off_eatdqmlm: usize = 0x0A0; // EATDQMLMq, 8 x u32
+const off_eatdqm: usize = 0x080; // EATDQMq, 8 x u32
+const off_eatdqmlm: usize = 0x0A0; // EATDQMLMq, 8 x u32
 pub const off_eactqc: usize = 0x100;
 pub const off_eactdqdc: usize = 0x104;
 pub const off_eavcc: usize = 0x130;
@@ -93,4 +93,64 @@ pub fn vlanTag(c: *const VlanTag, s: *const VlanTag) u32 {
 
 fn half(t: *const VlanTag) u32 {
     return (@as(u32, t.vid) & mask_vid) | ((@as(u32, t.pcp) & mask_pcp) << 12) | ((@as(u32, t.dei) & mask_dei) << 15);
+}
+
+// --- tests ---
+
+const std = @import("std");
+const cfg = @This();
+
+const Regs = struct {
+    mem: [0x50]u32 = @splat(0),
+    pub fn read32(self: *Regs, off: usize) u32 {
+        return self.mem[off / 4];
+    }
+    pub fn write32(self: *Regs, off: usize, v: u32) void {
+        self.mem[off / 4] = v;
+    }
+};
+
+test "queue arbitration rewrites only its own nibble" {
+    var r = Regs{};
+    r.mem[cfg.off_eatdqac / 4] = 0xFFFF_FFFF;
+    cfg.setQueueArb(&r, 3, 0x5);
+    try std.testing.expectEqual(@as(u32, 0xFFFF_5FFF), r.mem[cfg.off_eatdqac / 4]);
+    cfg.setQueueArb(&r, 7, 0x0);
+    try std.testing.expectEqual(@as(u32, 0x0FFF_5FFF), r.mem[cfg.off_eatdqac / 4]);
+}
+
+test "queue level masks current and peak to eleven bits" {
+    var r = Regs{};
+    r.mem[(cfg.off_eatdqm + 12) / 4] = 0xFFFF_F123;
+    r.mem[(cfg.off_eatdqmlm + 12) / 4] = 0x0000_0456;
+    try std.testing.expectEqual([2]u16{ 0x123, 0x456 }, cfg.queueLevel(&r, 3));
+}
+
+test "preemption packs the byte, cut-through bit and AFS" {
+    try std.testing.expectEqual(@as(u32, 0x0002_01AA), cfg.preemption(0xAA, 1, 2));
+    try std.testing.expectEqual(@as(u32, 0x0003_0000), cfg.preemption(0, 0, 7));
+}
+
+test "IPV remap packs a nibble per class and rejects entries over 7" {
+    const map = [_]u8{ 0, 1, 2, 3, 4, 5, 6, 7 };
+    try std.testing.expect(cfg.ipvMapOk(&map));
+    try std.testing.expectEqual(@as(u32, 0x7654_3210), cfg.ipvPack(&map));
+    const bad = [_]u8{ 0, 0, 0, 0, 0, 0, 0, 8 };
+    try std.testing.expect(!cfg.ipvMapOk(&bad));
+}
+
+test "VLAN mode and tag pack per HUM 32.3.3" {
+    try std.testing.expectEqual(@as(u32, 0x0005_0001), cfg.vlanMode(1, 5));
+    const c = cfg.VlanTag{ .vid = 0x123, .pcp = 5, .dei = 1 };
+    const s = cfg.VlanTag{ .vid = 0xABC, .pcp = 7, .dei = 0 };
+    try std.testing.expectEqual(@as(u32, 0x7ABC_D123), cfg.vlanTag(&c, &s));
+    try std.testing.expect(cfg.tagOk(&c));
+    try std.testing.expect(!cfg.tagOk(&cfg.VlanTag{ .vid = 0x1000, .pcp = 0, .dei = 0 }));
+    try std.testing.expect(!cfg.tagOk(&cfg.VlanTag{ .vid = 0, .pcp = 8, .dei = 0 }));
+    try std.testing.expect(!cfg.tagOk(&cfg.VlanTag{ .vid = 0, .pcp = 0, .dei = 2 }));
+}
+
+test "traffic class range is 0 to 7" {
+    try std.testing.expect(cfg.tcOk(7));
+    try std.testing.expect(!cfg.tcOk(8));
 }

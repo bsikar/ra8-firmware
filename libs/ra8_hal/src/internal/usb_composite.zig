@@ -146,3 +146,88 @@ pub fn interfaceOf(s: *const Setup) u8 {
 pub fn speedOk(speed: u8) bool {
     return speed == 0 or speed == 1;
 }
+
+// --- tests ---
+
+const test_sut = @This();
+
+fn initOk(_: ?*anyopaque) callconv(.c) u16 {
+    return 0;
+}
+fn setupEcho(ctx: ?*anyopaque, s: *const test_sut.Setup) callconv(.c) u16 {
+    const seen: *u8 = @ptrCast(ctx.?);
+    seen.* = s.b_request;
+    return 0;
+}
+
+fn class(first: u8, count: u8) test_sut.Class {
+    return .{ .first = first, .count = count, .init = initOk, .handle_setup = setupEcho, .close = initOk };
+}
+
+test "validate: null callbacks, empty and overflowing ranges" {
+    var c = class(0, 2);
+    try std.testing.expectEqual(@as(?u16, null), test_sut.validate(&c));
+    c.close = null;
+    try std.testing.expectEqual(@as(?u16, test_sut.err_null_ptr), test_sut.validate(&c));
+    try std.testing.expectEqual(@as(?u16, test_sut.err_invalid_arg), test_sut.validate(&class(3, 0)));
+    try std.testing.expectEqual(@as(?u16, test_sut.err_invalid_arg), test_sut.validate(&class(15, 2)));
+    try std.testing.expectEqual(@as(?u16, null), test_sut.validate(&class(14, 2)));
+}
+
+test "claim marks interfaces and owner maps back to the slot" {
+    var mux = test_sut.Mux.fresh(1);
+    try std.testing.expectEqual(@as(u8, 0), mux.claim(&class(0, 2)));
+    try std.testing.expectEqual(@as(u8, 1), mux.claim(&class(2, 1)));
+    try std.testing.expectEqual(@as(?u8, 0), mux.owner(1));
+    try std.testing.expectEqual(@as(?u8, 1), mux.owner(2));
+    try std.testing.expectEqual(@as(?u8, null), mux.owner(3));
+    try std.testing.expectEqual(@as(?u8, null), mux.owner(16));
+    try std.testing.expectEqual(@as(u8, 2), mux.class_count);
+}
+
+test "admit rejects collisions and a full table" {
+    var mux = test_sut.Mux.fresh(0);
+    _ = mux.claim(&class(4, 2));
+    try std.testing.expectEqual(@as(?u16, test_sut.err_exists), mux.admit(&class(5, 1)));
+    try std.testing.expectEqual(@as(?u16, null), mux.admit(&class(6, 1)));
+    _ = mux.claim(&class(6, 1));
+    _ = mux.claim(&class(7, 1));
+    _ = mux.claim(&class(8, 1));
+    try std.testing.expectEqual(@as(?u16, test_sut.err_no_mem), mux.admit(&class(9, 1)));
+}
+
+test "step cycles through the five phases" {
+    var mux = test_sut.Mux.fresh(0);
+    const order = [_]test_sut.Phase{ .setup_rx, .std_dispatch, .class_dispatch, .done, .idle };
+    for (order) |p| {
+        mux.step();
+        try std.testing.expectEqual(p, mux.phase);
+    }
+}
+
+test "routing helpers read bmRequestType and wIndex" {
+    const std_req = test_sut.Setup{ .bm_request_type = 0x80, .b_request = 6, .w_value = 0, .w_index = 0, .w_length = 18 };
+    const cls_req = test_sut.Setup{ .bm_request_type = 0x21, .b_request = 0x20, .w_value = 0, .w_index = 0x0302, .w_length = 7 };
+    try std.testing.expect(test_sut.isStandard(&std_req));
+    try std.testing.expect(!test_sut.isStandard(&cls_req));
+    try std.testing.expectEqual(@as(u8, 2), test_sut.interfaceOf(&cls_req));
+}
+
+test "shut clears ownership but keeps the class array" {
+    var mux = test_sut.Mux.fresh(1);
+    _ = mux.claim(&class(0, 1));
+    mux.shut();
+    try std.testing.expect(!mux.initialized);
+    try std.testing.expectEqual(@as(u8, 0), mux.class_count);
+    try std.testing.expectEqual(@as(?u8, null), mux.owner(0));
+    try std.testing.expectEqual(@as(u8, 1), mux.classes[0].count);
+}
+
+test "class handle_setup callback receives the setup" {
+    var seen: u8 = 0;
+    var c = class(0, 1);
+    c.ctx = &seen;
+    const s = test_sut.Setup{ .bm_request_type = 0x21, .b_request = 0x22, .w_value = 0, .w_index = 0, .w_length = 0 };
+    try std.testing.expectEqual(@as(u16, 0), c.handle_setup.?(c.ctx, &s));
+    try std.testing.expectEqual(@as(u8, 0x22), seen);
+}

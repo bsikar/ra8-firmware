@@ -22,10 +22,10 @@ pub const off_fc: usize = 0x008;
 pub const off_slprc: usize = 0x00C;
 pub const off_elprc: usize = 0x010;
 pub const off_spprc: usize = 0x014;
-pub const off_epprc: usize = 0x018;
+const off_epprc: usize = 0x018;
 pub const off_csi_ifmd: usize = 0x020;
 pub const off_csifld: usize = 0x024;
-pub const off_is: usize = 0x02C;
+const off_is: usize = 0x02C;
 pub const off_mb1: usize = 0x030;
 pub const off_mb2: usize = 0x034;
 pub const off_mb3: usize = 0x038;
@@ -40,8 +40,8 @@ pub const off_uds_ctrl: usize = 0x080;
 pub const off_uds_scale: usize = 0x084;
 pub const off_uds_pass_bwidth: usize = 0x090;
 pub const off_uds_clip_size: usize = 0x0A4;
-pub const off_lutp: usize = 0x100;
-pub const off_lutd: usize = 0x104;
+const off_lutp: usize = 0x100;
+const off_lutd: usize = 0x104;
 pub const off_yccr1: usize = 0x228;
 pub const off_yccr2: usize = 0x22C;
 pub const off_yccr3: usize = 0x230;
@@ -62,7 +62,7 @@ pub const mc_im: u32 = 0x0000_0018;
 pub const mc_en: u32 = 0x0000_0040;
 pub const mc_dc: u32 = 0x0000_C000;
 pub const mc_inf: u32 = 0x0007_0000;
-pub const mc_lute: u32 = 0x0010_0000;
+const mc_lute: u32 = 0x0010_0000;
 pub const mc_st: u32 = 0x0040_0000;
 pub const mc_dc2: u32 = 0x0100_0000;
 pub const mc_yuv444: u32 = 0x0200_0000;
@@ -70,7 +70,7 @@ pub const mc_scle: u32 = 0x0400_0000;
 pub const mc_clp: u32 = 0x3000_0000;
 
 pub const fc_cc: u32 = 0x0000_0002;
-pub const int_fme: u32 = 0x0000_0020;
+const int_fme: u32 = 0x0000_0020;
 pub const int_w1c_mask: u32 = 0x8000_8001;
 pub const mtcstop_req: u32 = 0x0000_0001;
 pub const mtcstop_outstand: u32 = 0x003F_0000;
@@ -512,4 +512,81 @@ pub fn setWindow(hw: anytype, x: u16, y: u16, w: u16, h: u16) u16 {
         .pixel_end = @intCast(pixel_end),
     };
     return setPreclip(hw, &win);
+}
+
+// --- tests ---
+
+const std = @import("std");
+const vin = @This();
+
+const FakeHw = struct {
+    regs: [256]u32 = @splat(0),
+
+    pub fn read32(self: *const FakeHw, off: usize) u32 {
+        return self.regs[off / 4];
+    }
+    pub fn write32(self: *FakeHw, off: usize, val: u32) void {
+        self.regs[off / 4] = val;
+    }
+    pub fn waitEval(_: *const FakeHw, _: usize, _: u32, cond: bool) bool {
+        return cond;
+    }
+    pub fn mstpEnable(_: *FakeHw, _: u16) u16 {
+        return vin.ok;
+    }
+    pub fn mstpDisable(_: *FakeHw, _: u16) u16 {
+        return vin.ok;
+    }
+    pub fn err(_: *FakeHw, _: [*:0]const u8) void {}
+    pub fn errVal(_: *FakeHw, _: [*:0]const u8, _: u32) void {}
+    pub fn info(_: *FakeHw, _: [*:0]const u8) void {}
+    pub fn infoVal(_: *FakeHw, _: [*:0]const u8, _: u32) void {}
+};
+
+test "vin Config/ModuleStatus layouts, init, arm/disarm, window, csc/uds" {
+    try std.testing.expectEqual(@as(usize, 28), @sizeOf(vin.Config));
+    try std.testing.expectEqual(@as(usize, 6), @sizeOf(vin.ModuleStatus));
+
+    var hw = FakeHw{};
+    var st = vin.State{};
+    const cfg = vin.Config{
+        .input_fmt = 1,
+        .bypass_csc = true,
+        .big_endian = false,
+        .interlace_mode = 0,
+        .pixel_clip_mode = 3,
+        .image_stride_px = 640,
+        .framebuffer_addr_1 = 0x2000_0000,
+        .framebuffer_addr_2 = 0,
+        .framebuffer_addr_3 = 0,
+        .interrupt_enable = vin.int_fme,
+        .scanline_compare = 0,
+    };
+
+    try std.testing.expectEqual(vin.null_ptr, vin.init(&hw, null));
+    try std.testing.expectEqual(vin.ok, vin.init(&hw, &cfg));
+    try std.testing.expectEqual(@as(u32, 640), hw.read32(vin.off_is));
+
+    try std.testing.expectEqual(vin.ok, vin.setWindow(&hw, 10, 20, 100, 50));
+    try std.testing.expectEqual(@as(u32, 109), hw.read32(vin.off_epprc));
+
+    var frame: [256]u8 align(128) = @splat(0);
+    try std.testing.expectEqual(vin.ok, vin.captureStart(&hw, &st, &frame, 16, 16, 4));
+    try std.testing.expectEqual(@as(u32, 256), st.frame_len);
+    try std.testing.expectEqual(vin.ok, vin.captureDisarm(&hw));
+    try std.testing.expectEqual(vin.invalid_state, vin.captureDisarm(&hw));
+    var y: [256]u8 = undefined;
+    var cb: [256]u8 = undefined;
+    var cr: [256]u8 = undefined;
+    for (0..256) |i| {
+        y[i] = @intCast(i);
+        cb[i] = @intCast(i ^ 0xA5);
+        cr[i] = @intCast(i ^ 0x5A);
+    }
+    try std.testing.expectEqual(vin.ok, vin.lutProgram(&hw, &y, &cb, &cr, true));
+    try std.testing.expectEqual((@as(u32, 255) << 20) | (@as(u32, 255) << 10) | 255, hw.read32(vin.off_lutp));
+    try std.testing.expectEqual((@as(u32, 0xFF) << 16) | (@as(u32, 0x5A) << 8) | 0xA5, hw.read32(vin.off_lutd));
+    try std.testing.expect((hw.read32(vin.off_mc) & vin.mc_lute) != 0);
+
+    try std.testing.expectEqual(vin.ok, vin.deinit(&hw, &st));
 }

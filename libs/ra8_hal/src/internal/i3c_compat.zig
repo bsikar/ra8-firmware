@@ -18,3 +18,29 @@ pub fn guard(chans: []const Chan, channel: u8) ?u16 {
     if (chans[channel].mode != mode_i2c) return invalid_state;
     return null;
 }
+
+// --- tests ---
+
+const std = @import("std");
+const compat = @This();
+
+test "channel range is checked before the mode" {
+    const chans = [_]compat.Chan{.{ .initialized = false, .mode = 0 }};
+    try std.testing.expectEqual(@as(?u16, 0x103), compat.guard(&chans, 1));
+    try std.testing.expectEqual(@as(?u16, 0x103), compat.guard(&chans, 0xFF));
+}
+
+test "native mode is refused with invalid_state" {
+    const chans = [_]compat.Chan{.{ .initialized = true, .mode = 0 }};
+    try std.testing.expectEqual(@as(?u16, 0x104), compat.guard(&chans, 0));
+}
+
+test "I2C mode forwards even before init, as in the C" {
+    const chans = [_]compat.Chan{.{ .initialized = false, .mode = compat.mode_i2c }};
+    try std.testing.expectEqual(@as(?u16, null), compat.guard(&chans, 0));
+}
+
+test "Chan matches the C struct" {
+    try std.testing.expectEqual(@as(usize, 2), @sizeOf(compat.Chan));
+    try std.testing.expectEqual(@as(usize, 1), @offsetOf(compat.Chan, "mode"));
+}

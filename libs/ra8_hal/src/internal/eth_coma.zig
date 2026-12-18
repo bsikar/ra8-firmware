@@ -14,15 +14,15 @@ pub const off_sts: usize = 0x04;
 pub const off_ie: usize = 0x08;
 pub const off_iclr: usize = 0x0C;
 
-pub const off_rrc: usize = 0x004;
-pub const off_rcec: usize = 0x008;
-pub const off_cabpirm: usize = 0x140;
+const off_rrc: usize = 0x004;
+const off_rcec: usize = 0x008;
+const off_cabpirm: usize = 0x140;
 
 pub const rrc_rr: u32 = 1 << 0;
-pub const rcec_rce: u32 = 1 << 16;
-pub const rcec_ace_mask: u32 = 0x7F;
-pub const cabpirm_bpiog: u32 = 1 << 0;
-pub const cabpirm_bpr: u32 = 1 << 1;
+const rcec_rce: u32 = 1 << 16;
+const rcec_ace_mask: u32 = 0x7F;
+const cabpirm_bpiog: u32 = 1 << 0;
+const cabpirm_bpr: u32 = 1 << 1;
 
 pub const Error = error{BprTimeout};
 
@@ -87,7 +87,7 @@ const RawEval = struct {
 };
 
 /// Poll CABPIRM.BPR within the budget (HUM Ch 31.3.2.7 p 1599).
-pub fn waitPool(w: Window) Error!void {
+fn waitPool(w: Window) Error!void {
     return waitPoolEval(w, RawEval{});
 }
 
@@ -103,7 +103,7 @@ pub fn waitPoolEval(w: Window, ops: anytype) Error!void {
 }
 
 /// Steps 1 and 2: pulse RRC.RR, then enable the switch clock alone.
-pub fn resetAndClock(w: Window) void {
+fn resetAndClock(w: Window) void {
     w.agentReg(off_rrc).* = rrc_rr;
     w.agentReg(off_rrc).* = 0;
     settle(w);
@@ -112,12 +112,12 @@ pub fn resetAndClock(w: Window) void {
 }
 
 /// Step 3a: start the buffer-pool reset; BPR self-sets 512 clocks later.
-pub fn kickPool(w: Window) void {
+fn kickPool(w: Window) void {
     w.agentReg(off_cabpirm).* = cabpirm_bpiog;
 }
 
 /// Step 4: fan out every per-agent clock (RCE | ACE[6:0]).
-pub fn enableAgents(w: Window) void {
+fn enableAgents(w: Window) void {
     w.agentReg(off_rcec).* = rcec_rce | rcec_ace_mask;
     settle(w);
 }
@@ -133,4 +133,107 @@ pub fn bringupEval(w: Window, ops: anytype) Error!void {
     kickPool(w);
     try waitPoolEval(w, ops);
     enableAgents(w);
+}
+
+// --- tests ---
+
+const std = @import("std");
+const coma = @This();
+
+const Fake = struct {
+    regs: [4]u32 = @splat(0xFFFF_FFFF),
+    agent: [0x144 / 4]u32 = @splat(0),
+
+    fn window(f: *Fake, budget: u32) coma.Window {
+        return .{ .regs = @intFromPtr(&f.regs), .agent = @intFromPtr(&f.agent), .delay_iters = 0, .bpr_budget = budget };
+    }
+};
+
+test "reset zeroes CTRL, STS, IE and ICLR" {
+    var f: Fake = .{};
+    coma.reset(f.window(1));
+    try std.testing.expectEqualSlices(u32, &.{ 0, 0, 0, 0 }, &f.regs);
+}
+
+test "quiesce zeroes CTRL and IE only" {
+    var f: Fake = .{};
+    coma.quiesce(f.window(1));
+    try std.testing.expectEqualSlices(u32, &.{ 0, 0xFFFF_FFFF, 0, 0xFFFF_FFFF }, &f.regs);
+}
+
+test "clearStatus writes ICLR and drops only the masked STS bits" {
+    var f: Fake = .{};
+    f.regs[1] = 0b1111;
+    coma.clearStatus(f.window(1), 0b0101);
+    try std.testing.expectEqual(@as(u32, 0b1010), f.regs[1]);
+    try std.testing.expectEqual(@as(u32, 0b0101), f.regs[3]);
+    try std.testing.expectEqual(@as(u32, 0b1010), coma.status(f.window(1)));
+}
+
+test "takeStatus returns STS, mirrors it to ICLR and zeroes STS" {
+    var f: Fake = .{};
+    f.regs[1] = 0x8001;
+    try std.testing.expectEqual(@as(u32, 0x8001), coma.takeStatus(f.window(1)));
+    try std.testing.expectEqual(@as(u32, 0x8001), f.regs[3]);
+    try std.testing.expectEqual(@as(u32, 0), f.regs[1]);
+}
+
+test "resetAndClock leaves RRC released and only the switch clock on" {
+    var f: Fake = .{};
+    coma.resetAndClock(f.window(1));
+    try std.testing.expectEqual(@as(u32, 0), f.agent[coma.off_rrc / 4]);
+    try std.testing.expectEqual(coma.rcec_rce, f.agent[coma.off_rcec / 4]);
+}
+
+test "kickPool writes BPIOG and waitPool returns once BPR is set" {
+    var f: Fake = .{};
+    coma.kickPool(f.window(4));
+    try std.testing.expectEqual(coma.cabpirm_bpiog, f.agent[coma.off_cabpirm / 4]);
+    f.agent[coma.off_cabpirm / 4] |= coma.cabpirm_bpr;
+    try coma.waitPool(f.window(4));
+}
+
+test "enableAgents turns on RCE and every agent clock" {
+    var f: Fake = .{};
+    coma.enableAgents(f.window(1));
+    try std.testing.expectEqual(coma.rcec_rce | 0x7F, f.agent[coma.off_rcec / 4]);
+}
+
+test "bringup times out when BPR never sets and leaves agent clocks off" {
+    var f: Fake = .{};
+    try std.testing.expectError(error.BprTimeout, coma.bringup(f.window(8)));
+    try std.testing.expectEqual(coma.rcec_rce, f.agent[coma.off_rcec / 4]);
+}
+
+test "default window carries the hardware bases and C timing" {
+    const w: coma.Window = .{};
+    try std.testing.expectEqual(@as(usize, 0x403C0000), w.regs);
+    try std.testing.expectEqual(@as(usize, 0x403C9000), w.agent);
+    try std.testing.expectEqual(@as(u32, 3_000_000), w.delay_iters);
+    try std.testing.expectEqual(@as(u32, 1_000_000), w.bpr_budget);
+}
+
+test "bringupEval honours the wait-eval hook over raw CABPIRM.BPR" {
+    const Hook = struct {
+        override: bool,
+        calls: u32 = 0,
+        last_reg: usize = 0,
+        pub fn eval(self: *@This(), reg: *const volatile anyopaque, _: u32, _: bool) bool {
+            self.calls += 1;
+            self.last_reg = @intFromPtr(reg);
+            return self.override;
+        }
+    };
+
+    var f: Fake = .{};
+    var allow: Hook = .{ .override = true };
+    try coma.bringupEval(f.window(4), &allow);
+    try std.testing.expectEqual(@as(u32, 1), allow.calls);
+    try std.testing.expectEqual(@intFromPtr(&f.agent) + coma.off_cabpirm, allow.last_reg);
+    try std.testing.expectEqual(coma.rcec_rce | coma.rcec_ace_mask, f.agent[coma.off_rcec / 4]);
+
+    var deny: Hook = .{ .override = false };
+    f.agent[coma.off_cabpirm / 4] = coma.cabpirm_bpr;
+    try std.testing.expectError(error.BprTimeout, coma.bringupEval(f.window(3), &deny));
+    try std.testing.expectEqual(@as(u32, 3), deny.calls);
 }

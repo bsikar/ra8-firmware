@@ -136,13 +136,7 @@ pub fn build(b: *std.Build) void {
     arch_tests.addImport("arch_abi", arch_abi);
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = arch_tests })).step);
 
-    const systick_tests = b.createModule(.{
-        .root_source_file = b.path("tests/systick_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    systick_tests.addImport("systick_reload", systick_reload);
-    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = systick_tests })).step);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = systick_reload })).step);
 
     const fault_tests = b.createModule(.{
         .root_source_file = b.path("tests/fault_test.zig"),

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/mocks/src/test_app_dac_waveform.c`.
+//! Host mock integration tests for `app_dac_waveform`.
 //! Mirrors `examples/ek_ra8d2/hw_validated/hil/dac_waveform/src/main.c` bring-up flow.
 
 const std = @import("std");

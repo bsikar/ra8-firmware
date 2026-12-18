@@ -86,14 +86,7 @@ pub fn build(b: *std.Build) void {
     });
     implementation_module.addOptions("build_options", test_options);
 
-    const internal_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/internal_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    internal_test_module.addImport("implementation", implementation_module);
-
-    const internal_tests = b.addTest(.{ .root_module = internal_test_module });
+    const internal_tests = b.addTest(.{ .root_module = implementation_module });
     const run_internal_tests = b.addRunArtifact(internal_tests);
 
     // The membrane, compiled as its own test roots so both the internal

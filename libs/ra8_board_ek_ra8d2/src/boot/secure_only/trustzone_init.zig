@@ -17,7 +17,7 @@
 //! Deliberately not the board default unit: that one takes its TrustZone
 //! switch from the configure-wide RA8_TRUSTZONE_ENABLE and would program the
 //! SAU in a configure that has it on. Selected by BOOT_PROFILE secure_only
-//! (cmake/ra8_app/sources.cmake). Ported from trustzone_init.c (RA8FW-659).
+//! for the `secure_only` boot profile (RA8FW-659).
 
 fn trustzoneInit() callconv(.c) void {}
 

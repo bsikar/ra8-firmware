@@ -9,3 +9,7 @@ comptime {
     _ = @import("clock_map_abi");
     _ = @import("clock_ops_abi");
 }
+
+test {
+    _ = @import("clock_map");
+}

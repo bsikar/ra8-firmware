@@ -9,7 +9,7 @@ pub const busy: u16 = 0x109;
 pub const hw_timeout: u16 = 0x203;
 pub const null_ptr: u16 = 0x504;
 
-pub const ssie0_base: usize = 0x4025_D000;
+const ssie0_base: usize = 0x4025_D000;
 pub const channel_stride: usize = 0x100;
 pub const channel_count: usize = 2;
 pub const fifo_depth: u8 = 32;
@@ -19,8 +19,8 @@ pub const dma_ch_unused: u8 = 0xFF;
 
 pub const mstp_table = [channel_count]u16{ (2 << 8) | 8, (2 << 8) | 7 };
 
-pub const off_ssicr: usize = 0x00;
-pub const off_ssisr: usize = 0x04;
+const off_ssicr: usize = 0x00;
+const off_ssisr: usize = 0x04;
 pub const off_ssifcr: usize = 0x10;
 pub const off_ssifsr: usize = 0x14;
 pub const off_ssiftdr: usize = 0x18;
@@ -29,8 +29,8 @@ pub const off_ssiofr: usize = 0x20;
 pub const off_ssiscr: usize = 0x24;
 
 pub const mask_ren: u32 = 0x0000_0001;
-pub const mask_ten: u32 = 0x0000_0002;
-pub const mask_ren_ten: u32 = 0x0000_0003;
+const mask_ten: u32 = 0x0000_0002;
+const mask_ren_ten: u32 = 0x0000_0003;
 pub const mask_muen: u32 = 0x0000_0008;
 pub const mask_ckdv: u32 = 0x0000_00F0;
 pub const mask_del: u32 = 0x0000_0100;
@@ -50,7 +50,7 @@ pub const mask_cks: u32 = 0x4000_0000;
 pub const mask_irq_all: u32 = 0x3E00_0000;
 pub const mask_err_ien: u32 = 0x3C00_0000;
 
-pub const mask_iirq: u32 = 0x0200_0000;
+const mask_iirq: u32 = 0x0200_0000;
 pub const mask_roirq: u32 = 0x0400_0000;
 pub const mask_ruirq: u32 = 0x0800_0000;
 pub const mask_toirq: u32 = 0x1000_0000;
@@ -426,4 +426,97 @@ pub fn dispatch(hw: anytype, slot: *const EventSlot, channel: u8) void {
     const ssifsr = hw.read32(regAddr(channel, off_ssifsr));
     const events = decodeEvent(ssisr, ssifsr);
     if (slot.func) |f| f(slot.ctx, channel, events, ssisr);
+}
+
+// --- tests ---
+
+const std = @import("std");
+const ssie = @This();
+
+const FakeHw = struct {
+    regs: [2][16]u32 = .{ @splat(0), @splat(0) },
+
+    fn ch(addr: usize) usize {
+        return (addr - ssie.ssie0_base) / ssie.channel_stride;
+    }
+    fn slot(addr: usize) usize {
+        return ((addr - ssie.ssie0_base) % ssie.channel_stride) / 4;
+    }
+
+    pub fn read32(self: *const FakeHw, addr: usize) u32 {
+        return self.regs[ch(addr)][slot(addr)];
+    }
+    pub fn write32(self: *FakeHw, addr: usize, val: u32) void {
+        self.regs[ch(addr)][slot(addr)] = val;
+    }
+    pub fn waitEval(_: *const FakeHw, _: usize, _: u32, cond: bool) bool {
+        return cond;
+    }
+    pub fn mstpEnable(_: *FakeHw, _: u16) u16 {
+        return ssie.ok;
+    }
+    pub fn mstpDisable(_: *FakeHw, _: u16) u16 {
+        return ssie.ok;
+    }
+    pub fn detachDma(_: *FakeHw, _: u8) u16 {
+        return ssie.ok;
+    }
+    pub fn err(_: *FakeHw, _: [*:0]const u8) void {}
+    pub fn errVal(_: *FakeHw, _: [*:0]const u8, _: u32) void {}
+    pub fn infoVal(_: *FakeHw, _: [*:0]const u8, _: u32) void {}
+};
+
+test "ssie Cfg/Status layout, init, start/stop, buffer I/O, dispatch" {
+    try std.testing.expectEqual(@as(usize, 16), @sizeOf(ssie.Cfg));
+    try std.testing.expectEqual(@as(usize, 16), @sizeOf(ssie.Status));
+
+    var hw = FakeHw{};
+    var rt = [2]ssie.Runtime{ .{}, .{} };
+    const cfg = ssie.Cfg{
+        .role = 1,
+        .format = 0,
+        .data_word = 1,
+        .system_word = 3,
+        .bclk_div = 2,
+        .use_gpt_clk = false,
+        .long_frame = true,
+        .bckp_rising = false,
+        .lrckp_low = false,
+        .spdp_high = false,
+        .byte_swap = false,
+        .lr_continue = true,
+        .bck_idle_stop = false,
+        .enable_aucke = true,
+        .tx_threshold = 4,
+        .rx_threshold = 2,
+    };
+
+    try std.testing.expectEqual(ssie.null_ptr, ssie.init(&hw, &rt, 0, null));
+    try std.testing.expectEqual(ssie.ok, ssie.init(&hw, &rt, 0, &cfg));
+    try std.testing.expect(rt[0].initialized);
+
+    hw.write32(ssie.regAddr(0, ssie.off_ssisr), ssie.mask_iirq);
+    try std.testing.expectEqual(ssie.ok, ssie.start(&hw, 0, 2));
+    try std.testing.expectEqual(ssie.mask_ten, hw.read32(ssie.regAddr(0, ssie.off_ssicr)) & ssie.mask_ren_ten);
+    try std.testing.expectEqual(ssie.ok, ssie.stop(&hw, 0));
+
+    const samples = [_]u32{ 0x1234, 0x5678 };
+    var written: u16 = 0;
+    try std.testing.expectEqual(ssie.ok, ssie.writeBuffer(&hw, 0, &samples, 2, &written));
+    try std.testing.expectEqual(@as(u16, 2), written);
+
+    hw.write32(ssie.regAddr(0, ssie.off_ssifsr), 1 << 8);
+    hw.write32(ssie.regAddr(0, ssie.off_ssifrdr), 0xDEAD_BEEF);
+    var out_buf: [2]u32 = @splat(0);
+    var read_cnt: u16 = 0;
+    try std.testing.expectEqual(ssie.ok, ssie.readBuffer(&hw, 0, &out_buf, 1, &read_cnt));
+    try std.testing.expectEqual(@as(u16, 1), read_cnt);
+    try std.testing.expectEqual(@as(u32, 0xDEAD_BEEF), out_buf[0]);
+
+    var st: ssie.Status = undefined;
+    try std.testing.expectEqual(ssie.ok, ssie.getStatus(&hw, 0, &st));
+    try std.testing.expect(st.idle);
+
+    try std.testing.expectEqual(ssie.ok, ssie.deinit(&hw, &rt, 0));
+    try std.testing.expect(!rt[0].initialized);
 }
