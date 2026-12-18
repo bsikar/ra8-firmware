@@ -159,3 +159,27 @@ pub inline fn book_image_pixfmt(img: *const BookImage) u8 {
 pub inline fn book_is_rtl(base: *const anyopaque) bool {
     return (book_header(base).flags & k_book_flag_rtl) != 0;
 }
+
+/// C ABI extern declarations for callers that link against `libfw_book.a`
+/// (or substitute link-time stubs, such as `libs/fw_fmt` ABI contract tests).
+pub const c_abi = struct {
+    pub extern fn book_chunked_open(
+        rd: ?*anyopaque,
+        file_read: ?*const anyopaque,
+        file_ctx: ?*anyopaque,
+        file_len: u64,
+        inflate: ?*const anyopaque,
+        table_buf: ?[*]u64,
+        table_cap_entries: u32,
+        staging: ?[*]u8,
+        staging_cap: u32,
+    ) callconv(.c) ra8_err_t;
+    pub extern fn book_chunked_validate_strict(
+        rd: ?*anyopaque,
+        chunk: ?[*]u8,
+        chunk_cap: u32,
+        scratch: ?[*]u8,
+        scratch_cap: u32,
+        out_header: ?*anyopaque,
+    ) callconv(.c) ra8_err_t;
+};
